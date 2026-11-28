@@ -178,6 +178,12 @@ export const EDIFICI = {
   palazzoMinore:   { nome: 'Palazzo del signore', largo: 20, fondo: 11, piani: 3, intonaco: false, palazzo: true, copertura: 'lastre' },
   palazzo:         { nome: 'Palazzo del signore', largo: 26, fondo: 13, piani: 3, intonaco: false, palazzo: true, copertura: 'lastre' },
   palazzoMaggiore: { nome: 'Palazzo del signore', largo: 32, fondo: 14, piani: 4, intonaco: false, palazzo: true, copertura: 'lastre' },
+  // Capanna dei pastori (siti `capanna`, js/mondo/siti.js): un vano basso (0,8 piani), porta bassa, nessuna finestra né
+  // comignolo né torcia (un riparo povero: niente luce), tetto di paglia/frasche (il clima freddo lo fa di scandole o
+  // lastre). Pareti di pietra a secco; `muro: 'legno'` (scelto da chi la costruisce) per quelle di tavole e frasche.
+  // Il recinto vuoto per le pecore lo decide chi la costruisce (`misure.recinto`).
+  capanna:   { nome: 'Capanna di pastori', largo: 4.6, fondo: 3.8, piani: 0.8, intonaco: false, copertura: 'paglia',
+    portaBassa: true, senzaFinestre: true, senzaComignolo: true },
 };
 
 // ─── Texture (una volta) ──────────────────────────────────────────────────
@@ -548,7 +554,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
    * c: centro; f: fronte (verso la via); largo lungo la via, fondo di traverso; quota: pavimento dato (rocca).
    * I piani alti possono essere a graticcio e sporgere (GRATICCIO); muschio ed edera al piede di alcune case.
    */
-  function corpo({ c, f, largo, fondo, piani, intonaco, quota = null, porta = true, bottega = false, comignolo = true, finestre = true, retro = true, legno = null, copertura, tinta = null, scalaPorta = 1 }) {
+  function corpo({ c, f, largo, fondo, piani, intonaco, quota = null, porta = true, bottega = false, comignolo = true, finestre = true, retro = true, legno = null, copertura, tinta = null, scalaPorta = 1, muro = null }) {
     const s = [-f[1], f[0]], a = largo / 2, b = fondo / 2;
     const { mn, mx } = quote(c, s, f, a, b);
     // In pendio il pavimento non sta sul punto più alto della pianta, o sul lato a valle la porta resterebbe sospesa
@@ -609,12 +615,15 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
         }
       }
     } else {
-      (intonaco ? parti.intonaco : parti.pietra).push(segna(prisma(q4(storto(R)), q4(storto(R)), pavimento + 0.5, gronda), intonaco ? { edera: 0, tinta } : { edera: umido }));
-      cantonali(c, s, f, a, b, pavimento + 0.5, gronda);
+      // muro 'legno': pareti di tavole (capanna dei pastori), senza cantonali di pietra.
+      const tavole = muro === 'legno';
+      (tavole ? parti.legno : intonaco ? parti.intonaco : parti.pietra).push(segna(prisma(q4(storto(R)), q4(storto(R)), pavimento + 0.5, gronda),
+        tavole ? {} : intonaco ? { edera: 0, tinta } : { edera: umido }));
+      if (!tavole) cantonali(c, s, f, a, b, pavimento + 0.5, gronda);
       facciata(fr, s, f, a, piani, pavimento, { porta, finestre, bottega, scalaPorta, quotaPorta: sogliaPorta, quotaVecchia: mx + 0.15 });
       if (retro) facciata(rt, s, [-f[0], -f[1]], a, piani, pavimento, { finestre });
     }
-    const { colmo, falda } = tetto(c, s, f, a, bT, gronda, aTronchi ? parti.legno : aGraticcio || intonaco ? parti.intonaco : parti.pietra, copertura);
+    const { colmo, falda } = tetto(c, s, f, a, bT, gronda, aTronchi || muro === 'legno' ? parti.legno : aGraticcio || intonaco ? parti.intonaco : parti.pietra, copertura);
     if (comignolo && rnd() < (CL.comignolo?.p ?? 0.7)) {
       const t = (rnd() - 0.5) * a, dq = -bT * (0.2 + rnd() * 0.4), k = CL.comignolo?.scala ?? 1;
       dettagli.push({ tipo: 'comignolo', u: c[0] + s[0] * t + f[0] * dq, v: c[1] + s[1] * t + f[1] * dq,
@@ -1252,7 +1261,8 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     else if (E.palazzo) r = palazzo(c, f, E, quota);
     else if (E.torretta) r = torretta(c, f, E, quota);
     else r = corpo({ c, f, largo: E.largo, fondo: E.fondo, piani: E.piani, intonaco: E.intonaco, quota, bottega: tipo === 'stalla' || tipo === 'fabbro' || tipo === 'scuderia',
-      comignolo: tipo !== 'chiesa' && tipo !== 'cappella', legno: E.graticcio ?? false, copertura: E.copertura, scalaPorta: E.bassa ? 0.78 : 1 });
+      comignolo: tipo !== 'chiesa' && tipo !== 'cappella' && !E.senzaComignolo, legno: E.graticcio ?? false, copertura: E.copertura,
+      scalaPorta: E.bassa || E.portaBassa ? 0.78 : 1, finestre: !E.senzaFinestre, muro: E.muro });
     // Segni d'ingresso (SEGNI): cornice e gradino su ogni edificio in cui si entra, insegna dove c'è un mestiere.
     const largoPorta = (tipo === 'stalla' || tipo === 'fabbro' || tipo === 'scuderia') ? 2.6 : 1.3;
     if (r.soglia !== undefined) {

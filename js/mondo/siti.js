@@ -53,6 +53,15 @@ export const SITI = {
     accampamento: { numero: [8, 12], proprio: 8, altri: 2, rocche: 6, quota: [0, 1600],
       varianti: ['briganti', 'mercanti', 'soldati'] },
   },
+  // Capanne dei pastori (decisione dell'utente: densità media, ~una ogni 2–3 km², ~1.500–2.000 per mondo; più fitte nei
+  // pascoli, in collina e in montagna, rade in pianura coltivata e nel bosco fitto). Un riparo povero che si trova lungo
+  // il cammino, non un luogo: niente strada, niente nodo della rete, nessun peso nelle distanze degli altri siti (si
+  // mettono per ultime). `proprio`: km fra due capanne; `altri`: km dagli altri siti; `rocche`: km dalle rocche (la
+  // loro campagna è coltivata). `peso`: probabilità della cella per bioma; `coltivato`: km dalla rocca entro cui la
+  // pianura è campi (peso ×`campi`). Quota massima `quota` (sopra c'è solo roccia e neve).
+  capanne: { proprio: 0.95, altri: 0.4, rocche: 1.5, quota: 2300, asprezza: 0.4, sposta: 90,
+    peso: { collina: 0.9, montagna: 0.9, roccia: 0.35, pianura: 0.6, foresta: 0.12, sabbia: 0.2 },
+    coltivato: [2, 6], campi: 0.3 },
   // Acqua del villaggio: in pianura deve essere vicinissima, in quota si allarga. I fiumi del generatore nascono dove
   // il bacino è grande, cioè in basso: sopra i 600 m solo 29 celle su 1875 hanno acqua dolce entro 400 m, e con il
   // limite di pianura la montagna restava vuota (misurato sul seme 570549). Un paese di montagna vive di sorgenti e
@@ -80,7 +89,7 @@ export const SITI = {
   // cerchi dell'ingombro per tipo come [raggio m, punti, punti bagnati ammessi]. Il villaggio può toccare l'acqua al
   // margine (le case lì si scartano da sole, villaggio3d.js), non nel nucleo; i raggi sono quelli di RAGGI_SITI.
   asciutto: { mare: 0.3, prove: 12, cerchi: {
-    villaggio: [[40, 8, 0], [85, 16, 3]], mulino: [], ovile: [[22, 8, 0]], altro: [[30, 8, 0]] } },
+    villaggio: [[40, 8, 0], [85, 16, 3]], mulino: [], ovile: [[22, 8, 0]], capanna: [[10, 6, 0]], altro: [[30, 8, 0]] } },
 };
 
 const hashU = (a, b, seme) => hash2(a, b, seme) / 4294967296;
@@ -306,7 +315,7 @@ export function fuoriAcqua(carta, x, z, tipo, seed = derivaSeme(carta.seme, 101)
 }
 
 const MODO = { villaggio: 'villaggio', mulino: 'acqua', rovina: 'alto', abbandonato: 'alto', grotta: 'piede',
-  eremo: 'piano', fantastico: 'alto', ovile: 'piano', accampamento: 'piano', sentinella: 'alto', ospizio: 'piano' };
+  eremo: 'piano', fantastico: 'alto', ovile: 'piano', capanna: 'piano', accampamento: 'piano', sentinella: 'alto', ospizio: 'piano' };
 
 /** Stato della scelta: siti già presi e una griglia di secchi (5 km) per le distanze. */
 function nuovoInsieme(carta, dRocche) {
@@ -570,6 +579,7 @@ export function completaSiti(carta) {
   const nBriganti = Math.round(n * 0.4);
   scegliTipo(carta, insieme, F, 'accampamento', nBriganti, seme, (i) => (carta.bioma[i] === B.FORESTA && dStrada[i] >= 2 ? 1 + rampa(F.rocca[i], 6, 14) : -Infinity), ['briganti']);
   scegliTipo(carta, insieme, F, 'accampamento', n - nBriganti, seme ^ 0x2545, (i) => (dStrada[i] < 0.5 ? 1 : -Infinity), ['mercanti', 'soldati']);
+  aggiungiCapanne(carta, insieme, F, seme);
   if (carta.statistiche?.siti) {
     const conti = {};
     for (const s of carta.siti) conti[s.tipo] = (conti[s.tipo] ?? 0) + 1;
@@ -580,10 +590,51 @@ export function completaSiti(carta) {
 }
 
 /**
+ * Capanne dei pastori (SITI.capanne), dopo tutti gli altri siti: le celle in un ordine dal caso (hash), ognuna presa
+ * con la probabilità del suo bioma se nessuna capanna sta entro `proprio` km e nessun altro sito entro `altri`; il punto
+ * nella cella è il più piano all'asciutto (affinaPunto). Lineare nelle celle: niente ricerca del massimo a ogni passo
+ * come in scegliTipo, che con ~2.000 siti costerebbe decine di milioni di confronti.
+ */
+function aggiungiCapanne(carta, insieme, F, seme) {
+  const K = SITI.capanne, { cols, rows, quota, bioma, asprezza } = carta, bordo = SITI.bordo;
+  const sale = derivaSeme(seme, 7717), seed = derivaSeme(carta.seme, 101);
+  const pesoBioma = (b) => (b === B.COLLINA ? K.peso.collina : b === B.MONTAGNA ? K.peso.montagna : b === B.ROCCIA ? K.peso.roccia
+    : b === B.PIANURA || b === B.PIANURA_N || b === B.PIANURA_S ? K.peso.pianura : b === B.FORESTA ? K.peso.foresta
+      : b === B.SABBIA ? K.peso.sabbia : 0);
+  const celle = [];
+  for (let r = bordo; r < rows - bordo; r++) for (let c = bordo; c < cols - bordo; c++) {
+    const i = r * cols + c;
+    if (!F.terra(i) || F.rocca[i] < K.rocche || quota[i] > K.quota || (asprezza && asprezza[i] > K.asprezza)) continue;
+    let p = pesoBioma(bioma[i]);
+    if (p > 0 && (bioma[i] === B.PIANURA || bioma[i] === B.PIANURA_N || bioma[i] === B.PIANURA_S)) {
+      p *= K.campi + (1 - K.campi) * rampa(F.rocca[i], K.coltivato[0], K.coltivato[1]);    // campagna coltivata: poche
+    }
+    if (p > 0 && hashU(c, r, sale) < p) celle.push({ c, r, o: hashU(c, r, sale ^ 0x5bd1e995) });
+  }
+  celle.sort((a, b) => a.o - b.o || a.r - b.r || a.c - b.c);
+  // Distanze: fra capanne `proprio`, dagli altri siti `altri` (libero usa `proprio` per il proprio tipo).
+  for (const { c, r } of celle) {
+    if (!insieme.libero(c + 0.5, r + 0.5, 'capanna', K.proprio * 0.7, K.altri)) continue;     // scarto rapido
+    let p = affinaPunto(carta, c, r, 'piano', seed, 'capanna');
+    if (!p || p.pendenza > 0.25) continue;
+    // affinaPunto prova i punti di una griglia di 200 m: un poco di caso (±`sposta` m) toglie il reticolo, se il punto
+    // spostato resta all'asciutto e dolce.
+    const x = p.x + (hashU(c, r, sale ^ 0x27d4eb2f) * 2 - 1) * K.sposta, z = p.z + (hashU(c, r, sale ^ 0x165667b1) * 2 - 1) * K.sposta;
+    const d = 10, h = quotaMondo(carta, x, z, seed);
+    const gx = (quotaMondo(carta, x + d, z, seed) - quotaMondo(carta, x - d, z, seed)) / (2 * d);
+    const gz = (quotaMondo(carta, x, z + d, seed) - quotaMondo(carta, x, z - d, seed)) / (2 * d);
+    const pend = Math.sqrt(gx * gx + gz * gz);
+    if (pend <= 0.25 && fuoriAcqua(carta, x, z, 'capanna', seed)) p = { x, z, quota: h, pendenza: pend };
+    if (!insieme.libero(p.x / carta.cella, p.z / carta.cella, 'capanna', K.proprio, K.altri)) continue;
+    insieme.aggiungi({ tipo: 'capanna', ...p });
+  }
+}
+
+/**
  * Raggio d'ingombro (m) di un sito attorno al suo centro: quanto spazio occupano le sue costruzioni (M8, passo 2). Serve
  * per decidere in quale blocco costruirlo (main.js) e per tenere fuori gli alberi (villaggio3d.js, pianoDelSito).
  */
-export const RAGGI_SITI = { frazione: 55, villaggio: 85, ovile: 22, altro: 30 };
+export const RAGGI_SITI = { frazione: 55, villaggio: 85, ovile: 22, capanna: 14, altro: 30 };
 export function raggioSito(s) {
   if (s.tipo === 'villaggio') return s.dimensione === 'villaggio' ? RAGGI_SITI.villaggio : RAGGI_SITI.frazione;
   return RAGGI_SITI[s.tipo] ?? RAGGI_SITI.altro;
@@ -614,7 +665,7 @@ export function climaDelLuogo(carta, x, z) {
 export const NOMI_SITI = {
   villaggio: 'villaggio', rovina: 'rovine', abbandonato: 'luogo abbandonato', grotta: 'grotta', eremo: 'eremo',
   fantastico: 'luogo del fantastico', ovile: 'ovile', accampamento: 'accampamento', sentinella: 'torre di sentinella',
-  ospizio: 'ospizio', monastero: 'monastero', citta: 'città', rocca: 'rocca', mulino: 'mulino',
+  ospizio: 'ospizio', monastero: 'monastero', citta: 'città', rocca: 'rocca', mulino: 'mulino', capanna: 'capanna di pastori',
 };
 
 /**
@@ -641,7 +692,8 @@ export function verificaSiti(carta, limiti = { vuoto: 9, oltre: 6, frazione: 0.0
     if (n < T.numero[0] * 0.75) errori.push(`${NOMI_SITI[tipo]}: ${n} (attesi ${T.numero[0]}–${T.numero[1]})`);
   }
   const celle = new Set();
-  for (const s of [...S, ...(carta.luoghi ?? [])]) celle.add(Math.floor(s.z / cella) * cols + Math.floor(s.x / cella));
+  // I vuoti si misurano sui luoghi veri: le capanne (una ogni 2–3 km²) li nasconderebbero tutti.
+  for (const s of [...S.filter((s) => s.tipo !== 'capanna'), ...(carta.luoghi ?? [])]) celle.add(Math.floor(s.z / cella) * cols + Math.floor(s.x / cella));
   const d = distanzaDa(cols, rows, (i) => celle.has(i));
   let vuoto = 0, oltre = 0, contate = 0;
   const bordo = SITI.bordo;

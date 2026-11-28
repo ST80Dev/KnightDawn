@@ -1255,3 +1255,48 @@ function trave(a, b, largo, alto) {
 function triangoli(g) {
   return (g.index ? g.index.count : g.attributes.position.count) / 3;
 }
+
+// ─── Capanne dei pastori ────────────────────────────────────────────────────
+// Siti `capanna` (js/mondo/siti.js, ~2.000 per mondo, una ogni 2–3 km²): un vano basso con la porta bassa (EDIFICI.capanna)
+// e a volte un recinto vuoto per le pecore. Tutte le capanne del blocco in un kit solo per clima (geometrie e materiali
+// condivisi: poche chiamate anche con 2–3 capanne nel blocco). Pareti di pietra a secco; di tavole e frasche nella
+// campagna temperata bassa (`CAPANNE.legno`). La porta è un edificio nominato: «E: entra» apre l'evento della capanna
+// (main.js, AZIONI_TASTO), che riconosce il sito da `edificio.sito`.
+export const CAPANNE = { recinto: 0.45, largoRecinto: [6, 8], legno: { p: 0.6, quota: 700 } };
+
+/** Capanne `siti` (coordinate del mondo) nel blocco centrato in (cx, cz): un oggetto con l'interfaccia dei villaggi. */
+export function* createCapanneAPezzi(suolo, siti, cx, cz, carta) {
+  const perClima = new Map();
+  for (const s of siti) {
+    const clima = climaDelLuogo(carta, s.x, s.z);
+    if (!perClima.has(clima)) perClima.set(clima, []);
+    perClima.get(clima).push(s);
+  }
+  const object = new THREE.Group(), solidi = [], scatole = [], edifici = [], sorgenti = [], aggiorna = [];
+  const misure = { case: 0, chiamate: 0, triangoli: 0 };
+  object.name = 'capanne';
+  for (const [clima, gruppo] of perClima) {
+    const kit = creaKit({ X: (u) => u, Z: (u, v) => v, terreno: (u, v) => suolo.getHeight(u, v), seme: hash2(cx | 0, cz | 0, carta.seme ^ 0x6ca9a7e) || 1,
+      nome: `capanne-${clima}`, contesto: 'campagna', zone: 1, clima });
+    for (const s of gruppo) {
+      const h = (k) => hash2(Math.floor(s.x), Math.floor(s.z), carta.seme ^ k) / 4294967296;
+      const a = h(0x1d) * Math.PI * 2, f = [Math.cos(a), Math.sin(a)];
+      const legno = clima === 'temperato' && s.quota < CAPANNE.legno.quota && h(0x2b) < CAPANNE.legno.p;
+      const recinto = h(0x3f) < CAPANNE.recinto
+        ? CAPANNE.largoRecinto[0] + h(0x47) * (CAPANNE.largoRecinto[1] - CAPANNE.largoRecinto[0]) : 0;
+      kit.edificio('capanna', { u: s.x - cx, v: s.z - cz, fu: f[0], fv: f[1], misure: { recinto, ...(legno ? { muro: 'legno' } : {}) } });
+      misure.case++;
+      yield;
+    }
+    const r = yield* kit.chiudiAPezzi();
+    // L'ultimo edificio nominato di ogni capanna è la capanna stessa: il sito si lega qui (kit.edificio non lo sa).
+    const capanne = r.edifici.filter((e) => e.tipo === 'capanna');
+    capanne.forEach((e, k) => { e.sito = gruppo[k]; });
+    object.add(r.object);
+    solidi.push(...r.solidi); scatole.push(...r.scatole); edifici.push(...capanne); sorgenti.push(...(r.sorgenti ?? []));
+    if (r.aggiornaLuci) aggiorna.push(r.aggiornaLuci);
+    misure.chiamate += r.misure.chiamate; misure.triangoli += r.misure.triangoli;
+  }
+  return { tipo: 'capanne', luogo: null, object, solidi, spingiFuori: spintaDaScatole(scatole, 0, 0, Infinity), quotaSuolo: () => null,
+    dentro: () => false, aggiornaLuci: (...a) => { for (const f of aggiorna) f(...a); }, sorgenti, misure, edifici };
+}

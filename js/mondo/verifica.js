@@ -426,7 +426,7 @@ export function verificaAccessi(carta) {
     errori.push(`${che} su un'isola di ${dim[c]} km² senza alcun accesso`);
   };
   for (const l of carta.luoghi ?? []) guarda(l.x, l.z, l.tipo === 'borgo' ? 'borgo' : 'rocca');
-  for (const s of carta.siti ?? []) guarda(s.x, s.z, s.tipo);
+  for (const s of carta.siti ?? []) if (s.tipo !== 'capanna') guarda(s.x, s.z, s.tipo);   // capanne: ripari, non mete
   const isolate = carta.traghetti.filter((t) => t.isolata).length;
   return { ok: !errori.length, errori,
     testo: errori.length ? errori[0] : `${carta.traghetti.length} tratte via acqua (${isolate} uniche vie d'accesso), nessun luogo irraggiungibile` };

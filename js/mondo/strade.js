@@ -1812,7 +1812,8 @@ function barcaioli(carta, tratte, terre, riva, cellaDi) {
     sopra.set(t, r);
   };
   for (const l of carta.luoghi ?? []) segna(l.x, l.z, true);
-  for (const s of carta.siti ?? []) segna(s.x, s.z, s.tipo === 'villaggio');
+  // Le capanne dei pastori non chiamano un barcaiolo: sono ripari sparsi, non mete (SITI.capanne).
+  for (const s of carta.siti ?? []) if (s.tipo !== 'capanna') segna(s.x, s.z, s.tipo === 'villaggio');
   if (!sopra.size) return;
   const villaggi = (carta.siti ?? []).filter((v) => v.tipo === 'villaggio')
     .map((v) => ({ sito: v.id, x: v.x / cella, y: v.z / cella, terra: terre.id[cellaDi(v.x, v.z)] }));
