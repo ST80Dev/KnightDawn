@@ -59,7 +59,7 @@ export const SITI = {
   // mettono per ultime). `proprio`: km fra due capanne; `altri`: km dagli altri siti; `rocche`: km dalle rocche (la
   // loro campagna è coltivata). `peso`: probabilità della cella per bioma; `coltivato`: km dalla rocca entro cui la
   // pianura è campi (peso ×`campi`). Quota massima `quota` (sopra c'è solo roccia e neve).
-  capanne: { proprio: 0.95, altri: 0.4, rocche: 1.5, quota: 2300, asprezza: 0.4, sposta: 90,
+  capanne: { proprio: 1.05, altri: 0.4, rocche: 1.5, quota: 2300, asprezza: 0.4, sposta: 90,
     peso: { collina: 0.9, montagna: 0.9, roccia: 0.35, pianura: 0.6, foresta: 0.12, sabbia: 0.2 },
     coltivato: [2, 6], campi: 0.3 },
   // Acqua del villaggio: in pianura deve essere vicinissima, in quota si allarga. I fiumi del generatore nascono dove

@@ -105,7 +105,7 @@ export const COLORI_SITI = { villaggio: '#5a3416', ovile: '#6f8f3a', rovina: '#6
   mulino: '#2f6ea8', capanna: '#7a5a3a' };
 // Ordine del menu «Vai a» (M8): luoghi maggiori, poi i siti.
 const VAI_A = ['rocca', 'monastero', 'citta', 'villaggio', 'mulino', 'rovina', 'abbandonato', 'grotta', 'eremo',
-  'fantastico', 'accampamento', 'sentinella', 'ospizio', 'ovile'];
+  'fantastico', 'accampamento', 'sentinella', 'ospizio', 'ovile', 'capanna'];
 
 // Segni della Carta in pixel dello schermo. Un alone chiaro dietro al tratto li stacca dal rilievo (segnalato
 // dall'utente: ponti e valichi si perdevano nel disegno di altimetria e terreno).
