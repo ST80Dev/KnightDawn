@@ -75,7 +75,9 @@ export const STRADE = {
     liscia: [3, 2],             // media mobile ±3 punti, 2 passate (toglie i gradini senza tagliare i tornanti)
     vicinoAcqua: 120,           // m: oltre questa distanza da un corso d'acqua il punto è asciutto (mappa dell'acqua)
     rampaMargine: 6,            // m: distanza minima del tracciato dai piani della rampa lungo le mura
-    portaDritta: 12,            // m: tratto dritto lungo la normale della porta di un borgo, fino alla porta
+    portaDritta: 20,            // m: tratto dritto lungo la normale della porta di un borgo, fino alla porta
+    portaCono: [8, 0.6],        // davanti a una porta: m di lato ammessi alla soglia, e quanti in più per m di distanza
+    portaLargo: 90,             // m: attorno a una porta la fascia rasente alle mura è vietata fuori dal cono
     lisciaTerreno: 2,           // passate di media 3×3 sulle quote della griglia prima di cercare il percorso
     lisciaVera: 1,              // passate dopo cui si prende anche la pendenza «vera» (la più ripida delle due conta)
     profilo: [5, 3],            // quota della strada: media mobile ±5 punti (25 m), 3 passate
@@ -669,6 +671,13 @@ function* tracciaTrattoAPezzi(carta, tr, W = STRADE.scena.corridoio) {
     }
   }
   const A = { x: px[0], z: pz[0] }, B = { x: px[np - 1], z: pz[np - 1] };
+  const portaA = portaIn(carta, A.x, A.z), portaB = portaIn(carta, B.x, B.z);
+  const davanti = (P, x, z) => {
+    const dx = x - P.x, dz = z - P.z, av = dx * P.nx + dz * P.nz, lat = Math.abs(dx * P.nz - dz * P.nx);
+    return av > -S.cella * 0.5 && lat < S.portaCono[0] + av * S.portaCono[1];
+  };
+  const vicinoDi = (E, P) => (x, z) => { const d = Math.hypot(x - E.x, z - E.z); return d < 40 && (!P || d < S.cella * 0.75 || davanti(P, x, z)); };
+  const vicinoA = vicinoDi(A, portaA), vicinoB = vicinoDi(B, portaB);
   const hq = new Float64Array(N).fill(NaN), acqua = new Float32Array(N);   // 0 asciutto, >0 metri d'acqua
   const mura = new Uint8Array(N);                                       // 1: scarpata di un terrapieno
   const esito = { quota: 0, livello: NaN };
@@ -696,8 +705,10 @@ function* tracciaTrattoAPezzi(carta, tr, W = STRADE.scena.corridoio) {
     const lago = livelloLago(carta, x, z);
     if (!Number.isNaN(lago) || h < 0) continue;                      // laghi e mare: fuori
     // Terrapieni di rocca e borgo: niente strada sui piani (le scarpate sì: la porta sta sul bordo del borgo,
-    // tra le scarpate dei terrazzi), tranne vicino agli estremi.
-    const vicino = Math.hypot(x - A.x, z - A.z) < 40 || Math.hypot(x - B.x, z - B.z) < 40;
+    // tra le scarpate dei terrazzi), tranne vicino agli estremi. A una porta solo nel cono davanti al varco: prima
+    // valeva in tutto il cerchio di 40 m, e la strada correva rasente alle mura (anche sul terrapieno) fino alla porta
+    // [segnalato dall'utente, seme 196631, rocca 1: una carrareccia arrivava di lato lungo il muro].
+    const vicino = vicinoA(x, z) || vicinoB(x, z);
     let dp = Infinity, sp = 0, dRampa = Infinity;
     for (const p of piani) {
       const d = distanzaPiano(p, x, z);
@@ -711,6 +722,9 @@ function* tracciaTrattoAPezzi(carta, tr, W = STRADE.scena.corridoio) {
     // Sulle scarpate dei terrapieni (rasente alle mura) costa di più, tranne vicino agli estremi: le strade di
     // passaggio girano al largo, alla porta si arriva per la diramazione.
     if (!vicino && dp < sp + S.mura.oltre) mura[k] = 1;
+    // Vicino a una porta (`portaLargo` m), fuori dal cono davanti al varco, niente scarpata né fascia rasente alle mura:
+    // la strada esce dritta e gira al largo, non costeggia il muro per arrivarci.
+    if (!vicino && dp < sp + S.mura.oltre && ((portaA && Math.hypot(x - A.x, z - A.z) < S.portaLargo) || (portaB && Math.hypot(x - B.x, z - B.z) < S.portaLargo))) continue;
     hq[k] = h;
     // L'acqua la dice scavaFiumi, che dalla griglia non si saprebbe; ma solo dove un alveo può esserci davvero, cioè
     // vicino a un corso d'acqua (mappa delle distanze): altrove è asciutto e si risparmia il calcolo del terreno.
@@ -827,15 +841,20 @@ function* tracciaTrattoAPezzi(carta, tr, W = STRADE.scena.corridoio) {
     let ultimo = -1;
     for (let i = 0; i < n0; i++) {
       const k = ord(i), dx = fx[k] - P.x, dz = fz[k] - P.z, d = Math.hypot(dx, dz), davanti = dx * P.nx + dz * P.nz;
-      if (d <= R || (d < 4 * R && davanti < R)) ultimo = i;
+      // Solo il tratto che il segmento dritto sostituisce. Prima si toglieva anche tutto ciò che entro 4R non stava
+      // davanti alla porta: la curva con cui la strada gira attorno al borgo spariva e il buco si colmava con una corda
+      // rasente alle mura (seme 196631, rocca 1). Ora la fascia lungo le mura la vieta già la ricerca (portaLargo).
+      if (d <= R) ultimo = i;
     }
     const resto = [], restoZ = [];
     for (let i = ultimo + 1; i < n0; i++) { const k = ord(i); resto.push(fx[k]); restoZ.push(fz[k]); }
     if (!inizio) { resto.reverse(); restoZ.reverse(); }
     if (!resto.length) continue;
     if (inizio) { fx = [...X, ...resto]; fz = [...Z, ...restoZ]; } else { fx = [...resto, ...X.reverse()]; fz = [...restoZ, ...Z.reverse()]; }
-    // Raccordo: niente gomito dove il tratto dritto incontra il resto (estremi fermi, la porta resta in asse).
+    // Raccordo: niente gomito dove il tratto dritto incontra il resto (estremi fermi, la porta resta in asse); il
+    // tratto dritto poi torna esatto (la media lo tirava verso il resto: la strada usciva di traverso dopo 5 m).
     fx = liscia(fx, 1, 2); fz = liscia(fz, 1, 2);
+    for (let q = 0; q < X.length - 1; q++) { const k = inizio ? q : fx.length - 1 - q; fx[k] = P.x + P.nx * q * S.passo; fz[k] = P.z + P.nz * q * S.passo; }
   }
   // Quota della strada: il terreno lungo il percorso, saltando l'acqua (lì passerà un ponte o un guado), lisciata.
   const m = fx.length, h = new Array(m), bagnato = new Uint8Array(m), pelo = new Float64Array(m), suolo = new Float64Array(m);
