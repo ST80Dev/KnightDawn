@@ -3039,6 +3039,14 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
   con il collo più tondo: il collo non si assottiglia più in cima ma finisce largo dentro la testa, cranio e ganasce
   partono più indietro e si sovrappongono al collo, e un'ellissoide di «gola» riempie l'angolo sotto la nuca. Narici,
   occhi, guance e morso spostati sulla superficie nuova. 5.656 triangoli (prima 5.536), stesse 15 chiamate.
+  Corpo e zampe (stesso giorno, «un cilindro orizzontale con le zampe a stecchino»): tronco più profondo alle spalle
+  (0,38 m sotto l'asse) e alla groppa (0,36), ventre più alto in mezzo (0,31–0,32), più largo a spalle e anche; parte
+  alta delle gambe (avambraccio, coscia) più grossa e larga fin sotto il ventre, dove la gamba esce dal corpo, invece di
+  restare nascosta dentro; ginocchio, garretto e stinco un poco più robusti; due rilievi sotto petto e groppa raccordano
+  il tronco alle gambe. Nessun triangolo in più. **Redini**: due strisce di cuoio (prismi a 3 facce, 10 tratti) dal
+  morso lungo i lati del collo fino alle mani del cavaliere in sella (`knight.mani()`, dopo la sua posa) o all'arcione
+  quando nessuno le tiene; una mesh in più rifatta a ogni fotogramma (120 triangoli, stesso materiale del corpo).
+  Totale: 5.776 triangoli, 16 chiamate, 13 oggetti (le redini non sono uno snodo: il tetto di 12 snodi resta).
 
 ### Accordi con le altre sessioni (novembre 2026)
 
