@@ -3989,7 +3989,13 @@ resta vivo con il cavaliere a 7 km e dopo un riposo, e arriva dopo 2 ore di Scen
   50 m (rifatto ogni 150 m di cammino) e nascono persone dove la densità le vuole, durante il gioco solo oltre 350 m;
   al più 20 vive. Misurato in Node sul seme 570549: viandanti attesi **entro 250 m** (quelli che si vedono) 3,3 vicino ai
   borghi, 1,75 vicino ai villaggi, 0,7 in campagna (attesi meno di 0,5 nel 23 % dei punti di campagna).
-- **Come camminano**: sul ciglio sinistro (0,45 m dal bordo), 0,95–1,3 m/s secondo chi sono, più lenti in salita. Se il
+- **Come camminano**: sul ciglio sinistro (0,45 m dal bordo), 1,05–1,35 m/s secondo chi sono (bambini e venditori con
+  la gerla più lenti), più lenti in salita.
+  **Andatura** (`js/3d/persone3d.js`, la stessa degli abitanti dei borghi e di chi accompagna i veicoli): ogni gamba sta a
+  terra per il 60 % del ciclo con il piede fermo mentre il corpo gli passa sopra, poi torna avanti col ginocchio piegato;
+  il corpo scende a gambe aperte. Il passo si accorcia andando piano e si adatta alla statura (cadenza = velocità /
+  lunghezza del ciclo in m del mondo), così il piede non scivola: ~1,7 passi/s a 1,2 m/s per un adulto, ~2,5 per un
+  bambino. Prima (fino al 29/11) le gambe oscillavano come pendoli senza appoggio: piedi in aria e strisciati. Se il
   cavaliere, il cavallo o un veicolo stanno sul loro passo (da 1,2 m dietro a 2,6 m davanti) **si scansano** di 1,3 m
   sulla banchina, o verso il centro se fuori non c'è posto; senza varco si fermano e aspettano, poi tornano sul ciglio.
   Ai capi della strada entrano nel borgo o nel villaggio, proseguono oltre l'incrocio o tornano indietro. Nei villaggi
