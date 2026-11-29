@@ -1412,8 +1412,8 @@ export function* generaScenaAPezzi(carta, cx, cz) {
     }
   }
   // Strade nel blocco (nastro della carreggiata, js/3d/acqua.js) e ripiano sotto la carreggiata sul terreno disegnato.
-  const quoteStrade = [];
-  const strade = stradeBlocco(carta, cx, cz, half, 2, quoteStrade);
+  const quoteStrade = [], capiStrade = [];
+  const strade = stradeBlocco(carta, cx, cz, half, 2, quoteStrade, capiStrade);
   spianaSottoStrade(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, quoteStrade);
   yield;
   // Tracciati dei fiumi nel blocco (coordinate locali, tagliati sul bordo): per il nastro d'acqua.
@@ -1433,5 +1433,5 @@ export function* generaScenaAPezzi(carta, cx, cz) {
     return u + v <= 1 ? a + (b - a) * u + (d - a) * v : e + (d - e) * (1 - u) + (b - e) * (1 - v);
   };
   const attraversamenti = attraversamentiBlocco(carta, cx, cz, half);
-  return { meta, heights, acqua: { fiume, lago, tracciati, strade, quoteStrade, altezza, attraversamenti } };
+  return { meta, heights, acqua: { fiume, lago, tracciati, strade, quoteStrade, capiStrade, altezza, attraversamenti } };
 }
