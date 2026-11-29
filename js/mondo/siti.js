@@ -93,7 +93,12 @@ export const SITI = {
 };
 
 const hashU = (a, b, seme) => hash2(a, b, seme) / 4294967296;
-const conta = ([a, b], seme, sale) => a + Math.floor(hashU(sale, 7, seme) * (b - a + 1));
+// k: densità della Carta (carta.densita, modalità reale: terra della regione / terra del mondo generato), così la
+// densità dei siti resta quella del mondo generato anche su una regione più piccola (deciso con l'utente).
+const conta = ([a, b], seme, sale, k = 1) => {
+  if (k !== 1) { a = Math.round(a * k); b = Math.max(a, Math.round(b * k)); }
+  return a + Math.floor(hashU(sale, 7, seme) * (b - a + 1));
+};
 const rampa = (v, a, b) => (v <= a ? 0 : v >= b ? 1 : (v - a) / (b - a));     // 0 fino ad a, 1 da b
 /** Quanto può stare lontano dall'acqua dolce un villaggio a quota h: poco in pianura, molto in montagna. */
 export function acquaDelVillaggio(h) {
@@ -451,7 +456,7 @@ function classiRocche(carta, F, seme) {
       s: 1.5 * (1 - rampa(quota[i], 100, C.quota)) + 1.2 * (1 - rampa(Math.min(F.fiume[i], F.costa[i]), 1, 6))
         + pesoClasse[l.classe] + 0.3 * hashU(l.id, 3, seme) };
   }).sort((a, b) => b.s - a.s || a.l.id - b.l.id);
-  const nC = conta(C.numero, seme, 11), citta = [];
+  const nC = conta(C.numero, seme, 11, carta.densita), citta = [];
   let cittaScartate = 0;                            // candidati saltati perché il terreno non regge il borgo grande
   // Due passate: prima i candidati sotto il tetto, poi — solo se non bastano — quelli sopra, nello stesso ordine di
   // punteggio. Così il tetto non costa città: le riduce soltanto quando c'è di meglio in basso.
@@ -469,7 +474,7 @@ function classiRocche(carta, F, seme) {
     }
   }
   // Monasteri: isolati e in alto (dominanza, quota, lontano dalle altre rocche), le classi piccole prima.
-  const nM = conta(SITI.monasteri.numero, seme, 13), monasteri = [];
+  const nM = conta(SITI.monasteri.numero, seme, 13, carta.densita), monasteri = [];
   const isolamento = (l) => Math.min(...L.filter((o) => o !== l).map((o) => km(o, l)));
   const perMonastero = altri.filter((l) => l.tipo === 'rocca').map((l) => ({ l,
     s: rampa(l.quota, 200, 1200) + 0.5 * rampa(l.dominanza ?? 0, 15, 150) + 0.6 * rampa(isolamento(l), 10, 20)
@@ -520,7 +525,7 @@ export function aggiungiSiti(carta) {
   // vuota comunque: le celle di pianura vincono sempre il punteggio, e i 250–300 posti finivano tutti là (misurato:
   // il 3 % dei villaggi sopra i 600 m, contro il 25 % della terra). Richiesta dell'utente: giocabilità prima del
   // realismo, «in montagna non ci sarà sempre quasi nulla».
-  const nVil = conta(T.villaggio.numero, seme, 21);
+  const nVil = conta(T.villaggio.numero, seme, 21, carta.densita);
   const nAlti = Math.round(nVil * T.villaggio.inQuota);
   const acquaOk = (p) => distanzaAcqua(carta, p.x, p.z, true) <= acquaDelVillaggio(p.quota);
   scegliTipo(carta, insieme, F, 'villaggio', nAlti, seme,
@@ -531,7 +536,7 @@ export function aggiungiSiti(carta) {
   // Due controlli: la mappa a 125 m (grossolana, scarta subito) e poi il corso d'acqua vero, perché la ruota deve
   // stare sulla corrente e non sulla riva di un lago.
   const corso = corsiDacqua(carta);
-  scegliTipo(carta, insieme, F, 'mulino', conta(T.mulino.numero, seme, 23), seme, null, null,
+  scegliTipo(carta, insieme, F, 'mulino', conta(T.mulino.numero, seme, 23, carta.densita), seme, null, null,
     (p) => distanzaAcqua(carta, p.x, p.z, true) <= SITI.mulinoAcqua && corso(p.x, p.z) <= SITI.mulinoCorso);
   // Valichi: sentinella dove c'è il presidio, a volte un ospizio sul passo.
   for (const v of carta.valichi ?? []) {
@@ -542,14 +547,14 @@ export function aggiungiSiti(carta) {
     if (pO) insieme.aggiungi({ tipo: 'ospizio', ...pO, valico: v.id });
   }
   for (const tipo of ['rovina', 'grotta', 'eremo', 'fantastico', 'abbandonato']) {
-    scegliTipo(carta, insieme, F, tipo, conta(T[tipo].numero, seme, 30 + tipo.length), seme);
+    scegliTipo(carta, insieme, F, tipo, conta(T[tipo].numero, seme, 30 + tipo.length, carta.densita), seme);
   }
-  scegliTipo(carta, insieme, F, 'ovile', conta(T.ovile.sparsi, seme, 41), seme);
+  scegliTipo(carta, insieme, F, 'ovile', conta(T.ovile.sparsi, seme, 41, carta.densita), seme);
   // Riempimento: dove resta un vuoto (oltre `SITI.riempi` km dal luogo più vicino) i luoghi speciali salgono fino al
   // massimo della loro quantità.
   for (const tipo of ['rovina', 'fantastico', 'abbandonato', 'grotta', 'eremo']) {
     const ora = insieme.siti.filter((s) => s.tipo === tipo).length;
-    scegliTipo(carta, insieme, F, tipo, T[tipo].numero[1] - ora, seme ^ 0x7f4a, (i) => (insieme.vuoto[i] > SITI.riempi ? 0 : -Infinity));
+    scegliTipo(carta, insieme, F, tipo, Math.round(T[tipo].numero[1] * (carta.densita ?? 1)) - ora, seme ^ 0x7f4a, (i) => (insieme.vuoto[i] > SITI.riempi ? 0 : -Infinity));
   }
   // Villaggi grandi (pieve e locanda): i più vicini all'acqua e in basso, per punteggio.
   const villaggi = insieme.siti.filter((s) => s.tipo === 'villaggio');
@@ -575,7 +580,7 @@ export function completaSiti(carta) {
     for (let s = 0; s < a.x.length; s++) strada[Math.floor(a.y[s]) * cols + Math.floor(a.x[s])] = 1;
   }
   const dStrada = distanzaDa(cols, rows, (i) => strada[i] === 1);
-  const n = conta(SITI.tipi.accampamento.numero, seme, 51);
+  const n = conta(SITI.tipi.accampamento.numero, seme, 51, carta.densita);
   const nBriganti = Math.round(n * 0.4);
   scegliTipo(carta, insieme, F, 'accampamento', nBriganti, seme, (i) => (carta.bioma[i] === B.FORESTA && dStrada[i] >= 2 ? 1 + rampa(F.rocca[i], 6, 14) : -Infinity), ['briganti']);
   scegliTipo(carta, insieme, F, 'accampamento', n - nBriganti, seme ^ 0x2545, (i) => (dStrada[i] < 0.5 ? 1 : -Infinity), ['mercanti', 'soldati']);
@@ -696,7 +701,8 @@ export function verificaSiti(carta, limiti = { vuoto: 9, oltre: 6, frazione: 0.0
   for (const [tipo, T] of Object.entries(SITI.tipi)) {
     if (!T.numero) continue;
     const n = conti[tipo] ?? 0;
-    if (n < T.numero[0] * 0.75) errori.push(`${NOMI_SITI[tipo]}: ${n} (attesi ${T.numero[0]}–${T.numero[1]})`);
+    const k = carta.densita ?? 1, a = Math.round(T.numero[0] * k), b = Math.round(T.numero[1] * k);
+    if (n < a * 0.75) errori.push(`${NOMI_SITI[tipo]}: ${n} (attesi ${a}–${b})`);
   }
   const celle = new Set();
   // I vuoti si misurano sui luoghi veri: le capanne (una ogni 2–3 km²) li nasconderebbero tutti.

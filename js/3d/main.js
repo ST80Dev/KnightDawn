@@ -2396,7 +2396,7 @@ const cartaVista = createCartaVista(document.body, {
   conoscenza: () => (inStoria() && typeof Conoscenza !== 'undefined' && Conoscenza.attiva ? Conoscenza : null),
   onCambio: (aperta) => { tasti.clear(); minimappa?.nascondi(!!aperta); },
   cartaAttuale: () => carta,
-  generaCarta: (seme, avanzamento) => generaCartaAsincrona(seme, { avanzamento, cache: !PARAMETRI.has('rigenera') }),
+  generaCarta: (seme, avanzamento, regione) => generaCartaAsincrona(seme, { avanzamento, cache: !PARAMETRI.has('rigenera'), regione }),
   verificaSemi,
   posizione: () => (scenaAttuale?.tipo === 'mondo' && knight
     ? { x: (scenaAttuale.cx + knight.stato.x) / carta.cella, y: (scenaAttuale.cz + knight.stato.z) / carta.cella,
@@ -3377,7 +3377,7 @@ function frame(now) {
 }
 
 camera.position.set(0, 300, 900);          // vista provvisoria mentre il terreno si carica
-// Modalità reale, passo (a): solo il rilievo nella vista della Carta (non ci sono ancora Scene né partite).
+// Modalità reale (passi a–b): la Carta della regione nella vista della Carta (non ci sono ancora Scene né partite).
 if (PARAMETRI.get('mondo') === 'reale') cartaVista.apri();
 else init().then(() => {
   if (PARAMETRI.has('carta') && !inStoria()) cartaVista.apri();
