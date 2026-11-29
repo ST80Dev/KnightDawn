@@ -55,6 +55,11 @@ export const STRADE = {
     riuso: 0.55,                // passo già su strada: costo × questo
     abitati: { distanza: 12, massimo: 20 },   // km tra i nodi; abitati provvisori al più
     anelli: { rapporto: 1.6, entro: 25000 }, // collegamento in più se il giro sulla rete supera 1,6× il diretto
+    // Strade dirette tra villaggi vicini (richiesta dell'utente: «le strade sono nate per la via più breve, con il
+    // compromesso che fosse anche comoda»): fra due villaggi a distanza in [min, max] km, se il giro sulla rete supera
+    // `rapporto` volte la distanza e il tracciato diretto non è più lungo di `pratico` volte, una carrareccia in più;
+    // al più `perVillaggio` nuove per villaggio. Prima le coppie che risparmiano di più.
+    traVillaggi: { min: 1, max: 5, rapporto: 1.8, pratico: 1.5, perVillaggio: 2 },
     quotaMulattiera: 1500, quotaSentiero: 2100,   // m: tratti che salgono oltre diventano mulattiera / sentiero
     cime: { numero: 4, raggio: 6, quota: 1100, distanza: 10 },   // sentieri alle cime panoramiche
   },
@@ -438,6 +443,7 @@ export function aggiungiStrade(carta) {
     registra(celle, classe, -1, id, null, { x, y });
     collegati++;
   }
+  const traVillaggi = collegaVillaggiVicini(carta, archi, nodi, registra, traccia, cellaDi);
   // Sentieri dalla rete alle cime panoramiche e alle forcelle dei gruppi montuosi.
   const mete = cime(carta).map((c) => ({ ...c, tipo: 'cima' }));
   for (const g of carta.massicci ?? []) for (const f of g.forcelle) mete.push({ x: f.x, y: f.y, tipo: 'forcella' });
@@ -460,8 +466,68 @@ export function aggiungiStrade(carta) {
     for (let s = 1; s < a.x.length; s++) l += Math.hypot(a.x[s] - a.x[s - 1], a.y[s] - a.y[s - 1]);
     km[a.classe] = (km[a.classe] ?? 0) + l * carta.cella / 1000;
   }
-  carta.strade = { nodi, archi, rami, ponti, info: { rami: rami.length, nodi: N, villaggiCollegati: collegati, archi: archi.length, ponti: ponti.length, guadi, km, ms: performance.now() - t0 } };
+  carta.strade = { nodi, archi, rami, ponti, info: { rami: rami.length, nodi: N, villaggiCollegati: collegati, traVillaggi, archi: archi.length, ponti: ponti.length, guadi, km, ms: performance.now() - t0 } };
   return carta;
+}
+
+/**
+ * Strade dirette tra villaggi vicini (STRADE.carta.traVillaggi). Misurato prima (seme 570549): su 429 coppie di villaggi
+ * a 1–5 km, 205 avevano sulla rete un giro più lungo del doppio (fino a 17,9 km per 2,1 km in linea d'aria): la rete
+ * passa da rocca a rocca e i villaggi vi si attaccano col tratto più corto, quindi fra due villaggi vicini conveniva
+ * tagliare per i campi. Distanze sulla rete: Dijkstra sulle celle degli archi, aggiornato dopo ogni strada nuova.
+ */
+function collegaVillaggiVicini(carta, archi, nodi, registra, traccia, cellaDi) {
+  const V = STRADE.carta.traVillaggi, { cols, cella, quota } = carta, C = STRADE.carta;
+  const vicini = new Map();                         // cella → Map(cella vicina → km)
+  const lega = (i, j) => {
+    if (i === j) return;
+    const l = Math.hypot((i % cols) - (j % cols), ((i / cols) | 0) - ((j / cols) | 0)) * cella / 1000;
+    for (const [a, b] of [[i, j], [j, i]]) { if (!vicini.has(a)) vicini.set(a, new Map()); const m = vicini.get(a); m.set(b, Math.min(m.get(b) ?? Infinity, l)); }
+  };
+  const aggiungiArco = (a) => { for (let s = 1; s < a.x.length; s++) lega(cellaDi(a.x[s - 1], a.y[s - 1]), cellaDi(a.x[s], a.y[s])); };
+  archi.forEach(aggiungiArco);
+  const sullaRete = (da, a, limite) => {             // km sulla rete fra due celle (Infinity oltre `limite`)
+    if (da === a) return 0;
+    const D = new Map([[da, 0]]), coda = [[0, da]];
+    while (coda.length) {
+      let m = 0; for (let k = 1; k < coda.length; k++) if (coda[k][0] < coda[m][0]) m = k;
+      const [d, u] = coda.splice(m, 1)[0];
+      if (u === a) return d;
+      if (d > limite || d > (D.get(u) ?? Infinity)) continue;
+      for (const [v, l] of vicini.get(u) ?? []) if (d + l < (D.get(v) ?? Infinity)) { D.set(v, d + l); coda.push([d + l, v]); }
+    }
+    return Infinity;
+  };
+  const villaggi = (carta.siti ?? []).filter((v) => v.tipo === 'villaggio').map((v) => {
+    const x = v.x / cella, y = v.z / cella, nodo = nodi.find((k) => k.tipo === 'villaggio' && k.sito === v.id);
+    return { v, x, y, cella: cellaDi(x, y), nodo, nuove: 0 };
+  }).filter((q) => vicini.has(q.cella));
+  const coppie = [];
+  for (let i = 0; i < villaggi.length; i++) for (let j = i + 1; j < villaggi.length; j++) {
+    const A = villaggi[i], B = villaggi[j], e = Math.hypot(A.x - B.x, A.y - B.y) * cella / 1000;
+    if (e >= V.min && e <= V.max && A.cella !== B.cella) coppie.push({ A, B, e });
+  }
+  // Prima il risparmio sulla rete di oggi (stima), poi si ricontrolla ogni coppia sulla rete aggiornata.
+  for (const c of coppie) c.rete = sullaRete(c.A.cella, c.B.cella, V.rapporto * V.max * 2);
+  coppie.sort((u, v) => (v.rete - v.e) - (u.rete - u.e));
+  let fatte = 0, km = 0;
+  for (const c of coppie) {
+    const { A, B, e } = c;
+    if (A.nuove >= V.perVillaggio || B.nuove >= V.perVillaggio) continue;
+    if (sullaRete(A.cella, B.cella, V.rapporto * e) <= V.rapporto * e) continue;
+    let classe = 'carrareccia', celle = traccia(classe, [A.cella], B.cella);
+    if (!celle) continue;
+    const qMax = Math.max(...celle.map((k) => quota[k]));
+    if (qMax > C.quotaMulattiera) { classe = qMax > C.quotaSentiero ? 'sentiero' : 'mulattiera'; celle = traccia(classe, [A.cella], B.cella) ?? celle; }
+    let L = 0;
+    for (let s = 1; s < celle.length; s++) L += Math.hypot((celle[s] % cols) - (celle[s - 1] % cols), ((celle[s] / cols) | 0) - ((celle[s - 1] / cols) | 0)) * cella / 1000;
+    if (L > V.pratico * Math.max(e, 1)) continue;
+    const prima = archi.length;
+    registra(celle, classe, A.nodo ? A.nodo.id : -1, B.nodo ? B.nodo.id : -1, A.nodo ?? null, B.nodo ?? null);
+    for (let k = prima; k < archi.length; k++) aggiungiArco(archi[k]);
+    A.nuove++; B.nuove++; fatte++; km += L;
+  }
+  return { strade: fatte, km: Math.round(km) };
 }
 
 const RANGO = { maestra: 3, carrareccia: 2, mulattiera: 1, sentiero: 0 };
