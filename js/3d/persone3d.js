@@ -41,7 +41,13 @@ const APERTURA = 0.21;  // rad: quanto le braccia si staccano dal corpo a riposo
 // Ampiezze dell'andatura (rad): gambe ±OSC, braccia meno (il verso sta nell'attributo del vertice)
 const OSC_GAMBA = 1.0;
 const OSC_BRACCIO = -0.62;   // segno opposto: braccio e gamba dello stesso lato vanno in controtempo
-const CICLO = 1.5;           // m percorsi in un ciclo completo di passo (due passi)
+// Andatura: ogni gamba ha un appoggio (60 % del ciclo: il piede sta fermo a terra mentre il corpo gli passa sopra) e
+// un volo (il piede torna avanti col ginocchio piegato). La lunghezza del ciclo è in unità del modello (statura 1,72 m)
+// e si accorcia con l'ampiezza: chi va piano fa passi più corti e più lenti. Il ritmo (update) la divide per la scala
+// della persona, così i piedi non scivolano né per i bambini né per gli adulti.
+const CICLO = 1.45;          // m del modello percorsi in un ciclo completo (due passi) ad ampiezza 1
+const APPOGGIO = 0.6;        // parte del ciclo con il piede a terra
+const GAMBA = H.anca;        // dall'anca alla suola
 
 // Capigliature: dal seme. Scuro comune, biondo e rosso più rari, grigio e bianco per i vecchi.
 const CAPELLI = [
@@ -301,6 +307,21 @@ function innesta(shader) {
       // z: 1 = elmo e lancia (guardia) · w: attrezzo da viandante (ATTREZZI, 0 nessuno)
       attribute vec4 iRuolo;
       const float KD_TESTA_Y = ${H.testa.toFixed(3)};
+      // Angolo dell'anca (positivo: gamba indietro) alla fase p (0–1) di quella gamba, con la piega del ginocchio
+      // (solo in volo) e quanto peso porta (0 in volo; nel doppio appoggio passa dal piede dietro a quello davanti). In appoggio il piede va indietro a velocità costante rispetto al corpo:
+      // è il corpo che avanza sopra un piede fermo.
+      float kdAnca(float p, float zs, out float piega, out float terra) {
+        float z;
+        if (p < ${APPOGGIO.toFixed(2)}) {
+          z = zs * (1.0 - 2.0 * p / ${APPOGGIO.toFixed(2)});
+          piega = 0.0; terra = min(1.0, p * 10.0) * min(1.0, (${APPOGGIO.toFixed(2)} - p) * 10.0);   // peso: passa da un piede all'altro
+        } else {
+          float u = (p - ${APPOGGIO.toFixed(2)}) / ${(1 - APPOGGIO).toFixed(2)};
+          z = zs * (2.0 * u * u * (3.0 - 2.0 * u) - 1.0);
+          piega = sin(3.14159265 * u); terra = 0.0;
+        }
+        return asin(clamp(-z / ${GAMBA.toFixed(3)}, -0.9, 0.9));
+      }
       void kdRuota(inout vec3 p, float y0, float a) {
         float c = cos(a), s = sin(a);
         float dy = p.y - y0, dz = p.z;
@@ -315,13 +336,22 @@ function innesta(shader) {
       vColor = vec4(kdTinta, 1.0);`)
     // Gli angoli si calcolano una volta sola qui e servono anche a `begin_vertex`, più sotto nello stesso main().
     .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
-      float kdS = sin(iMoto.x);
-      float kdA1 = aSnodo.x * kdS * iMoto.y * 0.40;                             // anca o spalla
-      float kdA2 = aSnodo.z * iMoto.y * 0.58 * max(0.0, aSnodo.x * kdS);        // ginocchio: piega all'indietro
-      // Seduti (conducenti, cavalieri dei veicoli: js/3d/carri3d.js): cosce in avanti, stinchi di nuovo giù, braccia
-      // avanti alle redini; in sella le gambe si aprono attorno al cavallo. In piedi iRuolo.xy è zero: niente cambia.
       float kdGamba = step(0.8, abs(aSnodo.x));                                 // gambe 1,0 · braccia 0,62
       float kdBraccio = step(0.3, abs(aSnodo.x)) * (1.0 - kdGamba);
+      // Le due gambe in controfase; il braccio va in controtempo con la gamba del suo lato (il suo verso è opposto)
+      float kdZs = 0.5 * ${APPOGGIO.toFixed(2)} * ${CICLO.toFixed(3)} * iMoto.y;   // mezza escursione del piede a terra
+      float kdP = iMoto.x / 6.2831853;
+      float kdPgS, kdTeS, kdPgD, kdTeD;
+      float kdAS = kdAnca(fract(kdP), kdZs, kdPgS, kdTeS);                      // gamba sinistra (verso +1)
+      float kdAD = kdAnca(fract(kdP + 0.5), kdZs, kdPgD, kdTeD);                // gamba destra
+      bool kdSin = aSnodo.x * (kdGamba > 0.5 ? 1.0 : -1.0) > 0.0;
+      float kdAg = kdSin ? kdAS : kdAD;
+      float kdA1 = kdGamba * kdAg - kdBraccio * 0.55 * kdAg;                    // anca o spalla
+      float kdA2 = aSnodo.z * (0.15 + 0.6 * iMoto.y) * (kdSin ? kdPgS : kdPgD); // ginocchio: piega in volo
+      // Il corpo scende quando le gambe sono aperte: l'anca resta a una gamba di distanza dal piede a terra
+      float kdCaduta = ${GAMBA.toFixed(3)} * (1.0 - (kdTeS * cos(kdAS) + kdTeD * cos(kdAD)) / max(1e-3, kdTeS + kdTeD));
+      // Seduti (conducenti, cavalieri dei veicoli: js/3d/carri3d.js): cosce in avanti, stinchi di nuovo giù, braccia
+      // avanti alle redini; in sella le gambe si aprono attorno al cavallo. In piedi iRuolo.xy è zero: niente cambia.
       kdA1 += iRuolo.x * (-1.35 * kdGamba - 0.8 * kdBraccio);
       kdA2 += iRuolo.x * 1.45 * aSnodo.z;
       float kdApri = sign(aSnodo.x) * iRuolo.y * kdGamba;
@@ -359,7 +389,7 @@ function innesta(shader) {
       // Elmo e lancia: chi non è una guardia li chiude in un punto (triangoli degeneri, zero pixel); così gli attrezzi.
       float kdVedi = aSet < 1.5 ? iRuolo.z : (abs(aSet - iRuolo.w) < 0.5 ? 1.0 : 0.0);
       if (aSet > 0.5) transformed = mix(vec3(0.0, 1.0, 0.0), transformed, kdVedi);
-      transformed.y += abs(kdS) * 0.035 * iMoto.y;`);                           // il corpo sale e scende col passo
+      transformed.y -= kdCaduta * (1.0 - iRuolo.x);`);                          // il corpo scende a gambe aperte
 }
 
 /** Colore esadecimale → terna GLSL nello spazio di lavoro (come fa THREE.Color per i colori dei vertici). */
@@ -450,12 +480,14 @@ export function creaPersone() {
       /** @param {{ modo:'fermo'|'cammina', velocita:number }} stato */
       update(dt, stato) {
         const cammina = stato.modo === 'cammina';
-        const v = cammina ? Math.max(0.3, stato.velocita || 0) : 0.35;
-        // Camminando il ritmo segue la velocità; da fermi resta un dondolio appena accennato (non statue).
-        dato.fase += dt * (cammina ? (Math.PI * 2 * v) / CICLO : 0.9);
-        if (dato.fase > Math.PI * 4) dato.fase -= Math.PI * 4;
-        const voluta = cammina ? 1 : 0.055;
+        const v = cammina ? Math.max(0.2, stato.velocita || 0) : 0;
+        // Ampiezza dalla velocità rispetto alla statura: piano passi corti, i bambini passi più ampi per la loro taglia.
+        // Il ritmo divide la velocità per il ciclo di quell'ampiezza (in m del mondo): il piede a terra non scivola.
+        // Da fermi resta un dondolio appena accennato (non statue).
+        const voluta = cammina ? THREE.MathUtils.clamp(Math.sqrt(v / (1.25 * scala.y)), 0.35, 1.15) : 0.055;
         dato.amp += (voluta - dato.amp) * Math.min(1, dt * 7);
+        dato.fase += dt * (cammina ? (Math.PI * 2 * v) / (CICLO * Math.max(0.3, dato.amp) * scala.z) : 0.9);
+        if (dato.fase > Math.PI * 4) dato.fase -= Math.PI * 4;
       },
     };
   }

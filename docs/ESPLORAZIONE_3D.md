@@ -880,6 +880,24 @@ con copertura, fiumi mostrati, clima, luoghi, nomi e fazioni generati dalle stes
     dalla riva), livello dalla mediana della superficie; il fondo si scava 0,15 m per metro dalla riva, al più 30 m.
     Entrano in `livelloLago` (acqua delle Scene, griglia, Carta zoomata), non nella Carta da 1 km: niente approdi né
     traghetti su questi laghi.
+- **Varietà fra le partite (deciso con l'utente, 29/11/2026).** Sul rilievo vero fiumi e terreno sono sempre gli stessi
+  e il generatore non vi forma laghi (0 su ogni seme: niente conche chiuse). Due aggiunte, solo in modalità reale:
+  - **Rocche:** `LUOGHI.caso` = 0,5 moltiplica stime e punteggi per un fattore fra 0,5 e 1,5 dal seme. Prima, cambiando
+    seme, 17–20 rocche su 21–22 restavano entro 2 km; ora 8–10 su 22–23 (i punti migliori del terreno restano più
+    probabili). Il mondo generato ha caso 0 (invariato).
+  - **Laghi inventati** (`LAGHI_INVENTATI`, `js/mondo/reale.js`): 2–4 per partita, su fiumi medi (bacino 40–600 km²)
+    in valli strette, fondovalle 150–950 m, a ≥ 14 km fra loro e ≥ 6 km dal bordo. Uno sbarramento a cresta come una
+    frana (18–40 m sopra il fondovalle, fianchi al 22 %, largo fin dove i versanti superano la cresta) entra nel
+    rilievo fine (`rilievoFine.sbarramenti`); a monte il lago è un lago fine a 62,5 m (riempimento sotto il livello,
+    0,3–6 km²). Sulla Carta le celle allagate per più del 40 % sono lago (luoghi e biomi lo vedono). Niente approdi.
+    Semi di prova: 570549 → 4 laghi (0,3–4,9 km²); 12345 → 4; 777 → 2. In modalità reale i laghi delle Scene vengono
+    solo dai laghi fini (veri e inventati), non dall'indicatore a 1 km.
+- **Passo (d), menu e salvataggi (29/11/2026):** nel menu d'avvio, «Nuova partita» ha la riga «Mondo» (mondo generato /
+  Nord Marche e Romagna). Ogni mondo ha le sue partite: `Save.mondo` nel salvataggio e slot a parte (7 Libera, 8 Storia
+  sul mondo reale; 0 e 6 restano del mondo generato), con «Continua», «Scarica» e il file JSON che porta il suo mondo.
+  La partenza a Tavullia resta solo nel mondo generato. La vista della Carta genera le anteprime nel mondo della
+  partita. Crediti del rilievo (Copernicus) nel menu. `?mondo=reale` da solo resta la scorciatoia di sviluppo senza
+  salvataggi; `?mondo=reale&libera` (o `&storia`) continua o comincia la partita del mondo reale.
 
 ## M7 — Rocca e borgo — fase corrente
 
@@ -2922,7 +2940,7 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
 5. **Il cavaliere seduto** richiede una posa in sella in `knight3d.js` (gambe piegate, piedi nelle staffe, niente IK a
    terra): piccola modifica a un file non mio, da concordare con la sessione «M1 - Grafica».
 
-### Decisioni (approvate dall'utente, novembre 2026: tasti E e F, ricomparsa fuori vista, passo 1,8 / trotto 8 / galoppo 18 (rivisti il 28/11), ronzino provvisorio)
+### Decisioni (approvate dall'utente, novembre 2026: tasti E e F, ricomparsa fuori vista, passo 2,4 (era 1,8) / trotto 8 / galoppo 18 (rivisti il 28/11), ronzino provvisorio)
 
 - **Tasti.** Occupati: W A S D, frecce, Shift, Ctrl, C, M, P, R, T, V, F2, F3, F4, F8, F9. Proposta:
   - **E** = monta in sella (entro ~3 m dal cavallo; scritta «E: monta in sella») e smonta. È lo stesso tasto previsto
@@ -2947,7 +2965,7 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
     trucco, accettabile perché non si vede). **Al cambio di Scena** (viaggio sulla Carta) viaggia con il cavaliere e
     ricompare accanto. Il cavaliere non lo attraversa: a piedi il cavallo è un ostacolo come un tronco (due cerchi).
 - **In sella:**
-  - andature **passo 1,8 m/s** (interruttore Ctrl, come la camminata), **trotto 8** (normale), **galoppo 18** (Shift)
+  - andature **passo 2,4 m/s** (era 1,8; alzato il 29/11: «al passo vado più veloce a piedi») (interruttore Ctrl, come la camminata), **trotto 8** (normale), **galoppo 18** (Shift)
     [rivisto con l'utente il 28/11/2026, prima trotto 5 e galoppo 13: a cavallo le distanze devono sembrare più corte, non
     realismo]. Attenzione: a 18 m/s il blocco da 2 km cambia ogni ~2 minuti; serve il cambio di blocco senza scatto
     (M7 passo 9, orizzonte dalla griglia G7) prima del galoppo veloce. Valori da tarare provando;
@@ -3035,7 +3053,7 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
    pendenze, ostacoli ogni 1,5 m, ricontrollata 3 volte al secondo), taglia dritto verso un posto a ~4,5 m dal
    cavaliere, fuori dal cono di ±29° alle sue spalle (la camera) e, se lui cammina, non davanti a lui (si scansa);
    preferisce la sinistra. Velocità voluta = 0,9 × quella del cavaliere + 1,1 × il distacco, fino a 13 m/s; passo,
-   trotto (da 2,8 m/s) e galoppo (da 10 m/s) con isteresi. Gambe: zoccoli che vanno indietro a terra e tornano avanti
+   trotto (da 3,2 m/s, torna al passo sotto 2,9) e galoppo (da 10 m/s) con isteresi. Gambe: zoccoli che vanno indietro a terra e tornano avanti
    sollevati, con lo sfasamento di ogni andatura (passo laterale a 4 tempi, trotto a diagonali, galoppo a 3 tempi);
    gomito e grassella scorrono di ±0,2 m (spalla e anca che ruotano), il corpo scende solo per gli zoccoli a terra;
    sobbalzo, dondolo al galoppo, collo che pompa, coda alzata. Pendenze con la curva propria (`pendenzaCavallo`):
@@ -3124,6 +3142,20 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
   morso lungo i lati del collo fino alle mani del cavaliere in sella (`knight.mani()`, dopo la sua posa) o all'arcione
   quando nessuno le tiene; una mesh in più rifatta a ogni fotogramma (120 triangoli, stesso materiale del corpo).
   Totale: 5.776 triangoli, 16 chiamate, 13 oggetti (le redini non sono uno snodo: il tetto di 12 snodi resta).
+  Testa e collo, terza revisione (stesso giorno, «muso ancora cilindrico, poca differenza tra muso e testa; chinandosi
+  il fondo del collo spunta dalla schiena come un pezzo di legno»). Testa: cranio e ganasce larghi 0,25 m (prima 0,21),
+  canna nasale stretta a 0,12 m a metà, muso che si riallarga a 0,155 m su labbra e mento; rilievi di ganascia e arcata
+  più marcati, fianchi della canna appena incavati; guance dei finimenti in 4 tratti che seguono il fianco, occhi e
+  morso spostati sulla superficie nuova. Collo: la prima sezione stava sul tratto in salita dietro il perno e il suo
+  bordo alto finiva ~17 cm dietro, così brucando (collo ruotato di ~1,4 rad) si alzava come una leva fino a 19 cm sopra
+  la schiena; ora il collo parte sul perno (z 0,52) e sporge al massimo 4 cm (la criniera sul garrese), misurato in
+  Node contro il profilo del tronco. Totale: 5.912 triangoli (testa a 18 suddivisioni), 16 chiamate.
+  **Sguardo in sella** (chiesto dall'utente il 29/11): da fermo e al passo il giro (mouse o A/D) va prima alla testa del
+  cavaliere, e con lei alla camera, fino a 0,6 rad (~34°: 70 % testa, 30 % busto), mentre il cavallo tiene la rotta;
+  solo l'eccesso fa girare il cavallo (con i tasti, a testa girata del tutto). Girando dall'altra parte la testa torna
+  prima avanti. Camminando senza girare per 1,5 s la testa torna avanti da sola (0,35 rad/s); al trotto e al galoppo
+  torna subito (1,5 rad/s) e il giro va tutto al cavallo. `cavallo.stato.sguardo` → `sella().sguardo` →
+  `knight.stato.sguardo` (0 a piedi) → la camera mira a `direzione − sguardo`. Valori in `CAVALLO_CFG.sella.sguardo`.
 
 ### Accordi con le altre sessioni (novembre 2026)
 
@@ -3866,6 +3898,13 @@ non arrivava più nessuna strada. Ora un capo che sta su una porta non si taglia
 l'altra strada, che ci arriva sopra). Misura (30 semi, 973 porte con strade): porte che nessun tracciato fine raggiunge
 entro 3 m **45 → 0**; tratti fusi 2472 → 2437; coppie di strade affiancate oltre 200 m 128 → 128 (83,6 → 83,8 km).
 
+**Carta zoomata: segni di rocche e città, rotte** (segnalato dall'utente: cliccando a molti pixel dal segno della rocca
+si finiva dentro il borgo, le strade finivano lontano dal segno; le rotte per mare, larghe almeno 120 m, da vicino erano
+una fascia enorme accanto all'ancora). Il segno dei luoghi maggiori cresce un po' con lo zoom (1 + 0,2·log2 z, fino a
+×1,8); quando il borgo vero è più grande di 1,5 volte il segno, sotto il segno si disegna la sua pianta (i poligoni dei
+piani: rocca, borgo, rampa), velata nel colore del luogo con il contorno, sulla Carta e sulla minimappa. Le strade arrivano
+al contorno, alla porta. Un clic sul segno porta fuori dalla porta (come «Vai a»). Le rotte sono larghe 1,6 pixel a ogni zoom.
+
 
 ## Veicoli sulle strade (28/11/2026) — tipi 1–3 provati e uniti (PR #266); carro a buoi fatto, da provare
 
@@ -3966,7 +4005,13 @@ resta vivo con il cavaliere a 7 km e dopo un riposo, e arriva dopo 2 ore di Scen
   50 m (rifatto ogni 150 m di cammino) e nascono persone dove la densità le vuole, durante il gioco solo oltre 350 m;
   al più 20 vive. Misurato in Node sul seme 570549: viandanti attesi **entro 250 m** (quelli che si vedono) 3,3 vicino ai
   borghi, 1,75 vicino ai villaggi, 0,7 in campagna (attesi meno di 0,5 nel 23 % dei punti di campagna).
-- **Come camminano**: sul ciglio sinistro (0,45 m dal bordo), 0,95–1,3 m/s secondo chi sono, più lenti in salita. Se il
+- **Come camminano**: sul ciglio sinistro (0,45 m dal bordo), 1,05–1,35 m/s secondo chi sono (bambini e venditori con
+  la gerla più lenti), più lenti in salita.
+  **Andatura** (`js/3d/persone3d.js`, la stessa degli abitanti dei borghi e di chi accompagna i veicoli): ogni gamba sta a
+  terra per il 60 % del ciclo con il piede fermo mentre il corpo gli passa sopra, poi torna avanti col ginocchio piegato;
+  il corpo scende a gambe aperte. Il passo si accorcia andando piano e si adatta alla statura (cadenza = velocità /
+  lunghezza del ciclo in m del mondo), così il piede non scivola: ~1,7 passi/s a 1,2 m/s per un adulto, ~2,5 per un
+  bambino. Prima (fino al 29/11) le gambe oscillavano come pendoli senza appoggio: piedi in aria e strisciati. Se il
   cavaliere, il cavallo o un veicolo stanno sul loro passo (da 1,2 m dietro a 2,6 m davanti) **si scansano** di 1,3 m
   sulla banchina, o verso il centro se fuori non c'è posto; senza varco si fermano e aspettano, poi tornano sul ciglio.
   Ai capi della strada entrano nel borgo o nel villaggio, proseguono oltre l'incrocio o tornano indietro. Nei villaggi

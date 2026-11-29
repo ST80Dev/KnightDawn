@@ -81,16 +81,16 @@ export const VIANDANTI = {
   },
 };
 const PERSONE_VIA = {
-  contadino: { ruolo: 'popolano', attrezzo: 'zappa', vel: 1.15, n: 5, nome: 'Un contadino',
+  contadino: { ruolo: 'popolano', attrezzo: 'zappa', vel: 1.25, n: 5, nome: 'Un contadino',
     riga: '«La terra è dura quest\'anno, ma non mente.» Si rimette la zappa in spalla e tira dritto.' },
-  pellegrino: { ruolo: 'popolano', attrezzo: 'pellegrino', vel: 1.05, n: 3, nome: 'Un pellegrino', vesti: ['#4a4038', '#5a5048', '#3e3a36'],
+  pellegrino: { ruolo: 'popolano', attrezzo: 'pellegrino', vel: 1.15, n: 3, nome: 'Un pellegrino', vesti: ['#4a4038', '#5a5048', '#3e3a36'],
     riga: '«Vado al santuario, a piedi come si deve. Pregate per me, cavaliere, e io per voi.»' },
-  venditore: { ruolo: 'popolano', attrezzo: 'gerla', vel: 0.95, n: 3, nome: 'Un venditore ambulante', vesti: ['#6a2c2a', '#2f4a6a', '#5a4a2a'],
+  venditore: { ruolo: 'popolano', attrezzo: 'gerla', vel: 1.05, n: 3, nome: 'Un venditore ambulante', vesti: ['#6a2c2a', '#2f4a6a', '#5a4a2a'],
     riga: '«Aghi, nastri, coltelli e sale! Per un cavaliere, prezzo da amico.»' },
-  popolano: { ruolo: 'popolano', vel: 1.2, n: 3, nome: 'Un viandante', riga: 'Un cenno del capo, e tira dritto per la sua strada.' },
-  popolana: { ruolo: 'popolana', vel: 1.15, n: 3, nome: 'Una contadina', vesti: ['#7a5a48', '#6a6a50', '#8a6a5a', '#5a5040'],
+  popolano: { ruolo: 'popolano', vel: 1.35, n: 3, nome: 'Un viandante', riga: 'Un cenno del capo, e tira dritto per la sua strada.' },
+  popolana: { ruolo: 'popolana', vel: 1.25, n: 3, nome: 'Una contadina', vesti: ['#7a5a48', '#6a6a50', '#8a6a5a', '#5a5040'],
     riga: '«Buona giornata, signore. Al mercato si va presto, o non resta niente.»' },
-  bambino: { ruolo: 'bambino', vel: 1.3, n: 3, nome: 'Un bambino', riga: 'Vi fissa a bocca aperta, poi scappa via ridendo.' },
+  bambino: { ruolo: 'bambino', vel: 1.1, n: 3, nome: 'Un bambino', riga: 'Vi fissa a bocca aperta, poi scappa via ridendo.' },
 };
 
 // ─── Battute per strada (richiesta dell'utente, 29/11/2026): colore per mestiere e stagione, la meta, una voce ───
