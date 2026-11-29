@@ -507,12 +507,14 @@ const GRADI = Math.PI / 180;
 // zoccolo a terra, sfasamento di ogni gamba [AS, AD, PS, PD] (anteriore/posteriore, sinistra/destra) e quanto si alza
 // lo zoccolo. Passo a 4 tempi (laterale), trotto a diagonali, galoppo a 3 tempi con sospensione (piede sinistro avanti).
 // Le falcate sono più corte del vero (gambe rigide dal gomito): la frequenza compensa.
+// Rivisti con l'utente (29/11): trotto più lento a parità di velocità (cicli più lunghi), galoppo a falcate più lunghe
+// (meno appoggi a terra). falcata = escursione massima dello zoccolo a terra (oltre, lo zoccolo scivola un poco).
 export const ANDATURE = {
-  passo:   { ciclo: () => 1.5, appoggio: 0.62, sfasa: [0.25, 0.75, 0, 0.5], alza: 0.1 },
-  trotto:  { ciclo: (v) => lerp(2.0, 2.9, clamp((v - 3) / 6, 0, 1)), appoggio: 0.42, sfasa: [0, 0.5, 0.5, 0], alza: 0.17 },
-  galoppo: { ciclo: (v) => lerp(3.4, 5.2, clamp((v - 10) / 8, 0, 1)), appoggio: 0.34, sfasa: [0.6, 0.33, 0.33, 0], alza: 0.22 },
+  passo:   { ciclo: () => 1.5, appoggio: 0.62, sfasa: [0.25, 0.75, 0, 0.5], alza: 0.1, falcata: 0.95 },
+  trotto:  { ciclo: (v) => lerp(2.6, 3.7, clamp((v - 3) / 6, 0, 1)), appoggio: 0.4, sfasa: [0, 0.5, 0.5, 0], alza: 0.2, falcata: 1.15 },
+  galoppo: { ciclo: (v) => lerp(4.6, 7.2, clamp((v - 10) / 8, 0, 1)), appoggio: 0.3, sfasa: [0.6, 0.33, 0.33, 0], alza: 0.28, falcata: 1.4 },
 };
-const FALCATA_MAX = 0.95;   // m: escursione massima dello zoccolo a terra (oltre, al galoppo, lo zoccolo scivola un poco)
+const METRI_PER_RADIANTE = 0.7;   // m di passi per radiante girando sul posto (gli zoccoli a ~0,7 m dal centro)
 
 /** Andatura per la velocità v (m/s), con isteresi rispetto a quella attuale (niente sfarfallio al limite). */
 export function sceltaAndatura(v, attuale = 'passo') {
@@ -583,11 +585,13 @@ export function createCavallo(terrain, ostacoli = []) {
     bruca: 0,               // 0 → 1: testa giù a brucare
     sobbalzo: 0, dondolo: 0, abbassa: 0,
     passiGiro: 0,           // m/s «equivalenti» dei passi fatti girando sul posto (animazione)
+    giroFatto: 0,           // rad girati in questo fotogramma (le gambe fanno passi invece di strisciare)
     limitePendenza: null,   // in sella: 'trotto' | 'passo' se la pendenza limita l'andatura, 'rifiuta' se non va
   };
   const tracce = [];        // { x, z } del cavaliere, un punto ogni cfg.passoTraccia m, dal più vecchio
   const pesi = { passo: 1, trotto: 0, galoppo: 0 };          // andature mescolate nel cambio
-  const anda = { sfasa: [...ANDATURE.passo.sfasa], appoggio: ANDATURE.passo.appoggio, alza: ANDATURE.passo.alza, ciclo: 1.5 };
+  const anda = { sfasa: [...ANDATURE.passo.sfasa], appoggio: ANDATURE.passo.appoggio, alza: ANDATURE.passo.alza, ciclo: 1.5,
+    falcata: ANDATURE.passo.falcata };
   let self = null;
   let tLinea = 0, lineaDiretta = false;                       // linea libera verso il cavaliere (ricontrollata ~3 volte al s)
   let inBruca = false, tBruca = 0, saltato = 0;
@@ -816,7 +820,10 @@ export function createCavallo(terrain, ostacoli = []) {
     if (v > 0 || Math.abs(manca) > 0.3 && gap > 0.6) {
       const velRot = { passo: 1.6, trotto: 1.2, galoppo: 0.8 }[stato.andatura];
       const dir = angolo(stato.direzione + clamp(manca, -velRot * dt, velRot * dt));
-      if (inadatto(stato.x, stato.z, dir) <= inadatto(stato.x, stato.z, stato.direzione)) stato.direzione = dir;
+      if (inadatto(stato.x, stato.z, dir) <= inadatto(stato.x, stato.z, stato.direzione)) {
+        stato.giroFatto += Math.abs(angolo(dir - stato.direzione));
+        stato.direzione = dir;
+      }
       if (Math.abs(manca) > 1.2) v = Math.min(Math.max(v, 0.7), cfg.velPasso);
     }
     // Pendenza davanti: rallenta, limita l'andatura o rifiuta
@@ -901,7 +908,8 @@ export function createCavallo(terrain, ostacoli = []) {
     anda.ciclo += (A.ciclo(v) - anda.ciclo) * r;
     stato.fase = ((stato.fase + percorso / anda.ciclo) % 1 + 1) % 1;   // all'indietro il ciclo va a ritroso
     const moto = clamp(v / 0.6, 0, 1);       // 0 fermo → 1 in marcia
-    const S = Math.min(anda.appoggio * anda.ciclo, FALCATA_MAX) * moto;
+    anda.falcata += (A.falcata - anda.falcata) * r;
+    const S = Math.min(anda.appoggio * anda.ciclo, anda.falcata) * moto;
     mod.gambe.forEach((g, i) => {
       const p = ((stato.fase + anda.sfasa[i]) % 1 + 1) % 1;
       if (p < anda.appoggio) {               // a terra: lo zoccolo va indietro rispetto al corpo
@@ -937,7 +945,7 @@ export function createCavallo(terrain, ostacoli = []) {
     let abbassa = 0;
     const calcoli = mod.gambe.map((g) => {
       const G = g.G;
-      const scorre = clamp(g.f * 0.45, -0.2, 0.2);
+      const scorre = clamp(g.f * 0.45, -0.28, 0.28);
       const ry = G.y - CENTRO_Y, rz = G.z + scorre;
       // perno rispetto alla radice (corpo ruotato di -p attorno al suo centro)
       const py = CENTRO_Y + ry * cp + rz * sp, pz = -ry * sp + rz * cp;
@@ -1037,7 +1045,7 @@ export function createCavallo(terrain, ostacoli = []) {
   // Andature: passo (Ctrl, interruttore), trotto (normale), galoppo (Shift); all'indietro piano. Curve più larghe al
   // galoppo; niente giro sul posto al galoppo (da fermo si gira al passo). Pendenze con la curva del cavallo: in
   // discesa ripida l'andatura scende da sola, oltre i limiti non va.
-  let velAngolare = 0;
+  let velAngolare = 0, giroMouse = 0;
   function guida(dt, input) {
     const S = cfg.sella;
     const voluta = input.camminata ? 'passo' : input.corsa && !input.senzaGaloppo ? 'galoppo' : 'trotto';
@@ -1052,16 +1060,22 @@ export function createCavallo(terrain, ostacoli = []) {
       velAngolare *= Math.exp(-S.arrestoGiro * dt);
       if (Math.abs(velAngolare) < 1e-3) velAngolare = 0;
     }
-    const dGiro = velAngolare * dt + (input.giroMouse || 0);
+    // Il mouse non fa girare il cavallo di colpo: la rotazione chiesta si consuma a una velocità da cavallo
+    // (le gambe fanno i passi mentre gira), il resto arriva nei fotogrammi dopo.
+    giroMouse = clamp(giroMouse + (input.giroMouse || 0), -Math.PI, Math.PI);
+    const maxMouse = (v0 > 9 ? S.giro.galoppo : S.giro.passo + 0.6) * dt;
+    const daMouse = clamp(giroMouse, -maxMouse, maxMouse);
+    giroMouse -= daMouse;
+    const dGiro = velAngolare * dt + daMouse;
     if (dGiro !== 0) {
       // Girando, la groppa o il petto possono toccare un muro: il corpo ne viene spinto fuori, se di poco
       const dir = angolo(stato.direzione - dGiro);
       const [nx, nz] = spingiCorpo(stato.x, stato.z, dir, null);
       if (Math.hypot(nx - stato.x, nz - stato.z) < 0.3 && inadatto(nx, nz, dir) <= inadatto(stato.x, stato.z, stato.direzione)) {
         stato.direzione = dir; stato.x = nx; stato.z = nz;
-      } else velAngolare = 0;
+        stato.giroFatto += Math.abs(dGiro);
+      } else { velAngolare = 0; giroMouse = 0; }
     }
-    stato.passiGiro += (Math.abs(dGiro) * 0.6 / Math.max(dt, 1e-4) - stato.passiGiro) * avvicina(10, dt);
 
     // Velocità: andatura voluta, poi pendenza nel verso di marcia
     const verso = input.avanti > 0 ? 1 : input.avanti < 0 ? -1 : 0;
@@ -1109,7 +1123,10 @@ export function createCavallo(terrain, ostacoli = []) {
    */
   function update(dt, k = null, input = null) {
     const percorso = input ? guida(dt, input) : k ? segui(dt, k) : 0;
-    if (!input) stato.passiGiro *= Math.exp(-10 * dt);
+    // Girando, le gambe fanno passi: metri «equivalenti» per la fase e per l'ampiezza del passo
+    const giro = stato.giroFatto * METRI_PER_RADIANTE;
+    stato.giroFatto = 0;
+    stato.passiGiro += (giro / Math.max(dt, 1e-4) - stato.passiGiro) * avvicina(10, dt);
     stato.velEffettiva += (Math.abs(percorso) / Math.max(dt, 1e-4) - stato.velEffettiva) * avvicina(10, dt);
     if (stato.velEffettiva < 0.01) stato.velEffettiva = 0;
     // Fermo e lontano: animazione a metà frequenza (regola delle persone)
@@ -1119,7 +1136,8 @@ export function createCavallo(terrain, ostacoli = []) {
       dt = saltato;
     }
     saltato = 0;
-    animaGambe(dt, percorso);
+    // la fase avanza anche girando sul posto (nel verso della marcia, se c'è), così gli zoccoli non strisciano
+    animaGambe(dt, percorso + (percorso < 0 ? -giro : giro));
     posa(dt);
     anima(dt, k);
   }

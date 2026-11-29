@@ -3029,6 +3029,13 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
    c'è ancora (in Libera il clic sposta e basta), quindi `METRI_PER_PASSO_CAVALLO` si userà lì. Provato in Node
    (salvataggio e ripresa: in sella, vigore, posizione del cavallo) e in headless (ricarica a piedi e in sella).
 
+- **Correzioni dopo la prova dell'utente (29/11)**: girando (in sella o seguendo) il cavallo fa i passi mentre ruota,
+  invece di girare con gli zoccoli che strisciano: la fase delle gambe avanza anche con la rotazione (0,7 m di passi per
+  radiante) e la rotazione chiesta col mouse si consuma a velocità da cavallo (~2,2 rad/s da fermo, 0,8 al galoppo)
+  invece che di colpo. Trotto più lento a parità di velocità: ciclo 2,6–3,7 m (a 8 m/s 2,3 passi al secondo, prima
+  ~3). Galoppo a falcate più lunghe: ciclo 4,6–7,2 m (a 18 m/s 2,5 al secondo, prima ~3,5), zoccolo più alto,
+  escursione a terra fino a 1,4 m (gomito e grassella scorrono fino a ±0,28 m).
+
 ### Accordi con le altre sessioni (novembre 2026)
 
 - **M1 - Grafica**: la posa in sella in `knight3d.js` la fa questa sessione, con gli stessi snodi e le stesse misure,
