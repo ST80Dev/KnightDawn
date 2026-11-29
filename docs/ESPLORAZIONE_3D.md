@@ -3784,6 +3784,22 @@ l'acqua non è profonda 1,1 m (8–22 m) e fino a 6 m dentro terra perché ci si
 triangoli per approdo, materiali condivisi creati una volta. Prova minima: `?seme=825636&prova&centro=74875,23981`,
 145 chiamate contro 144 prima, nessun errore. Manca il comando «imbarcati» (viaggio, sessione di gioco G2).
 
+**Approdo accessibile, barca da traghetto** (segnalato dall'utente: gradino tra la riva alta e il pontile che il cavallo
+non scendeva, «uno scavo nel terrapieno che porta dolcemente al pontile»; barca senza fondo; barche troppo piccole per
+cavaliere, cavallo e altre persone; alla foce di un fiume pontile in mezzo all'acqua, irraggiungibile).
+- `pontileScena` (scena.js, calcolato alla prima richiesta e tenuto con la Carta, che salvata non cambia): il pontile
+  parte dalla terra asciutta sopra mare, lago **e acqua dei fiumi** (alla foce il fiume allarga l'acqua oltre la riva
+  della Carta; prima indietro lungo il verso dell'acqua, poi il punto asciutto più vicino entro 80 m); alla foce
+  l'impalcato sta sopra il pelo del fiume.
+- `scavaApprodi` (in `quotaFinale`): dietro l'impalcato una discesa larga 3,6 m con pareti a 35°, il cui profilo segue il
+  terreno dove è più basso e non sale mai più di 12° (il cavallo ci trotta), al più 60 m.
+- Riva bassa: dove dopo 6 m il terreno è ancora sotto l'impalcato, uno scivolo di tavole a 12° fino a terra.
+- Pontile largo 3 m, lungo 12–26 m; barca del traghetto 9,5 × 3,4 m, pagliolo 15 cm sopra il pelo (prima 13 cm sotto: dentro
+  si vedeva l'acqua). La barca del barcaiolo resta piccola.
+- Misura (30 semi, 359 pontili): punto di partenza in acqua 113 → 10; gradino all'attacco dell'impalcato oltre 35 cm
+  32 → 0; tratti oltre 22° nei 30 m dietro il pontile 58 → 1; impalcato che finisce 50 cm sopra il terreno 27 → 13
+  (misura senza lo scivolo, che li raccorda).
+
 ## Spalle dei ponti e acqua dei torrenti (novembre 2026) — fatto, misurato, da provare
 
 > Dalla sessione cardine, deciso dall'utente: gradini alle testate dei ponti (misurati da M4) e acqua dei torrenti che
