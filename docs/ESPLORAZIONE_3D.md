@@ -829,8 +829,8 @@ con copertura, fiumi mostrati, clima, luoghi, nomi e fazioni generati dalle stes
   Mercatore trasverso locale centrato sulla regione (deformazione < 0,01 %). Attribuzione nei crediti.
 - **File:** Carta da 1 km (13 KB, media della cella), mare per cella (7 KB), griglia fine da 62,5 m
   (2,2 MB, gzip di righe in differenze, decompresso con `DecompressionStream` del browser).
-  Dettaglio delle Scene: [TBD con l'utente] solo griglia + dettaglio procedurale, oppure tessere preparate da
-  31,25 m (~7 MB in tutto, 1–4 tessere di ~75 KB per Scena), oppure Terrarium scaricato.
+  Dettaglio delle Scene (deciso con l'utente): **tessere preparate da 31,25 m** dalla stessa fonte, ~7 MB in tutto,
+  1–4 tessere di ~75 KB per Scena; dettaglio procedurale solo sotto i ~30 m. Si preparano con il passo (c).
 - **Mare:** dalla WBM (codice 1, collegato al bordo), non da «quota ≤ 0». Fondale stilizzato come nel mondo
   generato: 40 m al primo punto di mare, poi 3 m per km.
 - **Densità dei luoghi:** la stessa del mondo generato (luoghi maggiori ogni ~18 km): con ~6.300 km² di terra,
