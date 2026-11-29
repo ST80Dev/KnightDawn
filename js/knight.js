@@ -103,12 +103,8 @@ const Knight = {
       viaggio:  null,
     };
 
-    this.reputazione = [
-      { id: 'vorn',     nome: 'Casata Vorn',      val: 0 },
-      { id: 'cervo',    nome: 'Ordine del Cervo',  val: 0 },
-      { id: 'mercanti', nome: 'Mercanti Liberi',   val: 0 },
-      { id: 'banditi',  nome: 'Banditi del Sud',   val: 0 },
-    ];
+    // Reputazione per casata (js/mondo/fazioni.js): le voci si creano alla prima occasione (cambiaRep).
+    this.reputazione = [];
 
     this.oro          = 3;
     this.cavallo      = null;   // il garzone parte a piedi: compra un ronzino al mercato

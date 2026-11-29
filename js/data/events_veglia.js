@@ -306,7 +306,6 @@ Events.register({
           Knight.equip.viaggio  = Knight.equip.viaggio  || 'Mantello da viandante';
           // La casata di partenza (generata, js/mondo/fazioni.js: il motore 3D la passa in ctx.casataPartenza).
           if (ctx.casataPartenza) Knight.cambiaRep(ctx.casataPartenza.id, 1, ctx.casataPartenza.nome);
-          else { const r = Knight.reputazione.find(x => x.id === 'vorn'); if (r) r.val = Math.min(5, r.val + 1); }
           ctx.log('Ti rialzi cavaliere. La Veglia è finita: ora i cronisti ti registrano.');
         },
       ],

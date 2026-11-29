@@ -94,6 +94,22 @@ vigoreEff − `sfida` + due dadi (±4), fra −3 e +3. Armatura e scudo riducono
 le ferite arrivano anche nei Round pari o vinti di poco; danni per nemico (`danno`); tratti delle bestie (veloce,
 branco, carica, veleno, timido) in `js/data/enemies.js`. Numeri della taratura in `docs/EARLY_GAME.md` §7 passo 5.
 
+**Costi dello scontro** [deciso con l'utente, 29/11/2026: fatica e ferite si pagano anche vincendo]. `Combat.COSTI`:
+- *ferite* a ogni Round, anche vinto: per Δ Slancio −2/−1/0/+1/+2 probabilità 100/90/75/60/45 % di un colpo da
+  1/0,75/0,55/0,4/0,3 colpi pieni; colpo pieno = `danno` del nemico × 1,4, meno armatura e scudo;
+- *fatica* (Forza) a ogni Round: 4, più 2 per punto di Slancio perso, × (0,6 + sfida/10) del nemico; tentare la fuga 4;
+  in sella × 0,7; a fine scontro la cronaca dice «Forza −N»;
+- **vigore e ferite si contano con Forza e Salute d'ingresso**: la fatica e le ferite di uno scontro pesano sul
+  successivo, non su quello in corso (il nemico non si stanca nei numeri; il suo logorarsi è nello Slancio). Senza questa
+  regola il duello alla pari scendeva al 20 % di vittorie.
+
+Misure (Node, 2000 scontri, Forza e Salute piene, pianura; Salute persa vincendo / in media; Forza persa):
+garzone col coltello contro il lupo 90 % vittorie, −7 / −8, −12; cavaliere (spada, giaco, scudo) contro predone 85 %,
+−5 / −5, −13; soldato 74 %, −11 / −13, −25; cavaliere avversario 36 % (perde 15 %), −19 / −26, −38; orso 36 % (perde
+14 %), −26 / −37, −33; branco 94 %, −9 / −9, −20. Prima: vincendo quasi nessuna ferita (−0,2…−6) e nessuna fatica.
+Di fila senza riposo: tre soldati, il secondo si vince il 16 % delle volte e il 10 % muore; due cavalieri avversari, il
+12 % muore; quattro lupi, nessuno.
+
 Restava `[TBD]` — fissata in S9. Fattori in input previsti:
 
 - Attributi base (Vigore, Volontà)

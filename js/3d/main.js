@@ -2201,13 +2201,8 @@ async function init() {
     scriviIndirizzo();
   }
 
-  // Casate generate dalla Carta (anticipo di G3). La reputazione della Veglia («vorn», dei salvataggi di prima) diventa
-  // quella della casata di partenza, che ha lo stesso nome di vegliaNomeCasata.
+  // Casate generate dalla Carta (anticipo di G3): la casata di partenza ha lo stesso nome di vegliaNomeCasata.
   casate = carta ? generaCasate(carta) : null;
-  const cp = casataPartenza();
-  const repCasata = Knight.reputazione.find((r) => r.id === 'vorn');
-  if (repCasata && cp) { repCasata.id = cp.id; repCasata.nome = cp.nome; }
-  else if (repCasata) repCasata.nome = nomeCasata();
   preparaConoscenza();
 
   // Cavallo a piedi: dove sta rispetto al cavaliere (in sella sta sotto di lui, lo dice Knight.inSella).
