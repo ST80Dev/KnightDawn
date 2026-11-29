@@ -1158,7 +1158,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
     const t = String(testo).trim() || String(Math.floor(Math.random() * 1e6));
     const seme = semeDaTesto(t);
     const attuale = opzioni.cartaAttuale?.();
-    if (attuale && attuale.seme === seme && !REALE) { mostra(attuale); return; }
+    if (attuale && attuale.seme === seme && !attuale.reale === !REALE) { mostra(attuale); return; }
     const mio = ++inCorso;
     inSeme.value = t;
     for (const b of el.querySelectorAll('.barra button')) b.disabled = true;
@@ -1225,8 +1225,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
     if (gioco) { elDati.hidden = true; mostraPanorami = false; mostraCandidati = false; }
     el.hidden = false;
     const attuale = opzioni.cartaAttuale?.();
-    if (REALE) { if (!carta?.reale) genera(new URL(window.location.href).searchParams.get('seme') || ''); }
-    else if (attuale) mostra(attuale);
+    if (attuale && !attuale.reale === !REALE) mostra(attuale);   // ogni volta: la posizione del cavaliere cambia
     else if (!carta) genera(new URL(window.location.href).searchParams.get('seme') || '');
     adatta();
     opzioni.onCambio?.(true);
@@ -1430,7 +1429,6 @@ export function createCartaVista(contenitore, opzioni = {}) {
     trascina = null;
     canvas.style.cursor = '';
     if (mosso || e.type !== 'pointerup' || !opzioni.onScegli || gioco) return;
-    if (carta.reale) { elCursore.textContent = 'Modalità reale: le Scene arrivano con il passo (c).'; return; }
     // Clic senza trascinamento: entra nella Scena centrata nel punto esatto (km, non il centro della cella).
     const [x, y] = inKm(e);
     if (x < 0 || y < 0 || x >= carta.cols || y >= carta.rows) return;
