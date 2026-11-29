@@ -81,16 +81,64 @@ export const VIANDANTI = {
   },
 };
 const PERSONE_VIA = {
-  contadino: { ruolo: 'popolano', attrezzo: 'zappa', vel: 1.15, n: 5, nome: 'Un contadino',
+  contadino: { ruolo: 'popolano', attrezzo: 'zappa', vel: 1.25, n: 5, nome: 'Un contadino',
     riga: '«La terra è dura quest\'anno, ma non mente.» Si rimette la zappa in spalla e tira dritto.' },
-  pellegrino: { ruolo: 'popolano', attrezzo: 'pellegrino', vel: 1.05, n: 3, nome: 'Un pellegrino', vesti: ['#4a4038', '#5a5048', '#3e3a36'],
+  pellegrino: { ruolo: 'popolano', attrezzo: 'pellegrino', vel: 1.15, n: 3, nome: 'Un pellegrino', vesti: ['#4a4038', '#5a5048', '#3e3a36'],
     riga: '«Vado al santuario, a piedi come si deve. Pregate per me, cavaliere, e io per voi.»' },
-  venditore: { ruolo: 'popolano', attrezzo: 'gerla', vel: 0.95, n: 3, nome: 'Un venditore ambulante', vesti: ['#6a2c2a', '#2f4a6a', '#5a4a2a'],
+  venditore: { ruolo: 'popolano', attrezzo: 'gerla', vel: 1.05, n: 3, nome: 'Un venditore ambulante', vesti: ['#6a2c2a', '#2f4a6a', '#5a4a2a'],
     riga: '«Aghi, nastri, coltelli e sale! Per un cavaliere, prezzo da amico.»' },
-  popolano: { ruolo: 'popolano', vel: 1.2, n: 3, nome: 'Un viandante', riga: 'Un cenno del capo, e tira dritto per la sua strada.' },
-  popolana: { ruolo: 'popolana', vel: 1.15, n: 3, nome: 'Una contadina', vesti: ['#7a5a48', '#6a6a50', '#8a6a5a', '#5a5040'],
+  popolano: { ruolo: 'popolano', vel: 1.35, n: 3, nome: 'Un viandante', riga: 'Un cenno del capo, e tira dritto per la sua strada.' },
+  popolana: { ruolo: 'popolana', vel: 1.25, n: 3, nome: 'Una contadina', vesti: ['#7a5a48', '#6a6a50', '#8a6a5a', '#5a5040'],
     riga: '«Buona giornata, signore. Al mercato si va presto, o non resta niente.»' },
-  bambino: { ruolo: 'bambino', vel: 1.3, n: 3, nome: 'Un bambino', riga: 'Vi fissa a bocca aperta, poi scappa via ridendo.' },
+  bambino: { ruolo: 'bambino', vel: 1.1, n: 3, nome: 'Un bambino', riga: 'Vi fissa a bocca aperta, poi scappa via ridendo.' },
+};
+
+// ─── Battute per strada (richiesta dell'utente, 29/11/2026): colore per mestiere e stagione, la meta, una voce ───
+// I testi stanno qui; main.js li compone con la meta vera (rotta) e una voce sui luoghi vicini non ancora visti.
+// Stagioni: 0 primavera · 1 estate · 2 autunno · 3 inverno (Calendar.stagione); `tutte` vale sempre.
+export const BATTUTE = {
+  colore: {
+    contadino: { tutte: ['«La terra è dura, ma non mente.»', '«Dio ci mandi pioggia quando serve, e non il giorno del raccolto.»',
+      '«Il padrone vuole la sua parte, il prete la sua. Al contadino resta la zappa.»'],
+      0: ['«Si semina adesso, o a luglio si piange.»'], 1: ['«Col caldo che fa, si lavora all\'alba e si dorme a mezzogiorno.»'],
+      2: ['«Vendemmia magra, ma il vino sarà buono.»'], 3: ['«D\'inverno si ripara, si fila e si prega.»'] },
+    pellegrino: { tutte: ['«Pace a voi, cavaliere.»', '«Porto un voto, e non mi fermo finché non l\'ho sciolto.»',
+      '«La strada è lunga, ma ogni passo conta per l\'anima.»'], 3: ['«Il freddo è penitenza anche lui.»'] },
+    venditore: { tutte: ['«Aghi, nastri, coltelli e sale! Per un cavaliere, prezzo da amico.»',
+      '«Compro dove costa poco e vendo dove manca. Così si campa.»', '«Al mercato del borgo pagano bene la pece e il sale.»'],
+      2: ['«Prima della neve bisogna aver venduto tutto.»'] },
+    popolano: { tutte: ['Un cenno del capo: «Buona strada.»', '«Si va, si va: chi sta fermo non mangia.»', '«Brutti tempi per chi viaggia solo.»'] },
+    popolana: { tutte: ['«Buona giornata, signore. Al mercato si va presto, o non resta niente.»', '«Porto le uova al borgo: chi le compra, le paga.»'],
+      0: ['«I prati sono pieni di fiori: le capre ingrassano.»'] },
+    bambino: { tutte: ['Vi fissa a bocca aperta. «È vero che i cavalieri non hanno paura di niente?»', '«Il vostro cavallo morde?»',
+      'Ride e scappa, poi si volta: «Mia nonna dice che i cavalieri portano guai!»'] },
+    carrettiere: { tutte: ['«Fate largo alle ruote, cavaliere, che il carico pesa.»', '«Questa strada la conosco a memoria: ogni buca ha un nome.»'] },
+    bovaro: { tutte: ['«Piano, piano: i buoi non hanno fretta, e io nemmeno.»', '«Legna per il borgo. Tre giorni di strada per due di fuoco.»'] },
+    postiglione: { tutte: ['«Il mio signore non ama fermarsi. Dite in fretta.»', '«Cavalli buoni, ma la carrozza è un forno.»'] },
+    scorta: { tutte: ['«Siamo di scorta. Passate oltre, cavaliere, e senza mano alla spada.»', '«Per strada ci sono più briganti che pietre miliari.»'] },
+  },
+  // Meta del viaggio: {meta} il nome, {dove} la direzione, {quanto} il tempo di cammino
+  meta: ['«Vado {meta}, {quanto}.»', '«Sono diretto {meta}: {quanto}, se le gambe tengono.»', '«{Meta}, {dove}: ci arrivo prima di sera, spero.»'],
+  metaIncerta: ['«Fino al crocevia, poi si vedrà.»', '«Dove mi porta la strada: oggi qui, domani là.»'],
+  bambinoMeta: ['«Torno a casa, è laggiù!» Indica {dove}.'],
+  // Voci sui luoghi: {dove} direzione, {quanto} tempo di cammino; una per tipo di sito, scelta a caso
+  voci: {
+    rovina: ['Dicono che {dove}, {quanto}, ci siano rovine antiche: qualcuno ci cerca ancora tesori.',
+      'Mio nonno diceva che {dove}, {quanto}, c\'era un castello. Ora ci sono solo pietre e serpi.'],
+    abbandonato: ['{Dove}, {quanto}, c\'è un villaggio vuoto. Nessuno sa perché se ne siano andati tutti.'],
+    grotta: ['Dicono che nella grotta {dove}, {quanto}, ci sia oro. O qualcosa che lo custodisce.',
+      'C\'è una grotta {dove}, {quanto}: chi ci entra di notte sente cantare.'],
+    eremo: ['{Dove}, {quanto}, vive un eremita. Cura le ferite e non chiede niente, dicono.'],
+    fantastico: ['Non ci credete, ma {dove}, {quanto}, si vedono luci di notte. I vecchi dicono di non andarci.',
+      '{Dove}, {quanto}, c\'è un posto dove le bestie non vogliono passare. Strano, no?'],
+    accampamento: ['Attento {dove}, {quanto}: c\'è gente accampata nel bosco, e non sono pastori.'],
+    capanna: ['{Dove}, {quanto}, stanno i pastori: se chiedete con garbo, latte e formaggio non mancano.'],
+    monastero: ['I monaci del monastero {dove}, {quanto}, danno un pasto e un tetto a chi viaggia.'],
+    mulino: ['C\'è un mulino {dove}, {quanto}: il mugnaio sa tutto di tutti.'],
+    ospizio: ['Se passate il valico, l\'ospizio {dove}, {quanto}, vi salva la pelle quando nevica.'],
+    villaggio: ['{Dove}, {quanto}, c\'è un villaggio: gente povera, ma ospitale.'],
+  },
+  finito: ['«Altro non so, cavaliere.»', '«Vi ho detto quel che so. Buona strada.»'],
 };
 
 // Per tipo: velocità in piano (m/s), semilarghezza (m), animali, ruote (raggio, interasse, carreggiata), lunghezze.
@@ -829,6 +877,7 @@ export function creaCarri(carta) {
   const vivi = [];                       // veicoli vivi
   const ritardi = new Map();             // id dell'orario → s di ritardo accumulato (fermi, salite), per la sessione
   const arrivati = new Set();            // id arrivati a destinazione (non tornano dall'orario)
+  const esiti = new Map();               // incarichi di scorta: numero del veicolo trattenuto → 'arrivato' | 'sparito'
   let ctx = null;                        // { centro, altezza(x, z), coperto(x, z) } dell'ultima Scena
   let tControllo = 0, tPrec = null, iniziale = true, contatore = 0;
   const stat = { vivi: 0, disegnati: 0, animali: 0, persone: 0, fermi: 0, orario: 0, viandanti: 0, viandantiVisti: 0, attesi: 0 };
@@ -882,6 +931,7 @@ export function creaCarri(carta) {
   function muore(v, arrivato = false) {
     const i = vivi.indexOf(v);
     if (i >= 0) vivi.splice(i, 1);
+    if (v.trattenuto) esiti.set(v.n, arrivato ? 'arrivato' : 'sparito');
     for (const q of v.persone) { q.p.usata = false; q.p.object.visible = false; }
     if (v.libero) return;
     if (arrivato) { arrivati.add(v.id); ritardi.delete(v.id); return; }
@@ -1188,7 +1238,7 @@ export function creaCarri(carta) {
     // Salto del tempo (riposo, sonno): i veicoli vivi tornano all'orario, che li rimette dove devono essere. I salti brevi
     // (parlare, contrattare: pochi minuti di gioco) no: i veicoli restano dove sono, con un po' di ritardo in più.
     if (tPrec != null && Math.abs(s.tempo - tPrec - dt) > CARRI.saltoTempo) {
-      for (const v of [...vivi]) muore(v);
+      for (const v of [...vivi]) if (!v.trattenuto) muore(v);   // il veicolo scortato resta dov'è
       for (const w of [...viandanti]) muoreViandante(w);
       iniziale = true; inizialeVia = true;
     }
@@ -1197,7 +1247,7 @@ export function creaCarri(carta) {
       tControllo = CARRI.controllo;
       for (const v of [...vivi]) {
         puntoDi(v, 0, _p);
-        if (Math.hypot(_p.x - kx, _p.z - kz) > CARRI.vivi + 100) muore(v);
+        if (!v.trattenuto && Math.hypot(_p.x - kx, _p.z - kz) > CARRI.vivi + 100) muore(v);
       }
       leggiOrario(s.tempo, s.ora, kx, kz);
     }
@@ -1463,19 +1513,71 @@ export function creaCarri(carta) {
       if (!ctx?.centro) return null;
       const c = ctx.centro, fx = Math.sin(direzione), fz = Math.cos(direzione);
       let migliore = 3, trovato = null;
-      for (const w of viandanti) {
-        if (w.nascosto) continue;
-        const dx = w.x - c.x - x, dz = w.z - c.z - z, d = Math.hypot(dx, dz);
-        if (d > migliore || d < 1e-6 || (dx * fx + dz * fz) / d < 0.7) continue;
-        migliore = d; trovato = w;
+      const prova = (px, pz, dato) => {
+        const dx = px - c.x - x, dz = pz - c.z - z, d = Math.hypot(dx, dz);
+        if (d > migliore || d < 1e-6 || (dx * fx + dz * fz) / d < 0.7) return;
+        migliore = d; trovato = dato;
+      };
+      for (const w of viandanti) if (!w.nascosto) prova(w.x, w.z, { w, rotta: w.rotta, verso: w.verso, s: w.s, chi: w.tipo, nome: w.P.nome, riga: w.P.riga, id: 'v' + w.persona.object.id });
+      for (const v of vivi) {
+        if (v.nascosto || v.lontano) continue;
+        for (const q of v.persone) {
+          const a = q.a ? null : q.su;
+          const chi = q.a ? (v.tipo === 'buoi' ? 'bovaro' : 'carrettiere') : a === v.scorta ? 'scorta' : 'postiglione';
+          const nome = { bovaro: 'Il bovaro', carrettiere: 'Il carrettiere', scorta: 'Il cavaliere di scorta', postiglione: 'Il postiglione' }[chi];
+          prova(q.a ? q.x : a.x, q.a ? q.z : a.z, { rotta: v.rotta, verso: v.verso, s: v.s, chi, nome, riga: BATTUTE.colore[chi].tutte[0], id: 'c' + v.n + chi });
+        }
       }
-      return trovato ? { nome: trovato.P.nome, riga: trovato.P.riga, viandante: true } : null;
+      if (!trovato) return null;
+      // Il viaggio: il capo della strada verso cui va (mondo), che cosa c'è lì e quanta strada manca (m di rete)
+      const r = trovato.rotta, capo = trovato.verso > 0 ? 1 : 0;
+      return { nome: trovato.nome, riga: trovato.riga, chi: trovato.chi, id: trovato.id, viandante: true,
+        viaggio: { x: r.capi[capo].x, z: r.capi[capo].z, meta: r.meta[capo], metri: trovato.verso > 0 ? r.L - trovato.s : trovato.s } };
     },
     /** Numeri per il pannello F3 e le prove. */
     info: () => ({ ...stat, rotte: rete.lista.length, ritardi: ritardi.size, arrivati: arrivati.size,
       tipi: vivi.map((v) => `${v.tipo}${v.animali.length}${v.fermo > 0 ? ' fermo' : ''}`) }),
     /** Veicoli vivi (per le prove: posizione nel mondo del primo animale, tipo, rotta). */
     get vivi() { return vivi; },
+    // ─── Per gli incarichi (scorta su strada): lettura dei veicoli vicini e un veicolo tenuto in vita ─────────────
+    /**
+     * Veicoli vivi entro `raggio` m dal punto (x, z) in coordinate LOCALI del blocco, dal più vicino:
+     * [{ id, tipo, x, z, distanza, velocita, fermo, trattenuto, verso: { x, z, meta, metri } }].
+     * `id` è stabile per la sessione (lo stesso in `trattieni` ed `esito`); `verso` è il capo della strada verso cui va
+     * (coordinate locali), `meta` 'rocca' | 'villaggio' | null (un incrocio: lì può prendere un'altra strada), `metri` la
+     * strada che manca, misurata sulla rete (approssimata).
+     */
+    vicini(x, z, raggio = 300) {
+      const c = ctx?.centro;
+      if (!c) return [];
+      const out = [];
+      for (const v of vivi) {
+        if (!v.cassa) continue;
+        const lx = v.cassa.x - c.x, lz = v.cassa.z - c.z, d = Math.hypot(lx - x, lz - z);
+        if (d > raggio) continue;
+        const capo = v.verso > 0 ? 1 : 0, punto = v.rotta.capi[capo];
+        out.push({ id: v.n, tipo: v.tipo, x: lx, z: lz, distanza: d, velocita: v.v, fermo: v.fermo > 0, trattenuto: !!v.trattenuto,
+          verso: { x: punto.x - c.x, z: punto.z - c.z, meta: v.rotta.meta[capo], metri: v.verso > 0 ? v.rotta.L - v.s : v.s } });
+      }
+      return out.sort((a, b) => a.distanza - b.distanza);
+    },
+    /**
+     * Tiene in vita il veicolo `id` (sì = true) finché dura l'incarico: non muore per la distanza dal cavaliere né al
+     * riposo, e continua per la sua strada anche lontano. Con false torna normale. Restituisce false se il veicolo non
+     * c'è più (vedi `esito`). L'arrivo a una rocca o a un villaggio lo toglie comunque: è la fine della scorta.
+     */
+    trattieni(id, si = true) {
+      const v = vivi.find((w) => w.n === id);
+      if (!v) return false;
+      v.trattenuto = !!si;
+      if (si) esiti.delete(id);
+      return true;
+    },
+    /** Esito di un veicolo trattenuto: 'in viaggio' (vivo), 'arrivato' (a destinazione) o 'sparito'; null se mai trattenuto. */
+    esito(id) {
+      if (vivi.some((w) => w.n === id && w.trattenuto)) return 'in viaggio';
+      return esiti.get(id) ?? null;
+    },
     get viandanti() { return viandanti; },
   };
 }

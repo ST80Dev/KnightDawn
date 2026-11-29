@@ -256,19 +256,53 @@ export function coloreMondo(carta, stagione = 0) {
 export const STRADA_CLIMA = {
   polvereCalda: '#cdb98f', polvere: '#bba376', umida: '#8a7250', fango: '#9d9179',
   caldo: [12, 25], umidita: [0.32, 0.68], freddo: [8, -2], quantoFango: 0.6,
+  // Leggibilità (richiesta dell'utente: «vorrei notarle da lontano», steppa secca dove la strada spariva): dove la
+  // terra battuta differisce dal prato sotto di lei meno di `minimo` (ΔE, Lab) la luminanza si allontana da quella del
+  // prato, dalla parte in cui già sta, a passi, finché la differenza arriva a `minimo`: al più ×`scurisci` o ×`schiarisci`. Misurato: nella sabbia la strada era già più scura (67 % del prato), quindi
+  // schiarirla l'avrebbe nascosta di più. Le strade già leggibili (bosco, pianura: ΔE ~30) non cambiano.
+  leggibile: { minimo: 20, scurisci: 0.5, schiarisci: 1.4, vicino: 4 },
 };
-export function coloreStrada(carta) {
-  const K = STRADA_CLIMA;
+const _lab = (c, o) => {
+  const f = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+  const fx = f((0.4124 * c.r + 0.3576 * c.g + 0.1805 * c.b) / 0.9505), fy = f(0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b);
+  const fz = f((0.0193 * c.r + 0.1192 * c.g + 0.9505 * c.b) / 1.089);
+  o[0] = 116 * fy - 16; o[1] = 500 * (fx - fy); o[2] = 200 * (fy - fz);
+  return o;
+};
+const _prova = new THREE.Color();
+const _luminanza = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+/** Colore della terra battuta (x, z, h) → out: dal clima, poi staccato dal prato dove si confonderebbe (`leggibile`). */
+export function coloreStrada(carta, stagione = 0) {
+  const K = STRADA_CLIMA, L = K.leggibile;
   const copertura = coperturaMondo(carta), cp = nuovaCopertura();
   const calda = new THREE.Color(K.polvereCalda), asciutta = new THREE.Color(K.polvere);
   const umida = new THREE.Color(K.umida), fango = new THREE.Color(K.fango);
-  const secca = new THREE.Color();
+  const secca = new THREE.Color(), prato = new THREE.Color(), prato0 = coloreMondo(carta, stagione);
+  const la = [0, 0, 0], lb = [0, 0, 0];
+  // Un fattore per sezione della strada: i 5 vertici di una sezione stanno entro pochi metri (`vicino`).
+  let ux = Infinity, uz = Infinity, fattore = 1;
   return (out, x, z, h) => {
     copertura(cp, x, z, h, 0);
     secca.copy(asciutta).lerp(calda, smoothstep(K.caldo[0], K.caldo[1], cp.T));
     out.copy(secca).lerp(umida, smoothstep(K.umidita[0], K.umidita[1], cp.umidita));
     const gelo = smoothstep(K.freddo[0], K.freddo[1], cp.T);
     if (gelo > 0) out.lerp(fango, gelo * K.quantoFango);
+    if (Math.abs(x - ux) > L.vicino || Math.abs(z - uz) > L.vicino) {
+      ux = x; uz = z; fattore = 1;
+      prato0(prato, x, z, h, 0);
+      _lab(out, la); _lab(prato, lb);
+      if (Math.hypot(la[0] - lb[0], la[1] - lb[1], la[2] - lb[2]) < L.minimo) {
+        // A passi, dalla parte in cui la strada già sta, finché la differenza arriva a `minimo` o al limite.
+        const scura = _luminanza(out) <= _luminanza(prato), passo = scura ? 0.92 : 1.06, limite = scura ? L.scurisci : L.schiarisci;
+        _prova.copy(out);
+        while (scura ? fattore * passo >= limite : fattore * passo <= limite) {
+          fattore *= passo;
+          _lab(_prova.copy(out).multiplyScalar(fattore), la);
+          if (Math.hypot(la[0] - lb[0], la[1] - lb[1], la[2] - lb[2]) >= L.minimo) break;
+        }
+      }
+    }
+    if (fattore !== 1) out.multiplyScalar(fattore);
     return out;
   };
 }

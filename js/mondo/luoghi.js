@@ -61,6 +61,10 @@ export const LUOGHI = {
   // milestone dei luoghi una parte diventerà città e monasteri. Distanza minima a scalini finché non bastano.
   distanza: [15, 13, 11, 10],
   numero: 36,
+  // Caso nella scelta (0 = solo il terreno). Nel mondo generato la varietà fra un seme e l'altro viene dal terreno; sul
+  // rilievo vero (modalità reale) il terreno è sempre lo stesso e senza caso le rocche finivano sempre negli stessi
+  // punti (17–20 su 21–22 entro 2 km cambiando seme). Punteggi moltiplicati per un fattore fra 1 − caso e 1 + caso.
+  caso: 0,
   // Classi degli altri siti (la partenza è un castello di casata), per punteggio: le quote di sedi maggiori e di
   // castelli di casata, il resto rocche minori.
   quoteClassi: { maggiore: 0.15, casata: 0.35 },
@@ -1002,6 +1006,8 @@ export function scegliLuoghi(carta, L = LUOGHI) {
 
   // ─── Stadio 1: stima sulle celle ───
   const stime = [];
+  const semeCaso = derivaSeme(carta.seme, 990);
+  const caso = L.caso ? (a, b) => 1 - L.caso + 2 * L.caso * hashUnita(a, b, semeCaso) : () => 1;
   const fv = { d: 0, bacino: 0 };
   const anello = [[2, 0], [-2, 0], [0, 2], [0, -2], [2, 2], [-2, 2], [2, -2], [-2, -2]];
   for (let r = L.bordo; r < rows - L.bordo; r++) {
@@ -1024,7 +1030,7 @@ export function scegliLuoghi(carta, L = LUOGHI) {
       vicino(c + 0.5, r + 0.5, L.fiume.fino, fv);
       if (fv.d < 0.5) continue;                            // la cella è sul fiume
       const bf = fv.d === Infinity ? 0 : cala(fv.d, L.fiume.buono[1], L.fiume.fino);
-      stime.push({ c, r, bv, bc, s: Math.min(dom, L.dominanza.tetto) + L.pesi.fiume * bf + L.pesi.valico * bv });
+      stime.push({ c, r, bv, bc, s: (Math.min(dom, L.dominanza.tetto) + L.pesi.fiume * bf + L.pesi.valico * bv) * caso(c, r) });
     }
   }
   // Le migliori stime per zona (anelli attorno al centro), così ogni scalino della scelta ha candidati.
@@ -1061,6 +1067,7 @@ export function scegliLuoghi(carta, L = LUOGHI) {
     const sito = affina(carta, st.c, st.r, seed, vicino, valichi, L);
     if (sito) { sito.zona = zonaDi(sito.x / carta.cella, sito.z / carta.cella); validi.push(sito); }
   }
+  if (L.caso) for (const v of validi) v.punteggio *= caso(Math.floor(v.x) + 7919, Math.floor(v.z) - 104729);
   validi.sort((a, b) => b.punteggio - a.punteggio || a.z - b.z || a.x - b.x);
 
   // ─── Scelta: siti diversi e distanti (L.numero), dal centro verso fuori ───
@@ -1223,7 +1230,9 @@ export function aggiungiLuoghi(carta) {
   // con la terra della regione (stessa densità del mondo generato).
   carta.valichi = valichiDaCarta(carta, carta.reale ? { ...VALICHI, quota: [0, 1500] } : VALICHI);
   const k = carta.densita ?? 1;
-  const { luoghi, candidati, info } = scegliLuoghi(carta, k === 1 ? LUOGHI : { ...LUOGHI, numero: Math.round(LUOGHI.numero * k) });
+  const L = carta.reale ? { ...LUOGHI, numero: Math.round(LUOGHI.numero * k), caso: 0.5 }
+    : k === 1 ? LUOGHI : { ...LUOGHI, numero: Math.round(LUOGHI.numero * k) };
+  const { luoghi, candidati, info } = scegliLuoghi(carta, L);
   carta.luoghi = luoghi;
   carta.candidatiLuoghi = candidati;
   if (carta.statistiche) carta.statistiche.luoghi = info;

@@ -19,7 +19,7 @@ import { ACQUA } from '../mondo/carta.js';
 import {
   disegnaRilievo, coloreNaturale, segnoSito, tinta, LUCE, LAGO, MARE_BASSO, MARE_FONDO, COLORE_FIUME,
   COLORE_STRADA, COLORE_SENTIERO, STILE_STRADE, STRADE_ZOOM, COLORE_CAVALIERE, CLASSI_ROCCA, TIPI_LUOGO,
-  mascheraNebbia, disegnaNebbia,
+  mascheraNebbia, disegnaNebbia, piantaLuogo,
 } from './cartaVista.js';
 
 export const MINIMAPPA = {
@@ -401,7 +401,9 @@ export function creaMinimappa(contenitore, opzioni) {
       g.textAlign = 'left'; g.textBaseline = 'middle';
       for (const l of c.luoghi) {
         const [x, y] = P(l.x, l.z), m = CLASSI_ROCCA[l.classe][1] * dpr * (grande ? 1 : 0.8);
-        if (fuori(x, y, 40) || !noto(l.x, l.z)) continue;
+        if (fuori(x, y, 40 + (l.raggioPiani ?? 0) * s) || !noto(l.x, l.z)) continue;
+        // Da vicino la pianta vera di rocca e borgo sotto il segno, come sulla Carta.
+        if ((l.raggioPiani ?? 0) * s > 1.5 * m) piantaLuogo(g, l, P, 1.5 * dpr);
         const [col, lettera] = TIPI_LUOGO[l.tipo ?? 'rocca'];
         g.fillStyle = col; g.strokeStyle = '#f4ead0'; g.lineWidth = 1.2 * dpr;
         g.beginPath();                                        // torre con due merli, come sulla Carta

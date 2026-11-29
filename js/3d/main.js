@@ -27,7 +27,7 @@ import { raggioSito, climaDelLuogo } from '../mondo/siti.js';
 import { generaCasate } from '../mondo/fazioni.js';
 import { NOMI_BIOMI } from '../mondo/carta.js';
 import { createCartaVista, CLASSI_ROCCA } from './cartaVista.js';
-import { mostraMenuAvvio, creaCartaCronista, creaScrittoio, nomeCasuale, creaMeridiana, creaCombattimento, mostraMorte } from './interfaccia.js';
+import { mostraMenuAvvio, chiavePartita, creaCartaCronista, creaScrittoio, nomeCasuale, creaMeridiana, creaCombattimento, mostraMorte } from './interfaccia.js';
 import { creaAvvisi, SEZIONI, sezioneDi } from './avvisi.js';
 import { creaDiario } from './diario.js';
 import { creaMinimappa } from './minimappa.js';
@@ -36,11 +36,12 @@ import { creaAcqueScena, creaPonti, suoloStrade, ritagliaStradeNeiPaesi } from '
 import { vicinoAlBordo, trasla } from './blocchi.js';
 import { generaCartaAsincrona, verificaSemi } from '../mondo/generatore.js';
 import { generaScenaAPezzi, centroBlocco, quotaFinale } from '../mondo/scena.js';
+import { attesaTessere } from '../mondo/reale.js';
 import { distanzaStrada, percorsiStrade } from '../mondo/strade.js';
 import { posizionaVegetazione, posizionaVegetazioneAPezzi, coperturaMondo, coperturaTavullia, contaLegna, legnaEntro } from '../mondo/vegetazione.js';
 import { creaVegetazione, creaVegetazioneAPezzi } from './vegetazione3d.js';
 import { creaAbitanti } from './abitanti3d.js';
-import { creaCarri } from './carri3d.js';
+import { creaCarri, BATTUTE } from './carri3d.js';
 import { creaPersone } from './persone3d.js';
 import { semeDaTesto, completa } from '../mondo/rumore.js';
 import { creaCielo, posizioneSole, visibilitaDelGiorno } from './cielo.js';
@@ -58,6 +59,12 @@ let TAVULLIA = PARAMETRI.get('terreno') === 'tavullia';
 const CLIMA_FORZATO = ['freddo', 'temperato', 'caldo'].includes(PARAMETRI.get('clima')) ? PARAMETRI.get('clima') : null;
 const climaDi = (x, z) => CLIMA_FORZATO ?? (carta ? climaDelLuogo(carta, x, z) : 'temperato');
 const PROVA_PRESTAZIONI = PARAMETRI.has('prova');             // percorso di prova: niente salvataggi (vedi init)
+// Modalità reale: la Carta e le Scene sul rilievo vero di Nord Marche e Romagna. Si sceglie nel menu d'avvio («Mondo»), con
+// partite a parte (Save.mondo). ?mondo=reale da solo è la scorciatoia di sviluppo: parte come il percorso di prova (niente
+// menu, niente salvataggi letti né scritti; &centro=x,z); con ?storia o ?libera usa invece le partite del mondo reale.
+const REGIONE_URL = PARAMETRI.get('mondo') === 'reale' ? 'nordmarche' : null;
+const SENZA_SALVATAGGI = PROVA_PRESTAZIONI || (!!REGIONE_URL && !PARAMETRI.has('storia') && !PARAMETRI.has('libera'));
+let regione = REGIONE_URL;                // regione della partita in corso (null: mondo generato), da init
 // ?persone=capsule: torna al segnaposto a capsula di abitanti3d.js, per confrontarlo coi modelli (persone3d.js).
 const PERSONE_CAPSULE = PARAMETRI.get('persone') === 'capsule';
 const CENTRO_PROVA = (() => {                                   // ?centro=x,z (m del mondo) per il percorso di prova
@@ -190,7 +197,7 @@ async function cartaDelMondo(seme) {
   mostraCaricamento('Generazione del mondo', 0);
   try {
     return await generaCartaAsincrona(seme, {
-      avanzamento: mostraCaricamento, cache: !PARAMETRI.has('rigenera'),
+      avanzamento: mostraCaricamento, cache: !PARAMETRI.has('rigenera'), regione,
     });
   } finally {
     caricamento.hidden = true;
@@ -322,7 +329,7 @@ function tornaAlMenu() {
   nonSalvare = true;
   Save.stopAutosave();
   const url = new URL(window.location.href);
-  for (const k of ['seme', 'terreno', 'storia', 'libera', 'carta']) url.searchParams.delete(k);
+  for (const k of ['seme', 'terreno', 'storia', 'libera', 'carta', 'mondo', 'centro']) url.searchParams.delete(k);
   window.location.replace(url);
 }
 
@@ -673,7 +680,8 @@ let personaVicina = null;                  // abitante a portata di «E: parla»
 // sessioni aggiungono qui la loro voce invece di un proprio keydown (persona vicina in testa, cavallo in fondo).
 const AZIONI_TASTO = [
   { nome: 'parla', pronta: () => personaVicina,
-    esegui: () => apriCronista({ nome: personaVicina.nome, riga: personaVicina.riga ?? abitanti.riga(personaVicina) }) },
+    esegui: () => apriCronista({ nome: personaVicina.nome,
+      riga: personaVicina.viaggio ? parlaPerStrada(personaVicina) : personaVicina.riga ?? abitanti.riga(personaVicina) }) },
   { nome: 'porta', pronta: () => portaVicina, esegui: () => apriCronista(portaVicina, portaLuogo) },
   { nome: 'sella', pronta: () => cavallo && !sella.passaggio && (Knight.inSella || cavalloVicino()), esegui: () => montaOSmonta() },
 ];
@@ -1027,6 +1035,85 @@ function diarioSezione(id) {
     blocchi: [{ righe: tutti.map(({ l, nome, d }) => ({ nome: nome[0].toUpperCase() + nome.slice(1),
       info: d < 300 ? 'qui' : `${dir(l)}, ${cammino(d)}` })), vuota: 'Ancora nessun luogo: cammina, e la Carta si riempirà.' }],
   };
+}
+
+// ─── Battute per strada (carri3d.js: viandanti e chi guida i carri; richiesta dell'utente, 29/11/2026) ───────────
+// Tre parti: una battuta di colore per mestiere e stagione (solo la prima volta), la meta vera del viaggio con il tempo di
+// cammino, una voce sul luogo più vicino non ancora visto (direzione e distanza dal cavaliere). Il luogo della voce si
+// segna sulla Carta come «sentito dire» (Conoscenza, livello 1) e va nella cronaca del diario; grotte, rovine, luoghi
+// del fantastico e accampamenti anche nella striscia «dal mondo». Una voce su sette è falsa: lì non c'è niente.
+// La stessa persona non ripete una voce; si preferiscono i luoghi di cui nessuno ha ancora parlato.
+const VOCI_STRADA = { raggio: 7000, minimo: 400, falsa: 0.15, importanti: ['grotta', 'rovina', 'fantastico', 'accampamento', 'abbandonato'],
+  // Peso della distanza per tipo: i luoghi curiosi si raccontano da più lontano (capanne e villaggi sono dappertutto)
+  peso: { grotta: 0.4, fantastico: 0.4, rovina: 0.5, abbandonato: 0.5, accampamento: 0.6, eremo: 0.6, monastero: 0.7, ospizio: 0.8,
+    mulino: 1.5, villaggio: 3, capanna: 4 } };
+const _tipiRaccontati = [];              // gli ultimi tipi raccontati: meglio non ripeterli subito
+const _vociPersona = new Map();          // id della persona → { volte, dette: Set }
+const _vociMondo = new Set();            // luoghi già raccontati da qualcuno
+const aCaso = (a) => a[Math.floor(Math.random() * a.length)];
+const META_ROCCA = { minore: 'alla rocca', casata: 'al castello', maggiore: 'alla sede della casata', citta: 'in città' };
+function parlaPerStrada(p) {
+  if (!carta || !knight || scenaAttuale?.tipo !== 'mondo') return p.riga;
+  const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z;
+  const dirDa = (tx, tz) => DIREZIONI[Math.round(((Math.atan2(tx - x, -(tz - z)) / (Math.PI * 2)) * 8 + 8)) % 8];
+  const riempi = (t, v) => t.replace(/\{(\w+)\}/g, (_, k) => {
+    const s = v[k.toLowerCase()] ?? '';
+    return k[0] === k[0].toUpperCase() ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+  });
+  const stato = _vociPersona.get(p.id) ?? { volte: 0, dette: new Set() };
+  _vociPersona.set(p.id, stato);
+  const parti = [];
+  // 1. Colore (solo la prima volta)
+  const C = BATTUTE.colore[p.chi];
+  if (!stato.volte && C) parti.push(aCaso([...C.tutte, ...(C[Calendar.stagione] ?? [])]));
+  // 2. La meta: il luogo più vicino al capo della strada verso cui va
+  if (!stato.volte) {
+    const V = p.viaggio, mete = [...(carta.luoghi ?? []).map((l) => ({ l, nome: l.partenza && inStoria() ? 'al borgo della Veglia' : META_ROCCA[l.classe] ?? 'alla rocca' })),
+      ...(carta.siti ?? []).filter((s) => s.tipo === 'villaggio').map((s) => ({ l: s, nome: s.dimensione === 'villaggio' ? 'al villaggio' : 'alla frazione' }))];
+    let meta = null, dm = 2500;
+    for (const m of mete) { const d = Math.hypot(m.l.x - V.x, m.l.z - V.z); if (d < dm) { dm = d; meta = m; } }
+    const valori = { meta: meta?.nome ?? '', dove: dirDa(meta?.l.x ?? V.x, meta?.l.z ?? V.z), quanto: cammino(V.metri) };
+    if (p.chi === 'bambino') parti.push(riempi(aCaso(BATTUTE.bambinoMeta), valori));
+    else parti.push(riempi(aCaso(meta ? BATTUTE.meta : BATTUTE.metaIncerta), valori));
+  }
+  stato.volte++;
+  // 3. Una voce: prima quelle degli incarichi, se la sessione degli incarichi ne dà (Incarichi.voceDiStrada, facoltativa)
+  let voce = null;
+  if (typeof Incarichi !== 'undefined' && typeof Incarichi.voceDiStrada === 'function' && Math.random() < 0.5) {
+    const v = Incarichi.voceDiStrada({ x, z, chi: p.chi });
+    if (v?.testo && !stato.dette.has('incarico:' + v.testo)) { stato.dette.add('incarico:' + v.testo); voce = { testo: v.testo, tipo: 'incarico' }; }
+  }
+  if (!voce && p.chi !== 'bambino') {
+    const ignoto = (l) => !(typeof Conoscenza !== 'undefined' && Conoscenza.attiva) || Conoscenza.livello(l.x, l.z) < 1;
+    let scelto = null, migliore = Infinity;
+    for (const s of carta.siti ?? []) {
+      if (!BATTUTE.voci[s.tipo] || stato.dette.has(s)) continue;
+      const d = Math.hypot(s.x - x, s.z - z);
+      if (d < VOCI_STRADA.minimo || d > VOCI_STRADA.raggio || !ignoto(s)) continue;
+      const peso = d * (VOCI_STRADA.peso[s.tipo] ?? 1) + (_vociMondo.has(s) ? 5000 : 0)
+        + (_tipiRaccontati.includes(s.tipo) ? 3000 : 0);
+      if (peso < migliore) { migliore = peso; scelto = s; }
+    }
+    if (Math.random() < VOCI_STRADA.falsa) {      // voce falsa: un posto dove non c'è niente
+      const a = Math.random() * Math.PI * 2, d = 2000 + Math.random() * 3000;
+      scelto = { tipo: aCaso(['rovina', 'grotta', 'fantastico', 'accampamento']), x: x + Math.sin(a) * d, z: z - Math.cos(a) * d, falsa: true };
+    }
+    if (scelto) {
+      stato.dette.add(scelto); _vociMondo.add(scelto);
+      _tipiRaccontati.push(scelto.tipo); if (_tipiRaccontati.length > 3) _tipiRaccontati.shift();
+      voce = { tipo: scelto.tipo, luogo: scelto,
+        testo: '«' + riempi(aCaso(BATTUTE.voci[scelto.tipo]), { dove: dirDa(scelto.x, scelto.z), quanto: cammino(Math.hypot(scelto.x - x, scelto.z - z)) }) + '»' };
+    }
+  }
+  if (voce) {
+    parti.push(voce.testo);
+    if (voce.luogo && typeof Conoscenza !== 'undefined' && Conoscenza.attiva) Conoscenza.rivela(voce.luogo.x, voce.luogo.z, 250, 1);
+    annotaCronaca(`Per strada, ${p.nome.charAt(0).toLowerCase() + p.nome.slice(1)}: ${voce.testo}`);
+    if (VOCI_STRADA.importanti.includes(voce.tipo)) {
+      annotaNotizia({ tipo: 'voce', tag: 'strada.' + voce.tipo, chi: p.nome, fonte: 'per strada', testo: voce.testo });
+    }
+  } else if (stato.volte > 1) parti.push(aCaso(BATTUTE.finito));
+  return parti.join(' ');
 }
 
 /** Una notizia diventa un foglio nello scrittoio (J) e compare, col sigillo, nella striscia «dal mondo» degli avvisi. */
@@ -1840,10 +1927,13 @@ const daLiberare = [];                    // oggetti del blocco vecchio da liber
  */
 function* preparaMondo(desc) {
   const cx = centroBlocco(desc.cx), cz = centroBlocco(desc.cz);
+  // Modalità reale: prima le tessere del dettaglio attorno al blocco (caricaScena le ha già aspettate).
+  const tessere = attesaTessere(carta, cx, cz);
+  if (tessere) yield tessere;
   const { meta, heights, acqua: dati } = yield* generaScenaAPezzi(carta, cx, cz);
   const ter = yield* createTerrainAPezzi(meta, heights, false, coloreMondo(carta, Calendar.stagione));
   yield 'terreno';
-  const acque = creaAcqueScena(dati, meta, COLORE_ACQUA, meta.centroMondo, coloreStrada(carta));
+  const acque = creaAcqueScena(dati, meta, COLORE_ACQUA, meta.centroMondo, coloreStrada(carta, Calendar.stagione));
   yield 'acque';
   const roc = yield* costruisciRocche(cx, cz, ter);
   yield 'rocche';
@@ -2037,6 +2127,7 @@ async function caricaScena(desc) {
   togliScenaAttuale(true);
   scostamento = { x: 0, z: 0 };
   if (desc.tipo === 'mondo') {
+    await attesaTessere(carta, centroBlocco(desc.cx), centroBlocco(desc.cz));
     applicaMondo(completa(preparaMondo(desc)));
     return;
   }
@@ -2210,14 +2301,19 @@ async function entraTavullia() {
  * partita di quella modalità, o ne comincia una se non c'è, sul ?seme= dell'indirizzo se c'è).
  */
 async function sceltaDiAvvio() {
-  const partite = { storia: Save.infoPartita('storia'), libera: Save.infoPartita('libera') };
+  const partite = {};
+  for (const mo of ['generato', 'nordmarche']) {
+    for (const m of ['storia', 'libera']) partite[chiavePartita(m, mo)] = Save.infoPartita(m, mo);
+  }
   const diretta = PARAMETRI.has('storia') ? 'storia' : PARAMETRI.has('libera') ? 'libera' : null;
   if (diretta) {
-    return { modalita: diretta, nuova: !partite[diretta], seme: PARAMETRI.get('seme') ?? '', luogo: TAVULLIA ? 'tavullia' : 'partenza' };
+    const mondo = REGIONE_URL ?? 'generato';
+    return { modalita: diretta, mondo, nuova: !partite[chiavePartita(diretta, mondo)], seme: PARAMETRI.get('seme') ?? '',
+      luogo: TAVULLIA && mondo === 'generato' ? 'tavullia' : 'partenza' };
   }
   return mostraMenuAvvio({
     partite,
-    esporta: (m) => Save.esporta(m),
+    esporta: (m, mondo) => Save.esporta(m, mondo),
     leggiFile: (testo) => Save.leggiFile(testo),
   });
 }
@@ -2225,23 +2321,27 @@ async function sceltaDiAvvio() {
 async function init() {
   // Percorso di prova (?prova): niente menu e niente salvataggio letto né scritto, così parte sempre dalla partenza
   // standard del seme (misure confrontabili) e non tocca le partite dell'utente. Come una partita Libera nuova.
-  if (PROVA_PRESTAZIONI) nonSalvare = true;
-  const scelta = PROVA_PRESTAZIONI
-    ? { modalita: 'libera', nuova: true, seme: PARAMETRI.get('seme') ?? '', luogo: TAVULLIA ? 'tavullia' : 'partenza' }
+  if (SENZA_SALVATAGGI) nonSalvare = true;
+  const scelta = SENZA_SALVATAGGI
+    ? { modalita: 'libera', mondo: REGIONE_URL ?? 'generato', nuova: true, seme: PARAMETRI.get('seme') ?? '',
+      luogo: TAVULLIA && !REGIONE_URL ? 'tavullia' : 'partenza' }
     : await sceltaDiAvvio();
   modalita = scelta.modalita;
-  const slot = Save.slotAutosave(modalita);
-  // Partita da file: entra nello slot della sua modalità (se localStorage lo permette) e si riprende da lì.
-  if (scelta.importa) Save.importa(modalita, scelta.importa);
+  Save.mondo = scelta.mondo ?? 'generato';
+  regione = Save.mondo === 'generato' ? null : Save.mondo;
+  const slot = Save.slotAutosave(modalita, Save.mondo);
+  // Partita da file: entra nello slot della sua modalità e del suo mondo (se localStorage lo permette) e si riprende da lì.
+  if (scelta.importa) Save.importa(modalita, scelta.importa, Save.mondo);
   const ripresa = scelta.importa ? Save.applyBlob(scelta.importa.data) : !scelta.nuova && await Save.load(slot);
   if (!ripresa) {
-    if (!PROVA_PRESTAZIONI) await Save.delete(slot);
+    if (!SENZA_SALVATAGGI) await Save.delete(slot);
     nuovaPartitaDati(modalita, scelta.nome);
   }
   Save.modalita = modalita;
+  Save.mondo = regione ?? 'generato';      // applyBlob lo rilegge dal salvataggio: resta quello scelto
   const sc = ripresa ? Save.scenaSalvata : null;
   const finiti = (...v) => v.every(Number.isFinite);
-  TAVULLIA = ripresa ? sc?.terreno === 'tavullia' : scelta.luogo === 'tavullia';
+  TAVULLIA = !regione && (ripresa ? sc?.terreno === 'tavullia' : scelta.luogo === 'tavullia');
 
   // Seme del mondo: ripresa → quello salvato (anche se la partita è a Tavullia); nuova → quello scritto, o a caso.
   const seme = (sc && Number.isFinite(sc.seme)) ? sc.seme
@@ -2276,7 +2376,7 @@ async function init() {
         posizionaCavaliere(p.x, p.z, p.direzione);
         messaggio('Il punto salvato era dentro le mura di una rocca: si riparte fuori dalla porta del borgo.');
       }
-    } else if (PROVA_PRESTAZIONI && CENTRO_PROVA) {
+    } else if (SENZA_SALVATAGGI && CENTRO_PROVA) {
       // Percorso di prova in un punto scelto (?centro=x,z in metri del mondo): cavaliere al centro del blocco.
       await caricaScena({ tipo: 'mondo', cx: CENTRO_PROVA[0], cz: CENTRO_PROVA[1] });
       posizionaCavaliere(0, 0, Math.PI);
@@ -2312,7 +2412,7 @@ async function init() {
         cavallo: statoCavallo() };
   };
   if (ripresa) ripristinaCavallo(sc);
-  if (!PROVA_PRESTAZIONI) Save.startAutosave();
+  if (!SENZA_SALVATAGGI) Save.startAutosave();
   window.addEventListener('pagehide', salvaOra);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') salvaOra();
@@ -2339,6 +2439,8 @@ async function init() {
     get carta() { return carta; }, get scena() { return scenaAttuale; }, get orizzonte() { return orizzonte; },
     get rocche() { return rocche; }, get villaggi() { return villaggi; }, get campagna() { return campagna; }, get abitanti() { return abitanti; },
     get carri() { return carri; },
+    /** Battute per strada (prove dalla console): la risposta di una persona data da carri.personaVicina. */
+    parlaPerStrada: (p) => parlaPerStrada(p),
     get vegetazione() { return vegetazione; }, get cavallo() { return cavallo; }, get ponti() { return ponti; },
     get legnaBlocco() { return legnaBlocco; }, get fuocoCampo() { return fuocoCampo; },
     caricaScena, posizionaCavaliere, minimappa,
@@ -2396,6 +2498,7 @@ const cartaVista = createCartaVista(document.body, {
   conoscenza: () => (inStoria() && typeof Conoscenza !== 'undefined' && Conoscenza.attiva ? Conoscenza : null),
   onCambio: (aperta) => { tasti.clear(); minimappa?.nascondi(!!aperta); },
   cartaAttuale: () => carta,
+  regione: () => regione,                  // mondo della partita: le anteprime della vista restano nello stesso mondo
   generaCarta: (seme, avanzamento, regione) => generaCartaAsincrona(seme, { avanzamento, cache: !PARAMETRI.has('rigenera'), regione }),
   verificaSemi,
   posizione: () => (scenaAttuale?.tipo === 'mondo' && knight
@@ -2695,7 +2798,7 @@ function cambiaLatoCamera() {
 function cameraAndatura(dt, su) {
   if (camAnda.fov === null) { camAnda.fov = camera.fov; camAnda.spalla = cam.cfg.spalla; }
   const v = su && cavallo ? cavallo.stato.velEffettiva : 0;
-  const S = cavallo?.cfg.sella.vel ?? { passo: 1.8, trotto: 8, galoppo: 18 };
+  const S = cavallo?.cfg.sella.vel ?? { passo: 2.4, trotto: 8, galoppo: 18 };
   const obiettivo = THREE.MathUtils.clamp((v - S.passo) / (S.trotto - S.passo), 0, 1)
     + THREE.MathUtils.clamp((v - S.trotto) / (S.galoppo - S.trotto), 0, 1);
   camAnda.sella += ((su ? 1 : 0) - camAnda.sella) * (1 - Math.exp(-3.5 * dt));
@@ -3377,9 +3480,7 @@ function frame(now) {
 }
 
 camera.position.set(0, 300, 900);          // vista provvisoria mentre il terreno si carica
-// Modalità reale (passi a–b): la Carta della regione nella vista della Carta (non ci sono ancora Scene né partite).
-if (PARAMETRI.get('mondo') === 'reale') cartaVista.apri();
-else init().then(() => {
+init().then(() => {
   if (PARAMETRI.has('carta') && !inStoria()) cartaVista.apri();
 }).catch((err) => {
   console.error('[init]', err);

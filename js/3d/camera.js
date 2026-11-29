@@ -124,7 +124,7 @@ export function createFollowCamera(camera, terrain, knight, dom, occlusori = [])
 
   function update(dt, immediato = false) {
     const a = immediato ? 1 : avvicina(cfg.rapiditaGiro, dt);
-    stato.yaw += angoloTra(stato.yaw, k.direzione) * a;
+    stato.yaw += angoloTra(stato.yaw, k.direzione - (k.sguardo || 0)) * a;   // in sella: dove guarda il cavaliere
     stato.perY += (k.y + cfg.altezzaPerno - stato.perY) * (immediato ? 1 : avvicina(cfg.rapiditaQuota, dt));
 
     // avanti = (sin yaw, cos yaw); destra = avanti × su = (-avanti.z, avanti.x)

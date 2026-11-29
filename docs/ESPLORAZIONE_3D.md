@@ -841,7 +841,7 @@ con copertura, fiumi mostrati, clima, luoghi, nomi e fazioni generati dalle stes
 - **Adattamenti del generatore (passo b):** fiumi che escono dal bordo (Savio, Marecchia,
   Conca, Foglia, Metauro verso nord-est, Tevere a sud); valichi veri pochi e bassi (sotto); regole di
   varietà del rilievo (deserto, neve, catene, fondovalle–crinale) come semplici letture; massicci vuoti.
-- **Passi (PR):** (a) rilievo come Carta e griglia fine nella vista della Carta (`?carta&mondo=reale`);
+- **Passi (PR):** (a) rilievo come Carta e griglia fine nella vista della Carta (`?mondo=reale&carta`);
   (b) generatore sul rilievo vero; (c) Scene a piedi; (d) voce nel menu d'avvio e salvataggi.
 - **Passo (b), fatto (29/11/2026):** `generaCartaReale` (`js/mondo/reale.js`) fa la Carta sulle quote vere con le
   fasi del generatore dal drenaggio in poi; poi la stessa catena del mondo generato (fiumi fini, luoghi, siti, strade,
@@ -862,6 +862,42 @@ con copertura, fiumi mostrati, clima, luoghi, nomi e fazioni generati dalle stes
     di 1000 m del mondo generato ne restava 1.
   - Laghi: Ridracoli e Mercatale sono più piccoli di una cella da 1 km e il drenaggio della Carta non li vede; con
     i dati attuali non compaiono. Servono la maschera dei laghi della WBM a 62,5 m e un lago «fine» (passo c o a sé).
+- **Passo (c), Scene a piedi (29/11/2026):** con `?mondo=reale` la partita parte sulla Carta reale come il percorso di
+  prova (niente menu, niente salvataggi letti né scritti, `&centro=x,z` in metri del mondo per un punto preciso); il
+  clic sulla vista della Carta porta nella Scena.
+  - **Tessere da 31,25 m** (`assets/terrain/nordmarche/tessere/`, 116 file da 8 km, 7,8 MB in tutto; quelle di solo
+    mare non ci sono): si scaricano solo attorno al blocco (`attesaTessere`, quadrato di ±2,5 km) e si tengono con la
+    Carta nella pagina. Prima di costruire un blocco `preparaMondo` le aspetta, così tutto ciò che legge la quota lì
+    vede gli stessi dati; dove mancano vale la griglia da 62,5 m. Rispetto alla griglia aggiungono 0,6–1,9 m di scarto
+    quadratico (p99 2–6 m, di più in montagna); al bordo fra due tessere il salto è sotto i 10 cm.
+  - **Rialzi del modello di superficie** (case, filari, boschi): nelle tessere, dove il terreno è piano (pendenza della
+    superficie lisciata sotto ~2,3–4,6° e meno di 30–60 m di dislivello entro ~1 km) ciò che supera di più di 1,5 m la
+    mediana dei dintorni (~280 m) si abbassa, al più di 30 m. Tocca lo 0,6 % dei punti, al più 16,5 m (Cesena,
+    Santarcangelo, Cattolica, il borgo di Gradara); rupi e pianori (San Leo, Maiolo) restano: senza la condizione sul
+    dislivello si abbassavano di 50–70 m.
+  - **Laghi fini** (WBM codice 2, almeno 0,25 km²): Montedoglio (5 km², 380,5 m), Ridracoli (0,9 km², 556 m), Mercatale
+    (0,6 km², 211 m) e una cava allagata vicino a Santarcangelo (42,5 m). Maschera a 31,25 m in `regione.json` (distanza
+    dalla riva), livello dalla mediana della superficie; il fondo si scava 0,15 m per metro dalla riva, al più 30 m.
+    Entrano in `livelloLago` (acqua delle Scene, griglia, Carta zoomata), non nella Carta da 1 km: niente approdi né
+    traghetti su questi laghi.
+- **Varietà fra le partite (deciso con l'utente, 29/11/2026).** Sul rilievo vero fiumi e terreno sono sempre gli stessi
+  e il generatore non vi forma laghi (0 su ogni seme: niente conche chiuse). Due aggiunte, solo in modalità reale:
+  - **Rocche:** `LUOGHI.caso` = 0,5 moltiplica stime e punteggi per un fattore fra 0,5 e 1,5 dal seme. Prima, cambiando
+    seme, 17–20 rocche su 21–22 restavano entro 2 km; ora 8–10 su 22–23 (i punti migliori del terreno restano più
+    probabili). Il mondo generato ha caso 0 (invariato).
+  - **Laghi inventati** (`LAGHI_INVENTATI`, `js/mondo/reale.js`): 2–4 per partita, su fiumi medi (bacino 40–600 km²)
+    in valli strette, fondovalle 150–950 m, a ≥ 14 km fra loro e ≥ 6 km dal bordo. Uno sbarramento a cresta come una
+    frana (18–40 m sopra il fondovalle, fianchi al 22 %, largo fin dove i versanti superano la cresta) entra nel
+    rilievo fine (`rilievoFine.sbarramenti`); a monte il lago è un lago fine a 62,5 m (riempimento sotto il livello,
+    0,3–6 km²). Sulla Carta le celle allagate per più del 40 % sono lago (luoghi e biomi lo vedono). Niente approdi.
+    Semi di prova: 570549 → 4 laghi (0,3–4,9 km²); 12345 → 4; 777 → 2. In modalità reale i laghi delle Scene vengono
+    solo dai laghi fini (veri e inventati), non dall'indicatore a 1 km.
+- **Passo (d), menu e salvataggi (29/11/2026):** nel menu d'avvio, «Nuova partita» ha la riga «Mondo» (mondo generato /
+  Nord Marche e Romagna). Ogni mondo ha le sue partite: `Save.mondo` nel salvataggio e slot a parte (7 Libera, 8 Storia
+  sul mondo reale; 0 e 6 restano del mondo generato), con «Continua», «Scarica» e il file JSON che porta il suo mondo.
+  La partenza a Tavullia resta solo nel mondo generato. La vista della Carta genera le anteprime nel mondo della
+  partita. Crediti del rilievo (Copernicus) nel menu. `?mondo=reale` da solo resta la scorciatoia di sviluppo senza
+  salvataggi; `?mondo=reale&libera` (o `&storia`) continua o comincia la partita del mondo reale.
 
 ## M7 — Rocca e borgo — fase corrente
 
@@ -2856,6 +2892,20 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
     `terrain.js` dà il colore della terra battuta da temperatura e umidità di `coperturaMondo` (interpolate: nessuno
     stacco tra celle), passato al nastro da `creaAcqueScena`. Misurato sul seme 570549: caldo secco `#c7b287`,
     temperato asciutto `#bca478`, temperato umido `#8a7250`, freddo `#a69575` (fango chiaro, come neve sciolta su terra).
+  - *Strade leggibili sul prato* (richiesta dell'utente, 29/11/2026: «vorrei notarle da lontano», per tagliare per
+    una scorciatoia o esplorare dove la Carta è ancora in nebbia; la steppa secca le nascondeva). `STRADA_CLIMA.leggibile`:
+    `coloreStrada` confronta la terra battuta col colore del prato sotto di lei (`coloreMondo`, la stagione del blocco);
+    se la differenza è sotto ΔE 20 (Lab) la strada si scurisce, o si schiarisce se è già più chiara, a passi, finché
+    arriva a 20, al più ×0,5 o ×1,4. Un calcolo per sezione (ogni ~4 m). Il colore di base resta senza stagioni; cambia
+    solo lo stacco, perché il prato cambia. Misurato (semi 259699 e 570549, ΔE mediano strada–prato): sabbia 12,6 → 22,8,
+    pianura settentrionale 8,9 → 16,6 (punti sotto 10: 67 % → 36 %; il resto non è ancora spiegato: la
+    misura stima la media della carreggiata col bordo d'erba, non il pixel disegnato), roccia 14,1 → 17,1; bosco, pianura, collina invariati (22–30). Nella sabbia la strada era già più scura del
+    prato (67 % della luminanza): schiarirla, come pensato all'inizio, l'avrebbe nascosta di più. Costo: ~2,5 µs in più
+    per vertice di strada (~25 ms per blocco con qualche chilometro di strade).
+    In più, proposto dall'utente: un **bordino polveroso scuro e irregolare** poco dentro il bordo della carreggiata
+    (`STRADA.bordino`: in media 16 % della semilarghezza, più largo e più scuro a tratti, fino a −38 %), nello shader
+    della strada: segna il contorno su qualunque prato. Il colore «più chiaro ovunque», l'altra metà della proposta,
+    non è stato fatto: nella steppa la strada era già più scura del prato (vedi sopra).
 - **Vegetazione**: `distanzaStrada(carta, x, z)` è pronta; l'esclusione degli alberi dalla carreggiata è della
   sessione della vegetazione (passo 3 di questo piano).
 
@@ -2890,7 +2940,7 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
 5. **Il cavaliere seduto** richiede una posa in sella in `knight3d.js` (gambe piegate, piedi nelle staffe, niente IK a
    terra): piccola modifica a un file non mio, da concordare con la sessione «M1 - Grafica».
 
-### Decisioni (approvate dall'utente, novembre 2026: tasti E e F, ricomparsa fuori vista, passo 1,8 / trotto 8 / galoppo 18 (rivisti il 28/11), ronzino provvisorio)
+### Decisioni (approvate dall'utente, novembre 2026: tasti E e F, ricomparsa fuori vista, passo 2,4 (era 1,8) / trotto 8 / galoppo 18 (rivisti il 28/11), ronzino provvisorio)
 
 - **Tasti.** Occupati: W A S D, frecce, Shift, Ctrl, C, M, P, R, T, V, F2, F3, F4, F8, F9. Proposta:
   - **E** = monta in sella (entro ~3 m dal cavallo; scritta «E: monta in sella») e smonta. È lo stesso tasto previsto
@@ -2915,7 +2965,7 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
     trucco, accettabile perché non si vede). **Al cambio di Scena** (viaggio sulla Carta) viaggia con il cavaliere e
     ricompare accanto. Il cavaliere non lo attraversa: a piedi il cavallo è un ostacolo come un tronco (due cerchi).
 - **In sella:**
-  - andature **passo 1,8 m/s** (interruttore Ctrl, come la camminata), **trotto 8** (normale), **galoppo 18** (Shift)
+  - andature **passo 2,4 m/s** (era 1,8; alzato il 29/11: «al passo vado più veloce a piedi») (interruttore Ctrl, come la camminata), **trotto 8** (normale), **galoppo 18** (Shift)
     [rivisto con l'utente il 28/11/2026, prima trotto 5 e galoppo 13: a cavallo le distanze devono sembrare più corte, non
     realismo]. Attenzione: a 18 m/s il blocco da 2 km cambia ogni ~2 minuti; serve il cambio di blocco senza scatto
     (M7 passo 9, orizzonte dalla griglia G7) prima del galoppo veloce. Valori da tarare provando;
@@ -3003,7 +3053,7 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
    pendenze, ostacoli ogni 1,5 m, ricontrollata 3 volte al secondo), taglia dritto verso un posto a ~4,5 m dal
    cavaliere, fuori dal cono di ±29° alle sue spalle (la camera) e, se lui cammina, non davanti a lui (si scansa);
    preferisce la sinistra. Velocità voluta = 0,9 × quella del cavaliere + 1,1 × il distacco, fino a 13 m/s; passo,
-   trotto (da 2,8 m/s) e galoppo (da 10 m/s) con isteresi. Gambe: zoccoli che vanno indietro a terra e tornano avanti
+   trotto (da 3,2 m/s, torna al passo sotto 2,9) e galoppo (da 10 m/s) con isteresi. Gambe: zoccoli che vanno indietro a terra e tornano avanti
    sollevati, con lo sfasamento di ogni andatura (passo laterale a 4 tempi, trotto a diagonali, galoppo a 3 tempi);
    gomito e grassella scorrono di ±0,2 m (spalla e anca che ruotano), il corpo scende solo per gli zoccoli a terra;
    sobbalzo, dondolo al galoppo, collo che pompa, coda alzata. Pendenze con la curva propria (`pendenzaCavallo`):
@@ -3092,6 +3142,20 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
   morso lungo i lati del collo fino alle mani del cavaliere in sella (`knight.mani()`, dopo la sua posa) o all'arcione
   quando nessuno le tiene; una mesh in più rifatta a ogni fotogramma (120 triangoli, stesso materiale del corpo).
   Totale: 5.776 triangoli, 16 chiamate, 13 oggetti (le redini non sono uno snodo: il tetto di 12 snodi resta).
+  Testa e collo, terza revisione (stesso giorno, «muso ancora cilindrico, poca differenza tra muso e testa; chinandosi
+  il fondo del collo spunta dalla schiena come un pezzo di legno»). Testa: cranio e ganasce larghi 0,25 m (prima 0,21),
+  canna nasale stretta a 0,12 m a metà, muso che si riallarga a 0,155 m su labbra e mento; rilievi di ganascia e arcata
+  più marcati, fianchi della canna appena incavati; guance dei finimenti in 4 tratti che seguono il fianco, occhi e
+  morso spostati sulla superficie nuova. Collo: la prima sezione stava sul tratto in salita dietro il perno e il suo
+  bordo alto finiva ~17 cm dietro, così brucando (collo ruotato di ~1,4 rad) si alzava come una leva fino a 19 cm sopra
+  la schiena; ora il collo parte sul perno (z 0,52) e sporge al massimo 4 cm (la criniera sul garrese), misurato in
+  Node contro il profilo del tronco. Totale: 5.912 triangoli (testa a 18 suddivisioni), 16 chiamate.
+  **Sguardo in sella** (chiesto dall'utente il 29/11): da fermo e al passo il giro (mouse o A/D) va prima alla testa del
+  cavaliere, e con lei alla camera, fino a 0,6 rad (~34°: 70 % testa, 30 % busto), mentre il cavallo tiene la rotta;
+  solo l'eccesso fa girare il cavallo (con i tasti, a testa girata del tutto). Girando dall'altra parte la testa torna
+  prima avanti. Camminando senza girare per 1,5 s la testa torna avanti da sola (0,35 rad/s); al trotto e al galoppo
+  torna subito (1,5 rad/s) e il giro va tutto al cavallo. `cavallo.stato.sguardo` → `sella().sguardo` →
+  `knight.stato.sguardo` (0 a piedi) → la camera mira a `direzione − sguardo`. Valori in `CAVALLO_CFG.sella.sguardo`.
 
 ### Accordi con le altre sessioni (novembre 2026)
 
@@ -3780,6 +3844,60 @@ Fusioni: ~81 tratti per mondo, ~25 km di doppioni tolti. Le coppie che restano s
 strade si separano per più di 150 m e poi si riavvicinano) o paralleli senza un capo in comune. `VERSIONE_GENERATORE`
 `+strade-fuse-1`.
 
+## Incroci senza buchi (29/11/2026) — fatto, misurato, da provare
+
+> Segnalato dall'utente (due immagini, partita Libera): agli incroci la strada secondaria non confluisce nell'altra, si
+> ferma prima e lascia un cuneo di prato; sulla minimappa l'innesto sembra a posto. Regola: dove due strade si incontrano
+> i nastri si raccordano senza buchi, la secondaria entra nel bordo della principale.
+
+**Diagnosi.** Due cause, nessuna delle due nella fusione dei tronchi (#271: il caso misurato era identico prima).
+1. **Fine del nastro a taglio dritto.** Ogni tratto finiva con la sezione perpendicolare: dove due o tre tratti si
+   incontrano ad angolo, fra i tagli restava un triangolo scoperto. La minimappa disegna le linee con le giunzioni tonde,
+   quindi lì il buco non c'era. Misura sulla geometria vera dei nastri (seme 259699, 39 blocchi, punti entro 0,8 della
+   semilarghezza dall'asse dei tratti di un nodo non coperti da alcun triangolo): **27 nodi su 42** con un buco, 83 m².
+2. **Innesto alla porta** (`innestaAllaPorta`): la strada che arriva a una porta già servita si tagliava all'ultimo punto
+   a meno di (somma delle semilarghezze + 1,5 m) dall'altra, ma restava lì, **a fianco**: 3–8 m dall'asse dell'altra. Es.
+   seme 259699, rocca 21 (`&centro=33099,8951`): la maestra finiva a 7,2 m dalla carrareccia.
+
+**Rimedio.** (1) Testata tonda (`STRADA.testata`, `creaNastroStrada` in `js/3d/acqua.js`): dove il tratto finisce
+davvero (incrocio, innesto, meta; `stradeBlocco` lo dice per ogni pezzo con `capiStrade`), mezzo cerchio di raggio la
+semilarghezza a ventaglio, con il bordo sfrangiato come i lati; non al bordo del blocco né ai ponti. (2) `innestaAllaPorta`
+aggiunge al capo tagliato il punto più vicino dell'altra strada: finisce sul suo asse. `VERSIONE_GENERATORE` `+innesti-1`.
+
+**Misure** (dopo: 0 nodi con buco su 42, 0 m²); innesti di fianco (capo di un tratto a meno di 40 m dal fianco di un
+altro, senza capo in comune) con più di 1 m fra la fine e il bordo dell'altro, 30 semi: **396 → 202** su ~2.750
+(oltre 3 m: 315 → 175). Quelli che restano non sono alle porte: strade che finiscono a una meta accanto a un'altra
+strada senza innestarvisi (da guardare caso per caso).
+
+**Porte dei borghi** (segnalato dall'utente, seme 196631, rocca 1: una carrareccia arrivava di lato lungo il muro e
+finiva contro la torre). Cause: entro 40 m dagli estremi la ricerca del percorso ammetteva la strada anche rasente alle
+mura e sul terrapieno; e dopo il tratto dritto finale (12 m) si toglievano tutti i punti entro 80 m non davanti alla
+porta, compresa la curva attorno al borgo: il buco si colmava con una corda rasente al muro. Rimedio
+(`tracciaTrattoAPezzi`, `STRADE.scena`): a una porta l'eccezione vale solo nel cono davanti al varco (`portaCono`); entro
+`portaLargo` (90 m) la fascia rasente alle mura costa ×`portaCosto` (30; vietarla faceva fallire 44 ricerche in più);
+tratto dritto di 20 m (`portaDritta`), rimesso dritto dopo la media; si tolgono solo i punti che il tratto dritto
+sostituisce. Misure (30 semi): strade sfalsate di oltre 1 m nei primi 15 m dalla porta **613 su 685 → 190 su 520** (più
+strade si innestano prima della porta); ricerche fallite 103 → 103; generazione 17,2 → 17,6 s. I punti di strada rasenti
+alle mura entro 120 m da una porta (fuori dal cono) non calano (4.046 → 4.107): la misura conta anche le strade che passano
+accanto al borgo senza entrarci, che questa modifica non tocca. `VERSIONE_GENERATORE` `+porte-1`. Il selciato della porta
+(borgo3d.js) non è in questa PR.
+
+**Selciato della porta** (segnalato dall'utente: strada sfalsata, selciato che sporge fuori dalla porta, chiazze di prato
+e terra davanti al varco). Due cause nel disegno: la via interna del borgo cominciava a min(rampa, 6) m **fuori** dalla
+soglia (`borgo3d.js`, G0: 3–6 m di selciato all'esterno), e il nastro della strada cominciava al centro del muro
+(`luogo.porta`, dentro il passaggio sotto la torre), sovrapposto al selciato. Ora il selciato finisce sulla soglia esterna
+(d = `PORTA.sporgenza`) e `stradeBlocco` taglia il nastro lì (punto esatto sulla soglia, niente testata tonda); la Carta
+non cambia. Misura (10 semi, 173 porte senza rampa lungo il muro): strada dentro il passaggio **165 → 0** porte; nastro
+che comincia oltre 0,5 m dalla soglia 3 → 1. La rampa di pietra fuori dalla porta e la rampa lungo il muro non cambiano.
+
+**Carta zoomata: segni di rocche e città, rotte** (segnalato dall'utente: cliccando a molti pixel dal segno della rocca
+si finiva dentro il borgo, le strade finivano lontano dal segno; le rotte per mare, larghe almeno 120 m, da vicino erano
+una fascia enorme accanto all'ancora). Il segno dei luoghi maggiori cresce un po' con lo zoom (1 + 0,2·log2 z, fino a
+×1,8); quando il borgo vero è più grande di 1,5 volte il segno, sotto il segno si disegna la sua pianta (i poligoni dei
+piani: rocca, borgo, rampa), velata nel colore del luogo con il contorno, sulla Carta e sulla minimappa. Le strade arrivano
+al contorno, alla porta. Un clic sul segno porta fuori dalla porta (come «Vai a»). Le rotte sono larghe 1,6 pixel a ogni zoom.
+
+
 ## Veicoli sulle strade (28/11/2026) — tipi 1–3 provati e uniti (PR #266); carro a buoi fatto, da provare
 
 > Dalla sessione cardine, deciso dall'utente: il mondo intorno deve sembrare vivo, con veicoli in movimento sulle strade.
@@ -3854,6 +3972,14 @@ Con più veicoli in vista le chiamate restano quelle (al più 7, 10 con il carro
 blocchi di 2 km attraversati da una maestra **1,5 veicoli** in media sulla maestra (22 % dei blocchi senza nessuno);
 sulle carrarecce 0,3 per blocco.
 
+**Per gli incarichi di scorta** (29/11/2026, chiesto dall'utente per la sessione Incarichi), in `carri` (`main.js`), coordinate
+locali del blocco: `carri.vicini(x, z, raggio)` → veicoli vivi dal più vicino, `{ id, tipo, x, z, distanza, velocita,
+fermo, trattenuto, verso: { x, z, meta, metri } }` (`meta` 'rocca' | 'villaggio' | null = incrocio, dove può cambiare
+strada); `carri.trattieni(id, sì)` tiene in vita un veicolo (non muore per la distanza né al riposo, continua anche
+lontano; false se non c'è più); `carri.esito(id)` → 'in viaggio' | 'arrivato' | 'sparito' (null se mai trattenuto).
+L'arrivo a una rocca o a un villaggio lo toglie comunque: è la fine della scorta. Provato in Node: un carro trattenuto
+resta vivo con il cavaliere a 7 km e dopo un riposo, e arriva dopo 2 ore di Scena.
+
 ### Viandanti a piedi (29/11/2026) — fatto, da provare
 
 > Dalla sessione cardine, deciso dall'utente: «vedere qualcosa di umano quasi sempre lungo le strade». Codice in
@@ -3871,7 +3997,13 @@ sulle carrarecce 0,3 per blocco.
   50 m (rifatto ogni 150 m di cammino) e nascono persone dove la densità le vuole, durante il gioco solo oltre 350 m;
   al più 20 vive. Misurato in Node sul seme 570549: viandanti attesi **entro 250 m** (quelli che si vedono) 3,3 vicino ai
   borghi, 1,75 vicino ai villaggi, 0,7 in campagna (attesi meno di 0,5 nel 23 % dei punti di campagna).
-- **Come camminano**: sul ciglio sinistro (0,45 m dal bordo), 0,95–1,3 m/s secondo chi sono, più lenti in salita. Se il
+- **Come camminano**: sul ciglio sinistro (0,45 m dal bordo), 1,05–1,35 m/s secondo chi sono (bambini e venditori con
+  la gerla più lenti), più lenti in salita.
+  **Andatura** (`js/3d/persone3d.js`, la stessa degli abitanti dei borghi e di chi accompagna i veicoli): ogni gamba sta a
+  terra per il 60 % del ciclo con il piede fermo mentre il corpo gli passa sopra, poi torna avanti col ginocchio piegato;
+  il corpo scende a gambe aperte. Il passo si accorcia andando piano e si adatta alla statura (cadenza = velocità /
+  lunghezza del ciclo in m del mondo), così il piede non scivola: ~1,7 passi/s a 1,2 m/s per un adulto, ~2,5 per un
+  bambino. Prima (fino al 29/11) le gambe oscillavano come pendoli senza appoggio: piedi in aria e strisciati. Se il
   cavaliere, il cavallo o un veicolo stanno sul loro passo (da 1,2 m dietro a 2,6 m davanti) **si scansano** di 1,3 m
   sulla banchina, o verso il centro se fuori non c'è posto; senza varco si fermano e aspettano, poi tornano sul ciglio.
   Ai capi della strada entrano nel borgo o nel villaggio, proseguono oltre l'incrocio o tornano indietro. Nei villaggi
@@ -3886,6 +4018,29 @@ sulle carrarecce 0,3 per blocco.
   (`&centro=94760,9958`, 7 viandanti vivi, 1 in vista) 138 · 647 782 → 139 · 649 064 (+1 chiamata: la mesh delle persone,
   che lì prima non aveva nessuno da disegnare). **Errore trovato e corretto**: con l'attributo dell'attrezzo la persona
   arrivava a 17 attributi per vertice (il limite WebGL è 16) e lo shader non si compilava: ora 15.
+
+### Battute per strada (29/11/2026) — fatto, da provare
+
+> Richiesta dell'utente: «Con gli abitanti lungo la strada non c'è un minimo di interazione? … dove stanno andando, quanto
+> manca per…, informazioni sulle vicinanze». Proposta della sessione Mondo, seguita.
+
+- **Con chi**: viandanti, carrettieri, bovari, postiglioni e cavalieri di scorta (`carri.personaVicina`, entro 3 m, più o
+  meno di fronte; «E: parla» come per gli abitanti dei borghi). Le case di campagna oggi non hanno persone: niente lì.
+- **Cosa dicono** (`parlaPerStrada` in `main.js`, testi in `BATTUTE` di `carri3d.js`), in tre parti:
+  1. una battuta di **colore** per mestiere e stagione (solo la prima volta);
+  2. la **meta** vera: il borgo, la rocca, la città o il villaggio più vicino al capo della strada verso cui va
+     (entro 2,5 km; altrimenti «fino al crocevia»), la direzione e il tempo di cammino che manca;
+  3. una **voce** sul luogo più vicino non ancora visto (siti entro 7 km; nella nebbia della Conoscenza, livello < 1),
+     con direzione e tempo di cammino dal cavaliere. I luoghi curiosi (grotte, luoghi del fantastico, rovine,
+     abbandonati, accampamenti, eremi) pesano meno della distanza, capanne e villaggi di più; si evita di ripetere i
+     tipi appena raccontati. **Una voce su sette è falsa**: un luogo inventato a 2–5 km, dove non c'è niente.
+- **Effetti**: il luogo della voce (anche quella falsa) si segna sulla Carta come «sentito dire» (Conoscenza livello 1,
+  raggio 250 m, solo in Storia); la voce va nella **cronaca** del diario; quelle su grotte, rovine, luoghi del
+  fantastico, abbandonati e accampamenti anche nella striscia **«dal mondo»** degli avvisi e nello scrittoio. La stessa
+  persona non ripete una voce; alla seconda domanda ne dice un'altra, poi «Altro non so».
+- **Incarichi**: se la sessione degli incarichi definisce `Incarichi.voceDiStrada({ x, z, chi })` → `{ testo }` | null,
+  metà delle volte la voce viene da lì (aggancio facoltativo: oggi non c'è).
+- **Prova dalla console**: `kd.parlaPerStrada(kd.carri.personaVicina(x, z, direzione))`.
 
 **Non fatto.** Persone dentro la carrozza, pungolo del bovaro, frusta, lanterne di notte. Le ruote
 anteriori non sterzano (la cassa segue la corda tra gli assi). I veicoli non entrano nei borghi né nei cortili.
@@ -4075,6 +4230,14 @@ capanne le limita già. `VERSIONE_GENERATORE` `+capanne-sentieri-1`.
 | case isolate, una volta per Carta nella pagina | 97–191 ms | 317–584 ms |
 | blocco più pieno (seme 259699) | — | 31 case, 14 chiamate, 25.000 triangoli |
 | blocchi con case: mediana / 90° percentile | — | 5 / 12 case |
+
+**Correzione (29/11/2026, segnalata dall'utente: «nelle case manca la porta d'ingresso»; «2 km fuori dal borgo poche
+case»).** (1) Porte, finestre e comignoli delle case di campagna stavano in una zona di dettaglio sola, il cui LOD era nel
+baricentro di tutte le case del blocco: oltre 160 m da lì si spegnevano anche quelli della casa accanto al cavaliere.
+Ora sono sempre accesi (`creaKit({ lontano: Infinity })`): stesse 14 chiamate, nessun triangolo in più nel conto del
+blocco. (2) Le case lungo le strade erano escluse da tutta la campagna dei luoghi (fino a 2 km dal borgo); ora solo
+dagli orti (`lungoStrade.orti`): seme 259699, case fra 0,3 e 2,5 km da una rocca 17,8 → 22,4 per rocca, in tutto
+4.600 → 4.746.
 
 La stima di partenza (~1.200 case) non bastava: con 1.650 km di maestre e carrarecce, una casa in vista ogni 500 m ne
 chiede da sola ~3.300 gruppetti; ci si arriva con ~4.600 case. Il calcolo nella pagina (~0,4 s una volta, al primo
