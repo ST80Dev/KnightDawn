@@ -1274,6 +1274,14 @@ export function stradeBlocco(carta, cx, cz, half, passo = 2, quote = null, capi 
       if (pezzo.length >= 6) { out.push(Float32Array.from(pezzo)); if (quote) quote.push(Float32Array.from(hs)); if (capi) capi.push([inizio, fine]); }
       pezzo = []; hs = [];
     };
+    // Alla porta di un borgo il nastro comincia sulla soglia esterna (RAMPA_PORTA.sporgenza m davanti al centro del muro):
+    // dentro il passaggio c'è il selciato del borgo (segnalato dall'utente: strada e selciato sovrapposti nel varco).
+    // Lì niente testata tonda. La Carta non cambia: si taglia solo il nastro del blocco.
+    const S0 = RAMPA_PORTA.sporgenza;
+    const portaDi = (x, z) => { const P = portaIn(carta, x, z); return P && !P.arrivo ? P : null; };
+    const Pi = portaDi(f.x[0], f.z[0]), Pf = portaDi(f.x[f.x.length - 1], f.z[f.x.length - 1]);
+    const dentro = (P, x, z) => P && Math.hypot(x - P.x, z - P.z) < 25 && (x - P.x) * P.nx + (z - P.z) * P.nz < S0;
+    let sogliaIn = !!Pi, sogliaFuori = false;
     for (let i = 0; i < f.x.length; i++) {
       const n = i === 0 ? 1 : Math.max(1, Math.round(Math.hypot(f.x[i] - f.x[i - 1], f.z[i] - f.z[i - 1]) / passo));
       for (let k = 1; k <= n; k++) {
@@ -1284,12 +1292,24 @@ export function stradeBlocco(carta, cx, cz, half, passo = 2, quote = null, capi 
         // Sul ponte niente nastro: la carreggiata è l'impalcato del ponte (js/3d/acqua.js, creaPonte).
         // Al guado neanche: la strada passa sotto l'acqua (prima il nastro la attraversava sopra, segnalato dall'utente).
         if (f.tipo && i > 0 && f.tipo[i - 1] > 0 && f.tipo[i] > 0) { chiudi(); continue; }
+        const h = i === 0 ? f.h[0] : f.h[i - 1] + (f.h[i] - f.h[i - 1]) * t;
+        if (sogliaIn) {                                     // primi punti dentro il passaggio della porta: via
+          if (dentro(Pi, x + cx, z + cz)) continue;
+          sogliaIn = false;
+          if (!pezzo.length) inizio = false;
+          pezzo.push(Pi.x + Pi.nx * S0 - cx, Pi.z + Pi.nz * S0 - cz, f.semi); hs.push(h);
+        }
+        if (Pf && !sogliaFuori && dentro(Pf, x + cx, z + cz)) {   // ultimi punti: la soglia e basta
+          sogliaFuori = true;
+          pezzo.push(Pf.x + Pf.nx * S0 - cx, Pf.z + Pf.nz * S0 - cz, f.semi); hs.push(h);
+        }
+        if (sogliaFuori) continue;
         if (!pezzo.length) inizio = i === 0;
         pezzo.push(x, z, f.semi);
-        hs.push(i === 0 ? f.h[0] : f.h[i - 1] + (f.h[i] - f.h[i - 1]) * t);
+        hs.push(h);
       }
     }
-    chiudi(true);
+    chiudi(!sogliaFuori);
   }
   return out;
 }
