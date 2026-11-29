@@ -3790,6 +3790,22 @@ l'acqua non è profonda 1,1 m (8–22 m) e fino a 6 m dentro terra perché ci si
 triangoli per approdo, materiali condivisi creati una volta. Prova minima: `?seme=825636&prova&centro=74875,23981`,
 145 chiamate contro 144 prima, nessun errore. Manca il comando «imbarcati» (viaggio, sessione di gioco G2).
 
+**Approdo accessibile, barca da traghetto** (segnalato dall'utente: gradino tra la riva alta e il pontile che il cavallo
+non scendeva, «uno scavo nel terrapieno che porta dolcemente al pontile»; barca senza fondo; barche troppo piccole per
+cavaliere, cavallo e altre persone; alla foce di un fiume pontile in mezzo all'acqua, irraggiungibile).
+- `pontileScena` (scena.js, calcolato alla prima richiesta e tenuto con la Carta, che salvata non cambia): il pontile
+  parte dalla terra asciutta sopra mare, lago **e acqua dei fiumi** (alla foce il fiume allarga l'acqua oltre la riva
+  della Carta; prima indietro lungo il verso dell'acqua, poi il punto asciutto più vicino entro 80 m); alla foce
+  l'impalcato sta sopra il pelo del fiume.
+- `scavaApprodi` (in `quotaFinale`): dietro l'impalcato una discesa larga 3,6 m con pareti a 35°, il cui profilo segue il
+  terreno dove è più basso e non sale mai più di 12° (il cavallo ci trotta), al più 60 m.
+- Riva bassa: dove dopo 6 m il terreno è ancora sotto l'impalcato, uno scivolo di tavole a 12° fino a terra.
+- Pontile largo 3 m, lungo 12–26 m; barca del traghetto 9,5 × 3,4 m, pagliolo 15 cm sopra il pelo (prima 13 cm sotto: dentro
+  si vedeva l'acqua). La barca del barcaiolo resta piccola.
+- Misura (30 semi, 359 pontili): punto di partenza in acqua 113 → 10; gradino all'attacco dell'impalcato oltre 35 cm
+  32 → 0; tratti oltre 22° nei 30 m dietro il pontile 58 → 1; impalcato che finisce 50 cm sopra il terreno 27 → 13
+  (misura senza lo scivolo, che li raccorda).
+
 ## Spalle dei ponti e acqua dei torrenti (novembre 2026) — fatto, misurato, da provare
 
 > Dalla sessione cardine, deciso dall'utente: gradini alle testate dei ponti (misurati da M4) e acqua dei torrenti che
@@ -3889,6 +3905,14 @@ soglia (`borgo3d.js`, G0: 3–6 m di selciato all'esterno), e il nastro della st
 (d = `PORTA.sporgenza`) e `stradeBlocco` taglia il nastro lì (punto esatto sulla soglia, niente testata tonda); la Carta
 non cambia. Misura (10 semi, 173 porte senza rampa lungo il muro): strada dentro il passaggio **165 → 0** porte; nastro
 che comincia oltre 0,5 m dalla soglia 3 → 1. La rampa di pietra fuori dalla porta e la rampa lungo il muro non cambiano.
+
+**Porte senza strada** (segnalato dall'utente: seme 176190, rocca 1, la strada si fermava contro il muro a 10 m dal
+piede della rampa lungo le mura, con il prato in mezzo). Tre strade alla stessa porta: `innestaAllaPorta` innesta la
+seconda e la terza sul tratto dritto della prima, poi `fondiConvergenti` scambiava il capo della prima (alla porta) per
+un innesto a T sul fianco della seconda e lo tagliava a 64 m, e subito dopo tagliava la seconda sulla prima: alla porta
+non arrivava più nessuna strada. Ora un capo che sta su una porta non si taglia mai come innesto a T (l'innesto lo fa
+l'altra strada, che ci arriva sopra). Misura (30 semi, 973 porte con strade): porte che nessun tracciato fine raggiunge
+entro 3 m **45 → 0**; tratti fusi 2472 → 2437; coppie di strade affiancate oltre 200 m 128 → 128 (83,6 → 83,8 km).
 
 **Carta zoomata: segni di rocche e città, rotte** (segnalato dall'utente: cliccando a molti pixel dal segno della rocca
 si finiva dentro il borgo, le strade finivano lontano dal segno; le rotte per mare, larghe almeno 120 m, da vicino erano
