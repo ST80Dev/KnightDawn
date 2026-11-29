@@ -2388,7 +2388,7 @@ async function init() {
         await caricaScena({ tipo: 'mondo', cx: sito.x, cz: sito.z });
         const p = partenzaDelSito(sito);
         posizionaCavaliere(p.x, p.z, p.direzione);
-        messaggio(`Rocca di partenza (${NOMI_CLASSI[sito.classe]}): fuori dalla porta del borgo. Vicino alle porte degli edifici, ${PORTA.nomeTasto}: entra.`);
+        messaggio(`Rocca di partenza${sito.nome ? ` — ${sito.nome}` : ""} (${NOMI_CLASSI[sito.classe]}): fuori dalla porta del borgo. Vicino alle porte degli edifici, ${PORTA.nomeTasto}: entra.`);
       } else {
         await caricaScena({ tipo: 'mondo', ...puntoPartenza(carta) });
         posizionaCavaliere(0, 0, Math.PI);

@@ -117,7 +117,8 @@ export function mostraMenuAvvio(opzioni) {
         «The Bard's Tale», «Exploration», «The Old Tower Inn», «Market Day» di RandomMind (opengameart.org), CC0. U in gioco:
         musica sì/no.</div>
       <div class="nota crediti">Rilievo di Nord Marche e Romagna: Copernicus GLO-30, © DLR e.V. 2010–2014 e © Airbus Defence and
-        Space GmbH 2014–2018, forniti nell'ambito di COPERNICUS dall'Unione Europea e dall'ESA; tutti i diritti riservati.</div>
+        Space GmbH 2014–2018, forniti nell'ambito di COPERNICUS dall'Unione Europea e dall'ESA; tutti i diritti riservati.
+        Castelli, città, comuni e abbazie: Wikidata (CC0).</div>
     </div>`;
     document.body.appendChild(el);
 

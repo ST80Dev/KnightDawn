@@ -223,6 +223,9 @@ quando servono (tecnica e rischi in `docs/ESPLORAZIONE_3D.md`, «Modalità reale
 - **Prima regione: Nord Marche e Romagna** (148×82 km dalla Valtiberina ad Ancona, scala 1:1, deciso con l'utente il 29/11/2026;
   dettagli in `docs/ESPLORAZIONE_3D.md`). **Clima reale** (non compresso), stessa densità di luoghi del mondo
   generato, laghi artificiali tenuti. Le distanze accorciate restano un'idea per regioni più grandi.
+- **Luoghi veri** [deciso con l'utente, 29/11/2026, al posto di «non riproduce città, paesi e borghi veri»]: nella
+  modalità reale rocche, città, monasteri, villaggi e rovine stanno nei posti veri e hanno i nomi veri (Wikidata);
+  il seme decide lo stato (castelli in rovina) e le casate. Dettagli in `docs/ESPLORAZIONE_3D.md`.
 - [TBD] Regione fissa o scelta dal giocatore.
 
 #### Regole di generazione: varietà ravvicinata, coerenza di massima

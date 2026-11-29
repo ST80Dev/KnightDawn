@@ -896,6 +896,20 @@ con copertura, fiumi mostrati, clima, luoghi, nomi e fazioni generati dalle stes
     0,3–6 km²). Sulla Carta le celle allagate per più del 40 % sono lago (luoghi e biomi lo vedono). Niente approdi.
     Semi di prova: 570549 → 4 laghi (0,3–4,9 km²); 12345 → 4; 777 → 2. In modalità reale i laghi delle Scene vengono
     solo dai laghi fini (veri e inventati), non dall'indicatore a 1 km.
+- **Luoghi veri (deciso con l'utente, 29/11/2026):** in modalità reale rocche, città, monasteri, villaggi e rovine stanno
+  nei posti veri, con i nomi veri (prima la regola era «niente paesi veri, nomi inventati»). Fonte: Wikidata (CC0),
+  preparata da `tools/dem/make_regione.py --luoghi` in `assets/terrain/nordmarche/luoghi.json` (185 castelli senza
+  mura e porte, 15 città, 146 comuni, 55 abbazie e monasteri; i nomi generici prendono il comune).
+  - **Luoghi maggiori** (`LUOGHI_VERI`, `luoghi.js`): prima le 15 città (le storiche e i comuni ≥ 30.000 abitanti, senza
+    i centri moderni; San Marino aggiunta a mano), poi gli 8 monasteri principali, poi i castelli per importanza (voci
+    di Wikipedia collegate), ad almeno **5 km** fra loro (scelta dell'utente), assestati sul punto più alto entro
+    350 m dal punto vero (con lavoro di terra fino a 3 volte quello del mondo generato). Un castello entro 2,5 km da
+    una città è la sua rocca. Gradara è la partenza; Gradara e San Marino ci sono sempre. Il seme mette in rovina il
+    15 % degli altri castelli e decide le casate. Seme 570549: 68 rocche, 15 città, 5 monasteri.
+  - **Siti** (`siti.js`): i comuni sono villaggi grandi sul loro colle (i borghi del Montefeltro, richiesta
+    dell'utente), ~95; i castelli rimasti fuori sono rovine o torri nel punto vero, ~78; poi il generatore riempie
+    fino ai conteggi della densità. Le verifiche non chiedono ai luoghi veri bordo, fiume vicino e acqua del villaggio.
+  - **Nomi** sulla vista della Carta (da zoom ×2), sotto il puntatore e nel messaggio di partenza.
 - **Passo (d), menu e salvataggi (29/11/2026):** nel menu d'avvio, «Nuova partita» ha la riga «Mondo» (mondo generato /
   Nord Marche e Romagna). Ogni mondo ha le sue partite: `Save.mondo` nel salvataggio e slot a parte (7 Libera, 8 Storia
   sul mondo reale; 0 e 6 restano del mondo generato), con «Continua», «Scarica» e il file JSON che porta il suo mondo.
