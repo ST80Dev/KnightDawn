@@ -51,6 +51,10 @@ export const CAVALLO_CFG = {
     accelerazione: 4, frenata: 7,                   // m/s²
     giro: { passo: 1.6, trotto: 1.3, galoppo: 0.8 },// rad/s con A/D: curve più larghe al galoppo
     accelGiro: 4, arrestoGiro: 14,
+    // Sguardo (chiesto dall'utente il 29/11): da fermo e al passo il giro va prima alla testa del cavaliere (e alla
+    // camera) fino a `max`, il cavallo tiene la rotta; solo oltre gira il cavallo. Camminando senza girare la testa
+    // torna avanti da sola dopo `attesa`; al trotto e al galoppo torna subito e il giro va tutto al cavallo.
+    sguardo: { max: 0.6, velTesta: 1.8, attesa: 1.5, rientroPasso: 0.35, rientroVeloce: 1.5 },   // rad, rad/s, s
   },
 };
 
@@ -702,7 +706,7 @@ export function createCavallo(terrain, ostacoli = []) {
   /** Fermo, al passo, a seguire da capo (nuova Scena, ricomparsa). */
   function azzera() {
     Object.assign(stato, { velocita: 0, velEffettiva: 0, andatura: 'passo', modo: 'segue', richiamato: false,
-      fermo: true, bloccatoDa: 0, sobbalzo: 0, dondolo: 0 });
+      fermo: true, bloccatoDa: 0, sobbalzo: 0, dondolo: 0, sguardo: 0 });
     for (const g of mod.gambe) { g.f = 0; g.volo = 0; }
     tracce.length = 0;
     tLinea = 0;
@@ -1110,8 +1114,25 @@ export function createCavallo(terrain, ostacoli = []) {
     // Rotazione: i tasti con accelerazione (come il cavaliere), il mouse diretto
     const v0 = Math.abs(stato.velocita);
     const velRot = v0 > 9 ? S.giro.galoppo : v0 > 2.5 ? S.giro.trotto : S.giro.passo;
-    if (input.gira !== 0) {
-      const obiettivo = input.gira * velRot, manca = obiettivo - velAngolare;
+    // Sguardo: da fermo e al passo il giro riempie prima la testa del cavaliere; al cavallo arriva solo l'eccesso
+    const G = S.sguardo;
+    const lento = v0 <= 2.5 && (input.avanti === 0 || voluta === 'passo');
+    let mouse = input.giroMouse || 0, tasti = input.gira;
+    if (lento) {
+      const s = stato.sguardo + mouse, sc = clamp(s, -G.max, G.max);
+      mouse = s - sc;
+      stato.sguardo = sc;
+      if (tasti !== 0 && stato.sguardo * tasti < G.max - 1e-3) {   // la testa non è ancora girata del tutto
+        stato.sguardo = clamp(stato.sguardo + tasti * G.velTesta * dt, -G.max, G.max);
+        tasti = 0;
+      }
+      stato.quietoSguardo = mouse !== 0 || input.gira !== 0 || input.giroMouse ? 0 : (stato.quietoSguardo || 0) + dt;
+      if (input.avanti !== 0 && stato.quietoSguardo > G.attesa) stato.sguardo -= clamp(stato.sguardo, -G.rientroPasso * dt, G.rientroPasso * dt);
+    } else {
+      stato.sguardo -= clamp(stato.sguardo, -G.rientroVeloce * dt, G.rientroVeloce * dt);
+    }
+    if (tasti !== 0) {
+      const obiettivo = tasti * velRot, manca = obiettivo - velAngolare;
       const inverte = velAngolare !== 0 && Math.sign(velAngolare) !== Math.sign(obiettivo);
       velAngolare += Math.sign(manca) * Math.min(Math.abs(manca), S.accelGiro * (inverte ? 3 : 1) * dt);
     } else {
@@ -1120,7 +1141,7 @@ export function createCavallo(terrain, ostacoli = []) {
     }
     // Il mouse non fa girare il cavallo di colpo: la rotazione chiesta si consuma a una velocità da cavallo
     // (le gambe fanno i passi mentre gira), il resto arriva nei fotogrammi dopo.
-    giroMouse = clamp(giroMouse + (input.giroMouse || 0), -Math.PI, Math.PI);
+    giroMouse = clamp(giroMouse + mouse, -Math.PI, Math.PI);
     const maxMouse = (v0 > 9 ? S.giro.galoppo : S.giro.passo + 0.6) * dt;
     const daMouse = clamp(giroMouse, -maxMouse, maxMouse);
     giroMouse -= daMouse;
@@ -1171,7 +1192,7 @@ export function createCavallo(terrain, ostacoli = []) {
     return Object.assign(_sella, { x: _s.x, y: _s.y, z: _s.z, direzione: stato.direzione,
       beccheggio: stato.beccheggio + stato.dondolo, cx: stato.x, cz: stato.z, velocita: stato.velocita,
       velEffettiva: stato.velEffettiva, andatura: stato.andatura, fase: stato.fase, galoppo: pesi.galoppo,
-      moto: clamp(stato.velEffettiva / 0.6, 0, 1) });
+      moto: clamp(stato.velEffettiva / 0.6, 0, 1), sguardo: stato.sguardo || 0 });
   }
 
   /**
@@ -1180,6 +1201,7 @@ export function createCavallo(terrain, ostacoli = []) {
    * @param input comandi del cavaliere in sella (passo 3): se c'è, il cavallo è guidato e non segue
    */
   function update(dt, k = null, input = null) {
+    if (!input) stato.sguardo = 0;                  // lo sguardo è del cavaliere in sella
     const percorso = input ? guida(dt, input) : k ? segui(dt, k) : 0;
     // Girando, le gambe fanno passi: metri «equivalenti» per la fase e per l'ampiezza del passo
     const giro = stato.giroFatto * METRI_PER_RADIANTE;
