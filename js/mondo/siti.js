@@ -61,7 +61,7 @@ export const SITI = {
   // pianura è campi (peso ×`campi`). Quota massima `quota` (sopra c'è solo roccia e neve).
   capanne: { proprio: 1.05, altri: 0.4, rocche: 1.5, quota: 2300, asprezza: 0.4, sposta: 90,
     peso: { collina: 0.9, montagna: 0.9, roccia: 0.35, pianura: 0.6, foresta: 0.12, sabbia: 0.2 },
-    coltivato: [2, 6], campi: 0.3 },
+    coltivato: [2, 6], campi: 0.3, sentieri: { entro: 1, per: 1.3 } },
   // Acqua del villaggio: in pianura deve essere vicinissima, in quota si allarga. I fiumi del generatore nascono dove
   // il bacino è grande, cioè in basso: sopra i 600 m solo 29 celle su 1875 hanno acqua dolce entro 400 m, e con il
   // limite di pianura la montagna restava vuota (misurato sul seme 570549). Un paese di montagna vive di sorgenti e
@@ -601,11 +601,18 @@ function aggiungiCapanne(carta, insieme, F, seme) {
   const pesoBioma = (b) => (b === B.COLLINA ? K.peso.collina : b === B.MONTAGNA ? K.peso.montagna : b === B.ROCCIA ? K.peso.roccia
     : b === B.PIANURA || b === B.PIANURA_N || b === B.PIANURA_S ? K.peso.pianura : b === B.FORESTA ? K.peso.foresta
       : b === B.SABBIA ? K.peso.sabbia : 0);
+  // Vicino ai sentieri e alle mulattiere (le vie dei pastori) un poco più fitte: ×`sentieri.per` entro `sentieri.entro` km.
+  const sentiero = new Uint8Array(cols * rows);
+  for (const a of carta.strade?.archi ?? []) {
+    if (a.classe !== 'sentiero' && a.classe !== 'mulattiera') continue;
+    for (let s = 0; s < a.x.length; s++) sentiero[Math.floor(a.y[s]) * cols + Math.floor(a.x[s])] = 1;
+  }
+  const dSentiero = distanzaDa(cols, rows, (i) => sentiero[i] === 1);
   const celle = [];
   for (let r = bordo; r < rows - bordo; r++) for (let c = bordo; c < cols - bordo; c++) {
     const i = r * cols + c;
     if (!F.terra(i) || F.rocca[i] < K.rocche || quota[i] > K.quota || (asprezza && asprezza[i] > K.asprezza)) continue;
-    let p = pesoBioma(bioma[i]);
+    let p = pesoBioma(bioma[i]) * (dSentiero[i] <= K.sentieri.entro ? K.sentieri.per : 1);
     if (p > 0 && (bioma[i] === B.PIANURA || bioma[i] === B.PIANURA_N || bioma[i] === B.PIANURA_S)) {
       p *= K.campi + (1 - K.campi) * rampa(F.rocca[i], K.coltivato[0], K.coltivato[1]);    // campagna coltivata: poche
     }

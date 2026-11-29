@@ -1630,10 +1630,12 @@ export function siToccano(A, B, margine = 0) {
  * nel blocco centrato in (cx, cz). Interfaccia come rocca e borgo per le collisioni e la camera.
  */
 export function creaCaseCampagna(suolo, siti, cx, cz, seme = 7, clima = 'temperato') {
-  const kit = creaKit({ X: (u) => u, Z: (u, v) => v, terreno: (u, v) => suolo.getHeight(u, v), seme, nome: 'campagna', contesto: 'campagna', clima });
+  const kit = creaKit({ X: (u) => u, Z: (u, v) => v, terreno: (u, v) => suolo.getHeight(u, v), seme, nome: 'campagna', contesto: 'campagna', zone: 1, clima });
   for (const k of siti) {
     const fu = Math.cos(k.verso), fv = Math.sin(k.verso);
     kit.casa({ u: k.x - cx, v: k.z - cz, fu, fv, tipo: kit.rnd() < 0.75 ? 'rurale' : 'bassa' });
+    // Case lungo le strade (CASE_CAMPAGNA.lungoStrade): una su due ha l'orto con lo steccato dietro, verso i campi.
+    if (k.orto) kit.orto([k.x - cx - fu * 11, k.z - cz - fv * 11], [fu, fv], 7, 5);
   }
   const r = kit.chiudi();
   const spingiOggetti = r.scatole;
