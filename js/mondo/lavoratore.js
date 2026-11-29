@@ -18,6 +18,7 @@ import { aggiungiStrade, precalcolaStrade, aggiungiTraghetti } from './strade.js
 import { grigliaMondo, fiumiFini, terrenoBase } from './scena.js';
 import { aggiungiSiti, completaSiti, verificaSiti } from './siti.js';
 import { caricaRegione, generaCartaReale, VERSIONE_REALE } from './reale.js';
+import { aggiungiNomi } from './nomi.js';
 
 const CACHE_MASSIMO = 3;
 
@@ -123,6 +124,7 @@ self.onmessage = async (e) => {
       avanzamento('Strade e sentieri', 0.97);
       aggiungiStrade(carta);
       completaSiti(carta);
+      aggiungiNomi(carta);             // nomi dei luoghi (mondo inventato; nel reale ci sono già)
       aggiungiTraghetti(carta);        // tratte via acqua fra approdi dello stesso lago (richiesta dell'utente)
       // Tracciato fine di tutte le strade (passo G6), prima della griglia (che ne contiene i ripiani).
       avanzamento('Tracciato delle strade', 0.965);
