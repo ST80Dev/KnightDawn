@@ -1,7 +1,16 @@
 // Knight Dawn — modalità reale: rilievo vero di una regione (docs/ESPLORAZIONE_3D.md, «Modalità reale»).
 // Legge i file preparati da tools/dem/make_regione.py (assets/terrain/<regione>/) e ne fa una Carta: quote a celle
 // di 1 km, mare, griglia fine a 62,5 m. Niente Three.js né DOM: gira nella pagina, nel Worker e in Node.
-// Passo (a): solo il rilievo. Fiumi, clima, biomi e luoghi arrivano con il passo (b), dalle fasi del generatore.
+// generaCartaReale: la Carta completa con le fasi del generatore che vengono dopo il rilievo (drenaggio, clima, biomi,
+// varietà della copertura); poi, come per il mondo generato, fiumi fini, luoghi, siti e strade (generatore.js,
+// lavoratore.js).
+
+import { drenaggio, climaEBiomi, correggiVarieta, DRENAGGIO, ACQUA, NOMI_BIOMI } from './carta.js';
+import { codiceControllo } from './rumore.js';
+
+// Da cambiare quando cambiano i dati di una regione o il modo di farne la Carta: entra nella chiave della cache delle
+// Carte (js/mondo/lavoratore.js), con VERSIONE_GENERATORE.
+export const VERSIONE_REALE = 'reale-1';
 
 export const REGIONI = {
   nordmarche: { cartella: 'assets/terrain/nordmarche/' },
@@ -65,32 +74,79 @@ export async function caricaRegione(nome = 'nordmarche', opzioni = {}) {
   return { meta, quota: decodificaCarta(bq, n), mare: new Uint8Array(bm), griglia: decodificaGriglia(grezza, G.nx, G.nz) };
 }
 
+// Terra del mondo generato (km²): 120×90 km con il 5–11 % di mare. I conteggi di luoghi e siti sono tarati su questa.
+export const TERRA_RIFERIMENTO = 10000;
+
+export const CLIMA_REALE = { nordmarche: { temperaturaMare: 14 } };
+
 /**
- * Carta del solo rilievo (passo a), per la vista della Carta: stessi campi di base della Carta generata
- * (cols, rows, cella, quota, mare, griglia) più `reale` con i metadati. Le verifiche del generatore non si fanno.
+ * Carta completa sul rilievo vero. Il drenaggio della Carta scava le valli e colma le conche sulla sua copia delle quote
+ * (serve a bacini, laghi e tracciati): la Carta tiene invece le quote vere, tranne nei laghi (fondo della conca).
+ * @param {{meta, quota, mare, griglia}} dati  da caricaRegione
+ * @param {number} seme  luoghi, nomi, boschi: variano con il seme; il rilievo no
  */
-export function cartaDelRilievo(dati) {
-  const { meta, quota, mare, griglia } = dati;
-  const C = meta.carta, G = meta.griglia, n = C.cols * C.rows;
-  const fasce = { pianura: 0, collina: 0, pedemonte: 0, montagna: 0 };
-  let terra = 0, cima = -Infinity;
-  for (let i = 0; i < n; i++) {
-    if (mare[i]) continue;
-    terra++;
-    const q = quota[i];
-    fasce[q < 200 ? 'pianura' : q < 700 ? 'collina' : q < 1500 ? 'pedemonte' : 'montagna']++;
+export function generaCartaReale(dati, seme, opzioni = {}) {
+  const t0 = performance.now();
+  const { meta } = dati, C = meta.carta, G = meta.griglia;
+  const cols = C.cols, rows = C.rows, n = cols * rows;
+  seme >>>= 0;
+  opzioni.avanzamento?.('Fiumi e laghi', 0.3);
+  const vera = Float32Array.from(dati.quota), mare = Uint8Array.from(dati.mare);
+  const scavata = Float32Array.from(vera);
+  const dren = drenaggio(cols, rows, scavata, mare, seme);
+  const quota = Float32Array.from(vera);
+  for (let i = 0; i < n; i++) if (dren.acque[i] === ACQUA.LAGO) quota[i] = Math.min(scavata[i], dren.livello[i]);
+  // Letto dei corsi d'acqua mai in salita: seguendo il flusso dalle sorgenti alle foci (ordine topologico: ogni cella
+  // dopo tutte quelle che le portano acqua), la cella a valle non sta più in alto di quella a monte. Corregge i metri
+  // dove il modello di superficie ha alberi, case o una diga sul fondovalle.
+  const R = dren.ricevente, entranti = new Int32Array(n), coda = new Int32Array(n);
+  for (let i = 0; i < n; i++) if (R[i] >= 0) entranti[R[i]]++;
+  let fine = 0;
+  for (let i = 0; i < n; i++) if (!entranti[i]) coda[fine++] = i;
+  for (let t = 0; t < fine; t++) {
+    const i = coda[t], j = R[i];
+    if (j < 0) continue;
+    if (!mare[i] && dren.bacino[i] >= DRENAGGIO.fiume && dren.acque[i] !== ACQUA.LAGO && dren.acque[j] === ACQUA.TERRA
+      && quota[j] > quota[i]) quota[j] = quota[i];
+    if (--entranti[j] === 0) coda[fine++] = j;
   }
-  for (const k in fasce) fasce[k] /= terra || 1;
-  const acqua = new Float32Array(G.nx * G.nz).fill(NaN);   // fiumi e laghi: passo (b)
-  for (let i = 0; i < griglia.length; i++) if (griglia[i] > cima) cima = griglia[i];
-  return {
-    seme: 0, cols: C.cols, rows: C.rows, cella: C.cella, quota, mare,
-    catena: new Float32Array(n), poggi: 0,
-    griglia: { passo: G.passo, nx: G.nx, nz: G.nz, h: griglia, acqua },
-    statistiche: { fasce, cima: Math.round(cima) },
-    // Verifiche del generatore: non si applicano al solo rilievo (false: la vista non le ricalcola).
-    verifiche: { fiumi: false, panorami: false, varieta: false },
+  opzioni.avanzamento?.('Clima e biomi', 0.7);
+  const clima = climaEBiomi(seme, cols, rows, quota, mare, dren.acque, CLIMA_REALE[meta.nome]);
+  const correzioni = correggiVarieta(seme, cols, rows, quota, mare, dren, clima);
+
+  const contaBiomi = new Array(NOMI_BIOMI.length).fill(0), fasce = [0, 0, 0, 0];
+  let terraB = 0, celleMare = 0, cima = 0;
+  for (let i = 0; i < n; i++) {
+    if (mare[i]) { celleMare++; continue; }
+    if (dren.acque[i] === ACQUA.TERRA) { contaBiomi[clima.bioma[i]]++; terraB++; }
+    if (dren.acque[i] === ACQUA.LAGO) continue;
+    fasce[quota[i] < 200 ? 0 : quota[i] < 700 ? 1 : quota[i] < 1500 ? 2 : 3]++;
+  }
+  for (let i = 0; i < dati.griglia.length; i++) if (dati.griglia[i] > cima) cima = dati.griglia[i];
+  const tf = fasce[0] + fasce[1] + fasce[2] + fasce[3] || 1;
+  const terraKm2 = (n - celleMare) * (C.cella / 1000) ** 2;
+  const carta = {
+    seme, cols, rows, cella: C.cella,
+    // Densità dei luoghi come nel mondo generato (deciso con l'utente): i conteggi di luoghi e siti scalano con la terra.
+    densita: terraKm2 / TERRA_RIFERIMENTO,
+    quota, mare, catena: new Float32Array(n), poggi: 0, carattere: { reale: meta.nome },
+    acque: dren.acque, livelloAcqua: dren.livello, ricevente: dren.ricevente, bacino: dren.bacino,
+    sogliaFiume: DRENAGGIO.fiume, sogliaTorrente: DRENAGGIO.torrente,
+    temperaturaMare: clima.temperaturaMare, temperatura: clima.temperatura, umidita: clima.umidita, bioma: clima.bioma,
+    // Niente gruppi montuosi né forcelle (costruzioni del generatore); i valichi li cerca luoghi.js tra le selle vere.
+    massicci: [], asprezza: new Float32Array(n), valico: new Uint8Array(n),
+    rilievoFine: { passo: G.passo, nx: G.nx, nz: G.nz, h: dati.griglia },
     reale: { nome: meta.nome, titolo: meta.titolo, fonte: meta.fonte, attribuzione: meta.attribuzione,
       centro: meta.centro, proiezione: meta.proiezione },
+    statistiche: {
+      frazioneMare: celleMare / n, cima: Math.round(cima), laghi: dren.laghi,
+      biomi: Object.fromEntries(NOMI_BIOMI.map((nome, b) => [nome, contaBiomi[b] / (terraB || 1)])),
+      copertura: clima.copertura, correzioni, valichi: 0, celleAspre: 0,
+      fasce: { pianura: fasce[0] / tf, collina: fasce[1] / tf, pedemonte: fasce[2] / tf, montagna: fasce[3] / tf },
+    },
+    controllo: codiceControllo(quota),
   };
+  carta.fiumi = dren.fiumi;
+  carta.statistiche.ms = performance.now() - t0;
+  return carta;
 }

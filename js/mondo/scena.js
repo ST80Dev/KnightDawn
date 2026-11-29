@@ -104,8 +104,32 @@ export function specchio(i, n) {
   return r < n ? r : p - 1 - r;
 }
 
+/**
+ * Modalità reale (js/mondo/reale.js): rilievo vero dalla griglia fine (`carta.rilievoFine`, 62,5 m), interpolato con
+ * Catmull-Rom (passa per i punti: le cime restano alla loro quota). Oltre il bordo, a specchio come la Carta.
+ */
+function quotaFine(R, x, z) {
+  const u = x / R.passo, v = z / R.passo, i0 = Math.floor(u), j0 = Math.floor(v), tu = u - i0, tv = v - j0;
+  const wu = pesiCR(tu, _wu), wv = pesiCR(tv, _wv), H = R.h;
+  let somma = 0;
+  for (let b = 0; b < 4; b++) {
+    const j = specchio(j0 - 1 + b, R.nz) * R.nx;
+    let riga = 0;
+    for (let a = 0; a < 4; a++) riga += wu[a] * H[j + specchio(i0 - 1 + a, R.nx)];
+    somma += wv[b] * riga;
+  }
+  return somma;
+}
+const _wu = [0, 0, 0, 0], _wv = [0, 0, 0, 0];
+function pesiCR(t, w) {
+  const t2 = t * t, t3 = t2 * t;
+  w[0] = (-t3 + 2 * t2 - t) / 2; w[1] = (3 * t3 - 5 * t2 + 2) / 2; w[2] = (-3 * t3 + 4 * t2 + t) / 2; w[3] = (t3 - t2) / 2;
+  return w;
+}
+
 /** Quota della Carta interpolata con una B-spline cubica (m), nel punto (x, z) del mondo. */
 export function quotaCarta(carta, x, z) {
+  if (carta.rilievoFine) return quotaFine(carta.rilievoFine, x, z);
   const { cols, rows, cella } = carta;
   const { base, fondo } = quoteLisce(carta);
   const u = x / cella - 0.5, v = z / cella - 0.5;
@@ -220,6 +244,7 @@ export const OTTAVE_DETTAGLIO = Array.from({ length: DETTAGLIO.ottave }, (_, o) 
  */
 export function quotaMondo(carta, x, z, seedDettaglio = derivaSeme(carta.seme, 101), pesi = null) {
   const h = quotaCarta(carta, x, z);
+  if (carta.rilievoFine) return h;           // modalità reale: il rilievo è quello vero (dettaglio sotto i 30 m: passo c)
   const A = DETTAGLIO.ampiezza, Fo = DETTAGLIO.forma;
   // Sulla costa il dettaglio resta pieno: su un pendio così dolce sposta la riva di ~100 m e la rende
   // irregolare (insenature, lingue di terra). Verso il largo si spegne.

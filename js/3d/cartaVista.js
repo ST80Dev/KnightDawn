@@ -18,10 +18,10 @@ import { raffinaStrade, percorsiStrade, STRADE } from '../mondo/strade.js';
 import * as THREE from 'three';
 import { coloreMondo } from './terrain.js';
 import { boscoMondo } from '../mondo/vegetazione.js';
-import { caricaRegione, cartaDelRilievo } from '../mondo/reale.js';
 
-// Modalità reale, passo (a): con ?mondo=reale la vista mostra il rilievo vero della regione (solo quote e mare).
-const REALE = new URL(window.location.href).searchParams.get('mondo') === 'reale';
+// Modalità reale: con ?mondo=reale la vista genera la Carta sul rilievo vero della regione (il seme cambia luoghi,
+// boschi e nomi, non il rilievo).
+const REALE = new URL(window.location.href).searchParams.get('mondo') === 'reale' ? 'nordmarche' : null;
 
 // Colori del rilievo: SOLO quota (metri), a un solo tono, più alto = più scuro. Niente verdi, ocra o
 // bianchi: si leggerebbero come biomi (prati, deserti, neve), che arrivano al passo 7 come livello a sé.
@@ -241,10 +241,6 @@ export const LUCE = (() => {             // luce da nord-ovest, alta 45°
 
 /** true se nel punto (x, y in km) c'è acqua (mare, lago, fiume): dalla griglia fine se c'è, altrimenti dalla cella. */
 const _lg = { quota: 0, acqua: NaN };
-/** Quota nel punto (m del mondo): nella Carta del solo rilievo (modalità reale) dalla griglia fine. */
-function quotaPunto(carta, X, Z) {
-  return carta.reale ? leggiGriglia(carta.griglia, X, Z, _lg).quota : quotaFinale(carta, X, Z);
-}
 export function acquaNelPunto(carta, x, y) {
   if (carta.griglia) {
     leggiGriglia(carta.griglia, x * carta.cella, y * carta.cella, _lg);
@@ -802,7 +798,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
     const nx = Math.max(1, Math.ceil((x1 - x0) / k)), ny = Math.max(1, Math.ceil((y1 - y0) / k));
     // Finestra piccola: prima i percorsi dei fiumi sul terreno (le quote li usano), poi si disegnano quelli.
     let percorsi = null;
-    if (!c0.reale && x1 - x0 <= DETTAGLIO.percorsi && y1 - y0 <= DETTAGLIO.percorsi) {
+    if (x1 - x0 <= DETTAGLIO.percorsi && y1 - y0 <= DETTAGLIO.percorsi) {
       const C = c0.cella, mx = (x0 + x1) / 2 * C, mz = (y0 + y1) / 2 * C;
       raffinaZona(c0, mx, mz, Math.max(x1 - x0, y1 - y0) / 2 * C + 1000);
       if (mio !== lavoro || carta !== c0) return;
@@ -810,7 +806,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
     }
     // Finestra ancora più piccola: il tracciato fine delle strade (tornanti), prima delle quote (le strade le spianano).
     let strade = null;
-    if (!c0.reale && x1 - x0 <= DETTAGLIO.strade && y1 - y0 <= DETTAGLIO.strade) {
+    if (x1 - x0 <= DETTAGLIO.strade && y1 - y0 <= DETTAGLIO.strade) {
       const C = c0.cella;
       raffinaStrade(c0, (x0 + x1) / 2 * C, (y0 + y1) / 2 * C, Math.max(x1 - x0, y1 - y0) / 2 * C);
       if (mio !== lavoro || carta !== c0) return;
@@ -821,7 +817,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
     let t = performance.now();
     // Griglia fine già calcolata con la Carta (G1): finché un campione copre almeno ~¾ del suo passo il rilievo si legge
     // da lì, subito (prima si ricalcolava a ogni zoom: 2–3 s di attesa, segnalato dall'utente).
-    const G = c0.griglia, daGriglia = G && (c0.reale || k * C >= 0.75 * G.passo), lg = { quota: 0, acqua: NaN };
+    const G = c0.griglia, daGriglia = G && k * C >= 0.75 * G.passo, lg = { quota: 0, acqua: NaN };
     if (daGriglia) {
       for (let r = 0; r < ny; r++) {
         const Z = (y0 + (r + 0.5) * k) * C;
@@ -1156,32 +1152,20 @@ export function createCartaVista(contenitore, opzioni = {}) {
     chiediDettaglio();
   }
 
-  /** Modalità reale (passo a): rilievo della regione dai file di assets/terrain. */
-  async function caricaReale() {
-    elInfo.textContent = 'caricamento del rilievo della regione…';
-    try {
-      const t = performance.now();
-      mostra(cartaDelRilievo(await caricaRegione('nordmarche')));
-      elInfo.textContent = `rilievo caricato in ${fmt(performance.now() - t)} ms`;
-    } catch (err) {
-      elInfo.textContent = `Errore nel caricamento del rilievo: ${err.message}`;
-    }
-  }
-
   /** Genera un'anteprima per un seme (testo libero; vuoto = a caso), nel Web Worker. */
   let inCorso = 0;
   async function genera(testo) {
     const t = String(testo).trim() || String(Math.floor(Math.random() * 1e6));
     const seme = semeDaTesto(t);
     const attuale = opzioni.cartaAttuale?.();
-    if (attuale && attuale.seme === seme) { mostra(attuale); return; }
+    if (attuale && attuale.seme === seme && !REALE) { mostra(attuale); return; }
     const mio = ++inCorso;
     inSeme.value = t;
     for (const b of el.querySelectorAll('.barra button')) b.disabled = true;
     try {
       const c = await opzioni.generaCarta(seme, (fase, f) => {
         if (mio === inCorso) elInfo.textContent = `generazione del seme ${seme}: ${fase} · ${Math.round(f * 100)} %`;
-      });
+      }, REALE ?? undefined);
       if (mio === inCorso) mostra(c);
     } catch (err) {
       elInfo.textContent = `Errore nella generazione: ${err.message}`;
@@ -1241,7 +1225,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
     if (gioco) { elDati.hidden = true; mostraPanorami = false; mostraCandidati = false; }
     el.hidden = false;
     const attuale = opzioni.cartaAttuale?.();
-    if (REALE) { if (!carta?.reale) caricaReale(); }
+    if (REALE) { if (!carta?.reale) genera(new URL(window.location.href).searchParams.get('seme') || ''); }
     else if (attuale) mostra(attuale);
     else if (!carta) genera(new URL(window.location.href).searchParams.get('seme') || '');
     adatta();
@@ -1378,13 +1362,13 @@ export function createCartaVista(contenitore, opzioni = {}) {
     if (gioco) {                                  // solo ciò che il cavaliere sa: niente numeri del generatore
       if (!noto(xf, yf)) { elCursore.textContent = 'terre ignote'; return; }
       const acqua = carta.acque?.[i] === ACQUA.LAGO || carta.acque?.[i] === ACQUA.LAGO_COSTIERO ? 'lago' : carta.mare[i] ? 'mare' : null;
-      elCursore.textContent = (acqua ?? `${carta.bioma ? NOMI_BIOMI[carta.bioma[i]] : 'terra'} · circa ${fmt(Math.round(quotaPunto(carta, xf * carta.cella, yf * carta.cella) / 10) * 10)} m`)
+      elCursore.textContent = (acqua ?? `${carta.bioma ? NOMI_BIOMI[carta.bioma[i]] : 'terra'} · circa ${fmt(Math.round(quotaFinale(carta, xf * carta.cella, yf * carta.cella) / 10) * 10)} m`)
         + luogoNoto(xf, yf);
       return;
     }
     const q = carta.quota[i];
     const X = xf * carta.cella, Z = yf * carta.cella;
-    const esatta = carta.mare[i] ? '' : `${carta.reale ? 'quota della griglia fine' : 'quota nella Scena'} ${fmt(quotaPunto(carta, X, Z))} m · `;
+    const esatta = carta.mare[i] ? '' : `quota nella Scena ${fmt(quotaFinale(carta, X, Z))} m · `;
     elCursore.textContent = `${fmt(xf, 2)}, ${fmt(yf, 2)} km (da ovest, da nord) · cella ${x}, ${y} · `
       + (carta.acque?.[i] === ACQUA.LAGO ? `lago, superficie a ${fmt(carta.livelloAcqua[i])} m, fondo a ${fmt(q)} m`
         : carta.acque?.[i] === ACQUA.LAGO_COSTIERO ? `lago costiero, fondo a ${fmt(-q)} m sotto il livello del mare`
