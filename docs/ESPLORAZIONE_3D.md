@@ -3808,6 +3808,21 @@ cavaliere, cavallo e altre persone; alla foce di un fiume pontile in mezzo all'a
   32 → 0; tratti oltre 22° nei 30 m dietro il pontile 58 → 1; impalcato che finisce 50 cm sopra il terreno 27 → 13
   (misura senza lo scivolo, che li raccorda).
 
+**Rive dei laghi senza conche sotto il pelo** (segnalato dall'utente: «un incredibile scalino enorme nel lago, sembra che
+intorno alle isole ci sia terreno diverso altimetricamente dal livello del lago»; «la foce [...] ha scavato tantissimo la
+costa che finisce per degradare fin sotto il reale livello del lago, si vede nella mappa un leggero scuro»). L'acqua di un
+lago si disegna dove l'indicatore «lago» (interpolato fra le celle di 1 km) supera la soglia; nella fascia di riva sotto la
+soglia `conRiva` alzava il terreno verso il livello solo in proporzione all'indicatore, che al bordo esterno va a zero:
+lì il rilievo fine restava sotto il pelo e senz'acqua, una conca asciutta a ridosso della riva (attorno alle isole, nelle
+celle di terra accanto al lago). Ora nella fascia il terreno sta almeno `riva.asciutta` (10 cm) sopra il pelo, poi si
+raccorda come prima; e dopo lo scavo della valle di un fiume, fuori dall'alveo, vale lo stesso (foci). Disegnare l'acqua
+anche nelle conche avrebbe allagato le valli degli emissari, più basse del lago e a valle. Il mare è un piano unico a quota
+0: lì il problema non c'è. Misura (5 semi, griglia di 62,5 m): punti sotto il pelo di un lago vicino, senz'acqua, a meno di
+125 m dall'acqua del lago **1185 → 50** (quelli rimasti: alvei di fiumi dentro il lago, coperti dall'acqua del lago),
+profondità massima 20,9 → 10,7 m; seme 570549 82 → 0. Conche più lontane (valli, emissari) 4925 → 2910.
+`VERSIONE_GENERATORE` `+rive-laghi-1`.
+
+
 ## Spalle dei ponti e acqua dei torrenti (novembre 2026) — fatto, misurato, da provare
 
 > Dalla sessione cardine, deciso dall'utente: gradini alle testate dei ponti (misurati da M4) e acqua dei torrenti che
