@@ -118,11 +118,47 @@ committente, −2 della rivale; fallire costa stima −1. Spesso la rivale è la
 87 %; predone, cavaliere (spada e giaco) 69 %; soldato 51 % (perde 6 %); cavaliere avversario 10 % (perde 50 %, Salute
 −17). Prima di questo lotto i nemici umani avevano la sfida della scala vecchia (9–13); ritarati sulla scala delle bestie.
 
+### Lotto 2 (Veglia, 5 incarichi, 29/11/2026)
+
+| id | rischio (misurato) | offerto | posti | tempo | stati (fini riuscite / fallite) |
+|---|---|---|---|---|---|
+| `veglia.capra` | 2 (3) | mercato, di giorno | fuori (500 m) di giorno → mercato | 36 ore | 108 (16 / 12) |
+| `veglia.lettera` | 1 (1) | cappella, di giorno | fuori (900 m) → ospizio o villaggio (max 8 km) → cappella | 2 giorni | 28 (10 / 0, fallisce solo per scadenza) |
+| `veglia.rissa` | 2 (2) | taverna, da Vespri | taverna, di sera | 8 ore | 36 (12 / 4) |
+| `veglia.borsellino` | 2 (3) | mercato, di giorno | stalla, taverna, cappella in ordine libero → mercato → cappella | 1 giorno | 76 (10 / 8) |
+| `veglia.fuochi` | 3 (3) | sala d'armi, di giorno, da scudiero | fuori (1,5 km) di notte → sala d'armi di giorno | 2 giorni | 32 (5 / 2) |
+
+**La capra scappata** (bestia smarrita). Tracce fuori porta: 55 % trovata, 30 % sulla cengia (arrampicarsi: Salute −6,
+Forza −8, 70 % presa, 30 % caduta e si ricomincia; oppure attirarla col pane dello zaino), 15 % lupo (vittoria o stallo:
+presa; fuga o resa: si ricomincia; sconfitta: fallito; o lasciarla). Con la capra: riportarla (2 oro e un pane e
+formaggio, o niente: Onore +1) o venderla a un pastore (+3 oro, Onore −1, fallito, fatto `capra.venduta`).
+
+**La lettera del cappellano** (messaggio). Fosso in piena appena fuori: guadare (Forza −10) o risalire (2 ore).
+All'ospizio, o al villaggio se l'ospizio è oltre 6 km: attendere la risposta (1 ora); sigillo che cede: leggerla (fatto
+`lettera.letta`: un debito della casata col monastero, aggancio per lotti futuri) o no. Al cappellano: 4 oro; se l'ha
+letta può confessarlo (2 oro, Onore +1).
+
+**Una sera agitata** (guai di sera). Due carrettieri ubriachi (nemico nuovo `popolo.avventori`: sfida 3,5, timidi, colpi
+leggeri): mettersi in mezzo (scontro), parlare (50 % calma, 50 % scontro) o offrire da bere (−2 oro). Calma: 3 oro, o
+1 oro e il pagliericcio buono per la notte. La taverna chiusa dopo Vespri mostra comunque la tappa.
+
+**Il borsellino sparito** (ricerca fra le porte). Tre testimoni in qualunque ordine: lo stalliere (un uomo col mantello
+grigio da pellegrino), l'oste (il garzone di stalla è innocente), il cappellano (un pellegrino dorme in cappella). Poi
+l'accusa al mercante: il garzone (fallito, Onore −1), il pellegrino (giusto), non lo so (fallito). In cappella:
+pretendere (65 % lo rende, 35 % fugge: ladro) o chiedere perché (figlia malata): riportarlo intero o lasciargliene un
+po' (fatto `pellegrino.aiutato`, poi clemenza col mercante: 1 oro, Onore +1). Paga 3 oro.
+
+**Fuochi sulla collina** (guai di notte). Da scudiero. Di notte fuori: avvicinarsi (50 % briganti, 50 % carbonai) o
+guardare da lontano. Briganti: colpire per primo (predone: lo scudiero col coltello vince il 13 %, perde il 25 %) o
+ritirarsi (30 % inseguito). Carbonai: mangiare con loro (Forza +10, fatto `carbonai.amici`). Al maestro: 2 oro; dopo
+una vittoria 4 oro, Onore +1, Esperienza 8. Il maestro avverte di non fare l'eroe: il rischio 3 è onesto.
+
+**Nella Veglia ci sono ora 7 incarichi**; al più 3 offerte per volta nel borgo (le stesse finché uno non si chiude), due
+solo da scudiero. **Difetto trovato e corretto nel lotto**: una costante col nome di una degli eventi della Veglia
+faceva fallire il caricamento del catalogo nel browser; la verifica ora carica tutti gli script di `index.html`.
+
 ### Lotti successivi (proposta)
 
-- **Lotto 2, Veglia** (4–5): bestia smarrita da ritrovare (sito o fuori, di sera), messaggio per la sentinella o
-  l'ospizio di valico, erbe per il guaritore (fuori, di giorno, bosco), una rissa in taverna (scelta morale), un furto
-  nel borgo (ricerca fra le porte).
 - **Lotto 3, dopo l'investitura** (5–6): scorta di un carro sulla strada (serve `carri.vicini` e `carri.trattieni` in
   carri3d.js, proposti dalla sessione Veicoli), pellegrino all'eremo o
   al monastero, rovine di notte, approdo e barca, voce che porta a un'altra voce (incarichi intrecciati).

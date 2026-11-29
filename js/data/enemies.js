@@ -76,6 +76,12 @@ Enemies.register({
   incontro: 'Una sagoma si china sul giaciglio, un coltello in mano: un brigante, sorpreso quanto te.',
 });
 Enemies.register({
+  id: 'popolo.avventori', nome: 'Avventori ubriachi', tipo: 'umano',
+  categoria: 'rissa', numerosita: 'gruppo',
+  sfida: 3.5, roundMin: 1, roundMax: 2, accettaResa: true, tratti: ['timido'], danno: [3, 8],
+  descr: 'Due bevitori grossi e rossi in faccia, più rumore che danno. Se le prendono, smettono.',
+});
+Enemies.register({
   id: 'banditi.predone', nome: 'Predone', tipo: 'umano',
   categoria: 'bandito', numerosita: 'singolo',
   sfida: 7, roundMin: 2, roundMax: 3, accettaResa: true, danno: [6, 14],
