@@ -220,7 +220,7 @@ quando servono (tecnica e rischi in `docs/ESPLORAZIONE_3D.md`, «Modalità reale
   1 km del mondo generato. Con *k* scelto in modo che la Carta resti di dimensioni gestibili, il ritmo di
   viaggio è lo stesso delle due modalità [da ricalcolare dopo il passaggio a 120×90 km]. Le Scene restano 1:1: è la
   stessa distinzione già prevista tra tempo della marcia (Carta) e tempo della presenza (Scene).
-- **Prima regione: Nord Marche e Romagna** (entroterra, 82×82 km, scala 1:1, deciso con l'utente il 29/11/2026;
+- **Prima regione: Nord Marche e Romagna** (148×82 km dalla Valtiberina ad Ancona, scala 1:1, deciso con l'utente il 29/11/2026;
   dettagli in `docs/ESPLORAZIONE_3D.md`). **Clima reale** (non compresso), stessa densità di luoghi del mondo
   generato, laghi artificiali tenuti. Le distanze accorciate restano un'idea per regioni più grandi.
 - [TBD] Regione fissa o scelta dal giocatore.
