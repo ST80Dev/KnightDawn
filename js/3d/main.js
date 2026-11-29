@@ -1651,7 +1651,7 @@ function* preparaMondo(desc) {
   const { meta, heights, acqua: dati } = yield* generaScenaAPezzi(carta, cx, cz);
   const ter = yield* createTerrainAPezzi(meta, heights, false, coloreMondo(carta, Calendar.stagione));
   yield 'terreno';
-  const acque = creaAcqueScena(dati, meta, COLORE_ACQUA, meta.centroMondo, coloreStrada(carta));
+  const acque = creaAcqueScena(dati, meta, COLORE_ACQUA, meta.centroMondo, coloreStrada(carta, Calendar.stagione));
   yield 'acque';
   const roc = yield* costruisciRocche(cx, cz, ter);
   yield 'rocche';
