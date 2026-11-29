@@ -880,6 +880,24 @@ con copertura, fiumi mostrati, clima, luoghi, nomi e fazioni generati dalle stes
     dalla riva), livello dalla mediana della superficie; il fondo si scava 0,15 m per metro dalla riva, al più 30 m.
     Entrano in `livelloLago` (acqua delle Scene, griglia, Carta zoomata), non nella Carta da 1 km: niente approdi né
     traghetti su questi laghi.
+- **Varietà fra le partite (deciso con l'utente, 29/11/2026).** Sul rilievo vero fiumi e terreno sono sempre gli stessi
+  e il generatore non vi forma laghi (0 su ogni seme: niente conche chiuse). Due aggiunte, solo in modalità reale:
+  - **Rocche:** `LUOGHI.caso` = 0,5 moltiplica stime e punteggi per un fattore fra 0,5 e 1,5 dal seme. Prima, cambiando
+    seme, 17–20 rocche su 21–22 restavano entro 2 km; ora 8–10 su 22–23 (i punti migliori del terreno restano più
+    probabili). Il mondo generato ha caso 0 (invariato).
+  - **Laghi inventati** (`LAGHI_INVENTATI`, `js/mondo/reale.js`): 2–4 per partita, su fiumi medi (bacino 40–600 km²)
+    in valli strette, fondovalle 150–950 m, a ≥ 14 km fra loro e ≥ 6 km dal bordo. Uno sbarramento a cresta come una
+    frana (18–40 m sopra il fondovalle, fianchi al 22 %, largo fin dove i versanti superano la cresta) entra nel
+    rilievo fine (`rilievoFine.sbarramenti`); a monte il lago è un lago fine a 62,5 m (riempimento sotto il livello,
+    0,3–6 km²). Sulla Carta le celle allagate per più del 40 % sono lago (luoghi e biomi lo vedono). Niente approdi.
+    Semi di prova: 570549 → 4 laghi (0,3–4,9 km²); 12345 → 4; 777 → 2. In modalità reale i laghi delle Scene vengono
+    solo dai laghi fini (veri e inventati), non dall'indicatore a 1 km.
+- **Passo (d), menu e salvataggi (29/11/2026):** nel menu d'avvio, «Nuova partita» ha la riga «Mondo» (mondo generato /
+  Nord Marche e Romagna). Ogni mondo ha le sue partite: `Save.mondo` nel salvataggio e slot a parte (7 Libera, 8 Storia
+  sul mondo reale; 0 e 6 restano del mondo generato), con «Continua», «Scarica» e il file JSON che porta il suo mondo.
+  La partenza a Tavullia resta solo nel mondo generato. La vista della Carta genera le anteprime nel mondo della
+  partita. Crediti del rilievo (Copernicus) nel menu. `?mondo=reale` da solo resta la scorciatoia di sviluppo senza
+  salvataggi; `?mondo=reale&libera` (o `&storia`) continua o comincia la partita del mondo reale.
 
 ## M7 — Rocca e borgo — fase corrente
 
@@ -3124,6 +3142,14 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
   morso lungo i lati del collo fino alle mani del cavaliere in sella (`knight.mani()`, dopo la sua posa) o all'arcione
   quando nessuno le tiene; una mesh in più rifatta a ogni fotogramma (120 triangoli, stesso materiale del corpo).
   Totale: 5.776 triangoli, 16 chiamate, 13 oggetti (le redini non sono uno snodo: il tetto di 12 snodi resta).
+  Testa e collo, terza revisione (stesso giorno, «muso ancora cilindrico, poca differenza tra muso e testa; chinandosi
+  il fondo del collo spunta dalla schiena come un pezzo di legno»). Testa: cranio e ganasce larghi 0,25 m (prima 0,21),
+  canna nasale stretta a 0,12 m a metà, muso che si riallarga a 0,155 m su labbra e mento; rilievi di ganascia e arcata
+  più marcati, fianchi della canna appena incavati; guance dei finimenti in 4 tratti che seguono il fianco, occhi e
+  morso spostati sulla superficie nuova. Collo: la prima sezione stava sul tratto in salita dietro il perno e il suo
+  bordo alto finiva ~17 cm dietro, così brucando (collo ruotato di ~1,4 rad) si alzava come una leva fino a 19 cm sopra
+  la schiena; ora il collo parte sul perno (z 0,52) e sporge al massimo 4 cm (la criniera sul garrese), misurato in
+  Node contro il profilo del tronco. Totale: 5.912 triangoli (testa a 18 suddivisioni), 16 chiamate.
   **Sguardo in sella** (chiesto dall'utente il 29/11): da fermo e al passo il giro (mouse o A/D) va prima alla testa del
   cavaliere, e con lei alla camera, fino a 0,6 rad (~34°: 70 % testa, 30 % busto), mentre il cavallo tiene la rotta;
   solo l'eccesso fa girare il cavallo (con i tasti, a testa girata del tutto). Girando dall'altra parte la testa torna

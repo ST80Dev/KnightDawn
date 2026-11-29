@@ -6,6 +6,14 @@ const MODALITA = {
   storia: { nome: 'Storia', riga: 'Dalla Veglia: garzone di stalla fuori dalla porta del borgo, a piedi, pochi spiccioli.' },
   libera: { nome: 'Libera', riga: 'Senza storia: cavaliere già armato, a cavallo, con gli strumenti di sviluppo (Carta con il clic, T).' },
 };
+// Mondi (modalità reale, docs/ESPLORAZIONE_3D.md): ognuno con le sue partite. Nel mondo reale il seme cambia rocche,
+// villaggi, boschi, nomi e laghi, non il rilievo.
+const MONDI = {
+  generato: { nome: 'Mondo generato', riga: 'inventato dal seme' },
+  nordmarche: { nome: 'Nord Marche e Romagna', riga: 'rilievo vero, 82×82 km; luoghi e nomi dal seme' },
+};
+/** Chiave di una partita salvata nel menu: modalità e mondo. */
+export const chiavePartita = (modalita, mondo = 'generato') => `${modalita}|${mondo}`;
 
 // Nomi del cavaliere: registro anglo-fantasy (docs/GDD.md §2 «Culture e nomi»), con l'impronta del Signore degli
 // Anelli, delle Cronache del ghiaccio e del fuoco, degli Anelli del Potere, di House of the Dragon e di Lupo Solitario:
@@ -44,13 +52,15 @@ export function mostraMenuAvvio(opzioni) {
   return new Promise((risolvi) => {
     const el = document.createElement('div');
     el.id = 'menu-avvio';
-    const continua = ['storia', 'libera'].filter((m) => partite[m]).map((m) => {
-      const p = partite[m];
+    const chiavi = Object.keys(MONDI).flatMap((mo) => ['storia', 'libera'].map((m) => [m, mo]));
+    const continua = chiavi.filter(([m, mo]) => partite[chiavePartita(m, mo)]).map(([m, mo]) => {
+      const p = partite[chiavePartita(m, mo)];
       const dove = p.terreno === 'tavullia' ? 'Tavullia' : (Number.isFinite(p.seme) ? `seme ${p.seme}` : '');
       const det = [p.label, dove, _quando(p.updated_at) && `salvata il ${_quando(p.updated_at)}`].filter(Boolean).join(' · ');
-      return `<div class="partita"><button type="button" class="continua" data-modalita="${m}"><b>Continua — ${MODALITA[m].nome}</b>`
+      const titolo = `Continua — ${MODALITA[m].nome}${mo === 'generato' ? '' : ` · ${MONDI[mo].nome}`}`;
+      return `<div class="partita"><button type="button" class="continua" data-modalita="${m}" data-mondo="${mo}"><b>${_esc(titolo)}</b>`
         + `<span>${_esc(det)}</span></button>`
-        + (esporta ? `<button type="button" class="scarica" data-modalita="${m}" title="Scarica questa partita in un file JSON">Scarica</button>` : '')
+        + (esporta ? `<button type="button" class="scarica" data-modalita="${m}" data-mondo="${mo}" title="Scarica questa partita in un file JSON">Scarica</button>` : '')
         + '</div>';
     }).join('');
     el.innerHTML = `<div class="riquadro">
@@ -82,6 +92,11 @@ export function mostraMenuAvvio(opzioni) {
           <button type="button" class="nome-casuale" title="Un altro nome a caso">Casuale</button>
         </div>
         <div class="riga">
+          <label>Mondo <select class="mondo">
+            ${Object.entries(MONDI).map(([id, w]) => `<option value="${id}">${w.nome} (${w.riga})</option>`).join('')}
+          </select></label>
+        </div>
+        <div class="riga">
           <label>Seme del mondo <input type="text" class="seme" placeholder="casuale" value="${_esc(seme)}" spellcheck="false"></label>
           <button type="button" class="casuale" title="Svuota il campo: il seme si sceglie a caso">Casuale</button>
         </div>
@@ -101,6 +116,8 @@ export function mostraMenuAvvio(opzioni) {
         MacLeod (incompetech.com), licenza Creative Commons By Attribution 4.0 (creativecommons.org/licenses/by/4.0);
         «The Bard's Tale», «Exploration», «The Old Tower Inn», «Market Day» di RandomMind (opengameart.org), CC0. U in gioco:
         musica sì/no.</div>
+      <div class="nota crediti">Rilievo di Nord Marche e Romagna: Copernicus GLO-30, © DLR e.V. 2010–2014 e © Airbus Defence and
+        Space GmbH 2014–2018, forniti nell'ambito di COPERNICUS dall'Unione Europea e dall'ESA; tutti i diritti riservati.</div>
     </div>`;
     document.body.appendChild(el);
 
@@ -115,14 +132,17 @@ export function mostraMenuAvvio(opzioni) {
     el.querySelector('.nome-casuale').addEventListener('click', () => { inNome.value = nomeCasuale(); });
     const avviso = el.querySelector('.avviso');
     const modoScelto = () => el.querySelector('input[name="modalita"]:checked').value;
+    const selMondo = el.querySelector('.mondo');
+    const nomePartita = (m, mo) => `${MODALITA[m].nome}${mo === 'generato' ? '' : ` su ${MONDI[mo].nome}`}`;
     const aggiorna = () => {
-      const m = modoScelto();
-      rigaLuogo.hidden = m !== 'libera';
+      const m = modoScelto(), mo = selMondo.value, p = partite[chiavePartita(m, mo)];
+      rigaLuogo.hidden = m !== 'libera' || mo !== 'generato';   // Tavullia: scena di prova del mondo generato
       rigaNome.hidden = m !== 'storia';
-      avviso.hidden = !partite[m];
-      avviso.textContent = partite[m] ? `La partita ${MODALITA[m].nome} salvata verrà sostituita.` : '';
+      avviso.hidden = !p;
+      avviso.textContent = p ? `La partita ${nomePartita(m, mo)} salvata verrà sostituita.` : '';
     };
     el.querySelectorAll('input[name="modalita"]').forEach((r) => r.addEventListener('change', aggiorna));
+    selMondo.addEventListener('change', aggiorna);
     aggiorna();
 
     const fine = (scelta) => {
@@ -131,15 +151,15 @@ export function mostraMenuAvvio(opzioni) {
       risolvi(scelta);
     };
     el.querySelectorAll('.continua').forEach((b) => b.addEventListener('click', () => {
-      fine({ modalita: b.dataset.modalita, nuova: false, seme: '', luogo: 'partenza' });
+      fine({ modalita: b.dataset.modalita, mondo: b.dataset.mondo, nuova: false, seme: '', luogo: 'partenza' });
     }));
     el.querySelectorAll('.scarica').forEach((b) => b.addEventListener('click', () => {
-      const m = b.dataset.modalita, testo = esporta(m);
+      const m = b.dataset.modalita, mo = b.dataset.mondo, testo = esporta(m, mo);
       if (!testo) return;
-      const p = partite[m], d = p.updated_at ? new Date(p.updated_at) : new Date();
+      const p = partite[chiavePartita(m, mo)], d = p.updated_at ? new Date(p.updated_at) : new Date();
       const due = (n) => String(n).padStart(2, '0');
       const quando = `${d.getFullYear()}${due(d.getMonth() + 1)}${due(d.getDate())}-${due(d.getHours())}${due(d.getMinutes())}`;
-      const dove = p.terreno === 'tavullia' ? 'tavullia' : `seme${p.seme ?? ''}`;
+      const dove = (mo === 'generato' ? '' : `${mo}-`) + (p.terreno === 'tavullia' ? 'tavullia' : `seme${p.seme ?? ''}`);
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([testo], { type: 'application/json' }));
       a.download = `knightdawn-${m}-${dove}-${quando}.json`;
@@ -155,9 +175,10 @@ export function mostraMenuAvvio(opzioni) {
       inFile.value = '';
       if (!f) return;
       try {
-        const { modalita: m, row } = leggiFile(await f.text());
-        if (partite[m] && !window.confirm(`Il file contiene una partita ${MODALITA[m].nome}: sostituirà quella salvata. Continuare?`)) return;
-        fine({ modalita: m, nuova: false, seme: '', luogo: 'partenza', importa: row });
+        const { modalita: m, mondo: mo = 'generato', row } = leggiFile(await f.text());
+        if (!MONDI[mo]) throw new Error(`mondo sconosciuto: ${mo}`);
+        if (partite[chiavePartita(m, mo)] && !window.confirm(`Il file contiene una partita ${nomePartita(m, mo)}: sostituirà quella salvata. Continuare?`)) return;
+        fine({ modalita: m, mondo: mo, nuova: false, seme: '', luogo: 'partenza', importa: row });
       } catch (err) {
         errore.textContent = `«${f.name}»: ${err.message}`;
         errore.hidden = false;
@@ -165,9 +186,10 @@ export function mostraMenuAvvio(opzioni) {
     });
     el.querySelector('.casuale').addEventListener('click', () => { inSeme.value = ''; inSeme.focus(); });
     const comincia = () => {
-      const m = modoScelto();
-      if (partite[m] && !window.confirm(`Cominciare una nuova partita ${MODALITA[m].nome}? Quella salvata verrà cancellata.`)) return;
-      fine({ modalita: m, nuova: true, seme: inSeme.value.trim(), luogo: m === 'libera' ? el.querySelector('.dove').value : 'partenza',
+      const m = modoScelto(), mo = selMondo.value;
+      if (partite[chiavePartita(m, mo)] && !window.confirm(`Cominciare una nuova partita ${nomePartita(m, mo)}? Quella salvata verrà cancellata.`)) return;
+      fine({ modalita: m, mondo: mo, nuova: true, seme: inSeme.value.trim(),
+        luogo: m === 'libera' && mo === 'generato' ? el.querySelector('.dove').value : 'partenza',
         nome: m === 'storia' ? (inNome.value.trim() || nomeCasuale()) : null });
     };
     el.querySelector('.comincia').addEventListener('click', comincia);

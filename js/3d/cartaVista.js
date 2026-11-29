@@ -19,9 +19,10 @@ import * as THREE from 'three';
 import { coloreMondo } from './terrain.js';
 import { boscoMondo } from '../mondo/vegetazione.js';
 
-// Modalità reale: con ?mondo=reale la vista genera la Carta sul rilievo vero della regione (il seme cambia luoghi,
-// boschi e nomi, non il rilievo).
-const REALE = new URL(window.location.href).searchParams.get('mondo') === 'reale' ? 'nordmarche' : null;
+// Modalità reale: la vista genera le anteprime nel mondo della partita (opzioni.regione(): null = mondo generato, o il
+// nome della regione), così un clic non porta una partita del mondo reale in un mondo generato né il contrario. Senza
+// partita vale ?mondo=reale. Nel mondo reale il seme cambia luoghi, boschi, nomi e laghi, non il rilievo.
+const REALE_URL = new URL(window.location.href).searchParams.get('mondo') === 'reale' ? 'nordmarche' : null;
 
 // Colori del rilievo: SOLO quota (metri), a un solo tono, più alto = più scuro. Niente verdi, ocra o
 // bianchi: si leggerebbero come biomi (prati, deserti, neve), che arrivano al passo 7 come livello a sé.
@@ -1158,14 +1159,15 @@ export function createCartaVista(contenitore, opzioni = {}) {
     const t = String(testo).trim() || String(Math.floor(Math.random() * 1e6));
     const seme = semeDaTesto(t);
     const attuale = opzioni.cartaAttuale?.();
-    if (attuale && attuale.seme === seme && !attuale.reale === !REALE) { mostra(attuale); return; }
+    const regione = opzioni.regione ? opzioni.regione() : REALE_URL;
+    if (attuale && attuale.seme === seme && !attuale.reale === !regione) { mostra(attuale); return; }
     const mio = ++inCorso;
     inSeme.value = t;
     for (const b of el.querySelectorAll('.barra button')) b.disabled = true;
     try {
       const c = await opzioni.generaCarta(seme, (fase, f) => {
         if (mio === inCorso) elInfo.textContent = `generazione del seme ${seme}: ${fase} · ${Math.round(f * 100)} %`;
-      }, REALE ?? undefined);
+      }, regione ?? undefined);
       if (mio === inCorso) mostra(c);
     } catch (err) {
       elInfo.textContent = `Errore nella generazione: ${err.message}`;
@@ -1225,7 +1227,8 @@ export function createCartaVista(contenitore, opzioni = {}) {
     if (gioco) { elDati.hidden = true; mostraPanorami = false; mostraCandidati = false; }
     el.hidden = false;
     const attuale = opzioni.cartaAttuale?.();
-    if (attuale && !attuale.reale === !REALE) mostra(attuale);   // ogni volta: la posizione del cavaliere cambia
+    const regione = opzioni.regione ? opzioni.regione() : REALE_URL;
+    if (attuale && !attuale.reale === !regione) mostra(attuale);   // ogni volta: la posizione del cavaliere cambia
     else if (!carta) genera(new URL(window.location.href).searchParams.get('seme') || '');
     adatta();
     opzioni.onCambio?.(true);

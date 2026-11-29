@@ -27,7 +27,7 @@ import { raggioSito, climaDelLuogo } from '../mondo/siti.js';
 import { generaCasate } from '../mondo/fazioni.js';
 import { NOMI_BIOMI } from '../mondo/carta.js';
 import { createCartaVista, CLASSI_ROCCA } from './cartaVista.js';
-import { mostraMenuAvvio, creaCartaCronista, creaScrittoio, nomeCasuale, creaMeridiana, creaCombattimento, mostraMorte } from './interfaccia.js';
+import { mostraMenuAvvio, chiavePartita, creaCartaCronista, creaScrittoio, nomeCasuale, creaMeridiana, creaCombattimento, mostraMorte } from './interfaccia.js';
 import { creaAvvisi, SEZIONI, sezioneDi } from './avvisi.js';
 import { creaDiario } from './diario.js';
 import { creaMinimappa } from './minimappa.js';
@@ -59,10 +59,12 @@ let TAVULLIA = PARAMETRI.get('terreno') === 'tavullia';
 const CLIMA_FORZATO = ['freddo', 'temperato', 'caldo'].includes(PARAMETRI.get('clima')) ? PARAMETRI.get('clima') : null;
 const climaDi = (x, z) => CLIMA_FORZATO ?? (carta ? climaDelLuogo(carta, x, z) : 'temperato');
 const PROVA_PRESTAZIONI = PARAMETRI.has('prova');             // percorso di prova: niente salvataggi (vedi init)
-// Modalità reale (?mondo=reale, passo c): la Carta e le Scene sul rilievo vero di Nord Marche e Romagna. Finché non ha le
-// sue partite (passo d) parte come il percorso di prova: niente menu, niente salvataggi letti né scritti.
-const REGIONE = PARAMETRI.get('mondo') === 'reale' ? 'nordmarche' : null;
-const SENZA_SALVATAGGI = PROVA_PRESTAZIONI || !!REGIONE;
+// Modalità reale: la Carta e le Scene sul rilievo vero di Nord Marche e Romagna. Si sceglie nel menu d'avvio («Mondo»), con
+// partite a parte (Save.mondo). ?mondo=reale da solo è la scorciatoia di sviluppo: parte come il percorso di prova (niente
+// menu, niente salvataggi letti né scritti; &centro=x,z); con ?storia o ?libera usa invece le partite del mondo reale.
+const REGIONE_URL = PARAMETRI.get('mondo') === 'reale' ? 'nordmarche' : null;
+const SENZA_SALVATAGGI = PROVA_PRESTAZIONI || (!!REGIONE_URL && !PARAMETRI.has('storia') && !PARAMETRI.has('libera'));
+let regione = REGIONE_URL;                // regione della partita in corso (null: mondo generato), da init
 // ?persone=capsule: torna al segnaposto a capsula di abitanti3d.js, per confrontarlo coi modelli (persone3d.js).
 const PERSONE_CAPSULE = PARAMETRI.get('persone') === 'capsule';
 const CENTRO_PROVA = (() => {                                   // ?centro=x,z (m del mondo) per il percorso di prova
@@ -195,7 +197,7 @@ async function cartaDelMondo(seme) {
   mostraCaricamento('Generazione del mondo', 0);
   try {
     return await generaCartaAsincrona(seme, {
-      avanzamento: mostraCaricamento, cache: !PARAMETRI.has('rigenera'), regione: REGIONE,
+      avanzamento: mostraCaricamento, cache: !PARAMETRI.has('rigenera'), regione,
     });
   } finally {
     caricamento.hidden = true;
@@ -327,7 +329,7 @@ function tornaAlMenu() {
   nonSalvare = true;
   Save.stopAutosave();
   const url = new URL(window.location.href);
-  for (const k of ['seme', 'terreno', 'storia', 'libera', 'carta']) url.searchParams.delete(k);
+  for (const k of ['seme', 'terreno', 'storia', 'libera', 'carta', 'mondo', 'centro']) url.searchParams.delete(k);
   window.location.replace(url);
 }
 
@@ -2299,14 +2301,19 @@ async function entraTavullia() {
  * partita di quella modalità, o ne comincia una se non c'è, sul ?seme= dell'indirizzo se c'è).
  */
 async function sceltaDiAvvio() {
-  const partite = { storia: Save.infoPartita('storia'), libera: Save.infoPartita('libera') };
+  const partite = {};
+  for (const mo of ['generato', 'nordmarche']) {
+    for (const m of ['storia', 'libera']) partite[chiavePartita(m, mo)] = Save.infoPartita(m, mo);
+  }
   const diretta = PARAMETRI.has('storia') ? 'storia' : PARAMETRI.has('libera') ? 'libera' : null;
   if (diretta) {
-    return { modalita: diretta, nuova: !partite[diretta], seme: PARAMETRI.get('seme') ?? '', luogo: TAVULLIA ? 'tavullia' : 'partenza' };
+    const mondo = REGIONE_URL ?? 'generato';
+    return { modalita: diretta, mondo, nuova: !partite[chiavePartita(diretta, mondo)], seme: PARAMETRI.get('seme') ?? '',
+      luogo: TAVULLIA && mondo === 'generato' ? 'tavullia' : 'partenza' };
   }
   return mostraMenuAvvio({
     partite,
-    esporta: (m) => Save.esporta(m),
+    esporta: (m, mondo) => Save.esporta(m, mondo),
     leggiFile: (testo) => Save.leggiFile(testo),
   });
 }
@@ -2316,21 +2323,25 @@ async function init() {
   // standard del seme (misure confrontabili) e non tocca le partite dell'utente. Come una partita Libera nuova.
   if (SENZA_SALVATAGGI) nonSalvare = true;
   const scelta = SENZA_SALVATAGGI
-    ? { modalita: 'libera', nuova: true, seme: PARAMETRI.get('seme') ?? '', luogo: TAVULLIA ? 'tavullia' : 'partenza' }
+    ? { modalita: 'libera', mondo: REGIONE_URL ?? 'generato', nuova: true, seme: PARAMETRI.get('seme') ?? '',
+      luogo: TAVULLIA && !REGIONE_URL ? 'tavullia' : 'partenza' }
     : await sceltaDiAvvio();
   modalita = scelta.modalita;
-  const slot = Save.slotAutosave(modalita);
-  // Partita da file: entra nello slot della sua modalità (se localStorage lo permette) e si riprende da lì.
-  if (scelta.importa) Save.importa(modalita, scelta.importa);
+  Save.mondo = scelta.mondo ?? 'generato';
+  regione = Save.mondo === 'generato' ? null : Save.mondo;
+  const slot = Save.slotAutosave(modalita, Save.mondo);
+  // Partita da file: entra nello slot della sua modalità e del suo mondo (se localStorage lo permette) e si riprende da lì.
+  if (scelta.importa) Save.importa(modalita, scelta.importa, Save.mondo);
   const ripresa = scelta.importa ? Save.applyBlob(scelta.importa.data) : !scelta.nuova && await Save.load(slot);
   if (!ripresa) {
     if (!SENZA_SALVATAGGI) await Save.delete(slot);
     nuovaPartitaDati(modalita, scelta.nome);
   }
   Save.modalita = modalita;
+  Save.mondo = regione ?? 'generato';      // applyBlob lo rilegge dal salvataggio: resta quello scelto
   const sc = ripresa ? Save.scenaSalvata : null;
   const finiti = (...v) => v.every(Number.isFinite);
-  TAVULLIA = ripresa ? sc?.terreno === 'tavullia' : scelta.luogo === 'tavullia';
+  TAVULLIA = !regione && (ripresa ? sc?.terreno === 'tavullia' : scelta.luogo === 'tavullia');
 
   // Seme del mondo: ripresa → quello salvato (anche se la partita è a Tavullia); nuova → quello scritto, o a caso.
   const seme = (sc && Number.isFinite(sc.seme)) ? sc.seme
@@ -2487,6 +2498,7 @@ const cartaVista = createCartaVista(document.body, {
   conoscenza: () => (inStoria() && typeof Conoscenza !== 'undefined' && Conoscenza.attiva ? Conoscenza : null),
   onCambio: (aperta) => { tasti.clear(); minimappa?.nascondi(!!aperta); },
   cartaAttuale: () => carta,
+  regione: () => regione,                  // mondo della partita: le anteprime della vista restano nello stesso mondo
   generaCarta: (seme, avanzamento, regione) => generaCartaAsincrona(seme, { avanzamento, cache: !PARAMETRI.has('rigenera'), regione }),
   verificaSemi,
   posizione: () => (scenaAttuale?.tipo === 'mondo' && knight
