@@ -396,6 +396,16 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
   const rampeMuro = [];                            // { tipo, c, au, av, A, B, q0, q1 } locali
   let quotaRampaMuro = null;                       // (pezzo, a) → quota del lastricato (sotto, quotaIn)
   const TOLL = 0.2;                                // m: margine dei pezzi come suolo (il lato esterno dei tratti: 0,6)
+  /** Poligono convesso tagliato dove f ≤ 0 (Sutherland–Hodgman su una retta). */
+  const taglia = (poly, f) => {
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const A = poly[i], B = poly[(i + 1) % poly.length], fa = f(A), fb = f(B);
+      if (fa >= 0) out.push(A);
+      if ((fa >= 0) !== (fb >= 0)) { const t = fa / (fa - fb); out.push([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t]); }
+    }
+    return out;
+  };
   const accesso = [];                              // dall'arrivo alla porta (locali): per le prove e la vista
   if (luogo.porta?.rampaMuro) {
     const lux = luogo.verso.x, luz = luogo.verso.z;
@@ -409,22 +419,13 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     const tratti = rampeMuro.filter((r) => r.parte === 'tratto');
     if (tratti.length) tratti.reduce((m2, r) => (r.q1 < m2.q1 ? r : m2)).ultimo = true;
     const punto = (r, a, b) => [r.c[0] + r.au * a - r.av * b, r.c[1] + r.av * a + r.au * b];
-    // Quota di un pezzo. Un tratto si sovrappone al pianerottolo (~0,5 m) e ai ripiani d'angolo (fino a metà): lì resta
-    // piano alla loro quota e scende solo fuori. Prima scendeva già sotto il pezzo piano, che lo copriva: gradino di
-    // ~22 cm su tutte le rampe, fino a 60 cm agli angoli, e lastricato fino a 58 cm sopra il suolo calpestabile
-    // (segnalato dall'utente: «scalini quasi inesistenti, nel borgo devono entrare carri e cavalli»).
-    const piani = rampeMuro.filter((r) => r.parte !== 'tratto');
-    const dentroPiano = (u, v) => piani.some((f) => {
-      const du = u - f.c[0], dv = v - f.c[1];
-      return Math.abs(du * f.au + dv * f.av) <= f.A + TOLL && Math.abs(-du * f.av + dv * f.au) <= f.B + TOLL;
-    });
-    for (const r of tratti) {
-      r.ov0 = 0; r.ov1 = 0;
-      while (r.ov0 < r.A && dentroPiano(...punto(r, -r.A + r.ov0, 0))) r.ov0 += 0.05;
-      while (r.ov1 < r.A && dentroPiano(...punto(r, r.A - r.ov1, 0))) r.ov1 += 0.05;
-    }
-    const quotaIn = (r, a) => r.parte !== 'tratto' ? r.q0
-      : r.q0 + (r.q1 - r.q0) * clamp((a + r.A - r.ov0) / Math.max(0.5, 2 * r.A - r.ov0 - r.ov1), 0, 1);
+    // Quota di un pezzo: i tratti in pendenza da capo a capo, pianerottolo e ripiani d'angolo piani. I tratti partono
+    // dentro i pezzi piani (fino a metà del ripiano d'angolo): come suolo vale il tratto dove c'è, i pezzi piani solo
+    // fuori, e le lastre piane si disegnano ritagliate attorno ai tratti. Prima valeva il primo pezzo trovato, quasi
+    // sempre il pianerottolo o il ripiano piano sopra il tratto già in discesa: gradino di ~22 cm su tutte le rampe e
+    // lastricato fino a 58 cm sopra il suolo calpestabile (segnalato dall'utente: «scalini quasi inesistenti, nel
+    // borgo devono entrare carri e cavalli», «il cavaliere ci affonda con i piedi»).
+    const quotaIn = (r, a) => r.parte !== 'tratto' ? r.q0 : r.q0 + (r.q1 - r.q0) * clamp((a + r.A) / (2 * r.A), 0, 1);
     quotaRampaMuro = quotaIn;
     const parapetto = (r, a0, b0, a1, b1) => {
       const P0 = punto(r, a0, b0), P1 = punto(r, a1, b1), l = Math.hypot(P1[0] - P0[0], P1[1] - P0[1]);
@@ -441,12 +442,30 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     for (const r of rampeMuro) {
       // Lastricato: lastre su tutto il rettangolo, alla quota della rampa (il terrapieno sta subito sotto).
       const yb = Math.min(r.q0, r.q1) - 0.6;
-      // Il tratto in tre lastre: piano nella sovrapposizione a ciascun capo, in pendenza nel mezzo.
-      const tagli = r.parte === 'tratto' ? [-r.A, -r.A + r.ov0, r.A - r.ov1, r.A] : [-r.A, r.A];
-      for (let k = 0; k < tagli.length - 1; k++) {
-        const a0 = tagli[k], a1 = tagli[k + 1], y0 = quotaIn(r, a0) + 0.06, y1 = quotaIn(r, a1) + 0.06;
-        const cc = [punto(r, a0, -r.B), punto(r, a1, -r.B), punto(r, a1, r.B), punto(r, a0, r.B)];
-        parti.pietra.push(prisma(q4(cc), q4(cc), yb, [y0, y1, y1, y0]));
+      const cc = [punto(r, -r.A, -r.B), punto(r, r.A, -r.B), punto(r, r.A, r.B), punto(r, -r.A, r.B)];
+      if (r.parte === 'tratto') parti.pietra.push(prisma(q4(cc), q4(cc), yb, [r.q0 + 0.06, r.q1 + 0.06, r.q1 + 0.06, r.q0 + 0.06]));
+      else {
+        // Lastra piana meno i tratti (pezzi convessi, a ventaglio in quadrilateri).
+        let pezzi = [cc];
+        for (const t of tratti) {
+          const fuori = [];
+          for (const poly of pezzi) {
+            let resto = poly;
+            for (const [su, sv, lim] of [[t.au, t.av, t.A + TOLL], [-t.au, -t.av, t.A + TOLL], [-t.av, t.au, t.B + TOLL], [t.av, -t.au, t.B + TOLL]]) {
+              // f > 0 fuori dal tratto oltre questo lato
+              const f = ([u, v]) => (u - t.c[0]) * su + (v - t.c[1]) * sv - lim;
+              const out = taglia(resto, f);
+              if (out.length >= 3) fuori.push(out);
+              resto = taglia(resto, (p) => -f(p));
+              if (resto.length < 3) break;
+            }
+          }
+          pezzi = fuori;
+        }
+        for (const poly of pezzi) for (let k = 1; k < poly.length - 1; k++) {
+          const qd = [poly[0], poly[k], poly[k + 1], poly[k + 1]];
+          parti.pietra.push(prisma(q4(qd), q4(qd), yb, r.q0 + 0.06));
+        }
       }
       if (r.parte === 'tratto') {
         // Parapetto sul lato lontano dal muro.
@@ -863,11 +882,18 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     // si vede: prima valeva il primo pezzo trovato e il cavaliere affondava nella lastra più alta). Mai sotto il
     // terreno: all'arrivo la griglia del blocco ammorbidisce il bordo e resterebbe un gradino. Niente più raccordo in
     // discesa negli ultimi 3 m: il suolo scendeva sotto il lastricato, che restava alla quota della rampa.
-    let qr = -Infinity;
+    // Prima i tratti (entro TOLL dal bordo, come le lastre piane ritagliate), poi i pezzi piani, poi il margine esterno
+    // dei tratti (0,6 m: sotto il parapetto, mai sotto il terreno).
+    let qt = -Infinity, qp = -Infinity, qm = -Infinity;
     for (const r of rampeMuro) {
-      const du = u - r.c[0], dv = v - r.c[1], a = du * r.au + dv * r.av, b = -du * r.av + dv * r.au;
-      if (Math.abs(a) <= r.A + TOLL && Math.abs(b) <= r.B + (r.parte === 'tratto' ? 0.6 : TOLL)) qr = Math.max(qr, quotaRampaMuro(r, clamp(a, -r.A, r.A)));
+      const du = u - r.c[0], dv = v - r.c[1], a = du * r.au + dv * r.av, b = Math.abs(-du * r.av + dv * r.au);
+      if (Math.abs(a) > r.A + TOLL) continue;
+      const q = quotaRampaMuro(r, clamp(a, -r.A, r.A));
+      if (r.parte !== 'tratto') { if (b <= r.B + TOLL) qp = Math.max(qp, q); }
+      else if (b <= r.B + TOLL) qt = Math.max(qt, q);
+      else if (b <= r.B + 0.6) qm = Math.max(qm, q);
     }
+    const qr = qt > -Infinity ? qt : qp > -Infinity ? qp : qm;
     if (qr > -Infinity) return Math.max(qr, terreno(u, v));
     const du = u - gm[0], dv = v - gm[1], e = du * ge[0] + dv * ge[1], d = du * gn[0] + dv * gn[1];
     // Mai sotto il terreno (dove la rampa vi resta vicina il terreno può sporgere di poco).
