@@ -87,7 +87,8 @@ const TRONCO = [
 ];
 const COLLO = [
   [0.36, 1.2, 0.15, 0.18, 0.2], [0.56, 1.29, 0.13, 0.15, 0.2], [0.74, 1.42, 0.105, 0.125, 0.15],
-  [0.87, 1.58, 0.085, 0.1, 0.11], [0.95, 1.72, 0.072, 0.075, 0.085], [0.985, 1.79, 0.05, 0.04, 0.05],
+  [0.87, 1.58, 0.088, 0.1, 0.12], [0.95, 1.71, 0.085, 0.085, 0.115], [1.0, 1.78, 0.075, 0.07, 0.1],
+  [1.03, 1.82, 0.045, 0.04, 0.06],
 ];
 const CODA = [
   [-0.8, 1.38, 0.045, 0.045, 0.045], [-0.9, 1.33, 0.055, 0.055, 0.055], [-0.96, 1.2, 0.065, 0.07, 0.07],
@@ -95,9 +96,11 @@ const CODA = [
   [-0.96, 0.56, 0.01, 0.01, 0.01],
 ];
 // Testa: [t lungo DIR_TESTA dalla nuca, w, hs (fronte), hi (ganasce)]
+// Rivista con l'utente (29/11): muso più tozzo, raccordo con il collo più tondo (niente più «due cilindri a incastro»).
 const TESTA = [
-  [-0.07, 0.04, 0.04, 0.04], [-0.01, 0.08, 0.07, 0.09], [0.12, 0.1, 0.07, 0.14], [0.25, 0.085, 0.065, 0.1],
-  [0.38, 0.065, 0.055, 0.065], [0.5, 0.06, 0.05, 0.06], [0.57, 0.066, 0.046, 0.062], [0.615, 0.03, 0.02, 0.03],
+  [-0.11, 0.05, 0.05, 0.06], [-0.05, 0.088, 0.08, 0.115], [0.04, 0.102, 0.08, 0.14], [0.13, 0.104, 0.074, 0.14],
+  [0.25, 0.09, 0.068, 0.105], [0.37, 0.078, 0.062, 0.08], [0.48, 0.08, 0.06, 0.078], [0.55, 0.083, 0.058, 0.078],
+  [0.6, 0.074, 0.05, 0.068], [0.625, 0.045, 0.03, 0.04], [0.637, 0.012, 0.008, 0.01],
 ];
 // Gambe: [dy dal perno, dz, w, hs (davanti), hi (dietro)]
 const ALTA_ANT = [[0.15, 0, 0.05, 0.07, 0.07], [0.08, 0, 0.075, 0.105, 0.095], [0.0, 0, 0.075, 0.09, 0.075],
@@ -354,21 +357,24 @@ function pezziCollo() {
 function pezziTesta() {
   const p = pezzi();
   const chiavi = TESTA.map(([t, w, hs, hi]) => { const c = puntoTesta(t); return { x: 0, y: c.y, z: c.z, w, hs, hi }; });
-  const sopraOcchio = puntoTesta(0.15), ganascia = puntoTesta(0.13), narice = puntoTesta(0.56);
+  const sopraOcchio = puntoTesta(0.15), ganascia = puntoTesta(0.13), narice = puntoTesta(0.6);
   p.add(modella(tubo(chiavi, { n: 16, seg: 16 }).geo, [
     [0.08, sopraOcchio.y + 0.03, sopraOcchio.z + 0.02, 0.035, 0.008],
     [0.085, ganascia.y - 0.05, ganascia.z - 0.03, 0.06, 0.01],
     [0.045, narice.y, narice.z, 0.025, 0.006],
   ], { rumoreAmp: 0.0025, seme: 2 }), COL.mantello);
+  // Gola: raccorda le ganasce al collo, sotto la nuca (così testa e collo non sembrano due pezzi a incastro)
+  const gola = puntoTesta(0.02);
+  p.add(ellissoide(0.078, 0.11, 0.1, 12).rotateX(0.5).translate(0, gola.y - 0.07, gola.z - 0.05), COL.mantello);
   // Muso più scuro: ultimo tratto un poco più largo
-  const muso = TESTA.slice(5).map(([t, w, hs, hi]) => { const c = puntoTesta(t); return { x: 0, y: c.y, z: c.z, w, hs, hi }; });
+  const muso = TESTA.slice(6).map(([t, w, hs, hi]) => { const c = puntoTesta(t); return { x: 0, y: c.y, z: c.z, w, hs, hi }; });
   p.add(tubo(muso, { n: 5, seg: 14, gonfia: 0.004 }).geo, COL.muso);
   // Sistema della testa per i dettagli: Y lungo DIR_TESTA dalla nuca, -Z verso la fronte
   const rot = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), DIR_TESTA);
   const inTesta = (geo) => { geo.applyQuaternion(rot); return geo.translate(PERNO_TESTA.x, PERNO_TESTA.y, PERNO_TESTA.z); };
   for (const sx of [-1, 1]) {
-    p.add(inTesta(ellissoide(0.016, 0.024, 0.018, 8).translate(0.088 * sx, 0.17, -0.03)), COL.occhio, false, false);
-    p.add(inTesta(ellissoide(0.012, 0.022, 0.012, 6).translate(0.04 * sx, 0.585, 0.0)), COL.occhio, false, false);
+    p.add(inTesta(ellissoide(0.016, 0.024, 0.018, 8).translate(0.1 * sx, 0.17, -0.03)), COL.occhio, false, false);
+    p.add(inTesta(ellissoide(0.013, 0.024, 0.013, 6).translate(0.045 * sx, 0.61, -0.006)), COL.occhio, false, false);
   }
   // Finimenti: frontale, capezzina, guance (cuoio); morso (ferro)
   for (const t of [0.04, 0.43]) {
@@ -378,9 +384,9 @@ function pezziTesta() {
     p.add(tubo(ch, { n: 2, seg: 16, tappi: false, gonfia: 0.008 }).geo, COL.cuoio, false, false);
   }
   for (const sx of [-1, 1]) {
-    p.add(inTesta(new THREE.BoxGeometry(0.006, 0.4, 0.018).translate(0.083 * sx, 0.24, 0.0)), COL.cuoio, false, false);
+    p.add(inTesta(new THREE.BoxGeometry(0.006, 0.4, 0.018).translate(0.1 * sx, 0.24, 0.0)), COL.cuoio, false, false);
   }
-  p.add(inTesta(new THREE.CylinderGeometry(0.007, 0.007, 0.15, 6).rotateZ(Math.PI / 2).translate(0, 0.52, 0.04)),
+  p.add(inTesta(new THREE.CylinderGeometry(0.007, 0.007, 0.18, 6).rotateZ(Math.PI / 2).translate(0, 0.53, 0.045)),
     COL.ferro, true);
   // Orecchie: ritte sulla nuca, un poco in avanti e in fuori
   for (const sx of [-1, 1]) {

@@ -3035,6 +3035,10 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
   invece che di colpo. Trotto più lento a parità di velocità: ciclo 2,6–3,7 m (a 8 m/s 2,3 passi al secondo, prima
   ~3). Galoppo a falcate più lunghe: ciclo 4,6–7,2 m (a 18 m/s 2,5 al secondo, prima ~3,5), zoccolo più alto,
   escursione a terra fino a 1,4 m (gomito e grassella scorrono fino a ±0,28 m).
+  Testa (stessa richiesta): muso più tozzo (largo ~0,16 m invece di 0,13, più corto in punta e arrotondato) e raccordo
+  con il collo più tondo: il collo non si assottiglia più in cima ma finisce largo dentro la testa, cranio e ganasce
+  partono più indietro e si sovrappongono al collo, e un'ellissoide di «gola» riempie l'angolo sotto la nuca. Narici,
+  occhi, guance e morso spostati sulla superficie nuova. 5.656 triangoli (prima 5.536), stesse 15 chiamate.
 
 ### Accordi con le altre sessioni (novembre 2026)
 
