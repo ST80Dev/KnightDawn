@@ -577,7 +577,7 @@ let personaVicina = null;                  // abitante a portata di «E: parla»
 // sessioni aggiungono qui la loro voce invece di un proprio keydown (persona vicina in testa, cavallo in fondo).
 const AZIONI_TASTO = [
   { nome: 'parla', pronta: () => personaVicina,
-    esegui: () => apriCronista({ nome: personaVicina.nome, riga: abitanti.riga(personaVicina) }) },
+    esegui: () => apriCronista({ nome: personaVicina.nome, riga: personaVicina.riga ?? abitanti.riga(personaVicina) }) },
   { nome: 'porta', pronta: () => portaVicina, esegui: () => apriCronista(portaVicina, portaLuogo) },
   { nome: 'sella', pronta: () => cavallo && !sella.passaggio && (Knight.inSella || cavalloVicino()), esegui: () => montaOSmonta() },
 ];
@@ -590,6 +590,8 @@ function cercaPortaVicina() {
   if (!knight || cronista || percorso || sella.passaggio) { if (_invitoPorta) _invitoPorta.hidden = true; return; }
   const st = knight.stato, dx0 = Math.sin(st.direzione), dz0 = Math.cos(st.direzione);
   personaVicina = abitanti?.personaVicina(st.x, st.z, st.direzione) ?? null;
+  // Viandanti sulle strade (carri3d.js): portano già il nome e la riga
+  if (!personaVicina && carri && scenaAttuale?.tipo === 'mondo') personaVicina = carri.personaVicina(st.x, st.z, st.direzione);
   let migliore = PORTA.distanza;
   // In sella le porte non si aprono (negli interni non si entra a cavallo: si smonta); la persona vicina sì
   for (const r of Knight.inSella ? [] : [...rocche, ...villaggi]) {
@@ -2861,7 +2863,8 @@ function aggiornaPannello(now) {
     if (carri && scenaAttuale?.tipo === 'mondo') {
       const c = carri.info();
       testo += `\nveicoli: ${c.vivi} sulle strade vicine, ${c.disegnati} disegnati (${c.animali} animali, ${c.persone} persone)`
-        + `${c.fermi ? `, ${c.fermi} fermi` : ''}${c.tipi.length ? ' · ' + c.tipi.join(', ') : ''}`;
+        + `${c.fermi ? `, ${c.fermi} fermi` : ''}${c.tipi.length ? ' · ' + c.tipi.join(', ') : ''}`
+        + `\nviandanti: ${c.viandanti} a piedi (attesi ${fmt(c.attesi, 1)}), ${c.viandantiVisti} disegnati`;
     }
     if (scenaAttuale?.tipo === 'mondo' && carta?.luoghi) {
       // M7, passo 2: terrapieno della rocca più vicina (entro 1,5 km).

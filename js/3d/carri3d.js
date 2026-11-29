@@ -39,7 +39,7 @@ export const CARRI = {
   // Intervallo tra due partenze nello stesso verso (s di Scena: 1 s reale = 1 s di Scena, 10 s di gioco). Tarati in Node
   // sul seme 570549: di giorno 1,5 veicoli per blocco con una strada maestra, 0,3 sulle carrarecce.
   intervallo: { maestra: 1800, carrareccia: 5500 },
-  vicinoBorgo: 0.5,    // rami che toccano una rocca, un borgo o una città: intervallo × questo
+  vicinoBorgo: 0.4,    // rami che toccano una rocca, un borgo o una città: intervallo × questo (0,5 fino al 29/11)
   esiste: 0.85,        // parte di partenze che esistono
   tipi: {
     maestra: [['carrozza', 0.18], ['carro', 0.52], ['carretto', 0.30]],
@@ -52,6 +52,45 @@ export const CARRI = {
   frenata: 1.6,        // m/s²
   davanti: 4.5,        // m davanti al primo animale: se c'è il cavaliere, il cavallo o un altro veicolo, si ferma
   margine: 0.35,       // m in più attorno alle sagome per decidere che la strada è sbarrata
+};
+
+// ─── Viandanti a piedi (terza PR dei veicoli, decisa con l'utente il 29/11/2026) ──────────────────────────────────
+// Contadini con la zappa, pellegrini col bordone, venditori ambulanti con la gerla, popolani, bambini vicino ai
+// villaggi. Niente orario: altrove c'è solo una DENSITÀ per km di strada (dato astratto, senza stato), vicino al
+// cavaliere le persone nascono e muoiono secondo quella densità. Proposta di numeri [da tarare guardando]: di giorno
+// in aperta campagna 0,6 per km di maestra e 0,35 di carrareccia; entro 2,5 km da una rocca o un borgo ×4 (città ×5);
+// entro 1 km da un villaggio ×3; di notte il 6 %.
+export const VIANDANTI = {
+  massimo: 20,         // vivi al più
+  vivi: 900,           // m dal cavaliere: oltre non esistono
+  comparsa: 350,       // m: durante il gioco nascono solo oltre (le persone a 350 m sono pochi pixel)
+  disegno: 250,        // m dalla camera: oltre non si disegnano (gli abitanti dei borghi: 110)
+  controllo: 1,        // s tra due conti della densità
+  densita: { maestra: 1.8, carrareccia: 1.0 },    // per km di strada, di giorno, in aperta campagna
+  borgo: { raggio: 2500, fattore: 4, citta: 5 },
+  villaggio: { raggio: 1000, fattore: 3 },
+  passoCampioni: 50,   // m tra i punti di strada su cui si misura la densità
+  margine: 0.45,       // m dal bordo della carreggiata: camminano sul ciglio, a sinistra come i carri
+  scansa: 1.3,         // m di lato per scansarsi (sulla banchina)
+  davanti: 2.6,        // m davanti: chi sbarra la strada
+  // Chi s'incontra: [tipo, peso] per luogo
+  tipi: {
+    borgo: [['contadino', 0.28], ['popolano', 0.17], ['popolana', 0.15], ['venditore', 0.15], ['pellegrino', 0.1], ['bambino', 0.15]],
+    villaggio: [['contadino', 0.38], ['popolana', 0.2], ['popolano', 0.12], ['bambino', 0.25], ['venditore', 0.05]],
+    campagna: [['pellegrino', 0.32], ['venditore', 0.25], ['contadino', 0.25], ['popolano', 0.18]],
+  },
+};
+const PERSONE_VIA = {
+  contadino: { ruolo: 'popolano', attrezzo: 'zappa', vel: 1.15, n: 5, nome: 'Un contadino',
+    riga: '«La terra è dura quest\'anno, ma non mente.» Si rimette la zappa in spalla e tira dritto.' },
+  pellegrino: { ruolo: 'popolano', attrezzo: 'pellegrino', vel: 1.05, n: 3, nome: 'Un pellegrino', vesti: ['#4a4038', '#5a5048', '#3e3a36'],
+    riga: '«Vado al santuario, a piedi come si deve. Pregate per me, cavaliere, e io per voi.»' },
+  venditore: { ruolo: 'popolano', attrezzo: 'gerla', vel: 0.95, n: 3, nome: 'Un venditore ambulante', vesti: ['#6a2c2a', '#2f4a6a', '#5a4a2a'],
+    riga: '«Aghi, nastri, coltelli e sale! Per un cavaliere, prezzo da amico.»' },
+  popolano: { ruolo: 'popolano', vel: 1.2, n: 3, nome: 'Un viandante', riga: 'Un cenno del capo, e tira dritto per la sua strada.' },
+  popolana: { ruolo: 'popolana', vel: 1.15, n: 3, nome: 'Una contadina', vesti: ['#7a5a48', '#6a6a50', '#8a6a5a', '#5a5040'],
+    riga: '«Buona giornata, signore. Al mercato si va presto, o non resta niente.»' },
+  bambino: { ruolo: 'bambino', vel: 1.3, n: 3, nome: 'Un bambino', riga: 'Vi fissa a bocca aperta, poi scappa via ridendo.' },
 };
 
 // Per tipo: velocità in piano (m/s), semilarghezza (m), animali, ruote (raggio, interasse, carreggiata), lunghezze.
@@ -251,6 +290,30 @@ export function orarioRotta(seme, rotta, t, ritardi = null, out = []) {
     }
   }
   return out;
+}
+
+/**
+ * Luoghi che addensano i viandanti: rocche, borghi e città (raggio 2,5 km), villaggi (1 km). m del mondo.
+ * @returns {{ x:number, z:number, r:number, f:number, tipo:'borgo'|'villaggio' }[]}
+ */
+export function centriViandanti(carta) {
+  const V = VIANDANTI, out = [];
+  for (const l of carta.luoghi ?? []) out.push({ x: l.x, z: l.z, r: V.borgo.raggio, f: l.classe === 'citta' ? V.borgo.citta : V.borgo.fattore, tipo: 'borgo' });
+  for (const s of carta.siti ?? []) {
+    if (s.tipo === 'villaggio') out.push({ x: s.x, z: s.z, r: V.villaggio.raggio, f: V.villaggio.fattore, tipo: 'villaggio' });
+  }
+  return out;
+}
+
+/** Viandanti per km di strada nel punto (m del mondo), di giorno, e il luogo che conta di più lì. */
+export function densitaViandanti(centri, classe, x, z) {
+  let f = 1, dove = 'campagna';
+  for (const c of centri) {
+    if (Math.abs(c.x - x) > c.r || Math.abs(c.z - z) > c.r) continue;
+    if (Math.hypot(c.x - x, c.z - z) > c.r) continue;
+    if (c.f > f) { f = c.f; dove = c.tipo; }
+  }
+  return { per: VIANDANTI.densita[classe] * f, dove };
 }
 
 /** Fattore della velocità per la pendenza g lungo la marcia (+ salita): più lenti in salita, prudenti nelle discese ripide. */
@@ -746,7 +809,19 @@ export function creaCarri(carta) {
     libere.sella.push(fabbrica.creaPersona({ ruolo: 'popolano', colori, seme: seme + i * 31 + 2, posa: [0.62, 0.42] }));
     libere.sella.push(fabbrica.creaPersona({ ruolo: 'guardia', colori: { ...colori, veste: LIVREE[i % LIVREE.length] }, seme: seme + i * 31 + 3, posa: [0.62, 0.42] }));
   }
-  const tutte = [...libere.piedi, ...libere.sella];
+  // Viandanti: un gruppo di persone per tipo (ruolo, veste e attrezzo si fissano alla creazione, come gli abitanti)
+  const liberiVia = [];
+  let iv = 0;
+  for (const [tipo, P] of Object.entries(PERSONE_VIA)) {
+    for (let k = 0; k < P.n; k++, iv++) {
+      const vesti = P.vesti ?? VESTI;
+      const colori = { veste: vesti[Math.floor(tiro(seme, iv, 11, 1) * vesti.length)], pelle: PELLE[Math.floor(tiro(seme, iv, 11, 2) * PELLE.length)] };
+      const persona = fabbrica.creaPersona({ ruolo: P.ruolo, colori, seme: seme + 9000 + iv * 17, attrezzo: P.attrezzo });
+      persona.tipoVia = tipo;
+      liberiVia.push(persona);
+    }
+  }
+  const tutte = [...libere.piedi, ...libere.sella, ...liberiVia];
   for (const p of tutte) { p.object.visible = false; object.add(p.object); }
   const gruppoPersone = fabbrica.finisci();
   if (gruppoPersone) object.add(gruppoPersone);
@@ -756,7 +831,7 @@ export function creaCarri(carta) {
   const arrivati = new Set();            // id arrivati a destinazione (non tornano dall'orario)
   let ctx = null;                        // { centro, altezza(x, z), coperto(x, z) } dell'ultima Scena
   let tControllo = 0, tPrec = null, iniziale = true, contatore = 0;
-  const stat = { vivi: 0, disegnati: 0, animali: 0, persone: 0, fermi: 0, orario: 0 };
+  const stat = { vivi: 0, disegnati: 0, animali: 0, persone: 0, fermi: 0, orario: 0, viandanti: 0, viandantiVisti: 0, attesi: 0 };
 
   /** Rotte vicine al punto (m del mondo). */
   const rotteVicine = (x, z, r) => rete.lista.filter((q) => x > q.riquadro[0] - r && x < q.riquadro[2] + r && z > q.riquadro[1] - r && z < q.riquadro[3] + r);
@@ -935,6 +1010,146 @@ export function creaCarri(carta) {
     iniziale = false;
   }
 
+  // ─── Viandanti ───────────────────────────────────────────────────────────────────────────────────────────────
+  const centri = centriViandanti(carta);
+  const viandanti = [];
+  let tVia = 0, campioni = null, inizialeVia = true;
+  const rndVia = (() => { let x = (seme ^ 0x5bd1e995) >>> 0 || 1; return () => { x = (Math.imul(x, 1664525) + 1013904223) >>> 0; return x / 4294967296; }; })();
+  const semiStrada = (r) => (r.classe === 'maestra' ? 3.5 : 2.25);
+
+  /** Punti di strada entro il raggio dal cavaliere con il loro peso (viandanti attesi lì), rifatti ogni 150 m. */
+  function campionaStrade(kx, kz) {
+    if (campioni && Math.hypot(campioni.x - kx, campioni.z - kz) < 150) return campioni;
+    const R = VIANDANTI.vivi, P = VIANDANTI.passoCampioni, punti = [];
+    const vicini = centri.filter((c) => Math.hypot(c.x - kx, c.z - kz) < R + c.r);   // ~300 → pochi
+    let atteso = 0;
+    for (const r of rotteVicine(kx, kz, R)) {
+      for (let s = 0; s <= r.L;) {
+        puntoRotta(r, s, _p);
+        const d = Math.hypot(_p.x - kx, _p.z - kz);
+        if (d > R) { s += Math.max(P, (d - R) * 0.8); continue; }        // lontano: si salta avanti
+        const { per, dove } = densitaViandanti(vicini, r.classe, _p.x, _p.z);
+        const w = per * (P / _p.k) / 1000;                              // passo di rete → m di tracciato → km
+        punti.push({ rotta: r, s, x: _p.x, z: _p.z, w, dove, d });
+        atteso += w;
+        s += P;
+      }
+    }
+    campioni = { x: kx, z: kz, punti, atteso };
+    return campioni;
+  }
+
+  function nasceViandante(q) {
+    const tabella = VIANDANTI.tipi[q.dove];
+    let u = rndVia(), tipo = tabella.at(-1)[0];
+    for (const [t, w] of tabella) { u -= w; if (u <= 0) { tipo = t; break; } }
+    const persona = liberiVia.find((p) => !p.usata && p.tipoVia === tipo) ?? liberiVia.find((p) => !p.usata);
+    if (!persona) return null;
+    persona.usata = true;
+    const P = PERSONE_VIA[persona.tipoVia];
+    const w = { tipo: persona.tipoVia, P, persona, rotta: q.rotta, s: q.s, verso: rndVia() < 0.5 ? 1 : -1,
+      vNom: P.vel * (0.9 + 0.2 * rndVia()), v: 0, lato: 0, fermo: 0, x: q.x, z: q.z, h: 0, fx: 0, fz: 1, nascosto: false };
+    viandanti.push(w);
+    return w;
+  }
+
+  function muoreViandante(w) {
+    const i = viandanti.indexOf(w);
+    if (i >= 0) viandanti.splice(i, 1);
+    w.persona.usata = false;
+    w.persona.object.visible = false;
+  }
+
+  /** Nascite e morti secondo la densità attesa attorno al cavaliere (ogni `controllo` s). */
+  function leggiDensita(ora, kx, kz) {
+    for (const w of [...viandanti]) if (Math.hypot(w.x - kx, w.z - kz) > VIANDANTI.vivi + 100) muoreViandante(w);
+    const C = campionaStrade(kx, kz);
+    const obiettivo = Math.min(VIANDANTI.massimo, C.atteso * presenzaDelGiorno(ora));
+    stat.attesi = obiettivo;
+    // In media tanti quanti la densità vuole: sotto l'obiettivo si nasce con probabilità pari a quanto manca
+    for (let prova = 0; prova < (inizialeVia ? 40 : 4) && viandanti.length < obiettivo; prova++) {
+      if (!inizialeVia && rndVia() > obiettivo - viandanti.length) break;
+      let u = rndVia() * C.atteso, q = null;
+      for (const pt of C.punti) { u -= pt.w; if (u <= 0) { q = pt; break; } }
+      if (!q || (!inizialeVia && q.d < VIANDANTI.comparsa)) continue;
+      nasceViandante(q);
+    }
+    // A sera (obiettivo che cala) chi è fuori vista va per la sua strada
+    if (viandanti.length > obiettivo + 1) {
+      const w = viandanti.find((x) => Math.hypot(x.x - kx, x.z - kz) > VIANDANTI.comparsa);
+      if (w) muoreViandante(w);
+    }
+    inizialeVia = false;
+  }
+
+  /** Punto (mondo) della strada di un viandante, `avanti` m di tracciato davanti, a `lato` m a sinistra dell'asse. */
+  function puntoVia(w, avanti, lato, out) {
+    puntoRotta(w.rotta, w.s, _q);
+    puntoRotta(w.rotta, w.s + w.verso * avanti * _q.k, out);
+    const fx = out.tx * w.verso, fz = out.tz * w.verso;
+    out.x += fz * lato; out.z -= fx * lato; out.fx = fx; out.fz = fz;
+    return out;
+  }
+
+  const _w = { x: 0, z: 0, h: 0, tx: 0, tz: 1, k: 1 };
+  /** Nessuno (cavaliere, cavallo, veicoli) lungo il passo del viandante a quel lato, da poco dietro a poco davanti. */
+  function viaLibera(w, lato, mobili) {
+    for (const d of [-1.2, 0, 0.8, 1.6, VIANDANTI.davanti]) {
+      puntoVia(w, d, lato, _w);
+      if (d >= 0) for (const o of mobili) if (Math.hypot(o.x - _w.x, o.z - _w.z) < o.r + 0.35) return false;
+      for (const v of vivi) {
+        if (v.nascosto || v.lontano) continue;
+        for (const c of v.cerchi) if (distanzaSagoma(c, _w.x, _w.z) < 0.4) return false;
+      }
+    }
+    return true;
+  }
+
+  /** Un viandante: si scansa sulla banchina se qualcuno è sul suo passo, se non può aspetta; poi torna sul ciglio. */
+  function muoviViandante(w, dt, mobili) {
+    const base = semiStrada(w.rotta) - VIANDANTI.margine;
+    let voluta = w.vNom, latVoluto = w.lato;
+    if (!viaLibera(w, base + w.lato, mobili)) {
+      if (viaLibera(w, base + VIANDANTI.scansa, mobili)) latVoluto = VIANDANTI.scansa;
+      else if (viaLibera(w, base - VIANDANTI.scansa, mobili)) latVoluto = -VIANDANTI.scansa;
+      else latVoluto = w.lato;
+      // Finché non si è spostato abbastanza quasi non avanza; senza varco si ferma e aspetta
+      voluta = latVoluto === w.lato ? 0 : Math.abs(latVoluto - w.lato) < 0.25 ? 0.5 * w.vNom : 0.12;
+    } else if (w.lato !== 0 && viaLibera(w, base, mobili)) {
+      latVoluto = 0;
+      voluta *= 0.7;                                     // torna sul ciglio rallentando
+    }
+    w.lato += clamp(latVoluto - w.lato, -0.9 * dt, 0.9 * dt);
+    puntoRotta(w.rotta, w.s, _q);
+    const h0 = _q.h, h1 = puntoRotta(w.rotta, w.s + w.verso * 3 * _q.k, _w).h;
+    voluta *= Number.isFinite(h1 - h0) ? Math.max(0.6, fattorePendenza((h1 - h0) / 3)) : 1;
+    w.v += clamp(voluta - w.v, -2 * dt, 1.2 * dt);
+    if (w.v < 0.02 && voluta === 0) w.v = 0;
+    w.fermo = w.v < 0.05 ? w.fermo + dt : 0;
+    w.s += w.verso * w.v * dt * _q.k;
+    if (w.s < 0 || w.s > w.rotta.L) {
+      // Capo della strada: entra nel borgo o nel villaggio, prosegue oltre l'incrocio, o torna indietro
+      const capo = w.verso > 0 ? 1 : 0;
+      if (w.rotta.meta[capo]) { muoreViandante(w); return; }
+      const scelte = w.rotta.vicini[capo];
+      if (!scelte.length) { w.verso = -w.verso; w.s = clamp(w.s, 0, w.rotta.L); return; }
+      const c = scelte[Math.floor(rndVia() * scelte.length)];
+      const oltre = w.verso > 0 ? w.s - w.rotta.L : -w.s;
+      w.rotta = c.rotta;
+      if (c.fianco) { w.s = c.s; w.verso = rndVia() < 0.5 ? 1 : -1; }
+      else { w.verso = c.capo === 0 ? 1 : -1; w.s = c.capo === 0 ? oltre : c.rotta.L - oltre; }
+    }
+    w.persona.update(dt, { modo: w.v > 0.1 ? 'cammina' : 'fermo', velocita: w.v });
+  }
+
+  /** Posa del viandante: posizione sul ciglio (o sulla banchina), quota del suolo, verso di marcia. */
+  function poniViandante(w) {
+    puntoVia(w, 0, semiStrada(w.rotta) - VIANDANTI.margine + w.lato, _w);
+    w.x = _w.x; w.z = _w.z; w.fx = _w.fx; w.fz = _w.fz;
+    const hh = ctx.altezza(w.x, w.z);
+    w.h = Number.isFinite(hh) ? hh : (Number.isFinite(_w.h) ? _w.h : 0);
+  }
+
   const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _m3 = new THREE.Matrix4(), _qt = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
   const _v = new THREE.Vector3(), _s = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
   const frustum = new THREE.Frustum(), _sfera = new THREE.Sphere(), _pm = new THREE.Matrix4();
@@ -974,7 +1189,8 @@ export function creaCarri(carta) {
     // (parlare, contrattare: pochi minuti di gioco) no: i veicoli restano dove sono, con un po' di ritardo in più.
     if (tPrec != null && Math.abs(s.tempo - tPrec - dt) > CARRI.saltoTempo) {
       for (const v of [...vivi]) muore(v);
-      iniziale = true;
+      for (const w of [...viandanti]) muoreViandante(w);
+      iniziale = true; inizialeVia = true;
     }
     tPrec = s.tempo;
     if ((tControllo -= dt) <= 0 || iniziale) {
@@ -1059,8 +1275,17 @@ export function creaCarri(carta) {
       v.nascosto = !!ctx.coperto && ctx.coperto(v.cassa.x - c.x, v.cassa.z - c.z) > 0.5;
       sagome(v);
     }
+    // Viandanti: densità ogni `controllo` s, poi passo e posa di ciascuno
+    if ((tVia -= dt) <= 0 || inizialeVia) { tVia = VIANDANTI.controllo; leggiDensita(s.ora, kx, kz); }
+    for (const w of [...viandanti]) {
+      if (dt > 0) muoviViandante(w, dt, mobili);
+      if (!viandanti.includes(w)) continue;
+      poniViandante(w);
+      w.nascosto = !!ctx.coperto && ctx.coperto(w.x - c.x, w.z - c.z) > 0.5;
+    }
     disegna(s);
     stat.vivi = vivi.length;
+    stat.viandanti = viandanti.length;
   }
 
   /** Riempie le istanze con i veicoli visibili (entro `disegno` m dalla camera e nell'inquadratura). */
@@ -1145,6 +1370,19 @@ export function creaCarri(carta) {
         }
       }
     }
+    // Viandanti (nella stessa mesh delle persone: nessuna chiamata in più)
+    stat.viandantiVisti = 0;
+    for (const w of viandanti) {
+      const lx = w.x - c.x, lz = w.z - c.z;
+      if (w.nascosto || Math.hypot(lx - cam.position.x, lz - cam.position.z) > VIANDANTI.disegno) continue;
+      _sfera.center.set(lx, w.h + 1, lz); _sfera.radius = 1.2;
+      if (!frustum.intersectsSphere(_sfera)) continue;
+      const o = w.persona.object;
+      o.visible = true;
+      o.position.set(lx, w.h, lz);
+      o.rotation.set(0, Math.atan2(w.fx, w.fz), 0);
+      stat.viandantiVisti++;
+    }
     mRuote.count = nr; mRuotePiene.count = np; mCorde.count = nc;
     for (const t in mCasse) { mCasse[t].count = nCasse[t]; mCasse[t].instanceMatrix.needsUpdate = true; mCasse[t].instanceColor.needsUpdate = true; }
     for (const m of [mRuote, mRuotePiene, mCorde]) m.instanceMatrix.needsUpdate = true;
@@ -1181,7 +1419,7 @@ export function creaCarri(carta) {
      */
     blocco({ altezza, coperto = null, iniziale: ini = false }) {
       ctx = { altezza, coperto };
-      if (ini) iniziale = true;
+      if (ini) { iniziale = true; inizialeVia = true; }
     },
     update,
     /** Collisioni semplici con il cavaliere e il cavallo (coordinate locali del blocco). */
@@ -1207,12 +1445,37 @@ export function creaCarri(carta) {
           mosso = true;
         }
       }
+      for (const w of viandanti) {                       // viandanti: un cerchio a persona
+        if (w.nascosto) continue;
+        const lx = w.x - c.x, lz = w.z - c.z, dx = x - lx, dz = z - lz, d = Math.hypot(dx, dz), min = raggio + 0.3;
+        if (d >= min) continue;
+        const k = d > 1e-6 ? min / d : 0;
+        x = d > 1e-6 ? lx + dx * k : lx + min; z = d > 1e-6 ? lz + dz * k : z;
+        mosso = true;
+      }
       return mosso ? { x, z } : null;
+    },
+    /**
+     * Il viandante più vicino davanti al cavaliere, per «E: parla» (coordinate locali), o null: { nome, riga }.
+     * Come gli abitanti dei borghi (abitanti3d.js: 2,6 m, ~45°), un poco più lontano perché camminano: entro 3 m.
+     */
+    personaVicina(x, z, direzione) {
+      if (!ctx?.centro) return null;
+      const c = ctx.centro, fx = Math.sin(direzione), fz = Math.cos(direzione);
+      let migliore = 3, trovato = null;
+      for (const w of viandanti) {
+        if (w.nascosto) continue;
+        const dx = w.x - c.x - x, dz = w.z - c.z - z, d = Math.hypot(dx, dz);
+        if (d > migliore || d < 1e-6 || (dx * fx + dz * fz) / d < 0.7) continue;
+        migliore = d; trovato = w;
+      }
+      return trovato ? { nome: trovato.P.nome, riga: trovato.P.riga, viandante: true } : null;
     },
     /** Numeri per il pannello F3 e le prove. */
     info: () => ({ ...stat, rotte: rete.lista.length, ritardi: ritardi.size, arrivati: arrivati.size,
       tipi: vivi.map((v) => `${v.tipo}${v.animali.length}${v.fermo > 0 ? ' fermo' : ''}`) }),
     /** Veicoli vivi (per le prove: posizione nel mondo del primo animale, tipo, rotta). */
     get vivi() { return vivi; },
+    get viandanti() { return viandanti; },
   };
 }
