@@ -91,3 +91,61 @@ Events.register({
     },
   ],
 });
+
+// ─── Capanna dei pastori (riparo, docs/GDD.md §2; sito e 3D in js/mondo/siti.js e js/3d/villaggio3d.js) ───────────
+// Entrando, a caso: vuota (riparo), il pastore (una riga, pane e formaggio per poco oro, a volte ospitalità per la
+// notte) o, di rado, un animale rifugiato dentro. Dormire dentro vale come al coperto: niente gelo, ristoro buono anche
+// senza fuoco, niente incontri del sonno all'aperto; ma di rado, mentre si dorme, un furto (un oggetto dello zaino o un
+// po' d'oro, mai ciò che si indossa) o un assalto (un brigante affamato o un animale). Solo logica, niente DOM: la carta
+// la apre main.js (apriCapanna). [Probabilità decise da Claude, DA TARARE con l'utente; misure in Node nel documento.]
+const Capanna = {
+  ID: 'capanna.pastore',
+  P: {
+    pastore: { giorno: 0.5, notte: 0.3 },      // c'è il pastore
+    animale: 0.04,                              // un animale rifugiato dentro (all'ingresso)
+    ospitalita: 0.7,                            // il pastore ti tiene per la notte
+    notte: { furto: 0.07, brigante: 0.03, animale: 0.02 },   // una notte dentro: ~12 % di guai
+    oro: [1, 5],                                // oro rubato (al più metà di quello che hai)
+    ristoro: { forza: 5, salute: 3 },           // oltre al sonno (al fuoco: +10 e +5; l'ospitalità aggiunge un pasto)
+    prezzoPasto: 1,
+  },
+  ANIMALI: ['bestie.lupo', 'bestie.cinghiale', 'bestie.cani'],
+
+  /** Chi c'è entrando: 'animale' | 'pastore' | 'vuota'. */
+  entra(notte, rnd = Math.random) {
+    const P = this.P;
+    if (rnd() < P.animale) return 'animale';
+    return rnd() < (notte ? P.pastore.notte : P.pastore.giorno) ? 'pastore' : 'vuota';
+  },
+
+  /** Com'è andata una notte dentro: 'quieta' | 'furto' | 'brigante' | 'animale'. */
+  notteDentro(rnd = Math.random) {
+    const N = this.P.notte, r = rnd();
+    return r < N.furto ? 'furto' : r < N.furto + N.brigante ? 'brigante' : r < N.furto + N.brigante + N.animale ? 'animale' : 'quieta';
+  },
+
+  /** Il furto, sul cavaliere `k` ({ oro, zaino }): un oggetto dello zaino o un po' d'oro. Ritorna la riga, o null. */
+  ruba(k, rnd = Math.random) {
+    const P = this.P, puoOro = k.oro > 0, puoZaino = k.zaino.length > 0;
+    if (!puoOro && !puoZaino) return 'Al risveglio qualcuno ha frugato tra le tue cose, ma non c\'era niente da prendere.';
+    if (puoOro && (!puoZaino || rnd() < 0.5)) {
+      const quanto = Math.min(Math.max(1, Math.floor(k.oro / 2)), P.oro[0] + Math.floor(rnd() * (P.oro[1] - P.oro[0] + 1)));
+      k.oro -= quanto;
+      return `Al risveglio la borsa è più leggera: qualcuno ti ha preso ${quanto} oro mentre dormivi.`;
+    }
+    const nome = k.zaino.splice(Math.floor(rnd() * k.zaino.length), 1)[0];
+    return `Al risveglio manca qualcosa dallo zaino: ${nome}. Chi è passato nella notte non ha lasciato tracce.`;
+  },
+
+  /** L'animale (all'ingresso o nella notte), pescato fra quelli che possono rifugiarsi in una capanna. */
+  animale(rnd = Math.random) { return this.ANIMALI[Math.floor(rnd() * this.ANIMALI.length)]; },
+
+  /** Una riga del pastore. */
+  RIGHE: [
+    'Il pastore alza gli occhi dal fuoco: «Le pecore sono su al pascolo alto; scendo solo quando nevica.»',
+    'Un vecchio con il bastone ti fa posto sulla panca: «Di notte i lupi girano qui attorno. Chiudi bene l\'uscio.»',
+    'Il pastore rimesta il paiolo: «Da qui alla valle sono due ore buone, se il sentiero non è franato.»',
+    'Una pastora con un cane accucciato ai piedi ti squadra: «Cavaliere? Qui di cavalieri ne passano pochi, e di briganti troppi.»',
+  ],
+  riga(rnd = Math.random) { return this.RIGHE[Math.floor(rnd() * this.RIGHE.length)]; },
+};

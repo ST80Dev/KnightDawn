@@ -3827,6 +3827,20 @@ pastori in sospeso.
   Prima seguente; sulla neve a (66168, 5413) niente fuoco (manca la legna) e Salute −5. Nessun errore. Logica in Node
   (tizzone, notte al fuoco +10/+5, gelo −5 mai sotto 1; griglia della legna uguale al conteggio diretto).
 
+### (d) Evento della capanna dei pastori — fatto, da provare
+Sito, 3D e porta della sessione Mondo (#276); qui l'evento `capanna.pastore`.
+- Logica pura in `js/data/events_poi.js` (`Capanna`: `entra`, `notteDentro`, `ruba`, `animale`, righe del pastore;
+  probabilità in `Capanna.P`), nemico nuovo `banditi.affamato` («Brigante affamato», tarato come il lupo) in
+  `js/data/enemies.js`.
+- In `main.js`: `apriCronista` manda le porte di tipo `capanna` ad `apriCapanna` (carta con le scelte: pane e formaggio,
+  ospitalità, dormire al coperto, riposare di giorno), `dormiInCapanna` (sonno fino a Prima, ristoro, guai al risveglio:
+  il furto nel racconto e nella cronaca, l'assalto apre lo scontro con Slancio −1). Chi c'è nella capanna resta uguale
+  per mezza giornata (rientrando non si ritira il dado).
+- **Misure** [Certo, Node, 1000 prove ciascuna]: ingresso di giorno 50 % vuota, 46 % pastore, 4 % animale; di notte
+  69 / 28 / 4 %. Notti dentro: 87 % quiete, 9 % furto, 2,5 % brigante, 2 % animale. Quando il furto prende oro, 1–5
+  (mai più di metà); un oggetto una volta su due. Garzone col coltello contro il brigante: vince 64 %, pari 35 %,
+  perde 1 % (come contro il lupo: 63 / 36 / 1); scudiero con lancia e giaco: 89 / 11 / 0.
+
 ### Legna lungo le strade, per bioma (misura per la PR (c))
 [Certo, Node, 4 semi (570549, 48213, 1234, 99001), 8 blocchi di 2×2 km per bioma centrati su strade, pipeline del
 Worker e `posizionaVegetazione` vera]: per ogni punto delle strade (ogni 40 m) alberi (anche secchi) e arbusti
