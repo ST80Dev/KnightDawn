@@ -819,15 +819,19 @@ con copertura, fiumi mostrati, clima, luoghi, nomi e fazioni generati dalle stes
   piccoli rilievi dove nel gioco non ci sono.
 
 #### Nord Marche e Romagna — decisioni con l'utente (29/11/2026)
-- **Area:** quadrato di **82×82 km** centrato a 43,795 N e 12,29 E, cioè da 11,78 a 12,80 E e da 43,43 a 44,16 N.
-  Comprende l'entroterra dalle colline di Cesena a quelle di Pesaro, il crinale (Mandrioli, Fumaiolo,
-  Alpe della Luna), Carpegna, Nerone e Catria, la Valtiberina e il versante toscano del Mandrioli (le due valli
-  dei valichi). L'angolo nord-est resta **mare** (triangolo tra Cesena e Gradara, ~6 %). Tavullia è dentro, a
-  ~4 km dal bordo est. Scala **1:1**: niente distanze accorciate.
+- **Area:** **148×82 km**, da 11,78 a 13,62 E e da 43,43 a 44,16 N (prima un quadrato di 82×82 km fino a 12,80 E;
+  allungata a est fino ad Ancona e al Conero su richiesta dell'utente, 29/11/2026, con bordo ovest, bordo nord e
+  proiezione invariati: le coordinate del mondo non cambiano). Comprende l'entroterra dalle colline di Cesena,
+  il crinale (Mandrioli, Fumaiolo, Alpe della Luna), Carpegna, Nerone e Catria, la Valtiberina e il versante
+  toscano del Mandrioli (le due valli dei valichi), e a est la costa da Pesaro ad Ancona con le valli di Metauro,
+  Cesano, Misa ed Esino (Fossombrone, Mondavio, Corinaldo, Arcevia, Jesi). Il nord-est è **mare** (28 %): terra
+  ~8.700 km². Scala **1:1**: niente distanze accorciate. Nessuna rotta per mare: lungo una costa diritta e servita
+  da strade non accorciano il viaggio (regola dei porti di `strade.js`).
 - **Fonte unica: Copernicus GLO-30** (rilievo DEM e maschera delle acque WBM), preparata in anticipo da
   `tools/dem/make_regione.py` in `assets/terrain/nordmarche/`. Niente download durante il gioco. Proiezione:
   Mercatore trasverso locale centrato sulla regione (deformazione < 0,01 %). Attribuzione nei crediti.
-- **File:** Carta da 1 km (13 KB, media della cella), mare per cella (7 KB), griglia fine da 62,5 m
+- **File** (dati del quadrato di prima; con l'area di 148×82 km: Carta 24 KB, griglia 3,2 MB, 162 tessere per
+  10,5 MB): Carta da 1 km (13 KB, media della cella), mare per cella (7 KB), griglia fine da 62,5 m
   (2,2 MB, gzip di righe in differenze, decompresso con `DecompressionStream` del browser).
   Dettaglio delle Scene (deciso con l'utente): **tessere preparate da 31,25 m** dalla stessa fonte, ~7 MB in tutto,
   1–4 tessere di ~75 KB per Scena; dettaglio procedurale solo sotto i ~30 m. Si preparano con il passo (c).

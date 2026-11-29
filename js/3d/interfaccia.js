@@ -10,7 +10,7 @@ const MODALITA = {
 // villaggi, boschi, nomi e laghi, non il rilievo.
 const MONDI = {
   generato: { nome: 'Mondo generato', riga: 'inventato dal seme' },
-  nordmarche: { nome: 'Nord Marche e Romagna', riga: 'rilievo vero, 82×82 km; luoghi e nomi dal seme' },
+  nordmarche: { nome: 'Nord Marche e Romagna', riga: 'rilievo vero, 148×82 km fino ad Ancona; luoghi e nomi dal seme' },
 };
 /** Chiave di una partita salvata nel menu: modalità e mondo. */
 export const chiavePartita = (modalita, mondo = 'generato') => `${modalita}|${mondo}`;

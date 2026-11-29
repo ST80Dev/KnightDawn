@@ -10,7 +10,7 @@ import { codiceControllo, mulberry32, derivaSeme } from './rumore.js';
 
 // Da cambiare quando cambiano i dati di una regione o il modo di farne la Carta: entra nella chiave della cache delle
 // Carte (js/mondo/lavoratore.js), con VERSIONE_GENERATORE.
-export const VERSIONE_REALE = 'reale-4';
+export const VERSIONE_REALE = 'reale-5';
 
 export const REGIONI = {
   nordmarche: { cartella: 'assets/terrain/nordmarche/' },
@@ -305,8 +305,8 @@ function statoTessere(carta) {
     const griglie = new Array(M.colonne * M.righe).fill(null);   // null: di solo mare (non c'è il file)
     const presenti = new Map();
     for (const [c, r, nx, nz] of M.presenti) { griglie[r * M.colonne + c] = undefined; presenti.set(r * M.colonne + c, { c, r, nx, nz }); }
-    const n = Math.round(R.passo * (R.nx - 1) / M.passo) + 1;   // punti per lato su tutta la Carta
-    R.tessere = { passo: M.passo, k: M.punti - 1, colonne: M.colonne, righe: M.righe, n, griglie, nx: new Int32Array(griglie.length),
+    const nX = Math.round(R.passo * (R.nx - 1) / M.passo) + 1, nZ = Math.round(R.passo * (R.nz - 1) / M.passo) + 1;   // punti su tutta la Carta
+    R.tessere = { passo: M.passo, k: M.punti - 1, colonne: M.colonne, righe: M.righe, nX, nZ, griglie, nx: new Int32Array(griglie.length),
       presenti, inCorso: new Map() };
   }
   return R.tessere;
