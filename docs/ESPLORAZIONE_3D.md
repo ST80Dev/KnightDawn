@@ -3806,6 +3806,11 @@ sulle carrarecce 0,3 per blocco.
 - **Carri**: un po' più frequenti vicino ai borghi (intervallo sui rami dei borghi ×0,4 invece di ×0,5).
 - **Costo**: si disegnano entro 250 m (gli abitanti dei borghi entro 110 m); CPU in Node 0,14 ms per fotogramma con
   ~13 viandanti vivi, massimo 1,3 ms (campionamento delle strade).
+  Headless (seme 570549, ore 6:00, chiamate · triangoli, prima → dopo): partenza 208 · 660 815 → 208 · 661 239 (gli
+  abitanti in vista, +212 triangoli a persona); bosco fitto 149 · 917 482 invariato; maestra vicino a un borgo
+  (`&centro=94760,9958`, 7 viandanti vivi, 1 in vista) 138 · 647 782 → 139 · 649 064 (+1 chiamata: la mesh delle persone,
+  che lì prima non aveva nessuno da disegnare). **Errore trovato e corretto**: con l'attributo dell'attrezzo la persona
+  arrivava a 17 attributi per vertice (il limite WebGL è 16) e lo shader non si compilava: ora 15.
 
 **Non fatto.** Persone dentro la carrozza, pungolo del bovaro, frusta, lanterne di notte. Le ruote
 anteriori non sterzano (la cassa segue la corda tra gli assi). I veicoli non entrano nei borghi né nei cortili.
