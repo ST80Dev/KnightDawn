@@ -779,6 +779,7 @@ export function createKnight(terrain, start = { x: 0, z: 0, direzione: Math.PI }
    */
   function update(dt, input) {
     stato.tempo += dt;
+    stato.sguardo = 0;
     if (stato.scavalco) {                    // durante lo scavalcamento i comandi aspettano
       aggiornaScavalco(dt);
       stato.velEffettiva = 0;
@@ -1008,9 +1009,10 @@ export function createKnight(terrain, start = { x: 0, z: 0, direzione: Math.PI }
     const corsa = s.galoppo * s.moto, t = stato.tempo;
     const molla = Math.sin(s.fase * Math.PI * 4) * s.moto;            // il busto ammortizza il sobbalzo
     mod.busto.rotation.x = 0.03 + e * (0.05 + 0.22 * corsa + 0.02 * molla);
-    mod.busto.rotation.y = 0;
+    mod.busto.rotation.y = -0.3 * stato.sguardo;                      // sguardo: un poco il busto, il resto la testa
     mod.busto.position.y = 0.98;
     mod.testa.rotation.x = -e * 0.12 * corsa;
+    mod.testa.rotation.y = -0.7 * stato.sguardo;
     mod.braccioD.spalla.rotation.x = -0.5 * e;                        // mani avanti, alle redini
     mod.braccioD.spalla.rotation.z = -0.07 + 0.12 * e;
     mod.braccioD.gomito.rotation.x = -(0.15 + 0.95 * e);
@@ -1039,6 +1041,7 @@ export function createKnight(terrain, start = { x: 0, z: 0, direzione: Math.PI }
     stato.yVis = stato.y;
     if (peso >= 1) stato.direzione = s.direzione;
     else stato.direzione += angoloTra(stato.direzione, s.direzione) * avvicina(10, dt);
+    stato.sguardo = (s.sguardo || 0) * e;      // testa (e camera) girata rispetto al cavallo, in sella
     stato.velocita = s.velocita * e;
     stato.velEffettiva = s.velEffettiva * e;
     stato.velAngolare = 0;

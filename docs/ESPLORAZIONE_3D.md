@@ -2942,7 +2942,7 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
 5. **Il cavaliere seduto** richiede una posa in sella in `knight3d.js` (gambe piegate, piedi nelle staffe, niente IK a
    terra): piccola modifica a un file non mio, da concordare con la sessione «M1 - Grafica».
 
-### Decisioni (approvate dall'utente, novembre 2026: tasti E e F, ricomparsa fuori vista, passo 1,8 / trotto 8 / galoppo 18 (rivisti il 28/11), ronzino provvisorio)
+### Decisioni (approvate dall'utente, novembre 2026: tasti E e F, ricomparsa fuori vista, passo 2,4 (era 1,8) / trotto 8 / galoppo 18 (rivisti il 28/11), ronzino provvisorio)
 
 - **Tasti.** Occupati: W A S D, frecce, Shift, Ctrl, C, M, P, R, T, V, F2, F3, F4, F8, F9. Proposta:
   - **E** = monta in sella (entro ~3 m dal cavallo; scritta «E: monta in sella») e smonta. È lo stesso tasto previsto
@@ -2967,7 +2967,7 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
     trucco, accettabile perché non si vede). **Al cambio di Scena** (viaggio sulla Carta) viaggia con il cavaliere e
     ricompare accanto. Il cavaliere non lo attraversa: a piedi il cavallo è un ostacolo come un tronco (due cerchi).
 - **In sella:**
-  - andature **passo 1,8 m/s** (interruttore Ctrl, come la camminata), **trotto 8** (normale), **galoppo 18** (Shift)
+  - andature **passo 2,4 m/s** (era 1,8; alzato il 29/11: «al passo vado più veloce a piedi») (interruttore Ctrl, come la camminata), **trotto 8** (normale), **galoppo 18** (Shift)
     [rivisto con l'utente il 28/11/2026, prima trotto 5 e galoppo 13: a cavallo le distanze devono sembrare più corte, non
     realismo]. Attenzione: a 18 m/s il blocco da 2 km cambia ogni ~2 minuti; serve il cambio di blocco senza scatto
     (M7 passo 9, orizzonte dalla griglia G7) prima del galoppo veloce. Valori da tarare provando;
@@ -3055,7 +3055,7 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
    pendenze, ostacoli ogni 1,5 m, ricontrollata 3 volte al secondo), taglia dritto verso un posto a ~4,5 m dal
    cavaliere, fuori dal cono di ±29° alle sue spalle (la camera) e, se lui cammina, non davanti a lui (si scansa);
    preferisce la sinistra. Velocità voluta = 0,9 × quella del cavaliere + 1,1 × il distacco, fino a 13 m/s; passo,
-   trotto (da 2,8 m/s) e galoppo (da 10 m/s) con isteresi. Gambe: zoccoli che vanno indietro a terra e tornano avanti
+   trotto (da 3,2 m/s, torna al passo sotto 2,9) e galoppo (da 10 m/s) con isteresi. Gambe: zoccoli che vanno indietro a terra e tornano avanti
    sollevati, con lo sfasamento di ogni andatura (passo laterale a 4 tempi, trotto a diagonali, galoppo a 3 tempi);
    gomito e grassella scorrono di ±0,2 m (spalla e anca che ruotano), il corpo scende solo per gli zoccoli a terra;
    sobbalzo, dondolo al galoppo, collo che pompa, coda alzata. Pendenze con la curva propria (`pendenzaCavallo`):
@@ -3152,6 +3152,12 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
   bordo alto finiva ~17 cm dietro, così brucando (collo ruotato di ~1,4 rad) si alzava come una leva fino a 19 cm sopra
   la schiena; ora il collo parte sul perno (z 0,52) e sporge al massimo 4 cm (la criniera sul garrese), misurato in
   Node contro il profilo del tronco. Totale: 5.912 triangoli (testa a 18 suddivisioni), 16 chiamate.
+  **Sguardo in sella** (chiesto dall'utente il 29/11): da fermo e al passo il giro (mouse o A/D) va prima alla testa del
+  cavaliere, e con lei alla camera, fino a 0,6 rad (~34°: 70 % testa, 30 % busto), mentre il cavallo tiene la rotta;
+  solo l'eccesso fa girare il cavallo (con i tasti, a testa girata del tutto). Girando dall'altra parte la testa torna
+  prima avanti. Camminando senza girare per 1,5 s la testa torna avanti da sola (0,35 rad/s); al trotto e al galoppo
+  torna subito (1,5 rad/s) e il giro va tutto al cavallo. `cavallo.stato.sguardo` → `sella().sguardo` →
+  `knight.stato.sguardo` (0 a piedi) → la camera mira a `direzione − sguardo`. Valori in `CAVALLO_CFG.sella.sguardo`.
 
 ### Accordi con le altre sessioni (novembre 2026)
 
@@ -3786,6 +3792,22 @@ l'acqua non è profonda 1,1 m (8–22 m) e fino a 6 m dentro terra perché ci si
 triangoli per approdo, materiali condivisi creati una volta. Prova minima: `?seme=825636&prova&centro=74875,23981`,
 145 chiamate contro 144 prima, nessun errore. Manca il comando «imbarcati» (viaggio, sessione di gioco G2).
 
+**Approdo accessibile, barca da traghetto** (segnalato dall'utente: gradino tra la riva alta e il pontile che il cavallo
+non scendeva, «uno scavo nel terrapieno che porta dolcemente al pontile»; barca senza fondo; barche troppo piccole per
+cavaliere, cavallo e altre persone; alla foce di un fiume pontile in mezzo all'acqua, irraggiungibile).
+- `pontileScena` (scena.js, calcolato alla prima richiesta e tenuto con la Carta, che salvata non cambia): il pontile
+  parte dalla terra asciutta sopra mare, lago **e acqua dei fiumi** (alla foce il fiume allarga l'acqua oltre la riva
+  della Carta; prima indietro lungo il verso dell'acqua, poi il punto asciutto più vicino entro 80 m); alla foce
+  l'impalcato sta sopra il pelo del fiume.
+- `scavaApprodi` (in `quotaFinale`): dietro l'impalcato una discesa larga 3,6 m con pareti a 35°, il cui profilo segue il
+  terreno dove è più basso e non sale mai più di 12° (il cavallo ci trotta), al più 60 m.
+- Riva bassa: dove dopo 6 m il terreno è ancora sotto l'impalcato, uno scivolo di tavole a 12° fino a terra.
+- Pontile largo 3 m, lungo 12–26 m; barca del traghetto 9,5 × 3,4 m, pagliolo 15 cm sopra il pelo (prima 13 cm sotto: dentro
+  si vedeva l'acqua). La barca del barcaiolo resta piccola.
+- Misura (30 semi, 359 pontili): punto di partenza in acqua 113 → 10; gradino all'attacco dell'impalcato oltre 35 cm
+  32 → 0; tratti oltre 22° nei 30 m dietro il pontile 58 → 1; impalcato che finisce 50 cm sopra il terreno 27 → 13
+  (misura senza lo scivolo, che li raccorda).
+
 ## Spalle dei ponti e acqua dei torrenti (novembre 2026) — fatto, misurato, da provare
 
 > Dalla sessione cardine, deciso dall'utente: gradini alle testate dei ponti (misurati da M4) e acqua dei torrenti che
@@ -3886,6 +3908,22 @@ soglia (`borgo3d.js`, G0: 3–6 m di selciato all'esterno), e il nastro della st
 non cambia. Misura (10 semi, 173 porte senza rampa lungo il muro): strada dentro il passaggio **165 → 0** porte; nastro
 che comincia oltre 0,5 m dalla soglia 3 → 1. La rampa di pietra fuori dalla porta e la rampa lungo il muro non cambiano.
 
+**Porte senza strada** (segnalato dall'utente: seme 176190, rocca 1, la strada si fermava contro il muro a 10 m dal
+piede della rampa lungo le mura, con il prato in mezzo). Tre strade alla stessa porta: `innestaAllaPorta` innesta la
+seconda e la terza sul tratto dritto della prima, poi `fondiConvergenti` scambiava il capo della prima (alla porta) per
+un innesto a T sul fianco della seconda e lo tagliava a 64 m, e subito dopo tagliava la seconda sulla prima: alla porta
+non arrivava più nessuna strada. Ora un capo che sta su una porta non si taglia mai come innesto a T (l'innesto lo fa
+l'altra strada, che ci arriva sopra). Misura (30 semi, 973 porte con strade): porte che nessun tracciato fine raggiunge
+entro 3 m **45 → 0**; tratti fusi 2472 → 2437; coppie di strade affiancate oltre 200 m 128 → 128 (83,6 → 83,8 km).
+
+**Carta zoomata: segni di rocche e città, rotte** (segnalato dall'utente: cliccando a molti pixel dal segno della rocca
+si finiva dentro il borgo, le strade finivano lontano dal segno; le rotte per mare, larghe almeno 120 m, da vicino erano
+una fascia enorme accanto all'ancora). Il segno dei luoghi maggiori cresce un po' con lo zoom (1 + 0,2·log2 z, fino a
+×1,8); quando il borgo vero è più grande di 1,5 volte il segno, sotto il segno si disegna la sua pianta (i poligoni dei
+piani: rocca, borgo, rampa), velata nel colore del luogo con il contorno, sulla Carta e sulla minimappa. Le strade arrivano
+al contorno, alla porta. Un clic sul segno porta fuori dalla porta (come «Vai a»). Le rotte sono larghe 1,6 pixel a ogni zoom.
+
+
 ## Veicoli sulle strade (28/11/2026) — tipi 1–3 provati e uniti (PR #266); carro a buoi fatto, da provare
 
 > Dalla sessione cardine, deciso dall'utente: il mondo intorno deve sembrare vivo, con veicoli in movimento sulle strade.
@@ -3985,7 +4023,13 @@ resta vivo con il cavaliere a 7 km e dopo un riposo, e arriva dopo 2 ore di Scen
   50 m (rifatto ogni 150 m di cammino) e nascono persone dove la densità le vuole, durante il gioco solo oltre 350 m;
   al più 20 vive. Misurato in Node sul seme 570549: viandanti attesi **entro 250 m** (quelli che si vedono) 3,3 vicino ai
   borghi, 1,75 vicino ai villaggi, 0,7 in campagna (attesi meno di 0,5 nel 23 % dei punti di campagna).
-- **Come camminano**: sul ciglio sinistro (0,45 m dal bordo), 0,95–1,3 m/s secondo chi sono, più lenti in salita. Se il
+- **Come camminano**: sul ciglio sinistro (0,45 m dal bordo), 1,05–1,35 m/s secondo chi sono (bambini e venditori con
+  la gerla più lenti), più lenti in salita.
+  **Andatura** (`js/3d/persone3d.js`, la stessa degli abitanti dei borghi e di chi accompagna i veicoli): ogni gamba sta a
+  terra per il 60 % del ciclo con il piede fermo mentre il corpo gli passa sopra, poi torna avanti col ginocchio piegato;
+  il corpo scende a gambe aperte. Il passo si accorcia andando piano e si adatta alla statura (cadenza = velocità /
+  lunghezza del ciclo in m del mondo), così il piede non scivola: ~1,7 passi/s a 1,2 m/s per un adulto, ~2,5 per un
+  bambino. Prima (fino al 29/11) le gambe oscillavano come pendoli senza appoggio: piedi in aria e strisciati. Se il
   cavaliere, il cavallo o un veicolo stanno sul loro passo (da 1,2 m dietro a 2,6 m davanti) **si scansano** di 1,3 m
   sulla banchina, o verso il centro se fuori non c'è posto; senza varco si fermano e aspettano, poi tornano sul ciglio.
   Ai capi della strada entrano nel borgo o nel villaggio, proseguono oltre l'incrocio o tornano indietro. Nei villaggi

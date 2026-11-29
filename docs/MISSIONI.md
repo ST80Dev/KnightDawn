@@ -157,6 +157,44 @@ una vittoria 4 oro, Onore +1, Esperienza 8. Il maestro avverte di non fare l'ero
 solo da scudiero. **Difetto trovato e corretto nel lotto**: una costante col nome di una degli eventi della Veglia
 faceva fallire il caricamento del catalogo nel browser; la verifica ora carica tutti gli script di `index.html`.
 
+### Lotto 3 (dopo l'investitura, 5 incarichi, 29/11/2026)
+
+Profili di ricompensa diversi apposta: onore senza paga, paga ricca con tentazione, duello per la stima della casata, paga
+magra e onore in un villaggio, stima contro tradimento.
+
+| id | rischio (misurato) | offerto | posti | tempo | profilo |
+|---|---|---|---|---|---|
+| `errante.pellegrino` | 3 (2) | cappella ovunque, 50 % | fuori (2 km) → eremo o ospizio (max 14 km) | 3 giorni | nessuna paga, onore |
+| `errante.reliquia` | 3 (2) | cappella di un borgo oltre 5 km, 40 % | rovina (max 14 km) di notte → cappella | 3 giorni | paga onesta; venderla: ricca, Onore −2 |
+| `errante.sfida` | 5 (4) | taverna di un borgo oltre 4 km, 35 %, casata | fuori (300 m) di giorno | 30 ore | stima della casata, rancore della rivale, onore |
+| `errante.lupi` | 2 (2) | cappella di un villaggio, 40 %, una volta per villaggio | fuori di giorno (tana), poi fuori di notte → cappella | 4 giorni | paga magra, onore |
+| `errante.dispaccio` | 3 (3) | palazzo ovunque, 40 %, casata | fuori (2,5 km) → sentinella o ospizio (max 14 km) → palazzo | 2 giorni | stima; venderlo: stima della rivale +2, committente −3, Onore −2 |
+
+**Il pellegrino cieco.** Nella forra due predoni: affrontarli, pagare 5 oro, o (con `carbonai.amici` del lotto 2) il
+sentiero dei carbonai. All'eremo: lasciarlo (Onore +1) o dargli 3 oro (Onore +2). Lascia `pellegrino.benedizione`.
+
+**La reliquia sepolta.** Di notte alle rovine, tombaroli in cripta (banda): attaccare, o aspettare 3 ore (50 % se ne vanno
+a mani vuote, 50 % col sacco: inseguirli). Fuggendo si torna un'altra notte, con una vedetta. Al monaco: 12 oro; al
+mercante 24 (Onore −2, fatto `reliquia.venduta`); con `lettera.letta` (lotto 2) dirgli del debito: 12 oro, Onore +1.
+
+**Il guanto della sfida.** Un cavaliere della rivale sfida il cavaliere in taverna, per conto della casata del luogo.
+All'alba fuori porta: fino alla resa (cavaliere avversario: si vince il 12 %, si perde il 39 %, Salute −39; **si può
+morire**) o proporre il primo sangue (60 % accetta: soldato; 40 % insiste: resa o ritirarsi, Onore −1). Vittoria:
+risparmiarlo (8 oro, Onore +2, stima +2, rancore −1) o prendergli cavallo e borsa (22 oro, Onore +1, stima +2, rancore −2);
+primo sangue 6 oro, Onore +1, stima +1; pari: Onore +1, stima +1. Non presentarsi: Onore −1, stima −1.
+
+**Il branco del bosco nero.** Due passi: le tracce di giorno (trovare la tana), poi la notte alla tana (branco, o fuoco
+fino all'alba: Forza −15, 60 %). Paga: 4 oro, Onore +1, carne secca; o niente (Onore +2, pane, fatto
+`villaggio.lupi.grato`).
+
+**Il dispaccio sigillato.** Sulla strada un emissario della rivale offre una borsa: rifiutare (60 % passa, 40 % agguato:
+soldato), vendere (20 oro, Onore −2, stima −3 del committente, +2 della rivale, fatto `dispaccio.venduto`), o colpirlo.
+Alla torre, poi al castellano: 10 oro, stima +2, rancore −1. Fallire: stima −2.
+
+**Non fatti in questo lotto, in attesa di PR della sessione Veicoli non ancora unite**: scorta di un carro (#286:
+`carri.vicini`, `carri.trattieni`, `carri.esito`) e voci di strada che portano a incarichi (#289:
+`Incarichi.voceDiStrada({ x, z, chi })` → `{ testo }` o null).
+
 ### Lotti successivi (proposta)
 
 - **Lotto 3, dopo l'investitura** (5–6): scorta di un carro sulla strada (serve `carri.vicini` e `carri.trattieni` in

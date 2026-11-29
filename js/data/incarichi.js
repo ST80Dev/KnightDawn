@@ -661,3 +661,273 @@ Incarichi.registra({
   ricompensa: { oro: 2, esperienza: 5 },
   fallimento: { testo: 'Dei fuochi sulla collina non saprai altro.', esperienza: 1 },
 });
+
+// ═══ Lotto 3: dopo l'investitura (docs/MISSIONI.md §3) ═════════════════════════════════════════════════════════════
+
+// ─── Il pellegrino (accompagnare: onore, niente paga) ───────────────────────
+Incarichi.registra({
+  id: 'errante.pellegrino', fase: 'errante', titolo: 'Il pellegrino cieco', rischio: 3,
+  offerta: {
+    dove: { porta: 'cappella', luogo: 'ovunque' }, chi: 'Un pellegrino', prob: 0.5, durata: 4,
+    testo: 'Un vecchio con gli occhi bianchi e un bastone di nocciolo ti sente entrare. «Un cavaliere, dal passo. Devo arrivare all\'eremo, o all\'ospizio del passo, prima di morire. Non ho niente da darti, se non una preghiera.»',
+    accetta: 'Accompagnarlo', rifiuta: 'Non posso',
+    voce: { chi: 'Voce di sagrestia', testo: 'Un vecchio pellegrino cieco cerca chi lo accompagni a un eremo lontano.' },
+  },
+  scadenza: 3 * 24 * 60,
+  inizio: 'strada',
+  tappe: {
+    strada: {
+      dove: { fuori: true, oltre: 2000 }, proposito: 'Accompagnare il pellegrino fino all\'eremo o all\'ospizio.',
+      titolo: 'Sulla strada', testo: 'Il vecchio cammina piano, la mano sulla tua spalla. In una forra stretta, due uomini si alzano dai cespugli.',
+      opzioni: [
+        { text: 'Mettere il vecchio dietro di te e affrontarli', combat: { enemy: 'banditi.predone', vittoria: 'meta', stallo: 'meta', fuga: 'fuggiti', altrimenti: 'fallito' } },
+        { text: 'Dare loro qualche moneta perché vi lascino passare (5 oro)', prereq: ctx => ctx.knight.oro >= 5, prereqLabel: '(servono 5 oro)',
+          effects: [{ type: 'oro', delta: -5 }], vai: 'meta', reply: 'Contano le monete e si fanno da parte, ridendo.' },
+        { text: 'I carbonai ti hanno detto di un sentiero che gira attorno alla forra', serveFatto: 'carbonai.amici', minuti: 90, vai: 'meta',
+          reply: 'Un sentiero di carbonai, nero di fuliggine. Nessuno vi aspetta lì.' },
+      ],
+    },
+    fuggiti: {
+      dove: { qui: true }, proposito: 'Accompagnare il pellegrino.',
+      titolo: 'In fuga', testo: 'Corri trascinando il vecchio per il braccio. I briganti si fermano a frugare la sua bisaccia caduta.',
+      opzioni: [{ text: 'Proseguire senza voltarti', vai: 'meta', reply: 'Il vecchio piange la sua bisaccia, ma è vivo.' }],
+    },
+    meta: {
+      dove: { sito: ['eremo', 'ospizio'], entro: 9000, max: 14000 }, proposito: 'Accompagnare il pellegrino fino all\'eremo o all\'ospizio.',
+      titolo: 'La meta', testo: 'Il vecchio tocca la pietra della soglia e si inginocchia. Per un po\' non dice niente.',
+      opzioni: [
+        { text: 'Lasciarlo alla sua preghiera', minuti: 30, vai: 'riuscito', reply: '«Che Dio cammini con te, come tu hai camminato con me.»' },
+        { text: 'Lasciargli anche qualche moneta per il ritorno (3 oro)', prereq: ctx => ctx.knight.oro >= 3, prereqLabel: '(servono 3 oro)',
+          minuti: 30, effects: [{ type: 'oro', delta: -3 }], vai: 'riuscito', ricompensa: { onore: 2, esperienza: 12, fatto: 'pellegrino.benedizione' },
+          reply: 'Non vuole prenderle. Poi le prende, e ti stringe la mano a lungo.' },
+        NON_ORA,
+      ],
+    },
+  },
+  ricompensa: { onore: 1, esperienza: 12, fatto: 'pellegrino.benedizione' },
+  fallimento: { testo: 'Il vecchio non arriverà alla sua meta.', esperienza: 3 },
+});
+
+// ─── La reliquia delle rovine (paga ricca, notte, tombaroli) ────────────────
+Incarichi.registra({
+  id: 'errante.reliquia', fase: 'errante', titolo: 'La reliquia sepolta', rischio: 3,
+  requisiti: () => _giorno(),
+  offerta: {
+    dove: { porta: 'cappella', luogo: 'borgo', oltre: 5000 }, chi: 'Un monaco', prob: 0.4, durata: 3,
+    testo: 'Un monaco dal saio consunto ti mostra un disegno: un reliquiario d\'argento grande come una mano. «Era nella cappella delle rovine qui vicino, prima che crollasse. Dicono che di notte ci scavino dei tombaroli. Riportalo prima di loro, e il monastero pagherà bene.»',
+    accetta: 'Accettare',
+    voce: { chi: 'Voce di sagrestia', testo: 'Un monaco paga bene chi recupera un reliquiario dalle rovine, prima dei tombaroli.' },
+  },
+  scadenza: 3 * 24 * 60,
+  inizio: 'rovine',
+  tappe: {
+    rovine: {
+      dove: { sito: ['rovina'], max: 14000 }, ore: 'notte', proposito: 'Cercare il reliquiario fra le rovine, di notte.',
+      titolo: 'Le rovine', testo: 'Muri senza tetto, la luna fra gli archi. Dalla cripta sale una luce di lanterna e il rumore di pale.',
+      opzioni: [
+        { text: 'Scendere nella cripta a spada sguainata', combat: { enemy: 'banditi.boscaglia', vittoria: 'cripta', stallo: 'cripta', fuga: 'rovine2', altrimenti: 'fallito' } },
+        { text: 'Aspettare nascosto che se ne vadano (3 ore)', minuti: 180,
+          caso: [{ p: 0.5, vai: 'cripta', reply: 'All\'alba se ne vanno a mani vuote, imprecando. Tocca a te.' },
+                 { p: 0.5, vai: 'perso', reply: 'All\'alba se ne vanno cantando, con un sacco pesante.' }] },
+        NON_ORA,
+      ],
+    },
+    rovine2: {
+      dove: { sito: ['rovina'], max: 14000 }, ore: 'notte', proposito: 'Tornare alle rovine, di notte.',
+      titolo: 'Di nuovo le rovine', testo: 'La lanterna è ancora laggiù. Ti hanno visto, la volta scorsa: ora tengono una vedetta.',
+      opzioni: [
+        { text: 'Attaccare di sorpresa la vedetta, poi gli altri', combat: { enemy: 'banditi.predone', vittoria: 'cripta', stallo: 'perso', fuga: 'perso', altrimenti: 'fallito' } },
+        { text: 'Lasciar perdere', vai: 'fallito', reply: 'Il reliquiario resterà a loro.' },
+      ],
+    },
+    cripta: {
+      dove: { qui: true }, proposito: 'Riportare il reliquiario al monaco.',
+      titolo: 'La cripta', testo: 'Fra le ossa e la terra smossa, un luccichio. Il reliquiario, annerito, pesante come una pietra.',
+      opzioni: [{ text: 'Prenderlo', vai: 'scelta' }],
+    },
+    perso: {
+      dove: { qui: true }, proposito: 'Il reliquiario.',
+      titolo: 'Troppo tardi', testo: 'La cripta è vuota. Solo impronte di stivali, verso la strada.',
+      opzioni: [
+        { text: 'Seguire le impronte', combat: { enemy: 'banditi.predone', vittoria: 'scelta', stallo: 'fallito', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Tornare dal monaco a mani vuote', vai: 'fallito' },
+      ],
+    },
+    scelta: {
+      dove: { porta: 'cappella' }, proposito: 'Portare il reliquiario al monaco.',
+      titolo: 'Il monaco', testo: 'Il monaco allunga le mani tremanti. Dietro di lui, nella penombra, un mercante ti fa un cenno: ha visto cosa porti.',
+      opzioni: [
+        { text: 'Consegnarlo al monaco', minuti: 15, vai: 'riuscito', reply: 'Il monaco lo bacia, piangendo, e ti conta le monete del monastero.' },
+        { text: 'Venderlo al mercante, che paga il doppio', minuti: 30, vai: 'riuscito', ricompensa: { oro: 24, onore: -2, esperienza: 10, fatto: 'reliquia.venduta' },
+          reply: 'Il mercante paga in oro buono. Il monaco ti guarda uscire e non dice niente.' },
+        { text: 'Consegnarlo e dire al monaco che sai del debito della casata col monastero', serveFatto: 'lettera.letta', minuti: 30,
+          vai: 'riuscito', ricompensa: { oro: 12, onore: 1, esperienza: 16 }, reply: 'Il monaco impallidisce, poi ti prende per il braccio. «Allora sai perché ci serve. Grazie.»' },
+        NON_ORA,
+      ],
+    },
+  },
+  ricompensa: { oro: 12, esperienza: 14 },
+  fallimento: { testo: 'Il reliquiario è perduto.', esperienza: 4 },
+});
+
+// ─── La sfida (duello per l'onore della casata) ──────────────────────────────
+Incarichi.registra({
+  id: 'errante.sfida', fase: 'errante', titolo: 'Il guanto della sfida', rischio: 5, committente: 'casata',
+  offerta: {
+    dove: { porta: 'taverna', luogo: 'borgo', oltre: 4000 }, chi: 'Un cavaliere', prob: 0.35, durata: 3,
+    testo: 'Un cavaliere con i colori della {rivale} getta un guanto sul tuo tavolo. «Dicono che la {casata} paghi i vagabondi per farsi difendere. Domani all\'alba, sul prato fuori porta. Se hai sangue, vieni.» La sala tace e guarda te.',
+    accetta: 'Raccogliere il guanto', rifiuta: 'Lasciarlo dov\'è',
+    voce: { chi: 'Voce di taverna', testo: 'In una taverna lontana un cavaliere va cercando qualcuno da sfidare.' },
+  },
+  scadenza: 30 * 60,
+  inizio: 'prato',
+  rinuncia: { onore: -1, rep: { committente: -1 }, testo: 'Non ti presenti. La voce gira in fretta.' },
+  tappe: {
+    prato: {
+      dove: { fuori: true, oltre: 300 }, ore: 'giorno', proposito: 'Presentarti al duello, all\'alba, fuori porta.',
+      titolo: 'Il prato', testo: 'Il cavaliere ti aspetta già, l\'elmo sotto il braccio. Qualche curioso dal borgo, un prete, un ragazzo che regge i cavalli.',
+      opzioni: [
+        { text: 'Battersi fino alla resa', combat: { enemy: 'casata.cavaliere', vittoria: 'vinto', stallo: 'pari', altrimenti: 'perso' } },
+        { text: 'Proporre di battersi al primo sangue', caso: [{ p: 0.6, vai: 'primoSangue', reply: 'Il cavaliere sorride, sprezzante, ma accetta.' },
+          { p: 0.4, vai: 'insistito', reply: '«Al primo sangue? Si batte così chi ha paura.»' }] },
+      ],
+    },
+    primoSangue: {
+      dove: { qui: true }, proposito: 'Battersi al primo sangue.',
+      titolo: 'Al primo sangue', testo: 'Vi misurate in cerchio. Basta un graffio, e il più lesto vince.',
+      opzioni: [{ text: 'Battersi', combat: { enemy: 'casata.soldato', vittoria: 'vintoSangue', stallo: 'pari', altrimenti: 'perso' } }],
+    },
+    insistito: {
+      dove: { qui: true }, proposito: 'Il duello.',
+      titolo: 'Fino alla resa', testo: 'Non c\'è altro modo. Il cavaliere abbassa la visiera.',
+      opzioni: [
+        { text: 'Battersi fino alla resa', combat: { enemy: 'casata.cavaliere', vittoria: 'vinto', stallo: 'pari', altrimenti: 'perso' } },
+        { text: 'Ritirarti davanti a tutti', vai: 'fallito', effects: [{ type: 'onore', delta: -1 }], reply: 'Le risate ti seguono fino al borgo.' },
+      ],
+    },
+    vinto: {
+      dove: { qui: true }, proposito: 'Il duello.',
+      titolo: 'In ginocchio', testo: 'Il cavaliere della {rivale} è in ginocchio, la tua lama alla gola.',
+      opzioni: [
+        { text: 'Risparmiarlo e restituirgli la spada', vai: 'riuscito', ricompensa: { oro: 8, onore: 2, esperienza: 20, rep: { committente: 2, rivale: -1 } },
+          reply: 'Si rialza in silenzio e ti fa un inchino rigido. La {casata} saprà.' },
+        { text: 'Pretendere il suo cavallo e la borsa, come d\'uso', vai: 'riuscito', ricompensa: { oro: 22, onore: 1, esperienza: 18, rep: { committente: 2, rivale: -2 } },
+          reply: 'È d\'uso. Ma la {rivale} non lo dimenticherà.' },
+      ],
+    },
+    vintoSangue: {
+      dove: { qui: true }, proposito: 'Il duello.',
+      titolo: 'Il primo sangue', testo: 'Un filo rosso sul suo braccio. Il prete alza la mano: è finita.',
+      opzioni: [{ text: 'Salutarlo e andartene', vai: 'riuscito', ricompensa: { oro: 6, onore: 1, esperienza: 14, rep: { committente: 1 } } }],
+    },
+    pari: {
+      dove: { qui: true }, proposito: 'Il duello.',
+      titolo: 'Senza vincitore', testo: 'Ansimate tutti e due, appoggiati alle spade. Nessuno cede, nessuno vince.',
+      opzioni: [{ text: 'Proporre di finirla qui, da pari', vai: 'riuscito', ricompensa: { onore: 1, esperienza: 12, rep: { committente: 1 } },
+        reply: 'Il cavaliere annuisce a fatica. Il borgo parlerà di voi tutti e due.' }],
+    },
+    perso: {
+      dove: { qui: true }, proposito: 'Il duello.',
+      titolo: 'A terra', testo: 'Sei a terra, e la sua lama ti tocca il collo.',
+      opzioni: [{ text: 'Cedere', vai: 'fallito', reply: '«La {casata} si scelga difensori migliori.» Se ne va con la tua dignità.' }],
+    },
+  },
+  ricompensa: { oro: 8, onore: 1, esperienza: 18, rep: { committente: 2, rivale: -1 } },
+  fallimento: { testo: 'Hai perso la sfida, davanti a tutti.', esperienza: 6, rep: { committente: -1 } },
+});
+
+// ─── I lupi del villaggio (paga magra, onore; offerta nei villaggi) ─────────
+Incarichi.registra({
+  id: 'errante.lupi', fase: 'errante', titolo: 'Il branco del bosco nero', rischio: 2, perLuogo: true,
+  requisiti: () => _giorno(),
+  offerta: {
+    dove: { porta: 'cappella', luogo: 'villaggio' }, chi: 'Il prete del villaggio', prob: 0.4, durata: 5,
+    testo: 'Il prete della pieve ha le mani nodose di un contadino. «Un branco di lupi scende di notte dal bosco e ci porta via le bestie. Siamo poveri, cavaliere: possiamo darti poco. Ma ce n\'è bisogno.»',
+    accetta: 'Accettare', rifiuta: 'Non ora',
+    voce: { chi: 'Voce di campagna', testo: 'Un villaggio perde le bestie per un branco di lupi; chiedono aiuto a chi passa.' },
+  },
+  scadenza: 4 * 24 * 60,
+  inizio: ['tracce', 'notte'],
+  tappe: {
+    tracce: {
+      dove: { fuori: true, oltre: 800 }, ore: 'giorno', proposito: 'Trovare la tana del branco, di giorno.',
+      titolo: 'Le tracce', testo: 'Impronte larghe nel fango di un ruscello, ossa rosicchiate. Il branco passa di qui.',
+      opzioni: [
+        { text: 'Seguirle fino alla tana (2 ore)', minuti: 120, vai: 'chiusa', fatto: 'lupi.tana', reply: 'Una grotta bassa sotto le radici di un faggio. Ora sai dove aspettarli.' },
+        NON_ORA,
+      ],
+    },
+    notte: {
+      dove: { fuori: true, oltre: 800 }, ore: 'notte', attende: ['tracce'], proposito: 'Affrontare il branco, di notte, alla tana.',
+      titolo: 'Alla tana', testo: 'Occhi nel buio, uno, tre, cinque. Il branco esce dalla tana e si allarga a ventaglio.',
+      opzioni: [
+        { text: 'Affrontare il branco', combat: { enemy: 'bestie.branco', vittoria: 'ritorno', stallo: 'notte', fuga: 'notte', resa: 'notte', altrimenti: 'fallito' } },
+        { text: 'Accendere un fuoco davanti alla tana e tenerli dentro fino all\'alba', minuti: 300, effects: [{ type: 'forza', delta: -15 }],
+          caso: [{ p: 0.6, vai: 'ritorno', reply: 'All\'alba il branco fugge verso le montagne, e non torna.' },
+                 { p: 0.4, vai: 'notte', reply: 'Il fuoco si spegne prima dell\'alba. I lupi escono da un\'altra parte.' }] },
+        NON_ORA,
+      ],
+    },
+    ritorno: {
+      dove: { porta: 'cappella' }, proposito: 'Tornare dal prete del villaggio.',
+      titolo: 'Il prete', testo: 'Il prete ti ascolta e suona la campana. La gente esce dalle case.',
+      opzioni: [
+        { text: 'Accettare quel poco che offrono', minuti: 30, vai: 'riuscito', reply: 'Una manciata di monete, pane, e tutti che ti toccano il mantello.' },
+        { text: 'Non volere niente', minuti: 30, vai: 'riuscito', ricompensa: { onore: 2, esperienza: 10, oggetto: 'Pane e formaggio', fatto: 'villaggio.lupi.grato' },
+          reply: 'Il prete ti benedice davanti a tutti.' },
+        NON_ORA,
+      ],
+    },
+  },
+  ricompensa: { oro: 4, onore: 1, esperienza: 10, oggetto: 'Carne secca e mele' },
+  fallimento: { testo: 'Il branco tornerà a scendere dal bosco.', esperienza: 3 },
+});
+
+// ─── Il dispaccio per il valico (stima o tradimento) ────────────────────────
+Incarichi.registra({
+  id: 'errante.dispaccio', fase: 'errante', titolo: 'Il dispaccio sigillato', rischio: 3, committente: 'casata',
+  requisiti: () => _giorno(),
+  offerta: {
+    dove: { porta: 'palazzo', luogo: 'ovunque' }, chi: 'Il castellano', prob: 0.4, durata: 3,
+    testo: 'Il castellano della {casata} ti consegna un rotolo col sigillo rosso. «Alla torre di guardia del valico. Lo aspettano. La {rivale} ha occhi su quella strada: non fermarti, e non darlo a nessuno.»',
+    accetta: 'Prendere il dispaccio',
+    voce: { chi: 'Voce di guarnigione', testo: 'Un castellano cerca un cavaliere fidato per un messaggio al valico.' },
+  },
+  scadenza: 2 * 24 * 60,
+  inizio: 'strada',
+  tappe: {
+    strada: {
+      dove: { fuori: true, oltre: 2500 }, proposito: 'Portare il dispaccio alla torre del valico.',
+      titolo: 'Un uomo sulla strada', testo: 'Un uomo ben vestito ti aspetta seduto su un sasso, il cavallo che bruca. «Porti qualcosa della {casata}, vero? La {rivale} lo pagherebbe bene. Molto bene.» Mostra una borsa gonfia.',
+      opzioni: [
+        { text: 'Rifiutare e proseguire', caso: [{ p: 0.6, vai: 'torre', reply: 'Alza le spalle e ti lascia passare. Per ora.' },
+          { p: 0.4, vai: 'agguato', reply: 'Fischia. Dagli alberi escono due uomini armati.' }] },
+        { text: 'Vendere il dispaccio alla {rivale}', vai: 'venduto' },
+        { text: 'Fingere di trattare e colpirlo', combat: { enemy: 'casata.soldato', vittoria: 'torre', stallo: 'torre', fuga: 'torre', altrimenti: 'fallito' } },
+      ],
+    },
+    agguato: {
+      dove: { qui: true }, proposito: 'Portare il dispaccio alla torre del valico.',
+      titolo: 'Agguato', testo: 'Ti circondano. Il dispaccio pesa nella camicia.',
+      opzioni: [{ text: 'Aprirti la strada', combat: { enemy: 'casata.soldato', vittoria: 'torre', stallo: 'torre', fuga: 'torre', altrimenti: 'fallito' } }],
+    },
+    venduto: {
+      dove: { qui: true }, proposito: 'Il dispaccio.',
+      titolo: 'Il prezzo', testo: 'L\'uomo spezza il sigillo, legge, sorride. Ti lancia la borsa. «La {rivale} si ricorderà di te.»',
+      opzioni: [{ text: 'Prendere la borsa', vai: 'riuscito', ricompensa: { oro: 20, onore: -2, esperienza: 6, rep: { committente: -3, rivale: 2 }, fatto: 'dispaccio.venduto' },
+        reply: 'Pesa, la borsa. Anche qualcos\'altro, dentro di te.' }],
+    },
+    torre: {
+      dove: { sito: ['sentinella', 'ospizio'], entro: 10000, max: 14000 }, proposito: 'Consegnare il dispaccio alla torre del valico.',
+      titolo: 'La torre', testo: 'Il capoposto rompe il sigillo davanti a te e si fa scuro in volto. «Lo temevamo. Torna dal castellano e digli che terremo il passo.»',
+      opzioni: [{ text: 'Ripartire con la risposta', minuti: 30, vai: 'ritorno' }, NON_ORA],
+    },
+    ritorno: {
+      dove: { porta: 'palazzo' }, proposito: 'Riferire al castellano della {casata}.',
+      titolo: 'Il castellano', testo: 'Il castellano ascolta la risposta e batte il pugno sul tavolo, soddisfatto.',
+      opzioni: [{ text: 'Ricevere la paga', minuti: 15, vai: 'riuscito' }, NON_ORA],
+    },
+  },
+  ricompensa: { oro: 10, esperienza: 12, rep: { committente: 2, rivale: -1 } },
+  fallimento: { testo: 'Il dispaccio non è arrivato. La {casata} lo saprà.', esperienza: 3, rep: { committente: -2 } },
+});

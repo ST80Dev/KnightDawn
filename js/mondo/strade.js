@@ -1047,7 +1047,10 @@ function fondiConvergenti(carta) {
         visti.add(o);
         const capoB = capi.find((B) => B.id === o && Math.hypot(B.x - A.x, B.z - A.z) <= F.estremo);
         if (capoB) { if (A.id < o) coppie.push([A, capoB]); }     // meta comune: una volta per coppia
-        else coppie.push([A, null, o]);                            // A finisce sul fianco di o
+        // A finisce sul fianco di o. Non se A arriva a una porta: lì è o che si è innestato su A (innestaAllaPorta) e
+        // A porta il tronco fino alla porta; tagliandolo, alla porta non arrivava più nessuna strada [segnalato
+        // dall'utente, seme 176190, rocca 1: tre strade, le due da ovest tagliate l'una sull'altra a 64 m dalla porta].
+        else if (!portaIn(carta, A.x, A.z)) coppie.push([A, null, o]);
       }
     }
   }
