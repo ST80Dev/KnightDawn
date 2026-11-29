@@ -463,14 +463,14 @@ export const CASE_CAMPAGNA = {
   // Case lungo le strade fra un luogo e l'altro (richiesta dell'utente: «il mondo fra i luoghi è meno vuoto»; poi:
   // «qualcosa di umano in vista quasi sempre, qualcosa da raggiungere ogni 1–2 minuti di corsetta»): sulle strade fini,
   // un punto ogni `ogni` m; lì un gruppetto con probabilità `p` per classe, ×`vicino.per` entro `vicino.villaggio` m da un
-  // villaggio o `vicino.luogo` m oltre la campagna di un luogo (le case stanno dove c'è gente), fuori dalla campagna dei
-  // luoghi (che ha le sue case). La prima casa a `lato`–`lato + latoVaria` m dal bordo della carreggiata, con la facciata
+  // villaggio o `vicino.luogo` m oltre la campagna di un luogo (le case stanno dove c'è gente), anche dentro la campagna
+  // dei luoghi ma fuori dagli orti (`orti` m oltre il loro limite). La prima casa a `lato`–`lato + latoVaria` m dal bordo della carreggiata, con la facciata
   // verso di lei: la strada è il suo accesso; una seconda accanto con probabilità `gruppo[0]`, una terza con `gruppo[1]`.
   // Un gruppetto sta a `distanza` m dagli altri della strada; uno su due (`orto`) ha l'orto con lo steccato dietro. Non
   // sopra `quota` m, non in neve, ghiaccio, roccia, palude; nella sabbia (steppa) ×`sabbia`.
   lungoStrade: { ogni: 100, p: { maestra: 0.4, carrareccia: 0.34, mulattiera: 0.03, sentiero: 0 }, sabbia: 0.5,
     vicino: { villaggio: 1800, luogo: 2500, per: 2 }, lato: 13, latoVaria: 35, distanza: 220, gruppo: [0.45, 0.4],
-    orto: 0.5, quota: 1500, siti: 110 },
+    orto: 0.5, quota: 1500, siti: 110, orti: 120 },
 };
 const _caseCache = new WeakMap();
 /** Siti delle case della Carta: [{ x, z, verso (rad), gruppo, luogo }]. */
@@ -543,7 +543,9 @@ function caseLungoStrade(carta, out, buono) {
   const sm = derivaSeme(carta.seme, 480), C = carta.cella, st = { d: Infinity, lato: 0, semi: 0, h: 0, classe: '' };
   // Abitati: villaggi (siti) e luoghi; la campagna dei luoghi (raggio pieno) ha già le sue case.
   const abitati = [...(carta.siti || []).filter((s) => s.tipo === 'villaggio').map((s) => ({ x: s.x, z: s.z, fuori: 0, vicino: K.vicino.villaggio })),
-    ...(carta.luoghi || []).map((l) => { const f = raggiCampagna(l)?.[1] ?? 0; return { x: l.x, z: l.z, fuori: f, vicino: f + K.vicino.luogo }; })];
+    // Dentro la campagna del luogo sì, fuori dagli orti (prima la si escludeva tutta: fino a 2 km dal borgo nessuna casa
+    // sulla strada, segnalato dall'utente); «vicino» si conta dal limite della campagna.
+    ...(carta.luoghi || []).map((l) => { const R = raggiCampagna(l); return { x: l.x, z: l.z, fuori: R ? R[0] * 0.2 + K.orti : 0, vicino: (R?.[1] ?? 0) + K.vicino.luogo }; })];
   const pMax = Math.max(...Object.values(K.p)) * K.vicino.per;
   const altriSiti = (carta.siti || []).filter((s) => s.tipo !== 'villaggio');
   const G = 3000, griglia = new Map();

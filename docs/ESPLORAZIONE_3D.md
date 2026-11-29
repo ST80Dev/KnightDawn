@@ -4090,6 +4090,14 @@ capanne le limita già. `VERSIONE_GENERATORE` `+capanne-sentieri-1`.
 | blocco più pieno (seme 259699) | — | 31 case, 14 chiamate, 25.000 triangoli |
 | blocchi con case: mediana / 90° percentile | — | 5 / 12 case |
 
+**Correzione (29/11/2026, segnalata dall'utente: «nelle case manca la porta d'ingresso»; «2 km fuori dal borgo poche
+case»).** (1) Porte, finestre e comignoli delle case di campagna stavano in una zona di dettaglio sola, il cui LOD era nel
+baricentro di tutte le case del blocco: oltre 160 m da lì si spegnevano anche quelli della casa accanto al cavaliere.
+Ora sono sempre accesi (`creaKit({ lontano: Infinity })`): stesse 14 chiamate, nessun triangolo in più nel conto del
+blocco. (2) Le case lungo le strade erano escluse da tutta la campagna dei luoghi (fino a 2 km dal borgo); ora solo
+dagli orti (`lungoStrade.orti`): seme 259699, case fra 0,3 e 2,5 km da una rocca 17,8 → 22,4 per rocca, in tutto
+4.600 → 4.746.
+
 La stima di partenza (~1.200 case) non bastava: con 1.650 km di maestre e carrarecce, una casa in vista ogni 500 m ne
 chiede da sola ~3.300 gruppetti; ci si arriva con ~4.600 case. Il calcolo nella pagina (~0,4 s una volta, al primo
 blocco) è da spostare nel Worker se su Pages si sente.
