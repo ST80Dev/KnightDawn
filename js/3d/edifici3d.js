@@ -390,7 +390,7 @@ export function completaPezzi(gen) {
  * @param {object} [o.luogo]  per il tono di fondo della pietra (tonoDelLuogo)
  * @param {number} [o.seme]
  */
-export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1, nome = 'edifici', contesto = 'borgo', zone: quanteZone = 2, clima = 'temperato' }) {
+export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1, nome = 'edifici', contesto = 'borgo', zone: quanteZone = 2, clima = 'temperato', lontano = DETTAGLIO.lontano }) {
   let s0 = (seme >>> 0) || 1;
   const rnd = () => ((s0 = (s0 * 1103515245 + 12345) >>> 0) / 4294967296);
   const tono = (c) => (luogo ? tonoDelLuogo(luogo, c) : new THREE.Color(c));
@@ -1540,7 +1540,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
         istanze += L.length;
       }
       lod.addLevel(g, 0);
-      lod.addLevel(new THREE.Object3D(), DETTAGLIO.lontano);
+      if (Number.isFinite(lontano)) lod.addLevel(new THREE.Object3D(), lontano);   // `lontano` Infinity: sempre accesi
       object.add(lod);
       yield;
     }
@@ -1628,9 +1628,12 @@ export function siToccano(A, B, margine = 0) {
 /**
  * Case di campagna (siti da js/mondo/vegetazione.js, caseCampagna / posizionaVegetazione().case, coordinate del mondo)
  * nel blocco centrato in (cx, cz). Interfaccia come rocca e borgo per le collisioni e la camera.
+ * Dettagli (porte, finestre, comignoli) in una zona sola e sempre accesi: le case sono sparse su tutto il blocco, e il
+ * LOD della zona sta nel baricentro di tutte; oltre 160 m da lì si spegnevano anche le porte della casa accanto al
+ * cavaliere (segnalato dall'utente: «manca completamente la porta d'ingresso»).
  */
 export function creaCaseCampagna(suolo, siti, cx, cz, seme = 7, clima = 'temperato') {
-  const kit = creaKit({ X: (u) => u, Z: (u, v) => v, terreno: (u, v) => suolo.getHeight(u, v), seme, nome: 'campagna', contesto: 'campagna', zone: 1, clima });
+  const kit = creaKit({ X: (u) => u, Z: (u, v) => v, terreno: (u, v) => suolo.getHeight(u, v), seme, nome: 'campagna', contesto: 'campagna', zone: 1, lontano: Infinity, clima });
   for (const k of siti) {
     const fu = Math.cos(k.verso), fv = Math.sin(k.verso);
     kit.casa({ u: k.x - cx, v: k.z - cz, fu, fv, tipo: kit.rnd() < 0.75 ? 'rurale' : 'bassa' });
