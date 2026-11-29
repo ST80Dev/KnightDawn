@@ -392,7 +392,7 @@ function riposa() {
 // sta legato lì vicino. Dormire al fuoco ristora di più (Knight.notteAllAperto) e porta meno incontri nel sonno
 // (Combat.INCONTRI.sonno); senza fuoco, nei biomi freddi, il gelo toglie Salute. Dal fuoco si prende un tizzone, che
 // vale una torcia fino a Prima. A Prima il fuoco si spegne: resta la cenere. Un fuoco alla volta.
-const FUOCO = { davanti: 1.7, vicino: 8, cavallo: 4.5, freddi: new Set([4, 7, 8, 10, 11]) };   // biomi freddi: montagna, neve, ghiaccio, roccia, pianura settentrionale
+const FUOCO = { davanti: 1.7, vicino: 8, cavallo: 4.5, mucchioVisto: 150, freddi: new Set([4, 7, 8, 10, 11]) };   // biomi freddi: montagna, neve, ghiaccio, roccia, pianura settentrionale
 let fuocoCampo = null;                     // { f (creaFuocoCampo), wx, wz (m del mondo), lx, lz (della Scena), finoA }
 const _origine = () => (scenaAttuale?.tipo === 'mondo' ? scenaAttuale : { cx: 0, cz: 0 });
 /** Si può accendere un fuoco qui? { ok, perche } (perche: la riga da dire quando no, o ''). */
@@ -401,7 +401,12 @@ function puoAccendere() {
   if (!Knight.haAcciarino()) return { ok: false, perche: '' };
   const k = knight.stato, o = _origine();
   if (scenaAttuale?.tipo === 'mondo' && vicinoAiLuoghi(o.cx + k.x, o.cz + k.z)) return { ok: false, perche: '' };
-  if (!legnaEntro(legnaBlocco, k.x, k.z).basta) return { ok: false, perche: 'Qui attorno non c\'è legna per un fuoco.' };
+  if (!legnaEntro(legnaBlocco, k.x, k.z).basta) {
+    // Un mucchietto di legna poco più in là (vegetazione.js, MUCCHI): lo si dice, così si sa dove andare.
+    const vicino = legnaEntro(legnaBlocco, k.x, k.z, FUOCO.mucchioVisto).mucchi > 0;
+    return { ok: false, perche: vicino ? 'Qui non c\'è legna, ma poco lontano hai visto un mucchio di rami secchi: avvicinati.'
+      : 'Qui attorno non c\'è legna per un fuoco.' };
+  }
   return { ok: true, perche: '' };
 }
 function accendiFuoco() {

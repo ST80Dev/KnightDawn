@@ -3816,6 +3816,32 @@ pastori in sospeso.
   Prima seguente; sulla neve a (66168, 5413) niente fuoco (manca la legna) e Salute −5. Nessun errore. Logica in Node
   (tizzone, notte al fuoco +10/+5, gelo −5 mai sotto 1; griglia della legna uguale al conteggio diretto).
 
+### (c) Mucchietti di legna sparsa — fatta, da provare
+Deciso con l'utente (28/11): niente fascina nello zaino; dove fa freddo o è arido e la legna manca, **mucchietti** di
+rami secchi e ciocchi a terra, che valgono come alberi per il fuoco del campo. Obiettivo: legna entro ~150 m dalle strade.
+- Generatore (`js/mondo/vegetazione.js`): tipo nuovo `mucchio` in `TIPI` (in fondo, gli altri semi non cambiano), griglia
+  del mondo a passo 100 m, densità `D.mucchio` in `densitaVertice` con `MUCCHI` (probabilità 0,55 per cella dove serve;
+  «serve» = freddo — neve, roccia, montagna, sopra o vicino al limite degli alberi — o sabbia, e la legna del posto
+  sotto la soglia di `LEGNA`). Lontano dalle carreggiate come gli altri vegetali. Nessun cambio alle Carte
+  (`VERSIONE_GENERATORE` resta): la vegetazione si piazza nei blocchi.
+- `contaLegna` conta anche i mucchietti; per `legnaEntro` un mucchietto entro 50 m basta da solo. Se manca la legna ma
+  un mucchietto è entro 150 m, R dice «poco lontano hai visto un mucchio di rami secchi: avvicinati».
+- In scena (`js/3d/vegetazione3d.js`, `M.mucchio`): due strati di ciocchi incrociati e tre rami appoggiati, due varianti,
+  visibili fino a 200 m; ombra finta piccola; nessuna collisione (ci si passa sopra).
+- **Misura** [Certo, Node, 4 semi, 6 blocchi per bioma, stessa pipeline della misura qui sotto; % dei punti di strada
+  con legna entro 50 m e con un punto con legna entro 150 m]:
+
+| bioma · strade | entro 50 m prima → dopo | entro 150 m prima → dopo |
+|---|---|---|
+| neve · strade / sentieri | 0 → 34 % / 0 → 36 % | **0 → 100 %** / **0 → 100 %** |
+| roccia · strade / sentieri | 64 → 72 % / 35 → 55 % | 76 → 100 % / 42 → 100 % |
+| montagna · sentieri | 45 → 60 % | 55 → 100 % |
+| pianura settentrionale | 65 → 74 % | 74 → 100 % |
+| collina | 70 → 76 % | 85 → 100 % |
+| pianura, foresta, sabbia, pianura meridionale | invariati | 100 % |
+
+  42–62 mucchietti per blocco di 2×2 km (nei blocchi misurati, centrati su strade di ogni bioma).
+
 ### Legna lungo le strade, per bioma (misura per la PR (c))
 [Certo, Node, 4 semi (570549, 48213, 1234, 99001), 8 blocchi di 2×2 km per bioma centrati su strade, pipeline del
 Worker e `posizionaVegetazione` vera]: per ogni punto delle strade (ogni 40 m) alberi (anche secchi) e arbusti
