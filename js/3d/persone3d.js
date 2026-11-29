@@ -70,9 +70,9 @@ const T_VIMINI = [0, 0, 0, 3];
 const T_FELTRO = [0, 0, 0, 4];
 const COL_VIMINI = '#8a6a3c';
 const COL_FELTRO = '#4a3a2c';
-// Insiemi di pezzi che si chiudono in un punto per chi non li porta (aSet): 1 elmo e lancia (guardia, iDota),
+// Insiemi di pezzi che si chiudono in un punto per chi non li porta (aSet): 1 elmo e lancia (guardia, iRuolo.z),
 // 2 zappa in spalla (contadino), 3 bordone e cappello a tesa larga (pellegrino), 4 gerla sulla schiena (venditore).
-// Gli insiemi 2–4 li sceglie iAttrezzo (uno solo per persona). Usati dai viandanti delle strade (js/3d/carri3d.js).
+// Gli insiemi 2–4 li sceglie iRuolo.w (uno solo per persona). Usati dai viandanti delle strade (js/3d/carri3d.js).
 export const ATTREZZI = { zappa: 2, pellegrino: 3, gerla: 4 };
 const COL_ACCIAIO = '#8e949b';
 const COL_LEGNO = '#6b5236';
@@ -295,10 +295,11 @@ function innesta(shader) {
       attribute vec3 iPelle;
       attribute vec3 iCapelli;
       attribute vec4 iMoto;      // fase del passo, ampiezza, lunghezza e volume della capigliatura
-      attribute float iDota;     // 1 = porta elmo e lancia (guardia), 0 = l'equipaggiamento si chiude a zero
       attribute float aSet;      // insieme del pezzo: 0 corpo · 1 guardia · 2–4 attrezzi da viandante (ATTREZZI)
-      attribute float iAttrezzo; // l'attrezzo da viandante che la persona porta (0 nessuno)
-      attribute vec2 iPosa;      // seduto (0 in piedi, 1 su una panca, ~0,65 in sella), gambe divaricate (rad)
+      // Un solo attributo per posa ed equipaggiamento: gli attributi per vertice sono al più 16 (WebGL) e la persona
+      // ne usa già 15. x: seduto (0 in piedi, 1 su una panca, ~0,65 in sella) · y: gambe divaricate (rad) ·
+      // z: 1 = elmo e lancia (guardia) · w: attrezzo da viandante (ATTREZZI, 0 nessuno)
+      attribute vec4 iRuolo;
       const float KD_TESTA_Y = ${H.testa.toFixed(3)};
       void kdRuota(inout vec3 p, float y0, float a) {
         float c = cos(a), s = sin(a);
@@ -318,12 +319,12 @@ function innesta(shader) {
       float kdA1 = aSnodo.x * kdS * iMoto.y * 0.40;                             // anca o spalla
       float kdA2 = aSnodo.z * iMoto.y * 0.58 * max(0.0, aSnodo.x * kdS);        // ginocchio: piega all'indietro
       // Seduti (conducenti, cavalieri dei veicoli: js/3d/carri3d.js): cosce in avanti, stinchi di nuovo giù, braccia
-      // avanti alle redini; in sella le gambe si aprono attorno al cavallo. In piedi iPosa è zero: niente cambia.
+      // avanti alle redini; in sella le gambe si aprono attorno al cavallo. In piedi iRuolo.xy è zero: niente cambia.
       float kdGamba = step(0.8, abs(aSnodo.x));                                 // gambe 1,0 · braccia 0,62
       float kdBraccio = step(0.3, abs(aSnodo.x)) * (1.0 - kdGamba);
-      kdA1 += iPosa.x * (-1.35 * kdGamba - 0.8 * kdBraccio);
-      kdA2 += iPosa.x * 1.45 * aSnodo.z;
-      float kdApri = sign(aSnodo.x) * iPosa.y * kdGamba;
+      kdA1 += iRuolo.x * (-1.35 * kdGamba - 0.8 * kdBraccio);
+      kdA2 += iRuolo.x * 1.45 * aSnodo.z;
+      float kdApri = sign(aSnodo.x) * iRuolo.y * kdGamba;
       float kdCa = cos(kdApri), kdSa = sin(kdApri);
       kdRuota(objectNormal, 0.0, kdA2);
       kdRuota(objectNormal, 0.0, kdA1);
@@ -356,7 +357,7 @@ function innesta(shader) {
         transformed = vec3(0.0, KD_TESTA_Y, 0.0) + d;
       }
       // Elmo e lancia: chi non è una guardia li chiude in un punto (triangoli degeneri, zero pixel); così gli attrezzi.
-      float kdVedi = aSet < 1.5 ? iDota : (abs(aSet - iAttrezzo) < 0.5 ? 1.0 : 0.0);
+      float kdVedi = aSet < 1.5 ? iRuolo.z : (abs(aSet - iRuolo.w) < 0.5 ? 1.0 : 0.0);
       if (aSet > 0.5) transformed = mix(vec3(0.0, 1.0, 0.0), transformed, kdVedi);
       transformed.y += abs(kdS) * 0.035 * iMoto.y;`);                           // il corpo sale e scende col passo
 }
@@ -468,16 +469,12 @@ export function creaPersone() {
     const pelle = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
     const cap = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
     const moto = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
-    const dota = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
-    const attrezzo = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
-    const posa = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2);
+    const ruolo = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
     geo.setAttribute('iVeste', veste);
     geo.setAttribute('iPelle', pelle);
     geo.setAttribute('iCapelli', cap);
     geo.setAttribute('iMoto', moto);
-    geo.setAttribute('iDota', dota);
-    geo.setAttribute('iAttrezzo', attrezzo);
-    geo.setAttribute('iPosa', posa);
+    geo.setAttribute('iRuolo', ruolo);
 
     const mesh = new THREE.InstancedMesh(geo, materialePersone(), n);
     mesh.name = 'persone';
@@ -500,16 +497,16 @@ export function creaPersone() {
         moto.array[k * 4 + 1] = d.amp;
         moto.array[k * 4 + 2] = d.lung;
         moto.array[k * 4 + 3] = d.vol;
-        dota.array[k] = d.dota;
-        attrezzo.array[k] = d.attrezzo;
-        posa.array[k * 2] = d.posa[0];
-        posa.array[k * 2 + 1] = d.posa[1];
+        ruolo.array[k * 4] = d.posa[0];
+        ruolo.array[k * 4 + 1] = d.posa[1];
+        ruolo.array[k * 4 + 2] = d.dota;
+        ruolo.array[k * 4 + 3] = d.attrezzo;
         k++;
       }
       mesh.count = k;
       mesh.instanceMatrix.needsUpdate = true;
       veste.needsUpdate = true; pelle.needsUpdate = true; cap.needsUpdate = true;
-      moto.needsUpdate = true; dota.needsUpdate = true; posa.needsUpdate = true; attrezzo.needsUpdate = true;
+      moto.needsUpdate = true; ruolo.needsUpdate = true;
     };
 
     const gruppo = new THREE.Group();

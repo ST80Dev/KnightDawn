@@ -3746,7 +3746,7 @@ ruote, tirelle, una per tipo di cassa, persone di `persone3d.js`), geometrie e m
 **500 m** dalla camera o fuori dall'inquadratura. Animali dalle forme di `cavallo3d.js` (`FORME_CAVALLO`) con meno
 suddivisioni, collare o sella e gualdrappa, orecchie da cavallo o da mulo nella stessa geometria (chiuse in un punto per
 chi non le porta, come l'elmo delle guardie). Le persone sedute (postiglione, scorta) sono le persone di sempre con una
-posa (`posa: [seduto, gambe aperte]` in `creaPersona`, attributo d'istanza `iPosa`; 0 per gli abitanti: nulla cambia).
+posa (`posa: [seduto, gambe aperte]` in `creaPersona`, attributo d'istanza `iRuolo`, x e y; 0 per gli abitanti: nulla cambia).
 Triangoli per istanza: animale 762, ruota 134, cassa 252 (carrozza) / 432 (carro) / 256 (carretto), persona 1070,
 tirella 12. Per veicolo: carretto ~2,3 mila, carro 2,8–3,6 mila, carrozza 3,5–5 mila (2–4 cavalli) più la scorta ~1,8 mila.
 
@@ -3787,7 +3787,8 @@ sulle carrarecce 0,3 per blocco.
 - **Chi**: contadino con la zappa in spalla, pellegrino col bordone e il cappello a tesa larga, venditore ambulante con
   la gerla, popolani e contadine, bambini (solo vicino a borghi e villaggi). Ruolo, veste e attrezzo dal seme; gli
   attrezzi stanno nella geometria comune delle persone e si chiudono in un punto per chi non li porta (insiemi `aSet`,
-  attributo d'istanza `iAttrezzo`): **zero chiamate in più**, ~210 triangoli degeneri in più a persona (1070 → 1282),
+  `iRuolo.w`; posa, elmo della guardia e attrezzo in un solo attributo d'istanza perché gli attributi per vertice sono al
+  più 16 e la persona ne usa 15): **zero chiamate in più**, ~210 triangoli degeneri in più a persona (1070 → 1282),
   anche per gli abitanti dei borghi.
 - **Quanti** (dato astratto: una **densità** per km di strada, senza stato; nessun orario): di giorno in aperta campagna
   1,8 per km di maestra e 1,0 di carrareccia; entro 2,5 km da una rocca o un borgo ×4 (città ×5); entro 1 km da un
