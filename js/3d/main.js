@@ -466,6 +466,93 @@ function apriFuoco(accendere) {
   });
 }
 /** Notte all'aperto fino a Prima, accanto al fuoco o all'addiaccio; poi forse un incontro nel sonno. */
+// ─── Capanna dei pastori (evento 'capanna.pastore', logica in js/data/events_poi.js: Capanna) ─────────────────────
+// Entrando, a caso: vuota, il pastore o un animale rifugiato dentro (Capanna.entra), deciso una volta per capanna e
+// per mezza giornata (rientrando non cambia). Dormire dentro vale come al coperto: niente gelo, ristoro buono, niente
+// incontri del sonno all'aperto; di rado un furto o un assalto (Capanna.notteDentro), detti al risveglio dal racconto.
+const _capanne = new Map();                // id del sito → { quando, chi, ospite }
+function chiInCapanna(e) {
+  const id = e.sito?.id ?? `${Math.round(e.porta?.x ?? 0)},${Math.round(e.porta?.z ?? 0)}`;
+  const quando = `${giornoDiGioco()}:${seraONotte() ? 'n' : 'g'}`;
+  let c = _capanne.get(id);
+  if (!c || c.quando !== quando) { c = { quando, chi: Capanna.entra(seraONotte()), ospite: null }; _capanne.set(id, c); }
+  return c;
+}
+function apriCapanna(e, righe = []) {
+  const c = chiInCapanna(e), sera = seraONotte();
+  if (c.chi === 'animale') {
+    c.chi = 'vuota';                                       // affrontato o messo in fuga, la capanna resta libera
+    const b = Enemies.get(Capanna.animale());
+    apriIncontro({ ...b, incontro: `Spingi l'uscio: nel buio della capanna qualcosa si muove e ringhia. ${b.nome}, rifugiato qui dentro.` });
+    return;
+  }
+  const pastore = c.chi === 'pastore';
+  const opzioni = [];
+  if (pastore) {
+    opzioni.push({ testo: `Comprare pane e formaggio (${Capanna.P.prezzoPasto} oro)`,
+      disponibile: Knight.oro >= Capanna.P.prezzoPasto && !Knight.zainoPieno(),
+      etichetta: Knight.zainoPieno() ? 'Zaino pieno' : `Servono ${Capanna.P.prezzoPasto} oro`,
+      scegli: () => {
+        Knight.oro -= Capanna.P.prezzoPasto; Knight.zaino.push('Pane e formaggio'); Calendar.avanzaMinuti(10);
+        const t = `Il pastore ti dà pane e formaggio (−${Capanna.P.prezzoPasto} oro).`;
+        annotaCronaca(t); salvaOra(); apriCapanna(e, [t]);
+      } });
+    if (sera && c.ospite !== false) {
+      opzioni.push({ testo: c.ospite ? 'Dormire qui, ospite del pastore, fino a Prima' : 'Chiedere ospitalità per la notte', scegli: () => {
+        if (c.ospite === null) c.ospite = Math.random() < Capanna.P.ospitalita;
+        if (c.ospite) dormiInCapanna(true);
+        else { annotaCronaca('Il pastore non ti tiene per la notte.'); apriCapanna(e, ['Il pastore scuote la testa: «Qui c\'è posto appena per me e per il cane.»']); }
+      } });
+    }
+  } else if (sera) {
+    opzioni.push({ testo: 'Dormire qui al coperto fino a Prima', scegli: () => dormiInCapanna(false) });
+  } else {
+    opzioni.push({ testo: 'Riposare un poco al riparo', disponibile: Knight.forza.cur < Knight.forza.max, etichetta: 'Sei riposato',
+      scegli: () => {
+        const stato = istantanea();
+        Calendar.avanza(VIAGGIO.PASSI_SOSTA); Knight.riposaPassi(VIAGGIO.PASSI_SOSTA); salvaOra();
+        raccontaAzione({ titolo: 'Una sosta nella capanna', frasi: ['Ti siedi sulla paglia, al riparo dal vento.', 'Il tempo passa lento; il fiato torna.'],
+          prima: stato, dopo: istantanea() }).then(() => cartaCronista.chiudi());
+      } });
+  }
+  opzioni.push(ESCI);
+  cartaCronista.mostra({
+    titolo: e.nome ?? 'Capanna di pastori',
+    testo: pastore ? Capanna.riga() : RIGHE_CRONISTA.capanna + ' Non c\'è nessuno.',
+    nota: `${Calendar.oraCanonica()} · ${Knight.oro} oro · zaino ${Knight.zaino.length}/${Knight.postiZaino()}`,
+    righe, opzioni,
+  });
+}
+/** Notte nella capanna fino a Prima: al coperto (niente gelo), ristoro buono; da ospite anche un pasto. Di rado guai. */
+function dormiInCapanna(ospite) {
+  const prima = Knight.forza.cur, stato = istantanea(), R = Capanna.P.ristoro;
+  if (ospite) Knight.ultimoPasto = Math.max(Knight.ultimoPasto, giornoDiGioco());   // il pastore divide la cena
+  const passi = Calendar.avanzaFinoA(0);
+  Knight.riposaPassi(passi);
+  const p = controllaGiornata();
+  if (p.digiuno) Knight.forza.cur = prima;
+  Knight.forza.cur = Math.min(Knight.forza.max, Knight.forza.cur + R.forza);
+  Knight.salute.cur = Math.min(Knight.salute.max, Knight.salute.cur + R.salute);
+  const finita = Knight.controllaTorcia(adessoPassi());
+  if (finita) p.testi.push(finita);
+  const guaio = Capanna.notteDentro();
+  const frasi = ospite
+    ? ['Il pastore divide con te la zuppa e ti cede un angolo di paglia accanto al fuoco.']
+    : ['Chiudi l\'uscio e ti stendi sulla paglia. Fuori il vento, dentro l\'odore di fumo e di pecora.'];
+  frasi.push(...p.testi);
+  let bestia = null;
+  if (guaio === 'furto') frasi.push(Capanna.ruba(Knight));
+  else if (guaio === 'brigante' || guaio === 'animale') {
+    const b = Enemies.get(guaio === 'brigante' ? 'banditi.affamato' : Capanna.animale());
+    bestia = { ...b, incontro: guaio === 'brigante' ? b.incontro : `Nel cuore della notte un rumore ti sveglia: ${b.nome.toLowerCase()} ha trovato l'uscio socchiuso.` };
+    frasi.push('Nel cuore della notte un rumore ti sveglia di colpo.');
+  } else frasi.push('All\'alba ti svegli riposato: la notte al coperto è passata tranquilla.');
+  messaggio(`Dormi nella capanna fino a Prima (${_ore(passi)})${_guadagno(prima)}`);
+  salvaOra();
+  raccontaAzione({ titolo: ospite ? 'Una notte ospite del pastore' : 'Una notte nella capanna', frasi, prima: stato, dopo: istantanea() })
+    .then(() => { if (bestia) combattiIncontro(bestia, -1); else cartaCronista.chiudi(); });
+}
+
 function dormiAllAperto(fuoco, perche = '') {
   const prima = Knight.forza.cur, stato = istantanea();
   const freddo = scenaAttuale?.tipo === 'mondo' && FUOCO.freddi.has(biomaQui());
@@ -1060,6 +1147,7 @@ async function scegliOpzione(ev, o, luogo) {
 let edificioAperto = null;                 // tipo dell'edificio della carta aperta (per la bottega)
 function apriCronista(e, luogo = null) {
   edificioAperto = e.tipo ?? null;
+  if (e.tipo === 'capanna' && typeof Capanna !== 'undefined') { apriCapanna(e); return; }
   const ev = eventoDellaPorta(e, luogo);
   if (ev) { mostraEvento(ev, luogo); return; }
   const nota = Calendar.inVeglia && e.porta
