@@ -483,7 +483,9 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
   {
     // Tratto dritto attraverso la porta e per qualche metro dopo: Chaikin smussa gli angoli, e con un solo punto subito
     // dentro l'arco la via curvava già nel passaggio (chi la seguiva strisciava contro il fianco della torre-porta).
-    const G0 = loc(0, SPOR + Math.min(lungaPorta, 6)), Gm = loc(0, SPOR - prof / 2), G1 = loc(0, SPOR - prof - 3);
+    // Il selciato finisce sulla soglia esterna (d = SPOR): lì comincia la strada di fuori (strade.js, stradeBlocco). Prima
+    // usciva fino a 6 m oltre la porta e si sovrapponeva alla strada (segnalato dall'utente: chiazze davanti alla porta).
+    const G0 = loc(0, SPOR), Gm = loc(0, SPOR - prof / 2), G1 = loc(0, SPOR - prof - 3);
     const G2 = loc(0, SPOR - prof - 8);
     // Arrivo al piede della rampa della rocca da davanti, nel suo verso (di fianco si urterebbe pianerottolo e parapetti).
     // Prima un punto più lontano dal muro della rocca: la via non taglia sopra la rampa che corre lungo il muro.

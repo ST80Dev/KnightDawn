@@ -337,3 +337,327 @@ Incarichi.registra({
   ricompensa: { oro: 16, esperienza: 18, rep: { committente: 2, rivale: -2 } },
   fallimento: { testo: 'La {casata} non dimenticherà chi non ha mantenuto la parola.', esperienza: 4, rep: { committente: -1 } },
 });
+
+// ═══ Lotto 2: Veglia (docs/MISSIONI.md §3) ═════════════════════════════════════════════════════════════════════════
+const _incSera = () => (typeof Calendar === 'undefined' || Calendar.indiceNelGiorno() >= 4);
+const _incHaPane = ctx => ctx.knight.zaino.includes('Pane e formaggio');
+const _incTogliPane = () => { const i = Knight.zaino.indexOf('Pane e formaggio'); if (i >= 0) Knight.zaino.splice(i, 1); };
+
+// ─── La capra della contadina (bestia smarrita) ──────────────────────────────
+Incarichi.registra({
+  id: 'veglia.capra', fase: 'veglia', titolo: 'La capra scappata', rischio: 2,
+  requisiti: () => _giorno(),
+  offerta: {
+    dove: { porta: 'mercato' }, chi: 'Una contadina',
+    testo: 'Una contadina col fazzoletto in testa ti tira per la manica. «La mia capra, la bianca con la macchia nera: ha rotto la corda stamattina ed è scappata verso i campi. Me la riporti prima di domani sera? Ti do quello che ho.»',
+    accetta: 'Andare a cercarla',
+    voce: { chi: 'Voce di mercato', testo: 'Al mercato una contadina chiede a tutti della sua capra scappata.' },
+  },
+  scadenza: 36 * 60,
+  inizio: 'tracce',
+  tappe: {
+    tracce: {
+      dove: { fuori: true, oltre: 500 }, ore: 'giorno', proposito: 'Ritrovare la capra bianca, nei campi fuori porta.',
+      titolo: 'Le tracce',
+      testo: 'Nel fango del fosso, impronte piccole e fitte. Più avanti, un ciuffo di pelo bianco impigliato nei rovi.',
+      opzioni: [
+        { text: 'Seguire le tracce (1 ora)', minuti: 60,
+          caso: [{ p: 0.55, vai: 'trovata', reply: 'La trovi che bruca tranquilla dietro una siepe.' },
+                 { p: 0.3, vai: 'rupe', reply: 'Le tracce salgono verso le rocce. Un belato, in alto.' },
+                 { p: 0.15, vai: 'lupo', reply: 'Accanto alle impronte della capra, impronte più grandi.' }] },
+        NON_ORA,
+      ],
+    },
+    rupe: {
+      dove: { qui: true }, proposito: 'Ritrovare la capra bianca.',
+      titolo: 'Sulla cengia',
+      testo: 'La capra è su una cengia di roccia, tre volte la tua altezza, e non sa più scendere. Bela, e guarda giù.',
+      opzioni: [
+        { text: 'Arrampicarti fino a lei',
+          caso: [{ p: 0.7, vai: 'trovata', reply: 'Ti sbucci le mani, ma la porti giù in braccio.' },
+                 { p: 0.3, vai: 'tracce', reply: 'Un appiglio cede. Cadi nei rovi, e la capra salta via da sola.' }],
+          effects: [{ type: 'salute', delta: -6 }, { type: 'forza', delta: -8 }] },
+        { text: 'Attirarla giù con un pezzo di pane', prereq: _incHaPane, prereqLabel: '(serve pane nello zaino)',
+          effects: [_incTogliPane], vai: 'trovata', reply: 'La capra scende a salti, golosa, e si lascia prendere.' },
+      ],
+    },
+    lupo: {
+      dove: { qui: true }, proposito: 'Ritrovare la capra bianca.',
+      titolo: 'Non sei il solo a cercarla',
+      testo: 'Al margine del bosco un lupo magro ti fissa. La capra, dietro di lui, è immobile per la paura.',
+      opzioni: [
+        { text: 'Mettere in fuga il lupo', combat: { enemy: 'bestie.lupo', vittoria: 'trovata', stallo: 'trovata', fuga: 'tracce', resa: 'tracce', altrimenti: 'fallito' } },
+        { text: 'Lasciar perdere: la capra è persa', vai: 'fallito', reply: 'Ti allontani piano. Alle tue spalle, un belato che si spegne.' },
+      ],
+    },
+    trovata: {
+      dove: { qui: true }, proposito: 'Riportare la capra alla contadina.',
+      titolo: 'La capra', testo: 'La capra ti segue legata a una cinghia, docile ora che ha mangiato.',
+      opzioni: [
+        { text: 'Riportarla al borgo', vai: 'ritorno' },
+        { text: 'Venderla al primo pastore che passa', effects: [{ type: 'oro', delta: 3 }, { type: 'onore', delta: -1 }], vai: 'fallito',
+          fatto: 'capra.venduta', reply: 'Il pastore paga senza fare domande. La contadina non la rivedrà.' },
+      ],
+    },
+    ritorno: {
+      dove: { porta: 'mercato' }, ore: 'giorno', proposito: 'Riportare la capra alla contadina, al mercato.',
+      titolo: 'La contadina', testo: 'La contadina abbraccia la capra prima di te.',
+      opzioni: [
+        { text: 'Restituirla', minuti: 15, vai: 'riuscito', reply: 'Due monete e una forma di formaggio, avvolta in una foglia.' },
+        { text: 'Restituirla senza volere niente', minuti: 15, vai: 'riuscito', ricompensa: { onore: 1, esperienza: 3, oggetto: 'Pane e formaggio' },
+          reply: 'Insiste almeno col formaggio, e non puoi dirle di no.' },
+        NON_ORA,
+      ],
+    },
+  },
+  ricompensa: { oro: 2, oggetto: 'Pane e formaggio', esperienza: 3 },
+  fallimento: { testo: 'La capra non tornerà a casa.', esperienza: 1 },
+});
+
+// ─── La lettera del cappellano (messaggio, con un guado) ────────────────────
+Incarichi.registra({
+  id: 'veglia.lettera', fase: 'veglia', titolo: 'La lettera del cappellano', rischio: 1,
+  requisiti: () => _giorno(),
+  offerta: {
+    dove: { porta: 'cappella' }, chi: 'Il cappellano',
+    testo: 'Il cappellano ti porge una lettera chiusa con la cera. «Per i fratelli dell\'ospizio sul passo, o, se il passo è troppo lontano, per il prete della pieve qui vicino. Attendi la risposta e riportamela. Non aprirla: è roba di Dio, e di chi la scrive.»',
+    accetta: 'Prendere la lettera',
+    voce: { chi: 'Voce di sagrestia', testo: 'Il cappellano cerca un ragazzo fidato per portare una lettera fuori dal borgo.' },
+  },
+  scadenza: 2 * 24 * 60,
+  inizio: 'guado',
+  tappe: {
+    guado: {
+      dove: { fuori: true, oltre: 900 }, proposito: 'Portare la lettera del cappellano e riportare la risposta.',
+      titolo: 'Il fosso in piena',
+      testo: 'Il ponticello di tavole sul fosso è crollato nella notte. L\'acqua è torbida e corre veloce, alta fino alla vita.',
+      opzioni: [
+        { text: 'Guadare tenendo la lettera sopra la testa', effects: [{ type: 'forza', delta: -10 }],
+          caso: [{ p: 0.75, vai: 'destinatario', reply: 'L\'acqua gelida ti toglie il fiato, ma la lettera resta asciutta.' },
+                 { p: 0.25, vai: 'destinatario', reply: 'Scivoli e finisci sotto. Ti rialzi tossendo: la cera ha retto.' }] },
+        { text: 'Risalire il fosso fino a un passaggio sicuro (2 ore)', minuti: 120, vai: 'destinatario', reply: 'Un tronco di traverso, più a monte. Lungo, ma asciutto.' },
+        NON_ORA,
+      ],
+    },
+    destinatario: {
+      dove: { sito: ['ospizio', 'villaggio'], entro: 6000, max: 8000 }, proposito: 'Consegnare la lettera e attendere la risposta.',
+      titolo: 'La lettera arriva',
+      testo: 'Un uomo di chiesa rompe il sigillo, legge due volte, si fa pensieroso. «Aspetta qui. Scrivo la risposta.»',
+      opzioni: [
+        { text: 'Aspettare la risposta (1 ora)', minuti: 60, vai: 'risposta' },
+        NON_ORA,
+      ],
+    },
+    risposta: {
+      dove: { qui: true }, proposito: 'Riportare la risposta al cappellano.',
+      titolo: 'La risposta', testo: 'Ti consegna un foglio piegato e sigillato in fretta. La cera è ancora tiepida, e cede appena la tocchi.',
+      opzioni: [
+        { text: 'Rimetterla nella camicia e ripartire', vai: 'ritorno' },
+        { text: 'Leggerla, già che il sigillo cede', vai: 'ritorno', fatto: 'lettera.letta',
+          reply: 'Parla di un debito della casata con il monastero, e di un nome che non conosci. Richiudi come puoi.' },
+      ],
+    },
+    ritorno: {
+      dove: { porta: 'cappella' }, proposito: 'Riportare la risposta al cappellano.',
+      titolo: 'Il cappellano', testo: 'Il cappellano prende il foglio e guarda il sigillo a lungo, prima di aprirlo.',
+      opzioni: [
+        { text: 'Consegnare la risposta', minuti: 15, vai: 'riuscito', reply: 'Annuisce. Quattro monete dalla cassetta delle offerte.' },
+        { text: 'Confessare di averla letta', serveFatto: 'lettera.letta', minuti: 30, vai: 'riuscito',
+          ricompensa: { oro: 2, onore: 1, esperienza: 5 }, reply: 'Il cappellano sospira. «Almeno sei onesto. Tieni la bocca chiusa, e due monete.»' },
+        NON_ORA,
+      ],
+    },
+  },
+  ricompensa: { oro: 4, esperienza: 4 },
+  fallimento: { testo: 'La lettera non avrà risposta.', esperienza: 1 },
+});
+
+// ─── La rissa in taverna (guai di sera) ─────────────────────────────────────
+Incarichi.registra({
+  id: 'veglia.rissa', fase: 'veglia', titolo: 'Una sera agitata', rischio: 2,
+  requisiti: () => _incSera(),
+  offerta: {
+    dove: { porta: 'taverna' }, chi: "L'oste",
+    testo: 'L\'oste ti fa cenno dal bancone, preoccupato. «Due carrettieri hanno bevuto troppo e si guardano storto. Se scoppia una rissa mi rompono mezza taverna. Resta qui stasera e tieni d\'occhio la sala: ti pago la serata.»',
+    accetta: 'Restare a sorvegliare',
+  },
+  scadenza: 8 * 60,
+  inizio: 'sala',
+  tappe: {
+    sala: {
+      dove: { porta: 'taverna' }, ore: 'sera', proposito: 'Tenere la pace in taverna, stasera.',
+      titolo: 'La sala', testo: 'Un boccale vola, una panca si rovescia. I due carrettieri sono in piedi, pugni stretti, e la sala fa cerchio.',
+      opzioni: [
+        { text: 'Mettersi in mezzo a mani nude', combat: { enemy: 'popolo.avventori', vittoria: 'calma', stallo: 'calma', fuga: 'fallito', resa: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Parlare forte e calmare gli animi',
+          caso: [{ p: 0.5, vai: 'calma', reply: 'Una battuta al momento giusto, e la sala ride. I pugni si aprono.' },
+                 { p: 0.5, vai: 'scontro', reply: 'Uno dei due ti spinge: «E tu chi sei?»' }] },
+        { text: 'Offrire un giro a tutti (2 oro)', prereq: ctx => ctx.knight.oro >= 2, prereqLabel: '(servono 2 oro)',
+          effects: [{ type: 'oro', delta: -2 }], vai: 'calma', reply: 'Il vino nuovo mette d\'accordo tutti, almeno per stasera.' },
+      ],
+    },
+    scontro: {
+      dove: { qui: true }, proposito: 'Tenere la pace in taverna, stasera.',
+      titolo: 'Pugni', testo: 'Adesso ce l\'hanno con te, tutti e due.',
+      opzioni: [{ text: 'Difenderti', combat: { enemy: 'popolo.avventori', vittoria: 'calma', stallo: 'calma', fuga: 'fallito', resa: 'fallito', altrimenti: 'fallito' } }],
+    },
+    calma: {
+      dove: { qui: true }, proposito: 'Tenere la pace in taverna, stasera.',
+      titolo: 'La quiete', testo: 'I carrettieri dormono sul tavolo, la sala si svuota. L\'oste conta i boccali: non ne manca nessuno.',
+      opzioni: [
+        { text: 'Prendere la paga', minuti: 120, vai: 'riuscito', reply: 'Tre monete e una scodella di zuppa avanzata.' },
+        { text: 'Chiedere invece un posto per la notte', minuti: 60, vai: 'riuscito', ricompensa: { oro: 1, esperienza: 3 },
+          effects: [ctx => { if (ctx.dormi) ctx.log(ctx.dormi({ dove: 'in taverna', forza: 15, salute: 10 })); }],
+          reply: 'L\'oste ti dà il pagliericcio buono, quello vicino al camino.' },
+      ],
+    },
+  },
+  ricompensa: { oro: 3, esperienza: 3 },
+  fallimento: { testo: 'La taverna è a soqquadro, e l\'oste non è contento.', esperienza: 1 },
+});
+
+// ─── Il borsellino del mercante (ricerca fra le porte, passi in ordine libero) ──
+Incarichi.registra({
+  id: 'veglia.borsellino', fase: 'veglia', titolo: 'Il borsellino sparito', rischio: 2,
+  requisiti: () => _giorno(),
+  offerta: {
+    dove: { porta: 'mercato' }, chi: 'Un mercante',
+    testo: 'Un mercante di stoffe si batte le tasche per la terza volta. «Il borsellino! Era qui un\'ora fa. Tu conosci il borgo, ragazzo: chiedi in giro, alla stalla, alla taverna, alla cappella. Chi l\'ha preso è ancora qui, ne sono sicuro.»',
+    accetta: 'Chiedere in giro',
+  },
+  scadenza: 24 * 60,
+  inizio: ['stalla', 'taverna', 'cappella', 'accusa'],
+  tappe: {
+    stalla: {
+      dove: { porta: 'stalla' }, ore: 'giorno', proposito: 'Chiedere alla stalla.',
+      titolo: 'Lo stalliere', testo: 'Lo stalliere si gratta la testa. «Stamattina un uomo col mantello grigio da pellegrino è uscito di corsa dal mercato. Non aveva l\'aria di uno che prega.»',
+      opzioni: [{ text: 'Ringraziare e andare', minuti: 15, vai: 'chiusa' }, NON_ORA],
+    },
+    taverna: {
+      dove: { porta: 'taverna' }, proposito: 'Chiedere alla taverna.',
+      titolo: "L'oste", testo: 'L\'oste ride. «Il garzone di stalla ha pagato in monete, stamattina? Sì: gliele ho date io ieri sera, per il fieno. Non è lui il tuo uomo.»',
+      opzioni: [{ text: 'Ringraziare e andare', minuti: 15, vai: 'chiusa' }, NON_ORA],
+    },
+    cappella: {
+      dove: { porta: 'cappella' }, proposito: 'Chiedere alla cappella.',
+      titolo: 'Il cappellano', testo: 'Il cappellano abbassa la voce. «Un pellegrino ha dormito qui stanotte, senza lasciare offerta. Ha detto che partirà domattina. È ancora in fondo alla navata.»',
+      opzioni: [{ text: 'Ringraziare e andare', minuti: 15, vai: 'chiusa' }, NON_ORA],
+    },
+    accusa: {
+      dove: { porta: 'mercato' }, attende: ['stalla', 'taverna', 'cappella'], ore: 'giorno', proposito: 'Dire al mercante chi ha preso il borsellino.',
+      titolo: 'Il mercante', testo: 'Il mercante ti aspetta a braccia conserte. «Allora? Chi è stato?»',
+      opzioni: [
+        { text: 'Il garzone della stalla, che ha speso monete', vai: 'fallito', effects: [{ type: 'onore', delta: -1 }],
+          reply: 'Il mercante va a prendersela con un ragazzo innocente. Te ne accorgi troppo tardi.' },
+        { text: 'Il pellegrino che dorme in cappella', vai: 'pellegrino' },
+        { text: 'Non lo so', vai: 'fallito', reply: 'Il mercante sbuffa e torna alle sue stoffe.' },
+      ],
+    },
+    pellegrino: {
+      dove: { porta: 'cappella' }, proposito: 'Trovare il pellegrino in cappella.',
+      titolo: 'Il pellegrino', testo: 'In fondo alla navata un uomo magro col mantello grigio stringe qualcosa sotto la tonaca. Quando ti vede, impallidisce.',
+      opzioni: [
+        { text: 'Pretendere il borsellino',
+          caso: [{ p: 0.65, vai: 'restituito', reply: 'Te lo porge con le mani che tremano.' },
+                 { p: 0.35, vai: 'fuga', reply: 'Ti spinge e corre verso la porta.' }] },
+        { text: 'Chiedergli perché l\'ha fatto', minuti: 20, vai: 'pieta' },
+        NON_ORA,
+      ],
+    },
+    fuga: {
+      dove: { qui: true }, proposito: 'Fermare il pellegrino.',
+      titolo: 'Sulla soglia', testo: 'Lo raggiungi sulla soglia. Ha un coltellino in mano, e paura negli occhi.',
+      opzioni: [{ text: 'Fermarlo', combat: { enemy: 'banditi.ladro', vittoria: 'restituito', stallo: 'fallito', fuga: 'fallito', resa: 'fallito', altrimenti: 'fallito' } }],
+    },
+    pieta: {
+      dove: { qui: true }, proposito: 'Decidere del pellegrino.',
+      titolo: 'Il pellegrino', testo: '«Ho una figlia malata a tre giorni di cammino. Il mercante ne ha tanti, di borsellini.» Te lo porge lo stesso.',
+      opzioni: [
+        { text: 'Riportare il borsellino al mercante', vai: 'restituito' },
+        { text: 'Lasciargli qualche moneta del borsellino, e riportare il resto', vai: 'restituito', fatto: 'pellegrino.aiutato',
+          reply: 'Il pellegrino ti benedice. Il mercante non conterà mai le monete, spera.' },
+      ],
+    },
+    restituito: {
+      dove: { porta: 'mercato' }, proposito: 'Riportare il borsellino al mercante.',
+      titolo: 'Il mercante', testo: 'Il mercante soppesa il borsellino e lo apre.',
+      opzioni: [
+        { text: 'Consegnarlo', minuti: 15, vai: 'riuscito', reply: 'Conta, sorride, ti lancia tre monete.' },
+        { text: 'Consegnarlo e chiedere clemenza per il pellegrino', serveFatto: 'pellegrino.aiutato', minuti: 15, vai: 'riuscito',
+          ricompensa: { oro: 1, onore: 1, esperienza: 5 }, reply: '«Manca qualcosa», borbotta. Poi guarda te, e lascia perdere.' },
+        NON_ORA,
+      ],
+    },
+  },
+  ricompensa: { oro: 3, esperienza: 4 },
+  fallimento: { testo: 'Il borsellino non tornerà al mercante.', esperienza: 1 },
+});
+
+// ─── I fuochi sulla collina (guai di notte, da scudiero) ────────────────────
+Incarichi.registra({
+  id: 'veglia.fuochi', fase: 'veglia', titolo: 'Fuochi sulla collina', rischio: 3,
+  requisiti: ctx => ctx.knight.rango !== 'garzone' && _giorno(),
+  offerta: {
+    dove: { porta: 'saladarmi' }, chi: "Il maestro d'armi",
+    testo: 'Il maestro d\'armi ti prende da parte. «Da due notti le sentinelle vedono fuochi sulla collina. Briganti, carbonai o peggio. Va\' a vedere stanotte, scudiero, e torna a dirmelo domattina. Se sono briganti, non fare l\'eroe da solo.»',
+    accetta: 'Andare a vedere',
+    voce: { chi: 'Voce di cortile', testo: 'Le sentinelle parlano di fuochi notturni sulle colline attorno al borgo.' },
+  },
+  scadenza: 2 * 24 * 60,
+  inizio: 'fuochi',
+  tappe: {
+    fuochi: {
+      dove: { fuori: true, oltre: 1500 }, ore: 'notte', proposito: 'Scoprire chi accende i fuochi sulla collina, di notte.',
+      titolo: 'La luce fra gli alberi', testo: 'Una luce rossastra tremola fra i tronchi. Odore di fumo e di carne arrostita. Voci basse.',
+      opzioni: [
+        { text: 'Avvicinarti strisciando', minuti: 30,
+          caso: [{ p: 0.5, vai: 'briganti', reply: 'Armi appoggiate agli alberi, un sacco di refurtiva: briganti.' },
+                 { p: 0.5, vai: 'carbonai', reply: 'Facce nere di fuliggine e una carbonaia che fuma: carbonai.' }] },
+        { text: 'Guardare da lontano e tornare a riferire', minuti: 30, vai: 'riferire', reply: 'Conti le ombre: tre, forse quattro. Non sai di più.' },
+        NON_ORA,
+      ],
+    },
+    briganti: {
+      dove: { qui: true }, proposito: 'Scoprire chi accende i fuochi sulla collina.',
+      titolo: 'Briganti', testo: 'Uno di loro si alza a pisciare e viene proprio verso di te, la scure in mano.',
+      opzioni: [
+        { text: 'Colpirlo per primo', combat: { enemy: 'banditi.predone', vittoria: 'vinto', stallo: 'riferire', fuga: 'riferire', altrimenti: 'fallito' } },
+        { text: 'Ritirarti senza farti vedere',
+          caso: [{ p: 0.7, vai: 'riferire', reply: 'Non ti ha visto. Torni indietro col cuore in gola.' },
+                 { p: 0.3, vai: 'inseguito', reply: 'Un ramo si spezza sotto il tuo piede. «Chi va là?»' }] },
+      ],
+    },
+    inseguito: {
+      dove: { qui: true }, proposito: 'Tornare vivo al borgo.',
+      titolo: 'Inseguito', testo: 'Uno ti corre dietro nel buio, imprecando.',
+      opzioni: [{ text: 'Voltarti e affrontarlo', combat: { enemy: 'banditi.predone', vittoria: 'vinto', stallo: 'riferire', fuga: 'riferire', altrimenti: 'fallito' } }],
+    },
+    carbonai: {
+      dove: { qui: true }, proposito: 'Scoprire chi accende i fuochi sulla collina.',
+      titolo: 'Carbonai', testo: 'Il più vecchio ti fa segno di avvicinarti al fuoco. «Lavoriamo di notte perché la carbonaia non dorme. Siediti, ragazzo.»',
+      opzioni: [
+        { text: 'Scaldarti al loro fuoco e mangiare con loro (1 ora)', minuti: 60, effects: [{ type: 'forza', delta: 10 }], vai: 'riferire',
+          fatto: 'carbonai.amici', reply: 'Pane duro, salsiccia, e storie di lupi grandi come vitelli.' },
+        { text: 'Ringraziare e tornare indietro', vai: 'riferire' },
+      ],
+    },
+    vinto: {
+      dove: { qui: true }, proposito: 'Riferire al maestro d\'armi.',
+      titolo: 'Dopo lo scontro', testo: 'Il brigante scappa urlando verso i suoi. Nel buio senti il campo che si sveglia, poi che fugge.',
+      opzioni: [{ text: 'Tornare al borgo prima che ci ripensino', vai: 'riferireVinto' }],
+    },
+    riferire: {
+      dove: { porta: 'saladarmi' }, ore: 'giorno', proposito: 'Riferire al maestro d\'armi.',
+      titolo: "Il maestro d'armi", testo: 'Il maestro ascolta senza interromperti.',
+      opzioni: [{ text: 'Raccontare ciò che hai visto', minuti: 20, vai: 'riuscito', reply: '«Bene. Occhi buoni valgono quanto una buona lama.»' }, NON_ORA],
+    },
+    riferireVinto: {
+      dove: { porta: 'saladarmi' }, ore: 'giorno', proposito: 'Riferire al maestro d\'armi.',
+      titolo: "Il maestro d'armi", testo: 'Il maestro guarda le tue nocche sbucciate, poi te.',
+      opzioni: [{ text: 'Raccontare lo scontro', minuti: 20, vai: 'riuscito', ricompensa: { oro: 4, onore: 1, esperienza: 8 },
+        reply: '«Ti avevo detto di non fare l\'eroe.» Ma sorride, e ti mette in mano quattro monete.' }, NON_ORA],
+    },
+  },
+  ricompensa: { oro: 2, esperienza: 5 },
+  fallimento: { testo: 'Dei fuochi sulla collina non saprai altro.', esperienza: 1 },
+});

@@ -2874,6 +2874,20 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
     `terrain.js` dà il colore della terra battuta da temperatura e umidità di `coperturaMondo` (interpolate: nessuno
     stacco tra celle), passato al nastro da `creaAcqueScena`. Misurato sul seme 570549: caldo secco `#c7b287`,
     temperato asciutto `#bca478`, temperato umido `#8a7250`, freddo `#a69575` (fango chiaro, come neve sciolta su terra).
+  - *Strade leggibili sul prato* (richiesta dell'utente, 29/11/2026: «vorrei notarle da lontano», per tagliare per
+    una scorciatoia o esplorare dove la Carta è ancora in nebbia; la steppa secca le nascondeva). `STRADA_CLIMA.leggibile`:
+    `coloreStrada` confronta la terra battuta col colore del prato sotto di lei (`coloreMondo`, la stagione del blocco);
+    se la differenza è sotto ΔE 20 (Lab) la strada si scurisce, o si schiarisce se è già più chiara, a passi, finché
+    arriva a 20, al più ×0,5 o ×1,4. Un calcolo per sezione (ogni ~4 m). Il colore di base resta senza stagioni; cambia
+    solo lo stacco, perché il prato cambia. Misurato (semi 259699 e 570549, ΔE mediano strada–prato): sabbia 12,6 → 22,8,
+    pianura settentrionale 8,9 → 16,6 (punti sotto 10: 67 % → 36 %; il resto non è ancora spiegato: la
+    misura stima la media della carreggiata col bordo d'erba, non il pixel disegnato), roccia 14,1 → 17,1; bosco, pianura, collina invariati (22–30). Nella sabbia la strada era già più scura del
+    prato (67 % della luminanza): schiarirla, come pensato all'inizio, l'avrebbe nascosta di più. Costo: ~2,5 µs in più
+    per vertice di strada (~25 ms per blocco con qualche chilometro di strade).
+    In più, proposto dall'utente: un **bordino polveroso scuro e irregolare** poco dentro il bordo della carreggiata
+    (`STRADA.bordino`: in media 16 % della semilarghezza, più largo e più scuro a tratti, fino a −38 %), nello shader
+    della strada: segna il contorno su qualunque prato. Il colore «più chiaro ovunque», l'altra metà della proposta,
+    non è stato fatto: nella steppa la strada era già più scura del prato (vedi sopra).
 - **Vegetazione**: `distanzaStrada(carta, x, z)` è pronta; l'esclusione degli alberi dalla carreggiata è della
   sessione della vegetazione (passo 3 di questo piano).
 
@@ -3798,6 +3812,52 @@ Fusioni: ~81 tratti per mondo, ~25 km di doppioni tolti. Le coppie che restano s
 strade si separano per più di 150 m e poi si riavvicinano) o paralleli senza un capo in comune. `VERSIONE_GENERATORE`
 `+strade-fuse-1`.
 
+## Incroci senza buchi (29/11/2026) — fatto, misurato, da provare
+
+> Segnalato dall'utente (due immagini, partita Libera): agli incroci la strada secondaria non confluisce nell'altra, si
+> ferma prima e lascia un cuneo di prato; sulla minimappa l'innesto sembra a posto. Regola: dove due strade si incontrano
+> i nastri si raccordano senza buchi, la secondaria entra nel bordo della principale.
+
+**Diagnosi.** Due cause, nessuna delle due nella fusione dei tronchi (#271: il caso misurato era identico prima).
+1. **Fine del nastro a taglio dritto.** Ogni tratto finiva con la sezione perpendicolare: dove due o tre tratti si
+   incontrano ad angolo, fra i tagli restava un triangolo scoperto. La minimappa disegna le linee con le giunzioni tonde,
+   quindi lì il buco non c'era. Misura sulla geometria vera dei nastri (seme 259699, 39 blocchi, punti entro 0,8 della
+   semilarghezza dall'asse dei tratti di un nodo non coperti da alcun triangolo): **27 nodi su 42** con un buco, 83 m².
+2. **Innesto alla porta** (`innestaAllaPorta`): la strada che arriva a una porta già servita si tagliava all'ultimo punto
+   a meno di (somma delle semilarghezze + 1,5 m) dall'altra, ma restava lì, **a fianco**: 3–8 m dall'asse dell'altra. Es.
+   seme 259699, rocca 21 (`&centro=33099,8951`): la maestra finiva a 7,2 m dalla carrareccia.
+
+**Rimedio.** (1) Testata tonda (`STRADA.testata`, `creaNastroStrada` in `js/3d/acqua.js`): dove il tratto finisce
+davvero (incrocio, innesto, meta; `stradeBlocco` lo dice per ogni pezzo con `capiStrade`), mezzo cerchio di raggio la
+semilarghezza a ventaglio, con il bordo sfrangiato come i lati; non al bordo del blocco né ai ponti. (2) `innestaAllaPorta`
+aggiunge al capo tagliato il punto più vicino dell'altra strada: finisce sul suo asse. `VERSIONE_GENERATORE` `+innesti-1`.
+
+**Misure** (dopo: 0 nodi con buco su 42, 0 m²); innesti di fianco (capo di un tratto a meno di 40 m dal fianco di un
+altro, senza capo in comune) con più di 1 m fra la fine e il bordo dell'altro, 30 semi: **396 → 202** su ~2.750
+(oltre 3 m: 315 → 175). Quelli che restano non sono alle porte: strade che finiscono a una meta accanto a un'altra
+strada senza innestarvisi (da guardare caso per caso).
+
+**Porte dei borghi** (segnalato dall'utente, seme 196631, rocca 1: una carrareccia arrivava di lato lungo il muro e
+finiva contro la torre). Cause: entro 40 m dagli estremi la ricerca del percorso ammetteva la strada anche rasente alle
+mura e sul terrapieno; e dopo il tratto dritto finale (12 m) si toglievano tutti i punti entro 80 m non davanti alla
+porta, compresa la curva attorno al borgo: il buco si colmava con una corda rasente al muro. Rimedio
+(`tracciaTrattoAPezzi`, `STRADE.scena`): a una porta l'eccezione vale solo nel cono davanti al varco (`portaCono`); entro
+`portaLargo` (90 m) la fascia rasente alle mura costa ×`portaCosto` (30; vietarla faceva fallire 44 ricerche in più);
+tratto dritto di 20 m (`portaDritta`), rimesso dritto dopo la media; si tolgono solo i punti che il tratto dritto
+sostituisce. Misure (30 semi): strade sfalsate di oltre 1 m nei primi 15 m dalla porta **613 su 685 → 190 su 520** (più
+strade si innestano prima della porta); ricerche fallite 103 → 103; generazione 17,2 → 17,6 s. I punti di strada rasenti
+alle mura entro 120 m da una porta (fuori dal cono) non calano (4.046 → 4.107): la misura conta anche le strade che passano
+accanto al borgo senza entrarci, che questa modifica non tocca. `VERSIONE_GENERATORE` `+porte-1`. Il selciato della porta
+(borgo3d.js) non è in questa PR.
+
+**Selciato della porta** (segnalato dall'utente: strada sfalsata, selciato che sporge fuori dalla porta, chiazze di prato
+e terra davanti al varco). Due cause nel disegno: la via interna del borgo cominciava a min(rampa, 6) m **fuori** dalla
+soglia (`borgo3d.js`, G0: 3–6 m di selciato all'esterno), e il nastro della strada cominciava al centro del muro
+(`luogo.porta`, dentro il passaggio sotto la torre), sovrapposto al selciato. Ora il selciato finisce sulla soglia esterna
+(d = `PORTA.sporgenza`) e `stradeBlocco` taglia il nastro lì (punto esatto sulla soglia, niente testata tonda); la Carta
+non cambia. Misura (10 semi, 173 porte senza rampa lungo il muro): strada dentro il passaggio **165 → 0** porte; nastro
+che comincia oltre 0,5 m dalla soglia 3 → 1. La rampa di pietra fuori dalla porta e la rampa lungo il muro non cambiano.
+
 ## Veicoli sulle strade (28/11/2026) — tipi 1–3 provati e uniti (PR #266); carro a buoi fatto, da provare
 
 > Dalla sessione cardine, deciso dall'utente: il mondo intorno deve sembrare vivo, con veicoli in movimento sulle strade.
@@ -3872,6 +3932,14 @@ Con più veicoli in vista le chiamate restano quelle (al più 7, 10 con il carro
 blocchi di 2 km attraversati da una maestra **1,5 veicoli** in media sulla maestra (22 % dei blocchi senza nessuno);
 sulle carrarecce 0,3 per blocco.
 
+**Per gli incarichi di scorta** (29/11/2026, chiesto dall'utente per la sessione Incarichi), in `carri` (`main.js`), coordinate
+locali del blocco: `carri.vicini(x, z, raggio)` → veicoli vivi dal più vicino, `{ id, tipo, x, z, distanza, velocita,
+fermo, trattenuto, verso: { x, z, meta, metri } }` (`meta` 'rocca' | 'villaggio' | null = incrocio, dove può cambiare
+strada); `carri.trattieni(id, sì)` tiene in vita un veicolo (non muore per la distanza né al riposo, continua anche
+lontano; false se non c'è più); `carri.esito(id)` → 'in viaggio' | 'arrivato' | 'sparito' (null se mai trattenuto).
+L'arrivo a una rocca o a un villaggio lo toglie comunque: è la fine della scorta. Provato in Node: un carro trattenuto
+resta vivo con il cavaliere a 7 km e dopo un riposo, e arriva dopo 2 ore di Scena.
+
 ### Viandanti a piedi (29/11/2026) — fatto, da provare
 
 > Dalla sessione cardine, deciso dall'utente: «vedere qualcosa di umano quasi sempre lungo le strade». Codice in
@@ -3904,6 +3972,29 @@ sulle carrarecce 0,3 per blocco.
   (`&centro=94760,9958`, 7 viandanti vivi, 1 in vista) 138 · 647 782 → 139 · 649 064 (+1 chiamata: la mesh delle persone,
   che lì prima non aveva nessuno da disegnare). **Errore trovato e corretto**: con l'attributo dell'attrezzo la persona
   arrivava a 17 attributi per vertice (il limite WebGL è 16) e lo shader non si compilava: ora 15.
+
+### Battute per strada (29/11/2026) — fatto, da provare
+
+> Richiesta dell'utente: «Con gli abitanti lungo la strada non c'è un minimo di interazione? … dove stanno andando, quanto
+> manca per…, informazioni sulle vicinanze». Proposta della sessione Mondo, seguita.
+
+- **Con chi**: viandanti, carrettieri, bovari, postiglioni e cavalieri di scorta (`carri.personaVicina`, entro 3 m, più o
+  meno di fronte; «E: parla» come per gli abitanti dei borghi). Le case di campagna oggi non hanno persone: niente lì.
+- **Cosa dicono** (`parlaPerStrada` in `main.js`, testi in `BATTUTE` di `carri3d.js`), in tre parti:
+  1. una battuta di **colore** per mestiere e stagione (solo la prima volta);
+  2. la **meta** vera: il borgo, la rocca, la città o il villaggio più vicino al capo della strada verso cui va
+     (entro 2,5 km; altrimenti «fino al crocevia»), la direzione e il tempo di cammino che manca;
+  3. una **voce** sul luogo più vicino non ancora visto (siti entro 7 km; nella nebbia della Conoscenza, livello < 1),
+     con direzione e tempo di cammino dal cavaliere. I luoghi curiosi (grotte, luoghi del fantastico, rovine,
+     abbandonati, accampamenti, eremi) pesano meno della distanza, capanne e villaggi di più; si evita di ripetere i
+     tipi appena raccontati. **Una voce su sette è falsa**: un luogo inventato a 2–5 km, dove non c'è niente.
+- **Effetti**: il luogo della voce (anche quella falsa) si segna sulla Carta come «sentito dire» (Conoscenza livello 1,
+  raggio 250 m, solo in Storia); la voce va nella **cronaca** del diario; quelle su grotte, rovine, luoghi del
+  fantastico, abbandonati e accampamenti anche nella striscia **«dal mondo»** degli avvisi e nello scrittoio. La stessa
+  persona non ripete una voce; alla seconda domanda ne dice un'altra, poi «Altro non so».
+- **Incarichi**: se la sessione degli incarichi definisce `Incarichi.voceDiStrada({ x, z, chi })` → `{ testo }` | null,
+  metà delle volte la voce viene da lì (aggancio facoltativo: oggi non c'è).
+- **Prova dalla console**: `kd.parlaPerStrada(kd.carri.personaVicina(x, z, direzione))`.
 
 **Non fatto.** Persone dentro la carrozza, pungolo del bovaro, frusta, lanterne di notte. Le ruote
 anteriori non sterzano (la cassa segue la corda tra gli assi). I veicoli non entrano nei borghi né nei cortili.
@@ -4093,6 +4184,14 @@ capanne le limita già. `VERSIONE_GENERATORE` `+capanne-sentieri-1`.
 | case isolate, una volta per Carta nella pagina | 97–191 ms | 317–584 ms |
 | blocco più pieno (seme 259699) | — | 31 case, 14 chiamate, 25.000 triangoli |
 | blocchi con case: mediana / 90° percentile | — | 5 / 12 case |
+
+**Correzione (29/11/2026, segnalata dall'utente: «nelle case manca la porta d'ingresso»; «2 km fuori dal borgo poche
+case»).** (1) Porte, finestre e comignoli delle case di campagna stavano in una zona di dettaglio sola, il cui LOD era nel
+baricentro di tutte le case del blocco: oltre 160 m da lì si spegnevano anche quelli della casa accanto al cavaliere.
+Ora sono sempre accesi (`creaKit({ lontano: Infinity })`): stesse 14 chiamate, nessun triangolo in più nel conto del
+blocco. (2) Le case lungo le strade erano escluse da tutta la campagna dei luoghi (fino a 2 km dal borgo); ora solo
+dagli orti (`lungoStrade.orti`): seme 259699, case fra 0,3 e 2,5 km da una rocca 17,8 → 22,4 per rocca, in tutto
+4.600 → 4.746.
 
 La stima di partenza (~1.200 case) non bastava: con 1.650 km di maestre e carrarecce, una casa in vista ogni 500 m ne
 chiede da sola ~3.300 gruppetti; ci si arriva con ~4.600 case. Il calcolo nella pagina (~0,4 s una volta, al primo
