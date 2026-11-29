@@ -413,9 +413,10 @@ function temperatureBase(seme, cols, rows) {
  * @returns {{ temperaturaMare: Float32Array, temperatura: Float32Array, umidita: Float32Array, bioma: Uint8Array,
  *   copertura: number }}
  */
-function climaEBiomi(seme, cols, rows, quota, mare, acque) {
+export function climaEBiomi(seme, cols, rows, quota, mare, acque, reale = null) {
   const C = CLIMA, B = C.biomi, n = cols * rows;
-  const temperaturaMare = temperatureBase(seme, cols, rows);
+  // Modalità reale (js/mondo/reale.js): temperatura vera al livello del mare, niente fascia arida a sud.
+  const temperaturaMare = reale ? new Float32Array(n).fill(reale.temperaturaMare) : temperatureBase(seme, cols, rows);
   const temperatura = new Float32Array(n);
   for (let i = 0; i < n; i++) temperatura[i] = temperaturaMare[i] - C.gradiente * Math.max(0, quota[i]);
 
@@ -432,7 +433,7 @@ function climaEBiomi(seme, cols, rows, quota, mare, acque) {
       const vicino = 1 / (1 + dMare[i] / C.umidita.mare);
       const r = 0.5 + 0.5 * fbm(x, y, sU, C.umidita.lunghezza, 4);
       const monti = smoothstep(C.umidita.monti[0], C.umidita.monti[1], quota[i]);
-      const sud = C.umidita.sud[2] * smoothstep(C.umidita.sud[0], C.umidita.sud[1], y / (rows - 1));
+      const sud = reale ? 0 : C.umidita.sud[2] * smoothstep(C.umidita.sud[0], C.umidita.sud[1], y / (rows - 1));
       umidita[i] = Math.min(1, Math.max(0, 0.45 * vicino + 0.45 * r + 0.15 * monti - aridita - sud));
     }
   }
@@ -839,7 +840,7 @@ function massicciEForcelle(seme, cols, rows, quota, mare, acque, valichiCarta = 
  *   - finestre di 40×40 km con meno di 3 tipi di paesaggio → un grumo di un tipo plausibile che manca.
  * @returns {{ deserto: number, grumi: number, finestre: number }}  quante correzioni
  */
-function correggiVarieta(seme, cols, rows, quota, mare, dren, clima) {
+export function correggiVarieta(seme, cols, rows, quota, mare, dren, clima) {
   const V = VARIETA, { bioma, temperatura, umidita } = clima, n = cols * rows;
   const rng = mulberry32(derivaSeme(seme, 70));
   const esito = { deserto: 0, grumi: 0, finestre: 0 };
@@ -1143,7 +1144,7 @@ function piazzaPoggi(seme, cols, rows, quota, mare, catena, dren) {
 // Senza cicli per costruzione: fuori dalle zone piatte si scende sempre, dentro scende il gradiente,
 // e si esce da una zona solo verso una cella più bassa.
 
-const DRENAGGIO = {
+export const DRENAGGIO = {
   mareMinimo: 1500,        // km²: uno specchio d'acqua chiuso più piccolo è un lago (a quota 0)
   // Valli: letto a quota − k·√(bacino km²) (al massimo una frazione della quota); versanti abbassati verso
   // il letto entro raggioBase + raggioPer·√bacino km. Si scava solo dove il bacino supera areaMinima.

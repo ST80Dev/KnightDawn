@@ -844,6 +844,24 @@ con copertura, fiumi mostrati, clima, luoghi, nomi e fazioni generati dalle stes
   varietà del rilievo (deserto, neve, catene, fondovalle–crinale) come semplici letture; massicci vuoti.
 - **Passi (PR):** (a) rilievo come Carta e griglia fine nella vista della Carta (`?carta&mondo=reale`);
   (b) generatore sul rilievo vero; (c) Scene a piedi; (d) voce nel menu d'avvio e salvataggi.
+- **Passo (b), fatto (29/11/2026):** `generaCartaReale` (`js/mondo/reale.js`) fa la Carta sulle quote vere con le
+  fasi del generatore dal drenaggio in poi; poi la stessa catena del mondo generato (fiumi fini, luoghi, siti, strade,
+  griglia) nel Worker, con la chiave di cache `VERSIONE_GENERATORE|regione-VERSIONE_REALE|seme`. Il seme cambia
+  luoghi, boschi e nomi, non il rilievo.
+  - Quota nel mondo (`quotaMondo`): Catmull-Rom sulla griglia vera da 62,5 m (`carta.rilievoFine`), senza dettaglio
+    procedurale (il dettaglio sotto i 30 m arriva con le tessere, passo c).
+  - Quote della Carta: quelle vere (media della cella). Il drenaggio scava e colma su una copia (bacini, laghi,
+    tracciati); sui fiumi (bacino ≥ 150 km²) il letto si abbassa dove sale: 89 celle su 6.724, al massimo 119 m nelle
+    gole a sud di Cagli (la media del km comprende i fianchi della gola).
+  - Clima: 14 °C al livello del mare, −0,65 °C ogni 100 m, niente fascia arida. Biomi (seme 570549): collina 48 %,
+    foresta 41 %, pianura 9 %, palude 1 % (costa), roccia 1 %.
+  - Densità: `carta.densita` = terra / 10.000 km² (0,63) scala i conteggi di luoghi maggiori e siti (`siti.js`,
+    `luoghi.js`); il mondo generato non cambia (densità 1). Seme 570549: 20 rocche (8 di casata, 3 maggiori),
+    187 villaggi, 3 monasteri, 2 città, 32 mulini; verifiche di fiumi, rocche, siti e accessi superate.
+  - Valichi: soglia minima 850 m solo in modalità reale [proposta, da confermare]: ne trova 4 (885, 955, 961 e
+    1193 m, quest'ultimo al Mandrioli). Con 1000 m ne restava 1.
+  - Laghi: Ridracoli e Mercatale sono più piccoli di una cella da 1 km e il drenaggio della Carta non li vede; con
+    i dati attuali non compaiono. Servono la maschera dei laghi della WBM a 62,5 m e un lago «fine» (passo c o a sé).
 
 ## M7 — Rocca e borgo — fase corrente
 
