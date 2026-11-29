@@ -54,6 +54,7 @@ const Save = {
       calendar: Calendar.toJSON(),
       events: (typeof Events !== 'undefined' && Events.toJSON) ? Events.toJSON() : null,
       news: (typeof News !== 'undefined' && News.toJSON) ? News.toJSON() : null,
+      incarichi: (typeof Incarichi !== 'undefined') ? Incarichi.toJSON() : null,
       conoscenza: (typeof Conoscenza !== 'undefined') ? Conoscenza.toJSON() : null,
       scena: (typeof this.statoScena === 'function') ? this.statoScena() : null,
     };
@@ -99,7 +100,7 @@ const Save = {
     Knight.salute   = k.salute;
     Knight.onore    = k.onore;
     Knight.equip    = k.equip;
-    Knight.reputazione = k.reputazione;
+    Knight.reputazione = Array.isArray(k.reputazione) ? k.reputazione : [];
     Knight.oro         = k.oro;
     Knight.cavallo     = k.cavallo || null;
     Knight.inSella     = !!k.inSella;
@@ -118,6 +119,7 @@ const Save = {
     Calendar.fromJSON(blob.calendar);
     if (typeof Events !== 'undefined' && Events.fromJSON) Events.fromJSON(blob.events);
     if (typeof News   !== 'undefined' && News.fromJSON)   News.fromJSON(blob.news);
+    if (typeof Incarichi !== 'undefined') Incarichi.fromJSON(blob.incarichi);
     if (typeof Conoscenza !== 'undefined') Conoscenza.fromJSON(blob.conoscenza);
 
     this.modalita = blob.modalita || 'libera';

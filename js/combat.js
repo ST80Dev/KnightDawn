@@ -190,9 +190,15 @@ const Combat = {
   // Δ slancio = (vigoreEff - sfidaNemico) + rumore, fra −3 e +3.
   _formulaRound(state) {
     const k = state.knight, e = state.enemy;
-    const vigore  = (k.forza.cur   / k.forza.max)   * 4;     // 0..4
+    // Forza con cui si è entrati nello scontro: la fatica dei Round pesa sullo scontro dopo, non su questo (il nemico
+    // non si stanca e non sanguina nei numeri: il suo logorarsi sta nello Slancio).
+    if (state.forzaInizio == null) state.forzaInizio = k.forza.cur;
+    const vigore  = (state.forzaInizio / k.forza.max) * 4;   // 0..4
     const volonta = (k.volonta.cur / k.volonta.max) * 2;     // 0..2
-    const ferito  = (1 - k.salute.cur / k.salute.max) * 4;   // 0..4 malus
+    // Ferite: anche qui quelle con cui si è entrati. Le ferite di questo scontro le racconta già lo Slancio (come quelle
+    // del nemico); peseranno sul prossimo.
+    if (state.saluteInizio == null) state.saluteInizio = k.salute.cur;
+    const ferito  = (1 - state.saluteInizio / k.salute.max) * 4;   // 0..4 malus
     const eq = this._valoreEquip(k);
     const terrenoBonus = this._terrenoBonus(state.terrain, e);
     // Possa del cavallo: bonus solo se in sella (vigore > 0). La carica perde
@@ -216,23 +222,43 @@ const Combat = {
       state.carica = delta >= 1 ? 'schivata' : 'subita';
       if (delta >= 1) delta = Math.min(3, delta + 1);
     }
-    // Ferite: un Round perso male fa male; armatura e scudo assorbono una parte del colpo.
+    // Ferite: anche un Round vinto costa qualcosa (decisione dell'utente, 29/11/2026: in un duello vero si sanguina
+    // anche vincendo); un Round perso male fa male. Armatura e scudo assorbono una parte del colpo.
+    const C = this.COSTI;
     let colpo = 0;
     if (state.carica === 'subita' && state.round === 1) colpo = 1;
-    else if (delta <= -2) colpo = Math.random() < 0.8 ? 1 : 0;
-    else if (delta === -1) colpo = Math.random() < 0.6 ? 0.5 : 0;
-    else if (delta === 0) colpo = Math.random() < 0.35 ? 0.35 : 0;
-    else if (delta === 1) colpo = Math.random() < 0.15 ? 0.25 : 0;   // anche vincendo, qualche graffio
+    else {
+      const [p, q] = C.ferite[Math.max(-2, Math.min(2, delta)) + 2];
+      if (Math.random() < p) colpo = q;
+    }
     // Branco: da un fianco può sempre arrivare un morso (più piccolo).
     if (this._tratto(e, 'branco') && Math.random() < 0.3) colpo += 0.35;
     if (colpo > 0) this._ferisci(state, colpo);
+    this._fatica(state, C.faticaRound + (delta < 0 ? C.faticaPerso * -delta : 0));
     return delta;
+  },
+
+  // Costi di uno scontro [DA BILANCIARE; misure in docs/COMBAT.md §5]. ferite: per Δ Slancio −2…+2, [probabilità di
+  // essere colpiti, quota di un colpo pieno]; i colpi pieni valgono `danno` del nemico × moltiplicatoreFerite.
+  // Fatica (Forza) per Round: base, più per ogni punto di Slancio perso; × (0,6 + sfida/10) del nemico; in sella × 0,7.
+  COSTI: {
+    ferite: [[1, 1], [0.9, 0.75], [0.75, 0.55], [0.6, 0.4], [0.45, 0.3]],
+    moltiplicatoreFerite: 1.4,
+    faticaRound: 4, faticaPerso: 2, faticaFuga: 4, sella: 0.7,
+  },
+  /** Fatica di un Round (o di un tentativo di fuga): la Forza cala, e con lei il vigore dei Round dopo. */
+  _fatica(state, base) {
+    const k = state.knight, e = state.enemy;
+    const peso = 0.6 + ((e.sfida != null ? e.sfida : 4) / 10);
+    const f = base * peso * (k.isMounted && k.isMounted() ? this.COSTI.sella : 1);
+    k.forza.cur = Math.max(0, k.forza.cur - f);
+    state.fatica = (state.fatica || 0) + f;
   },
 
   /** Ferita di `quota` di un colpo pieno del nemico (enemy.danno, default 5–14), meno armatura e scudo (15 % per punto). */
   _ferisci(state, quota) {
     const d = state.enemy.danno || [5, 14];
-    const pieno = d[0] + Math.random() * (d[1] - d[0]);
+    const pieno = (d[0] + Math.random() * (d[1] - d[0])) * this.COSTI.moltiplicatoreFerite;
     const eq = this._valoreEquip(state.knight);
     const riduzione = Math.min(0.6, (eq.armatura + eq.scudo) * 0.15);
     const danno = Math.max(1, Math.round(pieno * quota * (1 - riduzione)));
@@ -282,6 +308,7 @@ const Combat = {
   _tryFuga(state) {
     state.round++;
     this._avanzaCalendar(state);
+    this._fatica(state, this.COSTI.faticaFuga);
     const k = state.knight;
     const chance = 0.35 + (k.volonta.cur / k.volonta.max) * 0.35
                        + this._terrenoBonus(state.terrain, state.enemy) * 0.05
@@ -401,6 +428,7 @@ const Combat = {
   /** Ciò che arriva dopo lo scontro: il veleno, se il nemico ha morso (mai fino a 0). Ritorna le righe da mostrare. */
   dopoScontro(state, esito) {
     const righe = [], e = state.enemy, k = state.knight;
+    if (state.fatica >= 1 && esito !== 'morte' && esito !== 'svenuto') righe.push(`La fatica dello scontro: Forza −${Math.round(state.fatica)}.`);
     if (this._tratto(e, 'veleno') && state.ferito && esito !== 'morte' && esito !== 'svenuto') {
       const prima = k.salute.cur;
       k.salute.cur = Math.max(1, k.salute.cur - (e.veleno || 10));

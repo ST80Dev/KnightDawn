@@ -1,0 +1,424 @@
+// Knight Dawn — Sistema degli incarichi (motore). Script classico senza grafica né DOM: i moduli 3D lo leggono come
+// globale `Incarichi`, le prove in Node lo caricano con gli altri script di `js/` (tools/verifica_incarichi.js).
+// Il CATALOGO sta in js/data/incarichi.js; il progetto dei contenuti in docs/MISSIONI.md (anticipazioni).
+//
+// Principi [decisi con l'utente, 29/11/2026]: più incarichi aperti insieme, scelti dal cavaliere; offerte che cambiano
+// nel tempo e da luogo a luogo, più ricche e più rischiose lontano dal borgo di partenza; rischio e profilo della
+// ricompensa visibili prima di accettare; passi in ordine libero e fatti che un incarico lascia nel mondo e un altro
+// usa; rinuncia con un costo; committenti rivali. Nella Veglia incarichi più semplici, tutti nel borgo di partenza.
+//
+// Definizione:
+//   { id, fase: 'veglia'|'errante', titolo, rischio: 1–5,
+//     committente: 'casata' | null,      // 'casata': la casata del luogo dell'offerta (reputazione e rivali)
+//     offerta: { dove: { porta, luogo, oltre, entro }, chi, testo, accetta, rifiuta, voce, durata, prob },
+//        porta: ruolo della porta (RUOLI_PORTA); luogo: 'partenza' (predefinito) | 'borgo' | 'villaggio' | 'ovunque';
+//        oltre / entro: m dal borgo di partenza; durata: giorni di una finestra d'offerta (predefinito 3);
+//        prob: probabilità che l'offerta ci sia in una finestra, per luogo (predefinito 1)
+//     perLuogo: false,                   // true: si può avere una volta per luogo (altrimenti una volta per partita)
+//     esclude: [id],                     // non si offre mentre uno di questi è aperto
+//     requisiti(ctx) → bool,
+//     scadenza: minuti,                  // dall'accettazione; scaduto = fallito
+//     inizio: 'tappa' | ['tappa', …],    // tappe aperte all'accettazione
+//     tappe: { id: { dove, ore, attende: [tappa], proposito, titolo, testo, opzioni: [Scelta] } },
+//     ricompensa, fallimento, rinuncia: { oro, onore, esperienza, oggetto, rep: { committente, rivale }, fatto, testo },
+//   }
+// dove:  { porta: ruolo, luogo: 'origine' (predefinito) | 'partenza' }   porta del luogo dell'offerta (o di partenza)
+//        { sito: [tipi], entro, max } il sito più vicino al luogo dell'offerta fra i tipi (il primo che ne ha uno entro
+//                                   `entro` m), legato all'accettazione; oltre `max` m l'incarico lì non si offre
+//        { fuori: true, oltre }     ovunque fuori dai luoghi abitati, oltre `oltre` m dal luogo dell'offerta
+//        { qui: true }              subito dopo la scelta che la apre, nello stesso posto
+// ore:   'giorno' (Prima–Nona) | 'sera' (da Vespri) | 'notte' (da Compieta): la tappa si apre solo allora
+// attende: la tappa è aperta ma si gioca solo quando le tappe elencate sono fatte (passi in ordine libero)
+// Scelta = { text, prereq(ctx), prereqLabel, serveFatto, minuti, effects, racconto, reply, fatto,
+//            vai: 'tappa' | ['tappa', …] | 'chiusa' (tappa fatta, nessuna nuova) | 'riuscito' | 'fallito',
+//            ricompensa (per questa fine),
+//            caso: [{ p, vai, reply, ricompensa }] | combat: { enemy, vittoria, sconfitta, fuga, resa, stallo, morte, altrimenti } }
+//   serveFatto: la scelta compare solo se il fatto è noto (lasciato da un altro incarico o evento); fatto: lo lascia.
+// Testi: {casata} e {rivale} diventano i nomi della casata committente e della sua rivale.
+//
+// Esperienza (docs/EARLY_GAME.md §2): decisa ma non ancora in codice. Le ricompense la portano già; il motore la passa a
+// Knight.aggiungiEsperienza(punti, chiave) se esiste, altrimenti la mette da parte in `espInAttesa` (nel salvataggio).
+//
+// Contesto (ctx, dal motore 3D o dalla verifica): knight, storia, luogo { id, x, z, tipo: 'borgo'|'villaggio',
+// partenza, dalPartenza } (il luogo della porta), trovaSito(tipi, entro, da) → { x, z, tipo } | null,
+// casataDi(x, z) → { id, nome } | null, rivaleDi(id) → { id, nome } | null, nomeCasata(id) → stringa, log(testo).
+
+const Incarichi = {
+  catalogo: {},
+  attivi: [],      // [{ id, aperte, fatte, origine, committente, rivale, inizio, scade, legami, dentro }]
+  chiusi: [],      // [{ id, esito: 'riuscito'|'fallito'|'scaduto'|'rinunciato', luogo, quando }]
+  annunciati: [],  // chiavi «id@luogo» delle offerte già annunciate negli avvisi
+  fatti: [],       // fatti del mondo lasciati dagli incarichi
+  espInAttesa: 0,
+
+  ESITI_SCONTRO: ['vittoria', 'sconfitta', 'fuga', 'resa', 'stallo', 'morte'],
+  RUOLI_PORTA: ['stalla', 'taverna', 'mercato', 'saladarmi', 'commissioni', 'cappella', 'guaritore', 'palazzo'],
+  // Limiti per un incarico intero, su qualunque strada (verificati in Node). Dopo l'investitura oro ed Esperienza
+  // crescono col rischio: più rischio, più paga.
+  LIMITI: {
+    veglia: () => ({ oro: 5, onore: 1, esperienza: 10, rep: 1 }),
+    errante: (rischio) => ({ oro: 8 * rischio, onore: 2, esperienza: 6 * rischio, rep: 3 }),
+  },
+  RINUNCIA: { rep: { committente: -1 } },  // costo predefinito della rinuncia (in più: Onore −1 dal rischio 3)
+  OFFERTE_PER_LUOGO: 3,
+  RAGGIO_ARRIVO: 70,
+  RAGGIO_USCITA: 140,
+  RIPRESA_FUORI: 500,     // m: una tappa «fuori» lasciata con «Non ora» si ripropone dopo questo cammino
+  MINUTI_GIORNO: 24 * 60,
+
+  rng: Math.random,
+
+  registra(def) { this.catalogo[def.id] = def; },
+  def(id) { return this.catalogo[id] || null; },
+  reset() { this.attivi = []; this.chiusi = []; this.annunciati = []; this.fatti = []; this.espInAttesa = 0; },
+  sa(fatto) { return this.fatti.includes(fatto); },
+  impara(fatto) { if (fatto && !this.sa(fatto)) this.fatti.push(fatto); },
+
+  // ─── Tempo e fase ──────────────────────────────────────────────────────────
+  minutiOra() {
+    if (typeof Calendar === 'undefined') return 0;
+    return (Calendar.passiTotali + Calendar.frazione) * CALENDAR.SECONDI_PER_PASSO / 60;
+  },
+  fase(ctx) {
+    if (ctx && ctx.storia === false) return null;
+    return (typeof Calendar !== 'undefined' && Calendar.inVeglia) ? 'veglia' : 'errante';
+  },
+  oraVa(ore) {
+    if (!ore || typeof Calendar === 'undefined') return true;
+    const i = Calendar.indiceNelGiorno();
+    return ore === 'giorno' ? i <= 3 : ore === 'sera' ? i >= 4 : ore === 'notte' ? i >= 5 : true;
+  },
+  _caso(chiave) {
+    let h = 2166136261;
+    for (let i = 0; i < chiave.length; i++) { h ^= chiave.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return ((h >>> 0) % 1000003) / 1000003;
+  },
+
+  // ─── Testi ─────────────────────────────────────────────────────────────────
+  /** Sostituisce {casata} e {rivale}. `chi` = { committente, rivale } (istanza o offerta). */
+  testo(s, chi) {
+    if (typeof s !== 'string') return s;
+    return s.replace(/\{casata\}/g, (chi && chi.committente && chi.committente.nome) || 'il signore')
+      .replace(/\{rivale\}/g, (chi && chi.rivale && chi.rivale.nome) || 'i loro nemici');
+  },
+  /** Committente e rivale per un'offerta in questo luogo. */
+  chiPer(def, ctx) {
+    if (def.committente !== 'casata' || !ctx || !ctx.luogo || !ctx.casataDi) return { committente: null, rivale: null };
+    const c = ctx.casataDi(ctx.luogo.x, ctx.luogo.z);
+    return { committente: c || null, rivale: (c && ctx.rivaleDi && ctx.rivaleDi(c.id)) || null };
+  },
+  /** Profilo dell'offerta, scritto per la carta: rischio, paga, Onore, stima, tempo. */
+  profilo(def, chi) {
+    const r = def.ricompensa || {}, rischio = def.rischio || 1;
+    const parti = ['Rischio ' + '●'.repeat(rischio) + '○'.repeat(5 - rischio)];
+    const oro = r.oro || 0, base = def.fase === 'veglia' ? 3 : 4 * rischio;
+    parti.push(oro <= 0 ? 'nessuna paga' : oro < base * 0.6 ? 'paga magra' : oro > base * 1.3 ? 'paga ricca' : 'paga onesta');
+    if (r.onore > 0) parti.push('onore');
+    if (r.rep && r.rep.committente > 0 && chi && chi.committente) parti.push('stima della ' + chi.committente.nome);
+    if (r.rep && r.rep.rivale < 0 && chi && chi.rivale) parti.push('rancore della ' + chi.rivale.nome);
+    return parti.join(' · ');
+  },
+
+  /** Il sito più vicino a `da` (escluso quello dove si è, entro 300 m) fra i tipi dati: il primo tipo che ne ha uno entro `entro` m, altrimenti il più vicino. */
+  sitoVicino(siti, tipi, entro, da) {
+    if (!da || !siti) return null;
+    let riserva = null;
+    for (const t of tipi) {
+      let s = null, d = Infinity;
+      for (const x of siti) if (x.tipo === t) { const dx = Math.hypot(x.x - da.x, x.z - da.z); if (dx > 300 && dx < d) { d = dx; s = x; } }
+      if (s && d <= (entro == null ? Infinity : entro)) return s;
+      if (s && (!riserva || d < riserva.d)) riserva = { s, d };
+    }
+    return riserva ? riserva.s : null;
+  },
+
+  // ─── Offerte ───────────────────────────────────────────────────────────────
+  aperto(id) { return this.attivi.find(a => a.id === id) || null; },
+  _finito(def, luogoId) {
+    return this.chiusi.some(c => c.id === def.id && (!def.perLuogo || c.luogo === luogoId));
+  },
+  /** Il luogo va bene per questa offerta? */
+  _luogoVa(def, luogo) {
+    const d = def.offerta.dove, quale = d.luogo || 'partenza';
+    if (!luogo) return false;
+    if (quale === 'partenza' && !luogo.partenza) return false;
+    if (quale === 'borgo' && (luogo.tipo !== 'borgo' || luogo.partenza)) return false;
+    if (quale === 'villaggio' && luogo.tipo !== 'villaggio') return false;
+    const dp = luogo.dalPartenza || 0;
+    if (d.oltre != null && dp < d.oltre) return false;
+    if (d.entro != null && dp > d.entro) return false;
+    return true;
+  },
+  /** L'offerta c'è in questa finestra di giorni, in questo luogo? (stabile: non cambia riaprendo la porta) */
+  _inFinestra(def, luogoId) {
+    const p = def.offerta.prob == null ? 1 : def.offerta.prob;
+    if (p >= 1) return true;
+    const giorno = Math.floor(this.minutiOra() / this.MINUTI_GIORNO);
+    const finestra = Math.floor(giorno / (def.offerta.durata || 3));
+    return this._caso(`${def.id}@${luogoId}#${finestra}`) < p;
+  },
+  /** L'incarico si può offrire adesso in ctx.luogo? */
+  offribile(def, ctx) {
+    if (this.fase(ctx) !== def.fase) return false;
+    if (this.aperto(def.id)) return false;
+    const luogo = ctx && ctx.luogo;
+    if (!this._luogoVa(def, luogo)) return false;
+    if (this._finito(def, luogo.id)) return false;
+    if ((def.esclude || []).some(id => this.aperto(id))) return false;
+    if (!this._inFinestra(def, luogo.id)) return false;
+    if (def.requisiti && !def.requisiti(ctx)) return false;
+    if (def.committente === 'casata' && !this.chiPer(def, ctx).committente) return false;
+    for (const t of Object.values(def.tappe)) {
+      if (!t.dove.sito) continue;
+      const sito = ctx.trovaSito && ctx.trovaSito(t.dove.sito, t.dove.entro, luogo);
+      if (!sito) return false;
+      if (t.dove.max && Math.hypot(sito.x - luogo.x, sito.z - luogo.z) > t.dove.max) return false;
+    }
+    return true;
+  },
+  /** Offerte a questa porta (ruolo) del luogo in ctx.luogo: al più OFFERTE_PER_LUOGO, le stesse per tutta la finestra. */
+  offerteAllaPorta(ruolo, ctx) {
+    const tutte = Object.values(this.catalogo).filter(d => this.offribile(d, ctx));
+    const scelte = tutte.sort((a, b) => this._caso(a.id + '@' + ctx.luogo.id) - this._caso(b.id + '@' + ctx.luogo.id))
+      .slice(0, this.OFFERTE_PER_LUOGO);
+    return scelte.filter(d => d.offerta.dove.porta === ruolo);
+  },
+  /** Offerte nuove da annunciare negli avvisi (una volta per incarico e luogo). */
+  daAnnunciare(ctx) {
+    const out = [];
+    for (const d of Object.values(this.catalogo)) {
+      const k = d.id + '@' + (ctx.luogo && ctx.luogo.id);
+      if (!d.offerta.voce || this.annunciati.includes(k) || !this.offribile(d, ctx)) continue;
+      this.annunciati.push(k);
+      if (this.annunciati.length > 300) this.annunciati.splice(0, this.annunciati.length - 300);
+      out.push(d);
+    }
+    return out;
+  },
+  /** Incarichi aperti per la casata rivale di chi offre (accettando, quella lo saprà). */
+  conflitti(def, ctx) {
+    const chi = this.chiPer(def, ctx);
+    if (!chi.committente || !ctx.rivaleDi) return [];
+    return this.attivi.filter(a => a.committente && this._rivali(a.committente.id, chi.committente.id, ctx));
+  },
+  _rivali(a, b, ctx) {
+    const r = ctx.rivaleDi && ctx.rivaleDi(a);
+    if (r && r.id === b) return true;
+    return !!(ctx.rivaliDi && ctx.rivaliDi(a).includes(b));
+  },
+  accetta(id, ctx) {
+    const def = this.def(id);
+    if (!def || !this.offribile(def, ctx)) return null;
+    const ora = this.minutiOra(), luogo = ctx.luogo, chi = this.chiPer(def, ctx);
+    const ist = { id, aperte: [].concat(def.inizio), fatte: [], origine: { id: luogo.id, x: luogo.x, z: luogo.z },
+      committente: chi.committente && { id: chi.committente.id, nome: chi.committente.nome },
+      rivale: chi.rivale && { id: chi.rivale.id, nome: chi.rivale.nome },
+      inizio: ora, scade: def.scadenza ? ora + def.scadenza : null, legami: {}, dentro: {} };
+    for (const [tid, t] of Object.entries(def.tappe)) {
+      if (t.dove.sito) { const s = ctx.trovaSito(t.dove.sito, t.dove.entro, luogo); ist.legami[tid] = { x: s.x, z: s.z, tipo: s.tipo }; }
+    }
+    // Lavorare per la rivale di un committente: quello lo viene a sapere.
+    for (const a of this.conflitti(def, ctx)) {
+      this._rep(a.committente.id, -1, ctx);
+      if (ctx.log) ctx.log('La ' + a.committente.nome + ' verrà a sapere per chi lavori.');
+    }
+    this.attivi.push(ist);
+    return ist;
+  },
+
+  // ─── Tappe ─────────────────────────────────────────────────────────────────
+  /** Tappe giocabili ora: aperte e con le tappe attese già fatte. */
+  tappeAttive(ist) {
+    const d = this.def(ist.id);
+    return ist.aperte.filter(t => d.tappe[t] && (d.tappe[t].attende || []).every(x => ist.fatte.includes(x)));
+  },
+  tappa(ist, tid) { const d = this.def(ist.id); return d ? d.tappe[tid] : null; },
+  /** Dove va il cavaliere per la tappa: { x, z, tipo } del sito legato; per una tappa «fuori», il sito che viene dopo. */
+  metaDi(ist, tid) {
+    const t = this.tappa(ist, tid);
+    if (!t) return null;
+    if (ist.legami[tid]) return ist.legami[tid];
+    if (t.dove.porta) return t.dove.luogo === 'partenza' ? null : ist.origine;
+    if (t.dove.fuori) { const k = Object.keys(ist.legami).find(x => !ist.fatte.includes(x)); return k ? ist.legami[k] : null; }
+    return null;
+  },
+  /** Tappe che si aprono alla porta `ruolo` del luogo (ctx.luogo): [{ ist, tid }]. */
+  tappeAllaPorta(ruolo, luogo) {
+    const out = [];
+    for (const a of this.attivi) for (const tid of this.tappeAttive(a)) {
+      const t = this.tappa(a, tid);
+      if (t.dove.porta !== ruolo || !this.oraVa(t.ore)) continue;
+      const qui = t.dove.luogo === 'partenza' ? luogo && luogo.partenza : luogo && luogo.id === a.origine.id;
+      if (qui) out.push({ ist: a, tid });
+    }
+    return out;
+  },
+  /** Tappa da aprire per posizione (ogni secondo reale): pos { x, z, neiLuoghi }. Ritorna { ist, tid } o null. */
+  tappaQui(pos) {
+    // Una tappa «qui» rimasta aperta (carta chiusa con Esc) si ripropone subito, ovunque.
+    for (const a of this.attivi) { const q = this.segueSubito(a); if (q) return { ist: a, tid: q }; }
+    for (const a of this.attivi) for (const tid of this.tappeAttive(a)) {
+      const t = this.tappa(a, tid);
+      let dentro;
+      if (t.dove.sito) {
+        const m = a.legami[tid], d = m ? Math.hypot(m.x - pos.x, m.z - pos.z) : Infinity;
+        if (a.dentro[tid] && d > this.RAGGIO_USCITA) a.dentro[tid] = false;
+        dentro = d < this.RAGGIO_ARRIVO;
+      } else if (t.dove.fuori) {
+        // Fuori dai luoghi: dopo una carta si riapre quando si è tornati in un luogo o fatti 300 m.
+        const ok = !pos.neiLuoghi && Math.hypot(a.origine.x - pos.x, a.origine.z - pos.z) > (t.dove.oltre || 400);
+        if (a.dentro[tid] === true) a.dentro[tid] = { x: pos.x, z: pos.z };
+        const qui = a.dentro[tid];
+        if (qui && (!ok || Math.hypot(qui.x - pos.x, qui.z - pos.z) > this.RIPRESA_FUORI)) a.dentro[tid] = false;
+        dentro = ok;
+      } else continue;
+      if (dentro && !a.dentro[tid] && this.oraVa(t.ore)) { a.dentro[tid] = t.dove.fuori ? { x: pos.x, z: pos.z } : true; return { ist: a, tid }; }
+    }
+    return null;
+  },
+  /** La tappa «qui» da giocare subito dopo una scelta, o null. */
+  segueSubito(ist) {
+    if (!this.attivi.includes(ist)) return null;
+    return this.tappeAttive(ist).find(t => this.tappa(ist, t).dove.qui) || null;
+  },
+  /** Scelte di una tappa: [{ scelta, disponibile, etichetta }]; quelle con un fatto non noto non compaiono. */
+  scelte(ist, tid, ctx) {
+    const t = this.tappa(ist, tid);
+    return (t ? t.opzioni : []).filter(s => !s.serveFatto || this.sa(s.serveFatto)).map(s => ({
+      scelta: s,
+      disponibile: !s.prereq || !!s.prereq(ctx),
+      etichetta: typeof s.prereqLabel === 'function' ? s.prereqLabel(ctx) : s.prereqLabel,
+    }));
+  },
+  /** La scelta resta ferma («Non ora»)? */
+  ferma(s) { return !s.vai && !s.caso && !s.combat && !(s.effects && s.effects.length) && !s.minuti; },
+  /**
+   * Effetti (formato di Events.applyEffects) di una scelta: i suoi effetti, il tempo, il fatto, lo spostamento di
+   * tappa (o lo scontro, con lo spostamento in ogni ramo d'esito). La fine dell'incarico la applica lo spostamento.
+   */
+  effettiDi(ist, tid, s) {
+    const out = [...(s.effects || [])];
+    if (s.minuti) out.push({ type: 'tempo', minuti: s.minuti });
+    if (s.fatto) out.push(() => this.impara(s.fatto));
+    if (s.combat) {
+      const c = s.combat, dest = e => c[e] || c.altrimenti || 'fallito';
+      const ramo = e => [ctx => this._vai(ist, tid, dest(e), ctx)];
+      out.push({ type: 'combat', enemy: c.enemy, terrain: c.terrain,
+        onWin: ramo('vittoria'), onDefeat: ramo('sconfitta'), onFlee: ramo('fuga'), onSurrender: ramo('resa'),
+        onStallo: ramo('stallo'), onDeath: ramo('morte') });
+    } else if (s.caso) {
+      out.push(ctx => {
+        const c = s.caso[this._pescaCaso(s.caso)];
+        if (c.reply) ctx.log(this.testo(c.reply, ist));
+        this._vai(ist, tid, c.vai, ctx, c.ricompensa);
+      });
+    } else if (s.vai) {
+      out.push(ctx => this._vai(ist, tid, s.vai, ctx, s.ricompensa));
+    }
+    return out;
+  },
+  _pescaCaso(caso) {
+    let r = this.rng();
+    for (let k = 0; k < caso.length; k++) { r -= caso[k].p; if (r <= 0) return k; }
+    return caso.length - 1;
+  },
+  _vai(ist, da, dest, ctx, ricompensa) {
+    if (!this.attivi.includes(ist)) return;
+    if (dest === 'riuscito' || dest === 'fallito') { this.chiudi(ist, dest, ctx, ricompensa); return; }
+    ist.aperte = ist.aperte.filter(t => t !== da);
+    if (!ist.fatte.includes(da)) ist.fatte.push(da);
+    // 'chiusa': la tappa è fatta e non ne apre altre (un passo fra quelli in ordine libero). Una tappa già fatta si
+    // può riaprire (la radice da cercare altrove).
+    for (const t of [].concat(dest)) {
+      if (t === 'chiusa') continue;
+      ist.fatte = ist.fatte.filter(x => x !== t);
+      if (!ist.aperte.includes(t)) ist.aperte.push(t);
+      ist.dentro[t] = true;            // ci si è già: un sito o «fuori» non si riapre finché non ci si allontana
+    }
+  },
+
+  // ─── Fine ──────────────────────────────────────────────────────────────────
+  _rep(id, delta, ctx) {
+    if (!id || !delta || typeof Knight === 'undefined') return;
+    if (Knight.cambiaRep) Knight.cambiaRep(id, delta, ctx && ctx.nomeCasata ? ctx.nomeCasata(id) : id);
+  },
+  chiudi(ist, esito, ctx, ricompensa) {
+    const def = this.def(ist.id);
+    this.attivi = this.attivi.filter(a => a !== ist);
+    this.chiusi.push({ id: ist.id, esito, luogo: ist.origine.id, quando: this.minutiOra() });
+    if (this.chiusi.length > 300) this.chiusi.splice(0, this.chiusi.length - 300);
+    const log = (ctx && ctx.log) || (() => {});
+    let r = ricompensa || (esito === 'riuscito' ? def.ricompensa : esito === 'rinunciato' ? this._costoRinuncia(def) : def.fallimento);
+    if (!r) return;
+    if (r.testo) log(this.testo(r.testo, ist));
+    this.impara(r.fatto);
+    if (r.esperienza) this.esperienza(r.esperienza, 'incarico.' + ist.id);
+    if (r.rep) {
+      if (r.rep.committente && ist.committente) this._rep(ist.committente.id, r.rep.committente, ctx);
+      if (r.rep.rivale && ist.rivale) this._rep(ist.rivale.id, r.rep.rivale, ctx);
+    }
+    if (typeof Knight === 'undefined') return;
+    if (r.oro) Knight.oro = Math.max(0, Knight.oro + r.oro);
+    if (r.onore) Knight.modificaOnore(r.onore);
+    if (r.oggetto && typeof Items !== 'undefined' && Items.catalog[r.oggetto]) {
+      const slot = Items.catalog[r.oggetto].slot;
+      if (slot === 'provviste') { if (Knight.zaino.length < Items.ZAINO_POSTI) Knight.zaino.push(r.oggetto); }
+      else if (Knight.equip && !Knight.equip[slot]) Knight.equip[slot] = r.oggetto;
+    }
+  },
+  _costoRinuncia(def) {
+    if (def.rinuncia) return def.rinuncia;
+    const r = { rep: { ...this.RINUNCIA.rep }, testo: 'Hai lasciato perdere.' };
+    if (def.committente !== 'casata') delete r.rep;
+    if ((def.rischio || 1) >= 3) r.onore = -1;
+    return r;
+  },
+  /** Rinunciare a un incarico aperto (dal diario): costa stima del committente e, dal rischio 3, Onore. */
+  rinuncia(ist, ctx) { if (this.attivi.includes(ist)) this.chiudi(ist, 'rinunciato', ctx); },
+  /** Cosa costa rinunciare, scritto per il diario. */
+  costoRinunciaTesto(ist) {
+    const r = this._costoRinuncia(this.def(ist.id)), parti = [];
+    if (r.onore) parti.push('Onore ' + r.onore);
+    if (r.rep && r.rep.committente && ist.committente) parti.push('stima della ' + ist.committente.nome);
+    return parti.length ? 'costa: ' + parti.join(', ') : 'non costa nulla';
+  },
+  esperienza(punti, chiave) {
+    if (typeof Knight !== 'undefined' && typeof Knight.aggiungiEsperienza === 'function') Knight.aggiungiEsperienza(punti, chiave);
+    else this.espInAttesa += punti;
+  },
+  /** Scadenze (chiamato quando passa il tempo): ritorna le definizioni degli incarichi appena scaduti. */
+  tick(ctx) {
+    const ora = this.minutiOra(), scaduti = [];
+    for (const a of [...this.attivi]) {
+      if (a.scade == null || ora < a.scade) continue;
+      scaduti.push(this.def(a.id));
+      this.chiudi(a, 'fallito', ctx);
+      this.chiusi[this.chiusi.length - 1].esito = 'scaduto';
+    }
+    return scaduti;
+  },
+  /** Righe per i Propositi del diario: un incarico per riga, con le sue tappe giocabili. */
+  propositi() {
+    const ora = this.minutiOra();
+    return this.attivi.map(a => {
+      const d = this.def(a.id), attive = this.tappeAttive(a);
+      const mete = attive.map(t => ({ tid: t, proposito: this.testo(this.tappa(a, t).proposito || '', a), meta: this.metaDi(a, t), ore: this.tappa(a, t).ore }));
+      return { ist: a, id: a.id, titolo: d.titolo, committente: a.committente, mete,
+        resta: a.scade != null ? Math.max(0, a.scade - ora) : null, rinuncia: this.costoRinunciaTesto(a) };
+    });
+  },
+
+  // ─── Salvataggio ───────────────────────────────────────────────────────────
+  toJSON() {
+    return { attivi: this.attivi, chiusi: this.chiusi, annunciati: this.annunciati, fatti: this.fatti, espInAttesa: this.espInAttesa };
+  },
+  fromJSON(d) {
+    d = d || {};
+    this.attivi = (Array.isArray(d.attivi) ? d.attivi : []).filter(a => this.def(a.id) && Array.isArray(a.aperte));
+    for (const a of this.attivi) { a.fatte = a.fatte || []; a.dentro = a.dentro || {}; a.legami = a.legami || {}; }
+    this.chiusi = Array.isArray(d.chiusi) ? d.chiusi : [];
+    this.annunciati = Array.isArray(d.annunciati) ? d.annunciati : [];
+    this.fatti = Array.isArray(d.fatti) ? d.fatti : [];
+    this.espInAttesa = +d.espInAttesa || 0;
+  },
+};

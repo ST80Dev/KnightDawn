@@ -1,0 +1,131 @@
+# ATTENZIONE: contiene anticipazioni — l'utente non lo legge
+
+> Documento di progetto degli **incarichi** e degli **eventi** che il giocatore scopre giocando. L'utente gioca «al
+> buio» (deciso il 28/11/2026): qui sta tutto ciò che non deve sapere prima. Nei messaggi all'utente, nelle PR e nei
+> commit solo stato e numeri, mai nomi, trame, luoghi, condizioni o ricompense. I punti di prova per l'utente restano
+> generici. Se segnala un difetto: la correzione, senza spiegare la meccanica.
+
+## 1. Sistema
+
+Motore `js/incarichi.js` (script classico, senza grafica: globale `Incarichi`), catalogo `js/data/incarichi.js`,
+aggancio nel 3D in `js/3d/main.js` (blocco «Incarichi»), casate in `js/mondo/fazioni.js`, verifica
+`tools/verifica_incarichi.js`. Schema completo in testa a `js/incarichi.js`.
+
+**Principi decisi con l'utente (29/11/2026)**: offerte contemporanee di rischio diverso, con rischio e profilo della
+ricompensa visibili prima di accettare; incarichi non lineari (passi in ordine libero, fatti che un incarico lascia e un
+altro usa); offerte in altri luoghi, più ricche e più rischiose lontano dal borgo di partenza; rinuncia con un costo;
+committenti rivali; ricompense di tipo diverso (oro, Onore, Esperienza, oggetti, stima di una casata, rancore della sua
+rivale). Casate generate dal seme (anticipo di G3, perimetro «b + c»: casate, carattere, sede e vassalli, rivalità,
+territorio, reputazione; niente colori sulla Carta, stendardi, giuramento). Nella Veglia incarichi più semplici: solo nel
+borgo di partenza, senza committenti di casata.
+
+- **Tappe.** Un incarico è un insieme di tappe; più tappe possono essere aperte insieme (`inizio` lista, `vai` lista) e
+  una tappa può `attendere` altre (si gioca quando sono fatte): così i passi si fanno nell'ordine che si vuole.
+  `vai: 'chiusa'` fa una tappa senza aprirne altre; una tappa già fatta si può riaprire (cercare altrove). Scelte:
+  `vai`, `caso` (rami con probabilità), `combat` (ogni esito porta a una tappa). Effetti degli eventi dentro le scelte;
+  `minuti` per il tempo.
+- **Posti.** `porta` (ruolo della porta, nel luogo dell'offerta o in quello di partenza); `sito` (il più vicino al luogo
+  dell'offerta fra i tipi, legato all'accettazione; `entro` preferenza, `max` limite oltre il quale l'incarico lì non
+  si offre); `fuori` (oltre `oltre` m dal luogo dell'offerta, fuori dai luoghi abitati; dopo «Non ora» si ripropone
+  dopo 500 m); `qui` (subito dopo la scelta che la apre; se la carta si chiude con Esc si ripropone).
+- **Offerte.** Alle porte di tutti i borghi, villaggi e monasteri caricati nella Scena (`offerta.dove.luogo`:
+  partenza, borgo, villaggio, ovunque; `oltre`/`entro` dal borgo di partenza). Ogni offerta c'è con probabilità `prob`
+  per finestra di `durata` giorni e per luogo (stabile nella finestra: riaprendo la porta non cambia); al più 3 per
+  luogo. Una volta per partita o, con `perLuogo`, una volta per luogo. `esclude` impedisce incarichi incompatibili.
+  La prima volta che un'offerta c'è nel luogo dove si trova il cavaliere esce una voce negli avvisi.
+- **Carta dell'offerta.** Testo con {casata} e {rivale}; nota con rischio (●●○○○), paga (nessuna, magra, onesta, ricca:
+  rispetto al rischio), onore, «stima della …», «rancore della …», tempo. Se il cavaliere lavora già per la rivale di
+  chi offre, la carta lo dice; accettando, il primo committente perde 1 di stima.
+- **Diario, Propositi.** Ogni incarico aperto con le sue tappe giocabili (cosa, mai come), direzione e cammino verso il
+  sito o il luogo della tappa, «di giorno»/«di notte», tempo che resta; una riga «Rinuncia» col costo (secondo clic
+  conferma); gli ultimi tre chiusi; la stima delle casate (ti stima, ti stima molto, diffida, ti è nemica).
+- **Fine.** Riuscito, fallito, scaduto, rinunciato. Ricompense e conseguenze: oro, Onore, Esperienza, oggetto, `rep`
+  (committente, rivale), `fatto`. Rinuncia predefinita: stima del committente −1, e Onore −1 dal rischio 3.
+- **Fatti del mondo** (`Incarichi.fatti`, salvati): una scelta con `fatto` lo lascia; una scelta con `serveFatto` compare
+  solo se è noto. La verifica controlla che ogni fatto richiesto sia lasciato da qualcuno.
+- **Casate** (`js/mondo/fazioni.js`): una per rocca «maggiore» o «casata» (10–13 per mondo), le «minori» vassalle della
+  sede più vicina; carattere; rivali o amiche fra sedi entro 38 km (metà rivali, almeno una rivale ciascuna); territorio
+  per distanza pesata dalla classe (terre di nessuno 16–35 %). La casata di partenza ha il nome della Veglia. Reputazione
+  in `Knight.reputazione` (`Knight.cambiaRep`), la voce «vorn» dei salvataggi di prima diventa quella della casata di
+  partenza; l'investitura dà +1 a quella.
+- **Esperienza.** Le ricompense portano già i punti; finché `Knight.aggiungiEsperienza` non esiste vanno in
+  `Incarichi.espInAttesa` (salvato), con la chiave `incarico.<id>` per il calo per ripetizione.
+- **Limiti per incarico intero** (`Incarichi.LIMITI`): Veglia oro +5, Onore ±1, Esperienza 10, stima ±1; dopo
+  l'investitura oro 8 × rischio, Onore ±2, Esperienza 6 × rischio, stima ±3. Solo Storia.
+
+## 2. Verifica automatica (la prova principale)
+
+`node tools/verifica_incarichi.js` (`--dettagli`: scontri; `--mondi 570549,777`: mondi generati, ~6 s a seme). Esce con 1
+se qualcosa non va.
+
+1. **Struttura**: posti, ore, nemici, destinazioni, attese, fatti richiesti e lasciati; probabilità che sommano a 1;
+   nessuna tappa «qui» con «Non ora»; Veglia solo nel borgo di partenza e senza casate; siti con `entro` o `max`
+   (`max` ≤ 15 km).
+2. **Tutti gli stati col motore vero**: ricerca a grafo dall'accettazione, ogni tappa giocabile in qualunque ordine,
+   ogni scelta, ogni ramo, ogni esito di scontro forzato; nei due stati della Veglia (garzone, scudiero) o col cavaliere;
+   senza fatti e con tutti i fatti noti. Nessuno stato senza uscita, ogni tappa si gioca, riuscita e fallimento si
+   raggiungono, oro, Onore, Esperienza e stima nei limiti.
+3. **Scadenza e rinuncia**: chiudono come devono; la rinuncia non dà Onore e costa entro i limiti.
+4. **Simulazione** (400 partite a caso col combattimento vero) e **rischio misurato**: 1, +1 se ci sono scontri, +1 da
+   10 % di sconfitte o 15 di Salute persa in media, +1 da 30 % di sconfitte, +1 se a caso si fallisce almeno metà delle
+   volte. Errore se il rischio dichiarato si scosta di più di 1.
+5. **Offerte**: la finestra a caso rispetta `prob` (±12 %); lavorare per la rivale viene notato e costa stima.
+6. **Salvataggio**: un incarico aperto sopravvive a `toJSON`/`fromJSON`.
+7. **Mondi veri** (`--mondi`): casate coerenti (nomi unici, la partenza ha la sua casata e ci sta dentro); ogni incarico si
+   offre in almeno un luogo, con i siti alla distanza riportata.
+
+## 3. Catalogo
+
+### Lotto 1 (sistema + 5 di prova, 29/11/2026)
+
+| id | fase | rischio (misurato) | offerto | posti | tempo | stati (fini riuscite / fallite) |
+|---|---|---|---|---|---|---|
+| `veglia.fagotto` | Veglia | 2 (3) | taverna di partenza, di giorno | fuori (600 m) → villaggio | 2 giorni | 24 (4 / 8) |
+| `veglia.ovile` | Veglia, da scudiero | 2 (2) | stalla di partenza, di giorno | ovile, di notte | 36 ore | 22 (8 / 2) |
+| `errante.debito` | dopo | 2 (2) | mercato ovunque entro 30 km, 60 % | mulino (entro 9 km) o villaggio, di giorno → mercato | 3 giorni | 33 (8 / 5) |
+| `errante.erbe` | dopo | 2 (2) | guaritore ovunque, 50 %, una volta per luogo | tre passi in ordine libero: fuori di giorno, fuori di notte, mulino entro 12 km → guaritore | 4 giorni | 102 (4 / 2) |
+| `errante.razzia` | dopo | 4 (4) | palazzo di un borgo oltre 8 km, 50 %, casata | villaggio o ovile entro 9 km → palazzo | 2 giorni | 37 (7 / 2) |
+
+Sui mondi 570549, 777, 12345: Veglia nel solo borgo di partenza, siti a 1,9–3,6 km; il debito si offre in 76–94 luoghi
+(siti fino a 9 km), le erbe in 288–326, la razzia in 22–30 (siti fino a 9 km).
+
+**Il fagotto della vedova** (consegna, scelta morale). L'oste affida un fagotto per la vedova del villaggio più vicino.
+Appena fuori dal borgo un ladruncolo lo pretende: affrontarlo (vittoria, fuga o stallo: si prosegue; sconfitta o resa:
+fallito), scappare (55 % si prosegue) o cederlo (fallito). Alla vedova: consegnare (3 oro) o sbirciare: dentro un
+borsellino; richiudere e consegnare (3 oro) o tenerlo (+4 oro, Onore −1, fallito, fatto `vedova.derubata`).
+
+**Una notte all'ovile** (protezione, guai notturni). Solo da scudiero. Vegliare il gregge all'ovile più vicino, di
+notte: vegliare (65 % arriva il lupo), fuoco e ronda (40 %, Forza −8), dormire sotto il carro (50 % agnello perso).
+Lupo: vittoria o stallo → alba; fuga o resa → agnello perso; sconfitta → fallito; tizzone 50/50. All'alba: paga (3 oro)
+o rifiutarla (Onore +1, fatto `pastore.amico`). Agnello perso: verità (1 oro) o falso giuramento (3 oro, Onore −1).
+
+**Il debito del mugnaio** (riscossione, scelta morale). Un mercante chiede 12 monete da un mugnaio col figlio malato;
+5 al cavaliere. Pretendere (70 % paga, 30 % i figli coi forconi: predone), concedere tempo (fatto `mugnaio.grato`).
+Con le monete: consegnarle (5 oro) o tenerle (+12, Onore −1, fallito); lasciargliele (fatto `mugnaio.grato`). Senza:
+saldare di tasca propria (−12, Onore +1) o chiedere pietà (40 % riuscito con Onore +1).
+
+**Tre erbe per il guaritore** (raccolta, passi in ordine libero). Radice di giorno fuori (25 % cinghiale), fiore di notte
+fuori (40 % lupo, o aspettare un'ora), muschio a un mulino entro 12 km (con `mugnaio.grato`: il mugnaio aiuta, Salute
++10). Consegna: 6 oro e bende, oppure cure per chi non può pagare (Onore +1).
+
+**La razzia** (combattimento, committente e rivale). Il castellano di un borgo lontano chiede di cacciare i razziatori
+della casata rivale da un villaggio vicino. Attaccare (soldato), intimare (45 % se ne vanno, 55 % si fa avanti il loro
+capo: cavaliere avversario, il pezzo duro), aiutare gli abitanti a fuggire (riuscito minore: 4 oro, Onore +1, stima +1).
+Bottino: rendere tutto (fatto `razzia.villaggio.grato`) o tenere la cassetta (+8, Onore −1). Paga 16 oro, stima +2 del
+committente, −2 della rivale; fallire costa stima −1. Spesso la rivale è la casata di partenza: dilemma voluto.
+
+**Scontri misurati** (500 per stato, pianura): ladruncolo, garzone a mani nude vince 54 %; lupo, scudiero col coltello
+87 %; predone, cavaliere (spada e giaco) 69 %; soldato 51 % (perde 6 %); cavaliere avversario 10 % (perde 50 %, Salute
+−17). Prima di questo lotto i nemici umani avevano la sfida della scala vecchia (9–13); ritarati sulla scala delle bestie.
+
+### Lotti successivi (proposta)
+
+- **Lotto 2, Veglia** (4–5): bestia smarrita da ritrovare (sito o fuori, di sera), messaggio per la sentinella o
+  l'ospizio di valico, erbe per il guaritore (fuori, di giorno, bosco), una rissa in taverna (scelta morale), un furto
+  nel borgo (ricerca fra le porte).
+- **Lotto 3, dopo l'investitura** (5–6): scorta di un carro sulla strada (serve `carri.vicini` e `carri.trattieni` in
+  carri3d.js, proposti dalla sessione Veicoli), pellegrino all'eremo o
+  al monastero, rovine di notte, approdo e barca, voce che porta a un'altra voce (incarichi intrecciati).
+- **Eventi casuali** (8–12): di viaggio (fuori dai luoghi, come gli incontri: pioggia improvvisa, ponte rotto, viandante
+  ferito, borsa trovata, scorciatoia sbagliata), di luogo (alle porte dopo la Veglia), alcuni negativi (furto nel sonno,
+  cibo guasto, cavallo azzoppato), coi controlli della stessa verifica.
