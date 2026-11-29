@@ -1080,6 +1080,13 @@ export function createKnight(terrain, start = { x: 0, z: 0, direzione: Math.PI }
     torcia(accesa) { mod.torcia.g.visible = !!accesa; },
     /** Posizione della fiamma della torcia (coordinate della scena), per la luce vicina. */
     puntoTorcia(out = new THREE.Vector3()) { return mod.torcia.fiamma.getWorldPosition(out); },
+    /** Mani (pugni) del cavaliere nel mondo: [sinistra, destra], per le redini in sella. */
+    mani(out = [new THREE.Vector3(), new THREE.Vector3()]) {
+      mod.root.updateMatrixWorld(true);
+      mod.braccioS.gomito.localToWorld(out[0].set(0, -0.27, 0.02));
+      mod.braccioD.gomito.localToWorld(out[1].set(0, -0.27, 0.02));
+      return out;
+    },
     /** Punto da inquadrare (petto del cavaliere), in coordinate del mondo. */
     puntoMira(out = new THREE.Vector3()) {
       return out.set(stato.x, stato.y + 1.3, stato.z);

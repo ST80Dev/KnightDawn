@@ -19,6 +19,10 @@ import * as THREE from 'three';
 import { coloreMondo } from './terrain.js';
 import { boscoMondo } from '../mondo/vegetazione.js';
 
+// Modalità reale: con ?mondo=reale la vista genera la Carta sul rilievo vero della regione (il seme cambia luoghi,
+// boschi e nomi, non il rilievo).
+const REALE = new URL(window.location.href).searchParams.get('mondo') === 'reale' ? 'nordmarche' : null;
+
 // Colori del rilievo: SOLO quota (metri), a un solo tono, più alto = più scuro. Niente verdi, ocra o
 // bianchi: si leggerebbero come biomi (prati, deserti, neve), che arrivano al passo 7 come livello a sé.
 // Una tappa per ogni limite di fascia: pianura 0–200, collina 200–700, pedemonte 700–1500, montagna.
@@ -665,7 +669,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
 
   /** Mostra una Carta (quella della partita o un'anteprima). */
   function mostra(c) {
-    const nuova = !carta || carta.seme !== c.seme;
+    const nuova = !carta || carta.seme !== c.seme || !carta.reale !== !c.reale;
     carta = c;
     inSeme.value = String(carta.seme);
     rilievo = document.createElement('canvas');
@@ -914,7 +918,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
         for (let i = 1; i < f.x.length; i++) ctx.lineTo(f.x[i] / C, f.z[i] / C);
         ctx.stroke();
       }
-    } else CLASSI_FIUMI.forEach(([, w], k) => { ctx.lineWidth = w * spessore; ctx.stroke(tracciatiFiumi[k]); });
+    } else CLASSI_FIUMI.forEach(([, w], k) => { ctx.lineWidth = w * spessore; if (tracciatiFiumi[k]) ctx.stroke(tracciatiFiumi[k]); });
     // Strade e sentieri: terra battuta, tratteggio per mulattiere e sentieri.
     const stradeFini = dettaglio?.strade && dettaglio.chiave === chiaveVista() ? dettaglio.strade : null;
     if (stradeFini) {
@@ -1154,14 +1158,14 @@ export function createCartaVista(contenitore, opzioni = {}) {
     const t = String(testo).trim() || String(Math.floor(Math.random() * 1e6));
     const seme = semeDaTesto(t);
     const attuale = opzioni.cartaAttuale?.();
-    if (attuale && attuale.seme === seme) { mostra(attuale); return; }
+    if (attuale && attuale.seme === seme && !REALE) { mostra(attuale); return; }
     const mio = ++inCorso;
     inSeme.value = t;
     for (const b of el.querySelectorAll('.barra button')) b.disabled = true;
     try {
       const c = await opzioni.generaCarta(seme, (fase, f) => {
         if (mio === inCorso) elInfo.textContent = `generazione del seme ${seme}: ${fase} · ${Math.round(f * 100)} %`;
-      });
+      }, REALE ?? undefined);
       if (mio === inCorso) mostra(c);
     } catch (err) {
       elInfo.textContent = `Errore nella generazione: ${err.message}`;
@@ -1194,6 +1198,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
     elFasce.textContent = `pianura ${pc(f.pianura)} · collina ${pc(f.collina)} · pedemonte ${pc(f.pedemonte)}`
       + ` · montagna ${pc(f.montagna)} · cima ${fmt(carta.statistiche.cima)} m`
       + ` · poggi ${fmt(carta.poggi)}`
+      + (carta.reale ? ` · ${carta.reale.titolo}: rilievo vero (${carta.reale.fonte}; ${carta.reale.attribuzione})` : '')
       + (verifica ? ` · laghi ${carta.statistiche.laghi} · fiumi: ${verifica.sorgenti} sorgenti, foci in mare`
         + ` ${verifica.foci.mare}, in lago ${verifica.foci.lago}, oltre il confine ${verifica.foci.bordo}`
         + ` · verifica ${verifica.ok ? 'superata' : `FALLITA (${verifica.errori.length}): ${verifica.errori[0]}`}` : '')
@@ -1220,7 +1225,8 @@ export function createCartaVista(contenitore, opzioni = {}) {
     if (gioco) { elDati.hidden = true; mostraPanorami = false; mostraCandidati = false; }
     el.hidden = false;
     const attuale = opzioni.cartaAttuale?.();
-    if (attuale) mostra(attuale);                // ogni volta: la posizione del cavaliere cambia
+    if (REALE) { if (!carta?.reale) genera(new URL(window.location.href).searchParams.get('seme') || ''); }
+    else if (attuale) mostra(attuale);
     else if (!carta) genera(new URL(window.location.href).searchParams.get('seme') || '');
     adatta();
     opzioni.onCambio?.(true);
@@ -1424,6 +1430,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
     trascina = null;
     canvas.style.cursor = '';
     if (mosso || e.type !== 'pointerup' || !opzioni.onScegli || gioco) return;
+    if (carta.reale) { elCursore.textContent = 'Modalità reale: le Scene arrivano con il passo (c).'; return; }
     // Clic senza trascinamento: entra nella Scena centrata nel punto esatto (km, non il centro della cella).
     const [x, y] = inKm(e);
     if (x < 0 || y < 0 || x >= carta.cols || y >= carta.rows) return;

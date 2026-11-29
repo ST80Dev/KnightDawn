@@ -1,7 +1,7 @@
 // Knight Dawn — Web Worker del generatore del mondo (M6). Genera la Carta fuori dal filo della pagina, che
 // intanto resta reattiva (schermata di caricamento), fa le verifiche e tiene una cache in IndexedDB.
 //
-// Messaggi in arrivo:  { id, seme, cache }            (cache: false = ignora e rigenera)
+// Messaggi in arrivo:  { id, seme, cache, regione }   (cache: false = ignora e rigenera; regione: modalità reale)
 //                      { id, semi: [..] }             (verifica su più semi, senza cache: esito per regola)
 // Messaggi in uscita:  { id, tipo: 'avanzamento', testo, frazione }
 //                      { id, tipo: 'carta', carta }   (carta.verifiche = { fiumi, panorami }; carta.daCache)
@@ -17,6 +17,7 @@ import { aggiungiLuoghi } from './luoghi.js';
 import { aggiungiStrade, precalcolaStrade, aggiungiTraghetti } from './strade.js';
 import { grigliaMondo, fiumiFini, terrenoBase } from './scena.js';
 import { aggiungiSiti, completaSiti, verificaSiti } from './siti.js';
+import { caricaRegione, generaCartaReale, VERSIONE_REALE } from './reale.js';
 
 const CACHE_MASSIMO = 3;
 
@@ -70,6 +71,7 @@ function trasferibili(carta) {
   const b = [];
   for (const v of Object.values(carta)) if (ArrayBuffer.isView(v)) b.push(v.buffer);
   for (const f of carta.fiumi) b.push(f.buffer);
+  if (carta.rilievoFine) b.push(carta.rilievoFine.h.buffer);   // modalità reale: rilievo vero a 62,5 m (6,9 MB)
   if (carta.griglia) b.push(carta.griglia.h.buffer, carta.griglia.acqua.buffer);   // griglia fine (G1): ~22 MB
   if (carta.acquaVicina) b.push(carta.acquaVicina.d.buffer, carta.acquaVicina.dolce.buffer);   // distanza dall'acqua (5,6 MB)
   for (const f of carta.stradeFini ?? []) if (f) b.push(f.x.buffer, f.z.buffer, f.h.buffer, f.tipo.buffer);
@@ -97,19 +99,20 @@ function verificaSemi(id, semi) {
 }
 
 self.onmessage = async (e) => {
-  const { id, seme, cache = true } = e.data;
+  const { id, seme, cache = true, regione = null } = e.data;
   const avanzamento = (testo, frazione) => self.postMessage({ id, tipo: 'avanzamento', testo, frazione });
   if (e.data.semi) {
     try { verificaSemi(id, e.data.semi); } catch (err) { self.postMessage({ id, tipo: 'errore', messaggio: String(err && err.stack || err) }); }
     return;
   }
   try {
-    const chiave = `${VERSIONE_GENERATORE}|${seme >>> 0}`;
+    const chiave = `${VERSIONE_GENERATORE}|${regione ? `${regione}-${VERSIONE_REALE}|` : ''}${seme >>> 0}`;
     let carta = cache ? await leggiCache(chiave) : null;
     if (carta) {
       carta.daCache = true;
     } else {
-      carta = generaCarta(seme, { avanzamento });
+      carta = regione ? generaCartaReale(await caricaRegione(regione), seme, { avanzamento })
+        : generaCarta(seme, { avanzamento });
       // Fiumi sul rilievo fine (piano «Mondo generato in anticipo», passo G2): prima di luoghi e strade.
       fiumiFini(carta, (f) => avanzamento('Fiumi sul rilievo fine', 0.9 + 0.05 * f));
       avanzamento('Rocche e borghi', 0.95);

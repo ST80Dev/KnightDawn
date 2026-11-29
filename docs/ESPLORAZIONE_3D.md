@@ -818,6 +818,51 @@ con copertura, fiumi mostrati, clima, luoghi, nomi e fazioni generati dalle stes
 - Copernicus e Terrarium includono edifici e alberi (modelli di superficie): i paesi veri lasciano
   piccoli rilievi dove nel gioco non ci sono.
 
+#### Nord Marche e Romagna — decisioni con l'utente (29/11/2026)
+- **Area:** quadrato di **82×82 km** centrato a 43,795 N e 12,29 E, cioè da 11,78 a 12,80 E e da 43,43 a 44,16 N.
+  Comprende l'entroterra dalle colline di Cesena a quelle di Pesaro, il crinale (Mandrioli, Fumaiolo,
+  Alpe della Luna), Carpegna, Nerone e Catria, la Valtiberina e il versante toscano del Mandrioli (le due valli
+  dei valichi). L'angolo nord-est resta **mare** (triangolo tra Cesena e Gradara, ~6 %). Tavullia è dentro, a
+  ~4 km dal bordo est. Scala **1:1**: niente distanze accorciate.
+- **Fonte unica: Copernicus GLO-30** (rilievo DEM e maschera delle acque WBM), preparata in anticipo da
+  `tools/dem/make_regione.py` in `assets/terrain/nordmarche/`. Niente download durante il gioco. Proiezione:
+  Mercatore trasverso locale centrato sulla regione (deformazione < 0,01 %). Attribuzione nei crediti.
+- **File:** Carta da 1 km (13 KB, media della cella), mare per cella (7 KB), griglia fine da 62,5 m
+  (2,2 MB, gzip di righe in differenze, decompresso con `DecompressionStream` del browser).
+  Dettaglio delle Scene (deciso con l'utente): **tessere preparate da 31,25 m** dalla stessa fonte, ~7 MB in tutto,
+  1–4 tessere di ~75 KB per Scena; dettaglio procedurale solo sotto i ~30 m. Si preparano con il passo (c).
+- **Mare:** dalla WBM (codice 1, collegato al bordo), non da «quota ≤ 0». Fondale stilizzato come nel mondo
+  generato: 40 m al primo punto di mare, poi 3 m per km.
+- **Densità dei luoghi:** la stessa del mondo generato (luoghi maggiori ogni ~18 km): con ~6.300 km² di terra,
+  circa 15–20 luoghi maggiori.
+- **Laghi artificiali** (Ridracoli, Mercatale): si tengono; il drenaggio li ritrova dalla superficie del DSM.
+- **Clima reale:** temperatura dalla quota e dalla latitudine vera, nessuna fascia compressa (niente aride).
+- **Confini:** i bordi di terra non si attraversano; oltre, il rilievo si vede fino all'orizzonte [proposta].
+- **Adattamenti del generatore (passo b):** fiumi che escono dal bordo (Savio, Marecchia,
+  Conca, Foglia, Metauro verso nord-est, Tevere a sud); valichi veri pochi e bassi (sotto); regole di
+  varietà del rilievo (deserto, neve, catene, fondovalle–crinale) come semplici letture; massicci vuoti.
+- **Passi (PR):** (a) rilievo come Carta e griglia fine nella vista della Carta (`?carta&mondo=reale`);
+  (b) generatore sul rilievo vero; (c) Scene a piedi; (d) voce nel menu d'avvio e salvataggi.
+- **Passo (b), fatto (29/11/2026):** `generaCartaReale` (`js/mondo/reale.js`) fa la Carta sulle quote vere con le
+  fasi del generatore dal drenaggio in poi; poi la stessa catena del mondo generato (fiumi fini, luoghi, siti, strade,
+  griglia) nel Worker, con la chiave di cache `VERSIONE_GENERATORE|regione-VERSIONE_REALE|seme`. Il seme cambia
+  luoghi, boschi e nomi, non il rilievo.
+  - Quota nel mondo (`quotaMondo`): Catmull-Rom sulla griglia vera da 62,5 m (`carta.rilievoFine`), senza dettaglio
+    procedurale (il dettaglio sotto i 30 m arriva con le tessere, passo c).
+  - Quote della Carta: quelle vere (media della cella). Il drenaggio scava e colma su una copia (bacini, laghi,
+    tracciati); sui fiumi (bacino ≥ 150 km²) il letto si abbassa dove sale: 89 celle su 6.724, al massimo 119 m nelle
+    gole a sud di Cagli (la media del km comprende i fianchi della gola).
+  - Clima: 14 °C al livello del mare, −0,65 °C ogni 100 m, niente fascia arida. Biomi (seme 570549): collina 48 %,
+    foresta 41 %, pianura 9 %, palude 1 % (costa), roccia 1 %.
+  - Densità: `carta.densita` = terra / 10.000 km² (0,63) scala i conteggi di luoghi maggiori e siti (`siti.js`,
+    `luoghi.js`); il mondo generato non cambia (densità 1). Seme 570549: 21 rocche (8 di casata, 3 maggiori),
+    187 villaggi, 3 monasteri, 3 città, 32 mulini; verifiche di fiumi, rocche, siti e accessi superate.
+  - Valichi (deciso con l'utente): dove sono le selle vere, a qualunque quota fino a 1500 m (restano le altre
+    condizioni di `luoghi.js`). Seme 570549: 6 valichi tra 607 e 1193 m (il più alto al Mandrioli). Con il minimo
+    di 1000 m del mondo generato ne restava 1.
+  - Laghi: Ridracoli e Mercatale sono più piccoli di una cella da 1 km e il drenaggio della Carta non li vede; con
+    i dati attuali non compaiono. Servono la maschera dei laghi della WBM a 62,5 m e un lago «fine» (passo c o a sé).
+
 ## M7 — Rocca e borgo — fase corrente
 
 > Ripresa dopo la chiusura della milestone «Prestazioni» (21/11/2026): i contenuti nuovi seguono le regole di
@@ -3029,6 +3074,25 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
    c'è ancora (in Libera il clic sposta e basta), quindi `METRI_PER_PASSO_CAVALLO` si userà lì. Provato in Node
    (salvataggio e ripresa: in sella, vigore, posizione del cavallo) e in headless (ricarica a piedi e in sella).
 
+- **Correzioni dopo la prova dell'utente (29/11)**: girando (in sella o seguendo) il cavallo fa i passi mentre ruota,
+  invece di girare con gli zoccoli che strisciano: la fase delle gambe avanza anche con la rotazione (0,7 m di passi per
+  radiante) e la rotazione chiesta col mouse si consuma a velocità da cavallo (~2,2 rad/s da fermo, 0,8 al galoppo)
+  invece che di colpo. Trotto più lento a parità di velocità: ciclo 2,6–3,7 m (a 8 m/s 2,3 passi al secondo, prima
+  ~3). Galoppo a falcate più lunghe: ciclo 4,6–7,2 m (a 18 m/s 2,5 al secondo, prima ~3,5), zoccolo più alto,
+  escursione a terra fino a 1,4 m (gomito e grassella scorrono fino a ±0,28 m).
+  Testa (stessa richiesta): muso più tozzo (largo ~0,16 m invece di 0,13, più corto in punta e arrotondato) e raccordo
+  con il collo più tondo: il collo non si assottiglia più in cima ma finisce largo dentro la testa, cranio e ganasce
+  partono più indietro e si sovrappongono al collo, e un'ellissoide di «gola» riempie l'angolo sotto la nuca. Narici,
+  occhi, guance e morso spostati sulla superficie nuova. 5.656 triangoli (prima 5.536), stesse 15 chiamate.
+  Corpo e zampe (stesso giorno, «un cilindro orizzontale con le zampe a stecchino»): tronco più profondo alle spalle
+  (0,38 m sotto l'asse) e alla groppa (0,36), ventre più alto in mezzo (0,31–0,32), più largo a spalle e anche; parte
+  alta delle gambe (avambraccio, coscia) più grossa e larga fin sotto il ventre, dove la gamba esce dal corpo, invece di
+  restare nascosta dentro; ginocchio, garretto e stinco un poco più robusti; due rilievi sotto petto e groppa raccordano
+  il tronco alle gambe. Nessun triangolo in più. **Redini**: due strisce di cuoio (prismi a 3 facce, 10 tratti) dal
+  morso lungo i lati del collo fino alle mani del cavaliere in sella (`knight.mani()`, dopo la sua posa) o all'arcione
+  quando nessuno le tiene; una mesh in più rifatta a ogni fotogramma (120 triangoli, stesso materiale del corpo).
+  Totale: 5.776 triangoli, 16 chiamate, 13 oggetti (le redini non sono uno snodo: il tetto di 12 snodi resta).
+
 ### Accordi con le altre sessioni (novembre 2026)
 
 - **M1 - Grafica**: la posa in sella in `knight3d.js` la fa questa sessione, con gli stessi snodi e le stesse misure,
@@ -3741,7 +3805,7 @@ altro, senza capo in comune) con più di 1 m fra la fine e il bordo dell'altro, 
 (oltre 3 m: 315 → 175). Quelli che restano non sono alle porte: strade che finiscono a una meta accanto a un'altra
 strada senza innestarvisi (da guardare caso per caso).
 
-## Veicoli sulle strade (28/11/2026) — prima PR fatta (tipi 1–3), da provare; carro a buoi nella seconda
+## Veicoli sulle strade (28/11/2026) — tipi 1–3 provati e uniti (PR #266); carro a buoi fatto, da provare
 
 > Dalla sessione cardine, deciso dall'utente: il mondo intorno deve sembrare vivo, con veicoli in movimento sulle strade.
 > Codice in `js/3d/carri3d.js` (file nuovo approvato dall'utente). Niente stile Ottocento, niente sospensioni da carrozza.
@@ -3750,10 +3814,10 @@ strada senza innestarvisi (da guardare caso per caso).
 
 | Tipo | Dove | Animali | Persone | Velocità in piano |
 |---|---|---|---|---|
-| **carrozza** (chariot branlant / whirlicote del Trecento): 4 ruote, cassone dipinto, copertura a botte di tela a bande | maestre (18 %) | 2–4 cavalli in fila con le tirelle | postiglione in sella all'ultimo cavallo, cavaliere di scorta dietro (elmo e lancia, gualdrappa nella livrea) | 1,35 m/s |
-| **carro** da trasporto: 4 ruote, sponde basse, sacchi, botti, una balla sotto un telo | maestre (52 %), carrarecce (15 %) | 1–2 cavalli | carrettiere a piedi alla testa | 1,2 m/s |
-| **carretto**: 2 ruote, stanghe, fascina e sacco | carrarecce (85 %), maestre (30 %) | mulo o asino (proporzioni del cavallo: più piccolo, orecchie lunghe) | conducente a piedi alla testa | 1,05 m/s |
-| carro a buoi (seconda PR) | vicino ai borghi | buoi (animale nuovo) | — | lentissimo |
+| **carrozza** (chariot branlant / whirlicote del Trecento): 4 ruote, cassone dipinto, copertura a botte di tela a bande | maestre (18 %; 15 % vicino ai borghi) | 2–4 cavalli in fila con le tirelle | postiglione in sella all'ultimo cavallo, cavaliere di scorta dietro (elmo e lancia, gualdrappa nella livrea) | 1,35 m/s |
+| **carro** da trasporto: 4 ruote, sponde basse, sacchi, botti, una balla sotto un telo | maestre (52 %; 40 % vicino ai borghi), carrarecce (15 %) | 1–2 cavalli | carrettiere a piedi alla testa | 1,2 m/s |
+| **carretto**: 2 ruote, stanghe, fascina e sacco | carrarecce (85 %), maestre (30 %; 23 % vicino ai borghi) | mulo o asino (proporzioni del cavallo: più piccolo, orecchie lunghe) | conducente a piedi alla testa | 1,05 m/s |
+| **carro a buoi** (plaustro): 2 ruote piene, pianale con gli stanti carico di tronchi, timone lungo fino al giogo | solo maestre che toccano una rocca, un borgo o una città (22 %) | coppia di buoi aggiogati fianco a fianco (animale nuovo) | bovaro a piedi davanti alla coppia | 0,75 m/s |
 
 **Regole.**
 1. **Esistono solo vicino al cavaliere.** Altrove c'è un **orario**: per ogni ramo della rete (`carta.strade.rami`) partenze
@@ -3782,9 +3846,20 @@ ruote, tirelle, una per tipo di cassa, persone di `persone3d.js`), geometrie e m
 **500 m** dalla camera o fuori dall'inquadratura. Animali dalle forme di `cavallo3d.js` (`FORME_CAVALLO`) con meno
 suddivisioni, collare o sella e gualdrappa, orecchie da cavallo o da mulo nella stessa geometria (chiuse in un punto per
 chi non le porta, come l'elmo delle guardie). Le persone sedute (postiglione, scorta) sono le persone di sempre con una
-posa (`posa: [seduto, gambe aperte]` in `creaPersona`, attributo d'istanza `iPosa`; 0 per gli abitanti: nulla cambia).
+posa (`posa: [seduto, gambe aperte]` in `creaPersona`, attributo d'istanza `iRuolo`, x e y; 0 per gli abitanti: nulla cambia).
 Triangoli per istanza: animale 762, ruota 134, cassa 252 (carrozza) / 432 (carro) / 256 (carretto), persona 1070,
 tirella 12. Per veicolo: carretto ~2,3 mila, carro 2,8–3,6 mila, carrozza 3,5–5 mila (2–4 cavalli) più la scorta ~1,8 mila.
+
+**Carro a buoi** (seconda PR). Il **bue** è un animale nuovo con forme proprie (`geometriaBue`, 646 triangoli): tronco
+lungo e profondo (garrese ~1,45 m, ventre a 0,58), collo corto con la giogaia, testa portata bassa col muso scuro, corna a
+lira, orecchie di traverso, gambe corte e grosse con gli unghioni, coda col fiocco. Mantelli: grigio chiaro delle razze da
+lavoro dell'Appennino, fromentino, rosso bruno. Stessi attributi e stesso shader del cavallo, con perni e passo propri
+(`INNESTI`, un programma per specie distinto da `customProgramCacheKey`); ciclo del passo 1,2 m, ampiezza 0,3. Il
+**plaustro** (436 triangoli) ha l'origine sotto l'asse e il pianale inclinato in modo che la punta del timone stia sul
+giogo (scarto misurato in Node: 3 cm); le ruote piene (120) girano in una `InstancedMesh` a sé. I buoi tirano col giogo:
+niente tirelle. Per veicolo: 2 × 646 + 436 + 2 × 120 + 1070 ≈ **3,0 mila triangoli**; chiamate in più quando un carro a
+buoi è in vista: buoi, plaustro, ruote piene (le persone sono già nella loro). In tutto al più 10 chiamate per tutti i
+veicoli. Sulle maestre dei borghi, a mezzogiorno, 42 carri a buoi nell'orario del seme 570549 (su 695 veicoli).
 CPU in Node: ~0,03 ms per fotogramma con 1–5 veicoli vivi.
 
 Misure headless (seme 570549, ora di partenza 6:00; chiamate e triangoli del fotogramma, i ms li misura l'utente con `F3`):
@@ -3794,16 +3869,50 @@ Misure headless (seme 570549, ora di partenza 6:00; chiamate e triangoli del fot
 | partenza (`?seme=570549&prova`) | 210 · 661 mila | 210 · 661 mila (nessun veicolo entro 1100 m) |
 | bosco fitto (`&centro=99937,43289`) | 151 · 918 mila | 151 · 918 mila (nessun veicolo entro 1100 m) |
 | carrozza con 2 cavalli, postiglione e scorta (`&centro=101914,9857`) | — | **+5 chiamate, +5262 triangoli** |
-| carro con un cavallo e carrettiere (`&centro=95764,9515`) | — | +5 chiamate, +2824 triangoli |
+| carro con un cavallo e carrettiere (`&centro=95764,9515`; dalla seconda PR quella maestra tocca un borgo e il veicolo è un carro a buoi: per il carro `&centro=54305,9475`) | — | +5 chiamate, +2824 triangoli |
 | carretto con il mulo (`&centro=51484,9400`) | — | +4 chiamate, +2356 triangoli |
+| carro a buoi con il bovaro (`&centro=31686,11998`; seconda PR, partenza 208 · 661 mila e bosco 149 · 918 mila come `main`) | — | +4 chiamate, +3038 triangoli |
 
-Con più veicoli in vista le chiamate restano quelle (al più 7), crescono solo i triangoli.
+Con più veicoli in vista le chiamate restano quelle (al più 7, 10 con il carro a buoi), crescono solo i triangoli.
 
 **Numeri dell'orario** (Node, seme 570549, a mezzogiorno): 512 rami da carro (312 km di maestre, 1291 di carrarecce); nei
 blocchi di 2 km attraversati da una maestra **1,5 veicoli** in media sulla maestra (22 % dei blocchi senza nessuno);
 sulle carrarecce 0,3 per blocco.
 
-**Non fatto in questa PR.** Carro a buoi (seconda PR). Persone dentro la carrozza, frusta, lanterne di notte. Le ruote
+### Viandanti a piedi (29/11/2026) — fatto, da provare
+
+> Dalla sessione cardine, deciso dall'utente: «vedere qualcosa di umano quasi sempre lungo le strade». Codice in
+> `js/3d/carri3d.js` (sezione «Viandanti», stessa rete e stesso suolo dei veicoli), attrezzi in `persone3d.js`.
+
+- **Chi**: contadino con la zappa in spalla, pellegrino col bordone e il cappello a tesa larga, venditore ambulante con
+  la gerla, popolani e contadine, bambini (solo vicino a borghi e villaggi). Ruolo, veste e attrezzo dal seme; gli
+  attrezzi stanno nella geometria comune delle persone e si chiudono in un punto per chi non li porta (insiemi `aSet`,
+  `iRuolo.w`; posa, elmo della guardia e attrezzo in un solo attributo d'istanza perché gli attributi per vertice sono al
+  più 16 e la persona ne usa 15): **zero chiamate in più**, ~210 triangoli degeneri in più a persona (1070 → 1282),
+  anche per gli abitanti dei borghi.
+- **Quanti** (dato astratto: una **densità** per km di strada, senza stato; nessun orario): di giorno in aperta campagna
+  1,8 per km di maestra e 1,0 di carrareccia; entro 2,5 km da una rocca o un borgo ×4 (città ×5); entro 1 km da un
+  villaggio ×3; di notte il 6 %, ai crepuscoli in proporzione. Vicino al cavaliere (900 m) si campionano le strade ogni
+  50 m (rifatto ogni 150 m di cammino) e nascono persone dove la densità le vuole, durante il gioco solo oltre 350 m;
+  al più 20 vive. Misurato in Node sul seme 570549: viandanti attesi **entro 250 m** (quelli che si vedono) 3,3 vicino ai
+  borghi, 1,75 vicino ai villaggi, 0,7 in campagna (attesi meno di 0,5 nel 23 % dei punti di campagna).
+- **Come camminano**: sul ciglio sinistro (0,45 m dal bordo), 0,95–1,3 m/s secondo chi sono, più lenti in salita. Se il
+  cavaliere, il cavallo o un veicolo stanno sul loro passo (da 1,2 m dietro a 2,6 m davanti) **si scansano** di 1,3 m
+  sulla banchina, o verso il centro se fuori non c'è posto; senza varco si fermano e aspettano, poi tornano sul ciglio.
+  Ai capi della strada entrano nel borgo o nel villaggio, proseguono oltre l'incrocio o tornano indietro. Nei villaggi
+  passano non visti, come i carri.
+- **«E: parla»**: il viandante più vicino davanti (3 m, ~45°) dà una riga, come gli abitanti dei borghi (`main.js`
+  chiede prima a `abitanti3d.js`, poi a `carri.personaVicina`). Nessun dialogo.
+- **Carri**: un po' più frequenti vicino ai borghi (intervallo sui rami dei borghi ×0,4 invece di ×0,5).
+- **Costo**: si disegnano entro 250 m (gli abitanti dei borghi entro 110 m); CPU in Node 0,14 ms per fotogramma con
+  ~13 viandanti vivi, massimo 1,3 ms (campionamento delle strade).
+  Headless (seme 570549, ore 6:00, chiamate · triangoli, prima → dopo): partenza 208 · 660 815 → 208 · 661 239 (gli
+  abitanti in vista, +212 triangoli a persona); bosco fitto 149 · 917 482 invariato; maestra vicino a un borgo
+  (`&centro=94760,9958`, 7 viandanti vivi, 1 in vista) 138 · 647 782 → 139 · 649 064 (+1 chiamata: la mesh delle persone,
+  che lì prima non aveva nessuno da disegnare). **Errore trovato e corretto**: con l'attributo dell'attrezzo la persona
+  arrivava a 17 attributi per vertice (il limite WebGL è 16) e lo shader non si compilava: ora 15.
+
+**Non fatto.** Persone dentro la carrozza, pungolo del bovaro, frusta, lanterne di notte. Le ruote
 anteriori non sterzano (la cassa segue la corda tra gli assi). I veicoli non entrano nei borghi né nei cortili.
 
 ## Viaggio di notte: torcia, fuoco del campo, zaino (28/11/2026) — prima PR fatta, da provare

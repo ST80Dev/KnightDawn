@@ -7,6 +7,11 @@
 > scaramucce e guerre. Visione generale in `docs/GDD.md` §3 *Fazioni e reputazione*; ordine delle
 > milestone in `docs/GDD.md` §5 (G3 statico, G4 dinamico).
 
+> **Anticipo di G3 (29/11/2026, approvato dall'utente insieme agli incarichi)**: `js/mondo/fazioni.js` genera dalla Carta
+> le casate (una per rocca maggiore o «casata», vassalli le minori), con carattere, rivalità fra vicine e territorio per
+> distanza pesata (terre di nessuno comprese); reputazione per casata in `Knight.reputazione`. Non cambia le Carte.
+> Restano a G3: unioni, alleanze, blasoni, colori sulla Carta, stendardi, giuramento, città e ordini.
+
 ## 1. Chi c'è nel mondo
 
 - **Casate** — una per castello maggiore o per gruppo di castelli: la sede (castello di classe più alta)

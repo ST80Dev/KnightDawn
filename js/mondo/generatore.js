@@ -8,6 +8,7 @@ import { aggiungiLuoghi } from './luoghi.js';
 import { aggiungiStrade, precalcolaStrade, aggiungiTraghetti } from './strade.js';
 import { grigliaMondo, fiumiFini, terrenoBase } from './scena.js';
 import { aggiungiSiti, completaSiti, verificaSiti } from './siti.js';
+import { caricaRegione, generaCartaReale } from './reale.js';
 
 let lavoratore = null;
 let senzaWorker = false;
@@ -31,7 +32,7 @@ function avviaLavoratore() {
       e.preventDefault?.();
       senzaWorker = true;
       lavoratore = null;
-      for (const [id, a] of attese) { attese.delete(id); generaQui(a.seme, a.avanzamento).then(a.risolvi, a.rifiuta); }
+      for (const [id, a] of attese) { attese.delete(id); generaQui(a.seme, a.avanzamento, a.regione).then(a.risolvi, a.rifiuta); }
     };
   } catch (err) {
     console.warn('[generatore] Web Worker non disponibile:', err);
@@ -41,10 +42,11 @@ function avviaLavoratore() {
   return lavoratore;
 }
 
-async function generaQui(seme, avanzamento) {
+async function generaQui(seme, avanzamento, regione = null) {
   avanzamento?.('Generazione del mondo', 0);
   await new Promise((r) => setTimeout(r, 30));      // lascia disegnare la schermata
-  const carta = fiumiFini(generaCarta(seme, { avanzamento }));
+  const carta = fiumiFini(regione ? generaCartaReale(await caricaRegione(regione), seme, { avanzamento })
+    : generaCarta(seme, { avanzamento }));
   aggiungiLuoghi(carta);
   terrenoBase(carta);
   completaSiti(aggiungiStrade(aggiungiSiti(carta)));
@@ -62,16 +64,18 @@ async function generaQui(seme, avanzamento) {
 /**
  * Carta per un seme, con le verifiche.
  * @param {number} seme
- * @param {{ avanzamento?: (testo:string, frazione:number) => void, cache?: boolean }} opzioni
+ * @param {{ avanzamento?: (testo:string, frazione:number) => void, cache?: boolean, regione?: string }} opzioni
+ *   regione: modalità reale (js/mondo/reale.js, REGIONI): il rilievo vero della regione al posto di quello generato
  * @returns {Promise<object>}
  */
 export function generaCartaAsincrona(seme, opzioni = {}) {
   const w = avviaLavoratore();
-  if (!w) return generaQui(seme, opzioni.avanzamento);
+  const regione = opzioni.regione ?? null;
+  if (!w) return generaQui(seme, opzioni.avanzamento, regione);
   return new Promise((risolvi, rifiuta) => {
     const id = prossimoId++;
-    attese.set(id, { risolvi, rifiuta, avanzamento: opzioni.avanzamento, seme });
-    w.postMessage({ id, seme, cache: opzioni.cache !== false });
+    attese.set(id, { risolvi, rifiuta, avanzamento: opzioni.avanzamento, seme, regione });
+    w.postMessage({ id, seme, cache: opzioni.cache !== false, regione });
   });
 }
 

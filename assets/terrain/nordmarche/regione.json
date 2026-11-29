@@ -1,0 +1,36 @@
+{
+  "nome": "nordmarche",
+  "titolo": "Nord Marche e Romagna",
+  "centro": {
+    "lat": 43.795,
+    "lon": 12.29
+  },
+  "lato": 82000.0,
+  "proiezione": "+proj=tmerc +lat_0=43.795 +lon_0=12.29 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs=True",
+  "carta": {
+    "file": "carta.bin",
+    "mare": "mare.bin",
+    "cols": 82,
+    "rows": 82,
+    "cella": 1000.0,
+    "formato": "Int16 LE, decimetri, righe da nord, centro della cella"
+  },
+  "griglia": {
+    "file": "griglia.bin.gz",
+    "nx": 1313,
+    "nz": 1313,
+    "passo": 62.5,
+    "formato": "gzip di Int16 LE in decimetri, ogni riga in differenze dal punto precedente"
+  },
+  "fondale": {
+    "costa": 40.0,
+    "perKm": 3.0
+  },
+  "quote": {
+    "min": 0.5,
+    "max": 1694.21337890625,
+    "mare": 0.05782412560782706
+  },
+  "fonte": "Copernicus GLO-30 (DEM e WBM)",
+  "attribuzione": "© DLR e.V. 2010–2014 e © Airbus Defence and Space GmbH 2014–2018, forniti nell'ambito di COPERNICUS dall'Unione Europea e dall'ESA; tutti i diritti riservati"
+}
