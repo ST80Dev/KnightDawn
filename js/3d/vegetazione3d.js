@@ -804,6 +804,30 @@ function creaModelli() {
     return unisci([asse, r1, r2]);
   };
   M.ramo = [{ fino: 60, varianti: [ramo(2.2, 0.04), ramo(1.6, -0.03)] }];
+  // Mucchietto di legna (viaggio di notte: legna per il fuoco dove gli alberi mancano, js/mondo/vegetazione.js MUCCHI):
+  // due strati di ciocchi incrociati e qualche ramo appoggiato. Si vede fino a 200 m, per trovarlo dalla strada.
+  const mucchio = (seme) => {
+    let s = seme;
+    const r = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+    const pezzi = [];
+    for (const [y, n, a] of [[0.09, 4, 0], [0.25, 3, Math.PI / 2]]) {
+      for (let k = 0; k < n; k++) {
+        const g = fusto(0.085, 0.075, 0.95 + 0.2 * r(), 5, COL.corteccia, { sotto: 0, chiuso: true });
+        g.rotateZ(Math.PI / 2); g.rotateY(a + (r() - 0.5) * 0.25);
+        const o = (k - (n - 1) / 2) * 0.18;
+        g.translate(a ? o : 0, y, a ? 0 : o);
+        pezzi.push(g);
+      }
+    }
+    for (let k = 0; k < 3; k++) {
+      const g = fusto(0.035, 0.015, 1.1, 4, COL.corteccia, { sotto: 0 });
+      g.rotateZ(1.0 + 0.3 * r()); g.rotateY(k * 2.1 + r());
+      g.translate(0, 0.1, 0);
+      pezzi.push(g);
+    }
+    return unisci(pezzi);
+  };
+  M.mucchio = [{ fino: 200, varianti: [mucchio(7), mucchio(31)] }];
 
   // Muretti a secco: tratti di 2,2 m lungo x (si sovrappongono a passo 1,7 m), alti ~0,95 m: due corsi di pietre
   // spaccate e una fila di copertina; da lontano un blocco semplice.
@@ -1341,7 +1365,7 @@ const FORMA_OMBRA = {
   canne: { h: 1.0, r: 0.45, v: 1.0, a: 0.4, p: 0.6 }, sasso: { h: 0.1, r: 0.35, v: 0.15, a: 0.6, p: 0.45 },
   masso: { h: 0.4, r: 1.3, v: 0.8, a: 0.7, p: 1.6 }, affioramento: { h: 0.2, r: 3.0, v: 0.6, a: 0.6, p: 3.2 },
   tronco: { h: 0.25, r: 1.6, v: 0.3, a: 0.5, p: 1.8 }, muretto: { h: 0.45, r: 1.2, v: 0.5, a: 0.55, p: 1.3 },
-  siepe: { h: 1.0, r: 1.1, v: 1.2, a: 0.65, p: 1.3 },
+  siepe: { h: 1.0, r: 1.1, v: 1.2, a: 0.65, p: 1.3 }, mucchio: { h: 0.2, r: 0.7, v: 0.25, a: 0.5, p: 0.9 },
 };
 const OMBRE = { lato: 1024, latoPiede: 2048, rifaiGradi: 5, perFotogramma: 8000, forza: 0.5, piede: 0.42 };
 

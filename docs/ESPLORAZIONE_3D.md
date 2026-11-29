@@ -3827,6 +3827,50 @@ pastori in sospeso.
   Prima seguente; sulla neve a (66168, 5413) niente fuoco (manca la legna) e Salute −5. Nessun errore. Logica in Node
   (tizzone, notte al fuoco +10/+5, gelo −5 mai sotto 1; griglia della legna uguale al conteggio diretto).
 
+### (c) Mucchietti di legna sparsa — fatta, da provare
+Deciso con l'utente (28/11): niente fascina nello zaino; dove fa freddo o è arido e la legna manca, **mucchietti** di
+rami secchi e ciocchi a terra, che valgono come alberi per il fuoco del campo. Obiettivo: legna entro ~150 m dalle strade.
+- Generatore (`js/mondo/vegetazione.js`): tipo nuovo `mucchio` in `TIPI` (in fondo, gli altri semi non cambiano), griglia
+  del mondo a passo 100 m, densità `D.mucchio` in `densitaVertice` con `MUCCHI` (probabilità 0,55 per cella dove serve;
+  «serve» = freddo — neve, roccia, montagna, sopra o vicino al limite degli alberi — o sabbia, e la legna del posto
+  sotto la soglia di `LEGNA`). Lontano dalle carreggiate come gli altri vegetali. Nessun cambio alle Carte
+  (`VERSIONE_GENERATORE` resta): la vegetazione si piazza nei blocchi.
+- `contaLegna` conta anche i mucchietti; per `legnaEntro` un mucchietto entro 50 m basta da solo. Se manca la legna ma
+  un mucchietto è entro 150 m, R dice «poco lontano hai visto un mucchio di rami secchi: avvicinati».
+- In scena (`js/3d/vegetazione3d.js`, `M.mucchio`): due strati di ciocchi incrociati e tre rami appoggiati, due varianti,
+  visibili fino a 200 m; ombra finta piccola; nessuna collisione (ci si passa sopra).
+- **Misura** [Certo, Node, 4 semi, 6 blocchi per bioma, stessa pipeline della misura qui sotto; % dei punti di strada
+  con legna entro 50 m e con un punto con legna entro 150 m]:
+
+| bioma · strade | entro 50 m prima → dopo | entro 150 m prima → dopo |
+|---|---|---|
+| neve · strade / sentieri | 0 → 34 % / 0 → 36 % | **0 → 100 %** / **0 → 100 %** |
+| roccia · strade / sentieri | 64 → 72 % / 35 → 55 % | 76 → 100 % / 42 → 100 % |
+| montagna · sentieri | 45 → 60 % | 55 → 100 % |
+| pianura settentrionale | 65 → 74 % | 74 → 100 % |
+| collina | 70 → 76 % | 85 → 100 % |
+| pianura, foresta, sabbia, pianura meridionale | invariati | 100 % |
+
+  42–62 mucchietti per blocco di 2×2 km (nei blocchi misurati, centrati su strade di ogni bioma).
+- **Headless** [Certo, `?libera&seme=570549`, Scena spostata sulla neve a (66168, 5413)]: 226 mucchietti nel blocco,
+  11 disegnati entro 200 m, **2 chiamate** (le due varianti) e 1.804 triangoli in più (128 → 130 chiamate). A Compieta,
+  a 120 m da un mucchietto, R non accende il fuoco (addiaccio, gelo −5); accanto al mucchietto si apre la carta del
+  fuoco. Nessun errore.
+
+### (d) Evento della capanna dei pastori — fatto, da provare
+Sito, 3D e porta della sessione Mondo (#276); qui l'evento `capanna.pastore`.
+- Logica pura in `js/data/events_poi.js` (`Capanna`: `entra`, `notteDentro`, `ruba`, `animale`, righe del pastore;
+  probabilità in `Capanna.P`), nemico nuovo `banditi.affamato` («Brigante affamato», tarato come il lupo) in
+  `js/data/enemies.js`.
+- In `main.js`: `apriCronista` manda le porte di tipo `capanna` ad `apriCapanna` (carta con le scelte: pane e formaggio,
+  ospitalità, dormire al coperto, riposare di giorno), `dormiInCapanna` (sonno fino a Prima, ristoro, guai al risveglio:
+  il furto nel racconto e nella cronaca, l'assalto apre lo scontro con Slancio −1). Chi c'è nella capanna resta uguale
+  per mezza giornata (rientrando non si ritira il dado).
+- **Misure** [Certo, Node, 1000 prove ciascuna]: ingresso di giorno 50 % vuota, 46 % pastore, 4 % animale; di notte
+  69 / 28 / 4 %. Notti dentro: 87 % quiete, 9 % furto, 2,5 % brigante, 2 % animale. Quando il furto prende oro, 1–5
+  (mai più di metà); un oggetto una volta su due. Garzone col coltello contro il brigante: vince 64 %, pari 35 %,
+  perde 1 % (come contro il lupo: 63 / 36 / 1); scudiero con lancia e giaco: 89 / 11 / 0.
+
 ### Legna lungo le strade, per bioma (misura per la PR (c))
 [Certo, Node, 4 semi (570549, 48213, 1234, 99001), 8 blocchi di 2×2 km per bioma centrati su strade, pipeline del
 Worker e `posizionaVegetazione` vera]: per ogni punto delle strade (ogni 40 m) alberi (anche secchi) e arbusti
@@ -3897,6 +3941,35 @@ cache (si calcolano nella pagina, una volta per Carta), quindi non cambiano la v
 | punti di strada a più di 1 km / 2 km da ogni edificio | 60 % / 25 % | 14 % / 2 % |
 | generazione della Carta (Node) | 15,5–20,2 s (media 17,8) | 16,1–21,0 s (media 18,1; i siti +0,34 s) |
 | case di campagna, una volta per Carta nella pagina | 20–44 ms | 81–146 ms |
+
+**Correzione: case verso le strade (29/11/2026).** Decisione dell'utente dopo la prima versione: a 1,7 km in media
+dalla strada chi viaggia vede poche case; vuole «qualcosa di umano in vista quasi sempre, qualcosa da raggiungere ogni
+1–2 minuti di corsetta», cioè lungo maestre e carrarecce una casa in vista ogni ~500 m. Le case lungo le strade
+(`CASE_CAMPAGNA.lungoStrade`) ora: un punto ogni 100 m, gruppetto con probabilità 40 % (maestra), 34 % (carrareccia),
+3 % (mulattiera), ×2 entro 1,8 km da un villaggio o 2,5 km oltre la campagna di un borgo, ×0,5 nella sabbia (steppa,
+prima esclusa); 280 → 220 m fra due gruppetti; la prima casa a 13–48 m dal bordo della carreggiata, la seconda con
+probabilità 45 %, la terza 40 %; uno su due ha l'orto con lo steccato dietro (`kit.orto`). Le case di campagna di un
+blocco si disegnano in una zona di dettaglio sola (`zone: 1`): con 10 case 14 chiamate invece di 25. Le capanne vicino
+a sentieri e mulattiere (entro 1 km) hanno il peso ×1,3: cambia poco (+3 per mondo), perché la distanza minima fra
+capanne le limita già. `VERSIONE_GENERATORE` `+capanne-sentieri-1`.
+
+**Misure** (30 semi, Node; strade: le maestre e le carrarecce, 1.533–1.800 km per mondo; «in vista»: entro 300 m):
+
+| | prima | dopo |
+|---|---|---|
+| case isolate per mondo | 673–936 (media 810) | 4.206–5.142 (media 4.618), di cui ~4.400 lungo le strade |
+| lungo la strada, una casa in vista ogni | 2.483 m | **489 m** (454–529) |
+| strada con una casa entro 300 m | 20 % | 76 % |
+| dalla strada alla casa più vicina | 1,3 km | 0,33 km |
+| capanne per mondo | 1.479–2.198 | 1.484–2.202 |
+| generazione della Carta | media 23,0 s | media 23,1 s (le case non sono nella cache) |
+| case isolate, una volta per Carta nella pagina | 97–191 ms | 317–584 ms |
+| blocco più pieno (seme 259699) | — | 31 case, 14 chiamate, 25.000 triangoli |
+| blocchi con case: mediana / 90° percentile | — | 5 / 12 case |
+
+La stima di partenza (~1.200 case) non bastava: con 1.650 km di maestre e carrarecce, una casa in vista ogni 500 m ne
+chiede da sola ~3.300 gruppetti; ci si arriva con ~4.600 case. Il calcolo nella pagina (~0,4 s una volta, al primo
+blocco) è da spostare nel Worker se su Pages si sente.
 
 ## Fuori dal prototipo (non farlo ora)
 

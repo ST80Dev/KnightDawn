@@ -112,8 +112,17 @@ niente albero abilità. Dettaglio completo (apertura, azioni, mercato) in
   nel sonno 8 % invece di 25 %, e niente animali timidi), **prendere un tizzone** (vale una torcia per il resto di
   quella notte, stessa regola) o spegnere e ripartire. A Prima il fuoco si spegne e resta la **cenere**. Senza fuoco,
   nei biomi freddi (montagna, roccia, neve, ghiaccio, pianura settentrionale), il gelo toglie **Salute −5** (mai sotto
-  1). Dove la legna manca (neve, sentieri d'alta quota) arriveranno **mucchietti di legna sparsa** a terra, che valgono
-  come alberi (deciso con l'utente: niente fascina nello zaino); le capanne dei pastori sono in sospeso; piano in `docs/ESPLORAZIONE_3D.md`, «Viaggio di notte»);
+  1). Dove la legna manca (neve, roccia, sentieri d'alta quota, terre aride) ci sono **mucchietti di legna sparsa** a
+  terra, che valgono come alberi: lungo le strade se ne trova uno entro ~150 m (deciso con l'utente: niente fascina
+  nello zaino); riparo nelle **capanne dei pastori** (sotto);
+- **capanna dei pastori** [decisa con l'utente, 28/11: riparo, interazione, imprevedibilità; probabilità da tarare]:
+  con `E` sulla porta si entra e il caso decide chi c'è, una volta per capanna e per mezza giornata: **vuota** (50 % di
+  giorno, 69 % di notte), il **pastore** (46 % / 28 %: una riga, pane e formaggio per 1 oro, di sera ospitalità per la
+  notte 7 volte su 10, con la cena) o, di rado (4 %), un **animale** rifugiato dentro (lupo, cinghiale, cani). Dormire
+  dentro vale come **al coperto**: niente gelo, Forza +5 e Salute +3 oltre al sonno, niente incontri del sonno
+  all'aperto. Ma circa una notte su otto porta guai: **furto** (9 %: un oggetto dello zaino o 1–5 oro, mai metà
+  dell'oro né ciò che si indossa) o **assalto** (brigante affamato 2,5 %, animale 2 %), raccontati al risveglio e scritti
+  nella cronaca; di giorno ci si riposa un poco al riparo; piano in `docs/ESPLORAZIONE_3D.md`, «Viaggio di notte»);
 - **un pasto al giorno**: si compra in taverna e al mercato, si trova negli eventi; mangiare in taverna non
   consuma lo zaino. Se il giorno passa senza mangiare: niente recupero di Forza nel sonno e un poco di Salute
   persa (proposta: −3), come la Resistenza persa nel librogame. Il pasto si consuma da sé al risveglio, se

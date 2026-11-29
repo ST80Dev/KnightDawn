@@ -66,6 +66,15 @@ Enemies.register({
   sfida: 4, roundMin: 1, roundMax: 2, accettaResa: true, tratti: ['timido'], danno: [4, 9],
   descr: 'Un tagliaborse magro, più svelto che coraggioso. Fugge se può.',
 });
+// Brigante affamato (capanna dei pastori, js/data/events_poi.js): un poveraccio armato di bastone e coltello che
+// cerca riparo o roba da rubare. Tarato come il lupo, che il garzone con il coltello batte più spesso di quanto perda.
+Enemies.register({
+  id: 'banditi.affamato', nome: 'Brigante affamato', tipo: 'umano',
+  categoria: 'bandito', numerosita: 'singolo',
+  sfida: 5.5, roundMin: 2, roundMax: 3, accettaResa: true, danno: [6, 12],
+  descr: 'Magro, gli occhi infossati, un bastone e un coltello arrugginito. Ruba per mangiare, uccide se deve.',
+  incontro: 'Una sagoma si china sul giaciglio, un coltello in mano: un brigante, sorpreso quanto te.',
+});
 Enemies.register({
   id: 'banditi.predone', nome: 'Predone', tipo: 'umano',
   categoria: 'bandito', numerosita: 'singolo',
