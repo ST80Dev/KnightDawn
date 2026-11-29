@@ -3942,6 +3942,35 @@ cache (si calcolano nella pagina, una volta per Carta), quindi non cambiano la v
 | generazione della Carta (Node) | 15,5–20,2 s (media 17,8) | 16,1–21,0 s (media 18,1; i siti +0,34 s) |
 | case di campagna, una volta per Carta nella pagina | 20–44 ms | 81–146 ms |
 
+**Correzione: case verso le strade (29/11/2026).** Decisione dell'utente dopo la prima versione: a 1,7 km in media
+dalla strada chi viaggia vede poche case; vuole «qualcosa di umano in vista quasi sempre, qualcosa da raggiungere ogni
+1–2 minuti di corsetta», cioè lungo maestre e carrarecce una casa in vista ogni ~500 m. Le case lungo le strade
+(`CASE_CAMPAGNA.lungoStrade`) ora: un punto ogni 100 m, gruppetto con probabilità 40 % (maestra), 34 % (carrareccia),
+3 % (mulattiera), ×2 entro 1,8 km da un villaggio o 2,5 km oltre la campagna di un borgo, ×0,5 nella sabbia (steppa,
+prima esclusa); 280 → 220 m fra due gruppetti; la prima casa a 13–48 m dal bordo della carreggiata, la seconda con
+probabilità 45 %, la terza 40 %; uno su due ha l'orto con lo steccato dietro (`kit.orto`). Le case di campagna di un
+blocco si disegnano in una zona di dettaglio sola (`zone: 1`): con 10 case 14 chiamate invece di 25. Le capanne vicino
+a sentieri e mulattiere (entro 1 km) hanno il peso ×1,3: cambia poco (+3 per mondo), perché la distanza minima fra
+capanne le limita già. `VERSIONE_GENERATORE` `+capanne-sentieri-1`.
+
+**Misure** (30 semi, Node; strade: le maestre e le carrarecce, 1.533–1.800 km per mondo; «in vista»: entro 300 m):
+
+| | prima | dopo |
+|---|---|---|
+| case isolate per mondo | 673–936 (media 810) | 4.206–5.142 (media 4.618), di cui ~4.400 lungo le strade |
+| lungo la strada, una casa in vista ogni | 2.483 m | **489 m** (454–529) |
+| strada con una casa entro 300 m | 20 % | 76 % |
+| dalla strada alla casa più vicina | 1,3 km | 0,33 km |
+| capanne per mondo | 1.479–2.198 | 1.484–2.202 |
+| generazione della Carta | media 23,0 s | media 23,1 s (le case non sono nella cache) |
+| case isolate, una volta per Carta nella pagina | 97–191 ms | 317–584 ms |
+| blocco più pieno (seme 259699) | — | 31 case, 14 chiamate, 25.000 triangoli |
+| blocchi con case: mediana / 90° percentile | — | 5 / 12 case |
+
+La stima di partenza (~1.200 case) non bastava: con 1.650 km di maestre e carrarecce, una casa in vista ogni 500 m ne
+chiede da sola ~3.300 gruppetti; ci si arriva con ~4.600 case. Il calcolo nella pagina (~0,4 s una volta, al primo
+blocco) è da spostare nel Worker se su Pages si sente.
+
 ## Fuori dal prototipo (non farlo ora)
 
 Multiplayer, server/VPS, NPC con IA, mobile/touch, modelli esterni, combattimento in 3D, ombre di
