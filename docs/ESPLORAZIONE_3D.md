@@ -3716,6 +3716,31 @@ Fusioni: ~81 tratti per mondo, ~25 km di doppioni tolti. Le coppie che restano s
 strade si separano per più di 150 m e poi si riavvicinano) o paralleli senza un capo in comune. `VERSIONE_GENERATORE`
 `+strade-fuse-1`.
 
+## Incroci senza buchi (29/11/2026) — fatto, misurato, da provare
+
+> Segnalato dall'utente (due immagini, partita Libera): agli incroci la strada secondaria non confluisce nell'altra, si
+> ferma prima e lascia un cuneo di prato; sulla minimappa l'innesto sembra a posto. Regola: dove due strade si incontrano
+> i nastri si raccordano senza buchi, la secondaria entra nel bordo della principale.
+
+**Diagnosi.** Due cause, nessuna delle due nella fusione dei tronchi (#271: il caso misurato era identico prima).
+1. **Fine del nastro a taglio dritto.** Ogni tratto finiva con la sezione perpendicolare: dove due o tre tratti si
+   incontrano ad angolo, fra i tagli restava un triangolo scoperto. La minimappa disegna le linee con le giunzioni tonde,
+   quindi lì il buco non c'era. Misura sulla geometria vera dei nastri (seme 259699, 39 blocchi, punti entro 0,8 della
+   semilarghezza dall'asse dei tratti di un nodo non coperti da alcun triangolo): **27 nodi su 42** con un buco, 83 m².
+2. **Innesto alla porta** (`innestaAllaPorta`): la strada che arriva a una porta già servita si tagliava all'ultimo punto
+   a meno di (somma delle semilarghezze + 1,5 m) dall'altra, ma restava lì, **a fianco**: 3–8 m dall'asse dell'altra. Es.
+   seme 259699, rocca 21 (`&centro=33099,8951`): la maestra finiva a 7,2 m dalla carrareccia.
+
+**Rimedio.** (1) Testata tonda (`STRADA.testata`, `creaNastroStrada` in `js/3d/acqua.js`): dove il tratto finisce
+davvero (incrocio, innesto, meta; `stradeBlocco` lo dice per ogni pezzo con `capiStrade`), mezzo cerchio di raggio la
+semilarghezza a ventaglio, con il bordo sfrangiato come i lati; non al bordo del blocco né ai ponti. (2) `innestaAllaPorta`
+aggiunge al capo tagliato il punto più vicino dell'altra strada: finisce sul suo asse. `VERSIONE_GENERATORE` `+innesti-1`.
+
+**Misure** (dopo: 0 nodi con buco su 42, 0 m²); innesti di fianco (capo di un tratto a meno di 40 m dal fianco di un
+altro, senza capo in comune) con più di 1 m fra la fine e il bordo dell'altro, 30 semi: **396 → 202** su ~2.750
+(oltre 3 m: 315 → 175). Quelli che restano non sono alle porte: strade che finiscono a una meta accanto a un'altra
+strada senza innestarvisi (da guardare caso per caso).
+
 ## Veicoli sulle strade (28/11/2026) — prima PR fatta (tipi 1–3), da provare; carro a buoi nella seconda
 
 > Dalla sessione cardine, deciso dall'utente: il mondo intorno deve sembrare vivo, con veicoli in movimento sulle strade.

@@ -151,7 +151,7 @@ export function creaAcqueScena(acqua, meta, colore, centro, coloreStrada = null)
   // Strade (js/mondo/strade.js): nastro della carreggiata sul terreno disegnato.
   if (acqua.strade?.length && acqua.altezza) {
     const ms = materialeStrada(centro);
-    acqua.strade.forEach((t, n) => gruppo.add(creaNastroStrada(t, ms, acqua.altezza, acqua.quoteStrade?.[n], coloreStrada)));
+    acqua.strade.forEach((t, n) => gruppo.add(creaNastroStrada(t, ms, acqua.altezza, acqua.quoteStrade?.[n], coloreStrada, acqua.capiStrade?.[n])));
   }
   return gruppo.children.length ? gruppo : null;
 }
@@ -172,6 +172,8 @@ const STRADA = {
   // Bordo e superficie (shader, docs/GRAFICA_3D.md): il bordo si mangia fino al 22% della semilarghezza con un rumore
   // del mondo e sfuma nell'erba calpestata; chiazze di tono (2–6 m) e ghiaia scura entro 30 m dalla camera.
   erbaPestata: '#80804e', mangiaBordo: 0.22, periodo: 8192,
+  // Testate tonde agli estremi veri dei tratti (incroci, innesti): spicchi del mezzo cerchio.
+  testata: { spicchi: 6 },
 };
 
 /**
@@ -332,7 +334,8 @@ export function ritagliaStradeNeiPaesi(gruppo, coperto, altezza) {
   const k = STRADA.sezione.length;
   gruppo?.traverse((o) => {
     if (o.name !== 'strada' || !o.geometry?.index) return;
-    const g = o.geometry, p = g.attributes.position.array, w = g.attributes.aPaese.array, m = p.length / 3 / k;
+    const g = o.geometry, p = g.attributes.position.array, w = g.attributes.aPaese.array;
+    const m = g.userData.sezioni ?? p.length / 3 / k;
     let tocca = false;
     for (let i = 0; i < m; i++) {
       const c = (i * k + (k >> 1)) * 3, q = coperto(p[c], p[c + 2]);
@@ -343,6 +346,13 @@ export function ritagliaStradeNeiPaesi(gruppo, coperto, altezza) {
         w[v] = q;
         p[v * 3 + 1] += (altezza(p[v * 3], p[v * 3 + 2]) + 0.01 - p[v * 3 + 1]) * q;
       }
+    }
+    // Testate (dopo la griglia): ogni vertice per conto suo.
+    for (let v = m * k; v < p.length / 3; v++) {
+      const q = coperto(p[v * 3], p[v * 3 + 2]);
+      if (q <= 0) continue;
+      tocca = true; w[v] = q;
+      p[v * 3 + 1] += (altezza(p[v * 3], p[v * 3 + 2]) + 0.01 - p[v * 3 + 1]) * q;
     }
     if (!tocca) return;
     const idx = g.index.array, resta = [];
@@ -363,9 +373,13 @@ export function ritagliaStradeNeiPaesi(gruppo, coperto, altezza) {
  * ruote, centro), ciascuno alla quota del terreno disegnato `altezza(x, z)` (o della strada, `quote[i]`, se data) più
  * STRADA.sopra.
  */
-export function creaNastroStrada(t, mat, altezza, quote = null, coloreClima = null) {
+export function creaNastroStrada(t, mat, altezza, quote = null, coloreClima = null, capi = null) {
   const m = t.length / 3, S = STRADA.sezione, k = S.length;
-  const pos = new Float32Array(m * k * 3), col = new Float32Array(m * k * 3), trasv = new Float32Array(m * k);
+  // Testate tonde agli incroci (STRADA.testata): `capi` = [inizio, fine], vero dove il tratto finisce davvero (incrocio,
+  // innesto, meta), non al bordo del blocco né a un ponte. Vertici in più dopo la griglia delle sezioni.
+  const N = STRADA.testata.spicchi, nCapi = capi ? (capi[0] ? 1 : 0) + (capi[1] ? 1 : 0) : 0, extra = nCapi * (N + 2);
+  const nv = m * k + extra;
+  const pos = new Float32Array(nv * 3), col = new Float32Array(nv * 3), trasv = new Float32Array(nv);
   const base = new THREE.Color(STRADA.colore), erba = new THREE.Color(STRADA.centro), c = new THREE.Color();
   const _clima = new THREE.Color();
   for (let i = 0; i < m; i++) {
@@ -393,6 +407,34 @@ export function creaNastroStrada(t, mat, altezza, quote = null, coloreClima = nu
     }
   }
   sollevaSuTerreno(pos, m, k, altezza);
+  // Testate: mezzo cerchio di raggio la semilarghezza oltre l'ultima sezione, a ventaglio dal centro. Senza, due tratti
+  // che si incontrano ad angolo finivano con un taglio dritto e lasciavano un cuneo di prato fra loro (segnalato
+  // dall'utente; la minimappa no: disegna le linee con le giunzioni tonde). Il bordo della testata è bordo della
+  // carreggiata (aTrasversale ±1): lo shader lo sfrangia come i lati.
+  const ventagli = [];
+  let v0 = m * k;
+  if (nCapi) for (const fine of [false, true]) {
+    if (!capi[fine ? 1 : 0] || m < 2) continue;
+    const i = fine ? m - 1 : 0, i2 = fine ? m - 2 : 1;
+    const x = t[i * 3], z = t[i * 3 + 1], w = t[i * 3 + 2];
+    let ux = x - t[i2 * 3], uz = z - t[i2 * 3 + 1];
+    const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l;                 // verso fuori dal tratto
+    const c = i * k + (k >> 1), hc = pos[c * 3 + 1];
+    pos.set([x, hc, z], v0 * 3);
+    col.set([col[c * 3], col[c * 3 + 1], col[c * 3 + 2]], v0 * 3);
+    trasv[v0] = 0;
+    for (let q = 0; q <= N; q++) {
+      const a = -Math.PI / 2 + Math.PI * q / N, ca = Math.cos(a), sa = Math.sin(a);
+      // da un lato all'altro passando davanti: direzione u ruotata di a
+      const dx = ux * ca - uz * sa, dz = uz * ca + ux * sa, px = x + dx * w, pz = z + dz * w;
+      const suolo = altezza(px, pz), hs = hc - STRADA.sopra[2];
+      pos.set([px, Math.max(suolo + STRADA.margine, Math.min(hs, suolo + STRADA.scarto)) + STRADA.sopra[0], pz], (v0 + 1 + q) * 3);
+      col.set([col[c * 3], col[c * 3 + 1], col[c * 3 + 2]], (v0 + 1 + q) * 3);
+      trasv[v0 + 1 + q] = 1;
+    }
+    ventagli.push({ c0: v0, i });
+    v0 += N + 2;
+  }
   // Triangoli sempre rivolti verso l'alto (senso antiorario visto da sopra). Prima si giravano solo le normali, ma
   // il materiale a due facce, vedendo il retro dei triangoli, le rigirava di nuovo verso il basso: la strada era
   // illuminata da sotto e usciva quasi nera, «un nastro di stoffa» (segnalazione dell'utente).
@@ -409,13 +451,22 @@ export function creaNastroStrada(t, mat, altezza, quote = null, coloreClima = nu
       else indici.push(p, q, p + 1, p + 1, q, q + 1);
     }
   }
+  for (const { c0 } of ventagli) {
+    for (let q = 0; q < N; q++) {
+      const a = c0, b = c0 + 1 + q, c = c0 + 2 + q;
+      if (giu(a, b, c)) indici.push(a, c, b); else indici.push(a, b, c);
+    }
+  }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geo.setAttribute('aTrasversale', new THREE.BufferAttribute(trasv, 1));
-  geo.setAttribute('aPaese', new THREE.BufferAttribute(new Float32Array(m * k), 1));   // ritagliaStradeNeiPaesi
-  // Metri dal bordo della carreggiata per vertice (solo per suoloStrade, non va sulla scheda).
-  geo.userData.bordo = Float32Array.from(trasv, (s, n) => (1 - Math.abs(s)) * t[Math.floor(n / k) * 3 + 2]);
+  geo.setAttribute('aPaese', new THREE.BufferAttribute(new Float32Array(nv), 1));   // ritagliaStradeNeiPaesi
+  geo.userData.sezioni = m;
+  // Metri dal bordo della carreggiata per vertice (solo per suoloStrade, non va sulla scheda). Le testate: dal vertice
+  // della sezione d'estremità (centro del ventaglio: tutta la semilarghezza; bordo: 0).
+  geo.userData.bordo = Float32Array.from(trasv, (s, n) => (1 - Math.abs(s)) * t[Math.min(m - 1, Math.floor(n / k)) * 3 + 2]);
+  for (const { c0, i } of ventagli) geo.userData.bordo[c0] = t[i * 3 + 2];
   geo.setIndex(indici);
   geo.computeVertexNormals();
   // Luce uniforme in larghezza: in ogni sezione la normale è la media della sezione (segue solo la salita o la discesa
@@ -426,6 +477,11 @@ export function creaNastroStrada(t, mat, altezza, quote = null, coloreClima = nu
     for (let j = 0; j < k; j++) { const v = i * k + j; nx += nor.getX(v); ny += nor.getY(v); nz += nor.getZ(v); }
     const l = Math.hypot(nx, ny, nz) || 1;
     for (let j = 0; j < k; j++) nor.setXYZ(i * k + j, nx / l, ny / l, nz / l);
+  }
+  // Testate: la normale della sezione d'estremità.
+  for (const { c0, i } of ventagli) {
+    const ref = i * k + (k >> 1);
+    for (let q = 0; q <= N + 1; q++) nor.setXYZ(c0 + q, nor.getX(ref), nor.getY(ref), nor.getZ(ref));
   }
   mat.side = THREE.FrontSide;
   const mesh = new THREE.Mesh(geo, mat);

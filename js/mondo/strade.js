@@ -965,10 +965,21 @@ function innestaAllaPorta(carta, tratti, tr) {
     }
     if (taglio < 2 || m - taglio < 4) continue;
     const tieni = inizio ? [taglio, m] : [0, m - taglio];
-    const sl = (a) => a.slice(tieni[0], tieni[1]);
-    tr.fine = { ...f, x: sl(f.x), z: sl(f.z), h: sl(f.h), tipo: sl(f.tipo),
-      attraversamenti: f.attraversamenti.map((a) => ({ ...a, a: a.a - tieni[0], b: a.b - tieni[0] }))
-        .filter((a) => a.a >= 0 && a.b < tieni[1] - tieni[0]) };
+    const sl = (a) => Array.from(a.slice(tieni[0], tieni[1]));
+    const x = sl(f.x), z = sl(f.z), h = sl(f.h), tipo = sl(f.tipo);
+    // Il capo tagliato finisce SULL'asse dell'altra strada, non a fianco (segnalato dall'utente: agli innesti presso le
+    // porte la strada si fermava a 3–8 m dall'altra e lasciava un cuneo di prato). Si aggiunge il punto dell'altra più vicino.
+    const kt = inizio ? 0 : x.length - 1;
+    let jg = 0, md = Infinity;
+    for (let j = 0; j < g.x.length; j++) { const d = Math.hypot(g.x[j] - x[kt], g.z[j] - z[kt]); if (d < md) { md = d; jg = j; } }
+    let sposta = 0;
+    if (md > 0.5) {
+      if (inizio) { x.unshift(g.x[jg]); z.unshift(g.z[jg]); h.unshift(g.h[jg]); tipo.unshift(0); sposta = 1; }
+      else { x.push(g.x[jg]); z.push(g.z[jg]); h.push(g.h[jg]); tipo.push(0); }
+    }
+    tr.fine = { ...f, x: Float64Array.from(x), z: Float64Array.from(z), h: Float64Array.from(h), tipo: Uint8Array.from(tipo),
+      attraversamenti: f.attraversamenti.map((a) => ({ ...a, a: a.a - tieni[0] + sposta, b: a.b - tieni[0] + sposta }))
+        .filter((a) => a.a >= sposta && a.b < tieni[1] - tieni[0] + sposta) };
     return;
   }
 }
@@ -1228,7 +1239,7 @@ export function percorsiStrade(carta, x0, z0, x1, z1) {
  * a cui spianaStrade porta carreggiata e banchina: il nastro può stare piano in larghezza). Nell'alveo dei fiumi è la
  * quota del ponte o del guado che verrà (il profilo salta l'acqua), non il terreno.
  */
-export function stradeBlocco(carta, cx, cz, half, passo = 2, quote = null) {
+export function stradeBlocco(carta, cx, cz, half, passo = 2, quote = null, capi = null) {
   if (!carta.strade) return [];
   const out = [];
   for (const tr of stradeScena(carta).tratti) {
@@ -1236,9 +1247,11 @@ export function stradeBlocco(carta, cx, cz, half, passo = 2, quote = null) {
     if (!f) continue;
     const [a0, b0, a1, b1] = tr.riquadro;
     if (a1 < cx - half || a0 > cx + half || b1 < cz - half || b0 > cz + half) continue;
-    let pezzo = [], hs = [];
-    const chiudi = () => {
-      if (pezzo.length >= 6) { out.push(Float32Array.from(pezzo)); if (quote) quote.push(Float32Array.from(hs)); }
+    // `capi` (facoltativo): per ogni pezzo [inizio, fine], vero dove il pezzo comincia o finisce con il tratto (incrocio,
+    // innesto, meta) e non al bordo del blocco o a un ponte: lì il nastro ha la testata tonda (js/3d/acqua.js).
+    let pezzo = [], hs = [], inizio = false;
+    const chiudi = (fine = false) => {
+      if (pezzo.length >= 6) { out.push(Float32Array.from(pezzo)); if (quote) quote.push(Float32Array.from(hs)); if (capi) capi.push([inizio, fine]); }
       pezzo = []; hs = [];
     };
     for (let i = 0; i < f.x.length; i++) {
@@ -1251,11 +1264,12 @@ export function stradeBlocco(carta, cx, cz, half, passo = 2, quote = null) {
         // Sul ponte niente nastro: la carreggiata è l'impalcato del ponte (js/3d/acqua.js, creaPonte).
         // Al guado neanche: la strada passa sotto l'acqua (prima il nastro la attraversava sopra, segnalato dall'utente).
         if (f.tipo && i > 0 && f.tipo[i - 1] > 0 && f.tipo[i] > 0) { chiudi(); continue; }
+        if (!pezzo.length) inizio = i === 0;
         pezzo.push(x, z, f.semi);
         hs.push(i === 0 ? f.h[0] : f.h[i - 1] + (f.h[i] - f.h[i - 1]) * t);
       }
     }
-    chiudi();
+    chiudi(true);
   }
   return out;
 }
