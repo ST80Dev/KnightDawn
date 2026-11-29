@@ -2817,8 +2817,8 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
     se la differenza è sotto ΔE 20 (Lab) la strada si scurisce, o si schiarisce se è già più chiara, a passi, finché
     arriva a 20, al più ×0,5 o ×1,4. Un calcolo per sezione (ogni ~4 m). Il colore di base resta senza stagioni; cambia
     solo lo stacco, perché il prato cambia. Misurato (semi 259699 e 570549, ΔE mediano strada–prato): sabbia 12,6 → 22,8,
-    pianura settentrionale 8,9 → 16,6 (punti sotto 10: 67 % → 36 %, quasi tutti strade col bordo d'erba sul prato
-    innevato), roccia 14,1 → 17,1; bosco, pianura, collina invariati (22–30). Nella sabbia la strada era già più scura del
+    pianura settentrionale 8,9 → 16,6 (punti sotto 10: 67 % → 36 %; il resto non è ancora spiegato: la
+    misura stima la media della carreggiata col bordo d'erba, non il pixel disegnato), roccia 14,1 → 17,1; bosco, pianura, collina invariati (22–30). Nella sabbia la strada era già più scura del
     prato (67 % della luminanza): schiarirla, come pensato all'inizio, l'avrebbe nascosta di più. Costo: ~2,5 µs in più
     per vertice di strada (~25 ms per blocco con qualche chilometro di strade).
 - **Vegetazione**: `distanzaStrada(carta, x, z)` è pronta; l'esclusione degli alberi dalla carreggiata è della
