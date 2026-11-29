@@ -3890,6 +3890,14 @@ soglia (`borgo3d.js`, G0: 3–6 m di selciato all'esterno), e il nastro della st
 non cambia. Misura (10 semi, 173 porte senza rampa lungo il muro): strada dentro il passaggio **165 → 0** porte; nastro
 che comincia oltre 0,5 m dalla soglia 3 → 1. La rampa di pietra fuori dalla porta e la rampa lungo il muro non cambiano.
 
+**Carta zoomata: segni di rocche e città, rotte** (segnalato dall'utente: cliccando a molti pixel dal segno della rocca
+si finiva dentro il borgo, le strade finivano lontano dal segno; le rotte per mare, larghe almeno 120 m, da vicino erano
+una fascia enorme accanto all'ancora). Il segno dei luoghi maggiori cresce un po' con lo zoom (1 + 0,2·log2 z, fino a
+×1,8); quando il borgo vero è più grande di 1,5 volte il segno, sotto il segno si disegna la sua pianta (i poligoni dei
+piani: rocca, borgo, rampa), velata nel colore del luogo con il contorno, sulla Carta e sulla minimappa. Le strade arrivano
+al contorno, alla porta. Un clic sul segno porta fuori dalla porta (come «Vai a»). Le rotte sono larghe 1,6 pixel a ogni zoom.
+
+
 ## Veicoli sulle strade (28/11/2026) — tipi 1–3 provati e uniti (PR #266); carro a buoi fatto, da provare
 
 > Dalla sessione cardine, deciso dall'utente: il mondo intorno deve sembrare vivo, con veicoli in movimento sulle strade.
