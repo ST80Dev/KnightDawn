@@ -15,7 +15,7 @@
 // oltre la pendenza massima conta come la strada a tornanti che servirebbe: dislivello / p_max × `tornanti`.
 
 import { BIOMA, ACQUA } from './carta.js';
-import { quotaMondo, scavaFiumi, livelloLago, distanzaPiano, raffinaZona, quotaPiano, spianaLuoghi, quotaBase, scavaApprodi,
+import { quotaMondo, scavaFiumi, livelloLago, distanzaPiano, raffinaZona, quotaPiano, spianaLuoghi, quotaBase, scavaApprodi, approdiCarta, pontileScena, APPRODO_SCENA,
   terrenoRipido, distanzaAcqua } from './scena.js';
 import { smoothstep, completa } from './rumore.js';
 
@@ -602,6 +602,13 @@ function portaIn(carta, x, z) {
   return null;
 }
 
+/** L'approdo con il pontile il cui punto di riva è (x, z), o null. */
+function approdoIn(carta, x, z) {
+  if (!carta.traghetti?.length) return null;
+  for (const ap of approdiCarta(carta)) if (ap.tipo === 'pontile' && Math.abs(ap.a.px - x) < 1 && Math.abs(ap.a.pz - z) < 1) return ap;
+  return null;
+}
+
 /** Estremo del tracciato fine: il punto della rete, o l'arrivo della rampa lungo le mura se la porta ne ha una. */
 function estremo(carta, x, z) {
   for (const l of carta.luoghi ?? []) {
@@ -899,6 +906,22 @@ function* tracciaTrattoAPezzi(carta, tr, W = STRADE.scena.corridoio) {
       if (k === kR) break;
       const d = Math.hypot(fx[k] - P.x, fz[k] - P.z);
       hh[k] = qs + (hR - qs) * Math.min(1, d / dR);
+    }
+  }
+  // All'approdo la strada arriva alla quota dell'impalcato (pontileScena, scena.js): piana sul piazzale, poi raccordata
+  // in `raccordoEstremi` m. Prima scendeva fino al punto di riva, quasi al pelo dell'acqua, e tra la strada e
+  // l'impalcato restava un salto fino a 60 cm.
+  for (const inizio of [true, false]) {
+    const k0 = inizio ? 0 : m - 1, ap = approdoIn(carta, fx[k0], fz[k0]);
+    if (!ap) continue;
+    const Pn = pontileScena(carta, ap), piano = APPRODO_SCENA.piazzale[1];
+    let d = 0;
+    for (let i = 0; i < m; i++) {
+      const k = inizio ? i : m - 1 - i;
+      if (i > 0) { const q = inizio ? k - 1 : k + 1; d += Math.hypot(fx[k] - fx[q], fz[k] - fz[q]); }
+      if (d > piano + S.raccordoEstremi) break;
+      const w = d <= piano ? 1 : 1 - (d - piano) / S.raccordoEstremi;
+      hh[k] = hh[k] + (Pn.y + APPRODO_SCENA.pianoPiazzale * Math.min(d, piano) - hh[k]) * w;
     }
   }
   // Pendenza massima del profilo (segnalato dall'utente: gradini a 30–57° verso una rocca): la quota della strada non
