@@ -3920,6 +3920,8 @@ una fascia enorme accanto all'ancora). Il segno dei luoghi maggiori cresce un po
 ×1,8); quando il borgo vero è più grande di 1,5 volte il segno, sotto il segno si disegna la sua pianta (i poligoni dei
 piani: rocca, borgo, rampa), velata nel colore del luogo con il contorno, sulla Carta e sulla minimappa. Le strade arrivano
 al contorno, alla porta. Un clic sul segno porta fuori dalla porta (come «Vai a»). Le rotte sono larghe 1,6 pixel a ogni zoom.
+Tutti i segni crescono con lo zoom (29/11, segnalato dall'utente: da vicino si perdevano): siti, ponti, guadi, valichi,
+approdi ×(1 + 0,4·log2 z) fino a ×3, i luoghi maggiori fino a ×2,2; sulla minimappa ×(1 + 0,35·log2(8/m per pixel)) fino a ×2,2.
 
 
 ## Veicoli sulle strade (28/11/2026) — tipi 1–3 provati e uniti (PR #266); carro a buoi fatto, da provare
