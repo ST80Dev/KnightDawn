@@ -818,6 +818,33 @@ con copertura, fiumi mostrati, clima, luoghi, nomi e fazioni generati dalle stes
 - Copernicus e Terrarium includono edifici e alberi (modelli di superficie): i paesi veri lasciano
   piccoli rilievi dove nel gioco non ci sono.
 
+#### Nord Marche e Romagna — decisioni con l'utente (29/11/2026)
+- **Area:** quadrato di **82×82 km** centrato a 43,795 N e 12,29 E, cioè da 11,78 a 12,80 E e da 43,43 a 44,16 N.
+  Comprende l'entroterra dalle colline di Cesena a quelle di Pesaro, il crinale (Mandrioli, Fumaiolo,
+  Alpe della Luna), Carpegna, Nerone e Catria, la Valtiberina e il versante toscano del Mandrioli (le due valli
+  dei valichi). L'angolo nord-est resta **mare** (triangolo tra Cesena e Gradara, ~6 %). Tavullia è dentro, a
+  ~4 km dal bordo est. Scala **1:1**: niente distanze accorciate.
+- **Fonte unica: Copernicus GLO-30** (rilievo DEM e maschera delle acque WBM), preparata in anticipo da
+  `tools/dem/make_regione.py` in `assets/terrain/nordmarche/`. Niente download durante il gioco. Proiezione:
+  Mercatore trasverso locale centrato sulla regione (deformazione < 0,01 %). Attribuzione nei crediti.
+- **File:** Carta da 1 km (13 KB, media della cella), mare per cella (7 KB), griglia fine da 62,5 m
+  (2,2 MB, gzip di righe in differenze, decompresso con `DecompressionStream` del browser).
+  Dettaglio delle Scene (deciso con l'utente): **tessere preparate da 31,25 m** dalla stessa fonte, ~7 MB in tutto,
+  1–4 tessere di ~75 KB per Scena; dettaglio procedurale solo sotto i ~30 m. Si preparano con il passo (c).
+- **Mare:** dalla WBM (codice 1, collegato al bordo), non da «quota ≤ 0». Fondale stilizzato come nel mondo
+  generato: 40 m al primo punto di mare, poi 3 m per km.
+- **Densità dei luoghi:** la stessa del mondo generato (luoghi maggiori ogni ~18 km): con ~6.300 km² di terra,
+  circa 15–20 luoghi maggiori.
+- **Laghi artificiali** (Ridracoli, Mercatale): si tengono; il drenaggio li ritrova dalla superficie del DSM.
+- **Clima reale:** temperatura dalla quota e dalla latitudine vera, nessuna fascia compressa (niente aride).
+- **Confini:** i bordi di terra non si attraversano; oltre, il rilievo si vede fino all'orizzonte [proposta].
+- **Adattamenti del generatore (passo b, da verificare in Node):** fiumi che escono dal bordo (Savio, Marecchia,
+  Conca, Foglia, Metauro verso nord-est, Tevere a sud); valichi: quelli veri sono pochi e bassi (Viamaggio
+  983 m, Bocca Trabaria 1049 m, Mandrioli 1173 m), soglia minima proposta ~850 m in questa modalità; regole di
+  varietà del rilievo (deserto, neve, catene, fondovalle–crinale) come semplici letture; massicci vuoti.
+- **Passi (PR):** (a) rilievo come Carta e griglia fine nella vista della Carta (`?carta&mondo=reale`);
+  (b) generatore sul rilievo vero; (c) Scene a piedi; (d) voce nel menu d'avvio e salvataggi.
+
 ## M7 — Rocca e borgo — fase corrente
 
 > Ripresa dopo la chiusura della milestone «Prestazioni» (21/11/2026): i contenuti nuovi seguono le regole di
