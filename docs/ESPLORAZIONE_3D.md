@@ -892,6 +892,12 @@ con copertura, fiumi mostrati, clima, luoghi, nomi e fazioni generati dalle stes
     0,3–6 km²). Sulla Carta le celle allagate per più del 40 % sono lago (luoghi e biomi lo vedono). Niente approdi.
     Semi di prova: 570549 → 4 laghi (0,3–4,9 km²); 12345 → 4; 777 → 2. In modalità reale i laghi delle Scene vengono
     solo dai laghi fini (veri e inventati), non dall'indicatore a 1 km.
+- **Passo (d), menu e salvataggi (29/11/2026):** nel menu d'avvio, «Nuova partita» ha la riga «Mondo» (mondo generato /
+  Nord Marche e Romagna). Ogni mondo ha le sue partite: `Save.mondo` nel salvataggio e slot a parte (7 Libera, 8 Storia
+  sul mondo reale; 0 e 6 restano del mondo generato), con «Continua», «Scarica» e il file JSON che porta il suo mondo.
+  La partenza a Tavullia resta solo nel mondo generato. La vista della Carta genera le anteprime nel mondo della
+  partita. Crediti del rilievo (Copernicus) nel menu. `?mondo=reale` da solo resta la scorciatoia di sviluppo senza
+  salvataggi; `?mondo=reale&libera` (o `&storia`) continua o comincia la partita del mondo reale.
 
 ## M7 — Rocca e borgo — fase corrente
 
