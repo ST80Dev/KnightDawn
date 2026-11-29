@@ -2653,6 +2653,7 @@ function guidaInSella(dt) {
     P.t = THREE.MathUtils.clamp(P.t + P.verso * dt / SELLA.durata, 0, 1);
     cavallo.update(dt, null, SELLA_FERMO);
     knight.aggiornaSella(dt, cavallo.sella(), P.t, P.terra);
+    cavallo.aggiornaRedini(P.t >= 1 ? knight.mani(_mani) : null);
     if (P.verso > 0 && P.t >= 1) sella.passaggio = null;
     if (P.verso < 0 && P.t <= 0) {
       sella.passaggio = null;
@@ -2675,7 +2676,9 @@ function guidaInSella(dt) {
   }
   cavallo.update(dt, null, input);
   knight.aggiornaSella(dt, cavallo.sella());
+  cavallo.aggiornaRedini(knight.mani(_mani));    // le redini vanno alle mani, appena posate
 }
+const _mani = [new THREE.Vector3(), new THREE.Vector3()];
 /** Camera: perno più alto e distanza più lunga in sella; la rotella resta libera (si scala la sua distanza). */
 // Camera che segue l'andatura (approvato dall'utente il 28/11): in sella gira attorno al perno verso un lato (Q lo
 // cambia), più al trotto e al galoppo, e al galoppo si allontana e allarga un poco il campo visivo. Valori per

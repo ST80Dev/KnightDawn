@@ -3056,6 +3056,25 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
    c'è ancora (in Libera il clic sposta e basta), quindi `METRI_PER_PASSO_CAVALLO` si userà lì. Provato in Node
    (salvataggio e ripresa: in sella, vigore, posizione del cavallo) e in headless (ricarica a piedi e in sella).
 
+- **Correzioni dopo la prova dell'utente (29/11)**: girando (in sella o seguendo) il cavallo fa i passi mentre ruota,
+  invece di girare con gli zoccoli che strisciano: la fase delle gambe avanza anche con la rotazione (0,7 m di passi per
+  radiante) e la rotazione chiesta col mouse si consuma a velocità da cavallo (~2,2 rad/s da fermo, 0,8 al galoppo)
+  invece che di colpo. Trotto più lento a parità di velocità: ciclo 2,6–3,7 m (a 8 m/s 2,3 passi al secondo, prima
+  ~3). Galoppo a falcate più lunghe: ciclo 4,6–7,2 m (a 18 m/s 2,5 al secondo, prima ~3,5), zoccolo più alto,
+  escursione a terra fino a 1,4 m (gomito e grassella scorrono fino a ±0,28 m).
+  Testa (stessa richiesta): muso più tozzo (largo ~0,16 m invece di 0,13, più corto in punta e arrotondato) e raccordo
+  con il collo più tondo: il collo non si assottiglia più in cima ma finisce largo dentro la testa, cranio e ganasce
+  partono più indietro e si sovrappongono al collo, e un'ellissoide di «gola» riempie l'angolo sotto la nuca. Narici,
+  occhi, guance e morso spostati sulla superficie nuova. 5.656 triangoli (prima 5.536), stesse 15 chiamate.
+  Corpo e zampe (stesso giorno, «un cilindro orizzontale con le zampe a stecchino»): tronco più profondo alle spalle
+  (0,38 m sotto l'asse) e alla groppa (0,36), ventre più alto in mezzo (0,31–0,32), più largo a spalle e anche; parte
+  alta delle gambe (avambraccio, coscia) più grossa e larga fin sotto il ventre, dove la gamba esce dal corpo, invece di
+  restare nascosta dentro; ginocchio, garretto e stinco un poco più robusti; due rilievi sotto petto e groppa raccordano
+  il tronco alle gambe. Nessun triangolo in più. **Redini**: due strisce di cuoio (prismi a 3 facce, 10 tratti) dal
+  morso lungo i lati del collo fino alle mani del cavaliere in sella (`knight.mani()`, dopo la sua posa) o all'arcione
+  quando nessuno le tiene; una mesh in più rifatta a ogni fotogramma (120 triangoli, stesso materiale del corpo).
+  Totale: 5.776 triangoli, 16 chiamate, 13 oggetti (le redini non sono uno snodo: il tetto di 12 snodi resta).
+
 ### Accordi con le altre sessioni (novembre 2026)
 
 - **M1 - Grafica**: la posa in sella in `knight3d.js` la fa questa sessione, con gli stessi snodi e le stesse misure,
