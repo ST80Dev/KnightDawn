@@ -1,19 +1,18 @@
 // Knight Dawn — Catalogo degli incarichi (motore in js/incarichi.js, progetto in docs/MISSIONI.md: contiene
 // anticipazioni). Ogni incarico è verificato in Node da tools/verifica_incarichi.js: tutte le strade finiscono, ognuno
-// si può completare e fallire, le ricompense restano nei limiti (Incarichi.LIMITI).
+// si può completare e fallire, ricompense e rischio dichiarato restano nei limiti.
 
 const _giorno = () => (typeof Calendar === 'undefined' || Calendar.indiceNelGiorno() <= 3);
-const _GIORNO = '(di giorno, fino a Nona)';
 const NON_ORA = { text: 'Non ora' };
 
 // ─── Veglia: il fagotto per il villaggio ─────────────────────────────────────
 Incarichi.registra({
-  id: 'veglia.fagotto', fase: 'veglia', titolo: 'Il fagotto della vedova',
+  id: 'veglia.fagotto', fase: 'veglia', titolo: 'Il fagotto della vedova', rischio: 2,
   requisiti: () => _giorno(),
   offerta: {
     dove: { porta: 'taverna' }, chi: "L'oste",
     testo: 'L\'oste ti chiama da parte e ti mette in mano un fagotto legato con lo spago. «Va alla vedova del villaggio qui vicino, entro due giorni. Lei paga alla consegna. E non fermarti a chiacchierare per strada.»',
-    accetta: 'Prendere il fagotto', rifiuta: 'Non ora',
+    accetta: 'Prendere il fagotto',
     voce: { chi: 'Voce di taverna', testo: 'L\'oste cerca qualcuno con le gambe buone per una consegna fuori porta.' },
   },
   scadenza: 2 * 24 * 60,
@@ -50,7 +49,7 @@ Incarichi.registra({
         { text: 'Richiudere tutto e consegnarlo', minuti: 15, vai: 'riuscito',
           reply: 'La vedova non nota lo spago allentato, o fa finta. Ti paga.' },
         { text: 'Tenere il borsellino e sparire', effects: [{ type: 'oro', delta: 4 }, { type: 'onore', delta: -1 }], vai: 'fallito',
-          reply: 'Ti allontani in fretta. Alle tue spalle, nessuno chiama.' },
+          fatto: 'vedova.derubata', reply: 'Ti allontani in fretta. Alle tue spalle, nessuno chiama.' },
       ],
     },
   },
@@ -60,19 +59,19 @@ Incarichi.registra({
 
 // ─── Veglia: la notte all'ovile ──────────────────────────────────────────────
 Incarichi.registra({
-  id: 'veglia.ovile', fase: 'veglia', titolo: 'Una notte all\'ovile',
+  id: 'veglia.ovile', fase: 'veglia', titolo: 'Una notte all\'ovile', rischio: 2,
   requisiti: ctx => ctx.knight.rango !== 'garzone' && _giorno(),
   offerta: {
     dove: { porta: 'stalla' }, chi: 'Lo stalliere',
     testo: 'Lo stalliere si gratta la barba. «Mio cugino tiene le pecore all\'ovile qui sopra. Qualcosa gliele porta via di notte. Uno scudiero che vegli fino all\'alba lo pagherebbe volentieri. Stanotte, o al più domani.»',
-    accetta: 'Accettare', rifiuta: 'Non ora',
+    accetta: 'Accettare',
     voce: { chi: 'Voce di cortile', testo: 'All\'ovile perdono pecore di notte; cercano qualcuno che sappia tenere una lama.' },
   },
   scadenza: 36 * 60,
   inizio: 'guardia',
   tappe: {
     guardia: {
-      dove: { sito: ['ovile'], entro: 5000 }, ore: 'notte', proposito: 'Vegliare sul gregge dell\'ovile, di notte.',
+      dove: { sito: ['ovile'], entro: 5000 }, ore: 'notte', proposito: 'Vegliare sul gregge dell\'ovile.',
       titolo: 'L\'ovile',
       testo: 'Il pastore ti indica il recinto con il mento e si stringe nel mantello. Le pecore si ammassano nel buio; il cane ringhia verso il bosco.',
       opzioni: [
@@ -103,7 +102,7 @@ Incarichi.registra({
       testo: 'Il cielo schiarisce sulle colline. Il pastore conta le pecore due volte, poi ti cerca con lo sguardo e fruga nella scarsella.',
       opzioni: [
         { text: 'Accettare la paga', minuti: 180, vai: 'riuscito', reply: 'Tre monete calde di mano.' },
-        { text: 'Rifiutare la paga: è povera gente', minuti: 180, vai: 'riuscito', ricompensa: { onore: 1, esperienza: 5 },
+        { text: 'Rifiutare la paga: è povera gente', minuti: 180, vai: 'riuscito', ricompensa: { onore: 1, esperienza: 5, fatto: 'pastore.amico' },
           reply: 'Il pastore ti guarda come si guarda un cavaliere.' },
       ],
     },
@@ -125,12 +124,12 @@ Incarichi.registra({
 
 // ─── Dopo l'investitura: il debito del mugnaio ───────────────────────────────
 Incarichi.registra({
-  id: 'errante.debito', fase: 'errante', titolo: 'Il debito del mugnaio',
+  id: 'errante.debito', fase: 'errante', titolo: 'Il debito del mugnaio', rischio: 2,
   requisiti: () => _giorno(),
   offerta: {
-    dove: { porta: 'mercato' }, chi: 'Il mercante',
-    testo: 'Il mercante ti squadra il mantello nuovo. «Un cavaliere. Bene. Un mugnaio qui attorno mi deve dodici monete da un anno. Riportamele entro tre giorni e cinque sono tue.»',
-    accetta: 'Accettare', rifiuta: 'Non ora',
+    dove: { porta: 'mercato', luogo: 'ovunque', entro: 30000 }, chi: 'Un mercante', prob: 0.6, durata: 3,
+    testo: 'Il mercante ti squadra il mantello. «Un cavaliere. Bene. Un mugnaio qui attorno mi deve dodici monete da un anno. Riportamele entro tre giorni e cinque sono tue.»',
+    accetta: 'Accettare',
     voce: { chi: 'Voce di mercato', testo: 'Al mercato c\'è chi cerca un uomo d\'arme per riscuotere un credito.' },
   },
   scadenza: 3 * 24 * 60,
@@ -141,9 +140,8 @@ Incarichi.registra({
       titolo: 'Il mugnaio',
       testo: 'Il mugnaio è infarinato fino ai gomiti. Dietro di lui, su un pagliericcio, un bambino tossisce. «Dodici monete? Le ho spese in medicine. Ditegli che pagherò al raccolto.»',
       opzioni: [
-        { text: 'Pretendere il debito, adesso', minuti: 20,
-          caso: [{ p: 0.7, vai: 'pagato' }, { p: 0.3, vai: 'figli' }] },
-        { text: 'Concedergli tempo fino al raccolto', minuti: 10, vai: 'ritorno', reply: 'Il mugnaio ti benedice sottovoce.' },
+        { text: 'Pretendere il debito, adesso', minuti: 20, caso: [{ p: 0.7, vai: 'pagato' }, { p: 0.3, vai: 'figli' }] },
+        { text: 'Concedergli tempo fino al raccolto', minuti: 10, vai: 'ritorno', fatto: 'mugnaio.grato', reply: 'Il mugnaio ti benedice sottovoce.' },
         NON_ORA,
       ],
     },
@@ -162,7 +160,7 @@ Incarichi.registra({
       testo: 'Il mugnaio scava sotto una pietra del focolare e ti mette in mano un sacchetto: dodici monete, contate due volte. Non ti guarda.',
       opzioni: [
         { text: 'Prendere le monete', vai: 'consegna' },
-        { text: 'Lasciargliele, dopotutto', vai: 'ritorno', reply: 'Rimetti il sacchetto sul focolare ed esci.' },
+        { text: 'Lasciargliele, dopotutto', vai: 'ritorno', fatto: 'mugnaio.grato', reply: 'Rimetti il sacchetto sul focolare ed esci.' },
       ],
     },
     consegna: {
@@ -194,4 +192,148 @@ Incarichi.registra({
   },
   ricompensa: { oro: 5, esperienza: 8 },
   fallimento: { testo: 'Il mercante non ti affiderà altro.', esperienza: 2 },
+});
+
+// ─── Dopo l'investitura: tre erbe per il guaritore (passi in ordine libero) ───
+Incarichi.registra({
+  id: 'errante.erbe', fase: 'errante', titolo: 'Tre erbe per il guaritore', rischio: 2, perLuogo: true,
+  requisiti: () => _giorno(),
+  offerta: {
+    dove: { porta: 'guaritore', luogo: 'ovunque' }, chi: 'Il guaritore', prob: 0.5, durata: 4,
+    testo: 'Il guaritore conta i vasetti vuoti con un dito. «Mi mancano tre cose: la radice amara che cresce nei boschi di giorno, il fiore pallido che si apre solo di notte, e il muschio della gora di un mulino. In qualunque ordine, ma entro quattro giorni: la febbre non aspetta.»',
+    accetta: 'Accettare',
+    voce: { chi: 'Voce di bottega', testo: 'Un guaritore cerca chi gli raccolga erbe fuori porta. Paga in monete, e in rimedi.' },
+  },
+  scadenza: 4 * 24 * 60,
+  inizio: ['radice', 'fiore', 'muschio', 'consegna'],
+  tappe: {
+    radice: {
+      dove: { fuori: true, oltre: 900 }, ore: 'giorno', proposito: 'La radice amara, nei boschi, di giorno.',
+      titolo: 'La radice amara',
+      testo: 'Fra le felci, dove la terra è scura, spunta il ciuffo di foglie che il guaritore ti ha descritto. Bisogna scavare.',
+      opzioni: [
+        { text: 'Scavare con pazienza (2 ore)', minuti: 120, effects: [{ type: 'forza', delta: -6 }],
+          caso: [{ p: 0.75, vai: 'chiusa', reply: 'La radice viene via intera, lunga come un dito.' },
+                 { p: 0.25, vai: 'cinghiale', reply: 'Un grugnito alle tue spalle: non sei l\'unico che scava qui.' }] },
+        NON_ORA,
+      ],
+    },
+    cinghiale: {
+      dove: { qui: true }, proposito: 'La radice amara, nei boschi, di giorno.',
+      titolo: 'Il padrone del bosco',
+      testo: 'Un cinghiale abbassa il muso, le zanne gialle, e raspa la terra.',
+      opzioni: [
+        { text: 'Tenere il terreno', combat: { enemy: 'bestie.cinghiale', vittoria: 'chiusa', stallo: 'chiusa', fuga: 'radice', resa: 'radice', altrimenti: 'fallito' } },
+        { text: 'Lasciargli il posto e cercare altrove', minuti: 60, vai: 'radice' },
+      ],
+    },
+    fiore: {
+      dove: { fuori: true, oltre: 900 }, ore: 'notte', proposito: 'Il fiore pallido, all\'aperto, di notte.',
+      titolo: 'Il fiore pallido',
+      testo: 'Al buio, fra l\'erba alta, qualcosa di bianco si apre lentamente. Il fiore. Lì vicino, un fruscio.',
+      opzioni: [
+        { text: 'Coglierlo in fretta', minuti: 20, caso: [{ p: 0.6, vai: 'chiusa', reply: 'Lo avvolgi in un panno umido, come ti è stato detto.' },
+          { p: 0.4, vai: 'lupi', reply: 'Il fruscio diventa un ringhio.' }] },
+        { text: 'Aspettare immobile che il fruscio passi (1 ora)', minuti: 60, vai: 'chiusa', reply: 'Passa. Il fiore è tuo.' },
+        NON_ORA,
+      ],
+    },
+    lupi: {
+      dove: { qui: true }, proposito: 'Il fiore pallido, all\'aperto, di notte.',
+      titolo: 'Nel buio',
+      testo: 'Un lupo, poi l\'ombra di un secondo dietro di lui.',
+      opzioni: [
+        { text: 'Difenderti', combat: { enemy: 'bestie.lupo', vittoria: 'chiusa', stallo: 'chiusa', fuga: 'fiore', resa: 'fiore', altrimenti: 'fallito' } },
+        { text: 'Ritirarti piano, senza voltare le spalle', vai: 'fiore', reply: 'Ti lasciano andare. Il fiore resta lì.' },
+      ],
+    },
+    muschio: {
+      dove: { sito: ['mulino'], max: 12000 }, ore: 'giorno', proposito: 'Il muschio della gora, a un mulino.',
+      titolo: 'La gora del mulino',
+      testo: 'L\'acqua corre veloce sotto la ruota; sulle pietre del canale cresce un muschio verde scuro. Il mugnaio ti guarda dall\'uscio.',
+      opzioni: [
+        { text: 'Chiedere il permesso e raccoglierlo (1 ora)', minuti: 60, vai: 'chiusa', reply: 'Il mugnaio fa un cenno. Ti bagni fino alle ginocchia, ma il muschio è tuo.' },
+        { text: 'Il mugnaio ti riconosce: lasciarti aiutare', serveFatto: 'mugnaio.grato', minuti: 20, effects: [{ type: 'salute', delta: 10 }],
+          vai: 'chiusa', reply: 'Il mugnaio te lo raccoglie lui, e ti mette in mano una scodella di zuppa.' },
+        NON_ORA,
+      ],
+    },
+    consegna: {
+      dove: { porta: 'guaritore' }, attende: ['radice', 'fiore', 'muschio'], proposito: 'Portare le tre erbe al guaritore.',
+      titolo: 'Il guaritore',
+      testo: 'Il guaritore annusa la radice, guarda il fiore controluce, spreme il muschio fra le dita. Annuisce.',
+      opzioni: [
+        { text: 'Consegnare le erbe', minuti: 15, vai: 'riuscito', reply: 'Monete, e un rotolo di bende pulite.' },
+        { text: 'Chiedere, invece della paga, di curare chi non può pagare', minuti: 15, vai: 'riuscito',
+          ricompensa: { onore: 1, esperienza: 8 }, reply: '«Ce ne sono tanti», dice. E sorride.' },
+      ],
+    },
+  },
+  ricompensa: { oro: 6, oggetto: 'Bende di lino', esperienza: 8 },
+  fallimento: { testo: 'Le erbe non arriveranno in tempo.', esperienza: 2 },
+});
+
+// ─── Dopo l'investitura, lontano: la razzia (committente e rivale) ───────────
+Incarichi.registra({
+  id: 'errante.razzia', fase: 'errante', titolo: 'La razzia', rischio: 4, committente: 'casata',
+  offerta: {
+    dove: { porta: 'palazzo', luogo: 'borgo', oltre: 8000 }, chi: 'Il castellano', prob: 0.5, durata: 3,
+    testo: 'Il castellano della {casata} batte il pugno sul tavolo. «Uomini della {rivale} razziano le nostre terre. Ieri un villaggio qui attorno, domani chissà. Cacciali, e la {casata} saprà essere grata. Due giorni.»',
+    accetta: 'Accettare', rifiuta: 'Non è la mia guerra',
+    voce: { chi: 'Voce di guarnigione', testo: 'In un castello lontano cercano spade per cacciare i razziatori di una casata nemica.' },
+  },
+  scadenza: 2 * 24 * 60,
+  inizio: 'villaggio',
+  tappe: {
+    villaggio: {
+      dove: { sito: ['villaggio', 'ovile'], entro: 9000 }, proposito: 'Cacciare i razziatori della {rivale} dal villaggio.',
+      titolo: 'I razziatori',
+      testo: 'Fumo da un fienile. Tre uomini con i colori della {rivale} caricano sacchi di grano su un carro, mentre gli abitanti guardano da lontano.',
+      opzioni: [
+        { text: 'Attaccarli', combat: { enemy: 'casata.soldato', vittoria: 'bottino', stallo: 'scappati', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Intimare in nome della {casata} di andarsene',
+          caso: [{ p: 0.45, vai: 'scappati', reply: 'Si guardano, sputano per terra, e lasciano il carro.' },
+                 { p: 0.55, vai: 'scontro', reply: '«E chi sei tu?» Uno sguaina la spada.' }] },
+        { text: 'Aiutare gli abitanti a mettersi in salvo nel bosco', minuti: 90, vai: 'salvati',
+          reply: 'Porti via vecchi e bambini mentre i razziatori finiscono il loro lavoro.' },
+        NON_ORA,
+      ],
+    },
+    scontro: {
+      dove: { qui: true }, proposito: 'Cacciare i razziatori della {rivale}.',
+      titolo: 'Lo scontro', testo: 'Gli altri due si fanno da parte: chi viene avanti porta speroni e una cotta lucida. Il loro capo è un cavaliere.',
+      opzioni: [{ text: 'Battersi', combat: { enemy: 'casata.cavaliere', vittoria: 'bottino', stallo: 'scappati', fuga: 'fallito', altrimenti: 'fallito' } }],
+    },
+    bottino: {
+      dove: { qui: true }, proposito: 'Cacciare i razziatori della {rivale}.',
+      titolo: 'Il carro', testo: 'I razziatori fuggono a piedi. Sul carro: il grano del villaggio, e una cassetta chiusa con dentro monete.',
+      opzioni: [
+        { text: 'Rendere tutto agli abitanti', vai: 'ritorno', fatto: 'razzia.villaggio.grato', reply: 'Il capo del villaggio ti stringe le mani.' },
+        { text: 'Rendere il grano e tenere la cassetta', effects: [{ type: 'oro', delta: 8 }, { type: 'onore', delta: -1 }], vai: 'ritorno' },
+      ],
+    },
+    scappati: {
+      dove: { qui: true }, proposito: 'Cacciare i razziatori della {rivale}.',
+      titolo: 'Via', testo: 'I razziatori se ne vanno col carro mezzo vuoto. Il villaggio è salvo, il grano in parte perso.',
+      opzioni: [{ text: 'Tornare dal castellano', vai: 'ritorno' }],
+    },
+    salvati: {
+      dove: { qui: true }, proposito: 'Riferire al castellano.',
+      titolo: 'Al sicuro', testo: 'Dal bosco guardate il fumo salire. Nessuno è morto; il grano è perso.',
+      opzioni: [{ text: 'Tornare dal castellano', vai: 'riferire' }],
+    },
+    ritorno: {
+      dove: { porta: 'palazzo' }, proposito: 'Riferire al castellano della {casata}.',
+      titolo: 'Il castellano', testo: 'Il castellano ascolta in piedi. «Bene. La {rivale} imparerà.»',
+      opzioni: [{ text: 'Ricevere la paga', minuti: 15, vai: 'riuscito' }, NON_ORA],
+    },
+    riferire: {
+      dove: { porta: 'palazzo' }, proposito: 'Riferire al castellano della {casata}.',
+      titolo: 'Il castellano', testo: '«Li hai lasciati fare?» Il castellano ti squadra. «Almeno la gente è viva.»',
+      opzioni: [{ text: 'Accettare quello che offre', minuti: 15, vai: 'riuscito',
+        ricompensa: { oro: 4, onore: 1, esperienza: 12, rep: { committente: 1 } } }, NON_ORA],
+    },
+  },
+  ricompensa: { oro: 16, esperienza: 18, rep: { committente: 2, rivale: -2 } },
+  fallimento: { testo: 'La {casata} non dimenticherà chi non ha mantenuto la parola.', esperienza: 4, rep: { committente: -1 } },
 });

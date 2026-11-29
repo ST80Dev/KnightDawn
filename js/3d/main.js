@@ -24,6 +24,7 @@ import { createVillaggioAPezzi, createMonasteroAPezzi, createEremoAPezzi, create
 import { createRovinaAPezzi, createMisteroAPezzi } from './rovine3d.js';
 import { approdiDelBlocco, creaApprodo } from './approdi3d.js';
 import { raggioSito, climaDelLuogo } from '../mondo/siti.js';
+import { generaCasate } from '../mondo/fazioni.js';
 import { NOMI_BIOMI } from '../mondo/carta.js';
 import { createCartaVista, CLASSI_ROCCA } from './cartaVista.js';
 import { mostraMenuAvvio, creaCartaCronista, creaScrittoio, nomeCasuale, creaMeridiana, creaCombattimento, mostraMorte } from './interfaccia.js';
@@ -214,6 +215,7 @@ let orizzonte = null;                     // terreno lontano attorno alla Scena 
 let acqueScena = null;                    // fiumi e laghi in quota della Scena (mesh)
 let livelliAcqua = null;                  // { fiume, lago, cols, cell, half }: pelo dell'acqua per vertice
 let carta = null;                         // Carta del mondo generato (null a Tavullia)
+let casate = null;                        // casate generate dalla Carta (js/mondo/fazioni.js, anticipo di G3), o null
 let scenaAttuale = null;                  // { tipo: 'tavullia' } | { tipo: 'mondo', cx, cz } (centro, m del mondo)
 let statPendenze = '';                    // percentili della pendenza della Scena (F3)
 let vegetazione = null;                   // alberi, arbusti, rocce della Scena (vegetazione3d.js)
@@ -584,7 +586,7 @@ const AZIONI_TASTO = [
   { nome: 'sella', pronta: () => cavallo && !sella.passaggio && (Knight.inSella || cavalloVicino()), esegui: () => montaOSmonta() },
 ];
 let portaVicina = null;                    // { nome, tipo, porta } dell'edificio vicino, o null
-let portaLuogo = null;                     // il luogo (carta.luoghi) dell'edificio vicino: la Veglia vale nel borgo di partenza
+let portaLuogo = null;                     // il luogo (carta.luoghi, o { sito } per un villaggio) dell'edificio vicino
 let _invitoPorta = null;
 function cercaPortaVicina() {
   portaVicina = null;
@@ -604,7 +606,7 @@ function cercaPortaVicina() {
       if (-(dx0 * p.nx + dz0 * p.nz) < PORTA.rivolto) continue;        // rivolto verso la porta
       migliore = d;
       portaVicina = e;
-      portaLuogo = r.luogo ?? null;
+      portaLuogo = r.luogo ?? (r.sito ? { sito: r.sito } : null);
     }
   }
   if (!_invitoPorta) _invitoPorta = avvisoHud('', 'messaggio');
@@ -637,7 +639,8 @@ const cartaCronista = creaCartaCronista({
 const ESCI = { testo: 'Esci', scegli: () => cartaCronista.chiudi() };
 
 /** Nome della casata della rocca di partenza (dal seme; G3 lo riprenderà). */
-const nomeCasata = () => (typeof vegliaNomeCasata === 'function' ? vegliaNomeCasata(carta?.seme ?? 0) : 'la casata');
+const nomeCasata = () => casataPartenza()?.nome ?? (typeof vegliaNomeCasata === 'function' ? vegliaNomeCasata(carta?.seme ?? 0) : 'la casata');
+const casataPartenza = () => { const c = casate?.casate.find((x) => x.partenza); return c ? { id: c.id, nome: c.nome } : null; };
 
 /** Dormire fino a Prima in un luogo del borgo (stalla, taverna): come R di sera, più i bonus del letto. */
 function dormiNelBorgo({ dove, forza = 0, salute = 0 }) {
@@ -889,8 +892,8 @@ function diarioSezione(id) {
   }
   if (id === 'propositi') {
     if (!(inStoria() && Calendar.inVeglia)) {
-      const inc = vociIncarichi();
-      if (inc.length) return { sottotitolo: 'le imprese del cavaliere', blocchi: [{ voci: inc }] };
+      const inc = blocchiIncarichi();
+      if (inc.length) return { sottotitolo: 'le imprese del cavaliere', blocchi: inc };
       return { sottotitolo: 'le imprese del cavaliere', blocchi: [{ testo: inStoria()
         ? 'La Veglia è finita e il mondo è aperto. Le imprese che ti verranno affidate saranno scritte qui, con il tempo che resta e la strada da fare.'
         : 'Nella modalità Libera non ci sono propositi: il mondo è tuo da percorrere.' }] };
@@ -909,7 +912,7 @@ function diarioSezione(id) {
         { segno: Knight.oro >= sogliaO ? 'fatto' : Knight.oro > 0 ? 'mezzo' : 'da fare', nome: 'Mettere da parte il prezzo dell\'investitura',
           info: 'La veglia d\'armi si paga in cera e in monete.', destra: `${Math.min(Knight.oro, sogliaO)} oro su ${sogliaO}` },
         { segno: 'ignoto', nome: '…', info: 'Il resto lo dirà la cappella, quando sarai pronto.' },
-      ] }, ...(vociIncarichi().length ? [{ voci: vociIncarichi() }] : [])],
+      ] }, ...blocchiIncarichi()],
     };
   }
   if (id === 'cronaca') {
@@ -998,7 +1001,8 @@ function annunciaLuoghi(x, z) {
   }
 }
 const contestoEventi = () => ({ casata: nomeCasata(), dormi: dormiNelBorgo, notizia: annotaNotizia, mangia: mangiaSulPosto,
-  trovaSito, storia: inStoria() });
+  trovaSito, storia: inStoria(), casataPartenza: casataPartenza(), casataDi, rivaleDi, rivaliDi: (id) => casate?.rivali(id) ?? [],
+  nomeCasata: (id) => casate?.perId.get(id)?.nome ?? id });
 
 // Scrittoio (J): i fogli delle notizie che il cavaliere ha ricevuto, dal più recente. Mentre è aperto il gioco è fermo.
 const scrittoio = creaScrittoio({
@@ -1011,14 +1015,17 @@ const scrittoio = creaScrittoio({
 
 /** Id dell'evento della Veglia per la porta di un edificio del borgo di partenza (anche dopo la Veglia), o null. */
 function idDellaPorta(e, luogo) {
-  if (!luogo?.partenza || typeof vegliaEventoPer !== 'function') return null;
+  if (!luogo || typeof vegliaEventoPer !== 'function') return null;
+  // Fuori dal borgo di partenza ogni porta ha il suo ruolo, senza i ripieghi del maestro d'armi della Veglia.
+  if (!luogo.partenza) return (typeof VEGLIA_EDIFICI !== 'undefined' && VEGLIA_EDIFICI[e.tipo]) || null;
   const presenti = new Set();
-  for (const r of rocche) if (r.luogo?.partenza) for (const ed of r.edifici ?? []) presenti.add(ed.tipo);
+  const stesso = (r) => (luogo.sito ? r.sito === luogo.sito : r.luogo && r.luogo.id === luogo.id);
+  for (const r of [...rocche, ...villaggi]) if (stesso(r)) for (const ed of r.edifici ?? []) presenti.add(ed.tipo);
   return vegliaEventoPer(e.tipo, presenti);
 }
 /** Evento della Veglia per la porta di un edificio del borgo di partenza, o null. */
 function eventoDellaPorta(e, luogo) {
-  const id = Calendar.inVeglia ? idDellaPorta(e, luogo) : null;
+  const id = Calendar.inVeglia && luogo?.partenza ? idDellaPorta(e, luogo) : null;
   return id ? Events.getById(id) : null;
 }
 
@@ -1068,9 +1075,11 @@ async function scegliOpzione(ev, o, luogo) {
 
 let edificioAperto = null;                 // tipo dell'edificio della carta aperta (per la bottega)
 let ruoloAperto = null;                    // ruolo della porta aperta per gli incarichi (stalla, taverna, mercato…), o null
+let luogoAperto = null;                    // il luogo della porta aperta, per gli incarichi (luogoInfo), o null
 function apriCronista(e, luogo = null) {
   edificioAperto = e.tipo ?? null;
   ruoloAperto = e.porta ? idDellaPorta(e, luogo)?.slice('veglia.'.length) ?? null : null;
+  luogoAperto = luogoInfo(luogo);
   const ev = eventoDellaPorta(e, luogo);
   if (ev) { mostraEvento(ev, luogo); return; }
   const inc = opzioniIncarichi(ruoloAperto);
@@ -1085,31 +1094,51 @@ function apriCronista(e, luogo = null) {
 }
 
 // ─── Incarichi (js/incarichi.js, catalogo js/data/incarichi.js) ─────────────────────────────────────────────────
-// Solo in Storia. Si ricevono alle porte del borgo di partenza (una scelta in più nella carta) e si annunciano negli
-// avvisi; si seguono nei Propositi del diario; le tappe si aprono alle porte, arrivando al sito legato o camminando
-// fuori dai luoghi (controllo ogni secondo reale, controllaIncarichi). Le scelte passano dagli effetti degli eventi,
-// scontri compresi (applicaConCombattimenti); scadenze, ricompense e Onore li applica il motore.
+// Solo in Storia. Nella Veglia si ricevono alle porte del borgo di partenza; dopo l'investitura anche nei borghi e nei
+// villaggi del mondo, diverse da luogo a luogo e da una finestra di giorni all'altra (Incarichi.offerteAllaPorta), con
+// rischio e profilo della ricompensa scritti sulla carta. Si annunciano negli avvisi, si seguono nei Propositi del
+// diario (da lì si può rinunciare), le tappe si aprono alle porte, arrivando ai siti o camminando fuori dai luoghi
+// (controllo ogni secondo reale, controllaIncarichi). Le scelte passano dagli effetti degli eventi, scontri compresi.
 const incarichiAttivi = () => inStoria() && typeof Incarichi !== 'undefined';
 const partenzaLuogo = () => carta?.luoghi?.find((l) => l.partenza) ?? null;
-/** Il sito più vicino al borgo di partenza fra i tipi dati: il primo tipo che ne ha uno entro `entro` m, altrimenti il più vicino. */
-function trovaSito(tipi, entro = Infinity) {
-  const p = partenzaLuogo();
-  if (!p || !carta?.siti) return null;
-  let riserva = null;
-  for (const t of tipi) {
-    let s = null, d = Infinity;
-    for (const x of carta.siti) if (x.tipo === t) { const dx = Math.hypot(x.x - p.x, x.z - p.z); if (dx < d) { d = dx; s = x; } }
-    if (s && d <= entro) return s;
-    if (s && (!riserva || d < riserva.d)) riserva = { s, d };
-  }
-  return riserva?.s ?? null;
+/** Il sito più vicino a `da` (predefinito: il borgo di partenza) fra i tipi dati (Incarichi.sitoVicino). */
+function trovaSito(tipi, entro = null, da = null) {
+  return typeof Incarichi === 'undefined' ? null : Incarichi.sitoVicino(carta?.siti, tipi, entro, da ?? partenzaLuogo());
 }
-/** Scelte degli incarichi alla porta di questo ruolo: le tappe in corso, poi le richieste nuove. */
+/** Casata del territorio in (x, z), o null (terre di nessuno). */
+function casataDi(x, z) { const c = casate?.casataDi(x, z); return c ? { id: c.id, nome: c.nome } : null; }
+/** La rivale più vicina di una casata, o null. */
+function rivaleDi(id) {
+  const c = casate?.perId.get(id);
+  if (!c) return null;
+  const r = casate.rivali(id).map((x) => casate.perId.get(x)).sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z))[0];
+  return r ? { id: r.id, nome: r.nome } : null;
+}
+/** Il luogo di una porta, come lo vuole il motore degli incarichi: { id, x, z, tipo, partenza, dalPartenza }. */
+function luogoInfo(luogo) {
+  if (!luogo) return null;
+  const l = luogo.sito ? { id: 's' + luogo.sito.id, x: luogo.sito.x, z: luogo.sito.z, tipo: 'villaggio', partenza: false }
+    : { id: 'l' + luogo.id, x: luogo.x, z: luogo.z, tipo: luogo.tipo === 'monastero' ? 'monastero' : 'borgo', partenza: !!luogo.partenza };
+  const p = partenzaLuogo();
+  l.dalPartenza = p ? Math.hypot(p.x - l.x, p.z - l.z) : 0;
+  return l;
+}
+/** Il luogo abitato in cui si trova il cavaliere (entro 350 m dal centro), per gli annunci; o null. */
+function luogoQui(x, z) {
+  if (!carta) return null;
+  const r = Combat.INCONTRI.borgo;
+  const l = (carta.luoghi ?? []).find((q) => Math.hypot(q.x - x, q.z - z) < r);
+  if (l) return luogoInfo(l);
+  const s = (carta.siti ?? []).find((q) => q.tipo === 'villaggio' && Math.hypot(q.x - x, q.z - z) < r * 0.6);
+  return s ? luogoInfo({ sito: s }) : null;
+}
+const ctxIncarichi = (luogo = luogoAperto) => Events._ctx({ ...contestoEventi(), luogo });
+/** Scelte degli incarichi alla porta di questo ruolo: le tappe in corso, poi le richieste di oggi. */
 function opzioniIncarichi(ruolo) {
-  if (!incarichiAttivi() || !ruolo) return [];
-  const ctx = Events._ctx(contestoEventi());
+  if (!incarichiAttivi() || !ruolo || !luogoAperto) return [];
+  const ctx = ctxIncarichi();
   return [
-    ...Incarichi.tappeAllaPorta(ruolo).map((ist) => ({ testo: Incarichi.def(ist.id).titolo, scegli: () => mostraTappa(ist) })),
+    ...Incarichi.tappeAllaPorta(ruolo, luogoAperto).map(({ ist, tid }) => ({ testo: Incarichi.def(ist.id).titolo, scegli: () => mostraTappa(ist, tid) })),
     ...Incarichi.offerteAllaPorta(ruolo, ctx).map((d) => ({ testo: `${d.offerta.chi} ha una richiesta`, scegli: () => mostraOfferta(d) })),
   ];
 }
@@ -1119,70 +1148,73 @@ const _durata = (min) => {
   return h === 1 ? 'un\'ora' : `${h} ore`;
 };
 function mostraOfferta(d) {
+  const ctx = ctxIncarichi(), chi = Incarichi.chiPer(d, ctx);
+  const conflitti = Incarichi.conflitti(d, ctx);
+  const nota = [Incarichi.profilo(d, chi), d.scadenza ? `tempo: circa ${_durata(d.scadenza)}` : null].filter(Boolean).join(' · ');
+  const avviso = conflitti.length ? `Lavori già per la ${conflitti[0].committente.nome}: se accetti, lo verrà a sapere.` : null;
   cartaCronista.mostra({
-    titolo: d.titolo, testo: d.offerta.testo, nota: d.scadenza ? `Tempo: circa ${_durata(d.scadenza)}` : null,
+    titolo: d.titolo, testo: Incarichi.testo(d.offerta.testo, chi) + (avviso ? `\n\n${avviso}` : ''), nota,
     opzioni: [
       { testo: d.offerta.accetta || 'Accettare', scegli: () => {
-        const ist = Incarichi.accetta(d.id, Events._ctx(contestoEventi()));
+        const righe = [];
+        const ist = Incarichi.accetta(d.id, Events._ctx({ ...contestoEventi(), luogo: luogoAperto, log: (m) => righe.push(m) }));
         if (!ist) { cartaCronista.mostra({ titolo: d.titolo, testo: 'Non è più il momento.', opzioni: [ESCI] }); return; }
         annotaCronaca(`Incarico accettato: ${d.titolo}.`);
         salvaOra();
-        cartaCronista.mostra({ titolo: d.titolo, testo: 'Lo segni nel diario, fra i propositi.', opzioni: [ESCI] });
+        cartaCronista.mostra({ titolo: d.titolo, testo: 'Lo segni nel diario, fra i propositi.', righe, opzioni: [ESCI] });
       } },
       { testo: d.offerta.rifiuta || 'Non ora', scegli: () => cartaCronista.chiudi() },
     ],
   });
 }
-function mostraTappa(ist) {
-  const def = Incarichi.def(ist.id), t = Incarichi.tappaDi(ist);
+function mostraTappa(ist, tid) {
+  const def = Incarichi.def(ist.id), t = Incarichi.tappa(ist, tid);
   if (!t) return;
-  const ctx = Events._ctx(contestoEventi());
+  const ctx = ctxIncarichi();
   cartaCronista.mostra({
-    titolo: t.titolo ?? def.titolo, testo: t.testo,
+    titolo: Incarichi.testo(t.titolo ?? def.titolo, ist), testo: Incarichi.testo(t.testo, ist),
     nota: `${def.titolo} · ${Calendar.oraCanonica()} · ${Knight.oro} oro · Forza ${Math.ceil(Knight.forza.cur)}`,
-    opzioni: Incarichi.scelte(ist, ctx).map(({ scelta, disponibile, etichetta }) => ({
-      testo: scelta.text, etichetta, disponibile, scegli: () => scegliTappa(ist, scelta) })),
+    opzioni: Incarichi.scelte(ist, tid, ctx).map(({ scelta, disponibile, etichetta }) => ({
+      testo: Incarichi.testo(scelta.text, ist), etichetta, disponibile, scegli: () => scegliTappa(ist, tid, scelta) })),
   });
 }
-async function scegliTappa(ist, s) {
+async function scegliTappa(ist, tid, s) {
   const def = Incarichi.def(ist.id);
-  if (!s.vai && !s.caso && !s.combat && !s.effects?.length && !s.minuti) { cartaCronista.chiudi(); return; }   // «Non ora»
+  if (Incarichi.ferma(s)) { cartaCronista.chiudi(); return; }   // «Non ora»
   const prima = istantanea();
-  const { righe, combattuto, finita } = await applicaConCombattimenti(Incarichi.effettiDi(ist, s));
+  const { righe, combattuto, finita } = await applicaConCombattimenti(Incarichi.effettiDi(ist, tid, s));
   salvaOra();
   if (finita) return;
-  const frasi = s.racconto ?? (s.reply ? s.reply.split(/(?<=[.!?…»])\s+/) : [s.text]);
+  const reply = Incarichi.testo(s.reply ?? '', ist);
+  const frasi = s.racconto ?? (reply ? reply.split(/(?<=[.!?…»])\s+/) : [Incarichi.testo(s.text, ist)]);
   if (!combattuto) {
     await raccontaAzione({ titolo: def.titolo, frasi, prima, dopo: istantanea() });
     if (!cartaCronista.aperta) return;
   }
   const chiuso = !Incarichi.attivi.includes(ist);
-  if (chiuso) {
-    const esito = Incarichi.chiusi.at(-1).esito;
-    annotaCronaca(`${esito === 'riuscito' ? 'Incarico compiuto' : 'Incarico fallito'}: ${def.titolo}.`);
-    salvaOra();
-  }
-  const segue = !chiuso && Incarichi.segueSubito(ist);
-  cartaCronista.mostra({ titolo: def.titolo, testo: s.reply ?? '', righe,
-    nota: chiuso ? (Incarichi.chiusi.at(-1).esito === 'riuscito' ? 'Incarico compiuto' : 'Incarico fallito') : null,
-    opzioni: segue ? [{ testo: 'Continua', scegli: () => mostraTappa(ist) }] : [ESCI] });
+  const esito = chiuso ? Incarichi.chiusi.at(-1).esito : null;
+  if (chiuso) { annotaCronaca(`${esito === 'riuscito' ? 'Incarico compiuto' : 'Incarico fallito'}: ${def.titolo}.`); salvaOra(); }
+  const segue = Incarichi.segueSubito(ist);
+  cartaCronista.mostra({ titolo: def.titolo, testo: reply, righe,
+    nota: chiuso ? (esito === 'riuscito' ? 'Incarico compiuto' : 'Incarico fallito') : null,
+    opzioni: segue ? [{ testo: 'Continua', scegli: () => mostraTappa(ist, segue) }] : [ESCI] });
 }
 /** Ogni secondo reale: scadenze, richieste nuove negli avvisi, tappe che si aprono per posizione. */
 function controllaIncarichi() {
   if (!incarichiAttivi() || !nelMondo()) return;
-  const ctx = Events._ctx(contestoEventi());
+  const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z;
+  const ctx = ctxIncarichi(luogoQui(x, z));
   for (const d of Incarichi.tick(ctx)) {
     annotaCronaca(`Incarico fallito: ${d.titolo}, il tempo è passato.`);
     annotaNotizia({ tipo: 'notizia', tag: 'incarico.scaduto', chi: 'Il tempo', testo: `${d.titolo}: il tempo è passato.` });
     salvaOra();
   }
-  for (const d of Incarichi.daAnnunciare(ctx)) {
-    annotaNotizia({ tipo: 'voce', tag: 'incarico.' + d.id, chi: d.offerta.voce.chi, fonte: 'sentito nel borgo', testo: d.offerta.voce.testo });
+  if (ctx.luogo) for (const d of Incarichi.daAnnunciare(ctx)) {
+    annotaNotizia({ tipo: 'voce', tag: 'incarico.' + d.id, chi: d.offerta.voce.chi, fonte: 'sentito qui attorno', testo: d.offerta.voce.testo });
   }
   if (cronista || percorso || sella.passaggio) return;
-  const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z, p = partenzaLuogo();
-  const ist = Incarichi.tappaQui({ x, z, dalBorgo: p ? Math.hypot(p.x - x, p.z - z) : Infinity, neiLuoghi: vicinoAiLuoghi(x, z) });
-  if (ist) mostraTappa(ist);
+  const t = Incarichi.tappaQui({ x, z, neiLuoghi: vicinoAiLuoghi(x, z) });
+  if (t) mostraTappa(t.ist, t.tid);
 }
 /** Consigli negli avvisi: un incarico aperto il cui tempo sta per finire (meno di mezza giornata). */
 function consigliIncarichi() {
@@ -1190,25 +1222,43 @@ function consigliIncarichi() {
   return Incarichi.propositi().filter((r) => r.resta != null && r.resta < 720)
     .map((r) => ({ peso: 85, chi: 'Il diario', testo: `${r.titolo}: ${r.resta < 60 ? 'il tempo stringe' : `restano ${_durata(r.resta)}`}.` }));
 }
-/** Voci dei Propositi del diario per gli incarichi aperti (e gli ultimi chiusi). */
-function vociIncarichi() {
+let _rinunciaChiesta = null;               // incarico di cui si è chiesta la rinuncia (il secondo clic conferma)
+/** Blocchi dei Propositi del diario: gli incarichi aperti (con la rinuncia), gli ultimi chiusi, la stima delle casate. */
+function blocchiIncarichi() {
   if (!incarichiAttivi()) return [];
   const pos = nelMondo() ? { x: scenaAttuale.cx + knight.stato.x, z: scenaAttuale.cz + knight.stato.z } : null;
-  const voci = Incarichi.propositi().map((r) => {
-    const parti = [];
-    if (r.meta && pos) {
-      const d = Math.hypot(r.meta.x - pos.x, r.meta.z - pos.z);
-      parti.push(d < 300 ? 'qui' : `${DIREZIONI[Math.round(((Math.atan2(r.meta.x - pos.x, -(r.meta.z - pos.z)) / (Math.PI * 2)) * 8 + 8)) % 8]}, ${cammino(d)}`);
-    }
-    if (r.ore === 'notte') parti.push('di notte');
-    if (r.resta != null) parti.push(r.resta < 60 ? 'il tempo stringe' : `restano ${_durata(r.resta)}`);
-    return { segno: 'mezzo', nome: r.titolo, info: r.proposito, destra: parti.join(' · ') };
-  });
-  for (const c of Incarichi.chiusi.filter((c) => c.esito !== 'rifiutato').slice(-3).reverse()) {
-    const d = Incarichi.def(c.id);
-    if (d) voci.push({ segno: c.esito === 'riuscito' ? 'fatto' : 'ignoto', nome: d.titolo, destra: c.esito === 'riuscito' ? 'compiuto' : 'fallito' });
+  const verso = (m) => {
+    const d = Math.hypot(m.x - pos.x, m.z - pos.z);
+    return d < 300 ? 'qui' : `${DIREZIONI[Math.round(((Math.atan2(m.x - pos.x, -(m.z - pos.z)) / (Math.PI * 2)) * 8 + 8)) % 8]}, ${cammino(d)}`;
+  };
+  const blocchi = [];
+  const aperti = Incarichi.propositi();
+  if (aperti.length) {
+    blocchi.push({ titolo: 'Incarichi', voci: aperti.flatMap((r) => r.mete.map((m, k) => ({
+      segno: 'mezzo', nome: k ? '' : r.titolo, info: m.proposito,
+      destra: [m.meta && pos ? verso(m.meta) : null, m.ore === 'notte' ? 'di notte' : m.ore === 'giorno' ? 'di giorno' : null,
+        !k && r.resta != null ? (r.resta < 60 ? 'il tempo stringe' : `restano ${_durata(r.resta)}`) : null].filter(Boolean).join(' · '),
+    }))) });
+    blocchi.push({ righe: aperti.map((r) => ({
+      nome: r.titolo, info: _rinunciaChiesta === r.ist ? `Sicuro? Rinunciare ${r.rinuncia}.` : `Rinunciare ${r.rinuncia}`,
+      azione: _rinunciaChiesta === r.ist ? 'Conferma' : 'Rinuncia',
+      scegli: () => {
+        if (_rinunciaChiesta !== r.ist) { _rinunciaChiesta = r.ist; diario.apri('propositi'); return; }
+        _rinunciaChiesta = null;
+        Incarichi.rinuncia(r.ist, ctxIncarichi(null));
+        annotaCronaca(`Incarico lasciato: ${r.titolo}.`);
+        salvaOra();
+        diario.apri('propositi');
+      },
+    })) });
   }
-  return voci;
+  const chiusi = Incarichi.chiusi.slice(-3).reverse().map((c) => ({ c, d: Incarichi.def(c.id) })).filter((x) => x.d);
+  if (chiusi.length) blocchi.push({ voci: chiusi.map(({ c, d }) => ({ segno: c.esito === 'riuscito' ? 'fatto' : 'ignoto', nome: d.titolo,
+    destra: { riuscito: 'compiuto', rinunciato: 'lasciato', scaduto: 'tempo scaduto' }[c.esito] ?? 'fallito' })) });
+  const stima = Knight.reputazione.filter((r) => r.id.startsWith('casata.') && r.val !== 0);
+  if (stima.length) blocchi.push({ titolo: 'Le casate', righe: stima.map((r) => ({ nome: r.nome,
+    destra: r.val >= 3 ? 'ti stima molto' : r.val > 0 ? 'ti stima' : r.val <= -3 ? 'ti è nemica' : 'diffida di te' })) });
+  return blocchi;
 }
 function chiudiCronista() { cartaCronista.chiudi(); }
 
@@ -2151,9 +2201,13 @@ async function init() {
     scriviIndirizzo();
   }
 
-  // La casata della rocca di partenza ha un nome generato dal seme (G1, passo 2): la reputazione lo mostra.
+  // Casate generate dalla Carta (anticipo di G3). La reputazione della Veglia («vorn», dei salvataggi di prima) diventa
+  // quella della casata di partenza, che ha lo stesso nome di vegliaNomeCasata.
+  casate = carta ? generaCasate(carta) : null;
+  const cp = casataPartenza();
   const repCasata = Knight.reputazione.find((r) => r.id === 'vorn');
-  if (repCasata) repCasata.nome = nomeCasata();
+  if (repCasata && cp) { repCasata.id = cp.id; repCasata.nome = cp.nome; }
+  else if (repCasata) repCasata.nome = nomeCasata();
   preparaConoscenza();
 
   // Cavallo a piedi: dove sta rispetto al cavaliere (in sella sta sotto di lui, lo dice Knight.inSella).

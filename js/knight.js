@@ -394,6 +394,15 @@ const Knight = {
     this[tipo].cur = Math.max(0, this[tipo].cur - danno);
   },
 
+  // Reputazione presso una casata (−5…+5): la voce si crea alla prima occasione (casate generate, js/mondo/fazioni.js).
+  repDi(id) { const r = this.reputazione.find(x => x.id === id); return r ? r.val : 0; },
+  cambiaRep(id, delta, nome) {
+    let r = this.reputazione.find(x => x.id === id);
+    if (!r) { r = { id, nome: nome || id, val: 0 }; this.reputazione.push(r); }
+    r.val = Math.max(-5, Math.min(5, r.val + delta));
+    return r.val;
+  },
+
   // Modifica Onore (clampa a -5/+5).
   modificaOnore(delta) {
     this.onore = Math.max(-5, Math.min(5, this.onore + delta));

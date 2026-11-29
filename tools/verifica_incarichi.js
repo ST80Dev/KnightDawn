@@ -1,17 +1,20 @@
 #!/usr/bin/env node
 // Knight Dawn — verifica automatica degli incarichi (js/incarichi.js, js/data/incarichi.js), in Node, senza browser.
 // L'utente gioca al buio: questa è la prova principale che il catalogo non ha vicoli ciechi.
-//   node tools/verifica_incarichi.js            controlli completi (esce con 1 se qualcosa non va)
-//   node tools/verifica_incarichi.js --dettagli  in più: esiti per strada e probabilità degli scontri
+//   node tools/verifica_incarichi.js              controlli completi (esce con 1 se qualcosa non va)
+//   node tools/verifica_incarichi.js --dettagli   in più: probabilità degli scontri e misura del rischio
+//   node tools/verifica_incarichi.js --mondi 570549,777   in più: sui mondi generati di quei semi (lento: ~6 s a seme)
 //
-// 1. Struttura: tappe e destinazioni esistono, ogni tappa si raggiunge, da ogni tappa si arriva a una fine anche senza
-//    scelte con requisiti, la riuscita si raggiunge, il fallimento pure (strada o scadenza), ogni scontro ha una tappa
-//    per ogni esito, i tipi di luogo e le ore sono noti.
-// 2. Tutte le strade, col motore vero: ogni scelta, ogni ramo a caso, ogni esito di scontro (forzato), in tre stati del
-//    cavaliere (garzone, scudiero, cavaliere). Ogni strada finisce in pochi passi, senza eccezioni; oro, Onore ed
-//    Esperienza dell'incarico intero restano nei limiti della sua fase (Incarichi.LIMITI).
-// 3. Simulazione: partite a caso col combattimento vero (Combat.resolveAuto); ogni incarico deve riuscire e fallire.
-// 4. Salvataggio: un incarico aperto sopravvive a toJSON/fromJSON e si chiude dopo.
+// 1. Struttura: posti, ore, nemici, destinazioni, attese e fatti noti; probabilità che sommano a 1.
+// 2. Tutti gli stati, col motore vero: dall'accettazione, ogni tappa giocabile in qualunque ordine, ogni scelta, ogni
+//    ramo a caso, ogni esito di scontro forzato, negli stati del cavaliere della fase; anche con tutti i fatti noti.
+//    Nessuno stato senza uscita (vicolo cieco), ogni tappa si gioca, la riuscita e il fallimento si raggiungono, oro,
+//    Onore, Esperienza e reputazione dell'incarico intero restano nei limiti (Incarichi.LIMITI per fase e rischio).
+// 3. Scadenza e rinuncia: chiudono come devono e con costi nei limiti.
+// 4. Simulazione col combattimento vero, e rischio dichiarato confrontato con quello misurato (al più ±1).
+// 5. Offerte: la finestra a caso rispetta la probabilità; due committenti rivali si accorgono l'uno dell'altro.
+// 6. Salvataggio: un incarico aperto sopravvive a toJSON/fromJSON.
+// 7. (--mondi) Sui mondi veri: ogni incarico si offre in almeno un luogo, con i suoi siti; casate coerenti.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -20,19 +23,23 @@ const vm = require('vm');
 const RADICE = path.join(__dirname, '..');
 const SCRIPT = ['js/config.js', 'js/knight.js', 'js/calendar.js', 'js/news.js', 'js/data/enemies.js', 'js/combat.js',
   'js/events.js', 'js/data/items.js', 'js/incarichi.js', 'js/data/incarichi.js'];
+const arg = (n) => { const i = process.argv.indexOf(n); return i < 0 ? null : (process.argv[i + 1] || ''); };
 const DETTAGLI = process.argv.includes('--dettagli');
+const MONDI = arg('--mondi');
 
-const ctx = vm.createContext({ console, Math, JSON, Date, Set, Map, Object, Array });
-for (const f of SCRIPT) vm.runInContext(fs.readFileSync(path.join(RADICE, f), 'utf8'), ctx, { filename: f });
-const G = (expr) => vm.runInContext(expr, ctx);
+const ctxVm = vm.createContext({ console, Math, JSON, Date, Set, Map, Object, Array });
+for (const f of SCRIPT) vm.runInContext(fs.readFileSync(path.join(RADICE, f), 'utf8'), ctxVm, { filename: f });
+const G = (expr) => vm.runInContext(expr, ctxVm);
 const Incarichi = G('Incarichi'), Knight = G('Knight'), Calendar = G('Calendar'), Combat = G('Combat');
-const Events = G('Events'), Enemies = G('Enemies'), Items = G('Items');
+const Events = G('Events'), Enemies = G('Enemies');
 
 const errori = [], avvisi = [];
 const err = (id, m) => errori.push(`${id}: ${m}`);
-const TIPI_SITO = ['villaggio', 'ovile', 'mulino', 'eremo', 'rovina', 'grotta', 'ospizio', 'sentinella', 'abbandonato', 'fantastico', 'accampamento'];
+const TIPI_SITO = ['villaggio', 'ovile', 'mulino', 'eremo', 'rovina', 'grotta', 'ospizio', 'sentinella', 'abbandonato', 'fantastico',
+  'accampamento', 'capanna'];
 const ORE = [undefined, 'giorno', 'sera', 'notte'];
 const FINI = new Set(['riuscito', 'fallito']);
+const LUOGHI = ['partenza', 'borgo', 'villaggio', 'ovunque'];
 
 // ─── Stati del cavaliere ─────────────────────────────────────────────────────
 const STATI = {
@@ -51,245 +58,402 @@ function preparaFase(fase, stato) {
   Incarichi.reset();
   Events.reset();
 }
-// Contesto degli eventi come lo passa il motore 3D, con un sito di ogni tipo a 2 km.
-const trovaSito = (tipi) => ({ x: 2000, z: 0, tipo: tipi[0] });
-const contesto = (extra) => Object.assign(Events._ctx({ trovaSito, storia: true }), extra || {});
-// Porta il calendario a un'ora del giorno (indice canonico) senza cambiare fase.
 function oraA(indice) { if (Calendar.indiceNelGiorno() !== indice) Calendar.avanzaFinoA(indice); }
+const oraPer = (ore) => (ore === 'notte' ? 5 : ore === 'sera' ? 4 : 1);
+
+// Contesto: un luogo adatto all'offerta, due casate rivali, un sito di ogni tipo a 2 km.
+const CASATE = { 'casata.A': { id: 'casata.A', nome: 'Casata Alfa' }, 'casata.B': { id: 'casata.B', nome: 'Casata Beta' } };
+function luogoPer(def, id = 'L1') {
+  const d = def.offerta.dove, q = d.luogo || 'partenza';
+  const dp = d.oltre != null ? d.oltre + 1000 : 0;
+  return { id, x: 0, z: 0, tipo: q === 'villaggio' ? 'villaggio' : 'borgo', partenza: q === 'partenza' || (q === 'ovunque' && dp === 0), dalPartenza: dp };
+}
+function contesto(def, extra) {
+  return Object.assign(Events._ctx({
+    storia: true, luogo: luogoPer(def),
+    trovaSito: (tipi) => ({ x: 2000, z: 0, tipo: tipi[0] }),
+    casataDi: () => CASATE['casata.A'], rivaleDi: (id) => (id === 'casata.A' ? CASATE['casata.B'] : CASATE['casata.A']),
+    nomeCasata: (id) => (CASATE[id] || {}).nome || id,
+  }), extra || {});
+}
 
 // ─── 1. Struttura ────────────────────────────────────────────────────────────
 function destinazioni(s) {
   if (s.combat) return Incarichi.ESITI_SCONTRO.map(e => s.combat[e] || s.combat.altrimenti || 'fallito');
-  if (s.caso) return s.caso.map(c => c.vai);
-  return s.vai ? [s.vai] : [];
+  if (s.caso) return s.caso.flatMap(c => [].concat(c.vai));
+  return s.vai ? [].concat(s.vai) : [];
+}
+const fattiProdotti = new Set();
+for (const d of Object.values(Incarichi.catalogo)) {
+  for (const r of [d.ricompensa, d.fallimento, d.rinuncia]) if (r && r.fatto) fattiProdotti.add(r.fatto);
+  for (const t of Object.values(d.tappe)) for (const s of t.opzioni) {
+    if (s.fatto) fattiProdotti.add(s.fatto);
+    if (s.ricompensa && s.ricompensa.fatto) fattiProdotti.add(s.ricompensa.fatto);
+    for (const c of s.caso || []) if (c.ricompensa && c.ricompensa.fatto) fattiProdotti.add(c.ricompensa.fatto);
+  }
 }
 function struttura(def) {
   const id = def.id, tappe = def.tappe || {};
   if (!['veglia', 'errante'].includes(def.fase)) err(id, `fase sconosciuta «${def.fase}»`);
   if (!def.titolo) err(id, 'senza titolo');
-  if (!def.offerta || !def.offerta.dove || !Incarichi.RUOLI_PORTA.includes(def.offerta.dove.porta)) err(id, 'offerta senza una porta nota');
-  if (!tappe[def.inizio]) err(id, `tappa d'inizio «${def.inizio}» inesistente`);
-  if (tappe[def.inizio] && tappe[def.inizio].dove.qui) err(id, 'la tappa d\'inizio non può essere «qui»');
+  if (!(def.rischio >= 1 && def.rischio <= 5)) err(id, 'rischio da 1 a 5 mancante');
+  if (def.committente && def.committente !== 'casata') err(id, `committente sconosciuto «${def.committente}»`);
+  const o = def.offerta && def.offerta.dove;
+  if (!o || !Incarichi.RUOLI_PORTA.includes(o.porta)) err(id, 'offerta senza una porta nota');
+  if (o && o.luogo && !LUOGHI.includes(o.luogo)) err(id, `luogo d'offerta sconosciuto «${o.luogo}»`);
+  if (def.fase === 'veglia' && o && (o.luogo || 'partenza') !== 'partenza') err(id, 'nella Veglia gli incarichi stanno nel borgo di partenza');
+  if (def.fase === 'veglia' && def.committente) err(id, 'nella Veglia niente committenti di casata (incarichi semplici)');
+  for (const e of def.esclude || []) if (!Incarichi.catalogo[e]) err(id, `esclude un incarico inesistente «${e}»`);
+  for (const t0 of [].concat(def.inizio)) {
+    if (!tappe[t0]) err(id, `tappa d'inizio «${t0}» inesistente`);
+    else if (tappe[t0].dove.qui) err(id, 'una tappa d\'inizio non può essere «qui»');
+  }
   for (const [tid, t] of Object.entries(tappe)) {
     const dove = t.dove || {};
     const tipi = ['porta', 'sito', 'fuori', 'qui'].filter(k => dove[k]);
     if (tipi.length !== 1) err(id, `tappa ${tid}: «dove» deve avere uno solo fra porta, sito, fuori, qui`);
     if (dove.porta && !Incarichi.RUOLI_PORTA.includes(dove.porta)) err(id, `tappa ${tid}: porta sconosciuta «${dove.porta}»`);
     if (dove.sito && (!Array.isArray(dove.sito) || dove.sito.some(x => !TIPI_SITO.includes(x)))) err(id, `tappa ${tid}: tipo di sito sconosciuto`);
+    if (dove.sito && !(dove.max || dove.entro)) err(id, `tappa ${tid}: un sito senza «entro» né «max» può finire lontanissimo`);
+    if (dove.max > 15000) err(id, `tappa ${tid}: «max» oltre 15 km (a piedi è più di un'ora reale)`);
     if (!ORE.includes(t.ore)) err(id, `tappa ${tid}: ore sconosciute «${t.ore}»`);
     if (!t.testo) err(id, `tappa ${tid}: senza testo`);
-    if (!t.proposito && !def.proposito) err(id, `tappa ${tid}: senza proposito per il diario`);
+    if (!t.proposito) err(id, `tappa ${tid}: senza proposito per il diario`);
+    for (const a of t.attende || []) if (!tappe[a]) err(id, `tappa ${tid}: attende una tappa inesistente «${a}»`);
     if (!(t.opzioni || []).length) err(id, `tappa ${tid}: senza scelte`);
-    if (dove.qui && t.opzioni.some(s => !destinazioni(s).length)) err(id, `tappa ${tid}: una tappa «qui» non può avere «Non ora» (non si riaprirebbe)`);
+    if (dove.qui && t.opzioni.some(s => Incarichi.ferma(s))) err(id, `tappa ${tid}: una tappa «qui» non può avere «Non ora»`);
+    if (dove.qui && t.attende) err(id, `tappa ${tid}: una tappa «qui» non può attendere`);
     for (const s of t.opzioni || []) {
       if (!s.text) err(id, `tappa ${tid}: scelta senza testo`);
-      const n = [s.vai, s.caso, s.combat].filter(Boolean).length;
-      if (n > 1) err(id, `tappa ${tid}, «${s.text}»: vai, caso e combat si escludono`);
+      if ([s.vai, s.caso, s.combat].filter(Boolean).length > 1) err(id, `tappa ${tid}, «${s.text}»: vai, caso e combat si escludono`);
       if (s.caso && Math.abs(s.caso.reduce((a, c) => a + c.p, 0) - 1) > 1e-9) err(id, `tappa ${tid}, «${s.text}»: le probabilità non fanno 1`);
       if (s.combat && !Enemies.catalog[s.combat.enemy]) err(id, `tappa ${tid}: nemico sconosciuto «${s.combat.enemy}»`);
       if (s.combat) for (const k of Object.keys(s.combat)) {
         if (!['enemy', 'terrain', 'altrimenti', ...Incarichi.ESITI_SCONTRO].includes(k)) err(id, `tappa ${tid}: esito di scontro sconosciuto «${k}»`);
       }
-      for (const d of destinazioni(s)) if (!FINI.has(d) && !tappe[d]) err(id, `tappa ${tid}, «${s.text}»: destinazione «${d}» inesistente`);
-      for (const e of s.effects || []) if (typeof e !== 'function' && e.type === 'combat') err(id, `tappa ${tid}: gli scontri vanno in «combat», non negli effetti`);
+      if (s.serveFatto && !fattiProdotti.has(s.serveFatto)) err(id, `tappa ${tid}: il fatto «${s.serveFatto}» non lo lascia nessuno`);
+      for (const d of destinazioni(s)) if (!FINI.has(d) && d !== 'chiusa' && !tappe[d]) err(id, `tappa ${tid}, «${s.text}»: destinazione «${d}» inesistente`);
+      for (const e of s.effects || []) if (typeof e !== 'function' && e.type === 'combat') err(id, `tappa ${tid}: gli scontri vanno in «combat»`);
     }
-  }
-  // Raggiungibilità e uscite.
-  const archi = (tid, soloLibere) => (tappe[tid].opzioni || []).filter(s => !soloLibere || !s.prereq).flatMap(destinazioni);
-  const visita = (da, soloLibere) => {
-    const visti = new Set(), coda = [da];
-    while (coda.length) {
-      const t = coda.pop();
-      if (visti.has(t)) continue;
-      visti.add(t);
-      if (!FINI.has(t) && tappe[t]) coda.push(...archi(t, soloLibere));
-    }
-    return visti;
-  };
-  if (!tappe[def.inizio]) return;
-  const raggiunte = visita(def.inizio, false);
-  for (const tid of Object.keys(tappe)) if (!raggiunte.has(tid)) err(id, `tappa ${tid} irraggiungibile`);
-  if (!raggiunte.has('riuscito')) err(id, 'non si può completare');
-  if (!raggiunte.has('fallito') && !def.scadenza) err(id, 'non si può fallire (né strada né scadenza)');
-  for (const tid of raggiunte) {
-    if (FINI.has(tid)) continue;
-    const r = visita(tid, true);
-    if (!r.has('riuscito') && !r.has('fallito') && !def.scadenza) err(id, `vicolo cieco: da ${tid} non si arriva a una fine senza requisiti`);
-    if (!r.has('riuscito') && !r.has('fallito') && def.scadenza) avvisi.push(`${id}: da ${tid} senza requisiti si esce solo per scadenza`);
-    if (!visita(tid, false).has('riuscito')) avvisi.push(`${id}: da ${tid} la riuscita non è più possibile`);
   }
 }
 
-// ─── 2. Tutte le strade, col motore vero ─────────────────────────────────────
-// Una strada = la sequenza di scelte (indice della scelta, indice del caso o esito dello scontro), tappa per tappa.
-// Si rigioca da capo ogni strada (lo stato del cavaliere è globale), forzando caso ed esiti.
-function giocaStrada(def, fase, stato, strada) {
-  preparaFase(fase, stato);
+// ─── 2. Tutti gli stati ──────────────────────────────────────────────────────
+// Stato = istantanea di cavaliere, calendario e incarichi. Si esplora a grafo (ogni stato una volta sola, per chiave
+// senza Forza, Salute e ora: le scelte sono forzate), quindi le tappe in qualunque ordine non esplodono.
+function istantanea() {
+  return JSON.stringify({ k: { oro: Knight.oro, onore: Knight.onore, rep: Knight.reputazione, zaino: Knight.zaino, equip: Knight.equip,
+    forza: Knight.forza, salute: Knight.salute, volonta: Knight.volonta, primaSangue: Knight.primaSangue },
+    cal: Calendar.toJSON(), inc: Incarichi.toJSON() });
+}
+function ripristina(s) {
+  const d = JSON.parse(s);
+  Object.assign(Knight, { oro: d.k.oro, onore: d.k.onore, reputazione: d.k.rep, zaino: d.k.zaino, equip: d.k.equip,
+    forza: d.k.forza, salute: d.k.salute, volonta: d.k.volonta, primaSangue: d.k.primaSangue });
+  Calendar.fromJSON(d.cal);
+  Incarichi.fromJSON(d.inc);
+}
+function chiave() {
+  const a = Incarichi.attivi[0];
+  return JSON.stringify([a ? [a.aperte.slice().sort(), a.fatte.slice().sort()] : Incarichi.chiusi.at(-1).esito,
+    Knight.oro, Knight.onore, Knight.reputazione.map(r => r.id + r.val).sort(), Incarichi.fatti.slice().sort(), Incarichi.espInAttesa,
+    Knight.zaino.length]);
+}
+const repDi = (id) => Knight.repDi(id);
+function esplora(def, stato, fattiNoti) {
+  const lim = Incarichi.LIMITI[def.fase](def.rischio || 1);
+  preparaFase(def.fase, stato);
   oraA(1);
-  const ist = Incarichi.accetta(def.id, contesto());
-  if (!ist) return { nonOfferto: true };
-  const oro0 = Knight.oro, onore0 = Knight.onore, esp0 = Incarichi.espInAttesa;
+  const ctx = () => contesto(def);
+  const salvaF = Incarichi._inFinestra;
+  Incarichi._inFinestra = () => true;
+  const ist = Incarichi.accetta(def.id, ctx());
+  Incarichi._inFinestra = salvaF;
+  if (!ist) return null;
+  Incarichi.fatti = fattiNoti.slice();
+  const base = { oro: Knight.oro, onore: Knight.onore, esp: 0 };
+  const visti = new Set(), giocate = new Set(), fini = { riuscito: 0, fallito: 0 };
+  const est = { oro: [Infinity, -Infinity], onore: [Infinity, -Infinity], esp: [Infinity, -Infinity], rep: [Infinity, -Infinity] };
+  const pila = [istantanea()];
   const salvaRng = Incarichi.rng, salvaAuto = Combat.resolveAuto;
-  let i = 0, passi = 0;
-  const scelte = [];
+  let stati = 0;
   try {
-    while (Incarichi.attivi.includes(ist)) {
-      if (++passi > 30) return { errore: 'più di 30 tappe: ciclo?', scelte };
-      const t = Incarichi.tappaDi(ist);
-      if (t.ore === 'notte') oraA(5); else if (t.ore === 'giorno') oraA(1);
-      const elenco = Incarichi.scelte(ist, contesto());
-      // Solo scelte che portano avanti («Non ora» non conta come strada) e disponibili in questo stato.
-      const valide = elenco.map((e, k) => ({ ...e, k })).filter(e => destinazioni(e.scelta).length);
-      if (!valide.length) return { errore: `tappa ${ist.tappa}: nessuna scelta porta avanti`, scelte };
-      const passo = strada[i] || { scelta: 0, ramo: 0 };
-      if (!strada[i]) strada[i] = passo;
-      const e = valide[passo.scelta];
-      scelte.push({ tappa: ist.tappa, n: valide.length, rami: e.scelta.combat ? Incarichi.ESITI_SCONTRO.length : e.scelta.caso ? e.scelta.caso.length : 1 });
-      if (!e.disponibile) return { indisponibile: true, scelte };
-      Incarichi.rng = () => { const c = e.scelta.caso; let a = 0; for (let j = 0; j < passo.ramo; j++) a += c[j].p; return a + c[passo.ramo].p / 2; };
-      Combat.resolveAuto = () => ({ esito: Incarichi.ESITI_SCONTRO[passo.ramo], cronaca: [] });
-      Events.applyEffects(Incarichi.effettiDi(ist, e.scelta), contesto());
-      i++;
+    while (pila.length) {
+      const s = pila.pop();
+      ripristina(s);
+      const k = chiave();
+      if (visti.has(k)) continue;
+      visti.add(k);
+      if (++stati > 20000) { err(def.id, 'più di 20000 stati: troppo ramificato?'); break; }
+      const a = Incarichi.attivi[0];
+      if (!a) {   // fine
+        const esito = Incarichi.chiusi.at(-1).esito;
+        fini[esito === 'riuscito' ? 'riuscito' : 'fallito']++;
+        const m = { oro: Knight.oro - base.oro, onore: Knight.onore - base.onore, esp: Incarichi.espInAttesa,
+          rep: Math.max(Math.abs(repDi('casata.A')), Math.abs(repDi('casata.B'))) };
+        for (const x of ['oro', 'onore', 'esp', 'rep']) { est[x][0] = Math.min(est[x][0], m[x]); est[x][1] = Math.max(est[x][1], m[x]); }
+        if (m.oro > lim.oro) err(def.id, `(${stato}) oro +${m.oro} oltre il limite ${lim.oro}`);
+        if (Math.abs(m.onore) > lim.onore) err(def.id, `(${stato}) Onore ${m.onore} oltre ±${lim.onore}`);
+        if (m.esp > lim.esperienza || m.esp < 0) err(def.id, `(${stato}) Esperienza ${m.esp} fuori dai limiti (${lim.esperienza})`);
+        if (m.rep > lim.rep) err(def.id, `(${stato}) reputazione ±${m.rep} oltre ±${lim.rep}`);
+        continue;
+      }
+      const attive = Incarichi.tappeAttive(a);
+      if (!attive.length) { err(def.id, `(${stato}) vicolo cieco: nessuna tappa giocabile (aperte ${a.aperte}, fatte ${a.fatte})`); continue; }
+      let mosse = 0;
+      // Una tappa «qui» va giocata subito: nel gioco è l'unica carta.
+      const qui = Incarichi.segueSubito(a);
+      for (const tid of qui ? [qui] : attive) {
+        ripristina(s);
+        const t = Incarichi.tappa(Incarichi.attivi[0], tid);
+        oraA(oraPer(t.ore));
+        const elenco = Incarichi.scelte(Incarichi.attivi[0], tid, ctx());
+        const dopoOra = istantanea();
+        elenco.forEach((e, iScelta) => {
+          if (Incarichi.ferma(e.scelta) || !e.disponibile) return;
+          const rami = e.scelta.combat ? Incarichi.ESITI_SCONTRO.length : e.scelta.caso ? e.scelta.caso.length : 1;
+          for (let ramo = 0; ramo < rami; ramo++) {
+            ripristina(dopoOra);
+            const ist2 = Incarichi.attivi[0];
+            const sc = Incarichi.scelte(ist2, tid, ctx())[iScelta].scelta;
+            Incarichi.rng = () => { const c = sc.caso; let x = 0; for (let j = 0; j < ramo; j++) x += c[j].p; return x + c[ramo].p / 2; };
+            Combat.resolveAuto = () => ({ esito: Incarichi.ESITI_SCONTRO[ramo], cronaca: [] });
+            Events.applyEffects(Incarichi.effettiDi(ist2, tid, sc), ctx());
+            giocate.add(tid);
+            mosse++;
+            pila.push(istantanea());
+          }
+        });
+      }
+      if (!mosse) {
+        const m = `(${stato}) nessuna scelta disponibile in ${attive.join(', ')}`;
+        if (def.scadenza) avvisi.push(`${def.id}: ${m}, si esce solo per scadenza`); else err(def.id, 'vicolo cieco ' + m);
+      }
     }
   } catch (ex) {
-    return { errore: ex.stack, scelte };
+    err(def.id, `(${stato}) eccezione: ${ex.stack}`);
   } finally {
     Incarichi.rng = salvaRng; Combat.resolveAuto = salvaAuto;
   }
-  const chiuso = Incarichi.chiusi[Incarichi.chiusi.length - 1];
-  return { esito: chiuso.esito, oro: Knight.oro - oro0, onore: Knight.onore - onore0, esp: Incarichi.espInAttesa - esp0, scelte };
+  return { stati, fini, est, giocate };
 }
-function tutteLeStrade(def) {
-  const lim = Incarichi.LIMITI[def.fase], esiti = { riuscito: 0, fallito: 0 };
-  const estremi = { oro: [Infinity, -Infinity], onore: [Infinity, -Infinity], esp: [Infinity, -Infinity] };
-  let strade = 0;
-  for (const stato of STATI_FASE[def.fase]) {
-    // Visita in profondità come un contaschilometri a base variabile: dopo ogni strada si fa scattare l'ultima scelta
-    // (o l'ultimo ramo) che ha ancora un'alternativa, e si tronca il resto.
-    let strada = [];
-    for (;;) {
-      const r = giocaStrada(def, def.fase, stato, strada);
-      if (r.nonOfferto) { if (stato === STATI_FASE[def.fase].at(-1)) err(def.id, `non si offre (stato ${stato})`); break; }
-      if (r.errore) err(def.id, `strada ${JSON.stringify(strada)} (${stato}): ${r.errore}`);
-      else if (!r.indisponibile) {
-        strade++;
-        esiti[r.esito === 'riuscito' ? 'riuscito' : 'fallito']++;
-        for (const k of ['oro', 'onore', 'esp']) { estremi[k][0] = Math.min(estremi[k][0], r[k]); estremi[k][1] = Math.max(estremi[k][1], r[k]); }
-        if (r.oro > lim.oro) err(def.id, `strada ${JSON.stringify(strada)} (${stato}): oro +${r.oro} oltre il limite ${lim.oro}`);
-        if (Math.abs(r.onore) > lim.onore) err(def.id, `strada ${JSON.stringify(strada)} (${stato}): Onore ${r.onore} oltre il limite ±${lim.onore}`);
-        if (r.esp > lim.esperienza || r.esp < 0) err(def.id, `strada ${JSON.stringify(strada)} (${stato}): Esperienza ${r.esp} fuori dai limiti`);
-      }
-      if (strade > 5000) { err(def.id, 'più di 5000 strade: troppo ramificato?'); return null; }
-      const sc = r.scelte || [];
-      let j = sc.length - 1;
-      for (; j >= 0; j--) {
-        const q = strada[j], t = sc[j];
-        if (q.ramo + 1 < t.rami) { strada = [...strada.slice(0, j), { scelta: q.scelta, ramo: q.ramo + 1 }]; break; }
-        if (q.scelta + 1 < t.n) { strada = [...strada.slice(0, j), { scelta: q.scelta + 1, ramo: 0 }]; break; }
-      }
-      if (j < 0) break;
-    }
+function tuttiGliStati(def) {
+  const tot = { stati: 0, fini: { riuscito: 0, fallito: 0 }, est: null, giocate: new Set() };
+  let offerto = false;
+  for (const stato of STATI_FASE[def.fase]) for (const fatti of [[], [...fattiProdotti]]) {
+    const r = esplora(def, stato, fatti);
+    if (!r) continue;
+    offerto = true;
+    tot.stati += r.stati; tot.fini.riuscito += r.fini.riuscito; tot.fini.fallito += r.fini.fallito;
+    r.giocate.forEach(t => tot.giocate.add(t));
+    if (!tot.est) tot.est = r.est;
+    else for (const x of Object.keys(r.est)) { tot.est[x][0] = Math.min(tot.est[x][0], r.est[x][0]); tot.est[x][1] = Math.max(tot.est[x][1], r.est[x][1]); }
   }
-  if (!esiti.riuscito) err(def.id, 'nessuna strada riesce');
-  if (!esiti.fallito && !def.scadenza) err(def.id, 'nessuna strada fallisce');
-  return { strade, esiti, estremi };
+  if (!offerto) { err(def.id, 'non si offre in nessuno stato del cavaliere'); return null; }
+  for (const t of Object.keys(def.tappe)) if (!tot.giocate.has(t)) err(def.id, `la tappa ${t} non si gioca mai`);
+  if (!tot.fini.riuscito) err(def.id, 'non si può completare');
+  if (!tot.fini.fallito && !def.scadenza) err(def.id, 'non si può fallire');
+  return tot;
 }
 
-// Scadenza: accettato e lasciato lì, si chiude come «scaduto» quando passa il tempo, con le conseguenze del fallimento.
-function scadenza(def) {
-  if (!def.scadenza) return;
+// ─── 3. Scadenza e rinuncia ──────────────────────────────────────────────────
+function accettaPerProva(def) {
   preparaFase(def.fase, STATI_FASE[def.fase].at(-1));
   oraA(1);
-  const ist = Incarichi.accetta(def.id, contesto());
+  const salvaF = Incarichi._inFinestra;
+  Incarichi._inFinestra = () => true;
+  const ist = Incarichi.accetta(def.id, contesto(def));
+  Incarichi._inFinestra = salvaF;
+  return ist;
+}
+function scadenzaERinuncia(def) {
+  if (def.scadenza && accettaPerProva(def)) {
+    Calendar.avanzaMinuti(def.scadenza - 1);
+    Incarichi.tick(contesto(def));
+    if (!Incarichi.aperto(def.id)) err(def.id, 'scaduto prima del tempo');
+    Calendar.avanzaMinuti(2);
+    Incarichi.tick(contesto(def));
+    if (Incarichi.aperto(def.id)) err(def.id, 'non scade');
+    else if (Incarichi.chiusi.at(-1).esito !== 'scaduto') err(def.id, 'la scadenza non chiude come «scaduto»');
+  }
+  const ist = accettaPerProva(def);
   if (!ist) return;
-  Calendar.avanzaMinuti(def.scadenza - 1);
-  Incarichi.tick(contesto());
-  if (!Incarichi.aperto(def.id)) err(def.id, 'scaduto prima del tempo');
-  Calendar.avanzaMinuti(2);
-  Incarichi.tick(contesto());
-  if (Incarichi.aperto(def.id)) err(def.id, 'non scade');
-  else if (Incarichi.chiusi.at(-1).esito !== 'scaduto') err(def.id, 'la scadenza non chiude come «scaduto»');
+  const onore0 = Knight.onore;
+  Incarichi.rinuncia(ist, contesto(def));
+  if (Incarichi.aperto(def.id) || Incarichi.chiusi.at(-1).esito !== 'rinunciato') err(def.id, 'la rinuncia non chiude');
+  const lim = Incarichi.LIMITI[def.fase](def.rischio || 1);
+  if (Knight.onore - onore0 > 0) err(def.id, 'rinunciare non può dare Onore');
+  if (Math.abs(Knight.onore - onore0) > lim.onore || Math.abs(Knight.repDi('casata.A')) > lim.rep) err(def.id, 'la rinuncia costa oltre i limiti');
 }
 
-// ─── 3. Simulazione col combattimento vero ───────────────────────────────────
+// ─── 4. Simulazione e rischio ────────────────────────────────────────────────
 function simula(def, n = 400) {
-  const conti = { riuscito: 0, fallito: 0, nonOfferto: 0 };
+  const conti = { riuscito: 0, fallito: 0 };
   for (let p = 0; p < n; p++) {
-    const stato = STATI_FASE[def.fase][p % STATI_FASE[def.fase].length];
-    preparaFase(def.fase, stato);
-    oraA(1);
-    const ist = Incarichi.accetta(def.id, contesto());
-    if (!ist) { conti.nonOfferto++; continue; }
-    for (let k = 0; k < 40 && Incarichi.attivi.includes(ist); k++) {
-      const t = Incarichi.tappaDi(ist);
-      if (t.ore === 'notte') oraA(5); else if (t.ore === 'giorno') oraA(1);
-      const ok = Incarichi.scelte(ist, contesto()).filter(e => e.disponibile && destinazioni(e.scelta).length);
+    const ist = (() => { preparaFase(def.fase, STATI_FASE[def.fase][p % STATI_FASE[def.fase].length]); oraA(1);
+      const f = Incarichi._inFinestra; Incarichi._inFinestra = () => true; const i = Incarichi.accetta(def.id, contesto(def)); Incarichi._inFinestra = f; return i; })();
+    if (!ist) continue;
+    for (let k = 0; k < 60 && Incarichi.attivi.includes(ist); k++) {
+      const q = Incarichi.segueSubito(ist), att = Incarichi.tappeAttive(ist);
+      const tid = q || att[(Math.random() * att.length) | 0];
+      oraA(oraPer(Incarichi.tappa(ist, tid).ore));
+      const ok = Incarichi.scelte(ist, tid, contesto(def)).filter(e => e.disponibile && !Incarichi.ferma(e.scelta));
+      if (!ok.length) break;
       const e = ok[(Math.random() * ok.length) | 0];
-      Events.applyEffects(Incarichi.effettiDi(ist, e.scelta), contesto());
+      Events.applyEffects(Incarichi.effettiDi(ist, tid, e.scelta), contesto(def));
     }
-    if (Incarichi.attivi.includes(ist)) { err(def.id, 'simulazione: non finisce in 40 scelte'); break; }
+    if (Incarichi.attivi.includes(ist)) continue;
     conti[Incarichi.chiusi.at(-1).esito === 'riuscito' ? 'riuscito' : 'fallito']++;
   }
   if (!conti.riuscito) err(def.id, `simulazione: mai riuscito in ${n} partite`);
-  if (!conti.fallito && !def.scadenza) err(def.id, `simulazione: mai fallito in ${n} partite`);
   return conti;
 }
-// Probabilità degli scontri per lo stato tipico della fase (informativa; sotto il 15 % di vittorie un avviso).
-function scontri(def) {
+// Sconfitte (sconfitta o morte) su 500 scontri per lo stato più debole che può avere l'incarico.
+function perditeScontri(def) {
+  const stato = STATI_FASE[def.fase].find(st => { preparaFase(def.fase, st); oraA(1); return !def.requisiti || def.requisiti(contesto(def)); })
+    || STATI_FASE[def.fase].at(-1);
   const out = [];
   for (const [tid, t] of Object.entries(def.tappe)) for (const s of t.opzioni) {
     if (!s.combat) continue;
-    for (const stato of STATI_FASE[def.fase]) {
-      const c = {};
-      for (let k = 0; k < 500; k++) {
-        preparaFase(def.fase, stato);
-        const r = Combat.resolveAuto({ enemy: s.combat.enemy, terrain: 1, knight: Knight });
-        c[r.esito] = (c[r.esito] || 0) + 1;
-      }
-      const v = (c.vittoria || 0) / 5;
-      if (v < 15) avvisi.push(`${def.id}, ${tid}: ${stato} contro ${s.combat.enemy} vince solo il ${v} %`);
-      out.push(`${tid} ${stato} vs ${s.combat.enemy}: ` + Object.entries(c).map(([e, x]) => `${e} ${x / 5} %`).join(', '));
+    const c = {};
+    let ferite = 0;
+    for (let k = 0; k < 500; k++) {
+      preparaFase(def.fase, stato);
+      const r = Combat.resolveAuto({ enemy: s.combat.enemy, terrain: 1, knight: Knight });
+      c[r.esito] = (c[r.esito] || 0) + 1;
+      ferite += Knight.salute.max - Knight.salute.cur;
     }
+    out.push({ tid, stato, enemy: s.combat.enemy, perdite: ((c.sconfitta || 0) + (c.morte || 0)) / 500, vittorie: (c.vittoria || 0) / 500, ferite: ferite / 500 });
   }
   return out;
 }
+/** Rischio misurato (1–5): scontri sì o no, quanto si perde e quanta Salute si lascia negli scontri (+1 da 10 % di
+ *  sconfitte o 15 di Salute in media, +1 da 30 % di sconfitte), quanto spesso si fallisce scegliendo a caso (+1 dal 50 %). */
+function rischioMisurato(scontri, sim) {
+  const perdita = Math.max(0, ...scontri.map(s => s.perdite));
+  const fallisce = sim.fallito / Math.max(1, sim.riuscito + sim.fallito);
+  const ferite = Math.max(0, ...scontri.map(s => s.ferite));
+  return Math.min(5, 1 + (scontri.length ? 1 : 0) + (perdita >= 0.1 || ferite >= 15 ? 1 : 0) + (perdita >= 0.3 ? 1 : 0) + (fallisce >= 0.5 ? 1 : 0));
+}
 
-// ─── 4. Salvataggio ──────────────────────────────────────────────────────────
-function salvataggio(def) {
+// ─── 5. Offerte: finestra e rivali ───────────────────────────────────────────
+function offerte(def) {
+  const p = def.offerta.prob == null ? 1 : def.offerta.prob;
   preparaFase(def.fase, STATI_FASE[def.fase].at(-1));
   oraA(1);
-  const ist = Incarichi.accetta(def.id, contesto());
+  let si = 0, n = 0;
+  for (let f = 0; f < 40; f++) for (let l = 0; l < 10; l++) {
+    Incarichi.reset();
+    const ctx = contesto(def, { luogo: { ...luogoPer(def), id: 'L' + l } });
+    // Finestra f: si sposta il tempo di f finestre intere.
+    const salva = Incarichi.minutiOra;
+    Incarichi.minutiOra = () => f * (def.offerta.durata || 3) * Incarichi.MINUTI_GIORNO + 60;
+    if (Incarichi.offribile(def, ctx)) si++;
+    Incarichi.minutiOra = salva;
+    n++;
+  }
+  if (Math.abs(si / n - p) > 0.12) err(def.id, `l'offerta c'è il ${Math.round(si / n * 100)} % delle volte invece del ${p * 100} %`);
+}
+function rivali() {
+  const conCasata = Object.values(Incarichi.catalogo).filter(d => d.committente === 'casata');
+  if (!conCasata.length) return;
+  const def = conCasata[0];
+  preparaFase(def.fase, STATI_FASE[def.fase].at(-1));
+  oraA(1);
+  const f = Incarichi._inFinestra; Incarichi._inFinestra = () => true;
+  Incarichi.accetta(def.id, contesto(def));
+  // Un secondo incarico per la casata rivale (stessa definizione, copia con id diverso).
+  const copia = { ...def, id: def.id + '.copia' };
+  Incarichi.registra(copia);
+  const ctxB = contesto(def, { casataDi: () => CASATE['casata.B'] });
+  if (!Incarichi.conflitti(copia, ctxB).length) err(def.id, 'lavorare per la rivale non viene notato');
+  Incarichi.accetta(copia.id, ctxB);
+  if (Knight.repDi('casata.A') !== -1) err(def.id, 'lavorare per la rivale non costa stima al primo committente');
+  delete Incarichi.catalogo[copia.id];
+  Incarichi._inFinestra = f;
+}
+
+// ─── 6. Salvataggio ──────────────────────────────────────────────────────────
+function salvataggio(def) {
+  const ist = accettaPerProva(def);
   if (!ist) return;
   const json = JSON.parse(JSON.stringify(Incarichi.toJSON()));
   Incarichi.reset();
   Incarichi.fromJSON(json);
-  const ripreso = Incarichi.aperto(def.id);
-  if (!ripreso || ripreso.tappa !== def.inizio) { err(def.id, 'non sopravvive al salvataggio'); return; }
-  if (JSON.stringify(ripreso.legami) !== JSON.stringify(ist.legami)) err(def.id, 'i luoghi legati cambiano col salvataggio');
+  const r = Incarichi.aperto(def.id);
+  if (!r || JSON.stringify(r.aperte) !== JSON.stringify(ist.aperte) || JSON.stringify(r.legami) !== JSON.stringify(ist.legami)) err(def.id, 'non sopravvive al salvataggio');
+}
+
+// ─── 7. Mondi veri ───────────────────────────────────────────────────────────
+async function mondi(semi) {
+  const imp = (f) => import(path.join(RADICE, 'js/mondo', f));
+  const [{ generaCarta }, { aggiungiLuoghi }, { aggiungiStrade }, { fiumiFini }, { aggiungiSiti, completaSiti }, { generaCasate, verificaCasate }] =
+    await Promise.all(['carta.js', 'luoghi.js', 'strade.js', 'scena.js', 'siti.js', 'fazioni.js'].map(imp));
+  const righe = [];
+  for (const seme of semi) {
+    const carta = completaSiti(aggiungiStrade(aggiungiSiti(aggiungiLuoghi(fiumiFini(generaCarta(seme))))));
+    carta.seme ??= seme;
+    const f = generaCasate(carta), v = verificaCasate(carta, f);
+    if (!v.ok) errori.push(`seme ${seme}: casate: ${v.errori.join(', ')}`);
+    const p = carta.luoghi.find(l => l.partenza);
+    // I luoghi con le porte, come li vede il motore 3D: rocche e città (borghi) e villaggi.
+    const luoghi = [...carta.luoghi.filter(l => l.tipo === 'rocca' || l.tipo === 'citta').map(l => ({ id: 'l' + l.id, x: l.x, z: l.z, tipo: 'borgo', partenza: !!l.partenza })),
+      ...carta.siti.filter(s => s.tipo === 'villaggio').map(s => ({ id: 's' + s.id, x: s.x, z: s.z, tipo: 'villaggio', partenza: false }))]
+      .map(l => ({ ...l, dalPartenza: Math.hypot(l.x - p.x, l.z - p.z) }));
+    const conti = [];
+    for (const def of Object.values(Incarichi.catalogo)) {
+      let n = 0, distMax = 0;
+      for (const luogo of luoghi) {
+        preparaFase(def.fase, STATI_FASE[def.fase].at(-1));
+        oraA(1);
+        const ctx = contesto(def, { luogo, trovaSito: (tipi, entro, da) => Incarichi.sitoVicino(carta.siti, tipi, entro, da),
+          casataDi: (x, z) => f.casataDi(x, z), rivaleDi: (id) => { const r = f.rivali(id)[0]; return r ? f.perId.get(r) : null; } });
+        const fw = Incarichi._inFinestra; Incarichi._inFinestra = () => true;
+        const ok = Incarichi.offribile(def, ctx);
+        Incarichi._inFinestra = fw;
+        if (!ok) continue;
+        n++;
+        for (const t of Object.values(def.tappe)) if (t.dove.sito) {
+          const s = ctx.trovaSito(t.dove.sito, t.dove.entro, luogo);
+          distMax = Math.max(distMax, Math.hypot(s.x - luogo.x, s.z - luogo.z));
+        }
+      }
+      if (!n) err(def.id, `seme ${seme}: non si offre in nessun luogo`);
+      conti.push(`${def.id} ${n} luoghi${distMax ? `, siti fino a ${(distMax / 1000).toFixed(1)} km` : ''}`);
+    }
+    righe.push(`seme ${seme}: ${f.casate.length} casate, ${v.rivalita} rivalità; ${conti.join('; ')}`);
+  }
+  return righe;
 }
 
 // ─── Esecuzione ──────────────────────────────────────────────────────────────
-const defs = Object.values(Incarichi.catalogo);
-const righe = [];
-for (const def of defs) {
-  const n0 = errori.length;
-  struttura(def);
-  if (errori.length > n0) { righe.push(`✗ ${def.id}: struttura`); continue; }
-  const s = tutteLeStrade(def);
-  scadenza(def);
-  const sim = simula(def);
-  salvataggio(def);
-  const sc = scontri(def);
-  if (!s) { righe.push(`✗ ${def.id}`); continue; }
-  righe.push(`${errori.length > n0 ? '✗' : '✓'} ${def.id} (${def.fase}): ${s ? s.strade : 0} strade, ${s ? s.esiti.riuscito : 0} riescono, ` +
-    `${s ? s.esiti.fallito : 0} falliscono${def.scadenza ? ', scade' : ''}; oro ${s.estremi.oro.join('…')}, Onore ${s.estremi.onore.join('…')}, ` +
-    `Esperienza ${s.estremi.esp.join('…')}; simulate ${sim.riuscito} riuscite e ${sim.fallito} fallite`);
-  if (DETTAGLI) righe.push(...sc.map(x => '    ' + x));
-}
-// Id unici e catalogo non vuoto.
-if (!defs.length) errori.push('catalogo vuoto');
-console.log(`Incarichi: ${defs.length} (${defs.filter(d => d.fase === 'veglia').length} nella Veglia, ${defs.filter(d => d.fase === 'errante').length} dopo l'investitura)`);
-console.log(righe.join('\n'));
-if (avvisi.length) console.log('\nAvvisi:\n  ' + avvisi.join('\n  '));
-if (errori.length) { console.log('\nERRORI:\n  ' + errori.join('\n  ')); process.exit(1); }
-console.log('\nNessun errore.');
+(async () => {
+  const defs = Object.values(Incarichi.catalogo);
+  const righe = [];
+  for (const def of defs) {
+    const n0 = errori.length;
+    struttura(def);
+    if (errori.length > n0) { righe.push(`✗ ${def.id}: struttura`); continue; }
+    const s = tuttiGliStati(def);
+    scadenzaERinuncia(def);
+    offerte(def);
+    salvataggio(def);
+    const sim = simula(def);
+    const sc = perditeScontri(def);
+    const rm = rischioMisurato(sc, sim);
+    if (Math.abs(rm - def.rischio) > 1) err(def.id, `rischio dichiarato ${def.rischio}, misurato ${rm}`);
+    if (!s) { righe.push(`✗ ${def.id}`); continue; }
+    const e = s.est;
+    righe.push(`${errori.length > n0 ? '✗' : '✓'} ${def.id} (${def.fase}, rischio ${def.rischio}, misurato ${rm}): ${s.stati} stati, ` +
+      `${s.fini.riuscito} fini riuscite e ${s.fini.fallito} fallite${def.scadenza ? ', scade' : ''}; oro ${e.oro.join('…')}, ` +
+      `Onore ${e.onore.join('…')}, Esperienza ${e.esp.join('…')}, reputazione fino a ±${e.rep[1]}; simulate ${sim.riuscito} riuscite e ${sim.fallito} fallite`);
+    if (DETTAGLI) righe.push(...sc.map(x => `    ${x.tid}: ${x.stato} contro ${x.enemy}, vince ${Math.round(x.vittorie * 100)} %, perde ${Math.round(x.perdite * 100)} %, Salute −${Math.round(x.ferite)}`));
+  }
+  rivali();
+  if (MONDI) righe.push(...await mondi(MONDI.split(',').map(Number)));
+  console.log(`Incarichi: ${defs.length} (${defs.filter(d => d.fase === 'veglia').length} nella Veglia, ${defs.filter(d => d.fase === 'errante').length} dopo l'investitura)`);
+  console.log(righe.join('\n'));
+  if (avvisi.length) console.log('\nAvvisi:\n  ' + avvisi.join('\n  '));
+  if (errori.length) { console.log('\nERRORI:\n  ' + errori.join('\n  ')); process.exit(1); }
+  console.log('\nNessun errore.');
+})();

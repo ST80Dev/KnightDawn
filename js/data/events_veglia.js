@@ -304,8 +304,9 @@ Events.register({
           Knight.equip.arma     = Knight.equip.arma     || 'Spada da arme';
           Knight.equip.armatura = Knight.equip.armatura || 'Giaco di cuoio';
           Knight.equip.viaggio  = Knight.equip.viaggio  || 'Mantello da viandante';
-          const r = Knight.reputazione.find(x => x.id === 'vorn');
-          if (r) r.val = Math.min(5, r.val + 1);
+          // La casata di partenza (generata, js/mondo/fazioni.js: il motore 3D la passa in ctx.casataPartenza).
+          if (ctx.casataPartenza) Knight.cambiaRep(ctx.casataPartenza.id, 1, ctx.casataPartenza.nome);
+          else { const r = Knight.reputazione.find(x => x.id === 'vorn'); if (r) r.val = Math.min(5, r.val + 1); }
           ctx.log('Ti rialzi cavaliere. La Veglia è finita: ora i cronisti ti registrano.');
         },
       ],
