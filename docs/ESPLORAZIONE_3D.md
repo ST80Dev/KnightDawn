@@ -3805,6 +3805,19 @@ altro, senza capo in comune) con più di 1 m fra la fine e il bordo dell'altro, 
 (oltre 3 m: 315 → 175). Quelli che restano non sono alle porte: strade che finiscono a una meta accanto a un'altra
 strada senza innestarvisi (da guardare caso per caso).
 
+**Porte dei borghi** (segnalato dall'utente, seme 196631, rocca 1: una carrareccia arrivava di lato lungo il muro e
+finiva contro la torre). Cause: entro 40 m dagli estremi la ricerca del percorso ammetteva la strada anche rasente alle
+mura e sul terrapieno; e dopo il tratto dritto finale (12 m) si toglievano tutti i punti entro 80 m non davanti alla
+porta, compresa la curva attorno al borgo: il buco si colmava con una corda rasente al muro. Rimedio
+(`tracciaTrattoAPezzi`, `STRADE.scena`): a una porta l'eccezione vale solo nel cono davanti al varco (`portaCono`); entro
+`portaLargo` (90 m) la fascia rasente alle mura costa ×`portaCosto` (30; vietarla faceva fallire 44 ricerche in più);
+tratto dritto di 20 m (`portaDritta`), rimesso dritto dopo la media; si tolgono solo i punti che il tratto dritto
+sostituisce. Misure (30 semi): strade sfalsate di oltre 1 m nei primi 15 m dalla porta **613 su 685 → 190 su 520** (più
+strade si innestano prima della porta); ricerche fallite 103 → 103; generazione 17,2 → 17,6 s. I punti di strada rasenti
+alle mura entro 120 m da una porta (fuori dal cono) non calano (4.046 → 4.107): la misura conta anche le strade che passano
+accanto al borgo senza entrarci, che questa modifica non tocca. `VERSIONE_GENERATORE` `+porte-1`. Il selciato della porta
+(borgo3d.js) non è in questa PR.
+
 ## Veicoli sulle strade (28/11/2026) — tipi 1–3 provati e uniti (PR #266); carro a buoi fatto, da provare
 
 > Dalla sessione cardine, deciso dall'utente: il mondo intorno deve sembrare vivo, con veicoli in movimento sulle strade.
