@@ -466,6 +466,12 @@ poco). Più corta, il prologo diventa una formalità; più lunga, chi rigioca un
    scudo 47 / 49 / 4 %. Cinghiale col coltello 53 / 43 / 4 %. Orso e branco: il garzone perde quasi sempre (il branco
    anche lo scudiero), il cavaliere della Libera regge il branco e perde con l'orso più della metà delle volte. Primo
    incontro a corsetta fuori strada: ~11 minuti reali di giorno, ~7 a Vespri, ~5 di notte; sulle strade di giorno ~36.
+   *Costi dello scontro* (29/11/2026, richiesta dell'utente): fatica e ferite anche vincendo; numeri nuovi in
+   `docs/COMBAT.md` §5 (quelli qui sopra sono di prima).
+   *Nemici umani ritarati* (novembre 2026, con il sistema degli incarichi): avevano ancora la sfida della scala vecchia
+   (9–13) e nemmeno il cavaliere della Libera ne batteva uno; ora ladro 4 (timido), predone 7, banda 8 (branco), soldato 8,
+   cavaliere avversario 9 (`js/data/enemies.js`). Cavaliere con spada, giaco e scudo, 1000 scontri in pianura: predone
+   82 % vittorie, soldato 72 %, cavaliere avversario 29 % (25 % sconfitte); scudiero con lancia e giaco: predone 39 %.
 6. **Investitura e fine della Veglia.** Requisiti come oggi (rango scudiero, prima battaglia, oro);
    cerimonia nella Carta del cronista, con la prima scelta tra **giurare fedeltà** alla casata del
    castello o **partire libero** (`docs/FACTIONS.md` §3; in G1 è solo la scelta registrata, gli effetti

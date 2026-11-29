@@ -229,11 +229,9 @@ const Events = {
         }
         break;
       case 'log':     ctx.log(eff.text); break;
-      case 'reputazione': {
-        const r = Knight.reputazione.find(x => x.id === eff.id);
-        if (r) r.val = clamp(r.val + eff.delta, -5, 5);
+      case 'reputazione':
+        Knight.cambiaRep(eff.id, eff.delta, eff.nome);
         break;
-      }
       case 'rivela': {
         if (typeof World !== 'undefined' && World.revealArea) {
           const lvl = (eff.livello != null) ? eff.livello
@@ -325,7 +323,6 @@ const Events = {
       'forza','volonta','salute','onore','oro','tempo','log',
       'reputazione','rivela','deadlineAdd','deadlineDone','news','combat',
     ]);
-    const repIds = new Set((Knight.reputazione || []).map(r => r.id));
     const enemyIds = (typeof Enemies !== 'undefined' && Enemies.catalog)
       ? new Set(Object.keys(Enemies.catalog)) : null;
     // Valida ricorsivamente una lista di effetti (entra nei rami combat).
@@ -333,9 +330,7 @@ const Events = {
       for (const eff of (effects || [])) {
         if (typeof eff === 'function') continue;
         if (!validTypes.has(eff.type)) warns.push(`${evId}: effetto type sconosciuto "${eff.type}"`);
-        if (eff.type === 'reputazione' && !repIds.has(eff.id)) {
-          warns.push(`${evId}: reputazione id sconosciuto "${eff.id}"`);
-        }
+        if (eff.type === 'reputazione' && !/^casata\./.test(eff.id)) warns.push(`${evId}: reputazione di una fazione che non esiste più "${eff.id}"`);
         if (eff.type === 'combat') {
           if (enemyIds && typeof eff.enemy === 'string' && !enemyIds.has(eff.enemy)) {
             warns.push(`${evId}: nemico sconosciuto "${eff.enemy}"`);

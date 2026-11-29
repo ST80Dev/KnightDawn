@@ -58,10 +58,12 @@ const Enemies = {
 //   7 NEVE · 8 GHIACCIO · 10 ROCCIA · 11 PIANURA_N · 12 PIANURA_S
 
 // ─── Umani: predoni e fuorilegge (scontri brevi, 1–4 Round) ────────────────
+// Sfida ritarata sulla scala delle bestie (G1 passo 5) quando gli incarichi li hanno messi in gioco (novembre 2026):
+// prima (9–13) nemmeno il cavaliere armato ne batteva uno. Misure in tools/verifica_incarichi.js --dettagli.
 Enemies.register({
   id: 'banditi.ladro', nome: 'Ladro di strada', tipo: 'umano',
   categoria: 'ladro', numerosita: 'singolo',
-  sfida: 9, roundMin: 1, roundMax: 1, accettaResa: true,
+  sfida: 4, roundMin: 1, roundMax: 2, accettaResa: true, tratti: ['timido'], danno: [4, 9],
   descr: 'Un tagliaborse magro, più svelto che coraggioso. Fugge se può.',
 });
 // Brigante affamato (capanna dei pastori, js/data/events_poi.js): un poveraccio armato di bastone e coltello che
@@ -76,13 +78,13 @@ Enemies.register({
 Enemies.register({
   id: 'banditi.predone', nome: 'Predone', tipo: 'umano',
   categoria: 'bandito', numerosita: 'singolo',
-  sfida: 11, roundMin: 2, roundMax: 3, accettaResa: true,
+  sfida: 7, roundMin: 2, roundMax: 3, accettaResa: true, danno: [6, 14],
   descr: 'Brigante armato di ascia e malanimo, avvezzo alle imboscate.',
 });
 Enemies.register({
   id: 'banditi.boscaglia', nome: 'Banda della boscaglia', tipo: 'umano',
   categoria: 'bandito', numerosita: 'gruppo',
-  sfida: 12, roundMin: 3, roundMax: 4, accettaResa: false,
+  sfida: 8, roundMin: 3, roundMax: 4, accettaResa: false, tratti: ['branco'], danno: [6, 12],
   terreni: { favorevole: [2], sfavorevole: [1, 11, 12] },  // imboscate nel bosco
   descr: 'Un drappello di fuorilegge: in numero trovano il coraggio che non hanno.',
 });
@@ -91,13 +93,13 @@ Enemies.register({
 Enemies.register({
   id: 'casata.soldato', nome: 'Soldato di casata', tipo: 'umano',
   categoria: 'soldato', numerosita: 'singolo',
-  sfida: 12, roundMin: 3, roundMax: 5, accettaResa: true,
+  sfida: 8, roundMin: 3, roundMax: 5, accettaResa: true, danno: [7, 15],
   descr: 'Armato e disciplinato, combatte per paga e per il suo signore.',
 });
 Enemies.register({
   id: 'casata.cavaliere', nome: 'Cavaliere avversario', tipo: 'umano',
   categoria: 'cavaliere', numerosita: 'singolo',
-  sfida: 13, roundMin: 4, roundMax: 6, accettaResa: true,
+  sfida: 9, roundMin: 4, roundMax: 6, accettaResa: true, danno: [8, 16],
   descr: 'Pari rango e pari ferro. Un duello che decide reputazioni.',
 });
 

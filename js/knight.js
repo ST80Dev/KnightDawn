@@ -103,12 +103,8 @@ const Knight = {
       viaggio:  null,
     };
 
-    this.reputazione = [
-      { id: 'vorn',     nome: 'Casata Vorn',      val: 0 },
-      { id: 'cervo',    nome: 'Ordine del Cervo',  val: 0 },
-      { id: 'mercanti', nome: 'Mercanti Liberi',   val: 0 },
-      { id: 'banditi',  nome: 'Banditi del Sud',   val: 0 },
-    ];
+    // Reputazione per casata (js/mondo/fazioni.js): le voci si creano alla prima occasione (cambiaRep).
+    this.reputazione = [];
 
     this.oro          = 3;
     this.cavallo      = null;   // il garzone parte a piedi: compra un ronzino al mercato
@@ -392,6 +388,15 @@ const Knight = {
   danneggia(danno, tipo) {
     tipo = tipo || 'salute';
     this[tipo].cur = Math.max(0, this[tipo].cur - danno);
+  },
+
+  // Reputazione presso una casata (−5…+5): la voce si crea alla prima occasione (casate generate, js/mondo/fazioni.js).
+  repDi(id) { const r = this.reputazione.find(x => x.id === id); return r ? r.val : 0; },
+  cambiaRep(id, delta, nome) {
+    let r = this.reputazione.find(x => x.id === id);
+    if (!r) { r = { id, nome: nome || id, val: 0 }; this.reputazione.push(r); }
+    r.val = Math.max(-5, Math.min(5, r.val + delta));
+    return r.val;
   },
 
   // Modifica Onore (clampa a -5/+5).

@@ -79,15 +79,18 @@ const PERNO_TESTA = new THREE.Vector3(0, 1.76, 0.975);              // nuca
 const DIR_TESTA = new THREE.Vector3(0, -Math.sin(1.05), Math.cos(1.05));   // dalla nuca al muso, ~60° sotto l'orizzonte
 
 // Chiavi [z, y, w, hs, hi] lungo la curva (dalla coda al petto, dalla base del collo alla nuca…)
+// Rivisto con l'utente (29/11, «un cilindro orizzontale con le zampe a stecchino»): spalle e groppa più profonde e
+// larghe, ventre più alto e stretto in mezzo, così le masse scendono verso le gambe.
 const TRONCO = [
-  [-0.88, 1.13, 0.03, 0.03, 0.03], [-0.83, 1.15, 0.13, 0.18, 0.2], [-0.7, 1.15, 0.2, 0.25, 0.27],
-  [-0.5, 1.14, 0.225, 0.27, 0.29], [-0.25, 1.12, 0.215, 0.24, 0.32], [0.0, 1.12, 0.22, 0.23, 0.35],
-  [0.25, 1.13, 0.215, 0.25, 0.34], [0.45, 1.12, 0.195, 0.3, 0.31], [0.62, 1.07, 0.17, 0.24, 0.27],
-  [0.73, 1.02, 0.12, 0.15, 0.19], [0.77, 1.0, 0.03, 0.03, 0.03],
+  [-0.88, 1.13, 0.03, 0.03, 0.03], [-0.83, 1.15, 0.14, 0.18, 0.22], [-0.7, 1.15, 0.215, 0.25, 0.32],
+  [-0.5, 1.14, 0.235, 0.27, 0.36], [-0.27, 1.12, 0.215, 0.24, 0.31], [0.0, 1.12, 0.215, 0.23, 0.32],
+  [0.25, 1.13, 0.215, 0.25, 0.33], [0.45, 1.12, 0.215, 0.3, 0.38], [0.62, 1.07, 0.18, 0.24, 0.3],
+  [0.73, 1.02, 0.12, 0.15, 0.2], [0.77, 1.0, 0.03, 0.03, 0.03],
 ];
 const COLLO = [
   [0.36, 1.2, 0.15, 0.18, 0.2], [0.56, 1.29, 0.13, 0.15, 0.2], [0.74, 1.42, 0.105, 0.125, 0.15],
-  [0.87, 1.58, 0.085, 0.1, 0.11], [0.95, 1.72, 0.072, 0.075, 0.085], [0.985, 1.79, 0.05, 0.04, 0.05],
+  [0.87, 1.58, 0.088, 0.1, 0.12], [0.95, 1.71, 0.085, 0.085, 0.115], [1.0, 1.78, 0.075, 0.07, 0.1],
+  [1.03, 1.82, 0.045, 0.04, 0.06],
 ];
 const CODA = [
   [-0.8, 1.38, 0.045, 0.045, 0.045], [-0.9, 1.33, 0.055, 0.055, 0.055], [-0.96, 1.2, 0.065, 0.07, 0.07],
@@ -95,20 +98,25 @@ const CODA = [
   [-0.96, 0.56, 0.01, 0.01, 0.01],
 ];
 // Testa: [t lungo DIR_TESTA dalla nuca, w, hs (fronte), hi (ganasce)]
+// Rivista con l'utente (29/11): muso più tozzo, raccordo con il collo più tondo (niente più «due cilindri a incastro»).
 const TESTA = [
-  [-0.07, 0.04, 0.04, 0.04], [-0.01, 0.08, 0.07, 0.09], [0.12, 0.1, 0.07, 0.14], [0.25, 0.085, 0.065, 0.1],
-  [0.38, 0.065, 0.055, 0.065], [0.5, 0.06, 0.05, 0.06], [0.57, 0.066, 0.046, 0.062], [0.615, 0.03, 0.02, 0.03],
+  [-0.11, 0.05, 0.05, 0.06], [-0.05, 0.088, 0.08, 0.115], [0.04, 0.102, 0.08, 0.14], [0.13, 0.104, 0.074, 0.14],
+  [0.25, 0.09, 0.068, 0.105], [0.37, 0.078, 0.062, 0.08], [0.48, 0.08, 0.06, 0.078], [0.55, 0.083, 0.058, 0.078],
+  [0.6, 0.074, 0.05, 0.068], [0.625, 0.045, 0.03, 0.04], [0.637, 0.012, 0.008, 0.01],
 ];
 // Gambe: [dy dal perno, dz, w, hs (davanti), hi (dietro)]
-const ALTA_ANT = [[0.15, 0, 0.05, 0.07, 0.07], [0.08, 0, 0.075, 0.105, 0.095], [0.0, 0, 0.075, 0.09, 0.075],
-  [-0.15, 0, 0.06, 0.06, 0.055], [-0.32, 0, 0.045, 0.045, 0.04], [-0.42, 0, 0.05, 0.05, 0.045], [-0.465, 0, 0.03, 0.03, 0.03]];
-const ALTA_POST = [[0.2, 0, 0.085, 0.12, 0.12], [0.1, 0, 0.105, 0.12, 0.16], [-0.05, 0, 0.085, 0.07, 0.11],
-  [-0.25, 0, 0.06, 0.045, 0.07], [-0.4, 0, 0.05, 0.045, 0.06], [-0.465, 0, 0.05, 0.045, 0.055], [-0.5, 0, 0.03, 0.03, 0.03]];
-const STINCO = [[-0.06, 0, 0.04, 0.035, 0.045], [-0.14, 0, 0.031, 0.028, 0.048], [-0.27, 0, 0.032, 0.03, 0.05],
+// Rivisto con l'utente (29/11): la parte larga (avambraccio, coscia) arriva fin sotto il ventre, dove la gamba esce dal
+// corpo, invece di restare nascosta dentro: la giunzione si vede tonda e non come un piolo che entra in un foro.
+const ALTA_ANT = [[0.15, 0, 0.08, 0.1, 0.1], [0.05, 0, 0.1, 0.125, 0.115], [-0.1, 0, 0.098, 0.12, 0.1],
+  [-0.22, 0, 0.08, 0.09, 0.075], [-0.33, 0, 0.056, 0.056, 0.048], [-0.42, 0, 0.052, 0.052, 0.046], [-0.465, 0, 0.03, 0.03, 0.03]];
+const ALTA_POST = [[0.2, 0, 0.1, 0.14, 0.14], [0.08, 0, 0.12, 0.14, 0.18], [-0.08, 0, 0.115, 0.11, 0.165],
+  [-0.2, 0, 0.095, 0.08, 0.13], [-0.32, 0, 0.068, 0.055, 0.085], [-0.42, 0, 0.055, 0.05, 0.065], [-0.465, 0, 0.05, 0.045, 0.055],
+  [-0.5, 0, 0.03, 0.03, 0.03]];
+const STINCO = [[-0.06, 0, 0.045, 0.04, 0.05], [-0.14, 0, 0.035, 0.031, 0.052], [-0.27, 0, 0.035, 0.032, 0.054],
   [-0.325, 0.005, 0.044, 0.043, 0.055], [-0.37, 0.018, 0.036, 0.036, 0.036], [-0.415, 0.03, 0.042, 0.04, 0.04],
   [-0.445, 0.035, 0.046, 0.045, 0.045]];
-const BASSA_ANT = [[0.04, 0, 0.04, 0.04, 0.04], [0.0, 0, 0.05, 0.05, 0.05], ...STINCO];
-const BASSA_POST = [[0.04, 0, 0.045, 0.045, 0.07], [0.0, 0, 0.055, 0.05, 0.08], [-0.05, 0, 0.045, 0.038, 0.06], ...STINCO.slice(1)];
+const BASSA_ANT = [[0.04, 0, 0.048, 0.048, 0.046], [0.0, 0, 0.058, 0.058, 0.055], ...STINCO];
+const BASSA_POST = [[0.04, 0, 0.055, 0.05, 0.08], [0.0, 0, 0.062, 0.056, 0.09], [-0.05, 0, 0.05, 0.042, 0.068], ...STINCO.slice(1)];
 
 // ─── Pezzi: geometrie in coordinate di riposo (a terra, centro del corpo), poi unite per snodo ───────────────
 
@@ -213,6 +221,8 @@ const RILIEVI_TRONCO = [
   [0.14, 1.25, -0.62, 0.14, 0.02],   // groppa
   [0.15, 1.05, -0.78, 0.1, 0.014],   // natica
   [0.05, 1.37, -0.05, 0.1, -0.008],  // lieve sella della schiena
+  [0.16, 0.86, 0.46, 0.09, 0.018],   // sotto il petto, dove esce l'avambraccio: raccordo con la gamba
+  [0.15, 0.9, -0.5, 0.11, 0.022],    // sotto la groppa, dove esce la coscia
 ];
 
 /**
@@ -354,21 +364,24 @@ function pezziCollo() {
 function pezziTesta() {
   const p = pezzi();
   const chiavi = TESTA.map(([t, w, hs, hi]) => { const c = puntoTesta(t); return { x: 0, y: c.y, z: c.z, w, hs, hi }; });
-  const sopraOcchio = puntoTesta(0.15), ganascia = puntoTesta(0.13), narice = puntoTesta(0.56);
+  const sopraOcchio = puntoTesta(0.15), ganascia = puntoTesta(0.13), narice = puntoTesta(0.6);
   p.add(modella(tubo(chiavi, { n: 16, seg: 16 }).geo, [
     [0.08, sopraOcchio.y + 0.03, sopraOcchio.z + 0.02, 0.035, 0.008],
     [0.085, ganascia.y - 0.05, ganascia.z - 0.03, 0.06, 0.01],
     [0.045, narice.y, narice.z, 0.025, 0.006],
   ], { rumoreAmp: 0.0025, seme: 2 }), COL.mantello);
+  // Gola: raccorda le ganasce al collo, sotto la nuca (così testa e collo non sembrano due pezzi a incastro)
+  const gola = puntoTesta(0.02);
+  p.add(ellissoide(0.078, 0.11, 0.1, 12).rotateX(0.5).translate(0, gola.y - 0.07, gola.z - 0.05), COL.mantello);
   // Muso più scuro: ultimo tratto un poco più largo
-  const muso = TESTA.slice(5).map(([t, w, hs, hi]) => { const c = puntoTesta(t); return { x: 0, y: c.y, z: c.z, w, hs, hi }; });
+  const muso = TESTA.slice(6).map(([t, w, hs, hi]) => { const c = puntoTesta(t); return { x: 0, y: c.y, z: c.z, w, hs, hi }; });
   p.add(tubo(muso, { n: 5, seg: 14, gonfia: 0.004 }).geo, COL.muso);
   // Sistema della testa per i dettagli: Y lungo DIR_TESTA dalla nuca, -Z verso la fronte
   const rot = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), DIR_TESTA);
   const inTesta = (geo) => { geo.applyQuaternion(rot); return geo.translate(PERNO_TESTA.x, PERNO_TESTA.y, PERNO_TESTA.z); };
   for (const sx of [-1, 1]) {
-    p.add(inTesta(ellissoide(0.016, 0.024, 0.018, 8).translate(0.088 * sx, 0.17, -0.03)), COL.occhio, false, false);
-    p.add(inTesta(ellissoide(0.012, 0.022, 0.012, 6).translate(0.04 * sx, 0.585, 0.0)), COL.occhio, false, false);
+    p.add(inTesta(ellissoide(0.016, 0.024, 0.018, 8).translate(0.1 * sx, 0.17, -0.03)), COL.occhio, false, false);
+    p.add(inTesta(ellissoide(0.013, 0.024, 0.013, 6).translate(0.045 * sx, 0.61, -0.006)), COL.occhio, false, false);
   }
   // Finimenti: frontale, capezzina, guance (cuoio); morso (ferro)
   for (const t of [0.04, 0.43]) {
@@ -378,9 +391,9 @@ function pezziTesta() {
     p.add(tubo(ch, { n: 2, seg: 16, tappi: false, gonfia: 0.008 }).geo, COL.cuoio, false, false);
   }
   for (const sx of [-1, 1]) {
-    p.add(inTesta(new THREE.BoxGeometry(0.006, 0.4, 0.018).translate(0.083 * sx, 0.24, 0.0)), COL.cuoio, false, false);
+    p.add(inTesta(new THREE.BoxGeometry(0.006, 0.4, 0.018).translate(0.1 * sx, 0.24, 0.0)), COL.cuoio, false, false);
   }
-  p.add(inTesta(new THREE.CylinderGeometry(0.007, 0.007, 0.15, 6).rotateZ(Math.PI / 2).translate(0, 0.52, 0.04)),
+  p.add(inTesta(new THREE.CylinderGeometry(0.007, 0.007, 0.18, 6).rotateZ(Math.PI / 2).translate(0, 0.53, 0.045)),
     COL.ferro, true);
   // Orecchie: ritte sulla nuca, un poco in avanti e in fuori
   for (const sx of [-1, 1]) {
@@ -467,7 +480,35 @@ function buildModel() {
       gambe.push({ G, lato, posteriore, alta, bassa });
     }
   }
-  return { root, corpo, collo, testa, coda, gambe };
+  return { root, corpo, collo, testa, coda, gambe, mats };
+}
+
+// Redini (richiesta dell'utente, 29/11): due strisce di cuoio sottili (prismi a 3 facce) dal morso, lungo i lati del
+// collo, fino alle mani del cavaliere in sella o all'arcione della sella. Una sola mesh nel mondo, rifatta a ogni
+// fotogramma (pochi vertici): stesso materiale del corpo, colore nei vertici, 2 × 10 tratti × 3 facce = 120 triangoli.
+const REDINI = { tratti: 10, lati: 3, raggio: 0.0075 };
+function buildRedini(mat) {
+  const { tratti, lati } = REDINI, punti = tratti + 1, nv = 2 * punti * lati;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nv * 3), 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nv * 3), 3));
+  const col = new Float32Array(nv * 3), c = new THREE.Color(COL.cuoio);
+  for (let i = 0; i < nv; i++) col.set([c.r * 0.8, c.g * 0.8, c.b * 0.8], i * 3);
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const idx = [];
+  for (let r = 0; r < 2; r++) {
+    for (let i = 0; i < tratti; i++) {
+      for (let j = 0; j < lati; j++) {
+        const a = (r * punti + i) * lati + j, b = (r * punti + i) * lati + (j + 1) % lati;
+        idx.push(a, a + lati, b, b, a + lati, b + lati);
+      }
+    }
+  }
+  geo.setIndex(idx);
+  const m = new THREE.Mesh(geo, mat);
+  m.name = 'cavallo-redini';
+  m.frustumCulled = false;            // i vertici cambiano a ogni fotogramma: la sfera di contenimento non serve
+  return m;
 }
 
 // Ombra ovale finta (come quella del cavaliere), adagiata sul terreno.
@@ -507,12 +548,14 @@ const GRADI = Math.PI / 180;
 // zoccolo a terra, sfasamento di ogni gamba [AS, AD, PS, PD] (anteriore/posteriore, sinistra/destra) e quanto si alza
 // lo zoccolo. Passo a 4 tempi (laterale), trotto a diagonali, galoppo a 3 tempi con sospensione (piede sinistro avanti).
 // Le falcate sono più corte del vero (gambe rigide dal gomito): la frequenza compensa.
+// Rivisti con l'utente (29/11): trotto più lento a parità di velocità (cicli più lunghi), galoppo a falcate più lunghe
+// (meno appoggi a terra). falcata = escursione massima dello zoccolo a terra (oltre, lo zoccolo scivola un poco).
 export const ANDATURE = {
-  passo:   { ciclo: () => 1.5, appoggio: 0.62, sfasa: [0.25, 0.75, 0, 0.5], alza: 0.1 },
-  trotto:  { ciclo: (v) => lerp(2.0, 2.9, clamp((v - 3) / 6, 0, 1)), appoggio: 0.42, sfasa: [0, 0.5, 0.5, 0], alza: 0.17 },
-  galoppo: { ciclo: (v) => lerp(3.4, 5.2, clamp((v - 10) / 8, 0, 1)), appoggio: 0.34, sfasa: [0.6, 0.33, 0.33, 0], alza: 0.22 },
+  passo:   { ciclo: () => 1.5, appoggio: 0.62, sfasa: [0.25, 0.75, 0, 0.5], alza: 0.1, falcata: 0.95 },
+  trotto:  { ciclo: (v) => lerp(2.6, 3.7, clamp((v - 3) / 6, 0, 1)), appoggio: 0.4, sfasa: [0, 0.5, 0.5, 0], alza: 0.2, falcata: 1.15 },
+  galoppo: { ciclo: (v) => lerp(4.6, 7.2, clamp((v - 10) / 8, 0, 1)), appoggio: 0.3, sfasa: [0.6, 0.33, 0.33, 0], alza: 0.28, falcata: 1.4 },
 };
-const FALCATA_MAX = 0.95;   // m: escursione massima dello zoccolo a terra (oltre, al galoppo, lo zoccolo scivola un poco)
+const METRI_PER_RADIANTE = 0.7;   // m di passi per radiante girando sul posto (gli zoccoli a ~0,7 m dal centro)
 
 /** Andatura per la velocità v (m/s), con isteresi rispetto a quella attuale (niente sfarfallio al limite). */
 export function sceltaAndatura(v, attuale = 'passo') {
@@ -565,7 +608,7 @@ export function createCavallo(terrain, ostacoli = []) {
   const ombra = buildOmbra();
   const object = new THREE.Group();
   object.name = 'cavallo';
-  object.add(mod.root, ombra);
+  object.add(mod.root, ombra, buildRedini(mod.mats[0]));
   for (const g of mod.gambe) { g.z0 = g.alta.position.z; g.f = 0; g.volo = 0; }
 
   const stato = {
@@ -583,11 +626,13 @@ export function createCavallo(terrain, ostacoli = []) {
     bruca: 0,               // 0 → 1: testa giù a brucare
     sobbalzo: 0, dondolo: 0, abbassa: 0,
     passiGiro: 0,           // m/s «equivalenti» dei passi fatti girando sul posto (animazione)
+    giroFatto: 0,           // rad girati in questo fotogramma (le gambe fanno passi invece di strisciare)
     limitePendenza: null,   // in sella: 'trotto' | 'passo' se la pendenza limita l'andatura, 'rifiuta' se non va
   };
   const tracce = [];        // { x, z } del cavaliere, un punto ogni cfg.passoTraccia m, dal più vecchio
   const pesi = { passo: 1, trotto: 0, galoppo: 0 };          // andature mescolate nel cambio
-  const anda = { sfasa: [...ANDATURE.passo.sfasa], appoggio: ANDATURE.passo.appoggio, alza: ANDATURE.passo.alza, ciclo: 1.5 };
+  const anda = { sfasa: [...ANDATURE.passo.sfasa], appoggio: ANDATURE.passo.appoggio, alza: ANDATURE.passo.alza, ciclo: 1.5,
+    falcata: ANDATURE.passo.falcata };
   let self = null;
   let tLinea = 0, lineaDiretta = false;                       // linea libera verso il cavaliere (ricontrollata ~3 volte al s)
   let inBruca = false, tBruca = 0, saltato = 0;
@@ -816,7 +861,10 @@ export function createCavallo(terrain, ostacoli = []) {
     if (v > 0 || Math.abs(manca) > 0.3 && gap > 0.6) {
       const velRot = { passo: 1.6, trotto: 1.2, galoppo: 0.8 }[stato.andatura];
       const dir = angolo(stato.direzione + clamp(manca, -velRot * dt, velRot * dt));
-      if (inadatto(stato.x, stato.z, dir) <= inadatto(stato.x, stato.z, stato.direzione)) stato.direzione = dir;
+      if (inadatto(stato.x, stato.z, dir) <= inadatto(stato.x, stato.z, stato.direzione)) {
+        stato.giroFatto += Math.abs(angolo(dir - stato.direzione));
+        stato.direzione = dir;
+      }
       if (Math.abs(manca) > 1.2) v = Math.min(Math.max(v, 0.7), cfg.velPasso);
     }
     // Pendenza davanti: rallenta, limita l'andatura o rifiuta
@@ -901,7 +949,8 @@ export function createCavallo(terrain, ostacoli = []) {
     anda.ciclo += (A.ciclo(v) - anda.ciclo) * r;
     stato.fase = ((stato.fase + percorso / anda.ciclo) % 1 + 1) % 1;   // all'indietro il ciclo va a ritroso
     const moto = clamp(v / 0.6, 0, 1);       // 0 fermo → 1 in marcia
-    const S = Math.min(anda.appoggio * anda.ciclo, FALCATA_MAX) * moto;
+    anda.falcata += (A.falcata - anda.falcata) * r;
+    const S = Math.min(anda.appoggio * anda.ciclo, anda.falcata) * moto;
     mod.gambe.forEach((g, i) => {
       const p = ((stato.fase + anda.sfasa[i]) % 1 + 1) % 1;
       if (p < anda.appoggio) {               // a terra: lo zoccolo va indietro rispetto al corpo
@@ -937,7 +986,7 @@ export function createCavallo(terrain, ostacoli = []) {
     let abbassa = 0;
     const calcoli = mod.gambe.map((g) => {
       const G = g.G;
-      const scorre = clamp(g.f * 0.45, -0.2, 0.2);
+      const scorre = clamp(g.f * 0.45, -0.28, 0.28);
       const ry = G.y - CENTRO_Y, rz = G.z + scorre;
       // perno rispetto alla radice (corpo ruotato di -p attorno al suo centro)
       const py = CENTRO_Y + ry * cp + rz * sp, pz = -ry * sp + rz * cp;
@@ -1037,7 +1086,7 @@ export function createCavallo(terrain, ostacoli = []) {
   // Andature: passo (Ctrl, interruttore), trotto (normale), galoppo (Shift); all'indietro piano. Curve più larghe al
   // galoppo; niente giro sul posto al galoppo (da fermo si gira al passo). Pendenze con la curva del cavallo: in
   // discesa ripida l'andatura scende da sola, oltre i limiti non va.
-  let velAngolare = 0;
+  let velAngolare = 0, giroMouse = 0;
   function guida(dt, input) {
     const S = cfg.sella;
     const voluta = input.camminata ? 'passo' : input.corsa && !input.senzaGaloppo ? 'galoppo' : 'trotto';
@@ -1052,16 +1101,22 @@ export function createCavallo(terrain, ostacoli = []) {
       velAngolare *= Math.exp(-S.arrestoGiro * dt);
       if (Math.abs(velAngolare) < 1e-3) velAngolare = 0;
     }
-    const dGiro = velAngolare * dt + (input.giroMouse || 0);
+    // Il mouse non fa girare il cavallo di colpo: la rotazione chiesta si consuma a una velocità da cavallo
+    // (le gambe fanno i passi mentre gira), il resto arriva nei fotogrammi dopo.
+    giroMouse = clamp(giroMouse + (input.giroMouse || 0), -Math.PI, Math.PI);
+    const maxMouse = (v0 > 9 ? S.giro.galoppo : S.giro.passo + 0.6) * dt;
+    const daMouse = clamp(giroMouse, -maxMouse, maxMouse);
+    giroMouse -= daMouse;
+    const dGiro = velAngolare * dt + daMouse;
     if (dGiro !== 0) {
       // Girando, la groppa o il petto possono toccare un muro: il corpo ne viene spinto fuori, se di poco
       const dir = angolo(stato.direzione - dGiro);
       const [nx, nz] = spingiCorpo(stato.x, stato.z, dir, null);
       if (Math.hypot(nx - stato.x, nz - stato.z) < 0.3 && inadatto(nx, nz, dir) <= inadatto(stato.x, stato.z, stato.direzione)) {
         stato.direzione = dir; stato.x = nx; stato.z = nz;
-      } else velAngolare = 0;
+        stato.giroFatto += Math.abs(dGiro);
+      } else { velAngolare = 0; giroMouse = 0; }
     }
-    stato.passiGiro += (Math.abs(dGiro) * 0.6 / Math.max(dt, 1e-4) - stato.passiGiro) * avvicina(10, dt);
 
     // Velocità: andatura voluta, poi pendenza nel verso di marcia
     const verso = input.avanti > 0 ? 1 : input.avanti < 0 ? -1 : 0;
@@ -1109,7 +1164,10 @@ export function createCavallo(terrain, ostacoli = []) {
    */
   function update(dt, k = null, input = null) {
     const percorso = input ? guida(dt, input) : k ? segui(dt, k) : 0;
-    if (!input) stato.passiGiro *= Math.exp(-10 * dt);
+    // Girando, le gambe fanno passi: metri «equivalenti» per la fase e per l'ampiezza del passo
+    const giro = stato.giroFatto * METRI_PER_RADIANTE;
+    stato.giroFatto = 0;
+    stato.passiGiro += (giro / Math.max(dt, 1e-4) - stato.passiGiro) * avvicina(10, dt);
     stato.velEffettiva += (Math.abs(percorso) / Math.max(dt, 1e-4) - stato.velEffettiva) * avvicina(10, dt);
     if (stato.velEffettiva < 0.01) stato.velEffettiva = 0;
     // Fermo e lontano: animazione a metà frequenza (regola delle persone)
@@ -1119,9 +1177,58 @@ export function createCavallo(terrain, ostacoli = []) {
       dt = saltato;
     }
     saltato = 0;
-    animaGambe(dt, percorso);
+    // la fase avanza anche girando sul posto (nel verso della marcia, se c'è), così gli zoccoli non strisciano
+    animaGambe(dt, percorso + (percorso < 0 ? -giro : giro));
     posa(dt);
     anima(dt, k);
+    if (!input) aggiornaRedini(null);     // in sella le aggiorna main.js dopo la posa del cavaliere (mani)
+  }
+
+  // ─── Redini: morso → lati del collo → mani (in sella) o arcione ───
+  const redini = object.getObjectByName('cavallo-redini');
+  const ROT_TESTA = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), DIR_TESTA);
+  const sopraSella = (z) => { const s = sezioneTronco(z); return s.c.y + s.hs; };
+  const PUNTI_REDINI = [1, -1].map((sx) => ({
+    morso: new THREE.Vector3(0.088 * sx, 0.53, 0.045).applyQuaternion(ROT_TESTA),            // nel sistema della testa
+    collo: new THREE.Vector3(0.1 * sx, 1.5, 0.8).sub(PERNO_COLLO),                            // lato del collo, a metà
+    arcione: new THREE.Vector3(0.09 * sx, sopraSella(0.28) + 0.03 - CENTRO_Y, 0.26),           // nel sistema del corpo
+  }));
+  const r_a = new THREE.Vector3(), r_b = new THREE.Vector3(), r_c = new THREE.Vector3(), r_t = new THREE.Vector3();
+  const r_u = new THREE.Vector3(), r_w = new THREE.Vector3(), r_q = new THREE.Vector3(0, 1, 0);
+  /** mani: [sinistra, destra] (Vector3 del mondo) se il cavaliere tiene le redini, altrimenti null. */
+  function aggiornaRedini(mani) {
+    mod.root.updateMatrixWorld(true);
+    const pos = redini.geometry.attributes.position, nor = redini.geometry.attributes.normal;
+    const { tratti, lati, raggio } = REDINI, punti = tratti + 1;
+    PUNTI_REDINI.forEach((P, r) => {
+      mod.testa.localToWorld(r_a.copy(P.morso));
+      mod.collo.localToWorld(r_b.copy(P.collo));
+      if (mani) r_c.copy(mani[r]); else mod.corpo.localToWorld(r_c.copy(P.arcione));
+      // a cavallo libero le redini poggiano sul collo; tenute dal cavaliere passano un poco sopra
+      if (mani) r_b.lerp(r_a, 0.25).y += 0.06;
+      for (let i = 0; i < punti; i++) {
+        const t = i / tratti, u = 1 - t;
+        // curva di Bézier quadratica morso → collo → mani, con un poco di flessione verso il basso a metà
+        r_t.set(u * u * r_a.x + 2 * u * t * r_b.x + t * t * r_c.x,
+          u * u * r_a.y + 2 * u * t * r_b.y + t * t * r_c.y - 0.04 * Math.sin(Math.PI * t),
+          u * u * r_a.z + 2 * u * t * r_b.z + t * t * r_c.z);
+        // direzione della curva (derivata) e due assi perpendicolari per il prisma
+        r_u.set(2 * u * (r_b.x - r_a.x) + 2 * t * (r_c.x - r_b.x), 2 * u * (r_b.y - r_a.y) + 2 * t * (r_c.y - r_b.y),
+          2 * u * (r_b.z - r_a.z) + 2 * t * (r_c.z - r_b.z)).normalize();
+        r_w.crossVectors(r_u, r_q).normalize();
+        if (r_w.lengthSq() < 1e-6) r_w.set(1, 0, 0);
+        const r_v = r_u.clone().cross(r_w);
+        for (let j = 0; j < lati; j++) {
+          const ang = (j / lati) * Math.PI * 2, cs = Math.cos(ang), sn = Math.sin(ang);
+          const nx = r_w.x * cs + r_v.x * sn, ny = r_w.y * cs + r_v.y * sn, nz = r_w.z * cs + r_v.z * sn;
+          const k = (r * punti + i) * lati + j;
+          pos.setXYZ(k, r_t.x + nx * raggio, r_t.y + ny * raggio, r_t.z + nz * raggio);
+          nor.setXYZ(k, nx, ny, nz);
+        }
+      }
+    });
+    pos.needsUpdate = true;
+    nor.needsUpdate = true;
   }
 
   /** Spinge fuori (x, z) dai due cerchi del corpo (petto e groppa), o null se libero. */
@@ -1141,7 +1248,7 @@ export function createCavallo(terrain, ostacoli = []) {
   }
 
   const api = {
-    object, cfg, stato, update, posizionaAccanto, spingiFuori, fischia, sella,
+    object, cfg, stato, update, posizionaAccanto, spingiFuori, fischia, sella, aggiornaRedini,
     /** Il cavallo in (x, z) con la direzione data, se lì c'è posto (ripresa dal salvataggio); false altrimenti. */
     posizionaSeLibero(x, z, direzione) {
       if (![x, z, direzione].every(Number.isFinite) || !postoLibero(x, z, direzione)) return false;
