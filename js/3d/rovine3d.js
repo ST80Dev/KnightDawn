@@ -168,7 +168,7 @@ export function* createRovinaAPezzi(suolo, sito, ox, oz, carta) {
 
   // Il kit serve solo ai luoghi ancora in piedi: una rovina non ha né tetti né infissi.
   const kit = abbandonato ? creaKit({ X: (u) => ox + u, Z: (u, v) => oz + v, terreno, seme,
-    nome: `abbandonato-${sito.id}`, contesto: 'campagna', zone: 1, clima: climaDelLuogo(carta, sito.x, sito.z) }) : null;
+    nome: `abbandonato-${sito.id}`, contesto: 'campagna', zone: 1, clima: climaDelLuogo(carta, sito.x, sito.z), abitato: false }) : null;
 
   if (!abbandonato) {
     // ─── Rovine ──────────────────────────────────────────────────────────

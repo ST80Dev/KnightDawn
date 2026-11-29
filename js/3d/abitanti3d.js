@@ -13,7 +13,11 @@ export const ABITANTI = {
   sosta: [2, 9],                           // s di sosta a fine tratto
   tratto: [6, 22],                         // punti della strada percorsi prima di fermarsi
   notte: 0.55,                             // buio oltre il quale restano fuori solo guardie e oste
-  popolani: { minore: 3, casata: 6, maggiore: 10, citta: 14 },
+  popolani: { minore: 8, casata: 16, maggiore: 26, citta: 36 },
+  // Mercato (richiesta dell'utente, 29/11/2026: «più affollato di persone»): a ogni banco chi vende dietro e da 0 a 2
+  // compratori davanti; sotto la loggia il notaio al banco e qualche mercante o popolano fermo a parlare; in piazza
+  // qualcuno in più che gira fra i banchi. Fermi: costano solo il disegno (una chiamata per tutte le persone).
+  mercato: { clienti: [0.25, 0.5, 0.25], loggia: [2, 4], giro: { minore: 3, casata: 6, maggiore: 9, citta: 12 } },
   // m: chi lavora in un edificio sta accanto alla porta, non davanti. `dislivello` = scarto di quota che una
   // guardia tollera rispetto alla soglia e a ciò che le sta intorno: oltre, è sopra o sotto un parapetto.
   porta: { fuori: 1.2, lato: [1.8, 2.4], dislivello: 0.45 },
@@ -122,7 +126,7 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
     const modello = creaPersona({ ruolo, colori, seme: s });
     const p = { ruolo, nome: NOMI_RUOLI[ruolo] ?? 'Qualcuno', x, z, dir, modello, fisso: true, notturno: false,
       stato: { modo: 'fermo', velocita: 0 }, ...extra };
-    modello.object.position.set(x, quota(x, z), z);
+    modello.object.position.set(x, extra.quotaFissa ?? quota(x, z), z);
     modello.object.rotation.y = dir;
     object.add(modello.object);
     persone.push(p);
@@ -183,11 +187,47 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
       const [x1, z1] = blocco(g.u + g.nu * (d + 1), g.v + g.nv * (d + 1));
       aggiungi('guardia', x, z, Math.atan2(x1 - x, z1 - z), { notturno: true, veste: tono ?? '#5a3a2a' });
     }
+    // Mercato: chi vende ai banchi, chi compra, gente sotto la loggia.
+    for (const m of r.mercato ?? []) {
+      if (m.tipo === 'banco') {
+        const dir = versoDi(m.nx, m.nz);
+        aggiungi('mercante', m.x - m.nx * 1.0 + m.sx * (rnd() - 0.5) * 0.8, m.z - m.nz * 1.0 + m.sz * (rnd() - 0.5) * 0.8, dir,
+          { veste: scegli(['#6a2c2a', '#2f4a6a', '#5a4a2a', '#4a5a3a', '#6a5a4a']) });
+        let x = rnd(), n = 0;
+        for (const p of ABITANTI.mercato.clienti) { if ((x -= p) < 0) break; n++; }
+        for (let k = 0; k < n; k++) {
+          const lat = (k ? 1 : -1) * (0.35 + rnd() * 0.5), d = 1.25 + rnd() * 0.5;
+          const ruolo = rnd() < 0.1 ? 'bambino' : rnd() < 0.55 ? 'popolana' : 'popolano';
+          aggiungi(ruolo, m.x + m.nx * d + m.sx * lat, m.z + m.nz * d + m.sz * lat, dir + Math.PI + (rnd() - 0.5) * 0.6);
+        }
+      } else if (m.tipo === 'loggia') {
+        if (m.notaio) aggiungi('mercante', m.notaio.x, m.notaio.z, versoDi(m.nx, m.nz), { veste: '#2a2a3a', nome: 'Il notaio', quotaFissa: m.y });
+        const quanti = Math.round(tra(ABITANTI.mercato.loggia));
+        for (let k = 0; k < quanti; k++) {
+          const i = (rnd() - 0.5) * 2 * Math.max(0.5, m.a - 2.3), j = (rnd() - 0.3) * m.b * 0.9;   // lontano da botti e banco ai capi
+          const x = m.x + m.sx * i + m.nx * j, z = m.z + m.sz * i + m.nz * j;
+          if (persone.some((q) => Math.hypot(q.x - x, q.z - z) < 0.9)) continue;
+          aggiungi(rnd() < 0.5 ? 'mercante' : rnd() < 0.5 ? 'popolano' : 'popolana', x, z, rnd() * Math.PI * 2, { quotaFissa: m.y });
+        }
+      }
+    }
     // Popolani lungo le strade del borgo.
     if (r.tipo !== 'borgo' || !r.strade?.length) continue;
     const percorsi = r.strade.filter((st) => st.punti.length >= 6).map((st) => st.punti.map(([u, v]) => blocco(u, v)));
     if (!percorsi.length) continue;
-    const quanti = ABITANTI.popolani[r.luogo?.classe] ?? ABITANTI.popolani.casata;
+    const quanti = (ABITANTI.popolani[r.luogo?.classe] ?? ABITANTI.popolani.casata);
+    // Chi gira per la piazza: percorsi chiusi attorno al centro, fra i due giri di banchi.
+    if (r.piazza) {
+      const pz = r.piazza, giro = ABITANTI.mercato.giro[r.luogo?.classe] ?? ABITANTI.mercato.giro.casata;
+      for (let k = 0; k < giro; k++) {
+        const rr = pz.r * (0.55 + rnd() * 0.1), f0 = rnd() * Math.PI * 2, N = 24;
+        const P = Array.from({ length: N + 1 }, (_, i) => { const a = f0 + i / N * Math.PI * 2; return [pz.x + Math.cos(a) * rr, pz.z + Math.sin(a) * rr]; });
+        const ruolo = rnd() < 0.12 ? 'bambino' : rnd() < 0.5 ? 'popolano' : 'popolana';
+        const p = aggiungi(ruolo, P[0][0], P[0][1], 0, { fisso: false, P, i: 0, verso: rnd() < 0.5 ? 1 : -1, lato: (rnd() - 0.5) * 0.8,
+          meta: 0, sosta: tra([0, 4]), v: tra(ABITANTI.velocita) * 0.8 });
+        p.meta = nuovaMeta(p);
+      }
+    }
     for (let k = 0; k < quanti; k++) {
       const P = scegli(percorsi), i = Math.floor(rnd() * (P.length - 1));
       const ruolo = rnd() < 0.12 ? 'bambino' : rnd() < 0.5 ? 'popolano' : 'popolana';
