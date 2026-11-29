@@ -228,7 +228,7 @@ Richiesta dell'utente su una capanna isolata. Vale per tutto il kit (capanne, ca
 - **Terra piena fino al muro** (prima la texture era capovolta: piena fuori, rada contro il muro, un anello col prato dentro):
   parte 6 cm dentro lo zoccolo, ombra di contatto nel colore dei vertici, bordo frastagliato dall'alpha dei vertici per il
   rumore della texture (alphaTest). Larghezza che cambia lungo il giro (onde periodiche), angoli arrotondati, qualche
-  allargamento a caso (media ~0,95 m dal muro, da 0,5 a 1,4; chiesto dall'utente: «fino a un metro di media»), **sagrato davanti alla porta** (campagna 1,1–1,9 m in più, borgo 0,35–0,7, rocca 0,25–0,5).
+  allargamento a caso (media ~1,6 m dal muro in campagna, villaggi e capanne, da 0,9 a 2,3; ~0,95 nel borgo e nella rocca, dove i vicoli sono stretti; chiesto dall'utente), **sagrato davanti alla porta** (campagna 1,1–1,9 m in più, borgo 0,35–0,7, rocca 0,25–0,5).
   Texture in metri: la fascia larga non stira la trama. 2 cm sopra il terreno, come i selciati (#248).
 - **Sassi** (0,16–0,5 m) a caso sul giro, a volte a gruppetti, contro il muro o fino a 1,5 m; mai davanti alla porta né
   dentro altri oggetti; si attraversano (come i sassi piccoli della vegetazione). **Massi** (0,45–0,9 m, 80 facce deformate)

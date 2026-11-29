@@ -132,14 +132,14 @@ const SEGNI = {
 };
 
 // Piede degli edifici (richiesta dell'utente, 29/11/2026: terra piena fino al muro, bordo irregolare, più larga davanti
-// alla porta; sassi e massi qua e là, non in fila; poi «fino a un metro di media dal muro»). largo: larghezza media della fascia (m); varia: quanto cambia lungo
+// alla porta; sassi e massi qua e là, non in fila; poi «fino a un metro di media dal muro», poi «ancora più larga»). largo: larghezza media della fascia (m) per contesto (nel borgo i vicoli sono stretti: oltre ~1 m coprirebbe il selciato da muro a muro); varia: quanto cambia lungo
 // il giro (±, quota); sagrato: m in più davanti alla porta, per contesto (nel borgo c'è il selciato), largo `sagratoLargo`
 // m lungo la facciata; macchie: allargamenti a caso [quante], di `macchia` m. Sassi: uno ogni ~passoSassi m di giro
 // (a volte a gruppetti di 2–3), di `sasso` m, contro il muro con probabilità `controMuro`, se no fino a `lontano` m.
 // Massi (solo in campagna, nel borgo e nella rocca i vicoli sono stretti): quanti con probabilità `massi`, di `masso` m,
 // contro i fianchi e il retro, mai a meno di `spazio` m da un altro ostacolo alto (si passa sempre). Porta: niente sassi
 // entro `porta` m dal suo asse.
-const BASE = { largo: [0.8, 1.1], varia: 0.45, sagrato: { campagna: [1.1, 1.9], borgo: [0.35, 0.7], rocca: [0.25, 0.5] },
+const BASE = { largo: { campagna: [1.4, 1.8], borgo: [0.8, 1.1], rocca: [0.8, 1.1] }, varia: 0.45, sagrato: { campagna: [1.1, 1.9], borgo: [0.35, 0.7], rocca: [0.25, 0.5] },
   sagratoLargo: [0.9, 1.4], macchie: [0, 2], macchia: [0.35, 0.8],
   passoSassi: 3, sasso: [0.16, 0.5], gruppo: 0.35, controMuro: 0.6, lontano: 1.5,
   massi: [0.35, 0.45, 0.2], masso: [0.45, 0.9], spazio: 1.5, porta: 1.5 };
@@ -693,7 +693,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     const giro = 2 * (2 * a + 2 * b);
     const macchie = Array.from({ length: Math.floor(fra(BASE.macchie) + r()) }, () => ({ t: r() * giro, amp: fra(BASE.macchia), w: 0.6 + r() * 0.9 }));
     const sg = BASE.sagrato[contesto] ?? BASE.sagrato.borgo;
-    piedi.push({ c, s, f, a, b, w: fra(BASE.largo), fasi: [r(), r(), r()].map((x) => x * 6.283),
+    piedi.push({ c, s, f, a, b, w: fra(BASE.largo[contesto] ?? BASE.largo.borgo), fasi: [r(), r(), r()].map((x) => x * 6.283),
       sagrato: porta ? fra(sg) : 0, sigma: fra(BASE.sagratoLargo), macchie });
     // Punto del perimetro a distanza t dall'angolo davanti a sinistra (giro: davanti, destra, retro, sinistra).
     const sulGiro = (t) => {
