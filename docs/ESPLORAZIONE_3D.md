@@ -2856,6 +2856,20 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
     `terrain.js` dà il colore della terra battuta da temperatura e umidità di `coperturaMondo` (interpolate: nessuno
     stacco tra celle), passato al nastro da `creaAcqueScena`. Misurato sul seme 570549: caldo secco `#c7b287`,
     temperato asciutto `#bca478`, temperato umido `#8a7250`, freddo `#a69575` (fango chiaro, come neve sciolta su terra).
+  - *Strade leggibili sul prato* (richiesta dell'utente, 29/11/2026: «vorrei notarle da lontano», per tagliare per
+    una scorciatoia o esplorare dove la Carta è ancora in nebbia; la steppa secca le nascondeva). `STRADA_CLIMA.leggibile`:
+    `coloreStrada` confronta la terra battuta col colore del prato sotto di lei (`coloreMondo`, la stagione del blocco);
+    se la differenza è sotto ΔE 20 (Lab) la strada si scurisce, o si schiarisce se è già più chiara, a passi, finché
+    arriva a 20, al più ×0,5 o ×1,4. Un calcolo per sezione (ogni ~4 m). Il colore di base resta senza stagioni; cambia
+    solo lo stacco, perché il prato cambia. Misurato (semi 259699 e 570549, ΔE mediano strada–prato): sabbia 12,6 → 22,8,
+    pianura settentrionale 8,9 → 16,6 (punti sotto 10: 67 % → 36 %; il resto non è ancora spiegato: la
+    misura stima la media della carreggiata col bordo d'erba, non il pixel disegnato), roccia 14,1 → 17,1; bosco, pianura, collina invariati (22–30). Nella sabbia la strada era già più scura del
+    prato (67 % della luminanza): schiarirla, come pensato all'inizio, l'avrebbe nascosta di più. Costo: ~2,5 µs in più
+    per vertice di strada (~25 ms per blocco con qualche chilometro di strade).
+    In più, proposto dall'utente: un **bordino polveroso scuro e irregolare** poco dentro il bordo della carreggiata
+    (`STRADA.bordino`: in media 16 % della semilarghezza, più largo e più scuro a tratti, fino a −38 %), nello shader
+    della strada: segna il contorno su qualunque prato. Il colore «più chiaro ovunque», l'altra metà della proposta,
+    non è stato fatto: nella steppa la strada era già più scura del prato (vedi sopra).
 - **Vegetazione**: `distanzaStrada(carta, x, z)` è pronta; l'esclusione degli alberi dalla carreggiata è della
   sessione della vegetazione (passo 3 di questo piano).
 
