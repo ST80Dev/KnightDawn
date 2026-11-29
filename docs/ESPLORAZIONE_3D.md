@@ -3890,6 +3890,14 @@ soglia (`borgo3d.js`, G0: 3–6 m di selciato all'esterno), e il nastro della st
 non cambia. Misura (10 semi, 173 porte senza rampa lungo il muro): strada dentro il passaggio **165 → 0** porte; nastro
 che comincia oltre 0,5 m dalla soglia 3 → 1. La rampa di pietra fuori dalla porta e la rampa lungo il muro non cambiano.
 
+**Porte senza strada** (segnalato dall'utente: seme 176190, rocca 1, la strada si fermava contro il muro a 10 m dal
+piede della rampa lungo le mura, con il prato in mezzo). Tre strade alla stessa porta: `innestaAllaPorta` innesta la
+seconda e la terza sul tratto dritto della prima, poi `fondiConvergenti` scambiava il capo della prima (alla porta) per
+un innesto a T sul fianco della seconda e lo tagliava a 64 m, e subito dopo tagliava la seconda sulla prima: alla porta
+non arrivava più nessuna strada. Ora un capo che sta su una porta non si taglia mai come innesto a T (l'innesto lo fa
+l'altra strada, che ci arriva sopra). Misura (30 semi, 973 porte con strade): porte che nessun tracciato fine raggiunge
+entro 3 m **45 → 0**; tratti fusi 2472 → 2437; coppie di strade affiancate oltre 200 m 128 → 128 (83,6 → 83,8 km).
+
 **Carta zoomata: segni di rocche e città, rotte** (segnalato dall'utente: cliccando a molti pixel dal segno della rocca
 si finiva dentro il borgo, le strade finivano lontano dal segno; le rotte per mare, larghe almeno 120 m, da vicino erano
 una fascia enorme accanto all'ancora). Il segno dei luoghi maggiori cresce un po' con lo zoom (1 + 0,2·log2 z, fino a
