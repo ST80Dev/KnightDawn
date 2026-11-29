@@ -87,8 +87,10 @@ const TRONCO = [
   [0.25, 1.13, 0.215, 0.25, 0.33], [0.45, 1.12, 0.215, 0.3, 0.38], [0.62, 1.07, 0.18, 0.24, 0.3],
   [0.73, 1.02, 0.12, 0.15, 0.2], [0.77, 1.0, 0.03, 0.03, 0.03],
 ];
+// Rivisto (29/11, «quando bruca il fondo del collo spunta dalla schiena»): il collo comincia sul suo perno e non 16 cm
+// dietro, così chinandosi la base resta dentro il garrese invece di alzarsi come una leva.
 const COLLO = [
-  [0.36, 1.2, 0.15, 0.18, 0.2], [0.56, 1.29, 0.13, 0.15, 0.2], [0.74, 1.42, 0.105, 0.125, 0.15],
+  [0.52, 1.22, 0.15, 0.13, 0.2], [0.6, 1.3, 0.13, 0.14, 0.19], [0.74, 1.42, 0.105, 0.125, 0.15],
   [0.87, 1.58, 0.088, 0.1, 0.12], [0.95, 1.71, 0.085, 0.085, 0.115], [1.0, 1.78, 0.075, 0.07, 0.1],
   [1.03, 1.82, 0.045, 0.04, 0.06],
 ];
@@ -98,11 +100,12 @@ const CODA = [
   [-0.96, 0.56, 0.01, 0.01, 0.01],
 ];
 // Testa: [t lungo DIR_TESTA dalla nuca, w, hs (fronte), hi (ganasce)]
-// Rivista con l'utente (29/11): muso più tozzo, raccordo con il collo più tondo (niente più «due cilindri a incastro»).
+// Rivista con l'utente (29/11): muso più tozzo, raccordo con il collo più tondo (niente più «due cilindri a incastro»);
+// poi cranio e ganasce più larghi, canna nasale stretta e muso che si riallarga su labbra e mento.
 const TESTA = [
-  [-0.11, 0.05, 0.05, 0.06], [-0.05, 0.088, 0.08, 0.115], [0.04, 0.102, 0.08, 0.14], [0.13, 0.104, 0.074, 0.14],
-  [0.25, 0.09, 0.068, 0.105], [0.37, 0.078, 0.062, 0.08], [0.48, 0.08, 0.06, 0.078], [0.55, 0.083, 0.058, 0.078],
-  [0.6, 0.074, 0.05, 0.068], [0.625, 0.045, 0.03, 0.04], [0.637, 0.012, 0.008, 0.01],
+  [-0.11, 0.05, 0.05, 0.06], [-0.05, 0.095, 0.08, 0.12], [0.04, 0.122, 0.085, 0.15], [0.13, 0.125, 0.08, 0.155],
+  [0.22, 0.102, 0.07, 0.115], [0.32, 0.072, 0.06, 0.072], [0.41, 0.06, 0.052, 0.06], [0.49, 0.066, 0.054, 0.068],
+  [0.555, 0.077, 0.057, 0.082], [0.605, 0.072, 0.052, 0.072], [0.632, 0.048, 0.032, 0.045], [0.645, 0.012, 0.008, 0.01],
 ];
 // Gambe: [dy dal perno, dz, w, hs (davanti), hi (dietro)]
 // Rivisto con l'utente (29/11): la parte larga (avambraccio, coscia) arriva fin sotto il ventre, dove la gamba esce dal
@@ -364,24 +367,25 @@ function pezziCollo() {
 function pezziTesta() {
   const p = pezzi();
   const chiavi = TESTA.map(([t, w, hs, hi]) => { const c = puntoTesta(t); return { x: 0, y: c.y, z: c.z, w, hs, hi }; });
-  const sopraOcchio = puntoTesta(0.15), ganascia = puntoTesta(0.13), narice = puntoTesta(0.6);
-  p.add(modella(tubo(chiavi, { n: 16, seg: 16 }).geo, [
-    [0.08, sopraOcchio.y + 0.03, sopraOcchio.z + 0.02, 0.035, 0.008],
-    [0.085, ganascia.y - 0.05, ganascia.z - 0.03, 0.06, 0.01],
+  const sopraOcchio = puntoTesta(0.15), ganascia = puntoTesta(0.12), narice = puntoTesta(0.6), canna = puntoTesta(0.38);
+  p.add(modella(tubo(chiavi, { n: 18, seg: 16 }).geo, [
+    [0.095, sopraOcchio.y + 0.03, sopraOcchio.z + 0.02, 0.035, 0.01],     // arcata sopra l'occhio
+    [0.11, ganascia.y - 0.05, ganascia.z - 0.03, 0.06, 0.014],             // ganascia tonda
+    [0.065, canna.y + 0.01, canna.z - 0.03, 0.04, -0.006],                 // fianchi della canna appena incavati
     [0.045, narice.y, narice.z, 0.025, 0.006],
   ], { rumoreAmp: 0.0025, seme: 2 }), COL.mantello);
   // Gola: raccorda le ganasce al collo, sotto la nuca (così testa e collo non sembrano due pezzi a incastro)
   const gola = puntoTesta(0.02);
-  p.add(ellissoide(0.078, 0.11, 0.1, 12).rotateX(0.5).translate(0, gola.y - 0.07, gola.z - 0.05), COL.mantello);
+  p.add(ellissoide(0.088, 0.11, 0.1, 12).rotateX(0.5).translate(0, gola.y - 0.07, gola.z - 0.05), COL.mantello);
   // Muso più scuro: ultimo tratto un poco più largo
-  const muso = TESTA.slice(6).map(([t, w, hs, hi]) => { const c = puntoTesta(t); return { x: 0, y: c.y, z: c.z, w, hs, hi }; });
+  const muso = TESTA.slice(7).map(([t, w, hs, hi]) => { const c = puntoTesta(t); return { x: 0, y: c.y, z: c.z, w, hs, hi }; });
   p.add(tubo(muso, { n: 5, seg: 14, gonfia: 0.004 }).geo, COL.muso);
   // Sistema della testa per i dettagli: Y lungo DIR_TESTA dalla nuca, -Z verso la fronte
   const rot = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), DIR_TESTA);
   const inTesta = (geo) => { geo.applyQuaternion(rot); return geo.translate(PERNO_TESTA.x, PERNO_TESTA.y, PERNO_TESTA.z); };
   for (const sx of [-1, 1]) {
-    p.add(inTesta(ellissoide(0.016, 0.024, 0.018, 8).translate(0.1 * sx, 0.17, -0.03)), COL.occhio, false, false);
-    p.add(inTesta(ellissoide(0.013, 0.024, 0.013, 6).translate(0.045 * sx, 0.61, -0.006)), COL.occhio, false, false);
+    p.add(inTesta(ellissoide(0.016, 0.024, 0.018, 8).translate(0.112 * sx, 0.17, -0.03)), COL.occhio, false, false);
+    p.add(inTesta(ellissoide(0.013, 0.024, 0.013, 6).translate(0.045 * sx, 0.615, -0.006)), COL.occhio, false, false);
   }
   // Finimenti: frontale, capezzina, guance (cuoio); morso (ferro)
   for (const t of [0.04, 0.43]) {
@@ -390,10 +394,23 @@ function pezziTesta() {
     const ch = [t, t + 0.025].map((tt) => { const [, w, hs, hi] = k(tt); const c = puntoTesta(tt); return { x: 0, y: c.y, z: c.z, w, hs, hi }; });
     p.add(tubo(ch, { n: 2, seg: 16, tappi: false, gonfia: 0.008 }).geo, COL.cuoio, false, false);
   }
+  // Guance: seguono il fianco della testa, larga alle ganasce e stretta sulla canna
+  const larga = (tt) => {
+    let i = 0;
+    while (i < TESTA.length - 2 && TESTA[i + 1][0] < tt) i++;
+    const [a, b] = [TESTA[i], TESTA[i + 1]];
+    return a[1] + (b[1] - a[1]) * (tt - a[0]) / (b[0] - a[0]);
+  };
+  const guancia = [0.04, 0.14, 0.24, 0.34, 0.44];
   for (const sx of [-1, 1]) {
-    p.add(inTesta(new THREE.BoxGeometry(0.006, 0.4, 0.018).translate(0.1 * sx, 0.24, 0.0)), COL.cuoio, false, false);
+    for (let i = 0; i < guancia.length - 1; i++) {
+      const [ta, tb] = [guancia[i], guancia[i + 1]], [xa, xb] = [larga(ta) + 0.004, larga(tb) + 0.004];
+      const tratto = new THREE.BoxGeometry(0.006, Math.hypot(tb - ta, xb - xa) + 0.004, 0.018)
+        .rotateZ(Math.atan2(xa - xb, tb - ta) * sx).translate((xa + xb) / 2 * sx, (ta + tb) / 2, 0);
+      p.add(inTesta(tratto), COL.cuoio, false, false);
+    }
   }
-  p.add(inTesta(new THREE.CylinderGeometry(0.007, 0.007, 0.18, 6).rotateZ(Math.PI / 2).translate(0, 0.53, 0.045)),
+  p.add(inTesta(new THREE.CylinderGeometry(0.007, 0.007, 0.16, 6).rotateZ(Math.PI / 2).translate(0, 0.53, 0.045)),
     COL.ferro, true);
   // Orecchie: ritte sulla nuca, un poco in avanti e in fuori
   for (const sx of [-1, 1]) {
@@ -1189,7 +1206,7 @@ export function createCavallo(terrain, ostacoli = []) {
   const ROT_TESTA = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), DIR_TESTA);
   const sopraSella = (z) => { const s = sezioneTronco(z); return s.c.y + s.hs; };
   const PUNTI_REDINI = [1, -1].map((sx) => ({
-    morso: new THREE.Vector3(0.088 * sx, 0.53, 0.045).applyQuaternion(ROT_TESTA),            // nel sistema della testa
+    morso: new THREE.Vector3(0.078 * sx, 0.53, 0.045).applyQuaternion(ROT_TESTA),            // nel sistema della testa
     collo: new THREE.Vector3(0.1 * sx, 1.5, 0.8).sub(PERNO_COLLO),                            // lato del collo, a metà
     arcione: new THREE.Vector3(0.09 * sx, sopraSella(0.28) + 0.03 - CENTRO_Y, 0.26),           // nel sistema del corpo
   }));

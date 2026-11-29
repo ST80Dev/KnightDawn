@@ -3124,6 +3124,14 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
   morso lungo i lati del collo fino alle mani del cavaliere in sella (`knight.mani()`, dopo la sua posa) o all'arcione
   quando nessuno le tiene; una mesh in più rifatta a ogni fotogramma (120 triangoli, stesso materiale del corpo).
   Totale: 5.776 triangoli, 16 chiamate, 13 oggetti (le redini non sono uno snodo: il tetto di 12 snodi resta).
+  Testa e collo, terza revisione (stesso giorno, «muso ancora cilindrico, poca differenza tra muso e testa; chinandosi
+  il fondo del collo spunta dalla schiena come un pezzo di legno»). Testa: cranio e ganasce larghi 0,25 m (prima 0,21),
+  canna nasale stretta a 0,12 m a metà, muso che si riallarga a 0,155 m su labbra e mento; rilievi di ganascia e arcata
+  più marcati, fianchi della canna appena incavati; guance dei finimenti in 4 tratti che seguono il fianco, occhi e
+  morso spostati sulla superficie nuova. Collo: la prima sezione stava sul tratto in salita dietro il perno e il suo
+  bordo alto finiva ~17 cm dietro, così brucando (collo ruotato di ~1,4 rad) si alzava come una leva fino a 19 cm sopra
+  la schiena; ora il collo parte sul perno (z 0,52) e sporge al massimo 4 cm (la criniera sul garrese), misurato in
+  Node contro il profilo del tronco. Totale: 5.912 triangoli (testa a 18 suddivisioni), 16 chiamate.
 
 ### Accordi con le altre sessioni (novembre 2026)
 
