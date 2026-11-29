@@ -120,6 +120,8 @@ riflessi, vestiti definiti e altri particolari che hai fatto sul cavaliere».
   cavaliere. Le due parti stanno **nella geometria condivisa da tutti** e per chi non è una guardia si chiudono
   in un punto (`iDota` a 0): triangoli degeneri, zero pixel, **zero chiamate di disegno in più**. È lo stesso
   meccanismo dei calvi ed è la via da seguire per ogni futuro attributo di ruolo (arco, grembiule, bastone).
+  Fatto così per i viandanti delle strade (29/11/2026, `ATTREZZI`): zappa, bordone e cappello da pellegrino, gerla,
+  ciascuno un insieme (`aSet`) mostrato da `iAttrezzo`; 1282 triangoli a persona invece di 1070.
 - **Varietà**: statura e corporatura dal seme nella matrice di istanza; la tavola delle vesti è in
   `abitanti3d.js` ed è stretta (bruni e verdi), quindi ogni persona schiarisce o scurisce la sua di ±15 %.
   Le guardie prendono già il tono della casata da `abitanti3d.js`.

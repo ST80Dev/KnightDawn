@@ -3779,6 +3779,33 @@ Con più veicoli in vista le chiamate restano quelle (al più 7, 10 con il carro
 blocchi di 2 km attraversati da una maestra **1,5 veicoli** in media sulla maestra (22 % dei blocchi senza nessuno);
 sulle carrarecce 0,3 per blocco.
 
+### Viandanti a piedi (29/11/2026) — fatto, da provare
+
+> Dalla sessione cardine, deciso dall'utente: «vedere qualcosa di umano quasi sempre lungo le strade». Codice in
+> `js/3d/carri3d.js` (sezione «Viandanti», stessa rete e stesso suolo dei veicoli), attrezzi in `persone3d.js`.
+
+- **Chi**: contadino con la zappa in spalla, pellegrino col bordone e il cappello a tesa larga, venditore ambulante con
+  la gerla, popolani e contadine, bambini (solo vicino a borghi e villaggi). Ruolo, veste e attrezzo dal seme; gli
+  attrezzi stanno nella geometria comune delle persone e si chiudono in un punto per chi non li porta (insiemi `aSet`,
+  attributo d'istanza `iAttrezzo`): **zero chiamate in più**, ~210 triangoli degeneri in più a persona (1070 → 1282),
+  anche per gli abitanti dei borghi.
+- **Quanti** (dato astratto: una **densità** per km di strada, senza stato; nessun orario): di giorno in aperta campagna
+  1,8 per km di maestra e 1,0 di carrareccia; entro 2,5 km da una rocca o un borgo ×4 (città ×5); entro 1 km da un
+  villaggio ×3; di notte il 6 %, ai crepuscoli in proporzione. Vicino al cavaliere (900 m) si campionano le strade ogni
+  50 m (rifatto ogni 150 m di cammino) e nascono persone dove la densità le vuole, durante il gioco solo oltre 350 m;
+  al più 20 vive. Misurato in Node sul seme 570549: viandanti attesi **entro 250 m** (quelli che si vedono) 3,3 vicino ai
+  borghi, 1,75 vicino ai villaggi, 0,7 in campagna (attesi meno di 0,5 nel 23 % dei punti di campagna).
+- **Come camminano**: sul ciglio sinistro (0,45 m dal bordo), 0,95–1,3 m/s secondo chi sono, più lenti in salita. Se il
+  cavaliere, il cavallo o un veicolo stanno sul loro passo (da 1,2 m dietro a 2,6 m davanti) **si scansano** di 1,3 m
+  sulla banchina, o verso il centro se fuori non c'è posto; senza varco si fermano e aspettano, poi tornano sul ciglio.
+  Ai capi della strada entrano nel borgo o nel villaggio, proseguono oltre l'incrocio o tornano indietro. Nei villaggi
+  passano non visti, come i carri.
+- **«E: parla»**: il viandante più vicino davanti (3 m, ~45°) dà una riga, come gli abitanti dei borghi (`main.js`
+  chiede prima a `abitanti3d.js`, poi a `carri.personaVicina`). Nessun dialogo.
+- **Carri**: un po' più frequenti vicino ai borghi (intervallo sui rami dei borghi ×0,4 invece di ×0,5).
+- **Costo**: si disegnano entro 250 m (gli abitanti dei borghi entro 110 m); CPU in Node 0,14 ms per fotogramma con
+  ~13 viandanti vivi, massimo 1,3 ms (campionamento delle strade).
+
 **Non fatto.** Persone dentro la carrozza, pungolo del bovaro, frusta, lanterne di notte. Le ruote
 anteriori non sterzano (la cassa segue la corda tra gli assi). I veicoli non entrano nei borghi né nei cortili.
 
