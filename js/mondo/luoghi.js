@@ -1218,10 +1218,10 @@ export function ripianificaLuogo(carta, luogo, classe = 'citta', L = LUOGHI) {
 }
 
 export function aggiungiLuoghi(carta) {
-  // Modalità reale: i valichi veri dell'Appennino tra Romagna e Marche stanno tra ~980 e ~1200 m, quindi si accettano da
-  // 850 m [proposta, da confermare con l'utente]; i luoghi maggiori scalano con la terra della regione (stessa densità
-  // del mondo generato, deciso con l'utente).
-  carta.valichi = valichiDaCarta(carta, carta.reale ? { ...VALICHI, quota: [850, VALICHI.quota[1]] } : VALICHI);
+  // Modalità reale (deciso con l'utente): i valichi stanno dove sono le selle vere, a qualunque quota fino a 1500 m (le
+  // altre condizioni restano: due valli diverse, 300 m sopra i fondovalle, crinale ai lati); i luoghi maggiori scalano
+  // con la terra della regione (stessa densità del mondo generato).
+  carta.valichi = valichiDaCarta(carta, carta.reale ? { ...VALICHI, quota: [0, 1500] } : VALICHI);
   const k = carta.densita ?? 1;
   const { luoghi, candidati, info } = scegliLuoghi(carta, k === 1 ? LUOGHI : { ...LUOGHI, numero: Math.round(LUOGHI.numero * k) });
   carta.luoghi = luoghi;

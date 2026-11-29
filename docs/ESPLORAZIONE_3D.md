@@ -838,9 +838,8 @@ con copertura, fiumi mostrati, clima, luoghi, nomi e fazioni generati dalle stes
 - **Laghi artificiali** (Ridracoli, Mercatale): si tengono; il drenaggio li ritrova dalla superficie del DSM.
 - **Clima reale:** temperatura dalla quota e dalla latitudine vera, nessuna fascia compressa (niente aride).
 - **Confini:** i bordi di terra non si attraversano; oltre, il rilievo si vede fino all'orizzonte [proposta].
-- **Adattamenti del generatore (passo b, da verificare in Node):** fiumi che escono dal bordo (Savio, Marecchia,
-  Conca, Foglia, Metauro verso nord-est, Tevere a sud); valichi: quelli veri sono pochi e bassi (Viamaggio
-  983 m, Bocca Trabaria 1049 m, Mandrioli 1173 m), soglia minima proposta ~850 m in questa modalità; regole di
+- **Adattamenti del generatore (passo b):** fiumi che escono dal bordo (Savio, Marecchia,
+  Conca, Foglia, Metauro verso nord-est, Tevere a sud); valichi veri pochi e bassi (sotto); regole di
   varietà del rilievo (deserto, neve, catene, fondovalle–crinale) come semplici letture; massicci vuoti.
 - **Passi (PR):** (a) rilievo come Carta e griglia fine nella vista della Carta (`?carta&mondo=reale`);
   (b) generatore sul rilievo vero; (c) Scene a piedi; (d) voce nel menu d'avvio e salvataggi.
@@ -856,10 +855,11 @@ con copertura, fiumi mostrati, clima, luoghi, nomi e fazioni generati dalle stes
   - Clima: 14 °C al livello del mare, −0,65 °C ogni 100 m, niente fascia arida. Biomi (seme 570549): collina 48 %,
     foresta 41 %, pianura 9 %, palude 1 % (costa), roccia 1 %.
   - Densità: `carta.densita` = terra / 10.000 km² (0,63) scala i conteggi di luoghi maggiori e siti (`siti.js`,
-    `luoghi.js`); il mondo generato non cambia (densità 1). Seme 570549: 20 rocche (8 di casata, 3 maggiori),
-    187 villaggi, 3 monasteri, 2 città, 32 mulini; verifiche di fiumi, rocche, siti e accessi superate.
-  - Valichi: soglia minima 850 m solo in modalità reale [proposta, da confermare]: ne trova 4 (885, 955, 961 e
-    1193 m, quest'ultimo al Mandrioli). Con 1000 m ne restava 1.
+    `luoghi.js`); il mondo generato non cambia (densità 1). Seme 570549: 21 rocche (8 di casata, 3 maggiori),
+    187 villaggi, 3 monasteri, 3 città, 32 mulini; verifiche di fiumi, rocche, siti e accessi superate.
+  - Valichi (deciso con l'utente): dove sono le selle vere, a qualunque quota fino a 1500 m (restano le altre
+    condizioni di `luoghi.js`). Seme 570549: 6 valichi tra 607 e 1193 m (il più alto al Mandrioli). Con il minimo
+    di 1000 m del mondo generato ne restava 1.
   - Laghi: Ridracoli e Mercatale sono più piccoli di una cella da 1 km e il drenaggio della Carta non li vede; con
     i dati attuali non compaiono. Servono la maschera dei laghi della WBM a 62,5 m e un lago «fine» (passo c o a sé).
 
