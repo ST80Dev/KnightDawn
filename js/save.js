@@ -6,6 +6,7 @@
 //   0       → autosave della modalità Libera (ogni AUTOSAVE_INTERVAL e quando si lascia la pagina);
 //             i salvataggi di prima del menu d'avvio (G1) stanno qui e diventano partite Libere
 //   6       → autosave della modalità Storia (G1, docs/EARLY_GAME.md §7)
+//   7, 8    → autosave di Libera e Storia sul mondo reale (modalità reale, docs/ESPLORAZIONE_3D.md): partite a parte
 //   1..5    → slot manuali del giocatore
 //
 // Il "save blob" è un oggetto JSON con tutto lo stato di gioco. La posizione nella Scena 3D la
@@ -13,8 +14,9 @@
 
 const AUTOSAVE_SLOT = 0;
 const AUTOSAVE_STORIA = 6;
+const AUTOSAVE_REALE = { libera: 7, storia: 8 };
 const MANUAL_SLOTS = [1, 2, 3, 4, 5];
-const ALL_SLOTS = [0, 1, 2, 3, 4, 5, 6];
+const ALL_SLOTS = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 const AUTOSAVE_INTERVAL = 60_000; // 1 minuto
 const SAVE_PREFIX = 'knightdawn.slot.';
 const SAVE_VERSION = 2;           // 2: localStorage + Scena 3D (la 1 era il 2D su Supabase)
@@ -25,17 +27,24 @@ const Save = {
 
   // Modalità della partita in corso ('storia' | 'libera'), scritta nel blob. La imposta il motore 3D.
   modalita: 'libera',
+  // Mondo della partita: 'generato' o il nome di una regione della modalità reale ('nordmarche'). Ogni mondo ha le sue
+  // partite (slot a parte), così una partita sul mondo reale non sostituisce quella sul mondo generato.
+  mondo: 'generato',
 
-  /** Slot dell'autosave di una modalità. */
-  slotAutosave(modalita) { return modalita === 'storia' ? AUTOSAVE_STORIA : AUTOSAVE_SLOT; },
+  /** Slot dell'autosave di una modalità, nel mondo dato (di default quello della partita in corso). */
+  slotAutosave(modalita, mondo = this.mondo) {
+    if (mondo && mondo !== 'generato') return AUTOSAVE_REALE[modalita === 'storia' ? 'storia' : 'libera'];
+    return modalita === 'storia' ? AUTOSAVE_STORIA : AUTOSAVE_SLOT;
+  },
 
   /** Riassunto della partita salvata di una modalità (per il menu d'avvio), o null. Non tocca lo stato. */
-  infoPartita(modalita) {
-    const row = this._leggi(this.slotAutosave(modalita));
+  infoPartita(modalita, mondo = 'generato') {
+    const row = this._leggi(this.slotAutosave(modalita, mondo));
     if (!row || !row.data || row.data.version !== SAVE_VERSION) return null;
     if ((row.data.modalita || 'libera') !== modalita) return null;
+    if ((row.data.mondo || 'generato') !== mondo) return null;
     const sc = row.data.scena || {};
-    return { label: row.label, updated_at: row.updated_at, seme: sc.seme, terreno: sc.terreno };
+    return { label: row.label, updated_at: row.updated_at, seme: sc.seme, terreno: sc.terreno, mondo };
   },
 
   // Impostata dal motore 3D: () => ({ terreno, x, z, direzione }). null = nessuna scena attiva.
@@ -50,6 +59,7 @@ const Save = {
       version: SAVE_VERSION,
       timestamp: Date.now(),
       modalita: this.modalita,
+      mondo: this.mondo,
       knight: this._snapshotKnight(),
       calendar: Calendar.toJSON(),
       events: (typeof Events !== 'undefined' && Events.toJSON) ? Events.toJSON() : null,
@@ -123,6 +133,7 @@ const Save = {
     if (typeof Conoscenza !== 'undefined') Conoscenza.fromJSON(blob.conoscenza);
 
     this.modalita = blob.modalita || 'libera';
+    this.mondo = blob.mondo || 'generato';
     this.scenaSalvata = blob.scena || null;
     return true;
   },
@@ -171,13 +182,13 @@ const Save = {
   // Il file è la riga dello slot così com'è ({ slot, player_name, label, updated_at, data }).
 
   /** Testo JSON della partita salvata di una modalità, per scaricarla; null se non c'è. */
-  esporta(modalita) {
-    const row = this._leggi(this.slotAutosave(modalita));
+  esporta(modalita, mondo = 'generato') {
+    const row = this._leggi(this.slotAutosave(modalita, mondo));
     return row ? JSON.stringify(row, null, 1) : null;
   },
 
   /**
-   * Legge il testo di un file di salvataggio. Ritorna { modalita, row }; lancia un Error con un messaggio per il
+   * Legge il testo di un file di salvataggio. Ritorna { modalita, mondo, row }; lancia un Error con un messaggio per il
    * giocatore se il file non è un salvataggio di questa versione del gioco.
    */
   leggiFile(testo) {
@@ -186,12 +197,12 @@ const Save = {
     const d = row && row.data;
     if (!d || !d.knight || !d.calendar) throw new Error('Il file non è un salvataggio di Knight Dawn.');
     if (d.version !== SAVE_VERSION) throw new Error(`Salvataggio di un'altra versione (${d.version}, serve ${SAVE_VERSION}).`);
-    return { modalita: d.modalita === 'storia' ? 'storia' : 'libera', row };
+    return { modalita: d.modalita === 'storia' ? 'storia' : 'libera', mondo: d.mondo || 'generato', row };
   },
 
   /** Scrive una partita letta da file nello slot della sua modalità (sostituisce quella salvata). */
-  importa(modalita, row) {
-    const slot = this.slotAutosave(modalita);
+  importa(modalita, row, mondo = 'generato') {
+    const slot = this.slotAutosave(modalita, mondo);
     try {
       localStorage.setItem(this._key(slot), JSON.stringify({ ...row, slot }));
       return true;
@@ -202,7 +213,7 @@ const Save = {
   },
 
   /** Cancella la partita salvata di una modalità (G1 passo 4: la morte dopo l'investitura chiude la Storia). */
-  cancella(modalita) { return this.delete(this.slotAutosave(modalita)); },
+  cancella(modalita, mondo = this.mondo) { return this.delete(this.slotAutosave(modalita, mondo)); },
 
   async delete(slot) {
     if (slot == null) return false;
