@@ -3017,6 +3017,17 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
 4. **Partita e viaggio.** Ronzino alla partita nuova, salvataggio (posizione, in sella), cambio di Scena con il cavallo
    accanto, Carta con `METRI_PER_PASSO_CAVALLO` se si parte in sella; note in `EARLY_GAME.md` e `GDD.md`. *Prova:*
    ricaricare la pagina in sella e a piedi; viaggio sulla Carta e ritorno in Scena.
+   **Stato: fatto, da provare dall'utente** (via dell'utente il 28/11). Ronzino: in Libera è in `Knight.cavallo` dalla
+   partita nuova (anche nei salvataggi di prima, passo 3); in Storia si compra dallo stalliere (G1 passo 3, al posto del
+   «ronzino alla partita nuova» di questo piano) e da lì funziona allo stesso modo. Nel salvataggio (e quindi nei file
+   JSON del menu): `Knight.cavallo` con il vigore, `Knight.inSella`, e nella Scena `cavallo: { dx, dz, direzione }`, la
+   posizione del cavallo a piedi rispetto al cavaliere. Alla ripresa: in sella si riprende in sella (cavallo sotto,
+   camera in sella); a piedi il cavallo torna dov'era (accanto, o rimasto indietro fino a 400 m) se il punto è libero,
+   altrimenti accanto. Cambio di Scena (Carta, risveglio): accanto, o sotto se in sella; cambio di blocco: stato e
+   tracce spostati con il cavaliere (passo 2). Bisacce (#272): seguono `Knight.cavallo`. Carta: i cerchi dei 10 e 20 km
+   dicono anche le ore a cavallo (`METRI_PER_PASSO_CAVALLO`, ~metà); il viaggio sulla Carta con il tempo che passa non
+   c'è ancora (in Libera il clic sposta e basta), quindi `METRI_PER_PASSO_CAVALLO` si userà lì. Provato in Node
+   (salvataggio e ripresa: in sella, vigore, posizione del cavallo) e in headless (ricarica a piedi e in sella).
 
 ### Accordi con le altre sessioni (novembre 2026)
 
@@ -3673,6 +3684,38 @@ semilarghezza il nastro prende un azzurro più chiaro (#7aa3b3), sfumando fino a
 chiare a chiazze di ~15 m, da un rumore in coordinate del mondo. Solo colori per vertice (nessun costo per fotogramma);
 larghezza, bordi sfumati e rilievo invariati. L'orizzonte (oltre il blocco) resta col colore di prima.
 
+## Strade che convergono si fondono (novembre 2026) — fatto, misurato, da provare
+
+> Segnalato dall'utente (seme 259699, rocca 1): due strade per la stessa rocca si incrociano chilometri prima e da lì
+> corrono quasi sovrapposte fino al borgo, «a tratti doppie e a tratti fuse», con un'ansa a tornante davanti al borgo.
+> Regola chiesta: quando due strade convergono verso la stessa meta si **fondono** in una sola, con la classe della più
+> importante, dal punto d'incontro fino alla meta. Mai due nastri paralleli.
+
+**Causa.** Sulla Carta i due rami passavano per celle diverse (1 km), quindi non diventavano un tronco comune; nel
+tracciato fine ciascuno cercava il percorso migliore verso la stessa porta e trovava lo stesso fondovalle. Alla rocca
+10 dello stesso seme le due strade si intrecciavano a 5–90 m l'una dall'altra per ~1 km. `innestaAllaPorta` faceva già
+la fusione, ma solo alle porte, entro 400 m e sotto ~8 m di distanza.
+
+**Rimedio** (`fondiConvergenti` in `precalcolaStrade`, `FUSIONE`): dopo il tracciato fine di tutte le strade, due
+tratti con un capo in comune (porta, incrocio, villaggio), o col capo dell'uno sul fianco dell'altro, che da lì corrono
+entro 60 m (buchi fino a 150 m) per almeno 120 m sono una strada sola. Il meno importante (classe; a parità il più
+corto) si taglia dove i due si separano e si innesta sull'altro con un raccordo (cercato come le strade se il tronco è a
+più di 15 m); il più importante porta il tronco fino alla meta. I primi 60 m dal capo non contano: i tratti consecutivi
+dello stesso ramo e le strade che arrivano di traverso restano come sono.
+
+**Misure** (strade fini entro 25 m l'una dall'altra per più di 200 m):
+
+| | prima | dopo |
+|---|---|---|
+| 30 semi (259699, 825177, 327914, 825636, 570549, 8899, 42424, 1–23) | 598 coppie, 314 km | 126 coppie, 83 km |
+| seme 259699 | 20 coppie, 11,1 km | 4 coppie, 1,7 km |
+| seme 259699, rocca 1 (due maestre alla porta) | 510 m affiancate | 0 (resta un innesto di 110 m con una carrareccia) |
+| tracciato fine di tutte le strade | 10,7–11,0 s | 11,0–11,6 s (+3–5 %) |
+
+Fusioni: ~81 tratti per mondo, ~25 km di doppioni tolti. Le coppie che restano sono affiancamenti discontinui (le due
+strade si separano per più di 150 m e poi si riavvicinano) o paralleli senza un capo in comune. `VERSIONE_GENERATORE`
+`+strade-fuse-1`.
+
 ## Veicoli sulle strade (28/11/2026) — prima PR fatta (tipi 1–3), da provare; carro a buoi nella seconda
 
 > Dalla sessione cardine, deciso dall'utente: il mondo intorno deve sembrare vivo, con veicoli in movimento sulle strade.
@@ -3737,6 +3780,123 @@ sulle carrarecce 0,3 per blocco.
 
 **Non fatto in questa PR.** Carro a buoi (seconda PR). Persone dentro la carrozza, frusta, lanterne di notte. Le ruote
 anteriori non sterzano (la cassa segue la corda tra gli assi). I veicoli non entrano nei borghi né nei cortili.
+
+## Viaggio di notte: torcia, fuoco del campo, zaino (28/11/2026) — prima PR fatta, da provare
+
+Decisioni dell'utente (28/11, sessione «Piano di lavoro»): torcia comprata (una notte, `L`, in mano anche in sella),
+tizzone dal fuoco, acciarino alla cintura, accampamento con `R` di notte se c'è legna, zaino ritarato con le bisacce,
+legna nei biomi poveri da misurare prima dei rimedi. Regole di gioco in `docs/GDD.md` §2 «Pasti e zaino».
+
+**Divisione in tre PR**: **(a)** zaino a 12 posti, bisacce +6, torcia e acciarino — *fatta* (#272); **(b)** fuoco
+del campo e tizzone — *fatta*; **(c)** mucchietti di legna sparsa nei biomi poveri [deciso dall'utente il 28/11: niente
+fascina; obiettivo da proporre, ~un mucchietto entro 150–200 m dalle strade, misurato prima e dopo]. Capanne dei
+pastori in sospeso.
+
+### (a) Zaino, bisacce, torcia, acciarino — fatta, da provare
+- Logica in `js/knight.js` (`postiZaino`, `zainoPieno`, `haAcciarino`, `luceTorcia`, `torciaAccesa`, `controllaTorcia`;
+  `torcia` nel salvataggio), dati in `js/data/items.js` (`ZAINO_POSTI` 12, `BISACCE_POSTI` 6, slot `cintura`,
+  «Torcia» 1 oro, «Acciarino e pietra focaia» 3 oro alla loggia), incontri in `js/combat.js` (`pescaIncontro`, `luce`).
+- In scena (`js/3d/knight3d.js`, `torciaInMano`): manico, stoppa e fiamma (cono additivo che tremola) nella mano
+  destra; braccio alzato in avanti a piedi e in sella. **Nessuna luce in più**: la fiamma è la prima delle 4 luci
+  vicine (`main.js`, `luciVicine`, `TORCIA`: 18 m, intensità 20), le altre restano a borghi e rocche.
+- Libera: si parte con due torce e l'acciarino, per provare.
+- **Misure** [Certo, Chromium headless, `?libera&seme=570549`, notte davanti alla porta del borgo]: chiamate
+  203 → 206 con la torcia accesa, triangoli 658.711 → 658.770 (la fiamma in un solo passaggio: prima 207); nessun errore. Logica provata in Node (16 controlli:
+  posti, bisacce, cavallo non vendibile con le bisacce piene, acciarino fuori dallo zaino, torcia di giorno rifiutata,
+  spenta e riaccesa, consumata a Prima, niente animali timidi con la luce).
+
+### (b) Fuoco del campo e tizzone — fatta, da provare
+- `R` di notte (da Vespri) all'aperto: se c'è un fuoco acceso entro 8 m, o si può accenderne uno (acciarino, fuori
+  da borghi e villaggi, `legnaEntro` del blocco), si accende davanti al cavaliere e si apre la carta del fuoco:
+  dormire fino a Prima, prendere un tizzone, spegnere. Altrimenti si dorme all'addiaccio come prima (con la riga «Qui
+  attorno non c'è legna» se manca solo quella). In sella: «Smonta per accamparti».
+- Legna: `contaLegna` / `legnaEntro` in `js/mondo/vegetazione.js` (`LEGNA`): il blocco conta alberi e arbusti su celle
+  di 10 m (201×201, ~160 KB) quando si prepara; stessa soglia della misura per bioma (provato in Node: stessa risposta
+  del conteggio diretto in 40 punti su 40).
+- Logica: `Knight.prendiTizzone`, `Knight.notteAllAperto` (`NOTTE_APERTO`), `Combat.INCONTRI.sonno` (addiaccio 25 %,
+  fuoco 8 %; solo dove gli incontri sono attivi, fuori dai borghi). Un incontro nel sonno apre la carta dell'incontro al
+  risveglio.
+- In scena: `creaFuocoCampo` in `js/3d/edifici3d.js` (vicino alle torce del kit; un file a sé solo se l'utente lo
+  vuole): pietre, legna, fiamme (tre coni additivi uniti), fumo (7 punti) — quattro chiamate; la luce è una delle 4
+  luci vicine (`FUOCO_CAMPO`, 16 m). Spento: pietre, legna bruciata, cenere. Il cavaliere siede (`knight3d.siedi`,
+  posa a terra con le ginocchia alzate), il cavallo è messo a 4,5 m. Il fuoco non è nel salvataggio: ricaricando
+  sparisce (anche la cenere).
+- **Misure** [Certo, Chromium headless, `?libera&seme=570549`, Scena spostata nel bosco a (94490, 24032), di notte]:
+  chiamate 154 → **157** con il fuoco acceso (triangoli 648.192 → 648.605), 157 da spento con la cenere; la prima luce
+  vicina va al fuoco (24). Carta del fuoco, cavaliere seduto, notte fino a Prima con la cenere, tizzone acceso fino alla
+  Prima seguente; sulla neve a (66168, 5413) niente fuoco (manca la legna) e Salute −5. Nessun errore. Logica in Node
+  (tizzone, notte al fuoco +10/+5, gelo −5 mai sotto 1; griglia della legna uguale al conteggio diretto).
+
+### Legna lungo le strade, per bioma (misura per la PR (c))
+[Certo, Node, 4 semi (570549, 48213, 1234, 99001), 8 blocchi di 2×2 km per bioma centrati su strade, pipeline del
+Worker e `posizionaVegetazione` vera]: per ogni punto delle strade (ogni 40 m) alberi (anche secchi) e arbusti
+(cespugli, arbusti alti, sterpi, siepi) entro **50 m**. «Legna» = almeno 3 alberi o 6 arbusti.
+
+| bioma (della cella) | punti | maestre e carrarecce con legna | mulattiere e sentieri con legna |
+|---|---|---|---|
+| foresta | 3.884 | 98 % | 100 % (pochi punti) |
+| montagna (sotto la roccia) | 369 | 95 % | 98 % |
+| sabbia (sterpi) | 1.918 | 100 % | 100 % |
+| pianura meridionale | 488 | 96 % | — |
+| pianura | 1.675 | 72 % | 58 % |
+| collina | 4.321 | 71 % | 79 % |
+| roccia | 2.296 | 68 % | **35 %** |
+| pianura settentrionale | 2.322 | 66 % | — |
+| neve | 1.050 | **0 %** | **0 %** |
+
+Lettura: la legna manca davvero solo sulla neve (sempre) e in alta montagna sui sentieri (due volte su tre); nella
+pianura settentrionale e in collina un terzo delle strade, cioè per lo più a tratti (campi attorno ai borghi, prati
+aperti), dove basta camminare un poco. Le zone fredde sono dunque le uniche senza rimedio sul posto: lì servono la
+**fascina** (portata da valle) o un **riparo**. Rimedi da scegliere con l'utente prima della PR (c).
+
+## Capanne dei pastori e case lungo le strade (28/11/2026) — fatto, misurato, da provare
+
+> Decisione dell'utente (dalla sessione cardine): capanne dei pastori a densità **media**, circa una ogni 2–3 km²
+> (~1.500–2.000 per mondo), più fitte nei pascoli, in collina e in montagna, rade in pianura coltivata e nel bosco fitto;
+> con la porta e «E: entra» che apre l'evento della capanna (lo scrive la sessione «Viaggio di notte»). In più: **alzare
+> le case isolate** di campagna, così il mondo fra i luoghi è meno vuoto.
+
+**Capanne** (`js/mondo/siti.js`, `SITI.capanne`, `aggiungiCapanne` in fondo a `completaSiti`). Un tipo di sito nuovo,
+`capanna`, scelto per ultimo: non toglie posto agli altri siti, non è un nodo delle strade, non chiama un barcaiolo e
+non conta nei vuoti della verifica (le capanne li nasconderebbero tutti). Ogni cella di terra (1 km) è candidata con la
+probabilità del suo bioma (collina e montagna 0,9, pianura 0,6 e ×0,3 entro 2–6 km da una rocca, dove è coltivata,
+roccia 0,35, sabbia 0,2, foresta 0,12; niente palude, neve, ghiaccio, pareti, sopra i 2.300 m); le celle si provano in
+un ordine dal caso, con 1,05 km fra due capanne e 400 m dagli altri siti. Il punto è il più piano della cella
+all'asciutto, spostato a caso di ±90 m (la griglia di ricerca è di 200 m e si vedeva il reticolo). Lineare nelle
+celle: la ricerca del massimo di `scegliTipo` con ~2.000 siti costerebbe decine di milioni di confronti.
+`VERSIONE_GENERATORE` `+capanne-1`.
+
+**3D** (`createCapanneAPezzi` in `js/3d/villaggio3d.js`, `EDIFICI.capanna` in `js/3d/edifici3d.js`): un vano di
+4,6 × 3,8 m alto 0,8 piani, porta bassa, niente finestre, comignolo né torcia (nessuna luce), tetto di paglia e frasche
+(il clima freddo lo fa di scandole o lastre, il caldo a terrazza o coppi); pareti di pietra a secco, di tavole nella
+campagna temperata sotto i 700 m (60 %). Un recinto vuoto per le pecore (6–8 m) accanto al 45 %. Tutte le capanne del
+blocco in un kit solo per clima: **6 chiamate** per 1–4 capanne (604 triangoli l'una), contro le 11 di un ovile. La
+porta è un edificio nominato (`tipo: 'capanna'`, `sito`), nell'elenco dei villaggi del blocco: `cercaPortaVicina` la
+trova come le altre; finché l'evento non c'è, la Carta del cronista ha il nome e una riga. Sulla Carta un tetto a
+capanna a solo tratto, da zoom 3 (`SEGNI.capanne`) e solo dove il cavaliere è passato; sulla minimappa solo da vicino.
+
+**Case lungo le strade** (`CASE_CAMPAGNA.lungoStrade`, `caseLungoStrade` in `js/mondo/vegetazione.js`). Prima le case
+isolate stavano solo nella campagna delle rocche: 148–271 per mondo, nessuna attorno ai villaggi né fra un luogo e
+l'altro. Ora, sulle strade fini, un punto ogni 200 m ha una casa con probabilità 7 % (maestra), 6 % (carrareccia), 2,5 %
+(mulattiera), ×3 entro 1,8 km da un villaggio o da una rocca; fuori dalla campagna dei luoghi, a 13 m oltre il bordo
+della carreggiata con la facciata verso di lei (la strada è il suo accesso), 450 m dalle altre case della strada, a
+volte (35 %) con una seconda casa accanto. Niente sopra i 1.500 m, in sabbia, neve, roccia, palude. Fuori dalla
+campagna l'aia di terra battuta e l'orto si disegnano lo stesso (`aCampi` con le sole case). Le case non vanno nella
+cache (si calcolano nella pagina, una volta per Carta), quindi non cambiano la versione.
+
+**Misure** (30 semi, Node; distanze da un punto delle strade fini ogni ~500 m):
+
+| | prima | dopo |
+|---|---|---|
+| capanne per mondo | — | 1.479–2.198 (media 1.824; collina una ogni ~2,7 km², pianura ~4,5, bosco ~12) |
+| case isolate per mondo | 148–271 (media 213) | 671–937 (media 809), di cui 494–697 lungo le strade |
+| case per km² di terra | 0,021 | 0,082 (×3,9) |
+| dalla strada alla casa più vicina | 4,9 km | 1,7 km |
+| dalla strada alla capanna più vicina | — | 1,1 km |
+| dalla strada al primo edificio (case, villaggi, ovili, mulini, capanne, eremi, rocche) | 1,5 km | 0,6 km |
+| punti di strada a più di 1 km / 2 km da ogni edificio | 60 % / 25 % | 14 % / 2 % |
+| generazione della Carta (Node) | 15,5–20,2 s (media 17,8) | 16,1–21,0 s (media 18,1; i siti +0,34 s) |
+| case di campagna, una volta per Carta nella pagina | 20–44 ms | 81–146 ms |
 
 ## Fuori dal prototipo (non farlo ora)
 
