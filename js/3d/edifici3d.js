@@ -38,6 +38,27 @@ const GIARDINO = {
   orto: { filare: 0.9, palo: 0.07, alto: 0.75 },
 };
 /**
+ * Mercato (richiesta dell'utente, 29/11/2026: banchi e loggia «più affollati di elementi distintivi»). Tinte delle tende
+ * e delle stoffe (moltiplicano l'intonaco chiaro), merce per tipo di banco, ingombri a terra. Tutto unito nei materiali
+ * del kit: nessuna chiamata in più.
+ */
+const MERCATO = {
+  // Colori 0–1 sul materiale `stoffa` (bianco): sotto ~0,9, perché al sole (intensità 3,4) i chiari saturano.
+  tende: [[0.72, 0.16, 0.12], [0.18, 0.3, 0.6], [0.3, 0.5, 0.22], [0.8, 0.58, 0.18], [0.85, 0.82, 0.74], [0.45, 0.2, 0.45]],
+  stoffe: [[0.75, 0.15, 0.12], [0.15, 0.25, 0.6], [0.25, 0.48, 0.2], [0.82, 0.62, 0.15], [0.42, 0.18, 0.48], [0.86, 0.83, 0.76]],
+  frutta: [[0.75, 0.12, 0.08], [0.85, 0.55, 0.1], [0.4, 0.6, 0.15], [0.7, 0.3, 0.08], [0.35, 0.12, 0.3]],
+  bianco: [0.86, 0.83, 0.76], terracotta: [0.66, 0.34, 0.2], sacco: [0.68, 0.6, 0.45], pane: [0.7, 0.48, 0.25], formaggio: [0.85, 0.72, 0.38],
+  legume: [[0.75, 0.68, 0.4], [0.42, 0.28, 0.16], [0.7, 0.55, 0.22]], registro: [0.45, 0.12, 0.1], orlo: [0.8, 0.62, 0.18],
+  merci: ['frutta', 'stoffe', 'vasi', 'sacchi', 'pane', 'frutta', 'stoffe'],
+};
+/**
+ * Dettagli attorno alle case (richiesta dell'utente, 29/11/2026: case «più vive», «molti più elementi»): probabilità
+ * per casa. fumo: comignolo che fuma; travetti: teste delle travi sotto la gronda; panca, vasi, secchio: accanto alla
+ * porta; legnaia: catasta con la tettoia contro un fianco (solo in campagna); fieno: mucchio davanti alla capanna.
+ */
+const DETTAGLI_CASA = { fumo: 0.75, travetti: 0.6, panca: { borgo: 0.25, campagna: 0.4, rocca: 0.15 }, vasi: 0.35, secchio: 0.3,
+  legnaia: 0.45, fieno: 0.75 };
+/**
  * Coperture: pendenza (tangente) [min, max], spessore (m), tinta (moltiplica il colore per vertice: la texture dei
  * tetti è una sola, a lastre irregolari), muschio (quota di vertici verdi verso la gronda), sporto (m).
  * Per contesto, le probabilità di ciascuna.
@@ -418,7 +439,7 @@ export function completaPezzi(gen) {
  * @param {object} [o.luogo]  per il tono di fondo della pietra (tonoDelLuogo)
  * @param {number} [o.seme]
  */
-export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1, nome = 'edifici', contesto = 'borgo', zone: quanteZone = 2, clima = 'temperato', lontano = DETTAGLIO.lontano }) {
+export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1, nome = 'edifici', contesto = 'borgo', zone: quanteZone = 2, clima = 'temperato', lontano = DETTAGLIO.lontano, abitato = true }) {
   let s0 = (seme >>> 0) || 1;
   const rnd = () => ((s0 = (s0 * 1103515245 + 12345) >>> 0) / 4294967296);
   const tono = (c) => (luogo ? tonoDelLuogo(luogo, c) : new THREE.Color(c));
@@ -432,6 +453,9 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     legno: new THREE.MeshLambertMaterial({ color: col.legno, flatShading: true }),
     finestra: new THREE.MeshLambertMaterial({ color: col.finestra }),
     verde: new THREE.MeshLambertMaterial({ color: col.verde, flatShading: true }),
+    // Stoffe, merce e tende del mercato: bianco tinto per vertice (colori pieni; l'intonaco con le sue macchie li
+    // sbiadiva). Una chiamata in più solo dove c'è un mercato.
+    stoffa: new THREE.MeshLambertMaterial({ color: '#ffffff', vertexColors: true, flatShading: true }),
   };
   // Finestre accese: colore per istanza r = soglia (0–1); accesa se r < uQuota, quando è buio (uAccese).
   // Il colore per istanza non tinge la finestra (via color_fragment); nel frammento r187 lo segnala USE_COLOR.
@@ -447,16 +471,18 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   const torce = [];                                    // { u, v, y, fu, fv }
   const sorgenti = [];                                 // { x, y, z, colore, intensita, distanza } nel blocco
   mat.legno.emissive.set(col.legno).multiplyScalar(LUCE_RIFLESSA * 0.5);
-  const parti = { pietra: [], intonaco: [], tetto: [], paglia: [], legno: [], verde: [] };
+  const parti = { pietra: [], intonaco: [], tetto: [], paglia: [], legno: [], verde: [], stoffa: [] };
   const scegli = (tabella) => { let x = rnd(); for (const [k, p] of Object.entries(tabella)) { if ((x -= p) < 0) return k; } return Object.keys(tabella)[0]; };
   /** Segna una geometria con tinta (moltiplica il colore), muschio (verde verso il basso) ed edera (verde al piede). */
   const segna = (g, o) => { Object.assign(g.userData, o); return g; };
   const sagome = [];                                   // scatole invisibili per la camera
   const piedi = [];                                    // fasce di terra attorno agli edifici (piede())
   const sassiPiede = [];                               // sassi e massi del piede, sistemati in chiudi()
+  const fumi = [];                                     // comignoli che fumano: { u, v, y } (cima)
   const scatole = [];                                  // collisioni (locali)
   const dettagli = [];                                 // { tipo, u, v, y, fu, fv, sx, sy, sz }
   const edifici = [];                                  // edifici nominati: { tipo, nome, porta: { u, v, fu, fv } }
+  const posti = [];                                    // dove stanno le persone del mercato: { tipo: 'banco'|'loggia', u, v, fu, fv, … }
   let case_ = 0;
   let ultimaPorta = null;
   let senzaMassi = false;                              // mulino: sul fianco c'è la ruota, che il kit non conosce                              // l'ultima porta messa da facciata(): la sua altezza serve alla cornice
@@ -514,7 +540,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       const sopra = [pA, pB, pC, pC], sotto = [pA, pB, pC, pC].map(([x, y, z]) => [x + dx, y, z + dz]);
       materialeTimpano.push(esaedro(sopra, sotto));
     }
-    return { colmo, falda };
+    return { colmo, falda, spessore: T.spessore, alza, paglia: !!T.paglia };
   }
 
   /**
@@ -659,11 +685,28 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       facciata(fr, s, f, a, piani, pavimento, { porta, finestre, bottega, scalaPorta, quotaPorta: sogliaPorta, quotaVecchia: mx + 0.15 });
       if (retro) facciata(rt, s, [-f[0], -f[1]], a, piani, pavimento, { finestre });
     }
-    const { colmo, falda } = tetto(c, s, f, a, bT, gronda, aTronchi || muro === 'legno' ? parti.legno : aGraticcio || intonaco ? parti.intonaco : parti.pietra, copertura);
+    const tettoFatto = tetto(c, s, f, a, bT, gronda, aTronchi || muro === 'legno' ? parti.legno : aGraticcio || intonaco ? parti.intonaco : parti.pietra, copertura);
+    const T0 = tettoFatto;
+    const { colmo, falda } = tettoFatto;
     if (comignolo && rnd() < (CL.comignolo?.p ?? 0.7)) {
       const t = (rnd() - 0.5) * a, dq = -bT * (0.2 + rnd() * 0.4), k = CL.comignolo?.scala ?? 1;
-      dettagli.push({ tipo: 'comignolo', u: c[0] + s[0] * t + f[0] * dq, v: c[1] + s[1] * t + f[1] * dq,
-        y: gronda + (bT + dq) * falda - 0.3, fu: f[0], fv: f[1], sx: (0.8 + rnd() * 0.5) * k, sy: (0.7 + rnd() * 0.8) * k, sz: (0.8 + rnd() * 0.4) * k });
+      const d = { tipo: 'comignolo', u: c[0] + s[0] * t + f[0] * dq, v: c[1] + s[1] * t + f[1] * dq,
+        y: gronda + (bT + dq) * falda - 0.3, fu: f[0], fv: f[1], sx: (0.8 + rnd() * 0.5) * k, sy: (0.7 + rnd() * 0.8) * k, sz: (0.8 + rnd() * 0.4) * k };
+      dettagli.push(d);
+      // Fumo dalle case abitate (richiesta dell'utente): tre su quattro col fuoco acceso.
+      if (abitato && rndCasa(c, 7)() < DETTAGLI_CASA.fumo) fumi.push({ u: d.u, v: d.v, y: d.y + 1.4 * d.sy + 0.1 });
+    }
+    // Travetti sotto la gronda, davanti e dietro (non sotto la paglia, che non li lascia vedere, né sul tetto piatto).
+    if (falda > 0 && T0 && !T0.paglia && muro !== 'legno' && rndCasa(c, 11)() < DETTAGLI_CASA.travetti) {
+      const L = 0.46, y = gronda - T0.spessore + T0.alza - falda * L - 0.08, n = Math.max(2, Math.round((2 * a - 0.6) / 0.85));
+      for (const j of [1, -1]) {
+        if (j < 0 && !retro) continue;
+        for (let k = 0; k <= n; k++) {
+          const t = -a + 0.3 + (2 * a - 0.6) * k / n;
+          dettagli.push({ tipo: 'trave', u: c[0] + s[0] * t + f[0] * j * (bT + L / 2 - 0.05), v: c[1] + s[1] * t + f[1] * j * (bT + L / 2 - 0.05), y,
+            fu: f[0], fv: f[1], sx: 0.11, sy: 0.13, sz: L });
+        }
+      }
     }
     // Sagoma per la camera e collisione.
     sagome.push(prisma(q4(R), q4(R), Math.min(mn, pavimento) - 0.5, colmo));
@@ -739,6 +782,17 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     }
   }
 
+  /**
+   * Generatore proprio di una casa (dal seme del kit, dal centro e da un `sale` per ogni uso): i dettagli aggiunti dopo
+   * non spostano i numeri del generatore del kit, così tetti, piani e graticci delle case restano quelli di prima.
+   */
+  function rndCasa(c, sale) {
+    let s1 = ((Math.round(c[0] * 8) * 73856093) ^ (Math.round(c[1] * 8) * 19349663) ^ (seme * 83492791) ^ (sale * 2654435761)) >>> 0 || 1;
+    const r = () => ((s1 = (s1 * 1103515245 + 12345) >>> 0) / 4294967296);
+    for (let k = 0; k < 4; k++) r();
+    return r;
+  }
+
   /** Tira dal generatore del kit quanti numeri tirava il piede di prima (un sasso ogni 1,1 m del giro con prob. 0,45). */
   function consumaComePrima(giro) {
     rnd();
@@ -781,10 +835,12 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     const r = corpo({ c: [u, v], f: [fu, fv], largo: L, fondo: F, piani, intonaco: rnd() < (CL.intonaco ?? T.intonaco), quota, bottega: tipo === 'bottega', tinta });
     if ((tipo === 'rurale' || tipo === 'bassa') && rnd() < (CL.forno ?? 0)) {   // caldo: forno a cupola accanto alla casa
       const lato = rnd() < 0.5 ? -1 : 1, d = r.a + 1.5;
+      r.fianco = lato;
       forno(u + r.s[0] * lato * d + fu * r.b * 0.3, v + r.s[1] * lato * d + fv * r.b * 0.3, tinta);
     }
     if (rnd() < (CL.cataste ?? 0)) {                       // freddo: legna accatastata accanto alla porta
       const lato = rnd() < 0.5 ? -1 : 1, t = r.a * 0.62;
+      r.occupato = lato;
       catasta(u + r.s[0] * lato * t + fu * (r.b + 0.45), v + r.s[1] * lato * t + fv * (r.b + 0.45), fu, fv, 0.85);
     }
     if (tipo === 'rurale') {
@@ -792,6 +848,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       if (rnd() < 0.6) {                                 // fienile: tettoia su pali accanto alla casa
         const w = 4.5, c2 = [u + r.s[0] * lato * (r.a + w / 2 + 0.2), v + r.s[1] * lato * (r.a + w / 2 + 0.2)];
         tettoia(c2, [fu, fv], w, F * 0.9, r.pavimento + 3.2);
+        r.fianco = lato;
       }
       if (rnd() < 0.7) {                                  // pagliaio sull'aia, davanti di lato
         const d = r.a + 3 + rnd() * 3;
@@ -800,11 +857,61 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       if (rnd() < 0.5) catasta(u - fu * (r.b + 0.65), v - fv * (r.b + 0.65), -fu, -fv);   // legna contro il retro
     } else if (rnd() < 0.25) {                            // in borgo: botti o legna accanto alla porta
       const lato = rnd() < 0.5 ? -1 : 1, t = r.a * 0.6;
+      r.occupato = lato;
       if (rnd() < 0.5) botte(u + r.s[0] * lato * t + fu * (r.b + 0.5), v + r.s[1] * lato * t + fv * (r.b + 0.5));
       else catasta(u + r.s[0] * lato * t + fu * (r.b + 0.45), v + r.s[1] * lato * t + fv * (r.b + 0.45), fu, fv, 0.7);
     }
+    vitaAllaPorta(r, [u, v], [fu, fv], tipo);
     case_++;
     return r;
+  }
+
+  /**
+   * Attorno alla porta e ai fianchi di una casa (DETTAGLI_CASA): panca contro il muro, vasi con le erbe, secchio,
+   * legnaia con la tettoia contro un fianco in campagna. Ai due lati della porta, se non c'è già botte o catasta (i
+   * posti a ±0,6 della facciata li usa casa()): qui si sta a ±0,3 e all'angolo opposto.
+   */
+  function vitaAllaPorta(r, c, f, tipo) {
+    const R = rndCasa(c, 23), s = r.s, a = r.a, b = r.b, D = DETTAGLI_CASA;
+    const pt = (i, j) => [c[0] + s[0] * i + f[0] * j, c[1] + s[1] * i + f[1] * j];
+    // Il lato della porta libero da botti e cataste di casa(); se uno è preso, panca niente e vasi dall'altro.
+    const lato = r.occupato ? r.occupato : R() < 0.5 ? -1 : 1;
+    if (!r.occupato && a > 2.4 && R() < (D.panca[contesto] ?? D.panca.borgo)) {       // panca contro il muro, fra porta e spigolo
+      const t = lato * Math.min(a - 1.15, 1.1 + 0.95), q = pt(t, b + 0.3);
+      panca(q[0], q[1], f[0], f[1]);
+    }
+    if (R() < D.vasi) {                                                // vasi con le erbe dall'altra parte della porta
+      for (let k = 0, n = 2 + Math.floor(R() * 2); k < n; k++) {
+        const q = pt(-lato * (0.95 + k * 0.38), b + 0.25 + R() * 0.1), h0 = terreno(...q), h = 0.28 + R() * 0.2;
+        const g = new THREE.CylinderGeometry(0.15, 0.11, h, 8); g.translate(...P(...q, h0 + h / 2));
+        parti.intonaco.push(segna(g, { tinta: [1.15, 0.62, 0.42] }));        // terracotta (intonaco: niente chiamata in più)
+        const e = new THREE.SphereGeometry(0.17, 6, 4); e.scale(1, 0.75, 1); e.translate(...P(...q, h0 + h + 0.06));
+        parti.verde.push(e);
+      }
+      const q = pt(-lato * 1.3, b + 0.3);
+      scatole.push({ cu: q[0], cv: q[1], au: s[0], av: s[1], hl: 0.65, hw: 0.22, cima: terreno(...q) + 0.6 });
+    } else if (R() < D.secchio) {                                      // secchio di legno coi cerchi
+      const q = pt(-lato * (1.0 + R() * 0.3), b + 0.3), h0 = terreno(...q);
+      const g = new THREE.CylinderGeometry(0.17, 0.14, 0.32, 9); g.translate(...P(...q, h0 + 0.16));
+      parti.legno.push(segna(g, { tinta: [1.35, 1.2, 1.0] }));
+      const cg = new THREE.CylinderGeometry(0.175, 0.175, 0.03, 9); cg.translate(...P(...q, h0 + 0.26));
+      parti.legno.push(segna(cg, { tinta: [0.35, 0.35, 0.38] }));
+    }
+    if (contesto === 'campagna' && tipo !== 'torre' && R() < D.legnaia) {   // legnaia contro un fianco, verso il retro
+      const lf = r.fianco ? -r.fianco : R() < 0.5 ? -1 : 1, L = Math.min(2.6, b * 1.3), j0 = -b * 0.25;
+      const q = pt(lf * (a + 0.45), j0), h0 = terreno(...q), H = 1.1 + R() * 0.4;
+      const Rc = rett(q, f, s, L / 2, 0.35);
+      parti.legno.push(segna(prisma(q4(Rc), q4(Rc), h0 - 0.1, [h0 + H, h0 + H * 0.92, h0 + H * 0.96, h0 + H]), { tinta: [1.35, 1.2, 1.05] }));
+      for (const k of [-1, 1]) {                                       // due pali e la tettoia di assi
+        const qp = pt(lf * (a + 0.9), j0 + k * (L / 2 + 0.05)), Rp = rett(qp, s, f, 0.06, 0.06);
+        parti.legno.push(prisma(q4(Rp), q4(Rp), terreno(...qp) - 0.2, h0 + H + 0.3));
+      }
+      const Rt = rett(pt(lf * (a + 0.5), j0), f, s, L / 2 + 0.25, 0.55), yt = h0 + H + 0.35;
+      const alto = (k) => yt + (k ? 0.25 : 0);                         // più alta contro il muro
+      const Q = Rt.map(([pu, pv]) => (((pu - c[0]) * s[0] + (pv - c[1]) * s[1]) * lf < a + 0.5 ? alto(1) : alto(0)));
+      parti.legno.push(segna(prisma(q4(Rt), q4(Rt), Math.min(...Q) - 0.06, Q), { tinta: [0.85, 0.8, 0.75] }));
+      scatole.push({ cu: q[0], cv: q[1], au: f[0], av: f[1], hl: L / 2, hw: 0.4, cima: h0 + H });
+    }
   }
 
   /** Forno a cupola (clima caldo): base tonda e cupola d'intonaco, una bocca scura. */
@@ -1146,7 +1253,60 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     parti.pietra.push(prisma(q4(Rt), q4(Rt), gronda - 0.5, gronda));
     const { colmo } = tetto(c, s, f, a, b, gronda, parti.pietra, rnd() < 0.5 ? 'coppi' : 'lastre');
     sagome.push(prisma(q4(Rt), q4(Rt), gronda - 0.5, colmo));
+    arredaLoggia(c, s, f, a, b, pav, gronda, n);
     return { pavimento: pav };
+  }
+
+  /**
+   * Dentro la loggia (richiesta dell'utente: «edificio spoglio con solo le colonne»): il banco del notaio con due
+   * sgabelli e un registro, una panca lungo il fondo, botti e sacchi ammucchiati a un capo, stendardi appesi
+   * all'architrave davanti fra le colonne. Pavimento a `pav`; n campate.
+   */
+  function arredaLoggia(c, s, f, a, b, pav, gronda, n) {
+    const M = MERCATO, una = (L) => L[Math.floor(rnd() * L.length)];
+    const pt = (i, j) => [c[0] + s[0] * i + f[0] * j, c[1] + s[1] * i + f[1] * j];
+    const cassa = (i, j, hi, hj, y0, y1, d = {}) => { const R = rett(pt(i, j), s, f, hi, hj); parti.legno.push(segna(prisma(q4(R), q4(R), y0, y1), d)); };
+    const lato = rnd() < 0.5 ? -1 : 1;
+    // Banco del notaio: tavolo, gambe, registro rosso scuro, calamaio, due sgabelli.
+    const tn = [lato * a * 0.42, -b * 0.2];
+    cassa(tn[0], tn[1], 0.75, 0.4, pav + 0.72, pav + 0.8, { tinta: [1.2, 1.05, 0.9] });
+    for (const i of [-1, 1]) for (const j of [-1, 1]) cassa(tn[0] + i * 0.65, tn[1] + j * 0.32, 0.05, 0.05, pav, pav + 0.72);
+    const Rr = rett(pt(tn[0] - 0.2, tn[1]), s, f, 0.22, 0.16);
+    parti.stoffa.push(segna(prisma(q4(Rr), q4(Rr), pav + 0.8, pav + 0.86), { tinta: M.registro }));
+    const gi = new THREE.CylinderGeometry(0.04, 0.05, 0.08, 6); gi.translate(...P(...pt(tn[0] + 0.3, tn[1] + 0.1), pav + 0.84));
+    parti.legno.push(segna(gi, { tinta: [0.4, 0.4, 0.45] }));
+    for (const j of [-0.75, 0.75]) cassa(tn[0] + (j < 0 ? -0.2 : 0.3), tn[1] + j, 0.16, 0.16, pav, pav + 0.45);
+    scatole.push({ cu: pt(...tn)[0], cv: pt(...tn)[1], au: s[0], av: s[1], hl: 0.8, hw: 0.45, cima: pav + 0.8 });
+    // Panca lungo il fondo, dall'altra parte.
+    const pc = [-lato * a * 0.3, -b + 0.85];
+    cassa(pc[0], pc[1], 1.1, 0.2, pav + 0.38, pav + 0.46, { tinta: [1.25, 1.1, 0.95] });
+    for (const i of [-1, 1]) cassa(pc[0] + i * 0.95, pc[1], 0.06, 0.16, pav, pav + 0.38);
+    scatole.push({ cu: pt(...pc)[0], cv: pt(...pc)[1], au: s[0], av: s[1], hl: 1.1, hw: 0.22, cima: pav + 0.46 });
+    // Botti e sacchi a un capo.
+    const bc = [-lato * (a - 1.2), b * 0.15];
+    for (let k = 0; k < 3; k++) {
+      const g = new THREE.CylinderGeometry(0.34, 0.4, 0.9, 9), q = pt(bc[0], bc[1] - 0.8 + k * 0.8);
+      g.translate(...P(...q, pav + 0.45)); parti.legno.push(segna(g, { tinta: [1.3, 1.15, 1.0] }));
+    }
+    for (let k = 0; k < 4; k++) {
+      const g = new THREE.CylinderGeometry(0.18, 0.23, 0.48, 8), q = pt(bc[0] + lato * 0.8, bc[1] - 0.9 + k * 0.55);
+      g.translate(...P(...q, pav + 0.24)); parti.stoffa.push(segna(g, { tinta: M.sacco }));
+    }
+    scatole.push({ cu: pt(bc[0] + lato * 0.4, bc[1])[0], cv: pt(bc[0] + lato * 0.4, bc[1])[1], au: s[0], av: s[1], hl: 0.85, hw: 1.3, cima: pav + 0.9 });
+    // Stendardi davanti, fra le colonne (una campata sì e una no), e uno sul retro.
+    const passo = (2 * a - 0.8) / n;
+    for (let k = 0; k < n; k++) {
+      if (k % 2 !== (n > 3 ? 1 : 0) && n > 2) continue;
+      const i = -a + 0.4 + passo * (k + 0.5), tinta = una(M.stoffe), h = 1.4 + rnd() * 0.4;
+      for (const j of [b + 0.03, -(b + 0.03)]) {
+        if (j < 0 && rnd() < 0.6) continue;
+        const Rs = rett(pt(i, j), s, f, 0.42, 0.02);
+        parti.stoffa.push(segna(prisma(q4(Rs), q4(Rs), gronda - 0.5 - h, gronda - 0.45), { tinta }));
+        const Rf = rett(pt(i, j), s, f, 0.44, 0.03);                              // orlo in basso
+        parti.stoffa.push(segna(prisma(q4(Rf), q4(Rf), gronda - 0.5 - h - 0.08, gronda - 0.5 - h), { tinta: M.orlo }));
+      }
+    }
+    posti.push({ tipo: 'loggia', u: c[0], v: c[1], fu: f[0], fv: f[1], a, b, y: pav, notaio: pt(tn[0], tn[1] - 0.75) });
   }
 
   /**
@@ -1379,6 +1539,19 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       pagliaio(u + s[0] * (E.largo / 2 + 2.2) - f[0] * (E.fondo / 2 - 1), v + s[1] * (E.largo / 2 + 2.2) - f[1] * (E.fondo / 2 - 1));
     }
     if (tipo === 'fabbro') incudine(u + s[0] * (E.largo / 2 + 1.6) + f[0] * (E.fondo / 2 - 1.2), v + s[1] * (E.largo / 2 + 1.6) + f[1] * (E.fondo / 2 - 1.2), f[0], f[1]);
+    if (tipo === 'capanna') {                           // fieno davanti alla capanna, di lato alla porta, e un tronco per sedersi
+      const R = rndCasa(c, 31);
+      if (R() < DETTAGLI_CASA.fieno) {
+        const lato = R() < 0.5 ? -1 : 1, q = [u + s[0] * lato * (E.largo / 2 + 0.6) + f[0] * (E.fondo / 2 + 1.1), v + s[1] * lato * (E.largo / 2 + 0.6) + f[1] * (E.fondo / 2 + 1.1)];
+        const r0 = 0.75 + R() * 0.35, h = 0.55 + R() * 0.3, h0 = terreno(...q);
+        const g = new THREE.SphereGeometry(r0, 9, 4, 0, Math.PI * 2, 0, Math.PI / 2); g.scale(1.25, h / r0, 1); g.translate(...P(...q, h0 - 0.05));
+        parti.paglia.push(segna(g, { muschio: 0.15 }));
+        scatole.push({ cu: q[0], cv: q[1], au: s[0], av: s[1], hl: r0 * 1.2, hw: r0 * 0.95, cima: h0 + h });
+        const qt = [u - s[0] * lato * 1.3 + f[0] * (E.fondo / 2 + 0.9), v - s[1] * lato * 1.3 + f[1] * (E.fondo / 2 + 0.9)];
+        const gt = new THREE.CylinderGeometry(0.22, 0.25, 0.42, 8); gt.translate(...P(...qt, terreno(...qt) + 0.19));
+        parti.legno.push(segna(gt, { tinta: [1.3, 1.15, 0.95] }));
+      }
+    }
     if (tipo === 'guaritore') erbeAppese(c, f, E.fondo / 2, r.pavimento, largoPorta);
     // Croce in cima al timpano dalla parte opposta al campanile (il colmo corre lungo s: davanti, sopra la porta, c'è la
     // gronda, e la croce restava sospesa nel vuoto; segnalazione dell'utente). Braccio di traverso al colmo.
@@ -1473,18 +1646,83 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     edifici.push({ tipo: 'pozzo', nome: 'Pozzo', porta: { u: u, v: v + 1.6, fu: 0, fv: 1 } });
   }
 
-  /** Banco del mercato: tavolo e tendone. */
+  /**
+   * Banco del mercato: tavolo, quattro pali e tendone di un colore (a volte a strisce), merce sul tavolo secondo il tipo
+   * (frutta in ceste, rotoli di stoffa, vasi, sacchi, pane e forme di formaggio), stoffe appese davanti, casse e sacchi a
+   * terra di fianco, uno sgabello dietro per chi vende. f: verso i compratori. Posto del venditore in `posti`.
+   */
   function banco(u, v, fu, fv) {
-    const f = [fu, fv], s = [-fv, fu], h0 = terreno(u, v), R = rett([u, v], s, f, 1.1, 0.5);
+    const f = [fu, fv], s = [-fv, fu], h0 = terreno(u, v), R = rett([u, v], s, f, 1.1, 0.5), M = MERCATO;
+    const tra = (a, b) => a + rnd() * (b - a), una = (L) => L[Math.floor(rnd() * L.length)];
+    const pt = (i, j) => [u + s[0] * i + f[0] * j, v + s[1] * i + f[1] * j];
     parti.legno.push(prisma(q4(R), q4(R), h0 - 0.2, h0 + 0.9));
     for (const i of [-1, 1]) for (const j of [-1, 1]) {
-      const Rp = rett([u + s[0] * 1.05 * i + f[0] * 0.55 * j, v + s[1] * 1.05 * i + f[1] * 0.55 * j], s, f, 0.05, 0.05);
+      const Rp = rett(pt(1.05 * i, 0.55 * j), s, f, 0.05, 0.05);
       parti.legno.push(prisma(q4(Rp), q4(Rp), h0, h0 + 2.2));
     }
-    const Rt = rett([u + f[0] * 0.15, v + f[1] * 0.15], s, f, 1.25, 0.85);
-    parti.intonaco.push(prisma(q4(Rt), q4(Rt), h0 + 2.15, [h0 + 2.3, h0 + 2.3, h0 + 2.05, h0 + 2.05]));
+    // Tendone: un colore, o tre strisce alternate col bianco.
+    const tinta = una(M.tende), strisce = rnd() < 0.4 ? 5 : 1;
+    for (let k = 0; k < strisce; k++) {
+      const w = 2.5 / strisce, Rt = rett(pt(-1.25 + w * (k + 0.5), 0.15), s, f, w / 2, 0.85);
+      parti.stoffa.push(segna(prisma(q4(Rt), q4(Rt), h0 + 2.15, [h0 + 2.3, h0 + 2.3, h0 + 2.05, h0 + 2.05]), { tinta: k % 2 ? M.bianco : tinta }));
+    }
+    const Rb = rett(pt(0, 1.0), s, f, 1.25, 0.03);                                      // balza davanti al tendone
+    parti.stoffa.push(segna(prisma(q4(Rb), q4(Rb), h0 + 1.85, h0 + 2.08), { tinta }));
+    // Merce sul tavolo (piano a h0 + 0.9).
+    const top = h0 + 0.9, merce = una(M.merci);
+    const pezzo = (g, i, j, y, d) => { g.translate(...P(...pt(i, j), y)); (d.legno ? parti.legno : parti.stoffa).push(segna(g, d)); };
+    if (merce === 'frutta') {
+      for (let k = 0; k < 3; k++) {                                                      // tre ceste piene
+        const i = -0.7 + 0.7 * k + tra(-0.08, 0.08), col = una(M.frutta);
+        pezzo(new THREE.CylinderGeometry(0.26, 0.2, 0.16, 8), i, 0.05, top + 0.08, { legno: true, tinta: [1.5, 1.25, 0.9] });
+        const g = new THREE.SphereGeometry(0.24, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2); g.scale(1, 0.55, 1);
+        pezzo(g, i, 0.05, top + 0.15, { tinta: col });
+      }
+    } else if (merce === 'stoffe') {
+      for (let k = 0; k < 4; k++) {                                                      // rotoli coricati
+        const g = new THREE.CylinderGeometry(0.11, 0.11, 0.85, 8); g.rotateZ(Math.PI / 2);
+        g.applyMatrix4(new THREE.Matrix4().makeRotationY(Math.atan2(ux * f[0] - uz * f[1], uz * f[0] + ux * f[1])));
+        pezzo(g, tra(-0.5, 0.5), -0.3 + k * 0.2, top + 0.11 + (k > 2 ? 0.2 : 0), { tinta: una(M.stoffe) });
+      }
+    } else if (merce === 'vasi') {
+      for (let k = 0; k < 6; k++) {
+        const h = tra(0.22, 0.42), g = new THREE.CylinderGeometry(0.08, 0.13, h, 8);
+        pezzo(g, -0.85 + k * 0.34, tra(-0.25, 0.25), top + h / 2, { tinta: M.terracotta });
+      }
+    } else if (merce === 'sacchi') {
+      for (let k = 0; k < 4; k++) {
+        const g = new THREE.CylinderGeometry(0.17, 0.22, 0.42, 8);
+        pezzo(g, -0.75 + k * 0.5, tra(-0.15, 0.15), top + 0.21, { tinta: M.sacco });
+        const gg = new THREE.SphereGeometry(0.15, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2); gg.scale(1, 0.5, 1);
+        pezzo(gg, -0.75 + k * 0.5, tra(-0.15, 0.15), top + 0.42, { tinta: una(M.legume) });
+      }
+    } else {                                                                            // pane e formaggi
+      for (let k = 0; k < 7; k++) {
+        const form = k % 2, g = new THREE.CylinderGeometry(form ? 0.17 : 0.13, form ? 0.17 : 0.15, form ? 0.12 : 0.1, 9);
+        pezzo(g, -0.85 + k * 0.28, tra(-0.2, 0.2), top + 0.06, { tinta: form ? M.formaggio : M.pane });
+      }
+    }
+    // Stoffe appese alla balza (solo a volte), casse e sacchi di fianco, sgabello dietro.
+    if (merce === 'stoffe' || rnd() < 0.3) {
+      for (let k = 0; k < 3; k++) {
+        const Rs = rett(pt(-0.8 + k * 0.8, 1.0), s, f, 0.22, 0.015);
+        parti.stoffa.push(segna(prisma(q4(Rs), q4(Rs), h0 + 1.15 + rnd() * 0.2, h0 + 1.86), { tinta: una(M.stoffe) }));
+      }
+    }
+    const lato = rnd() < 0.5 ? -1 : 1;
+    for (let k = 0, n = 1 + Math.floor(rnd() * 3); k < n; k++) {
+      const c = pt(lato * (1.55 + 0.1 * k), -0.3 + 0.55 * k), Rc = rett(c, s, f, 0.28, 0.24), hh = k === 2 ? 0.95 : 0.5;
+      parti.legno.push(segna(prisma(q4(Rc), q4(Rc), terreno(...c) - 0.05, terreno(...c) + hh * 0.5 + (k === 2 ? 0.45 : 0)), { tinta: [1.25, 1.1, 0.95] }));
+    }
+    const cs = pt(-lato * 1.5, 0.1), gs = new THREE.CylinderGeometry(0.2, 0.24, 0.55, 8);   // sacco a terra
+    gs.translate(...P(...cs, terreno(...cs) + 0.25)); parti.stoffa.push(segna(gs, { tinta: M.sacco }));
+    const cg = pt(tra(-0.4, 0.4), -1.05), Rg = rett(cg, s, f, 0.17, 0.17);              // sgabello
+    parti.legno.push(prisma(q4(Rg), q4(Rg), terreno(...cg) - 0.05, terreno(...cg) + 0.45));
     scatole.push({ cu: u, cv: v, au: s[0], av: s[1], hl: 1.15, hw: 0.6 });
+    scatole.push({ cu: pt(lato * 1.6, 0.25)[0], cv: pt(lato * 1.6, 0.25)[1], au: s[0], av: s[1], hl: 0.35, hw: 0.65, cima: h0 + 0.5 });
+    posti.push({ tipo: 'banco', u, v, fu, fv });
   }
+
 
   /**
    * Colori per vertice dei pezzi uniti: tinta (moltiplica), muschio (verde verso il punto più basso del pezzo, a
@@ -1713,6 +1951,22 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       object.add(lod);
       yield;
     }
+    // Fumo dei comignoli (DETTAGLI_CASA.fumo): sbuffi che salgono e si allargano, una chiamata per il kit (punti).
+    let fumo = null, faseFumo = null;
+    const SBUFFI = 5;
+    if (fumi.length) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(fumi.length * SBUFFI * 3), 3));
+      fumo = new THREE.Points(g, new THREE.PointsMaterial({ color: '#aaa59d', size: 2.1, sizeAttenuation: true, map: texturaFumo(),
+        transparent: true, opacity: 0.34, depthWrite: false }));
+      fumo.name = `${nome}-fumo`;
+      faseFumo = Float32Array.from({ length: fumi.length * SBUFFI }, (_, i) => (i % SBUFFI) / SBUFFI + rnd() * 0.15);
+      for (const q of fumi) { q.x = X(q.u, q.v); q.z = Z(q.u, q.v); }
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const q of fumi) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); z0 = Math.min(z0, q.z); z1 = Math.max(z1, q.z); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }
+      g.boundingSphere = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2 + 3, (z0 + z1) / 2), Math.hypot(x1 - x0, z1 - z0, y1 - y0 + 6) / 2 + 4);
+      object.add(fumo);
+    }
     // Fiamme (coni a istanze) e aloni (punti) delle torce: due oggetti per tutto il kit.
     let fiamme = null, aloni = null;
     if (torce.length) {
@@ -1737,6 +1991,17 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     for (const sg of sorgenti) { sg.x = X(sg.u, sg.v); sg.z = Z(sg.u, sg.v); }
     /** Luci della notte: buio 0–1, quota di finestre accese (quotaFinestre), t in s per il tremolio. */
     function aggiornaLuci(t, buio, quota = 0.3) {
+      if (fumo) {
+        const p = fumo.geometry.attributes.position;
+        for (let k = 0; k < fumi.length; k++) {
+          const q = fumi[k];
+          for (let i = 0; i < SBUFFI; i++) {
+            const n = k * SBUFFI + i, e = (faseFumo[n] + t * 0.07) % 1;
+            p.setXYZ(n, q.x + Math.sin(t * 0.5 + n) * 0.3 * e + 1.2 * e * e, q.y + e * 5, q.z + Math.cos(t * 0.4 + n * 1.7) * 0.3 * e + 0.5 * e * e);
+          }
+        }
+        p.needsUpdate = true;
+      }
       const f = Math.min(1, Math.max(0, (buio - 0.15) / 0.5));
       uLuci.uAccese.value = f;
       uLuci.uQuota.value = quota;
@@ -1759,6 +2024,11 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       chiamate++;
       triangoli += (m.isInstancedMesh ? m.count : 1) * (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3;
     });
+    // Posti del mercato nel blocco (abitanti3d.js): banchi e logge, con la normale (verso i compratori o la piazza).
+    for (const p of posti) {
+      Object.assign(p, { x: X(p.u, p.v), z: Z(p.u, p.v), nx: ux * p.fu - uz * p.fv, nz: uz * p.fu + ux * p.fv, sx: ux * -p.fv - uz * p.fu, sz: uz * -p.fv + ux * p.fu });
+      if (p.notaio) { const [nu, nv] = p.notaio; p.notaio = { x: X(nu, nv), z: Z(nu, nv) }; }
+    }
     // Porte degli edifici nominati anche nel blocco (x, z) con la normale verso fuori (nx, nz): per «Entra» (M7, passo 6).
     for (const e of edifici) {
       const p = e.porta;
@@ -1773,7 +2043,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       if (dist > distaccoMax) distaccoMax = dist;
       if (d.yV) { const dv = d.yV - q; if (dv > 0.4) porteAlteV++; if (dv > distaccoMaxV) distaccoMaxV = dv; }
     }
-    return { object, solidi, scatole, edifici, sorgenti, aggiornaLuci, misure: { case: case_, edifici: edifici.length, istanze, zone: zone.size, chiamate, triangoli, porteAlte, distacco: +distaccoMax.toFixed(2), porteAlteV, distaccoV: +distaccoMaxV.toFixed(2) } };
+    return { object, solidi, scatole, edifici, posti, sorgenti, aggiornaLuci, misure: { case: case_, edifici: edifici.length, istanze, zone: zone.size, chiamate, triangoli, porteAlte, distacco: +distaccoMax.toFixed(2), porteAlteV, distaccoV: +distaccoMaxV.toFixed(2) } };
   }
 
   const chiudi = () => completaPezzi(chiudiAPezzi());

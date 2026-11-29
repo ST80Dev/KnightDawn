@@ -243,3 +243,32 @@ Richiesta dell'utente su una capanna isolata. Vale per tutto il kit (capanne, ca
 - **Chiesa** (segnalazione dell'utente, stesso giorno): il campanile stava sugli assi del luogo, storto rispetto ai muri;
   ora segue la chiesa. La croce stava a metà della facciata lunga all'altezza del colmo, cioè sospesa davanti alla
   gronda: ora è in cima al timpano dalla parte opposta al campanile.
+
+## Borgo più pieno, piazza e mercato, case più vive — 29/11/2026, da provare dall'utente
+
+Richiesta dell'utente: «molte più case e una vera piazza su cui si affacciano vari edifici», mercato e loggia «più
+affollati di persone e di elementi distintivi», poi «fai tutto… molti più elementi».
+- **Case del borgo** (`borgo3d.js`): il numero era limitato dal posto, non dal tetto per classe (il borgo di partenza ne
+  aveva 26 su 30). La fascia fra la via lungo le mura e la cinta restava vuota: i lotti profondi 8,5 m urtavano le
+  mura. Ora, se un lotto lungo la strada non entra, se ne prova uno più piccolo e meno profondo; poi gli **isolati si
+  riempiono** (tentativi in ordine sparso ogni 2,6 m: casa arretrata a filo della via più vicina, o di fianco; qualche
+  orto). Tetti per classe 36 / 80 / 150 / 260. Borgo di partenza: **26 → 68 case**.
+- **Piazza**: lastricata (disco dal bordo irregolare nello stesso nastro del selciato, nessuna chiamata in più), loggia,
+  chiesa e **taverna** sul bordo, poi una corona di botteghe e case rivolte al centro; raggio 9 / 15 / 19 / 24 m (anche il
+  borgo minore ha la sua, piccola). Banchi su tre giri: 4 / 12 / 16 / 22.
+- **Banchi** (`edifici3d.js`): tendone di un colore o a strisce, balza, merce secondo il tipo (frutta in ceste, rotoli
+  di stoffa, vasi, sacchi di granaglie, pane e formaggi), stoffe appese, casse e sacchi a terra, sgabello. Colori sul
+  nuovo materiale **stoffa** (bianco tinto per vertice: l'intonaco sbiadiva i colori), una chiamata in più dove c'è il
+  mercato.
+- **Loggia**: banco del notaio con registro e sgabelli, panca sul fondo, botti e sacchi a un capo, stendardi colorati
+  appesi all'architrave.
+- **Gente** (`abitanti3d.js`): a ogni banco chi vende e 0–2 compratori; sotto la loggia il notaio e 2–4 persone; in
+  piazza qualcuno che gira fra i banchi (3 / 6 / 9 / 12); popolani per le strade 8 / 16 / 26 / 36. Tutte nella stessa
+  `InstancedMesh` delle persone.
+- **Case** (tutto il kit, `DETTAGLI_CASA`): panca contro il muro accanto alla porta, vasi con le erbe o secchio,
+  legnaia con la tettoia contro un fianco (campagna), teste dei travetti sotto la gronda (non sotto la paglia), **fumo**
+  dai comignoli di tre case su quattro (punti, una chiamata per kit; niente fumo nei luoghi abbandonati), fieno e un
+  ceppo davanti alle capanne. Generatore proprio per casa: tetti e piani restano quelli di prima.
+- Costo (headless, seme 570549, dal punto di partenza; prima = `main` del 29/11): borgo 33 → 37 chiamate, 28,7k → 89k
+  triangoli visibili (kit intero 37k → 98k); case di campagna 13 → 16 chiamate; villaggio 171: 13 → 17 chiamate,
+  6,9k → 11,2k triangoli. I triangoli del borgo triplicano: va guardato F4 («edifici» entro 1,5 ms).
