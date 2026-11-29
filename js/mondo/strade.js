@@ -77,7 +77,8 @@ export const STRADE = {
     rampaMargine: 6,            // m: distanza minima del tracciato dai piani della rampa lungo le mura
     portaDritta: 20,            // m: tratto dritto lungo la normale della porta di un borgo, fino alla porta
     portaCono: [8, 0.6],        // davanti a una porta: m di lato ammessi alla soglia, e quanti in più per m di distanza
-    portaLargo: 90,             // m: attorno a una porta la fascia rasente alle mura è vietata fuori dal cono
+    portaLargo: 90,             // m: attorno a una porta la fascia rasente alle mura costa `portaCosto` volte fuori dal cono
+    portaCosto: 30,
     lisciaTerreno: 2,           // passate di media 3×3 sulle quote della griglia prima di cercare il percorso
     lisciaVera: 1,              // passate dopo cui si prende anche la pendenza «vera» (la più ripida delle due conta)
     profilo: [5, 3],            // quota della strada: media mobile ±5 punti (25 m), 3 passate
@@ -722,9 +723,9 @@ function* tracciaTrattoAPezzi(carta, tr, W = STRADE.scena.corridoio) {
     // Sulle scarpate dei terrapieni (rasente alle mura) costa di più, tranne vicino agli estremi: le strade di
     // passaggio girano al largo, alla porta si arriva per la diramazione.
     if (!vicino && dp < sp + S.mura.oltre) mura[k] = 1;
-    // Vicino a una porta (`portaLargo` m), fuori dal cono davanti al varco, niente scarpata né fascia rasente alle mura:
-    // la strada esce dritta e gira al largo, non costeggia il muro per arrivarci.
-    if (!vicino && dp < sp + S.mura.oltre && ((portaA && Math.hypot(x - A.x, z - A.z) < S.portaLargo) || (portaB && Math.hypot(x - B.x, z - B.z) < S.portaLargo))) continue;
+    // Vicino a una porta (`portaLargo` m), fuori dal cono davanti al varco, la fascia rasente alle mura costa `portaCosto`
+    // volte: la strada esce dritta e gira al largo. Un divieto secco faceva fallire 44 ricerche su 30 semi in più.
+    if (!vicino && dp < sp + S.mura.oltre && ((portaA && Math.hypot(x - A.x, z - A.z) < S.portaLargo) || (portaB && Math.hypot(x - B.x, z - B.z) < S.portaLargo))) mura[k] = 2;
     hq[k] = h;
     // L'acqua la dice scavaFiumi, che dalla griglia non si saprebbe; ma solo dove un alveo può esserci davvero, cioè
     // vicino a un corso d'acqua (mappa delle distanze): altrove è asciutto e si risparmia il calcolo del terreno.
@@ -786,7 +787,7 @@ function* tracciaTrattoAPezzi(carta, tr, W = STRADE.scena.corridoio) {
       if (w > 0) costo *= w > 0.9 ? S.acqua : S.guado;
       const via = Math.sqrt(d2[kk]) / W;
       costo += L * S.attrazione * via * via;
-      if (mura[kk]) costo *= S.mura.costo;
+      if (mura[kk]) costo *= mura[kk] === 2 ? S.portaCosto : S.mura.costo;
       if (pk >= 0) costo += S.svolta * (1 - (ux * DX[v] + uz * DY[v]) / LUNGO[v]) / 2;
       const nd = d + costo;
       if (nd < dist[kk]) { dist[kk] = nd; da[kk] = k; coda.spingi(kk, nd); }
