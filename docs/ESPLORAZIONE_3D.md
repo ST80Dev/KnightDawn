@@ -3017,6 +3017,17 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
 4. **Partita e viaggio.** Ronzino alla partita nuova, salvataggio (posizione, in sella), cambio di Scena con il cavallo
    accanto, Carta con `METRI_PER_PASSO_CAVALLO` se si parte in sella; note in `EARLY_GAME.md` e `GDD.md`. *Prova:*
    ricaricare la pagina in sella e a piedi; viaggio sulla Carta e ritorno in Scena.
+   **Stato: fatto, da provare dall'utente** (via dell'utente il 28/11). Ronzino: in Libera è in `Knight.cavallo` dalla
+   partita nuova (anche nei salvataggi di prima, passo 3); in Storia si compra dallo stalliere (G1 passo 3, al posto del
+   «ronzino alla partita nuova» di questo piano) e da lì funziona allo stesso modo. Nel salvataggio (e quindi nei file
+   JSON del menu): `Knight.cavallo` con il vigore, `Knight.inSella`, e nella Scena `cavallo: { dx, dz, direzione }`, la
+   posizione del cavallo a piedi rispetto al cavaliere. Alla ripresa: in sella si riprende in sella (cavallo sotto,
+   camera in sella); a piedi il cavallo torna dov'era (accanto, o rimasto indietro fino a 400 m) se il punto è libero,
+   altrimenti accanto. Cambio di Scena (Carta, risveglio): accanto, o sotto se in sella; cambio di blocco: stato e
+   tracce spostati con il cavaliere (passo 2). Bisacce (#272): seguono `Knight.cavallo`. Carta: i cerchi dei 10 e 20 km
+   dicono anche le ore a cavallo (`METRI_PER_PASSO_CAVALLO`, ~metà); il viaggio sulla Carta con il tempo che passa non
+   c'è ancora (in Libera il clic sposta e basta), quindi `METRI_PER_PASSO_CAVALLO` si userà lì. Provato in Node
+   (salvataggio e ripresa: in sella, vigore, posizione del cavallo) e in headless (ricarica a piedi e in sella).
 
 ### Accordi con le altre sessioni (novembre 2026)
 
@@ -3846,6 +3857,20 @@ rami secchi e ciocchi a terra, che valgono come alberi per il fuoco del campo. O
   a 120 m da un mucchietto, R non accende il fuoco (addiaccio, gelo −5); accanto al mucchietto si apre la carta del
   fuoco. Nessun errore.
 
+### (d) Evento della capanna dei pastori — fatto, da provare
+Sito, 3D e porta della sessione Mondo (#276); qui l'evento `capanna.pastore`.
+- Logica pura in `js/data/events_poi.js` (`Capanna`: `entra`, `notteDentro`, `ruba`, `animale`, righe del pastore;
+  probabilità in `Capanna.P`), nemico nuovo `banditi.affamato` («Brigante affamato», tarato come il lupo) in
+  `js/data/enemies.js`.
+- In `main.js`: `apriCronista` manda le porte di tipo `capanna` ad `apriCapanna` (carta con le scelte: pane e formaggio,
+  ospitalità, dormire al coperto, riposare di giorno), `dormiInCapanna` (sonno fino a Prima, ristoro, guai al risveglio:
+  il furto nel racconto e nella cronaca, l'assalto apre lo scontro con Slancio −1). Chi c'è nella capanna resta uguale
+  per mezza giornata (rientrando non si ritira il dado).
+- **Misure** [Certo, Node, 1000 prove ciascuna]: ingresso di giorno 50 % vuota, 46 % pastore, 4 % animale; di notte
+  69 / 28 / 4 %. Notti dentro: 87 % quiete, 9 % furto, 2,5 % brigante, 2 % animale. Quando il furto prende oro, 1–5
+  (mai più di metà); un oggetto una volta su due. Garzone col coltello contro il brigante: vince 64 %, pari 35 %,
+  perde 1 % (come contro il lupo: 63 / 36 / 1); scudiero con lancia e giaco: 89 / 11 / 0.
+
 ### Legna lungo le strade, per bioma (misura per la PR (c))
 [Certo, Node, 4 semi (570549, 48213, 1234, 99001), 8 blocchi di 2×2 km per bioma centrati su strade, pipeline del
 Worker e `posizionaVegetazione` vera]: per ogni punto delle strade (ogni 40 m) alberi (anche secchi) e arbusti
@@ -3867,6 +3892,55 @@ Lettura: la legna manca davvero solo sulla neve (sempre) e in alta montagna sui 
 pianura settentrionale e in collina un terzo delle strade, cioè per lo più a tratti (campi attorno ai borghi, prati
 aperti), dove basta camminare un poco. Le zone fredde sono dunque le uniche senza rimedio sul posto: lì servono la
 **fascina** (portata da valle) o un **riparo**. Rimedi da scegliere con l'utente prima della PR (c).
+
+## Capanne dei pastori e case lungo le strade (28/11/2026) — fatto, misurato, da provare
+
+> Decisione dell'utente (dalla sessione cardine): capanne dei pastori a densità **media**, circa una ogni 2–3 km²
+> (~1.500–2.000 per mondo), più fitte nei pascoli, in collina e in montagna, rade in pianura coltivata e nel bosco fitto;
+> con la porta e «E: entra» che apre l'evento della capanna (lo scrive la sessione «Viaggio di notte»). In più: **alzare
+> le case isolate** di campagna, così il mondo fra i luoghi è meno vuoto.
+
+**Capanne** (`js/mondo/siti.js`, `SITI.capanne`, `aggiungiCapanne` in fondo a `completaSiti`). Un tipo di sito nuovo,
+`capanna`, scelto per ultimo: non toglie posto agli altri siti, non è un nodo delle strade, non chiama un barcaiolo e
+non conta nei vuoti della verifica (le capanne li nasconderebbero tutti). Ogni cella di terra (1 km) è candidata con la
+probabilità del suo bioma (collina e montagna 0,9, pianura 0,6 e ×0,3 entro 2–6 km da una rocca, dove è coltivata,
+roccia 0,35, sabbia 0,2, foresta 0,12; niente palude, neve, ghiaccio, pareti, sopra i 2.300 m); le celle si provano in
+un ordine dal caso, con 1,05 km fra due capanne e 400 m dagli altri siti. Il punto è il più piano della cella
+all'asciutto, spostato a caso di ±90 m (la griglia di ricerca è di 200 m e si vedeva il reticolo). Lineare nelle
+celle: la ricerca del massimo di `scegliTipo` con ~2.000 siti costerebbe decine di milioni di confronti.
+`VERSIONE_GENERATORE` `+capanne-1`.
+
+**3D** (`createCapanneAPezzi` in `js/3d/villaggio3d.js`, `EDIFICI.capanna` in `js/3d/edifici3d.js`): un vano di
+4,6 × 3,8 m alto 0,8 piani, porta bassa, niente finestre, comignolo né torcia (nessuna luce), tetto di paglia e frasche
+(il clima freddo lo fa di scandole o lastre, il caldo a terrazza o coppi); pareti di pietra a secco, di tavole nella
+campagna temperata sotto i 700 m (60 %). Un recinto vuoto per le pecore (6–8 m) accanto al 45 %. Tutte le capanne del
+blocco in un kit solo per clima: **6 chiamate** per 1–4 capanne (604 triangoli l'una), contro le 11 di un ovile. La
+porta è un edificio nominato (`tipo: 'capanna'`, `sito`), nell'elenco dei villaggi del blocco: `cercaPortaVicina` la
+trova come le altre; finché l'evento non c'è, la Carta del cronista ha il nome e una riga. Sulla Carta un tetto a
+capanna a solo tratto, da zoom 3 (`SEGNI.capanne`) e solo dove il cavaliere è passato; sulla minimappa solo da vicino.
+
+**Case lungo le strade** (`CASE_CAMPAGNA.lungoStrade`, `caseLungoStrade` in `js/mondo/vegetazione.js`). Prima le case
+isolate stavano solo nella campagna delle rocche: 148–271 per mondo, nessuna attorno ai villaggi né fra un luogo e
+l'altro. Ora, sulle strade fini, un punto ogni 200 m ha una casa con probabilità 7 % (maestra), 6 % (carrareccia), 2,5 %
+(mulattiera), ×3 entro 1,8 km da un villaggio o da una rocca; fuori dalla campagna dei luoghi, a 13 m oltre il bordo
+della carreggiata con la facciata verso di lei (la strada è il suo accesso), 450 m dalle altre case della strada, a
+volte (35 %) con una seconda casa accanto. Niente sopra i 1.500 m, in sabbia, neve, roccia, palude. Fuori dalla
+campagna l'aia di terra battuta e l'orto si disegnano lo stesso (`aCampi` con le sole case). Le case non vanno nella
+cache (si calcolano nella pagina, una volta per Carta), quindi non cambiano la versione.
+
+**Misure** (30 semi, Node; distanze da un punto delle strade fini ogni ~500 m):
+
+| | prima | dopo |
+|---|---|---|
+| capanne per mondo | — | 1.479–2.198 (media 1.824; collina una ogni ~2,7 km², pianura ~4,5, bosco ~12) |
+| case isolate per mondo | 148–271 (media 213) | 671–937 (media 809), di cui 494–697 lungo le strade |
+| case per km² di terra | 0,021 | 0,082 (×3,9) |
+| dalla strada alla casa più vicina | 4,9 km | 1,7 km |
+| dalla strada alla capanna più vicina | — | 1,1 km |
+| dalla strada al primo edificio (case, villaggi, ovili, mulini, capanne, eremi, rocche) | 1,5 km | 0,6 km |
+| punti di strada a più di 1 km / 2 km da ogni edificio | 60 % / 25 % | 14 % / 2 % |
+| generazione della Carta (Node) | 15,5–20,2 s (media 17,8) | 16,1–21,0 s (media 18,1; i siti +0,34 s) |
+| case di campagna, una volta per Carta nella pagina | 20–44 ms | 81–146 ms |
 
 ## Fuori dal prototipo (non farlo ora)
 

@@ -460,6 +460,14 @@ export const CASE_CAMPAGNA = {
   orti: 12, muretti: 176, vicino: 200,
   strada: 9,
   lato: 15, sposta: 160,
+  // Case lungo le strade fra un luogo e l'altro (richiesta dell'utente: «il mondo fra i luoghi è meno vuoto»): sulle
+  // strade fini, un punto ogni `ogni` m; lì una casa con probabilità `p` per classe, ×`vicino[1]` entro `vicino[0]` m da
+  // un villaggio o da una rocca (le case stanno dove c'è gente), fuori dalla campagna dei luoghi (che ha le sue case),
+  // a `lato` m oltre il bordo della carreggiata con la facciata verso di lei: la strada è il suo accesso. Una casa
+  // della strada sta a `distanza` m dalle altre; a volte (`coppia`) ne ha un'altra accanto. Non sopra `quota` m, non in
+  // sabbia, neve, ghiaccio, roccia, palude.
+  lungoStrade: { ogni: 200, p: { maestra: 0.07, carrareccia: 0.06, mulattiera: 0.025, sentiero: 0 }, vicino: [1800, 3],
+    lato: 13, distanza: 450, coppia: 0.35, quota: 1500, siti: 110 },
 };
 const _caseCache = new WeakMap();
 /** Siti delle case della Carta: [{ x, z, verso (rad), gruppo, luogo }]. */
@@ -520,8 +528,74 @@ export function caseCampagna(carta) {
       presi++;
     }
   });
+  caseLungoStrade(carta, out, buono);
   _caseCache.set(carta, out);
   return out;
+}
+
+/** Case lungo le strade (CASE_CAMPAGNA.lungoStrade): aggiunte a `out`; `buono(x, z)` come per le case dei campi. */
+function caseLungoStrade(carta, out, buono) {
+  const K = CASE_CAMPAGNA.lungoStrade, fini = carta.stradeFini;
+  if (!fini?.length) return;
+  const sm = derivaSeme(carta.seme, 480), C = carta.cella, st = { d: Infinity, lato: 0, semi: 0, h: 0, classe: '' };
+  // Abitati: villaggi (siti) e luoghi; la campagna dei luoghi (raggio pieno) ha già le sue case.
+  const abitati = [...(carta.siti || []).filter((s) => s.tipo === 'villaggio').map((s) => ({ x: s.x, z: s.z, fuori: 0 })),
+    ...(carta.luoghi || []).map((l) => ({ x: l.x, z: l.z, fuori: raggiCampagna(l)?.[1] ?? 0 }))];
+  const altriSiti = (carta.siti || []).filter((s) => s.tipo !== 'villaggio');
+  const G = 2000, griglia = new Map();
+  const metti = (m, o) => { const k = Math.floor(o.x / G) * 100003 + Math.floor(o.z / G); (m.get(k) ?? m.set(k, []).get(k)).push(o); };
+  const vicini = (m, x, z) => { const r = []; const gx = Math.floor(x / G), gz = Math.floor(z / G);
+    for (let a = gx - 1; a <= gx + 1; a++) for (let b = gz - 1; b <= gz + 1; b++) r.push(...(m.get(a * 100003 + b) ?? [])); return r; };
+  for (const a of abitati) metti(griglia, a);
+  const gSiti = new Map(); for (const s of altriSiti) metti(gSiti, s);
+  const gVill = new Map(); for (const s of (carta.siti || []).filter((s) => s.tipo === 'villaggio')) metti(gVill, s);
+  const gCase = new Map(); for (const o of out) metti(gCase, o);
+  const vietato = (b) => b === BIOMA.SABBIA || b === BIOMA.NEVE || b === BIOMA.GHIACCIO || b === BIOMA.ROCCIA || b === BIOMA.PALUDE;
+  let n = 0;
+  fini.forEach((f, id) => {
+    if (!f || f.x.length < 3) return;
+    let percorso = 0;
+    for (let i = 1; i < f.x.length - 1; i++) {
+      percorso += Math.hypot(f.x[i] - f.x[i - 1], f.z[i] - f.z[i - 1]);
+      if (percorso < K.ogni) continue;
+      percorso = 0;
+      const px = f.x[i], pz = f.z[i], h = hash2(id, i, sm) / 4294967296;
+      if (h >= 0.3) continue;                                      // scarto rapido (p ≤ 0,3 sempre)
+      const ci = Math.floor(pz / C) * carta.cols + Math.floor(px / C);
+      if (vietato(carta.bioma[ci]) || carta.quota[ci] > K.quota) continue;
+      let dAbitato = Infinity, dentro = false;
+      for (const a of vicini(griglia, px, pz)) {
+        const d = Math.hypot(a.x - px, a.z - pz);
+        if (d < a.fuori + 40) { dentro = true; break; }
+        if (d < dAbitato) dAbitato = d;
+      }
+      if (dentro) continue;
+      distanzaStrada(carta, px, pz, st);
+      const p = (K.p[st.classe] ?? 0) * (dAbitato < K.vicino[0] ? K.vicino[1] : 1);
+      if (h >= p) continue;
+      // Di lato alla strada, facciata verso di lei.
+      const tx = f.x[i + 1] - f.x[i - 1], tz = f.z[i + 1] - f.z[i - 1], tl = Math.hypot(tx, tz) || 1;
+      const lato = hash2(id, i, sm ^ 0x2c1b3c6d) & 1 ? 1 : -1, nx = -tz / tl * lato, nz = tx / tl * lato;
+      const dd = (f.semi ?? st.semi ?? 2.5) + K.lato;
+      const x = px + nx * dd, z = pz + nz * dd;
+      if (vicini(gCase, x, z).some((o) => Math.hypot(o.x - x, o.z - z) < (o.strada ? K.distanza : CASE_CAMPAGNA.distanza))) continue;
+      if (vicini(gSiti, x, z).some((s) => Math.hypot(s.x - x, s.z - z) < K.siti)) continue;
+      if (vicini(gVill, x, z).some((s) => Math.hypot(s.x - x, s.z - z) < 160)) continue;
+      distanzaStrada(carta, x, z, st);
+      if (st.d - st.semi < K.lato - 3 || !buono(x, z)) continue;   // un'altra strada troppo vicina, acqua, pendio
+      const verso = Math.atan2(-nz, -nx), gruppo = `s${id}-${i}`;
+      const casa = { x, z, verso, gruppo, luogo: -1, strada: true };
+      out.push(casa); metti(gCase, casa); n++;
+      if (hash2(id, i, sm ^ 0x7feb352d) / 4294967296 < K.coppia) {
+        // La seconda casa accanto, lungo la strada, dallo stesso lato.
+        const e = 16 + 6 * (hash2(id, i, sm ^ 0x1b873593) / 4294967296), sgn = hash2(id, i, sm ^ 0x85ebca6b) & 1 ? 1 : -1;
+        const x2 = x + tx / tl * e * sgn, z2 = z + tz / tl * e * sgn;
+        distanzaStrada(carta, x2, z2, st);
+        if (st.d - st.semi >= K.lato - 3 && buono(x2, z2)) { const c2 = { x: x2, z: z2, verso, gruppo, luogo: -1, strada: true }; out.push(c2); metti(gCase, c2); n++; }
+      }
+    }
+  });
+  return n;
 }
 
 const CAMPI = ['mucchio', 'ramo', 'campo', 'alberi', 'limite', 'pianta', 'conifera', 'pino', 'secco', 'riva', 'cespuglio', 'alto', 'sterpo', 'canne',
@@ -962,6 +1036,20 @@ export function* posizionaVegetazioneAPezzi(o, budget = 2.5) {
       if (incolto) { D.cespuglio[i] *= 1 + I.cespugli * cv; D.alto[i] *= 1 + I.cespugli * cv; }
       if ((i & 1023) === 1023 && stanco()) yield* pausa();
     }
+  } else if (caseQui.length) {
+    // Case lungo le strade fuori dalla campagna (CASE_CAMPAGNA.lungoStrade): niente campi, ma l'aia e l'orto sì (la
+    // terza componente); le prime due sono le coordinate del mondo (lo shader ci disegna le aiuole dell'orto).
+    aCampi = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) {
+      const r = (i / cols) | 0, c = i - r * cols, x = cx - half + c * cell, z = cz - half + r * cell;
+      if ((c & 63) === 0 && stanco()) yield* pausa();
+      const dK = dCasa(x, z);
+      aCampi[i * 4 + 3] = PC.strada.lontano;
+      if (dK > KC.vicino + cell) continue;
+      aCampi[i * 4] = x;
+      aCampi[i * 4 + 1] = z;
+      aCampi[i * 4 + 2] = Math.max(0, KC.vicino - dK);
+    }
   }
 
   const T = Object.fromEntries(TIPI.map((t) => [t.nome, t]));
@@ -1061,7 +1149,7 @@ export function* posizionaVegetazioneAPezzi(o, budget = 2.5) {
   // invertendo la piega e si tiene il punto solo se lo shader lo vede davvero su quel bordo, dentro la campagna dipinta.
   // Lati del fondo: 0 basso (lungo, dopo la carrareccia se c'è), 1 sinistra (in testa), 2 alto e 3 destra (solo gli
   // orti, chiusi tutt'attorno da muretti; gli altri fondi hanno lì il lato 0 o 1 del vicino).
-  if (aCampi) {
+  if (aCampi && campi) {
     let qx0 = Infinity, qx1 = -Infinity, qy0 = Infinity, qy1 = -Infinity;
     for (let i = 0; i < n; i++) {
       if (suolo[i * 4 + 2] <= 0.05) continue;

@@ -20,7 +20,7 @@ import { createCastle } from './castle3d.js';
 import { createRoccaAPezzi } from './rocca3d.js';
 import { creaCaseCampagna, quotaFinestre, creaFuocoCampo, FUOCO_CAMPO } from './edifici3d.js';
 import { createBorgoAPezzi } from './borgo3d.js';
-import { createVillaggioAPezzi, createMonasteroAPezzi, createEremoAPezzi, createMulinoAPezzi, pianoDelSito } from './villaggio3d.js';
+import { createVillaggioAPezzi, createMonasteroAPezzi, createEremoAPezzi, createMulinoAPezzi, createCapanneAPezzi, pianoDelSito } from './villaggio3d.js';
 import { createRovinaAPezzi, createMisteroAPezzi } from './rovine3d.js';
 import { approdiDelBlocco, creaApprodo } from './approdi3d.js';
 import { raggioSito, climaDelLuogo } from '../mondo/siti.js';
@@ -471,6 +471,93 @@ function apriFuoco(accendere) {
   });
 }
 /** Notte all'aperto fino a Prima, accanto al fuoco o all'addiaccio; poi forse un incontro nel sonno. */
+// ─── Capanna dei pastori (evento 'capanna.pastore', logica in js/data/events_poi.js: Capanna) ─────────────────────
+// Entrando, a caso: vuota, il pastore o un animale rifugiato dentro (Capanna.entra), deciso una volta per capanna e
+// per mezza giornata (rientrando non cambia). Dormire dentro vale come al coperto: niente gelo, ristoro buono, niente
+// incontri del sonno all'aperto; di rado un furto o un assalto (Capanna.notteDentro), detti al risveglio dal racconto.
+const _capanne = new Map();                // id del sito → { quando, chi, ospite }
+function chiInCapanna(e) {
+  const id = e.sito?.id ?? `${Math.round(e.porta?.x ?? 0)},${Math.round(e.porta?.z ?? 0)}`;
+  const quando = `${giornoDiGioco()}:${seraONotte() ? 'n' : 'g'}`;
+  let c = _capanne.get(id);
+  if (!c || c.quando !== quando) { c = { quando, chi: Capanna.entra(seraONotte()), ospite: null }; _capanne.set(id, c); }
+  return c;
+}
+function apriCapanna(e, righe = []) {
+  const c = chiInCapanna(e), sera = seraONotte();
+  if (c.chi === 'animale') {
+    c.chi = 'vuota';                                       // affrontato o messo in fuga, la capanna resta libera
+    const b = Enemies.get(Capanna.animale());
+    apriIncontro({ ...b, incontro: `Spingi l'uscio: nel buio della capanna qualcosa si muove e ringhia. ${b.nome}, rifugiato qui dentro.` });
+    return;
+  }
+  const pastore = c.chi === 'pastore';
+  const opzioni = [];
+  if (pastore) {
+    opzioni.push({ testo: `Comprare pane e formaggio (${Capanna.P.prezzoPasto} oro)`,
+      disponibile: Knight.oro >= Capanna.P.prezzoPasto && !Knight.zainoPieno(),
+      etichetta: Knight.zainoPieno() ? 'Zaino pieno' : `Servono ${Capanna.P.prezzoPasto} oro`,
+      scegli: () => {
+        Knight.oro -= Capanna.P.prezzoPasto; Knight.zaino.push('Pane e formaggio'); Calendar.avanzaMinuti(10);
+        const t = `Il pastore ti dà pane e formaggio (−${Capanna.P.prezzoPasto} oro).`;
+        annotaCronaca(t); salvaOra(); apriCapanna(e, [t]);
+      } });
+    if (sera && c.ospite !== false) {
+      opzioni.push({ testo: c.ospite ? 'Dormire qui, ospite del pastore, fino a Prima' : 'Chiedere ospitalità per la notte', scegli: () => {
+        if (c.ospite === null) c.ospite = Math.random() < Capanna.P.ospitalita;
+        if (c.ospite) dormiInCapanna(true);
+        else { annotaCronaca('Il pastore non ti tiene per la notte.'); apriCapanna(e, ['Il pastore scuote la testa: «Qui c\'è posto appena per me e per il cane.»']); }
+      } });
+    }
+  } else if (sera) {
+    opzioni.push({ testo: 'Dormire qui al coperto fino a Prima', scegli: () => dormiInCapanna(false) });
+  } else {
+    opzioni.push({ testo: 'Riposare un poco al riparo', disponibile: Knight.forza.cur < Knight.forza.max, etichetta: 'Sei riposato',
+      scegli: () => {
+        const stato = istantanea();
+        Calendar.avanza(VIAGGIO.PASSI_SOSTA); Knight.riposaPassi(VIAGGIO.PASSI_SOSTA); salvaOra();
+        raccontaAzione({ titolo: 'Una sosta nella capanna', frasi: ['Ti siedi sulla paglia, al riparo dal vento.', 'Il tempo passa lento; il fiato torna.'],
+          prima: stato, dopo: istantanea() }).then(() => cartaCronista.chiudi());
+      } });
+  }
+  opzioni.push(ESCI);
+  cartaCronista.mostra({
+    titolo: e.nome ?? 'Capanna di pastori',
+    testo: pastore ? Capanna.riga() : RIGHE_CRONISTA.capanna + ' Non c\'è nessuno.',
+    nota: `${Calendar.oraCanonica()} · ${Knight.oro} oro · zaino ${Knight.zaino.length}/${Knight.postiZaino()}`,
+    righe, opzioni,
+  });
+}
+/** Notte nella capanna fino a Prima: al coperto (niente gelo), ristoro buono; da ospite anche un pasto. Di rado guai. */
+function dormiInCapanna(ospite) {
+  const prima = Knight.forza.cur, stato = istantanea(), R = Capanna.P.ristoro;
+  if (ospite) Knight.ultimoPasto = Math.max(Knight.ultimoPasto, giornoDiGioco());   // il pastore divide la cena
+  const passi = Calendar.avanzaFinoA(0);
+  Knight.riposaPassi(passi);
+  const p = controllaGiornata();
+  if (p.digiuno) Knight.forza.cur = prima;
+  Knight.forza.cur = Math.min(Knight.forza.max, Knight.forza.cur + R.forza);
+  Knight.salute.cur = Math.min(Knight.salute.max, Knight.salute.cur + R.salute);
+  const finita = Knight.controllaTorcia(adessoPassi());
+  if (finita) p.testi.push(finita);
+  const guaio = Capanna.notteDentro();
+  const frasi = ospite
+    ? ['Il pastore divide con te la zuppa e ti cede un angolo di paglia accanto al fuoco.']
+    : ['Chiudi l\'uscio e ti stendi sulla paglia. Fuori il vento, dentro l\'odore di fumo e di pecora.'];
+  frasi.push(...p.testi);
+  let bestia = null;
+  if (guaio === 'furto') frasi.push(Capanna.ruba(Knight));
+  else if (guaio === 'brigante' || guaio === 'animale') {
+    const b = Enemies.get(guaio === 'brigante' ? 'banditi.affamato' : Capanna.animale());
+    bestia = { ...b, incontro: guaio === 'brigante' ? b.incontro : `Nel cuore della notte un rumore ti sveglia: ${b.nome.toLowerCase()} ha trovato l'uscio socchiuso.` };
+    frasi.push('Nel cuore della notte un rumore ti sveglia di colpo.');
+  } else frasi.push('All\'alba ti svegli riposato: la notte al coperto è passata tranquilla.');
+  messaggio(`Dormi nella capanna fino a Prima (${_ore(passi)})${_guadagno(prima)}`);
+  salvaOra();
+  raccontaAzione({ titolo: ospite ? 'Una notte ospite del pastore' : 'Una notte nella capanna', frasi, prima: stato, dopo: istantanea() })
+    .then(() => { if (bestia) combattiIncontro(bestia, -1); else cartaCronista.chiudi(); });
+}
+
 function dormiAllAperto(fuoco, perche = '') {
   const prima = Knight.forza.cur, stato = istantanea();
   const freddo = scenaAttuale?.tipo === 'mondo' && FUOCO.freddi.has(biomaQui());
@@ -574,6 +661,7 @@ const RIGHE_CRONISTA = {
   dormitorio: 'File di giacigli sotto le travi; di giorno non c\'è nessuno.',
   biblioteca: 'Banchi da copista, inchiostro e pergamene legate con cura.',
   refettorio: 'Tavole lunghe e un leggio: si mangia mentre uno legge.',
+  capanna: 'Un vano basso e fumoso: un giaciglio di paglia, un paiolo annerito, odore di pecora e di cenere.',
 };
 let cronista = null;                       // la Carta del cronista aperta (elemento), o null
 let personaVicina = null;                  // abitante a portata di «E: parla» (abitanti3d.js)
@@ -1064,6 +1152,7 @@ async function scegliOpzione(ev, o, luogo) {
 let edificioAperto = null;                 // tipo dell'edificio della carta aperta (per la bottega)
 function apriCronista(e, luogo = null) {
   edificioAperto = e.tipo ?? null;
+  if (e.tipo === 'capanna' && typeof Capanna !== 'undefined') { apriCapanna(e); return; }
   const ev = eventoDellaPorta(e, luogo);
   if (ev) { mostraEvento(ev, luogo); return; }
   const nota = Calendar.inVeglia && e.porta
@@ -1301,7 +1390,7 @@ const incontriAttivi = () => inStoria() || PROVA_COMBATTIMENTO.incontri;
 function vicinoAiLuoghi(x, z) {
   const r = Combat.INCONTRI.borgo;
   for (const l of carta.luoghi ?? []) if (Math.hypot(l.x - x, l.z - z) < r) return true;
-  for (const l of carta.siti ?? []) if (Math.hypot(l.x - x, l.z - z) < r * 0.6) return true;
+  for (const l of carta.siti ?? []) if (l.tipo !== 'capanna' && Math.hypot(l.x - x, l.z - z) < r * 0.6) return true;   // alla capanna i lupi vengono
   return false;
 }
 function pescaQui() {
@@ -1497,7 +1586,12 @@ function* costruisciVillaggi(cx, cz, ter) {
   const suoloMondo = {
     getHeight: (x, z) => (Math.abs(x) <= half && Math.abs(z) <= half ? ter.getHeight(x, z) : quotaFinale(carta, x + cx, z + cz)),
   };
+  const capanne = [];                       // capanne dei pastori del blocco: un oggetto solo (createCapanneAPezzi)
   for (const s of carta?.siti ?? []) {
+    if (s.tipo === 'capanna') {
+      if (Math.abs(s.x - cx) <= half + raggioSito(s) + 50 && Math.abs(s.z - cz) <= half + raggioSito(s) + 50) capanne.push(s);
+      continue;
+    }
     const eremo = s.tipo === 'eremo', rovina = s.tipo === 'rovina' || s.tipo === 'abbandonato';
     const mistero = s.tipo === 'grotta' || s.tipo === 'fantastico', mulino = s.tipo === 'mulino';
     if (s.tipo !== 'villaggio' && s.tipo !== 'ovile' && !eremo && !rovina && !mistero && !mulino) continue;
@@ -1509,6 +1603,7 @@ function* costruisciVillaggi(cx, cz, ter) {
     else out.push(eremo ? yield* createEremoAPezzi(suoloMondo, s, x, z, carta)
       : yield* createVillaggioAPezzi(suoloMondo, s, x, z, carta, cx, cz));
   }
+  if (capanne.length) out.push(yield* createCapanneAPezzi(suoloMondo, capanne, cx, cz, carta));
   // M8, passo 3: i monasteri sono rocche che hanno cambiato tipo, quindi hanno già il terrapieno e il poligono del
   // piano; `costruisciRocche` li salta e li costruiamo qui, con la stessa regola di inclusione delle rocche.
   for (const l of carta?.luoghi ?? []) {
@@ -1582,6 +1677,7 @@ function* preparaMondo(desc) {
     piani: [...(carta.luoghi || []).flatMap((l) => l.piani || []),
       ...(carta.siti || []).filter((s) => s.tipo === 'villaggio' || s.tipo === 'ovile' || s.tipo === 'eremo').map((s) => pianoDelSito(s)),
       ...(carta.siti || []).filter((s) => s.tipo === 'mulino').map((s) => pianoDelSito(s, 0.5)),
+      ...(carta.siti || []).filter((s) => s.tipo === 'capanna').map((s) => pianoDelSito(s, 0.9)),
       // Rovine e abbandonati: cerchio più stretto, gli alberi stanno fuori dai muri ma il bosco se li riprende.
       ...(carta.siti || []).filter((s) => s.tipo === 'rovina' || s.tipo === 'abbandonato').map((s) => pianoDelSito(s, 0.45)),
       // Grotte e luoghi del fantastico: cerchio ancora più stretto, stanno dentro il paesaggio che li circonda.
@@ -1790,6 +1886,17 @@ async function caricaScena(desc) {
   scenaAttuale = desc;
   statPendenze = misuraPendenze(terrain);
   cieloScena.invalida();                   // ricalcola le luci (anche quelle proprie del castello)
+}
+
+/**
+ * Ripresa (milestone Cavallo, passo 4): il cavallo a piedi torna dove era rispetto al cavaliere (accanto, o rimasto
+ * indietro), se il punto è nel blocco e libero; altrimenti resta accanto (posizionaCavaliere). In sella non serve.
+ */
+function ripristinaCavallo(sc) {
+  const c = sc?.cavallo;
+  if (!cavallo || Knight.inSella || !c || !Number.isFinite(c.dx) || !Number.isFinite(c.dz)) return;
+  if (Math.hypot(c.dx, c.dz) > 400) return;
+  cavallo.posizionaSeLibero(knight.stato.x + c.dx, knight.stato.z + c.dz, c.direzione);
 }
 
 /** Mette il cavaliere in (x, z) locali della Scena attuale; lo crea la prima volta. */
@@ -2003,12 +2110,17 @@ async function init() {
   if (repCasata) repCasata.nome = nomeCasata();
   preparaConoscenza();
 
+  // Cavallo a piedi: dove sta rispetto al cavaliere (in sella sta sotto di lui, lo dice Knight.inSella).
+  const statoCavallo = () => (cavallo && !Knight.inSella && !sella.passaggio
+    ? { dx: cavallo.stato.x - knight.stato.x, dz: cavallo.stato.z - knight.stato.z, direzione: cavallo.stato.direzione } : null);
   Save.statoScena = () => {
     const k = knight.stato;
     return scenaAttuale.tipo === 'tavullia'
-      ? { terreno: 'tavullia', seme: carta?.seme, x: k.x, z: k.z, direzione: k.direzione }
-      : { terreno: 'mondo', seme: carta.seme, cx: scenaAttuale.cx, cz: scenaAttuale.cz, x: k.x, z: k.z, direzione: k.direzione };
+      ? { terreno: 'tavullia', seme: carta?.seme, x: k.x, z: k.z, direzione: k.direzione, cavallo: statoCavallo() }
+      : { terreno: 'mondo', seme: carta.seme, cx: scenaAttuale.cx, cz: scenaAttuale.cz, x: k.x, z: k.z, direzione: k.direzione,
+        cavallo: statoCavallo() };
   };
+  if (ripresa) ripristinaCavallo(sc);
   if (!PROVA_PRESTAZIONI) Save.startAutosave();
   window.addEventListener('pagehide', salvaOra);
   document.addEventListener('visibilitychange', () => {
@@ -2894,6 +3006,10 @@ function aggiornaPannello(now) {
           + ` ${r.misure.edifici} edifici, ${r.misure.oggetti} oggetti, ${fmt(r.misure.triangoli)} triangoli`;
       }
       for (const r of villaggi) {
+        if (r.tipo === 'capanne') {
+          testo += `\ncapanne dei pastori: ${r.misure.case}, ${r.misure.chiamate} chiamate, ${fmt(r.misure.triangoli)} triangoli`;
+          continue;
+        }
         const o = r.sito ?? r.luogo;
         const d = Math.hypot(o.x - (scenaAttuale.cx + k.x), o.z - (scenaAttuale.cz + k.z));
         const nome = r.tipo === 'villaggio' ? (r.sito.dimensione === 'villaggio' ? 'villaggio' : 'frazione') : r.tipo;
