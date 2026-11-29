@@ -1000,10 +1000,10 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   }
 
   /** Croce di ferro sul colmo (chiesa, cappella). */
-  function croce(c, y) {
-    const ferro = { tinta: SEGNI.insegna.ferro }, R1 = rett(c, [1, 0], [0, 1], 0.05, 0.05);
+  function croce(c, y, s = [1, 0], f = [0, 1]) {   // braccio lungo s
+    const ferro = { tinta: SEGNI.insegna.ferro }, R1 = rett(c, s, f, 0.05, 0.05);
     parti.pietra.push(segna(prisma(q4(R1), q4(R1), y, y + 1.15), ferro));
-    const R2 = rett([c[0], c[1]], [1, 0], [0, 1], 0.3, 0.045);
+    const R2 = rett([c[0], c[1]], s, f, 0.3, 0.045);
     parti.pietra.push(segna(prisma(q4(R2), q4(R2), y + 0.72, y + 0.82), ferro));
   }
 
@@ -1165,21 +1165,22 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   }
 
   /** Campanile (quadrato, tetto a piramide; tozzo al freddo: la piramide più bassa). */
-  function campanile(c, lato, base, alto, tozzo = false) {
-    const h = lato / 2, R = [[-h, -h], [h, -h], [h, h], [-h, h]].map(([i, j]) => [c[0] + i, c[1] + j]);
+  // Allineato alla chiesa (s, f): prima stava sugli assi del luogo, storto rispetto ai muri (segnalazione dell'utente).
+  function campanile(c, lato, base, alto, tozzo = false, s = [1, 0], f = [0, 1]) {
+    const h = lato / 2, R = rett(c, s, f, h, h);
     parti.pietra.push(prisma(q4(R), q4(R), base, alto));
-    cantonali(c, [1, 0], [0, 1], h, h, base, alto, true);
-    const cima = P(c[0], c[1], alto + lato * (tozzo ? 0.55 : 0.9)), Rs = R.map(([u, v]) => P(u + Math.sign(u - c[0]) * 0.25, v + Math.sign(v - c[1]) * 0.25, alto));
+    cantonali(c, s, f, h, h, base, alto, true);
+    const cima = P(c[0], c[1], alto + lato * (tozzo ? 0.55 : 0.9)), Rs = rett(c, s, f, h + 0.25, h + 0.25).map(([u, v]) => P(u, v, alto));
     for (let k = 0; k < 4; k++) {
       const A = Rs[k], B = Rs[(k + 1) % 4];
       parti.tetto.push(segna(esaedro([A, B, cima, cima], [A, B, cima, cima].map(([x, y, z]) => [x, y - 0.15, z])), { tinta: TETTI.lastre.tinta, muschio: 0.3 }));
     }
     // Cella campanaria: aperture scure sui quattro lati.
-    for (const [nu, nv] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    for (const [nu, nv] of [s, f, [-s[0], -s[1]], [-f[0], -f[1]]]) {
       dettagli.push({ tipo: 'finestra', u: c[0] + nu * (h + 0.03), v: c[1] + nv * (h + 0.03), y: alto - 2.4, fu: nu, fv: nv, sx: lato * 0.72, sy: 1.9 });
     }
     sagome.push(prisma(q4(R), q4(R), base, alto + lato * (tozzo ? 0.55 : 0.9)));
-    scatole.push({ cu: c[0], cv: c[1], au: 1, av: 0, hl: h, hw: h });
+    scatole.push({ cu: c[0], cv: c[1], au: s[0], av: s[1], hl: h, hw: h });
   }
 
   /**
@@ -1379,7 +1380,9 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     }
     if (tipo === 'fabbro') incudine(u + s[0] * (E.largo / 2 + 1.6) + f[0] * (E.fondo / 2 - 1.2), v + s[1] * (E.largo / 2 + 1.6) + f[1] * (E.fondo / 2 - 1.2), f[0], f[1]);
     if (tipo === 'guaritore') erbeAppese(c, f, E.fondo / 2, r.pavimento, largoPorta);
-    if (E.campanile) croce([u + f[0] * (E.fondo / 2 - 0.5), v + f[1] * (E.fondo / 2 - 0.5)], r.colmo - 0.15);   // sul timpano
+    // Croce in cima al timpano dalla parte opposta al campanile (il colmo corre lungo s: davanti, sopra la porta, c'è la
+    // gronda, e la croce restava sospesa nel vuoto; segnalazione dell'utente). Braccio di traverso al colmo.
+    if (E.campanile) croce([u - s[0] * (E.largo / 2 - 0.15), v - s[1] * (E.largo / 2 - 0.15)], r.colmo - 0.12, f, s);
     if (E.comignolone) {                                // cucina: un comignolo grande sul colmo, e la legna accanto
       dettagli.push({ tipo: 'comignolo', u: c[0] - f[0] * E.fondo * 0.15, v: c[1] - f[1] * E.fondo * 0.15,
         y: r.colmo - 0.6, fu: f[0], fv: f[1], sx: E.comignolone, sy: E.comignolone * 1.1, sz: E.comignolone });
@@ -1395,7 +1398,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       if (CL.campanile === 'vela') {                    // sulla facciata, al centro
         const cv = [u + f[0] * (E.fondo / 2 - 0.4), v + f[1] * (E.fondo / 2 - 0.4)];
         vela(cv, s, f, l, r.gronda - 0.5, Math.max(r.colmo, r.gronda) + (tipo === 'chiesa' ? 5 : 2.5));
-      } else campanile(cc, l, r.gronda - 0.5, r.colmo + sopra, CL.campanile === 'tozzo');
+      } else campanile(cc, l, r.gronda - 0.5, r.colmo + sopra, CL.campanile === 'tozzo', s, f);
     }
     if (E.tettoia) tettoia([u + s[0] * (E.largo / 2 + E.tettoia / 2 + 0.2), v + s[1] * (E.largo / 2 + E.tettoia / 2 + 0.2)], f, E.tettoia, E.fondo * 0.9, r.pavimento + 3);
     if (E.recinto) {                                    // recinto di pali e due traverse, accanto alla stalla

@@ -240,3 +240,6 @@ Richiesta dell'utente su una capanna isolata. Vale per tutto il kit (capanne, ca
   spuntava sopra la paglia: il «riquadro chiaro»).
 - Costo (headless, seme 570549): partenza 220 → 220 chiamate, 666.941 → 678.469 triangoli (borgo 28,7k → 35,9k visibili);
   villaggio 171 13 → 14 chiamate (+1 per i massi), 6,9k → 9,9k triangoli.
+- **Chiesa** (segnalazione dell'utente, stesso giorno): il campanile stava sugli assi del luogo, storto rispetto ai muri;
+  ora segue la chiesa. La croce stava a metà della facciata lunga all'altezza del colmo, cioè sospesa davanti alla
+  gronda: ora è in cima al timpano dalla parte opposta al campanile.
