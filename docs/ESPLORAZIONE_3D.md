@@ -3832,6 +3832,14 @@ alle mura entro 120 m da una porta (fuori dal cono) non calano (4.046 → 4.107)
 accanto al borgo senza entrarci, che questa modifica non tocca. `VERSIONE_GENERATORE` `+porte-1`. Il selciato della porta
 (borgo3d.js) non è in questa PR.
 
+**Selciato della porta** (segnalato dall'utente: strada sfalsata, selciato che sporge fuori dalla porta, chiazze di prato
+e terra davanti al varco). Due cause nel disegno: la via interna del borgo cominciava a min(rampa, 6) m **fuori** dalla
+soglia (`borgo3d.js`, G0: 3–6 m di selciato all'esterno), e il nastro della strada cominciava al centro del muro
+(`luogo.porta`, dentro il passaggio sotto la torre), sovrapposto al selciato. Ora il selciato finisce sulla soglia esterna
+(d = `PORTA.sporgenza`) e `stradeBlocco` taglia il nastro lì (punto esatto sulla soglia, niente testata tonda); la Carta
+non cambia. Misura (10 semi, 173 porte senza rampa lungo il muro): strada dentro il passaggio **165 → 0** porte; nastro
+che comincia oltre 0,5 m dalla soglia 3 → 1. La rampa di pietra fuori dalla porta e la rampa lungo il muro non cambiano.
+
 ## Veicoli sulle strade (28/11/2026) — tipi 1–3 provati e uniti (PR #266); carro a buoi fatto, da provare
 
 > Dalla sessione cardine, deciso dall'utente: il mondo intorno deve sembrare vivo, con veicoli in movimento sulle strade.
