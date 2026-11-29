@@ -112,8 +112,9 @@ niente albero abilità. Dettaglio completo (apertura, azioni, mercato) in
   nel sonno 8 % invece di 25 %, e niente animali timidi), **prendere un tizzone** (vale una torcia per il resto di
   quella notte, stessa regola) o spegnere e ripartire. A Prima il fuoco si spegne e resta la **cenere**. Senza fuoco,
   nei biomi freddi (montagna, roccia, neve, ghiaccio, pianura settentrionale), il gelo toglie **Salute −5** (mai sotto
-  1). Dove la legna manca (neve, sentieri d'alta quota) arriveranno **mucchietti di legna sparsa** a terra, che valgono
-  come alberi (deciso con l'utente: niente fascina nello zaino); riparo nelle **capanne dei pastori** (sotto);
+  1). Dove la legna manca (neve, roccia, sentieri d'alta quota, terre aride) ci sono **mucchietti di legna sparsa** a
+  terra, che valgono come alberi: lungo le strade se ne trova uno entro ~150 m (deciso con l'utente: niente fascina
+  nello zaino); riparo nelle **capanne dei pastori** (sotto);
 - **capanna dei pastori** [decisa con l'utente, 28/11: riparo, interazione, imprevedibilità; probabilità da tarare]:
   con `E` sulla porta si entra e il caso decide chi c'è, una volta per capanna e per mezza giornata: **vuota** (50 % di
   giorno, 69 % di notte), il **pastore** (46 % / 28 %: una riga, pane e formaggio per 1 oro, di sera ospitalità per la

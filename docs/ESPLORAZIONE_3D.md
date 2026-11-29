@@ -3827,6 +3827,36 @@ pastori in sospeso.
   Prima seguente; sulla neve a (66168, 5413) niente fuoco (manca la legna) e Salute −5. Nessun errore. Logica in Node
   (tizzone, notte al fuoco +10/+5, gelo −5 mai sotto 1; griglia della legna uguale al conteggio diretto).
 
+### (c) Mucchietti di legna sparsa — fatta, da provare
+Deciso con l'utente (28/11): niente fascina nello zaino; dove fa freddo o è arido e la legna manca, **mucchietti** di
+rami secchi e ciocchi a terra, che valgono come alberi per il fuoco del campo. Obiettivo: legna entro ~150 m dalle strade.
+- Generatore (`js/mondo/vegetazione.js`): tipo nuovo `mucchio` in `TIPI` (in fondo, gli altri semi non cambiano), griglia
+  del mondo a passo 100 m, densità `D.mucchio` in `densitaVertice` con `MUCCHI` (probabilità 0,55 per cella dove serve;
+  «serve» = freddo — neve, roccia, montagna, sopra o vicino al limite degli alberi — o sabbia, e la legna del posto
+  sotto la soglia di `LEGNA`). Lontano dalle carreggiate come gli altri vegetali. Nessun cambio alle Carte
+  (`VERSIONE_GENERATORE` resta): la vegetazione si piazza nei blocchi.
+- `contaLegna` conta anche i mucchietti; per `legnaEntro` un mucchietto entro 50 m basta da solo. Se manca la legna ma
+  un mucchietto è entro 150 m, R dice «poco lontano hai visto un mucchio di rami secchi: avvicinati».
+- In scena (`js/3d/vegetazione3d.js`, `M.mucchio`): due strati di ciocchi incrociati e tre rami appoggiati, due varianti,
+  visibili fino a 200 m; ombra finta piccola; nessuna collisione (ci si passa sopra).
+- **Misura** [Certo, Node, 4 semi, 6 blocchi per bioma, stessa pipeline della misura qui sotto; % dei punti di strada
+  con legna entro 50 m e con un punto con legna entro 150 m]:
+
+| bioma · strade | entro 50 m prima → dopo | entro 150 m prima → dopo |
+|---|---|---|
+| neve · strade / sentieri | 0 → 34 % / 0 → 36 % | **0 → 100 %** / **0 → 100 %** |
+| roccia · strade / sentieri | 64 → 72 % / 35 → 55 % | 76 → 100 % / 42 → 100 % |
+| montagna · sentieri | 45 → 60 % | 55 → 100 % |
+| pianura settentrionale | 65 → 74 % | 74 → 100 % |
+| collina | 70 → 76 % | 85 → 100 % |
+| pianura, foresta, sabbia, pianura meridionale | invariati | 100 % |
+
+  42–62 mucchietti per blocco di 2×2 km (nei blocchi misurati, centrati su strade di ogni bioma).
+- **Headless** [Certo, `?libera&seme=570549`, Scena spostata sulla neve a (66168, 5413)]: 226 mucchietti nel blocco,
+  11 disegnati entro 200 m, **2 chiamate** (le due varianti) e 1.804 triangoli in più (128 → 130 chiamate). A Compieta,
+  a 120 m da un mucchietto, R non accende il fuoco (addiaccio, gelo −5); accanto al mucchietto si apre la carta del
+  fuoco. Nessun errore.
+
 ### (d) Evento della capanna dei pastori — fatto, da provare
 Sito, 3D e porta della sessione Mondo (#276); qui l'evento `capanna.pastore`.
 - Logica pura in `js/data/events_poi.js` (`Capanna`: `entra`, `notteDentro`, `ruba`, `animale`, righe del pastore;

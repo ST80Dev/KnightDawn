@@ -183,8 +183,18 @@ export const TIPI = [
   { nome: 'ramo', gruppo: 'bosco', passo: 5, scala: [0.6, 1.3] },     // rami secchi a terra (rive dei fiumi, boschi)
   { nome: 'muretto', gruppo: 'muri', scala: [0.95, 1.1] },
   { nome: 'siepe', gruppo: 'arbusti', scala: [1.0, 1.25] },          // cespugli fitti delle siepi (PARCELLE)          // sui confini dei campi vicino al borgo (PARCELLE)
+  // Mucchietti di legna (viaggio di notte, docs/GDD.md §2): rami secchi e ciocchi ammucchiati dove fa freddo o è arido e
+  // la legna manca; valgono come alberi per il fuoco del campo (LEGNA, legnaEntro). Densità in MUCCHI.
+  { nome: 'mucchio', gruppo: 'bosco', passo: 100, scala: [0.8, 1.2] },
 ];
 export const STRIDE = 6;                 // per oggetto: x, quota, z (locali al blocco), scala, rotazione, variante
+/**
+ * Mucchietti di legna (decisi con l'utente il 28/11, al posto della fascina nello zaino): uno per cella della griglia
+ * del tipo (`passo` in TIPI) con probabilità `probabilita` dove serve. `freddo`: °C attorno a CLIMA.bosco (sopra `[0]`
+ * niente, sotto `[1]` pieno); `legna`: legna del posto in frazioni della soglia (sotto `[0]` mucchietti pieni, sopra `[1]`
+ * niente). [Tarati con la misura per bioma in docs/ESPLORAZIONE_3D.md: un mucchietto entro ~150 m dalle strade.]
+ */
+export const MUCCHI = { probabilita: 0.55, freddo: [6, 2], legna: [0.3, 1] };
 
 /** Parametri del posizionamento ([Ipotesi] da tarare guardando). */
 export const VEGETAZIONE = {
@@ -588,7 +598,7 @@ function caseLungoStrade(carta, out, buono) {
   return n;
 }
 
-const CAMPI = ['ramo', 'campo', 'alberi', 'limite', 'pianta', 'conifera', 'pino', 'secco', 'riva', 'cespuglio', 'alto', 'sterpo', 'canne',
+const CAMPI = ['mucchio', 'ramo', 'campo', 'alberi', 'limite', 'pianta', 'conifera', 'pino', 'secco', 'riva', 'cespuglio', 'alto', 'sterpo', 'canne',
   'sasso', 'masso', 'affioramento', 'tronco', 'foresta', 'erba', 'felce', 'frana', 'ciottolo'];
 
 /**
@@ -697,6 +707,15 @@ function densitaVertice(cp, pend, pf, distAcqua, x, z, semeBordo, D, i, coltivat
     + 0.2 * piede + 0.35 * sponda + V.fiume.ciottoli * rivaF) * V.vicino.ciottolo;
   D.affioramento[i] = asciutto * (0.7 * cp.chiazze + 0.1 * cp.roccia);
   D.tronco[i] = asciutto * (0.06 * foresta + V.fiume.tronchi * fasciaF) * limite;
+  // Mucchietti di legna: dove fa freddo (vicino o sopra il limite degli alberi, neve, roccia, montagna) o è arido, e
+  // intorno la legna non basta per un fuoco. `legnaQui`: la legna del posto in frazioni della soglia di LEGNA (3 alberi
+  // o 6 arbusti in un cerchio di 50 m: ~0,014 alberi per cella di 6 m, ~0,012 arbusti per cella di 4 m).
+  {
+    const M = MUCCHI, legnaQui = D.alberi[i] / 0.014 + (D.cespuglio[i] + D.alto[i] + D.sterpo[i]) / 0.012;
+    const freddo = Math.max(cp.neveFissa, cp.monte, cp.alto, smoothstep(CLIMA.bosco + M.freddo[0], CLIMA.bosco + M.freddo[1], cp.T));
+    const duro = Math.max(freddo, sabbia);
+    D.mucchio[i] = asciutto * M.probabilita * duro * (1 - smoothstep(M.legna[0], M.legna[1], legnaQui));
+  }
   D.ramo[i] = asciutto * (0.03 * foresta + V.fiume.rami * fasciaF) * (1 - cp.neve);
   // Vicino al cavaliere (erbaAttorno): ciuffi d'erba nei prati, felci nel sottobosco umido. E per il suolo (shader del
   // terreno): quanto bosco c'è sopra (lettiera).
@@ -1061,7 +1080,7 @@ export function* posizionaVegetazioneAPezzi(o, budget = 2.5) {
   // Gli altri tipi: ognuno la sua griglia.
   const regole = {
     cespuglio: D.cespuglio, 'arbusto alto': D.alto, sterpo: D.sterpo, canne: D.canne,
-    sasso: D.sasso, masso: D.masso, affioramento: D.affioramento, tronco: D.tronco, ramo: D.ramo,
+    sasso: D.sasso, masso: D.masso, affioramento: D.affioramento, tronco: D.tronco, ramo: D.ramo, mucchio: D.mucchio,
   };
   for (let k = 0; k < TIPI.length; k++) {
     const t = TIPI[k];
@@ -1513,6 +1532,7 @@ export const LEGNA = {
   raggio: 50, alberi: 3, arbusti: 6, passo: 10,
   tipiAlberi: ['latifoglia', 'conifera', 'pino', 'riva', 'secco'],
   tipiArbusti: ['cespuglio', 'arbusto alto', 'sterpo', 'siepe'],
+  tipiMucchi: ['mucchio'],                    // un mucchietto basta da solo
 };
 
 /**
@@ -1521,7 +1541,7 @@ export const LEGNA = {
  */
 export function contaLegna(pos, half) {
   const P = LEGNA.passo, n = Math.ceil((2 * half) / P) + 1;
-  const alberi = new Uint16Array(n * n), arbusti = new Uint16Array(n * n);
+  const alberi = new Uint16Array(n * n), arbusti = new Uint16Array(n * n), mucchi = new Uint16Array(n * n);
   const metti = (nomi, dest) => {
     for (const nm of nomi) {
       const T = pos.tipi[nm];
@@ -1534,12 +1554,13 @@ export function contaLegna(pos, half) {
   };
   metti(LEGNA.tipiAlberi, alberi);
   metti(LEGNA.tipiArbusti, arbusti);
-  return { half, n, alberi, arbusti };
+  metti(LEGNA.tipiMucchi, mucchi);
+  return { half, n, alberi, arbusti, mucchi };
 }
 
 /** Legna entro `raggio` m dal punto locale (x, z) del blocco: { alberi, arbusti, basta }. Fuori dal blocco: niente. */
 export function legnaEntro(G, x, z, raggio = LEGNA.raggio) {
-  const P = LEGNA.passo, out = { alberi: 0, arbusti: 0, basta: false };
+  const P = LEGNA.passo, out = { alberi: 0, arbusti: 0, mucchi: 0, basta: false };
   if (!G) return out;
   const c0 = Math.floor((x - raggio + G.half) / P), c1 = Math.floor((x + raggio + G.half) / P);
   const r0 = Math.floor((z - raggio + G.half) / P), r1 = Math.floor((z + raggio + G.half) / P);
@@ -1547,9 +1568,9 @@ export function legnaEntro(G, x, z, raggio = LEGNA.raggio) {
     for (let c = Math.max(0, c0); c <= Math.min(G.n - 1, c1); c++) {
       const cx = -G.half + (c + 0.5) * P, cz = -G.half + (r + 0.5) * P;      // centro della cella dentro il cerchio
       if (Math.hypot(cx - x, cz - z) > raggio) continue;
-      out.alberi += G.alberi[r * G.n + c]; out.arbusti += G.arbusti[r * G.n + c];
+      out.alberi += G.alberi[r * G.n + c]; out.arbusti += G.arbusti[r * G.n + c]; out.mucchi += G.mucchi?.[r * G.n + c] ?? 0;
     }
   }
-  out.basta = out.alberi >= LEGNA.alberi || out.arbusti >= LEGNA.arbusti;
+  out.basta = out.alberi >= LEGNA.alberi || out.arbusti >= LEGNA.arbusti || out.mucchi > 0;
   return out;
 }
