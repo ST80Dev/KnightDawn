@@ -648,6 +648,9 @@ tipi, obiettivi e destinazioni diversi, e sceglie lui quali portare avanti e in 
 trame a piacere. Ogni missione ha **obiettivi parziali** che danno già qualcosa (oro, notizie, reputazione,
 esperienza) anche se la missione non si chiude; chiuderla dà il premio maggiore. Il ritorno dal committente
 è solo uno dei tipi possibili.
+*Sistema degli incarichi* [novembre 2026, anticipato da G4 su richiesta dell'utente]: motore in `js/incarichi.js`,
+verificato in Node (`tools/verifica_incarichi.js`). I contenuti stanno in `docs/MISSIONI.md`, che l'utente non legge:
+gioca senza sapere quali incarichi esistono e come si risolvono.
 
 ### Compagnia e covi
 

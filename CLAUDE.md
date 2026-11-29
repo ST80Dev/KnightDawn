@@ -28,9 +28,9 @@ Percorso di prova: `?seme=570549&prova`. Generatore: verifiche in Node, senza br
   `scena.js`, `fiumi.js`, `luoghi.js`, `strade.js`, `siti.js`, `vegetazione.js`; `lavoratore.js` = Web Worker con cache IndexedDB, `generatore.js` = lato pagina); la vista di
   sviluppo della Carta è `js/3d/cartaVista.js`. Cambiando le Carte generate: aggiornare `VERSIONE_GENERATORE`
 - `js/` — logica di gioco ereditata, script classici senza grafica (`config` `calendar` `knight`
-  `combat` `events` `news` `save` + `data/`). I moduli 3D li leggono come globali.
+  `combat` `events` `news` `save` `incarichi` + `data/`). I moduli 3D li leggono come globali.
 - `assets/terrain/` — heightmap reali (`.bin` + `.json`); `assets/fonts/` — font dell'interfaccia (SIL OFL, `README.md`); `assets/audio/` — musica (licenze nel `README.md`)
-- `tools/dem/` — script Python per generare le heightmap (istruzioni nel suo `README.md`)
+- `tools/dem/` — script Python per generare le heightmap (istruzioni nel suo `README.md`); `tools/verifica_incarichi.js` — verifica in Node di incarichi ed eventi
 - `lib/three/` — Three.js r187 vendorizzato (`three.module.js` + `three.core.js` + `LICENSE`, addon usati
   in `addons/`, importati come `three/addons/...`): NON modificare
 
@@ -44,6 +44,7 @@ Percorso di prova: `?seme=570549&prova`. Generatore: verifiche in Node, senza br
 | Visione, mondo e regole di generazione, tempo, meccaniche | `docs/GDD.md` |
 | Combattimento | `docs/COMBAT.md` |
 | Eventi | `docs/EVENTS.md` |
+| Incarichi ed eventi da scoprire (anticipazioni: **l'utente non lo legge**, niente contenuti nei messaggi) | `docs/MISSIONI.md` |
 | Inizio gioco, ranghi, mercato | `docs/EARLY_GAME.md` |
 
 ## Regole operative
