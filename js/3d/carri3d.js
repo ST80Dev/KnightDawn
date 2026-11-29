@@ -93,6 +93,54 @@ const PERSONE_VIA = {
   bambino: { ruolo: 'bambino', vel: 1.3, n: 3, nome: 'Un bambino', riga: 'Vi fissa a bocca aperta, poi scappa via ridendo.' },
 };
 
+// ─── Battute per strada (richiesta dell'utente, 29/11/2026): colore per mestiere e stagione, la meta, una voce ───
+// I testi stanno qui; main.js li compone con la meta vera (rotta) e una voce sui luoghi vicini non ancora visti.
+// Stagioni: 0 primavera · 1 estate · 2 autunno · 3 inverno (Calendar.stagione); `tutte` vale sempre.
+export const BATTUTE = {
+  colore: {
+    contadino: { tutte: ['«La terra è dura, ma non mente.»', '«Dio ci mandi pioggia quando serve, e non il giorno del raccolto.»',
+      '«Il padrone vuole la sua parte, il prete la sua. Al contadino resta la zappa.»'],
+      0: ['«Si semina adesso, o a luglio si piange.»'], 1: ['«Col caldo che fa, si lavora all\'alba e si dorme a mezzogiorno.»'],
+      2: ['«Vendemmia magra, ma il vino sarà buono.»'], 3: ['«D\'inverno si ripara, si fila e si prega.»'] },
+    pellegrino: { tutte: ['«Pace a voi, cavaliere.»', '«Porto un voto, e non mi fermo finché non l\'ho sciolto.»',
+      '«La strada è lunga, ma ogni passo conta per l\'anima.»'], 3: ['«Il freddo è penitenza anche lui.»'] },
+    venditore: { tutte: ['«Aghi, nastri, coltelli e sale! Per un cavaliere, prezzo da amico.»',
+      '«Compro dove costa poco e vendo dove manca. Così si campa.»', '«Al mercato del borgo pagano bene la pece e il sale.»'],
+      2: ['«Prima della neve bisogna aver venduto tutto.»'] },
+    popolano: { tutte: ['Un cenno del capo: «Buona strada.»', '«Si va, si va: chi sta fermo non mangia.»', '«Brutti tempi per chi viaggia solo.»'] },
+    popolana: { tutte: ['«Buona giornata, signore. Al mercato si va presto, o non resta niente.»', '«Porto le uova al borgo: chi le compra, le paga.»'],
+      0: ['«I prati sono pieni di fiori: le capre ingrassano.»'] },
+    bambino: { tutte: ['Vi fissa a bocca aperta. «È vero che i cavalieri non hanno paura di niente?»', '«Il vostro cavallo morde?»',
+      'Ride e scappa, poi si volta: «Mia nonna dice che i cavalieri portano guai!»'] },
+    carrettiere: { tutte: ['«Fate largo alle ruote, cavaliere, che il carico pesa.»', '«Questa strada la conosco a memoria: ogni buca ha un nome.»'] },
+    bovaro: { tutte: ['«Piano, piano: i buoi non hanno fretta, e io nemmeno.»', '«Legna per il borgo. Tre giorni di strada per due di fuoco.»'] },
+    postiglione: { tutte: ['«Il mio signore non ama fermarsi. Dite in fretta.»', '«Cavalli buoni, ma la carrozza è un forno.»'] },
+    scorta: { tutte: ['«Siamo di scorta. Passate oltre, cavaliere, e senza mano alla spada.»', '«Per strada ci sono più briganti che pietre miliari.»'] },
+  },
+  // Meta del viaggio: {meta} il nome, {dove} la direzione, {quanto} il tempo di cammino
+  meta: ['«Vado {meta}, {quanto}.»', '«Sono diretto {meta}: {quanto}, se le gambe tengono.»', '«{Meta}, {dove}: ci arrivo prima di sera, spero.»'],
+  metaIncerta: ['«Fino al crocevia, poi si vedrà.»', '«Dove mi porta la strada: oggi qui, domani là.»'],
+  bambinoMeta: ['«Torno a casa, è laggiù!» Indica {dove}.'],
+  // Voci sui luoghi: {dove} direzione, {quanto} tempo di cammino; una per tipo di sito, scelta a caso
+  voci: {
+    rovina: ['Dicono che {dove}, {quanto}, ci siano rovine antiche: qualcuno ci cerca ancora tesori.',
+      'Mio nonno diceva che {dove}, {quanto}, c\'era un castello. Ora ci sono solo pietre e serpi.'],
+    abbandonato: ['{Dove}, {quanto}, c\'è un villaggio vuoto. Nessuno sa perché se ne siano andati tutti.'],
+    grotta: ['Dicono che nella grotta {dove}, {quanto}, ci sia oro. O qualcosa che lo custodisce.',
+      'C\'è una grotta {dove}, {quanto}: chi ci entra di notte sente cantare.'],
+    eremo: ['{Dove}, {quanto}, vive un eremita. Cura le ferite e non chiede niente, dicono.'],
+    fantastico: ['Non ci credete, ma {dove}, {quanto}, si vedono luci di notte. I vecchi dicono di non andarci.',
+      '{Dove}, {quanto}, c\'è un posto dove le bestie non vogliono passare. Strano, no?'],
+    accampamento: ['Attento {dove}, {quanto}: c\'è gente accampata nel bosco, e non sono pastori.'],
+    capanna: ['{Dove}, {quanto}, stanno i pastori: se chiedete con garbo, latte e formaggio non mancano.'],
+    monastero: ['I monaci del monastero {dove}, {quanto}, danno un pasto e un tetto a chi viaggia.'],
+    mulino: ['C\'è un mulino {dove}, {quanto}: il mugnaio sa tutto di tutti.'],
+    ospizio: ['Se passate il valico, l\'ospizio {dove}, {quanto}, vi salva la pelle quando nevica.'],
+    villaggio: ['{Dove}, {quanto}, c\'è un villaggio: gente povera, ma ospitale.'],
+  },
+  finito: ['«Altro non so, cavaliere.»', '«Vi ho detto quel che so. Buona strada.»'],
+};
+
 // Per tipo: velocità in piano (m/s), semilarghezza (m), animali, ruote (raggio, interasse, carreggiata), lunghezze.
 const TIPI = {
   // buoi: plaustro a due ruote piene, coppia aggiogata (`coppia`: m dall'asse della strada a ciascun bue)
@@ -1463,13 +1511,26 @@ export function creaCarri(carta) {
       if (!ctx?.centro) return null;
       const c = ctx.centro, fx = Math.sin(direzione), fz = Math.cos(direzione);
       let migliore = 3, trovato = null;
-      for (const w of viandanti) {
-        if (w.nascosto) continue;
-        const dx = w.x - c.x - x, dz = w.z - c.z - z, d = Math.hypot(dx, dz);
-        if (d > migliore || d < 1e-6 || (dx * fx + dz * fz) / d < 0.7) continue;
-        migliore = d; trovato = w;
+      const prova = (px, pz, dato) => {
+        const dx = px - c.x - x, dz = pz - c.z - z, d = Math.hypot(dx, dz);
+        if (d > migliore || d < 1e-6 || (dx * fx + dz * fz) / d < 0.7) return;
+        migliore = d; trovato = dato;
+      };
+      for (const w of viandanti) if (!w.nascosto) prova(w.x, w.z, { w, rotta: w.rotta, verso: w.verso, s: w.s, chi: w.tipo, nome: w.P.nome, riga: w.P.riga, id: 'v' + w.persona.object.id });
+      for (const v of vivi) {
+        if (v.nascosto || v.lontano) continue;
+        for (const q of v.persone) {
+          const a = q.a ? null : q.su;
+          const chi = q.a ? (v.tipo === 'buoi' ? 'bovaro' : 'carrettiere') : a === v.scorta ? 'scorta' : 'postiglione';
+          const nome = { bovaro: 'Il bovaro', carrettiere: 'Il carrettiere', scorta: 'Il cavaliere di scorta', postiglione: 'Il postiglione' }[chi];
+          prova(q.a ? q.x : a.x, q.a ? q.z : a.z, { rotta: v.rotta, verso: v.verso, s: v.s, chi, nome, riga: BATTUTE.colore[chi].tutte[0], id: 'c' + v.n + chi });
+        }
       }
-      return trovato ? { nome: trovato.P.nome, riga: trovato.P.riga, viandante: true } : null;
+      if (!trovato) return null;
+      // Il viaggio: il capo della strada verso cui va (mondo), che cosa c'è lì e quanta strada manca (m di rete)
+      const r = trovato.rotta, capo = trovato.verso > 0 ? 1 : 0;
+      return { nome: trovato.nome, riga: trovato.riga, chi: trovato.chi, id: trovato.id, viandante: true,
+        viaggio: { x: r.capi[capo].x, z: r.capi[capo].z, meta: r.meta[capo], metri: trovato.verso > 0 ? r.L - trovato.s : trovato.s } };
     },
     /** Numeri per il pannello F3 e le prove. */
     info: () => ({ ...stat, rotte: rete.lista.length, ritardi: ritardi.size, arrivati: arrivati.size,

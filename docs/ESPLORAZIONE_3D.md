@@ -3869,6 +3869,29 @@ sulle carrarecce 0,3 per blocco.
   che lì prima non aveva nessuno da disegnare). **Errore trovato e corretto**: con l'attributo dell'attrezzo la persona
   arrivava a 17 attributi per vertice (il limite WebGL è 16) e lo shader non si compilava: ora 15.
 
+### Battute per strada (29/11/2026) — fatto, da provare
+
+> Richiesta dell'utente: «Con gli abitanti lungo la strada non c'è un minimo di interazione? … dove stanno andando, quanto
+> manca per…, informazioni sulle vicinanze». Proposta della sessione Mondo, seguita.
+
+- **Con chi**: viandanti, carrettieri, bovari, postiglioni e cavalieri di scorta (`carri.personaVicina`, entro 3 m, più o
+  meno di fronte; «E: parla» come per gli abitanti dei borghi). Le case di campagna oggi non hanno persone: niente lì.
+- **Cosa dicono** (`parlaPerStrada` in `main.js`, testi in `BATTUTE` di `carri3d.js`), in tre parti:
+  1. una battuta di **colore** per mestiere e stagione (solo la prima volta);
+  2. la **meta** vera: il borgo, la rocca, la città o il villaggio più vicino al capo della strada verso cui va
+     (entro 2,5 km; altrimenti «fino al crocevia»), la direzione e il tempo di cammino che manca;
+  3. una **voce** sul luogo più vicino non ancora visto (siti entro 7 km; nella nebbia della Conoscenza, livello < 1),
+     con direzione e tempo di cammino dal cavaliere. I luoghi curiosi (grotte, luoghi del fantastico, rovine,
+     abbandonati, accampamenti, eremi) pesano meno della distanza, capanne e villaggi di più; si evita di ripetere i
+     tipi appena raccontati. **Una voce su sette è falsa**: un luogo inventato a 2–5 km, dove non c'è niente.
+- **Effetti**: il luogo della voce (anche quella falsa) si segna sulla Carta come «sentito dire» (Conoscenza livello 1,
+  raggio 250 m, solo in Storia); la voce va nella **cronaca** del diario; quelle su grotte, rovine, luoghi del
+  fantastico, abbandonati e accampamenti anche nella striscia **«dal mondo»** degli avvisi e nello scrittoio. La stessa
+  persona non ripete una voce; alla seconda domanda ne dice un'altra, poi «Altro non so».
+- **Incarichi**: se la sessione degli incarichi definisce `Incarichi.voceDiStrada({ x, z, chi })` → `{ testo }` | null,
+  metà delle volte la voce viene da lì (aggancio facoltativo: oggi non c'è).
+- **Prova dalla console**: `kd.parlaPerStrada(kd.carri.personaVicina(x, z, direzione))`.
+
 **Non fatto.** Persone dentro la carrozza, pungolo del bovaro, frusta, lanterne di notte. Le ruote
 anteriori non sterzano (la cassa segue la corda tra gli assi). I veicoli non entrano nei borghi né nei cortili.
 

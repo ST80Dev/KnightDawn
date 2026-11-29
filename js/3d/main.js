@@ -40,7 +40,7 @@ import { distanzaStrada, percorsiStrade } from '../mondo/strade.js';
 import { posizionaVegetazione, posizionaVegetazioneAPezzi, coperturaMondo, coperturaTavullia, contaLegna, legnaEntro } from '../mondo/vegetazione.js';
 import { creaVegetazione, creaVegetazioneAPezzi } from './vegetazione3d.js';
 import { creaAbitanti } from './abitanti3d.js';
-import { creaCarri } from './carri3d.js';
+import { creaCarri, BATTUTE } from './carri3d.js';
 import { creaPersone } from './persone3d.js';
 import { semeDaTesto, completa } from '../mondo/rumore.js';
 import { creaCielo, posizioneSole, visibilitaDelGiorno } from './cielo.js';
@@ -673,7 +673,8 @@ let personaVicina = null;                  // abitante a portata di «E: parla»
 // sessioni aggiungono qui la loro voce invece di un proprio keydown (persona vicina in testa, cavallo in fondo).
 const AZIONI_TASTO = [
   { nome: 'parla', pronta: () => personaVicina,
-    esegui: () => apriCronista({ nome: personaVicina.nome, riga: personaVicina.riga ?? abitanti.riga(personaVicina) }) },
+    esegui: () => apriCronista({ nome: personaVicina.nome,
+      riga: personaVicina.viaggio ? parlaPerStrada(personaVicina) : personaVicina.riga ?? abitanti.riga(personaVicina) }) },
   { nome: 'porta', pronta: () => portaVicina, esegui: () => apriCronista(portaVicina, portaLuogo) },
   { nome: 'sella', pronta: () => cavallo && !sella.passaggio && (Knight.inSella || cavalloVicino()), esegui: () => montaOSmonta() },
 ];
@@ -1027,6 +1028,85 @@ function diarioSezione(id) {
     blocchi: [{ righe: tutti.map(({ l, nome, d }) => ({ nome: nome[0].toUpperCase() + nome.slice(1),
       info: d < 300 ? 'qui' : `${dir(l)}, ${cammino(d)}` })), vuota: 'Ancora nessun luogo: cammina, e la Carta si riempirà.' }],
   };
+}
+
+// ─── Battute per strada (carri3d.js: viandanti e chi guida i carri; richiesta dell'utente, 29/11/2026) ───────────
+// Tre parti: una battuta di colore per mestiere e stagione (solo la prima volta), la meta vera del viaggio con il tempo di
+// cammino, una voce sul luogo più vicino non ancora visto (direzione e distanza dal cavaliere). Il luogo della voce si
+// segna sulla Carta come «sentito dire» (Conoscenza, livello 1) e va nella cronaca del diario; grotte, rovine, luoghi
+// del fantastico e accampamenti anche nella striscia «dal mondo». Una voce su sette è falsa: lì non c'è niente.
+// La stessa persona non ripete una voce; si preferiscono i luoghi di cui nessuno ha ancora parlato.
+const VOCI_STRADA = { raggio: 7000, minimo: 400, falsa: 0.15, importanti: ['grotta', 'rovina', 'fantastico', 'accampamento', 'abbandonato'],
+  // Peso della distanza per tipo: i luoghi curiosi si raccontano da più lontano (capanne e villaggi sono dappertutto)
+  peso: { grotta: 0.4, fantastico: 0.4, rovina: 0.5, abbandonato: 0.5, accampamento: 0.6, eremo: 0.6, monastero: 0.7, ospizio: 0.8,
+    mulino: 1.5, villaggio: 3, capanna: 4 } };
+const _tipiRaccontati = [];              // gli ultimi tipi raccontati: meglio non ripeterli subito
+const _vociPersona = new Map();          // id della persona → { volte, dette: Set }
+const _vociMondo = new Set();            // luoghi già raccontati da qualcuno
+const aCaso = (a) => a[Math.floor(Math.random() * a.length)];
+const META_ROCCA = { minore: 'alla rocca', casata: 'al castello', maggiore: 'alla sede della casata', citta: 'in città' };
+function parlaPerStrada(p) {
+  if (!carta || !knight || scenaAttuale?.tipo !== 'mondo') return p.riga;
+  const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z;
+  const dirDa = (tx, tz) => DIREZIONI[Math.round(((Math.atan2(tx - x, -(tz - z)) / (Math.PI * 2)) * 8 + 8)) % 8];
+  const riempi = (t, v) => t.replace(/\{(\w+)\}/g, (_, k) => {
+    const s = v[k.toLowerCase()] ?? '';
+    return k[0] === k[0].toUpperCase() ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+  });
+  const stato = _vociPersona.get(p.id) ?? { volte: 0, dette: new Set() };
+  _vociPersona.set(p.id, stato);
+  const parti = [];
+  // 1. Colore (solo la prima volta)
+  const C = BATTUTE.colore[p.chi];
+  if (!stato.volte && C) parti.push(aCaso([...C.tutte, ...(C[Calendar.stagione] ?? [])]));
+  // 2. La meta: il luogo più vicino al capo della strada verso cui va
+  if (!stato.volte) {
+    const V = p.viaggio, mete = [...(carta.luoghi ?? []).map((l) => ({ l, nome: l.partenza && inStoria() ? 'al borgo della Veglia' : META_ROCCA[l.classe] ?? 'alla rocca' })),
+      ...(carta.siti ?? []).filter((s) => s.tipo === 'villaggio').map((s) => ({ l: s, nome: s.dimensione === 'villaggio' ? 'al villaggio' : 'alla frazione' }))];
+    let meta = null, dm = 2500;
+    for (const m of mete) { const d = Math.hypot(m.l.x - V.x, m.l.z - V.z); if (d < dm) { dm = d; meta = m; } }
+    const valori = { meta: meta?.nome ?? '', dove: dirDa(meta?.l.x ?? V.x, meta?.l.z ?? V.z), quanto: cammino(V.metri) };
+    if (p.chi === 'bambino') parti.push(riempi(aCaso(BATTUTE.bambinoMeta), valori));
+    else parti.push(riempi(aCaso(meta ? BATTUTE.meta : BATTUTE.metaIncerta), valori));
+  }
+  stato.volte++;
+  // 3. Una voce: prima quelle degli incarichi, se la sessione degli incarichi ne dà (Incarichi.voceDiStrada, facoltativa)
+  let voce = null;
+  if (typeof Incarichi !== 'undefined' && typeof Incarichi.voceDiStrada === 'function' && Math.random() < 0.5) {
+    const v = Incarichi.voceDiStrada({ x, z, chi: p.chi });
+    if (v?.testo && !stato.dette.has('incarico:' + v.testo)) { stato.dette.add('incarico:' + v.testo); voce = { testo: v.testo, tipo: 'incarico' }; }
+  }
+  if (!voce && p.chi !== 'bambino') {
+    const ignoto = (l) => !(typeof Conoscenza !== 'undefined' && Conoscenza.attiva) || Conoscenza.livello(l.x, l.z) < 1;
+    let scelto = null, migliore = Infinity;
+    for (const s of carta.siti ?? []) {
+      if (!BATTUTE.voci[s.tipo] || stato.dette.has(s)) continue;
+      const d = Math.hypot(s.x - x, s.z - z);
+      if (d < VOCI_STRADA.minimo || d > VOCI_STRADA.raggio || !ignoto(s)) continue;
+      const peso = d * (VOCI_STRADA.peso[s.tipo] ?? 1) + (_vociMondo.has(s) ? 5000 : 0)
+        + (_tipiRaccontati.includes(s.tipo) ? 3000 : 0);
+      if (peso < migliore) { migliore = peso; scelto = s; }
+    }
+    if (Math.random() < VOCI_STRADA.falsa) {      // voce falsa: un posto dove non c'è niente
+      const a = Math.random() * Math.PI * 2, d = 2000 + Math.random() * 3000;
+      scelto = { tipo: aCaso(['rovina', 'grotta', 'fantastico', 'accampamento']), x: x + Math.sin(a) * d, z: z - Math.cos(a) * d, falsa: true };
+    }
+    if (scelto) {
+      stato.dette.add(scelto); _vociMondo.add(scelto);
+      _tipiRaccontati.push(scelto.tipo); if (_tipiRaccontati.length > 3) _tipiRaccontati.shift();
+      voce = { tipo: scelto.tipo, luogo: scelto,
+        testo: '«' + riempi(aCaso(BATTUTE.voci[scelto.tipo]), { dove: dirDa(scelto.x, scelto.z), quanto: cammino(Math.hypot(scelto.x - x, scelto.z - z)) }) + '»' };
+    }
+  }
+  if (voce) {
+    parti.push(voce.testo);
+    if (voce.luogo && typeof Conoscenza !== 'undefined' && Conoscenza.attiva) Conoscenza.rivela(voce.luogo.x, voce.luogo.z, 250, 1);
+    annotaCronaca(`Per strada, ${p.nome.charAt(0).toLowerCase() + p.nome.slice(1)}: ${voce.testo}`);
+    if (VOCI_STRADA.importanti.includes(voce.tipo)) {
+      annotaNotizia({ tipo: 'voce', tag: 'strada.' + voce.tipo, chi: p.nome, fonte: 'per strada', testo: voce.testo });
+    }
+  } else if (stato.volte > 1) parti.push(aCaso(BATTUTE.finito));
+  return parti.join(' ');
 }
 
 /** Una notizia diventa un foglio nello scrittoio (J) e compare, col sigillo, nella striscia «dal mondo» degli avvisi. */
@@ -2338,6 +2418,8 @@ async function init() {
     get carta() { return carta; }, get scena() { return scenaAttuale; }, get orizzonte() { return orizzonte; },
     get rocche() { return rocche; }, get villaggi() { return villaggi; }, get campagna() { return campagna; }, get abitanti() { return abitanti; },
     get carri() { return carri; },
+    /** Battute per strada (prove dalla console): la risposta di una persona data da carri.personaVicina. */
+    parlaPerStrada: (p) => parlaPerStrada(p),
     get vegetazione() { return vegetazione; }, get cavallo() { return cavallo; }, get ponti() { return ponti; },
     get legnaBlocco() { return legnaBlocco; }, get fuocoCampo() { return fuocoCampo; },
     caricaScena, posizionaCavaliere, minimappa,
