@@ -3124,6 +3124,12 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
   morso lungo i lati del collo fino alle mani del cavaliere in sella (`knight.mani()`, dopo la sua posa) o all'arcione
   quando nessuno le tiene; una mesh in più rifatta a ogni fotogramma (120 triangoli, stesso materiale del corpo).
   Totale: 5.776 triangoli, 16 chiamate, 13 oggetti (le redini non sono uno snodo: il tetto di 12 snodi resta).
+  **Sguardo in sella** (chiesto dall'utente il 29/11): da fermo e al passo il giro (mouse o A/D) va prima alla testa del
+  cavaliere, e con lei alla camera, fino a 0,6 rad (~34°: 70 % testa, 30 % busto), mentre il cavallo tiene la rotta;
+  solo l'eccesso fa girare il cavallo (con i tasti, a testa girata del tutto). Girando dall'altra parte la testa torna
+  prima avanti. Camminando senza girare per 1,5 s la testa torna avanti da sola (0,35 rad/s); al trotto e al galoppo
+  torna subito (1,5 rad/s) e il giro va tutto al cavallo. `cavallo.stato.sguardo` → `sella().sguardo` →
+  `knight.stato.sguardo` (0 a piedi) → la camera mira a `direzione − sguardo`. Valori in `CAVALLO_CFG.sella.sguardo`.
 
 ### Accordi con le altre sessioni (novembre 2026)
 
