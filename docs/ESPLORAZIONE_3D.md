@@ -3836,6 +3836,14 @@ Con più veicoli in vista le chiamate restano quelle (al più 7, 10 con il carro
 blocchi di 2 km attraversati da una maestra **1,5 veicoli** in media sulla maestra (22 % dei blocchi senza nessuno);
 sulle carrarecce 0,3 per blocco.
 
+**Per gli incarichi di scorta** (29/11/2026, chiesto dall'utente per la sessione Incarichi), in `carri` (`main.js`), coordinate
+locali del blocco: `carri.vicini(x, z, raggio)` → veicoli vivi dal più vicino, `{ id, tipo, x, z, distanza, velocita,
+fermo, trattenuto, verso: { x, z, meta, metri } }` (`meta` 'rocca' | 'villaggio' | null = incrocio, dove può cambiare
+strada); `carri.trattieni(id, sì)` tiene in vita un veicolo (non muore per la distanza né al riposo, continua anche
+lontano; false se non c'è più); `carri.esito(id)` → 'in viaggio' | 'arrivato' | 'sparito' (null se mai trattenuto).
+L'arrivo a una rocca o a un villaggio lo toglie comunque: è la fine della scorta. Provato in Node: un carro trattenuto
+resta vivo con il cavaliere a 7 km e dopo un riposo, e arriva dopo 2 ore di Scena.
+
 ### Viandanti a piedi (29/11/2026) — fatto, da provare
 
 > Dalla sessione cardine, deciso dall'utente: «vedere qualcosa di umano quasi sempre lungo le strade». Codice in
