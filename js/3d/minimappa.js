@@ -392,6 +392,7 @@ export function creaMinimappa(contenitore, opzioni) {
       g.lineWidth = 1.3 * dpr;
       for (const st of c.siti) {
         const [x, y] = P(st.x, st.z);
+        if (st.tipo === 'capanna' && det !== 'vicino') continue;        // capanne: solo da vicino (segno discreto)
         if (!fuori(x, y, 10) && noto(st.x, st.z)) segnoSito(g, st, x, y, m);
       }
     }

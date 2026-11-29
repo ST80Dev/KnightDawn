@@ -3849,6 +3849,55 @@ pianura settentrionale e in collina un terzo delle strade, cioè per lo più a t
 aperti), dove basta camminare un poco. Le zone fredde sono dunque le uniche senza rimedio sul posto: lì servono la
 **fascina** (portata da valle) o un **riparo**. Rimedi da scegliere con l'utente prima della PR (c).
 
+## Capanne dei pastori e case lungo le strade (28/11/2026) — fatto, misurato, da provare
+
+> Decisione dell'utente (dalla sessione cardine): capanne dei pastori a densità **media**, circa una ogni 2–3 km²
+> (~1.500–2.000 per mondo), più fitte nei pascoli, in collina e in montagna, rade in pianura coltivata e nel bosco fitto;
+> con la porta e «E: entra» che apre l'evento della capanna (lo scrive la sessione «Viaggio di notte»). In più: **alzare
+> le case isolate** di campagna, così il mondo fra i luoghi è meno vuoto.
+
+**Capanne** (`js/mondo/siti.js`, `SITI.capanne`, `aggiungiCapanne` in fondo a `completaSiti`). Un tipo di sito nuovo,
+`capanna`, scelto per ultimo: non toglie posto agli altri siti, non è un nodo delle strade, non chiama un barcaiolo e
+non conta nei vuoti della verifica (le capanne li nasconderebbero tutti). Ogni cella di terra (1 km) è candidata con la
+probabilità del suo bioma (collina e montagna 0,9, pianura 0,6 e ×0,3 entro 2–6 km da una rocca, dove è coltivata,
+roccia 0,35, sabbia 0,2, foresta 0,12; niente palude, neve, ghiaccio, pareti, sopra i 2.300 m); le celle si provano in
+un ordine dal caso, con 1,05 km fra due capanne e 400 m dagli altri siti. Il punto è il più piano della cella
+all'asciutto, spostato a caso di ±90 m (la griglia di ricerca è di 200 m e si vedeva il reticolo). Lineare nelle
+celle: la ricerca del massimo di `scegliTipo` con ~2.000 siti costerebbe decine di milioni di confronti.
+`VERSIONE_GENERATORE` `+capanne-1`.
+
+**3D** (`createCapanneAPezzi` in `js/3d/villaggio3d.js`, `EDIFICI.capanna` in `js/3d/edifici3d.js`): un vano di
+4,6 × 3,8 m alto 0,8 piani, porta bassa, niente finestre, comignolo né torcia (nessuna luce), tetto di paglia e frasche
+(il clima freddo lo fa di scandole o lastre, il caldo a terrazza o coppi); pareti di pietra a secco, di tavole nella
+campagna temperata sotto i 700 m (60 %). Un recinto vuoto per le pecore (6–8 m) accanto al 45 %. Tutte le capanne del
+blocco in un kit solo per clima: **6 chiamate** per 1–4 capanne (604 triangoli l'una), contro le 11 di un ovile. La
+porta è un edificio nominato (`tipo: 'capanna'`, `sito`), nell'elenco dei villaggi del blocco: `cercaPortaVicina` la
+trova come le altre; finché l'evento non c'è, la Carta del cronista ha il nome e una riga. Sulla Carta un tetto a
+capanna a solo tratto, da zoom 3 (`SEGNI.capanne`) e solo dove il cavaliere è passato; sulla minimappa solo da vicino.
+
+**Case lungo le strade** (`CASE_CAMPAGNA.lungoStrade`, `caseLungoStrade` in `js/mondo/vegetazione.js`). Prima le case
+isolate stavano solo nella campagna delle rocche: 148–271 per mondo, nessuna attorno ai villaggi né fra un luogo e
+l'altro. Ora, sulle strade fini, un punto ogni 200 m ha una casa con probabilità 7 % (maestra), 6 % (carrareccia), 2,5 %
+(mulattiera), ×3 entro 1,8 km da un villaggio o da una rocca; fuori dalla campagna dei luoghi, a 13 m oltre il bordo
+della carreggiata con la facciata verso di lei (la strada è il suo accesso), 450 m dalle altre case della strada, a
+volte (35 %) con una seconda casa accanto. Niente sopra i 1.500 m, in sabbia, neve, roccia, palude. Fuori dalla
+campagna l'aia di terra battuta e l'orto si disegnano lo stesso (`aCampi` con le sole case). Le case non vanno nella
+cache (si calcolano nella pagina, una volta per Carta), quindi non cambiano la versione.
+
+**Misure** (30 semi, Node; distanze da un punto delle strade fini ogni ~500 m):
+
+| | prima | dopo |
+|---|---|---|
+| capanne per mondo | — | 1.479–2.198 (media 1.824; collina una ogni ~2,7 km², pianura ~4,5, bosco ~12) |
+| case isolate per mondo | 148–271 (media 213) | 671–937 (media 809), di cui 494–697 lungo le strade |
+| case per km² di terra | 0,021 | 0,082 (×3,9) |
+| dalla strada alla casa più vicina | 4,9 km | 1,7 km |
+| dalla strada alla capanna più vicina | — | 1,1 km |
+| dalla strada al primo edificio (case, villaggi, ovili, mulini, capanne, eremi, rocche) | 1,5 km | 0,6 km |
+| punti di strada a più di 1 km / 2 km da ogni edificio | 60 % / 25 % | 14 % / 2 % |
+| generazione della Carta (Node) | 15,5–20,2 s (media 17,8) | 16,1–21,0 s (media 18,1; i siti +0,34 s) |
+| case di campagna, una volta per Carta nella pagina | 20–44 ms | 81–146 ms |
+
 ## Fuori dal prototipo (non farlo ora)
 
 Multiplayer, server/VPS, NPC con IA, mobile/touch, modelli esterni, combattimento in 3D, ombre di

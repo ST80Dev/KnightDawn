@@ -97,15 +97,15 @@ const COLORE_PONTE = 'rgba(52, 34, 20, 0.96)';
 const COLORE_GUADO = 'rgba(32, 72, 124, 0.95)';
 // Luoghi maggiori che non sono rocche (M8): stesso segno della rocca, altro colore e altra lettera.
 // Misure dei segni in pixel CSS (× dpr): più grandi di prima per leggerli sopra il rilievo (richiesta dell'utente).
-export const SEGNI = { valico: 6.5, ponte: 5.5, sito: [3.4, 4.4], panorama: 4.2, forcella: 4, approdo: 4.6 };
+export const SEGNI = { valico: 6.5, ponte: 5.5, sito: [3.4, 4.4], panorama: 4.2, forcella: 4, approdo: 4.6, capanne: 3 };
 export const TIPI_LUOGO = { rocca: [COLORE_ROCCA, 'R'], monastero: ['#4b2f7a', 'M'], citta: ['#1d4f86', 'C'] };
 // Siti di villaggi e luoghi speciali (M8, js/mondo/siti.js): colore del segno.
 export const COLORI_SITI = { villaggio: '#5a3416', ovile: '#6f8f3a', rovina: '#6b6359', abbandonato: '#3c3833', grotta: '#1d1a17',
   eremo: '#4b2f7a', fantastico: '#1f7a6a', accampamento: '#b0451c', sentinella: '#d9822b', ospizio: '#d9822b',
-  mulino: '#2f6ea8' };
+  mulino: '#2f6ea8', capanna: '#7a5a3a' };
 // Ordine del menu «Vai a» (M8): luoghi maggiori, poi i siti.
 const VAI_A = ['rocca', 'monastero', 'citta', 'villaggio', 'mulino', 'rovina', 'abbandonato', 'grotta', 'eremo',
-  'fantastico', 'accampamento', 'sentinella', 'ospizio', 'ovile'];
+  'fantastico', 'accampamento', 'sentinella', 'ospizio', 'ovile', 'capanna'];
 
 // Segni della Carta in pixel dello schermo. Un alone chiaro dietro al tratto li stacca dal rilievo (segnalato
 // dall'utente: ponti e valichi si perdevano nel disegno di altimetria e terreno).
@@ -187,6 +187,9 @@ export function segnoSito(ctx, s, px, py, m) {
       break;
     }
     case 'ovile': ctx.arc(px, py, m * 0.8, 0, Math.PI * 2); ctx.stroke(); break;
+    case 'capanna':                                    // tetto a capanna, piccolo e solo a tratto (segno discreto)
+      ctx.moveTo(px - m * 0.7, py + m * 0.45); ctx.lineTo(px, py - m * 0.55); ctx.lineTo(px + m * 0.7, py + m * 0.45);
+      ctx.stroke(); break;
     case 'rovina':                                     // muro spezzato
       ctx.moveTo(px - m, py + m); ctx.lineTo(px - m, py - m); ctx.lineTo(px - m * 0.2, py - m * 0.4);
       ctx.moveTo(px + m * 0.3, py - m * 0.7); ctx.lineTo(px + m, py - m * 0.2); ctx.lineTo(px + m, py + m); ctx.lineTo(px - m, py + m);
@@ -1066,6 +1069,8 @@ export function createCartaVista(contenitore, opzioni = {}) {
       const C = carta.cella, m = (vista.z >= 3 ? SEGNI.sito[1] : SEGNI.sito[0]) * dpr;
       ctx.lineWidth = 1.6 * dpr;
       for (const st of carta.siti) {
+        // Capanne dei pastori (~2.000 per mondo): solo da vicino (zoom ≥ SEGNI.capanne), altrimenti coprono la Carta.
+        if (st.tipo === 'capanna' && vista.z < SEGNI.capanne) continue;
         if (!noto(st.x / C, st.z / C)) continue;
         const [px, py] = P(st.x / C, st.z / C);
         if (px < -14 || py < -14 || px > larghezza + 14 || py > altezza + 14) continue;

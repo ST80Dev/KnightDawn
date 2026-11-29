@@ -20,7 +20,7 @@ import { createCastle } from './castle3d.js';
 import { createRoccaAPezzi } from './rocca3d.js';
 import { creaCaseCampagna, quotaFinestre, creaFuocoCampo, FUOCO_CAMPO } from './edifici3d.js';
 import { createBorgoAPezzi } from './borgo3d.js';
-import { createVillaggioAPezzi, createMonasteroAPezzi, createEremoAPezzi, createMulinoAPezzi, pianoDelSito } from './villaggio3d.js';
+import { createVillaggioAPezzi, createMonasteroAPezzi, createEremoAPezzi, createMulinoAPezzi, createCapanneAPezzi, pianoDelSito } from './villaggio3d.js';
 import { createRovinaAPezzi, createMisteroAPezzi } from './rovine3d.js';
 import { approdiDelBlocco, creaApprodo } from './approdi3d.js';
 import { raggioSito, climaDelLuogo } from '../mondo/siti.js';
@@ -569,6 +569,7 @@ const RIGHE_CRONISTA = {
   dormitorio: 'File di giacigli sotto le travi; di giorno non c\'è nessuno.',
   biblioteca: 'Banchi da copista, inchiostro e pergamene legate con cura.',
   refettorio: 'Tavole lunghe e un leggio: si mangia mentre uno legge.',
+  capanna: 'Un vano basso e fumoso: un giaciglio di paglia, un paiolo annerito, odore di pecora e di cenere.',
 };
 let cronista = null;                       // la Carta del cronista aperta (elemento), o null
 let personaVicina = null;                  // abitante a portata di «E: parla» (abitanti3d.js)
@@ -1296,7 +1297,7 @@ const incontriAttivi = () => inStoria() || PROVA_COMBATTIMENTO.incontri;
 function vicinoAiLuoghi(x, z) {
   const r = Combat.INCONTRI.borgo;
   for (const l of carta.luoghi ?? []) if (Math.hypot(l.x - x, l.z - z) < r) return true;
-  for (const l of carta.siti ?? []) if (Math.hypot(l.x - x, l.z - z) < r * 0.6) return true;
+  for (const l of carta.siti ?? []) if (l.tipo !== 'capanna' && Math.hypot(l.x - x, l.z - z) < r * 0.6) return true;   // alla capanna i lupi vengono
   return false;
 }
 function pescaQui() {
@@ -1492,7 +1493,12 @@ function* costruisciVillaggi(cx, cz, ter) {
   const suoloMondo = {
     getHeight: (x, z) => (Math.abs(x) <= half && Math.abs(z) <= half ? ter.getHeight(x, z) : quotaFinale(carta, x + cx, z + cz)),
   };
+  const capanne = [];                       // capanne dei pastori del blocco: un oggetto solo (createCapanneAPezzi)
   for (const s of carta?.siti ?? []) {
+    if (s.tipo === 'capanna') {
+      if (Math.abs(s.x - cx) <= half + raggioSito(s) + 50 && Math.abs(s.z - cz) <= half + raggioSito(s) + 50) capanne.push(s);
+      continue;
+    }
     const eremo = s.tipo === 'eremo', rovina = s.tipo === 'rovina' || s.tipo === 'abbandonato';
     const mistero = s.tipo === 'grotta' || s.tipo === 'fantastico', mulino = s.tipo === 'mulino';
     if (s.tipo !== 'villaggio' && s.tipo !== 'ovile' && !eremo && !rovina && !mistero && !mulino) continue;
@@ -1504,6 +1510,7 @@ function* costruisciVillaggi(cx, cz, ter) {
     else out.push(eremo ? yield* createEremoAPezzi(suoloMondo, s, x, z, carta)
       : yield* createVillaggioAPezzi(suoloMondo, s, x, z, carta, cx, cz));
   }
+  if (capanne.length) out.push(yield* createCapanneAPezzi(suoloMondo, capanne, cx, cz, carta));
   // M8, passo 3: i monasteri sono rocche che hanno cambiato tipo, quindi hanno già il terrapieno e il poligono del
   // piano; `costruisciRocche` li salta e li costruiamo qui, con la stessa regola di inclusione delle rocche.
   for (const l of carta?.luoghi ?? []) {
@@ -1577,6 +1584,7 @@ function* preparaMondo(desc) {
     piani: [...(carta.luoghi || []).flatMap((l) => l.piani || []),
       ...(carta.siti || []).filter((s) => s.tipo === 'villaggio' || s.tipo === 'ovile' || s.tipo === 'eremo').map((s) => pianoDelSito(s)),
       ...(carta.siti || []).filter((s) => s.tipo === 'mulino').map((s) => pianoDelSito(s, 0.5)),
+      ...(carta.siti || []).filter((s) => s.tipo === 'capanna').map((s) => pianoDelSito(s, 0.9)),
       // Rovine e abbandonati: cerchio più stretto, gli alberi stanno fuori dai muri ma il bosco se li riprende.
       ...(carta.siti || []).filter((s) => s.tipo === 'rovina' || s.tipo === 'abbandonato').map((s) => pianoDelSito(s, 0.45)),
       // Grotte e luoghi del fantastico: cerchio ancora più stretto, stanno dentro il paesaggio che li circonda.
@@ -2904,6 +2912,10 @@ function aggiornaPannello(now) {
           + ` ${r.misure.edifici} edifici, ${r.misure.oggetti} oggetti, ${fmt(r.misure.triangoli)} triangoli`;
       }
       for (const r of villaggi) {
+        if (r.tipo === 'capanne') {
+          testo += `\ncapanne dei pastori: ${r.misure.case}, ${r.misure.chiamate} chiamate, ${fmt(r.misure.triangoli)} triangoli`;
+          continue;
+        }
         const o = r.sito ?? r.luogo;
         const d = Math.hypot(o.x - (scenaAttuale.cx + k.x), o.z - (scenaAttuale.cz + k.z));
         const nome = r.tipo === 'villaggio' ? (r.sito.dimensione === 'villaggio' ? 'villaggio' : 'frazione') : r.tipo;
