@@ -72,7 +72,20 @@ Esempio: spostare il centro sul punto copiato da Google Maps (tasto destro sul l
 python make_heightmap.py --copernicus --lat 43.8990 --lon 12.7550
 ```
 
-## 4. Verificare nel gioco
+## 4. Regione della modalità reale
+
+`make_regione.py` prepara il rilievo di una regione intera (oggi Nord Marche e Romagna, 82×82 km) da Copernicus
+GLO-30, con la maschera delle acque: Carta a 1 km e griglia fine a 62,5 m in `assets/terrain/nordmarche/`
+(formati in testa allo script e in `regione.json`). Serve anche `scipy`:
+
+```
+pip install numpy rasterio scipy
+python make_regione.py
+```
+
+Si vede nella vista della Carta con `?carta&mondo=reale` nell'indirizzo.
+
+## 5. Verificare nel gioco
 
 1. Avviare il server locale dalla radice del progetto: `python -m http.server`
 2. Aprire `http://localhost:8000` e premere `F3`: la seconda riga mostra la fonte e le quote
