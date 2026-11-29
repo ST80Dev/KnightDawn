@@ -172,6 +172,29 @@ export function segnoRocca(ctx, px, py, m, tipo = 'rocca') {
   ctx.fill(); ctx.stroke();
 }
 
+/**
+ * Pianta vera di un luogo maggiore (rocca, borgo, rampa: i piani del generatore), velata nel colore del luogo, con il
+ * contorno. `P(x, z)` porta i metri del mondo in pixel. Da vicino il solo segno copriva una frazione del borgo: si
+ * cliccava «accanto» alla rocca e si finiva dentro il borgo, e le strade finivano lontano dal segno (segnalato
+ * dall'utente). Il contorno del borgo è dove arrivano le strade, alla porta.
+ */
+export function piantaLuogo(ctx, l, P, larghezza) {
+  const col = TIPI_LUOGO[l.tipo ?? 'rocca']?.[0] ?? COLORE_ROCCA;
+  ctx.save();
+  ctx.beginPath();
+  for (const p of l.piani ?? []) {
+    if (!p.poligono?.length) continue;
+    p.poligono.forEach(([x, z], i) => { const [a, b] = P(x, z); if (i) ctx.lineTo(a, b); else ctx.moveTo(a, b); });
+    ctx.closePath();
+  }
+  ctx.globalAlpha = 0.32; ctx.fillStyle = col; ctx.fill();
+  ctx.globalAlpha = 0.85; ctx.strokeStyle = col; ctx.lineWidth = larghezza; ctx.lineJoin = 'round'; ctx.stroke();
+  ctx.restore();
+}
+
+/** Misura del segno di un luogo maggiore: quella della classe, che cresce un po' con lo zoom (fino a ×1,8). */
+export function misuraLuogo(l, z) { return CLASSI_ROCCA[l.classe][1] * Math.min(1.8, Math.max(1, 1 + 0.2 * Math.log2(z))); }
+
 /** Triangolo: gruppo montuoso (pieno scuro col bordo chiaro) o punto panoramico. */
 export function segnoTriangolo(ctx, px, py, m, colore, bordo = null) {
   ctx.fillStyle = colore;
@@ -956,7 +979,9 @@ export function createCartaVista(contenitore, opzioni = {}) {
     // Traghetti: rotte sull'acqua fra due approdi (richiesta dell'utente, novembre 2026). Tratteggio chiaro, per
     // distinguerle subito da una strada: sono un passaggio, non un percorso che si cammina.
     if ((carta.traghetti ?? []).length) {
-      const w = Math.max(1.6 * dpr / s, 0.12);
+      // Larga 1,6 pixel a ogni zoom, come il segno sottile di una strada (prima almeno 120 m: da vicino una fascia
+      // enorme accanto all'ancora minuscola, segnalato dall'utente).
+      const w = 1.6 * dpr / s;
       const rotta = (t) => {
         ctx.beginPath();
         ctx.moveTo(...rivaCarta(t.a, carta.cella));
@@ -1088,7 +1113,9 @@ export function createCartaVista(contenitore, opzioni = {}) {
       ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       for (const l of carta.luoghi) {
         if (!noto(l.x / C, l.z / C)) continue;
-        const [px, py] = P(l.x / C, l.z / C), m = CLASSI_ROCCA[l.classe][1] * dpr;
+        const [px, py] = P(l.x / C, l.z / C), m = misuraLuogo(l, vista.z) * dpr;
+        // Da vicino, quando il borgo vero è più grande del segno, anche la sua pianta.
+        if ((l.raggioPiani ?? 0) / C * s > 1.5 * m) piantaLuogo(ctx, l, (x, z) => P(x / C, z / C), 1.5 * dpr);
         const lettera = TIPI_LUOGO[l.tipo ?? 'rocca'][1];
         segnoRocca(ctx, px, py, m, l.tipo ?? 'rocca');     // torre con due merli (misura della classe)
         ctx.strokeStyle = '#f4ead0'; ctx.lineWidth = 1.2 * dpr;
@@ -1437,6 +1464,14 @@ export function createCartaVista(contenitore, opzioni = {}) {
     if (x < 0 || y < 0 || x >= carta.cols || y >= carta.rows) return;
     // Acqua o terra dal rilievo fine (griglia G1), lo stesso disegnato e delle Scene: prima la cella di 1 km diceva «mare»
     // anche dove la Carta zoomata mostrava terra (segnalato dall'utente).
+    // Clic sul segno di un luogo maggiore: «Vai a» quel luogo (fuori dalla porta), come dal menu.
+    if (opzioni.onRocca) {
+      const C = carta.cella, s = scala();
+      for (const l of carta.luoghi ?? []) {
+        const m = misuraLuogo(l, vista.z) * dpr, dx = (l.x / C - x) * s, dy = (l.z / C - y) * s;
+        if (Math.abs(dx) <= m * 1.2 && Math.abs(dy) <= m * 1.2) { opzioni.onRocca(carta, l); return; }
+      }
+    }
     if (acquaNelPunto(carta, x, y)) { elCursore.textContent = 'È acqua: scegli un punto di terra.'; return; }
     opzioni.onScegli(carta, x, y);
   };
