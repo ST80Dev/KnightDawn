@@ -2856,6 +2856,20 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
     `terrain.js` dà il colore della terra battuta da temperatura e umidità di `coperturaMondo` (interpolate: nessuno
     stacco tra celle), passato al nastro da `creaAcqueScena`. Misurato sul seme 570549: caldo secco `#c7b287`,
     temperato asciutto `#bca478`, temperato umido `#8a7250`, freddo `#a69575` (fango chiaro, come neve sciolta su terra).
+  - *Strade leggibili sul prato* (richiesta dell'utente, 29/11/2026: «vorrei notarle da lontano», per tagliare per
+    una scorciatoia o esplorare dove la Carta è ancora in nebbia; la steppa secca le nascondeva). `STRADA_CLIMA.leggibile`:
+    `coloreStrada` confronta la terra battuta col colore del prato sotto di lei (`coloreMondo`, la stagione del blocco);
+    se la differenza è sotto ΔE 20 (Lab) la strada si scurisce, o si schiarisce se è già più chiara, a passi, finché
+    arriva a 20, al più ×0,5 o ×1,4. Un calcolo per sezione (ogni ~4 m). Il colore di base resta senza stagioni; cambia
+    solo lo stacco, perché il prato cambia. Misurato (semi 259699 e 570549, ΔE mediano strada–prato): sabbia 12,6 → 22,8,
+    pianura settentrionale 8,9 → 16,6 (punti sotto 10: 67 % → 36 %; il resto non è ancora spiegato: la
+    misura stima la media della carreggiata col bordo d'erba, non il pixel disegnato), roccia 14,1 → 17,1; bosco, pianura, collina invariati (22–30). Nella sabbia la strada era già più scura del
+    prato (67 % della luminanza): schiarirla, come pensato all'inizio, l'avrebbe nascosta di più. Costo: ~2,5 µs in più
+    per vertice di strada (~25 ms per blocco con qualche chilometro di strade).
+    In più, proposto dall'utente: un **bordino polveroso scuro e irregolare** poco dentro il bordo della carreggiata
+    (`STRADA.bordino`: in media 16 % della semilarghezza, più largo e più scuro a tratti, fino a −38 %), nello shader
+    della strada: segna il contorno su qualunque prato. Il colore «più chiaro ovunque», l'altra metà della proposta,
+    non è stato fatto: nella steppa la strada era già più scura del prato (vedi sopra).
 - **Vegetazione**: `distanzaStrada(carta, x, z)` è pronta; l'esclusione degli alberi dalla carreggiata è della
   sessione della vegetazione (passo 3 di questo piano).
 
@@ -3892,6 +3906,14 @@ Con più veicoli in vista le chiamate restano quelle (al più 7, 10 con il carro
 blocchi di 2 km attraversati da una maestra **1,5 veicoli** in media sulla maestra (22 % dei blocchi senza nessuno);
 sulle carrarecce 0,3 per blocco.
 
+**Per gli incarichi di scorta** (29/11/2026, chiesto dall'utente per la sessione Incarichi), in `carri` (`main.js`), coordinate
+locali del blocco: `carri.vicini(x, z, raggio)` → veicoli vivi dal più vicino, `{ id, tipo, x, z, distanza, velocita,
+fermo, trattenuto, verso: { x, z, meta, metri } }` (`meta` 'rocca' | 'villaggio' | null = incrocio, dove può cambiare
+strada); `carri.trattieni(id, sì)` tiene in vita un veicolo (non muore per la distanza né al riposo, continua anche
+lontano; false se non c'è più); `carri.esito(id)` → 'in viaggio' | 'arrivato' | 'sparito' (null se mai trattenuto).
+L'arrivo a una rocca o a un villaggio lo toglie comunque: è la fine della scorta. Provato in Node: un carro trattenuto
+resta vivo con il cavaliere a 7 km e dopo un riposo, e arriva dopo 2 ore di Scena.
+
 ### Viandanti a piedi (29/11/2026) — fatto, da provare
 
 > Dalla sessione cardine, deciso dall'utente: «vedere qualcosa di umano quasi sempre lungo le strade». Codice in
@@ -4113,6 +4135,14 @@ capanne le limita già. `VERSIONE_GENERATORE` `+capanne-sentieri-1`.
 | case isolate, una volta per Carta nella pagina | 97–191 ms | 317–584 ms |
 | blocco più pieno (seme 259699) | — | 31 case, 14 chiamate, 25.000 triangoli |
 | blocchi con case: mediana / 90° percentile | — | 5 / 12 case |
+
+**Correzione (29/11/2026, segnalata dall'utente: «nelle case manca la porta d'ingresso»; «2 km fuori dal borgo poche
+case»).** (1) Porte, finestre e comignoli delle case di campagna stavano in una zona di dettaglio sola, il cui LOD era nel
+baricentro di tutte le case del blocco: oltre 160 m da lì si spegnevano anche quelli della casa accanto al cavaliere.
+Ora sono sempre accesi (`creaKit({ lontano: Infinity })`): stesse 14 chiamate, nessun triangolo in più nel conto del
+blocco. (2) Le case lungo le strade erano escluse da tutta la campagna dei luoghi (fino a 2 km dal borgo); ora solo
+dagli orti (`lungoStrade.orti`): seme 259699, case fra 0,3 e 2,5 km da una rocca 17,8 → 22,4 per rocca, in tutto
+4.600 → 4.746.
 
 La stima di partenza (~1.200 case) non bastava: con 1.650 km di maestre e carrarecce, una casa in vista ogni 500 m ne
 chiede da sola ~3.300 gruppetti; ci si arriva con ~4.600 case. Il calcolo nella pagina (~0,4 s una volta, al primo

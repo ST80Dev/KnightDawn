@@ -174,6 +174,8 @@ const STRADA = {
   erbaPestata: '#80804e', mangiaBordo: 0.22, periodo: 8192,
   // Testate tonde agli estremi veri dei tratti (incroci, innesti): spicchi del mezzo cerchio.
   testata: { spicchi: 6 },
+  // Bordino polveroso: larghezza media (× semilarghezza) e quanto scurisce al massimo.
+  bordino: { largo: 0.16, scuro: 0.38 },
 };
 
 /**
@@ -188,6 +190,7 @@ function materialeStrada(centro = { x: 0, z: 0 }) {
     uOrigineStrada: { value: new THREE.Vector2(((centro.x % P) + P) % P, ((centro.z % P) + P) % P) },
     uErbaPestata: { value: new THREE.Color(STRADA.erbaPestata) },
     uMangiaBordo: { value: STRADA.mangiaBordo },
+    uBordino: { value: new THREE.Vector2(STRADA.bordino.largo, STRADA.bordino.scuro) },
   };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniformi);
@@ -207,6 +210,7 @@ varying vec2 vPosStrada;`)
       .replace('#include <common>', `#include <common>
 uniform vec3 uErbaPestata;
 uniform float uMangiaBordo;
+uniform vec2 uBordino;
 varying float vTrasversale;
 varying float vPaese;
 varying vec2 vPosStrada;
@@ -233,6 +237,11 @@ float rumoreStrada(vec2 p) {
     if (vPaese > 0.0 && vPaese * 1.2 > rumoreStrada(p / 0.7) * 0.6 + rumoreStrada(p / 1.9) * 0.4 + 0.1) discard;
     // Verso il bordo la terra battuta lascia il posto all'erba calpestata.
     diffuseColor.rgb = mix(diffuseColor.rgb, uErbaPestata * (0.8 + 0.4 * r), smoothstep(bordo - 0.3, bordo, t) * 0.75);
+    // Bordino polveroso scuro e irregolare (richiesta dell'utente: la strada si legge anche sul prato dello stesso
+    // colore): una fascia sottile poco dentro il bordo, larga e intensa a tratti (rumore su ~1,5 m), più scura del suolo.
+    float rb = rumoreStrada(p / 1.5);
+    float fascia = smoothstep(bordo - uBordino.x * (0.6 + 0.8 * rb), bordo - 0.02, t);
+    diffuseColor.rgb *= 1.0 - uBordino.y * fascia * (0.55 + 0.45 * rumoreStrada(p / 0.45));
     // Chiazze di tono e ghiaia scura (solo vicino: lontano sfarfallerebbe).
     diffuseColor.rgb *= 0.86 + 0.28 * rumoreStrada(p / 4.0);
     // Sassolini tondi: un punto a caso per cella di 25 cm, presente in circa metà delle celle, raggio variabile.
@@ -243,7 +252,7 @@ float rumoreStrada(vec2 p) {
     diffuseColor.rgb *= 1.0 - 0.28 * sasso * (1.0 - smoothstep(20.0, 30.0, dist));
   }`);
   };
-  mat.customProgramCacheKey = () => 'strada-2';
+  mat.customProgramCacheKey = () => 'strada-3';
   return mat;
 }
 

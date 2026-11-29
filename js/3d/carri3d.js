@@ -829,6 +829,7 @@ export function creaCarri(carta) {
   const vivi = [];                       // veicoli vivi
   const ritardi = new Map();             // id dell'orario → s di ritardo accumulato (fermi, salite), per la sessione
   const arrivati = new Set();            // id arrivati a destinazione (non tornano dall'orario)
+  const esiti = new Map();               // incarichi di scorta: numero del veicolo trattenuto → 'arrivato' | 'sparito'
   let ctx = null;                        // { centro, altezza(x, z), coperto(x, z) } dell'ultima Scena
   let tControllo = 0, tPrec = null, iniziale = true, contatore = 0;
   const stat = { vivi: 0, disegnati: 0, animali: 0, persone: 0, fermi: 0, orario: 0, viandanti: 0, viandantiVisti: 0, attesi: 0 };
@@ -882,6 +883,7 @@ export function creaCarri(carta) {
   function muore(v, arrivato = false) {
     const i = vivi.indexOf(v);
     if (i >= 0) vivi.splice(i, 1);
+    if (v.trattenuto) esiti.set(v.n, arrivato ? 'arrivato' : 'sparito');
     for (const q of v.persone) { q.p.usata = false; q.p.object.visible = false; }
     if (v.libero) return;
     if (arrivato) { arrivati.add(v.id); ritardi.delete(v.id); return; }
@@ -1188,7 +1190,7 @@ export function creaCarri(carta) {
     // Salto del tempo (riposo, sonno): i veicoli vivi tornano all'orario, che li rimette dove devono essere. I salti brevi
     // (parlare, contrattare: pochi minuti di gioco) no: i veicoli restano dove sono, con un po' di ritardo in più.
     if (tPrec != null && Math.abs(s.tempo - tPrec - dt) > CARRI.saltoTempo) {
-      for (const v of [...vivi]) muore(v);
+      for (const v of [...vivi]) if (!v.trattenuto) muore(v);   // il veicolo scortato resta dov'è
       for (const w of [...viandanti]) muoreViandante(w);
       iniziale = true; inizialeVia = true;
     }
@@ -1197,7 +1199,7 @@ export function creaCarri(carta) {
       tControllo = CARRI.controllo;
       for (const v of [...vivi]) {
         puntoDi(v, 0, _p);
-        if (Math.hypot(_p.x - kx, _p.z - kz) > CARRI.vivi + 100) muore(v);
+        if (!v.trattenuto && Math.hypot(_p.x - kx, _p.z - kz) > CARRI.vivi + 100) muore(v);
       }
       leggiOrario(s.tempo, s.ora, kx, kz);
     }
@@ -1476,6 +1478,45 @@ export function creaCarri(carta) {
       tipi: vivi.map((v) => `${v.tipo}${v.animali.length}${v.fermo > 0 ? ' fermo' : ''}`) }),
     /** Veicoli vivi (per le prove: posizione nel mondo del primo animale, tipo, rotta). */
     get vivi() { return vivi; },
+    // ─── Per gli incarichi (scorta su strada): lettura dei veicoli vicini e un veicolo tenuto in vita ─────────────
+    /**
+     * Veicoli vivi entro `raggio` m dal punto (x, z) in coordinate LOCALI del blocco, dal più vicino:
+     * [{ id, tipo, x, z, distanza, velocita, fermo, trattenuto, verso: { x, z, meta, metri } }].
+     * `id` è stabile per la sessione (lo stesso in `trattieni` ed `esito`); `verso` è il capo della strada verso cui va
+     * (coordinate locali), `meta` 'rocca' | 'villaggio' | null (un incrocio: lì può prendere un'altra strada), `metri` la
+     * strada che manca, misurata sulla rete (approssimata).
+     */
+    vicini(x, z, raggio = 300) {
+      const c = ctx?.centro;
+      if (!c) return [];
+      const out = [];
+      for (const v of vivi) {
+        if (!v.cassa) continue;
+        const lx = v.cassa.x - c.x, lz = v.cassa.z - c.z, d = Math.hypot(lx - x, lz - z);
+        if (d > raggio) continue;
+        const capo = v.verso > 0 ? 1 : 0, punto = v.rotta.capi[capo];
+        out.push({ id: v.n, tipo: v.tipo, x: lx, z: lz, distanza: d, velocita: v.v, fermo: v.fermo > 0, trattenuto: !!v.trattenuto,
+          verso: { x: punto.x - c.x, z: punto.z - c.z, meta: v.rotta.meta[capo], metri: v.verso > 0 ? v.rotta.L - v.s : v.s } });
+      }
+      return out.sort((a, b) => a.distanza - b.distanza);
+    },
+    /**
+     * Tiene in vita il veicolo `id` (sì = true) finché dura l'incarico: non muore per la distanza dal cavaliere né al
+     * riposo, e continua per la sua strada anche lontano. Con false torna normale. Restituisce false se il veicolo non
+     * c'è più (vedi `esito`). L'arrivo a una rocca o a un villaggio lo toglie comunque: è la fine della scorta.
+     */
+    trattieni(id, si = true) {
+      const v = vivi.find((w) => w.n === id);
+      if (!v) return false;
+      v.trattenuto = !!si;
+      if (si) esiti.delete(id);
+      return true;
+    },
+    /** Esito di un veicolo trattenuto: 'in viaggio' (vivo), 'arrivato' (a destinazione) o 'sparito'; null se mai trattenuto. */
+    esito(id) {
+      if (vivi.some((w) => w.n === id && w.trattenuto)) return 'in viaggio';
+      return esiti.get(id) ?? null;
+    },
     get viandanti() { return viandanti; },
   };
 }
