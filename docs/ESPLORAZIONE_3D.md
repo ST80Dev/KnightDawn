@@ -3841,6 +3841,10 @@ rami secchi e ciocchi a terra, che valgono come alberi per il fuoco del campo. O
 | pianura, foresta, sabbia, pianura meridionale | invariati | 100 % |
 
   42–62 mucchietti per blocco di 2×2 km (nei blocchi misurati, centrati su strade di ogni bioma).
+- **Headless** [Certo, `?libera&seme=570549`, Scena spostata sulla neve a (66168, 5413)]: 226 mucchietti nel blocco,
+  11 disegnati entro 200 m, **2 chiamate** (le due varianti) e 1.804 triangoli in più (128 → 130 chiamate). A Compieta,
+  a 120 m da un mucchietto, R non accende il fuoco (addiaccio, gelo −5); accanto al mucchietto si apre la carta del
+  fuoco. Nessun errore.
 
 ### Legna lungo le strade, per bioma (misura per la PR (c))
 [Certo, Node, 4 semi (570549, 48213, 1234, 99001), 8 blocchi di 2×2 km per bioma centrati su strade, pipeline del
