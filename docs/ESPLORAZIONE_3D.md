@@ -3920,6 +3920,19 @@ non arrivava più nessuna strada. Ora un capo che sta su una porta non si taglia
 l'altra strada, che ci arriva sopra). Misura (30 semi, 973 porte con strade): porte che nessun tracciato fine raggiunge
 entro 3 m **45 → 0**; tratti fusi 2472 → 2437; coppie di strade affiancate oltre 200 m 128 → 128 (83,6 → 83,8 km).
 
+**Strade dirette tra villaggi vicini** (richiesta dell'utente, con una Carta delle strade mancanti: «se dovessi andare
+tra due villaggi la strada più breve non sarebbe su strada ma su una scorciatoia in mezzo alla pianura [...] le strade
+sono nate così, per la via più breve con compromesso che fosse anche comoda»). La rete passa da rocca a rocca e i
+villaggi vi si attaccano col tratto più corto: misurato su 30 semi, su 11.945 coppie di villaggi a 1–5 km in linea
+d'aria 5.443 avevano sulla rete un giro più lungo del doppio (fino a 17,9 km per 2,1 km). `collegaVillaggiVicini`
+(strade.js, in `aggiungiStrade` dopo i villaggi): per le coppie a 1–5 km con il giro sulla rete oltre 1,8 volte la
+distanza, il tracciato diretto con i costi delle strade, se non è più lungo di 1,5 volte la distanza (carrareccia;
+mulattiera o sentiero in quota); prima le coppie che risparmiano di più, la rete si aggiorna dopo ogni strada; al più 2
+strade nuove per villaggio (`STRADE.carta.traVillaggi`). Misura (30 semi): coppie con il giro oltre il doppio **5.443 →
+1.554** (quelle rimaste: rilievi o acque in mezzo, o villaggi che hanno già 2 strade nuove); 2.849 strade nuove (~95 per
+mondo), km di strade 48.015 → 57.132 (+19 %), generazione +8 %. `VERSIONE_GENERATORE` `+strade-villaggi-1`.
+
+
 **Carta zoomata: segni di rocche e città, rotte** (segnalato dall'utente: cliccando a molti pixel dal segno della rocca
 si finiva dentro il borgo, le strade finivano lontano dal segno; le rotte per mare, larghe almeno 120 m, da vicino erano
 una fascia enorme accanto all'ancora). Il segno dei luoghi maggiori cresce un po' con lo zoom (1 + 0,2·log2 z, fino a
