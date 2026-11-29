@@ -2940,7 +2940,7 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
 5. **Il cavaliere seduto** richiede una posa in sella in `knight3d.js` (gambe piegate, piedi nelle staffe, niente IK a
    terra): piccola modifica a un file non mio, da concordare con la sessione «M1 - Grafica».
 
-### Decisioni (approvate dall'utente, novembre 2026: tasti E e F, ricomparsa fuori vista, passo 1,8 / trotto 8 / galoppo 18 (rivisti il 28/11), ronzino provvisorio)
+### Decisioni (approvate dall'utente, novembre 2026: tasti E e F, ricomparsa fuori vista, passo 2,4 (era 1,8) / trotto 8 / galoppo 18 (rivisti il 28/11), ronzino provvisorio)
 
 - **Tasti.** Occupati: W A S D, frecce, Shift, Ctrl, C, M, P, R, T, V, F2, F3, F4, F8, F9. Proposta:
   - **E** = monta in sella (entro ~3 m dal cavallo; scritta «E: monta in sella») e smonta. È lo stesso tasto previsto
@@ -2965,7 +2965,7 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
     trucco, accettabile perché non si vede). **Al cambio di Scena** (viaggio sulla Carta) viaggia con il cavaliere e
     ricompare accanto. Il cavaliere non lo attraversa: a piedi il cavallo è un ostacolo come un tronco (due cerchi).
 - **In sella:**
-  - andature **passo 1,8 m/s** (interruttore Ctrl, come la camminata), **trotto 8** (normale), **galoppo 18** (Shift)
+  - andature **passo 2,4 m/s** (era 1,8; alzato il 29/11: «al passo vado più veloce a piedi») (interruttore Ctrl, come la camminata), **trotto 8** (normale), **galoppo 18** (Shift)
     [rivisto con l'utente il 28/11/2026, prima trotto 5 e galoppo 13: a cavallo le distanze devono sembrare più corte, non
     realismo]. Attenzione: a 18 m/s il blocco da 2 km cambia ogni ~2 minuti; serve il cambio di blocco senza scatto
     (M7 passo 9, orizzonte dalla griglia G7) prima del galoppo veloce. Valori da tarare provando;
@@ -3053,7 +3053,7 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
    pendenze, ostacoli ogni 1,5 m, ricontrollata 3 volte al secondo), taglia dritto verso un posto a ~4,5 m dal
    cavaliere, fuori dal cono di ±29° alle sue spalle (la camera) e, se lui cammina, non davanti a lui (si scansa);
    preferisce la sinistra. Velocità voluta = 0,9 × quella del cavaliere + 1,1 × il distacco, fino a 13 m/s; passo,
-   trotto (da 2,8 m/s) e galoppo (da 10 m/s) con isteresi. Gambe: zoccoli che vanno indietro a terra e tornano avanti
+   trotto (da 3,2 m/s, torna al passo sotto 2,9) e galoppo (da 10 m/s) con isteresi. Gambe: zoccoli che vanno indietro a terra e tornano avanti
    sollevati, con lo sfasamento di ogni andatura (passo laterale a 4 tempi, trotto a diagonali, galoppo a 3 tempi);
    gomito e grassella scorrono di ±0,2 m (spalla e anca che ruotano), il corpo scende solo per gli zoccoli a terra;
    sobbalzo, dondolo al galoppo, collo che pompa, coda alzata. Pendenze con la curva propria (`pendenzaCavallo`):

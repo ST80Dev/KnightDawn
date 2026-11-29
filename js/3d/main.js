@@ -2798,7 +2798,7 @@ function cambiaLatoCamera() {
 function cameraAndatura(dt, su) {
   if (camAnda.fov === null) { camAnda.fov = camera.fov; camAnda.spalla = cam.cfg.spalla; }
   const v = su && cavallo ? cavallo.stato.velEffettiva : 0;
-  const S = cavallo?.cfg.sella.vel ?? { passo: 1.8, trotto: 8, galoppo: 18 };
+  const S = cavallo?.cfg.sella.vel ?? { passo: 2.4, trotto: 8, galoppo: 18 };
   const obiettivo = THREE.MathUtils.clamp((v - S.passo) / (S.trotto - S.passo), 0, 1)
     + THREE.MathUtils.clamp((v - S.trotto) / (S.galoppo - S.trotto), 0, 1);
   camAnda.sella += ((su ? 1 : 0) - camAnda.sella) * (1 - Math.exp(-3.5 * dt));

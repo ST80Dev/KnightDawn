@@ -95,7 +95,7 @@ const VIAGGIO = {
   FORZA_RIPOSO_PER_PASSO: 10,     // Forza recuperata da fermi ogni Passo (3 ore) di gioco: ~3,3 l'ora
   // Vigore del cavallo nelle Scene (milestone Cavallo; deciso con l'utente il 28/11/2026: ogni andatura in sella lo
   // consuma, così nei viaggi si gestisce la resistenza del cavallo oltre alla propria). Metri per un punto di vigore:
-  // il ronzino (vigore 20) va ~40 km al passo (~6 ore reali), ~16 km al trotto (~33 minuti), ~5 km al galoppo (~4,6
+  // il ronzino (vigore 20) va ~40 km al passo (~4,6 ore reali a 2,4 m/s), ~16 km al trotto (~33 minuti), ~5 km al galoppo (~4,6
   // minuti). Recupera solo da fermo (anche col cavaliere a terra): pieno in un Passo, 18 minuti reali. Senza cavaliere
   // in sella non si stanca. A vigore 0 solo il passo.
   METRI_PER_VIGORE: { passo: 2000, trotto: 800, galoppo: 250 },

@@ -46,7 +46,7 @@ export const CAVALLO_CFG = {
   incontro: 8,        // m: se il cavaliere gli viene incontro entro questa distanza, si ferma e lo aspetta
   // Passo 3: in sella (andature riviste con l'utente il 28/11/2026: a cavallo le distanze devono sembrare più corte)
   sella: {
-    vel: { passo: 1.8, trotto: 8, galoppo: 18 },   // m/s: Ctrl, normale, Shift
+    vel: { passo: 2.4, trotto: 8, galoppo: 18 },   // m/s: Ctrl, normale, Shift (passo 1,8 → 2,4 il 29/11: più svelto che a piedi)
     indietro: 1,                                    // m/s
     accelerazione: 4, frenata: 7,                   // m/s²
     giro: { passo: 1.6, trotto: 1.3, galoppo: 0.8 },// rad/s con A/D: curve più larghe al galoppo
@@ -572,7 +572,7 @@ const GRADI = Math.PI / 180;
 // Rivisti con l'utente (29/11): trotto più lento a parità di velocità (cicli più lunghi), galoppo a falcate più lunghe
 // (meno appoggi a terra). falcata = escursione massima dello zoccolo a terra (oltre, lo zoccolo scivola un poco).
 export const ANDATURE = {
-  passo:   { ciclo: () => 1.5, appoggio: 0.62, sfasa: [0.25, 0.75, 0, 0.5], alza: 0.1, falcata: 0.95 },
+  passo:   { ciclo: (v) => lerp(1.5, 1.9, clamp((v - 1.2) / 1.2, 0, 1)), appoggio: 0.62, sfasa: [0.25, 0.75, 0, 0.5], alza: 0.1, falcata: 0.95 },
   trotto:  { ciclo: (v) => lerp(2.6, 3.7, clamp((v - 3) / 6, 0, 1)), appoggio: 0.4, sfasa: [0, 0.5, 0.5, 0], alza: 0.2, falcata: 1.15 },
   galoppo: { ciclo: (v) => lerp(4.6, 7.2, clamp((v - 10) / 8, 0, 1)), appoggio: 0.3, sfasa: [0.6, 0.33, 0.33, 0], alza: 0.28, falcata: 1.4 },
 };
@@ -580,9 +580,9 @@ const METRI_PER_RADIANTE = 0.7;   // m di passi per radiante girando sul posto (
 
 /** Andatura per la velocità v (m/s), con isteresi rispetto a quella attuale (niente sfarfallio al limite). */
 export function sceltaAndatura(v, attuale = 'passo') {
-  if (attuale === 'passo') return v > 10 ? 'galoppo' : v > 2.8 ? 'trotto' : 'passo';
-  if (attuale === 'trotto') return v < 2.3 ? 'passo' : v > 10 ? 'galoppo' : 'trotto';
-  return v < 2.3 ? 'passo' : v < 9 ? 'trotto' : 'galoppo';
+  if (attuale === 'passo') return v > 10 ? 'galoppo' : v > 3.2 ? 'trotto' : 'passo';
+  if (attuale === 'trotto') return v < 2.9 ? 'passo' : v > 10 ? 'galoppo' : 'trotto';
+  return v < 2.9 ? 'passo' : v < 9 ? 'trotto' : 'galoppo';
 }
 
 /**
@@ -1113,10 +1113,10 @@ export function createCavallo(terrain, ostacoli = []) {
     const voluta = input.camminata ? 'passo' : input.corsa && !input.senzaGaloppo ? 'galoppo' : 'trotto';
     // Rotazione: i tasti con accelerazione (come il cavaliere), il mouse diretto
     const v0 = Math.abs(stato.velocita);
-    const velRot = v0 > 9 ? S.giro.galoppo : v0 > 2.5 ? S.giro.trotto : S.giro.passo;
+    const velRot = v0 > 9 ? S.giro.galoppo : v0 > 3 ? S.giro.trotto : S.giro.passo;
     // Sguardo: da fermo e al passo il giro riempie prima la testa del cavaliere; al cavallo arriva solo l'eccesso
     const G = S.sguardo;
-    const lento = v0 <= 2.5 && (input.avanti === 0 || voluta === 'passo');
+    const lento = v0 <= 3 && (input.avanti === 0 || voluta === 'passo');
     let mouse = input.giroMouse || 0, tasti = input.gira;
     if (lento) {
       const s = stato.sguardo + mouse, sc = clamp(s, -G.max, G.max);
