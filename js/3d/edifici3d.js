@@ -131,9 +131,18 @@ const SEGNI = {
   simboloChiaro: [1.3, 1.32, 1.34],
 };
 
-// Piede degli edifici: fascia di terra larga `largo` m, un sasso ogni ~passoSassi m con probabilità `sassi`, sassi
-// di `sasso` m.
-const BASE = { largo: [0.35, 0.65], passoSassi: 1.1, sassi: 0.45, sasso: [0.18, 0.5] };
+// Piede degli edifici (richiesta dell'utente, 29/11/2026: terra piena fino al muro, bordo irregolare, più larga davanti
+// alla porta; sassi e massi qua e là, non in fila). largo: larghezza media della fascia (m); varia: quanto cambia lungo
+// il giro (±, quota); sagrato: m in più davanti alla porta, per contesto (nel borgo c'è il selciato), largo `sagratoLargo`
+// m lungo la facciata; macchie: allargamenti a caso [quante], di `macchia` m. Sassi: uno ogni ~passoSassi m di giro
+// (a volte a gruppetti di 2–3), di `sasso` m, contro il muro con probabilità `controMuro`, se no fino a `lontano` m.
+// Massi (solo in campagna, nel borgo e nella rocca i vicoli sono stretti): quanti con probabilità `massi`, di `masso` m,
+// contro i fianchi e il retro, mai a meno di `spazio` m da un altro ostacolo alto (si passa sempre). Porta: niente sassi
+// entro `porta` m dal suo asse.
+const BASE = { largo: [0.5, 0.85], varia: 0.45, sagrato: { campagna: [1.1, 1.9], borgo: [0.35, 0.7], rocca: [0.25, 0.5] },
+  sagratoLargo: [0.9, 1.4], macchie: [0, 2], macchia: [0.35, 0.8],
+  passoSassi: 3, sasso: [0.16, 0.5], gruppo: 0.35, controMuro: 0.6, lontano: 1.5,
+  massi: [0.35, 0.45, 0.2], masso: [0.45, 0.9], spazio: 1.5, porta: 1.5 };
 
 /** Tipi di casa: larghezza (lungo la via) e profondità [min, max] in m, piani [min, max], intonaco (probabilità). */
 export const TIPI_CASA = {
@@ -234,45 +243,49 @@ function texturaTetto() {
 }
 
 /**
- * Terra al piede degli edifici (256 × 128 px: u lungo il muro, v dal muro verso fuori): terra battuta bruna, ghiaia,
- * chiazze di muschio e d'erba, più scura contro il muro; l'alpha cala verso fuori con un bordo frastagliato
- * (alphaTest: nessuna trasparenza da ordinare).
+ * Terra al piede degli edifici (256 px = 2,5 m, ripetuta nei due versi; coordinate in metri, così la fascia larga davanti
+ * alla porta non stira la trama): terra battuta bruna, ghiaia, chiazze di muschio e d'erba. Nell'alpha un rumore fra
+ * 0,5 e 1: moltiplicato per l'alpha dei vertici (1 dentro, poco al bordo) e tagliato a 0,5 (alphaTest) fa il bordo
+ * frastagliato e a puntini, senza trasparenze da ordinare. L'ombra contro il muro sta nel colore dei vertici.
  */
 let _base = null;
 function texturaBase() {
   if (_base) return _base;
-  const W = 256, H = 128, c = document.createElement('canvas');
-  c.width = W; c.height = H;
+  const N = 256, c = document.createElement('canvas');
+  c.width = c.height = N;
   const g = c.getContext('2d'), rnd = rndDa(3131);
-  const img = g.createImageData(W, H), d = img.data;
-  const onda = (x) => 0.45 + 0.22 * Math.sin(x * 0.07) + 0.16 * Math.sin(x * 0.19 + 1.3) + 0.1 * Math.sin(x * 0.43 + 2.1);
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const t = y / H, k = (y * W + x) * 4, rumore = rnd();
-      const verso = Math.max(0, 1 - t * 1.2);                 // ombra di contatto: scura contro il muro
-      let r0 = 92 - 50 * verso + (rumore - 0.5) * 30, g0 = 82 - 46 * verso + (rumore - 0.5) * 26, b0 = 62 - 36 * verso + (rumore - 0.5) * 20;
-      d[k] = lim(r0); d[k + 1] = lim(g0); d[k + 2] = lim(b0);
-      // Bordo sfumato a puntini: sempre piena contro il muro, poi sempre più rada fino a sparire (alphaTest).
-      const bordo = 0.35 + 0.5 * onda(x);
-      d[k + 3] = t < bordo * 0.4 || rnd() > (t - bordo * 0.4) / (bordo * 0.8) ? 255 : 0;
+  const img = g.createImageData(N, N), d = img.data;
+  const P = Math.PI * 2 / N;                                   // onde periodiche sulla tela: si ripete senza giunte
+  const fasi = Array.from({ length: 8 }, () => rnd() * 6.283);
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const k = (y * N + x) * 4, rumore = rnd() - 0.5;
+      const chiazza = 0.5 * Math.sin(P * (2 * x + y) + fasi[0]) + 0.3 * Math.sin(P * (3 * y - 2 * x) + fasi[1]) + 0.2 * Math.sin(P * (5 * x + 4 * y) + fasi[2]);
+      d[k] = lim(94 + chiazza * 12 + rumore * 22); d[k + 1] = lim(84 + chiazza * 10 + rumore * 19); d[k + 2] = lim(63 + chiazza * 7 + rumore * 15);
+      const onda = 0.5 + 0.25 * Math.sin(P * (4 * x + y) + fasi[3]) + 0.15 * Math.sin(P * (7 * y - 3 * x) + fasi[4]) + 0.1 * Math.sin(P * (11 * x + 9 * y) + fasi[5]);
+      d[k + 3] = lim(128 + 127 * Math.min(1, Math.max(0, 0.65 * onda + 0.35 * rnd())));
     }
   }
   g.putImageData(img, 0, 0);
-  g.globalCompositeOperation = 'source-atop';                // ghiaia e chiazze solo dove c'è terra
-  for (let k = 0; k < 120; k++) {
-    const x = rnd() * W, y = rnd() * H, rr = 1 + rnd() * 2.5, v = 90 + Math.floor(rnd() * 60);
+  g.globalCompositeOperation = 'source-atop';                // ghiaia e chiazze: il colore cambia, l'alpha resta
+  const tondo = (x, y, f) => { for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) f(x + dx, y + dy); };
+  for (let k = 0; k < 160; k++) {
+    const x = rnd() * N, y = rnd() * N, rr = 1 + rnd() * 2.5, v = 90 + Math.floor(rnd() * 60), a = rnd() * 3;
     g.fillStyle = `rgb(${v},${v - 6},${v - 14})`;
-    g.beginPath(); g.ellipse(x, y, rr * 1.3, rr, rnd() * 3, 0, Math.PI * 2); g.fill();
+    tondo(x, y, (xx, yy) => { g.beginPath(); g.ellipse(xx, yy, rr * 1.3, rr, a, 0, Math.PI * 2); g.fill(); });
   }
-  for (let k = 0; k < 30; k++) {
-    const x = rnd() * W, y = rnd() * H, rr = 5 + rnd() * 14, muschio = rnd() < 0.5;
-    const gr = g.createRadialGradient(x, y, 0, x, y, rr);
-    gr.addColorStop(0, muschio ? 'rgba(70,88,40,0.6)' : 'rgba(120,105,80,0.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = gr; g.fillRect(x - rr, y - rr, 2 * rr, 2 * rr);
+  for (let k = 0; k < 26; k++) {
+    const x = rnd() * N, y = rnd() * N, rr = 8 + rnd() * 22, muschio = rnd() < 0.5;
+    tondo(x, y, (xx, yy) => {
+      const gr = g.createRadialGradient(xx, yy, 0, xx, yy, rr);
+      gr.addColorStop(0, muschio ? 'rgba(70,88,40,0.55)' : 'rgba(120,105,80,0.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(xx - rr, yy - rr, 2 * rr, 2 * rr);
+    });
   }
   _base = new THREE.CanvasTexture(c);
   _base.colorSpace = THREE.SRGBColorSpace;
-  _base.wrapS = THREE.RepeatWrapping; _base.wrapT = THREE.ClampToEdgeWrapping;
+  _base.wrapS = _base.wrapT = THREE.RepeatWrapping;
+  _base.anisotropy = 4;
   return _base;
 }
 
@@ -372,6 +385,21 @@ function esaedro(sopra, sotto) {
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
+/**
+ * Masso (piede degli edifici): icosaedro suddiviso una volta (80 facce) e deformato da onde nello spazio, così i vertici
+ * doppi si spostano uguali e le facce restano chiuse; base un po' schiacciata. Raggio ~0,5, centro all'origine.
+ */
+function geoMasso() {
+  const g = new THREE.IcosahedronGeometry(0.5, 1), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const k = 1 + 0.16 * Math.sin(x * 7.1 + y * 3.3) * Math.cos(z * 5.7 - x * 2.1) + 0.08 * Math.sin(y * 11.3 + z * 9.1);
+    p.setXYZ(i, x * k, y < 0 ? y * k * 0.7 : y * k, z * k);
+  }
+  g.computeVertexNormals();
+  return rifinisci(g.index ? g.toNonIndexed() : g, false);
+}
+
 /** Costruzione a pezzi (M7 passo 9): un pezzo dura al più ~PEZZO_MS ms prima di cedere il passo (yield). */
 export const PEZZO_MS = 3;
 /** Porta a termine un generatore «a pezzi» in un colpo e ne restituisce il risultato. */
@@ -425,10 +453,13 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   const segna = (g, o) => { Object.assign(g.userData, o); return g; };
   const sagome = [];                                   // scatole invisibili per la camera
   const piedi = [];                                    // fasce di terra attorno agli edifici (piede())
+  const sassiPiede = [];                               // sassi e massi del piede, sistemati in chiudi()
   const scatole = [];                                  // collisioni (locali)
   const dettagli = [];                                 // { tipo, u, v, y, fu, fv, sx, sy, sz }
   const edifici = [];                                  // edifici nominati: { tipo, nome, porta: { u, v, fu, fv } }
   let case_ = 0;
+  let ultimaPorta = null;
+  let senzaMassi = false;                              // mulino: sul fianco c'è la ruota, che il kit non conosce                              // l'ultima porta messa da facciata(): la sua altezza serve alla cornice
   const P = (u, v, y) => [X(u, v), y, Z(u, v)];
   const q4 = (pp) => pp.map(([u, v]) => [X(u, v), Z(u, v)]);
 
@@ -454,7 +485,11 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     if (stile === 'terrazza') return terrazza(c, s, f, a, b, gronda, materialeTimpano);
     const T = TT[stile], falda = T.falda[0] + rnd() * (T.falda[1] - T.falda[0]);
     const SP = T.sporto * (0.8 + rnd() * 0.4), A = a + SP * 0.8, Bf = b + SP;
-    const colmo = gronda + b * falda, basso = gronda - SP * falda, cala = (0.05 + rnd() * 0.12) * a;
+    // Le gronde scendono a caso (e la paglia di 10 cm in più): senza alzare un poco la falda, sopra la linea del muro la
+    // sua faccia restava sotto lo spigolo dei timpani e delle pareti, che bucavano la copertura (segnalazione dell'utente:
+    // capanna con un riquadro di pietra sopra la paglia). L'alzata resta minore dello spessore: sotto non si apre nulla.
+    const alza = T.paglia ? 0.2 : 0.07;
+    const colmo = gronda + b * falda + alza, basso = gronda - SP * falda + alza, cala = (0.05 + rnd() * 0.12) * a;
     const n = Math.max(2, Math.round(2 * A / 1.6));
     const yc = (t) => colmo - cala * Math.sin(Math.PI * t) + (rnd() - 0.5) * 0.04;   // colmo che si incurva
     const ridge = Array.from({ length: n + 1 }, (_, k) => yc(k / n));
@@ -474,7 +509,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     for (const lato of [-1, 1]) {                       // timpani
       const pA = P(c[0] + s[0] * lato * a + f[0] * -b, c[1] + s[1] * lato * a + f[1] * -b, gronda);
       const pB = P(c[0] + s[0] * lato * a + f[0] * b, c[1] + s[1] * lato * a + f[1] * b, gronda);
-      const pC = P(c[0] + s[0] * lato * a, c[1] + s[1] * lato * a, colmo - 0.05);
+      const pC = P(c[0] + s[0] * lato * a, c[1] + s[1] * lato * a, colmo - alza - 0.05);
       const dx = (ux * s[0] - uz * s[1]) * -lato * 0.3, dz = (uz * s[0] + ux * s[1]) * -lato * 0.3;
       const sopra = [pA, pB, pC, pC], sotto = [pA, pB, pC, pC].map(([x, y, z]) => [x + dx, y, z + dz]);
       materialeTimpano.push(esaedro(sopra, sotto));
@@ -523,7 +558,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       }
     }
     if (porta) {
-      dettagli.push({ tipo: 'porta', u: c[0] + n[0] * 0.05, v: c[1] + n[1] * 0.05, y: quotaPorta ?? pavimento, yV: quotaVecchia, fu: n[0], fv: n[1],
+      dettagli.push(ultimaPorta = { tipo: 'porta', u: c[0] + n[0] * 0.05, v: c[1] + n[1] * 0.05, y: quotaPorta ?? pavimento, yV: quotaVecchia, fu: n[0], fv: n[1],
         ...(bottega ? { sx: 2.17, sy: 1.18 } : { sx: 0.9 + rnd() * 0.2, sy: (0.92 + rnd() * 0.12) * (CL.porta ?? 1) * scalaPorta }) });   // portone: la stessa porta più grande
     }
   }
@@ -557,6 +592,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   function corpo({ c, f, largo, fondo, piani, intonaco, quota = null, porta = true, bottega = false, comignolo = true, finestre = true, retro = true, legno = null, copertura, tinta = null, scalaPorta = 1, muro = null }) {
     const s = [-f[1], f[0]], a = largo / 2, b = fondo / 2;
     const { mn, mx } = quote(c, s, f, a, b);
+    ultimaPorta = null;
     // In pendio il pavimento non sta sul punto più alto della pianta, o sul lato a valle la porta resterebbe sospesa
     // in aria (fino a un paio di metri): segue il terreno davanti alla facciata e la casa si interra a monte, come
     // nei borghi veri. L'interro cresce coi piani: una casa bassa non può sparire nel pendio.
@@ -568,7 +604,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     const R = rett(c, s, f, a, b);
     const umido = rnd() < 0.45 ? 1.2 + rnd() * 1.8 : 0;   // edera e muffa al piede (m)
     parti.pietra.push(segna(prisma(q4(R), q4(R), Math.min(mn, pavimento) - 0.6, pavimento + 0.5), { edera: umido, sporco: 1 }));   // zoccolo
-    piede(c, s, f, a, b);
+    piede(c, s, f, a, b, porta);
     const H = piani * PIANO, gronda = pavimento + H;
     // Pareti un po' fuori squadra (richiesta dell'utente: niente spigoli tutti lineari): ogni angolo spostato di
     // qualche cm, diverso alla base e in cima; il tetto sporge e copre la differenza.
@@ -632,29 +668,81 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     // Sagoma per la camera e collisione.
     sagome.push(prisma(q4(R), q4(R), Math.min(mn, pavimento) - 0.5, colmo));
     scatole.push({ cu: c[0], cv: c[1], au: s[0], av: s[1], hl: a + 0.05, hw: b + 0.05 });
-    return { pavimento, gronda, colmo, s, a, b, soglia: sogliaPorta };
+    // Cima della cornice della porta: sotto la faccia del tetto davanti al muro (sulla capanna, bassa, l'architrave
+    // spuntava sopra la paglia), e alta quanto la porta di questa casa.
+    const cimaPorta = gronda - falda * (bT - b + SEGNI.cornice.sporto) - 0.1;
+    return { pavimento, gronda, colmo, s, a, b, soglia: sogliaPorta, altaPorta: ultimaPorta ? 2.2 * ultimaPorta.sy : null, cimaPorta };
   }
 
   /**
-   * Piede dell'edificio (richiesta dell'utente: che sembri appoggiato sul terreno, non staccato): una fascia di terra
-   * battuta, polvere, ghiaia e muschio attorno alla pianta, col bordo esterno irregolare (texture con alpha), e
-   * qualche sasso mezzo interrato lungo il muro. La fascia si disegna sempre (pochi triangoli), i sassi spariscono da
-   * lontano con gli altri dettagli.
+   * Piede dell'edificio (richieste dell'utente: che sembri appoggiato sul terreno; 29/11/2026: terra piena fino al muro,
+   * bordo irregolare, più larga davanti alla porta, sassi e massi qua e là). Una fascia di terra battuta attorno alla
+   * pianta, di larghezza che cambia lungo il giro, con un sagrato davanti alla porta e qualche allargamento a caso
+   * (la geometria si fa in chiudi()); sassi di misure diverse, a volte a gruppetti, contro il muro o sparsi; in campagna
+   * 0–2 massi contro i fianchi o il retro (con collisione). Sassi e massi si sistemano in chiudi(), quando tutti gli
+   * ostacoli sono noti: nessuno sopra un altro oggetto, i massi mai dove restringerebbero un passaggio.
+   * Un generatore proprio per casa (dal seme e dal centro): il resto del kit tira gli stessi numeri di prima, così le
+   * case non cambiano aspetto per questo.
    */
-  function piede(c, s, f, a, b, largo = BASE.largo[0] + rnd() * (BASE.largo[1] - BASE.largo[0])) {
-    piedi.push({ c, s, f, a, b, w: largo });
+  function piede(c, s, f, a, b, porta = true) {
+    consumaComePrima(2 * (2 * a + 2 * b));
+    let s1 = ((Math.round(c[0] * 8) * 73856093) ^ (Math.round(c[1] * 8) * 19349663) ^ (seme * 83492791)) >>> 0 || 1;
+    const r = () => ((s1 = (s1 * 1103515245 + 12345) >>> 0) / 4294967296);
+    for (let k = 0; k < 4; k++) r();
+    const fra = ([x0, x1]) => x0 + r() * (x1 - x0);
     const giro = 2 * (2 * a + 2 * b);
-    for (let k = 0, n = Math.round(giro / BASE.passoSassi); k < n; k++) {
-      if (rnd() > BASE.sassi) continue;
-      let t = rnd() * giro, i, j;                            // punto sul perimetro
-      if (t < 2 * a) { i = -a + t; j = -b; } else if ((t -= 2 * a) < 2 * b) { i = a; j = -b + t; } else if ((t -= 2 * b) < 2 * a) { i = a - t; j = b; } else { t -= 2 * a; i = -a; j = b - t; }
-      const fuori = 0.12 + rnd() * 0.35, ni = Math.sign(i) * (Math.abs(i) >= a - 1e-6 ? 1 : 0), nj = Math.sign(j) * (Math.abs(j) >= b - 1e-6 ? 1 : 0);
-      const u = c[0] + s[0] * (i + ni * fuori) + f[0] * (j + nj * fuori), v = c[1] + s[1] * (i + ni * fuori) + f[1] * (j + nj * fuori);
-      const dim = BASE.sasso[0] + rnd() * (BASE.sasso[1] - BASE.sasso[0]), ang = rnd() * Math.PI * 2;
-      const sy = dim * (0.45 + rnd() * 0.35);                 // mezzo interrato: si vede poco più di metà
-      dettagli.push({ tipo: 'sasso', u, v, y: terreno(u, v) + sy * 0.12, fu: Math.cos(ang), fv: Math.sin(ang), rot: (rnd() - 0.5) * 0.6,
-        sx: dim * (0.9 + rnd() * 0.6), sy, sz: dim * (0.8 + rnd() * 0.5) });
+    const macchie = Array.from({ length: Math.floor(fra(BASE.macchie) + r()) }, () => ({ t: r() * giro, amp: fra(BASE.macchia), w: 0.6 + r() * 0.9 }));
+    const sg = BASE.sagrato[contesto] ?? BASE.sagrato.borgo;
+    piedi.push({ c, s, f, a, b, w: fra(BASE.largo), fasi: [r(), r(), r()].map((x) => x * 6.283),
+      sagrato: porta ? fra(sg) : 0, sigma: fra(BASE.sagratoLargo), macchie });
+    // Punto del perimetro a distanza t dall'angolo davanti a sinistra (giro: davanti, destra, retro, sinistra).
+    const sulGiro = (t) => {
+      t = ((t % giro) + giro) % giro;
+      if (t < 2 * a) return { i: -a + t, j: b, ni: 0, nj: 1 };
+      if ((t -= 2 * a) < 2 * b) return { i: a, j: b - t, ni: 1, nj: 0 };
+      if ((t -= 2 * b) < 2 * a) return { i: a - t, j: -b, ni: 0, nj: -1 };
+      t -= 2 * a; return { i: -a, j: -b + t, ni: -1, nj: 0 };
+    };
+    const casa = [c[0], c[1]];
+    const posa = (i, j, dim, masso = false) => {
+      const u = c[0] + s[0] * i + f[0] * j, v = c[1] + s[1] * i + f[1] * j, ang = r() * Math.PI * 2;
+      const sy = dim * (masso ? 0.55 + r() * 0.25 : 0.45 + r() * 0.35);      // mezzi interrati: si vede poco più di metà
+      sassiPiede.push({ tipo: masso ? 'masso' : 'sasso', u, v, fu: Math.cos(ang), fv: Math.sin(ang), rot: (r() - 0.5) * 0.5,
+        sx: dim * (0.9 + r() * 0.5), sy, sz: dim * (0.75 + r() * 0.45), casa, masso });
+    };
+    // Sassi: posti a caso sul giro (non a passo fisso), a volte due o tre vicini; niente davanti alla porta.
+    const quanti = Math.round(giro / BASE.passoSassi * (0.6 + r() * 0.8));
+    for (let k = 0; k < quanti; k++) {
+      const p = sulGiro(r() * giro), contro = r() < BASE.controMuro;
+      const fuori = contro ? 0.03 + r() * 0.15 : 0.35 + r() * BASE.lontano;
+      const n = r() < BASE.gruppo ? 2 + Math.floor(r() * 2) : 1;
+      for (let q = 0; q < n; q++) {
+        const lungo = q ? (r() - 0.5) * 1.0 : 0, via = Math.max(0.03, fuori + (q ? (r() - 0.5) * 0.5 : 0));
+        const dim = BASE.sasso[0] + (BASE.sasso[1] - BASE.sasso[0]) * r() ** 1.4;   // più piccoli che grandi
+        const i = p.i + p.nj * lungo + p.ni * (via + dim * 0.35), j = p.j - p.ni * lungo + p.nj * (via + dim * 0.35);
+        if (porta && j > b - 0.01 && Math.abs(i) < BASE.porta) continue;
+        posa(i, j, dim);
+      }
     }
+    // Massi: solo in campagna (nel borgo e nella rocca i vicoli sono stretti), contro i fianchi o il retro.
+    if (contesto === 'campagna' && !senzaMassi) {
+      let x = r(), quantiM = 0;
+      for (const p of BASE.massi) { if ((x -= p) < 0) break; quantiM++; }
+      for (let k = 0; k < quantiM; k++) {
+        const lato = Math.floor(r() * 3), dim = fra(BASE.masso);       // 0 destra, 1 retro, 2 sinistra
+        const via = dim * 0.42 + 0.05 + r() * 0.2;
+        let i, j;
+        if (lato === 1) { i = (r() * 2 - 1) * (a - 0.3); j = -b - via; }
+        else { i = (lato === 0 ? 1 : -1) * (a + via); j = -b + 0.3 + r() * 1.2 * b; }   // verso il retro
+        posa(i, j, dim, true);
+      }
+    }
+  }
+
+  /** Tira dal generatore del kit quanti numeri tirava il piede di prima (un sasso ogni 1,1 m del giro con prob. 0,45). */
+  function consumaComePrima(giro) {
+    rnd();
+    for (let k = 0, n = Math.round(giro / 1.1); k < n; k++) if (rnd() <= 0.45) for (let q = 0; q < 8; q++) rnd();
   }
 
   /**
@@ -744,8 +832,11 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
    * Cornice della porta: stipiti e architrave di pietra che sporgono dal muro, e un gradino davanti alla soglia.
    * c: centro dell'edificio; f: fronte; b: mezza profondità; soglia: quota della porta; largo: luce della porta.
    */
-  function cornicePorta(c, f, b, soglia, largo) {
-    const C = SEGNI.cornice, s = [-f[1], f[0]], st = C.stipite, alt = 2.25;
+  function cornicePorta(c, f, b, soglia, largo, altaPorta = null, cima = Infinity) {
+    const C = SEGNI.cornice, s = [-f[1], f[0]], st = C.stipite;
+    // Stipiti alti quanto la porta (la capanna l'ha bassa); architrave più sottile se il tetto scende basso.
+    let alt = altaPorta ? altaPorta + 0.04 : 2.25, arch = C.architrave;
+    if (soglia + alt + arch > cima) { arch = Math.max(0.18, cima - soglia - alt); alt = Math.min(alt, cima - soglia - arch); }
     const fr = [c[0] + f[0] * b, c[1] + f[1] * b];
     for (const lato of [-1, 1]) {                       // stipiti
       const t = lato * (largo / 2 + st / 2);
@@ -753,7 +844,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       parti.pietra.push(segna(prisma(q4(R), q4(R), soglia - 0.4, soglia + alt), { sporco: 0.6, tinta: C.tinta }));
     }
     const Ra = rett([fr[0] + f[0] * C.sporto / 2, fr[1] + f[1] * C.sporto / 2], s, f, largo / 2 + st, C.sporto);
-    parti.pietra.push(segna(prisma(q4(Ra), q4(Ra), soglia + alt, soglia + alt + C.architrave), { tinta: C.tinta }));
+    parti.pietra.push(segna(prisma(q4(Ra), q4(Ra), soglia + alt, soglia + alt + arch), { tinta: C.tinta }));
     const Rg = rett([fr[0] + f[0] * (C.gradino.fuori / 2 + 0.05), fr[1] + f[1] * (C.gradino.fuori / 2 + 0.05)], s, f,
       largo / 2 + st, C.gradino.fuori / 2);
     parti.pietra.push(segna(prisma(q4(Rg), q4(Rg), soglia - 0.5, soglia + C.gradino.alto), { sporco: 1 }));
@@ -1100,7 +1191,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     const pav = (quota ?? mx) + 0.15, alto = pav + E.piani * PIANO * 0.8;
     const R = rett(c, s, f, h, h);
     parti.pietra.push(segna(prisma(q4(R), q4(R), Math.min(mn, pav) - 0.6, alto), { sporco: 1 }));
-    piede(c, s, f, h, h);
+    piede(c, s, f, h, h, false);
     cantonali(c, s, f, h, h, pav, alto, true);
     const Rc = rett(c, s, f, h + 0.18, h + 0.18);                    // cornice sotto il tetto
     parti.pietra.push(prisma(q4(Rc), q4(Rc), alto - 0.3, alto));
@@ -1260,13 +1351,17 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     if (E.loggia) r = loggia(c, f, E.largo, E.fondo, quota);
     else if (E.palazzo) r = palazzo(c, f, E, quota);
     else if (E.torretta) r = torretta(c, f, E, quota);
-    else r = corpo({ c, f, largo: E.largo, fondo: E.fondo, piani: E.piani, intonaco: E.intonaco, quota, bottega: tipo === 'stalla' || tipo === 'fabbro' || tipo === 'scuderia',
-      comignolo: tipo !== 'chiesa' && tipo !== 'cappella' && !E.senzaComignolo, legno: E.graticcio ?? false, copertura: E.copertura,
-      scalaPorta: E.bassa || E.portaBassa ? 0.78 : 1, finestre: !E.senzaFinestre, muro: E.muro });
+    else {
+      senzaMassi = tipo === 'mulino';
+      r = corpo({ c, f, largo: E.largo, fondo: E.fondo, piani: E.piani, intonaco: E.intonaco, quota, bottega: tipo === 'stalla' || tipo === 'fabbro' || tipo === 'scuderia',
+        comignolo: tipo !== 'chiesa' && tipo !== 'cappella' && !E.senzaComignolo, legno: E.graticcio ?? false, copertura: E.copertura,
+        scalaPorta: E.bassa || E.portaBassa ? 0.78 : 1, finestre: !E.senzaFinestre, muro: E.muro });
+      senzaMassi = false;
+    }
     // Segni d'ingresso (SEGNI): cornice e gradino su ogni edificio in cui si entra, insegna dove c'è un mestiere.
     const largoPorta = (tipo === 'stalla' || tipo === 'fabbro' || tipo === 'scuderia') ? 2.6 : 1.3;
     if (r.soglia !== undefined) {
-      cornicePorta(c, f, E.fondo / 2, r.soglia, largoPorta);
+      cornicePorta(c, f, E.fondo / 2, r.soglia, largoPorta, r.altaPorta, r.cimaPorta);
       // Dal lato libero: tettoia e recinto stanno a destra (+s), l'insegna va a sinistra.
       const latoInsegna = (E.tettoia || E.recinto) ? -1 : (rnd() < 0.5 ? -1 : 1);
       if (E.insegna) insegna(c, f, E.fondo / 2, r.pavimento, latoInsegna, E.insegna, r.gronda);
@@ -1440,36 +1535,106 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       object.add(m);
       yield;
     }
+    // Sassi e massi del piede (piede()): ora che tutti gli ostacoli sono noti, niente sassi dentro un altro oggetto
+    // (catasta, botte, recinto, casa vicina) e niente massi a meno di BASE.spazio m da un altro ostacolo.
+    {
+      const dentro = (S, u, v, m) => {
+        const du = u - S.cu, dv = v - S.cv, a = du * S.au + dv * S.av, b = -du * S.av + dv * S.au;
+        return Math.max(Math.abs(a) - S.hl, Math.abs(b) - S.hw) < m;
+      };
+      const altri = scatole.slice(), massi = [];
+      for (const d of sassiPiede) {
+        const r = Math.max(d.sx, d.sz) / 2, propria = (S) => Math.abs(S.cu - d.casa[0]) < 1e-6 && Math.abs(S.cv - d.casa[1]) < 1e-6;
+        // Con gli ostacoli bassi (gradino, catasta: hanno `cima`) basta non toccarli; con quelli alti resta un passaggio.
+        if (altri.some((S) => !propria(S) && dentro(S, d.u, d.v, !d.masso ? r * 0.5 : S.cima !== undefined ? r + 0.3 : r + BASE.spazio))) continue;
+        if (d.masso && massi.some((m) => Math.hypot(m.u - d.u, m.v - d.v) < r + m.r + BASE.spazio)) continue;
+        // Quota: la più bassa sotto la pietra, così in pendio non resta sospesa a valle.
+        let h = Infinity;
+        for (const [x, z] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) h = Math.min(h, terreno(d.u + x, d.v + z));
+        d.y = h + d.sy * (d.masso ? 0.2 : 0.18);
+        dettagli.push(d);
+        if (d.masso) {
+          massi.push({ u: d.u, v: d.v, r });
+          // Sotto il gradino del cavaliere (0,4 m) un ostacolo con la cima si attraverserebbe, coi piedi dentro la pietra:
+          // senza cima si gira attorno; più alto si scavalca con Spazio, come i massi della vegetazione.
+          const cima = d.y + d.sy * 0.55, S = { cu: d.u, cv: d.v, au: d.fu, av: d.fv, hl: d.sz * 0.42, hw: d.sx * 0.42 };   // sz lungo f
+          if (cima - h > 0.45) S.cima = cima;
+          scatole.push(S);
+        }
+      }
+    }
     if (piedi.length) {                                  // fasce di terra al piede degli edifici
-      const pos = [], uv = [], idx = [];
-      for (const { c, s, f, a, b, w } of piedi) {
-        // Quattro lati, ciascuno a tratti di ~1,5 m, prolungati agli spigoli per chiudere gli angoli.
-        const lati = [[[-a - w, -b], [a + w, -b], [0, -1]], [[a, -b - w], [a, b + w], [1, 0]], [[a + w, b], [-a - w, b], [0, 1]], [[-a, b + w], [-a, -b - w], [-1, 0]]];
-        let lung = rnd() * 10;
-        for (const [[i0, j0], [i1, j1], [ni, nj]] of lati) {
-          const L = Math.hypot(i1 - i0, j1 - j0), n = Math.max(2, Math.ceil(L / 1.5)), base0 = pos.length / 3;
-          for (let k = 0; k <= n; k++) {
-            const i = i0 + (i1 - i0) * k / n, j = j0 + (j1 - j0) * k / n;
-            for (const [o, vv] of [[0.02, 0], [w, 1]]) {
-              const u = c[0] + s[0] * (i + ni * o) + f[0] * (j + nj * o), v = c[1] + s[1] * (i + ni * o) + f[1] * (j + nj * o);
-              pos.push(X(u, v), terreno(u, v) + 0.035, Z(u, v));
-              uv.push((lung + L * k / n) / 2.5, vv);
-            }
+      // Contorno: lati a passi di ~0,8 m e angoli arrotondati (quattro raggi); quattro file di punti dal muro verso fuori:
+      // 6 cm dentro il muro (niente prato fra terra e zoccolo, anche coi muri fuori squadra), fine dell'ombra di contatto,
+      // inizio del bordo, bordo. Larghezza: media della casa ± onde (periodiche sul giro: nessuno scalino dove si chiude),
+      // sagrato davanti alla porta, macchie a caso. Colore dei vertici: ombra contro il muro; alpha: 1 fino all'inizio
+      // del bordo, poco al bordo (texturaBase). 2 cm sopra il terreno, come i selciati (#248).
+      const pos = [], uv = [], col = [], idx = [];
+      const CHIARO = [0.62, 1, 1, 1], ALFA = [1, 1, 1, 0.3];   // per fila
+      for (const { c, s, f, a, b, w, fasi, sagrato, sigma, macchie } of piedi) {
+        const giro = 2 * (2 * a + 2 * b), lung = Math.floor(rnd() * 4);
+        const m = [0.8, 1.9, 4.1].map((q) => Math.max(1, Math.round(q * giro / 6.283)) * 6.283 / giro);
+        const largo = (t, i, j, nj) => {
+          let x = w * (1 + BASE.varia * (0.5 * Math.sin(m[0] * t + fasi[0]) + 0.3 * Math.sin(m[1] * t + fasi[1]) + 0.2 * Math.sin(m[2] * t + fasi[2])));
+          if (sagrato && nj > 0) x += sagrato * Math.sqrt(nj) * Math.exp(-(i * i + (j - b) * (j - b)) / (sigma * sigma));
+          for (const q of macchie) { let d = Math.abs(t - q.t); d = Math.min(d, giro - d); x += q.amp * Math.exp(-(d * d) / (q.w * q.w)); }
+          return x;
+        };
+        const punti = [];                                  // { i, j, ni, nj, t, ii, jj }: sul muro, verso fuori, giro, punto interno
+        const lati = [[[-a, b], [a, b], [0, 1]], [[a, b], [a, -b], [1, 0]], [[a, -b], [-a, -b], [0, -1]], [[-a, -b], [-a, b], [-1, 0]]];
+        let t0 = 0;
+        lati.forEach(([[i0, j0], [i1, j1], [ni, nj]], k) => {
+          const L = Math.hypot(i1 - i0, j1 - j0), n = Math.max(2, Math.ceil(L / 0.8));
+          for (let q = 1; q < n; q++) {
+            const i = i0 + (i1 - i0) * q / n, j = j0 + (j1 - j0) * q / n;
+            punti.push({ i, j, ni, nj, t: t0 + L * q / n, ii: i - ni * 0.06, jj: j - nj * 0.06 });
           }
-          for (let k = 0; k < n; k++) { const q = base0 + 2 * k; idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
-          lung += L;
+          t0 += L;
+          const [mi, mj] = lati[(k + 1) % 4][2];           // angolo: la direzione gira da questo lato al prossimo
+          for (let q = 0; q <= 3; q++) {
+            const th = (q / 3) * Math.PI / 2, ci = ni * Math.cos(th) + mi * Math.sin(th), cj = nj * Math.cos(th) + mj * Math.sin(th);
+            punti.push({ i: i1, j: j1, ni: ci, nj: cj, t: t0, ii: i1 - (ni + mi) * 0.06, jj: j1 - (nj + mj) * 0.06 });
+          }
+        });
+        // u: metri lungo il giro misurati a metà fascia (agli angoli e davanti alla porta la fascia si apre a ventaglio),
+        // riportati a un numero intero di ripetizioni; v: metri dal muro.
+        let tu = 0, prima = null;
+        for (const p of punti) {
+          p.W = largo(p.t, p.i, p.j, p.nj);
+          const mi = p.i + p.ni * p.W / 2, mj = p.j + p.nj * p.W / 2;
+          if (prima) tu += Math.hypot(mi - prima[0], mj - prima[1]);
+          p.tu = tu; prima = [mi, mj];
+        }
+        const p0 = punti[0], fine = tu + Math.hypot(p0.i + p0.ni * p0.W / 2 - prima[0], p0.j + p0.nj * p0.W / 2 - prima[1]);
+        punti.push({ ...p0, tu: fine });                   // il primo punto ripetuto in fondo: chiude con u intero
+        const scala = Math.max(1, Math.round(fine / 2.5)) / fine;
+        const base0 = pos.length / 3, N = punti.length;
+        for (const p of punti) {
+          const W = p.W, file = [-0.06, Math.min(0.25, W * 0.3), Math.max(0.35, W - 0.45), W];
+          for (let r = 0; r < 4; r++) {
+            const ii = r ? p.i + p.ni * file[r] : p.ii, jj = r ? p.j + p.nj * file[r] : p.jj;
+            const u = c[0] + s[0] * ii + f[0] * jj, v = c[1] + s[1] * ii + f[1] * jj;
+            pos.push(X(u, v), terreno(u, v) + 0.02, Z(u, v));
+            uv.push(lung + p.tu * scala, file[r] / 2.5);
+            col.push(CHIARO[r], CHIARO[r], CHIARO[r], ALFA[r]);
+          }
+        }
+        for (let k = 0; k < N - 1; k++) {
+          const A = base0 + 4 * k, B = A + 4;
+          for (let r = 0; r < 3; r++) idx.push(A + r, B + r, A + r + 1, A + r + 1, B + r, B + r + 1);
         }
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
       geo.setIndex(idx);
       geo.computeVertexNormals();
       const nrm = geo.attributes.normal;                   // le normali in su (il verso dei lati dipende dagli assi)
       let giu = 0;
       for (let i = 0; i < nrm.count; i++) if (nrm.getY(i) < 0) giu++;
       if (giu > nrm.count / 2) { for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; } geo.setIndex(idx); geo.computeVertexNormals(); }
-      const mb = new THREE.MeshLambertMaterial({ map: texturaBase(), alphaTest: 0.5, side: THREE.DoubleSide });
+      const mb = new THREE.MeshLambertMaterial({ map: texturaBase(), vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide });
       mb.polygonOffset = true; mb.polygonOffsetFactor = -3; mb.polygonOffsetUnits = -3;
       const m = new THREE.Mesh(geo, mb);
       m.name = `${nome}-piede`;
@@ -1495,9 +1660,10 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       imposta: new THREE.BoxGeometry(0.42, 0.95, 0.05),
       cantonale: rifinisci(new THREE.BoxGeometry(1, 1, 1), false),
       sasso: rifinisci(new THREE.IcosahedronGeometry(0.5, 0).toNonIndexed(), false),
+      masso: geoMasso(),
     };
     const matD = { finestra: mat.finestra, porta: mat.legno, comignolo: mat.pietra, cantonale: mat.pietra,
-      trave: mat.legno, imposta: mat.legno, sasso: mat.pietra };
+      trave: mat.legno, imposta: mat.legno, sasso: mat.pietra, masso: mat.pietra };
     // Zone: al più 2 × 2 qualunque sia la grandezza (le chiamate restano ≤ 4 × tipi di dettaglio), di lato almeno
     // DETTAGLIO.zona m. Con zone = 1 (luoghi piccoli) una zona sola: le chiamate scendono a 1 × tipi di dettaglio.
     let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;

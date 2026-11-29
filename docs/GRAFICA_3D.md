@@ -221,3 +221,22 @@ Si decide solo dopo aver raggiunto il massimo con il codice. Regole già concord
 categoria (texture, vegetazione, personaggi); licenze CC0 preferite (CC-BY → file dei crediti); ogni elemento
 si prova in scena accanto a quelli procedurali e si scarta se stona; materiali ricolorati sulla palette, nessuna
 luce o effetto propri dei pacchetti. Richiede di cambiare la regola 6 di `CLAUDE.md`.
+
+## Piede delle case (`js/3d/edifici3d.js`, `piede()`) — 29/11/2026, da provare dall'utente
+
+Richiesta dell'utente su una capanna isolata. Vale per tutto il kit (capanne, case di campagna, villaggi, borghi, rocca).
+- **Terra piena fino al muro** (prima la texture era capovolta: piena fuori, rada contro il muro, un anello col prato dentro):
+  parte 6 cm dentro lo zoccolo, ombra di contatto nel colore dei vertici, bordo frastagliato dall'alpha dei vertici per il
+  rumore della texture (alphaTest). Larghezza che cambia lungo il giro (onde periodiche), angoli arrotondati, qualche
+  allargamento a caso, **sagrato davanti alla porta** (campagna 1,1–1,9 m in più, borgo 0,35–0,7, rocca 0,25–0,5).
+  Texture in metri: la fascia larga non stira la trama. 2 cm sopra il terreno, come i selciati (#248).
+- **Sassi** (0,16–0,5 m) a caso sul giro, a volte a gruppetti, contro il muro o fino a 1,5 m; mai davanti alla porta né
+  dentro altri oggetti; si attraversano (come i sassi piccoli della vegetazione). **Massi** (0,45–0,9 m, 80 facce deformate)
+  solo in campagna, 0–2 per casa, contro fianchi e retro, mai a meno di 1,5 m da un ostacolo alto (niente su mulini:
+  la ruota il kit non la conosce); hanno collisione, si girano attorno, i più alti si scavalcano.
+- Generatore proprio per casa: il resto del kit tira gli stessi numeri di prima, le case non cambiano aspetto.
+- **Tetto**: la falda si alza di 7 cm (20 sulla paglia, la cui gronda scende di più) per non farsi bucare dagli spigoli
+  dei timpani; la cornice della porta è alta quanto la porta e resta sotto la falda (sulla capanna l'architrave
+  spuntava sopra la paglia: il «riquadro chiaro»).
+- Costo (headless, seme 570549): partenza 220 → 220 chiamate, 666.941 → 678.469 triangoli (borgo 28,7k → 35,9k visibili);
+  villaggio 171 13 → 14 chiamate (+1 per i massi), 6,9k → 9,9k triangoli.
