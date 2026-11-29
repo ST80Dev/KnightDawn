@@ -1,0 +1,2983 @@
+{
+ "fonte": "Wikidata (CC0), interrogata il 2026-11-29",
+ "formato": "x, z in metri del mondo (da ovest, da nord); peso = voci di Wikipedia collegate (rocche, abbazie), abitanti (comuni)",
+ "rocche": [
+  {
+   "nome": "Torri di San Marino",
+   "comune": "San Marino",
+   "x": 53847.0,
+   "z": 25432.2,
+   "peso": 1028,
+   "id": "Q2287080"
+  },
+  {
+   "nome": "castello di Gradara",
+   "comune": "Gradara",
+   "x": 79892.8,
+   "z": 24466.4,
+   "peso": 1005,
+   "id": "Q3662625"
+  },
+  {
+   "nome": "Forte di San Leo",
+   "comune": "San Leo",
+   "x": 45502.2,
+   "z": 29750.6,
+   "peso": 9,
+   "id": "Q1753598"
+  },
+  {
+   "nome": "Rocca Malatestiana di Cesena",
+   "comune": "Cesena",
+   "x": 37005.1,
+   "z": 3062.6,
+   "peso": 7,
+   "id": "Q1166106"
+  },
+  {
+   "nome": "Castel Sismondo di Rimini",
+   "comune": "Rimini",
+   "x": 62940.5,
+   "z": 11552.9,
+   "peso": 6,
+   "id": "Q948080"
+  },
+  {
+   "nome": "Rocca Costanza di Pesaro",
+   "comune": "Pesaro",
+   "x": 91349.6,
+   "z": 28032.5,
+   "peso": 5,
+   "id": "Q112191276"
+  },
+  {
+   "nome": "Rocca Roveresca di Mondavio",
+   "comune": "Mondavio",
+   "x": 95682.7,
+   "z": 54198.9,
+   "peso": 5,
+   "id": "Q3939407"
+  },
+  {
+   "nome": "Castello Bufalini di San Giustino",
+   "comune": "San Giustino",
+   "x": 31854.3,
+   "z": 68283.8,
+   "peso": 4,
+   "id": "Q2967848"
+  },
+  {
+   "nome": "Cittadella di Ancona",
+   "comune": "Ancona",
+   "x": 139373.3,
+   "z": 60445.3,
+   "peso": 4,
+   "id": "Q3678370"
+  },
+  {
+   "nome": "Rocca Roveresca di Senigallia",
+   "comune": "Senigallia",
+   "x": 115980.2,
+   "z": 49439.0,
+   "peso": 4,
+   "id": "Q1650259"
+  },
+  {
+   "nome": "Rocca delle Caminate",
+   "comune": "Predappio",
+   "x": 17810.5,
+   "z": 5248.0,
+   "peso": 4,
+   "id": "Q3939450"
+  },
+  {
+   "nome": "Rocca di Meldola",
+   "comune": "Meldola",
+   "x": 22649.3,
+   "z": 3892.3,
+   "peso": 4,
+   "id": "Q3939476"
+  },
+  {
+   "nome": "Rocca di Sassocorvaro",
+   "comune": "Sassocorvaro Auditore",
+   "x": 57527.7,
+   "z": 42510.2,
+   "peso": 4,
+   "id": "Q3939494"
+  },
+  {
+   "nome": "Castello Due Torri",
+   "comune": "Verucchio",
+   "x": 48461.5,
+   "z": 19917.7,
+   "peso": 3,
+   "id": "Q16537992"
+  },
+  {
+   "nome": "Castello Malatestiano di Gatteo",
+   "comune": "Savignano sul Rubicone",
+   "x": 48661.8,
+   "z": 6077.7,
+   "peso": 3,
+   "id": "Q28001077"
+  },
+  {
+   "nome": "Castello dei conti Oliva",
+   "comune": "Piandimeleto",
+   "x": 51088.3,
+   "z": 48674.7,
+   "peso": 3,
+   "id": "Q113699256"
+  },
+  {
+   "nome": "Castello della Porta",
+   "comune": "Frontone",
+   "x": 76503.9,
+   "z": 71830.1,
+   "peso": 3,
+   "id": "Q55162282"
+  },
+  {
+   "nome": "Castello di Rocca Priora",
+   "comune": "Falconara Marittima",
+   "x": 127850.8,
+   "z": 57521.3,
+   "peso": 3,
+   "id": "Q84566373"
+  },
+  {
+   "nome": "Castello di Rocca San Casciano",
+   "comune": "Rocca San Casciano",
+   "x": 4906.6,
+   "z": 11406.3,
+   "peso": 3,
+   "id": "Q60838881"
+  },
+  {
+   "nome": "Forte Altavilla di Ancona",
+   "comune": "Ancona",
+   "x": 142134.8,
+   "z": 61614.4,
+   "peso": 3,
+   "id": "Q3748509"
+  },
+  {
+   "nome": "Fortezza Medicea di Arezzo",
+   "comune": "Arezzo",
+   "x": 8447.3,
+   "z": 77416.9,
+   "peso": 3,
+   "id": "Q3078467"
+  },
+  {
+   "nome": "Fortezza di Sansepolcro",
+   "comune": "Sansepolcro",
+   "x": 29308.3,
+   "z": 65933.1,
+   "peso": 3,
+   "id": "Q3748734"
+  },
+  {
+   "nome": "Rocca Feltresca di Monte Cerignone",
+   "comune": "Monte Cerignone",
+   "x": 50918.2,
+   "z": 36003.3,
+   "peso": 3,
+   "id": "Q113576803"
+  },
+  {
+   "nome": "Rocca Fregoso di Sant'Agata Feltria",
+   "comune": "Sant'Agata Feltria",
+   "x": 34317.6,
+   "z": 33204.3,
+   "peso": 3,
+   "id": "Q63495414"
+  },
+  {
+   "nome": "Rocca Malatestiana di Santarcangelo di Romagna",
+   "comune": "Santarcangelo di Romagna",
+   "x": 53186.7,
+   "z": 11267.5,
+   "peso": 3,
+   "id": "Q106075204"
+  },
+  {
+   "nome": "Rocca Malatestiana di Fano",
+   "comune": "Fano",
+   "x": 99300.7,
+   "z": 34930.1,
+   "peso": 3,
+   "id": "Q29686948"
+  },
+  {
+   "nome": "Rocca Malatestiana di Montecolombo",
+   "comune": "Montescudo-Monte Colombo",
+   "x": 62149.5,
+   "z": 27032.7,
+   "peso": 3,
+   "id": "Q113341496"
+  },
+  {
+   "nome": "Rocca Torrione di Cagli",
+   "comune": "Cagli",
+   "x": 69838.7,
+   "z": 68714.8,
+   "peso": 3,
+   "id": "Q3939418"
+  },
+  {
+   "nome": "Rocca di Dovadola",
+   "comune": "Dovadola",
+   "x": 8876.5,
+   "z": 4623.3,
+   "peso": 3,
+   "id": "Q3939469"
+  },
+  {
+   "nome": "Rocca di Fossombrone",
+   "comune": "Fossombrone",
+   "x": 83454.2,
+   "z": 51420.4,
+   "peso": 3,
+   "id": "Q113664596"
+  },
+  {
+   "nome": "Rocca malatestiana di Verucchio",
+   "comune": "Verucchio",
+   "x": 51518.9,
+   "z": 19950.2,
+   "peso": 3,
+   "id": "Q55369183"
+  },
+  {
+   "nome": "Castello Brancaleoni di Piobbico",
+   "comune": "Piobbico",
+   "x": 58989.1,
+   "z": 63720.8,
+   "peso": 3,
+   "id": "Q54871282"
+  },
+  {
+   "nome": "castello di Giaggiolo",
+   "x": 22370.5,
+   "z": 14545.6,
+   "peso": 3,
+   "id": "Q3662618"
+  },
+  {
+   "nome": "castello di Loretello",
+   "comune": "San Lorenzo in Campo",
+   "x": 93892.6,
+   "z": 65888.3,
+   "peso": 3,
+   "id": "Q18005243"
+  },
+  {
+   "nome": "castello di Montebello di Torriana",
+   "comune": "Verucchio",
+   "x": 47238.8,
+   "z": 21508.6,
+   "peso": 3,
+   "id": "Q63282763"
+  },
+  {
+   "nome": "castello di Montecopiolo",
+   "comune": "Montecopiolo",
+   "x": 47276.7,
+   "z": 35683.6,
+   "peso": 3,
+   "id": "Q3662733"
+  },
+  {
+   "nome": "castello di Sorci",
+   "comune": "Anghiari",
+   "x": 23672.4,
+   "z": 72161.6,
+   "peso": 3,
+   "id": "Q16538173"
+  },
+  {
+   "nome": "Castello malatestiano di Longiano",
+   "comune": "Longiano",
+   "x": 43797.1,
+   "z": 10162.5,
+   "peso": 3,
+   "id": "Q25247873"
+  },
+  {
+   "nome": "rocca dei Conti Guidi",
+   "x": 1401.4,
+   "z": 1054.0,
+   "peso": 3,
+   "id": "Q28003499"
+  },
+  {
+   "nome": "rocca di Offagna",
+   "comune": "Offagna",
+   "x": 134071.6,
+   "z": 70055.8,
+   "peso": 3,
+   "id": "Q3939488"
+  },
+  {
+   "nome": "Castello di Cusercoli",
+   "x": 18131.9,
+   "z": 13374.3,
+   "peso": 2,
+   "id": "Q106075199"
+  },
+  {
+   "nome": "Castello di Montegridolfo",
+   "comune": "Montegridolfo",
+   "x": 73087.9,
+   "z": 33810.0,
+   "peso": 2,
+   "id": "Q124827110"
+  },
+  {
+   "nome": "Castello di Monterado",
+   "comune": "Trecastelli",
+   "x": 105562.0,
+   "z": 51454.3,
+   "peso": 2,
+   "id": "Q130644318"
+  },
+  {
+   "nome": "Castello di Sorrivoli",
+   "comune": "Montiano",
+   "x": 38558.8,
+   "z": 10931.4,
+   "peso": 2,
+   "id": "Q105619588"
+  },
+  {
+   "nome": "Forte Scrima di Ancona",
+   "comune": "Ancona",
+   "x": 138476.3,
+   "z": 61480.2,
+   "peso": 2,
+   "id": "Q134375548"
+  },
+  {
+   "nome": "Rocca Malatestiana di Montefiore Conca",
+   "comune": "Montefiore Conca",
+   "x": 66879.3,
+   "z": 30266.6,
+   "peso": 2,
+   "id": "Q124824799"
+  },
+  {
+   "nome": "Rocca di Bertinoro",
+   "comune": "Bertinoro",
+   "x": 28438.1,
+   "z": 1818.4,
+   "peso": 2,
+   "id": "Q35972722"
+  },
+  {
+   "nome": "Rocca di Maioletto",
+   "comune": "Novafeltria",
+   "x": 43088.8,
+   "z": 30151.6,
+   "peso": 2,
+   "id": "Q124708999"
+  },
+  {
+   "nome": "Rocca malatestiana di Mondaino",
+   "comune": "Mondaino",
+   "x": 71671.0,
+   "z": 34146.8,
+   "peso": 2,
+   "id": "Q28003502"
+  },
+  {
+   "nome": "castello di Gressa",
+   "comune": "Bibbiena",
+   "x": 5143.1,
+   "z": 48053.0,
+   "peso": 2,
+   "id": "Q3662628"
+  },
+  {
+   "nome": "castello di Subbiano",
+   "comune": "Subbiano",
+   "x": 6996.4,
+   "z": 65401.7,
+   "peso": 2,
+   "id": "Q57172909"
+  },
+  {
+   "nome": "Castel d'Alfero di Verghereto",
+   "comune": "Verghereto",
+   "x": 22655.1,
+   "z": 35117.1,
+   "peso": 1,
+   "id": "Q124737181"
+  },
+  {
+   "nome": "Castel d'Emilio di Agugliano",
+   "comune": "Agugliano",
+   "x": 129357.2,
+   "z": 66129.1,
+   "peso": 1,
+   "id": "Q113571377"
+  },
+  {
+   "nome": "Castello di San Clemente",
+   "comune": "San Clemente",
+   "x": 67890.9,
+   "z": 25665.9,
+   "peso": 1,
+   "id": "Q113341577"
+  },
+  {
+   "nome": "Castello dei Conti Ubertini",
+   "comune": "Chitignano",
+   "x": 7768.6,
+   "z": 56821.0,
+   "peso": 1,
+   "id": "Q48807007"
+  },
+  {
+   "nome": "Castello del Cassero",
+   "comune": "Camerata Picena",
+   "x": 129569.5,
+   "z": 64017.6,
+   "peso": 1,
+   "id": "Q73006398"
+  },
+  {
+   "nome": "Castello del Mandracchio",
+   "comune": "Montemarciano",
+   "x": 126166.3,
+   "z": 56640.9,
+   "peso": 1,
+   "id": "Q113571527"
+  },
+  {
+   "nome": "Castello di Barbara",
+   "comune": "Barbara",
+   "x": 100328.8,
+   "z": 64544.5,
+   "peso": 1,
+   "id": "Q54863719"
+  },
+  {
+   "nome": "Castello di Castiglioni",
+   "comune": "Serra de' Conti",
+   "x": 99254.1,
+   "z": 72595.2,
+   "peso": 1,
+   "id": "Q113571379"
+  },
+  {
+   "nome": "Castello di Caudino",
+   "comune": "Arcevia",
+   "x": 90323.6,
+   "z": 71140.3,
+   "peso": 1,
+   "id": "Q113571380"
+  },
+  {
+   "nome": "Castello di Nidastore",
+   "comune": "San Lorenzo in Campo",
+   "x": 93159.7,
+   "z": 64373.2,
+   "peso": 1,
+   "id": "Q113571382"
+  },
+  {
+   "nome": "Castello di Pianetto",
+   "comune": "Galeata",
+   "x": 10033.1,
+   "z": 20042.9,
+   "peso": 1,
+   "id": "Q106075304"
+  },
+  {
+   "nome": "Castello di Pondo",
+   "comune": "Santa Sofia",
+   "x": 13010.5,
+   "z": 24329.1,
+   "peso": 1,
+   "id": "Q124827786"
+  },
+  {
+   "nome": "Castello di San Pietro in Musio",
+   "comune": "San Lorenzo in Campo",
+   "x": 92749.8,
+   "z": 66122.2,
+   "peso": 1,
+   "id": "Q113571384"
+  },
+  {
+   "nome": "Castello di Scisciano",
+   "comune": "Rosora",
+   "x": 105381.1,
+   "z": 76840.5,
+   "peso": 1,
+   "id": "Q112320169"
+  },
+  {
+   "nome": "Forte Garibaldi di Ancona",
+   "comune": "Ancona",
+   "x": 141350.3,
+   "z": 61141.1,
+   "peso": 1,
+   "id": "Q136096868"
+  },
+  {
+   "nome": "Rocca Albornoz di Sassoferrato",
+   "comune": "Sassoferrato",
+   "x": 86926.8,
+   "z": 80763.6,
+   "peso": 1,
+   "id": "Q113571637"
+  },
+  {
+   "nome": "Rocca Malatestiana di Montiano",
+   "comune": "Montiano",
+   "x": 42149.3,
+   "z": 8900.4,
+   "peso": 1,
+   "id": "Q106074760"
+  },
+  {
+   "nome": "Rocca del Sasso di Montefeltro",
+   "comune": "Sassofeltrio",
+   "x": 58681.5,
+   "z": 30200.2,
+   "peso": 1,
+   "id": "Q3939448"
+  },
+  {
+   "nome": "Rocca di Bolignano",
+   "comune": "Camerano",
+   "x": 138699.9,
+   "z": 68816.1,
+   "peso": 1,
+   "id": "Q108705416"
+  },
+  {
+   "nome": "Rocca di Predappio Alta",
+   "comune": "Predappio",
+   "x": 14777.3,
+   "z": 7093.6,
+   "peso": 1,
+   "id": "Q67149048"
+  },
+  {
+   "nome": "Rocca di Teodorano",
+   "x": 26382.4,
+   "z": 8839.5,
+   "peso": 1,
+   "id": "Q28003497"
+  },
+  {
+   "nome": "Castello Barberini di Monte Porzio",
+   "comune": "Monte Porzio",
+   "x": 102782.8,
+   "z": 51517.9,
+   "peso": 1,
+   "id": "Q73000700"
+  },
+  {
+   "nome": "castello dei Ferretti",
+   "comune": "Camerata Picena",
+   "x": 127826.8,
+   "z": 61386.7,
+   "peso": 1,
+   "id": "Q113571525"
+  },
+  {
+   "nome": "castello di Candelara",
+   "x": 88949.7,
+   "z": 34103.7,
+   "peso": 1,
+   "id": "Q112191330"
+  },
+  {
+   "nome": "castello di Falconara Alta",
+   "comune": "Falconara Marittima",
+   "x": 130081.1,
+   "z": 59501.8,
+   "peso": 1,
+   "id": "Q54870879"
+  },
+  {
+   "nome": "castello di Galbino",
+   "comune": "Anghiari",
+   "x": 18935.5,
+   "z": 68876.6,
+   "peso": 1,
+   "id": "Q3662614"
+  },
+  {
+   "nome": "castello di Montegiano",
+   "comune": "Mombaroccio",
+   "x": 87408.0,
+   "z": 41472.3,
+   "peso": 1,
+   "id": "Q66819347"
+  },
+  {
+   "nome": "castello di Monteleone",
+   "comune": "Roncofreddo",
+   "x": 39122.4,
+   "z": 13189.5,
+   "peso": 1,
+   "id": "Q105619697"
+  },
+  {
+   "nome": "castello di Pietralata",
+   "comune": "Acqualagna",
+   "x": 73650.3,
+   "z": 56945.6,
+   "peso": 1,
+   "id": "Q3662794"
+  },
+  {
+   "nome": "castello di Ribano",
+   "comune": "Savignano sul Rubicone",
+   "x": 48537.7,
+   "z": 10422.9,
+   "peso": 1,
+   "id": "Q28001074"
+  },
+  {
+   "nome": "Fortezza Albornoz di Urbino",
+   "comune": "Urbino",
+   "x": 68653.7,
+   "z": 48580.0,
+   "peso": 1,
+   "id": "Q108369395"
+  },
+  {
+   "nome": "Cassero di Citerna",
+   "comune": "Citerna",
+   "x": 27024.5,
+   "z": 73783.8,
+   "peso": 0,
+   "id": "Q55136053"
+  },
+  {
+   "nome": "Castel Benelli di Bellaria-Igea Marina",
+   "comune": "Bellaria-Igea Marina",
+   "x": 54995.2,
+   "z": 4912.3,
+   "peso": 0,
+   "id": "Q113341559"
+  },
+  {
+   "nome": "Castello di Macerata Feltria",
+   "comune": "Macerata Feltria",
+   "x": 53481.3,
+   "z": 39904.4,
+   "peso": 0,
+   "id": "Q113576786"
+  },
+  {
+   "nome": "Castello di Mondolfo",
+   "comune": "Mondolfo",
+   "x": 105878.0,
+   "z": 45451.3,
+   "peso": 0,
+   "id": "Q113576787"
+  },
+  {
+   "nome": "Castello di Montecalvo in Foglia",
+   "comune": "Montecalvo in Foglia",
+   "x": 68431.8,
+   "z": 38965.4,
+   "peso": 0,
+   "id": "Q113576788"
+  },
+  {
+   "nome": "Castello di Pietrarubbia",
+   "comune": "Pietrarubbia",
+   "x": 48335.5,
+   "z": 41227.7,
+   "peso": 0,
+   "id": "Q113576844"
+  },
+  {
+   "nome": "Castello di Sant'Ippolito",
+   "comune": "Sant'Ippolito",
+   "x": 87836.5,
+   "z": 52932.7,
+   "peso": 0,
+   "id": "Q113576845"
+  },
+  {
+   "nome": "Castello di Tavoleto",
+   "comune": "Tavoleto",
+   "x": 65418.2,
+   "z": 35525.9,
+   "peso": 0,
+   "id": "Q113576890"
+  },
+  {
+   "nome": "Castello di Monte Roberto",
+   "comune": "Monte Roberto",
+   "x": 109590.9,
+   "z": 75499.6,
+   "peso": 0,
+   "id": "Q113571526"
+  },
+  {
+   "nome": "Castello di Morro d'Alba",
+   "comune": "Morro d'Alba",
+   "x": 115646.5,
+   "z": 62088.1,
+   "peso": 0,
+   "id": "Q113571528"
+  },
+  {
+   "nome": "Castello di Portico e San Benedetto",
+   "comune": "Portico e San Benedetto",
+   "x": 268.1,
+   "z": 15233.3,
+   "peso": 0,
+   "id": "Q113303923"
+  },
+  {
+   "nome": "Castello di Cattolica",
+   "comune": "Cattolica",
+   "x": 77247.5,
+   "z": 22213.0,
+   "peso": 0,
+   "id": "Q106077129"
+  },
+  {
+   "nome": "Castello di Gemmano",
+   "comune": "Gemmano",
+   "x": 64587.4,
+   "z": 28884.2,
+   "peso": 0,
+   "id": "Q113341565"
+  },
+  {
+   "nome": "Castello Della Rovere",
+   "comune": "Sant'Ippolito",
+   "x": 91127.9,
+   "z": 50424.5,
+   "peso": 0,
+   "id": "Q113576891"
+  },
+  {
+   "nome": "Castello Leonardi di Montelabbate",
+   "comune": "Montelabbate",
+   "x": 81790.1,
+   "z": 35018.9,
+   "peso": 0,
+   "id": "Q113576791"
+  },
+  {
+   "nome": "Castello Malatestiano di Coriano",
+   "comune": "Coriano",
+   "x": 65841.5,
+   "z": 22150.2,
+   "peso": 0,
+   "id": "Q106082292"
+  },
+  {
+   "nome": "Castello Maniani di Vallefoglia",
+   "comune": "Vallefoglia",
+   "x": 82229.3,
+   "z": 37317.3,
+   "peso": 0,
+   "id": "Q113576893"
+  },
+  {
+   "nome": "Castello Marcosanti di Santarcangelo di Romagna",
+   "comune": "Santarcangelo di Romagna",
+   "x": 51348.5,
+   "z": 14160.4,
+   "peso": 0,
+   "id": "Q106074893"
+  },
+  {
+   "nome": "Castello degli Agolanti",
+   "comune": "Riccione",
+   "x": 70411.1,
+   "z": 19604.0,
+   "peso": 0,
+   "id": "Q106077065"
+  },
+  {
+   "nome": "Castello dei Marchesi Bourbon",
+   "comune": "Monte Santa Maria Tiberina",
+   "x": 30657.5,
+   "z": 80674.7,
+   "peso": 0,
+   "id": "Q112323129"
+  },
+  {
+   "nome": "Castello dei Pecorari",
+   "comune": "Piobbico",
+   "x": 57449.7,
+   "z": 61593.3,
+   "peso": 0,
+   "id": "Q72707045"
+  },
+  {
+   "nome": "Castello del Barone di Beaufort",
+   "comune": "Belforte all'Isauro",
+   "x": 47966.7,
+   "z": 49863.4,
+   "peso": 0,
+   "id": "Q66058165"
+  },
+  {
+   "nome": "Castello del Trivio",
+   "comune": "Verghereto",
+   "x": 21093.6,
+   "z": 43524.9,
+   "peso": 0,
+   "id": "Q113303941"
+  },
+  {
+   "nome": "Castello dell'Alpe della Valle di Bagno",
+   "x": 14044.8,
+   "z": 40963.7,
+   "peso": 0,
+   "id": "Q113303907"
+  },
+  {
+   "nome": "Castello di Acquabella",
+   "comune": "Santa Sofia",
+   "x": 5374.8,
+   "z": 25909.0,
+   "peso": 0,
+   "id": "Q113303930"
+  },
+  {
+   "nome": "Castello di Antico",
+   "comune": "Maiolo",
+   "x": 42034.7,
+   "z": 34083.7,
+   "peso": 0,
+   "id": "Q113341569"
+  },
+  {
+   "nome": "Castello di Auditore",
+   "comune": "Tavoleto",
+   "x": 63545.4,
+   "z": 38038.9,
+   "peso": 0,
+   "id": "Q113576839"
+  },
+  {
+   "nome": "Castello di Avacelli",
+   "comune": "Serra San Quirico",
+   "x": 97212.7,
+   "z": 76720.6,
+   "peso": 0,
+   "id": "Q113571378"
+  },
+  {
+   "nome": "Castello di Bascio",
+   "comune": "Casteldelci",
+   "x": 34625.0,
+   "z": 43745.0,
+   "peso": 0,
+   "id": "Q35993479"
+  },
+  {
+   "nome": "Castello di Basino",
+   "x": 16269.6,
+   "z": 13552.2,
+   "peso": 0,
+   "id": "Q113303914"
+  },
+  {
+   "nome": "Castello di Bibbiano",
+   "comune": "Capolona",
+   "x": 3220.9,
+   "z": 65623.0,
+   "peso": 0,
+   "id": "Q113459585"
+  },
+  {
+   "nome": "Castello di Caresto",
+   "comune": "Sarsina",
+   "x": 25450.2,
+   "z": 25261.9,
+   "peso": 0,
+   "id": "Q113303908"
+  },
+  {
+   "nome": "Castello di Castelnuovo",
+   "comune": "Meldola",
+   "x": 23508.7,
+   "z": 7951.5,
+   "peso": 0,
+   "id": "Q113303921"
+  },
+  {
+   "nome": "Castello di Castiglione Martellato",
+   "x": 15303.2,
+   "z": 41775.2,
+   "peso": 0,
+   "id": "Q113303942"
+  },
+  {
+   "nome": "Castello di Chianatro",
+   "x": 19578.9,
+   "z": 28912.1,
+   "peso": 0,
+   "id": "Q113303909"
+  },
+  {
+   "nome": "Castello di Colorio",
+   "x": 23206.6,
+   "z": 45573.0,
+   "peso": 0,
+   "id": "Q67014410"
+  },
+  {
+   "nome": "Castello di Cuzzano",
+   "comune": "Rocca San Casciano",
+   "x": 1823.8,
+   "z": 10663.9,
+   "peso": 0,
+   "id": "Q113303939"
+  },
+  {
+   "nome": "Castello di Facciano",
+   "x": 22254.2,
+   "z": 27464.2,
+   "peso": 0,
+   "id": "Q113303910"
+  },
+  {
+   "nome": "Castello di Fantella",
+   "comune": "Galeata",
+   "x": 5508.2,
+   "z": 17106.8,
+   "peso": 0,
+   "id": "Q113303926"
+  },
+  {
+   "nome": "Castello di Farneto",
+   "comune": "Vallefoglia",
+   "x": 79916.3,
+   "z": 39158.1,
+   "peso": 0,
+   "id": "Q113576790"
+  },
+  {
+   "nome": "Castello di Gattara",
+   "comune": "Casteldelci",
+   "x": 32749.2,
+   "z": 45025.4,
+   "peso": 0,
+   "id": "Q113341560"
+  },
+  {
+   "nome": "Castello di Lippiano",
+   "comune": "Monterchi",
+   "x": 27307.5,
+   "z": 77951.3,
+   "peso": 0,
+   "id": "Q68673804"
+  },
+  {
+   "nome": "Castello di Lizola",
+   "comune": "Sarsina",
+   "x": 25495.3,
+   "z": 27327.8,
+   "peso": 0,
+   "id": "Q113303934"
+  },
+  {
+   "nome": "Castello di Marazzano",
+   "comune": "Montescudo-Monte Colombo",
+   "x": 62434.1,
+   "z": 28805.1,
+   "peso": 0,
+   "id": "Q113341567"
+  },
+  {
+   "nome": "Castello di Meleto",
+   "comune": "Montegridolfo",
+   "x": 72661.4,
+   "z": 32937.3,
+   "peso": 0,
+   "id": "Q113341576"
+  },
+  {
+   "nome": "Castello di Mercurio",
+   "x": 21733.5,
+   "z": 20290.6,
+   "peso": 0,
+   "id": "Q113303935"
+  },
+  {
+   "nome": "Castello di Misano",
+   "comune": "Misano Adriatico",
+   "x": 70297.2,
+   "z": 22528.1,
+   "peso": 0,
+   "id": "Q113341571"
+  },
+  {
+   "nome": "Castello di Monte Cerro",
+   "comune": "Rocca San Casciano",
+   "x": 6402.2,
+   "z": 14136.1,
+   "peso": 0,
+   "id": "Q113303927"
+  },
+  {
+   "nome": "Castello di Monte Cornario",
+   "comune": "Verghereto",
+   "x": 20489.0,
+   "z": 41252.6,
+   "peso": 0,
+   "id": "Q113303943"
+  },
+  {
+   "nome": "Castello di Monte Maggio",
+   "comune": "San Marino",
+   "x": 49265.7,
+   "z": 26425.1,
+   "peso": 0,
+   "id": "Q113341578"
+  },
+  {
+   "nome": "Castello di Monte Vecchio dei Rocchi",
+   "comune": "Portico e San Benedetto",
+   "x": 3205.7,
+   "z": 16210.0,
+   "peso": 0,
+   "id": "Q113303928"
+  },
+  {
+   "nome": "Castello di Montealto",
+   "comune": "Santa Sofia",
+   "x": 6001.9,
+   "z": 26585.5,
+   "peso": 0,
+   "id": "Q113303931"
+  },
+  {
+   "nome": "Castello di Montefabbri",
+   "comune": "Petriano",
+   "x": 73870.7,
+   "z": 38888.1,
+   "peso": 0,
+   "id": "Q113576892"
+  },
+  {
+   "nome": "Castello di Montemontanaro",
+   "comune": "Montefelcino",
+   "x": 83831.1,
+   "z": 46838.6,
+   "peso": 0,
+   "id": "Q113576789"
+  },
+  {
+   "nome": "Castello di Montevecchio",
+   "comune": "Civitella di Romagna",
+   "x": 17906.3,
+   "z": 18853.4,
+   "peso": 0,
+   "id": "Q106074951"
+  },
+  {
+   "nome": "Castello di Montevecchio di Tedalasia",
+   "comune": "Civitella di Romagna",
+   "x": 13207.0,
+   "z": 21407.0,
+   "peso": 0,
+   "id": "Q113303917"
+  },
+  {
+   "nome": "Castello di Mustiolo",
+   "x": 19368.8,
+   "z": 17481.4,
+   "peso": 0,
+   "id": "Q113303915"
+  },
+  {
+   "nome": "Castello di Naro",
+   "x": 65417.6,
+   "z": 62588.0,
+   "peso": 0,
+   "id": "Q113576783"
+  },
+  {
+   "nome": "Castello di Novilara",
+   "comune": "Pesaro",
+   "x": 92503.4,
+   "z": 33548.1,
+   "peso": 0,
+   "id": "Q113576842"
+  },
+  {
+   "nome": "Castello di Orsarola",
+   "comune": "Portico e San Benedetto",
+   "x": 4461.3,
+   "z": 15193.5,
+   "peso": 0,
+   "id": "Q113303929"
+  },
+  {
+   "nome": "Castello di Particeta",
+   "comune": "Rocca San Casciano",
+   "x": 11315.4,
+   "z": 11479.7,
+   "peso": 0,
+   "id": "Q113303918"
+  },
+  {
+   "nome": "Castello di Pereto",
+   "comune": "Sant'Agata Feltria",
+   "x": 33181.7,
+   "z": 36446.4,
+   "peso": 0,
+   "id": "Q113341581"
+  },
+  {
+   "nome": "Castello di Petrella Guidi",
+   "comune": "Pennabilli",
+   "x": 37251.1,
+   "z": 35776.6,
+   "peso": 0,
+   "id": "Q113341583"
+  },
+  {
+   "nome": "Castello di Piega",
+   "comune": "San Leo",
+   "x": 43701.0,
+   "z": 27531.9,
+   "peso": 0,
+   "id": "Q113341579"
+  },
+  {
+   "nome": "Castello di Pietracuta",
+   "comune": "Verucchio",
+   "x": 48375.3,
+   "z": 23445.7,
+   "peso": 0,
+   "id": "Q113341580"
+  },
+  {
+   "nome": "Castello di Piticchio",
+   "comune": "Serra de' Conti",
+   "x": 96201.3,
+   "z": 69238.7,
+   "peso": 0,
+   "id": "Q113571383"
+  },
+  {
+   "nome": "Castello di Poggio Ubaldo",
+   "x": 2795.2,
+   "z": 28469.1,
+   "peso": 0,
+   "id": "Q113303932"
+  },
+  {
+   "nome": "Castello di Pratalina",
+   "comune": "Santa Sofia",
+   "x": 15305.5,
+   "z": 24685.3,
+   "peso": 0,
+   "id": "Q113303919"
+  },
+  {
+   "nome": "Castello di Rassina",
+   "comune": "Chitignano",
+   "x": 4614.8,
+   "z": 56731.0,
+   "peso": 0,
+   "id": "Q113459589"
+  },
+  {
+   "nome": "Castello di Reforzate",
+   "comune": "Sant'Ippolito",
+   "x": 87807.0,
+   "z": 54962.0,
+   "peso": 0,
+   "id": "Q113576846"
+  },
+  {
+   "nome": "Castello di Ridracoli",
+   "x": 4490.1,
+   "z": 31553.8,
+   "peso": 0,
+   "id": "Q113303911"
+  },
+  {
+   "nome": "Castello di Ripalta",
+   "comune": "Cartoceto",
+   "x": 87957.1,
+   "z": 42722.1,
+   "peso": 0,
+   "id": "Q113576784"
+  },
+  {
+   "nome": "Castello di San Benedetto",
+   "x": 4175.2,
+   "z": 27217.0,
+   "peso": 0,
+   "id": "Q113303933"
+  },
+  {
+   "nome": "Castello di San Savino",
+   "comune": "San Clemente",
+   "x": 65510.1,
+   "z": 24948.0,
+   "peso": 0,
+   "id": "Q106075040"
+  },
+  {
+   "nome": "Castello di San Zenone",
+   "comune": "Galeata",
+   "x": 7263.5,
+   "z": 16580.8,
+   "peso": 0,
+   "id": "Q113303920"
+  },
+  {
+   "nome": "Castello di Santo Stefano",
+   "x": 23732.4,
+   "z": 31224.7,
+   "peso": 0,
+   "id": "Q113303944"
+  },
+  {
+   "nome": "Castello di Sarna",
+   "comune": "Chitignano",
+   "x": 7421.1,
+   "z": 53403.7,
+   "peso": 0,
+   "id": "Q113459588"
+  },
+  {
+   "nome": "Castello di Scavolino",
+   "comune": "Pennabilli",
+   "x": 41833.5,
+   "z": 37476.4,
+   "peso": 0,
+   "id": "Q113341575"
+  },
+  {
+   "nome": "Castello di Secchiano",
+   "comune": "Talamello",
+   "x": 42971.6,
+   "z": 25855.0,
+   "peso": 0,
+   "id": "Q113341574"
+  },
+  {
+   "nome": "Castello di Senatello",
+   "comune": "Casteldelci",
+   "x": 26720.6,
+   "z": 43401.8,
+   "peso": 0,
+   "id": "Q113341562"
+  },
+  {
+   "nome": "Castello di Sorbano",
+   "comune": "Sarsina",
+   "x": 30123.6,
+   "z": 26262.8,
+   "peso": 0,
+   "id": "Q113303937"
+  },
+  {
+   "nome": "Castello di Valdagneta",
+   "x": 20655.1,
+   "z": 27868.6,
+   "peso": 0,
+   "id": "Q113303912"
+  },
+  {
+   "nome": "Castello di Voltre",
+   "x": 20651.8,
+   "z": 15499.2,
+   "peso": 0,
+   "id": "Q113303916"
+  },
+  {
+   "nome": "Castelnuovo di Auditore",
+   "comune": "Tavoleto",
+   "x": 64133.1,
+   "z": 33182.1,
+   "peso": 0,
+   "id": "Q113576840"
+  },
+  {
+   "nome": "Forte Cardeto di Ancona",
+   "comune": "Ancona",
+   "x": 140393.8,
+   "z": 59655.4,
+   "peso": 0,
+   "id": "Q111708543"
+  },
+  {
+   "nome": "Forte napoleonico di Portonovo",
+   "comune": "Camerano",
+   "x": 146222.2,
+   "z": 65689.4,
+   "peso": 0,
+   "id": "Q113571411"
+  },
+  {
+   "nome": "Fortezza di Castelnuovo",
+   "comune": "Capolona",
+   "x": 6055.5,
+   "z": 67334.2,
+   "peso": 0,
+   "id": "Q113459599"
+  },
+  {
+   "nome": "Fortilizio di Castelluccio",
+   "x": 18303.2,
+   "z": 24905.7,
+   "peso": 0,
+   "id": "Q113303945"
+  },
+  {
+   "nome": "Rocca di Casteldelci",
+   "comune": "Casteldelci",
+   "x": 30153.9,
+   "z": 41375.9,
+   "peso": 0,
+   "id": "Q113341492"
+  },
+  {
+   "nome": "Rocca di Saludecio",
+   "comune": "Saludecio",
+   "x": 71440.9,
+   "z": 32296.3,
+   "peso": 0,
+   "id": "Q113341501"
+  },
+  {
+   "nome": "Rocca di Pergola",
+   "comune": "Pergola",
+   "x": 84960.8,
+   "z": 66727.6,
+   "peso": 0,
+   "id": "Q113576804"
+  },
+  {
+   "nome": "Rocca di San Costanzo",
+   "comune": "San Costanzo",
+   "x": 103734.8,
+   "z": 44252.1,
+   "peso": 0,
+   "id": "Q113576894"
+  },
+  {
+   "nome": "Rocca Malatestiana di Fossombrone",
+   "comune": "Fossombrone",
+   "x": 82569.9,
+   "z": 52317.9,
+   "peso": 0,
+   "id": "Q113576802"
+  },
+  {
+   "nome": "Rocca Malatestiana di Pennabilli",
+   "comune": "Pennabilli",
+   "x": 39143.3,
+   "z": 38554.1,
+   "peso": 0,
+   "id": "Q113341500"
+  },
+  {
+   "nome": "Rocca Malatestiana di Montescudo",
+   "comune": "Montescudo-Monte Colombo",
+   "x": 61237.7,
+   "z": 27083.3,
+   "peso": 0,
+   "id": "Q106075058"
+  },
+  {
+   "nome": "Rocca Pratiffi di Sant'Agata Feltria",
+   "comune": "Sant'Agata Feltria",
+   "x": 34764.5,
+   "z": 37267.1,
+   "peso": 0,
+   "id": "Q113341503"
+  },
+  {
+   "nome": "Rocca di Montaiate",
+   "comune": "Frontone",
+   "x": 80772.0,
+   "z": 70272.7,
+   "peso": 0,
+   "id": "Q113576805"
+  },
+  {
+   "nome": "Rocca di Polenta",
+   "comune": "Bertinoro",
+   "x": 27825.5,
+   "z": 5265.6,
+   "peso": 0,
+   "id": "Q106075292"
+  },
+  {
+   "nome": "Rocca di Rotondo",
+   "comune": "Serra Sant'Abbondio",
+   "x": 85661.6,
+   "z": 74271.0,
+   "peso": 0,
+   "id": "Q113571638"
+  },
+  {
+   "nome": "Rocca di Uffogliano",
+   "comune": "San Leo",
+   "x": 44095.3,
+   "z": 24081.9,
+   "peso": 0,
+   "id": "Q113341499"
+  },
+  {
+   "nome": "castello dei Conti Oliva",
+   "comune": "Frontino",
+   "x": 46062.8,
+   "z": 46025.5,
+   "peso": 0,
+   "id": "Q54871550"
+  },
+  {
+   "nome": "castello di Genga",
+   "comune": "Genga",
+   "x": 93259.0,
+   "z": 81422.6,
+   "peso": 0,
+   "id": "Q111843964"
+  },
+  {
+   "nome": "castello di Grizano",
+   "comune": "Predappio",
+   "x": 12866.0,
+   "z": 8702.8,
+   "peso": 0,
+   "id": "Q113303925"
+  }
+ ],
+ "citta": [
+  {
+   "nome": "Rimini",
+   "x": 63301.8,
+   "z": 11579.7,
+   "abitanti": 151025.0,
+   "id": "Q13369"
+  },
+  {
+   "nome": "Ancona",
+   "x": 140017.9,
+   "z": 60082.7,
+   "abitanti": 100670.0,
+   "id": "Q3415"
+  },
+  {
+   "nome": "Arezzo",
+   "x": 7663.0,
+   "z": 77798.2,
+   "abitanti": 96471.0,
+   "id": "Q13378"
+  },
+  {
+   "nome": "Cesena",
+   "x": 36465.2,
+   "z": 3405.7,
+   "abitanti": 95572.0,
+   "id": "Q6662"
+  },
+  {
+   "nome": "Pesaro",
+   "x": 91067.9,
+   "z": 28016.9,
+   "abitanti": 95117.0,
+   "id": "Q13134"
+  },
+  {
+   "nome": "Fano",
+   "x": 99191.5,
+   "z": 35467.8,
+   "abitanti": 59801.0,
+   "id": "Q13142"
+  },
+  {
+   "nome": "Senigallia",
+   "x": 115816.1,
+   "z": 49685.8,
+   "abitanti": 43719.0,
+   "id": "Q124925"
+  },
+  {
+   "nome": "Jesi",
+   "x": 118303.9,
+   "z": 70690.4,
+   "abitanti": 39532.0,
+   "id": "Q13144"
+  },
+  {
+   "nome": "Città di Castello",
+   "x": 36808.6,
+   "z": 78546.5,
+   "abitanti": 37918.0,
+   "id": "Q20413"
+  },
+  {
+   "nome": "Osimo",
+   "x": 137435.6,
+   "z": 74632.1,
+   "abitanti": 34742.0,
+   "id": "Q124554"
+  },
+  {
+   "nome": "Sansepolcro",
+   "x": 29197.8,
+   "z": 65371.2,
+   "abitanti": 15240.0,
+   "id": "Q52098"
+  },
+  {
+   "nome": "Urbino",
+   "x": 68975.8,
+   "z": 48692.4,
+   "abitanti": 13859.0,
+   "id": "Q2759"
+  },
+  {
+   "nome": "Fossombrone",
+   "x": 82611.7,
+   "z": 52652.8,
+   "abitanti": 9007.0,
+   "id": "Q190646"
+  },
+  {
+   "nome": "Cagli",
+   "x": 69874.8,
+   "z": 68492.2,
+   "abitanti": 7835.0,
+   "id": "Q190514"
+  },
+  {
+   "nome": "San Marino",
+   "x": 53630.1,
+   "z": 25366.0,
+   "abitanti": 0.0,
+   "id": ""
+  }
+ ],
+ "villaggi": [
+  {
+   "nome": "Riccione",
+   "x": 69874.2,
+   "z": 18159.4,
+   "abitanti": 34315.0,
+   "id": "Q111888"
+  },
+  {
+   "nome": "Falconara Marittima",
+   "x": 130322.9,
+   "z": 58781.7,
+   "abitanti": 26161.0,
+   "id": "Q124005"
+  },
+  {
+   "nome": "Santarcangelo di Romagna",
+   "x": 53544.5,
+   "z": 11181.5,
+   "abitanti": 22375.0,
+   "id": "Q111954"
+  },
+  {
+   "nome": "Bellaria-Igea Marina",
+   "x": 53800.6,
+   "z": 1542.9,
+   "abitanti": 19572.0,
+   "id": "Q111792"
+  },
+  {
+   "nome": "Castelfidardo",
+   "x": 142650.6,
+   "z": 76990.7,
+   "abitanti": 18336.0,
+   "id": "Q123833"
+  },
+  {
+   "nome": "Savignano sul Rubicone",
+   "x": 49275.7,
+   "z": 8433.1,
+   "abitanti": 18107.0,
+   "id": "Q99957"
+  },
+  {
+   "nome": "Cattolica",
+   "x": 77006.5,
+   "z": 22741.9,
+   "abitanti": 16584.0,
+   "id": "Q111800"
+  },
+  {
+   "nome": "Vallefoglia",
+   "x": 82160.0,
+   "z": 37228.4,
+   "abitanti": 14954.0,
+   "id": "Q15516697"
+  },
+  {
+   "nome": "Mondolfo",
+   "x": 105880.6,
+   "z": 45495.5,
+   "abitanti": 14432.0,
+   "id": "Q207185"
+  },
+  {
+   "nome": "Misano Adriatico",
+   "x": 73903.0,
+   "z": 21844.4,
+   "abitanti": 14174.0,
+   "id": "Q111818"
+  },
+  {
+   "nome": "Chiaravalle",
+   "x": 124624.7,
+   "z": 62181.2,
+   "abitanti": 14170.0,
+   "id": "Q123941"
+  },
+  {
+   "nome": "Loreto",
+   "x": 147654.9,
+   "z": 79565.7,
+   "abitanti": 13045.0,
+   "id": "Q124110"
+  },
+  {
+   "nome": "San Mauro Pascoli",
+   "x": 51142.4,
+   "z": 7103.3,
+   "abitanti": 12482.0,
+   "id": "Q99954"
+  },
+  {
+   "nome": "Bibbiena",
+   "x": 2664.2,
+   "z": 51723.0,
+   "abitanti": 11949.0,
+   "id": "Q52066"
+  },
+  {
+   "nome": "Bertinoro",
+   "x": 28466.1,
+   "z": 1543.4,
+   "abitanti": 11207.0,
+   "id": "Q99934"
+  },
+  {
+   "nome": "Gambettola",
+   "x": 44468.8,
+   "z": 5258.3,
+   "abitanti": 11009.0,
+   "id": "Q99942"
+  },
+  {
+   "nome": "San Giustino",
+   "x": 31830.2,
+   "z": 68386.7,
+   "abitanti": 11008.0,
+   "id": "Q20518"
+  },
+  {
+   "nome": "Coriano",
+   "x": 65921.0,
+   "z": 21613.3,
+   "abitanti": 10477.0,
+   "id": "Q111804"
+  },
+  {
+   "nome": "Meldola",
+   "x": 23127.4,
+   "z": 3383.0,
+   "abitanti": 10046.0,
+   "id": "Q99945"
+  },
+  {
+   "nome": "Verucchio",
+   "x": 51550.1,
+   "z": 20065.9,
+   "abitanti": 10034.0,
+   "id": "Q111972"
+  },
+  {
+   "nome": "Montemarciano",
+   "x": 123334.4,
+   "z": 57723.6,
+   "abitanti": 9829.0,
+   "id": "Q124342"
+  },
+  {
+   "nome": "Gatteo",
+   "x": 50143.8,
+   "z": 2982.4,
+   "abitanti": 9531.0,
+   "id": "Q99943"
+  },
+  {
+   "nome": "San Giovanni in Marignano",
+   "x": 75018.0,
+   "z": 24879.6,
+   "abitanti": 9438.0,
+   "id": "Q111937"
+  },
+  {
+   "nome": "Filottrano",
+   "x": 126842.5,
+   "z": 80516.1,
+   "abitanti": 8851.0,
+   "id": "Q124029"
+  },
+  {
+   "nome": "Fermignano",
+   "x": 69630.5,
+   "z": 54092.0,
+   "abitanti": 8278.0,
+   "id": "Q190623"
+  },
+  {
+   "nome": "Tavullia",
+   "x": 78214.7,
+   "z": 29451.4,
+   "abitanti": 8038.0,
+   "id": "Q207664"
+  },
+  {
+   "nome": "Cartoceto",
+   "x": 88766.3,
+   "z": 44240.0,
+   "abitanti": 7955.0,
+   "id": "Q190566"
+  },
+  {
+   "nome": "Trecastelli",
+   "x": 106832.1,
+   "z": 54353.4,
+   "abitanti": 7619.0,
+   "id": "Q15516624"
+  },
+  {
+   "nome": "Morciano di Romagna",
+   "x": 69914.6,
+   "z": 27418.7,
+   "abitanti": 7299.0,
+   "id": "Q111862"
+  },
+  {
+   "nome": "Longiano",
+   "x": 44470.7,
+   "z": 8962.1,
+   "abitanti": 7152.0,
+   "id": "Q99944"
+  },
+  {
+   "nome": "Novafeltria",
+   "x": 41033.7,
+   "z": 29848.0,
+   "abitanti": 7093.0,
+   "id": "Q111868"
+  },
+  {
+   "nome": "Montelabbate",
+   "x": 81277.1,
+   "z": 34885.9,
+   "abitanti": 7088.0,
+   "id": "Q207409"
+  },
+  {
+   "nome": "Montescudo-Monte Colombo",
+   "x": 61882.8,
+   "z": 27448.8,
+   "abitanti": 7040.0,
+   "id": "Q21946878"
+  },
+  {
+   "nome": "Camerano",
+   "x": 143066.1,
+   "z": 69919.5,
+   "abitanti": 6977.0,
+   "id": "Q123632"
+  },
+  {
+   "nome": "Urbania",
+   "x": 59718.5,
+   "z": 55109.6,
+   "abitanti": 6927.0,
+   "id": "Q190134"
+  },
+  {
+   "nome": "Mercato Saraceno",
+   "x": 33775.4,
+   "z": 23774.1,
+   "abitanti": 6839.0,
+   "id": "Q99946"
+  },
+  {
+   "nome": "Sassoferrato",
+   "x": 86873.1,
+   "z": 81678.5,
+   "abitanti": 6719.0,
+   "id": "Q124886"
+  },
+  {
+   "nome": "Monte San Vito",
+   "x": 120215.7,
+   "z": 62143.7,
+   "abitanti": 6672.0,
+   "id": "Q124256"
+  },
+  {
+   "nome": "Subbiano",
+   "x": 7256.2,
+   "z": 64803.0,
+   "abitanti": 6424.0,
+   "id": "Q52102"
+  },
+  {
+   "nome": "Predappio",
+   "x": 16579.9,
+   "z": 6602.9,
+   "abitanti": 6359.0,
+   "id": "Q99950"
+  },
+  {
+   "nome": "Ostra",
+   "x": 111089.1,
+   "z": 60893.9,
+   "abitanti": 6218.0,
+   "id": "Q124572"
+  },
+  {
+   "nome": "Maiolati Spontini",
+   "x": 108087.4,
+   "z": 75978.0,
+   "abitanti": 5927.0,
+   "id": "Q124139"
+  },
+  {
+   "nome": "San Clemente",
+   "x": 68055.0,
+   "z": 25512.9,
+   "abitanti": 5795.0,
+   "id": "Q111906"
+  },
+  {
+   "nome": "Pergola",
+   "x": 85002.8,
+   "z": 66493.6,
+   "abitanti": 5716.0,
+   "id": "Q207463"
+  },
+  {
+   "nome": "Gabicce Mare",
+   "x": 78417.9,
+   "z": 21801.3,
+   "abitanti": 5436.0,
+   "id": "Q206966"
+  },
+  {
+   "nome": "Anghiari",
+   "x": 22007.1,
+   "z": 69119.9,
+   "abitanti": 5320.0,
+   "id": "Q52063"
+  },
+  {
+   "nome": "Capolona",
+   "x": 6643.4,
+   "z": 66157.9,
+   "abitanti": 5191.0,
+   "id": "Q52068"
+  },
+  {
+   "nome": "Castelbellino",
+   "x": 110231.1,
+   "z": 74778.1,
+   "abitanti": 4928.0,
+   "id": "Q123790"
+  },
+  {
+   "nome": "Gradara",
+   "x": 79639.1,
+   "z": 24902.5,
+   "abitanti": 4912.0,
+   "id": "Q206990"
+  },
+  {
+   "nome": "Sassocorvaro Auditore",
+   "x": 57667.6,
+   "z": 42631.1,
+   "abitanti": 4901.0,
+   "id": "Q59814737"
+  },
+  {
+   "nome": "Corinaldo",
+   "x": 102145.7,
+   "z": 56953.6,
+   "abitanti": 4737.0,
+   "id": "Q123965"
+  },
+  {
+   "nome": "San Costanzo",
+   "x": 104051.4,
+   "z": 43790.8,
+   "abitanti": 4664.0,
+   "id": "Q207543"
+  },
+  {
+   "nome": "Agugliano",
+   "x": 129578.0,
+   "z": 68366.2,
+   "abitanti": 4650.0,
+   "id": "Q123505"
+  },
+  {
+   "nome": "Polverigi",
+   "x": 130258.0,
+   "z": 70367.9,
+   "abitanti": 4553.0,
+   "id": "Q124662"
+  },
+  {
+   "nome": "Cupramontana",
+   "x": 107974.7,
+   "z": 79445.2,
+   "abitanti": 4345.0,
+   "id": "Q123981"
+  },
+  {
+   "nome": "Arcevia",
+   "x": 93552.0,
+   "z": 75422.8,
+   "abitanti": 4209.0,
+   "id": "Q123540"
+  },
+  {
+   "nome": "Acqualagna",
+   "x": 71770.8,
+   "z": 60739.7,
+   "abitanti": 4152.0,
+   "id": "Q190164"
+  },
+  {
+   "nome": "Santa Sofia",
+   "x": 9693.3,
+   "z": 23704.0,
+   "abitanti": 4040.0,
+   "id": "Q99955"
+  },
+  {
+   "nome": "Sant'Angelo in Vado",
+   "x": 50920.7,
+   "z": 55467.7,
+   "abitanti": 3915.0,
+   "id": "Q493800"
+  },
+  {
+   "nome": "Santa Maria Nuova",
+   "x": 123557.9,
+   "z": 73718.6,
+   "abitanti": 3875.0,
+   "id": "Q124858"
+  },
+  {
+   "nome": "Civitella di Romagna",
+   "x": 12393.1,
+   "z": 18160.5,
+   "abitanti": 3620.0,
+   "id": "Q99938"
+  },
+  {
+   "nome": "Castelplanio",
+   "x": 104974.4,
+   "z": 74085.4,
+   "abitanti": 3619.0,
+   "id": "Q123893"
+  },
+  {
+   "nome": "Mondavio",
+   "x": 95699.3,
+   "z": 54214.8,
+   "abitanti": 3581.0,
+   "id": "Q207161"
+  },
+  {
+   "nome": "Roncofreddo",
+   "x": 43300.3,
+   "z": 13521.9,
+   "abitanti": 3558.0,
+   "id": "Q99953"
+  },
+  {
+   "nome": "Serra de' Conti",
+   "x": 101431.5,
+   "z": 68817.7,
+   "abitanti": 3532.0,
+   "id": "Q124951"
+  },
+  {
+   "nome": "Citerna",
+   "x": 26964.0,
+   "z": 73968.6,
+   "abitanti": 3397.0,
+   "id": "Q20403"
+  },
+  {
+   "nome": "Sarsina",
+   "x": 29755.4,
+   "z": 27472.2,
+   "abitanti": 3289.0,
+   "id": "Q99956"
+  },
+  {
+   "nome": "Saludecio",
+   "x": 71431.8,
+   "z": 32288.5,
+   "abitanti": 3276.0,
+   "id": "Q111900"
+  },
+  {
+   "nome": "Monsano",
+   "x": 118579.5,
+   "z": 66259.7,
+   "abitanti": 3178.0,
+   "id": "Q124197"
+  },
+  {
+   "nome": "San Lorenzo in Campo",
+   "x": 93979.3,
+   "z": 61908.7,
+   "abitanti": 3173.0,
+   "id": "Q207568"
+  },
+  {
+   "nome": "Sogliano al Rubicone",
+   "x": 41802.1,
+   "z": 18222.4,
+   "abitanti": 3164.0,
+   "id": "Q99958"
+  },
+  {
+   "nome": "Ostra Vetere",
+   "x": 102947.5,
+   "z": 61967.3,
+   "abitanti": 3024.0,
+   "id": "Q124593"
+  },
+  {
+   "nome": "Monte Roberto",
+   "x": 109607.2,
+   "z": 75505.5,
+   "abitanti": 2989.0,
+   "id": "Q124221"
+  },
+  {
+   "nome": "Pieve Santo Stefano",
+   "x": 21017.7,
+   "z": 54580.8,
+   "abitanti": 2950.0,
+   "id": "Q52094"
+  },
+  {
+   "nome": "Castel Focognano",
+   "x": 502.8,
+   "z": 56614.6,
+   "abitanti": 2947.0,
+   "id": "Q52070"
+  },
+  {
+   "nome": "Borghi",
+   "x": 46305.2,
+   "z": 14639.1,
+   "abitanti": 2927.0,
+   "id": "Q99935"
+  },
+  {
+   "nome": "San Leo",
+   "x": 45284.9,
+   "z": 29737.1,
+   "abitanti": 2923.0,
+   "id": "Q111942"
+  },
+  {
+   "nome": "Monte Porzio",
+   "x": 101899.4,
+   "z": 52401.3,
+   "abitanti": 2837.0,
+   "id": "Q207267"
+  },
+  {
+   "nome": "Petriano",
+   "x": 76706.3,
+   "z": 42505.6,
+   "abitanti": 2819.0,
+   "id": "Q207471"
+  },
+  {
+   "nome": "Montecalvo in Foglia",
+   "x": 68488.1,
+   "z": 39098.9,
+   "abitanti": 2794.0,
+   "id": "Q207372"
+  },
+  {
+   "nome": "Pennabilli",
+   "x": 39117.5,
+   "z": 38333.1,
+   "abitanti": 2704.0,
+   "id": "Q111878"
+  },
+  {
+   "nome": "Galeata",
+   "x": 11056.3,
+   "z": 18154.6,
+   "abitanti": 2592.0,
+   "id": "Q99941"
+  },
+  {
+   "nome": "Serra San Quirico",
+   "x": 99703.4,
+   "z": 79336.8,
+   "abitanti": 2472.0,
+   "id": "Q124979"
+  },
+  {
+   "nome": "Camerata Picena",
+   "x": 126841.7,
+   "z": 64525.7,
+   "abitanti": 2460.0,
+   "id": "Q123669"
+  },
+  {
+   "nome": "Montefelcino",
+   "x": 84753.8,
+   "z": 47584.2,
+   "abitanti": 2426.0,
+   "id": "Q207402"
+  },
+  {
+   "nome": "Montefiore Conca",
+   "x": 67252.0,
+   "z": 31133.5,
+   "abitanti": 2324.0,
+   "id": "Q111833"
+  },
+  {
+   "nome": "Staffolo",
+   "x": 113549.0,
+   "z": 80841.0,
+   "abitanti": 2193.0,
+   "id": "Q125015"
+  },
+  {
+   "nome": "Mombaroccio",
+   "x": 86481.3,
+   "z": 40630.3,
+   "abitanti": 2169.0,
+   "id": "Q207139"
+  },
+  {
+   "nome": "Offagna",
+   "x": 134087.9,
+   "z": 70102.4,
+   "abitanti": 2127.0,
+   "id": "Q124512"
+  },
+  {
+   "nome": "Belvedere Ostrense",
+   "x": 111798.4,
+   "z": 64460.2,
+   "abitanti": 2104.0,
+   "id": "Q123607"
+  },
+  {
+   "nome": "Piandimeleto",
+   "x": 50893.5,
+   "z": 48859.1,
+   "abitanti": 2048.0,
+   "id": "Q207489"
+  },
+  {
+   "nome": "Pietralunga",
+   "x": 52881.1,
+   "z": 80177.0,
+   "abitanti": 1991.0,
+   "id": "Q20513"
+  },
+  {
+   "nome": "San Marcello",
+   "x": 115005.3,
+   "z": 64832.1,
+   "abitanti": 1991.0,
+   "id": "Q124815"
+  },
+  {
+   "nome": "Sant'Agata Feltria",
+   "x": 34446.7,
+   "z": 33329.0,
+   "abitanti": 1962.0,
+   "id": "Q111949"
+  },
+  {
+   "nome": "Cantiano",
+   "x": 68391.6,
+   "z": 76766.8,
+   "abitanti": 1945.0,
+   "id": "Q190535"
+  },
+  {
+   "nome": "Macerata Feltria",
+   "x": 53219.5,
+   "z": 40063.2,
+   "abitanti": 1886.0,
+   "id": "Q207070"
+  },
+  {
+   "nome": "Montecarotto",
+   "x": 103598.7,
+   "z": 70548.2,
+   "abitanti": 1880.0,
+   "id": "Q124307"
+  },
+  {
+   "nome": "Chiusi della Verna",
+   "x": 12472.5,
+   "z": 51679.5,
+   "abitanti": 1878.0,
+   "id": "Q52077"
+  },
+  {
+   "nome": "Rocca San Casciano",
+   "x": 5748.8,
+   "z": 10720.7,
+   "abitanti": 1847.0,
+   "id": "Q99952"
+  },
+  {
+   "nome": "Piobbico",
+   "x": 58750.9,
+   "z": 63978.9,
+   "abitanti": 1813.0,
+   "id": "Q207516"
+  },
+  {
+   "nome": "Morro d'Alba",
+   "x": 115586.3,
+   "z": 62121.7,
+   "abitanti": 1796.0,
+   "id": "Q124436"
+  },
+  {
+   "nome": "Rosora",
+   "x": 104045.1,
+   "z": 75385.5,
+   "abitanti": 1791.0,
+   "id": "Q124790"
+  },
+  {
+   "nome": "Verghereto",
+   "x": 21772.8,
+   "z": 39662.4,
+   "abitanti": 1747.0,
+   "id": "Q99960"
+  },
+  {
+   "nome": "Monterchi",
+   "x": 26619.4,
+   "z": 74964.3,
+   "abitanti": 1706.0,
+   "id": "Q52088"
+  },
+  {
+   "nome": "Carpegna",
+   "x": 44755.3,
+   "z": 42476.7,
+   "abitanti": 1695.0,
+   "id": "Q190554"
+  },
+  {
+   "nome": "Montiano",
+   "x": 41800.9,
+   "z": 8962.9,
+   "abitanti": 1684.0,
+   "id": "Q99948"
+  },
+  {
+   "nome": "Apecchio",
+   "x": 51366.4,
+   "z": 67207.4,
+   "abitanti": 1657.0,
+   "id": "Q190198"
+  },
+  {
+   "nome": "Dovadola",
+   "x": 8446.8,
+   "z": 5178.8,
+   "abitanti": 1622.0,
+   "id": "Q99939"
+  },
+  {
+   "nome": "Genga",
+   "x": 93270.8,
+   "z": 81297.4,
+   "abitanti": 1593.0,
+   "id": "Q124067"
+  },
+  {
+   "nome": "Castelleone di Suasa",
+   "x": 96412.9,
+   "z": 61615.9,
+   "abitanti": 1539.0,
+   "id": "Q123866"
+  },
+  {
+   "nome": "Sant'Ippolito",
+   "x": 87843.4,
+   "z": 53082.4,
+   "abitanti": 1511.0,
+   "id": "Q207597"
+  },
+  {
+   "nome": "Lunano",
+   "x": 53137.7,
+   "z": 48172.1,
+   "abitanti": 1411.0,
+   "id": "Q207049"
+  },
+  {
+   "nome": "Sassofeltrio",
+   "x": 58611.5,
+   "z": 30208.0,
+   "abitanti": 1385.0,
+   "id": "Q207625"
+  },
+  {
+   "nome": "Mondaino",
+   "x": 71671.1,
+   "z": 34162.7,
+   "abitanti": 1362.0,
+   "id": "Q111824"
+  },
+  {
+   "nome": "Mercatello sul Metauro",
+   "x": 44778.3,
+   "z": 57398.3,
+   "abitanti": 1346.0,
+   "id": "Q207099"
+  },
+  {
+   "nome": "Caprese Michelangelo",
+   "x": 16457.3,
+   "z": 58084.0,
+   "abitanti": 1324.0,
+   "id": "Q52069"
+  },
+  {
+   "nome": "Barbara",
+   "x": 100334.4,
+   "z": 64542.3,
+   "abitanti": 1268.0,
+   "id": "Q123567"
+  },
+  {
+   "nome": "Frontone",
+   "x": 77260.5,
+   "z": 72074.2,
+   "abitanti": 1193.0,
+   "id": "Q206951"
+  },
+  {
+   "nome": "Gemmano",
+   "x": 64566.6,
+   "z": 29291.7,
+   "abitanti": 1172.0,
+   "id": "Q111807"
+  },
+  {
+   "nome": "Sestino",
+   "x": 41716.4,
+   "z": 50382.4,
+   "abitanti": 1152.0,
+   "id": "Q52099"
+  },
+  {
+   "nome": "Monte Grimano Terme",
+   "x": 55715.8,
+   "z": 33158.2,
+   "abitanti": 1121.0,
+   "id": "Q207231"
+  },
+  {
+   "nome": "Mercatino Conca",
+   "x": 57204.7,
+   "z": 32591.5,
+   "abitanti": 1098.0,
+   "id": "Q207124"
+  },
+  {
+   "nome": "Talamello",
+   "x": 40707.2,
+   "z": 28794.6,
+   "abitanti": 1072.0,
+   "id": "Q111961"
+  },
+  {
+   "nome": "Montecopiolo",
+   "x": 46605.3,
+   "z": 35863.2,
+   "abitanti": 1038.0,
+   "id": "Q207395"
+  },
+  {
+   "nome": "Montegridolfo",
+   "x": 73085.1,
+   "z": 33820.7,
+   "abitanti": 1037.0,
+   "id": "Q111856"
+  },
+  {
+   "nome": "Monte Santa Maria Tiberina",
+   "x": 30691.7,
+   "z": 80789.5,
+   "abitanti": 1033.0,
+   "id": "Q20477"
+  },
+  {
+   "nome": "Talla",
+   "x": 473.3,
+   "z": 62234.7,
+   "abitanti": 970.0,
+   "id": "Q52103"
+  },
+  {
+   "nome": "Mergo",
+   "x": 101440.3,
+   "z": 76604.8,
+   "abitanti": 970.0,
+   "id": "Q124173"
+  },
+  {
+   "nome": "Badia Tedalda",
+   "x": 32716.3,
+   "z": 50655.0,
+   "abitanti": 950.0,
+   "id": "Q52065"
+  },
+  {
+   "nome": "San Paolo di Jesi",
+   "x": 112576.0,
+   "z": 78256.8,
+   "abitanti": 899.0,
+   "id": "Q124836"
+  },
+  {
+   "nome": "Chitignano",
+   "x": 8109.3,
+   "z": 55548.3,
+   "abitanti": 878.0,
+   "id": "Q52076"
+  },
+  {
+   "nome": "Serra Sant'Abbondio",
+   "x": 79876.8,
+   "z": 74683.8,
+   "abitanti": 840.0,
+   "id": "Q207633"
+  },
+  {
+   "nome": "Fratte Rosa",
+   "x": 90321.5,
+   "z": 58917.8,
+   "abitanti": 818.0,
+   "id": "Q203168"
+  },
+  {
+   "nome": "Tavoleto",
+   "x": 65325.1,
+   "z": 35303.5,
+   "abitanti": 812.0,
+   "id": "Q207654"
+  },
+  {
+   "nome": "Maiolo",
+   "x": 42558.4,
+   "z": 32217.9,
+   "abitanti": 793.0,
+   "id": "Q111813"
+  },
+  {
+   "nome": "Belforte all'Isauro",
+   "x": 47908.7,
+   "z": 49662.8,
+   "abitanti": 723.0,
+   "id": "Q190285"
+  },
+  {
+   "nome": "Portico e San Benedetto",
+   "x": 384.9,
+   "z": 14393.8,
+   "abitanti": 718.0,
+   "id": "Q99949"
+  },
+  {
+   "nome": "Peglio",
+   "x": 57609.1,
+   "z": 51980.2,
+   "abitanti": 702.0,
+   "id": "Q207454"
+  },
+  {
+   "nome": "Poggio San Marcello",
+   "x": 104654.1,
+   "z": 72188.4,
+   "abitanti": 684.0,
+   "id": "Q124620"
+  },
+  {
+   "nome": "Pietrarubbia",
+   "x": 48008.9,
+   "z": 39958.7,
+   "abitanti": 675.0,
+   "id": "Q207500"
+  },
+  {
+   "nome": "Premilcuore",
+   "x": 452.0,
+   "z": 20011.8,
+   "abitanti": 673.0,
+   "id": "Q99951"
+  },
+  {
+   "nome": "Monte Cerignone",
+   "x": 50873.8,
+   "z": 35869.3,
+   "abitanti": 567.0,
+   "id": "Q207211"
+  },
+  {
+   "nome": "Isola del Piano",
+   "x": 80723.8,
+   "z": 47299.5,
+   "abitanti": 516.0,
+   "id": "Q207025"
+  },
+  {
+   "nome": "Borgo Pace",
+   "x": 41334.8,
+   "z": 56232.7,
+   "abitanti": 514.0,
+   "id": "Q190409"
+  },
+  {
+   "nome": "Casteldelci",
+   "x": 30148.8,
+   "z": 41405.7,
+   "abitanti": 347.0,
+   "id": "Q111796"
+  },
+  {
+   "nome": "Frontino",
+   "x": 48080.4,
+   "z": 44381.6,
+   "abitanti": 297.0,
+   "id": "Q206927"
+  }
+ ],
+ "monasteri": [
+  {
+   "nome": "monastero di Fonte Avellana",
+   "x": 76325.0,
+   "z": 76865.5,
+   "peso": 13,
+   "id": "Q978549"
+  },
+  {
+   "nome": "Santuario della Verna",
+   "x": 12046.2,
+   "z": 50682.5,
+   "peso": 8,
+   "id": "Q14552418"
+  },
+  {
+   "nome": "Abbazia di San Lorenzo",
+   "x": 93865.0,
+   "z": 61843.0,
+   "peso": 4,
+   "id": "Q28229171"
+  },
+  {
+   "nome": "Convento di San Bernardino",
+   "x": 69890.1,
+   "z": 49001.5,
+   "peso": 4,
+   "id": "Q3669626"
+  },
+  {
+   "nome": "abbazia di Santa Maria in Castagnola",
+   "x": 124703.9,
+   "z": 62143.5,
+   "peso": 4,
+   "id": "Q1775126"
+  },
+  {
+   "nome": "chiesa e convento dell'Osservanza",
+   "x": 37329.2,
+   "z": 3470.4,
+   "peso": 3,
+   "id": "Q3674371"
+  },
+  {
+   "nome": "convento di Montecasale",
+   "x": 32558.7,
+   "z": 63638.1,
+   "peso": 3,
+   "id": "Q3689515"
+  },
+  {
+   "nome": "monastero di Camaldoli",
+   "x": 3220.0,
+   "z": 41060.8,
+   "peso": 3,
+   "id": "Q3860456"
+  },
+  {
+   "nome": "Abbazia di San Savino di Jesi",
+   "x": 118779.8,
+   "z": 70643.8,
+   "peso": 2,
+   "id": "Q106766768"
+  },
+  {
+   "nome": "Abbazia di Sant'Elena",
+   "x": 103610.5,
+   "z": 77714.9,
+   "peso": 2,
+   "id": "Q18923664"
+  },
+  {
+   "nome": "Abbazia di Santa Maria delle Moie",
+   "x": 108839.0,
+   "z": 73307.6,
+   "peso": 2,
+   "id": "Q3603278"
+  },
+  {
+   "nome": "Convento del Beato Sante",
+   "x": 86902.9,
+   "z": 41410.3,
+   "peso": 2,
+   "id": "Q3689465"
+  },
+  {
+   "nome": "abbazia di San Benedetto di Monte Favale",
+   "x": 87304.0,
+   "z": 25468.2,
+   "peso": 2,
+   "id": "Q1644420"
+  },
+  {
+   "nome": "abbazia di San Michele Arcangelo",
+   "x": 38206.1,
+   "z": 60168.1,
+   "peso": 2,
+   "id": "Q54871247"
+  },
+  {
+   "nome": "abbazia di San Michele Arcangelo",
+   "x": 91782.4,
+   "z": 72507.3,
+   "peso": 2,
+   "id": "Q17991725"
+  },
+  {
+   "nome": "abbazia di San Vincenzo al Furlo",
+   "x": 73884.2,
+   "z": 58633.0,
+   "peso": 2,
+   "id": "Q30718274"
+  },
+  {
+   "nome": "abbazia di Sant'Andrea",
+   "x": 8395.2,
+   "z": 4912.0,
+   "peso": 2,
+   "id": "Q106082454"
+  },
+  {
+   "nome": "abbazia di Sant'Apollinare",
+   "x": 113357.5,
+   "z": 75213.9,
+   "peso": 2,
+   "id": "Q115742187"
+  },
+  {
+   "nome": "abbazia di Santa Maria di Sitria",
+   "x": 78391.2,
+   "z": 79123.1,
+   "peso": 2,
+   "id": "Q3603282"
+  },
+  {
+   "nome": "convento di San Lorenzo",
+   "x": 2870.4,
+   "z": 52082.9,
+   "peso": 2,
+   "id": "Q3689567"
+  },
+  {
+   "nome": "Convento di Sant'Igne",
+   "x": 45758.0,
+   "z": 28794.7,
+   "peso": 1,
+   "id": "Q106086772"
+  },
+  {
+   "nome": "Convento di Santa Vittoria",
+   "x": 89627.7,
+   "z": 57362.9,
+   "peso": 1,
+   "id": "Q54871257"
+  },
+  {
+   "nome": "abbazia di San Salvatore in Summano",
+   "x": 27194.1,
+   "z": 25752.9,
+   "peso": 1,
+   "id": "Q35975024"
+  },
+  {
+   "nome": "chiesa di Sant'Antonio da Padova e convento dei Cappuccini",
+   "x": 34625.2,
+   "z": 33149.4,
+   "peso": 1,
+   "id": "Q55187502"
+  },
+  {
+   "nome": "convento dei Frati Francescani",
+   "x": 5139.7,
+   "z": 11302.2,
+   "peso": 1,
+   "id": "Q106082546"
+  },
+  {
+   "nome": "convento dei Padri minori di Pianetto",
+   "x": 10166.8,
+   "z": 19797.8,
+   "peso": 1,
+   "id": "Q28016677"
+  },
+  {
+   "nome": "convento di Sant'Antonio",
+   "x": 39168.3,
+   "z": 38495.5,
+   "peso": 1,
+   "id": "Q55178148"
+  },
+  {
+   "nome": "convento di Santa Palazia",
+   "x": 139667.0,
+   "z": 59263.2,
+   "peso": 1,
+   "id": "Q21328949"
+  },
+  {
+   "nome": "convento di Sargiano",
+   "x": 5960.3,
+   "z": 81232.5,
+   "peso": 1,
+   "id": "Q3689630"
+  },
+  {
+   "nome": "monastero di Santa Zita",
+   "x": 133994.8,
+   "z": 70111.2,
+   "peso": 1,
+   "id": "Q125704976"
+  },
+  {
+   "nome": "Abbazia di Santa Maria di Storaco",
+   "x": 124345.4,
+   "z": 79522.2,
+   "peso": 0,
+   "id": "Q141922767"
+  },
+  {
+   "nome": "Convento dei Frati Minori Cappuccini",
+   "x": 66865.9,
+   "z": 30967.3,
+   "peso": 0,
+   "id": "Q134580158"
+  },
+  {
+   "nome": "Monastero di Santa Chiara",
+   "x": 126916.8,
+   "z": 80523.4,
+   "peso": 0,
+   "id": "Q54870316"
+  },
+  {
+   "nome": "abbazia di San Benedetto de' Frondigliosi",
+   "x": 104895.5,
+   "z": 73512.8,
+   "peso": 0,
+   "id": "Q54870151"
+  },
+  {
+   "nome": "chiesa e Convento degli Oliva",
+   "x": 40303.6,
+   "z": 35101.5,
+   "peso": 0,
+   "id": "Q106075236"
+  },
+  {
+   "nome": "chiesa e monastero delle Agostiniane di Santa Maria Maddalena",
+   "x": 1159.5,
+   "z": 566.5,
+   "peso": 0,
+   "id": "Q106077113"
+  },
+  {
+   "nome": "convento dei servi di Maria",
+   "x": 82449.5,
+   "z": 38271.7,
+   "peso": 0,
+   "id": "Q54871270"
+  },
+  {
+   "nome": "convento delle Monache Benedettine",
+   "x": 51671.7,
+   "z": 20193.1,
+   "peso": 0,
+   "id": "Q106074673"
+  },
+  {
+   "nome": "convento di S. Agostino (ex)",
+   "x": 68365.1,
+   "z": 76668.4,
+   "peso": 0,
+   "id": "Q54871248"
+  },
+  {
+   "nome": "convento di S. Anna (ex)",
+   "x": 102093.7,
+   "z": 56829.4,
+   "peso": 0,
+   "id": "Q54864030"
+  },
+  {
+   "nome": "convento di S. Francesco",
+   "x": 142595.8,
+   "z": 76900.6,
+   "peso": 0,
+   "id": "Q54870309"
+  },
+  {
+   "nome": "convento di S. Giacomo (ex)",
+   "x": 85180.8,
+   "z": 67893.8,
+   "peso": 0,
+   "id": "Q54871272"
+  },
+  {
+   "nome": "convento di S. Giovanni Battista",
+   "x": 91765.6,
+   "z": 76126.9,
+   "peso": 0,
+   "id": "Q54863626"
+  },
+  {
+   "nome": "convento di San Francesco",
+   "x": 52510.0,
+   "z": 18382.8,
+   "peso": 0,
+   "id": "Q106075014"
+  },
+  {
+   "nome": "convento di San Girolamo",
+   "x": 73442.4,
+   "z": 21229.1,
+   "peso": 0,
+   "id": "Q106074678"
+  },
+  {
+   "nome": "convento di Sant'Antonio",
+   "x": 130659.2,
+   "z": 59021.7,
+   "peso": 0,
+   "id": "Q54870881"
+  },
+  {
+   "nome": "convento di Santa Elisabetta",
+   "x": 27049.2,
+   "z": 73957.2,
+   "peso": 0,
+   "id": "Q54870574"
+  },
+  {
+   "nome": "ex convento di S. Francesco",
+   "x": 101435.4,
+   "z": 68636.3,
+   "peso": 0,
+   "id": "Q54870910"
+  },
+  {
+   "nome": "ex convento di S. Francesco",
+   "x": 53517.2,
+   "z": 39965.8,
+   "peso": 0,
+   "id": "Q54871263"
+  },
+  {
+   "nome": "ex convento di S. Francesco",
+   "x": 93373.9,
+   "z": 73718.2,
+   "peso": 0,
+   "id": "Q54871900"
+  },
+  {
+   "nome": "ex convento di San Bernardo",
+   "x": 7775.8,
+   "z": 78061.3,
+   "peso": 0,
+   "id": "Q54872374"
+  },
+  {
+   "nome": "ex convento di San Francesco",
+   "x": 44672.3,
+   "z": 57535.0,
+   "peso": 0,
+   "id": "Q54871266"
+  },
+  {
+   "nome": "ex convento di San Girolamo",
+   "x": 43928.4,
+   "z": 9930.4,
+   "peso": 0,
+   "id": "Q106077262"
+  },
+  {
+   "nome": "ex convento di Santa Lucia",
+   "x": 99691.5,
+   "z": 79309.7,
+   "peso": 0,
+   "id": "Q54870911"
+  },
+  {
+   "nome": "monastero di Montebello",
+   "x": 80715.5,
+   "z": 47342.9,
+   "peso": 0,
+   "id": "Q54871261"
+  }
+ ]
+}
