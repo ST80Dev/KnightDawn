@@ -841,7 +841,7 @@ con copertura, fiumi mostrati, clima, luoghi, nomi e fazioni generati dalle stes
 - **Adattamenti del generatore (passo b):** fiumi che escono dal bordo (Savio, Marecchia,
   Conca, Foglia, Metauro verso nord-est, Tevere a sud); valichi veri pochi e bassi (sotto); regole di
   varietà del rilievo (deserto, neve, catene, fondovalle–crinale) come semplici letture; massicci vuoti.
-- **Passi (PR):** (a) rilievo come Carta e griglia fine nella vista della Carta (`?carta&mondo=reale`);
+- **Passi (PR):** (a) rilievo come Carta e griglia fine nella vista della Carta (`?mondo=reale&carta`);
   (b) generatore sul rilievo vero; (c) Scene a piedi; (d) voce nel menu d'avvio e salvataggi.
 - **Passo (b), fatto (29/11/2026):** `generaCartaReale` (`js/mondo/reale.js`) fa la Carta sulle quote vere con le
   fasi del generatore dal drenaggio in poi; poi la stessa catena del mondo generato (fiumi fini, luoghi, siti, strade,
@@ -862,6 +862,24 @@ con copertura, fiumi mostrati, clima, luoghi, nomi e fazioni generati dalle stes
     di 1000 m del mondo generato ne restava 1.
   - Laghi: Ridracoli e Mercatale sono più piccoli di una cella da 1 km e il drenaggio della Carta non li vede; con
     i dati attuali non compaiono. Servono la maschera dei laghi della WBM a 62,5 m e un lago «fine» (passo c o a sé).
+- **Passo (c), Scene a piedi (29/11/2026):** con `?mondo=reale` la partita parte sulla Carta reale come il percorso di
+  prova (niente menu, niente salvataggi letti né scritti, `&centro=x,z` in metri del mondo per un punto preciso); il
+  clic sulla vista della Carta porta nella Scena.
+  - **Tessere da 31,25 m** (`assets/terrain/nordmarche/tessere/`, 116 file da 8 km, 7,8 MB in tutto; quelle di solo
+    mare non ci sono): si scaricano solo attorno al blocco (`attesaTessere`, quadrato di ±2,5 km) e si tengono con la
+    Carta nella pagina. Prima di costruire un blocco `preparaMondo` le aspetta, così tutto ciò che legge la quota lì
+    vede gli stessi dati; dove mancano vale la griglia da 62,5 m. Rispetto alla griglia aggiungono 0,6–1,9 m di scarto
+    quadratico (p99 2–6 m, di più in montagna); al bordo fra due tessere il salto è sotto i 10 cm.
+  - **Rialzi del modello di superficie** (case, filari, boschi): nelle tessere, dove il terreno è piano (pendenza della
+    superficie lisciata sotto ~2,3–4,6° e meno di 30–60 m di dislivello entro ~1 km) ciò che supera di più di 1,5 m la
+    mediana dei dintorni (~280 m) si abbassa, al più di 30 m. Tocca lo 0,6 % dei punti, al più 16,5 m (Cesena,
+    Santarcangelo, Cattolica, il borgo di Gradara); rupi e pianori (San Leo, Maiolo) restano: senza la condizione sul
+    dislivello si abbassavano di 50–70 m.
+  - **Laghi fini** (WBM codice 2, almeno 0,25 km²): Montedoglio (5 km², 380,5 m), Ridracoli (0,9 km², 556 m), Mercatale
+    (0,6 km², 211 m) e una cava allagata vicino a Santarcangelo (42,5 m). Maschera a 31,25 m in `regione.json` (distanza
+    dalla riva), livello dalla mediana della superficie; il fondo si scava 0,15 m per metro dalla riva, al più 30 m.
+    Entrano in `livelloLago` (acqua delle Scene, griglia, Carta zoomata), non nella Carta da 1 km: niente approdi né
+    traghetti su questi laghi.
 
 ## M7 — Rocca e borgo — fase corrente
 

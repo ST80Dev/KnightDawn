@@ -109,6 +109,37 @@ export function specchio(i, n) {
  * Catmull-Rom (passa per i punti: le cime restano alla loro quota). Oltre il bordo, a specchio come la Carta.
  */
 function quotaFine(R, x, z) {
+  if (R.tessere) { const q = quotaTessere(R.tessere, x, z); if (q === q) return R.laghi ? fondoLaghi(R.laghi, x, z, q) : q; }
+  const h = quotaGriglia(R, x, z);
+  return R.laghi ? fondoLaghi(R.laghi, x, z, h) : h;
+}
+
+// Laghi fini della modalità reale (Montedoglio, Ridracoli, Mercatale…: più piccoli di una cella della Carta). Il modello
+// di superficie dà la superficie dell'acqua: il fondo si scava qui, `pendenza` m per metro dalla riva, fino a `massimo`.
+const LAGHI_FINI = { pendenza: 0.15, massimo: 30, riva: 0.5 };
+const _dl = { d: 0, lago: null };
+/** Distanza dalla riva (m, interpolata; ≤ 0 fuori) e lago nel punto: in _dl. */
+function distanzaLago(L, x, z) {
+  _dl.d = -1; _dl.lago = null;
+  for (let k = 0; k < L.length; k++) {
+    const l = L[k], u = (x - l.x0) / l.passo, v = (z - l.z0) / l.passo;
+    if (u < 0 || v < 0 || u > l.nx - 1 || v > l.nz - 1) continue;
+    const i0 = Math.min(l.nx - 2, Math.floor(u)), j0 = Math.min(l.nz - 2, Math.floor(v)), fu = u - i0, fv = v - j0, D = l.d;
+    const o = j0 * l.nx + i0;
+    const d = (D[o] * (1 - fu) + D[o + 1] * fu) * (1 - fv) + (D[o + l.nx] * (1 - fu) + D[o + l.nx + 1] * fu) * fv;
+    _dl.d = (d - LAGHI_FINI.riva) * l.passo; _dl.lago = l;
+    if (_dl.d > 0) return _dl;
+  }
+  return _dl;
+}
+function fondoLaghi(L, x, z, h) {
+  distanzaLago(L, x, z);
+  if (!(_dl.d > 0)) return h;
+  const fondo = _dl.lago.livello - Math.min(LAGHI_FINI.massimo, 0.5 + LAGHI_FINI.pendenza * _dl.d);
+  return h < fondo ? h : fondo;
+}
+
+function quotaGriglia(R, x, z) {
   const u = x / R.passo, v = z / R.passo, i0 = Math.floor(u), j0 = Math.floor(v), tu = u - i0, tv = v - j0;
   const wu = pesiCR(tu, _wu), wv = pesiCR(tv, _wv), H = R.h;
   let somma = 0;
@@ -121,6 +152,42 @@ function quotaFine(R, x, z) {
   return somma;
 }
 const _wu = [0, 0, 0, 0], _wv = [0, 0, 0, 0];
+
+/**
+ * Dettaglio delle Scene (31,25 m, tessere da 8 km di js/mondo/reale.js), Catmull-Rom come quotaFine. NaN se manca
+ * una delle tessere che servono (non ancora scaricata, o di solo mare): allora vale la griglia da 62,5 m.
+ */
+function quotaTessere(T, x, z) {
+  const u = x / T.passo, v = z / T.passo, i0 = Math.floor(u), j0 = Math.floor(v), tu = u - i0, tv = v - j0;
+  const wu = pesiCR(tu, _wu), wv = pesiCR(tv, _wv), k = T.k;
+  // Caso comune: i 4×4 punti stanno in una sola tessera (anche sul suo bordo, che è in comune con la vicina).
+  const c = Math.min(T.colonne - 1, Math.floor(i0 / k)), r = Math.min(T.righe - 1, Math.floor(j0 / k));
+  const t = r * T.colonne + c, G = T.griglie[t];
+  if (G && i0 - 1 >= c * k && j0 - 1 >= r * k) {
+    const nx = T.nx[t], nz = G.length / nx, li = i0 - 1 - c * k, lj = j0 - 1 - r * k;
+    if (li + 3 < nx && lj + 3 < nz) {
+      let somma = 0;
+      for (let b = 0; b < 4; b++) {
+        const o = (lj + b) * nx + li;
+        somma += wv[b] * (wu[0] * G[o] + wu[1] * G[o + 1] + wu[2] * G[o + 2] + wu[3] * G[o + 3]);
+      }
+      return somma;
+    }
+  }
+  let somma = 0;                                  // a cavallo di più tessere o del bordo della Carta
+  for (let b = 0; b < 4; b++) {
+    const gj = specchio(j0 - 1 + b, T.n), rr = Math.min(T.righe - 1, Math.floor(gj / k));
+    let riga = 0;
+    for (let a = 0; a < 4; a++) {
+      const gi = specchio(i0 - 1 + a, T.n), cc = Math.min(T.colonne - 1, Math.floor(gi / k)), tt = rr * T.colonne + cc;
+      const H = T.griglie[tt];
+      if (!H) return NaN;
+      riga += wu[a] * H[(gj - rr * k) * T.nx[tt] + gi - cc * k];
+    }
+    somma += wv[b] * riga;
+  }
+  return somma;
+}
 function pesiCR(t, w) {
   const t2 = t * t, t3 = t2 * t;
   w[0] = (-t3 + 2 * t2 - t) / 2; w[1] = (3 * t3 - 5 * t2 + 2) / 2; w[2] = (-3 * t3 + 4 * t2 + t) / 2; w[3] = (t3 - t2) / 2;
@@ -1250,6 +1317,14 @@ export function livelloLago(carta, x, z) {
 function pesoLago(carta, x, z, out) {
   const { cols, rows, acque, livelloAcqua, cella } = carta;
   out.peso = 0; out.livello = NaN;
+  const LF = carta.rilievoFine?.laghi;
+  if (LF) {                                      // modalità reale: laghi fini (indicatore 1 a mezzo passo dentro la riva)
+    distanzaLago(LF, x, z);
+    if (_dl.lago) {
+      const p = Math.min(1, Math.max(0, 0.5 + _dl.d / _dl.lago.passo));
+      if (p > 0) { out.peso = p; out.livello = _dl.lago.livello; return out; }
+    }
+  }
   if (!acque) return out;
   const u = x / cella - 0.5, v = z / cella - 0.5;
   const i0 = Math.floor(u), j0 = Math.floor(v), fu = u - i0, fv = v - j0;
@@ -1420,7 +1495,8 @@ export function* generaScenaAPezzi(carta, cx, cz) {
   const tracciati = tracciatiFiumi(carta, cx, cz, half, true);
   const meta = {
     name: `mondo-${carta.seme}`, cols: n, rows: n, cellSize: cell, sizeMeters: SCENA.lato,
-    source: `generato · seme ${carta.seme} · centro ${(cx / 1000).toFixed(2)}, ${(cz / 1000).toFixed(2)} km`,
+    source: `${carta.reale ? `reale (${carta.reale.titolo}${carta.rilievoFine?.tessere ? ', dettaglio 31,25 m' : ''})` : 'generato'}`
+      + ` · seme ${carta.seme} · centro ${(cx / 1000).toFixed(2)}, ${(cz / 1000).toFixed(2)} km`,
     seme: carta.seme, centroMondo: { x: cx, z: cz },
     ms: performance.now() - t0, msFiumi, msStrade,
   };

@@ -75,15 +75,16 @@ python make_heightmap.py --copernicus --lat 43.8990 --lon 12.7550
 ## 4. Regione della modalità reale
 
 `make_regione.py` prepara il rilievo di una regione intera (oggi Nord Marche e Romagna, 82×82 km) da Copernicus
-GLO-30, con la maschera delle acque: Carta a 1 km e griglia fine a 62,5 m in `assets/terrain/nordmarche/`
-(formati in testa allo script e in `regione.json`). Serve anche `scipy`:
+GLO-30, con la maschera delle acque: Carta a 1 km, griglia fine a 62,5 m, tessere da 31,25 m per le Scene (con i
+rialzi di case e alberi spianati in pianura) e laghi fini, in `assets/terrain/nordmarche/` (formati in testa allo
+script e in `regione.json`). Serve anche `scipy`:
 
 ```
 pip install numpy rasterio scipy
 python make_regione.py
 ```
 
-Si vede nella vista della Carta con `?carta&mondo=reale` nell'indirizzo.
+Si gioca con `?mondo=reale` nell'indirizzo (con `&carta` si apre la vista della Carta).
 
 ## 5. Verificare nel gioco
 

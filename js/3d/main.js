@@ -36,6 +36,7 @@ import { creaAcqueScena, creaPonti, suoloStrade, ritagliaStradeNeiPaesi } from '
 import { vicinoAlBordo, trasla } from './blocchi.js';
 import { generaCartaAsincrona, verificaSemi } from '../mondo/generatore.js';
 import { generaScenaAPezzi, centroBlocco, quotaFinale } from '../mondo/scena.js';
+import { attesaTessere } from '../mondo/reale.js';
 import { distanzaStrada, percorsiStrade } from '../mondo/strade.js';
 import { posizionaVegetazione, posizionaVegetazioneAPezzi, coperturaMondo, coperturaTavullia, contaLegna, legnaEntro } from '../mondo/vegetazione.js';
 import { creaVegetazione, creaVegetazioneAPezzi } from './vegetazione3d.js';
@@ -58,6 +59,10 @@ let TAVULLIA = PARAMETRI.get('terreno') === 'tavullia';
 const CLIMA_FORZATO = ['freddo', 'temperato', 'caldo'].includes(PARAMETRI.get('clima')) ? PARAMETRI.get('clima') : null;
 const climaDi = (x, z) => CLIMA_FORZATO ?? (carta ? climaDelLuogo(carta, x, z) : 'temperato');
 const PROVA_PRESTAZIONI = PARAMETRI.has('prova');             // percorso di prova: niente salvataggi (vedi init)
+// Modalità reale (?mondo=reale, passo c): la Carta e le Scene sul rilievo vero di Nord Marche e Romagna. Finché non ha le
+// sue partite (passo d) parte come il percorso di prova: niente menu, niente salvataggi letti né scritti.
+const REGIONE = PARAMETRI.get('mondo') === 'reale' ? 'nordmarche' : null;
+const SENZA_SALVATAGGI = PROVA_PRESTAZIONI || !!REGIONE;
 // ?persone=capsule: torna al segnaposto a capsula di abitanti3d.js, per confrontarlo coi modelli (persone3d.js).
 const PERSONE_CAPSULE = PARAMETRI.get('persone') === 'capsule';
 const CENTRO_PROVA = (() => {                                   // ?centro=x,z (m del mondo) per il percorso di prova
@@ -190,7 +195,7 @@ async function cartaDelMondo(seme) {
   mostraCaricamento('Generazione del mondo', 0);
   try {
     return await generaCartaAsincrona(seme, {
-      avanzamento: mostraCaricamento, cache: !PARAMETRI.has('rigenera'),
+      avanzamento: mostraCaricamento, cache: !PARAMETRI.has('rigenera'), regione: REGIONE,
     });
   } finally {
     caricamento.hidden = true;
@@ -1920,6 +1925,9 @@ const daLiberare = [];                    // oggetti del blocco vecchio da liber
  */
 function* preparaMondo(desc) {
   const cx = centroBlocco(desc.cx), cz = centroBlocco(desc.cz);
+  // Modalità reale: prima le tessere del dettaglio attorno al blocco (caricaScena le ha già aspettate).
+  const tessere = attesaTessere(carta, cx, cz);
+  if (tessere) yield tessere;
   const { meta, heights, acqua: dati } = yield* generaScenaAPezzi(carta, cx, cz);
   const ter = yield* createTerrainAPezzi(meta, heights, false, coloreMondo(carta, Calendar.stagione));
   yield 'terreno';
@@ -2117,6 +2125,7 @@ async function caricaScena(desc) {
   togliScenaAttuale(true);
   scostamento = { x: 0, z: 0 };
   if (desc.tipo === 'mondo') {
+    await attesaTessere(carta, centroBlocco(desc.cx), centroBlocco(desc.cz));
     applicaMondo(completa(preparaMondo(desc)));
     return;
   }
@@ -2305,8 +2314,8 @@ async function sceltaDiAvvio() {
 async function init() {
   // Percorso di prova (?prova): niente menu e niente salvataggio letto né scritto, così parte sempre dalla partenza
   // standard del seme (misure confrontabili) e non tocca le partite dell'utente. Come una partita Libera nuova.
-  if (PROVA_PRESTAZIONI) nonSalvare = true;
-  const scelta = PROVA_PRESTAZIONI
+  if (SENZA_SALVATAGGI) nonSalvare = true;
+  const scelta = SENZA_SALVATAGGI
     ? { modalita: 'libera', nuova: true, seme: PARAMETRI.get('seme') ?? '', luogo: TAVULLIA ? 'tavullia' : 'partenza' }
     : await sceltaDiAvvio();
   modalita = scelta.modalita;
@@ -2315,7 +2324,7 @@ async function init() {
   if (scelta.importa) Save.importa(modalita, scelta.importa);
   const ripresa = scelta.importa ? Save.applyBlob(scelta.importa.data) : !scelta.nuova && await Save.load(slot);
   if (!ripresa) {
-    if (!PROVA_PRESTAZIONI) await Save.delete(slot);
+    if (!SENZA_SALVATAGGI) await Save.delete(slot);
     nuovaPartitaDati(modalita, scelta.nome);
   }
   Save.modalita = modalita;
@@ -2356,7 +2365,7 @@ async function init() {
         posizionaCavaliere(p.x, p.z, p.direzione);
         messaggio('Il punto salvato era dentro le mura di una rocca: si riparte fuori dalla porta del borgo.');
       }
-    } else if (PROVA_PRESTAZIONI && CENTRO_PROVA) {
+    } else if (SENZA_SALVATAGGI && CENTRO_PROVA) {
       // Percorso di prova in un punto scelto (?centro=x,z in metri del mondo): cavaliere al centro del blocco.
       await caricaScena({ tipo: 'mondo', cx: CENTRO_PROVA[0], cz: CENTRO_PROVA[1] });
       posizionaCavaliere(0, 0, Math.PI);
@@ -2392,7 +2401,7 @@ async function init() {
         cavallo: statoCavallo() };
   };
   if (ripresa) ripristinaCavallo(sc);
-  if (!PROVA_PRESTAZIONI) Save.startAutosave();
+  if (!SENZA_SALVATAGGI) Save.startAutosave();
   window.addEventListener('pagehide', salvaOra);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') salvaOra();
@@ -3459,9 +3468,7 @@ function frame(now) {
 }
 
 camera.position.set(0, 300, 900);          // vista provvisoria mentre il terreno si carica
-// Modalità reale (passi a–b): la Carta della regione nella vista della Carta (non ci sono ancora Scene né partite).
-if (PARAMETRI.get('mondo') === 'reale') cartaVista.apri();
-else init().then(() => {
+init().then(() => {
   if (PARAMETRI.has('carta') && !inStoria()) cartaVista.apri();
 }).catch((err) => {
   console.error('[init]', err);

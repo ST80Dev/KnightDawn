@@ -10,7 +10,7 @@ import { codiceControllo } from './rumore.js';
 
 // Da cambiare quando cambiano i dati di una regione o il modo di farne la Carta: entra nella chiave della cache delle
 // Carte (js/mondo/lavoratore.js), con VERSIONE_GENERATORE.
-export const VERSIONE_REALE = 'reale-1';
+export const VERSIONE_REALE = 'reale-3';
 
 export const REGIONI = {
   nordmarche: { cartella: 'assets/terrain/nordmarche/' },
@@ -79,6 +79,17 @@ export const TERRA_RIFERIMENTO = 10000;
 
 export const CLIMA_REALE = { nordmarche: { temperaturaMare: 14 } };
 
+/** Laghi fini da regione.json (tools/dem/make_regione.py): distanza dalla riva in punti, livello, riquadro. */
+function laghiFini(meta) {
+  const L = meta.laghi;
+  if (!L?.elenco?.length) return null;
+  return L.elenco.map((l) => {
+    const bin = atob(l.distanza), d = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) d[i] = bin.charCodeAt(i);
+    return { x0: l.x0, z0: l.z0, nx: l.nx, nz: l.nz, passo: L.passo, livello: l.livello, area: l.area, d };
+  });
+}
+
 /**
  * Carta completa sul rilievo vero. Il drenaggio della Carta scava le valli e colma le conche sulla sua copia delle quote
  * (serve a bacini, laghi e tracciati): la Carta tiene invece le quote vere, tranne nei laghi (fondo della conca).
@@ -135,9 +146,9 @@ export function generaCartaReale(dati, seme, opzioni = {}) {
     temperaturaMare: clima.temperaturaMare, temperatura: clima.temperatura, umidita: clima.umidita, bioma: clima.bioma,
     // Niente gruppi montuosi né forcelle (costruzioni del generatore); i valichi li cerca luoghi.js tra le selle vere.
     massicci: [], asprezza: new Float32Array(n), valico: new Uint8Array(n),
-    rilievoFine: { passo: G.passo, nx: G.nx, nz: G.nz, h: dati.griglia },
+    rilievoFine: { passo: G.passo, nx: G.nx, nz: G.nz, h: dati.griglia, laghi: laghiFini(meta) },
     reale: { nome: meta.nome, titolo: meta.titolo, fonte: meta.fonte, attribuzione: meta.attribuzione,
-      centro: meta.centro, proiezione: meta.proiezione },
+      centro: meta.centro, proiezione: meta.proiezione, tessere: meta.tessere },
     statistiche: {
       frazioneMare: celleMare / n, cima: Math.round(cima), laghi: dren.laghi,
       biomi: Object.fromEntries(NOMI_BIOMI.map((nome, b) => [nome, contaBiomi[b] / (terraB || 1)])),
@@ -149,4 +160,62 @@ export function generaCartaReale(dati, seme, opzioni = {}) {
   carta.fiumi = dren.fiumi;
   carta.statistiche.ms = performance.now() - t0;
   return carta;
+}
+
+// ─── Tessere del dettaglio delle Scene (passo c) ─────────────────────────
+// 31,25 m in tessere da 8 km (tools/dem/make_regione.py), scaricate solo attorno al cavaliere e tenute in memoria con
+// la Carta (`carta.rilievoFine.tessere`: mai nel Worker né nella cache delle Carte). Si leggono da quotaCarta
+// (js/mondo/scena.js): dove una tessera manca vale la griglia da 62,5 m. Prima di costruire un blocco si aspettano
+// le tessere attorno (attesaTessere), così tutto ciò che legge la quota lì vede gli stessi dati.
+
+/** Stato delle tessere della Carta (creato la prima volta). */
+function statoTessere(carta) {
+  const R = carta.rilievoFine, M = carta.reale?.tessere;
+  if (!R || !M) return null;
+  if (!R.tessere) {
+    const griglie = new Array(M.colonne * M.righe).fill(null);   // null: di solo mare (non c'è il file)
+    const presenti = new Map();
+    for (const [c, r, nx, nz] of M.presenti) { griglie[r * M.colonne + c] = undefined; presenti.set(r * M.colonne + c, { c, r, nx, nz }); }
+    const n = Math.round(R.passo * (R.nx - 1) / M.passo) + 1;   // punti per lato su tutta la Carta
+    R.tessere = { passo: M.passo, k: M.punti - 1, colonne: M.colonne, righe: M.righe, n, griglie, nx: new Int32Array(griglie.length),
+      presenti, inCorso: new Map() };
+  }
+  return R.tessere;
+}
+
+/** Indici delle tessere che toccano il quadrato di lato 2·raggio attorno a (x, z) (m del mondo). */
+function tessereAttorno(T, x, z, raggio) {
+  const L = T.k * T.passo, out = [];
+  const c0 = Math.max(0, Math.floor((x - raggio) / L)), c1 = Math.min(T.colonne - 1, Math.floor((x + raggio) / L));
+  const r0 = Math.max(0, Math.floor((z - raggio) / L)), r1 = Math.min(T.righe - 1, Math.floor((z + raggio) / L));
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) out.push(r * T.colonne + c);
+  return out;
+}
+
+/**
+ * Promessa che si risolve quando le tessere attorno a (x, z) sono in memoria; null se lo sono già (o la Carta non è
+ * reale). Un errore di rete non blocca: la tessera resta assente e lì vale la griglia da 62,5 m.
+ */
+export function attesaTessere(carta, x, z, raggio = 2500, opzioni = {}) {
+  const T = statoTessere(carta);
+  if (!T) return null;
+  const mancanti = tessereAttorno(T, x, z, raggio).filter((i) => T.griglie[i] === undefined);
+  if (!mancanti.length) return null;
+  const radice = new URL(REGIONI[carta.reale.nome].cartella + carta.reale.tessere.cartella,
+    opzioni.base ?? new URL('../../', import.meta.url));
+  const leggi = opzioni.leggi ?? (async (url) => {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`${url.pathname}: ${r.status}`);
+    return new Uint8Array(await r.arrayBuffer());
+  });
+  return Promise.all(mancanti.map((i) => {
+    if (!T.inCorso.has(i)) {
+      const { c, r, nx, nz } = T.presenti.get(i);
+      T.inCorso.set(i, leggi(new URL(`${c}_${r}.bin.gz`, radice))
+        .then(async (b) => { T.griglie[i] = decodificaGriglia(eGzip(b) ? await gunzip(b) : b, nx, nz); T.nx[i] = nx; })
+        .catch((err) => { console.warn('[reale] tessera non caricata, resta la griglia:', err.message); T.griglie[i] = null; })
+        .finally(() => T.inCorso.delete(i)));
+    }
+    return T.inCorso.get(i);
+  })).then(() => undefined);
 }
