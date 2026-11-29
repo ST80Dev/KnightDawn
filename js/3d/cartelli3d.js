@@ -314,7 +314,7 @@ export function creaCartelli(carta, cx, cz, half, altezza) {
           faccia(Lq, B.alto * 0.92, m, slot, dorso);
         }
       });
-      voci.push({ x, z, testo: c.bracci.map((b) => `${b.completo} — ${b.distanza.replace(/ (MIGLIA|MIGLIO)$/, (m) => m.toLowerCase())
+      voci.push({ x, z, tipo: 'palo', bracci: c.bracci, testo: c.bracci.map((b) => `${b.completo} — ${b.distanza.replace(/ (MIGLIA|MIGLIO)$/, (m) => m.toLowerCase())
         .replace(/^MEZZO MIGLIO$/, 'mezzo miglio')}`).join('\n') });
       if (c.maesta) {
         const mx = c.maesta.x - cx, mz = c.maesta.z - cz, my = altezza(mx, mz), ry = -c.maesta.verso + Math.PI / 2;
@@ -336,7 +336,7 @@ export function creaCartelli(carta, cx, cz, half, altezza) {
       for (const dorso of [false, true]) {
         faccia(T.lungo - 0.04, T.alto - 0.04, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.07 + (dorso ? -1 : 1) * 0.0245)), slot, dorso);
       }
-      voci.push({ x, z, testo: c.completo });
+      voci.push({ x, z, tipo: 'tavola', nome: c.nome, testo: c.completo });
     }
   }
   const misure = { pali: lista.filter((c) => c.tipo === 'palo').length, tavole: lista.filter((c) => c.tipo === 'tavola').length,
@@ -386,4 +386,65 @@ export function creaCartelli(carta, cx, cz, half, altezza) {
     },
     libera() { for (const o of libere) o.dispose(); if (tex) tex.image = null; },
   };
+}
+
+// ─── Il cartello visto da vicino (pannello in alto, richiesta dell'utente) ───────────────────────
+// Avvicinandosi a un cartello, in alto compare il cartello come lo si vedrebbe da vicino: stesso legno e stesse scritte,
+// le frecce girate a sinistra o a destra rispetto a dove si guarda, e accanto «dritto», «a destra», «a sinistra», «alle
+// spalle». Disegnato in una tela (nessun asset), ridisegnato solo quando cambiano il cartello o la direzione.
+const PANNELLO = { largo: 760, braccio: 74, passo: 84, tavola: 110, margine: 18, bracci: 0.34 };
+
+/** Direzione di un braccio rispetto alla vista (fx, fz: avanti della camera sul piano): angolo in gradi, + a destra. */
+export function angoloBraccio(b, fx, fz) {
+  return Math.atan2(b.dx * -fz + b.dz * fx, b.dx * fx + b.dz * fz) * 180 / Math.PI;
+}
+const versoDi = (a) => (Math.abs(a) <= 30 ? 'dritto' : Math.abs(a) >= 150 ? 'alle spalle' : a > 0 ? 'a destra' : 'a sinistra');
+
+/** Disegna il cartello `voce` (da creaCartelli().voci) visto da vicino nella tela, guardando verso (fx, fz). */
+export function disegnaPannello(tela, voce, fx, fz) {
+  const P = PANNELLO, g = tela.getContext('2d');
+  const bracci = voce.tipo === 'palo' ? voce.bracci : null;
+  const alto = bracci ? P.margine * 2 + bracci.length * P.passo + 40 : P.tavola + P.margine * 2 + 50;
+  tela.width = P.largo; tela.height = alto;
+  g.clearRect(0, 0, P.largo, alto);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  const cx = P.largo / 2;
+  // palo
+  g.fillStyle = '#5e4a35';
+  g.fillRect(cx - 9, 6, 18, alto - 6);
+  g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(cx + 3, 6, 6, alto - 6);
+  const sagoma = (x0, x1, y, h, punta, aDestra) => {
+    g.beginPath();
+    if (aDestra) { g.moveTo(x0, y); g.lineTo(x1 - punta, y); g.lineTo(x1, y + h / 2); g.lineTo(x1 - punta, y + h); g.lineTo(x0, y + h); }
+    else { g.moveTo(x1, y); g.lineTo(x0 + punta, y); g.lineTo(x0, y + h / 2); g.lineTo(x0 + punta, y + h); g.lineTo(x1, y + h); }
+    g.closePath();
+  };
+  if (bracci) {
+    bracci.forEach((b, k) => {
+      const a = angoloBraccio(b, fx, fz), destra = Math.abs(a) <= 30 || a > 0;   // dritto: freccia a destra
+      const y = P.margine + k * P.passo, w = P.largo * P.bracci, x0 = destra ? cx - 14 : cx + 14 - w, x1 = x0 + w;
+      g.save();
+      sagoma(x0, x1, y, P.braccio, 26, destra);
+      g.clip();
+      disegnaLegno(g, x0, y, w, P.braccio, k * 131 + 7);
+      g.restore();
+      g.save(); sagoma(x0, x1, y, P.braccio, 26, destra); g.strokeStyle = 'rgba(50,32,16,0.7)'; g.lineWidth = 2.5; g.stroke(); g.restore();
+      const tx = (destra ? x0 + (w - 26) / 2 : x0 + 26 + (w - 26) / 2);
+      scrivi(g, b.nome, tx, y + P.braccio * 0.38, w - 46, 30);
+      scrivi(g, b.distanza, tx, y + P.braccio * 0.76, w - 60, 18);
+      // verso, fuori dal legno, in chiaro
+      g.font = 'italic 17px "EB Garamond", Georgia, serif';
+      g.fillStyle = '#f3e6c4';
+      g.textAlign = destra ? 'left' : 'right';
+      g.fillText(versoDi(a), destra ? x1 + 8 : x0 - 8, y + P.braccio / 2);
+      g.textAlign = 'center';
+    });
+  } else {
+    const w = P.largo * 0.46, x0 = cx - w / 2, y = P.margine + 6;
+    disegnaLegno(g, x0, y, w, P.tavola, 99);
+    g.strokeStyle = 'rgba(50,32,16,0.7)'; g.lineWidth = 2.5; g.strokeRect(x0, y, w, P.tavola);
+    for (const xx of [x0 + 14, x0 + w - 14]) { g.fillStyle = '#3a2a1a'; g.beginPath(); g.arc(xx, y + 14, 3, 0, 7); g.fill(); }
+    scrivi(g, voce.nome, cx, y + P.tavola / 2, w - 40, 44);
+  }
+  return alto;
 }

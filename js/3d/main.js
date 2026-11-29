@@ -37,7 +37,7 @@ import { vicinoAlBordo, trasla } from './blocchi.js';
 import { generaCartaAsincrona, verificaSemi } from '../mondo/generatore.js';
 import { generaScenaAPezzi, centroBlocco, quotaFinale } from '../mondo/scena.js';
 import { attesaTessere } from '../mondo/reale.js';
-import { creaCartelli } from './cartelli3d.js';
+import { creaCartelli, disegnaPannello } from './cartelli3d.js';
 import { distanzaStrada, percorsiStrade } from '../mondo/strade.js';
 import { posizionaVegetazione, posizionaVegetazioneAPezzi, coperturaMondo, coperturaTavullia, contaLegna, legnaEntro } from '../mondo/vegetazione.js';
 import { creaVegetazione, creaVegetazioneAPezzi } from './vegetazione3d.js';
@@ -221,7 +221,31 @@ let ponti = [], gruppoPonti = null;       // strade, passo 4: ponti del blocco (
 let acqua = null;                         // superficie del mare a quota 0, se la Scena ne ha
 let orizzonte = null;                     // terreno lontano attorno alla Scena (solo mondo generato)
 let cartelli = null;                      // cartelli di legno ai crocevia e all'arrivo nei luoghi (cartelli3d.js)
-let cartelloVicino = null;                // { testo } del cartello a portata di «E: leggi», o null
+let cartelloVicino = null;                // il cartello vicino (cartelli3d.js, voci), mostrato da vicino nel pannello in alto
+
+// Cartello visto da vicino (richiesta dell'utente): avvicinandosi, in alto compare il cartello come lo si vedrebbe di
+// persona, con le frecce girate secondo la vista. Si ridisegna solo se cambiano il cartello o la direzione (10°).
+const PANNELLO_CARTELLO = { distanza: 4.5 };
+let _pannelloCartello = null, _pannelloChiave = '';
+const _avantiCamera = new THREE.Vector3();
+function aggiornaPannelloCartello() {
+  if (!_pannelloCartello) {
+    const el = document.createElement('div');
+    el.id = 'cartello-vicino';
+    el.style.cssText = 'position:fixed;top:96px;left:50%;transform:translateX(-50%);pointer-events:none;z-index:6;'
+      + 'filter:drop-shadow(0 6px 10px rgba(0,0,0,0.55));transition:opacity .25s;opacity:0';
+    el.appendChild(document.createElement('canvas'));
+    document.body.appendChild(el);
+    _pannelloCartello = el;
+  }
+  const v = cronista || percorso ? null : cartelloVicino;
+  if (!v) { _pannelloCartello.style.opacity = '0'; _pannelloChiave = ''; return; }
+  camera.getWorldDirection(_avantiCamera);
+  const l = Math.hypot(_avantiCamera.x, _avantiCamera.z) || 1, fx = _avantiCamera.x / l, fz = _avantiCamera.z / l;
+  const chiave = `${v.x},${v.z},${Math.round(Math.atan2(fz, fx) * 18 / Math.PI)}`;
+  if (chiave !== _pannelloChiave) { disegnaPannello(_pannelloCartello.firstChild, v, fx, fz); _pannelloChiave = chiave; }
+  _pannelloCartello.style.opacity = '1';
+}
 let acqueScena = null;                    // fiumi e laghi in quota della Scena (mesh)
 let livelliAcqua = null;                  // { fiume, lago, cols, cell, half }: pelo dell'acqua per vertice
 let carta = null;                         // Carta del mondo generato (null a Tavullia)
@@ -687,7 +711,6 @@ const AZIONI_TASTO = [
       riga: personaVicina.viaggio ? parlaPerStrada(personaVicina) : personaVicina.riga ?? abitanti.riga(personaVicina) }) },
   { nome: 'porta', pronta: () => portaVicina, esegui: () => apriCronista(portaVicina, portaLuogo) },
   { nome: 'sella', pronta: () => cavallo && !sella.passaggio && (Knight.inSella || cavalloVicino()), esegui: () => montaOSmonta() },
-  { nome: 'cartello', pronta: () => cartelloVicino, esegui: () => apriCronista({ nome: 'Cartello di legno', riga: cartelloVicino.testo }) },
 ];
 let portaVicina = null;                    // { nome, tipo, porta } dell'edificio vicino, o null
 let portaLuogo = null;                     // il luogo (carta.luoghi, o { sito } per un villaggio) dell'edificio vicino
@@ -695,7 +718,11 @@ let _invitoPorta = null;
 function cercaPortaVicina() {
   portaVicina = null;
   personaVicina = null;
-  if (!knight || cronista || percorso || sella.passaggio) { if (_invitoPorta) _invitoPorta.hidden = true; return; }
+  if (!knight || cronista || percorso || sella.passaggio) {
+    if (_invitoPorta) _invitoPorta.hidden = true;
+    cartelloVicino = null; aggiornaPannelloCartello();
+    return;
+  }
   const st = knight.stato, dx0 = Math.sin(st.direzione), dz0 = Math.cos(st.direzione);
   personaVicina = abitanti?.personaVicina(st.x, st.z, st.direzione) ?? null;
   // Viandanti sulle strade (carri3d.js): portano già il nome e la riga
@@ -717,12 +744,12 @@ function cercaPortaVicina() {
   }
   if (!_invitoPorta) _invitoPorta = avvisoHud('', 'messaggio');
   const monta = !Knight.inSella && cavallo && cavalloVicino();
-  cartelloVicino = !personaVicina && !portaVicina && !monta ? cartelli?.vicino(st.x, st.z) ?? null : null;
-  _invitoPorta.hidden = !portaVicina && !personaVicina && !monta && !cartelloVicino;
+  cartelloVicino = cartelli?.vicino(st.x, st.z, PANNELLO_CARTELLO.distanza) ?? null;
+  aggiornaPannelloCartello();
+  _invitoPorta.hidden = !portaVicina && !personaVicina && !monta;
   if (personaVicina) _invitoPorta.textContent = `${PORTA.nomeTasto}: parla — ${personaVicina.nome}`;
   else if (portaVicina) _invitoPorta.textContent = `${PORTA.nomeTasto}: entra — ${portaVicina.nome}`;
   else if (monta) _invitoPorta.textContent = `${PORTA.nomeTasto}: monta in sella`;
-  else if (cartelloVicino) _invitoPorta.textContent = `${PORTA.nomeTasto}: leggi il cartello`;
 }
 
 // Scavalcamento (Spazio, contestuale; niente salto libero): l'invito compare quando davanti, entro un metro, c'è

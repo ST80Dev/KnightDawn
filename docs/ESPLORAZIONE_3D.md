@@ -4311,11 +4311,16 @@ alta qualità. Il mondo più grande di 2×2 km non è più escluso: è pianifica
 - **Misura:** miglia romane (1 miglio = 1480 m) lungo la strada, in numeri romani: «MEZZO MIGLIO», «I MIGLIO», «III MIGLIA».
 - **Aspetto:** palo sbozzato a sei lati, storto di qualche grado, pietre alla base; bracci a freccia (sagoma piatta) con le
   scritte su entrambe le facce; legno grigio-bruno con venature disegnate nella tela; lettere scure incise (Cinzel, ~12 cm:
-  ~20 px a 6 m, ~12 px a 10 m su 1080p). Nessuna scritta da lontano: per orientarsi restano Carta e minimappa. Con **E**
-  vicino al palo il testo intero (nome completo e miglia) nella carta del cronista.
+  ~20 px a 6 m, ~12 px a 10 m su 1080p). Nessuna scritta da lontano: per orientarsi restano Carta e minimappa.
+- **Visto da vicino** (richiesta dell'utente, al posto di «E: leggi»): entro 4,5 m dal palo, in alto al centro, il
+  cartello disegnato da vicino (`disegnaPannello`, tela 760 px: stesso legno e stesse scritte), con le frecce girate a
+  sinistra o a destra secondo la vista della camera e accanto «dritto», «a destra», «a sinistra», «alle spalle»; per una
+  tavola, l'asse con il nome. Si ridisegna solo quando cambiano il cartello o la direzione (passi di 10°); sparisce
+  allontanandosi, con la Carta del cronista aperta e nel percorso di prova.
 - **Nomi:** quelli corti sul legno (`nomeCartello`: il toponimo; nei nomi veri lunghi il comune), interi con E
   (`nomeCompleto`). Mondo inventato: `js/mondo/nomi.js` (registro anglo-fantasy per area di clima, nel Worker dopo i
   siti; `VERSIONE_GENERATORE` +nomi-1).
 - **Prestazioni:** per blocco due mesh (legno e pietra con il colore per vertice; scritte con un'unica tela 1024 × 128·n),
   **2 chiamate** e 40–300 triangoli; la tela si libera con il blocco.
-- **Da fare:** i pali non sono ostacoli (ci si passa attraverso); niente cartelli sui sentieri (al più un ometto di pietre).
+- **Da fare:** i pali non sono ostacoli (ci si passa attraverso); niente cartelli sui sentieri (al più un ometto di pietre);
+  il pannello mostra il nome corto (quello del legno): il nome completo resta sulla Carta.
