@@ -1298,9 +1298,9 @@ function quotaSenzaApprodi(carta, x, z, seedDettaglio, esito, pesi) {
  * riva della Carta guarda solo il mare e i laghi, non l'acqua del fiume, che nelle Scene alla foce è più larga.
  * Calcolati alla prima richiesta e tenuti con la Carta (come i tracciati fini delle strade): la Carta salvata non cambia.
  * pendenza: tangente della discesa (12°: il cavallo ci trotta, js/3d/cavallo3d.js); sponda: tangente delle pareti dello
- * scavo; lungo: m al più della discesa; aTerra: m al più dell'impalcato sulla terra; cerca: m entro cui cercare la terra asciutta se il punto di riva è in acqua.
+ * scavo; piazzale: larghezza e profondità (m) dello spiazzo dietro l'impalcato; lungo: m al più della discesa; aTerra: m al più dell'impalcato sulla terra; cerca: m entro cui cercare la terra asciutta se il punto di riva è in acqua.
  */
-export const APPRODO_SCENA = { sopra: 0.75, largo: 3.6, pendenza: Math.tan(12 * Math.PI / 180), sponda: Math.tan(35 * Math.PI / 180),
+export const APPRODO_SCENA = { sopra: 0.75, largo: 4.5, piazzale: [12, 12], pianoPiazzale: 0.03, pendenza: Math.tan(12 * Math.PI / 180), sponda: Math.tan(35 * Math.PI / 180),
   lungo: 60, passoProfilo: 0.5, aTerra: 6, cerca: 80, asciutto: 0.15, doppioni: 30, cella: 128 };
 
 /** Tutti gli approdi della Carta (doppioni uniti, prima i pontili), con `tipo` 'pontile' | 'secca' | 'palo'. */
@@ -1353,7 +1353,7 @@ export function pontileScena(carta, ap) {
   }
   // Asciutto: sopra il mare, il lago e l'acqua dei fiumi (alla foce il fiume allarga l'acqua oltre la riva della Carta).
   const asciutto = (x, z) => {
-    const h = quotaSenzaApprodi(carta, x, z, seme, _esA, null);
+    const h = quotaNaturale(carta, x, z, seme, _esA, null);
     const w = Math.max(pelo, Number.isNaN(_esA.livello) ? -Infinity : _esA.livello);
     return h > w + A.asciutto;
   };
@@ -1374,14 +1374,14 @@ export function pontileScena(carta, ap) {
     }
   }
   // Alla foce l'acqua accanto al pontile è quella del fiume, più alta del mare: l'impalcato sta sopra di lei.
-  quotaSenzaApprodi(carta, x + vx * 3, z + vz * 3, seme, _esA, null);
+  quotaNaturale(carta, x + vx * 3, z + vz * 3, seme, _esA, null);
   if (!Number.isNaN(_esA.livello)) pelo = Math.max(pelo, _esA.livello);
   const y = pelo + A.sopra;
   // Dove finisce l'impalcato a terra (come js/3d/approdi3d.js: finché il terreno non arriva all'impalcato, al più
   // `aTerra` m): la discesa parte da lì, così una scarpata ripida subito dietro la riva non resta come gradino.
   let u0 = A.aTerra;
   for (let u = 0; u <= A.aTerra; u += 0.25) {
-    if (quotaSenzaApprodi(carta, x - vx * u, z - vz * u, seme, _esA, null) >= y - 0.12) { u0 = u; break; }
+    if (quotaNaturale(carta, x - vx * u, z - vz * u, seme, _esA, null) >= y - 0.12) { u0 = u; break; }
   }
   // Profilo della discesa lungo l'asse, ogni `passoProfilo` m: segue il terreno dove è più basso e non sale mai più
   // di `pendenza` (dall'impalcato verso terra). Una retta sola lasciava le scarpate dove il terreno, più basso della
@@ -1390,16 +1390,22 @@ export function pontileScena(carta, ap) {
   let prec = y;
   for (let i = 0; i < n; i++) {
     const u = i * dp;
-    const h = u <= u0 ? y : quotaSenzaApprodi(carta, x - vx * u, z - vz * u, seme, _esA, null);
-    prec = i === 0 ? y : Math.min(h, prec + dp * A.pendenza);
+    const h = u <= u0 ? y : quotaNaturale(carta, x - vx * u, z - vz * u, seme, _esA, null);
+    prec = i === 0 ? y : Math.min(h, prec + dp * (u <= u0 + A.piazzale[1] ? A.pianoPiazzale : A.pendenza));
     profilo[i] = prec;
   }
   ap.scena = { x, z, vx, vz, pelo, y, u0, profilo };
   return ap.scena;
 }
 
+/** Terreno senza strade (rilievo, fiumi, terrapieni): il pontile non dipende dall'ordine in cui si cercano le strade. */
+function quotaNaturale(carta, x, z, seme, esito) {
+  return spianaLuoghi(carta, x, z, scavaFiumi(carta, x, z, quotaMondo(carta, x, z, seme), esito));
+}
+
 /** Discesa scavata nella riva dietro ogni pontile: dall'impalcato verso terra a `pendenza`, pareti a `sponda`. */
-function scavaApprodi(carta, x, z, h) {
+export function scavaApprodi(carta, x, z, h) {
+  if (!carta.traghetti?.length) return h;
   approdiCarta(carta);
   const A = APPRODO_SCENA, l = carta._approdiIndice.get(Math.floor(x / A.cella) * 100003 + Math.floor(z / A.cella));
   if (!l) return h;
@@ -1410,7 +1416,9 @@ function scavaApprodi(carta, x, z, h) {
     // Oltre `lungo` m (riva molto alta) la discesa finisce con una parete: lo scavo resta dentro l'indice.
     const f = Math.max(0, u) / A.passoProfilo, i = Math.min(S.profilo.length - 2, Math.floor(f)), k = Math.min(1, f - i);
     const asse = S.profilo[i] + (S.profilo[i + 1] - S.profilo[i]) * k;
-    const s = asse + (Math.max(0, t - A.largo / 2) + Math.max(0, u - A.lungo)) * A.sponda;
+    // Piazzale (largo × lungo) dietro l'impalcato, dove arriva la strada e un carro gira; poi la discesa.
+    const mezza = u <= S.u0 + A.piazzale[1] ? A.piazzale[0] / 2 : A.largo / 2;
+    const s = asse + (Math.max(0, t - mezza) + Math.max(0, u - A.lungo)) * A.sponda;
     if (h > s) h = s;
   }
   return h;
