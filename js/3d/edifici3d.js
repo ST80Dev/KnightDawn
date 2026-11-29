@@ -132,14 +132,14 @@ const SEGNI = {
 };
 
 // Piede degli edifici (richiesta dell'utente, 29/11/2026: terra piena fino al muro, bordo irregolare, più larga davanti
-// alla porta; sassi e massi qua e là, non in fila). largo: larghezza media della fascia (m); varia: quanto cambia lungo
+// alla porta; sassi e massi qua e là, non in fila; poi «fino a un metro di media dal muro»). largo: larghezza media della fascia (m); varia: quanto cambia lungo
 // il giro (±, quota); sagrato: m in più davanti alla porta, per contesto (nel borgo c'è il selciato), largo `sagratoLargo`
 // m lungo la facciata; macchie: allargamenti a caso [quante], di `macchia` m. Sassi: uno ogni ~passoSassi m di giro
 // (a volte a gruppetti di 2–3), di `sasso` m, contro il muro con probabilità `controMuro`, se no fino a `lontano` m.
 // Massi (solo in campagna, nel borgo e nella rocca i vicoli sono stretti): quanti con probabilità `massi`, di `masso` m,
 // contro i fianchi e il retro, mai a meno di `spazio` m da un altro ostacolo alto (si passa sempre). Porta: niente sassi
 // entro `porta` m dal suo asse.
-const BASE = { largo: [0.5, 0.85], varia: 0.45, sagrato: { campagna: [1.1, 1.9], borgo: [0.35, 0.7], rocca: [0.25, 0.5] },
+const BASE = { largo: [0.8, 1.1], varia: 0.45, sagrato: { campagna: [1.1, 1.9], borgo: [0.35, 0.7], rocca: [0.25, 0.5] },
   sagratoLargo: [0.9, 1.4], macchie: [0, 2], macchia: [0.35, 0.8],
   passoSassi: 3, sasso: [0.16, 0.5], gruppo: 0.35, controMuro: 0.6, lontano: 1.5,
   massi: [0.35, 0.45, 0.2], masso: [0.45, 0.9], spazio: 1.5, porta: 1.5 };
