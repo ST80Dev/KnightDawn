@@ -1127,7 +1127,8 @@ function mostraEvento(ev, luogo) {
   const ctx = Events._ctx(contestoEventi());
   const titolo = ev.title;
   if (ev.aperto && !ev.aperto(ctx)) {
-    cartaCronista.mostra({ titolo, testo: ev.chiuso ?? 'Chiuso.', opzioni: [ESCI] });
+    // Anche a porta chiusa chi aspetta per un incarico c'è (la rissa in taverna dopo Vespri, per esempio).
+    cartaCronista.mostra({ titolo, testo: ev.chiuso ?? 'Chiuso.', opzioni: [...opzioniIncarichi(ruoloAperto), ESCI] });
     return;
   }
   cartaCronista.mostra({

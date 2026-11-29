@@ -21,8 +21,9 @@ const path = require('path');
 const vm = require('vm');
 
 const RADICE = path.join(__dirname, '..');
-const SCRIPT = ['js/config.js', 'js/knight.js', 'js/calendar.js', 'js/news.js', 'js/data/enemies.js', 'js/combat.js',
-  'js/events.js', 'js/data/items.js', 'js/incarichi.js', 'js/data/incarichi.js'];
+// Tutti gli script classici della pagina, nell'ordine di index.html: due costanti globali con lo stesso nome in file
+// diversi fanno fallire il caricamento (nel browser il catalogo resterebbe vuoto senza che la verifica se ne accorga).
+const SCRIPT = [...fs.readFileSync(path.join(RADICE, 'index.html'), 'utf8').matchAll(/<script src="(js\/[^"]+)"><\/script>/g)].map(m => m[1]);
 const arg = (n) => { const i = process.argv.indexOf(n); return i < 0 ? null : (process.argv[i + 1] || ''); };
 const DETTAGLI = process.argv.includes('--dettagli');
 const MONDI = arg('--mondi');
@@ -59,6 +60,16 @@ function preparaFase(fase, stato) {
   Events.reset();
 }
 function oraA(indice) { if (Calendar.indiceNelGiorno() !== indice) Calendar.avanzaFinoA(indice); }
+// Ora in cui accettare: Terza, oppure la prima ora (Vespri, Compieta…) in cui i requisiti dell'incarico passano.
+let defCorrente = null;
+function oraOfferta() {
+  const def = defCorrente;
+  for (const i of [1, 4, 5, 6]) {
+    oraA(i);
+    if (!def || !def.requisiti || def.requisiti(contesto(def))) return;
+  }
+  oraA(1);
+}
 const oraPer = (ore) => (ore === 'notte' ? 5 : ore === 'sera' ? 4 : 1);
 
 // Contesto: un luogo adatto all'offerta, due casate rivali, un sito di ogni tipo a 2 km.
@@ -163,7 +174,7 @@ const repDi = (id) => Knight.repDi(id);
 function esplora(def, stato, fattiNoti) {
   const lim = Incarichi.LIMITI[def.fase](def.rischio || 1);
   preparaFase(def.fase, stato);
-  oraA(1);
+  oraOfferta();
   const ctx = () => contesto(def);
   const salvaF = Incarichi._inFinestra;
   Incarichi._inFinestra = () => true;
@@ -259,7 +270,7 @@ function tuttiGliStati(def) {
 // ─── 3. Scadenza e rinuncia ──────────────────────────────────────────────────
 function accettaPerProva(def) {
   preparaFase(def.fase, STATI_FASE[def.fase].at(-1));
-  oraA(1);
+  oraOfferta();
   const salvaF = Incarichi._inFinestra;
   Incarichi._inFinestra = () => true;
   const ist = Incarichi.accetta(def.id, contesto(def));
@@ -290,7 +301,7 @@ function scadenzaERinuncia(def) {
 function simula(def, n = 400) {
   const conti = { riuscito: 0, fallito: 0 };
   for (let p = 0; p < n; p++) {
-    const ist = (() => { preparaFase(def.fase, STATI_FASE[def.fase][p % STATI_FASE[def.fase].length]); oraA(1);
+    const ist = (() => { preparaFase(def.fase, STATI_FASE[def.fase][p % STATI_FASE[def.fase].length]); oraOfferta();
       const f = Incarichi._inFinestra; Incarichi._inFinestra = () => true; const i = Incarichi.accetta(def.id, contesto(def)); Incarichi._inFinestra = f; return i; })();
     if (!ist) continue;
     for (let k = 0; k < 60 && Incarichi.attivi.includes(ist); k++) {
@@ -310,7 +321,7 @@ function simula(def, n = 400) {
 }
 // Sconfitte (sconfitta o morte) su 500 scontri per lo stato più debole che può avere l'incarico.
 function perditeScontri(def) {
-  const stato = STATI_FASE[def.fase].find(st => { preparaFase(def.fase, st); oraA(1); return !def.requisiti || def.requisiti(contesto(def)); })
+  const stato = STATI_FASE[def.fase].find(st => { preparaFase(def.fase, st); oraOfferta(); return !def.requisiti || def.requisiti(contesto(def)); })
     || STATI_FASE[def.fase].at(-1);
   const out = [];
   for (const [tid, t] of Object.entries(def.tappe)) for (const s of t.opzioni) {
@@ -340,14 +351,15 @@ function rischioMisurato(scontri, sim) {
 function offerte(def) {
   const p = def.offerta.prob == null ? 1 : def.offerta.prob;
   preparaFase(def.fase, STATI_FASE[def.fase].at(-1));
-  oraA(1);
+  oraOfferta();
   let si = 0, n = 0;
   for (let f = 0; f < 40; f++) for (let l = 0; l < 10; l++) {
     Incarichi.reset();
     const ctx = contesto(def, { luogo: { ...luogoPer(def), id: 'L' + l } });
     // Finestra f: si sposta il tempo di f finestre intere.
     const salva = Incarichi.minutiOra;
-    Incarichi.minutiOra = () => f * (def.offerta.durata || 3) * Incarichi.MINUTI_GIORNO + 60;
+    const base = salva.call(Incarichi) % Incarichi.MINUTI_GIORNO;
+    Incarichi.minutiOra = () => f * (def.offerta.durata || 3) * Incarichi.MINUTI_GIORNO + base;
     if (Incarichi.offribile(def, ctx)) si++;
     Incarichi.minutiOra = salva;
     n++;
@@ -405,7 +417,7 @@ async function mondi(semi) {
       let n = 0, distMax = 0;
       for (const luogo of luoghi) {
         preparaFase(def.fase, STATI_FASE[def.fase].at(-1));
-        oraA(1);
+        defCorrente = def; oraOfferta();
         const ctx = contesto(def, { luogo, trovaSito: (tipi, entro, da) => Incarichi.sitoVicino(carta.siti, tipi, entro, da),
           casataDi: (x, z) => f.casataDi(x, z), rivaleDi: (id) => { const r = f.rivali(id)[0]; return r ? f.perId.get(r) : null; } });
         const fw = Incarichi._inFinestra; Incarichi._inFinestra = () => true;
@@ -431,6 +443,7 @@ async function mondi(semi) {
   const defs = Object.values(Incarichi.catalogo);
   const righe = [];
   for (const def of defs) {
+    defCorrente = def;
     const n0 = errori.length;
     struttura(def);
     if (errori.length > n0) { righe.push(`✗ ${def.id}: struttura`); continue; }
