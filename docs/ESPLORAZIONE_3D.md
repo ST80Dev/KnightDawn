@@ -1442,7 +1442,8 @@ Carta. Tavullia resta la scena di prova con il castello di M4.
    - *Lotti* (`borgo3d.js`): lungo le strade, facciata sulla via; prima gli edifici nominati lungo la via dalla porta
      (la stalla vicino alla porta), poi la piazza del mercato a metà della via (raggio 11 m casata, 15 m maggiore) con
      loggia, chiesa e banchi, poi le case (via: botteghe e schiere; anello: anche col retro contro le mura; vicoli)
-     fino a 14 / 30 / 60 per classe. Un lotto è libero se, campionato ogni ~2 m, sta nel borgo, fuori dalle strade,
+     fino a 14 / 30 / 60 per classe. **Rivisto il 29/11/2026** (richiesta dell'utente: «molte più case e una vera
+     piazza»): vedi `docs/GRAFICA_3D.md`, «Borgo più pieno, piazza e mercato». Un lotto è libero se, campionato ogni ~2 m, sta nel borgo, fuori dalle strade,
      dalle torri, dalla porta, dalla rampa della rocca e dagli altri lotti (prima i campioni erano solo angoli e
      mezzerie: il recinto della stalla, lungo 32 m, finiva sulla via in curva). Nella rocca gli edifici stanno contro
      le mura (facciata sul cortile) o liberi nel cortile; il pozzo nel punto libero più vicino al centro.
@@ -1492,7 +1493,8 @@ Carta. Tavullia resta la scena di prova con il castello di M4.
    (`spingiFuori` di tutte le rocche) che sta sul **piano della soglia** (entro 0,45 m) e senza gradini a ridosso.
    Prova su 12 semi (36 guardie): prima 1 guardia su 3 era dentro una struttura in **8 semi su 8**; ora 0 su 36,
    con almeno 1,7 m di scostamento dall'asse della porta, quindi il varco resta libero.
-   *Popolani* (3 / 6 / 10 per borgo minore / casata / maggiore; popolani, popolane, bambini) camminano a tratti lungo
+   *Popolani* (3 / 6 / 10 per borgo minore / casata / maggiore, dal 29/11/2026 8 / 16 / 26 più il mercato, vedi
+   `docs/GRAFICA_3D.md`; popolani, popolane, bambini) camminano a tratti lungo
    le strade del borgo, un po' fuori mezzeria, con soste; si fermano se davanti c'è qualcuno o il cavaliere. Chi sta
    fermo si volta verso il cavaliere che arriva. Di notte restano fuori solo guardie e oste. Oltre 110 m non si
    disegnano né si muovono. Il cavaliere non le attraversa (ostacolo come mura e ponti). *«E: parla»*: entro 2,6 m e
