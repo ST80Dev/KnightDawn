@@ -2821,6 +2821,10 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
     misura stima la media della carreggiata col bordo d'erba, non il pixel disegnato), roccia 14,1 → 17,1; bosco, pianura, collina invariati (22–30). Nella sabbia la strada era già più scura del
     prato (67 % della luminanza): schiarirla, come pensato all'inizio, l'avrebbe nascosta di più. Costo: ~2,5 µs in più
     per vertice di strada (~25 ms per blocco con qualche chilometro di strade).
+    In più, proposto dall'utente: un **bordino polveroso scuro e irregolare** poco dentro il bordo della carreggiata
+    (`STRADA.bordino`: in media 16 % della semilarghezza, più largo e più scuro a tratti, fino a −38 %), nello shader
+    della strada: segna il contorno su qualunque prato. Il colore «più chiaro ovunque», l'altra metà della proposta,
+    non è stato fatto: nella steppa la strada era già più scura del prato (vedi sopra).
 - **Vegetazione**: `distanzaStrada(carta, x, z)` è pronta; l'esclusione degli alberi dalla carreggiata è della
   sessione della vegetazione (passo 3 di questo piano).
 
