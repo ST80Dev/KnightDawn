@@ -922,7 +922,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
         for (let i = 1; i < f.x.length; i++) ctx.lineTo(f.x[i] / C, f.z[i] / C);
         ctx.stroke();
       }
-    } else CLASSI_FIUMI.forEach(([, w], k) => { ctx.lineWidth = w * spessore; ctx.stroke(tracciatiFiumi[k]); });
+    } else CLASSI_FIUMI.forEach(([, w], k) => { ctx.lineWidth = w * spessore; if (tracciatiFiumi[k]) ctx.stroke(tracciatiFiumi[k]); });
     // Strade e sentieri: terra battuta, tratteggio per mulattiere e sentieri.
     const stradeFini = dettaglio?.strade && dettaglio.chiave === chiaveVista() ? dettaglio.strade : null;
     if (stradeFini) {

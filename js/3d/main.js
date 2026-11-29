@@ -3182,7 +3182,9 @@ function frame(now) {
 }
 
 camera.position.set(0, 300, 900);          // vista provvisoria mentre il terreno si carica
-init().then(() => {
+// Modalità reale, passo (a): solo il rilievo nella vista della Carta (non ci sono ancora Scene né partite).
+if (PARAMETRI.get('mondo') === 'reale') cartaVista.apri();
+else init().then(() => {
   if (PARAMETRI.has('carta') && !inStoria()) cartaVista.apri();
 }).catch((err) => {
   console.error('[init]', err);
