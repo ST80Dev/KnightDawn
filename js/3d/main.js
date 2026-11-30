@@ -346,6 +346,7 @@ function nuovaPartitaDati(m, nome) {
     Knight.equip.cintura = 'Acciarino e pietra focaia';
     Knight.addestramento = typeof VEGLIA_SOGLIA_ADDESTRAMENTO !== 'undefined' ? VEGLIA_SOGLIA_ADDESTRAMENTO : 5;
     Calendar.fineVeglia();
+    Knight.via = 'ventura';
     Knight.cavallo = Items.makeMount('ronzino');   // isMounted conta solo in sella (Knight.inSella)
   }
 }
@@ -861,6 +862,7 @@ function controllaGiornata() {
 /** Il pasto del giorno mangiato sul posto (taverna): `forza` in più. */
 function mangiaSulPosto(forza = 0) {
   Knight.ultimoPasto = Math.max(Knight.ultimoPasto, giornoDiGioco());
+  Knight.digiunoGiorni = 0;
   Knight.forza.cur = Math.min(Knight.forza.max, Knight.forza.cur + forza);
   return forza ? `Il pasto del giorno è fatto (Forza +${forza}).` : 'Il pasto del giorno è fatto.';
 }
@@ -943,7 +945,10 @@ const diario = creaDiario({
   stato: () => ({
     nome: Knight.nome, titolo: Knight.titolo, oro: Knight.oro, onore: Knight.onore,
     data: `${Calendar.inVeglia ? Calendar.formatEsteso() : Calendar.formatCompatto()} · ${Calendar.oraCanonica()}`,
-    sottotitolo: `${Knight.titolo} · ${inStoria() && Calendar.inVeglia ? `al servizio della ${nomeCasata()}` : 'senza signore'}`,
+    sottotitolo: `${Knight.titolo} · ${inStoria() && Calendar.inVeglia ? `al servizio della ${nomeCasata()}`
+      : Knight.via === 'giurata' ? `al servizio della ${casate?.perId.get(Knight.signore)?.nome ?? nomeCasata()}`
+      : Knight.via === 'ventura' ? 'di ventura' : 'senza signore'}${Knight.statoFame() === 'affamato' ? ' · affamato'
+      : Knight.statoFame() === 'stremato' ? ' · stremato dalla fame' : ''}`,
     attr: { forza: [Knight.forza.cur, Knight.forza.max], salute: [Knight.salute.cur, Knight.salute.max],
       volonta: [Knight.volonta.cur, Knight.volonta.max] },
     cavallo: Knight.cavallo ? { vigore: [Knight.cavallo.vigore, Knight.cavallo.vigoreMax] } : null,
@@ -1058,7 +1063,9 @@ function diarioSezione(id) {
           destra: contado >= sogliaC ? 'fatto' : `${contado} luoghi su ${sogliaC}` },
         { segno: Knight.oro >= sogliaO ? 'fatto' : Knight.oro > 0 ? 'mezzo' : 'da fare', nome: 'Mettere da parte il prezzo dell\'investitura',
           info: 'La veglia d\'armi si paga in cera e in monete.', destra: `${Math.min(Knight.oro, sogliaO)} oro su ${sogliaO}` },
-        { segno: 'ignoto', nome: '…', info: 'Il resto lo dirà la cappella, quando sarai pronto.' },
+        typeof vegliaMancaInvestitura === 'function' && !vegliaMancaInvestitura(Knight).length
+          ? { segno: 'mezzo', nome: 'Presentarti alla cappella del borgo', info: 'Hai tutto ciò che serve: il cappellano ti aspetta.', destra: 'pronto' }
+          : { segno: 'ignoto', nome: '…', info: 'Il resto lo dirà la cappella, quando sarai pronto.' },
       ] }, ...blocchiIncarichi()],
     };
   }
@@ -1218,13 +1225,24 @@ function aggiornaAvvisi(dt) {
   if (!avvisi || (_tAvvisi += dt) < 1) return;
   _tAvvisi = 0;
   controllaIncarichi();
+  controllaFame();
+  if (inStoria() && Calendar.inVeglia && typeof vegliaMancaInvestitura === 'function' && !vegliaMancaInvestitura(Knight).length
+    && !News.sa('veglia.pronto')) {
+    annotaNotizia({ tipo: 'bando', tag: 'veglia.pronto', chi: 'Il cappellano', titolo: 'Sei pronto', sottotitolo: 'dalla cappella',
+      testo: 'Il cappellano ti manda a dire: hai tutto ciò che serve. Presentati alla cappella del borgo per l\'investitura.' });
+  }
   const oggi = giornoDiGioco(), ora = Calendar.indiceNelGiorno();
   const pasto = Knight.zaino.some((n) => Items.catalog[n]?.pasto);
   const firma = [ora, oggi, Knight.oro, Knight.rango, Knight.addestramento, Knight.primaSangue, Knight.forza.cur < 25,
-    Knight.salute.cur < Knight.salute.max * 0.3, Knight.ultimoPasto >= oggi, pasto, inStoria(), consigliIncarichi().map((c) => c.testo)].join();
+    Knight.salute.cur < Knight.salute.max * 0.3, Knight.ultimoPasto >= oggi, pasto, inStoria(), consigliIncarichi().map((c) => c.testo),
+    Knight.digiunoGiorni, Knight.contado.length].join();
   if (firma !== _firmaConsigli) {
     _firmaConsigli = firma;
-    avvisi.consigli([...consigliIncarichi(), ...(inStoria() && typeof vegliaConsigli === 'function'
+    const fame = inStoria() ? Knight.statoFame() : null;
+    avvisi.consigli([...(fame ? [{ peso: 95, chi: 'Il tuo stomaco', testo: fame === 'stremato'
+      ? 'Sei stremato dalla fame: la Forza è dimezzata e i lavori pesanti non li reggi. Mangia, subito.'
+      : fame === 'affamato' ? 'Tre giorni senza un pasto: le forze calano. Domani sarà peggio.'
+      : 'Ieri non hai mangiato. Un giorno o due si reggono; il terzo no.' }] : []), ...consigliIncarichi(), ...(inStoria() && typeof vegliaConsigli === 'function'
       ? vegliaConsigli({ knight: Knight, ora, mangiato: Knight.ultimoPasto >= oggi, pastoNelloZaino: pasto }) : [])]);
   }
   if (inStoria() && Calendar.inVeglia && ora <= 3 && !News.sa('veglia.mercato.' + oggi)) {
@@ -1305,6 +1323,7 @@ function mostraEvento(ev, luogo) {
 }
 
 async function scegliOpzione(ev, o, luogo) {
+  if (o.apre === 'investitura') { apriInvestitura(ev, luogo); return; }
   if (o.apre === 'mercato') {
     const tipo = ev.id === 'veglia.stalla' ? 'stalla' : ev.id === 'veglia.taverna' ? 'taverna' : edificioAperto;
     mostraMercato(tipo, () => mostraEvento(ev, luogo));
@@ -1327,6 +1346,107 @@ async function scegliOpzione(ev, o, luogo) {
   }
   // «Indietro» torna alla carta della porta (lavori e servizi restano anche dopo l'investitura).
   cartaCronista.mostra({ titolo, testo: o.reply ?? '', righe, opzioni: [{ testo: 'Indietro', scegli: () => mostraEvento(ev, luogo) }, ESCI] });
+}
+
+// ─── Investitura (G1 passo 6, docs/EARLY_GAME.md §7): tre riquadri nella Carta del cronista ─────────────────────────
+// «L'investitura» (costo, che cosa cambia, la morte vera), «Il giuramento» (le due vie, docs/FACTIONS.md §3: si esce solo
+// scegliendo), «Cavaliere Errante» (riepilogo). La cerimonia è all'alba: la notte passa, poi il calendario ufficiale
+// comincia da Passo 1 (Prima). Gli effetti sono in vegliaInvestitura (js/data/events_veglia.js).
+function apriInvestitura(ev, luogo) {
+  const casata = nomeCasata();
+  cartaCronista.mostra({
+    titolo: 'L\'investitura',
+    testo: `Il cappellano ti squadra a lungo, poi annuisce. «Il signore della ${casata} ti armerà cavaliere all'alba. Stanotte la passerai qui, davanti all'altare.»`,
+    righe: [
+      `Costo: ${VEGLIA_SOGLIA_INVESTITURA} oro.`,
+      'La cerimonia è all\'alba di domani: la notte la passi in cappella.',
+      'La Veglia finisce per sempre e comincia il calendario dei cronisti.',
+      'Diventi Cavaliere Errante. Finiscono le lezioni del maestro; lavori a giornata, botteghe e taverne restano.',
+      'ATTENZIONE: da cavaliere la morte è vera. A Salute 0 la partita Storia finisce e il suo salvataggio si cancella.',
+      'Se vuoi una copia: F8 porta al menu, dove puoi scaricare la partita in un file.',
+    ],
+    opzioni: [
+      { testo: 'Farti armare cavaliere', scegli: () => {
+        const passi = Calendar.avanzaFinoA(0);         // la notte in cappella, fino a Prima
+        if (typeof Events !== 'undefined') Events.tickDeadlines();
+        const p = controllaGiornata();
+        mostraGiuramento(passi, p.testi);
+      } },
+      { testo: 'Non ancora', scegli: () => mostraEvento(ev, luogo) },
+    ],
+  });
+}
+function mostraGiuramento(passi, testi) {
+  const casata = nomeCasata();
+  const sceglie = (via) => () => {
+    vegliaInvestitura(Events._ctx(contestoEventi()), via);
+    const comeServe = via === 'giurata' ? `al servizio della ${casata}` : 'di ventura';
+    annotaCronaca(`Investitura all'alba: Cavaliere Errante, ${comeServe}.`);
+    salvaOra();
+    cartaCronista.mostra({
+      titolo: 'Cavaliere Errante',
+      testo: `${Knight.nome}, Cavaliere Errante, ${comeServe}. Il castello non è più la tua casa: il mondo lo è.`,
+      righe: [
+        `Oggi: ${Calendar.formatEsteso()} · ${Calendar.oraCanonica()}.`,
+        'Gli incarichi si trovano alle porte dei borghi e dei villaggi: lontano sono più ricchi e più rischiosi.',
+        'Dove servono braccia puoi ancora lavorare a giornata.',
+        'Hai la spada, il giaco e il mantello: il resto lo comprerai o lo conquisterai.',
+      ],
+      opzioni: [{ testo: 'Partire', scegli: () => cartaCronista.chiudi() }],
+    });
+  };
+  cartaCronista.mostra({
+    titolo: 'Il giuramento',
+    testo: `All'alba il signore della ${casata} entra con la spada nuda. La lama piatta ti tocca le spalle, una e poi l'altra. «Alzati, cavaliere. Ora scegli: servirai sotto i miei colori, o cercherai fortuna per conto tuo?»`,
+    righe: [`La notte in cappella: ${Math.round(passi * 3)} ore.`, ...testi],
+    tabelle: [
+      { titolo: `Giurare fedeltà alla ${casata}`, righe: [
+        { nome: 'Lavoro', info: 'incarichi della casata e dei suoi alleati' },
+        { nome: 'Paga', info: 'modesta e regolare; un giorno, un feudo' },
+        { nome: 'Castelli della casata', info: 'alloggio, cure e stalla gratis' },
+        { nome: 'Obblighi', info: 'chiamata alle armi quando la casata è in guerra' },
+        { nome: 'Nemici', info: 'i nemici della casata sono i tuoi' },
+      ] },
+      { titolo: 'Partire libero, cavaliere di ventura', righe: [
+        { nome: 'Lavoro', info: 'contratti con chiunque, a termine' },
+        { nome: 'Paga', info: 'più alta, ma solo a contratto' },
+        { nome: 'Castelli', info: 'si paga; le corti ricevono solo chi ha un nome' },
+        { nome: 'Obblighi', info: 'nessuno oltre il contratto in corso' },
+        { nome: 'Nemici', info: 'quelli del committente, finché dura il contratto' },
+      ] },
+    ],
+    nota: 'La via si potrà cambiare più avanti, ma mai senza conseguenze. Per ora la scelta resta scritta nella cronaca: i suoi effetti arriveranno più avanti nel gioco.',
+    obbligata: true,
+    opzioni: [
+      { testo: `Giurare fedeltà alla ${casata}`, scegli: sceglie('giurata') },
+      { testo: 'Partire libero', scegli: sceglie('ventura') },
+    ],
+  });
+}
+
+/**
+ * Fame (Knight.statoFame): la Forza resta sotto il limite; a Salute 0 per fame, nella Veglia si sviene (risveglio nel
+ * borgo, rifocillati), dopo l'investitura si muore. Ogni secondo reale, a carte chiuse.
+ */
+async function controllaFame() {
+  if (!inStoria() || !Knight.digiunoGiorni) return;
+  Knight.rispettaFame();
+  if (Knight.salute.cur > 0 || morteAperta || cronista) return;
+  if (!Calendar.inVeglia) { mostraLaMorte('fame'); return; }
+  Calendar.avanzaMinuti(360);
+  Knight.digiunoGiorni = 0;
+  Knight.ultimoPasto = giornoDiGioco();
+  Knight.giornoControllato = Math.max(Knight.giornoControllato, giornoDiGioco());
+  Knight.salute.cur = 30;
+  await risvegliaNelBorgo();
+  annotaCronaca('Svenuto per la fame: raccolto e rifocillato al borgo.');
+  salvaOra();
+  cartaCronista.mostra({
+    titolo: 'Il risveglio',
+    testo: 'La fame ti ha piegato le gambe. Qualcuno ti ha trovato e riportato al borgo; ti risvegli con una scodella di brodo caldo fra le mani.',
+    righe: ['Sono passate circa 6 ore.', 'Salute 30. Il pasto di oggi è fatto.'],
+    opzioni: [ESCI],
+  });
 }
 
 let edificioAperto = null;                 // tipo dell'edificio della carta aperta (per la bottega)
@@ -1568,7 +1688,8 @@ function combatti({ enemy, terrain = null, veglia = Calendar.inVeglia, slancio =
   return new Promise((risolvi) => {
     if (cartaCronista.aperta) cartaCronista.chiudi();
     const st = Combat.start({ enemy, terrain: terrain ?? biomaQui(), knight: Knight });
-    st.slancio = slancio;                  // un incontro a cui non si è sfuggiti comincia in svantaggio
+    // un incontro a cui non si è sfuggiti comincia in svantaggio; anche chi è stremato dalla fame
+    st.slancio = slancio + (Knight.statoFame() === 'stremato' ? -1 : 0);
     const cronaca = [];
     const e = st.enemy;
     const ridisegna = (fine = null) => riquadroCombattimento.mostra({
@@ -1651,14 +1772,14 @@ async function risvegliaNelBorgo() {
 }
 
 /** Schermata di morte. In Storia la partita finisce: il salvataggio si cancella e si torna al menu. */
-function mostraLaMorte() {
+function mostraLaMorte(causa = null) {
   const storia = inStoria();
   if (storia) { nonSalvare = true; Save.stopAutosave(); Save.cancella('storia'); }
   morteAperta = true; cronista = true; tasti.clear();
   const quando = Calendar.inVeglia ? `giorno ${Calendar.giornoVeglia} della Veglia` : `Diario ${Calendar.diario}`;
   const s = mostraMorte({
     titolo: 'Qui finisce la cronaca',
-    testo: `${Knight.titolo} ${Knight.nome} cade, all'ora di ${Calendar.oraCanonica()}, ${quando}. Il vento copre le sue ultime parole; i cronisti ne scriveranno poche righe.`,
+    testo: `${Knight.titolo} ${Knight.nome} ${causa === 'fame' ? 'muore di stenti' : 'cade'}, all'ora di ${Calendar.oraCanonica()}, ${quando}. Il vento copre le sue ultime parole; i cronisti ne scriveranno poche righe.`,
     righe: storia ? ['La partita Storia è finita: il suo salvataggio è cancellato. Un file scaricato prima resta tuo.'] : ['Modalità Libera: puoi rialzarti e continuare le prove.'],
     opzioni: [
       ...(storia ? [] : [{ testo: 'Rialzarti (Libera)', scegli: () => {

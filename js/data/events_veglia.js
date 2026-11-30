@@ -46,12 +46,15 @@ const _casata = (ctx) => (ctx && ctx.casata) || 'la casata';
  * Un lavoro a giornata: oro, fatica e tempo; una volta al giorno per luogo. Fuori dal borgo di partenza conta per il
  * contado (requisito dell'investitura). `extra`: effetti in più (mancia, pasto…).
  */
-function vegliaLavoro(id, { text, ore, oro, forza, extra = [], racconto, reply, mostra }) {
+function vegliaLavoro(id, { text, ore, oro, forza, extra = [], racconto, reply, mostra, pesante = false }) {
+  // `pesante`: chi è stremato dalla fame non ce la fa (Knight.statoFame).
+  const stremato = (ctx) => pesante && ctx.knight.statoFame && ctx.knight.statoFame() === 'stremato';
   return {
     text: text + ' (' + ore + (ore === 1 ? ' ora' : ' ore') + ')',
     mostra,
-    prereq: ctx => _diGiorno() && !(ctx.luogo && ctx.knight.lavoroFatto(ctx.luogo.id, id, _giornoVg())),
-    prereqLabel: () => (!_diGiorno() ? '(di giorno, fino a Nona)' : '(già fatto oggi qui: torna domani o cerca altrove)'),
+    prereq: ctx => _diGiorno() && !stremato(ctx) && !(ctx.luogo && ctx.knight.lavoroFatto(ctx.luogo.id, id, _giornoVg())),
+    prereqLabel: ctx => (!_diGiorno() ? '(di giorno, fino a Nona)' : stremato(ctx) ? '(sei stremato dalla fame: prima mangia)'
+      : '(già fatto oggi qui: torna domani o cerca altrove)'),
     effects: [
       { type: 'oro', delta: oro }, { type: 'forza', delta: -forza }, { type: 'tempo', minuti: ore * 60 },
       ...extra,
@@ -67,6 +70,25 @@ function vegliaLavoro(id, { text, ore, oro, forza, extra = [], racconto, reply, 
     ],
     racconto, reply,
   };
+}
+
+/**
+ * Investitura (G1 passo 6): paga, chiude la Veglia (calendario ufficiale: il motore 3D porta prima l'ora a Prima, così
+ * si parte da Passo 1), promuove a Cavaliere Errante, consegna il primo kit e registra la via scelta. `via`: 'giurata'
+ * (fedeltà alla casata di partenza, ctx.casataPartenza) o 'ventura'. In G1 la via si registra soltanto: gli effetti
+ * arrivano con G3 (docs/FACTIONS.md §3). La reputazione +1 con la casata di partenza vale per entrambe le vie.
+ */
+function vegliaInvestitura(ctx, via) {
+  const k = ctx.knight;
+  k.oro = Math.max(0, k.oro - VEGLIA_SOGLIA_INVESTITURA);
+  if (typeof Calendar !== 'undefined' && Calendar.fineVeglia) Calendar.fineVeglia();
+  k.promuovi('errante');
+  k.equip.arma     = k.equip.arma     || 'Spada da arme';
+  k.equip.armatura = k.equip.armatura || 'Giaco di cuoio';
+  k.equip.viaggio  = k.equip.viaggio  || 'Mantello da viandante';
+  k.via = via === 'giurata' ? 'giurata' : 'ventura';
+  k.signore = k.via === 'giurata' && ctx.casataPartenza ? ctx.casataPartenza.id : null;
+  if (ctx.casataPartenza) k.cambiaRep(ctx.casataPartenza.id, 1, ctx.casataPartenza.nome);
 }
 
 /** Cosa manca per l'investitura (testi brevi), dallo stato del cavaliere; vuoto se è pronto. */
@@ -240,7 +262,7 @@ Events.register({
   tone: 'neutro', portata: 'marginale',
   options: [
     vegliaLavoro('sacchi', {
-      text: 'Portare sacchi di grano e di farina', ore: 3, oro: 3, forza: 18,
+      text: 'Portare sacchi di grano e di farina', ore: 3, oro: 3, forza: 18, pesante: true,
       racconto: ['Scarichi i carri dei contadini, un sacco di grano dopo l\'altro.', 'Su per la scala stretta, fino alla tramoggia.',
         'Poi giù, con la farina calda che ti scivola sulla schiena.'],
       reply: 'Lavoro da mulo, e il mugnaio lo paga da mulo: tre monete, e la farina te la porti addosso gratis.',
@@ -414,29 +436,16 @@ Events.register({
   tone: 'poetico', portata: 'svolta',
   options: [
     {
+      // I riquadri dell'investitura (L'investitura, Il giuramento, Cavaliere Errante) li apre il motore 3D (main.js,
+      // apriInvestitura); gli effetti sono in vegliaInvestitura qui sotto.
       text: 'Presentarti per l\'investitura',
       mostra: ctx => _vegliaCond(ctx),
       prereq: ctx => vegliaMancaInvestitura(ctx.knight).length === 0,
       prereqLabel: ctx => '(manca: ' + vegliaMancaInvestitura(ctx.knight).join(' · ') + ')',
-      effects: [
-        ctx => {
-          Knight.oro = Math.max(0, Knight.oro - VEGLIA_SOGLIA_INVESTITURA);
-          if (typeof Calendar !== 'undefined' && Calendar.fineVeglia) Calendar.fineVeglia();
-          Knight.promuovi('errante');
-          Knight.equip.arma     = Knight.equip.arma     || 'Spada da arme';
-          Knight.equip.armatura = Knight.equip.armatura || 'Giaco di cuoio';
-          Knight.equip.viaggio  = Knight.equip.viaggio  || 'Mantello da viandante';
-          // La casata di partenza (generata, js/mondo/fazioni.js: il motore 3D la passa in ctx.casataPartenza).
-          if (ctx.casataPartenza) Knight.cambiaRep(ctx.casataPartenza.id, 1, ctx.casataPartenza.nome);
-          ctx.log('Ti rialzi cavaliere. La Veglia è finita: ora i cronisti ti registrano.');
-        },
-      ],
-      racconto: ['Vegli tutta la notte in ginocchio, davanti all\'altare.', 'All\'alba il signore entra con la spada nuda.',
-        'La lama piatta ti tocca le spalle, una e poi l\'altra.', '«Alzati, cavaliere.»'],
-      reply: 'In ginocchio nella cappella, la lama piatta sulle spalle. Ti rialzi con un nome che pesa e una strada davanti. Il castello non è più la tua casa: il mondo lo è.',
+      apre: 'investitura',
     },
     vegliaLavoro('pieve', {
-      text: 'Lavorare nei campi della pieve', ore: 4, oro: 2, forza: 15,
+      text: 'Lavorare nei campi della pieve', ore: 4, oro: 2, forza: 15, pesante: true,
       mostra: ctx => _sito(ctx) === 'villaggio',
       extra: [ ctx => { if (ctx.mangia) ctx.log('Il prete ti dà da mangiare con i braccianti. ' + ctx.mangia(0)); } ],
       racconto: ['Zappi fra i filari della vigna della pieve, con gli altri braccianti.', 'A mezzogiorno pane, cipolle e vino annacquato all\'ombra del noce.',

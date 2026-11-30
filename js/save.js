@@ -93,6 +93,9 @@ const Save = {
       primaSangue: Knight.primaSangue,
       lavori: Knight.lavori,
       contado: Knight.contado,
+      digiunoGiorni: Knight.digiunoGiorni,
+      via: Knight.via,
+      signore: Knight.signore,
       apprendista: Knight.apprendista,
       compagni: Knight.compagni.map(c => ({ ...c })),
     };
@@ -127,6 +130,9 @@ const Save = {
     Knight.primaSangue   = !!k.primaSangue;
     Knight.lavori        = k.lavori && typeof k.lavori === 'object' ? { ...k.lavori } : {};
     Knight.contado       = Array.isArray(k.contado) ? [...k.contado] : [];
+    Knight.digiunoGiorni = k.digiunoGiorni | 0;
+    Knight.via           = k.via === 'giurata' || k.via === 'ventura' ? k.via : null;
+    Knight.signore       = k.signore ?? null;
     Knight.apprendista = k.apprendista;
     Knight.compagni    = k.compagni;
 
