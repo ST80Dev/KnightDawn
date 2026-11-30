@@ -377,6 +377,7 @@ function soloInLibera(cosa) {
 
 // Recupero da fermi: ~10 Forza per Passo di gioco (VIAGGIO.FORZA_RIPOSO_PER_PASSO), con lo stesso
 // ritmo in tutti i modi in cui passa il tempo (aspettando davvero, con T o con R): nessuno conviene.
+let _camminoPronto = false;               // viaggio sulla Carta (G2): biomaQui può servire prima che il cammino esista
 const FERMO = 0.05;                        // m/s: sotto questa velocità il cavaliere è fermo
 const _ore = (passi) => {
   const minuti = Math.round(passi * CALENDAR.SECONDI_PER_PASSO / 60);
@@ -782,7 +783,7 @@ function cercaScavalcoVicino(dt) {
 // azioni che costano la loro durata in minuti; altrove (e in Libera) la carta ha il nome e una riga.
 const cartaCronista = creaCartaCronista({
   onApri: () => { cronista = true; tasti.clear(); if (_invitoPorta) _invitoPorta.hidden = true; },
-  onChiudi: () => { cronista = null; tasti.clear(); salvaOra(); setTimeout(fineCartaIncarico, 0); },
+  onChiudi: () => { cronista = null; tasti.clear(); salvaOra(); setTimeout(fineCartaIncarico, 0); setTimeout(controllaChiusuraViaggio, 0); },
 });
 const ESCI = { testo: 'Esci', scegli: () => cartaCronista.chiudi() };
 
@@ -1717,7 +1718,7 @@ function chiudiCronista() { cartaCronista.chiudi(); }
 // schermata di morte permette anche di rialzarsi (è la modalità delle prove) e K apre una prova con un nemico a scelta.
 const riquadroCombattimento = creaCombattimento({
   onApri: () => { cronista = true; tasti.clear(); if (_invitoPorta) _invitoPorta.hidden = true; },
-  onChiudi: () => { cronista = null; tasti.clear(); salvaOra(); setTimeout(fineCartaIncarico, 0); },
+  onChiudi: () => { cronista = null; tasti.clear(); salvaOra(); setTimeout(fineCartaIncarico, 0); setTimeout(controllaChiusuraViaggio, 0); },
 });
 let morteAperta = false;
 const SCELTE_COMBATTIMENTO = {
@@ -1741,6 +1742,8 @@ const pericoloDi = (sfida) => (sfida <= 9 ? 1 : sfida <= 11 ? 2 : sfida <= 13 ? 
 /** Bioma della Carta sotto il cavaliere (codici World.BIOME: le affinità di terreno dei nemici); pianura altrove. */
 function biomaQui() {
   if (!nelMondo() || !carta.bioma) return 1;
+  const c0 = _camminoPronto ? camminoCarta.posizione : null;   // in viaggio sulla Carta: dove sta il segnalino
+  if (c0) return biomaIn(c0.x, c0.z);
   const c = Math.floor((scenaAttuale.cx + knight.stato.x) / carta.cella), r = Math.floor((scenaAttuale.cz + knight.stato.z) / carta.cella);
   if (c < 0 || r < 0 || c >= carta.cols || r >= carta.rows) return 1;
   return carta.bioma[r * carta.cols + c] ?? 1;
@@ -2803,7 +2806,7 @@ async function init() {
     get legnaBlocco() { return legnaBlocco; }, get fuocoCampo() { return fuocoCampo; },
     caricaScena, posizionaCavaliere, minimappa,
     /** Viaggio sulla Carta (G2): kd.viaggio.proponi(kd.mete()[i]) dalla console. */
-    get viaggio() { return viaggio; }, get cammino() { return camminoCarta; }, mete: () => meteNote(),
+    get viaggio() { return viaggio; }, get cammino() { return camminoCarta; }, eventiViaggio: EVENTI_VIAGGIO, mete: () => meteNote(),
     /** M7, passo 9: ricentra il blocco (su { x, z } del mondo, o sul cavaliere) — per il percorso di prova. */
     cambiaBlocco: (x, z) => cambiaBlocco(Number.isFinite(x) && Number.isFinite(z) ? { x, z } : null),
     get cambiBlocco() { return { quanti: cambiBlocco, ms: msCambioBlocco, totale: msTotaleBlocco, inCorso: !!preparazione, ultimo: ultimoCambio }; },
@@ -3066,12 +3069,90 @@ const camminoCarta = creaCammino({
   raggi: () => (Calendar.eNotte() ? { percorso: CONOSCENZA.percorsoNotte, intravisto: CONOSCENZA.intravistoNotte }
     : { percorso: CONOSCENZA.percorso, intravisto: CONOSCENZA.intravisto }),
   accampa: (p) => accampaSullaCarta(p),
+  passo: (p) => passoDiViaggio(p),
+  onAnnulla: () => { _primaDelViaggio = null; cartaVista.chiudi(); },
   onAvanza: () => {                         // la Carta si ridisegna al più ~8 volte al secondo
     const t = performance.now();
     if (t - _tCarta > 120 || !camminoCarta.attivo) { _tCarta = t; cartaVista.aggiorna(); }
   },
   onFine: (e) => fineCammino(e).catch((err) => { console.error('[viaggio]', err); messaggio(`Errore: ${err.message}`); }),
 });
+_camminoPronto = true;
+// ─── Eventi lungo la strada (G2, passo 3) ─────────────────────────────────────────────────────────────────────────
+// A ogni ora canonica scoccata in cammino: prima gli incarichi (Incarichi.eventoDiViaggio, sessione Missioni), poi
+// un tiro: di giorno su strada 10 %, fuori strada 15 %, di notte 20 % [proposta approvata dall'utente, 30/11/2026].
+// Metà dei tiri un incontro (Combat.pescaIncontro: bestie e briganti, come di persona), metà un evento di viaggio
+// (js/data/events_travel.js, per bioma). Mai dentro borghi, villaggi e monasteri (vicinoAiLuoghi).
+const EVENTI_VIAGGIO = { strada: 0.10, fuori: 0.15, notte: 0.20, incontro: 0.5 };
+let _attesaChiusura = null, _sceltaViaggio = 0;
+/** Chiude l'attesa di un evento quando carta e riquadro di combattimento sono chiusi e nessuna scelta è in corso. */
+function controllaChiusuraViaggio() {
+  if (!_attesaChiusura || cartaCronista.aperta || riquadroCombattimento.aperto || _sceltaViaggio) return;
+  const f = _attesaChiusura; _attesaChiusura = null; f();
+}
+/** Apre un riquadro (apri()) e aspetta che tutto si chiuda. */
+function finoAllaChiusura(apri) {
+  return new Promise((risolvi) => { _attesaChiusura = risolvi; apri(); setTimeout(controllaChiusuraViaggio, 0); });
+}
+async function passoDiViaggio(p) {
+  const neiLuoghi = vicinoAiLuoghi(p.x, p.z);
+  const prima = { scena: scenaAttuale, x: knight.stato.x, z: knight.stato.z };
+  // Svenimento o morte hanno spostato il cavaliere (o finito la partita): il cammino si chiude senza Scena d'arrivo.
+  const esito = () => (morteAperta || scenaAttuale !== prima.scena || Math.hypot(knight.stato.x - prima.x, knight.stato.z - prima.z) > 1
+    ? 'annulla' : undefined);
+  if (typeof Incarichi !== 'undefined' && Incarichi.eventoDiViaggio) {
+    const r = Incarichi.eventoDiViaggio({ x: p.x, z: p.z, neiLuoghi, raggio: VIAGGIO.METRI_PER_PASSO / 2 + 300 });
+    if (r) {
+      await new Promise((risolvi) => Incarichi.mostra(r.ist, r.tid, risolvi));
+      return esito();
+    }
+  }
+  if (neiLuoghi || !inStoria()) return undefined;
+  const E = EVENTI_VIAGGIO;
+  if (Math.random() >= (Calendar.eNotte() ? E.notte : p.strada ? E.strada : E.fuori)) return undefined;
+  const bioma = biomaIn(p.x, p.z);
+  if (incontriAttivi() && Math.random() < E.incontro) {
+    const e = Combat.pescaIncontro({ bioma, momento: Combat.momento(Calendar.indiceNelGiorno()),
+      veglia: Calendar.inVeglia, primaSangue: Knight.primaSangue, luce: torciaAccesa() });
+    if (e) { await finoAllaChiusura(() => apriIncontro(e)); return esito(); }
+  }
+  const ev = Events._pick((x) => x.kind === 'travel' && (!x.where?.biomes || x.where.biomes.includes(bioma)), contestoEventi());
+  if (!ev) return undefined;
+  await finoAllaChiusura(() => mostraEventoViaggio(ev, bioma));
+  return esito();
+}
+/** Un evento di viaggio nella Carta del cronista, sopra la Carta: scelta, effetti (scontri nel riquadro), racconto. */
+function mostraEventoViaggio(ev, bioma) {
+  const ctx = Events._ctx(contestoEventi());
+  const titolo = testoDi(ev.title, ctx);
+  cartaCronista.mostra({
+    titolo,
+    testo: testoDi(ev.text, ctx),
+    nota: `${Calendar.oraCanonica()} · ${NOMI_BIOMI[bioma] ?? ''} · ${Knight.oro} oro · Forza ${Math.ceil(Knight.forza.cur)}`,
+    opzioni: ev.options.filter((o) => !o.mostra || o.mostra(ctx)).map((o) => ({
+      testo: testoDi(o.text, ctx), etichetta: typeof o.prereqLabel === 'function' ? o.prereqLabel(ctx) : o.prereqLabel,
+      disponibile: !o.prereq || !!o.prereq(ctx),
+      scegli: () => scegliEventoViaggio(ev, o, titolo),
+    })),
+  });
+}
+async function scegliEventoViaggio(ev, o, titolo) {
+  _sceltaViaggio++;
+  try {
+    const prima = istantanea();
+    const { righe, combattuto, finita } = await applicaConCombattimenti(o.effects ?? []);
+    Events.markSeen(ev);
+    salvaOra();
+    if (finita) return;
+    const ctx = Events._ctx(contestoEventi());
+    const frasi = o.racconto ?? (o.reply ? o.reply.split(/(?<=[.!?…»])\s+/) : [testoDi(o.text, ctx)]);
+    if (!combattuto) await raccontaAzione({ titolo, frasi, prima, dopo: istantanea() });
+    cartaCronista.mostra({ titolo, testo: o.reply ?? '', righe, opzioni: [{ testo: 'Riprendi il cammino', scegli: () => cartaCronista.chiudi() }] });
+  } finally {
+    _sceltaViaggio--;
+    setTimeout(controllaChiusuraViaggio, 0);
+  }
+}
 /** Bioma della cella del punto (m del mondo). */
 const biomaIn = (x, z) => carta?.bioma?.[Math.min(carta.rows - 1, Math.max(0, Math.floor(z / carta.cella))) * carta.cols
   + Math.min(carta.cols - 1, Math.max(0, Math.floor(x / carta.cella)))] ?? 1;
