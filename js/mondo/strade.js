@@ -1381,10 +1381,12 @@ export function stradeBlocco(carta, cx, cz, half, passo = 2, quote = null, capi 
     if (a1 < cx - half || a0 > cx + half || b1 < cz - half || b0 > cz + half) continue;
     // `capi` (facoltativo): per ogni pezzo [inizio, fine], vero dove il pezzo comincia o finisce con il tratto (incrocio,
     // innesto, meta) e non al bordo del blocco o a un ponte: lì il nastro ha la testata tonda (js/3d/acqua.js).
-    let pezzo = [], hs = [], inizio = false;
-    const chiudi = (fine = false) => {
-      if (pezzo.length >= 6) { out.push(Float32Array.from(pezzo)); if (quote) quote.push(Float32Array.from(hs)); if (capi) capi.push([inizio, fine]); }
-      pezzo = []; hs = [];
+    // Gli altri due valori di `capi`: vero dove il pezzo comincia o finisce sulla soglia di una porta (lì il nastro scende
+    // al selciato, js/3d/acqua.js).
+    let pezzo = [], hs = [], inizio = false, sogliaA = false;
+    const chiudi = (fine = false, sogliaB = false) => {
+      if (pezzo.length >= 6) { out.push(Float32Array.from(pezzo)); if (quote) quote.push(Float32Array.from(hs)); if (capi) capi.push([inizio, fine, sogliaA, sogliaB]); }
+      pezzo = []; hs = []; sogliaA = false;
     };
     // Alla porta di un borgo il nastro comincia sulla soglia esterna (RAMPA_PORTA.sporgenza m davanti al centro del muro):
     // dentro il passaggio c'è il selciato del borgo (segnalato dall'utente: strada e selciato sovrapposti nel varco).
@@ -1408,7 +1410,7 @@ export function stradeBlocco(carta, cx, cz, half, passo = 2, quote = null, capi 
         if (sogliaIn) {                                     // primi punti dentro il passaggio della porta: via
           if (dentro(Pi, x + cx, z + cz)) continue;
           sogliaIn = false;
-          if (!pezzo.length) inizio = false;
+          if (!pezzo.length) { inizio = false; sogliaA = true; }
           pezzo.push(Pi.x + Pi.nx * S0 - cx, Pi.z + Pi.nz * S0 - cz, f.semi); hs.push(h);
         }
         if (Pf && !sogliaFuori && dentro(Pf, x + cx, z + cz)) {   // ultimi punti: la soglia e basta
@@ -1421,7 +1423,7 @@ export function stradeBlocco(carta, cx, cz, half, passo = 2, quote = null, capi 
         hs.push(h);
       }
     }
-    chiudi(!sogliaFuori);
+    chiudi(!sogliaFuori, sogliaFuori);
   }
   return out;
 }
