@@ -3944,6 +3944,17 @@ non arrivava più nessuna strada. Ora un capo che sta su una porta non si taglia
 l'altra strada, che ci arriva sopra). Misura (30 semi, 973 porte con strade): porte che nessun tracciato fine raggiunge
 entro 3 m **45 → 0**; tratti fusi 2472 → 2437; coppie di strade affiancate oltre 200 m 128 → 128 (83,6 → 83,8 km).
 
+**Rampa lungo il muro senza gradini** (segnalato dall'utente: «scalini quasi inesistenti, nel borgo devono entrare carri
+e cavalli», «il cavaliere ci affonda con i piedi»). La rampa è fatta di pezzi del generatore: pianerottolo davanti alla
+porta, tratti in pendenza, ripiani d'angolo. I tratti partono dentro i pezzi piani (~0,5 m nel pianerottolo, fino a metà
+del ripiano d'angolo), dove sono già più bassi; come suolo valeva il primo pezzo trovato, quasi sempre quello piano, e le
+lastre piane coprivano il tratto in discesa. Ora (`borgo3d.js`) come suolo valgono prima i tratti, poi i pezzi piani, poi
+il margine esterno dei tratti (0,6 m); le lastre piane si disegnano ritagliate attorno ai tratti; niente più raccordo in
+discesa negli ultimi 3 m (il suolo scendeva sotto il lastricato). Misura (10 semi, 142 rampe, lungo il percorso ogni
+25 cm): rampe con un gradino oltre 15 cm **142 → 0** (prima ~22 cm su tutte; salto massimo ora 13 cm fra due campioni);
+lastricato oltre 10 cm sopra il suolo calpestabile **103 → 0** rampe (prima fino a 54 cm).
+
+
 **Carta zoomata: segni di rocche e città, rotte** (segnalato dall'utente: cliccando a molti pixel dal segno della rocca
 si finiva dentro il borgo, le strade finivano lontano dal segno; le rotte per mare, larghe almeno 120 m, da vicino erano
 una fascia enorme accanto all'ancora). Il segno dei luoghi maggiori cresce un po' con lo zoom (1 + 0,2·log2 z, fino a
