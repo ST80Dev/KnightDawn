@@ -1,33 +1,83 @@
-// Knight Dawn — Catalogo eventi della Veglia (garzone di stalla), G1 passo 2 (docs/EARLY_GAME.md §7).
-// Il garzone cammina nel borgo 3D della rocca di partenza; alla porta di un edificio si apre la sua Carta del
-// cronista con questi eventi (aperti per id, non dal pescaggio casuale: vedi vegliaEventoPer). Ripetibili finché
-// dura la Veglia (Calendar.inVeglia). Ogni azione costa la sua durata in minuti di gioco (GDD §3, «Azioni di
-// persona»); orari: lavori, mercato e maestro da Prima a Nona, taverna fino a Vespri, di notte tutto chiuso tranne
-// la stalla dove il garzone dorme.
+// Knight Dawn — Catalogo eventi delle porte: la Veglia (garzone di stalla, G1 passo 2) e i lavori a giornata e i servizi
+// di borghi, villaggi, ovili e mulini (G1, «Veglia più lunga», docs/EARLY_GAME.md §7). Alla porta di un edificio si apre
+// la sua Carta del cronista con questi eventi (aperti per id, non dal pescaggio casuale: vedi vegliaEventoPer). Ogni
+// azione costa la sua durata in minuti di gioco (GDD §3, «Azioni di persona»); orari: lavori, mercato e maestro da Prima
+// a Nona, taverna fino a Vespri, di notte tutto chiuso tranne la stalla dove si dorme.
 //
-// Arco della Veglia: lavori per oro → sala d'armi fino a Scudiero → prima battaglia (passo 5: incontri con gli
-// animali fuori porta) → cappella per l'investitura, che chiude la Veglia e promuove a Cavaliere Errante.
+// Arco della Veglia: lavori per oro, nel borgo e fuori (villaggi, ovili, mulini: «farsi conoscere nel contado») → sala
+// d'armi fino a Scudiero → prima battaglia (incontri con gli animali fuori porta) → cappella per l'investitura, che chiude
+// la Veglia e promuove a Cavaliere Errante. Dopo l'investitura i lavori a giornata e i servizi (botteghe, taverna,
+// guaritore, cappella) restano aperti ovunque; chiudono le lezioni del maestro e il palazzo del borgo di partenza.
+// Ogni lavoro si fa una volta al giorno per luogo (Knight.lavoroFatto): per guadagnare bisogna girare.
 //
 // Il motore 3D passa nel contesto (Events.applyEffects(effetti, extra)): casata (nome della casata della rocca di
-// partenza), dormi({ dove, forza, salute }) → testo, mangia() (il pasto del giorno), notizia(foglio). Senza (prove in
-// Node) gli effetti che li usano non fanno nulla. Un'opzione con `apre: 'mercato'` apre la bottega dell'edificio
-// (js/data/items.js, NEGOZI) invece di applicare effetti. `prereqLabel` può essere una funzione(ctx): dice solo ciò
-// che manca (G1 passo 3: prima ripeteva il prezzo già scritto nel testo).
+// partenza), luogo (la porta aperta: { id, partenza, sito: tipo del sito o null, … }), edificio (tipo dell'edificio),
+// dormi({ dove, forza, salute }) → testo, mangia() (il pasto del giorno), notizia(foglio). Senza (prove in Node) gli
+// effetti che li usano non fanno nulla. Un'opzione con `apre: 'mercato'` apre la bottega dell'edificio (js/data/items.js,
+// NEGOZI) invece di applicare effetti; un'opzione con `mostra(ctx)` falso non compare. `prereqLabel` può essere una
+// funzione(ctx): dice solo ciò che manca.
 
-// Soglie e prezzi [DA BILANCIARE] per una Veglia di ~60 minuti reali (docs/EARLY_GAME.md §7).
-const VEGLIA_SOGLIA_INVESTITURA = 10;   // oro per farsi armare
-const VEGLIA_SOGLIA_ADDESTRAMENTO = 3;  // sessioni col maestro → scudiero
+// Soglie e prezzi [DA BILANCIARE] per una Veglia di ~2 ore reali e 10–12 giorni di gioco (docs/EARLY_GAME.md §7,
+// decisa con l'utente il 30/11/2026; prima ~60 minuti con 3 lezioni e 10 oro).
+const VEGLIA_SOGLIA_INVESTITURA = 30;   // oro per farsi armare
+const VEGLIA_SOGLIA_ADDESTRAMENTO = 5;  // sessioni col maestro → scudiero
+const VEGLIA_SOGLIA_CONTADO = 3;        // luoghi diversi fuori dal borgo di partenza dove si è lavorato
 const VEGLIA_PREZZO_LEZIONE = 2;        // oro per sessione col maestro d'armi
 const VEGLIA_PREZZO_STANZA = 2;         // oro per una notte in taverna
+const VEGLIA_PREZZO_FIENILE = 1;        // oro per il fienile fuori dal borgo di partenza (lì è gratis: ti conoscono)
 const VEGLIA_PREZZO_CURA = 2;           // oro per farsi medicare
 
-const _vegliaCond = () => (typeof Calendar !== 'undefined' && Calendar.inVeglia);
+const _inVeglia = () => (typeof Calendar !== 'undefined' && Calendar.inVeglia);
+// Gli eventi delle porte si aprono solo da una porta (ctx.luogo): mai dal pescaggio casuale.
+const _allaPorta = (ctx) => !!(ctx && ctx.luogo);
+const _vegliaCond = (ctx) => _allaPorta(ctx) && _inVeglia() && !!ctx.luogo.partenza;
+const _partenza = (ctx) => !!(ctx && ctx.luogo && ctx.luogo.partenza);
+const _sito = (ctx) => (ctx && ctx.luogo && ctx.luogo.sito) || null;   // 'villaggio', 'ovile', 'mulino', … o null (borgo)
 // Ora canonica: 0 Prima, 1 Terza, 2 Sesta, 3 Nona, 4 Vespri, 5 Compieta, 6 Mattutino, 7 Lodi.
 const _ora = () => (typeof Calendar !== 'undefined' ? Calendar.indiceNelGiorno() : 0);
+const _giornoVg = () => (typeof Calendar !== 'undefined'
+  ? Math.floor((Calendar.passiTotali + (Calendar.frazione || 0)) / CALENDAR.PASSI_PER_GIORNO) : 0);
 const _diGiorno = () => _ora() <= 3;            // Prima–Nona: lavori, mercato, maestro, guaritore
 const _taverna = () => _ora() <= 4;             // fino a Vespri compreso
 const _sera = () => _ora() >= 4;                // da Vespri: si va a dormire
 const _casata = (ctx) => (ctx && ctx.casata) || 'la casata';
+
+/**
+ * Un lavoro a giornata: oro, fatica e tempo; una volta al giorno per luogo. Fuori dal borgo di partenza conta per il
+ * contado (requisito dell'investitura). `extra`: effetti in più (mancia, pasto…).
+ */
+function vegliaLavoro(id, { text, ore, oro, forza, extra = [], racconto, reply, mostra }) {
+  return {
+    text: text + ' (' + ore + (ore === 1 ? ' ora' : ' ore') + ')',
+    mostra,
+    prereq: ctx => _diGiorno() && !(ctx.luogo && ctx.knight.lavoroFatto(ctx.luogo.id, id, _giornoVg())),
+    prereqLabel: () => (!_diGiorno() ? '(di giorno, fino a Nona)' : '(già fatto oggi qui: torna domani o cerca altrove)'),
+    effects: [
+      { type: 'oro', delta: oro }, { type: 'forza', delta: -forza }, { type: 'tempo', minuti: ore * 60 },
+      ...extra,
+      ctx => {
+        if (!ctx.luogo) return;
+        const nuovo = ctx.knight.segnaLavoro(ctx.luogo.id, id, _giornoVg(), !ctx.luogo.partenza);
+        if (nuovo && _inVeglia()) {
+          const n = ctx.knight.contado.length;
+          ctx.log(n >= VEGLIA_SOGLIA_CONTADO ? 'Nel contado ormai ti conoscono: il tuo nome gira fra i villaggi.'
+            : 'Un luogo in più dove sanno chi sei (' + n + ' su ' + VEGLIA_SOGLIA_CONTADO + ').');
+        }
+      },
+    ],
+    racconto, reply,
+  };
+}
+
+/** Cosa manca per l'investitura (testi brevi), dallo stato del cavaliere; vuoto se è pronto. */
+function vegliaMancaInvestitura(k) {
+  const m = [];
+  if (k.rango === 'garzone') m.push('scudiero');
+  if (!k.primaSangue) m.push('prima battaglia');
+  if ((k.contado || []).length < VEGLIA_SOGLIA_CONTADO) m.push('conosciuto in ' + VEGLIA_SOGLIA_CONTADO + ' luoghi del contado');
+  if (k.oro < VEGLIA_SOGLIA_INVESTITURA) m.push(VEGLIA_SOGLIA_INVESTITURA + ' oro');
+  return m;
+}
 
 // ─── Edifici del borgo di partenza → evento ─────────────────────────────────
 // tipo dell'edificio (js/3d/edifici3d.js, EDIFICI) → id dell'evento. Se la rocca non ha la sala d'armi, il maestro sta
@@ -41,6 +91,7 @@ const VEGLIA_EDIFICI = {
   cappella: 'veglia.cappella', chiesa: 'veglia.cappella',
   guaritore: 'veglia.guaritore', infermeria: 'veglia.guaritore',
   palazzetto: 'veglia.palazzo', palazzoMinore: 'veglia.palazzo', palazzo: 'veglia.palazzo', palazzoMaggiore: 'veglia.palazzo',
+  mulino: 'veglia.mulino',
 };
 
 /** Id dell'evento della Veglia per un edificio, sapendo quali tipi ha il luogo di partenza (Set), o null. */
@@ -50,6 +101,21 @@ function vegliaEventoPer(tipo, presenti) {
     if (!presenti.has('armeria') && /^palazz/.test(tipo)) return 'veglia.saladarmi';
   }
   return VEGLIA_EDIFICI[tipo] || null;
+}
+
+/**
+ * Evento da mostrare alla porta, dato l'id del suo ruolo (vegliaEventoPer), il tipo dell'edificio e il contesto (con
+ * ctx.luogo): la stalla di un ovile ha il suo evento; se l'evento del ruolo qui non vale (lezioni finite, palazzo di un
+ * altro borgo) si ripiega sull'evento proprio dell'edificio (l'armeria che faceva da sala d'armi torna bottega). O null.
+ */
+function vegliaEventoDaMostrare(id, tipo, ctx) {
+  if (tipo === 'stalla' && _sito(ctx) === 'ovile') id = 'veglia.ovile';
+  const vale = (ev) => ev && (!ev.condition || ev.condition(ctx));
+  const ev = id ? Events.getById(id) : null;
+  if (vale(ev)) return ev;
+  const proprio = VEGLIA_EDIFICI[tipo];
+  const alt = proprio && proprio !== id ? Events.getById(proprio) : null;
+  return vale(alt) ? alt : null;
 }
 
 // Nome della casata della rocca di partenza, dal seme del mondo: registro anglo-fantasy (docs/GDD.md §2 «Culture e
@@ -80,10 +146,10 @@ const VEGLIA_VOCI = [
 // mostra al più tre a turno. Solo durante la Veglia (dopo l'investitura arriveranno quelli delle missioni, G4).
 // ctx: { knight, ora (indice canonico 0–7, vedi _ora), mangiato (oggi), pastoNelloZaino }.
 function vegliaConsigli(ctx) {
-  if (!_vegliaCond()) return [];
+  if (!_inVeglia()) return [];
   const k = ctx.knight, out = [];
   const add = (peso, chi, testo) => out.push({ peso, chi, testo });
-  const lezioni = k.addestramento || 0;
+  const lezioni = k.addestramento || 0, contado = (k.contado || []).length;
   if (k.salute.cur < k.salute.max * 0.3) add(90, 'Voce di popolo', 'Il guaritore dietro la piazza cuce ferite fino a Nona.');
   if (!ctx.mangiato && !ctx.pastoNelloZaino && ctx.ora >= 2 && ctx.ora <= 4) add(80, "L'oste", '«Stomaco vuoto non regge la lancia. Una minestra, una moneta.»');
   if (ctx.ora >= 4) add(70, 'Voce di popolo', 'La taverna chiude a Vespri; il fienile della stalla non chiede moneta.');
@@ -91,13 +157,18 @@ function vegliaConsigli(ctx) {
   if (k.rango === 'garzone') {
     if (lezioni === 0 && k.oro < VEGLIA_PREZZO_LEZIONE) add(40, 'Voce di cortile', 'Il maestro d\'armi non insegna gratis, ma la stalla cerca braccia.');
     else if (lezioni === 0) add(40, 'Detto del maestro', '«Chi paga impara; chi non paga guarda.» Si comincia con la luce.');
-    else add(40, 'Voce di cortile', 'Il maestro conta le lezioni su una mano sola, e gliene bastano tre.');
+    else add(40, 'Voce di cortile', 'Il maestro conta le lezioni su una mano, e le vuole tutte e cinque.');
   } else if (!k.primaSangue) {
     add(40, 'Bando del signore', 'Il signore cerca scudieri che tengano testa alle bestie delle colline.');
+  } else if (contado < VEGLIA_SOGLIA_CONTADO) {
+    add(40, 'Il cappellano', '«Chi chiede gli speroni deve avere un nome anche fuori dalle mura. Chi ti conosce, nei villaggi?»');
   } else if (k.oro < VEGLIA_SOGLIA_INVESTITURA) {
     add(40, 'Il cappellano', '«La veglia d\'armi si paga in cera e in monete: ' + VEGLIA_SOGLIA_INVESTITURA + ', non una di meno.»');
   } else {
     add(40, 'Il cappellano', 'Le candele della cappella sono accese. Si aspetta qualcuno.');
+  }
+  if (contado < VEGLIA_SOGLIA_CONTADO && (lezioni >= 1 || k.oro >= 6)) {
+    add(30, 'Voce di popolo', 'Al mulino e nei villaggi qui intorno cercano braccia a giornata, e pagano meglio del borgo.');
   }
   if (k.rango === 'garzone' && k.oro >= VEGLIA_PREZZO_LEZIONE + 2 && lezioni < VEGLIA_SOGLIA_ADDESTRAMENTO) {
     add(20, 'Voce di cortile', 'Alla loggia del mercato il pane costa una moneta, e dura più di una promessa.');
@@ -105,69 +176,108 @@ function vegliaConsigli(ctx) {
   return out.sort((a, b) => b.peso - a.peso);
 }
 
-// ─── Stalla: lavoro e letto del garzone ───────────────────────────────────────
+// ─── Fienile: gratis nel borgo di partenza (ti conoscono), una moneta altrove ─────
+const _fienile = {
+  text: ctx => (_partenza(ctx) ? 'Dormire nel fienile' : 'Dormire nel fienile (' + VEGLIA_PREZZO_FIENILE + ' oro)'),
+  prereq: ctx => _sera() && (_partenza(ctx) || ctx.knight.oro >= VEGLIA_PREZZO_FIENILE),
+  prereqLabel: ctx => (!_sera() ? '(da Vespri)' : '(servono ' + VEGLIA_PREZZO_FIENILE + ' oro)'),
+  effects: [ ctx => {
+    if (!_partenza(ctx)) ctx.knight.oro = Math.max(0, ctx.knight.oro - VEGLIA_PREZZO_FIENILE);
+    if (ctx.dormi) ctx.log(ctx.dormi({ dove: 'nel fienile', salute: 5 }));
+  } ],
+  racconto: ['Ti scavi un giaciglio nel fieno, sopra le poste.', 'Le bestie sbuffano nel buio; da qualche parte un topo rosicchia.',
+    'Il sonno arriva pesante.', 'Il gallo ti sveglia prima dell\'alba.'],
+  reply: 'La paglia punge, le bestie sbuffano nel buio. Ma è caldo.',
+};
+
+// ─── Stalla: lavoro e letto ──────────────────────────────────────────────────
 Events.register({
-  id: 'veglia.stalla', kind: 'location', where: 'castle', condition: _vegliaCond, cooldown: 0,
+  id: 'veglia.stalla', kind: 'location', where: 'castle', condition: _allaPorta, cooldown: 0,
   title: 'La stalla',
   text: 'Odore di paglia e di cavallo. I box vanno puliti, le bestie strigliate e nutrite. Lavoro di braccia, paga onesta — e un posto nel fienile per dormire.',
   tone: 'contemplativo', portata: 'marginale',
   options: [
-    {
-      text: 'Strigliare e accudire i cavalli (3 ore)',
-      prereq: () => _diGiorno(), prereqLabel: '(di giorno, fino a Nona)',
-      effects: [ { type: 'oro', delta: 2 }, { type: 'forza', delta: -12 }, { type: 'tempo', minuti: 180 } ],
+    vegliaLavoro('stalla', {
+      text: 'Strigliare e accudire i cavalli', ore: 3, oro: 2, forza: 12,
       racconto: ['Riempi le mangiatoie di biada e cambi la paglia nei box.', 'Strigli il baio, poi il grigio, poi la giumenta che morde.',
         'Spali il letame finché le braccia non bruciano; il sole intanto scavalca le mura.'],
       reply: 'Passi ore tra criniere e zoccoli. Impari a leggere un cavallo con uno sguardo — ti servirà. Due monete nella scarsella.',
-    },
+    }),
     {
       text: 'Comprare o vendere un cavallo',
       prereq: () => _diGiorno(), prereqLabel: '(di giorno, fino a Nona)',
       apre: 'mercato',
     },
-    {
-      text: 'Dormire nel fienile',
-      prereq: () => _sera(), prereqLabel: '(da Vespri)',
-      effects: [ ctx => { if (ctx.dormi) ctx.log(ctx.dormi({ dove: 'nel fienile', salute: 5 })); } ],
-      racconto: ['Ti scavi un giaciglio nel fieno, sopra le poste.', 'I cavalli sbuffano nel buio; da qualche parte un topo rosicchia.',
-        'Il sonno arriva pesante.', 'Il gallo del borgo ti sveglia prima dell\'alba.'],
-      reply: 'La paglia punge, i cavalli sbuffano nel buio. Ma è caldo, ed è gratis.',
-    },
+    _fienile,
     { text: 'Uscire', effects: [] },
+  ],
+});
+
+// ─── Ovile: badare al gregge ─────────────────────────────────────────────────
+Events.register({
+  id: 'veglia.ovile', kind: 'location', where: 'castle', condition: _allaPorta, cooldown: 0,
+  title: 'L\'ovile',
+  text: 'Belati, lana sporca e un cane che ti annusa le caviglie. Il pastore ha più pecore che braccia, e un pezzo di formaggio per chi lo aiuta.',
+  tone: 'contemplativo', portata: 'marginale',
+  options: [
+    vegliaLavoro('gregge', {
+      text: 'Badare al gregge al pascolo', ore: 4, oro: 2, forza: 8,
+      extra: [ ctx => { if (ctx.mangia && Math.random() < 0.5) ctx.log('Il pastore divide con te pane e formaggio. ' + ctx.mangia(0)); } ],
+      racconto: ['Porti il gregge sul pascolo alto, col cane che corre avanti.', 'Conti le pecore, le perdi, le riconti.',
+        'Al tramonto le riporti giù, tutte, con la polvere fino alle ginocchia.'],
+      reply: 'Una giornata di fischi e di sassi lanciati al momento giusto. Il pastore ti paga senza contare due volte.',
+    }),
+    _fienile,
+    { text: 'Andartene', effects: [] },
+  ],
+});
+
+// ─── Mulino: sacchi ──────────────────────────────────────────────────────────
+Events.register({
+  id: 'veglia.mulino', kind: 'location', where: 'castle', condition: _allaPorta, cooldown: 0,
+  title: 'Il mulino',
+  text: 'La ruota batte l\'acqua, le macine brontolano. Farina nell\'aria, sui capelli, nei polmoni. Il mugnaio cerca schiene buone.',
+  tone: 'neutro', portata: 'marginale',
+  options: [
+    vegliaLavoro('sacchi', {
+      text: 'Portare sacchi di grano e di farina', ore: 3, oro: 3, forza: 18,
+      racconto: ['Scarichi i carri dei contadini, un sacco di grano dopo l\'altro.', 'Su per la scala stretta, fino alla tramoggia.',
+        'Poi giù, con la farina calda che ti scivola sulla schiena.'],
+      reply: 'Lavoro da mulo, e il mugnaio lo paga da mulo: tre monete, e la farina te la porti addosso gratis.',
+    }),
+    { text: 'Andartene', effects: [] },
   ],
 });
 
 // ─── Commissioni (pozzo, cucina, cantina) ─────────────────────────────────────
 Events.register({
-  id: 'veglia.commissioni', kind: 'location', where: 'castle', condition: _vegliaCond, cooldown: 0,
+  id: 'veglia.commissioni', kind: 'location', where: 'castle', condition: _allaPorta, cooldown: 0,
   aperto: () => _diGiorno(), chiuso: 'A quest\'ora nessuno ha commissioni da affidare. Torna di giorno.',
   title: 'Commissioni',
   text: 'Secchi d\'acqua da portare, carri da scaricare, messaggi da recapitare nel borgo. Nessuno ringrazia, ma qualche moneta gira.',
   tone: 'neutro', portata: 'marginale',
   options: [
-    {
-      text: 'Sbrigare commissioni (2 ore)',
-      effects: [ { type: 'oro', delta: 1 }, { type: 'forza', delta: -6 }, { type: 'tempo', minuti: 120 } ],
+    vegliaLavoro('commissioni', {
+      text: 'Sbrigare commissioni', ore: 2, oro: 1, forza: 6,
       racconto: ['Porti secchi d\'acqua dal pozzo alla cucina, avanti e indietro.', 'Aiuti a scaricare un carro di sacchi di farina.',
         'Corri a portare un messaggio in fondo al borgo, e torni con un altro.'],
       reply: 'Acqua, sacchi, messaggi. Lavoro umile, una moneta sicura.',
-    },
+    }),
     { text: 'Lasciar perdere', effects: [] },
   ],
 });
 
 // ─── Taverna: servire, voci, una stanza ───────────────────────────────────────
 Events.register({
-  id: 'veglia.taverna', kind: 'location', where: 'castle', condition: _vegliaCond, cooldown: 0,
+  id: 'veglia.taverna', kind: 'location', where: 'castle', condition: _allaPorta, cooldown: 0,
   aperto: () => _taverna(), chiuso: 'Le imposte sono sbarrate: l\'oste ha chiuso. Riapre a Prima.',
   title: 'La taverna',
   text: 'Fumo, boccali e lingue sciolte. Chi serve ai tavoli raccoglie mance — e, a volte, voci che valgono più delle mance.',
   tone: 'ironico', portata: 'marginale',
   options: [
-    {
-      text: 'Servire ai tavoli e origliare (3 ore)',
-      effects: [
-        { type: 'oro', delta: 1 }, { type: 'forza', delta: -8 }, { type: 'tempo', minuti: 180 },
+    vegliaLavoro('taverna', {
+      text: 'Servire ai tavoli e origliare', ore: 3, oro: 1, forza: 8,
+      extra: [
         ctx => {
           if (Math.random() < 0.5) { Knight.oro += 1; ctx.log('Un avventore generoso ti lascia una moneta in più.'); }
           const voce = VEGLIA_VOCI[(Math.random() * VEGLIA_VOCI.length) | 0];
@@ -179,7 +289,7 @@ Events.register({
       racconto: ['Porti boccali e scodelle fra i tavoli affollati.', 'Le voci si fanno alte col vino; tu ascolti senza parere.',
         'A sera hai le mani appiccicose di sidro e qualche moneta in tasca.'],
       reply: 'Tra un boccale e l\'altro raccogli mance e dicerie.',
-    },
+    }),
     {
       text: 'Mangiare un pasto caldo (1 oro, mezz\'ora)',
       prereq: ctx => ctx.knight.oro >= 1, prereqLabel: '(servono 1 oro)',
@@ -204,7 +314,7 @@ Events.register({
   ],
 });
 
-// ─── Sala d'armi (maestro → scudiero) ────────────────────────────────────────
+// ─── Sala d'armi (maestro → scudiero): solo nella Veglia, nel borgo di partenza ─────
 Events.register({
   id: 'veglia.saladarmi', kind: 'location', where: 'castle', condition: _vegliaCond, cooldown: 0,
   aperto: () => _diGiorno(), chiuso: 'Il maestro d\'armi non c\'è: allena solo con la luce. Torna all\'alba.',
@@ -237,22 +347,31 @@ Events.register({
   ],
 });
 
-// ─── Mercato (armeria, fabbro, loggia): G1 passo 3 ───────────────────────────
+// ─── Mercato (armeria, fabbro, loggia) e fucina ──────────────────────────────
 Events.register({
-  id: 'veglia.mercato', kind: 'location', where: 'castle', condition: _vegliaCond, cooldown: 0,
+  id: 'veglia.mercato', kind: 'location', where: 'castle', condition: _allaPorta, cooldown: 0,
   aperto: () => _diGiorno(), chiuso: 'Banchi coperti e porte sbarrate: si vende di giorno.',
   title: 'Il mercato',
-  text: 'Ferro vecchio e nuovo, cuoio, qualche cavallo da vendere. Si compra e si vende — se hai di che pagare.',
+  text: ctx => (ctx.edificio === 'fabbro'
+    ? 'Il martello sull\'incudine, il fuoco della forgia, ferro da vendere e ferro da battere. Il fabbro ha sempre bisogno di qualcuno al mantice.'
+    : 'Ferro vecchio e nuovo, cuoio, qualche cavallo da vendere. Si compra e si vende — se hai di che pagare.'),
   tone: 'neutro', portata: 'marginale',
   options: [
     { text: 'Sfogliare le mercanzie', apre: 'mercato' },
+    vegliaLavoro('mantice', {
+      text: 'Tirare il mantice e portare carbone', ore: 3, oro: 2, forza: 14,
+      mostra: ctx => ctx.edificio === 'fabbro',
+      racconto: ['Tiri la catena del mantice e la forgia ruggisce.', 'Porti ceste di carbone, poi tieni il ferro mentre il fabbro batte.',
+        'Esci nero di fuliggine fino ai gomiti.'],
+      reply: 'Fuoco, fuliggine e il martello nelle orecchie. Il fabbro ti allunga due monete senza smettere di battere.',
+    }),
     { text: 'Solo dare un\'occhiata', effects: [] },
   ],
 });
 
 // ─── Guaritore e infermeria: cure a pagamento ────────────────────────────────
 Events.register({
-  id: 'veglia.guaritore', kind: 'location', where: 'castle', condition: _vegliaCond, cooldown: 0,
+  id: 'veglia.guaritore', kind: 'location', where: 'castle', condition: _allaPorta, cooldown: 0,
   aperto: () => _diGiorno(), chiuso: 'Bussi a lungo; nessuno apre. Il guaritore riceve di giorno.',
   title: 'Il guaritore',
   text: 'Erbe appese ad asciugare, ampolle e un odore amaro di decotti. Le ferite si curano; la fretta no.',
@@ -270,7 +389,7 @@ Events.register({
   ],
 });
 
-// ─── Palazzo del signore ─────────────────────────────────────────────────────
+// ─── Palazzo del signore (borgo di partenza, Veglia) ────────────────────────
 Events.register({
   id: 'veglia.palazzo', kind: 'location', where: 'castle', condition: _vegliaCond, cooldown: 0,
   title: 'Il palazzo del signore',
@@ -282,20 +401,23 @@ Events.register({
   ],
 });
 
-// ─── Cappella (investitura → fine Veglia) ────────────────────────────────────
+// ─── Cappella e chiesa: investitura (borgo di partenza, Veglia), preghiera, campi della pieve ─────
 Events.register({
-  id: 'veglia.cappella', kind: 'location', where: 'castle', condition: _vegliaCond, cooldown: 0,
-  aperto: () => _taverna(), chiuso: 'Il portale della cappella è chiuso per la notte.',
-  title: 'La cappella',
-  text: 'Candele, pietra fredda e il silenzio dei voti. È qui che gli scudieri degni vengono fatti cavalieri — quando sono pronti, e quando possono armarsi.',
+  id: 'veglia.cappella', kind: 'location', where: 'castle', condition: _allaPorta, cooldown: 0,
+  aperto: () => _taverna(), chiuso: 'Il portale è chiuso per la notte.',
+  title: ctx => (ctx.edificio === 'chiesa' ? 'La chiesa' : 'La cappella'),
+  text: ctx => (_vegliaCond(ctx)
+    ? 'Candele, pietra fredda e il silenzio dei voti. È qui che gli scudieri degni vengono fatti cavalieri — quando sono pronti, e quando possono armarsi.'
+    : _sito(ctx) === 'villaggio'
+      ? 'Una pieve di campagna: muri grossi, un affresco scolorito, il prete che è anche fattore. Intorno, i campi della chiesa aspettano braccia.'
+      : 'Candele, pietra fredda e il silenzio dei voti.'),
   tone: 'poetico', portata: 'svolta',
   options: [
     {
       text: 'Presentarti per l\'investitura',
-      prereq: ctx => ctx.knight.rango !== 'garzone'
-                  && ctx.knight.primaSangue
-                  && ctx.knight.oro >= VEGLIA_SOGLIA_INVESTITURA,
-      prereqLabel: '(scudiero · prima battaglia · ' + VEGLIA_SOGLIA_INVESTITURA + ' oro)',
+      mostra: ctx => _vegliaCond(ctx),
+      prereq: ctx => vegliaMancaInvestitura(ctx.knight).length === 0,
+      prereqLabel: ctx => '(manca: ' + vegliaMancaInvestitura(ctx.knight).join(' · ') + ')',
       effects: [
         ctx => {
           Knight.oro = Math.max(0, Knight.oro - VEGLIA_SOGLIA_INVESTITURA);
@@ -313,6 +435,14 @@ Events.register({
         'La lama piatta ti tocca le spalle, una e poi l\'altra.', '«Alzati, cavaliere.»'],
       reply: 'In ginocchio nella cappella, la lama piatta sulle spalle. Ti rialzi con un nome che pesa e una strada davanti. Il castello non è più la tua casa: il mondo lo è.',
     },
+    vegliaLavoro('pieve', {
+      text: 'Lavorare nei campi della pieve', ore: 4, oro: 2, forza: 15,
+      mostra: ctx => _sito(ctx) === 'villaggio',
+      extra: [ ctx => { if (ctx.mangia) ctx.log('Il prete ti dà da mangiare con i braccianti. ' + ctx.mangia(0)); } ],
+      racconto: ['Zappi fra i filari della vigna della pieve, con gli altri braccianti.', 'A mezzogiorno pane, cipolle e vino annacquato all\'ombra del noce.',
+        'Il pomeriggio è legna da spaccare e da accatastare.'],
+      reply: 'Una giornata di terra e di legna. Il prete paga poco, ma a tavola nessuno resta a bocca asciutta.',
+    }),
     { text: 'Inginocchiarti soltanto a pregare (mezz\'ora)', effects: [ { type: 'volonta', delta: 3 }, { type: 'tempo', minuti: 30 } ],
       racconto: ['Ti inginocchi sulla pietra fredda, davanti alla lampada.', 'Il silenzio ti entra dentro e i pensieri si fanno quieti.'],
       reply: 'Il silenzio della pietra ti calma i pensieri.' },

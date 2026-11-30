@@ -139,6 +139,23 @@ export const BATTUTE = {
     villaggio: ['{Dove}, {quanto}, c\'è un villaggio: gente povera, ma ospitale.'],
   },
   finito: ['«Altro non so, cavaliere.»', '«Vi ho detto quel che so. Buona strada.»'],
+  // Chiacchiere senza informazioni utili (richiesta dell'utente, 30/11): mescolate a meta e voci in ordine casuale, così
+  // non si sa quando una persona ha finito di dire cose che servono.
+  chiacchiere: {
+    tempo: ['«Stanotte ha tirato un vento che pareva la fine del mondo.»', '«Il cielo dice pioggia per domani. Il cielo mente spesso.»',
+      '«Che caldo, eh? O che freddo. Qui non c\'è mai una via di mezzo.»', '«Le rondini volano basse: brutto segno.»'],
+    prezzi: ['«Il sale costa come l\'argento, quest\'anno.»', '«Al mercato il pane è salito di nuovo. Il fornaio dice che è colpa del mulino.»',
+      '«Una gallina per un paio di scarpe! Dove andremo a finire.»', '«I mercanti di fuori comprano tutto e rivendono caro.»'],
+    pettegolezzi: ['«La figlia del mugnaio si sposa col fabbro. Ma lei guardava il garzone, si dice.»',
+      '«Il prete beve, ma la messa la dice bene.»', '«Mio cognato giura di aver visto un lupo grande come un vitello. Mio cognato beve.»',
+      '«Al borgo si litiga per un pozzo. Da tre generazioni.»'],
+    domande: ['«E voi, cavaliere, da dove venite?»', '«Avete mai visto il mare? Io mai.»', '«È vero che i cavalieri giurano su una spada?»',
+      '«Quanto costa un cavallo come il vostro? No, non ditemelo.»'],
+    proverbi: ['«Chi va piano va sano, e chi va forte trova i briganti.»', '«Strada lunga, borsa corta.»',
+      '«A ogni santo la sua candela, a ogni oste il suo vino annacquato.»', '«Chi semina vento raccoglie tempesta, e chi semina grano raccoglie tasse.»'],
+    strada: ['«Più avanti la strada è tutta buche: badate al cavallo.»', '«Ai guadi, dopo la pioggia, l\'acqua arriva alla pancia dei cavalli.»',
+      '«Di notte non andate da soli: non per i lupi, per gli uomini.»', '«I ponti vecchi passateli a piedi, cavaliere: non si sa mai.»'],
+  },
 };
 
 // Per tipo: velocità in piano (m/s), semilarghezza (m), animali, ruote (raggio, interasse, carreggiata), lunghezze.

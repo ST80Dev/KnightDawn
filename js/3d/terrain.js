@@ -307,6 +307,10 @@ export function coloreStrada(carta, stagione = 0) {
   };
 }
 
+// Pareti nette (passo 3 della landa): fra questi coseni della pendenza della faccia (≈ 50° e 40°) la luce passa dalla
+// normale per vertice a quella della faccia.
+const PARETI = { coseno: [0.643, 0.766] };
+
 export const SUOLO = {
   periodo: 8192,
   // Bordo di roccia e neve: [scala (m), ampiezza]. Somma delle ampiezze ~0,6: con peso 0,2–0,8 decide il rumore.
@@ -752,6 +756,17 @@ ${ottaveGLSL(SUOLO.venature, 'venature')}
 #include <opaque_fragment>
 #endif`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+#ifndef SUOLO_CUOCI
+  {
+    // Pareti nette (passo 3 della landa, segnalato dall'utente: «niente pareti nette»): la normale per vertice è la
+    // media delle facce vicine e arrotonda gli spigoli; sopra ~45° si passa alla normale della faccia (derivate della
+    // posizione), così una parete prende la luce tutta insieme e l'orlo stacca dal ripiano. Costo: qualche operazione.
+    vec3 nF = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
+    if (dot(nF, normal) < 0.0) nF = -nF;
+    float wF = 1.0 - smoothstep(${PARETI.coseno[0].toFixed(3)}, ${PARETI.coseno[1].toFixed(3)}, (vec4(nF, 0.0) * viewMatrix).y);
+    normal = normalize(mix(normal, nF, wF));
+  }
+#endif
   {
     // Cumuli larghi (~8 m), onde del vento allungate, grana fine (~1 m): inclinano la normale dove c'è neve.
     // SENZA_RILIEVO: qualità «bassa» (prestazioni.js): niente micro-rilievo di neve e prato.

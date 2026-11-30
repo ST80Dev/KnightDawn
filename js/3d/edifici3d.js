@@ -212,6 +212,12 @@ export const EDIFICI = {
   // comignolo né torcia (un riparo povero: niente luce), tetto di paglia/frasche (il clima freddo lo fa di scandole o
   // lastre). Pareti di pietra a secco; `muro: 'legno'` (scelto da chi la costruisce) per quelle di tavole e frasche.
   // Il recinto vuoto per le pecore lo decide chi la costruisce (`misure.recinto`).
+  // Luoghi di passo (js/3d/passi3d.js): torre del valico (la torretta del kit, con feritoie al posto dei fori dei
+  // colombi e tetto di lastre), corpo di guardia accanto, ospizio sul passo (pietra, due piani, tetto ripido, tettoia per
+  // la legna e recinto per le bestie dei viandanti).
+  sentinella:  { nome: 'Torre del valico', largo: 4.4, fondo: 4.4, piani: 3, intonaco: false, torretta: true, guardia: true },
+  corpoGuardia: { nome: 'Corpo di guardia', largo: 5.2, fondo: 4.2, piani: 1, intonaco: false, copertura: 'lastre' },
+  ospizio:     { nome: 'Ospizio del passo', largo: 14, fondo: 9, piani: 2, intonaco: false, copertura: 'scandole', recinto: 7 },
   capanna:   { nome: 'Capanna di pastori', largo: 4.6, fondo: 3.8, piani: 0.8, intonaco: false, copertura: 'paglia',
     portaBassa: true, senzaFinestre: true, senzaComignolo: true },
 };
@@ -1361,11 +1367,17 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     for (let k = 0; k < 4; k++) {
       const A = Rs[k], B = Rs[(k + 1) % 4];
       parti.tetto.push(segna(esaedro([A, B, cima, cima], [A, B, cima, cima].map(([x, y, z]) => [x, y - 0.14, z])),
-        { tinta: TT.coppi.tinta, muschio: 0.3 }));
+        { tinta: E.guardia ? TT.lastre.tinta : TT.coppi.tinta, muschio: 0.3 }));
     }
-    // Fori dei colombi: tre file sui quattro lati, sotto la cornice.
+    // Fori dei colombi: tre file sui quattro lati, sotto la cornice. Torre di guardia: una feritoia alta per lato e
+    // una finestrella sotto il tetto.
     for (const [nu, nv] of [[f[0], f[1]], [-f[0], -f[1]], [s[0], s[1]], [-s[0], -s[1]]]) {
       const t = [-nv, nu];
+      if (E.guardia) {
+        dettagli.push({ tipo: 'finestra', u: c[0] + nu * (h + 0.03), v: c[1] + nv * (h + 0.03), y: alto - 1.2, fu: nu, fv: nv, sx: 0.75, sy: 0.6 });
+        dettagli.push({ tipo: 'finestra', u: c[0] + nu * (h + 0.03), v: c[1] + nv * (h + 0.03), y: pav + 3.2, fu: nu, fv: nv, sx: 0.24, sy: 1.2 });
+        continue;
+      }
       for (let r = 0; r < 3; r++) for (let i = -1; i <= 1; i++) {
         dettagli.push({ tipo: 'finestra', u: c[0] + nu * (h + 0.03) + t[0] * i * 0.9, v: c[1] + nv * (h + 0.03) + t[1] * i * 0.9,
           y: alto - 1.1 - r * 0.6, fu: nu, fv: nv, sx: 0.42, sy: 0.4 });
@@ -1615,7 +1627,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     const porta = { u: u + f[0] * (E.fondo / 2 + 0.6), v: v + f[1] * (E.fondo / 2 + 0.6), fu, fv };
     edifici.push({ tipo, nome: E.nome, porta, largo: E.largo, fondo: E.fondo, piani: E.piani });
     const largo = E.largo + (E.recinto ? E.recinto + 1 : 0) * 2 + (E.tettoia ? E.tettoia + 0.4 : 0) * 2;
-    return { largo, fondo: E.fondo };
+    return { largo, fondo: E.fondo, pavimento: r.pavimento, gronda: r.gronda, colmo: r.colmo };
   }
 
   /** Torcia a muro (staffa e manico uniti nel legno; fiamma e alone in chiudi()), rivolta verso f; con `luce` una sorgente. */
@@ -2047,7 +2059,14 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   }
 
   const chiudi = () => completaPezzi(chiudiAPezzi());
-  return { casa, edificio, pozzo, banco, loggia, corpo, giardino, orto, chiudi, chiudiAPezzi, rnd, rett, pagliaio, catasta, botte, torcia };
+  // Per chi costruisce cose proprie col kit (passi3d.js): una geometria in un materiale del kit (coordinate del blocco)
+  // con i segni di tingi(), un ostacolo, un dettaglio a istanze (sasso, masso, finestra…), una sagoma per la camera.
+  const aggiungi = (materiale, geo, segni = {}) => { parti[materiale].push(segna(geo, segni)); return geo; };
+  const ostacolo = (S) => scatole.push(S);
+  const dettaglio = (d) => dettagli.push(d);
+  const sagoma = (geo) => sagome.push(geo);
+  return { casa, edificio, pozzo, banco, loggia, corpo, giardino, orto, chiudi, chiudiAPezzi, rnd, rett, pagliaio, catasta, botte, torcia,
+    croce, vela, panca, tettoia, aggiungi, ostacolo, dettaglio, sagoma, P, q4 };
 }
 
 // ─── Lotti ────────────────────────────────────────────────────────────────

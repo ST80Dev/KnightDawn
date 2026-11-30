@@ -50,6 +50,8 @@ Link per guardare un punto: `?seme=570549&visita&centro=x,z` (niente misure); `?
 ## Regole operative
 
 1. Comunicazione in italiano; codice/variabili possono essere in inglese
+   **Messaggi all'utente (deciso il 30/11/2026):** solo la sintesi: cosa è fatto, cosa deve provare (link), cosa deve
+   decidere. Niente spiegazione dei meccanismi o del codice. Domande solo se serve davvero una sua decisione, in fondo e numerate.
 2. Mai toccare la struttura dei file senza conferma esplicita
 3. Conferma prima di cambiamenti architetturali
 4. Una milestone alla volta — non iniziare la successiva prima di completare e far testare quella corrente
@@ -76,5 +78,5 @@ architettura: quelle stanno in `docs/`. Aggiornare la fase corrente a ogni cambi
 
 ## Fase corrente
 
-**G1, Veglia giocabile** (`docs/EARLY_GAME.md` §7; passi 1–4 uniti, passo 5 incontri con gli animali da provare, poi il 6: investitura); ordine delle milestone
+**G1, Veglia giocabile** (`docs/EARLY_GAME.md` §7; passi 1–4 uniti, passo 5 incontri con gli animali da provare, 5b Veglia più lunga nel contado, poi il 6: investitura a riquadri e abiti); ordine delle milestone
 in `docs/GDD.md` §5. La grafica prosegue quando un passo di gioco la richiede, nel budget di `docs/PRESTAZIONI.md`.

@@ -4490,6 +4490,67 @@ Node con l'utente (prova B), poi qui.
   ricerche fallite 1 → 0, 7 → 10 (tratti nuovi lontani dalla landa: la rete cambia di poco), 2 → 2; generazione +4–6 %.
   `VERSIONE_GENERATORE` `+landa-1`. Prossimo passo: laghetti nelle conche della landa.
 
+## Rupi e guglie sulle pareti (30/11/2026) — fatto, misurato, da provare
+
+L'utente dopo la landa, passo 1: «non c'è una parete di roccia netta», «forma da vulcano», «solo chiazze di terreno
+roccioso»; «servirebbe un parametro più duro». Diagnosi in Node: il generatore mette già pareti fino a 83–86° e la mesh da
+7,8 m le conserva (oltre 60°: 3,25 % → 3,24 %, 1,52 → 1,53 %, 1,93 → 1,92 % nei tre punti); la durezza si perde nella forma
+(cupole) e nell'ombreggiatura (normali mediate). Decisione dell'utente: rocce 3D, poi rilievo più duro solo in landa e
+montagna (passo a parte); niente parametro su tutto il mondo.
+- Due tipi nuovi della vegetazione, gruppo rocce (`ROCCE_PARETE`, js/mondo/vegetazione.js): **rupe** (blocco a facce
+  piane, ~3,2 m a scala 1) e **guglia** (pezzi impilati che si stringono, ~4,2 m), sulle pareti (pendenza fine 40–58° e
+  oltre) della landa e della roccia di montagna. Partono dal piede e arrivano all'orlo: la scala è il salto del terreno nei
+  4×4 vertici attorno (rupe ×1–5,5, guglia ×1,3–3,2); dritte (niente inclinazione né altezza a caso). In fondo all'elenco
+  dei tipi: gli altri oggetti non si spostano.
+- Stesse regole delle rocce: niente sulle strade, nei terrapieni di rocche e borghi né nei villaggi; collisione
+  (raggio 1,0 e 0,75 × scala, sommità alta: non si scavalcano); ombra al suolo; due livelli di dettaglio (vicino 350 e
+  450 m), due varianti di rupe e una di guglia.
+- Misura (Node, 570549, blocchi dei tre punti segnalati; prima → dopo): rupi 394–693 e guglie 34–61 per blocco; chiamate
+  della vegetazione 16–17 → 21–22 (budget 35); triangoli visibili dal centro del blocco +35–56 mila; fuori dalla landa
+  e dalla roccia niente (blocco di confronto: 0 rupi, chiamate e triangoli uguali). Rupi e guglie a meno di 2 m da una
+  strada 0, dentro i piani di luoghi e villaggi 0, senza collisione 0 (su 1794). ms della GPU non misurati (F3).
+
+## Luoghi di passo: valichi, sentinelle, ospizi, accampamenti (30/11/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente: i luoghi segnati sulla Carta che in scena non avevano niente. File nuovo `js/3d/passi3d.js`
+(approvato dall'utente), con l'interfaccia dei villaggi; main.js lo chiama in `costruisciVillaggi`. Il generatore non
+cambia: niente spianamento (zoccolo del kit fino al terreno), alberi fuori con `pianoDelPasso` (8–22 m).
+- **Valico** (tutti, `carta.valichi`): cippo di pietra con la croce di ferro e un ometto di 10–15 sassi; a lato della
+  strada (2,4 m dalla banchina) se la strada passa entro 20 m.
+- **Sentinella** (valichi presidiati, siti `sentinella`): torre del valico (torretta del kit con feritoie e tetto di
+  lastre), corpo di guardia, braciere acceso (luce vicina di notte), una sbarra alzata sulla strada se passa entro 32 m
+  (si passa sotto), 2–3 guardie (`persone`, abitanti3d.js).
+- **Ospizio** (siti `ospizio`): edificio del kit in pietra a due piani, tetto di scandole, campanella a vela con la croce
+  sul timpano, legnaia sotto la tettoia, recinto, panca; facciata sulla strada. Il frate alla porta.
+- **Accampamento** (siti `accampamento`, varianti): 3–6 tende a capanna o coniche attorno al fuoco del campo
+  (creaFuocoCampo), tronchi, casse, botti, sacchi, legna; soldati: stendardo e rastrelliera di lance (elmo come le
+  guardie); mercanti: carro col carico; briganti: tele scure e il bottino. 2–4 persone attorno al fuoco.
+- Un kit per clima per tutti i luoghi di passo del blocco; dettagli sempre accesi (`lontano: Infinity`: luoghi sparsi
+  su chilometri in una zona sola). Misure nella PR.
+
+## Landa, passo 3: rilievo duro (30/11/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente: gli affioramenti sembravano «vulcani», senza pareti nette. Diagnosi in Node: la mesh da 7,8 m
+conserva le pareti del generatore (83–86°); la durezza si perdeva nella forma a cupola e nella luce per vertice, che
+arrotonda gli spigoli. Decisione dell'utente: rilievo più duro solo in landa e montagna, non un parametro globale.
+- `profiloAffioramento` (scena.js): cuesta. Coda dritta a gradoni di ~6 m (`LANDA.gradone`, da 2 a 12 salti), parete larga
+  il 40 % di prima, dorso piatto con fianchi ripidi (prima: coda curva, cima a cupola, sezione a parabola).
+- Massicci (`DETTAGLIO.massicci.strati`, 14 m): strati orizzontali, ripiano e scalino, solo sulle pareti di roccia; non su
+  ghiaioni e forcelle.
+- Luce (terrain.js, `PARETI`): fra ~40° e ~50° di pendenza della faccia la normale passa da quella per vertice a quella
+  della faccia (derivate della posizione). Non nella cottura del colore. Costo: qualche operazione per pixel, da misurare
+  con F3 sulla scheda vera.
+- Misura (prima → dopo). Tre affioramenti di 570549, pendenza oltre 60° sulla mesh da 7,8 m: 3,2 → 4,2 %, 1,5 → 4,3 %,
+  1,9 → 3,8 %; massimo 82–86° → 87°. Zona di landa, oltre 35°: 1,5 → 2,6 % (570549), 1,9 → 2,3 % (825636), 0,9 → 1,4 %
+  (259699). Pareti dei massicci (570549): oltre 60° 19,8 → 21,3 %, ripiani sotto 15° 21,5 → 25,9 %. Strade oltre il 15 %
+  nella zona 0,26 → 0,5 km (su 70), 0,04 → 0,04, 0 → 0,07. Verifica dei luoghi ok, nessuna rocca nella zona; villaggi
+  invariati nel numero. Generazione: da −2 a +8 %.
+- Effetti fuori dalla landa: il rilievo fine cambia i fiumi fini e con loro la scelta delle rocche (come già con il passo
+  1). 825636: rocche 31 → 30, quattro spostate; 259699: quattro spostate, ricerche di strada fallite 2 → 6, tutte fuori
+  dalla landa attorno allo stesso nodo che fallisce già oggi (43,0 · 68,1 km). 570549 invariato. Provato: scegliere le
+  rocche senza la landa non cambia nulla (l'effetto passa dai fiumi).
+  `VERSIONE_GENERATORE` `+landa-2`.
+
 ## Landa, passo 2: laghetti nelle conche (30/11/2026) — fatto, misurato, da provare
 
 Decisione dell'utente: laghetti solo nella landa, nessun ruscello (acqua ferma nelle conche chiuse).

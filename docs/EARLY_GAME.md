@@ -248,7 +248,8 @@ lavori nel borgo per i primi oro, mercato, maestro d'armi, un incarico fuori por
 combattimento, l'investitura. La modalità Libera parte invece da un cavaliere già fatto, con gli
 strumenti di sviluppo.
 
-**Durata della Veglia** [confermata dall'utente: ~60 minuti reali]: è il tempo reale che il prologo richiede prima che il
+**Durata della Veglia** [rivista con l'utente il 30/11/2026: **~2 ore reali, 10–12 giorni di gioco**, con più lavori, anche
+fuori dal castello, e requisiti più alti; vedi il passo 5b. Prima era ~60 minuti, il testo qui sotto è di allora]: è il tempo reale che il prologo richiede prima che il
 garzone diventi Cavaliere Errante e il mondo si apra. Decide quanti lavori servono, quanto pagano e
 quanto costano ronzino e armi. Proposta: **~60 minuti reali** (forbice 45–90), cioè ~15–20 azioni e
 ~5–8 giorni di gioco (le azioni e il sonno fanno saltare il tempo d'un colpo; camminare nel borgo costa
@@ -472,7 +473,28 @@ poco). Più corta, il prologo diventa una formalità; più lunga, chi rigioca un
    (9–13) e nemmeno il cavaliere della Libera ne batteva uno; ora ladro 4 (timido), predone 7, banda 8 (branco), soldato 8,
    cavaliere avversario 9 (`js/data/enemies.js`). Cavaliere con spada, giaco e scudo, 1000 scontri in pianura: predone
    82 % vittorie, soldato 72 %, cavaliere avversario 29 % (25 % sconfitte); scudiero con lancia e giaco: predone 39 %.
-6. **Investitura e fine della Veglia.** Requisiti come oggi (rango scudiero, prima battaglia, oro);
+5b. **Veglia più lunga: lavori nel contado** [deciso con l'utente, 30/11/2026: «altrimenti è troppo semplice»].
+   **Stato: fatto, da provare dall'utente.** Requisiti dell'investitura [DA BILANCIARE]: Scudiero dopo **5 lezioni** (erano
+   3), prima battaglia, **farsi conoscere nel contado** (aver lavorato in **3 luoghi diversi** fuori dal borgo di
+   partenza) e **30 oro** (erano 10); la cappella dice che cosa manca, i Propositi del diario mostrano tutto.
+   **Lavori a giornata** (`vegliaLavoro` in `js/data/events_veglia.js`): ogni lavoro si fa **una volta al giorno per
+   luogo** (`Knight.lavoroFatto`/`segnaLavoro`, nel salvataggio con `Knight.contado`): per guadagnare bisogna girare.
+   Borgo: stalla (3 ore, 2 oro), commissioni (2 ore, 1 oro), taverna (3 ore, 1 oro e a volte una mancia). Fuori: **ovile**
+   (badare al gregge, 4 ore, 2 oro, a volte il pasto), **mulino** (sacchi, 3 ore, 3 oro, molta fatica), **villaggio**
+   (campi della pieve alla chiesa, 4 ore, 2 oro e il pasto; mantice dal fabbro, 3 ore, 2 oro; taverna come nel borgo).
+   **Servizi ovunque e anche dopo l'investitura** (borghi, villaggi, ovili, mulini; anche in Libera): botteghe, taverna
+   (pasto, provviste, letto), guaritore e infermeria, cappella e chiesa (pregare), fienile (gratis nel borgo di partenza,
+   1 oro altrove). Solo nella Veglia e nel borgo di partenza: lezioni del maestro d'armi (dove l'armeria fa da sala
+   d'armi, dopo torna bottega), palazzo, investitura. I lavori a giornata restano anche al cavaliere, **senza calo di
+   stima** né d'Onore (deciso con l'utente). Stima [Probabile, a tavolino]: nel borgo ~4,5 oro al giorno meno il pasto;
+   servono ~40 oro (lezioni e investitura) più cure e cibo: ~9–12 giorni con le uscite nel contado e gli incarichi della
+   Veglia. Da tarare dopo la prova.
+6. **Investitura e fine della Veglia.** [Rivisto con l'utente il 30/11/2026: niente cerimonia raccontata; solo riquadri
+   nella Carta del cronista, che danno peso alle descrizioni, alle scelte e alle informazioni per decidere: un avviso
+   quando i requisiti sono pronti; «L'investitura» (costo, cosa cambia, in evidenza che da lì la morte è vera);
+   «Il giuramento» (confronto delle due vie da `docs/FACTIONS.md` §3, in G1 solo registrata); «Cavaliere Errante»
+   (riepilogo). Ancora da decidere: l'ora d'inizio del calendario ufficiale e la regola del digiuno a Salute 0.
+   Il cavaliere appena investito è **inesperto**: abito di mezzo fra scudiero e cavaliere (`docs/GRAFICA_3D.md`).] Requisiti come oggi (rango scudiero, prima battaglia, oro);
    cerimonia nella Carta del cronista, con la prima scelta tra **giurare fedeltà** alla casata del
    castello o **partire libero** (`docs/FACTIONS.md` §3; in G1 è solo la scelta registrata, gli effetti
    arrivano con G3); parte il calendario ufficiale (*Prima Era · Prima Luce · Primavera ·
@@ -499,7 +521,7 @@ dal menu e conserva la sua partita a parte; il percorso di prova funziona come p
 
 ### Decise con l'utente (novembre 2026)
 
-- Durata della Veglia: ~60 minuti reali.
+- Durata della Veglia: ~60 minuti reali; rivista il 30/11/2026: ~2 ore reali, 10–12 giorni di gioco (passo 5b).
 - **Durante la Veglia non si muore**: a Salute 0 il garzone sviene e si risveglia nel borgo, curato, con
   qualche ora persa e senza l'oro che aveva addosso (confermato). **Dopo l'investitura la morte è vera**: la
   partita Storia finisce e il suo salvataggio si cancella (confermato; un file JSON scaricato prima resta

@@ -21,6 +21,7 @@ import { createRoccaAPezzi } from './rocca3d.js';
 import { creaCaseCampagna, quotaFinestre, creaFuocoCampo, FUOCO_CAMPO } from './edifici3d.js';
 import { createBorgoAPezzi } from './borgo3d.js';
 import { createVillaggioAPezzi, createMonasteroAPezzi, createEremoAPezzi, createMulinoAPezzi, createCapanneAPezzi, pianoDelSito } from './villaggio3d.js';
+import { createPassiAPezzi, luoghiDiPasso, pianoDelPasso, raggioPasso } from './passi3d.js';
 import { createRovinaAPezzi, createMisteroAPezzi } from './rovine3d.js';
 import { approdiDelBlocco, creaApprodo } from './approdi3d.js';
 import { raggioSito, climaDelLuogo } from '../mondo/siti.js';
@@ -343,7 +344,7 @@ function nuovaPartitaDati(m, nome) {
     Knight.oro = 60;
     Knight.zaino = ['Pane e formaggio', 'Pane e formaggio', 'Carne secca e mele', 'Bende di lino', 'Torcia', 'Torcia'];
     Knight.equip.cintura = 'Acciarino e pietra focaia';
-    Knight.addestramento = 3;
+    Knight.addestramento = typeof VEGLIA_SOGLIA_ADDESTRAMENTO !== 'undefined' ? VEGLIA_SOGLIA_ADDESTRAMENTO : 5;
     Calendar.fineVeglia();
     Knight.cavallo = Items.makeMount('ronzino');   // isMounted conta solo in sella (Knight.inSella)
   }
@@ -697,6 +698,10 @@ const RIGHE_CRONISTA = {
   colombaia: 'Un battito d\'ali nel buio: i colombi tornano al loro fusto di pietra.',
   scuderia: 'Selle lucide e cavalli da battaglia: nessuno li monta senza permesso.',
   foresteria: 'Letti per i pellegrini, una brocca d\'acqua e nessuna domanda.',
+  // Luoghi di passo (passi3d.js): le stesse righe stanno anche sulle porte (e.riga).
+  ospizio: 'Un frate vi apre senza domande: pane, una zuppa calda e un pagliericcio per chi attraversa il passo.',
+  sentinella: 'Una scala di legno, una branda e una finestra sulla strada: di qui si vede chi sale dal passo.',
+  corpoGuardia: 'Un fuoco basso, lance appoggiate al muro e un registro di chi è passato e quanto ha pagato.',
   infermeria: 'Pochi letti, erbe e silenzio: qui si guarisce o si prega.',
   dormitorio: 'File di giacigli sotto le travi; di giorno non c\'è nessuno.',
   biblioteca: 'Banchi da copista, inchiostro e pergamene legate con cura.',
@@ -1038,6 +1043,7 @@ function diarioSezione(id) {
     }
     const lez = Knight.addestramento || 0, sogliaL = typeof VEGLIA_SOGLIA_ADDESTRAMENTO !== 'undefined' ? VEGLIA_SOGLIA_ADDESTRAMENTO : 3;
     const sogliaO = typeof VEGLIA_SOGLIA_INVESTITURA !== 'undefined' ? VEGLIA_SOGLIA_INVESTITURA : 10;
+    const sogliaC = typeof VEGLIA_SOGLIA_CONTADO !== 'undefined' ? VEGLIA_SOGLIA_CONTADO : 3, contado = Knight.contado.length;
     const scudiero = Knight.rango !== 'garzone';
     return {
       sottotitolo: 'ciò che un garzone deve fare per meritare gli speroni',
@@ -1047,6 +1053,9 @@ function diarioSezione(id) {
           destra: scudiero ? 'fatto' : `${lez} lezioni su ${sogliaL}` },
         { segno: Knight.primaSangue ? 'fatto' : 'da fare', nome: 'Affrontare la prima battaglia',
           info: 'Fuori porta, dove le bestie non hanno padrone.', destra: Knight.primaSangue ? 'fatto' : 'da fare' },
+        { segno: contado >= sogliaC ? 'fatto' : contado ? 'mezzo' : 'da fare', nome: 'Farti conoscere nel contado',
+          info: 'Lavora a giornata nei villaggi, negli ovili e ai mulini: un nome si fa fuori dalle mura.',
+          destra: contado >= sogliaC ? 'fatto' : `${contado} luoghi su ${sogliaC}` },
         { segno: Knight.oro >= sogliaO ? 'fatto' : Knight.oro > 0 ? 'mezzo' : 'da fare', nome: 'Mettere da parte il prezzo dell\'investitura',
           info: 'La veglia d\'armi si paga in cera e in monete.', destra: `${Math.min(Knight.oro, sogliaO)} oro su ${sogliaO}` },
         { segno: 'ignoto', nome: '…', info: 'Il resto lo dirà la cappella, quando sarai pronto.' },
@@ -1096,14 +1105,37 @@ function parlaPerStrada(p) {
     const s = v[k.toLowerCase()] ?? '';
     return k[0] === k[0].toUpperCase() ? s.charAt(0).toUpperCase() + s.slice(1) : s;
   });
-  const stato = _vociPersona.get(p.id) ?? { volte: 0, dette: new Set() };
-  _vociPersona.set(p.id, stato);
-  const parti = [];
-  // 1. Colore (solo la prima volta)
-  const C = BATTUTE.colore[p.chi];
-  if (!stato.volte && C) parti.push(aCaso([...C.tutte, ...(C[Calendar.stagione] ?? [])]));
-  // 2. La meta: il luogo più vicino al capo della strada verso cui va
-  if (!stato.volte) {
+  // Battute in ordine casuale (richieste dell'utente, 30/11: una per volta, non sempre nello stesso ordine, e non si deve
+  // capire quando smettere): a ogni persona una scaletta mescolata di colore, meta, 1–2 voci e 2–5 chiacchiere senza
+  // informazioni; a ogni «E: parla» la prossima. Finita la scaletta: una voce nuova se c'è, altrimenti «non so altro».
+  let stato = _vociPersona.get(p.id);
+  if (!stato) {
+    const tipiChiacchiere = Object.keys(BATTUTE.chiacchiere);
+    // I bambini non portano voci sui luoghi: al loro posto domande al cavaliere.
+    const voce = p.chi === 'bambino' ? 'ch:domande' : 'voce';
+    const scaletta = ['meta', voce, ...(Math.random() < 0.5 ? [voce] : [])];
+    if (BATTUTE.colore[p.chi]) scaletta.push('colore');
+    const n = 2 + Math.floor(Math.random() * 4);
+    for (let i = 0; i < n; i++) scaletta.push('ch:' + aCaso(tipiChiacchiere));
+    for (let i = scaletta.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [scaletta[i], scaletta[k]] = [scaletta[k], scaletta[i]]; }
+    stato = { volte: 0, dette: new Set(), scaletta, chiacchiere: new Set() };
+    _vociPersona.set(p.id, stato);
+  }
+  stato.volte++;
+  const passo = stato.scaletta.shift() ?? 'voce';
+  if (passo === 'colore') {
+    const C = BATTUTE.colore[p.chi];
+    return aCaso([...C.tutte, ...(C[Calendar.stagione] ?? [])]);
+  }
+  if (passo.startsWith('ch:')) {
+    const lista = BATTUTE.chiacchiere[passo.slice(3)].filter((t) => !stato.chiacchiere.has(t));
+    if (lista.length) {
+      const t = aCaso(lista); stato.chiacchiere.add(t);
+      return t;
+    }
+  }
+  if (passo === 'meta') {
+    const parti = [];
     const V = p.viaggio, mete = [...(carta.luoghi ?? []).map((l) => ({ l, nome: l.partenza && inStoria() ? 'al borgo della Veglia' : META_ROCCA[l.classe] ?? 'alla rocca' })),
       ...(carta.siti ?? []).filter((s) => s.tipo === 'villaggio').map((s) => ({ l: s, nome: s.dimensione === 'villaggio' ? 'al villaggio' : 'alla frazione' }))];
     let meta = null, dm = 2500;
@@ -1111,8 +1143,9 @@ function parlaPerStrada(p) {
     const valori = { meta: meta?.nome ?? '', dove: dirDa(meta?.l.x ?? V.x, meta?.l.z ?? V.z), quanto: cammino(V.metri) };
     if (p.chi === 'bambino') parti.push(riempi(aCaso(BATTUTE.bambinoMeta), valori));
     else parti.push(riempi(aCaso(meta ? BATTUTE.meta : BATTUTE.metaIncerta), valori));
+    return parti.join(' ');
   }
-  stato.volte++;
+  const parti = [];
   // 3. Una voce: prima quelle degli incarichi, se la sessione degli incarichi ne dà (Incarichi.voceDiStrada, facoltativa)
   let voce = null;
   if (typeof Incarichi !== 'undefined' && typeof Incarichi.voceDiStrada === 'function' && Math.random() < 0.5) {
@@ -1148,7 +1181,8 @@ function parlaPerStrada(p) {
     if (VOCI_STRADA.importanti.includes(voce.tipo)) {
       annotaNotizia({ tipo: 'voce', tag: 'strada.' + voce.tipo, chi: p.nome, fonte: 'per strada', testo: voce.testo });
     }
-  } else if (stato.volte > 1) parti.push(aCaso(BATTUTE.finito));
+  } else if (stato.scaletta.length) return parlaPerStrada(p);   // nessuna voce nuova qui: la battuta dopo, non «finito»
+  else parti.push(aCaso(BATTUTE.finito));
   return parti.join(' ');
 }
 
@@ -1217,7 +1251,7 @@ function annunciaLuoghi(x, z) {
       testo: `Più avanti, ${dir}, si scorge ${nome}.` });
   }
 }
-const contestoEventi = () => ({ casata: nomeCasata(), dormi: dormiNelBorgo, notizia: annotaNotizia, mangia: mangiaSulPosto,
+const contestoEventi = () => ({ casata: nomeCasata(), luogo: luogoAperto, edificio: edificioAperto, dormi: dormiNelBorgo, notizia: annotaNotizia, mangia: mangiaSulPosto,
   trovaSito, storia: inStoria(), casataPartenza: casataPartenza(), casataDi, rivaleDi, rivaliDi: (id) => casate?.rivali(id) ?? [],
   nomeCasata: (id) => casate?.perId.get(id)?.nome ?? id });
 
@@ -1240,15 +1274,19 @@ function idDellaPorta(e, luogo) {
   for (const r of [...rocche, ...villaggi]) if (stesso(r)) for (const ed of r.edifici ?? []) presenti.add(ed.tipo);
   return vegliaEventoPer(e.tipo, presenti);
 }
-/** Evento della Veglia per la porta di un edificio del borgo di partenza, o null. */
+/**
+ * Evento della porta di un edificio, o null: nel borgo di partenza durante la Veglia quelli del garzone; ovunque e
+ * sempre lavori a giornata e servizi (events_veglia.js, vegliaEventoDaMostrare). Va chiamato con luogoAperto già impostato.
+ */
 function eventoDellaPorta(e, luogo) {
-  const id = Calendar.inVeglia && luogo?.partenza ? idDellaPorta(e, luogo) : null;
-  return id ? Events.getById(id) : null;
+  if (!luogo || typeof vegliaEventoDaMostrare !== 'function') return null;
+  return vegliaEventoDaMostrare(idDellaPorta(e, luogo), e.tipo, Events._ctx(contestoEventi()));
 }
+const testoDi = (v, ctx) => (typeof v === 'function' ? v(ctx) : v);
 
 function mostraEvento(ev, luogo) {
   const ctx = Events._ctx(contestoEventi());
-  const titolo = ev.title;
+  const titolo = testoDi(ev.title, ctx);
   if (ev.aperto && !ev.aperto(ctx)) {
     // Anche a porta chiusa chi aspetta per un incarico c'è (la rissa in taverna dopo Vespri, per esempio).
     cartaCronista.mostra({ titolo, testo: ev.chiuso ?? 'Chiuso.', opzioni: [...opzioniIncarichi(ruoloAperto), ESCI] });
@@ -1256,10 +1294,10 @@ function mostraEvento(ev, luogo) {
   }
   cartaCronista.mostra({
     titolo,
-    testo: typeof ev.text === 'function' ? ev.text(ctx) : ev.text,
+    testo: testoDi(ev.text, ctx),
     nota: `${Calendar.oraCanonica()} · ${Knight.oro} oro · Forza ${Math.ceil(Knight.forza.cur)}`,
-    opzioni: [...opzioniIncarichi(ruoloAperto), ...ev.options.map((o) => ({
-      testo: o.text, etichetta: typeof o.prereqLabel === 'function' ? o.prereqLabel(ctx) : o.prereqLabel,
+    opzioni: [...opzioniIncarichi(ruoloAperto), ...ev.options.filter((o) => !o.mostra || o.mostra(ctx)).map((o) => ({
+      testo: testoDi(o.text, ctx), etichetta: typeof o.prereqLabel === 'function' ? o.prereqLabel(ctx) : o.prereqLabel,
       disponibile: !o.prereq || !!o.prereq(ctx),
       scegli: () => scegliOpzione(ev, o, luogo),
     }))],
@@ -1281,14 +1319,14 @@ async function scegliOpzione(ev, o, luogo) {
   if (finita) return;                      // svenimento o morte hanno preso la scena
   // Racconto tra la scelta e l'esito: le frasi dell'opzione (o il suo esito spezzato in frasi), le ore, il registro.
   // Dopo uno scontro no: il riquadro ha già raccontato i Round.
-  const frasi = o.racconto ?? (o.reply ? o.reply.split(/(?<=[.!?…»])\s+/) : [o.text]);
+  const ctx = Events._ctx(contestoEventi()), titolo = testoDi(ev.title, ctx);
+  const frasi = o.racconto ?? (o.reply ? o.reply.split(/(?<=[.!?…»])\s+/) : [testoDi(o.text, ctx)]);
   if (!combattuto) {
-    await raccontaAzione({ titolo: ev.title, frasi, prima, dopo: istantanea() });
+    await raccontaAzione({ titolo, frasi, prima, dopo: istantanea() });
     if (!cartaCronista.aperta) return;
   }
-  // Dopo l'investitura la Veglia è finita: la carta non torna agli eventi della Veglia.
-  const ancora = Calendar.inVeglia ? [{ testo: 'Indietro', scegli: () => mostraEvento(ev, luogo) }] : [];
-  cartaCronista.mostra({ titolo: ev.title, testo: o.reply ?? '', righe, opzioni: [...ancora, ESCI] });
+  // «Indietro» torna alla carta della porta (lavori e servizi restano anche dopo l'investitura).
+  cartaCronista.mostra({ titolo, testo: o.reply ?? '', righe, opzioni: [{ testo: 'Indietro', scegli: () => mostraEvento(ev, luogo) }, ESCI] });
 }
 
 let edificioAperto = null;                 // tipo dell'edificio della carta aperta (per la bottega)
@@ -1336,8 +1374,10 @@ function rivaleDi(id) {
 /** Il luogo di una porta, come lo vuole il motore degli incarichi: { id, x, z, tipo, partenza, dalPartenza }. */
 function luogoInfo(luogo) {
   if (!luogo) return null;
-  const l = luogo.sito ? { id: 's' + luogo.sito.id, x: luogo.sito.x, z: luogo.sito.z, tipo: 'villaggio', partenza: false }
-    : { id: 'l' + luogo.id, x: luogo.x, z: luogo.z, tipo: luogo.tipo === 'monastero' ? 'monastero' : 'borgo', partenza: !!luogo.partenza };
+  // `sito`: tipo del sito (villaggio, ovile, mulino, eremo…) per gli eventi delle porte; `tipo` resta quello degli
+  // incarichi (ogni sito conta come villaggio).
+  const l = luogo.sito ? { id: 's' + luogo.sito.id, x: luogo.sito.x, z: luogo.sito.z, tipo: 'villaggio', partenza: false, sito: luogo.sito.tipo }
+    : { id: 'l' + luogo.id, x: luogo.x, z: luogo.z, tipo: luogo.tipo === 'monastero' ? 'monastero' : 'borgo', partenza: !!luogo.partenza, sito: null };
   const p = partenzaLuogo();
   l.dalPartenza = p ? Math.hypot(p.x - l.x, p.z - l.z) : 0;
   return l;
@@ -1920,6 +1960,9 @@ function* costruisciVillaggi(cx, cz, ter) {
       : yield* createVillaggioAPezzi(suoloMondo, s, x, z, carta, cx, cz));
   }
   if (capanne.length) out.push(yield* createCapanneAPezzi(suoloMondo, capanne, cx, cz, carta));
+  // Luoghi di passo (passi3d.js): segno dei valichi, posti di guardia, ospizi, accampamenti; un oggetto solo per blocco.
+  const passi = luoghiDiPasso(carta).filter((l) => Math.abs(l.x - cx) <= half + raggioPasso(l) + 50 && Math.abs(l.z - cz) <= half + raggioPasso(l) + 50);
+  if (passi.length) out.push(yield* createPassiAPezzi(suoloMondo, passi, cx, cz, carta));
   // M8, passo 3: i monasteri sono rocche che hanno cambiato tipo, quindi hanno già il terrapieno e il poligono del
   // piano; `costruisciRocche` li salta e li costruiamo qui, con la stessa regola di inclusione delle rocche.
   for (const l of carta?.luoghi ?? []) {
@@ -2001,7 +2044,8 @@ function* preparaMondo(desc) {
       // Rovine e abbandonati: cerchio più stretto, gli alberi stanno fuori dai muri ma il bosco se li riprende.
       ...(carta.siti || []).filter((s) => s.tipo === 'rovina' || s.tipo === 'abbandonato').map((s) => pianoDelSito(s, 0.45)),
       // Grotte e luoghi del fantastico: cerchio ancora più stretto, stanno dentro il paesaggio che li circonda.
-      ...(carta.siti || []).filter((s) => s.tipo === 'grotta' || s.tipo === 'fantastico').map((s) => pianoDelSito(s, 0.4))], mare: true,
+      ...(carta.siti || []).filter((s) => s.tipo === 'grotta' || s.tipo === 'fantastico').map((s) => pianoDelSito(s, 0.4)),
+      ...luoghiDiPasso(carta).map((l) => pianoDelPasso(l))], mare: true,
   }, MS_PEZZO);
   const legna = contaLegna(posVeg, meta.cellSize * (meta.cols - 1) / 2);   // per il fuoco del campo
   yield 'posizione vegetazione';
@@ -2122,11 +2166,13 @@ function applicaMondo(p, scambio = false) {
     vegetazione?.quotaOstacoli ? [vegetazione] : []);
   // Persone ai loro posti e per le strade (passo 7), sul suolo composto. Al cambio di blocco (scambiaBlocco) si rifanno
   // con rocche e borghi, già nelle coordinate del blocco nuovo: non serve spostarle (abitanti.sposta resta per altri usi).
-  if (rocche.length) {
+  // Con rocche e borghi anche i luoghi che portano le loro persone (passi3d.js: guardie dei valichi, accampamenti).
+  const conPersone = [...rocche, ...villaggi.filter((v) => v.persone?.length || v.edifici?.some((e) => e.tipo === 'ospizio'))];
+  if (conPersone.length) {
     // I modelli stanno in persone3d.js: tutte le persone del blocco in una sola InstancedMesh, agganciata dentro
     // `abitanti.object` così il profilatore la conta tra i «personaggi» e `libera()` la pulisce col resto.
     const persone = PERSONE_CAPSULE ? null : creaPersone();
-    abitanti = creaAbitanti({ rocche, quota: (x, z) => suolo.getHeight(x, z), seme: carta.seme,
+    abitanti = creaAbitanti({ rocche: conPersone, quota: (x, z) => suolo.getHeight(x, z), seme: carta.seme,
       creaPersona: persone?.creaPersona });
     const comune = persone?.finisci();
     if (comune) abitanti.object.add(comune);
