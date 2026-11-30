@@ -4471,6 +4471,25 @@ piani d'acqua inclinati e scuri: 973 su 3678 entro 6 km dal punto.
 - [Probabile] La riga di colore sul limite del blocco è lo stesso difetto (il primo anello comincia lì): da riguardare
   dopo l'unione.
 
+## Landa, passo 1: il rilievo (30/11/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente (foto del Quiraing): non altopiani, ma «sentieri nella roccia mista a erba, molti affioramenti
+rocciosi sia piccoli che con pareti verticali improvvise e cima raggiungibile dall'altro versante, laghetti nelle conche e
+punti di valico tra due affioramenti»; zone non estese e caratteristiche varie, non tutte ripetute ogni 100 m. Prove in
+Node con l'utente (prova B), poi qui.
+- `rilievoLanda` (scena.js, in fondo a `quotaMondo`, solo mondo generato): poggi erbosi (forti solo in alcune zone),
+  affioramenti su una griglia sparsa a gruppi (coda dolce fino alla cima, parete quasi verticale dall'altro lato, contorno
+  irregolare), e pochi gruppi alti (80–150 m, 2–4 affioramenti con selle fra loro) su una griglia di 6 km come punti di
+  riferimento. Pareti tutte più o meno dallo stesso lato (`LANDA.verso`).
+- Dove: celle fredde (−4…9 °C) e umide (> 0,5) fra 250 e 1100 m, senza bosco, palude, neve, ghiaccio, a chiazze (rumore
+  di 12 km); spenta entro 150–600 m da rocche e borghi (`terrenoBase` rifà lì la griglia fatta prima dei luoghi).
+- Strade: nel tracciato fine un passo oltre il 60 % non si fa (`STRADE.scena.parete`): girano attorno alle pareti.
+- Misura (570549, 825177, 259699; prima → dopo): zona 206, 52, 36 km²; nella zona pendenze oltre 35° 0,2 → 1,5 % dei
+  punti (570549), oltre 60° 0 → 0,2 %; rilievo aggiunto mediano 26 m per cella, 132 m al gruppo più alto; rocche e
+  verifica dei luoghi invariate (nessuna rocca nella zona); strade nella zona 72,5 → 59 km, oltre il 15 % 0,21 → 0,26 km;
+  ricerche fallite 1 → 0, 7 → 10 (tratti nuovi lontani dalla landa: la rete cambia di poco), 2 → 2; generazione +4–6 %.
+  `VERSIONE_GENERATORE` `+landa-1`. Prossimo passo: laghetti nelle conche della landa.
+
 ## Fuori dal prototipo (non farlo ora)
 
 Multiplayer, server/VPS, NPC con IA, mobile/touch, modelli esterni, combattimento in 3D, ombre di

@@ -85,6 +85,7 @@ export const STRADE = {
     liscia: [3, 2],             // media mobile ±3 punti, 2 passate (toglie i gradini senza tagliare i tornanti)
     vicinoAcqua: 120,           // m: oltre questa distanza da un corso d'acqua il punto è asciutto (mappa dell'acqua)
     rampaMargine: 6,            // m: distanza minima del tracciato dai piani della rampa lungo le mura
+    parete: 0.6,                // pendenza oltre cui un passo del tracciato fine non si fa (pareti della landa, ~31°)
     portaDritta: 20,            // m: tratto dritto lungo la normale della porta di un borgo, fino alla porta
     portaCono: [8, 0.6],        // davanti a una porta: m di lato ammessi alla soglia, e quanti in più per m di distanza
     portaLargo: 90,             // m: attorno a una porta la fascia rasente alle mura costa `portaCosto` volte fuori dal cono
@@ -890,6 +891,7 @@ function* tracciaTrattoAPezzi(carta, tr, W = STRADE.scena.corridoio) {
       // passaggio tagliava di sbieco il piede della rampa; i nodi stavano a 6 m, il passo da 28–45 m ci passava sopra).
       if ((presso[k] || presso[kk]) && k !== sA && kk !== sB && passoSuRampa(rampe, x0 + c * g, z0 + r * g, x0 + cc * g, z0 + rr * g, S.rampaMargine / 2)) continue;
       const L = LUNGO[v] * g, p = Math.max(Math.abs(hq[kk] - hq[k]), hv ? Math.abs(hv[kk] - hv[k]) : 0) / L, pp = p / K.p0;
+      if (p > S.parete) continue;               // parete (affioramenti della landa): la strada gira attorno
       let costo = L * (1 + pp * pp);
       if (p > K.pmax) costo *= 1 + S.oltre * (p - K.pmax) / K.pmax;
       const w = Math.max(acqua[kk], km >= 0 ? acqua[km] : 0);
