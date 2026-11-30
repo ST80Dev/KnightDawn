@@ -193,7 +193,14 @@ export function piantaLuogo(ctx, l, P, larghezza) {
 }
 
 /** Misura del segno di un luogo maggiore: quella della classe, che cresce un po' con lo zoom (fino a ×1,8). */
-export function misuraLuogo(l, z) { return CLASSI_ROCCA[l.classe][1] * Math.min(1.8, Math.max(1, 1 + 0.2 * Math.log2(z))); }
+// Crescita dei segni con lo zoom (segnalato dall'utente il 29/11: da vicino i segni restavano minuti e si perdevano).
+// Siti, ponti, guadi, valichi, approdi, forcelle, panorami: ×1 a zoom 1, ×1,8 a 4, ×2,6 a 16, fino a ×3.
+// I luoghi maggiori (già grandi, con la pianta sotto) crescono più piano, fino a ×2,2.
+export const CRESCITA_SEGNI = { passo: 0.4, max: 3, passoLuoghi: 0.3, maxLuoghi: 2.2 };
+export function crescitaSegni(z) { return Math.min(CRESCITA_SEGNI.max, Math.max(1, 1 + CRESCITA_SEGNI.passo * Math.log2(z))); }
+export function misuraLuogo(l, z) {
+  return CLASSI_ROCCA[l.classe][1] * Math.min(CRESCITA_SEGNI.maxLuoghi, Math.max(1, 1 + CRESCITA_SEGNI.passoLuoghi * Math.log2(z)));
+}
 
 /** Triangolo: gruppo montuoso (pieno scuro col bordo chiaro) o punto panoramico. */
 export function segnoTriangolo(ctx, px, py, m, colore, bordo = null) {
@@ -1028,7 +1035,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
       if (!noto(ax, ay)) continue;
       const [px, py] = P(ax, ay);
       if (px < -14 || py < -14 || px > canvas.width + 14 || py > canvas.height + 14) continue;
-      conAlone(ctx, () => segnoApprodo(ctx, px, py, SEGNI.approdo * dpr), 3 * dpr);
+      conAlone(ctx, () => segnoApprodo(ctx, px, py, SEGNI.approdo * crescitaSegni(vista.z) * dpr), 3 * dpr);
     }
     // Ponti e guadi delle strade: nella Carta zoomata quelli delle Scene, altrimenti i ponti della rete (celle).
     {
@@ -1038,8 +1045,8 @@ export function createCartaVista(contenitore, opzioni = {}) {
       for (const g of segni) {
         if (!noto(g.x, g.y)) continue;
         const [px, py] = P(g.x, g.y);
-        if (px < -14 || py < -14 || px > canvas.width + 14 || py > canvas.height + 14) continue;
-        const m = SEGNI.ponte * dpr;
+        const m = SEGNI.ponte * crescitaSegni(vista.z) * dpr;
+        if (px < -2 * m || py < -2 * m || px > canvas.width + 2 * m || py > canvas.height + 2 * m) continue;
         if (g.ponte) conAlone(ctx, () => segnoPonte(ctx, px, py, m, Math.atan2(g.dz, g.dx)), 3 * dpr);
         else conAlone(ctx, () => segnoGuado(ctx, px, py, m), 3 * dpr);
       }
@@ -1058,12 +1065,12 @@ export function createCartaVista(contenitore, opzioni = {}) {
         ctx.fillStyle = '#f4ead0'; ctx.fillText(`${g.id + 1}`, px + m + 2 * dpr, py);
         if (vista.z >= 4) {
           ctx.fillStyle = `rgb(${COLORE_VALICO.join(',')})`;
-          for (const f of g.forcelle) { const [fx, fy] = P(f.x, f.y); ctx.beginPath(); ctx.arc(fx, fy, SEGNI.forcella * dpr, 0, Math.PI * 2); ctx.fill(); }
+          for (const f of g.forcelle) { const [fx, fy] = P(f.x, f.y); ctx.beginPath(); ctx.arc(fx, fy, SEGNI.forcella * crescitaSegni(vista.z) * dpr, 0, Math.PI * 2); ctx.fill(); }
         }
       }
     }
     if (panorami && mostraPanorami && !gioco) {
-      const m = SEGNI.panorama * dpr;
+      const m = SEGNI.panorama * crescitaSegni(vista.z) * dpr;
       ctx.fillStyle = COLORE_PANORAMA;
       ctx.beginPath();
       for (const [x, y] of panorami.punti) {
@@ -1075,7 +1082,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
     }
     // Valichi (M7): due archi contrapposti «)(»; pieni se presidiati da una sentinella.
     if (carta.valichi) {
-      const m = SEGNI.valico * dpr;
+      const m = SEGNI.valico * crescitaSegni(vista.z) * dpr;
       for (const v of carta.valichi) {
         if (!noto(v.x, v.y)) continue;
         const [px, py] = P(v.x, v.y);
@@ -1096,14 +1103,14 @@ export function createCartaVista(contenitore, opzioni = {}) {
     }
     // Siti (M8): segni piccoli; i nomi dei tipi nel puntatore. Sotto le rocche.
     if (carta.siti) {
-      const C = carta.cella, m = (vista.z >= 3 ? SEGNI.sito[1] : SEGNI.sito[0]) * dpr;
+      const C = carta.cella, m = SEGNI.sito[0] * crescitaSegni(vista.z) * dpr;
       ctx.lineWidth = 1.6 * dpr;
       for (const st of carta.siti) {
         // Capanne dei pastori (~2.000 per mondo): solo da vicino (zoom ≥ SEGNI.capanne), altrimenti coprono la Carta.
         if (st.tipo === 'capanna' && vista.z < SEGNI.capanne) continue;
         if (!noto(st.x / C, st.z / C)) continue;
         const [px, py] = P(st.x / C, st.z / C);
-        if (px < -14 || py < -14 || px > larghezza + 14 || py > altezza + 14) continue;
+        if (px < -m - 4 || py < -m - 4 || px > larghezza + m + 4 || py > altezza + m + 4) continue;
         conAlone(ctx, () => segnoSito(ctx, st, px, py, m), 2.5 * dpr);
       }
     }
@@ -1120,7 +1127,8 @@ export function createCartaVista(contenitore, opzioni = {}) {
         segnoRocca(ctx, px, py, m, l.tipo ?? 'rocca');     // torre con due merli (misura della classe)
         ctx.strokeStyle = '#f4ead0'; ctx.lineWidth = 1.2 * dpr;
         if (l.partenza) { ctx.beginPath(); ctx.arc(px, py + m * 0.2, m * 1.7, 0, Math.PI * 2); ctx.stroke(); }
-        ctx.fillStyle = '#f4ead0'; ctx.fillText(`${lettera}${l.id + 1}`, px + m + 3 * dpr, py);
+        // Luoghi veri (modalità reale): il nome, da zoom ×2 (a Carta intera i nomi si coprirebbero).
+        ctx.fillStyle = '#f4ead0'; ctx.fillText(l.nome && vista.z >= 2 ? l.nome : `${lettera}${l.id + 1}`, px + m + 3 * dpr, py);
         if (vista.z >= 8) {                                // verso del borgo
           ctx.beginPath(); ctx.moveTo(px, py);
           ctx.lineTo(px + l.verso.x * m * 2.4, py + l.verso.z * m * 2.4); ctx.stroke();
@@ -1409,12 +1417,12 @@ export function createCartaVista(contenitore, opzioni = {}) {
   });
   /** Modalità di gioco: il luogo conosciuto sotto il puntatore, con il solo tipo. */
   function luogoNoto(x, y) {
-    const r = Math.max(0.6, 8 * dpr / scala()), C = carta.cella;
+    const r = Math.max(0.6, 8 * crescitaSegni(vista.z) * dpr / scala()), C = carta.cella;   // il puntatore segue la misura dei segni
     for (const l of carta.luoghi ?? []) {
-      if (Math.hypot(l.x / C - x, l.z / C - y) <= r && noto(l.x / C, l.z / C)) return ` · ${l.partenza ? 'la tua rocca' : NOMI_SITI[l.tipo ?? 'rocca']}`;
+      if (Math.hypot(l.x / C - x, l.z / C - y) <= r && noto(l.x / C, l.z / C)) return ` · ${l.partenza ? 'la tua rocca' : NOMI_SITI[l.tipo ?? 'rocca']}${l.nome ? `: ${l.nome}` : ''}`;
     }
     for (const st of carta.siti ?? []) {
-      if (Math.hypot(st.x / C - x, st.z / C - y) <= r && noto(st.x / C, st.z / C)) return ` · ${NOMI_SITI[st.tipo]}`;
+      if (Math.hypot(st.x / C - x, st.z / C - y) <= r && noto(st.x / C, st.z / C)) return ` · ${NOMI_SITI[st.tipo]}${st.nome ? `: ${st.nome}` : ''}`;
     }
     return '';
   }
@@ -1433,7 +1441,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
       const dx = l.x / carta.cella - x, dy = l.z / carta.cella - y;
       if (dx * dx + dy * dy > raggio * raggio) continue;
       const tipo = (l.tipo ?? 'rocca') === 'rocca' ? 'rocca' : `${NOMI_SITI[l.tipo]} (dalla rocca)`;
-      return `${tipo} ${l.id + 1}${l.partenza ? ' (partenza)' : ''}: ${CLASSI_ROCCA[l.classe][0]}, ${l.carattere}, cima ${fmt(l.quota)} m,`
+      return `${l.nome ? `${l.nome} — ` : ''}${tipo} ${l.id + 1}${l.partenza ? ' (partenza)' : ''}: ${CLASSI_ROCCA[l.classe][0]}, ${l.carattere}, cima ${fmt(l.quota)} m,`
         + ` borgo ${fmt(l.quotaBorgo)} m, dominanza ${fmt(l.dominanza)} m, lavoro di terra ${fmt(l.dislivelli.rocca, 1)} / ${fmt(l.dislivelli.borgo, 1)} m,`
         + ` pendenza ${fmt(l.pendenza, 1)}°, fiume a ${l.fiume.distanza === Infinity ? '> 6' : fmt(l.fiume.distanza, 1)} km,`
         + ` valico a ${l.valico === Infinity ? '-' : fmt(l.valico)} km · `;
@@ -1442,7 +1450,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
     for (const st of carta.siti ?? []) {
       const dx = st.x / carta.cella - x, dy = st.z / carta.cella - y;
       if (dx * dx + dy * dy > vicino * vicino) continue;
-      return `${NOMI_SITI[st.tipo]} ${st.id + 1}${st.variante ? ` (${st.variante})` : ''}`
+      return `${st.nome ? `${st.nome} — ` : ''}${NOMI_SITI[st.tipo]} ${st.id + 1}${st.variante ? ` (${st.variante})` : ''}`
         + `${st.dimensione ? ` (${st.dimensione === 'villaggio' ? 'villaggio con pieve e locanda' : 'frazione'})` : ''}`
         + `, ${fmt(st.quota)} m, pendenza ${fmt(st.pendenza * 100)} % · `;
     }

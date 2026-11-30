@@ -252,6 +252,7 @@ html, body {
   color: #d8c8a0;
   font-size: 12px;
   user-select: none;
+  z-index: 9;   /* sopra il diario: ⤢ e ▾ restano sempre cliccabili */
 }
 #minimappa[hidden] { display: none; }
 #minimappa canvas { display: block; border-radius: 2px; cursor: zoom-in; }

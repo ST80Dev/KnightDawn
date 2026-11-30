@@ -223,6 +223,9 @@ quando servono (tecnica e rischi in `docs/ESPLORAZIONE_3D.md`, «Modalità reale
 - **Prima regione: Nord Marche e Romagna** (148×82 km dalla Valtiberina ad Ancona, scala 1:1, deciso con l'utente il 29/11/2026;
   dettagli in `docs/ESPLORAZIONE_3D.md`). **Clima reale** (non compresso), stessa densità di luoghi del mondo
   generato, laghi artificiali tenuti. Le distanze accorciate restano un'idea per regioni più grandi.
+- **Luoghi veri** [deciso con l'utente, 29/11/2026, al posto di «non riproduce città, paesi e borghi veri»]: nella
+  modalità reale rocche, città, monasteri, villaggi e rovine stanno nei posti veri e hanno i nomi veri (Wikidata);
+  il seme decide lo stato (castelli in rovina) e le casate. Dettagli in `docs/ESPLORAZIONE_3D.md`.
 - [TBD] Regione fissa o scelta dal giocatore.
 
 #### Regole di generazione: varietà ravvicinata, coerenza di massima
@@ -325,8 +328,10 @@ pochi identici, mai i protagonisti. La lingua dell'interfaccia resta l'italiano 
 come in una traduzione italiana di quei romanzi. Restano le **aree culturali legate al clima**, ora come sfumature
 dello stesso registro: nord aspro e nordico (Rohan, il Nord di Westeros, Holmgard), centro cavalleresco (Gondor,
 l'Altopiano, le Terre dei fiumi, Sommerlund), sud più caldo e antico (Dorne, Númenor, Durenor). Ogni area dà nomi,
-fazioni generate per seme (G3) e, più avanti, il proprio stile di architettura. Oggi esistono solo le liste del
-nome del cavaliere (`js/3d/interfaccia.js`) e della casata di partenza (`js/data/events_veglia.js`).
+fazioni generate per seme (G3) e, più avanti, il proprio stile di architettura. Liste: nome del cavaliere
+(`js/3d/interfaccia.js`), casata di partenza (`js/data/events_veglia.js`) e **nomi dei luoghi** (`js/mondo/nomi.js`,
+29/11/2026: rocche, città, monasteri, villaggi grandi e rovine, per area di clima; «Rocca di Karstane»). Nella modalità
+reale i luoghi veri hanno il nome vero e gli altri restano senza.
 
 **Strutture:** castelli, villaggi, città, rovine, dungeon, porti, monasteri, accampamenti, torri,
 valichi, ponti, guadi

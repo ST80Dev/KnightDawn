@@ -18,7 +18,11 @@ Il fondale non c'è nel DEM (il mare vale ~0): si stilizza come nel mondo genera
 mare (con meno l'interpolazione liscia delle Scene sposta la costa verso il largo) e poi 3 m per km dalla costa.
 Le quote di terra sotto lo zero si portano a 0,5 m (resta terra).
 
-Uso (da tools/dem):  python make_regione.py
+Con --luoghi scrive invece luoghi.json: castelli, città, comuni e abbazie veri da Wikidata (CC0), nelle coordinate del
+mondo, per mettere rocche, città, villaggi e monasteri nei posti veri (deciso con l'utente, 29/11/2026).
+
+Uso (da tools/dem):  python make_regione.py            (rilievo)
+                     python make_regione.py --luoghi   (luoghi veri)
 Dipendenze: numpy, rasterio, scipy (pip install numpy rasterio scipy)
 """
 
@@ -146,12 +150,132 @@ def differenze(q):
     return d.astype('<i2')
 
 
+# ─── Luoghi veri (Wikidata) ──────────────────────────────────────────────
+WIKIDATA = 'https://query.wikidata.org/sparql'
+# Castelli e fortificazioni; comuni; abbazie e monasteri. Tipi di fortificazione tenuti (le mura e le porte no).
+FORTI = {'castello', 'rocca', 'forte', 'fortezza', 'castello in rovina', 'fortificazione'}
+# Città storiche (oltre ai comuni di almeno CITTA['abitanti'], tolti i centri moderni).
+CITTA = {'abitanti': 30000, 'storiche': {'Urbino', 'Sansepolcro', 'Fossombrone', 'Cagli', 'Città di Castello'},
+         'moderne': {'Riccione', 'Bellaria-Igea Marina', 'Falconara Marittima', 'Vallefoglia', 'Chiaravalle',
+                     'Castelfidardo', 'Misano Adriatico'}}
+# Aggiunti a mano: mancano dalle classi interrogate (i castelli di San Marino non sono comuni italiani).
+AGGIUNTI = [{'tipo': 'citta', 'nome': 'San Marino', 'lat': 43.9356, 'lon': 12.4473, 'peso': 1000}]
+# Sempre in testa fra le rocche (deciso con l'utente: «Gradara e San Marino assolutamente»).
+PRIMI = ('Gradara', 'San Marino')
+MONASTERI = r'abbazia|monastero|eremo|santuario|badia|camaldoli|avellana|verna|convento'
+
+
+def interroga(q):
+    import urllib.parse
+    import urllib.request
+    url = WIKIDATA + '?' + urllib.parse.urlencode({'query': q, 'format': 'json'})
+    req = urllib.request.Request(url, headers={'User-Agent': 'KnightDawn-dev/0.1 (game data prep)'})
+    with urllib.request.urlopen(req, timeout=180) as r:
+        return json.load(r)['results']['bindings']
+
+
+def luoghiVeri(R, crs, dove):
+    import re
+    from rasterio.warp import transform
+    km = 111000 * math.cos(math.radians(R['lat']))
+    sw = (R['lon'] + R['ovest'] / km - 0.02, R['lat'] + R['sud'] / 111000 - 0.02)
+    ne = (R['lon'] + R['est'] / km + 0.02, R['lat'] + R['nord'] / 111000 + 0.02)
+    box = (f'SERVICE wikibase:box {{ ?i wdt:P625 ?c . bd:serviceParam wikibase:cornerSouthWest "Point({sw[0]} {sw[1]})"^^geo:wktLiteral . '
+           f'bd:serviceParam wikibase:cornerNorthEast "Point({ne[0]} {ne[1]})"^^geo:wktLiteral . }}')
+    Q = {
+        'castelli': f'SELECT DISTINCT ?i ?l ?c ?s (GROUP_CONCAT(DISTINCT ?tl; separator="|") AS ?tipi) WHERE {{ {box} ?i wdt:P31 ?t . '
+                    '?t wdt:P279* ?k . VALUES ?k { wd:Q23413 wd:Q57821 } ?i wikibase:sitelinks ?s . '
+                    'OPTIONAL { ?i rdfs:label ?l FILTER(lang(?l)="it") } OPTIONAL { ?t rdfs:label ?tl FILTER(lang(?tl)="it") } } '
+                    'GROUP BY ?i ?l ?c ?s',
+        'comuni': f'SELECT DISTINCT ?i ?l ?c ?s ?p WHERE {{ {box} ?i wdt:P31 wd:Q747074 . ?i wikibase:sitelinks ?s . '
+                  'OPTIONAL { ?i wdt:P1082 ?p } OPTIONAL { ?i rdfs:label ?l FILTER(lang(?l)="it") } }',
+        'abbazie': f'SELECT DISTINCT ?i ?l ?c ?s WHERE {{ {box} ?i wdt:P31 ?t . ?t wdt:P279* ?k . '
+                   'VALUES ?k { wd:Q160742 wd:Q44613 wd:Q1440300 } ?i wikibase:sitelinks ?s . '
+                   'OPTIONAL { ?i rdfs:label ?l FILTER(lang(?l)="it") } }',
+    }
+    L, A = dimensioni(R)
+
+    def leggi_(nome):
+        righe = interroga(Q[nome])
+        out = []
+        for b in righe:
+            m = re.match(r'Point\(([-\d.]+) ([-\d.]+)\)', b['c']['value'])
+            nomeIt = b.get('l', {}).get('value', '')
+            if not m or not nomeIt or re.match(r'^Q\d+$', nomeIt):
+                continue
+            out.append({'id': b['i']['value'].rsplit('/', 1)[-1], 'nome': nomeIt, 'lon': float(m[1]), 'lat': float(m[2]),
+                        'peso': int(b['s']['value']), 'tipi': set(b.get('tipi', {}).get('value', '').split('|')) - {''},
+                        'abitanti': float(b['p']['value']) if 'p' in b else 0.0})
+        return out
+
+    def proietta(lista):
+        if not lista:
+            return []
+        xs, ys = transform(CRS.from_epsg(4326), crs, [o['lon'] for o in lista], [o['lat'] for o in lista])
+        tenuti = []
+        for o, x, y in zip(lista, xs, ys):
+            o['x'], o['z'] = round(x - R['ovest'], 1), round(R['nord'] - y, 1)
+            if 0 <= o['x'] <= L and 0 <= o['z'] <= A:
+                tenuti.append(o)
+        return tenuti
+
+    def unici(lista, metri):
+        lista.sort(key=lambda o: (-o['peso'], o['nome']))
+        out = []
+        for o in lista:
+            if all(math.hypot(o['x'] - u['x'], o['z'] - u['z']) > metri for u in out):
+                out.append(o)
+        return out
+
+    castelli = [c for c in leggi_('castelli') if c['tipi'] & FORTI
+                and not re.match(r'^(mura|porta|torre civica|lunetta|bastione|camminament)', c['nome'], re.I)]
+    comuni = leggi_('comuni')
+    abbazie = [a for a in leggi_('abbazie') if re.search(MONASTERI, a['nome'], re.I)]
+    for a_ in AGGIUNTI:
+        comuni.append({'id': '', 'nome': a_['nome'], 'lon': a_['lon'], 'lat': a_['lat'], 'peso': a_['peso'], 'tipi': set(),
+                       'abitanti': 0.0, 'citta': True})
+    castelli, comuni, abbazie = proietta(castelli), proietta(comuni), proietta(abbazie)
+    for c in castelli:
+        if any(p in c['nome'] for p in PRIMI):
+            c['peso'] += 1000
+    castelli, abbazie = unici(castelli, 700), unici(abbazie, 1500)
+    # Nomi generici («Rocca Malatestiana», «castello malatestiano»): si aggiunge il comune più vicino.
+    generico = re.compile(r'^(rocca|castello|fortezza|forte)( (malatestian[ao]|roveresca|feltresca|medicea|dei conti|del comune|di ))?$', re.I)
+    for c in castelli:
+        vicino = min(comuni, key=lambda p: math.hypot(p['x'] - c['x'], p['z'] - c['z']), default=None)
+        if vicino and math.hypot(vicino['x'] - c['x'], vicino['z'] - c['z']) < 6000:
+            c['comune'] = vicino['nome']
+            if generico.match(c['nome'].strip()) or len(c['nome'].split()) <= 2:
+                c['nome'] = f"{c['nome'][0].upper()}{c['nome'][1:]} di {vicino['nome']}"
+    citta = [p for p in comuni if p.get('citta') or p['nome'] in CITTA['storiche']
+             or (p['abitanti'] >= CITTA['abitanti'] and p['nome'] not in CITTA['moderne'])]
+    villaggi = [p for p in comuni if p not in citta]
+    pulisci = lambda lista, campi: [{k: o[k] for k in campi if k in o} for o in lista]
+    out = {
+        'fonte': 'Wikidata (CC0), interrogata il ' + __import__('datetime').date.today().isoformat(),
+        'formato': 'x, z in metri del mondo (da ovest, da nord); peso = voci di Wikipedia collegate (rocche, abbazie), abitanti (comuni)',
+        'rocche': pulisci(castelli, ('nome', 'comune', 'x', 'z', 'peso', 'id')),
+        'citta': pulisci(sorted(citta, key=lambda p: -(p['abitanti'] or p['peso'])), ('nome', 'x', 'z', 'abitanti', 'id')),
+        'villaggi': pulisci(sorted(villaggi, key=lambda p: -p['abitanti']), ('nome', 'x', 'z', 'abitanti', 'id')),
+        'monasteri': pulisci(abbazie, ('nome', 'x', 'z', 'peso', 'id')),
+    }
+    (dove / 'luoghi.json').write_text(json.dumps(out, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+    print(f"luoghi veri: {len(out['rocche'])} castelli, {len(out['citta'])} città, {len(out['villaggi'])} comuni, "
+          f"{len(out['monasteri'])} monasteri")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--out', type=Path, default=OUT)
+    ap.add_argument('--luoghi', action='store_true', help='scrive solo luoghi.json (Wikidata)')
     a = ap.parse_args()
     R = REGIONE
     crs = CRS.from_proj4(f'+proj=tmerc +lat_0={R["lat"]} +lon_0={R["lon"]} +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs')
+    if a.luoghi:
+        dove = a.out / R['nome']
+        dove.mkdir(parents=True, exist_ok=True)
+        luoghiVeri(R, crs, dove)
+        return
     km = 111000 * math.cos(math.radians(R['lat']))
     T = list(tessere(R['lat'] + R['sud'] / 111000 - 0.03, R['lat'] + R['nord'] / 111000 + 0.03,
                      R['lon'] + R['ovest'] / km - 0.03, R['lon'] + R['est'] / km + 0.03))
@@ -244,6 +368,7 @@ def main():
                     'formato': 'come la griglia; [c, r, nx, nz] per tessera, file c_r.bin.gz, origine (c·lato, r·lato)'},
         'laghi': {'passo': P, 'elenco': laghi,
                   'formato': 'x0, z0 (m), nx × nz punti; distanza: base64 di Uint8, punti dalla riva (0 = terra)'},
+        'luoghi': 'luoghi.json',
         'fondale': FONDALE,
         'quote': {'min': float(terra.min()), 'max': float(terra.max()), 'mare': float(mareG.mean())},
         'fonte': 'Copernicus GLO-30 (DEM e WBM)', 'attribuzione': ATTRIBUZIONE,

@@ -60,7 +60,7 @@ export function mostraMenuAvvio(opzioni) {
       const titolo = `Continua — ${MODALITA[m].nome}${mo === 'generato' ? '' : ` · ${MONDI[mo].nome}`}`;
       return `<div class="partita"><button type="button" class="continua" data-modalita="${m}" data-mondo="${mo}"><b>${_esc(titolo)}</b>`
         + `<span>${_esc(det)}</span></button>`
-        + (esporta ? `<button type="button" class="scarica" data-modalita="${m}" data-mondo="${mo}" title="Scarica questa partita in un file JSON">Scarica</button>` : '')
+        + (esporta ? `<button type="button" class="scarica" data-modalita="${m}" data-mondo="${mo}" title="Salva questa partita in un file, nella cartella che scegli">Salva con nome…</button>` : '')
         + '</div>';
     }).join('');
     el.innerHTML = `<div class="riquadro">
@@ -111,13 +111,14 @@ export function mostraMenuAvvio(opzioni) {
       </div>
       </div>
       <div class="nota">Le due modalità hanno salvataggi separati: provare in Libera non tocca la Storia. F8 in gioco salva e
-        riporta qui, dove la partita si può scaricare in un file.</div>
+        riporta qui, dove «Salva con nome…» la mette in un file nella cartella che scegli.</div>
       <div class="nota crediti">Musica: «Teller of the Tales», «Suonatore di Liuto», «Midnight Tale», «Heavy Heart» di Kevin
         MacLeod (incompetech.com), licenza Creative Commons By Attribution 4.0 (creativecommons.org/licenses/by/4.0);
         «The Bard's Tale», «Exploration», «The Old Tower Inn», «Market Day» di RandomMind (opengameart.org), CC0. U in gioco:
         musica sì/no.</div>
       <div class="nota crediti">Rilievo di Nord Marche e Romagna: Copernicus GLO-30, © DLR e.V. 2010–2014 e © Airbus Defence and
-        Space GmbH 2014–2018, forniti nell'ambito di COPERNICUS dall'Unione Europea e dall'ESA; tutti i diritti riservati.</div>
+        Space GmbH 2014–2018, forniti nell'ambito di COPERNICUS dall'Unione Europea e dall'ESA; tutti i diritti riservati.
+        Castelli, città, comuni e abbazie: Wikidata (CC0).</div>
     </div>`;
     document.body.appendChild(el);
 
@@ -160,13 +161,8 @@ export function mostraMenuAvvio(opzioni) {
       const due = (n) => String(n).padStart(2, '0');
       const quando = `${d.getFullYear()}${due(d.getMonth() + 1)}${due(d.getDate())}-${due(d.getHours())}${due(d.getMinutes())}`;
       const dove = (mo === 'generato' ? '' : `${mo}-`) + (p.terreno === 'tavullia' ? 'tavullia' : `seme${p.seme ?? ''}`);
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([testo], { type: 'application/json' }));
-      a.download = `knightdawn-${m}-${dove}-${quando}.json`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      const nomeFile = `knightdawn-${m}-${dove}-${quando}.json`, blob = new Blob([testo], { type: 'application/json' });
+      salvaConNome(blob, nomeFile);
     }));
     const inFile = el.querySelector('.file-partita'), errore = el.querySelector('.errore');
     el.querySelector('.carica')?.addEventListener('click', () => inFile.click());
@@ -1182,4 +1178,30 @@ export function mostraMorte(c) {
   const stacca = sfondoSvg(foglio, (w, h) => cornice(w, h, semeDaTesto(c.titolo)).svg);
   el.querySelectorAll('.scelte button').forEach((b) => b.addEventListener('click', () => c.opzioni[+b.dataset.i].scegli()));
   return { chiudi: () => { stacca(); el.remove(); } };
+}
+
+/**
+ * «Salva con nome…»: con la finestra del sistema per scegliere cartella e nome (Chrome, Edge); dove il browser non la
+ * offre (Firefox, Safari) il file va nella cartella degli scaricamenti, o dove chiede il browser se è impostato così.
+ */
+async function salvaConNome(blob, nomeFile) {
+  if (window.showSaveFilePicker) {
+    try {
+      const h = await window.showSaveFilePicker({ suggestedName: nomeFile,
+        types: [{ description: 'Partita di Knight Dawn', accept: { 'application/json': ['.json'] } }] });
+      const w = await h.createWritable();
+      await w.write(blob);
+      await w.close();
+      return;
+    } catch (err) {
+      if (err?.name === 'AbortError') return;          // finestra chiusa senza salvare
+    }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = nomeFile;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }

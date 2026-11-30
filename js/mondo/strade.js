@@ -655,6 +655,12 @@ function stradeScena(carta) {
   return s;
 }
 
+/**
+ * Tratti della rete per le Scene, in sola lettura: { ramo (id di carta.strade.rami), classe, px, pz (m), fine: { x, z, h, … }
+ * | null }. Per chi deve sapere dove passa una strada in un punto preciso (cartelli ai crocevia, js/3d/cartelli3d.js).
+ */
+export function trattiStrade(carta) { return stradeScena(carta).tratti; }
+
 /** La porta di un luogo (con la normale) se (x, z) ci cade sopra, altrimenti null. */
 function portaIn(carta, x, z) {
   for (const l of carta.luoghi ?? []) {
