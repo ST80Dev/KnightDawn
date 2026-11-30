@@ -782,7 +782,7 @@ function cercaScavalcoVicino(dt) {
 // azioni che costano la loro durata in minuti; altrove (e in Libera) la carta ha il nome e una riga.
 const cartaCronista = creaCartaCronista({
   onApri: () => { cronista = true; tasti.clear(); if (_invitoPorta) _invitoPorta.hidden = true; },
-  onChiudi: () => { cronista = null; tasti.clear(); salvaOra(); },
+  onChiudi: () => { cronista = null; tasti.clear(); salvaOra(); setTimeout(fineCartaIncarico, 0); },
 });
 const ESCI = { testo: 'Esci', scegli: () => cartaCronista.chiudi() };
 
@@ -1563,7 +1563,23 @@ function mostraTappa(ist, tid) {
       testo: Incarichi.testo(scelta.text, ist), etichetta, disponibile, scegli: () => scegliTappa(ist, tid, scelta) })),
   });
 }
+// Incarichi.mostra(ist, tid, alChiudere) per il viaggio sulla Carta (G2): alChiudere quando la carta è chiusa e la
+// scelta (con i suoi scontri) è finita.
+let _alChiudereIncarico = null, _sceltaIncarico = 0;
+function fineCartaIncarico() {
+  if (!_alChiudereIncarico || cartaCronista.aperta || _sceltaIncarico) return;
+  const f = _alChiudereIncarico; _alChiudereIncarico = null; f();
+}
+if (typeof Incarichi !== 'undefined') Incarichi.mostra = (ist, tid, alChiudere) => {
+  _alChiudereIncarico = typeof alChiudere === 'function' ? alChiudere : null;
+  mostraTappa(ist, tid);
+  if (!cartaCronista.aperta) setTimeout(fineCartaIncarico, 0);
+};
 async function scegliTappa(ist, tid, s) {
+  _sceltaIncarico++;
+  try { await _scegliTappa(ist, tid, s); } finally { _sceltaIncarico--; setTimeout(fineCartaIncarico, 0); }
+}
+async function _scegliTappa(ist, tid, s) {
   const def = Incarichi.def(ist.id);
   if (Incarichi.ferma(s)) { cartaCronista.chiudi(); return; }   // «Non ora»
   const prima = istantanea();
@@ -1701,7 +1717,7 @@ function chiudiCronista() { cartaCronista.chiudi(); }
 // schermata di morte permette anche di rialzarsi (è la modalità delle prove) e K apre una prova con un nemico a scelta.
 const riquadroCombattimento = creaCombattimento({
   onApri: () => { cronista = true; tasti.clear(); if (_invitoPorta) _invitoPorta.hidden = true; },
-  onChiudi: () => { cronista = null; tasti.clear(); salvaOra(); },
+  onChiudi: () => { cronista = null; tasti.clear(); salvaOra(); setTimeout(fineCartaIncarico, 0); },
 });
 let morteAperta = false;
 const SCELTE_COMBATTIMENTO = {

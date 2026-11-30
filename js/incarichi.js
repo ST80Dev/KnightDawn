@@ -282,8 +282,9 @@ const Incarichi = {
         continue;
       } else if (t.dove.sito) {
         const m = a.legami[tid], d = m ? Math.hypot(m.x - pos.x, m.z - pos.z) : Infinity;
-        if (a.dentro[tid] && d > this.RAGGIO_USCITA) a.dentro[tid] = false;
-        dentro = d < this.RAGGIO_ARRIVO;
+        const ra = pos.raggio || this.RAGGIO_ARRIVO;      // sulla Carta (eventoDiViaggio) il passo è più lungo
+        if (a.dentro[tid] && d > Math.max(this.RAGGIO_USCITA, 2 * ra)) a.dentro[tid] = false;
+        dentro = d < ra;
       } else if (t.dove.fuori) {
         // Fuori dai luoghi: dopo una carta si riapre quando si è tornati in un luogo o fatti 300 m.
         const ok = !pos.neiLuoghi && Math.hypot(a.origine.x - pos.x, a.origine.z - pos.z) > (t.dove.oltre || 400);
@@ -297,6 +298,18 @@ const Incarichi = {
     return null;
   },
   /** La tappa di scorta in corso di un incarico, o null. */
+  /**
+   * Viaggio sulla Carta (G2): a ogni Passo, prima del tiro degli eventi di viaggio. pos = { x, z, neiLuoghi, raggio? }
+   * in coordinate del mondo; raggio = metri entro cui un sito conta come raggiunto (circa mezzo Passo). Ritorna
+   * { ist, tid } (tappa da mostrare con Incarichi.mostra, viaggio in pausa, niente evento di viaggio in quel Passo) o null.
+   * Le tappe col carro e la scorta non si giocano sulla Carta.
+   */
+  eventoDiViaggio(pos) {
+    return this.tappaQui({ x: pos.x, z: pos.z, neiLuoghi: !!pos.neiLuoghi, raggio: pos.raggio, carri: [] });
+  },
+  // Incarichi.mostra(ist, tid, alChiudere): registrata da js/3d/main.js (carta della tappa; alChiudere quando la carta
+  // e gli scontri che ne seguono sono finiti).
+
   scortaDi(ist) {
     if (!this.attivi.includes(ist)) return null;
     return this.tappeAttive(ist).find(t => this.tappa(ist, t).dove.scorta) || null;

@@ -32,6 +32,10 @@ borgo di partenza, senza committenti di casata.
   `scorta` (nessuna carta: `Incarichi.scortaTick` guarda il carro legato e segue `esiti` — arrivato, sparito,
   abbandonato oltre `lontano` m, agguato una volta con probabilità `agguato`, ricomincia se il carro non c'è più). Il 3D
   trattiene il carro (`carri.trattieni`) mentre si gioca una carta dell'incarico.
+- **Viaggio sulla Carta (G2).** A ogni Passo, prima del tiro degli eventi di viaggio, G2 chiama
+  `Incarichi.eventoDiViaggio({ x, z, neiLuoghi, raggio })` (= `tappaQui` senza carri; `raggio` sostituisce i 70 m di
+  arrivo ai siti); se ritorna una tappa, la mostra con `Incarichi.mostra(ist, tid, alChiudere)` (registrata da main.js)
+  e riprende il viaggio in `alChiudere`. Partire sulla Carta con una scorta la fa perdere.
 - **Offerte.** Alle porte di tutti i borghi, villaggi e monasteri caricati nella Scena (`offerta.dove.luogo`:
   partenza, borgo, villaggio, ovunque; `oltre`/`entro` dal borgo di partenza). Ogni offerta c'è con probabilità `prob`
   per finestra di `durata` giorni e per luogo (stabile nella finestra: riaprendo la porta non cambia); al più 3 per
