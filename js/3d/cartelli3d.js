@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { trattiStrade } from '../mondo/strade.js';
 import { nomeCartello, nomeCompleto } from '../mondo/nomi.js';
+import { approdiCarta, pontileScena } from '../mondo/scena.js';
 
 export const CARTELLI = {
   miglio: 1480,                 // m in un miglio (il miglio romano, quello dei cartelli medievali italiani)
@@ -267,6 +268,43 @@ function geoFreccia(L, H, D, punta) {
   return g;
 }
 
+// ─── «Al traghetto» (richiesta dell'utente) ───────────────────────────────
+// Agli approdi (js/mondo/scena.js, approdiCarta; tratte di carta.traghetti): una tavola dove il pontile tocca terra,
+// «AL TRAGHETTO» e sotto «PER <luogo dall'altra parte>», e più indietro un palo a un braccio che punta al pontile. Per
+// le rotte di mare «AL PORTO», per i barcaioli «AL BARCAIOLO». Si calcolano per blocco (il pontile vuole il rilievo fine).
+export const CARTELLI_APPRODO = { tavola: 7, palo: 45, lato: 2.6 };
+
+function cartelliApprodi(carta, cx, cz, half) {
+  const out = [], K = CARTELLI_APPRODO, tratte = carta.traghetti ?? [];
+  const altroLato = (a) => {
+    for (const t of tratte) {
+      const b = t.a === a ? t.b : t.b === a ? t.a : null;
+      if (!b) continue;
+      const l = b.sorta === 'rocca' ? carta.luoghi?.[b.sito] : b.sorta === 'villaggio' ? carta.siti?.[b.sito] : null;
+      return { t, nome: nomeCartello(l), completo: nomeCompleto(l) ?? l?.nome ?? null };
+    }
+    return { t: null, nome: null, completo: null };
+  };
+  for (const ap of approdiCarta(carta)) {
+    const a = ap.a;
+    if (Math.abs(a.px - cx) > half + 60 || Math.abs(a.pz - cz) > half + 60) continue;
+    const S = ap.tipo === 'pontile' ? pontileScena(carta, ap) : null;
+    const x0 = S ? S.x : a.px, z0 = S ? S.z : a.pz, vx = S ? S.vx : a.vx, vz = S ? S.vz : a.vz;
+    if (!Number.isFinite(x0) || !Number.isFinite(vx)) continue;
+    const { t, nome, completo } = altroLato(a);
+    const cosa = t?.tipo === 'mare' ? 'AL PORTO' : t?.tipo === 'barcaiolo' || ap.tipo !== 'pontile' ? 'AL BARCAIOLO' : 'AL TRAGHETTO';
+    const per = nome ? `PER ${nome}` : null;
+    const testo = `${cosa[0]}${cosa.slice(1).toLowerCase()}${completo ? ` per ${completo}` : ''}`;
+    // tavola a terra, accanto all'attacco del pontile, la faccia verso terra (verso chi arriva)
+    out.push({ tipo: 'tavola', x: x0 - vx * K.tavola - vz * K.lato, z: z0 - vz * K.tavola + vx * K.lato, dx: -vx, dz: -vz,
+      nome: cosa, riga2: per, completo: testo, approdo: true });
+    // palo più indietro, con il braccio verso il pontile
+    out.push({ tipo: 'palo', x: x0 - vx * K.palo + vz * K.lato, z: z0 - vz * K.palo - vx * K.lato, approdo: true,
+      bracci: [{ dx: vx, dz: vz, nome: cosa, distanza: per ?? '', completo: testo, metri: K.palo, peso: 1 }], maesta: null });
+  }
+  return out;
+}
+
 /**
  * Cartelli del blocco (centro cx, cz del mondo; lato 2·half), appoggiati su `altezza(x, z)` (coordinate locali).
  * @returns {{ oggetto: THREE.Group, voci: {x, z, testo}[], misure: object, libera(): void }}
@@ -274,7 +312,8 @@ function geoFreccia(L, H, D, punta) {
 export function creaCartelli(carta, cx, cz, half, altezza) {
   const K = CARTELLI, gruppo = new THREE.Group();
   gruppo.name = 'cartelli';
-  const lista = cartelliCarta(carta).filter((c) => Math.abs(c.x - cx) < half - 2 && Math.abs(c.z - cz) < half - 2);
+  const lista = [...cartelliCarta(carta), ...cartelliApprodi(carta, cx, cz, half)]
+    .filter((c) => Math.abs(c.x - cx) < half - 2 && Math.abs(c.z - cz) < half - 2);
   const legno = raccoglitore(), facce = { pos: [], nor: [], uv: [] }, voci = [], scritte = [];
   const faccia = (L, H, mat, slot, dorso) => {
     // quad sulla faccia (+Z, o −Z per il dorso) che copre la parte rettangolare della tavola
@@ -332,11 +371,11 @@ export function creaCartelli(carta, cx, cz, half, altezza) {
       const m = matrice(x, y0 + T.quota, z, ry, 0, (h2 - 0.5) * 0.05);
       legno.aggiungi(new THREE.BoxGeometry(T.lungo, T.alto, 0.045), m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.07)), tinta(scuro, 0.95));
       const slot = scritte.length;
-      scritte.push({ nome: c.nome });
+      scritte.push(c.riga2 ? { nome: c.nome, distanza: c.riga2 } : { nome: c.nome });
       for (const dorso of [false, true]) {
         faccia(T.lungo - 0.04, T.alto - 0.04, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.07 + (dorso ? -1 : 1) * 0.0245)), slot, dorso);
       }
-      voci.push({ x, z, tipo: 'tavola', nome: c.nome, testo: c.completo });
+      voci.push({ x, z, tipo: 'tavola', nome: c.nome, riga2: c.riga2, testo: c.completo });
     }
   }
   const misure = { pali: lista.filter((c) => c.tipo === 'palo').length, tavole: lista.filter((c) => c.tipo === 'tavola').length,
@@ -444,7 +483,10 @@ export function disegnaPannello(tela, voce, fx, fz) {
     disegnaLegno(g, x0, y, w, P.tavola, 99);
     g.strokeStyle = 'rgba(50,32,16,0.7)'; g.lineWidth = 2.5; g.strokeRect(x0, y, w, P.tavola);
     for (const xx of [x0 + 14, x0 + w - 14]) { g.fillStyle = '#3a2a1a'; g.beginPath(); g.arc(xx, y + 14, 3, 0, 7); g.fill(); }
-    scrivi(g, voce.nome, cx, y + P.tavola / 2, w - 40, 44);
+    if (voce.riga2) {
+      scrivi(g, voce.nome, cx, y + P.tavola * 0.38, w - 40, 40);
+      scrivi(g, voce.riga2, cx, y + P.tavola * 0.74, w - 50, 24);
+    } else scrivi(g, voce.nome, cx, y + P.tavola / 2, w - 40, 44);
   }
   return alto;
 }

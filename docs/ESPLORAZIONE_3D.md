@@ -3946,6 +3946,8 @@ una fascia enorme accanto all'ancora). Il segno dei luoghi maggiori cresce un po
 ×1,8); quando il borgo vero è più grande di 1,5 volte il segno, sotto il segno si disegna la sua pianta (i poligoni dei
 piani: rocca, borgo, rampa), velata nel colore del luogo con il contorno, sulla Carta e sulla minimappa. Le strade arrivano
 al contorno, alla porta. Un clic sul segno porta fuori dalla porta (come «Vai a»). Le rotte sono larghe 1,6 pixel a ogni zoom.
+Tutti i segni crescono con lo zoom (29/11, segnalato dall'utente: da vicino si perdevano): siti, ponti, guadi, valichi,
+approdi ×(1 + 0,4·log2 z) fino a ×3, i luoghi maggiori fino a ×2,2; sulla minimappa ×(1 + 0,35·log2(8/m per pixel)) fino a ×2,2.
 
 
 ## Veicoli sulle strade (28/11/2026) — tipi 1–3 provati e uniti (PR #266); carro a buoi fatto, da provare
@@ -4327,5 +4329,10 @@ alta qualità. Il mondo più grande di 2×2 km non è più escluso: è pianifica
   siti; `VERSIONE_GENERATORE` +nomi-1).
 - **Prestazioni:** per blocco due mesh (legno e pietra con il colore per vertice; scritte con un'unica tela 1024 × 128·n),
   **2 chiamate** e 40–300 triangoli; la tela si libera con il blocco.
+- **Agli approdi** (richiesta dell'utente, 30/11/2026; `cartelliApprodi`): per ogni approdo (`approdiCarta`) una tavola a 7 m
+  dall'attacco del pontile verso terra, «AL TRAGHETTO» e sotto «PER <luogo dall'altra parte>» (il villaggio o la rocca
+  della tratta; senza nome solo la prima riga), e a 45 m un palo a un braccio che punta al pontile. «AL PORTO» per le
+  rotte di mare, «AL BARCAIOLO» per barca in secca e palo d'ormeggio. Si calcolano per blocco (il pontile vuole il
+  rilievo fine). Seme 570549: 17 approdi (14 pontili). Nella modalità reale oggi non ci sono traghetti.
 - **Da fare:** i pali non sono ostacoli (ci si passa attraverso); niente cartelli sui sentieri (al più un ometto di pietre);
   il pannello mostra il nome corto (quello del legno): il nome completo resta sulla Carta.
