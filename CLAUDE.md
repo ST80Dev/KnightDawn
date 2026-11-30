@@ -78,6 +78,6 @@ architettura: quelle stanno in `docs/`. Aggiornare la fase corrente a ogni cambi
 
 ## Fase corrente
 
-**G1, Veglia giocabile: fatta** (30/11/2026; `docs/EARLY_GAME.md` §7, passi 1–6 uniti), in collaudo dall'utente. In corso:
-**G2, viaggio sulla Carta** (`docs/GDD.md` §5; piano in 5 passi in `docs/ESPLORAZIONE_3D.md`, «G2»). In parallelo: prestazioni (scatti, terreno, edifici) nel budget di
+**G1, Veglia giocabile: fatta** (30/11/2026; `docs/EARLY_GAME.md` §7, passi 1–6 uniti), in collaudo dall'utente. **G2, viaggio
+sulla Carta: fatta** (5 passi, `docs/ESPLORAZIONE_3D.md`, «G2»), in collaudo dall'utente. Prossima: **G3** (`docs/GDD.md` §5). In parallelo: prestazioni (scatti, terreno, edifici) nel budget di
 `docs/PRESTAZIONI.md`. La grafica prosegue quando un passo di gioco la richiede.

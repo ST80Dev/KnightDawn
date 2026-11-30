@@ -175,8 +175,17 @@ export function immagineScorto(carta, k) {
     }
   }
   g.putImageData(img, 0, 0);
-  carta._scorto = { canvas, k, ver: k.versioneScorto, gen: k.generazione, kver: k.versione, alcuno };
-  return alcuno ? canvas : null;
+  // Sfumato: 4× più grande con una sfocatura, così da vicino non si vedono i quadretti delle celle (una volta per versione).
+  const morbida = c?.morbida ?? document.createElement('canvas');
+  morbida.width = ws * 4; morbida.height = hs * 4;
+  const m = morbida.getContext('2d');
+  m.clearRect(0, 0, morbida.width, morbida.height);
+  m.filter = 'blur(4px)';
+  m.imageSmoothingEnabled = true;
+  m.drawImage(canvas, 0, 0, morbida.width, morbida.height);
+  m.filter = 'none';
+  carta._scorto = { canvas, morbida, k, ver: k.versioneScorto, gen: k.generazione, kver: k.versione, alcuno };
+  return alcuno ? morbida : null;
 }
 /** Disegna lo scorto: `scala` px per metro del mondo nella trasformazione corrente (origine del mondo in 0, 0). */
 export function disegnaScorto(ctx, carta, k, metroInUnita = 1) {
