@@ -3171,6 +3171,11 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
   bordo alto finiva ~17 cm dietro, così brucando (collo ruotato di ~1,4 rad) si alzava come una leva fino a 19 cm sopra
   la schiena; ora il collo parte sul perno (z 0,52) e sporge al massimo 4 cm (la criniera sul garrese), misurato in
   Node contro il profilo del tronco. Totale: 5.912 triangoli (testa a 18 suddivisioni), 16 chiamate.
+  Testa, quarta revisione (30/11, «testa e muso ancora troppo piccoli e fini, il muso più grosso del tratto prima»):
+  la canna era alta solo 0,11 m contro 0,14 del muso (strozzatura di profilo). Ora ~15 % più grande e l'altezza scende
+  sempre dalle ganasce (0,27 m) alla canna (0,16) al muso (0,16); larghezze cranio 0,27, canna 0,16, muso 0,17;
+  lunga 0,67 m (era 0,645). Cima del collo e gola più piene alla nuca. Brucando il muso resta a ~0,19 m da terra.
+  Stessi triangoli.
   **Sguardo in sella** (chiesto dall'utente il 29/11): da fermo e al passo il giro (mouse o A/D) va prima alla testa del
   cavaliere, e con lei alla camera, fino a 0,6 rad (~34°: 70 % testa, 30 % busto), mentre il cavallo tiene la rotta;
   solo l'eccesso fa girare il cavallo (con i tasti, a testa girata del tutto). Girando dall'altra parte la testa torna
