@@ -1521,9 +1521,11 @@ function apriCronista(e, luogo = null) {
   if (e.tipo === 'capanna' && typeof Capanna !== 'undefined') { apriCapanna(e); return; }
   ruoloAperto = e.porta ? idDellaPorta(e, luogo)?.slice('veglia.'.length) ?? null : null;
   luogoAperto = luogoInfo(luogo);
-  const caso = eventoCasualeAllaPorta(ruoloAperto, luogoAperto);
-  if (caso) { mostraEventoCasuale(caso, () => apriCronista(e, luogo)); return; }
   const ev = eventoDellaPorta(e, luogo);
+  // Un evento casuale solo a porta aperta (la taverna chiusa di notte non ha avventori).
+  const chiusa = ev?.aperto && !ev.aperto(Events._ctx(contestoEventi()));
+  const caso = chiusa ? null : eventoCasualeAllaPorta(ruoloAperto, luogoAperto);
+  if (caso) { mostraEventoCasuale(caso, () => apriCronista(e, luogo)); return; }
   if (ev) { mostraEvento(ev, luogo); return; }
   const inc = opzioniIncarichi(ruoloAperto);
   const nota = inc.length ? null : Calendar.inVeglia && e.porta
