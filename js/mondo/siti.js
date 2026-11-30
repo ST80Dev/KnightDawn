@@ -442,6 +442,7 @@ function distanzaRocche(carta) {
 function classiRocche(carta, F, seme) {
   const L = carta.luoghi ?? [], { cols, cella, quota } = carta;
   for (const l of L) l.tipo = 'rocca';
+  if (carta.reale?.luoghiVeri) return classiVere(carta, L);
   const altri = L.filter((l) => !l.partenza);
   const km = (a, b) => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z)) / cella;
   const cellaDi = (l) => Math.floor(l.z / cella) * cols + Math.floor(l.x / cella);
@@ -487,6 +488,49 @@ function classiRocche(carta, F, seme) {
   return { citta: citta.length, cittaScartate, monasteri: monasteri.length };
 }
 
+/**
+ * Modalità reale: città e monasteri sono i luoghi veri che lo erano (luoghi.js, scegliLuoghiVeri: `destinazione`). Una
+ * città il cui terreno non regge il borgo più grande resta una rocca, con il suo nome.
+ */
+function classiVere(carta, L) {
+  let citta = 0, cittaScartate = 0, monasteri = 0;
+  for (const l of L) {
+    if (l.destinazione === 'citta' && !l.partenza) {
+      if (ripianificaLuogo(carta, l, 'citta')) { l.tipo = 'citta'; citta++; } else cittaScartate++;
+    } else if (l.destinazione === 'monastero' && !l.partenza) { l.tipo = 'monastero'; monasteri++; }
+  }
+  return { citta, cittaScartate, monasteri };
+}
+
+/**
+ * Modalità reale: prima di quelli del generatore, i villaggi nei comuni veri (sul colle, come i borghi del Montefeltro:
+ * deciso con l'utente) e le rovine dei castelli veri rimasti fuori dai luoghi (luoghi.js: carta.rovineVere). Ritorna
+ * quanti ne ha messi per tipo, da togliere ai conteggi del generatore.
+ */
+function sitiVeri(carta, insieme, F, seed) {
+  const V = carta.reale.luoghiVeri, C = carta.cella, fatti = { villaggio: 0, rovina: 0 };
+  const lontanoDaiLuoghi = (o, km) => (carta.luoghi ?? []).every((l) => Math.hypot(l.x - o.x, l.z - o.z) / C >= km);
+  for (const o of V.villaggi) {
+    const c = Math.floor(o.x / C), r = Math.floor(o.z / C), i = r * carta.cols + c;
+    if (c < 0 || r < 0 || c >= carta.cols || r >= carta.rows || !F.terra(i) || !lontanoDaiLuoghi(o, 1.5)) continue;
+    if (!insieme.libero(o.x / C, o.z / C, 'villaggio', 1.2, 0.6)) continue;
+    const p = affinaPunto(carta, c, r, 'alto', seed, 'villaggio');
+    if (!p) continue;
+    insieme.aggiungi({ tipo: 'villaggio', ...p, nome: o.nome, vero: o.id || o.nome, dimensione: 'villaggio' });
+    fatti.villaggio++;
+  }
+  for (const o of carta.rovineVere ?? []) {
+    const c = Math.floor(o.x / C), r = Math.floor(o.z / C), i = r * carta.cols + c;
+    if (c < 0 || r < 0 || c >= carta.cols || r >= carta.rows || !F.terra(i) || !lontanoDaiLuoghi(o, 1)) continue;
+    if (!insieme.libero(o.x / C, o.z / C, 'rovina', 1.2, 0.5)) continue;
+    const p = affinaPunto(carta, c, r, 'alto', seed, 'rovina');
+    if (!p) continue;
+    insieme.aggiungi({ tipo: 'rovina', ...p, nome: o.nome, variante: /torre/i.test(o.nome) ? 'torre' : 'castello' });
+    fatti.rovina++;
+  }
+  return fatti;
+}
+
 /** Prima delle strade: classi delle rocche, villaggi e luoghi speciali. Scrive `carta.siti`. */
 export function aggiungiSiti(carta) {
   const t0 = performance.now();
@@ -518,6 +562,7 @@ export function aggiungiSiti(carta) {
       fatti++;
     }
   }
+  const veri = carta.reale?.luoghiVeri ? sitiVeri(carta, insieme, F, seed) : { villaggio: 0, rovina: 0 };
   // Un villaggio senza acqua dolce a portata non si scarta subito: la cella si scarta e se ne prova un'altra. Senza
   // questo filtro un villaggio su tre restava oltre 600 m dall'acqua (richiesta dell'utente: «stavano per necessità
   // vicino a un fiume»).
@@ -525,12 +570,12 @@ export function aggiungiSiti(carta) {
   // vuota comunque: le celle di pianura vincono sempre il punteggio, e i 250–300 posti finivano tutti là (misurato:
   // il 3 % dei villaggi sopra i 600 m, contro il 25 % della terra). Richiesta dell'utente: giocabilità prima del
   // realismo, «in montagna non ci sarà sempre quasi nulla».
-  const nVil = conta(T.villaggio.numero, seme, 21, carta.densita);
+  const nVil = Math.max(0, conta(T.villaggio.numero, seme, 21, carta.densita) - veri.villaggio);
   const nAlti = Math.round(nVil * T.villaggio.inQuota);
   const acquaOk = (p) => distanzaAcqua(carta, p.x, p.z, true) <= acquaDelVillaggio(p.quota);
   scegliTipo(carta, insieme, F, 'villaggio', nAlti, seme,
     (i) => (carta.quota[i] > SITI.villaggioMonti ? 0 : -Infinity), null, acquaOk);
-  const fatti = insieme.siti.filter((s) => s.tipo === 'villaggio').length;
+  const fatti = insieme.siti.filter((s) => s.tipo === 'villaggio').length - veri.villaggio;
   scegliTipo(carta, insieme, F, 'villaggio', nVil - fatti, seme, null, null, acquaOk);
   // Un mulino lontano dall'acqua non è un mulino: se il punto migliore della cella non ce l'ha, la cella si scarta.
   // Due controlli: la mappa a 125 m (grossolana, scarta subito) e poi il corso d'acqua vero, perché la ruota deve
@@ -547,7 +592,7 @@ export function aggiungiSiti(carta) {
     if (pO) insieme.aggiungi({ tipo: 'ospizio', ...pO, valico: v.id });
   }
   for (const tipo of ['rovina', 'grotta', 'eremo', 'fantastico', 'abbandonato']) {
-    scegliTipo(carta, insieme, F, tipo, conta(T[tipo].numero, seme, 30 + tipo.length, carta.densita), seme);
+    scegliTipo(carta, insieme, F, tipo, conta(T[tipo].numero, seme, 30 + tipo.length, carta.densita) - (veri[tipo] ?? 0), seme);
   }
   scegliTipo(carta, insieme, F, 'ovile', conta(T.ovile.sparsi, seme, 41, carta.densita), seme);
   // Riempimento: dove resta un vuoto (oltre `SITI.riempi` km dal luogo più vicino) i luoghi speciali salgono fino al
@@ -559,7 +604,10 @@ export function aggiungiSiti(carta) {
   // Villaggi grandi (pieve e locanda): i più vicini all'acqua e in basso, per punteggio.
   const villaggi = insieme.siti.filter((s) => s.tipo === 'villaggio');
   const nG = Math.round(villaggi.length * SITI.villaggio.grande);
-  [...villaggi].sort((a, b) => a.quota - b.quota || a.id - b.id).forEach((s, k) => { s.dimensione = k < nG ? 'villaggio' : 'frazione'; });
+  // (nei comuni veri il villaggio è sempre grande: lo resta, e conta fra i grandi)
+  const veriGrandi = villaggi.filter((s) => s.vero).length;
+  [...villaggi].filter((s) => !s.vero).sort((a, b) => a.quota - b.quota || a.id - b.id)
+    .forEach((s, k) => { s.dimensione = k < nG - veriGrandi ? 'villaggio' : 'frazione'; });
   carta.siti = insieme.siti;
   carta._insiemeSiti = insieme;                      // per completaSiti (non va in cache: lo toglie completaSiti)
   carta._campiSiti = F;
@@ -726,7 +774,8 @@ export function verificaSiti(carta, limiti = { vuoto: 9, oltre: 6, frazione: 0.0
   const corso = corsiDacqua(carta);
   if (carta.acquaVicina) {
     for (const s of S) {
-      if (s.tipo === 'villaggio') { vill++; if (distanzaAcqua(carta, s.x, s.z, true) > acquaDelVillaggio(s.quota) + 200) lontani++; }
+      // (i villaggi nei comuni veri stanno dove sono, spesso sul colle: non contano)
+      if (s.tipo === 'villaggio' && !s.vero) { vill++; if (distanzaAcqua(carta, s.x, s.z, true) > acquaDelVillaggio(s.quota) + 200) lontani++; }
       else if (s.tipo === 'mulino' && corso(s.x, s.z) > SITI.mulinoCorso + 10) mulLontani++;
     }
     if (vill && lontani / vill > 0.12) errori.push(`villaggi lontani dall'acqua: ${(100 * lontani / vill).toFixed(0)} %`);

@@ -10,10 +10,10 @@ import { codiceControllo, mulberry32, derivaSeme } from './rumore.js';
 
 // Da cambiare quando cambiano i dati di una regione o il modo di farne la Carta: entra nella chiave della cache delle
 // Carte (js/mondo/lavoratore.js), con VERSIONE_GENERATORE.
-export const VERSIONE_REALE = 'reale-4';
+export const VERSIONE_REALE = 'reale-6';
 
 export const REGIONI = {
-  nordmarche: { cartella: 'assets/terrain/nordmarche/' },
+  nordmarche: { cartella: 'assets/terrain/nordmarche/', luoghi: 'luoghi.json' },   // luoghi veri (Wikidata, make_regione.py --luoghi)
 };
 
 /** true se i byte cominciano come un file gzip (1f 8b). */
@@ -71,7 +71,8 @@ export async function caricaRegione(nome = 'nordmarche', opzioni = {}) {
   const grezza = eGzip(bg) ? await gunzip(bg) : bg;
   const n = C.cols * C.rows;
   if (bm.length !== n) throw new Error(`mare: ${bm.length} byte, attesi ${n}`);
-  return { meta, quota: decodificaCarta(bq, n), mare: new Uint8Array(bm), griglia: decodificaGriglia(grezza, G.nx, G.nz) };
+  const luoghi = R.luoghi ? JSON.parse(new TextDecoder().decode(await leggi(new URL(R.luoghi, radice)))) : null;
+  return { meta, quota: decodificaCarta(bq, n), mare: new Uint8Array(bm), griglia: decodificaGriglia(grezza, G.nx, G.nz), luoghi };
 }
 
 // Terra del mondo generato (km²): 120×90 km con il 5–11 % di mare. I conteggi di luoghi e siti sono tarati su questa.
@@ -150,7 +151,7 @@ export function generaCartaReale(dati, seme, opzioni = {}) {
     massicci: [], asprezza: new Float32Array(n), valico: new Uint8Array(n),
     rilievoFine: RF,
     reale: { nome: meta.nome, titolo: meta.titolo, fonte: meta.fonte, attribuzione: meta.attribuzione,
-      centro: meta.centro, proiezione: meta.proiezione, tessere: meta.tessere },
+      centro: meta.centro, proiezione: meta.proiezione, tessere: meta.tessere, luoghiVeri: dati.luoghi },
     statistiche: {
       frazioneMare: celleMare / n, cima: Math.round(cima), laghi: dren.laghi + inventati.length,
       laghiInventati: inventati,
@@ -305,8 +306,8 @@ function statoTessere(carta) {
     const griglie = new Array(M.colonne * M.righe).fill(null);   // null: di solo mare (non c'è il file)
     const presenti = new Map();
     for (const [c, r, nx, nz] of M.presenti) { griglie[r * M.colonne + c] = undefined; presenti.set(r * M.colonne + c, { c, r, nx, nz }); }
-    const n = Math.round(R.passo * (R.nx - 1) / M.passo) + 1;   // punti per lato su tutta la Carta
-    R.tessere = { passo: M.passo, k: M.punti - 1, colonne: M.colonne, righe: M.righe, n, griglie, nx: new Int32Array(griglie.length),
+    const nX = Math.round(R.passo * (R.nx - 1) / M.passo) + 1, nZ = Math.round(R.passo * (R.nz - 1) / M.passo) + 1;   // punti su tutta la Carta
+    R.tessere = { passo: M.passo, k: M.punti - 1, colonne: M.colonne, righe: M.righe, nX, nZ, griglie, nx: new Int32Array(griglie.length),
       presenti, inCorso: new Map() };
   }
   return R.tessere;

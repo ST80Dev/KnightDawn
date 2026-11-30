@@ -819,15 +819,19 @@ con copertura, fiumi mostrati, clima, luoghi, nomi e fazioni generati dalle stes
   piccoli rilievi dove nel gioco non ci sono.
 
 #### Nord Marche e Romagna — decisioni con l'utente (29/11/2026)
-- **Area:** quadrato di **82×82 km** centrato a 43,795 N e 12,29 E, cioè da 11,78 a 12,80 E e da 43,43 a 44,16 N.
-  Comprende l'entroterra dalle colline di Cesena a quelle di Pesaro, il crinale (Mandrioli, Fumaiolo,
-  Alpe della Luna), Carpegna, Nerone e Catria, la Valtiberina e il versante toscano del Mandrioli (le due valli
-  dei valichi). L'angolo nord-est resta **mare** (triangolo tra Cesena e Gradara, ~6 %). Tavullia è dentro, a
-  ~4 km dal bordo est. Scala **1:1**: niente distanze accorciate.
+- **Area:** **148×82 km**, da 11,78 a 13,62 E e da 43,43 a 44,16 N (prima un quadrato di 82×82 km fino a 12,80 E;
+  allungata a est fino ad Ancona e al Conero su richiesta dell'utente, 29/11/2026, con bordo ovest, bordo nord e
+  proiezione invariati: le coordinate del mondo non cambiano). Comprende l'entroterra dalle colline di Cesena,
+  il crinale (Mandrioli, Fumaiolo, Alpe della Luna), Carpegna, Nerone e Catria, la Valtiberina e il versante
+  toscano del Mandrioli (le due valli dei valichi), e a est la costa da Pesaro ad Ancona con le valli di Metauro,
+  Cesano, Misa ed Esino (Fossombrone, Mondavio, Corinaldo, Arcevia, Jesi). Il nord-est è **mare** (28 %): terra
+  ~8.700 km². Scala **1:1**: niente distanze accorciate. Nessuna rotta per mare: lungo una costa diritta e servita
+  da strade non accorciano il viaggio (regola dei porti di `strade.js`).
 - **Fonte unica: Copernicus GLO-30** (rilievo DEM e maschera delle acque WBM), preparata in anticipo da
   `tools/dem/make_regione.py` in `assets/terrain/nordmarche/`. Niente download durante il gioco. Proiezione:
   Mercatore trasverso locale centrato sulla regione (deformazione < 0,01 %). Attribuzione nei crediti.
-- **File:** Carta da 1 km (13 KB, media della cella), mare per cella (7 KB), griglia fine da 62,5 m
+- **File** (dati del quadrato di prima; con l'area di 148×82 km: Carta 24 KB, griglia 3,2 MB, 162 tessere per
+  10,5 MB): Carta da 1 km (13 KB, media della cella), mare per cella (7 KB), griglia fine da 62,5 m
   (2,2 MB, gzip di righe in differenze, decompresso con `DecompressionStream` del browser).
   Dettaglio delle Scene (deciso con l'utente): **tessere preparate da 31,25 m** dalla stessa fonte, ~7 MB in tutto,
   1–4 tessere di ~75 KB per Scena; dettaglio procedurale solo sotto i ~30 m. Si preparano con il passo (c).
@@ -892,6 +896,21 @@ con copertura, fiumi mostrati, clima, luoghi, nomi e fazioni generati dalle stes
     0,3–6 km²). Sulla Carta le celle allagate per più del 40 % sono lago (luoghi e biomi lo vedono). Niente approdi.
     Semi di prova: 570549 → 4 laghi (0,3–4,9 km²); 12345 → 4; 777 → 2. In modalità reale i laghi delle Scene vengono
     solo dai laghi fini (veri e inventati), non dall'indicatore a 1 km.
+- **Luoghi veri (deciso con l'utente, 29/11/2026):** in modalità reale rocche, città, monasteri, villaggi e rovine stanno
+  nei posti veri, con i nomi veri (prima la regola era «niente paesi veri, nomi inventati»). Fonte: Wikidata (CC0),
+  preparata da `tools/dem/make_regione.py --luoghi` in `assets/terrain/nordmarche/luoghi.json` (185 castelli senza
+  mura e porte, 15 città, 146 comuni, 55 abbazie e monasteri; i nomi generici prendono il comune).
+  - **Luoghi maggiori** (`LUOGHI_VERI`, `luoghi.js`): prima le 15 città (le storiche e i comuni ≥ 30.000 abitanti, senza
+    i centri moderni; San Marino aggiunta a mano), poi gli 8 monasteri principali, poi i castelli per importanza (voci
+    di Wikipedia collegate), ad almeno **5 km** fra loro (scelta dell'utente), assestati sul punto più alto entro
+    350 m dal punto vero (con lavoro di terra fino a 3 volte quello del mondo generato). Un castello entro 2,5 km da
+    una città è la sua rocca. Gradara è la partenza; Gradara e San Marino ci sono sempre. Il seme mette in rovina il
+    15 % degli altri castelli e decide le casate. Seme 570549: 68 rocche, 15 città, 5 monasteri.
+  - **Siti** (`siti.js`): i comuni sono villaggi grandi sul loro colle (i borghi del Montefeltro, richiesta
+    dell'utente), ~95; i castelli rimasti fuori sono rovine o torri nel punto vero, ~78; poi il generatore riempie
+    fino ai conteggi della densità. Le verifiche non chiedono ai luoghi veri bordo, fiume vicino e acqua del villaggio.
+  - **Nomi** sulla vista della Carta (da zoom ×2), sotto il puntatore e nel messaggio di partenza.
+- **Cartelli e nomi** (richiesta dell'utente, 29/11/2026; vale anche per il mondo inventato): vedi «Cartelli di legno» sotto.
 - **Passo (d), menu e salvataggi (29/11/2026):** nel menu d'avvio, «Nuova partita» ha la riga «Mondo» (mondo generato /
   Nord Marche e Romagna). Ogni mondo ha le sue partite: `Save.mondo` nel salvataggio e slot a parte (7 Libera, 8 Storia
   sul mondo reale; 0 e 6 restano del mondo generato), con «Continua», «Scarica» e il file JSON che porta il suo mondo.
@@ -3937,6 +3956,8 @@ una fascia enorme accanto all'ancora). Il segno dei luoghi maggiori cresce un po
 ×1,8); quando il borgo vero è più grande di 1,5 volte il segno, sotto il segno si disegna la sua pianta (i poligoni dei
 piani: rocca, borgo, rampa), velata nel colore del luogo con il contorno, sulla Carta e sulla minimappa. Le strade arrivano
 al contorno, alla porta. Un clic sul segno porta fuori dalla porta (come «Vai a»). Le rotte sono larghe 1,6 pixel a ogni zoom.
+Tutti i segni crescono con lo zoom (29/11, segnalato dall'utente: da vicino si perdevano): siti, ponti, guadi, valichi,
+approdi ×(1 + 0,4·log2 z) fino a ×3, i luoghi maggiori fino a ×2,2; sulla minimappa ×(1 + 0,35·log2(8/m per pixel)) fino a ×2,2.
 
 
 ## Veicoli sulle strade (28/11/2026) — tipi 1–3 provati e uniti (PR #266); carro a buoi fatto, da provare
@@ -4289,3 +4310,39 @@ blocco) è da spostare nel Worker se su Pages si sente.
 Multiplayer, server/VPS, NPC con IA, mobile/touch, modelli esterni, combattimento in 3D, ombre di
 alta qualità. Il mondo più grande di 2×2 km non è più escluso: è pianificato dopo M5
 («Carta e Scene»).
+
+## Cartelli di legno (richiesta dell'utente, 29/11/2026)
+
+> «Mancano cartelli su legno in stile medievale che indichino le direzioni, rocca o villaggio a cui va quella strada, con
+> una misura coerente con il gioco.» Decisioni con l'utente: pochi e al posto giusto, rozzi, maestà ai crocevia, scritte
+> in Cinzel, miglia in numeri romani, nomi generati per il mondo inventato.
+
+- **Dove** (`cartelliCarta` in `js/3d/cartelli3d.js`, una volta per Carta): un **palo** a ogni crocevia (capo di tre o più
+  rami della rete, non una meta) dove passa almeno una carrareccia, nel varco più largo fra le strade a 6,5 m dal centro;
+  un braccio per strada (non i sentieri), al più quattro, con la **meta** di quella strada: lungo la rete, senza ripassare
+  dal crocevia, il luogo con il nome migliore per distanza / importanza (città 3, rocca 2,2, monastero 1,8, villaggio 1),
+  entro 26 km; oltre una rocca o una città non si cerca. Una **tavola** con il nome sulle due strade più importanti che
+  arrivano a città (160 m), rocche (110), monasteri (90) e villaggi grandi (150), a 5 m dalla mezzeria. Una **maestà**
+  di pietra (pilastro, nicchia, tettuccio, croce) nel 45 % dei crocevia con due maestre o carrarecce. Seme 570549: mondo
+  inventato 200 pali, 194 tavole, 86 maestà; reale 219, 260, 92.
+- **Misura:** miglia romane (1 miglio = 1480 m) lungo la strada, in numeri romani: «MEZZO MIGLIO», «I MIGLIO», «III MIGLIA».
+- **Aspetto:** palo sbozzato a sei lati, storto di qualche grado, pietre alla base; bracci a freccia (sagoma piatta) con le
+  scritte su entrambe le facce; legno grigio-bruno con venature disegnate nella tela; lettere scure incise (Cinzel, ~12 cm:
+  ~20 px a 6 m, ~12 px a 10 m su 1080p). Nessuna scritta da lontano: per orientarsi restano Carta e minimappa.
+- **Visto da vicino** (richiesta dell'utente, al posto di «E: leggi»): entro 4,5 m dal palo, in alto al centro, il
+  cartello disegnato da vicino (`disegnaPannello`, tela 760 px: stesso legno e stesse scritte), con le frecce girate a
+  sinistra o a destra secondo la vista della camera e accanto «dritto», «a destra», «a sinistra», «alle spalle»; per una
+  tavola, l'asse con il nome. Si ridisegna solo quando cambiano il cartello o la direzione (passi di 10°); sparisce
+  allontanandosi, con la Carta del cronista aperta e nel percorso di prova.
+- **Nomi:** quelli corti sul legno (`nomeCartello`: il toponimo; nei nomi veri lunghi il comune), interi con E
+  (`nomeCompleto`). Mondo inventato: `js/mondo/nomi.js` (registro anglo-fantasy per area di clima, nel Worker dopo i
+  siti; `VERSIONE_GENERATORE` +nomi-1).
+- **Prestazioni:** per blocco due mesh (legno e pietra con il colore per vertice; scritte con un'unica tela 1024 × 128·n),
+  **2 chiamate** e 40–300 triangoli; la tela si libera con il blocco.
+- **Agli approdi** (richiesta dell'utente, 30/11/2026; `cartelliApprodi`): per ogni approdo (`approdiCarta`) una tavola a 7 m
+  dall'attacco del pontile verso terra, «AL TRAGHETTO» e sotto «PER <luogo dall'altra parte>» (il villaggio o la rocca
+  della tratta; senza nome solo la prima riga), e a 45 m un palo a un braccio che punta al pontile. «AL PORTO» per le
+  rotte di mare, «AL BARCAIOLO» per barca in secca e palo d'ormeggio. Si calcolano per blocco (il pontile vuole il
+  rilievo fine). Seme 570549: 17 approdi (14 pontili). Nella modalità reale oggi non ci sono traghetti.
+- **Da fare:** i pali non sono ostacoli (ci si passa attraverso); niente cartelli sui sentieri (al più un ometto di pietre);
+  il pannello mostra il nome corto (quello del legno): il nome completo resta sulla Carta.

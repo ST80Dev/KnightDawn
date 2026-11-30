@@ -347,12 +347,15 @@ export function verificaLuoghi(carta, limiti = { asprezza: 0.2, bordo: 7, fiume:
   const { cols, rows, cella, mare, acque, asprezza } = carta;
   for (const l of L) {
     const c = Math.floor(l.x / cella), r = Math.floor(l.z / cella), i = r * cols + c, nome = `sito ${l.id + 1}`;
-    if (c < limiti.bordo || r < limiti.bordo || c >= cols - limiti.bordo || r >= rows - limiti.bordo) errori.push(`${nome} vicino al bordo`);
+    // Luoghi veri (modalità reale, luoghi.js): stanno dove sono, anche vicino al bordo o a un fiume, con più lavoro di
+    // terra (affina li accetta fino a 3 volte, la pendenza fino a 2); restano acqua, pareti e terrapieno.
+    const vero = !!l.vero;
+    if (!vero && (c < limiti.bordo || r < limiti.bordo || c >= cols - limiti.bordo || r >= rows - limiti.bordo)) errori.push(`${nome} vicino al bordo`);
     else if (mare[i] || (acque && acque[i] !== ACQUA.TERRA)) errori.push(`${nome} in acqua`);
-    else if (asprezza && asprezza[i] > limiti.asprezza) errori.push(`${nome} sulle pareti`);
-    if (!(l.fiume.distanza >= (l.carattere === 'valle' ? 0.35 : limiti.fiume))) errori.push(`${nome} a ${l.fiume.distanza.toFixed(2)} km da un fiume`);
-    if (l.dislivelli.rocca > limiti.rocca || l.dislivelli.borgo > limiti.borgo) errori.push(`${nome}: troppo lavoro di terra`);
-    if (l.pendenza > limiti.pendenza) errori.push(`${nome}: pendenza ${l.pendenza.toFixed(1)}°`);
+    else if (!vero && asprezza && asprezza[i] > limiti.asprezza) errori.push(`${nome} sulle pareti`);
+    if (!vero && !(l.fiume.distanza >= (l.carattere === 'valle' ? 0.35 : limiti.fiume))) errori.push(`${nome} a ${l.fiume.distanza.toFixed(2)} km da un fiume`);
+    if (l.dislivelli.rocca > limiti.rocca * (vero ? 3 : 1) || l.dislivelli.borgo > limiti.borgo * (vero ? 3 : 1)) errori.push(`${nome}: troppo lavoro di terra`);
+    if (l.pendenza > limiti.pendenza * (vero ? 2 : 1)) errori.push(`${nome}: pendenza ${l.pendenza.toFixed(1)}°`);
     // Passo 2 (terrapieno): piani presenti, scarpate percorribili, piano più basso sopra l'acqua vicina.
     if (!l.piani || !l.piani.length) errori.push(`${nome} senza terrapieno`);
     else {
@@ -365,7 +368,8 @@ export function verificaLuoghi(carta, limiti = { asprezza: 0.2, bordo: 7, fiume:
   for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) {
     dMin = Math.min(dMin, Math.hypot(L[a].x - L[b].x, L[a].z - L[b].z) / cella);
   }
-  if (dMin < limiti.distanza) errori.push(`siti a ${dMin.toFixed(1)} km`);
+  // Luoghi veri: la distanza minima è quella della loro scelta (LUOGHI_VERI.distanza, 5 km).
+  if (dMin < (L.some((l) => l.vero) ? 4.99 : limiti.distanza)) errori.push(`siti a ${dMin.toFixed(1)} km`);
   const caratteri = [...new Set(L.map((l) => l.carattere))].join(', ');
   // Castello di valle (deciso con l'utente): se il mondo ha montagne, almeno un sito a ≤ 5 km da un crinale.
   const montagne = carta.quota.some((q, i) => !carta.mare[i] && q >= 1500);
