@@ -4315,6 +4315,26 @@ La stima di partenza (~1.200 case) non bastava: con 1.650 km di maestre e carrar
 chiede da sola ~3.300 gruppetti; ci si arriva con ~4.600 case. Il calcolo nella pagina (~0,4 s una volta, al primo
 blocco) è da spostare nel Worker se su Pages si sente.
 
+## Villaggi in pendio (30/11/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente: villaggio su un pendio irregolare con la strada che finisce sconnessa da quella del paese, vie e
+terra battuta stese sul terreno senza ripiani (pendenze di traverso, strappi brevi), piazza senza nulla attorno su terreno
+non piano, buco nel terreno all'angolo di una casa. Causa: la pianta nasceva in `villaggio3d.js`, dopo il terreno, e non
+poteva spianare nulla. Decisioni dell'utente: la pianta passa al generatore (nuovo file `js/mondo/villaggi.js`); con una
+sola strada d'accesso la via finisce sulla piazza e oltre c'è un sentiero.
+- `pianteVillaggi` (dopo `precalcolaStrade`, prima della griglia) scrive `sito.pianta`: vie = le strade della rete dentro il
+  paese (nessuna lo attraversa più per conto suo), piazza accanto alla via nel punto più piano entro 0,5 R alla quota della
+  strada (o al capo dell'unica strada, con il sentiero che si assottiglia nell'erba), vicoli lungo le curve di livello
+  (pendenza ≤ 8 %), pieve, locanda e case attorno alla piazza, case lungo vie e vicoli e in seconda fila.
+- Terrazzi (`spianaVillaggi`, in `quotaFinale` prima delle strade): piazza, vicoli col ripiano, un terrazzo piano per casa
+  (scavo o riporto ≤ 2,5 m), scarpate al 60 %. `villaggio3d.js` disegna la pianta (l'ovile resta com'era).
+- Misura (5 semi, 200 villaggi; prima → dopo): traverso della via, mediana sui siti oltre l'8 % 4,6 % → 0,1 %, oltre il
+  15 % 8,2 % → 0,1 %; dislivello nella piazza 1,5 → 0,3 m e 2,2 → 0,4 m; case con più di 1,5 m sotto 114/197 → 14/217 e
+  44/60 → 7/69; vie che finiscono nei campi 192 villaggi su 200 → 3 capi isolati; strappo dei vicoli p90 ≤ 8 %.
+- Costi: generazione +~3 s (+10 %), Carta +0,6 MB, `quotaFinale` nei villaggi +12 %; un villaggio 16 chiamate come
+  prima, ~14 000 triangoli (14 700 prima). `VERSIONE_GENERATORE` `+villaggi-pianta-1`.
+- Resta (rete delle strade, prossimo lavoro): in un villaggio su 200 due strade arrivano al centro con 7,5 m di differenza.
+
 ## Fuori dal prototipo (non farlo ora)
 
 Multiplayer, server/VPS, NPC con IA, mobile/touch, modelli esterni, combattimento in 3D, ombre di
