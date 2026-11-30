@@ -14,6 +14,7 @@ import { gradienteD, derivaSeme, smoothstep, ridged, completa } from './rumore.j
 import { ACQUA, profiloMassicci } from './carta.js';
 import { tracciaPercorso, lettoMonotono, PERCORSO } from './fiumi.js';
 import { spianaStrade, raffinaStrade, raffinaStradeAPezzi, stradeBlocco, attraversamentiBlocco } from './strade.js';   // import circolare: usate solo dentro le funzioni
+import { spianaVillaggi } from './villaggi.js';   // import circolare: usata solo dentro le funzioni
 
 export const SCENA = { lato: 2000, celle: 256 };   // 2×2 km, 257×257 vertici (come Tavullia)
 
@@ -387,7 +388,9 @@ const FIUMI_SCENA = {
   versante: 0.12, curva: 2,                              // pendenza dei versanti: versante + curva·(fuori/R)²
   valle: { base: 120, perSemilarghezza: 8 },             // R (m oltre le sponde): ~240 m a 15 m di semilarghezza
   raggio: 1000,                                          // R massimo (m), per l'indice spaziale
-  riva: { soglia: 0.25, sopra: 0.5, asciutta: 0.1 },     // laghi: indicatore oltre cui è lago; riva sopra il livello (m)
+  // Laghi: indicatore oltre cui è lago; riva sopra il livello (m); spiaggia: dentro il lago il fondo sale fino a `bordo` m
+  // sotto il pelo alla soglia e scende di `fondo` m entro `fascia` di indicatore (~125–250 m).
+  riva: { soglia: 0.25, sopra: 0.3, asciutta: 0.1, spiaggia: { bordo: 0.2, fondo: 30, fascia: 0.1 } },
   scendi: 0.02,                                          // m: discesa minima del letto tra due punti (~0,2 km)
   cellaIndice: 1000,                                     // m: celle dell'indice spaziale dei tratti
   // Tratti tra punti fissi (js/mondo/fiumi.js): sorgente, foce e confluenze. Alla confluenza il punto fisso
@@ -1237,7 +1240,7 @@ export function grigliaMondo(carta, avanzamento = null, passo = GRIGLIA.passo) {
         // non va passato come se fosse acqua corrente, o la strada non scaverebbe il suo ripiano.
         const inLago = (B.flag[i] & LAGO) !== 0;
         esito.livello = inLago ? NaN : B.acqua[i];
-        h[i] = spianaStrade(carta, x, z, B.h[i], esito);
+        h[i] = spianaStrade(carta, x, z, spianaVillaggi(carta, x, z, B.h[i]), esito);
         acqua[i] = inLago && !(B.acqua[i] > h[i]) ? NaN : B.acqua[i];
         continue;
       }
@@ -1279,7 +1282,8 @@ export function leggiGriglia(G, x, z, out = { quota: 0, acqua: NaN }) {
 
 /**
  * Quota finale del mondo nel punto (x, z): rilievo (quotaMondo), fiumi e laghi (scavaFiumi), strade (spianaStrade,
- * solo dove il tracciato fine è già stato cercato), terrapieni dei luoghi (spianaLuoghi). Unico punto usato da blocco, orizzonte e Carta zoomata.
+ * solo dove il tracciato fine è già stato cercato), terrapieni dei luoghi (spianaLuoghi), terrazzi dei villaggi
+ * (spianaVillaggi). Unico punto usato da blocco, orizzonte e Carta zoomata.
  */
 export function quotaFinale(carta, x, z, seedDettaglio = derivaSeme(carta.seme, 101), esito = _esito, pesi = null) {
   const q = quotaSenzaApprodi(carta, x, z, seedDettaglio, esito, pesi);
@@ -1292,7 +1296,8 @@ function quotaSenzaApprodi(carta, x, z, seedDettaglio, esito, pesi) {
   // (prima la scarpata passava sopra la strada e verso la rocca restavano tratti a 30–45°, segnalato dall'utente). La
   // quota della strada tiene già conto dei terrapieni (js/mondo/strade.js, terrenoLuoghi).
   if (dentroPiano(carta, x, z)) return spianaLuoghi(carta, x, z, spianaStrade(carta, x, z, h, esito));
-  return spianaStrade(carta, x, z, spianaLuoghi(carta, x, z, h), esito);
+  // Terrazzi dei villaggi (js/mondo/villaggi.js) sotto le strade: la via principale è la strada col suo ripiano.
+  return spianaStrade(carta, x, z, spianaVillaggi(carta, x, z, spianaLuoghi(carta, x, z, h)), esito);
 }
 
 /**
@@ -1454,7 +1459,15 @@ function conRiva(carta, x, z, h, dentro = true) {
   const R = FIUMI_SCENA.riva;
   pesoLago(carta, x, z, _lago);
   if (_lago.peso <= 0) return h;
-  if (_lago.peso >= R.soglia) return dentro ? _lago.livello : h;
+  if (_lago.peso >= R.soglia) {
+    if (dentro) return _lago.livello;
+    if (carta.rilievoFine) return h;               // modalità reale: i laghetti fini hanno le rive del rilievo vero
+    // Spiaggia (segnalato dall'utente: «un gradino enorme nel lago», riva a scalini e dirupo scuro): il fondo naturale
+    // restava fino a 22 m sotto il pelo proprio sulla soglia, dove fuori la riva sta sopra il pelo, una parete lungo
+    // tutto il bordo dell'acqua (seme 570549 a 116,06 · 8,55 km). Ora vicino alla soglia il fondo sale verso il pelo.
+    const S = R.spiaggia, fondo = _lago.livello - S.bordo - S.fondo * smoothstep(R.soglia, R.soglia + S.fascia, _lago.peso);
+    return h < fondo ? fondo : h;
+  }
   const riva = _lago.livello + R.sopra;
   // Nella fascia il terreno non resta mai sotto il pelo del lago (`asciutta` m sopra): con il solo raccordo, verso il
   // bordo esterno della fascia (indicatore vicino a 0) le conche del rilievo restavano sotto il livello e senz'acqua,

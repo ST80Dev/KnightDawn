@@ -3968,6 +3968,36 @@ discesa negli ultimi 3 m (il suolo scendeva sotto il lastricato). Misura (10 sem
 25 cm): rampe con un gradino oltre 15 cm **142 → 0** (prima ~22 cm su tutte; salto massimo ora 13 cm fra due campioni);
 lastricato oltre 10 cm sopra il suolo calpestabile **103 → 0** rampe (prima fino a 54 cm).
 
+**Entrate dei borghi larghe e dolci** (segnalato dall'utente, entrata di un borgo scosceso: rampa stretta che piega a
+gomito davanti alla porta, tornante vicino; vuole entrate più larghe, per carri e cavalli, senza curve a 90° né
+tornanti vicino alla porta, anche a costo di più spazio). Prima (semi 570549 e 176190): rampa lungo il muro su 13 porte
+per seme, larga 5 m al 18 %, sempre con un gomito di 90° davanti alla porta (partiva di lato dal pianerottolo), lunga in
+mediana 11 m; la strada al piede girava in mediana di 82–92° nei primi 40 m (fino a 142°). Ora (`luoghi.js`, rampa
+d'ingresso, il campo resta `rampaMuro`): se la discesa dritta dalla soglia supera il 10 %, pianerottolo di 4 m, 10 m in
+asse con la porta, poi al più una curva di raggio ≥ 20 m e di nuovo dritta, al 10 % (14 % o 18 % solo se a quella non
+arriva a terra), la più corta che resta fuori da cinta e rocca, a parità la più dritta e rivolta verso l'esterno. Larga
+7 m (anche la rampa dritta di `borgo3d.js`, ora al 10 %, fino a 30 m); varco della porta 4,5 m (era 3,6), arco 3,4 m.
+Misura: semi 570549 e 176190, rampe 22 e 21 (soglia più bassa), nessun gomito alla porta, nessun giunto oltre 60°, giro
+totale mediano 29° (massimo 86°), lunghezza mediana ~50 m (massimo 132); la strada al piede gira in mediana di 37–38°
+nei primi 40 m (era 82–92°), tornanti entro 70 m 1 su 43; gradini sulla rampa 0 (massimo 4 cm), nessuna porta senza
+strada. Su 10 semi: 199 rampe su 315 porte, 4 al 14 %, nessuna porta ripida senza rampa (2 prima dell'ultima prova al
+18 %). Il gradino e le chiazze di strada segnalati insieme non vengono dai dati del generatore (quota della strada =
+fine della rampa, terreno mai sopra il nastro): da cercare nel disegno 3D sul caso segnalato. `VERSIONE_GENERATORE`
+`+entrate-1`.
+
+
+**Strade dirette tra villaggi vicini** (richiesta dell'utente, con una Carta delle strade mancanti: «se dovessi andare
+tra due villaggi la strada più breve non sarebbe su strada ma su una scorciatoia in mezzo alla pianura [...] le strade
+sono nate così, per la via più breve con compromesso che fosse anche comoda»). La rete passa da rocca a rocca e i
+villaggi vi si attaccano col tratto più corto: misurato su 30 semi, su 11.945 coppie di villaggi a 1–5 km in linea
+d'aria 5.443 avevano sulla rete un giro più lungo del doppio (fino a 17,9 km per 2,1 km). `collegaVillaggiVicini`
+(strade.js, in `aggiungiStrade` dopo i villaggi): per le coppie a 1–5 km con il giro sulla rete oltre 1,8 volte la
+distanza, il tracciato diretto con i costi delle strade, se non è più lungo di 1,5 volte la distanza (carrareccia;
+mulattiera o sentiero in quota); prima le coppie che risparmiano di più, la rete si aggiorna dopo ogni strada; al più 2
+strade nuove per villaggio (`STRADE.carta.traVillaggi`). Misura (30 semi): coppie con il giro oltre il doppio **5.443 →
+1.554** (quelle rimaste: rilievi o acque in mezzo, o villaggi che hanno già 2 strade nuove); 2.849 strade nuove (~95 per
+mondo), km di strade 48.015 → 57.132 (+19 %), generazione +8 %. `VERSIONE_GENERATORE` `+strade-villaggi-1`.
+
 
 **Carta zoomata: segni di rocche e città, rotte** (segnalato dall'utente: cliccando a molti pixel dal segno della rocca
 si finiva dentro il borgo, le strade finivano lontano dal segno; le rotte per mare, larghe almeno 120 m, da vicino erano
@@ -4323,6 +4353,41 @@ dagli orti (`lungoStrade.orti`): seme 259699, case fra 0,3 e 2,5 km da una rocca
 La stima di partenza (~1.200 case) non bastava: con 1.650 km di maestre e carrarecce, una casa in vista ogni 500 m ne
 chiede da sola ~3.300 gruppetti; ci si arriva con ~4.600 case. Il calcolo nella pagina (~0,4 s una volta, al primo
 blocco) è da spostare nel Worker se su Pages si sente.
+
+## Villaggi in pendio (30/11/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente: villaggio su un pendio irregolare con la strada che finisce sconnessa da quella del paese, vie e
+terra battuta stese sul terreno senza ripiani (pendenze di traverso, strappi brevi), piazza senza nulla attorno su terreno
+non piano, buco nel terreno all'angolo di una casa. Causa: la pianta nasceva in `villaggio3d.js`, dopo il terreno, e non
+poteva spianare nulla. Decisioni dell'utente: la pianta passa al generatore (nuovo file `js/mondo/villaggi.js`); con una
+sola strada d'accesso la via finisce sulla piazza e oltre c'è un sentiero.
+- `pianteVillaggi` (dopo `precalcolaStrade`, prima della griglia) scrive `sito.pianta`: vie = le strade della rete dentro il
+  paese (nessuna lo attraversa più per conto suo), piazza accanto alla via nel punto più piano entro 0,5 R alla quota della
+  strada (o al capo dell'unica strada, con il sentiero che si assottiglia nell'erba), vicoli lungo le curve di livello
+  (pendenza ≤ 8 %), pieve, locanda e case attorno alla piazza, case lungo vie e vicoli e in seconda fila.
+- Terrazzi (`spianaVillaggi`, in `quotaFinale` prima delle strade): piazza, vicoli col ripiano, un terrazzo piano per casa
+  (scavo o riporto ≤ 2,5 m), scarpate al 60 %. `villaggio3d.js` disegna la pianta (l'ovile resta com'era).
+- Misura (5 semi, 200 villaggi; prima → dopo): traverso della via, mediana sui siti oltre l'8 % 4,6 % → 0,1 %, oltre il
+  15 % 8,2 % → 0,1 %; dislivello nella piazza 1,5 → 0,3 m e 2,2 → 0,4 m; case con più di 1,5 m sotto 114/197 → 14/217 e
+  44/60 → 7/69; vie che finiscono nei campi 192 villaggi su 200 → 3 capi isolati; strappo dei vicoli p90 ≤ 8 %.
+- Costi: generazione +~3 s (+10 %), Carta +0,6 MB, `quotaFinale` nei villaggi +12 %; un villaggio 16 chiamate come
+  prima, ~14 000 triangoli (14 700 prima). `VERSIONE_GENERATORE` `+villaggi-pianta-1`.
+- Resta (rete delle strade, prossimo lavoro): in un villaggio su 200 due strade arrivano al centro con 7,5 m di differenza.
+
+## Spiaggia dei laghi (30/11/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente dopo la #309 (seme 570549, 116,06 · 8,55 km, inverno): la riva scende verso il lago «a gradini
+regolari, come una scalinata di celle», poi un dirupo scuro e netto fra terreno e acqua. Misura in Node (raggio 500 m):
+sulla soglia dell'indicatore «lago» il terreno saltava di 22,9 m in un metro, con il fondo naturale 22,4 m sotto il pelo
+dentro e la riva 0,1–0,5 m sopra fuori. Il bordo dell'acqua non è la maschera a quadrati da 31 m (12 attraversamenti
+su 100 sui lati dei quadrati): è quel dirupo disegnato sui triangoli da 7,8 m. C'era già prima della #309.
+- `conRiva` (scena.js): dentro il lago, vicino alla soglia, il fondo sale a `spiaggia.bordo` (0,2 m) sotto il pelo e
+  scende di `spiaggia.fondo` (30 m) entro `spiaggia.fascia` (0,1) di indicatore; dove il fondo naturale è più alto resta
+  quello. La riva fuori scende da 0,5 a 0,3 m sopra il pelo. Modalità reale esclusa (laghetti fini col rilievo vero).
+- Misura (570549, 825177, 259699; attraversamenti della riva fra celle di lago e di terra): salti oltre 1 m 90 → 0,
+  massimo 54,4 → 0,5 m; al punto segnalato 22,9 → 0,5 m, acqua fuori dal lago 6139 → 2309 punti su 976 mila. Pontili dei
+  laghi (36): punta con meno di 1,1 m d'acqua 8 → 9, lunghezza media 17,5 → 18,4 m. `VERSIONE_GENERATORE`
+  `+spiaggia-laghi-1`.
 
 ## Strade dirette fra le rocche (30/11/2026) — fatto, misurato, da provare
 
