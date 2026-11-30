@@ -4405,6 +4405,16 @@ quasi sempre più lontane: la rete restava un albero.
 - Fondovalle: le strade lo preferiscono già (10–13 % dei km contro il 3–5 % del territorio); dopo questa PR si rimisura
   prima di aggiungere altro. `VERSIONE_GENERATORE` `+rocche-dirette-1`.
 
+## Strade che tagliano il piede di una rampa (30/11/2026) — fatto, misurato, da provare
+
+Dopo la #316 (segnalazione dell'utente: strade e rampa sovrapposte): su 570549 una carrareccia di passaggio tagliava di
+sbieco il piede della rampa della rocca 15 (42139, 51692). Il tracciato fine teneva i nodi della griglia da 20 m a 6 m dalla
+rampa (`rampaMargine`), ma un passo da 28–45 m fra due nodi ci passava sopra.
+- `tracciaTratto` (strade.js): vicino a una rampa (entro 40 m) anche il passo si controlla, con campioni ogni ~5 m a
+  `rampaMargine / 2` dai pezzi della rampa; non il primo e l'ultimo passo (l'arrivo della rampa è un estremo del tratto).
+- Misura (10 semi, 151 rampe): rampe attraversate da una strada a più di 30° 2 → 0; tratti e ricerche fallite invariati
+  (783/5, 829/1, 734/10 su tre semi). `VERSIONE_GENERATORE` `+rampe-passo-1`.
+
 ## Fuori dal prototipo (non farlo ora)
 
 Multiplayer, server/VPS, NPC con IA, mobile/touch, modelli esterni, combattimento in 3D, ombre di
