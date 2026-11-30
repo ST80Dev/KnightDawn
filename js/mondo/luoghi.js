@@ -32,10 +32,10 @@ import { derivaSeme } from './rumore.js';
 // Rampe delle porte dei borghi (richiesta dell'utente: entrate larghe e dolci, per carri e cavalli). Dritta, in borgo3d.js,
 // quando il terreno davanti scende poco; altrimenti la rampa d'ingresso del generatore (`muro`, il nome è rimasto):
 // pianerottolo, `dritto` m in asse, poi al più una curva (curvature `curve`, 1/m: raggio ≥ 20 m; archi `archi` m, giro
-// totale ≤ `giroMax` rad), alla `pendenza` o, se non arriva a terra, alla `ripida`.
+// totale ≤ `giroMax` rad), alla `pendenza` o, se non arriva a terra, alla `ripida` (ultima prova: `estrema`, quella di prima).
 export const RAMPA_PORTA = {
   pendenza: 0.1, minima: 3, massima: 30, larghezza: 7, sopra: 0.5, sporgenza: 1,
-  muro: { soglia: 0.1, pendenza: 0.1, ripida: 0.14, larghezza: 7, massima: 160, minima: 8, pianerottolo: 4, dritto: 10,
+  muro: { soglia: 0.1, pendenza: 0.1, ripida: 0.14, estrema: 0.18, larghezza: 7, massima: 160, minima: 8, pianerottolo: 4, dritto: 10,
     curve: [0, 1 / 60, -1 / 60, 1 / 40, -1 / 40, 1 / 28, -1 / 28, 1 / 20, -1 / 20], archi: [10, 20, 30, 45, 60, 80],
     giroMax: 2.1, pesoGiro: 8, pesoFuori: 12, pezzo: 3, margine: 1.5 },
 };
@@ -899,7 +899,7 @@ function pianiInDirezione(carta, sito, classe, dir, seed, L) {
         }
       };
       let migliore = null;
-      for (const pend of [RM.pendenza, RM.ripida]) {
+      for (const pend of [RM.pendenza, RM.ripida, RM.estrema]) {
         for (const k of RM.curve) for (const arco of k === 0 ? [0] : RM.archi) {
           if (Math.abs(k) * arco > RM.giroMax) continue;
           const r = prova(k, arco, pend);
