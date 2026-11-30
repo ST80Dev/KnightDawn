@@ -910,6 +910,7 @@ con copertura, fiumi mostrati, clima, luoghi, nomi e fazioni generati dalle stes
     dell'utente), ~95; i castelli rimasti fuori sono rovine o torri nel punto vero, ~78; poi il generatore riempie
     fino ai conteggi della densità. Le verifiche non chiedono ai luoghi veri bordo, fiume vicino e acqua del villaggio.
   - **Nomi** sulla vista della Carta (da zoom ×2), sotto il puntatore e nel messaggio di partenza.
+- **Cartelli e nomi** (richiesta dell'utente, 29/11/2026; vale anche per il mondo inventato): vedi «Cartelli di legno» sotto.
 - **Passo (d), menu e salvataggi (29/11/2026):** nel menu d'avvio, «Nuova partita» ha la riga «Mondo» (mondo generato /
   Nord Marche e Romagna). Ogni mondo ha le sue partite: `Save.mondo` nel salvataggio e slot a parte (7 Libera, 8 Storia
   sul mondo reale; 0 e 6 restano del mondo generato), con «Continua», «Scarica» e il file JSON che porta il suo mondo.
@@ -4292,3 +4293,34 @@ blocco) è da spostare nel Worker se su Pages si sente.
 Multiplayer, server/VPS, NPC con IA, mobile/touch, modelli esterni, combattimento in 3D, ombre di
 alta qualità. Il mondo più grande di 2×2 km non è più escluso: è pianificato dopo M5
 («Carta e Scene»).
+
+## Cartelli di legno (richiesta dell'utente, 29/11/2026)
+
+> «Mancano cartelli su legno in stile medievale che indichino le direzioni, rocca o villaggio a cui va quella strada, con
+> una misura coerente con il gioco.» Decisioni con l'utente: pochi e al posto giusto, rozzi, maestà ai crocevia, scritte
+> in Cinzel, miglia in numeri romani, nomi generati per il mondo inventato.
+
+- **Dove** (`cartelliCarta` in `js/3d/cartelli3d.js`, una volta per Carta): un **palo** a ogni crocevia (capo di tre o più
+  rami della rete, non una meta) dove passa almeno una carrareccia, nel varco più largo fra le strade a 6,5 m dal centro;
+  un braccio per strada (non i sentieri), al più quattro, con la **meta** di quella strada: lungo la rete, senza ripassare
+  dal crocevia, il luogo con il nome migliore per distanza / importanza (città 3, rocca 2,2, monastero 1,8, villaggio 1),
+  entro 26 km; oltre una rocca o una città non si cerca. Una **tavola** con il nome sulle due strade più importanti che
+  arrivano a città (160 m), rocche (110), monasteri (90) e villaggi grandi (150), a 5 m dalla mezzeria. Una **maestà**
+  di pietra (pilastro, nicchia, tettuccio, croce) nel 45 % dei crocevia con due maestre o carrarecce. Seme 570549: mondo
+  inventato 200 pali, 194 tavole, 86 maestà; reale 219, 260, 92.
+- **Misura:** miglia romane (1 miglio = 1480 m) lungo la strada, in numeri romani: «MEZZO MIGLIO», «I MIGLIO», «III MIGLIA».
+- **Aspetto:** palo sbozzato a sei lati, storto di qualche grado, pietre alla base; bracci a freccia (sagoma piatta) con le
+  scritte su entrambe le facce; legno grigio-bruno con venature disegnate nella tela; lettere scure incise (Cinzel, ~12 cm:
+  ~20 px a 6 m, ~12 px a 10 m su 1080p). Nessuna scritta da lontano: per orientarsi restano Carta e minimappa.
+- **Visto da vicino** (richiesta dell'utente, al posto di «E: leggi»): entro 4,5 m dal palo, in alto al centro, il
+  cartello disegnato da vicino (`disegnaPannello`, tela 760 px: stesso legno e stesse scritte), con le frecce girate a
+  sinistra o a destra secondo la vista della camera e accanto «dritto», «a destra», «a sinistra», «alle spalle»; per una
+  tavola, l'asse con il nome. Si ridisegna solo quando cambiano il cartello o la direzione (passi di 10°); sparisce
+  allontanandosi, con la Carta del cronista aperta e nel percorso di prova.
+- **Nomi:** quelli corti sul legno (`nomeCartello`: il toponimo; nei nomi veri lunghi il comune), interi con E
+  (`nomeCompleto`). Mondo inventato: `js/mondo/nomi.js` (registro anglo-fantasy per area di clima, nel Worker dopo i
+  siti; `VERSIONE_GENERATORE` +nomi-1).
+- **Prestazioni:** per blocco due mesh (legno e pietra con il colore per vertice; scritte con un'unica tela 1024 × 128·n),
+  **2 chiamate** e 40–300 triangoli; la tela si libera con il blocco.
+- **Da fare:** i pali non sono ostacoli (ci si passa attraverso); niente cartelli sui sentieri (al più un ometto di pietre);
+  il pannello mostra il nome corto (quello del legno): il nome completo resta sulla Carta.

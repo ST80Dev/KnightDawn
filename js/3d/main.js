@@ -37,6 +37,7 @@ import { vicinoAlBordo, trasla } from './blocchi.js';
 import { generaCartaAsincrona, verificaSemi } from '../mondo/generatore.js';
 import { generaScenaAPezzi, centroBlocco, quotaFinale } from '../mondo/scena.js';
 import { attesaTessere } from '../mondo/reale.js';
+import { creaCartelli, disegnaPannello } from './cartelli3d.js';
 import { distanzaStrada, percorsiStrade } from '../mondo/strade.js';
 import { posizionaVegetazione, posizionaVegetazioneAPezzi, coperturaMondo, coperturaTavullia, contaLegna, legnaEntro } from '../mondo/vegetazione.js';
 import { creaVegetazione, creaVegetazioneAPezzi } from './vegetazione3d.js';
@@ -219,6 +220,32 @@ let rocche = [];                          // M7, passo 3: rocche del mondo gener
 let ponti = [], gruppoPonti = null;       // strade, passo 4: ponti del blocco (suolo e ostacoli, js/3d/acqua.js)
 let acqua = null;                         // superficie del mare a quota 0, se la Scena ne ha
 let orizzonte = null;                     // terreno lontano attorno alla Scena (solo mondo generato)
+let cartelli = null;                      // cartelli di legno ai crocevia e all'arrivo nei luoghi (cartelli3d.js)
+let cartelloVicino = null;                // il cartello vicino (cartelli3d.js, voci), mostrato da vicino nel pannello in alto
+
+// Cartello visto da vicino (richiesta dell'utente): avvicinandosi, in alto compare il cartello come lo si vedrebbe di
+// persona, con le frecce girate secondo la vista. Si ridisegna solo se cambiano il cartello o la direzione (10°).
+const PANNELLO_CARTELLO = { distanza: 4.5 };
+let _pannelloCartello = null, _pannelloChiave = '';
+const _avantiCamera = new THREE.Vector3();
+function aggiornaPannelloCartello() {
+  if (!_pannelloCartello) {
+    const el = document.createElement('div');
+    el.id = 'cartello-vicino';
+    el.style.cssText = 'position:fixed;top:96px;left:50%;transform:translateX(-50%);pointer-events:none;z-index:6;'
+      + 'filter:drop-shadow(0 6px 10px rgba(0,0,0,0.55));transition:opacity .25s;opacity:0';
+    el.appendChild(document.createElement('canvas'));
+    document.body.appendChild(el);
+    _pannelloCartello = el;
+  }
+  const v = cronista || percorso ? null : cartelloVicino;
+  if (!v) { _pannelloCartello.style.opacity = '0'; _pannelloChiave = ''; return; }
+  camera.getWorldDirection(_avantiCamera);
+  const l = Math.hypot(_avantiCamera.x, _avantiCamera.z) || 1, fx = _avantiCamera.x / l, fz = _avantiCamera.z / l;
+  const chiave = `${v.x},${v.z},${Math.round(Math.atan2(fz, fx) * 18 / Math.PI)}`;
+  if (chiave !== _pannelloChiave) { disegnaPannello(_pannelloCartello.firstChild, v, fx, fz); _pannelloChiave = chiave; }
+  _pannelloCartello.style.opacity = '1';
+}
 let acqueScena = null;                    // fiumi e laghi in quota della Scena (mesh)
 let livelliAcqua = null;                  // { fiume, lago, cols, cell, half }: pelo dell'acqua per vertice
 let carta = null;                         // Carta del mondo generato (null a Tavullia)
@@ -691,7 +718,11 @@ let _invitoPorta = null;
 function cercaPortaVicina() {
   portaVicina = null;
   personaVicina = null;
-  if (!knight || cronista || percorso || sella.passaggio) { if (_invitoPorta) _invitoPorta.hidden = true; return; }
+  if (!knight || cronista || percorso || sella.passaggio) {
+    if (_invitoPorta) _invitoPorta.hidden = true;
+    cartelloVicino = null; aggiornaPannelloCartello();
+    return;
+  }
   const st = knight.stato, dx0 = Math.sin(st.direzione), dz0 = Math.cos(st.direzione);
   personaVicina = abitanti?.personaVicina(st.x, st.z, st.direzione) ?? null;
   // Viandanti sulle strade (carri3d.js): portano già il nome e la riga
@@ -713,6 +744,8 @@ function cercaPortaVicina() {
   }
   if (!_invitoPorta) _invitoPorta = avvisoHud('', 'messaggio');
   const monta = !Knight.inSella && cavallo && cavalloVicino();
+  cartelloVicino = cartelli?.vicino(st.x, st.z, PANNELLO_CARTELLO.distanza) ?? null;
+  aggiornaPannelloCartello();
   _invitoPorta.hidden = !portaVicina && !personaVicina && !monta;
   if (personaVicina) _invitoPorta.textContent = `${PORTA.nomeTasto}: parla — ${personaVicina.nome}`;
   else if (portaVicina) _invitoPorta.textContent = `${PORTA.nomeTasto}: entra — ${portaVicina.nome}`;
@@ -1813,6 +1846,7 @@ function libera(oggetto) {
     // qui non libera niente (restano referenziati) e costringe a ricompilare lo shader al cambio di blocco.
     if (!o.geometry?.userData.condivisa) o.geometry?.dispose();
     for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) {
+      if (m.userData.mappaPropria) m.map?.dispose();      // texture fatta per quel solo oggetto (scritte dei cartelli)
       if (!m.userData.condivisa) m.dispose();
     }
   });
@@ -1899,7 +1933,7 @@ function* costruisciVillaggi(cx, cz, ter) {
 /** Toglie dalla scena gli oggetti della Scena attuale; se `subito` li libera ora, altrimenti a pezzi (M7, passo 9). */
 function togliScenaAttuale(subito = true) {
   for (const o of [terrain?.mesh, acqua, castle?.object, orizzonte?.oggetto, acqueScena, vegetazione?.oggetto,
-    ...rocche.map((r) => r.object), ...villaggi.map((r) => r.object), gruppoPonti, campagna?.object, abitanti?.object]) {
+    ...rocche.map((r) => r.object), ...villaggi.map((r) => r.object), gruppoPonti, campagna?.object, abitanti?.object, cartelli?.oggetto]) {
     if (!o) continue;
     scene.remove(o);
     if (subito) libera(o); else daLiberare.push(o);
@@ -1907,6 +1941,7 @@ function togliScenaAttuale(subito = true) {
   rocche = [];
   villaggi = [];
   campagna = null;
+  cartelli = null; cartelloVicino = null;
   abitanti = null;
   ponti = []; gruppoPonti = null;
   vegetazione = null;
@@ -1977,6 +2012,9 @@ function* preparaMondo(desc) {
     camp = creaCaseCampagna(suoloC, posVeg.case, cx, cz, carta.seme, climaDi(cx, cz));
     yield 'case';
   }
+  // Cartelli di legno ai crocevia e all'arrivo nei luoghi (cartelli3d.js): due mesh per blocco.
+  const cart = creaCartelli(carta, cx, cz, ter.size / 2, (x, z) => ter.getHeight(x, z));
+  yield 'cartelli';
   // Colore del blocco in una texture (docs/PRESTAZIONI.md, passo 3): dopo la vegetazione, che aggiunge al terreno
   // l'attributo aSuolo (lettiera sotto il bosco, fango vicino all'acqua) letto dalla cottura.
   const msCot = cuociSuolo(renderer, ter);
@@ -1995,9 +2033,9 @@ function* preparaMondo(desc) {
   yield 'ombre';
   // Shader e texture pronti prima dello scambio (note di M1): niente compilazioni né caricamenti nel suo fotogramma.
   yield* preparaScheda([ter.mesh, acque, pp.gruppo, ...roc.map((r) => r.object), ...vil.map((r) => r.object), veg.oggetto, camp?.object,
-    oriz.oggetto, oriz.acqua]);
+    cart.oggetto, oriz.oggetto, oriz.acqua]);
   return { desc: { ...desc, cx, cz }, scostamento: { x: desc.cx - cx, z: desc.cz - cz }, meta, dati, ter, acque, strade, pp, roc, vil,
-    veg, camp, msCot, msCotOriz, oriz, legna };
+    veg, camp, cart, msCot, msCotOriz, oriz, legna };
 }
 
 /**
@@ -2053,6 +2091,8 @@ function applicaMondo(p, scambio = false) {
   }
   vegetazione = p.veg;
   legnaBlocco = p.legna;
+  cartelli = p.cart;
+  if (cartelli) scene.add(cartelli.oggetto);
   campagna = p.camp;
   if (campagna) {
     scene.add(campagna.object);
@@ -2438,7 +2478,7 @@ async function init() {
     get terrain() { return terrain; }, get knight() { return knight; }, get castle() { return castle; },
     get carta() { return carta; }, get scena() { return scenaAttuale; }, get orizzonte() { return orizzonte; },
     get rocche() { return rocche; }, get villaggi() { return villaggi; }, get campagna() { return campagna; }, get abitanti() { return abitanti; },
-    get carri() { return carri; },
+    get carri() { return carri; }, get cartelli() { return cartelli; },
     /** Battute per strada (prove dalla console): la risposta di una persona data da carri.personaVicina. */
     parlaPerStrada: (p) => parlaPerStrada(p),
     get vegetazione() { return vegetazione; }, get cavallo() { return cavallo; }, get ponti() { return ponti; },
@@ -3315,6 +3355,7 @@ function aggiornaPannello(now) {
           + ` ${r.misure.case} case, ${r.misure.edifici} edifici, ${r.misure.chiamate} chiamate, ${fmt(r.misure.triangoli)} triangoli`;
       }
       if (campagna) testo += `\ncase di campagna: ${campagna.misure.case}, ${campagna.misure.chiamate} oggetti, ${fmt(campagna.misure.triangoli)} triangoli`;
+      if (cartelli) testo += `\ncartelli: ${cartelli.misure.pali} pali, ${cartelli.misure.tavole} tavole, ${cartelli.misure.maesta} maestà, ${cartelli.misure.chiamate} chiamate, ${fmt(cartelli.misure.triangoli)} triangoli`;
     }
     if (castle) {
       testo += castle.dentro(k.x, k.z) ? '\ncastello: nel cortile'
