@@ -111,14 +111,6 @@ export function specchio(i, n) {
 function quotaFine(R, x, z) {
   let h = R.tessere ? quotaTessere(R.tessere, x, z) : NaN;
   if (h !== h) h = quotaGriglia(R, x, z);
-  if (R.sbarramenti) {                           // laghi inventati: sbarramenti come frane (js/mondo/reale.js)
-    for (let k = 0; k < R.sbarramenti.length; k++) {
-      const s = R.sbarramenti[k], dx = x - s.x, dz = z - s.z, lungo = dx * s.ux + dz * s.uz, trav = -dx * s.uz + dz * s.ux;
-      if (trav < -s.sinistra || trav > s.destra) continue;
-      const q = s.cresta - s.spessore * Math.abs(lungo);
-      if (q > h) h = q;
-    }
-  }
   return R.laghi ? fondoLaghi(R.laghi, x, z, h) : h;
 }
 
@@ -395,7 +387,7 @@ const FIUMI_SCENA = {
   versante: 0.12, curva: 2,                              // pendenza dei versanti: versante + curva·(fuori/R)²
   valle: { base: 120, perSemilarghezza: 8 },             // R (m oltre le sponde): ~240 m a 15 m di semilarghezza
   raggio: 1000,                                          // R massimo (m), per l'indice spaziale
-  riva: { soglia: 0.25, sopra: 0.5 },                    // laghi: indicatore oltre cui è lago; riva sopra il livello (m)
+  riva: { soglia: 0.25, sopra: 0.5, asciutta: 0.1 },     // laghi: indicatore oltre cui è lago; riva sopra il livello (m)
   scendi: 0.02,                                          // m: discesa minima del letto tra due punti (~0,2 km)
   cellaIndice: 1000,                                     // m: celle dell'indice spaziale dei tratti
   // Tratti tra punti fissi (js/mondo/fiumi.js): sorgente, foce e confluenze. Alla confluenza il punto fisso
@@ -861,6 +853,19 @@ const _esito = { quota: 0, livello: NaN };
  * `esito.livello` il pelo dell'acqua del fiume se il punto è nell'alveo (altrimenti NaN).
  */
 export function scavaFiumi(carta, x, z, h0, esito = _esito) {
+  const h = scavaFiumiAlveo(carta, x, z, h0, esito);
+  // Alla foce in un lago i versanti della valle scavano la riva sotto il pelo del lago, fuori dall'alveo: conche
+  // asciutte sotto il livello a ridosso dell'acqua (segnalato dall'utente: «la foce [...] ha scavato tantissimo la costa
+  // che finisce per degradare fin sotto il reale livello del lago»). Nella fascia di riva, fuori dall'acqua del fiume,
+  // il terreno resta sopra il pelo del lago.
+  if (!Number.isNaN(esito.livello)) return h;
+  pesoLago(carta, x, z, _lago);
+  if (_lago.peso <= 0 || _lago.peso >= FIUMI_SCENA.riva.soglia) return h;
+  const minimo = _lago.livello + FIUMI_SCENA.riva.asciutta;
+  return h < minimo ? minimo : h;
+}
+
+function scavaFiumiAlveo(carta, x, z, h0, esito) {
   const F = FIUMI_SCENA, R = F.raggio;
   const pronto = fiumiScena(carta), { indice } = pronto;
   // Rive dei laghi in quota: la Carta levigata mescola la soglia del lago con il fondo e la riva scende sotto
@@ -1451,7 +1456,12 @@ function conRiva(carta, x, z, h, dentro = true) {
   if (_lago.peso <= 0) return h;
   if (_lago.peso >= R.soglia) return dentro ? _lago.livello : h;
   const riva = _lago.livello + R.sopra;
-  return h < riva ? h + (riva - h) * smoothstep(0, R.soglia, _lago.peso) : h;
+  // Nella fascia il terreno non resta mai sotto il pelo del lago (`asciutta` m sopra): con il solo raccordo, verso il
+  // bordo esterno della fascia (indicatore vicino a 0) le conche del rilievo restavano sotto il livello e senz'acqua,
+  // un gradino a ridosso della riva (segnalato dall'utente: «sembra che intorno alle isole ci sia terreno diverso
+  // altimetricamente dal livello del lago»; misurato: 187 punti della griglia fino a 16 m sotto il pelo, seme 570549).
+  const base = h < _lago.livello + R.asciutta ? _lago.livello + R.asciutta : h;
+  return base < riva ? base + (riva - base) * smoothstep(0, R.soglia, _lago.peso) : base;
 }
 
 /** Livello dei laghi in quota (m) nel punto del mondo, o NaN: indicatore «lago» interpolato tra le celle. */
