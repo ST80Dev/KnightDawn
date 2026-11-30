@@ -1069,7 +1069,7 @@ Incarichi.registra({
   inizio: 'eremita',
   tappe: {
     eremita: {
-      dove: { sito: ['eremo', 'ospizio'], max: 20000 }, ore: 'giorno', proposito: 'Chiedere all\'eremita del capitano.',
+      dove: { sito: ['eremo', 'ospizio'], max: 15000 }, ore: 'giorno', proposito: 'Chiedere all\'eremita del capitano.',
       titolo: 'L\'eremita', testo: 'Il vecchio eremita ti ascolta senza alzare gli occhi dal suo orto. «Il capitano. Sì. Non mi disse dove, mi disse da chi: da chi tiene le chiavi di un posto che nessuno apre.»',
       opzioni: [
         { text: 'Lasciargli un\'offerta per la sua cella (3 oro)', prereq: ctx => ctx.knight.oro >= 3, prereqLabel: '(servono 3 oro)',

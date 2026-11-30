@@ -223,7 +223,7 @@ incarico e luogo (`annunciati`: `strada:<id>@<luogo>`); nei villaggi solo gli in
 | id | rischio (misurato) | offerta | tappe | tempo | paga |
 |---|---|---|---|---|---|
 | `errante.carroRubato` | 3 (3) | mercato ovunque oltre 3 km, 35 % | carro entro 500 m → inseguimento → ladri → mercato | 30 ore | onesta; tenersi un sacco: Onore −1 |
-| `errante.capitano` | 3 (2) | taverna di un borgo oltre 2 km, 35 % | eremo o ospizio (max 20 km), di giorno → grotta, rovina o casa abbandonata (max 14 km) → taverna | 4 giorni | onesta, onore; tenere tutto: Onore −1 |
+| `errante.capitano` | 3 (2) | taverna di un borgo oltre 2 km, 35 % | eremo o ospizio (max 15 km), di giorno → grotta, rovina o casa abbandonata (max 14 km) → taverna | 4 giorni | onesta, onore; tenere tutto: Onore −1 |
 | `errante.confine` | 3 (3) | palazzo di un borgo oltre 3 km, 35 %, casata | fuori (2,5 km) di notte → palazzo | 3 giorni | stima +2, rancore −1 |
 | `errante.chiusa` | 2 (1) | cappella di un villaggio, 35 %, una volta per villaggio | mulino (max 6 km) di notte, anche due notti | 3 giorni | magra; fatto `mulino.valle` |
 
