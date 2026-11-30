@@ -3222,7 +3222,7 @@ function gruppoDi(o) {
   if (terrain && top === terrain.mesh) return 'ter. blocco';
   if (orizzonte && top === orizzonte.oggetto) return 'ter. orizzonte';
   if (vegetazione && top === vegetazione.oggetto) return 'veg. resto';
-  if ((castle && top === castle.object) || rocche.some((r) => r.object === top) || villaggi.some((r) => r.object === top) || (campagna && top === campagna.object)) return 'edifici';
+  if ((castle && top === castle.object) || rocche.some((r) => r.object === top) || villaggi.some((r) => r.object === top) || (campagna && top === campagna.object)) return nome.endsWith('-piede') ? 'edif. piede' : 'edif. resto';
   if ((knight && top === knight.object) || (cavallo && top === cavallo.object) || (abitanti && top === abitanti.object)
     || (carri && top === carri.object)) return 'personaggi';
   return null;

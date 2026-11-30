@@ -352,6 +352,14 @@ nell'ordine del fotogramma vero (`ORDINE_GRUPPI` in `prestazioni.js`), con il bl
 personaggi. Prima lo si misurava per primo, senza niente davanti: il suo costo era gonfiato rispetto al gioco. Per
 confrontare le misure vale il **GPU totale** del giro normale.
 
+### Edifici oltre il budget: misura divisa (30/11/2026)
+
+Misura dell'utente nel borgo con il mare: edifici 1,9 ms (picco 2,9) su 1,5. Il piede degli edifici (fascia di terra e
+sassi attorno alle case, #299; `borgo-edifici-piede` 19 mila triangoli, alphaTest, due facce) era il sospettato, ma
+senza una misura non si sa quanto pesa. Il F4 ora divide il gruppo in **«edif. piede»** (mesh `…-piede`) ed **«edif.
+resto»**; la famiglia «edifici» ne somma i due e si confronta con il budget di 1,5. Con la misura dell'utente si
+decide se alleggerire il piede da lontano (a pezzi per zona, spento oltre ~150 m) o lavorare sul resto.
+
 ### Minimappa (28/11/2026)
 
 Misura dell'utente (seme 825636, Libera, allargata, zoom tutto indietro, mondo svelato): 20 FPS girando lo sguardo, con
