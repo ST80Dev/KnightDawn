@@ -30,7 +30,7 @@ Link per guardare un punto: `?seme=570549&visita&centro=x,z` (niente misure); `?
 - `js/` — logica di gioco ereditata, script classici senza grafica (`config` `calendar` `knight`
   `combat` `events` `news` `save` `incarichi` + `data/`). I moduli 3D li leggono come globali.
 - `assets/terrain/` — heightmap reali (`.bin` + `.json`); `assets/fonts/` — font dell'interfaccia (SIL OFL, `README.md`); `assets/audio/` — musica (licenze nel `README.md`)
-- `tools/dem/` — script Python per generare le heightmap (istruzioni nel suo `README.md`); `tools/verifica_incarichi.js` — verifica in Node di incarichi ed eventi
+- `tools/dem/` — script Python per generare le heightmap (istruzioni nel suo `README.md`); `tools/verifica_incarichi.js` — verifica in Node di incarichi ed eventi; `tools/verifica_fazioni.js` — casate, unioni, alleanze su 30 semi
 - `lib/three/` — Three.js r187 vendorizzato (`three.module.js` + `three.core.js` + `LICENSE`, addon usati
   in `addons/`, importati come `three/addons/...`): NON modificare
 

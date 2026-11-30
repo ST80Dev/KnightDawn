@@ -754,6 +754,9 @@ body.con-avvisi #fps { top: 132px; }   /* il pannello F3 sotto gli avvisi */
 .diario-aperto .voce-tab { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 5px 4px;
   border-bottom: 1px dotted rgba(110, 70, 20, .45); }
 .diario-aperto .voce-tab i, .diario-aperto .proposito i { display: block; font-size: 15px; color: #5a3c1c; }
+/* Blasoni delle casate (G3, js/mondo/fazioni.js blasoneSVG): a sinistra della riga, più grande accanto al titolo. */
+.diario-aperto .voce-tab .blasone { float: left; margin: 1px 10px 0 0; }
+.diario-aperto .tt .blasone { vertical-align: middle; margin-right: 10px; }
 .diario-aperto .destra { font: 600 14px var(--kd-titolo); color: #4a2f14; letter-spacing: .04em; white-space: nowrap; }
 .diario-aperto .voce-tab button { font: 600 14px var(--kd-titolo); letter-spacing: .06em; padding: 4px 10px; cursor: pointer; color: #fff3cf;
   background: radial-gradient(circle at 35% 30%, #a3743a, #6e4a1c); border: 1px solid #4a2f10; }
