@@ -2866,7 +2866,7 @@ const viaggio = creaViaggio({
   onParti: (v) => viaggiaFinoA(v).catch((err) => { console.error('[viaggio]', err); messaggio(`Errore: ${err.message}`); }),
 });
 const FRASI_VIAGGIO = [
-  ['Ti metti in cammino.', 'La strada scorre sotto i piedi, un miglio dopo l'altro.'],
+  ['Ti metti in cammino.', 'La strada scorre sotto i piedi, un miglio dopo l\'altro.'],
   ['Parti di buon passo.', 'Campi, boschi e guadi si succedono lungo il cammino.'],
   ['Riprendi la via.', 'Il paesaggio cambia piano piano attorno a te.'],
 ];
