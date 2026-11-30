@@ -170,6 +170,8 @@ export function creaMinimappa(contenitore, opzioni) {
   let corrente = null;                         // ultimo finito: { img, x0, z0, w, passo, fiumi, strade, ... }
   let lavoro = null;                           // in corso (stessi campi + gen)
   const mpp = () => MINIMAPPA.zoom[livello];
+  // Segni più grandi da vicino (come sulla Carta): ×1 a 8 m/px e oltre, ×1,35 a 4, ×1,7 a 2, fino a ×2,2.
+  const crescita = () => Math.min(2.2, Math.max(1, 1 + 0.35 * Math.log2(8 / mpp())));
   /** Livello di dettaglio dal lato della vista: 'vicino' | 'medio' | 'lontano' (MINIMAPPA.dettaglio). */
   function dettaglio() {
     const L = lato * mpp(), D = MINIMAPPA.dettaglio;
@@ -394,19 +396,19 @@ export function creaMinimappa(contenitore, opzioni) {
     const P = (x, z) => [x * s + tx, z * s + ty];
     const fuori = (x, y, m) => x < -m || y < -m || x > F + m || y > F + m;
     if (c.siti && det !== 'lontano') {
-      const m = (grande ? 3.2 : 2.6) * dpr;
+      const m = (grande ? 3.2 : 2.6) * crescita() * dpr;
       g.lineWidth = 1.3 * dpr;
       for (const st of c.siti) {
         const [x, y] = P(st.x, st.z);
         if (st.tipo === 'capanna' && det !== 'vicino') continue;        // capanne: solo da vicino (segno discreto)
-        if (!fuori(x, y, 10) && noto(st.x, st.z)) segnoSito(g, st, x, y, m);
+        if (!fuori(x, y, m + 4) && noto(st.x, st.z)) segnoSito(g, st, x, y, m);
       }
     }
     if (c.luoghi) {
       g.font = `${Math.round(11 * dpr)}px Georgia, serif`;
       g.textAlign = 'left'; g.textBaseline = 'middle';
       for (const l of c.luoghi) {
-        const [x, y] = P(l.x, l.z), m = CLASSI_ROCCA[l.classe][1] * dpr * (grande ? 1 : 0.8);
+        const [x, y] = P(l.x, l.z), m = CLASSI_ROCCA[l.classe][1] * dpr * (grande ? 1 : 0.8) * Math.min(1.6, crescita());
         if (fuori(x, y, 40 + (l.raggioPiani ?? 0) * s) || !noto(l.x, l.z)) continue;
         // Da vicino la pianta vera di rocca e borgo sotto il segno, come sulla Carta.
         if ((l.raggioPiani ?? 0) * s > 1.5 * m) piantaLuogo(g, l, P, 1.5 * dpr);
