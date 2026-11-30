@@ -10,8 +10,8 @@
 // La cella (c, r) della Carta copre [c·cella, (c+1)·cella] × [r·cella, (r+1)·cella].
 // Il blocco usa coordinate locali centrate sul suo centro (vedi docs/ESPLORAZIONE_3D.md, Coordinate).
 
-import { gradienteD, derivaSeme, smoothstep, ridged, completa } from './rumore.js';
-import { ACQUA, profiloMassicci } from './carta.js';
+import { gradienteD, derivaSeme, smoothstep, ridged, completa, fbm, hash2 } from './rumore.js';
+import { ACQUA, BIOMA, profiloMassicci } from './carta.js';
 import { tracciaPercorso, lettoMonotono, PERCORSO } from './fiumi.js';
 import { spianaStrade, raffinaStrade, raffinaStradeAPezzi, stradeBlocco, attraversamentiBlocco } from './strade.js';   // import circolare: usate solo dentro le funzioni
 import { spianaVillaggi } from './villaggi.js';   // import circolare: usata solo dentro le funzioni
@@ -356,7 +356,153 @@ export function quotaMondo(carta, x, z, seedDettaglio = derivaSeme(carta.seme, 1
     p = _pesiMonte;
     for (let o = 0; o < V.spegni.length; o++) p[o] = (pesi ? pesi[o] : 1) * (1 - m * V.spegni[o]);
   }
-  return h + liscio * ampiezza * fbmEroso(x, z, seedDettaglio, p) + gruppo;
+  const hf = h + liscio * ampiezza * fbmEroso(x, z, seedDettaglio, p) + gruppo;
+  return h > 0 ? rilievoLanda(carta, x, z, hf) : hf;
+}
+
+// ─── Landa (richiesta dell'utente, novembre 2026; prova in Node con l'utente) ─────────────────────────────────────
+// Brughiera d'altura come nella foto del Quiraing: non altopiani, ma un misto di poggi erbosi, affioramenti di roccia
+// piccoli e grandi con una parete verticale da un lato e la cima raggiungibile dal lato opposto (coda dolce), selle fra
+// due affioramenti, conche (i laghetti verranno in un secondo passo). Solo in zone fredde e umide fra 250 e 1100 m,
+// senza bosco, palude, neve e ghiaccio, e solo a chiazze (`macchia`, ~12 km): non tutte le caratteristiche ogni 100 m.
+// Pochi gruppi alti (80–150 m) su una griglia larga fanno da punti di riferimento. Vicino a rocche e borghi si spegne.
+// Solo operazioni dal risultato esatto (niente seni né potenze non intere) e hash su interi: uguale in ogni browser.
+export const LANDA = {
+  quota: [250, 1100], temperatura: [-4, 9], umidita: 0.5, maschera: [0.2, 0.8],
+  macchia: { lunghezza: 12000, soglia: [0.12, 0.3] },
+  poggi: { altezza: 28, lunghezze: [380, 220], mossi: 6000 },
+  affioramenti: { cella: 800, prob: 0.85, raggio: [250, 600], altezza: [40, 120], gruppi: 5000, alti: 8000 },
+  riferimenti: { griglia: 6000, prob: 0.45, numero: [2, 4], raggio: [350, 650], altezza: [80, 150], entro: 1600 },
+  verso: [0.8, 0.6],   // direzione media delle pareti (coseno, seno): tutte guardano più o meno dallo stesso lato
+  luoghi: [150, 600],  // m oltre i piani di rocca e borgo: da qui la landa torna piena
+};
+const _landa = new WeakMap();
+const u32 = (i, j, s) => hash2(i, j, s) / 4294967296;
+
+/** Maschera della landa per cella della Carta (media 3×3 delle celle adatte). */
+function mascheraLanda(carta) {
+  let m = _landa.get(carta);
+  if (m) return m;
+  const { cols, rows, quota, mare, acque, bioma, temperatura, umidita } = carta, L = LANDA, n = cols * rows;
+  const adatta = new Float32Array(n);
+  m = new Float32Array(n);
+  if (temperatura && umidita) for (let i = 0; i < n; i++) {
+    const q = quota[i], b = bioma[i];
+    if (mare[i] || (acque && acque[i] !== ACQUA.TERRA) || q < L.quota[0] || q > L.quota[1]) continue;
+    if (b === BIOMA.FORESTA || b === BIOMA.PALUDE || b === BIOMA.NEVE || b === BIOMA.GHIACCIO) continue;
+    if (temperatura[i] > L.temperatura[0] && temperatura[i] < L.temperatura[1] && umidita[i] > L.umidita) adatta[i] = 1;
+  }
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    let s = 0, k = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const xx = x + dx, yy = y + dy;
+      if (xx < 0 || yy < 0 || xx >= cols || yy >= rows) continue;
+      s += adatta[yy * cols + xx]; k++;
+    }
+    m[y * cols + x] = s / k;
+  }
+  _landa.set(carta, m);
+  return m;
+}
+
+/** Landa senza tener conto dei luoghi (maschera e chiazze). */
+function pesoLandaSenzaLuoghi(carta, x, z) {
+  if (carta.rilievoFine) return 0;                 // modalità reale: il rilievo è quello vero
+  const M = mascheraLanda(carta), { cols, rows, cella } = carta, L = LANDA;
+  let fx = x / cella - 0.5, fz = z / cella - 0.5;
+  fx = fx < 0 ? 0 : fx > cols - 1.001 ? cols - 1.001 : fx;
+  fz = fz < 0 ? 0 : fz > rows - 1.001 ? rows - 1.001 : fz;
+  const c = Math.floor(fx), r = Math.floor(fz), u = fx - c, v = fz - r, i = r * cols + c;
+  const m = (M[i] * (1 - u) + M[i + 1] * u) * (1 - v) + (M[i + cols] * (1 - u) + M[i + cols + 1] * u) * v;
+  let w = smoothstep(L.maschera[0], L.maschera[1], m);
+  if (w <= 0) return 0;
+  const se = (carta.seme ^ 0x3ac4e1) >>> 0;
+  w *= smoothstep(L.macchia.soglia[0], L.macchia.soglia[1], fbm(x, z, se, L.macchia.lunghezza, 2));
+  if (w <= 0) return 0;
+  return w;
+}
+
+/** Quanto è landa il punto (0–1): maschera della Carta interpolata, a chiazze, spenta vicino ai luoghi. */
+export function pesoLanda(carta, x, z) {
+  let w = pesoLandaSenzaLuoghi(carta, x, z);
+  if (w <= 0) return 0;
+  const L = LANDA;
+  for (const l of carta.luoghi ?? []) {
+    const ex = x - l.x, ez = z - l.z, R = (l.raggioPiani ?? 200) + L.luoghi[1];
+    if (ex * ex + ez * ez > R * R) continue;
+    w *= smoothstep(L.luoghi[0], L.luoghi[1], Math.sqrt(ex * ex + ez * ez) - (l.raggioPiani ?? 200));
+    if (w <= 0) return 0;
+  }
+  return w;
+}
+
+/** Profilo di un affioramento lungo il suo asse (u) e di traverso (v), coordinate in raggi: coda dolce, parete. */
+function profiloAffioramento(u, v, coda, cima, piede) {
+  if (u < coda || u > piede + 0.12 || v > 1 || v < -1) return 0;
+  let p;
+  if (u <= cima) { const s = smoothstep(coda, cima, u); p = s * Math.sqrt(s); }   // coda: sale dolce fino alla cima
+  else p = 1 - smoothstep(cima, piede, u);                                        // parete: pochi metri, verticale
+  const larg = 0.45 + 0.35 * (cima - Math.min(u, cima)) / (cima - coda);           // più stretto verso la parete
+  const q = v / larg;
+  return q * q >= 1 ? 0 : p * (1 - q * q);
+}
+
+/** Rilievo della landa sommato al terreno h (m) nel punto: poggi, affioramenti, gruppi alti. */
+function rilievoLanda(carta, x, z, h) {
+  const w = pesoLanda(carta, x, z);
+  if (w <= 0) return h;
+  const L = LANDA, se = (carta.seme ^ 0x5b0221) >>> 0;
+  // Poggi: cuscini erbosi, forti solo in alcune zone (altrove brughiera quasi piana).
+  const P = L.poggi, mosso = smoothstep(-0.3, 0.1, fbm(x, z, se ^ 0x66, P.mossi, 2));
+  let dh = P.altezza * mosso * (0.6 * fbm(x, z, se, P.lunghezze[0], 2) + 0.4 * (1 - Math.abs(fbm(x, z, se ^ 0x11, P.lunghezze[1], 2)) * 2));
+  // Affioramenti su una griglia sparsa, a gruppi (km vuoti fra un gruppo e l'altro); pareti grandi solo in alcune zone.
+  const A = L.affioramenti, C = A.cella, ci = Math.floor(x / C), cj = Math.floor(z / C);
+  let roccia = 0;
+  for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+    const i = ci + di, j = cj + dj;
+    const cx = (i + 0.1 + 0.8 * u32(i, j, se + 1)) * C, cz = (j + 0.1 + 0.8 * u32(i, j, se + 2)) * C;
+    if (u32(i, j, se) > A.prob * smoothstep(-0.15, 0.15, fbm(cx, cz, se ^ 0x77, A.gruppi, 2))) continue;
+    const alti = 0.4 + 0.6 * smoothstep(-0.2, 0.3, fbm(cx, cz, se ^ 0x88, A.alti, 2));
+    const R = A.raggio[0] + (A.raggio[1] - A.raggio[0]) * u32(i, j, se + 3), t = u32(i, j, se + 4);
+    const H = (A.altezza[0] + (A.altezza[1] - A.altezza[0]) * t * Math.sqrt(t)) * alti;
+    const [ux, uz] = verso(u32(i, j, se + 5));
+    // Contorno irregolare: coordinate deformate da un rumore di ~R/2.
+    const ex = x + 0.35 * R * fbm(x, z, se ^ 0x44, R * 0.6, 2) - cx, ez = z + 0.35 * R * fbm(x, z, se ^ 0x55, R * 0.6, 2) - cz;
+    const p = profiloAffioramento((ex * ux + ez * uz) / R, (-ex * uz + ez * ux) / R, -1.2, 0.55, 0.62);
+    if (p > 0) roccia = Math.max(roccia, H * p * (1 + 0.25 * (ridged(x, z, se ^ 0x33, 90, 2) - 0.5)));
+  }
+  // Punti di riferimento: pochi gruppi alti su una griglia larga, 2–4 affioramenti con selle fra loro.
+  const G = L.riferimenti, gi = Math.floor(x / G.griglia), gj = Math.floor(z / G.griglia);
+  for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+    const i = gi + di, j = gj + dj;
+    if (u32(i, j, se + 11) > G.prob) continue;
+    const gx = (i + 0.25 + 0.5 * u32(i, j, se + 12)) * G.griglia, gz = (j + 0.25 + 0.5 * u32(i, j, se + 13)) * G.griglia;
+    if ((x - gx) * (x - gx) + (z - gz) * (z - gz) > G.entro * G.entro) continue;
+    const n = G.numero[0] + Math.floor(u32(i, j, se + 14) * (G.numero[1] - G.numero[0] + 1));
+    const base = u32(i, j, se + 15);
+    for (let k = 0; k < n; k++) {
+      // posizione attorno al centro del gruppo: direzione da due hash normalizzati (niente seni)
+      let ax = u32(i, j, se + 20 + k) - 0.5, az = u32(i, j, se + 70 + k) - 0.5;
+      const la = Math.sqrt(ax * ax + az * az) || 1; ax /= la; az /= la;
+      const d = 250 + 550 * u32(i, j, se + 30 + k);
+      const cx = gx + ax * d, cz = gz + az * d;
+      const R = G.raggio[0] + (G.raggio[1] - G.raggio[0]) * u32(i, j, se + 40 + k);
+      const H = G.altezza[0] + (G.altezza[1] - G.altezza[0]) * u32(i, j, se + 50 + k);
+      const [ux, uz] = verso(0.5 + (base - 0.5) * 0.5 + (u32(i, j, se + 60 + k) - 0.5) * 0.25);
+      const ex = x + 0.3 * R * fbm(x, z, se ^ 0x44, R * 0.6, 2) - cx, ez = z + 0.3 * R * fbm(x, z, se ^ 0x55, R * 0.6, 2) - cz;
+      const p = profiloAffioramento((ex * ux + ez * uz) / R, (-ex * uz + ez * ux) / R, -1.3, 0.55, 0.63);
+      if (p > 0) roccia = Math.max(roccia, H * p * (1 + 0.2 * (ridged(x, z, se ^ 0x33, 120, 2) - 0.5)));
+    }
+  }
+  return h + w * (dh + roccia);
+}
+
+/** Direzione di una parete: attorno a LANDA.verso, ruotata di ±0,6 rad al più (t in 0–1), senza seni. */
+function verso(t) {
+  const [c0, s0] = LANDA.verso, a = (t - 0.5) * 1.2;              // angolo piccolo: coseno e seno col polinomio
+  const a2 = a * a, ca = 1 - a2 / 2 + a2 * a2 / 24, sa = a - a * a2 / 6 + a * a2 * a2 / 120;
+  const ux = c0 * ca - s0 * sa, uz = s0 * ca + c0 * sa, l = Math.sqrt(ux * ux + uz * uz);
+  return [ux / l, uz / l];
 }
 
 const _pesiMonte = new Float64Array(6);
@@ -1089,6 +1235,17 @@ export function terrenoBase(carta, avanzamento = null) {
   // deve dipendere da quel caso: il lavoro lo pagherebbero comunque le strade e la griglia un attimo dopo.
   raffinaZona(carta, carta.cols * carta.cella / 2, carta.rows * carta.cella / 2, Math.max(carta.cols, carta.rows) * carta.cella);
   const t0 = performance.now(), { passo: P, nx, nz, g } = R, n = nx * nz;
+  // La landa si spegne vicino a rocche e borghi, che quando fiumiFini ha fatto la griglia non c'erano ancora: lì la
+  // quota si rifà (pochi punti attorno a ogni luogo).
+  for (const l of carta.luoghi ?? []) {
+    const Rl = (l.raggioPiani ?? 200) + LANDA.luoghi[1];
+    for (let r = Math.max(0, Math.floor((l.z - Rl) / P)); r <= Math.min(nz - 1, Math.ceil((l.z + Rl) / P)); r++) {
+      for (let c = Math.max(0, Math.floor((l.x - Rl) / P)); c <= Math.min(nx - 1, Math.ceil((l.x + Rl) / P)); c++) {
+        const x = c * P, z = r * P;
+        if ((x - l.x) * (x - l.x) + (z - l.z) * (z - l.z) <= Rl * Rl && pesoLandaSenzaLuoghi(carta, x, z) > 0) g[r * nx + c] = quotaMondo(carta, x, z);
+      }
+    }
+  }
   const h = new Float32Array(n), acqua = new Float32Array(n), flag = new Uint8Array(n);
   const esito = { quota: 0, livello: NaN };
   for (let r = 0; r < nz; r++) {
