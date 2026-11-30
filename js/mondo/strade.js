@@ -55,6 +55,11 @@ export const STRADE = {
     riuso: 0.55,                // passo già su strada: costo × questo
     abitati: { distanza: 12, massimo: 20 },   // km tra i nodi; abitati provvisori al più
     anelli: { rapporto: 1.6, entro: 25000 }, // collegamento in più se il giro sulla rete supera 1,6× il diretto
+    // Rocche e città (richiesta dell'utente: «connessioni libere per far risparmiare tempo di viaggio»): fra due rocche
+    // entro `entro` m in linea d'aria, collegamento diretto se il giro sulla rete costa più di `rapporto`× il diretto.
+    // Gli anelli sopra si fermano a 25 000 m equivalenti (~13 km in piano): fra rocche, quasi sempre più lontane, la rete
+    // restava un albero (misurato su 10 semi: rete 1,5–1,7× la strada diretta possibile, 65 % delle coppie oltre 1,3×).
+    rocche: { rapporto: 1.3, entro: 35000 },
     quotaMulattiera: 1500, quotaSentiero: 2100,   // m: tratti che salgono oltre diventano mulattiera / sentiero
     cime: { numero: 4, raggio: 6, quota: 1100, distanza: 10 },   // sentieri alle cime panoramiche
   },
@@ -365,9 +370,17 @@ export function aggiungiStrade(carta) {
     if (d > C.anelli.entro) break;
     if (G[a][b] > C.anelli.rapporto * d) { scelti.push([a, b]); G = sulGrafo(); }
   }
+  // Carrarecce, non maestre: le maestre restano l'ossatura (con le scorciatoie come maestre i km di maestra
+  // triplicavano, 312 → 833 sul seme 570549, e con loro i ripiani larghi 15 m).
+  const cella = carta.cella, aggiunte = new Set();
+  for (const [d, a, b] of coppie) {
+    if (nodi[a].tipo !== 'rocca' || nodi[b].tipo !== 'rocca') continue;
+    if (Math.hypot(nodi[a].x - nodi[b].x, nodi[a].y - nodi[b].y) * cella > C.rocche.entro) continue;
+    if (G[a][b] > C.rocche.rapporto * d) { scelti.push([a, b]); aggiunte.add(a * N + b); G = sulGrafo(); }
+  }
   // Classe: tra rocche e valichi strade maestre, il resto carrarecce; poi la quota decide mulattiere e sentieri.
   const importante = (k) => nodi[k].tipo === 'rocca' || nodi[k].tipo === 'valico';
-  const ordine = scelti.map(([a, b]) => ({ a, b, classe: importante(a) && importante(b) ? 'maestra' : 'carrareccia', d: diretti[a][b] }))
+  const ordine = scelti.map(([a, b]) => ({ a, b, classe: importante(a) && importante(b) && !aggiunte.has(a * N + b) ? 'maestra' : 'carrareccia', d: diretti[a][b] }))
     .sort((u, v) => (u.classe === v.classe ? u.d - v.d : u.classe === 'maestra' ? -1 : 1));
   const stato = { strada: new Uint8Array(n), ponti: new Set() };
   const archi = [], ponti = [];
