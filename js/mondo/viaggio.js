@@ -11,6 +11,7 @@
 import { BIOMA } from './carta.js';
 import { NOMI_SITI, raggioSito } from './siti.js';
 import { nomeCompleto } from './nomi.js';
+import { percorsiStrade } from './strade.js';
 
 export const VIAGGIO_CARTA = {
   // Moltiplicatore del tempo (e della Forza) fuori strada, per bioma della cella in cui si entra [proposta approvata
@@ -211,6 +212,22 @@ export function cercaPercorso(carta, da, a, opzioni = {}) {
 }
 
 /**
+ * Percorso con tappe: da `punti[0]` attraverso le tappe fino all'ultimo, un tratto dopo l'altro (cercaPercorso), con i
+ * costi sommati. null se un tratto non ha via per terra; `rotto` dice quale (indice del punto d'arrivo del tratto).
+ */
+export function cercaPercorsoTappe(carta, punti, opzioni = {}) {
+  const tot = { punti: [], metri: 0, metriStrada: 0, salita: 0, equivalenti: 0, passi: 0, forza: 0, vigore: 0, tratti: [] };
+  for (let s = 1; s < punti.length; s++) {
+    const p = cercaPercorso(carta, punti[s - 1], punti[s], opzioni);
+    if (!p) return { rotto: s };
+    tot.punti.push(...(s > 1 ? p.punti.slice(1) : p.punti));
+    for (const k of ['metri', 'metriStrada', 'salita', 'equivalenti', 'passi', 'forza', 'vigore']) tot[k] += p[k];
+    tot.tratti.push(p);
+  }
+  return tot;
+}
+
+/**
  * Le mete possibili: rocche, città e monasteri (carta.luoghi) e i siti (carta.siti) tranne quelli minori.
  * `conosciuto(x, z)` (m) filtra quelli che il cavaliere conosce (nebbia della conoscenza); senza, tutti.
  * @returns {{ x: number, z: number, tipo: string, nome: string, luogo?: object, sito?: object }[]}
@@ -233,15 +250,33 @@ export function meteDellaCarta(carta, conosciuto = null) {
 }
 
 /**
- * Punto d'arrivo presso un sito (non rocche, città e monasteri: per quelli la porta, nella Scena): fuori
- * dall'ingombro, sul lato da cui si arriva (`verso`: punto da cui si viene, m), rivolto verso il sito.
- * @returns {{ x: number, z: number, direzione: number }} m del mondo; direzione come knight.stato.direzione
+ * Punto d'arrivo presso un sito (non rocche, città e monasteri: per quelli la porta, nella Scena), rivolto verso il sito.
+ * Sulla strada d'accesso [deciso con l'utente, 30/11/2026]: fra le strade e i sentieri attorno, il punto a
+ * raggio d'ingombro + 25…70 m dal centro che sta più dalla parte da cui si arriva (`verso`, m), e a parità il più vicino
+ * a raggio + 40 m. Senza strade attorno: fuori dall'ingombro + 40 m, dal lato da cui si arriva.
+ * @returns {{ x: number, z: number, direzione: number, suStrada: boolean }} m del mondo; direzione come knight.stato.direzione
  */
-export function arrivoPressoSito(sito, verso) {
+export function arrivoPressoSito(carta, sito, verso) {
   let dx = verso.x - sito.x, dz = verso.z - sito.z;
   const d = Math.hypot(dx, dz) || 1;
   dx /= d; dz /= d;
-  const r = raggioSito(sito) + VIAGGIO_CARTA.fuoriDalSito;
-  // In avanti è (sin, cos) di direzione: guardare il sito vuol dire guardare verso (−dx, −dz).
-  return { x: sito.x + dx * r, z: sito.z + dz * r, direzione: Math.atan2(-dx, -dz) };
+  const R = raggioSito(sito), r = R + VIAGGIO_CARTA.fuoriDalSito;
+  const guarda = (x, z) => Math.atan2(sito.x - x, sito.z - z);   // in avanti è (sin, cos) di direzione
+  let best = null, bv = -Infinity;
+  const r0 = R + 25, r1 = R + 70, m = r1 + 10;
+  for (const tr of carta.strade ? percorsiStrade(carta, sito.x - m, sito.z - m, sito.x + m, sito.z + m) : []) {
+    for (let i = 1; i < tr.x.length; i++) {
+      const ax = tr.x[i - 1], az = tr.z[i - 1], L = Math.hypot(tr.x[i] - ax, tr.z[i] - az), n = Math.max(1, Math.ceil(L / 4));
+      for (let t = 0; t <= n; t++) {
+        const x = ax + (tr.x[i] - ax) * t / n, z = az + (tr.z[i] - az) * t / n;
+        const e = Math.hypot(x - sito.x, z - sito.z);
+        if (e < r0 || e > r1) continue;
+        const v = ((x - sito.x) * dx + (z - sito.z) * dz) / e - Math.abs(e - r) / 200;
+        if (v > bv) { bv = v; best = { x, z }; }
+      }
+    }
+  }
+  if (best) return { ...best, direzione: guarda(best.x, best.z), suStrada: true };
+  const x = sito.x + dx * r, z = sito.z + dz * r;
+  return { x, z, direzione: guarda(x, z), suStrada: false };
 }

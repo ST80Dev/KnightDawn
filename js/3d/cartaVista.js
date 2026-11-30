@@ -135,6 +135,20 @@ export function disegnaPercorso(ctx, punti, P, dpr) {
   ctx.beginPath(); ctx.arc(ax, ay, 4 * dpr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   ctx.restore();
 }
+/** Le tappe scelte (tutte tranne l'ultima, che è la meta): piccoli cerchi numerati. */
+export function disegnaTappe(ctx, tappe, P, dpr) {
+  if (!tappe || tappe.length < 2) return;
+  ctx.save();
+  ctx.font = `bold ${Math.round(10 * dpr)}px Georgia, serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  tappe.slice(0, -1).forEach((t, i) => {
+    const [x, y] = P(t.x, t.z);
+    ctx.fillStyle = '#fff1c8'; ctx.strokeStyle = COLORE_PERCORSO; ctx.lineWidth = 2 * dpr;
+    ctx.beginPath(); ctx.arc(x, y, 7 * dpr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = COLORE_PERCORSO; ctx.fillText(String(i + 1), x, y + 0.5 * dpr);
+  });
+  ctx.restore();
+}
 /** La meta agganciata: anello luminoso attorno al segno e il nome, più grande. */
 export function disegnaAggancio(ctx, px, py, nome, dpr) {
   ctx.save();
@@ -1185,6 +1199,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
     if (diPartita()) {
       const C = carta.cella, Pm = (x, z) => P(x / C, z / C);
       disegnaPercorso(ctx, opzioni.percorso?.(), Pm, dpr);
+      disegnaTappe(ctx, opzioni.tappe?.(), Pm, dpr);
       if (aggancio) { const [ax, ay] = Pm(aggancio.x, aggancio.z); disegnaAggancio(ctx, ax, ay, aggancio.nome, dpr); }
     }
     const p = diPartita() ? opzioni.posizione?.() : null;
@@ -1308,7 +1323,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
     gioco = opzioni.conoscenza?.() ?? null;
     el.classList.toggle('gioco', !!gioco);
     el.querySelector('.barra .titolo').textContent = gioco ? 'Carta del mondo' : 'Carta · sviluppo';
-    el.querySelector('.barra .tasto').textContent = gioco ? 'clic su un luogo: viaggio · rotella: zoom · trascina: sposta · M o Esc: torna alla scena'
+    el.querySelector('.barra .tasto').textContent = gioco ? 'clic: viaggio (Shift: tappa) · rotella: zoom · trascina: sposta · M o Esc: torna alla scena'
       : 'rotella: zoom · trascina: sposta · clic sulla terra: vai lì · M: torna alla scena';
     if (gioco && livello !== 'naturale') { livello = selLivello.value = 'naturale'; legenda(); }
     if (gioco) { elDati.hidden = true; mostraPanorami = false; mostraCandidati = false; }
@@ -1445,7 +1460,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
       }
     }
     const [xf, yf] = inKm(e);
-    // Viaggio (G2): il luogo conosciuto pi\u00f9 vicino entro AGGANCIO_PX si aggancia (nome grande, segno illuminato).
+    // Viaggio (G2): il luogo conosciuto più vicino entro AGGANCIO_PX si aggancia (nome grande, segno illuminato).
     const prima = aggancio;
     aggancio = null;
     if (!trascina?.mosso && diPartita() && opzioni.onMeta) {
@@ -1454,7 +1469,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
         (e.clientX - r.left) * dpr, (e.clientY - r.top) * dpr, AGGANCIO_PX * dpr);
     }
     if (aggancio !== prima) { canvas.style.cursor = aggancio ? 'pointer' : ''; ridisegnaPresto(); }
-    if (aggancio) { elCursore.textContent = `${aggancio.nome} \u00b7 clic: viaggia fin l\u00ec`; return; }
+    if (aggancio) { elCursore.textContent = `${aggancio.nome} · clic: viaggia fin lì · Shift+clic: tappa`; return; }
     const x = Math.floor(xf), y = Math.floor(yf);
     if (x < 0 || y < 0 || x >= carta.cols || y >= carta.rows) { elCursore.textContent = gioco ? 'terre ignote' : '\u00a0'; return; }
     const i = y * carta.cols + x;
@@ -1530,9 +1545,18 @@ export function createCartaVista(contenitore, opzioni = {}) {
     canvas.style.cursor = aggancio ? 'pointer' : '';
     if (mosso || e.type !== 'pointerup') return;
     // Clic su una meta agganciata: il viaggio (riquadro con il costo, poi «Parti»), in Storia e in Libera.
-    if (aggancio && opzioni.onMeta) { opzioni.onMeta(carta, aggancio); return; }
-    if (gioco) { elCursore.textContent = 'Scegli un luogo conosciuto: avvicina il puntatore a un segno.'; return; }
-    if (!opzioni.onScegli) return;
+    if (aggancio && opzioni.onMeta) { opzioni.onMeta(carta, aggancio, e.shiftKey); return; }
+    // Clic su un punto qualsiasi del mondo della partita: meta libera (Shift: tappa), solo dove non c'è nebbia.
+    if (diPartita() && opzioni.onPunto) {
+      const [x, y] = inKm(e);
+      if (x < 0 || y < 0 || x >= carta.cols || y >= carta.rows || !noto(x, y)) {
+        elCursore.textContent = 'Terre ignote: sulla Carta si viaggia solo dove le conosci. Di là si va di persona.';
+        return;
+      }
+      if (acquaNelPunto(carta, x, y)) { elCursore.textContent = 'È acqua: scegli un punto di terra.'; return; }
+      if (opzioni.onPunto(carta, x * carta.cella, y * carta.cella, e.shiftKey)) return;
+    }
+    if (gioco || !opzioni.onScegli) return;
     // Clic senza trascinamento: entra nella Scena centrata nel punto esatto (km, non il centro della cella).
     const [x, y] = inKm(e);
     if (x < 0 || y < 0 || x >= carta.cols || y >= carta.rows) return;

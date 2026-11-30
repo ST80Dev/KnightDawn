@@ -2722,8 +2722,14 @@ const cartaVista = createCartaVista(document.body, {
     : null),
   // Viaggio (G2): le mete conosciute si agganciano col puntatore; il clic apre il riquadro con il costo.
   mete: () => meteNote(),
-  onMeta: (c, meta) => { if (nelMondo() && c === carta) viaggio.proponi(meta); },
+  onMeta: (c, meta, tappa) => { if (nelMondo() && c === carta) viaggio.proponi(meta, tappa); },
+  onPunto: (c, x, z, tappa) => {
+    if (!nelMondo() || c !== carta) return false;
+    viaggio.proponi(puntoScelto(x, z), tappa);
+    return true;
+  },
   percorso: () => viaggio.percorso,
+  tappe: () => viaggio.tappe,
   onScegli: (c, x, y) => {
     if (!soloInLibera('Il clic sulla Carta che porta lì')) return;
     entraDallaCarta(c, x, y).catch((err) => { console.error('[scena]', err); messaggio(`Errore: ${err.message}`); });
@@ -2829,8 +2835,10 @@ const minimappa = creaMinimappa(document.body, {
   conoscenza: () => (typeof Conoscenza !== 'undefined' && Conoscenza.attiva ? Conoscenza : null),
   prove: () => !inStoria(),
   mete: () => meteNote(),
-  onMeta: (meta) => viaggio.proponi(meta),
+  onMeta: (meta, tappa) => viaggio.proponi(meta, tappa),
+  onPunto: (x, z, tappa) => { if (!nelMondo()) return false; viaggio.proponi(puntoScelto(x, z), tappa); return true; },
   percorso: () => viaggio.percorso,
+  tappe: () => viaggio.tappe,
   onVai: (x, z) => {
     if (!soloInLibera('Il clic sulla minimappa che porta lì')) return;
     vaiA(x, z).catch((err) => { console.error('[minimappa]', err); messaggio(`Errore: ${err.message}`); });
@@ -2865,6 +2873,8 @@ const viaggio = creaViaggio({
   onCambio: () => cartaVista.aggiorna(),
   onParti: (v) => viaggiaFinoA(v).catch((err) => { console.error('[viaggio]', err); messaggio(`Errore: ${err.message}`); }),
 });
+/** Un punto libero scelto sulla Carta o sulla minimappa, come meta o tappa (nome per il riquadro). */
+const puntoScelto = (x, z) => ({ x, z, punto: true, nome: 'un punto della Carta' });
 const FRASI_VIAGGIO = [
   ['Ti metti in cammino.', 'La strada scorre sotto i piedi, un miglio dopo l\'altro.'],
   ['Parti di buon passo.', 'Campi, boschi e guadi si succedono lungo il cammino.'],
@@ -2884,13 +2894,22 @@ async function viaggiaFinoA(v) {
   posizionaCavaliere(p.x, p.z, v.arrivo.direzione);
   scriviIndirizzo();
   salvaOra();
-  if (v.gratis) { messaggio(`Sei presso ${v.meta.nome} (Libera: viaggio immediato).`, 3500); return; }
-  const frasi = FRASI_VIAGGIO[(Math.random() * FRASI_VIAGGIO.length) | 0].concat(`Arrivi presso ${v.meta.nome}.`);
-  raccontaAzione({ titolo: `Fino a ${v.meta.nome}`, frasi, prima, dopo: istantanea() }).then((f) => { if (f) cartaCronista.chiudi(); });
+  const dove = v.meta.punto ? null : v.meta.nome;
+  if (v.gratis) { messaggio(`${dove ? `Sei presso ${dove}` : 'Sei arrivato'} (Libera: viaggio immediato).`, 3500); return; }
+  const frasi = FRASI_VIAGGIO[(Math.random() * FRASI_VIAGGIO.length) | 0].concat(dove ? `Arrivi presso ${dove}.` : 'Arrivi dove volevi.');
+  raccontaAzione({ titolo: dove ? `Fino a ${dove}` : 'In viaggio', frasi, prima, dopo: istantanea() }).then((f) => { if (f) cartaCronista.chiudi(); });
 }
-/** Il punto percorribile più vicino a (x, z) della Scena (fuori dall'acqua, non troppo ripido), entro ~60 m. */
+/**
+ * Il punto più vicino a (x, z) della Scena dove si può stare: fuori dall'acqua, pendenza da camminare (≤ 30°, sotto il
+ * limite di 40° del cavaliere), lontano da muri, case e recinti (ostacoli); entro ~60 m.
+ */
 function puntoLibero(x, z) {
-  const ok = (a, b) => Math.max(Math.abs(a), Math.abs(b)) < suolo.half - 5 && suolo.percorribile(a, b) && suolo.getSlope(a, b) <= 35;
+  const libero = (a, b) => {
+    const y = suolo.getHeight(a, b);
+    return !ostacoli.some((o) => o !== cavallo && (() => { const q = o.spingiFuori(a, b, 0.8, y, 0.8); return q && Math.hypot(q.x - a, q.z - b) > 1e-3; })());
+  };
+  const ok = (a, b) => Math.max(Math.abs(a), Math.abs(b)) < suolo.half - 5 && suolo.percorribile(a, b) && suolo.getSlope(a, b) <= 30
+    && libero(a, b);
   if (ok(x, z)) return { x, z };
   for (let r = 4; r <= 60; r += 4) {
     for (let i = 0; i < 16; i++) {

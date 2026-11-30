@@ -4625,8 +4625,14 @@ file nuovi approvati: `js/mondo/viaggio.js` (percorso e costi, senza DOM, verifi
    30 min, barcaiolo 15 min (solo Prima–Vespri), nave 3 h; traghetto 1 oro, barcaiolo 2, nave 1 oro ogni 10 km (min 3),
    cavallo +1; tratta `isolata` al più 1 oro e senza soldi si paga in lavoro (+1 Passo); «imbarcati» al molo della Scena.
 5. **Vista dalle alture**: linea di vista sulla quota fine, raggio 3 km + 1 km ogni 50 m sopra i dintorni (max 15 km),
-   di notte nulla, con nebbia o pioggia un terzo; rivela «intravisto» e annuncia i luoghi visti. Misura dei ms prima
-   dell'unione.
+   di notte nulla, con nebbia o pioggia un terzo. **Rivisto con l'utente (30/11/2026): «mistero quasi reale di
+   esplorazione».** Dall'altura la nebbia si dirada solo in parte: un livello nuovo della Conoscenza, «scorto», che mostra
+   il paesaggio a grandi linee (colori e forme sfumati) ma **niente strade, niente rilievo preciso e niente segni dei
+   luoghi**: dove stanno villaggi e altri luoghi si sa solo arrivandoci vicino (intravisto, come oggi camminando). Lo
+   «scorto» non vale per scegliere mete o punti. Misura dei ms prima dell'unione.
+
+**Dove si viaggia dalla Carta** [deciso con l'utente, 30/11/2026]: solo dove non c'è nebbia (intravisto o percorso),
+verso luoghi conosciuti o punti qualsiasi. Nelle terre ignote non si viaggia dalla Carta: ci si va di persona.
 
 **Regole (uguali alla Scena):** a piedi `VIAGGIO.METRI_PER_PASSO` (~37 min/km), a cavallo `METRI_PER_PASSO_CAVALLO`;
 la salita conta `METRI_PER_METRO_SALITA` m in più per metro; fuori strada il tempo e la Forza si moltiplicano per bioma
@@ -4643,7 +4649,14 @@ del cavallo al passo.
 - Carta (`cartaVista.js`) e minimappa grande (`minimappa.js`): la meta conosciuta più vicina entro 20 px si aggancia
   (anello luminoso, nome grande, cursore a mano); al clic il riquadro (`js/3d/viaggio.js`) dice km, km per strada,
   salita, durata, ora d'arrivo, Forza e vigore; «Parti» o «Annulla»; il percorso resta disegnato finché il riquadro è
-  aperto. In Libera si arriva subito e gratis (il clic sul terreno resta quello di prova); in Storia, fino al passo 2,
+  aperto. **Punti liberi e tappe** [richiesta dell'utente]: il clic su un punto di terra senza nebbia è una meta; Shift+clic
+  aggiunge una tappa (cerchi numerati), il percorso le attraversa in ordine e i costi si sommano (`cercaPercorsoTappe`);
+  «Togli l'ultima tappa»; Annulla o Esc le tolgono tutte. Sull'ignoto: «Terre ignote: di là si va di persona».
+  **Arrivo** [deciso con l'utente]: villaggi e frazioni sulla strada d'accesso (fra le strade attorno, il punto a raggio
+  d'ingombro + 25…70 m più dalla parte da cui si arriva: 100 % dei villaggi su 570549); rovine, grotte, ovili e gli altri
+  senza strada fuori dall'ingombro + 40 m dal lato d'arrivo; nella Scena il punto più vicino fuori dall'acqua, con
+  pendenza ≤ 30° (il cavaliere sale fino a 40°) e lontano da muri, case e recinti, entro 60 m (`puntoLibero`).
+  In Libera si arriva subito e gratis (il riquadro c'è lo stesso); in Storia, fino al passo 2,
   tempo e Forza si pagano d'un colpo, si parte solo con la Forza che basta e la strada percorsa entra nella Conoscenza.
 - Misure (Node, seme 570549 dalla rocca di partenza, tutte le 529 mete): 1 sola irraggiungibile per terra (un
   accampamento su un'isola: passo 4), 1,8 ms per percorso, percorso / linea d'aria mediana 1,27 (p90 1,46); entro 25 km

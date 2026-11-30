@@ -19,7 +19,7 @@ import { ACQUA } from '../mondo/carta.js';
 import {
   disegnaRilievo, coloreNaturale, segnoSito, tinta, LUCE, LAGO, MARE_BASSO, MARE_FONDO, COLORE_FIUME,
   COLORE_STRADA, COLORE_SENTIERO, STILE_STRADE, STRADE_ZOOM, COLORE_CAVALIERE, CLASSI_ROCCA, TIPI_LUOGO,
-  mascheraNebbia, disegnaNebbia, piantaLuogo, disegnaPercorso, disegnaAggancio, metaVicina, AGGANCIO_PX,
+  mascheraNebbia, disegnaNebbia, piantaLuogo, disegnaPercorso, disegnaAggancio, disegnaTappe, metaVicina, AGGANCIO_PX, acquaNelPunto,
 } from './cartaVista.js';
 
 export const MINIMAPPA = {
@@ -61,6 +61,8 @@ const COLORE_CAVALLO = '#6b4a2a';
  *   mete?: () => object[],              // viaggio (G2): le mete conosciute (meteDellaCarta), agganciate col puntatore
  *   onMeta?: (meta: object) => void,   // clic su una meta agganciata (minimappa grande)
  *   percorso?: () => (object[]|null),   // il percorso proposto (punti in m del mondo), da disegnare
+ *   tappe?: () => object[],             // le tappe scelte (l'ultima è la meta)
+ *   onPunto?: (x: number, z: number, tappa: boolean) => boolean,   // clic su un punto libero (true: gestito)
  * }} opzioni
  */
 export function creaMinimappa(contenitore, opzioni) {
@@ -305,8 +307,8 @@ export function creaMinimappa(contenitore, opzioni) {
   }
   function piede() {
     elPiede.textContent = !grande ? ''
-      : (opzioni.prove?.() ?? true) ? 'clic: porta lì il cavaliere (prova) · rotella o +/−: zoom · N: a icona'
-        : 'clic su un luogo: viaggio · rotella o +/−: zoom · N: a icona · M: Carta';
+      : (opzioni.prove?.() ?? true) ? 'clic: viaggio (Shift: tappa) · rotella o +/−: zoom · N: a icona'
+        : 'clic: viaggio (Shift: tappa) · rotella o +/−: zoom · N: a icona · M: Carta';
   }
   window.addEventListener('resize', () => { if (!el.hidden) adatta(); });
 
@@ -480,6 +482,7 @@ export function creaMinimappa(contenitore, opzioni) {
     // Viaggio (G2): il percorso proposto e la meta agganciata.
     percorsoVisto = opzioni.percorso?.() ?? null;
     disegnaPercorso(ctx, percorsoVisto, P, dpr);
+    disegnaTappe(ctx, opzioni.tappe?.(), P, dpr);
     if (aggancio && grande) { const [ax, ay] = P(aggancio.x, aggancio.z); disegnaAggancio(ctx, ax, ay, aggancio.nome, dpr); }
     // Il cavaliere al centro, con la direzione in cui guarda (x verso est, z verso sud: in avanti è (sin, cos)).
     {
@@ -547,8 +550,16 @@ export function creaMinimappa(contenitore, opzioni) {
   canvas.addEventListener('click', (e) => {
     if (!pos) return;
     if (!grande) { imposta('grande'); return; }
-    if (aggancio && opzioni.onMeta) { opzioni.onMeta(aggancio); return; }
+    if (aggancio && opzioni.onMeta) { opzioni.onMeta(aggancio, e.shiftKey); return; }
     const p = nelMondo(e);
+    // Punto libero (G2): meta o tappa, solo dove non c'è nebbia e non è acqua.
+    if (opzioni.onPunto) {
+      const k = opzioni.conoscenza?.(), c = cartaFatta;
+      const fuoriMondo = !c || p.x < 0 || p.z < 0 || p.x > c.cols * c.cella || p.z > c.rows * c.cella;
+      if (fuoriMondo || (k && k.livello(p.x, p.z) < 1)) { elPiede.textContent = 'Terre ignote: di là si va di persona.'; return; }
+      if (acquaNelPunto(c, p.x / c.cella, p.z / c.cella)) { elPiede.textContent = 'È acqua: scegli un punto di terra.'; return; }
+      if (opzioni.onPunto(p.x, p.z, e.shiftKey)) return;
+    }
     opzioni.onVai?.(p.x, p.z);
   });
   const PUNTI = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
@@ -563,7 +574,7 @@ export function creaMinimappa(contenitore, opzioni) {
         e.clientX - r.left, e.clientY - r.top, AGGANCIO_PX);
     }
     if (aggancio !== prima) { canvas.style.cursor = aggancio ? 'pointer' : ''; sporca = true; }
-    if (aggancio) { elPiede.textContent = `${aggancio.nome} · clic: viaggia fin lì`; return; }
+    if (aggancio) { elPiede.textContent = `${aggancio.nome} · clic: viaggia fin lì · Shift+clic: tappa`; return; }
     const p = nelMondo(e), dx = p.x - pos.x, dz = p.z - pos.z, d = Math.hypot(dx, dz);
     const k = opzioni.conoscenza?.();
     const fuoriMondo = p.x < 0 || p.z < 0 || p.x > cartaFatta.cols * cartaFatta.cella || p.z > cartaFatta.rows * cartaFatta.cella;
@@ -573,7 +584,7 @@ export function creaMinimappa(contenitore, opzioni) {
     const verso = PUNTI[Math.round(((Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360) / 45) % 8];
     const q = quotaFinale(cartaFatta, p.x, p.z);
     elPiede.textContent = `${d >= 1000 ? `${(d / 1000).toLocaleString('it-IT', { maximumFractionDigits: 1 })} km` : `${Math.round(d)} m`}`
-      + ` a ${verso} · quota ${Math.round(q)} m${(opzioni.prove?.() ?? true) ? ' · clic: porta lì il cavaliere (prova)' : ''}`;
+      + ` a ${verso} · quota ${Math.round(q)} m${opzioni.onPunto ? ' · clic: viaggio (Shift: tappa)' : ''}`;
   });
   canvas.addEventListener('pointerleave', () => {
     piede();
