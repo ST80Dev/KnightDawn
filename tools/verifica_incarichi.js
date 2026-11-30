@@ -15,6 +15,9 @@
 // 5. Offerte: la finestra a caso rispetta la probabilità; due committenti rivali si accorgono l'uno dell'altro.
 // 6. Salvataggio: un incarico aperto sopravvive a toJSON/fromJSON.
 // 7. (--mondi) Sui mondi veri: ogni incarico si offre in almeno un luogo, con i suoi siti; casate coerenti.
+// 8. Eventi casuali alle porte e al risveglio (js/data/events_loc.js, kind 'porta' e 'sonno'): struttura, porte
+//    esistenti, nemici; in molti stati del cavaliere e a ogni ora: si presentano da qualche parte, c'è sempre una scelta
+//    disponibile, ogni scelta si applica senza errori (scontri risolti in automatico) e resta nei limiti.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -464,6 +467,65 @@ async function mondi(semi) {
   return righe;
 }
 
+// ─── 8. Eventi casuali ───────────────────────────────────────────────────────
+const LIMITI_CASUALI = { oro: 12, onore: 1, salute: -16, forza: -15 };
+function eventiCasuali() {
+  const ruoli = new Set(['ovile', ...Object.values(G('VEGLIA_EDIFICI')).map(x => x.slice('veglia.'.length))]);
+  const evs = Events.registry.filter(e => e.kind === 'porta' || e.kind === 'sonno');
+  const stati = [];
+  for (const oro of [0, 2, 3, 6, 12, 40]) for (const cav of [false, true]) for (const zaino of [[], ['Pane e formaggio', 'Bende di lino'], 'pieno'])
+    stati.push({ oro, cav, zaino });
+  const righe = [];
+  for (const ev of evs) {
+    const id = ev.id;
+    if (!ev.title || !ev.text) err(id, 'titolo o testo mancante');
+    if (!ev.options || ev.options.length < 2) err(id, 'meno di due scelte');
+    if (ev.kind === 'porta') {
+      for (const r of ev.where?.porte || []) if (!ruoli.has(r)) err(id, `porta sconosciuta: ${r}`);
+      if (!ev.where?.porte?.length) err(id, 'nessuna porta');
+      for (const l of ev.where?.luoghi || []) if (!['borgo', 'villaggio', 'monastero'].includes(l)) err(id, `luogo sconosciuto: ${l}`);
+    } else for (const d of ev.where?.dove || []) if (!['taverna', 'fienile'].includes(d)) err(id, `sonno: posto sconosciuto ${d}`);
+    if (!ev.cooldown) avvisi.push(`${id}: senza cooldown`);
+    const nemici = [];
+    const cerca = (effs) => { for (const e of effs || []) if (e && e.type === 'combat') { nemici.push(e.enemy); for (const k of ['onWin', 'onFlee', 'onSurrender', 'onDefeat', 'onDeath', 'onStallo']) cerca(e[k]); } };
+    ev.options.forEach(o => cerca(o.effects));
+    for (const n of nemici) if (!Enemies.get(n)) err(id, `nemico sconosciuto: ${n}`);
+    let presenti = 0, prove = 0;
+    const est = { oro: [0, 0], onore: [0, 0], salute: [0, 0] };
+    for (const st of stati) for (let ora = 0; ora < 8; ora++) {
+      preparaFase('errante', 'cavaliere');
+      oraA(ora);
+      Knight.oro = st.oro;
+      if (st.cav) { Knight.cavallo = G('Items').makeMount('ronzino'); Knight.inSella = true; }
+      Knight.zaino = st.zaino === 'pieno' ? Array(Knight.postiZaino()).fill('Torcia') : [...st.zaino];
+      const ctx = Events._ctx({});
+      if (ev.condition && !ev.condition(ctx)) continue;
+      presenti++;
+      const disp = ev.options.filter(o => !o.prereq || o.prereq(ctx));
+      if (!disp.length) err(id, `nessuna scelta disponibile (oro ${st.oro}, ora ${ora})`);
+      const base = istantanea();
+      for (const o of disp) for (let i = 0; i < 25; i++) {
+        ripristina(base);
+        const o0 = Knight.oro, on0 = Knight.onore, s0 = Knight.salute.cur, f0 = Knight.forza.cur;
+        try { Events.applyEffects(o.effects || [], {}); } catch (e) { err(id, `«${o.text}»: ${e.message}`); break; }
+        prove++;
+        const d = { oro: Knight.oro - o0, onore: Knight.onore - on0, salute: Knight.salute.cur - s0 };
+        for (const k of Object.keys(est)) { est[k][0] = Math.min(est[k][0], d[k]); est[k][1] = Math.max(est[k][1], d[k]); }
+        if (Math.abs(d.oro) > LIMITI_CASUALI.oro) err(id, `«${o.text}»: oro ${d.oro}`);
+        if (Math.abs(d.onore) > LIMITI_CASUALI.onore) err(id, `«${o.text}»: Onore ${d.onore}`);
+        if (Knight.oro < 0) err(id, `«${o.text}»: oro negativo`);
+        if (Knight.zaino.length > Knight.postiZaino()) err(id, `«${o.text}»: zaino oltre i posti`);
+        if (!nemici.length && d.salute < LIMITI_CASUALI.salute) err(id, `«${o.text}»: Salute ${d.salute}`);
+        if (!nemici.length && Knight.forza.cur - f0 < LIMITI_CASUALI.forza) err(id, `«${o.text}»: Forza ${Knight.forza.cur - f0}`);
+      }
+    }
+    if (!presenti) err(id, 'non si presenta in nessuno stato provato');
+    righe.push(`${errori.some(x => x.startsWith(id + ':')) ? '✗' : '✓'} ${id} (${ev.kind}): in ${presenti}/${stati.length * 8} stati, ${prove} prove; ` +
+      `oro ${est.oro.join('…')}, Onore ${est.onore.join('…')}, Salute ${est.salute.join('…')}`);
+  }
+  return { righe, n: evs.length };
+}
+
 // ─── Esecuzione ──────────────────────────────────────────────────────────────
 (async () => {
   const defs = Object.values(Incarichi.catalogo);
@@ -489,9 +551,12 @@ async function mondi(semi) {
     if (DETTAGLI) righe.push(...sc.map(x => `    ${x.tid}: ${x.stato} contro ${x.enemy}, vince ${Math.round(x.vittorie * 100)} %, perde ${Math.round(x.perdite * 100)} %, Salute −${Math.round(x.ferite)}`));
   }
   rivali();
+  const cas = eventiCasuali();
   if (MONDI) righe.push(...await mondi(MONDI.split(',').map(Number)));
   console.log(`Incarichi: ${defs.length} (${defs.filter(d => d.fase === 'veglia').length} nella Veglia, ${defs.filter(d => d.fase === 'errante').length} dopo l'investitura)`);
   console.log(righe.join('\n'));
+  console.log(`\nEventi casuali: ${cas.n}`);
+  console.log(cas.righe.join('\n'));
   if (avvisi.length) console.log('\nAvvisi:\n  ' + avvisi.join('\n  '));
   if (errori.length) { console.log('\nERRORI:\n  ' + errori.join('\n  ')); process.exit(1); }
   console.log('\nNessun errore.');

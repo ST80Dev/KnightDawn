@@ -7,7 +7,7 @@
 // Schema Event (vedi docs/EVENTS.md per dettagli e linee guida autoriali):
 //   {
 //     id,            // stringa unica
-//     kind,          // 'travel' | 'location' | 'poi' | 'dungeon' | 'meteo' | 'stagione'
+//     kind,          // 'travel' | 'location' | 'poi' | 'dungeon' | 'meteo' | 'stagione' | 'porta' | 'sonno' (casuali, events_loc.js)
 //     where,         // filtro contesto: { biomes:[int] } per travel
 //                    //                  | { struttura:'castello', area:'salatrono' } per loc area unica
 //                    //                  | { edificio:'taverna' } per edificio condiviso L1

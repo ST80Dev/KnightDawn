@@ -216,10 +216,37 @@ lasciarne una parte al carrettiere (Onore +1). Se il carro sparisce (fuori dalla
 offribile in un borgo o villaggio a 1–8 km: «a <nome del luogo>, laggiù, <direzione>, <cammino>». Una sola volta per
 incarico e luogo (`annunciati`: `strada:<id>@<luogo>`); nei villaggi solo gli incarichi da villaggio.
 
+### Eventi casuali alle porte e al risveglio (30/11/2026)
+
+Solo Storia, dopo l'investitura. Catalogo in fondo a `js/data/events_loc.js` (kind `porta`: `where.porte` ruoli della
+porta, `where.luoghi` facoltativo; kind `sonno`: `where.dove` taverna o fienile), aggancio in `js/3d/main.js`
+(`eventoCasualeAllaPorta` in `apriCronista`, prima della carta della porta; `tiraSonnoCasuale` in `dormiNelBorgo`,
+l'evento al risveglio dopo il racconto della notte). Probabilità `EVENTI_CASUALI`: porta 20 % per luogo, porta e giorno
+(riaprendo la stessa porta lo stesso giorno non si ritira); sonno 15 % a notte. `cooldown` in Passi (salvato con gli
+eventi). Verifica: sezione 8 di `tools/verifica_incarichi.js` (288 stati del cavaliere × ogni scelta × 25 tiri).
+Limiti: oro ±12, Onore ±1, Salute −16 e Forza −15 fuori dagli scontri.
+
+| id | dove | quando | esiti |
+|---|---|---|---|
+| `porta.borsaiolo` | taverna, mercato | oro ≥ 4 | afferrarlo 60 % salvo; gridare 45 % salvo (15 min); lasciarlo: −⅓ della borsa (2–8) |
+| `porta.dadi` | taverna | sera, oro ≥ 3 | 3 oro al 45 %; 10 oro al 38 %; guardare le mani (Volontà 30): 50 % baro scoperto, Onore +1 |
+| `porta.attaccabrighe` | taverna | sera | avventori (vittoria Onore +1, fuga Volontà −5); da bere 2 oro; uscire Volontà −5 |
+| `porta.carro` | mercato | giorno | aiutare: Forza −8, 40 min, 50 % +2 oro o Onore +1 |
+| `porta.affare` | mercato | oro ≥ 1, posto nello zaino | carne secca a 1 oro, 30 % marcia; guardare prima: compra solo se buona |
+| `porta.mendicante` | cappella | sempre | 1 oro: Volontà +5, 30 % Onore +1; il pane: Volontà +8, Onore +1 |
+| `porta.febbre` | cappella, guaritore | sempre | assisterlo: 2 ore, Volontà +10, Onore +1, 25 % Salute −10; le bende: Onore +1 |
+| `porta.ferro` | stalla | col cavallo | ferrare 3 oro (vigore pieno); lasciare: 40 % vigore dimezzato |
+| `porta.braccio` | sala d'armi, taverna | oro ≥ 3 | ±3 oro, vince con 25 % + 50 % × Forza/Forza max; Forza −5 |
+| `porta.gabella` | palazzo, mercato (borghi) | oro ≥ 2 | 2 oro; discutere: 60 % niente, 40 % −4; tornare indietro Volontà −3 |
+| `sonno.furto` | taverna, fienile | oro ≥ 3 | −⅓ della borsa; cercare il ladro: 30 min, 35 % +2 |
+| `sonno.cena` | taverna | sempre | restare a letto 2 ore, Salute −3; alzarsi: Salute −6, Forza −10 |
+
+Non fatti qui (sono di G2): eventi di viaggio sulla Carta (`events_travel.js`, `passoDiViaggio`), notte all'addiaccio e
+nella capanna.
+
 ### Lotti successivi (proposta)
 
 - **Lotto 5** (4–5): rovine di notte, approdo e barca, voce che porta a un'altra voce (incarichi intrecciati), un
   secondo incarico sui carri (inseguire un carro rubato).
-- **Eventi casuali** (8–12): di viaggio (fuori dai luoghi, come gli incontri: pioggia improvvisa, ponte rotto, viandante
-  ferito, borsa trovata, scorciatoia sbagliata), di luogo (alle porte dopo la Veglia), alcuni negativi (furto nel sonno,
-  cibo guasto, cavallo azzoppato), coi controlli della stessa verifica.
+- **Eventi casuali, secondo giro**: alle porte dei villaggi (mulino, ovile), eventi legati alla stima delle casate, a
+  piedi nella Scena fuori dai luoghi (da concordare con G2).
