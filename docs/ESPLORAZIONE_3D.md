@@ -3171,6 +3171,14 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
   bordo alto finiva ~17 cm dietro, così brucando (collo ruotato di ~1,4 rad) si alzava come una leva fino a 19 cm sopra
   la schiena; ora il collo parte sul perno (z 0,52) e sporge al massimo 4 cm (la criniera sul garrese), misurato in
   Node contro il profilo del tronco. Totale: 5.912 triangoli (testa a 18 suddivisioni), 16 chiamate.
+  Testa, quarta revisione (30/11, «testa e muso ancora troppo piccoli e fini, il muso più grosso del tratto prima»):
+  la canna era alta solo 0,11 m contro 0,14 del muso (strozzatura di profilo). Ora ~15 % più grande e l'altezza scende
+  sempre dalle ganasce (0,27 m) alla canna (0,16) al muso (0,16); larghezze cranio 0,27, canna 0,16, muso 0,17;
+  lunga 0,67 m (era 0,645). Cima del collo e gola più piene alla nuca. Brucando il muso resta a ~0,19 m da terra.
+  Stessi triangoli.
+  Subito dopo («effetto fiammifero»: muso più largo della canna e degli occhi): la larghezza ora cresce sempre dal
+  muso (0,14 m) alla canna (0,18) agli occhi (0,24) al cranio (0,27); tolto l'incavo ai lati della canna, muso scuro
+  meno gonfio.
   **Sguardo in sella** (chiesto dall'utente il 29/11): da fermo e al passo il giro (mouse o A/D) va prima alla testa del
   cavaliere, e con lei alla camera, fino a 0,6 rad (~34°: 70 % testa, 30 % busto), mentre il cavallo tiene la rotta;
   solo l'eccesso fa girare il cavallo (con i tasti, a testa girata del tutto). Girando dall'altra parte la testa torna
@@ -3826,6 +3834,23 @@ cavaliere, cavallo e altre persone; alla foce di un fiume pontile in mezzo all'a
 - Misura (30 semi, 359 pontili): punto di partenza in acqua 113 → 10; gradino all'attacco dell'impalcato oltre 35 cm
   32 → 0; tratti oltre 22° nei 30 m dietro il pontile 58 → 1; impalcato che finisce 50 cm sopra il terreno 27 → 13
   (misura senza lo scivolo, che li raccorda).
+
+**Strada a ogni approdo, approdo in piano, piazzale** (richiesta dell'utente: «approdi e pontili sparsi in posti
+improbabili [...] ci fai sempre arrivare una strada, che parte dalla più vicina [...] spianare un po' i dintorni
+dell'approdo per arrivarci con carri»; pontile ai piedi di un pendio ripido con la piana del fiume accanto).
+- `suRiva` (strade.js): fra i nodi di riva entro 1,5 km il migliore per distanza dal luogo servito + `pendenza`·pendenza
+  attorno (3000 m per una pendenza di 1) + `sopra`·metri di riva sopra l'acqua (40 m per metro); mai nell'acqua di un fiume.
+- `collegaApprodi` (strade.js, in `aggiungiTraghetti`): come i villaggi fuori rete, un tratto dalla cella dell'approdo alla
+  prima cella di strada (carrareccia, o mulattiera/sentiero in quota; sentiero per il barcaiolo), estremo sul punto di riva;
+  i rami si rifanno, la strada esistente si divide all'innesto. Approdo nella cella di un nodo: ramo diretto al nodo.
+- Piazzale 12 × 12 m quasi piano (3 %) dietro l'impalcato, poi la discesa a 12° larga 4,5 m; la strada arriva alla quota
+  dell'impalcato (piana sul piazzale, raccordo in 30 m) e poggia sul terreno scavato (`terrenoLuoghi` con `scavaApprodi`).
+  Il profilo del pontile si calcola sul terreno senza strade: non dipende dall'ordine in cui si cercano.
+- Misura (30 semi): approdi raggiunti da una strada (entro 15 m) **0 → 509 su 530** (gli altri su isole senza strade);
+  salto oltre 30 cm fra la fine della strada e l'impalcato 8 su 488; sui 359 pontili: punto di partenza in acqua 10 → 6,
+  impalcato che finisce sopra una riva bassa (scivolo) 13 → 9, gradini 0 → 0, tratti oltre 22° dietro il pontile 1 → 0.
+  Generazione ~+5 %. `VERSIONE_GENERATORE` `+approdi-strade-1`.
+
 
 ## Spalle dei ponti e acqua dei torrenti (novembre 2026) — fatto, misurato, da provare
 

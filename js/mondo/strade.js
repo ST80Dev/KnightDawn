@@ -15,7 +15,7 @@
 // oltre la pendenza massima conta come la strada a tornanti che servirebbe: dislivello / p_max × `tornanti`.
 
 import { BIOMA, ACQUA } from './carta.js';
-import { quotaMondo, scavaFiumi, livelloLago, distanzaPiano, raffinaZona, quotaPiano, spianaLuoghi, quotaBase,
+import { quotaMondo, scavaFiumi, livelloLago, distanzaPiano, raffinaZona, quotaPiano, spianaLuoghi, quotaBase, scavaApprodi, approdiCarta, pontileScena, APPRODO_SCENA,
   terrenoRipido, distanzaAcqua } from './scena.js';
 import { smoothstep, completa } from './rumore.js';
 
@@ -674,6 +674,13 @@ function portaIn(carta, x, z) {
   return null;
 }
 
+/** L'approdo con il pontile il cui punto di riva è (x, z), o null. */
+function approdoIn(carta, x, z) {
+  if (!carta.traghetti?.length) return null;
+  for (const ap of approdiCarta(carta)) if (ap.tipo === 'pontile' && Math.abs(ap.a.px - x) < 1 && Math.abs(ap.a.pz - z) < 1) return ap;
+  return null;
+}
+
 /** Estremo del tracciato fine: il punto della rete, o l'arrivo della rampa lungo le mura se la porta ne ha una. */
 function estremo(carta, x, z) {
   for (const l of carta.luoghi ?? []) {
@@ -709,7 +716,8 @@ function terreno(carta, x, z, esito) {
 }
 /** Terreno con i terrapieni dei luoghi (le loro scarpate a 25° ci sono anche per la strada: quotaFinale le mette sopra). */
 function terrenoLuoghi(carta, x, z, esito) {
-  return spianaLuoghi(carta, x, z, terreno(carta, x, z, esito));
+  // Con il piazzale e la discesa degli approdi (scena.js): la strada che arriva al pontile sta sul terreno scavato.
+  return scavaApprodi(carta, x, z, spianaLuoghi(carta, x, z, terreno(carta, x, z, esito)));
 }
 
 /** Tracciato fine di un tratto: griglia di 20 m nel corridoio, costo per passo con la pendenza della classe. */
@@ -970,6 +978,22 @@ function* tracciaTrattoAPezzi(carta, tr, W = STRADE.scena.corridoio) {
       if (k === kR) break;
       const d = Math.hypot(fx[k] - P.x, fz[k] - P.z);
       hh[k] = qs + (hR - qs) * Math.min(1, d / dR);
+    }
+  }
+  // All'approdo la strada arriva alla quota dell'impalcato (pontileScena, scena.js): piana sul piazzale, poi raccordata
+  // in `raccordoEstremi` m. Prima scendeva fino al punto di riva, quasi al pelo dell'acqua, e tra la strada e
+  // l'impalcato restava un salto fino a 60 cm.
+  for (const inizio of [true, false]) {
+    const k0 = inizio ? 0 : m - 1, ap = approdoIn(carta, fx[k0], fz[k0]);
+    if (!ap) continue;
+    const Pn = pontileScena(carta, ap), piano = APPRODO_SCENA.piazzale[1];
+    let d = 0;
+    for (let i = 0; i < m; i++) {
+      const k = inizio ? i : m - 1 - i;
+      if (i > 0) { const q = inizio ? k - 1 : k + 1; d += Math.hypot(fx[k] - fx[q], fz[k] - fz[q]); }
+      if (d > piano + S.raccordoEstremi) break;
+      const w = d <= piano ? 1 : 1 - (d - piano) / S.raccordoEstremi;
+      hh[k] = hh[k] + (Pn.y + APPRODO_SCENA.pianoPiazzale * Math.min(d, piano) - hh[k]) * w;
     }
   }
   // Pendenza massima del profilo (segnalato dall'utente: gradini a 30–57° verso una rocca): la quota della strada non
@@ -1606,14 +1630,95 @@ export function aggiungiTraghetti(carta) {
   // ragiona (rive, terre servite, verificaAccessi); il punto preciso va in px, pz (m), con il verso dell'acqua vx, vz.
   for (const t of tratte) for (const a of [t.a, t.b]) suRiva(carta, a, t.tipo !== 'mare');   // il barcaiolo anche sui laghi
   carta.traghetti = tratte;
+  collegaApprodi(carta, tratte);
   const perTipo = {};
   for (const t of tratte) perTipo[t.tipo] = (perTipo[t.tipo] ?? 0) + 1;
   carta.statistiche = { ...(carta.statistiche ?? {}), traghetti: { tratte: tratte.length, ...perTipo, ms: Math.round(performance.now() - t0) } };
   return carta;
 }
 
+/**
+ * Una strada a ogni approdo (richiesta dell'utente: «approdi e pontili sparsi in posti improbabili [...] ci fai sempre
+ * arrivare una strada, che parte dalla più vicina»): come i villaggi fuori rete (aggiungiStrade), un tratto dalla
+ * cella dell'approdo alla prima cella di strada (Dijkstra fermato lì); l'estremo è il punto di riva esatto. Poi i rami
+ * si rifanno da archi e nodi, così la strada esistente si divide all'innesto. Traghetti e rotte per mare: carrareccia
+ * (mulattiera o sentiero se in quota, come i villaggi); barcaiolo: sentiero. Approdi entro `doppioni` m: uno solo.
+ */
+export const STRADE_APPRODI = { doppioni: 30 };
+function collegaApprodi(carta, tratte) {
+  const R = carta.strade;
+  if (!R) return;
+  const { cols, rows, cella, quota, bacino, sogliaFiume } = carta, C = STRADE.carta, n = cols * rows;
+  const cellaDi = (x, y) => Math.min(rows - 1, Math.max(0, Math.floor(y))) * cols + Math.min(cols - 1, Math.max(0, Math.floor(x)));
+  const stato = { strada: new Uint8Array(n), ponti: new Set() };
+  for (const a of R.archi) for (let s = 0; s < a.x.length; s++) stato.strada[cellaDi(a.x[s], a.y[s])] = 1;
+  for (const p of R.ponti) stato.ponti.add(cellaDi(p.x, p.y));
+  const fatti = [];
+  let collegati = 0, senza = 0;
+  const diretti = [];
+  for (const t of tratte) for (const [a, lato] of [[t.a, 'a'], [t.b, 'b']]) {
+    if (!a.riva) continue;
+    if (fatti.some((f) => Math.hypot(f.px - a.px, f.pz - a.pz) < STRADE_APPRODI.doppioni)) continue;
+    fatti.push(a);
+    const x = a.px / cella, y = a.pz / cella, sv = cellaDi(x, y);
+    const occupata = R.nodi.some((k) => cellaDi(k.x, k.y) === sv);
+    if (stato.strada[sv] && !occupata) {
+      // La cella è già sulla rete e senza nodi: l'approdo diventa un nodo e la strada che ci passa vi tocca il punto
+      // di riva esatto (ramiRete sposta lì il vertice della cella).
+      R.nodi.push({ id: R.nodi.length, x, y, tipo: 'approdo', lato, tratta: tratte.indexOf(t) });
+      collegati++;
+      continue;
+    }
+    // Cella con già un nodo (villaggio, incrocio): un solo vertice esatto per cella. Un ramo diretto dall'approdo al
+    // nodo, aggiunto dopo ramiRete (il nodo è già un capo dei rami che vi arrivano: l'innesto coincide).
+    if (occupata) {
+      const nodo = R.nodi.find((k) => cellaDi(k.x, k.y) === sv);
+      diretti.push({ classe: t.tipo === 'barcaiolo' ? 'sentiero' : 'carrareccia', x0: x, y0: y, x1: nodo.x, y1: nodo.y });
+      collegati++;
+      continue;
+    }
+    const permesse = new Set([sv]);
+    const corsa = (classe) => {
+      const costo = costiCarta(carta, classe, stato, permesse);
+      const { da, arrivo } = cammini(carta, [sv], costo, -1, (k) => stato.strada[k] === 1);
+      return arrivo < 0 ? null : percorsoDa(da, arrivo);            // dall'approdo alla strada
+    };
+    const barcaiolo = t.tipo === 'barcaiolo';
+    let classe = barcaiolo ? 'sentiero' : 'carrareccia', celle = corsa(classe);
+    if (!celle) { senza++; continue; }                              // isola senza strade
+    if (!barcaiolo) {
+      const qMax = Math.max(...celle.map((k) => quota[k]));
+      if (qMax > C.quotaMulattiera) { classe = qMax > C.quotaSentiero ? 'sentiero' : 'mulattiera'; celle = corsa(classe) ?? celle; }
+    }
+    for (let s = 1; s < celle.length; s++) {                       // ponti nuovi (i guadi non si contano qui)
+      const i = celle[s - 1], j = celle[s];
+      const v = MX.findIndex((dx, w) => dx === (j % cols) - (i % cols) && MY[w] === ((j / cols) | 0) - ((i / cols) | 0));
+      if (v < 0) continue;
+      const f = attraversamento(carta, i, j, v);
+      if (f >= 0 && bacino[f] >= sogliaFiume && !stato.ponti.has(f)) { stato.ponti.add(f); R.ponti.push({ x: (f % cols) + 0.5, y: ((f / cols) | 0) + 0.5, bacino: bacino[f] }); }
+    }
+    for (const k of celle) stato.strada[k] = 1;
+    const ax = new Float32Array(celle.length), ay = new Float32Array(celle.length);
+    celle.forEach((k, s) => { ax[s] = (k % cols) + 0.5; ay[s] = ((k / cols) | 0) + 0.5; });
+    ax[0] = x; ay[0] = y;
+    const id = R.nodi.length;
+    R.nodi.push({ id, x, y, tipo: 'approdo', lato, tratta: tratte.indexOf(t) });
+    let qMax = -Infinity;
+    for (const k of celle) qMax = Math.max(qMax, quota[k]);
+    R.archi.push({ id: R.archi.length, classe, da: id, a: -1, x: ax, y: ay, quotaMassima: qMax });
+    collegati++;
+  }
+  R.info.approdiSenzaStrada = senza;
+  if (!collegati) return;
+  R.rami = ramiRete(carta, R.archi, R.nodi);
+  for (const d of diretti) R.rami.push({ id: R.rami.length, classe: d.classe, x: Float32Array.from([d.x0, d.x1]), y: Float32Array.from([d.y0, d.y1]) });
+  R.info.rami = R.rami.length; R.info.archi = R.archi.length; R.info.ponti = R.ponti.length; R.info.approdiCollegati = collegati;
+}
+
 /** Riva vera di un approdo: raggio di ricerca attorno alla cella (m), passi della bisezione sul bordo dell'acqua. */
-export const RIVA_APPRODO = { raggio: 1500, bisezione: 7, mare: 0.3 };
+// pendenza: m di distanza che vale una pendenza di 1 (100 %) attorno al punto; sopra: m per ogni metro di riva sopra
+// l'acqua (segnalato dall'utente: pontile ai piedi di un pendio ripido con la piana del fiume accanto).
+export const RIVA_APPRODO = { raggio: 1500, bisezione: 7, mare: 0.3, pendenza: 3000, sopra: 40 };
 
 /**
  * Scrive in `a` il punto di riva vero (px, pz in m, verso l'acqua vx, vz) vicino alla cella di riva (rx, ry): fra i nodi
@@ -1629,27 +1734,37 @@ function suRiva(carta, a, lago) {
   };
   const cx = a.rx * C, cz = a.ry * C, sx = a.x * C, sz = a.y * C;
   a.px = cx; a.pz = cz; a.vx = 0; a.vz = 0; a.riva = false;
-  let P, nx, nz, bagnato;
+  let P, nx, nz, bagnato, alto, nelFiume;
   if (B) {
     P = B.passo; nx = B.nx; nz = B.nz;
     bagnato = (c, r) => B.h[r * nx + c] < R.mare || (lago && (B.flag[r * nx + c] & 1) !== 0);
+    alto = (c, r) => B.h[r * nx + c];
+    nelFiume = (c, r) => { const w = B.acqua[r * nx + c], h = B.h[r * nx + c]; return !(B.flag[r * nx + c] & 1) && w > h - 0.15; };
   } else {                                           // senza terreno base (script di prova): quota esatta, griglia rada
     P = 62.5; nx = Math.round(carta.cols * C / P) + 1; nz = Math.round(carta.rows * C / P) + 1;
-    const memo = new Map();
+    const memo = new Map(), memoH = new Map();
     bagnato = (c, r) => { const k = r * nx + c; let v = memo.get(k); if (v === undefined) memo.set(k, (v = acquaFerma(c * P, r * P))); return v; };
+    alto = (c, r) => { const k = r * nx + c; let v = memoH.get(k); if (v === undefined) { v = scavaFiumi(carta, c * P, r * P, quotaMondo(carta, c * P, r * P), es); memoH.set(k, v); } return v; };
+    nelFiume = (c, r) => { const h = scavaFiumi(carta, c * P, r * P, quotaMondo(carta, c * P, r * P), es); return es.livello > h - 0.15; };
   }
   const c0 = Math.max(1, Math.floor((cx - R.raggio) / P)), c1 = Math.min(nx - 2, Math.ceil((cx + R.raggio) / P));
   const r0 = Math.max(1, Math.floor((cz - R.raggio) / P)), r1 = Math.min(nz - 2, Math.ceil((cz + R.raggio) / P));
+  // Fra i nodi di riva il migliore per distanza dal luogo servito, pendenza attorno (fra i vicini asciutti) e altezza
+  // sull'acqua; mai dentro l'acqua di un fiume (alla foce il fiume allarga l'acqua oltre la riva ferma).
   let best = null;
   for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
     if (bagnato(c, r)) continue;
     const x = c * P, z = r * P, d = Math.hypot(x - sx, z - sz);
-    if (best && d >= best.d) continue;
-    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      if (!bagnato(c + dc, r + dr)) continue;
-      best = { d, x, z, wx: (c + dc) * P, wz: (r + dr) * P };
-      break;
-    }
+    if (best && d >= best.v) continue;               // il punteggio non scende sotto la distanza
+    let wet = null;
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (bagnato(c + dc, r + dr)) { wet = [dc, dr]; break; }
+    if (!wet || nelFiume(c, r)) continue;
+    const h = alto(c, r);
+    let g = 0;
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!bagnato(c + dc, r + dr)) g = Math.max(g, Math.abs(alto(c + dc, r + dr) - h) / P);
+    const pelo = lago ? (livelloLago(carta, (c + wet[0]) * P, (r + wet[1]) * P) || 0) : 0;
+    const v = d + R.pendenza * g + R.sopra * Math.max(0, h - (Number.isNaN(pelo) ? 0 : pelo));
+    if (!best || v < best.v) best = { v, d, x, z, wx: (c + wet[0]) * P, wz: (r + wet[1]) * P };
   }
   if (!best) return;
   // Bisezione esatta fra il nodo asciutto e quello bagnato: il bordo dell'acqua delle Scene, non della griglia.
