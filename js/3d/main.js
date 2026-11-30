@@ -60,11 +60,14 @@ let TAVULLIA = PARAMETRI.get('terreno') === 'tavullia';
 const CLIMA_FORZATO = ['freddo', 'temperato', 'caldo'].includes(PARAMETRI.get('clima')) ? PARAMETRI.get('clima') : null;
 const climaDi = (x, z) => CLIMA_FORZATO ?? (carta ? climaDelLuogo(carta, x, z) : 'temperato');
 const PROVA_PRESTAZIONI = PARAMETRI.has('prova');             // percorso di prova: niente salvataggi (vedi init)
+// ?visita: come ?prova (niente menu né salvataggi, &centro=x,z) ma senza il giro automatico delle prestazioni: per guardare
+// un punto (link di prova delle PR). Segnalato dall'utente il 30/11: ?prova faceva partire 35 s di misure a ogni controllo.
+const VISITA = PARAMETRI.has('visita');
 // Modalità reale: la Carta e le Scene sul rilievo vero di Nord Marche e Romagna. Si sceglie nel menu d'avvio («Mondo»), con
 // partite a parte (Save.mondo). ?mondo=reale da solo è la scorciatoia di sviluppo: parte come il percorso di prova (niente
 // menu, niente salvataggi letti né scritti; &centro=x,z); con ?storia o ?libera usa invece le partite del mondo reale.
 const REGIONE_URL = PARAMETRI.get('mondo') === 'reale' ? 'nordmarche' : null;
-const SENZA_SALVATAGGI = PROVA_PRESTAZIONI || (!!REGIONE_URL && !PARAMETRI.has('storia') && !PARAMETRI.has('libera'));
+const SENZA_SALVATAGGI = PROVA_PRESTAZIONI || VISITA || (!!REGIONE_URL && !PARAMETRI.has('storia') && !PARAMETRI.has('libera'));
 let regione = REGIONE_URL;                // regione della partita in corso (null: mondo generato), da init
 // ?persone=capsule: torna al segnaposto a capsula di abitanti3d.js, per confrontarlo coi modelli (persone3d.js).
 const PERSONE_CAPSULE = PARAMETRI.get('persone') === 'capsule';
