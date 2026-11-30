@@ -25,6 +25,11 @@ export const BUDGET_GPU = { terreno: 4.5, vegetazione: 6.5, edifici: 1.5, person
 /** Budget di un gruppo (i gruppi «ter. …» e «veg. …» condividono quello della famiglia: null = vedi la somma). */
 export const budgetDi = (g) => (Object.values(FAMIGLIE).some((f) => f.includes(g)) ? null : BUDGET_GPU[g]);
 
+/** Ordine di disegno dei gruppi nella misura: lo stesso del fotogramma normale (il blocco del suolo dopo gli altri
+ *  opachi, poi gli anelli dell'orizzonte e il cielo), così ogni gruppo paga solo i pixel che paga davvero. */
+const ORDINE_GRUPPI = ['veg. sagome lontane', 'veg. sagome', 'veg. erba', 'veg. resto', 'edifici', 'personaggi',
+  'ter. blocco', 'ter. orizzonte', 'cielo', 'resto'];
+
 const CAMPIONI = 90;                       // media mobile sugli ultimi ~1,5 s a 60 FPS
 
 /**
@@ -108,8 +113,8 @@ export function creaProfilatore(renderer) {
       const autoClear = renderer.autoClear, sfondo = scene.background;
       renderer.clear();
       renderer.autoClear = false;
-      for (const g of GRUPPI) {
-        if (g !== GRUPPI[0]) scene.background = null;
+      for (const g of ORDINE_GRUPPI) {
+        if (g !== ORDINE_GRUPPI[0]) scene.background = null;
         // Le luci non si toccano; gli oggetti già nascosti restano nascosti (non sono nella lista).
         for (let i = 0; i < salvati.length; i += 2) salvati[i].visible = salvati[i + 1] === g;
         misura(g, () => renderer.render(scene, camera));
