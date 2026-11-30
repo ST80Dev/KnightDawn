@@ -3176,6 +3176,9 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
   sempre dalle ganasce (0,27 m) alla canna (0,16) al muso (0,16); larghezze cranio 0,27, canna 0,16, muso 0,17;
   lunga 0,67 m (era 0,645). Cima del collo e gola più piene alla nuca. Brucando il muso resta a ~0,19 m da terra.
   Stessi triangoli.
+  Subito dopo («effetto fiammifero»: muso più largo della canna e degli occhi): la larghezza ora cresce sempre dal
+  muso (0,14 m) alla canna (0,18) agli occhi (0,24) al cranio (0,27); tolto l'incavo ai lati della canna, muso scuro
+  meno gonfio.
   **Sguardo in sella** (chiesto dall'utente il 29/11): da fermo e al passo il giro (mouse o A/D) va prima alla testa del
   cavaliere, e con lei alla camera, fino a 0,6 rad (~34°: 70 % testa, 30 % busto), mentre il cavallo tiene la rotta;
   solo l'eccesso fa girare il cavallo (con i tasti, a testa girata del tutto). Girando dall'altra parte la testa torna

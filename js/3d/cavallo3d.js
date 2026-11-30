@@ -108,11 +108,12 @@ const CODA = [
 // poi cranio e ganasce più larghi, canna più stretta del cranio e muso che si riallarga appena su labbra e mento.
 // Rivista ancora (30/11, «testa e muso troppo piccoli e fini, il muso più grosso del tratto prima»): ~15 % più grande,
 // e di profilo l'altezza scende sempre dalle ganasce al muso (niente strozzatura sulla canna): ganasce 0,27 m,
-// canna 0,16, muso 0,16; in larghezza il muso resta appena più largo della canna (0,17 contro 0,16).
+// canna 0,16, muso 0,16. In larghezza (stesso giorno, «effetto fiammifero») cresce sempre dal muso (0,14) alla canna
+// (0,18) agli occhi (0,24) al cranio (0,27): niente canna più stretta del muso né fianchi incavati.
 const TESTA = [
   [-0.11, 0.058, 0.058, 0.068], [-0.05, 0.102, 0.092, 0.135], [0.04, 0.13, 0.097, 0.172], [0.13, 0.133, 0.092, 0.178],
-  [0.22, 0.112, 0.087, 0.142], [0.32, 0.088, 0.081, 0.108], [0.42, 0.079, 0.076, 0.092], [0.5, 0.081, 0.073, 0.089],
-  [0.565, 0.085, 0.069, 0.091], [0.62, 0.079, 0.061, 0.081], [0.655, 0.053, 0.039, 0.051], [0.67, 0.012, 0.008, 0.01],
+  [0.22, 0.118, 0.087, 0.142], [0.32, 0.101, 0.081, 0.108], [0.42, 0.089, 0.076, 0.092], [0.5, 0.081, 0.073, 0.089],
+  [0.565, 0.076, 0.069, 0.091], [0.62, 0.071, 0.061, 0.081], [0.655, 0.05, 0.039, 0.051], [0.67, 0.012, 0.008, 0.01],
 ];
 // Gambe: [dy dal perno, dz, w, hs (davanti), hi (dietro)]
 // Rivisto con l'utente (29/11): la parte larga (avambraccio, coscia) arriva fin sotto il ventre, dove la gamba esce dal
@@ -374,11 +375,10 @@ function pezziCollo() {
 function pezziTesta() {
   const p = pezzi();
   const chiavi = TESTA.map(([t, w, hs, hi]) => { const c = puntoTesta(t); return { x: 0, y: c.y, z: c.z, w, hs, hi }; });
-  const sopraOcchio = puntoTesta(0.15), ganascia = puntoTesta(0.12), narice = puntoTesta(0.625), canna = puntoTesta(0.38);
+  const sopraOcchio = puntoTesta(0.15), ganascia = puntoTesta(0.12), narice = puntoTesta(0.625);
   p.add(modella(tubo(chiavi, { n: 18, seg: 16 }).geo, [
     [0.105, sopraOcchio.y + 0.03, sopraOcchio.z + 0.02, 0.035, 0.01],     // arcata sopra l'occhio
     [0.12, ganascia.y - 0.05, ganascia.z - 0.03, 0.06, 0.014],             // ganascia tonda
-    [0.078, canna.y + 0.01, canna.z - 0.03, 0.04, -0.006],                 // fianchi della canna appena incavati
     [0.045, narice.y, narice.z, 0.025, 0.006],
   ], { rumoreAmp: 0.0025, seme: 2 }), COL.mantello);
   // Gola: raccorda le ganasce al collo, sotto la nuca (così testa e collo non sembrano due pezzi a incastro)
@@ -386,7 +386,7 @@ function pezziTesta() {
   p.add(ellissoide(0.098, 0.125, 0.11, 12).rotateX(0.5).translate(0, gola.y - 0.07, gola.z - 0.05), COL.mantello);
   // Muso più scuro: ultimo tratto un poco più largo
   const muso = TESTA.slice(7).map(([t, w, hs, hi]) => { const c = puntoTesta(t); return { x: 0, y: c.y, z: c.z, w, hs, hi }; });
-  p.add(tubo(muso, { n: 5, seg: 14, gonfia: 0.004 }).geo, COL.muso);
+  p.add(tubo(muso, { n: 5, seg: 14, gonfia: 0.002 }).geo, COL.muso);
   // Sistema della testa per i dettagli: Y lungo DIR_TESTA dalla nuca, -Z verso la fronte
   const rot = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), DIR_TESTA);
   const inTesta = (geo) => { geo.applyQuaternion(rot); return geo.translate(PERNO_TESTA.x, PERNO_TESTA.y, PERNO_TESTA.z); };
