@@ -14,7 +14,7 @@ const fmt = (x, d = 0) => x.toLocaleString('it-IT', { maximumFractionDigits: d, 
 export function durata(passi) {
   const ore = passi * CALENDAR.SECONDI_PER_PASSO / 3600;
   if (ore < 1) return `${Math.max(5, Math.round(ore * 12) * 5)} minuti`;
-  if (ore < 24) return `circa ${fmt(Math.round(ore * 2) / 2, 1)} ore`;
+  if (ore < 24) { const h = Math.round(ore * 2) / 2; return `circa ${fmt(h, 1)} ${h === 1 ? 'ora' : 'ore'}`; }
   const g = Math.floor(ore / 24), h = Math.round(ore - g * 24);
   return `circa ${g} ${g === 1 ? 'giorno' : 'giorni'}${h ? ` e ${h} ${h === 1 ? 'ora' : 'ore'}` : ''}`;
 }
@@ -74,7 +74,7 @@ export function creaViaggio(o) {
     const km = percorso.metri / 1000, kmStrada = percorso.metriStrada / 1000;
     const forza = Math.ceil(percorso.forza), basta = !storia || Knight.forza.cur >= forza;
     const righe = [];
-    if (tappe.length > 1) righe.push(`Tappe: ${tappe.map((t) => t.nome).join(' → ')}`);
+    if (tappe.length > 1) righe.push(`Tappe: ${tappe.map((t, i) => (t.punto ? `punto ${i + 1}` : t.nome)).join(' → ')}`);
     righe.push(
       `${fmt(km, km < 10 ? 1 : 0)} km${kmStrada >= 0.5 ? `, ${kmStrada >= km - 0.5 ? 'tutti' : fmt(kmStrada, kmStrada < 10 ? 1 : 0)} per strada` : ', fuori strada'}`
         + (percorso.salita >= 50 ? ` · ${fmt(Math.round(percorso.salita / 10) * 10)} m di salita` : ''),
