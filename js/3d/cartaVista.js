@@ -180,7 +180,7 @@ export function immagineScorto(carta, k) {
   morbida.width = ws * 4; morbida.height = hs * 4;
   const m = morbida.getContext('2d');
   m.clearRect(0, 0, morbida.width, morbida.height);
-  m.filter = 'blur(4px)';
+  m.filter = 'blur(10px)';
   m.imageSmoothingEnabled = true;
   m.drawImage(canvas, 0, 0, morbida.width, morbida.height);
   m.filter = 'none';
