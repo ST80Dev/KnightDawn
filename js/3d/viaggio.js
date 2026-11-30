@@ -6,7 +6,9 @@
 // fermano il cammino con una scelta, «Fermati qui» porta nella Scena in quel punto.
 // Legge i globali di js/ (Calendar, CALENDAR, Knight): la logica di gioco resta senza Three.js.
 
-import { cercaPercorsoTappe, arrivoPressoSito, puntoAlProgresso } from '../mondo/viaggio.js';
+import { cercaPercorsoTappe, arrivoPressoSito, puntoAlProgresso, nomeCapo } from '../mondo/viaggio.js';
+
+const NOMI_NAVI = { traghetto: 'Traghetto', mare: 'Nave', barcaiolo: 'Barcaiolo' };
 
 const VICINO = 150;                   // m: una meta più vicina di così è «già qui»
 
@@ -80,11 +82,14 @@ export function creaViaggio(o) {
     righe.push(
       `${fmt(km, km < 10 ? 1 : 0)} km${kmStrada >= 0.5 ? `, ${kmStrada >= km - 0.5 ? 'tutti' : fmt(kmStrada, kmStrada < 10 ? 1 : 0)} per strada` : ', fuori strada'}`
         + (percorso.salita >= 50 ? ` · ${fmt(Math.round(percorso.salita / 10) * 10)} m di salita` : ''),
-      `${durata(percorso.passi)} ${sella ? 'a cavallo' : 'a piedi'}, arrivo ${arrivoAlle(percorso.passi)}`,
+      `${durata(percorso.passi)} ${sella ? 'a cavallo' : 'a piedi'}${percorso.navi.length ? ' e in barca' : ''}, arrivo ${arrivoAlle(percorso.passi)}`,
+      ...percorso.navi.map((n) => `${NOMI_NAVI[n.t.tipo]} per ${nomeCapo(o.carta(), n.a) ?? 'l\'altra riva'}: ${fmt(n.t.km, n.t.km < 10 ? 1 : 0)} km, `
+        + `${durata(n.tariffa.passi)} con l'attesa, ${n.tariffa.lavoro ? 'senza soldi: si paga lavorando' : `${n.tariffa.oro} oro`}`),
       `Forza −${forza} (ora ${Math.round(Knight.forza.cur)})${sella ? ` · vigore del cavallo −${Math.ceil(percorso.vigore)}` : ''}`,
     );
     const note = [];
     if (!storia) note.push('Modalità Libera: arrivi subito, senza spendere tempo né Forza.');
+    if (percorso.navi.some((n) => n.t.tipo === 'barcaiolo')) note.push('Il barcaiolo porta solo di giorno.');
     else {
       if (!basta) note.push('Non ti basta la Forza per arrivare d\'un fiato: dovrai fermarti a riposare lungo la strada.');
       if (notti > 0) note.push(`Ti coglierà la sera: ${notti === 1 ? 'una notte' : `${notti} notti`} da passare per strada, se non cammini al buio.`);
@@ -105,7 +110,7 @@ export function creaViaggio(o) {
 
   /** Percorso attraverso le tappe; l'arrivo all'ultima dal lato da cui si viene. Senza via: il riquadro lo dice. */
   function calcola(pos) {
-    const carta = o.carta(), opzioni = { cavallo: o.inSella(), forzaMax: Knight.forza.max };
+    const carta = o.carta(), opzioni = { cavallo: o.inSella(), forzaMax: Knight.forza.max, oro: o.inStoria() ? Knight.oro : Infinity };
     const ultima = tappe[tappe.length - 1];
     // Tappe di mezzo: rocche fuori dalla porta, gli altri al loro punto; l'ultima: prima fino al sito, poi l'arrivo vero.
     const punti = [pos, ...tappe.slice(0, -1).map((t) => (t.luogo ? o.arrivoLuogo(t.luogo) : { x: t.x, z: t.z })), { x: ultima.x, z: ultima.z }];
@@ -197,7 +202,8 @@ export function creaCammino(o) {
   function scrivi() {
     if (!v) return;
     const p = pos(), km = (x) => fmt(x / 1000, x < 10000 ? 1 : 0);
-    elRiga.textContent = `${v.meta.punto ? 'In viaggio' : `Verso ${v.meta.nome}`} · ${km(p.m)} di ${km(v.percorso.metri)} km`
+    const inBarca = v.naveCorrente && v.percorso.punti[p.k]?.nave === v.naveCorrente;
+    elRiga.textContent = `${v.meta.punto ? 'In viaggio' : `Verso ${v.meta.nome}`}${inBarca ? ' · in barca' : ''} · ${km(p.m)} di ${km(v.percorso.metri)} km`
       + ` · ${Calendar.oraCanonica()} · Forza ${Math.round(Knight.forza.cur)}`
       + (o.inSella() && Knight.cavallo ? ` · vigore ${Math.round(Knight.cavallo.vigore)}` : '')
       + (v.pausa ? ' · in pausa' : '');
@@ -234,20 +240,26 @@ export function creaCammino(o) {
   function aggiorna(dt) {
     if (!v || v.pausa || v.attesa || !(dt > 0)) return;
     const sella = o.inSella();
-    const metriPerPasso = sella ? VIAGGIO.METRI_PER_PASSO_CAVALLO : VIAGGIO.METRI_PER_PASSO;
-    const dc = Math.min(tot() - v.c, Math.min(dt, 0.25) / CAMMINO.secondiPerPasso[vel] * metriPerPasso);
+    // Il tratto in corso: in barca (passo 4) il tempo è quello della tratta e niente Forza; all'imbarco si paga.
+    const p0 = pos(), seg = v.percorso.punti[puntoAlProgresso(v.percorso.punti, v.c + 0.01).k], nave = seg?.nave ?? null;
+    if (nave && v.naveCorrente !== nave) { imbarca(nave); return; }
+    const metriPerPasso = nave ? VIAGGIO.METRI_PER_PASSO : sella ? VIAGGIO.METRI_PER_PASSO_CAVALLO : VIAGGIO.METRI_PER_PASSO;
+    // Si avanza al più fino alla fine del tratto (il prossimo può essere in barca, con il suo ritmo).
+    const fineTratto = seg && seg.c > v.c ? seg.c : tot();
+    const dc = Math.min(fineTratto - v.c + 1e-6, tot() - v.c, Math.min(dt, 0.25) / CAMMINO.secondiPerPasso[vel] * metriPerPasso);
     const eraNotte = Calendar.eNotte(), passo0 = Calendar.passiTotali;
     v.c += dc;
     Calendar.avanzaFrazione(dc / metriPerPasso);
-    const quota = tot() > 0 ? dc / tot() : 0;
-    Knight.forza.cur = Math.max(0, Knight.forza.cur - v.percorso.forza * quota);
-    if (sella && Knight.cavallo) Knight.cavallo.vigore = Math.max(0, Knight.cavallo.vigore - v.percorso.vigore * quota);
+    if (!nave) {
+      Knight.forza.cur = Math.max(0, Knight.forza.cur - dc * (sella ? 0.7 : 1) * Knight.forza.max / VIAGGIO.METRI_PER_FORZA_PIENA);
+      if (sella && Knight.cavallo) Knight.cavallo.vigore = Math.max(0, Knight.cavallo.vigore - (pos().m - p0.m) / VIAGGIO.METRI_PER_VIGORE.passo);
+    }
     rivela();
     scrivi();
     o.onAvanza?.();
     if (v.c >= tot() - 1e-6) { fine('arrivo'); return; }
     // A ogni ora canonica scoccata in cammino (passo 3): incarichi ed eventi di viaggio. Il Calendar è già avanzato.
-    if (Calendar.passiTotali > passo0 && o.passo) {
+    if (Calendar.passiTotali > passo0 && o.passo && !nave) {
       const p = pos(), r = o.passo({ x: p.x, z: p.z, strada: !!v.percorso.punti[p.k]?.strada });
       if (r && typeof r.then === 'function') {
         v.attesa = true;
@@ -264,11 +276,39 @@ export function creaCammino(o) {
       }
     }
     if (eraNotte && !Calendar.eNotte()) v.notteOk = false;          // a Prima la scelta della notte si rifà
+    if (nave) return;                                                 // in barca si va avanti anche di notte, seduti
     if (Calendar.eNotte() && !v.notteOk) { sera(); return; }
     if (Knight.forza.cur < CAMMINO.forzaSosta && !v.stancoOk) stanco();
     else if (Knight.forza.cur >= CAMMINO.forzaSosta + 10) v.stancoOk = false;
   }
 
+  /**
+   * All'imbarco (passo 4): il prezzo (o il lavoro, per una tratta isolata senza soldi), il barcaiolo solo di giorno.
+   * Senza i soldi per una tratta che non è l'unica via ci si ferma qui (si cerca un'altra strada dalla Scena).
+   */
+  function imbarca(nave) {
+    const t = nave.t, tf = nave.tariffa, verso = nomeCapo(o.carta(), nave.a) ?? 'l\'altra riva';
+    const notte = t.tipo === 'barcaiolo' && (Calendar.eNotte() || Calendar.indiceNelGiorno() >= 4);
+    const prezzo = tf.oro, puo = tf.lavoro || Knight.oro >= prezzo;
+    chiedi({
+      titolo: `${NOMI_NAVI[t.tipo]} per ${verso}`,
+      testo: (t.tipo === 'mare' ? 'Al molo una nave carica le ultime balle prima di salpare.'
+        : t.tipo === 'barcaiolo' ? 'Una barca tirata in secca e un vecchio che rattoppa una rete: il barcaiolo.'
+          : 'Il traghetto aspetta al pontile, la fune tesa fra le due rive.')
+        + (notte ? ' Ma il barcaiolo non rema col buio: aspetterai l\'alba.' : ''),
+      righe: [`${fmt(t.km, t.km < 10 ? 1 : 0)} km sull'acqua, ${durata(tf.passi)} con l'attesa`,
+        tf.lavoro ? 'Non hai di che pagare: il barcaiolo ti prende se dai una mano (circa 3 ore).' : `Prezzo: ${prezzo} oro (ne hai ${Knight.oro})`],
+      opzioni: [
+        { testo: tf.lavoro ? 'Lavora in cambio del passaggio' : `Imbarcati (${prezzo} oro)`, disponibile: puo, etichetta: '(non hai abbastanza oro)',
+          scegli: () => {
+            if (notte) Calendar.avanzaFinoA(0);
+            if (tf.lavoro) Calendar.avanza(tf.lavoro); else Knight.oro -= prezzo;
+            v.naveCorrente = nave;
+          } },
+        { testo: 'Fermati qui', scegli: () => fine('fermo') },
+      ],
+    });
+  }
   /** Scelta obbligata nel riquadro a lato; il cammino resta fermo finché non si sceglie. */
   function chiedi(c) {
     v.attesa = true;
@@ -303,7 +343,12 @@ export function creaCammino(o) {
       ],
     });
   }
-  function fermati() { if (v && !v.attesa) fine('fermo'); else if (v) { o.cronista.chiudi(); v.attesa = false; fine('fermo'); } }
+  function fermati() {
+    if (!v) return;
+    const seg = v.percorso.punti[pos().k];
+    if (seg?.nave && v.naveCorrente === seg.nave) { elRiga.textContent = 'Sei in barca: scenderai all\'approdo.'; return; }
+    if (!v.attesa) fine('fermo'); else { o.cronista.chiudi(); v.attesa = false; fine('fermo'); }
+  }
   /** Il cammino finisce senza Scena d'arrivo (svenimento, morte: la Scena l'ha già presa chi l'ha deciso). */
   function annulla() {
     v = null;

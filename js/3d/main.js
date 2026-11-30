@@ -34,7 +34,7 @@ import { creaAvvisi, SEZIONI, sezioneDi } from './avvisi.js';
 import { creaDiario } from './diario.js';
 import { creaMinimappa } from './minimappa.js';
 import { creaViaggio, creaCammino } from './viaggio.js';
-import { meteDellaCarta } from '../mondo/viaggio.js';
+import { meteDellaCarta, nomeCapo } from '../mondo/viaggio.js';
 import { creaOrizzonteAPezzi } from './orizzonte.js';
 import { creaAcqueScena, creaPonti, suoloStrade, ritagliaStradeNeiPaesi } from './acqua.js';
 import { vicinoAlBordo, trasla } from './blocchi.js';
@@ -724,14 +724,41 @@ const AZIONI_TASTO = [
     esegui: () => apriCronista({ nome: personaVicina.nome,
       riga: personaVicina.viaggio ? parlaPerStrada(personaVicina) : personaVicina.riga ?? abitanti.riga(personaVicina) }) },
   { nome: 'porta', pronta: () => portaVicina, esegui: () => apriCronista(portaVicina, portaLuogo) },
+  { nome: 'imbarca', pronta: () => approdoVicino, esegui: () => imbarcati(approdoVicino) },
   { nome: 'sella', pronta: () => cavallo && !sella.passaggio && (Knight.inSella || cavalloVicino()), esegui: () => montaOSmonta() },
 ];
+// ─── «Imbarcati» al molo (G2, passo 4) ────────────────────────────────────────────────────────────────────────────
+// Vicino al capo di una tratta (carta.traghetti: traghetto, nave, barcaiolo) il tasto d'azione propone il passaggio:
+// il viaggio verso l'altra riva sulla Carta (riquadro con il costo, poi il cammino; in Libera subito).
+const APPRODO_VICINO = 35;                 // m dal punto di riva del capo
+let approdoVicino = null;                  // [{ t, capo, altro }] delle tratte che partono da qui, o null
+function cercaApprodo() {
+  if (!nelMondo() || !carta.traghetti?.length) return null;
+  const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z, out = [];
+  for (const t of carta.traghetti) {
+    for (const [capo, altro] of [[t.a, t.b], [t.b, t.a]]) {
+      if (capo.px != null && Math.hypot(x - capo.px, z - capo.pz) < APPRODO_VICINO) out.push({ t, capo, altro });
+    }
+  }
+  return out.length ? out : null;
+}
+const NOMI_PASSAGGIO = { traghetto: 'il traghetto', mare: 'la nave', barcaiolo: 'il barcaiolo' };
+/** La meta dall'altra parte: qualche metro dentro terra dal molo d'arrivo, col nome del luogo se c'è. */
+const metaNave = (e) => ({ x: e.altro.px - (e.altro.vx ?? 0) * 25, z: e.altro.pz - (e.altro.vz ?? 0) * 25,
+  nome: nomeCapo(carta, e.altro) ?? 'l\'altra riva' });
+function imbarcati(lista) {
+  if (lista.length === 1) { viaggio.proponi(metaNave(lista[0])); return; }
+  cartaViaggio.mostra({ titolo: 'Al molo', testo: 'Di qui partono più barche. Per dove?',
+    opzioni: [...lista.map((e) => ({ testo: `${NOMI_PASSAGGIO[e.t.tipo]} per ${metaNave(e).nome}`, scegli: () => viaggio.proponi(metaNave(e)) })),
+      { testo: 'Annulla', scegli: () => cartaViaggio.chiudi() }] });
+}
 let portaVicina = null;                    // { nome, tipo, porta } dell'edificio vicino, o null
 let portaLuogo = null;                     // il luogo (carta.luoghi, o { sito } per un villaggio) dell'edificio vicino
 let _invitoPorta = null;
 function cercaPortaVicina() {
   portaVicina = null;
   personaVicina = null;
+  approdoVicino = null;
   if (!knight || cronista || percorso || sella.passaggio) {
     if (_invitoPorta) _invitoPorta.hidden = true;
     cartelloVicino = null; aggiornaPannelloCartello();
@@ -760,9 +787,12 @@ function cercaPortaVicina() {
   const monta = !Knight.inSella && cavallo && cavalloVicino();
   cartelloVicino = cartelli?.vicino(st.x, st.z, PANNELLO_CARTELLO.distanza) ?? null;
   aggiornaPannelloCartello();
-  _invitoPorta.hidden = !portaVicina && !personaVicina && !monta;
+  approdoVicino = !personaVicina && !portaVicina ? cercaApprodo() : null;
+  _invitoPorta.hidden = !portaVicina && !personaVicina && !monta && !approdoVicino;
   if (personaVicina) _invitoPorta.textContent = `${PORTA.nomeTasto}: parla — ${personaVicina.nome}`;
   else if (portaVicina) _invitoPorta.textContent = `${PORTA.nomeTasto}: entra — ${portaVicina.nome}`;
+  else if (approdoVicino) _invitoPorta.textContent = `${PORTA.nomeTasto}: imbarcati — ${approdoVicino.length === 1
+    ? `${NOMI_PASSAGGIO[approdoVicino[0].t.tipo]} per ${metaNave(approdoVicino[0]).nome}` : 'scegli la barca'}`;
   else if (monta) _invitoPorta.textContent = `${PORTA.nomeTasto}: monta in sella`;
 }
 

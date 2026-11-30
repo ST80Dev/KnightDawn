@@ -129,6 +129,17 @@ export function disegnaPercorso(ctx, punti, P, dpr) {
   };
   ctx.strokeStyle = 'rgba(255, 246, 224, 0.85)'; ctx.lineWidth = 5 * dpr; traccia();
   ctx.strokeStyle = COLORE_PERCORSO; ctx.lineWidth = 2.6 * dpr; ctx.setLineDash([7 * dpr, 4 * dpr]); traccia();
+  // I tratti in barca (passo 4): sopra, a puntini blu.
+  if (punti.some((p) => p.nave)) {
+    ctx.strokeStyle = '#1f4f8a'; ctx.lineWidth = 3.2 * dpr; ctx.setLineDash([2 * dpr, 4 * dpr]);
+    ctx.beginPath();
+    for (let i = 1; i < punti.length; i++) {
+      if (!punti[i].nave) continue;
+      const [x0, y0] = P(punti[i - 1].x, punti[i - 1].z), [x1, y1] = P(punti[i].x, punti[i].z);
+      ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
+    }
+    ctx.stroke();
+  }
   ctx.setLineDash([]);
   const [ax, ay] = P(punti[punti.length - 1].x, punti[punti.length - 1].z);
   ctx.fillStyle = COLORE_PERCORSO; ctx.strokeStyle = '#fff6e0'; ctx.lineWidth = 1.5 * dpr;

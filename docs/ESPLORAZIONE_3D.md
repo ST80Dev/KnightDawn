@@ -4623,7 +4623,7 @@ alta qualità. Il mondo più grande di 2×2 km non è più escluso: è pianifica
 - **Da fare:** i pali non sono ostacoli (ci si passa attraverso); niente cartelli sui sentieri (al più un ometto di pietre);
   il pannello mostra il nome corto (quello del legno): il nome completo resta sulla Carta.
 
-## G2 — Viaggio sulla Carta (30/11/2026) — piano approvato dall'utente, passi 1–2 uniti (PR #341, #344), passo 3 fatto, da provare
+## G2 — Viaggio sulla Carta (30/11/2026) — piano approvato dall'utente, passi 1–3 uniti (PR #341, #344, #348), passo 4 fatto, da provare
 
 La Carta di sviluppo diventa di gioco (`docs/GDD.md` §3 «Viaggio» e §5). Piano approvato: **5 passi, una PR ciascuno**;
 file nuovi approvati: `js/mondo/viaggio.js` (percorso e costi, senza DOM, verificabile in Node) e `js/3d/viaggio.js`
@@ -4692,7 +4692,7 @@ del cavallo al passo.
   la strada; poi il racconto del tratto fatto. **Arrivo**: come al passo 1. Salvando durante il viaggio si riprende nella
   Scena dove era arrivato il segnalino. In Libera nulla cambia (arrivo immediato).
 
-### Passo 3 — eventi lungo la strada (fatto, da provare)
+### Passo 3 — eventi lungo la strada (unito, PR #348, da provare)
 - A ogni ora canonica scoccata in cammino (`passo` di `creaCammino`, il Calendar già avanzato): prima gli incarichi
   (`Incarichi.eventoDiViaggio({ x, z, neiLuoghi, raggio })`, raggio mezzo Passo + 300 m, accordo con la sessione
   Missioni; se c'è una tappa: niente tiro, `Incarichi.mostra` e il cammino riprende alla chiusura), poi un tiro:
@@ -4705,3 +4705,19 @@ del cavallo al passo.
 - **Da tenere d'occhio**: di persona gli incontri sono più fitti (fuori strada ~0,35 al km, cioè quasi uno per Passo;
   su strada ~0,1 al km); sulla Carta, ai numeri approvati, 1 ogni 7–10 Passi: viaggiare sulla Carta è più tranquillo che
   di persona. Da ritarare dopo la prova dell'utente.
+
+### Passo 4 — traghetti, mare, barcaiolo (fatto, da provare)
+- Le tratte di `carta.traghetti` sono archi del percorso (`reteViaggio().navi`: dalla cella di terra di un capo a quella
+  dell'altro, nei due versi); costo = il loro tempo (`tariffaNave`): attesa (traghetto 30 min, barcaiolo 15, nave 3 h) più
+  i km alla velocità della barca (2,25× a piedi, ~11 km per Passo). Prezzi: traghetto 1 oro, barcaiolo 2, nave 1 oro ogni
+  10 km (almeno 3), cavallo +1; tratta `isolata` al più 1 oro e, senza soldi, si paga lavorando (+1 Passo). Il percorso
+  usa solo le tratte che ci si può permettere (le isolate sempre). In barca niente Forza né vigore; sulla Carta i tratti in
+  barca sono a puntini blu, sulla rotta della tratta.
+- Nel riquadro della meta: una riga per tratta (km, tempo con l'attesa, prezzo). Nel cammino, all'imbarco, il riquadro a
+  lato: «Imbarcati (N oro)» o «Lavora in cambio del passaggio», «Fermati qui»; il barcaiolo non rema col buio (si aspetta
+  Prima). In barca niente soste serali né eventi, e «Fermati qui» aspetta l'approdo.
+- Nella Scena, entro 35 m dal capo di una tratta: «E: imbarcati — il traghetto per …» (più barche: si sceglie); apre il
+  viaggio verso l'altra riva (in Libera subito).
+- Misure (Node): seme 570549, 10 tratte, nessuna meta irraggiungibile (prima 1: un accampamento su un'isola), 290 mete su
+  529 con una barca nel percorso migliore dalla rocca di partenza; semi 6 e 19: 7 e 4 mete raggiungibili solo in barca,
+  tutte raggiunte. Nessuna tratta non isolata più lenta del suo giro a piedi (10 + 9 + 5 tratte).
