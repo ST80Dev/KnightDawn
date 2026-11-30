@@ -30,7 +30,36 @@ export const VIAGGIO_CARTA = {
   // Punto d'arrivo (docs/GDD.md §3 «Scelta della meta»): fuori dal luogo, a qualche decina di metri, sul lato da cui
   // si arriva. Per rocche, città e monasteri il punto fuori dalla porta lo dà la Scena (main.js, partenzaDelSito).
   fuoriDalSito: 40,         // m oltre il raggio d'ingombro del sito
+  // Tratte via acqua (G2, passo 4; carta.traghetti) [proposta approvata dall'utente, 30/11/2026]: la barca va a 2,25×
+  // il passo a piedi; attesa d'imbarco in ore; prezzi in oro (cavallo +1). Una tratta `isolata` (unica via per un
+  // luogo) costa al più 1 oro e, senza soldi, si paga lavorando (`lavoroPassi`). Il barcaiolo va solo di giorno.
+  nave: {
+    velocita: 2.25,
+    attesa: { traghetto: 0.5, barcaiolo: 0.25, mare: 3 },
+    prezzo: { traghetto: 1, barcaiolo: 2, mareOgni: 10, mareMinimo: 3, cavallo: 1 },
+    isolataMassimo: 1,
+    lavoroPassi: 1,
+  },
 };
+
+/** Ore e prezzo di una tratta: { passi (attesa compresa), attesa (Passi), oro, lavoro (Passi in più se si paga lavorando) }. */
+export function tariffaNave(t, { cavallo = false, oro = Infinity, viaggio } = {}) {
+  const N = VIAGGIO_CARTA.nave, V = costanti({ viaggio });
+  const attesa = N.attesa[t.tipo] / 3;                       // ore → Passi (3 ore)
+  const kmPerPasso = V.METRI_PER_PASSO / 1000 * N.velocita;
+  const passi = attesa + t.km / kmPerPasso;
+  let prezzo = t.tipo === 'mare' ? Math.max(N.prezzo.mareMinimo, Math.ceil(t.km / N.prezzo.mareOgni)) : N.prezzo[t.tipo];
+  if (cavallo) prezzo += N.prezzo.cavallo;
+  if (t.isolata) prezzo = Math.min(prezzo, N.isolataMassimo);
+  const lavoro = t.isolata && oro < prezzo ? N.lavoroPassi : 0;
+  return { passi, attesa, oro: lavoro ? 0 : prezzo, lavoro };
+}
+/** Il nome del capo di una tratta (villaggio o rocca con il nome), o null. */
+export function nomeCapo(carta, capo) {
+  const l = capo.sorta === 'rocca' ? carta.luoghi?.[capo.sito] : capo.sorta === 'villaggio' ? carta.siti?.[capo.sito] : null;
+  if (!l) return null;
+  return capo.sorta === 'villaggio' ? (l.nome ? `Villaggio di ${l.nome}` : null) : nomeCompleto({ ...l, tipo: l.tipo ?? 'rocca' });
+}
 
 const DIREZIONI = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
@@ -70,8 +99,18 @@ export function reteViaggio(carta) {
   }
   const acqua = new Uint8Array(n);
   for (let i = 0; i < n; i++) acqua[i] = carta.mare[i] || (carta.acque && carta.acque[i] !== 0) ? 1 : 0;
-  carta._reteViaggio = { passi, suStrada, acqua };
-  return carta._reteViaggio;
+  // Tratte via acqua: dalla cella di terra di un capo a quella dell'altro, nei due versi (cella → [{ j, t, da, a }]).
+  const navi = new Map();
+  const rete = { passi, suStrada, acqua, navi };
+  for (const t of carta.traghetti ?? []) {
+    const ka = cellaDiTerra(carta, rete, t.a.px ?? t.a.x * carta.cella, t.a.pz ?? t.a.y * carta.cella);
+    const kb = cellaDiTerra(carta, rete, t.b.px ?? t.b.x * carta.cella, t.b.pz ?? t.b.y * carta.cella);
+    if (ka < 0 || kb < 0 || ka === kb) continue;
+    (navi.get(ka) || navi.set(ka, []).get(ka)).push({ j: kb, t, da: t.a, a: t.b });
+    (navi.get(kb) || navi.set(kb, []).get(kb)).push({ j: ka, t, da: t.b, a: t.a });
+  }
+  carta._reteViaggio = rete;
+  return rete;
 }
 
 /** Fattore fuori strada per entrare nella cella k. */
@@ -157,6 +196,8 @@ export function cercaPercorso(carta, da, a, opzioni = {}) {
   if (k0 < 0 || k1 < 0) return null;
   const sal = V.METRI_PER_METRO_SALITA;
   const g = new Float64Array(n).fill(Infinity), da_ = new Int32Array(n).fill(-1), chiuso = new Uint8Array(n);
+  const viaNave = new Map();                         // cella → tratta con cui ci si è arrivati
+  const oro = opzioni.oro ?? Infinity, cavallo = !!opzioni.cavallo;
   const c1 = k1 % cols, r1 = (k1 / cols) | 0;
   const h = (k) => Math.hypot((k % cols) - c1, ((k / cols) | 0) - r1) * cella;   // ammissibile: ×1, senza salita
   const coda = creaCoda(n);
@@ -179,7 +220,15 @@ export function cercaPercorso(carta, da, a, opzioni = {}) {
       const f = rete.passi.has(k * n + j) ? 1 : fattoreFuori(carta, j);
       const costo = L * f + Math.max(0, quota[j] - quota[k]) * sal;
       const ng = g[k] + costo;
-      if (ng < g[j]) { g[j] = ng; da_[j] = k; coda.metti(j, ng + h(j)); }
+      if (ng < g[j]) { g[j] = ng; da_[j] = k; viaNave.delete(j); coda.metti(j, ng + h(j)); }
+    }
+    // Tratte via acqua (passo 4): il costo è il loro tempo, in metri a piedi; senza i soldi solo le tratte isolate.
+    for (const e of opzioni.senzaNavi ? [] : rete.navi.get(k) ?? []) {
+      if (chiuso[e.j]) continue;
+      const tf = tariffaNave(e.t, { cavallo, oro, viaggio: V });
+      if (!e.t.isolata && tf.oro > oro) continue;
+      const ng = g[k] + (tf.passi + tf.lavoro) * V.METRI_PER_PASSO;
+      if (ng < g[e.j]) { g[e.j] = ng; da_[e.j] = k; viaNave.set(e.j, { ...e, tariffa: tf }); coda.metti(e.j, ng + h(e.j)); }
     }
   }
   if (!Number.isFinite(g[k1])) return null;
@@ -189,29 +238,60 @@ export function cercaPercorso(carta, da, a, opzioni = {}) {
   // Linea: il punto di partenza, i centri delle celle di mezzo, il punto d'arrivo.
   const centro = (k) => ({ x: ((k % cols) + 0.5) * cella, z: (((k / cols) | 0) + 0.5) * cella });
   const punti = [{ x: da.x, z: da.z, strada: false, k: k0 }];
-  for (let s = 1; s < celle.length - 1; s++) punti.push({ ...centro(celle[s]), strada: rete.passi.has(celle[s - 1] * n + celle[s]), k: celle[s] });
-  if (celle.length > 1) punti.push({ x: a.x, z: a.z, strada: rete.passi.has(celle[celle.length - 2] * n + k1), k: k1 });
-  else punti.push({ x: a.x, z: a.z, strada: false, k: k1 });
+  const navi = [];
+  for (let s = 1; s < celle.length; s++) {
+    const k = celle[s], ultimo = s === celle.length - 1, e = viaNave.get(k);
+    if (e) {
+      // La rotta della tratta (celle della Carta), dal molo di partenza a quello d'arrivo: ogni punto porta `nave`.
+      const R = e.t.rotta, avanti = e.da === e.t.a;
+      const xs = [], zs = [];
+      for (let i = 0; i < R.x.length; i++) { const ii = avanti ? i : R.x.length - 1 - i; xs.push(R.x[ii] * cella); zs.push(R.y[ii] * cella); }
+      const nave = { t: e.t, da: e.da, a: e.a, tariffa: e.tariffa };
+      navi.push(nave);
+      punti.push({ x: e.da.px, z: e.da.pz, strada: false, k: celle[s - 1] });
+      for (let i = 1; i < xs.length - 1; i++) punti.push({ x: xs[i], z: zs[i], strada: false, k, nave });
+      punti.push({ x: e.a.px, z: e.a.pz, strada: false, k, nave });
+      if (ultimo) punti.push({ x: a.x, z: a.z, strada: false, k });
+      continue;
+    }
+    punti.push(ultimo ? { x: a.x, z: a.z, strada: rete.passi.has(celle[s - 1] * n + k), k }
+      : { ...centro(k), strada: rete.passi.has(celle[s - 1] * n + k), k });
+  }
+  if (celle.length === 1) punti.push({ x: a.x, z: a.z, strada: false, k: k1 });
   // Costi sui tratti veri (il primo e l'ultimo partono e arrivano nei punti esatti, non nei centri delle celle).
-  let metri = 0, metriStrada = 0, salita = 0, equivalenti = 0;
+  let metri = 0, metriStrada = 0, salita = 0, equivalenti = 0, equivalentiTerra = 0, metriNave = 0, passiNave = 0;
+  // In barca: il tempo della tratta si distribuisce sui suoi tratti in proporzione alla lunghezza.
+  const lungoNave = new Map();
+  for (let s = 1; s < punti.length; s++) if (punti[s].nave) lungoNave.set(punti[s].nave, (lungoNave.get(punti[s].nave) ?? 0) + Math.hypot(punti[s].x - punti[s - 1].x, punti[s].z - punti[s - 1].z));
   punti[0].c = 0; punti[0].m = 0;
   for (let s = 1; s < punti.length; s++) {
     const p = punti[s - 1], q = punti[s];
     const L = Math.hypot(q.x - p.x, q.z - p.z);
+    if (q.nave) {
+      const tf = q.nave.tariffa, quota_ = L / (lungoNave.get(q.nave) || 1);
+      const pn = (tf.passi + tf.lavoro) * quota_;
+      passiNave += pn; metriNave += L; metri += L;
+      equivalenti += pn * V.METRI_PER_PASSO;
+      q.c = equivalenti; q.m = metri;
+      continue;
+    }
     const f = q.strada ? 1 : fattoreFuori(carta, q.k);
     const su = Math.max(0, quota[q.k] - quota[p.k]);
     metri += L; if (q.strada) metriStrada += L;
     salita += su;
     equivalenti += L * f + su * sal;
+    equivalentiTerra += L * f + su * sal;
     q.c = equivalenti; q.m = metri;      // progressivi: per il viaggio animato (passo 2), il punto dopo N m equivalenti
   }
-  const cavallo = !!opzioni.cavallo;
-  const passi = equivalenti / (cavallo ? V.METRI_PER_PASSO_CAVALLO : V.METRI_PER_PASSO);
+  const passi = equivalentiTerra / (cavallo ? V.METRI_PER_PASSO_CAVALLO : V.METRI_PER_PASSO) + passiNave;
   // Forza: come la corsetta nella Scena (Knight.consumaForzaMetri, moltiplicatore 1), in sella con lo sconto del cavallo.
-  const forza = equivalenti * (cavallo ? 0.7 : 1) * (opzioni.forzaMax ?? 100) / V.METRI_PER_FORZA_PIENA;
-  // Vigore: al passo (VIAGGIO.METRI_PER_VIGORE.passo), sulla distanza fatta.
-  const vigore = cavallo ? metri / V.METRI_PER_VIGORE.passo : 0;
-  return { punti: punti.map(({ x, z, strada, c, m }) => ({ x, z, strada, c, m })), metri, metriStrada, salita, equivalenti, passi, forza, vigore };
+  // In barca niente Forza né vigore.
+  const forza = equivalentiTerra * (cavallo ? 0.7 : 1) * (opzioni.forzaMax ?? 100) / V.METRI_PER_FORZA_PIENA;
+  // Vigore: al passo (VIAGGIO.METRI_PER_VIGORE.passo), sulla distanza fatta a terra.
+  const vigore = cavallo ? (metri - metriNave) / V.METRI_PER_VIGORE.passo : 0;
+  const oroNavi = navi.reduce((t, e) => t + e.tariffa.oro, 0);
+  return { punti: punti.map(({ x, z, strada, c, m, nave }) => ({ x, z, strada, c, m, ...(nave ? { nave } : {}) })),
+    navi, oroNavi, metriNave, passiNave, equivalentiTerra, metri, metriStrada, salita, equivalenti, passi, forza, vigore };
 }
 
 /**
@@ -219,13 +299,15 @@ export function cercaPercorso(carta, da, a, opzioni = {}) {
  * costi sommati. null se un tratto non ha via per terra; `rotto` dice quale (indice del punto d'arrivo del tratto).
  */
 export function cercaPercorsoTappe(carta, punti, opzioni = {}) {
-  const tot = { punti: [], metri: 0, metriStrada: 0, salita: 0, equivalenti: 0, passi: 0, forza: 0, vigore: 0, tratti: [] };
+  const tot = { punti: [], metri: 0, metriStrada: 0, salita: 0, equivalenti: 0, passi: 0, forza: 0, vigore: 0, tratti: [],
+    navi: [], oroNavi: 0, metriNave: 0, passiNave: 0, equivalentiTerra: 0 };
   for (let s = 1; s < punti.length; s++) {
     const p = cercaPercorso(carta, punti[s - 1], punti[s], opzioni);
     if (!p) return { rotto: s };
     const c0 = tot.equivalenti, m0 = tot.metri;    // i progressivi continuano da un tratto all'altro
     tot.punti.push(...(s > 1 ? p.punti.slice(1) : p.punti).map((q) => ({ ...q, c: q.c + c0, m: q.m + m0 })));
-    for (const k of ['metri', 'metriStrada', 'salita', 'equivalenti', 'passi', 'forza', 'vigore']) tot[k] += p[k];
+    for (const k of ['metri', 'metriStrada', 'salita', 'equivalenti', 'passi', 'forza', 'vigore', 'oroNavi', 'metriNave', 'passiNave', 'equivalentiTerra']) tot[k] += p[k];
+    tot.navi.push(...p.navi);
     tot.tratti.push(p);
   }
   return tot;
