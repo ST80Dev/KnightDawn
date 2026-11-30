@@ -21,6 +21,7 @@ import { createRoccaAPezzi } from './rocca3d.js';
 import { creaCaseCampagna, quotaFinestre, creaFuocoCampo, FUOCO_CAMPO } from './edifici3d.js';
 import { createBorgoAPezzi } from './borgo3d.js';
 import { createVillaggioAPezzi, createMonasteroAPezzi, createEremoAPezzi, createMulinoAPezzi, createCapanneAPezzi, pianoDelSito } from './villaggio3d.js';
+import { createPassiAPezzi, luoghiDiPasso, pianoDelPasso, raggioPasso } from './passi3d.js';
 import { createRovinaAPezzi, createMisteroAPezzi } from './rovine3d.js';
 import { approdiDelBlocco, creaApprodo } from './approdi3d.js';
 import { raggioSito, climaDelLuogo } from '../mondo/siti.js';
@@ -697,6 +698,10 @@ const RIGHE_CRONISTA = {
   colombaia: 'Un battito d\'ali nel buio: i colombi tornano al loro fusto di pietra.',
   scuderia: 'Selle lucide e cavalli da battaglia: nessuno li monta senza permesso.',
   foresteria: 'Letti per i pellegrini, una brocca d\'acqua e nessuna domanda.',
+  // Luoghi di passo (passi3d.js): le stesse righe stanno anche sulle porte (e.riga).
+  ospizio: 'Un frate vi apre senza domande: pane, una zuppa calda e un pagliericcio per chi attraversa il passo.',
+  sentinella: 'Una scala di legno, una branda e una finestra sulla strada: di qui si vede chi sale dal passo.',
+  corpoGuardia: 'Un fuoco basso, lance appoggiate al muro e un registro di chi è passato e quanto ha pagato.',
   infermeria: 'Pochi letti, erbe e silenzio: qui si guarisce o si prega.',
   dormitorio: 'File di giacigli sotto le travi; di giorno non c\'è nessuno.',
   biblioteca: 'Banchi da copista, inchiostro e pergamene legate con cura.',
@@ -1920,6 +1925,9 @@ function* costruisciVillaggi(cx, cz, ter) {
       : yield* createVillaggioAPezzi(suoloMondo, s, x, z, carta, cx, cz));
   }
   if (capanne.length) out.push(yield* createCapanneAPezzi(suoloMondo, capanne, cx, cz, carta));
+  // Luoghi di passo (passi3d.js): segno dei valichi, posti di guardia, ospizi, accampamenti; un oggetto solo per blocco.
+  const passi = luoghiDiPasso(carta).filter((l) => Math.abs(l.x - cx) <= half + raggioPasso(l) + 50 && Math.abs(l.z - cz) <= half + raggioPasso(l) + 50);
+  if (passi.length) out.push(yield* createPassiAPezzi(suoloMondo, passi, cx, cz, carta));
   // M8, passo 3: i monasteri sono rocche che hanno cambiato tipo, quindi hanno già il terrapieno e il poligono del
   // piano; `costruisciRocche` li salta e li costruiamo qui, con la stessa regola di inclusione delle rocche.
   for (const l of carta?.luoghi ?? []) {
@@ -2001,7 +2009,8 @@ function* preparaMondo(desc) {
       // Rovine e abbandonati: cerchio più stretto, gli alberi stanno fuori dai muri ma il bosco se li riprende.
       ...(carta.siti || []).filter((s) => s.tipo === 'rovina' || s.tipo === 'abbandonato').map((s) => pianoDelSito(s, 0.45)),
       // Grotte e luoghi del fantastico: cerchio ancora più stretto, stanno dentro il paesaggio che li circonda.
-      ...(carta.siti || []).filter((s) => s.tipo === 'grotta' || s.tipo === 'fantastico').map((s) => pianoDelSito(s, 0.4))], mare: true,
+      ...(carta.siti || []).filter((s) => s.tipo === 'grotta' || s.tipo === 'fantastico').map((s) => pianoDelSito(s, 0.4)),
+      ...luoghiDiPasso(carta).map((l) => pianoDelPasso(l))], mare: true,
   }, MS_PEZZO);
   const legna = contaLegna(posVeg, meta.cellSize * (meta.cols - 1) / 2);   // per il fuoco del campo
   yield 'posizione vegetazione';
@@ -2122,11 +2131,13 @@ function applicaMondo(p, scambio = false) {
     vegetazione?.quotaOstacoli ? [vegetazione] : []);
   // Persone ai loro posti e per le strade (passo 7), sul suolo composto. Al cambio di blocco (scambiaBlocco) si rifanno
   // con rocche e borghi, già nelle coordinate del blocco nuovo: non serve spostarle (abitanti.sposta resta per altri usi).
-  if (rocche.length) {
+  // Con rocche e borghi anche i luoghi che portano le loro persone (passi3d.js: guardie dei valichi, accampamenti).
+  const conPersone = [...rocche, ...villaggi.filter((v) => v.persone?.length || v.edifici?.some((e) => e.tipo === 'ospizio'))];
+  if (conPersone.length) {
     // I modelli stanno in persone3d.js: tutte le persone del blocco in una sola InstancedMesh, agganciata dentro
     // `abitanti.object` così il profilatore la conta tra i «personaggi» e `libera()` la pulisce col resto.
     const persone = PERSONE_CAPSULE ? null : creaPersone();
-    abitanti = creaAbitanti({ rocche, quota: (x, z) => suolo.getHeight(x, z), seme: carta.seme,
+    abitanti = creaAbitanti({ rocche: conPersone, quota: (x, z) => suolo.getHeight(x, z), seme: carta.seme,
       creaPersona: persone?.creaPersona });
     const comune = persone?.finisci();
     if (comune) abitanti.object.add(comune);

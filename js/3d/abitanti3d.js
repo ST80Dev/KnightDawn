@@ -27,11 +27,13 @@ export const ABITANTI = {
 const RUOLO_EDIFICIO = {
   taverna: 'oste', fabbro: 'fabbro', stalla: 'stalliere', guaritore: 'guaritore', cappella: 'chierico',
   chiesa: 'chierico', salaArmi: 'maestroArmi', armeria: 'armaiolo', loggia: 'mercante', loggiaGrande: 'mercante',
+  ospizio: 'frate',
 };
 export const NOMI_RUOLI = {
   oste: "L'oste", fabbro: 'Il fabbro', stalliere: 'Lo stalliere', guaritore: 'Il guaritore', chierico: 'Il chierico',
   maestroArmi: "Il maestro d'armi", armaiolo: "L'armaiolo", mercante: 'Un mercante', guardia: 'Una guardia',
   popolano: 'Un popolano', popolana: 'Una popolana', bambino: 'Un bambino',
+  frate: 'Un frate', soldato: 'Un soldato', brigante: 'Un brigante',
 };
 export const RIGHE_PERSONE = {
   oste: '«Vino, zuppa e un pagliericcio: per chi paga c\'è sempre posto.»',
@@ -46,11 +48,15 @@ export const RIGHE_PERSONE = {
   popolano: 'Un cenno del capo, e tira dritto per la sua strada.',
   popolana: 'Vi squadra un momento, poi torna alle sue faccende.',
   bambino: 'Vi fissa a bocca aperta, poi scappa via ridendo.',
+  frate: '«Il passo è aperto, ma la neve non avvisa. Se cala la nebbia, fermatevi qui.»',
+  soldato: '«Siamo di guardia alla strada. Voi da dove venite, e per conto di chi?»',
+  brigante: 'Vi squadra dalla testa alle armi, poi sputa nel fuoco senza dire niente.',
 };
 const COLORI = {
   popolano: ['#6b5a44', '#7a6a50', '#5a4a3a', '#8a7458'], popolana: ['#7a5a48', '#6a6a50', '#8a6a5a', '#5a5040'],
   bambino: ['#7a6a50', '#8a7458'], mercante: ['#6a2c2a', '#2f4a6a'], chierico: ['#3a3430'], oste: ['#6b4a30'],
-  fabbro: ['#3a3028'], stalliere: ['#5a4a30'], guaritore: ['#4a5a3a'], maestroArmi: ['#555555'], armaiolo: ['#4a4038'],
+  fabbro: ['#3a3028'], stalliere: ['#5a4a30'], frate: ['#4a3a2c', '#5a4a38'], soldato: ['#6a2420', '#5a2a22'],
+  brigante: ['#3a352c', '#4a3f30', '#2e2a24'], guaritore: ['#4a5a3a'], maestroArmi: ['#555555'], armaiolo: ['#4a4038'],
 };
 const PELLE = ['#d9b08c', '#c99872', '#b07d5a', '#e0bd9a'];
 
@@ -145,6 +151,8 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
       const x = p.x + p.nx * fuori - p.nz * lato, z = p.z + p.nz * fuori + p.nx * lato;
       aggiungi(ruolo, x, z, versoDi(p.nx, p.nz) + (rnd() - 0.5) * 0.8, { notturno: ruolo === 'oste' });
     }
+    // Persone portate dal luogo stesso (passi3d.js: guardie dei valichi, chi vive negli accampamenti), nel blocco.
+    for (const p of r.persone ?? []) aggiungi(p.ruolo, p.x, p.z, p.dir, { veste: p.veste, notturno: !!p.notturno });
     if (!blocco || !r.porta) continue;
     // Guardie: due fuori dalla porta del borgo, una fuori da quella della rocca.
     // Il posto non è più fisso: fuori dalla porta c'è spesso una rampa o un pianerottolo con i parapetti, e uno
