@@ -356,8 +356,11 @@ compila (`nascondiLuciDi`). Dopo ogni caricamento, scambio di blocco, nascita di
 `compileAsync` della scena intera (headless 2,5 ms, una volta). Headless, percorso di prova e tre cambi di blocco:
 nessun programma nuovo nella scena di gioco (prima 4 nel percorso), sempre 6 luci puntiformi.
 **Regola:** niente `PointLight` nuove durante il gioco; una sorgente in più passa dalle luci vicine (`sorgenti`).
-Resta aperto: la cottura del suolo al cambio di blocco compila ~15 programmi (scena di cottura) nei fotogrammi della
-preparazione (`terrain.js`, `cuociMesh` e anelli).
+**Programmi della cottura** (`terrain.js`, `tieniCottura`): la cottura del suolo al cambio di blocco ricompilava 12–15
+programmi nei fotogrammi della preparazione (1–3 a pezzo), perché ogni materiale di cottura si liberava subito dopo il
+disegno e three.js buttava il programma con lui. Ora resta vivo l'ultimo materiale di ogni variante (al più 4–5) e si
+libera il precedente solo dopo il disegno con il nuovo. Headless, tre cambi di blocco: **0 programmi nuovi** (prima 15
+a cambio).
 ### Ordine di disegno del suolo (30/11/2026)
 
 Misura dell'utente (borgo con il mare, `centro=97114,80674`): terreno 6,2 ms (blocco 4,3, orizzonte 1,9) su 4,5.
