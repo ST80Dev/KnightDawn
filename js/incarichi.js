@@ -27,6 +27,12 @@
 //                                   `entro` m), legato all'accettazione; oltre `max` m l'incarico lì non si offre
 //        { fuori: true, oltre }     ovunque fuori dai luoghi abitati, oltre `oltre` m dal luogo dell'offerta
 //        { qui: true }              subito dopo la scelta che la apre, nello stesso posto
+//        { carro: { min, max } }    un carro sulla strada, vicino al cavaliere, con una meta fra min e max m di strada
+//                                   (carri3d.js, carri.vicini): la tappa lega quel carro (ist.carro)
+//        { scorta: true }           accompagnare il carro legato: nessuna carta; il motore 3D segnala gli esiti
+//                                   (Incarichi.segnala / scortaTick) e la tappa va a `esiti[nome]`: arrivato, sparito,
+//                                   abbandonato (il cavaliere si è allontanato), agguato (una volta, a metà strada,
+//                                   con probabilità `agguato`), ricomincia (il carro non c'è più dopo un salvataggio)
 // ore:   'giorno' (Prima–Nona) | 'sera' (da Vespri) | 'notte' (da Compieta): la tappa si apre solo allora
 // attende: la tappa è aperta ma si gioca solo quando le tappe elencate sono fatte (passi in ordine libero)
 // Scelta = { text, prereq(ctx), prereqLabel, serveFatto, minuti, effects, racconto, reply, fatto,
@@ -260,10 +266,25 @@ const Incarichi = {
     for (const a of this.attivi) for (const tid of this.tappeAttive(a)) {
       const t = this.tappa(a, tid);
       let dentro;
-      if (t.dove.sito) {
+      if (t.dove.carro) {
+        // Un carro adatto vicino al cavaliere (pos.carri: carri.vicini); fra due carte, almeno RIPRESA_FUORI m di cammino.
+        // Anche un carro diretto a un incrocio (meta null): lì può cambiare strada, e la scorta finisce dove arriva.
+        const c = (pos.carri || []).find(v => !v.trattenuto && v.verso
+          && v.verso.metri >= (t.dove.carro.min || 0) && v.verso.metri <= (t.dove.carro.max || Infinity));
+        if (a.dentro[tid] === true) a.dentro[tid] = { x: pos.x, z: pos.z };
+        const qui = a.dentro[tid];
+        if (qui && Math.hypot(qui.x - pos.x, qui.z - pos.z) > this.RIPRESA_FUORI) a.dentro[tid] = false;
+        if (c && !a.dentro[tid] && this.oraVa(t.ore)) {
+          a.dentro[tid] = { x: pos.x, z: pos.z };
+          a.carro = c.id; a.metri0 = c.verso.metri;
+          return { ist: a, tid };
+        }
+        continue;
+      } else if (t.dove.sito) {
         const m = a.legami[tid], d = m ? Math.hypot(m.x - pos.x, m.z - pos.z) : Infinity;
-        if (a.dentro[tid] && d > this.RAGGIO_USCITA) a.dentro[tid] = false;
-        dentro = d < this.RAGGIO_ARRIVO;
+        const ra = pos.raggio || this.RAGGIO_ARRIVO;      // sulla Carta (eventoDiViaggio) il passo è più lungo
+        if (a.dentro[tid] && d > Math.max(this.RAGGIO_USCITA, 2 * ra)) a.dentro[tid] = false;
+        dentro = d < ra;
       } else if (t.dove.fuori) {
         // Fuori dai luoghi: dopo una carta si riapre quando si è tornati in un luogo o fatti 300 m.
         const ok = !pos.neiLuoghi && Math.hypot(a.origine.x - pos.x, a.origine.z - pos.z) > (t.dove.oltre || 400);
@@ -274,6 +295,53 @@ const Incarichi = {
       } else continue;
       if (dentro && !a.dentro[tid] && this.oraVa(t.ore)) { a.dentro[tid] = t.dove.fuori ? { x: pos.x, z: pos.z } : true; return { ist: a, tid }; }
     }
+    return null;
+  },
+  /** La tappa di scorta in corso di un incarico, o null. */
+  /**
+   * Viaggio sulla Carta (G2): a ogni Passo, prima del tiro degli eventi di viaggio. pos = { x, z, neiLuoghi, raggio? }
+   * in coordinate del mondo; raggio = metri entro cui un sito conta come raggiunto (circa mezzo Passo). Ritorna
+   * { ist, tid } (tappa da mostrare con Incarichi.mostra, viaggio in pausa, niente evento di viaggio in quel Passo) o null.
+   * Le tappe col carro e la scorta non si giocano sulla Carta.
+   */
+  eventoDiViaggio(pos) {
+    return this.tappaQui({ x: pos.x, z: pos.z, neiLuoghi: !!pos.neiLuoghi, raggio: pos.raggio, carri: [] });
+  },
+  // Incarichi.mostra(ist, tid, alChiudere): registrata da js/3d/main.js (carta della tappa; alChiudere quando la carta
+  // e gli scontri che ne seguono sono finiti).
+
+  scortaDi(ist) {
+    if (!this.attivi.includes(ist)) return null;
+    return this.tappeAttive(ist).find(t => this.tappa(ist, t).dove.scorta) || null;
+  },
+  /** Un esito della scorta (dal motore 3D): la tappa va a esiti[nome]. */
+  segnala(ist, tid, nome, ctx) {
+    const t = this.tappa(ist, tid);
+    if (!t || !t.esiti || !t.esiti[nome] || !this.attivi.includes(ist)) return false;
+    if (nome === 'agguato' && ist.agguatoFatto) return false;      // un agguato solo per scorta
+    if (nome === 'agguato') ist.agguatoFatto = true;
+    if (nome === 'ricomincia') { ist.carro = null; ist.trattenuto = false; }
+    this._vai(ist, tid, t.esiti[nome], ctx || {});
+    return true;
+  },
+  /**
+   * Ogni secondo, per una scorta in corso: stato = { esito: carri.esito, metri: strada che manca, distanza: cavaliere-carro }.
+   * Ritorna il nome dell'esito segnalato, o null.
+   */
+  scortaTick(ist, stato, ctx) {
+    const tid = this.scortaDi(ist);
+    if (!tid) return null;
+    const t = this.tappa(ist, tid);
+    let nome = null;
+    if (ist.carro == null || stato.esito == null) nome = 'ricomincia';
+    else if (stato.esito === 'arrivato') nome = 'arrivato';
+    else if (stato.esito === 'sparito') nome = 'sparito';
+    else if (stato.distanza > (t.dove.lontano || 600)) nome = 'abbandonato';
+    else if (!ist.agguatoFatto && t.esiti.agguato && ist.metri0 && stato.metri < ist.metri0 * 0.6) {
+      if (ist.agguatoPrevisto == null) ist.agguatoPrevisto = this.rng() < (t.agguato == null ? 0.5 : t.agguato);
+      if (ist.agguatoPrevisto) nome = 'agguato'; else ist.agguatoFatto = true;
+    }
+    if (nome && this.segnala(ist, tid, nome, ctx)) return nome;
     return null;
   },
   /** La tappa «qui» da giocare subito dopo una scelta, o null. */

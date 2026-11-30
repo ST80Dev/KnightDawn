@@ -28,6 +28,14 @@ borgo di partenza, senza committenti di casata.
   dell'offerta fra i tipi, legato all'accettazione; `entro` preferenza, `max` limite oltre il quale l'incarico lì non
   si offre); `fuori` (oltre `oltre` m dal luogo dell'offerta, fuori dai luoghi abitati; dopo «Non ora» si ripropone
   dopo 500 m); `qui` (subito dopo la scelta che la apre; se la carta si chiude con Esc si ripropone).
+  `carro` (`min`/`max` m dalla meta del carro: il primo carro vicino, non già trattenuto, si lega all'incarico);
+  `scorta` (nessuna carta: `Incarichi.scortaTick` guarda il carro legato e segue `esiti` — arrivato, sparito,
+  abbandonato oltre `lontano` m, agguato una volta con probabilità `agguato`, ricomincia se il carro non c'è più). Il 3D
+  trattiene il carro (`carri.trattieni`) mentre si gioca una carta dell'incarico.
+- **Viaggio sulla Carta (G2).** A ogni Passo, prima del tiro degli eventi di viaggio, G2 chiama
+  `Incarichi.eventoDiViaggio({ x, z, neiLuoghi, raggio })` (= `tappaQui` senza carri; `raggio` sostituisce i 70 m di
+  arrivo ai siti); se ritorna una tappa, la mostra con `Incarichi.mostra(ist, tid, alChiudere)` (registrata da main.js)
+  e riprende il viaggio in `alChiudere`. Partire sulla Carta con una scorta la fa perdere.
 - **Offerte.** Alle porte di tutti i borghi, villaggi e monasteri caricati nella Scena (`offerta.dove.luogo`:
   partenza, borgo, villaggio, ovunque; `oltre`/`entro` dal borgo di partenza). Ogni offerta c'è con probabilità `prob`
   per finestra di `durata` giorni e per luogo (stabile nella finestra: riaprendo la porta non cambia); al più 3 per
@@ -191,15 +199,27 @@ fino all'alba: Forza −15, 60 %). Paga: 4 oro, Onore +1, carne secca; o niente 
 soldato), vendere (20 oro, Onore −2, stima −3 del committente, +2 della rivale, fatto `dispaccio.venduto`), o colpirlo.
 Alla torre, poi al castellano: 10 oro, stima +2, rancore −1. Fallire: stima −2.
 
-**Non fatti in questo lotto, in attesa di PR della sessione Veicoli non ancora unite**: scorta di un carro (#286:
-`carri.vicini`, `carri.trattieni`, `carri.esito`) e voci di strada che portano a incarichi (#289:
-`Incarichi.voceDiStrada({ x, z, chi })` → `{ testo }` o null).
+### Lotto 4 (carri e voci di strada, 30/11/2026)
+
+| id | fase | rischio (dichiarato / misurato) | dove | paga |
+|---|---|---|---|---|
+| `errante.scorta` | errante | 3 / 2 | mercato di ogni luogo, di giorno, 50 % | 14 oro, Esp. 12 (o 9 oro, Onore +1) |
+
+**Il carro del mercante.** Il mercante chiede di scortare il primo carro che esce sulla strada. Tappa `incontro`
+(`dove.carro`: un carro entro 80 m dal cavaliere, a 1,2–9 km dalla sua meta o dal prossimo incrocio). Poi `viaggio`
+(`dove.scorta`): il carro va da sé; se il cavaliere si allontana oltre 600 m il carro è perso; una sola volta, dopo
+aver fatto il 40 % della strada, agguato col 60 % (banditi; pagare 8 oro; lasciare: Onore −1). All'arrivo la paga, o
+lasciarne una parte al carrettiere (Onore +1). Se il carro sparisce (fuori dalla Scena), fallito; se manca del tutto
+(ricaricata la pagina), si torna a `incontro`.
+
+**Voci di strada.** I viandanti a piedi (sessione Veicoli, `Incarichi.voceDiStrada({ x, z })`) parlano di un incarico
+offribile in un borgo o villaggio a 1–8 km: «a <nome del luogo>, laggiù, <direzione>, <cammino>». Una sola volta per
+incarico e luogo (`annunciati`: `strada:<id>@<luogo>`); nei villaggi solo gli incarichi da villaggio.
 
 ### Lotti successivi (proposta)
 
-- **Lotto 3, dopo l'investitura** (5–6): scorta di un carro sulla strada (serve `carri.vicini` e `carri.trattieni` in
-  carri3d.js, proposti dalla sessione Veicoli), pellegrino all'eremo o
-  al monastero, rovine di notte, approdo e barca, voce che porta a un'altra voce (incarichi intrecciati).
+- **Lotto 5** (4–5): rovine di notte, approdo e barca, voce che porta a un'altra voce (incarichi intrecciati), un
+  secondo incarico sui carri (inseguire un carro rubato).
 - **Eventi casuali** (8–12): di viaggio (fuori dai luoghi, come gli incontri: pioggia improvvisa, ponte rotto, viandante
   ferito, borsa trovata, scorciatoia sbagliata), di luogo (alle porte dopo la Veglia), alcuni negativi (furto nel sonno,
   cibo guasto, cavallo azzoppato), coi controlli della stessa verifica.

@@ -121,8 +121,17 @@ function struttura(def) {
   }
   for (const [tid, t] of Object.entries(tappe)) {
     const dove = t.dove || {};
-    const tipi = ['porta', 'sito', 'fuori', 'qui'].filter(k => dove[k]);
-    if (tipi.length !== 1) err(id, `tappa ${tid}: «dove» deve avere uno solo fra porta, sito, fuori, qui`);
+    const tipi = ['porta', 'sito', 'fuori', 'qui', 'carro', 'scorta'].filter(k => dove[k]);
+    if (tipi.length !== 1) err(id, `tappa ${tid}: «dove» deve avere uno solo fra porta, sito, fuori, qui, carro, scorta`);
+    if (dove.scorta) {
+      const e = t.esiti || {};
+      for (const k of ['arrivato', 'sparito', 'abbandonato', 'ricomincia']) if (!e[k]) err(id, `tappa ${tid}: la scorta non dice dove va con «${k}»`);
+      for (const [k, d] of Object.entries(e)) {
+        if (!['arrivato', 'sparito', 'abbandonato', 'agguato', 'ricomincia'].includes(k)) err(id, `tappa ${tid}: esito di scorta sconosciuto «${k}»`);
+        if (!FINI.has(d) && !tappe[d]) err(id, `tappa ${tid}: esito «${k}» verso «${d}» inesistente`);
+      }
+      if (e.ricomincia && tappe[e.ricomincia] && !tappe[e.ricomincia].dove.carro) err(id, `tappa ${tid}: «ricomincia» deve tornare a una tappa che trova un carro`);
+    }
     if (dove.porta && !Incarichi.RUOLI_PORTA.includes(dove.porta)) err(id, `tappa ${tid}: porta sconosciuta «${dove.porta}»`);
     if (dove.sito && (!Array.isArray(dove.sito) || dove.sito.some(x => !TIPI_SITO.includes(x)))) err(id, `tappa ${tid}: tipo di sito sconosciuto`);
     if (dove.sito && !(dove.max || dove.entro)) err(id, `tappa ${tid}: un sito senza «entro» né «max» può finire lontanissimo`);
@@ -131,7 +140,7 @@ function struttura(def) {
     if (!t.testo) err(id, `tappa ${tid}: senza testo`);
     if (!t.proposito) err(id, `tappa ${tid}: senza proposito per il diario`);
     for (const a of t.attende || []) if (!tappe[a]) err(id, `tappa ${tid}: attende una tappa inesistente «${a}»`);
-    if (!(t.opzioni || []).length) err(id, `tappa ${tid}: senza scelte`);
+    if (!(t.opzioni || []).length && !dove.scorta) err(id, `tappa ${tid}: senza scelte`);
     if (dove.qui && t.opzioni.some(s => Incarichi.ferma(s))) err(id, `tappa ${tid}: una tappa «qui» non può avere «Non ora»`);
     if (dove.qui && t.attende) err(id, `tappa ${tid}: una tappa «qui» non può attendere`);
     for (const s of t.opzioni || []) {
@@ -217,6 +226,16 @@ function esplora(def, stato, fattiNoti) {
       for (const tid of qui ? [qui] : attive) {
         ripristina(s);
         const t = Incarichi.tappa(Incarichi.attivi[0], tid);
+        if (t.dove.scorta) {
+          // Gli esiti li segnala il motore 3D: ognuno è una strada.
+          for (const nome of Object.keys(t.esiti)) {
+            ripristina(s);
+            const ist2 = Incarichi.attivi[0];
+            ist2.carro = 1;
+            if (Incarichi.segnala(ist2, tid, nome, ctx())) { giocate.add(tid); mosse++; pila.push(istantanea()); }
+          }
+          continue;
+        }
         oraA(oraPer(t.ore));
         const elenco = Incarichi.scelte(Incarichi.attivi[0], tid, ctx());
         const dopoOra = istantanea();
@@ -307,7 +326,14 @@ function simula(def, n = 400) {
     for (let k = 0; k < 60 && Incarichi.attivi.includes(ist); k++) {
       const q = Incarichi.segueSubito(ist), att = Incarichi.tappeAttive(ist);
       const tid = q || att[(Math.random() * att.length) | 0];
-      oraA(oraPer(Incarichi.tappa(ist, tid).ore));
+      const tt = Incarichi.tappa(ist, tid);
+      if (tt.dove.scorta) {
+        // Simulazione: arriva il più delle volte, a volte un agguato, di rado si perde il carro.
+        const r = Math.random();
+        Incarichi.segnala(ist, tid, ist.agguatoFatto || r < 0.4 ? (r < 0.9 || ist.agguatoFatto ? 'arrivato' : 'abbandonato') : (r < 0.9 ? 'agguato' : 'sparito'), contesto(def));
+        continue;
+      }
+      oraA(oraPer(tt.ore));
       const ok = Incarichi.scelte(ist, tid, contesto(def)).filter(e => e.disponibile && !Incarichi.ferma(e.scelta));
       if (!ok.length) break;
       const e = ok[(Math.random() * ok.length) | 0];

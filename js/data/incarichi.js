@@ -931,3 +931,61 @@ Incarichi.registra({
   ricompensa: { oro: 10, esperienza: 12, rep: { committente: 2, rivale: -1 } },
   fallimento: { testo: 'Il dispaccio non è arrivato. La {casata} lo saprà.', esperienza: 3, rep: { committente: -2 } },
 });
+
+// ═══ Lotto 4: dopo l'investitura, sulle strade (docs/MISSIONI.md §3) ═══════════════════════════════════════════════
+
+// ─── La scorta al carro (carri3d.js: carri.vicini, trattieni, esito) ─────────
+Incarichi.registra({
+  id: 'errante.scorta', fase: 'errante', titolo: 'Il carro del mercante', rischio: 3,
+  requisiti: () => _giorno(),
+  offerta: {
+    dove: { porta: 'mercato', luogo: 'ovunque' }, chi: 'Un mercante', prob: 0.5, durata: 3,
+    testo: 'Un mercante di panni ti trattiene per la manica. «I miei carri escono da qui ogni giorno, e ogni giorno ne manca un pezzo all\'arrivo. Mettiti al fianco del primo carro che vedi uscire sulla strada e non lasciarlo finché non arriva. Il carrettiere ti paga alla meta.»',
+    accetta: 'Accettare',
+    voce: { chi: 'Voce di mercato', testo: 'Un mercante cerca una spada che accompagni i suoi carri sulla strada.' },
+  },
+  scadenza: 2 * 24 * 60,
+  inizio: 'incontro',
+  tappe: {
+    incontro: {
+      dove: { carro: { min: 1200, max: 9000 } }, proposito: 'Trovare un carro sulla strada, vicino al borgo, e mettersi al suo fianco.',
+      titolo: 'Il carro', testo: 'Il carrettiere ti squadra dall\'alto della cassetta. «Sei tu quello del mercante? Allora cammina vicino, e tieni gli occhi aperti.»',
+      opzioni: [
+        { text: 'Mettersi al fianco del carro', vai: 'viaggio', reply: 'Il carro riparte cigolando. Tu al suo fianco.' },
+        NON_ORA,
+      ],
+    },
+    viaggio: {
+      dove: { scorta: true, lontano: 600 }, proposito: 'Scortare il carro fino alla sua meta, senza allontanarti.',
+      titolo: 'In viaggio', testo: 'Il carro avanza sulla strada.', opzioni: [],
+      agguato: 0.6,
+      esiti: { arrivato: 'arrivo', sparito: 'fallito', abbandonato: 'perso', agguato: 'agguato', ricomincia: 'incontro' },
+    },
+    agguato: {
+      dove: { qui: true }, proposito: 'Difendere il carro.',
+      titolo: 'Agguato', testo: 'A una curva della strada, tronchi di traverso. Dai cespugli escono uomini armati di bastoni e coltelli. «Il carro resta qui. Voi potete andare.»',
+      opzioni: [
+        { text: 'Difendere il carro', combat: { enemy: 'banditi.boscaglia', vittoria: 'viaggio', stallo: 'viaggio', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Pagare il passaggio (8 oro)', prereq: ctx => ctx.knight.oro >= 8, prereqLabel: '(servono 8 oro)',
+          effects: [{ type: 'oro', delta: -8 }], vai: 'viaggio', reply: 'Contano le monete, spostano i tronchi. Il carrettiere non dice una parola.' },
+        { text: 'Lasciare il carro ai briganti', vai: 'fallito', effects: [{ type: 'onore', delta: -1 }], reply: 'Il carrettiere ti guarda andare via.' },
+      ],
+    },
+    perso: {
+      dove: { qui: true }, proposito: 'Il carro.',
+      titolo: 'Il carro è lontano', testo: 'Ti volti: il carro non si vede più. Era il tuo compito restargli vicino.',
+      opzioni: [{ text: 'Lasciar perdere', vai: 'fallito' }],
+    },
+    arrivo: {
+      dove: { qui: true }, proposito: 'Riscuotere la paga.',
+      titolo: 'Alla meta', testo: 'Il carro si ferma. Il carrettiere scende, si stira la schiena e fruga nella borsa.',
+      opzioni: [
+        { text: 'Prendere la paga', vai: 'riuscito', reply: 'Monete del mercante, contate due volte.' },
+        { text: 'Lasciare al carrettiere la sua parte della paga', vai: 'riuscito', ricompensa: { oro: 9, onore: 1, esperienza: 12 },
+          reply: 'Il carrettiere ti batte una mano sulla spalla.' },
+      ],
+    },
+  },
+  ricompensa: { oro: 14, esperienza: 12 },
+  fallimento: { testo: 'Il mercante saprà che il carro non è arrivato con te.', esperienza: 3 },
+});
