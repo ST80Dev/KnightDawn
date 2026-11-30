@@ -78,5 +78,6 @@ architettura: quelle stanno in `docs/`. Aggiornare la fase corrente a ogni cambi
 
 ## Fase corrente
 
-**G1, Veglia giocabile** (`docs/EARLY_GAME.md` §7; passi 1–4 uniti, passo 5 incontri con gli animali da provare, 5b Veglia più lunga nel contado, poi il 6: investitura a riquadri e abiti); ordine delle milestone
-in `docs/GDD.md` §5. La grafica prosegue quando un passo di gioco la richiede, nel budget di `docs/PRESTAZIONI.md`.
+**G1, Veglia giocabile: fatta** (30/11/2026; `docs/EARLY_GAME.md` §7, passi 1–6 uniti), in collaudo dall'utente. Prossima:
+**G2, viaggio sulla Carta** (`docs/GDD.md` §5). In parallelo: prestazioni (scatti, terreno, edifici) nel budget di
+`docs/PRESTAZIONI.md`. La grafica prosegue quando un passo di gioco la richiede.
