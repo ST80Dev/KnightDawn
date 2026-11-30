@@ -1252,6 +1252,86 @@ function fondiConvergenti(carta) {
   carta.strade.info.fusioni = { tratti: fusi, metri: Math.round(metri) };
 }
 
+/**
+ * Stessa quota dove le strade si incontrano (segnalato dall'utente, seme 825636, villaggio 40: gradino di 7,5 m
+ * all'incrocio). Ogni tratto calcola la sua quota da solo: un guado o un ponte vicino al capo la sposta, e due strade che
+ * finiscono nello stesso punto arrivavano a quote diverse. Qui, dopo tutti i tratti: (1) capi entro `NODI.capo` m l'uno
+ * dall'altro prendono una quota comune, quella del capo più lontano dal terreno (è il più vincolato: guado, ponte, porta);
+ * (2) un capo sul fianco di un'altra strada (innesto a T) prende la quota di quella nel punto. Il resto del tratto si
+ * raccorda in modo lineare su almeno `NODI.raccordo` m, di più se serve a non superare `NODI.pendenza`·pmax della classe;
+ * il raccordo non entra in ponti e guadi. I capi alle porte e agli approdi restano alla loro quota (soglia, impalcato).
+ */
+export const NODI = { capo: 3, innesto: 3, raccordo: 30, pendenza: 0.8, soglia: 0.02 };
+function quoteNodi(carta) {
+  const t0 = performance.now(), s = stradeScena(carta), T = s.tratti, N = NODI, esito = { quota: 0, livello: NaN };
+  const capi = [];
+  T.forEach((t, id) => {
+    const f = t.fine;
+    if (!f || f.x.length < 2) return;
+    const n = f.x.length;
+    for (const i of [0, n - 1]) capi.push({ id, i, x: f.x[i], z: f.z[i], h: f.h[i], suolo: terrenoLuoghi(carta, f.x[i], f.z[i], esito),
+      fisso: !!(portaIn(carta, f.x[i], f.z[i]) || approdoIn(carta, f.x[i], f.z[i])) });   // soglia e impalcato: non si toccano
+  });
+  // Raccordo del capo `cp` alla quota H: spostamento lineare che va a zero in L m lungo il tratto.
+  const raccorda = (cp, H) => {
+    const t = T[cp.id], f = t.fine, n = f.x.length, d = H - f.h[cp.i];
+    if (cp.fisso || Math.abs(d) < N.soglia) return 0;
+    // Il raccordo non arriva all'altro capo (che resta alla sua quota): al più 9/10 del tratto.
+    let lung = 0;
+    for (let k = 1; k < n; k++) lung += Math.hypot(f.x[k] - f.x[k - 1], f.z[k] - f.z[k - 1]);
+    const pmax = STRADE.classi[t.classe]?.pmax ?? 0.14;
+    const L = Math.min(0.9 * lung, Math.max(N.raccordo, Math.abs(d) / (N.pendenza * pmax)));
+    const h = Float64Array.from(f.h), passo = cp.i === 0 ? 1 : -1;
+    let s0 = 0;
+    for (let k = cp.i, q = -1; k >= 0 && k < n; q = k, k += passo) {
+      if (q >= 0) s0 += Math.hypot(f.x[k] - f.x[q], f.z[k] - f.z[q]);
+      if (s0 >= L || (f.tipo && f.tipo[k])) break;
+      h[k] += d * (1 - s0 / L);
+    }
+    f.h = h;
+    return Math.abs(d);
+  };
+  // (1) Nodi: capi vicini.
+  const usati = new Uint8Array(capi.length), gruppi = [];
+  let nodi = 0, innesti = 0;
+  for (let a = 0; a < capi.length; a++) {
+    if (usati[a]) continue;
+    const g = [a];
+    for (let b = a + 1; b < capi.length; b++)
+      if (!usati[b] && Math.hypot(capi[a].x - capi[b].x, capi[a].z - capi[b].z) <= N.capo) g.push(b);
+    for (const k of g) usati[k] = 1;
+    gruppi.push(g.map((k) => capi[k]));
+    if (g.length < 2) continue;
+    let ref = capi[g[0]];
+    for (const k of g) if (!ref.fisso && (capi[k].fisso || Math.abs(capi[k].h - capi[k].suolo) > Math.abs(ref.h - ref.suolo))) ref = capi[k];
+    for (const k of g) if (raccorda(capi[k], ref.h) > 0) nodi++;
+  }
+  // (2) Innesti a T: un capo (o un nodo intero) sul fianco di un altro tratto prende la sua quota. Due giri: un tronco
+  // può essere a sua volta innestato e cambiare quota nel primo.
+  for (let giro = 0; giro < 2; giro++) for (const G of gruppi) {
+    const cp = G[0], ids = new Set(G.map((q) => q.id));
+    if (G.some((q) => q.fisso)) continue;
+    let best = null;
+    T.forEach((t, id) => {
+      const g = t.fine;
+      if (!g || ids.has(id)) return;
+      const [x0, z0, x1, z1] = t.riquadro ?? [-Infinity, -Infinity, Infinity, Infinity];
+      if (cp.x < x0 - 50 || cp.x > x1 + 50 || cp.z < z0 - 50 || cp.z > z1 + 50) return;
+      for (let j = 0; j + 1 < g.x.length; j++) {
+        const ax = g.x[j], az = g.z[j], dx = g.x[j + 1] - ax, dz = g.z[j + 1] - az, L2 = dx * dx + dz * dz || 1;
+        const u = Math.max(0, Math.min(1, ((cp.x - ax) * dx + (cp.z - az) * dz) / L2));
+        const d = Math.hypot(ax + u * dx - cp.x, az + u * dz - cp.z);
+        if (d <= N.innesto && (!best || d < best.d)) best = { d, h: g.h[j] + (g.h[j + 1] - g.h[j]) * u };
+      }
+    });
+    if (!best) continue;
+    let mosso = false;
+    for (const q of G) if (raccorda(q, best.h) > 0) mosso = true;
+    if (mosso && !giro) innesti++;
+  }
+  carta.strade.info.nodi = { nodi, innesti, ms: Math.round(performance.now() - t0) };
+}
+
 /** Indice per celle (cellaIndice) dei segmenti del tracciato fine del tratto `id` (distanzaStrada, spianaStrade). */
 function indicizza(s, id) {
   const Ci = STRADE.scena.cellaIndice, R = s.raggio, f = s.tratti[id].fine;
@@ -1277,6 +1357,7 @@ export function precalcolaStrade(carta) {
   const t0 = performance.now(), C = carta.cella;
   raffinaStrade(carta, carta.cols * C / 2, carta.rows * C / 2, Math.max(carta.cols, carta.rows) * C);
   fondiConvergenti(carta);
+  quoteNodi(carta);
   carta.stradeFini = stradeScena(carta).tratti.map((t) => t.fine && {
     x: Float64Array.from(t.fine.x), z: Float64Array.from(t.fine.z), h: Float64Array.from(t.fine.h), tipo: Uint8Array.from(t.fine.tipo),
     attraversamenti: t.fine.attraversamenti, semi: t.fine.semi, ok: t.fine.ok,

@@ -4567,6 +4567,20 @@ Decisione dell'utente: laghetti solo nella landa, nessun ruscello (acqua ferma n
   di strada in acqua; `livelloLago` 85 ns fuori dalla landa, 113–128 ns dentro.
   `VERSIONE_GENERATORE` `+laghetti-1`.
 
+## Strade: stessa quota dove si incontrano (30/11/2026) — fatto, misurato, da provare
+
+Regola dell'utente (seme 825636, gradino di 7,5 m all'incrocio di un villaggio): le estremità delle strade che si
+incontrano nello stesso nodo hanno la stessa quota. Causa: ogni tratto calcola la quota da solo; un guado o un ponte
+vicino al capo la sposta (lì un guado a 20 m dal centro del villaggio abbassava l'ultimo pezzo di una strada di 7 m).
+- `quoteNodi` (strade.js, in `precalcolaStrade` dopo la fusione dei tratti): capi entro 3 m prendono la quota del capo più
+  lontano dal terreno (il più vincolato); un capo o un nodo sul fianco di un'altra strada prende la quota di quella.
+  Raccordo lineare su almeno 30 m, più lungo se serve a restare entro l'80 % della pendenza della classe, mai dentro ponti
+  e guadi, mai fino all'altro capo. Capi alle porte e agli approdi fermi (`NODI`).
+- Misura (825636, 570549, 259699; prima → dopo): nodi con salto oltre 10 cm 3, 1, 3 → 0 (oltre 2 m: 2 → 0); innesti a T
+  oltre 10 cm 130, 135, 151 → 0 (oltre 50 cm 50, 48, 57 → 0). Km oltre il 15 % 38,1 → 38,0, 73,3 → 73,3, 32,1 → 32,0;
+  ricerche fallite invariate (10, 0, 6); rocche, villaggi, lotti e piazze invariati; capi alle porte identici. Costo
+  ~0,2 s nel Worker. `VERSIONE_GENERATORE` `+nodi-1`.
+
 ## Fuori dal prototipo (non farlo ora)
 
 Multiplayer, server/VPS, NPC con IA, mobile/touch, modelli esterni, combattimento in 3D, ombre di
