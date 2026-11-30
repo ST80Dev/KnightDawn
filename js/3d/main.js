@@ -3064,6 +3064,10 @@ const FRASI_VIAGGIO = [
   ['Parti di buon passo.', 'Campi, boschi e guadi si succedono lungo il cammino.'],
   ['Riprendi la via.', 'Il paesaggio cambia piano piano attorno a te.'],
 ];
+const FRASI_BARCA = [
+  ['Sali a bordo.', 'La riva si allontana; l\'acqua batte piano contro lo scafo.'],
+  ['Ti siedi a prua.', 'I remi affondano e risalgono, lenti e regolari, fino all\'altra sponda.'],
+];
 const FRASI_FUORI_STRADA = [
   ['Lasci la strada.', 'Ti apri il passo fra erba alta e sterpi.'],
   ['Tagli per i campi.', 'Scegli il passo dove il terreno regge.'],
@@ -3217,7 +3221,7 @@ async function fineCammino({ tipo, v, pos }) {
     salvaOra();
   }
   const dove = v.meta.punto ? null : v.meta.nome;
-  const elenco = v.percorso.metriStrada >= v.percorso.metri / 2 ? FRASI_VIAGGIO : FRASI_FUORI_STRADA;
+  const elenco = v.percorso.navi?.length ? FRASI_BARCA : v.percorso.metriStrada >= v.percorso.metri / 2 ? FRASI_VIAGGIO : FRASI_FUORI_STRADA;
   const frasi = elenco[(Math.random() * elenco.length) | 0].concat(tipo !== 'arrivo' ? 'Ti fermi lungo il cammino.'
     : dove ? `Arrivi presso ${dove}.` : 'Arrivi dove volevi.');
   raccontaAzione({ titolo: tipo !== 'arrivo' ? 'Una sosta per strada' : dove ? `Fino a ${dove}` : 'In viaggio', frasi, prima, dopo: istantanea() })
