@@ -4506,7 +4506,7 @@ arrotonda gli spigoli. Decisione dell'utente: rilievo più duro solo in landa e 
   1,9 → 3,8 %; massimo 82–86° → 87°. Zona di landa, oltre 35°: 1,5 → 2,6 % (570549), 1,9 → 2,3 % (825636), 0,9 → 1,4 %
   (259699). Pareti dei massicci (570549): oltre 60° 19,8 → 21,3 %, ripiani sotto 15° 21,5 → 25,9 %. Strade oltre il 15 %
   nella zona 0,26 → 0,5 km (su 70), 0,04 → 0,04, 0 → 0,07. Verifica dei luoghi ok, nessuna rocca nella zona; villaggi
-  invariati nel numero. Generazione: ±5 %.
+  invariati nel numero. Generazione: da −2 a +8 %.
 - Effetti fuori dalla landa: il rilievo fine cambia i fiumi fini e con loro la scelta delle rocche (come già con il passo
   1). 825636: rocche 31 → 30, quattro spostate; 259699: quattro spostate, ricerche di strada fallite 2 → 6, tutte fuori
   dalla landa attorno allo stesso nodo che fallisce già oggi (43,0 · 68,1 km). 570549 invariato. Provato: scegliere le
