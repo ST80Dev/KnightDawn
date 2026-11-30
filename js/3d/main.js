@@ -2849,6 +2849,7 @@ const minimappa = creaMinimappa(document.body, {
 // Si sceglie una meta conosciuta sulla Carta o sulla minimappa grande; il riquadro dice il costo; «Parti» porta lì.
 // In Libera subito e gratis; in Storia (passo 1) tempo e Forza si pagano d'un colpo.
 const cartaViaggio = creaCartaCronista({
+  classe: 'di-lato',
   onApri: () => { cronista = true; tasti.clear(); if (_invitoPorta) _invitoPorta.hidden = true; },
   onChiudi: () => { cronista = null; tasti.clear(); viaggio.annulla(); },
 });
@@ -2880,6 +2881,10 @@ const FRASI_VIAGGIO = [
   ['Parti di buon passo.', 'Campi, boschi e guadi si succedono lungo il cammino.'],
   ['Riprendi la via.', 'Il paesaggio cambia piano piano attorno a te.'],
 ];
+const FRASI_FUORI_STRADA = [
+  ['Lasci la strada.', 'Ti apri il passo fra erba alta e sterpi.'],
+  ['Tagli per i campi.', 'Scegli il passo dove il terreno regge.'],
+];
 /** Il viaggio scelto: paga (in Storia), carica la Scena all'arrivo e racconta. */
 async function viaggiaFinoA(v) {
   if (!nelMondo()) return;
@@ -2896,7 +2901,8 @@ async function viaggiaFinoA(v) {
   salvaOra();
   const dove = v.meta.punto ? null : v.meta.nome;
   if (v.gratis) { messaggio(`${dove ? `Sei presso ${dove}` : 'Sei arrivato'} (Libera: viaggio immediato).`, 3500); return; }
-  const frasi = FRASI_VIAGGIO[(Math.random() * FRASI_VIAGGIO.length) | 0].concat(dove ? `Arrivi presso ${dove}.` : 'Arrivi dove volevi.');
+  const elenco = v.percorso.metriStrada >= v.percorso.metri / 2 ? FRASI_VIAGGIO : FRASI_FUORI_STRADA;
+  const frasi = elenco[(Math.random() * elenco.length) | 0].concat(dove ? `Arrivi presso ${dove}.` : 'Arrivi dove volevi.');
   raccontaAzione({ titolo: dove ? `Fino a ${dove}` : 'In viaggio', frasi, prima, dopo: istantanea() }).then((f) => { if (f) cartaCronista.chiudi(); });
 }
 /**
