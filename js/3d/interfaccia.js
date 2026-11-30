@@ -457,7 +457,7 @@ export function creaCartaCronista(opzioni = {}) {
     obbligata = !!c.obbligata;
     if (!el) {
       el = document.createElement('div');
-      el.className = 'carta-cronista';
+      el.className = `carta-cronista${opzioni.classe ? ` ${opzioni.classe}` : ''}`;
       contenuto = document.createElement('div');
       contenuto.className = 'contenuto';
       el.appendChild(contenuto);
@@ -523,7 +523,7 @@ export function creaCartaCronista(opzioni = {}) {
       const nuova = !el;
       if (!el) {
         el = document.createElement('div');
-        el.className = 'carta-cronista';
+        el.className = `carta-cronista${opzioni.classe ? ` ${opzioni.classe}` : ''}`;
         contenuto = document.createElement('div');
         contenuto.className = 'contenuto';
         el.appendChild(contenuto);

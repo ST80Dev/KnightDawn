@@ -32,6 +32,8 @@ import { mostraMenuAvvio, chiavePartita, creaCartaCronista, creaScrittoio, nomeC
 import { creaAvvisi, SEZIONI, sezioneDi } from './avvisi.js';
 import { creaDiario } from './diario.js';
 import { creaMinimappa } from './minimappa.js';
+import { creaViaggio, pagaViaggio } from './viaggio.js';
+import { meteDellaCarta } from '../mondo/viaggio.js';
 import { creaOrizzonteAPezzi } from './orizzonte.js';
 import { creaAcqueScena, creaPonti, suoloStrade, ritagliaStradeNeiPaesi } from './acqua.js';
 import { vicinoAlBordo, trasla } from './blocchi.js';
@@ -457,6 +459,7 @@ function accendiFuoco() {
   const lx = k.x + Math.sin(k.direzione) * FUOCO.davanti, lz = k.z + Math.cos(k.direzione) * FUOCO.davanti;
   const f = creaFuocoCampo(Math.floor(Calendar.passiTotali * 31 + lx * 7 + lz * 13));
   scene.add(f.object);
+  precompilaScena();
   fuocoCampo = { f, wx: o.cx + lx, wz: o.cz + lz, lx, lz, finoA: primaSeguente(), cx: NaN };
   aggiornaFuocoCampo(0);
   annotaCronaca('Accendi un fuoco per la notte.');
@@ -873,6 +876,7 @@ function aggiornaCavallo3D() {
   if (Knight.cavallo && !cavallo) {
     cavallo = createCavallo(suolo, ostacoli);
     scene.add(cavallo.object);
+    precompilaScena();
     cavallo.posizionaAccanto(knight.stato);
     if (!ostacoli.includes(cavallo)) ostacoli.push(cavallo);
   } else if (!Knight.cavallo && cavallo && inStoria()) {
@@ -1961,15 +1965,57 @@ const LUCI_VICINE = { quante: 4, raggio: 70 };
 const _luciVicine = [];
 const _sgFuoco = { x: 0, y: 0, z: 0, colore: FUOCO_CAMPO.colore, intensita: FUOCO_CAMPO.intensita, distanza: FUOCO_CAMPO.distanza };
 const _vTorcia = new THREE.Vector3(), _sgTorcia = { x: 0, y: 0, z: 0, colore: TORCIA.colore, intensita: TORCIA.intensita, distanza: TORCIA.distanza };
-function luciVicine(t, buio) {
-  if (!_luciVicine.length) {
-    for (let i = 0; i < LUCI_VICINE.quante; i++) {
-      const l = new THREE.PointLight('#ff9a40', 0, 14, 1.7);
-      l.name = 'luce-vicina';
-      scene.add(l);
-      _luciVicine.push(l);
-    }
+// Scatti (docs/PRESTAZIONI.md, «Scatti da compilazione»): il numero di luci puntiformi entra nella chiave dei programmi
+// degli shader. Se cambia (luci vicine create al primo fotogramma, una luce per ogni torre-porta di rocca o castello),
+// ogni materiale si ricompila nel fotogramma in cui entra in vista: sulla scheda vera decine di ms l'una. Quindi il
+// numero resta fisso per tutta la partita: le luci vicine nascono subito e le torri-porta hanno LUCI_TORRI posti (le più
+// vicine alla camera accese, le altre nascoste; i posti vuoti li tengono luci a intensità 0).
+const LUCI_TORRI = 2;
+const _riserveTorri = [];
+for (let i = 0; i < LUCI_VICINE.quante; i++) {
+  const l = new THREE.PointLight('#ff9a40', 0, 14, 1.7);
+  l.name = 'luce-vicina';
+  scene.add(l);
+  _luciVicine.push(l);
+}
+for (let i = 0; i < LUCI_TORRI; i++) {
+  const l = new THREE.PointLight('#ff9a40', 0, 1, 2);
+  l.name = 'luce-riserva';
+  l.position.set(0, -1e5, 0);
+  scene.add(l);
+  _riserveTorri.push(l);
+}
+const _vLuce = new THREE.Vector3();
+let _torri = [], _tTorri = 0;
+/**
+ * Tiene visibili esattamente LUCI_TORRI luci delle torri-porta (le più vicine alla camera) più le riserve che mancano.
+ * `rileggi`: cerca di nuovo le luci nella scena (dopo un caricamento); senza, riordina quelle già trovate (ogni secondo).
+ */
+function fissaLuci(rileggi = true) {
+  if (rileggi) {
+    _torri = [];
+    scene.traverse((o) => { if (o.isPointLight && o.name !== 'luce-vicina' && o.name !== 'luce-riserva') _torri.push(o); });
   }
+  const inScena = (o) => { while (o.parent) o = o.parent; return o === scene; };
+  const torri = _torri.filter(inScena);
+  for (const l of torri) l.userData.d2 = l.getWorldPosition(_vLuce).distanceToSquared(camera.position);
+  torri.sort((a, b) => a.userData.d2 - b.userData.d2);
+  torri.forEach((l, i) => { l.visible = i < LUCI_TORRI; });
+  _riserveTorri.forEach((l, i) => { l.visible = i < LUCI_TORRI - torri.length; });
+}
+/** Luci puntiformi dentro `o` (oggetto non ancora in scena) spente durante la compilazione: contano quelle della scena. */
+function nascondiLuciDi(o) {
+  const luci = [];
+  o.traverse((x) => { if (x.isPointLight && x.visible) { x.visible = false; luci.push(x); } });
+  return () => { for (const l of luci) l.visible = true; };
+}
+/** Compila in parallelo i materiali non ancora compilati della scena (cavaliere, cavallo, persone…); niente attese. */
+function precompilaScena() {
+  fissaLuci();
+  renderer.compileAsync(scene, camera).catch((e) => console.warn('[precompila]', e));
+}
+
+function luciVicine(t, buio) {
   const f = Math.min(1, Math.max(0, (buio - 0.15) / 0.5));
   const st = knight?.stato;
   const tutte = [];
@@ -2232,9 +2278,13 @@ function* preparaMondo(desc) {
 function* preparaScheda(oggetti) {
   const texture = new Set();
   const raccogli = (v) => { if (v?.isTexture) texture.add(v); };
+  fissaLuci();
   for (const o of oggetti) {
     if (!o) continue;
-    yield renderer.compileAsync(o, camera, scene);
+    const riaccendi = nascondiLuciDi(o);   // le luci delle torri-porta dell'oggetto: le conta fissaLuci dopo lo scambio
+    const pronto = renderer.compileAsync(o, camera, scene);
+    riaccendi();
+    yield pronto;
     o.traverse((m) => {
       for (const mat of [m.material].flat()) {
         if (!mat) continue;
@@ -2344,6 +2394,7 @@ function applicaMondo(p, scambio = false) {
   scenaAttuale = p.desc;
   statPendenze = misuraPendenze(terrain);
   cieloScena.invalida();                   // ricalcola le luci
+  precompilaScena();                       // persone e veicoli nuovi, e luci delle torri-porta nei loro posti
 }
 
 /**
@@ -2410,6 +2461,7 @@ async function caricaScena(desc) {
   scenaAttuale = desc;
   statPendenze = misuraPendenze(terrain);
   cieloScena.invalida();                   // ricalcola le luci (anche quelle proprie del castello)
+  precompilaScena();
 }
 
 /**
@@ -2454,6 +2506,7 @@ function posizionaCavaliere(x, z, direzione) {
     if (modoCamera === 'libera') cambiaModoCamera();
     cam.riattiva();
   }
+  precompilaScena();                       // cavaliere e cavallo (nati qui) compilati prima del primo disegno
 }
 
 const NOMI_CLASSI = { minore: 'rocca minore', casata: 'castello di casata', maggiore: 'sede maggiore', citta: 'città' };
@@ -2685,6 +2738,8 @@ async function init() {
     get vegetazione() { return vegetazione; }, get cavallo() { return cavallo; }, get ponti() { return ponti; },
     get legnaBlocco() { return legnaBlocco; }, get fuocoCampo() { return fuocoCampo; },
     caricaScena, posizionaCavaliere, minimappa,
+    /** Viaggio sulla Carta (G2): kd.viaggio.proponi(kd.mete()[i]) dalla console. */
+    get viaggio() { return viaggio; }, mete: () => meteNote(),
     /** M7, passo 9: ricentra il blocco (su { x, z } del mondo, o sul cavaliere) — per il percorso di prova. */
     cambiaBlocco: (x, z) => cambiaBlocco(Number.isFinite(x) && Number.isFinite(z) ? { x, z } : null),
     get cambiBlocco() { return { quanti: cambiBlocco, ms: msCambioBlocco, totale: msTotaleBlocco, inCorso: !!preparazione, ultimo: ultimoCambio }; },
@@ -2746,6 +2801,16 @@ const cartaVista = createCartaVista(document.body, {
     ? { x: (scenaAttuale.cx + knight.stato.x) / carta.cella, y: (scenaAttuale.cz + knight.stato.z) / carta.cella,
       direzione: knight.stato.direzione }
     : null),
+  // Viaggio (G2): le mete conosciute si agganciano col puntatore; il clic apre il riquadro con il costo.
+  mete: () => meteNote(),
+  onMeta: (c, meta, tappa) => { if (nelMondo() && c === carta) viaggio.proponi(meta, tappa); },
+  onPunto: (c, x, z, tappa) => {
+    if (!nelMondo() || c !== carta) return false;
+    viaggio.proponi(puntoScelto(x, z), tappa);
+    return true;
+  },
+  percorso: () => viaggio.percorso,
+  tappe: () => viaggio.tappe,
   onScegli: (c, x, y) => {
     if (!soloInLibera('Il clic sulla Carta che porta lì')) return;
     entraDallaCarta(c, x, y).catch((err) => { console.error('[scena]', err); messaggio(`Errore: ${err.message}`); });
@@ -2850,11 +2915,97 @@ const minimappa = creaMinimappa(document.body, {
   blocco: () => (nelMondo() ? { x: scenaAttuale.cx, z: scenaAttuale.cz, half: terrain.size / 2 } : null),
   conoscenza: () => (typeof Conoscenza !== 'undefined' && Conoscenza.attiva ? Conoscenza : null),
   prove: () => !inStoria(),
+  mete: () => meteNote(),
+  onMeta: (meta, tappa) => viaggio.proponi(meta, tappa),
+  onPunto: (x, z, tappa) => { if (!nelMondo()) return false; viaggio.proponi(puntoScelto(x, z), tappa); return true; },
+  percorso: () => viaggio.percorso,
+  tappe: () => viaggio.tappe,
   onVai: (x, z) => {
     if (!soloInLibera('Il clic sulla minimappa che porta lì')) return;
     vaiA(x, z).catch((err) => { console.error('[minimappa]', err); messaggio(`Errore: ${err.message}`); });
   },
 });
+
+// ─── Viaggio sulla Carta (G2; js/3d/viaggio.js, percorso e costi in js/mondo/viaggio.js) ──────────────────────────
+// Si sceglie una meta conosciuta sulla Carta o sulla minimappa grande; il riquadro dice il costo; «Parti» porta lì.
+// In Libera subito e gratis; in Storia (passo 1) tempo e Forza si pagano d'un colpo.
+const cartaViaggio = creaCartaCronista({
+  classe: 'di-lato',
+  onApri: () => { cronista = true; tasti.clear(); if (_invitoPorta) _invitoPorta.hidden = true; },
+  onChiudi: () => { cronista = null; tasti.clear(); viaggio.annulla(); },
+});
+let _mete = null;                          // { carta, versione, generazione, mete }: si rifanno quando cambia la nebbia
+function meteNote() {
+  if (!carta) return [];
+  const k = typeof Conoscenza !== 'undefined' && Conoscenza.attiva && Conoscenza.dati ? Conoscenza : null;
+  const v = k ? k.versione : -1, g = k ? k.generazione : -1;
+  if (!_mete || _mete.carta !== carta || _mete.versione !== v || _mete.generazione !== g) {
+    _mete = { carta, versione: v, generazione: g, mete: meteDellaCarta(carta, k ? (x, z) => k.livello(x, z) >= 1 : null) };
+  }
+  return _mete.mete;
+}
+const viaggio = creaViaggio({
+  carta: () => carta,
+  posizione: () => (nelMondo() ? { x: scenaAttuale.cx + knight.stato.x, z: scenaAttuale.cz + knight.stato.z } : null),
+  inStoria,
+  inSella: () => !!(Knight.inSella && cavallo),
+  arrivoLuogo: (l) => { const p = partenzaDelSito(l); return { x: l.x + p.x, z: l.z + p.z, direzione: p.direzione }; },
+  cronista: cartaViaggio,
+  messaggio,
+  onCambio: () => cartaVista.aggiorna(),
+  onParti: (v) => viaggiaFinoA(v).catch((err) => { console.error('[viaggio]', err); messaggio(`Errore: ${err.message}`); }),
+});
+/** Un punto libero scelto sulla Carta o sulla minimappa, come meta o tappa (nome per il riquadro). */
+const puntoScelto = (x, z) => ({ x, z, punto: true, nome: 'un punto della Carta' });
+const FRASI_VIAGGIO = [
+  ['Ti metti in cammino.', 'La strada scorre sotto i piedi, un miglio dopo l\'altro.'],
+  ['Parti di buon passo.', 'Campi, boschi e guadi si succedono lungo il cammino.'],
+  ['Riprendi la via.', 'Il paesaggio cambia piano piano attorno a te.'],
+];
+const FRASI_FUORI_STRADA = [
+  ['Lasci la strada.', 'Ti apri il passo fra erba alta e sterpi.'],
+  ['Tagli per i campi.', 'Scegli il passo dove il terreno regge.'],
+];
+/** Il viaggio scelto: paga (in Storia), carica la Scena all'arrivo e racconta. */
+async function viaggiaFinoA(v) {
+  if (!nelMondo()) return;
+  const prima = istantanea();
+  if (!v.gratis) pagaViaggio(v, typeof Conoscenza !== 'undefined' && Conoscenza.attiva ? Conoscenza : null, { percorso: CONOSCENZA.percorso, intravisto: CONOSCENZA.intravisto });
+  cartaVista.chiudi();
+  // Rocche, città e monasteri: la Scena centrata sul luogo, come «Vai a»; gli altri siti: centrata sull'arrivo.
+  const centro = v.meta.luogo ? { cx: Math.round(v.meta.luogo.x), cz: Math.round(v.meta.luogo.z) }
+    : { cx: Math.round(v.arrivo.x), cz: Math.round(v.arrivo.z) };
+  await caricaScena({ tipo: 'mondo', ...centro });
+  const p = puntoLibero(v.arrivo.x - centro.cx, v.arrivo.z - centro.cz);
+  posizionaCavaliere(p.x, p.z, v.arrivo.direzione);
+  scriviIndirizzo();
+  salvaOra();
+  const dove = v.meta.punto ? null : v.meta.nome;
+  if (v.gratis) { messaggio(`${dove ? `Sei presso ${dove}` : 'Sei arrivato'} (Libera: viaggio immediato).`, 3500); return; }
+  const elenco = v.percorso.metriStrada >= v.percorso.metri / 2 ? FRASI_VIAGGIO : FRASI_FUORI_STRADA;
+  const frasi = elenco[(Math.random() * elenco.length) | 0].concat(dove ? `Arrivi presso ${dove}.` : 'Arrivi dove volevi.');
+  raccontaAzione({ titolo: dove ? `Fino a ${dove}` : 'In viaggio', frasi, prima, dopo: istantanea() }).then((f) => { if (f) cartaCronista.chiudi(); });
+}
+/**
+ * Il punto più vicino a (x, z) della Scena dove si può stare: fuori dall'acqua, pendenza da camminare (≤ 30°, sotto il
+ * limite di 40° del cavaliere), lontano da muri, case e recinti (ostacoli); entro ~60 m.
+ */
+function puntoLibero(x, z) {
+  const libero = (a, b) => {
+    const y = suolo.getHeight(a, b);
+    return !ostacoli.some((o) => o !== cavallo && (() => { const q = o.spingiFuori(a, b, 0.8, y, 0.8); return q && Math.hypot(q.x - a, q.z - b) > 1e-3; })());
+  };
+  const ok = (a, b) => Math.max(Math.abs(a), Math.abs(b)) < suolo.half - 5 && suolo.percorribile(a, b) && suolo.getSlope(a, b) <= 30
+    && libero(a, b);
+  if (ok(x, z)) return { x, z };
+  for (let r = 4; r <= 60; r += 4) {
+    for (let i = 0; i < 16; i++) {
+      const a = i / 16 * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+      if (ok(px, pz)) return { x: px, z: pz };
+    }
+  }
+  return { x, z };
+}
 
 /**
  * SOLO per le prove (clic sulla minimappa allargata): porta il cavaliere nel punto (x, z) del mondo. Dentro il blocco
@@ -3082,6 +3233,7 @@ window.addEventListener('keydown', (e) => {
   // M: la Carta. In Storia in modalità di gioco (nebbia della conoscenza, solo mappa e legenda, niente clic che
   // sposta); in Libera la Carta di sviluppo. Mentre è aperta il gioco è fermo; M o Esc la chiudono.
   if (e.code === 'KeyM' && !e.repeat) { if (!cronista) cartaVista.alterna(); return; }
+  if (cartaViaggio.aperta) { if (!e.repeat) cartaViaggio.tasto(e); return; }   // riquadro del viaggio (anche sopra la Carta)
   if (cartaVista.aperta && e.code === 'Escape') { cartaVista.chiudi(); return; }
   if (cartaVista.aperta) return;
   if (cronista) {                                        // Carta del cronista aperta: scelte con 1–9, Esc o E per uscire
@@ -3657,6 +3809,7 @@ function frame(now) {
       aggiornaTorcia();
       aggiornaFuocoCampo(now / 1000);
       luciVicine(now / 1000, 1 - _luceGiorno);
+      if (now - _tTorri > 1000) { _tTorri = now; fissaLuci(false); }   // torri-porta accese: le più vicine
     }
     orizzonte?.luciLontane?.(1 - _luceGiorno);   // M7, passo 8: luci dei borghi lontani (orizzonte.js)
     if (!percorso) {                     // musica: notte con il buio, borgo dentro le mura (lavora una volta al secondo)
