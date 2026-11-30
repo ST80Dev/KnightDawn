@@ -4490,6 +4490,24 @@ Node con l'utente (prova B), poi qui.
   ricerche fallite 1 → 0, 7 → 10 (tratti nuovi lontani dalla landa: la rete cambia di poco), 2 → 2; generazione +4–6 %.
   `VERSIONE_GENERATORE` `+landa-1`. Prossimo passo: laghetti nelle conche della landa.
 
+## Luoghi di passo: valichi, sentinelle, ospizi, accampamenti (30/11/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente: i luoghi segnati sulla Carta che in scena non avevano niente. File nuovo `js/3d/passi3d.js`
+(approvato dall'utente), con l'interfaccia dei villaggi; main.js lo chiama in `costruisciVillaggi`. Il generatore non
+cambia: niente spianamento (zoccolo del kit fino al terreno), alberi fuori con `pianoDelPasso` (8–22 m).
+- **Valico** (tutti, `carta.valichi`): cippo di pietra con la croce di ferro e un ometto di 10–15 sassi; a lato della
+  strada (2,4 m dalla banchina) se la strada passa entro 20 m.
+- **Sentinella** (valichi presidiati, siti `sentinella`): torre del valico (torretta del kit con feritoie e tetto di
+  lastre), corpo di guardia, braciere acceso (luce vicina di notte), una sbarra alzata sulla strada se passa entro 32 m
+  (si passa sotto), 2–3 guardie (`persone`, abitanti3d.js).
+- **Ospizio** (siti `ospizio`): edificio del kit in pietra a due piani, tetto di scandole, campanella a vela con la croce
+  sul timpano, legnaia sotto la tettoia, recinto, panca; facciata sulla strada. Il frate alla porta.
+- **Accampamento** (siti `accampamento`, varianti): 3–6 tende a capanna o coniche attorno al fuoco del campo
+  (creaFuocoCampo), tronchi, casse, botti, sacchi, legna; soldati: stendardo e rastrelliera di lance (elmo come le
+  guardie); mercanti: carro col carico; briganti: tele scure e il bottino. 2–4 persone attorno al fuoco.
+- Un kit per clima per tutti i luoghi di passo del blocco; dettagli sempre accesi (`lontano: Infinity`: luoghi sparsi
+  su chilometri in una zona sola). Misure nella PR.
+
 ## Fuori dal prototipo (non farlo ora)
 
 Multiplayer, server/VPS, NPC con IA, mobile/touch, modelli esterni, combattimento in 3D, ombre di

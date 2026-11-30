@@ -446,7 +446,7 @@ export function creaPersone() {
 
     // Capigliatura: colore dalla tavola, lunghezza sulla nuca e volume dal seme; qualche adulto è calvo.
     // Le guardie portano cappello di ferro e lancia (sotto l'elmo i capelli non si vedono).
-    const guardia = ruolo === 'guardia';
+    const guardia = ruolo === 'guardia' || ruolo === 'soldato';   // i soldati degli accampamenti (passi3d.js) come le guardie
     const calvo = guardia || (!bambino && r() < 0.09);
     const capelli = new THREE.Color(CAPELLI[Math.floor(r() * CAPELLI.length)]);
     // Il segno della lunghezza dice da che parte sta la scriminatura (lo legge lo shader).
