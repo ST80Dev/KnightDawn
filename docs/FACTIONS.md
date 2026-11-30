@@ -23,9 +23,16 @@
    fino a un raggio per classe (`FAZIONI.raggio`). Diario: dove sei, il tuo signore, unioni, indipendenti, alleanze,
    scheda di ogni casata (arme, signore, carattere, rocche, unione, alleate, rivali, stima). Verifica: `node
    tools/verifica_fazioni.js` (30 semi).
-2. **Colori, stemmi e stendardi** (tranche B di `docs/GRAFICA_3D.md`).
-3. **Effetti del giuramento** (§3).
-4. **Città libere e ordini religiosi** (fazioni senza territorio).
+2. **Colori, stemmi e stendardi** (tranche B di `docs/GRAFICA_3D.md`). Lo stemma di ventura si sceglie all'investitura
+   fra 3 proposte [deciso dall'utente, 30/11/2026].
+3. **Effetti del giuramento** (§3). Rischio in terra nemica [deciso dall'utente, 30/11/2026]: con le insegne del proprio
+   signore nelle terre di una casata rivale, incontri ostili più frequenti (pattuglie, cavalieri che sfidano o
+   attaccano, per strada e nella Scena) e porte dei borghi chiuse; senza insegne si entra e il rischio cala, ma si può
+   essere riconosciuti (più facile con reputazione molto bassa o molto alta presso quella casata, o dopo averla
+   combattuta): scontro o fuga. Di ventura: ostili solo i nemici del committente, finché dura il contratto. Terre di
+   nessuno: i rischi di sempre. G3 fissa frequenze e contesto; i contenuti degli incontri li scrive la sessione Missioni.
+4. **Città libere e ordini religiosi** (fazioni senza territorio). Affiliazione insieme al giuramento [deciso
+   dall'utente, 30/11/2026]: a un ordine sempre; a una città libera solo se non è nemica del proprio signore.
 5. **Carta politica** (tinte, bordi delle unioni, legenda), dopo la fine di G2.
 
 ## 1. Chi c'è nel mondo
@@ -144,9 +151,9 @@ scoperti, conseguenze. I lavori a giornata ci sono già per tutti i livelli, sen
 
 ## Da decidere
 
-- Numero di casate e unioni per mondo (proposta: 10–16 casate, 2–4 unioni).
+- ~~Numero di casate e unioni per mondo~~: almeno 10 casate, 2–4 unioni (deciso il 30/11/2026, G3 passo 1).
 - Nomi dei ranghi nelle due vie dopo Cavaliere Errante (`docs/EARLY_GAME.md` §2).
 - Se un tradimento possa mai essere perdonato del tutto.
-- Affiliazione a fazioni senza territorio (ordini, città, briganti) insieme al giuramento a una casata.
+- ~~Affiliazione a ordini e città insieme al giuramento~~: deciso il 30/11/2026 (G3 passo 4); briganti da decidere.
 - Durata della prova e soglie della fama di incostante.
 - File nuovo per la generazione e la simulazione (proposta: `js/mondo/fazioni.js`, senza grafica né DOM).
