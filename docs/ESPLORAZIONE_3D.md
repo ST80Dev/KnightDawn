@@ -4563,6 +4563,8 @@ Decisione dell'utente: laghetti solo nella landa, nessun ruscello (acqua ferma n
 - Misura (570549, 825177): laghetti 268 e 26, da 0,8 a 3,5 ha (mediana 0,8), 306 e 26 ha in tutto; villaggi, lotti delle
   case, rocche e punti delle strade in acqua: 0. `livelloLago` (che passa da `pesoLago`) fuori dalla landa 80 → 86 ns
   per chiamata, nella landa ~130 ns; generazione: `terrenoBase` 1,4 → 2,0 s, le altre fasi invariate (entro il rumore).
+  Dopo il passo 3 (rilievo duro): laghetti 285 e 24 (0,8–3,5 ha, 320 e 23 ha), sempre 0 villaggi, lotti, rocche e punti
+  di strada in acqua; `livelloLago` 85 ns fuori dalla landa, 113–128 ns dentro.
   `VERSIONE_GENERATORE` `+laghetti-1`.
 
 ## Fuori dal prototipo (non farlo ora)
