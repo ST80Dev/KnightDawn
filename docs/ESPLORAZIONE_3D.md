@@ -4509,6 +4509,7 @@ montagna (passo a parte); niente parametro su tutto il mondo.
   della vegetazione 16–17 → 21–22 (budget 35); triangoli visibili dal centro del blocco +35–56 mila; fuori dalla landa
   e dalla roccia niente (blocco di confronto: 0 rupi, chiamate e triangoli uguali). Rupi e guglie a meno di 2 m da una
   strada 0, dentro i piani di luoghi e villaggi 0, senza collisione 0 (su 1794). ms della GPU non misurati (F3).
+
 ## Landa, passo 3: rilievo duro (30/11/2026) — fatto, misurato, da provare
 
 Segnalato dall'utente: gli affioramenti sembravano «vulcani», senza pareti nette. Diagnosi in Node: la mesh da 7,8 m
