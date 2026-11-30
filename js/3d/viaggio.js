@@ -74,13 +74,14 @@ export function creaViaggio(o) {
     calcola(pos);
     if (!proposta) return;
     const { percorso } = proposta, storia = o.inStoria(), sella = o.inSella();
-    const km = percorso.metri / 1000, kmStrada = percorso.metriStrada / 1000;
+    const kmNave = (percorso.metriNave ?? 0) / 1000, km = percorso.metri / 1000 - kmNave, kmStrada = percorso.metriStrada / 1000;
     const forza = Math.ceil(percorso.forza), basta = !storia || Knight.forza.cur >= forza;
     const notti = Math.floor((Calendar.indiceNelGiorno() + Calendar.frazione + percorso.passi) / CALENDAR.PASSI_PER_GIORNO);
     const righe = [];
     if (tappe.length > 1) righe.push(`Tappe: ${tappe.map((t, i) => (t.punto ? `punto ${i + 1}` : t.nome)).join(' → ')}`);
     righe.push(
-      `${fmt(km, km < 10 ? 1 : 0)} km${kmStrada >= 0.5 ? `, ${kmStrada >= km - 0.5 ? 'tutti' : fmt(kmStrada, kmStrada < 10 ? 1 : 0)} per strada` : ', fuori strada'}`
+      `${fmt(km, km < 10 ? 1 : 0)} km${kmNave > 0 ? ' a terra' : ''}${kmStrada >= 0.5 ? `, ${kmStrada >= km - 0.5 ? 'tutti' : fmt(kmStrada, kmStrada < 10 ? 1 : 0)} per strada` : ', fuori strada'}`
+        + (kmNave > 0 ? `, ${fmt(kmNave, kmNave < 10 ? 1 : 0)} km in barca` : '')
         + (percorso.salita >= 50 ? ` · ${fmt(Math.round(percorso.salita / 10) * 10)} m di salita` : ''),
       `${durata(percorso.passi)} ${sella ? 'a cavallo' : 'a piedi'}${percorso.navi.length ? ' e in barca' : ''}, arrivo ${arrivoAlle(percorso.passi)}`,
       ...percorso.navi.map((n) => `${NOMI_NAVI[n.t.tipo]} per ${nomeCapo(o.carta(), n.a) ?? 'l\'altra riva'}: ${fmt(n.t.km, n.t.km < 10 ? 1 : 0)} km, `
@@ -168,6 +169,7 @@ export const CAMMINO = {
 /**
  * Il cammino in corso: il segnalino sulla Carta avanza lungo il percorso; ogni fotogramma `aggiorna(dt)`.
  * @param {{
+ *   carta: () => object,                                  // Carta della partita (nomi dei capi delle tratte)
  *   cronista: { mostra: Function, chiudi: Function },     // riquadro delle scelte (a lato della Carta)
  *   inSella: () => boolean,
  *   conoscenza: () => (object|null),                      // Conoscenza (js/news.js) se attiva

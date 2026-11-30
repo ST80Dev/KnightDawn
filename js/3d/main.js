@@ -3093,6 +3093,7 @@ async function entraNellArrivo(v) {
   salvaOra();
 }
 const camminoCarta = creaCammino({
+  carta: () => carta,
   cronista: cartaViaggio,
   inSella: () => !!(Knight.inSella && cavallo),
   conoscenza: () => (typeof Conoscenza !== 'undefined' && Conoscenza.attiva ? Conoscenza : null),
