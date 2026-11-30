@@ -169,6 +169,8 @@ const STRADA = {
   sopra: [0.12, 0.12, 0.12, 0.12, 0.12],       // m sopra il terreno disegnato per ciascun vertice della sezione
   scarto: 0.15,                                // m: quanto la quota della strada può staccarsi dal terreno disegnato
   margine: 0.05,                               // m: luce minima tra la strada e il terreno che le sta sotto (sollevaSuTerreno)
+  // Soglia di una porta: negli ultimi `raccordo` m il nastro scende a `sopra` m sul terreno, la quota del selciato.
+  soglia: { raccordo: 5, sopra: 0.015 },
   // Bordo e superficie (shader, docs/GRAFICA_3D.md): il bordo si mangia fino al 22% della semilarghezza con un rumore
   // del mondo e sfuma nell'erba calpestata; chiazze di tono (2–6 m) e ghiaia scura entro 30 m dalla camera.
   erbaPestata: '#80804e', mangiaBordo: 0.22, periodo: 8192,
@@ -262,9 +264,10 @@ float rumoreStrada(vec2 p) {
  * comparivano e sparivano muovendo la camera (segnalazione dell'utente). Per ogni quadrilatero del nastro si campiona il
  * terreno su una griglia 4×4 e, dove supera la strada, si alzano i quattro vertici quanto basta (+ STRADA.margine).
  */
-function sollevaSuTerreno(pos, m, k, altezza, margine = STRADA.margine) {
+function sollevaSuTerreno(pos, m, k, altezza, margine = STRADA.margine, margini = null) {
   const alza = new Float32Array(m * k);
   for (let i = 0; i < m - 1; i++) {
+    const mi = margini ? Math.min(margini[i], margini[i + 1]) : margine;   // luce più bassa verso la soglia di una porta
     for (let j = 0; j < k - 1; j++) {
       const v = [i * k + j, i * k + j + 1, (i + 1) * k + j, (i + 1) * k + j + 1];
       let serve = 0;
@@ -273,7 +276,7 @@ function sollevaSuTerreno(pos, m, k, altezza, margine = STRADA.margine) {
           const u = a / 3, w = b / 3, c = [(1 - u) * (1 - w), u * (1 - w), (1 - u) * w, u * w];
           let x = 0, y = 0, z = 0;
           for (let q = 0; q < 4; q++) { x += c[q] * pos[v[q] * 3]; y += c[q] * pos[v[q] * 3 + 1]; z += c[q] * pos[v[q] * 3 + 2]; }
-          const d = altezza(x, z) + margine - y;
+          const d = altezza(x, z) + mi - y;
           if (d > serve) serve = d;
         }
       }
@@ -385,12 +388,29 @@ export function ritagliaStradeNeiPaesi(gruppo, coperto, altezza) {
 export function creaNastroStrada(t, mat, altezza, quote = null, coloreClima = null, capi = null) {
   const m = t.length / 3, S = STRADA.sezione, k = S.length;
   // Testate tonde agli incroci (STRADA.testata): `capi` = [inizio, fine], vero dove il tratto finisce davvero (incrocio,
-  // innesto, meta), non al bordo del blocco né a un ponte. Vertici in più dopo la griglia delle sezioni.
+  // innesto, meta), non al bordo del blocco né a un ponte. Vertici in più dopo la griglia delle sezioni. capi[2], capi[3]:
+  // il pezzo comincia o finisce sulla soglia di una porta (STRADA.soglia).
   const N = STRADA.testata.spicchi, nCapi = capi ? (capi[0] ? 1 : 0) + (capi[1] ? 1 : 0) : 0, extra = nCapi * (N + 2);
   const nv = m * k + extra;
   const pos = new Float32Array(nv * 3), col = new Float32Array(nv * 3), trasv = new Float32Array(nv);
   const base = new THREE.Color(STRADA.colore), erba = new THREE.Color(STRADA.centro), c = new THREE.Color();
   const _clima = new THREE.Color();
+  // Soglia di una porta: negli ultimi STRADA.soglia.raccordo m il nastro scende alla quota del selciato del passaggio
+  // (segnalato dall'utente: uscendo dalla porta un gradino di pochi cm fra il lastricato e la strada; il cavaliere
+  // cammina sul nastro, 12 cm sopra il terreno, e il selciato sta a 1–2 cm).
+  let peso = null, margini = null;
+  if (capi && (capi[2] || capi[3]) && m > 1) {
+    const lung = new Float32Array(m);
+    for (let i = 1; i < m; i++) lung[i] = lung[i - 1] + Math.hypot(t[i * 3] - t[i * 3 - 3], t[i * 3 + 1] - t[i * 3 - 2]);
+    const R = STRADA.soglia.raccordo, L = lung[m - 1];
+    peso = new Float32Array(m).fill(1); margini = new Float32Array(m);
+    for (let i = 0; i < m; i++) {
+      if (capi[2]) peso[i] = Math.min(peso[i], lung[i] / R);
+      if (capi[3]) peso[i] = Math.min(peso[i], (L - lung[i]) / R);
+      if (peso[i] > 1) peso[i] = 1;
+      margini[i] = STRADA.soglia.sopra + (STRADA.margine - STRADA.soglia.sopra) * peso[i];
+    }
+  }
   for (let i = 0; i < m; i++) {
     const a = Math.max(0, i - 1), b = Math.min(m - 1, i + 1);
     let tx = t[b * 3] - t[a * 3], tz = t[b * 3 + 1] - t[a * 3 + 1];
@@ -405,7 +425,8 @@ export function creaNastroStrada(t, mat, altezza, quote = null, coloreClima = nu
       // futuro ponte o guado: niente nastro sospeso sull'acqua, niente nastro sepolto).
       const suolo = altezza(px, pz);
       const h = quote ? Math.min(Math.max(quote[i], suolo - STRADA.scarto), suolo + STRADA.scarto) : suolo;
-      pos.set([px, h + STRADA.sopra[j], pz], (i * k + j) * 3);
+      const y = h + STRADA.sopra[j];
+      pos.set([px, peso ? suolo + STRADA.soglia.sopra + (y - suolo - STRADA.soglia.sopra) * peso[i] : y, pz], (i * k + j) * 3);
       trasv[i * k + j] = S[j];
       // Colore della terra battuta dal clima del luogo (terrain.js, coloreStrada): polvere nel secco, fango nell'umido.
       c.copy(coloreClima ? coloreClima(_clima, px, pz, h) : base);
@@ -415,7 +436,7 @@ export function creaNastroStrada(t, mat, altezza, quote = null, coloreClima = nu
       col.set([c.r, c.g, c.b], (i * k + j) * 3);
     }
   }
-  sollevaSuTerreno(pos, m, k, altezza);
+  sollevaSuTerreno(pos, m, k, altezza, STRADA.margine, margini);
   // Testate: mezzo cerchio di raggio la semilarghezza oltre l'ultima sezione, a ventaglio dal centro. Senza, due tratti
   // che si incontrano ad angolo finivano con un taglio dritto e lasciavano un cuneo di prato fra loro (segnalato
   // dall'utente; la minimappa no: disegna le linee con le giunzioni tonde). Il bordo della testata è bordo della
