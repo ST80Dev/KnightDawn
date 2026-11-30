@@ -114,17 +114,54 @@ const Conoscenza = {
   versione: 0,          // cresce a ogni cambiamento (chi disegna sa quando rifare)
   generazione: 0,       // cresce a ogni init/fromJSON (chi disegna rifà tutto)
   _sporco: null,        // { x0, y0, x1, y1 } in celle, o null
+  // «Scorto» (G2, passo 5): visto da un'altura, lontano. Griglia a sé, più larga (CELLA_SCORTO m), perché non è un
+  // livello di conoscenza: sulla Carta mostra il paesaggio a grandi linee, ma non strade né luoghi, e non vale per le
+  // mete (livello() resta quello di prima). 1 = scorto.
+  CELLA_SCORTO: 500,
+  ws: 0, hs: 0,
+  scorto: null,         // Uint8Array ws*hs
+  versioneScorto: 0,
 
   /** Griglia vuota per un mondo largo larghezzaM × altezzaM metri. */
   init(larghezzaM, altezzaM) {
     this.w = Math.max(1, Math.ceil(larghezzaM / this.CELLA));
     this.h = Math.max(1, Math.ceil(altezzaM / this.CELLA));
     this.dati = new Uint8Array(this.w * this.h);
+    this.ws = Math.max(1, Math.ceil(larghezzaM / this.CELLA_SCORTO));
+    this.hs = Math.max(1, Math.ceil(altezzaM / this.CELLA_SCORTO));
+    this.scorto = new Uint8Array(this.ws * this.hs);
+    this.versioneScorto++;
     this.generazione++; this.versione++;
     this._sporco = { x0: 0, y0: 0, x1: this.w - 1, y1: this.h - 1 };
   },
 
-  reset() { this.attiva = false; this.w = this.h = 0; this.dati = null; this.generazione++; this.versione++; this._sporco = null; },
+  reset() {
+    this.attiva = false; this.w = this.h = 0; this.dati = null; this.generazione++; this.versione++; this._sporco = null;
+    this.ws = this.hs = 0; this.scorto = null; this.versioneScorto++;
+  },
+
+  /**
+   * Segna come scorta la cella (larga) che contiene (x, z). true se è cambiata. La versione cresce solo con
+   * chiudiScorto(), a vista finita: chi disegna rifà una volta sola.
+   */
+  scorgi(x, z) {
+    if (!this.scorto) return false;
+    const i = Math.floor(x / this.CELLA_SCORTO), j = Math.floor(z / this.CELLA_SCORTO);
+    if (i < 0 || j < 0 || i >= this.ws || j >= this.hs) return false;
+    const k = j * this.ws + i;
+    if (this.scorto[k]) return false;
+    this.scorto[k] = 1;
+    this._scortoNuovo = true;
+    return true;
+  },
+  /** Fine di una vista dalle alture: se qualcosa è stato scorto, la versione cresce. */
+  chiudiScorto() { if (this._scortoNuovo) { this._scortoNuovo = false; this.versioneScorto++; } },
+  /** La cella (larga) che contiene (x, z) è stata scorta da un'altura? */
+  eScorto(x, z) {
+    if (!this.scorto) return false;
+    const i = Math.floor(x / this.CELLA_SCORTO), j = Math.floor(z / this.CELLA_SCORTO);
+    return i >= 0 && j >= 0 && i < this.ws && j < this.hs && this.scorto[j * this.ws + i] === 1;
+  },
 
   /** Livello della cella che contiene (x, z) in metri del mondo (fuori dalla griglia: 0). */
   livello(x, z) {
@@ -170,16 +207,20 @@ const Conoscenza = {
   },
 
   // Salvataggio: corse di valori uguali [valore, lunghezza, …] (la griglia è quasi tutta 0).
-  toJSON() {
-    if (!this.dati) return null;
+  _corse(a) {
     const corse = [];
-    let v = this.dati[0], n = 0;
-    for (let k = 0; k < this.dati.length; k++) {
-      if (this.dati[k] === v) { n++; continue; }
-      corse.push(v, n); v = this.dati[k]; n = 1;
+    let v = a[0], n = 0;
+    for (let k = 0; k < a.length; k++) {
+      if (a[k] === v) { n++; continue; }
+      corse.push(v, n); v = a[k]; n = 1;
     }
     corse.push(v, n);
-    return { cella: this.CELLA, w: this.w, h: this.h, corse };
+    return corse;
+  },
+  toJSON() {
+    if (!this.dati) return null;
+    return { cella: this.CELLA, w: this.w, h: this.h, corse: this._corse(this.dati),
+      ...(this.scorto ? { scorto: { cella: this.CELLA_SCORTO, w: this.ws, h: this.hs, corse: this._corse(this.scorto) } } : {}) };
   },
   /** Ripristina; false se i dati mancano o non tornano (allora la griglia resta da preparare). */
   fromJSON(d) {
@@ -192,6 +233,20 @@ const Conoscenza = {
       dati.fill(v, k, k + n); k += n;
     }
     this.w = d.w; this.h = d.h; this.dati = dati;
+    // Lo scorto (G2, passo 5): nei salvataggi di prima non c'è e parte vuoto.
+    this.ws = Math.max(1, Math.ceil(d.w * this.CELLA / this.CELLA_SCORTO));
+    this.hs = Math.max(1, Math.ceil(d.h * this.CELLA / this.CELLA_SCORTO));
+    this.scorto = new Uint8Array(this.ws * this.hs);
+    const S = d.scorto;
+    if (S && S.cella === this.CELLA_SCORTO && S.w === this.ws && S.h === this.hs && Array.isArray(S.corse)) {
+      let q = 0;
+      for (let c = 0; c < S.corse.length; c += 2) {
+        const v = S.corse[c] | 0, n = S.corse[c + 1] | 0;
+        if (q + n > this.scorto.length) break;
+        this.scorto.fill(v, q, q + n); q += n;
+      }
+    }
+    this.versioneScorto++;
     this.generazione++; this.versione++;
     this._sporco = { x0: 0, y0: 0, x1: this.w - 1, y1: this.h - 1 };
     return true;

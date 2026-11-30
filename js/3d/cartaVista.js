@@ -146,6 +146,47 @@ export function disegnaPercorso(ctx, punti, P, dpr) {
   ctx.beginPath(); ctx.arc(ax, ay, 4 * dpr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   ctx.restore();
 }
+// ─── Scorto dalle alture (G2, passo 5) ───────────────────────────────────────────────────────────────────────────
+// Sopra la nebbia, dove la Conoscenza segna «scorto» (celle di 500 m) e il punto non è già conosciuto: i colori del
+// paesaggio a grandi linee (una cella della Carta, 1 km, per colore), velati di pergamena; ingranditi sfumati, così non
+// si leggono strade, rilievo fine né luoghi. Un'immagine di ws × hs pixel, rifatta quando cambia la Conoscenza.
+const SCORTO = { velo: [176, 144, 80], mescola: 0.35, alfa: 150 };
+export function immagineScorto(carta, k) {
+  if (!k?.scorto || !carta) return null;
+  const c = carta._scorto;
+  if (c && c.k === k && c.ver === k.versioneScorto && c.gen === k.generazione && c.kver === k.versione) return c.canvas;
+  if (!carta._pixNaturali) carta._pixNaturali = disegnaRilievo(carta, undefined, 'naturale');
+  const P = carta._pixNaturali, ws = k.ws, hs = k.hs, C = k.CELLA_SCORTO, S = SCORTO;
+  const canvas = c?.canvas ?? document.createElement('canvas');
+  canvas.width = ws; canvas.height = hs;
+  const g = canvas.getContext('2d'), img = g.createImageData(ws, hs), d = img.data;
+  let alcuno = false;
+  for (let j = 0; j < hs; j++) {
+    for (let i = 0; i < ws; i++) {
+      const q = j * ws + i;
+      if (!k.scorto[q]) continue;
+      const x = (i + 0.5) * C, z = (j + 0.5) * C;
+      if (k.livello(x, z) >= 1) continue;                      // già conosciuto: lo disegna la nebbia, più chiaro
+      const ci = Math.min(carta.cols - 1, Math.floor(x / carta.cella)), cj = Math.min(carta.rows - 1, Math.floor(z / carta.cella));
+      const o = (cj * carta.cols + ci) * 4, p = q * 4;
+      for (let t = 0; t < 3; t++) d[p + t] = P[o + t] * (1 - S.mescola) + S.velo[t] * S.mescola;
+      d[p + 3] = S.alfa;
+      alcuno = true;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  carta._scorto = { canvas, k, ver: k.versioneScorto, gen: k.generazione, kver: k.versione, alcuno };
+  return alcuno ? canvas : null;
+}
+/** Disegna lo scorto: `scala` px per metro del mondo nella trasformazione corrente (origine del mondo in 0, 0). */
+export function disegnaScorto(ctx, carta, k, metroInUnita = 1) {
+  const img = immagineScorto(carta, k);
+  if (!img || !carta._scorto?.alcuno) return;
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(img, 0, 0, k.ws * k.CELLA_SCORTO * metroInUnita, k.hs * k.CELLA_SCORTO * metroInUnita);
+  ctx.restore();
+}
 /** Le tappe scelte (tutte tranne l'ultima, che è la meta): piccoli cerchi numerati. */
 export function disegnaTappe(ctx, tappe, P, dpr) {
   if (!tappe || tappe.length < 2) return;
@@ -1086,6 +1127,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
       preparaMaschera(gioco);
       disegnaNebbia(ctx, larghezza, altezza, s / carta.cella, tx, ty, maschera, gioco.CELLA);
       ctx.setTransform(s, 0, 0, s, tx, ty);
+      disegnaScorto(ctx, carta, gioco, 1 / carta.cella);    // G2, passo 5: ciò che si è scorto dalle alture
     } else {
       const m = Math.max(carta.cols, carta.rows) * 4;
       ctx.fillStyle = '#1a0e04';

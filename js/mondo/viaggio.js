@@ -12,6 +12,7 @@ import { BIOMA } from './carta.js';
 import { NOMI_SITI, raggioSito } from './siti.js';
 import { nomeCompleto } from './nomi.js';
 import { percorsiStrade } from './strade.js';
+import { leggiGriglia } from './scena.js';
 
 export const VIAGGIO_CARTA = {
   // Moltiplicatore del tempo (e della Forza) fuori strada, per bioma della cella in cui si entra [proposta approvata
@@ -378,4 +379,47 @@ export function puntoAlProgresso(punti, c) {
   const t = d > 0 ? Math.min(1, Math.max(0, (c - a.c) / d)) : 1;
   return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, m: a.m + (b.m - a.m) * t,
     direzione: Math.atan2(b.x - a.x, b.z - a.z), k };
+}
+
+// ─── Vista dalle alture (G2, passo 5) ────────────────────────────────────────────────────────────────────────────
+// Dall'alto si «scorge» il paesaggio lontano [deciso con l'utente, 30/11/2026: «mistero quasi reale di esplorazione»]:
+// sulla Carta resta a grandi linee (niente strade, rilievo preciso né luoghi), e non vale per scegliere le mete. Raggio:
+// 3 km + 1 km ogni 50 m sopra i dintorni, al più 15 km (e non oltre la visibilità del giorno); linea di vista sul
+// rilievo fine (carta.griglia), raggi ogni 2°, campioni ogni 100 m.
+export const VISTA = { base: 3000, perMetro: 20, massimo: 15000, raggi: 180, passo: 100, occhio: 1.8, chiome: 6,
+  dintorni: 2000, minimo: 1500 };
+
+const _lgv = { quota: 0, acqua: NaN };
+function quotaVista(carta, x, z) {
+  if (carta.griglia) { leggiGriglia(carta.griglia, x, z, _lgv); return Math.max(0, _lgv.quota); }
+  const c = Math.min(carta.cols - 1, Math.max(0, Math.floor(x / carta.cella))), r = Math.min(carta.rows - 1, Math.max(0, Math.floor(z / carta.cella)));
+  return Math.max(0, carta.quota[r * carta.cols + c]);
+}
+/** Raggio della vista da (x, z): quanto si sta sopra la media dei dintorni (anello a VISTA.dintorni m). */
+export function raggioVista(carta, x, z, massimo = Infinity) {
+  const V = VISTA, h0 = quotaVista(carta, x, z);
+  let somma = 0;
+  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; somma += quotaVista(carta, x + Math.cos(a) * V.dintorni, z + Math.sin(a) * V.dintorni); }
+  const sopra = Math.max(0, h0 - somma / 16);
+  return Math.min(V.massimo, massimo, V.base + sopra * V.perMetro);
+}
+/**
+ * Linea di vista da (x, z): a pezzi (generatore, un gruppo di raggi per volta), chiama `scorgi(x, z)` (m del mondo) per
+ * ogni campione visibile. Chiome e case sui campioni lontani: `VISTA.chiome` m in più a chi copre.
+ */
+export function* vistaDallAltura(carta, x, z, raggio, scorgi, raggiPerPezzo = 30) {
+  const V = VISTA, h0 = quotaVista(carta, x, z) + V.occhio;
+  for (let r0 = 0; r0 < V.raggi; r0 += raggiPerPezzo) {
+    for (let r = r0; r < Math.min(V.raggi, r0 + raggiPerPezzo); r++) {
+      const a = r / V.raggi * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a);
+      let massima = -Infinity;
+      for (let d = V.passo; d <= raggio; d += V.passo) {
+        const px = x + dx * d, pz = z + dz * d, h = quotaVista(carta, px, pz);
+        const t = (h - h0) / d;
+        if (t >= massima) scorgi(px, pz);
+        massima = Math.max(massima, (h + V.chiome - h0) / d);
+      }
+    }
+    yield;
+  }
 }

@@ -34,7 +34,7 @@ import { creaAvvisi, SEZIONI, sezioneDi } from './avvisi.js';
 import { creaDiario } from './diario.js';
 import { creaMinimappa } from './minimappa.js';
 import { creaViaggio, creaCammino } from './viaggio.js';
-import { meteDellaCarta, nomeCapo } from '../mondo/viaggio.js';
+import { meteDellaCarta, nomeCapo, vistaDallAltura, raggioVista } from '../mondo/viaggio.js';
 import { creaOrizzonteAPezzi } from './orizzonte.js';
 import { creaAcqueScena, creaPonti, suoloStrade, ritagliaStradeNeiPaesi } from './acqua.js';
 import { vicinoAlBordo, trasla } from './blocchi.js';
@@ -2897,7 +2897,7 @@ async function init() {
     get legnaBlocco() { return legnaBlocco; }, get fuocoCampo() { return fuocoCampo; },
     caricaScena, posizionaCavaliere, minimappa,
     /** Viaggio sulla Carta (G2): kd.viaggio.proponi(kd.mete()[i]) dalla console. */
-    get viaggio() { return viaggio; }, get cammino() { return camminoCarta; }, eventiViaggio: EVENTI_VIAGGIO, mete: () => meteNote(),
+    get viaggio() { return viaggio; }, get cammino() { return camminoCarta; }, eventiViaggio: EVENTI_VIAGGIO, vista: (x, z) => avviaVista(x, z), get vistaInCorso() { return !!_vista; }, mete: () => meteNote(),
     /** M7, passo 9: ricentra il blocco (su { x, z } del mondo, o sul cavaliere) — per il percorso di prova. */
     cambiaBlocco: (x, z) => cambiaBlocco(Number.isFinite(x) && Number.isFinite(z) ? { x, z } : null),
     get cambiBlocco() { return { quanti: cambiBlocco, ms: msCambioBlocco, totale: msTotaleBlocco, inCorso: !!preparazione, ultimo: ultimoCambio }; },
@@ -3065,6 +3065,24 @@ function aggiornaConoscenza(dt) {
   Conoscenza.rivela(x, z, luce ? TORCIA.percorsoNotte : notte ? CONOSCENZA.percorsoNotte : CONOSCENZA.percorso, 2);
   Conoscenza.rivela(x, z, luce ? TORCIA.intravistoNotte : notte ? CONOSCENZA.intravistoNotte : CONOSCENZA.intravisto, 1);
   annunciaLuoghi(x, z);
+  if (Math.hypot(x - _ultimaVista.x, z - _ultimaVista.z) >= VISTA_OGNI) { _ultimaVista.x = x; _ultimaVista.z = z; avviaVista(x, z); }
+}
+
+// ─── Vista dalle alture (G2, passo 5; js/mondo/viaggio.js, vistaDallAltura) ─────────────────────────────────────────
+// Ogni VISTA_OGNI m di persona (e ogni km in cammino sulla Carta), di giorno: la linea di vista sul rilievo fine fino a
+// 3 km + 1 km ogni 50 m sopra i dintorni (al più 15 km, non oltre la foschia del giorno) segna lo «scorto» nella
+// Conoscenza. Un lavoro alla volta, a pezzi di 30 raggi per fotogramma (~1 ms; tutta la vista 3–5 ms in Node).
+const VISTA_OGNI = 200;
+const _ultimaVista = { x: NaN, z: NaN };
+let _vista = null;                         // il lavoro in corso (generatore), o null
+function avviaVista(x, z) {
+  if (_vista || typeof Conoscenza === 'undefined' || !Conoscenza.attiva || !Conoscenza.scorto || !carta?.griglia) return;
+  if (Calendar.eNotte()) return;           // di notte non si vede lontano
+  const r = raggioVista(carta, x, z, visibilitaDelGiorno(carta.seme, giorniDiGioco()));
+  _vista = vistaDallAltura(carta, x, z, r, (px, pz) => Conoscenza.scorgi(px, pz));
+}
+function avanzaVista() {
+  if (_vista && _vista.next().done) { _vista = null; Conoscenza.chiudiScorto(); }
 }
 
 // Minimappa (js/3d/minimappa.js): in basso a destra durante il gioco di persona, solo nel mondo generato.
@@ -3165,6 +3183,7 @@ const camminoCarta = creaCammino({
   raggi: () => (Calendar.eNotte() ? { percorso: CONOSCENZA.percorsoNotte, intravisto: CONOSCENZA.intravistoNotte }
     : { percorso: CONOSCENZA.percorso, intravisto: CONOSCENZA.intravisto }),
   accampa: (p) => accampaSullaCarta(p),
+  vista: (p) => avviaVista(p.x, p.z),
   passo: (p) => passoDiViaggio(p),
   onAnnulla: () => { _primaDelViaggio = null; cartaVista.chiudi(); },
   onAvanza: () => {                         // la Carta si ridisegna al più ~8 volte al secondo
@@ -4077,6 +4096,7 @@ function frame(now) {
     tScambio = null;
   }
   if (camminoCarta.attivo && !cartaViaggio.aperta && !cartaCronista.aperta) camminoCarta.aggiorna(dtReale);   // viaggio sulla Carta (G2)
+  avanzaVista();                           // vista dalle alture (G2, passo 5): un pezzo per fotogramma
   if (cartaVista.aperta) return;           // la Carta copre tutto: niente tempo di gioco, niente disegno
   if (provaAutomatica && knight && caricamento.hidden && (attesaProva += dt) > 3) { provaAutomatica = false; avviaPercorso(); }
   if (knight) {
