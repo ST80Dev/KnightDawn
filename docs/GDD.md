@@ -699,6 +699,20 @@ gioca senza sapere quali incarichi esistono e come si risolvono.
 
 ### Compagnia e covi
 
+> **Revisione con l'utente (30/11/2026, per G5):**
+> - **Covi:** si tengono, anche più di uno, in luoghi ripresi tra quelli già nel mondo 3D (torri, rovine, villaggi
+>   abbandonati, casali, grotte), in terre amiche o neutrali.
+> - **Strutture tenute:**
+>   - **stalla**, per lasciare il cavallo e proseguire a piedi, per esempio oltre le montagne, e comprarne un altro altrove;
+>   - **deposito** segreto per gli oggetti particolari (nuovo);
+>   - **alloggio**;
+>   - **volieria**, più avanti, con le notizie che si propagano (G4).
+> - **Strutture tolte o rinviate:** fucina, dispensa, archivio.
+> - **Degrado ammorbidito:** un custode pagato tiene il covo; senza paga il cavallo deperisce, ma i beni non si
+>   perdono di colpo.
+> - **Seguito** (apprendista e compagni Lama, Ombra, Conoscitore): si tiene, in G5.
+> - La stalla a pagamento nelle locande dei borghi arriva insieme ai covi, non prima.
+
 Estensione del **Seguito** (definito in §2 *Il cavaliere*) con regole di
 gestione narrativa — non strategica. L'obiettivo è dare profondità senza
 trasformare il gioco in gestionale: nessuna economia complessa, nessuna
