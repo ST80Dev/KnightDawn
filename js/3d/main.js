@@ -1710,8 +1710,8 @@ function combatti({ enemy, terrain = null, veglia = Calendar.inVeglia, slancio =
           return { testo: s.testo, nota, scegli: () => scegli(id) };
         }),
     });
-    // Dopo: il veleno, la prima battaglia (Knight.primaSangue, G1 passo 5: il primo scontro combattuto e sopravvissuto),
-    // una riga nella cronaca del diario.
+    // Dopo: il veleno e la prima battaglia (Knight.primaSangue, G1 passo 5: il primo scontro combattuto e sopravvissuto).
+    // La riga nella cronaca del diario la scrive applicaConCombattimenti, dopo il ramo dell'esito (bottino compreso).
     const conclusione = (fine) => {
       const righe = Combat.dopoScontro(st, fine);
       let prima = false;
@@ -1720,8 +1720,7 @@ function combatti({ enemy, terrain = null, veglia = Calendar.inVeglia, slancio =
         righe.push(inStoria() && Calendar.inVeglia ? 'È la tua prima battaglia: ne porterai il segno, e la cappella potrà accoglierti.'
           : 'È la tua prima battaglia.');
       }
-      if (fine !== 'morte') annotaCronaca(`${prima ? 'Prima battaglia: ' : ''}${e.nome}, ${(ESITI_COMBATTIMENTO[fine]?.titolo ?? fine).toLowerCase()}.`);
-      return { esito: fine, round: st.round, minuti: st.round * st.minutiRound, righe, messoInFuga: !!st.messoInFuga };
+      return { esito: fine, round: st.round, minuti: st.round * st.minutiRound, righe, messoInFuga: !!st.messoInFuga, nemico: e.nome, prima };
     };
     const scegli = (id) => {
       if (st.finito) return;
@@ -1742,6 +1741,7 @@ function combatti({ enemy, terrain = null, veglia = Calendar.inVeglia, slancio =
 async function dopoLoScontro(esito) {
   if (esito === 'svenuto') {
     const r = Combat.svieni(Knight);
+    annotaCronaca(`Ti risvegli nel borgo dopo ${Math.round(r.minuti / 60)} ore${r.oroPerso ? `, senza i ${r.oroPerso} oro che avevi` : ''}.`);
     await risvegliaNelBorgo();
     const p = controllaGiornata();
     salvaOra();
@@ -1800,6 +1800,7 @@ async function applicaConCombattimenti(effetti, { veglia = Calendar.inVeglia } =
   const coda = [];
   const righe = Events.applyEffects(effetti, { ...contestoEventi(), combatti: (eff, terrain) => coda.push({ eff, terrain }) });
   for (const { eff, terrain } of coda) {
+    const prima = istantanea();
     const r = await combatti({ enemy: eff.enemy, terrain, veglia, slancio: eff.slancio ?? 0 });
     const E = ESITI_COMBATTIMENTO[r.esito];
     righe.push(`Scontro: ${E?.titolo ?? r.esito} (${r.round} Round, ${r.minuti} minuti).`, ...r.righe);
@@ -1807,6 +1808,7 @@ async function applicaConCombattimenti(effetti, { veglia = Calendar.inVeglia } =
     if (r.esito !== 'morte') {
       const ramo = Events.ramoCombattimento(eff, r.esito === 'svenuto' ? 'sconfitta' : r.esito);
       if (ramo) righe.push(...Events.applyEffects(ramo, contestoEventi()));
+      annotaScontro(r, prima, istantanea());
     }
     if (await dopoLoScontro(r.esito)) return { righe, combattuto: true, finita: true };
   }
@@ -1814,6 +1816,21 @@ async function applicaConCombattimenti(effetti, { veglia = Calendar.inVeglia } =
 }
 
 let ultimoScontro = null;                 // l'ultimo esito di combatti (per la carta che chiude un incontro)
+
+/** Una riga nella cronaca del diario per uno scontro: nemico, esito, ferite e bottino (oro e cose prese). */
+const ESITI_CRONACA = { vittoria: 'vittoria', sconfitta: 'sconfitta', stallo: 'nessuno prevale', fuga: 'fuga', resa: 'resa',
+  svenuto: 'svieni' };
+function annotaScontro(r, prima, dopo) {
+  const parti = [`${r.prima ? 'Prima battaglia: ' : ''}${r.nemico ?? 'scontro'}, ${ESITI_CRONACA[r.esito] ?? r.esito}`];
+  const ferite = Math.round(prima.salute - dopo.salute);
+  if (ferite >= 1) parti.push(`Salute −${ferite}`);
+  const bottino = [];
+  if (dopo.oro > prima.oro) bottino.push(`${dopo.oro - prima.oro} oro`);
+  const resta = [...prima.zaino];
+  for (const n of dopo.zaino) { const i = resta.indexOf(n); if (i >= 0) resta.splice(i, 1); else bottino.push(n.toLowerCase()); }
+  if (bottino.length) parti.push(`bottino: ${bottino.join(', ')}`);
+  annotaCronaca(parti.join(', ') + '.');
+}
 
 // Prova di combattimento (K, solo Libera): un nemico a scelta, passando dallo stesso effetto combat degli eventi.
 const PROVA_COMBATTIMENTO = { ferito: false, veglia: false, incontri: false };
