@@ -839,7 +839,9 @@ con copertura, fiumi mostrati, clima, luoghi, nomi e fazioni generati dalle stes
   generato: 40 m al primo punto di mare, poi 3 m per km.
 - **Densità dei luoghi:** la stessa del mondo generato (luoghi maggiori ogni ~18 km): con ~6.300 km² di terra,
   circa 15–20 luoghi maggiori.
-- **Laghi artificiali** (Ridracoli, Mercatale): si tengono; il drenaggio li ritrova dalla superficie del DSM.
+- **Laghi artificiali** (Ridracoli, Mercatale, Montedoglio): prima tenuti come laghi fini, poi **tolti** (deciso con l'utente,
+  30/11/2026: a Mercatale l'acqua restava sospesa sopra la valle scavata dal fiume, ~100 m più in basso). Al loro posto
+  la superficie piana del modello, un fondovalle. I laghi del mondo reale sono solo quelli inventati (sotto).
 - **Clima reale:** temperatura dalla quota e dalla latitudine vera, nessuna fascia compressa (niente aride).
 - **Confini:** i bordi di terra non si attraversano; oltre, il rilievo si vede fino all'orizzonte [proposta].
 - **Adattamenti del generatore (passo b):** fiumi che escono dal bordo (Savio, Marecchia,
@@ -879,11 +881,7 @@ con copertura, fiumi mostrati, clima, luoghi, nomi e fazioni generati dalle stes
     mediana dei dintorni (~280 m) si abbassa, al più di 30 m. Tocca lo 0,6 % dei punti, al più 16,5 m (Cesena,
     Santarcangelo, Cattolica, il borgo di Gradara); rupi e pianori (San Leo, Maiolo) restano: senza la condizione sul
     dislivello si abbassavano di 50–70 m.
-  - **Laghi fini** (WBM codice 2, almeno 0,25 km²): Montedoglio (5 km², 380,5 m), Ridracoli (0,9 km², 556 m), Mercatale
-    (0,6 km², 211 m) e una cava allagata vicino a Santarcangelo (42,5 m). Maschera a 31,25 m in `regione.json` (distanza
-    dalla riva), livello dalla mediana della superficie; il fondo si scava 0,15 m per metro dalla riva, al più 30 m.
-    Entrano in `livelloLago` (acqua delle Scene, griglia, Carta zoomata), non nella Carta da 1 km: niente approdi né
-    traghetti su questi laghi.
+  - **Laghi fini** dalla maschera Copernicus: fatti e poi tolti (30/11/2026, vedi «Laghi artificiali» sopra).
 - **Varietà fra le partite (deciso con l'utente, 29/11/2026).** Sul rilievo vero fiumi e terreno sono sempre gli stessi
   e il generatore non vi forma laghi (0 su ogni seme: niente conche chiuse). Due aggiunte, solo in modalità reale:
   - **Rocche:** `LUOGHI.caso` = 0,5 moltiplica stime e punteggi per un fattore fra 0,5 e 1,5 dal seme. Prima, cambiando

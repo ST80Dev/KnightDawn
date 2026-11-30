@@ -10,7 +10,7 @@ import { codiceControllo, mulberry32, derivaSeme } from './rumore.js';
 
 // Da cambiare quando cambiano i dati di una regione o il modo di farne la Carta: entra nella chiave della cache delle
 // Carte (js/mondo/lavoratore.js), con VERSIONE_GENERATORE.
-export const VERSIONE_REALE = 'reale-6';
+export const VERSIONE_REALE = 'reale-7';
 
 export const REGIONI = {
   nordmarche: { cartella: 'assets/terrain/nordmarche/', luoghi: 'luoghi.json' },   // luoghi veri (Wikidata, make_regione.py --luoghi)

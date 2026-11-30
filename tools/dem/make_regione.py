@@ -58,9 +58,8 @@ TESSERA = {'passo': 31.25, 'lato': 8000.0}
 # Rialzi del modello di superficie in pianura (m): mediana su ~280 m, pendenza della superficie lisciata (σ 250 m),
 # piena sotto la prima soglia e nulla sopra la seconda (~2,3° e ~4,6°).
 # Solo dove il terreno lisciato varia poco entro ~1 km (dislivello, m) e al più di `massimo` m (case e alberi).
-# Laghi (WBM codice 2) di almeno `area` km²: Montedoglio, Ridracoli, Mercatale e una cava allagata (decisione
-# dell'utente: i laghi artificiali si tengono). Più piccoli di una cella della Carta: si disegnano dalla maschera fine.
-LAGHI = {'area': 0.25, 'margine': 3}
+# Niente laghi veri (deciso con l'utente, 30/11/2026): i bacini artificiali (Montedoglio, Ridracoli, Mercatale) davano
+# acqua sospesa sopra la valle scavata dai fiumi; al loro posto resta la superficie piana del modello, un fondovalle.
 RIALZI = {'mediana': 280.0, 'liscia': 250.0, 'piano': (0.04, 0.08), 'tetto': 1.5,
           'dintorni': 1000.0, 'dislivello': (30.0, 60.0), 'massimo': 30.0}
 FONDALE = {'costa': 40.0, 'perKm': 3.0}
@@ -314,24 +313,6 @@ def main():
     assert not np.isnan(hT).any(), 'buchi nel DEM (tessere)'
     mareT = mareAperto(np.nan_to_num(wT).astype(np.uint8))
     hT0 = hT
-    laghi = []
-    lab, nl = ndimage.label(np.nan_to_num(wT).astype(np.uint8) == 2)
-    for k in range(1, nl + 1):
-        m = lab == k
-        area = m.sum() * P * P / 1e6
-        if area < LAGHI['area']:
-            continue
-        ys, xs = np.where(m)
-        g = LAGHI['margine']
-        r0, r1 = max(0, ys.min() - g), min(m.shape[0] - 1, ys.max() + g)
-        c0, c1 = max(0, xs.min() - g), min(m.shape[1] - 1, xs.max() + g)
-        sub = m[r0:r1 + 1, c0:c1 + 1]
-        # Distanza dalla riva in punti (0 fuori, 1 sul primo punto d'acqua), per il fondo e per la riva.
-        d = np.clip(np.ceil(ndimage.distance_transform_edt(sub)), 0, 255).astype(np.uint8)
-        laghi.append({'x0': c0 * P, 'z0': r0 * P, 'nx': int(sub.shape[1]), 'nz': int(sub.shape[0]),
-                      'livello': round(float(np.median(hT0[m])), 1), 'area': round(float(area), 2),
-                      'distanza': base64.b64encode(d.tobytes()).decode('ascii')})
-    print('laghi:', ', '.join(f"{l['area']} km² a {l['livello']} m" for l in laghi))
     hT = spianaRialzi(hT, P)
     print(f'rialzi spianati: {(hT0 - hT > 0.5).mean() * 100:.1f} % dei punti, al più {(hT0 - hT).max():.1f} m')
     qT = np.round(fondale(hT, mareT, P) * 10)
@@ -366,8 +347,6 @@ def main():
         'tessere': {'cartella': 'tessere/', 'passo': P, 'lato': L, 'punti': k + 1, 'colonne': ntc, 'righe': ntr,
                     'presenti': presenti, 'rialzi': RIALZI,
                     'formato': 'come la griglia; [c, r, nx, nz] per tessera, file c_r.bin.gz, origine (c·lato, r·lato)'},
-        'laghi': {'passo': P, 'elenco': laghi,
-                  'formato': 'x0, z0 (m), nx × nz punti; distanza: base64 di Uint8, punti dalla riva (0 = terra)'},
         'luoghi': 'luoghi.json',
         'fondale': FONDALE,
         'quote': {'min': float(terra.min()), 'max': float(terra.max()), 'mare': float(mareG.mean())},
