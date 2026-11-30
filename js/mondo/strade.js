@@ -733,6 +733,16 @@ function terrenoLuoghi(carta, x, z, esito) {
   return scavaApprodi(carta, x, z, spianaLuoghi(carta, x, z, terreno(carta, x, z, esito)));
 }
 
+/** true se il segmento (a → b) passa entro `m` m da un pezzo di rampa (campioni ogni ~5 m). */
+function passoSuRampa(rampe, ax, az, bx, bz, m) {
+  const n = Math.max(2, Math.ceil(Math.hypot(bx - ax, bz - az) / 5));
+  for (let i = 1; i < n; i++) {
+    const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n;
+    for (const p of rampe) if (distanzaPiano(p, x, z) < m) return true;
+  }
+  return false;
+}
+
 /** Tracciato fine di un tratto: griglia di 20 m nel corridoio, costo per passo con la pendenza della classe. */
 function tracciaTratto(carta, tr, W) { return completa(tracciaTrattoAPezzi(carta, tr, W)); }
 
@@ -774,6 +784,7 @@ function* tracciaTrattoAPezzi(carta, tr, W = STRADE.scena.corridoio) {
   const vicinoA = vicinoDi(A, portaA), vicinoB = vicinoDi(B, portaB);
   const hq = new Float64Array(N).fill(NaN), acqua = new Float32Array(N);   // 0 asciutto, >0 metri d'acqua
   const mura = new Uint8Array(N);                                       // 1: scarpata di un terrapieno
+  const presso = new Uint8Array(N);                                     // 1: entro 40 m da una rampa (controllo dei passi)
   const esito = { quota: 0, livello: NaN };
   const base = !!carta.terrenoBase;        // terreno della ricerca dalla griglia senza strade
   // Solo i piani dei luoghi vicini al tratto (prima tutti, per ogni cella: metà del tempo delle strade).
@@ -783,6 +794,7 @@ function* tracciaTrattoAPezzi(carta, tr, W = STRADE.scena.corridoio) {
     if (l.x < rx0 - m || l.x > rx1 + m || l.z < rz0 - m || l.z > rz1 + m) continue;
     for (const p of l.piani ?? []) piani.push(p);
   }
+  const rampe = piani.filter((p) => p.tipo === 'rampa');
   for (let k = 0; k < N; k++) {
     if (d2[k] > W * W) continue;
     if (k % PEZZO === 0) yield;
@@ -813,6 +825,7 @@ function* tracciaTrattoAPezzi(carta, tr, W = STRADE.scena.corridoio) {
     // La rampa lungo le mura (M7) non è strada: mai sopra né rasente, nemmeno vicino all'arrivo (prima la strada le
     // correva accanto per decine di metri e il terreno disegnato tra le due saliva a 37°).
     if (dRampa < S.rampaMargine) continue;
+    if (dRampa < 40) presso[k] = 1;
     // Sulle scarpate dei terrapieni (rasente alle mura) costa di più, tranne vicino agli estremi: le strade di
     // passaggio girano al largo, alla porta si arriva per la diramazione.
     if (!vicino && dp < sp + S.mura.oltre) mura[k] = 1;
@@ -873,6 +886,9 @@ function* tracciaTrattoAPezzi(carta, tr, W = STRADE.scena.corridoio) {
       if (Number.isNaN(hq[kk])) continue;
       let km = -1;
       if (v >= 8) { km = (r + Math.round(DY[v] / 2)) * nx + c + Math.round(DX[v] / 2); if (Number.isNaN(hq[km])) continue; }
+      // Vicino a una rampa anche il passo, non solo i suoi estremi (segnalato dall'utente dopo la #316: una carrareccia di
+      // passaggio tagliava di sbieco il piede della rampa; i nodi stavano a 6 m, il passo da 28–45 m ci passava sopra).
+      if ((presso[k] || presso[kk]) && k !== sA && kk !== sB && passoSuRampa(rampe, x0 + c * g, z0 + r * g, x0 + cc * g, z0 + rr * g, S.rampaMargine / 2)) continue;
       const L = LUNGO[v] * g, p = Math.max(Math.abs(hq[kk] - hq[k]), hv ? Math.abs(hv[kk] - hv[k]) : 0) / L, pp = p / K.p0;
       let costo = L * (1 + pp * pp);
       if (p > K.pmax) costo *= 1 + S.oltre * (p - K.pmax) / K.pmax;
