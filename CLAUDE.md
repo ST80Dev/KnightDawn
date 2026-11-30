@@ -11,9 +11,9 @@ Vanilla JS (ES modules) / HTML / CSS + **Three.js r187 copiato in `lib/three/`**
 Nessun bundler, nessun npm in produzione, nessun CDN: Three.js si carica via `importmap` da file locali.
 Deploy GitHub Pages. Single-player, localStorage. UI in italiano. Target: desktop a 1920×1080, mouse + tastiera (schermo di riferimento: `docs/GRAFICA_3D.md`).
 Test: l'utente prova su GitHub Pages dopo il merge in `main` (Ctrl+F5, cache ~10 min): aspetto, sensazione di gioco, ms
-della GPU. Il browser headless qui gira a ~1 FPS e un caricamento costa minuti: usarlo poco, solo per la prova minima prima
-di ogni merge (pagina che parte, nessun errore), per i numeri (triangoli, chiamate, misure) e mai per giudicare un aspetto
-(immagini di interfaccia: HTML sopra una schermata già fatta). Verifica proporzionata al rischio: ritocchi una prova mirata,
+della GPU. Qui solo verifiche in Node (sintassi `node --check`, generatore, misure); **niente browser headless** (gira a
+~1 FPS, un caricamento costa minuti): la prova reale la fa l'utente (decisione dell'utente, 30/11/2026). Immagini di
+interfaccia: HTML sopra una schermata già fatta. Verifica proporzionata al rischio: ritocchi una prova mirata,
 difetti una misura sul caso segnalato, prestazioni misura prima/dopo. Ogni PR porta 3–5 punti di prova con l'indirizzo esatto.
 Link per guardare un punto: `?seme=570549&visita&centro=x,z` (niente misure); `?seme=570549&prova` solo per le prestazioni (35 s di giro automatico). Generatore: verifiche in Node, senza browser. Locale: `python -m http.server` (no doppio clic sull'HTML).
 
