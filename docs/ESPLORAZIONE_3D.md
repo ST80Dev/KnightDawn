@@ -4405,6 +4405,17 @@ quasi sempre più lontane: la rete restava un albero.
 - Fondovalle: le strade lo preferiscono già (10–13 % dei km contro il 3–5 % del territorio); dopo questa PR si rimisura
   prima di aggiungere altro. `VERSIONE_GENERATORE` `+rocche-dirette-1`.
 
+## Gradino alla soglia delle porte (30/11/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente dopo la #305: uscendo da una rocca o un castello senza rampa (porta a raso) c'è un gradino di pochi
+centimetri fra la soglia o il lastricato e la strada esterna. Causa: il cavaliere cammina sul nastro della strada, 12 cm
+sopra il terreno disegnato (più lo scarto della quota della strada, ±15 cm), il selciato del passaggio sta a 1–2 cm.
+- `stradeBlocco` (strade.js) segna i pezzi che cominciano o finiscono sulla soglia di una porta (`capi[2]`, `capi[3]`);
+  `creaNastroStrada` (acqua.js) negli ultimi `STRADA.soglia.raccordo` (5 m) scende a `soglia.sopra` (1,5 cm) sul
+  terreno, e lì la luce minima sul terreno (`sollevaSuTerreno`) scende con lei. Pendenza del raccordo 2–5 %.
+- Misura (Node, 16 porte senza rampa su 570549 e 825177; nastro sopra il terreno alla soglia): 8–28,5 cm → 1,5–7,4 cm
+  (14 su 16 entro 3 cm). La Carta non cambia.
+
 ## Strade che tagliano il piede di una rampa (30/11/2026) — fatto, misurato, da provare
 
 Dopo la #316 (segnalazione dell'utente: strade e rampa sovrapposte): su 570549 una carrareccia di passaggio tagliava di
