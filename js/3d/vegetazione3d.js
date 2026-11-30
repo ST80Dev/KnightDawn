@@ -788,6 +788,20 @@ function creaModelli() {
     unisci([R1(1.0, { tagli: 8, y: 0.2, sx: 2.6, sy: 1.0, sz: 1.6 }), R1(0.9, { tagli: 8, x: -1.6, y: 0.1, z: 1.4, sx: 1.8, sy: 0.7, sz: 1.4 })]),
   ] }];
 
+  // Rupi e guglie (pareti della landa e della montagna): blocchi alti a facce piane, ~3,2 m a scala 1 (rupe) e pinnacoli
+  // a pezzi impilati che si stringono, ~4,2 m (guglia); la scala la dà il salto del terreno (js/mondo/vegetazione.js).
+  // Vicino con le facce tagliate, lontano con lo stesso profilo e meno triangoli. Poche varianti: ognuna è una chiamata.
+  const rupe = (d) => [
+    unisci([R1(1.2, { dettaglio: d, tagli: 11, y: 1.45, sx: 1.15, sy: 1.35, sz: 0.85 })]),
+    unisci([R1(1.0, { dettaglio: d, tagli: 9, y: 0.9, sx: 1.4, sy: 0.95, sz: 1.0 }), R1(0.85, { dettaglio: d, tagli: 8, x: 0.3, y: 2.3, z: -0.1, sx: 1.1, sy: 1.0, sz: 0.9 })]),
+  ];
+  M.rupe = [{ fino: 350, piatto: true, varianti: rupe(1) }, { fino: Infinity, piatto: true, varianti: rupe(0) }];
+  const guglia = (d) => [
+    unisci([R1(0.95, { dettaglio: d, tagli: 9, y: 0.9, sy: 1.1 }), R1(0.7, { dettaglio: d, tagli: 8, x: 0.15, y: 2.3, sy: 1.25 }),
+      R1(0.42, { dettaglio: d, tagli: 7, x: -0.1, y: 3.5, sy: 1.5 })]),
+  ];
+  M.guglia = [{ fino: 450, piatto: true, varianti: guglia(1) }, { fino: Infinity, piatto: true, varianti: guglia(0) }];
+
   // Tronco caduto: cilindro coricato con due monconi di ramo.
   const tronco = fusto(0.3, 0.24, 5, 7, COL.corteccia, { sotto: 0, chiuso: true });
   tronco.rotateZ(Math.PI / 2); tronco.translate(2.5, 0.22, 0);
@@ -1010,13 +1024,15 @@ function misureAlbero(v) {
 const COLLISIONI = { cella: 16, sassoMinimo: 1.1,
   // Alberi: poco più del raggio del tronco disegnato (tronchi assottigliati, vedi creaModelli), così ci si ferma
   // appena prima della corteccia invece di entrarci dentro come prima (collisione 0,42 contro un tronco di 0,46).
-  raggio: { latifoglia: 0.27, conifera: 0.21, pino: 0.25, riva: 0.22, secco: 0.21, masso: 1.05, affioramento: 2.3,
+  raggio: { latifoglia: 0.27, conifera: 0.21, pino: 0.25, riva: 0.22, secco: 0.21, masso: 1.05, affioramento: 2.3, rupe: 1.0, guglia: 0.75,
     sasso: 0.3, tronco: 0.32, muretto: 0.4, siepe: 0.75 } };
 
 // Altezza della sommità sopra la base, al modello di scala 1 (m): rocce (moltiplicata per la scala verticale
 // dell'istanza), tronco caduto, muretto. Serve a gradini e scavalcamento (knight3d.js): sotto ~0,4 m ci si sale sopra,
 // fino a ~1,2 m si scavalca, oltre è un muro. Gli alberi non hanno sommità (contano sempre).
-const SOMMITA = { sasso: 0.3, masso: 1.2, affioramento: 1.15, tronco: 0.52, muretto: 0.88 };
+const SOMMITA = { sasso: 0.3, masso: 1.2, affioramento: 1.15, rupe: 3.0, guglia: 4.0, tronco: 0.52, muretto: 0.88 };
+// Rupi e guglie: dritte e alte quanto il salto del terreno (niente inclinazione né altezza a caso delle altre rocce).
+const ERETTE = new Set(['rupe', 'guglia']);
 const CALPESTABILE = 0.4;   // m: sommità sopra la base fin dove ci si sale sopra (come cfg.gradino in knight3d.js)
 
 function* creaCollisioni(pos, stanco = () => false, pausa = null) {
@@ -1045,12 +1061,12 @@ function* creaCollisioni(pos, stanco = () => false, pausa = null) {
       if (SOMMITA[nome] === undefined) { cima = Infinity; alto = Infinity; }
       else {
         const base = t.gruppo === 'rocce' ? y0 - 0.15 * s : nome === 'muretto' ? y0 - 0.08 : y0;
-        const sv = t.gruppo === 'rocce' ? s * (0.55 + 0.7 * v) : nome === 'muretto' ? s * (0.88 + 0.24 * v4) : s * (0.85 + 0.3 * v4);
+        const sv = ERETTE.has(nome) ? s * (0.9 + 0.2 * v) : t.gruppo === 'rocce' ? s * (0.55 + 0.7 * v) : nome === 'muretto' ? s * (0.88 + 0.24 * v4) : s * (0.85 + 0.3 * v4);
         cima = base + SOMMITA[nome] * sv;
         alto = cima - y0;
       }
       if (t.gruppo === 'rocce') {
-        const largo = 0.7 + 0.8 * ((v * 3.71) % 1), lungo = 0.7 + 0.7 * ((v * 7.13) % 1);   // come le istanze
+        const largo = (ERETTE.has(nome) ? 0.8 + 0.4 * ((v * 3.71) % 1) : 0.7 + 0.8 * ((v * 3.71) % 1)), lungo = 0.7 + 0.7 * ((v * 7.13) % 1);   // come le istanze
         aggiungi(x, z, r0 * s * (largo + lungo) / 2);
       } else if (nome === 'muretto') {
         for (const d of [-0.75, 0, 0.75]) aggiungi(x + Math.cos(rot) * d * s, z - Math.sin(rot) * d * s, r0 * s);
@@ -1364,6 +1380,7 @@ const FORMA_OMBRA = {
   'arbusto alto': { h: 0.35, r: 1.3, v: 0.4, a: 0.6, p: 1.4 }, sterpo: { h: 0.5, r: 0.6, v: 0.5, a: 0.3, p: 0.6 },
   canne: { h: 1.0, r: 0.45, v: 1.0, a: 0.4, p: 0.6 }, sasso: { h: 0.1, r: 0.35, v: 0.15, a: 0.6, p: 0.45 },
   masso: { h: 0.4, r: 1.3, v: 0.8, a: 0.7, p: 1.6 }, affioramento: { h: 0.2, r: 3.0, v: 0.6, a: 0.6, p: 3.2 },
+  rupe: { h: 1.6, r: 1.3, v: 1.6, a: 0.7, p: 1.6 }, guglia: { h: 2.2, r: 0.8, v: 2.2, a: 0.7, p: 1.1 },
   tronco: { h: 0.25, r: 1.6, v: 0.3, a: 0.5, p: 1.8 }, muretto: { h: 0.45, r: 1.2, v: 0.5, a: 0.55, p: 1.3 },
   siepe: { h: 1.0, r: 1.1, v: 1.2, a: 0.65, p: 1.3 }, mucchio: { h: 0.2, r: 0.7, v: 0.25, a: 0.5, p: 0.9 },
 };
@@ -1539,14 +1556,15 @@ export function* creaVegetazioneAPezzi(pos, terrain = null, renderer = null, bud
       p.set(d[o], d[o + 1] + (roccia ? -0.15 * s : nome === 'siepe' ? -0.12 * s : 0), d[o + 2]);
       // Rocce inclinate; alberi e arbusti tra slanciati e tozzi, larghi e stretti, con un'inclinazione minima.
       const v2 = (v * 7.13) % 1, v3 = (v * 3.71) % 1;
-      e.set(roccia ? (v - 0.5) * 0.5 : (v2 - 0.5) * 0.06, rot, roccia ? (v3 - 0.5) * 0.4 : (v3 - 0.5) * 0.06);
+      const eretta = ERETTE.has(nome);
+      e.set(eretta ? (v - 0.5) * 0.12 : roccia ? (v - 0.5) * 0.5 : (v2 - 0.5) * 0.06, rot, eretta ? (v3 - 0.5) * 0.1 : roccia ? (v3 - 0.5) * 0.4 : (v3 - 0.5) * 0.06);
       q.setFromEuler(e);
       const v4 = (v * 17.31) % 1;              // altezza indipendente dalla larghezza (richiesta dell'utente)
       // Alberi: taglie da `misureAlbero` (altezza molto varia, larghezza che cresce più in fretta: vedi TAGLIE);
       // arbusti e rocce come prima.
       const mA = albero ? misureAlbero(v) : null;
-      const alto = roccia ? 0.55 + 0.7 * v : (albero ? mA.alto : 0.85 + 0.3 * v4);
-      const largo = roccia ? 0.7 + 0.8 * v3 : albero ? mA.largo : 0.8 + 0.45 * v3;
+      const alto = eretta ? 0.9 + 0.2 * v : roccia ? 0.55 + 0.7 * v : (albero ? mA.alto : 0.85 + 0.3 * v4);
+      const largo = eretta ? 0.8 + 0.4 * v3 : roccia ? 0.7 + 0.8 * v3 : albero ? mA.largo : 0.8 + 0.45 * v3;
       sc.set(s * largo, s * alto, s * (roccia ? 0.7 + 0.7 * v2 : albero ? mA.spessore : largo * (0.9 + 0.2 * v2)));
       if (muro) {                              // muretti: diritti, lungo il confine, solo un po' più alti o bassi
         e.set(0, rot, 0); q.setFromEuler(e);
