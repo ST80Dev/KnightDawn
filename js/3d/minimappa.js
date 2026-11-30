@@ -19,7 +19,7 @@ import { ACQUA } from '../mondo/carta.js';
 import {
   disegnaRilievo, coloreNaturale, segnoSito, tinta, LUCE, LAGO, MARE_BASSO, MARE_FONDO, COLORE_FIUME,
   COLORE_STRADA, COLORE_SENTIERO, STILE_STRADE, STRADE_ZOOM, COLORE_CAVALIERE, CLASSI_ROCCA, TIPI_LUOGO,
-  mascheraNebbia, disegnaNebbia, piantaLuogo, disegnaPercorso, disegnaAggancio, disegnaTappe, metaVicina, AGGANCIO_PX, acquaNelPunto,
+  mascheraNebbia, disegnaNebbia, disegnaScorto, piantaLuogo, disegnaPercorso, disegnaAggancio, disegnaTappe, metaVicina, AGGANCIO_PX, acquaNelPunto,
 } from './cartaVista.js';
 
 export const MINIMAPPA = {
@@ -158,7 +158,7 @@ export function creaMinimappa(contenitore, opzioni) {
   // ─── Nebbia della conoscenza (Storia): maschera comune con la Carta (cartaVista.js, mascheraNebbia), una cella
   // (100 m) per pixel; si rifà solo il rettangolo cambiato. La pergamena si disegna nel fondo (disegnaNebbia).
   const statoMaschera = {};
-  let maschera = null, mVer = -1, mGen = -1;
+  let maschera = null, mVer = -1, mGen = -1, scortoVisto = -1;
   let nebbiaZona = null;                       // celle scoperte dall'ultimo fondo ({x0,y0,x1,y1}), null = tutto
   function preparaMaschera(k) {
     if (maschera && mGen === k.generazione && mVer === k.versione) return;
@@ -376,6 +376,11 @@ export function creaMinimappa(contenitore, opzioni) {
     if (k && maschera) {
       disegnaNebbia(g, F, F, s, tx, ty, maschera, k.CELLA, zona);
       g.setTransform(s, 0, 0, s, tx, ty);
+      // Scorto dalle alture (G2, passo 5): solo nel rettangolo rifatto (fuori è già disegnato).
+      g.save();
+      if (zona) { g.setTransform(1, 0, 0, 1, 0, 0); g.beginPath(); g.rect(zona.x, zona.y, zona.w, zona.h); g.clip(); g.setTransform(s, 0, 0, s, tx, ty); }
+      disegnaScorto(g, cartaFatta, k, 1);
+      g.restore();
     } else {
       // Libera: oltre il confine niente terreno «a specchio», fondo scuro e una linea sul confine (per lo sviluppo).
       const m = F / s + Math.max(Wm, Hm);
@@ -619,6 +624,7 @@ export function creaMinimappa(contenitore, opzioni) {
       preparaCarta(c);
       const k = opzioni.conoscenza?.();
       if (k && k.dati) preparaMaschera(k);
+      if (k && k.versioneScorto !== scortoVisto) { scortoVisto = k.versioneScorto; sporca = fondoSporco = true; }   // G2, passo 5
       if (grande && !k) {                      // riquadro del blocco (nel fondo): si rifà quando il blocco cambia
         const b = opzioni.blocco?.(), chiave = b ? `${b.x},${b.z},${b.half}` : '';
         if (chiave !== chiaveBlocco) { chiaveBlocco = chiave; sporca = fondoSporco = true; }

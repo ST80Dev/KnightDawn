@@ -180,6 +180,7 @@ export const CAMMINO = {
  *   onAvanza?: () => void,                                // ridisegnare la Carta
  *   passo?: (p: {x,z,strada}) => (Promise<'annulla'|'fermo'|void>|null),   // a ogni ora canonica in cammino (eventi)
  *   onAnnulla?: () => void,                               // cammino finito senza Scena d'arrivo
+ *   vista?: (p: {x,z}) => void,                           // vista dalle alture (passo 5), ogni km di cammino
  *   onFine: (esito: { tipo: 'arrivo' | 'fermo', v: object, pos: {x,z,direzione} }) => Promise<void>,
  * }} o
  */
@@ -235,6 +236,7 @@ export function creaCammino(o) {
     const p = pos();
     if (!subito && p.m - v.rivelato < CAMMINO.rivelaOgni) return;
     v.rivelato = p.m;
+    if (!(p.m - (v.vistaM ?? -Infinity) < 1000)) { v.vistaM = p.m; o.vista?.(p); }   // passo 5: vista dalle alture ogni km
     const r = o.raggi();
     k.rivela(p.x, p.z, r.intravisto, 1);
     k.rivela(p.x, p.z, r.percorso, 2);

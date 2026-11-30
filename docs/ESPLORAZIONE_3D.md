@@ -4623,7 +4623,7 @@ alta qualità. Il mondo più grande di 2×2 km non è più escluso: è pianifica
 - **Da fare:** i pali non sono ostacoli (ci si passa attraverso); niente cartelli sui sentieri (al più un ometto di pietre);
   il pannello mostra il nome corto (quello del legno): il nome completo resta sulla Carta.
 
-## G2 — Viaggio sulla Carta (30/11/2026) — piano approvato dall'utente, passi 1–3 uniti (PR #341, #344, #348), passo 4 fatto, da provare
+## G2 — Viaggio sulla Carta (30/11/2026) — piano approvato dall'utente, passi 1–4 uniti (PR #341, #344, #348, #349), passo 5 fatto, da provare
 
 La Carta di sviluppo diventa di gioco (`docs/GDD.md` §3 «Viaggio» e §5). Piano approvato: **5 passi, una PR ciascuno**;
 file nuovi approvati: `js/mondo/viaggio.js` (percorso e costi, senza DOM, verificabile in Node) e `js/3d/viaggio.js`
@@ -4706,7 +4706,7 @@ del cavallo al passo.
   su strada ~0,1 al km); sulla Carta, ai numeri approvati, 1 ogni 7–10 Passi: viaggiare sulla Carta è più tranquillo che
   di persona. Da ritarare dopo la prova dell'utente.
 
-### Passo 4 — traghetti, mare, barcaiolo (fatto, da provare)
+### Passo 4 — traghetti, mare, barcaiolo (unito, PR #349, da provare)
 - Le tratte di `carta.traghetti` sono archi del percorso (`reteViaggio().navi`: dalla cella di terra di un capo a quella
   dell'altro, nei due versi); costo = il loro tempo (`tariffaNave`): attesa (traghetto 30 min, barcaiolo 15, nave 3 h) più
   i km alla velocità della barca (2,25× a piedi, ~11 km per Passo). Prezzi: traghetto 1 oro, barcaiolo 2, nave 1 oro ogni
@@ -4721,3 +4721,20 @@ del cavallo al passo.
 - Misure (Node): seme 570549, 10 tratte, nessuna meta irraggiungibile (prima 1: un accampamento su un'isola), 290 mete su
   529 con una barca nel percorso migliore dalla rocca di partenza; semi 6 e 19: 7 e 4 mete raggiungibili solo in barca,
   tutte raggiunte. Nessuna tratta non isolata più lenta del suo giro a piedi (10 + 9 + 5 tratte).
+
+### Passo 5 — vista dalle alture, livello «scorto» (fatto, da provare)
+- `vistaDallAltura` e `raggioVista` in `js/mondo/viaggio.js`: linea di vista sul rilievo fine (`carta.griglia`), 180
+  raggi, un campione ogni 100 m, chiome e case di 6 m che coprono ciò che sta dietro; raggio 3 km + 1 km ogni 50 m sopra
+  la media dei dintorni (anello a 2 km), al più 15 km e non oltre la foschia del giorno (`visibilitaDelGiorno`); di notte
+  niente. Generatore a pezzi di 30 raggi: in Node 3–5 ms per tutta la vista da una cima, nel browser (headless) ≤ 0,7 ms
+  per pezzo con raggio 15 km.
+- In `main.js`: ogni 200 m di persona (`aggiornaConoscenza`) e ogni km in cammino sulla Carta (`creaCammino`, `vista`),
+  un lavoro alla volta, un pezzo per fotogramma (`avanzaVista`).
+- `Conoscenza` (`js/news.js`): griglia a sé `scorto` a celle di 500 m (`scorgi`, `eScorto`, `chiudiScorto` a vista finita,
+  `versioneScorto`), salvata con il resto; i salvataggi di prima partono senza. `livello()` non cambia: lo scorto non
+  vale per le mete, i luoghi né gli annunci.
+- Disegno (`immagineScorto`, `disegnaScorto` in `cartaVista.js`, usati anche dalla minimappa nel fondo): sopra la
+  nebbia, dove è scorto e non già conosciuto, i colori naturali della Carta (1 km per colore) velati di pergamena,
+  ingranditi e sfocati: si vedono mare, boschi, monti e deserti a grandi linee, non strade, rilievo fine né segni.
+- **G2 completa con questo passo** (da provare dall'utente). Da ritarare dopo la prova: frequenza degli imprevisti sulla
+  Carta (passo 3) e quanto si scorge dalle alture.
