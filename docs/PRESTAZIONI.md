@@ -338,6 +338,26 @@ Lettura: la GPU è il collo di bottiglia (24,7 ms su 26,3 ms di fotogramma); il 
 personaggi costano ~0,1 ms: unire le geometrie (passo 5) non è urgente. Ordine dei passi rivisto: prima terreno
 (passo 3) e profondità (passo 2), poi vegetazione.
 
+### Scatti da compilazione (30/11/2026)
+
+Misura dell'utente (borgo con il mare, `?seme=570549&prova&centro=97114,80674`, qualità media): FPS medio 57,9, 1 %
+peggiori 29,9, fotogramma peggiore 66,6 ms; «invio comandi» massimo 55,4 ms, 2 compiti lunghi oltre 50 ms.
+Causa (misura headless delle chiamate GL per fotogramma): **shader compilati durante il gioco**, dentro
+`renderer.render`. Una compilazione sincrona su ANGLE/Direct3D 11 costa decine di ms. Due origini:
+- cavaliere e cavallo non passavano dalla precompilazione (`preparaScheda` copre solo gli oggetti del blocco);
+- il **numero di luci puntiformi** entra nella chiave del programma: i materiali erano compilati con 0–1 luci (le 4
+  luci vicine nascevano al primo fotogramma, ogni torre-porta di rocca o castello porta la sua), disegnati con 5. Ognuno
+  si ricompilava quando entrava in vista; al cambio di blocco con un numero diverso di rocche, di nuovo.
+
+Rimedio (`main.js`): **numero di `PointLight` fisso per tutta la partita**, 4 luci vicine + `LUCI_TORRI` (2) posti per
+le torri-porta: accese le più vicine alla camera (riordinate ogni secondo), le altre nascoste, i posti vuoti tenuti da
+luci a intensità 0 (`fissaLuci`). Durante la preparazione di un blocco le luci dei suoi oggetti restano spente mentre si
+compila (`nascondiLuciDi`). Dopo ogni caricamento, scambio di blocco, nascita di cavaliere, cavallo o fuoco da campo:
+`compileAsync` della scena intera (headless 2,5 ms, una volta). Headless, percorso di prova e tre cambi di blocco:
+nessun programma nuovo nella scena di gioco (prima 4 nel percorso), sempre 6 luci puntiformi.
+**Regola:** niente `PointLight` nuove durante il gioco; una sorgente in più passa dalle luci vicine (`sorgenti`).
+Resta aperto: la cottura del suolo al cambio di blocco compila ~15 programmi (scena di cottura) nei fotogrammi della
+preparazione (`terrain.js`, `cuociMesh` e anelli).
 ### Ordine di disegno del suolo (30/11/2026)
 
 Misura dell'utente (borgo con il mare, `centro=97114,80674`): terreno 6,2 ms (blocco 4,3, orizzonte 1,9) su 4,5.
