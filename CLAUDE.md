@@ -50,6 +50,8 @@ Link per guardare un punto: `?seme=570549&visita&centro=x,z` (niente misure); `?
 ## Regole operative
 
 1. Comunicazione in italiano; codice/variabili possono essere in inglese
+   **Messaggi all'utente (deciso il 30/11/2026):** solo la sintesi: cosa è fatto, cosa deve provare (link), cosa deve
+   decidere. Niente spiegazione dei meccanismi o del codice. Domande solo se serve davvero una sua decisione, in fondo e numerate.
 2. Mai toccare la struttura dei file senza conferma esplicita
 3. Conferma prima di cambiamenti architetturali
 4. Una milestone alla volta — non iniziare la successiva prima di completare e far testare quella corrente
