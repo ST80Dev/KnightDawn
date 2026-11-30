@@ -4398,9 +4398,10 @@ coppie (65 %) oltre 1,3×. Causa: gli anelli (`anelli`, 25 000 m equivalenti, ~1
 quasi sempre più lontane: la rete restava un albero.
 - `rocche` (strade.js): fra due rocche entro 35 km in linea d'aria, collegamento diretto se il giro sulla rete costa
   più di 1,3× il diretto. Carrarecce, non maestre: come maestre i km di maestra triplicavano (312 → 833 su 570549).
-- Misura (10 semi): rete / strada diretta 1,46–1,74 → 1,12–1,17; rete / linea d'aria 1,81–2,15 → 1,33–1,46; coppie
-  oltre 1,3× 754 → 298; km di strade +16 % (mediana 1513 → 1763), generazione +~11 %. Fondovalle (entro 300 m da acqua
-  dolce, pendenza < 5 %): 10,8 % → 10,3 % dei km (le strade nuove passano anche le colline); salita 43 → 44 m/km.
+- Misura (10 semi, su `main` con le strade fra villaggi e le entrate): rete / strada diretta 1,33–1,59 → 1,11–1,16;
+  rete / linea d'aria 1,62–1,89 → 1,33–1,45; coppie oltre 1,3× 681 → 265; km di strade +15 % (mediana 1804 → 2076),
+  generazione +~6 %. Fondovalle (entro 300 m da acqua dolce, pendenza < 5 %): 13,8 % → 12,7 % dei km (le strade nuove
+  passano anche le colline); salita 41 → 42 m/km.
 - Fondovalle: le strade lo preferiscono già (10–13 % dei km contro il 3–5 % del territorio); dopo questa PR si rimisura
   prima di aggiungere altro. `VERSIONE_GENERATORE` `+rocche-dirette-1`.
 
