@@ -442,8 +442,13 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
       parti.pietra.push(prisma(q4(pp), q4(pp), yb, [y0 + 0.95, y1 + 0.95, y1 + 0.95, y0 + 0.95]));
       scatole.push({ cu: (P0[0] + P1[0]) / 2, cv: (P0[1] + P1[1]) / 2, au: tu, av: tv, hl: l / 2, hw: h + 0.05 });
     };
-    // Lato esterno di un tratto: il più lontano dalla cinta; lato chiuso del tornante: il più lontano dalla porta.
-    const lontanoDalBorgo = (r, b) => { const [u, v] = punto(r, 0, b); return dentroPoligono(BL, u, v) ? -100 : distanzaContorno(BL, u, v); };
+    // Dentro il pianerottolo, che ha i suoi parapetti, quello del tratto no
+    // (due muretti paralleli a mezzo metro).
+    const piatti = rampeMuro.filter((r) => r.parte === 'pianerottolo');
+    const dentroPiatto = ([u, v]) => piatti.some((f) => {
+      const du = u - f.c[0], dv = v - f.c[1];
+      return Math.abs(du * f.au + dv * f.av) <= f.A && Math.abs(-du * f.av + dv * f.au) <= f.B + 0.3;
+    });
     for (const r of rampeMuro) {
       // Lastricato: lastre su tutto il rettangolo, alla quota della rampa (il terrapieno sta subito sotto).
       const yb = Math.min(r.q0, r.q1) - 0.6;
@@ -473,9 +478,17 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
         }
       }
       if (r.parte === 'tratto') {
-        // Parapetto sul lato lontano dal muro.
-        const b = lontanoDalBorgo(r, r.B) > lontanoDalBorgo(r, -r.B) ? r.B + 0.25 : -r.B - 0.25;
-        parapetto(r, -r.A, b, r.A, b);
+        // Parapetti sui due fianchi per tutta la rampa (richiesta dell'utente: prima solo sul lato lontano dal muro, come
+        // per la vecchia rampa lungo le mura; la rampa in asse con la porta, #316, ha il vuoto da entrambe le parti).
+        for (const lato of [-1, 1]) {
+          const b = lato * (r.B + 0.25);
+          let a0 = null;
+          for (let a = -r.A; a <= r.A + 1e-6; a += 0.25) {
+            const fuori = !dentroPiatto(punto(r, a, b));
+            if (fuori && a0 === null) a0 = a;
+            if ((!fuori || a + 0.25 > r.A + 1e-6) && a0 !== null) { parapetto(r, a0, b, fuori ? r.A : a - 0.25, b); a0 = null; }
+          }
+        }
       } else if (r.parte === 'pianerottolo') {
         // La rampa prosegue in asse dal lato lontano dalla porta: parapetti sui due fianchi.
         for (const lato of [-1, 1]) parapetto(r, -r.A + 1.2, lato * (r.B + 0.25), r.A, lato * (r.B + 0.25));
@@ -958,6 +971,12 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
   // ─── Collisioni e suolo ───
   let U0 = Infinity, U1 = -Infinity, V0 = Infinity, V1 = -Infinity;
   for (const [u, v] of BL) { U0 = Math.min(U0, u); U1 = Math.max(U1, u); V0 = Math.min(V0, v); V1 = Math.max(V1, v); }
+  // Anche la rampa davanti alla porta, che arriva a decine di metri dalla cinta: prima le collisioni finivano 8 m oltre
+  // le mura e i parapetti più in là non fermavano il cavaliere.
+  for (const r of rampeMuro) {
+    const e = Math.hypot(r.A, r.B) + 1;
+    U0 = Math.min(U0, r.c[0] - e); U1 = Math.max(U1, r.c[0] + e); V0 = Math.min(V0, r.c[1] - e); V1 = Math.max(V1, r.c[1] + e);
+  }
   const M = 8 + lungaPorta;
   const spingi = creaSpinta(scatole, []);
   function spingiFuori(x, z, raggio, yPiedi, superabile) {
@@ -967,15 +986,8 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     return { x: X(u2, v2), z: Z(u2, v2) };
   }
 
-  /** Quota del suolo costruito: solo la rampa fuori dalla porta (dentro il borgo si cammina sul pendio). */
-  function quotaSuolo(x, z) {
-    const [u, v] = inLocale(x, z);
-    // Rampa lungo il muro: la sua quota esatta, la più alta dei pezzi che si sovrappongono (quella del lastricato che
-    // si vede: prima valeva il primo pezzo trovato e il cavaliere affondava nella lastra più alta). Mai sotto il
-    // terreno: all'arrivo la griglia del blocco ammorbidisce il bordo e resterebbe un gradino. Niente più raccordo in
-    // discesa negli ultimi 3 m: il suolo scendeva sotto il lastricato, che restava alla quota della rampa.
-    // Prima i tratti (entro TOLL dal bordo, come le lastre piane ritagliate), poi i pezzi piani, poi il margine esterno
-    // dei tratti (0,6 m: sotto il parapetto, mai sotto il terreno).
+  /** Quota della rampa lungo il muro nel punto locale (u, v), o −∞ fuori dai suoi pezzi. */
+  function quotaRampe(u, v) {
     let qt = -Infinity, qp = -Infinity, qm = -Infinity;
     for (const r of rampeMuro) {
       const du = u - r.c[0], dv = v - r.c[1], a = du * r.au + dv * r.av, b = Math.abs(-du * r.av + dv * r.au);
@@ -985,7 +997,18 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
       else if (b <= r.B + TOLL) qt = Math.max(qt, q);
       else if (b <= r.B + 0.6) qm = Math.max(qm, q);
     }
-    const qr = qt > -Infinity ? qt : qp > -Infinity ? qp : qm;
+    return qt > -Infinity ? qt : qp > -Infinity ? qp : qm;
+  }
+  /** Quota del suolo costruito: solo la rampa fuori dalla porta (dentro il borgo si cammina sul pendio). */
+  function quotaSuolo(x, z) {
+    const [u, v] = inLocale(x, z);
+    // Rampa lungo il muro: la sua quota esatta, la più alta dei pezzi che si sovrappongono (quella del lastricato che
+    // si vede: prima valeva il primo pezzo trovato e il cavaliere affondava nella lastra più alta). Mai sotto il
+    // terreno: all'arrivo la griglia del blocco ammorbidisce il bordo e resterebbe un gradino. Niente più raccordo in
+    // discesa negli ultimi 3 m: il suolo scendeva sotto il lastricato, che restava alla quota della rampa.
+    // Prima i tratti (entro TOLL dal bordo, come le lastre piane ritagliate), poi i pezzi piani, poi il margine esterno
+    // dei tratti (0,6 m: sotto il parapetto, mai sotto il terreno).
+    const qr = quotaRampe(u, v);
     if (qr > -Infinity) return Math.max(qr, terreno(u, v));
     const du = u - gm[0], dv = v - gm[1], e = du * ge[0] + dv * ge[1], d = du * gn[0] + dv * gn[1];
     // Mai sotto il terreno (dove la rampa vi resta vicina il terreno può sporgere di poco).
@@ -995,7 +1018,11 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     // Raccordo sul terreno, punto per punto, fino a 2,5 m oltre la faccia interna (niente gradini ai lati).
     const dFine = SPOR - prof - 2.5;
     if (d > dFine && d <= SPOR && Math.abs(e) <= pw / 2 + 0.3) {
-      const qa = terreno(...loc(e, SPOR)), qb = terreno(...loc(e, dFine));
+      // Con la rampa davanti il pavimento parte dalla sua quota, non dal terreno disegnato alla soglia (segnalato
+      // dall'utente, seme 570549, rocca 15: in cima alla rampa il selciato sotto l'arco stava 0,7 m più in basso e
+      // uscendo il cavaliere si fermava sulla soglia: la griglia del blocco da 7,8 m mescola rampa e scarpata).
+      const uS = loc(e, SPOR), qrS = Math.max(quotaRampe(...uS), quotaRampe(...loc(e, SPOR + 0.5)));
+      const qa = Math.max(terreno(...uS), qrS), qb = terreno(...loc(e, dFine));
       return qa + (qb - qa) * clamp((SPOR - d) / (SPOR - dFine), 0, 1);
     }
     return null;

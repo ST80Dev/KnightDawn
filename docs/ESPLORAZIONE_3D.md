@@ -4440,6 +4440,22 @@ segnalato (154 m altrove): fra quella linea e la riva vera un canale con una par
   → 0,11–0,12 m; salti oltre 1 m 3320 → 9 (570549: gruppi montuosi sul mare, da guardare); pontili invariati.
   `VERSIONE_GENERATORE` `+fondale-costa-1`.
 
+## In cima alla rampa si entra nel borgo; parapetti sui due lati (30/11/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente (seme 570549, rocca 15, dopo #316, #321 e #322): in cima alla rampa il selciato sotto l'arco stava
+più in basso del pianerottolo e il cavaliere restava bloccato sulla soglia; parapetto lungo solo a sinistra.
+- Causa del blocco: il pavimento del passaggio sotto la torre-porta partiva dal terreno disegnato alla soglia esterna;
+  la griglia del blocco (7,8 m) lì mescola la rampa con la scarpata e stava 0,7 m sotto il pianerottolo: entrando un salto
+  in giù, uscendo un gradino di 0,7 m (oltre i 0,4 che si salgono). Ora con la rampa davanti il pavimento parte dalla sua
+  quota (`quotaRampe`).
+- Parapetti: sui due fianchi di ogni tratto (prima solo sul lato lontano dal muro, come per la vecchia rampa lungo le
+  mura), non dentro il pianerottolo che ha i suoi. E le collisioni del borgo coprono tutta la rampa: prima finivano 8 m
+  oltre le mura e i parapetti più in là non fermavano il cavaliere.
+- Misura (Node, terreno come la griglia del blocco): porte con rampa dove il suolo salta più di 15 cm fra rampa,
+  passaggio e via (assi a 0 e ±1,8 m), 10 semi: 123 su 163 → 2 (18 cm); rocca 15: 0,69 m → 0,08 m. Parapetti (570549,
+  21 rampe, campioni ogni metro oltre il pianerottolo): con collisione su entrambi i lati 5 su 1468 (due semi) → 1026 su
+  1026; corridoio di ±1,5 m dall'arrivo a 12 m dentro la porta libero su 21 rampe. La Carta non cambia.
+
 ## Laghi nell'orizzonte come nel blocco (30/11/2026) — fatto, misurato, da provare
 
 Segnalato dall'utente (seme 570549, 116,06 · 8,55 km, dopo #319 e #323): da lontano il bordo del lago mostra ancora un
