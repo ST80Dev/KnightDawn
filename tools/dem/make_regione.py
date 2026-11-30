@@ -60,6 +60,68 @@ TESSERA = {'passo': 31.25, 'lato': 8000.0}
 # Solo dove il terreno lisciato varia poco entro ~1 km (dislivello, m) e al più di `massimo` m (case e alberi).
 # Niente laghi veri (deciso con l'utente, 30/11/2026): i bacini artificiali (Montedoglio, Ridracoli, Mercatale) davano
 # acqua sospesa sopra la valle scavata dai fiumi; al loro posto resta la superficie piana del modello, un fondovalle.
+# Laghetti nelle conche chiuse del rilievo fine (richiesta dell'utente: «qualche lago anche se non così grande in varie
+# conche»): dove l'acqua resterebbe ferma fino al punto in cui la conca trabocca, con `area` km², profonde almeno
+# `profondita` m e con al più `monte` km² che vi scolano (avvallamenti, non tratti di fiume sbarrati da ponti o dighe nel
+# modello di superficie: lì il fiume scava sotto il lago).
+CONCHE = {'area': (0.02, 1.0), 'profondita': 3.0, 'monte': 3.0, 'margine': 2}
+
+
+def conche(h, passo):
+    """Laghetti delle conche chiuse sulla griglia h (riempimento con coda di priorità dal bordo e dal mare)."""
+    import heapq
+    nz, nx = h.shape
+    N, H = nz * nx, h.ravel()
+    f = np.full(N, np.inf)
+    vis = np.zeros(N, bool)
+    ric = np.full(N, -1)
+    bordo = np.zeros((nz, nx), bool)
+    bordo[0, :] = bordo[-1, :] = bordo[:, 0] = bordo[:, -1] = True
+    bordo |= h < 0
+    coda = []
+    for i in np.flatnonzero(bordo.ravel()):
+        heapq.heappush(coda, (H[i], i))
+        vis[i] = True
+    ordine = []
+    vicini = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
+    while coda:
+        v, i = heapq.heappop(coda)
+        f[i] = v
+        ordine.append(i)
+        r, c = divmod(i, nx)
+        for dr, dc in vicini:
+            rr, cc = r + dr, c + dc
+            if 0 <= rr < nz and 0 <= cc < nx:
+                j = rr * nx + cc
+                if not vis[j]:
+                    vis[j] = True
+                    ric[j] = i
+                    heapq.heappush(coda, (max(H[j], v), j))
+    monte = np.ones(N)
+    for i in reversed(ordine):
+        if ric[i] >= 0:
+            monte[ric[i]] += monte[i]
+    monte = (monte * passo * passo / 1e6).reshape(nz, nx)
+    prof, F = (f - H).reshape(nz, nx), f.reshape(nz, nx)
+    lab, n = ndimage.label(prof > 0.3)
+    idx = np.arange(1, n + 1)
+    area = ndimage.sum(np.ones_like(prof), lab, idx) * passo * passo / 1e6
+    dmax = ndimage.maximum(prof, lab, idx)
+    amax = ndimage.maximum(monte, lab, idx)
+    K = CONCHE
+    laghi = []
+    for k in np.flatnonzero((area >= K['area'][0]) & (area <= K['area'][1]) & (dmax >= K['profondita']) & (amax <= K['monte'])):
+        m = lab == k + 1
+        ys, xs = np.where(m)
+        g = K['margine']
+        r0, r1 = max(0, ys.min() - g), min(nz - 1, ys.max() + g)
+        c0, c1 = max(0, xs.min() - g), min(nx - 1, xs.max() + g)
+        sub = m[r0:r1 + 1, c0:c1 + 1]
+        dist = np.clip(np.ceil(ndimage.distance_transform_edt(sub)), 0, 255).astype(np.uint8)
+        laghi.append({'x0': c0 * passo, 'z0': r0 * passo, 'nx': int(sub.shape[1]), 'nz': int(sub.shape[0]),
+                      'livello': round(float(F[m].max()), 1), 'area': round(float(area[k]), 3),
+                      'distanza': base64.b64encode(dist.tobytes()).decode('ascii')})
+    return laghi
 RIALZI = {'mediana': 280.0, 'liscia': 250.0, 'piano': (0.04, 0.08), 'tetto': 1.5,
           'dintorni': 1000.0, 'dislivello': (30.0, 60.0), 'massimo': 30.0}
 FONDALE = {'costa': 40.0, 'perKm': 3.0}
@@ -300,6 +362,10 @@ def main():
     mareC = frazione > 0.5
     hC = fondale(hc, mareC, CELLA)
 
+    print('conche…')
+    laghi = conche(hG, PASSO)
+    print(f"laghetti: {len(laghi)}, {sum(l['area'] for l in laghi):.1f} km²")
+
     dove = a.out / R['nome']
     dove.mkdir(parents=True, exist_ok=True)
     np.round(hC * 10).astype('<i2').tofile(dove / 'carta.bin')
@@ -348,6 +414,8 @@ def main():
                     'presenti': presenti, 'rialzi': RIALZI,
                     'formato': 'come la griglia; [c, r, nx, nz] per tessera, file c_r.bin.gz, origine (c·lato, r·lato)'},
         'luoghi': 'luoghi.json',
+        'laghi': {'passo': PASSO, 'elenco': laghi, 'fonte': 'conche chiuse della griglia fine (CONCHE)',
+                  'formato': 'x0, z0 (m), nx × nz punti; distanza: base64 di Uint8, punti dalla riva (0 = terra)'},
         'fondale': FONDALE,
         'quote': {'min': float(terra.min()), 'max': float(terra.max()), 'mare': float(mareG.mean())},
         'fonte': 'Copernicus GLO-30 (DEM e WBM)', 'attribuzione': ATTRIBUZIONE,

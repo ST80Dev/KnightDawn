@@ -841,7 +841,14 @@ con copertura, fiumi mostrati, clima, luoghi, nomi e fazioni generati dalle stes
   circa 15–20 luoghi maggiori.
 - **Laghi artificiali** (Ridracoli, Mercatale, Montedoglio): prima tenuti come laghi fini, poi **tolti** (deciso con l'utente,
   30/11/2026: a Mercatale l'acqua restava sospesa sopra la valle scavata dal fiume, ~100 m più in basso). Al loro posto
-  la superficie piana del modello, un fondovalle. I laghi del mondo reale sono solo quelli inventati (sotto).
+  la superficie piana del modello, un fondovalle. Tolti anche i laghi inventati dietro sbarramenti (stesso difetto: il
+  fiume scavava un canale attraverso lo sbarramento, 26–32 m sotto il pelo al bordo).
+- **Laghetti nelle conche** (richiesta dell'utente, 30/11/2026: «qualche lago anche se non così grande in varie conche»):
+  le conche chiuse della griglia fine (`CONCHE` in `make_regione.py`, riempimento dal bordo e dal mare), di 0,02–1 km²,
+  profonde almeno 3 m e con al più 3 km² che vi scolano (avvallamenti, non fiumi sbarrati da ponti o dighe nel modello
+  di superficie). 73 laghetti, 4,3 km² in tutto (il più grande 0,36 km²), in `regione.json` come laghi fini a 62,5 m, con il
+  livello del punto di trabocco: il bordo è sul terreno (scarto massimo misurato 6 m in pochi punti, contro 26–32 m
+  dei laghi dietro gli sbarramenti). Uguali in ogni partita; sulla Carta le celle allagate per più del 40 % sono lago.
 - **Clima reale:** temperatura dalla quota e dalla latitudine vera, nessuna fascia compressa (niente aride).
 - **Confini:** i bordi di terra non si attraversano; oltre, il rilievo si vede fino all'orizzonte [proposta].
 - **Adattamenti del generatore (passo b):** fiumi che escono dal bordo (Savio, Marecchia,
@@ -887,28 +894,7 @@ con copertura, fiumi mostrati, clima, luoghi, nomi e fazioni generati dalle stes
   - **Rocche:** `LUOGHI.caso` = 0,5 moltiplica stime e punteggi per un fattore fra 0,5 e 1,5 dal seme. Prima, cambiando
     seme, 17–20 rocche su 21–22 restavano entro 2 km; ora 8–10 su 22–23 (i punti migliori del terreno restano più
     probabili). Il mondo generato ha caso 0 (invariato).
-  - **Laghi inventati** (`LAGHI_INVENTATI`, `js/mondo/reale.js`): 2–4 per partita, su fiumi medi (bacino 40–600 km²)
-    in valli strette, fondovalle 150–950 m, a ≥ 14 km fra loro e ≥ 6 km dal bordo. Uno sbarramento a cresta come una
-    frana (18–40 m sopra il fondovalle, fianchi al 22 %, largo fin dove i versanti superano la cresta) entra nel
-    rilievo fine (`rilievoFine.sbarramenti`); a monte il lago è un lago fine a 62,5 m (riempimento sotto il livello,
-    0,3–6 km²). Sulla Carta le celle allagate per più del 40 % sono lago (luoghi e biomi lo vedono). Niente approdi.
-    Semi di prova: 570549 → 4 laghi (0,3–4,9 km²); 12345 → 4; 777 → 2. In modalità reale i laghi delle Scene vengono
-    solo dai laghi fini (veri e inventati), non dall'indicatore a 1 km.
-- **Luoghi veri (deciso con l'utente, 29/11/2026):** in modalità reale rocche, città, monasteri, villaggi e rovine stanno
-  nei posti veri, con i nomi veri (prima la regola era «niente paesi veri, nomi inventati»). Fonte: Wikidata (CC0),
-  preparata da `tools/dem/make_regione.py --luoghi` in `assets/terrain/nordmarche/luoghi.json` (185 castelli senza
-  mura e porte, 15 città, 146 comuni, 55 abbazie e monasteri; i nomi generici prendono il comune).
-  - **Luoghi maggiori** (`LUOGHI_VERI`, `luoghi.js`): prima le 15 città (le storiche e i comuni ≥ 30.000 abitanti, senza
-    i centri moderni; San Marino aggiunta a mano), poi gli 8 monasteri principali, poi i castelli per importanza (voci
-    di Wikipedia collegate), ad almeno **5 km** fra loro (scelta dell'utente), assestati sul punto più alto entro
-    350 m dal punto vero (con lavoro di terra fino a 3 volte quello del mondo generato). Un castello entro 2,5 km da
-    una città è la sua rocca. Gradara è la partenza; Gradara e San Marino ci sono sempre. Il seme mette in rovina il
-    15 % degli altri castelli e decide le casate. Seme 570549: 68 rocche, 15 città, 5 monasteri.
-  - **Siti** (`siti.js`): i comuni sono villaggi grandi sul loro colle (i borghi del Montefeltro, richiesta
-    dell'utente), ~95; i castelli rimasti fuori sono rovine o torri nel punto vero, ~78; poi il generatore riempie
-    fino ai conteggi della densità. Le verifiche non chiedono ai luoghi veri bordo, fiume vicino e acqua del villaggio.
-  - **Nomi** sulla vista della Carta (da zoom ×2), sotto il puntatore e nel messaggio di partenza.
-- **Cartelli e nomi** (richiesta dell'utente, 29/11/2026; vale anche per il mondo inventato): vedi «Cartelli di legno» sotto.
+  - **Laghi inventati** dietro sbarramenti a frana: fatti e poi tolti (30/11/2026, vedi «Laghi artificiali» sopra).
 - **Passo (d), menu e salvataggi (29/11/2026):** nel menu d'avvio, «Nuova partita» ha la riga «Mondo» (mondo generato /
   Nord Marche e Romagna). Ogni mondo ha le sue partite: `Save.mondo` nel salvataggio e slot a parte (7 Libera, 8 Storia
   sul mondo reale; 0 e 6 restano del mondo generato), con «Continua», «Scarica» e il file JSON che porta il suo mondo.

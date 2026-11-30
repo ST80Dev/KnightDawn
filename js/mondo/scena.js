@@ -111,14 +111,6 @@ export function specchio(i, n) {
 function quotaFine(R, x, z) {
   let h = R.tessere ? quotaTessere(R.tessere, x, z) : NaN;
   if (h !== h) h = quotaGriglia(R, x, z);
-  if (R.sbarramenti) {                           // laghi inventati: sbarramenti come frane (js/mondo/reale.js)
-    for (let k = 0; k < R.sbarramenti.length; k++) {
-      const s = R.sbarramenti[k], dx = x - s.x, dz = z - s.z, lungo = dx * s.ux + dz * s.uz, trav = -dx * s.uz + dz * s.ux;
-      if (trav < -s.sinistra || trav > s.destra) continue;
-      const q = s.cresta - s.spessore * Math.abs(lungo);
-      if (q > h) h = q;
-    }
-  }
   return R.laghi ? fondoLaghi(R.laghi, x, z, h) : h;
 }
 
