@@ -142,9 +142,10 @@ function creaCoda(n) {
  * @param {{x:number,z:number}} a
  * @param {{ cavallo?: boolean, forzaMax?: number, viaggio?: object }} [opzioni]
  *   cavallo: in sella (velocità del cavallo, sconto di Forza e vigore consumato)
- * @returns {null | { punti: {x:number,z:number,strada:boolean}[], metri: number, metriStrada: number, salita: number,
+ * @returns {null | { punti: {x:number,z:number,strada:boolean,c:number,m:number}[], metri: number, metriStrada: number, salita: number,
  *   equivalenti: number, passi: number, forza: number, vigore: number }}
- *   punti: la linea del percorso (m), `strada` dice se il tratto che arriva al punto è su strada; passi: tempo di gioco
+ *   punti: la linea del percorso (m), `strada` dice se il tratto che arriva al punto è su strada, `c` e `m` i metri
+ *   equivalenti e orizzontali fatti fin lì; passi: tempo di gioco
  *   (Passi, con la frazione); forza: Forza consumata (per forzaMax, 100 se non dato); vigore: vigore del cavallo.
  *   null se non c'è un percorso per terra.
  */
@@ -193,6 +194,7 @@ export function cercaPercorso(carta, da, a, opzioni = {}) {
   else punti.push({ x: a.x, z: a.z, strada: false, k: k1 });
   // Costi sui tratti veri (il primo e l'ultimo partono e arrivano nei punti esatti, non nei centri delle celle).
   let metri = 0, metriStrada = 0, salita = 0, equivalenti = 0;
+  punti[0].c = 0; punti[0].m = 0;
   for (let s = 1; s < punti.length; s++) {
     const p = punti[s - 1], q = punti[s];
     const L = Math.hypot(q.x - p.x, q.z - p.z);
@@ -201,6 +203,7 @@ export function cercaPercorso(carta, da, a, opzioni = {}) {
     metri += L; if (q.strada) metriStrada += L;
     salita += su;
     equivalenti += L * f + su * sal;
+    q.c = equivalenti; q.m = metri;      // progressivi: per il viaggio animato (passo 2), il punto dopo N m equivalenti
   }
   const cavallo = !!opzioni.cavallo;
   const passi = equivalenti / (cavallo ? V.METRI_PER_PASSO_CAVALLO : V.METRI_PER_PASSO);
@@ -208,7 +211,7 @@ export function cercaPercorso(carta, da, a, opzioni = {}) {
   const forza = equivalenti * (cavallo ? 0.7 : 1) * (opzioni.forzaMax ?? 100) / V.METRI_PER_FORZA_PIENA;
   // Vigore: al passo (VIAGGIO.METRI_PER_VIGORE.passo), sulla distanza fatta.
   const vigore = cavallo ? metri / V.METRI_PER_VIGORE.passo : 0;
-  return { punti: punti.map(({ x, z, strada }) => ({ x, z, strada })), metri, metriStrada, salita, equivalenti, passi, forza, vigore };
+  return { punti: punti.map(({ x, z, strada, c, m }) => ({ x, z, strada, c, m })), metri, metriStrada, salita, equivalenti, passi, forza, vigore };
 }
 
 /**
@@ -220,7 +223,8 @@ export function cercaPercorsoTappe(carta, punti, opzioni = {}) {
   for (let s = 1; s < punti.length; s++) {
     const p = cercaPercorso(carta, punti[s - 1], punti[s], opzioni);
     if (!p) return { rotto: s };
-    tot.punti.push(...(s > 1 ? p.punti.slice(1) : p.punti));
+    const c0 = tot.equivalenti, m0 = tot.metri;    // i progressivi continuano da un tratto all'altro
+    tot.punti.push(...(s > 1 ? p.punti.slice(1) : p.punti).map((q) => ({ ...q, c: q.c + c0, m: q.m + m0 })));
     for (const k of ['metri', 'metriStrada', 'salita', 'equivalenti', 'passi', 'forza', 'vigore']) tot[k] += p[k];
     tot.tratti.push(p);
   }
@@ -279,4 +283,17 @@ export function arrivoPressoSito(carta, sito, verso) {
   if (best) return { ...best, direzione: guarda(best.x, best.z), suStrada: true };
   const x = sito.x + dx * r, z = sito.z + dz * r;
   return { x, z, direzione: guarda(x, z), suStrada: false };
+}
+
+/**
+ * Il punto del percorso dopo `c` metri equivalenti (punti con `c` progressivo): { x, z, m, direzione, k } con k l'indice
+ * del tratto (fra punti[k-1] e punti[k]); direzione come knight.stato.direzione (in avanti lungo il tratto).
+ */
+export function puntoAlProgresso(punti, c) {
+  let k = 1;
+  while (k < punti.length - 1 && punti[k].c < c) k++;
+  const a = punti[k - 1], b = punti[k], d = b.c - a.c;
+  const t = d > 0 ? Math.min(1, Math.max(0, (c - a.c) / d)) : 1;
+  return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, m: a.m + (b.m - a.m) * t,
+    direzione: Math.atan2(b.x - a.x, b.z - a.z), k };
 }

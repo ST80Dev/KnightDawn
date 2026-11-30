@@ -4623,12 +4623,12 @@ alta qualità. Il mondo più grande di 2×2 km non è più escluso: è pianifica
 - **Da fare:** i pali non sono ostacoli (ci si passa attraverso); niente cartelli sui sentieri (al più un ometto di pietre);
   il pannello mostra il nome corto (quello del legno): il nome completo resta sulla Carta.
 
-## G2 — Viaggio sulla Carta (30/11/2026) — piano approvato dall'utente, passo 1 fatto, da provare
+## G2 — Viaggio sulla Carta (30/11/2026) — piano approvato dall'utente, passo 1 unito (PR #341), passo 2 fatto, da provare
 
 La Carta di sviluppo diventa di gioco (`docs/GDD.md` §3 «Viaggio» e §5). Piano approvato: **5 passi, una PR ciascuno**;
 file nuovi approvati: `js/mondo/viaggio.js` (percorso e costi, senza DOM, verificabile in Node) e `js/3d/viaggio.js`
 (riquadro e viaggio nella pagina).
-1. **Scelta della meta e percorso** — fatto, da provare (sotto).
+1. **Scelta della meta e percorso** — unito (PR #341), da provare (sotto).
 2. **Viaggio animato sulla Carta**: segnalino che avanza, 15 s reali per Passo (preset 60/30/15/7,5/3, `+`/`−`), Spazio
    pausa, «Fermati qui» → Scena in quel punto; a Compieta o con Forza < 15 il viaggio si ferma: accamparsi fino a Prima
    (+30 Forza) / proseguire di notte / fermarsi qui.
@@ -4654,7 +4654,7 @@ la salita conta `METRI_PER_METRO_SALITA` m in più per metro; fuori strada il te
 ghiaccio 3,5; +2 per un fiume senza ponte); Forza come la corsetta (100 ogni 30 km equivalenti), in sella ×0,7 e vigore
 del cavallo al passo.
 
-### Passo 1 — scelta della meta e percorso (fatto, da provare)
+### Passo 1 — scelta della meta e percorso (unito, PR #341, da provare)
 - `js/mondo/viaggio.js`: `reteViaggio` (coppie di celle unite da strade e sentieri, dagli archi della rete percorsi a
   1/4 di cella: gli archi sono semplificati), `cercaPercorso` (A* sulle celle di 1 km, costo = tempo; mare e laghi non si
   attraversano fino al passo 4), `meteDellaCarta` (rocche, città, monasteri e siti tranne le capanne; filtro della
@@ -4676,3 +4676,18 @@ del cavallo al passo.
   accampamento su un'isola: passo 4), 1,8 ms per percorso, percorso / linea d'aria mediana 1,27 (p90 1,46); entro 25 km
   il 66 % del percorso è su strada (prima della correzione degli archi semplificati: 17 %). Esempi: villaggio a 9,5 km
   in linea d'aria → 14,7 km (11,5 per strada), ~11 ore, Forza −59.
+
+### Passo 2 — il cammino sulla Carta (fatto, da provare)
+- In Storia «Parti» non salta più all'arrivo: la Carta resta aperta e il segnalino del cavaliere avanza lungo il percorso
+  (`creaCammino` in `js/3d/viaggio.js`); davanti, il tratto che resta. In basso un riquadro dice meta, km fatti su km
+  totali, ora canonica, Forza (e vigore in sella) e ha Pausa (Spazio), velocità − / + (60, 30, 15, 7,5, 3 s reali per
+  ora canonica; predefinita 15, ricordata nel browser) e «Fermati qui» (Invio). La Carta non si chiude durante il viaggio.
+- Il tempo e la Forza scorrono con la strada fatta, alle regole del passo 1 (`puntoAlProgresso` sui metri equivalenti
+  progressivi `c` dei punti); la strada percorsa entra nella Conoscenza ogni 300 m (di notte con i raggi della notte).
+- **Sera**: a Compieta il cammino si ferma: «Accàmpati qui fino a Prima» (notte all'addiaccio come R fuori dal borgo:
+  recupero, pasti del giorno, freddo nei biomi freddi; racconto sopra la Carta), «Prosegui nel buio» (fino a Prima),
+  «Fermati qui». **Stanchezza**: sotto 15 di Forza: «Riposa un poco» (un Passo, +10), «Stringi i denti e prosegui»
+  (non a Forza 0), «Fermati qui».
+- **Fermati qui**: la Scena centrata nel punto raggiunto, il cavaliere sul punto percorribile più vicino, rivolto lungo
+  la strada; poi il racconto del tratto fatto. **Arrivo**: come al passo 1. Salvando durante il viaggio si riprende nella
+  Scena dove era arrivato il segnalino. In Libera nulla cambia (arrivo immediato).
