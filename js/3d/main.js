@@ -457,6 +457,7 @@ function accendiFuoco() {
   const lx = k.x + Math.sin(k.direzione) * FUOCO.davanti, lz = k.z + Math.cos(k.direzione) * FUOCO.davanti;
   const f = creaFuocoCampo(Math.floor(Calendar.passiTotali * 31 + lx * 7 + lz * 13));
   scene.add(f.object);
+  precompilaScena();
   fuocoCampo = { f, wx: o.cx + lx, wz: o.cz + lz, lx, lz, finoA: primaSeguente(), cx: NaN };
   aggiornaFuocoCampo(0);
   annotaCronaca('Accendi un fuoco per la notte.');
@@ -873,6 +874,7 @@ function aggiornaCavallo3D() {
   if (Knight.cavallo && !cavallo) {
     cavallo = createCavallo(suolo, ostacoli);
     scene.add(cavallo.object);
+    precompilaScena();
     cavallo.posizionaAccanto(knight.stato);
     if (!ostacoli.includes(cavallo)) ostacoli.push(cavallo);
   } else if (!Knight.cavallo && cavallo && inStoria()) {
@@ -1944,15 +1946,57 @@ const LUCI_VICINE = { quante: 4, raggio: 70 };
 const _luciVicine = [];
 const _sgFuoco = { x: 0, y: 0, z: 0, colore: FUOCO_CAMPO.colore, intensita: FUOCO_CAMPO.intensita, distanza: FUOCO_CAMPO.distanza };
 const _vTorcia = new THREE.Vector3(), _sgTorcia = { x: 0, y: 0, z: 0, colore: TORCIA.colore, intensita: TORCIA.intensita, distanza: TORCIA.distanza };
-function luciVicine(t, buio) {
-  if (!_luciVicine.length) {
-    for (let i = 0; i < LUCI_VICINE.quante; i++) {
-      const l = new THREE.PointLight('#ff9a40', 0, 14, 1.7);
-      l.name = 'luce-vicina';
-      scene.add(l);
-      _luciVicine.push(l);
-    }
+// Scatti (docs/PRESTAZIONI.md, «Scatti da compilazione»): il numero di luci puntiformi entra nella chiave dei programmi
+// degli shader. Se cambia (luci vicine create al primo fotogramma, una luce per ogni torre-porta di rocca o castello),
+// ogni materiale si ricompila nel fotogramma in cui entra in vista: sulla scheda vera decine di ms l'una. Quindi il
+// numero resta fisso per tutta la partita: le luci vicine nascono subito e le torri-porta hanno LUCI_TORRI posti (le più
+// vicine alla camera accese, le altre nascoste; i posti vuoti li tengono luci a intensità 0).
+const LUCI_TORRI = 2;
+const _riserveTorri = [];
+for (let i = 0; i < LUCI_VICINE.quante; i++) {
+  const l = new THREE.PointLight('#ff9a40', 0, 14, 1.7);
+  l.name = 'luce-vicina';
+  scene.add(l);
+  _luciVicine.push(l);
+}
+for (let i = 0; i < LUCI_TORRI; i++) {
+  const l = new THREE.PointLight('#ff9a40', 0, 1, 2);
+  l.name = 'luce-riserva';
+  l.position.set(0, -1e5, 0);
+  scene.add(l);
+  _riserveTorri.push(l);
+}
+const _vLuce = new THREE.Vector3();
+let _torri = [], _tTorri = 0;
+/**
+ * Tiene visibili esattamente LUCI_TORRI luci delle torri-porta (le più vicine alla camera) più le riserve che mancano.
+ * `rileggi`: cerca di nuovo le luci nella scena (dopo un caricamento); senza, riordina quelle già trovate (ogni secondo).
+ */
+function fissaLuci(rileggi = true) {
+  if (rileggi) {
+    _torri = [];
+    scene.traverse((o) => { if (o.isPointLight && o.name !== 'luce-vicina' && o.name !== 'luce-riserva') _torri.push(o); });
   }
+  const inScena = (o) => { while (o.parent) o = o.parent; return o === scene; };
+  const torri = _torri.filter(inScena);
+  for (const l of torri) l.userData.d2 = l.getWorldPosition(_vLuce).distanceToSquared(camera.position);
+  torri.sort((a, b) => a.userData.d2 - b.userData.d2);
+  torri.forEach((l, i) => { l.visible = i < LUCI_TORRI; });
+  _riserveTorri.forEach((l, i) => { l.visible = i < LUCI_TORRI - torri.length; });
+}
+/** Luci puntiformi dentro `o` (oggetto non ancora in scena) spente durante la compilazione: contano quelle della scena. */
+function nascondiLuciDi(o) {
+  const luci = [];
+  o.traverse((x) => { if (x.isPointLight && x.visible) { x.visible = false; luci.push(x); } });
+  return () => { for (const l of luci) l.visible = true; };
+}
+/** Compila in parallelo i materiali non ancora compilati della scena (cavaliere, cavallo, persone…); niente attese. */
+function precompilaScena() {
+  fissaLuci();
+  renderer.compileAsync(scene, camera).catch((e) => console.warn('[precompila]', e));
+}
+
+function luciVicine(t, buio) {
   const f = Math.min(1, Math.max(0, (buio - 0.15) / 0.5));
   const st = knight?.stato;
   const tutte = [];
@@ -2215,9 +2259,13 @@ function* preparaMondo(desc) {
 function* preparaScheda(oggetti) {
   const texture = new Set();
   const raccogli = (v) => { if (v?.isTexture) texture.add(v); };
+  fissaLuci();
   for (const o of oggetti) {
     if (!o) continue;
-    yield renderer.compileAsync(o, camera, scene);
+    const riaccendi = nascondiLuciDi(o);   // le luci delle torri-porta dell'oggetto: le conta fissaLuci dopo lo scambio
+    const pronto = renderer.compileAsync(o, camera, scene);
+    riaccendi();
+    yield pronto;
     o.traverse((m) => {
       for (const mat of [m.material].flat()) {
         if (!mat) continue;
@@ -2326,6 +2374,7 @@ function applicaMondo(p, scambio = false) {
   scenaAttuale = p.desc;
   statPendenze = misuraPendenze(terrain);
   cieloScena.invalida();                   // ricalcola le luci
+  precompilaScena();                       // persone e veicoli nuovi, e luci delle torri-porta nei loro posti
 }
 
 /**
@@ -2380,6 +2429,7 @@ async function caricaScena(desc) {
   scenaAttuale = desc;
   statPendenze = misuraPendenze(terrain);
   cieloScena.invalida();                   // ricalcola le luci (anche quelle proprie del castello)
+  precompilaScena();
 }
 
 /**
@@ -2424,6 +2474,7 @@ function posizionaCavaliere(x, z, direzione) {
     if (modoCamera === 'libera') cambiaModoCamera();
     cam.riattiva();
   }
+  precompilaScena();                       // cavaliere e cavallo (nati qui) compilati prima del primo disegno
 }
 
 const NOMI_CLASSI = { minore: 'rocca minore', casata: 'castello di casata', maggiore: 'sede maggiore', citta: 'città' };
@@ -3627,6 +3678,7 @@ function frame(now) {
       aggiornaTorcia();
       aggiornaFuocoCampo(now / 1000);
       luciVicine(now / 1000, 1 - _luceGiorno);
+      if (now - _tTorri > 1000) { _tTorri = now; fissaLuci(false); }   // torri-porta accese: le più vicine
     }
     orizzonte?.luciLontane?.(1 - _luceGiorno);   // M7, passo 8: luci dei borghi lontani (orizzonte.js)
     if (!percorso) {                     // musica: notte con il buio, borgo dentro le mura (lavora una volta al secondo)
