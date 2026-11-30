@@ -3968,6 +3968,24 @@ discesa negli ultimi 3 m (il suolo scendeva sotto il lastricato). Misura (10 sem
 25 cm): rampe con un gradino oltre 15 cm **142 → 0** (prima ~22 cm su tutte; salto massimo ora 13 cm fra due campioni);
 lastricato oltre 10 cm sopra il suolo calpestabile **103 → 0** rampe (prima fino a 54 cm).
 
+**Entrate dei borghi larghe e dolci** (segnalato dall'utente, entrata di un borgo scosceso: rampa stretta che piega a
+gomito davanti alla porta, tornante vicino; vuole entrate più larghe, per carri e cavalli, senza curve a 90° né
+tornanti vicino alla porta, anche a costo di più spazio). Prima (semi 570549 e 176190): rampa lungo il muro su 13 porte
+per seme, larga 5 m al 18 %, sempre con un gomito di 90° davanti alla porta (partiva di lato dal pianerottolo), lunga in
+mediana 11 m; la strada al piede girava in mediana di 82–92° nei primi 40 m (fino a 142°). Ora (`luoghi.js`, rampa
+d'ingresso, il campo resta `rampaMuro`): se la discesa dritta dalla soglia supera il 10 %, pianerottolo di 4 m, 10 m in
+asse con la porta, poi al più una curva di raggio ≥ 20 m e di nuovo dritta, al 10 % (14 % o 18 % solo se a quella non
+arriva a terra), la più corta che resta fuori da cinta e rocca, a parità la più dritta e rivolta verso l'esterno. Larga
+7 m (anche la rampa dritta di `borgo3d.js`, ora al 10 %, fino a 30 m); varco della porta 4,5 m (era 3,6), arco 3,4 m.
+Misura: semi 570549 e 176190, rampe 22 e 21 (soglia più bassa), nessun gomito alla porta, nessun giunto oltre 60°, giro
+totale mediano 29° (massimo 86°), lunghezza mediana ~50 m (massimo 132); la strada al piede gira in mediana di 37–38°
+nei primi 40 m (era 82–92°), tornanti entro 70 m 1 su 43; gradini sulla rampa 0 (massimo 4 cm), nessuna porta senza
+strada. Su 10 semi: 199 rampe su 315 porte, 4 al 14 %, nessuna porta ripida senza rampa (2 prima dell'ultima prova al
+18 %). Il gradino e le chiazze di strada segnalati insieme non vengono dai dati del generatore (quota della strada =
+fine della rampa, terreno mai sopra il nastro): da cercare nel disegno 3D sul caso segnalato. `VERSIONE_GENERATORE`
+`+entrate-1`.
+
+
 **Strade dirette tra villaggi vicini** (richiesta dell'utente, con una Carta delle strade mancanti: «se dovessi andare
 tra due villaggi la strada più breve non sarebbe su strada ma su una scorciatoia in mezzo alla pianura [...] le strade
 sono nate così, per la via più breve con compromesso che fosse anche comoda»). La rete passa da rocca a rocca e i
