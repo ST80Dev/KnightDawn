@@ -12,6 +12,22 @@
 > distanza pesata (terre di nessuno comprese); reputazione per casata in `Knight.reputazione`. Non cambia le Carte.
 > Restano a G3: unioni, alleanze, blasoni, colori sulla Carta, stendardi, giuramento, città e ordini.
 
+## G3 — piano in 5 passi (approvato dall'utente il 30/11/2026)
+
+1. **Casate, unioni, alleanze e blasoni** (dati in `js/mondo/fazioni.js`, sezione «Casate» del diario). **Fatto, da
+   provare.** Almeno 10 casate (sotto, le rocche minori più isolate diventano sedi); 2–4 unioni (regno, ducati, leghe) di
+   2–4 casate, circa metà o un terzo delle casate indipendenti; 2–4 alleanze fra unioni e casate indipendenti, mai fra
+   rivali; nella stessa unione nessuna rivalità. Blasoni: un metallo e un colore (regola araldica) e una di 17 figure
+   (pezze e figure semplici; animali più avanti), diversi per casata, campo diverso fra vicine. Signori con nome e titolo
+   (re, duca, signore). Territorio per **costo di viaggio** (stessi costi del viaggio sulla Carta, `js/mondo/viaggio.js`)
+   fino a un raggio per classe (`FAZIONI.raggio`). Diario: dove sei, il tuo signore, unioni, indipendenti, alleanze,
+   scheda di ogni casata (arme, signore, carattere, rocche, unione, alleate, rivali, stima). Verifica: `node
+   tools/verifica_fazioni.js` (30 semi).
+2. **Colori, stemmi e stendardi** (tranche B di `docs/GRAFICA_3D.md`).
+3. **Effetti del giuramento** (§3).
+4. **Città libere e ordini religiosi** (fazioni senza territorio).
+5. **Carta politica** (tinte, bordi delle unioni, legenda), dopo la fine di G2.
+
 ## 1. Chi c'è nel mondo
 
 - **Casate** — una per castello maggiore o per gruppo di castelli: la sede (castello di classe più alta)

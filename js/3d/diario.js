@@ -1,7 +1,8 @@
 // Knight Dawn — Diario del cavaliere, in alto a destra (G1, proposta approvata dall'utente, novembre 2026).
 // Compatto, sempre visibile: nome, rango, oro, giorno e ora canonica, Forza, Salute, Volontà e le linguette delle sezioni.
 // Aperto (clic, o I per lo Zaino): un libro al centro con il gioco fermo; a sinistra lo stato e l'indice, a destra la
-// sezione (Zaino ed equipaggiamento, Cavallo, Propositi, Cronaca, Luoghi conosciuti), con i nastri per cambiarla.
+// sezione (Zaino ed equipaggiamento, Cavallo, Propositi, Cronaca, Luoghi conosciuti, Casate e alleanze), con i nastri
+// per cambiarla.
 // Il contenuto delle sezioni lo prepara main.js (dati del gioco); qui solo il DOM. Il compatto tocca il DOM solo quando
 // un valore cambia. Niente Three.js.
 
@@ -11,6 +12,7 @@ export const SEZIONI_DIARIO = [
   ['propositi', 'Propositi', 'Propositi', '#2f4a2a'],
   ['cronaca', 'Cronaca', 'Cronaca', '#3a3a5a'],
   ['luoghi', 'Luoghi', 'Luoghi conosciuti', '#2a4a5a'],
+  ['casate', 'Casate', 'Casate e alleanze', '#5a2a3a'],
 ];
 const ATTRIBUTI = [['forza', 'Forza'], ['salute', 'Salute'], ['volonta', 'Volontà']];
 
@@ -23,7 +25,8 @@ const pct = ([c, m]) => Math.max(0, Math.min(100, (c / m) * 100));
  *     cavallo?: { vigore: [cur, max] } | null, andatura?: string },
  *   sezione: (id: string) => { titolo?, sottotitolo?, blocchi: object[] },
  *   onApri?: () => void, onChiudi?: () => void }} opzioni
- * Blocchi di una sezione: { titolo?, testo? , vuota?, righe?: [{ nome, info?, destra?, azione?, disponibile?, scegli? }],
+ * Blocchi di una sezione: { titolo?, stemma?, testo? , vuota?, righe?: [{ nome, info?, destra?, stemma?, azione?, disponibile?, scegli? }],
+ *   (stemma: SVG già pronto, generato dal gioco: fazioni.js blasoneSVG)
  *   voci?: [{ segno: 'fatto'|'mezzo'|'da fare'|'ignoto', nome, info?, destra? }], cronaca?: [{ quando, testo }] }.
  */
 export function creaDiario(opzioni) {
@@ -88,11 +91,11 @@ export function creaDiario(opzioni) {
   }
   function riga(r) {
     const b = r.azione ? `<button type="button" ${r.disponibile === false ? 'disabled' : ''} title="${_esc(r.disponibile === false ? r.etichetta ?? '' : '')}">${_esc(r.azione)}</button>` : '<span></span>';
-    return `<div class="voce-tab"><span>${_esc(r.nome)}${r.info ? `<i>${_esc(r.info)}</i>` : ''}</span><span class="destra">${_esc(r.destra ?? '')}</span>${b}</div>`;
+    return `<div class="voce-tab"><span>${r.stemma ?? ''}${_esc(r.nome)}${r.info ? `<i>${_esc(r.info)}</i>` : ''}</span><span class="destra">${_esc(r.destra ?? '')}</span>${b}</div>`;
   }
   const SEGNI = { fatto: '●', mezzo: '◐', 'da fare': '○', ignoto: '○' };
   function blocco(b) {
-    let h = b.titolo ? `<div class="tt">${_esc(b.titolo)}</div>` : '';
+    let h = b.titolo ? `<div class="tt">${b.stemma ?? ''}${_esc(b.titolo)}</div>` : '';
     if (b.testo) h += `<p class="testo">${_esc(b.testo)}</p>`;
     if (b.righe) h += b.righe.length ? b.righe.map(riga).join('') : `<div class="vuota">${_esc(b.vuota ?? '')}</div>`;
     if (b.voci) h += b.voci.map((v) => `<div class="proposito ${v.segno.replace(' ', '-')}"><span class="s">${SEGNI[v.segno] ?? '○'}</span>`
@@ -127,7 +130,7 @@ export function creaDiario(opzioni) {
         <div class="sott quando">${_esc(s.data)}</div>
         <div class="indice">${SEZIONI_DIARIO.map(([x, , n]) => `<button type="button" data-s="${x}" class="${x === ultima ? 'su' : ''}">`
           + `<span>❧ ${n}</span><span>${x === 'zaino' ? 'I' : ''}</span></button>`).join('')}</div>
-        <div class="piede">Esc o I per chiudere · 1–5 le sezioni · il tempo è fermo</div></div>
+        <div class="piede">Esc o I per chiudere · 1–${SEZIONI_DIARIO.length} le sezioni · il tempo è fermo</div></div>
       <div class="pag pag-d"><h2>${_esc(sez.titolo ?? nomeLungo)}</h2>${sez.sottotitolo ? `<div class="sott">${_esc(sez.sottotitolo)}</div>` : ''}<div class="fregio"></div>
         <div class="corpo">${destra}</div></div>
       <div class="nastri">${SEZIONI_DIARIO.map(([x, n, , c]) => `<button type="button" data-s="${x}" class="${x === ultima ? 'su' : ''}" style="background:${c}">${n}</button>`).join('')}</div>

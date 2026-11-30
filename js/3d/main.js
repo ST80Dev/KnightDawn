@@ -25,7 +25,7 @@ import { createPassiAPezzi, luoghiDiPasso, pianoDelPasso, raggioPasso } from './
 import { createRovinaAPezzi, createMisteroAPezzi } from './rovine3d.js';
 import { approdiDelBlocco, creaApprodo } from './approdi3d.js';
 import { raggioSito, climaDelLuogo } from '../mondo/siti.js';
-import { generaCasate } from '../mondo/fazioni.js';
+import { generaCasate, blasoneSVG, blasonaturaDi } from '../mondo/fazioni.js';
 import { nomeCompleto } from '../mondo/nomi.js';
 import { NOMI_BIOMI } from '../mondo/carta.js';
 import { createCartaVista, CLASSI_ROCCA } from './cartaVista.js';
@@ -1110,6 +1110,7 @@ function diarioSezione(id) {
     return { sottotitolo: 'le ultime pagine, dalla più recente',
       blocchi: [{ cronaca: Knight.cronaca.slice(-18).reverse(), vuota: 'Ancora nessuna pagina: la cronaca comincia con la prima fatica.' }] };
   }
+  if (id === 'casate') return diarioCasate();
   // Luoghi conosciuti: rocche e siti già visti (in Storia, nebbia della conoscenza), dal più vicino.
   if (!carta || !knight || scenaAttuale?.tipo !== 'mondo') return { blocchi: [{ testo: 'Qui il mondo non ha nomi da segnare.' }] };
   const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z;
@@ -1124,6 +1125,64 @@ function diarioSezione(id) {
     blocchi: [{ righe: tutti.map(({ l, nome, d }) => ({ nome: nome[0].toUpperCase() + nome.slice(1),
       info: d < 300 ? 'qui' : `${dir(l)}, ${cammino(d)}` })), vuota: 'Ancora nessun luogo: cammina, e la Carta si riempirà.' }],
   };
+}
+
+// Casate e alleanze (G3 passo 1, docs/FACTIONS.md §1): dove sei, il tuo signore, le unioni con le loro casate, le
+// indipendenti e le alleanze; «Leggi» apre la scheda di una casata in cima alla pagina. In G3 il mondo è fermo e ciò che
+// si sa è esatto (le notizie in ritardo sono G4).
+let _casataAperta = null;
+const stimaDi = (v) => (v >= 3 ? 'ti stima molto' : v > 0 ? 'ti stima' : v <= -3 ? 'ti è nemica' : v < 0 ? 'diffida di te' : '');
+const signoreDi = (c) => `${c.signore.titolo} ${c.signore.nome}`;
+function diarioCasate() {
+  if (!casate || !casate.casate.length) return { blocchi: [{ testo: 'Qui nessuna casata ha messo radici.' }] };
+  const nomeSede = (c) => (c.nomeSede ? (/^[AEIOU]/i.test(c.nomeSede) ? `ad ${c.nomeSede}` : `a ${c.nomeSede}`) : '');
+  const riga = (c) => ({ stemma: blasoneSVG(c.blasone, 26), nome: c.nome,
+    info: [signoreDi(c), c.carattere, nomeSede(c)].filter(Boolean).join(' · '),
+    destra: [Knight.via === 'giurata' && Knight.signore === c.id ? 'il tuo signore' : '',
+      Knight.via === 'giurata' && Knight.signore && Knight.signore !== c.id ? casate.rapporto(Knight.signore, c.id) ?? '' : '',
+      stimaDi(Knight.repDi(c.id))].filter(Boolean).join(' · '),
+    azione: 'Leggi', scegli: () => { _casataAperta = _casataAperta === c.id ? null : c.id; diario.apri('casate'); } });
+  const blocchi = [];
+  const sc = _casataAperta && casate.perId.get(_casataAperta);
+  if (sc) blocchi.push(schedaCasata(sc));
+  let qui = null;
+  if (scenaAttuale?.tipo === 'mondo' && knight) qui = casate.casataDi(scenaAttuale.cx + knight.stato.x, scenaAttuale.cz + knight.stato.z);
+  const parti = [];
+  if (scenaAttuale?.tipo === 'mondo') parti.push(qui ? `Sei nelle terre della ${qui.nome}.` : 'Sei in una terra di nessuno: qui non comanda alcuna casata.');
+  if (Knight.via === 'giurata' && casate.perId.get(Knight.signore)) parti.push(`Servi la ${casate.perId.get(Knight.signore).nome}.`);
+  else if (Knight.via === 'ventura') parti.push('Sei di ventura: nessun signore, nessun obbligo.');
+  if (parti.length) blocchi.push({ testo: parti.join(' ') });
+  for (const u of casate.unioni) {
+    const capo = casate.perId.get(u.capo);
+    blocchi.push({ titolo: u.nome, stemma: blasoneSVG(capo.blasone, 22),
+      testo: `${u.tipo === 'lega' ? 'Una lega di casate' : u.tipo === 'regno' ? 'Un regno' : 'Un ducato'} sotto la ${capo.nome}: chi tocca un membro, li chiama tutti alle armi.`,
+      righe: u.membri.map((id) => casate.perId.get(id)).map(riga) });
+  }
+  const indip = casate.casate.filter((c) => !c.unione);
+  if (indip.length) blocchi.push({ titolo: 'Casate indipendenti', righe: indip.map(riga) });
+  const nomeParte = (id) => (casate.unione(id) ?? casate.perId.get(id))?.nome ?? id;
+  if (casate.alleanze.length) {
+    blocchi.push({ titolo: 'Alleanze', righe: casate.alleanze.map((a) => ({ nome: `${nomeParte(a.a)} e ${nomeParte(a.b)}`, info: 'patto di aiuto' })) });
+  }
+  return { sottotitolo: `${casate.casate.length} casate, ${casate.unioni.length} unioni, ${casate.alleanze.length} alleanze`, blocchi };
+}
+/** La scheda di una casata: blasone, signore, carattere, rocche, unione, alleati, rivali e la tua stima. */
+function schedaCasata(c) {
+  const u = casate.unioneDi(c.id);
+  const nomiLuoghi = c.rocche.map((id) => carta?.luoghi?.find((l) => l.id === id)?.nome).filter(Boolean);
+  const nomi = (ids) => ids.map((id) => casate.perId.get(id)?.nome).filter(Boolean).join(', ');
+  const alleati = casate.alleati(c.id), rivali = casate.rivali(c.id);
+  const forza = c.forza >= 6 ? 'potente' : c.forza >= 4 ? 'forte' : c.forza >= 3 ? 'di media forza' : 'debole';
+  return { titolo: c.nome, stemma: blasoneSVG(c.blasone, 44),
+    testo: `Arme: ${blasonaturaDi(c.blasone)}. Comanda ${c.signore.donna ? 'la' : 'il'} ${signoreDi(c)}; una casata ${c.carattere}, ${forza}.`,
+    righe: [
+      { nome: 'Rocche', info: nomiLuoghi.length ? nomiLuoghi.join(', ') : `${c.rocche.length}`, destra: `${c.rocche.length}` },
+      { nome: 'Unione', info: u ? `${u.nome}${u.capo === c.id ? ', ne è a capo' : ''}` : 'nessuna: indipendente' },
+      ...(alleati.length ? [{ nome: 'Alleate', info: nomi(alleati.filter((id) => !u?.membri.includes(id))) || '—' }] : []),
+      { nome: 'Rivali', info: rivali.length ? nomi(rivali) : 'nessuna' },
+      { nome: 'La tua stima', info: stimaDi(Knight.repDi(c.id)) || 'non ti conosce', destra: `${Knight.repDi(c.id) > 0 ? '+' : ''}${Knight.repDi(c.id)}` },
+      { nome: 'Chiudi la scheda', azione: 'Chiudi', scegli: () => { _casataAperta = null; diario.apri('casate'); } },
+    ] };
 }
 
 // ─── Battute per strada (carri3d.js: viandanti e chi guida i carri; richiesta dell'utente, 29/11/2026) ───────────
