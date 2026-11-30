@@ -8,6 +8,7 @@ import { aggiungiLuoghi } from './luoghi.js';
 import { aggiungiStrade, precalcolaStrade, aggiungiTraghetti } from './strade.js';
 import { grigliaMondo, fiumiFini, terrenoBase } from './scena.js';
 import { aggiungiSiti, completaSiti, verificaSiti } from './siti.js';
+import { pianteVillaggi } from './villaggi.js';
 import { caricaRegione, generaCartaReale } from './reale.js';
 import { aggiungiNomi } from './nomi.js';
 
@@ -53,6 +54,7 @@ async function generaQui(seme, avanzamento, regione = null) {
   aggiungiNomi(completaSiti(aggiungiStrade(aggiungiSiti(carta))));
   aggiungiTraghetti(carta);                         // tratte via acqua fra approdi dello stesso lago
   precalcolaStrade(carta);                          // tracciato fine di tutte le strade (G6), come nel Worker
+  pianteVillaggi(carta);                            // vie, piazza e case dei villaggi coi terrazzi, come nel Worker
   carta.griglia = grigliaMondo(carta);              // griglia fine (G1), come nel Worker
   carta.statistiche.msTerrenoBase = carta.terrenoBase.ms;   // prima di liberarlo: serve al conto delle fasi
   carta.terrenoBase = null;                         // servito a strade e griglia: 25 MB da liberare
