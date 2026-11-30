@@ -877,7 +877,7 @@ function cuociMesh(renderer, sup, half, lato, dentro = []) {
   renderer.render(scena, cam);
   renderer.setRenderTarget(prima);
   renderer.autoClear = autoClear;
-  usati.forEach((c) => c.dispose());
+  tieniCottura(usati);
   // La texture appartiene al materiale del suo blocco: si libera con lui (dispose del materiale) o se lo stesso blocco
   // si ricuoce. Non al blocco successivo: con il blocco che segue il cavaliere (M7 passo 9) il nuovo si cuoce mentre
   // il vecchio è ancora in vista.
@@ -889,6 +889,23 @@ function cuociMesh(renderer, sup, half, lato, dentro = []) {
   mat.defines = { ...(mat.defines || {}), SUOLO_COTTO: '' };
   mat.needsUpdate = true;
   return performance.now() - t0;
+}
+
+/**
+ * Scatti al cambio di blocco (docs/PRESTAZIONI.md, «Programmi della cottura»): three.js butta un programma quando nessun
+ * materiale lo usa più. Liberando ogni materiale di cottura subito dopo il disegno, la cottura seguente ricompilava tutto,
+ * in modo sincrono, nei fotogrammi della preparazione del blocco (12–15 programmi a cambio). Si tiene vivo l'ultimo
+ * materiale di ogni variante (combinazione di define, al più 4–5) e si libera quello di prima solo dopo il disegno con il
+ * nuovo: i programmi restano in cache.
+ */
+const cotturaTenuti = new Map();
+function tieniCottura(usati) {
+  for (const c of usati) {
+    const chiave = Object.keys(c.defines).sort().join(',');
+    const prima = cotturaTenuti.get(chiave);
+    cotturaTenuti.set(chiave, c);
+    if (prima && prima !== c) prima.dispose();
+  }
 }
 
 /**
