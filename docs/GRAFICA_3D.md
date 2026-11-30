@@ -69,7 +69,7 @@ ruoli ed Esperienza in `docs/EARLY_GAME.md` §2, Onore in `docs/GDD.md` §2, cas
 |---|---|---|
 | Garzone | Garzone | cappuccio di lana, tunica e cintura, niente armi in vista |
 | Scudiero | Scudiero | cuffia di maglia, giaco di cuoio, spada corta nel fodero, scudo di legno |
-| Cavaliere Errante | Cavaliere Errante | **cavaliere inesperto, via di mezzo** [deciso con l'utente, 30/11/2026]: più dello scudiero, meno del cavaliere fatto (niente elmo chiuso né armatura completa), così gira i borghi e fa anche i lavori a giornata senza stonare; spada, scudo, speroni |
+| Cavaliere Errante | Cavaliere Errante | **cavaliere inesperto, via di mezzo** [deciso con l'utente, 30/11/2026]: più dello scudiero, meno del cavaliere fatto: **senza elmo** (deciso dall'utente), cuffia di maglia, maglia sotto la sopravveste, spada, scudo, mantello, speroni dorati; così gira i borghi e fa anche i lavori a giornata senza stonare. Elmo e armatura completa dal livello dopo |
 | Cavaliere | Cavaliere Provato | cotta di maglia con sopravveste, elmo, spada, scudo, **speroni dorati** (il segno storico del cavaliere) |
 | Veterano | Veterano, Campione | armatura più completa (quella di oggi), grande elmo, cimiero |
 | Leggenda | Leggenda | la più ricca: finiture, cimiero alto, mantello pregiato |
@@ -96,6 +96,11 @@ ruoli ed Esperienza in `docs/EARLY_GAME.md` §2, Onore in `docs/GDD.md` §2, cas
 **Tranche.**
 - **A — con l'investitura (G1 passo 6):** abiti Garzone, Scudiero e Cavaliere Errante. Il garzone diventa cavaliere anche a
   vedersi, ma inesperto. L'abito Cavaliere arriva con il livello Cavaliere Provato (G4).
+  **Stato: fatto, da provare dall'utente.** `js/3d/knight3d.js`: `buildModel(abito)` con `ABITI` e `abitoPerRango`;
+  `knight.abito(nome)` ricostruisce il modello solo quando cambia il livello (main.js lo controlla ogni secondo) e copia la
+  posa, senza scatti. Il volto resta in ombra sotto cappuccio o cuffia. Misure (Node, senza la torcia): Garzone 4 092
+  triangoli e 28 chiamate, Scudiero 5 408 e 42, Cavaliere Errante 8 770 e 50; il modello di prima (Veterano) 15 082 e 86.
+  La Libera parte con l'abito del Cavaliere Errante.
 - **B — con G3 fazioni e nomi:** colori e stemmi delle due vie, segni dell'Onore.
 - **C — quando esisteranno quei livelli (G4, S5):** abiti Veterano e Leggenda, stendardo del Capitano.
 
