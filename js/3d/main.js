@@ -343,7 +343,7 @@ function nuovaPartitaDati(m, nome) {
     Knight.oro = 60;
     Knight.zaino = ['Pane e formaggio', 'Pane e formaggio', 'Carne secca e mele', 'Bende di lino', 'Torcia', 'Torcia'];
     Knight.equip.cintura = 'Acciarino e pietra focaia';
-    Knight.addestramento = 3;
+    Knight.addestramento = typeof VEGLIA_SOGLIA_ADDESTRAMENTO !== 'undefined' ? VEGLIA_SOGLIA_ADDESTRAMENTO : 5;
     Calendar.fineVeglia();
     Knight.cavallo = Items.makeMount('ronzino');   // isMounted conta solo in sella (Knight.inSella)
   }
@@ -1038,6 +1038,7 @@ function diarioSezione(id) {
     }
     const lez = Knight.addestramento || 0, sogliaL = typeof VEGLIA_SOGLIA_ADDESTRAMENTO !== 'undefined' ? VEGLIA_SOGLIA_ADDESTRAMENTO : 3;
     const sogliaO = typeof VEGLIA_SOGLIA_INVESTITURA !== 'undefined' ? VEGLIA_SOGLIA_INVESTITURA : 10;
+    const sogliaC = typeof VEGLIA_SOGLIA_CONTADO !== 'undefined' ? VEGLIA_SOGLIA_CONTADO : 3, contado = Knight.contado.length;
     const scudiero = Knight.rango !== 'garzone';
     return {
       sottotitolo: 'ciò che un garzone deve fare per meritare gli speroni',
@@ -1047,6 +1048,9 @@ function diarioSezione(id) {
           destra: scudiero ? 'fatto' : `${lez} lezioni su ${sogliaL}` },
         { segno: Knight.primaSangue ? 'fatto' : 'da fare', nome: 'Affrontare la prima battaglia',
           info: 'Fuori porta, dove le bestie non hanno padrone.', destra: Knight.primaSangue ? 'fatto' : 'da fare' },
+        { segno: contado >= sogliaC ? 'fatto' : contado ? 'mezzo' : 'da fare', nome: 'Farti conoscere nel contado',
+          info: 'Lavora a giornata nei villaggi, negli ovili e ai mulini: un nome si fa fuori dalle mura.',
+          destra: contado >= sogliaC ? 'fatto' : `${contado} luoghi su ${sogliaC}` },
         { segno: Knight.oro >= sogliaO ? 'fatto' : Knight.oro > 0 ? 'mezzo' : 'da fare', nome: 'Mettere da parte il prezzo dell\'investitura',
           info: 'La veglia d\'armi si paga in cera e in monete.', destra: `${Math.min(Knight.oro, sogliaO)} oro su ${sogliaO}` },
         { segno: 'ignoto', nome: '…', info: 'Il resto lo dirà la cappella, quando sarai pronto.' },
@@ -1217,7 +1221,7 @@ function annunciaLuoghi(x, z) {
       testo: `Più avanti, ${dir}, si scorge ${nome}.` });
   }
 }
-const contestoEventi = () => ({ casata: nomeCasata(), dormi: dormiNelBorgo, notizia: annotaNotizia, mangia: mangiaSulPosto,
+const contestoEventi = () => ({ casata: nomeCasata(), luogo: luogoAperto, edificio: edificioAperto, dormi: dormiNelBorgo, notizia: annotaNotizia, mangia: mangiaSulPosto,
   trovaSito, storia: inStoria(), casataPartenza: casataPartenza(), casataDi, rivaleDi, rivaliDi: (id) => casate?.rivali(id) ?? [],
   nomeCasata: (id) => casate?.perId.get(id)?.nome ?? id });
 
@@ -1240,15 +1244,19 @@ function idDellaPorta(e, luogo) {
   for (const r of [...rocche, ...villaggi]) if (stesso(r)) for (const ed of r.edifici ?? []) presenti.add(ed.tipo);
   return vegliaEventoPer(e.tipo, presenti);
 }
-/** Evento della Veglia per la porta di un edificio del borgo di partenza, o null. */
+/**
+ * Evento della porta di un edificio, o null: nel borgo di partenza durante la Veglia quelli del garzone; ovunque e
+ * sempre lavori a giornata e servizi (events_veglia.js, vegliaEventoDaMostrare). Va chiamato con luogoAperto già impostato.
+ */
 function eventoDellaPorta(e, luogo) {
-  const id = Calendar.inVeglia && luogo?.partenza ? idDellaPorta(e, luogo) : null;
-  return id ? Events.getById(id) : null;
+  if (!luogo || typeof vegliaEventoDaMostrare !== 'function') return null;
+  return vegliaEventoDaMostrare(idDellaPorta(e, luogo), e.tipo, Events._ctx(contestoEventi()));
 }
+const testoDi = (v, ctx) => (typeof v === 'function' ? v(ctx) : v);
 
 function mostraEvento(ev, luogo) {
   const ctx = Events._ctx(contestoEventi());
-  const titolo = ev.title;
+  const titolo = testoDi(ev.title, ctx);
   if (ev.aperto && !ev.aperto(ctx)) {
     // Anche a porta chiusa chi aspetta per un incarico c'è (la rissa in taverna dopo Vespri, per esempio).
     cartaCronista.mostra({ titolo, testo: ev.chiuso ?? 'Chiuso.', opzioni: [...opzioniIncarichi(ruoloAperto), ESCI] });
@@ -1256,10 +1264,10 @@ function mostraEvento(ev, luogo) {
   }
   cartaCronista.mostra({
     titolo,
-    testo: typeof ev.text === 'function' ? ev.text(ctx) : ev.text,
+    testo: testoDi(ev.text, ctx),
     nota: `${Calendar.oraCanonica()} · ${Knight.oro} oro · Forza ${Math.ceil(Knight.forza.cur)}`,
-    opzioni: [...opzioniIncarichi(ruoloAperto), ...ev.options.map((o) => ({
-      testo: o.text, etichetta: typeof o.prereqLabel === 'function' ? o.prereqLabel(ctx) : o.prereqLabel,
+    opzioni: [...opzioniIncarichi(ruoloAperto), ...ev.options.filter((o) => !o.mostra || o.mostra(ctx)).map((o) => ({
+      testo: testoDi(o.text, ctx), etichetta: typeof o.prereqLabel === 'function' ? o.prereqLabel(ctx) : o.prereqLabel,
       disponibile: !o.prereq || !!o.prereq(ctx),
       scegli: () => scegliOpzione(ev, o, luogo),
     }))],
@@ -1281,14 +1289,14 @@ async function scegliOpzione(ev, o, luogo) {
   if (finita) return;                      // svenimento o morte hanno preso la scena
   // Racconto tra la scelta e l'esito: le frasi dell'opzione (o il suo esito spezzato in frasi), le ore, il registro.
   // Dopo uno scontro no: il riquadro ha già raccontato i Round.
-  const frasi = o.racconto ?? (o.reply ? o.reply.split(/(?<=[.!?…»])\s+/) : [o.text]);
+  const ctx = Events._ctx(contestoEventi()), titolo = testoDi(ev.title, ctx);
+  const frasi = o.racconto ?? (o.reply ? o.reply.split(/(?<=[.!?…»])\s+/) : [testoDi(o.text, ctx)]);
   if (!combattuto) {
-    await raccontaAzione({ titolo: ev.title, frasi, prima, dopo: istantanea() });
+    await raccontaAzione({ titolo, frasi, prima, dopo: istantanea() });
     if (!cartaCronista.aperta) return;
   }
-  // Dopo l'investitura la Veglia è finita: la carta non torna agli eventi della Veglia.
-  const ancora = Calendar.inVeglia ? [{ testo: 'Indietro', scegli: () => mostraEvento(ev, luogo) }] : [];
-  cartaCronista.mostra({ titolo: ev.title, testo: o.reply ?? '', righe, opzioni: [...ancora, ESCI] });
+  // «Indietro» torna alla carta della porta (lavori e servizi restano anche dopo l'investitura).
+  cartaCronista.mostra({ titolo, testo: o.reply ?? '', righe, opzioni: [{ testo: 'Indietro', scegli: () => mostraEvento(ev, luogo) }, ESCI] });
 }
 
 let edificioAperto = null;                 // tipo dell'edificio della carta aperta (per la bottega)
@@ -1336,8 +1344,10 @@ function rivaleDi(id) {
 /** Il luogo di una porta, come lo vuole il motore degli incarichi: { id, x, z, tipo, partenza, dalPartenza }. */
 function luogoInfo(luogo) {
   if (!luogo) return null;
-  const l = luogo.sito ? { id: 's' + luogo.sito.id, x: luogo.sito.x, z: luogo.sito.z, tipo: 'villaggio', partenza: false }
-    : { id: 'l' + luogo.id, x: luogo.x, z: luogo.z, tipo: luogo.tipo === 'monastero' ? 'monastero' : 'borgo', partenza: !!luogo.partenza };
+  // `sito`: tipo del sito (villaggio, ovile, mulino, eremo…) per gli eventi delle porte; `tipo` resta quello degli
+  // incarichi (ogni sito conta come villaggio).
+  const l = luogo.sito ? { id: 's' + luogo.sito.id, x: luogo.sito.x, z: luogo.sito.z, tipo: 'villaggio', partenza: false, sito: luogo.sito.tipo }
+    : { id: 'l' + luogo.id, x: luogo.x, z: luogo.z, tipo: luogo.tipo === 'monastero' ? 'monastero' : 'borgo', partenza: !!luogo.partenza, sito: null };
   const p = partenzaLuogo();
   l.dalPartenza = p ? Math.hypot(p.x - l.x, p.z - l.z) : 0;
   return l;

@@ -63,13 +63,14 @@ un pezzo 3D per ogni oggetto del catalogo). Motivo: la modellazione dei pezzi sa
 al mondo; il cavaliere si vede sempre di spalle a 3–5 m, il mondo intorno è ciò che rende il gioco vario. Livelli,
 ruoli ed Esperienza in `docs/EARLY_GAME.md` §2, Onore in `docs/GDD.md` §2, casate in `docs/FACTIONS.md`.
 
-**1. Abito per livello** (cinque abiti completi, uno per gruppo di livelli).
+**1. Abito per livello** (sei abiti completi, uno per gruppo di livelli).
 
 | Abito | Livelli | Com'è |
 |---|---|---|
 | Garzone | Garzone | cappuccio di lana, tunica e cintura, niente armi in vista |
 | Scudiero | Scudiero | cuffia di maglia, giaco di cuoio, spada corta nel fodero, scudo di legno |
-| Cavaliere | Cavaliere Errante, Cavaliere Provato | cotta di maglia con sopravveste, elmo, spada, scudo, **speroni dorati** (il segno storico del cavaliere) |
+| Cavaliere Errante | Cavaliere Errante | **cavaliere inesperto, via di mezzo** [deciso con l'utente, 30/11/2026]: più dello scudiero, meno del cavaliere fatto (niente elmo chiuso né armatura completa), così gira i borghi e fa anche i lavori a giornata senza stonare; spada, scudo, speroni |
+| Cavaliere | Cavaliere Provato | cotta di maglia con sopravveste, elmo, spada, scudo, **speroni dorati** (il segno storico del cavaliere) |
 | Veterano | Veterano, Campione | armatura più completa (quella di oggi), grande elmo, cimiero |
 | Leggenda | Leggenda | la più ricca: finiture, cimiero alto, mantello pregiato |
 
@@ -89,12 +90,12 @@ ruoli ed Esperienza in `docs/EARLY_GAME.md` §2, Onore in `docs/GDD.md` §2, cas
 - Niente volto scoperto: con le sole primitive verrebbe da manichino; cappuccio, cuffia ed elmo lo evitano.
 - L'abito si cambia **solo quando cambia il livello**, colori e stemmi quando cambiano ruolo o Onore: mai per
   fotogramma; un solo modello alla volta, stesse chiamate di disegno di oggi (~15 000 triangoli al massimo).
-- Modalità Libera: parte con l'abito da Cavaliere.
+- Modalità Libera: parte con l'abito del suo livello (Cavaliere Errante).
 - Gli stessi abiti serviranno ai cavalieri non giocanti (G3–G5).
 
 **Tranche.**
-- **A — con l'investitura (G1 passo 6):** abiti Garzone, Scudiero e Cavaliere. Il garzone diventa cavaliere anche a
-  vedersi.
+- **A — con l'investitura (G1 passo 6):** abiti Garzone, Scudiero e Cavaliere Errante. Il garzone diventa cavaliere anche a
+  vedersi, ma inesperto. L'abito Cavaliere arriva con il livello Cavaliere Provato (G4).
 - **B — con G3 fazioni e nomi:** colori e stemmi delle due vie, segni dell'Onore.
 - **C — quando esisteranno quei livelli (G4, S5):** abiti Veterano e Leggenda, stendardo del Capitano.
 

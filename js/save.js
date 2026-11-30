@@ -91,6 +91,8 @@ const Save = {
       giornoControllato: Knight.giornoControllato,
       addestramento: Knight.addestramento,
       primaSangue: Knight.primaSangue,
+      lavori: Knight.lavori,
+      contado: Knight.contado,
       apprendista: Knight.apprendista,
       compagni: Knight.compagni.map(c => ({ ...c })),
     };
@@ -123,6 +125,8 @@ const Save = {
     Knight.giornoControllato = Number.isFinite(k.giornoControllato) ? k.giornoControllato : oggi;
     Knight.addestramento = k.addestramento || 0;
     Knight.primaSangue   = !!k.primaSangue;
+    Knight.lavori        = k.lavori && typeof k.lavori === 'object' ? { ...k.lavori } : {};
+    Knight.contado       = Array.isArray(k.contado) ? [...k.contado] : [];
     Knight.apprendista = k.apprendista;
     Knight.compagni    = k.compagni;
 
