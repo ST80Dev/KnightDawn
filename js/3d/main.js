@@ -32,6 +32,8 @@ import { mostraMenuAvvio, chiavePartita, creaCartaCronista, creaScrittoio, nomeC
 import { creaAvvisi, SEZIONI, sezioneDi } from './avvisi.js';
 import { creaDiario } from './diario.js';
 import { creaMinimappa } from './minimappa.js';
+import { creaViaggio, pagaViaggio } from './viaggio.js';
+import { meteDellaCarta } from '../mondo/viaggio.js';
 import { creaOrizzonteAPezzi } from './orizzonte.js';
 import { creaAcqueScena, creaPonti, suoloStrade, ritagliaStradeNeiPaesi } from './acqua.js';
 import { vicinoAlBordo, trasla } from './blocchi.js';
@@ -2655,6 +2657,8 @@ async function init() {
     get vegetazione() { return vegetazione; }, get cavallo() { return cavallo; }, get ponti() { return ponti; },
     get legnaBlocco() { return legnaBlocco; }, get fuocoCampo() { return fuocoCampo; },
     caricaScena, posizionaCavaliere, minimappa,
+    /** Viaggio sulla Carta (G2): kd.viaggio.proponi(kd.mete()[i]) dalla console. */
+    get viaggio() { return viaggio; }, mete: () => meteNote(),
     /** M7, passo 9: ricentra il blocco (su { x, z } del mondo, o sul cavaliere) — per il percorso di prova. */
     cambiaBlocco: (x, z) => cambiaBlocco(Number.isFinite(x) && Number.isFinite(z) ? { x, z } : null),
     get cambiBlocco() { return { quanti: cambiBlocco, ms: msCambioBlocco, totale: msTotaleBlocco, inCorso: !!preparazione, ultimo: ultimoCambio }; },
@@ -2716,6 +2720,10 @@ const cartaVista = createCartaVista(document.body, {
     ? { x: (scenaAttuale.cx + knight.stato.x) / carta.cella, y: (scenaAttuale.cz + knight.stato.z) / carta.cella,
       direzione: knight.stato.direzione }
     : null),
+  // Viaggio (G2): le mete conosciute si agganciano col puntatore; il clic apre il riquadro con il costo.
+  mete: () => meteNote(),
+  onMeta: (c, meta) => { if (nelMondo() && c === carta) viaggio.proponi(meta); },
+  percorso: () => viaggio.percorso,
   onScegli: (c, x, y) => {
     if (!soloInLibera('Il clic sulla Carta che porta lì')) return;
     entraDallaCarta(c, x, y).catch((err) => { console.error('[scena]', err); messaggio(`Errore: ${err.message}`); });
@@ -2820,11 +2828,78 @@ const minimappa = creaMinimappa(document.body, {
   blocco: () => (nelMondo() ? { x: scenaAttuale.cx, z: scenaAttuale.cz, half: terrain.size / 2 } : null),
   conoscenza: () => (typeof Conoscenza !== 'undefined' && Conoscenza.attiva ? Conoscenza : null),
   prove: () => !inStoria(),
+  mete: () => meteNote(),
+  onMeta: (meta) => viaggio.proponi(meta),
+  percorso: () => viaggio.percorso,
   onVai: (x, z) => {
     if (!soloInLibera('Il clic sulla minimappa che porta lì')) return;
     vaiA(x, z).catch((err) => { console.error('[minimappa]', err); messaggio(`Errore: ${err.message}`); });
   },
 });
+
+// ─── Viaggio sulla Carta (G2; js/3d/viaggio.js, percorso e costi in js/mondo/viaggio.js) ──────────────────────────
+// Si sceglie una meta conosciuta sulla Carta o sulla minimappa grande; il riquadro dice il costo; «Parti» porta lì.
+// In Libera subito e gratis; in Storia (passo 1) tempo e Forza si pagano d'un colpo.
+const cartaViaggio = creaCartaCronista({
+  onApri: () => { cronista = true; tasti.clear(); if (_invitoPorta) _invitoPorta.hidden = true; },
+  onChiudi: () => { cronista = null; tasti.clear(); viaggio.annulla(); },
+});
+let _mete = null;                          // { carta, versione, generazione, mete }: si rifanno quando cambia la nebbia
+function meteNote() {
+  if (!carta) return [];
+  const k = typeof Conoscenza !== 'undefined' && Conoscenza.attiva && Conoscenza.dati ? Conoscenza : null;
+  const v = k ? k.versione : -1, g = k ? k.generazione : -1;
+  if (!_mete || _mete.carta !== carta || _mete.versione !== v || _mete.generazione !== g) {
+    _mete = { carta, versione: v, generazione: g, mete: meteDellaCarta(carta, k ? (x, z) => k.livello(x, z) >= 1 : null) };
+  }
+  return _mete.mete;
+}
+const viaggio = creaViaggio({
+  carta: () => carta,
+  posizione: () => (nelMondo() ? { x: scenaAttuale.cx + knight.stato.x, z: scenaAttuale.cz + knight.stato.z } : null),
+  inStoria,
+  inSella: () => !!(Knight.inSella && cavallo),
+  arrivoLuogo: (l) => { const p = partenzaDelSito(l); return { x: l.x + p.x, z: l.z + p.z, direzione: p.direzione }; },
+  cronista: cartaViaggio,
+  messaggio,
+  onCambio: () => cartaVista.aggiorna(),
+  onParti: (v) => viaggiaFinoA(v).catch((err) => { console.error('[viaggio]', err); messaggio(`Errore: ${err.message}`); }),
+});
+const FRASI_VIAGGIO = [
+  ['Ti metti in cammino.', 'La strada scorre sotto i piedi, un miglio dopo l'altro.'],
+  ['Parti di buon passo.', 'Campi, boschi e guadi si succedono lungo il cammino.'],
+  ['Riprendi la via.', 'Il paesaggio cambia piano piano attorno a te.'],
+];
+/** Il viaggio scelto: paga (in Storia), carica la Scena all'arrivo e racconta. */
+async function viaggiaFinoA(v) {
+  if (!nelMondo()) return;
+  const prima = istantanea();
+  if (!v.gratis) pagaViaggio(v, typeof Conoscenza !== 'undefined' && Conoscenza.attiva ? Conoscenza : null, { percorso: CONOSCENZA.percorso, intravisto: CONOSCENZA.intravisto });
+  cartaVista.chiudi();
+  // Rocche, città e monasteri: la Scena centrata sul luogo, come «Vai a»; gli altri siti: centrata sull'arrivo.
+  const centro = v.meta.luogo ? { cx: Math.round(v.meta.luogo.x), cz: Math.round(v.meta.luogo.z) }
+    : { cx: Math.round(v.arrivo.x), cz: Math.round(v.arrivo.z) };
+  await caricaScena({ tipo: 'mondo', ...centro });
+  const p = puntoLibero(v.arrivo.x - centro.cx, v.arrivo.z - centro.cz);
+  posizionaCavaliere(p.x, p.z, v.arrivo.direzione);
+  scriviIndirizzo();
+  salvaOra();
+  if (v.gratis) { messaggio(`Sei presso ${v.meta.nome} (Libera: viaggio immediato).`, 3500); return; }
+  const frasi = FRASI_VIAGGIO[(Math.random() * FRASI_VIAGGIO.length) | 0].concat(`Arrivi presso ${v.meta.nome}.`);
+  raccontaAzione({ titolo: `Fino a ${v.meta.nome}`, frasi, prima, dopo: istantanea() }).then((f) => { if (f) cartaCronista.chiudi(); });
+}
+/** Il punto percorribile più vicino a (x, z) della Scena (fuori dall'acqua, non troppo ripido), entro ~60 m. */
+function puntoLibero(x, z) {
+  const ok = (a, b) => Math.max(Math.abs(a), Math.abs(b)) < suolo.half - 5 && suolo.percorribile(a, b) && suolo.getSlope(a, b) <= 35;
+  if (ok(x, z)) return { x, z };
+  for (let r = 4; r <= 60; r += 4) {
+    for (let i = 0; i < 16; i++) {
+      const a = i / 16 * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+      if (ok(px, pz)) return { x: px, z: pz };
+    }
+  }
+  return { x, z };
+}
 
 /**
  * SOLO per le prove (clic sulla minimappa allargata): porta il cavaliere nel punto (x, z) del mondo. Dentro il blocco
@@ -3052,6 +3127,7 @@ window.addEventListener('keydown', (e) => {
   // M: la Carta. In Storia in modalità di gioco (nebbia della conoscenza, solo mappa e legenda, niente clic che
   // sposta); in Libera la Carta di sviluppo. Mentre è aperta il gioco è fermo; M o Esc la chiudono.
   if (e.code === 'KeyM' && !e.repeat) { if (!cronista) cartaVista.alterna(); return; }
+  if (cartaViaggio.aperta) { if (!e.repeat) cartaViaggio.tasto(e); return; }   // riquadro del viaggio (anche sopra la Carta)
   if (cartaVista.aperta && e.code === 'Escape') { cartaVista.chiudi(); return; }
   if (cartaVista.aperta) return;
   if (cronista) {                                        // Carta del cronista aperta: scelte con 1–9, Esc o E per uscire

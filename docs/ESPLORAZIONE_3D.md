@@ -4608,3 +4608,44 @@ alta qualità. Il mondo più grande di 2×2 km non è più escluso: è pianifica
   rilievo fine). Seme 570549: 17 approdi (14 pontili). Nella modalità reale oggi non ci sono traghetti.
 - **Da fare:** i pali non sono ostacoli (ci si passa attraverso); niente cartelli sui sentieri (al più un ometto di pietre);
   il pannello mostra il nome corto (quello del legno): il nome completo resta sulla Carta.
+
+## G2 — Viaggio sulla Carta (30/11/2026) — piano approvato dall'utente, passo 1 fatto, da provare
+
+La Carta di sviluppo diventa di gioco (`docs/GDD.md` §3 «Viaggio» e §5). Piano approvato: **5 passi, una PR ciascuno**;
+file nuovi approvati: `js/mondo/viaggio.js` (percorso e costi, senza DOM, verificabile in Node) e `js/3d/viaggio.js`
+(riquadro e viaggio nella pagina).
+1. **Scelta della meta e percorso** — fatto, da provare (sotto).
+2. **Viaggio animato sulla Carta**: segnalino che avanza, 15 s reali per Passo (preset 60/30/15/7,5/3, `+`/`−`), Spazio
+   pausa, «Fermati qui» → Scena in quel punto; a Compieta o con Forza < 15 il viaggio si ferma: accamparsi fino a Prima
+   (+30 Forza) / proseguire di notte / fermarsi qui.
+3. **Eventi di viaggio**: un tiro per Passo, 10 % di giorno su strada, 15 % fuori strada, 20 % di notte; Carta del
+   cronista sopra la Carta; imboscate nel riquadro di combattimento o nella Scena (eventi da concordare con la sessione
+   degli incarichi).
+4. **Traghetti, mare, barcaiolo** (`carta.traghetti`) negli archi del percorso: barca 2,25× a piedi; attesa traghetto
+   30 min, barcaiolo 15 min (solo Prima–Vespri), nave 3 h; traghetto 1 oro, barcaiolo 2, nave 1 oro ogni 10 km (min 3),
+   cavallo +1; tratta `isolata` al più 1 oro e senza soldi si paga in lavoro (+1 Passo); «imbarcati» al molo della Scena.
+5. **Vista dalle alture**: linea di vista sulla quota fine, raggio 3 km + 1 km ogni 50 m sopra i dintorni (max 15 km),
+   di notte nulla, con nebbia o pioggia un terzo; rivela «intravisto» e annuncia i luoghi visti. Misura dei ms prima
+   dell'unione.
+
+**Regole (uguali alla Scena):** a piedi `VIAGGIO.METRI_PER_PASSO` (~37 min/km), a cavallo `METRI_PER_PASSO_CAVALLO`;
+la salita conta `METRI_PER_METRO_SALITA` m in più per metro; fuori strada il tempo e la Forza si moltiplicano per bioma
+(`VIAGGIO_CARTA.fuoriStrada`: pianura 1,3, bosco e collina 1,6, palude e sabbia 2,2, montagna e roccia 2,5, neve 3,
+ghiaccio 3,5; +2 per un fiume senza ponte); Forza come la corsetta (100 ogni 30 km equivalenti), in sella ×0,7 e vigore
+del cavallo al passo.
+
+### Passo 1 — scelta della meta e percorso (fatto, da provare)
+- `js/mondo/viaggio.js`: `reteViaggio` (coppie di celle unite da strade e sentieri, dagli archi della rete percorsi a
+  1/4 di cella: gli archi sono semplificati), `cercaPercorso` (A* sulle celle di 1 km, costo = tempo; mare e laghi non si
+  attraversano fino al passo 4), `meteDellaCarta` (rocche, città, monasteri e siti tranne le capanne; filtro della
+  Conoscenza), `arrivoPressoSito` (fuori dall'ingombro del sito + 40 m, dal lato da cui si arriva, rivolti verso il sito).
+  Rocche, città e monasteri: fuori dalla porta (`partenzaDelSito`, 35 m).
+- Carta (`cartaVista.js`) e minimappa grande (`minimappa.js`): la meta conosciuta più vicina entro 20 px si aggancia
+  (anello luminoso, nome grande, cursore a mano); al clic il riquadro (`js/3d/viaggio.js`) dice km, km per strada,
+  salita, durata, ora d'arrivo, Forza e vigore; «Parti» o «Annulla»; il percorso resta disegnato finché il riquadro è
+  aperto. In Libera si arriva subito e gratis (il clic sul terreno resta quello di prova); in Storia, fino al passo 2,
+  tempo e Forza si pagano d'un colpo, si parte solo con la Forza che basta e la strada percorsa entra nella Conoscenza.
+- Misure (Node, seme 570549 dalla rocca di partenza, tutte le 529 mete): 1 sola irraggiungibile per terra (un
+  accampamento su un'isola: passo 4), 1,8 ms per percorso, percorso / linea d'aria mediana 1,27 (p90 1,46); entro 25 km
+  il 66 % del percorso è su strada (prima della correzione degli archi semplificati: 17 %). Esempi: villaggio a 9,5 km
+  in linea d'aria → 14,7 km (11,5 per strada), ~11 ore, Forza −59.

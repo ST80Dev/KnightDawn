@@ -114,6 +114,51 @@ const VAI_A = ['rocca', 'monastero', 'citta', 'villaggio', 'mulino', 'rovina', '
 
 // Segni della Carta in pixel dello schermo. Un alone chiaro dietro al tratto li stacca dal rilievo (segnalato
 // dall'utente: ponti e valichi si perdevano nel disegno di altimetria e terreno).
+// ─── Viaggio (G2): percorso proposto e meta agganciata, sulla Carta e sulla minimappa ───────────────────────────
+export const AGGANCIO_PX = 20;                 // px CSS: entro questa distanza dal puntatore un luogo si aggancia
+const COLORE_PERCORSO = '#8c1c13';
+/** Il percorso proposto (punti in coordinate dello schermo): tratteggio rosso scuro su un alone chiaro. */
+export function disegnaPercorso(ctx, punti, P, dpr) {
+  if (!punti || punti.length < 2) return;
+  ctx.save();
+  ctx.lineJoin = ctx.lineCap = 'round';
+  const traccia = () => {
+    ctx.beginPath();
+    punti.forEach((p, i) => { const [x, y] = P(p.x, p.z); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+    ctx.stroke();
+  };
+  ctx.strokeStyle = 'rgba(255, 246, 224, 0.85)'; ctx.lineWidth = 5 * dpr; traccia();
+  ctx.strokeStyle = COLORE_PERCORSO; ctx.lineWidth = 2.6 * dpr; ctx.setLineDash([7 * dpr, 4 * dpr]); traccia();
+  ctx.setLineDash([]);
+  const [ax, ay] = P(punti[punti.length - 1].x, punti[punti.length - 1].z);
+  ctx.fillStyle = COLORE_PERCORSO; ctx.strokeStyle = '#fff6e0'; ctx.lineWidth = 1.5 * dpr;
+  ctx.beginPath(); ctx.arc(ax, ay, 4 * dpr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+/** La meta agganciata: anello luminoso attorno al segno e il nome, più grande. */
+export function disegnaAggancio(ctx, px, py, nome, dpr) {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 214, 120, 0.95)'; ctx.lineWidth = 3 * dpr;
+  ctx.shadowColor = 'rgba(255, 200, 90, 0.9)'; ctx.shadowBlur = 10 * dpr;
+  ctx.beginPath(); ctx.arc(px, py, 11 * dpr, 0, Math.PI * 2); ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.font = `bold ${Math.round(15 * dpr)}px Georgia, serif`;
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.lineWidth = 4 * dpr; ctx.strokeStyle = 'rgba(30, 16, 8, 0.85)';
+  ctx.strokeText(nome, px + 15 * dpr, py);
+  ctx.fillStyle = '#fff1c8'; ctx.fillText(nome, px + 15 * dpr, py);
+  ctx.restore();
+}
+/** La meta più vicina al punto (px, py) dello schermo entro `raggio` px, o null. P: (x, z) m → [px, py]. */
+export function metaVicina(mete, P, px, py, raggio) {
+  let best = null, bd = raggio * raggio;
+  for (const m of mete) {
+    const [x, y] = P(m.x, m.z), d = (x - px) ** 2 + (y - py) ** 2;
+    if (d <= bd) { bd = d; best = m; }
+  }
+  return best;
+}
+
 export function conAlone(ctx, dis, forza = 3) {
   ctx.save();
   ctx.shadowColor = 'rgba(250, 242, 222, 0.9)';
@@ -646,6 +691,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
   // mappa e legenda: niente strumenti di sviluppo, nebbia sopra l'ignoto, luoghi solo se conosciuti, niente clic che
   // sposta. Oltre il confine del mondo, in entrambe le modalità, niente terreno «a specchio».
   let gioco = null;                              // la Conoscenza in modalità di gioco, o null
+  let aggancio = null;                           // viaggio (G2): la meta sotto il puntatore (meteDellaCarta), o null
   const statoMaschera = {};                       // maschera della nebbia (mascheraNebbia), rifatta a ogni versione
   let maschera = null, mVer = -1;
   function preparaMaschera(k) {
@@ -1135,6 +1181,12 @@ export function createCartaVista(contenitore, opzioni = {}) {
         }
       }
     }
+    // Viaggio (G2): il percorso proposto e la meta sotto il puntatore.
+    if (diPartita()) {
+      const C = carta.cella, Pm = (x, z) => P(x / C, z / C);
+      disegnaPercorso(ctx, opzioni.percorso?.(), Pm, dpr);
+      if (aggancio) { const [ax, ay] = Pm(aggancio.x, aggancio.z); disegnaAggancio(ctx, ax, ay, aggancio.nome, dpr); }
+    }
     const p = diPartita() ? opzioni.posizione?.() : null;
     if (p) {
       const [px, py] = P(p.x, p.y);
@@ -1256,7 +1308,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
     gioco = opzioni.conoscenza?.() ?? null;
     el.classList.toggle('gioco', !!gioco);
     el.querySelector('.barra .titolo').textContent = gioco ? 'Carta del mondo' : 'Carta · sviluppo';
-    el.querySelector('.barra .tasto').textContent = gioco ? 'rotella: zoom · trascina: sposta · M o Esc: torna alla scena'
+    el.querySelector('.barra .tasto').textContent = gioco ? 'clic su un luogo: viaggio · rotella: zoom · trascina: sposta · M o Esc: torna alla scena'
       : 'rotella: zoom · trascina: sposta · clic sulla terra: vai lì · M: torna alla scena';
     if (gioco && livello !== 'naturale') { livello = selLivello.value = 'naturale'; legenda(); }
     if (gioco) { elDati.hidden = true; mostraPanorami = false; mostraCandidati = false; }
@@ -1393,6 +1445,16 @@ export function createCartaVista(contenitore, opzioni = {}) {
       }
     }
     const [xf, yf] = inKm(e);
+    // Viaggio (G2): il luogo conosciuto pi\u00f9 vicino entro AGGANCIO_PX si aggancia (nome grande, segno illuminato).
+    const prima = aggancio;
+    aggancio = null;
+    if (!trascina?.mosso && diPartita() && opzioni.onMeta) {
+      const r = canvas.getBoundingClientRect(), C = carta.cella, s = scala(), [tx, ty] = origine();
+      aggancio = metaVicina(opzioni.mete?.() ?? [], (mx, mz) => [mx / C * s + tx, mz / C * s + ty],
+        (e.clientX - r.left) * dpr, (e.clientY - r.top) * dpr, AGGANCIO_PX * dpr);
+    }
+    if (aggancio !== prima) { canvas.style.cursor = aggancio ? 'pointer' : ''; ridisegnaPresto(); }
+    if (aggancio) { elCursore.textContent = `${aggancio.nome} \u00b7 clic: viaggia fin l\u00ec`; return; }
     const x = Math.floor(xf), y = Math.floor(yf);
     if (x < 0 || y < 0 || x >= carta.cols || y >= carta.rows) { elCursore.textContent = gioco ? 'terre ignote' : '\u00a0'; return; }
     const i = y * carta.cols + x;
@@ -1465,8 +1527,12 @@ export function createCartaVista(contenitore, opzioni = {}) {
     if (!trascina) return;
     const mosso = trascina.mosso;
     trascina = null;
-    canvas.style.cursor = '';
-    if (mosso || e.type !== 'pointerup' || !opzioni.onScegli || gioco) return;
+    canvas.style.cursor = aggancio ? 'pointer' : '';
+    if (mosso || e.type !== 'pointerup') return;
+    // Clic su una meta agganciata: il viaggio (riquadro con il costo, poi «Parti»), in Storia e in Libera.
+    if (aggancio && opzioni.onMeta) { opzioni.onMeta(carta, aggancio); return; }
+    if (gioco) { elCursore.textContent = 'Scegli un luogo conosciuto: avvicina il puntatore a un segno.'; return; }
+    if (!opzioni.onScegli) return;
     // Clic senza trascinamento: entra nella Scena centrata nel punto esatto (km, non il centro della cella).
     const [x, y] = inKm(e);
     if (x < 0 || y < 0 || x >= carta.cols || y >= carta.rows) return;
@@ -1485,13 +1551,18 @@ export function createCartaVista(contenitore, opzioni = {}) {
   };
   canvas.addEventListener('pointerup', fine);
   canvas.addEventListener('pointercancel', fine);
-  canvas.addEventListener('pointerleave', () => { if (!trascina) elCursore.innerHTML = '&nbsp;'; });
+  canvas.addEventListener('pointerleave', () => {
+    if (!trascina) elCursore.innerHTML = '&nbsp;';
+    if (aggancio && !trascina) { aggancio = null; canvas.style.cursor = ''; ridisegnaPresto(); }
+  });
 
   return {
     get aperta() { return !el.hidden; },
     get carta() { return carta; },
     apri, chiudi,
     alterna() { if (el.hidden) apri(); else chiudi(); },
+    /** Ridisegna (il percorso proposto è cambiato). */
+    aggiorna() { if (carta && !el.hidden) ridisegnaPresto(); },
     genera,
   };
 }
