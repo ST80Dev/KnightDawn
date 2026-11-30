@@ -4374,6 +4374,21 @@ sola strada d'accesso la via finisce sulla piazza e oltre c'è un sentiero.
   prima, ~14 000 triangoli (14 700 prima). `VERSIONE_GENERATORE` `+villaggi-pianta-1`.
 - Resta (rete delle strade, prossimo lavoro): in un villaggio su 200 due strade arrivano al centro con 7,5 m di differenza.
 
+## Spiaggia dei laghi (30/11/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente dopo la #309 (seme 570549, 116,06 · 8,55 km, inverno): la riva scende verso il lago «a gradini
+regolari, come una scalinata di celle», poi un dirupo scuro e netto fra terreno e acqua. Misura in Node (raggio 500 m):
+sulla soglia dell'indicatore «lago» il terreno saltava di 22,9 m in un metro, con il fondo naturale 22,4 m sotto il pelo
+dentro e la riva 0,1–0,5 m sopra fuori. Il bordo dell'acqua non è la maschera a quadrati da 31 m (12 attraversamenti
+su 100 sui lati dei quadrati): è quel dirupo disegnato sui triangoli da 7,8 m. C'era già prima della #309.
+- `conRiva` (scena.js): dentro il lago, vicino alla soglia, il fondo sale a `spiaggia.bordo` (0,2 m) sotto il pelo e
+  scende di `spiaggia.fondo` (30 m) entro `spiaggia.fascia` (0,1) di indicatore; dove il fondo naturale è più alto resta
+  quello. La riva fuori scende da 0,5 a 0,3 m sopra il pelo. Modalità reale esclusa (laghetti fini col rilievo vero).
+- Misura (570549, 825177, 259699; attraversamenti della riva fra celle di lago e di terra): salti oltre 1 m 90 → 0,
+  massimo 54,4 → 0,5 m; al punto segnalato 22,9 → 0,5 m, acqua fuori dal lago 6139 → 2309 punti su 976 mila. Pontili dei
+  laghi (36): punta con meno di 1,1 m d'acqua 8 → 9, lunghezza media 17,5 → 18,4 m. `VERSIONE_GENERATORE`
+  `+spiaggia-laghi-1`.
+
 ## Fuori dal prototipo (non farlo ora)
 
 Multiplayer, server/VPS, NPC con IA, mobile/touch, modelli esterni, combattimento in 3D, ombre di

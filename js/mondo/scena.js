@@ -388,7 +388,9 @@ const FIUMI_SCENA = {
   versante: 0.12, curva: 2,                              // pendenza dei versanti: versante + curva·(fuori/R)²
   valle: { base: 120, perSemilarghezza: 8 },             // R (m oltre le sponde): ~240 m a 15 m di semilarghezza
   raggio: 1000,                                          // R massimo (m), per l'indice spaziale
-  riva: { soglia: 0.25, sopra: 0.5, asciutta: 0.1 },     // laghi: indicatore oltre cui è lago; riva sopra il livello (m)
+  // Laghi: indicatore oltre cui è lago; riva sopra il livello (m); spiaggia: dentro il lago il fondo sale fino a `bordo` m
+  // sotto il pelo alla soglia e scende di `fondo` m entro `fascia` di indicatore (~125–250 m).
+  riva: { soglia: 0.25, sopra: 0.3, asciutta: 0.1, spiaggia: { bordo: 0.2, fondo: 30, fascia: 0.1 } },
   scendi: 0.02,                                          // m: discesa minima del letto tra due punti (~0,2 km)
   cellaIndice: 1000,                                     // m: celle dell'indice spaziale dei tratti
   // Tratti tra punti fissi (js/mondo/fiumi.js): sorgente, foce e confluenze. Alla confluenza il punto fisso
@@ -1457,7 +1459,15 @@ function conRiva(carta, x, z, h, dentro = true) {
   const R = FIUMI_SCENA.riva;
   pesoLago(carta, x, z, _lago);
   if (_lago.peso <= 0) return h;
-  if (_lago.peso >= R.soglia) return dentro ? _lago.livello : h;
+  if (_lago.peso >= R.soglia) {
+    if (dentro) return _lago.livello;
+    if (carta.rilievoFine) return h;               // modalità reale: i laghetti fini hanno le rive del rilievo vero
+    // Spiaggia (segnalato dall'utente: «un gradino enorme nel lago», riva a scalini e dirupo scuro): il fondo naturale
+    // restava fino a 22 m sotto il pelo proprio sulla soglia, dove fuori la riva sta sopra il pelo, una parete lungo
+    // tutto il bordo dell'acqua (seme 570549 a 116,06 · 8,55 km). Ora vicino alla soglia il fondo sale verso il pelo.
+    const S = R.spiaggia, fondo = _lago.livello - S.bordo - S.fondo * smoothstep(R.soglia, R.soglia + S.fascia, _lago.peso);
+    return h < fondo ? fondo : h;
+  }
   const riva = _lago.livello + R.sopra;
   // Nella fascia il terreno non resta mai sotto il pelo del lago (`asciutta` m sopra): con il solo raccordo, verso il
   // bordo esterno della fascia (indicatore vicino a 0) le conche del rilievo restavano sotto il livello e senz'acqua,
