@@ -4490,6 +4490,44 @@ Node con l'utente (prova B), poi qui.
   ricerche fallite 1 → 0, 7 → 10 (tratti nuovi lontani dalla landa: la rete cambia di poco), 2 → 2; generazione +4–6 %.
   `VERSIONE_GENERATORE` `+landa-1`. Prossimo passo: laghetti nelle conche della landa.
 
+## Rupi e guglie sulle pareti (30/11/2026) — fatto, misurato, da provare
+
+L'utente dopo la landa, passo 1: «non c'è una parete di roccia netta», «forma da vulcano», «solo chiazze di terreno
+roccioso»; «servirebbe un parametro più duro». Diagnosi in Node: il generatore mette già pareti fino a 83–86° e la mesh da
+7,8 m le conserva (oltre 60°: 3,25 % → 3,24 %, 1,52 → 1,53 %, 1,93 → 1,92 % nei tre punti); la durezza si perde nella forma
+(cupole) e nell'ombreggiatura (normali mediate). Decisione dell'utente: rocce 3D, poi rilievo più duro solo in landa e
+montagna (passo a parte); niente parametro su tutto il mondo.
+- Due tipi nuovi della vegetazione, gruppo rocce (`ROCCE_PARETE`, js/mondo/vegetazione.js): **rupe** (blocco a facce
+  piane, ~3,2 m a scala 1) e **guglia** (pezzi impilati che si stringono, ~4,2 m), sulle pareti (pendenza fine 40–58° e
+  oltre) della landa e della roccia di montagna. Partono dal piede e arrivano all'orlo: la scala è il salto del terreno nei
+  4×4 vertici attorno (rupe ×1–5,5, guglia ×1,3–3,2); dritte (niente inclinazione né altezza a caso). In fondo all'elenco
+  dei tipi: gli altri oggetti non si spostano.
+- Stesse regole delle rocce: niente sulle strade, nei terrapieni di rocche e borghi né nei villaggi; collisione
+  (raggio 1,0 e 0,75 × scala, sommità alta: non si scavalcano); ombra al suolo; due livelli di dettaglio (vicino 350 e
+  450 m), due varianti di rupe e una di guglia.
+- Misura (Node, 570549, blocchi dei tre punti segnalati; prima → dopo): rupi 394–693 e guglie 34–61 per blocco; chiamate
+  della vegetazione 16–17 → 21–22 (budget 35); triangoli visibili dal centro del blocco +35–56 mila; fuori dalla landa
+  e dalla roccia niente (blocco di confronto: 0 rupi, chiamate e triangoli uguali). Rupi e guglie a meno di 2 m da una
+  strada 0, dentro i piani di luoghi e villaggi 0, senza collisione 0 (su 1794). ms della GPU non misurati (F3).
+
+## Luoghi di passo: valichi, sentinelle, ospizi, accampamenti (30/11/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente: i luoghi segnati sulla Carta che in scena non avevano niente. File nuovo `js/3d/passi3d.js`
+(approvato dall'utente), con l'interfaccia dei villaggi; main.js lo chiama in `costruisciVillaggi`. Il generatore non
+cambia: niente spianamento (zoccolo del kit fino al terreno), alberi fuori con `pianoDelPasso` (8–22 m).
+- **Valico** (tutti, `carta.valichi`): cippo di pietra con la croce di ferro e un ometto di 10–15 sassi; a lato della
+  strada (2,4 m dalla banchina) se la strada passa entro 20 m.
+- **Sentinella** (valichi presidiati, siti `sentinella`): torre del valico (torretta del kit con feritoie e tetto di
+  lastre), corpo di guardia, braciere acceso (luce vicina di notte), una sbarra alzata sulla strada se passa entro 32 m
+  (si passa sotto), 2–3 guardie (`persone`, abitanti3d.js).
+- **Ospizio** (siti `ospizio`): edificio del kit in pietra a due piani, tetto di scandole, campanella a vela con la croce
+  sul timpano, legnaia sotto la tettoia, recinto, panca; facciata sulla strada. Il frate alla porta.
+- **Accampamento** (siti `accampamento`, varianti): 3–6 tende a capanna o coniche attorno al fuoco del campo
+  (creaFuocoCampo), tronchi, casse, botti, sacchi, legna; soldati: stendardo e rastrelliera di lance (elmo come le
+  guardie); mercanti: carro col carico; briganti: tele scure e il bottino. 2–4 persone attorno al fuoco.
+- Un kit per clima per tutti i luoghi di passo del blocco; dettagli sempre accesi (`lontano: Infinity`: luoghi sparsi
+  su chilometri in una zona sola). Misure nella PR.
+
 ## Fuori dal prototipo (non farlo ora)
 
 Multiplayer, server/VPS, NPC con IA, mobile/touch, modelli esterni, combattimento in 3D, ombre di

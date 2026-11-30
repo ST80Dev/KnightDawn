@@ -13,7 +13,7 @@
 
 import { BIOMA, CLIMA, limiteNevi } from './carta.js';
 import { fbm, derivaSeme, smoothstep, hash2, mulberry32 } from './rumore.js';
-import { specchio, distanzaPiano, livelloLago, quotaFinale, tracciatiFiumi } from './scena.js';
+import { specchio, distanzaPiano, livelloLago, quotaFinale, tracciatiFiumi, pesoLanda } from './scena.js';
 import { distanzaStrada } from './strade.js';
 
 /**
@@ -186,7 +186,19 @@ export const TIPI = [
   // Mucchietti di legna (viaggio di notte, docs/GDD.md §2): rami secchi e ciocchi ammucchiati dove fa freddo o è arido e
   // la legna manca; valgono come alberi per il fuoco del campo (LEGNA, legnaEntro). Densità in MUCCHI.
   { nome: 'mucchio', gruppo: 'bosco', passo: 100, scala: [0.8, 1.2] },
+  // Rupi e guglie (richiesta dell'utente: «pareti di roccia nette, guglie e affioramenti netti» nella landa e in
+  // montagna): sulle pareti del terreno, alte quanto il salto del terreno lì (ROCCE_PARETE); la scala la dà il salto.
+  { nome: 'rupe', gruppo: 'rocce', passo: 10, scala: [1, 1] },
+  { nome: 'guglia', gruppo: 'rocce', passo: 22, scala: [1, 1] },
+  // (in fondo all'elenco: il seme di ogni tipo dipende dal suo posto, così gli altri oggetti non si spostano)
 ];
+/**
+ * Rupi e guglie sulle pareti: pendenza fine (gradi) dove cominciano e sono piene; densità per cella della griglia del
+ * tipo; guglie come frazione delle rupi. Per tipo: salto minimo del terreno (m), altezza del modello a scala 1 (m),
+ * scala minima e massima.
+ */
+export const ROCCE_PARETE = { pendenza: [40, 58], densita: 0.9, guglie: 0.35,
+  rupe: { salto: 2.5, alto: 3.2, scala: [1, 5.5] }, guglia: { salto: 5, alto: 4.2, scala: [1.3, 3.2] } };
 export const STRIDE = 6;                 // per oggetto: x, quota, z (locali al blocco), scala, rotazione, variante
 /**
  * Mucchietti di legna (decisi con l'utente il 28/11, al posto della fascina nello zaino): uno per cella della griglia
@@ -608,7 +620,7 @@ function caseLungoStrade(carta, out, buono) {
 }
 
 const CAMPI = ['mucchio', 'ramo', 'campo', 'alberi', 'limite', 'pianta', 'conifera', 'pino', 'secco', 'riva', 'cespuglio', 'alto', 'sterpo', 'canne',
-  'sasso', 'masso', 'affioramento', 'tronco', 'foresta', 'erba', 'felce', 'frana', 'ciottolo'];
+  'sasso', 'masso', 'affioramento', 'rupe', 'guglia', 'tronco', 'foresta', 'erba', 'felce', 'frana', 'ciottolo'];
 
 /**
  * Quanto bosco (0–1) in un punto: il bosco della copertura (radure, alpeggi) con i bordi organici, i boschi di versante
@@ -657,7 +669,7 @@ export function boscoMondo(carta, stagione = 0) {
  * Densità per vertice della griglia del blocco: per ogni tipo la probabilità che una cella della sua griglia abbia
  * un oggetto, più i pesi delle specie di albero. `pend` è la pendenza «di zona» (come il colore), `pf` quella fine.
  */
-function densitaVertice(cp, pend, pf, distAcqua, x, z, semeBordo, D, i, coltivato = 0, distFiume = 99) {
+function densitaVertice(cp, pend, pf, distAcqua, x, z, semeBordo, D, i, coltivato = 0, distFiume = 99, landa = 0) {
   const V = VEGETAZIONE;
   const prato = 1 - Math.max(cp.roccia, cp.neve, cp.ghiaia * 2);
   let sabbia = 0, palude = 0, nordSud = 0;
@@ -715,6 +727,10 @@ function densitaVertice(cp, pend, pf, distAcqua, x, z, semeBordo, D, i, coltivat
   D.ciottolo[i] = asciutto * (1 - 0.8 * cp.neve) * Math.min(0.5, 0.02 + 0.3 * cp.roccia + 1.2 * cp.ghiaia + 0.15 * monte
     + 0.2 * piede + 0.35 * sponda + V.fiume.ciottoli * rivaF) * V.vicino.ciottolo;
   D.affioramento[i] = asciutto * (0.7 * cp.chiazze + 0.1 * cp.roccia);
+  // Rupi e guglie: sulle pareti (pendenza fine oltre ~40°) della landa e della roccia di montagna.
+  const RP = ROCCE_PARETE, dura = Math.max(landa, cp.roccia);
+  D.rupe[i] = asciutto * (1 - 0.6 * cp.neveFissa) * dura * smoothstep(RP.pendenza[0], RP.pendenza[1], pf) * RP.densita;
+  D.guglia[i] = D.rupe[i] * RP.guglie;
   D.tronco[i] = asciutto * (0.06 * foresta + V.fiume.tronchi * fasciaF) * limite;
   // Mucchietti di legna: dove fa freddo (vicino o sopra il limite degli alberi, neve, roccia, montagna) o è arido, e
   // intorno la legna non basta per un fuoco. `legnaQui`: la legna del posto in frazioni della soglia di LEGNA (3 alberi
@@ -844,7 +860,8 @@ export function* posizionaVegetazioneAPezzi(o, budget = 2.5) {
       const pf = Math.atan(Math.hypot(fx, fz)) * 180 / Math.PI;
       const x = cx - half + c * cell, z = cz - half + r * cell;
       copertura(_cop, x, z, heights[i], pend);
-      densitaVertice(_cop, pend, pf, dist[i], x, z, semeBordo, D, i, coltivatoIn(luoghi, x, z, semeCampagna), distFiume[i]);
+      densitaVertice(_cop, pend, pf, dist[i], x, z, semeBordo, D, i, coltivatoIn(luoghi, x, z, semeCampagna), distFiume[i],
+        o.carta ? pesoLanda(o.carta, x, z) : 0);
       if ((c & 63) === 63 && stanco()) yield* pausa();
     }
   }
@@ -1089,7 +1106,7 @@ export function* posizionaVegetazioneAPezzi(o, budget = 2.5) {
   // Gli altri tipi: ognuno la sua griglia.
   const regole = {
     cespuglio: D.cespuglio, 'arbusto alto': D.alto, sterpo: D.sterpo, canne: D.canne,
-    sasso: D.sasso, masso: D.masso, affioramento: D.affioramento, tronco: D.tronco, ramo: D.ramo, mucchio: D.mucchio,
+    sasso: D.sasso, masso: D.masso, affioramento: D.affioramento, rupe: D.rupe, guglia: D.guglia, tronco: D.tronco, ramo: D.ramo, mucchio: D.mucchio,
   };
   for (let k = 0; k < TIPI.length; k++) {
     const t = TIPI[k];
@@ -1100,11 +1117,23 @@ export function* posizionaVegetazioneAPezzi(o, budget = 2.5) {
       trova(lx, lz);
       if (u >= campo(A)) return;
       if (t.nome !== 'canne' && !asciutta()) return;
-      const pf = pendenzaFine();
-      if (pf > V.pendenza.pareti) return;
+      const pf = pendenzaFine(), parete = t.nome === 'rupe' || t.nome === 'guglia';
+      if (parete ? pf < ROCCE_PARETE.pendenza[0] : pf > V.pendenza.pareti) return;
       const oltre = oltreScarpata(X, Z);
       if (oltre < 0 || (vegetale && oltre < V.spianata)) return;
       if (vegetale ? !lontanoDaStrada(X, Z, ix, iz, sm) : oltreStrada(X, Z) < (t.nome === 'sasso' ? 0 : V.strada.massi)) return;
+      if (parete) {
+        // Salto del terreno attorno (4×4 vertici): la roccia parte dal piede e arriva all'orlo.
+        let lo = Infinity, hi = -Infinity;
+        for (let dr = -1; dr <= 2; dr++) for (let dc = -1; dc <= 2; dc++) {
+          const rr = Math.min(cols - 1, Math.max(0, _r + dr)), cc = Math.min(cols - 1, Math.max(0, _c + dc)), h = heights[rr * cols + cc];
+          if (h < lo) lo = h; if (h > hi) hi = h;
+        }
+        const RP = ROCCE_PARETE, salto = hi - lo, M = RP[t.nome];
+        if (salto < M.salto) return;
+        emetti(t, ix, iz, sm, lx, lz, lo, Math.min(M.scala[1], Math.max(M.scala[0], salto / M.alto)));
+        return;
+      }
       emetti(t, ix, iz, sm, lx, lz, quota(), t.nome === 'masso' ? 1 + 1.2 * campo(D.frana) : 1);
     });
   }
