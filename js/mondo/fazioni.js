@@ -412,3 +412,54 @@ export function verificaCasate(carta, f = generaCasate(carta)) {
     terreDiNessuno: terra ? libere / terra : 0,
   };
 }
+
+// ─── Giuramento, congedo e tradimento (G3 passo 3, docs/FACTIONS.md §3) ─────────────────────────────────────────
+// Regole pure (niente stato): main.js le applica a Knight. Numeri [proposta, DA BILANCIARE giocando].
+export const GIURAMENTO = {
+  provaGiorni: 25,          // un Diario di servizio prima dei vantaggi pieni (alloggio e cure gratis, paga)
+  paga: 5,                  // oro a ogni Diario di servizio, dopo la prova
+  pagaOgni: 25,             // giorni
+  incostanzaGiorni: 300,    // una Luce: i giuramenti sciolti dentro questa finestra fanno la fama di incostante
+  // Onore minimo per essere accettati, secondo il carattere della casata (le crudeli e le avide prendono chiunque).
+  sogliaOnore: { onorevole: 1, pia: 0, prudente: 0, ambiziosa: -2, avida: -5, crudele: -5 },
+  repMinima: -1,            // con stima più bassa la casata non ti riceve (una casata lasciata in pace sì: congedo −1)
+  tradimento: { onore: -3, repTradita: -3, repAlleati: -2 },
+  congedo: { rep: -1 },
+};
+/** Quanti giuramenti sciolti negli ultimi GIURAMENTO.incostanzaGiorni (la fama di incostante cresce da 2 in su). */
+export function incostanza(sciolti = [], oggi = 0) {
+  return sciolti.filter((s) => oggi - s.giorno < GIURAMENTO.incostanzaGiorni).length;
+}
+/** Giorni di prova per un nuovo giuramento: doppi per chi è incostante. */
+export function giorniDiProva(sciolti = [], oggi = 0) {
+  return GIURAMENTO.provaGiorni * (incostanza(sciolti, oggi) >= 2 ? 2 : 1);
+}
+/**
+ * La casata `c` accetta il giuramento? → { ok, perche? }. `k`: { onore, rep (presso c), sciolti: [{ id, giorno,
+ * tradimento }], oggi }. Chi l'ha tradita non è accettato (in G3 mai: il perdono per una grande impresa è G4).
+ */
+export function puoGiurare(c, k) {
+  if ((k.sciolti ?? []).some((s) => s.id === c.id && s.tradimento)) return { ok: false, perche: 'non perdona chi l\'ha tradita' };
+  if ((k.rep ?? 0) < GIURAMENTO.repMinima) return { ok: false, perche: 'diffida troppo di te' };
+  const soglia = (GIURAMENTO.sogliaOnore[c.carattere] ?? 0) + Math.max(0, incostanza(k.sciolti, k.oggi) - 1);
+  if ((k.onore ?? 0) < soglia) return { ok: false, perche: `chiede più onore (almeno ${soglia > 0 ? '+' : ''}${soglia})` };
+  return { ok: true };
+}
+/**
+ * Rischio in terra nemica (G3 passo 3, deciso dall'utente il 30/11/2026). `qui`: casata del territorio o null;
+ * `signore`: id della casata giurata o null; `insegne`: se il cavaliere porta i colori; `rep`: stima presso `qui`.
+ * → { nemica, moltiplicatore (per gli incontri ostili: pattuglie, cavalieri che sfidano), porteChiuse,
+ *     riconoscimento (probabilità di essere riconosciuti senza insegne, a ogni ingresso in un borgo) }.
+ * Di ventura nessuna casata è nemica (i nemici del committente arriveranno con i contratti, G4).
+ */
+export const RISCHIO = { conInsegne: 3, senzaInsegne: 1.5, riconoscimento: 0.12, perStima: 0.06, massimo: 0.6 };
+export function rischioTerra(f, qui, signore, insegne = true, rep = 0) {
+  const nemica = !!(f && qui && signore && qui.id !== signore && f.relazione(signore, qui.id) === -1);
+  if (!nemica) return { nemica: false, moltiplicatore: 1, porteChiuse: false, riconoscimento: 0 };
+  return {
+    nemica: true,
+    moltiplicatore: insegne ? RISCHIO.conInsegne : RISCHIO.senzaInsegne,
+    porteChiuse: !!insegne,
+    riconoscimento: insegne ? 1 : Math.min(RISCHIO.massimo, RISCHIO.riconoscimento + RISCHIO.perStima * Math.abs(rep)),
+  };
+}

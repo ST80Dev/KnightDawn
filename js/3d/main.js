@@ -25,7 +25,8 @@ import { createPassiAPezzi, luoghiDiPasso, pianoDelPasso, raggioPasso } from './
 import { createRovinaAPezzi, createMisteroAPezzi } from './rovine3d.js';
 import { approdiDelBlocco, creaApprodo } from './approdi3d.js';
 import { raggioSito, climaDelLuogo } from '../mondo/siti.js';
-import { generaCasate, blasoneSVG, blasonaturaDi, stemmiDiVentura, SMALTI } from '../mondo/fazioni.js';
+import { generaCasate, blasoneSVG, blasonaturaDi, stemmiDiVentura, SMALTI, GIURAMENTO, puoGiurare, giorniDiProva, incostanza,
+  rischioTerra } from '../mondo/fazioni.js';
 import { nomeCompleto } from '../mondo/nomi.js';
 import { NOMI_BIOMI } from '../mondo/carta.js';
 import { createCartaVista, CLASSI_ROCCA } from './cartaVista.js';
@@ -1053,7 +1054,7 @@ function diarioSezione(id) {
       sottotitolo: `${Knight.ultimoPasto >= oggi ? 'oggi hai mangiato' : 'oggi non hai ancora mangiato'} · ${Knight.zaino.length} posti occupati su ${Knight.postiZaino()}`,
       blocchi: [
         ...(_rigaZaino ? [{ testo: _rigaZaino }] : []),
-        { titolo: 'Addosso', vuota: 'Niente: solo i panni del garzone.', righe: addosso },
+        { titolo: 'Addosso', vuota: 'Niente: solo i panni del garzone.', righe: [...addosso, ...rigaInsegne()] },
         { titolo: `${Knight.cavallo ? 'Nello zaino e nelle bisacce' : 'Nello zaino'} · ${Knight.zaino.length}/${Knight.postiZaino()}`,
           testo: Knight.cavallo ? `${Items.ZAINO_POSTI} posti nello zaino e ${Items.BISACCE_POSTI} nelle bisacce del cavallo.`
             : `${Items.ZAINO_POSTI} posti; con un cavallo, ${Items.BISACCE_POSTI} in più nelle bisacce.`, vuota: 'Vuoto.', righe: porti },
@@ -1150,7 +1151,12 @@ function diarioCasate() {
   if (scenaAttuale?.tipo === 'mondo' && knight) qui = casate.casataDi(scenaAttuale.cx + knight.stato.x, scenaAttuale.cz + knight.stato.z);
   const parti = [];
   if (scenaAttuale?.tipo === 'mondo') parti.push(qui ? `Sei nelle terre della ${qui.nome}.` : 'Sei in una terra di nessuno: qui non comanda alcuna casata.');
-  if (Knight.via === 'giurata' && casate.perId.get(Knight.signore)) parti.push(`Servi la ${casate.perId.get(Knight.signore).nome}.`);
+  if (Knight.via === 'giurata' && casate.perId.get(Knight.signore)) {
+    const sv = Knight.servizio, oggi = giornoDiGioco();
+    parti.push(`Servi la ${casate.perId.get(Knight.signore).nome}${sv && oggi < sv.prova ? `: in prova ancora ${sv.prova - oggi} giorni` : ''}.`);
+  }
+  const fq = contestoFazione();
+  if (fq?.terraNemica) parti.push(fq.insegne ? 'Queste sono terre nemiche, e porti i colori: le porte dei borghi restano chiuse.' : 'Queste sono terre nemiche: senza insegne, ma qualcuno potrebbe riconoscerti.');
   else if (Knight.via === 'ventura') parti.push('Sei di ventura: nessun signore, nessun obbligo.');
   if (parti.length) blocchi.push({ testo: parti.join(' ') });
   for (const u of casate.unioni) {
@@ -1323,6 +1329,8 @@ function aggiornaAvvisi(dt) {
   _tAvvisi = 0;
   knight?.abito(abitoPerRango(Knight.rango));   // l'abito cambia solo quando cambia il livello
   aggiornaLivrea();                              // colori e stemma: solo quando cambiano signore, insegne o Onore
+  controllaServizio();                           // G3 passo 3: prova, paga del signore
+  controllaBorghiNemici();                       // G3 passo 3: porte chiuse ai colori nemici, riconoscimento
   controllaIncarichi();
   controllaFame();
   if (inStoria() && Calendar.inVeglia && typeof vegliaMancaInvestitura === 'function' && !vegliaMancaInvestitura(Knight).length
@@ -1370,7 +1378,7 @@ function annunciaLuoghi(x, z) {
 }
 const contestoEventi = () => ({ casata: nomeCasata(), luogo: luogoAperto, edificio: edificioAperto, dormi: dormiNelBorgo, notizia: annotaNotizia, mangia: mangiaSulPosto,
   trovaSito, storia: inStoria(), casataPartenza: casataPartenza(), casataDi, rivaleDi, rivaliDi: (id) => casate?.rivali(id) ?? [],
-  nomeCasata: (id) => casate?.perId.get(id)?.nome ?? id });
+  nomeCasata: (id) => casate?.perId.get(id)?.nome ?? id, fazione: contestoFazione() });
 
 // Scrittoio (J): i fogli delle notizie che il cavaliere ha ricevuto, dal più recente. Mentre è aperto il gioco è fermo.
 const scrittoio = creaScrittoio({
@@ -1413,7 +1421,7 @@ function mostraEvento(ev, luogo) {
     titolo,
     testo: testoDi(ev.text, ctx),
     nota: `${Calendar.oraCanonica()} · ${Knight.oro} oro · Forza ${Math.ceil(Knight.forza.cur)}`,
-    opzioni: [...opzioniIncarichi(ruoloAperto), ...ev.options.filter((o) => !o.mostra || o.mostra(ctx)).map((o) => ({
+    opzioni: [...opzioniIncarichi(ruoloAperto), ...opzioniCasata(edificioAperto, luogo), ...ev.options.filter((o) => !o.mostra || o.mostra(ctx)).map((o) => ({
       testo: testoDi(o.text, ctx), etichetta: typeof o.prereqLabel === 'function' ? o.prereqLabel(ctx) : o.prereqLabel,
       disponibile: !o.prereq || !!o.prereq(ctx),
       scegli: () => scegliOpzione(ev, o, luogo),
@@ -1550,6 +1558,8 @@ function mostraGiuramento(passi, testi) {
   const sceglie = (via) => () => (via === 'ventura' && !Knight.stemma ? scegliStemma(() => giura(via)) : giura(via));
   const giura = (via) => {
     vegliaInvestitura(Events._ctx(contestoEventi()), via);
+    // Al signore che ti ha cresciuto non serve la prova (G3 passo 3).
+    if (Knight.via === 'giurata') { const oggi = giornoDiGioco(); Knight.servizio = { dal: oggi, prova: oggi, paga: oggi }; }
     aggiornaLivrea();
     const comeServe = via === 'giurata' ? `al servizio della ${casata}` : 'di ventura';
     annotaCronaca(`Investitura all'alba: Cavaliere Errante, ${comeServe}.`);
@@ -1574,7 +1584,7 @@ function mostraGiuramento(passi, testi) {
       { titolo: `Giurare fedeltà alla ${casata}`, righe: [
         { nome: 'Lavoro', info: 'incarichi della casata e dei suoi alleati' },
         { nome: 'Paga', info: 'modesta e regolare; un giorno, un feudo' },
-        { nome: 'Castelli della casata', info: 'alloggio, cure e stalla gratis' },
+        { nome: 'Castelli della casata', info: 'alloggio e cure gratis' },
         { nome: 'Obblighi', info: 'chiamata alle armi quando la casata è in guerra' },
         { nome: 'Nemici', info: 'i nemici della casata sono i tuoi' },
       ] },
@@ -1586,7 +1596,7 @@ function mostraGiuramento(passi, testi) {
         { nome: 'Nemici', info: 'quelli del committente, finché dura il contratto' },
       ] },
     ],
-    nota: 'La via si potrà cambiare più avanti, ma mai senza conseguenze. Per ora la scelta resta scritta nella cronaca: i suoi effetti arriveranno più avanti nel gioco.',
+    nota: 'La via si potrà cambiare più avanti, al palazzo di un signore, ma mai senza conseguenze.',
     obbligata: true,
     opzioni: [
       { testo: `Giurare fedeltà alla ${casata}`, scegli: sceglie('giurata') },
@@ -1634,7 +1644,7 @@ function apriCronista(e, luogo = null) {
   const caso = chiusa ? null : eventoCasualeAllaPorta(ruoloAperto, luogoAperto);
   if (caso) { mostraEventoCasuale(caso, () => apriCronista(e, luogo)); return; }
   if (ev) { mostraEvento(ev, luogo); return; }
-  const inc = opzioniIncarichi(ruoloAperto);
+  const inc = [...opzioniIncarichi(ruoloAperto), ...opzioniCasata(e.tipo, luogo)];
   const nota = inc.length ? null : Calendar.inVeglia && e.porta
     ? 'Qui nessuno ha lavoro per un garzone che non conosce.'
     : e.nota ?? (e.porta ? 'Le azioni di questo luogo arriveranno con le missioni.' : null);
@@ -2322,6 +2332,206 @@ function misuraPendenze(t) {
   v.sort((a, b) => a - b);
   const p = (f) => fmt(v[Math.floor(f * (v.length - 1))]);
   return `pendenza p50 ${p(0.5)}° · p90 ${p(0.9)}° · p99 ${p(0.99)}°`;
+}
+
+// ─── Giuramento, congedo, tradimento e terre nemiche (G3 passo 3, docs/FACTIONS.md §3) ─────────────────────────────
+// Al palazzo di una rocca si giura alla sua casata (se ti accetta: puoGiurare) o ci si congeda; passare a una rivale
+// del proprio signore è tradimento. Dopo la prova (un Diario, doppio per chi è incostante) i castelli della casata e
+// della sua unione danno alloggio e cure gratis e il signore paga a ogni Diario. Le insegne si tolgono dal diario
+// (Zaino): con i colori addosso i borghi delle casate rivali chiudono le porte; senza, si entra ma si può essere
+// riconosciuti. Il rischio negli incontri (`ctx.fazione`, rischioTerra) lo usano gli eventi e gli incarichi.
+const TIPI_PALAZZO = new Set(['palazzo', 'palazzoMinore', 'palazzoMaggiore', 'palazzetto']);
+const TIPI_CURA = new Set(['guaritore', 'infermeria']);
+const signoreAttuale = () => (Knight.via === 'giurata' ? casate?.perId.get(Knight.signore) ?? null : null);
+const provaFinita = () => !!Knight.servizio && giornoDiGioco() >= Knight.servizio.prova;
+/** La casata del signore o una della sua unione: lì i castelli ricevono il cavaliere come uno di casa. */
+function diCasa(c) {
+  const s = signoreAttuale();
+  if (!s || !c) return false;
+  return c.id === s.id || (!!s.unione && s.unione === c.unione);
+}
+function contestoFazione() {
+  if (!casate || !knight || scenaAttuale?.tipo !== 'mondo') return null;
+  const qui = casate.casataDi(scenaAttuale.cx + knight.stato.x, scenaAttuale.cz + knight.stato.z);
+  const r = rischioTerra(casate, qui, signoreAttuale()?.id ?? null, Knight.insegne !== false, qui ? Knight.repDi(qui.id) : 0);
+  return { casata: qui ? { id: qui.id, nome: qui.nome } : null, signore: signoreAttuale()?.id ?? null, insegne: Knight.insegne !== false,
+    terraNemica: r.nemica, moltiplicatoreOstili: r.moltiplicatore, riconoscimento: r.riconoscimento, porteChiuse: r.porteChiuse };
+}
+/** Ogni secondo: servizio creato per le partite di prima, fine della prova, paga a ogni Diario. */
+function controllaServizio() {
+  if (!inStoria() || Calendar.inVeglia) return;
+  const s = signoreAttuale(), oggi = giornoDiGioco();
+  if (!s) return;
+  if (!Knight.servizio) Knight.servizio = { dal: oggi, prova: oggi, paga: oggi };
+  const sv = Knight.servizio;
+  if (!sv.provaAnnunciata && oggi >= sv.prova) {
+    sv.provaAnnunciata = true;
+    if (sv.prova > sv.dal) {
+      annotaCronaca(`La ${s.nome} ti riconosce come suo: finita la prova, i suoi castelli ti aprono le porte.`);
+      annotaNotizia({ tipo: 'notizia', tag: 'servizio.prova', chi: s.nome, testo: 'La prova è finita: alloggio e cure gratis nei castelli della casata e della sua unione, e la paga a ogni Diario.' });
+    }
+  }
+  if (oggi >= sv.prova && oggi - sv.paga >= GIURAMENTO.pagaOgni) {
+    const volte = Math.floor((oggi - sv.paga) / GIURAMENTO.pagaOgni);
+    sv.paga += volte * GIURAMENTO.pagaOgni;
+    Knight.oro += volte * GIURAMENTO.paga;
+    annotaCronaca(`Paga della ${s.nome}: ${volte * GIURAMENTO.paga} oro.`);
+    salvaOra();
+  }
+}
+/** Le scelte della casata alla porta di un edificio di rocca (palazzo: giurare, congedarsi, alloggio; guaritore: cure). */
+function opzioniCasata(tipo, luogo) {
+  if (!inStoria() || Calendar.inVeglia || !casate || !luogo || luogo.sito || luogo.tipo !== 'rocca') return [];
+  const c = casate.perLuogo(luogo.id);
+  if (!c) return [];
+  const out = [], s = signoreAttuale(), oggi = giornoDiGioco();
+  const diQui = diCasa(c) && provaFinita();
+  if (TIPI_PALAZZO.has(tipo)) {
+    if (s?.id === c.id) out.push({ testo: 'Congedarti dal servizio', scegli: () => confermaCongedo(c) });
+    else {
+      const v = puoGiurare(c, { onore: Knight.onore, rep: Knight.repDi(c.id), sciolti: Knight.sciolti, oggi });
+      out.push({ testo: `Giurare fedeltà alla ${c.nome}`, disponibile: v.ok, etichetta: v.ok ? '' : `(${v.perche})`,
+        scegli: () => confermaGiuramento(c) });
+    }
+    if (diQui) {
+      const sera = Calendar.indiceNelGiorno() >= 4;
+      out.push({ testo: 'Chiedere un letto al castello (gratis)', disponibile: sera, etichetta: '(da Vespri)', scegli: () => {
+        const testo = dormiNelBorgo({ dove: 'al castello', forza: 15, salute: 10 });
+        annotaCronaca(testo); salvaOra();
+        cartaCronista.mostra({ titolo: 'Al castello', testo: 'Un servo ti accompagna a un letto nella torre: sei uno di casa.', righe: [testo], opzioni: [ESCI] });
+      } });
+    }
+  }
+  if (TIPI_CURA.has(tipo) && diQui) {
+    const ferito = Knight.salute.cur < Knight.salute.max;
+    out.push({ testo: 'Farti curare dal cerusico della casata (gratis)', disponibile: ferito, etichetta: '(non sei ferito)', scegli: () => {
+      Calendar.avanzaMinuti(90);
+      Knight.salute.cur = Math.min(Knight.salute.max, Knight.salute.cur + 30);
+      annotaCronaca(`Curato dal cerusico della ${c.nome}.`); salvaOra();
+      cartaCronista.mostra({ titolo: 'Il cerusico', testo: 'Per un uomo della casata non si chiede compenso. Bende pulite, un decotto, un\'ora e mezza di pazienza.', opzioni: [ESCI] });
+    } });
+  }
+  return out;
+}
+function confermaGiuramento(c) {
+  const s = signoreAttuale(), oggi = giornoDiGioco();
+  const tradimento = !!s && casate.relazione(s.id, c.id) === -1;
+  const prova = giorniDiProva(Knight.sciolti, oggi);
+  const righe = [
+    s ? (tradimento ? `Lasci la ${s.nome}, rivale di questa casata: è tradimento. Onore ${GIURAMENTO.tradimento.onore}, la ${s.nome} e i suoi alleati ti saranno nemici e non ti riprenderanno.`
+      : `Lasci il servizio della ${s.nome}: la stima di quella casata cala un poco.`) : 'Lasci la ventura: da qui servi un signore.',
+    `Prova: ${prova} giorni di servizio prima di alloggio e cure gratis nei castelli e della paga (${GIURAMENTO.paga} oro a ogni Diario).`,
+    'Obblighi: i nemici della casata sono i tuoi; nei loro borghi, con i suoi colori addosso, le porte restano chiuse.',
+  ];
+  if (incostanza(Knight.sciolti, oggi) >= 1) righe.push('Si comincia a dire che cambi signore spesso: le casate d\'onore se ne ricordano.');
+  cartaCronista.mostra({
+    titolo: `Il giuramento alla ${c.nome}`,
+    testo: `${c.signore.donna ? 'La' : 'Il'} ${c.signore.titolo} ${c.signore.nome} ti ascolta dal suo seggio. «Mi offri la tua spada. Sai che cosa chiedo in cambio.»`,
+    righe,
+    opzioni: [
+      { testo: 'Inginocchiarti e giurare', scegli: () => { giuraA(c, tradimento); } },
+      { testo: 'Non ora', scegli: () => cartaCronista.chiudi() },
+    ],
+  });
+}
+function giuraA(c, tradimento) {
+  const s = signoreAttuale(), oggi = giornoDiGioco();
+  const prova = giorniDiProva(Knight.sciolti, oggi);
+  if (s) sciogli(s, tradimento);
+  Knight.via = 'giurata';
+  Knight.signore = c.id;
+  Knight.servizio = { dal: oggi, prova: oggi + prova, paga: oggi + prova };
+  Knight.cambiaRep(c.id, 1, c.nome);
+  annotaCronaca(`Giuri fedeltà alla ${c.nome}${tradimento && s ? `, tradendo la ${s.nome}` : ''}.`);
+  annotaNotizia({ tipo: 'notizia', tag: 'giuramento', chi: c.nome, testo: `Servi la ${c.nome}: ${prova} giorni di prova.` });
+  aggiornaLivrea(); salvaOra();
+  cartaCronista.mostra({ titolo: 'Al servizio', testo: `Ora porti i colori della ${c.nome}.`, opzioni: [ESCI] });
+}
+/** Scioglie il giuramento in corso: congedo in pace o tradimento (Onore, stima della casata, dei suoi alleati e unione). */
+function sciogli(s, tradimento) {
+  const oggi = giornoDiGioco(), T = GIURAMENTO.tradimento;
+  Knight.sciolti.push({ id: s.id, giorno: oggi, tradimento: !!tradimento });
+  if (tradimento) {
+    Knight.modificaOnore(T.onore);
+    Knight.cambiaRep(s.id, T.repTradita, s.nome);
+    const amici = new Set([...casate.alleati(s.id), ...(casate.unioneDi(s.id)?.membri ?? [])]);
+    amici.delete(s.id);
+    for (const id of amici) Knight.cambiaRep(id, T.repAlleati, casate.perId.get(id)?.nome);
+    annotaNotizia({ tipo: 'notizia', tag: 'tradimento', chi: s.nome, testo: `Hai tradito la ${s.nome}: la voce corre, e i suoi alleati non lo dimenticano.` });
+  } else Knight.cambiaRep(s.id, GIURAMENTO.congedo.rep, s.nome);
+  Knight.via = 'ventura';
+  Knight.signore = null;
+  Knight.servizio = null;
+}
+function confermaCongedo(c) {
+  cartaCronista.mostra({
+    titolo: 'Il congedo',
+    testo: `Chiedi licenza ${c.signore.donna ? 'alla' : 'al'} ${c.signore.titolo} ${c.signore.nome} di lasciare il servizio.`,
+    righe: ['In pace, con il permesso del signore: l\'Onore non cambia, la stima della casata cala un poco.',
+      'Torni di ventura, con i tuoi colori. Una casata lasciata in pace può riprenderti.',
+      ...(incostanza(Knight.sciolti, giornoDiGioco()) >= 1 ? ['Un altro giuramento sciolto: si comincia a dire che sei incostante.'] : [])],
+    opzioni: [
+      { testo: 'Congedarti', scegli: () => {
+        sciogli(c, false);
+        annotaCronaca(`Congedo dalla ${c.nome}: torni di ventura.`);
+        const fine = () => { aggiornaLivrea(); salvaOra(); cartaCronista.mostra({ titolo: 'Di ventura', testo: 'Riponi i colori del signore. La strada è di nuovo tua.', opzioni: [ESCI] }); };
+        if (!Knight.stemma) scegliStemma(fine); else fine();
+      } },
+      { testo: 'Restare al servizio', scegli: () => cartaCronista.chiudi() },
+    ],
+  });
+}
+/** Riga delle insegne nello Zaino del diario (dopo l'investitura): portarle o toglierle. */
+function rigaInsegne() {
+  if (!Knight.via) return [];
+  const s = signoreAttuale(), su = Knight.insegne !== false;
+  return [{ nome: su ? 'Insegne addosso' : 'Senza insegne',
+    info: su ? (s ? `i colori della ${s.nome}: chi li vede sa chi servi` : 'i tuoi colori di ventura') : 'nessuno sa chi servi; ti si può ancora riconoscere',
+    azione: su ? 'Togli' : 'Rimetti', scegli: () => { cambiaInsegne(); _rigaZaino = null; diario.apri('zaino'); } }];
+}
+/** Togliere o rimettere le insegne (dal diario): dieci minuti per cambiarsi la sopravveste. */
+function cambiaInsegne() {
+  Knight.insegne = Knight.insegne === false;
+  Calendar.avanzaMinuti(10);
+  annotaCronaca(Knight.insegne ? 'Rimetti le tue insegne.' : 'Togli le insegne: nessuno, a vederti, sa chi servi.');
+  aggiornaLivrea(); salvaOra();
+}
+// Borghi e rocche delle casate rivali del signore: una volta per ingresso (si riazzera uscendo).
+const _ingressiNemici = new Set();
+function controllaBorghiNemici() {
+  if (!casate || !knight || !inStoria() || cronista || scenaAttuale?.tipo !== 'mondo') { return; }
+  const s = signoreAttuale();
+  const x = knight.stato.x, z = knight.stato.z;
+  for (const r of rocche) {
+    if (!r.dentro || !r.luogo) continue;
+    const k = `${r.tipo}:${r.luogo.id}`;
+    if (!r.dentro(x, z)) { _ingressiNemici.delete(k); continue; }
+    if (_ingressiNemici.has(k) || !s) continue;
+    _ingressiNemici.add(k);
+    const c = casate.perLuogo(r.luogo.id);
+    if (!c || r.luogo.tipo !== 'rocca') continue;
+    const ri = rischioTerra(casate, c, s.id, Knight.insegne !== false, Knight.repDi(c.id));
+    if (!ri.nemica) continue;
+    if (ri.porteChiuse) { respingi(r.luogo, c, 'colori'); return; }
+    if (Math.random() < ri.riconoscimento) { respingi(r.luogo, c, 'riconosciuto'); return; }
+  }
+}
+function respingi(l, c, perche) {
+  const p = partenzaDelSito(l);
+  const lx = l.x + p.x - scenaAttuale.cx, lz = l.z + p.z - scenaAttuale.cz;
+  posizionaCavaliere(lx - scostamento.x, lz - scostamento.z, p.direzione);
+  if (perche === 'riconosciuto') Knight.cambiaRep(c.id, -1, c.nome);
+  annotaCronaca(perche === 'colori' ? `Le guardie della ${c.nome} non lasciano entrare chi porta i colori nemici.`
+    : `Riconosciuto dalle guardie della ${c.nome}: ti cacciano dalla porta.`);
+  salvaOra();
+  cartaCronista.mostra({
+    titolo: perche === 'colori' ? 'Le porte chiuse' : 'Riconosciuto',
+    testo: perche === 'colori'
+      ? `Le guardie vedono i colori della ${signoreAttuale()?.nome ?? 'tua casata'} e incrociano le aste. «Non qui. Non con quelle insegne.» Ti accompagnano fuori dalla porta.`
+      : 'Un soldato ti guarda due volte, poi chiama gli altri. «Lo conosco: serve i nemici della casata.» Ti trascinano fuori dalla porta, e ti va bene così.',
+    nota: perche === 'colori' ? 'Senza insegne (diario, Zaino) si entra, a tuo rischio.' : null,
+    opzioni: [ESCI],
+  });
 }
 
 // ─── Livrea del cavaliere e stendardi (G3 passo 2, docs/GRAFICA_3D.md tranche B, docs/FACTIONS.md) ─────────────────

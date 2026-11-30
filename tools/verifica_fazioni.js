@@ -16,9 +16,27 @@ const SEMI = elenco ? elenco.split(',').map(Number) : [570549, ...Array.from({ l
 (async () => {
   const imp = (f) => import(path.join(RADICE, 'js/mondo', f));
   const [{ generaCarta }, { aggiungiLuoghi }, { aggiungiStrade }, { fiumiFini }, { aggiungiSiti, completaSiti }, { aggiungiNomi },
-    { generaCasate, verificaCasate, blasonaturaDi }] =
+    { generaCasate, verificaCasate, blasonaturaDi, puoGiurare, giorniDiProva, rischioTerra, stemmiDiVentura }] =
     await Promise.all(['carta.js', 'luoghi.js', 'strade.js', 'scena.js', 'siti.js', 'nomi.js', 'fazioni.js'].map(imp));
+  // Regole del giuramento e delle terre nemiche (G3 passo 3), su casi scritti a mano.
   let falliti = 0;
+  const regole = [
+    ['onorevole rifiuta Onore 0', !puoGiurare({ id: 'a', carattere: 'onorevole' }, { onore: 0 }).ok],
+    ['onorevole accetta Onore +1', puoGiurare({ id: 'a', carattere: 'onorevole' }, { onore: 1 }).ok],
+    ['crudele accetta Onore −5', puoGiurare({ id: 'a', carattere: 'crudele' }, { onore: -5 }).ok],
+    ['la tradita non perdona', !puoGiurare({ id: 'a', carattere: 'avida' }, { onore: 5, sciolti: [{ id: 'a', giorno: 0, tradimento: true }] }).ok],
+    ['congedo in pace: si torna', puoGiurare({ id: 'a', carattere: 'prudente' }, { onore: 0, rep: -1, sciolti: [{ id: 'a', giorno: 0 }], oggi: 10 }).ok],
+    ['incostante: soglia più alta', !puoGiurare({ id: 'a', carattere: 'prudente' }, { onore: 0, sciolti: [{ id: 'b', giorno: 0 }, { id: 'c', giorno: 5 }], oggi: 10 }).ok],
+    ['incostante: prova doppia', giorniDiProva([{ id: 'b', giorno: 0 }, { id: 'c', giorno: 5 }], 10) === 50],
+    ['prova normale', giorniDiProva([], 10) === 25],
+    ['terra nemica con insegne: porte chiuse', rischioTerra({ relazione: () => -1 }, { id: 'q' }, 's', true).porteChiuse],
+    ['terra nemica senza insegne: rischio minore', rischioTerra({ relazione: () => -1 }, { id: 'q' }, 's', false).moltiplicatore < 3],
+    ['di ventura nessuna terra nemica', !rischioTerra({ relazione: () => -1 }, { id: 'q' }, null, true).nemica],
+    ['terre di nessuno', !rischioTerra({ relazione: () => -1 }, null, 's', true).nemica],
+    ['tre stemmi di ventura diversi', new Set(stemmiDiVentura('x').map((b) => b.figura)).size === 3],
+  ];
+  for (const [nome, ok] of regole) if (!ok) { console.log('   ✗ regola: ' + nome); falliti++; }
+  console.log(`regole del giuramento: ${regole.length - regole.filter(([, ok]) => !ok).length}/${regole.length}`);
   const somma = { casate: [], unioni: [], alleanze: [], indipendenti: [], libere: [], ms: [] };
   for (const seme of SEMI) {
     const carta = completaSiti(aggiungiStrade(aggiungiSiti(aggiungiLuoghi(fiumiFini(generaCarta(seme))))));

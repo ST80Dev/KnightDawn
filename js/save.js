@@ -97,6 +97,9 @@ const Save = {
       via: Knight.via,
       signore: Knight.signore,
       stemma: Knight.stemma,
+      insegne: Knight.insegne,
+      servizio: Knight.servizio,
+      sciolti: Knight.sciolti.map(x => ({ ...x })),
       apprendista: Knight.apprendista,
       compagni: Knight.compagni.map(c => ({ ...c })),
     };
@@ -135,6 +138,9 @@ const Save = {
     Knight.via           = k.via === 'giurata' || k.via === 'ventura' ? k.via : null;
     Knight.signore       = k.signore ?? null;
     Knight.stemma        = k.stemma && typeof k.stemma === 'object' && k.stemma.figura ? { ...k.stemma } : null;
+    Knight.insegne       = k.insegne !== false;
+    Knight.servizio      = k.servizio && typeof k.servizio === 'object' ? { ...k.servizio } : null;
+    Knight.sciolti       = Array.isArray(k.sciolti) ? k.sciolti.map(x => ({ ...x })) : [];
     Knight.apprendista = k.apprendista;
     Knight.compagni    = k.compagni;
 
