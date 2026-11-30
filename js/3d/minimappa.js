@@ -274,11 +274,17 @@ export function creaMinimappa(contenitore, opzioni) {
   }
 
   // ─── Dimensioni ───
+  // Allargata: non sale oltre il diario in alto a destra (coprirebbe ⤢ e ▾); spazio per bordo, margini e piede.
+  function latoGrande() {
+    const voluto = Math.min(window.innerHeight * MINIMAPPA.grande.altezza, window.innerWidth * MINIMAPPA.grande.larghezza);
+    const d = document.querySelector('.diario:not([hidden]):not(.nascosto)');
+    const sopra = d ? d.getBoundingClientRect().bottom + 8 : 8;
+    const libero = window.innerHeight - sopra - 8 - 34;
+    return Math.round(Math.max(MINIMAPPA.lato, Math.min(voluto, libero)));
+  }
   function adatta() {
     dpr = window.devicePixelRatio || 1;
-    lato = grande
-      ? Math.round(Math.min(window.innerHeight * MINIMAPPA.grande.altezza, window.innerWidth * MINIMAPPA.grande.larghezza))
-      : MINIMAPPA.lato;
+    lato = grande ? latoGrande() : MINIMAPPA.lato;
     const W = Math.round(lato * dpr);
     if (canvas.width !== W) {
       canvas.style.width = canvas.style.height = lato + 'px';
