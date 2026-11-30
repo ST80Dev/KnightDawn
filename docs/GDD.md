@@ -125,8 +125,14 @@ niente albero abilità. Dettaglio completo (apertura, azioni, mercato) in
   nella cronaca; di giorno ci si riposa un poco al riparo; piano in `docs/ESPLORAZIONE_3D.md`, «Viaggio di notte»);
 - **un pasto al giorno**: si compra in taverna e al mercato, si trova negli eventi; mangiare in taverna non
   consuma lo zaino. Se il giorno passa senza mangiare: niente recupero di Forza nel sonno e un poco di Salute
-  persa (proposta: −3), come la Resistenza persa nel librogame. Il pasto si consuma da sé al risveglio, se
+  persa, come la Resistenza persa nel librogame. Il pasto si consuma da sé al risveglio, se
   ce n'è uno nello zaino, con un messaggio: niente micro-gestione;
+- **fame** [decisa con l'utente il 30/11/2026: due giorni senza pasti si reggono, il terzo no] (`Knight.statoFame`):
+  giorni di fila senza pasto 1–2 **digiuno** (Salute −3 al giorno); 3 **affamato** (−6, Forza massima −20 %); dal 4
+  **stremato** (−15, −20, −25…; Forza massima dimezzata, niente lavori pesanti, in combattimento Slancio −1 all'inizio).
+  A **Salute 0** per fame: nella Veglia si sviene e ci si risveglia al borgo rifocillati; dopo l'investitura si muore.
+  Un pasto azzera il conteggio e il limite della Forza; la Salute persa resta. Caso peggiore: da Salute piena si cade al
+  7° giorno, da 40 al 5°. Avvisi nella striscia dei consigli e nel diario;
 - più avanti caccia e pesca come scelte (eventi), non come sistema a sé.
 
 [TBD] Equipaggiamento: pesi, durabilità (resta il principio di `docs/EARLY_GAME.md` §4: nessuna usura)

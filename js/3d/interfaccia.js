@@ -435,6 +435,7 @@ export function sfondoSvg(el, disegna) {
  */
 export function creaCartaCronista(opzioni = {}) {
   let el = null, contenuto = null, scelte = [], stacca = null, semeCornice = 0;
+  let obbligata = false;                          // carta da cui si esce solo scegliendo (giuramento): Esc ed E non chiudono
   function chiudi() {
     if (!el) return;
     stacca?.();
@@ -449,9 +450,11 @@ export function creaCartaCronista(opzioni = {}) {
    *     azione?: string, disponibile?: boolean, etichetta?: string, scegli?: () => void }[] }[],
    *   opzioni: { testo: string, etichetta?: string, disponibile?: boolean, scegli: () => void }[] }} c
    *   tabelle: elenchi con un pulsante per riga (mercato, zaino), dopo la nota e prima delle scelte.
+   *   obbligata: Esc ed E non chiudono la carta, si esce solo con una scelta.
    */
   function mostra(c) {
     const nuova = !el;
+    obbligata = !!c.obbligata;
     if (!el) {
       el = document.createElement('div');
       el.className = 'carta-cronista';
@@ -495,10 +498,10 @@ export function creaCartaCronista(opzioni = {}) {
       if (['Space', 'Enter', 'NumpadEnter', 'Escape'].includes(e.code)) { e.preventDefault?.(); avanzaRacconto(); }
       return true;
     }
-    if (e.code === 'Escape') { chiudi(); return true; }
+    if (e.code === 'Escape' && !obbligata) { chiudi(); return true; }
     const m = /^(Digit|Numpad)([1-9])$/.exec(e.code);
     if (m) { scelte[+m[2] - 1]?.scegli(); return true; }
-    return false;
+    return obbligata;
   }
 
   // ─── Racconto (richiesta dell'utente, novembre 2026): tra una scelta che fa passare ore o cambia qualcosa e il suo
