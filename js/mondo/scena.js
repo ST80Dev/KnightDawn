@@ -14,6 +14,7 @@ import { gradienteD, derivaSeme, smoothstep, ridged, completa } from './rumore.j
 import { ACQUA, profiloMassicci } from './carta.js';
 import { tracciaPercorso, lettoMonotono, PERCORSO } from './fiumi.js';
 import { spianaStrade, raffinaStrade, raffinaStradeAPezzi, stradeBlocco, attraversamentiBlocco } from './strade.js';   // import circolare: usate solo dentro le funzioni
+import { spianaVillaggi } from './villaggi.js';   // import circolare: usata solo dentro le funzioni
 
 export const SCENA = { lato: 2000, celle: 256 };   // 2×2 km, 257×257 vertici (come Tavullia)
 
@@ -1239,7 +1240,7 @@ export function grigliaMondo(carta, avanzamento = null, passo = GRIGLIA.passo) {
         // non va passato come se fosse acqua corrente, o la strada non scaverebbe il suo ripiano.
         const inLago = (B.flag[i] & LAGO) !== 0;
         esito.livello = inLago ? NaN : B.acqua[i];
-        h[i] = spianaStrade(carta, x, z, B.h[i], esito);
+        h[i] = spianaStrade(carta, x, z, spianaVillaggi(carta, x, z, B.h[i]), esito);
         acqua[i] = inLago && !(B.acqua[i] > h[i]) ? NaN : B.acqua[i];
         continue;
       }
@@ -1281,7 +1282,8 @@ export function leggiGriglia(G, x, z, out = { quota: 0, acqua: NaN }) {
 
 /**
  * Quota finale del mondo nel punto (x, z): rilievo (quotaMondo), fiumi e laghi (scavaFiumi), strade (spianaStrade,
- * solo dove il tracciato fine è già stato cercato), terrapieni dei luoghi (spianaLuoghi). Unico punto usato da blocco, orizzonte e Carta zoomata.
+ * solo dove il tracciato fine è già stato cercato), terrapieni dei luoghi (spianaLuoghi), terrazzi dei villaggi
+ * (spianaVillaggi). Unico punto usato da blocco, orizzonte e Carta zoomata.
  */
 export function quotaFinale(carta, x, z, seedDettaglio = derivaSeme(carta.seme, 101), esito = _esito, pesi = null) {
   const q = quotaSenzaApprodi(carta, x, z, seedDettaglio, esito, pesi);
@@ -1294,7 +1296,8 @@ function quotaSenzaApprodi(carta, x, z, seedDettaglio, esito, pesi) {
   // (prima la scarpata passava sopra la strada e verso la rocca restavano tratti a 30–45°, segnalato dall'utente). La
   // quota della strada tiene già conto dei terrapieni (js/mondo/strade.js, terrenoLuoghi).
   if (dentroPiano(carta, x, z)) return spianaLuoghi(carta, x, z, spianaStrade(carta, x, z, h, esito));
-  return spianaStrade(carta, x, z, spianaLuoghi(carta, x, z, h), esito);
+  // Terrazzi dei villaggi (js/mondo/villaggi.js) sotto le strade: la via principale è la strada col suo ripiano.
+  return spianaStrade(carta, x, z, spianaVillaggi(carta, x, z, spianaLuoghi(carta, x, z, h)), esito);
 }
 
 /**

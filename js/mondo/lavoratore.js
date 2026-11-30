@@ -17,6 +17,7 @@ import { aggiungiLuoghi } from './luoghi.js';
 import { aggiungiStrade, precalcolaStrade, aggiungiTraghetti } from './strade.js';
 import { grigliaMondo, fiumiFini, terrenoBase } from './scena.js';
 import { aggiungiSiti, completaSiti, verificaSiti } from './siti.js';
+import { pianteVillaggi } from './villaggi.js';
 import { caricaRegione, generaCartaReale, VERSIONE_REALE } from './reale.js';
 import { aggiungiNomi } from './nomi.js';
 
@@ -129,6 +130,8 @@ self.onmessage = async (e) => {
       // Tracciato fine di tutte le strade (passo G6), prima della griglia (che ne contiene i ripiani).
       avanzamento('Tracciato delle strade', 0.965);
       precalcolaStrade(carta);
+      avanzamento('Villaggi', 0.968);
+      pianteVillaggi(carta);           // vie, piazza e case dei villaggi, coi loro terrazzi (dopo le strade, prima della griglia)
       // Griglia del rilievo fine su tutta la mappa (piano «Mondo generato in anticipo», passo G1).
       carta.griglia = grigliaMondo(carta, (f) => avanzamento('Rilievo fine di tutta la mappa', 0.97 + 0.025 * f));
       carta.statistiche.msTerrenoBase = carta.terrenoBase.ms;   // prima di liberarlo: serve al conto delle fasi
