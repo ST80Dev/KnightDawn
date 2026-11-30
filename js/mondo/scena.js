@@ -1221,6 +1221,106 @@ export function spianaPiani(P, x, z, h) {
 }
 
 /**
+ * Laghetti della landa (richiesta dell'utente: «laghetti nelle conche»; decisione: solo nella landa, nessun ruscello):
+ * conche chiuse del terreno base dentro la landa (priority flood con uscite al bordo della zona, sull'acqua e sul
+ * mare), di LAGHETTI.area ettari e al più LAGHETTI.profondita m. Ogni laghetto ha il formato dei laghi fini della
+ * modalità reale ({ x0, z0, nx, nz, passo, livello, d }: d = celle dalla riva, 0 fuori): livello dove la conca trabocca.
+ */
+export const LAGHETTI = { zona: 0.5, minima: 0.5, area: [0.4, 25], profondita: 6 };
+function trovaLaghetti(carta, P, nx, nz, h, acqua, flag) {
+  const n = nx * nz, Z = new Uint8Array(n);
+  let celle = 0;
+  for (let r = 0; r < nz; r++) for (let c = 0; c < nx; c++) {
+    const x = c * P, z = r * P;
+    if (pesoLanda(carta, x, z) > LAGHETTI.zona) { Z[r * nx + c] = 1; celle++; }
+  }
+  if (!celle) return [];
+  // Priority flood nella zona: uscite al bordo della zona, sull'acqua (fiumi, laghi) e vicino al mare.
+  const F = new Float32Array(n).fill(Infinity), fatto = new Uint8Array(n), heap = [];
+  const spingi = (k, v) => {
+    heap.push(k, v);
+    let i = heap.length / 2 - 1;
+    while (i > 0) { const p = (i - 1) >> 1; if (heap[p * 2 + 1] <= heap[i * 2 + 1]) break;
+      [heap[p * 2], heap[i * 2]] = [heap[i * 2], heap[p * 2]]; [heap[p * 2 + 1], heap[i * 2 + 1]] = [heap[i * 2 + 1], heap[p * 2 + 1]]; i = p; }
+  };
+  const togli = () => {
+    const k = heap[0], v = heap[1], lk = heap[heap.length - 2], lv = heap[heap.length - 1];
+    heap.length -= 2;
+    if (heap.length) {
+      heap[0] = lk; heap[1] = lv;
+      let i = 0;
+      for (;;) { const a = 2 * i + 1, b = a + 1, m0 = heap.length / 2; let m = i;
+        if (a < m0 && heap[a * 2 + 1] < heap[m * 2 + 1]) m = a;
+        if (b < m0 && heap[b * 2 + 1] < heap[m * 2 + 1]) m = b;
+        if (m === i) break;
+        [heap[m * 2], heap[i * 2]] = [heap[i * 2], heap[m * 2]]; [heap[m * 2 + 1], heap[i * 2 + 1]] = [heap[i * 2 + 1], heap[m * 2 + 1]]; i = m; }
+    }
+    return [k, v];
+  };
+  const V4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  for (let r = 0; r < nz; r++) for (let c = 0; c < nx; c++) {
+    const k = r * nx + c;
+    if (!Z[k]) continue;
+    let bordo = c === 0 || r === 0 || c === nx - 1 || r === nz - 1;
+    for (const [dc, dr] of V4) { const cc = c + dc, rr = r + dr; if (cc >= 0 && rr >= 0 && cc < nx && rr < nz && !Z[rr * nx + cc]) bordo = true; }
+    if (bordo || h[k] < 0.3 || (flag[k] & LAGO) || !Number.isNaN(acqua[k])) { F[k] = h[k]; fatto[k] = 1; spingi(k, h[k]); }
+  }
+  while (heap.length) {
+    const [k, v] = togli(), c = k % nx, r = (k - c) / nx;
+    for (const [dc, dr] of V4) {
+      const cc = c + dc, rr = r + dr;
+      if (cc < 0 || rr < 0 || cc >= nx || rr >= nz) continue;
+      const j = rr * nx + cc;
+      if (!Z[j] || fatto[j]) continue;
+      fatto[j] = 1; F[j] = h[j] > v ? h[j] : v; spingi(j, F[j]);
+    }
+  }
+  // Conche: celle sotto il pelo dello stesso livello, unite; si tengono quelle della misura giusta.
+  const comp = new Int32Array(n).fill(-1), out = [], ha = P * P / 1e4;
+  for (let k = 0; k < n; k++) {
+    if (!Z[k] || comp[k] >= 0 || !(F[k] - h[k] >= LAGHETTI.minima)) continue;
+    const lv = F[k], id = out.length + 1e6, pila = [k], celleL = [];
+    comp[k] = id;
+    let prof = 0;
+    while (pila.length) {
+      const u = pila.pop(), c = u % nx, r = (u - c) / nx;
+      celleL.push(u); prof = Math.max(prof, F[u] - h[u]);
+      for (const [dc, dr] of V4) {
+        const cc = c + dc, rr = r + dr;
+        if (cc < 0 || rr < 0 || cc >= nx || rr >= nz) continue;
+        const j = rr * nx + cc;
+        if (!Z[j] || comp[j] >= 0 || F[j] - h[j] < 0.05 || Math.abs(F[j] - lv) > 0.01) continue;
+        comp[j] = id; pila.push(j);
+      }
+    }
+    const area = celleL.length * ha;
+    if (area < LAGHETTI.area[0] || area > LAGHETTI.area[1] || prof > LAGHETTI.profondita) continue;
+    // Riquadro con un punto di margine; d = passi dalla riva (1 sul bordo del laghetto, 0 fuori).
+    let c0 = Infinity, c1 = -Infinity, r0 = Infinity, r1 = -Infinity;
+    for (const u of celleL) { const c = u % nx, r = (u - c) / nx; if (c < c0) c0 = c; if (c > c1) c1 = c; if (r < r0) r0 = r; if (r > r1) r1 = r; }
+    c0--; r0--; c1++; r1++;
+    const lx = c1 - c0 + 1, lz = r1 - r0 + 1, d = new Uint8Array(lx * lz), dentro = new Uint8Array(lx * lz);
+    for (const u of celleL) { const c = u % nx, r = (u - c) / nx; dentro[(r - r0) * lx + (c - c0)] = 1; }
+    let fronte = [];
+    for (let q = 0; q < lx * lz; q++) {
+      if (!dentro[q]) continue;
+      const c = q % lx, r = (q - c) / lx;
+      if (V4.some(([dc, dr]) => !dentro[(r + dr) * lx + (c + dc)])) { d[q] = 1; fronte.push(q); }
+    }
+    for (let passo = 2; fronte.length && passo < 255; passo++) {
+      const nuovo = [];
+      for (const q of fronte) {
+        const c = q % lx, r = (q - c) / lx;
+        for (const [dc, dr] of V4) { const j = (r + dr) * lx + (c + dc); if (dentro[j] && !d[j]) { d[j] = passo; nuovo.push(j); } }
+      }
+      fronte = nuovo;
+    }
+    out.push({ x0: c0 * P, z0: r0 * P, nx: lx, nz: lz, passo: P, livello: lv, area: Math.round(area * 100) / 100, d });
+  }
+  return out;
+}
+
+/**
  * Terreno «senza strade» su tutta la Carta, a `passo` m: rilievo, fiumi e terrapieni dei luoghi, cioè `quotaFinale`
  * meno lo spianamento delle strade. Si calcola dopo i luoghi, riusando la griglia di `quotaMondo` che `fiumiFini` ha
  * già fatto. Serve a due cose: la ricerca dei tracciati delle strade lo legge invece di ricalcolare il terreno cella per
@@ -1255,6 +1355,20 @@ export function terrenoBase(carta, avanzamento = null) {
       const q = spianaLuoghi(carta, x, z, scavaFiumi(carta, x, z, g[i], esito));
       let w = esito.livello;
       if (Number.isNaN(w)) { const l = livelloLago(carta, x, z); if (l > q) { w = l; flag[i] = LAGO; } }
+      h[i] = q; acqua[i] = w;
+    }
+  }
+  // Laghetti nelle conche della landa (passo 2): dal terreno base appena fatto; poi le celle attorno si rifanno con
+  // l'acqua e la riva dei laghetti (scavaFiumi → conRiva, livelloLago).
+  carta.laghetti = trovaLaghetti(carta, P, nx, nz, h, acqua, flag);
+  for (const l of carta.laghetti) {
+    const c0 = Math.max(0, Math.round(l.x0 / P) - 1), r0 = Math.max(0, Math.round(l.z0 / P) - 1);
+    for (let r = r0; r <= Math.min(nz - 1, r0 + l.nz + 1); r++) for (let c = c0; c <= Math.min(nx - 1, c0 + l.nx + 1); c++) {
+      const i = r * nx + c, x = c * P, z = r * P;
+      esito.livello = NaN;
+      const q = spianaLuoghi(carta, x, z, scavaFiumi(carta, x, z, g[i], esito));
+      let w = esito.livello;
+      if (Number.isNaN(w)) { const lv = livelloLago(carta, x, z); if (lv > q) { w = lv; flag[i] |= LAGO; } }
       h[i] = q; acqua[i] = w;
     }
   }
@@ -1674,7 +1788,35 @@ function pesoLago(carta, x, z, out) {
     }
   }
   out.peso = somma; out.livello = livello;
+  // Laghetti delle conche della landa (carta.laghetti, stesso formato dei laghi fini della modalità reale).
+  if (somma < 1 && carta.laghetti?.length) {
+    const ci = Math.floor(x / cella), cj = Math.floor(z / cella);
+    const lista = ci >= 0 && cj >= 0 && ci < cols && cj < rows ? indiceLaghetti(carta)[cj * cols + ci] : null;
+    if (lista && distanzaLago(lista, x, z).lago) {
+      const p = Math.min(1, Math.max(0, 0.5 + _dl.d / _dl.lago.passo));
+      if (p > somma) { out.peso = p; out.livello = _dl.lago.livello; }
+    }
+  }
   return out;
+}
+
+const _indiceLaghetti = new WeakMap();
+/** Indice dei laghetti per cella della Carta (pesoLago si chiama a ogni quota: niente giro su tutti). */
+function indiceLaghetti(carta) {
+  const L = carta.laghetti;
+  let I = _indiceLaghetti.get(L);
+  if (I) return I;
+  const { cols, rows, cella } = carta;
+  I = new Array(cols * rows).fill(null);
+  for (const l of L) {
+    for (let i = Math.max(0, Math.floor(l.x0 / cella)); i <= Math.min(cols - 1, Math.floor((l.x0 + (l.nx - 1) * l.passo) / cella)); i++) {
+      for (let j = Math.max(0, Math.floor(l.z0 / cella)); j <= Math.min(rows - 1, Math.floor((l.z0 + (l.nz - 1) * l.passo) / cella)); j++) {
+        (I[j * cols + i] ??= []).push(l);
+      }
+    }
+  }
+  _indiceLaghetti.set(L, I);
+  return I;
 }
 
 /**

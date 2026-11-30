@@ -4490,6 +4490,20 @@ Node con l'utente (prova B), poi qui.
   ricerche fallite 1 → 0, 7 → 10 (tratti nuovi lontani dalla landa: la rete cambia di poco), 2 → 2; generazione +4–6 %.
   `VERSIONE_GENERATORE` `+landa-1`. Prossimo passo: laghetti nelle conche della landa.
 
+## Landa, passo 2: laghetti nelle conche (30/11/2026) — fatto, misurato, da provare
+
+Decisione dell'utente: laghetti solo nella landa, nessun ruscello (acqua ferma nelle conche chiuse).
+- `trovaLaghetti` (scena.js, in `terrenoBase`): priority flood sulla griglia del terreno base (62,5 m) dentro la landa,
+  con uscite al bordo della zona, sull'acqua e vicino al mare; conche di 0,4–25 ha e al più 6 m. Ogni laghetto ha il
+  formato dei laghi fini della modalità reale (`carta.laghetti`: riquadro, livello dove la conca trabocca, d = celle dalla
+  riva). `pesoLago` li guarda oltre alle celle di lago della Carta (indice per cella): acqua nel blocco e nell'orizzonte,
+  riva e spiaggia (`conRiva`), strade e villaggi che li evitano, la Carta, tutto da ciò che c'era. Le celle attorno del
+  terreno base si rifanno con l'acqua.
+- Misura (570549, 825177): laghetti 268 e 26, da 0,8 a 3,5 ha (mediana 0,8), 306 e 26 ha in tutto; villaggi, lotti delle
+  case, rocche e punti delle strade in acqua: 0. `livelloLago` (che passa da `pesoLago`) fuori dalla landa 80 → 86 ns
+  per chiamata, nella landa ~130 ns; generazione: `terrenoBase` 1,4 → 2,0 s, le altre fasi invariate (entro il rumore).
+  `VERSIONE_GENERATORE` `+laghetti-1`.
+
 ## Fuori dal prototipo (non farlo ora)
 
 Multiplayer, server/VPS, NPC con IA, mobile/touch, modelli esterni, combattimento in 3D, ombre di
