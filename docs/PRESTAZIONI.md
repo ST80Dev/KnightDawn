@@ -338,6 +338,20 @@ Lettura: la GPU è il collo di bottiglia (24,7 ms su 26,3 ms di fotogramma); il 
 personaggi costano ~0,1 ms: unire le geometrie (passo 5) non è urgente. Ordine dei passi rivisto: prima terreno
 (passo 3) e profondità (passo 2), poi vegetazione.
 
+### Ordine di disegno del suolo (30/11/2026)
+
+Misura dell'utente (borgo con il mare, `centro=97114,80674`): terreno 6,2 ms (blocco 4,3, orizzonte 1,9) su 4,5.
+three.js ordina gli opachi per id del materiale: il blocco del suolo, creato per primo, si disegnava **prima di
+tutto**, quindi ogni pixel del suolo eseguiva lo shader intero anche dove poi lo coprivano case, alberi, erba e sagome.
+Ora il blocco ha `renderOrder` 0,5 (`suoloDopoGliOpachi` in `main.js`): dopo gli altri opachi, prima degli anelli
+dell'orizzonte (1) e del cielo (1000). I pixel già coperti li scarta il test di profondità. Strade, piedi delle case e
+suoli dei villaggi stanno sopra con `polygonOffset`, quindi l'ordine non li cambia. Le fiamme additive sono tutte
+`transparent`, quindi vengono comunque dopo. Confronto headless di un fotogramma prima e dopo nello stesso punto:
+nessuna differenza nel suolo, cambiano solo le cose che si animano. **F4 (misura per gruppi)**: i gruppi si disegnano
+nell'ordine del fotogramma vero (`ORDINE_GRUPPI` in `prestazioni.js`), con il blocco dopo vegetazione, edifici e
+personaggi. Prima lo si misurava per primo, senza niente davanti: il suo costo era gonfiato rispetto al gioco. Per
+confrontare le misure vale il **GPU totale** del giro normale.
+
 ### Minimappa (28/11/2026)
 
 Misura dell'utente (seme 825636, Libera, allargata, zoom tutto indietro, mondo svelato): 20 FPS girando lo sguardo, con

@@ -2292,6 +2292,7 @@ function applicaMondo(p, scambio = false) {
   scene.add(vegetazione.oggetto);
   ostacoli.push(vegetazione);              // tronchi, massi, affioramenti e sassi grandi
   scene.add(terrain.mesh);
+  suoloDopoGliOpachi(terrain.mesh);
   orizzonte = p.oriz;
   scene.add(orizzonte.oggetto);
   const pareti = terrain.mesh.getObjectByName('terreno-bordo');
@@ -2346,6 +2347,17 @@ function applicaMondo(p, scambio = false) {
 }
 
 /**
+ * Prestazioni (docs/PRESTAZIONI.md, «Ordine di disegno del suolo»): three.js ordina gli opachi per id del materiale e il
+ * suolo, creato per primo, si disegnava prima di tutto: ogni suo pixel eseguiva lo shader intero anche dove poi lo
+ * coprivano case, alberi, erba e sagome. Disegnato dopo gli altri opachi (e prima degli anelli dell'orizzonte, 1), i
+ * pixel già coperti li scarta il test di profondità. Strade, piedi delle case e suoli dei villaggi stanno sopra con
+ * polygonOffset: l'ordine non li cambia.
+ */
+function suoloDopoGliOpachi(radice) {
+  radice.traverse((o) => { if (o.isMesh) o.renderOrder = 0.5; });
+}
+
+/**
  * Carica una Scena al posto di quella attuale.
  * @param {{tipo:'tavullia'} | {tipo:'mondo', cx:number, cz:number}} desc
  */
@@ -2385,6 +2397,7 @@ async function caricaScena(desc) {
   scene.add(vegetazione.oggetto);
   ostacoli.push(vegetazione);              // tronchi, massi, affioramenti e sassi grandi
   scene.add(terrain.mesh);
+  suoloDopoGliOpachi(terrain.mesh);
 
   if (terrain.minElev < 0) {
     acqua = new THREE.Mesh(
