@@ -803,6 +803,7 @@ function dormiNelBorgo({ dove, forza = 0, salute = 0 }) {
   if (p.digiuno) Knight.forza.cur = prima;                 // a stomaco vuoto il sonno non ristora
   const finita = Knight.controllaTorcia(adessoPassi());
   if (finita) p.testi.push(finita);
+  tiraSonnoCasuale(dove);
   return `Dormi ${dove} fino a Prima (${_ore(passi)})${_guadagno(prima)}${p.testi.length ? ' ' + p.testi.join(' ') : ''}`;
 }
 
@@ -1342,17 +1343,73 @@ async function scegliOpzione(ev, o, luogo) {
   const { righe, combattuto, finita } = await applicaConCombattimenti(o.effects);
   Events.markSeen(ev);
   salvaOra();
-  if (finita) return;                      // svenimento o morte hanno preso la scena
+  if (finita) { _sonnoCasuale = null; return; }   // svenimento o morte hanno preso la scena
   // Racconto tra la scelta e l'esito: le frasi dell'opzione (o il suo esito spezzato in frasi), le ore, il registro.
   // Dopo uno scontro no: il riquadro ha già raccontato i Round.
   const ctx = Events._ctx(contestoEventi()), titolo = testoDi(ev.title, ctx);
   const frasi = o.racconto ?? (o.reply ? o.reply.split(/(?<=[.!?…»])\s+/) : [testoDi(o.text, ctx)]);
   if (!combattuto) {
     await raccontaAzione({ titolo, frasi, prima, dopo: istantanea() });
-    if (!cartaCronista.aperta) return;
+    if (!cartaCronista.aperta) { _sonnoCasuale = null; return; }
   }
   // «Indietro» torna alla carta della porta (lavori e servizi restano anche dopo l'investitura).
-  cartaCronista.mostra({ titolo, testo: o.reply ?? '', righe, opzioni: [{ testo: 'Indietro', scegli: () => mostraEvento(ev, luogo) }, ESCI] });
+  // Dopo una notte nel borgo può esserci un evento del risveglio (sonnoCasuale).
+  const sonno = _sonnoCasuale; _sonnoCasuale = null;
+  cartaCronista.mostra({ titolo, testo: o.reply ?? '', righe, opzioni: sonno
+    ? [{ testo: 'Continua', scegli: () => mostraEventoCasuale(sonno, () => mostraEvento(ev, luogo)) }]
+    : [{ testo: 'Indietro', scegli: () => mostraEvento(ev, luogo) }, ESCI] });
+}
+
+// ─── Eventi casuali alle porte e al risveglio (dopo l'investitura, solo Storia) ──────────────────────────────────────
+// Catalogo in js/data/events_loc.js (kind 'porta' e 'sonno'). Alla porta: un tiro per luogo, porta e giorno (riaprendo
+// la stessa porta lo stesso giorno non si ritira); l'evento viene prima della carta della porta. Nel sonno: un tiro per
+// notte in taverna o nel fienile, l'evento al risveglio.
+const EVENTI_CASUALI = { porta: 0.2, sonno: 0.15 };
+const _porteTirate = new Set();
+const casualiAttivi = () => inStoria() && !Calendar.inVeglia && typeof Events !== 'undefined';
+function eventoCasualeAllaPorta(ruolo, luogo) {
+  if (!casualiAttivi() || !ruolo || !luogo) return null;
+  const k = `${luogo.id}|${ruolo}|${giornoDiGioco()}`;
+  if (_porteTirate.has(k)) return null;
+  _porteTirate.add(k);
+  if (Math.random() >= EVENTI_CASUALI.porta) return null;
+  return Events._pick((x) => x.kind === 'porta' && x.where.porte.includes(ruolo)
+    && (!x.where.luoghi || x.where.luoghi.includes(luogo.tipo)), contestoEventi());
+}
+let _sonnoCasuale = null;
+function tiraSonnoCasuale(dove) {
+  _sonnoCasuale = null;
+  if (!casualiAttivi() || Math.random() >= EVENTI_CASUALI.sonno) return;
+  const d = /taverna/.test(dove) ? 'taverna' : /fienile|stalla/.test(dove) ? 'fienile' : null;
+  if (d) _sonnoCasuale = Events._pick((x) => x.kind === 'sonno' && x.where.dove.includes(d), contestoEventi());
+}
+/** Un evento casuale nella Carta del cronista; `dopo` alla fine (la carta della porta, di solito). */
+function mostraEventoCasuale(ev, dopo) {
+  const ctx = Events._ctx(contestoEventi());
+  const titolo = testoDi(ev.title, ctx);
+  Events.markSeen(ev);
+  cartaCronista.mostra({
+    titolo, testo: testoDi(ev.text, ctx),
+    nota: `${Calendar.oraCanonica()} · ${Knight.oro} oro · Forza ${Math.ceil(Knight.forza.cur)}`,
+    opzioni: ev.options.filter((o) => !o.mostra || o.mostra(ctx)).map((o) => ({
+      testo: testoDi(o.text, ctx), etichetta: typeof o.prereqLabel === 'function' ? o.prereqLabel(ctx) : o.prereqLabel,
+      disponibile: !o.prereq || !!o.prereq(ctx),
+      scegli: () => scegliEventoCasuale(ev, o, titolo, dopo),
+    })),
+  });
+}
+async function scegliEventoCasuale(ev, o, titolo, dopo) {
+  const prima = istantanea();
+  const { righe, combattuto, finita } = await applicaConCombattimenti(o.effects ?? []);
+  salvaOra();
+  if (finita) return;
+  const ctx = Events._ctx(contestoEventi());
+  const frasi = o.racconto ?? (o.reply ? o.reply.split(/(?<=[.!?…»])\s+/) : [testoDi(o.text, ctx)]);
+  if (!combattuto) {
+    await raccontaAzione({ titolo, frasi, prima, dopo: istantanea() });
+    if (!cartaCronista.aperta) return;
+  }
+  cartaCronista.mostra({ titolo, testo: o.reply ?? '', righe, opzioni: [{ testo: 'Continua', scegli: dopo }] });
 }
 
 // ─── Investitura (G1 passo 6, docs/EARLY_GAME.md §7): tre riquadri nella Carta del cronista ─────────────────────────
@@ -1464,6 +1521,8 @@ function apriCronista(e, luogo = null) {
   if (e.tipo === 'capanna' && typeof Capanna !== 'undefined') { apriCapanna(e); return; }
   ruoloAperto = e.porta ? idDellaPorta(e, luogo)?.slice('veglia.'.length) ?? null : null;
   luogoAperto = luogoInfo(luogo);
+  const caso = eventoCasualeAllaPorta(ruoloAperto, luogoAperto);
+  if (caso) { mostraEventoCasuale(caso, () => apriCronista(e, luogo)); return; }
   const ev = eventoDellaPorta(e, luogo);
   if (ev) { mostraEvento(ev, luogo); return; }
   const inc = opzioniIncarichi(ruoloAperto);

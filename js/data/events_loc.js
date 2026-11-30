@@ -141,3 +141,214 @@ Events.register({
     },
   ],
 });
+
+// ═══ Eventi casuali alle porte e nel sonno (dopo l'investitura) ══════════════════════════════════════════════════════
+// Contenuti in docs/MISSIONI.md (anticipazioni: l'utente non li legge). Aggancio in js/3d/main.js
+// (eventoCasualeAllaPorta, sonnoCasuale), verifica in tools/verifica_incarichi.js.
+//   kind 'porta': where { porte: [ruolo della porta], luoghi?: ['borgo'|'villaggio'|'monastero'] }
+//   kind 'sonno': where { dove: ['taverna'|'fienile'] }
+// cooldown in Passi (8 al giorno). Un esito a caso: _ecCaso(p, si, no) con { effects, testo }.
+const _ecHa = (nome) => (ctx) => ctx.knight.zaino.includes(nome);
+const _ecTogli = (nome) => () => { const i = Knight.zaino.indexOf(nome); if (i >= 0) Knight.zaino.splice(i, 1); };
+function _ecCaso(p, si, no) {
+  return (ctx) => {
+    const r = Math.random() < p ? si : no;
+    if (r.testo) ctx.log(typeof r.testo === 'function' ? r.testo(ctx) : r.testo);
+    Events.applyEffects(r.effects || []).forEach((m) => ctx.log(m));
+  };
+}
+const _ecSera = () => typeof Calendar !== 'undefined' && Calendar.indiceNelGiorno() >= 4;
+const _ecGiorno = () => typeof Calendar !== 'undefined' && Calendar.indiceNelGiorno() < 4;
+// Quanto prende un ladro: un terzo della borsa, almeno 2 e al più 8 (calcolato quando succede).
+const _ecPreda = () => Math.min(8, Math.max(2, Math.floor(Knight.oro / 3)));
+const _ecPerdi = (testo) => (ctx) => { const n = Math.min(Knight.oro, _ecPreda()); Knight.oro -= n; ctx.log(`${testo} (−${n} oro)`); };
+
+Events.register({
+  id: 'porta.borsaiolo', kind: 'porta', where: { porte: ['taverna', 'mercato'] }, cooldown: 24,
+  condition: (ctx) => ctx.knight.oro >= 4,
+  title: 'Una mano leggera',
+  text: 'Nella calca senti qualcosa sfiorarti la cintura. Ti volti: un ragazzo magro si allontana in fretta, senza correre.',
+  options: [
+    { text: 'Afferrarlo per il polso',
+      effects: [_ecCaso(0.6, { testo: 'Lo prendi. Ti restituisce la borsa con gli occhi bassi.' },
+        { effects: [_ecPerdi('Ti scivola via come un\'anguilla, e con lui parte della borsa.')] })],
+      reply: 'Allunghi la mano di scatto.' },
+    { text: 'Gridare al ladro',
+      effects: [{ type: 'tempo', minuti: 15 }, _ecCaso(0.45, { testo: 'Un fabbro gli fa lo sgambetto: la borsa torna a te.' },
+        { effects: [_ecPerdi('La folla si apre, ma nessuno lo ferma.')] })],
+      reply: 'Il tuo grido rimbalza fra le case.' },
+    { text: 'Lasciarlo andare', effects: [_ecPerdi('La borsa è più leggera.')], reply: 'Non vale la pena di inseguire un ragazzo.' },
+  ],
+});
+
+Events.register({
+  id: 'porta.dadi', kind: 'porta', where: { porte: ['taverna'] }, cooldown: 16,
+  condition: (ctx) => _ecSera() && ctx.knight.oro >= 3,
+  title: 'Il tavolo dei dadi',
+  text: 'In fondo alla sala tre uomini giocano a dadi su una botte. «Cavaliere! Un tiro, per la fortuna del viaggio?»',
+  options: [
+    { text: 'Un tiro piccolo (3 oro)', prereq: (ctx) => ctx.knight.oro >= 3, prereqLabel: '(servono 3 oro)',
+      effects: [{ type: 'tempo', minuti: 30 }, _ecCaso(0.45, { testo: 'Sette! I tre bestemmiano e pagano.', effects: [{ type: 'oro', delta: 3 }] },
+        { testo: 'I dadi rotolano storti.', effects: [{ type: 'oro', delta: -3 }] })],
+      reply: 'Scuoti i dadi nel pugno.' },
+    { text: 'Una posta alta (10 oro)', prereq: (ctx) => ctx.knight.oro >= 10, prereqLabel: '(servono 10 oro)',
+      effects: [{ type: 'tempo', minuti: 45 }, _ecCaso(0.38, { testo: 'Vinci, e la sala intera ti guarda.', effects: [{ type: 'oro', delta: 10 }] },
+        { testo: 'Perdi. Uno dei tre raccoglie le monete senza alzare gli occhi.', effects: [{ type: 'oro', delta: -10 }] })],
+      reply: 'Metti le monete sulla botte.' },
+    { text: 'Guardare a lungo le mani di chi tira', prereq: (ctx) => ctx.knight.volonta.cur >= 30, prereqLabel: '(serve Volontà 30)',
+      effects: [{ type: 'tempo', minuti: 30 }, { type: 'volonta', delta: -5 }, _ecCaso(0.5,
+        { testo: 'Un dado è truccato. Lo dici forte: i tre se ne vanno, e l\'oste ti offre da bere.', effects: [{ type: 'onore', delta: 1 }] },
+        { testo: 'Non vedi niente di strano. Forse non c\'era niente da vedere.' })],
+      reply: 'Ti siedi in disparte e guardi.' },
+    { text: 'Non giocare', effects: [], reply: 'Scuoti la testa e ti siedi altrove.' },
+  ],
+});
+
+Events.register({
+  id: 'porta.attaccabrighe', kind: 'porta', where: { porte: ['taverna'] }, cooldown: 24,
+  condition: () => _ecSera(),
+  title: 'L\'attaccabrighe',
+  text: 'Un uomo grosso, rosso di vino, ti sbarra il passo. «Guarda il cavaliere. Scommetto che quella spada non l\'hai mai tirata fuori.» I suoi compari ridono.',
+  options: [
+    { text: 'Rispondere con i pugni',
+      effects: [{ type: 'combat', enemy: 'popolo.avventori', onWin: [{ type: 'onore', delta: 1 }], onFlee: [{ type: 'volonta', delta: -5 }] }],
+      reply: 'Ti togli i guanti.' },
+    { text: 'Offrirgli da bere (2 oro)', prereq: (ctx) => ctx.knight.oro >= 2, prereqLabel: '(servono 2 oro)',
+      effects: [{ type: 'oro', delta: -2 }, { type: 'tempo', minuti: 30 }],
+      reply: 'Il vino lo addolcisce. Alla terza coppa ti chiama fratello.' },
+    { text: 'Uscire senza rispondere', effects: [{ type: 'volonta', delta: -5 }], reply: 'Le risate ti seguono fino alla porta.' },
+  ],
+});
+
+Events.register({
+  id: 'porta.carro', kind: 'porta', where: { porte: ['mercato'] }, cooldown: 24,
+  condition: () => _ecGiorno(),
+  title: 'Il carro rovesciato',
+  text: 'Davanti ai banchi un carro di cavoli si è piegato su una ruota rotta. Il carrettiere, da solo, prova a sollevarlo e impreca.',
+  options: [
+    { text: 'Mettere la spalla sotto il carro',
+      effects: [{ type: 'forza', delta: -8 }, { type: 'tempo', minuti: 40 }, _ecCaso(0.5,
+        { testo: 'Il carrettiere ti mette in mano due monete e una mela.', effects: [{ type: 'oro', delta: 2 }] },
+        { testo: 'Il carrettiere ti ringrazia con un inchino. Non ha altro.', effects: [{ type: 'onore', delta: 1 }] })],
+      reply: 'Al tre il carro si raddrizza, cigolando.' },
+    { text: 'Tirare dritto', effects: [], reply: 'Altri lo aiuteranno.' },
+  ],
+});
+
+Events.register({
+  id: 'porta.affare', kind: 'porta', where: { porte: ['mercato'] }, cooldown: 32,
+  condition: (ctx) => ctx.knight.oro >= 1 && !ctx.knight.zainoPieno(),
+  title: 'A metà prezzo',
+  text: 'Un ambulante ti tira per la manica. «Carne secca e mele, signore, a metà prezzo. Devo vuotare la cesta prima di sera.»',
+  options: [
+    { text: 'Comprare (1 oro)', prereq: (ctx) => ctx.knight.oro >= 1 && !ctx.knight.zainoPieno(), prereqLabel: '(serve 1 oro e posto nello zaino)',
+      effects: [{ type: 'oro', delta: -1 }, _ecCaso(0.7, { testo: 'La merce è buona.', effects: [() => Knight.zaino.push('Carne secca e mele')] },
+        { testo: 'Sotto le mele buone, quelle marce. Butti tutto.' })],
+      reply: 'Paghi e prendi il fagotto.' },
+    { text: 'Guardare bene la cesta prima', effects: [{ type: 'tempo', minuti: 10 }, _ecCaso(0.7,
+        { testo: 'È tutto buono: compri.', effects: [(ctx) => { if (Knight.oro >= 1 && !Knight.zainoPieno()) { Knight.oro -= 1; Knight.zaino.push('Carne secca e mele'); } }] },
+        { testo: 'Sotto le mele buone, quelle marce. Lasci perdere.' })],
+      reply: 'Rovesci la cesta sul banco.' },
+    { text: 'Non serve', effects: [], reply: 'L\'ambulante cerca un altro cliente.' },
+  ],
+});
+
+Events.register({
+  id: 'porta.mendicante', kind: 'porta', where: { porte: ['cappella'] }, cooldown: 24,
+  title: 'Il mendicante',
+  text: 'Sui gradini un vecchio senza una gamba tende la ciotola. Non chiede niente: guarda.',
+  options: [
+    { text: 'Dargli una moneta', prereq: (ctx) => ctx.knight.oro >= 1, prereqLabel: '(serve 1 oro)',
+      effects: [{ type: 'oro', delta: -1 }, { type: 'volonta', delta: 5 }, _ecCaso(0.3, { testo: '«Dio ti renda il doppio, cavaliere.» Qualcuno sulla porta ha visto.', effects: [{ type: 'onore', delta: 1 }] }, {})],
+      reply: 'La moneta tintinna nella ciotola.' },
+    { text: 'Dargli il tuo pane', prereq: _ecHa('Pane e formaggio'), prereqLabel: '(serve pane nello zaino)',
+      effects: [_ecTogli('Pane e formaggio'), { type: 'volonta', delta: 8 }, { type: 'onore', delta: 1 }],
+      reply: 'Lo mangia subito, a piccoli morsi, senza parlare.' },
+    { text: 'Passare oltre', effects: [], reply: 'Entri senza guardarlo.' },
+  ],
+});
+
+Events.register({
+  id: 'porta.febbre', kind: 'porta', where: { porte: ['cappella', 'guaritore'] }, cooldown: 40,
+  title: 'Il pellegrino con la febbre',
+  text: 'Accanto alla porta un pellegrino trema sotto il mantello. Ha le labbra secche e gli occhi lucidi. «Un sorso d\'acqua…»',
+  options: [
+    { text: 'Assisterlo fino a sera', effects: [{ type: 'tempo', minuti: 120 }, { type: 'volonta', delta: 10 }, { type: 'onore', delta: 1 },
+      _ecCaso(0.25, { testo: 'La notte dopo tocca a te tremare: la febbre ti ha preso.', effects: [{ type: 'salute', delta: -10 }] }, { testo: 'Verso sera la febbre cala.' })],
+      reply: 'Gli bagni la fronte e gli dai da bere, un sorso alla volta.' },
+    { text: 'Lasciargli le bende', prereq: _ecHa('Bende di lino'), prereqLabel: '(servono bende nello zaino)',
+      effects: [_ecTogli('Bende di lino'), { type: 'onore', delta: 1 }], reply: 'Le stringe come una reliquia.' },
+    { text: 'Chiamare qualcuno e andare', effects: [{ type: 'tempo', minuti: 10 }], reply: 'Una suora esce e se ne occupa.' },
+  ],
+});
+
+Events.register({
+  id: 'porta.ferro', kind: 'porta', where: { porte: ['stalla'] }, cooldown: 40,
+  condition: (ctx) => !!ctx.knight.cavallo,
+  title: 'Lo zoccolo',
+  text: 'Lo stalliere solleva una zampa del tuo cavallo e fa una smorfia. «Il ferro balla. Ancora qualche lega e lo perde.»',
+  options: [
+    { text: 'Farlo ferrare (3 oro)', prereq: (ctx) => ctx.knight.oro >= 3, prereqLabel: '(servono 3 oro)',
+      effects: [{ type: 'oro', delta: -3 }, { type: 'tempo', minuti: 40 }, () => { if (Knight.cavallo) Knight.cavallo.vigore = Knight.cavallo.vigoreMax; }],
+      reply: 'Il martello batte, il ferro sfrigola. Il cavallo scalpita, riposato.' },
+    { text: 'Lasciar stare', effects: [_ecCaso(0.4,
+        { testo: 'Poco dopo il cavallo comincia a zoppicare.', effects: [() => { if (Knight.cavallo) Knight.cavallo.vigore = Math.floor(Knight.cavallo.vigore / 2); }] },
+        { testo: 'Per ora il ferro tiene.' })],
+      reply: '«Tiene, tiene.»' },
+  ],
+});
+
+Events.register({
+  id: 'porta.braccio', kind: 'porta', where: { porte: ['saladarmi', 'taverna'] }, cooldown: 32,
+  condition: (ctx) => ctx.knight.oro >= 3,
+  title: 'Braccio di ferro',
+  text: 'Un soldato pianta il gomito sul tavolo. «Tre monete a chi mi piega il braccio. Tre a me se non ci riesci.»',
+  options: [
+    { text: 'Accettare (3 oro)', prereq: (ctx) => ctx.knight.oro >= 3, prereqLabel: '(servono 3 oro)',
+      effects: [{ type: 'forza', delta: -5 }, (ctx) => {
+        const p = 0.25 + 0.5 * (Knight.forza.cur / Knight.forza.max);
+        if (Math.random() < p) { Knight.oro += 3; ctx.log('Il suo braccio cede, tremando. (+3 oro)'); }
+        else { Knight.oro = Math.max(0, Knight.oro - 3); ctx.log('Il tuo polso tocca il legno. (−3 oro)'); }
+      }],
+      reply: 'Le mani si stringono. Intorno fanno silenzio.' },
+    { text: 'Declinare', effects: [], reply: '«Un\'altra volta.»' },
+  ],
+});
+
+Events.register({
+  id: 'porta.gabella', kind: 'porta', where: { porte: ['palazzo', 'mercato'], luoghi: ['borgo'] }, cooldown: 40,
+  condition: (ctx) => ctx.knight.oro >= 2,
+  title: 'La gabella',
+  text: 'Un gabelliere con un registro sotto il braccio ti ferma. «Chi porta armi nel borgo paga la gabella. Due monete.»',
+  options: [
+    { text: 'Pagare (2 oro)', effects: [{ type: 'oro', delta: -2 }], reply: 'Scrive il tuo nome nel registro, storto.' },
+    { text: 'Ricordargli che i cavalieri non pagano', effects: [_ecCaso(0.6, { testo: 'Borbotta e ti lascia andare.' },
+      { testo: 'Chiama due guardie. Alla fine paghi il doppio.', effects: [{ type: 'oro', delta: -4 }] })],
+      reply: 'Lo guardi dall\'alto.' },
+    { text: 'Tornare indietro', effects: [{ type: 'volonta', delta: -3 }], reply: 'Volti le spalle al registro.' },
+  ],
+});
+
+Events.register({
+  id: 'sonno.furto', kind: 'sonno', where: { dove: ['taverna', 'fienile'] }, cooldown: 40,
+  condition: (ctx) => ctx.knight.oro >= 3,
+  title: 'La borsa leggera',
+  text: 'Al risveglio la borsa è slacciata. Qualcuno, nella notte, ci ha messo le mani.',
+  options: [
+    { text: 'Cercare il ladro', effects: [_ecPerdi('Te ne mancano parecchie'), { type: 'tempo', minuti: 30 }, _ecCaso(0.35,
+      { testo: 'Lo stalliere ha visto un forestiero uscire all\'alba: lo raggiungi alla fontana, e ti rende la metà.', effects: [{ type: 'oro', delta: 2 }] },
+      { testo: 'Nessuno ha visto niente.' })],
+      reply: 'Fai il giro di tutti, uno per uno.' },
+    { text: 'Lasciar perdere', effects: [_ecPerdi('Te ne mancano parecchie')], reply: 'La prossima volta dormirai con la borsa sotto la testa.' },
+  ],
+});
+
+Events.register({
+  id: 'sonno.cena', kind: 'sonno', where: { dove: ['taverna'] }, cooldown: 40,
+  title: 'La cena di ieri',
+  text: 'Ti svegli con lo stomaco sottosopra. La zuppa di ieri sera non era fresca.',
+  options: [
+    { text: 'Restare a letto un altro po\'', effects: [{ type: 'tempo', minuti: 120 }, { type: 'salute', delta: -3 }], reply: 'Due ore dopo il mondo smette di girare.' },
+    { text: 'Rimettersi in piedi subito', effects: [{ type: 'salute', delta: -6 }, { type: 'forza', delta: -10 }], reply: 'Ti alzi, pallido, e ti appoggi al muro.' },
+  ],
+});
