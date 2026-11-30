@@ -4389,6 +4389,22 @@ su 100 sui lati dei quadrati): è quel dirupo disegnato sui triangoli da 7,8 m. 
   laghi (36): punta con meno di 1,1 m d'acqua 8 → 9, lunghezza media 17,5 → 18,4 m. `VERSIONE_GENERATORE`
   `+spiaggia-laghi-1`.
 
+## Strade dirette fra le rocche (30/11/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente (immagine con le strade mancanti in giallo): la rete tenga conto anche di connessioni libere che
+fanno risparmiare tempo di viaggio. Diagnosi (10 semi, coppie di rocche a 3–30 km in linea d'aria, 1153): la strada
+diretta per terra possibile è 1,14–1,20× la linea d'aria, la rete 1,46–1,74× quella strada (mediana per seme); 754
+coppie (65 %) oltre 1,3×. Causa: gli anelli (`anelli`, 25 000 m equivalenti, ~13 km in piano) non arrivano fra rocche,
+quasi sempre più lontane: la rete restava un albero.
+- `rocche` (strade.js): fra due rocche entro 35 km in linea d'aria, collegamento diretto se il giro sulla rete costa
+  più di 1,3× il diretto. Carrarecce, non maestre: come maestre i km di maestra triplicavano (312 → 833 su 570549).
+- Misura (10 semi, su `main` con le strade fra villaggi e le entrate): rete / strada diretta 1,33–1,59 → 1,11–1,16;
+  rete / linea d'aria 1,62–1,89 → 1,33–1,45; coppie oltre 1,3× 681 → 265; km di strade +15 % (mediana 1804 → 2076),
+  generazione +~6 %. Fondovalle (entro 300 m da acqua dolce, pendenza < 5 %): 13,8 % → 12,7 % dei km (le strade nuove
+  passano anche le colline); salita 41 → 42 m/km.
+- Fondovalle: le strade lo preferiscono già (10–13 % dei km contro il 3–5 % del territorio); dopo questa PR si rimisura
+  prima di aggiungere altro. `VERSIONE_GENERATORE` `+rocche-dirette-1`.
+
 ## Fuori dal prototipo (non farlo ora)
 
 Multiplayer, server/VPS, NPC con IA, mobile/touch, modelli esterni, combattimento in 3D, ombre di
