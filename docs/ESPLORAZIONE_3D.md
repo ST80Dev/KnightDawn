@@ -4528,6 +4528,29 @@ cambia: niente spianamento (zoccolo del kit fino al terreno), alberi fuori con `
 - Un kit per clima per tutti i luoghi di passo del blocco; dettagli sempre accesi (`lontano: Infinity`: luoghi sparsi
   su chilometri in una zona sola). Misure nella PR.
 
+## Landa, passo 3: rilievo duro (30/11/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente: gli affioramenti sembravano «vulcani», senza pareti nette. Diagnosi in Node: la mesh da 7,8 m
+conserva le pareti del generatore (83–86°); la durezza si perdeva nella forma a cupola e nella luce per vertice, che
+arrotonda gli spigoli. Decisione dell'utente: rilievo più duro solo in landa e montagna, non un parametro globale.
+- `profiloAffioramento` (scena.js): cuesta. Coda dritta a gradoni di ~6 m (`LANDA.gradone`, da 2 a 12 salti), parete larga
+  il 40 % di prima, dorso piatto con fianchi ripidi (prima: coda curva, cima a cupola, sezione a parabola).
+- Massicci (`DETTAGLIO.massicci.strati`, 14 m): strati orizzontali, ripiano e scalino, solo sulle pareti di roccia; non su
+  ghiaioni e forcelle.
+- Luce (terrain.js, `PARETI`): fra ~40° e ~50° di pendenza della faccia la normale passa da quella per vertice a quella
+  della faccia (derivate della posizione). Non nella cottura del colore. Costo: qualche operazione per pixel, da misurare
+  con F3 sulla scheda vera.
+- Misura (prima → dopo). Tre affioramenti di 570549, pendenza oltre 60° sulla mesh da 7,8 m: 3,2 → 4,2 %, 1,5 → 4,3 %,
+  1,9 → 3,8 %; massimo 82–86° → 87°. Zona di landa, oltre 35°: 1,5 → 2,6 % (570549), 1,9 → 2,3 % (825636), 0,9 → 1,4 %
+  (259699). Pareti dei massicci (570549): oltre 60° 19,8 → 21,3 %, ripiani sotto 15° 21,5 → 25,9 %. Strade oltre il 15 %
+  nella zona 0,26 → 0,5 km (su 70), 0,04 → 0,04, 0 → 0,07. Verifica dei luoghi ok, nessuna rocca nella zona; villaggi
+  invariati nel numero. Generazione: da −2 a +8 %.
+- Effetti fuori dalla landa: il rilievo fine cambia i fiumi fini e con loro la scelta delle rocche (come già con il passo
+  1). 825636: rocche 31 → 30, quattro spostate; 259699: quattro spostate, ricerche di strada fallite 2 → 6, tutte fuori
+  dalla landa attorno allo stesso nodo che fallisce già oggi (43,0 · 68,1 km). 570549 invariato. Provato: scegliere le
+  rocche senza la landa non cambia nulla (l'effetto passa dai fiumi).
+  `VERSIONE_GENERATORE` `+landa-2`.
+
 ## Fuori dal prototipo (non farlo ora)
 
 Multiplayer, server/VPS, NPC con IA, mobile/touch, modelli esterni, combattimento in 3D, ombre di
