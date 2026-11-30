@@ -343,13 +343,16 @@ const cala = (v, a, b) => (v <= a ? 1 : v >= b ? 0 : (b - v) / (b - a));
  * Giudica un sito attorno alla cella (c, r). null se scartato; altrimenti le misure e il punteggio.
  * Coordinate del mondo in metri.
  */
-function affina(carta, c, r, seed, fiumeVicino, valichi, L) {
+function affina(carta, c, r, seed, fiumeVicino, valichi, L, vero = null) {
   const C = carta.cella;
   const q = (x, z) => quotaMondo(carta, x, z, seed);
-  // Punto più alto della cella (griglia di 50 m), poi ritocco a 10 m attorno.
+  // Punto più alto della cella (griglia di 50 m), poi ritocco a 10 m attorno. Per un luogo vero (modalità reale,
+  // `vero` = { x, z, raggio }) il punto più alto entro `raggio` m dal punto vero: il castello sta lì, non altrove.
   let bx = 0, bz = 0, bh = -Infinity;
   for (let j = 0; j <= 20; j++) for (let i = 0; i <= 20; i++) {
-    const x = (c + i / 20) * C, z = (r + j / 20) * C, h = q(x, z);
+    const x = vero ? vero.x + (i / 10 - 1) * vero.raggio : (c + i / 20) * C, z = vero ? vero.z + (j / 10 - 1) * vero.raggio : (r + j / 20) * C;
+    if (vero && (x - vero.x) * (x - vero.x) + (z - vero.z) * (z - vero.z) > vero.raggio * vero.raggio) continue;
+    const h = q(x, z);
     if (h > bh) { bh = h; bx = x; bz = z; }
   }
   {
@@ -366,7 +369,7 @@ function affina(carta, c, r, seed, fiumeVicino, valichi, L) {
   const valle = crinale <= L.crinale.entro;
   // Una cima vera: niente terreno più alto entro qualche centinaio di metri (altrimenti è un dosso ai piedi di un
   // rilievo più alto, dominato da vicino; con il solo punto più alto della cella capitava spesso).
-  if (!valle) for (const raggio of L.cima.raggi) {
+  if (!valle && !vero) for (const raggio of L.cima.raggi) {
     for (const [ux, uz] of DIR16) if (q(bx + ux * raggio, bz + uz * raggio) > bh + L.cima.tolleranza) return null;
   }
   // Rocca: dislivello sul quadrato attorno alla cima.
@@ -378,7 +381,7 @@ function affina(carta, c, r, seed, fiumeVicino, valichi, L) {
     if (h > rMax) rMax = h;
   }
   const dRocca = rMax - rMin;
-  if (dRocca > S.rocca) return null;
+  if (dRocca > S.rocca * (vero ? 3 : 1)) return null;
   // Borgo: nella direzione che chiede meno lavoro di terra (più in basso della rocca).
   const B = L.borgo;
   let migliore = null;
@@ -411,27 +414,27 @@ function affina(carta, c, r, seed, fiumeVicino, valichi, L) {
     const dBorgo = mx - mn;
     if (!migliore || dBorgo < migliore.dBorgo) migliore = { k, dBorgo, tangente, quota: somma / hb.length };
   }
-  if (!migliore || migliore.dBorgo > S.borgo) return null;
+  if (!migliore || migliore.dBorgo > S.borgo * (vero ? 3 : 1)) return null;
   // Gradi senza trigonometria: arcotangente approssimata (errore < 0,3°), basta per una soglia.
   const t = migliore.tangente;
   const pendenza = (t / (1 + 0.28 * t * t)) * 57.29577951308232;
-  if (pendenza > S.pendenza) return null;
+  if (pendenza > S.pendenza * (vero ? 2 : 1)) return null;
   // Dominanza: quanto la cima sta sopra la media di un anello attorno.
   const D = L.dominanza;
   let anello = 0;
   for (const [ux, uz] of DIR16) anello += q(bx + ux * D.raggio, bz + uz * D.raggio);
   const dominanza = bh - anello / 16;
-  if (dominanza < D.minima && !valle) return null;
+  if (dominanza < D.minima && !valle && !vero) return null;
   // Fiume e valico (km).
   const fv = fiumeVicino(bx / C, bz / C, L.fiume.fino);
-  if (fv.d < (valle ? L.fiume.minimoValle : L.fiume.minimo)) return null;   // in una valle stretta il fiume è vicino
+  if (!vero && fv.d < (valle ? L.fiume.minimoValle : L.fiume.minimo)) return null;   // in una valle stretta il fiume è vicino
   // Il valico conta solo se il sito sta più in basso (allo sbocco della valle, non sopra il passo).
   const vv = valicoVicino(valichi, bx / C, bz / C);
   const dValico = vv.d;
   const bonusFiume = fv.d === Infinity ? 0 : cala(fv.d, L.fiume.buono[1], L.fiume.fino);
   const bonusValico = bh < vv.quota ? cala(dValico, L.valico.buono, L.valico.fino) : 0;
   // sopra i 900 m solo vicino a un valico o sotto un crinale (castello di valle)
-  if (bonusValico < 0.5 && !valle && bh > L.quota[1] + 60) return null;
+  if (!vero && bonusValico < 0.5 && !valle && bh > L.quota[1] + 60) return null;
   const P = L.pesi;
   const punteggio = Math.min(dominanza, D.tetto) + P.fiume * bonusFiume + P.valico * bonusValico
     - P.rocca * dRocca - P.borgo * migliore.dBorgo - P.pendenza * pendenza;
@@ -1232,9 +1235,69 @@ export function aggiungiLuoghi(carta) {
   const k = carta.densita ?? 1;
   const L = carta.reale ? { ...LUOGHI, numero: Math.round(LUOGHI.numero * k), caso: 0.5 }
     : k === 1 ? LUOGHI : { ...LUOGHI, numero: Math.round(LUOGHI.numero * k) };
-  const { luoghi, candidati, info } = scegliLuoghi(carta, L);
+  const { luoghi, candidati, info } = carta.reale?.luoghiVeri ? scegliLuoghiVeri(carta, L) : scegliLuoghi(carta, L);
   carta.luoghi = luoghi;
   carta.candidatiLuoghi = candidati;
   if (carta.statistiche) carta.statistiche.luoghi = info;
   return carta;
+}
+
+// ─── Luoghi veri (modalità reale, deciso con l'utente il 29/11/2026) ─────────────────────────────
+// Rocche, città e monasteri nei posti veri (js/mondo/reale.js, assets/terrain/<regione>/luoghi.json da Wikidata), con i
+// nomi veri. Prima le città, poi i monasteri principali, poi i castelli per importanza, ad almeno `distanza` km fra
+// loro; i castelli più vicini restano torri o rovine (siti.js). Il seme decide lo stato: una parte dei castelli è in
+// rovina (`rovina`), e la scelta della casata (fazioni.js). Gradara e San Marino ci sono sempre (in testa nel file).
+export const LUOGHI_VERI = {
+  distanza: 5,                  // km fra due luoghi maggiori (rocche, città, monasteri)
+  raggio: 350,                  // m: il sito si assesta sul punto più alto entro tanto dal punto vero
+  rovina: 0.15,                 // parte dei castelli in rovina, per seme (non i primi `sempre`)
+  sempre: 2,                    // i primi castelli del file sono sempre rocche abitate
+  monasteri: 8,                 // monasteri e abbazie principali come luoghi
+  inCitta: 2.5,                 // km: un castello così vicino a una città è la sua rocca (non un luogo a parte)
+};
+
+function scegliLuoghiVeri(carta, L) {
+  const t0 = performance.now(), V = carta.reale.luoghiVeri, K = LUOGHI_VERI, C = carta.cella;
+  const seed = derivaSeme(carta.seme, 101), semeStato = derivaSeme(carta.seme, 991);
+  const vicino = indiceFiumi(carta), valichi = carta.valichi ?? [];
+  const km = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) / C;
+  const candidati = [
+    ...V.citta.map((o) => ({ ...o, destinazione: 'citta' })),
+    ...V.monasteri.slice(0, K.monasteri).map((o) => ({ ...o, destinazione: 'monastero' })),
+    ...V.rocche.map((o, k) => ({ ...o, destinazione: 'rocca', ordine: k })),
+  ];
+  const scelti = [], rovine = [];
+  const terra = (o) => {
+    const i = Math.floor(o.z / C) * carta.cols + Math.floor(o.x / C);
+    return i >= 0 && i < carta.mare.length && !carta.mare[i];
+  };
+  for (const o of candidati) {
+    if (!terra(o)) continue;
+    if (o.destinazione === 'rocca' && scelti.some((s) => s.destinazione === 'citta' && km(s, o) < K.inCitta)) continue;
+    const lontano = scelti.every((s) => km(s, o) >= K.distanza);
+    const inRovina = o.destinazione === 'rocca' && o.ordine >= K.sempre && hashUnita(Math.floor(o.x), Math.floor(o.z), semeStato) < K.rovina;
+    if (!lontano || inRovina) { if (o.destinazione === 'rocca') rovine.push(o); continue; }
+    const sito = affina(carta, Math.floor(o.x / C), Math.floor(o.z / C), seed, vicino, valichi, L, { x: o.x, z: o.z, raggio: K.raggio });
+    // Assestato sul poggio il sito si sposta fino a `raggio` m: la distanza si ricontrolla sul punto assestato.
+    if (!sito || !scelti.every((t) => km(t, sito) >= K.distanza)) { if (o.destinazione === 'rocca') rovine.push(o); continue; }
+    scelti.push({ ...sito, nome: o.nome, destinazione: o.destinazione, vero: o.id || o.nome, pesoVero: o.peso ?? 0 });
+  }
+  // Partenza: la prima rocca (Gradara). Classi delle altre rocche per ordine d'importanza, come nel mondo generato.
+  const rocche = scelti.filter((s) => s.destinazione === 'rocca');
+  const nM = Math.max(1, Math.round(rocche.length * L.quoteClassi.maggiore)), nC = Math.round(rocche.length * L.quoteClassi.casata);
+  const classeDi = (s) => {
+    if (s.destinazione !== 'rocca') return 'casata';
+    const k = rocche.indexOf(s);
+    return k === 0 ? 'casata' : k <= nM ? 'maggiore' : k <= nM + nC ? 'casata' : 'minore';
+  };
+  const ordinati = [...rocche, ...scelti.filter((s) => s.destinazione !== 'rocca')];
+  const luoghi = [];
+  for (const s of ordinati) {
+    const classe = classeDi(s);
+    const piani = pianifica(carta, s, classe, L);
+    if (!piani) { if (s.destinazione === 'rocca') rovine.push({ nome: s.nome, x: s.x, z: s.z }); continue; }
+    luoghi.push({ id: luoghi.length, tipo: 'rocca', partenza: luoghi.length === 0, classe, ...s, ...piani });
+  }
+  carta.rovineVere = rovine.map((o) => ({ nome: o.nome, x: o.x, z: o.z }));
+  return { luoghi, candidati: [], info: { veri: candidati.length, scelti: luoghi.length, rovine: rovine.length, ms: performance.now() - t0 } };
 }

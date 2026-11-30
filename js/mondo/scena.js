@@ -184,10 +184,10 @@ function quotaTessere(T, x, z) {
   }
   let somma = 0;                                  // a cavallo di più tessere o del bordo della Carta
   for (let b = 0; b < 4; b++) {
-    const gj = specchio(j0 - 1 + b, T.n), rr = Math.min(T.righe - 1, Math.floor(gj / k));
+    const gj = specchio(j0 - 1 + b, T.nZ), rr = Math.min(T.righe - 1, Math.floor(gj / k));
     let riga = 0;
     for (let a = 0; a < 4; a++) {
-      const gi = specchio(i0 - 1 + a, T.n), cc = Math.min(T.colonne - 1, Math.floor(gi / k)), tt = rr * T.colonne + cc;
+      const gi = specchio(i0 - 1 + a, T.nX), cc = Math.min(T.colonne - 1, Math.floor(gi / k)), tt = rr * T.colonne + cc;
       const H = T.griglie[tt];
       if (!H) return NaN;
       riga += wu[a] * H[(gj - rr * k) * T.nx[tt] + gi - cc * k];
