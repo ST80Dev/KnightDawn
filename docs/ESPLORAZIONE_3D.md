@@ -4490,6 +4490,25 @@ Node con l'utente (prova B), poi qui.
   ricerche fallite 1 → 0, 7 → 10 (tratti nuovi lontani dalla landa: la rete cambia di poco), 2 → 2; generazione +4–6 %.
   `VERSIONE_GENERATORE` `+landa-1`. Prossimo passo: laghetti nelle conche della landa.
 
+## Rupi e guglie sulle pareti (30/11/2026) — fatto, misurato, da provare
+
+L'utente dopo la landa, passo 1: «non c'è una parete di roccia netta», «forma da vulcano», «solo chiazze di terreno
+roccioso»; «servirebbe un parametro più duro». Diagnosi in Node: il generatore mette già pareti fino a 83–86° e la mesh da
+7,8 m le conserva (oltre 60°: 3,25 % → 3,24 %, 1,52 → 1,53 %, 1,93 → 1,92 % nei tre punti); la durezza si perde nella forma
+(cupole) e nell'ombreggiatura (normali mediate). Decisione dell'utente: rocce 3D, poi rilievo più duro solo in landa e
+montagna (passo a parte); niente parametro su tutto il mondo.
+- Due tipi nuovi della vegetazione, gruppo rocce (`ROCCE_PARETE`, js/mondo/vegetazione.js): **rupe** (blocco a facce
+  piane, ~3,2 m a scala 1) e **guglia** (pezzi impilati che si stringono, ~4,2 m), sulle pareti (pendenza fine 40–58° e
+  oltre) della landa e della roccia di montagna. Partono dal piede e arrivano all'orlo: la scala è il salto del terreno nei
+  4×4 vertici attorno (rupe ×1–5,5, guglia ×1,3–3,2); dritte (niente inclinazione né altezza a caso). In fondo all'elenco
+  dei tipi: gli altri oggetti non si spostano.
+- Stesse regole delle rocce: niente sulle strade, nei terrapieni di rocche e borghi né nei villaggi; collisione
+  (raggio 1,0 e 0,75 × scala, sommità alta: non si scavalcano); ombra al suolo; due livelli di dettaglio (vicino 350 e
+  450 m), due varianti di rupe e una di guglia.
+- Misura (Node, 570549, blocchi dei tre punti segnalati; prima → dopo): rupi 394–693 e guglie 34–61 per blocco; chiamate
+  della vegetazione 16–17 → 21–22 (budget 35); triangoli visibili dal centro del blocco +35–56 mila; fuori dalla landa
+  e dalla roccia niente (blocco di confronto: 0 rupi, chiamate e triangoli uguali). Rupi e guglie a meno di 2 m da una
+  strada 0, dentro i piani di luoghi e villaggi 0, senza collisione 0 (su 1794). ms della GPU non misurati (F3).
 ## Landa, passo 3: rilievo duro (30/11/2026) — fatto, misurato, da provare
 
 Segnalato dall'utente: gli affioramenti sembravano «vulcani», senza pareti nette. Diagnosi in Node: la mesh da 7,8 m
