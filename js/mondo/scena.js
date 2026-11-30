@@ -37,7 +37,7 @@ const DETTAGLIO = {
   // piene la montagna era un «mare di schiuma» di gobbe e conche ogni 100–200 m.
   versanti: { quota: [600, 1500], spegni: [0, 0, 0.6, 0.88, 0.94, 0.97] },
   // Gruppi montuosi (Carta: massicci): torri con pareti sopra ghiaioni; pareti e cime un po' frastagliate.
-  massicci: { frastaglio: 40, lunghezza: 260, ottave: 2, liscio: 0.7 },
+  massicci: { frastaglio: 40, lunghezza: 260, ottave: 2, liscio: 0.7, strati: 14 },
   erosione: 1.0,                // quanto la pendenza accumulata smorza le ottave fini
 };
 
@@ -345,6 +345,12 @@ export function quotaMondo(carta, x, z, seedDettaglio = derivaSeme(carta.seme, 1
       const filo = K.frastaglio * (ridged(x, z, seedDettaglio ^ 0x6a09e667, K.lunghezza, K.ottave) - 0.3) * roccia
         * (pesi ? pesi[2] : 1);
       gruppo = p.altezza + filo;
+      // Strati sulle pareti (passo 3, decisione dell'utente: rilievo duro anche in montagna, solo sulla roccia nuda):
+      // gradoni orizzontali di `strati` m, ripiano e scalino, solo dove c'è parete (roccia), non su ghiaioni e forcelle.
+      if (roccia > 0 && K.strati) {
+        const S = K.strati, k = Math.floor(gruppo / S), f = gruppo / S - k;
+        gruppo += roccia * (1 - p.forcella) * 0.6 * (S * (k + smoothstep(0.55, 1, f)) - gruppo);
+      }
       // Sui ghiaioni e nelle forcelle il rilievo fine si smorza: piede liscio, sella netta.
       liscio = 1 - K.liscio * Math.max(p.forcella, smoothstep(1.9, 1.2, p.d) * (1 - roccia));
     }
@@ -375,6 +381,7 @@ export const LANDA = {
   riferimenti: { griglia: 6000, prob: 0.45, numero: [2, 4], raggio: [350, 650], altezza: [80, 150], entro: 1600 },
   verso: [0.8, 0.6],   // direzione media delle pareti (coseno, seno): tutte guardano più o meno dallo stesso lato
   luoghi: [150, 600],  // m oltre i piani di rocca e borgo: da qui la landa torna piena
+  gradone: 6,          // m: salto di un gradone sulla coda degli affioramenti (passo 3)
 };
 const _landa = new WeakMap();
 const u32 = (i, j, s) => hash2(i, j, s) / 4294967296;
@@ -436,15 +443,23 @@ export function pesoLanda(carta, x, z) {
   return w;
 }
 
-/** Profilo di un affioramento lungo il suo asse (u) e di traverso (v), coordinate in raggi: coda dolce, parete. */
-function profiloAffioramento(u, v, coda, cima, piede) {
-  if (u < coda || u > piede + 0.12 || v > 1 || v < -1) return 0;
+/**
+ * Profilo di un affioramento a cuesta (passo 3, segnalato dall'utente: «forme da vulcano», «niente pareti nette»): lungo
+ * l'asse (u, in raggi) una coda dritta che sale fino all'orlo a gradoni di `gradini` salti (ripiani con un piccolo
+ * scalino), poi la parete quasi verticale; di traverso (v) il dorso piatto con fianchi ripidi. Prima: coda curva, cima
+ * a cupola, sezione a parabola: da lontano un vulcano.
+ */
+function profiloAffioramento(u, v, coda, cima, piede, gradini = 0) {
+  const muro = cima + (piede - cima) * 0.4;                      // parete larga il 40 % di prima: più ripida
+  if (u < coda || u > muro || v > 1 || v < -1) return 0;
   let p;
-  if (u <= cima) { const s = smoothstep(coda, cima, u); p = s * Math.sqrt(s); }   // coda: sale dolce fino alla cima
-  else p = 1 - smoothstep(cima, piede, u);                                        // parete: pochi metri, verticale
-  const larg = 0.45 + 0.35 * (cima - Math.min(u, cima)) / (cima - coda);           // più stretto verso la parete
-  const q = v / larg;
-  return q * q >= 1 ? 0 : p * (1 - q * q);
+  if (u <= cima) {
+    p = (u - coda) / (cima - coda);                                // coda dritta (il dorso inclinato della cuesta)
+    if (gradini > 1) { const k = Math.floor(p * gradini), f = p * gradini - k; p = (k + smoothstep(0.72, 1, f)) / gradini; }
+  } else p = 1 - smoothstep(cima, muro, u);
+  const larg = 0.5 + 0.3 * (cima - Math.min(u, cima)) / (cima - coda);
+  const q = (v < 0 ? -v : v) / larg;
+  return q >= 1 ? 0 : p * (1 - smoothstep(0.8, 1, q));           // dorso piatto, fianchi ripidi
 }
 
 /** Rilievo della landa sommato al terreno h (m) nel punto: poggi, affioramenti, gruppi alti. */
@@ -468,7 +483,7 @@ function rilievoLanda(carta, x, z, h) {
     const [ux, uz] = verso(u32(i, j, se + 5));
     // Contorno irregolare: coordinate deformate da un rumore di ~R/2.
     const ex = x + 0.35 * R * fbm(x, z, se ^ 0x44, R * 0.6, 2) - cx, ez = z + 0.35 * R * fbm(x, z, se ^ 0x55, R * 0.6, 2) - cz;
-    const p = profiloAffioramento((ex * ux + ez * uz) / R, (-ex * uz + ez * ux) / R, -1.2, 0.55, 0.62);
+    const p = profiloAffioramento((ex * ux + ez * uz) / R, (-ex * uz + ez * ux) / R, -1.2, 0.55, 0.62, gradoni(H));
     if (p > 0) roccia = Math.max(roccia, H * p * (1 + 0.25 * (ridged(x, z, se ^ 0x33, 90, 2) - 0.5)));
   }
   // Punti di riferimento: pochi gruppi alti su una griglia larga, 2–4 affioramenti con selle fra loro.
@@ -490,11 +505,17 @@ function rilievoLanda(carta, x, z, h) {
       const H = G.altezza[0] + (G.altezza[1] - G.altezza[0]) * u32(i, j, se + 50 + k);
       const [ux, uz] = verso(0.5 + (base - 0.5) * 0.5 + (u32(i, j, se + 60 + k) - 0.5) * 0.25);
       const ex = x + 0.3 * R * fbm(x, z, se ^ 0x44, R * 0.6, 2) - cx, ez = z + 0.3 * R * fbm(x, z, se ^ 0x55, R * 0.6, 2) - cz;
-      const p = profiloAffioramento((ex * ux + ez * uz) / R, (-ex * uz + ez * ux) / R, -1.3, 0.55, 0.63);
+      const p = profiloAffioramento((ex * ux + ez * uz) / R, (-ex * uz + ez * ux) / R, -1.3, 0.55, 0.63, gradoni(H));
       if (p > 0) roccia = Math.max(roccia, H * p * (1 + 0.2 * (ridged(x, z, se ^ 0x33, 120, 2) - 0.5)));
     }
   }
   return h + w * (dh + roccia);
+}
+
+/** Gradoni della coda di un affioramento alto H m: salti di ~6 m (4–8), da 2 a 12. */
+function gradoni(H) {
+  const n = Math.round(H / LANDA.gradone);
+  return n < 2 ? 0 : n > 12 ? 12 : n;
 }
 
 /** Direzione di una parete: attorno a LANDA.verso, ruotata di ±0,6 rad al più (t in 0–1), senza seni. */
