@@ -384,6 +384,9 @@ html, body {
   color: var(--kd-inchiostro); font: 18px/1.5 var(--kd-testo);
   filter: drop-shadow(0 16px 30px rgba(0, 0, 0, .7));
 }
+.carta-cronista.di-lato {           /* riquadro del viaggio (G2): a destra, la Carta resta libera per le tappe */
+  left: auto; right: 24px; top: 96px; transform: none; width: min(460px, calc(100vw - 32px));
+}
 .carta-cronista .fondo, .foglio .fondo { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
 .carta-cronista .fondo svg, .foglio .fondo svg { display: block; }
 .carta-cronista .contenuto { position: relative; z-index: 1; padding: 40px 40px 34px; max-height: calc(100vh - 140px); overflow-y: auto; }
