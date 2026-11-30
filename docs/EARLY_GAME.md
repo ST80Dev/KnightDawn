@@ -493,7 +493,14 @@ poco). Più corta, il prologo diventa una formalità; più lunga, chi rigioca un
    nella Carta del cronista, che danno peso alle descrizioni, alle scelte e alle informazioni per decidere: un avviso
    quando i requisiti sono pronti; «L'investitura» (costo, cosa cambia, in evidenza che da lì la morte è vera);
    «Il giuramento» (confronto delle due vie da `docs/FACTIONS.md` §3, in G1 solo registrata); «Cavaliere Errante»
-   (riepilogo). Ancora da decidere: l'ora d'inizio del calendario ufficiale e la regola del digiuno a Salute 0.
+   (riepilogo). Decise il 30/11: la cerimonia è **all'alba** (la notte passa in cappella, il calendario parte da Passo 1,
+   Prima); la **fame** a Salute 0 fa svenire nella Veglia e morire dopo (regole in `docs/GDD.md` §2 «Pasti e zaino»).
+   **Stato: fatto, da provare dall'utente.** Requisiti del passo 5b; avviso «Sei pronto» (foglio del cappellano e riga
+   nei Propositi); cappella → «L'investitura» (costo, cosa cambia, morte vera, come scaricare la partita) → «Farti armare»
+   passa la notte → «Il giuramento» (le due vie a confronto; Esc ed E non chiudono) → «Cavaliere Errante». La via si
+   registra in `Knight.via` ('giurata'/'ventura') e `Knight.signore` (nel salvataggio); il diario la mostra; la Libera
+   parte «di ventura». Effetti in `vegliaInvestitura` (`js/data/events_veglia.js`), riquadri in `apriInvestitura`
+   (`main.js`). Morte vera dopo l'investitura: già collegata al combattimento (passo 4), ora anche alla fame.
    Il cavaliere appena investito è **inesperto**: abito di mezzo fra scudiero e cavaliere (`docs/GRAFICA_3D.md`).] Requisiti come oggi (rango scudiero, prima battaglia, oro);
    cerimonia nella Carta del cronista, con la prima scelta tra **giurare fedeltà** alla casata del
    castello o **partire libero** (`docs/FACTIONS.md` §3; in G1 è solo la scelta registrata, gli effetti

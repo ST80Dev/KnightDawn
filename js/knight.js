@@ -77,6 +77,8 @@ const Knight = {
   addestramento: 0, // sessioni col maestro d'armi (Veglia → promozione a scudiero)
   primaSangue: false, // true dopo la prima vera battaglia (gate investitura)
   lavori: {},     // lavori a giornata fatti oggi: 'luogo|lavoro' → giorno di gioco (uno al giorno per luogo)
+  via: null,      // 'giurata' | 'ventura' dall'investitura (docs/FACTIONS.md §3), null nella Veglia
+  signore: null,  // id della casata a cui si è giurato fedeltà, o null
   contado: [],    // id dei luoghi fuori dal borgo di partenza dove si è lavorato (requisito dell'investitura)
   apprendista: null,
   compagni: [],   // max 3: { nome, archetipo:'lama'|'ombra'|'conoscitore', fedelta }
@@ -118,6 +120,9 @@ const Knight = {
     this.addestramento = 0;
     this.primaSangue   = false;
     this.lavori       = {};
+    this.digiunoGiorni = 0;
+    this.via          = null;   // dall'investitura: 'giurata' | 'ventura' (docs/FACTIONS.md §3; effetti con G3)
+    this.signore      = null;   // id della casata giurata (via giurata), o null
     this.contado      = [];
     this.apprendista  = null;
     this.compagni     = [];
@@ -238,7 +243,7 @@ const Knight = {
     if (!it.pasto && !it.salute && !it.forza) return { ok: false, testo: `${nome} non si usa così.` };
     if (it.salute && !it.pasto && this.salute.cur >= this.salute.max) return { ok: false, testo: 'Non sei ferito.' };
     this.zaino.splice(i, 1);
-    if (it.pasto) this.ultimoPasto = Math.max(this.ultimoPasto, giorno);
+    if (it.pasto) { this.ultimoPasto = Math.max(this.ultimoPasto, giorno); this.digiunoGiorni = 0; }
     if (it.forza) this.forza.cur = Math.min(this.forza.max, this.forza.cur + it.forza);
     if (it.salute) this.salute.cur = Math.min(this.salute.max, this.salute.cur + it.salute);
     return { ok: true, testo: it.pasto ? `Mangi: ${nome}.` : `Usi: ${nome}.` };
@@ -305,10 +310,29 @@ const Knight = {
     return nome === 'Torcia' ? 'La torcia si è consumata.' : 'Il tizzone si è spento.';
   },
 
+  // ─── Fame (deciso con l'utente il 30/11/2026, docs/GDD.md §2 «Pasti e zaino») ───────────────────────────────
+  // Giorni di fila senza pasto: 1–2 digiuno (Salute −3, il sonno non ridà Forza); 3 affamato (−6, Forza massima −20 %);
+  // dal 4 stremato (−15, poi 5 in più ogni giorno; Forza massima dimezzata, niente lavori pesanti, in combattimento si
+  // parte svantaggiati). A Salute 0 per fame: nella Veglia si sviene, dopo l'investitura si muore (main.js). Un pasto
+  // azzera il conteggio e toglie il limite alla Forza; la Salute persa va recuperata.
+  digiunoGiorni: 0,
+
+  /** Salute persa nel giorno n-esimo di fila senza pasto. */
+  fameDanno(n) { return n <= 2 ? 3 : n === 3 ? 6 : 15 + 5 * (n - 4); },
+  /** 'digiuno' | 'affamato' | 'stremato' | null. */
+  statoFame() { const n = this.digiunoGiorni; return n >= 4 ? 'stremato' : n === 3 ? 'affamato' : n >= 1 ? 'digiuno' : null; },
+  /** Forza massima utilizzabile con la fame di oggi. */
+  limiteForza() {
+    const f = { affamato: 0.8, stremato: 0.5 }[this.statoFame()] ?? 1;
+    return Math.round(this.forza.max * f);
+  },
+  /** Riporta la Forza sotto il limite della fame. */
+  rispettaFame() { this.forza.cur = Math.min(this.forza.cur, this.limiteForza()); },
+
   /**
    * Pasti (docs/GDD.md §2 «Pasti e zaino»): per ogni giorno finito prima di `giorno` senza pasto, il cavaliere mangia
-   * da sé un pasto dello zaino; se non ne ha, salta il pasto (−3 Salute). Ritorna { testi, digiuno } (digiuno: almeno
-   * un pasto saltato: chi dorme non recupera Forza).
+   * da sé un pasto dello zaino; se non ne ha, salta il pasto e la fame cresce (vedi sopra). Ritorna { testi, digiuno }
+   * (digiuno: almeno un pasto saltato: chi dorme non recupera Forza).
    */
   controllaPasti(giorno) {
     const testi = [];
@@ -319,13 +343,19 @@ const Knight = {
         const i = this.zaino.findIndex((n) => Items.catalog[n] && Items.catalog[n].pasto);
         if (i >= 0) testi.push(this.usa(i, d).testo.replace('Mangi', 'Mangi dallo zaino'));
         else {
-          this.salute.cur = Math.max(0, this.salute.cur - 3);
+          this.digiunoGiorni++;
+          const danno = this.fameDanno(this.digiunoGiorni);
+          this.salute.cur = Math.max(0, this.salute.cur - danno);
           digiuno = true;
-          testi.push('Hai saltato il pasto: la fame si fa sentire (Salute −3).');
+          const stato = this.statoFame();
+          testi.push(stato === 'stremato' ? `Altro giorno senza mangiare: sei stremato dalla fame (Salute −${danno}, Forza dimezzata).`
+            : stato === 'affamato' ? `Tre giorni senza un pasto: sei affamato (Salute −${danno}, meno Forza).`
+            : `Hai saltato il pasto: la fame si fa sentire (Salute −${danno}).`);
         }
-      }
+      } else this.digiunoGiorni = 0;
       this.giornoControllato++;
     }
+    this.rispettaFame();
     return { testi, digiuno };
   },
 
@@ -394,7 +424,7 @@ const Knight = {
   // stesso ritmo che si aspetti davvero, si usi Avanza o si riposi (docs/ESPLORAZIONE_3D.md, M5).
   riposaPassi(passi) {
     if (!(passi > 0)) return;
-    this.forza.cur = Math.min(this.forza.max, this.forza.cur + VIAGGIO.FORZA_RIPOSO_PER_PASSO * passi);
+    this.forza.cur = Math.min(this.limiteForza(), this.forza.cur + VIAGGIO.FORZA_RIPOSO_PER_PASSO * passi);
   },
 
   // Applica recupero da sosta.  tipo: chiave di RECOVERY.
