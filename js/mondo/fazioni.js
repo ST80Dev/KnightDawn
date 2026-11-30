@@ -111,6 +111,27 @@ export function blasonaturaDi(b) {
 }
 
 /**
+ * Stemmi proposti al cavaliere di ventura all'investitura (G3 passo 2, deciso dall'utente il 30/11/2026: si sceglie fra
+ * 3). Diversi fra loro e da quelli delle casate (`usati`: chiavi `campo-pezza-figura`). Stabili per `chiave` (seme e
+ * nome del cavaliere): lo stesso cavaliere riceve sempre le stesse proposte.
+ */
+export function stemmiDiVentura(chiave, usati = new Set(), n = 3) {
+  const out = [], visti = new Set(usati);
+  for (let t = 0; out.length < n && t < 400; t++) {
+    const metallo = pesca(METALLI, `${chiave}:v-metallo:${t}`), colore = pesca(COLORI, `${chiave}:v-colore:${t}`);
+    const figura = pesca(NOMI_FIGURE, `${chiave}:v-figura:${t}`);
+    const suMetallo = caso(`${chiave}:v-campo:${t}`) < 0.4;
+    const b = { campo: suMetallo ? metallo : colore, pezza: suMetallo ? colore : metallo, figura };
+    b.chiave = `${b.campo}-${b.pezza}-${b.figura}`;
+    // Tre proposte che si distinguono a colpo d'occhio: figure e campi diversi.
+    if (visti.has(b.chiave) || out.some((o) => o.figura === b.figura || o.campo === b.campo)) continue;
+    visti.add(b.chiave);
+    out.push(b);
+  }
+  return out;
+}
+
+/**
  * Casate della Carta. Ritorna {
  *   casate: [{ id, nome, carattere, sede, rocche: [idLuogo], x, z, classe, partenza, forza, blasone, signore, unione }],
  *   unioni: [{ id, nome, tipo, capo, membri: [idCasata], x, z }], alleanze: [{ id, a, b }] (a, b: id di casata o unione),

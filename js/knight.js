@@ -79,6 +79,7 @@ const Knight = {
   lavori: {},     // lavori a giornata fatti oggi: 'luogo|lavoro' → giorno di gioco (uno al giorno per luogo)
   via: null,      // 'giurata' | 'ventura' dall'investitura (docs/FACTIONS.md §3), null nella Veglia
   signore: null,  // id della casata a cui si è giurato fedeltà, o null
+  stemma: null,   // stemma proprio del cavaliere di ventura { campo, pezza, figura } (G3 passo 2), o null
   contado: [],    // id dei luoghi fuori dal borgo di partenza dove si è lavorato (requisito dell'investitura)
   apprendista: null,
   compagni: [],   // max 3: { nome, archetipo:'lama'|'ombra'|'conoscitore', fedelta }
@@ -123,6 +124,7 @@ const Knight = {
     this.digiunoGiorni = 0;
     this.via          = null;   // dall'investitura: 'giurata' | 'ventura' (docs/FACTIONS.md §3; effetti con G3)
     this.signore      = null;   // id della casata giurata (via giurata), o null
+    this.stemma       = null;   // stemma proprio di ventura, scelto all'investitura (js/mondo/fazioni.js stemmiDiVentura)
     this.contado      = [];
     this.apprendista  = null;
     this.compagni     = [];

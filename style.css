@@ -754,6 +754,8 @@ body.con-avvisi #fps { top: 132px; }   /* il pannello F3 sotto gli avvisi */
 .diario-aperto .voce-tab { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 5px 4px;
   border-bottom: 1px dotted rgba(110, 70, 20, .45); }
 .diario-aperto .voce-tab i, .diario-aperto .proposito i { display: block; font-size: 15px; color: #5a3c1c; }
+/* Stemma nelle scelte della Carta del cronista (G3 passo 2: lo stemma di ventura all'investitura). */
+.carta-cronista .scelte button .blasone { flex: none; align-self: center; }
 /* Blasoni delle casate (G3, js/mondo/fazioni.js blasoneSVG): a sinistra della riga, più grande accanto al titolo. */
 .diario-aperto .voce-tab .blasone { float: left; margin: 1px 10px 0 0; }
 .diario-aperto .tt .blasone { vertical-align: middle; margin-right: 10px; }

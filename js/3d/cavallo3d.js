@@ -629,6 +629,7 @@ export function velocitaSegue(gap, vk, fermoOra, cfg = CAVALLO_CFG) {
 export function createCavallo(terrain, ostacoli = []) {
   const cfg = { ...CAVALLO_CFG };
   const mod = buildModel();
+  let _gualdrappa = null;                    // indici dei vertici della gualdrappa (api.gualdrappa)
   const ombra = buildOmbra();
   const object = new THREE.Group();
   object.name = 'cavallo';
@@ -1303,6 +1304,24 @@ export function createCavallo(terrain, ostacoli = []) {
     get indietro() { return stato.modo === 'aspetta'; },
     /** Stato e tracce da spostare al cambio di blocco (blocchi.js, trasla). */
     puntiDaTraslare: () => [stato, ...tracce],
+    /**
+     * Colore della gualdrappa (G3 passo 2: i colori del cavaliere, docs/GRAFICA_3D.md tranche B); null = quello di
+     * sempre. Cambia solo i colori nei vertici del lembo, niente chiamate di disegno in più; si chiama quando cambiano
+     * signore, insegne o Onore, mai per fotogramma.
+     */
+    gualdrappa(colore) {
+      const geo = mod.corpo.children[0].geometry, col = geo.attributes.color;
+      if (!_gualdrappa) {
+        const g0 = new THREE.Color(COL.gualdrappa), out = [];
+        for (let i = 0; i < col.count; i++) {
+          if (Math.abs(col.getX(i) - g0.r) < 1e-6 && Math.abs(col.getY(i) - g0.g) < 1e-6 && Math.abs(col.getZ(i) - g0.b) < 1e-6) out.push(i);
+        }
+        _gualdrappa = out;
+      }
+      const c = new THREE.Color(colore ?? COL.gualdrappa);
+      for (const i of _gualdrappa) col.setXYZ(i, c.r, c.g, c.b);
+      col.needsUpdate = true;
+    },
   };
   self = api;
   return api;

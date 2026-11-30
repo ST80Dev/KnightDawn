@@ -102,6 +102,14 @@ ruoli ed Esperienza in `docs/EARLY_GAME.md` §2, Onore in `docs/GDD.md` §2, cas
   triangoli e 28 chiamate, Scudiero 5 408 e 42, Cavaliere Errante 8 770 e 50; il modello di prima (Veterano) 15 082 e 86.
   La Libera parte con l'abito del Cavaliere Errante.
 - **B — con G3 fazioni e nomi:** colori e stemmi delle due vie, segni dell'Onore.
+  **Stato: fatto, da provare dall'utente** (G3 passo 2). Giurato: sopravveste nel campo della casata, scudetto sul petto,
+  stemma dipinto sullo scudo, gualdrappa del cavallo nel campo. Di ventura: lo stemma scelto all'investitura fra tre
+  (`stemmiDiVentura`; per la Libera e le partite di prima il primo dei tre). Onore ≥ +3: bordo dello scudo dorato e
+  mantello pregiato nel colore dello stemma; ≤ −3: «senza colori» (lana grezza, scudo di legno nudo, mantello scuro).
+  `Knight.insegne === false` (passo 3) toglie i colori. Si ridipinge solo quando cambiano signore, insegne o Onore
+  (`knight.livrea`, `cavallo.gualdrappa`), mai per fotogramma. Misure (Node, senza torcia): Cavaliere Errante 8 372
+  triangoli e 45 chiamate (prima 8 770 e 50: la croce in rilievo e l'umbone sono diventati pittura), più 1 chiamata con
+  lo scudetto sul petto.
 - **C — quando esisteranno quei livelli (G4, S5):** abiti Veterano e Leggenda, stendardo del Capitano.
 
 ## Persone dei borghi (`js/3d/persone3d.js`) — fatto, da provare dall'utente

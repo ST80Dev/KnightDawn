@@ -11,6 +11,8 @@
 
 import * as THREE from 'three';
 import { creaKit, siToccano, EDIFICI, completaPezzi } from './edifici3d.js';
+import { dipingiStemma } from './knight3d.js';
+import { SMALTI } from '../mondo/fazioni.js';
 
 /** Misure secondo la classe del luogo. torre: raggio (tonde) o mezzo lato (quadrate). */
 export const MISURE_ROCCA = {
@@ -540,6 +542,99 @@ export function tonoDelLuogo(luogo, colore) {
   return c;
 }
 
+// ─── Stendardi della casata (G3 passo 2, docs/FACTIONS.md §2 «Nelle Scene») ──────────────────────────────────────
+// Un vessillo quadrato su un'asta sul terrazzo del mastio e un drappo lungo appeso sopra l'arco delle porte (rocca e
+// borgo). Stoffa ferma (niente animazione: costo zero per fotogramma), un'onda accennata nella forma. Le tele e i
+// materiali sono uno per casata, condivisi fra rocche e blocchi. Costo: 3–4 oggetti e ~60 triangoli per rocca.
+const STENDARDO = { asta: { altezza: 6.5, raggio: 0.07 }, vessillo: [1.9, 2.2], drappo: { largo: 1.5, max: 5.5, min: 3 } };
+// Tela del drappo (64×224): fascia 6 px, stemma 77 px, campo, coda di rondine 30 px; in metri sul drappo largo 1,5 m.
+const TELA_DRAPPO = { alto: 224, testa: 6 + 64 * 1.2, coda: 30 };
+const _materialiStendardo = new Map();
+let _materialeAsta = null;
+/** Punti locali → coordinate del blocco, con la normale del drappo ruotata come il luogo. */
+export function stendardiNelBlocco(punti, X, Z, ux, uz) {
+  return punti.map((p) => ({ ...p, x: X(p.u, p.v), z: Z(p.u, p.v),
+    nx: p.nu === undefined ? 0 : ux * p.nu - uz * p.nv, nz: p.nu === undefined ? 0 : uz * p.nu + ux * p.nv }));
+}
+function materialiStendardo(b) {
+  let m = _materialiStendardo.get(b.chiave);
+  if (m) return m;
+  const tela = (w, h, disegna) => {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    disegna(c.getContext('2d'), w, h);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  };
+  // Vessillo: lo stemma steso su tutta la stoffa (come i vessilli d'arme).
+  const vessillo = tela(96, 112, (ctx, w, h) => dipingiStemma(ctx, w, h, b));
+  // Drappo: lo stemma nella parte alta, il campo sotto, coda di rondine in fondo (trasparente).
+  const drappo = tela(64, 224, (ctx, w, h) => {
+    ctx.fillStyle = SMALTI[b.campo];
+    ctx.fillRect(0, 0, w, h);
+    const alto = w * 1.2;
+    const c2 = document.createElement('canvas');
+    c2.width = w; c2.height = alto;
+    dipingiStemma(c2.getContext('2d'), w, alto, b);
+    ctx.drawImage(c2, 0, 6);
+    ctx.fillStyle = SMALTI[b.pezza];
+    ctx.fillRect(0, 0, w, 6);
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath(); ctx.moveTo(w * 0.2, h); ctx.lineTo(w / 2, h - 30); ctx.lineTo(w * 0.8, h); ctx.closePath(); ctx.fill();
+  });
+  m = {
+    vessillo: new THREE.MeshLambertMaterial({ map: vessillo, side: THREE.DoubleSide }),
+    drappo: new THREE.MeshLambertMaterial({ map: drappo, side: THREE.DoubleSide, alphaTest: 0.5 }),
+  };
+  _materialiStendardo.set(b.chiave, m);
+  return m;
+}
+/** Gli stendardi di una rocca o di un borgo (punti da `stendardi` del risultato) con lo stemma `b`. */
+export function creaStendardi(punti, b) {
+  const g = new THREE.Group();
+  g.name = 'stendardi';
+  if (!b || !punti?.length || typeof document === 'undefined') return g;
+  const m = materialiStendardo(b);
+  _materialeAsta ??= new THREE.MeshLambertMaterial({ color: '#4a3826' });
+  const S = STENDARDO;
+  for (const p of punti) {
+    if (p.tipo === 'asta') {
+      const asta = new THREE.Mesh(new THREE.CylinderGeometry(S.asta.raggio * 0.7, S.asta.raggio, S.asta.altezza, 6), _materialeAsta);
+      asta.position.set(p.x, p.y + S.asta.altezza / 2, p.z);
+      const [w, h] = S.vessillo;
+      const geo = new THREE.PlaneGeometry(w, h, 6, 1);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const t = (pos.getX(i) + w / 2) / w;                         // 0 all'asta, 1 in fondo
+        pos.setZ(i, 0.12 * Math.sin(t * Math.PI * 1.6) * t);
+        pos.setY(i, pos.getY(i) - 0.18 * t * t);                    // il lembo libero cede un poco
+      }
+      geo.computeVertexNormals();
+      geo.translate(w / 2 + S.asta.raggio, S.asta.altezza - h / 2 - 0.15, 0);
+      const vessillo = new THREE.Mesh(geo, m.vessillo);
+      vessillo.position.set(p.x, p.y, p.z);
+      vessillo.rotation.y = 0.5;                                     // il vento di sempre
+      g.add(asta, vessillo);
+    } else if (p.tipo === 'drappo') {
+      const h = Math.max(S.drappo.min, Math.min(S.drappo.max, p.alto ?? S.drappo.max));
+      // Tre fasce: stemma in alto e coda in fondo a misura fissa, il campo in mezzo si allunga quanto serve.
+      const geo = new THREE.PlaneGeometry(S.drappo.largo, h, 1, 3);
+      const mpx = S.drappo.largo / 64, T = TELA_DRAPPO;
+      const ys = [0, -T.testa * mpx, -(h - T.coda * mpx), -h];
+      const vs = [1, 1 - T.testa / T.alto, T.coda / T.alto, 0];
+      const pos = geo.attributes.position, uv = geo.attributes.uv;
+      for (let i = 0; i < pos.count; i++) { const r = Math.floor(i / 2); pos.setY(i, ys[r]); uv.setY(i, vs[r]); }
+      const drappo = new THREE.Mesh(geo, m.drappo);
+      drappo.position.set(p.x, p.y, p.z);
+      drappo.rotation.y = Math.atan2(p.nx, p.nz);
+      g.add(drappo);
+    }
+  }
+  return g;
+}
+
 function casoLuogo(luogo, k) {
   // Hash intero (uniforme; il vecchio sin(...)·43758 non lo era: 13 «scure» su 34 con soglia al 20 %).
   let h = Math.imul(Math.floor(luogo.x) ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(Math.floor(luogo.z) + k * 7919, 0xc2b2ae35);
@@ -780,6 +875,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato') {
   yield;
   // ─── Muro interno tra corte d'armi (davanti) e corte del signore (dietro), mastio a cavallo del muro ───
   let mastioL = null, corti = null;
+  const stendardiL = [];                      // G3 passo 2: { tipo: 'asta'|'drappo', u, v, y, nu?, nv?, alto? } locali
   {
     let uMin = Infinity, uMax = -Infinity;
     for (const [u] of P) { uMin = Math.min(uMin, u); uMax = Math.max(uMax, u); }
@@ -838,6 +934,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato') {
     const q4 = (e) => [[-h - e, -h - e], [h + e, -h - e], [h + e, h + e], [-h - e, h + e]].map(([a, b]) => [cm[0] + a, cm[1] + b]);
     mastioL = { c: cm, s: [1, 0], f: [0, 1], a: h + 1.5, b: h + 1.5 };
     const base = piano - 1, yS = piano + 1.5, top = piano + K.mastio.altezza, par = 1.4, off = (yS - base) * SCARPA;
+    stendardiL.push({ tipo: 'asta', u: cm[0], v: cm[1], y: top - par });   // G3 passo 2: sul terrazzo del mastio
     parti.scuro.push(prisma(quad(q4(off)), quad(q4(0)), base, yS));
     parti.mattone.push(prisma(quad(q4(0)), quad(q4(0)), yS, top - par));
     parti.mattone.push(prisma(quad(q4(0.4)), quad(q4(0.4)), top - par, top));
@@ -903,6 +1000,8 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato') {
     }
     // Merli della torre-porta.
     const top = cima + PORTA.sopraMura;
+    stendardiL.push({ tipo: 'drappo', u: gm[0] + gn[0] * (SPOR + 0.06), v: gm[1] + gn[1] * (SPOR + 0.06), y: top - 0.5,
+      nu: gn[0], nv: gn[1], alto: top - 0.5 - (imposta + PW / 2 + 0.5) });
     for (let k = 0; k < 4; k++) {
       const o = -GW / 2 + 0.6 + (GW - 1.2) * k / 3;
       merli.push({ u: gm[0] + ge[0] * o + gn[0] * (SPOR - 0.3), v: gm[1] + ge[1] * o + gn[1] * (SPOR - 0.3), y: top, nu: gn[0], nv: gn[1] });
@@ -1370,6 +1469,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato') {
       varco: { x: X(giardinoFatto.varco.u, giardinoFatto.varco.v), z: Z(giardinoFatto.varco.u, giardinoFatto.varco.v),
         nx: ux * giardinoFatto.varco.fu - uz * giardinoFatto.varco.fv, nz: uz * giardinoFatto.varco.fu + ux * giardinoFatto.varco.fv } },
     sorgenti: edificiRocca.sorgenti,
+    stendardi: stendardiNelBlocco(stendardiL, X, Z, ux, uz),   // G3 passo 2 (creaStendardi)
     misure: {
       oggetti: oggettiMura + edificiRocca.misure.chiamate, merli: merli.length, edifici: edificiRocca.edifici.length,
       triangoli: triMura + edificiRocca.misure.triangoli, corte: [...corteFatta].sort().join(','),

@@ -96,6 +96,7 @@ const Save = {
       digiunoGiorni: Knight.digiunoGiorni,
       via: Knight.via,
       signore: Knight.signore,
+      stemma: Knight.stemma,
       apprendista: Knight.apprendista,
       compagni: Knight.compagni.map(c => ({ ...c })),
     };
@@ -133,6 +134,7 @@ const Save = {
     Knight.digiunoGiorni = k.digiunoGiorni | 0;
     Knight.via           = k.via === 'giurata' || k.via === 'ventura' ? k.via : null;
     Knight.signore       = k.signore ?? null;
+    Knight.stemma        = k.stemma && typeof k.stemma === 'object' && k.stemma.figura ? { ...k.stemma } : null;
     Knight.apprendista = k.apprendista;
     Knight.compagni    = k.compagni;
 

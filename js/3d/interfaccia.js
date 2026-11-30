@@ -448,7 +448,8 @@ export function creaCartaCronista(opzioni = {}) {
    * @param {{ titolo: string, testo?: string, righe?: string[], nota?: string,
    *   tabelle?: { titolo: string, vuota?: string, righe: { nome: string, info?: string, prezzo?: string,
    *     azione?: string, disponibile?: boolean, etichetta?: string, scegli?: () => void }[] }[],
-   *   opzioni: { testo: string, etichetta?: string, disponibile?: boolean, scegli: () => void }[] }} c
+   *   opzioni: { testo: string, etichetta?: string, disponibile?: boolean, stemma?: string, scegli: () => void }[] }} c
+   *   stemma: SVG già pronto, generato dal gioco (fazioni.js blasoneSVG), davanti al testo della scelta.
    *   tabelle: elenchi con un pulsante per riga (mercato, zaino), dopo la nota e prima delle scelte.
    *   obbligata: Esc ed E non chiudono la carta, si esce solo con una scelta.
    */
@@ -484,7 +485,7 @@ export function creaCartaCronista(opzioni = {}) {
       + `<div class="scelte">${c.opzioni.map((o, i) => {
         const ok = o.disponibile !== false;
         return `<button type="button" data-i="${i}"${ok ? '' : ' disabled'}><span class="n">${ok ? ++n : '·'}</span>`
-          + `<span>${_esc(o.testo)}${o.etichetta && !ok ? ` <span class="req">${_esc(o.etichetta)}</span>` : ''}</span></button>`;
+          + `${o.stemma ?? ''}<span>${_esc(o.testo)}${o.etichetta && !ok ? ` <span class="req">${_esc(o.etichetta)}</span>` : ''}</span></button>`;
       }).join('')}</div>`;
     contenuto.querySelectorAll('.scelte button').forEach((b) => b.addEventListener('click', () => c.opzioni[+b.dataset.i].scegli()));
     contenuto.querySelectorAll('.tabella button').forEach((b) => b.addEventListener('click',

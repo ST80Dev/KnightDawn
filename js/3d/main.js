@@ -17,7 +17,7 @@ import { createKnight, abitoPerRango } from './knight3d.js';
 import { createCavallo } from './cavallo3d.js';
 import { createFollowCamera } from './camera.js';
 import { createCastle } from './castle3d.js';
-import { createRoccaAPezzi } from './rocca3d.js';
+import { createRoccaAPezzi, creaStendardi } from './rocca3d.js';
 import { creaCaseCampagna, quotaFinestre, creaFuocoCampo, FUOCO_CAMPO } from './edifici3d.js';
 import { createBorgoAPezzi } from './borgo3d.js';
 import { createVillaggioAPezzi, createMonasteroAPezzi, createEremoAPezzi, createMulinoAPezzi, createCapanneAPezzi, pianoDelSito } from './villaggio3d.js';
@@ -25,7 +25,7 @@ import { createPassiAPezzi, luoghiDiPasso, pianoDelPasso, raggioPasso } from './
 import { createRovinaAPezzi, createMisteroAPezzi } from './rovine3d.js';
 import { approdiDelBlocco, creaApprodo } from './approdi3d.js';
 import { raggioSito, climaDelLuogo } from '../mondo/siti.js';
-import { generaCasate, blasoneSVG, blasonaturaDi } from '../mondo/fazioni.js';
+import { generaCasate, blasoneSVG, blasonaturaDi, stemmiDiVentura, SMALTI } from '../mondo/fazioni.js';
 import { nomeCompleto } from '../mondo/nomi.js';
 import { NOMI_BIOMI } from '../mondo/carta.js';
 import { createCartaVista, CLASSI_ROCCA } from './cartaVista.js';
@@ -909,6 +909,7 @@ function aggiornaCavallo3D() {
   if (Knight.cavallo && !cavallo) {
     cavallo = createCavallo(suolo, ostacoli);
     scene.add(cavallo.object);
+    aggiornaLivrea(true);
     precompilaScena();
     cavallo.posizionaAccanto(knight.stato);
     if (!ostacoli.includes(cavallo)) ostacoli.push(cavallo);
@@ -1321,6 +1322,7 @@ function aggiornaAvvisi(dt) {
   if (!avvisi || (_tAvvisi += dt) < 1) return;
   _tAvvisi = 0;
   knight?.abito(abitoPerRango(Knight.rango));   // l'abito cambia solo quando cambia il livello
+  aggiornaLivrea();                              // colori e stemma: solo quando cambiano signore, insegne o Onore
   controllaIncarichi();
   controllaFame();
   if (inStoria() && Calendar.inVeglia && typeof vegliaMancaInvestitura === 'function' && !vegliaMancaInvestitura(Knight).length
@@ -1529,10 +1531,26 @@ function apriInvestitura(ev, luogo) {
     ],
   });
 }
+/** Lo stemma del cavaliere di ventura: tre proposte diverse da quelle delle casate; la scelta resta per sempre. */
+function scegliStemma(poi) {
+  const usati = new Set((casate?.casate ?? []).map((c) => c.blasone.chiave));
+  const proposte = stemmiDiVentura(`${carta?.seme ?? 0}:${Knight.nome}`, usati);
+  cartaCronista.mostra({
+    titolo: 'I tuoi colori',
+    testo: 'Chi non porta i colori di un signore porta i propri. L\'araldo del castello ti mostra tre scudi dipinti: quello che sceglierai sarà sulla tua sopravveste, sul tuo scudo e sulla gualdrappa del cavallo.',
+    nota: 'Lo stemma non si cambia: la gente impara a riconoscerlo.',
+    obbligata: true,
+    opzioni: proposte.map((b) => ({ testo: blasonaturaDi(b)[0].toUpperCase() + blasonaturaDi(b).slice(1), stemma: blasoneSVG(b, 34),
+      scegli: () => { Knight.stemma = { campo: b.campo, pezza: b.pezza, figura: b.figura, chiave: b.chiave }; poi(); } })),
+  });
+}
 function mostraGiuramento(passi, testi) {
   const casata = nomeCasata();
-  const sceglie = (via) => () => {
+  // Di ventura: prima lo stemma proprio, fra tre proposte (G3 passo 2, deciso dall'utente il 30/11/2026).
+  const sceglie = (via) => () => (via === 'ventura' && !Knight.stemma ? scegliStemma(() => giura(via)) : giura(via));
+  const giura = (via) => {
     vegliaInvestitura(Events._ctx(contestoEventi()), via);
+    aggiornaLivrea();
     const comeServe = via === 'giurata' ? `al servizio della ${casata}` : 'di ventura';
     annotaCronaca(`Investitura all'alba: Cavaliere Errante, ${comeServe}.`);
     salvaOra();
@@ -2306,6 +2324,35 @@ function misuraPendenze(t) {
   return `pendenza p50 ${p(0.5)}° · p90 ${p(0.9)}° · p99 ${p(0.99)}°`;
 }
 
+// ─── Livrea del cavaliere e stendardi (G3 passo 2, docs/GRAFICA_3D.md tranche B, docs/FACTIONS.md) ─────────────────
+// Giurato: i colori e lo stemma della casata; di ventura: lo stemma scelto all'investitura (o il primo dei tre proposti,
+// per le partite di prima e la Libera); nella Veglia nessuno. Onore ≥ 3 alto, ≤ −3 basso. `Knight.insegne === false`
+// (passo 3: togliersi i colori) toglie stemma e colori.
+const ONORE_LIVREA = { alto: 3, basso: -3 };
+function stemmaDiVentura() {
+  if (Knight.stemma) return Knight.stemma;
+  const usati = new Set((casate?.casate ?? []).map((c) => c.blasone.chiave));
+  return stemmiDiVentura(`${carta?.seme ?? 0}:${Knight.nome}`, usati)[0] ?? null;
+}
+function livreaCavaliere() {
+  const blasone = Knight.via === 'giurata' ? casate?.perId.get(Knight.signore)?.blasone ?? null
+    : Knight.via === 'ventura' ? stemmaDiVentura() : null;
+  const onore = Knight.onore >= ONORE_LIVREA.alto ? 'alto' : Knight.onore <= ONORE_LIVREA.basso ? 'basso' : 'medio';
+  return { blasone, onore, insegne: Knight.insegne !== false };
+}
+let _firmaLivrea = null;
+/** Ridipinge cavaliere e gualdrappa se la livrea è cambiata (o sempre, con `forza`: modelli appena creati). */
+function aggiornaLivrea(forza = false) {
+  if (!knight) return;
+  const l = livreaCavaliere();
+  const firma = `${l.blasone?.chiave ?? '-'}|${l.onore}|${l.insegne}|${!!cavallo}`;
+  if (!forza && firma === _firmaLivrea) return;
+  _firmaLivrea = firma;
+  knight.livrea(l);
+  const colori = l.insegne && l.onore !== 'basso' && l.blasone;
+  cavallo?.gualdrappa(colori ? SMALTI[l.blasone.campo] : null);
+}
+
 /**
  * M7, passo 3: le rocche dei luoghi il cui piano tocca il blocco (o gli sta a meno di 150 m), costruite in
  * coordinate del blocco. Il terreno sotto viene dal blocco e, fuori, dalla stessa quota del mondo (quotaFinale):
@@ -2327,7 +2374,14 @@ function* costruisciRocche(cx, cz, ter) {
     const rocca = yield* createRoccaAPezzi(suoloMondo, l, x, z, clima);         // cinta poligonale, porta verso il borgo (M7)
     out.push(rocca);
     // M7, passo 4: il borgo murato in pendio, addossato alla rocca.
-    if (l.piani.length > 1) out.push(yield* createBorgoAPezzi(suoloMondo, l, x, z, rocca, clima));
+    const borgo = l.piani.length > 1 ? yield* createBorgoAPezzi(suoloMondo, l, x, z, rocca, clima) : null;
+    if (borgo) out.push(borgo);
+    // G3 passo 2: stendardi della casata sul mastio e sulle porte (città e ordini: passo 4).
+    const casata = casate?.perLuogo(l.id);
+    if (casata && l.tipo === 'rocca') {
+      rocca.object.add(creaStendardi(rocca.stendardi, casata.blasone));
+      if (borgo) borgo.object.add(creaStendardi(borgo.stendardi, casata.blasone));
+    }
   }
   return out;
 }
@@ -2707,6 +2761,7 @@ function posizionaCavaliere(x, z, direzione) {
     cavallo = createCavallo(suolo, ostacoli);
     scene.add(cavallo.object);
   }
+  aggiornaLivrea(true);
   if (!cavallo) Knight.inSella = false;
   if (cavallo && !inStoria() && !Knight.cavallo) Knight.cavallo = Items.makeMount('ronzino');   // Libera di prima
   sella.passaggio = null;
