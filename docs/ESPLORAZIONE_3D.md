@@ -4456,6 +4456,21 @@ più in basso del pianerottolo e il cavaliere restava bloccato sulla soglia; par
   21 rampe, campioni ogni metro oltre il pianerottolo): con collisione su entrambi i lati 5 su 1468 (due semi) → 1026 su
   1026; corridoio di ±1,5 m dall'arrivo a 12 m dentro la porta libero su 21 rampe. La Carta non cambia.
 
+## Laghi nell'orizzonte come nel blocco (30/11/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente (seme 570549, 116,06 · 8,55 km, dopo #319 e #323): da lontano il bordo del lago mostra ancora un
+grande gradino angoloso, pareti piatte e scure a triangoli grossi, che sparisce avvicinandosi; più al largo una riga netta
+dove l'acqua cambia colore, sul limite del blocco. Misura in Node: il terreno dell'orizzonte (griglia da 62,5 m) segue
+quello esatto (scarto mediano 0,1 m, terra sopra l'acqua in 9 punti su 68 769). Il difetto è l'acqua: l'orizzonte
+abbassava sotto il terreno gli angoli dei quadrati di lago fuori dalle celle di lago della Carta, mentre il blocco disegna
+l'acqua dove l'indicatore supera la soglia. Lungo la riva, sopra la spiaggia (#309, #319), quei quadrati diventavano
+piani d'acqua inclinati e scuri: 973 su 3678 entro 6 km dal punto.
+- `creaOrizzonteAPezzi`: un angolo è nel lago se `livelloLago` lo dice (la regola del blocco); fuori, come prima, scende
+  sotto il terreno. Quadrati con angoli abbassati 973 → 250 (quelli sul bordo vero, coperti dalla riva); triangoli e tempo
+  dell'orizzonte invariati (7356; ~0,75 s in Node). La Carta non cambia.
+- [Probabile] La riga di colore sul limite del blocco è lo stesso difetto (il primo anello comincia lì): da riguardare
+  dopo l'unione.
+
 ## Fuori dal prototipo (non farlo ora)
 
 Multiplayer, server/VPS, NPC con IA, mobile/touch, modelli esterni, combattimento in 3D, ombre di

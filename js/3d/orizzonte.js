@@ -21,7 +21,6 @@ import * as THREE from 'three';
 import { quotaMondo, quotaCarta, scavaFiumi, spianaLuoghi, livelloLago, tracciatiFiumi, SCENA, OTTAVE_DETTAGLIO } from '../mondo/scena.js';
 import { creaNastro, materialeAcqua, SOPRA_PELO } from './acqua.js';
 import { derivaSeme, completa } from '../mondo/rumore.js';
-import { ACQUA } from '../mondo/carta.js';
 import { coloreMondo, materialeSuolo, nuoviStrati } from './terrain.js';
 import { MISURE_ROCCA } from './rocca3d.js';
 import { CLASSI_BORGO } from './borgo3d.js';
@@ -209,11 +208,6 @@ function* acqueOrizzonte(carta, cx, cz, anelli, colore) {
   yield;
   // Laghi: una cella degli anelli è lago se l'indicatore lo è in un angolo o al centro (come nel blocco).
   const pos = [];
-  // Un vertice è dentro il lago solo se la sua cella della Carta è lago (l'indicatore sfumato sborda oltre la riva).
-  const cellaLago = (x, z) => {
-    const i = Math.floor(z / carta.cella) * carta.cols + Math.floor(x / carta.cella);
-    return x >= 0 && z >= 0 && x < carta.cols * carta.cella && z < carta.rows * carta.cella && carta.acque?.[i] === ACQUA.LAGO;
-  };
   for (const A of anelli) {
     for (let r = 0; r < A.n; r++) {
       const z0 = -A.raggio + r * A.passo, z1 = z0 + A.passo;
@@ -228,11 +222,14 @@ function* acqueOrizzonte(carta, cx, cz, anelli, colore) {
         if (Number.isNaN(livello)) continue;
         // Ogni angolo fuori dal lago scende sotto la superficie disegnata: la cella copre anche terreno oltre la riva o
         // a valle dell'emissario, e il quadrato piatto restava sospeso (da lontano, trattini nel cielo; segnalato
-        // dall'utente tramite M1). Dentro il lago resta al livello.
+        // dall'utente tramite M1). Dentro il lago resta al livello. «Dentro» come nel blocco: dove l'indicatore supera
+        // la soglia (livelloLago), non solo nelle celle di lago della Carta. Con le celle, un quadrato su quattro lungo
+        // la riva aveva angoli abbassati sopra la spiaggia (#309, #319) e da lontano diventava una parete d'acqua
+        // inclinata e scura (segnalato dall'utente, seme 570549 a 116,06 · 8,55 km: «da lontano un gradino angoloso»).
         const v = (x, z) => {
           const r = Math.hypot(x, z);   // come il terreno
           let y = esagerata(livello, r) - abbassamento(r);
-          if (!cellaLago(cx + x, cz + z)) {
+          if (Number.isNaN(livelloLago(carta, cx + x, cz + z))) {
             const t = superficie(anelli, x, z);
             if (!Number.isNaN(t)) y = Math.min(y, t - 1);
           }
