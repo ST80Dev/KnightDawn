@@ -94,7 +94,27 @@ const COL = {
   ottone:      { tipo: 'metallo', color: '#a8853f', specular: '#4d3d1c', shininess: 30 },
   legno:       { color: '#6b4a2c' },
   fessura:     { color: '#0c0906' },
+  // Abiti dei livelli bassi (docs/GRAFICA_3D.md, «Aspetto del cavaliere per livello»): stoffe e cuoio opachi.
+  lana:        { color: '#6e5c44' },   // tunica e cappuccio del garzone
+  lanaScura:   { color: '#463a2e' },   // calze
+  imbottito:   { color: '#8c7350' },   // giaco imbottito dello scudiero
+  cuoioChiaro: { color: '#6a4628' },   // stivali, guanti, cinghie
+  pelle:       { color: '#a8806a' },   // mani del garzone (il volto resta in ombra sotto il cappuccio)
 };
+
+/**
+ * Abiti per livello (tranche A, G1 passo 6; deciso con l'utente il 30/11/2026). Stessi snodi e misure del corpo per tutti:
+ * - garzone: cappuccio di lana con mantellina, tunica fino al ginocchio, cintura, calze e scarpe; niente armi;
+ * - scudiero: cuffia di maglia, giaco imbottito, spada corta, scudo tondo di legno;
+ * - errante: cavaliere inesperto, **senza elmo**: cuffia di maglia, maglia sotto la sopravveste, spada, scudo, mantello,
+ *   speroni dorati;
+ * - veterano: il modello di prima (grande elmo, spallacci, schinieri), per la tranche C.
+ */
+export const ABITI = ['garzone', 'scudiero', 'errante', 'veterano'];
+/** Abito per il rango del cavaliere (js/knight.js, RANGHI). */
+export function abitoPerRango(rango) {
+  return rango === 'garzone' ? 'garzone' : rango === 'scudiero' ? 'scudiero' : rango === 'campione' ? 'veterano' : 'errante';
+}
 
 // ─── Costruzione del modello ────────────────────────────────────────────
 
@@ -180,8 +200,51 @@ function scarpa(m) {
   return g;
 }
 
+/** Scarpa o stivale di cuoio (abiti senza armatura); `sperone`: sperone dorato al tallone (cavaliere). */
+function scarpaCuoio(m, mat, sperone = false) {
+  const g = new THREE.Group();
+  g.add(box(0.1, 0.02, 0.26, m.cuoio, 0, -PIEDE + 0.01, 0.05));                  // suola
+  const tomaia = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), mat);
+  tomaia.scale.set(0.85, 0.7, 2.0);
+  tomaia.position.set(0, -PIEDE + 0.04, 0.06);
+  g.add(tomaia);
+  if (sperone) {
+    const arco = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.006, 4, 14, Math.PI), m.ottone);
+    arco.rotation.x = -Math.PI / 2;                             // archetto attorno al tallone, verso dietro
+    arco.position.set(0, -PIEDE + 0.045, 0.0);
+    g.add(arco);
+    const punta = cyl(0.006, 0.003, 0.05, 5, m.ottone, 0, -PIEDE + 0.045, -0.075);
+    punta.rotation.x = Math.PI / 2;                              // la punta dello sperone, dritta all'indietro
+    g.add(punta);
+  }
+  return g;
+}
+
+/** Gamba di stoffa o di maglia (abiti senza armatura): coscia, stinco, scarpa o stivale. */
+function gambaStoffa(m, x, abito) {
+  const coscia = abito === 'errante' ? m.maglia : m.lanaScura;
+  const stivale = abito !== 'garzone';
+  const caviglia = pivot(0, -STINCO, 0, scarpaCuoio(m, stivale ? m.cuoioChiaro : m.cuoio, abito === 'errante'));
+  const ginocchio = pivot(0, -COSCIA, 0,
+    stivale
+      ? tornio([[0.0, -STINCO + 0.005], [0.05, -STINCO + 0.01], [0.054, -0.2], [0.064, -0.08], [0.068, -0.03],
+        [0.0, -0.03]], m.cuoioChiaro, { seg: 14, sz: 1.1 })                              // stivale fin sotto il ginocchio
+      : tornio([[0.0, -STINCO + 0.005], [0.044, -STINCO + 0.01], [0.05, -0.2], [0.058, -0.1], [0.055, 0.0],
+        [0.0, 0.0]], coscia, { seg: 12, sz: 1.1 }),                                     // calza
+    ...(stivale ? [tornio([[0.06, -0.03], [0.058, 0.02], [0.0, 0.02]], coscia, { seg: 12, sz: 1.1 })] : []),
+    caviglia,
+  );
+  const anca = pivot(x, ALTEZZA_ANCA, 0,
+    tornio([[0.0, 0.02], [0.085, 0.02], [0.086, -0.1], [0.072, -0.3], [0.062, -COSCIA + 0.02],
+      [0.0, -COSCIA + 0.02]], coscia, { seg: 14, sz: 1.05 }),
+    ginocchio,
+  );
+  return { anca, ginocchio, caviglia };
+}
+
 /** Gamba: anca → coscia → ginocchio → stinco → caviglia → piede. */
-function gamba(m, x) {
+function gamba(m, x, abito = 'veterano') {
+  if (abito !== 'veterano') return gambaStoffa(m, x, abito);
   const esterno = Math.sign(x) || 1;   // lato esterno della gamba (+X per la sinistra)
   const caviglia = pivot(0, -STINCO, 0, scarpa(m));
 
@@ -211,27 +274,44 @@ function gamba(m, x) {
   return { anca, ginocchio, caviglia };
 }
 
-/** Guanto di ferro: polsino svasato, dorso a lamine, dita chiuse a pugno, pollice. */
-function guanto(m) {
+/** Guanto di ferro (o di cuoio, o la mano nuda con `mat`): polsino svasato, dorso, dita chiuse a pugno, pollice. */
+function guanto(m, mat = m.acciaioScuro, polsino = true) {
   const g = new THREE.Group();
-  g.add(tornio([[0.046, 0.0], [0.05, -0.02], [0.066, -0.07], [0.064, -0.08]], m.acciaioScuro));     // polsino
-  const dorso = new THREE.Mesh(new THREE.SphereGeometry(0.048, 14, 10), m.acciaioScuro);
+  if (polsino) g.add(tornio([[0.046, 0.0], [0.05, -0.02], [0.066, -0.07], [0.064, -0.08]], mat));   // polsino
+  const dorso = new THREE.Mesh(new THREE.SphereGeometry(0.048, 14, 10), mat);
   dorso.scale.set(0.75, 1.25, 1.0);
   dorso.position.set(0, -0.12, 0.005);
   g.add(dorso);
-  const dita = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, 0.06, 4, 10), m.acciaioScuro);
+  const dita = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, 0.06, 4, 10), mat);
   dita.rotation.z = Math.PI / 2;
   dita.position.set(0, -0.165, 0.03);
   g.add(dita);
-  const pollice = new THREE.Mesh(new THREE.CapsuleGeometry(0.016, 0.04, 4, 8), m.acciaioScuro);
+  const pollice = new THREE.Mesh(new THREE.CapsuleGeometry(0.016, 0.04, 4, 8), mat);
   pollice.rotation.x = 0.6;
   pollice.position.set(0, -0.125, 0.055);
   g.add(pollice);
   return g;
 }
 
+/** Braccio di stoffa, imbottito o di maglia (abiti senza armatura). Stessi snodi del braccio d'armatura. */
+function braccioStoffa(m, x, abito) {
+  const mat = { garzone: m.lana, scudiero: m.imbottito, errante: m.maglia }[abito];
+  const mano = abito === 'garzone' ? guanto(m, m.pelle, false) : guanto(m, m.cuoioChiaro);
+  const gomito = pivot(0, -0.30, 0,
+    tornio([[0.0, 0.02], [0.05, 0.02], [0.052, -0.06], [0.046, -0.2], [0.042, -0.25], [0.0, -0.25]], mat,
+      { seg: 12, sz: 1.05 }),                                  // avambraccio
+    pivot(0, -0.24, 0, mano),
+  );
+  const spalla = pivot(x, 0.42, 0,
+    tornio([[0.0, 0.03], [0.07, 0.02], [0.07, -0.08], [0.058, -0.28], [0.0, -0.3]], mat, { seg: 12, sz: 1.05 }),
+    gomito,
+  );
+  return { spalla, gomito, mano: gomito.children[gomito.children.length - 1] };
+}
+
 /** Braccio: spalla → braccio → gomito → avambraccio → guanto. Restituisce { spalla, gomito }. */
-function braccio(m, x) {
+function braccio(m, x, abito = 'veterano') {
+  if (abito !== 'veterano') return braccioStoffa(m, x, abito);
   const esterno = Math.sign(x) || 1;
   const cubitiera = calotta(0.06, 1.3, m.acciaio, 16);
   cubitiera.rotation.x = -Math.PI / 2;                         // cupola rivolta all'indietro (gomito)
@@ -328,6 +408,55 @@ function elmo(m) {
       g.add(foro);
     }
   }
+  return g;
+}
+
+/**
+ * Copricapo che lascia il volto in ombra (niente volto scoperto: con le primitive sembrerebbe un manichino):
+ * cappuccio di lana con la punta dietro (garzone) o cuffia di maglia con il camaglio sul collo (scudiero, errante).
+ * Origine alla base del collo, come l'elmo.
+ */
+function cappuccio(m, mat, punta) {
+  const g = new THREE.Group();
+  g.add(tornio([[0.0, -0.06], [0.13, -0.06], [0.125, 0.02], [0.128, 0.12], [0.124, 0.2], [0.106, 0.26],
+    [0.07, 0.295], [0.0, 0.31]], mat, { seg: 18, sz: 1.08 }));
+  // volto in ombra nell'apertura
+  const viso = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 8), m.fessura);
+  viso.scale.set(0.95, 1.15, 0.45);
+  viso.position.set(0, 0.15, 0.112);
+  g.add(viso);
+  // orlo dell'apertura, un poco in rilievo
+  const orlo = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.012, 5, 16), mat);
+  orlo.scale.set(0.95, 1.2, 1);
+  orlo.position.set(0, 0.15, 0.118);
+  g.add(orlo);
+  if (punta) {                                                 // la punta del cappuccio ricade sulla nuca
+    const p = mesh(new THREE.ConeGeometry(0.05, 0.22, 8), mat, 0, 0.2, -0.13);
+    p.rotation.x = -2.3;
+    g.add(p);
+  }
+  return g;
+}
+
+/** Mantellina del cappuccio o camaglio della cuffia: sulle spalle, sopra il busto (non gira con la testa). */
+function mantellina(mat, larga) {
+  return tornio([[0.12, 0.6], [0.2, 0.52], [larga, 0.4], [larga + 0.01, 0.36]], mat,
+    { seg: 20, sz: 0.72 });
+}
+
+/** Scudo tondo di legno dello scudiero, con bordo di cuoio e umbone di ferro; faccia verso +Z. */
+function scudoTondo(m) {
+  const g = new THREE.Group();
+  const t = cyl(0.27, 0.27, 0.025, 20, m.legno);
+  t.rotation.x = Math.PI / 2;
+  g.add(t);
+  const bordo = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.014, 5, 24), m.cuoioChiaro);
+  g.add(bordo);
+  const umbone = calotta(0.06, 1.3, m.acciaioScuro, 12);
+  umbone.rotation.x = Math.PI / 2;
+  umbone.scale.set(1, 0.6, 1);
+  umbone.position.z = 0.012;
+  g.add(umbone);
   return g;
 }
 
@@ -445,29 +574,35 @@ function mantello(m) {
   return new THREE.Mesh(geo, m.mantello);
 }
 
-function buildModel() {
+function buildModel(abito = 'veterano') {
   const m = materiali();
+  const armatura = abito === 'veterano';
+  // Stoffa del busto e della falda: tunica (garzone), giaco imbottito (scudiero), sopravveste (errante, veterano).
+  const veste = { garzone: m.lana, scudiero: m.imbottito }[abito] ?? m.sopraveste;
+  const sotto = { garzone: m.lana, scudiero: m.imbottito }[abito] ?? m.maglia;     // gonnellino sotto la veste
 
   const root = new THREE.Group();            // posizione e orientamento nel mondo
   root.name = 'cavaliere';
+  root.userData.abito = abito;
   const corpo = new THREE.Group();           // oscillazione verticale del passo
   root.add(corpo);
 
-  // Bacino: gonnellino di maglia sotto la sopraveste, e gambe
-  corpo.add(tornio([[0.17, 1.02], [0.19, 0.94], [0.205, 0.84], [0.0, 0.84]], m.maglia,
-    { seg: 20, sz: 0.68 }));
-  const gambaD = gamba(m, -ANCA_X);
-  const gambaS = gamba(m, ANCA_X);
+  // Bacino: gonnellino sotto la veste, e gambe
+  corpo.add(tornio([[0.17, 1.02], [0.19, 0.94], [0.205, 0.84], [0.0, 0.84]], sotto,
+    { seg: armatura ? 20 : 14, sz: 0.68 }));
+  const gambaD = gamba(m, -ANCA_X, abito);
+  const gambaS = gamba(m, ANCA_X, abito);
   corpo.add(gambaD.anca, gambaS.anca);
 
   // Busto: pivot alla vita, ruota per inclinarsi in corsa
   const busto = pivot(0, 0.98, 0);
   corpo.add(busto);
-  // torso coperto dalla sopraveste: vita, petto ampio, spalle, collo
+  // torso coperto dalla veste: vita, petto ampio, spalle, collo
   busto.add(tornio([[0.0, -0.02], [0.175, -0.02], [0.185, 0.08], [0.215, 0.24], [0.22, 0.33],
-    [0.2, 0.42], [0.13, 0.5], [0.0, 0.5]], m.sopraveste, { seg: 24, sz: 0.62 }));
-  // falda della sopraveste, aperta in basso (le gambe ci si muovono dentro)
-  busto.add(tornio([[0.185, 0.03], [0.205, -0.08], [0.255, -0.3], [0.265, -0.34]], m.sopraveste,
+    [0.2, 0.42], [0.13, 0.5], [0.0, 0.5]], veste, { seg: 24, sz: abito === 'scudiero' ? 0.68 : 0.62 }));
+  // falda, aperta in basso (le gambe ci si muovono dentro): la tunica del garzone arriva al ginocchio
+  const falda = { garzone: -0.44, scudiero: -0.3 }[abito] ?? -0.34;
+  busto.add(tornio([[0.185, 0.03], [0.205, -0.08], [0.255, falda + 0.04], [0.265, falda]], veste,
     { seg: 24, sz: 0.66 }));
   // cintura con fibbia
   const cintura = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.022, 6, 28), m.cuoio);
@@ -475,47 +610,66 @@ function buildModel() {
   cintura.scale.set(1, 0.65, 0.8);
   cintura.position.y = 0.0;
   busto.add(cintura);
-  busto.add(box(0.06, 0.05, 0.015, m.ottone, 0, 0.0, 0.122));
-  // croce sul petto (passo 2: disegnata nella trama della stoffa)
-  const palo = new THREE.BoxGeometry(0.055, 0.3, 0.008, 1, 4, 1);
-  const fascia = new THREE.BoxGeometry(0.22, 0.055, 0.008, 8, 1, 1);
-  for (const [geo, y] of [[palo, 0.25], [fascia, 0.3]]) {
-    geo.translate(0, y, 0.134);
-    busto.add(new THREE.Mesh(incurva(geo, 1.4), m.ottone));
+  busto.add(box(0.06, 0.05, 0.015, abito === 'garzone' ? m.cuoioChiaro : m.ottone, 0, 0.0, 0.122));
+  if (abito === 'scudiero') {
+    // trapuntature del giaco: due fasce orizzontali più scure
+    for (const y of [0.14, 0.28]) busto.add(tornio([[0.214 - (y - 0.14) * 0.05, y + 0.012], [0.214 - (y - 0.14) * 0.05, y - 0.012]],
+      m.cuoioChiaro, { seg: 24, sz: 0.69 }));
   }
-  // spallacci e gorgiera
-  for (const sx of [-1, 1]) {
-    const sp = spallaccio(m, sx);
-    sp.position.set(0.25 * sx, 0.43, 0);
-    busto.add(sp);
+  if (abito === 'errante' || armatura) {
+    // croce sul petto (passo 2: disegnata nella trama della stoffa)
+    const palo = new THREE.BoxGeometry(0.055, 0.3, 0.008, 1, 4, 1);
+    const fascia = new THREE.BoxGeometry(0.22, 0.055, 0.008, 8, 1, 1);
+    for (const [geo, y] of [[palo, 0.25], [fascia, 0.3]]) {
+      geo.translate(0, y, 0.134);
+      busto.add(new THREE.Mesh(incurva(geo, 1.4), m.ottone));
+    }
   }
-  busto.add(tornio([[0.0, 0.46], [0.13, 0.46], [0.11, 0.52], [0.092, 0.58], [0.0, 0.58]], m.acciaio,
-    { seg: 24, sz: 0.95 }));
 
-  // Testa: grande elmo
-  const testa = pivot(0, 0.56, 0, elmo(m));
+  let testa;
+  if (armatura) {
+    // spallacci e gorgiera
+    for (const sx of [-1, 1]) {
+      const sp = spallaccio(m, sx);
+      sp.position.set(0.25 * sx, 0.43, 0);
+      busto.add(sp);
+    }
+    busto.add(tornio([[0.0, 0.46], [0.13, 0.46], [0.11, 0.52], [0.092, 0.58], [0.0, 0.58]], m.acciaio,
+      { seg: 24, sz: 0.95 }));
+    testa = pivot(0, 0.56, 0, elmo(m));                  // grande elmo
+  } else {
+    // cappuccio con mantellina (garzone) o cuffia di maglia con camaglio (scudiero, errante): il volto resta in ombra
+    const mat = abito === 'garzone' ? m.lana : m.maglia;
+    busto.add(mantellina(mat, abito === 'garzone' ? 0.27 : 0.24));
+    testa = pivot(0, 0.56, 0, cappuccio(m, mat, abito === 'garzone'));
+  }
   busto.add(testa);
 
   // Braccia: destro libero, sinistro regge lo scudo
-  const braccioD = braccio(m, -0.29);
-  const braccioS = braccio(m, 0.29);
+  const braccioD = braccio(m, -0.29, abito);
+  const braccioS = braccio(m, 0.29, abito);
   busto.add(braccioD.spalla, braccioS.spalla);
-  const sc = scudo(m);
-  sc.rotation.y = Math.PI / 2;               // faccia verso l'esterno (+X)
-  sc.position.set(0.09, -0.14, 0.04);
-  braccioS.gomito.add(sc);
+  if (abito !== 'garzone') {
+    const sc = abito === 'scudiero' ? scudoTondo(m) : scudo(m);
+    sc.rotation.y = Math.PI / 2;               // faccia verso l'esterno (+X)
+    sc.position.set(0.09, -0.14, 0.04);
+    braccioS.gomito.add(sc);
+  }
   const torcia = torciaInMano(m);
   braccioD.mano.add(torcia.g);
 
-  // Spada al fianco sinistro, inclinata con l'elsa in avanti
-  const spada = spadaNelFodero(m);
-  spada.position.set(0.25, 0.04, 0.02);
-  spada.rotation.set(0.62, 0, 0.1);
-  busto.add(spada);
+  // Spada al fianco sinistro, inclinata con l'elsa in avanti (corta per lo scudiero)
+  if (abito !== 'garzone') {
+    const spada = spadaNelFodero(m);
+    spada.position.set(0.25, 0.04, 0.02);
+    spada.rotation.set(0.62, 0, 0.1);
+    if (abito === 'scudiero') spada.scale.setScalar(0.78);
+    busto.add(spada);
+  }
 
-  // Mantello appeso dietro le spalle
-  const cappa = mantello(m);
-  const attaccoMantello = pivot(0, 0.47, -0.15, cappa);
+  // Mantello appeso dietro le spalle (il pivot c'è sempre: lo muove l'animazione)
+  const attaccoMantello = pivot(0, 0.47, -0.15);
+  if (abito === 'errante' || armatura) attaccoMantello.add(mantello(m));
   busto.add(attaccoMantello);
 
   return {
@@ -562,9 +716,20 @@ const avvicina = (rate, dt) => 1 - Math.exp(-rate * dt);   // fattore di lerp in
  * @param {Array<{spingiFuori:(x:number, z:number, r:number) => ({x:number, z:number}|null)}>} [ostacoli]
  *   oggetti solidi (es. il castello): spingono il cavaliere fuori dal loro ingombro
  */
-export function createKnight(terrain, start = { x: 0, z: 0, direzione: Math.PI }, ostacoli = []) {
+/** Copia la posa (posizione, rotazione, scala degli snodi) da un modello all'altro: il cambio d'abito non fa scatti. */
+function copiaPosa(da, a) {
+  const snodi = (x) => [x.root, x.corpo, x.busto, x.testa, x.mantello,
+    ...[x.gambaD, x.gambaS].flatMap((g) => [g.anca, g.ginocchio, g.caviglia]),
+    ...[x.braccioD, x.braccioS].flatMap((b) => [b.spalla, b.gomito])];
+  const A = snodi(a), D = snodi(da);
+  D.forEach((o, i) => { A[i].position.copy(o.position); A[i].quaternion.copy(o.quaternion); A[i].scale.copy(o.scale); });
+  a.root.rotation.order = da.root.rotation.order;
+  a.torcia.g.visible = da.torcia.g.visible;
+}
+
+export function createKnight(terrain, start = { x: 0, z: 0, direzione: Math.PI }, ostacoli = [], abito = 'veterano') {
   const cfg = { ...KNIGHT_CFG };
-  const mod = buildModel();
+  let mod = buildModel(abito);
   const ombra = buildOmbra();
   const object = new THREE.Group();
   object.add(mod.root, ombra);
@@ -1081,6 +1246,24 @@ export function createKnight(terrain, start = { x: 0, z: 0, direzione: Math.PI }
     },
     /** Torcia in mano, accesa o no (viaggio di notte). */
     torcia(accesa) { mod.torcia.g.visible = !!accesa; },
+    /**
+     * Abito per livello (ABITI): ricostruisce il modello solo se cambia, con la stessa posa. Si chiama quando cambia il
+     * livello, mai per fotogramma. Ritorna true se l'abito è cambiato.
+     */
+    abito(nome) {
+      if (!ABITI.includes(nome) || mod.root.userData.abito === nome) return false;
+      const nuovo = buildModel(nome);
+      copiaPosa(mod, nuovo);
+      object.remove(mod.root);
+      mod.root.traverse((o) => {
+        o.geometry?.dispose();
+        for (const mt of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) mt.dispose();
+      });
+      mod = nuovo;
+      gambe[0].mod = mod.gambaD; gambe[1].mod = mod.gambaS;
+      object.add(mod.root);
+      return true;
+    },
     /** Posizione della fiamma della torcia (coordinate della scena), per la luce vicina. */
     puntoTorcia(out = new THREE.Vector3()) { return mod.torcia.fiamma.getWorldPosition(out); },
     /** Mani (pugni) del cavaliere nel mondo: [sinistra, destra], per le redini in sella. */

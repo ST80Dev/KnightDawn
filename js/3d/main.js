@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { loadTerrain, componiSuolo, createTerrainAPezzi, coloreMondo, coloreStrada, cuociSuolo, cuociOrizzonteAPezzi } from './terrain.js';
-import { createKnight } from './knight3d.js';
+import { createKnight, abitoPerRango } from './knight3d.js';
 import { createCavallo } from './cavallo3d.js';
 import { createFollowCamera } from './camera.js';
 import { createCastle } from './castle3d.js';
@@ -1224,6 +1224,7 @@ const DIREZIONI = ['a nord', 'a nord-est', 'a est', 'a sud-est', 'a sud', 'a sud
 function aggiornaAvvisi(dt) {
   if (!avvisi || (_tAvvisi += dt) < 1) return;
   _tAvvisi = 0;
+  knight?.abito(abitoPerRango(Knight.rango));   // l'abito cambia solo quando cambia il livello
   controllaIncarichi();
   controllaFame();
   if (inStoria() && Calendar.inVeglia && typeof vegliaMancaInvestitura === 'function' && !vegliaMancaInvestitura(Knight).length
@@ -2396,7 +2397,7 @@ function ripristinaCavallo(sc) {
 function posizionaCavaliere(x, z, direzione) {
   x += scostamento.x; z += scostamento.z;
   if (!knight) {
-    knight = createKnight(suolo, { x, z, direzione }, ostacoli);
+    knight = createKnight(suolo, { x, z, direzione }, ostacoli, abitoPerRango(Knight.rango));
     scene.add(knight.object);
   } else {
     Object.assign(knight.stato, { x, z, direzione, velocita: 0, velAngolare: 0, velEffettiva: 0 });
