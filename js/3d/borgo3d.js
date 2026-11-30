@@ -43,7 +43,7 @@ const RIEMPI = { passo: 2.6, orto: 0.12, maxVia: 26 };   // m fra i tentativi; q
 // nominati lungo la via principale dalla porta, piazza del mercato (raggio m) a metà della via con banchi e loggia,
 // chiesa nella sede maggiore; torriCasa: quota di case-torre nella metà del borgo verso la rocca.
 
-const PORTA = { larghezza: 3.6, imposta: 3.0, torreLarghezza: 8, torreProfondita: 6, sporgenza: 1, sopraMura: 3.5 };
+const PORTA = { larghezza: 4.5, imposta: 3.4, torreLarghezza: 8.5, torreProfondita: 6, sporgenza: 1, sopraMura: 3.5 };   // varco per carri
 // RAMPA_PORTA (fuori dalla porta, fino al terreno; anche la rampa lungo il muro) viene da js/mondo/luoghi.js.
 const TRATTO = 6;                          // m: lunghezza dei gradoni delle mura sul pendio
 const SCARPA = 0.15;                       // inclinazione della scarpa alla base delle mura (tangente)
@@ -477,11 +477,8 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
         const b = lontanoDalBorgo(r, r.B) > lontanoDalBorgo(r, -r.B) ? r.B + 0.25 : -r.B - 0.25;
         parapetto(r, -r.A, b, r.A, b);
       } else if (r.parte === 'pianerottolo') {
-        // Bordo esterno (lontano dalla porta) e il lato dove non parte la rampa.
-        parapetto(r, r.A, -r.B, r.A, r.B);
-        const tratto0 = rampeMuro.find((x) => x.parte === 'tratto');
-        const lato = tratto0 ? Math.sign((tratto0.c[0] - r.c[0]) * -r.av + (tratto0.c[1] - r.c[1]) * r.au) : 1;
-        parapetto(r, -r.A + 1.2, -lato * r.B, r.A, -lato * r.B);
+        // La rampa prosegue in asse dal lato lontano dalla porta: parapetti sui due fianchi.
+        for (const lato of [-1, 1]) parapetto(r, -r.A + 1.2, lato * (r.B + 0.25), r.A, lato * (r.B + 0.25));
       }
       // Ripiano d'angolo (r.parte === 'angolo'): solo il lastricato, raccorda due tratti allo spigolo della cinta.
     }
