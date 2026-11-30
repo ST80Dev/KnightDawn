@@ -26,6 +26,7 @@ import { createRovinaAPezzi, createMisteroAPezzi } from './rovine3d.js';
 import { approdiDelBlocco, creaApprodo } from './approdi3d.js';
 import { raggioSito, climaDelLuogo } from '../mondo/siti.js';
 import { generaCasate } from '../mondo/fazioni.js';
+import { nomeCompleto } from '../mondo/nomi.js';
 import { NOMI_BIOMI } from '../mondo/carta.js';
 import { createCartaVista, CLASSI_ROCCA } from './cartaVista.js';
 import { mostraMenuAvvio, chiavePartita, creaCartaCronista, creaScrittoio, nomeCasuale, creaMeridiana, creaCombattimento, mostraMorte } from './interfaccia.js';
@@ -1596,10 +1597,55 @@ function controllaIncarichi() {
   if (ctx.luogo) for (const d of Incarichi.daAnnunciare(ctx)) {
     annotaNotizia({ tipo: 'voce', tag: 'incarico.' + d.id, chi: d.offerta.voce.chi, fonte: 'sentito qui attorno', testo: d.offerta.voce.testo });
   }
+  controllaScorte(ctx);
   if (cronista || percorso || sella.passaggio) return;
-  const t = Incarichi.tappaQui({ x, z, neiLuoghi: vicinoAiLuoghi(x, z) });
+  const carriQui = carri ? carri.vicini(knight.stato.x, knight.stato.z, SCORTA.vicino) : [];
+  const t = Incarichi.tappaQui({ x, z, neiLuoghi: vicinoAiLuoghi(x, z), carri: carriQui });
   if (t) mostraTappa(t.ist, t.tid);
 }
+// Scorta ai carri (carri3d.js: vicini, trattieni, esito). Il carro legato a un incarico resta in vita finché dura la
+// scorta (trattieni); gli esiti (arrivato, sparito, cavaliere troppo lontano, agguato a metà strada) li decide
+// Incarichi.scortaTick. Un carro non più legato a una scorta torna normale.
+const SCORTA = { vicino: 80, cerca: 5000 };
+const _carriTrattenuti = new Set();
+function controllaScorte(ctx) {
+  if (!carri) return;
+  const legati = new Set();
+  for (const ist of [...Incarichi.attivi]) {
+    if (!Incarichi.scortaDi(ist)) continue;
+    if (ist.carro != null && !ist.trattenuto) ist.trattenuto = carri.trattieni(ist.carro, true);
+    const c = ist.carro != null ? carri.vicini(knight.stato.x, knight.stato.z, SCORTA.cerca).find((v) => v.id === ist.carro) : null;
+    const nome = Incarichi.scortaTick(ist, { esito: ist.carro != null ? carri.esito(ist.carro) : null,
+      metri: c ? c.verso.metri : Infinity, distanza: c ? c.distanza : Infinity }, ctx);
+    if (nome) salvaOra();
+    if (ist.carro != null && Incarichi.attivi.includes(ist)) legati.add(ist.carro);
+  }
+  for (const a of Incarichi.attivi) if (a.carro != null && a.trattenuto) legati.add(a.carro);
+  for (const id of _carriTrattenuti) if (!legati.has(id)) carri.trattieni(id, false);
+  _carriTrattenuti.clear();
+  for (const id of legati) _carriTrattenuti.add(id);
+}
+// Voci di strada (carri3d.js, battute dei viandanti): metà delle volte una voce su un incarico offerto in un luogo vicino
+// (fra 1 e 8 km), col nome del luogo se ce l'ha. Ogni voce una volta sola per luogo e incarico.
+if (typeof Incarichi !== 'undefined') Incarichi.voceDiStrada = ({ x, z }) => {
+  if (!incarichiAttivi() || !carta) return null;
+  const cand = [...(carta.luoghi ?? []).map((l) => ({ l, info: luogoInfo(l) })),
+    ...(carta.siti ?? []).filter((s) => s.tipo === 'villaggio').map((s) => ({ l: s, info: luogoInfo({ sito: s }) }))]
+    .map((c) => ({ ...c, d: Math.hypot(c.l.x - x, c.l.z - z) })).filter((c) => c.d > 1000 && c.d < 8000).sort((a, b) => a.d - b.d);
+  for (const { l, info, d } of cand) {
+    const ctx = ctxIncarichi(info);
+    for (const def of Object.values(Incarichi.catalogo)) {
+      const k = 'strada:' + def.id + '@' + info.id;
+      if (!def.offerta.voce || Incarichi.annunciati.includes(k) || !Incarichi.offribile(def, ctx)) continue;
+      if (info.tipo === 'villaggio' && def.offerta.dove.luogo !== 'villaggio') continue;   // nei villaggi non ci sono tutte le porte
+      Incarichi.annunciati.push(k);
+      const dir = DIREZIONI[Math.round(((Math.atan2(l.x - x, -(l.z - z)) / (Math.PI * 2)) * 8 + 8)) % 8];
+      const dove = nomeCompleto(l) ? `a ${nomeCompleto(l)}` : 'laggiù';
+      return { testo: `«${def.offerta.voce.testo.replace(/\.$/, '')}: ${dove}, ${dir}, ${cammino(d)}.»` };
+    }
+  }
+  return null;
+};
 /** Consigli negli avvisi: un incarico aperto il cui tempo sta per finire (meno di mezza giornata). */
 function consigliIncarichi() {
   if (!incarichiAttivi()) return [];
