@@ -32,7 +32,7 @@ import { mostraMenuAvvio, chiavePartita, creaCartaCronista, creaScrittoio, nomeC
 import { creaAvvisi, SEZIONI, sezioneDi } from './avvisi.js';
 import { creaDiario } from './diario.js';
 import { creaMinimappa } from './minimappa.js';
-import { creaViaggio, pagaViaggio } from './viaggio.js';
+import { creaViaggio, creaCammino } from './viaggio.js';
 import { meteDellaCarta } from '../mondo/viaggio.js';
 import { creaOrizzonteAPezzi } from './orizzonte.js';
 import { creaAcqueScena, creaPonti, suoloStrade, ritagliaStradeNeiPaesi } from './acqua.js';
@@ -2699,6 +2699,8 @@ async function init() {
   const statoCavallo = () => (cavallo && !Knight.inSella && !sella.passaggio
     ? { dx: cavallo.stato.x - knight.stato.x, dz: cavallo.stato.z - knight.stato.z, direzione: cavallo.stato.direzione } : null);
   Save.statoScena = () => {
+    const c = camminoCarta.posizione;           // in viaggio sulla Carta: si riprende dove è arrivato il segnalino
+    if (c) return { terreno: 'mondo', seme: carta.seme, cx: Math.round(c.x), cz: Math.round(c.z), x: 0, z: 0, direzione: c.direzione, cavallo: null };
     const k = knight.stato;
     return scenaAttuale.tipo === 'tavullia'
       ? { terreno: 'tavullia', seme: carta?.seme, x: k.x, z: k.z, direzione: k.direzione, cavallo: statoCavallo() }
@@ -2739,7 +2741,7 @@ async function init() {
     get legnaBlocco() { return legnaBlocco; }, get fuocoCampo() { return fuocoCampo; },
     caricaScena, posizionaCavaliere, minimappa,
     /** Viaggio sulla Carta (G2): kd.viaggio.proponi(kd.mete()[i]) dalla console. */
-    get viaggio() { return viaggio; }, mete: () => meteNote(),
+    get viaggio() { return viaggio; }, get cammino() { return camminoCarta; }, mete: () => meteNote(),
     /** M7, passo 9: ricentra il blocco (su { x, z } del mondo, o sul cavaliere) — per il percorso di prova. */
     cambiaBlocco: (x, z) => cambiaBlocco(Number.isFinite(x) && Number.isFinite(z) ? { x, z } : null),
     get cambiBlocco() { return { quanti: cambiBlocco, ms: msCambioBlocco, totale: msTotaleBlocco, inCorso: !!preparazione, ultimo: ultimoCambio }; },
@@ -2797,20 +2799,24 @@ const cartaVista = createCartaVista(document.body, {
   regione: () => regione,                  // mondo della partita: le anteprime della vista restano nello stesso mondo
   generaCarta: (seme, avanzamento, regione) => generaCartaAsincrona(seme, { avanzamento, cache: !PARAMETRI.has('rigenera'), regione }),
   verificaSemi,
-  posizione: () => (scenaAttuale?.tipo === 'mondo' && knight
-    ? { x: (scenaAttuale.cx + knight.stato.x) / carta.cella, y: (scenaAttuale.cz + knight.stato.z) / carta.cella,
-      direzione: knight.stato.direzione }
-    : null),
+  posizione: () => {
+    const c = camminoCarta.posizione;                                    // in viaggio: il segnalino sul percorso
+    if (c) return { x: c.x / carta.cella, y: c.z / carta.cella, direzione: c.direzione };
+    return scenaAttuale?.tipo === 'mondo' && knight
+      ? { x: (scenaAttuale.cx + knight.stato.x) / carta.cella, y: (scenaAttuale.cz + knight.stato.z) / carta.cella,
+        direzione: knight.stato.direzione }
+      : null;
+  },
   // Viaggio (G2): le mete conosciute si agganciano col puntatore; il clic apre il riquadro con il costo.
   mete: () => meteNote(),
-  onMeta: (c, meta, tappa) => { if (nelMondo() && c === carta) viaggio.proponi(meta, tappa); },
+  onMeta: (c, meta, tappa) => { if (nelMondo() && c === carta && !camminoCarta.attivo) viaggio.proponi(meta, tappa); },
   onPunto: (c, x, z, tappa) => {
-    if (!nelMondo() || c !== carta) return false;
+    if (!nelMondo() || c !== carta || camminoCarta.attivo) return false;
     viaggio.proponi(puntoScelto(x, z), tappa);
     return true;
   },
-  percorso: () => viaggio.percorso,
-  tappe: () => viaggio.tappe,
+  percorso: () => camminoCarta.restante ?? viaggio.percorso,
+  tappe: () => (camminoCarta.attivo ? null : viaggio.tappe),
   onScegli: (c, x, y) => {
     if (!soloInLibera('Il clic sulla Carta che porta lì')) return;
     entraDallaCarta(c, x, y).catch((err) => { console.error('[scena]', err); messaggio(`Errore: ${err.message}`); });
@@ -2928,7 +2934,8 @@ const minimappa = creaMinimappa(document.body, {
 
 // ─── Viaggio sulla Carta (G2; js/3d/viaggio.js, percorso e costi in js/mondo/viaggio.js) ──────────────────────────
 // Si sceglie una meta conosciuta sulla Carta o sulla minimappa grande; il riquadro dice il costo; «Parti» porta lì.
-// In Libera subito e gratis; in Storia (passo 1) tempo e Forza si pagano d'un colpo.
+// In Libera subito e gratis; in Storia (passo 2) il cammino si vede sulla Carta (creaCammino): ore e Forza scorrono,
+// la sera e la stanchezza chiedono che fare, «Fermati qui» porta nella Scena in quel punto.
 const cartaViaggio = creaCartaCronista({
   classe: 'di-lato',
   onApri: () => { cronista = true; tasti.clear(); if (_invitoPorta) _invitoPorta.hidden = true; },
@@ -2966,13 +2973,22 @@ const FRASI_FUORI_STRADA = [
   ['Lasci la strada.', 'Ti apri il passo fra erba alta e sterpi.'],
   ['Tagli per i campi.', 'Scegli il passo dove il terreno regge.'],
 ];
-/** Il viaggio scelto: paga (in Storia), carica la Scena all'arrivo e racconta. */
+/** Il viaggio scelto: in Libera subito nella Scena d'arrivo; in Storia il cammino sulla Carta. */
 async function viaggiaFinoA(v) {
   if (!nelMondo()) return;
-  const prima = istantanea();
-  if (!v.gratis) pagaViaggio(v, typeof Conoscenza !== 'undefined' && Conoscenza.attiva ? Conoscenza : null, { percorso: CONOSCENZA.percorso, intravisto: CONOSCENZA.intravisto });
-  cartaVista.chiudi();
-  // Rocche, città e monasteri: la Scena centrata sul luogo, come «Vai a»; gli altri siti: centrata sull'arrivo.
+  if (v.gratis) {
+    cartaVista.chiudi();
+    await entraNellArrivo(v);
+    messaggio(`${v.meta.punto ? 'Sei arrivato' : `Sei presso ${v.meta.nome}`} (Libera: viaggio immediato).`, 3500);
+    return;
+  }
+  _primaDelViaggio = istantanea();
+  if (!cartaVista.aperta) cartaVista.apri();
+  camminoCarta.avvia(v);
+}
+let _primaDelViaggio = null, _tCarta = 0;
+/** La Scena all'arrivo: rocche, città e monasteri centrate sul luogo (come «Vai a»), gli altri sull'arrivo. */
+async function entraNellArrivo(v) {
   const centro = v.meta.luogo ? { cx: Math.round(v.meta.luogo.x), cz: Math.round(v.meta.luogo.z) }
     : { cx: Math.round(v.arrivo.x), cz: Math.round(v.arrivo.z) };
   await caricaScena({ tipo: 'mondo', ...centro });
@@ -2980,11 +2996,58 @@ async function viaggiaFinoA(v) {
   posizionaCavaliere(p.x, p.z, v.arrivo.direzione);
   scriviIndirizzo();
   salvaOra();
+}
+const camminoCarta = creaCammino({
+  cronista: cartaViaggio,
+  inSella: () => !!(Knight.inSella && cavallo),
+  conoscenza: () => (typeof Conoscenza !== 'undefined' && Conoscenza.attiva ? Conoscenza : null),
+  raggi: () => (Calendar.eNotte() ? { percorso: CONOSCENZA.percorsoNotte, intravisto: CONOSCENZA.intravistoNotte }
+    : { percorso: CONOSCENZA.percorso, intravisto: CONOSCENZA.intravisto }),
+  accampa: (p) => accampaSullaCarta(p),
+  onAvanza: () => {                         // la Carta si ridisegna al più ~8 volte al secondo
+    const t = performance.now();
+    if (t - _tCarta > 120 || !camminoCarta.attivo) { _tCarta = t; cartaVista.aggiorna(); }
+  },
+  onFine: (e) => fineCammino(e).catch((err) => { console.error('[viaggio]', err); messaggio(`Errore: ${err.message}`); }),
+});
+/** Bioma della cella del punto (m del mondo). */
+const biomaIn = (x, z) => carta?.bioma?.[Math.min(carta.rows - 1, Math.max(0, Math.floor(z / carta.cella))) * carta.cols
+  + Math.min(carta.cols - 1, Math.max(0, Math.floor(x / carta.cella)))] ?? 1;
+/** Notte all'addiaccio durante il cammino: fino a Prima, pasti del giorno, freddo; racconto sopra la Carta. */
+async function accampaSullaCarta(p) {
+  const prima = istantanea(), forza0 = Knight.forza.cur;
+  const passi = Calendar.avanzaFinoA(0);
+  Knight.riposaPassi(passi);
+  if (Knight.cavallo) Knight.riposaCavallo(passi, true);
+  const g = controllaGiornata();
+  if (g.digiuno) Knight.forza.cur = forza0;               // a stomaco vuoto il sonno non ristora
+  const notte = Knight.notteAllAperto({ fuoco: false, freddo: FUOCO.freddi.has(biomaIn(p.x, p.z)) });
+  salvaOra();
+  const frasi = ['Lasci la strada per un riparo: un fosso, una macchia, un muretto a secco.', 'Ti avvolgi nel mantello e la notte passa lenta.',
+    ...notte, ...g.testi, 'All\'alba riprendi il cammino.'];
+  const fatto = await raccontaAzione({ titolo: 'La notte per strada', frasi, prima, dopo: istantanea() });
+  if (fatto) cartaCronista.chiudi();
+}
+/** Fine del cammino: all'arrivo o dove ci si ferma, la Scena in quel punto; poi il racconto del viaggio. */
+async function fineCammino({ tipo, v, pos }) {
+  const prima = _primaDelViaggio ?? istantanea();
+  _primaDelViaggio = null;
+  cartaVista.chiudi();
+  if (tipo === 'arrivo') await entraNellArrivo(v);
+  else {
+    const centro = { cx: Math.round(pos.x), cz: Math.round(pos.z) };
+    await caricaScena({ tipo: 'mondo', ...centro });
+    const p = puntoLibero(0, 0);
+    posizionaCavaliere(p.x, p.z, pos.direzione);
+    scriviIndirizzo();
+    salvaOra();
+  }
   const dove = v.meta.punto ? null : v.meta.nome;
-  if (v.gratis) { messaggio(`${dove ? `Sei presso ${dove}` : 'Sei arrivato'} (Libera: viaggio immediato).`, 3500); return; }
   const elenco = v.percorso.metriStrada >= v.percorso.metri / 2 ? FRASI_VIAGGIO : FRASI_FUORI_STRADA;
-  const frasi = elenco[(Math.random() * elenco.length) | 0].concat(dove ? `Arrivi presso ${dove}.` : 'Arrivi dove volevi.');
-  raccontaAzione({ titolo: dove ? `Fino a ${dove}` : 'In viaggio', frasi, prima, dopo: istantanea() }).then((f) => { if (f) cartaCronista.chiudi(); });
+  const frasi = elenco[(Math.random() * elenco.length) | 0].concat(tipo !== 'arrivo' ? 'Ti fermi lungo il cammino.'
+    : dove ? `Arrivi presso ${dove}.` : 'Arrivi dove volevi.');
+  raccontaAzione({ titolo: tipo !== 'arrivo' ? 'Una sosta per strada' : dove ? `Fino a ${dove}` : 'In viaggio', frasi, prima, dopo: istantanea() })
+    .then((f) => { if (f) cartaCronista.chiudi(); });
 }
 /**
  * Il punto più vicino a (x, z) della Scena dove si può stare: fuori dall'acqua, pendenza da camminare (≤ 30°, sotto il
@@ -3232,6 +3295,13 @@ window.addEventListener('keydown', (e) => {
   if (morteAperta) return;
   // M: la Carta. In Storia in modalità di gioco (nebbia della conoscenza, solo mappa e legenda, niente clic che
   // sposta); in Libera la Carta di sviluppo. Mentre è aperta il gioco è fermo; M o Esc la chiudono.
+  // In viaggio sulla Carta (G2, passo 2): la Carta resta aperta; scelte nel riquadro, racconti, Spazio/+/−/Invio.
+  if (camminoCarta.attivo) {
+    if (cartaViaggio.aperta) { if (!e.repeat) cartaViaggio.tasto(e); }
+    else if (cartaCronista.aperta) { if (!e.repeat) cartaCronista.tasto(e); }
+    else camminoCarta.tasto(e);
+    return;
+  }
   if (e.code === 'KeyM' && !e.repeat) { if (!cronista) cartaVista.alterna(); return; }
   if (cartaViaggio.aperta) { if (!e.repeat) cartaViaggio.tasto(e); return; }   // riquadro del viaggio (anche sopra la Carta)
   if (cartaVista.aperta && e.code === 'Escape') { cartaVista.chiudi(); return; }
@@ -3767,6 +3837,7 @@ function frame(now) {
     ultimoCambio.disegno = t0 - tScambio;
     tScambio = null;
   }
+  if (camminoCarta.attivo && !cartaViaggio.aperta && !cartaCronista.aperta) camminoCarta.aggiorna(dtReale);   // viaggio sulla Carta (G2)
   if (cartaVista.aperta) return;           // la Carta copre tutto: niente tempo di gioco, niente disegno
   if (provaAutomatica && knight && caricamento.hidden && (attesaProva += dt) > 3) { provaAutomatica = false; avviaPercorso(); }
   if (knight) {

@@ -384,6 +384,20 @@ html, body {
   color: var(--kd-inchiostro); font: 18px/1.5 var(--kd-testo);
   filter: drop-shadow(0 16px 30px rgba(0, 0, 0, .7));
 }
+.viaggio-hud {                      /* viaggio sulla Carta (G2, passo 2): stato e comandi in basso al centro */
+  position: fixed; left: 50%; bottom: 64px; transform: translateX(-50%); z-index: 15;
+  padding: 10px 18px; border: 1px solid #8a6030; border-radius: 6px;
+  background: rgba(30, 16, 8, 0.92); color: #f4ead0; font: 16px/1.4 Georgia, serif; text-align: center;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+}
+.viaggio-hud[hidden] { display: none; }
+.viaggio-hud .comandi { display: flex; gap: 8px; align-items: center; justify-content: center; margin-top: 6px; }
+.viaggio-hud button {
+  font: 15px Georgia, serif; color: #f4ead0; background: #3a2410; border: 1px solid #8a6030; border-radius: 4px;
+  padding: 3px 12px; cursor: pointer;
+}
+.viaggio-hud button:hover { background: #5a3a18; }
+.viaggio-hud .vel { color: #c8a030; font-size: 14px; min-width: 18ch; }
 .carta-cronista.di-lato {           /* riquadro del viaggio (G2): a destra, la Carta resta libera per le tappe */
   left: auto; right: 24px; top: 96px; transform: none; width: min(460px, calc(100vw - 32px));
 }

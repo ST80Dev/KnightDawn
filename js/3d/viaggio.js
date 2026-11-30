@@ -1,11 +1,12 @@
 // Knight Dawn — viaggio sulla Carta (G2), lato pagina: la meta scelta sulla Carta o sulla minimappa, il riquadro con
 // il costo («Parti» / «Annulla») e il viaggio. Percorso e costi stanno in js/mondo/viaggio.js (senza DOM).
 //
-// Passo 1 [docs/GDD.md §3 «Scelta della meta»]: in Libera si arriva subito e gratis (prove); in Storia, finché non c'è
-// il viaggio animato (passo 2), tempo e Forza si pagano d'un colpo e si parte solo con la Forza che basta.
+// Passo 1 [docs/GDD.md §3 «Scelta della meta»]: in Libera si arriva subito e gratis (prove). Passo 2: in Storia il
+// viaggio si vede sulla Carta (creaCammino): il segnalino avanza, le ore e la Forza scorrono, la sera e la stanchezza
+// fermano il cammino con una scelta, «Fermati qui» porta nella Scena in quel punto.
 // Legge i globali di js/ (Calendar, CALENDAR, Knight): la logica di gioco resta senza Three.js.
 
-import { cercaPercorsoTappe, arrivoPressoSito } from '../mondo/viaggio.js';
+import { cercaPercorsoTappe, arrivoPressoSito, puntoAlProgresso } from '../mondo/viaggio.js';
 
 const VICINO = 150;                   // m: una meta più vicina di così è «già qui»
 
@@ -73,6 +74,7 @@ export function creaViaggio(o) {
     const { percorso } = proposta, storia = o.inStoria(), sella = o.inSella();
     const km = percorso.metri / 1000, kmStrada = percorso.metriStrada / 1000;
     const forza = Math.ceil(percorso.forza), basta = !storia || Knight.forza.cur >= forza;
+    const notti = Math.floor((Calendar.indiceNelGiorno() + Calendar.frazione + percorso.passi) / CALENDAR.PASSI_PER_GIORNO);
     const righe = [];
     if (tappe.length > 1) righe.push(`Tappe: ${tappe.map((t, i) => (t.punto ? `punto ${i + 1}` : t.nome)).join(' → ')}`);
     righe.push(
@@ -84,9 +86,9 @@ export function creaViaggio(o) {
     const note = [];
     if (!storia) note.push('Modalità Libera: arrivi subito, senza spendere tempo né Forza.');
     else {
-      if (!basta) note.push('Non ti basta la Forza per arrivare fin là: riposa (R) o scegli una meta più vicina.');
+      if (!basta) note.push('Non ti basta la Forza per arrivare d\'un fiato: dovrai fermarti a riposare lungo la strada.');
+      if (notti > 0) note.push(`Ti coglierà la sera: ${notti === 1 ? 'una notte' : `${notti} notti`} da passare per strada, se non cammini al buio.`);
       else if (diNotte(percorso.passi)) note.push('Arriverai di notte.');
-      note.push('Per ora il viaggio si fa d\'un fiato: le soste lungo la strada arriveranno.');
     }
     note.push('Shift+clic su un altro luogo o punto: una tappa in più.');
     o.cronista.mostra({
@@ -94,7 +96,7 @@ export function creaViaggio(o) {
       righe,
       nota: note.join(' '),
       opzioni: [
-        { testo: 'Parti', disponibile: basta, etichetta: '(Forza insufficiente)', scegli: () => parti() },
+        { testo: 'Parti', scegli: () => parti() },
         ...(tappe.length > 1 ? [{ testo: 'Togli l\'ultima tappa', scegli: () => { tappe.pop(); proponi(tappe.pop(), true); } }] : []),
         { testo: 'Annulla', scegli: () => { o.cronista.chiudi(); } },
       ],
@@ -148,27 +150,168 @@ export function creaViaggio(o) {
   };
 }
 
+// ─── Il cammino sulla Carta (passo 2) ───────────────────────────────────────────────────────────────────────────
+// Velocità: secondi reali per Passo (un'ora canonica, 3 ore di gioco) [docs/GDD.md §3 «Velocità di gioco»: preset
+// 60/30/15/7,5/3, predefinito 15]. Il tempo e la Forza scorrono con la strada fatta (metri equivalenti, come la Scena).
+export const CAMMINO = {
+  secondiPerPasso: [60, 30, 15, 7.5, 3],
+  velocita: 2,                // indice predefinito: 15 s per Passo
+  forzaSosta: 15,             // sotto questa Forza il cammino si ferma e chiede
+  rivelaOgni: 300,            // m: la strada percorsa entra nella Conoscenza a questi passi (raggio percorso 250 m)
+};
+
 /**
- * Paga il viaggio in Storia: il tempo (Passi, con le ore canoniche che scattano), la Forza e il vigore del cavallo; la
- * strada percorsa entra nella Conoscenza (percorsa, e intravisto attorno). Ritorna niente: il chiamante racconta.
- * @param {{ percorso: object }} v
- * @param {object|null} conoscenza   Conoscenza (js/news.js) se attiva
- * @param {{ percorso: number, intravisto: number }} raggi   m attorno alla strada percorsa
+ * Il cammino in corso: il segnalino sulla Carta avanza lungo il percorso; ogni fotogramma `aggiorna(dt)`.
+ * @param {{
+ *   cronista: { mostra: Function, chiudi: Function },     // riquadro delle scelte (a lato della Carta)
+ *   inSella: () => boolean,
+ *   conoscenza: () => (object|null),                      // Conoscenza (js/news.js) se attiva
+ *   raggi: () => ({ percorso: number, intravisto: number }),   // m attorno alla strada (di notte meno)
+ *   accampa: (pos) => Promise<void>,                      // notte all'aperto fino a Prima (main.js: sonno, pasti, racconto)
+ *   onAvanza?: () => void,                                // ridisegnare la Carta
+ *   onFine: (esito: { tipo: 'arrivo' | 'fermo', v: object, pos: {x,z,direzione} }) => Promise<void>,
+ * }} o
  */
-export function pagaViaggio(v, conoscenza, raggi) {
-  const p = v.percorso;
-  Calendar.avanzaFrazione(p.passi);
-  Knight.forza.cur = Math.max(0, Knight.forza.cur - p.forza);
-  if (Knight.cavallo && p.vigore) Knight.cavallo.vigore = Math.max(0, Knight.cavallo.vigore - p.vigore);
-  if (!conoscenza) return;
-  // Lungo la strada, un punto ogni ~200 m: quello che si vede camminando (come nella Scena, di giorno).
-  const P = p.punti;
-  for (let s = 1; s < P.length; s++) {
-    const a = P[s - 1], b = P[s], L = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.ceil(L / 200));
-    for (let t = 0; t <= n; t++) {
-      const x = a.x + (b.x - a.x) * t / n, z = a.z + (b.z - a.z) * t / n;
-      conoscenza.rivela(x, z, raggi.intravisto, 1);
-      conoscenza.rivela(x, z, raggi.percorso, 2);
-    }
+export function creaCammino(o) {
+  let v = null;                       // { meta, arrivo, percorso, c, pausa, attesa, notteOk, stancoOk, rivelato }
+  let vel = CAMMINO.velocita;
+  try { const n = Number(localStorage.getItem('kd.velocitaViaggio')); if (Number.isInteger(n) && n >= 0 && n < CAMMINO.secondiPerPasso.length) vel = n; } catch { /* predefinita */ }
+  const hud = document.createElement('div');
+  hud.className = 'viaggio-hud';
+  hud.hidden = true;
+  hud.innerHTML = `<div class="riga"></div><div class="comandi">
+    <button type="button" class="pausa" title="Spazio">Pausa</button>
+    <button type="button" class="lento" title="−">−</button><span class="vel"></span><button type="button" class="veloce" title="+">+</button>
+    <button type="button" class="ferma" title="Invio">Fermati qui</button></div>`;
+  document.body.appendChild(hud);
+  const elRiga = hud.querySelector('.riga'), elVel = hud.querySelector('.vel'), btnPausa = hud.querySelector('.pausa');
+  hud.querySelector('.pausa').addEventListener('click', () => pausa());
+  hud.querySelector('.lento').addEventListener('click', () => velocita(-1));
+  hud.querySelector('.veloce').addEventListener('click', () => velocita(1));
+  hud.querySelector('.ferma').addEventListener('click', () => fermati());
+
+  const tot = () => v.percorso.equivalenti;
+  const pos = () => puntoAlProgresso(v.percorso.punti, v.c);
+  function scrivi() {
+    if (!v) return;
+    const p = pos(), km = (x) => fmt(x / 1000, x < 10000 ? 1 : 0);
+    elRiga.textContent = `${v.meta.punto ? 'In viaggio' : `Verso ${v.meta.nome}`} · ${km(p.m)} di ${km(v.percorso.metri)} km`
+      + ` · ${Calendar.oraCanonica()} · Forza ${Math.round(Knight.forza.cur)}`
+      + (o.inSella() && Knight.cavallo ? ` · vigore ${Math.round(Knight.cavallo.vigore)}` : '')
+      + (v.pausa ? ' · in pausa' : '');
+    elVel.textContent = `un'ora canonica ogni ${fmt(CAMMINO.secondiPerPasso[vel], 1)} s`;
+    btnPausa.textContent = v.pausa ? 'Riprendi' : 'Pausa';
   }
+  function velocita(d) {
+    vel = Math.min(CAMMINO.secondiPerPasso.length - 1, Math.max(0, vel + d));
+    try { localStorage.setItem('kd.velocitaViaggio', String(vel)); } catch { /* pazienza */ }
+    scrivi();
+  }
+  function pausa(si = !v?.pausa) { if (!v) return; v.pausa = si; scrivi(); }
+
+  function avvia(viaggio) {
+    v = { ...viaggio, c: 0, pausa: false, attesa: false, notteOk: Calendar.eNotte(), stancoOk: false, rivelato: -Infinity };
+    hud.hidden = false;
+    rivela(true);
+    scrivi();
+    o.onAvanza?.();
+  }
+  /** La strada fatta entra nella Conoscenza (ogni CAMMINO.rivelaOgni m), con i raggi del momento (di notte meno). */
+  function rivela(subito = false) {
+    const k = o.conoscenza();
+    if (!k) return;
+    const p = pos();
+    if (!subito && p.m - v.rivelato < CAMMINO.rivelaOgni) return;
+    v.rivelato = p.m;
+    const r = o.raggi();
+    k.rivela(p.x, p.z, r.intravisto, 1);
+    k.rivela(p.x, p.z, r.percorso, 2);
+  }
+
+  /** Ogni fotogramma (dt in s reali). */
+  function aggiorna(dt) {
+    if (!v || v.pausa || v.attesa || !(dt > 0)) return;
+    const sella = o.inSella();
+    const metriPerPasso = sella ? VIAGGIO.METRI_PER_PASSO_CAVALLO : VIAGGIO.METRI_PER_PASSO;
+    const dc = Math.min(tot() - v.c, Math.min(dt, 0.25) / CAMMINO.secondiPerPasso[vel] * metriPerPasso);
+    const eraNotte = Calendar.eNotte();
+    v.c += dc;
+    Calendar.avanzaFrazione(dc / metriPerPasso);
+    const quota = tot() > 0 ? dc / tot() : 0;
+    Knight.forza.cur = Math.max(0, Knight.forza.cur - v.percorso.forza * quota);
+    if (sella && Knight.cavallo) Knight.cavallo.vigore = Math.max(0, Knight.cavallo.vigore - v.percorso.vigore * quota);
+    rivela();
+    scrivi();
+    o.onAvanza?.();
+    if (v.c >= tot() - 1e-6) { fine('arrivo'); return; }
+    if (eraNotte && !Calendar.eNotte()) v.notteOk = false;          // a Prima la scelta della notte si rifà
+    if (Calendar.eNotte() && !v.notteOk) { sera(); return; }
+    if (Knight.forza.cur < CAMMINO.forzaSosta && !v.stancoOk) stanco();
+    else if (Knight.forza.cur >= CAMMINO.forzaSosta + 10) v.stancoOk = false;
+  }
+
+  /** Scelta obbligata nel riquadro a lato; il cammino resta fermo finché non si sceglie. */
+  function chiedi(c) {
+    v.attesa = true;
+    scrivi();
+    o.cronista.mostra({ ...c, obbligata: true, opzioni: c.opzioni.map((x) => ({ ...x, scegli: () => { o.cronista.chiudi(); v.attesa = false; x.scegli(); scrivi(); } })) });
+  }
+  function sera() {
+    chiedi({
+      titolo: 'Scende la sera',
+      testo: `È ${Calendar.oraCanonica()}: la luce se ne va. Di notte la strada è buia e meno sicura.`,
+      opzioni: [
+        { testo: 'Accàmpati qui fino a Prima', scegli: () => { v.attesa = true; o.accampa(pos()).finally(() => { if (v) { v.attesa = false; v.notteOk = false; scrivi(); } }); } },
+        { testo: 'Prosegui nel buio', scegli: () => { v.notteOk = true; } },
+        { testo: 'Fermati qui', scegli: () => fermati() },
+      ],
+    });
+  }
+  function stanco() {
+    const sfinito = Knight.forza.cur <= 0;
+    chiedi({
+      titolo: sfinito ? 'Sei sfinito' : 'La stanchezza si fa sentire',
+      testo: sfinito ? 'Le gambe non ti reggono più: devi riposare.' : `Ti resta poca Forza (${Math.round(Knight.forza.cur)}).`,
+      opzioni: [
+        { testo: 'Riposa un poco (circa 3 ore)', scegli: () => {
+          Calendar.avanza(VIAGGIO.PASSI_SOSTA);
+          Knight.riposaPassi(VIAGGIO.PASSI_SOSTA);
+          if (Knight.cavallo) Knight.riposaCavallo(VIAGGIO.PASSI_SOSTA, true);
+          v.stancoOk = Knight.forza.cur >= CAMMINO.forzaSosta;
+        } },
+        ...(sfinito ? [] : [{ testo: 'Stringi i denti e prosegui', scegli: () => { v.stancoOk = true; } }]),
+        { testo: 'Fermati qui', scegli: () => fermati() },
+      ],
+    });
+  }
+  function fermati() { if (v && !v.attesa) fine('fermo'); else if (v) { o.cronista.chiudi(); v.attesa = false; fine('fermo'); } }
+  function fine(tipo) {
+    const viaggio = v, p = pos();
+    v = null;
+    hud.hidden = true;
+    o.onAvanza?.();
+    o.onFine({ tipo, v: viaggio, pos: p });
+  }
+  /** Tasti durante il cammino: Spazio pausa, + e − la velocità, Invio «Fermati qui». true se usato. */
+  function tasto(e) {
+    if (!v) return false;
+    if (e.repeat) return true;
+    if (e.code === 'Space') { e.preventDefault?.(); pausa(); }
+    else if (e.code === 'NumpadAdd' || e.code === 'Equal' || e.key === '+') velocita(1);      // più in fretta
+    else if (e.code === 'NumpadSubtract' || e.code === 'Minus' || e.key === '-') velocita(-1);
+    else if (e.code === 'Enter' || e.code === 'NumpadEnter') fermati();
+    return true;
+  }
+  return {
+    avvia, aggiorna, tasto,
+    get attivo() { return !!v; },
+    /** Dove sta il segnalino (m del mondo, con la direzione), o null. */
+    get posizione() { return v ? pos() : null; },
+    /** Il percorso che resta (da disegnare), o null. */
+    get restante() {
+      if (!v) return null;
+      const p = pos();
+      return [{ x: p.x, z: p.z }, ...v.percorso.punti.slice(p.k)];
+    },
+  };
 }
