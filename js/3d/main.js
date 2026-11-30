@@ -1101,14 +1101,18 @@ function parlaPerStrada(p) {
     const s = v[k.toLowerCase()] ?? '';
     return k[0] === k[0].toUpperCase() ? s.charAt(0).toUpperCase() + s.slice(1) : s;
   });
-  const stato = _vociPersona.get(p.id) ?? { volte: 0, dette: new Set() };
+  const stato = _vociPersona.get(p.id) ?? { volte: 0, dette: new Set(), colore: false, meta: false };
   _vociPersona.set(p.id, stato);
-  const parti = [];
-  // 1. Colore (solo la prima volta)
+  // Una battuta per volta (segnalato dall'utente, 30/11: tutte insieme in un'unica risposta): a ogni «E: parla» la
+  // prossima ancora non detta, nell'ordine colore → meta → voce; poi le voci nuove, o «non so altro».
+  // 1. Colore (la prima volta)
   const C = BATTUTE.colore[p.chi];
-  if (!stato.volte && C) parti.push(aCaso([...C.tutte, ...(C[Calendar.stagione] ?? [])]));
+  if (!stato.colore && C) { stato.colore = true; stato.volte++; return aCaso([...C.tutte, ...(C[Calendar.stagione] ?? [])]); }
+  stato.colore = true;
   // 2. La meta: il luogo più vicino al capo della strada verso cui va
-  if (!stato.volte) {
+  if (!stato.meta) {
+    stato.meta = true;
+    const parti = [];
     const V = p.viaggio, mete = [...(carta.luoghi ?? []).map((l) => ({ l, nome: l.partenza && inStoria() ? 'al borgo della Veglia' : META_ROCCA[l.classe] ?? 'alla rocca' })),
       ...(carta.siti ?? []).filter((s) => s.tipo === 'villaggio').map((s) => ({ l: s, nome: s.dimensione === 'villaggio' ? 'al villaggio' : 'alla frazione' }))];
     let meta = null, dm = 2500;
@@ -1116,8 +1120,11 @@ function parlaPerStrada(p) {
     const valori = { meta: meta?.nome ?? '', dove: dirDa(meta?.l.x ?? V.x, meta?.l.z ?? V.z), quanto: cammino(V.metri) };
     if (p.chi === 'bambino') parti.push(riempi(aCaso(BATTUTE.bambinoMeta), valori));
     else parti.push(riempi(aCaso(meta ? BATTUTE.meta : BATTUTE.metaIncerta), valori));
+    stato.volte++;
+    return parti.join(' ');
   }
   stato.volte++;
+  const parti = [];
   // 3. Una voce: prima quelle degli incarichi, se la sessione degli incarichi ne dà (Incarichi.voceDiStrada, facoltativa)
   let voce = null;
   if (typeof Incarichi !== 'undefined' && typeof Incarichi.voceDiStrada === 'function' && Math.random() < 0.5) {
@@ -1153,7 +1160,7 @@ function parlaPerStrada(p) {
     if (VOCI_STRADA.importanti.includes(voce.tipo)) {
       annotaNotizia({ tipo: 'voce', tag: 'strada.' + voce.tipo, chi: p.nome, fonte: 'per strada', testo: voce.testo });
     }
-  } else if (stato.volte > 1) parti.push(aCaso(BATTUTE.finito));
+  } else parti.push(aCaso(BATTUTE.finito));
   return parti.join(' ');
 }
 
