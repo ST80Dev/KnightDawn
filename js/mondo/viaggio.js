@@ -228,6 +228,7 @@ export function meteDellaCarta(carta, conosciuto = null) {
     const nome = nomeCompleto(s) ?? (tipo === 'frazione' ? 'frazione' : NOMI_SITI[s.tipo]);
     out.push({ x: s.x, z: s.z, tipo, nome: s.tipo === 'villaggio' && s.nome ? `Villaggio di ${s.nome}` : nome, sito: s });
   }
+  for (const m of out) m.nome = m.nome.charAt(0).toUpperCase() + m.nome.slice(1);   // «Torre di sentinella»
   return out;
 }
 
