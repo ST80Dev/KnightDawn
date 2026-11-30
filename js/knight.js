@@ -76,6 +76,8 @@ const Knight = {
   giornoControllato: 0, // ultimo giorno di cui si è controllato il pasto (G1 passo 3)
   addestramento: 0, // sessioni col maestro d'armi (Veglia → promozione a scudiero)
   primaSangue: false, // true dopo la prima vera battaglia (gate investitura)
+  lavori: {},     // lavori a giornata fatti oggi: 'luogo|lavoro' → giorno di gioco (uno al giorno per luogo)
+  contado: [],    // id dei luoghi fuori dal borgo di partenza dove si è lavorato (requisito dell'investitura)
   apprendista: null,
   compagni: [],   // max 3: { nome, archetipo:'lama'|'ombra'|'conoscitore', fedelta }
   cronaca: [],    // diario: le ultime azioni, dalla più vecchia { quando, testo } (al più 60)
@@ -115,6 +117,8 @@ const Knight = {
     this.giornoControllato = 0;
     this.addestramento = 0;
     this.primaSangue   = false;
+    this.lavori       = {};
+    this.contado      = [];
     this.apprendista  = null;
     this.compagni     = [];
     this.cronaca      = [];
@@ -125,6 +129,23 @@ const Knight = {
     if (!testo) return;
     this.cronaca.push({ quando: quando || '', testo });
     if (this.cronaca.length > 60) this.cronaca.splice(0, this.cronaca.length - 60);
+  },
+
+  /** Il lavoro `lavoro` è già stato fatto oggi (`giorno`) nel luogo `luogo` (id)? */
+  lavoroFatto(luogo, lavoro, giorno) {
+    return this.lavori[luogo + '|' + lavoro] === giorno;
+  },
+
+  /**
+   * Segna un lavoro a giornata fatto oggi; `fuori` (fuori dal borgo di partenza) lo conta per il contado. Tiene solo i
+   * lavori di oggi. Ritorna true se il luogo è nuovo per il contado.
+   */
+  segnaLavoro(luogo, lavoro, giorno, fuori) {
+    for (const k of Object.keys(this.lavori)) if (this.lavori[k] !== giorno) delete this.lavori[k];
+    this.lavori[luogo + '|' + lavoro] = giorno;
+    if (!fuori || this.contado.includes(luogo)) return false;
+    this.contado.push(luogo);
+    return true;
   },
 
   // Promozione di rango: imposta rango/titolo e applica un bonus modesto a un

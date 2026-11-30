@@ -81,6 +81,15 @@ Cambiare non è mai gratis, ma non è mai vietato [proposta]:
 - Le casate con Onore alto non accettano il giuramento di chi ha Onore basso (soglia per casata secondo il
   carattere); le casate crudeli o avide sì, e pagano bene il lavoro sporco.
 
+### Da escogitare in G3: entrare nei borghi nemici [idea dell'utente, 30/11/2026]
+
+L'Onore e la reputazione presso una casata possono chiudere le porte dei borghi nemici; e chi appartiene a una fazione
+non entra in un borgo nemico **con i colori che lo fanno riconoscere** (sopravveste, scudo, gualdrappa). Togliendoli
+(senza insegne, vestito da lavoratore) potrebbe entrare comunque, e lavorare a giornata o raccogliere voci. Meccanica da
+definire con G3 (colori e stemmi, tranche B degli abiti in `docs/GRAFICA_3D.md`): chi riconosce chi, rischio di essere
+scoperti, conseguenze. I lavori a giornata ci sono già per tutti i livelli, senza calo di stima (`docs/EARLY_GAME.md`
+§7, passo 5b).
+
 ## 4. Il mondo si muove da solo
 
 - **Simulazione astratta**, senza eserciti che camminano: ogni casata ha forza, ricchezza, ambizione,
