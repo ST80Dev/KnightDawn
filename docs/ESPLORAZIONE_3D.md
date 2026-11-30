@@ -4322,5 +4322,10 @@ alta qualità. Il mondo più grande di 2×2 km non è più escluso: è pianifica
   siti; `VERSIONE_GENERATORE` +nomi-1).
 - **Prestazioni:** per blocco due mesh (legno e pietra con il colore per vertice; scritte con un'unica tela 1024 × 128·n),
   **2 chiamate** e 40–300 triangoli; la tela si libera con il blocco.
+- **Agli approdi** (richiesta dell'utente, 30/11/2026; `cartelliApprodi`): per ogni approdo (`approdiCarta`) una tavola a 7 m
+  dall'attacco del pontile verso terra, «AL TRAGHETTO» e sotto «PER <luogo dall'altra parte>» (il villaggio o la rocca
+  della tratta; senza nome solo la prima riga), e a 45 m un palo a un braccio che punta al pontile. «AL PORTO» per le
+  rotte di mare, «AL BARCAIOLO» per barca in secca e palo d'ormeggio. Si calcolano per blocco (il pontile vuole il
+  rilievo fine). Seme 570549: 17 approdi (14 pontili). Nella modalità reale oggi non ci sono traghetti.
 - **Da fare:** i pali non sono ostacoli (ci si passa attraverso); niente cartelli sui sentieri (al più un ometto di pietre);
   il pannello mostra il nome corto (quello del legno): il nome completo resta sulla Carta.
