@@ -7,6 +7,7 @@
 // Rotazione intorno a X: angolo negativo = arto in avanti, positivo = indietro.
 
 import * as THREE from 'three';
+import { SMALTI, FIGURE, SCUDO_SVG } from '../mondo/fazioni.js';
 
 const PAL = (typeof PALETTE !== 'undefined') ? PALETTE : {};
 
@@ -125,6 +126,17 @@ function materiali() {
   }
   m.mantello.side = THREE.DoubleSide;
   m.sopraveste.side = THREE.DoubleSide;   // la falda è un tronco di cono aperto
+  // Stemma dipinto su scudo e petto (G3 passo 2): due tele piccole per modello, ridipinte solo quando cambia la livrea.
+  const tela = (w, h) => {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  };
+  m.stemmaScudo = new THREE.MeshLambertMaterial({ map: tela(128, 168) });
+  m.stemmaPetto = new THREE.MeshLambertMaterial({ map: tela(64, 76), alphaTest: 0.5, side: THREE.DoubleSide });
   return m;
 }
 
@@ -460,7 +472,7 @@ function scudoTondo(m) {
   return g;
 }
 
-/** Scudo a goccia (heater) curvo, con bordo di ferro e croce d'oro; la faccia guarda verso +Z del gruppo. */
+/** Scudo a goccia (heater) curvo, con bordo di ferro e lo stemma dipinto; la faccia guarda verso +Z del gruppo. */
 function scudo(m) {
   const forma = (k) => {
     const s = new THREE.Shape();
@@ -480,26 +492,19 @@ function scudo(m) {
   // suddivisione per poterla incurvare: si ricampiona con molti vertici lungo X
   const g = new THREE.Group();
   const facciaGeo = incurva(suddividiX(tavola, 0.03), CURVA);
-  g.add(new THREE.Mesh(facciaGeo, [m.sopraveste, m.legno]));
-  // bordo di ferro: forma esterna meno forma interna
+  // UV della faccia dalla forma (x, y prima di incurvare): lo stemma dipinto (G3 passo 2) copre la tavola intera.
+  const pf = facciaGeo.attributes.position, uv = new Float32Array(pf.count * 2);
+  for (let i = 0; i < pf.count; i++) { uv[2 * i] = (pf.getX(i) + 0.24) / 0.48; uv[2 * i + 1] = (pf.getY(i) + 0.33) / 0.63; }
+  facciaGeo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.add(new THREE.Mesh(facciaGeo, [m.stemmaScudo, m.legno]));
+  // bordo di ferro (d'oro con l'Onore alto): forma esterna meno forma interna
   const anello = forma(1.0);
   anello.holes.push(forma(0.93));
   const bordo = new THREE.ExtrudeGeometry(anello, { depth: 0.04, bevelEnabled: false, curveSegments: 10 });
   bordo.translate(0, 0, -0.019);
-  g.add(new THREE.Mesh(incurva(suddividiX(bordo, 0.03), CURVA), m.acciaioScuro));
-  // croce d'oro, incurvata come la tavola
-  const palo = new THREE.BoxGeometry(0.075, 0.5, 0.008, 1, 1, 1);
-  palo.translate(0, -0.01, 0.022);
-  g.add(new THREE.Mesh(incurva(palo, CURVA), m.ottone));
-  const fascia = new THREE.BoxGeometry(0.42, 0.075, 0.008, 12, 1, 1);
-  fascia.translate(0, 0.13, 0.022);
-  g.add(new THREE.Mesh(incurva(fascia, CURVA), m.ottone));
-  // umbone al centro
-  const umbone = calotta(0.035, 1.2, m.ottone, 14);
-  umbone.rotation.x = Math.PI / 2;
-  umbone.scale.set(1, 0.5, 1);
-  umbone.position.set(0, 0.13, 0.022);
-  g.add(umbone);
+  const mb = new THREE.Mesh(incurva(suddividiX(bordo, 0.03), CURVA), m.acciaioScuro);
+  g.add(mb);
+  g.userData.bordo = mb;
   return g;
 }
 
@@ -574,6 +579,48 @@ function mantello(m) {
   return new THREE.Mesh(geo, m.mantello);
 }
 
+// ─── Livrea: colori e stemma (G3 passo 2, docs/GRAFICA_3D.md tranche B) ─────────────────────────────────
+// { blasone: { campo, pezza, figura } | null, onore: 'alto' | 'medio' | 'basso', insegne: boolean }.
+// Giurato: lo stemma della casata; di ventura: il proprio. Senza insegne (o con l'Onore basso: «il cavaliere senza
+// colori») sopravveste di lana grezza, scudo di legno nudo, niente stemma sul petto, mantello scuro. Onore alto: bordo
+// dello scudo dorato e mantello pregiato nel colore dello stemma.
+const LIVREA = { veste: '#6e5a40', scudoNudo: '#7a5a36', mantello: '#5a1410', mantelloScuro: '#2c2723' };
+const ORO_SCURO = '#8a6a26';
+
+/** Dipinge lo stemma (campo e figura) su un contesto 2D, nel riquadro w×h; `scudetto`: dentro la sagoma dello scudo. */
+export function dipingiStemma(ctx, w, h, b, scudetto = false) {
+  ctx.clearRect(0, 0, w, h);
+  if (!b) return;
+  ctx.save();
+  ctx.scale(w / 100, h / 120);
+  const sagoma = new Path2D(SCUDO_SVG);
+  if (scudetto) ctx.clip(sagoma);
+  ctx.fillStyle = SMALTI[b.campo];
+  ctx.fillRect(0, 0, 100, 120);
+  const f = FIGURE[b.figura];
+  if (f) { ctx.fillStyle = SMALTI[b.pezza]; ctx.fill(new Path2D(f.d), 'evenodd'); }
+  if (scudetto) { ctx.lineWidth = 5; ctx.strokeStyle = '#2a1c0c'; ctx.stroke(sagoma); }
+  ctx.restore();
+}
+
+function applicaLivrea(mod, l) {
+  const m = mod.mat;
+  const b = l && l.insegne !== false && l.onore !== 'basso' ? l.blasone : null;
+  m.sopraveste.color.set(b ? SMALTI[b.campo] : LIVREA.veste);
+  const alto = l?.onore === 'alto', basso = l?.onore === 'basso' || (l && l.insegne === false);
+  const mant = new THREE.Color(basso ? LIVREA.mantelloScuro : alto && b ? SMALTI[b.campo] : LIVREA.mantello);
+  if (alto && b) mant.multiplyScalar(0.62);
+  m.mantello.color.copy(mant);
+  for (const [mat, scudetto] of [[m.stemmaScudo, false], [m.stemmaPetto, true]]) {
+    const c = mat.map.image, ctx = c.getContext('2d');
+    if (b) dipingiStemma(ctx, c.width, c.height, b, scudetto);
+    else { ctx.clearRect(0, 0, c.width, c.height); if (!scudetto) { ctx.fillStyle = LIVREA.scudoNudo; ctx.fillRect(0, 0, c.width, c.height); } }
+    mat.map.needsUpdate = true;
+  }
+  if (mod.petto) mod.petto.visible = !!b;
+  if (mod.scudo) mod.scudo.userData.bordo.material = alto ? m.ottone : m.acciaioScuro;
+}
+
 function buildModel(abito = 'veterano') {
   const m = materiali();
   const armatura = abito === 'veterano';
@@ -616,14 +663,13 @@ function buildModel(abito = 'veterano') {
     for (const y of [0.14, 0.28]) busto.add(tornio([[0.214 - (y - 0.14) * 0.05, y + 0.012], [0.214 - (y - 0.14) * 0.05, y - 0.012]],
       m.cuoioChiaro, { seg: 24, sz: 0.69 }));
   }
+  let petto = null;
   if (abito === 'errante' || armatura) {
-    // croce sul petto (passo 2: disegnata nella trama della stoffa)
-    const palo = new THREE.BoxGeometry(0.055, 0.3, 0.008, 1, 4, 1);
-    const fascia = new THREE.BoxGeometry(0.22, 0.055, 0.008, 8, 1, 1);
-    for (const [geo, y] of [[palo, 0.25], [fascia, 0.3]]) {
-      geo.translate(0, y, 0.134);
-      busto.add(new THREE.Mesh(incurva(geo, 1.4), m.ottone));
-    }
+    // stemma sul petto (G3 passo 2: lo scudetto della casata o il proprio; senza insegne non si vede)
+    const geo = new THREE.PlaneGeometry(0.17, 0.2, 6, 1);
+    geo.translate(0, 0.27, 0.136);
+    petto = new THREE.Mesh(incurva(geo, 1.4), m.stemmaPetto);
+    busto.add(petto);
   }
 
   let testa;
@@ -649,8 +695,10 @@ function buildModel(abito = 'veterano') {
   const braccioD = braccio(m, -0.29, abito);
   const braccioS = braccio(m, 0.29, abito);
   busto.add(braccioD.spalla, braccioS.spalla);
+  let scudoStemma = null;                    // lo scudo a goccia porta lo stemma (applicaLivrea)
   if (abito !== 'garzone') {
     const sc = abito === 'scudiero' ? scudoTondo(m) : scudo(m);
+    if (abito !== 'scudiero') scudoStemma = sc;
     sc.rotation.y = Math.PI / 2;               // faccia verso l'esterno (+X)
     sc.position.set(0.09, -0.14, 0.04);
     braccioS.gomito.add(sc);
@@ -674,7 +722,7 @@ function buildModel(abito = 'veterano') {
 
   return {
     root, corpo, busto, testa, mantello: attaccoMantello,
-    gambaD, gambaS, braccioD, braccioS, torcia,
+    gambaD, gambaS, braccioD, braccioS, torcia, mat: m, petto, scudo: scudoStemma,
   };
 }
 
@@ -730,6 +778,8 @@ function copiaPosa(da, a) {
 export function createKnight(terrain, start = { x: 0, z: 0, direzione: Math.PI }, ostacoli = [], abito = 'veterano') {
   const cfg = { ...KNIGHT_CFG };
   let mod = buildModel(abito);
+  let livrea = null;                       // colori e stemma (G3 passo 2): applicaLivrea
+  applicaLivrea(mod, livrea);
   const ombra = buildOmbra();
   const object = new THREE.Group();
   object.add(mod.root, ombra);
@@ -1244,6 +1294,11 @@ export function createKnight(terrain, start = { x: 0, z: 0, direzione: Math.PI }
       posaSeduta();
       aggiornaOmbra();
     },
+    /**
+     * Livrea (G3 passo 2): { blasone, onore: 'alto'|'medio'|'basso', insegne } o null (senza colori). Ridipinge solo
+     * materiali e tele, niente modello nuovo; si chiama quando cambiano signore, insegne o Onore, mai per fotogramma.
+     */
+    livrea(l) { livrea = l; applicaLivrea(mod, l); },
     /** Torcia in mano, accesa o no (viaggio di notte). */
     torcia(accesa) { mod.torcia.g.visible = !!accesa; },
     /**
@@ -1257,9 +1312,10 @@ export function createKnight(terrain, start = { x: 0, z: 0, direzione: Math.PI }
       object.remove(mod.root);
       mod.root.traverse((o) => {
         o.geometry?.dispose();
-        for (const mt of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) mt.dispose();
+        for (const mt of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) { mt.map?.dispose(); mt.dispose(); }
       });
       mod = nuovo;
+      applicaLivrea(mod, livrea);
       gambe[0].mod = mod.gambaD; gambe[1].mod = mod.gambaS;
       object.add(mod.root);
       return true;

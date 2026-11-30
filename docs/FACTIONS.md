@@ -24,7 +24,10 @@
    scheda di ogni casata (arme, signore, carattere, rocche, unione, alleate, rivali, stima). Verifica: `node
    tools/verifica_fazioni.js` (30 semi).
 2. **Colori, stemmi e stendardi** (tranche B di `docs/GRAFICA_3D.md`). Lo stemma di ventura si sceglie all'investitura
-   fra 3 proposte [deciso dall'utente, 30/11/2026].
+   fra 3 proposte [deciso dall'utente, 30/11/2026]. **Fatto, da provare.** Colori del cavaliere e del cavallo (dettagli in
+   `docs/GRAFICA_3D.md`, tranche B). Stendardi (`rocca3d.js`, `creaStendardi`): vessillo quadrato su un'asta sul mastio
+   di ogni rocca e drappo con coda di rondine sopra le porte di rocca e borgo, nei colori della casata padrona; stoffa
+   ferma, tele e materiali uno per casata. Città e monasteri: con il passo 4.
 3. **Effetti del giuramento** (§3). Rischio in terra nemica [deciso dall'utente, 30/11/2026]: con le insegne del proprio
    signore nelle terre di una casata rivale, incontri ostili più frequenti (pattuglie, cavalieri che sfidano o
    attaccano, per strada e nella Scena) e porte dei borghi chiuse; senza insegne si entra e il rischio cala, ma si può

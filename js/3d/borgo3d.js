@@ -17,7 +17,7 @@
 
 import * as THREE from 'three';
 import { prisma, unisci, appoggiaSulTerreno, dentroPoligono, distanzaContorno, areaPoligono, normaleLato, localeDelLuogo, creaSpinta,
-  scatolaLato, geoTorrePorta, geoGhiera, materialeMuro, rifinisci, tonoDelLuogo } from './rocca3d.js';
+  scatolaLato, geoTorrePorta, geoGhiera, materialeMuro, rifinisci, tonoDelLuogo, stendardiNelBlocco } from './rocca3d.js';
 import { creaKit, siToccano, EDIFICI, PEZZO_MS, completaPezzi } from './edifici3d.js';
 import { RAMPA_PORTA } from '../mondo/luoghi.js';
 
@@ -322,6 +322,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
   }
 
   yield;
+  const stendardiL = [];                       // G3 passo 2 (rocca3d.js, creaStendardi)
   // ─── Torre-porta del borgo: il passaggio segue il terreno ───
   let gMin = Infinity, gMax = -Infinity;
   for (let d = SPOR - prof + 1; d <= SPOR + 1e-6; d += 0.5) {
@@ -345,6 +346,9 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
         hl: (gw / 2 - pw / 2) / 2, hw: prof / 2 + 0.15 });
     }
     const cima = gMax + H + PORTA.sopraMura;
+    // G3 passo 2: drappo della casata sopra l'arco, sulla faccia esterna.
+    stendardiL.push({ tipo: 'drappo', u: gm[0] + gn[0] * (SPOR + 0.06), v: gm[1] + gn[1] * (SPOR + 0.06), y: cima - 0.5,
+      nu: gn[0], nv: gn[1], alto: cima - 0.5 - (imposta + pw / 2 + 0.5) });
     for (let k = 0; k < 4; k++) {
       const o = -gw / 2 + 0.6 + (gw - 1.2) * k / 3, [a1, b1] = loc(o, SPOR - 0.3), [a2, b2] = loc(o, dIn + 0.3);
       merli.push({ u: a1, v: b1, y: cima, nu: gn[0], nv: gn[1] });
@@ -1045,6 +1049,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     sorgenti: edificiBorgo.sorgenti,              // per le PointLight più vicine (main.js)
     edifici: edificiBorgo.edifici,                // nominati: { tipo, nome, porta } (passo 6)
     mercato: edificiBorgo.posti,                  // banchi e logge nel blocco: { tipo, x, z, nx, nz, sx, sz, … } (abitanti3d.js)
+    stendardi: stendardiNelBlocco(stendardiL, X, Z, ux, uz),
     piazza: piazza ? { ...(([x, z]) => ({ x, z }))([X(...piazza.c), Z(...piazza.c)]), r: piazza.r } : null,
     misure: {
       strade: strade.length, torri, merli: merli.length, oggetti: oggettiMura + edificiBorgo.misure.chiamate,
