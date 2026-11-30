@@ -169,6 +169,8 @@ export const CAMMINO = {
  *   raggi: () => ({ percorso: number, intravisto: number }),   // m attorno alla strada (di notte meno)
  *   accampa: (pos) => Promise<void>,                      // notte all'aperto fino a Prima (main.js: sonno, pasti, racconto)
  *   onAvanza?: () => void,                                // ridisegnare la Carta
+ *   passo?: (p: {x,z,strada}) => (Promise<'annulla'|'fermo'|void>|null),   // a ogni ora canonica in cammino (eventi)
+ *   onAnnulla?: () => void,                               // cammino finito senza Scena d'arrivo
  *   onFine: (esito: { tipo: 'arrivo' | 'fermo', v: object, pos: {x,z,direzione} }) => Promise<void>,
  * }} o
  */
@@ -234,7 +236,7 @@ export function creaCammino(o) {
     const sella = o.inSella();
     const metriPerPasso = sella ? VIAGGIO.METRI_PER_PASSO_CAVALLO : VIAGGIO.METRI_PER_PASSO;
     const dc = Math.min(tot() - v.c, Math.min(dt, 0.25) / CAMMINO.secondiPerPasso[vel] * metriPerPasso);
-    const eraNotte = Calendar.eNotte();
+    const eraNotte = Calendar.eNotte(), passo0 = Calendar.passiTotali;
     v.c += dc;
     Calendar.avanzaFrazione(dc / metriPerPasso);
     const quota = tot() > 0 ? dc / tot() : 0;
@@ -244,6 +246,23 @@ export function creaCammino(o) {
     scrivi();
     o.onAvanza?.();
     if (v.c >= tot() - 1e-6) { fine('arrivo'); return; }
+    // A ogni ora canonica scoccata in cammino (passo 3): incarichi ed eventi di viaggio. Il Calendar è già avanzato.
+    if (Calendar.passiTotali > passo0 && o.passo) {
+      const p = pos(), r = o.passo({ x: p.x, z: p.z, strada: !!v.percorso.punti[p.k]?.strada });
+      if (r && typeof r.then === 'function') {
+        v.attesa = true;
+        scrivi();
+        const questo = v;
+        r.then((esito) => {
+          if (v !== questo) return;
+          v.attesa = false;
+          if (esito === 'annulla') annulla();
+          else if (esito === 'fermo') fine('fermo');
+          else scrivi();
+        }, (err) => { console.error('[viaggio]', err); if (v === questo) { v.attesa = false; scrivi(); } });
+        return;
+      }
+    }
     if (eraNotte && !Calendar.eNotte()) v.notteOk = false;          // a Prima la scelta della notte si rifà
     if (Calendar.eNotte() && !v.notteOk) { sera(); return; }
     if (Knight.forza.cur < CAMMINO.forzaSosta && !v.stancoOk) stanco();
@@ -285,6 +304,12 @@ export function creaCammino(o) {
     });
   }
   function fermati() { if (v && !v.attesa) fine('fermo'); else if (v) { o.cronista.chiudi(); v.attesa = false; fine('fermo'); } }
+  /** Il cammino finisce senza Scena d'arrivo (svenimento, morte: la Scena l'ha già presa chi l'ha deciso). */
+  function annulla() {
+    v = null;
+    hud.hidden = true;
+    o.onAnnulla?.();
+  }
   function fine(tipo) {
     const viaggio = v, p = pos();
     v = null;

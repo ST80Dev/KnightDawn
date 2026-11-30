@@ -4623,7 +4623,7 @@ alta qualità. Il mondo più grande di 2×2 km non è più escluso: è pianifica
 - **Da fare:** i pali non sono ostacoli (ci si passa attraverso); niente cartelli sui sentieri (al più un ometto di pietre);
   il pannello mostra il nome corto (quello del legno): il nome completo resta sulla Carta.
 
-## G2 — Viaggio sulla Carta (30/11/2026) — piano approvato dall'utente, passo 1 unito (PR #341), passo 2 fatto, da provare
+## G2 — Viaggio sulla Carta (30/11/2026) — piano approvato dall'utente, passi 1–2 uniti (PR #341, #344), passo 3 fatto, da provare
 
 La Carta di sviluppo diventa di gioco (`docs/GDD.md` §3 «Viaggio» e §5). Piano approvato: **5 passi, una PR ciascuno**;
 file nuovi approvati: `js/mondo/viaggio.js` (percorso e costi, senza DOM, verificabile in Node) e `js/3d/viaggio.js`
@@ -4677,7 +4677,7 @@ del cavallo al passo.
   il 66 % del percorso è su strada (prima della correzione degli archi semplificati: 17 %). Esempi: villaggio a 9,5 km
   in linea d'aria → 14,7 km (11,5 per strada), ~11 ore, Forza −59.
 
-### Passo 2 — il cammino sulla Carta (fatto, da provare)
+### Passo 2 — il cammino sulla Carta (unito, PR #344, da provare)
 - In Storia «Parti» non salta più all'arrivo: la Carta resta aperta e il segnalino del cavaliere avanza lungo il percorso
   (`creaCammino` in `js/3d/viaggio.js`); davanti, il tratto che resta. In basso un riquadro dice meta, km fatti su km
   totali, ora canonica, Forza (e vigore in sella) e ha Pausa (Spazio), velocità − / + (60, 30, 15, 7,5, 3 s reali per
@@ -4691,3 +4691,17 @@ del cavallo al passo.
 - **Fermati qui**: la Scena centrata nel punto raggiunto, il cavaliere sul punto percorribile più vicino, rivolto lungo
   la strada; poi il racconto del tratto fatto. **Arrivo**: come al passo 1. Salvando durante il viaggio si riprende nella
   Scena dove era arrivato il segnalino. In Libera nulla cambia (arrivo immediato).
+
+### Passo 3 — eventi lungo la strada (fatto, da provare)
+- A ogni ora canonica scoccata in cammino (`passo` di `creaCammino`, il Calendar già avanzato): prima gli incarichi
+  (`Incarichi.eventoDiViaggio({ x, z, neiLuoghi, raggio })`, raggio mezzo Passo + 300 m, accordo con la sessione
+  Missioni; se c'è una tappa: niente tiro, `Incarichi.mostra` e il cammino riprende alla chiusura), poi un tiro:
+  10 % di giorno su strada, 15 % fuori strada, 20 % di notte (`EVENTI_VIAGGIO` in `main.js`); mai entro i luoghi
+  (`vicinoAiLuoghi`). Metà dei tiri un incontro (`Combat.pescaIncontro`: la stessa carta e lo stesso riquadro di
+  combattimento di persona), metà un evento di viaggio per bioma (`Events._pick`, `js/data/events_travel.js`: 9 di
+  prima + 8 nuovi di strada, con cooldown). La carta e il combattimento stanno sopra la Carta; il cammino è fermo finché
+  non si chiudono. Svenimento o morte chiudono il cammino senza Scena d'arrivo (ci pensano il risveglio o la morte).
+- Il bioma degli scontri sulla Carta è quello del segnalino (`biomaQui`).
+- **Da tenere d'occhio**: di persona gli incontri sono più fitti (fuori strada ~0,35 al km, cioè quasi uno per Passo;
+  su strada ~0,1 al km); sulla Carta, ai numeri approvati, 1 ogni 7–10 Passi: viaggiare sulla Carta è più tranquillo che
+  di persona. Da ritarare dopo la prova dell'utente.

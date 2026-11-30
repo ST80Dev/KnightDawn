@@ -387,3 +387,220 @@ Events.register({
     },
   ],
 });
+
+// ─── Eventi di strada per il viaggio sulla Carta (G2, passo 3; 30/11/2026) ─────────────────────────────────────────
+// Brevi, per tutti i biomi salvo dove detto; i tempi in minuti (ciò che si fa lì per lì), cooldown in Passi.
+
+Events.register({
+  id: 'travel.carro_rotto',
+  kind: 'travel',
+  where: { biomes: [1, 3, 11, 12] },
+  title: 'Un carro di traverso',
+  text: 'Un carro sta di traverso sulla strada, una ruota affondata nel fosso. Il carrettiere, un vecchio dalle mani nodose, spinge invano mentre il mulo sbuffa.',
+  weight: 2, tone: 'neutro', portata: 'marginale', cooldown: 24,
+  options: [
+    {
+      text: 'Dargli una mano',
+      effects: [
+        { type: 'tempo', minuti: 60 },
+        { type: 'forza', delta: -6 },
+        { type: 'onore', delta: 1 },
+        { type: 'oro', delta: 1 },
+      ],
+      reply: 'Con la spalla sotto il pianale e il vecchio alle redini, la ruota esce dal fango. Ti mette in mano una moneta e non accetta un no.',
+    },
+    {
+      text: 'Passare oltre',
+      effects: [],
+      reply: 'Giri attorno al carro. Il vecchio non alza nemmeno lo sguardo.',
+    },
+  ],
+});
+
+Events.register({
+  id: 'travel.fonte',
+  kind: 'travel',
+  title: 'Una fonte lungo la via',
+  text: 'Dall\'erba alta esce un filo d\'acqua che riempie una vasca di pietra muschiosa. Qualcuno, chissà quando, ci ha inciso sopra una croce.',
+  weight: 2, tone: 'contemplativo', portata: 'marginale', cooldown: 16,
+  options: [
+    {
+      text: 'Fermarti a bere e a riprendere fiato',
+      effects: [
+        { type: 'tempo', minuti: 30 },
+        { type: 'forza', delta: 6 },
+      ],
+      reply: 'L\'acqua è fredda e sa di ferro. Ti siedi sul bordo della vasca finché il fiato non torna.',
+    },
+    {
+      text: 'Riempire la borraccia e proseguire',
+      effects: [{ type: 'forza', delta: 2 }],
+      reply: 'Due sorsi, la borraccia piena, e sei di nuovo in cammino.',
+    },
+  ],
+});
+
+Events.register({
+  id: 'travel.pellegrini',
+  kind: 'travel',
+  title: 'Pellegrini in cammino',
+  text: 'Un gruppo di pellegrini avanza cantando a mezza voce, i bastoni che battono il tempo. Il più anziano ti fa cenno di unirti a loro per un tratto.',
+  weight: 2, tone: 'poetico', portata: 'marginale', cooldown: 30,
+  options: [
+    {
+      text: 'Camminare con loro per un tratto',
+      effects: [
+        { type: 'volonta', delta: 4 },
+        { type: 'news', tipo: 'voce', tag: 'pellegrini.strada', testo: 'I pellegrini dicono che le strade del nord sono più sicure di un tempo.' },
+      ],
+      reply: 'Le loro canzoni accorciano la strada. Al bivio ti salutano, e uno di loro ti augura buona sorte con le mani giunte.',
+    },
+    {
+      text: 'Offrire una moneta per le loro preghiere',
+      prereq: ctx => ctx.knight.oro >= 1,
+      prereqLabel: '(serve 1 oro)',
+      effects: [
+        { type: 'oro', delta: -1 },
+        { type: 'onore', delta: 1 },
+        { type: 'volonta', delta: 2 },
+      ],
+      reply: 'Il vecchio prende la moneta con un inchino. «Pregheremo per il cavaliere che ci ha fatto la carità.»',
+    },
+    {
+      text: 'Salutarli e affrettare il passo',
+      effects: [],
+      reply: 'Li lasci indietro. Il loro canto ti segue per un poco, poi lo copre il vento.',
+    },
+  ],
+});
+
+Events.register({
+  id: 'travel.mercante_ambulante',
+  kind: 'travel',
+  title: 'Il mercante ambulante',
+  text: 'Un ometto con una gerla più grande di lui ti sbarra la strada con un sorriso. «Pane, cacio, lacci, aghi, e una medaglia di san Giorgio che porta fortuna ai cavalieri!»',
+  weight: 2, tone: 'ironico', portata: 'marginale', cooldown: 30,
+  options: [
+    {
+      text: 'Comprare pane e cacio',
+      prereq: ctx => ctx.knight.oro >= 1,
+      prereqLabel: '(serve 1 oro)',
+      effects: [
+        { type: 'oro', delta: -1 },
+        { type: 'forza', delta: 8 },
+      ],
+      reply: 'Mangi sul ciglio della strada. Il cacio è duro, il pane di ieri, ma la fame non guarda.',
+    },
+    {
+      text: 'Comprare la medaglia',
+      prereq: ctx => ctx.knight.oro >= 2,
+      prereqLabel: '(serve 2 oro)',
+      effects: [
+        { type: 'oro', delta: -2 },
+        { type: 'volonta', delta: 5 },
+      ],
+      reply: 'È di stagno, e il santo ha la faccia del mercante. Eppure appesa al collo ti dà coraggio.',
+    },
+    {
+      text: 'Chiedergli notizie e salutarlo',
+      effects: [
+        { type: 'tempo', minuti: 20 },
+        { type: 'news', tipo: 'voce', tag: 'mercante.strade', testo: 'Un mercante dice che ai valichi chiedono pedaggi sempre più alti.' },
+      ],
+      reply: 'Parla più di quanto venda. Tra mille chiacchiere, una notizia utile: ai valichi i pedaggi crescono.',
+    },
+  ],
+});
+
+Events.register({
+  id: 'travel.ponte_rotto',
+  kind: 'travel',
+  where: { biomes: [2, 3, 5, 9] },
+  title: 'Il ponticello è crollato',
+  text: 'Del ponticello di legno sul fosso restano due travi marce. L\'acqua non è profonda, ma corre fangosa e svelta.',
+  weight: 1, tone: 'neutro', portata: 'marginale', cooldown: 40,
+  options: [
+    {
+      text: 'Guadare con cautela',
+      effects: [
+        { type: 'tempo', minuti: 20 },
+        { type: 'forza', delta: -5 },
+      ],
+      reply: 'L\'acqua ti arriva alle ginocchia e il fango tira gli stivali. Sull\'altra riva ti scrolli come un cane.',
+    },
+    {
+      text: 'Cercare un passaggio più a monte',
+      effects: [{ type: 'tempo', minuti: 75 }],
+      reply: 'Risali il fosso finché due massi non fanno da guado. Asciutto, ma più tardi.',
+    },
+  ],
+});
+
+Events.register({
+  id: 'travel.corvi',
+  kind: 'travel',
+  title: 'Corvi sul crocevia',
+  text: 'Al crocevia una forca vuota cigola al vento. Sopra, tre corvi ti guardano passare e non volano via.',
+  weight: 1, tone: 'drammatico', portata: 'marginale', cooldown: 60,
+  options: [
+    {
+      text: 'Farti il segno della croce e proseguire',
+      effects: [{ type: 'volonta', delta: -1 }],
+      reply: 'Non ti volti. Il gracchiare ti accompagna fino alla curva.',
+    },
+    {
+      text: 'Scacciarli con un sasso',
+      effects: [{ type: 'volonta', delta: 2 }],
+      reply: 'Il sasso sfiora la trave e i corvi si alzano, gracchiando offesi. Ti senti un po\' sciocco, e un po\' meglio.',
+    },
+  ],
+});
+
+Events.register({
+  id: 'travel.pastore',
+  kind: 'travel',
+  where: { biomes: [1, 3, 4, 11, 12] },
+  title: 'Il gregge sulla strada',
+  text: 'Un fiume di pecore occupa la strada da un fosso all\'altro. Dietro, un ragazzo con il bastone fischia ai cani senza nessuna fretta.',
+  weight: 2, tone: 'ironico', portata: 'marginale', cooldown: 24,
+  options: [
+    {
+      text: 'Aspettare che passino',
+      effects: [{ type: 'tempo', minuti: 30 }],
+      reply: 'Ti siedi su un paracarro. Le pecore passano, belano, si fermano, ripartono. Alla fine la strada è tua.',
+    },
+    {
+      text: 'Chiedere al pastore della zona',
+      effects: [
+        { type: 'tempo', minuti: 20 },
+        { type: 'news', tipo: 'voce', tag: 'pastore.lupi', testo: 'Un pastore dice che i lupi scendono più in basso del solito, quest\'anno.' },
+      ],
+      reply: 'Il ragazzo parla poco, ma di lupi sa tutto: quest\'anno scendono più in basso del solito.',
+    },
+  ],
+});
+
+Events.register({
+  id: 'travel.fuoco_lontano',
+  kind: 'travel',
+  title: 'Un fuoco tra gli alberi',
+  text: 'Poco lontano dalla strada, tra i tronchi, brilla un fuoco. Si sentono voci basse e il tintinnio di una pentola.',
+  weight: 1, tone: 'neutro', portata: 'marginale', cooldown: 30,
+  condition: () => typeof Calendar !== 'undefined' && Calendar.indiceNelGiorno() >= 4,
+  options: [
+    {
+      text: 'Avvicinarti e chiedere ospitalità',
+      effects: [
+        { type: 'tempo', minuti: 45 },
+        { type: 'forza', delta: 6 },
+        { type: 'news', tipo: 'voce', tag: 'carbonai.bosco', testo: 'Dei carbonai raccontano di rovine nel bosco dove nessuno osa entrare.' },
+      ],
+      reply: 'Sono carbonai, neri di fuliggine e di poche parole. Ti offrono una ciotola di zuppa e una storia di rovine dove nessuno osa entrare.',
+    },
+    {
+      text: 'Tenerti alla larga',
+      effects: [],
+      reply: 'Non sai chi siano e non vuoi saperlo. Prosegui nell\'ombra, la mano sull\'elsa.',
+    },
+  ],
+});
