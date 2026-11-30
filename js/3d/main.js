@@ -1105,14 +1105,37 @@ function parlaPerStrada(p) {
     const s = v[k.toLowerCase()] ?? '';
     return k[0] === k[0].toUpperCase() ? s.charAt(0).toUpperCase() + s.slice(1) : s;
   });
-  const stato = _vociPersona.get(p.id) ?? { volte: 0, dette: new Set() };
-  _vociPersona.set(p.id, stato);
-  const parti = [];
-  // 1. Colore (solo la prima volta)
-  const C = BATTUTE.colore[p.chi];
-  if (!stato.volte && C) parti.push(aCaso([...C.tutte, ...(C[Calendar.stagione] ?? [])]));
-  // 2. La meta: il luogo più vicino al capo della strada verso cui va
-  if (!stato.volte) {
+  // Battute in ordine casuale (richieste dell'utente, 30/11: una per volta, non sempre nello stesso ordine, e non si deve
+  // capire quando smettere): a ogni persona una scaletta mescolata di colore, meta, 1–2 voci e 2–5 chiacchiere senza
+  // informazioni; a ogni «E: parla» la prossima. Finita la scaletta: una voce nuova se c'è, altrimenti «non so altro».
+  let stato = _vociPersona.get(p.id);
+  if (!stato) {
+    const tipiChiacchiere = Object.keys(BATTUTE.chiacchiere);
+    // I bambini non portano voci sui luoghi: al loro posto domande al cavaliere.
+    const voce = p.chi === 'bambino' ? 'ch:domande' : 'voce';
+    const scaletta = ['meta', voce, ...(Math.random() < 0.5 ? [voce] : [])];
+    if (BATTUTE.colore[p.chi]) scaletta.push('colore');
+    const n = 2 + Math.floor(Math.random() * 4);
+    for (let i = 0; i < n; i++) scaletta.push('ch:' + aCaso(tipiChiacchiere));
+    for (let i = scaletta.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [scaletta[i], scaletta[k]] = [scaletta[k], scaletta[i]]; }
+    stato = { volte: 0, dette: new Set(), scaletta, chiacchiere: new Set() };
+    _vociPersona.set(p.id, stato);
+  }
+  stato.volte++;
+  const passo = stato.scaletta.shift() ?? 'voce';
+  if (passo === 'colore') {
+    const C = BATTUTE.colore[p.chi];
+    return aCaso([...C.tutte, ...(C[Calendar.stagione] ?? [])]);
+  }
+  if (passo.startsWith('ch:')) {
+    const lista = BATTUTE.chiacchiere[passo.slice(3)].filter((t) => !stato.chiacchiere.has(t));
+    if (lista.length) {
+      const t = aCaso(lista); stato.chiacchiere.add(t);
+      return t;
+    }
+  }
+  if (passo === 'meta') {
+    const parti = [];
     const V = p.viaggio, mete = [...(carta.luoghi ?? []).map((l) => ({ l, nome: l.partenza && inStoria() ? 'al borgo della Veglia' : META_ROCCA[l.classe] ?? 'alla rocca' })),
       ...(carta.siti ?? []).filter((s) => s.tipo === 'villaggio').map((s) => ({ l: s, nome: s.dimensione === 'villaggio' ? 'al villaggio' : 'alla frazione' }))];
     let meta = null, dm = 2500;
@@ -1120,8 +1143,9 @@ function parlaPerStrada(p) {
     const valori = { meta: meta?.nome ?? '', dove: dirDa(meta?.l.x ?? V.x, meta?.l.z ?? V.z), quanto: cammino(V.metri) };
     if (p.chi === 'bambino') parti.push(riempi(aCaso(BATTUTE.bambinoMeta), valori));
     else parti.push(riempi(aCaso(meta ? BATTUTE.meta : BATTUTE.metaIncerta), valori));
+    return parti.join(' ');
   }
-  stato.volte++;
+  const parti = [];
   // 3. Una voce: prima quelle degli incarichi, se la sessione degli incarichi ne dà (Incarichi.voceDiStrada, facoltativa)
   let voce = null;
   if (typeof Incarichi !== 'undefined' && typeof Incarichi.voceDiStrada === 'function' && Math.random() < 0.5) {
@@ -1157,7 +1181,8 @@ function parlaPerStrada(p) {
     if (VOCI_STRADA.importanti.includes(voce.tipo)) {
       annotaNotizia({ tipo: 'voce', tag: 'strada.' + voce.tipo, chi: p.nome, fonte: 'per strada', testo: voce.testo });
     }
-  } else if (stato.volte > 1) parti.push(aCaso(BATTUTE.finito));
+  } else if (stato.scaletta.length) return parlaPerStrada(p);   // nessuna voce nuova qui: la battuta dopo, non «finito»
+  else parti.push(aCaso(BATTUTE.finito));
   return parti.join(' ');
 }
 
