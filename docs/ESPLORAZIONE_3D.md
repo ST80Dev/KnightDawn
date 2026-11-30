@@ -4426,6 +4426,20 @@ rampa (`rampaMargine`), ma un passo da 28–45 m fra due nodi ci passava sopra.
 - Misura (10 semi, 151 rampe): rampe attraversate da una strada a più di 30° 2 → 0; tratti e ricerche fallite invariati
   (783/5, 829/1, 734/10 su tre semi). `VERSIONE_GENERATORE` `+rampe-passo-1`.
 
+## Fossa sotto l'acqua lungo la costa (30/11/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente (seme 566987, 48,78 · 61,32 km): «un'evidente fossa scavata sotto il lago, che coincide con la
+smussatura fine del bordo»; sulla Carta un alone parallelo alla riva con il bordo netto. Il punto è una laguna costiera
+(mare), non un lago: la #319 non c'entra (profili identici prima e dopo). Causa: in `quotaMondo` l'ampiezza del rilievo
+fine sotto lo zero partiva da `base` (8 m), sopra dalla formula della terra (con il rilievo locale, molto di più); sulla
+costa grossa della Carta (quota 0, la linea liscia) il rilievo fine saltava di colpo, fino a 12 m in un metro nel punto
+segnalato (154 m altrove): fra quella linea e la riva vera un canale con una parete netta, poi una secca.
+- Sotto lo zero l'ampiezza parte da quella della terra a quota 0 nello stesso punto e cala verso il fondale entro 60 m di
+  profondità: il rilievo fine è continuo sulla costa grossa.
+- Misura (566987, 570549, 825177; attraversamenti della costa grossa fra celle di mare e di terra): salto mediano 7,1–7,5 m
+  → 0,11–0,12 m; salti oltre 1 m 3320 → 9 (570549: gruppi montuosi sul mare, da guardare); pontili invariati.
+  `VERSIONE_GENERATORE` `+fondale-costa-1`.
+
 ## In cima alla rampa si entra nel borgo; parapetti sui due lati (30/11/2026) — fatto, misurato, da provare
 
 Segnalato dall'utente (seme 570549, rocca 15, dopo #316, #321 e #322): in cima alla rampa il selciato sotto l'arco stava

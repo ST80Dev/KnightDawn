@@ -325,7 +325,16 @@ export function quotaMondo(carta, x, z, seedDettaglio = derivaSeme(carta.seme, 1
     ampiezza = Math.min(A.massimo, A.base + A.perMetro * hq + A.collina * hq * smoothstep(A.rampa[0], A.rampa[1], hq)
       + Fo.perRilievo * rilievo + DETTAGLIO.montagna.extra * smoothstep(DETTAGLIO.montagna.rampa[0], DETTAGLIO.montagna.rampa[1], h))
       * (Fo.valle + (1 - Fo.valle) * cresta);
-  } else ampiezza = A.fondale + (A.base - A.fondale) * smoothstep(-60, 0, h);
+  } else if (h > -60) {
+    // Sotto lo zero l'ampiezza parte da quella della terra a quota 0 nello stesso punto e cala verso il fondale: prima
+    // partiva da `base` e sulla costa grossa della Carta (quota 0) il rilievo fine saltava di colpo, fino a 12 m in un
+    // metro (segnalato dall'utente, seme 566987 a 48,78 · 61,32 km: «una fossa scavata sotto l'acqua» parallela alla
+    // riva, con il bordo netto, fra la costa grossa e la riva vera).
+    const { rilievo, convesso } = formaCarta(carta, x, z);
+    const cresta = smoothstep(-Fo.cresta, Fo.cresta, convesso / (rilievo + 20));
+    const terra0 = Math.min(A.massimo, A.base + Fo.perRilievo * rilievo) * (Fo.valle + (1 - Fo.valle) * cresta);
+    ampiezza = A.fondale + (terra0 - A.fondale) * smoothstep(-60, 0, h);
+  } else ampiezza = A.fondale;
   let gruppo = 0, liscio = 1;
   if (carta.massicci && carta.massicci.length && h > 0) {
     const p = profiloMassicci(carta.massicci, x / 1000, z / 1000, _massiccio);
