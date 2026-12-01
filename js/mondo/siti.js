@@ -16,10 +16,10 @@
 // Solo operazioni dal risultato esatto (+ − × ÷, sqrt, floor) e hash su interi: uguale in ogni browser.
 
 import { ACQUA, BIOMA } from './carta.js';
-import { quotaMondo, distanzaAcqua, scavaFiumi, livelloLago } from './scena.js';
+import { quotaMondo, distanzaAcqua, scavaFiumi, livelloLago, spianaLuoghi, aggiornaTerrenoBase } from './scena.js';
 import { derivaSeme, hash2 } from './rumore.js';
 import { distanzaDa } from './verifica.js';
-import { ripianificaLuogo } from './luoghi.js';
+import { ripianificaLuogo, dentroPoligono } from './luoghi.js';
 
 const B = BIOMA;
 const ABITABILI = [B.PIANURA, B.PIANURA_N, B.PIANURA_S, B.FORESTA, B.COLLINA];
@@ -483,9 +483,63 @@ function classiRocche(carta, F, seme) {
   })).sort((a, b) => b.s - a.s || a.l.id - b.l.id);
   for (const { l } of perMonastero) {
     if (monasteri.length >= nM) break;
-    if (monasteri.every((m) => km(m, l) >= SITI.monasteri.distanza)) { l.tipo = 'monastero'; monasteri.push(l); }
+    if (monasteri.every((m) => km(m, l) >= SITI.monasteri.distanza)) { l.tipo = 'monastero'; portaMonastero(carta, l); monasteri.push(l); }
   }
   return { citta: citta.length, cittaScartate, monasteri: monasteri.length };
+}
+
+/**
+ * Porta del monastero (segnalato dall'utente: la strada si fermava molto prima delle mura e l'ingresso restava sospeso
+ * sul pendio). Il monastero sta sul piano della rocca (js/3d/villaggio3d.js) e il borgo non c'è: la porta del borgo, dove
+ * arrivava la strada, stava 40–150 m più in là e più in basso. Qui la porta passa sul contorno del piano della rocca, sul
+ * lato con il terreno fuori più vicino alla quota del piano e il più dolce (mai verso il terrazzo del borgo, che è l'orto
+ * grande, 4–17 m più in basso): la rete delle strade ci arriva e la strada fa rampa e spianata come alle porte dei
+ * borghi (js/mondo/strade.js, rampaPorta). `luogo.portaBorgo` conserva quella di prima.
+ */
+export const PORTA_MONASTERO = { lato: 10, fuori: [6, 12, 20, 30], peso: 2,
+  rampa: { sporgenza: 1, minima: 4, massima: 30, pendenza: 0.1, ripida: 0.14, larghezza: 7, scarpa: 15 } };
+function portaMonastero(carta, l) {
+  const R = l.piani?.[0], B = l.piani?.[1], P = R?.poligono;
+  if (!P || P.length < 3) return;
+  const es = { quota: 0, livello: NaN };
+  const terra = (x, z) => spianaLuoghi(carta, x, z, scavaFiumi(carta, x, z, quotaMondo(carta, x, z), es));
+  let cx = 0, cz = 0;
+  for (const [x, z] of P) { cx += x; cz += z; }
+  cx /= P.length; cz /= P.length;
+  const K = PORTA_MONASTERO;
+  let best = null;
+  for (let i = 0; i < P.length; i++) {
+    const a = P[i], b = P[(i + 1) % P.length], lx = b[0] - a[0], lz = b[1] - a[1], ll = Math.hypot(lx, lz);
+    if (ll < K.lato) continue;
+    const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+    let nx = lz / ll, nz = -lx / ll;
+    if (nx * (mx - cx) + nz * (mz - cz) < 0) { nx = -nx; nz = -nz; }
+    if (B?.poligono && dentroPoligono(B.poligono, mx + nx * 12, mz + nz * 12)) continue;   // verso il terrazzo del borgo
+    if (!Number.isNaN(livelloLago(carta, mx + nx * 12, mz + nz * 12))) continue;
+    // Salto fra il piano e il terreno davanti, a più distanze (la rampa deve arrivare a terra presto e dolce).
+    let costo = 0;
+    for (const d of K.fuori) costo += Math.abs(R.q - terra(mx + nx * d, mz + nz * d)) / d;
+    costo = Math.abs(R.q - terra(mx + nx * K.fuori[0], mz + nz * K.fuori[0])) + K.peso * costo;
+    if (!best || costo < best.costo) best = { costo, x: mx, z: mz, nx, nz, salto: Math.abs(R.q - terra(mx + nx * 10, mz + nz * 10)) };
+  }
+  if (!best) return;
+  l.portaBorgo = l.porta;
+  l.porta = { x: best.x, z: best.z, nx: best.nx, nz: best.nz, salto: best.salto, monastero: true };
+  // Rampa d'ingresso in asse (come le rampe dei borghi, luoghi.js: un pezzo di piano 'rampa', che vince su scarpate e
+  // terrazzi vicini): dalla soglia al terreno al più al 10 % (14 % se non arriva entro la lunghezza massima).
+  const A = K.rampa, x0 = best.x + best.nx * A.sporgenza, z0 = best.z + best.nz * A.sporgenza;
+  let Lr = A.massima, qf = terra(x0 + best.nx * Lr, z0 + best.nz * Lr);
+  for (let L = A.minima; L <= A.massima; L += 1) {
+    const qt = terra(x0 + best.nx * L, z0 + best.nz * L);
+    if (Math.abs(R.q - qt) / L <= A.pendenza) { Lr = L; qf = qt; break; }
+  }
+  if (Math.abs(R.q - qf) / Lr > A.ripida) qf = R.q + Math.sign(qf - R.q) * A.ripida * Lr;
+  const cxr = x0 + best.nx * Lr / 2, czr = z0 + best.nz * Lr / 2;
+  l.piani.push({ tipo: 'rampa', parte: 'tratto', cx: cxr, cz: czr, ux: best.nx, uz: best.nz, a: Lr / 2 + A.sporgenza / 2, b: A.larghezza / 2 + 0.5,
+    r: 0, q: (R.q + qf) / 2, s: A.scarpa, griglia: { nu: 2, nv: 2, h: [R.q, qf, R.q, qf] }, monastero: true });
+  l.porta.rampa = { lunghezza: Lr, quota: qf };
+  l.raggioPiani = Math.max(l.raggioPiani ?? 0, Math.hypot(cxr - l.x, czr - l.z) + Lr / 2 + A.scarpa + A.larghezza);
+  aggiornaTerrenoBase(carta, cxr, czr, Lr / 2 + A.scarpa + 40);
 }
 
 /**
