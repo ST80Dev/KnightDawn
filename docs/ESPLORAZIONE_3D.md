@@ -5510,3 +5510,15 @@ fiume si indovina solo dalla striscia libera da canne e isolotti.
 - Misure (blocco sulla palude più grande): nastro dentro la palude 570549 1119 → 57 m, 31337 1486 → 70 m, 12345 646 → 132 m
   (solo spezzoni d'ingresso e uscita di 11–18 m che scendono sotto lo specchio); vertici d'alveo sotto il pelo scoperti 0
   prima e dopo; orli sospesi 570549 197 → 11, 31337 247 → 12 (fiume allo stesso pelo, agli ingressi; 2 fuori conca).
+
+## ACQUE: sponde del fiume sotto lo specchio della palude (01/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente dopo la voce precedente (31337, 4961,62875): «sembrano stati costruiti pezzi di terreno sotto il fiume».
+Con il fiume portato al pelo della palude, le sponde imposte da `scavaFiumiAlveo` (fino a 0,8 m sopra il pelo) e gli argini
+emergevano dallo specchio come due strisce di terra lungo il corso, e il canale coperto sembrava un nastro rialzato.
+Sezione in quel punto: palude 134,69, sponde a ±8 m 135,45 → ora 134,49–134,61 (sotto lo specchio), alveo 134,10.
+- `scavaFiumiAlveo`: dove il punto è in una palude con il pelo entro `FIUME_PALUDE.pelo` da quello del fiume, la sponda non
+  sale sopra il terreno della palude (al più scende a metà alveo) e niente argine.
+- Misure (blocco sulla palude più grande; vertici di terra sopra lo specchio entro 30 m da un alveo; prima della #406 →
+  main → ora): 570549 656 → 784 → 635, 31337 643 → 838 → 656, 12345 547 → 595 → 584. Nastro nella palude e orli
+  invariati rispetto alla voce precedente.
