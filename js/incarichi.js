@@ -130,12 +130,12 @@ const Incarichi = {
   },
 
   /** Il sito più vicino a `da` (escluso quello dove si è, entro 300 m) fra i tipi dati: il primo tipo che ne ha uno entro `entro` m, altrimenti il più vicino. */
-  sitoVicino(siti, tipi, entro, da) {
+  sitoVicino(siti, tipi, entro, da, va) {
     if (!da || !siti) return null;
     let riserva = null;
     for (const t of tipi) {
       let s = null, d = Infinity;
-      for (const x of siti) if (x.tipo === t) { const dx = Math.hypot(x.x - da.x, x.z - da.z); if (dx > 300 && dx < d) { d = dx; s = x; } }
+      for (const x of siti) if (x.tipo === t && (!va || va(x))) { const dx = Math.hypot(x.x - da.x, x.z - da.z); if (dx > 300 && dx < d) { d = dx; s = x; } }
       if (s && d <= (entro == null ? Infinity : entro)) return s;
       if (s && (!riserva || d < riserva.d)) riserva = { s, d };
     }
@@ -145,7 +145,7 @@ const Incarichi = {
   // ─── Offerte ───────────────────────────────────────────────────────────────
   aperto(id) { return this.attivi.find(a => a.id === id) || null; },
   _finito(def, luogoId) {
-    return this.chiusi.some(c => c.id === def.id && (!def.perLuogo || c.luogo === luogoId));
+    return this.chiusi.some(c => c.id === def.id && c.esito !== 'annullato' && (!def.perLuogo || c.luogo === luogoId));
   },
   /** Il luogo va bene per questa offerta? */
   _luogoVa(def, luogo) {
@@ -178,6 +178,10 @@ const Incarichi = {
     if (!this._inFinestra(def, luogo.id)) return false;
     if (def.requisiti && !def.requisiti(ctx)) return false;
     if (def.committente === 'casata' && !this.chiPer(def, ctx).committente) return false;
+    // Mete raggiungibili (ctx.raggiungibile, la rete di viaggio della Carta): la porta del borgo di partenza; i siti li
+    // sceglie già raggiungibili ctx.trovaSito.
+    if (ctx.raggiungibile && ctx.partenza && Object.values(def.tappe).some(t => t.dove.porta && t.dove.luogo === 'partenza')
+      && !ctx.raggiungibile(luogo, ctx.partenza)) return false;
     for (const t of Object.values(def.tappe)) {
       if (!t.dove.sito) continue;
       const sito = ctx.trovaSito && ctx.trovaSito(t.dove.sito, t.dove.entro, luogo);
@@ -225,7 +229,7 @@ const Incarichi = {
       rivale: chi.rivale && { id: chi.rivale.id, nome: chi.rivale.nome },
       inizio: ora, scade: def.scadenza ? ora + def.scadenza : null, legami: {}, dentro: {} };
     for (const [tid, t] of Object.entries(def.tappe)) {
-      if (t.dove.sito) { const s = ctx.trovaSito(t.dove.sito, t.dove.entro, luogo); ist.legami[tid] = { x: s.x, z: s.z, tipo: s.tipo }; }
+      if (t.dove.sito) { const s = ctx.trovaSito(t.dove.sito, t.dove.entro, luogo); ist.legami[tid] = { x: s.x, z: s.z, tipo: s.tipo, id: s.id }; }
     }
     // Lavorare per la rivale di un committente: quello lo viene a sapere.
     for (const a of this.conflitti(def, ctx)) {
@@ -449,6 +453,44 @@ const Incarichi = {
   },
   /** Rinunciare a un incarico aperto (dal diario): costa stima del committente e, dal rischio 3, Onore. */
   rinuncia(ist, ctx) { if (this.attivi.includes(ist)) this.chiudi(ist, 'rinunciato', ctx); },
+  /**
+   * Annulla senza costi né ricompense (esito 'annullato'): la meta è diventata irraggiungibile o non esiste più (mondo
+   * cambiato fra un salvataggio e l'altro). `motivo` resta nei chiusi per il diario.
+   */
+  annulla(ist, motivo) {
+    if (!this.attivi.includes(ist)) return;
+    this.attivi = this.attivi.filter(a => a !== ist);
+    this.chiusi.push({ id: ist.id, esito: 'annullato', motivo: motivo || null, luogo: ist.origine.id, quando: this.minutiOra() });
+  },
+  /** Le mete delle tappe aperte: [{ tid, x, z, tipo, id }] (siti legati; la porta del luogo d'origine o di partenza). */
+  mete(ist, partenza) {
+    const d = this.def(ist.id), out = [];
+    if (!d) return out;
+    for (const tid of ist.aperte) {
+      const t = d.tappe[tid];
+      if (!t) continue;
+      if (ist.legami[tid]) out.push({ tid, ...ist.legami[tid] });
+      else if (t.dove.porta) {
+        const l = t.dove.luogo === 'partenza' ? partenza : ist.origine;
+        if (l) out.push({ tid, x: l.x, z: l.z, tipo: 'porta', id: l.id });
+      }
+    }
+    return out;
+  },
+  /**
+   * Al caricamento: ogni incarico aperto i cui posti non esistono più nel mondo (`esiste({ id, x, z, tipo })` → bool, dal
+   * motore 3D) si annulla senza costi. Ritorna le definizioni annullate.
+   */
+  controllaMondo(esiste) {
+    const via = [];
+    for (const a of [...this.attivi]) {
+      const posti = [{ ...a.origine, tipo: 'origine' }, ...Object.values(a.legami || {})];
+      if (posti.every(p => esiste(p))) continue;
+      this.annulla(a, 'cambiato');
+      via.push(this.def(a.id));
+    }
+    return via;
+  },
   /** Cosa costa rinunciare, scritto per il diario. */
   costoRinunciaTesto(ist) {
     const r = this._costoRinuncia(this.def(ist.id)), parti = [];
