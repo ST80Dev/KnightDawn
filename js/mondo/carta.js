@@ -30,7 +30,7 @@ export const CARTA_PREDEFINITA = { cols: 120, rows: 90, cella: 1000 };
 // regione-2: punti panoramici solo alture (verifiche in cache); m7-terrapieno: terrapieni di rocca e borgo;
 // siti-1: villaggi e luoghi speciali, monasteri e città dalle rocche (M8, js/mondo/siti.js), villaggi nella rete.
 // strade: rete delle strade e dei sentieri (js/mondo/strade.js); strade-2: costo del rilievo dentro la cella.
-export const VERSIONE_GENERATORE = 'regione-2+m7-forme-5+luoghi-36+strade-3+mare-1+valli-1+valichi-2+siti-1+corte-1+porta-2+rampa-4+sorgenti-1+griglia-1+fiumi-fini-1+strade-fini-1+foci-1+imbuto-1+densita-1+terreno-base-1+traghetti-1+citta-1+mare-rotte-1+citta-2+mulino-1+asciutto-1+grotte-piede-1+approdi-riva-1+sentieri-ripiano-1+strade-fuse-1+capanne-1+capanne-sentieri-1+innesti-1+porte-1+porte-tronco-1+nomi-1+approdi-strade-1+rive-laghi-1+entrate-1+strade-villaggi-1+villaggi-pianta-1+spiaggia-laghi-1+rocche-dirette-1+rampe-passo-1+fondale-costa-1+landa-1+landa-2+laghetti-1+nodi-1+sbarramenti-2+piane-1+laghi-tetto-1+strade-laghi-1';
+export const VERSIONE_GENERATORE = 'regione-2+m7-forme-5+luoghi-36+strade-3+mare-1+valli-1+valichi-2+siti-1+corte-1+porta-2+rampa-4+sorgenti-1+griglia-1+fiumi-fini-1+strade-fini-1+foci-1+imbuto-1+densita-1+terreno-base-1+traghetti-1+citta-1+mare-rotte-1+citta-2+mulino-1+asciutto-1+grotte-piede-1+approdi-riva-1+sentieri-ripiano-1+strade-fuse-1+capanne-1+capanne-sentieri-1+innesti-1+porte-1+porte-tronco-1+nomi-1+approdi-strade-1+rive-laghi-1+entrate-1+strade-villaggi-1+villaggi-pianta-1+spiaggia-laghi-1+rocche-dirette-1+rampe-passo-1+fondale-costa-1+landa-1+landa-2+laghetti-1+nodi-1+sbarramenti-2+piane-1+laghi-tetto-1+strade-laghi-1+massicci-bassi-1';
 
 // Parametri della forma (km dove non indicato). Valori di partenza, da tarare guardando le Carte.
 const FORMA = {
@@ -293,7 +293,7 @@ export function generaCarta(seme, opzioni = {}) {
   const poggi = piazzaPoggi(seme, cols, rows, quota, mare, catena, dren);
 
   // ─── Gruppi montuosi e forcelle (dopo il passo 8) ───
-  const vette = massicciEForcelle(seme, cols, rows, quota, mare, dren.acque, valichiCarta);
+  const vette = massicciEForcelle(seme, cols, rows, quota, mare, dren.acque, valichiCarta, dren.bacino);
 
   // ─── Fasi 6–7: clima e biomi ───
   avanzamento?.('Clima e biomi', 0.88);
@@ -675,6 +675,10 @@ export const MASSICCI = {
   muro: 0.82,                   // la parete va da 1 a muro × raggio
   invalicabile: 0.5,
   lontanoValichi: 9,            // km: nessun gruppo così vicino a un valico
+  // Massicci bassi da una piana (passo A1, approvato dall'utente): 1–2 per mondo, 300–800 m.
+  // gradi: [quota massima, dislivello massimo, fiume grande vicino] dal più stretto al più largo.
+  bassi: { numero: [1, 2], altezza: [300, 800], gradi: [[450, 80, true], [650, 140, true], [800, 200, false]], fiume: 20,
+    asciutto: 3, grande: 150, vicino: 6, distanza: 14, bordo: 10, raggio: 4.5 },
 };
 
 const FORME_TORRI = {           // esponente della superellisse, allungamento, cima
@@ -729,7 +733,7 @@ export function profiloMassicci(massicci, x, y, out = { a: 0, altezza: 0, d: Inf
  * Sceglie i gruppi (cime alte e distanti tra loro) con forma, torri e misure dal seme; ne ricava l'asprezza per
  * cella (> MASSICCI.invalicabile: parete) e le celle delle forcelle.
  */
-function massicciEForcelle(seme, cols, rows, quota, mare, acque, valichiCarta = []) {
+function massicciEForcelle(seme, cols, rows, quota, mare, acque, valichiCarta = [], bacino = null) {
   const M = MASSICCI, n = cols * rows;
   const rng = mulberry32(derivaSeme(seme, 81));
   const terra = (i) => !mare[i] && acque[i] === ACQUA.TERRA;
@@ -749,12 +753,8 @@ function massicciEForcelle(seme, cols, rows, quota, mare, acque, valichiCarta = 
   // Non solo le più alte: un po' di caso, così ci sono gruppi anche nel pedemonte alto.
   const punteggio = new Map(cime.map((i) => [i, quota[i] * (0.75 + 0.5 * rng())]));
   cime.sort((a, b) => punteggio.get(b) - punteggio.get(a));
-  const massicci = [];
-  for (const i of cime) {
-    if (massicci.length >= quanti) break;
-    const cx = (i % cols) + 0.5, cy = ((i / cols) | 0) + 0.5;
-    if (massicci.some((g) => Math.hypot(g.x - cx, g.y - cy) < M.distanza)) continue;
-    if (valichiCarta.some((v) => Math.hypot(v.x - cx, v.y - cy) < M.lontanoValichi)) continue;   // niente pareti sui valichi
+  // Un gruppo con centro (cx, cy): forma, torri e misure dal generatore `rng`.
+  const creaGruppo = (rng, cx, cy, altezze) => {
     const forma = M.forme[Math.floor(rng() * M.forme.length)];
     const F = FORME_TORRI[forma];
     const nt = forma === 'cresta' ? 1 + Math.floor(rng() * 2) : M.torri[0] + Math.floor(rng() * (M.torri[1] - M.torri[0] + 1));
@@ -778,8 +778,76 @@ function massicciEForcelle(seme, cols, rows, quota, mare, acque, valichiCarta = 
     }
     let raggio = 0;
     for (const t of torri) raggio = Math.max(raggio, Math.hypot(t.x - cx, t.y - cy) + Math.max(t.a, t.b) * M.piede);
-    massicci.push({ id: massicci.length, seme: derivaSeme(seme, 900 + massicci.length), x: cx, y: cy, forma, altezza: M.altezza[0] + rng() * (M.altezza[1] - M.altezza[0]),
-      torri, raggio, forcelle: [] });
+    return { id: massicci.length, seme: derivaSeme(seme, 900 + massicci.length), x: cx, y: cy, forma, altezza: altezze[0] + rng() * (altezze[1] - altezze[0]),
+      torri, raggio, forcelle: [] };
+  };
+  const massicci = [];
+  for (const i of cime) {
+    if (massicci.length >= quanti) break;
+    const cx = (i % cols) + 0.5, cy = ((i / cols) | 0) + 0.5;
+    if (massicci.some((g) => Math.hypot(g.x - cx, g.y - cy) < M.distanza)) continue;
+    if (valichiCarta.some((v) => Math.hypot(v.x - cx, v.y - cy) < M.lontanoValichi)) continue;   // niente pareti sui valichi
+    massicci.push(creaGruppo(rng, cx, cy, M.altezza));
+  }
+  // Massicci bassi che si alzano da una piana (ACQUE, passo A1; richiesta dell'utente, foto del fiume Serrano: monti che
+  // spiccano quasi all'improvviso dalla piana, piede netto, niente colline di raccordo). Le piane alluvionali (passo 2) non
+  // bastavano: la rampa dei rilievi alla scala della Carta restava (+300 m a ~4 km dal bordo della piana). Qui un gruppo
+  // con le stesse torri, pareti e ghiaioni dei massicci di montagna ma alto `altezza` m, su una cella bassa e piana
+  // (dislivello ≤ `dislivello` m nelle 5×5 attorno), lontano dai corsi d'acqua (nessun bacino ≥ `fiume` km² entro `asciutto`
+  // celle) ma con un fiume grande (≥ `grande` km²) entro `vicino` celle: accanto alla sua piana. Generatore a parte: i
+  // gruppi di montagna non cambiano.
+  {
+    const B = M.bassi, rngB = mulberry32(derivaSeme(seme, 83));
+    const quantiB = B.numero[0] + Math.floor(rngB() * (B.numero[1] - B.numero[0] + 1));
+    let fatti = 0;
+    // Se il mondo non ha un posto così, le condizioni si allargano (almeno un gruppo per mondo, deciso con l'utente).
+    for (const [quotaMax, dislMax, conGrande] of B.gradi) {
+    if (fatti >= 1) break;
+    const cand = [];
+    for (let y = B.bordo; y < rows - B.bordo; y++) {
+      for (let x = B.bordo; x < cols - B.bordo; x++) {
+        const i = y * cols + x;
+        if (!terra(i) || quota[i] > quotaMax) continue;
+        let lo = Infinity, hi = -Infinity, ok = true, vicino = false;
+        for (let b = -B.vicino; b <= B.vicino && ok; b++) {
+          for (let a = -B.vicino; a <= B.vicino; a++) {
+            const j = (y + b) * cols + x + a, d = Math.max(Math.abs(a), Math.abs(b));
+            if (d <= 2) {
+              if (!terra(j)) { ok = false; break; }
+              lo = Math.min(lo, quota[j]); hi = Math.max(hi, quota[j]);
+            }
+            if (d <= B.asciutto && bacino[j] >= B.fiume) { ok = false; break; }
+            if (bacino[j] >= B.grande) vicino = true;
+          }
+        }
+        if (ok && (vicino || !conGrande) && hi - lo <= dislMax) cand.push(i);
+      }
+    }
+    for (let k = cand.length - 1; k > 0; k--) { const j = Math.floor(rngB() * (k + 1)); const t = cand[k]; cand[k] = cand[j]; cand[j] = t; }
+    for (const i of cand) {
+      if (fatti >= quantiB) break;
+      const cx = (i % cols) + 0.5, cy = ((i / cols) | 0) + 0.5;
+      if (massicci.some((g) => Math.hypot(g.x - cx, g.y - cy) < B.distanza)) continue;
+      if (valichiCarta.some((v) => Math.hypot(v.x - cx, v.y - cy) < M.lontanoValichi)) continue;
+      const g = creaGruppo(rngB, cx, cy, B.altezza);
+      // Tutto il gruppo (ghiaioni compresi) sulla terra asciutta: niente fiumi, laghi o mare sotto le pareti.
+      const R = Math.ceil(g.raggio + 0.5);
+      let libero = g.raggio <= B.raggio;
+      for (let b = -R; b <= R && libero; b++) {
+        for (let a = -R; a <= R; a++) {
+          const xx = Math.floor(cx) + a, yy = Math.floor(cy) + b;
+          if (Math.hypot(a, b) > g.raggio + 0.5) continue;
+          if (xx < 0 || yy < 0 || xx >= cols || yy >= rows) { libero = false; break; }
+          const j = yy * cols + xx;
+          if (!terra(j) || bacino[j] >= B.fiume) { libero = false; break; }
+        }
+      }
+      if (!libero) continue;
+      g.basso = true;
+      massicci.push(g);
+      fatti++;
+    }
+    }
   }
   // Forcelle: tra ogni torre e quella a cui si appoggia, il punto più basso del profilo sulla congiungente
   // (se lì non c'è parete: la sella sta sui ghiaioni).
