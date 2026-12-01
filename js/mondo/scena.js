@@ -779,7 +779,7 @@ export function fiumiFini(carta, avanzamento = null) {
     const c = Math.min(carta.cols - 1, Math.floor(q * P / C)), rr = Math.min(carta.rows - 1, Math.floor(r * P / C));
     if (vicinoLago[rr * carta.cols + c]) {
       const L = livelloLago(carta, q * P, r * P);
-      if (!Number.isNaN(L) && g[i] <= L + 0.5) { if (carta.rilievoFine) foce[i] = 1; else if (g[i] < L - 0.2) inLago[i] = 1; }
+      if (!Number.isNaN(L) && g[i] <= L + 0.5) { if (carta.rilievoFine) foce[i] = 1; else inLago[i] = 1; }
     }
   }
   // Riempimento delle conche (priority flood, mucchio binario) e direzioni: ogni cella scende verso chi l'ha raggiunta.
@@ -813,12 +813,13 @@ export function fiumiFini(carta, avanzamento = null) {
   // del rilievo fine attraversate da un corso d'acqua diventano laghi al livello dello sfioro. Prima si riempivano in
   // silenzio e il letto, che non risale mai, tagliava la soglia fino al fondo: trincee di 30–165 m. Non nella modalità
   // reale (lì i laghi sono quelli veri).
-  let lagoDi = null;
+  let lagoDi = null, acquaIn = null;
   carta.laghetti = []; carta.paludi = [];
   if (!carta.rilievoFine) {
     const S = laghiSbarramento(g, fill, bacino, foce, nx, nz, P, inLago);
     lagoDi = S.lagoDi;
     for (let i = 0; i < n; i++) if (inLago[i]) lagoDi[i] = S.laghi.length;   // oltre gli indici dei laghetti
+    acquaIn = (x, z) => livelloLago(carta, x, z) > quotaMondo(carta, x, z, seme) + 0.05;
     carta.laghetti = S.laghi; carta.paludi = S.colmate;
     paludiSullaCarta(carta, S.colmate);
   }
@@ -868,7 +869,7 @@ export function fiumiFini(carta, avanzamento = null) {
     // I punti come Float32 (le chiavi delle confluenze sono quelle dei valori salvati).
     for (let k = 0; k < celle.length; k++) punto.set(celle[k], [f[k * 4], f[k * 4 + 1]]);
     // Laghi di sbarramento: il corso si interrompe dove entra nel lago (delta basso) e riparte dallo sfioro.
-    if (lagoDi) for (const pezzo of spezzaNeiLaghi(f, lagoDi, nx, nz, P, C)) fiumi.push(pezzo);
+    if (lagoDi) for (const pezzo of spezzaNeiLaghi(f, lagoDi, nx, nz, P, C, acquaIn)) fiumi.push(pezzo);
     else fiumi.push(f);
     // Affluenti: le altre celle di fiume che scendono in questo tronco.
     for (const c of celle) {
@@ -1466,10 +1467,11 @@ function meandri(carta, fiumi, g, nx, nz, P) {
   return out;
 }
 
+export const RIVA_CORSI = { passo: 10, punti: 6, oltre: 15 };
 let _ripartenze = null;
 /** Solo per le prove in Node: raccoglie in `arr` (x, z in m) i capi dei corsi che ripartono dopo un lago. */
 export function registraRipartenze(arr) { _ripartenze = arr; }
-function spezzaNeiLaghi(f, lagoDi, nx, nz, P, C) {
+function spezzaNeiLaghi(f, lagoDi, nx, nz, P, C, acquaIn) {
   const k = P / C, m = f.length / 4, dentro = new Uint8Array(m);
   let quanti = 0;
   for (let i = 0; i < m; i++) {
@@ -1477,19 +1479,53 @@ function spezzaNeiLaghi(f, lagoDi, nx, nz, P, C) {
     if (q >= 0 && r >= 0 && q < nx && r < nz && lagoDi[r * nx + q] >= 0) { dentro[i] = 1; quanti++; }
   }
   if (!quanti) return [f];
+  // Capo sulla riva (segnalato dall'utente: corsi a decine di metri dalla riva, poi linee dentro il lago sulla Carta): dal
+  // punto fuori si cammina nel lago ogni `RIVA_CORSI.passo` m (al più `RIVA_CORSI.punti` punti) fino al primo punto con
+  // il pelo del lago sopra il terreno, e il capo va `RIVA_CORSI.oltre` m più in là: tocca l'acqua senza entrarci per km.
+  const R = RIVA_CORSI;
+  const cammina = (da, verso) => {        // da: indice del punto fuori; verso: +1 (arrivo) o −1 (partenza)
+    const fuori = [];
+    for (let a = da, n = 0; n < R.punti; n++, a += verso) {
+      const b = a + verso;
+      if (b < 0 || b >= m || !dentro[b]) break;
+      const x0 = f[a * 4] * C, z0 = f[a * 4 + 1] * C, x1 = f[b * 4] * C, z1 = f[b * 4 + 1] * C, L = Math.hypot(x1 - x0, z1 - z0);
+      const ns = Math.max(1, Math.ceil(L / R.passo));
+      for (let u = 1; u <= ns; u++) {
+        const t = u / ns, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
+        if (acquaIn(x, z)) {
+          const t2 = Math.min(1, t + R.oltre / Math.max(1, L));
+          const p = (v) => f[a * 4 + v] + (f[b * 4 + v] - f[a * 4 + v]) * t2;
+          return { punti: fuori, capo: [p(0), p(1), p(2), p(3)] };
+        }
+      }
+      fuori.push(b);                         // nodo del lago ancora asciutto: fa parte della riva
+    }
+    // Nessuna acqua entro i punti cercati: si resta all'ultimo punto del lago visitato (o al punto fuori).
+    const u = fuori.length ? fuori[fuori.length - 1] : da;
+    return { punti: fuori.slice(0, -1), capo: [f[u * 4], f[u * 4 + 1], f[u * 4 + 2], f[u * 4 + 3]] };
+  };
   const pezzi = [];
   for (let i = 0; i < m;) {
     if (dentro[i]) { i++; continue; }
     let j = i;
     while (j < m && !dentro[j]) j++;
-    // Capi dentro l'acqua (segnalato dall'utente: corsi che finiscono a decine di metri dalla riva, o ripartono lontano): il
-    // pezzo entra di due punti nel lago e riparte da tre punti dentro (il primo nodo del lago può essere ancora asciutto).
-    const i0 = Math.max(0, i - 3), j1 = Math.min(m, j + 2);
-    if (_ripartenze && i > 0) _ripartenze.push(f[i0 * 4] * C, f[i0 * 4 + 1] * C);
-    if (j1 - i0 >= 2) {
-      const p = f.slice(i0 * 4, j1 * 4);
-      if (j < m) imbuto(p, FIUMI_FINI.foce.lago, C);
-      pezzi.push(p);
+    const p = [];
+    if (i > 0) {                               // partenza dopo un lago
+      const c = cammina(i, -1);
+      p.push(...c.capo);
+      for (let u = c.punti.length - 1; u >= 0; u--) { const w = c.punti[u]; p.push(f[w * 4], f[w * 4 + 1], f[w * 4 + 2], f[w * 4 + 3]); }
+      if (_ripartenze) _ripartenze.push(c.capo[0] * C, c.capo[1] * C);
+    }
+    for (let u = i; u < j; u++) p.push(f[u * 4], f[u * 4 + 1], f[u * 4 + 2], f[u * 4 + 3]);
+    if (j < m) {                               // arrivo in un lago
+      const c = cammina(j - 1, +1);
+      for (const w of c.punti) p.push(f[w * 4], f[w * 4 + 1], f[w * 4 + 2], f[w * 4 + 3]);
+      p.push(...c.capo);
+    }
+    if (p.length >= 8) {
+      const pf = Float32Array.from(p);
+      if (j < m) imbuto(pf, FIUMI_FINI.foce.lago, C);
+      pezzi.push(pf);
     }
     i = j;
   }

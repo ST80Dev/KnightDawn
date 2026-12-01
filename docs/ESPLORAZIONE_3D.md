@@ -5346,3 +5346,19 @@ della confluenza). Solo `js/3d/acqua.js`; lo shader dell'acqua torna più legger
   del nastro (`FIUME_SCENA.alfa` era 0 ai bordi, e `sollevaSuTerreno` li alzava sul pendio della sponda) restano al pelo,
   opachi, e finiscono sotto la sponda: la riva è dove il terreno incontra l'acqua. La larghezza dei bordi varia di ±12 % su
   9–23 m (`FIUME_SCENA.riva`) per piccole ondulazioni dove la sponda è bassa.
+
+## ACQUE: isole dei laghi fini servite, corsi che si fermano alla riva (01/12/2026) — fatto, misurato, da provare
+
+Segnalazione dell'utente (570549, villaggio su un'isola in un lago grande, zona innevata, 65500,6189): sulla Carta lontana
+una riga sembrava collegarlo, da vicino niente strada, pontile né rotta; e un fiume corto disegnato per ~1 km sul lago.
+- **Isole fini** (`isoleFini` in strade.js): le terre separate si cercavano sulle celle di 1 km, dove un lago fine è terra.
+  Ora, dopo le rotte, sulla griglia del terreno base: per ogni pezzo di terra con rocche o siti (non capanne) che nessuna
+  tratta tocca, una tratta dalla sua riva alla riva più vicina (per acqua) di una terra servita, con la rotta sulla griglia
+  fine (`rottaFine`). Traghetto se sull'isola c'è un villaggio o una rocca, barcaiolo per i soli siti speciali.
+  `verificaAccessi` conta i luoghi rimasti su isole fini scoperte (`statistiche.traghetti.isoleScoperte`).
+- **Corsi alla riva** (`spezzaNeiLaghi`, `RIVA_CORSI`): il taglio nei laghi della Carta torna alla soglia di prima (fino a
+  0,5 m sopra il pelo: con 0,2 m sotto, le sponde basse dentro il lago spezzavano il corso a trattini sull'acqua); il capo non
+  entra più di 2–3 punti nel lago ma si ferma 15 m dopo il primo punto con il pelo sopra il terreno (cammino ogni 10 m).
+- Misure su 10 semi: isole fini scoperte 0 (in 570549 2 isole servite con una tratta nuova; negli altri nessuna); accessi ok
+  su 10; rotte di lago su terra 0; capi scollegati 0 su 8 semi, 1 inizio a 30 m in 2 semi. Corsi disegnati sull'acqua dei
+  laghi (oltre 40 m dal capo) da 41–51 km a ~10 km per mondo (il resto è l'alveo scavato sotto il pelo di un lago accanto).

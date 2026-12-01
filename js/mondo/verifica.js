@@ -431,6 +431,9 @@ export function verificaAccessi(carta) {
   };
   for (const l of carta.luoghi ?? []) guarda(l.x, l.z, l.tipo === 'borgo' ? 'borgo' : 'rocca');
   for (const s of carta.siti ?? []) if (s.tipo !== 'capanna') guarda(s.x, s.z, s.tipo);   // capanne: ripari, non mete
+  // Isole dei laghi fini (strade.js, isoleFini): sulle celle di 1 km un lago fine è terra, e l'isola sembrava collegata.
+  const scoperte = carta.statistiche?.traghetti?.isoleScoperte ?? 0;
+  if (scoperte) errori.push(`${scoperte} luoghi su isole dei laghi fini senza alcun accesso`);
   const isolate = carta.traghetti.filter((t) => t.isolata).length;
   return { ok: !errori.length, errori,
     testo: errori.length ? errori[0] : `${carta.traghetti.length} tratte via acqua (${isolate} uniche vie d'accesso), nessun luogo irraggiungibile` };
