@@ -24,7 +24,11 @@ export function creaMusica() {
   try { muto = localStorage.getItem('kd.musica.muto') === '1'; } catch { /* niente preferenze */ }
   const voci = [new Audio(), new Audio()];
   voci.forEach((a) => { a.preload = 'auto'; a.volume = 0; });
-  let attiva = 0, gruppo = null, indice = { giorno: 0, notte: 0, borgo: 0 }, ripetuti = 0, brano = null;
+  // Ordine casuale (richiesta dell'utente, 01/12: a ogni ripresa partiva sempre lo stesso brano): primo brano a caso per gruppo,
+  // poi un altro a caso, mai lo stesso due volte di fila.
+  const aCaso = (n, tranne = -1) => { if (n < 2) return 0; let i; do i = Math.floor(Math.random() * n); while (i === tranne); return i; };
+  let attiva = 0, gruppo = null, ripetuti = 0, brano = null;
+  const indice = Object.fromEntries(Object.entries(BRANI).map(([g, l]) => [g, aCaso(l.length)]));
   let avviata = false, nascosta = false, attesa = 0, voluto = null, dal = 0, tUltimo = 0, sfuma = 0;
 
   const volumeVoluto = () => (muto || nascosta ? 0 : MUSICA.volume);
@@ -44,6 +48,7 @@ export function creaMusica() {
   function suona(nomeGruppo) {
     const lista = BRANI[nomeGruppo];
     brano = lista[indice[nomeGruppo] % lista.length];
+    indice[nomeGruppo] = aCaso(lista.length, indice[nomeGruppo] % lista.length);   // il prossimo di questo gruppo, già diverso
     ripetuti = 0;
     const vecchia = voci[attiva];
     attiva = 1 - attiva;
@@ -61,7 +66,6 @@ export function creaMusica() {
   voci.forEach((a, i) => a.addEventListener('ended', () => {
     if (i !== attiva || !brano) return;
     if (++ripetuti < brano[1]) { a.currentTime = 0; a.play().catch(() => {}); return; }
-    indice[gruppo] = (indice[gruppo] + 1) % BRANI[gruppo].length;
     clearTimeout(attesa);
     attesa = setTimeout(() => { if (gruppo) suona(gruppo); }, MUSICA.pausaTraBrani * 1000);
   }));
