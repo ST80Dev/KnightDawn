@@ -15,6 +15,7 @@ import { BIOMA, CLIMA, limiteNevi } from './carta.js';
 import { fbm, derivaSeme, smoothstep, hash2, mulberry32 } from './rumore.js';
 import { specchio, distanzaPiano, livelloLago, quotaFinale, tracciatiFiumi, pesoLanda, distanzaAcqua, quotaCarta } from './scena.js';
 import { distanzaStrada } from './strade.js';
+import * as SCENA_ACQUE from './scena.js';   // pesoPalude: paludi fini della Scena (sessione ACQUE), se ci sono
 
 /**
  * Vero se il punto (quota h) non è sott'acqua di un lago. `livelloLago` vale in tutta la fascia attorno al lago, non
@@ -75,6 +76,7 @@ function sogliaMosaico(q) {
   return SOGLIE_MOSAICO[i] + (SOGLIE_MOSAICO[i + 1] - SOGLIE_MOSAICO[i]) * t;
 }
 
+const _palude = { peso: 0, livello: 0 };
 const STAGIONI = ['primavera', 'estate', 'autunno', 'inverno'];
 
 /** Esito vuoto di una copertura (da riusare: niente allocazioni per punto). */
@@ -137,6 +139,9 @@ export function coperturaMondo(carta, stagione = 0) {
     }
     const T = t0 - CLIMA.gradiente * h;
     out.t0 = t0; out.T = T; out.umidita = umid; out.bosco = bosco; out.neveFissa = neveFissa; out.monte = monte;
+    // Paludi fini della Scena (carta.paludi, punto per punto; pesoPalude arriva con le paludi della sessione ACQUE):
+    // contano come il bioma palude, niente mosaico di bosco.
+    if (carta.paludi && SCENA_ACQUE.pesoPalude) palude = Math.max(palude, SCENA_ACQUE.pesoPalude(carta, x, z, _palude).peso);
     out.sabbia = sabbia; out.palude = palude;
     // Sopra il limite degli alberi il bosco della Carta lascia il posto agli alpeggi.
     out.alpeggio = bosco > 0 && T < CLIMA.bosco + 1 ? smoothstep(CLIMA.bosco + 1, CLIMA.bosco - 1, T) : 0;
