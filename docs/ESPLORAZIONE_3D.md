@@ -2763,6 +2763,32 @@ degli alberi, roccia e campagna).
   irregolare e mantello (`COPERTURA.radureSiti`). Seme 570549: 502 siti nel bosco, tutti con la radura. La Carta
   generata non cambia.
 
+**Terza revisione (01/12/2026).** Sulla Carta l'utente vedeva ancora una scacchiera fitta di macchie di 300–800 m:
+«le chiazze di radura e bosco vanno ancora allargate e diminuite di numero, non di proporzione di terreno». La causa
+erano le celle singole scelte a caso nelle zone estreme. Ora ogni cella segue un rumore largo (2,2 km, deformato di
+500 m su 1,2 km): le macchie sono di 0,5–2 km, e nelle zone estreme passano solo i suoi picchi.
+
+Misure (seme 570549):
+
+| misura | prima (#370) | ora |
+|---|---|---|
+| macchie del mosaico interne alle finestre (10 × 64 km²) | 295 | 63 |
+| radure nei boschi grandi (300 km²), compresi i siti | 0,59 per km² | 0,16 per km² |
+| boschetti nelle piane (300 km², ≥ 150 m) | 0,05 per km², mediana 271 m | 0,02 per km², mediana 551 m |
+| bosco sulla terra | 34,4 % | 34,5 % |
+
+- **Radure nei boschi grandi.** Ora sono quasi tutte quelle attorno ai siti (150–300 m). Quelle del mosaico sono
+  19 su 300 km², di cui 7 oltre i 500 m.
+- **Corde del bosco** (mediana / pesata): da 680 m / 2,3 km a 840 m / 3,4 km.
+
+Alberi del blocco:
+- passaggio 80000,32000: 61.163 → 68.295, il nuovo massimo, il 6 % sopra il bosco fitto di prima di #363 (64.471);
+- bosco compatto 80000,70000: 59.642 → 51.093;
+- bosco fitto 99937,43289: 58.377 → 30.160 (ora c'è una radura: il percorso `?prova` parte lì e cambia);
+- pianura 62000,62000: 25.777 → 21.553.
+
+Sagome lontane al massimo 29.449.
+
 ## Vista meno lunga dalle alture (novembre 2026)
 
 Segnalato dall'utente: da un'altura di 1500 m si vedeva quasi tutta la mappa (fisicamente possibile solo con aria
