@@ -5021,3 +5021,18 @@ Richiesta dell'utente (foto del fiume Serrano): fiumi lenti e sinuosi dove la pe
   a meandri: fiumi nel terreno 87 ms (main 115). Nastri dei fiumi più lunghi dove fanno meandri (~×1,9 di triangoli lì).
   Lanche: non fatte (la griglia dei laghi fini, 62,5 m, non disegna una mezzaluna larga 10–60 m). `VERSIONE_GENERATORE`
   `+meandri-1`.
+
+## ACQUE: cascate e rapide (01/12/2026) — fatto, da provare
+
+Richiesta dell'utente: cascate allo sfioro dei laghi e nei salti ripidi, con un effetto simile al fumo delle case (acqua
+nebulizzata sospesa nell'aria). Tutto in `js/3d/acqua.js` (`CASCATE`), il generatore non cambia.
+- *Schiuma*: nel blocco, dove il pelo dell'acqua scende oltre il 12 % il nastro del fiume schiarisce verso il bianco (pieno
+  al 45 %), più al centro che ai bordi. Colori per vertice: nessun costo per fotogramma.
+- *Spruzzi*: alla base di ogni salto (pendenza del pelo oltre il 30 %, almeno 2 m di caduta; uno ogni 18 m nei salti lunghi,
+  al più 60 per blocco) nove sbuffi di acqua nebulizzata che salgono, si allargano e svaniscono, alti e larghi secondo la
+  caduta e il fiume; animati nello shader con il tempo dell'acqua (nessun lavoro per fotogramma sulla CPU); verso il colore
+  della nebbia (di notte non brillano). Una chiamata per blocco (punti), solo dove ci sono salti.
+- Quanti (Node, blocchi da 2 km con fiumi): su 594–687 per mondo, con schiuma 131–228, con spruzzi 39–56; sbuffi per blocco al
+  più 8–27 (72–243 punti). Lo sfioro dei laghi ha spruzzi dove l'emissario scende ripido (la breccia è di 6 m).
+- Prestazioni: ms della GPU da misurare sulla scheda vera (F4, «acqua, cielo ed effetti»): i punti sono trasparenti e grandi
+  qualche metro, quindi il costo è di riempimento solo vicino ai salti.
