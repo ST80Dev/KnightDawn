@@ -58,15 +58,16 @@ export const COPERTURA = {
   // a `soglia`): piana aperta (quota `aperto`: qualche boschetto) o bosco grande (quota `chiuso`: poche radure).
   // Il mondo è diviso in celle irregolari (`celle`: Voronoi su una griglia di `passo` m, punti scostati di ±`scosta`
   // passi, piegate di `piega[0]` m da un rumore su `piega[1]` m), ognuna tutta bosco o tutta prato secondo la quota nel
-  // suo centro: nelle zone estreme a caso (radure e boschetti isolati di ~300 m), sui passaggi col rumore locale
-  // (`lunghezza` m, `ottave`, `guadagno`; deformato di `deforma[0]` m su `deforma[1]` m; soglie in SOGLIE_MOSAICO), che
-  // unisce celle vicine in macchie medie. Bordo: ±`netto` m attorno al confine tra le celle; `margine`: fascia
+  // suo centro: bosco dove il rumore locale (`lunghezza` m, `ottave`, `guadagno`; deformato di `deforma[0]` m su
+  // `deforma[1]` m; soglie in SOGLIE_MOSAICO) supera la soglia della quota. È largo: le celle vicine si uniscono in
+  // macchie di 0,5–2 km, e nelle zone estreme passano solo i suoi picchi (pochi boschetti grandi nella piana, poche
+  // radure ampie nel bosco: richiesta dell'utente, «allargate e diminuite di numero, non di proporzione»). Bordo: ±`netto` m attorno al confine tra le celle; `margine`: fascia
   // esterna (m) dei cespugli di mantello. Oltre `medio` m per campione (anelli lontani, Carta) si usa la quota: un
   // mosaico campionato più largo delle celle è sale e pepe. Misure: docs/ESPLORAZIONE_3D.md, «Mosaico di boschi e prati».
   mosaico: { foresta: 0.86, prati: [0.12, 0.42], umidita: [0.35, 0.7], versante: 0.45, pendenza: [8, 18], troppo: [34, 40],
     umidVersante: [0.3, 0.45], passoVersante: 200,
     zone: { lunghezza: 12000, ottave: 2, ampiezza: 1.1, soglia: 0.47, passaggio: 0.08, aperto: 0.08, chiuso: 0.9 },
-    lunghezza: 800, ottave: 2, guadagno: 0.4, deforma: [250, 600], celle: { passo: 300, scosta: 0.4, piega: [70, 700] },
+    lunghezza: 2200, ottave: 2, guadagno: 0.4, deforma: [500, 1200], celle: { passo: 300, scosta: 0.4, piega: [70, 700] },
     netto: 8, margine: 22, medio: 150 },
   // Radure attorno ai siti nel bosco (deciso con la cardine: i siti restano dove sono, la vegetazione apre il bosco):
   // raggio `base` m + `perRaggio` volte il raggio del sito (raggioSito: capanna ~95 m, villaggio ~270 m), bordo
@@ -81,8 +82,8 @@ export const COPERTURA = {
 };
 
 /** Soglie del rumore del mosaico per quota di bosco 0, 0,05 … 1 (misurate in Node su 600 000 punti, 4 semi). */
-const SOGLIE_MOSAICO = [0.996, 0.438, 0.348, 0.284, 0.232, 0.188, 0.147, 0.109, 0.072, 0.036, 0, -0.036, -0.073, -0.11,
-  -0.147, -0.188, -0.232, -0.284, -0.348, -0.438, -0.955];
+const SOGLIE_MOSAICO = [0.961, 0.441, 0.349, 0.284, 0.232, 0.188, 0.147, 0.109, 0.073, 0.037, 0.001, -0.035, -0.072, -0.108,
+  -0.147, -0.187, -0.232, -0.284, -0.349, -0.44, -0.985];
 const _celle = { x1: 0, z1: 0, x2: 0, z2: 0, i1: 0, j1: 0, i2: 0, j2: 0, bordo: 0 };
 /** I rumori del mosaico (COPERTURA.mosaico): `zona` (ampio, centrato su 0), `locale` (le macchie) e `celle`. */
 export function rumoriMosaico(seme) {
@@ -208,17 +209,15 @@ export function coperturaMondo(carta, stagione = 0) {
     return v;
   }
   // Stato delle celle (true = bosco), ricordato: ogni cella è letta da migliaia di punti.
-  const stati = new Map(), semeCelle = derivaSeme(carta.seme, 314);
+  const stati = new Map();
   function statoCella(i, j, cx, cz) {
     const chiave = i * 1048576 + j;
     let s = stati.get(chiave);
     if (s === undefined) {
       if (stati.size > 50000) stati.clear();
-      // Nelle zone estreme celle sparse a caso (radure isolate nel bosco, boschetti nella piana); sui passaggi macchie
-      // che si uniscono (rumore locale continuo).
-      const f = quotaMosaico(cx, cz), Z = M.zone, h = hash2(i, j, semeCelle);
-      const unite = smoothstep(Z.aperto + 0.05, Z.aperto + 0.2, f) * (1 - smoothstep(Z.chiuso - 0.2, Z.chiuso - 0.05, f));
-      s = (h >>> 16) / 65536 < unite ? mosaico.locale(cx, cz) > sogliaMosaico(f) : (h & 0xffff) / 65536 < f;
+      // Bosco dove il rumore locale (largo: macchie di 0,5–2 km) supera la soglia della quota: nelle zone estreme
+      // solo i suoi picchi, cioè pochi boschetti grandi nella piana e poche radure ampie nel bosco.
+      s = mosaico.locale(cx, cz) > sogliaMosaico(quotaMosaico(cx, cz));
       stati.set(chiave, s);
     }
     return s;
