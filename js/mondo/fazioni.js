@@ -62,6 +62,10 @@ export const FIGURE = {
 // (partito, inquartato) usano gli stessi due smalti.
 const NOMI_FIGURE = Object.keys(FIGURE);
 
+// Ordini religiosi (G3 passo 4): i monasteri della Carta, raggruppati in 1–2 ordini.
+const NOMI_ORDINI = ['Ordine del Cervo', 'Confraternita della Cenere', 'Ordine della Spina', 'Fratelli della Lanterna',
+  'Ordine del Giglio Bianco', 'Confraternita della Croce Grigia'];
+
 export const TIPI_UNIONE = {
   regno: { nome: 'Regno', titolo: 're' },
   ducato: { nome: 'Ducato', titolo: 'duca' },
@@ -289,6 +293,41 @@ export function generaCasate(carta) {
     usati.add(b.chiave);
     c.blasone = b;
   }
+  // Città libere e ordini religiosi (G3 passo 4, docs/FACTIONS.md §1): fazioni senza territorio, con stemma e stima.
+  // Ogni città è un comune; con la casata nelle cui terre sta è in rivalità o in buoni rapporti (metà e metà). I
+  // monasteri formano 1 ordine (fino a 4) o 2 (divisi lungo l'asse più lungo della Carta).
+  const nuovoBlasone = (chiave) => {
+    for (let t = 0; t < 200; t++) {
+      const metallo = pesca(METALLI, `${seme}:${chiave}:m:${t}`), colore = pesca(COLORI, `${seme}:${chiave}:c:${t}`);
+      const figura = pesca(NOMI_FIGURE, `${seme}:${chiave}:f:${t}`);
+      const suMetallo = caso(`${seme}:${chiave}:s:${t}`) < 0.5;
+      const b = { campo: suMetallo ? metallo : colore, pezza: suMetallo ? colore : metallo, figura };
+      b.chiave = `${b.campo}-${b.pezza}-${b.figura}`;
+      if (!usati.has(b.chiave)) { usati.add(b.chiave); return b; }
+    }
+    return { campo: 'argento', pezza: 'rosso', figura: 'croce', chiave: 'argento-rosso-croce' };
+  };
+  const citta = (carta.luoghi ?? []).filter((l) => l.tipo === 'citta').map((l) => ({
+    id: `citta.${l.id}`, tipo: 'citta', nome: `Comune di ${l.nome ?? 'città ' + (l.id + 1)}`, luogo: l.id, nomeSede: l.nome ?? null,
+    x: l.x, z: l.z, blasone: nuovoBlasone(`citta:${l.id}`), casata: null, rivale: false,
+  }));
+  const monasteri = (carta.luoghi ?? []).filter((l) => l.tipo === 'monastero');
+  const ordini = [];
+  if (monasteri.length) {
+    const largo = Math.max(...monasteri.map((m) => m.x)) - Math.min(...monasteri.map((m) => m.x));
+    const alto = Math.max(...monasteri.map((m) => m.z)) - Math.min(...monasteri.map((m) => m.z));
+    const ord = [...monasteri].sort((a, b) => (largo >= alto ? a.x - b.x : a.z - b.z));
+    const gruppi = monasteri.length > 4 ? [ord.slice(0, Math.ceil(ord.length / 2)), ord.slice(Math.ceil(ord.length / 2))] : [ord];
+    const nomi = NOMI_ORDINI.map((n, i) => i).sort((a, b) => caso(`${seme}:ordine:${a}`) - caso(`${seme}:ordine:${b}`));
+    gruppi.forEach((g, i) => ordini.push({
+      id: `ordine.${i}`, tipo: 'ordine', nome: NOMI_ORDINI[nomi[i]], monasteri: g.map((m) => m.id),
+      nomiMonasteri: g.map((m) => m.nome).filter(Boolean), x: g[0].x, z: g[0].z, blasone: nuovoBlasone(`ordine:${i}`),
+    }));
+  }
+  const ordineDiLuogo = new Map(ordini.flatMap((o) => o.monasteri.map((id) => [id, o])));
+  const cittaDiLuogo = new Map(citta.map((c) => [c.luogo, c]));
+  const altrePerId = new Map([...citta, ...ordini].map((x) => [x.id, x]));
+
   // Signori: nome proprio dal seme; il titolo dice il rango (re, duca, capo della lega, signore).
   for (const c of casate) {
     const donna = caso(`${seme}:donna:${c.id}`) < 0.15;
@@ -320,6 +359,19 @@ export function generaCasate(carta) {
       espandi(carta, rete, r, R, indice.get(c.id), migliore, proprietario);
     }
   }
+  for (const c of citta) {
+    const cc = Math.floor(c.x / cella), rr = Math.floor(c.z / cella);
+    const i = cols && cc >= 0 && rr >= 0 && cc < cols && rr < rows ? proprietario[rr * cols + cc] : -1;
+    if (i < 0) continue;
+    c.casata = casate[i].id;
+    c.rivale = caso(`${seme}:comune:${c.id}`) < 0.5;
+  }
+  /** Una città è nemica di una casata se è in rivalità con lei o con la sua unione. */
+  const cittaNemica = (idCitta, idCasata) => {
+    const c = altrePerId.get(idCitta);
+    if (!c || c.tipo !== 'citta' || !c.rivale || !c.casata || !idCasata) return false;
+    return c.casata === idCasata || (!!perId.get(idCasata)?.unione && perId.get(idCasata).unione === perId.get(c.casata)?.unione);
+  };
   function casataDi(x, z) {
     const cc = Math.floor(x / cella), rr = Math.floor(z / cella);
     if (cc < 0 || rr < 0 || cc >= cols || rr >= rows) return null;
@@ -328,6 +380,8 @@ export function generaCasate(carta) {
   }
   return {
     casate, unioni, alleanze, perId, relazione, rapporto, rivali, alleati, casataDi, territorio: proprietario,
+    citta, ordini, altra: (id) => altrePerId.get(id) ?? null, cittaNemica,
+    fazioneDiLuogo: (id) => cittaDiLuogo.get(id) ?? ordineDiLuogo.get(id) ?? null,
     unioneDi: (id) => unionePerId.get(perId.get(id)?.unione) ?? null, unione: (id) => unionePerId.get(id) ?? null,
     perLuogo: (id) => perLuogo.get(id) ?? null,
   };
@@ -400,6 +454,15 @@ export function verificaCasate(carta, f = generaCasate(carta)) {
     for (const i of f.territorio) if (i >= 0 && f.casate[i] === c) celle++;
     if (!celle) errori.push(`${c.nome} senza territorio`);
   }
+  for (const l of (carta.luoghi ?? []).filter((x) => x.tipo === 'monastero')) {
+    if (!f.fazioneDiLuogo(l.id)) errori.push(`monastero ${l.id} senza ordine`);
+  }
+  for (const l of (carta.luoghi ?? []).filter((x) => x.tipo === 'citta')) {
+    if (!f.fazioneDiLuogo(l.id)) errori.push(`città ${l.id} senza comune`);
+  }
+  const tutti = [...f.casate, ...f.citta, ...f.ordini];
+  if (new Set(tutti.map((x) => x.blasone.chiave)).size !== tutti.length) errori.push('stemmi ripetuti fra casate, città e ordini');
+  if (new Set(tutti.map((x) => x.nome)).size !== tutti.length) errori.push('nomi ripetuti fra casate, città e ordini');
   let terra = 0, libere = 0;
   for (let i = 0; i < f.territorio.length; i++) {
     if (carta.mare?.[i] || (carta.acque && carta.acque[i] !== 0)) continue;
@@ -407,6 +470,7 @@ export function verificaCasate(carta, f = generaCasate(carta)) {
   }
   return {
     ok: !errori.length, errori, casate: f.casate.length, unioni: f.unioni.length, alleanze: f.alleanze.length,
+    citta: f.citta.length, ordini: f.ordini.length,
     indipendenti: f.casate.filter((c) => !c.unione).length,
     rivalita: f.casate.reduce((n, c) => n + f.rivali(c.id).length, 0) / 2,
     terreDiNessuno: terra ? libere / terra : 0,
@@ -462,4 +526,17 @@ export function rischioTerra(f, qui, signore, insegne = true, rep = 0) {
     porteChiuse: !!insegne,
     riconoscimento: insegne ? 1 : Math.min(RISCHIO.massimo, RISCHIO.riconoscimento + RISCHIO.perStima * Math.abs(rep)),
   };
+}
+
+// ─── Affiliazioni a città libere e ordini (G3 passo 4, deciso dall'utente il 30/11/2026) ─────────────────────────
+// Insieme al giuramento: a un ordine sempre; a una città libera solo se non è nemica del proprio signore. Un ordine
+// chiede Onore ≥ 0; entrambi una stima ≥ −1. Affiliati: letto e cure gratis nei loro luoghi (monasteri dell'ordine,
+// palazzo e guaritore della città).
+export const AFFILIAZIONE = { onoreOrdine: 0, repMinima: -1 };
+/** `x`: città o ordine; `k`: { onore, rep, signore }; `f`: le fazioni (per cittaNemica). → { ok, perche? } */
+export function puoAffiliarsi(x, k, f) {
+  if ((k.rep ?? 0) < AFFILIAZIONE.repMinima) return { ok: false, perche: 'diffida troppo di te' };
+  if (x.tipo === 'ordine' && (k.onore ?? 0) < AFFILIAZIONE.onoreOrdine) return { ok: false, perche: 'chiede un nome senza macchia (Onore almeno 0)' };
+  if (x.tipo === 'citta' && k.signore && f?.cittaNemica(x.id, k.signore)) return { ok: false, perche: 'è nemica del tuo signore' };
+  return { ok: true };
 }

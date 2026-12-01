@@ -83,6 +83,7 @@ const Knight = {
   insegne: true,  // porta i colori (del signore o propri); false: vestito senza insegne (G3 passo 3)
   servizio: null, // via giurata: { dal, prova (giorno in cui finisce), paga (ultimo giorno pagato) } (G3 passo 3)
   sciolti: [],    // giuramenti sciolti: [{ id, giorno, tradimento }] (fama di incostante, casate tradite)
+  affiliazioni: [], // città libere e ordini a cui è affiliato: [id] (G3 passo 4)
   contado: [],    // id dei luoghi fuori dal borgo di partenza dove si è lavorato (requisito dell'investitura)
   apprendista: null,
   compagni: [],   // max 3: { nome, archetipo:'lama'|'ombra'|'conoscitore', fedelta }
@@ -131,6 +132,7 @@ const Knight = {
     this.insegne      = true;
     this.servizio     = null;
     this.sciolti      = [];
+    this.affiliazioni = [];
     this.contado      = [];
     this.apprendista  = null;
     this.compagni     = [];

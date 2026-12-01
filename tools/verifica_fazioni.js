@@ -16,7 +16,7 @@ const SEMI = elenco ? elenco.split(',').map(Number) : [570549, ...Array.from({ l
 (async () => {
   const imp = (f) => import(path.join(RADICE, 'js/mondo', f));
   const [{ generaCarta }, { aggiungiLuoghi }, { aggiungiStrade }, { fiumiFini }, { aggiungiSiti, completaSiti }, { aggiungiNomi },
-    { generaCasate, verificaCasate, blasonaturaDi, puoGiurare, giorniDiProva, rischioTerra, stemmiDiVentura }] =
+    { generaCasate, verificaCasate, blasonaturaDi, puoGiurare, giorniDiProva, rischioTerra, stemmiDiVentura, puoAffiliarsi }] =
     await Promise.all(['carta.js', 'luoghi.js', 'strade.js', 'scena.js', 'siti.js', 'nomi.js', 'fazioni.js'].map(imp));
   // Regole del giuramento e delle terre nemiche (G3 passo 3), su casi scritti a mano.
   let falliti = 0;
@@ -33,6 +33,10 @@ const SEMI = elenco ? elenco.split(',').map(Number) : [570549, ...Array.from({ l
     ['terra nemica senza insegne: rischio minore', rischioTerra({ relazione: () => -1 }, { id: 'q' }, 's', false).moltiplicatore < 3],
     ['di ventura nessuna terra nemica', !rischioTerra({ relazione: () => -1 }, { id: 'q' }, null, true).nemica],
     ['terre di nessuno', !rischioTerra({ relazione: () => -1 }, null, 's', true).nemica],
+    ['ordine: rifiuta Onore −1', !puoAffiliarsi({ tipo: 'ordine' }, { onore: -1 }).ok],
+    ['ordine: accetta anche i giurati', puoAffiliarsi({ tipo: 'ordine' }, { onore: 0, signore: 's' }, { cittaNemica: () => true }).ok],
+    ['città nemica del signore: no', !puoAffiliarsi({ tipo: 'citta', id: 'c' }, { onore: 0, signore: 's' }, { cittaNemica: () => true }).ok],
+    ['città amica: sì', puoAffiliarsi({ tipo: 'citta', id: 'c' }, { onore: 0, signore: 's' }, { cittaNemica: () => false }).ok],
     ['tre stemmi di ventura diversi', new Set(stemmiDiVentura('x').map((b) => b.figura)).size === 3],
   ];
   for (const [nome, ok] of regole) if (!ok) { console.log('   ✗ regola: ' + nome); falliti++; }
@@ -48,12 +52,13 @@ const SEMI = elenco ? elenco.split(',').map(Number) : [570549, ...Array.from({ l
     somma.casate.push(v.casate); somma.unioni.push(v.unioni); somma.alleanze.push(v.alleanze);
     somma.indipendenti.push(v.indipendenti / v.casate); somma.libere.push(v.terreDiNessuno); somma.ms.push(ms);
     console.log(`seme ${seme}: ${v.ok ? 'ok' : 'ERRORI'} · ${v.casate} casate (${v.indipendenti} indipendenti), ${v.unioni} unioni, `
-      + `${v.alleanze} alleanze, ${v.rivalita} rivalità, terre di nessuno ${(v.terreDiNessuno * 100).toFixed(0)}% · ${ms.toFixed(0)} ms`);
+      + `${v.alleanze} alleanze, ${v.citta} città, ${v.ordini} ordini, ${v.rivalita} rivalità, terre di nessuno ${(v.terreDiNessuno * 100).toFixed(0)}% · ${ms.toFixed(0)} ms`);
     for (const e of v.errori) console.log('   ✗ ' + e);
     if (!v.ok) falliti++;
     if (DETTAGLI) {
       for (const u of f.unioni) console.log(`   ${u.nome}: ${u.membri.map((id) => f.perId.get(id).nome).join(', ')}`);
       for (const a of f.alleanze) console.log(`   alleanza: ${(f.unione(a.a) ?? f.perId.get(a.a)).nome} + ${(f.unione(a.b) ?? f.perId.get(a.b)).nome}`);
+      for (const x of [...f.citta, ...f.ordini]) console.log(`   ${x.nome}: ${blasonaturaDi(x.blasone)}${x.casata ? `, ${x.rivale ? 'rivale' : 'in buoni rapporti con'} della ${f.perId.get(x.casata).nome}` : ''}${x.monasteri ? `, ${x.monasteri.length} monasteri` : ''}`);
       for (const c of f.casate) console.log(`   ${c.nome} (${c.carattere}, forza ${c.forza}): ${c.signore.titolo} ${c.signore.nome}, ${blasonaturaDi(c.blasone)}`);
     }
   }

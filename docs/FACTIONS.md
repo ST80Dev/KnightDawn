@@ -49,6 +49,13 @@
    `tools/verifica_fazioni.js`.
 4. **Città libere e ordini religiosi** (fazioni senza territorio). Affiliazione insieme al giuramento [deciso
    dall'utente, 30/11/2026]: a un ordine sempre; a una città libera solo se non è nemica del proprio signore.
+   **Fatto, da provare.** Ogni città (2–4) è un comune con stemma e stima (`citta.<id>`), in lite o in pace (metà e
+   metà) con la casata nelle cui terre sta: è nemica del signore se è in lite con lui o con la sua unione. I monasteri
+   (4–6) formano 1 ordine (fino a 4 monasteri) o 2 (divisi lungo l'asse più lungo della Carta), con stemma e stima
+   (`ordine.<n>`). Ci si affilia al palazzo della città o nella chiesa di un monastero (`puoAffiliarsi`: ordine con
+   Onore ≥ 0, città non nemica del signore, stima ≥ −1); affiliati: letto da Vespri (palazzo della città, foresteria) e
+   cure gratis (guaritore, infermeria); ci si può ritirare senza conseguenze; giurando a un nemico di una città, la città
+   ti cancella. Diario Casate: «Città libere» e «Ordini religiosi». Stendardi del comune sulle città.
 5. **Carta politica** (tinte, bordi delle unioni, legenda), dopo la fine di G2.
 
 ## 1. Chi c'è nel mondo
