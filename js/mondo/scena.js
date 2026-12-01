@@ -1016,7 +1016,7 @@ function paludiSullaCarta(carta, paludi) {
  * Per chi sceglie la copertura del suolo (niente boschi nelle paludi) e per il terreno (`colma`).
  */
 const _palude = { peso: 0, livello: NaN };
-export const MARGINE_PALUDE = { ampiezza: 1.3, lunghezza: 110 };
+export const MARGINE_PALUDE = { ampiezza: 1.6, lunghezza: 70, piega: 45 };
 /** Vero se entro `r` m dal punto c'è palude (peso oltre 0,3): per tenere fuori villaggi e mulini (js/mondo/siti.js). */
 export function vicinoPalude(carta, x, z, r) {
   if (!carta.paludi?.length) return false;
@@ -1038,21 +1038,28 @@ export function pesoPalude(carta, x, z, out = _palude) {
   for (const l of lista) {
     const u = (x - l.x0) / l.passo, v = (z - l.z0) / l.passo;
     if (u < 0 || v < 0 || u > l.nx - 1 || v > l.nz - 1) continue;
-    const i0 = Math.min(l.nx - 2, Math.floor(u)), j0 = Math.min(l.nz - 2, Math.floor(v)), fu = u - i0, fv = v - j0, D = l.d;
-    const o = j0 * l.nx + i0;
-    const d = (Math.min(1, D[o]) * (1 - fu) + Math.min(1, D[o + 1]) * fu) * (1 - fv)
-      + (Math.min(1, D[o + l.nx]) * (1 - fu) + Math.min(1, D[o + l.nx + 1]) * fu) * fv;
-    // Margine irregolare (segnalato dall'utente: «un bordo dritto lungo un lato intero fra palude e prato»): la distanza dalla
-    // riva della griglia di 62,5 m si sposta di un rumore (`MARGINE_PALUDE`), così il bordo entra ed esce a lingue e baie.
-    if (d > 0) {
-      const dr = (D[o] * (1 - fu) + D[o + 1] * fu) * (1 - fv) + (D[o + l.nx] * (1 - fu) + D[o + l.nx + 1] * fu) * fv;
-      if (dr >= 3) { out.peso = 1; out.livello = l.livello; return out; }
-      const M = MARGINE_PALUDE, e = dr + M.ampiezza * fbm(x, z, (carta.seme ^ 0x1f83d9ab) | 0, M.lunghezza, 3) - M.ampiezza * 0.35;
-      if (e <= 0) return out;
-      out.peso = smoothstep(0, 1, e); out.livello = l.livello; return out;
-    }
+    const dr0 = distanzaPalude(l, u, v);
+    if (dr0 >= 3) { out.peso = 1; out.livello = l.livello; return out; }
+    // Margine continuo e irregolare (segnalato dall'utente: contorno a gradini di ~60 m con angoli retti, poi «un bordo dritto
+    // lungo un lato intero»): la distanza dalla riva (passi di 62,5 m, interpolata) si legge su coordinate piegate di
+    // `piega` m e mediata su 5 punti a mezzo passo (gli angoli della griglia si arrotondano), poi si sposta di un rumore
+    // (`ampiezza` passi su `lunghezza` m): il bordo esce ed entra a lingue e baie, anche oltre le celle della palude.
+    const M = MARGINE_PALUDE, sm = (carta.seme ^ 0x1f83d9ab) | 0;
+    const xw = x + M.piega * fbm(x, z, sm ^ 0x2545f491, M.lunghezza * 1.3, 2), zw = z + M.piega * fbm(x + 517, z - 233, sm ^ 0x68e31da4, M.lunghezza * 1.3, 2);
+    const uw = (xw - l.x0) / l.passo, vw = (zw - l.z0) / l.passo, h = 0.5;
+    const dr = (2 * distanzaPalude(l, uw, vw) + distanzaPalude(l, uw + h, vw) + distanzaPalude(l, uw - h, vw)
+      + distanzaPalude(l, uw, vw + h) + distanzaPalude(l, uw, vw - h)) / 6;
+    const e = 1.6 * (dr - 0.45) + M.ampiezza * fbm(x, z, sm, M.lunghezza, 3);
+    if (e <= 0) continue;
+    out.peso = smoothstep(0, 1, e); out.livello = l.livello; return out;
   }
   return out;
+}
+/** Distanza dalla riva (passi) del lago fine `l` nel punto di griglia (u, v), interpolata; 0 fuori dal riquadro. */
+function distanzaPalude(l, u, v) {
+  if (u < 0 || v < 0 || u > l.nx - 1 || v > l.nz - 1) return 0;
+  const i0 = Math.min(l.nx - 2, Math.floor(u)), j0 = Math.min(l.nz - 2, Math.floor(v)), fu = u - i0, fv = v - j0, D = l.d, o = j0 * l.nx + i0;
+  return (D[o] * (1 - fu) + D[o + 1] * fu) * (1 - fv) + (D[o + l.nx] * (1 - fu) + D[o + l.nx + 1] * fu) * fv;
 }
 
 /** Palude (SBARRAMENTI.lago): dentro, il terreno sale al livello del fondo colmato. */
@@ -1079,7 +1086,9 @@ function colma(carta, x, z, h) {
 /** Livello dell'acqua delle paludi nel punto (dove la palude è piena), o NaN. */
 export function livelloPalude(carta, x, z) {
   pesoPalude(carta, x, z, _palude);
-  return _palude.peso >= 0.5 ? _palude.livello : NaN;
+  // Fino al margine sottile: con «almeno metà palude» gli specchi d'acqua (quadrati di 15,6 m in acqua.js) finivano a gradini
+  // dove il fondo colmato restava sotto il pelo; ora l'acqua arriva dove il terreno la incontra.
+  return _palude.peso > 0.05 ? _palude.livello : NaN;
 }
 
 /** Lago nel formato dei laghi fini: riquadro con un punto di margine; d = passi dalla riva (1 sul bordo, 0 fuori). */

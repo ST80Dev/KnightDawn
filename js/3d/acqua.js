@@ -380,9 +380,25 @@ export function creaAcqueScena(acqua, meta, colore, centro, coloreStrada = null)
           if (Number.isNaN(v)) { ok = false; break; }
           if (v < livello) livello = v;
         }
-        if (!ok) continue;
-        const x0 = -half + c * cellSize, x1 = x0 + P * cellSize, z0 = -half + r * cellSize, z1 = z0 + P * cellSize, y = livello + SOPRA_PELO;
-        pp.push(x0, y, z0, x0, y, z1, x1, y, z0, x1, y, z0, x0, y, z1, x1, y, z1);
+        if (ok) {
+          const x0 = -half + c * cellSize, x1 = x0 + P * cellSize, z0 = -half + r * cellSize, z1 = z0 + P * cellSize, y = livello + SOPRA_PELO;
+          pp.push(x0, y, z0, x0, y, z1, x1, y, z0, x1, y, z0, x0, y, z1, x1, y, z1);
+          continue;
+        }
+        // Margine (segnalato dall'utente: contorno a gradini rettilinei con angoli retti): le celle di 7,8 m con almeno un
+        // vertice di palude; ai vertici asciutti l'acqua scende sotto il terreno, così la riva è dove lo specchio lo incontra
+        // (prima i quadrati di 15,6 m si fermavano tutti interi dove il fondo restava sotto il pelo).
+        if (!alt) continue;
+        for (let sr = 0; sr < P; sr++) for (let sc = 0; sc < P; sc++) {
+          const rr = r + sr, cc = c + sc, V = [acqua.palude[rr * cols + cc], acqua.palude[rr * cols + cc + 1], acqua.palude[(rr + 1) * cols + cc], acqua.palude[(rr + 1) * cols + cc + 1]];
+          let lv = Infinity;
+          for (const v of V) if (!Number.isNaN(v) && v < lv) lv = v;
+          if (lv === Infinity) continue;
+          const x0 = -half + cc * cellSize, x1 = x0 + cellSize, z0 = -half + rr * cellSize, z1 = z0 + cellSize;
+          const y = (v, x, z) => (Number.isNaN(v) ? Math.min(lv, alt(x, z) - 0.4) : lv) + SOPRA_PELO;
+          const y00 = y(V[0], x0, z0), y10 = y(V[1], x1, z0), y01 = y(V[2], x0, z1), y11 = y(V[3], x1, z1);
+          pp.push(x0, y00, z0, x0, y01, z1, x1, y10, z0, x1, y10, z0, x0, y01, z1, x1, y11, z1);
+        }
       }
     }
     if (pp.length) {

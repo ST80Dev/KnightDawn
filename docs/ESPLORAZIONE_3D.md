@@ -5310,3 +5310,10 @@ toccare nessuno dei due specchi; una rotta di traghetto che scende per 2 km su t
 - Verifica in Node su 10 semi: capi di corso a più di 20 m da acqua o da un altro corso (foci, e partenze dopo un lago via
   `registraRipartenze`) da 160–223 per seme a 0; tratti di rotta su terra (oltre 30 m) da 20 tratte su 35 a 0. Tratte tolte
   0–3 per seme, nessun luogo irraggiungibile; villaggi invariati, rocche spostate 0–2.
+- **Bordo esterno delle paludi** (segnalato dall'utente: contorno a gradini rettilinei di ~60 m con angoli retti, isole interne
+  tonde): il margine seguiva la griglia di 62,5 m (`pesoPalude` interpolato fra celle 0/1, e il rumore del margine poteva solo
+  ritirarlo) e gli specchi erano quadrati di 15,6 m tutti interi. Ora la distanza dalla riva si legge su coordinate piegate
+  (`MARGINE_PALUDE.piega` 45 m), mediata su 5 punti a mezzo passo e spostata da un rumore di ±1,6 passi su 70 m, anche verso
+  fuori; l'acqua di palude arriva fino a peso 0,05 (`livelloPalude`); al margine acqua.js disegna celle di 7,8 m e ai vertici
+  asciutti lo specchio scende sotto il terreno (la riva è dove lo incontra). Misura sul bordo esterno delle 3 paludi più grandi
+  (tratto entro 1,5 m da una retta): caso peggiore da 96 a 32 m (48213); gli altri 32 m prima e dopo (curve dolci, raggio ≥ 85 m).
