@@ -410,6 +410,11 @@ export const VEGETAZIONE = {
   // Massi erratici: pochi massi molto grandi (4–8 m) isolati nei prati, segni nel paesaggio (una cella di `passo` m
   // ogni tanto). Alberi lungo le strade: a tratti (rumore su `lunghezza` m), a `banda` m dal bordo della carreggiata.
   erratici: { passo: 220, probabilita: 0.3, scala: [1.8, 3.2] },
+  // Massi e pendenza (segnalazione dell'utente: «massi enormi sui pendii molto ripidi: franerebbero, è irreale»): dalla
+  // pendenza fine `piena` (gradi) a `ripida` la scala dei massi cala fino a `scala` volte e il loro numero fino a
+  // `quanti` volte; oltre `nessuno` niente massi (restano sassi, rupi e guglie). I massi grandi stanno dove si sono
+  // fermati: in piano e ai piedi dei pendii.
+  massiPendenza: { piena: 18, ripida: 34, scala: 0.25, quanti: 0.3, nessuno: 40 },
   // (richieste dell'utente: «non esagerare, il mondo medievale è più casuale, non piantati lungo il percorso», poi
   // «un po' più di alberi lungo le strade, senza filari uno dietro l'altro su entrambi i lati per km e km»): a tratti
   // (rumore su `lunghezza` m, 2 ottave: tratti alberati e tratti nudi si alternano ogni ~100 m, non per chilometri),
@@ -1332,7 +1337,13 @@ export function* posizionaVegetazioneAPezzi(o, budget = 2.5) {
         emetti(t, ix, iz, sm, lx, lz, lo, Math.min(M.scala[1], Math.max(M.scala[0], salto / M.alto)));
         return;
       }
-      emetti(t, ix, iz, sm, lx, lz, quota(), t.nome === 'masso' ? 1 + 1.2 * campo(D.frana) : 1);
+      if (t.nome === 'masso') {
+        const MP = V.massiPendenza, r = smoothstep(MP.piena, MP.ripida, pf);
+        if (pf > MP.nessuno || u >= campo(A) * (1 - (1 - MP.quanti) * r)) return;
+        emetti(t, ix, iz, sm, lx, lz, quota(), (1 + 1.2 * campo(D.frana)) * (1 - (1 - MP.scala) * r));
+        return;
+      }
+      emetti(t, ix, iz, sm, lx, lz, quota(), 1);
     });
   }
 
