@@ -4716,6 +4716,16 @@ dei valichi (fondovalle) finivano sott'acqua.
   arriva col traghetto. Il ramo dei carri si spezza lì. Strade sull'acqua dei laghi fini nei 10 semi: 0,14 km (4 tratti di
   27–45 m, ponti e guadi alle rive).
 
+## Grotte che entrano nel pendio (01/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente: la grotta era «un blocco liscio a forma di casetta» appoggiato al pendio. In `rovine3d.js`:
+antro ad arco irregolare con la volta orizzontale che entra nel monte e il fondo che sale col terreno, colore dalla
+roccia al nero; fuori un guscio di roccia dove l'antro sporge; imboccatura di rocce spigolose (quelle della
+vegetazione, esportate) del colore del terreno nel punto: due massi ai lati, uno lungo sopra l'arco, un mucchio di
+massi e zolle di terra smossa sopra e ai lati, ghiaione a ventaglio verso valle. Una chiamata, ~1,5–1,8k triangoli
+(prima ~0,6k). Difetto corretto insieme: l'oggetto di grotte e luoghi del fantastico restava all'origine del blocco
+(geometrie in coordinate del sito), quindi si disegnava spostato di quanto il sito dista dal centro del blocco.
+
 ## Strade sul ripido, passo 1: sezione continua (01/12/2026) — fatto, misurato, da provare
 
 Segnalato dall'utente: sui tornanti in roccia il terreno attorno alla strada era a gradoni, «ripiani segmentati, irreali».
