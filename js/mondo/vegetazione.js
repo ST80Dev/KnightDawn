@@ -153,12 +153,14 @@ export function coperturaMondo(carta, stagione = 0) {
   // Quota di bosco voluta (0–1) nel punto, solo da dati lisci della Carta (bilineari, senza i confini spostati del
   // colore né il rilievo fine): la stessa in tutta una cella del mosaico, valutata nel suo centro.
   const M = K.mosaico, _pal = { peso: 0, livello: 0 };
+  const paludiFini = !!(carta.paludi?.length && SCENA_ACQUE.pesoPalude);
   function quotaMosaico(x, z) {
     const u = x / cella - 0.5, v = z / cella - 0.5, i0 = Math.floor(u), j0 = Math.floor(v), fu = u - i0, fv = v - j0;
     let bosco = 0, sabbia = 0, palude = 0, neve = 0, t0 = 0, umid = 0;
     for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) {
       const k = specchio(j0 + b, rows) * cols + specchio(i0 + a, cols), w = (a ? fu : 1 - fu) * (b ? fv : 1 - fv);
-      const bi = bioma ? bioma[k] : BIOMA.PIANURA;
+      let bi = bioma ? bioma[k] : BIOMA.PIANURA;
+      if (bi === BIOMA.PALUDE && paludiFini) bi = BIOMA.PIANURA;     // la palude la dice pesoPalude, non la cella
       if (bi === BIOMA.FORESTA) bosco += w; else if (bi === BIOMA.SABBIA) sabbia += w;
       else if (bi === BIOMA.PALUDE) palude += w; else if (bi === BIOMA.NEVE || bi === BIOMA.GHIACCIO) neve += w;
       t0 += (temperaturaMare ? temperaturaMare[k] : 10) * w; umid += (umidita ? umidita[k] : 0.5) * w;
@@ -235,7 +237,10 @@ export function coperturaMondo(carta, stagione = 0) {
       for (let a = 0; a < 2; a++) {
         const i = specchio(i0 + a, cols), k = j * cols + i;
         const w = (a ? fu : 1 - fu) * (b ? fv : 1 - fv);
-        out.bi[n] = bioma ? bioma[k] : BIOMA.PIANURA; out.w[n] = w; n++;
+        const bk = bioma ? bioma[k] : BIOMA.PIANURA;
+        // Con le paludi fini (carta.paludi) la cella PALUDE della Carta (1 km) vale come pianura: forma e colore della
+        // palude li dà pesoPalude, con il suo margine irregolare (segnalazione dell'utente: bordo dritto palude/prato).
+        out.bi[n] = bk === BIOMA.PALUDE && paludiFini ? BIOMA.PIANURA : bk; out.w[n] = w; n++;
         t0 += (temperaturaMare ? temperaturaMare[k] : 10) * w;
         umid += (umidita ? umidita[k] : 0.5) * w;
       }

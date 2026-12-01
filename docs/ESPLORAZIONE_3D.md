@@ -2811,6 +2811,12 @@ Palude più grande del seme 570549 (blocco 35276,32104: 2,0 km² di palude, 62 %
 | sassi | 2.703 | 1.130 |
 
 Alberi dell'intero blocco: 9.175 → 14.078.
+**Bordi delle paludi (dicembre 2026).** L'utente ha segnalato un bordo dritto, lungo un lato intero, fra palude e prato.
+La causa era il bioma PALUDE della cella da 1 km della Carta, che entrava nel colore e nella vegetazione a quadrati.
+Ora, dove ci sono le paludi fini (`carta.paludi`), la cella PALUDE vale come pianura: la palude la dice solo
+`pesoPalude`, con il suo margine irregolare. Nel seme 570549, prima, il 64 % dell'area delle celle PALUDE era colorato
+da palude senza esserlo; ora lo 0 %.
+
 ### Massi e pendenza (dicembre 2026)
 
 Segnalazione dell'utente: «il pendio è molto inclinato e ci sono massi enormi che in teoria non riuscirebbero a rimanere
