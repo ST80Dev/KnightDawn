@@ -37,7 +37,7 @@ import { creaMinimappa } from './minimappa.js';
 import { creaViaggio, creaCammino } from './viaggio.js';
 import { meteDellaCarta, nomeCapo, vistaDallAltura, raggioVista } from '../mondo/viaggio.js';
 import { creaOrizzonteAPezzi } from './orizzonte.js';
-import { creaAcqueScena, creaPonti, suoloStrade, ritagliaStradeNeiPaesi } from './acqua.js';
+import { creaAcqueScena, creaPonti, suoloStrade, ritagliaStradeNeiPaesi, materialeAcqua, aggiornaAcqua } from './acqua.js';
 import { vicinoAlBordo, trasla } from './blocchi.js';
 import { generaCartaAsincrona, verificaSemi } from '../mondo/generatore.js';
 import { generaScenaAPezzi, centroBlocco, quotaFinale } from '../mondo/scena.js';
@@ -192,13 +192,30 @@ const caricamento = document.createElement('div');
 caricamento.id = 'caricamento';
 caricamento.hidden = true;
 caricamento.innerHTML = '<div class="riquadro"><div class="titolo">Generazione del mondo</div>'
-  + '<div class="fase">…</div><div class="barra"><i></i></div></div>';
+  + '<div class="fase">…</div><div class="barra"><i></i></div><div class="tempo"><span class="pct">0 %</span><span class="sec"></span></div></div>';
 document.body.appendChild(caricamento);
 const elFase = caricamento.querySelector('.fase'), elBarra = caricamento.querySelector('.barra i');
+const elPct = caricamento.querySelector('.pct'), elSec = caricamento.querySelector('.sec');
+// Percentuale vera (pesi per fase nel Worker, js/mondo/lavoratore.js) e secondi trascorsi, aggiornati ogni secondo.
+let _t0Caricamento = 0, _orologioCaricamento = 0;
+const secondiCaricamento = () => { elSec.textContent = `${Math.floor((performance.now() - _t0Caricamento) / 1000)} s`; };
 function mostraCaricamento(testo, frazione) {
+  if (caricamento.hidden || !_orologioCaricamento) {
+    _t0Caricamento = performance.now();
+    clearInterval(_orologioCaricamento);
+    _orologioCaricamento = setInterval(secondiCaricamento, 1000);
+    secondiCaricamento();
+  }
   caricamento.hidden = false;
-  elFase.textContent = testo;
-  elBarra.style.width = `${Math.round(Math.min(1, Math.max(0, frazione)) * 100)}%`;
+  elFase.textContent = testo ? testo[0].toUpperCase() + testo.slice(1) : '';
+  const p = Math.round(Math.min(1, Math.max(0, frazione)) * 100);
+  elBarra.style.width = `${p}%`;
+  elPct.textContent = `${p} %`;
+}
+function chiudiCaricamento() {
+  clearInterval(_orologioCaricamento);
+  _orologioCaricamento = 0;
+  caricamento.hidden = true;
 }
 
 /** Carta del mondo per un seme, dal Worker (con cache; ?rigenera la ignora), con la schermata di caricamento. */
@@ -209,7 +226,7 @@ async function cartaDelMondo(seme) {
       avanzamento: mostraCaricamento, cache: !PARAMETRI.has('rigenera'), regione,
     });
   } finally {
-    caricamento.hidden = true;
+    chiudiCaricamento();
   }
 }
 
@@ -3051,7 +3068,7 @@ async function caricaScena(desc) {
   if (terrain.minElev < 0) {
     acqua = new THREE.Mesh(
       new THREE.PlaneGeometry(terrain.size, terrain.size).rotateX(-Math.PI / 2),
-      new THREE.MeshLambertMaterial({ color: COLORE_ACQUA, transparent: true, opacity: 0.88 }));
+      materialeAcqua(COLORE_ACQUA));
     acqua.name = 'acqua';
     scene.add(acqua);
   }
@@ -4541,6 +4558,7 @@ function frame(now) {
   const dtReale = Math.max(0, (now - tPrec) / 1000);
   const dt = THREE.MathUtils.clamp(dtReale, 0, DT_MAX);
   tPrec = now;
+  { const o = _origine(); aggiornaAcqua(now / 1000, o.cx, o.cz); }   // onde dell'acqua (acqua.js)
   if (tScambio != null && ultimoCambio) {
     // Dallo scambio all'inizio di questo fotogramma: il disegno del blocco nuovo (geometrie sulla scheda) compreso.
     ultimoCambio.disegno = t0 - tScambio;

@@ -101,9 +101,64 @@ export function creaNastro(t, mat, passo = Infinity, quota = null, sezione = SEZ
   return mesh;
 }               // vertici del blocco per lato di un quadrato di lago (4 × 7,8 m)
 
-/** Materiale di fiumi e laghi: a due facce (il verso del nastro dipende dalla direzione del fiume). */
-export function materialeAcqua(colore) {
-  return new THREE.MeshLambertMaterial({ color: colore, transparent: true, opacity: 0.86, side: THREE.DoubleSide });
+// Superficie dell'acqua (richiesta dell'utente, 01/12/2026: il fondo si vedeva attraverso l'acqua e dava bande di colore
+// che seguivano il declivio, anche al largo). Colore uniforme: l'acqua non è più trasparente (solo i bordi sfumati dei
+// fiumi lo restano); ondine e riflessi appena accennati, animati piano: tre onde piegano la normale (`onde`, frequenze
+// `scale` in rad/m, `velocita` in rad/s) e verso l'orizzonte l'acqua prende un poco il colore del cielo (fresnel verso il
+// colore della nebbia, al più `riflesso`). Stesso materiale e stesso programma per laghi, fiumi e mare, nel blocco e
+// sull'orizzonte (coordinate del mondo: nessuna riga al limite del blocco). Poche operazioni per pixel d'acqua.
+export const SUPERFICIE_ACQUA = { onde: 0.06, scale: [0.21, 0.13, 0.083], velocita: [0.55, 0.4, 0.27], riflesso: 0.25, potenza: 4 };
+export const UNIFORMI_ACQUA = { uTempoAcqua: { value: 0 }, uOrigineAcqua: { value: new THREE.Vector2() } };
+
+/** Tempo (s) e origine della Scena nel mondo (m): un aggiornamento per fotogramma, valgono per tutta l'acqua. */
+export function aggiornaAcqua(secondi, ox = 0, oz = 0) {
+  UNIFORMI_ACQUA.uTempoAcqua.value = secondi % 3600;
+  UNIFORMI_ACQUA.uOrigineAcqua.value.set(ox, oz);
+}
+
+const S_ = SUPERFICIE_ACQUA, f_ = (v) => v.toFixed(4);
+const ACQUA_VERT = `#include <common>
+varying vec3 vPosAcqua;`;
+const ACQUA_FRAG_PARS = `#include <common>
+uniform float uTempoAcqua;
+uniform vec2 uOrigineAcqua;
+varying vec3 vPosAcqua;`;
+const ACQUA_NORMALE = `#include <normal_fragment_begin>
+{
+  vec2 pA = vPosAcqua.xz + uOrigineAcqua;
+  vec2 d1 = vec2(0.8, 0.6), d2 = vec2(-0.45, 0.89), d3 = vec2(0.96, -0.28);
+  float c1 = cos(dot(d1, pA) * ${f_(S_.scale[0])} + uTempoAcqua * ${f_(S_.velocita[0])});
+  float c2 = cos(dot(d2, pA) * ${f_(S_.scale[1])} + uTempoAcqua * ${f_(S_.velocita[1])});
+  float c3 = cos(dot(d3, pA) * ${f_(S_.scale[2])} + uTempoAcqua * ${f_(S_.velocita[2])});
+  vec2 gA = (d1 * c1 + d2 * c2 * 0.8 + d3 * c3 * 0.6) * ${f_(S_.onde)};
+  normal = normalize(normal - (viewMatrix * vec4(gA.x, 0.0, gA.y, 0.0)).xyz);
+}`;
+const ACQUA_RIFLESSO = `#ifdef USE_FOG
+{
+  float fA = pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), ${f_(S_.potenza)});
+  outgoingLight = mix(outgoingLight, fogColor, fA * ${f_(S_.riflesso)});
+}
+#endif
+#include <opaque_fragment>`;
+function shaderAcqua(sh) {
+  Object.assign(sh.uniforms, UNIFORMI_ACQUA);
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', ACQUA_VERT)
+    .replace('#include <project_vertex>', '#include <project_vertex>\n  vPosAcqua = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', ACQUA_FRAG_PARS)
+    .replace('#include <normal_fragment_begin>', ACQUA_NORMALE)
+    .replace('#include <opaque_fragment>', ACQUA_RIFLESSO);
+}
+
+/**
+ * Materiale dell'acqua (fiumi, laghi, mare): a due facce (il verso del nastro dipende dalla direzione del fiume), opaco.
+ * `bordi`: alfa per vertice (bordi sfumati dei fiumi nel blocco) e polygonOffset; solo lì l'acqua è trasparente.
+ */
+export function materialeAcqua(colore, bordi = false) {
+  const mat = new THREE.MeshLambertMaterial({ color: colore, side: THREE.DoubleSide });
+  if (bordi) Object.assign(mat, { transparent: true, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+  mat.onBeforeCompile = shaderAcqua;
+  mat.customProgramCacheKey = () => 'acqua';
+  return mat;
 }
 
 /**
@@ -119,8 +174,7 @@ export function creaAcqueScena(acqua, meta, colore, centro, coloreStrada = null)
   const mat = materialeAcqua(colore);
 
   const F = FIUME_SCENA, alt = acqua.altezza;
-  const matFiume = alt ? mat.clone() : mat;
-  if (alt) Object.assign(matFiume, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8, vertexColors: true });
+  const matFiume = alt ? materialeAcqua(colore, true) : mat;
   const quota = alt ? (x, z, pelo) => Math.max(pelo + SOPRA_PELO, alt(x, z) + F.sopraTerreno) : null;
   for (const t of acqua.tracciati) gruppo.add(alt ? creaNastro(t, matFiume, F.passo, quota, F.sezione, { ...F, terreno: alt, origine: centro }) : creaNastro(t, mat));
 

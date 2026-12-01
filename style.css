@@ -238,6 +238,7 @@ html, body {
 #caricamento .fase { font-size: 14px; margin-bottom: 10px; }
 #caricamento .barra { height: 8px; border: 1px solid #8a6030; border-radius: 3px; overflow: hidden; }
 #caricamento .barra i { display: block; height: 100%; width: 0; background: #b08a3a; transition: width 0.2s; }
+#caricamento .tempo { display: flex; justify-content: space-between; margin-top: 6px; font-size: 14px; color: #c8b890; font-variant-numeric: tabular-nums; }
 #carta button:disabled { opacity: 0.5; cursor: wait; }
 
 /* Minimappa (js/3d/minimappa.js): in basso a destra; N: icona → piccola → allargata */
