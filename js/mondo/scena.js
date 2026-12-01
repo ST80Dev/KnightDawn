@@ -1109,7 +1109,14 @@ export function livelloPalude(carta, x, z) {
   pesoPalude(carta, x, z, _palude);
   // Fino al margine sottile: con «almeno metà palude» gli specchi d'acqua (quadrati di 15,6 m in acqua.js) finivano a gradini
   // dove il fondo colmato restava sotto il pelo; ora l'acqua arriva dove il terreno la incontra.
-  return _palude.peso > 0.05 ? _palude.livello : NaN;
+  if (_palude.peso > 0.05) return _palude.livello;
+  // Anche sulla conca fuori dal margine irregolare (segnalato dall'utente: «terra azzurra» a gradini più alta del terreno
+  // intorno): dove la palude si ritira, il fondo resta sotto il pelo; lo specchio ci arriva e la riva è dove il terreno vero
+  // sale sopra il pelo (acqua.js disegna piano, e il terreno più alto lo copre).
+  const C = carta.paludi, ci = Math.floor(x / carta.cella), cj = Math.floor(z / carta.cella);
+  const lista = C?.length && ci >= 0 && cj >= 0 && ci < carta.cols && cj < carta.rows ? indiceLaghetti(carta, C)[cj * carta.cols + ci] : null;
+  if (lista) for (const l of lista) if (distanzaPalude(l, (x - l.x0) / l.passo, (z - l.z0) / l.passo) > 0) return l.livello;
+  return NaN;
 }
 
 /** Lago nel formato dei laghi fini: riquadro con un punto di margine; d = passi dalla riva (1 sul bordo, 0 fuori). */

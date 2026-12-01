@@ -5362,3 +5362,14 @@ una riga sembrava collegarlo, da vicino niente strada, pontile né rotta; e un f
 - Misure su 10 semi: isole fini scoperte 0 (in 570549 2 isole servite con una tratta nuova; negli altri nessuna); accessi ok
   su 10; rotte di lago su terra 0; capi scollegati 0 su 8 semi, 1 inizio a 30 m in 2 semi. Corsi disegnati sull'acqua dei
   laghi (oltre 40 m dal capo) da 41–51 km a ~10 km per mondo (il resto è l'alveo scavato sotto il pelo di un lago accanto).
+- **Pelo piano delle paludi** (segnalato dall'utente: «terra azzurra» a gradoni al margine, facce d'acqua inclinate):
+  acqua.js disegna le celle di margine piane al pelo (prima i vertici asciutti scendevano sotto il terreno e facevano
+  scarpate d'acqua visibili); `livelloPalude` dà il pelo anche sulla conca fuori dal margine irregolare, così dove il fondo
+  resta sotto il pelo c'è acqua e la riva è dove il terreno vero sale sopra. Misure sulla palude più grande (570549, 48213,
+  79190): celle inclinate visibili 1342 e 339 → 0 (0 in 79190); dislivello in una cella 3,6 e 1,6 m → 0; orli sospesi (acqua
+  sopra un terreno più basso di oltre 0,15 m) 0 prima per le scarpate, ora 644 / 8 / 0: in 570549 quasi tutti (596) lungo un
+  fiume che attraversa la palude 1,25 m sotto il suo pelo. Resta da fare: il fiume che attraversa una palude deve scorrere
+  alla quota della palude.
+- **Fiumi sulla Carta a ogni zoom**: la Carta disegna sempre i corsi fini (`carta.fiumi`), tagliati alla riva; la riga sul
+  lago di 570549 era una strada (#402 di MONDO). Il fiume per km sull'acqua di un lago lungo e stretto era la deriva della #395
+  che spostava il corso dentro un lago di sbarramento: corretto nella #399.
