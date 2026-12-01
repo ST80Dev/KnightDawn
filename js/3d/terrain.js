@@ -178,6 +178,7 @@ const NEVE_VERSANTE = [2, 24, 0.85];       // gradi di pendenza (inizio, pieno) 
 const DETTAGLIO_NEVE = [1.4, 50, 150];     // forza; pieno fino a (m dalla camera); spento a (m)
 const COLORE_RADURA = new THREE.Color('#7f9f4c');
 const COLORE_ALPEGGIO = new THREE.Color('#8a985c');
+const COLORE_PAGLIA = new THREE.Color('#c2a85c');     // prati secchi (giallo paglia)
 
 // Parametri del colore: sono quelli della copertura (js/mondo/vegetazione.js), condivisi con la vegetazione.
 export const COLORI_MONDO = COPERTURA;
@@ -196,27 +197,28 @@ export function coloreMondo(carta, stagione = 0) {
   const c = new THREE.Color();
   // `strati` (facoltativo): per il materiale a colore per pixel (materialeSuolo) scrive il colore prima di roccia e
   // neve (base, già con la variazione di luminosità), i pesi di roccia e neve, la variazione e il tono della roccia.
-  return (out, x, z, h, pendenza, strati = null) => {
-    copertura(cp, x, z, h, pendenza);
+  // `scala`: metri per campione (anelli lontani, Carta): oltre COPERTURA.mosaico.medio il mosaico è medio.
+  return (out, x, z, h, pendenza, strati = null, scala = 0) => {
+    copertura(cp, x, z, h, pendenza, scala);
     out.setRGB(0, 0, 0);
     for (let k = 0; k < 4; k++) {
-      const col = COLORI_SCENA[cp.bi[k]] || COLORI_SCENA[BIOMA.PIANURA], w = cp.w[k];
+      // Il bioma foresta dà il prato delle radure: il verde cupo del bosco lo mettono le macchie del mosaico.
+      const col = cp.bi[k] === BIOMA.FORESTA ? COLORE_RADURA : COLORI_SCENA[cp.bi[k]] || COLORI_SCENA[BIOMA.PIANURA], w = cp.w[k];
       out.r += col.r * w; out.g += col.g * w; out.b += col.b * w;
     }
-    const { bosco, neveFissa } = cp;
-    // Radure nel bosco; sopra il limite degli alberi il bosco lascia il posto agli alpeggi.
-    if (bosco > 0) {
-      if (cp.radura > 0) out.lerp(COLORE_RADURA, cp.radura * bosco * 0.8);
-      if (cp.T < CLIMA.bosco + 1) out.lerp(COLORE_ALPEGGIO, bosco * cp.alpeggio);
-      // Campagna attorno a rocche e borghi: il bosco è disboscato (vegetazione.js), quindi niente verde cupo del
-      // bosco dove gli alberi non ci sono più; resta il prato.
+    const { bosco, neveFissa, selva } = cp;
+    // Sopra il limite degli alberi il bosco della Carta lascia il posto agli alpeggi.
+    if (bosco > 0 && cp.T < CLIMA.bosco + 1) out.lerp(COLORE_ALPEGGIO, bosco * cp.alpeggio);
+    // Prati secchi (paglia) dove il suolo è asciutto; toni ampi più verdi altrove.
+    if (cp.giallo > 0) out.lerp(COLORE_PAGLIA, cp.giallo * K.prati.quanto * (1 - neveFissa));
+    if (cp.tono > 0) out.lerp(COLORE_RADURA, cp.tono * (1 - cp.giallo) * 0.6);
+    // Macchie di bosco del mosaico; nella campagna attorno a rocche e borghi il bosco è disboscato (vegetazione.js).
+    if (selva > 0) {
       const coltivato = campagna(x, z);
-      if (coltivato > 0) out.lerp(COLORE_RADURA, coltivato * bosco * (1 - cp.radura * 0.8) * 0.85);
+      out.lerp(COLORI_SCENA[BIOMA.FORESTA], selva * (1 - cp.alpeggio) * (1 - 0.85 * coltivato));
     }
-    // Toni ampi (più verde o più secco) e macchia più scura sui pendii: il rilievo si legge anche da lontano.
-    const tono = cp.tono;
-    if (tono > 0) out.lerp(COLORE_RADURA, tono * (1 - bosco)); else out.lerp(COLORI_SCENA[BIOMA.PIANURA_S], -tono * 0.6 * (1 - bosco));
-    out.lerp(COLORI_SCENA[BIOMA.FORESTA], K.macchia[2] * (1 - bosco) * (1 - neveFissa) * cp.macchia);
+    // Macchia più scura sui pendii: il rilievo si legge anche da lontano.
+    out.lerp(COLORI_SCENA[BIOMA.FORESTA], K.macchia[2] * (1 - selva) * (1 - neveFissa) * cp.macchia);
     // Roccia, affioramenti e ghiaioni.
     if (cp.ghiaia > 0) out.lerp(COLORE_GHIAIONE, cp.ghiaia);
     if (strati) {

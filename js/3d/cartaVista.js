@@ -69,9 +69,10 @@ export const STRADE_ZOOM = { minimo: { maestra: 3.2, carrareccia: 2.6, mulattier
 /**
  * Colore «naturale» del terreno in un punto (x, z in m, quota h, pendenza in gradi), in RGB 0–255 sRGB: lo stesso del
  * terreno delle Scene (coloreMondo: biomi, bosco, campagna, roccia, ghiaioni, neve), per vedere sulla Carta boschi,
- * radure, campi e spianate rocciose [chiesto dall'utente, novembre 2026].
+ * radure, campi e spianate rocciose [chiesto dall'utente, novembre 2026]. `scala`: metri per pixel; oltre ~150 m il
+ * mosaico di boschi e prati (vegetazione.js) si disegna con la quota media, non a sale e pepe.
  */
-export function coloreNaturale(carta) {
+export function coloreNaturale(carta, scala = carta.cella) {
   const stagione = typeof Calendar !== 'undefined' ? Calendar.stagione : 0;
   const f = coloreMondo(carta, stagione);
   // Il bosco vero (anche quello di versante, che nelle Scene fanno gli alberi e non il colore del terreno): dalla
@@ -79,8 +80,8 @@ export function coloreNaturale(carta) {
   const bosco = boscoMondo(carta, stagione), b = { foresta: 0, visibile: 0 };
   const c = new THREE.Color(), t = { r: 0, g: 0, b: 0 };
   return (x, z, h, pendenza) => {
-    f(c, x, z, h, pendenza);
-    bosco(x, z, h, pendenza, b);
+    f(c, x, z, h, pendenza, null, scala);
+    bosco(x, z, h, pendenza, b, scala);
     if (b.visibile > 0) c.lerp(CHIOME, b.visibile * 0.85);
     c.getRGB(t, THREE.SRGBColorSpace);
     return [t.r * 255, t.g * 255, t.b * 255];
@@ -1086,7 +1087,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
     // Equidistanza delle curve [rivista con l'utente: prima un quarto dei metri per campione, troppo fitte]: circa
     // 5 volte i metri per campione, a valori tondi (~20 volte più rade di prima); una curva marcata ogni cinque.
     const eq = DETTAGLIO.equidistanze.find((e) => e >= k * C * 5) ?? 500;
-    const naturale = livello === 'naturale' && c0.bioma ? coloreNaturale(c0) : null;
+    const naturale = livello === 'naturale' && c0.bioma ? coloreNaturale(c0, k * C) : null;
     const img = document.createElement('canvas');
     img.width = nx; img.height = ny;
     const g = img.getContext('2d'), dati = g.createImageData(nx, ny), px = dati.data;
