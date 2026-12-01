@@ -1509,6 +1509,8 @@ const _d = { d: Infinity, lato: 0, semi: 0, h: 0, classe: '' };
  * Quota h con le strade: sulla carreggiata la quota della strada; ai lati scarpate di taglio e di riporto
  * (al più STRADE.scena.scarpata), poi il terreno naturale. Nell'alveo dei fiumi niente (ponti e guadi a parte).
  */
+/** Pesi della sezione continua (spianaStrade): r = oltre la banchina + asse·distanza dall'asse + minimo (m), peso 1/r⁴. */
+export const SEZIONE = { asse: 0.4, minimo: 0.3 };
 export function spianaStrade(carta, x, z, h, esito) {
   const inAcqua = esito && !Number.isNaN(esito.livello);
   const S = STRADE.scena;
@@ -1530,32 +1532,19 @@ export function spianaStrade(carta, x, z, h, esito) {
   // dell'altro, in proporzione alla distanza.
   const n = stradeVicine(carta, x, z, _vic);
   if (!n) return h;
-  let lo = -Infinity, hi = Infinity;
+  // Ogni segmento vicino vuole la sua quota (piano su carreggiata e banchina, poi scarpata che sfuma nel terreno); il
+  // terreno è la media pesata di queste quote, con peso che cresce molto vicino all'asse: sull'asse di una strada vale la
+  // sua quota (al centimetro anche con l'altra gamba del tornante a pochi metri), fra due gambe una rampa continua.
+  let sw = 0, sv = 0;
   for (let k = 0; k < n; k++) {
     const v = _vic[k], e = Math.max(0, v.d - v.semi - v.banchina);
     const f = 1 - smoothstep(S.raccordo, S.raccordo + S.ritorno, e);
-    let l = v.h - e * S.scarpata, u = v.h + e * S.scarpata;
-    // Sfumatura verso il terreno naturale dove la fascia stringe (come prima: h + f·(c − h)); dove non stringe resta
-    // la fascia vera, continua al passaggio.
-    l = h < l ? h + f * (l - h) : l;
-    u = h > u ? h + f * (u - h) : u;
-    v.l = l; v.u = u;
-    // Peso per le fasce in conflitto: oltre la banchina la distanza dal bordo; dentro (gambe con le banchine
-    // sovrapposte) una piccola parte della distanza dall'asse.
-    v.p = e + 0.05 * v.d;
-    if (l > lo) lo = l;
-    if (u < hi) hi = u;
+    const l = v.h - e * S.scarpata, u = v.h + e * S.scarpata;
+    const c = h + f * ((h < l ? l : h > u ? u : h) - h);
+    const r = e + SEZIONE.asse * v.d + SEZIONE.minimo, w = 1 / (r * r * r * r);
+    sw += w; sv += w * c;
   }
-  if (lo <= hi) return h < lo ? lo : h > hi ? hi : h;
-  // Conflitto: pesi medi ammorbiditi (nessun salto quando cambia il segmento che comanda).
-  let sl = 0, pl = 0, su = 0, pu = 0;
-  for (let k = 0; k < n; k++) {
-    const v = _vic[k];
-    const wl = Math.exp(Math.max(-30, (v.l - lo) * 2)), wu = Math.exp(Math.max(-30, (hi - v.u) * 2));
-    sl += wl; pl += wl * v.p; su += wu; pu += wu * v.p;
-  }
-  const eLo = pl / sl, eHi = pu / su, w = eLo + eHi;
-  return w > 0 ? (hi * eLo + lo * eHi) / w : (lo + hi) / 2;
+  return sv / sw;
 }
 
 /**
@@ -1584,7 +1573,7 @@ function stradeVicine(carta, x, z, out) {
   }
   return n;
 }
-export const _vic = [];
+const _vic = [];
 
 
 /** Solo per gli script di prova in Node: i tratti con il tracciato fine (se cercato). */
