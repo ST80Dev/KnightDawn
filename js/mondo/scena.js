@@ -779,7 +779,7 @@ export function fiumiFini(carta, avanzamento = null) {
     const c = Math.min(carta.cols - 1, Math.floor(q * P / C)), rr = Math.min(carta.rows - 1, Math.floor(r * P / C));
     if (vicinoLago[rr * carta.cols + c]) {
       const L = livelloLago(carta, q * P, r * P);
-      if (!Number.isNaN(L) && g[i] <= L + 0.5) { if (carta.rilievoFine) foce[i] = 1; else inLago[i] = 1; }
+      if (!Number.isNaN(L) && g[i] <= L + 0.5) { if (carta.rilievoFine) foce[i] = 1; else if (g[i] < L - 0.2) inLago[i] = 1; }
     }
   }
   // Riempimento delle conche (priority flood, mucchio binario) e direzioni: ogni cella scende verso chi l'ha raggiunta.
@@ -1457,6 +1457,9 @@ function meandri(carta, fiumi, g, nx, nz, P) {
   return out;
 }
 
+let _ripartenze = null;
+/** Solo per le prove in Node: raccoglie in `arr` (x, z in m) i capi dei corsi che ripartono dopo un lago. */
+export function registraRipartenze(arr) { _ripartenze = arr; }
 function spezzaNeiLaghi(f, lagoDi, nx, nz, P, C) {
   const k = P / C, m = f.length / 4, dentro = new Uint8Array(m);
   let quanti = 0;
@@ -1470,8 +1473,12 @@ function spezzaNeiLaghi(f, lagoDi, nx, nz, P, C) {
     if (dentro[i]) { i++; continue; }
     let j = i;
     while (j < m && !dentro[j]) j++;
-    if (j - i >= 2) {
-      const p = f.slice(i * 4, j * 4);
+    // Capi dentro l'acqua (segnalato dall'utente: corsi che finiscono a decine di metri dalla riva, o ripartono lontano): il
+    // pezzo entra di due punti nel lago e riparte da tre punti dentro (il primo nodo del lago può essere ancora asciutto).
+    const i0 = Math.max(0, i - 3), j1 = Math.min(m, j + 2);
+    if (_ripartenze && i > 0) _ripartenze.push(f[i0 * 4] * C, f[i0 * 4 + 1] * C);
+    if (j1 - i0 >= 2) {
+      const p = f.slice(i0 * 4, j1 * 4);
       if (j < m) imbuto(p, FIUMI_FINI.foce.lago, C);
       pezzi.push(p);
     }

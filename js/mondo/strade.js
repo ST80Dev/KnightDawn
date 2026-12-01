@@ -2222,11 +2222,22 @@ export function aggiungiTraghetti(carta) {
   // segni su 536 oltre 300 m dall'acqua). Si fa per ultimo perché rx, ry restano la cella con cui tutto il resto
   // ragiona (rive, terre servite, verificaAccessi); il punto preciso va in px, pz (m), con il verso dell'acqua vx, vz.
   for (const t of tratte) for (const a of [t.a, t.b]) suRiva(carta, a, t.tipo !== 'mare');   // il barcaiolo anche sui laghi
+  // Rotte sull'acqua vera (segnalato dall'utente: una rotta scendeva per 2 km su terra da un laghetto a monte): la rotta
+  // delle celle di 1 km passava sulla terra in 20 tratte di lago su 35 (4 semi), e un laghetto fine che tocca in diagonale
+  // una cella del lago diventava lo stesso specchio. Ogni tratta di lago si ricalcola sulla griglia fine dell'acqua, da
+  // pontile a pontile; se i due pontili non sono sulla stessa acqua, la tratta non c'è.
+  let scartate = 0;
+  for (let i = tratte.length - 1; i >= 0; i--) {
+    const t = tratte[i];
+    if (t.tipo === 'mare') continue;
+    const r = rottaFine(carta, t);
+    if (r) t.rotta = r; else { tratte.splice(i, 1); scartate++; }
+  }
   carta.traghetti = tratte;
   collegaApprodi(carta, tratte);
   const perTipo = {};
   for (const t of tratte) perTipo[t.tipo] = (perTipo[t.tipo] ?? 0) + 1;
-  carta.statistiche = { ...(carta.statistiche ?? {}), traghetti: { tratte: tratte.length, ...perTipo, ms: Math.round(performance.now() - t0) } };
+  carta.statistiche = { ...(carta.statistiche ?? {}), traghetti: { tratte: tratte.length, ...perTipo, senzaAcqua: scartate, ms: Math.round(performance.now() - t0) } };
   return carta;
 }
 
@@ -2371,6 +2382,97 @@ function suRiva(carta, a, lago) {
   } else t0 = 0;
   const vx = best.wx - best.x, vz = best.wz - best.z, l = Math.hypot(vx, vz) || 1;
   a.px = best.x + vx * t0; a.pz = best.z + vz * t0; a.vx = vx / l; a.vz = vz / l; a.riva = true;
+}
+
+/**
+ * Rotta di una tratta di lago sulla griglia fine dell'acqua (terreno base, ~62 m): cammino minimo a 8 direzioni fra
+ * l'acqua davanti ai due pontili, solo su nodi d'acqua (lago o mare), poi accorciato a vista (tratti dritti finché
+ * restano sull'acqua). In unità di cella della Carta, senza i due capi (sono i pontili). null se non c'è acqua che li unisce.
+ */
+function rottaFine(carta, t) {
+  const C = carta.cella, B = carta.terrenoBase, R = RIVA_APPRODO;
+  if (!t.a.riva || !t.b.riva) return null;
+  let P, nx, nz, acquaNodo;
+  if (B) {
+    P = B.passo; nx = B.nx; nz = B.nz;
+    acquaNodo = (c, r) => B.h[r * nx + c] < R.mare || (B.flag[r * nx + c] & 1) !== 0;
+  } else {
+    P = 62.5; nx = Math.round(carta.cols * C / P) + 1; nz = Math.round(carta.rows * C / P) + 1;
+    const es = { quota: 0, livello: NaN }, memo = new Map();
+    acquaNodo = (c, r) => {
+      const k = r * nx + c; let v = memo.get(k);
+      if (v === undefined) { const h = scavaFiumi(carta, c * P, r * P, quotaMondo(carta, c * P, r * P), es); v = h < R.mare || livelloLago(carta, c * P, r * P) > h; memo.set(k, v); }
+      return v;
+    };
+  }
+  // Riquadro: i capi e la rotta delle celle, più un margine (la barca può dover girare un promontorio).
+  let x0 = Math.min(t.a.px, t.b.px), x1 = Math.max(t.a.px, t.b.px), z0 = Math.min(t.a.pz, t.b.pz), z1 = Math.max(t.a.pz, t.b.pz);
+  for (let i = 0; i < (t.rotta?.x.length ?? 0); i++) { const x = t.rotta.x[i] * C, z = t.rotta.y[i] * C; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  const M = 3000;
+  const c0 = Math.max(0, Math.floor((x0 - M) / P)), c1 = Math.min(nx - 1, Math.ceil((x1 + M) / P));
+  const r0 = Math.max(0, Math.floor((z0 - M) / P)), r1 = Math.min(nz - 1, Math.ceil((z1 + M) / P));
+  const w = c1 - c0 + 1, h = r1 - r0 + 1, n = w * h;
+  const bagnato = new Uint8Array(n);
+  for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) bagnato[r * w + c] = acquaNodo(c0 + c, r0 + r) ? 1 : 0;
+  // Nodo d'acqua davanti al pontile: il più vicino entro 4 nodi dal punto sulla riva, nel verso dell'acqua.
+  const inizio = (a) => {
+    const ax = a.px + a.vx * P * 0.6, az = a.pz + a.vz * P * 0.6;
+    let best = -1, bd = Infinity;
+    const cc = Math.round(ax / P) - c0, rr = Math.round(az / P) - r0;
+    for (let dr = -4; dr <= 4; dr++) for (let dc = -4; dc <= 4; dc++) {
+      const c = cc + dc, r = rr + dr;
+      if (c < 0 || r < 0 || c >= w || r >= h || !bagnato[r * w + c]) continue;
+      const d = Math.hypot((c0 + c) * P - ax, (r0 + r) * P - az);
+      if (d < bd) { bd = d; best = r * w + c; }
+    }
+    return best;
+  };
+  const da = inizio(t.a), a = inizio(t.b);
+  if (da < 0 || a < 0) return null;
+  // Dijkstra con mucchio binario.
+  const dist = new Float64Array(n).fill(Infinity), prima = new Int32Array(n).fill(-1);
+  const hk = [], hv = [];
+  const spingi = (k, v) => { let i = hk.length; hk.push(k); hv.push(v); while (i > 0) { const p = (i - 1) >> 1; if (hv[p] <= v) break; hk[i] = hk[p]; hv[i] = hv[p]; i = p; } hk[i] = k; hv[i] = v; };
+  const togli = () => { const k = hk[0], kk = hk.pop(), v = hv.pop(); if (hk.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= hk.length) break; if (c + 1 < hk.length && hv[c + 1] < hv[c]) c++; if (hv[c] >= v) break; hk[i] = hk[c]; hv[i] = hv[c]; i = c; } hk[i] = kk; hv[i] = v; } return k; };
+  dist[da] = 0; spingi(da, 0);
+  while (hk.length) {
+    const k = togli();
+    if (k === a) break;
+    const c = k % w, r = (k - c) / w;
+    for (let d = 0; d < 8; d++) {
+      const cc = c + V8X[d], rr = r + V8Y[d];
+      if (cc < 0 || rr < 0 || cc >= w || rr >= h) continue;
+      const j = rr * w + cc;
+      if (!bagnato[j]) continue;
+      if (d >= 4 && (!bagnato[r * w + cc] || !bagnato[rr * w + c])) continue;   // niente diagonali a cavallo di un capo
+      const nd = dist[k] + V8D[d];
+      if (nd < dist[j]) { dist[j] = nd; prima[j] = k; spingi(j, nd); }
+    }
+  }
+  if (!Number.isFinite(dist[a])) return null;
+  const nodi = [];
+  for (let k = a; k >= 0; k = prima[k]) nodi.push(k);
+  nodi.reverse();
+  // Accorciata a vista: dal nodo corrente si salta al più lontano raggiungibile in linea retta sull'acqua.
+  const vista = (p, q) => {
+    // Ogni punto del tratto (a un quarto di nodo) con acqua su tutti e quattro i nodi attorno: una lingua di terra sottile
+    // fra due nodi d'acqua non si taglia.
+    const pc = p % w, pr = (p - pc) / w, qc = q % w, qr = (q - qc) / w, L = Math.max(Math.abs(qc - pc), Math.abs(qr - pr)) * 4;
+    for (let s2 = 1; s2 < L; s2++) {
+      const c = pc + (qc - pc) * s2 / L, r = pr + (qr - pr) * s2 / L, ca = Math.floor(c), ra = Math.floor(r), cb = Math.min(w - 1, ca + 1), rb = Math.min(h - 1, ra + 1);
+      if (!bagnato[ra * w + ca] || !bagnato[ra * w + cb] || !bagnato[rb * w + ca] || !bagnato[rb * w + cb]) return false;
+    }
+    return true;
+  };
+  const tenuti = [nodi[0]];
+  for (let i = 0; i < nodi.length - 1;) {
+    let j = nodi.length - 1;
+    while (j > i + 1 && !vista(nodi[i], nodi[j])) j--;
+    tenuti.push(nodi[j]); i = j;
+  }
+  const x = [], y = [];
+  for (const k of tenuti) { const c = k % w, r = (k - c) / w; x.push((c0 + c) * P / C); y.push((r0 + r) * P / C); }
+  return { x: Float32Array.from(x), y: Float32Array.from(y) };
 }
 
 const _scartate = [];
