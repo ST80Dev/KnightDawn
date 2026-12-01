@@ -2337,7 +2337,7 @@ function collegaApprodi(carta, tratte) {
 /** Riva vera di un approdo: raggio di ricerca attorno alla cella (m), passi della bisezione sul bordo dell'acqua. */
 // pendenza: m di distanza che vale una pendenza di 1 (100 %) attorno al punto; sopra: m per ogni metro di riva sopra
 // l'acqua (segnalato dall'utente: pontile ai piedi di un pendio ripido con la piana del fiume accanto).
-export const RIVA_APPRODO = { raggio: 1500, bisezione: 7, mare: 0.3, pendenza: 3000, sopra: 40 };
+export const RIVA_APPRODO = { raggio: 1500, bisezione: 7, mare: 0.3, pendenza: 3000, sopra: 40, asciutto: 0.15, arretra: 80 };
 
 /**
  * Scrive in `a` il punto di riva vero (px, pz in m, verso l'acqua vx, vz) vicino alla cella di riva (rx, ry): fra i nodi
@@ -2397,6 +2397,22 @@ function suRiva(carta, a, lago) {
   } else t0 = 0;
   const vx = best.wx - best.x, vz = best.wz - best.z, l = Math.hypot(vx, vz) || 1;
   a.px = best.x + vx * t0; a.pz = best.z + vz * t0; a.vx = vx / l; a.vz = vz / l; a.riva = true;
+  // Alla foce il punto può cadere nell'acqua del fiume, che nelle Scene è più larga della griglia (segnalato
+  // dall'utente: la strada arrivava al punto di riva con un ponte nel vuoto, il pontile stava sull'asciutto più in là).
+  // Si arretra verso terra finché il punto è asciutto (lo stesso criterio di pontileScena: almeno `asciutto` m sopra il
+  // mare, il lago o il fiume), fino a `arretra` m: così il pontile resta lì e la strada ci arriva.
+  let pelo = 0;                                      // come pontileScena: il mare a zero, il lago verso il largo
+  if (lago) for (const d of [10, 20, 35, 5]) { const lv = livelloLago(carta, a.px + a.vx * d, a.pz + a.vz * d); if (!Number.isNaN(lv)) { pelo = lv; break; } }
+  const nellAcqua = (x, z) => {
+    const h = scavaFiumi(carta, x, z, quotaMondo(carta, x, z), es);
+    return !(h > Math.max(pelo, Number.isNaN(es.livello) ? -Infinity : es.livello) + R.asciutto);
+  };
+  if (nellAcqua(a.px, a.pz)) {
+    for (let d = 1; d <= R.arretra; d++) {
+      const x = a.px - a.vx * d, z = a.pz - a.vz * d;
+      if (!nellAcqua(x, z)) { a.px = x; a.pz = z; break; }
+    }
+  }
 }
 
 /**

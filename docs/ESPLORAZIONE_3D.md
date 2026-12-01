@@ -4889,6 +4889,29 @@ disegnato; dove la maglia sporgeva oltre la quota della strada il nastro veniva 
   per la scheda video. `VERSIONE_GENERATORE` `+fianchi-1`. Restringere la banchina, provato, peggiora (nastro alzato
   84 %): la maglia da 7,8 m vuole il ripiano largo.
 
+## Approdi alla foce: punto di riva sull'asciutto (01/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente: ponte alla foce di un fiume con l'impalcato a filo dell'acqua, e la strada che oltre non prosegue.
+Causa: il punto di riva dell'approdo (`suRiva`) si cercava fra i nodi asciutti della griglia e poi, per bisezione, fino al
+bordo dell'acqua ferma; alla foce poteva cadere nell'acqua del fiume, e in generale stava a filo dell'acqua. Il 3D
+(`pontileScena`) spostava poi il pontile sull'asciutto (fino a 43 m), ma la strada arrivava ancora al punto di prima:
+con l'ultimo tratto in acqua diventava un ponte nel vuoto. Ora il punto arretra verso terra finché è almeno
+`RIVA_APPRODO.asciutto` m sopra il mare, il lago o il fiume (lo stesso criterio di `pontileScena`), fino a `arretra` m.
+- Misura (10 semi, main → ramo): approdi con il punto di riva non asciutto 33 → 0; pontile spostato dal 3D, massimo per
+  seme, fino a 43 m → 0; strade che finiscono al capo di un ponte 1 → 0. Ponti con l'impalcato sotto il pelo: 0 prima e
+  dopo. `VERSIONE_GENERATORE` `+approdi-foce-1`.
+
+## Carta: strade fini a ogni zoom (01/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente: a zoom basso una strada attraversava dritta un lago fino al villaggio sull'isola (570549,
+65500,6189), e ingrandendo spariva. A zoom basso la Carta disegnava i rami della rete su celle da 1 km; il tracciato fine
+(che gira attorno ai laghi o è tolto dove passerebbe sull'acqua, #367) solo ingrandendo. Ora `costruisciStrade`
+(js/3d/cartaVista.js) usa il tracciato fine a ogni zoom, sfoltito a un punto ogni `STRADE_ZOOM.sfoltisci` m (50); i
+rami solo se la Carta non ha i tracciati fini.
+- Misura (10 semi): km di strada disegnata sopra un lago a zoom basso 10–16 → 0–0,04 per seme; i metri rimasti sono del
+  tracciato fine stesso (strade su argine lungo la riva, sopra il pelo; un tratto di 20 m sotto un laghetto a 570549
+  61912,47414, da guardare a parte). Le Carte non cambiano.
+
 ## Fuori dal prototipo (non farlo ora)
 
 Multiplayer, server/VPS, NPC con IA, mobile/touch, modelli esterni, combattimento in 3D, ombre di
@@ -5346,6 +5369,33 @@ della confluenza). Solo `js/3d/acqua.js`; lo shader dell'acqua torna più legger
   del nastro (`FIUME_SCENA.alfa` era 0 ai bordi, e `sollevaSuTerreno` li alzava sul pendio della sponda) restano al pelo,
   opachi, e finiscono sotto la sponda: la riva è dove il terreno incontra l'acqua. La larghezza dei bordi varia di ±12 % su
   9–23 m (`FIUME_SCENA.riva`) per piccole ondulazioni dove la sponda è bassa.
+
+## ACQUE: piano B dei fiumi — spline, anse a gruppi, affluenti che confluiscono (01/12/2026) — fatto, misurato, da provare
+
+Dopo quattro tentativi sulle anse (screenshot dell'utente alla partenza del seme 570549: anse a omega quasi chiuse in serie
+sul fiume grande; affluente di 3–4 m a zig-zag di segmenti dritti con angoli vivi, parallelo al fiume a 50–100 m; «pieghe»
+del terreno alla foce), approccio concordato con il cardine (piano B; la migrazione Howard–Knutson è rimandata).
+- **Spline** (`splineCorso`, `SPLINE_CORSI.passo` 20 m): ogni corso è una Catmull-Rom centripeta per i suoi punti (capi e
+  confluenze fissi). Prima nastro e alveo seguivano la polilinea (griglia di 62,5 m, punti d'ansa a λ/8: fino a 75° fra un
+  segmento e l'altro).
+- **Anse** (`MEANDRI`): ω al più 1,2 (`omegaMax`), λ mai sotto 12,5 larghezze (`minLarghezze`), anse a gruppi (`gruppi`:
+  inviluppo su ~4,5 km, tratti quasi dritti fra i gruppi), punti a λ/20. I corsi sotto `MEANDRI.bacino` restano senza anse.
+- **Affluenti** (`confluisci`, `CONFLUENZE`): una coda che corre entro 150 m dal ricevente, parallela, per oltre 300 m entra
+  all'inizio di quel tratto (curva di Bézier fino al punto del ricevente più vicino, che diventa la confluenza).
+- Misure (4 semi, main → ramo): sinuosità su 2 km dei fiumi grandi p95 2,33–2,39 → 1,52–1,62, medi p95 1,63–1,67 → 1,47–1,52,
+  piccoli p50 1,07–1,08 (p95 1,19–1,30, invariata); λ/larghezza p5 8,0–8,1 → 10,8–11,3; angolo fra segmenti consecutivi dei
+  corsi piccoli p99 19–20° → 5,5–6,4° (massimo 20–35°, alle giunzioni); code d'affluente parallele oltre 300 m 1–7 → 0–2 per
+  seme; corsi entro 30 m 0; paralleli entro 150 m 0,0–0,3 %; capi scollegati e rotte su terra 0. Rocche, villaggi, laghi
+  invariati. Costo: punti dei corsi ×3 (~80 mila per mondo); 4 blocchi 410 → 495 ms (+20 %), preparazione dei fiumi
+  90 → 215 ms una volta per mondo.
+- **Anse più rade** (decisione dell'utente dopo lo screenshot dei fondovalle «a riccioli fitti»): anse sinusoidali solo da
+  `MEANDRI.anseDa` 1000 km² di bacino, λ almeno 600 m (e 12,5 larghezze), ω dimezzato (0,75, al più 0,6), gruppi più radi
+  (soglia 0,55–0,8 su 5 km); deriva più lenta (3 onde). **Nessun ritorno** (`ritorni`, `MEANDRI.ritorno`): dove l'asse
+  spostato o le anse tornerebbero a meno di 3 larghezze dal corso stesso (oltre π·3 larghezze di cammino), lì deriva e anse
+  si annullano. Misure (4 semi, main → #399 prima → ora): anse per 10 km grandi 11,6–13,3 → 7,2–8,8 → 4,1–5,0, medi
+  6,8–9,5 → 5,1–6,5 → 4,6–5,3 (deriva e flessi del tracciato), piccoli 2,4–2,9 (invariati); sinuosità p50/p95 grandi
+  1,35–1,48/2,34–2,55 → 1,06–1,07/1,22–1,26, medi 1,15–1,21/1,67–2,10 → 1,06–1,07/1,23–1,27; corsi che tornano su sé
+  stessi 9–12 per seme → 0 (10 semi); corsi entro 30 m 0.
 
 ## ACQUE: isole dei laghi fini servite, corsi che si fermano alla riva (01/12/2026) — fatto, misurato, da provare
 
