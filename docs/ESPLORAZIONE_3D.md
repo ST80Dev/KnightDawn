@@ -4840,3 +4840,7 @@ fondo anche al largo, a bande. Causa: l'acqua era trasparente all'86–88 % e il
 - Prestazioni: triangoli e chiamate invariati; l'acqua opaca non mescola più il fondo (meno lavoro di fusione), lo shader
   aggiunge tre coseni e una normalizzazione per pixel d'acqua. ms della GPU da misurare sulla scheda vera (F4, «acqua, cielo ed
   effetti», budget 1,5 ms).
+- *Ritocco* (segnalato dall'utente: «troppo regolare», «squadrata»; all'alba e al tramonto «una distesa di neve»): sei onde in
+  direzioni irregolari su coordinate piegate da un'ondulazione lenta, ampiezza a chiazze (calmo e increspato su ~140 m), onde
+  che si spengono con la distanza (da lontano davano bande regolari); riflesso del cielo al 12 % (era 25 %) verso il 60 % del
+  colore della nebbia (all'alba e al tramonto la nebbia è chiarissima). Costo: sei coseni e qualche seno per pixel d'acqua.

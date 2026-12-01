@@ -107,7 +107,13 @@ export function creaNastro(t, mat, passo = Infinity, quota = null, sezione = SEZ
 // `scale` in rad/m, `velocita` in rad/s) e verso l'orizzonte l'acqua prende un poco il colore del cielo (fresnel verso il
 // colore della nebbia, al più `riflesso`). Stesso materiale e stesso programma per laghi, fiumi e mare, nel blocco e
 // sull'orizzonte (coordinate del mondo: nessuna riga al limite del blocco). Poche operazioni per pixel d'acqua.
-export const SUPERFICIE_ACQUA = { onde: 0.06, scale: [0.21, 0.13, 0.083], velocita: [0.55, 0.4, 0.27], riflesso: 0.25, potenza: 4 };
+// Ritocco (segnalato dall'utente: «troppo regolare», «squadrata»; all'alba e al tramonto «una distesa di neve»): sei onde in
+// direzioni irregolari, coordinate piegate da un'ondulazione lenta (niente righe parallele), ampiezza a chiazze (tratti
+// calmi e tratti increspati, `chiazze` m) e onde che si spengono con la distanza (`lontano` m: da lontano davano bande
+// regolari, moiré). Il riflesso del cielo è più debole e più scuro del colore della nebbia (`cielo`): all'alba e al
+// tramonto la nebbia è chiarissima e l'acqua sembrava neve.
+export const SUPERFICIE_ACQUA = { onde: 0.05, scale: [0.23, 0.17, 0.11, 0.071, 0.31, 0.047], velocita: [0.61, 0.47, 0.36, 0.25, 0.74, 0.19],
+  piega: 9, chiazze: 140, lontano: 180, riflesso: 0.12, cielo: 0.6, potenza: 5 };
 export const UNIFORMI_ACQUA = { uTempoAcqua: { value: 0 }, uOrigineAcqua: { value: new THREE.Vector2() } };
 
 /** Tempo (s) e origine della Scena nel mondo (m): un aggiornamento per fotogramma, valgono per tutta l'acqua. */
@@ -117,6 +123,9 @@ export function aggiornaAcqua(secondi, ox = 0, oz = 0) {
 }
 
 const S_ = SUPERFICIE_ACQUA, f_ = (v) => v.toFixed(4);
+// Direzioni delle sei onde (unitarie, angoli irregolari) e pesi.
+const DIR_ONDE = [[0.8, 0.6], [-0.45, 0.89], [0.96, -0.28], [-0.74, -0.67], [0.21, 0.98], [0.53, -0.85]];
+const PESI_ONDE = [1, 0.8, 0.65, 0.5, 0.35, 0.45];
 const ACQUA_VERT = `#include <common>
 varying vec3 vPosAcqua;`;
 const ACQUA_FRAG_PARS = `#include <common>
@@ -126,17 +135,21 @@ varying vec3 vPosAcqua;`;
 const ACQUA_NORMALE = `#include <normal_fragment_begin>
 {
   vec2 pA = vPosAcqua.xz + uOrigineAcqua;
-  vec2 d1 = vec2(0.8, 0.6), d2 = vec2(-0.45, 0.89), d3 = vec2(0.96, -0.28);
-  float c1 = cos(dot(d1, pA) * ${f_(S_.scale[0])} + uTempoAcqua * ${f_(S_.velocita[0])});
-  float c2 = cos(dot(d2, pA) * ${f_(S_.scale[1])} + uTempoAcqua * ${f_(S_.velocita[1])});
-  float c3 = cos(dot(d3, pA) * ${f_(S_.scale[2])} + uTempoAcqua * ${f_(S_.velocita[2])});
-  vec2 gA = (d1 * c1 + d2 * c2 * 0.8 + d3 * c3 * 0.6) * ${f_(S_.onde)};
+  float tA = uTempoAcqua;
+  // coordinate piegate da un'ondulazione lenta: le creste non restano dritte
+  pA += ${f_(S_.piega)} * vec2(sin(pA.y * 0.019 + tA * 0.05), sin(pA.x * 0.023 - tA * 0.04));
+  vec2 gA = vec2(0.0);
+${DIR_ONDE.map(([x, z], i) => `  { vec2 d = vec2(${f_(x)}, ${f_(z)}); gA += d * (${f_(PESI_ONDE[i])} * cos(dot(d, pA) * ${f_(S_.scale[i])} + tA * ${f_(S_.velocita[i])})); }`).join('\n')}
+  // a chiazze: tratti calmi e tratti increspati; da lontano si spengono (niente bande regolari)
+  float mA = 0.35 + 0.65 * smoothstep(-0.6, 0.8, sin(pA.x / ${f_(S_.chiazze)} + 1.7 * sin(pA.y / ${f_(S_.chiazze * 1.37)} + tA * 0.03)) * cos(pA.y / ${f_(S_.chiazze * 0.83)} - tA * 0.02));
+  float lA = 1.0 / (1.0 + length(vViewPosition) / ${f_(S_.lontano)});
+  gA *= ${f_(S_.onde)} * mA * lA;
   normal = normalize(normal - (viewMatrix * vec4(gA.x, 0.0, gA.y, 0.0)).xyz);
 }`;
 const ACQUA_RIFLESSO = `#ifdef USE_FOG
 {
   float fA = pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), ${f_(S_.potenza)});
-  outgoingLight = mix(outgoingLight, fogColor, fA * ${f_(S_.riflesso)});
+  outgoingLight = mix(outgoingLight, min(fogColor * ${f_(S_.cielo)}, vec3(1.0)), fA * ${f_(S_.riflesso)});
 }
 #endif
 #include <opaque_fragment>`;
