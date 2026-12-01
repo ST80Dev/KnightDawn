@@ -654,6 +654,17 @@ export function fiumiFini(carta, avanzamento = null) {
   if (avanzamento) avanzamento(0.8);
   const bacino = new Float32Array(n).fill(P * P / 1e6);
   for (let a = no - 1; a >= 0; a--) { const k = ordine[a]; if (ric[k] >= 0) bacino[ric[k]] += bacino[k]; }
+  // Laghi di sbarramento (richiesta dell'utente: «invece di riempire un laghetto e ripartire, scavano canyon»): le conche
+  // del rilievo fine attraversate da un corso d'acqua diventano laghi al livello dello sfioro. Prima si riempivano in
+  // silenzio e il letto, che non risale mai, tagliava la soglia fino al fondo: trincee di 30–165 m. Non nella modalità
+  // reale (lì i laghi sono quelli veri).
+  let lagoDi = null;
+  carta.laghetti = []; carta.paludi = [];
+  if (!carta.rilievoFine) {
+    const S = laghiSbarramento(g, fill, bacino, foce, nx, nz, P);
+    lagoDi = S.lagoDi; carta.laghetti = S.laghi; carta.paludi = S.colmate;
+    paludiSullaCarta(carta, S.colmate);
+  }
   // Rete in tronchi: per ogni cella di fiume, il ramo a monte col bacino maggiore.
   const fiume = (i) => !foce[i] && bacino[i] >= F.bacino;
   const su = new Int32Array(n).fill(-1);
@@ -696,23 +707,12 @@ export function fiumiFini(carta, avanzamento = null) {
     }
     // Foce in mare o in lago (non al bordo, non in un altro fiume): imbuto negli ultimi metri.
     const bordo = (i) => { const q = i % nx, r = (i - q) / nx; return q === 0 || r === 0 || q === nx - 1 || r === nz - 1; };
-    if (valle >= 0 && foce[valle] && !bordo(valle)) {
-      const Fo = F.foce, SW = FIUMI_SCENA.semilarghezza, b = bacino[celle[celle.length - 1]];
-      const largo = 2 * Math.min(SW.max, Math.max(SW.min, SW.k * Math.pow(b, SW.esponente)));
-      const [a, z] = g[valle] <= 0 ? Fo.mare : Fo.lago;
-      const massimo = a + (z - a) * smoothstep(Fo.piccolo, Fo.grande, largo);
-      const L = Math.min(Fo.tra[1], Math.max(Fo.tra[0], Fo.lunghezza * largo));
-      let d = 0;
-      for (let k = m - 1; k >= 0; k--) {
-        if (k < m - 1) d += Math.hypot(xs[k + 1] - xs[k], ys[k + 1] - ys[k]) * C;
-        if (d >= L) break;
-        const t = 1 - d / L;
-        f[k * 4 + 3] = 1 + (massimo - 1) * t * t;
-      }
-    }
+    if (valle >= 0 && foce[valle] && !bordo(valle)) imbuto(f, g[valle] <= 0 ? F.foce.mare : F.foce.lago, C);
     // I punti come Float32 (le chiavi delle confluenze sono quelle dei valori salvati).
     for (let k = 0; k < celle.length; k++) punto.set(celle[k], [f[k * 4], f[k * 4 + 1]]);
-    fiumi.push(f);
+    // Laghi di sbarramento: il corso si interrompe dove entra nel lago (delta basso) e riparte dallo sfioro.
+    if (lagoDi) for (const pezzo of spezzaNeiLaghi(f, lagoDi, nx, nz, P, C)) fiumi.push(pezzo);
+    else fiumi.push(f);
     // Affluenti: le altre celle di fiume che scendono in questo tronco.
     for (const c of celle) {
       const q = c % nx, r = (c - q) / nx;
@@ -728,9 +728,186 @@ export function fiumiFini(carta, avanzamento = null) {
   carta.fiumiFini = true;
   carta._rilievoFine = { passo: P, nx, nz, g };           // quotaMondo già calcolata: la riusa terrenoBase
   mappaAcqua(carta);                       // distanza dall'acqua, per chi sceglie dove stanno gli insediamenti
-  carta.statistiche = { ...(carta.statistiche || {}), fiumiFini: { corsi: fiumi.length, ms: Math.round(performance.now() - t0) } };
+  carta.statistiche = { ...(carta.statistiche || {}), fiumiFini: { corsi: fiumi.length, laghi: carta.laghetti.length,
+    ms: Math.round(performance.now() - t0) } };
   if (avanzamento) avanzamento(1);
   return carta;
+}
+
+/** Foce a imbuto (FIUMI_FINI.foce) negli ultimi metri del pezzo f (punti x, y in km × C m): il quarto valore dei punti. */
+function imbuto(f, [a, z], C) {
+  const Fo = FIUMI_FINI.foce, SW = FIUMI_SCENA.semilarghezza, m = f.length / 4, b = f[(m - 1) * 4 + 2];
+  const largo = 2 * Math.min(SW.max, Math.max(SW.min, SW.k * Math.pow(b, SW.esponente)));
+  const massimo = a + (z - a) * smoothstep(Fo.piccolo, Fo.grande, largo);
+  const L = Math.min(Fo.tra[1], Math.max(Fo.tra[0], Fo.lunghezza * largo));
+  let d = 0;
+  for (let k = m - 1; k >= 0; k--) {
+    if (k < m - 1) d += Math.hypot(f[k * 4 + 4] - f[k * 4], f[k * 4 + 5] - f[k * 4 + 1]) * C;
+    if (d >= L) break;
+    const t = 1 - d / L;
+    f[k * 4 + 3] = 1 + (massimo - 1) * t * t;
+  }
+}
+
+/**
+ * Laghi di sbarramento (ACQUE, passo 1): le conche chiuse del rilievo fine (`fill` > `g`, priority flood di fiumiFini)
+ * attraversate da un corso d'acqua (bacino ≥ FIUMI_FINI.bacino) diventano laghi al livello dello sfioro, tranne i
+ * minuscoli (SBARRAMENTI). Formato dei laghi fini (`carta.laghetti`, come quelli della landa). `lagoDi`: per ogni punto
+ * della griglia l'indice del lago che lo copre, −1 fuori.
+ */
+export const SBARRAMENTI = {
+  // Si tengono tutte le conche tranne le minuscole (deciso con l'utente): sotto `area` ha, o sotto `piccola` ha e
+  // `bassa` m di profondità insieme. Breccia: come un fiume vero, l'emissario incide la soglia di al più `breccia` m e il
+  // lago sta così più in basso; ciò che resta sotto deve essere profondo almeno `minima` m. Senza breccia le conche basse e
+  // larghe delle pianure (micro-rilievo di pochi m) diventavano laghi di decine di km² (500–600 laghi, ~4 % della terra).
+  area: 1, piccola: 3, bassa: 5, breccia: 6, minima: 3,
+  // Paludi (decisione dell'utente con la sessione cardine: nel medioevo paludi e laghi erano molti più di oggi, ma i viaggi
+  // non vanno spezzati): sotto `lago` m d'acqua (dopo la breccia) la conca non è un lago ma una palude, fondo colmato
+  // quasi piano al livello dello sfioro meno la breccia (h' = max(h, livello)); almeno `palude` m e `area` ha. Sulla
+  // Carta la cella coperta per almeno `cella` diventa BIOMA.PALUDE (viaggio lento, non acqua).
+  lago: 9, palude: 0.5, cella: 0.35,
+};
+function laghiSbarramento(g, fill, bacino, foce, nx, nz, P) {
+  const S = SBARRAMENTI, n = nx * nz, ha = P * P / 1e4;
+  const comp = new Uint8Array(n), lagoDi = new Int32Array(n).fill(-1), laghi = [], colmate = [];
+  const sotto = (i) => !foce[i] && fill[i] > g[i] + 1e-4;
+  const coda = new Int32Array(n), DQ = [1, -1, 0, 0, 1, 1, -1, -1], DR = [0, 0, 1, -1, 1, -1, 1, -1];
+  for (let s = 0; s < n; s++) {
+    if (comp[s] || !sotto(s)) continue;
+    let fine = 0, livello = Infinity, fiume = false;
+    coda[fine++] = s; comp[s] = 1;
+    for (let t = 0; t < fine; t++) {
+      const i = coda[t], q = i % nx, r = (i - q) / nx;
+      if (fill[i] < livello) livello = fill[i];
+      if (bacino[i] >= FIUMI_FINI.bacino) fiume = true;
+      for (let d = 0; d < 8; d++) {
+        const qq = q + DQ[d], rr = r + DR[d];
+        if (qq < 0 || rr < 0 || qq >= nx || rr >= nz) continue;
+        const j = rr * nx + qq;
+        if (!comp[j] && sotto(j)) { comp[j] = 1; coda[fine++] = j; }
+      }
+    }
+    if (!fiume) continue;
+    // Livello: lo sfioro (il riempimento sale di 1 mm a cella verso l'interno: il minimo è il bordo), meno la breccia.
+    livello -= S.breccia;
+    const celle = [];
+    let fondo = Infinity;
+    for (let t = 0; t < fine; t++) { const i = coda[t]; if (g[i] < livello) { celle.push(i); if (g[i] < fondo) fondo = g[i]; } }
+    const area = celle.length * ha, prof = livello - fondo;
+    if (!(prof >= S.palude) || area < S.area) continue;
+    if (prof < S.lago || prof < S.minima || (area < S.piccola && prof < S.bassa)) {
+      colmate.push(formatoLago(celle, nx, P, livello, area, { palude: true, profondita: Math.round(prof * 10) / 10 }));
+      continue;
+    }
+    for (const i of celle) lagoDi[i] = laghi.length;
+    laghi.push(formatoLago(celle, nx, P, livello, area, { fiume: true, profondita: Math.round(prof * 10) / 10 }));
+  }
+  return { lagoDi, laghi, colmate };
+}
+
+/** Celle della Carta coperte da paludi per almeno SBARRAMENTI.cella: BIOMA.PALUDE (costo di viaggio, colori, eventi). */
+function paludiSullaCarta(carta, paludi) {
+  if (!carta.bioma || !paludi.length) return;
+  const { cols, rows, cella } = carta, copre = new Float32Array(cols * rows);
+  for (const l of paludi) {
+    const a = (l.passo / cella) ** 2;
+    for (let j = 0; j < l.nz; j++) for (let i = 0; i < l.nx; i++) {
+      if (!l.d[j * l.nx + i]) continue;
+      const c = Math.floor((l.x0 + i * l.passo) / cella), r = Math.floor((l.z0 + j * l.passo) / cella);
+      if (c >= 0 && r >= 0 && c < cols && r < rows) copre[r * cols + c] += a;
+    }
+  }
+  let celle = 0;
+  for (let i = 0; i < copre.length; i++) {
+    const b = carta.bioma[i];
+    if (copre[i] < SBARRAMENTI.cella || b === BIOMA.NEVE || b === BIOMA.GHIACCIO || carta.mare[i] || carta.acque[i] !== ACQUA.TERRA) continue;
+    carta.bioma[i] = BIOMA.PALUDE; celle++;
+  }
+  carta.statistiche = { ...(carta.statistiche || {}), celleDiPalude: celle };
+}
+
+/**
+ * Palude nel punto (x, z): 0 fuori, 1 dentro (raccordo sul bordo di una cella), e il livello in `_palude.livello`.
+ * Per chi sceglie la copertura del suolo (niente boschi nelle paludi) e per il terreno (`colma`).
+ */
+const _palude = { peso: 0, livello: NaN };
+export function pesoPalude(carta, x, z, out = _palude) {
+  out.peso = 0; out.livello = NaN;
+  const C = carta.paludi;
+  if (!C?.length) return out;
+  const ci = Math.floor(x / carta.cella), cj = Math.floor(z / carta.cella);
+  const lista = ci >= 0 && cj >= 0 && ci < carta.cols && cj < carta.rows ? indiceLaghetti(carta, C)[cj * carta.cols + ci] : null;
+  if (!lista) return out;
+  for (const l of lista) {
+    const u = (x - l.x0) / l.passo, v = (z - l.z0) / l.passo;
+    if (u < 0 || v < 0 || u > l.nx - 1 || v > l.nz - 1) continue;
+    const i0 = Math.min(l.nx - 2, Math.floor(u)), j0 = Math.min(l.nz - 2, Math.floor(v)), fu = u - i0, fv = v - j0, D = l.d;
+    const o = j0 * l.nx + i0;
+    const d = (Math.min(1, D[o]) * (1 - fu) + Math.min(1, D[o + 1]) * fu) * (1 - fv)
+      + (Math.min(1, D[o + l.nx]) * (1 - fu) + Math.min(1, D[o + l.nx + 1]) * fu) * fv;
+    if (d > 0) { out.peso = smoothstep(0, 1, d); out.livello = l.livello; return out; }
+  }
+  return out;
+}
+
+/** Palude (SBARRAMENTI.lago): dentro, il terreno sale al livello del fondo colmato. */
+function colma(carta, x, z, h) {
+  if (!carta.paludi?.length) return h;
+  pesoPalude(carta, x, z, _palude);
+  return _palude.peso > 0 && h < _palude.livello ? h + (_palude.livello - h) * _palude.peso : h;
+}
+
+/** Lago nel formato dei laghi fini: riquadro con un punto di margine; d = passi dalla riva (1 sul bordo, 0 fuori). */
+function formatoLago(celleL, nx, P, livello, area, extra = null) {
+  const V4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  let c0 = Infinity, c1 = -Infinity, r0 = Infinity, r1 = -Infinity;
+  for (const u of celleL) { const c = u % nx, r = (u - c) / nx; if (c < c0) c0 = c; if (c > c1) c1 = c; if (r < r0) r0 = r; if (r > r1) r1 = r; }
+  c0--; r0--; c1++; r1++;
+  const lx = c1 - c0 + 1, lz = r1 - r0 + 1, d = new Uint8Array(lx * lz), dentro = new Uint8Array(lx * lz);
+  for (const u of celleL) { const c = u % nx, r = (u - c) / nx; dentro[(r - r0) * lx + (c - c0)] = 1; }
+  let fronte = [];
+  for (let q = 0; q < lx * lz; q++) {
+    if (!dentro[q]) continue;
+    const c = q % lx, r = (q - c) / lx;
+    if (V4.some(([dc, dr]) => !dentro[(r + dr) * lx + (c + dc)])) { d[q] = 1; fronte.push(q); }
+  }
+  for (let passo = 2; fronte.length && passo < 255; passo++) {
+    const nuovo = [];
+    for (const q of fronte) {
+      const c = q % lx, r = (q - c) / lx;
+      for (const [dc, dr] of V4) { const j = (r + dr) * lx + (c + dc); if (dentro[j] && !d[j]) { d[j] = passo; nuovo.push(j); } }
+    }
+    fronte = nuovo;
+  }
+  return { x0: c0 * P, z0: r0 * P, nx: lx, nz: lz, passo: P, livello, area: Math.round(area * 100) / 100, d, ...extra };
+}
+
+/**
+ * Pezzi di un corso fuori dai laghi di sbarramento (punto nel lago = il nodo più vicino della griglia è del lago). Il
+ * pezzo che entra in un lago finisce con il delta basso (imbuto da lago); quello dopo riparte dallo sfioro. Pezzi di
+ * meno di 3 punti si scartano. Punti in unità di cella della Carta (C m).
+ */
+function spezzaNeiLaghi(f, lagoDi, nx, nz, P, C) {
+  const k = P / C, m = f.length / 4, dentro = new Uint8Array(m);
+  let quanti = 0;
+  for (let i = 0; i < m; i++) {
+    const q = Math.round(f[i * 4] / k), r = Math.round(f[i * 4 + 1] / k);
+    if (q >= 0 && r >= 0 && q < nx && r < nz && lagoDi[r * nx + q] >= 0) { dentro[i] = 1; quanti++; }
+  }
+  if (!quanti) return [f];
+  const pezzi = [];
+  for (let i = 0; i < m;) {
+    if (dentro[i]) { i++; continue; }
+    let j = i;
+    while (j < m && !dentro[j]) j++;
+    if (j - i >= 3) {
+      const p = f.slice(i * 4, j * 4);
+      if (j < m) imbuto(p, FIUMI_FINI.foce.lago, C);
+      pezzi.push(p);
+    }
+    i = j;
+  }
+  return pezzi;
 }
 
 const _fiumi = new WeakMap();
@@ -1316,27 +1493,7 @@ function trovaLaghetti(carta, P, nx, nz, h, acqua, flag) {
     }
     const area = celleL.length * ha;
     if (area < LAGHETTI.area[0] || area > LAGHETTI.area[1] || prof > LAGHETTI.profondita) continue;
-    // Riquadro con un punto di margine; d = passi dalla riva (1 sul bordo del laghetto, 0 fuori).
-    let c0 = Infinity, c1 = -Infinity, r0 = Infinity, r1 = -Infinity;
-    for (const u of celleL) { const c = u % nx, r = (u - c) / nx; if (c < c0) c0 = c; if (c > c1) c1 = c; if (r < r0) r0 = r; if (r > r1) r1 = r; }
-    c0--; r0--; c1++; r1++;
-    const lx = c1 - c0 + 1, lz = r1 - r0 + 1, d = new Uint8Array(lx * lz), dentro = new Uint8Array(lx * lz);
-    for (const u of celleL) { const c = u % nx, r = (u - c) / nx; dentro[(r - r0) * lx + (c - c0)] = 1; }
-    let fronte = [];
-    for (let q = 0; q < lx * lz; q++) {
-      if (!dentro[q]) continue;
-      const c = q % lx, r = (q - c) / lx;
-      if (V4.some(([dc, dr]) => !dentro[(r + dr) * lx + (c + dc)])) { d[q] = 1; fronte.push(q); }
-    }
-    for (let passo = 2; fronte.length && passo < 255; passo++) {
-      const nuovo = [];
-      for (const q of fronte) {
-        const c = q % lx, r = (q - c) / lx;
-        for (const [dc, dr] of V4) { const j = (r + dr) * lx + (c + dc); if (dentro[j] && !d[j]) { d[j] = passo; nuovo.push(j); } }
-      }
-      fronte = nuovo;
-    }
-    out.push({ x0: c0 * P, z0: r0 * P, nx: lx, nz: lz, passo: P, livello: lv, area: Math.round(area * 100) / 100, d });
+    out.push(formatoLago(celleL, nx, P, lv, area));
   }
   return out;
 }
@@ -1381,8 +1538,9 @@ export function terrenoBase(carta, avanzamento = null) {
   }
   // Laghetti nelle conche della landa (passo 2): dal terreno base appena fatto; poi le celle attorno si rifanno con
   // l'acqua e la riva dei laghetti (scavaFiumi → conRiva, livelloLago).
-  carta.laghetti = trovaLaghetti(carta, P, nx, nz, h, acqua, flag);
-  for (const l of carta.laghetti) {
+  const landa = trovaLaghetti(carta, P, nx, nz, h, acqua, flag);
+  carta.laghetti = (carta.laghetti ?? []).filter((l) => l.fiume).concat(landa);
+  for (const l of landa) {
     const c0 = Math.max(0, Math.round(l.x0 / P) - 1), r0 = Math.max(0, Math.round(l.z0 / P) - 1);
     for (let r = r0; r <= Math.min(nz - 1, r0 + l.nz + 1); r++) for (let c = c0; c <= Math.min(nx - 1, c0 + l.nx + 1); c++) {
       const i = r * nx + c, x = c * P, z = r * P;
@@ -1464,6 +1622,13 @@ export function mappaAcqua(carta) {
     if (a === ACQUA.TERRA) continue;
     metti(d, q, r);
     if (a === ACQUA.LAGO) metti(dolce, q, r);                 // il lago costiero è salmastro, il mare no di certo
+  }
+  for (const l of carta.laghetti ?? []) {                    // laghi fini (sbarramento, landa): acqua dolce
+    for (let j = 0; j < l.nz; j++) for (let i = 0; i < l.nx; i++) {
+      if (!l.d[j * l.nx + i]) continue;
+      const q = Math.round((l.x0 + i * l.passo) / P), r = Math.round((l.z0 + j * l.passo) / P);
+      metti(d, q, r); metti(dolce, q, r);
+    }
   }
   // Trasformata di distanza a due passate (chamfer 3×3, pesi 1 e √2): errore di qualche per cento, basta per scegliere
   // dove sta un insediamento, e costa una sola scansione avanti e una indietro.
@@ -1758,6 +1923,7 @@ const _lago = { peso: 0, livello: NaN };
  */
 function conRiva(carta, x, z, h, dentro = true) {
   const R = FIUMI_SCENA.riva;
+  h = colma(carta, x, z, h);
   pesoLago(carta, x, z, _lago);
   if (_lago.peso <= 0) return h;
   if (_lago.peso >= R.soglia) {
@@ -1823,8 +1989,7 @@ function pesoLago(carta, x, z, out) {
 
 const _indiceLaghetti = new WeakMap();
 /** Indice dei laghetti per cella della Carta (pesoLago si chiama a ogni quota: niente giro su tutti). */
-function indiceLaghetti(carta) {
-  const L = carta.laghetti;
+function indiceLaghetti(carta, L = carta.laghetti) {
   let I = _indiceLaghetti.get(L);
   if (I) return I;
   const { cols, rows, cella } = carta;
