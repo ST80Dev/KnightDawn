@@ -1184,7 +1184,7 @@ function innestaAllaPorta(carta, tratti, tr) {
  * diventavano un tronco comune; nel tracciato fine scendevano nello stesso fondovalle. `innestaAllaPorta` faceva già
  * questo, ma solo alle porte, entro 400 m e sotto ~8 m di distanza. Misurato su 30 semi (docs/ESPLORAZIONE_3D.md).
  */
-export const FUSIONE = { distanza: 60, buco: 150, minimo: 120, estremo: 3, innesto: 12, raccordo: 15 };
+export const FUSIONE = { distanza: 60, buco: 150, minimo: 120, estremo: 3, innesto: 12, raccordo: 15, cono: 0.34, salita: 0.9, prove: 4, giro: 1.4, giroExtra: 20, base: 3, svolta: -0.34 };
 function fondiConvergenti(carta) {
   const s = stradeScena(carta), T = s.tratti, F = FUSIONE, passo = STRADE.scena.passo;
   const rango = (t) => RANGO[t.classe] ?? 0;
@@ -1242,36 +1242,72 @@ function fondiConvergenti(carta) {
     }
     return ultimo;
   };
-  let fusi = 0, metri = 0;
-  const tagliati = new Set();
+  let fusi = 0, metri = 0, monconi = 0, rifiutati = 0;
+  const tagliati = new Set(), innesti = new Map();
   for (const coppia of coppie) {
     const [A, B] = coppia;
     const ta = T[A.id], tb = T[B ? B.id : coppia[2]];
     if (tagliati.has(A.id + (A.fine ? 'f' : 'i')) || (B && tagliati.has(B.id + (B.fine ? 'f' : 'i')))) continue;
     // Meta comune: si taglia il meno importante; a parità il più corto (il lungo porta il tronco). Innesto a T: il primo.
-    const tagliaA = !B || rango(ta) < rango(tb) || (rango(ta) === rango(tb) && ta.fine.x.length <= tb.fine.x.length);
+    let tagliaA = !B || rango(ta) < rango(tb) || (rango(ta) === rango(tb) && ta.fine.x.length <= tb.fine.x.length);
+    // Un capo che fa già da tronco a un altro tratto tagliato non si taglia: l'innesto di quello resterebbe nel vuoto.
+    const tronco = (P) => innesti.has(P.id + (P.fine ? 'f' : 'i'));
+    if (tronco(tagliaA ? A : B)) { if (!B || tronco(tagliaA ? B : A)) continue; tagliaA = !tagliaA; }
     const [C, tc, tt] = tagliaA ? [A, ta, tb] : [B, tb, ta];
     const f = tc.fine, n = affiancati(f, C.fine, tt.fine);
     if (n * passo < F.minimo || f.x.length - n < 4) continue;
     // Punto d'innesto: il punto del tronco più vicino all'ultimo punto affiancato.
-    const kc = C.fine ? f.x.length - 1 - n : n, g = tt.fine;
-    let jg = 0, md = Infinity;
-    for (let j = 0; j < g.x.length; j++) { const d = Math.hypot(g.x[j] - f.x[kc], g.z[j] - f.z[kc]); if (d < md) { md = d; jg = j; } }
-    const tieni = C.fine ? [0, kc + 1] : [kc, f.x.length];
-    // Raccordo fra il punto di taglio e il tronco: se sono vicini basta un passo; altrimenti un tratto vero, cercato
-    // come le altre strade (una retta di decine di metri taglierebbe pendii e fossi).
-    let rac = { x: [g.x[jg]], z: [g.z[jg]], h: [g.h[jg]], tipo: [0], at: [] };
-    if (md > F.raccordo) {
-      const da = C.fine ? [f.x[kc], f.z[kc]] : [g.x[jg], g.z[jg]], a = C.fine ? [g.x[jg], g.z[jg]] : [f.x[kc], f.z[kc]];
-      const r = tracciaTratto(carta, { classe: tc.classe, px: Float64Array.from([da[0], a[0]]), pz: Float64Array.from([da[1], a[1]]) });
-      if (r.ok && r.x.length > 2) {
-        // Senza il punto che coincide con quello di taglio (l'ultimo se il raccordo va verso il tronco, il primo se no).
-        const pezzo = C.fine ? [1, r.x.length] : [0, r.x.length - 1];
-        const t = (arr) => Array.from(arr.slice(pezzo[0], pezzo[1]));
-        rac = { x: t(r.x), z: t(r.z), h: t(r.h), tipo: t(r.tipo), at: (r.attraversamenti ?? []).map((q) => ({ ...q, a: q.a - pezzo[0], b: q.b - pezzo[0] }))
-          .filter((q) => q.a >= 0 && q.b < pezzo[1] - pezzo[0]) };
-      }
+    // Innesto sul tronco davanti al punto di taglio (entro un cono di ±70° dalla direzione in cui la strada tenuta
+    // proseguiva), raggiungibile senza tornanti (dislivello entro `salita`·pmax per la distanza) e con un raccordo senza
+    // giri né inversioni: lungo al più `giro`·distanza + `giroExtra` m, svolte entro 110°. Si provano i punti del tronco
+    // dal più vicino (al più `prove`, ad almeno `raccordo` m l'uno dall'altro); se nessuno va, le strade restano separate.
+    // Prima si prendeva il punto più vicino comunque: il raccordo tornava indietro accanto al tronco o saliva con un
+    // tornante a ridosso, con inversioni a U di pochi metri (segnalato dall'utente, seme 570549, 61515,62398:
+    // «completamente irreale e troppo ravvicinato, gobbe in strada impraticabili»).
+    const kc = C.fine ? f.x.length - 1 - n : n, g = tt.fine, kd = C.fine ? Math.max(0, kc - 4) : Math.min(f.x.length - 1, kc + 4);
+    const pmaxC = STRADE.classi[tc.classe].pmax, ux = f.x[kc] - f.x[kd], uz = f.z[kc] - f.z[kd], ul = Math.hypot(ux, uz) || 1;
+    const candidati = [];
+    for (let j = 0; j < g.x.length; j++) {
+      const dx = g.x[j] - f.x[kc], dz = g.z[j] - f.z[kc], d = Math.hypot(dx, dz);
+      if (d <= 2 * F.distanza && (d <= F.raccordo || (dx * ux + dz * uz >= F.cono * d * ul && Math.abs(g.h[j] - f.h[kc]) <= F.salita * pmaxC * d))) candidati.push([d, j]);
     }
+    candidati.sort((p, q) => p[0] - q[0]);
+    const tieni = C.fine ? [0, kc + 1] : [kc, f.x.length];
+    let rac = null, md = Infinity, jg = -1, provati = 0;
+    const scelti = [];
+    for (const [d, j] of candidati) {
+      if (provati >= F.prove) break;
+      if (scelti.some((q) => Math.hypot(g.x[q] - g.x[j], g.z[q] - g.z[j]) < F.raccordo)) continue;
+      scelti.push(j); provati++;
+      if (d <= F.raccordo) { rac = { x: [g.x[j]], z: [g.z[j]], h: [g.h[j]], tipo: [0], at: [] }; md = d; jg = j; break; }
+      // Un tratto vero, cercato come le altre strade (una retta di decine di metri taglierebbe pendii e fossi).
+      const da = C.fine ? [f.x[kc], f.z[kc]] : [g.x[j], g.z[j]], a = C.fine ? [g.x[j], g.z[j]] : [f.x[kc], f.z[kc]];
+      const r = tracciaTratto(carta, { classe: tc.classe, px: Float64Array.from([da[0], a[0]]), pz: Float64Array.from([da[1], a[1]]) });
+      if (!r.ok || r.x.length <= 2) continue;
+      let lung = 0;
+      for (let q = 1; q < r.x.length; q++) lung += Math.hypot(r.x[q] - r.x[q - 1], r.z[q] - r.z[q - 1]);
+      if (lung > F.giro * d + F.giroExtra) continue;
+      // Niente inversioni: lungo raccordo e primi metri della strada tenuta la direzione non gira più di `svolta`
+      // (coseno) su una base di `base` punti.
+      const px = [], pz = [];
+      const kept = C.fine ? [...Array(5).keys()].map((q) => kc - 4 + q).filter((q) => q >= 0) : [...Array(5).keys()].map((q) => kc + q).filter((q) => q < f.x.length);
+      if (C.fine) { for (const q of kept) { px.push(f.x[q]); pz.push(f.z[q]); } for (let q = 0; q < r.x.length; q++) { px.push(r.x[q]); pz.push(r.z[q]); } }
+      else { for (let q = 0; q < r.x.length; q++) { px.push(r.x[q]); pz.push(r.z[q]); } for (const q of kept) { px.push(f.x[q]); pz.push(f.z[q]); } }
+      let gira = false;
+      for (let q = F.base; q + F.base < px.length && !gira; q++) {
+        const ax = px[q] - px[q - F.base], az = pz[q] - pz[q - F.base], bx = px[q + F.base] - px[q], bz = pz[q + F.base] - pz[q];
+        const la = Math.hypot(ax, az), lb = Math.hypot(bx, bz);
+        if (la > 0.5 && lb > 0.5 && (ax * bx + az * bz) < F.svolta * la * lb) gira = true;
+      }
+      if (gira) continue;
+      // Senza il punto che coincide con quello di taglio (l'ultimo se il raccordo va verso il tronco, il primo se no).
+      const pezzo = C.fine ? [1, r.x.length] : [0, r.x.length - 1];
+      const t = (arr) => Array.from(arr.slice(pezzo[0], pezzo[1]));
+      rac = { x: t(r.x), z: t(r.z), h: t(r.h), tipo: t(r.tipo), at: (r.attraversamenti ?? []).map((q) => ({ ...q, a: q.a - pezzo[0], b: q.b - pezzo[0] }))
+        .filter((q) => q.a >= 0 && q.b < pezzo[1] - pezzo[0]) };
+      md = d; jg = j; break;
+    }
+    if (!rac) { rifiutati++; continue; }
     const sl = (arr) => Array.from(arr.slice(tieni[0], tieni[1]));
     const x = sl(f.x), z = sl(f.z), h = sl(f.h), tipo = sl(f.tipo), nr = rac.x.length;
     const vecchi = (f.attraversamenti ?? []).filter((q) => q.a >= tieni[0] && q.b < tieni[1]);
@@ -1285,12 +1321,42 @@ function fondiConvergenti(carta) {
     }
     tc.fine = { ...f, x: Float64Array.from(x), z: Float64Array.from(z), h: Float64Array.from(h), tipo: Uint8Array.from(tipo), attraversamenti: at };
     tagliati.add(C.id + (C.fine ? 'f' : 'i'));
+    if (B) {   // meta comune: il tronco resta sul capo; si annota dove gli si è innestato il tratto tagliato
+      const tid = tagliaA ? B.id : A.id, g0 = Math.hypot(g.x[0] - C.x, g.z[0] - C.z), g1 = Math.hypot(g.x[g.x.length - 1] - C.x, g.z[g.x.length - 1] - C.z);
+      const chiave = tid + (g1 < g0 ? 'f' : 'i'), cx = C.x, cz = C.z;
+      (innesti.get(chiave) || innesti.set(chiave, { id: tid, fine: g1 < g0, cx, cz, punti: [] }).get(chiave)).punti.push([g.x[jg], g.z[jg]]);
+    }
     fusi++; metri += n * passo;
+  }
+  // Moncone: a un incrocio puro (nessun nodo della rete) tutti gli altri rami si sono innestati sul tronco prima del
+  // capo, e il tronco proseguiva da solo fino al punto dell'incrocio, ormai vuoto (segnalato dall'utente, seme 570549,
+  // 42510,64449: «quella strada finisce nel nulla»). Si accorcia fino al primo innesto.
+  for (const I of innesti.values()) {
+    if (tagliati.has(I.id + (I.fine ? 'f' : 'i'))) continue;
+    const f = T[I.id].fine, m = f.x.length, k0 = I.fine ? m - 1 : 0;
+    if (Math.hypot(f.x[k0] - I.cx, f.z[k0] - I.cz) > F.estremo) continue;
+    if (carta.strade.nodi.some((n) => Math.hypot(n.x * carta.cella - I.cx, n.y * carta.cella - I.cz) < F.distanza)) continue;
+    if (portaIn(carta, f.x[k0], f.z[k0]) || approdoIn(carta, f.x[k0], f.z[k0])) continue;
+    let altri = false;
+    T.forEach((t, id) => { const g = t.fine; if (altri || id === I.id || !g) return;
+      for (let j = 0; j < g.x.length; j++) if (Math.hypot(g.x[j] - I.cx, g.z[j] - I.cz) < F.innesto) { altri = true; break; } });
+    if (altri) continue;
+    let k = Infinity;   // indice (contato dal capo) del primo innesto: prima di lì il tronco è solo
+    for (const [px, pz] of I.punti) {
+      let jm = 0, md = Infinity;
+      for (let j = 0; j < m; j++) { const d = Math.hypot(f.x[j] - px, f.z[j] - pz); if (d < md) { md = d; jm = j; } }
+      if (md <= F.raccordo) k = Math.min(k, I.fine ? m - 1 - jm : jm);
+    }
+    if (!Number.isFinite(k) || k <= 0 || m - k < 4) continue;
+    const tieni = I.fine ? [0, m - k] : [k, m], sl = (arr) => arr.slice(tieni[0], tieni[1]);
+    T[I.id].fine = { ...f, x: sl(f.x), z: sl(f.z), h: sl(f.h), tipo: sl(f.tipo),
+      attraversamenti: (f.attraversamenti ?? []).filter((q) => q.a >= tieni[0] && q.b < tieni[1]).map((q) => ({ ...q, a: q.a - tieni[0], b: q.b - tieni[0] })) };
+    monconi++; metri += k * passo;
   }
   // L'indice dei segmenti (distanzaStrada) si rifà da capo: i tratti tagliati hanno meno punti.
   s.indice = new Map();
   T.forEach((t, id) => { if (t.fine) indicizza(s, id); });
-  carta.strade.info.fusioni = { tratti: fusi, metri: Math.round(metri) };
+  carta.strade.info.fusioni = { tratti: fusi, metri: Math.round(metri), monconi, rifiutati };
 }
 
 /**
@@ -1404,6 +1470,74 @@ function togliSullAcqua(carta) {
   carta.strade.info.sullAcqua = tolti;
 }
 
+/**
+ * Strade affiancate alla stessa quota (segnalato dall'utente, seme 570549, 61515,62398: «gobbe in strada
+ * impraticabili»). Dove una strada si stacca da un'altra (biforcazione, raccordo dopo la fusione) le due corrono a pochi
+ * metri, ma ognuna aveva il suo profilo: la carrareccia scendeva al 14 %, la maestra al 6 %, e sulla carreggiata
+ * sovrapposta il terreno faceva gobbe fino a 2,4 m. Qui la strada minore (rango più basso; a pari rango la più corta)
+ * resta nella fascia che la scarpata permette rispetto alla maggiore: scarto di quota al più `scarpata`·(distanza fra gli
+ * assi − carreggiate e banchine di tutte e due), quindi la stessa quota finché i piani si toccano. Lo scarto si raccorda
+ * lungo la strada con pendenza aggiunta al più `AFFIANCATE.pendenza`·pmax. Ponti e guadi non si toccano.
+ */
+export const AFFIANCATE = { pendenza: 0.8, soglia: 0.05, fascia: 6 };
+function quoteAffiancate(carta) {
+  const t0 = performance.now(), s = stradeScena(carta), T = s.tratti, Ci = STRADE.scena.cellaIndice, sc = STRADE.scena.scarpata;
+  const piano = (t) => t.fine.semi + STRADE.classi[t.classe].banchina;
+  const ordine = T.map((t, id) => id).filter((id) => T[id].fine && T[id].fine.x.length > 1 && !T[id].fine.acqua)
+    .sort((a, b) => (RANGO[T[b].classe] - RANGO[T[a].classe]) || (T[b].fine.x.length - T[a].fine.x.length) || (a - b));
+  const fatto = new Uint8Array(T.length);
+  let tratti = 0, punti = 0, scarto = 0;
+  for (const id of ordine) {
+    const t = T[id], f = t.fine, m = f.x.length, pt = piano(t);
+    // Banda dello scarto ammesso in ogni punto: [lo − h, hi − h] dove un'altra strada è vicina, 0 su ponti e guadi.
+    const giu = new Float64Array(m).fill(-Infinity), su = new Float64Array(m).fill(Infinity);
+    let tocca = false;
+    for (let i = 0; i < m; i++) {
+      if (f.tipo[i]) { giu[i] = su[i] = 0; continue; }
+      const x = f.x[i], z = f.z[i], l = s.indice.get(Math.floor(x / Ci) * 1000003 + Math.floor(z / Ci));
+      if (!l) continue;
+      let lo = -Infinity, hi = Infinity;
+      for (let k = 0; k < l.length; k += 2) {
+        const o = l[k];
+        if (o === id || !fatto[o]) continue;
+        const g = T[o].fine, j = l[k + 1];
+        const ax = g.x[j], az = g.z[j], vx = g.x[j + 1] - ax, vz = g.z[j + 1] - az, l2 = vx * vx + vz * vz;
+        let u = l2 > 0 ? ((x - ax) * vx + (z - az) * vz) / l2 : 0;
+        u = u < 0 ? 0 : u > 1 ? 1 : u;
+        const d = Math.hypot(x - ax - vx * u, z - az - vz * u), ammesso = Math.max(0, d - pt - piano(T[o])) * sc;
+        if (ammesso > AFFIANCATE.fascia) continue;
+        const ho = g.h[j] + (g.h[j + 1] - g.h[j]) * u;
+        lo = Math.max(lo, ho - ammesso); hi = Math.min(hi, ho + ammesso);
+      }
+      if (lo === -Infinity) continue;
+      if (lo > hi) lo = hi = (lo + hi) / 2;
+      giu[i] = lo - f.h[i]; su[i] = hi - f.h[i];
+      if (giu[i] > AFFIANCATE.soglia || su[i] < -AFFIANCATE.soglia) tocca = true;
+    }
+    fatto[id] = 1;
+    if (!tocca) continue;
+    // Lo scarto cambia al più di k per metro lungo la strada (pendenza aggiunta): la banda si allarga di k·distanza
+    // attorno a ogni vincolo (avanti e indietro); in ogni punto lo scarto più piccolo dentro la banda, il mezzo se i
+    // vincoli vicini non si possono rispettare tutti.
+    const k = AFFIANCATE.pendenza * STRADE.classi[t.classe].pmax;
+    for (let pass = 0; pass < 2; pass++) {
+      for (let q = 1; q < m; q++) {
+        const i = pass ? m - 1 - q : q, p = pass ? i + 1 : i - 1, L = k * Math.hypot(f.x[i] - f.x[p], f.z[i] - f.z[p]);
+        if (giu[p] - L > giu[i]) giu[i] = giu[p] - L;
+        if (su[p] + L < su[i]) su[i] = su[p] + L;
+      }
+    }
+    const h = Float64Array.from(f.h);
+    for (let i = 0; i < m; i++) {
+      const dv = giu[i] > su[i] ? (giu[i] + su[i]) / 2 : giu[i] > 0 ? giu[i] : su[i] < 0 ? su[i] : 0;
+      if (dv) { h[i] += dv; punti++; scarto = Math.max(scarto, Math.abs(dv)); }
+    }
+    t.fine = { ...f, h };
+    tratti++;
+  }
+  carta.strade.info.affiancate = { tratti, punti, scarto: +scarto.toFixed(2), ms: Math.round(performance.now() - t0) };
+}
+
 /** Indice per celle (cellaIndice) dei segmenti del tracciato fine del tratto `id` (distanzaStrada, spianaStrade). */
 function indicizza(s, id) {
   const Ci = STRADE.scena.cellaIndice, R = s.raggio, f = s.tratti[id].fine;
@@ -1438,6 +1572,7 @@ export function precalcolaStrade(carta, avanzamento = null) {
   togliSullAcqua(carta);
   fondiConvergenti(carta);
   quoteNodi(carta);
+  quoteAffiancate(carta);
   carta.stradeFini = stradeScena(carta).tratti.map((t) => t.fine && {
     x: Float64Array.from(t.fine.x), z: Float64Array.from(t.fine.z), h: Float64Array.from(t.fine.h), tipo: Uint8Array.from(t.fine.tipo),
     attraversamenti: t.fine.attraversamenti, semi: t.fine.semi, ok: t.fine.ok, ...(t.fine.acqua ? { acqua: true } : {}),
