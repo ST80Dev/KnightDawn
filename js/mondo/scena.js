@@ -659,10 +659,11 @@ export function fiumiFini(carta, avanzamento = null) {
   // silenzio e il letto, che non risale mai, tagliava la soglia fino al fondo: trincee di 30–165 m. Non nella modalità
   // reale (lì i laghi sono quelli veri).
   let lagoDi = null;
-  carta.laghetti = []; carta.colmate = [];
+  carta.laghetti = []; carta.paludi = [];
   if (!carta.rilievoFine) {
     const S = laghiSbarramento(g, fill, bacino, foce, nx, nz, P);
-    lagoDi = S.lagoDi; carta.laghetti = S.laghi; carta.colmate = S.colmate;
+    lagoDi = S.lagoDi; carta.laghetti = S.laghi; carta.paludi = S.colmate;
+    paludiSullaCarta(carta, S.colmate);
   }
   // Rete in tronchi: per ogni cella di fiume, il ramo a monte col bacino maggiore.
   const fiume = (i) => !foce[i] && bacino[i] >= F.bacino;
@@ -760,9 +761,11 @@ export const SBARRAMENTI = {
   // lago sta così più in basso; ciò che resta sotto deve essere profondo almeno `minima` m. Senza breccia le conche basse e
   // larghe delle pianure (micro-rilievo di pochi m) diventavano laghi di decine di km² (500–600 laghi, ~4 % della terra).
   area: 1, piccola: 3, bassa: 5, breccia: 6, minima: 3,
-  // Conche colmate (proposta della sessione cardine): sotto `lago` m d'acqua (dopo la breccia) la conca non è un lago ma un
-  // fondo piatto al livello dello sfioro meno la breccia (h' = max(h, livello)): prato o palude, niente canyon.
-  lago: 0,
+  // Paludi (decisione dell'utente con la sessione cardine: nel medioevo paludi e laghi erano molti più di oggi, ma i viaggi
+  // non vanno spezzati): sotto `lago` m d'acqua (dopo la breccia) la conca non è un lago ma una palude, fondo colmato
+  // quasi piano al livello dello sfioro meno la breccia (h' = max(h, livello)); almeno `palude` m e `area` ha. Sulla
+  // Carta la cella coperta per almeno `cella` diventa BIOMA.PALUDE (viaggio lento, non acqua).
+  lago: 0, palude: 0.5, cella: 0.35,
 };
 function laghiSbarramento(g, fill, bacino, foce, nx, nz, P) {
   const S = SBARRAMENTI, n = nx * nz, ha = P * P / 1e4;
@@ -791,31 +794,67 @@ function laghiSbarramento(g, fill, bacino, foce, nx, nz, P) {
     let fondo = Infinity;
     for (let t = 0; t < fine; t++) { const i = coda[t]; if (g[i] < livello) { celle.push(i); if (g[i] < fondo) fondo = g[i]; } }
     const area = celle.length * ha, prof = livello - fondo;
-    if (!(prof >= S.minima) || area < S.area || (area < S.piccola && prof < S.bassa)) continue;
-    if (prof < S.lago) { colmate.push(formatoLago(celle, nx, P, livello, area, { colmata: true, profondita: Math.round(prof * 10) / 10 })); continue; }
+    if (!(prof >= S.palude) || area < S.area) continue;
+    if (prof < S.lago || prof < S.minima || (area < S.piccola && prof < S.bassa)) {
+      colmate.push(formatoLago(celle, nx, P, livello, area, { palude: true, profondita: Math.round(prof * 10) / 10 }));
+      continue;
+    }
     for (const i of celle) lagoDi[i] = laghi.length;
     laghi.push(formatoLago(celle, nx, P, livello, area, { fiume: true, profondita: Math.round(prof * 10) / 10 }));
   }
   return { lagoDi, laghi, colmate };
 }
 
-/** Conca colmata (SBARRAMENTI.lago): dentro, il terreno sale al livello di colmata (raccordo sul bordo di una cella). */
-function colma(carta, x, z, h) {
-  const C = carta.colmate;
-  if (!C?.length) return h;
+/** Celle della Carta coperte da paludi per almeno SBARRAMENTI.cella: BIOMA.PALUDE (costo di viaggio, colori, eventi). */
+function paludiSullaCarta(carta, paludi) {
+  if (!carta.bioma || !paludi.length) return;
+  const { cols, rows, cella } = carta, copre = new Float32Array(cols * rows);
+  for (const l of paludi) {
+    const a = (l.passo / cella) ** 2;
+    for (let j = 0; j < l.nz; j++) for (let i = 0; i < l.nx; i++) {
+      if (!l.d[j * l.nx + i]) continue;
+      const c = Math.floor((l.x0 + i * l.passo) / cella), r = Math.floor((l.z0 + j * l.passo) / cella);
+      if (c >= 0 && r >= 0 && c < cols && r < rows) copre[r * cols + c] += a;
+    }
+  }
+  let celle = 0;
+  for (let i = 0; i < copre.length; i++) {
+    const b = carta.bioma[i];
+    if (copre[i] < SBARRAMENTI.cella || b === BIOMA.NEVE || b === BIOMA.GHIACCIO || carta.mare[i] || carta.acque[i] !== ACQUA.TERRA) continue;
+    carta.bioma[i] = BIOMA.PALUDE; celle++;
+  }
+  carta.statistiche = { ...(carta.statistiche || {}), celleDiPalude: celle };
+}
+
+/**
+ * Palude nel punto (x, z): 0 fuori, 1 dentro (raccordo sul bordo di una cella), e il livello in `_palude.livello`.
+ * Per chi sceglie la copertura del suolo (niente boschi nelle paludi) e per il terreno (`colma`).
+ */
+const _palude = { peso: 0, livello: NaN };
+export function pesoPalude(carta, x, z, out = _palude) {
+  out.peso = 0; out.livello = NaN;
+  const C = carta.paludi;
+  if (!C?.length) return out;
   const ci = Math.floor(x / carta.cella), cj = Math.floor(z / carta.cella);
   const lista = ci >= 0 && cj >= 0 && ci < carta.cols && cj < carta.rows ? indiceLaghetti(carta, C)[cj * carta.cols + ci] : null;
-  if (!lista) return h;
+  if (!lista) return out;
   for (const l of lista) {
     const u = (x - l.x0) / l.passo, v = (z - l.z0) / l.passo;
-    if (u < 0 || v < 0 || u > l.nx - 1 || v > l.nz - 1 || h >= l.livello) continue;
+    if (u < 0 || v < 0 || u > l.nx - 1 || v > l.nz - 1) continue;
     const i0 = Math.min(l.nx - 2, Math.floor(u)), j0 = Math.min(l.nz - 2, Math.floor(v)), fu = u - i0, fv = v - j0, D = l.d;
     const o = j0 * l.nx + i0;
     const d = (Math.min(1, D[o]) * (1 - fu) + Math.min(1, D[o + 1]) * fu) * (1 - fv)
       + (Math.min(1, D[o + l.nx]) * (1 - fu) + Math.min(1, D[o + l.nx + 1]) * fu) * fv;
-    if (d > 0) return h + (l.livello - h) * smoothstep(0, 1, d);
+    if (d > 0) { out.peso = smoothstep(0, 1, d); out.livello = l.livello; return out; }
   }
-  return h;
+  return out;
+}
+
+/** Palude (SBARRAMENTI.lago): dentro, il terreno sale al livello del fondo colmato. */
+function colma(carta, x, z, h) {
+  if (!carta.paludi?.length) return h;
+  pesoPalude(carta, x, z, _palude);
+  return _palude.peso > 0 && h < _palude.livello ? h + (_palude.livello - h) * _palude.peso : h;
 }
 
 /** Lago nel formato dei laghi fini: riquadro con un punto di margine; d = passi dalla riva (1 sul bordo, 0 fuori). */
