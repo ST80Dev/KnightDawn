@@ -4931,6 +4931,11 @@ chiusa colmata fino allo sfioro. Senza le piane il lago più grande era 17,5 km�
   larghe entro 3 km da un +300 m 11–13 % (erano 12–14 %); scavi dei fiumi oltre 30 m ≤ 0,5 km per mondo; rocche spostate
   0–4, villaggi invariati, siti in acqua 0, verifiche come main. `VERSIONE_GENERATORE` `+laghi-tetto-1`.
 
+- *Ritocco* (segnalato dall'utente: «troppo regolare», «squadrata»; all'alba e al tramonto «una distesa di neve»): sei onde in
+  direzioni irregolari su coordinate piegate da un'ondulazione lenta, ampiezza a chiazze (calmo e increspato su ~140 m), onde
+  che si spengono con la distanza (da lontano davano bande regolari); riflesso del cielo al 12 % (era 25 %) verso il 60 % del
+  colore della nebbia (all'alba e al tramonto la nebbia è chiarissima). Costo: sei coseni e qualche seno per pixel d'acqua.
+
 ## ACQUE, passo A1: massicci bassi da una piana (01/12/2026) — fatto, misurato, da provare
 
 Approvato dall'utente (foto del fiume Serrano: monti che si alzano quasi all'improvviso dalla piana). Dopo il passo 2 le piane
