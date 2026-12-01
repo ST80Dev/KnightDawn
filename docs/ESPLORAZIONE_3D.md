@@ -4753,9 +4753,18 @@ Decisione dell'utente: un lago in tutte le conche attraversate, tranne le minusc
   landa si aggiungono in `terrenoBase`. Il corso si interrompe nel lago con il delta basso (`spezzaNeiLaghi`) e riparte
   dallo sfioro. Anche `mappaAcqua` (acqua dolce vicina) e il viaggio sulla Carta (cella col centro nel lago, se non su
   strada) li vedono. Solo mondo generato.
-- Misura (10 semi: 570549, 48213, 855588, 171289, 395728, 350364, 825636, 259699, 566987, 79190; prima → dopo): laghi di
-  sbarramento 162–293 per mondo (~1,2–1,8 % della terra; il più grande 10–32 km²); scavo oltre 30 m 14–53 km → 0, oltre
+- Misura, prima versione con soli laghi (10 semi: 570549, 48213, 855588, 171289, 395728, 350364, 825636, 259699, 566987,
+  79190; prima → dopo): laghi di sbarramento 162–293 per mondo (~1,2–1,8 % della terra; il più grande 10–32 km²); scavo oltre 30 m 14–53 km → 0, oltre
   10 m 0,5–2,2 km (massimo 17 m); rocche spostate o nuove 1–13 per mondo, villaggi e mulini invariati nel numero, siti in
   acqua 0, verifiche (fiumi, luoghi, siti, accessi) come prima (79190: «nessun castello di valle», già prima);
   generazione invariata entro il rumore. `VERSIONE_GENERATORE` `+sbarramenti-1`.
-- Prossimi passi approvati: piane alluvionali con piede netto, meandri (lanche, paludi); cascate animate allo sfioro.
+- **Paludi** (decisione dell'utente con la sessione cardine: nel medioevo acqua ferma molto più di oggi, ma i viaggi non
+  vanno spezzati): lago solo se la conca resta profonda più di 9 m dopo la breccia (≥ 15 m in tutto, `SBARRAMENTI.lago`);
+  sotto, palude: fondo colmato quasi piano al livello di breccia (`carta.paludi`, stesso formato, `colma` in `conRiva`),
+  `pesoPalude(carta, x, z)` per la copertura (la legge vegetazione.js), BIOMA.PALUDE sulle celle della Carta coperte
+  ≥ 35 % (viaggio ×2,2, non acqua). Misura (10 semi): 113–223 laghi (96–171 km²) e 78–118 paludi (11–22 km²); celle di
+  palude della Carta da 0–19 a 1–30; celle della Carta col centro in un lago fine 100–175 (solo laghi: 102–186); rocche
+  spostate 1–12, villaggi invariati, siti in acqua 0, verifiche come main. Chiazze d'acqua bassa nelle paludi: da fare.
+  `VERSIONE_GENERATORE` `+sbarramenti-2`.
+- Prossimi passi approvati: piane alluvionali con piede netto, meandri (lanche), massicci bassi da una piana (A1);
+  cascate animate allo sfioro e chiazze d'acqua nelle paludi.

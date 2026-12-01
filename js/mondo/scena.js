@@ -765,7 +765,7 @@ export const SBARRAMENTI = {
   // non vanno spezzati): sotto `lago` m d'acqua (dopo la breccia) la conca non è un lago ma una palude, fondo colmato
   // quasi piano al livello dello sfioro meno la breccia (h' = max(h, livello)); almeno `palude` m e `area` ha. Sulla
   // Carta la cella coperta per almeno `cella` diventa BIOMA.PALUDE (viaggio lento, non acqua).
-  lago: 0, palude: 0.5, cella: 0.35,
+  lago: 9, palude: 0.5, cella: 0.35,
 };
 function laghiSbarramento(g, fill, bacino, foce, nx, nz, P) {
   const S = SBARRAMENTI, n = nx * nz, ha = P * P / 1e4;
