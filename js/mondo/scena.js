@@ -2132,16 +2132,22 @@ function scavaFiumiAlveo(carta, x, z, h0, esito) {
     }
     }
   }
+  // Fiume al pelo di una palude (alPeloPalude): sponde e argini non salgono sopra il fondo della palude (segnalato
+  // dall'utente: con il fiume portato al pelo, sponde e argini 0,8 m sopra lo specchio facevano strisce di terra lungo il
+  // fiume dentro la palude, «pezzi di terreno costruiti sotto il fiume»). Il fondo della palude arriva fino all'alveo.
+  const inPalude = (pelo) => { const lp = livelloPalude(carta, x, z); return lp >= pelo - FIUME_PALUDE.pelo; };
   if (migliore !== Infinity) {                       // nell'alveo o sulle sponde: forma imposta
     if (mD < mW) {
       esito.livello = mL;
       esito.quota = mB + mProf * (mD / mW) * (mD / mW);
     } else {
       esito.quota = mL + F.sponda.altezza * smoothstep(0, 1, (mD - mW) / F.sponda.larghezza);
+      if (esito.quota > h0 && inPalude(mL)) esito.quota = Math.max(h0, mL - mProf * 0.5);
     }
     return esito.quota;
   }
   if (cap === Infinity) return h0;
+  if (h0 < peloArgine + F.sponda.altezza && inPalude(peloArgine)) { esito.quota = Math.max(Math.min(h0, cap), peloArgine - 2); return esito.quota; }
   // Versanti: mai sopra il terreno. Dove il terreno è più basso del fiume, un argine che scende piano dalla
   // sponda (il fiume non resta sospeso sopra una conca), che si raccorda al terreno entro la fascia dei versanti.
   let argine = Math.min(peloArgine + F.sponda.altezza - F.argine * fuoriMin, cap);
