@@ -2789,6 +2789,30 @@ Alberi del blocco:
 
 Sagome lontane al massimo 29.449.
 
+### Massi e pendenza (dicembre 2026)
+
+Segnalazione dell'utente: «il pendio è molto inclinato e ci sono massi enormi che in teoria non riuscirebbero a rimanere
+in pendenza e franerebbero». Causa: la regola delle frane metteva massi più grandi e più fitti proprio sui pendii di
+22–38°.
+
+Ora (`VEGETAZIONE.massiPendenza`), secondo la pendenza fine del terreno:
+- tra 18° e 34° la scala dei massi cala fino a ¼ e il loro numero fino a 0,3 volte;
+- oltre 40° non ci sono massi;
+- restano sassi, rupi e guglie;
+- i massi grandi restano in piano e ai piedi dei pendii.
+
+Misure sul seme 570549, 5 blocchi di montagna. Massi «grandi» = scala > 3.
+
+| pendenza | massi prima → ora | grandi prima → ora | scala massima prima → ora |
+|---|---|---|---|
+| 0–20° | 2.616 → 2.607 | 141 → 140 | 4,7 → 4,7 |
+| 20–30° | 1.242 → 818 | 108 → 6 | 5,3 → 3,5 |
+| 30–38° | 2.489 → 757 | 387 → 0 | 7,4 → 1,9 |
+| oltre 38° | 7.281 → 346 | 1.140 → 2 | 7,4 → 6,8 |
+
+I casi oltre 38° che restano dipendono dal modo di misurare (pendenza del vertice, non del triangolo). Sono oggetti
+del blocco: la Carta non cambia.
+
 ## Vista meno lunga dalle alture (novembre 2026)
 
 Segnalato dall'utente: da un'altura di 1500 m si vedeva quasi tutta la mappa (fisicamente possibile solo con aria
