@@ -71,6 +71,9 @@ function oraA(indice) { if (Calendar.indiceNelGiorno() !== indice) Calendar.avan
 let defCorrente = null;
 function oraOfferta() {
   const def = defCorrente;
+  // Seguiti (serveFatti) e incarichi di servizio (giurata): il cavaliere sa i fatti e ha giurato alla casata del luogo.
+  if (def) for (const f of def.serveFatti || []) Incarichi.impara(f);
+  if (def && def.giurata) { Knight.via = 'giurata'; Knight.signore = 'casata.A'; }
   for (const i of [1, 4, 5, 6]) {
     oraA(i);
     if (!def || !def.requisiti || def.requisiti(contesto(def))) return;
@@ -126,6 +129,9 @@ function struttura(def) {
     if (!tappe[t0]) err(id, `tappa d'inizio «${t0}» inesistente`);
     else if (tappe[t0].dove.qui) err(id, 'una tappa d\'inizio non può essere «qui»');
   }
+  // «chiusa», «riuscito», «fallito» come destinazione sono parole del motore: una tappa con quel nome non si apre mai con vai.
+  for (const nome of ['chiusa', 'riuscito', 'fallito']) if (tappe[nome] && Object.values(tappe).some(t => (t.opzioni || []).some(s => destinazioni(s).includes(nome))))
+    err(id, `la tappa «${nome}» ha il nome di una parola del motore: «vai: '${nome}'» non la apre`);
   for (const [tid, t] of Object.entries(tappe)) {
     const dove = t.dove || {};
     const tipi = ['porta', 'sito', 'fuori', 'qui', 'carro', 'scorta'].filter(k => dove[k]);
@@ -390,6 +396,7 @@ function offerte(def) {
   let si = 0, n = 0;
   for (let f = 0; f < 40; f++) for (let l = 0; l < 10; l++) {
     Incarichi.reset();
+    for (const x of def.serveFatti || []) Incarichi.impara(x);
     const ctx = contesto(def, { luogo: { ...luogoPer(def), id: 'L' + l } });
     // Finestra f: si sposta il tempo di f finestre intere.
     const salva = Incarichi.minutiOra;
@@ -465,6 +472,7 @@ async function mondi(semi) {
         const ctx = contesto(def, { ...base, raggiungibile, partenza: p,
           trovaSito: (tipi, entro, da) => Incarichi.sitoVicino(carta.siti, tipi, entro, da, (s) => raggiungibile(da, s)) });
         const ctx0 = contesto(def, { ...base, trovaSito: (tipi, entro, da) => Incarichi.sitoVicino(carta.siti, tipi, entro, da) });
+        if (def.giurata) Knight.signore = f.casataDi(luogo.x, luogo.z)?.id ?? null;   // giurato alla casata del luogo
         const fw = Incarichi._inFinestra; Incarichi._inFinestra = () => true;
         const ok = Incarichi.offribile(def, ctx), ok0 = Incarichi.offribile(def, ctx0);
         Incarichi._inFinestra = fw;
@@ -509,7 +517,7 @@ async function mondi(semi) {
 function salvataggioMondoCambiato(carta, seme, p, raggiungibile) {
   const fw = Incarichi._inFinestra; Incarichi._inFinestra = () => true;
   let ist = null, def = null;
-  for (def of Object.values(Incarichi.catalogo).filter(d => d.fase === 'errante' && !d.committente && Object.values(d.tappe).some(t => t.dove.sito)))
+  for (def of Object.values(Incarichi.catalogo).filter(d => d.fase === 'errante' && !d.committente && !d.serveFatti && Object.values(d.tappe).some(t => t.dove.sito)))
   for (const l of ist ? [] : carta.luoghi.filter(l => l.tipo === 'rocca' || l.tipo === 'citta')) {
     preparaFase('errante', 'cavaliere');
     defCorrente = def; oraOfferta();

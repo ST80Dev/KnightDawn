@@ -178,6 +178,13 @@ const Incarichi = {
     if (!this._inFinestra(def, luogo.id)) return false;
     if (def.requisiti && !def.requisiti(ctx)) return false;
     if (def.committente === 'casata' && !this.chiPer(def, ctx).committente) return false;
+    // serveFatti: solo se il cavaliere sa già questi fatti (seguiti di altri incarichi). giurata: solo per chi ha giurato
+    // alla casata del luogo (incarichi di servizio per il signore).
+    if ((def.serveFatti || []).some(f => !this.sa(f))) return false;
+    if (def.giurata) {
+      const k = ctx.knight || (typeof Knight !== 'undefined' ? Knight : null), c = this.chiPer(def, ctx).committente;
+      if (!k || k.via !== 'giurata' || !c || c.id !== k.signore) return false;
+    }
     // Mete raggiungibili (ctx.raggiungibile, la rete di viaggio della Carta): la porta del borgo di partenza; i siti li
     // sceglie già raggiungibili ctx.trovaSito.
     if (ctx.raggiungibile && ctx.partenza && Object.values(def.tappe).some(t => t.dove.porta && t.dove.luogo === 'partenza')
