@@ -26,7 +26,7 @@ import { createRovinaAPezzi, createMisteroAPezzi } from './rovine3d.js';
 import { approdiDelBlocco, creaApprodo } from './approdi3d.js';
 import { raggioSito, climaDelLuogo } from '../mondo/siti.js';
 import { generaCasate, blasoneSVG, blasonaturaDi, stemmiDiVentura, SMALTI, GIURAMENTO, puoGiurare, giorniDiProva, incostanza,
-  rischioTerra } from '../mondo/fazioni.js';
+  rischioTerra, puoAffiliarsi } from '../mondo/fazioni.js';
 import { nomeCompleto } from '../mondo/nomi.js';
 import { NOMI_BIOMI } from '../mondo/carta.js';
 import { createCartaVista, CLASSI_ROCCA } from './cartaVista.js';
@@ -1167,11 +1167,19 @@ function diarioCasate() {
   }
   const indip = casate.casate.filter((c) => !c.unione);
   if (indip.length) blocchi.push({ titolo: 'Casate indipendenti', righe: indip.map(riga) });
+  // Città libere e ordini (passo 4): senza territorio, con stemma, stima e affiliazione.
+  const rigaAltra = (x) => ({ stemma: blasoneSVG(x.blasone, 26), nome: x.nome,
+    info: x.tipo === 'ordine' ? `${x.monasteri.length} monasteri${x.nomiMonasteri.length ? `: ${x.nomiMonasteri.join(', ')}` : ''}`
+      : x.casata ? `${x.rivale ? 'in lite con' : 'in pace con'} la ${casate.perId.get(x.casata)?.nome ?? ''}` : 'nelle terre di nessuno',
+    destra: [Knight.affiliazioni.includes(x.id) ? (x.tipo === 'ordine' ? 'confratello' : 'cittadino') : '',
+      Knight.via === 'giurata' && casate.cittaNemica(x.id, Knight.signore) ? 'nemica del tuo signore' : '', stimaDi(Knight.repDi(x.id))].filter(Boolean).join(' · ') });
+  if (casate.citta.length) blocchi.push({ titolo: 'Città libere', testo: 'Comuni di mercanti e artigiani: nessun signore, solo il consiglio. Ci si fa cittadini al loro palazzo.', righe: casate.citta.map(rigaAltra) });
+  if (casate.ordini.length) blocchi.push({ titolo: 'Ordini religiosi', testo: 'Monaci e frati: curano, ospitano e ricordano. Ci si fa confratelli nella chiesa di un loro monastero.', righe: casate.ordini.map(rigaAltra) });
   const nomeParte = (id) => (casate.unione(id) ?? casate.perId.get(id))?.nome ?? id;
   if (casate.alleanze.length) {
     blocchi.push({ titolo: 'Alleanze', righe: casate.alleanze.map((a) => ({ nome: `${nomeParte(a.a)} e ${nomeParte(a.b)}`, info: 'patto di aiuto' })) });
   }
-  return { sottotitolo: `${casate.casate.length} casate, ${casate.unioni.length} unioni, ${casate.alleanze.length} alleanze`, blocchi };
+  return { sottotitolo: `${casate.casate.length} casate, ${casate.unioni.length} unioni, ${casate.alleanze.length} alleanze, ${casate.citta.length} città, ${casate.ordini.length} ordini`, blocchi };
 }
 /** La scheda di una casata: blasone, signore, carattere, rocche, unione, alleati, rivali e la tua stima. */
 function schedaCasata(c) {
@@ -2381,7 +2389,8 @@ function controllaServizio() {
 }
 /** Le scelte della casata alla porta di un edificio di rocca (palazzo: giurare, congedarsi, alloggio; guaritore: cure). */
 function opzioniCasata(tipo, luogo) {
-  if (!inStoria() || Calendar.inVeglia || !casate || !luogo || luogo.sito || luogo.tipo !== 'rocca') return [];
+  if (!inStoria() || Calendar.inVeglia || !casate || !luogo || luogo.sito) return [];
+  if (luogo.tipo !== 'rocca') return opzioniAltre(tipo, luogo);
   const c = casate.perLuogo(luogo.id);
   if (!c) return [];
   const out = [], s = signoreAttuale(), oggi = giornoDiGioco();
@@ -2410,6 +2419,61 @@ function opzioniCasata(tipo, luogo) {
       annotaCronaca(`Curato dal cerusico della ${c.nome}.`); salvaOra();
       cartaCronista.mostra({ titolo: 'Il cerusico', testo: 'Per un uomo della casata non si chiede compenso. Bende pulite, un decotto, un\'ora e mezza di pazienza.', opzioni: [ESCI] });
     } });
+  }
+  return out;
+}
+// Città libere e ordini (G3 passo 4): affiliarsi al palazzo della città o nella chiesa del monastero; da affiliati,
+// letto (palazzo della città, foresteria del monastero; da Vespri) e cure (guaritore, infermeria) gratis.
+const LUOGO_AFFILIAZIONE = { citta: TIPI_PALAZZO, ordine: new Set(['chiesa']) };
+const LETTO_AFFILIATI = { citta: TIPI_PALAZZO, ordine: new Set(['foresteria']) };
+// Articoli dei nomi di città e ordini: «l'Ordine», «la Confraternita», «i Fratelli», «il Comune».
+const art = (n) => (/^Ordine/.test(n) ? 'l\'' : /^Confraternita/.test(n) ? 'la ' : /^Fratelli/.test(n) ? 'i ' : 'il ');
+const di = (n) => (/^Ordine/.test(n) ? 'dell\'' : /^Confraternita/.test(n) ? 'della ' : /^Fratelli/.test(n) ? 'dei ' : 'del ');
+function opzioniAltre(tipo, luogo) {
+  const x = casate.fazioneDiLuogo(luogo.id);
+  if (!x) return [];
+  const out = [], dentro = Knight.affiliazioni.includes(x.id);
+  const chi = x.tipo === 'ordine' ? 'confraternita' : 'cittadinanza';
+  if (LUOGO_AFFILIAZIONE[x.tipo]?.has(tipo)) {
+    if (dentro) out.push({ testo: x.tipo === 'ordine' ? `Lasciare ${art(x.nome)}${x.nome}` : `Rinunciare alla cittadinanza ${di(x.nome)}${x.nome}`, scegli: () => {
+      Knight.affiliazioni = Knight.affiliazioni.filter((id) => id !== x.id);
+      annotaCronaca(`Lasci la ${chi} ${di(x.nome)}${x.nome}.`); salvaOra();
+      cartaCronista.mostra({ titolo: x.nome, testo: 'Il tuo nome si cancella dal registro, senza rancore.', opzioni: [ESCI] });
+    } });
+    else {
+      const v = puoAffiliarsi(x, { onore: Knight.onore, rep: Knight.repDi(x.id), signore: signoreAttuale()?.id ?? null }, casate);
+      out.push({ testo: x.tipo === 'ordine' ? `Entrare fra i confratelli laici ${di(x.nome)}${x.nome}` : `Chiedere la cittadinanza ${di(x.nome)}${x.nome}`,
+        disponibile: v.ok, etichetta: v.ok ? '' : `(${v.perche})`, scegli: () => {
+          Knight.affiliazioni.push(x.id);
+          Knight.cambiaRep(x.id, 1, x.nome);
+          annotaCronaca(x.tipo === 'ordine' ? `Entri fra i confratelli laici ${di(x.nome)}${x.nome}.` : `Diventi cittadino ${di(x.nome)}${x.nome}.`);
+          salvaOra();
+          cartaCronista.mostra({ titolo: x.nome, testo: x.tipo === 'ordine'
+            ? 'Il priore scrive il tuo nome nel libro dei confratelli. Nei monasteri dell\'ordine troverai un letto e le cure dei frati, senza pagare.'
+            : 'Il notaio del comune scrive il tuo nome nel registro dei cittadini. Qui avrai un letto e le cure senza pagare.',
+          righe: [x.tipo === 'ordine' ? 'L\'ordine non chiede di lasciare il tuo signore.' : 'Se un giorno servirai un nemico della città, ti cancellerà dal registro.'],
+          opzioni: [ESCI] });
+        } });
+    }
+  }
+  if (dentro && LETTO_AFFILIATI[x.tipo]?.has(tipo)) {
+    const sera = Calendar.indiceNelGiorno() >= 4;
+    out.push({ testo: x.tipo === 'ordine' ? 'Chiedere un letto ai frati (gratis)' : 'Chiedere un letto al palazzo del comune (gratis)',
+      disponibile: sera, etichetta: '(da Vespri)', scegli: () => {
+        const testo = dormiNelBorgo({ dove: x.tipo === 'ordine' ? 'in foresteria' : 'al palazzo del comune', forza: 15, salute: 10 });
+        annotaCronaca(testo); salvaOra();
+        cartaCronista.mostra({ titolo: x.nome, testo: x.tipo === 'ordine' ? 'Una cella pulita, una coperta di lana e il canto di compieta.' : 'Una stanza sopra la sala del consiglio, per chi è dei loro.', righe: [testo], opzioni: [ESCI] });
+      } });
+  }
+  if (dentro && TIPI_CURA.has(tipo)) {
+    const ferito = Knight.salute.cur < Knight.salute.max;
+    out.push({ testo: x.tipo === 'ordine' ? 'Farti curare dai frati (gratis)' : 'Farti curare dal medico del comune (gratis)',
+      disponibile: ferito, etichetta: '(non sei ferito)', scegli: () => {
+        Calendar.avanzaMinuti(90);
+        Knight.salute.cur = Math.min(Knight.salute.max, Knight.salute.cur + 30);
+        annotaCronaca(`Curato ${x.tipo === 'ordine' ? 'dai frati' : 'dal medico'} ${di(x.nome)}${x.nome}.`); salvaOra();
+        cartaCronista.mostra({ titolo: x.nome, testo: 'Bende pulite, un decotto, un\'ora e mezza di pazienza. Nessuno ti chiede una moneta.', opzioni: [ESCI] });
+      } });
   }
   return out;
 }
@@ -2442,6 +2506,12 @@ function giuraA(c, tradimento) {
   Knight.signore = c.id;
   Knight.servizio = { dal: oggi, prova: oggi + prova, paga: oggi + prova };
   Knight.cambiaRep(c.id, 1, c.nome);
+  // Le città nemiche del nuovo signore non ti tengono fra i loro (G3 passo 4).
+  for (const id of [...Knight.affiliazioni]) {
+    if (!casate.cittaNemica(id, c.id)) continue;
+    Knight.affiliazioni = Knight.affiliazioni.filter((x) => x !== id);
+    annotaCronaca(`Il ${casate.altra(id)?.nome ?? 'comune'} ti cancella dai suoi registri: servi un suo nemico.`);
+  }
   annotaCronaca(`Giuri fedeltà alla ${c.nome}${tradimento && s ? `, tradendo la ${s.nome}` : ''}.`);
   annotaNotizia({ tipo: 'notizia', tag: 'giuramento', chi: c.nome, testo: `Servi la ${c.nome}: ${prova} giorni di prova.` });
   aggiornaLivrea(); salvaOra();
@@ -2586,11 +2656,13 @@ function* costruisciRocche(cx, cz, ter) {
     // M7, passo 4: il borgo murato in pendio, addossato alla rocca.
     const borgo = l.piani.length > 1 ? yield* createBorgoAPezzi(suoloMondo, l, x, z, rocca, clima) : null;
     if (borgo) out.push(borgo);
-    // G3 passo 2: stendardi della casata sul mastio e sulle porte (città e ordini: passo 4).
+    // G3 passo 2: stendardi della casata sul mastio e sulle porte.
     const casata = casate?.perLuogo(l.id);
-    if (casata && l.tipo === 'rocca') {
-      rocca.object.add(creaStendardi(rocca.stendardi, casata.blasone));
-      if (borgo) borgo.object.add(creaStendardi(borgo.stendardi, casata.blasone));
+    // G3 passo 4: le città con lo stemma del comune.
+    const insegna = l.tipo === 'rocca' ? casata?.blasone : l.tipo === 'citta' ? casate?.fazioneDiLuogo(l.id)?.blasone : null;
+    if (insegna) {
+      rocca.object.add(creaStendardi(rocca.stendardi, insegna));
+      if (borgo) borgo.object.add(creaStendardi(borgo.stendardi, insegna));
     }
   }
   return out;

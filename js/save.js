@@ -100,6 +100,7 @@ const Save = {
       insegne: Knight.insegne,
       servizio: Knight.servizio,
       sciolti: Knight.sciolti.map(x => ({ ...x })),
+      affiliazioni: [...Knight.affiliazioni],
       apprendista: Knight.apprendista,
       compagni: Knight.compagni.map(c => ({ ...c })),
     };
@@ -141,6 +142,7 @@ const Save = {
     Knight.insegne       = k.insegne !== false;
     Knight.servizio      = k.servizio && typeof k.servizio === 'object' ? { ...k.servizio } : null;
     Knight.sciolti       = Array.isArray(k.sciolti) ? k.sciolti.map(x => ({ ...x })) : [];
+    Knight.affiliazioni  = Array.isArray(k.affiliazioni) ? k.affiliazioni.filter(x => typeof x === 'string') : [];
     Knight.apprendista = k.apprendista;
     Knight.compagni    = k.compagni;
 
