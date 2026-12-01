@@ -379,11 +379,18 @@ export function quotaMondo(carta, x, z, seedDettaglio = derivaSeme(carta.seme, 1
 export const ALLUVIONI = {
   modo: 'abbassa', passo: 250, bacino: 150, pendenza: 0.012, quota: 900,
   sopra: { base: 8, perRadice: 0.5, max: 40 },           // m sopra il letto della Carta: ~14 m a 150 km², ~33 m a 2500
-  piatta: { base: 0.6, perRadice: 0.05, max: 4 },        // km: ~1,2 km a 150 km², ~3 km a 2500
+  // Piane più strette e più mosse (richiesta dell'utente: «diminuisci l'estensione delle piane piatte e riporta pendenze
+  // varie»): prima ~1,2–3 km di fondo piano per lato e spianato fino a 80 m sopra il fondo.
+  piatta: { base: 0.3, perRadice: 0.025, max: 1.6 },      // km: ~0,6 km a 150 km², ~1,5 km a 2500
   scesa: 0.06, morbido: 2,                               // pendenza oltre la fascia piatta; m del raccordo (max morbido)
   bordo: 250,                                            // m: bordo della fascia per «abbassa»
-  taglio: 80,                                            // m: «abbassa» solo fin qui sopra il fondo (0 = sempre)
+  taglio: 45,                                            // m: «abbassa» solo fin qui sopra il fondo (0 = sempre)
   sopraFiume: 1,                                         // m: la piana sopra il fondo del fiume
+  // Pendenza trasversale (segnalato dall'utente: fiumi paralleli e dritti per decine di km nelle piane): la piana sale di
+  // `laterale` m/m allontanandosi dal fiume, così gli affluenti che vi entrano scendono verso di esso e confluiscono, invece di
+  // correre paralleli sul piano inclinato solo lungo l'asse.
+  laterale: 0.015, alza: 3,
+  mossa: { metri: 4, lunghezza: 1400, varia: 0.6 },      // ondulazione della piana lontano dal fiume; pendenza laterale ±60 %
 };
 
 /** Campo delle alluvioni (una volta per Carta, dai fiumi della Carta): carta.alluvioni = { passo, nx, nz, L, w }. */
@@ -454,7 +461,9 @@ export function preparaAlluvioni(carta) {
             // Il livello del punto del fiume più vicino (prima il più basso della fascia: la piana stava al livello del fiume
             // fino a 4 km più a valle, a gradini).
             const w = 1 - smoothstep(piatta, piatta + A.bordo, d);
-            const lv = prof[k] + A.sopraFiume;
+            const gxm = gx * P, gzm = gz * P, M = A.mossa;
+            const lv = prof[k] + A.sopraFiume + A.laterale * d * (1 + M.varia * fbm(gxm, gzm, carta.seme ^ 0x6a09e6, 3 * M.lunghezza, 2))
+              + M.metri * fbm(gxm, gzm, carta.seme ^ 0x3c6ef3, M.lunghezza, 2) * smoothstep(100, 700, d);
             if (w > W[i] + 1e-6 || (w > W[i] - 1e-6 && d < D[i])) { W[i] = Math.max(W[i], w); L[i] = lv; D[i] = d; }
           }
         }
@@ -497,7 +506,10 @@ function alluvione(carta, x, z, h) {
   // (da taglio a 1,5·taglio) il pendio si fa 3 volte più ripido: il piede del rilievo.
   const T = ALLUVIONI.taglio, sopra = h - lv;
   if (T && sopra > T) return h - sopra * w * (1 - smoothstep(T, 1.5 * T, sopra));
-  return h + (lv - h) * w;
+  // Al più `alza` m in su: con la pendenza trasversale (`laterale`) il livello lontano dal fiume può superare di molto il
+  // terreno, e alzarlo tutto sbarrava le valli laterali al margine della piana (laghi +10–40 %); colmare le conche basse aiuta
+  // invece l'acqua a raggiungere il fiume.
+  return h + Math.min(ALLUVIONI.alza, lv - h) * w;
 }
 
 // ─── Landa (richiesta dell'utente, novembre 2026; prova in Node con l'utente) ─────────────────────────────────────
