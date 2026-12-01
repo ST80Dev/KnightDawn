@@ -659,10 +659,10 @@ export function fiumiFini(carta, avanzamento = null) {
   // silenzio e il letto, che non risale mai, tagliava la soglia fino al fondo: trincee di 30–165 m. Non nella modalità
   // reale (lì i laghi sono quelli veri).
   let lagoDi = null;
-  carta.laghetti = [];
+  carta.laghetti = []; carta.colmate = [];
   if (!carta.rilievoFine) {
     const S = laghiSbarramento(g, fill, bacino, foce, nx, nz, P);
-    lagoDi = S.lagoDi; carta.laghetti = S.laghi;
+    lagoDi = S.lagoDi; carta.laghetti = S.laghi; carta.colmate = S.colmate;
   }
   // Rete in tronchi: per ogni cella di fiume, il ramo a monte col bacino maggiore.
   const fiume = (i) => !foce[i] && bacino[i] >= F.bacino;
@@ -760,10 +760,13 @@ export const SBARRAMENTI = {
   // lago sta così più in basso; ciò che resta sotto deve essere profondo almeno `minima` m. Senza breccia le conche basse e
   // larghe delle pianure (micro-rilievo di pochi m) diventavano laghi di decine di km² (500–600 laghi, ~4 % della terra).
   area: 1, piccola: 3, bassa: 5, breccia: 6, minima: 3,
+  // Conche colmate (proposta della sessione cardine): sotto `lago` m d'acqua (dopo la breccia) la conca non è un lago ma un
+  // fondo piatto al livello dello sfioro meno la breccia (h' = max(h, livello)): prato o palude, niente canyon.
+  lago: 0,
 };
 function laghiSbarramento(g, fill, bacino, foce, nx, nz, P) {
   const S = SBARRAMENTI, n = nx * nz, ha = P * P / 1e4;
-  const comp = new Uint8Array(n), lagoDi = new Int32Array(n).fill(-1), laghi = [];
+  const comp = new Uint8Array(n), lagoDi = new Int32Array(n).fill(-1), laghi = [], colmate = [];
   const sotto = (i) => !foce[i] && fill[i] > g[i] + 1e-4;
   const coda = new Int32Array(n), DQ = [1, -1, 0, 0, 1, 1, -1, -1], DR = [0, 0, 1, -1, 1, -1, 1, -1];
   for (let s = 0; s < n; s++) {
@@ -789,10 +792,30 @@ function laghiSbarramento(g, fill, bacino, foce, nx, nz, P) {
     for (let t = 0; t < fine; t++) { const i = coda[t]; if (g[i] < livello) { celle.push(i); if (g[i] < fondo) fondo = g[i]; } }
     const area = celle.length * ha, prof = livello - fondo;
     if (!(prof >= S.minima) || area < S.area || (area < S.piccola && prof < S.bassa)) continue;
+    if (prof < S.lago) { colmate.push(formatoLago(celle, nx, P, livello, area, { colmata: true, profondita: Math.round(prof * 10) / 10 })); continue; }
     for (const i of celle) lagoDi[i] = laghi.length;
     laghi.push(formatoLago(celle, nx, P, livello, area, { fiume: true, profondita: Math.round(prof * 10) / 10 }));
   }
-  return { lagoDi, laghi };
+  return { lagoDi, laghi, colmate };
+}
+
+/** Conca colmata (SBARRAMENTI.lago): dentro, il terreno sale al livello di colmata (raccordo sul bordo di una cella). */
+function colma(carta, x, z, h) {
+  const C = carta.colmate;
+  if (!C?.length) return h;
+  const ci = Math.floor(x / carta.cella), cj = Math.floor(z / carta.cella);
+  const lista = ci >= 0 && cj >= 0 && ci < carta.cols && cj < carta.rows ? indiceLaghetti(carta, C)[cj * carta.cols + ci] : null;
+  if (!lista) return h;
+  for (const l of lista) {
+    const u = (x - l.x0) / l.passo, v = (z - l.z0) / l.passo;
+    if (u < 0 || v < 0 || u > l.nx - 1 || v > l.nz - 1 || h >= l.livello) continue;
+    const i0 = Math.min(l.nx - 2, Math.floor(u)), j0 = Math.min(l.nz - 2, Math.floor(v)), fu = u - i0, fv = v - j0, D = l.d;
+    const o = j0 * l.nx + i0;
+    const d = (Math.min(1, D[o]) * (1 - fu) + Math.min(1, D[o + 1]) * fu) * (1 - fv)
+      + (Math.min(1, D[o + l.nx]) * (1 - fu) + Math.min(1, D[o + l.nx + 1]) * fu) * fv;
+    if (d > 0) return h + (l.livello - h) * smoothstep(0, 1, d);
+  }
+  return h;
 }
 
 /** Lago nel formato dei laghi fini: riquadro con un punto di margine; d = passi dalla riva (1 sul bordo, 0 fuori). */
@@ -1861,6 +1884,7 @@ const _lago = { peso: 0, livello: NaN };
  */
 function conRiva(carta, x, z, h, dentro = true) {
   const R = FIUMI_SCENA.riva;
+  h = colma(carta, x, z, h);
   pesoLago(carta, x, z, _lago);
   if (_lago.peso <= 0) return h;
   if (_lago.peso >= R.soglia) {
@@ -1926,8 +1950,7 @@ function pesoLago(carta, x, z, out) {
 
 const _indiceLaghetti = new WeakMap();
 /** Indice dei laghetti per cella della Carta (pesoLago si chiama a ogni quota: niente giro su tutti). */
-function indiceLaghetti(carta) {
-  const L = carta.laghetti;
+function indiceLaghetti(carta, L = carta.laghetti) {
   let I = _indiceLaghetti.get(L);
   if (I) return I;
   const { cols, rows, cella } = carta;
