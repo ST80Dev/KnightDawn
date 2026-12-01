@@ -2686,6 +2686,39 @@ Oggetti, seme 570549 (Node: blocco e bosco lontano):
 [Probabile] Chiamate di disegno invariate. Il costo della vegetazione dovrebbe scendere o restare uguale nel bosco
 fitto e salire nelle pianure aperte. Va misurato con `?seme=570549&prova` e F4.
 
+**Revisione (01/12/2026).** L'utente, sulla Carta a zoom medio: «forzare le radure piccole in mezzo ai boschi crea
+troppa uniformità: meglio non generare quelle piccole e tornare un po' più verso agglomerati di boschi e radure che si
+alternano». Interventi:
+- **Zone ampie.** Un rumore su 4 km sposta la quota di bosco di circa ±0,23 per deviazione e la spinge verso 0 o 1.
+  Risultato: boschi compatti di qualche km e zone aperte.
+- **Celle.** Il mondo è diviso in celle irregolari di circa 300 m (Voronoi piegato). Ogni cella è tutta bosco o tutta
+  prato, decisa dalla quota e dal rumore nel suo centro. Nessuna macchia è più piccola di una cella.
+- **Quota liscia.** La quota viene solo da dati lisci della Carta: bioma bilineare senza confini spostati, pendenza
+  della Carta su ±200 m, temperatura dalla quota della Carta. Prima la pendenza di zona (~60 m) e il limite degli
+  alberi sulla quota fine sbriciolavano le macchie.
+- **Rumore locale.** Il rumore che decide le macchie dentro le zone ora è su 800 m a 2 ottave, senza frangia fine.
+- **Costo.** Lo stato delle celle è ricordato: la copertura costa ~90 ms per blocco, contro ~100 della prima versione.
+
+Misure con lo stesso script, 10 finestre di 8×8 km per seme. Macchie interne alla finestra (√area):
+
+| seme | bosco < 200 m | prato < 200 m | corde del bosco: mediana / pesata | corde del prato: mediana / pesata | bosco in piano / collina |
+|---|---|---|---|---|---|
+| 570549 | 2 (prima ~350) | 16* (prima ~1.000) | 600 m / 2,2 km | 380 m / 1,4 km | 27 % / 52 % |
+| 12345 | 0 | 1 | 560 m / 2,5 km | 420 m / 1,8 km | 57 % / 51 % |
+| 777 | 0 | 6* | 520 m / 2,6 km | 520 m / 2,3 km | 46 % / 37 % |
+
+\* Sono di due tipi: schegge di 1–7 punti (20–50 m) agli incroci di tre celle, sulla griglia di misura da 20 m, e
+ritagli di prato contro la costa.
+
+Oggetti nel seme 570549, prima e dopo la revisione:
+- Bosco fitto (99937,43289): alberi 56.038 → 59.035.
+- Bosco compatto (80000,70000): alberi 55.954 → 63.612.
+- Pianura (62000,62000): ora zona aperta, alberi 42.223 → 18.589.
+- Prati e boschetti (30000,30000): invariati.
+
+Sagome lontane: al massimo 30.558, nel bosco fitto (prima di #363 erano 33.503). Il caso peggiore degli alberi del blocco
+è ora il bosco compatto con 63.612, quasi quanto il bosco fitto prima di #363 (64.471).
+
 ## Vista meno lunga dalle alture (novembre 2026)
 
 Segnalato dall'utente: da un'altura di 1500 m si vedeva quasi tutta la mappa (fisicamente possibile solo con aria
