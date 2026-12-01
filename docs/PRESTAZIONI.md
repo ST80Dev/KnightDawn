@@ -383,6 +383,17 @@ senza una misura non si sa quanto pesa. Il F4 ora divide il gruppo in **«edif. 
 resto»**; la famiglia «edifici» ne somma i due e si confronta con il budget di 1,5. Con la misura dell'utente si
 decide se alleggerire il piede da lontano (a pezzi per zona, spento oltre ~150 m) o lavorare sul resto.
 
+### Nebbia della Carta (01/12/2026)
+
+Misura di G3: ridisegno della Carta intera in Storia 48 ms, in Libera 3,5. In viaggio (G2) la Carta si ridisegna fino
+a 8 volte al secondo. Misura headless (canvas 2D in software, 1920×1080, Conoscenza 1200×900 celle): `disegnaNebbia`
+intera 53–67 ms (7 composizioni a schermo intero), `mascheraNebbia` intera 3,7 ms, copia di una nebbia già pronta
+1 ms. Rimedio (`cartaVista.js`, `nebbiaComposta`): la nebbia composta resta in un canvas della vista e si rifà tutta
+solo se cambiano misure, zoom, posizione o generazione della Conoscenza; se cambia solo la Conoscenza, `mascheraNebbia`
+annota le celle cambiate e si rifà solo quel rettangolo (più tre celle per lato). Confronto pixel con il disegno intero:
+5 valori su 8,3 milioni diversi, al più di 2/255. Headless in Storia, vista ferma e Conoscenza che cambia: ridisegno
+**39–68 → 7–16 ms**. Zoom e trascinamento rifanno ancora tutta la nebbia (come prima).
+
 ### Minimappa (28/11/2026)
 
 Misura dell'utente (seme 825636, Libera, allargata, zoom tutto indietro, mondo svelato): 20 FPS girando lo sguardo, con

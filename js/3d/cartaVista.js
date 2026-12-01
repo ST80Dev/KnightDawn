@@ -535,8 +535,22 @@ export function mascheraNebbia(k, stato, rettangolo = null) {
   }
   const r = tutto || !rettangolo ? { x0: 0, y0: 0, x1: k.w - 1, y1: k.h - 1 } : rettangolo;
   const px = stato.img.data;
+  // Celle cambiate (in celle della Conoscenza), unite finché il chiamante non le consuma (stato.cambiato = null): la
+  // Carta rifà solo lì la nebbia già composta. null = niente; { tutto: true } = maschera nuova.
+  let c0 = Infinity, c1 = -Infinity, r0 = Infinity, r1 = -Infinity;
   for (let j = r.y0; j <= r.y1; j++) {
-    for (let i = r.x0; i <= r.x1; i++) px[((j + B) * w + i + B) * 4 + 3] = NEBBIA.alfa[k.dati[j * k.w + i]] ?? 255;
+    for (let i = r.x0; i <= r.x1; i++) {
+      const q = ((j + B) * w + i + B) * 4 + 3, v = NEBBIA.alfa[k.dati[j * k.w + i]] ?? 255;
+      if (px[q] === v) continue;
+      px[q] = v;
+      if (i < c0) c0 = i; if (i > c1) c1 = i; if (j < r0) r0 = j; if (j > r1) r1 = j;
+    }
+  }
+  if (tutto) stato.cambiato = { tutto: true };
+  else if (c1 >= c0 && !stato.cambiato?.tutto) {
+    const p = stato.cambiato;
+    stato.cambiato = p ? { x0: Math.min(p.x0, c0), y0: Math.min(p.y0, r0), x1: Math.max(p.x1, c1), y1: Math.max(p.y1, r1) }
+      : { x0: c0, y0: r0, x1: c1, y1: r1 };
   }
   if (tutto) stato.canvas.getContext('2d').putImageData(stato.img, 0, 0);
   else stato.canvas.getContext('2d').putImageData(stato.img, 0, 0, r.x0 + B, r.y0 + B, r.x1 - r.x0 + 1, r.y1 - r.y0 + 1);
@@ -813,6 +827,40 @@ export function createCartaVista(contenitore, opzioni = {}) {
     if (maschera && mVer === k.versione && statoMaschera.gen === k.generazione) return;
     maschera = mascheraNebbia(k, statoMaschera);       // la minimappa consuma il rettangolo cambiato: qui si rifà tutto
     mVer = k.versione;
+  }
+  // Prestazioni (docs/PRESTAZIONI.md, «Nebbia della Carta»): comporre la nebbia costa 7 passate a schermo intero (~55 ms
+  // in headless) e in viaggio la Carta si ridisegna fino a 8 volte al secondo. La nebbia composta resta in un canvas:
+  // si rifà tutta solo se cambiano misure, zoom, posizione o generazione; se cambia solo la Conoscenza, solo attorno
+  // alle celle cambiate (mascheraNebbia le annota). Ogni ridisegno la copia.
+  const nebbiaPronta = { canvas: null, chiave: '' };
+  function nebbiaComposta(s, tx, ty) {
+    const N = nebbiaPronta, W = larghezza, H = altezza, a = s / carta.cella;
+    if (!N.canvas) N.canvas = document.createElement('canvas');
+    const g = N.canvas.getContext('2d');
+    const chiave = `${W}|${H}|${s}|${tx}|${ty}|${statoMaschera.gen}`;
+    const c = statoMaschera.cambiato;
+    if (N.chiave !== chiave || c?.tutto) {
+      if (N.canvas.width !== W || N.canvas.height !== H) { N.canvas.width = W; N.canvas.height = H; }
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, W, H);
+      disegnaNebbia(g, W, H, a, tx, ty, maschera, gioco.CELLA);
+      N.chiave = chiave;
+    } else if (c) {
+      // Rettangolo in pixel delle celle cambiate, tre celle e 4 px in più per lato: la maschera si interpola tra le
+      // celle, e con una sola cella restavano differenze di qualche valore rispetto al disegno intero.
+      const k = a * gioco.CELLA;
+      const x0 = Math.max(0, Math.floor(tx + (c.x0 - 3) * k) - 4), y0 = Math.max(0, Math.floor(ty + (c.y0 - 3) * k) - 4);
+      const x1 = Math.min(W, Math.ceil(tx + (c.x1 + 4) * k) + 4), y1 = Math.min(H, Math.ceil(ty + (c.y1 + 4) * k) + 4);
+      if (x1 > x0 && y1 > y0) {
+        const zona = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.clearRect(zona.x, zona.y, zona.w, zona.h);
+        disegnaNebbia(g, W, H, a, tx, ty, maschera, gioco.CELLA, zona);
+      }
+    }
+    statoMaschera.cambiato = null;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(N.canvas, 0, 0);
   }
   /** Il punto (km della Carta) è conosciuto? Sempre vero fuori dalla modalità di gioco. */
   const noto = (x, y) => !gioco || gioco.livello(x * carta.cella, y * carta.cella) >= 1;
@@ -1231,7 +1279,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
     if (gioco) {
       // Storia: nebbia a pergamena, anche oltre il confine (nessuna linea: il confine non si vede).
       preparaMaschera(gioco);
-      disegnaNebbia(ctx, larghezza, altezza, s / carta.cella, tx, ty, maschera, gioco.CELLA);
+      nebbiaComposta(s, tx, ty);
       ctx.setTransform(s, 0, 0, s, tx, ty);
       disegnaScorto(ctx, carta, gioco, 1 / carta.cella);    // G2, passo 5: ciò che si è scorto dalle alture
     } else {
