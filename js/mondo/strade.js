@@ -72,6 +72,7 @@ export const STRADE = {
     tratto: 4,                  // celle della rete tra due punti fissi (~4 km)
     cella: 20,                  // m: griglia del tracciato fine
     corridoio: 450,             // m dalla rete
+    giroLargo: 6,               // × corridoio: terzo tentativo, attorno ai laghi fini che sbarrano la valle
     attrazione: 0.6,            // costo in più al bordo del corridoio (cresce col quadrato)
     mura: { oltre: 15, costo: 4 },  // scarpate dei terrapieni (+ oltre m): costo × questo (strade al largo delle mura)
     oltre: 6,                   // oltre pmax il costo cresce di × (1 + oltre·(p − pmax)/pmax): gli strappi brevi si
@@ -188,6 +189,40 @@ function attraversamento(carta, i, j, v) {
 }
 
 /**
+ * Laghi fini sulla Carta (segnalato dall'utente dopo i laghi di sbarramento, seme 570549 a 43,6 · 73,3 km: 6–8 strade
+ * dritte attraverso un lago di ~6×4 km). La rete delle strade lavora sulle celle di 1 km e vedeva solo i laghi della
+ * Carta; la ricerca fine invece scarta l'acqua, e dove il lago chiudeva il corridoio falliva e restava la linea dritta
+ * della Carta. Qui la frazione di ogni cella coperta dai laghi fini (`carta.laghetti`: sbarramento e landa); oltre
+ * `LAGHI_FINI.cella` la cella vale acqua per la rete e per i traghetti.
+ */
+export const LAGHI_FINI = { cella: 0.25, costo: 4 };
+const _coperti = new WeakMap();
+function coperturaLaghiFini(carta) {
+  let cop = _coperti.get(carta);
+  if (cop) return cop;
+  const { cols, rows, cella: C } = carta;
+  cop = new Float32Array(cols * rows);
+  for (const l of carta.laghetti ?? []) {
+    const a = l.passo * l.passo / (C * C);
+    for (let q = 0; q < l.nx * l.nz; q++) {
+      if (!l.d[q]) continue;
+      const c = q % l.nx, r = (q - c) / l.nx;
+      const x = Math.floor((l.x0 + c * l.passo) / C), y = Math.floor((l.z0 + r * l.passo) / C);
+      if (x >= 0 && y >= 0 && x < cols && y < rows) cop[y * cols + x] += a;
+    }
+  }
+  // Anche le celle col centro nell'acqua: lì la rete mette gli incroci, e il tratto finiva nel lago.
+  for (let i = 0; i < cop.length; i++) {
+    if (cop[i] <= 0 || cop[i] >= LAGHI_FINI.cella) continue;
+    const x = (i % cols + 0.5) * C, z = (Math.floor(i / cols) + 0.5) * C, L = livelloLago(carta, x, z);
+    if (!Number.isNaN(L) && L > quotaMondo(carta, x, z)) cop[i] = LAGHI_FINI.cella;
+  }
+  _coperti.set(carta, cop);
+  return cop;
+}
+const lagoFine = (carta) => { const cop = coperturaLaghiFini(carta); return (i) => cop[i] >= LAGHI_FINI.cella; };
+
+/**
  * Costi della Carta per una classe: funzione (da, a, mossa) → m equivalenti, o Infinity. Le celle dei fiumi grandi
  * non si calpestano (tranne quelle in `permesse`, i nodi): la strada li costeggia e li passa su un ponte.
  */
@@ -196,7 +231,8 @@ function costiCarta(carta, classe, stato, permesse = null, ruvido = null) {
   const C = STRADE.carta, K = STRADE.classi[classe];
   const fr = ruvido && new Float32Array(ruvido.length);
   if (fr) for (let i = 0; i < fr.length; i++) { const r = ruvido[i] / K.p0; fr[i] = Math.min(C.ruvido.massimo, 1 + C.ruvido.peso * r * r); }
-  const vietata = (i) => mare[i] || (acque && acque[i] !== ACQUA.TERRA) || (asprezza && asprezza[i] > 0.5);
+  const fine = lagoFine(carta), coperta = coperturaLaghiFini(carta);
+  const vietata = (i) => mare[i] || (acque && acque[i] !== ACQUA.TERRA) || fine(i) || (asprezza && asprezza[i] > 0.5);
   return (i, j, v) => {
     if (vietata(j) || (bacino[j] >= sogliaFiume && !(permesse && permesse.has(j)))) return Infinity;
     const xi = i % cols, yi = (i / cols) | 0;
@@ -206,6 +242,7 @@ function costiCarta(carta, classe, stato, permesse = null, ruvido = null) {
     const pp = Math.min(p, K.pmax) / K.p0;
     let c = Leff * (1 + pp * pp) * (C.biomi[bioma[j]] ?? 1) * (1 + C.asprezza * (asprezza ? asprezza[j] : 0));
     if (fr) c *= 0.5 * (fr[i] + fr[j]);
+    if (coperta[j] > 0) c *= 1 + LAGHI_FINI.costo * coperta[j] / LAGHI_FINI.cella;   // celle in parte nel lago: meglio girare
     if (stato && stato.strada[i] && stato.strada[j]) c *= C.riuso;
     // Attraversare un corso d'acqua: guado o ponte.
     const f = attraversamento(carta, i, j, v);
@@ -270,7 +307,11 @@ function nodiRete(carta) {
   const { cols, rows, mare, acque, cella } = carta;
   const terra = (x, y) => {
     const i = Math.floor(y) * cols + Math.floor(x);
-    return x >= 0 && y >= 0 && x < cols && y < rows && !mare[i] && (!acque || acque[i] === ACQUA.TERRA);
+    if (!(x >= 0 && y >= 0 && x < cols && y < rows && !mare[i] && (!acque || acque[i] === ACQUA.TERRA))) return false;
+    // Non nell'acqua di un lago fine (i nodi delle valli dei valichi stanno sul fondovalle, che un lago di sbarramento
+    // può coprire: il tratto finiva in mezzo al lago).
+    const L = livelloLago(carta, x * cella, y * cella);
+    return Number.isNaN(L) || L <= quotaMondo(carta, x * cella, y * cella);
   };
   const nodi = [];
   const aggiungi = (x, y, tipo, extra = {}) => {
@@ -1382,6 +1423,10 @@ export function* raffinaStradeAPezzi(carta, cx, cz, raggio = STRADE.scena.zona) 
     if (!tr.fine.ok) {                                // corridoio chiuso (acqua, terrapieni): più largo
       const largo = yield* tracciaTrattoAPezzi(carta, tr, 2.5 * STRADE.scena.corridoio);
       if (largo.ok) tr.fine = largo;
+      else {                                          // un lago fine di qualche km sbarra la valle: giro largo
+        const giro = yield* tracciaTrattoAPezzi(carta, tr, STRADE.scena.giroLargo * STRADE.scena.corridoio);
+        if (giro.ok) tr.fine = giro;
+      }
     }
     innestaAllaPorta(carta, s.tratti, tr);
     indicizza(s, id);
@@ -1582,7 +1627,8 @@ function rottaDa(carta, prima, fine) {
 /** Specchi d'acqua interni della Carta: componenti di celle LAGO, con dimensione in km². */
 function specchi(carta) {
   const { cols, rows, acque } = carta, n = cols * rows;
-  const lago = (i) => acque[i] === ACQUA.LAGO || acque[i] === ACQUA.LAGO_COSTIERO;
+  const fine = lagoFine(carta);   // anche i laghi fini (sbarramento, landa) grandi abbastanza: traghetti da pontile a pontile
+  const lago = (i) => acque[i] === ACQUA.LAGO || acque[i] === ACQUA.LAGO_COSTIERO || fine(i);
   const id = new Int32Array(n).fill(-1), dim = [], coda = new Int32Array(n);
   let k = 0;
   for (let s = 0; s < n; s++) {
