@@ -27,12 +27,15 @@
 //                                   `entro` m), legato all'accettazione; oltre `max` m l'incarico lì non si offre
 //        { fuori: true, oltre }     ovunque fuori dai luoghi abitati, oltre `oltre` m dal luogo dell'offerta
 //        { qui: true }              subito dopo la scelta che la apre, nello stesso posto
-//        { carro: { min, max } }    un carro sulla strada, vicino al cavaliere, con una meta fra min e max m di strada
-//                                   (carri3d.js, carri.vicini): la tappa lega quel carro (ist.carro)
+//        { carro: { min, max, entro } } un carro sulla strada entro `entro` m dal cavaliere (predefinito CARRO_VICINO),
+//                                   con una meta fra min e max m di strada (carri3d.js, carri.vicini): la tappa lega
+//                                   quel carro (ist.carro)
 //        { scorta: true }           accompagnare il carro legato: nessuna carta; il motore 3D segnala gli esiti
 //                                   (Incarichi.segnala / scortaTick) e la tappa va a `esiti[nome]`: arrivato, sparito,
 //                                   abbandonato (il cavaliere si è allontanato), agguato (una volta, a metà strada,
 //                                   con probabilità `agguato`), ricomincia (il carro non c'è più dopo un salvataggio)
+//        { scorta: true, insegui: true, vicino } inseguire il carro legato: esiti raggiunto (entro `vicino` m, 30),
+//                                   arrivato e sparito (è scappato), abbandonato (oltre `lontano` m), ricomincia
 // ore:   'giorno' (Prima–Nona) | 'sera' (da Vespri) | 'notte' (da Compieta): la tappa si apre solo allora
 // attende: la tappa è aperta ma si gioca solo quando le tappe elencate sono fatte (passi in ordine libero)
 // Scelta = { text, prereq(ctx), prereqLabel, serveFatto, minuti, effects, racconto, reply, fatto,
@@ -69,7 +72,8 @@ const Incarichi = {
   OFFERTE_PER_LUOGO: 3,
   RAGGIO_ARRIVO: 70,
   RAGGIO_USCITA: 140,
-  RIPRESA_FUORI: 500,     // m: una tappa «fuori» lasciata con «Non ora» si ripropone dopo questo cammino
+  RIPRESA_FUORI: 500,
+  CARRO_VICINO: 80,       // m: un carro più vicino di così si lega a una tappa «carro» (salvo `entro`)     // m: una tappa «fuori» lasciata con «Non ora» si ripropone dopo questo cammino
   MINUTI_GIORNO: 24 * 60,
 
   rng: Math.random,
@@ -270,6 +274,7 @@ const Incarichi = {
         // Un carro adatto vicino al cavaliere (pos.carri: carri.vicini); fra due carte, almeno RIPRESA_FUORI m di cammino.
         // Anche un carro diretto a un incrocio (meta null): lì può cambiare strada, e la scorta finisce dove arriva.
         const c = (pos.carri || []).find(v => !v.trattenuto && v.verso
+          && (v.distanza == null || v.distanza <= (t.dove.carro.entro || this.CARRO_VICINO))
           && v.verso.metri >= (t.dove.carro.min || 0) && v.verso.metri <= (t.dove.carro.max || Infinity));
         if (a.dentro[tid] === true) a.dentro[tid] = { x: pos.x, z: pos.z };
         const qui = a.dentro[tid];
@@ -336,6 +341,7 @@ const Incarichi = {
     if (ist.carro == null || stato.esito == null) nome = 'ricomincia';
     else if (stato.esito === 'arrivato') nome = 'arrivato';
     else if (stato.esito === 'sparito') nome = 'sparito';
+    else if (t.dove.insegui && stato.distanza < (t.dove.vicino || 30)) nome = 'raggiunto';
     else if (stato.distanza > (t.dove.lontano || 600)) nome = 'abbandonato';
     else if (!ist.agguatoFatto && t.esiti.agguato && ist.metri0 && stato.metri < ist.metri0 * 0.6) {
       if (ist.agguatoPrevisto == null) ist.agguatoPrevisto = this.rng() < (t.agguato == null ? 0.5 : t.agguato);

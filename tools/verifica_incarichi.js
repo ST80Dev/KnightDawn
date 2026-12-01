@@ -128,9 +128,10 @@ function struttura(def) {
     if (tipi.length !== 1) err(id, `tappa ${tid}: «dove» deve avere uno solo fra porta, sito, fuori, qui, carro, scorta`);
     if (dove.scorta) {
       const e = t.esiti || {};
-      for (const k of ['arrivato', 'sparito', 'abbandonato', 'ricomincia']) if (!e[k]) err(id, `tappa ${tid}: la scorta non dice dove va con «${k}»`);
+      const servono = ['arrivato', 'sparito', 'abbandonato', 'ricomincia', ...(dove.insegui ? ['raggiunto'] : [])];
+      for (const k of servono) if (!e[k]) err(id, `tappa ${tid}: la scorta non dice dove va con «${k}»`);
       for (const [k, d] of Object.entries(e)) {
-        if (!['arrivato', 'sparito', 'abbandonato', 'agguato', 'ricomincia'].includes(k)) err(id, `tappa ${tid}: esito di scorta sconosciuto «${k}»`);
+        if (![...servono, ...(dove.insegui ? [] : ['agguato'])].includes(k)) err(id, `tappa ${tid}: esito di scorta sconosciuto «${k}»`);
         if (!FINI.has(d) && !tappe[d]) err(id, `tappa ${tid}: esito «${k}» verso «${d}» inesistente`);
       }
       if (e.ricomincia && tappe[e.ricomincia] && !tappe[e.ricomincia].dove.carro) err(id, `tappa ${tid}: «ricomincia» deve tornare a una tappa che trova un carro`);
@@ -333,6 +334,7 @@ function simula(def, n = 400) {
       if (tt.dove.scorta) {
         // Simulazione: arriva il più delle volte, a volte un agguato, di rado si perde il carro.
         const r = Math.random();
+        if (tt.dove.insegui) { Incarichi.segnala(ist, tid, r < 0.75 ? 'raggiunto' : r < 0.9 ? 'arrivato' : 'abbandonato', contesto(def)); continue; }
         Incarichi.segnala(ist, tid, ist.agguatoFatto || r < 0.4 ? (r < 0.9 || ist.agguatoFatto ? 'arrivato' : 'abbandonato') : (r < 0.9 ? 'agguato' : 'sparito'), contesto(def));
         continue;
       }

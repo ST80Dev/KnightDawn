@@ -1794,7 +1794,7 @@ function controllaIncarichi() {
   }
   controllaScorte(ctx);
   if (cronista || percorso || sella.passaggio) return;
-  const carriQui = carri ? carri.vicini(knight.stato.x, knight.stato.z, SCORTA.vicino) : [];
+  const carriQui = carri ? carri.vicini(knight.stato.x, knight.stato.z, SCORTA.cerca) : [];   // tappaQui sceglie per `entro`
   const t = Incarichi.tappaQui({ x, z, neiLuoghi: vicinoAiLuoghi(x, z), carri: carriQui });
   if (t) mostraTappa(t.ist, t.tid);
 }

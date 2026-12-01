@@ -342,6 +342,8 @@ Incarichi.registra({
 const _incSera = () => (typeof Calendar === 'undefined' || Calendar.indiceNelGiorno() >= 4);
 const _incHaPane = ctx => ctx.knight.zaino.includes('Pane e formaggio');
 const _incTogliPane = () => { const i = Knight.zaino.indexOf('Pane e formaggio'); if (i >= 0) Knight.zaino.splice(i, 1); };
+const _incHaCarne = ctx => ctx.knight.zaino.includes('Carne secca e mele');
+const _incTogliCarne = () => { const i = Knight.zaino.indexOf('Carne secca e mele'); if (i >= 0) Knight.zaino.splice(i, 1); };
 
 // ─── La capra della contadina (bestia smarrita) ──────────────────────────────
 Incarichi.registra({
@@ -988,4 +990,211 @@ Incarichi.registra({
   },
   ricompensa: { oro: 14, esperienza: 12 },
   fallimento: { testo: 'Il mercante saprà che il carro non è arrivato con te.', esperienza: 3 },
+});
+
+// ═══ Lotto 5 (30/11/2026): carro rubato, voci intrecciate, confine conteso, chiusa del mulino ═══════════════════════
+
+// ─── Il carro rubato (inseguire un carro sulla strada) ───────────────────────
+Incarichi.registra({
+  id: 'errante.carroRubato', fase: 'errante', titolo: 'Il carro rubato', rischio: 3,
+  requisiti: () => _giorno(),
+  offerta: {
+    dove: { porta: 'mercato', luogo: 'ovunque', oltre: 3000 }, chi: 'Un mercante di sale', prob: 0.35, durata: 2,
+    testo: 'Un mercante di sale si strappa la barba. «Stanotte mi hanno preso il carro, coi sacchi e la mula. L\'hanno visto andar via sulla strada maestra, a passo d\'uomo: non hanno fretta, i cani. Riportamelo e avrai la tua parte.»',
+    accetta: 'Accettare',
+    voce: { chi: 'Voce di mercato', testo: 'A un mercante hanno rubato un carro di sale; paga chi glielo riporta.' },
+  },
+  scadenza: 30 * 60,
+  inizio: 'cerca',
+  tappe: {
+    cerca: {
+      dove: { carro: { min: 1500, max: 12000, entro: 500 } }, proposito: 'Trovare il carro rubato sulla strada, vicino al borgo.',
+      titolo: 'Laggiù, sulla strada', testo: 'Un carro avanza lento davanti a te. Sacchi bianchi, una mula grigia: è quello. Chi guida non si è ancora voltato.',
+      opzioni: [
+        { text: 'Inseguirlo', vai: 'insegui', reply: 'Affretti il passo. Non devi perderlo di vista.' },
+        NON_ORA,
+      ],
+    },
+    insegui: {
+      dove: { scorta: true, insegui: true, vicino: 30, lontano: 2500 }, proposito: 'Raggiungere il carro rubato prima che arrivi alla meta.',
+      titolo: 'L\'inseguimento', testo: 'Il carro avanza sulla strada.', opzioni: [],
+      esiti: { raggiunto: 'raggiunto', arrivato: 'scappato', sparito: 'scappato', abbandonato: 'scappato', ricomincia: 'cerca' },
+    },
+    raggiunto: {
+      dove: { qui: true }, proposito: 'Riprendere il carro.',
+      titolo: 'I ladri', testo: 'Ti affianchi alla mula. Sulla cassetta due uomini con i coltelli alla cintura; uno ha ancora la paglia del fienile nei capelli. «Che vuoi, cavaliere?»',
+      opzioni: [
+        { text: 'Ordinare di scendere e lasciare il carro',
+          caso: [{ p: 0.4, vai: 'ripreso', reply: 'Si guardano, poi saltano giù e spariscono fra i campi.' },
+                 { p: 0.6, vai: 'lotta', reply: 'Il più grosso ride e scende col coltello in mano.' }] },
+        { text: 'Tirarli giù dalla cassetta', combat: { enemy: 'banditi.ladro', vittoria: 'ripreso', stallo: 'ripreso', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Lasciarli andare: due contro uno', vai: 'fallito', reply: 'Li guardi allontanarsi.' },
+      ],
+    },
+    lotta: {
+      dove: { qui: true }, proposito: 'Riprendere il carro.',
+      titolo: 'Il coltello', testo: 'Il ladro avanza piegato, il coltello basso.',
+      opzioni: [{ text: 'Affrontarlo', combat: { enemy: 'banditi.ladro', vittoria: 'ripreso', stallo: 'ripreso', fuga: 'fallito', altrimenti: 'fallito' } }],
+    },
+    ripreso: {
+      dove: { porta: 'mercato' }, proposito: 'Riportare il carro al mercante.',
+      titolo: 'Il mercante di sale', testo: 'Il mercante corre incontro alla mula e le abbraccia il collo, prima ancora di guardare i sacchi.',
+      opzioni: [
+        { text: 'Riscuotere la parte promessa', minuti: 15, vai: 'riuscito', reply: 'Conta le monete due volte, e te ne dà una in più.' },
+        { text: 'Tenere per te un sacco di sale, come parte', minuti: 15, vai: 'riuscito', ricompensa: { oro: 20, onore: -1, esperienza: 12 },
+          reply: 'Il mercante stringe le labbra, ma non osa dire niente.' },
+        NON_ORA,
+      ],
+    },
+    scappato: {
+      dove: { qui: true }, proposito: 'Il carro.',
+      titolo: 'Sparito', testo: 'Il carro non si vede più. Le ruote hanno lasciato il solco, poi il selciato le ha cancellate.',
+      opzioni: [{ text: 'Tornare dal mercante a mani vuote', vai: 'fallito' }],
+    },
+  },
+  ricompensa: { oro: 14, esperienza: 14 },
+  fallimento: { testo: 'Il sale del mercante non tornerà.', esperienza: 3 },
+});
+
+// ─── La paga del capitano (una voce che porta a un'altra voce) ───────────────
+Incarichi.registra({
+  id: 'errante.capitano', fase: 'errante', titolo: 'La paga del capitano', rischio: 3,
+  offerta: {
+    dove: { porta: 'taverna', luogo: 'borgo', oltre: 2000 }, chi: 'Un vecchio soldato', prob: 0.35, durata: 4,
+    testo: 'Un vecchio soldato senza due dita ti fa sedere. «Il mio capitano morì con la paga della compagnia addosso. Prima di morire la nascose, e lo disse solo all\'eremita che lo confessò. L\'eremita vive ancora, qui vicino. Io sono troppo vecchio per andarci. Dividiamo?»',
+    accetta: 'Accettare', rifiuta: 'Non credergli',
+    voce: { chi: 'Voce di taverna', testo: 'Un vecchio soldato racconta di una paga nascosta da un capitano morto. Cerca qualcuno che vada a vedere.' },
+  },
+  scadenza: 4 * 24 * 60,
+  inizio: 'eremita',
+  tappe: {
+    eremita: {
+      dove: { sito: ['eremo', 'ospizio'], max: 15000 }, ore: 'giorno', proposito: 'Chiedere all\'eremita del capitano.',
+      titolo: 'L\'eremita', testo: 'Il vecchio eremita ti ascolta senza alzare gli occhi dal suo orto. «Il capitano. Sì. Non mi disse dove, mi disse da chi: da chi tiene le chiavi di un posto che nessuno apre.»',
+      opzioni: [
+        { text: 'Lasciargli un\'offerta per la sua cella (3 oro)', prereq: ctx => ctx.knight.oro >= 3, prereqLabel: '(servono 3 oro)',
+          effects: [{ type: 'oro', delta: -3 }], minuti: 30, vai: 'grotta', fatto: 'capitano.grotta',
+          reply: '«Allora ascolta. C\'è una grotta, non lontano. Il capitano ci teneva il suo cane, e il cane è ancora lì: il figlio di quel cane, almeno.»' },
+        { text: 'Aiutarlo a vangare l\'orto (2 ore)', minuti: 120, effects: [{ type: 'forza', delta: -10 }], vai: 'grotta', fatto: 'capitano.grotta',
+          reply: 'Al tramonto si asciuga la fronte. «La grotta, non lontano. Fai attenzione a ciò che ci vive.»' },
+        { text: 'Dire che la reliquia delle rovine è stata venduta, e da chi', serveFatto: 'reliquia.venduta', minuti: 15, vai: 'grotta', fatto: 'capitano.grotta',
+          effects: [{ type: 'onore', delta: -1 }], reply: 'L\'eremita ti guarda a lungo. «Allora sei uno che sa tacere poco. Va\' alla grotta, e non tornare.»' },
+        NON_ORA,
+      ],
+    },
+    grotta: {
+      dove: { sito: ['grotta', 'rovina', 'abbandonato'], max: 14000 }, attende: ['eremita'], proposito: 'Cercare la paga del capitano nel posto indicato dall\'eremita.',
+      titolo: 'Il nascondiglio', testo: 'All\'imbocco, ossa rosicchiate. Dal buio un ringhio basso.',
+      opzioni: [
+        { text: 'Entrare con la spada in mano', combat: { enemy: 'bestie.lupo', vittoria: 'cassa', stallo: 'cassa', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Gettare dentro della carne per ammansirlo', prereq: _incHaCarne, prereqLabel: '(serve carne secca nello zaino)',
+          effects: [_incTogliCarne], vai: 'cassa', reply: 'Mastica, ti guarda, si sdraia. Ti lascia passare.' },
+        NON_ORA,
+      ],
+    },
+    cassa: {
+      dove: { qui: true }, proposito: 'Decidere della paga del capitano.',
+      titolo: 'La cassetta', testo: 'Sotto una pietra smossa, una cassetta di ferro arrugginita. Dentro, monete di una casata che non esiste più, e una lista di nomi: la compagnia.',
+      opzioni: [
+        { text: 'Portare la metà al vecchio soldato, come promesso', vai: 'soldato' },
+        { text: 'Tenere tutto e non tornare in taverna', vai: 'riuscito', ricompensa: { oro: 22, onore: -1, esperienza: 12 }, reply: 'Il vecchio aspetterà.' },
+      ],
+    },
+    soldato: {
+      dove: { porta: 'taverna' }, proposito: 'Portare la metà al vecchio soldato.',
+      titolo: 'Il vecchio soldato', testo: 'Il vecchio legge la lista dei nomi muovendo le labbra. A ogni nome un ricordo.',
+      opzioni: [
+        { text: 'Dividere a metà', minuti: 30, vai: 'riuscito', reply: '«Il capitano sarebbe contento. Era un uomo giusto. Come te.»' },
+        { text: 'Lasciargli tutto', minuti: 30, vai: 'riuscito', ricompensa: { oro: 0, onore: 2, esperienza: 16 }, reply: 'Gli tremano le mani. Non dice niente: ti stringe il braccio.' },
+        NON_ORA,
+      ],
+    },
+  },
+  ricompensa: { oro: 13, onore: 1, esperienza: 14 },
+  fallimento: { testo: 'La paga del capitano resta dov\'è.', esperienza: 4 },
+});
+
+// ─── La pietra di confine (casata contro rivale) ─────────────────────────────
+Incarichi.registra({
+  id: 'errante.confine', fase: 'errante', titolo: 'La pietra di confine', rischio: 3, committente: 'casata',
+  offerta: {
+    dove: { porta: 'palazzo', luogo: 'borgo', oltre: 3000 }, chi: 'Il fattore della casata', prob: 0.35, durata: 3,
+    testo: 'Il fattore della {casata} batte il dito su una mappa. «La {rivale} ha spostato una pietra di confine di notte, e ora pretende il pascolo. Va\' a rimetterla al suo posto, di notte come loro. Senza far rumore, se puoi.»',
+    accetta: 'Accettare',
+    voce: { chi: 'Voce di palazzo', testo: 'Due casate litigano per una pietra di confine spostata di notte.' },
+  },
+  scadenza: 3 * 24 * 60,
+  inizio: 'pietra',
+  tappe: {
+    pietra: {
+      dove: { fuori: true, oltre: 2500 }, ore: 'notte', proposito: 'Rimettere la pietra di confine al suo posto, di notte.',
+      titolo: 'La pietra', testo: 'Nel pascolo, la pietra con lo stemma scalpellato è piantata dove non dovrebbe. Più in là, un fuoco: due uomini della {rivale} la sorvegliano.',
+      opzioni: [
+        { text: 'Spostarla in silenzio, al buio (2 ore)', minuti: 120, effects: [{ type: 'forza', delta: -15 }],
+          caso: [{ p: 0.6, vai: 'riferire', reply: 'La pietra scivola sul fango, un palmo alla volta. Le guardie non si accorgono di niente.' },
+                 { p: 0.4, vai: 'scoperto', reply: 'Un sasso rotola. «Chi va là?»' }] },
+        { text: 'Cacciare le guardie', combat: { enemy: 'casata.soldato', vittoria: 'riferire', stallo: 'scoperto', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Pagare le guardie perché guardino altrove (6 oro)', prereq: ctx => ctx.knight.oro >= 6, prereqLabel: '(servono 6 oro)',
+          effects: [{ type: 'oro', delta: -6 }], minuti: 60, vai: 'riferire', reply: 'Intascano, si voltano verso il fuoco. Ti danno anche una mano.' },
+        NON_ORA,
+      ],
+    },
+    scoperto: {
+      dove: { qui: true }, proposito: 'Le guardie.',
+      titolo: 'Scoperto', testo: 'Le guardie della {rivale} ti puntano la lancia. «Il cavaliere della {casata}. Lo sapevamo.»',
+      opzioni: [
+        { text: 'Combattere', combat: { enemy: 'casata.soldato', vittoria: 'riferire', stallo: 'fallito', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Andarsene', vai: 'fallito', reply: 'Ti lasciano andare, ridendo.' },
+      ],
+    },
+    riferire: {
+      dove: { porta: 'palazzo' }, proposito: 'Riferire al fattore.',
+      titolo: 'Il fattore', testo: 'Il fattore ascolta e si sfrega le mani. «Domani manderò i pastori. E vedremo chi pretende cosa.»',
+      opzioni: [{ text: 'Riscuotere', minuti: 15, vai: 'riuscito', reply: 'Ti paga, e ti versa da bere.' }, NON_ORA],
+    },
+  },
+  ricompensa: { oro: 12, esperienza: 14, rep: { committente: 2, rivale: -1 } },
+  fallimento: { testo: 'La pietra resta dove l\'hanno messa.', esperienza: 3, rep: { committente: -1 } },
+});
+
+// ─── La chiusa del mulino (villaggio, di notte) ──────────────────────────────
+Incarichi.registra({
+  id: 'errante.chiusa', fase: 'errante', titolo: 'La chiusa del mulino', rischio: 2, perLuogo: true,
+  offerta: {
+    dove: { porta: 'cappella', luogo: 'villaggio' }, chi: 'Il mugnaio', prob: 0.35, durata: 4,
+    testo: 'Il mugnaio ha la farina fin nelle sopracciglia. «Qualcuno di notte apre la chiusa e mi lascia la ruota all\'asciutto. Tre notti di fila. Se lo prendi, ti pago in pane e in monete.»',
+    accetta: 'Accettare',
+    voce: { chi: 'Voce di campagna', testo: 'Un mugnaio cerca chi gli apre la chiusa di notte.' },
+  },
+  scadenza: 3 * 24 * 60,
+  inizio: 'chiusa',
+  tappe: {
+    chiusa: {
+      dove: { sito: ['mulino'], max: 6000 }, ore: 'notte', proposito: 'Vegliare la chiusa del mulino, di notte.',
+      titolo: 'La chiusa', testo: 'L\'acqua gorgoglia nel canale. Verso mezzanotte un\'ombra scende lungo l\'argine, con un palo in spalla.',
+      opzioni: [
+        { text: 'Aspettare che apra, poi prenderlo', minuti: 60,
+          caso: [{ p: 0.6, vai: 'preso', reply: 'Lo afferri per il colletto mentre fa leva. È un ragazzo.' },
+                 { p: 0.4, vai: 'fuga', reply: 'Ti sente, lascia il palo e scappa nei campi.' }] },
+        { text: 'Gridare per spaventarlo', vai: 'fuga', reply: 'L\'ombra scappa. Stanotte non tornerà, ma domani sì.' },
+        NON_ORA,
+      ],
+    },
+    fuga: {
+      dove: { sito: ['mulino'], max: 6000 }, ore: 'notte', proposito: 'Tornare alla chiusa un\'altra notte.',
+      titolo: 'Di nuovo la chiusa', testo: 'Stessa ora, stessa ombra. Stavolta ti sei nascosto meglio.',
+      opzioni: [{ text: 'Prenderlo', minuti: 60, vai: 'preso', reply: 'Stavolta non scappa.' }, NON_ORA],
+    },
+    preso: {
+      dove: { qui: true }, proposito: 'Decidere del ragazzo.',
+      titolo: 'Il ragazzo', testo: '«Mi manda il padrone del mulino a valle! Se la ruota di sopra gira, la sua no. Mi dà un soldo a notte…»',
+      opzioni: [
+        { text: 'Portarlo dal mugnaio', vai: 'riuscito', reply: 'Il mugnaio gli tira le orecchie e ti paga. «Col mulino di sotto parlerò io.»' },
+        { text: 'Lasciarlo andare e dire al mugnaio chi lo manda', vai: 'riuscito', ricompensa: { oro: 4, onore: 1, esperienza: 10, fatto: 'mulino.valle' },
+          reply: 'Il ragazzo corre via. Il mugnaio ascolta, e annuisce: «Meglio così. Le liti fra mulini durano più dei mugnai.»' },
+      ],
+    },
+  },
+  ricompensa: { oro: 6, esperienza: 10 },
+  fallimento: { testo: 'La ruota del mulino resta all\'asciutto.', esperienza: 2 },
 });

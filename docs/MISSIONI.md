@@ -32,6 +32,8 @@ borgo di partenza, senza committenti di casata.
   `scorta` (nessuna carta: `Incarichi.scortaTick` guarda il carro legato e segue `esiti` — arrivato, sparito,
   abbandonato oltre `lontano` m, agguato una volta con probabilità `agguato`, ricomincia se il carro non c'è più). Il 3D
   trattiene il carro (`carri.trattieni`) mentre si gioca una carta dell'incarico.
+  `carro.entro` (m, predefinito 80) allarga la ricerca del carro; `scorta` con `insegui: true` è un inseguimento:
+  esito `raggiunto` entro `vicino` m (30), nessun agguato.
 - **Viaggio sulla Carta (G2).** A ogni Passo, prima del tiro degli eventi di viaggio, G2 chiama
   `Incarichi.eventoDiViaggio({ x, z, neiLuoghi, raggio })` (= `tappaQui` senza carri; `raggio` sostituisce i 70 m di
   arrivo ai siti); se ritorna una tappa, la mostra con `Incarichi.mostra(ist, tid, alChiudere)` (registrata da main.js)
@@ -216,6 +218,30 @@ lasciarne una parte al carrettiere (Onore +1). Se il carro sparisce (fuori dalla
 offribile in un borgo o villaggio a 1–8 km: «a <nome del luogo>, laggiù, <direzione>, <cammino>». Una sola volta per
 incarico e luogo (`annunciati`: `strada:<id>@<luogo>`); nei villaggi solo gli incarichi da villaggio.
 
+### Lotto 5 (4 incarichi dopo l'investitura, 30/11/2026)
+
+| id | rischio (misurato) | offerta | tappe | tempo | paga |
+|---|---|---|---|---|---|
+| `errante.carroRubato` | 3 (3) | mercato ovunque oltre 3 km, 35 % | carro entro 500 m → inseguimento → ladri → mercato | 30 ore | onesta; tenersi un sacco: Onore −1 |
+| `errante.capitano` | 3 (2) | taverna di un borgo oltre 2 km, 35 % | eremo o ospizio (max 15 km), di giorno → grotta, rovina o casa abbandonata (max 14 km) → taverna | 4 giorni | onesta, onore; tenere tutto: Onore −1 |
+| `errante.confine` | 3 (3) | palazzo di un borgo oltre 3 km, 35 %, casata | fuori (2,5 km) di notte → palazzo | 3 giorni | stima +2, rancore −1 |
+| `errante.chiusa` | 2 (1) | cappella di un villaggio, 35 %, una volta per villaggio | mulino (max 6 km) di notte, anche due notti | 3 giorni | magra; fatto `mulino.valle` |
+
+**Il carro rubato.** Inseguire un carro (motore: `dove.carro.entro` lega un carro fino a 500 m; `dove.insegui` con esito
+`raggiunto` entro 30 m, scappato se arriva, sparisce o è oltre 2,5 km). Raggiunto: ordinare (40 % scendono, 60 % uno
+combatte), combattere due ladri, lasciarli. Al mercato: 14 oro, o un sacco di sale (20 oro, Onore −1).
+
+**La paga del capitano** (voce che porta a un'altra voce). L'eremita sa dove: 3 oro, o due ore all'orto (Forza −10), o
+con `reliquia.venduta` tradire chi l'ha venduta (Onore −1). Il nascondiglio: un lupo, o la carne secca per ammansirlo. La
+cassetta: tenere tutto (22 oro, Onore −1), o tornare dal soldato: a metà (13 oro, Onore +1) o lasciargli tutto (Onore +2).
+Lascia il fatto `capitano.grotta`.
+
+**La pietra di confine.** Di notte, guardie della rivale: spostarla in silenzio (Forza −15, 60 %; 40 % scoperto),
+combattere (soldato), pagare 6 oro. Fallire: stima −1.
+
+**La chiusa del mulino.** Aspettare e prenderlo (60 %, altrimenti fugge e si torna un'altra notte), o spaventarlo (si
+torna). Il ragazzo: portarlo dal mugnaio (6 oro) o lasciarlo e dire chi lo manda (4 oro, Onore +1, fatto `mulino.valle`).
+
 ### Eventi casuali alle porte e al risveglio (30/11/2026)
 
 Solo Storia, dopo l'investitura. Catalogo in fondo a `js/data/events_loc.js` (kind `porta`: `where.porte` ruoli della
@@ -246,7 +272,7 @@ nella capanna.
 
 ### Lotti successivi (proposta)
 
-- **Lotto 5** (4–5): rovine di notte, approdo e barca, voce che porta a un'altra voce (incarichi intrecciati), un
-  secondo incarico sui carri (inseguire un carro rubato).
+- **Lotto 6**: approdo e barca (dopo G2 passo 4, d'accordo con G2), incarichi in terra nemica (con G3 passo 3), un
+  seguito per `capitano.grotta` e `mulino.valle`.
 - **Eventi casuali, secondo giro**: alle porte dei villaggi (mulino, ovile), eventi legati alla stima delle casate, a
   piedi nella Scena fuori dai luoghi (da concordare con G2).
