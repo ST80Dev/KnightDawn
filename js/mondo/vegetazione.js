@@ -419,13 +419,13 @@ export const VEGETAZIONE = {
   // pendenza fine `piena` (gradi) a `ripida` la scala dei massi cala fino a `scala` volte e il loro numero fino a
   // `quanti` volte; oltre `nessuno` niente massi (restano sassi, rupi e guglie). I massi grandi stanno dove si sono
   // fermati: in piano e ai piedi dei pendii.
-  massiPendenza: { piena: 18, ripida: 34, scala: 0.25, quanti: 0.3, nessuno: 40 },
+  massiPendenza: { piena: 18, ripida: 34, scala: 0.4, quanti: 0.5, nessuno: 40 },
   // Ghiaione al piede delle pareti con rupi (D.rupe oltre `soglia`, allargata di `allarga` vertici): un masso più di
   // `sopra` m sopra il piede (il vertice più basso entro ±`raggio` vertici) scende al piede e oltre, a `fascia` m (più
   // fitto vicino); una parte (`lontani`) rotola a `oltre` m, `grandi` volte più grande.
   ghiaione: { soglia: 0.05, allarga: 1, raggio: 2, sopra: 1, fascia: [2, 15], lontani: 0.15, oltre: [15, 30], grandi: 1.5,
     secondo: 0.6,     // probabilità di un secondo masso più piccolo subito sotto la parete
-    cenge: 0.16, cengaPendenza: 32, cengaScala: 0.6 },   // pochi restano sul pendio, su cenge quasi piane, più piccoli
+    cenge: 0.16, cengaPendenza: 38, cengaScala: 0.6 },   // pochi restano sul pendio, su cenge quasi piane, più piccoli
   // (richieste dell'utente: «non esagerare, il mondo medievale è più casuale, non piantati lungo il percorso», poi
   // «un po' più di alberi lungo le strade, senza filari uno dietro l'altro su entrambi i lati per km e km»): a tratti
   // (rumore su `lunghezza` m, 2 ottave: tratti alberati e tratti nudi si alternano ogni ~100 m, non per chilometri),
@@ -1389,7 +1389,7 @@ export function* posizionaVegetazioneAPezzi(o, budget = 2.5) {
             if (((h >>> 24) & 0xff) / 256 < GH.cenge && pf < GH.cengaPendenza) {
               const i = _r * cols + _c;
               if (Math.max(D.rupe[i], D.rupe[i + 1], D.rupe[i + cols], D.rupe[i + cols + 1]) <= GH.soglia) {
-                emetti(t, ix, iz, sm, lx, lz, q0, GH.cengaScala * (1 + 1.2 * fr));
+                emetti(t, ix, iz, sm, lx, lz, q0, GH.cengaScala * (1 + 1.2 * fr) * (1 - (1 - MP.scala) * smoothstep(MP.piena, MP.ripida, pf)));
                 if (o.conta) o.conta.cenge = (o.conta.cenge ?? 0) + 1;   // misure in Node
                 return;
               }
@@ -1406,10 +1406,12 @@ export function* posizionaVegetazioneAPezzi(o, budget = 2.5) {
               const nx = px + ux * d * f, nz = pz + uz * d * f;
               if (Math.abs(nx) > half - 1 || Math.abs(nz) > half - 1) continue;
               trova(nx, nz);
-              const qn = quota();
-              if (!asciutta() || qn > ph + GH.sopra || pendenzaFine() > MP.nessuno
+              const qn = quota(), pn = pendenzaFine();
+              if (!asciutta() || qn > ph + GH.sopra || pn > MP.nessuno
                 || (sottoParete() && qn - trovaPiede().h > GH.sopra)) continue;
-              emetti(t, ix, iz, sm, nx, nz, qn, (1 + 1.2 * fr) * (lontano && f === 1 ? GH.grandi : 1));
+              // Anche al piede la scala cala con la pendenza (niente massi enormi sul ghiaione ripido).
+              const rid = 1 - (1 - MP.scala) * smoothstep(MP.piena, MP.ripida, pn);
+              emetti(t, ix, iz, sm, nx, nz, qn, (1 + 1.2 * fr) * (lontano && f === 1 ? GH.grandi : 1) * rid);
               if (o.conta) o.conta.piede = (o.conta.piede ?? 0) + 1;
               // Ghiaione: spesso un secondo masso, più piccolo, subito sotto la parete.
               if (((h >>> 8) & 0xff) / 256 < GH.secondo) {
@@ -1418,7 +1420,7 @@ export function* posizionaVegetazioneAPezzi(o, budget = 2.5) {
                   trova(sx, sz);
                   const qs = quota();
                   if (asciutta() && qs <= ph + GH.sopra && !(sottoParete() && qs - trovaPiede().h > GH.sopra)) {
-                    emetti(t, ix + 7919, iz, sm, sx, sz, qs, 0.6 * (1 + 1.2 * fr));
+                    emetti(t, ix + 7919, iz, sm, sx, sz, qs, 0.6 * (1 + 1.2 * fr) * (1 - (1 - MP.scala) * smoothstep(MP.piena, MP.ripida, pendenzaFine())));
                   }
                 }
               }
