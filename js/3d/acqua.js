@@ -96,9 +96,11 @@ export function creaNastro(t, mat, passo = Infinity, quota = null, sezione = SEZ
     {
       const C = CASCATE, da = mat.color, bi = new THREE.Color(C.schiuma), fatt = [bi.r / da.r, bi.g / da.g, bi.b / da.b];
       for (let i = 0; i < q; i++) {
-        const a = Math.max(0, i - 1), b = Math.min(q - 1, i + 1);
+        // Pendenza su almeno 15 m: fra punti a 2,5 m il piccolo salto di una confluenza sembrava una cascata.
+        let a = Math.max(0, i - 1), b = Math.min(q - 1, i + 1);
+        while (Math.hypot(pt[b * 4] - pt[a * 4], pt[b * 4 + 1] - pt[a * 4 + 1]) < 15 && (a > 0 || b < q - 1)) { if (a > 0) a--; if (b < q - 1) b++; }
         const d = Math.hypot(pt[b * 4] - pt[a * 4], pt[b * 4 + 1] - pt[a * 4 + 1]);
-        const f = d > 0 ? smooth01(C.rapide[0], C.rapide[1], (pt[a * 4 + 2] - pt[b * 4 + 2]) / d) : 0;
+        const f = d >= 15 ? smooth01(C.rapide[0], C.rapide[1], (pt[a * 4 + 2] - pt[b * 4 + 2]) / d) : 0;
         if (f <= 0) continue;
         for (let j = 0; j < k; j++) {
           const centro = 1 - 0.35 * Math.abs(sezione[j]);
@@ -107,18 +109,6 @@ export function creaNastro(t, mat, passo = Infinity, quota = null, sezione = SEZ
       }
     }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
-    // Rapide animate (ACQUA_SCHIUMA): dalla pendenza del pelo, piene al centro e sfumate verso le sponde.
-    const C = CASCATE, rap = new Float32Array(q * k);
-    let alcuna = false;
-    for (let i = 0; i < q; i++) {
-      const a = Math.max(0, i - 4), b = Math.min(q - 1, i + 4);
-      const d = Math.hypot(pt[b * 4] - pt[a * 4], pt[b * 4 + 1] - pt[a * 4 + 1]);
-      const f = d > 0 ? smooth01(C.vortici[0], C.vortici[1], (pt[a * 4 + 2] - pt[b * 4 + 2]) / d) : 0;
-      if (f <= 0) continue;
-      alcuna = true;
-      for (let j = 0; j < k; j++) rap[i * k + j] = f * (1 - 0.6 * Math.abs(sezione[j]));
-    }
-    if (alcuna) geo.setAttribute('aRapida', new THREE.BufferAttribute(rap, 1));
   }
   geo.setIndex(indici);
   geo.computeVertexNormals();
@@ -133,9 +123,10 @@ export function creaNastro(t, mat, passo = Infinity, quota = null, sezione = SEZ
 // nebulizzata che salgono, si allargano e svaniscono, animati nello shader (nessun lavoro per fotogramma sulla CPU): uno ogni
 // `ogni` m di caduta, al più `massimo` per blocco, `sbuffi` punti ciascuno, alti e larghi secondo la caduta e il fiume.
 export const CASCATE = { schiuma: '#e6eef0', rapide: [0.12, 0.45], salto: 0.3, minimo: 2, ogni: 18, massimo: 60, sbuffi: 9,
-  // Rapide: schiuma animata da `vortici[0]` di pendenza del pelo (piena a `vortici[1]`); sbuffi piccoli anche lungo i tratti
-  // ripidi senza salto (pendenza oltre `torrente`), uno ogni `ogniRapide` m di caduta.
-  vortici: [0.05, 0.22], torrente: 0.1, ogniRapide: 10,
+  // Rapide (decisione dell'utente: niente schiuma a ghirigori sull'acqua, che compariva anche in piano alle confluenze): dove
+  // il pelo scende oltre `torrente` (misurato su almeno `finestra` m) sbuffi come alle cascate, uno ogni `ogniRapide` m di
+  // caduta, più piccoli e con meno punti dove la pendenza è bassa (piena a `piena`).
+  torrente: 0.05, piena: 0.3, ogniRapide: 10, finestra: 30,
   colore: '#dfe8ea', opacita: 0.32, dimensione: 3.2, velocita: 0.22 };
 const smooth01 = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -165,12 +156,15 @@ function creaSpruzzi(tracciati) {
       const d = Math.hypot(t[i * 4 + 4] - t[i * 4], t[i * 4 + 5] - t[i * 4 + 1]), dh = t[i * 4 + 2] - t[i * 4 + 6];
       const ripido = d > 0 && dh / d > C.salto;
       if (ripido) caduta += dh;
-      // Rapide senza salto: uno sbuffo piccolo ogni `ogniRapide` m di caduta lungo il tratto ripido.
-      if (!ripido && d > 0 && dh / d > C.torrente) {
-        rapida += dh;
+      // Rapide senza salto: pendenza del pelo su almeno `finestra` m (un salto alla confluenza non è una rapida).
+      let jF = i + 1, dF = d;
+      while (jF < m - 1 && dF < C.finestra) { dF += Math.hypot(t[jF * 4 + 4] - t[jF * 4], t[jF * 4 + 5] - t[jF * 4 + 1]); jF++; }
+      const pend = dF >= C.finestra ? (t[i * 4 + 2] - t[jF * 4 + 2]) / dF : 0;
+      if (!ripido && pend > C.torrente) {
+        rapida += Math.max(0, dh);
         if (rapida >= C.ogniRapide) {
-          const w = t[i * 4 + 7], sc = 0.8 + 0.25 * w;
-          for (let k = 0; k < 5; k++) {
+          const f = smooth01(C.torrente, C.piena, pend), w = t[i * 4 + 7], sc = (0.6 + 0.22 * w) * (0.55 + 0.45 * f);
+          for (let k = 0, nk = 3 + Math.round(2 * f); k < nk; k++) {
             const a = (k * 2.39996 + i) % (2 * Math.PI), r = 0.4 + 0.6 * (((k * 7 + i * 13) % 11) / 11);
             base.push(t[i * 4 + 4], t[i * 4 + 6] + 0.2, t[i * 4 + 5]);
             fase.push(((k * 0.618034 + i * 0.37) % 1));
@@ -260,13 +254,10 @@ const S_ = SUPERFICIE_ACQUA, f_ = (v) => v.toFixed(4);
 const DIR_ONDE = [[0.8, 0.6], [-0.45, 0.89], [0.96, -0.28], [-0.74, -0.67], [0.21, 0.98], [0.53, -0.85]];
 const PESI_ONDE = [1, 0.8, 0.65, 0.5, 0.35, 0.45];
 const ACQUA_VERT = `#include <common>
-attribute float aRapida;
-varying float vRapida;
 varying vec3 vPosAcqua;`;
 const ACQUA_FRAG_PARS = `#include <common>
 uniform float uTempoAcqua;
 uniform vec2 uOrigineAcqua;
-varying float vRapida;
 varying vec3 vPosAcqua;`;
 const ACQUA_NORMALE = `#include <normal_fragment_begin>
 {
@@ -282,20 +273,7 @@ ${DIR_ONDE.map(([x, z], i) => `  { vec2 d = vec2(${f_(x)}, ${f_(z)}); gA += d * 
   gA *= ${f_(S_.onde)} * mA * lA;
   normal = normalize(normal - (viewMatrix * vec4(gA.x, 0.0, gA.y, 0.0)).xyz);
 }`;
-// Rapide (richiesta dell'utente: torrente ripido «più indefinito e vorticoso con schiuma bianca»): dove il nastro ha aRapida
-// (pendenza del pelo, CASCATE.vortici) chiazze di schiuma che ruotano e scorrono, animate nello shader; il bianco prende la
-// stessa luce dell'acqua (di notte non brilla). Laghi e mare non hanno l'attributo: 0.
-const ACQUA_SCHIUMA = `if (vRapida > 0.01) {
-  vec2 pS = (vPosAcqua.xz + uOrigineAcqua) * ${f_(1 / 2.2)};
-  float tS = uTempoAcqua;
-  vec2 qS = pS + vec2(sin(pS.y * 1.3 + tS * 1.9), cos(pS.x * 1.1 - tS * 2.3)) * 0.9;
-  float nS = sin(qS.x * 2.1 + tS * 2.7) * sin(qS.y * 1.7 - tS * 3.1) + 0.5 * sin((qS.x + qS.y) * 3.3 - tS * 4.0);
-  float wS = smoothstep(0.15 - 0.5 * vRapida, 0.9 - 0.4 * vRapida, nS) * vRapida;
-  vec3 luceS = outgoingLight / max(diffuseColor.rgb, vec3(0.04));
-  outgoingLight = mix(outgoingLight, luceS * ${f_(0.82)}, clamp(wS, 0.0, 0.9));
-}
-`;
-const ACQUA_RIFLESSO = ACQUA_SCHIUMA + `#ifdef USE_FOG
+const ACQUA_RIFLESSO = `#ifdef USE_FOG
 {
   float fA = pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), ${f_(S_.potenza)});
   outgoingLight = mix(outgoingLight, min(fogColor * ${f_(S_.cielo)}, vec3(1.0)), fA * ${f_(S_.riflesso)});
@@ -305,7 +283,7 @@ const ACQUA_RIFLESSO = ACQUA_SCHIUMA + `#ifdef USE_FOG
 function shaderAcqua(sh) {
   Object.assign(sh.uniforms, UNIFORMI_ACQUA);
   sh.vertexShader = sh.vertexShader.replace('#include <common>', ACQUA_VERT)
-    .replace('#include <project_vertex>', '#include <project_vertex>\n  vPosAcqua = (modelMatrix * vec4(transformed, 1.0)).xyz;\n  vRapida = aRapida;');
+    .replace('#include <project_vertex>', '#include <project_vertex>\n  vPosAcqua = (modelMatrix * vec4(transformed, 1.0)).xyz;');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', ACQUA_FRAG_PARS)
     .replace('#include <normal_fragment_begin>', ACQUA_NORMALE)
     .replace('#include <opaque_fragment>', ACQUA_RIFLESSO);

@@ -5294,3 +5294,12 @@ distanze diverse, e il fiume non deve tenere la direzione rettilinea. Misurato: 
   fiume +10–15 %; sbocchi invariati; laghi, villaggi, mulini invariati; rocche spostate 1–3.
 - Limite: provato a ω più alti (1,6–1,9) e λ più lunghe: le anse si chiudono ad anello, raddoppiano i corsi vicini e le
   pieghe; il guadagno visibile viene dalla deriva.
+
+## ACQUE: rapide con sbuffi invece della schiuma a ghirigori (01/12/2026) — fatto, da provare
+
+Decisione dell'utente: la schiuma animata delle rapide (#387, texture bianca a ghirigori nello shader) compariva anche
+sull'acqua calma alle confluenze (il pelo dell'affluente scende a quello del fiume in pochi metri) e non piace. Tolta
+(`aRapida`, `ACQUA_SCHIUMA`). Dove il pelo scende davvero (oltre `CASCATE.torrente` 5 %, misurato su almeno 30 m) ci sono
+sbuffi come alle cascate, uno ogni 10 m di caduta, più piccoli e con meno punti dove la pendenza è bassa (pieni al 30 %).
+Anche la schiarita bianca delle cascate misura la pendenza su almeno 15 m (prima fra punti a 2,5 m: si accendeva sul salto
+della confluenza). Solo `js/3d/acqua.js`; lo shader dell'acqua torna più leggero (niente calcolo per pixel della schiuma).
