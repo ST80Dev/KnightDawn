@@ -378,18 +378,24 @@ export function creaAcqueScena(acqua, meta, colore, centro, coloreStrada = null)
           continue;
         }
         // Margine (segnalato dall'utente: contorno a gradini rettilinei con angoli retti): le celle di 7,8 m con almeno un
-        // vertice di palude; ai vertici asciutti l'acqua scende sotto il terreno, così la riva è dove lo specchio lo incontra
-        // (prima i quadrati di 15,6 m si fermavano tutti interi dove il fondo restava sotto il pelo).
-        if (!alt) continue;
+        // vertice di palude, piane al pelo (il più basso dei vertici di palude): la riva è dove il terreno sale sopra lo
+        // specchio. Prima i vertici asciutti scendevano sotto il terreno e facevano scarpate d'acqua inclinate, visibili dove il
+        // terreno era più basso (segnalato dall'utente: «terra azzurra» a gradoni al margine).
         for (let sr = 0; sr < P; sr++) for (let sc = 0; sc < P; sc++) {
           const rr = r + sr, cc = c + sc, V = [acqua.palude[rr * cols + cc], acqua.palude[rr * cols + cc + 1], acqua.palude[(rr + 1) * cols + cc], acqua.palude[(rr + 1) * cols + cc + 1]];
           let lv = Infinity;
           for (const v of V) if (!Number.isNaN(v) && v < lv) lv = v;
           if (lv === Infinity) continue;
-          const x0 = -half + cc * cellSize, x1 = x0 + cellSize, z0 = -half + rr * cellSize, z1 = z0 + cellSize;
-          const y = (v, x, z) => (Number.isNaN(v) ? Math.min(lv, alt(x, z) - 0.4) : lv) + SOPRA_PELO;
-          const y00 = y(V[0], x0, z0), y10 = y(V[1], x1, z0), y01 = y(V[2], x0, z1), y11 = y(V[3], x1, z1);
-          pp.push(x0, y00, z0, x0, y01, z1, x1, y10, z0, x1, y10, z0, x0, y01, z1, x1, y11, z1);
+          // Una cella con un solo vertice di palude e il terreno sotto il pelo agli altri tre resterebbe un quadrato d'acqua
+          // sospeso a filo: la si salta (l'acqua finisce sulla cella prima).
+          if (alt) {
+            let sotto = 0, wet = 0;
+            const xs = [-half + cc * cellSize, -half + (cc + 1) * cellSize], zs = [-half + rr * cellSize, -half + (rr + 1) * cellSize];
+            for (let q = 0; q < 4; q++) { if (!Number.isNaN(V[q])) { wet++; continue; } if (alt(xs[q & 1], zs[q >> 1]) < lv - 0.05) sotto++; }
+            if (wet === 1 && sotto === 3) continue;
+          }
+          const x0 = -half + cc * cellSize, x1 = x0 + cellSize, z0 = -half + rr * cellSize, z1 = z0 + cellSize, y = lv + SOPRA_PELO;
+          pp.push(x0, y, z0, x0, y, z1, x1, y, z0, x1, y, z0, x0, y, z1, x1, y, z1);
         }
       }
     }
