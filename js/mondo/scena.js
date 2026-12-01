@@ -1016,6 +1016,18 @@ function paludiSullaCarta(carta, paludi) {
  * Per chi sceglie la copertura del suolo (niente boschi nelle paludi) e per il terreno (`colma`).
  */
 const _palude = { peso: 0, livello: NaN };
+export const MARGINE_PALUDE = { ampiezza: 1.3, lunghezza: 110 };
+/** Vero se entro `r` m dal punto c'è palude (peso oltre 0,3): per tenere fuori villaggi e mulini (js/mondo/siti.js). */
+export function vicinoPalude(carta, x, z, r) {
+  if (!carta.paludi?.length) return false;
+  const o = { peso: 0, livello: NaN };
+  if (pesoPalude(carta, x, z, o).peso > 0.3) return true;
+  for (let rr = 75; rr <= r; rr += 75) {
+    const n = Math.max(8, Math.round(2 * Math.PI * rr / 60));
+    for (let k = 0; k < n; k++) { const a = 2 * Math.PI * k / n; if (pesoPalude(carta, x + rr * Math.cos(a), z + rr * Math.sin(a), o).peso > 0.3) return true; }
+  }
+  return false;
+}
 export function pesoPalude(carta, x, z, out = _palude) {
   out.peso = 0; out.livello = NaN;
   const C = carta.paludi;
@@ -1030,7 +1042,15 @@ export function pesoPalude(carta, x, z, out = _palude) {
     const o = j0 * l.nx + i0;
     const d = (Math.min(1, D[o]) * (1 - fu) + Math.min(1, D[o + 1]) * fu) * (1 - fv)
       + (Math.min(1, D[o + l.nx]) * (1 - fu) + Math.min(1, D[o + l.nx + 1]) * fu) * fv;
-    if (d > 0) { out.peso = smoothstep(0, 1, d); out.livello = l.livello; return out; }
+    // Margine irregolare (segnalato dall'utente: «un bordo dritto lungo un lato intero fra palude e prato»): la distanza dalla
+    // riva della griglia di 62,5 m si sposta di un rumore (`MARGINE_PALUDE`), così il bordo entra ed esce a lingue e baie.
+    if (d > 0) {
+      const dr = (D[o] * (1 - fu) + D[o + 1] * fu) * (1 - fv) + (D[o + l.nx] * (1 - fu) + D[o + l.nx + 1] * fu) * fv;
+      if (dr >= 3) { out.peso = 1; out.livello = l.livello; return out; }
+      const M = MARGINE_PALUDE, e = dr + M.ampiezza * fbm(x, z, (carta.seme ^ 0x1f83d9ab) | 0, M.lunghezza, 3) - M.ampiezza * 0.35;
+      if (e <= 0) return out;
+      out.peso = smoothstep(0, 1, e); out.livello = l.livello; return out;
+    }
   }
   return out;
 }
@@ -1038,12 +1058,20 @@ export function pesoPalude(carta, x, z, out = _palude) {
 /** Palude (SBARRAMENTI.lago): dentro, il terreno sale al livello del fondo colmato. */
 // Chiazze d'acqua nelle paludi (richiesta dell'utente): il fondo colmato non è piano ma ha un micro-rilievo (`scala` m) da
 // `sotto` m sotto il livello a `sopra` m sopra: dove resta sotto c'è acqua bassa (la disegna acqua.js), dove sale c'è terra.
-export const CHIAZZE = { scala: 22, sotto: 0.45, sopra: 0.4, guadagno: 1.6 };
+// Varianza (richiesta dell'utente: «troppi piccoli specchi tutti grandi uguale, distribuzione troppo regolare»): il micro-rilievo
+// somma una scala larga (`larga` m, peso `pesoLargo`: stagni ampi e tratti asciutti) e quella fine, su coordinate piegate da un
+// rumore (`piega` m su `scalaPiega` m): forme e grandezze diverse, a parità d'acqua (media del rumore invariata).
+export const CHIAZZE = { scala: 32, sotto: 0.45, sopra: 0.4, guadagno: 1.6, larga: 140, pesoLargo: 1.8, piega: 14, scalaPiega: 70 };
+function chiazza(seme, x, z) {
+  const K = CHIAZZE;
+  const xp = x + K.piega * fbm(x, z, seme ^ 0x51ed27, K.scalaPiega, 2), zp = z + K.piega * fbm(x + 913, z - 377, seme ^ 0x7f4a7c, K.scalaPiega, 2);
+  return K.pesoLargo * fbm(xp, zp, seme ^ 0x3c6ef3, K.larga, 3) + fbm(xp, zp, seme ^ 0x2c1b3c6d, K.scala, 2);
+}
 function colma(carta, x, z, h) {
   if (!carta.paludi?.length) return h;
   pesoPalude(carta, x, z, _palude);
   if (_palude.peso <= 0) return h;
-  const K = CHIAZZE, m = Math.max(-1, Math.min(1, K.guadagno * fbm(x, z, carta.seme ^ 0x2c1b3c6d, K.scala, 2)));
+  const K = CHIAZZE, m = Math.max(-1, Math.min(1, K.guadagno * chiazza(carta.seme, x, z)));
   const T = _palude.livello + m * (m < 0 ? K.sotto : K.sopra);
   return h < T ? h + (T - h) * _palude.peso : h;
 }
@@ -1228,6 +1256,7 @@ export function lancheBlocco(carta, cx, cz, half, margine = 0) {
   return out;
 }
 
+const _paludeM = { peso: 0, livello: NaN };
 function meandri(carta, fiumi, g, nx, nz, P) {
   const Al = carta.alluvioni;
   if (!Al || Al.modo !== 'abbassa' || !Al.W) return fiumi;
@@ -1275,9 +1304,12 @@ function meandri(carta, fiumi, g, nx, nz, P) {
       while (b < m - 1 && s[b + 1] - s[i] <= 500) b++;
       const pend = s[b] > s[a] ? Math.abs(H(x[a], z[a]) - H(x[b], z[b])) / (s[b] - s[a]) : 1;
       q[i] = Math.min(1, W(x[i], z[i])) * smoothstep(M.pendenza[0], M.pendenza[1], pend);
+      // Nelle paludi (richiesta dell'utente: «non dovrebbe mantenere una traiettoria così rettilinea») come nelle piane.
+      const p = pesoPalude(carta, x[i], z[i], _paludeM).peso;
+      if (p > q[i]) q[i] = p;
       if (q[i] > qMax) qMax = q[i];
     }
-    if (qMax < 0.2 || f[(m - 1) * 4 + 2] < M.bacino) { out.push(f); continue; }
+    if (qMax < 0.2 || f[(m - 1) * 4 + 2] < M.bacino) { out.push(f); continue; }   // i corsi minori restano come sono
     // Segmenti tra punti fissi.
     const tagli = [0];
     for (let i = 1; i < m - 1; i++) if (ancore.has(f[i * 4] + ',' + f[i * 4 + 1])) tagli.push(i);

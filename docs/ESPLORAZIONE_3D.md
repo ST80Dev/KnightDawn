@@ -5252,3 +5252,21 @@ affluente che gli scorre accanto nella stessa piana.
 - Misure (4 semi): km paralleli (un altro corso a 80–500 m, direzione entro 18°) dal 17–23 % al 5–9 % dei km; lontano 700 m
   dalle confluenze dal 9–15 % allo 0,3–1,4 %. Km di fiume da 1562–2173 a 948–1178 (ef0433c: 1361–1680). Laghi +2–28 % di
   superficie, paludi più numerose e più piccole; rocche spostate 4–13 per seme; villaggi e mulini invariati.
+
+## ACQUE: paludi più varie, fiumi sinuosi nelle paludi (01/12/2026) — fatto, misurato, da provare
+
+Segnalazione dell'utente: troppi specchi d'acqua piccoli, tutti uguali e distribuiti in modo regolare; il fiume attraversa la
+palude dritto come una strada.
+- **Chiazze** (`CHIAZZE`, `chiazza`): il micro-rilievo somma una scala larga (`larga` 140 m, peso `pesoLargo` 1,8: stagni
+  ampi e tratti asciutti) e una fine (`scala` 32 m), su coordinate piegate (`piega` 14 m). Stessa acqua (50 % della palude);
+  specchi da 8508 a 3332 (570549) e da 1369 a 534 (48213), p90 dell'area da ~2600–3600 a 1600–4600 m², i più grandi ettari.
+- **Meandri nelle paludi** (`meandri`): il peso della palude conta come la piana alluvionale (solo per i corsi sopra
+  `MEANDRI.bacino`: i minori restano come sono, dopo la segnalazione sullo zig-zag).
+- **Margine irregolare** (`MARGINE_PALUDE`, segnalato dall'utente: un bordo dritto lungo un lato intero): in `pesoPalude` la
+  distanza dalla riva (passi di 62,5 m) si sposta di un rumore di ±1,3 passi su ~110 m; l'interno (oltre 3 passi) non cambia.
+  Il bordo dritto del colore del terreno viene però anche dal bioma PALUDE della cella da 1 km in `vegetazione.js` (sessione
+  VEGETAZIONE).
+- **Niente villaggi, ovili e mulini nelle paludi** (`SITI.palude`, `vicinoPalude`): entro 300 m da una palude il sito non è
+  all'asciutto (`fuoriAcqua`) e si sposta. Su 4 semi: 9–16 villaggi e 1–6 mulini per seme spostati; numeri per tipo invariati;
+  nessuna rocca e nessun ovile era entro 300 m. Un dosso rialzato dentro la palude il generatore non lo distingue.
+- Sbocchi e piana invariati (0 fiumi senza sbocco; pelo sopra il terreno di fianco 1 %).

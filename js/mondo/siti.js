@@ -16,7 +16,7 @@
 // Solo operazioni dal risultato esatto (+ − × ÷, sqrt, floor) e hash su interi: uguale in ogni browser.
 
 import { ACQUA, BIOMA } from './carta.js';
-import { quotaMondo, distanzaAcqua, scavaFiumi, livelloLago, spianaLuoghi, aggiornaTerrenoBase } from './scena.js';
+import { quotaMondo, distanzaAcqua, scavaFiumi, livelloLago, spianaLuoghi, aggiornaTerrenoBase, vicinoPalude } from './scena.js';
 import { derivaSeme, hash2 } from './rumore.js';
 import { distanzaDa } from './verifica.js';
 import { ripianificaLuogo, dentroPoligono } from './luoghi.js';
@@ -66,6 +66,7 @@ export const SITI = {
   // il bacino è grande, cioè in basso: sopra i 600 m solo 29 celle su 1875 hanno acqua dolce entro 400 m, e con il
   // limite di pianura la montagna restava vuota (misurato sul seme 570549). Un paese di montagna vive di sorgenti e
   // di pozzi, che la Carta non disegna, quindi il limite cresce con la quota.
+  palude: { entro: 300, tipi: ['villaggio', 'ovile', 'mulino'] },   // m dalle paludi fini (scena.js, vicinoPalude)
   villaggioAcqua: 650,              // m in pianura
   villaggioAcquaMonte: 2200,        // m sopra `villaggioQuota`
   villaggioQuota: [250, 900],       // m: fra queste due quote il limite passa dall'uno all'altro
@@ -309,6 +310,8 @@ export function sottAcqua(carta, x, z, seed = derivaSeme(carta.seme, 101)) {
  */
 export function fuoriAcqua(carta, x, z, tipo, seed = derivaSeme(carta.seme, 101)) {
   if (sottAcqua(carta, x, z, seed)) return false;
+  // Niente villaggi, ovili e mulini dentro le paludi e sui loro margini (segnalato dall'utente).
+  if (SITI.palude.tipi.includes(tipo) && vicinoPalude(carta, x, z, SITI.palude.entro)) return false;
   for (const [r, n, ammessi] of SITI.asciutto.cerchi[tipo] ?? SITI.asciutto.cerchi.altro) {
     let bagnati = 0;
     for (let k = 0; k < n; k++) {
