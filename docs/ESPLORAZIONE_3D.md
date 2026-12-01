@@ -4824,3 +4824,19 @@ da un punto 300 m più alto ~1 %; dal bordo della piana +50 m a ~1,8 km e +300 m
   villaggi e mulini invariati nel numero, siti in acqua 0, verifiche come prima; laghi di sbarramento −0…−26 e paludi
   −20…−31 per mondo (le conche dei fondovalle spariscono con lo spianamento); generazione +0–2 s su ~30–40 (Node).
   Scavi dei fiumi oltre 30 m invariati (≤ 0,6 km per mondo). `VERSIONE_GENERATORE` `+piane-1`.
+
+## Acqua: colore uniforme, ondine e riflessi (01/12/2026) — fatto, da provare
+
+Segnalato dall'utente (screenshot di un lago): l'acqua cambiava colore con la profondità e lasciava vedere il declivio del
+fondo anche al largo, a bande. Causa: l'acqua era trasparente all'86–88 % e il fondo illuminato si vedeva attraverso.
+- `materialeAcqua` (acqua.js), unico per laghi, fiumi, mare, blocco e orizzonte (anche il mare di orizzonte.js e quello di
+  Tavullia): opaco, colore uniforme; solo i bordi sfumati dei fiumi nel blocco restano trasparenti (alfa per vertice). Nello
+  shader (stesso programma per tutti, coordinate del mondo: nessuna riga al limite del blocco) tre onde piegano appena la
+  normale e, verso l'orizzonte, l'acqua prende un poco il colore del cielo (fresnel verso il colore della nebbia, al più 25 %).
+  Tempo e origine in `UNIFORMI_ACQUA`, aggiornati una volta per fotogramma (`aggiornaAcqua` in main.js). `SUPERFICIE_ACQUA`
+  per ritoccare ampiezza, scale, velocità e riflesso.
+- Schiaritura sulla riva: non fatta. I laghi sono quadrati da ~31 m: senza la profondità per pixel la schiaritura sarebbe una
+  fascia di decine di metri, non i pochi metri chiesti.
+- Prestazioni: triangoli e chiamate invariati; l'acqua opaca non mescola più il fondo (meno lavoro di fusione), lo shader
+  aggiunge tre coseni e una normalizzazione per pixel d'acqua. ms della GPU da misurare sulla scheda vera (F4, «acqua, cielo ed
+  effetti», budget 1,5 ms).
