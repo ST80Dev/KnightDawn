@@ -63,6 +63,17 @@ borgo di partenza, senza committenti di casata.
 - **Limiti per incarico intero** (`Incarichi.LIMITI`): Veglia oro +5, Onore ±1, Esperienza 10, stima ±1; dopo
   l'investitura oro 8 × rischio, Onore ±2, Esperienza 6 × rischio, stima ±3. Solo Storia.
 
+- **Mete raggiungibili (1/12/2026, richiesta dell'utente).** Un incarico non blocca mai la partita. All'offerta i siti
+  si scelgono solo fra quelli raggiungibili dal luogo dell'offerta sulla rete di viaggio della Carta (strade, fuori
+  strada, traghetti e barcaioli anche a pagamento: `componenteViaggio` in `js/mondo/viaggio.js`, `raggiungibile` in
+  main.js, filtro `va` di `Incarichi.sitoVicino`); un incarico con la porta del borgo di partenza non si offre se il
+  borgo non si raggiunge. Durante l'incarico (ogni 15 s, `controllaMeteImpraticabili`): se una meta aperta
+  (`Incarichi.mete`) non si raggiunge più dalla posizione del cavaliere, l'incarico si annulla senza costi
+  (`Incarichi.annulla`, esito `annullato`, motivo `impraticabile`; diario «strada impraticabile», cronaca). Al
+  caricamento (`Incarichi.controllaMondo` con `postoEsiste`): un luogo d'origine o un sito legato che non esiste più
+  (id fuori dall'elenco, tipo diverso, spostato di oltre 60 m) annulla l'incarico senza costi (motivo `cambiato`). Un
+  incarico annullato si può offrire di nuovo.
+
 ## 2. Verifica automatica (la prova principale)
 
 `node tools/verifica_incarichi.js` (`--dettagli`: scontri; `--mondi 570549,777`: mondi generati, ~6 s a seme). Esce con 1

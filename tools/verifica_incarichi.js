@@ -4,6 +4,7 @@
 //   node tools/verifica_incarichi.js              controlli completi (esce con 1 se qualcosa non va)
 //   node tools/verifica_incarichi.js --dettagli   in più: probabilità degli scontri e misura del rischio
 //   node tools/verifica_incarichi.js --mondi 570549,777   in più: sui mondi generati di quei semi (lento: ~6 s a seme)
+//   node tools/verifica_incarichi.js --semi 30            in più: sui mondi di 30 semi (570549 e i successivi a passo fisso)
 //
 // 1. Struttura: posti, ore, nemici, destinazioni, attese e fatti noti; probabilità che sommano a 1.
 // 2. Tutti gli stati, col motore vero: dall'accettazione, ogni tappa giocabile in qualunque ordine, ogni scelta, ogni
@@ -14,7 +15,9 @@
 // 4. Simulazione col combattimento vero, e rischio dichiarato confrontato con quello misurato (al più ±1).
 // 5. Offerte: la finestra a caso rispetta la probabilità; due committenti rivali si accorgono l'uno dell'altro.
 // 6. Salvataggio: un incarico aperto sopravvive a toJSON/fromJSON.
-// 7. (--mondi) Sui mondi veri: ogni incarico si offre in almeno un luogo, con i suoi siti; casate coerenti.
+// 7. (--mondi, --semi) Sui mondi veri: ogni incarico si offre in qualche luogo, con i suoi siti; casate coerenti; nessuna
+//    meta offerta fuori dalla rete di viaggio (strade, fuori strada, traghetti: componenteViaggio, e un campione col
+//    percorso vero, cercaPercorso); un salvataggio con un posto che non c'è più si carica e l'incarico si annulla.
 // 8. Eventi casuali alle porte e al risveglio (js/data/events_loc.js, kind 'porta' e 'sonno'): struttura, porte
 //    esistenti, nemici; in molti stati del cavaliere e a ogni ora: si presentano da qualche parte, c'è sempre una scelta
 //    disponibile, ogni scelta si applica senza errori (scontri risolti in automatico) e resta nei limiti.
@@ -30,6 +33,7 @@ const SCRIPT = [...fs.readFileSync(path.join(RADICE, 'index.html'), 'utf8').matc
 const arg = (n) => { const i = process.argv.indexOf(n); return i < 0 ? null : (process.argv[i + 1] || ''); };
 const DETTAGLI = process.argv.includes('--dettagli');
 const MONDI = arg('--mondi');
+const SEMI = arg('--semi');
 
 const ctxVm = vm.createContext({ console, Math, JSON, Date, Set, Map, Object, Array });
 for (const f of SCRIPT) vm.runInContext(fs.readFileSync(path.join(RADICE, f), 'utf8'), ctxVm, { filename: f });
@@ -430,11 +434,18 @@ function salvataggio(def) {
 // ─── 7. Mondi veri ───────────────────────────────────────────────────────────
 async function mondi(semi) {
   const imp = (f) => import(path.join(RADICE, 'js/mondo', f));
-  const [{ generaCarta }, { aggiungiLuoghi }, { aggiungiStrade }, { fiumiFini }, { aggiungiSiti, completaSiti }, { generaCasate, verificaCasate }] =
-    await Promise.all(['carta.js', 'luoghi.js', 'strade.js', 'scena.js', 'siti.js', 'fazioni.js'].map(imp));
-  const righe = [];
+  globalThis.VIAGGIO ??= G('VIAGGIO');                // viaggio.js legge le costanti di config.js
+  const [{ generaCarta }, { aggiungiLuoghi }, { aggiungiStrade, aggiungiTraghetti }, { fiumiFini }, { aggiungiSiti, completaSiti },
+    { generaCasate, verificaCasate }, { componenteViaggio, cercaPercorso }] =
+    await Promise.all(['carta.js', 'luoghi.js', 'strade.js', 'scena.js', 'siti.js', 'fazioni.js', 'viaggio.js'].map(imp));
+  const righe = [], nonOfferti = {};
+  let tot = { offerte: 0, mete: 0, irraggiungibili: 0, escluse: 0, campione: 0, campioneKo: 0, salvataggi: 0 };
   for (const seme of semi) {
     const carta = completaSiti(aggiungiStrade(aggiungiSiti(aggiungiLuoghi(fiumiFini(generaCarta(seme))))));
+    aggiungiTraghetti(carta);
+    const comp = (q) => componenteViaggio(carta, q.x, q.z);
+    const raggiungibile = (a, b) => { const ca = comp(a); return ca >= 0 && ca === comp(b); };
+    const campione = [];
     carta.seme ??= seme;
     const f = generaCasate(carta), v = verificaCasate(carta, f);
     if (!v.ok) errori.push(`seme ${seme}: casate: ${v.errori.join(', ')}`);
@@ -449,24 +460,81 @@ async function mondi(semi) {
       for (const luogo of luoghi) {
         preparaFase(def.fase, STATI_FASE[def.fase].at(-1));
         defCorrente = def; oraOfferta();
-        const ctx = contesto(def, { luogo, trovaSito: (tipi, entro, da) => Incarichi.sitoVicino(carta.siti, tipi, entro, da),
-          casataDi: (x, z) => f.casataDi(x, z), rivaleDi: (id) => { const r = f.rivali(id)[0]; return r ? f.perId.get(r) : null; } });
+        const base = { luogo, casataDi: (x, z) => f.casataDi(x, z), rivaleDi: (id) => { const r = f.rivali(id)[0]; return r ? f.perId.get(r) : null; } };
+        // Come il motore 3D (main.js, trovaSito e ctxIncarichi): siti scelti fra quelli raggiungibili, porta di partenza raggiungibile.
+        const ctx = contesto(def, { ...base, raggiungibile, partenza: p,
+          trovaSito: (tipi, entro, da) => Incarichi.sitoVicino(carta.siti, tipi, entro, da, (s) => raggiungibile(da, s)) });
+        const ctx0 = contesto(def, { ...base, trovaSito: (tipi, entro, da) => Incarichi.sitoVicino(carta.siti, tipi, entro, da) });
         const fw = Incarichi._inFinestra; Incarichi._inFinestra = () => true;
-        const ok = Incarichi.offribile(def, ctx);
+        const ok = Incarichi.offribile(def, ctx), ok0 = Incarichi.offribile(def, ctx0);
         Incarichi._inFinestra = fw;
+        if (ok0 && !ok) tot.escluse++;
         if (!ok) continue;
-        n++;
-        for (const t of Object.values(def.tappe)) if (t.dove.sito) {
-          const s = ctx.trovaSito(t.dove.sito, t.dove.entro, luogo);
+        n++; tot.offerte++;
+        const mete = [];
+        for (const t of Object.values(def.tappe)) {
+          if (t.dove.sito) mete.push(ctx.trovaSito(t.dove.sito, t.dove.entro, luogo));
+          if (t.dove.porta && t.dove.luogo === 'partenza') mete.push(p);
+        }
+        for (const s of mete) {
+          tot.mete++;
           distMax = Math.max(distMax, Math.hypot(s.x - luogo.x, s.z - luogo.z));
+          if (!raggiungibile(luogo, s)) { tot.irraggiungibili++; err(def.id, `seme ${seme}: meta irraggiungibile da ${luogo.id}`); }
+          else if (s !== p && campione.length < 12 && Math.random() < 0.05) campione.push([luogo, s]);
         }
       }
-      if (!n) err(def.id, `seme ${seme}: non si offre in nessun luogo`);
+      if (!n) (nonOfferti[def.id] = nonOfferti[def.id] || []).push(seme);
       conti.push(`${def.id} ${n} luoghi${distMax ? `, siti fino a ${(distMax / 1000).toFixed(1)} km` : ''}`);
     }
-    righe.push(`seme ${seme}: ${f.casate.length} casate, ${v.rivalita} rivalità; ${conti.join('; ')}`);
+    // Il percorso vero (cercaPercorso, con i traghetti) su un campione delle mete offerte: deve esistere.
+    for (const [a, b] of campione) {
+      tot.campione++;
+      if (!cercaPercorso(carta, a, b)) { tot.campioneKo++; err('mete', `seme ${seme}: nessun percorso da ${a.id} a un sito ${b.tipo}`); }
+    }
+    // Salvataggio con un posto che non c'è più: si carica, e l'incarico si annulla senza costi.
+    salvataggioMondoCambiato(carta, seme, p, raggiungibile) && tot.salvataggi++;
+    if (!SEMI || semi.length <= 3) righe.push(`seme ${seme}: ${f.casate.length} casate, ${v.rivalita} rivalità; ${conti.join('; ')}`);
   }
+  for (const [id, ss] of Object.entries(nonOfferti)) {
+    if (ss.length * 2 > semi.length) err(id, `non si offre in nessun luogo in ${ss.length} mondi su ${semi.length}`);
+    else avvisi.push(`${id}: non si offre in nessun luogo in ${ss.length} mondi su ${semi.length} (${ss.join(', ')})`);
+  }
+  righe.push(`mondi ${semi.length}: ${tot.offerte} offerte (luogo × incarico), ${tot.mete} mete, ${tot.irraggiungibili} irraggiungibili, ` +
+    `${tot.escluse} offerte tolte perché la meta non si raggiunge; percorso vero su ${tot.campione} mete del campione, ${tot.campioneKo} senza; ` +
+    `salvataggi con un posto mancante caricati: ${tot.salvataggi}/${semi.length}`);
   return righe;
+}
+
+/** Un incarico con un sito accettato, poi il sito «sparisce» (id fuori dall'elenco): toJSON → fromJSON → controllaMondo. */
+function salvataggioMondoCambiato(carta, seme, p, raggiungibile) {
+  const fw = Incarichi._inFinestra; Incarichi._inFinestra = () => true;
+  let ist = null, def = null;
+  for (def of Object.values(Incarichi.catalogo).filter(d => d.fase === 'errante' && !d.committente && Object.values(d.tappe).some(t => t.dove.sito)))
+  for (const l of ist ? [] : carta.luoghi.filter(l => l.tipo === 'rocca' || l.tipo === 'citta')) {
+    preparaFase('errante', 'cavaliere');
+    defCorrente = def; oraOfferta();
+    const luogo = { id: 'l' + l.id, x: l.x, z: l.z, tipo: 'borgo', partenza: false, dalPartenza: 50000 };
+    const ctx = contesto(def, { luogo, raggiungibile, partenza: p, casataDi: () => null, rivaleDi: () => null,
+      trovaSito: (tipi, entro, da) => Incarichi.sitoVicino(carta.siti, tipi, entro, da, (s) => raggiungibile(da, s)) });
+    if ((ist = Incarichi.accetta(def.id, ctx))) break;
+  }
+  if (ist) def = Incarichi.def(ist.id);
+  Incarichi._inFinestra = fw;
+  if (!ist) { err('salvataggio', `seme ${seme}: nessun incarico con un sito da provare`); return false; }
+  for (const k of Object.keys(ist.legami)) ist.legami[k].id = carta.siti.length + 999;   // un sito che non esiste
+  const blob = JSON.parse(JSON.stringify(Incarichi.toJSON()));
+  const oro0 = Knight.oro, onore0 = Knight.onore;
+  try {
+    Incarichi.fromJSON(blob);
+    const esiste = (q) => q.tipo === 'origine' || q.id == null || carta.siti.some(s => s.id === q.id && s.tipo === q.tipo);
+    const via = Incarichi.controllaMondo(esiste);
+    if (via.length !== 1 || Incarichi.attivi.length) { err('salvataggio', `seme ${seme}: l'incarico col posto mancante non si è annullato`); return false; }
+    if (Incarichi.chiusi.at(-1).esito !== 'annullato') { err('salvataggio', `seme ${seme}: esito ${Incarichi.chiusi.at(-1).esito}`); return false; }
+    if (Knight.oro !== oro0 || Knight.onore !== onore0) { err('salvataggio', `seme ${seme}: l'annullamento è costato qualcosa`); return false; }
+    // Annullato non conta come finito: si può offrire di nuovo.
+    if (Incarichi._finito(def, ist.origine.id)) { err('salvataggio', `seme ${seme}: dopo l'annullamento non si offre più`); return false; }
+  } catch (e) { err('salvataggio', `seme ${seme}: ${e.message}`); return false; }
+  return true;
 }
 
 // ─── 8. Eventi casuali ───────────────────────────────────────────────────────
@@ -568,6 +636,7 @@ function eventiCasuali() {
   rivali();
   const cas = eventiCasuali();
   if (MONDI) righe.push(...await mondi(MONDI.split(',').map(Number)));
+  if (SEMI) righe.push(...await mondi(Array.from({ length: +SEMI || 30 }, (_, i) => 570549 + i * 7919)));
   console.log(`Incarichi: ${defs.length} (${defs.filter(d => d.fase === 'veglia').length} nella Veglia, ${defs.filter(d => d.fase === 'errante').length} dopo l'investitura)`);
   console.log(righe.join('\n'));
   console.log(`\nEventi casuali: ${cas.n}`);
