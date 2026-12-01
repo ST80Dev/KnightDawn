@@ -4873,6 +4873,22 @@ lunghe lungo il pendio e meno tornanti. Causa: la ricerca su celle di 20 m facev
   −2 %. Sui piazzali: interno piano (scarto 0), inclinazione trasversale sull'arco 0 in mediana. Tempo invariato.
   `VERSIONE_GENERATORE` `+tornanti-1`.
 
+## Strade sul ripido: fianchi levigati e salite più ripide (01/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente: lungo le strade sul pendio il terreno a fianco era «segmentato», a denti di sega con tagli lineari,
+e sulla strada a monte comparivano buche verso valle. Causa: gli spigoli netti fra ripiano, scarpata e pendio (e la
+chiusura del taglio in 10 m dove la scarpata non raggiungeva il pendio) non stanno sulla maglia da 7,8 m del terreno
+disegnato; dove la maglia sporgeva oltre la quota della strada il nastro veniva alzato (gobbe).
+- `SEZIONE.morbido` / `morbidezza`: la scarpata parte con una rampa quadratica nei primi 8 m e si raccorda al pendio con
+  un minimo/massimo morbido (3 m di quota); sul ripiano la quota resta esatta. `STRADE.scena.ritorno` 10 → 25 m.
+- pmax di tutte le classi +25 % (richiesta dell'utente: tratti dritti più ripidi, meno tornanti).
+- Misura sui tratti in pendio (main → ramo; 570549 / 825636): nastro alzato sopra la maglia 35 → 5,5 % e 32 → 3 %;
+  nastro sospeso 8 → 1,1 % e 6,5 → 0,3 %; scarto maglia/terreno vero accanto alla strada (denti) mediana 1,0 → 0,6 e
+  0,9 → 0,5 m, 90° percentile 1,6 → 1,0 e 1,4 → 0,8 m; tornanti 24 → 12 (570549). Prezzo: fascia toccata più larga
+  (scarto massimo dal terreno naturale entro 24 m, mediana 4,1 → 5,7 e 3,5 → 4,8 m, ma a fianchi dolci). Niente costo
+  per la scheda video. `VERSIONE_GENERATORE` `+fianchi-1`. Restringere la banchina, provato, peggiora (nastro alzato
+  84 %): la maglia da 7,8 m vuole il ripiano largo.
+
 ## Fuori dal prototipo (non farlo ora)
 
 Multiplayer, server/VPS, NPC con IA, mobile/touch, modelli esterni, combattimento in 3D, ombre di
