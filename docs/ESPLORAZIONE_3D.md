@@ -4873,3 +4873,16 @@ fondo anche al largo, a bande. Causa: l'acqua era trasparente all'86–88 % e il
 - Prestazioni: triangoli e chiamate invariati; l'acqua opaca non mescola più il fondo (meno lavoro di fusione), lo shader
   aggiunge tre coseni e una normalizzazione per pixel d'acqua. ms della GPU da misurare sulla scheda vera (F4, «acqua, cielo ed
   effetti», budget 1,5 ms).
+
+## Laghi giganti dopo le piane alluvionali (01/12/2026) — corretto, misurato, da provare
+
+Trovato dalla sessione MONDO: seme 327914 un lago di 1097 km² (45×57 km, profondità mediana 151 m), seme 42424 uno di 443 km².
+Causa (#364): nella fascia della piana il terreno scendeva al letto della Carta, che può stare decine di metri sotto il terreno
+fine; a valle, dove la piana finisce, il fiume corre sul terreno fine più alto: una soglia, e la piana diventava una conca
+chiusa colmata fino allo sfioro. Senza le piane il lago più grande era 17,5 km².
+- `preparaAlluvioni`: il fondo della piana è il terreno fine lungo il corso (minimo su ±60 m), mai più alto più a valle, non
+  il letto della Carta.
+- `laghiSbarramento`: tetto di 20 km² (`SBARRAMENTI.massima`) per laghi e paludi; oltre, solo la parte più bassa.
+- Misura (12 semi): nessun lago oltre 20 km² (327914: 17,5 km²; 42424: 9,6 km²); aree p50/p90/p99 0,20/1,58/7,74 km². Piane
+  larghe entro 3 km da un +300 m 11–13 % (erano 12–14 %); scavi dei fiumi oltre 30 m ≤ 0,5 km per mondo; rocche spostate
+  0–4, villaggi invariati, siti in acqua 0, verifiche come main. `VERSIONE_GENERATORE` `+laghi-tetto-1`.
