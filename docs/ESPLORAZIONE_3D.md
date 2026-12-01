@@ -5385,3 +5385,6 @@ del terreno alla foce), approccio concordato con il cardine (piano B; la migrazi
   6,8–9,5 → 5,1–6,5 → 4,6–5,3 (deriva e flessi del tracciato), piccoli 2,4–2,9 (invariati); sinuosità p50/p95 grandi
   1,35–1,48/2,34–2,55 → 1,06–1,07/1,22–1,26, medi 1,15–1,21/1,67–2,10 → 1,06–1,07/1,23–1,27; corsi che tornano su sé
   stessi 9–12 per seme → 0 (10 semi); corsi entro 30 m 0.
+- **Mai dentro un lago** (segnalato dall'utente: un fiume che corre per km sull'acqua lungo la riva di un lago lungo e
+  stretto): deriva e anse spostavano il corso di lato fin dentro un lago di sbarramento vicino (5,7 km nel seme 570549, terreno
+  2,6–10 m sotto il pelo). Ora lo spostamento si riduce dove cadrebbe in un lago (`livelloLago`), come per versanti e altri corsi.

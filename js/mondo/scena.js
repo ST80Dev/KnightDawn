@@ -1326,6 +1326,9 @@ function meandri(carta, fiumi, g, nx, nz, P) {
     }
     return false;
   };
+  // Mai dentro un lago (segnalato dall'utente: un fiume corre per km sull'acqua lungo la riva di un lago lungo e stretto): la
+  // deriva e le anse spostavano il corso di lato fin dentro un lago di sbarramento vicino (misurato: 5,7 km nel seme 570549).
+  const inLagoM = (x, z) => !Number.isNaN(livelloLago(carta, x, z));
   const out = [];
   let n = 0;
   for (let id = 0; id < fiumi.length; id++) {
@@ -1390,7 +1393,7 @@ function meandri(carta, fiumi, g, nx, nz, P) {
           const h0 = H(AX[k], AZ[k]), dis = M.distacco + 2 * _semiLargo(f[(a + k) * 4 + 2]);
           let r = 1;
           while (r > 0 && (H(AX[k] - wz * yd * r, AZ[k] + wx * yd * r) > h0 + M.sponda + ALLUVIONI.laterale * 1.6 * Math.abs(yd * r)
-            || vicinoAltro(AX[k] - wz * yd * r, AZ[k] + wx * yd * r, id, 2 * dis + Math.abs(yd) * 0.3))) r -= 0.125;
+            || vicinoAltro(AX[k] - wz * yd * r, AZ[k] + wx * yd * r, id, 2 * dis + Math.abs(yd) * 0.3) || inLagoM(AX[k] - wz * yd * r, AZ[k] + wx * yd * r))) r -= 0.125;
           off[k] = yd * r; ox[k] = -wz; oz[k] = wx;
         }
         // Riduzione dolce (media su ±LD/6 di cammino) e nuovo asse.
@@ -1407,7 +1410,7 @@ function meandri(carta, fiumi, g, nx, nz, P) {
           const h0 = H(AX[k], AZ[k]), dis = M.distacco + 2 * _semiLargo(f[(a + k) * 4 + 2]);
           let r = 1;
           while (r > 0 && (H(AX[k] + ox[k] * o2[k] * r, AZ[k] + oz[k] * o2[k] * r) > h0 + M.sponda + ALLUVIONI.laterale * 1.6 * Math.abs(o2[k] * r)
-            || vicinoAltro(AX[k] + ox[k] * o2[k] * r, AZ[k] + oz[k] * o2[k] * r, id, 2 * dis + Math.abs(o2[k]) * 0.3))) r -= 0.125;
+            || vicinoAltro(AX[k] + ox[k] * o2[k] * r, AZ[k] + oz[k] * o2[k] * r, id, 2 * dis + Math.abs(o2[k]) * 0.3) || inLagoM(AX[k] + ox[k] * o2[k] * r, AZ[k] + oz[k] * o2[k] * r))) r -= 0.125;
           rD[k] = r;
         }
         for (let k = 0; k < n0; k++) {
@@ -1477,6 +1480,7 @@ function meandri(carta, fiumi, g, nx, nz, P) {
         while (r > 0 && H(P0.x + vx * y * r, P0.z + vz * y * r) > h0 + M.sponda + ALLUVIONI.laterale * 1.6 * Math.abs(y * r)) r -= 0.125;
         const lontano = xi > 300 && L - xi > 300, dis = M.distacco + 2 * _semiLargo(P0.b);
         while (lontano && r > 0 && vicinoAltro(P0.x + vx * y * r, P0.z + vz * y * r, id, dis)) r -= 0.125;
+        while (r > 0 && inLagoM(P0.x + vx * y * r, P0.z + vz * y * r)) r -= 0.125;
         px.push(P0.x); pz.push(P0.z); nxs.push(vx); nzs.push(vz); pb.push(P0.b); pe.push(P0.e); py.push(y); rr.push(r);
       }
       // Riduzione dolce: minimo e poi media su ~10 punti (mezza onda).
