@@ -4716,6 +4716,20 @@ dei valichi (fondovalle) finivano sott'acqua.
   arriva col traghetto. Il ramo dei carri si spezza lì. Strade sull'acqua dei laghi fini nei 10 semi: 0,14 km (4 tratti di
   27–45 m, ponti e guadi alle rive).
 
+## Strade sul ripido, passo 1: sezione continua (01/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente: sui tornanti in roccia il terreno attorno alla strada era a gradoni, «ripiani segmentati, irreali».
+Causa: `spianaStrade` seguiva solo la strada più vicina; dove due strade, o due gambe dello stesso tornante, a quote
+diverse si contendevano un punto, sulla linea di mezzo il terreno saltava da una scarpata all'altra (8–22 m in 1 m).
+- Ora ogni segmento vicino vuole la sua quota (piano su carreggiata e banchina, scarpata di sterro e di riporto al più
+  0,6, sfumata nel terreno) e il terreno è la media pesata, con peso 1/r⁴ e r = distanza oltre la banchina + 0,4 ×
+  distanza dall'asse + 0,3 m (`SEZIONE`): continua ovunque, esatta sull'asse.
+- Misura (570549 e 259699, cinque strade a tornanti; main → ramo): salto massimo del terreno in 1 m 12–20 m → 4–6 m (resta
+  la parete fra due gambe troppo vicine: passi successivi, piazzali e tornanti più larghi); terreno sull'asse ≠ strada 0 →
+  ≤ 4 cm; celle della mesh oltre 50° 0,5–7,5 % → 0–3,7 %. Bordi della carreggiata oltre 20 cm dal piano 0,8 → 1,2 %,
+  massimo 4,1 → 2,6 m. Villaggi invariati. Costo: invariato a punto (~1,2–1,4 µs presso le strade), griglia del mondo
+  +0,1 s; triangoli invariati. `VERSIONE_GENERATORE` `+sezione-1`.
+
 ## Monasteri: la strada arriva alla porta, rampa in asse (01/12/2026) — fatto, misurato, da provare
 
 Segnalato dall'utente: la strada si fermava molto prima delle mura del monastero e l'ingresso restava sospeso sul pendio.

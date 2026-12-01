@@ -1512,20 +1512,71 @@ const _d = { d: Infinity, lato: 0, semi: 0, h: 0, classe: '' };
  * Quota h con le strade: sulla carreggiata la quota della strada; ai lati scarpate di taglio e di riporto
  * (al più STRADE.scena.scarpata), poi il terreno naturale. Nell'alveo dei fiumi niente (ponti e guadi a parte).
  */
+/** Pesi della sezione continua (spianaStrade): r = oltre la banchina + asse·distanza dall'asse + minimo (m), peso 1/r⁴. */
+export const SEZIONE = { asse: 0.4, minimo: 0.3 };
 export function spianaStrade(carta, x, z, h, esito) {
   const inAcqua = esito && !Number.isNaN(esito.livello);
-  distanzaStrada(carta, x, z, _d);
-  if (_d.d === Infinity) return h;
-  // Nell'alveo: sotto un ponte il fiume resta; al guado il letto sale alla soglia di ghiaia (mai si abbassa).
-  if (inAcqua && _d.tipo !== 2) return h;
-  const S = STRADE.scena, e = Math.max(0, _d.d - _d.semi - _d.banchina);   // carreggiata e banchina piane
-  const f = 1 - smoothstep(S.raccordo, S.raccordo + S.ritorno, e);
-  if (f <= 0) return h;
-  const lo = _d.h - e * S.scarpata, hi = _d.h + e * S.scarpata;
-  let c = h < lo ? lo : h > hi ? hi : h;
-  if (inAcqua && c < h) c = h;
-  return h + f * (c - h);
+  const S = STRADE.scena;
+  if (inAcqua) {
+    // Nell'alveo: sotto un ponte il fiume resta; al guado il letto sale alla soglia di ghiaia (mai si abbassa).
+    distanzaStrada(carta, x, z, _d);
+    if (_d.d === Infinity || _d.tipo !== 2) return h;
+    const e = Math.max(0, _d.d - _d.semi - _d.banchina), f = 1 - smoothstep(S.raccordo, S.raccordo + S.ritorno, e);
+    if (f <= 0) return h;
+    const lo = _d.h - e * S.scarpata, hi = _d.h + e * S.scarpata, c = h < lo ? lo : h > hi ? hi : h;
+    return c < h ? h : h + f * (c - h);
+  }
+  // Sezione continua (segnalato dall'utente: «ripiani segmentati, irreali», gradini a dente di sega fra i tornanti).
+  // Prima contava solo la strada più vicina: dove due strade, o due gambe dello stesso tornante, a quote diverse si
+  // contendevano il punto, sulla linea di mezzo il terreno saltava di colpo da una scarpata all'altra (fino a 8–22 m
+  // in 1 m). Ora ogni strada vicina dà la sua fascia ammessa (piano alla sua quota su carreggiata e banchina, poi
+  // scarpata di sterro e di riporto, che sfuma nel terreno); si prende la fascia comune a tutte. Se le fasce non si
+  // incontrano (gambe troppo vicine per la scarpata), fra i due piani una rampa continua: dal bordo di uno al bordo
+  // dell'altro, in proporzione alla distanza.
+  const n = stradeVicine(carta, x, z, _vic);
+  if (!n) return h;
+  // Ogni segmento vicino vuole la sua quota (piano su carreggiata e banchina, poi scarpata che sfuma nel terreno); il
+  // terreno è la media pesata di queste quote, con peso che cresce molto vicino all'asse: sull'asse di una strada vale la
+  // sua quota (al centimetro anche con l'altra gamba del tornante a pochi metri), fra due gambe una rampa continua.
+  let sw = 0, sv = 0;
+  for (let k = 0; k < n; k++) {
+    const v = _vic[k], e = Math.max(0, v.d - v.semi - v.banchina);
+    const f = 1 - smoothstep(S.raccordo, S.raccordo + S.ritorno, e);
+    const l = v.h - e * S.scarpata, u = v.h + e * S.scarpata;
+    const c = h + f * ((h < l ? l : h > u ? u : h) - h);
+    const r = e + SEZIONE.asse * v.d + SEZIONE.minimo, w = 1 / (r * r * r * r);
+    sw += w; sv += w * c;
+  }
+  return sv / sw;
 }
+
+/**
+ * Segmenti di strada vicini al punto (solo tratti già raffinati), ciascuno per sé: le due gambe di un tornante sono
+ * segmenti diversi dello stesso tratto, e prendendo solo il più vicino del tratto tornava il salto fra le gambe. Per
+ * ognuno distanza, quota nel punto più vicino, semilarghezza e banchina; scrive in `out` (oggetti riusati), restituisce
+ * quanti.
+ */
+function stradeVicine(carta, x, z, out) {
+  const s = carta.strade ? _scena.get(carta) : null;
+  if (!s || !s.indice.size) return 0;
+  const Ci = STRADE.scena.cellaIndice;
+  const l = s.indice.get(Math.floor(x / Ci) * 1000003 + Math.floor(z / Ci));
+  if (!l) return 0;
+  let n = 0;
+  for (let k = 0; k < l.length; k += 2) {
+    const tr = s.tratti[l[k]], f = tr.fine, i = l[k + 1];
+    const ax = f.x[i], az = f.z[i], vx = f.x[i + 1] - ax, vz = f.z[i + 1] - az, l2 = vx * vx + vz * vz;
+    let t = l2 > 0 ? ((x - ax) * vx + (z - az) * vz) / l2 : 0;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const dx = x - ax - vx * t, dz = z - az - vz * t, d = Math.sqrt(dx * dx + dz * dz);
+    if (d > s.raggio) continue;
+    if (!out[n]) out[n] = { d: 0, h: 0, semi: 0, banchina: 0, l: 0, u: 0, p: 0 };
+    const v = out[n++];
+    v.d = d; v.h = f.h[i] + (f.h[i + 1] - f.h[i]) * t; v.semi = f.semi; v.banchina = STRADE.classi[tr.classe].banchina;
+  }
+  return n;
+}
+const _vic = [];
 
 
 /** Solo per gli script di prova in Node: i tratti con il tracciato fine (se cercato). */
