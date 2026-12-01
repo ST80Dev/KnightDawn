@@ -4962,6 +4962,18 @@ due tornanti larghi in alto. Cause: `svolta` a 600 m per tutte le classi (#392) 
   pendii oltre 30° l'errore è l'altezza del taglio, che la maglia da 7,8 m non segue. Rimedio vero: terreno più fitto
   lungo le strade (passo 3 del piano). `VERSIONE_GENERATORE` `+sentieri-1`.
 
+## Villaggi: niente vicoli vuoti né sentieri verso il nulla (02/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente («come tanti»): un villaggio in pendio con vie e terra battuta senza case (una via a U con lo
+spiazzo vuoto), una strada più stretta oltre il villaggio che non porta da nessuna parte, e l'accesso staccato.
+- I vicoli senza centri di casa entro `PIANTA.vuoto` m (14) si tolgono, con i loro terrazzi.
+- Il sentiero verso i campi oltre la piazza (villaggi con una sola strada) non si fa più (`PIANTA.sentiero.campi`).
+- Misura (4 semi, main → ramo): sentieri verso il nulla 103–116 → 0 per seme; vicoli senza case → 0 (le vie senza case
+  rimaste, 13–22 per seme, sono tratti di strada della rete che attraversano il villaggio); case invariate. Capi di
+  strada dentro un villaggio a più di 2 m da piazza e vie: 0–5 per seme già su main (il buco segnalato all'accesso è
+  [probabile] nel disegno 3D, js/3d/villaggio3d.js, da vedere con la sessione delle case). `VERSIONE_GENERATORE`
+  `+villaggi-vuoti-1`.
+
 ## Fuori dal prototipo (non farlo ora)
 
 Multiplayer, server/VPS, NPC con IA, mobile/touch, modelli esterni, combattimento in 3D, ombre di
