@@ -5143,3 +5143,16 @@ allungano il corso il letto finiva sopra il terreno della piana.
 - Effetti collaterali: 1–9 rocche su ~33 spostate o cambiate di tipo per seme; villaggi invariati; paludi +5–20 km² nei
   semi dove dei laghi senza fiume diventano palude; precalcolo ±10 %.
 - Resta (già su `main`, invariato): alcuni emissari nascono a qualche centinaio di metri dalla riva del lago.
+
+## ACQUE: emissari dei laghi della Carta (01/12/2026) — fatto, misurato, da provare
+
+Segnalazione dell'utente: laghi interni con molti immissari e nessun emissario. Causa: in `fiumiFini` i laghi della Carta
+erano foci (pozzi); il corso a valle ripartiva con il solo bacino locale e compariva lontano dalla riva, o mai.
+- Nel mondo generato le celle dei laghi della Carta (`inLago`) non sono più foci: il riempimento le attraversa, l'acqua esce
+  dallo sfioro più basso del rilievo fine col bacino di tutti gli immissari e il corso si spezza dentro il lago
+  (`spezzaNeiLaghi`, come per gli sbarramenti). Le conche di riva attaccate a un lago della Carta non fanno laghetti a parte.
+  Nella modalità reale i laghi restano foci.
+- Misure su 10 semi: laghi della Carta con immissari e senza emissario da 2 (48213, 79190, 825636) a 0; fiumi senza sbocco 0;
+  laghi di sbarramento senza emissario 0–6 (piccoli, ai bordi o con lo sfioro accanto). Rocche spostate 0–3 per seme,
+  villaggi e mulini invariati, precalcolo ±10 %.
+- Resta: tra la riva e lo sfioro l'emissario risale di 0–24 m nel primo 0,5–2 km (gola d'uscita scavata dal letto).
