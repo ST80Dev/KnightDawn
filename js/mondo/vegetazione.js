@@ -420,6 +420,11 @@ export const VEGETAZIONE = {
   // `quanti` volte; oltre `nessuno` niente massi (restano sassi, rupi e guglie). I massi grandi stanno dove si sono
   // fermati: in piano e ai piedi dei pendii.
   massiPendenza: { piena: 18, ripida: 34, scala: 0.25, quanti: 0.3, nessuno: 40 },
+  // Ghiaione al piede delle pareti con rupi (D.rupe oltre `soglia`, allargata di `allarga` vertici): un masso più di
+  // `sopra` m sopra il piede (il vertice più basso entro ±`raggio` vertici) scende al piede e oltre, a `fascia` m (più
+  // fitto vicino); una parte (`lontani`) rotola a `oltre` m, `grandi` volte più grande.
+  ghiaione: { soglia: 0.05, allarga: 1, raggio: 2, sopra: 1, fascia: [2, 15], lontani: 0.15, oltre: [15, 30], grandi: 1.5,
+    secondo: 0.6 },   // probabilità di un secondo masso più piccolo subito sotto la parete
   // (richieste dell'utente: «non esagerare, il mondo medievale è più casuale, non piantati lungo il percorso», poi
   // «un po' più di alberi lungo le strade, senza filari uno dietro l'altro su entrambi i lati per km e km»): a tratti
   // (rumore su `lunghezza` m, 2 ottave: tratti alberati e tratti nudi si alternano ogni ~100 m, non per chilometri),
@@ -1316,6 +1321,34 @@ export function* posizionaVegetazioneAPezzi(o, budget = 2.5) {
     cespuglio: D.cespuglio, 'arbusto alto': D.alto, sterpo: D.sterpo, canne: D.canne,
     sasso: D.sasso, masso: D.masso, affioramento: D.affioramento, rupe: D.rupe, guglia: D.guglia, tronco: D.tronco, ramo: D.ramo, mucchio: D.mucchio,
   };
+  // Pareti con rupi e guglie (D.rupe): vertici di parete allargati di `allarga` vertici. Un masso che cade lì sopra il piede
+  // della parete (segnalazione dell'utente: «massi appesi a metà parete») scende al piede, a ghiaione (VEGETAZIONE.ghiaione).
+  const GH = V.ghiaione, parete = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    if (D.rupe[i] <= GH.soglia) continue;
+    const r = (i / cols) | 0, c = i - r * cols;
+    for (let b = -GH.allarga; b <= GH.allarga; b++) for (let a = -GH.allarga; a <= GH.allarga; a++) {
+      const rr = r + b, cc = c + a;
+      if (rr >= 0 && cc >= 0 && rr < cols && cc < cols) parete[rr * cols + cc] = 1;
+    }
+  }
+  const sottoParete = () => {               // la cella tocca la parete?
+    const i = _r * cols + _c;
+    return parete[i] | parete[i + 1] | parete[i + cols] | parete[i + cols + 1];
+  };
+  // Piede della parete attorno alla cella: il vertice più basso entro ±`raggio` vertici (locale, quota).
+  const piede = { x: 0, z: 0, h: 0 };
+  const trovaPiede = () => {
+    let best = Infinity, br = _r, bc = _c;
+    for (let b = -GH.raggio; b <= GH.raggio + 1; b++) for (let a = -GH.raggio; a <= GH.raggio + 1; a++) {
+      const rr = _r + b, cc = _c + a;
+      if (rr < 0 || cc < 0 || rr >= cols || cc >= cols) continue;
+      const h = heights[rr * cols + cc];
+      if (h < best) { best = h; br = rr; bc = cc; }
+    }
+    piede.x = -half + bc * cell; piede.z = -half + br * cell; piede.h = best;
+    return piede;
+  };
   for (let k = 0; k < TIPI.length; k++) {
     const t = TIPI[k];
     if (t.gruppo === 'alberi') continue;
@@ -1343,7 +1376,46 @@ export function* posizionaVegetazioneAPezzi(o, budget = 2.5) {
         return;
       }
       if (t.nome === 'masso') {
-        const MP = V.massiPendenza, r = smoothstep(MP.piena, MP.ripida, pf);
+        const MP = V.massiPendenza;
+        if (sottoParete()) {
+          // Vicino a una parete: sopra il piede il masso scende al piede, a ghiaione: più fitto subito sotto la parete,
+          // raro più lontano, qualche masso più grande caduto un po' più in là.
+          const q0 = quota(), fr = campo(D.frana), P = trovaPiede();
+          if (q0 - P.h > GH.sopra) {
+            const h = hash2(ix, iz, sm ^ 0x6a09e667), v1 = (h & 0xffff) / 65536, v2 = (h >>> 16) / 65536;
+            const lontano = v2 < GH.lontani;
+            const d = lontano ? GH.oltre[0] + (GH.oltre[1] - GH.oltre[0]) * v1 : GH.fascia[0] + (GH.fascia[1] - GH.fascia[0]) * v1 * v1;
+            let dx = P.x - lx, dz = P.z - lz, dl = Math.hypot(dx, dz);
+            if (dl < 0.5) { dx = Math.cos(v2 * 40); dz = Math.sin(v2 * 40); dl = 1; }
+            const ang = (v2 - 0.5) * 1.2, ca = Math.cos(ang), sa = Math.sin(ang);
+            const ux = (dx * ca - dz * sa) / dl, uz = (dx * sa + dz * ca) / dl;
+            const px = P.x, pz = P.z, ph = P.h;
+            // Se cade su un altro gradino (o in acqua), riprova più vicino al piede.
+            for (const f of [1, 0.5, 0.2]) {
+              const nx = px + ux * d * f, nz = pz + uz * d * f;
+              if (Math.abs(nx) > half - 1 || Math.abs(nz) > half - 1) continue;
+              trova(nx, nz);
+              const qn = quota();
+              if (!asciutta() || qn > ph + GH.sopra || pendenzaFine() > MP.nessuno
+                || (sottoParete() && qn - trovaPiede().h > GH.sopra)) continue;
+              emetti(t, ix, iz, sm, nx, nz, qn, (1 + 1.2 * fr) * (lontano && f === 1 ? GH.grandi : 1));
+              // Ghiaione: spesso un secondo masso, più piccolo, subito sotto la parete.
+              if (((h >>> 8) & 0xff) / 256 < GH.secondo) {
+                const sx = px + ux * GH.fascia[0] * (1 + v2) - uz * (v1 - 0.5) * 4, sz = pz + uz * GH.fascia[0] * (1 + v2) + ux * (v1 - 0.5) * 4;
+                if (Math.abs(sx) < half - 1 && Math.abs(sz) < half - 1) {
+                  trova(sx, sz);
+                  const qs = quota();
+                  if (asciutta() && qs <= ph + GH.sopra && !(sottoParete() && qs - trovaPiede().h > GH.sopra)) {
+                    emetti(t, ix + 7919, iz, sm, sx, sz, qs, 0.6 * (1 + 1.2 * fr));
+                  }
+                }
+              }
+              return;
+            }
+            return;
+          }
+        }
+        const r = smoothstep(MP.piena, MP.ripida, pf);
         if (pf > MP.nessuno || u >= campo(A) * (1 - (1 - MP.quanti) * r)) return;
         emetti(t, ix, iz, sm, lx, lz, quota(), (1 + 1.2 * campo(D.frana)) * (1 - (1 - MP.scala) * r));
         return;

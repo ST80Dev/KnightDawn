@@ -2841,6 +2841,23 @@ Misure sul seme 570549, 5 blocchi di montagna. Massi «grandi» = scala > 3.
 I casi oltre 38° che restano dipendono dal modo di misurare (pendenza del vertice, non del triangolo). Sono oggetti
 del blocco: la Carta non cambia.
 
+
+**Massi al piede delle pareti.** Segnalazione dell'utente: «massi sì su terreni rocciosi e pendii ripidi, ma alla base
+del rilievo improvviso, non lungo la parete verticale». Causa: sotto le rupi e le guglie 3D il terreno, campionato a
+7,8 m, ha meno di 40° di pendenza, e la regola dei massi li metteva a metà parete.
+
+Ora (`VEGETAZIONE.ghiaione`) un masso vicino a una parete (D.rupe, allargata di un vertice) che sta più di 1 m sopra il
+piede scende al piede e oltre:
+- a 2–15 m, più fitti vicino alla parete, spesso con un secondo masso più piccolo;
+- il 15 % rotola a 15–30 m ed è più grande;
+- se cade su un altro gradino riprova più vicino al piede.
+
+Misure (seme 570549), massi sopra il piede di una rupe vicina:
+
+| blocco | massi appesi prima → ora | massi al piede entro 20 m prima → ora |
+|---|---|---|
+| landa 34150,26450 | 66 → 0 | 109 → 116 |
+| montagna 42500,53500 | 16 → 1 | 71 → 142 |
 ## Vista meno lunga dalle alture (novembre 2026)
 
 Segnalato dall'utente: da un'altura di 1500 m si vedeva quasi tutta la mappa (fisicamente possibile solo con aria
