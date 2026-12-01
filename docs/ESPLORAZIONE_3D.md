@@ -2851,8 +2851,14 @@ piede scende al piede e oltre:
 - a 2–15 m, più fitti vicino alla parete, spesso con un secondo masso più piccolo;
 - il 15 % rotola a 15–30 m ed è più grande;
 - se cade su un altro gradino riprova più vicino al piede;
-- pochi restano sul pendio (precisazione dell'utente: ~10–15 %), più piccoli, su cenge quasi piane (sotto 32°) fuori
-  dalla faccia della parete.
+- pochi restano sul pendio (precisazione dell'utente: ~10–15 %), più piccoli, su cenge e pendii sotto 38° fuori
+  dalla faccia della parete;
+- anche al piede e sulle cenge la scala cala con la pendenza.
+
+Altra richiesta dell'utente: «ne servono abbastanza anche su pendii meno ripidi, a caso, una parte molto minoritaria».
+Fra 18° e 34° i massi ora calano fino a 0,5 volte nel numero (prima 0,3) e a 0,4 volte nella scala (prima 0,25). Nei
+5 blocchi di montagna, massi sui pendii di 20–30°: 808 → 1.076 (grandi 6 → 13); di 30–38°: 738 → 1.681 (grandi
+0 → 1, scala massima 3,9).
 
 Misure (seme 570549), massi sopra il piede di una rupe vicina:
 
@@ -2862,8 +2868,8 @@ Misure (seme 570549), massi sopra il piede di una rupe vicina:
 | montagna 42500,53500 | 16 → 1 | 71 → 142 |
 
 Quote dei massi delle pareti:
-- landa: 170 scesi alla base, 25 su cenge (13 %);
-- montagna: 470 alla base, 4 su cenge (1 %), perché lì le pareti sono continue e senza cenge quasi piane.
+- landa: 169 scesi alla base, 28 sul pendio (14 %);
+- montagna: 462 alla base, 20 sul pendio (4 %), perché lì le pareti sono continue e le cenge sono poche.
 
 I 5 massi della landa che la misura conta ancora come «appesi» sono su cenge a pochi metri da una rupe: la misura usa
 un raggio di ingombro largo.
