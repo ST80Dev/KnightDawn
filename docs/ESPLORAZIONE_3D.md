@@ -4725,6 +4725,34 @@ vegetazione, esportate) del colore del terreno nel punto: due massi ai lati, uno
 massi e zolle di terra smossa sopra e ai lati, ghiaione a ventaglio verso valle. Una chiamata, ~1,5–1,8k triangoli
 (prima ~0,6k). Difetto corretto insieme: l'oggetto di grotte e luoghi del fantastico restava all'origine del blocco
 (geometrie in coordinate del sito), quindi si disegnava spostato di quanto il sito dista dal centro del blocco.
+## Strade sul ripido, passo 1: sezione continua (01/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente: sui tornanti in roccia il terreno attorno alla strada era a gradoni, «ripiani segmentati, irreali».
+Causa: `spianaStrade` seguiva solo la strada più vicina; dove due strade, o due gambe dello stesso tornante, a quote
+diverse si contendevano un punto, sulla linea di mezzo il terreno saltava da una scarpata all'altra (8–22 m in 1 m).
+- Ora ogni segmento vicino vuole la sua quota (piano su carreggiata e banchina, scarpata di sterro e di riporto al più
+  0,6, sfumata nel terreno) e il terreno è la media pesata, con peso 1/r⁴ e r = distanza oltre la banchina + 0,4 ×
+  distanza dall'asse + 0,3 m (`SEZIONE`): continua ovunque, esatta sull'asse.
+- Misura (570549 e 259699, cinque strade a tornanti; main → ramo): salto massimo del terreno in 1 m 12–20 m → 4–6 m (resta
+  la parete fra due gambe troppo vicine: passi successivi, piazzali e tornanti più larghi); terreno sull'asse ≠ strada 0 →
+  ≤ 4 cm; celle della mesh oltre 50° 0,5–7,5 % → 0–3,7 %. Bordi della carreggiata oltre 20 cm dal piano 0,8 → 1,2 %,
+  massimo 4,1 → 2,6 m. Villaggi invariati. Costo: invariato a punto (~1,2–1,4 µs presso le strade), griglia del mondo
+  +0,1 s; triangoli invariati. `VERSIONE_GENERATORE` `+sezione-1`.
+
+## Monasteri: la strada arriva alla porta, rampa in asse (01/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente: la strada si fermava molto prima delle mura del monastero e l'ingresso restava sospeso sul pendio.
+Causa: il monastero (rocca che ha cambiato tipo) sta sul piano della rocca, ma la porta del luogo, dove arriva la rete,
+era quella del borgo, che nel monastero non si costruisce (il terrazzo è l'orto grande, 4–17 m più in basso).
+- `portaMonastero` (siti.js, quando la rocca diventa monastero): la porta passa sul contorno del piano della rocca, sul
+  lato col terreno davanti più vicino alla quota del piano e più dolce, mai verso il terrazzo del borgo
+  (`luogo.portaBorgo` conserva quella di prima). Rampa d'ingresso in asse come un pezzo di piano `rampa` dei borghi
+  (dalla soglia al terreno al 10 %, al più 14 %, 4–30 m); il terreno base attorno si rifà (`aggiornaTerrenoBase`).
+- Strade: la rampa del monastero non è vietata alla ricerca (è la strada d'ingresso); la rampa della strada parte dalla
+  soglia (`rampaPorta`). In 3D il varco della cinta si apre già dove arriva la strada.
+- Misura (19 monasteri di 570549, 259699, 825636, 327914; main → ramo): fine della strada → varco 38–155 m → 0; soglia
+  sopra il terreno a 3 m 0,7–3,3 → 0–0,5 m (la rampa); salto per metro lungo i primi 30 m 0,6–3,2 → 0,1–0,6 m; verifica
+  dei luoghi ok. `VERSIONE_GENERATORE` `+monasteri-porta-1`.
 
 ## Fuori dal prototipo (non farlo ora)
 
@@ -4981,3 +5009,24 @@ arrivano ai rilievi, ma la rampa alla scala della Carta restava: dal bordo della
   in 0,7–1,9 km (mediana ~1 km), contro 3,8–4,2 km dei rilievi normali. Gruppi di montagna invariati; rocche spostate 0,
   villaggi invariati, siti ±7, siti in acqua 0, verifiche come prima; tempi invariati. `VERSIONE_GENERATORE`
   `+massicci-bassi-1`.
+
+## ACQUE, passo 3: meandri nelle piane (01/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente (foto del fiume Serrano): fiumi lenti e sinuosi dove la pendenza è bassa. Misurato prima: sinuosità
+1,04–1,07 a qualunque pendenza (i fiumi fini seguono la griglia di 62,5 m, lisciata).
+- `meandri` (scena.js, in fondo a `fiumiFini`): sui fiumi (bacino ≥ 150 km²) dentro le piane alluvionali (passo 2) e dove il
+  terreno lungo il corso scende meno dello 0,5–0,15 % su ±500 m, il tracciato segue una curva «sine-generated» (Langbein e
+  Leopold): la direzione oscilla di ω·sin(2π t / λ), λ ≈ 11 × la larghezza dell'alveo (almeno 110 m), ω fino a 1,45 rad, λ e ω
+  che variano piano; deriva tolta con una media mobile su due onde; raccordo all'asse a ogni confluenza, foce e capo (le chiavi
+  delle confluenze non cambiano). Lo scostamento si riduce dove il terreno a lato sale più di 3 m: niente meandri nei
+  versanti. `MEANDRI` per ritoccare.
+- La discesa minima del letto (`FIUMI_SCENA.scendi`, 0,02 m a punto) ora conta i punti fitti dei meandri per la loro distanza
+  (`passi`): a un passo per punto il letto scendeva di decine di metri sotto la piana. Per i punti della griglia fine invariata.
+- Indice dei segmenti di ogni tratto a celle di 250 m, ciascun segmento allargato della sua portata vera (alveo, sponde,
+  versanti) invece di 1 km: stesso risultato, meno segmenti da provare (con i meandri il blocco in piana era 3× più lento).
+- Misura (10 semi; sinuosità mediana su 2 km, prima → dopo): pendenza < 0,1 % 1,04 → 1,91; 0,1–0,3 % 1,06 → 1,47; 0,3–1 %
+  1,07 → 1,15; oltre 1 % invariata (1,06–1,08). Scavi oltre 30 m 0. Rocche spostate 0–3, villaggi e mulini invariati, siti in
+  acqua 0, verifiche come main; generazione invariata (terreno base −0,1…−0,7 s per l'indice); blocco in piana con un fiume
+  a meandri: fiumi nel terreno 87 ms (main 115). Nastri dei fiumi più lunghi dove fanno meandri (~×1,9 di triangoli lì).
+  Lanche: non fatte (la griglia dei laghi fini, 62,5 m, non disegna una mezzaluna larga 10–60 m). `VERSIONE_GENERATORE`
+  `+meandri-1`.
