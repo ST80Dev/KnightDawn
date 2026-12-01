@@ -5125,3 +5125,13 @@ mezzaluna larga 10–60 m: le lanche sono laghi a nastro.
 - Misura (10 semi): 0–51 lanche per mondo (mediana ~5–18), lunghe ~160–240 m, semilarghe ~17–25 m; con acqua 49 su 51
   (48213), 16 su 18 (350364), 0 su 4 (570549, nella valle incisa del fiume), profondità al centro 1,2 m. Pipeline completa:
   rocche, villaggi e siti identici a main, verifiche come main, generazione +0,5–2 s. `VERSIONE_GENERATORE` `+lanche-1`.
+
+## ACQUE: rapide dei torrenti (01/12/2026) — fatto, da provare
+
+Segnalazione dell'utente: il torrente ripido scende liscio, senza cascate né schiuma. Le cascate (`CASCATE.salto`) nascono
+solo dai salti oltre il 30 %; un torrente che scende uniforme al 10–25 % non ne aveva.
+- **Schiuma animata** (`ACQUA_SCHIUMA` nello shader dell'acqua): attributo `aRapida` per vertice dalla pendenza del pelo
+  (`CASCATE.vortici` 5–22 %), chiazze bianche che ruotano e scorrono, piene al centro; prendono la luce dell'acqua.
+- **Sbuffi lungo le rapide**: dove il pelo scende oltre il 10 % senza salto, uno sbuffo piccolo ogni 10 m di caduta (entro
+  il tetto di sbuffi per blocco).
+- Solo `js/3d/acqua.js`; nessun cambio al generatore. Costo GPU da misurare (F4) sul torrente.
