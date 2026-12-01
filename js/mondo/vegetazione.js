@@ -49,20 +49,22 @@ export const COPERTURA = {
   variazione: { lunghezza: 180, ampiezza: 0.08 },
   tono: { lunghezza: 700, ampiezza: 0.45 },        // macchie ampie più verdi o più secche
   macchia: [14, 28, 0.35],                          // gradi, quanto: sui pendii cespugli più scuri
-  // Mosaico di boschi e prati (riferimento dell'utente: la piana del Serrano; rivisto con l'utente: «non le radure
-  // piccole, agglomerati di boschi e radure che si alternano»). `quota` di bosco voluta, liscia sul km: `foresta` nel
-  // bioma foresta; fuori `prati` (secco → umido, su `umidita`) più `versante` sui pendii di collina (`pendenza`,
-  // `troppo`: gradi di zona; `umidVersante`: non dove è secco). `zone`: un rumore largo (`lunghezza` m, `ottave`)
-  // sposta la quota di ±`ampiezza` e la spinge verso 0 o 1: boschi compatti di 2–5 km e zone aperte di 1–3 km. Dentro,
-  // il mondo è diviso in celle irregolari (`celle`: Voronoi su una griglia di `passo` m, punti scostati di ±`scosta`
-  // passi, piegate di `piega[0]` m da un rumore su `piega[1]` m): una cella è tutta bosco o tutta prato, bosco se il
-  // rumore locale nel suo centro (`lunghezza` m, `ottave`, `guadagno`; deformato di `deforma[0]` m da un rumore su
-  // `deforma[1]` m) supera la soglia della quota (SOGLIE_MOSAICO). Celle vicine hanno rumori vicini: si uniscono in
-  // macchie medie di 0,3–1 km, e nessuna macchia è più piccola di una cella (~300 m). Bordo: ±`netto` m attorno al
-  // confine tra le celle; `margine`: fascia esterna (m) dei cespugli di mantello. Oltre `medio` m per campione (anelli lontani, Carta) si usa la quota (con le zone): un mosaico
-  // campionato più largo delle macchie è sale e pepe. Misure: docs/ESPLORAZIONE_3D.md, «Mosaico di boschi e prati».
+  // Mosaico di boschi e prati (riferimento dell'utente: la piana del Serrano; rivisto con l'utente il 01/12/2026:
+  // paesaggi distinti per zona, non lo stesso mosaico ovunque). Tendenza della Carta: `foresta` nel bioma foresta;
+  // fuori `prati` (secco → umido, su `umidita`) più `versante` sui pendii di collina (pendenza della Carta liscia su
+  // ±`passoVersante` m: `pendenza`, `troppo` in gradi; `umidVersante`: non dove è secco). `zone`: la tendenza più un
+  // rumore ampio (`lunghezza` m, `ottave`, ±`ampiezza`) decide la zona, con un passaggio stretto (±`passaggio` attorno
+  // a `soglia`): piana aperta (quota `aperto`: qualche boschetto) o bosco grande (quota `chiuso`: poche radure).
+  // Il mondo è diviso in celle irregolari (`celle`: Voronoi su una griglia di `passo` m, punti scostati di ±`scosta`
+  // passi, piegate di `piega[0]` m da un rumore su `piega[1]` m), ognuna tutta bosco o tutta prato secondo la quota nel
+  // suo centro: nelle zone estreme a caso (radure e boschetti isolati di ~300 m), sui passaggi col rumore locale
+  // (`lunghezza` m, `ottave`, `guadagno`; deformato di `deforma[0]` m su `deforma[1]` m; soglie in SOGLIE_MOSAICO), che
+  // unisce celle vicine in macchie medie. Bordo: ±`netto` m attorno al confine tra le celle; `margine`: fascia
+  // esterna (m) dei cespugli di mantello. Oltre `medio` m per campione (anelli lontani, Carta) si usa la quota: un
+  // mosaico campionato più largo delle celle è sale e pepe. Misure: docs/ESPLORAZIONE_3D.md, «Mosaico di boschi e prati».
   mosaico: { foresta: 0.86, prati: [0.12, 0.42], umidita: [0.35, 0.7], versante: 0.45, pendenza: [8, 18], troppo: [34, 40],
-    umidVersante: [0.3, 0.45], passoVersante: 200, zone: { lunghezza: 4000, ottave: 2, ampiezza: 0.9 },
+    umidVersante: [0.3, 0.45], passoVersante: 200,
+    zone: { lunghezza: 12000, ottave: 2, ampiezza: 1.1, soglia: 0.47, passaggio: 0.08, aperto: 0.08, chiuso: 0.9 },
     lunghezza: 800, ottave: 2, guadagno: 0.4, deforma: [250, 600], celle: { passo: 300, scosta: 0.4, piega: [70, 700] },
     netto: 8, margine: 22, medio: 150 },
   // Prati secchi e umidi: «umidità del suolo» = umidità del clima + rumore (`rumore`: ampiezza, m) − dossi (quota sopra
@@ -166,18 +168,25 @@ export function coperturaMondo(carta, stagione = 0) {
     let versante = smoothstep(M.pendenza[0], M.pendenza[1], pendV) * (1 - smoothstep(M.troppo[0], M.troppo[1], pendV));
     if (versante > 0) versante *= smoothstep(M.umidVersante[0], M.umidVersante[1], umid);
     const fuori = M.prati[0] + (M.prati[1] - M.prati[0]) * smoothstep(M.umidita[0], M.umidita[1], umid);
-    const q = Math.min(1, bosco * M.foresta + (1 - bosco) * Math.min(1, fuori + M.versante * versante)) * resta;
-    // Zone ampie: la quota si sposta e si spinge verso 0 o 1 (boschi compatti, zone aperte).
-    return q <= 0 ? 0 : smoothstep(0, 1, q + M.zone.ampiezza * mosaico.zona(x, z));
+    const q = Math.min(1, bosco * M.foresta + (1 - bosco) * Math.min(1, fuori + M.versante * versante));
+    // Paesaggi per zona (richiesta dell'utente): la tendenza della Carta più un rumore su 3–10 km decide se la zona è
+    // una piana aperta (quota `aperto`: qualche boschetto) o un bosco grande (quota `chiuso`: poche radure); le zone di
+    // mezzo restano strette, sui passaggi.
+    const Z = M.zone, b = q + Z.ampiezza * mosaico.zona(x, z);
+    return resta * (Z.aperto + (Z.chiuso - Z.aperto) * smoothstep(Z.soglia - Z.passaggio, Z.soglia + Z.passaggio, b));
   }
   // Stato delle celle (true = bosco), ricordato: ogni cella è letta da migliaia di punti.
-  const stati = new Map();
+  const stati = new Map(), semeCelle = derivaSeme(carta.seme, 314);
   function statoCella(i, j, cx, cz) {
     const chiave = i * 1048576 + j;
     let s = stati.get(chiave);
     if (s === undefined) {
       if (stati.size > 50000) stati.clear();
-      s = mosaico.locale(cx, cz) > sogliaMosaico(quotaMosaico(cx, cz));
+      // Nelle zone estreme celle sparse a caso (radure isolate nel bosco, boschetti nella piana); sui passaggi macchie
+      // che si uniscono (rumore locale continuo).
+      const f = quotaMosaico(cx, cz), Z = M.zone, h = hash2(i, j, semeCelle);
+      const unite = smoothstep(Z.aperto + 0.05, Z.aperto + 0.2, f) * (1 - smoothstep(Z.chiuso - 0.2, Z.chiuso - 0.05, f));
+      s = (h >>> 16) / 65536 < unite ? mosaico.locale(cx, cz) > sogliaMosaico(f) : (h & 0xffff) / 65536 < f;
       stati.set(chiave, s);
     }
     return s;
