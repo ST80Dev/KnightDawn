@@ -4695,6 +4695,27 @@ vicino al capo la sposta (lì un guado a 20 m dal centro del villaggio abbassava
   ricerche fallite invariate (10, 0, 6); rocche, villaggi, lotti e piazze invariati; capi alle porte identici. Costo
   ~0,2 s nel Worker. `VERSIONE_GENERATORE` `+nodi-1`.
 
+## Strade e laghi fini: giro attorno o traghetto (01/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente dopo i laghi di sbarramento (seme 570549 a 43,6 · 73,3 km): 6–8 strade dritte attraverso un lago di
+~6×4 km. Causa: la rete delle strade lavora sulle celle di 1 km e vedeva solo i laghi della Carta; la ricerca fine scarta
+l'acqua, e dove il lago chiudeva il corridoio falliva e restava la linea dritta della rete. Anche alcuni nodi delle valli
+dei valichi (fondovalle) finivano sott'acqua.
+- `LAGHI_FINI` (strade.js): frazione di ogni cella coperta da `carta.laghetti` (sbarramento e landa). Oltre il 25 %, o col
+  centro nell'acqua, la cella vale acqua per la rete (`costiCarta`) e per i traghetti (`specchi`); sotto, costa di più
+  in proporzione (meglio girare). I nodi della rete non stanno nell'acqua di un lago fine.
+- Ricerca fine: terzo tentativo con corridoio 6 volte più largo (`giroLargo`), per i laghi che sbarrano la valle.
+- Traghetti: gli specchi dei laghi fini entrano nella regola di sempre (giro a piedi molto più lungo della traversata, o
+  riva isolata), da pontile a pontile.
+- Misura (10 semi, main con piane alluvionali → ramo): km di strada sull'acqua di un lago fine 572 → 4,0 (tratti 372 → 15,
+  di cui 12 con ricerca fallita: isole o passaggi dove il giro non si trova); traghetti 87 → 108; rocche e villaggi
+  invariati; km di strade +0–4 % (giri); tempo di generazione invariato entro il rumore. `VERSIONE_GENERATORE`
+  `+strade-laghi-1`.
+- Poi (segnalato dall'utente: villaggio sull'isola, strada sul lago con un carro sopra): i tratti che dopo tutti i
+  tentativi passano ancora sull'acqua per più di 30 m si tolgono (`togliSullAcqua`, tracciato fine vuoto); all'isola si
+  arriva col traghetto. Il ramo dei carri si spezza lì. Strade sull'acqua dei laghi fini nei 10 semi: 0,14 km (4 tratti di
+  27–45 m, ponti e guadi alle rive).
+
 ## Fuori dal prototipo (non farlo ora)
 
 Multiplayer, server/VPS, NPC con IA, mobile/touch, modelli esterni, combattimento in 3D, ombre di
