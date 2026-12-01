@@ -5166,3 +5166,14 @@ solo dai salti oltre il 30 %; un torrente che scende uniforme al 10–25 % non n
 - **Sbuffi lungo le rapide**: dove il pelo scende oltre il 10 % senza salto, uno sbuffo piccolo ogni 10 m di caduta (entro
   il tetto di sbuffi per blocco).
 - Solo `js/3d/acqua.js`; nessun cambio al generatore. Costo GPU da misurare (F4) sul torrente.
+
+## ACQUE: paludi più varie, fiumi sinuosi nelle paludi (01/12/2026) — fatto, misurato, da provare
+
+Segnalazione dell'utente: troppi specchi d'acqua piccoli, tutti uguali e distribuiti in modo regolare; il fiume attraversa la
+palude dritto come una strada.
+- **Chiazze** (`CHIAZZE`, `chiazza`): il micro-rilievo somma una scala larga (`larga` 140 m, peso `pesoLargo` 1,8: stagni
+  ampi e tratti asciutti) e una fine (`scala` 32 m), su coordinate piegate (`piega` 14 m). Stessa acqua (50 % della palude);
+  specchi da 8508 a 3332 (570549) e da 1369 a 534 (48213), p90 dell'area da ~2600–3600 a 1600–4600 m², i più grandi ettari.
+- **Meandri nelle paludi** (`meandri`): il peso della palude conta come la piana alluvionale e lì serpeggiano anche i corsi
+  sotto `MEANDRI.bacino`. Sinuosità dei fiumi nelle paludi da 1,28–1,47 a 1,63–1,78.
+- Sbocchi e piana invariati (0 fiumi senza sbocco; pelo sopra il terreno di fianco 1 %).

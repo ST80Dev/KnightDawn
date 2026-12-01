@@ -1026,12 +1026,20 @@ export function pesoPalude(carta, x, z, out = _palude) {
 /** Palude (SBARRAMENTI.lago): dentro, il terreno sale al livello del fondo colmato. */
 // Chiazze d'acqua nelle paludi (richiesta dell'utente): il fondo colmato non è piano ma ha un micro-rilievo (`scala` m) da
 // `sotto` m sotto il livello a `sopra` m sopra: dove resta sotto c'è acqua bassa (la disegna acqua.js), dove sale c'è terra.
-export const CHIAZZE = { scala: 22, sotto: 0.45, sopra: 0.4, guadagno: 1.6 };
+// Varianza (richiesta dell'utente: «troppi piccoli specchi tutti grandi uguale, distribuzione troppo regolare»): il micro-rilievo
+// somma una scala larga (`larga` m, peso `pesoLargo`: stagni ampi e tratti asciutti) e quella fine, su coordinate piegate da un
+// rumore (`piega` m su `scalaPiega` m): forme e grandezze diverse, a parità d'acqua (media del rumore invariata).
+export const CHIAZZE = { scala: 32, sotto: 0.45, sopra: 0.4, guadagno: 1.6, larga: 140, pesoLargo: 1.8, piega: 14, scalaPiega: 70 };
+function chiazza(seme, x, z) {
+  const K = CHIAZZE;
+  const xp = x + K.piega * fbm(x, z, seme ^ 0x51ed27, K.scalaPiega, 2), zp = z + K.piega * fbm(x + 913, z - 377, seme ^ 0x7f4a7c, K.scalaPiega, 2);
+  return K.pesoLargo * fbm(xp, zp, seme ^ 0x3c6ef3, K.larga, 3) + fbm(xp, zp, seme ^ 0x2c1b3c6d, K.scala, 2);
+}
 function colma(carta, x, z, h) {
   if (!carta.paludi?.length) return h;
   pesoPalude(carta, x, z, _palude);
   if (_palude.peso <= 0) return h;
-  const K = CHIAZZE, m = Math.max(-1, Math.min(1, K.guadagno * fbm(x, z, carta.seme ^ 0x2c1b3c6d, K.scala, 2)));
+  const K = CHIAZZE, m = Math.max(-1, Math.min(1, K.guadagno * chiazza(carta.seme, x, z)));
   const T = _palude.livello + m * (m < 0 ? K.sotto : K.sopra);
   return h < T ? h + (T - h) * _palude.peso : h;
 }
@@ -1202,6 +1210,7 @@ export function lancheBlocco(carta, cx, cz, half, margine = 0) {
   return out;
 }
 
+const _paludeM = { peso: 0, livello: NaN };
 function meandri(carta, fiumi, g, nx, nz, P) {
   const Al = carta.alluvioni;
   if (!Al || Al.modo !== 'abbassa' || !Al.W) return fiumi;
@@ -1224,15 +1233,19 @@ function meandri(carta, fiumi, g, nx, nz, P) {
     for (let i = 0; i < m; i++) { x[i] = f[i * 4] * C; z[i] = f[i * 4 + 1] * C; if (i) s[i] = s[i - 1] + Math.hypot(x[i] - x[i - 1], z[i] - z[i - 1]); }
     // Quanto è piana ogni punto: dentro la piana alluvionale e con il terreno lungo il corso che scende poco (su ±500 m).
     const q = new Float64Array(m);
-    let qMax = 0;
+    let qMax = 0, qPal = 0;
     for (let i = 0, a = 0, b = 0; i < m; i++) {
       while (s[i] - s[a] > 500) a++;
       while (b < m - 1 && s[b + 1] - s[i] <= 500) b++;
       const pend = s[b] > s[a] ? Math.abs(H(x[a], z[a]) - H(x[b], z[b])) / (s[b] - s[a]) : 1;
       q[i] = Math.min(1, W(x[i], z[i])) * smoothstep(M.pendenza[0], M.pendenza[1], pend);
+      // Nelle paludi (richiesta dell'utente: «non dovrebbe mantenere una traiettoria così rettilinea») anche i corsi minori.
+      const p = pesoPalude(carta, x[i], z[i], _paludeM).peso;
+      if (p > q[i]) q[i] = p;
+      if (p > qPal) qPal = p;
       if (q[i] > qMax) qMax = q[i];
     }
-    if (qMax < 0.2 || f[(m - 1) * 4 + 2] < M.bacino) { out.push(f); continue; }
+    if (qMax < 0.2 || (f[(m - 1) * 4 + 2] < M.bacino && qPal < 0.2)) { out.push(f); continue; }
     // Segmenti tra punti fissi.
     const tagli = [0];
     for (let i = 1; i < m - 1; i++) if (ancore.has(f[i * 4] + ',' + f[i * 4 + 1])) tagli.push(i);
