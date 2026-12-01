@@ -1691,6 +1691,36 @@ export function terrenoBase(carta, avanzamento = null) {
   return carta.terrenoBase;
 }
 
+/**
+ * Rifà il terreno base entro R m da (x0, z0) (quando un luogo cambia i suoi piani dopo terrenoBase: la porta e la rampa
+ * dei monasteri, js/mondo/siti.js). Stessa quota di terrenoBase; i bit RIPIDO si ricalcolano sulla zona.
+ */
+export function aggiornaTerrenoBase(carta, x0, z0, R) {
+  const B = carta.terrenoBase;
+  if (!B) return;
+  const { passo: P, nx, nz, h, acqua, flag } = B, esito = { quota: 0, livello: NaN };
+  const c0 = Math.max(0, Math.floor((x0 - R) / P)), c1 = Math.min(nx - 1, Math.ceil((x0 + R) / P));
+  const r0 = Math.max(0, Math.floor((z0 - R) / P)), r1 = Math.min(nz - 1, Math.ceil((z0 + R) / P));
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+    const i = r * nx + c, x = c * P, z = r * P;
+    esito.livello = NaN;
+    const q = spianaLuoghi(carta, x, z, scavaFiumi(carta, x, z, quotaMondo(carta, x, z), esito));
+    let w = esito.livello;
+    flag[i] &= ~LAGO;
+    if (Number.isNaN(w)) { const l = livelloLago(carta, x, z); if (l > q) { w = l; flag[i] |= LAGO; } }
+    h[i] = q; acqua[i] = w;
+  }
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+    const i = r * nx + c, q = h[i];
+    let d = 0;
+    if (c > 0) d = Math.max(d, Math.abs(q - h[i - 1]));
+    if (c < nx - 1) d = Math.max(d, Math.abs(q - h[i + 1]));
+    if (r > 0) d = Math.max(d, Math.abs(q - h[i - nx]));
+    if (r < nz - 1) d = Math.max(d, Math.abs(q - h[i + nx]));
+    flag[i] = d > RIPIDO_BASE * P ? flag[i] | RIPIDO : flag[i] & ~RIPIDO;
+  }
+}
+
 /** Pendenza oltre la quale la griglia del terreno base non è affidabile e la quota va ricalcolata esatta. */
 export const RIPIDO_BASE = 0.12;
 const LAGO = 1;        // flag del terreno base: l'acqua della cella è un lago, non l'alveo di un fiume

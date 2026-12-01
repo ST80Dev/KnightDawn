@@ -4716,6 +4716,21 @@ dei valichi (fondovalle) finivano sott'acqua.
   arriva col traghetto. Il ramo dei carri si spezza lì. Strade sull'acqua dei laghi fini nei 10 semi: 0,14 km (4 tratti di
   27–45 m, ponti e guadi alle rive).
 
+## Monasteri: la strada arriva alla porta, rampa in asse (01/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente: la strada si fermava molto prima delle mura del monastero e l'ingresso restava sospeso sul pendio.
+Causa: il monastero (rocca che ha cambiato tipo) sta sul piano della rocca, ma la porta del luogo, dove arriva la rete,
+era quella del borgo, che nel monastero non si costruisce (il terrazzo è l'orto grande, 4–17 m più in basso).
+- `portaMonastero` (siti.js, quando la rocca diventa monastero): la porta passa sul contorno del piano della rocca, sul
+  lato col terreno davanti più vicino alla quota del piano e più dolce, mai verso il terrazzo del borgo
+  (`luogo.portaBorgo` conserva quella di prima). Rampa d'ingresso in asse come un pezzo di piano `rampa` dei borghi
+  (dalla soglia al terreno al 10 %, al più 14 %, 4–30 m); il terreno base attorno si rifà (`aggiornaTerrenoBase`).
+- Strade: la rampa del monastero non è vietata alla ricerca (è la strada d'ingresso); la rampa della strada parte dalla
+  soglia (`rampaPorta`). In 3D il varco della cinta si apre già dove arriva la strada.
+- Misura (19 monasteri di 570549, 259699, 825636, 327914; main → ramo): fine della strada → varco 38–155 m → 0; soglia
+  sopra il terreno a 3 m 0,7–3,3 → 0–0,5 m (la rampa); salto per metro lungo i primi 30 m 0,6–3,2 → 0,1–0,6 m; verifica
+  dei luoghi ok. `VERSIONE_GENERATORE` `+monasteri-porta-1`.
+
 ## Fuori dal prototipo (non farlo ora)
 
 Multiplayer, server/VPS, NPC con IA, mobile/touch, modelli esterni, combattimento in 3D, ombre di

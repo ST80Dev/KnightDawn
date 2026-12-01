@@ -721,7 +721,8 @@ function portaIn(carta, x, z) {
   for (const l of carta.luoghi ?? []) {
     const P = l.porta;
     if (!P || P.nx === undefined) continue;
-    if (Math.abs(P.x - x) < 1 && Math.abs(P.z - z) < 1) return { ...P, borgo: l.piani?.[1] };
+    // Monastero (js/mondo/siti.js, portaMonastero): la porta sta sul piano della rocca, che fa da soglia.
+    if (Math.abs(P.x - x) < 1 && Math.abs(P.z - z) < 1) return { ...P, borgo: P.monastero ? l.piani?.[0] : l.piani?.[1] };
     // Borgo con la rampa lungo le mura (M7): la strada finisce dove la rampa tocca terra, `porta.arrivo`.
     const A = P.arrivo;
     if (A && Math.abs(A.x - x) < 1 && Math.abs(A.z - z) < 1) return { ...A, arrivo: true };
@@ -754,7 +755,9 @@ function estremo(carta, x, z) {
 function rampaPorta(carta, P) {
   const RAMPA = RAMPA_PORTA;
   const q = (d) => terrenoLuoghi(carta, P.x + P.nx * d, P.z + P.nz * d, { quota: 0, livello: NaN });
-  const qs = q(RAMPA.sporgenza);
+  // Monastero (siti.js, portaMonastero): davanti al piano della rocca c'è il fosso del terrapieno, più basso della soglia;
+  // la rampa parte dalla soglia, non dal fondo del fosso (prima: 2,5 m in 4 m davanti al varco).
+  const qs = P.monastero && P.borgo ? quotaPiano(P.borgo, P.x - P.nx * 3, P.z - P.nz * 3) : q(RAMPA.sporgenza);
   let lunga = RAMPA.minima, migliore = Infinity;
   for (let l = RAMPA.minima; l <= RAMPA.massima; l += 0.5) {
     const g = Math.abs(qs - q(RAMPA.sporgenza + l)) / l;
@@ -836,7 +839,7 @@ function* tracciaTrattoAPezzi(carta, tr, W = STRADE.scena.corridoio) {
     if (l.x < rx0 - m || l.x > rx1 + m || l.z < rz0 - m || l.z > rz1 + m) continue;
     for (const p of l.piani ?? []) piani.push(p);
   }
-  const rampe = piani.filter((p) => p.tipo === 'rampa');
+  const rampe = piani.filter((p) => p.tipo === 'rampa' && !p.monastero);   // la rampa del monastero è la strada d'ingresso
   for (let k = 0; k < N; k++) {
     if (d2[k] > W * W) continue;
     if (k % PEZZO === 0) yield;
@@ -860,7 +863,7 @@ function* tracciaTrattoAPezzi(carta, tr, W = STRADE.scena.corridoio) {
     let dp = Infinity, sp = 0, dRampa = Infinity;
     for (const p of piani) {
       const d = distanzaPiano(p, x, z);
-      if (p.tipo === 'rampa') { if (d < dRampa) dRampa = d; continue; }
+      if (p.tipo === 'rampa') { if (!p.monastero && d < dRampa) dRampa = d; continue; }
       if (d < dp) { dp = d; sp = p.s; }
     }
     if (!vicino && dp < 0) continue;
