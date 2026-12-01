@@ -818,6 +818,26 @@ export function fiumiFini(carta, avanzamento = null) {
   if (!carta.rilievoFine) {
     const S = laghiSbarramento(g, fill, bacino, foce, nx, nz, P, inLago);
     lagoDi = S.lagoDi;
+    // Fiumi lungo la riva bassa (segnalato dall'utente: un fiume corre per km sul bordo di un lago lungo e stretto, a filo
+    // dell'acqua): per tagliare i corsi un lago di sbarramento vale anche sui nodi attorno fino a 0,5 m sopra il pelo (come i
+    // laghi della Carta), allargato a onde di 8 vicini.
+    {
+      let fronte = [];
+      for (let i = 0; i < n; i++) if (lagoDi[i] >= 0) fronte.push(i);
+      for (let passo = 0; passo < 6 && fronte.length; passo++) {
+        const nuovo = [];
+        for (const i of fronte) {
+          const q = i % nx, r = (i - q) / nx, L = S.laghi[lagoDi[i]].livello + 0.5;
+          for (let d = 0; d < 8; d++) {
+            const qq = q + DQ[d], rr = r + DR[d];
+            if (qq < 0 || rr < 0 || qq >= nx || rr >= nz) continue;
+            const j = rr * nx + qq;
+            if (lagoDi[j] < 0 && !foce[j] && !inLago[j] && g[j] <= L) { lagoDi[j] = lagoDi[i]; nuovo.push(j); }
+          }
+        }
+        fronte = nuovo;
+      }
+    }
     for (let i = 0; i < n; i++) if (inLago[i]) lagoDi[i] = S.laghi.length;   // oltre gli indici dei laghetti
     acquaIn = (x, z) => livelloLago(carta, x, z) > quotaMondo(carta, x, z, seme) + 0.05;
     carta.laghetti = S.laghi; carta.paludi = S.colmate;
