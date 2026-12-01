@@ -21,6 +21,8 @@ import { prisma, unisci, materialeMuro } from './rocca3d.js';
 import { hash2 } from '../mondo/rumore.js';
 import { climaDelLuogo } from '../mondo/siti.js';
 import { SUOLO, geoTerra, distRett, attaccaSuolo, spintaDaScatole } from './villaggio3d.js';
+import { rocciaSpigolosa } from './vegetazione3d.js';
+import { coloreMondo } from './terrain.js';
 
 export const ROVINE = {
   raggio: 26,                      // m: ingombro entro cui si costruisce
@@ -309,14 +311,19 @@ export function* createRovinaAPezzi(suolo, sito, ox, oz, carta) {
 
 export const MISTERI = {
   raggio: 24,
-  grotta: { imbocco: [3.4, 4.6], alto: [3, 4], parete: 7, stipite: [3.5, 6], massi: [6, 9], masso: [2.5, 5],
-    dentro: 8, sfasciume: [10, 20] },
+  // Grotta (richiesta dell'utente, 1/12/2026: «un blocco liscio a forma di casetta»): antro ad arco irregolare che
+  // entra nel pendio e sfuma nel buio (fasce a `fasce` m, ciascuna più stretta di `stringe`), imboccatura di massi e
+  // terra smossa: `stipiti` grandi ai lati, `architrave` sopra l'arco, `mucchio` di massi e `zolle` di terra sopra e
+  // ai lati verso monte, `sfasciume` di sassi a ventaglio verso valle. Misure in m.
+  grotta: { imbocco: [3.4, 4.6], alto: [2.6, 3.4], arco: 9, fasce: [0, 0.8, 1.7, 2.7, 3.8, 5, 6.4], stringe: 0.94,
+    buio: [0, 0.55, 0.85, 0.96, 1, 1, 1], stipite: [1.3, 1.8], architrave: 0.5, mucchio: [6, 10], masso: [0.6, 1.4],
+    zolle: [5, 8], zolla: [0.8, 1.5], sfasciume: [12, 18] },
   cerchio: { raggio: [5, 9], pietre: [7, 12], alta: [1.8, 3.2], larga: [0.7, 1.3], spessa: [0.4, 0.7], cadute: [1, 2] },
   tumulo: { raggio: [7, 11], alto: [2, 3.2], anelli: 5, cordolo: [10, 16], porta: { largo: 1.5, alto: 1.6 } },
   albero: { tronco: { base: 1.5, cima: 1, alto: 5.5 }, chiome: [7, 10], chioma: [1.7, 2.7], pali: [2, 4], sassi: [8, 14] },
   antiche: { piano: [12, 9], gradino: 0.35, colonne: [6, 9], colonna: 0.85, alta: [1, 4.5], cadute: [1, 2], rocchi: 4 },
   colori: {
-    roccia: [0.63, 0.59, 0.52], scuro: [0.045, 0.042, 0.04], terra: [0.36, 0.33, 0.24],
+    roccia: [0.63, 0.59, 0.52], rocciaViva: [0.56, 0.53, 0.48], terraSmossa: [0.2, 0.15, 0.09], scuro: [0.045, 0.042, 0.04], terra: [0.36, 0.33, 0.24],
     erba: [0.33, 0.38, 0.22], fronde: [0.19, 0.32, 0.14], legno: [0.3, 0.23, 0.16], panno: [0.5, 0.18, 0.16], pietraChiara: 0xa8a295,
   },
 };
@@ -329,9 +336,14 @@ function unisciTinte(parti) {
   const pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
   let o = 0;
   geos.forEach((g, i) => {
-    const p = g.attributes.position, [cr, cv, cb] = parti[i].c;
+    // Colore del pezzo; se la geometria ha già i suoi colori per vertice (antro che sfuma, rocce spigolose), si
+    // moltiplicano per quello (c assente: restano com'erano).
+    const p = g.attributes.position, [cr, cv, cb] = parti[i].c ?? [1, 1, 1], gc = g.attributes.color;
     pos.set(p.array, o * 3);
-    for (let k = 0; k < p.count; k++) { col[3 * (o + k)] = cr; col[3 * (o + k) + 1] = cv; col[3 * (o + k) + 2] = cb; }
+    for (let k = 0; k < p.count; k++) {
+      const m = gc ? [gc.getX(k), gc.getY(k), gc.getZ(k)] : [1, 1, 1];
+      col[3 * (o + k)] = cr * m[0]; col[3 * (o + k) + 1] = cv * m[1]; col[3 * (o + k) + 2] = cb * m[2];
+    }
     o += p.count;
     g.dispose();
   });
@@ -425,41 +437,119 @@ export function* createMisteroAPezzi(suolo, sito, ox, oz, carta) {
   const giu = [-su[0], -su[1]], lat = [-su[1], su[0]];
 
   if (sito.tipo === 'grotta') {
-    // ─── Grotta: una fascia di roccia attraversa il pendio, col vano aperto in mezzo ───
-    // Tre tentativi prima di questo: un mucchio di massi tondi non legge mai come una grotta, perché non c'è una
-    // parete in cui il buco sia un buco. Qui la parete è fatta di tre blocchi a facce piatte — a sinistra del vano, a
-    // destra e sopra — così il vuoto in mezzo è davvero un vuoto; i massi irregolari si appoggiano dopo, a rompere la
-    // regolarità. Tutto su UNA quota di riferimento: appoggiando ogni pezzo al terreno sotto di sé, su un pendio
-    // ripido (e la grotta sta sempre sul punto più ripido della cella) i pezzi di monte salivano sopra l'architrave.
-    const largo = fra(M.grotta.imbocco), alto = fra(M.grotta.alto), H = M.grotta.parete;
-    const hM = terreno(giu[0] * 0.5, giu[1] * 0.5), piano = () => hM;
-    const rotL = Math.atan2(lat[1], lat[0]);
-    const fondo = M.grotta.dentro / 2;
-    const dentro = [su[0] * fondo, su[1] * fondo];                 // la parete è spessa, sprofonda nel monte
-    for (const lato of [1, -1]) {                                  // stipiti
-      const w = fra(M.grotta.stipite);
-      const c = [dentro[0] + lat[0] * lato * (largo / 2 + w / 2), dentro[1] + lat[1] * lato * (largo / 2 + w / 2)];
-      roccia(blocco(c, w / 2, fondo, H * (0.8 + rnd() * 0.35), rotL, piano, rnd, { affonda: 1.2, inclina: 0.1 }));
-      scatole.push({ cu: c[0], cv: c[1], au: lat[0], av: lat[1], hl: w / 2, hw: fondo });
+    // ─── Grotta: antro ad arco che entra nel pendio, imboccatura di massi e terra smossa ───
+    // Prima: due stipiti e un architrave squadrati e un blocco nero, «una casetta appoggiata al pendio» (utente). Ora
+    // il vano è un antro: fasce ad arco irregolare che entrano nel monte stringendosi, con le facce rivolte dentro
+    // (da fuori non si vedono: dove il pendio le copre restano invisibili) e il colore che va dalla roccia al nero. Il
+    // pavimento di ogni fascia non scende sotto il terreno, così dentro non spunta il prato. Attorno, rocce spigolose
+    // (le stesse della vegetazione) e zolle di terra ammucchiate fanno l'imboccatura parte della montagna.
+    const G = M.grotta, largo = fra(G.imbocco), alto = fra(G.alto), N = G.arco;
+    // Colore della roccia: quello del terreno nel punto, come se fosse parete (pendenza 40°), così massi e antro sono
+    // della stessa pietra del monte (prima: un grigio fisso, azzurrino su un terreno bruno).
+    const cT = new THREE.Color();
+    try { coloreMondo(carta)(cT, sito.x, sito.z, terreno(0, 0), 40); } catch { cT.setRGB(...C.rocciaViva); }
+    const pietra = [cT.r, cT.g, cT.b], tonoSpig = 0.27;               // tonoSpig: grigio medio delle rocce spigolose
+    const h0 = terreno(giu[0] * 1.2, giu[1] * 1.2);                        // soglia: il suolo appena davanti
+    const rumore = Array.from({ length: N }, (_, j) => (j === 0 || j === N - 1 ? 0 : (rnd() - 0.5) * 0.24));
+    const colAntro = (t) => pietra.map((v, k) => v * 0.8 + (C.scuro[k] - v * 0.8) * t);
+    // Fasce dell'antro: la volta resta orizzontale (entra nel monte), il fondo sale col terreno (dentro non spunta il
+    // prato) finché la grotta si chiude; fasce ad arco da destra (lat+) a sinistra. Ogni fascia ha anche un guscio
+    // esterno 0,3 m più largo, con le facce verso fuori e il colore della roccia: dove l'antro sporge dal pendio (su
+    // 30° un vano di 3 m entra davvero solo dopo ~5 m) da fuori si vede roccia, non il vuoto.
+    const fasce = [];
+    for (let r = 0; r < G.fasce.length; r++) {
+      const d = G.fasce[r], sc = Math.pow(G.stringe, r), c = [su[0] * d, su[1] * d];
+      const pav = Math.max(h0, ...[-1, 0, 1].map((k) => terreno(c[0] + lat[0] * k * largo / 2 * sc, c[1] + lat[1] * k * largo / 2 * sc) + 0.05));
+      if (r > 1 && pav > h0 + alto * sc * 0.72) break;
+      const pt = [], fuori = [];
+      for (let j = 0; j < N; j++) {
+        const th = Math.PI * j / (N - 1), k = 1 + rumore[j] * (r ? 0.6 : 1);
+        const x = Math.cos(th) * largo / 2 * sc * k, y = Math.max(pav, h0 + Math.pow(Math.sin(th), 0.75) * alto * sc * k);
+        pt.push([c[0] + lat[0] * x, y, c[1] + lat[1] * x]);
+        const xo = Math.cos(th) * (largo / 2 * sc * k + 0.3), yo = Math.max(pav, h0 + Math.pow(Math.sin(th), 0.75) * (alto * sc * k + 0.3));
+        fuori.push([c[0] + lat[0] * xo, yo - (j === 0 || j === N - 1 ? 0.4 : 0), c[1] + lat[1] * xo]);
+      }
+      fasce.push({ pt, fuori, pav, c, col: colAntro(G.buio[Math.min(r, G.buio.length - 1)]) });
     }
-    roccia(blocco(dentro, largo / 2 + 0.2, fondo, H, rotL, piano, rnd, { affonda: -alto, inclina: 0.07 }));  // architrave
-    const cB = [su[0] * (fondo + 0.3), su[1] * (fondo + 0.3)];     // il buio, dietro il piano della parete
-    tinte.push({ g: blocco(cB, largo / 2 - 0.1, fondo, alto, rotL, piano, rnd, { affonda: 0, inclina: 0 }), c: C.scuro });
+    fasce[fasce.length - 1].col = C.scuro;                         // il fondo è sempre nero
+    {
+      const pos = [], col = [];
+      const tri = (a, b, cc, ca, cb, ccc, centro, versoDentro = true) => {   // faccia verso `centro` (o via da lui)
+        const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [cc[0] - a[0], cc[1] - a[1], cc[2] - a[2]];
+        const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+        const m = [centro[0] - a[0], centro[1] - a[1], centro[2] - a[2]];
+        const giusto = (n[0] * m[0] + n[1] * m[1] + n[2] * m[2] > 0) === versoDentro;
+        const [P, Q] = giusto ? [b, cc] : [cc, b], [cP, cQ] = giusto ? [cb, ccc] : [ccc, cb];
+        pos.push(...a, ...P, ...Q); col.push(...ca, ...cP, ...cQ);
+      };
+      const esterno = pietra.map((v) => v * 0.85);
+      for (let r = 0; r + 1 < fasce.length; r++) {
+        const A = fasce[r], B = fasce[r + 1];
+        const centro = [(A.c[0] + B.c[0]) / 2, (A.pav + B.pav) / 2 + alto * 0.3, (A.c[1] + B.c[1]) / 2];
+        for (let j = 0; j + 1 < N; j++) {                          // volta (dentro) e guscio (fuori)
+          tri(A.pt[j], A.pt[j + 1], B.pt[j + 1], A.col, A.col, B.col, centro);
+          tri(A.pt[j], B.pt[j + 1], B.pt[j], A.col, B.col, B.col, centro);
+          tri(A.fuori[j], A.fuori[j + 1], B.fuori[j + 1], esterno, esterno, esterno, centro, false);
+          tri(A.fuori[j], B.fuori[j + 1], B.fuori[j], esterno, esterno, esterno, centro, false);
+        }
+        tri(A.pt[0], A.pt[N - 1], B.pt[N - 1], A.col, A.col, B.col, centro);   // pavimento
+        tri(A.pt[0], B.pt[N - 1], B.pt[0], A.col, B.col, B.col, centro);
+      }
+      const Z = fasce[fasce.length - 1], dietro = [Z.c[0] - su[0] * 2, Z.pav + alto * 0.2, Z.c[1] - su[1] * 2];
+      const mezzo = [Z.c[0], Z.pav, Z.c[1]];
+      for (let j = 0; j + 1 < N; j++) {
+        tri(mezzo, Z.pt[j], Z.pt[j + 1], Z.col, Z.col, Z.col, dietro);                               // fondo, dentro
+        tri([Z.c[0] + su[0] * 0.3, Z.pav, Z.c[1] + su[1] * 0.3], Z.fuori[j], Z.fuori[j + 1], esterno, esterno, esterno, dietro, false);   // e fuori
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      tinte.push({ g, c: null });
+    }
     yield* forse();
-    // Massi appoggiati alla parete e sopra, perché non sembri un muro.
-    for (let k = 0, n = quanti(M.grotta.massi); k < n; k++) {
-      const m = fra(M.grotta.masso) * 0.7;
-      const t = (rnd() - 0.5) * 2 * (largo / 2 + 4), d = fondo * (0.2 + rnd() * 1.4);
-      const c = [lat[0] * t + su[0] * d, lat[1] * t + su[1] * d];
-      const grosso = k % 3 === 0;
-      const alta = grosso ? H * (0.55 + rnd() * 0.3) : m * (0.5 + rnd() * 0.7);
-      roccia(masso(c, (grosso ? m : m * 0.6), alta / 2, (grosso ? m * 0.8 : m * 0.5), piano, rnd, grosso ? 0.1 : 0.3));
+    // Rocce spigolose: posate col centro a quota y, ruotate di `ang`, colore del terreno di roccia.
+    const rocciaIn = (c, y, r, o, ang, tinta = pietra) => {
+      const g = rocciaSpigolosa(r, rnd, { dettaglio: r > 1 ? 1 : 0, tagli: 8, ...o });
+      g.rotateY(ang); g.translate(c[0], y, c[1]);
+      tinte.push({ g, c: varia(tinta.map((v) => v / tonoSpig), 0.08) });    // le rocce spigolose hanno già il loro grigio
+    };
+    const angLat = Math.atan2(-lat[1], lat[0]);
+    const d0 = 0.35;
+    for (const lato of [1, -1]) {                                   // stipiti: massi grandi ai lati dell'arco
+      const r = fra(G.stipite), t = lato * (largo / 2 + r * 0.55), c = [su[0] * d0 + lat[0] * t, su[1] * d0 + lat[1] * t];
+      rocciaIn(c, h0 + r * 0.45, r, { sx: 0.75, sy: 1.15, sz: 0.9 }, angLat + (rnd() - 0.5) * 0.6);
+      scatole.push({ cu: c[0], cv: c[1], au: lat[0], av: lat[1], hl: r * 0.7, hw: r * 0.8 });
     }
-    // Sfasciume davanti all'imbocco, questo sì appoggiato al terreno vero.
-    for (let k = 0, n = quanti(M.grotta.sfasciume); k < n; k++) {
-      const a = rnd() * Math.PI * 2, d = 2 + rnd() * 8;
-      const c = [giu[0] * 3 + Math.cos(a) * d, giu[1] * 3 + Math.sin(a) * d], l = 0.35 + rnd() * 0.8;
-      roccia(masso(c, l / 2, l / 2 * 0.55, l / 2 * 0.8, terreno, rnd, 0.45));
+    {                                                              // architrave: un masso lungo sull'arco, e a volte un secondo
+      const r = largo / 2 + 0.5, c = [su[0] * (d0 + 0.45), su[1] * (d0 + 0.45)];
+      rocciaIn(c, h0 + alto - 0.15 + r * G.architrave * 0.75, r, { sx: 1, sy: G.architrave, sz: 0.55 }, angLat + (rnd() - 0.5) * 0.25);
+      if (rnd() < 0.6) {
+        const c2 = [su[0] * (d0 + 1.2) + lat[0] * (rnd() - 0.5) * largo * 0.6, su[1] * (d0 + 1.2) + lat[1] * (rnd() - 0.5) * largo * 0.6];
+        rocciaIn(c2, Math.max(h0 + alto + 0.8, terreno(...c2)), r * 0.7, { sx: 0.9, sy: 0.6, sz: 0.8 }, rnd() * 6.28);
+      }
+    }
+    yield* forse();
+    // Mucchio di massi sopra e ai lati, verso monte; zolle di terra smossa fra i massi.
+    const mucchio = (n, rr, tinta, sy) => {
+      for (let k = 0; k < n; k++) {
+        const t = (rnd() - 0.5) * 2 * (largo / 2 + 3), d = d0 + 0.6 + rnd() * 3.6, c = [su[0] * d + lat[0] * t, su[1] * d + lat[1] * t];
+        const r = fra(rr), sopraArco = Math.abs(t) < largo / 2 + 0.5 ? h0 + alto + 0.3 + r * sy * 0.8 : -Infinity;   // non dentro la volta
+        rocciaIn(c, Math.max(terreno(...c) + r * sy * 0.35, sopraArco), r, { sx: 1, sy, sz: 0.9 }, rnd() * 6.28, tinta);
+      }
+    };
+    mucchio(quanti(G.mucchio), G.masso, pietra, 0.7);
+    mucchio(quanti(G.zolle), G.zolla, pietra.map((v, k) => v * 0.45 + C.terraSmossa[k] * 0.55), 0.32);   // terra smossa: bruna, del colore del posto
+    // Ghiaione: sassi davanti, a ventaglio verso valle.
+    for (let k = 0, n = quanti(G.sfasciume); k < n; k++) {
+      const a = (rnd() - 0.5) * 2.2, d = 1.5 + rnd() * 7, dir = [giu[0] * Math.cos(a) - giu[1] * Math.sin(a), giu[1] * Math.cos(a) + giu[0] * Math.sin(a)];
+      const c = [dir[0] * d + lat[0] * (rnd() - 0.5) * 2, dir[1] * d + lat[1] * (rnd() - 0.5) * 2], l = 0.18 + rnd() * 0.5 * (1 - d / 10);
+      rocciaIn(c, terreno(...c) + l * 0.15, l, { sx: 1, sy: 0.55, sz: 0.85 }, rnd() * 6.28);
+    }
+    // Ostacoli: il mucchio e i fianchi; nell'antro si entra di un metro.
+    scatole.push({ cu: su[0] * (d0 + 3.2), cv: su[1] * (d0 + 3.2), au: lat[0], av: lat[1], hl: largo / 2 + 3, hw: 2.2 });
+    for (const lato of [1, -1]) {
+      const t = lato * (largo / 2 + 2.4);
+      scatole.push({ cu: su[0] * (d0 + 1.2) + lat[0] * t, cv: su[1] * (d0 + 1.2) + lat[1] * t, au: lat[0], av: lat[1], hl: 1.4, hw: 1.6 });
     }
   } else if (sito.variante === 'cerchio di pietre') {
     // ─── Cerchio di pietre: lastre infisse, un po' storte; una o due cadute ───
@@ -559,6 +649,11 @@ export function* createMisteroAPezzi(suolo, sito, ox, oz, carta) {
 
   const object = new THREE.Group();
   object.name = `${sito.tipo}-${sito.id}`;
+  // Le geometrie stanno in coordinate del sito (le quote le legge terreno(u, v) a ox + u, oz + v): l'oggetto va
+  // portato sul sito. Prima restava all'origine del blocco, e grotte e luoghi del fantastico si disegnavano spostati
+  // di quanto il sito dista dal centro del blocco (le collisioni invece erano al posto giusto).
+  object.position.set(ox, 0, oz);
+  object.updateMatrixWorld(true);
   const solidi = [];
   const misure = { case: 0, edifici: 0, chiamate: 0, triangoli: 0 };
   const geoT = unisciTinte(tinte);
@@ -573,7 +668,7 @@ export function* createMisteroAPezzi(suolo, sito, ox, oz, carta) {
   }
   const geoM = unisci(muratura);
   if (geoM) {
-    invecchia(geoM, terreno, ox, oz);
+    invecchia(geoM, terreno, 0, 0);                  // coordinate del sito (terreno le sposta già di ox, oz)
     const mesh = new THREE.Mesh(geoM, materialeMuro(new THREE.Color(C.pietraChiara), 0.16));
     mesh.name = `${object.name}-pietra`;
     object.add(mesh);

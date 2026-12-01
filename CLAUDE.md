@@ -15,7 +15,7 @@ della GPU. Il browser headless qui gira a ~1 FPS e un caricamento costa minuti: 
 di ogni merge (pagina che parte, nessun errore), per i numeri (triangoli, chiamate, misure) e mai per giudicare un aspetto
 (immagini di interfaccia: HTML sopra una schermata già fatta). Verifica proporzionata al rischio: ritocchi una prova mirata,
 difetti una misura sul caso segnalato, prestazioni misura prima/dopo. Ogni PR porta 3–5 punti di prova con l'indirizzo esatto.
-Link per guardare un punto: `?seme=570549&visita&centro=x,z` (niente misure); `?seme=570549&prova` solo per le prestazioni (35 s di giro automatico). Generatore: verifiche in Node, senza browser. Locale: `python -m http.server` (no doppio clic sull'HTML).
+Link per guardare un punto: `?seme=570549&visita&centro=x,z` (niente misure); `?seme=570549&prova&punto=bosco|borgo|partenza` solo per le prestazioni (35 s di giro automatico; bosco = caso peggiore). Generatore: verifiche in Node, senza browser. Locale: `python -m http.server` (no doppio clic sull'HTML).
 
 ## Struttura
 - `index.html` + `style.css` — canvas WebGL + overlay HUD in HTML/CSS + importmap

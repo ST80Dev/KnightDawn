@@ -43,7 +43,7 @@ Nel codice di oggi [Probabile, da confermare con le misure del passo 1]:
 
 - **60 FPS nel preset «medio»** sulla UHD 730 a 1920×1080; **mai sotto 30** in nessun preset (confermato dall'utente).
 - Budget per fotogramma (16,6 ms), **ritarato sulle misure e approvato dall'utente (21/11/2026)**; vale nel caso
-  peggiore (bosco fitto, `&centro=99937,43289` del seme 570549), qualità media.
+  peggiore (bosco fitto, `?seme=570549&prova&punto=bosco`; prima della #380 era `&centro=99937,43289`), qualità media.
 
 | Sistema | GPU (ms) | Chiamate | Note |
 |---|---|---|---|
@@ -393,6 +393,19 @@ solo se cambiano misure, zoom, posizione o generazione della Conoscenza; se camb
 annota le celle cambiate e si rifà solo quel rettangolo (più tre celle per lato). Confronto pixel con il disegno intero:
 5 valori su 8,3 milioni diversi, al più di 2/255. Headless in Storia, vista ferma e Conoscenza che cambia: ridisegno
 **39–68 → 7–16 ms**. Zoom e trascinamento rifanno ancora tutta la nebbia (come prima).
+
+### Punti di prova (01/12/2026)
+
+Dopo la #380 (vegetazione) il vecchio bosco fitto (`&centro=99937,43289`) cade in una radura: le misure fatte lì prima e
+dopo non si confrontano. Ora i punti hanno un nome (`PUNTI_PROVA` in `main.js`, seme 570549) e si aggiornano in un
+posto solo quando il generatore cambia il mondo:
+- `&punto=bosco` (80000, 32000): **caso peggiore**, quello del budget. Headless, media di 8 direzioni dello sguardo:
+  vegetazione 69 992 istanze, 32 chiamate, 394 mila triangoli; scena 108 chiamate, 819 mila triangoli. Nello stesso
+  ramo il vecchio punto: 48 341 istanze, 20 chiamate, 285 mila triangoli; scena 99 chiamate, 702 mila;
+- `&punto=borgo` (97114, 80674): borgo con il mare, per edifici e persone;
+- `&punto=partenza`: la partenza del seme, come `?prova` senza punto.
+`&centro=x,z` resta per i casi liberi. Le righe della tabella qui sotto prima del 01/12/2026 con «bosco fitto» sono del
+vecchio punto: la nuova base va misurata con `&punto=bosco`.
 
 ### Minimappa (28/11/2026)
 
