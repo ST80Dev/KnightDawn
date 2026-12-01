@@ -383,6 +383,7 @@ export const ALLUVIONI = {
   scesa: 0.06, morbido: 2,                               // pendenza oltre la fascia piatta; m del raccordo (max morbido)
   bordo: 250,                                            // m: bordo della fascia per «abbassa»
   taglio: 80,                                            // m: «abbassa» solo fin qui sopra il fondo (0 = sempre)
+  sopraFiume: 1,                                         // m: la piana sopra il fondo del fiume
 };
 
 /** Campo delle alluvioni (una volta per Carta, dai fiumi della Carta): carta.alluvioni = { passo, nx, nz, L, w }. */
@@ -393,6 +394,7 @@ export function preparaAlluvioni(carta) {
   const A = ALLUVIONI, P = A.passo, C = carta.cella;
   const nx = Math.round(carta.cols * C / P) + 1, nz = Math.round(carta.rows * C / P) + 1;
   const L = new Float32Array(nx * nz).fill(-Infinity), W = new Float32Array(nx * nz);
+  const D = new Float32Array(nx * nz).fill(Infinity);      // distanza dal punto del fiume che ha dato il livello
   for (const f of carta.fiumi) {
     const m = f.length / 4;
     if (m < 2 || !(f[(m - 1) * 4 + 2] >= A.bacino)) continue;
@@ -400,23 +402,40 @@ export function preparaAlluvioni(carta) {
     // al letto della Carta, che può stare decine di metri sotto il terreno fine: a valle della piana, dove non si abbassa più,
     // restava una soglia e la piana diventava una conca chiusa (laghi di 443 e 1097 km² nei semi 42424 e 327914, trovati
     // dalla sessione MONDO).
-    let minimo = Infinity, fondo = Infinity, s = 0;
+    const ok = new Uint8Array(m), fondo = new Float64Array(m), sk = new Float64Array(m);
+    let minimo = Infinity, basso = Infinity, s = 0;
     for (let k = 0; k < m; k++) {
       const x = f[k * 4], y = f[k * 4 + 1], b = f[k * 4 + 2], letto = f[k * 4 + 3];
       if (k) s += Math.hypot(x - f[k * 4 - 4], y - f[k * 4 - 3]);
+      sk[k] = s * C;
+      fondo[k] = basso;
       if (b < A.bacino || Number.isNaN(letto)) continue;
-      {
-        const px = x * C, pz = y * C;
-        let hf = Infinity;
-        for (const [ox, oz] of [[0, 0], [60, 0], [-60, 0], [0, 60], [0, -60]]) hf = Math.min(hf, quotaMondo(carta, px + ox, pz + oz));
-        if (hf < fondo) fondo = hf;
-      }
+      let hf = Infinity;
+      for (const [ox, oz] of [[0, 0], [60, 0], [-60, 0], [0, 60], [0, -60]]) hf = Math.min(hf, quotaMondo(carta, x * C + ox, y * C + oz));
+      if (hf < basso) basso = hf;
+      fondo[k] = basso;
       // pendenza su ~2 km attorno al punto (letto della Carta)
       let j0 = k, j1 = k, d0 = 0, d1 = 0;
       while (j0 > 0 && d0 < 1) { d0 += Math.hypot(f[j0 * 4] - f[j0 * 4 - 4], f[j0 * 4 + 1] - f[j0 * 4 - 3]); j0--; }
       while (j1 < m - 1 && d1 < 1) { d1 += Math.hypot(f[j1 * 4 + 4] - f[j1 * 4], f[j1 * 4 + 5] - f[j1 * 4 + 1]); j1++; }
       const pend = d0 + d1 > 0 ? (f[j0 * 4 + 3] - f[j1 * 4 + 3]) / ((d0 + d1) * C) : 0;
-      if (!(pend < A.pendenza) || letto > A.quota) continue;
+      if (pend < A.pendenza && letto <= A.quota) ok[k] = 1;
+    }
+    // Piana in pendenza (segnalato dall'utente: «il fiume sta più in alto della piana per tantissimi km»): il fondo, che non
+    // risale mai, restava piano a gradini per decine di km, e la discesa minima del letto portava il fiume sopra la piana.
+    // In ogni tratto di piana il fondo scende in linea retta (lungo il corso) dal suo capo a monte al suo capo a valle.
+    const prof = new Float64Array(m).fill(NaN);
+    for (let a = 0; a < m;) {
+      if (!ok[a]) { a++; continue; }
+      let b = a;
+      while (b + 1 < m && ok[b + 1]) b++;
+      const L0 = fondo[a], L1 = fondo[b], S0 = sk[a], S1 = sk[b];
+      for (let k = a; k <= b; k++) prof[k] = S1 > S0 ? L0 + (L1 - L0) * (sk[k] - S0) / (S1 - S0) : L1;
+      a = b + 1;
+    }
+    for (let k = 0; k < m; k++) {
+      if (!ok[k]) continue;
+      const x = f[k * 4], y = f[k * 4 + 1], b = f[k * 4 + 2], letto = f[k * 4 + 3];
       const r = Math.sqrt(b);
       const livello = Math.min(minimo, letto + Math.min(A.sopra.max, A.sopra.base + A.sopra.perRadice * r));
       minimo = livello;
@@ -432,9 +451,11 @@ export function preparaAlluvioni(carta) {
             const v = livello - A.scesa * Math.max(0, d - piatta);
             if (v > L[i]) L[i] = v;
           } else {
+            // Il livello del punto del fiume più vicino (prima il più basso della fascia: la piana stava al livello del fiume
+            // fino a 4 km più a valle, a gradini).
             const w = 1 - smoothstep(piatta, piatta + A.bordo, d);
-            const lv = Math.max(letto, fondo) + 1;
-            if (w > W[i]) { W[i] = w; L[i] = lv; } else if (w === W[i] && lv < L[i]) L[i] = lv;
+            const lv = prof[k] + A.sopraFiume;
+            if (w > W[i] + 1e-6 || (w > W[i] - 1e-6 && d < D[i])) { W[i] = Math.max(W[i], w); L[i] = lv; D[i] = d; }
           }
         }
       }
@@ -680,7 +701,10 @@ const FIUMI_SCENA = {
   // Laghi: indicatore oltre cui è lago; riva sopra il livello (m); spiaggia: dentro il lago il fondo sale fino a `bordo` m
   // sotto il pelo alla soglia e scende di `fondo` m entro `fascia` di indicatore (~125–250 m).
   riva: { soglia: 0.25, sopra: 0.3, asciutta: 0.1, spiaggia: { bordo: 0.2, fondo: 30, fascia: 0.1 } },
-  scendi: 0.02,                                          // m: discesa minima del letto tra due punti (~0,2 km)
+  // m: discesa minima del letto ogni passo della griglia fine (62,5 m, contato sulla distanza): 0,1 ‰ come i fiumi di pianura.
+  // Era 0,02 a punto (0,32 ‰, di più con i meandri): sulle piane quasi piatte il letto saliva sopra la piana (segnalato
+  // dall'utente: il fiume scorreva come su un argine per molti km).
+  scendi: 0.006,
   cellaIndice: 1000,                                     // m: celle dell'indice spaziale dei tratti
   cellaSegmenti: 250,                                    // m: celle dell'indice dei segmenti di ogni tratto
   // Tratti tra punti fissi (js/mondo/fiumi.js): sorgente, foce e confluenze. Alla confluenza il punto fisso
@@ -840,6 +864,25 @@ export function fiumiFini(carta, avanzamento = null) {
     }
   }
   carta.fiumi = carta.rilievoFine ? fiumi : meandri(carta, fiumi, g, nx, nz, P);
+  // Ogni lago di sbarramento ha un corso che entra o esce (segnalato dall'utente: niente laghi chiusi senza emissario). Una
+  // conca attraversata da un corso troppo corto per essere disegnato (meno di FIUMI_FINI.minimo celle) diventava un lago senza
+  // fiumi: resta una palude.
+  if (carta.laghetti?.length) {
+    const tocca = (l) => {
+      const x0 = (l.x0 - 150) / C, z0 = (l.z0 - 150) / C, x1 = (l.x0 + l.nx * l.passo + 150) / C, z1 = (l.z0 + l.nz * l.passo + 150) / C;
+      for (const f of carta.fiumi) for (const k of [0, f.length / 4 - 1]) {
+        const x = f[k * 4], z = f[k * 4 + 1];
+        if (x >= x0 && x <= x1 && z >= z0 && z <= z1) return true;
+      }
+      return false;
+    };
+    const chiusi = carta.laghetti.filter((l) => l.fiume && !tocca(l));
+    if (chiusi.length) {
+      carta.laghetti = carta.laghetti.filter((l) => !chiusi.includes(l));
+      carta.paludi = (carta.paludi ?? []).concat(chiusi.map((l) => ({ ...l, fiume: undefined, palude: true })));
+      paludiSullaCarta(carta, chiusi);
+    }
+  }
   carta.fiumiFini = true;
   carta._rilievoFine = { passo: P, nx, nz, g };           // quotaMondo già calcolata: la riusa terrenoBase
   mappaAcqua(carta);                       // distanza dall'acqua, per chi sceglie dove stanno gli insediamenti
@@ -1269,7 +1312,7 @@ function spezzaNeiLaghi(f, lagoDi, nx, nz, P, C) {
     if (dentro[i]) { i++; continue; }
     let j = i;
     while (j < m && !dentro[j]) j++;
-    if (j - i >= 3) {
+    if (j - i >= 2) {
       const p = f.slice(i * 4, j * 4);
       if (j < m) imbuto(p, FIUMI_FINI.foce.lago, C);
       pezzi.push(p);
@@ -1298,7 +1341,7 @@ export function fiumiScena(carta) {
       x[i] = f[i * 4] * C; z[i] = f[i * 4 + 1] * C;
       // Passi per la discesa minima (`scendi` a passo): uno per punto della griglia fine; i punti fitti dei meandri contano
       // per la loro distanza (con un passo a punto il letto scendeva di 0,02 m ogni 15–25 m: decine di metri sotto la piana).
-      if (i) { const d = Math.hypot(x[i] - x[i - 1], z[i] - z[i - 1]); passi[i] = passi[i - 1] + (d < MEANDRI.fitto ? d / FIUMI_FINI.passo : 1); }
+      if (i) { const d = Math.hypot(x[i] - x[i - 1], z[i] - z[i - 1]); passi[i] = passi[i - 1] + d / FIUMI_FINI.passo; }
       const b = Math.max(1, f[i * 4 + 2]), r = Math.sqrt(b), SW = F.semilarghezza;
       // Foce a imbuto (fiumi fini, FIUMI_FINI.foce): più larga e più bassa (stessa portata su più larghezza).
       const imbuto = carta.fiumiFini && f[i * 4 + 3] > 1 ? f[i * 4 + 3] : 1;

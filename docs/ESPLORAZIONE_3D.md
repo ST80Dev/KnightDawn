@@ -5125,3 +5125,21 @@ mezzaluna larga 10–60 m: le lanche sono laghi a nastro.
 - Misura (10 semi): 0–51 lanche per mondo (mediana ~5–18), lunghe ~160–240 m, semilarghe ~17–25 m; con acqua 49 su 51
   (48213), 16 su 18 (350364), 0 su 4 (570549, nella valle incisa del fiume), profondità al centro 1,2 m. Pipeline completa:
   rocche, villaggi e siti identici a main, verifiche come main, generazione +0,5–2 s. `VERSIONE_GENERATORE` `+lanche-1`.
+
+## ACQUE: piana in pendenza e sbocchi dei fiumi (01/12/2026) — fatto, misurato, da provare
+
+Segnalazione dell'utente: il fiume scorreva più in alto della piana, come su un argine. Causa: la piana alluvionale era
+spianata a gradini (livello piatto per tratti) mentre il letto doveva scendere di almeno 2 cm/m per punto; dove i meandri
+allungano il corso il letto finiva sopra il terreno della piana.
+- **Piana che scende col fiume** (`preparaAlluvioni`): per ogni tratto di fiume in piana il livello è il fondo valle
+  interpolato in lineare fra l'inizio e la fine del tratto, più `ALLUVIONI.sopraFiume` (1 m); ogni punto della piana prende il
+  livello del tratto più vicino (non più il massimo dei vicini).
+- **Discesa minima del letto** misurata sulla lunghezza (`passi` per distanza, `FIUMI_SCENA.scendi` 0,006): i meandri non
+  spingono più il letto sotto o sopra la piana.
+- **Laghi di sbarramento senza fiume**: un lago `fiume:true` che nessun capo di corso tocca (dopo i meandri) diventa palude.
+- Misure su 10 semi: km di fiume in piana col pelo sopra il terreno di fianco da fino a 661 (48213) a 2–10 per mondo
+  (0–1 %); pelo − terreno di fianco p50 da +3,2 m a −0,8 m (fiume incassato); pendenza della piana lungo l'asse p50
+  0,3–1,3 ‰; sinuosità invariata. Fiumi senza sbocco (né mare, né lago, né bordo, né confluenza): 0 su 10 semi.
+- Effetti collaterali: 1–9 rocche su ~33 spostate o cambiate di tipo per seme; villaggi invariati; paludi +5–20 km² nei
+  semi dove dei laghi senza fiume diventano palude; precalcolo ±10 %.
+- Resta (già su `main`, invariato): alcuni emissari nascono a qualche centinaio di metri dalla riva del lago.
