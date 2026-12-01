@@ -17,7 +17,11 @@ const SEZIONE_FIUME = [-1, 1];          // vertici attraverso il nastro (× semi
 // prato» a bordi netti (segnalato dall'utente); l'acqua piena sta nell'alveo, la sfumatura sulle sponde.
 // Tra i vertici del nastro il terreno (triangoli da 7,8 m) poteva ancora spuntare a bande che attraversano il fiume
 // (segnalato dall'utente): sollevaSuTerreno (come per le strade) controlla dentro ogni quadrilatero e alza i vertici.
-const FIUME_SCENA = { sezione: [-1, -0.6, -0.3, 0, 0.3, 0.6, 1], alfa: [0, 1, 1, 1, 1, 1, 0], largo: 1.4, passo: 2.5,
+// Riva (segnalato dall'utente: «il bordo sfumato sembra aria che si spande nel sottobosco»): i bordi del nastro non salgono
+// più sul terreno e non sfumano; restano al pelo e finiscono sotto la sponda, che fa la riva. Larghezza dei bordi variata da
+// un rumore (`riva`: ±quota, su `lunghezza` m) per piccole ondulazioni dove la sponda è bassa.
+const FIUME_SCENA = { sezione: [-1, -0.6, -0.3, 0, 0.3, 0.6, 1], alfa: [1, 1, 1, 1, 1, 1, 1], largo: 1.4, passo: 2.5,
+  riva: { quota: 0.12, lunghezza: [9, 23] },
   sopraTerreno: 0.1, margine: 0.08,
   // Torrenti [segnalato dalle sessioni M8 e cardine, chiesto dall'utente: l'acqua dei torrenti quasi non si vede].
   // Misurato su 5 torrenti del seme 570549: le sponde la coprono poco (da 20 m se ne vede il 50–100 %); il guaio è il
@@ -33,7 +37,7 @@ const FIUME_SCENA = { sezione: [-1, -0.6, -0.3, 0, 0.3, 0.6, 1], alfa: [0, 1, 1,
  * dividono in parti non più lunghe di passo; `quota(x, z, pelo)` dà l'altezza di ciascun vertice (senza: appena
  * sopra il pelo dell'acqua).
  */
-export function creaNastro(t, mat, passo = Infinity, quota = null, sezione = SEZIONE_FIUME, { largo = 1.15, alfa = null, terreno = null, margine = 0.05, torrente = null, origine = null } = {}) {
+export function creaNastro(t, mat, passo = Infinity, quota = null, sezione = SEZIONE_FIUME, { largo = 1.15, alfa = null, terreno = null, margine = 0.05, torrente = null, origine = null, riva = null } = {}) {
   const pt = [];                                          // punti suddivisi: x, z, pelo, w
   const m = t.length / 4;
   for (let i = 0; i < m; i++) {
@@ -57,11 +61,21 @@ export function creaNastro(t, mat, passo = Infinity, quota = null, sezione = SEZ
     tx /= l; tz /= l;
     const x = pt[i * 4], z = pt[i * 4 + 1], pelo = pt[i * 4 + 2], w = pt[i * 4 + 3] * largo;
     for (let j = 0; j < k; j++) {
-      const px = x - tz * w * sezione[j], pz = z + tx * w * sezione[j];
-      pos.set([px, quota ? quota(px, pz, pelo) : pelo + SOPRA_PELO, pz], (i * k + j) * 3);
+      const bordo = riva && Math.abs(sezione[j]) === 1;
+      let ws = w;
+      if (bordo) {                                        // ondulazione del bordo (coordinate del mondo: uguale fra i blocchi)
+        const ox = (origine?.x ?? 0) + x, oz = (origine?.z ?? 0) + z, L = riva.lunghezza;
+        ws *= 1 + riva.quota * (0.6 * Math.sin(ox / L[0] + 1.7 * Math.sin(oz / L[1])) + 0.4 * Math.sin((ox + oz) / L[1] + sezione[j] * 2.1));
+      }
+      const px = x - tz * ws * sezione[j], pz = z + tx * ws * sezione[j];
+      pos.set([px, quota && !bordo ? quota(px, pz, pelo) : pelo + SOPRA_PELO, pz], (i * k + j) * 3);
     }
   }
-  if (terreno) sollevaSuTerreno(pos, q, k, terreno, margine);
+  if (terreno) {
+    sollevaSuTerreno(pos, q, k, terreno, margine);
+    // I bordi tornano al pelo (sollevaSuTerreno alza tutti i vertici del quadrilatero): finiscono sotto la sponda.
+    if (riva) for (let i = 0; i < q; i++) for (const j of [0, k - 1]) pos[(i * k + j) * 3 + 1] = Math.min(pos[(i * k + j) * 3 + 1], pt[i * 4 + 2] + SOPRA_PELO);
+  }
   const indici = [];
   for (let i = 0; i < q - 1; i++) {
     for (let j = 0; j < k - 1; j++) {

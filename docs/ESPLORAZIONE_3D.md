@@ -5319,3 +5319,7 @@ sull'acqua calma alle confluenze (il pelo dell'affluente scende a quello del fiu
 sbuffi come alle cascate, uno ogni 10 m di caduta, più piccoli e con meno punti dove la pendenza è bassa (pieni al 30 %).
 Anche la schiarita bianca delle cascate misura la pendenza su almeno 15 m (prima fra punti a 2,5 m: si accendeva sul salto
 della confluenza). Solo `js/3d/acqua.js`; lo shader dell'acqua torna più leggero (niente calcolo per pixel della schiuma).
+- **Riva dei fiumi** (segnalato dall'utente: «il bordo sfumato sembra aria che si spande nel sottobosco»): i vertici di bordo
+  del nastro (`FIUME_SCENA.alfa` era 0 ai bordi, e `sollevaSuTerreno` li alzava sul pendio della sponda) restano al pelo,
+  opachi, e finiscono sotto la sponda: la riva è dove il terreno incontra l'acqua. La larghezza dei bordi varia di ±12 % su
+  9–23 m (`FIUME_SCENA.riva`) per piccole ondulazioni dove la sponda è bassa.
