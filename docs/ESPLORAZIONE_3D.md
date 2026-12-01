@@ -5021,3 +5021,17 @@ Richiesta dell'utente (foto del fiume Serrano): fiumi lenti e sinuosi dove la pe
   a meandri: fiumi nel terreno 87 ms (main 115). Nastri dei fiumi più lunghi dove fanno meandri (~×1,9 di triangoli lì).
   Lanche: non fatte (la griglia dei laghi fini, 62,5 m, non disegna una mezzaluna larga 10–60 m). `VERSIONE_GENERATORE`
   `+meandri-1`.
+
+## ACQUE: chiazze d'acqua nelle paludi (01/12/2026) — fatto, da provare
+
+Approvato dall'utente: nelle paludi (conche medie attraversate dai fiumi, fondo colmato) acqua bassa a chiazze.
+- `colma` (scena.js): il fondo della palude ha un micro-rilievo (`CHIAZZE`: ~22 m, da 0,45 m sotto a 0,4 m sopra il livello);
+  dove resta sotto c'è acqua. `livelloPalude(carta, x, z)` (peso ≥ 0,5). Nel blocco (`generaScena`) `acqua.palude`: il livello
+  dove c'è palude, NaN fuori, sui fiumi e laghi e a meno di 6 m da una strada (niente strade allagate).
+- `creaAcqueScena` (acqua.js): quadrati di 2 × 2 celle (~15,6 m) al livello della palude dove tutti i vertici sono di palude,
+  stesso materiale dei laghi; il fondo spunta qua e là e fa le chiazze. Solo nel blocco: sull'orizzonte le paludi restano
+  terra (le chiazze sono più piccole delle celle degli anelli). Il cavaliere le guada (non conta come acqua profonda).
+- Misura (seme 570549, la palude più grande, blocco 35276 · 32104): 207 ha di palude nel blocco, bagnata il 51 %,
+  profondità per lo più ≤ 0,45 m (al più 1,2 m dove il fondo naturale era più basso); 15 700 triangoli d'acqua in più in quel
+  blocco (una chiamata); blocco 87–207 ms (main 78–195). Pipeline completa, 10 semi: rocche, villaggi e siti identici a main,
+  verifiche come main, tempi invariati. `VERSIONE_GENERATORE` `+chiazze-1`.

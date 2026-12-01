@@ -215,6 +215,32 @@ export function creaAcqueScena(acqua, meta, colore, centro, coloreStrada = null)
     mesh.name = 'laghi';
     gruppo.add(mesh);
   }
+  // Paludi (chiazze d'acqua bassa): quadrati di 2 × 2 celle (~15,6 m) al livello della palude dove tutti i vertici sono di
+  // palude e lontani dalle strade; il micro-rilievo del fondo (js/mondo/scena.js, CHIAZZE) spunta qua e là e fa le chiazze.
+  if (acqua.palude) {
+    const pp = [], P = 2;
+    for (let r = 0; r + P < rows; r += P) {
+      for (let c = 0; c + P < cols; c += P) {
+        let livello = Infinity, ok = true;
+        for (let dr = 0; dr <= P && ok; dr++) for (let dc = 0; dc <= P; dc++) {
+          const v = acqua.palude[(r + dr) * cols + c + dc];
+          if (Number.isNaN(v)) { ok = false; break; }
+          if (v < livello) livello = v;
+        }
+        if (!ok) continue;
+        const x0 = -half + c * cellSize, x1 = x0 + P * cellSize, z0 = -half + r * cellSize, z1 = z0 + P * cellSize, y = livello + SOPRA_PELO;
+        pp.push(x0, y, z0, x0, y, z1, x1, y, z0, x1, y, z0, x0, y, z1, x1, y, z1);
+      }
+    }
+    if (pp.length) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pp, 3));
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.name = 'paludi';
+      gruppo.add(mesh);
+    }
+  }
   // Strade (js/mondo/strade.js): nastro della carreggiata sul terreno disegnato.
   if (acqua.strade?.length && acqua.altezza) {
     const ms = materialeStrada(centro);
