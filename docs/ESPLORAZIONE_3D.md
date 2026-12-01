@@ -4824,3 +4824,18 @@ da un punto 300 m più alto ~1 %; dal bordo della piana +50 m a ~1,8 km e +300 m
   villaggi e mulini invariati nel numero, siti in acqua 0, verifiche come prima; laghi di sbarramento −0…−26 e paludi
   −20…−31 per mondo (le conche dei fondovalle spariscono con lo spianamento); generazione +0–2 s su ~30–40 (Node).
   Scavi dei fiumi oltre 30 m invariati (≤ 0,6 km per mondo). `VERSIONE_GENERATORE` `+piane-1`.
+
+## ACQUE, passo A1: massicci bassi da una piana (01/12/2026) — fatto, misurato, da provare
+
+Approvato dall'utente (foto del fiume Serrano: monti che si alzano quasi all'improvviso dalla piana). Dopo il passo 2 le piane
+arrivano ai rilievi, ma la rampa alla scala della Carta restava: dal bordo della piana +300 m a ~4 km in tutti i semi.
+- `massicciEForcelle` (carta.js): dopo i gruppi di montagna (invariati), con un generatore a parte, 1–2 gruppi bassi
+  (`MASSICCI.bassi`, `basso: true`): stesse torri, pareti e ghiaioni, alti 300–800 m sopra il terreno, su una cella bassa e
+  piana (quota ≤ 450 m, dislivello ≤ 80 m nelle 5×5) con un fiume grande (≥ 150 km²) entro 6 km e nessun corso d'acqua entro
+  3 km; tutto il gruppo, ghiaioni compresi, su terra asciutta senza corsi d'acqua; raggio ≤ 4,5 km; lontano dagli altri gruppi
+  (14 km) e dai valichi (9 km). Se il mondo non ha un posto così le condizioni si allargano (`gradi`): almeno un gruppo per
+  mondo. `creaGruppo` è il corpo di prima, comune ai due tipi.
+- Misura (10 semi): un gruppo basso in tutti (tra 302 e 773 m, quasi sempre una torre, raggio 1,5–3,4 km); dal piede a +300 m
+  in 0,7–1,9 km (mediana ~1 km), contro 3,8–4,2 km dei rilievi normali. Gruppi di montagna invariati; rocche spostate 0,
+  villaggi invariati, siti ±7, siti in acqua 0, verifiche come prima; tempi invariati. `VERSIONE_GENERATORE`
+  `+massicci-bassi-1`.
