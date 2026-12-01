@@ -78,8 +78,9 @@ export const STRADE = {
     oltre: 6,                   // oltre pmax il costo cresce di × (1 + oltre·(p − pmax)/pmax): gli strappi brevi si
                                 // accettano, le salite lunghe e ripide si girano (tornanti)
     fisso: { raggio: 150, passo: 50 },   // m: il punto fisso tra due tratti si sposta sul terreno più dolce vicino
-    svolta: 60,                 // m equivalenti per un'inversione (180°), in proporzione per angoli minori: lati
-                                // dei tornanti lunghi, niente denti di sega su un pendio uniforme
+    svolta: 600,                // m equivalenti per un'inversione (180°), in proporzione per angoli minori: lati
+                                // dei tornanti lunghi, niente denti di sega su un pendio uniforme. Era 60: «scale» di
+                                // tornanti a 20–30 m l'uno dall'altro (richiesta dell'utente: gambe lunghe, meno tornanti)
     acqua: 40,                  // attraversare acqua non guadabile: × questo per metro (il ponte più corto)
     guado: 4,
     passo: 5,                   // m tra i punti del tracciato finale

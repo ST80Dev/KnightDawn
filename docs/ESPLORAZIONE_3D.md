@@ -4803,6 +4803,24 @@ e nelle quote di strade vicine:
   quote comuni). Capi di strada nel nulla su 5 semi: 67 → 21 (i restanti sono agli approdi). Porte raggiunte invariate.
   Tempo invariato entro il rumore (+0,2 s). `VERSIONE_GENERATORE` `+strade-affiancate-1`.
 
+## Strade sul ripido: tornanti lunghi e larghi (01/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente: tornante con «dislivello interno eccessivo che piega l'interno strada»; poi la richiesta: gambe
+lunghe lungo il pendio e meno tornanti. Causa: la ricerca su celle di 20 m faceva l'apice con raggio 2–4 m (le gambe a
+±10 m dall'apice distavano 3 m) e, con un'inversione che costava solo 60 m, salite a «scala» con tornanti ogni 20–30 m.
+- `STRADE.scena.svolta` 60 → 600 m equivalenti: gambe lunghe, pochi tornanti.
+- `allargaTornanti` (`STRADE.scena.tornante`): dove c'è posto (niente altro pezzo della strada vicino, almeno ~60 m di
+  strada fino al tornante vicino) l'apice diventa un arco di raggio 12/10/6/3 m (maestra, carrareccia, mulattiera,
+  sentiero), le gambe si allargano fino a lì. L'arco è piano e anche l'interno della curva è un piazzale piano (`piazzali`
+  nel tracciato, nella sezione del terreno come un disco); le gambe ripartono al più a pmax. Se l'arco non può restare
+  piano (tornanti vicini con troppo dislivello) o è vicino all'acqua, curva larga senza piazzale. Se un piazzale tocca
+  un'altra strada, il tratto si ricerca senza allargare quel tornante (`tornantiSuAltre`).
+- Misura (main → ramo, 570549 / 825636): tornanti stretti 600 → 25 e 40 → 0; tornanti a meno di 70 m l'uno dall'altro
+  126 → 6 e 18 → 0; bordi della carreggiata oltre 25 cm dal piano 1,9 → 0,41 % e 0,65 → 0,16 %; carreggiata inclinata di
+  traverso oltre 8 % 1,5 → 0,29 % e 0,42 → 0,10 %; strada oltre 1,5 × pmax 0,27 → 0,16 % e 0,14 → 0,12 %; km di strade
+  −2 %. Sui piazzali: interno piano (scarto 0), inclinazione trasversale sull'arco 0 in mediana. Tempo invariato.
+  `VERSIONE_GENERATORE` `+tornanti-1`.
+
 ## Fuori dal prototipo (non farlo ora)
 
 Multiplayer, server/VPS, NPC con IA, mobile/touch, modelli esterni, combattimento in 3D, ombre di
