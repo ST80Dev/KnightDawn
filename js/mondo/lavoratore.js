@@ -3,6 +3,7 @@
 //
 // Messaggi in arrivo:  { id, seme, cache, regione }   (cache: false = ignora e rigenera; regione: modalità reale)
 //                      { id, semi: [..] }             (verifica su più semi, senza cache: esito per regola)
+//                      { id, tracciaTratti: ids, carta } (lavoratore figlio: tracciato fine di un gruppo di strade)
 // Messaggi in uscita:  { id, tipo: 'avanzamento', testo, frazione }
 //                      { id, tipo: 'carta', carta }   (carta.verifiche = { fiumi, panorami }; carta.daCache)
 //                      { id, tipo: 'semi', esiti }    (esiti: [{ seme, ms, regole: [{nome, ok, testo}] }])
@@ -14,7 +15,7 @@
 import { generaCarta, VERSIONE_GENERATORE } from './carta.js';
 import { verificaFiumi, verificaPanorami, verificaVarieta, verificaLuoghi, verificaAccessi } from './verifica.js';
 import { aggiungiLuoghi } from './luoghi.js';
-import { aggiungiStrade, precalcolaStrade, aggiungiTraghetti } from './strade.js';
+import { aggiungiStrade, precalcolaStrade, aggiungiTraghetti, trattiDaTracciare, tracciaTratti } from './strade.js';
 import { grigliaMondo, fiumiFini, terrenoBase } from './scena.js';
 import { aggiungiSiti, completaSiti, verificaSiti } from './siti.js';
 import { pianteVillaggi } from './villaggi.js';
@@ -136,9 +137,57 @@ function verificaSemi(id, semi) {
   self.postMessage({ id, tipo: 'semi', esiti });
 }
 
+// Prestazioni (docs/PRESTAZIONI.md, «Tracciato delle strade in parallelo»): il tracciato fine delle strade era più di metà
+// della generazione (~30 s su ~54 in Node). La ricerca di un tratto non legge gli altri tratti: la si divide tra
+// lavoratori figli (questo stesso file), ciascuno con una copia della Carta; innesti e indice restano qui, in ordine
+// (precalcolaStrade con i risultati), quindi la Carta è identica a quella del calcolo in sequenza (verificato in Node,
+// byte per byte). Quanti: i processori meno uno, al più FIGLI_MASSIMO; con uno solo, o senza Worker, si fa qui.
+const FIGLI_MASSIMO = 4;
+async function tracciatoInParallelo(carta, avanzamento) {
+  const n = Math.min(FIGLI_MASSIMO, Math.max(1, (self.navigator?.hardwareConcurrency || 2) - 1));
+  const ids = trattiDaTracciare(carta);
+  if (n < 2 || ids.length < 2 * n || typeof Worker === 'undefined') { precalcolaStrade(carta, avanzamento); return; }
+  const gruppi = Array.from({ length: n }, () => []);
+  ids.forEach((id, k) => gruppi[k % n].push(id));     // alternati: tratti lunghi e corti si mescolano tra i gruppi
+  const fatto = new Array(n).fill(0);
+  const figli = [];
+  try {
+    const risultati = await Promise.all(gruppi.map((g, k) => new Promise((ok, no) => {
+      const w = new Worker(new URL(import.meta.url), { type: 'module' });
+      figli.push(w);
+      w.onmessage = (m) => {
+        const d = m.data;
+        if (d.tipo === 'avanzamento') { fatto[k] = d.frazione; avanzamento?.(0.9 * fatto.reduce((a, b) => a + b, 0) / n); }
+        else if (d.tipo === 'tracciati') ok(d.risultato);
+        else if (d.tipo === 'errore') no(new Error(d.messaggio));
+      };
+      w.onerror = (err) => no(err instanceof Error ? err : new Error(err.message || 'lavoratore figlio'));
+      w.postMessage({ tracciaTratti: g, carta });
+    })));
+    precalcolaStrade(carta, null, risultati);
+  } catch (err) {
+    console.warn('[tracciato in parallelo] si ripiega sul calcolo in sequenza:', err);
+    precalcolaStrade(carta, avanzamento);
+  } finally {
+    for (const w of figli) w.terminate();
+  }
+  avanzamento?.(1);
+}
+
 self.onmessage = async (e) => {
   const { id, seme, cache = true, regione = null } = e.data;
   const avanzamento = (testo, frazione) => self.postMessage({ id, tipo: 'avanzamento', testo, frazione });
+  if (e.data.tracciaTratti) {                         // lavoratore figlio (tracciatoInParallelo)
+    try {
+      let ultimo = 0;
+      const risultato = tracciaTratti(e.data.carta, e.data.tracciaTratti, (f) => {
+        const t = performance.now();
+        if (t - ultimo > 200) { ultimo = t; self.postMessage({ tipo: 'avanzamento', frazione: f }); }
+      });
+      self.postMessage({ tipo: 'tracciati', risultato });
+    } catch (err) { self.postMessage({ tipo: 'errore', messaggio: String(err && err.stack || err) }); }
+    return;
+  }
   if (e.data.semi) {
     try { verificaSemi(id, e.data.semi); } catch (err) { self.postMessage({ id, tipo: 'errore', messaggio: String(err && err.stack || err) }); }
     return;
@@ -168,7 +217,7 @@ self.onmessage = async (e) => {
       aggiungiNomi(carta);             // nomi dei luoghi (mondo inventato; nel reale ci sono già)
       aggiungiTraghetti(carta);        // tratte via acqua fra approdi dello stesso lago (richiesta dell'utente)
       // Tracciato fine di tutte le strade (passo G6), prima della griglia (che ne contiene i ripiani).
-      precalcolaStrade(carta, fase('tracciato'));
+      await tracciatoInParallelo(carta, fase('tracciato'));
       pianteVillaggi(carta, fase('villaggi'));   // vie, piazza e case dei villaggi, coi loro terrazzi (dopo le strade, prima della griglia)
       // Griglia del rilievo fine su tutta la mappa (piano «Mondo generato in anticipo», passo G1).
       carta.griglia = grigliaMondo(carta, fase('griglia'));
