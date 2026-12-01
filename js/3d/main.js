@@ -3395,6 +3395,7 @@ const cartaVista = createCartaVista(document.body, {
   conoscenza: () => (inStoria() && typeof Conoscenza !== 'undefined' && Conoscenza.attiva ? Conoscenza : null),
   onCambio: (aperta) => { tasti.clear(); minimappa?.nascondi(!!aperta); },
   cartaAttuale: () => carta,
+  fazioni: () => casate,                   // G3 passo 5: Carta politica (casate, unioni, città e ordini)
   regione: () => regione,                  // mondo della partita: le anteprime della vista restano nello stesso mondo
   generaCarta: (seme, avanzamento, regione) => generaCartaAsincrona(seme, { avanzamento, cache: !PARAMETRI.has('rigenera'), regione }),
   verificaSemi,
@@ -4012,6 +4013,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyM' && !e.repeat) { if (!cronista) cartaVista.alterna(); return; }
   if (cartaViaggio.aperta) { if (!e.repeat) cartaViaggio.tasto(e); return; }   // riquadro del viaggio (anche sopra la Carta)
   if (cartaVista.aperta && e.code === 'Escape') { cartaVista.chiudi(); return; }
+  if (cartaVista.aperta && e.code === 'KeyP' && !e.repeat) { cartaVista.politica(); return; }   // G3: Carta politica
   if (cartaVista.aperta) return;
   if (cronista) {                                        // Carta del cronista aperta: scelte con 1–9, Esc o E per uscire
     if (e.repeat) return;
