@@ -363,7 +363,109 @@ export function quotaMondo(carta, x, z, seedDettaglio = derivaSeme(carta.seme, 1
     for (let o = 0; o < V.spegni.length; o++) p[o] = (pesi ? pesi[o] : 1) * (1 - m * V.spegni[o]);
   }
   const hf = h + liscio * ampiezza * fbmEroso(x, z, seedDettaglio, p) + gruppo;
-  return h > 0 ? rilievoLanda(carta, x, z, hf) : hf;
+  return alluvione(carta, x, z, h > 0 ? rilievoLanda(carta, x, z, hf) : hf);
+}
+
+// ─── Piane alluvionali (ACQUE, passo 2) ──────────────────────────────────────────────────────────────────────────────
+// Richiesta dell'utente (foto del fiume Serrano): un'ampia piana lungo i fiumi lenti, da cui i rilievi si alzano con un piede
+// netto, senza colline di raccordo. Misurato: piane larghe entro 3 km da un punto 300 m più alto ~1 %, dal bordo della piana
+// al +300 m ~4 km in tutti i semi. Due varianti provate in Node (`modo`): «riempi» (il fondovalle si colma di alluvioni fino a
+// un livello L: h' = max(h, L), i versanti più alti restano com'erano e il piede è dove entrano nella piana) e «abbassa» (il
+// terreno scende al fondovalle dentro una fascia, bordo di `bordo` m). Campo L su una griglia di `passo` m calcolato una volta
+// dai fiumi della Carta (bacino ≥ `bacino` km², pendenza < `pendenza`, quota < `quota` m). «riempi»: L = letto + `sopra`
+// (bacino), non crescente lungo il corso, piatto entro `piatta`(bacino) km dall'asse, poi scende del `scesa`. «abbassa»: L =
+// letto + 1 m entro `piatta`, bordo di `bordo` m, solo fino a `taglio` m sopra il fondo. Scelta (10 semi): «abbassa» con
+// taglio 80 m (piane larghe vicino a un rilievo dall'1 % al 12–14 %; «riempi» 2–3 %).
+export const ALLUVIONI = {
+  modo: 'abbassa', passo: 250, bacino: 150, pendenza: 0.012, quota: 900,
+  sopra: { base: 8, perRadice: 0.5, max: 40 },           // m sopra il letto della Carta: ~14 m a 150 km², ~33 m a 2500
+  piatta: { base: 0.6, perRadice: 0.05, max: 4 },        // km: ~1,2 km a 150 km², ~3 km a 2500
+  scesa: 0.06, morbido: 2,                               // pendenza oltre la fascia piatta; m del raccordo (max morbido)
+  bordo: 250,                                            // m: bordo della fascia per «abbassa»
+  taglio: 80,                                            // m: «abbassa» solo fin qui sopra il fondo (0 = sempre)
+};
+
+/** Campo delle alluvioni (una volta per Carta, dai fiumi della Carta): carta.alluvioni = { passo, nx, nz, L, w }. */
+export function preparaAlluvioni(carta) {
+  if (carta.alluvioni !== undefined) return carta.alluvioni;
+  carta.alluvioni = null;
+  if (carta.rilievoFine || !carta.fiumi || carta.fiumiFini) return null;
+  const A = ALLUVIONI, P = A.passo, C = carta.cella;
+  const nx = Math.round(carta.cols * C / P) + 1, nz = Math.round(carta.rows * C / P) + 1;
+  const L = new Float32Array(nx * nz).fill(-Infinity), W = new Float32Array(nx * nz);
+  for (const f of carta.fiumi) {
+    const m = f.length / 4;
+    if (m < 2 || !(f[(m - 1) * 4 + 2] >= A.bacino)) continue;
+    let minimo = Infinity, s = 0;
+    for (let k = 0; k < m; k++) {
+      const x = f[k * 4], y = f[k * 4 + 1], b = f[k * 4 + 2], letto = f[k * 4 + 3];
+      if (k) s += Math.hypot(x - f[k * 4 - 4], y - f[k * 4 - 3]);
+      if (b < A.bacino || Number.isNaN(letto)) continue;
+      // pendenza su ~2 km attorno al punto (letto della Carta)
+      let j0 = k, j1 = k, d0 = 0, d1 = 0;
+      while (j0 > 0 && d0 < 1) { d0 += Math.hypot(f[j0 * 4] - f[j0 * 4 - 4], f[j0 * 4 + 1] - f[j0 * 4 - 3]); j0--; }
+      while (j1 < m - 1 && d1 < 1) { d1 += Math.hypot(f[j1 * 4 + 4] - f[j1 * 4], f[j1 * 4 + 5] - f[j1 * 4 + 1]); j1++; }
+      const pend = d0 + d1 > 0 ? (f[j0 * 4 + 3] - f[j1 * 4 + 3]) / ((d0 + d1) * C) : 0;
+      if (!(pend < A.pendenza) || letto > A.quota) continue;
+      const r = Math.sqrt(b);
+      const livello = Math.min(minimo, letto + Math.min(A.sopra.max, A.sopra.base + A.sopra.perRadice * r));
+      minimo = livello;
+      const piatta = Math.min(A.piatta.max, A.piatta.base + A.piatta.perRadice * r) * C;
+      const R = A.modo === 'riempi' ? piatta + 1500 : piatta + A.bordo;
+      const px = x * C, pz = y * C;
+      for (let gz = Math.max(0, Math.floor((pz - R) / P)); gz <= Math.min(nz - 1, Math.ceil((pz + R) / P)); gz++) {
+        for (let gx = Math.max(0, Math.floor((px - R) / P)); gx <= Math.min(nx - 1, Math.ceil((px + R) / P)); gx++) {
+          const d = Math.hypot(gx * P - px, gz * P - pz);
+          if (d > R) continue;
+          const i = gz * nx + gx;
+          if (A.modo === 'riempi') {
+            const v = livello - A.scesa * Math.max(0, d - piatta);
+            if (v > L[i]) L[i] = v;
+          } else {
+            const w = 1 - smoothstep(piatta, piatta + A.bordo, d);
+            if (w > W[i]) { W[i] = w; L[i] = letto + 1; } else if (w === W[i] && letto + 1 < L[i]) L[i] = letto + 1;
+          }
+        }
+      }
+    }
+  }
+  carta.alluvioni = { passo: P, nx, nz, L, W: A.modo === 'riempi' ? null : W, modo: A.modo };
+  return carta.alluvioni;
+}
+
+function alluvione(carta, x, z, h) {
+  const Al = carta.alluvioni;
+  if (!Al) return h;
+  const u = x / Al.passo, v = z / Al.passo;
+  if (u < 0 || v < 0 || u >= Al.nx - 1 || v >= Al.nz - 1) return h;
+  const i0 = Math.floor(u), j0 = Math.floor(v), fu = u - i0, fv = v - j0, o = j0 * Al.nx + i0, L = Al.L;
+  let a = L[o], b = L[o + 1], c = L[o + Al.nx], d = L[o + Al.nx + 1];
+  if (a === -Infinity && b === -Infinity && c === -Infinity && d === -Infinity) return h;
+  // Nodi senza campo: come il più basso dei vicini (per «riempi» 50 m più sotto: il campo sfuma prima di finire).
+  let lo = Infinity;
+  if (a > -Infinity && a < lo) lo = a;
+  if (b > -Infinity && b < lo) lo = b;
+  if (c > -Infinity && c < lo) lo = c;
+  if (d > -Infinity && d < lo) lo = d;
+  if (Al.modo === 'riempi') lo -= 50;
+  if (a === -Infinity) a = lo;
+  if (b === -Infinity) b = lo;
+  if (c === -Infinity) c = lo;
+  if (d === -Infinity) d = lo;
+  const lv = (a * (1 - fu) + b * fu) * (1 - fv) + (c * (1 - fu) + d * fu) * fv;
+  if (Al.modo === 'riempi') {
+    const k = ALLUVIONI.morbido, t = lv - h;
+    if (t <= -k) return h;
+    if (t >= k) return lv;
+    return h + (t + k) * (t + k) / (4 * k);              // max morbido
+  }
+  const W = Al.W, w = (W[o] * (1 - fu) + W[o + 1] * fu) * (1 - fv) + (W[o + Al.nx] * (1 - fu) + W[o + Al.nx + 1] * fu) * fv;
+  if (w <= 0) return h;
+  // Si abbassa solo dove il terreno sta poco sopra il fondo: oltre `taglio` m il versante resta com'era, e nel passaggio
+  // (da taglio a 1,5·taglio) il pendio si fa 3 volte più ripido: il piede del rilievo.
+  const T = ALLUVIONI.taglio, sopra = h - lv;
+  if (T && sopra > T) return h - sopra * w * (1 - smoothstep(T, 1.5 * T, sopra));
+  return h + (lv - h) * w;
 }
 
 // ─── Landa (richiesta dell'utente, novembre 2026; prova in Node con l'utente) ─────────────────────────────────────
@@ -598,6 +700,7 @@ export const FIUMI_FINI = { passo: 62.5, bacino: 20, minimo: 12, liscia: [2, 2],
   foce: { mare: [1.8, 4], lago: [1.3, 1.8], piccolo: 6, grande: 40, lunghezza: 40, tra: [400, 3000] } };
 export function fiumiFini(carta, avanzamento = null) {
   const t0 = performance.now(), F = FIUMI_FINI, P = F.passo, C = carta.cella;
+  preparaAlluvioni(carta);                               // dai fiumi della Carta, prima che fiumiFini li sostituisca
   const nx = Math.round(carta.cols * C / P) + 1, nz = Math.round(carta.rows * C / P) + 1, n = nx * nz;
   const g = new Float32Array(n), seme = derivaSeme(carta.seme, 101);
   for (let r = 0; r < nz; r++) {

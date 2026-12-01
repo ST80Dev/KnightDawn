@@ -4805,3 +4805,22 @@ Decisione dell'utente: un lago in tutte le conche attraversate, tranne le minusc
   `VERSIONE_GENERATORE` `+sbarramenti-2`.
 - Prossimi passi approvati: piane alluvionali con piede netto, meandri (lanche), massicci bassi da una piana (A1);
   cascate animate allo sfioro e chiazze d'acqua nelle paludi.
+
+## ACQUE, passo 2: piane alluvionali (01/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente (foto del fiume Serrano): ampie piane lungo i fiumi lenti, con i rilievi che se ne alzano senza colline
+di raccordo. Misurato prima (10 semi): piane larghe (≥ 60 % sotto il 2 % entro ±500 m) 336–782 km² per mondo, di cui entro 3 km
+da un punto 300 m più alto ~1 %; dal bordo della piana +50 m a ~1,8 km e +300 m a ~4,1 km in tutti i semi.
+- `preparaAlluvioni` (scena.js, all'inizio di `fiumiFini`, dai fiumi della Carta prima che i fiumi fini li sostituiscano): campo
+  su una griglia di 250 m (`carta.alluvioni`) lungo i corsi con bacino ≥ 150 km², pendenza del letto della Carta < 1,2 % e
+  quota < 900 m; fascia piatta di 0,6 + 0,05·√bacino km dall'asse (al più 4), bordo di 250 m. `alluvione` (in fondo a
+  `quotaMondo`, funzione pura delle coordinate): nella fascia il terreno scende al letto + 1 m, ma solo dove sta al più 80 m
+  sopra (`ALLUVIONI.taglio`); fra 80 e 120 m il pendio si fa 3 volte più ripido (il piede), più su il versante resta com'era.
+- Due varianti provate in Node (`ALLUVIONI.modo`): «riempi» (alluvioni fino a un livello, h' = max(h, L)) porta le piane vicino
+  ai rilievi solo al 2–3 %; «abbassa» senza limite al 13–18 % ma taglia colline intere; scelta «abbassa» con taglio 80 m.
+- Misura (10 semi; prima → dopo): piane larghe 336–782 → 709–1448 km²; entro 3 km da un +300 m ~1 % → 8–16 %; dal bordo +50 m
+  a 1,25–1,77 km (era ~1,8), +300 m a 3,8–4,25 km (invariato: la forma dei rilievi alla scala della Carta resta una rampa; il
+  piede netto vero verrà dai massicci bassi che si alzano da una piana, passo A1). Rocche spostate o nuove 4–10 per mondo,
+  villaggi e mulini invariati nel numero, siti in acqua 0, verifiche come prima; laghi di sbarramento −0…−26 e paludi
+  −20…−31 per mondo (le conche dei fondovalle spariscono con lo spianamento); generazione +0–2 s su ~30–40 (Node).
+  Scavi dei fiumi oltre 30 m invariati (≤ 0,6 km per mondo). `VERSIONE_GENERATORE` `+piane-1`.
