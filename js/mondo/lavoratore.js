@@ -23,6 +23,42 @@ import { aggiungiNomi } from './nomi.js';
 
 const CACHE_MASSIMO = 3;
 
+// Barra di caricamento: le fasi della generazione, nell'ordine, con il nome mostrato e il peso. Il peso è il tempo
+// misurato in Node (percento del totale, media dei semi 570549 e 12345, dicembre 2026: ~37–46 s); nel browser i tempi
+// crescono ma le proporzioni restano simili. Cambiando il generatore basta aggiornare i pesi qui (la somma non conta).
+const FASI = [
+  ['carta', 'forma del continente', 1],
+  ['fiumi', 'fiumi', 8],
+  ['luoghi', 'rocche e borghi', 11],
+  ['terreno', 'terreno', 6],
+  ['siti', 'villaggi e luoghi', 3.5],
+  ['strade', 'strade', 7],
+  ['nomi', 'nomi e traghetti', 1.4],
+  ['tracciato', 'tracciato delle strade', 53],
+  ['villaggi', 'villaggi', 8],
+  ['griglia', 'rilievo fine', 1.2],
+  ['verifiche', 'verifiche', 0.3],
+];
+
+/** Avanzamento per fasi: fase(id) dice che la fase comincia e ritorna (f) => avanzamento dentro la fase (0…1). */
+function avanzamentoAFasi(avanzamento) {
+  const totale = FASI.reduce((s, f) => s + f[2], 0), inizio = {};
+  let somma = 0, ultimo = 0;
+  for (const [id, , peso] of FASI) { inizio[id] = somma / totale; somma += peso; }
+  const peso = Object.fromEntries(FASI.map(([id, , p]) => [id, p / totale]));
+  const nome = Object.fromEntries(FASI.map(([id, n]) => [id, n]));
+  return (id) => {
+    const manda = (f, forza) => {
+      const t = performance.now();
+      if (!forza && t - ultimo < 100) return;          // al più dieci messaggi al secondo
+      ultimo = t;
+      avanzamento(nome[id], inizio[id] + peso[id] * Math.min(1, Math.max(0, f)));
+    };
+    manda(0, true);
+    return (f) => manda(f, false);
+  };
+}
+
 function apriDB() {
   return new Promise((risolvi, rifiuta) => {
     const r = indexedDB.open('knightdawn', 1);
@@ -113,29 +149,32 @@ self.onmessage = async (e) => {
     if (carta) {
       carta.daCache = true;
     } else {
-      carta = regione ? generaCartaReale(await caricaRegione(regione), seme, { avanzamento })
-        : generaCarta(seme, { avanzamento });
+      const fase = avanzamentoAFasi(avanzamento);    // pesi nella tabella FASI, in cima al file
+      const inCarta = fase('carta');
+      carta = regione ? generaCartaReale(await caricaRegione(regione), seme, { avanzamento: (t, f) => inCarta(f) })
+        : generaCarta(seme, { avanzamento: (t, f) => inCarta(f) });
       // Fiumi sul rilievo fine (piano «Mondo generato in anticipo», passo G2): prima di luoghi e strade.
-      fiumiFini(carta, (f) => avanzamento('Fiumi sul rilievo fine', 0.9 + 0.05 * f));
-      avanzamento('Rocche e borghi', 0.95);
+      fiumiFini(carta, fase('fiumi'));
+      fase('luoghi');
       aggiungiLuoghi(carta);
+      fase('terreno');
       terrenoBase(carta);               // terreno senza strade: lo leggono il precalcolo delle strade e la griglia
-      avanzamento('Villaggi e luoghi', 0.96);
+      fase('siti');
       aggiungiSiti(carta);
-      avanzamento('Strade e sentieri', 0.97);
+      fase('strade');
       aggiungiStrade(carta);
+      fase('nomi');
       completaSiti(carta);
       aggiungiNomi(carta);             // nomi dei luoghi (mondo inventato; nel reale ci sono già)
       aggiungiTraghetti(carta);        // tratte via acqua fra approdi dello stesso lago (richiesta dell'utente)
       // Tracciato fine di tutte le strade (passo G6), prima della griglia (che ne contiene i ripiani).
-      avanzamento('Tracciato delle strade', 0.965);
-      precalcolaStrade(carta);
-      avanzamento('Villaggi', 0.968);
-      pianteVillaggi(carta);           // vie, piazza e case dei villaggi, coi loro terrazzi (dopo le strade, prima della griglia)
+      precalcolaStrade(carta, fase('tracciato'));
+      pianteVillaggi(carta, fase('villaggi'));   // vie, piazza e case dei villaggi, coi loro terrazzi (dopo le strade, prima della griglia)
       // Griglia del rilievo fine su tutta la mappa (piano «Mondo generato in anticipo», passo G1).
-      carta.griglia = grigliaMondo(carta, (f) => avanzamento('Rilievo fine di tutta la mappa', 0.97 + 0.025 * f));
+      carta.griglia = grigliaMondo(carta, fase('griglia'));
       carta.statistiche.msTerrenoBase = carta.terrenoBase.ms;   // prima di liberarlo: serve al conto delle fasi
       carta.terrenoBase = null;         // servito a strade e griglia: 25 MB che non vanno né in cache né alla pagina
+      fase('verifiche');
       const t0 = performance.now();
       carta.verifiche = { fiumi: verificaFiumi(carta), panorami: verificaPanorami(carta), varieta: verificaVarieta(carta),
         luoghi: verificaLuoghi(carta), siti: verificaSiti(carta), accessi: verificaAccessi(carta) };
@@ -143,7 +182,7 @@ self.onmessage = async (e) => {
       carta.daCache = false;
       await scriviCache(chiave, carta);                // prima di trasferire i buffer (la put li copia)
     }
-    avanzamento('Pronto', 1);
+    avanzamento('pronto', 1);
     self.postMessage({ id, tipo: 'carta', carta }, trasferibili(carta));
   } catch (err) {
     self.postMessage({ id, tipo: 'errore', messaggio: String(err && err.stack || err) });
