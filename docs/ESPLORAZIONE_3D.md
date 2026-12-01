@@ -5072,3 +5072,17 @@ nebulizzata sospesa nell'aria). Tutto in `js/3d/acqua.js` (`CASCATE`), il genera
   più 8–27 (72–243 punti). Lo sfioro dei laghi ha spruzzi dove l'emissario scende ripido (la breccia è di 6 m).
 - Prestazioni: ms della GPU da misurare sulla scheda vera (F4, «acqua, cielo ed effetti»): i punti sono trasparenti e grandi
   qualche metro, quindi il costo è di riempimento solo vicino ai salti.
+
+## ACQUE: chiazze d'acqua nelle paludi (01/12/2026) — fatto, da provare
+
+Approvato dall'utente: nelle paludi (conche medie attraversate dai fiumi, fondo colmato) acqua bassa a chiazze.
+- `colma` (scena.js): il fondo della palude ha un micro-rilievo (`CHIAZZE`: ~22 m, da 0,45 m sotto a 0,4 m sopra il livello);
+  dove resta sotto c'è acqua. `livelloPalude(carta, x, z)` (peso ≥ 0,5). Nel blocco (`generaScena`) `acqua.palude`: il livello
+  dove c'è palude, NaN fuori, sui fiumi e laghi e a meno di 6 m da una strada (niente strade allagate).
+- `creaAcqueScena` (acqua.js): quadrati di 2 × 2 celle (~15,6 m) al livello della palude dove tutti i vertici sono di palude,
+  stesso materiale dei laghi; il fondo spunta qua e là e fa le chiazze. Solo nel blocco: sull'orizzonte le paludi restano
+  terra (le chiazze sono più piccole delle celle degli anelli). Il cavaliere le guada (non conta come acqua profonda).
+- Misura (seme 570549, la palude più grande, blocco 35276 · 32104): 207 ha di palude nel blocco, bagnata il 51 %,
+  profondità per lo più ≤ 0,45 m (al più 1,2 m dove il fondo naturale era più basso); 15 700 triangoli d'acqua in più in quel
+  blocco (una chiamata); blocco 87–207 ms (main 78–195). Pipeline completa, 10 semi: rocche, villaggi e siti identici a main,
+  verifiche come main, tempi invariati. `VERSIONE_GENERATORE` `+chiazze-1`.
