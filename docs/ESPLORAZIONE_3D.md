@@ -4781,6 +4781,28 @@ era quella del borgo, che nel monastero non si costruisce (il terrazzo è l'orto
   sopra il terreno a 3 m 0,7–3,3 → 0–0,5 m (la rampa); salto per metro lungo i primi 30 m 0,6–3,2 → 0,1–0,6 m; verifica
   dei luoghi ok. `VERSIONE_GENERATORE` `+monasteri-porta-1`.
 
+## Strade sul ripido: biforcazioni, strade affiancate, monconi (01/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente sulla #375: «due strade troppo ravvicinate, gobbe in strada impraticabili» (570549, 61515,62398) e
+«quella strada finisce nel nulla», con un tornante sul tratto morto (42510,64449). Tre cause, tutte in `fondiConvergenti`
+e nelle quote di strade vicine:
+- Innesto dopo la fusione: si prendeva il punto del tronco più vicino al taglio, anche alle spalle o molto più in alto; il
+  raccordo cercato correva accanto al tronco e tornava indietro con un'inversione a U di pochi metri. Ora l'innesto sta
+  davanti al taglio (cono ±70°), a dislivello raggiungibile (≤ 0,9 × pmax × distanza), e il raccordo non deve fare giri
+  (≤ 1,4 × distanza + 20 m) né svolte oltre 110°; si provano fino a 4 punti, se nessuno va le strade restano separate
+  (`FUSIONE`).
+- Monconi: a un incrocio puro, se tutti gli altri rami si innestavano sul tronco prima del capo, il tronco proseguiva da
+  solo fino all'incrocio ormai vuoto. Ora si accorcia fino al primo innesto; un capo che fa da tronco a un altro non si
+  taglia più.
+- Strade affiancate (`quoteAffiancate`, `AFFIANCATE`): la strada minore resta nella fascia che la scarpata permette
+  rispetto alla maggiore (stessa quota finché carreggiate e banchine si toccano); lo scarto cambia al più 0,8 × pmax per
+  metro lungo la strada; ponti e guadi fermi.
+- Misura (main → ramo). Punto 1: gobba massima sulla carreggiata 2,4 → 0,15 m, inclinazione trasversale massima 34 → 2 %.
+  Su tutte le strade (570549, 42424): bordi oltre 25 cm dal piano 2,0 → 1,8 % e 0,53 → 0,32 %, inclinazione oltre 8 %
+  1,6 → 1,4 % e 0,36 → 0,22 %. Strada oltre 1,5 × pmax 0,23 → 0,27 % e 0,05 → 0,09 % della lunghezza (il prezzo delle
+  quote comuni). Capi di strada nel nulla su 5 semi: 67 → 21 (i restanti sono agli approdi). Porte raggiunte invariate.
+  Tempo invariato entro il rumore (+0,2 s). `VERSIONE_GENERATORE` `+strade-affiancate-1`.
+
 ## Fuori dal prototipo (non farlo ora)
 
 Multiplayer, server/VPS, NPC con IA, mobile/touch, modelli esterni, combattimento in 3D, ombre di
