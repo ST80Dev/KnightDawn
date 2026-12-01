@@ -1079,7 +1079,11 @@ function formatoLago(celleL, nx, P, livello, area, extra = null) {
 // Leopold): la direzione oscilla attorno all'asse di ω·sin(2π t / λ), con λ ≈ `lambda` × la larghezza dell'alveo (come nei
 // fiumi veri) e ω fino a `omega` rad (sinuosità 1/J0(ω): ~1,9 a 1,45). λ e ω variano lentamente (`varia`), la curva si
 // raccorda all'asse a ogni confluenza, foce e capo (punti fissi: le chiavi delle confluenze non cambiano).
-export const MEANDRI = { pendenza: [0.005, 0.0015], omega: 1.45, lambda: 11, minimo: 110, varia: 0.3, passo: 40, perOnda: 8, sponda: 3,
+// Zig-zag (segnalato dall'utente: «anse di pochi metri, regolari, come un'onda stretta», anche sui fiumi piccoli): λ almeno
+// `minimo` m e ω proporzionato al fiume (da `piccolo` × omega a bacino `bacini[0]` km² fino a omega a `bacini[1]`); ampiezza
+// e lunghezza d'onda variano da un'ansa all'altra (`irregolare`: anse ampie, piccole, tratti quasi dritti).
+export const MEANDRI = { pendenza: [0.005, 0.0015], omega: 1.45, lambda: 13, minimo: 260, varia: 0.45, passo: 40, perOnda: 8, sponda: 3,
+  piccolo: 0.35, bacini: [150, 2500], irregolare: 0.75, distacco: 30,
   bacino: 150,                  // km²: solo i fiumi (i torrenti restano come sono: costo dei blocchi)
   fitto: 30 };                  // m: punti più vicini di così sono dei meandri (la discesa minima del letto conta la distanza)
 const _semiLargo = (b) => { const SW = FIUMI_SCENA.semilarghezza; return Math.min(SW.max, Math.max(SW.min, SW.k * Math.pow(Math.max(1, b), SW.esponente))); };
@@ -1088,13 +1092,17 @@ const _semiLargo = (b) => { const SW = FIUMI_SCENA.semilarghezza; return Math.mi
 // tratto, una su `ogni` circa) il ramo dell'ansa specchiato dall'altra parte dell'asse, dove il fiume passava prima: un lago a
 // nastro largo `largo` × l'alveo, profondo `profondita` m, al livello del terreno meno `sotto` m. Solo su fondo piano (il
 // terreno lungo l'arco non si scosta più di `piano` m) e lontano dal fiume. In `carta.lanche` ({ x, z (m), w, livello }).
-export const LANCHE = { ampia: 0.6, ogni: 0.3, largo: 0.8, minimo: 4, profondita: 1.2, sotto: 0.35, piano: 1.5, riva: 6 };
+// Fiume «doppio» (segnalato dall'utente): sui fiumi stretti l'arco specchiato cadeva fra le anse vicine e sembrava un secondo
+// nastro intrecciato. Solo sui fiumi larghi (`semilarga` m), anse alte almeno `alta` m, e lontane `distacco` m da ogni altro
+// punto del fiume (oltre all'arco da cui nascono).
+export const LANCHE = { ampia: 0.6, ogni: 0.2, largo: 0.8, minimo: 4, profondita: 1.2, sotto: 0.35, piano: 1.5, riva: 6,
+  semilarga: 6, alta: 35, distacco: 30 };
 function cercaLanche(lanche, px, pz, nxs, nzs, py, r2, pb, H, seme) {
   const L = LANCHE, k = px.length;
   if (k < 20) return;
   let ymax = 0;
   for (let i = 0; i < k; i++) ymax = Math.max(ymax, Math.abs(py[i] * r2[i]));
-  if (ymax < 15) return;
+  if (ymax < L.alta) return;
   for (let i = 1; i < k - 1; i++) {
     const y = py[i] * r2[i];
     if (Math.abs(y) < L.ampia * ymax || Math.abs(y) < Math.abs(py[i - 1] * r2[i - 1]) || Math.abs(y) < Math.abs(py[i + 1] * r2[i + 1])) continue;
@@ -1103,7 +1111,7 @@ function cercaLanche(lanche, px, pz, nxs, nzs, py, r2, pb, H, seme) {
     let a = i, b = i;
     while (a > 0 && Math.abs(py[a - 1] * r2[a - 1]) > 0.5 * Math.abs(y) && Math.sign(py[a - 1]) === Math.sign(y)) a--;
     while (b < k - 1 && Math.abs(py[b + 1] * r2[b + 1]) > 0.5 * Math.abs(y) && Math.sign(py[b + 1]) === Math.sign(y)) b++;
-    if (b - a < L.minimo) continue;
+    if (b - a < L.minimo || _semiLargo(pb[i]) < L.semilarga) continue;
     const xs = [], zs = [];
     let lo = Infinity, hi = -Infinity;
     for (let j = a; j <= b; j++) {
@@ -1111,7 +1119,13 @@ function cercaLanche(lanche, px, pz, nxs, nzs, py, r2, pb, H, seme) {
       xs.push(qx); zs.push(qz); lo = Math.min(lo, h); hi = Math.max(hi, h);
     }
     if (hi - lo > L.piano) continue;
-    const w = Math.max(2, L.largo * _semiLargo(pb[i]));
+    // Lontana dal fiume: ogni punto dell'arco a più di `distacco` m (+ le due semilarghezze) da ogni punto del corso.
+    const w = Math.max(2, L.largo * _semiLargo(pb[i])), lim = L.distacco + w + _semiLargo(pb[i]);
+    let vicino = false;
+    for (let j = 0; j < xs.length && !vicino; j++) for (let u = Math.max(0, a - 4 * (b - a)); u < Math.min(k, b + 4 * (b - a)); u++) {
+      if (Math.hypot(xs[j] - (px[u] + nxs[u] * py[u] * r2[u]), zs[j] - (pz[u] + nzs[u] * py[u] * r2[u])) < lim) { vicino = true; break; }
+    }
+    if (vicino) continue;
     lanche.push({ x: Float32Array.from(xs), z: Float32Array.from(zs), w, livello: lo - L.sotto });
     i = b;
   }
@@ -1216,9 +1230,28 @@ function meandri(carta, fiumi, g, nx, nz, P) {
     return (A[o] * (1 - fu) + A[o + 1] * fu) * (1 - fv) + (A[o + Al.nx] * (1 - fu) + A[o + Al.nx + 1] * fu) * fv;
   };
   const H = (x, z) => g[Math.max(0, Math.min(nz - 1, Math.round(z / P))) * nx + Math.max(0, Math.min(nx - 1, Math.round(x / P)))];
+  // Altri corsi (segnalato dall'utente: «doppio il fiume»): le anse non passano a meno di `distacco` m da un altro corso
+  // (un affluente che scorre accanto nella stessa piana), lontano dalle confluenze. Punti dei corsi ogni ~30 m, a celle di 60 m.
+  const altri = new Map(), cellaA = 60, chiaveA = (x, z) => Math.floor(x / cellaA) * 65536 + Math.floor(z / cellaA);
+  fiumi.forEach((f, id) => {
+    const m = f.length / 4;
+    for (let i = 0; i < m; i++) for (let u = 0; u < (i < m - 1 ? 2 : 1); u++) {
+      const x = (f[i * 4] + (i < m - 1 ? (f[i * 4 + 4] - f[i * 4]) * u / 2 : 0)) * C, z = (f[i * 4 + 1] + (i < m - 1 ? (f[i * 4 + 5] - f[i * 4 + 1]) * u / 2 : 0)) * C;
+      const k = chiaveA(x, z); let v = altri.get(k); if (!v) altri.set(k, v = []); v.push(x, z, id);
+    }
+  });
+  const vicinoAltro = (x, z, id, r) => {
+    const a = Math.floor(x / cellaA), b = Math.floor(z / cellaA), rc = Math.ceil(r / cellaA);
+    for (let u = -rc; u <= rc; u++) for (let v = -rc; v <= rc; v++) {
+      const L = altri.get((a + u) * 65536 + b + v);
+      if (L) for (let j = 0; j < L.length; j += 3) if (L[j + 2] !== id && Math.hypot(L[j] - x, L[j + 1] - z) < r) return true;
+    }
+    return false;
+  };
   const out = [];
   let n = 0;
-  for (const f of fiumi) {
+  for (let id = 0; id < fiumi.length; id++) {
+    const f = fiumi[id];
     const m = f.length / 4;
     const x = new Float64Array(m), z = new Float64Array(m), s = new Float64Array(m);
     for (let i = 0; i < m; i++) { x[i] = f[i * 4] * C; z[i] = f[i * 4 + 1] * C; if (i) s[i] = s[i - 1] + Math.hypot(x[i] - x[i - 1], z[i] - z[i - 1]); }
@@ -1258,9 +1291,13 @@ function meandri(carta, fiumi, g, nx, nz, P) {
       let xa = 0, ya = 0, fase = 2 * Math.PI * hash2(n, t, seme), tt = 0;
       while (xa < L && xs.length < 200000) {
         lungo(xa, P0);
-        const lam = Math.max(M.minimo, M.lambda * 2 * _semiLargo(P0.b)) * (1 + M.varia * fbm(P0.x / 1000, P0.z / 1000, seme, 3, 2));
+        const lam0 = Math.max(M.minimo, M.lambda * 2 * _semiLargo(P0.b));
+        const lam = lam0 * (1 + M.varia * fbm(P0.x, P0.z, seme, 2.5 * lam0, 2));
         const dt = Math.min(M.passo, lam / M.perOnda);
-        const om = M.omega * P0.q * (1 + 0.5 * M.varia * fbm(P0.x / 1000, P0.z / 1000, seme ^ 0x5bd1e995, 5, 2));
+        // Ampiezza: dal fiume (i piccoli serpeggiano poco) e irregolare da un'ansa all'altra (rumore su ~1,5 onde).
+        const taglia = M.piccolo + (1 - M.piccolo) * smoothstep(Math.log(M.bacini[0]), Math.log(M.bacini[1]), Math.log(Math.max(1, P0.b)));
+        const irr = Math.max(0.15, 1 + M.irregolare * fbm(P0.x, P0.z, seme ^ 0x5bd1e995, 1.5 * lam0, 2));
+        const om = Math.min(M.omega, M.omega * P0.q * taglia * irr);
         const th = om * Math.sin(fase);
         xs.push(xa); ys.push(ya); bs.push(lam);
         xa += Math.cos(th) * dt; ya += Math.sin(th) * dt; fase += 2 * Math.PI * dt / lam; tt += dt;
@@ -1288,6 +1325,8 @@ function meandri(carta, fiumi, g, nx, nz, P) {
         const y = yy[i] * fine, h0 = H(P0.x, P0.z);
         let r = 1;
         while (r > 0 && H(P0.x - tz * y * r, P0.z + tx * y * r) > h0 + M.sponda) r -= 0.25;
+        const lontano = xi > 300 && L - xi > 300, dis = M.distacco + 2 * _semiLargo(P0.b);
+        while (lontano && r > 0 && vicinoAltro(P0.x - tz * y * r, P0.z + tx * y * r, id, dis)) r -= 0.25;
         px.push(P0.x); pz.push(P0.z); nxs.push(-tz); nzs.push(tx); pb.push(P0.b); pe.push(P0.e); py.push(y); rr.push(r);
       }
       // Riduzione dolce: minimo e poi media su ~10 punti (mezza onda).
