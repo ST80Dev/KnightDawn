@@ -12,7 +12,7 @@ import { BIOMA } from './carta.js';
 import { NOMI_SITI, raggioSito } from './siti.js';
 import { nomeCompleto } from './nomi.js';
 import { percorsiStrade } from './strade.js';
-import { leggiGriglia } from './scena.js';
+import { leggiGriglia, livelloLago } from './scena.js';
 
 export const VIAGGIO_CARTA = {
   // Moltiplicatore del tempo (e della Forza) fuori strada, per bioma della cella in cui si entra [proposta approvata
@@ -100,6 +100,15 @@ export function reteViaggio(carta) {
   }
   const acqua = new Uint8Array(n);
   for (let i = 0; i < n; i++) acqua[i] = carta.mare[i] || (carta.acque && carta.acque[i] !== 0) ? 1 : 0;
+  // Laghi fini (di sbarramento lungo i fiumi, della landa): acqua anche la cella col centro nel lago, se non ci passa una
+  // strada (la strada che costeggia il lago resta percorribile).
+  if (carta.laghetti?.length) {
+    for (let i = 0; i < n; i++) {
+      if (acqua[i] || suStrada[i]) continue;
+      const c = i % carta.cols, r = (i - c) / carta.cols;
+      if (!Number.isNaN(livelloLago(carta, (c + 0.5) * carta.cella, (r + 0.5) * carta.cella))) acqua[i] = 1;
+    }
+  }
   // Tratte via acqua: dalla cella di terra di un capo a quella dell'altro, nei due versi (cella → [{ j, t, da, a }]).
   const navi = new Map();
   const rete = { passi, suStrada, acqua, navi };

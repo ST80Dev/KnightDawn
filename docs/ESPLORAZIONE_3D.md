@@ -4738,3 +4738,24 @@ del cavallo al passo.
   ingranditi e sfocati: si vedono mare, boschi, monti e deserti a grandi linee, non strade, rilievo fine né segni.
 - **G2 completa con questo passo** (da provare dall'utente). Da ritarare dopo la prova: frequenza degli imprevisti sulla
   Carta (passo 3) e quanto si scorge dalle alture.
+
+## ACQUE, passo 1: laghi di sbarramento (01/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente: in certi mondi i fiumi scendono dritti e, invece di riempire un laghetto e ripartire, scavano canyon
+nella roccia. Diagnosi (10 semi): le conche chiuse del rilievo fine (fbm di `quotaMondo`, 97–99 % dei casi; la Carta liscia
+quasi mai) venivano riempite in silenzio da `fiumiFini` e il letto, che non risale mai (`lettoMonotono`), tagliava la soglia
+fino al fondo: 14–53 km di fiume per mondo scavati oltre 30 m, trincee fino a 165 m, in montagna il 30–35 % del corso.
+Decisione dell'utente: un lago in tutte le conche attraversate, tranne le minuscole.
+- `laghiSbarramento` (scena.js, in `fiumiFini` dopo il riempimento): componenti riempite con almeno un punto di corso
+  d'acqua (bacino ≥ 20 km²); livello = sfioro meno una breccia di 6 m (l'emissario incide la soglia); lago se sotto resta
+  almeno 3 m d'acqua e 1 ha (sotto 3 ha almeno 5 m) (`SBARRAMENTI`). Senza breccia le conche basse e larghe delle pianure
+  davano 500–600 laghi (~4 % della terra). Formato dei laghi fini in `carta.laghetti` (`fiume: true`); i laghetti della
+  landa si aggiungono in `terrenoBase`. Il corso si interrompe nel lago con il delta basso (`spezzaNeiLaghi`) e riparte
+  dallo sfioro. Anche `mappaAcqua` (acqua dolce vicina) e il viaggio sulla Carta (cella col centro nel lago, se non su
+  strada) li vedono. Solo mondo generato.
+- Misura (10 semi: 570549, 48213, 855588, 171289, 395728, 350364, 825636, 259699, 566987, 79190; prima → dopo): laghi di
+  sbarramento 162–293 per mondo (~1,2–1,8 % della terra; il più grande 10–32 km²); scavo oltre 30 m 14–53 km → 0, oltre
+  10 m 0,5–2,2 km (massimo 17 m); rocche spostate o nuove 1–13 per mondo, villaggi e mulini invariati nel numero, siti in
+  acqua 0, verifiche (fiumi, luoghi, siti, accessi) come prima (79190: «nessun castello di valle», già prima);
+  generazione invariata entro il rumore. `VERSIONE_GENERATORE` `+sbarramenti-1`.
+- Prossimi passi approvati: piane alluvionali con piede netto, meandri (lanche, paludi); cascate animate allo sfioro.
