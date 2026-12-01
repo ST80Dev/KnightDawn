@@ -2789,6 +2789,29 @@ Alberi del blocco:
 
 Sagome lontane al massimo 29.449.
 
+### Alberi delle paludi (dicembre 2026)
+
+Richiesta dell'utente: paludi meno spoglie. Ci vogliono gruppi di alberi palustri, canneti al bordo dell'acqua e
+niente conifere. Regole (`VEGETAZIONE.palude`):
+- **Alberi palustri** (sagoma di riva: salici, ontani) a gruppi su ~110 m, più fitti lungo i margini della palude.
+- **Acqua bassa.** Gli alberi stanno anche nell'acqua fino a 15 cm (dossi del fondo colmato). L'acqua più fonda
+  conta come acqua: lì niente alberi.
+- **Canneti** nell'acqua fino a 35 cm e sulla riva delle chiazze.
+- **Niente conifere né pini**; poco legno morto.
+- **Pochi sassi** nel fango.
+
+Prima le chiazze non contavano come acqua: gli alberi, quasi tutti conifere, nascevano anche dentro l'acqua.
+
+Palude più grande del seme 570549 (blocco 35276,32104: 2,0 km² di palude, 62 % a chiazze), oggetti per km² di palude:
+
+| oggetto | prima | ora |
+|---|---|---|
+| alberi | 900 (conifere 616, secchi 283) | 1.755 (salici e ontani 1.750) |
+| canne | 11.179 | 18.409 |
+| sassi | 2.703 | 1.130 |
+
+Alberi dell'intero blocco: 9.175 → 14.078.
+
 ## Vista meno lunga dalle alture (novembre 2026)
 
 Segnalato dall'utente: da un'altura di 1500 m si vedeva quasi tutta la mappa (fisicamente possibile solo con aria

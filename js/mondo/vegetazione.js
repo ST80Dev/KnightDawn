@@ -426,6 +426,11 @@ export const VEGETAZIONE = {
   limiteSparsi: [-5.5, -1.5],            // °C attorno a CLIMA.bosco (nudo sotto ~−4 °C, vicino alla neve perenne)
   pendenza: { alberi: [30, 40], arbusti: [36, 46], pareti: 48 },   // gradi (pendenza fine della mesh)
   riva: { celle: [1, 3], densita: 0.22, canne: 0.35 },             // celle di 7,8 m dall'acqua
+  // Paludi: alberi per cella sui margini (`margine`) e nei gruppi (`gruppi`: rumore su `lunghezza` m oltre `soglia`),
+  // specie di riva (`riva`: peso di salici e ontani) e poco legno morto (`secco`); niente conifere né pini.
+  // Acqua più fonda di `fonda` m: niente alberi; canneti (`canne` per cella) nell'acqua fino a `canneProfondo` m.
+  palude: { margine: 0.32, gruppi: 0.42, lunghezza: 110, soglia: [-0.05, 0.25], riva: 1.4, secco: 0.12,
+    fonda: 0.15, canne: 0.22, canneProfondo: 0.35 },
   spianata: 20,                          // m oltre la scarpata dei terrapieni: niente alberi né arbusti
   // Strade (js/mondo/strade.js, concordato con la sessione del generatore): m oltre il bordo della carreggiata.
   // Alberi, arbusti, canne e tronchi: niente entro `libero`, radi fino a `radi`; rocce e ciottoli non sulla carreggiata
@@ -851,6 +856,13 @@ function densitaVertice(cp, pend, pf, distAcqua, x, z, semeBordo, D, i, coltivat
   let nordSud = 0;
   for (let k = 0; k < 4; k++) if (cp.bi[k] === BIOMA.PIANURA_N || cp.bi[k] === BIOMA.PIANURA_S) nordSud += cp.w[k];
   const foresta = forestaPunto(cp, coltivato);
+  // Paludi (richiesta dell'utente: «più alberatura»): gruppi di alberi palustri (ontani, salici, pioppi) sulle parti
+  // asciutte fra le chiazze, più fitti lungo i margini; niente conifere.
+  const VP = V.palude;
+  const alberiPalude = palude > 0
+    ? palude * (VP.margine * smoothstep(0.05, 0.3, palude) * (1 - smoothstep(0.6, 0.95, palude))
+      + VP.gruppi * smoothstep(VP.soglia[0], VP.soglia[1], fbm(x, z, semeBordo ^ 0x51a3d2c1, VP.lunghezza, 2)))
+    : 0;
   const limite = smoothstep(CLIMA.bosco + V.limiteAlberi[0], CLIMA.bosco + V.limiteAlberi[1], cp.T);
   const ripido = 1 - smoothstep(V.pendenza.alberi[0], V.pendenza.alberi[1], pf);
   const riva = distAcqua >= V.riva.celle[0] && distAcqua <= V.riva.celle[1] && cp.T > 3 ? 1 : 0;
@@ -861,17 +873,17 @@ function densitaVertice(cp, pend, pf, distAcqua, x, z, semeBordo, D, i, coltivat
   // Il limite del bosco (copertura continua) e quello degli alberi sparsi (più basso): un albero solo regge più freddo.
   const sparsi = smoothstep(CLIMA.bosco + V.limiteSparsi[0], CLIMA.bosco + V.limiteSparsi[1], cp.T);
   D.alberi[i] = asciutto * (1 - cp.neveFissa) * (1 - cp.roccia) * (1 - 0.8 * cp.ghiaia) * ripido
-    * Math.max(limite * Math.max(V.bosco.densita * foresta, riva * V.riva.densita, fasciaF * V.fiume.bosco, 0.04 * palude),
+    * Math.max(limite * Math.max(V.bosco.densita * foresta, riva * V.riva.densita, fasciaF * V.fiume.bosco, alberiPalude),
       sparsi * isolati);
   D.limite[i] = limite;
   // Quanto il posto regge un albero isolato, a prescindere da bosco e campi: all'asciutto, in piano, niente roccia,
   // neve, ghiaia, sabbia né deserto, con il limite degli alberi sparsi.
   D.pianta[i] = asciutto * (1 - cp.neveFissa) * (1 - cp.neve) * (1 - cp.roccia) * (1 - 0.8 * cp.ghiaia) * ripido * prato
     * (1 - 0.9 * sabbia) * sparsi;
-  D.conifera[i] = Math.max(smoothstep(8, 3, cp.T), 0.6 * cp.monte);
-  D.pino[i] = smoothstep(12, 16, cp.T) * smoothstep(0.55, 0.35, cp.umidita);
-  D.secco[i] = 0.5 * palude + 0.15 * sabbia + 0.05 * foresta;   // legno morto: qualche albero secco anche nel bosco
-  D.riva[i] = Math.max(riva * 0.8, fasciaF * 1.3);
+  D.conifera[i] = Math.max(smoothstep(8, 3, cp.T), 0.6 * cp.monte) * (1 - palude);
+  D.pino[i] = smoothstep(12, 16, cp.T) * smoothstep(0.55, 0.35, cp.umidita) * (1 - palude);
+  D.secco[i] = VP.secco * palude + 0.15 * sabbia + 0.05 * foresta;   // legno morto: qualche albero secco anche nel bosco
+  D.riva[i] = Math.max(riva * 0.8, fasciaF * 1.3, VP.riva * palude);
   // Arbusti: macchia sui pendii (dove il colore la dipinge), margini e sottobosco, prati; sopra il limite degli
   // alberi ginepri e mughi; nel secco sterpi.
   const neve = 1 - cp.neve;
@@ -899,6 +911,8 @@ function densitaVertice(cp, pend, pf, distAcqua, x, z, semeBordo, D, i, coltivat
     + 0.05 * monte + 0.7 * D.frana[i] + V.fiume.massi * rivaF);
   D.ciottolo[i] = asciutto * (1 - 0.8 * cp.neve) * Math.min(0.5, 0.02 + 0.3 * cp.roccia + 1.2 * cp.ghiaia + 0.15 * monte
     + 0.2 * piede + 0.35 * sponda + V.fiume.ciottoli * rivaF) * V.vicino.ciottolo;
+  // Nel fango della palude pochi sassi: le rive delle chiazze non sono greti.
+  if (palude > 0) { const via = 1 - 0.85 * palude; D.sasso[i] *= via; D.masso[i] *= via; D.ciottolo[i] *= via; }
   D.affioramento[i] = asciutto * (0.7 * cp.chiazze + 0.1 * cp.roccia);
   // Rupi e guglie: sulle pareti (pendenza fine oltre ~40°) della landa e della roccia di montagna.
   const RP = ROCCE_PARETE, dura = Math.max(landa, cp.roccia);
@@ -979,7 +993,10 @@ export function* posizionaVegetazioneAPezzi(o, budget = 2.5) {
   for (let i = 0; i < n; i++) {
     const h = heights[i];
     const f = o.acqua ? o.acqua.fiume[i] : NaN, l = o.acqua ? o.acqua.lago[i] : NaN;
-    if ((o.mare && h < 0.3) || f > h - 0.05 || l > h - 0.05) { dist[i] = 0; coda.push(i); }
+    // Chiazze d'acqua delle paludi: acqua solo dove è più fonda di `VEGETAZIONE.palude.fonda` (ontani e salici stanno
+    // anche nell'acqua bassa, sui dossi del fondo colmato).
+    const pa = o.acqua?.palude ? o.acqua.palude[i] : NaN;
+    if ((o.mare && h < 0.3) || f > h - 0.05 || l > h - 0.05 || pa > h + V.palude.fonda) { dist[i] = 0; coda.push(i); }
   }
   for (let q = 0; q < coda.length; q++) {
     const i = coda[q], d = dist[i] + 1;
@@ -1036,6 +1053,14 @@ export function* posizionaVegetazioneAPezzi(o, budget = 2.5) {
       densitaVertice(_cop, pend, pf, dist[i], x, z, semeBordo, D, i, coltivatoIn(luoghi, x, z, semeCampagna), distFiume[i],
         o.carta ? pesoLanda(o.carta, x, z) : 0);
       if ((c & 63) === 63 && stanco()) yield* pausa();
+    }
+  }
+  // Canneti nell'acqua bassa delle paludi (fino a `canneProfondo` m) e sulla riva delle chiazze.
+  if (o.acqua?.palude) {
+    const VP = V.palude, PA = o.acqua.palude;
+    for (let i = 0; i < n; i++) {
+      const fondo = PA[i] - heights[i];
+      if (fondo > -0.05 && fondo < VP.canneProfondo) D.canne[i] = Math.max(D.canne[i], VP.canne);
     }
   }
   const msCampi = performance.now() - t0 - attesa;
