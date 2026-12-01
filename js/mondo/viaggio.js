@@ -123,6 +123,40 @@ export function reteViaggio(carta) {
   return rete;
 }
 
+/**
+ * Componente della rete di viaggio del punto (x, z) m: due punti con lo stesso numero si raggiungono (per terra, per strada
+ * o fuori strada, e con le tratte via acqua, anche a pagamento: le stesse mosse di cercaPercorso). -1 se il punto non ha
+ * una cella di terra entro 3 celle. Le componenti si calcolano una volta per Carta (carta._componentiViaggio).
+ * Lo usano gli incarichi per non offrire mete irraggiungibili (js/incarichi.js, js/3d/main.js).
+ */
+export function componenteViaggio(carta, x, z) {
+  const rete = reteViaggio(carta);
+  if (!carta._componentiViaggio) {
+    const { cols, rows } = carta, n = cols * rows, comp = new Int32Array(n).fill(-1), coda = new Int32Array(n);
+    let k = 0;
+    for (let s0 = 0; s0 < n; s0++) {
+      if (rete.acqua[s0] || comp[s0] >= 0) continue;
+      let t = 0, f = 0; coda[f++] = s0; comp[s0] = k;
+      while (t < f) {
+        const i = coda[t++], c = i % cols, r = (i - c) / cols;
+        for (const [dc, dr] of DIREZIONI) {
+          const cc = c + dc, rr = r + dr;
+          if (cc < 0 || rr < 0 || cc >= cols || rr >= rows) continue;
+          const j = rr * cols + cc;
+          if (comp[j] >= 0 || rete.acqua[j]) continue;
+          if (dc && dr && rete.acqua[r * cols + cc] && rete.acqua[rr * cols + c]) continue;
+          comp[j] = k; coda[f++] = j;
+        }
+        for (const e of rete.navi.get(i) ?? []) if (comp[e.j] < 0) { comp[e.j] = k; coda[f++] = e.j; }
+      }
+      k++;
+    }
+    carta._componentiViaggio = comp;
+  }
+  const c = cellaDiTerra(carta, rete, x, z);
+  return c < 0 ? -1 : carta._componentiViaggio[c];
+}
+
 /** Fattore fuori strada per entrare nella cella k. */
 function fattoreFuori(carta, k) {
   const V = VIAGGIO_CARTA;
