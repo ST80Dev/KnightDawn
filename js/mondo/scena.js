@@ -1888,10 +1888,34 @@ function polilinea(carta, pronto, id) {
     for (let j = 0; j < n; j++) {
       y[j] = conRiva(carta, p.x[j], p.z[j], quotaMondo(carta, p.x[j], p.z[j], seme), false) - p.prof[j] - FIUMI_SCENA.sponda.altezza;
     }
+    alPeloPalude(carta, p, y);
     p.letto = lettoMonotono(y, tr.A.L, tr.B.L);
     tr.grezzo = conRiquadro(inizioSorgente(p, y, tr));
   }
   return tr.grezzo;
+}
+
+/**
+ * Letto «grezzo» `y` di un tratto attraverso una palude: il pelo è quello della palude (segnalato dall'utente: il fondo
+ * colmato teneva il fiume 1–1,5 m sotto lo specchio, con orli d'acqua sospesi lungo le rive), anche sui dossi delle chiazze.
+ * A monte del punto d'ingresso, dove il margine più basso fermerebbe il letto (lettoMonotono non risale), y sale fino a
+ * quel pelo: lì il terreno sta comunque sopra il livello della palude, l'acqua resta sotto le sponde.
+ */
+function alPeloPalude(carta, p, y) {
+  const n = y.length;
+  let dentro = false;
+  for (let j = 0; j < n; j++) {
+    const lp = livelloPalude(carta, p.x[j], p.z[j]);
+    if (!Number.isNaN(lp)) { y[j] = lp - p.prof[j]; dentro = true; }
+  }
+  if (!dentro) return;
+  let pelo = -Infinity;                                  // pelo della palude più vicina a valle
+  for (let j = n - 1; j >= 0; j--) {
+    const lp = livelloPalude(carta, p.x[j], p.z[j]);
+    if (!Number.isNaN(lp)) { pelo = lp; continue; }
+    if (y[j] + p.prof[j] < pelo) y[j] = pelo - p.prof[j];
+    else pelo = -Infinity;
+  }
 }
 
 /** Primo punto bagnato di un tratto che parte da una sorgente (FIUMI_SCENA.secco): `p.inizio`. */
@@ -1978,6 +2002,7 @@ function raffina(carta, pronto, id) {
     p.prof[i] = cv.prof[tr.ka + j] + (cv.prof[tr.ka + j + 1] - cv.prof[tr.ka + j]) * u;
     y[i] = via.h[i] - p.prof[i] - F.sponda.altezza;
   }
+  alPeloPalude(carta, p, y);
   p.letto = lettoMonotono(y, tr.A.L, tr.B.L);
   pronto.raffinati.set(id, conRiquadro(inizioSorgente(p, y, tr)));
 }

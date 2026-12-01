@@ -5479,3 +5479,19 @@ una riga sembrava collegarlo, da vicino niente strada, pontile né rotta; e un f
 - **Cappi tagliati** (`tagliaCappi`): un corso che torna a meno di 3 larghezze da sé stesso anche senza anse (forcine del
   riempimento sulle zone piatte vicino ai laghi: 2 corsi in 48213) va dritto fra i due punti vicini, come un meandro tagliato,
   se in mezzo non c'è un capo di un altro corso. Corsi che tornano su sé stessi: 0 su 10 semi.
+
+## ACQUE: il fiume che attraversa una palude scorre al suo pelo (01/12/2026) — fatto, misurato, da provare
+
+Seguito della voce precedente («resta da fare»). Il letto dei tratti nella Scena (`polilinea`, e il percorso cercato di
+`raffina`) seguiva il terreno colmato della palude: pelo 0,8 m sotto il fondo, 1,2–1,3 m sotto lo specchio, e i quadri
+d'acqua della palude restavano sospesi sopra l'alveo lungo tutte le rive del fiume.
+- `alPeloPalude`: dove `livelloPalude` c'è, il letto grezzo è «pelo della palude − profondità» (anche sui dossi delle
+  chiazze, che altrimenti abbassavano il letto di ~0,2 m con `lettoMonotono`). A monte dell'ingresso, dove il margine più
+  basso fermerebbe il letto (non risale), il letto grezzo sale fino al pelo della palude a valle. All'uscita il letto scende
+  come prima. Punti fissi (sorgenti, confluenze, foci) e tracciati invariati.
+- Misure sulla palude più grande (orli sospesi: vertice d'acqua oltre 0,15 m sopra il terreno dove la palude non c'è, con il
+  fiume sotto lo specchio): 570549 195 → 0 (2 fuori conca restano), 31337 230 → 0 (17 fuori conca → 0), 12345 52 → 0
+  (6 fuori conca → 0); 48213 e 79190 0 prima e dopo (nessun fiume nella palude). Restano i quadri di palude sopra l'alveo
+  con il fiume allo stesso pelo (entro 0,15 m), che non si vedono. Punti fissi (posizione e letto) identici a main su
+  570549, 48213, 79190. Punti rialzati a monte dell'ingresso: 37–71 per mondo; in 2–3 il terreno grezzo resta fino a 0,8 m
+  sotto il pelo, e lì la sponda imposta da `scavaFiumiAlveo` fa un argine basso.
