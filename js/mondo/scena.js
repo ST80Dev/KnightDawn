@@ -881,7 +881,7 @@ export function fiumiFini(carta, avanzamento = null) {
       }
     }
   }
-  carta.fiumi = carta.rilievoFine ? fiumi : meandri(carta, fiumi, g, nx, nz, P);
+  carta.fiumi = carta.rilievoFine ? fiumi : confluisci(meandri(carta, fiumi, g, nx, nz, P).map((f) => splineCorso(f, C)), C);
   // Ogni lago di sbarramento ha un corso che entra o esce (segnalato dall'utente: niente laghi chiusi senza emissario). Una
   // conca attraversata da un corso troppo corto per essere disegnato (meno di FIUMI_FINI.minimo celle) diventava un lago senza
   // fiumi: resta una palude.
@@ -1126,7 +1126,11 @@ function formatoLago(celleL, nx, P, livello, area, extra = null) {
 // `deriva.lunghezza` × λ con ampiezza fino a `deriva.ampiezza` × λ, e λ e ampiezza cambiano da un'ansa alla successiva
 // (`varia`, `irregolare` su `scalaVaria` × λ). Il limite del versante (`sponda`) tiene conto della salita laterale della
 // piana (ALLUVIONI.laterale): prima schiacciava tutte le anse a ~200 m.
-export const MEANDRI = { pendenza: [0.005, 0.0015], omega: 1.45, lambda: 13, minimo: 260, varia: 0.7, passo: 40, perOnda: 8, sponda: 3,
+// Piano B (concordato con il cardine dopo lo zig-zag a omega dei fiumi grandi e gli angoli vivi dei piccoli): ω al più
+// `omegaMax` (oltre, le anse a omega si quasi-chiudono in serie), anse a gruppi (`gruppi`: un inviluppo su `lunghezza` m
+// lascia tratti quasi dritti fra gruppi di anse), punti a λ/`perOnda` e poi spline (splineCorso).
+export const MEANDRI = { pendenza: [0.005, 0.0015], omega: 1.45, omegaMax: 1.2, lambda: 13, minimo: 260, varia: 0.7, passo: 40, perOnda: 20, sponda: 3,
+  gruppi: { lunghezza: 4500, soglia: [0.3, 0.6] }, minLarghezze: 12.5,   // λ mai sotto 12,5 larghezze dell'alveo
   piccolo: 0.75, bacini: [150, 2500], irregolare: 1, scalaVaria: 1.3, distacco: 30, deriva: { ampiezza: 7, lunghezza: 11 },
   bacino: 150,                  // km²: solo i fiumi (i torrenti restano come sono: costo dei blocchi)
   fitto: 30 };                  // m: punti più vicini di così sono dei meandri (la discesa minima del letto conta la distanza)
@@ -1399,12 +1403,13 @@ function meandri(carta, fiumi, g, nx, nz, P) {
       while (xa < L && xs.length < 200000) {
         lungo(xa, P0);
         const lam0 = Math.max(M.minimo, M.lambda * 2 * _semiLargo(P0.b));
-        const lam = lam0 * Math.max(0.45, 1 + M.varia * fbm(P0.x, P0.z, seme, M.scalaVaria * lam0, 1));
+        const lam = Math.max(M.minLarghezze * 2 * _semiLargo(P0.b), lam0 * Math.max(0.45, 1 + M.varia * fbm(P0.x, P0.z, seme, M.scalaVaria * lam0, 1)));
         const dt = Math.min(M.passo, lam / M.perOnda);
         // Ampiezza: dal fiume (i piccoli serpeggiano poco) e irregolare da un'ansa all'altra (rumore su ~1,5 onde).
         const taglia = M.piccolo + (1 - M.piccolo) * smoothstep(Math.log(M.bacini[0]), Math.log(M.bacini[1]), Math.log(Math.max(1, P0.b)));
         const irr = Math.max(0.1, 1 + M.irregolare * fbm(P0.x, P0.z, seme ^ 0x5bd1e995, 2 * M.scalaVaria * lam0, 1));
-        const om = Math.min(1.7, M.omega * Math.sqrt(P0.q) * taglia * irr);   // √q: la piana a metà peso dava anse basse, a molla; oltre 1,7 rad le anse si chiudono ad anello
+        const gruppo = smoothstep(M.gruppi.soglia[0], M.gruppi.soglia[1], 0.5 + 0.5 * fbm(P0.x, P0.z, seme ^ 0x1b873593, M.gruppi.lunghezza, 2));
+        const om = Math.min(M.omegaMax, M.omega * Math.sqrt(P0.q) * taglia * irr) * gruppo;   // √q: la piana a metà peso dava anse basse
         const th = om * Math.sin(fase);
         xs.push(xa); ys.push(ya); bs.push(lam);
         xa += Math.cos(th) * dt; ya += Math.sin(th) * dt; fase += 2 * Math.PI * dt / lam; tt += dt;
@@ -1455,6 +1460,84 @@ function meandri(carta, fiumi, g, nx, nz, P) {
   carta.lanche = lanche;
   carta.statistiche = { ...(carta.statistiche || {}), meandri: { corsi: n, lanche: lanche.length } };
   return out;
+}
+
+/**
+ * Corso come spline (Catmull-Rom centripeta) campionata ogni `passo` m al più: niente angoli vivi fra i segmenti (il
+ * nastro d'acqua e l'alveo seguivano la polilinea: zig-zag a ~120° e «tagli» nel terreno dove la curva cambiava). La
+ * spline passa per tutti i punti: capi e confluenze restano dove sono. Bacino e quarto valore interpolati lineari.
+ */
+export const SPLINE_CORSI = { passo: 20 };
+function splineCorso(f, C) {
+  const m = f.length / 4;
+  if (m < 3) return f;
+  const X = (i) => f[Math.max(0, Math.min(m - 1, i)) * 4] * C, Z = (i) => f[Math.max(0, Math.min(m - 1, i)) * 4 + 1] * C;
+  const out = [];
+  for (let i = 0; i < m - 1; i++) {
+    const p0x = i > 0 ? X(i - 1) : 2 * X(i) - X(i + 1), p0z = i > 0 ? Z(i - 1) : 2 * Z(i) - Z(i + 1);
+    const p1x = X(i), p1z = Z(i), p2x = X(i + 1), p2z = Z(i + 1);
+    const p3x = i < m - 2 ? X(i + 2) : 2 * X(i + 1) - X(i), p3z = i < m - 2 ? Z(i + 2) : 2 * Z(i + 1) - Z(i);
+    const d12 = Math.hypot(p2x - p1x, p2z - p1z), n = Math.max(1, Math.ceil(d12 / SPLINE_CORSI.passo));
+    out.push(f[i * 4], f[i * 4 + 1], f[i * 4 + 2], f[i * 4 + 3]);
+    if (n === 1) continue;
+    // Centripeta (α = 0,5): niente cappi né cuspidi anche con punti a distanze molto diverse.
+    const t0 = 0, t1 = t0 + Math.sqrt(Math.hypot(p1x - p0x, p1z - p0z)) + 1e-6, t2 = t1 + Math.sqrt(d12) + 1e-6, t3 = t2 + Math.sqrt(Math.hypot(p3x - p2x, p3z - p2z)) + 1e-6;
+    for (let k = 1; k < n; k++) {
+      const t = t1 + (t2 - t1) * k / n;
+      const a1x = (t1 - t) / (t1 - t0) * p0x + (t - t0) / (t1 - t0) * p1x, a1z = (t1 - t) / (t1 - t0) * p0z + (t - t0) / (t1 - t0) * p1z;
+      const a2x = (t2 - t) / (t2 - t1) * p1x + (t - t1) / (t2 - t1) * p2x, a2z = (t2 - t) / (t2 - t1) * p1z + (t - t1) / (t2 - t1) * p2z;
+      const a3x = (t3 - t) / (t3 - t2) * p2x + (t - t2) / (t3 - t2) * p3x, a3z = (t3 - t) / (t3 - t2) * p2z + (t - t2) / (t3 - t2) * p3z;
+      const b1x = (t2 - t) / (t2 - t0) * a1x + (t - t0) / (t2 - t0) * a2x, b1z = (t2 - t) / (t2 - t0) * a1z + (t - t0) / (t2 - t0) * a2z;
+      const b2x = (t3 - t) / (t3 - t1) * a2x + (t - t1) / (t3 - t1) * a3x, b2z = (t3 - t) / (t3 - t1) * a2z + (t - t1) / (t3 - t1) * a3z;
+      const cx = (t2 - t) / (t2 - t1) * b1x + (t - t1) / (t2 - t1) * b2x, cz = (t2 - t) / (t2 - t1) * b1z + (t - t1) / (t2 - t1) * b2z;
+      const u = k / n;
+      out.push(cx / C, cz / C, f[i * 4 + 2] + (f[i * 4 + 6] - f[i * 4 + 2]) * u, f[i * 4 + 3] + (f[i * 4 + 7] - f[i * 4 + 3]) * u);
+    }
+  }
+  out.push(f[(m - 1) * 4], f[(m - 1) * 4 + 1], f[(m - 1) * 4 + 2], f[(m - 1) * 4 + 3]);
+  return Float32Array.from(out);
+}
+
+/**
+ * Affluenti che corrono accanto al ricevente (segnalato dall'utente: un torrente parallelo al fiume a 50–100 m): se la coda
+ * resta entro `entro` m dal ricevente e parallela (entro `angolo` rad) per più di `oltre` m, l'affluente entra subito,
+ * all'inizio di quel tratto: curva di Bézier dal punto di distacco (nella sua direzione) al punto del ricevente più vicino,
+ * che diventa la confluenza (un punto del ricevente: la chiave delle confluenze resta esatta).
+ */
+export const CONFLUENZE = { entro: 150, angolo: 0.44, oltre: 300, passo: 20 };
+function confluisci(fiumi, C) {
+  const K = CONFLUENZE, chi = new Map();
+  fiumi.forEach((f, id) => { for (let i = 0; i < f.length / 4 - 1; i++) chi.set(f[i * 4] + ',' + f[i * 4 + 1], id); });   // non i capi a valle
+  return fiumi.map((f, id) => {
+    const m = f.length / 4;
+    const r = chi.get(f[(m - 1) * 4] + ',' + f[(m - 1) * 4 + 1]);
+    if (r === undefined || r === id) return f;
+    const g = fiumi[r], n = g.length / 4;
+    const vicino = (x, z) => { let best = Infinity, bj = -1; for (let j = 0; j < n; j++) { const d = Math.hypot(g[j * 4] * C - x, g[j * 4 + 1] * C - z); if (d < best) { best = d; bj = j; } } return [best, bj]; };
+    let L = 0, k = m - 1;
+    for (let i = m - 2; i >= 0; i--) {
+      const x = f[i * 4] * C, z = f[i * 4 + 1] * C, dx = f[i * 4 + 4] - f[i * 4], dz = f[i * 4 + 5] - f[i * 4 + 1], ld = Math.hypot(dx, dz) || 1;
+      const [d, bj] = vicino(x, z);
+      const j1 = Math.max(0, bj - 1), j2 = Math.min(n - 1, bj + 1), gx = g[j2 * 4] - g[j1 * 4], gz = g[j2 * 4 + 1] - g[j1 * 4 + 1], lg = Math.hypot(gx, gz) || 1;
+      const parallelo = Math.abs((dx * gx + dz * gz) / (ld * lg)) > Math.cos(K.angolo);
+      if (d > K.entro || !(parallelo || L < 100)) break;
+      L += ld * C; k = i;
+    }
+    if (L <= K.oltre || k < 1) return f;
+    // Distacco in k, confluenza nel punto del ricevente più vicino a k (non più a valle della confluenza vecchia).
+    const kx = f[k * 4] * C, kz = f[k * 4 + 1] * C, [, bj] = vicino(kx, kz);
+    const ex = g[bj * 4] * C, ez = g[bj * 4 + 1] * C, D = Math.hypot(ex - kx, ez - kz);
+    let tx = f[k * 4] - f[(k - 1) * 4], tz = f[k * 4 + 1] - f[(k - 1) * 4 + 1];
+    const lt = Math.hypot(tx, tz) || 1; tx /= lt; tz /= lt;
+    const cx = kx + tx * D * 0.5, cz = kz + tz * D * 0.5, ns = Math.max(1, Math.ceil(D / K.passo));
+    const out = Array.from(f.subarray(0, (k + 1) * 4)), b = f[(m - 1) * 4 + 2], e = f[(m - 1) * 4 + 3];
+    for (let s2 = 1; s2 < ns; s2++) {
+      const u = s2 / ns, a0 = (1 - u) * (1 - u), a1 = 2 * u * (1 - u), a2 = u * u;
+      out.push((a0 * kx + a1 * cx + a2 * ex) / C, (a0 * kz + a1 * cz + a2 * ez) / C, b, e);
+    }
+    out.push(g[bj * 4], g[bj * 4 + 1], b, e);
+    return Float32Array.from(out);
+  });
 }
 
 function spezzaNeiLaghi(f, lagoDi, nx, nz, P, C) {
