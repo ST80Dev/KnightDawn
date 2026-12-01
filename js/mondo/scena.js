@@ -1138,9 +1138,14 @@ function formatoLago(celleL, nx, P, livello, area, extra = null) {
 // Piano B (concordato con il cardine dopo lo zig-zag a omega dei fiumi grandi e gli angoli vivi dei piccoli): ω al più
 // `omegaMax` (oltre, le anse a omega si quasi-chiudono in serie), anse a gruppi (`gruppi`: un inviluppo su `lunghezza` m
 // lascia tratti quasi dritti fra gruppi di anse), punti a λ/`perOnda` e poi spline (splineCorso).
-export const MEANDRI = { pendenza: [0.005, 0.0015], omega: 1.45, omegaMax: 1.2, lambda: 13, minimo: 260, varia: 0.7, passo: 40, perOnda: 20, sponda: 3,
-  gruppi: { lunghezza: 4500, soglia: [0.3, 0.6] }, minLarghezze: 12.5,   // λ mai sotto 12,5 larghezze dell'alveo
-  piccolo: 0.75, bacini: [150, 2500], irregolare: 1, scalaVaria: 1.3, distacco: 30, deriva: { ampiezza: 7, lunghezza: 11 },
+// Decisione dell'utente (Carta a zoom medio: fondovalle «a riccioli fitti»): anse sinusoidali solo sui fiumi grandi (bacino
+// da `anseDa` km²), λ almeno `minimo` m, ampiezza dimezzata (`omega`, `omegaMax`), gruppi più radi; gli altri corsi in piana
+// solo deriva lenta e spline. Mai un corso che torna a meno di 3 larghezze da sé stesso (`ritorno`): lì deriva e anse si
+// annullano.
+export const MEANDRI = { pendenza: [0.005, 0.0015], omega: 0.75, omegaMax: 0.6, lambda: 13, minimo: 600, varia: 0.7, passo: 40, perOnda: 20, sponda: 3,
+  anseDa: 1000, gruppi: { lunghezza: 5000, soglia: [0.55, 0.8] }, minLarghezze: 12.5,   // λ mai sotto 12,5 larghezze dell'alveo
+  ritorno: { larghezze: 3, minimo: 20, cammino: 150 },
+  piccolo: 0.75, bacini: [150, 2500], irregolare: 1, scalaVaria: 1.3, distacco: 30, deriva: { ampiezza: 3, lunghezza: 11 },
   bacino: 150,                  // km²: solo i fiumi (i torrenti restano come sono: costo dei blocchi)
   fitto: 30 };                  // m: punti più vicini di così sono dei meandri (la discesa minima del letto conta la distanza)
 const _semiLargo = (b) => { const SW = FIUMI_SCENA.semilarghezza; return Math.min(SW.max, Math.max(SW.min, SW.k * Math.pow(Math.max(1, b), SW.esponente))); };
@@ -1274,6 +1279,21 @@ export function lancheBlocco(carta, cx, cz, half, margine = 0) {
 }
 
 const _paludeM = { peso: 0, livello: NaN };
+/** Punti di una polilinea (x, z, cammino s, larghezza w) che tornano a meno di `larghezze`·w (almeno `minimo` m) da un altro
+ * punto della stessa, lontano più di max(π·larghezze·w, `cammino` m) lungo il corso: maschera dei punti da raddrizzare. */
+function ritorni(X, Z, S, W, R) {
+  const n = X.length, mal = new Uint8Array(n), G = new Map(), cs = 40, key = (x, z) => Math.floor(x / cs) * 1048576 + Math.floor(z / cs);
+  for (let i = 0; i < n; i++) { const k = key(X[i], Z[i]); let v = G.get(k); if (!v) G.set(k, v = []); v.push(i); }
+  for (let i = 0; i < n; i++) {
+    const lim = Math.max(R.minimo, R.larghezze * W[i]), lungo = Math.max(Math.PI * R.larghezze * W[i], R.cammino), rr = Math.ceil(lim / cs);
+    const a = Math.floor(X[i] / cs), b = Math.floor(Z[i] / cs);
+    for (let u = -rr; u <= rr; u++) for (let v = -rr; v <= rr; v++) for (const j of G.get((a + u) * 1048576 + b + v) ?? []) {
+      if (j > i && S[j] - S[i] > lungo && Math.hypot(X[j] - X[i], Z[j] - Z[i]) < lim) { mal[i] = 1; mal[j] = 1; }
+    }
+  }
+  return mal;
+}
+
 function meandri(carta, fiumi, g, nx, nz, P) {
   const Al = carta.alluvioni;
   if (!Al || Al.modo !== 'abbassa' || !Al.W) return fiumi;
@@ -1402,6 +1422,14 @@ function meandri(carta, fiumi, g, nx, nz, P) {
           for (let j = k + 1; j < n0 && AS[j] - AS[k] <= LD / 6; j++) { somma += rM[j]; c++; }
           o2[k] *= Math.min(rM[k], somma / c);
         }
+        // Mai un ritorno su sé stesso: dove l'asse spostato tornerebbe a meno di 3 larghezze da sé, lì la deriva si annulla.
+        for (let it = 0; it < 3; it++) {
+          const TX = new Float64Array(n0), TZ = new Float64Array(n0), TS = new Float64Array(n0), TW = new Float64Array(n0);
+          for (let k = 0; k < n0; k++) { TX[k] = AX[k] + ox[k] * o2[k]; TZ[k] = AZ[k] + oz[k] * o2[k]; if (k) TS[k] = TS[k - 1] + Math.hypot(TX[k] - TX[k - 1], TZ[k] - TZ[k - 1]); TW[k] = 2 * _semiLargo(f[(a + k) * 4 + 2]); }
+          const mal = ritorni(TX, TZ, TS, TW, M.ritorno);
+          if (!mal.some((v) => v)) break;
+          for (let k = 0; k < n0; k++) if (mal[k]) for (let j = 0; j < n0; j++) if (Math.abs(AS[j] - AS[k]) < LD / 3) o2[j] *= 0.3 + 0.7 * smoothstep(0, LD / 3, Math.abs(AS[j] - AS[k]));
+        }
         const NX = new Float64Array(n0), NZ = new Float64Array(n0), NS = new Float64Array(n0);
         for (let k = 0; k < n0; k++) { NX[k] = AX[k] + ox[k] * o2[k]; NZ[k] = AZ[k] + oz[k] * o2[k]; if (k) NS[k] = NS[k - 1] + Math.hypot(NX[k] - NX[k - 1], NZ[k] - NZ[k - 1]); }
         AX = NX; AZ = NZ; AS = NS; L = AS[n0 - 1];
@@ -1418,7 +1446,8 @@ function meandri(carta, fiumi, g, nx, nz, P) {
         const taglia = M.piccolo + (1 - M.piccolo) * smoothstep(Math.log(M.bacini[0]), Math.log(M.bacini[1]), Math.log(Math.max(1, P0.b)));
         const irr = Math.max(0.1, 1 + M.irregolare * fbm(P0.x, P0.z, seme ^ 0x5bd1e995, 2 * M.scalaVaria * lam0, 1));
         const gruppo = smoothstep(M.gruppi.soglia[0], M.gruppi.soglia[1], 0.5 + 0.5 * fbm(P0.x, P0.z, seme ^ 0x1b873593, M.gruppi.lunghezza, 2));
-        const om = Math.min(M.omegaMax, M.omega * Math.sqrt(P0.q) * taglia * irr) * gruppo;   // √q: la piana a metà peso dava anse basse
+        const grande = smoothstep(Math.log(0.8 * M.anseDa), Math.log(1.2 * M.anseDa), Math.log(Math.max(1, P0.b)));
+        const om = Math.min(M.omegaMax, M.omega * Math.sqrt(P0.q) * taglia * irr) * gruppo * grande;   // √q: la piana a metà peso dava anse basse
         const th = om * Math.sin(fase);
         xs.push(xa); ys.push(ya); bs.push(lam);
         xa += Math.cos(th) * dt; ya += Math.sin(th) * dt; fase += 2 * Math.PI * dt / lam; tt += dt;
@@ -1454,6 +1483,16 @@ function meandri(carta, fiumi, g, nx, nz, P) {
       const kk = px.length, r1 = new Float64Array(kk), r2 = new Float64Array(kk), Wn = 12;
       for (let i = 0; i < kk; i++) { let v = 1; for (let j = Math.max(0, i - Wn); j <= Math.min(kk - 1, i + Wn); j++) v = Math.min(v, rr[j]); r1[i] = v; }
       for (let i = 0; i < kk; i++) { let v = 0, c = 0; for (let j = Math.max(0, i - Wn); j <= Math.min(kk - 1, i + Wn); j++) { v += r1[j]; c++; } r2[i] = Math.min(rr[i], v / c); }
+      // Anse: dove il corso tornerebbe a meno di 3 larghezze da sé, lì le anse si annullano (fino a 3 tentativi).
+      for (let it = 0; it < 3; it++) {
+        const TX = new Float64Array(kk), TZ = new Float64Array(kk), TS = new Float64Array(kk), TW = new Float64Array(kk);
+        for (let i = 0; i < kk; i++) { TX[i] = px[i] + nxs[i] * py[i] * r2[i]; TZ[i] = pz[i] + nzs[i] * py[i] * r2[i]; if (i) TS[i] = TS[i - 1] + Math.hypot(TX[i] - TX[i - 1], TZ[i] - TZ[i - 1]); TW[i] = 2 * _semiLargo(pb[i]); }
+        const mal = ritorni(TX, TZ, TS, TW, M.ritorno);
+        if (!mal.some((v) => v)) break;
+        for (let i = 0; i < kk; i++) if (mal[i]) for (let j = Math.max(0, i - 3 * Wn); j <= Math.min(kk - 1, i + 3 * Wn); j++) rr[j] = 0;
+        for (let i = 0; i < kk; i++) { let v = 1; for (let j = Math.max(0, i - Wn); j <= Math.min(kk - 1, i + Wn); j++) v = Math.min(v, rr[j]); r1[i] = v; }
+        for (let i = 0; i < kk; i++) { let v = 0, c = 0; for (let j = Math.max(0, i - Wn); j <= Math.min(kk - 1, i + Wn); j++) { v += r1[j]; c++; } r2[i] = Math.min(rr[i], v / c); }
+      }
       for (let i = 0; i < kk; i++) nuovi.push((px[i] + nxs[i] * py[i] * r2[i]) / C, (pz[i] + nzs[i] * py[i] * r2[i]) / C, pb[i], pe[i]);
       cercaLanche(lanche, px, pz, nxs, nzs, py, r2, pb, H, seme ^ (n * 131 + t));
       punto(b);

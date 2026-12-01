@@ -5365,3 +5365,11 @@ del terreno alla foce), approccio concordato con il cardine (piano B; la migrazi
   seme; corsi entro 30 m 0; paralleli entro 150 m 0,0–0,3 %; capi scollegati e rotte su terra 0. Rocche, villaggi, laghi
   invariati. Costo: punti dei corsi ×3 (~80 mila per mondo); 4 blocchi 410 → 495 ms (+20 %), preparazione dei fiumi
   90 → 215 ms una volta per mondo.
+- **Anse più rade** (decisione dell'utente dopo lo screenshot dei fondovalle «a riccioli fitti»): anse sinusoidali solo da
+  `MEANDRI.anseDa` 1000 km² di bacino, λ almeno 600 m (e 12,5 larghezze), ω dimezzato (0,75, al più 0,6), gruppi più radi
+  (soglia 0,55–0,8 su 5 km); deriva più lenta (3 onde). **Nessun ritorno** (`ritorni`, `MEANDRI.ritorno`): dove l'asse
+  spostato o le anse tornerebbero a meno di 3 larghezze dal corso stesso (oltre π·3 larghezze di cammino), lì deriva e anse
+  si annullano. Misure (4 semi, main → #399 prima → ora): anse per 10 km grandi 11,6–13,3 → 7,2–8,8 → 4,1–5,0, medi
+  6,8–9,5 → 5,1–6,5 → 4,6–5,3 (deriva e flessi del tracciato), piccoli 2,4–2,9 (invariati); sinuosità p50/p95 grandi
+  1,35–1,48/2,34–2,55 → 1,06–1,07/1,22–1,26, medi 1,15–1,21/1,67–2,10 → 1,06–1,07/1,23–1,27; corsi che tornano su sé
+  stessi 9–12 per seme → 0 (10 semi); corsi entro 30 m 0.
