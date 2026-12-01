@@ -78,8 +78,9 @@ export const STRADE = {
     oltre: 6,                   // oltre pmax il costo cresce di × (1 + oltre·(p − pmax)/pmax): gli strappi brevi si
                                 // accettano, le salite lunghe e ripide si girano (tornanti)
     fisso: { raggio: 150, passo: 50 },   // m: il punto fisso tra due tratti si sposta sul terreno più dolce vicino
-    svolta: 60,                 // m equivalenti per un'inversione (180°), in proporzione per angoli minori: lati
-                                // dei tornanti lunghi, niente denti di sega su un pendio uniforme
+    svolta: 600,                // m equivalenti per un'inversione (180°), in proporzione per angoli minori: lati
+                                // dei tornanti lunghi, niente denti di sega su un pendio uniforme. Era 60: «scale» di
+                                // tornanti a 20–30 m l'uno dall'altro (richiesta dell'utente: gambe lunghe, meno tornanti)
     acqua: 40,                  // attraversare acqua non guadabile: × questo per metro (il ponte più corto)
     guado: 4,
     passo: 5,                   // m tra i punti del tracciato finale
@@ -106,6 +107,12 @@ export const STRADE = {
     // PROFONDITA_GUADO in main.js). Impalcato a pelo + `franco` + `francoLuce`·luce (o alle rive se più alte), rampe
     // in terra alla pendenza massima della classe. Guado: soglia di ghiaia con `acquaGuado` m d'acqua.
     attraversa: { guado: 0.9, franco: 1.5, francoLuce: 0.03, acquaGuado: 0.35, pietra: 20 },
+    // Tornanti (segnalato dall'utente: «dislivello interno eccessivo che piega l'interno strada»). La ricerca su celle
+    // di 20 m e la media del tracciato facevano l'apice con un raggio di 2–4 m: le due gambe a ±10 m dall'apice
+    // distavano 3 m e la carreggiata si sovrapponeva a se stessa. Ora, dove la direzione gira oltre `coseno` (su ±4
+    // punti), la curva è un arco di raggio `raggio` m (asse) per classe; le gambe si allargano fino a lì e tornano al
+    // tracciato in `sfuma` m. L'arco è piano (piazzale: anche l'interno della curva), le gambe ripartono al più a pmax.
+    tornante: { coseno: -0.7, braccio: 10, sfuma: 30, distacco: 30, raggio: { maestra: 12, carrareccia: 10, mulattiera: 6, sentiero: 3 } },
   },
 };
 
@@ -789,6 +796,85 @@ function passoSuRampa(rampe, ax, az, bx, bz, m) {
 }
 
 /** Tracciato fine di un tratto: griglia di 20 m nel corridoio, costo per passo con la pendenza della classe. */
+/**
+ * Tornanti del tracciato (punti a passo costante): ogni inversione diventa un arco di raggio per classe
+ * (STRADE.scena.tornante). Asse del tornante: dall'apice al punto di mezzo delle gambe a `braccio` punti; centro a
+ * `raggio` m dall'apice verso le gambe. Le gambe si spostano di lato fino a stare almeno a `raggio` m dall'asse, pieno
+ * all'altezza del centro e niente a `sfuma` m prima; i punti oltre il centro si sostituiscono con l'arco. Restituisce
+ * gli archi { i0, i1, cx, cz, r } nei nuovi indici (vuoto: nessun tornante) e, se ce ne sono, fx e fz nuovi. I centri
+ * in `vietati` ([x, z]) restano com'erano (il piazzale toccava un'altra strada: tornantiSuAltre).
+ */
+function allargaTornanti(fx, fz, classe, vietati = null) {
+  const S = STRADE.scena, Tn = S.tornante, R = Tn.raggio[classe] ?? 6, b = Tn.braccio, K = STRADE.classi[classe];
+  let x = fx.slice(), z = fz.slice();
+  const cosAt = (i) => {
+    const ax = x[i] - x[i - 4], az = z[i] - z[i - 4], bx = x[i + 4] - x[i], bz = z[i + 4] - z[i];
+    return (ax * bx + az * bz) / (Math.hypot(ax, az) * Math.hypot(bx, bz) || 1);
+  };
+  // Apici, dall'ultimo al primo (le sostituzioni non spostano quelli ancora da fare).
+  const apici = [];
+  for (let i = b + 4; i < x.length - b - 4; i++) {
+    if (cosAt(i) > Tn.coseno) continue;
+    let j = i, a = i, mc = 2;
+    while (j + 1 < x.length - b - 4 && cosAt(j + 1) <= Tn.coseno) j++;
+    for (let k = i; k <= j; k++) { const v = cosAt(k); if (v < mc) { mc = v; a = k; } }
+    apici.push(a); i = j + 1;
+  }
+  // Solo con posto attorno: almeno `distacco` m di strada (in punti) fino all'apice vicino. Le «scale» di tornanti a
+  // 20–30 m l'uno dall'altro non hanno spazio per un arco (passo successivo: tornanti più lunghi nella ricerca).
+  const distacco = Math.ceil((Math.PI * R + Tn.distacco) / S.passo);
+  const archi = [];
+  for (let q = apici.length - 1; q >= 0; q--) {
+    const a = apici[q];
+    if (a - b < 2 || a + b > x.length - 3) continue;
+    if ((q > 0 && a - apici[q - 1] < distacco) || (q < apici.length - 1 && apici[q + 1] - a < distacco)) continue;
+    const mx = (x[a - b] + x[a + b]) / 2, mz = (z[a - b] + z[a + b]) / 2;
+    let dx = x[a] - mx, dz = z[a] - mz;
+    const dl = Math.hypot(dx, dz);
+    if (dl < 1) continue;
+    dx /= dl; dz /= dl;
+    const nx = -dz, nz = dx, cx = x[a] - dx * R, cz = z[a] - dz * R;
+    if (vietati?.some(([vx, vz]) => Math.hypot(vx - cx, vz - cz) < 6)) continue;
+    const t = (i) => (x[i] - cx) * dx + (z[i] - cz) * dz, l = (i) => (x[i] - cx) * nx + (z[i] - cz) * nz;
+    let sA = 0, sB = 0;
+    for (let i = a - b; i < a - 1; i++) sA += l(i);
+    for (let i = a + 2; i <= a + b; i++) sB += l(i);
+    sA = Math.sign(sA); sB = Math.sign(sB);
+    if (!sA || sA === sB) continue;
+    let iA = -1, jB = -1;
+    for (let i = a - b; i <= a; i++) if (t(i) < 0) iA = i;
+    for (let i = a + b; i >= a; i--) if (t(i) < 0) jB = i;
+    if (iA < 0 || jB < 0 || iA >= jB) continue;
+    // Posto in pianta: nessun altro pezzo della strada (fuori da questo tornante) entro il piazzale con la carreggiata e
+    // la banchina sua e dell'altro pezzo. Le «scale» di gambe parallele a ~20 m restano come sono.
+    const oltre = b + Math.ceil(Tn.sfuma / S.passo) + 4, libero = R + 2 * K.semi + K.banchina;
+    let occupato = false;
+    for (let i = 0; i < x.length && !occupato; i++) if ((i < a - oltre || i > a + oltre) && Math.hypot(x[i] - cx, z[i] - cz) < libero) occupato = true;
+    if (occupato) continue;
+    // Gambe più larghe vicino al centro.
+    const sposta = (i, s) => {
+      const ti = t(i), li = l(i), w = 1 - Math.min(1, Math.max(0, -ti / Tn.sfuma)), lw = w * w * (3 - 2 * w) * R;
+      if (s * li >= lw) return;
+      const nl = s * lw;
+      x[i] = cx + dx * ti + nx * nl; z[i] = cz + dz * ti + nz * nl;
+    };
+    for (let i = Math.max(0, a - oltre); i <= iA; i++) { if (-t(i) > Tn.sfuma) continue; sposta(i, sA); }
+    for (let i = jB; i < Math.min(x.length, a + oltre); i++) { if (-t(i) > Tn.sfuma) continue; sposta(i, sB); }
+    // Arco da una gamba all'altra passando per l'apice.
+    const n = Math.max(3, Math.ceil(Math.PI * R / S.passo)), ax = [], az = [];
+    for (let k = 0; k <= n; k++) {
+      const f = Math.PI * k / n;
+      ax.push(cx + dx * R * Math.sin(f) + nx * sA * R * Math.cos(f)); az.push(cz + dz * R * Math.sin(f) + nz * sA * R * Math.cos(f));
+    }
+    const delta = ax.length - (jB - iA - 1);
+    x = [...x.slice(0, iA + 1), ...ax, ...x.slice(jB)]; z = [...z.slice(0, iA + 1), ...az, ...z.slice(jB)];
+    for (const A of archi) { A.i0 += delta; A.i1 += delta; }
+    archi.push({ i0: iA + 1, i1: iA + ax.length, cx, cz, dx, dz, r: R });
+  }
+  if (archi.length) { archi.fx = x; archi.fz = z; }
+  return archi;
+}
+
 function tracciaTratto(carta, tr, W) { return completa(tracciaTrattoAPezzi(carta, tr, W)); }
 
 /** tracciaTratto a pezzi: yield ogni PEZZO celle della griglia e ogni PEZZO passi della ricerca. */
@@ -1012,6 +1098,8 @@ function* tracciaTrattoAPezzi(carta, tr, W = STRADE.scena.corridoio) {
     fx = liscia(fx, 1, 2); fz = liscia(fz, 1, 2);
     for (let q = 0; q < X.length - 1; q++) { const k = inizio ? q : fx.length - 1 - q; fx[k] = P.x + P.nx * q * S.passo; fz[k] = P.z + P.nz * q * S.passo; }
   }
+  const archi = allargaTornanti(fx, fz, tr.classe, tr.senzaTornanti);
+  if (archi.length) { fx = archi.fx; fz = archi.fz; }
   // Quota della strada: il terreno lungo il percorso, saltando l'acqua (lì passerà un ponte o un guado), lisciata.
   const m = fx.length, h = new Array(m), bagnato = new Uint8Array(m), pelo = new Float64Array(m), suolo = new Float64Array(m);
   for (let i = 0; i < m; i++) {
@@ -1094,6 +1182,33 @@ function* tracciaTrattoAPezzi(carta, tr, W = STRADE.scena.corridoio) {
       hh[i] = v + (base[i] - v) * w;
     }
   }
+  // Piazzali dei tornanti: l'arco alla quota del suo punto di mezzo, le gambe se ne staccano al più a pmax. Banda unica
+  // su tutta la strada (fra due tornanti vicini le due rampe si incontrano; se non si può, a metà).
+  const piazzali = [];
+  if (archi.length) {
+    const lo = new Float64Array(m).fill(-Infinity), hi = new Float64Array(m).fill(Infinity);
+    for (const A of archi) {
+      A.h = hh[(A.i0 + A.i1) >> 1];
+      // Vicino all'acqua niente piazzale (nell'alveo il terreno non segue la strada).
+      for (let k = Math.max(0, A.i0 - 4); k <= Math.min(m - 1, A.i1 + 4); k++) if (bagnato[k]) A.bagnato = true;
+      if (!A.bagnato) for (let k = A.i0; k <= A.i1; k++) lo[k] = hi[k] = A.h;
+    }
+    for (let pass = 0; pass < 2; pass++) {
+      for (let q = 1; q < m; q++) {
+        const i = pass ? m - 1 - q : q, p = pass ? i + 1 : i - 1, L = K.pmax * Math.hypot(fx[i] - fx[p], fz[i] - fz[p]);
+        if (lo[p] - L > lo[i]) lo[i] = lo[p] - L;
+        if (hi[p] + L < hi[i]) hi[i] = hi[p] + L;
+      }
+    }
+    for (let i = 0; i < m; i++) hh[i] = lo[i] > hi[i] ? (lo[i] + hi[i]) / 2 : hh[i] < lo[i] ? lo[i] : hh[i] > hi[i] ? hi[i] : hh[i];
+    // Piazzale solo se l'arco è rimasto piano: due tornanti troppo vicini per il dislivello fra loro (rampe oltre pmax)
+    // tengono la curva larga ma in pendenza, senza il disco piano (staccherebbe il bordo della strada).
+    for (const A of archi) {
+      let piano = !A.bagnato;
+      for (let k = A.i0; k <= A.i1 && piano; k++) if (Math.abs(hh[k] - A.h) > 0.05) piano = false;
+      piazzali.push({ x: A.cx, z: A.cz, dx: A.dx, dz: A.dz, r: A.r, h: A.h, piano });
+    }
+  }
   // Attraversamenti: corse di punti nell'acqua. Ponte (acqua profonda): impalcato piano tra le due rive asciutte e rampe;
   // guado: soglia di ghiaia poco sotto il pelo e discese nelle rive. tipo per punto: 0 strada, 1 ponte, 2 guado.
   const AT = S.attraversa, tipo = new Uint8Array(m), attraversamenti = [];
@@ -1123,7 +1238,8 @@ function* tracciaTrattoAPezzi(carta, tr, W = STRADE.scena.corridoio) {
     attraversamenti.push({ ponte, a, b, quota, pelo: peloMax, profondita: prof, luce });
     i = j;
   }
-  return { x: Float64Array.from(fx), z: Float64Array.from(fz), h: Float64Array.from(hh), tipo, attraversamenti, semi: K.semi, ok: !!cammino };
+  return { x: Float64Array.from(fx), z: Float64Array.from(fz), h: Float64Array.from(hh), tipo, attraversamenti, semi: K.semi, ok: !!cammino,
+    ...(piazzali.length ? { piazzali } : {}) };
 }
 
 /** Cerca il tracciato fine dei tratti di strada entro `raggio` m (in quadrato) da (cx, cz). Restituisce i ms. */
@@ -1357,7 +1473,7 @@ function fondiConvergenti(carta) {
     monconi++; metri += k * passo;
   }
   // L'indice dei segmenti (distanzaStrada) si rifà da capo: i tratti tagliati hanno meno punti.
-  s.indice = new Map();
+  s.indice = new Map(); s.piazzali = new Map();
   T.forEach((t, id) => { if (t.fine) indicizza(s, id); });
   carta.strade.info.fusioni = { tratti: fusi, metri: Math.round(metri), monconi, rifiutati };
 }
@@ -1467,7 +1583,7 @@ function togliSullAcqua(carta) {
     tolti++;
   }
   if (tolti) {                                       // l'indice dei segmenti si rifà senza i tratti tolti
-    s.indice = new Map();
+    s.indice = new Map(); s.piazzali = new Map();
     s.tratti.forEach((t, id) => { if (t.fine) indicizza(s, id); });
   }
   carta.strade.info.sullAcqua = tolti;
@@ -1541,9 +1657,83 @@ function quoteAffiancate(carta) {
   carta.strade.info.affiancate = { tratti, punti, scarto: +scarto.toFixed(2), ms: Math.round(performance.now() - t0) };
 }
 
+/**
+ * Piazzali che toccano un'altra strada (segnalato in prova: una carrareccia che passava fra le gambe del tornante
+ * allargato di una maestra, a 4 m di quota dall'arco): il tratto si ricerca senza allargare quei tornanti. Raro (2 su
+ * 51 piazzali in un seme). Lontano dagli estremi del tratto (`TORNANTI_ESTREMI` m): lì le strade si incontrano davvero.
+ */
+const TORNANTI_ESTREMI = 40;
+function tornantiSuAltre(carta) {
+  const s = stradeScena(carta), T = s.tratti, Ci = STRADE.scena.cellaIndice;
+  let rifatti = 0;
+  T.forEach((tr, id) => {
+    const f = tr.fine;
+    if (!f?.piazzali) return;
+    const m = f.x.length, vietati = [];
+    for (const P of f.piazzali) {
+      if (Math.hypot(f.x[0] - P.x, f.z[0] - P.z) < P.r + TORNANTI_ESTREMI || Math.hypot(f.x[m - 1] - P.x, f.z[m - 1] - P.z) < P.r + TORNANTI_ESTREMI) continue;
+      const l = s.indice.get(Math.floor(P.x / Ci) * 1000003 + Math.floor(P.z / Ci));
+      if (!l) continue;
+      for (let k = 0; k < l.length; k += 2) {
+        if (l[k] === id) continue;
+        const g = T[l[k]].fine, j = l[k + 1];
+        if (Math.hypot(g.x[j] - P.x, g.z[j] - P.z) < P.r + f.semi + g.semi + 4) { vietati.push([P.x, P.z]); break; }
+      }
+    }
+    if (!vietati.length) return;
+    tr.senzaTornanti = vietati;
+    let r = tracciaTratto(carta, tr);
+    if (!r.ok) { const largo = tracciaTratto(carta, tr, 2.5 * STRADE.scena.corridoio); if (largo.ok) r = largo; }
+    if (!r.ok) { const giro = tracciaTratto(carta, tr, STRADE.scena.giroLargo * STRADE.scena.corridoio); if (giro.ok) r = giro; }
+    tr.fine = r;
+    innestaAllaPorta(carta, T, tr);
+    rifatti++;
+  });
+  if (rifatti) { s.indice = new Map(); s.piazzali = new Map(); T.forEach((t, id) => { if (t.fine) indicizza(s, id); }); }
+  carta.strade.info.tornantiRifatti = rifatti;
+}
+
+/**
+ * Quota dei piazzali dopo i passi che cambiano la quota delle strade (nodi, strade affiancate): quella media dei punti
+ * dell'arco (sul cerchio entro mezzo metro, davanti al centro: le gambe arrivano anch'esse a `r` dal centro). I piazzali di tratti tagliati via (fusioni) si tolgono.
+ */
+function quotePiazzali(carta) {
+  const s = stradeScena(carta);
+  let tolti = 0;
+  s.tratti.forEach((t) => {
+    const f = t.fine;
+    if (!f?.piazzali) return;
+    f.piazzali = f.piazzali.filter((P) => {
+      if (!P.piano) return true;
+      let sh = 0, n = 0;
+      for (let i = 0; i < f.x.length; i++) {
+        const ex = f.x[i] - P.x, ez = f.z[i] - P.z;
+        if (Math.abs(Math.hypot(ex, ez) - P.r) < 0.5 && ex * P.dx + ez * P.dz > 0.5) { sh += f.h[i]; n++; }
+      }
+      if (n < 3) { tolti++; return false; }
+      P.h = sh / n;
+      return true;
+    });
+  });
+  s.indice = new Map(); s.piazzali = new Map();
+  s.tratti.forEach((t, id) => { if (t.fine) indicizza(s, id); });
+  carta.strade.info.piazzali = { tolti };
+}
+
 /** Indice per celle (cellaIndice) dei segmenti del tracciato fine del tratto `id` (distanzaStrada, spianaStrade). */
 function indicizza(s, id) {
   const Ci = STRADE.scena.cellaIndice, R = s.raggio, f = s.tratti[id].fine;
+  // Piazzali dei tornanti: in un indice a parte (stesse celle), con il tratto.
+  for (const P of f.piazzali ?? []) {
+    if (!P.piano) continue;
+    if (!s.piazzali) s.piazzali = new Map();
+    for (let b = Math.floor((P.z - P.r - R) / Ci); b <= Math.floor((P.z + P.r + R) / Ci); b++) {
+      for (let a = Math.floor((P.x - P.r - R) / Ci); a <= Math.floor((P.x + P.r + R) / Ci); a++) {
+        const k = a * 1000003 + b;
+        (s.piazzali.get(k) || s.piazzali.set(k, []).get(k)).push(P, id);
+      }
+    }
+  }
   for (let i = 0; i < f.x.length - 1; i++) {
     const a0 = Math.floor((Math.min(f.x[i], f.x[i + 1]) - R) / Ci), a1 = Math.floor((Math.max(f.x[i], f.x[i + 1]) + R) / Ci);
     const b0 = Math.floor((Math.min(f.z[i], f.z[i + 1]) - R) / Ci), b1 = Math.floor((Math.max(f.z[i], f.z[i + 1]) + R) / Ci);
@@ -1572,13 +1762,16 @@ export function precalcolaStrade(carta, avanzamento = null) {
       if (++passi % 500 === 0) { let fatti = 0; for (const t of tratti) if (t.fine) fatti++; avanzamento(0.9 * fatti / tot); }
     }
   } else completa(gen);
+  tornantiSuAltre(carta);
   togliSullAcqua(carta);
   fondiConvergenti(carta);
   quoteNodi(carta);
   quoteAffiancate(carta);
+  quotePiazzali(carta);
   carta.stradeFini = stradeScena(carta).tratti.map((t) => t.fine && {
     x: Float64Array.from(t.fine.x), z: Float64Array.from(t.fine.z), h: Float64Array.from(t.fine.h), tipo: Uint8Array.from(t.fine.tipo),
     attraversamenti: t.fine.attraversamenti, semi: t.fine.semi, ok: t.fine.ok, ...(t.fine.acqua ? { acqua: true } : {}),
+    ...(t.fine.piazzali ? { piazzali: t.fine.piazzali } : {}),
   });
   avanzamento?.(1);
   carta.strade.info.msFini = Math.round(performance.now() - t0);
@@ -1708,6 +1901,16 @@ function stradeVicine(carta, x, z, out) {
     if (!out[n]) out[n] = { d: 0, h: 0, semi: 0, banchina: 0, l: 0, u: 0, p: 0 };
     const v = out[n++];
     v.d = d; v.h = f.h[i] + (f.h[i + 1] - f.h[i]) * t; v.semi = f.semi; v.banchina = STRADE.classi[tr.classe].banchina;
+  }
+  // Piazzali dei tornanti: un disco piano alla quota dell'arco (anche l'interno della curva), come una strada con
+  // distanza = quanto si è fuori dal disco.
+  const lp = s.piazzali?.get(Math.floor(x / Ci) * 1000003 + Math.floor(z / Ci));
+  if (lp) for (let k = 0; k < lp.length; k += 2) {
+    const P = lp[k], d = Math.max(0, Math.hypot(x - P.x, z - P.z) - P.r);
+    if (d > s.raggio) continue;
+    if (!out[n]) out[n] = { d: 0, h: 0, semi: 0, banchina: 0, l: 0, u: 0, p: 0 };
+    const v = out[n++];
+    v.d = d; v.h = P.h; v.semi = 0; v.banchina = 0;
   }
   return n;
 }
