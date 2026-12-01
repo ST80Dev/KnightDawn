@@ -2719,6 +2719,46 @@ Oggetti nel seme 570549, prima e dopo la revisione:
 Sagome lontane: al massimo 30.558, nel bosco fitto (prima di #363 erano 33.503). Il caso peggiore degli alberi del blocco
 è ora il bosco compatto con 63.612, quasi quanto il bosco fitto prima di #363 (64.471).
 
+**Seconda revisione (01/12/2026).** Correzione dell'utente: il difetto è lo stesso mosaico bosco-radura, nella stessa
+proporzione, su tutta la mappa. Servono paesaggi distinti:
+- piane aperte con qualche boschetto;
+- boschi grandi e compatti con poche radure vere (100–400 m), che sono anche posti per case, villaggi e luoghi.
+
+Interventi:
+- **Zone.** La tendenza della Carta più un rumore su 12 km (blob di ~3–10 km) sceglie la zona, con un passaggio
+  stretto: piana (quota 0,08) o bosco grande (quota 0,9) (`COPERTURA.mosaico.zone`).
+- **Celle nelle zone estreme.** Sono bosco o prato a caso: radure e boschetti isolati di una cella (~300 m), a volte
+  due o tre unite. Solo sui passaggi le celle si uniscono in macchie col rumore locale.
+
+Misure con `zone.mjs`: quadrati di 5 km con almeno il 60 % di terra, quota di bosco vista (alberi veri: con limite
+degli alberi, roccia e campagna).
+
+| seme | quadrati < 0,2 / 0,2–0,7 / ≥ 0,7, prima di #363 | ora | bosco sulla terra, prima di #363 → ora |
+|---|---|---|---|
+| 570549 | 204 / 80 / 110 | 193 / 93 / 109 | 34,6 → 34,7 % |
+| 12345 | 302 / 44 / 56 | 286 / 61 / 54 | 18,3 → 21,1 % |
+| 777 | 246 / 61 / 90 | 244 / 68 / 86 | 27,6 → 27,1 % |
+
+- **Quadrati intermedi.** Sono soprattutto quadrati a cavallo del confine fra due zone. Con zone di 3–10 km
+  (richiesta) un quadrato di 5 km su quattro circa ci cade per geometria. Con il rumore su 8 km erano ~100 per seme.
+- **Radure nei boschi grandi** (12 quadrati ≥ 0,7, 300 km², seme 570549): 188, cioè 0,63 per km².
+  - 4 sotto 100 m;
+  - 146 tra 100 e 400 m;
+  - 38 oltre 400 m (due o tre celle unite).
+
+  Prima di #363 erano 4,6 per km² (893 sotto 100 m); con #363, 3,8 per km². Negli altri semi 0,60–0,62 per km².
+- **Oggetti** (seme 570549, alberi del blocco, #363 → ora):
+
+  | punto | #363 | ora |
+  |---|---|---|
+  | bosco fitto | 56.038 | 58.377 |
+  | bosco compatto (80000,70000) | 55.954 | 60.013 |
+  | passaggio (80000,32000) | 38.367 | 61.610 |
+  | piana (62000,62000) | 42.223 | 25.994 |
+
+  Il massimo resta sotto il bosco fitto di prima di #363 (64.471). Sagome lontane al massimo 29.646.
+- **Copertura:** ~140 ms per blocco nel lavoratore.
+
 ## Vista meno lunga dalle alture (novembre 2026)
 
 Segnalato dall'utente: da un'altura di 1500 m si vedeva quasi tutta la mappa (fisicamente possibile solo con aria
