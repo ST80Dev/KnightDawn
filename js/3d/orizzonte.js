@@ -439,7 +439,7 @@ export function* creaOrizzonteAPezzi(carta, cx, cz, terrain, coloreAcqua, stagio
     const p = geo.attributes.position;
     for (let i = 0; i < p.count; i++) p.setY(i, -abbassamento(Math.hypot(p.getX(i), p.getZ(i))));
     geo.computeVertexNormals();
-    acqua = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: coloreAcqua, transparent: true, opacity: 0.88 }));
+    acqua = new THREE.Mesh(geo, materialeAcqua(coloreAcqua));
     acqua.name = 'acqua';
   }
   // Fiumi e laghi in quota oltre il blocco (passo 6): continuano quelli della Scena.
