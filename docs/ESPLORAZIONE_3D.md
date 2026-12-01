@@ -5156,3 +5156,13 @@ erano foci (pozzi); il corso a valle ripartiva con il solo bacino locale e compa
   laghi di sbarramento senza emissario 0–6 (piccoli, ai bordi o con lo sfioro accanto). Rocche spostate 0–3 per seme,
   villaggi e mulini invariati, precalcolo ±10 %.
 - Resta: tra la riva e lo sfioro l'emissario risale di 0–24 m nel primo 0,5–2 km (gola d'uscita scavata dal letto).
+
+## ACQUE: rapide dei torrenti (01/12/2026) — fatto, da provare
+
+Segnalazione dell'utente: il torrente ripido scende liscio, senza cascate né schiuma. Le cascate (`CASCATE.salto`) nascono
+solo dai salti oltre il 30 %; un torrente che scende uniforme al 10–25 % non ne aveva.
+- **Schiuma animata** (`ACQUA_SCHIUMA` nello shader dell'acqua): attributo `aRapida` per vertice dalla pendenza del pelo
+  (`CASCATE.vortici` 5–22 %), chiazze bianche che ruotano e scorrono, piene al centro; prendono la luce dell'acqua.
+- **Sbuffi lungo le rapide**: dove il pelo scende oltre il 10 % senza salto, uno sbuffo piccolo ogni 10 m di caduta (entro
+  il tetto di sbuffi per blocco).
+- Solo `js/3d/acqua.js`; nessun cambio al generatore. Costo GPU da misurare (F4) sul torrente.
