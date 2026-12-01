@@ -5000,3 +5000,24 @@ arrivano ai rilievi, ma la rampa alla scala della Carta restava: dal bordo della
   in 0,7–1,9 km (mediana ~1 km), contro 3,8–4,2 km dei rilievi normali. Gruppi di montagna invariati; rocche spostate 0,
   villaggi invariati, siti ±7, siti in acqua 0, verifiche come prima; tempi invariati. `VERSIONE_GENERATORE`
   `+massicci-bassi-1`.
+
+## ACQUE, passo 3: meandri nelle piane (01/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente (foto del fiume Serrano): fiumi lenti e sinuosi dove la pendenza è bassa. Misurato prima: sinuosità
+1,04–1,07 a qualunque pendenza (i fiumi fini seguono la griglia di 62,5 m, lisciata).
+- `meandri` (scena.js, in fondo a `fiumiFini`): sui fiumi (bacino ≥ 150 km²) dentro le piane alluvionali (passo 2) e dove il
+  terreno lungo il corso scende meno dello 0,5–0,15 % su ±500 m, il tracciato segue una curva «sine-generated» (Langbein e
+  Leopold): la direzione oscilla di ω·sin(2π t / λ), λ ≈ 11 × la larghezza dell'alveo (almeno 110 m), ω fino a 1,45 rad, λ e ω
+  che variano piano; deriva tolta con una media mobile su due onde; raccordo all'asse a ogni confluenza, foce e capo (le chiavi
+  delle confluenze non cambiano). Lo scostamento si riduce dove il terreno a lato sale più di 3 m: niente meandri nei
+  versanti. `MEANDRI` per ritoccare.
+- La discesa minima del letto (`FIUMI_SCENA.scendi`, 0,02 m a punto) ora conta i punti fitti dei meandri per la loro distanza
+  (`passi`): a un passo per punto il letto scendeva di decine di metri sotto la piana. Per i punti della griglia fine invariata.
+- Indice dei segmenti di ogni tratto a celle di 250 m, ciascun segmento allargato della sua portata vera (alveo, sponde,
+  versanti) invece di 1 km: stesso risultato, meno segmenti da provare (con i meandri il blocco in piana era 3× più lento).
+- Misura (10 semi; sinuosità mediana su 2 km, prima → dopo): pendenza < 0,1 % 1,04 → 1,91; 0,1–0,3 % 1,06 → 1,47; 0,3–1 %
+  1,07 → 1,15; oltre 1 % invariata (1,06–1,08). Scavi oltre 30 m 0. Rocche spostate 0–3, villaggi e mulini invariati, siti in
+  acqua 0, verifiche come main; generazione invariata (terreno base −0,1…−0,7 s per l'indice); blocco in piana con un fiume
+  a meandri: fiumi nel terreno 87 ms (main 115). Nastri dei fiumi più lunghi dove fanno meandri (~×1,9 di triangoli lì).
+  Lanche: non fatte (la griglia dei laghi fini, 62,5 m, non disegna una mezzaluna larga 10–60 m). `VERSIONE_GENERATORE`
+  `+meandri-1`.
