@@ -56,7 +56,13 @@
    Onore ≥ 0, città non nemica del signore, stima ≥ −1); affiliati: letto da Vespri (palazzo della città, foresteria) e
    cure gratis (guaritore, infermeria); ci si può ritirare senza conseguenze; giurando a un nemico di una città, la città
    ti cancella. Diario Casate: «Città libere» e «Ordini religiosi». Stendardi del comune sulle città.
-5. **Carta politica** (tinte, bordi delle unioni, legenda), dopo la fine di G2.
+5. **Carta politica** (tinte, bordi delle unioni, legenda), dopo la fine di G2. **Fatto, da provare.** Pulsante «Carta
+   politica» e tasto P sulla Carta (anche in Storia): tinta leggera di ogni casata (il colore, non il metallo, del suo
+   stemma), filo scuro fra casate, bordo rosso scuro attorno alle unioni, terre di nessuno senza colore; sotto la
+   nebbia, quindi in Storia si vede solo ciò che il cavaliere conosce. Legenda: casate con tinta e stemma, unioni,
+   alleanze, città e ordini. Costo (headless, 1920×1080, vista intera): ridisegno 3,2–3,8 ms senza e 3,4–3,6 ms con
+   (Libera), 48 ms in entrambi i casi in Storia (lo domina la nebbia); immagine e tracciati si fanno una volta per
+   Carta. La minimappa resta senza colori politici.
 
 ## 1. Chi c'è nel mondo
 

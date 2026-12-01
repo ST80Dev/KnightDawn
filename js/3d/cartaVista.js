@@ -18,6 +18,8 @@ import { raffinaStrade, percorsiStrade, STRADE } from '../mondo/strade.js';
 import * as THREE from 'three';
 import { coloreMondo } from './terrain.js';
 import { boscoMondo } from '../mondo/vegetazione.js';
+import { SMALTI, METALLI } from '../mondo/fazioni.js';
+import { dipingiStemma } from './knight3d.js';
 
 // Modalità reale: la vista genera le anteprime nel mondo della partita (opzioni.regione(): null = mondo generato, o il
 // nome della regione), così un clic non porta una partita del mondo reale in un mondo generato né il contrario. Senza
@@ -598,6 +600,16 @@ const fmt = (n, d = 0) => n.toLocaleString('it-IT', { minimumFractionDigits: d, 
  *   generaCarta: (seme: number, avanzamento) => Promise<object>,   // dal Web Worker (generatore.js)
  * }} opzioni
  */
+// Carta politica (G3 passo 5): la tinta di una casata è il colore (non il metallo) del suo stemma, schiarito un poco
+// perché il rilievo sotto resti leggibile; il nero diventa un grigio ardesia.
+const ALFA_POLITICA = 92;                       // su 255
+const COLORE_UNIONE = '#6e1414';
+function tintaCasata(c) {
+  const b = c.blasone, nome = METALLI.includes(b.campo) ? b.pezza : b.campo;
+  const hex = nome === 'nero' ? '#4a5560' : SMALTI[nome] ?? '#888888';
+  return [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16));
+}
+
 export function createCartaVista(contenitore, opzioni = {}) {
   const el = document.createElement('div');
   el.id = 'carta';
@@ -608,6 +620,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
       <label>Seme <input type="text" class="seme" spellcheck="false" autocomplete="off"></label>
       <button type="button" class="genera">Genera</button>
       <button type="button" class="casuale">Seme casuale</button>
+      <button type="button" class="politica" title="Casate, unioni, città e ordini: chi comanda dove (P)">Carta politica</button>
       <button type="button" class="panorami" title="Mostra le alture da cui si vede lontano (regola dei punti panoramici)">Punti panoramici</button>
       <select class="livello" title="Che cosa mostra la Carta">
         <option value="naturale">Naturale</option><option value="rilievo">Rilievo</option><option value="temperatura">Temperatura</option>
@@ -638,6 +651,8 @@ export function createCartaVista(contenitore, opzioni = {}) {
   contenitore.appendChild(el);
   const selLivello = el.querySelector('.livello');
   let livello = 'naturale';
+  let mostraPolitica = false;                    // G3 passo 5: tinte delle casate e confini delle unioni (tasto P)
+  let politica = null;                           // { f, seme, img, confini, unioni } costruito una volta per Carta
   const elChiave = el.querySelector('.chiave');
   const elSimboli = el.querySelector('.simboli');
 
@@ -672,6 +687,31 @@ export function createCartaVista(contenitore, opzioni = {}) {
     const quadretto = (t, c) => voce(t, (g, x, y) => { g.fillStyle = Array.isArray(c) ? `rgb(${c.join(',')})` : c; g.fillRect(x - 6, y - 5, 12, 10);
       g.strokeStyle = '#5a4020'; g.lineWidth = 1; g.strokeRect(x - 6.5, y - 5.5, 13, 11); });
 
+    // Carta politica (G3 passo 5): casate con tinta e stemma, unioni, alleanze, città e ordini.
+    const f = mostraPolitica ? fazioniDellaCarta() : null;
+    if (f) {
+      const stemma = (b) => (g, x, y) => { g.save(); g.translate(x - 6, y - 7); dipingiStemma(g, 12, 14, b, true); g.restore(); };
+      titolo('casate');
+      for (const c of f.casate) voce(c.nome.replace(/^Casata /, ''), (g, x, y) => {
+        const [r, gg, bb] = tintaCasata(c);
+        g.fillStyle = `rgba(${r},${gg},${bb},0.55)`; g.fillRect(4, y - 8, 28, 16);
+        stemma(c.blasone)(g, x, y);
+      });
+      voce('terra di nessuno', () => {});
+      if (f.unioni.length) {
+        titolo('unioni');
+        for (const u of f.unioni) voce(u.nome, (g, x, y) => { g.strokeStyle = COLORE_UNIONE; g.lineWidth = 3; g.strokeRect(x - 9, y - 5, 18, 10); });
+      }
+      if (f.alleanze.length) {
+        titolo('alleanze');
+        const nome = (id) => (f.unione(id) ?? f.perId.get(id))?.nome.replace(/^Casata /, '') ?? id;
+        for (const a of f.alleanze) righe.push({ h: 16, dis: (g, y) => testo(g, `${nome(a.a)} e ${nome(a.b)}`, y, '#d8c8a0', 10.5) });
+      }
+      if (f.citta.length || f.ordini.length) {
+        titolo('città e ordini');
+        for (const x of [...f.citta, ...f.ordini]) voce(x.nome.replace(/^Comune di /, ''), stemma(x.blasone));
+      }
+    }
     // Scala del livello mostrato
     titolo(livello === 'temperatura' ? 'temperatura' : livello === 'umidita' ? 'umidità' : livello === 'biomi' ? 'biomi' : 'quota');
     if (livello === 'temperatura') barra('−15 … 24 °C', SCALA_T);
@@ -843,6 +883,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
     if (nuova) { roccaSuccessiva = 0; for (const k in prossimoSito) delete prossimoSito[k]; aggiornaVaiA(); }
     if (nuova) vistaIntera();
     disegnaIstogramma();
+    if (mostraPolitica) legenda();
     adatta();
   }
 
@@ -1038,6 +1079,61 @@ export function createCartaVista(contenitore, opzioni = {}) {
     ridisegna();
   }
 
+  /**
+   * Carta politica (G3 passo 5, docs/FACTIONS.md §2): tinta leggera della casata su ogni cella del suo territorio, filo
+   * scuro fra casate diverse, bordo marcato attorno a ogni unione; le terre di nessuno restano senza colore. Sotto la
+   * nebbia: in Storia si vede solo dove il cavaliere è stato o ha guardato. Immagine (1 px per cella) e tracciati si
+   * fanno una volta per Carta; a ogni fotogramma un drawImage e due stroke.
+   */
+  function preparaPolitica(f) {
+    if (politica && politica.f === f && politica.seme === carta.seme) return politica;
+    const { cols, rows } = carta, T = f.territorio;
+    const tela = document.createElement('canvas');
+    tela.width = cols; tela.height = rows;
+    const g = tela.getContext('2d'), img = g.createImageData(cols, rows);
+    const tinte = f.casate.map(tintaCasata);
+    for (let i = 0; i < cols * rows; i++) {
+      if (T[i] < 0) continue;
+      const [r, gg, b] = tinte[T[i]];
+      img.data.set([r, gg, b, ALFA_POLITICA], i * 4);
+    }
+    g.putImageData(img, 0, 0);
+    const unione = (i) => (i < 0 ? '' : f.casate[i].unione ?? `sola:${i}`);
+    const confini = new Path2D(), unioni = new Path2D();
+    const lato = (i, j, x0, y0, x1, y1) => {
+      if (T[i] === T[j]) return;
+      confini.moveTo(x0, y0); confini.lineTo(x1, y1);
+      const ui = T[i] >= 0 ? f.casate[T[i]].unione : null, uj = T[j] >= 0 ? f.casate[T[j]].unione : null;
+      if ((ui || uj) && unione(T[i]) !== unione(T[j])) { unioni.moveTo(x0, y0); unioni.lineTo(x1, y1); }
+    };
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      const i = y * cols + x;
+      if (x + 1 < cols) lato(i, i + 1, x + 1, y, x + 1, y + 1);
+      if (y + 1 < rows) lato(i, i + cols, x, y + 1, x + 1, y + 1);
+    }
+    politica = { f, seme: carta.seme, img: tela, confini, unioni };
+    return politica;
+  }
+  /** Le fazioni della partita, solo se la Carta mostrata è quella della partita (non un altro seme di prova). */
+  function fazioniDellaCarta() {
+    const f = opzioni.fazioni?.();
+    return f?.territorio && carta && opzioni.cartaAttuale?.() === carta && f.territorio.length === carta.cols * carta.rows ? f : null;
+  }
+  function disegnaPolitica(s) {
+    const f = fazioniDellaCarta();
+    if (!f) return;
+    const P = preparaPolitica(f);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(P.img, 0, 0);
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(52, 30, 12, 0.55)';
+    ctx.lineWidth = 0.9 * dpr / s;
+    ctx.stroke(P.confini);
+    ctx.strokeStyle = COLORE_UNIONE;
+    ctx.lineWidth = 2.6 * dpr / s;
+    ctx.stroke(P.unioni);
+  }
+
   /** Rilievo, laghi, fiumi, punti panoramici e (se è la Carta della partita) il cavaliere. */
   function ridisegna() {
     const s = scala(), [tx, ty] = origine();
@@ -1130,6 +1226,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
       }
       ctx.setLineDash([]);
     }
+    if (mostraPolitica) disegnaPolitica(s);
     // Nebbia della conoscenza (modalità di gioco) e, sempre, niente terreno oltre il confine.
     if (gioco) {
       // Storia: nebbia a pergamena, anche oltre il confine (nessuna linea: il confine non si vede).
@@ -1383,9 +1480,10 @@ export function createCartaVista(contenitore, opzioni = {}) {
   function apri() {
     if (!el.hidden) return;
     gioco = opzioni.conoscenza?.() ?? null;
+    if (mostraPolitica) legenda();                 // le fazioni possono essere arrivate dopo l'ultima legenda
     el.classList.toggle('gioco', !!gioco);
     el.querySelector('.barra .titolo').textContent = gioco ? 'Carta del mondo' : 'Carta · sviluppo';
-    el.querySelector('.barra .tasto').textContent = gioco ? 'clic: viaggio (Shift: tappa) · rotella: zoom · trascina: sposta · M o Esc: torna alla scena'
+    el.querySelector('.barra .tasto').textContent = gioco ? 'clic: viaggio (Shift: tappa) · rotella: zoom · trascina: sposta · P: politica · M o Esc: torna alla scena'
       : 'rotella: zoom · trascina: sposta · clic sulla terra: vai lì · M: torna alla scena';
     if (gioco && livello !== 'naturale') { livello = selLivello.value = 'naturale'; legenda(); }
     if (gioco) { elDati.hidden = true; mostraPanorami = false; mostraCandidati = false; }
@@ -1406,6 +1504,14 @@ export function createCartaVista(contenitore, opzioni = {}) {
 
   el.querySelector('.genera').addEventListener('click', () => genera(inSeme.value));
   el.querySelector('.casuale').addEventListener('click', () => genera(''));
+  const btnPolitica = el.querySelector('.politica');
+  function cambiaPolitica(su = !mostraPolitica) {
+    mostraPolitica = su;
+    btnPolitica.classList.toggle('attivo', mostraPolitica);
+    legenda();
+    if (carta) ridisegna();
+  }
+  btnPolitica.addEventListener('click', () => cambiaPolitica());
   el.querySelector('.panorami').addEventListener('click', (e) => {
     mostraPanorami = !mostraPanorami;
     e.currentTarget.classList.toggle('attivo', mostraPanorami);
@@ -1647,6 +1753,8 @@ export function createCartaVista(contenitore, opzioni = {}) {
     get carta() { return carta; },
     apri, chiudi,
     alterna() { if (el.hidden) apri(); else chiudi(); },
+    /** Carta politica sì/no (tasto P, G3 passo 5). */
+    politica() { cambiaPolitica(); },
     /** Ridisegna (il percorso proposto è cambiato). */
     aggiorna() { if (carta && !el.hidden) ridisegnaPresto(); },
     genera,
