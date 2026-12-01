@@ -4889,6 +4889,18 @@ disegnato; dove la maglia sporgeva oltre la quota della strada il nastro veniva 
   per la scheda video. `VERSIONE_GENERATORE` `+fianchi-1`. Restringere la banchina, provato, peggiora (nastro alzato
   84 %): la maglia da 7,8 m vuole il ripiano largo.
 
+## Approdi alla foce: punto di riva sull'asciutto (01/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente: ponte alla foce di un fiume con l'impalcato a filo dell'acqua, e la strada che oltre non prosegue.
+Causa: il punto di riva dell'approdo (`suRiva`) si cercava fra i nodi asciutti della griglia e poi, per bisezione, fino al
+bordo dell'acqua ferma; alla foce poteva cadere nell'acqua del fiume, e in generale stava a filo dell'acqua. Il 3D
+(`pontileScena`) spostava poi il pontile sull'asciutto (fino a 43 m), ma la strada arrivava ancora al punto di prima:
+con l'ultimo tratto in acqua diventava un ponte nel vuoto. Ora il punto arretra verso terra finché è almeno
+`RIVA_APPRODO.asciutto` m sopra il mare, il lago o il fiume (lo stesso criterio di `pontileScena`), fino a `arretra` m.
+- Misura (10 semi, main → ramo): approdi con il punto di riva non asciutto 33 → 0; pontile spostato dal 3D, massimo per
+  seme, fino a 43 m → 0; strade che finiscono al capo di un ponte 1 → 0. Ponti con l'impalcato sotto il pelo: 0 prima e
+  dopo. `VERSIONE_GENERATORE` `+approdi-foce-1`.
+
 ## Fuori dal prototipo (non farlo ora)
 
 Multiplayer, server/VPS, NPC con IA, mobile/touch, modelli esterni, combattimento in 3D, ombre di
