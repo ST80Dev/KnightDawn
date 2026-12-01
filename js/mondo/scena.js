@@ -806,7 +806,8 @@ export function fiumiFini(carta, avanzamento = null) {
   if (!carta.rilievoFine) {
     const S = laghiSbarramento(g, fill, bacino, foce, nx, nz, P, inLago);
     lagoDi = S.lagoDi;
-    for (let i = 0; i < n; i++) if (inLago[i]) lagoDi[i] = S.laghi.length;   // oltre gli indici dei laghetti carta.laghetti = S.laghi; carta.paludi = S.colmate;
+    for (let i = 0; i < n; i++) if (inLago[i]) lagoDi[i] = S.laghi.length;   // oltre gli indici dei laghetti
+    carta.laghetti = S.laghi; carta.paludi = S.colmate;
     paludiSullaCarta(carta, S.colmate);
   }
   // Rete in tronchi: per ogni cella di fiume, il ramo a monte col bacino maggiore.
