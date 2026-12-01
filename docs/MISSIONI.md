@@ -242,6 +242,27 @@ combattere (soldato), pagare 6 oro. Fallire: stima −1.
 **La chiusa del mulino.** Aspettare e prenderlo (60 %, altrimenti fugge e si torna un'altra notte), o spaventarlo (si
 torna). Il ragazzo: portarlo dal mugnaio (6 oro) o lasciarlo e dire chi lo manda (4 oro, Onore +1, fatto `mulino.valle`).
 
+### Lotto 6: incontri in terra nemica (1/12/2026, con G3 passo 3)
+
+Solo Storia, dopo la Veglia, per un cavaliere giurato (`ctx.fazione.terraNemica`: territorio di una rivale del signore;
+di ventura mai). Catalogo in `js/data/events_loc.js` (kind `nemica`, `where.riconosciuto`, `where.insegne`), aggancio in
+`js/3d/main.js`: `controllaNemici` (ogni secondo nella Scena, un tiro ogni 500 m di cammino fuori dai luoghi) e
+`passoDiViaggio` (un tiro per Passo sulla Carta, prima degli eventi di viaggio, con la fazione del punto del Passo:
+`fazioneIn`). Probabilità `EVENTI_NEMICI.perKm` 1,2 % al km × `moltiplicatoreOstili` (1,5 senza insegne, 3 con): a
+piedi con i colori ~17 % a Passo, ~9 % ogni 3 km… senza colori la metà. Il tiro del riconoscimento
+(`ctx.fazione.riconoscimento`: 1 con le insegne, 12 % + 6 % per punto di stima senza) sceglie fra gli eventi
+«riconosciuto» e «non riconosciuto». Gli effetti di stima vanno alla casata del territorio (nemica) e al signore.
+Verifica: sezione 8 (anche con e senza insegne e signore; stima al più ±2 per evento).
+
+| id | quando | esiti |
+|---|---|---|
+| `nemica.pattuglia` | riconosciuto | soldato (vittoria: stima nemica −1, signore +1); fuga Forza −12; pedaggio 6 oro |
+| `nemica.cavaliere` | riconosciuto, con insegne, giurato | cavaliere (vittoria: Onore +1, signore +1, nemica −1; fuga o resa Onore −1); rifiutare Onore −1 |
+| `nemica.domande` | non riconosciuto | mentire: 65 % passa, 35 % stima nemica −1 e fino a 5 oro; pagare 3 oro; dire il vero: nemica −1, un'ora |
+| `nemica.disertore` | non riconosciuto, giurato | 4 oro → signore +1; consegnarlo: Onore −1, nemica +1, +3 oro |
+| `nemica.vedetta` | riconosciuto senza insegne | rincorrerlo (Forza −8): 50 % tace (−1 oro), 50 % nemica −1; lasciarlo: un'ora, nemica −1 |
+| `nemica.saccheggio` | sempre, giurato | cassetta: Onore −1, 70 % +8 oro, 30 % nemica −1; bruciare: Onore −1, signore +1, nemica −1 |
+
 ### Eventi casuali alle porte e al risveglio (30/11/2026)
 
 Solo Storia, dopo l'investitura. Catalogo in fondo a `js/data/events_loc.js` (kind `porta`: `where.porte` ruoli della
@@ -272,7 +293,7 @@ nella capanna.
 
 ### Lotti successivi (proposta)
 
-- **Lotto 6**: approdo e barca (dopo G2 passo 4, d'accordo con G2), incarichi in terra nemica (con G3 passo 3), un
-  seguito per `capitano.grotta` e `mulino.valle`.
+- **Lotto 7**: approdo e barca (d'accordo con G2), incarichi di servizio per il signore (G3), un seguito per
+  `capitano.grotta` e `mulino.valle`.
 - **Eventi casuali, secondo giro**: alle porte dei villaggi (mulino, ovile), eventi legati alla stima delle casate, a
   piedi nella Scena fuori dai luoghi (da concordare con G2).
