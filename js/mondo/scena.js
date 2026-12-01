@@ -974,10 +974,22 @@ export function pesoPalude(carta, x, z, out = _palude) {
 }
 
 /** Palude (SBARRAMENTI.lago): dentro, il terreno sale al livello del fondo colmato. */
+// Chiazze d'acqua nelle paludi (richiesta dell'utente): il fondo colmato non è piano ma ha un micro-rilievo (`scala` m) da
+// `sotto` m sotto il livello a `sopra` m sopra: dove resta sotto c'è acqua bassa (la disegna acqua.js), dove sale c'è terra.
+export const CHIAZZE = { scala: 22, sotto: 0.45, sopra: 0.4, guadagno: 1.6 };
 function colma(carta, x, z, h) {
   if (!carta.paludi?.length) return h;
   pesoPalude(carta, x, z, _palude);
-  return _palude.peso > 0 && h < _palude.livello ? h + (_palude.livello - h) * _palude.peso : h;
+  if (_palude.peso <= 0) return h;
+  const K = CHIAZZE, m = Math.max(-1, Math.min(1, K.guadagno * fbm(x, z, carta.seme ^ 0x2c1b3c6d, K.scala, 2)));
+  const T = _palude.livello + m * (m < 0 ? K.sotto : K.sopra);
+  return h < T ? h + (T - h) * _palude.peso : h;
+}
+
+/** Livello dell'acqua delle paludi nel punto (dove la palude è piena), o NaN. */
+export function livelloPalude(carta, x, z) {
+  pesoPalude(carta, x, z, _palude);
+  return _palude.peso >= 0.5 ? _palude.livello : NaN;
 }
 
 /** Lago nel formato dei laghi fini: riquadro con un punto di margine; d = passi dalla riva (1 sul bordo, 0 fuori). */
@@ -2403,6 +2415,7 @@ function spianaSottoStrade(carta, cx, cz, heights, fiume, lago, n, cell, half, s
     })) continue;
     heights[i] = val[i];
   }
+  return meglio;
 }
 
 export function* generaScenaAPezzi(carta, cx, cz) {
@@ -2429,7 +2442,15 @@ export function* generaScenaAPezzi(carta, cx, cz) {
   // Strade nel blocco (nastro della carreggiata, js/3d/acqua.js) e ripiano sotto la carreggiata sul terreno disegnato.
   const quoteStrade = [], capiStrade = [];
   const strade = stradeBlocco(carta, cx, cz, half, 2, quoteStrade, capiStrade);
-  spianaSottoStrade(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, quoteStrade);
+  const vicinoStrada = spianaSottoStrade(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, quoteStrade);
+  // Acqua delle paludi (chiazze): il livello dove c'è palude, NaN fuori e vicino alle strade (niente strade allagate).
+  const palude = new Float32Array(n * n).fill(NaN);
+  if (carta.paludi?.length) {
+    for (let i = 0; i < n * n; i++) {
+      if (!Number.isNaN(fiume[i]) || !Number.isNaN(lago[i]) || vicinoStrada[i] < 6) continue;
+      palude[i] = livelloPalude(carta, cx - half + (i % n) * cell, cz - half + Math.floor(i / n) * cell);
+    }
+  }
   yield;
   // Tracciati dei fiumi nel blocco (coordinate locali, tagliati sul bordo): per il nastro d'acqua.
   const tracciati = tracciatiFiumi(carta, cx, cz, half, true);
@@ -2449,5 +2470,5 @@ export function* generaScenaAPezzi(carta, cx, cz) {
     return u + v <= 1 ? a + (b - a) * u + (d - a) * v : e + (d - e) * (1 - u) + (b - e) * (1 - v);
   };
   const attraversamenti = attraversamentiBlocco(carta, cx, cz, half);
-  return { meta, heights, acqua: { fiume, lago, tracciati, strade, quoteStrade, capiStrade, altezza, attraversamenti } };
+  return { meta, heights, acqua: { fiume, lago, palude, tracciati, strade, quoteStrade, capiStrade, altezza, attraversamenti } };
 }

@@ -430,7 +430,7 @@ function rami(n, y0, lunghezza, colore, rnd) {
  * piccolo scarto per vertice e grigi diversi per faccia; le facce rivolte in alto un po' più chiare (dilavate), qualche
  * macchia di lichene. Vertici coincidenti hanno lo stesso scarto: niente crepe.
  */
-function rocciaSpigolosa(r, rnd, { dettaglio = 1, tagli = 8, sx = 1, sy = 0.7, sz = 1, x = 0, y = 0, z = 0, profondita = [0.5, 0.85] } = {}) {
+export function rocciaSpigolosa(r, rnd, { dettaglio = 1, tagli = 8, sx = 1, sy = 0.7, sz = 1, x = 0, y = 0, z = 0, profondita = [0.5, 0.85] } = {}) {
   const geo = new THREE.IcosahedronGeometry(r, dettaglio);
   const piani = Array.from({ length: tagli }, () => {
     let a, b, c, l;
