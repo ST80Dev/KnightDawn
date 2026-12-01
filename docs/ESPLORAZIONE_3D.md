@@ -2763,6 +2763,32 @@ degli alberi, roccia e campagna).
   irregolare e mantello (`COPERTURA.radureSiti`). Seme 570549: 502 siti nel bosco, tutti con la radura. La Carta
   generata non cambia.
 
+**Terza revisione (01/12/2026).** Sulla Carta l'utente vedeva ancora una scacchiera fitta di macchie di 300–800 m:
+«le chiazze di radura e bosco vanno ancora allargate e diminuite di numero, non di proporzione di terreno». La causa
+erano le celle singole scelte a caso nelle zone estreme. Ora ogni cella segue un rumore largo (2,2 km, deformato di
+500 m su 1,2 km): le macchie sono di 0,5–2 km, e nelle zone estreme passano solo i suoi picchi.
+
+Misure (seme 570549):
+
+| misura | prima (#370) | ora |
+|---|---|---|
+| macchie del mosaico interne alle finestre (10 × 64 km²) | 295 | 63 |
+| radure nei boschi grandi (300 km²), compresi i siti | 0,59 per km² | 0,16 per km² |
+| boschetti nelle piane (300 km², ≥ 150 m) | 0,05 per km², mediana 271 m | 0,02 per km², mediana 551 m |
+| bosco sulla terra | 34,4 % | 34,5 % |
+
+- **Radure nei boschi grandi.** Ora sono quasi tutte quelle attorno ai siti (150–300 m). Quelle del mosaico sono
+  19 su 300 km², di cui 7 oltre i 500 m.
+- **Corde del bosco** (mediana / pesata): da 680 m / 2,3 km a 840 m / 3,4 km.
+
+Alberi del blocco:
+- passaggio 80000,32000: 61.163 → 68.295, il nuovo massimo, il 6 % sopra il bosco fitto di prima di #363 (64.471);
+- bosco compatto 80000,70000: 59.642 → 51.093;
+- bosco fitto 99937,43289: 58.377 → 30.160 (ora c'è una radura: il percorso `?prova` parte lì e cambia);
+- pianura 62000,62000: 25.777 → 21.553.
+
+Sagome lontane al massimo 29.449.
+
 ## Vista meno lunga dalle alture (novembre 2026)
 
 Segnalato dall'utente: da un'altura di 1500 m si vedeva quasi tutta la mappa (fisicamente possibile solo con aria
@@ -4716,6 +4742,16 @@ dei valichi (fondovalle) finivano sott'acqua.
   arriva col traghetto. Il ramo dei carri si spezza lì. Strade sull'acqua dei laghi fini nei 10 semi: 0,14 km (4 tratti di
   27–45 m, ponti e guadi alle rive).
 
+## Grotte che entrano nel pendio (01/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente: la grotta era «un blocco liscio a forma di casetta» appoggiato al pendio. In `rovine3d.js`:
+antro ad arco irregolare con la volta orizzontale che entra nel monte e il fondo che sale col terreno, colore dalla
+roccia al nero; fuori un guscio di roccia dove l'antro sporge; imboccatura di rocce spigolose (quelle della
+vegetazione, esportate) del colore del terreno nel punto: due massi ai lati, uno lungo sopra l'arco, un mucchio di
+massi e zolle di terra smossa sopra e ai lati, ghiaione a ventaglio verso valle. Una chiamata, ~1,5–1,8k triangoli
+(prima ~0,6k). Difetto corretto insieme: l'oggetto di grotte e luoghi del fantastico restava all'origine del blocco
+(geometrie in coordinate del sito), quindi si disegnava spostato di quanto il sito dista dal centro del blocco.
+
 ## Strade sul ripido, passo 1: sezione continua (01/12/2026) — fatto, misurato, da provare
 
 Segnalato dall'utente: sui tornanti in roccia il terreno attorno alla strada era a gradoni, «ripiani segmentati, irreali».
@@ -4729,6 +4765,21 @@ diverse si contendevano un punto, sulla linea di mezzo il terreno saltava da una
   ≤ 4 cm; celle della mesh oltre 50° 0,5–7,5 % → 0–3,7 %. Bordi della carreggiata oltre 20 cm dal piano 0,8 → 1,2 %,
   massimo 4,1 → 2,6 m. Villaggi invariati. Costo: invariato a punto (~1,2–1,4 µs presso le strade), griglia del mondo
   +0,1 s; triangoli invariati. `VERSIONE_GENERATORE` `+sezione-1`.
+
+## Monasteri: la strada arriva alla porta, rampa in asse (01/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente: la strada si fermava molto prima delle mura del monastero e l'ingresso restava sospeso sul pendio.
+Causa: il monastero (rocca che ha cambiato tipo) sta sul piano della rocca, ma la porta del luogo, dove arriva la rete,
+era quella del borgo, che nel monastero non si costruisce (il terrazzo è l'orto grande, 4–17 m più in basso).
+- `portaMonastero` (siti.js, quando la rocca diventa monastero): la porta passa sul contorno del piano della rocca, sul
+  lato col terreno davanti più vicino alla quota del piano e più dolce, mai verso il terrazzo del borgo
+  (`luogo.portaBorgo` conserva quella di prima). Rampa d'ingresso in asse come un pezzo di piano `rampa` dei borghi
+  (dalla soglia al terreno al 10 %, al più 14 %, 4–30 m); il terreno base attorno si rifà (`aggiornaTerrenoBase`).
+- Strade: la rampa del monastero non è vietata alla ricerca (è la strada d'ingresso); la rampa della strada parte dalla
+  soglia (`rampaPorta`). In 3D il varco della cinta si apre già dove arriva la strada.
+- Misura (19 monasteri di 570549, 259699, 825636, 327914; main → ramo): fine della strada → varco 38–155 m → 0; soglia
+  sopra il terreno a 3 m 0,7–3,3 → 0–0,5 m (la rampa); salto per metro lungo i primi 30 m 0,6–3,2 → 0,1–0,6 m; verifica
+  dei luoghi ok. `VERSIONE_GENERATORE` `+monasteri-porta-1`.
 
 ## Strade sul ripido: biforcazioni, strade affiancate, monconi (01/12/2026) — fatto, misurato, da provare
 
@@ -5007,3 +5058,53 @@ arrivano ai rilievi, ma la rampa alla scala della Carta restava: dal bordo della
   in 0,7–1,9 km (mediana ~1 km), contro 3,8–4,2 km dei rilievi normali. Gruppi di montagna invariati; rocche spostate 0,
   villaggi invariati, siti ±7, siti in acqua 0, verifiche come prima; tempi invariati. `VERSIONE_GENERATORE`
   `+massicci-bassi-1`.
+
+## ACQUE, passo 3: meandri nelle piane (01/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente (foto del fiume Serrano): fiumi lenti e sinuosi dove la pendenza è bassa. Misurato prima: sinuosità
+1,04–1,07 a qualunque pendenza (i fiumi fini seguono la griglia di 62,5 m, lisciata).
+- `meandri` (scena.js, in fondo a `fiumiFini`): sui fiumi (bacino ≥ 150 km²) dentro le piane alluvionali (passo 2) e dove il
+  terreno lungo il corso scende meno dello 0,5–0,15 % su ±500 m, il tracciato segue una curva «sine-generated» (Langbein e
+  Leopold): la direzione oscilla di ω·sin(2π t / λ), λ ≈ 11 × la larghezza dell'alveo (almeno 110 m), ω fino a 1,45 rad, λ e ω
+  che variano piano; deriva tolta con una media mobile su due onde; raccordo all'asse a ogni confluenza, foce e capo (le chiavi
+  delle confluenze non cambiano). Lo scostamento si riduce dove il terreno a lato sale più di 3 m: niente meandri nei
+  versanti. `MEANDRI` per ritoccare.
+- La discesa minima del letto (`FIUMI_SCENA.scendi`, 0,02 m a punto) ora conta i punti fitti dei meandri per la loro distanza
+  (`passi`): a un passo per punto il letto scendeva di decine di metri sotto la piana. Per i punti della griglia fine invariata.
+- Indice dei segmenti di ogni tratto a celle di 250 m, ciascun segmento allargato della sua portata vera (alveo, sponde,
+  versanti) invece di 1 km: stesso risultato, meno segmenti da provare (con i meandri il blocco in piana era 3× più lento).
+- Misura (10 semi; sinuosità mediana su 2 km, prima → dopo): pendenza < 0,1 % 1,04 → 1,91; 0,1–0,3 % 1,06 → 1,47; 0,3–1 %
+  1,07 → 1,15; oltre 1 % invariata (1,06–1,08). Scavi oltre 30 m 0. Rocche spostate 0–3, villaggi e mulini invariati, siti in
+  acqua 0, verifiche come main; generazione invariata (terreno base −0,1…−0,7 s per l'indice); blocco in piana con un fiume
+  a meandri: fiumi nel terreno 87 ms (main 115). Nastri dei fiumi più lunghi dove fanno meandri (~×1,9 di triangoli lì).
+  Lanche: non fatte (la griglia dei laghi fini, 62,5 m, non disegna una mezzaluna larga 10–60 m). `VERSIONE_GENERATORE`
+  `+meandri-1`.
+
+## ACQUE: cascate e rapide (01/12/2026) — fatto, da provare
+
+Richiesta dell'utente: cascate allo sfioro dei laghi e nei salti ripidi, con un effetto simile al fumo delle case (acqua
+nebulizzata sospesa nell'aria). Tutto in `js/3d/acqua.js` (`CASCATE`), il generatore non cambia.
+- *Schiuma*: nel blocco, dove il pelo dell'acqua scende oltre il 12 % il nastro del fiume schiarisce verso il bianco (pieno
+  al 45 %), più al centro che ai bordi. Colori per vertice: nessun costo per fotogramma.
+- *Spruzzi*: alla base di ogni salto (pendenza del pelo oltre il 30 %, almeno 2 m di caduta; uno ogni 18 m nei salti lunghi,
+  al più 60 per blocco) nove sbuffi di acqua nebulizzata che salgono, si allargano e svaniscono, alti e larghi secondo la
+  caduta e il fiume; animati nello shader con il tempo dell'acqua (nessun lavoro per fotogramma sulla CPU); verso il colore
+  della nebbia (di notte non brillano). Una chiamata per blocco (punti), solo dove ci sono salti.
+- Quanti (Node, blocchi da 2 km con fiumi): su 594–687 per mondo, con schiuma 131–228, con spruzzi 39–56; sbuffi per blocco al
+  più 8–27 (72–243 punti). Lo sfioro dei laghi ha spruzzi dove l'emissario scende ripido (la breccia è di 6 m).
+- Prestazioni: ms della GPU da misurare sulla scheda vera (F4, «acqua, cielo ed effetti»): i punti sono trasparenti e grandi
+  qualche metro, quindi il costo è di riempimento solo vicino ai salti.
+
+## ACQUE: chiazze d'acqua nelle paludi (01/12/2026) — fatto, da provare
+
+Approvato dall'utente: nelle paludi (conche medie attraversate dai fiumi, fondo colmato) acqua bassa a chiazze.
+- `colma` (scena.js): il fondo della palude ha un micro-rilievo (`CHIAZZE`: ~22 m, da 0,45 m sotto a 0,4 m sopra il livello);
+  dove resta sotto c'è acqua. `livelloPalude(carta, x, z)` (peso ≥ 0,5). Nel blocco (`generaScena`) `acqua.palude`: il livello
+  dove c'è palude, NaN fuori, sui fiumi e laghi e a meno di 6 m da una strada (niente strade allagate).
+- `creaAcqueScena` (acqua.js): quadrati di 2 × 2 celle (~15,6 m) al livello della palude dove tutti i vertici sono di palude,
+  stesso materiale dei laghi; il fondo spunta qua e là e fa le chiazze. Solo nel blocco: sull'orizzonte le paludi restano
+  terra (le chiazze sono più piccole delle celle degli anelli). Il cavaliere le guada (non conta come acqua profonda).
+- Misura (seme 570549, la palude più grande, blocco 35276 · 32104): 207 ha di palude nel blocco, bagnata il 51 %,
+  profondità per lo più ≤ 0,45 m (al più 1,2 m dove il fondo naturale era più basso); 15 700 triangoli d'acqua in più in quel
+  blocco (una chiamata); blocco 87–207 ms (main 78–195). Pipeline completa, 10 semi: rocche, villaggi e siti identici a main,
+  verifiche come main, tempi invariati. `VERSIONE_GENERATORE` `+chiazze-1`.

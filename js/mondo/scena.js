@@ -682,6 +682,7 @@ const FIUMI_SCENA = {
   riva: { soglia: 0.25, sopra: 0.3, asciutta: 0.1, spiaggia: { bordo: 0.2, fondo: 30, fascia: 0.1 } },
   scendi: 0.02,                                          // m: discesa minima del letto tra due punti (~0,2 km)
   cellaIndice: 1000,                                     // m: celle dell'indice spaziale dei tratti
+  cellaSegmenti: 250,                                    // m: celle dell'indice dei segmenti di ogni tratto
   // Tratti tra punti fissi (js/mondo/fiumi.js): sorgente, foce e confluenze. Alla confluenza il punto fisso
   // sta nel punto più basso del terreno in una griglia di 7×7 punti a `scosta` m attorno al tracciato.
   tratti: { scosta: 80, zona: 6000, tieni: 6, fondo: 4 },
@@ -838,7 +839,7 @@ export function fiumiFini(carta, avanzamento = null) {
       }
     }
   }
-  carta.fiumi = fiumi;
+  carta.fiumi = carta.rilievoFine ? fiumi : meandri(carta, fiumi, g, nx, nz, P);
   carta.fiumiFini = true;
   carta._rilievoFine = { passo: P, nx, nz, g };           // quotaMondo già calcolata: la riusa terrenoBase
   mappaAcqua(carta);                       // distanza dall'acqua, per chi sceglie dove stanno gli insediamenti
@@ -973,10 +974,22 @@ export function pesoPalude(carta, x, z, out = _palude) {
 }
 
 /** Palude (SBARRAMENTI.lago): dentro, il terreno sale al livello del fondo colmato. */
+// Chiazze d'acqua nelle paludi (richiesta dell'utente): il fondo colmato non è piano ma ha un micro-rilievo (`scala` m) da
+// `sotto` m sotto il livello a `sopra` m sopra: dove resta sotto c'è acqua bassa (la disegna acqua.js), dove sale c'è terra.
+export const CHIAZZE = { scala: 22, sotto: 0.45, sopra: 0.4, guadagno: 1.6 };
 function colma(carta, x, z, h) {
   if (!carta.paludi?.length) return h;
   pesoPalude(carta, x, z, _palude);
-  return _palude.peso > 0 && h < _palude.livello ? h + (_palude.livello - h) * _palude.peso : h;
+  if (_palude.peso <= 0) return h;
+  const K = CHIAZZE, m = Math.max(-1, Math.min(1, K.guadagno * fbm(x, z, carta.seme ^ 0x2c1b3c6d, K.scala, 2)));
+  const T = _palude.livello + m * (m < 0 ? K.sotto : K.sopra);
+  return h < T ? h + (T - h) * _palude.peso : h;
+}
+
+/** Livello dell'acqua delle paludi nel punto (dove la palude è piena), o NaN. */
+export function livelloPalude(carta, x, z) {
+  pesoPalude(carta, x, z, _palude);
+  return _palude.peso >= 0.5 ? _palude.livello : NaN;
 }
 
 /** Lago nel formato dei laghi fini: riquadro con un punto di margine; d = passi dalla riva (1 sul bordo, 0 fuori). */
@@ -1009,6 +1022,120 @@ function formatoLago(celleL, nx, P, livello, area, extra = null) {
  * pezzo che entra in un lago finisce con il delta basso (imbuto da lago); quello dopo riparte dallo sfioro. Pezzi di
  * meno di 3 punti si scartano. Punti in unità di cella della Carta (C m).
  */
+// ─── Meandri nelle piane (ACQUE, passo 3) ─────────────────────────────────────────────────────────────────────────────
+// Richiesta dell'utente (foto del fiume Serrano): fiumi lenti e sinuosi dove la pendenza è bassa. Misurato: sinuosità
+// 1,04–1,07 a qualunque pendenza (i fiumi fini seguono la griglia di 62,5 m, lisciata). Nelle piane alluvionali (passo 2) e
+// dove il terreno lungo il corso scende meno di `pendenza`, il tracciato segue una curva «sine-generated» (Langbein e
+// Leopold): la direzione oscilla attorno all'asse di ω·sin(2π t / λ), con λ ≈ `lambda` × la larghezza dell'alveo (come nei
+// fiumi veri) e ω fino a `omega` rad (sinuosità 1/J0(ω): ~1,9 a 1,45). λ e ω variano lentamente (`varia`), la curva si
+// raccorda all'asse a ogni confluenza, foce e capo (punti fissi: le chiavi delle confluenze non cambiano).
+export const MEANDRI = { pendenza: [0.005, 0.0015], omega: 1.45, lambda: 11, minimo: 110, varia: 0.3, passo: 40, perOnda: 8, sponda: 3,
+  bacino: 150,                  // km²: solo i fiumi (i torrenti restano come sono: costo dei blocchi)
+  fitto: 30 };                  // m: punti più vicini di così sono dei meandri (la discesa minima del letto conta la distanza)
+const _semiLargo = (b) => { const SW = FIUMI_SCENA.semilarghezza; return Math.min(SW.max, Math.max(SW.min, SW.k * Math.pow(Math.max(1, b), SW.esponente))); };
+
+function meandri(carta, fiumi, g, nx, nz, P) {
+  const Al = carta.alluvioni;
+  if (!Al || Al.modo !== 'abbassa' || !Al.W) return fiumi;
+  const C = carta.cella, M = MEANDRI, seme = derivaSeme(carta.seme, 61);
+  // Punti fissi: estremi di ogni corso (le confluenze sono l'ultimo punto dell'affluente, che è anche un punto del ricevente).
+  const ancore = new Set();
+  for (const f of fiumi) { const m = f.length / 4; ancore.add(f[0] + ',' + f[1]); ancore.add(f[(m - 1) * 4] + ',' + f[(m - 1) * 4 + 1]); }
+  const W = (x, z) => {
+    const u = x / Al.passo, v = z / Al.passo;
+    if (u < 0 || v < 0 || u >= Al.nx - 1 || v >= Al.nz - 1) return 0;
+    const i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, o = j * Al.nx + i, A = Al.W;
+    return (A[o] * (1 - fu) + A[o + 1] * fu) * (1 - fv) + (A[o + Al.nx] * (1 - fu) + A[o + Al.nx + 1] * fu) * fv;
+  };
+  const H = (x, z) => g[Math.max(0, Math.min(nz - 1, Math.round(z / P))) * nx + Math.max(0, Math.min(nx - 1, Math.round(x / P)))];
+  const out = [];
+  let n = 0;
+  for (const f of fiumi) {
+    const m = f.length / 4;
+    const x = new Float64Array(m), z = new Float64Array(m), s = new Float64Array(m);
+    for (let i = 0; i < m; i++) { x[i] = f[i * 4] * C; z[i] = f[i * 4 + 1] * C; if (i) s[i] = s[i - 1] + Math.hypot(x[i] - x[i - 1], z[i] - z[i - 1]); }
+    // Quanto è piana ogni punto: dentro la piana alluvionale e con il terreno lungo il corso che scende poco (su ±500 m).
+    const q = new Float64Array(m);
+    let qMax = 0;
+    for (let i = 0, a = 0, b = 0; i < m; i++) {
+      while (s[i] - s[a] > 500) a++;
+      while (b < m - 1 && s[b + 1] - s[i] <= 500) b++;
+      const pend = s[b] > s[a] ? Math.abs(H(x[a], z[a]) - H(x[b], z[b])) / (s[b] - s[a]) : 1;
+      q[i] = Math.min(1, W(x[i], z[i])) * smoothstep(M.pendenza[0], M.pendenza[1], pend);
+      if (q[i] > qMax) qMax = q[i];
+    }
+    if (qMax < 0.2 || f[(m - 1) * 4 + 2] < M.bacino) { out.push(f); continue; }
+    // Segmenti tra punti fissi.
+    const tagli = [0];
+    for (let i = 1; i < m - 1; i++) if (ancore.has(f[i * 4] + ',' + f[i * 4 + 1])) tagli.push(i);
+    tagli.push(m - 1);
+    const nuovi = [];
+    const punto = (i) => { for (let v = 0; v < 4; v++) nuovi.push(f[i * 4 + v]); };
+    punto(0);
+    for (let t = 0; t < tagli.length - 1; t++) {
+      const a = tagli[t], b = tagli[t + 1], L = s[b] - s[a];
+      const lungo = (sv, out3) => {                    // punto dell'asse a distanza sv dall'inizio del segmento, e interpolati
+        let k = a;
+        while (k < b - 1 && s[k + 1] - s[a] < sv) k++;
+        const d = s[k + 1] - s[k], u = d > 0 ? Math.min(1, Math.max(0, (sv - (s[k] - s[a])) / d)) : 0;
+        out3.x = x[k] + (x[k + 1] - x[k]) * u; out3.z = z[k] + (z[k + 1] - z[k]) * u;
+        out3.b = f[k * 4 + 2] + (f[k * 4 + 6] - f[k * 4 + 2]) * u; out3.e = f[k * 4 + 3] + (f[k * 4 + 7] - f[k * 4 + 3]) * u;
+        out3.q = q[k] + (q[k + 1] - q[k]) * u;
+      };
+      let qSeg = 0;
+      for (let i = a; i <= b; i++) qSeg = Math.max(qSeg, q[i]);
+      if (qSeg < 0.2 || L < 4 * M.minimo) { for (let i = a + 1; i <= b; i++) punto(i); continue; }
+      // Curva nel riferimento dell'asse: t lungo la curva, (xa, ya) avanzamento e scostamento.
+      const P0 = {}, xs = [], ys = [], bs = [], es = [];
+      let xa = 0, ya = 0, fase = 2 * Math.PI * hash2(n, t, seme), tt = 0;
+      while (xa < L && xs.length < 200000) {
+        lungo(xa, P0);
+        const lam = Math.max(M.minimo, M.lambda * 2 * _semiLargo(P0.b)) * (1 + M.varia * fbm(P0.x / 1000, P0.z / 1000, seme, 3, 2));
+        const dt = Math.min(M.passo, lam / M.perOnda);
+        const om = M.omega * P0.q * (1 + 0.5 * M.varia * fbm(P0.x / 1000, P0.z / 1000, seme ^ 0x5bd1e995, 5, 2));
+        const th = om * Math.sin(fase);
+        xs.push(xa); ys.push(ya); bs.push(lam);
+        xa += Math.cos(th) * dt; ya += Math.sin(th) * dt; fase += 2 * Math.PI * dt / lam; tt += dt;
+      }
+      // Niente deriva: si toglie la media mobile su due onde; agli estremi lo scostamento torna a zero.
+      const k = xs.length, yy = new Float64Array(k);
+      for (let i = 0, lo = 0, hi = 0, somma = 0; i < k; i++) {
+        const R = bs[i];
+        while (hi < k && xs[hi] - xs[i] <= R) somma += ys[hi++];
+        while (xs[i] - xs[lo] > R) somma -= ys[lo++];
+        yy[i] = ys[i] - somma / (hi - lo);
+      }
+      // Punti sull'asse, normale e scostamento; poi lo scostamento si riduce dove uscirebbe dal fondo piano (il terreno a
+      // lato sale più di `sponda` m sopra quello dell'asse): niente meandri che tagliano i versanti.
+      const px = [], pz = [], nxs = [], nzs = [], pb = [], pe = [], py = [], rr = [];
+      for (let i = 0; i < k; i++) {
+        const xi = xs[i];
+        if (xi <= 0 || xi >= L) continue;
+        const fine = smoothstep(0, bs[i], xi) * smoothstep(0, bs[i], L - xi);
+        lungo(xi, P0);
+        const P1 = {}, P2 = {};
+        lungo(Math.max(0, xi - bs[i] / 4), P1); lungo(Math.min(L, xi + bs[i] / 4), P2);
+        let tx = P2.x - P1.x, tz = P2.z - P1.z;
+        const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
+        const y = yy[i] * fine, h0 = H(P0.x, P0.z);
+        let r = 1;
+        while (r > 0 && H(P0.x - tz * y * r, P0.z + tx * y * r) > h0 + M.sponda) r -= 0.25;
+        px.push(P0.x); pz.push(P0.z); nxs.push(-tz); nzs.push(tx); pb.push(P0.b); pe.push(P0.e); py.push(y); rr.push(r);
+      }
+      // Riduzione dolce: minimo e poi media su ~10 punti (mezza onda).
+      const kk = px.length, r1 = new Float64Array(kk), r2 = new Float64Array(kk), Wn = 5;
+      for (let i = 0; i < kk; i++) { let v = 1; for (let j = Math.max(0, i - Wn); j <= Math.min(kk - 1, i + Wn); j++) v = Math.min(v, rr[j]); r1[i] = v; }
+      for (let i = 0; i < kk; i++) { let v = 0, c = 0; for (let j = Math.max(0, i - Wn); j <= Math.min(kk - 1, i + Wn); j++) { v += r1[j]; c++; } r2[i] = v / c; }
+      for (let i = 0; i < kk; i++) nuovi.push((px[i] + nxs[i] * py[i] * r2[i]) / C, (pz[i] + nzs[i] * py[i] * r2[i]) / C, pb[i], pe[i]);
+      punto(b);
+    }
+    out.push(Float32Array.from(nuovi));
+    n++;
+  }
+  carta.statistiche = { ...(carta.statistiche || {}), meandri: { corsi: n } };
+  return out;
+}
+
 function spezzaNeiLaghi(f, lagoDi, nx, nz, P, C) {
   const k = P / C, m = f.length / 4, dentro = new Uint8Array(m);
   let quanti = 0;
@@ -1046,9 +1173,12 @@ export function fiumiScena(carta) {
     const m = f.length / 4;
     if (m < 2) continue;
     const x = new Float64Array(m), z = new Float64Array(m), letto = new Float64Array(m);
-    const w = new Float64Array(m), prof = new Float64Array(m);
+    const w = new Float64Array(m), prof = new Float64Array(m), passi = new Float64Array(m);
     for (let i = 0; i < m; i++) {
       x[i] = f[i * 4] * C; z[i] = f[i * 4 + 1] * C;
+      // Passi per la discesa minima (`scendi` a passo): uno per punto della griglia fine; i punti fitti dei meandri contano
+      // per la loro distanza (con un passo a punto il letto scendeva di 0,02 m ogni 15–25 m: decine di metri sotto la piana).
+      if (i) { const d = Math.hypot(x[i] - x[i - 1], z[i] - z[i - 1]); passi[i] = passi[i - 1] + (d < MEANDRI.fitto ? d / FIUMI_FINI.passo : 1); }
       const b = Math.max(1, f[i * 4 + 2]), r = Math.sqrt(b), SW = F.semilarghezza;
       // Foce a imbuto (fiumi fini, FIUMI_FINI.foce): più larga e più bassa (stessa portata su più larghezza).
       const imbuto = carta.fiumiFini && f[i * 4 + 3] > 1 ? f[i * 4 + 3] : 1;
@@ -1058,7 +1188,7 @@ export function fiumiScena(carta) {
       // Vicino ai laghi conta la riva rialzata come nella Scena (scavaFiumi), dentro il livello del lago.
       const suolo = conRiva(carta, x[i], z[i], carta.fiumiFini ? quotaMondo(carta, x[i], z[i]) : quotaCarta(carta, x[i], z[i]));
       const grezzo = suolo - prof[i] - F.sponda.altezza;
-      letto[i] = i === 0 ? grezzo : Math.min(grezzo, letto[i - 1] - F.scendi);
+      letto[i] = i === 0 ? grezzo : Math.min(grezzo, letto[i - 1] - F.scendi * (passi[i] - passi[i - 1]));
     }
     // Confluenza: l'ultimo punto è un punto di un fiume più grande (già calcolato): stesso letto, e a monte
     // il letto non scende sotto di esso (resta sempre in discesa verso valle).
@@ -1074,7 +1204,7 @@ export function fiumiScena(carta) {
       const minimo = _lago.livello - prof[m - 1] - F.sponda.altezza;
       if (letto[m - 1] < minimo) {
         letto[m - 1] = minimo;
-        for (let i = m - 2; i >= 0 && letto[i] < letto[i + 1] + F.scendi; i--) letto[i] = letto[i + 1] + F.scendi;
+        for (let i = m - 2; i >= 0 && letto[i] < letto[i + 1] + F.scendi * (passi[i + 1] - passi[i]); i--) letto[i] = letto[i + 1] + F.scendi * (passi[i + 1] - passi[i]);
       }
     }
     for (let i = 0; i < m; i++) {
@@ -1083,7 +1213,7 @@ export function fiumiScena(carta) {
     }
     const chiavi = [];
     for (let i = 0; i < m; i++) chiavi.push(chiave(f[i * 4], f[i * 4 + 1]));
-    curve.push({ x, z, letto, w, prof, chiavi });
+    curve.push({ x, z, letto, w, prof, chiavi, passi });
   }
   const { tratti, trattiDi } = puntiFissi(carta, curve);
   // Indice: celle di F.cellaIndice m → tratti il cui riquadro, allargato del raggio dei versanti e del
@@ -1150,7 +1280,7 @@ function puntiFissi(carta, curve) {
         }
         L = Math.min(L, hMin - cv.prof[k] - F.sponda.altezza);
       }
-      if (k > 0) L = Math.min(L, prev - F.scendi * (k - kPrev));
+      if (k > 0) L = Math.min(L, prev - F.scendi * (cv.passi[k] - cv.passi[kPrev]));
       fissi[ci].set(k, { x, z, L });
       prev = L; kPrev = k;
     }
@@ -1161,7 +1291,8 @@ function puntiFissi(carta, curve) {
         fissi[ci].get(m - 1).L = f.L;
         for (let j = ord.length - 2; j >= 0; j--) {
           const a = fissi[ci].get(ord[j]), b = fissi[ci].get(ord[j + 1]);
-          if (a.L < b.L + F.scendi * (ord[j + 1] - ord[j])) a.L = b.L + F.scendi * (ord[j + 1] - ord[j]);
+          const sc = F.scendi * (cv.passi[ord[j + 1]] - cv.passi[ord[j]]);
+          if (a.L < b.L + sc) a.L = b.L + sc;
         }
       }
     }
@@ -1221,14 +1352,19 @@ function inizioSorgente(p, y, tr) {
   return p;
 }
 
-/** Riquadro della polilinea e indice dei suoi segmenti per cella (F.cellaIndice), allargati del raggio. */
+/**
+ * Riquadro della polilinea e indice dei suoi segmenti per cella (F.cellaSegmenti), ciascuno allargato della sua portata
+ * (alveo, sponde e versanti: oltre, scavaFiumi non lo usa). Celle piccole e portata vera: con i meandri (punti fitti) le celle
+ * da 1 km allargate di 1 km davano a ogni punto centinaia di segmenti da provare (blocco in piana 3× più lento).
+ */
 function conRiquadro(p) {
-  const R = FIUMI_SCENA.raggio, L = FIUMI_SCENA.cellaIndice;
+  const F = FIUMI_SCENA, L = F.cellaSegmenti;
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   const celle = new Map();
   for (let i = 0; i < p.x.length; i++) {
     x0 = Math.min(x0, p.x[i]); x1 = Math.max(x1, p.x[i]); z0 = Math.min(z0, p.z[i]); z1 = Math.max(z1, p.z[i]);
     if (i === p.x.length - 1) break;
+    const w = Math.max(p.w[i], p.w[i + 1]), R = Math.min(F.raggio, w + F.sponda.larghezza + Math.min(F.raggio, F.valle.base + F.valle.perSemilarghezza * w)) + 1;
     const a0 = Math.floor((Math.min(p.x[i], p.x[i + 1]) - R) / L), a1 = Math.floor((Math.max(p.x[i], p.x[i + 1]) + R) / L);
     const b0 = Math.floor((Math.min(p.z[i], p.z[i + 1]) - R) / L), b1 = Math.floor((Math.max(p.z[i], p.z[i + 1]) + R) / L);
     for (let b = b0; b <= b1; b++) {
@@ -1361,7 +1497,7 @@ function scavaFiumiAlveo(carta, x, z, h0, esito) {
     const cv = polilinea(carta, pronto, lista[k]);
     const [rx0, rz0, rx1, rz1] = cv.riquadro;
     if (x < rx0 - R || x > rx1 + R || z < rz0 - R || z > rz1 + R) continue;
-    const segmenti = cv.celle.get(chiaveCella);
+    const segmenti = cv.celle.get(Math.floor(x / F.cellaSegmenti) * 1000003 + Math.floor(z / F.cellaSegmenti));
     if (!segmenti) continue;
     // Primo tratto di un corso d'acqua: distanza dalla sorgente lungo il percorso (per la valle che nasce piano).
     const i0 = cv.inizio ?? 0;                     // prima della sorgente vera: asciutto
@@ -1689,6 +1825,36 @@ export function terrenoBase(carta, avanzamento = null) {
   carta.terrenoBase = { passo: P, nx, nz, h, acqua, flag, ms: Math.round(performance.now() - t0) };
   carta._rilievoFine = null;                               // la griglia di quotaMondo non serve più
   return carta.terrenoBase;
+}
+
+/**
+ * Rifà il terreno base entro R m da (x0, z0) (quando un luogo cambia i suoi piani dopo terrenoBase: la porta e la rampa
+ * dei monasteri, js/mondo/siti.js). Stessa quota di terrenoBase; i bit RIPIDO si ricalcolano sulla zona.
+ */
+export function aggiornaTerrenoBase(carta, x0, z0, R) {
+  const B = carta.terrenoBase;
+  if (!B) return;
+  const { passo: P, nx, nz, h, acqua, flag } = B, esito = { quota: 0, livello: NaN };
+  const c0 = Math.max(0, Math.floor((x0 - R) / P)), c1 = Math.min(nx - 1, Math.ceil((x0 + R) / P));
+  const r0 = Math.max(0, Math.floor((z0 - R) / P)), r1 = Math.min(nz - 1, Math.ceil((z0 + R) / P));
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+    const i = r * nx + c, x = c * P, z = r * P;
+    esito.livello = NaN;
+    const q = spianaLuoghi(carta, x, z, scavaFiumi(carta, x, z, quotaMondo(carta, x, z), esito));
+    let w = esito.livello;
+    flag[i] &= ~LAGO;
+    if (Number.isNaN(w)) { const l = livelloLago(carta, x, z); if (l > q) { w = l; flag[i] |= LAGO; } }
+    h[i] = q; acqua[i] = w;
+  }
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+    const i = r * nx + c, q = h[i];
+    let d = 0;
+    if (c > 0) d = Math.max(d, Math.abs(q - h[i - 1]));
+    if (c < nx - 1) d = Math.max(d, Math.abs(q - h[i + 1]));
+    if (r > 0) d = Math.max(d, Math.abs(q - h[i - nx]));
+    if (r < nz - 1) d = Math.max(d, Math.abs(q - h[i + nx]));
+    flag[i] = d > RIPIDO_BASE * P ? flag[i] | RIPIDO : flag[i] & ~RIPIDO;
+  }
 }
 
 /** Pendenza oltre la quale la griglia del terreno base non è affidabile e la quota va ricalcolata esatta. */
@@ -2249,6 +2415,7 @@ function spianaSottoStrade(carta, cx, cz, heights, fiume, lago, n, cell, half, s
     })) continue;
     heights[i] = val[i];
   }
+  return meglio;
 }
 
 export function* generaScenaAPezzi(carta, cx, cz) {
@@ -2275,7 +2442,15 @@ export function* generaScenaAPezzi(carta, cx, cz) {
   // Strade nel blocco (nastro della carreggiata, js/3d/acqua.js) e ripiano sotto la carreggiata sul terreno disegnato.
   const quoteStrade = [], capiStrade = [];
   const strade = stradeBlocco(carta, cx, cz, half, 2, quoteStrade, capiStrade);
-  spianaSottoStrade(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, quoteStrade);
+  const vicinoStrada = spianaSottoStrade(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, quoteStrade);
+  // Acqua delle paludi (chiazze): il livello dove c'è palude, NaN fuori e vicino alle strade (niente strade allagate).
+  const palude = new Float32Array(n * n).fill(NaN);
+  if (carta.paludi?.length) {
+    for (let i = 0; i < n * n; i++) {
+      if (!Number.isNaN(fiume[i]) || !Number.isNaN(lago[i]) || vicinoStrada[i] < 6) continue;
+      palude[i] = livelloPalude(carta, cx - half + (i % n) * cell, cz - half + Math.floor(i / n) * cell);
+    }
+  }
   yield;
   // Tracciati dei fiumi nel blocco (coordinate locali, tagliati sul bordo): per il nastro d'acqua.
   const tracciati = tracciatiFiumi(carta, cx, cz, half, true);
@@ -2295,5 +2470,5 @@ export function* generaScenaAPezzi(carta, cx, cz) {
     return u + v <= 1 ? a + (b - a) * u + (d - a) * v : e + (d - e) * (1 - u) + (b - e) * (1 - v);
   };
   const attraversamenti = attraversamentiBlocco(carta, cx, cz, half);
-  return { meta, heights, acqua: { fiume, lago, tracciati, strade, quoteStrade, capiStrade, altezza, attraversamenti } };
+  return { meta, heights, acqua: { fiume, lago, palude, tracciati, strade, quoteStrade, capiStrade, altezza, attraversamenti } };
 }
