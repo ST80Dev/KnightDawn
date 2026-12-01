@@ -5108,3 +5108,20 @@ Approvato dall'utente: nelle paludi (conche medie attraversate dai fiumi, fondo 
   profondità per lo più ≤ 0,45 m (al più 1,2 m dove il fondo naturale era più basso); 15 700 triangoli d'acqua in più in quel
   blocco (una chiamata); blocco 87–207 ms (main 78–195). Pipeline completa, 10 semi: rocche, villaggi e siti identici a main,
   verifiche come main, tempi invariati. `VERSIONE_GENERATORE` `+chiazze-1`.
+
+## ACQUE: lanche (01/12/2026) — fatto, da provare
+
+Approvato dall'utente: i meandri abbandonati accanto ai fiumi delle piane. La griglia dei laghi fini (62,5 m) non disegna una
+mezzaluna larga 10–60 m: le lanche sono laghi a nastro.
+- `cercaLanche` (scena.js, dentro `meandri`): attorno a circa un'ansa ampia su tre (scostamento oltre il 60 % del massimo del
+  tratto) il ramo dell'ansa specchiato dall'altra parte dell'asse, dove il fiume passava prima; solo su fondo piano (il
+  terreno lungo l'arco non varia più di 1,5 m). `carta.lanche` = { x, z (m), w (semilarghezza, 0,8 × l'alveo), livello }.
+  `LANCHE` per ritoccare.
+- `scavaLanche` (in `conRiva`, quindi in tutte le quote finali): dentro il nastro una conca a parabola profonda 1,2 m sotto il
+  livello, raccordata sulla riva in 6 m; agli estremi la lanca si chiude.
+- Nel blocco `acqua.lanche` (`lancheBlocco`): nastri come i fiumi (bordi sfumati), al livello della lanca ma mai sopra il
+  terreno vero delle rive (`peloLanca`): dentro la valle del fiume il terreno può stare più in basso della griglia da cui viene
+  il livello, e lì la lanca resta una conca asciutta. Solo nel blocco (piccole per l'orizzonte).
+- Misura (10 semi): 0–51 lanche per mondo (mediana ~5–18), lunghe ~160–240 m, semilarghe ~17–25 m; con acqua 49 su 51
+  (48213), 16 su 18 (350364), 0 su 4 (570549, nella valle incisa del fiume), profondità al centro 1,2 m. Pipeline completa:
+  rocche, villaggi e siti identici a main, verifiche come main, generazione +0,5–2 s. `VERSIONE_GENERATORE` `+lanche-1`.
