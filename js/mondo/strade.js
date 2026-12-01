@@ -1762,11 +1762,28 @@ function indicizza(s, id) {
 /**
  * Tracciato fine di tutte le strade della Carta, calcolato una volta nel Worker e salvato con lei (piano «Mondo generato
  * in anticipo», passo G6): `carta.stradeFini`, uno per tratto (null se il tratto non ne ha). Nella pagina stradeScena li
- * rimette ai tratti: la Carta mostra subito le strade vere e i blocchi non le cercano più.
+ * rimette ai tratti: la Carta mostra subito le strade vere e i blocchi non le cercano più. `tracciati` (facoltativo): i
+ * risultati di tracciaTratti dei lavoratori in parallelo, uno per gruppo; senza, la ricerca si fa qui in sequenza.
  */
-export function precalcolaStrade(carta, avanzamento = null) {
+export function precalcolaStrade(carta, avanzamento = null, tracciati = null) {
   if (!carta.strade) return carta;
   const t0 = performance.now(), C = carta.cella;
+  if (tracciati) {
+    // Tracciati già cercati in parallelo (tracciaTratti, un lavoratore per gruppo): qui solo innesti e indice, nello
+    // stesso ordine del ciclo di raffinaStradeAPezzi, così ogni innesto vede le stesse strade già fatte.
+    const s = stradeScena(carta), fini = new Map();
+    for (const t of tracciati) {
+      for (const [id, f] of t.fini) fini.set(id, f);
+      for (const id of t.pontili) pontileScena(carta, approdiCarta(carta)[id]);
+    }
+    for (let id = 0; id < s.tratti.length; id++) {
+      const tr = s.tratti[id];
+      if (tr.fine || !fini.has(id)) continue;
+      tr.fine = fini.get(id);
+      innestaAllaPorta(carta, s.tratti, tr);
+      indicizza(s, id);
+    }
+  } else {
   const gen = raffinaStradeAPezzi(carta, carta.cols * C / 2, carta.rows * C / 2, Math.max(carta.cols, carta.rows) * C);
   if (avanzamento) {                                   // come raffinaStrade, contando i tratti fatti (barra di caricamento)
     const tratti = stradeScena(carta).tratti, tot = Math.max(1, tratti.length);
@@ -1775,6 +1792,7 @@ export function precalcolaStrade(carta, avanzamento = null) {
       if (++passi % 500 === 0) { let fatti = 0; for (const t of tratti) if (t.fine) fatti++; avanzamento(0.9 * fatti / tot); }
     }
   } else completa(gen);
+  }
   tornantiSuAltre(carta);
   togliSullAcqua(carta);
   fondiConvergenti(carta);
@@ -1789,6 +1807,39 @@ export function precalcolaStrade(carta, avanzamento = null) {
   avanzamento?.(1);
   carta.strade.info.msFini = Math.round(performance.now() - t0);
   return carta;
+}
+
+/**
+ * Prestazioni (docs/PRESTAZIONI.md, «Tracciato delle strade in parallelo»): i tratti ancora da cercare, da dividere tra
+ * più lavoratori. La ricerca di un tratto (tracciaTratti) non legge gli altri tratti; innesti e indice, che li leggono,
+ * restano a precalcolaStrade, in ordine.
+ */
+export function trattiDaTracciare(carta) {
+  if (!carta.strade) return [];
+  return stradeScena(carta).tratti.map((t, id) => (t.fine ? -1 : id)).filter((id) => id >= 0);
+}
+/**
+ * Tracciato fine dei tratti `ids`, come raffinaStradeAPezzi ma senza innesti né indice: { fini: Map id → fine, pontili }.
+ * `pontili`: gli approdi di cui la ricerca ha calcolato il pontile (pontileScena, che lo tiene nella Carta): chi unisce
+ * li ricalcola sulla sua Carta, così la Carta finale è identica a quella del calcolo in sequenza.
+ */
+export function tracciaTratti(carta, ids, avanzamento = null) {
+  const s = stradeScena(carta), W = STRADE.scena.corridoio, fatti = new Map();
+  for (const id of ids) {
+    const tr = s.tratti[id];
+    let fine = completa(tracciaTrattoAPezzi(carta, tr));
+    if (!fine.ok) {                                   // come raffinaStradeAPezzi: corridoio più largo, poi giro largo
+      const largo = completa(tracciaTrattoAPezzi(carta, tr, 2.5 * W));
+      if (largo.ok) fine = largo;
+      else {
+        const giro = completa(tracciaTrattoAPezzi(carta, tr, STRADE.scena.giroLargo * W));
+        if (giro.ok) fine = giro;
+      }
+    }
+    fatti.set(id, fine);
+    avanzamento?.(fatti.size / ids.length);
+  }
+  return { fini: fatti, pontili: (carta._approdi ?? []).filter((ap) => ap.scena).map((ap) => ap.id) };
 }
 
 /** raffinaStrade a pezzi (blocco che segue il cavaliere): yield dentro la ricerca di ogni tratto. */
