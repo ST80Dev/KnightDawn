@@ -320,14 +320,16 @@ const suolo = {
   get maxElev() { return _suolo.maxElev; },
   get meta() { return _suolo.meta; },
 };
-/** Pelo dell'acqua di fiumi e laghi in quota nel punto (vertice più vicino del blocco), o NaN. */
+/** Pelo dell'acqua di fiumi, laghi in quota e paludi nel punto (vertice più vicino del blocco), o NaN. */
 function livelloAcquaIn(x, z) {
   const L = livelliAcqua;
   if (!L) return NaN;
   const c = Math.round((x + L.half) / L.cell), r = Math.round((z + L.half) / L.cell);
   if (c < 0 || r < 0 || c >= L.cols || r >= L.cols) return NaN;
-  const a = L.fiume[r * L.cols + c], b = L.lago[r * L.cols + c];
-  return Number.isNaN(a) ? b : Number.isNaN(b) ? a : Math.max(a, b);
+  const i = r * L.cols + c, a = L.fiume[i], b = L.lago[i];
+  // Paludi: nel canale del fiume coperto dalla palude (js/mondo/scena.js, FIUME_PALUDE) la camera restava sul fondo.
+  const p = L.palude ? L.palude[i] : NaN, ab = Number.isNaN(a) ? b : Number.isNaN(b) ? a : Math.max(a, b);
+  return Number.isNaN(p) ? ab : Number.isNaN(ab) ? p : Math.max(ab, p);
 }
 // La camera non scende sotto il pelo dell'acqua (mare, fiumi, laghi).
 const suoloCamera = {
@@ -2930,7 +2932,7 @@ function applicaMondo(p, scambio = false) {
   ostacoli.push(...ponti);
   occlusori.push(...ponti.flatMap((q) => q.solidi));
   const { meta, dati } = p;
-  livelliAcqua = { fiume: dati.fiume, lago: dati.lago, cols: meta.cols, cell: meta.cellSize, half: meta.sizeMeters / 2 };
+  livelliAcqua = { fiume: dati.fiume, lago: dati.lago, palude: dati.palude, cols: meta.cols, cell: meta.cellSize, half: meta.sizeMeters / 2 };
   rocche = p.roc;
   for (const r of rocche) {
     scene.add(r.object);
