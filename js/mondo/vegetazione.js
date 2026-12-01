@@ -424,7 +424,8 @@ export const VEGETAZIONE = {
   // `sopra` m sopra il piede (il vertice più basso entro ±`raggio` vertici) scende al piede e oltre, a `fascia` m (più
   // fitto vicino); una parte (`lontani`) rotola a `oltre` m, `grandi` volte più grande.
   ghiaione: { soglia: 0.05, allarga: 1, raggio: 2, sopra: 1, fascia: [2, 15], lontani: 0.15, oltre: [15, 30], grandi: 1.5,
-    secondo: 0.6 },   // probabilità di un secondo masso più piccolo subito sotto la parete
+    secondo: 0.6,     // probabilità di un secondo masso più piccolo subito sotto la parete
+    cenge: 0.16, cengaPendenza: 32, cengaScala: 0.6 },   // pochi restano sul pendio, su cenge quasi piane, più piccoli
   // (richieste dell'utente: «non esagerare, il mondo medievale è più casuale, non piantati lungo il percorso», poi
   // «un po' più di alberi lungo le strade, senza filari uno dietro l'altro su entrambi i lati per km e km»): a tratti
   // (rumore su `lunghezza` m, 2 ottave: tratti alberati e tratti nudi si alternano ogni ~100 m, non per chilometri),
@@ -1383,6 +1384,16 @@ export function* posizionaVegetazioneAPezzi(o, budget = 2.5) {
           const q0 = quota(), fr = campo(D.frana), P = trovaPiede();
           if (q0 - P.h > GH.sopra) {
             const h = hash2(ix, iz, sm ^ 0x6a09e667), v1 = (h & 0xffff) / 65536, v2 = (h >>> 16) / 65536;
+            // Pochi restano sul pendio (precisazione dell'utente: ~10–15 %), appoggiati su una cenga: dove il terreno è
+            // quasi piano e fuori dalla faccia della parete (nessun vertice della cella è parete), più piccoli.
+            if (((h >>> 24) & 0xff) / 256 < GH.cenge && pf < GH.cengaPendenza) {
+              const i = _r * cols + _c;
+              if (Math.max(D.rupe[i], D.rupe[i + 1], D.rupe[i + cols], D.rupe[i + cols + 1]) <= GH.soglia) {
+                emetti(t, ix, iz, sm, lx, lz, q0, GH.cengaScala * (1 + 1.2 * fr));
+                if (o.conta) o.conta.cenge = (o.conta.cenge ?? 0) + 1;   // misure in Node
+                return;
+              }
+            }
             const lontano = v2 < GH.lontani;
             const d = lontano ? GH.oltre[0] + (GH.oltre[1] - GH.oltre[0]) * v1 : GH.fascia[0] + (GH.fascia[1] - GH.fascia[0]) * v1 * v1;
             let dx = P.x - lx, dz = P.z - lz, dl = Math.hypot(dx, dz);
@@ -1399,6 +1410,7 @@ export function* posizionaVegetazioneAPezzi(o, budget = 2.5) {
               if (!asciutta() || qn > ph + GH.sopra || pendenzaFine() > MP.nessuno
                 || (sottoParete() && qn - trovaPiede().h > GH.sopra)) continue;
               emetti(t, ix, iz, sm, nx, nz, qn, (1 + 1.2 * fr) * (lontano && f === 1 ? GH.grandi : 1));
+              if (o.conta) o.conta.piede = (o.conta.piede ?? 0) + 1;
               // Ghiaione: spesso un secondo masso, più piccolo, subito sotto la parete.
               if (((h >>> 8) & 0xff) / 256 < GH.secondo) {
                 const sx = px + ux * GH.fascia[0] * (1 + v2) - uz * (v1 - 0.5) * 4, sz = pz + uz * GH.fascia[0] * (1 + v2) + ux * (v1 - 0.5) * 4;

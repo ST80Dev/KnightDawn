@@ -2850,14 +2850,23 @@ Ora (`VEGETAZIONE.ghiaione`) un masso vicino a una parete (D.rupe, allargata di 
 piede scende al piede e oltre:
 - a 2–15 m, più fitti vicino alla parete, spesso con un secondo masso più piccolo;
 - il 15 % rotola a 15–30 m ed è più grande;
-- se cade su un altro gradino riprova più vicino al piede.
+- se cade su un altro gradino riprova più vicino al piede;
+- pochi restano sul pendio (precisazione dell'utente: ~10–15 %), più piccoli, su cenge quasi piane (sotto 32°) fuori
+  dalla faccia della parete.
 
 Misure (seme 570549), massi sopra il piede di una rupe vicina:
 
 | blocco | massi appesi prima → ora | massi al piede entro 20 m prima → ora |
 |---|---|---|
-| landa 34150,26450 | 66 → 0 | 109 → 116 |
+| landa 34150,26450 | 66 → 5 | 109 → 119 |
 | montagna 42500,53500 | 16 → 1 | 71 → 142 |
+
+Quote dei massi delle pareti:
+- landa: 170 scesi alla base, 25 su cenge (13 %);
+- montagna: 470 alla base, 4 su cenge (1 %), perché lì le pareti sono continue e senza cenge quasi piane.
+
+I 5 massi della landa che la misura conta ancora come «appesi» sono su cenge a pochi metri da una rupe: la misura usa
+un raggio di ingombro largo.
 ## Vista meno lunga dalle alture (novembre 2026)
 
 Segnalato dall'utente: da un'altura di 1500 m si vedeva quasi tutta la mappa (fisicamente possibile solo con aria
