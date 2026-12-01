@@ -76,9 +76,14 @@ const SENZA_SALVATAGGI = PROVA_PRESTAZIONI || VISITA || (!!REGIONE_URL && !PARAM
 let regione = REGIONE_URL;                // regione della partita in corso (null: mondo generato), da init
 // ?persone=capsule: torna al segnaposto a capsula di abitanti3d.js, per confrontarlo coi modelli (persone3d.js).
 const PERSONE_CAPSULE = PARAMETRI.get('persone') === 'capsule';
+// Punti con nome per le prove (docs/PRESTAZIONI.md, «Punti di prova»), m del mondo del seme 570549: &punto=bosco (caso
+// peggiore della vegetazione), &punto=borgo (borgo con il mare: edifici, persone), &punto=partenza (come senza punto).
+// Quando il generatore cambia il mondo si aggiorna qui, e i link delle PR e dei documenti restano validi.
+const PUNTI_PROVA = { bosco: [80000, 32000], borgo: [97114, 80674], partenza: null };
 const CENTRO_PROVA = (() => {                                   // ?centro=x,z (m del mondo) per il percorso di prova
   const v = (PARAMETRI.get('centro') || '').split(',').map(Number);
-  return v.length === 2 && v.every(Number.isFinite) ? v : null;
+  if (v.length === 2 && v.every(Number.isFinite)) return v;
+  return PUNTI_PROVA[PARAMETRI.get('punto')] ?? null;
 })();   // scena di prova (terreno reale, castello)
 const COLORE_ACQUA = '#4d7282';
 const PROFONDITA_GUADO = 0.9;             // m d'acqua oltre i quali il cavaliere non entra (fiumi piccoli: si guadano)
