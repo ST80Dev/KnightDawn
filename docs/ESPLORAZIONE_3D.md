@@ -5396,6 +5396,33 @@ del terreno alla foce), approccio concordato con il cardine (piano B; la migrazi
   6,8–9,5 → 5,1–6,5 → 4,6–5,3 (deriva e flessi del tracciato), piccoli 2,4–2,9 (invariati); sinuosità p50/p95 grandi
   1,35–1,48/2,34–2,55 → 1,06–1,07/1,22–1,26, medi 1,15–1,21/1,67–2,10 → 1,06–1,07/1,23–1,27; corsi che tornano su sé
   stessi 9–12 per seme → 0 (10 semi); corsi entro 30 m 0.
+
+## ACQUE: isole dei laghi fini servite, corsi che si fermano alla riva (01/12/2026) — fatto, misurato, da provare
+
+Segnalazione dell'utente (570549, villaggio su un'isola in un lago grande, zona innevata, 65500,6189): sulla Carta lontana
+una riga sembrava collegarlo, da vicino niente strada, pontile né rotta; e un fiume corto disegnato per ~1 km sul lago.
+- **Isole fini** (`isoleFini` in strade.js): le terre separate si cercavano sulle celle di 1 km, dove un lago fine è terra.
+  Ora, dopo le rotte, sulla griglia del terreno base: per ogni pezzo di terra con rocche o siti (non capanne) che nessuna
+  tratta tocca, una tratta dalla sua riva alla riva più vicina (per acqua) di una terra servita, con la rotta sulla griglia
+  fine (`rottaFine`). Traghetto se sull'isola c'è un villaggio o una rocca, barcaiolo per i soli siti speciali.
+  `verificaAccessi` conta i luoghi rimasti su isole fini scoperte (`statistiche.traghetti.isoleScoperte`).
+- **Corsi alla riva** (`spezzaNeiLaghi`, `RIVA_CORSI`): il taglio nei laghi della Carta torna alla soglia di prima (fino a
+  0,5 m sopra il pelo: con 0,2 m sotto, le sponde basse dentro il lago spezzavano il corso a trattini sull'acqua); il capo non
+  entra più di 2–3 punti nel lago ma si ferma 15 m dopo il primo punto con il pelo sopra il terreno (cammino ogni 10 m).
+- Misure su 10 semi: isole fini scoperte 0 (in 570549 2 isole servite con una tratta nuova; negli altri nessuna); accessi ok
+  su 10; rotte di lago su terra 0; capi scollegati 0 su 8 semi, 1 inizio a 30 m in 2 semi. Corsi disegnati sull'acqua dei
+  laghi (oltre 40 m dal capo) da 41–51 km a ~10 km per mondo (il resto è l'alveo scavato sotto il pelo di un lago accanto).
+- **Pelo piano delle paludi** (segnalato dall'utente: «terra azzurra» a gradoni al margine, facce d'acqua inclinate):
+  acqua.js disegna le celle di margine piane al pelo (prima i vertici asciutti scendevano sotto il terreno e facevano
+  scarpate d'acqua visibili); `livelloPalude` dà il pelo anche sulla conca fuori dal margine irregolare, così dove il fondo
+  resta sotto il pelo c'è acqua e la riva è dove il terreno vero sale sopra. Misure sulla palude più grande (570549, 48213,
+  79190): celle inclinate visibili 1342 e 339 → 0 (0 in 79190); dislivello in una cella 3,6 e 1,6 m → 0; orli sospesi (acqua
+  sopra un terreno più basso di oltre 0,15 m) 0 prima per le scarpate, ora 644 / 8 / 0: in 570549 quasi tutti (596) lungo un
+  fiume che attraversa la palude 1,25 m sotto il suo pelo. Resta da fare: il fiume che attraversa una palude deve scorrere
+  alla quota della palude.
+- **Fiumi sulla Carta a ogni zoom**: la Carta disegna sempre i corsi fini (`carta.fiumi`), tagliati alla riva; la riga sul
+  lago di 570549 era una strada (#402 di MONDO). Il fiume per km sull'acqua di un lago lungo e stretto era la deriva della #395
+  che spostava il corso dentro un lago di sbarramento: corretto nella #399.
 - **Mai dentro un lago** (segnalato dall'utente: un fiume che corre per km sull'acqua lungo la riva di un lago lungo e
   stretto): deriva e anse spostavano il corso di lato fin dentro un lago di sbarramento vicino (5,7 km nel seme 570549, terreno
   2,6–10 m sotto il pelo). Ora lo spostamento si riduce dove cadrebbe in un lago (`livelloLago`), come per versanti e altri corsi.
