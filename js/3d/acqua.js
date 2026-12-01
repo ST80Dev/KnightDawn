@@ -191,6 +191,9 @@ export function creaAcqueScena(acqua, meta, colore, centro, coloreStrada = null)
   const quota = alt ? (x, z, pelo) => Math.max(pelo + SOPRA_PELO, alt(x, z) + F.sopraTerreno) : null;
   for (const t of acqua.tracciati) gruppo.add(alt ? creaNastro(t, matFiume, F.passo, quota, F.sezione, { ...F, terreno: alt, origine: centro }) : creaNastro(t, mat));
 
+  // Lanche (meandri abbandonati, js/mondo/scena.js): nastri d'acqua ferma come i fiumi, con i bordi sfumati.
+  for (const t of acqua.lanche ?? []) gruppo.add(alt ? creaNastro(t, matFiume, F.passo, quota, F.sezione, { ...F, torrente: null, terreno: alt, origine: centro }) : creaNastro(t, mat));
+
   // Laghi in quota.
   const { cols, rows, cellSize } = meta, half = (cols - 1) * cellSize / 2;
   const pos = [];
