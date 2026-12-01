@@ -2789,6 +2789,30 @@ Alberi del blocco:
 
 Sagome lontane al massimo 29.449.
 
+### Massi e pendenza (dicembre 2026)
+
+Segnalazione dell'utente: «il pendio è molto inclinato e ci sono massi enormi che in teoria non riuscirebbero a rimanere
+in pendenza e franerebbero». Causa: la regola delle frane metteva massi più grandi e più fitti proprio sui pendii di
+22–38°.
+
+Ora (`VEGETAZIONE.massiPendenza`), secondo la pendenza fine del terreno:
+- tra 18° e 34° la scala dei massi cala fino a ¼ e il loro numero fino a 0,3 volte;
+- oltre 40° non ci sono massi;
+- restano sassi, rupi e guglie;
+- i massi grandi restano in piano e ai piedi dei pendii.
+
+Misure sul seme 570549, 5 blocchi di montagna. Massi «grandi» = scala > 3.
+
+| pendenza | massi prima → ora | grandi prima → ora | scala massima prima → ora |
+|---|---|---|---|
+| 0–20° | 2.616 → 2.607 | 141 → 140 | 4,7 → 4,7 |
+| 20–30° | 1.242 → 818 | 108 → 6 | 5,3 → 3,5 |
+| 30–38° | 2.489 → 757 | 387 → 0 | 7,4 → 1,9 |
+| oltre 38° | 7.281 → 346 | 1.140 → 2 | 7,4 → 6,8 |
+
+I casi oltre 38° che restano dipendono dal modo di misurare (pendenza del vertice, non del triangolo). Sono oggetti
+del blocco: la Carta non cambia.
+
 ## Vista meno lunga dalle alture (novembre 2026)
 
 Segnalato dall'utente: da un'altura di 1500 m si vedeva quasi tutta la mappa (fisicamente possibile solo con aria
@@ -5126,3 +5150,61 @@ Approvato dall'utente: nelle paludi (conche medie attraversate dai fiumi, fondo 
   profondità per lo più ≤ 0,45 m (al più 1,2 m dove il fondo naturale era più basso); 15 700 triangoli d'acqua in più in quel
   blocco (una chiamata); blocco 87–207 ms (main 78–195). Pipeline completa, 10 semi: rocche, villaggi e siti identici a main,
   verifiche come main, tempi invariati. `VERSIONE_GENERATORE` `+chiazze-1`.
+
+## ACQUE: lanche (01/12/2026) — fatto, da provare
+
+Approvato dall'utente: i meandri abbandonati accanto ai fiumi delle piane. La griglia dei laghi fini (62,5 m) non disegna una
+mezzaluna larga 10–60 m: le lanche sono laghi a nastro.
+- `cercaLanche` (scena.js, dentro `meandri`): attorno a circa un'ansa ampia su tre (scostamento oltre il 60 % del massimo del
+  tratto) il ramo dell'ansa specchiato dall'altra parte dell'asse, dove il fiume passava prima; solo su fondo piano (il
+  terreno lungo l'arco non varia più di 1,5 m). `carta.lanche` = { x, z (m), w (semilarghezza, 0,8 × l'alveo), livello }.
+  `LANCHE` per ritoccare.
+- `scavaLanche` (in `conRiva`, quindi in tutte le quote finali): dentro il nastro una conca a parabola profonda 1,2 m sotto il
+  livello, raccordata sulla riva in 6 m; agli estremi la lanca si chiude.
+- Nel blocco `acqua.lanche` (`lancheBlocco`): nastri come i fiumi (bordi sfumati), al livello della lanca ma mai sopra il
+  terreno vero delle rive (`peloLanca`): dentro la valle del fiume il terreno può stare più in basso della griglia da cui viene
+  il livello, e lì la lanca resta una conca asciutta. Solo nel blocco (piccole per l'orizzonte).
+- Misura (10 semi): 0–51 lanche per mondo (mediana ~5–18), lunghe ~160–240 m, semilarghe ~17–25 m; con acqua 49 su 51
+  (48213), 16 su 18 (350364), 0 su 4 (570549, nella valle incisa del fiume), profondità al centro 1,2 m. Pipeline completa:
+  rocche, villaggi e siti identici a main, verifiche come main, generazione +0,5–2 s. `VERSIONE_GENERATORE` `+lanche-1`.
+
+## ACQUE: piana in pendenza e sbocchi dei fiumi (01/12/2026) — fatto, misurato, da provare
+
+Segnalazione dell'utente: il fiume scorreva più in alto della piana, come su un argine. Causa: la piana alluvionale era
+spianata a gradini (livello piatto per tratti) mentre il letto doveva scendere di almeno 2 cm/m per punto; dove i meandri
+allungano il corso il letto finiva sopra il terreno della piana.
+- **Piana che scende col fiume** (`preparaAlluvioni`): per ogni tratto di fiume in piana il livello è il fondo valle
+  interpolato in lineare fra l'inizio e la fine del tratto, più `ALLUVIONI.sopraFiume` (1 m); ogni punto della piana prende il
+  livello del tratto più vicino (non più il massimo dei vicini).
+- **Discesa minima del letto** misurata sulla lunghezza (`passi` per distanza, `FIUMI_SCENA.scendi` 0,006): i meandri non
+  spingono più il letto sotto o sopra la piana.
+- **Laghi di sbarramento senza fiume**: un lago `fiume:true` che nessun capo di corso tocca (dopo i meandri) diventa palude.
+- Misure su 10 semi: km di fiume in piana col pelo sopra il terreno di fianco da fino a 661 (48213) a 2–10 per mondo
+  (0–1 %); pelo − terreno di fianco p50 da +3,2 m a −0,8 m (fiume incassato); pendenza della piana lungo l'asse p50
+  0,3–1,3 ‰; sinuosità invariata. Fiumi senza sbocco (né mare, né lago, né bordo, né confluenza): 0 su 10 semi.
+- Effetti collaterali: 1–9 rocche su ~33 spostate o cambiate di tipo per seme; villaggi invariati; paludi +5–20 km² nei
+  semi dove dei laghi senza fiume diventano palude; precalcolo ±10 %.
+- Resta (già su `main`, invariato): alcuni emissari nascono a qualche centinaio di metri dalla riva del lago.
+
+## ACQUE: emissari dei laghi della Carta (01/12/2026) — fatto, misurato, da provare
+
+Segnalazione dell'utente: laghi interni con molti immissari e nessun emissario. Causa: in `fiumiFini` i laghi della Carta
+erano foci (pozzi); il corso a valle ripartiva con il solo bacino locale e compariva lontano dalla riva, o mai.
+- Nel mondo generato le celle dei laghi della Carta (`inLago`) non sono più foci: il riempimento le attraversa, l'acqua esce
+  dallo sfioro più basso del rilievo fine col bacino di tutti gli immissari e il corso si spezza dentro il lago
+  (`spezzaNeiLaghi`, come per gli sbarramenti). Le conche di riva attaccate a un lago della Carta non fanno laghetti a parte.
+  Nella modalità reale i laghi restano foci.
+- Misure su 10 semi: laghi della Carta con immissari e senza emissario da 2 (48213, 79190, 825636) a 0; fiumi senza sbocco 0;
+  laghi di sbarramento senza emissario 0–6 (piccoli, ai bordi o con lo sfioro accanto). Rocche spostate 0–3 per seme,
+  villaggi e mulini invariati, precalcolo ±10 %.
+- Resta: tra la riva e lo sfioro l'emissario risale di 0–24 m nel primo 0,5–2 km (gola d'uscita scavata dal letto).
+
+## ACQUE: rapide dei torrenti (01/12/2026) — fatto, da provare
+
+Segnalazione dell'utente: il torrente ripido scende liscio, senza cascate né schiuma. Le cascate (`CASCATE.salto`) nascono
+solo dai salti oltre il 30 %; un torrente che scende uniforme al 10–25 % non ne aveva.
+- **Schiuma animata** (`ACQUA_SCHIUMA` nello shader dell'acqua): attributo `aRapida` per vertice dalla pendenza del pelo
+  (`CASCATE.vortici` 5–22 %), chiazze bianche che ruotano e scorrono, piene al centro; prendono la luce dell'acqua.
+- **Sbuffi lungo le rapide**: dove il pelo scende oltre il 10 % senza salto, uno sbuffo piccolo ogni 10 m di caduta (entro
+  il tetto di sbuffi per blocco).
+- Solo `js/3d/acqua.js`; nessun cambio al generatore. Costo GPU da misurare (F4) sul torrente.

@@ -383,6 +383,7 @@ export const ALLUVIONI = {
   scesa: 0.06, morbido: 2,                               // pendenza oltre la fascia piatta; m del raccordo (max morbido)
   bordo: 250,                                            // m: bordo della fascia per «abbassa»
   taglio: 80,                                            // m: «abbassa» solo fin qui sopra il fondo (0 = sempre)
+  sopraFiume: 1,                                         // m: la piana sopra il fondo del fiume
 };
 
 /** Campo delle alluvioni (una volta per Carta, dai fiumi della Carta): carta.alluvioni = { passo, nx, nz, L, w }. */
@@ -393,6 +394,7 @@ export function preparaAlluvioni(carta) {
   const A = ALLUVIONI, P = A.passo, C = carta.cella;
   const nx = Math.round(carta.cols * C / P) + 1, nz = Math.round(carta.rows * C / P) + 1;
   const L = new Float32Array(nx * nz).fill(-Infinity), W = new Float32Array(nx * nz);
+  const D = new Float32Array(nx * nz).fill(Infinity);      // distanza dal punto del fiume che ha dato il livello
   for (const f of carta.fiumi) {
     const m = f.length / 4;
     if (m < 2 || !(f[(m - 1) * 4 + 2] >= A.bacino)) continue;
@@ -400,23 +402,40 @@ export function preparaAlluvioni(carta) {
     // al letto della Carta, che può stare decine di metri sotto il terreno fine: a valle della piana, dove non si abbassa più,
     // restava una soglia e la piana diventava una conca chiusa (laghi di 443 e 1097 km² nei semi 42424 e 327914, trovati
     // dalla sessione MONDO).
-    let minimo = Infinity, fondo = Infinity, s = 0;
+    const ok = new Uint8Array(m), fondo = new Float64Array(m), sk = new Float64Array(m);
+    let minimo = Infinity, basso = Infinity, s = 0;
     for (let k = 0; k < m; k++) {
       const x = f[k * 4], y = f[k * 4 + 1], b = f[k * 4 + 2], letto = f[k * 4 + 3];
       if (k) s += Math.hypot(x - f[k * 4 - 4], y - f[k * 4 - 3]);
+      sk[k] = s * C;
+      fondo[k] = basso;
       if (b < A.bacino || Number.isNaN(letto)) continue;
-      {
-        const px = x * C, pz = y * C;
-        let hf = Infinity;
-        for (const [ox, oz] of [[0, 0], [60, 0], [-60, 0], [0, 60], [0, -60]]) hf = Math.min(hf, quotaMondo(carta, px + ox, pz + oz));
-        if (hf < fondo) fondo = hf;
-      }
+      let hf = Infinity;
+      for (const [ox, oz] of [[0, 0], [60, 0], [-60, 0], [0, 60], [0, -60]]) hf = Math.min(hf, quotaMondo(carta, x * C + ox, y * C + oz));
+      if (hf < basso) basso = hf;
+      fondo[k] = basso;
       // pendenza su ~2 km attorno al punto (letto della Carta)
       let j0 = k, j1 = k, d0 = 0, d1 = 0;
       while (j0 > 0 && d0 < 1) { d0 += Math.hypot(f[j0 * 4] - f[j0 * 4 - 4], f[j0 * 4 + 1] - f[j0 * 4 - 3]); j0--; }
       while (j1 < m - 1 && d1 < 1) { d1 += Math.hypot(f[j1 * 4 + 4] - f[j1 * 4], f[j1 * 4 + 5] - f[j1 * 4 + 1]); j1++; }
       const pend = d0 + d1 > 0 ? (f[j0 * 4 + 3] - f[j1 * 4 + 3]) / ((d0 + d1) * C) : 0;
-      if (!(pend < A.pendenza) || letto > A.quota) continue;
+      if (pend < A.pendenza && letto <= A.quota) ok[k] = 1;
+    }
+    // Piana in pendenza (segnalato dall'utente: «il fiume sta più in alto della piana per tantissimi km»): il fondo, che non
+    // risale mai, restava piano a gradini per decine di km, e la discesa minima del letto portava il fiume sopra la piana.
+    // In ogni tratto di piana il fondo scende in linea retta (lungo il corso) dal suo capo a monte al suo capo a valle.
+    const prof = new Float64Array(m).fill(NaN);
+    for (let a = 0; a < m;) {
+      if (!ok[a]) { a++; continue; }
+      let b = a;
+      while (b + 1 < m && ok[b + 1]) b++;
+      const L0 = fondo[a], L1 = fondo[b], S0 = sk[a], S1 = sk[b];
+      for (let k = a; k <= b; k++) prof[k] = S1 > S0 ? L0 + (L1 - L0) * (sk[k] - S0) / (S1 - S0) : L1;
+      a = b + 1;
+    }
+    for (let k = 0; k < m; k++) {
+      if (!ok[k]) continue;
+      const x = f[k * 4], y = f[k * 4 + 1], b = f[k * 4 + 2], letto = f[k * 4 + 3];
       const r = Math.sqrt(b);
       const livello = Math.min(minimo, letto + Math.min(A.sopra.max, A.sopra.base + A.sopra.perRadice * r));
       minimo = livello;
@@ -432,9 +451,11 @@ export function preparaAlluvioni(carta) {
             const v = livello - A.scesa * Math.max(0, d - piatta);
             if (v > L[i]) L[i] = v;
           } else {
+            // Il livello del punto del fiume più vicino (prima il più basso della fascia: la piana stava al livello del fiume
+            // fino a 4 km più a valle, a gradini).
             const w = 1 - smoothstep(piatta, piatta + A.bordo, d);
-            const lv = Math.max(letto, fondo) + 1;
-            if (w > W[i]) { W[i] = w; L[i] = lv; } else if (w === W[i] && lv < L[i]) L[i] = lv;
+            const lv = prof[k] + A.sopraFiume;
+            if (w > W[i] + 1e-6 || (w > W[i] - 1e-6 && d < D[i])) { W[i] = Math.max(W[i], w); L[i] = lv; D[i] = d; }
           }
         }
       }
@@ -680,7 +701,10 @@ const FIUMI_SCENA = {
   // Laghi: indicatore oltre cui è lago; riva sopra il livello (m); spiaggia: dentro il lago il fondo sale fino a `bordo` m
   // sotto il pelo alla soglia e scende di `fondo` m entro `fascia` di indicatore (~125–250 m).
   riva: { soglia: 0.25, sopra: 0.3, asciutta: 0.1, spiaggia: { bordo: 0.2, fondo: 30, fascia: 0.1 } },
-  scendi: 0.02,                                          // m: discesa minima del letto tra due punti (~0,2 km)
+  // m: discesa minima del letto ogni passo della griglia fine (62,5 m, contato sulla distanza): 0,1 ‰ come i fiumi di pianura.
+  // Era 0,02 a punto (0,32 ‰, di più con i meandri): sulle piane quasi piatte il letto saliva sopra la piana (segnalato
+  // dall'utente: il fiume scorreva come su un argine per molti km).
+  scendi: 0.006,
   cellaIndice: 1000,                                     // m: celle dell'indice spaziale dei tratti
   cellaSegmenti: 250,                                    // m: celle dell'indice dei segmenti di ogni tratto
   // Tratti tra punti fissi (js/mondo/fiumi.js): sorgente, foce e confluenze. Alla confluenza il punto fisso
@@ -732,14 +756,18 @@ export function fiumiFini(carta, avanzamento = null) {
       if (cc >= 0 && rr >= 0 && cc < carta.cols && rr < carta.rows) vicinoLago[rr * carta.cols + cc] = 1;
     }
   }
-  const foce = new Uint8Array(n);
+  // Emissari (segnalato dall'utente: laghi con decine di immissari e nessun corso in uscita): nel mondo generato i laghi
+  // della Carta non sono più foci ma celle d'acqua (`inLago`) che il riempimento attraversa; l'acqua esce dallo sfioro più
+  // basso del rilievo fine col bacino di tutti gli immissari, e il corso si spezza dentro il lago (spezzaNeiLaghi). Nella
+  // modalità reale restano foci.
+  const foce = new Uint8Array(n), inLago = new Uint8Array(n);
   for (let r = 0; r < nz; r++) for (let q = 0; q < nx; q++) {
     const i = r * nx + q;
     if (g[i] <= 0 || q === 0 || r === 0 || q === nx - 1 || r === nz - 1) { foce[i] = 1; continue; }
     const c = Math.min(carta.cols - 1, Math.floor(q * P / C)), rr = Math.min(carta.rows - 1, Math.floor(r * P / C));
     if (vicinoLago[rr * carta.cols + c]) {
       const L = livelloLago(carta, q * P, r * P);
-      if (!Number.isNaN(L) && g[i] <= L + 0.5) foce[i] = 1;
+      if (!Number.isNaN(L) && g[i] <= L + 0.5) { if (carta.rilievoFine) foce[i] = 1; else inLago[i] = 1; }
     }
   }
   // Riempimento delle conche (priority flood, mucchio binario) e direzioni: ogni cella scende verso chi l'ha raggiunta.
@@ -776,8 +804,10 @@ export function fiumiFini(carta, avanzamento = null) {
   let lagoDi = null;
   carta.laghetti = []; carta.paludi = [];
   if (!carta.rilievoFine) {
-    const S = laghiSbarramento(g, fill, bacino, foce, nx, nz, P);
-    lagoDi = S.lagoDi; carta.laghetti = S.laghi; carta.paludi = S.colmate;
+    const S = laghiSbarramento(g, fill, bacino, foce, nx, nz, P, inLago);
+    lagoDi = S.lagoDi;
+    for (let i = 0; i < n; i++) if (inLago[i]) lagoDi[i] = S.laghi.length;   // oltre gli indici dei laghetti
+    carta.laghetti = S.laghi; carta.paludi = S.colmate;
     paludiSullaCarta(carta, S.colmate);
   }
   // Rete in tronchi: per ogni cella di fiume, il ramo a monte col bacino maggiore.
@@ -840,6 +870,25 @@ export function fiumiFini(carta, avanzamento = null) {
     }
   }
   carta.fiumi = carta.rilievoFine ? fiumi : meandri(carta, fiumi, g, nx, nz, P);
+  // Ogni lago di sbarramento ha un corso che entra o esce (segnalato dall'utente: niente laghi chiusi senza emissario). Una
+  // conca attraversata da un corso troppo corto per essere disegnato (meno di FIUMI_FINI.minimo celle) diventava un lago senza
+  // fiumi: resta una palude.
+  if (carta.laghetti?.length) {
+    const tocca = (l) => {
+      const x0 = (l.x0 - 150) / C, z0 = (l.z0 - 150) / C, x1 = (l.x0 + l.nx * l.passo + 150) / C, z1 = (l.z0 + l.nz * l.passo + 150) / C;
+      for (const f of carta.fiumi) for (const k of [0, f.length / 4 - 1]) {
+        const x = f[k * 4], z = f[k * 4 + 1];
+        if (x >= x0 && x <= x1 && z >= z0 && z <= z1) return true;
+      }
+      return false;
+    };
+    const chiusi = carta.laghetti.filter((l) => l.fiume && !tocca(l));
+    if (chiusi.length) {
+      carta.laghetti = carta.laghetti.filter((l) => !chiusi.includes(l));
+      carta.paludi = (carta.paludi ?? []).concat(chiusi.map((l) => ({ ...l, fiume: undefined, palude: true })));
+      paludiSullaCarta(carta, chiusi);
+    }
+  }
   carta.fiumiFini = true;
   carta._rilievoFine = { passo: P, nx, nz, g };           // quotaMondo già calcolata: la riusa terrenoBase
   mappaAcqua(carta);                       // distanza dall'acqua, per chi sceglie dove stanno gli insediamenti
@@ -883,14 +932,14 @@ export const SBARRAMENTI = {
   lago: 9, palude: 0.5, cella: 0.35,
   massima: 20,                  // km²: tetto di un lago o di una palude (oltre, solo la parte più bassa)
 };
-function laghiSbarramento(g, fill, bacino, foce, nx, nz, P) {
+function laghiSbarramento(g, fill, bacino, foce, nx, nz, P, inLago) {
   const S = SBARRAMENTI, n = nx * nz, ha = P * P / 1e4;
   const comp = new Uint8Array(n), lagoDi = new Int32Array(n).fill(-1), laghi = [], colmate = [];
-  const sotto = (i) => !foce[i] && fill[i] > g[i] + 1e-4;
+  const sotto = (i) => !foce[i] && !inLago[i] && fill[i] > g[i] + 1e-4;
   const coda = new Int32Array(n), DQ = [1, -1, 0, 0, 1, 1, -1, -1], DR = [0, 0, 1, -1, 1, -1, 1, -1];
   for (let s = 0; s < n; s++) {
     if (comp[s] || !sotto(s)) continue;
-    let fine = 0, livello = Infinity, fiume = false;
+    let fine = 0, livello = Infinity, fiume = false, riva = false;
     coda[fine++] = s; comp[s] = 1;
     for (let t = 0; t < fine; t++) {
       const i = coda[t], q = i % nx, r = (i - q) / nx;
@@ -900,10 +949,11 @@ function laghiSbarramento(g, fill, bacino, foce, nx, nz, P) {
         const qq = q + DQ[d], rr = r + DR[d];
         if (qq < 0 || rr < 0 || qq >= nx || rr >= nz) continue;
         const j = rr * nx + qq;
+        if (inLago[j]) riva = true;
         if (!comp[j] && sotto(j)) { comp[j] = 1; coda[fine++] = j; }
       }
     }
-    if (!fiume) continue;
+    if (!fiume || riva) continue;                        // la riva di un lago della Carta: è già lago
     // Livello: lo sfioro (il riempimento sale di 1 mm a cella verso l'interno: il minimo è il bordo), meno la breccia.
     livello -= S.breccia;
     // Tetto (`massima` km²): una conca più grande (un fondovalle intero) tiene solo il lago della parte più bassa.
@@ -1034,10 +1084,128 @@ export const MEANDRI = { pendenza: [0.005, 0.0015], omega: 1.45, lambda: 11, min
   fitto: 30 };                  // m: punti più vicini di così sono dei meandri (la discesa minima del letto conta la distanza)
 const _semiLargo = (b) => { const SW = FIUMI_SCENA.semilarghezza; return Math.min(SW.max, Math.max(SW.min, SW.k * Math.pow(Math.max(1, b), SW.esponente))); };
 
+// Lanche (meandri abbandonati, richiesta dell'utente): attorno ad alcune anse ampie (scostamento oltre `ampia` del massimo del
+// tratto, una su `ogni` circa) il ramo dell'ansa specchiato dall'altra parte dell'asse, dove il fiume passava prima: un lago a
+// nastro largo `largo` × l'alveo, profondo `profondita` m, al livello del terreno meno `sotto` m. Solo su fondo piano (il
+// terreno lungo l'arco non si scosta più di `piano` m) e lontano dal fiume. In `carta.lanche` ({ x, z (m), w, livello }).
+export const LANCHE = { ampia: 0.6, ogni: 0.3, largo: 0.8, minimo: 4, profondita: 1.2, sotto: 0.35, piano: 1.5, riva: 6 };
+function cercaLanche(lanche, px, pz, nxs, nzs, py, r2, pb, H, seme) {
+  const L = LANCHE, k = px.length;
+  if (k < 20) return;
+  let ymax = 0;
+  for (let i = 0; i < k; i++) ymax = Math.max(ymax, Math.abs(py[i] * r2[i]));
+  if (ymax < 15) return;
+  for (let i = 1; i < k - 1; i++) {
+    const y = py[i] * r2[i];
+    if (Math.abs(y) < L.ampia * ymax || Math.abs(y) < Math.abs(py[i - 1] * r2[i - 1]) || Math.abs(y) < Math.abs(py[i + 1] * r2[i + 1])) continue;
+    if (hash2(i, k, seme) / 4294967296 > L.ogni) continue;
+    // Arco: i punti attorno al picco con scostamento oltre metà del picco, specchiati.
+    let a = i, b = i;
+    while (a > 0 && Math.abs(py[a - 1] * r2[a - 1]) > 0.5 * Math.abs(y) && Math.sign(py[a - 1]) === Math.sign(y)) a--;
+    while (b < k - 1 && Math.abs(py[b + 1] * r2[b + 1]) > 0.5 * Math.abs(y) && Math.sign(py[b + 1]) === Math.sign(y)) b++;
+    if (b - a < L.minimo) continue;
+    const xs = [], zs = [];
+    let lo = Infinity, hi = -Infinity;
+    for (let j = a; j <= b; j++) {
+      const yj = py[j] * r2[j], qx = px[j] - nxs[j] * yj, qz = pz[j] - nzs[j] * yj, h = H(qx, qz);
+      xs.push(qx); zs.push(qz); lo = Math.min(lo, h); hi = Math.max(hi, h);
+    }
+    if (hi - lo > L.piano) continue;
+    const w = Math.max(2, L.largo * _semiLargo(pb[i]));
+    lanche.push({ x: Float32Array.from(xs), z: Float32Array.from(zs), w, livello: lo - L.sotto });
+    i = b;
+  }
+}
+
+const _indiceLanche = new WeakMap();
+/** Indice delle lanche per cella di 250 m (segmenti allargati della riva). */
+function indiceLanche(carta) {
+  const Ls = carta.lanche;
+  let I = _indiceLanche.get(Ls);
+  if (I) return I;
+  I = new Map();
+  Ls.forEach((l, id) => {
+    const R = l.w + LANCHE.riva + 1;
+    for (let j = 0; j < l.x.length - 1; j++) {
+      const x0 = Math.floor((Math.min(l.x[j], l.x[j + 1]) - R) / 250), x1 = Math.floor((Math.max(l.x[j], l.x[j + 1]) + R) / 250);
+      const z0 = Math.floor((Math.min(l.z[j], l.z[j + 1]) - R) / 250), z1 = Math.floor((Math.max(l.z[j], l.z[j + 1]) + R) / 250);
+      for (let b = z0; b <= z1; b++) for (let a2 = x0; a2 <= x1; a2++) {
+        const key = a2 * 1000003 + b;
+        let v = I.get(key);
+        if (!v) I.set(key, (v = []));
+        v.push(id, j);
+      }
+    }
+  });
+  _indiceLanche.set(Ls, I);
+  return I;
+}
+
+/** Fondo delle lanche: dentro il nastro il terreno scende sotto il livello (conca a parabola), sulla riva si raccorda. */
+function scavaLanche(carta, x, z, h) {
+  if (!carta.lanche?.length) return h;
+  const v = indiceLanche(carta).get(Math.floor(x / 250) * 1000003 + Math.floor(z / 250));
+  if (!v) return h;
+  for (let k = 0; k < v.length; k += 2) {
+    const l = carta.lanche[v[k]], j = v[k + 1];
+    const ax = l.x[j], az = l.z[j], vx = l.x[j + 1] - ax, vz = l.z[j + 1] - az, l2 = vx * vx + vz * vz;
+    let t = l2 > 0 ? ((x - ax) * vx + (z - az) * vz) / l2 : 0;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    // Agli estremi dell'arco la lanca si chiude (fondo che risale): niente tagli netti.
+    const pos = (j + t) / (l.x.length - 1), chiusa = Math.min(1, 4 * Math.min(pos, 1 - pos) + 0.15);
+    const d = Math.hypot(x - ax - vx * t, z - az - vz * t), w = l.w * chiusa;
+    let q;
+    if (d < w) q = l.livello - LANCHE.profondita * (1 - (d / w) * (d / w));
+    else if (d < w + LANCHE.riva) q = l.livello + (h - l.livello) * smoothstep(w, w + LANCHE.riva, d);
+    else continue;
+    if (q < h) h = q;
+  }
+  return h;
+}
+
+const _peloLanca = new WeakMap();
+function peloLanca(carta, l) {
+  let p = _peloLanca.get(l);
+  if (p !== undefined) return p;
+  p = l.livello;
+  const seme = derivaSeme(carta.seme, 101), o = l.w + LANCHE.riva + 3;
+  for (let j = 0; j < l.x.length; j += 2) {
+    const a = Math.max(0, j - 1), b = Math.min(l.x.length - 1, j + 1);
+    let tx = l.x[b] - l.x[a], tz = l.z[b] - l.z[a];
+    const n = Math.hypot(tx, tz) || 1; tx /= n; tz /= n;
+    for (const s of [-o, o]) p = Math.min(p, quotaFinale(carta, l.x[j] - tz * s, l.z[j] + tx * s, seme) - 0.3);
+  }
+  _peloLanca.set(l, p);
+  return p;
+}
+
+/** Lanche nel blocco: tracciati [x, z, pelo, w, …] in coordinate locali (punti entro il blocco allargato di `margine`). */
+export function lancheBlocco(carta, cx, cz, half, margine = 0) {
+  const out = [];
+  for (const l of carta.lanche ?? []) {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let j = 0; j < l.x.length; j++) { x0 = Math.min(x0, l.x[j]); x1 = Math.max(x1, l.x[j]); z0 = Math.min(z0, l.z[j]); z1 = Math.max(z1, l.z[j]); }
+    if (x1 < cx - half - margine || x0 > cx + half + margine || z1 < cz - half - margine || z0 > cz + half + margine) continue;
+    // Pelo: il livello della lanca, ma mai sopra il terreno vero delle rive (dentro la valle del fiume il terreno può stare più
+    // in basso della griglia da cui viene il livello): acqua mai sospesa. Se non resta acqua, la lanca è una conca asciutta.
+    const pelo = peloLanca(carta, l);
+    if (!(pelo > l.livello - LANCHE.profondita + 0.25)) continue;
+    let pezzo = [];
+    for (let j = 0; j < l.x.length; j++) {
+      const x = l.x[j] - cx, z = l.z[j] - cz;
+      if (Math.abs(x) > half + margine || Math.abs(z) > half + margine) { if (pezzo.length >= 8) out.push(Float32Array.from(pezzo)); pezzo = []; continue; }
+      const pos = j / (l.x.length - 1), chiusa = Math.min(1, 4 * Math.min(pos, 1 - pos) + 0.15);
+      pezzo.push(x, z, pelo, l.w * chiusa);
+    }
+    if (pezzo.length >= 8) out.push(Float32Array.from(pezzo));
+  }
+  return out;
+}
+
 function meandri(carta, fiumi, g, nx, nz, P) {
   const Al = carta.alluvioni;
   if (!Al || Al.modo !== 'abbassa' || !Al.W) return fiumi;
-  const C = carta.cella, M = MEANDRI, seme = derivaSeme(carta.seme, 61);
+  const C = carta.cella, M = MEANDRI, seme = derivaSeme(carta.seme, 61), lanche = [];
   // Punti fissi: estremi di ogni corso (le confluenze sono l'ultimo punto dell'affluente, che è anche un punto del ricevente).
   const ancore = new Set();
   for (const f of fiumi) { const m = f.length / 4; ancore.add(f[0] + ',' + f[1]); ancore.add(f[(m - 1) * 4] + ',' + f[(m - 1) * 4 + 1]); }
@@ -1127,12 +1295,14 @@ function meandri(carta, fiumi, g, nx, nz, P) {
       for (let i = 0; i < kk; i++) { let v = 1; for (let j = Math.max(0, i - Wn); j <= Math.min(kk - 1, i + Wn); j++) v = Math.min(v, rr[j]); r1[i] = v; }
       for (let i = 0; i < kk; i++) { let v = 0, c = 0; for (let j = Math.max(0, i - Wn); j <= Math.min(kk - 1, i + Wn); j++) { v += r1[j]; c++; } r2[i] = v / c; }
       for (let i = 0; i < kk; i++) nuovi.push((px[i] + nxs[i] * py[i] * r2[i]) / C, (pz[i] + nzs[i] * py[i] * r2[i]) / C, pb[i], pe[i]);
+      cercaLanche(lanche, px, pz, nxs, nzs, py, r2, pb, H, seme ^ (n * 131 + t));
       punto(b);
     }
     out.push(Float32Array.from(nuovi));
     n++;
   }
-  carta.statistiche = { ...(carta.statistiche || {}), meandri: { corsi: n } };
+  carta.lanche = lanche;
+  carta.statistiche = { ...(carta.statistiche || {}), meandri: { corsi: n, lanche: lanche.length } };
   return out;
 }
 
@@ -1149,7 +1319,7 @@ function spezzaNeiLaghi(f, lagoDi, nx, nz, P, C) {
     if (dentro[i]) { i++; continue; }
     let j = i;
     while (j < m && !dentro[j]) j++;
-    if (j - i >= 3) {
+    if (j - i >= 2) {
       const p = f.slice(i * 4, j * 4);
       if (j < m) imbuto(p, FIUMI_FINI.foce.lago, C);
       pezzi.push(p);
@@ -1178,7 +1348,7 @@ export function fiumiScena(carta) {
       x[i] = f[i * 4] * C; z[i] = f[i * 4 + 1] * C;
       // Passi per la discesa minima (`scendi` a passo): uno per punto della griglia fine; i punti fitti dei meandri contano
       // per la loro distanza (con un passo a punto il letto scendeva di 0,02 m ogni 15–25 m: decine di metri sotto la piana).
-      if (i) { const d = Math.hypot(x[i] - x[i - 1], z[i] - z[i - 1]); passi[i] = passi[i - 1] + (d < MEANDRI.fitto ? d / FIUMI_FINI.passo : 1); }
+      if (i) { const d = Math.hypot(x[i] - x[i - 1], z[i] - z[i - 1]); passi[i] = passi[i - 1] + d / FIUMI_FINI.passo; }
       const b = Math.max(1, f[i * 4 + 2]), r = Math.sqrt(b), SW = F.semilarghezza;
       // Foce a imbuto (fiumi fini, FIUMI_FINI.foce): più larga e più bassa (stessa portata su più larghezza).
       const imbuto = carta.fiumiFini && f[i * 4 + 3] > 1 ? f[i * 4 + 3] : 1;
@@ -2212,6 +2382,7 @@ const _lago = { peso: 0, livello: NaN };
 function conRiva(carta, x, z, h, dentro = true) {
   const R = FIUMI_SCENA.riva;
   h = colma(carta, x, z, h);
+  h = scavaLanche(carta, x, z, h);
   pesoLago(carta, x, z, _lago);
   if (_lago.peso <= 0) return h;
   if (_lago.peso >= R.soglia) {
@@ -2470,5 +2641,6 @@ export function* generaScenaAPezzi(carta, cx, cz) {
     return u + v <= 1 ? a + (b - a) * u + (d - a) * v : e + (d - e) * (1 - u) + (b - e) * (1 - v);
   };
   const attraversamenti = attraversamentiBlocco(carta, cx, cz, half);
-  return { meta, heights, acqua: { fiume, lago, palude, tracciati, strade, quoteStrade, capiStrade, altezza, attraversamenti } };
+  const lanche = lancheBlocco(carta, cx, cz, half);
+  return { meta, heights, acqua: { fiume, lago, palude, lanche, tracciati, strade, quoteStrade, capiStrade, altezza, attraversamenti } };
 }
