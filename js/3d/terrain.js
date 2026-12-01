@@ -206,6 +206,8 @@ export function coloreMondo(carta, stagione = 0) {
       const col = cp.bi[k] === BIOMA.FORESTA ? COLORE_RADURA : COLORI_SCENA[cp.bi[k]] || COLORI_SCENA[BIOMA.PIANURA], w = cp.w[k];
       out.r += col.r * w; out.g += col.g * w; out.b += col.b * w;
     }
+    // Palude: dove la dice pesoPalude (con le paludi fini la cella della Carta vale come pianura: niente bordi dritti).
+    if (carta.paludi?.length && cp.palude > 0) out.lerp(COLORI_SCENA[BIOMA.PALUDE], cp.palude);
     const { bosco, neveFissa, selva } = cp;
     // Sopra il limite degli alberi il bosco della Carta lascia il posto agli alpeggi.
     if (bosco > 0 && cp.T < CLIMA.bosco + 1) out.lerp(COLORE_ALPEGGIO, bosco * cp.alpeggio);
