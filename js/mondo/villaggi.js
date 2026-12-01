@@ -405,6 +405,26 @@ function indiceVillaggi(carta) {
 }
 
 /**
+ * Distanza (m) del punto dal centro del villaggio in cui cade, in unità del suo raggio di pianta: { d, r } scritto in
+ * `out`, d = Infinity fuori da ogni villaggio. Per la rampa fra le strade (strade.js, spianaStrade), che nei villaggi
+ * lascia i terrazzi come sono.
+ */
+export function villaggioIn(carta, x, z, out = { d: Infinity, r: 0 }) {
+  out.d = Infinity;
+  let I = _indice.get(carta);
+  if (!I) { I = indiceVillaggi(carta); _indice.set(carta, I); }
+  const l = I.size ? I.get(Math.floor(x / PIANTA.cella) * 100003 + Math.floor(z / PIANTA.cella)) : null;
+  if (!l) return out;
+  for (const s of l) {
+    const u = x - s.x, v = z - s.z, r = s.pianta.raggio;
+    if (u * u + v * v > r * r) continue;
+    out.d = Math.sqrt(u * u + v * v); out.r = r;
+    return out;
+  }
+  return out;
+}
+
+/**
  * Quota h del punto (x, z) del mondo con i terrazzi dei villaggi: dentro un terrazzo (piazza, vicolo, lotto) la sua
  * quota, attorno scarpate a PIANTA.scarpata; fuori dai villaggi h. In quotaFinale prima delle strade, che restano
  * sopra (la via principale è la strada della rete, col suo ripiano).
