@@ -72,6 +72,7 @@ export const STRADE = {
     tratto: 4,                  // celle della rete tra due punti fissi (~4 km)
     cella: 20,                  // m: griglia del tracciato fine
     corridoio: 450,             // m dalla rete
+    giroLargo: 6,               // × corridoio: terzo tentativo, attorno ai laghi fini che sbarrano la valle
     attrazione: 0.6,            // costo in più al bordo del corridoio (cresce col quadrato)
     mura: { oltre: 15, costo: 4 },  // scarpate dei terrapieni (+ oltre m): costo × questo (strade al largo delle mura)
     oltre: 6,                   // oltre pmax il costo cresce di × (1 + oltre·(p − pmax)/pmax): gli strappi brevi si
@@ -188,6 +189,40 @@ function attraversamento(carta, i, j, v) {
 }
 
 /**
+ * Laghi fini sulla Carta (segnalato dall'utente dopo i laghi di sbarramento, seme 570549 a 43,6 · 73,3 km: 6–8 strade
+ * dritte attraverso un lago di ~6×4 km). La rete delle strade lavora sulle celle di 1 km e vedeva solo i laghi della
+ * Carta; la ricerca fine invece scarta l'acqua, e dove il lago chiudeva il corridoio falliva e restava la linea dritta
+ * della Carta. Qui la frazione di ogni cella coperta dai laghi fini (`carta.laghetti`: sbarramento e landa); oltre
+ * `LAGHI_FINI.cella` la cella vale acqua per la rete e per i traghetti.
+ */
+export const LAGHI_FINI = { cella: 0.25, costo: 4 };
+const _coperti = new WeakMap();
+function coperturaLaghiFini(carta) {
+  let cop = _coperti.get(carta);
+  if (cop) return cop;
+  const { cols, rows, cella: C } = carta;
+  cop = new Float32Array(cols * rows);
+  for (const l of carta.laghetti ?? []) {
+    const a = l.passo * l.passo / (C * C);
+    for (let q = 0; q < l.nx * l.nz; q++) {
+      if (!l.d[q]) continue;
+      const c = q % l.nx, r = (q - c) / l.nx;
+      const x = Math.floor((l.x0 + c * l.passo) / C), y = Math.floor((l.z0 + r * l.passo) / C);
+      if (x >= 0 && y >= 0 && x < cols && y < rows) cop[y * cols + x] += a;
+    }
+  }
+  // Anche le celle col centro nell'acqua: lì la rete mette gli incroci, e il tratto finiva nel lago.
+  for (let i = 0; i < cop.length; i++) {
+    if (cop[i] <= 0 || cop[i] >= LAGHI_FINI.cella) continue;
+    const x = (i % cols + 0.5) * C, z = (Math.floor(i / cols) + 0.5) * C, L = livelloLago(carta, x, z);
+    if (!Number.isNaN(L) && L > quotaMondo(carta, x, z)) cop[i] = LAGHI_FINI.cella;
+  }
+  _coperti.set(carta, cop);
+  return cop;
+}
+const lagoFine = (carta) => { const cop = coperturaLaghiFini(carta); return (i) => cop[i] >= LAGHI_FINI.cella; };
+
+/**
  * Costi della Carta per una classe: funzione (da, a, mossa) → m equivalenti, o Infinity. Le celle dei fiumi grandi
  * non si calpestano (tranne quelle in `permesse`, i nodi): la strada li costeggia e li passa su un ponte.
  */
@@ -196,7 +231,8 @@ function costiCarta(carta, classe, stato, permesse = null, ruvido = null) {
   const C = STRADE.carta, K = STRADE.classi[classe];
   const fr = ruvido && new Float32Array(ruvido.length);
   if (fr) for (let i = 0; i < fr.length; i++) { const r = ruvido[i] / K.p0; fr[i] = Math.min(C.ruvido.massimo, 1 + C.ruvido.peso * r * r); }
-  const vietata = (i) => mare[i] || (acque && acque[i] !== ACQUA.TERRA) || (asprezza && asprezza[i] > 0.5);
+  const fine = lagoFine(carta), coperta = coperturaLaghiFini(carta);
+  const vietata = (i) => mare[i] || (acque && acque[i] !== ACQUA.TERRA) || fine(i) || (asprezza && asprezza[i] > 0.5);
   return (i, j, v) => {
     if (vietata(j) || (bacino[j] >= sogliaFiume && !(permesse && permesse.has(j)))) return Infinity;
     const xi = i % cols, yi = (i / cols) | 0;
@@ -206,6 +242,7 @@ function costiCarta(carta, classe, stato, permesse = null, ruvido = null) {
     const pp = Math.min(p, K.pmax) / K.p0;
     let c = Leff * (1 + pp * pp) * (C.biomi[bioma[j]] ?? 1) * (1 + C.asprezza * (asprezza ? asprezza[j] : 0));
     if (fr) c *= 0.5 * (fr[i] + fr[j]);
+    if (coperta[j] > 0) c *= 1 + LAGHI_FINI.costo * coperta[j] / LAGHI_FINI.cella;   // celle in parte nel lago: meglio girare
     if (stato && stato.strada[i] && stato.strada[j]) c *= C.riuso;
     // Attraversare un corso d'acqua: guado o ponte.
     const f = attraversamento(carta, i, j, v);
@@ -270,7 +307,11 @@ function nodiRete(carta) {
   const { cols, rows, mare, acque, cella } = carta;
   const terra = (x, y) => {
     const i = Math.floor(y) * cols + Math.floor(x);
-    return x >= 0 && y >= 0 && x < cols && y < rows && !mare[i] && (!acque || acque[i] === ACQUA.TERRA);
+    if (!(x >= 0 && y >= 0 && x < cols && y < rows && !mare[i] && (!acque || acque[i] === ACQUA.TERRA))) return false;
+    // Non nell'acqua di un lago fine (i nodi delle valli dei valichi stanno sul fondovalle, che un lago di sbarramento
+    // può coprire: il tratto finiva in mezzo al lago).
+    const L = livelloLago(carta, x * cella, y * cella);
+    return Number.isNaN(L) || L <= quotaMondo(carta, x * cella, y * cella);
   };
   const nodi = [];
   const aggiungi = (x, y, tipo, extra = {}) => {
@@ -1332,6 +1373,37 @@ function quoteNodi(carta) {
   carta.strade.info.nodi = { nodi, innesti, ms: Math.round(performance.now() - t0) };
 }
 
+/**
+ * Tratti la cui ricerca è fallita e che passano sull'acqua (laghi, mare) per più di `ACQUA_TRATTI` m: niente strada
+ * (segnalato dall'utente: villaggio su un'isola di un lago di sbarramento, la strada dritta sul lago con un carro sopra;
+ * seme 570549 a 65,5 · 6,2 km). Ci si arriva col traghetto (aggiungiTraghetti: riva isolata). Il tracciato fine resta
+ * vuoto: nessun nastro, carro o linea sulla Carta, e il tratto non si cerca più.
+ */
+export const ACQUA_TRATTI = 30;
+function togliSullAcqua(carta) {
+  const s = stradeScena(carta), es = { quota: 0, livello: NaN };
+  let tolti = 0;
+  for (const tr of s.tratti) {
+    const f = tr.fine;
+    if (!f || f.ok !== false || f.x.length < 2) continue;
+    let m = 0;
+    for (let i = 1; i < f.x.length; i++) {
+      const x = (f.x[i] + f.x[i - 1]) / 2, z = (f.z[i] + f.z[i - 1]) / 2, h = quotaMondo(carta, x, z);
+      const L = livelloLago(carta, x, z);
+      if (h <= 0 || (!Number.isNaN(L) && L > h)) m += Math.hypot(f.x[i] - f.x[i - 1], f.z[i] - f.z[i - 1]);
+    }
+    if (m <= ACQUA_TRATTI) continue;
+    tr.fine = { x: new Float64Array(0), z: new Float64Array(0), h: new Float64Array(0), tipo: new Uint8Array(0), attraversamenti: [],
+      semi: f.semi, ok: false, acqua: true };
+    tolti++;
+  }
+  if (tolti) {                                       // l'indice dei segmenti si rifà senza i tratti tolti
+    s.indice = new Map();
+    s.tratti.forEach((t, id) => { if (t.fine) indicizza(s, id); });
+  }
+  carta.strade.info.sullAcqua = tolti;
+}
+
 /** Indice per celle (cellaIndice) dei segmenti del tracciato fine del tratto `id` (distanzaStrada, spianaStrade). */
 function indicizza(s, id) {
   const Ci = STRADE.scena.cellaIndice, R = s.raggio, f = s.tratti[id].fine;
@@ -1363,11 +1435,12 @@ export function precalcolaStrade(carta, avanzamento = null) {
       if (++passi % 500 === 0) { let fatti = 0; for (const t of tratti) if (t.fine) fatti++; avanzamento(0.9 * fatti / tot); }
     }
   } else completa(gen);
+  togliSullAcqua(carta);
   fondiConvergenti(carta);
   quoteNodi(carta);
   carta.stradeFini = stradeScena(carta).tratti.map((t) => t.fine && {
     x: Float64Array.from(t.fine.x), z: Float64Array.from(t.fine.z), h: Float64Array.from(t.fine.h), tipo: Uint8Array.from(t.fine.tipo),
-    attraversamenti: t.fine.attraversamenti, semi: t.fine.semi, ok: t.fine.ok,
+    attraversamenti: t.fine.attraversamenti, semi: t.fine.semi, ok: t.fine.ok, ...(t.fine.acqua ? { acqua: true } : {}),
   });
   avanzamento?.(1);
   carta.strade.info.msFini = Math.round(performance.now() - t0);
@@ -1390,6 +1463,10 @@ export function* raffinaStradeAPezzi(carta, cx, cz, raggio = STRADE.scena.zona) 
     if (!tr.fine.ok) {                                // corridoio chiuso (acqua, terrapieni): più largo
       const largo = yield* tracciaTrattoAPezzi(carta, tr, 2.5 * STRADE.scena.corridoio);
       if (largo.ok) tr.fine = largo;
+      else {                                          // un lago fine di qualche km sbarra la valle: giro largo
+        const giro = yield* tracciaTrattoAPezzi(carta, tr, STRADE.scena.giroLargo * STRADE.scena.corridoio);
+        if (giro.ok) tr.fine = giro;
+      }
     }
     innestaAllaPorta(carta, s.tratti, tr);
     indicizza(s, id);
@@ -1463,6 +1540,7 @@ export function percorsiStrade(carta, x0, z0, x1, z1) {
     if (a1 < x0 || a0 > x1 || b1 < z0 || b0 > z1) continue;
     if (!tr.fine) { out.push({ x: tr.px, z: tr.pz, classe: tr.classe }); continue; }
     const f = tr.fine;
+    if (f.x.length < 2) continue;                    // tratto tolto (sull'acqua): niente strada
     // Attraversamenti (ponti e guadi) con il punto di mezzo, per i segni sulla Carta zoomata.
     const attraversamenti = (f.attraversamenti || []).map((at) => ({ ponte: at.ponte,
       x: (f.x[at.a] + f.x[at.b]) / 2, z: (f.z[at.a] + f.z[at.b]) / 2, dx: f.x[at.b] - f.x[at.a], dz: f.z[at.b] - f.z[at.a] }));
@@ -1590,7 +1668,8 @@ function rottaDa(carta, prima, fine) {
 /** Specchi d'acqua interni della Carta: componenti di celle LAGO, con dimensione in km². */
 function specchi(carta) {
   const { cols, rows, acque } = carta, n = cols * rows;
-  const lago = (i) => acque[i] === ACQUA.LAGO || acque[i] === ACQUA.LAGO_COSTIERO;
+  const fine = lagoFine(carta);   // anche i laghi fini (sbarramento, landa) grandi abbastanza: traghetti da pontile a pontile
+  const lago = (i) => acque[i] === ACQUA.LAGO || acque[i] === ACQUA.LAGO_COSTIERO || fine(i);
   const id = new Int32Array(n).fill(-1), dim = [], coda = new Int32Array(n);
   let k = 0;
   for (let s = 0; s < n; s++) {

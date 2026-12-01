@@ -223,7 +223,18 @@ export function reteCarri(carta, tratti = trattiStrade(carta)) {
   const nodi = carta.strade?.nodi ?? [];
   const nodoIn = (x, z) => nodi.find((n) => Math.hypot(n.x * C - x, n.y * C - z) < 3) ?? null;
   const rotte = new Map(), lista = [];
+  // Un tratto tolto perché sull'acqua (js/mondo/strade.js, togliSullAcqua: tracciato fine vuoto) spezza il ramo in due
+  // rotte: il carro non salta da una riva all'altra.
+  const gruppi = [];
   for (const [ramo, ts] of perRamo) {
+    let g = [], k = 0;
+    for (const t of ts) {
+      if (t.fine && t.fine.x.length < 2) { if (g.length) gruppi.push([ramo + 1e6 * k, g]); g = []; k++; continue; }
+      g.push(t);
+    }
+    if (g.length) gruppi.push([ramo + 1e6 * k, g]);
+  }
+  for (const [ramo, ts] of gruppi) {
     const pezzi = [];
     for (const t of ts) {
       const lc = lunghezza(t.px, t.pz);
