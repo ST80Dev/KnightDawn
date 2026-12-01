@@ -34,10 +34,12 @@ export const STRADE = {
     // Larghezze [decise con l'utente, novembre 2026]: sulla maestra due carri si incrociano e una colonna marcia in
     // 6 di fronte (7 m), sulla carrareccia due carri passano con attenzione (4,5 m); sentieri invariati. La banchina
     // della maestra scende a 4 m, così il ripiano scavato nel pendio resta largo come prima (15 m) ma è più carreggiata.
-    maestra: { p0: 0.05, pmax: 0.10, semi: 3.5, banchina: 4, nome: 'strada maestra' },
-    carrareccia: { p0: 0.07, pmax: 0.14, semi: 2.25, banchina: 4.5, nome: 'carrareccia' },
-    mulattiera: { p0: 0.12, pmax: 0.25, semi: 1.4, banchina: 2.5, nome: 'mulattiera' },
-    sentiero: { p0: 0.20, pmax: 0.45, semi: 0.6, banchina: 1.2, nome: 'sentiero' },
+    maestra: { p0: 0.05, pmax: 0.125, semi: 3.5, banchina: 4, nome: 'strada maestra' },
+    carrareccia: { p0: 0.07, pmax: 0.175, semi: 2.25, banchina: 4.5, nome: 'carrareccia' },
+    mulattiera: { p0: 0.12, pmax: 0.31, semi: 1.4, banchina: 2.5, nome: 'mulattiera' },
+    sentiero: { p0: 0.20, pmax: 0.56, semi: 0.6, banchina: 1.2, nome: 'sentiero' },
+    // pmax +25 % (01/12/2026, richiesta dell'utente: salite più ripide nei tratti dritti, meno tornanti; prima
+    // 0,10 / 0,14 / 0,25 / 0,45).
   },
   carta: {
     tornanti: 1.2,              // un dislivello oltre pmax costa come la strada a tornanti (× questo)
@@ -100,7 +102,8 @@ export const STRADE = {
     raccordoEstremi: 30,        // m: agli estremi del tratto la quota resta quella di prima (incroci, porte)
     scarpata: 0.6,              // pendenza massima delle scarpate di taglio e di riporto (~31°)
     raccordo: 18,               // m oltre il bordo entro cui il terreno segue la strada
-    ritorno: 10,                // m per tornare al terreno naturale
+    ritorno: 25,                // m per tornare al terreno naturale (era 10: dove la scarpata non raggiungeva il pendio
+                                // il taglio si chiudeva a parete netta, a denti di sega sui triangoli da 7,8 m)
     cellaIndice: 100,
     zona: 1600,                 // m: tratti raffinati attorno al centro del blocco
     // Attraversamenti (passo 4, ponti e guadi): oltre `guado` m d'acqua un ponte (la stessa soglia del guado a piedi,
@@ -1841,7 +1844,7 @@ const _d = { d: Infinity, lato: 0, semi: 0, h: 0, classe: '' };
  * (al più STRADE.scena.scarpata), poi il terreno naturale. Nell'alveo dei fiumi niente (ponti e guadi a parte).
  */
 /** Pesi della sezione continua (spianaStrade): r = oltre la banchina + asse·distanza dall'asse + minimo (m), peso 1/r⁴. */
-export const SEZIONE = { asse: 0.4, minimo: 0.3 };
+export const SEZIONE = { asse: 0.4, minimo: 0.3, morbido: 8, morbidezza: 3 };
 export function spianaStrade(carta, x, z, h, esito) {
   const inAcqua = esito && !Number.isNaN(esito.livello);
   const S = STRADE.scena;
@@ -1867,11 +1870,22 @@ export function spianaStrade(carta, x, z, h, esito) {
   // terreno è la media pesata di queste quote, con peso che cresce molto vicino all'asse: sull'asse di una strada vale la
   // sua quota (al centimetro anche con l'altra gamba del tornante a pochi metri), fra due gambe una rampa continua.
   let sw = 0, sv = 0;
+  const M = SEZIONE.morbido, Km = SEZIONE.morbidezza;
   for (let k = 0; k < n; k++) {
     const v = _vic[k], e = Math.max(0, v.d - v.semi - v.banchina);
     const f = 1 - smoothstep(S.raccordo, S.raccordo + S.ritorno, e);
-    const l = v.h - e * S.scarpata, u = v.h + e * S.scarpata;
-    const c = h + f * ((h < l ? l : h > u ? u : h) - h);
+    // Fianchi levigati (segnalato dall'utente: «fianchi del terreno segmentati» lungo le strade sul pendio). Lo spigolo
+    // fra ripiano e scarpata e quello fra scarpata e pendio erano netti: il terreno disegnato (triangoli da 7,8 m) li
+    // spezzava a denti di sega. Ora la scarpata parte dolce (rampa quadratica nei primi `morbido` m) e si raccorda al
+    // pendio con un minimo/massimo morbido (`morbidezza` m di quota, pieno oltre `morbido` m): sul ripiano resta esatta.
+    const es = e < M ? e * e / (2 * M) : e - M / 2, K = Km * Math.min(1, e / M);
+    const l = v.h - es * S.scarpata, u = v.h + es * S.scarpata;
+    let cl;
+    if (K > 0) {
+      const a = (h + l + Math.sqrt((h - l) * (h - l) + K * K)) / 2;          // max morbido(h, l)
+      cl = (a + u - Math.sqrt((a - u) * (a - u) + K * K)) / 2;               // min morbido(·, u)
+    } else cl = h < l ? l : h > u ? u : h;
+    const c = h + f * (cl - h);
     const r = e + SEZIONE.asse * v.d + SEZIONE.minimo, w = 1 / (r * r * r * r);
     sw += w; sv += w * c;
   }
