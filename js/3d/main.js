@@ -814,7 +814,8 @@ function cercaScavalcoVicino(dt) {
 // azioni che costano la loro durata in minuti; altrove (e in Libera) la carta ha il nome e una riga.
 const cartaCronista = creaCartaCronista({
   onApri: () => { cronista = true; tasti.clear(); if (_invitoPorta) _invitoPorta.hidden = true; },
-  onChiudi: () => { cronista = null; tasti.clear(); salvaOra(); setTimeout(fineCartaIncarico, 0); setTimeout(controllaChiusuraViaggio, 0); },
+  onChiudi: () => { cronista = null; tasti.clear(); salvaOra(); setTimeout(fineCartaIncarico, 0); setTimeout(controllaChiusuraViaggio, 0);
+    setTimeout(() => { if (!cartaCronista.aperta && !_sceltaViaggio) _fazioneEvento = null; }, 0); },   // evento in terra nemica chiuso con Esc
 });
 const ESCI = { testo: 'Esci', scegli: () => cartaCronista.chiudi() };
 
@@ -1340,6 +1341,7 @@ function aggiornaAvvisi(dt) {
   controllaServizio();                           // G3 passo 3: prova, paga del signore
   controllaBorghiNemici();                       // G3 passo 3: porte chiuse ai colori nemici, riconoscimento
   controllaIncarichi();
+  controllaNemici();                             // lotto 6: incontri in terra nemica
   controllaFame();
   if (inStoria() && Calendar.inVeglia && typeof vegliaMancaInvestitura === 'function' && !vegliaMancaInvestitura(Knight).length
     && !News.sa('veglia.pronto')) {
@@ -1386,7 +1388,7 @@ function annunciaLuoghi(x, z) {
 }
 const contestoEventi = () => ({ casata: nomeCasata(), luogo: luogoAperto, edificio: edificioAperto, dormi: dormiNelBorgo, notizia: annotaNotizia, mangia: mangiaSulPosto,
   trovaSito, storia: inStoria(), casataPartenza: casataPartenza(), casataDi, rivaleDi, rivaliDi: (id) => casate?.rivali(id) ?? [],
-  nomeCasata: (id) => casate?.perId.get(id)?.nome ?? id, fazione: contestoFazione() });
+  nomeCasata: (id) => casate?.perId.get(id)?.nome ?? id, fazione: _fazioneEvento ?? contestoFazione() });
 
 // Scrittoio (J): i fogli delle notizie che il cavaliere ha ricevuto, dal più recente. Mentre è aperto il gioco è fermo.
 const scrittoio = creaScrittoio({
@@ -1506,6 +1508,10 @@ function mostraEventoCasuale(ev, dopo) {
   });
 }
 async function scegliEventoCasuale(ev, o, titolo, dopo) {
+  _sceltaViaggio++;                                      // sulla Carta: il cammino aspetta la fine della scelta
+  try { await _scegliEventoCasuale(ev, o, titolo, dopo); } finally { _sceltaViaggio--; setTimeout(controllaChiusuraViaggio, 0); }
+}
+async function _scegliEventoCasuale(ev, o, titolo, dopo) {
   const prima = istantanea();
   const { righe, combattuto, finita } = await applicaConCombattimenti(o.effects ?? []);
   salvaOra();
@@ -1517,6 +1523,42 @@ async function scegliEventoCasuale(ev, o, titolo, dopo) {
     if (!cartaCronista.aperta) return;
   }
   cartaCronista.mostra({ titolo, testo: o.reply ?? '', righe, opzioni: [{ testo: 'Continua', scegli: dopo }] });
+}
+
+// ─── Incontri in terra nemica (lotto 6; contesto di G3 passo 3: ctx.fazione, rischioTerra) ────────────────────────────
+// Eventi kind 'nemica' (js/data/events_loc.js) dove il cavaliere è in territorio di una rivale del signore: per strada
+// nella Scena (un tiro ogni EVENTI_NEMICI.tratto m fuori dai luoghi) e a ogni Passo sulla Carta (passoDiViaggio).
+// Probabilità per km × moltiplicatoreOstili (1,5 senza insegne, 3 con); il riconoscimento sceglie fra gli eventi.
+const EVENTI_NEMICI = { perKm: 0.012, tratto: 500 };
+let _fazioneEvento = null, _nemiciUltimo = null, _nemiciMetri = 0;
+function eventoNemico(f) {
+  if (!casualiAttivi() || !f?.terraNemica) return null;
+  const ric = Math.random() < f.riconoscimento;
+  _fazioneEvento = f;
+  const ev = Events._pick((x) => x.kind === 'nemica' && (x.where?.riconosciuto == null || x.where.riconosciuto === ric)
+    && (x.where?.insegne == null || x.where.insegne === f.insegne), contestoEventi());
+  _fazioneEvento = null;
+  return ev;
+}
+/** L'evento, con la fazione del punto in cui succede (anche sulla Carta, lontano dalla Scena). */
+function mostraEventoNemico(ev, f, dopo) {
+  _fazioneEvento = f;
+  mostraEventoCasuale(ev, () => { _fazioneEvento = null; dopo(); });
+}
+/** Ogni secondo: il cammino a piedi o in sella fuori dai luoghi, in terra nemica. */
+function controllaNemici() {
+  if (!nelMondo() || !casualiAttivi() || cartaCronista.aperta || riquadroCombattimento.aperto || inPausa || morteAperta) { _nemiciUltimo = null; return; }
+  const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z;
+  const u = _nemiciUltimo; _nemiciUltimo = { x, z };
+  if (!u || vicinoAiLuoghi(x, z)) return;
+  const d = Math.hypot(x - u.x, z - u.z);
+  if (d > 200) return;                                   // un salto (teletrasporto, cambio di Scena): non è cammino
+  if ((_nemiciMetri += d) < EVENTI_NEMICI.tratto) return;
+  _nemiciMetri = 0;
+  const f = contestoFazione();
+  if (!f?.terraNemica || Math.random() >= EVENTI_NEMICI.perKm * EVENTI_NEMICI.tratto / 1000 * f.moltiplicatoreOstili) return;
+  const ev = eventoNemico(f);
+  if (ev) mostraEventoNemico(ev, f, () => cartaCronista.chiudi());
 }
 
 // ─── Investitura (G1 passo 6, docs/EARLY_GAME.md §7): tre riquadri nella Carta del cronista ─────────────────────────
@@ -2360,7 +2402,12 @@ function diCasa(c) {
 }
 function contestoFazione() {
   if (!casate || !knight || scenaAttuale?.tipo !== 'mondo') return null;
-  const qui = casate.casataDi(scenaAttuale.cx + knight.stato.x, scenaAttuale.cz + knight.stato.z);
+  return fazioneIn(scenaAttuale.cx + knight.stato.x, scenaAttuale.cz + knight.stato.z);
+}
+/** Come contestoFazione, in un punto qualunque del mondo (m): per il cammino sulla Carta. */
+function fazioneIn(x, z) {
+  if (!casate) return null;
+  const qui = casate.casataDi(x, z);
   const r = rischioTerra(casate, qui, signoreAttuale()?.id ?? null, Knight.insegne !== false, qui ? Knight.repDi(qui.id) : 0);
   return { casata: qui ? { id: qui.id, nome: qui.nome } : null, signore: signoreAttuale()?.id ?? null, insegne: Knight.insegne !== false,
     terraNemica: r.nemica, moltiplicatoreOstili: r.moltiplicatore, riconoscimento: r.riconoscimento, porteChiuse: r.porteChiuse };
@@ -3619,6 +3666,12 @@ async function passoDiViaggio(p) {
     }
   }
   if (neiLuoghi || !inStoria()) return undefined;
+  // Terra nemica (lotto 6): prima del tiro degli eventi di viaggio; se succede, niente altro in questo Passo.
+  const fz = fazioneIn(p.x, p.z);
+  if (fz?.terraNemica && Math.random() < EVENTI_NEMICI.perKm * (Knight.isMounted() ? VIAGGIO.METRI_PER_PASSO_CAVALLO : VIAGGIO.METRI_PER_PASSO) / 1000 * fz.moltiplicatoreOstili) {
+    const ev = eventoNemico(fz);
+    if (ev) { await finoAllaChiusura(() => mostraEventoNemico(ev, fz, () => cartaCronista.chiudi())); return esito(); }
+  }
   const E = EVENTI_VIAGGIO;
   if (Math.random() >= (Calendar.eNotte() ? E.notte : p.strada ? E.strada : E.fuori)) return undefined;
   const bioma = biomaIn(p.x, p.z);

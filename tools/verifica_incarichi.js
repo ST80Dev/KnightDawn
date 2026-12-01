@@ -473,7 +473,7 @@ async function mondi(semi) {
 const LIMITI_CASUALI = { oro: 12, onore: 1, salute: -16, forza: -15 };
 function eventiCasuali() {
   const ruoli = new Set(['ovile', ...Object.values(G('VEGLIA_EDIFICI')).map(x => x.slice('veglia.'.length))]);
-  const evs = Events.registry.filter(e => e.kind === 'porta' || e.kind === 'sonno');
+  const evs = Events.registry.filter(e => e.kind === 'porta' || e.kind === 'sonno' || e.kind === 'nemica');
   const stati = [];
   for (const oro of [0, 2, 3, 6, 12, 40]) for (const cav of [false, true]) for (const zaino of [[], ['Pane e formaggio', 'Bende di lino'], 'pieno'])
     stati.push({ oro, cav, zaino });
@@ -486,7 +486,8 @@ function eventiCasuali() {
       for (const r of ev.where?.porte || []) if (!ruoli.has(r)) err(id, `porta sconosciuta: ${r}`);
       if (!ev.where?.porte?.length) err(id, 'nessuna porta');
       for (const l of ev.where?.luoghi || []) if (!['borgo', 'villaggio', 'monastero'].includes(l)) err(id, `luogo sconosciuto: ${l}`);
-    } else for (const d of ev.where?.dove || []) if (!['taverna', 'fienile'].includes(d)) err(id, `sonno: posto sconosciuto ${d}`);
+    } else if (ev.kind === 'sonno') { for (const d of ev.where?.dove || []) if (!['taverna', 'fienile'].includes(d)) err(id, `sonno: posto sconosciuto ${d}`); }
+    else for (const k of Object.keys(ev.where || {})) if (!['riconosciuto', 'insegne'].includes(k)) err(id, `terra nemica: filtro sconosciuto ${k}`);
     if (!ev.cooldown) avvisi.push(`${id}: senza cooldown`);
     const nemici = [];
     const cerca = (effs) => { for (const e of effs || []) if (e && e.type === 'combat') { nemici.push(e.enemy); for (const k of ['onWin', 'onFlee', 'onSurrender', 'onDefeat', 'onDeath', 'onStallo']) cerca(e[k]); } };
@@ -494,14 +495,21 @@ function eventiCasuali() {
     for (const n of nemici) if (!Enemies.get(n)) err(id, `nemico sconosciuto: ${n}`);
     let presenti = 0, prove = 0;
     const est = { oro: [0, 0], onore: [0, 0], salute: [0, 0] };
-    for (const st of stati) for (let ora = 0; ora < 8; ora++) {
+    // Terra nemica: il contesto di G3 (ctx.fazione), con e senza signore e insegne.
+    const fazioni = ev.kind !== 'nemica' ? [null] : [true, false].flatMap(insegne => ['casata.S', null].map(signore => ({
+      casata: { id: 'casata.N', nome: 'Casata Nemica' }, signore, insegne, terraNemica: true, moltiplicatoreOstili: insegne ? 3 : 1.5,
+      riconoscimento: insegne ? 1 : 0.3, porteChiuse: insegne })));
+    for (const fz of fazioni) for (const st of stati) for (let ora = 0; ora < 8; ora++) {
       preparaFase('errante', 'cavaliere');
       oraA(ora);
       Knight.oro = st.oro;
       if (st.cav) { Knight.cavallo = G('Items').makeMount('ronzino'); Knight.inSella = true; }
       Knight.zaino = st.zaino === 'pieno' ? Array(Knight.postiZaino()).fill('Torcia') : [...st.zaino];
-      const ctx = Events._ctx({});
+      const extra = fz ? { fazione: fz } : {};
+      const ctx = Events._ctx(extra);
       if (ev.condition && !ev.condition(ctx)) continue;
+      if (fz && ev.where?.insegne != null && ev.where.insegne !== fz.insegne) continue;
+      if (typeof ev.text === 'function') ev.text(ctx);
       presenti++;
       const disp = ev.options.filter(o => !o.prereq || o.prereq(ctx));
       if (!disp.length) err(id, `nessuna scelta disponibile (oro ${st.oro}, ora ${ora})`);
@@ -509,7 +517,12 @@ function eventiCasuali() {
       for (const o of disp) for (let i = 0; i < 25; i++) {
         ripristina(base);
         const o0 = Knight.oro, on0 = Knight.onore, s0 = Knight.salute.cur, f0 = Knight.forza.cur;
-        try { Events.applyEffects(o.effects || [], {}); } catch (e) { err(id, `«${o.text}»: ${e.message}`); break; }
+        const rep0 = JSON.stringify(Knight.reputazione);
+        try { Events.applyEffects(o.effects || [], extra); } catch (e) { err(id, `«${o.text}»: ${e.message}`); break; }
+        for (const r of Knight.reputazione) {
+          const prima = (JSON.parse(rep0).find(x => x.id === r.id) || { val: 0 }).val;
+          if (Math.abs(r.val - prima) > 2) err(id, `«${o.text}»: stima di ${r.id} ${r.val - prima}`);
+        }
         prove++;
         const d = { oro: Knight.oro - o0, onore: Knight.onore - on0, salute: Knight.salute.cur - s0 };
         for (const k of Object.keys(est)) { est[k][0] = Math.min(est[k][0], d[k]); est[k][1] = Math.max(est[k][1], d[k]); }
@@ -522,7 +535,7 @@ function eventiCasuali() {
       }
     }
     if (!presenti) err(id, 'non si presenta in nessuno stato provato');
-    righe.push(`${errori.some(x => x.startsWith(id + ':')) ? '✗' : '✓'} ${id} (${ev.kind}): in ${presenti}/${stati.length * 8} stati, ${prove} prove; ` +
+    righe.push(`${errori.some(x => x.startsWith(id + ':')) ? '✗' : '✓'} ${id} (${ev.kind}): in ${presenti}/${fazioni.length * stati.length * 8} stati, ${prove} prove; ` +
       `oro ${est.oro.join('…')}, Onore ${est.onore.join('…')}, Salute ${est.salute.join('…')}`);
   }
   return { righe, n: evs.length };
