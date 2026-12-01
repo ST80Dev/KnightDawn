@@ -2789,6 +2789,52 @@ Alberi del blocco:
 
 Sagome lontane al massimo 29.449.
 
+### Alberi delle paludi (dicembre 2026)
+
+Richiesta dell'utente: paludi meno spoglie. Ci vogliono gruppi di alberi palustri, canneti al bordo dell'acqua e
+niente conifere. Regole (`VEGETAZIONE.palude`):
+- **Alberi palustri** (sagoma di riva: salici, ontani) a gruppi su ~110 m, più fitti lungo i margini della palude.
+- **Acqua bassa.** Gli alberi stanno anche nell'acqua fino a 15 cm (dossi del fondo colmato). L'acqua più fonda
+  conta come acqua: lì niente alberi.
+- **Canneti** nell'acqua fino a 35 cm e sulla riva delle chiazze.
+- **Niente conifere né pini**; poco legno morto.
+- **Pochi sassi** nel fango.
+
+Prima le chiazze non contavano come acqua: gli alberi, quasi tutti conifere, nascevano anche dentro l'acqua.
+
+Palude più grande del seme 570549 (blocco 35276,32104: 2,0 km² di palude, 62 % a chiazze), oggetti per km² di palude:
+
+| oggetto | prima | ora |
+|---|---|---|
+| alberi | 900 (conifere 616, secchi 283) | 1.755 (salici e ontani 1.750) |
+| canne | 11.179 | 18.409 |
+| sassi | 2.703 | 1.130 |
+
+Alberi dell'intero blocco: 9.175 → 14.078.
+### Massi e pendenza (dicembre 2026)
+
+Segnalazione dell'utente: «il pendio è molto inclinato e ci sono massi enormi che in teoria non riuscirebbero a rimanere
+in pendenza e franerebbero». Causa: la regola delle frane metteva massi più grandi e più fitti proprio sui pendii di
+22–38°.
+
+Ora (`VEGETAZIONE.massiPendenza`), secondo la pendenza fine del terreno:
+- tra 18° e 34° la scala dei massi cala fino a ¼ e il loro numero fino a 0,3 volte;
+- oltre 40° non ci sono massi;
+- restano sassi, rupi e guglie;
+- i massi grandi restano in piano e ai piedi dei pendii.
+
+Misure sul seme 570549, 5 blocchi di montagna. Massi «grandi» = scala > 3.
+
+| pendenza | massi prima → ora | grandi prima → ora | scala massima prima → ora |
+|---|---|---|---|
+| 0–20° | 2.616 → 2.607 | 141 → 140 | 4,7 → 4,7 |
+| 20–30° | 1.242 → 818 | 108 → 6 | 5,3 → 3,5 |
+| 30–38° | 2.489 → 757 | 387 → 0 | 7,4 → 1,9 |
+| oltre 38° | 7.281 → 346 | 1.140 → 2 | 7,4 → 6,8 |
+
+I casi oltre 38° che restano dipendono dal modo di misurare (pendenza del vertice, non del triangolo). Sono oggetti
+del blocco: la Carta non cambia.
+
 ## Vista meno lunga dalle alture (novembre 2026)
 
 Segnalato dall'utente: da un'altura di 1500 m si vedeva quasi tutta la mappa (fisicamente possibile solo con aria
@@ -4803,6 +4849,24 @@ e nelle quote di strade vicine:
   quote comuni). Capi di strada nel nulla su 5 semi: 67 → 21 (i restanti sono agli approdi). Porte raggiunte invariate.
   Tempo invariato entro il rumore (+0,2 s). `VERSIONE_GENERATORE` `+strade-affiancate-1`.
 
+## Strade sul ripido: tornanti lunghi e larghi (01/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente: tornante con «dislivello interno eccessivo che piega l'interno strada»; poi la richiesta: gambe
+lunghe lungo il pendio e meno tornanti. Causa: la ricerca su celle di 20 m faceva l'apice con raggio 2–4 m (le gambe a
+±10 m dall'apice distavano 3 m) e, con un'inversione che costava solo 60 m, salite a «scala» con tornanti ogni 20–30 m.
+- `STRADE.scena.svolta` 60 → 600 m equivalenti: gambe lunghe, pochi tornanti.
+- `allargaTornanti` (`STRADE.scena.tornante`): dove c'è posto (niente altro pezzo della strada vicino, almeno ~60 m di
+  strada fino al tornante vicino) l'apice diventa un arco di raggio 12/10/6/3 m (maestra, carrareccia, mulattiera,
+  sentiero), le gambe si allargano fino a lì. L'arco è piano e anche l'interno della curva è un piazzale piano (`piazzali`
+  nel tracciato, nella sezione del terreno come un disco); le gambe ripartono al più a pmax. Se l'arco non può restare
+  piano (tornanti vicini con troppo dislivello) o è vicino all'acqua, curva larga senza piazzale. Se un piazzale tocca
+  un'altra strada, il tratto si ricerca senza allargare quel tornante (`tornantiSuAltre`).
+- Misura (main → ramo, 570549 / 825636): tornanti stretti 600 → 25 e 40 → 0; tornanti a meno di 70 m l'uno dall'altro
+  126 → 6 e 18 → 0; bordi della carreggiata oltre 25 cm dal piano 1,9 → 0,41 % e 0,65 → 0,16 %; carreggiata inclinata di
+  traverso oltre 8 % 1,5 → 0,29 % e 0,42 → 0,10 %; strada oltre 1,5 × pmax 0,27 → 0,16 % e 0,14 → 0,12 %; km di strade
+  −2 %. Sui piazzali: interno piano (scarto 0), inclinazione trasversale sull'arco 0 in mediana. Tempo invariato.
+  `VERSIONE_GENERATORE` `+tornanti-1`.
+
 ## Fuori dal prototipo (non farlo ora)
 
 Multiplayer, server/VPS, NPC con IA, mobile/touch, modelli esterni, combattimento in 3D, ombre di
@@ -5167,6 +5231,28 @@ solo dai salti oltre il 30 %; un torrente che scende uniforme al 10–25 % non n
   il tetto di sbuffi per blocco).
 - Solo `js/3d/acqua.js`; nessun cambio al generatore. Costo GPU da misurare (F4) sul torrente.
 
+## ACQUE: anse proporzionate e irregolari, niente fiume doppio (01/12/2026) — fatto, misurato, da provare
+
+Segnalazione dell'utente: fiumi a zig-zag regolare con anse di pochi metri, e un torrente «doppio» (due nastri intrecciati).
+Cause: λ = 11 × la larghezza con un minimo di 110 m e ω pieno anche sui fiumi piccoli (sinuosità ~1,9 ovunque, onda regolare);
+le lanche, archi specchiati delle anse, sui fiumi stretti cadevano fra le anse vicine; le anse di un fiume attraversavano un
+affluente che gli scorre accanto nella stessa piana.
+- `MEANDRI`: λ = 13 × la larghezza, almeno 260 m; ω da 0,35 × (bacino 150 km²) a pieno (2500 km²); ampiezza e λ variano da
+  un'ansa all'altra (`irregolare`, `varia`); le anse non passano a meno di `distacco` (30 m + larghezze) da un altro corso,
+  lontano dalle confluenze.
+- `LANCHE`: solo sui fiumi con semilarghezza ≥ 6 m, anse alte ≥ 35 m, e lontane 30 m da ogni punto del corso: ora rare
+  (0–1 per seme contro 0–63).
+- Misure su 4 semi: mezza onda p50 da 54–57 a 121–128 m, p5 da 13 a 29–32 m; punti di corso con un altro corso entro 30 m
+  (lontano dalle confluenze) da 32–1197 a 0. Sbocchi e piana invariati.
+- **Fiumi paralleli nelle piane** (segnalato dall'utente su tutti i mondi): la piana della #385 era un piano inclinato solo lungo
+  l'asse, e il deflusso a 8 direzioni faceva scendere gli affluenti paralleli al fiume per decine di km. Ora (`ALLUVIONI`): la
+  piana sale allontanandosi dal fiume (`laterale` 1,5 %, ±60 %, più un'ondulazione `mossa` di 4 m su 1,4 km lontano dall'alveo),
+  alza il terreno al più `alza` 3 m (alzarlo tutto sbarrava le valli laterali), e su richiesta dell'utente è più stretta
+  (`piatta` ~0,6–1,5 km per lato invece di 1,2–3; `taglio` 45 m invece di 80).
+- Misure (4 semi): km paralleli (un altro corso a 80–500 m, direzione entro 18°) dal 17–23 % al 5–9 % dei km; lontano 700 m
+  dalle confluenze dal 9–15 % allo 0,3–1,4 %. Km di fiume da 1562–2173 a 948–1178 (ef0433c: 1361–1680). Laghi +2–28 % di
+  superficie, paludi più numerose e più piccole; rocche spostate 4–13 per seme; villaggi e mulini invariati.
+
 ## ACQUE: paludi più varie, fiumi sinuosi nelle paludi (01/12/2026) — fatto, misurato, da provare
 
 Segnalazione dell'utente: troppi specchi d'acqua piccoli, tutti uguali e distribuiti in modo regolare; il fiume attraversa la
@@ -5174,6 +5260,13 @@ palude dritto come una strada.
 - **Chiazze** (`CHIAZZE`, `chiazza`): il micro-rilievo somma una scala larga (`larga` 140 m, peso `pesoLargo` 1,8: stagni
   ampi e tratti asciutti) e una fine (`scala` 32 m), su coordinate piegate (`piega` 14 m). Stessa acqua (50 % della palude);
   specchi da 8508 a 3332 (570549) e da 1369 a 534 (48213), p90 dell'area da ~2600–3600 a 1600–4600 m², i più grandi ettari.
-- **Meandri nelle paludi** (`meandri`): il peso della palude conta come la piana alluvionale e lì serpeggiano anche i corsi
-  sotto `MEANDRI.bacino`. Sinuosità dei fiumi nelle paludi da 1,28–1,47 a 1,63–1,78.
+- **Meandri nelle paludi** (`meandri`): il peso della palude conta come la piana alluvionale (solo per i corsi sopra
+  `MEANDRI.bacino`: i minori restano come sono, dopo la segnalazione sullo zig-zag).
+- **Margine irregolare** (`MARGINE_PALUDE`, segnalato dall'utente: un bordo dritto lungo un lato intero): in `pesoPalude` la
+  distanza dalla riva (passi di 62,5 m) si sposta di un rumore di ±1,3 passi su ~110 m; l'interno (oltre 3 passi) non cambia.
+  Il bordo dritto del colore del terreno viene però anche dal bioma PALUDE della cella da 1 km in `vegetazione.js` (sessione
+  VEGETAZIONE).
+- **Niente villaggi, ovili e mulini nelle paludi** (`SITI.palude`, `vicinoPalude`): entro 300 m da una palude il sito non è
+  all'asciutto (`fuoriAcqua`) e si sposta. Su 4 semi: 9–16 villaggi e 1–6 mulini per seme spostati; numeri per tipo invariati;
+  nessuna rocca e nessun ovile era entro 300 m. Un dosso rialzato dentro la palude il generatore non lo distingue.
 - Sbocchi e piana invariati (0 fiumi senza sbocco; pelo sopra il terreno di fianco 1 %).
