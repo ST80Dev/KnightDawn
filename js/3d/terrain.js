@@ -158,15 +158,17 @@ COLORI_SCENA[BIOMA.PIANURA_S] = new THREE.Color('#b5a868');      // prati secchi
 COLORI_SCENA[BIOMA.COLLINA] = new THREE.Color('#9aa65a');
 COLORI_SCENA[BIOMA.FORESTA] = new THREE.Color('#41652c');
 COLORI_SCENA[BIOMA.MONTAGNA] = new THREE.Color('#87975a');       // pascoli d'alta quota
-COLORI_SCENA[BIOMA.ROCCIA] = new THREE.Color('#8e8678');
+COLORI_SCENA[BIOMA.ROCCIA] = new THREE.Color('#87888a');
 COLORI_SCENA[BIOMA.NEVE] = new THREE.Color('#dde3ea');
 COLORI_SCENA[BIOMA.GHIACCIO] = new THREE.Color('#c3d3df');
 COLORI_SCENA[BIOMA.SABBIA] = new THREE.Color('#d6bf8a');
 COLORI_SCENA[BIOMA.PALUDE] = new THREE.Color('#5f7048');
 COLORI_SCENA[BIOMA.FIUME] = COLORI_SCENA[BIOMA.PIANURA];
-const COLORE_ROCCIA = new THREE.Color('#8f877a');
-const COLORE_ROCCIA_SCURA = new THREE.Color('#6c665e');
-const COLORE_GHIAIONE = new THREE.Color('#9d978b');
+// Roccia grigia fredda (segnalato dall'utente: versanti a 30–40° «sterrati color sabbia», poco credibili): prima
+// #8f877a / #6c665e / #9d978b, un grigio caldo che sotto la luce della sera si leggeva come sabbia.
+const COLORE_ROCCIA = new THREE.Color('#88898b');
+const COLORE_ROCCIA_SCURA = new THREE.Color('#5f6265');
+const COLORE_GHIAIONE = new THREE.Color('#999a9a');
 // Neve (docs/GRAFICA_3D.md): un bianco freddo che al sole pieno NON satura. Con '#f1f3f6' ogni faccia rivolta al sole
 // usciva a 255 (misurato): salita e discesa avevano lo stesso colore, e la luce calda la rendeva color crema.
 // Nel materiale per pixel (materialeSuolo) la neve vira all'azzurro-grigio delle ombre sui versanti (pendenza della

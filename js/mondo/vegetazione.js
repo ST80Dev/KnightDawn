@@ -39,9 +39,10 @@ export const COPERTURA = {
   // bilineari delle 4 celle si accentuano con la potenza `nitidezza` (8: passaggio largo ~140 m). Il clima
   // (temperatura, umidità) resta continuo. Lontano la griglia degli anelli ammorbidisce da sola.
   bordo: { spostamento: 350, lunghezza: 1600, ottave: 4, nitidezza: 8 },
-  roccia: [35, 41],                               // gradi: dal prato (o bosco) alla roccia (prima 32–44: sfumato)
+  roccia: [35, 44],                               // gradi: dal prato (o bosco) alla roccia (prima 35–41, e 32–44)
   rocciaBosco: [41, 47],
-  rocciaAlta: [21, 27],                           // gradi, sopra il limite degli alberi e nei biomi di montagna
+  rocciaAlta: [28, 38],                           // gradi, sopra il limite degli alberi e nei biomi di montagna (prima
+                                                  // 21–27: pendii medi di montagna tutti di pietra, segnalato dall'utente)
   affioramenti: { lunghezza: 90, soglia: [0.27, 0.35], pendenza: [15, 26] },   // chiazze di roccia sui pendii medi
   ghiaioni: { sotto: [3, 6], quanto: 0.25 },      // °C sotto il limite degli alberi: detriti anche sui pendii dolci
   scalaPendenza: 62.5,                            // m: pendenza per il colore su questa scala (come l'orizzonte vicino)
