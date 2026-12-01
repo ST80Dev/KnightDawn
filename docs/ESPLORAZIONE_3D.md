@@ -5311,6 +5311,29 @@ distanze diverse, e il fiume non deve tenere la direzione rettilinea. Misurato: 
 - Limite: provato a ω più alti (1,6–1,9) e λ più lunghe: le anse si chiudono ad anello, raddoppiano i corsi vicini e le
   pieghe; il guadagno visibile viene dalla deriva.
 
+## ACQUE: fiumi che toccano i laghi, rotte solo sull'acqua (01/12/2026) — fatto, misurato, da provare
+
+Segnalazioni dell'utente (Carta): fiumi fra laghi che finiscono a decine o centinaia di metri dalla riva, a trattini o senza
+toccare nessuno dei due specchi; una rotta di traghetto che scende per 2 km su terra da un laghetto a monte.
+- **Capi nell'acqua** (`spezzaNeiLaghi`): il corso tagliato in un lago finiva all'ultimo punto fuori (a 30–50 m dall'acqua
+  delle Scene) e ripartiva dal primo fuori; ora entra di due punti nel lago e riparte da tre punti dentro. I laghi della Carta
+  contano come acqua solo sotto il pelo (`inLago`: 0,2 m sotto, prima fino a 0,5 m sopra).
+- **Rotte sulla griglia fine** (`rottaFine` in strade.js): la rotta delle celle di 1 km passava sulla terra (20 tratte di lago
+  su 35 in 4 semi, fino a 5 km); un laghetto fine che tocca in diagonale una cella del lago diventava lo stesso specchio. Ogni
+  tratta di lago si ricalcola fra l'acqua davanti ai due pontili sulla griglia del terreno base (Dijkstra a 8 direzioni, niente
+  diagonali a cavallo di un capo), accorciata a vista con acqua sui quattro nodi attorno; senza acqua che li unisca la tratta
+  non c'è (`statistiche.traghetti.senzaAcqua`).
+- Verifica in Node su 10 semi: capi di corso a più di 20 m da acqua o da un altro corso (foci, e partenze dopo un lago via
+  `registraRipartenze`) da 160–223 per seme a 0; tratti di rotta su terra (oltre 30 m) da 20 tratte su 35 a 0. Tratte tolte
+  0–3 per seme, nessun luogo irraggiungibile; villaggi invariati, rocche spostate 0–2.
+- **Bordo esterno delle paludi** (segnalato dall'utente: contorno a gradini rettilinei di ~60 m con angoli retti, isole interne
+  tonde): il margine seguiva la griglia di 62,5 m (`pesoPalude` interpolato fra celle 0/1, e il rumore del margine poteva solo
+  ritirarlo) e gli specchi erano quadrati di 15,6 m tutti interi. Ora la distanza dalla riva si legge su coordinate piegate
+  (`MARGINE_PALUDE.piega` 45 m), mediata su 5 punti a mezzo passo e spostata da un rumore di ±1,6 passi su 70 m, anche verso
+  fuori; l'acqua di palude arriva fino a peso 0,05 (`livelloPalude`); al margine acqua.js disegna celle di 7,8 m e ai vertici
+  asciutti lo specchio scende sotto il terreno (la riva è dove lo incontra). Misura sul bordo esterno delle 3 paludi più grandi
+  (tratto entro 1,5 m da una retta): caso peggiore da 96 a 32 m (48213); gli altri 32 m prima e dopo (curve dolci, raggio ≥ 85 m).
+
 ## ACQUE: rapide con sbuffi invece della schiuma a ghirigori (01/12/2026) — fatto, da provare
 
 Decisione dell'utente: la schiuma animata delle rapide (#387, texture bianca a ghirigori nello shader) compariva anche
