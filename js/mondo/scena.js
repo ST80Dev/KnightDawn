@@ -756,14 +756,18 @@ export function fiumiFini(carta, avanzamento = null) {
       if (cc >= 0 && rr >= 0 && cc < carta.cols && rr < carta.rows) vicinoLago[rr * carta.cols + cc] = 1;
     }
   }
-  const foce = new Uint8Array(n);
+  // Emissari (segnalato dall'utente: laghi con decine di immissari e nessun corso in uscita): nel mondo generato i laghi
+  // della Carta non sono più foci ma celle d'acqua (`inLago`) che il riempimento attraversa; l'acqua esce dallo sfioro più
+  // basso del rilievo fine col bacino di tutti gli immissari, e il corso si spezza dentro il lago (spezzaNeiLaghi). Nella
+  // modalità reale restano foci.
+  const foce = new Uint8Array(n), inLago = new Uint8Array(n);
   for (let r = 0; r < nz; r++) for (let q = 0; q < nx; q++) {
     const i = r * nx + q;
     if (g[i] <= 0 || q === 0 || r === 0 || q === nx - 1 || r === nz - 1) { foce[i] = 1; continue; }
     const c = Math.min(carta.cols - 1, Math.floor(q * P / C)), rr = Math.min(carta.rows - 1, Math.floor(r * P / C));
     if (vicinoLago[rr * carta.cols + c]) {
       const L = livelloLago(carta, q * P, r * P);
-      if (!Number.isNaN(L) && g[i] <= L + 0.5) foce[i] = 1;
+      if (!Number.isNaN(L) && g[i] <= L + 0.5) { if (carta.rilievoFine) foce[i] = 1; else inLago[i] = 1; }
     }
   }
   // Riempimento delle conche (priority flood, mucchio binario) e direzioni: ogni cella scende verso chi l'ha raggiunta.
@@ -800,8 +804,10 @@ export function fiumiFini(carta, avanzamento = null) {
   let lagoDi = null;
   carta.laghetti = []; carta.paludi = [];
   if (!carta.rilievoFine) {
-    const S = laghiSbarramento(g, fill, bacino, foce, nx, nz, P);
-    lagoDi = S.lagoDi; carta.laghetti = S.laghi; carta.paludi = S.colmate;
+    const S = laghiSbarramento(g, fill, bacino, foce, nx, nz, P, inLago);
+    lagoDi = S.lagoDi;
+    for (let i = 0; i < n; i++) if (inLago[i]) lagoDi[i] = S.laghi.length;   // oltre gli indici dei laghetti
+    carta.laghetti = S.laghi; carta.paludi = S.colmate;
     paludiSullaCarta(carta, S.colmate);
   }
   // Rete in tronchi: per ogni cella di fiume, il ramo a monte col bacino maggiore.
@@ -926,14 +932,14 @@ export const SBARRAMENTI = {
   lago: 9, palude: 0.5, cella: 0.35,
   massima: 20,                  // km²: tetto di un lago o di una palude (oltre, solo la parte più bassa)
 };
-function laghiSbarramento(g, fill, bacino, foce, nx, nz, P) {
+function laghiSbarramento(g, fill, bacino, foce, nx, nz, P, inLago) {
   const S = SBARRAMENTI, n = nx * nz, ha = P * P / 1e4;
   const comp = new Uint8Array(n), lagoDi = new Int32Array(n).fill(-1), laghi = [], colmate = [];
-  const sotto = (i) => !foce[i] && fill[i] > g[i] + 1e-4;
+  const sotto = (i) => !foce[i] && !inLago[i] && fill[i] > g[i] + 1e-4;
   const coda = new Int32Array(n), DQ = [1, -1, 0, 0, 1, 1, -1, -1], DR = [0, 0, 1, -1, 1, -1, 1, -1];
   for (let s = 0; s < n; s++) {
     if (comp[s] || !sotto(s)) continue;
-    let fine = 0, livello = Infinity, fiume = false;
+    let fine = 0, livello = Infinity, fiume = false, riva = false;
     coda[fine++] = s; comp[s] = 1;
     for (let t = 0; t < fine; t++) {
       const i = coda[t], q = i % nx, r = (i - q) / nx;
@@ -943,10 +949,11 @@ function laghiSbarramento(g, fill, bacino, foce, nx, nz, P) {
         const qq = q + DQ[d], rr = r + DR[d];
         if (qq < 0 || rr < 0 || qq >= nx || rr >= nz) continue;
         const j = rr * nx + qq;
+        if (inLago[j]) riva = true;
         if (!comp[j] && sotto(j)) { comp[j] = 1; coda[fine++] = j; }
       }
     }
-    if (!fiume) continue;
+    if (!fiume || riva) continue;                        // la riva di un lago della Carta: è già lago
     // Livello: lo sfioro (il riempimento sale di 1 mm a cella verso l'interno: il minimo è il bordo), meno la breccia.
     livello -= S.breccia;
     // Tetto (`massima` km²): una conca più grande (un fondovalle intero) tiene solo il lago della parte più bassa.
