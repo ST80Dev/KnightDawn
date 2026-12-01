@@ -5333,3 +5333,16 @@ toccare nessuno dei due specchi; una rotta di traghetto che scende per 2 km su t
   fuori; l'acqua di palude arriva fino a peso 0,05 (`livelloPalude`); al margine acqua.js disegna celle di 7,8 m e ai vertici
   asciutti lo specchio scende sotto il terreno (la riva è dove lo incontra). Misura sul bordo esterno delle 3 paludi più grandi
   (tratto entro 1,5 m da una retta): caso peggiore da 96 a 32 m (48213); gli altri 32 m prima e dopo (curve dolci, raggio ≥ 85 m).
+
+## ACQUE: rapide con sbuffi invece della schiuma a ghirigori (01/12/2026) — fatto, da provare
+
+Decisione dell'utente: la schiuma animata delle rapide (#387, texture bianca a ghirigori nello shader) compariva anche
+sull'acqua calma alle confluenze (il pelo dell'affluente scende a quello del fiume in pochi metri) e non piace. Tolta
+(`aRapida`, `ACQUA_SCHIUMA`). Dove il pelo scende davvero (oltre `CASCATE.torrente` 5 %, misurato su almeno 30 m) ci sono
+sbuffi come alle cascate, uno ogni 10 m di caduta, più piccoli e con meno punti dove la pendenza è bassa (pieni al 30 %).
+Anche la schiarita bianca delle cascate misura la pendenza su almeno 15 m (prima fra punti a 2,5 m: si accendeva sul salto
+della confluenza). Solo `js/3d/acqua.js`; lo shader dell'acqua torna più leggero (niente calcolo per pixel della schiuma).
+- **Riva dei fiumi** (segnalato dall'utente: «il bordo sfumato sembra aria che si spande nel sottobosco»): i vertici di bordo
+  del nastro (`FIUME_SCENA.alfa` era 0 ai bordi, e `sollevaSuTerreno` li alzava sul pendio della sponda) restano al pelo,
+  opachi, e finiscono sotto la sponda: la riva è dove il terreno incontra l'acqua. La larghezza dei bordi varia di ±12 % su
+  9–23 m (`FIUME_SCENA.riva`) per piccole ondulazioni dove la sponda è bassa.
