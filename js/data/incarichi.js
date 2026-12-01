@@ -1198,3 +1198,133 @@ Incarichi.registra({
   ricompensa: { oro: 6, esperienza: 10 },
   fallimento: { testo: 'La ruota del mulino resta all\'asciutto.', esperienza: 2 },
 });
+
+// ═══ Lotto 7 (2/12/2026): servizio del signore, due seguiti ═════════════════════════════════════════════════════════
+
+// ─── Il tributo del villaggio (servizio per il signore giurato) ──────────────
+Incarichi.registra({
+  id: 'errante.tributo', fase: 'errante', titolo: 'Il tributo', rischio: 2, committente: 'casata', giurata: true,
+  requisiti: () => _giorno(),
+  offerta: {
+    dove: { porta: 'palazzo', luogo: 'borgo' }, chi: 'Il siniscalco', prob: 0.5, durata: 3,
+    testo: 'Il siniscalco della {casata} ti porge un rotolo col sigillo. «Il villaggio qui vicino non ha pagato il tributo di san Michele. Tu servi la casata: va\' a riscuoterlo. Con le buone, se basta.»',
+    accetta: 'Obbedire',
+    voce: { chi: 'Voce di palazzo', testo: 'Il siniscalco cerca un cavaliere giurato per riscuotere un tributo arretrato.' },
+  },
+  scadenza: 3 * 24 * 60,
+  inizio: 'villaggio',
+  tappe: {
+    villaggio: {
+      dove: { sito: ['villaggio'], max: 12000 }, ore: 'giorno', proposito: 'Riscuotere il tributo al villaggio.',
+      titolo: 'Il villaggio', testo: 'Il capovilla ti riceve sulla soglia, il cappello in mano. Dietro di lui granai mezzi vuoti. «La grandine, signore. Non abbiamo niente. Se prendete il grano, l\'inverno ci ammazza.»',
+      opzioni: [
+        { text: 'Pretendere il tributo intero', minuti: 60, caso: [
+          { p: 0.7, vai: 'riscosso', reply: 'Pagano, in silenzio. Le donne guardano dalla porta.' },
+          { p: 0.3, vai: 'rivolta', reply: 'Un giovane afferra un forcone. «Questo no!»' }] },
+        { text: 'Prendere la metà e garantire tu per il resto', minuti: 45, vai: 'meta', reply: 'Il capovilla ti stringe la mano tra le sue.' },
+        { text: 'Pagare tu il tributo (10 oro)', prereq: ctx => ctx.knight.oro >= 10, prereqLabel: '(servono 10 oro)',
+          effects: [{ type: 'oro', delta: -10 }], vai: 'riscosso', reply: 'Conti le monete sul tavolo del capovilla. Lui non sa cosa dire.' },
+        NON_ORA,
+      ],
+    },
+    rivolta: {
+      dove: { qui: true }, proposito: 'Il villaggio.',
+      titolo: 'I forconi', testo: 'Cinque, sei contadini con forconi e bastoni. Hanno paura, ma non si spostano.',
+      opzioni: [
+        { text: 'Disperderli con la spada', combat: { enemy: 'popolo.avventori', vittoria: 'riscosso', stallo: 'fallito', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Lasciar perdere e tornare a mani vuote', vai: 'fallito', reply: 'Ti guardano andare via senza gioia.' },
+      ],
+    },
+    riscosso: {
+      dove: { porta: 'palazzo' }, proposito: 'Consegnare il tributo al siniscalco.',
+      titolo: 'Il siniscalco', testo: 'Il siniscalco pesa il sacchetto e annota sul registro.',
+      opzioni: [{ text: 'Consegnare', minuti: 15, vai: 'riuscito', reply: '«La casata non dimentica chi la serve.»' }, NON_ORA],
+    },
+    meta: {
+      dove: { porta: 'palazzo' }, proposito: 'Portare la metà del tributo e la tua parola per il resto.',
+      titolo: 'Il siniscalco', testo: 'Il siniscalco guarda il sacchetto mezzo vuoto, poi te.',
+      opzioni: [{ text: 'Dare la tua parola per il resto', minuti: 15, vai: 'riuscito', ricompensa: { oro: 2, onore: 1, esperienza: 10, rep: { committente: 0 } },
+        reply: '«La tua parola. Bene. Che valga quanto il grano.»' }, NON_ORA],
+    },
+  },
+  ricompensa: { oro: 6, esperienza: 10, rep: { committente: 1 } },
+  fallimento: { testo: 'Il tributo non arriva. Il siniscalco lo annota accanto al tuo nome.', esperienza: 2, rep: { committente: -1 } },
+});
+
+// ─── I nomi della compagnia (seguito della paga del capitano) ────────────────
+Incarichi.registra({
+  id: 'errante.compagnia', fase: 'errante', titolo: 'I nomi della compagnia', rischio: 1, serveFatti: ['capitano.grotta'],
+  offerta: {
+    dove: { porta: 'cappella', luogo: 'ovunque' }, chi: 'Una vedova', prob: 0.5, durata: 5,
+    testo: 'Una donna vestita di nero ti ferma sulla soglia della cappella. «Siete voi che avete trovato la cassetta del capitano? Mio marito era nella compagnia. Dicono che ci fosse una lista. Ditemi solo se il suo nome c\'era, e se qualcuno ha detto una messa per loro.»',
+    accetta: 'Promettere di aiutarla',
+    voce: { chi: 'Voce di sagrestia', testo: 'Una vedova chiede notizie della compagnia di un capitano morto anni fa.' },
+  },
+  scadenza: 5 * 24 * 60,
+  inizio: 'eremo',
+  tappe: {
+    eremo: {
+      dove: { sito: ['eremo', 'ospizio'], max: 15000 }, ore: 'giorno', proposito: 'Chiedere all\'eremita una messa per la compagnia.',
+      titolo: 'L\'eremita', testo: 'L\'eremita ti riconosce. «La compagnia. Sì, ricordo i nomi: li ho scritti anch\'io, quella notte.»',
+      opzioni: [
+        { text: 'Chiedere una messa per i morti della compagnia (2 oro)', prereq: ctx => ctx.knight.oro >= 2, prereqLabel: '(servono 2 oro)',
+          effects: [{ type: 'oro', delta: -2 }], minuti: 60, vai: 'vedova', reply: 'La campana dell\'eremo suona per un\'ora. Il nome c\'è.' },
+        { text: 'Chiedere solo il nome', minuti: 20, vai: 'vedova', reply: 'L\'eremita scorre la pergamena col dito. Il nome c\'è.' },
+        NON_ORA,
+      ],
+    },
+    vedova: {
+      dove: { porta: 'cappella' }, proposito: 'Tornare dalla vedova.',
+      titolo: 'La vedova', testo: 'La donna ti aspetta sui gradini, come se non se ne fosse mai andata.',
+      opzioni: [
+        { text: 'Dirle che il nome c\'era', minuti: 15, vai: 'riuscito', reply: 'Chiude gli occhi. «Allora non è sparito. Grazie, cavaliere.»' },
+        { text: 'Dirle anche della messa', serveFatto: 'capitano.grotta', minuti: 15, vai: 'riuscito', ricompensa: { onore: 2, esperienza: 6 },
+          reply: 'Ti bacia la mano prima che tu possa ritrarla.' },
+        NON_ORA,
+      ],
+    },
+  },
+  ricompensa: { onore: 1, esperienza: 6 },
+  fallimento: { testo: 'La vedova continuerà ad aspettare.', esperienza: 1 },
+});
+
+// ─── La lite dei mulini (seguito della chiusa del mulino) ────────────────────
+Incarichi.registra({
+  id: 'errante.mulini', fase: 'errante', titolo: 'La lite dei mulini', rischio: 2, serveFatti: ['mulino.valle'], perLuogo: true,
+  offerta: {
+    dove: { porta: 'cappella', luogo: 'villaggio' }, chi: 'Il prete del villaggio', prob: 0.5, durata: 5,
+    testo: 'Il prete ti prende in disparte. «Sappiamo che sei stato tu a scoprire chi apriva la chiusa. Ora i due mugnai non si parlano, e le famiglie si guardano storto. Tu sei estraneo a tutti e due: se li metti d\'accordo, ti ascolteranno.»',
+    accetta: 'Accettare',
+    voce: { chi: 'Voce di campagna', testo: 'Due mugnai litigano per l\'acqua; il prete cerca qualcuno di fuori che li metta d\'accordo.' },
+  },
+  scadenza: 4 * 24 * 60,
+  inizio: ['sopra', 'sotto'],
+  tappe: {
+    sopra: {
+      dove: { sito: ['mulino'], max: 8000 }, ore: 'giorno', proposito: 'Parlare col mugnaio di sopra.',
+      titolo: 'Il mugnaio di sopra', testo: '«L\'acqua passa prima da me. È sempre stato così, e così resta.»',
+      opzioni: [
+        { text: 'Proporre i turni: tre giorni a te, due a lui', minuti: 45, vai: 'prete', reply: 'Brontola, ma non dice di no.' },
+        { text: 'Minacciarlo di riferire al signore', minuti: 20, vai: 'prete', effects: [{ type: 'onore', delta: -1 }], reply: 'Impallidisce. «Va bene, va bene.»' },
+        NON_ORA,
+      ],
+    },
+    sotto: {
+      dove: { fuori: true, oltre: 1500 }, ore: 'giorno', proposito: 'Trovare il mugnaio di valle, lungo il fiume.',
+      titolo: 'Il mugnaio di valle', testo: 'Lo trovi sulla riva a pulire le pale della ruota. «Il ragazzo? Era un errore. Ma l\'acqua mi serve.»',
+      opzioni: [
+        { text: 'Chiedergli di scusarsi davanti al prete', minuti: 30, vai: 'prete', reply: 'Si gratta la testa. «Se serve…»' },
+        { text: 'Lasciargli 3 oro per riparare la ruota, che perde acqua', prereq: ctx => ctx.knight.oro >= 3, prereqLabel: '(servono 3 oro)',
+          effects: [{ type: 'oro', delta: -3 }], minuti: 60, vai: 'prete', reply: 'Con la ruota riparata gli basta meno acqua. Sorride per la prima volta.' },
+        NON_ORA,
+      ],
+    },
+    prete: {
+      dove: { porta: 'cappella' }, attende: ['sopra', 'sotto'], proposito: 'Riferire al prete.',
+      titolo: 'Il prete', testo: 'Il prete ascolta, annuisce, e manda a chiamare i due mugnai per domenica.',
+      opzioni: [{ text: 'Assistere alla stretta di mano', minuti: 60, vai: 'riuscito', reply: 'Si stringono la mano davanti a tutti. Il villaggio applaude.' }, NON_ORA],
+    },
+  },
+  ricompensa: { oro: 4, onore: 1, esperienza: 10 },
+  fallimento: { testo: 'I due mugnai continuano a non parlarsi.', esperienza: 2 },
+});

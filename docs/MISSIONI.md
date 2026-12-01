@@ -63,6 +63,17 @@ borgo di partenza, senza committenti di casata.
 - **Limiti per incarico intero** (`Incarichi.LIMITI`): Veglia oro +5, Onore ±1, Esperienza 10, stima ±1; dopo
   l'investitura oro 8 × rischio, Onore ±2, Esperienza 6 × rischio, stima ±3. Solo Storia.
 
+- **Mete raggiungibili (1/12/2026, richiesta dell'utente).** Un incarico non blocca mai la partita. All'offerta i siti
+  si scelgono solo fra quelli raggiungibili dal luogo dell'offerta sulla rete di viaggio della Carta (strade, fuori
+  strada, traghetti e barcaioli anche a pagamento: `componenteViaggio` in `js/mondo/viaggio.js`, `raggiungibile` in
+  main.js, filtro `va` di `Incarichi.sitoVicino`); un incarico con la porta del borgo di partenza non si offre se il
+  borgo non si raggiunge. Durante l'incarico (ogni 15 s, `controllaMeteImpraticabili`): se una meta aperta
+  (`Incarichi.mete`) non si raggiunge più dalla posizione del cavaliere, l'incarico si annulla senza costi
+  (`Incarichi.annulla`, esito `annullato`, motivo `impraticabile`; diario «strada impraticabile», cronaca). Al
+  caricamento (`Incarichi.controllaMondo` con `postoEsiste`): un luogo d'origine o un sito legato che non esiste più
+  (id fuori dall'elenco, tipo diverso, spostato di oltre 60 m) annulla l'incarico senza costi (motivo `cambiato`). Un
+  incarico annullato si può offrire di nuovo.
+
 ## 2. Verifica automatica (la prova principale)
 
 `node tools/verifica_incarichi.js` (`--dettagli`: scontri; `--mondi 570549,777`: mondi generati, ~6 s a seme). Esce con 1
@@ -242,6 +253,28 @@ combattere (soldato), pagare 6 oro. Fallire: stima −1.
 **La chiusa del mulino.** Aspettare e prenderlo (60 %, altrimenti fugge e si torna un'altra notte), o spaventarlo (si
 torna). Il ragazzo: portarlo dal mugnaio (6 oro) o lasciarlo e dire chi lo manda (4 oro, Onore +1, fatto `mulino.valle`).
 
+### Lotto 7 (3 incarichi, 2/12/2026)
+
+Nuovi campi del motore: `serveFatti` (l'incarico si offre solo se il cavaliere sa quei fatti: seguiti) e `giurata`
+(solo per chi ha giurato alla casata del luogo: il committente `casata` deve essere `Knight.signore`). La verifica impara i
+fatti e fa giurare il cavaliere prima delle prove; sui mondi veri lo fa giurare alla casata del luogo. Nuovo controllo: una
+tappa non può chiamarsi `chiusa`, `riuscito` o `fallito` se qualcuno ci va con `vai`.
+
+| id | rischio (misurato) | offerta | tappe | paga |
+|---|---|---|---|---|
+| `errante.tributo` | 2 (2) | palazzo di un borgo, 50 %, giurato alla casata del luogo | villaggio (max 12 km) di giorno → palazzo | 6 oro, stima +1 |
+| `errante.compagnia` | 1 (1) | cappella ovunque, 50 %, serve `capitano.grotta` | eremo o ospizio (max 15 km) → cappella | Onore +1 (+2 con la messa) |
+| `errante.mulini` | 2 (1) | cappella di villaggio, 50 %, una volta per villaggio, serve `mulino.valle` | mulino (max 8 km) e fuori (1,5 km), in ordine libero → cappella | 4 oro, Onore +1 |
+
+**Il tributo.** Il villaggio non può pagare: pretendere (70 % pagano, 30 % forconi: avventori), metà e la tua parola
+(Onore +1, 2 oro), pagare tu 10 oro. Fallire: stima −1.
+
+**I nomi della compagnia.** Una vedova chiede se il nome del marito era nella lista; l'eremita lo conferma (con una
+messa per 2 oro, Onore +2 al ritorno).
+
+**La lite dei mulini.** Mettere d'accordo i due mugnai: turni o minaccia (Onore −1) col mugnaio di sopra; scuse o 3 oro per
+la ruota con quello di valle; poi il prete.
+
 ### Lotto 6: incontri in terra nemica (1/12/2026, con G3 passo 3)
 
 Solo Storia, dopo la Veglia, per un cavaliere giurato (`ctx.fazione.terraNemica`: territorio di una rivale del signore;
@@ -293,7 +326,7 @@ nella capanna.
 
 ### Lotti successivi (proposta)
 
-- **Lotto 7**: approdo e barca (d'accordo con G2), incarichi di servizio per il signore (G3), un seguito per
-  `capitano.grotta` e `mulino.valle`.
+- **Lotto 8**: approdo e barca (d'accordo con G2), altri incarichi di servizio (scorta del signore, messaggi fra
+  alleati: G3 unioni e alleanze).
 - **Eventi casuali, secondo giro**: alle porte dei villaggi (mulino, ovile), eventi legati alla stima delle casate, a
   piedi nella Scena fuori dai luoghi (da concordare con G2).

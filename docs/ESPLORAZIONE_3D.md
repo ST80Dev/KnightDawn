@@ -5507,3 +5507,30 @@ d'acqua della palude restavano sospesi sopra l'alveo lungo tutte le rive del fiu
   con il fiume allo stesso pelo (entro 0,15 m), che non si vedono. Punti fissi (posizione e letto) identici a main su
   570549, 48213, 79190. Punti rialzati a monte dell'ingresso: 37–71 per mondo; in 2–3 il terreno grezzo resta fino a 0,8 m
   sotto il pelo, e lì la sponda imposta da `scavaFiumiAlveo` fa un argine basso.
+
+## ACQUE: nella palude il fiume è palude (01/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente dopo la voce precedente: con il fiume al pelo, il nastro del fiume (altro materiale e colore, a scalini
+dove l'acqua della palude si interrompeva sulle celle dell'alveo) disegnava il corso dentro la palude. Scelta dell'utente: il
+fiume si indovina solo dalla striscia libera da canne e isolotti.
+- `generaScena`: sui vertici d'alveo con il pelo del fiume entro `FIUME_PALUDE.pelo` (0,15 m) sotto quello della palude,
+  l'acqua è della palude (`palude` al suo livello, `fiume` NaN): lo specchio è continuo; niente sassi d'alveo (vegetazione.js
+  li mette dove c'è `fiume`), e la vegetazione della palude resta fuori dal canale (acqua più fonda di `palude.fonda`).
+- `tracciatiFiumi(…, palude = true)` (solo il blocco; orizzonte e villaggi come prima): il nastro si ferma dove la palude lo
+  copre; il primo e l'ultimo punto coperti restano `FIUME_PALUDE.sotto` (0,3 m) sotto lo specchio, così il nastro entra
+  sotto l'acqua della palude invece di lasciare un tratto d'alveo asciutto.
+- Misure (blocco sulla palude più grande): nastro dentro la palude 570549 1119 → 57 m, 31337 1486 → 70 m, 12345 646 → 132 m
+  (solo spezzoni d'ingresso e uscita di 11–18 m che scendono sotto lo specchio); vertici d'alveo sotto il pelo scoperti 0
+  prima e dopo; orli sospesi 570549 197 → 11, 31337 247 → 12 (fiume allo stesso pelo, agli ingressi; 2 fuori conca).
+
+## ACQUE: sponde del fiume sotto lo specchio della palude (01/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente dopo la voce precedente (31337, 4961,62875): «sembrano stati costruiti pezzi di terreno sotto il fiume».
+Con il fiume portato al pelo della palude, le sponde imposte da `scavaFiumiAlveo` (fino a 0,8 m sopra il pelo) e gli argini
+emergevano dallo specchio come due strisce di terra lungo il corso, e il canale coperto sembrava un nastro rialzato.
+Sezione in quel punto: palude 134,69, sponde a ±8 m 135,45 → ora 134,49–134,61 (sotto lo specchio), alveo 134,10.
+- `scavaFiumiAlveo`: dove il punto è in una palude con il pelo entro `FIUME_PALUDE.pelo` da quello del fiume, la sponda non
+  sale sopra il terreno della palude (al più scende a metà alveo) e niente argine.
+- Misure (blocco sulla palude più grande; vertici di terra sopra lo specchio entro 30 m da un alveo; prima della #406 →
+  main → ora): 570549 656 → 784 → 635, 31337 643 → 838 → 656, 12345 547 → 595 → 584. Nastro nella palude e orli
+  invariati rispetto alla voce precedente.
