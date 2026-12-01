@@ -2247,11 +2247,12 @@ export function aggiungiTraghetti(carta) {
     const r = rottaFine(carta, t);
     if (r) t.rotta = r; else { tratte.splice(i, 1); scartate++; }
   }
+  const isole = isoleFini(carta, tratte);
   carta.traghetti = tratte;
   collegaApprodi(carta, tratte);
   const perTipo = {};
   for (const t of tratte) perTipo[t.tipo] = (perTipo[t.tipo] ?? 0) + 1;
-  carta.statistiche = { ...(carta.statistiche ?? {}), traghetti: { tratte: tratte.length, ...perTipo, senzaAcqua: scartate, ms: Math.round(performance.now() - t0) } };
+  carta.statistiche = { ...(carta.statistiche ?? {}), traghetti: { tratte: tratte.length, ...perTipo, senzaAcqua: scartate, isoleServite: isole.servite, isoleScoperte: isole.scoperte, ms: Math.round(performance.now() - t0) } };
   return carta;
 }
 
@@ -2503,6 +2504,107 @@ function rottaFine(carta, t) {
   const x = [], y = [];
   for (const k of tenuti) { const c = k % w, r = (k - c) / w; x.push((c0 + c) * P / C); y.push((r0 + r) * P / C); }
   return { x: Float32Array.from(x), y: Float32Array.from(y) };
+}
+
+/**
+ * Isole dei laghi fini (segnalato dall'utente: un villaggio su un'isola, collegato solo in apparenza da una riga sulla Carta,
+ * senza pontile né rotta). Le terre separate si cercavano sulle celle di 1 km, dove un lago fine è terra. Sulla griglia del
+ * terreno base: pezzi di terra separati dall'acqua (lago o mare); per ogni pezzo con rocche o siti (non capanne) che nessuna
+ * tratta tocca, una tratta dalla sua riva alla riva più vicina, per acqua, di una terra servita (rotta sulla griglia fine,
+ * rottaFine). Traghetto se sull'isola c'è un villaggio o una rocca, altrimenti barcaiolo. Restituisce i conteggi.
+ */
+function isoleFini(carta, tratte) {
+  const B = carta.terrenoBase, C = carta.cella, R = RIVA_APPRODO;
+  if (!B) return { servite: 0, scoperte: 0 };
+  const P = B.passo, nx = B.nx, nz = B.nz, n = nx * nz;
+  const acqua = (i) => B.h[i] < R.mare || (B.flag[i] & 1) !== 0;
+  const comp = new Int32Array(n).fill(-1), dim = [], coda = new Int32Array(n);
+  for (let s = 0; s < n; s++) {
+    if (comp[s] >= 0 || acqua(s)) continue;
+    const k = dim.length; let t = 0, f = 0; coda[f++] = s; comp[s] = k;
+    while (t < f) {
+      const i = coda[t++], c = i % nx, r = (i - c) / nx;
+      if (c > 0 && comp[i - 1] < 0 && !acqua(i - 1)) { comp[i - 1] = k; coda[f++] = i - 1; }
+      if (c < nx - 1 && comp[i + 1] < 0 && !acqua(i + 1)) { comp[i + 1] = k; coda[f++] = i + 1; }
+      if (r > 0 && comp[i - nx] < 0 && !acqua(i - nx)) { comp[i - nx] = k; coda[f++] = i - nx; }
+      if (r < nz - 1 && comp[i + nx] < 0 && !acqua(i + nx)) { comp[i + nx] = k; coda[f++] = i + nx; }
+    }
+    dim.push(f);
+  }
+  if (!dim.length) return { servite: 0, scoperte: 0 };
+  let principale = 0;
+  for (let i = 1; i < dim.length; i++) if (dim[i] > dim[principale]) principale = i;
+  const nodo = (x, z) => Math.min(nz - 1, Math.max(0, Math.round(z / P))) * nx + Math.min(nx - 1, Math.max(0, Math.round(x / P)));
+  // Terra di un punto: il nodo, o il nodo di terra più vicino entro 2 (un sito sulla riva può cadere su un nodo d'acqua).
+  const terraDi = (x, z) => {
+    const c0 = Math.round(x / P), r0 = Math.round(z / P);
+    for (let d = 0; d <= 2; d++) for (let dr = -d; dr <= d; dr++) for (let dc = -d; dc <= d; dc++) {
+      const c = c0 + dc, r = r0 + dr;
+      if (c >= 0 && r >= 0 && c < nx && r < nz && comp[r * nx + c] >= 0) return comp[r * nx + c];
+    }
+    return -1;
+  };
+  const servite = new Set([principale]);
+  for (const t of tratte) for (const a of [t.a, t.b]) { const k = terraDi(a.px ?? a.rx * C, a.pz ?? a.ry * C); if (k >= 0) servite.add(k); }
+  // Che cosa sta sulle terre non servite.
+  const sopra = new Map();
+  const segna = (x, z, chi) => { const k = terraDi(x, z); if (k < 0 || servite.has(k)) return; let v = sopra.get(k); if (!v) sopra.set(k, v = []); v.push(chi); };
+  for (const l of carta.luoghi ?? []) segna(l.x, l.z, { sito: l.id, sorta: 'rocca', x: l.x, z: l.z, peso: 3 });
+  for (const s of carta.siti ?? []) if (s.tipo !== 'capanna') segna(s.x, s.z, { sito: s.id, sorta: s.tipo === 'villaggio' ? 'villaggio' : 'sito', x: s.x, z: s.z, peso: s.tipo === 'villaggio' ? 2 : 1 });
+  let fatte = 0;
+  for (const [k, chi] of sopra) {
+    if (servite.has(k)) continue;
+    chi.sort((u, v) => v.peso - u.peso);
+    const capo = chi[0];
+    // Dijkstra sull'acqua dai nodi d'acqua che toccano l'isola (dal più vicino al luogo principale: peso iniziale
+    // la distanza), fino a un nodo d'acqua che tocca una terra servita.
+    const dist = new Map(), prima = new Map(), hk = [], hv = [];
+    const spingi = (q, v) => { let i = hk.length; hk.push(q); hv.push(v); while (i > 0) { const p = (i - 1) >> 1; if (hv[p] <= v) break; hk[i] = hk[p]; hv[i] = hv[p]; i = p; } hk[i] = q; hv[i] = v; };
+    const togli = () => { const q = hk[0], qq = hk.pop(), v = hv.pop(); if (hk.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= hk.length) break; if (c + 1 < hk.length && hv[c + 1] < hv[c]) c++; if (hv[c] >= v) break; hk[i] = hk[c]; hv[i] = hv[c]; i = c; } hk[i] = qq; hv[i] = v; } return q; };
+    const V4 = [1, -1, nx, -nx];
+    for (let i = 0; i < n; i++) {
+      if (comp[i] !== k) continue;
+      for (const d of V4) {
+        const j = i + d;
+        if (j < 0 || j >= n || !acqua(j) || dist.has(j)) continue;
+        const v = Math.hypot((j % nx) * P - capo.x, Math.floor(j / nx) * P - capo.z) * 0.5;
+        dist.set(j, v); prima.set(j, -1 - i); spingi(j, v);
+      }
+    }
+    let arrivo = -1, terraArrivo = -1, giri = 0;
+    while (hk.length && giri++ < 2e6) {
+      const q = togli(), dq = dist.get(q);
+      let tocca = -1;
+      for (const d of V4) { const j = q + d; if (j >= 0 && j < n && comp[j] >= 0 && comp[j] !== k && servite.has(comp[j])) { tocca = j; break; } }
+      if (tocca >= 0) { arrivo = q; terraArrivo = tocca; break; }
+      for (let d = 0; d < 8; d++) {
+        const c = q % nx + V8X[d], r = Math.floor(q / nx) + V8Y[d];
+        if (c < 0 || r < 0 || c >= nx || r >= nz) continue;
+        const j = r * nx + c;
+        if (!acqua(j)) continue;
+        const nd = dq + V8D[d] * P;
+        if (nd < (dist.get(j) ?? Infinity)) { dist.set(j, nd); prima.set(j, q); spingi(j, nd); }
+      }
+    }
+    if (arrivo < 0) continue;
+    let q = arrivo; while (prima.get(q) >= 0) q = prima.get(q);
+    const partenza = q, terraPartenza = -1 - prima.get(q);
+    const riva = (terra, acq, chiCapo) => {
+      const lx = (terra % nx) * P, lz = Math.floor(terra / nx) * P, wx = (acq % nx) * P, wz = Math.floor(acq / nx) * P;
+      const l = Math.hypot(wx - lx, wz - lz) || 1;
+      return { sito: chiCapo ? chiCapo.sito : -1, sorta: chiCapo ? (chiCapo.sorta === 'sito' ? 'approdo' : chiCapo.sorta) : 'approdo',
+        x: (chiCapo ? chiCapo.x : lx) / C, y: (chiCapo ? chiCapo.z : lz) / C, rx: Math.floor(lx / C) + 0.5, ry: Math.floor(lz / C) + 0.5,
+        px: (lx + wx) / 2, pz: (lz + wz) / 2, vx: (wx - lx) / l, vz: (wz - lz) / l, riva: true };
+    };
+    const t = { tipo: capo.sorta === 'sito' ? 'barcaiolo' : 'traghetto', km: dist.get(arrivo) / 1000, giro: Infinity, isolata: true, rotta: null,
+      a: riva(terraPartenza, partenza, capo.sorta === 'sito' ? null : capo), b: riva(terraArrivo, arrivo, null) };
+    const r = rottaFine(carta, t);
+    if (!r) continue;
+    t.rotta = r; tratte.push(t); servite.add(k); fatte++;
+  }
+  let scoperte = 0;
+  for (const [k, chi] of sopra) if (!servite.has(k)) scoperte += chi.length;
+  return { servite: fatte, scoperte };
 }
 
 const _scartate = [];
