@@ -2649,6 +2649,43 @@ Carta e `VERSIONE_GENERATORE` invariate.
 9. **Bordo del blocco** (stacco tra gli ultimi alberi e il colore piatto dell'orizzonte): **non affrontato**, si
    vedrà più avanti.
 
+### Mosaico di boschi e prati (dicembre 2026)
+
+Riferimento dell'utente: la piana del fiume Serrano (Patagonia), un mosaico di prati gialli e boschi scuri a macchie
+di 0,2–1 km con bordi netti. **Prima** (diagnosi in Node su 10 finestre di 8×8 km per ciascuno dei semi 570549, 12345
+e 777): bosco e prato erano masse di diversi km (il bosco del bioma della Carta, a grumi di ~14 km), con macchie di
+0,2–1 km quasi assenti (8–30 ogni 640 km²), radure a buchi di ~80 m e bordi sfumati su 53–99 m.
+
+**Ora** (`COPERTURA.mosaico` in `js/mondo/vegetazione.js`): `coperturaMondo` dà una quota di bosco voluta, liscia sul
+km (0,86 nel bioma foresta, 0,12–0,42 fuori secondo l'umidità, più i versanti di collina), e una macchia netta
+(`selva`) dove un rumore deformato su 500 m supera la soglia di quella quota (`SOGLIE_MOSAICO`, misurate). Il bordo
+è largo ~15 m, con una frangia di cespugli (mantello, `margine`). Alberi (`forestaPunto`), colore del suolo
+(`coloreMondo`), bosco lontano e Carta leggono la stessa `selva`. Oltre 150 m per campione (anelli lontani, Carta
+non zoomata) si usa la quota media, per evitare l'effetto sale e pepe. Niente mosaico in palude, sabbia e neve
+perenne, né sopra il limite degli alberi. La Carta generata non cambia (`VERSIONE_GENERATORE` resta uguale).
+
+Prati secchi (`COPERTURA.prati`): l'umidità del suolo dipende da clima, dossi (quota sopra la Carta liscia),
+pendenza, acqua dolce vicina e rumore su 300 m. Sotto `soglia` il prato vira al giallo paglia. Con `soglia` 0,42 sono
+gialli ~30 % dei prati nelle zone temperate umide, 60–75 % nei mondi secchi. Le stagioni restano ferme in primavera:
+il giallo non dipende dalla stagione.
+
+| seme | bosco in piano prima → ora | in collina | corde del bosco (mediana) | corde del prato (mediana) |
+|---|---|---|---|---|
+| 570549 | 31 → 28 % | 59 → 54 % | 720 → 480 m | 80 → 120 m |
+| 12345 | 63 → 58 % | 50 → 49 % | 760 → 360 m | 80 → 140 m |
+| 777 | 46 → 47 % | 39 → 40 % | 720 → 240 m | 80 → 180 m |
+
+Oggetti, seme 570549 (Node: blocco e bosco lontano):
+- Bosco fitto (99937,43289): alberi del blocco 64.471 → 58.887; sagome lontane 33.503 → 30.301.
+- Pianura aperta (62000,62000), dove il mosaico aggiunge di più: alberi 19.601 → 42.223; sagome 9.614 → 14.382.
+  Resta comunque sotto il bosco fitto.
+- Altri 2 punti: alberi −2/−12 %, sagome −9/−11 %.
+- Arbusti +5–18 % (mantello).
+- Copertura: +13–19 ms per blocco nel lavoratore, senza scatti.
+
+[Probabile] Chiamate di disegno invariate. Il costo della vegetazione dovrebbe scendere o restare uguale nel bosco
+fitto e salire nelle pianure aperte. Va misurato con `?seme=570549&prova` e F4.
+
 ## Vista meno lunga dalle alture (novembre 2026)
 
 Segnalato dall'utente: da un'altura di 1500 m si vedeva quasi tutta la mappa (fisicamente possibile solo con aria

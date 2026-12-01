@@ -13,8 +13,9 @@
 
 import { BIOMA, CLIMA, limiteNevi } from './carta.js';
 import { fbm, derivaSeme, smoothstep, hash2, mulberry32 } from './rumore.js';
-import { specchio, distanzaPiano, livelloLago, quotaFinale, tracciatiFiumi, pesoLanda } from './scena.js';
+import { specchio, distanzaPiano, livelloLago, quotaFinale, tracciatiFiumi, pesoLanda, distanzaAcqua, quotaCarta } from './scena.js';
 import { distanzaStrada } from './strade.js';
+import * as SCENA_ACQUE from './scena.js';   // pesoPalude: paludi fini della Scena (sessione ACQUE), se ci sono
 
 /**
  * Vero se il punto (quota h) non è sott'acqua di un lago. `livelloLago` vale in tutta la fascia attorno al lago, non
@@ -48,9 +49,34 @@ export const COPERTURA = {
   variazione: { lunghezza: 180, ampiezza: 0.08 },
   tono: { lunghezza: 700, ampiezza: 0.45 },        // macchie ampie più verdi o più secche
   macchia: [14, 28, 0.35],                          // gradi, quanto: sui pendii cespugli più scuri
-  radure: { lunghezza: 260, soglia: -0.3 },        // nel bosco, dove il rumore è basso
+  // Mosaico di boschi e prati (riferimento dell'utente: la piana del Serrano, macchie di 0,2–1 km dai bordi netti).
+  // `quota` di bosco voluta, liscia sul km: `foresta` nel bioma foresta; fuori `prati` (secco → umido, su `umidita`)
+  // più `versante` sui pendii di collina (`pendenza`, `troppo`: gradi di zona; `umidVersante`: non dove è secco). Un
+  // punto è bosco dove un rumore deformato (`lunghezza` m, `ottave`, `guadagno`; spostato di `deforma[0]` m da un rumore
+  // su `deforma[1]` m) più una frangia fine (`frangia`: ampiezza, m) supera la soglia di quella quota (SOGLIE_MOSAICO).
+  // Bordo: ±`netto` attorno alla soglia (~15 m); `margine`: fascia esterna dei cespugli di mantello. Oltre `medio` m
+  // per campione (anelli lontani, Carta) si usa la quota stessa: un mosaico campionato più largo delle macchie è
+  // sale e pepe. Misure (semi 570549, 12345, 777): docs/ESPLORAZIONE_3D.md, «Mosaico di boschi e prati».
+  mosaico: { foresta: 0.86, prati: [0.12, 0.42], umidita: [0.35, 0.7], versante: 0.45, pendenza: [8, 18], troppo: [34, 40],
+    umidVersante: [0.3, 0.45], lunghezza: 500, ottave: 3, guadagno: 0.45, deforma: [200, 300], frangia: [0.05, 45],
+    netto: 0.03, margine: 0.09, medio: 150 },
+  // Prati secchi e umidi: «umidità del suolo» = umidità del clima + rumore (`rumore`: ampiezza, m) − dossi (quota sopra
+  // la Carta liscia, su `scalaDosso` m) − pendenza (`pendenza`: gradi) + vicinanza all'acqua (`acqua`: m pieno, m
+  // spento). Sotto `soglia` il prato è giallo (paglia), con bordo ±`netto`. `soglia` tara la quota dei prati gialli
+  // (~30 % dei prati nelle zone temperate umide; decisione dell'utente in attesa: costante da tarare).
+  prati: { soglia: 0.42, netto: 0.03, rumore: [0.45, 300], dosso: 0.12, scalaDosso: 8, pendenzaSecca: [6, 22, 0.1],
+    acqua: [150, 600, 0.25], quanto: 0.85 },
 };
 
+/** Soglie del rumore del mosaico per quota di bosco 0, 0,05 … 1 (misurate in Node su 600 000 punti, 4 semi). */
+const SOGLIE_MOSAICO = [0.896, 0.384, 0.305, 0.249, 0.203, 0.164, 0.128, 0.095, 0.062, 0.031, 0, -0.031, -0.063, -0.095,
+  -0.129, -0.164, -0.204, -0.249, -0.305, -0.385, -0.927];
+function sogliaMosaico(q) {
+  const u = Math.min(20, Math.max(0, q * 20)), i = Math.min(19, Math.floor(u)), t = u - i;
+  return SOGLIE_MOSAICO[i] + (SOGLIE_MOSAICO[i + 1] - SOGLIE_MOSAICO[i]) * t;
+}
+
+const _palude = { peso: 0, livello: 0 };
 const STAGIONI = ['primavera', 'estate', 'autunno', 'inverno'];
 
 /** Esito vuoto di una copertura (da riusare: niente allocazioni per punto). */
@@ -59,6 +85,7 @@ export function nuovaCopertura() {
     bi: new Uint8Array(4), w: new Float64Array(4),   // biomi delle 4 celle vicine e pesi (bilineare)
     t0: 0, T: 0, umidita: 0, bosco: 0, neveFissa: 0, monte: 0,
     radura: 0, alpeggio: 0, tono: 0, macchia: 0, alto: 0, chiazze: 0, roccia: 0, ghiaia: 0, tonoRoccia: 0,
+    selva: 0, quotaSelva: 0, margine: 0, giallo: 0, sabbia: 0, palude: 0,   // mosaico, prati secchi, biomi
     variazione: 1, neve: 0,
   };
 }
@@ -72,15 +99,18 @@ export function coperturaMondo(carta, stagione = 0) {
   const K = COPERTURA, { cols, rows, cella, bioma, temperaturaMare, umidita } = carta;
   const nomeStagione = STAGIONI[stagione] ?? 'primavera';
   const s1 = derivaSeme(carta.seme, 301), s2 = derivaSeme(carta.seme, 302), s3 = derivaSeme(carta.seme, 303);
-  const s4 = derivaSeme(carta.seme, 304), s5 = derivaSeme(carta.seme, 305);
+  const s5 = derivaSeme(carta.seme, 305);
+  const sM = derivaSeme(carta.seme, 306), sW1 = derivaSeme(carta.seme, 307), sW2 = derivaSeme(carta.seme, 308);
+  const sF = derivaSeme(carta.seme, 309), sP = derivaSeme(carta.seme, 310);
   const nitidi = new Float64Array(4);
-  return (out, x, z, h, pendenza) => {
+  // `scala`: metri per campione di chi chiede (0 = punto: blocco, bosco lontano). Oltre MOSAICO.medio, quote medie.
+  return (out, x, z, h, pendenza, scala = 0) => {
     // Confini irregolari: si legge la Carta in un punto spostato da un rumore.
     const bx = x + K.bordo.spostamento * fbm(x, z, s1, K.bordo.lunghezza, K.bordo.ottave);
     const bz = z + K.bordo.spostamento * fbm(x, z, s2, K.bordo.lunghezza, K.bordo.ottave);
     const u = bx / cella - 0.5, v = bz / cella - 0.5;
     const i0 = Math.floor(u), j0 = Math.floor(v), fu = u - i0, fv = v - j0;
-    let t0 = 0, bosco = 0, neveFissa = 0, monte = 0, umid = 0, n = 0;
+    let t0 = 0, bosco = 0, neveFissa = 0, monte = 0, umid = 0, n = 0, sabbia = 0, palude = 0;
     for (let b = 0; b < 2; b++) {
       const j = specchio(j0 + b, rows);
       for (let a = 0; a < 2; a++) {
@@ -105,14 +135,47 @@ export function coperturaMondo(carta, stagione = 0) {
       if (bi === BIOMA.FORESTA) bosco += w;
       if (bi === BIOMA.NEVE || bi === BIOMA.GHIACCIO) neveFissa += w;
       if (bi === BIOMA.ROCCIA) monte += w; else if (bi === BIOMA.MONTAGNA) monte += 0.5 * w;
+      if (bi === BIOMA.SABBIA) sabbia += w; else if (bi === BIOMA.PALUDE) palude += w;
     }
     const T = t0 - CLIMA.gradiente * h;
     out.t0 = t0; out.T = T; out.umidita = umid; out.bosco = bosco; out.neveFissa = neveFissa; out.monte = monte;
-    // Radure nel bosco; sopra il limite degli alberi il bosco lascia il posto agli alpeggi.
-    out.radura = 0; out.alpeggio = 0;
-    if (bosco > 0) {
-      out.radura = smoothstep(K.radure.soglia, K.radure.soglia - 0.2, fbm(x, z, s4, K.radure.lunghezza, 2));
-      if (T < CLIMA.bosco + 1) out.alpeggio = smoothstep(CLIMA.bosco + 1, CLIMA.bosco - 1, T);
+    // Paludi fini della Scena (carta.paludi, punto per punto; pesoPalude arriva con le paludi della sessione ACQUE):
+    // contano come il bioma palude, niente mosaico di bosco.
+    if (carta.paludi && SCENA_ACQUE.pesoPalude) palude = Math.max(palude, SCENA_ACQUE.pesoPalude(carta, x, z, _palude).peso);
+    out.sabbia = sabbia; out.palude = palude;
+    // Sopra il limite degli alberi il bosco della Carta lascia il posto agli alpeggi.
+    out.alpeggio = bosco > 0 && T < CLIMA.bosco + 1 ? smoothstep(CLIMA.bosco + 1, CLIMA.bosco - 1, T) : 0;
+    // Mosaico di boschi e prati: quota voluta (liscia), poi macchie nette dove il rumore supera la soglia.
+    const M = K.mosaico;
+    let versante = smoothstep(M.pendenza[0], M.pendenza[1], pendenza) * (1 - smoothstep(M.troppo[0], M.troppo[1], pendenza));
+    if (versante > 0) versante *= smoothstep(M.umidVersante[0], M.umidVersante[1], umid);
+    const fuori = M.prati[0] + (M.prati[1] - M.prati[0]) * smoothstep(M.umidita[0], M.umidita[1], umid);
+    const q = Math.min(1, bosco * M.foresta + (1 - bosco) * Math.min(1, fuori + M.versante * versante))
+      * (1 - sabbia) * (1 - palude) * (1 - neveFissa) * smoothstep(CLIMA.bosco - 1, CLIMA.bosco + 1, T);
+    out.quotaSelva = q;
+    if (scala > M.medio || q <= 0.002 || q >= 0.998) {
+      out.selva = q <= 0.002 ? 0 : q >= 0.998 ? 1 : q; out.margine = 0;
+    } else {
+      const wx = M.deforma[0] * fbm(x, z, sW1, M.deforma[1], 2), wz = M.deforma[0] * fbm(x, z, sW2, M.deforma[1], 2);
+      const r = fbm(x + wx, z + wz, sM, M.lunghezza, M.ottave, M.guadagno) + M.frangia[0] * fbm(x, z, sF, M.frangia[1], 2);
+      const soglia = sogliaMosaico(q);
+      out.selva = smoothstep(soglia - M.netto, soglia + M.netto, r);
+      out.margine = smoothstep(soglia - M.margine, soglia - M.netto, r) * (1 - out.selva);
+    }
+    out.radura = 1 - out.selva;
+    // Prati secchi (gialli) e umidi: umidità del suolo dal clima, dai dossi, dalla pendenza e dall'acqua vicina.
+    {
+      const Pr = K.prati, dA = carta.acquaVicina ? distanzaAcqua(carta, x, z, true) : Infinity;
+      const dosso = Math.max(-1, Math.min(1, (h - quotaCarta(carta, x, z)) / Pr.scalaDosso));
+      const u0 = umid - Pr.dosso * dosso - Pr.pendenzaSecca[2] * smoothstep(Pr.pendenzaSecca[0], Pr.pendenzaSecca[1], pendenza)
+        + Pr.acqua[2] * (1 - smoothstep(Pr.acqua[0], Pr.acqua[1], dA));
+      if (scala > M.medio) {
+        const sg = 1.4 * Pr.rumore[0] * 0.226;                // ~ deviazione del rumore (fbm a 3 ottave: 0,226)
+        out.giallo = smoothstep(Pr.soglia + sg, Pr.soglia - sg, u0);
+      } else {
+        const u = u0 + Pr.rumore[0] * fbm(x, z, sP, Pr.rumore[1], 3);
+        out.giallo = smoothstep(Pr.soglia + Pr.netto, Pr.soglia - Pr.netto, u);
+      }
     }
     // Toni ampi (più verde o più secco) e macchia sui pendii.
     out.tono = K.tono.ampiezza * fbm(x, z, s3 ^ 0x5bd1, K.tono.lunghezza, 2);
@@ -150,6 +213,7 @@ export function coperturaTavullia() {
     out.t0 = 13; out.T = 13 - CLIMA.gradiente * h; out.umidita = 0.55;
     out.bosco = smoothstep(13, 24, pendenza); out.neveFissa = 0; out.monte = 0;
     out.radura = 0; out.alpeggio = 0; out.tono = 0;
+    out.selva = out.quotaSelva = out.bosco; out.margine = 0; out.giallo = 0; out.sabbia = 0; out.palude = 0;
     out.macchia = smoothstep(9, 16, pendenza);
     out.alto = 0; out.chiazze = 0; out.roccia = smoothstep(30, 40, pendenza); out.ghiaia = 0; out.tonoRoccia = 0;
     out.variazione = 1; out.neve = 0;
@@ -211,11 +275,9 @@ export const MUCCHI = { probabilita: 0.55, freddo: [6, 2], legna: [0.3, 1] };
 /** Parametri del posizionamento ([Ipotesi] da tarare guardando). */
 export const VEGETAZIONE = {
   passoAlberi: 6,                        // m: un albero al più ogni cella di 6×6 m
-  // Bosco: ~0,62 alberi per cella di 6×6 m (≈ 170 alberi per ettaro; 0,9 provato e scartato: troppo carico).
-  bosco: { soglia: [0.32, 0.62], bordo: { lunghezza: 90, ampiezza: 0.12 }, densita: 0.62 },
-  // Boschi di versante (deciso con l'utente): a macchie sui pendii di collina e montagna che non si coltivano,
-  // sotto il limite degli alberi e dove non è secco. Pendenza «di zona» (come il colore), gradi.
-  versante: { pendenza: [15, 22], troppo: [34, 40], lunghezza: 350, soglia: [-0.05, 0.2], umidita: [0.3, 0.45] },
+  // Bosco: ~0,62 alberi per cella di 6×6 m (≈ 170 alberi per ettaro; 0,9 provato e scartato: troppo carico). Dove
+  // sta il bosco (macchie, versanti, bordi) lo dice il mosaico della copertura (COPERTURA.mosaico).
+  bosco: { densita: 0.62 },
   // Alberi isolati veri (deciso con l'utente): uno ogni ~100–150 m nei prati.
   isolati: { base: 0.0012, umidita: 0.0025 },
   // Massi erratici: pochi massi molto grandi (4–8 m) isolati nei prati, segni nel paesaggio (una cella di `passo` m
@@ -623,24 +685,13 @@ const CAMPI = ['mucchio', 'ramo', 'campo', 'alberi', 'limite', 'pianta', 'conife
   'sasso', 'masso', 'affioramento', 'rupe', 'guglia', 'tronco', 'foresta', 'erba', 'felce', 'frana', 'ciottolo'];
 
 /**
- * Quanto bosco (0–1) in un punto: il bosco della copertura (radure, alpeggi) con i bordi organici, i boschi di versante
- * sui pendii, disboscato nella campagna attorno ai luoghi. Unica definizione: la usano densitaVertice (gli alberi del
- * blocco) e boscoMondo (il colore della Carta). `pend`: pendenza «di zona» in gradi (come il colore, ~60 m).
+ * Quanto bosco (0–1) in un punto: le macchie del mosaico della copertura (bosco della Carta, prati, versanti), senza
+ * alpeggi, disboscato nella campagna attorno ai luoghi. Unica definizione: la usano densitaVertice (gli alberi del
+ * blocco) e boscoMondo (il colore della Carta).
  */
-function forestaPunto(cp, pend, x, z, semeBordo, coltivato, sabbia, palude) {
-  const V = VEGETAZIONE;
-  // Bosco: lo stesso «quanto bosco» del colore (radure, alpeggi), con bordi organici e non a righello.
-  const vista = cp.bosco * (1 - 0.8 * cp.radura) * (1 - cp.alpeggio);
-  const e = cp.bosco > 0 ? V.bosco.bordo.ampiezza * fbm(x, z, semeBordo, V.bosco.bordo.lunghezza, 2) : 0;
-  // Boschi di versante: anche fuori dal bosco della Carta, sui pendii (non in sabbia, palude, neve).
-  const W = V.versante;
-  let versante = smoothstep(W.pendenza[0], W.pendenza[1], pend) * (1 - smoothstep(W.troppo[0], W.troppo[1], pend));
-  if (versante > 0) {
-    versante *= smoothstep(W.umidita[0], W.umidita[1], cp.umidita) * (1 - sabbia) * (1 - palude) * (1 - cp.neveFissa)
-      * smoothstep(W.soglia[0], W.soglia[1], fbm(x, z, semeBordo ^ 0x3c6ef372, W.lunghezza, 2));
-  }
+function forestaPunto(cp, coltivato) {
   // Campagna attorno a rocche e borghi (coltivato 0–1): il bosco è disboscato, restano alberi isolati e siepi.
-  return Math.max(smoothstep(V.bosco.soglia[0], V.bosco.soglia[1], vista + e), versante) * (1 - 0.92 * coltivato);
+  return cp.selva * (1 - cp.alpeggio) * (1 - 0.92 * coltivato);
 }
 
 /**
@@ -652,13 +703,10 @@ function forestaPunto(cp, pend, x, z, semeBordo, coltivato, sabbia, palude) {
 export function boscoMondo(carta, stagione = 0) {
   const copertura = coperturaMondo(carta, stagione), cp = nuovaCopertura();
   const semeBordo = derivaSeme(carta.seme, 401), campagna = campagnaMondo(carta);
-  return (x, z, h, pendenza, out = { foresta: 0, visibile: 0 }) => {
-    copertura(cp, x, z, h, pendenza);
-    let sabbia = 0, palude = 0;
-    for (let k = 0; k < 4; k++) {
-      if (cp.bi[k] === BIOMA.SABBIA) sabbia += cp.w[k]; else if (cp.bi[k] === BIOMA.PALUDE) palude += cp.w[k];
-    }
-    const V = VEGETAZIONE, f = forestaPunto(cp, pendenza, x, z, semeBordo, campagna(x, z), sabbia, palude);
+  // `scala`: metri per campione (Carta, anelli lontani): oltre COPERTURA.mosaico.medio la quota media del mosaico.
+  return (x, z, h, pendenza, out = { foresta: 0, visibile: 0 }, scala = 0) => {
+    copertura(cp, x, z, h, pendenza, scala);
+    const V = VEGETAZIONE, f = forestaPunto(cp, campagna(x, z));
     const limite = smoothstep(CLIMA.bosco + V.limiteAlberi[0], CLIMA.bosco + V.limiteAlberi[1], cp.T);
     out.foresta = f; out.visibile = f * limite * (1 - cp.roccia);
     return out;
@@ -672,14 +720,10 @@ export function boscoMondo(carta, stagione = 0) {
 function densitaVertice(cp, pend, pf, distAcqua, x, z, semeBordo, D, i, coltivato = 0, distFiume = 99, landa = 0) {
   const V = VEGETAZIONE;
   const prato = 1 - Math.max(cp.roccia, cp.neve, cp.ghiaia * 2);
-  let sabbia = 0, palude = 0, nordSud = 0;
-  for (let k = 0; k < 4; k++) {
-    const b = cp.bi[k], w = cp.w[k];
-    if (b === BIOMA.SABBIA) sabbia += w;
-    else if (b === BIOMA.PALUDE) palude += w;
-    else if (b === BIOMA.PIANURA_N || b === BIOMA.PIANURA_S) nordSud += w;
-  }
-  const foresta = forestaPunto(cp, pend, x, z, semeBordo, coltivato, sabbia, palude);
+  const { sabbia, palude } = cp;
+  let nordSud = 0;
+  for (let k = 0; k < 4; k++) if (cp.bi[k] === BIOMA.PIANURA_N || cp.bi[k] === BIOMA.PIANURA_S) nordSud += cp.w[k];
+  const foresta = forestaPunto(cp, coltivato);
   const limite = smoothstep(CLIMA.bosco + V.limiteAlberi[0], CLIMA.bosco + V.limiteAlberi[1], cp.T);
   const ripido = 1 - smoothstep(V.pendenza.alberi[0], V.pendenza.alberi[1], pf);
   const riva = distAcqua >= V.riva.celle[0] && distAcqua <= V.riva.celle[1] && cp.T > 3 ? 1 : 0;
@@ -706,7 +750,9 @@ function densitaVertice(cp, pend, pf, distAcqua, x, z, semeBordo, D, i, coltivat
   const neve = 1 - cp.neve;
   const arb = asciutto * neve * (1 - 0.7 * cp.roccia) * (1 - smoothstep(V.pendenza.arbusti[0], V.pendenza.arbusti[1], pf));
   const macchia = (1 - cp.bosco) * (1 - cp.neveFissa) * cp.macchia;
-  D.cespuglio[i] = arb * limite * (0.1 * macchia + 0.5 * foresta * (1 - foresta) + 0.04 * foresta + 0.008 * prato);
+  // Mantello: cespugli nella fascia di ~15 m fuori dal bordo delle macchie di bosco (cp.margine).
+  D.cespuglio[i] = arb * limite * (0.1 * macchia + 0.5 * foresta * (1 - foresta) + 0.04 * foresta + 0.008 * prato
+    + 0.22 * cp.margine * (1 - coltivato));
   D.alto[i] = arb * 0.07 * smoothstep(CLIMA.bosco + 2.5, CLIMA.bosco, cp.T) * smoothstep(CLIMA.bosco - 4, CLIMA.bosco - 1.5, cp.T);
   D.sterpo[i] = arb * 0.05 * Math.min(1, sabbia + 0.5 * nordSud * (cp.umidita < 0.45 ? 1 : 0.3));
   D.canne[i] = (distAcqua >= 1 && distAcqua <= 2 && cp.T > 4 ? V.riva.canne : 0) + 0.1 * palude * asciutto;

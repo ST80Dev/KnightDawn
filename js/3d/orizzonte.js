@@ -146,7 +146,9 @@ function* anello(celle, colore, cx, cz) {   // a pezzi: yield a ogni riga di cel
     pos[i * 3] = px[i]; pos[i * 3 + 1] = py[i]; pos[i * 3 + 2] = pz[i];
     nor[i * 3] = a; nor[i * 3 + 1] = b; nor[i * 3 + 2] = c;
     const pendenza = Math.acos(Math.min(1, b)) * 180 / Math.PI;
-    colore(tmp, cx + px[i], cz + pz[i], py[i] + abbassamento(Math.hypot(px[i], pz[i])), pendenza, S);
+    // Passo dell'anello del vertice: sugli anelli larghi il mosaico di boschi e prati è medio (vegetazione.js).
+    const dv = Math.max(Math.abs(px[i]), Math.abs(pz[i])), scala = (ORIZZONTE.anelli.find((a) => dv <= a.raggio) ?? ORIZZONTE.anelli[ORIZZONTE.anelli.length - 1]).passo;
+    colore(tmp, cx + px[i], cz + pz[i], py[i] + abbassamento(Math.hypot(px[i], pz[i])), pendenza, S, scala);
     col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b;
     bas[i * 3] = S.base.r; bas[i * 3 + 1] = S.base.g; bas[i * 3 + 2] = S.base.b;
     str[i * 4] = S.roccia; str[i * 4 + 1] = S.neve; str[i * 4 + 2] = S.variazione; str[i * 4 + 3] = S.tono;
