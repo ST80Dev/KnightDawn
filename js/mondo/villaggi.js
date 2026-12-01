@@ -84,12 +84,15 @@ function lungoA(w, s0) {
 }
 
 /** Pianta di tutti i villaggi della Carta (dopo precalcolaStrade). */
-export function pianteVillaggi(carta) {
+export function pianteVillaggi(carta, avanzamento = null) {
   if (!carta.siti) return carta;
   const t0 = performance.now();
   _indice.delete(carta);
-  const piante = [];
-  for (const s of carta.siti) if (s.tipo === 'villaggio') piante.push([s, piantaVillaggio(carta, s)]);
+  const piante = [], villaggi = carta.siti.filter((s) => s.tipo === 'villaggio');
+  villaggi.forEach((s, i) => {
+    piante.push([s, piantaVillaggio(carta, s)]);
+    if (avanzamento && i % 20 === 19) avanzamento((i + 1) / villaggi.length);   // barra di caricamento
+  });
   for (const [s, p] of piante) s.pianta = p;
   _indice.delete(carta);                              // l'indice si rifà con le piante alla prima richiesta
   if (carta.statistiche) carta.statistiche.msVillaggi = Math.round(performance.now() - t0);

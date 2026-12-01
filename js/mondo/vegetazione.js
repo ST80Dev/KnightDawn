@@ -15,6 +15,7 @@ import { BIOMA, CLIMA, limiteNevi } from './carta.js';
 import { fbm, derivaSeme, smoothstep, hash2, mulberry32 } from './rumore.js';
 import { specchio, distanzaPiano, livelloLago, quotaFinale, tracciatiFiumi, pesoLanda, distanzaAcqua, quotaCarta } from './scena.js';
 import { distanzaStrada } from './strade.js';
+import { raggioSito } from './siti.js';
 import * as SCENA_ACQUE from './scena.js';   // pesoPalude: paludi fini della Scena (sessione ACQUE), se ci sono
 
 /**
@@ -49,17 +50,28 @@ export const COPERTURA = {
   variazione: { lunghezza: 180, ampiezza: 0.08 },
   tono: { lunghezza: 700, ampiezza: 0.45 },        // macchie ampie più verdi o più secche
   macchia: [14, 28, 0.35],                          // gradi, quanto: sui pendii cespugli più scuri
-  // Mosaico di boschi e prati (riferimento dell'utente: la piana del Serrano, macchie di 0,2–1 km dai bordi netti).
-  // `quota` di bosco voluta, liscia sul km: `foresta` nel bioma foresta; fuori `prati` (secco → umido, su `umidita`)
-  // più `versante` sui pendii di collina (`pendenza`, `troppo`: gradi di zona; `umidVersante`: non dove è secco). Un
-  // punto è bosco dove un rumore deformato (`lunghezza` m, `ottave`, `guadagno`; spostato di `deforma[0]` m da un rumore
-  // su `deforma[1]` m) più una frangia fine (`frangia`: ampiezza, m) supera la soglia di quella quota (SOGLIE_MOSAICO).
-  // Bordo: ±`netto` attorno alla soglia (~15 m); `margine`: fascia esterna dei cespugli di mantello. Oltre `medio` m
-  // per campione (anelli lontani, Carta) si usa la quota stessa: un mosaico campionato più largo delle macchie è
-  // sale e pepe. Misure (semi 570549, 12345, 777): docs/ESPLORAZIONE_3D.md, «Mosaico di boschi e prati».
+  // Mosaico di boschi e prati (riferimento dell'utente: la piana del Serrano; rivisto con l'utente il 01/12/2026:
+  // paesaggi distinti per zona, non lo stesso mosaico ovunque). Tendenza della Carta: `foresta` nel bioma foresta;
+  // fuori `prati` (secco → umido, su `umidita`) più `versante` sui pendii di collina (pendenza della Carta liscia su
+  // ±`passoVersante` m: `pendenza`, `troppo` in gradi; `umidVersante`: non dove è secco). `zone`: la tendenza più un
+  // rumore ampio (`lunghezza` m, `ottave`, ±`ampiezza`) decide la zona, con un passaggio stretto (±`passaggio` attorno
+  // a `soglia`): piana aperta (quota `aperto`: qualche boschetto) o bosco grande (quota `chiuso`: poche radure).
+  // Il mondo è diviso in celle irregolari (`celle`: Voronoi su una griglia di `passo` m, punti scostati di ±`scosta`
+  // passi, piegate di `piega[0]` m da un rumore su `piega[1]` m), ognuna tutta bosco o tutta prato secondo la quota nel
+  // suo centro: nelle zone estreme a caso (radure e boschetti isolati di ~300 m), sui passaggi col rumore locale
+  // (`lunghezza` m, `ottave`, `guadagno`; deformato di `deforma[0]` m su `deforma[1]` m; soglie in SOGLIE_MOSAICO), che
+  // unisce celle vicine in macchie medie. Bordo: ±`netto` m attorno al confine tra le celle; `margine`: fascia
+  // esterna (m) dei cespugli di mantello. Oltre `medio` m per campione (anelli lontani, Carta) si usa la quota: un
+  // mosaico campionato più largo delle celle è sale e pepe. Misure: docs/ESPLORAZIONE_3D.md, «Mosaico di boschi e prati».
   mosaico: { foresta: 0.86, prati: [0.12, 0.42], umidita: [0.35, 0.7], versante: 0.45, pendenza: [8, 18], troppo: [34, 40],
-    umidVersante: [0.3, 0.45], lunghezza: 500, ottave: 3, guadagno: 0.45, deforma: [200, 300], frangia: [0.05, 45],
-    netto: 0.03, margine: 0.09, medio: 150 },
+    umidVersante: [0.3, 0.45], passoVersante: 200,
+    zone: { lunghezza: 12000, ottave: 2, ampiezza: 1.1, soglia: 0.47, passaggio: 0.08, aperto: 0.08, chiuso: 0.9 },
+    lunghezza: 800, ottave: 2, guadagno: 0.4, deforma: [250, 600], celle: { passo: 300, scosta: 0.4, piega: [70, 700] },
+    netto: 8, margine: 22, medio: 150 },
+  // Radure attorno ai siti nel bosco (deciso con la cardine: i siti restano dove sono, la vegetazione apre il bosco):
+  // raggio `base` m + `perRaggio` volte il raggio del sito (raggioSito: capanna ~95 m, villaggio ~270 m), bordo
+  // irregolare (±`ondeggia` del raggio, rumore su `lunghezza` m) e sfumato su `sfuma` del raggio.
+  radureSiti: { base: 60, perRaggio: 2.5, ondeggia: 0.25, lunghezza: 120, sfuma: 0.15 },
   // Prati secchi e umidi: «umidità del suolo» = umidità del clima + rumore (`rumore`: ampiezza, m) − dossi (quota sopra
   // la Carta liscia, su `scalaDosso` m) − pendenza (`pendenza`: gradi) + vicinanza all'acqua (`acqua`: m pieno, m
   // spento). Sotto `soglia` il prato è giallo (paglia), con bordo ±`netto`. `soglia` tara la quota dei prati gialli
@@ -69,8 +81,43 @@ export const COPERTURA = {
 };
 
 /** Soglie del rumore del mosaico per quota di bosco 0, 0,05 … 1 (misurate in Node su 600 000 punti, 4 semi). */
-const SOGLIE_MOSAICO = [0.896, 0.384, 0.305, 0.249, 0.203, 0.164, 0.128, 0.095, 0.062, 0.031, 0, -0.031, -0.063, -0.095,
-  -0.129, -0.164, -0.204, -0.249, -0.305, -0.385, -0.927];
+const SOGLIE_MOSAICO = [0.996, 0.438, 0.348, 0.284, 0.232, 0.188, 0.147, 0.109, 0.072, 0.036, 0, -0.036, -0.073, -0.11,
+  -0.147, -0.188, -0.232, -0.284, -0.348, -0.438, -0.955];
+const _celle = { x1: 0, z1: 0, x2: 0, z2: 0, i1: 0, j1: 0, i2: 0, j2: 0, bordo: 0 };
+/** I rumori del mosaico (COPERTURA.mosaico): `zona` (ampio, centrato su 0), `locale` (le macchie) e `celle`. */
+export function rumoriMosaico(seme) {
+  const M = COPERTURA.mosaico;
+  const sM = derivaSeme(seme, 306), sW1 = derivaSeme(seme, 307), sW2 = derivaSeme(seme, 308), sZ = derivaSeme(seme, 309);
+  const sC0 = derivaSeme(seme, 311), sC1 = derivaSeme(seme, 312), sC2 = derivaSeme(seme, 313);
+  return {
+    zona: (x, z) => fbm(x, z, sZ, M.zone.lunghezza, M.zone.ottave),
+    locale: (x, z) => {
+      const wx = M.deforma[0] * fbm(x, z, sW1, M.deforma[1], 2), wz = M.deforma[0] * fbm(x, z, sW2, M.deforma[1], 2);
+      return fbm(x + wx, z + wz, sM, M.lunghezza, M.ottave, M.guadagno);
+    },
+    // Le due celle più vicine al punto (piegato): indici, centri (x1, z1), (x2, z2) e distanza dal loro confine (m, > 0).
+    celle: (x, z) => {
+      const C = M.celle, P = C.passo;
+      const px = x + C.piega[0] * fbm(x, z, sC1, C.piega[1], 2), pz = z + C.piega[0] * fbm(x, z, sC2, C.piega[1], 2);
+      const i0 = Math.floor(px / P), j0 = Math.floor(pz / P);
+      let d1 = Infinity, d2 = Infinity, x1 = 0, z1 = 0, x2 = 0, z2 = 0, i1 = 0, j1 = 0, i2 = 0, j2 = 0;
+      for (let j = j0 - 1; j <= j0 + 1; j++) {
+        for (let i = i0 - 1; i <= i0 + 1; i++) {
+          const h = hash2(i, j, sC0);
+          const cx = (i + 0.5 + C.scosta * (2 * (h & 0xffff) / 0xffff - 1)) * P;
+          const cz = (j + 0.5 + C.scosta * (2 * (h >>> 16) / 0xffff - 1)) * P;
+          const d = (cx - px) * (cx - px) + (cz - pz) * (cz - pz);
+          if (d < d1) { d2 = d1; x2 = x1; z2 = z1; i2 = i1; j2 = j1; d1 = d; x1 = cx; z1 = cz; i1 = i; j1 = j; }
+          else if (d < d2) { d2 = d; x2 = cx; z2 = cz; i2 = i; j2 = j; }
+        }
+      }
+      const out = _celle;
+      out.x1 = x1; out.z1 = z1; out.x2 = x2; out.z2 = z2; out.i1 = i1; out.j1 = j1; out.i2 = i2; out.j2 = j2;
+      out.bordo = (d2 - d1) / (2 * Math.hypot(x2 - x1, z2 - z1));
+      return out;
+    },
+  };
+}
 function sogliaMosaico(q) {
   const u = Math.min(20, Math.max(0, q * 20)), i = Math.min(19, Math.floor(u)), t = u - i;
   return SOGLIE_MOSAICO[i] + (SOGLIE_MOSAICO[i + 1] - SOGLIE_MOSAICO[i]) * t;
@@ -100,9 +147,82 @@ export function coperturaMondo(carta, stagione = 0) {
   const nomeStagione = STAGIONI[stagione] ?? 'primavera';
   const s1 = derivaSeme(carta.seme, 301), s2 = derivaSeme(carta.seme, 302), s3 = derivaSeme(carta.seme, 303);
   const s5 = derivaSeme(carta.seme, 305);
-  const sM = derivaSeme(carta.seme, 306), sW1 = derivaSeme(carta.seme, 307), sW2 = derivaSeme(carta.seme, 308);
-  const sF = derivaSeme(carta.seme, 309), sP = derivaSeme(carta.seme, 310);
+  const mosaico = rumoriMosaico(carta.seme), sP = derivaSeme(carta.seme, 310);
   const nitidi = new Float64Array(4);
+  // Quota di bosco voluta (0–1) nel punto, solo da dati lisci della Carta (bilineari, senza i confini spostati del
+  // colore né il rilievo fine): la stessa in tutta una cella del mosaico, valutata nel suo centro.
+  const M = K.mosaico, _pal = { peso: 0, livello: 0 };
+  function quotaMosaico(x, z) {
+    const u = x / cella - 0.5, v = z / cella - 0.5, i0 = Math.floor(u), j0 = Math.floor(v), fu = u - i0, fv = v - j0;
+    let bosco = 0, sabbia = 0, palude = 0, neve = 0, t0 = 0, umid = 0;
+    for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) {
+      const k = specchio(j0 + b, rows) * cols + specchio(i0 + a, cols), w = (a ? fu : 1 - fu) * (b ? fv : 1 - fv);
+      const bi = bioma ? bioma[k] : BIOMA.PIANURA;
+      if (bi === BIOMA.FORESTA) bosco += w; else if (bi === BIOMA.SABBIA) sabbia += w;
+      else if (bi === BIOMA.PALUDE) palude += w; else if (bi === BIOMA.NEVE || bi === BIOMA.GHIACCIO) neve += w;
+      t0 += (temperaturaMare ? temperaturaMare[k] : 10) * w; umid += (umidita ? umidita[k] : 0.5) * w;
+    }
+    if (carta.paludi && SCENA_ACQUE.pesoPalude) palude = Math.max(palude, SCENA_ACQUE.pesoPalude(carta, x, z, _pal).peso);
+    const hC = quotaCarta(carta, x, z), T = t0 - CLIMA.gradiente * Math.max(0, hC);
+    const resta = (1 - sabbia) * (1 - palude) * (1 - neve) * smoothstep(CLIMA.bosco - 1, CLIMA.bosco + 1, T);
+    if (resta <= 0) return 0;
+    // Versanti: pendenza della Carta liscia su ±`passoVersante` m.
+    const dV = M.passoVersante, gx = quotaCarta(carta, x + dV, z) - quotaCarta(carta, x - dV, z);
+    const gz = quotaCarta(carta, x, z + dV) - quotaCarta(carta, x, z - dV);
+    const pendV = Math.atan(Math.hypot(gx, gz) / (2 * dV)) * 57.29578;
+    let versante = smoothstep(M.pendenza[0], M.pendenza[1], pendV) * (1 - smoothstep(M.troppo[0], M.troppo[1], pendV));
+    if (versante > 0) versante *= smoothstep(M.umidVersante[0], M.umidVersante[1], umid);
+    const fuori = M.prati[0] + (M.prati[1] - M.prati[0]) * smoothstep(M.umidita[0], M.umidita[1], umid);
+    const q = Math.min(1, bosco * M.foresta + (1 - bosco) * Math.min(1, fuori + M.versante * versante));
+    // Paesaggi per zona (richiesta dell'utente): la tendenza della Carta più un rumore su 3–10 km decide se la zona è
+    // una piana aperta (quota `aperto`: qualche boschetto) o un bosco grande (quota `chiuso`: poche radure); le zone di
+    // mezzo restano strette, sui passaggi.
+    const Z = M.zone, b = q + Z.ampiezza * mosaico.zona(x, z);
+    return resta * (Z.aperto + (Z.chiuso - Z.aperto) * smoothstep(Z.soglia - Z.passaggio, Z.soglia + Z.passaggio, b));
+  }
+  // Siti della Carta su una griglia di 1 km, per le radure attorno ai siti nel bosco.
+  const RS = K.radureSiti, sRS = derivaSeme(carta.seme, 315), sitiGriglia = new Map();
+  let raggioMax = 0;
+  for (const st of carta.siti ?? []) {
+    const R = RS.base + RS.perRaggio * raggioSito(st);
+    raggioMax = Math.max(raggioMax, R * (1 + RS.ondeggia));
+    const k = Math.floor(st.x / 1000) * 4096 + Math.floor(st.z / 1000);
+    if (!sitiGriglia.has(k)) sitiGriglia.set(k, []);
+    sitiGriglia.get(k).push({ x: st.x, z: st.z, R });
+  }
+  function raduraSiti(x, z) {
+    if (!sitiGriglia.size) return 0;
+    let v = 0;
+    const i0 = Math.floor((x - raggioMax) / 1000), i1 = Math.floor((x + raggioMax) / 1000);
+    const j0 = Math.floor((z - raggioMax) / 1000), j1 = Math.floor((z + raggioMax) / 1000);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const L = sitiGriglia.get(i * 4096 + j);
+      if (!L) continue;
+      for (const st of L) {
+        const d = Math.hypot(x - st.x, z - st.z);
+        if (d > st.R * (1 + RS.ondeggia)) continue;
+        const dd = d + RS.ondeggia * st.R * fbm(x, z, sRS, RS.lunghezza, 2);
+        v = Math.max(v, 1 - smoothstep(st.R * (1 - RS.sfuma), st.R, dd));
+      }
+    }
+    return v;
+  }
+  // Stato delle celle (true = bosco), ricordato: ogni cella è letta da migliaia di punti.
+  const stati = new Map(), semeCelle = derivaSeme(carta.seme, 314);
+  function statoCella(i, j, cx, cz) {
+    const chiave = i * 1048576 + j;
+    let s = stati.get(chiave);
+    if (s === undefined) {
+      if (stati.size > 50000) stati.clear();
+      // Nelle zone estreme celle sparse a caso (radure isolate nel bosco, boschetti nella piana); sui passaggi macchie
+      // che si uniscono (rumore locale continuo).
+      const f = quotaMosaico(cx, cz), Z = M.zone, h = hash2(i, j, semeCelle);
+      const unite = smoothstep(Z.aperto + 0.05, Z.aperto + 0.2, f) * (1 - smoothstep(Z.chiuso - 0.2, Z.chiuso - 0.05, f));
+      s = (h >>> 16) / 65536 < unite ? mosaico.locale(cx, cz) > sogliaMosaico(f) : (h & 0xffff) / 65536 < f;
+      stati.set(chiave, s);
+    }
+    return s;
+  }
   // `scala`: metri per campione di chi chiede (0 = punto: blocco, bosco lontano). Oltre MOSAICO.medio, quote medie.
   return (out, x, z, h, pendenza, scala = 0) => {
     // Confini irregolari: si legge la Carta in un punto spostato da un rumore.
@@ -146,21 +266,29 @@ export function coperturaMondo(carta, stagione = 0) {
     // Sopra il limite degli alberi il bosco della Carta lascia il posto agli alpeggi.
     out.alpeggio = bosco > 0 && T < CLIMA.bosco + 1 ? smoothstep(CLIMA.bosco + 1, CLIMA.bosco - 1, T) : 0;
     // Mosaico di boschi e prati: quota voluta (liscia), poi macchie nette dove il rumore supera la soglia.
+    // Mosaico: stato delle celle (bosco o prato, dalla quota nei loro centri: una cella è tutta dell'uno o dell'altro),
+    // poi i confini. Oltre `medio` m per campione, la quota media del punto.
     const M = K.mosaico;
-    let versante = smoothstep(M.pendenza[0], M.pendenza[1], pendenza) * (1 - smoothstep(M.troppo[0], M.troppo[1], pendenza));
-    if (versante > 0) versante *= smoothstep(M.umidVersante[0], M.umidVersante[1], umid);
-    const fuori = M.prati[0] + (M.prati[1] - M.prati[0]) * smoothstep(M.umidita[0], M.umidita[1], umid);
-    const q = Math.min(1, bosco * M.foresta + (1 - bosco) * Math.min(1, fuori + M.versante * versante))
-      * (1 - sabbia) * (1 - palude) * (1 - neveFissa) * smoothstep(CLIMA.bosco - 1, CLIMA.bosco + 1, T);
-    out.quotaSelva = q;
-    if (scala > M.medio || q <= 0.002 || q >= 0.998) {
-      out.selva = q <= 0.002 ? 0 : q >= 0.998 ? 1 : q; out.margine = 0;
+    if (scala > M.medio) {
+      const qz = quotaMosaico(x, z);
+      out.selva = out.quotaSelva = qz <= 0.002 ? 0 : qz; out.margine = 0;
     } else {
-      const wx = M.deforma[0] * fbm(x, z, sW1, M.deforma[1], 2), wz = M.deforma[0] * fbm(x, z, sW2, M.deforma[1], 2);
-      const r = fbm(x + wx, z + wz, sM, M.lunghezza, M.ottave, M.guadagno) + M.frangia[0] * fbm(x, z, sF, M.frangia[1], 2);
-      const soglia = sogliaMosaico(q);
-      out.selva = smoothstep(soglia - M.netto, soglia + M.netto, r);
-      out.margine = smoothstep(soglia - M.margine, soglia - M.netto, r) * (1 - out.selva);
+      const c = mosaico.celle(x, z), bordo = c.bordo;
+      const s1 = statoCella(c.i1, c.j1, c.x1, c.z1), s2 = statoCella(c.i2, c.j2, c.x2, c.z2);
+      if (s1 === s2) { out.selva = s1 ? 1 : 0; out.margine = 0; }
+      else {
+        const t = smoothstep(-M.netto, M.netto, bordo);        // bordo: m dal confine verso l'interno della cella 1
+        out.selva = s1 ? 0.5 + 0.5 * t : 0.5 - 0.5 * t;
+        out.margine = s1 ? 0 : 1 - smoothstep(M.netto, M.margine, bordo);
+      }
+      // Sabbia, palude e neve perenne del punto: niente bosco (i loro confini sono quelli del colore).
+      out.selva *= (1 - sabbia) * (1 - palude) * (1 - neveFissa);
+      // Radura attorno ai siti (capanne, ovili, villaggi…) che cadono nel bosco.
+      if (out.selva > 0) {
+        const r = raduraSiti(x, z);
+        if (r > 0) { out.margine = Math.max(out.margine, r * out.selva * (1 - r)); out.selva *= 1 - r; }
+      }
+      out.quotaSelva = out.selva;
     }
     out.radura = 1 - out.selva;
     // Prati secchi (gialli) e umidi: umidità del suolo dal clima, dai dossi, dalla pendenza e dall'acqua vicina.

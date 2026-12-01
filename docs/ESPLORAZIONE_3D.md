@@ -2686,6 +2686,83 @@ Oggetti, seme 570549 (Node: blocco e bosco lontano):
 [Probabile] Chiamate di disegno invariate. Il costo della vegetazione dovrebbe scendere o restare uguale nel bosco
 fitto e salire nelle pianure aperte. Va misurato con `?seme=570549&prova` e F4.
 
+**Revisione (01/12/2026).** L'utente, sulla Carta a zoom medio: «forzare le radure piccole in mezzo ai boschi crea
+troppa uniformità: meglio non generare quelle piccole e tornare un po' più verso agglomerati di boschi e radure che si
+alternano». Interventi:
+- **Zone ampie.** Un rumore su 4 km sposta la quota di bosco di circa ±0,23 per deviazione e la spinge verso 0 o 1.
+  Risultato: boschi compatti di qualche km e zone aperte.
+- **Celle.** Il mondo è diviso in celle irregolari di circa 300 m (Voronoi piegato). Ogni cella è tutta bosco o tutta
+  prato, decisa dalla quota e dal rumore nel suo centro. Nessuna macchia è più piccola di una cella.
+- **Quota liscia.** La quota viene solo da dati lisci della Carta: bioma bilineare senza confini spostati, pendenza
+  della Carta su ±200 m, temperatura dalla quota della Carta. Prima la pendenza di zona (~60 m) e il limite degli
+  alberi sulla quota fine sbriciolavano le macchie.
+- **Rumore locale.** Il rumore che decide le macchie dentro le zone ora è su 800 m a 2 ottave, senza frangia fine.
+- **Costo.** Lo stato delle celle è ricordato: la copertura costa ~90 ms per blocco, contro ~100 della prima versione.
+
+Misure con lo stesso script, 10 finestre di 8×8 km per seme. Macchie interne alla finestra (√area):
+
+| seme | bosco < 200 m | prato < 200 m | corde del bosco: mediana / pesata | corde del prato: mediana / pesata | bosco in piano / collina |
+|---|---|---|---|---|---|
+| 570549 | 2 (prima ~350) | 16* (prima ~1.000) | 600 m / 2,2 km | 380 m / 1,4 km | 27 % / 52 % |
+| 12345 | 0 | 1 | 560 m / 2,5 km | 420 m / 1,8 km | 57 % / 51 % |
+| 777 | 0 | 6* | 520 m / 2,6 km | 520 m / 2,3 km | 46 % / 37 % |
+
+\* Sono di due tipi: schegge di 1–7 punti (20–50 m) agli incroci di tre celle, sulla griglia di misura da 20 m, e
+ritagli di prato contro la costa.
+
+Oggetti nel seme 570549, prima e dopo la revisione:
+- Bosco fitto (99937,43289): alberi 56.038 → 59.035.
+- Bosco compatto (80000,70000): alberi 55.954 → 63.612.
+- Pianura (62000,62000): ora zona aperta, alberi 42.223 → 18.589.
+- Prati e boschetti (30000,30000): invariati.
+
+Sagome lontane: al massimo 30.558, nel bosco fitto (prima di #363 erano 33.503). Il caso peggiore degli alberi del blocco
+è ora il bosco compatto con 63.612, quasi quanto il bosco fitto prima di #363 (64.471).
+
+**Seconda revisione (01/12/2026).** Correzione dell'utente: il difetto è lo stesso mosaico bosco-radura, nella stessa
+proporzione, su tutta la mappa. Servono paesaggi distinti:
+- piane aperte con qualche boschetto;
+- boschi grandi e compatti con poche radure vere (100–400 m), che sono anche posti per case, villaggi e luoghi.
+
+Interventi:
+- **Zone.** La tendenza della Carta più un rumore su 12 km (blob di ~3–10 km) sceglie la zona, con un passaggio
+  stretto: piana (quota 0,08) o bosco grande (quota 0,9) (`COPERTURA.mosaico.zone`).
+- **Celle nelle zone estreme.** Sono bosco o prato a caso: radure e boschetti isolati di una cella (~300 m), a volte
+  due o tre unite. Solo sui passaggi le celle si uniscono in macchie col rumore locale.
+
+Misure con `zone.mjs`: quadrati di 5 km con almeno il 60 % di terra, quota di bosco vista (alberi veri: con limite
+degli alberi, roccia e campagna).
+
+| seme | quadrati < 0,2 / 0,2–0,7 / ≥ 0,7, prima di #363 | ora | bosco sulla terra, prima di #363 → ora |
+|---|---|---|---|
+| 570549 | 204 / 80 / 110 | 193 / 93 / 109 | 34,6 → 34,7 % |
+| 12345 | 302 / 44 / 56 | 286 / 61 / 54 | 18,3 → 21,1 % |
+| 777 | 246 / 61 / 90 | 244 / 68 / 86 | 27,6 → 27,1 % |
+
+- **Quadrati intermedi.** Sono soprattutto quadrati a cavallo del confine fra due zone. Con zone di 3–10 km
+  (richiesta) un quadrato di 5 km su quattro circa ci cade per geometria. Con il rumore su 8 km erano ~100 per seme.
+- **Radure nei boschi grandi** (12 quadrati ≥ 0,7, 300 km², seme 570549): 188, cioè 0,63 per km².
+  - 4 sotto 100 m;
+  - 146 tra 100 e 400 m;
+  - 38 oltre 400 m (due o tre celle unite).
+
+  Prima di #363 erano 4,6 per km² (893 sotto 100 m); con #363, 3,8 per km². Negli altri semi 0,60–0,62 per km².
+- **Oggetti** (seme 570549, alberi del blocco, #363 → ora):
+
+  | punto | #363 | ora |
+  |---|---|---|
+  | bosco fitto | 56.038 | 58.377 |
+  | bosco compatto (80000,70000) | 55.954 | 60.013 |
+  | passaggio (80000,32000) | 38.367 | 61.610 |
+  | piana (62000,62000) | 42.223 | 25.994 |
+
+  Il massimo resta sotto il bosco fitto di prima di #363 (64.471). Sagome lontane al massimo 29.646.
+- **Copertura:** ~140 ms per blocco nel lavoratore.
+- **Radure attorno ai siti** (deciso con la cardine): i siti restano dove sono. Attorno a ogni sito che cade nel
+  bosco la vegetazione apre una radura di raggio `60 + 2,5 × raggioSito` (capanna ~95 m, villaggio ~270 m), con bordo
+  irregolare e mantello (`COPERTURA.radureSiti`). Seme 570549: 502 siti nel bosco, tutti con la radura. La Carta
+  generata non cambia.
+
 ## Vista meno lunga dalle alture (novembre 2026)
 
 Segnalato dall'utente: da un'altura di 1500 m si vedeva quasi tutta la mappa (fisicamente possibile solo con aria
@@ -4861,3 +4938,21 @@ fondo anche al largo, a bande. Causa: l'acqua era trasparente all'86–88 % e il
 - Prestazioni: triangoli e chiamate invariati; l'acqua opaca non mescola più il fondo (meno lavoro di fusione), lo shader
   aggiunge tre coseni e una normalizzazione per pixel d'acqua. ms della GPU da misurare sulla scheda vera (F4, «acqua, cielo ed
   effetti», budget 1,5 ms).
+
+## Laghi giganti dopo le piane alluvionali (01/12/2026) — corretto, misurato, da provare
+
+Trovato dalla sessione MONDO: seme 327914 un lago di 1097 km² (45×57 km, profondità mediana 151 m), seme 42424 uno di 443 km².
+Causa (#364): nella fascia della piana il terreno scendeva al letto della Carta, che può stare decine di metri sotto il terreno
+fine; a valle, dove la piana finisce, il fiume corre sul terreno fine più alto: una soglia, e la piana diventava una conca
+chiusa colmata fino allo sfioro. Senza le piane il lago più grande era 17,5 km².
+- `preparaAlluvioni`: il fondo della piana è il terreno fine lungo il corso (minimo su ±60 m), mai più alto più a valle, non
+  il letto della Carta.
+- `laghiSbarramento`: tetto di 20 km² (`SBARRAMENTI.massima`) per laghi e paludi; oltre, solo la parte più bassa.
+- Misura (12 semi): nessun lago oltre 20 km² (327914: 17,5 km²; 42424: 9,6 km²); aree p50/p90/p99 0,20/1,58/7,74 km². Piane
+  larghe entro 3 km da un +300 m 11–13 % (erano 12–14 %); scavi dei fiumi oltre 30 m ≤ 0,5 km per mondo; rocche spostate
+  0–4, villaggi invariati, siti in acqua 0, verifiche come main. `VERSIONE_GENERATORE` `+laghi-tetto-1`.
+
+- *Ritocco* (segnalato dall'utente: «troppo regolare», «squadrata»; all'alba e al tramonto «una distesa di neve»): sei onde in
+  direzioni irregolari su coordinate piegate da un'ondulazione lenta, ampiezza a chiazze (calmo e increspato su ~140 m), onde
+  che si spengono con la distanza (da lontano davano bande regolari); riflesso del cielo al 12 % (era 25 %) verso il 60 % del
+  colore della nebbia (all'alba e al tramonto la nebbia è chiarissima). Costo: sei coseni e qualche seno per pixel d'acqua.

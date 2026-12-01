@@ -396,11 +396,21 @@ export function preparaAlluvioni(carta) {
   for (const f of carta.fiumi) {
     const m = f.length / 4;
     if (m < 2 || !(f[(m - 1) * 4 + 2] >= A.bacino)) continue;
-    let minimo = Infinity, s = 0;
+    // Fondo vero del fiume: il terreno fine lungo il corso (minimo su ±60 m), mai più alto più a valle. Prima si abbassava
+    // al letto della Carta, che può stare decine di metri sotto il terreno fine: a valle della piana, dove non si abbassa più,
+    // restava una soglia e la piana diventava una conca chiusa (laghi di 443 e 1097 km² nei semi 42424 e 327914, trovati
+    // dalla sessione MONDO).
+    let minimo = Infinity, fondo = Infinity, s = 0;
     for (let k = 0; k < m; k++) {
       const x = f[k * 4], y = f[k * 4 + 1], b = f[k * 4 + 2], letto = f[k * 4 + 3];
       if (k) s += Math.hypot(x - f[k * 4 - 4], y - f[k * 4 - 3]);
       if (b < A.bacino || Number.isNaN(letto)) continue;
+      {
+        const px = x * C, pz = y * C;
+        let hf = Infinity;
+        for (const [ox, oz] of [[0, 0], [60, 0], [-60, 0], [0, 60], [0, -60]]) hf = Math.min(hf, quotaMondo(carta, px + ox, pz + oz));
+        if (hf < fondo) fondo = hf;
+      }
       // pendenza su ~2 km attorno al punto (letto della Carta)
       let j0 = k, j1 = k, d0 = 0, d1 = 0;
       while (j0 > 0 && d0 < 1) { d0 += Math.hypot(f[j0 * 4] - f[j0 * 4 - 4], f[j0 * 4 + 1] - f[j0 * 4 - 3]); j0--; }
@@ -423,7 +433,8 @@ export function preparaAlluvioni(carta) {
             if (v > L[i]) L[i] = v;
           } else {
             const w = 1 - smoothstep(piatta, piatta + A.bordo, d);
-            if (w > W[i]) { W[i] = w; L[i] = letto + 1; } else if (w === W[i] && letto + 1 < L[i]) L[i] = letto + 1;
+            const lv = Math.max(letto, fondo) + 1;
+            if (w > W[i]) { W[i] = w; L[i] = lv; } else if (w === W[i] && lv < L[i]) L[i] = lv;
           }
         }
       }
@@ -869,6 +880,7 @@ export const SBARRAMENTI = {
   // quasi piano al livello dello sfioro meno la breccia (h' = max(h, livello)); almeno `palude` m e `area` ha. Sulla
   // Carta la cella coperta per almeno `cella` diventa BIOMA.PALUDE (viaggio lento, non acqua).
   lago: 9, palude: 0.5, cella: 0.35,
+  massima: 20,                  // km²: tetto di un lago o di una palude (oltre, solo la parte più bassa)
 };
 function laghiSbarramento(g, fill, bacino, foce, nx, nz, P) {
   const S = SBARRAMENTI, n = nx * nz, ha = P * P / 1e4;
@@ -893,6 +905,13 @@ function laghiSbarramento(g, fill, bacino, foce, nx, nz, P) {
     if (!fiume) continue;
     // Livello: lo sfioro (il riempimento sale di 1 mm a cella verso l'interno: il minimo è il bordo), meno la breccia.
     livello -= S.breccia;
+    // Tetto (`massima` km²): una conca più grande (un fondovalle intero) tiene solo il lago della parte più bassa.
+    {
+      const sotto = [];
+      for (let t = 0; t < fine; t++) if (g[coda[t]] < livello) sotto.push(g[coda[t]]);
+      const max = Math.floor(S.massima * 1e6 / (P * P));
+      if (sotto.length > max) { sotto.sort((a, b) => a - b); livello = sotto[max]; }
+    }
     const celle = [];
     let fondo = Infinity;
     for (let t = 0; t < fine; t++) { const i = coda[t]; if (g[i] < livello) { celle.push(i); if (g[i] < fondo) fondo = g[i]; } }
