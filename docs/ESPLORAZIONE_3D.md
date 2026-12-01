@@ -2758,6 +2758,10 @@ degli alberi, roccia e campagna).
 
   Il massimo resta sotto il bosco fitto di prima di #363 (64.471). Sagome lontane al massimo 29.646.
 - **Copertura:** ~140 ms per blocco nel lavoratore.
+- **Radure attorno ai siti** (deciso con la cardine): i siti restano dove sono. Attorno a ogni sito che cade nel
+  bosco la vegetazione apre una radura di raggio `60 + 2,5 × raggioSito` (capanna ~95 m, villaggio ~270 m), con bordo
+  irregolare e mantello (`COPERTURA.radureSiti`). Seme 570549: 502 siti nel bosco, tutti con la radura. La Carta
+  generata non cambia.
 
 ## Vista meno lunga dalle alture (novembre 2026)
 

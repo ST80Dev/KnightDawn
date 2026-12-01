@@ -15,6 +15,7 @@ import { BIOMA, CLIMA, limiteNevi } from './carta.js';
 import { fbm, derivaSeme, smoothstep, hash2, mulberry32 } from './rumore.js';
 import { specchio, distanzaPiano, livelloLago, quotaFinale, tracciatiFiumi, pesoLanda, distanzaAcqua, quotaCarta } from './scena.js';
 import { distanzaStrada } from './strade.js';
+import { raggioSito } from './siti.js';
 import * as SCENA_ACQUE from './scena.js';   // pesoPalude: paludi fini della Scena (sessione ACQUE), se ci sono
 
 /**
@@ -67,6 +68,10 @@ export const COPERTURA = {
     zone: { lunghezza: 12000, ottave: 2, ampiezza: 1.1, soglia: 0.47, passaggio: 0.08, aperto: 0.08, chiuso: 0.9 },
     lunghezza: 800, ottave: 2, guadagno: 0.4, deforma: [250, 600], celle: { passo: 300, scosta: 0.4, piega: [70, 700] },
     netto: 8, margine: 22, medio: 150 },
+  // Radure attorno ai siti nel bosco (deciso con la cardine: i siti restano dove sono, la vegetazione apre il bosco):
+  // raggio `base` m + `perRaggio` volte il raggio del sito (raggioSito: capanna ~95 m, villaggio ~270 m), bordo
+  // irregolare (±`ondeggia` del raggio, rumore su `lunghezza` m) e sfumato su `sfuma` del raggio.
+  radureSiti: { base: 60, perRaggio: 2.5, ondeggia: 0.25, lunghezza: 120, sfuma: 0.15 },
   // Prati secchi e umidi: «umidità del suolo» = umidità del clima + rumore (`rumore`: ampiezza, m) − dossi (quota sopra
   // la Carta liscia, su `scalaDosso` m) − pendenza (`pendenza`: gradi) + vicinanza all'acqua (`acqua`: m pieno, m
   // spento). Sotto `soglia` il prato è giallo (paglia), con bordo ±`netto`. `soglia` tara la quota dei prati gialli
@@ -175,6 +180,33 @@ export function coperturaMondo(carta, stagione = 0) {
     const Z = M.zone, b = q + Z.ampiezza * mosaico.zona(x, z);
     return resta * (Z.aperto + (Z.chiuso - Z.aperto) * smoothstep(Z.soglia - Z.passaggio, Z.soglia + Z.passaggio, b));
   }
+  // Siti della Carta su una griglia di 1 km, per le radure attorno ai siti nel bosco.
+  const RS = K.radureSiti, sRS = derivaSeme(carta.seme, 315), sitiGriglia = new Map();
+  let raggioMax = 0;
+  for (const st of carta.siti ?? []) {
+    const R = RS.base + RS.perRaggio * raggioSito(st);
+    raggioMax = Math.max(raggioMax, R * (1 + RS.ondeggia));
+    const k = Math.floor(st.x / 1000) * 4096 + Math.floor(st.z / 1000);
+    if (!sitiGriglia.has(k)) sitiGriglia.set(k, []);
+    sitiGriglia.get(k).push({ x: st.x, z: st.z, R });
+  }
+  function raduraSiti(x, z) {
+    if (!sitiGriglia.size) return 0;
+    let v = 0;
+    const i0 = Math.floor((x - raggioMax) / 1000), i1 = Math.floor((x + raggioMax) / 1000);
+    const j0 = Math.floor((z - raggioMax) / 1000), j1 = Math.floor((z + raggioMax) / 1000);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const L = sitiGriglia.get(i * 4096 + j);
+      if (!L) continue;
+      for (const st of L) {
+        const d = Math.hypot(x - st.x, z - st.z);
+        if (d > st.R * (1 + RS.ondeggia)) continue;
+        const dd = d + RS.ondeggia * st.R * fbm(x, z, sRS, RS.lunghezza, 2);
+        v = Math.max(v, 1 - smoothstep(st.R * (1 - RS.sfuma), st.R, dd));
+      }
+    }
+    return v;
+  }
   // Stato delle celle (true = bosco), ricordato: ogni cella è letta da migliaia di punti.
   const stati = new Map(), semeCelle = derivaSeme(carta.seme, 314);
   function statoCella(i, j, cx, cz) {
@@ -251,6 +283,11 @@ export function coperturaMondo(carta, stagione = 0) {
       }
       // Sabbia, palude e neve perenne del punto: niente bosco (i loro confini sono quelli del colore).
       out.selva *= (1 - sabbia) * (1 - palude) * (1 - neveFissa);
+      // Radura attorno ai siti (capanne, ovili, villaggi…) che cadono nel bosco.
+      if (out.selva > 0) {
+        const r = raduraSiti(x, z);
+        if (r > 0) { out.margine = Math.max(out.margine, r * out.selva * (1 - r)); out.selva *= 1 - r; }
+      }
       out.quotaSelva = out.selva;
     }
     out.radura = 1 - out.selva;
