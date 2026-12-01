@@ -5276,3 +5276,21 @@ palude dritto come una strada.
   all'asciutto (`fuoriAcqua`) e si sposta. Su 4 semi: 9–16 villaggi e 1–6 mulini per seme spostati; numeri per tipo invariati;
   nessuna rocca e nessun ovile era entro 300 m. Un dosso rialzato dentro la palude il generatore non lo distingue.
 - Sbocchi e piana invariati (0 fiumi senza sbocco; pelo sopra il terreno di fianco 1 %).
+
+## ACQUE: deriva dell'asse e anse meno regolari (01/12/2026) — fatto, misurato, da provare
+
+Segnalazione dell'utente (minimappa): anse regolari a destra e sinistra attorno a una linea dritta; le vuole più ampie, a
+distanze diverse, e il fiume non deve tenere la direzione rettilinea. Misurato: anse di λ ~380 m con scostamento medio di
+27 m (una molla tesa), asse lisciato su 8 km quasi dritto (sinuosità p50 1,05).
+- **Deriva** (`MEANDRI.deriva`): prima delle anse l'asse del segmento piega su ~11 onde con ampiezza fino a 7 onde, lungo la
+  normale dell'asse lisciato su ±LD/4; nulla ai capi, ridotta (e lisciata) dove salirebbe sul versante o passerebbe vicino a un
+  altro corso. Le anse si costruiscono attorno all'asse spostato (sommate dopo, sulla normale dell'asse originale, facevano
+  pieghe secche dove la deriva inclinava il corso).
+- **Anse**: ω pieno da 0,75× (150 km²), √ del peso della piana (a metà peso le anse erano basse), λ e ampiezza variano da
+  un'ansa all'altra (`varia` 0,7, `irregolare` 1); il limite del versante tiene conto della salita laterale della piana. I
+  corsi già piegati entrano fra gli «altri» da cui le anse stanno lontane.
+- Misure (4 semi, main → ramo): sinuosità dell'asse su 8 km p50 1,045–1,07 → 1,10–1,14, p90 1,17–1,21 → 1,29–1,44;
+  ampiezza delle anse p90 ~230 → ~250–290 m; corsi entro 30 m 0–3 punti; paralleli 5,7–9,7 % (dopo #390: 5,1–8,8 %); km di
+  fiume +10–15 %; sbocchi invariati; laghi, villaggi, mulini invariati; rocche spostate 1–3.
+- Limite: provato a ω più alti (1,6–1,9) e λ più lunghe: le anse si chiudono ad anello, raddoppiano i corsi vicini e le
+  pieghe; il guadagno visibile viene dalla deriva.

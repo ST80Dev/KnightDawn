@@ -1122,8 +1122,12 @@ function formatoLago(celleL, nx, P, livello, area, extra = null) {
 // Zig-zag (segnalato dall'utente: «anse di pochi metri, regolari, come un'onda stretta», anche sui fiumi piccoli): λ almeno
 // `minimo` m e ω proporzionato al fiume (da `piccolo` × omega a bacino `bacini[0]` km² fino a omega a `bacini[1]`); ampiezza
 // e lunghezza d'onda variano da un'ansa all'altra (`irregolare`: anse ampie, piccole, tratti quasi dritti).
-export const MEANDRI = { pendenza: [0.005, 0.0015], omega: 1.45, lambda: 13, minimo: 260, varia: 0.45, passo: 40, perOnda: 8, sponda: 3,
-  piccolo: 0.35, bacini: [150, 2500], irregolare: 0.75, distacco: 30,
+// Deriva (segnalato dall'utente: «anse regolari dx/sx mantenendo una linea retta»): oltre alle anse, l'asse stesso piega su
+// `deriva.lunghezza` × λ con ampiezza fino a `deriva.ampiezza` × λ, e λ e ampiezza cambiano da un'ansa alla successiva
+// (`varia`, `irregolare` su `scalaVaria` × λ). Il limite del versante (`sponda`) tiene conto della salita laterale della
+// piana (ALLUVIONI.laterale): prima schiacciava tutte le anse a ~200 m.
+export const MEANDRI = { pendenza: [0.005, 0.0015], omega: 1.45, lambda: 13, minimo: 260, varia: 0.7, passo: 40, perOnda: 8, sponda: 3,
+  piccolo: 0.75, bacini: [150, 2500], irregolare: 1, scalaVaria: 1.3, distacco: 30, deriva: { ampiezza: 7, lunghezza: 11 },
   bacino: 150,                  // km²: solo i fiumi (i torrenti restano come sono: costo dei blocchi)
   fitto: 30 };                  // m: punti più vicini di così sono dei meandri (la discesa minima del letto conta la distanza)
 const _semiLargo = (b) => { const SW = FIUMI_SCENA.semilarghezza; return Math.min(SW.max, Math.max(SW.min, SW.k * Math.pow(Math.max(1, b), SW.esponente))); };
@@ -1318,30 +1322,89 @@ function meandri(carta, fiumi, g, nx, nz, P) {
     const punto = (i) => { for (let v = 0; v < 4; v++) nuovi.push(f[i * 4 + v]); };
     punto(0);
     for (let t = 0; t < tagli.length - 1; t++) {
-      const a = tagli[t], b = tagli[t + 1], L = s[b] - s[a];
+      const a = tagli[t], b = tagli[t + 1], n0 = b - a + 1;
+      // Asse del segmento (indici 0..n0-1); la deriva lo sposta prima delle anse.
+      let AX = x.subarray(a, b + 1), AZ = z.subarray(a, b + 1), AS = s.subarray(a, b + 1);
+      let L = AS[n0 - 1] - AS[0];
       const lungo = (sv, out3) => {                    // punto dell'asse a distanza sv dall'inizio del segmento, e interpolati
-        let k = a;
-        while (k < b - 1 && s[k + 1] - s[a] < sv) k++;
-        const d = s[k + 1] - s[k], u = d > 0 ? Math.min(1, Math.max(0, (sv - (s[k] - s[a])) / d)) : 0;
-        out3.x = x[k] + (x[k + 1] - x[k]) * u; out3.z = z[k] + (z[k + 1] - z[k]) * u;
-        out3.b = f[k * 4 + 2] + (f[k * 4 + 6] - f[k * 4 + 2]) * u; out3.e = f[k * 4 + 3] + (f[k * 4 + 7] - f[k * 4 + 3]) * u;
-        out3.q = q[k] + (q[k + 1] - q[k]) * u;
+        let k = 0;
+        while (k < n0 - 2 && AS[k + 1] - AS[0] < sv) k++;
+        const d = AS[k + 1] - AS[k], u = d > 0 ? Math.min(1, Math.max(0, (sv - (AS[k] - AS[0])) / d)) : 0, g = a + k;
+        out3.x = AX[k] + (AX[k + 1] - AX[k]) * u; out3.z = AZ[k] + (AZ[k + 1] - AZ[k]) * u;
+        out3.b = f[g * 4 + 2] + (f[g * 4 + 6] - f[g * 4 + 2]) * u; out3.e = f[g * 4 + 3] + (f[g * 4 + 7] - f[g * 4 + 3]) * u;
+        out3.q = q[g] + (q[g + 1] - q[g]) * u;
       };
       let qSeg = 0;
       for (let i = a; i <= b; i++) qSeg = Math.max(qSeg, q[i]);
       if (qSeg < 0.2 || L < 4 * M.minimo) { for (let i = a + 1; i <= b; i++) punto(i); continue; }
+      // Deriva (segnalato dall'utente: anse regolari attorno a una linea dritta): l'asse stesso piega su LD (~16 onde) di al più
+      // `deriva.ampiezza` onde, lungo la normale dell'asse lisciato su ±LD/4 (con la normale locale gli scatti della griglia da
+      // 62,5 m, moltiplicati per centinaia di metri, facevano pieghe secche); nulla ai capi, ridotta dove salirebbe sul
+      // versante o andrebbe vicino a un altro corso. Le anse si costruiscono poi attorno all'asse spostato.
+      if (M.deriva.ampiezza > 0) {
+        const Pm = {};
+        lungo(L / 2, Pm);
+        const lamD = Math.max(M.minimo, M.lambda * 2 * _semiLargo(Pm.b)), LD = M.deriva.lunghezza * lamD;
+        const off = new Float64Array(n0), ox = new Float64Array(n0), oz = new Float64Array(n0), Q1 = {}, Q2 = {};
+        for (let k = 1; k < n0 - 1; k++) {
+          const sv = AS[k] - AS[0];
+          lungo(Math.max(0, sv - LD / 4), Q1); lungo(Math.min(L, sv + LD / 4), Q2);
+          let wx = Q2.x - Q1.x, wz = Q2.z - Q1.z;
+          const lw = Math.hypot(wx, wz) || 1; wx /= lw; wz /= lw;
+          const fineD = smoothstep(0, LD / 2, sv) * smoothstep(0, LD / 2, L - sv);
+          const nd = Math.max(-1, Math.min(1, 1.8 * fbm(sv, (n * 7919 + t * 104729) % 1e6, seme ^ 0x27d4eb2f, LD, 2)));
+          let yd = M.deriva.ampiezza * lamD * Math.sqrt(qSeg) * fineD * nd;
+          const h0 = H(AX[k], AZ[k]), dis = M.distacco + 2 * _semiLargo(f[(a + k) * 4 + 2]);
+          let r = 1;
+          while (r > 0 && (H(AX[k] - wz * yd * r, AZ[k] + wx * yd * r) > h0 + M.sponda + ALLUVIONI.laterale * 1.6 * Math.abs(yd * r)
+            || vicinoAltro(AX[k] - wz * yd * r, AZ[k] + wx * yd * r, id, 2 * dis + Math.abs(yd) * 0.3))) r -= 0.125;
+          off[k] = yd * r; ox[k] = -wz; oz[k] = wx;
+        }
+        // Riduzione dolce (media su ±LD/6 di cammino) e nuovo asse.
+        const o2 = new Float64Array(n0);
+        for (let k = 1; k < n0 - 1; k++) {
+          let somma = 0, c = 0;
+          for (let j = k; j >= 0 && AS[k] - AS[j] <= LD / 6; j--) { somma += off[j]; c++; }
+          for (let j = k + 1; j < n0 && AS[j] - AS[k] <= LD / 6; j++) { somma += off[j]; c++; }
+          o2[k] = somma / c;
+        }
+        // Dopo la media i vincoli si ricontrollano: fattore per punto, poi minimo e media sulla stessa finestra.
+        const rD = new Float64Array(n0).fill(1), rM = new Float64Array(n0);
+        for (let k = 1; k < n0 - 1; k++) {
+          const h0 = H(AX[k], AZ[k]), dis = M.distacco + 2 * _semiLargo(f[(a + k) * 4 + 2]);
+          let r = 1;
+          while (r > 0 && (H(AX[k] + ox[k] * o2[k] * r, AZ[k] + oz[k] * o2[k] * r) > h0 + M.sponda + ALLUVIONI.laterale * 1.6 * Math.abs(o2[k] * r)
+            || vicinoAltro(AX[k] + ox[k] * o2[k] * r, AZ[k] + oz[k] * o2[k] * r, id, 2 * dis + Math.abs(o2[k]) * 0.3))) r -= 0.125;
+          rD[k] = r;
+        }
+        for (let k = 0; k < n0; k++) {
+          let v = 1;
+          for (let j = k; j >= 0 && AS[k] - AS[j] <= LD / 6; j--) v = Math.min(v, rD[j]);
+          for (let j = k + 1; j < n0 && AS[j] - AS[k] <= LD / 6; j++) v = Math.min(v, rD[j]);
+          rM[k] = v;
+        }
+        for (let k = 1; k < n0 - 1; k++) {
+          let somma = 0, c = 0;
+          for (let j = k; j >= 0 && AS[k] - AS[j] <= LD / 6; j--) { somma += rM[j]; c++; }
+          for (let j = k + 1; j < n0 && AS[j] - AS[k] <= LD / 6; j++) { somma += rM[j]; c++; }
+          o2[k] *= Math.min(rM[k], somma / c);
+        }
+        const NX = new Float64Array(n0), NZ = new Float64Array(n0), NS = new Float64Array(n0);
+        for (let k = 0; k < n0; k++) { NX[k] = AX[k] + ox[k] * o2[k]; NZ[k] = AZ[k] + oz[k] * o2[k]; if (k) NS[k] = NS[k - 1] + Math.hypot(NX[k] - NX[k - 1], NZ[k] - NZ[k - 1]); }
+        AX = NX; AZ = NZ; AS = NS; L = AS[n0 - 1];
+      }
       // Curva nel riferimento dell'asse: t lungo la curva, (xa, ya) avanzamento e scostamento.
       const P0 = {}, xs = [], ys = [], bs = [], es = [];
       let xa = 0, ya = 0, fase = 2 * Math.PI * hash2(n, t, seme), tt = 0;
       while (xa < L && xs.length < 200000) {
         lungo(xa, P0);
         const lam0 = Math.max(M.minimo, M.lambda * 2 * _semiLargo(P0.b));
-        const lam = lam0 * (1 + M.varia * fbm(P0.x, P0.z, seme, 2.5 * lam0, 2));
+        const lam = lam0 * Math.max(0.45, 1 + M.varia * fbm(P0.x, P0.z, seme, M.scalaVaria * lam0, 1));
         const dt = Math.min(M.passo, lam / M.perOnda);
         // Ampiezza: dal fiume (i piccoli serpeggiano poco) e irregolare da un'ansa all'altra (rumore su ~1,5 onde).
         const taglia = M.piccolo + (1 - M.piccolo) * smoothstep(Math.log(M.bacini[0]), Math.log(M.bacini[1]), Math.log(Math.max(1, P0.b)));
-        const irr = Math.max(0.15, 1 + M.irregolare * fbm(P0.x, P0.z, seme ^ 0x5bd1e995, 1.5 * lam0, 2));
-        const om = Math.min(M.omega, M.omega * P0.q * taglia * irr);
+        const irr = Math.max(0.1, 1 + M.irregolare * fbm(P0.x, P0.z, seme ^ 0x5bd1e995, 2 * M.scalaVaria * lam0, 1));
+        const om = Math.min(1.7, M.omega * Math.sqrt(P0.q) * taglia * irr);   // √q: la piana a metà peso dava anse basse, a molla; oltre 1,7 rad le anse si chiudono ad anello
         const th = om * Math.sin(fase);
         xs.push(xa); ys.push(ya); bs.push(lam);
         xa += Math.cos(th) * dt; ya += Math.sin(th) * dt; fase += 2 * Math.PI * dt / lam; tt += dt;
@@ -1366,22 +1429,27 @@ function meandri(carta, fiumi, g, nx, nz, P) {
         lungo(Math.max(0, xi - bs[i] / 4), P1); lungo(Math.min(L, xi + bs[i] / 4), P2);
         let tx = P2.x - P1.x, tz = P2.z - P1.z;
         const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
-        const y = yy[i] * fine, h0 = H(P0.x, P0.z);
+        const y = yy[i] * fine, h0 = H(P0.x, P0.z), vx = -tz, vz = tx;
         let r = 1;
-        while (r > 0 && H(P0.x - tz * y * r, P0.z + tx * y * r) > h0 + M.sponda) r -= 0.25;
+        while (r > 0 && H(P0.x + vx * y * r, P0.z + vz * y * r) > h0 + M.sponda + ALLUVIONI.laterale * 1.6 * Math.abs(y * r)) r -= 0.125;
         const lontano = xi > 300 && L - xi > 300, dis = M.distacco + 2 * _semiLargo(P0.b);
-        while (lontano && r > 0 && vicinoAltro(P0.x - tz * y * r, P0.z + tx * y * r, id, dis)) r -= 0.25;
-        px.push(P0.x); pz.push(P0.z); nxs.push(-tz); nzs.push(tx); pb.push(P0.b); pe.push(P0.e); py.push(y); rr.push(r);
+        while (lontano && r > 0 && vicinoAltro(P0.x + vx * y * r, P0.z + vz * y * r, id, dis)) r -= 0.125;
+        px.push(P0.x); pz.push(P0.z); nxs.push(vx); nzs.push(vz); pb.push(P0.b); pe.push(P0.e); py.push(y); rr.push(r);
       }
       // Riduzione dolce: minimo e poi media su ~10 punti (mezza onda).
-      const kk = px.length, r1 = new Float64Array(kk), r2 = new Float64Array(kk), Wn = 5;
+      const kk = px.length, r1 = new Float64Array(kk), r2 = new Float64Array(kk), Wn = 12;
       for (let i = 0; i < kk; i++) { let v = 1; for (let j = Math.max(0, i - Wn); j <= Math.min(kk - 1, i + Wn); j++) v = Math.min(v, rr[j]); r1[i] = v; }
-      for (let i = 0; i < kk; i++) { let v = 0, c = 0; for (let j = Math.max(0, i - Wn); j <= Math.min(kk - 1, i + Wn); j++) { v += r1[j]; c++; } r2[i] = v / c; }
+      for (let i = 0; i < kk; i++) { let v = 0, c = 0; for (let j = Math.max(0, i - Wn); j <= Math.min(kk - 1, i + Wn); j++) { v += r1[j]; c++; } r2[i] = Math.min(rr[i], v / c); }
       for (let i = 0; i < kk; i++) nuovi.push((px[i] + nxs[i] * py[i] * r2[i]) / C, (pz[i] + nzs[i] * py[i] * r2[i]) / C, pb[i], pe[i]);
       cercaLanche(lanche, px, pz, nxs, nzs, py, r2, pb, H, seme ^ (n * 131 + t));
       punto(b);
     }
     out.push(Float32Array.from(nuovi));
+    // I corsi già piegati entrano fra gli «altri» (con la deriva due fiumi vicini potrebbero piegare l'uno verso l'altro).
+    for (let i = 0; i < nuovi.length; i += 4) {
+      const x = nuovi[i] * C, z = nuovi[i + 1] * C, k = chiaveA(x, z);
+      let v = altri.get(k); if (!v) altri.set(k, v = []); v.push(x, z, id);
+    }
     n++;
   }
   carta.lanche = lanche;
