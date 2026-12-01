@@ -4944,6 +4944,24 @@ rami solo se la Carta non ha i tracciati fini.
   tracciato fine stesso (strade su argine lungo la riva, sopra il pelo; un tratto di 20 m sotto un laghetto a 570549
   61912,47414, da guardare a parte). Le Carte non cambiano.
 
+## Sentieri e mulattiere: diagonali a mezza costa, niente salite dritte (01/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente dopo la #397: un sentiero saliva dritto per la massima pendenza per centinaia di metri («a cavallo
+in discesa è insostenibile»). Come la vuole: lungo il fondovalle sul lato, poi una diagonale lunga a mezza costa, uno o
+due tornanti larghi in alto. Cause: `svolta` a 600 m per tutte le classi (#392) con pmax di mulattiere e sentieri alto
+(0,25 / 0,45, poi +25 %): salire ripido costava meno che girare.
+- pmax di mulattiera e sentiero 0,18; `comodo` per classe (0,08 maestra, 0,11 le altre): oltre, il costo per metro
+  cresce col quadrato (`STRADE.scena.ripido` 8); `svolta` 600 / 600 / 400 / 400; banchina di mulattiera e sentiero 1 e
+  0,5 m (prima 2,5 e 1,2: tagli più bassi nei traversi).
+- Misura (4 semi, main → ramo): mulattiere e sentieri, rapporto lunghezza/dislivello delle salite oltre 150 m (mediana)
+  6,8–9,5 → 11,4–13,6; pendenza p95 su 20 m 0,23–0,35 → 0,13–0,22; tornanti 0–0,1 → 0–0,8 per km. Maestre e carrarecce:
+  rapporto 14–19 → 15–20, km +1–7 %.
+- Non risolto: il dente di sega del pendio subito sopra e sotto il ripiano sui versanti oltre 30° (scarto maglia/terreno
+  accanto alla strada, p90) peggiora, 0,9–3,7 → 1,2–4,7 m: ora le strette tagliano di traverso pendii ripidi. Fianchi più
+  larghi o più morbidi peggiorano ancora (misurato, 570549: 2,8 m senza levigatura, 3,2 con 8 m, 3,3 con 20 m): sui
+  pendii oltre 30° l'errore è l'altezza del taglio, che la maglia da 7,8 m non segue. Rimedio vero: terreno più fitto
+  lungo le strade (passo 3 del piano). `VERSIONE_GENERATORE` `+sentieri-1`.
+
 ## Fuori dal prototipo (non farlo ora)
 
 Multiplayer, server/VPS, NPC con IA, mobile/touch, modelli esterni, combattimento in 3D, ombre di
