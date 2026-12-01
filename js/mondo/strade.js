@@ -1352,16 +1352,24 @@ function indicizza(s, id) {
  * in anticipo», passo G6): `carta.stradeFini`, uno per tratto (null se il tratto non ne ha). Nella pagina stradeScena li
  * rimette ai tratti: la Carta mostra subito le strade vere e i blocchi non le cercano più.
  */
-export function precalcolaStrade(carta) {
+export function precalcolaStrade(carta, avanzamento = null) {
   if (!carta.strade) return carta;
   const t0 = performance.now(), C = carta.cella;
-  raffinaStrade(carta, carta.cols * C / 2, carta.rows * C / 2, Math.max(carta.cols, carta.rows) * C);
+  const gen = raffinaStradeAPezzi(carta, carta.cols * C / 2, carta.rows * C / 2, Math.max(carta.cols, carta.rows) * C);
+  if (avanzamento) {                                   // come raffinaStrade, contando i tratti fatti (barra di caricamento)
+    const tratti = stradeScena(carta).tratti, tot = Math.max(1, tratti.length);
+    let passi = 0;
+    for (let r = gen.next(); !r.done; r = gen.next()) {
+      if (++passi % 500 === 0) { let fatti = 0; for (const t of tratti) if (t.fine) fatti++; avanzamento(0.9 * fatti / tot); }
+    }
+  } else completa(gen);
   fondiConvergenti(carta);
   quoteNodi(carta);
   carta.stradeFini = stradeScena(carta).tratti.map((t) => t.fine && {
     x: Float64Array.from(t.fine.x), z: Float64Array.from(t.fine.z), h: Float64Array.from(t.fine.h), tipo: Uint8Array.from(t.fine.tipo),
     attraversamenti: t.fine.attraversamenti, semi: t.fine.semi, ok: t.fine.ok,
   });
+  avanzamento?.(1);
   carta.strade.info.msFini = Math.round(performance.now() - t0);
   return carta;
 }
