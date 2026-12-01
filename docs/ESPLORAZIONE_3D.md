@@ -5426,3 +5426,6 @@ una riga sembrava collegarlo, da vicino niente strada, pontile né rotta; e un f
 - **Mai dentro un lago** (segnalato dall'utente: un fiume che corre per km sull'acqua lungo la riva di un lago lungo e
   stretto): deriva e anse spostavano il corso di lato fin dentro un lago di sbarramento vicino (5,7 km nel seme 570549, terreno
   2,6–10 m sotto il pelo). Ora lo spostamento si riduce dove cadrebbe in un lago (`livelloLago`), come per versanti e altri corsi.
+- **Cappi tagliati** (`tagliaCappi`): un corso che torna a meno di 3 larghezze da sé stesso anche senza anse (forcine del
+  riempimento sulle zone piatte vicino ai laghi: 2 corsi in 48213) va dritto fra i due punti vicini, come un meandro tagliato,
+  se in mezzo non c'è un capo di un altro corso. Corsi che tornano su sé stessi: 0 su 10 semi.

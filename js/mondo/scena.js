@@ -902,7 +902,7 @@ export function fiumiFini(carta, avanzamento = null) {
       }
     }
   }
-  carta.fiumi = carta.rilievoFine ? fiumi : confluisci(meandri(carta, fiumi, g, nx, nz, P).map((f) => splineCorso(f, C)), C);
+  carta.fiumi = carta.rilievoFine ? fiumi : tagliaCappi(confluisci(meandri(carta, fiumi, g, nx, nz, P).map((f) => splineCorso(f, C)), C), C);
   // Ogni lago di sbarramento ha un corso che entra o esce (segnalato dall'utente: niente laghi chiusi senza emissario). Una
   // conca attraversata da un corso troppo corto per essere disegnato (meno di FIUMI_FINI.minimo celle) diventava un lago senza
   // fiumi: resta una palude.
@@ -1621,6 +1621,37 @@ function confluisci(fiumi, C) {
 }
 
 export const RIVA_CORSI = { passo: 10, punti: 6, oltre: 15 };
+/**
+ * Cappi (verifica «nessun corso torna su sé stesso»): dove un corso torna a meno di `MEANDRI.ritorno` larghezze da sé stesso
+ * (anche un tracciato senza anse: forcine del riempimento sulle zone piatte vicino ai laghi), il tratto in mezzo si taglia
+ * come un meandro abbandonato: il corso va dritto fra i due punti vicini. Mai se in mezzo c'è un capo di un altro corso.
+ */
+function tagliaCappi(fiumi, C) {
+  const capi = new Set();
+  for (const f of fiumi) { const m = f.length / 4; capi.add(f[0] + ',' + f[1]); capi.add(f[(m - 1) * 4] + ',' + f[(m - 1) * 4 + 1]); }
+  return fiumi.map((f) => {
+    for (let giro = 0; giro < 4; giro++) {
+      const m = f.length / 4, X = new Float64Array(m), Z = new Float64Array(m), S = new Float64Array(m), W = new Float64Array(m);
+      for (let i = 0; i < m; i++) { X[i] = f[i * 4] * C; Z[i] = f[i * 4 + 1] * C; if (i) S[i] = S[i - 1] + Math.hypot(X[i] - X[i - 1], Z[i] - Z[i - 1]); W[i] = 2 * _semiLargo(f[i * 4 + 2]); }
+      const mal = ritorni(X, Z, S, W, MEANDRI.ritorno);
+      let i0 = -1;
+      for (let i = 0; i < m; i++) if (mal[i]) { i0 = i; break; }
+      if (i0 < 0) return f;
+      // il punto più lontano lungo il corso ancora vicino a i0
+      const lim = Math.max(MEANDRI.ritorno.minimo, MEANDRI.ritorno.larghezze * W[i0]);
+      let j0 = -1;
+      for (let j = m - 1; j > i0; j--) if (Math.hypot(X[j] - X[i0], Z[j] - Z[i0]) < lim) { j0 = j; break; }
+      if (j0 <= i0 + 1) return f;
+      let anche = false;
+      for (let k = i0 + 1; k < j0; k++) if (capi.has(f[k * 4] + ',' + f[k * 4 + 1])) { anche = true; break; }
+      if (anche) return f;
+      const out = Array.from(f.subarray(0, (i0 + 1) * 4)).concat(Array.from(f.subarray(j0 * 4)));
+      f = Float32Array.from(out);
+    }
+    return f;
+  });
+}
+
 let _ripartenze = null;
 /** Solo per le prove in Node: raccoglie in `arr` (x, z in m) i capi dei corsi che ripartono dopo un lago. */
 export function registraRipartenze(arr) { _ripartenze = arr; }
