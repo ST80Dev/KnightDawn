@@ -4901,6 +4901,17 @@ con l'ultimo tratto in acqua diventava un ponte nel vuoto. Ora il punto arretra 
   seme, fino a 43 m → 0; strade che finiscono al capo di un ponte 1 → 0. Ponti con l'impalcato sotto il pelo: 0 prima e
   dopo. `VERSIONE_GENERATORE` `+approdi-foce-1`.
 
+## Carta: strade fini a ogni zoom (01/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente: a zoom basso una strada attraversava dritta un lago fino al villaggio sull'isola (570549,
+65500,6189), e ingrandendo spariva. A zoom basso la Carta disegnava i rami della rete su celle da 1 km; il tracciato fine
+(che gira attorno ai laghi o è tolto dove passerebbe sull'acqua, #367) solo ingrandendo. Ora `costruisciStrade`
+(js/3d/cartaVista.js) usa il tracciato fine a ogni zoom, sfoltito a un punto ogni `STRADE_ZOOM.sfoltisci` m (50); i
+rami solo se la Carta non ha i tracciati fini.
+- Misura (10 semi): km di strada disegnata sopra un lago a zoom basso 10–16 → 0–0,04 per seme; i metri rimasti sono del
+  tracciato fine stesso (strade su argine lungo la riva, sopra il pelo; un tratto di 20 m sotto un laghetto a 570549
+  61912,47414, da guardare a parte). Le Carte non cambiano.
+
 ## Fuori dal prototipo (non farlo ora)
 
 Multiplayer, server/VPS, NPC con IA, mobile/touch, modelli esterni, combattimento in 3D, ombre di

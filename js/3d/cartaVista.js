@@ -63,7 +63,7 @@ export const COLORE_SENTIERO = 'rgba(150, 40, 30, 0.9)';
 // [classe, spessore (come i fiumi), tratteggio]: dalla più importante.
 export const STILE_STRADE = [['maestra', 1.6, []], ['carrareccia', 1.2, []], ['mulattiera', 1.0, [3, 2]], ['sentiero', 0.9, [1.5, 2]]];
 // Nella Carta zoomata: larghezza minima in pixel per classe (si leggono sul rilievo) e bordino chiaro attorno.
-export const STRADE_ZOOM = { minimo: { maestra: 3.2, carrareccia: 2.6, mulattiera: 2.1, sentiero: 1.7 }, bordo: 1.6,
+export const STRADE_ZOOM = { minimo: { maestra: 3.2, carrareccia: 2.6, mulattiera: 2.1, sentiero: 1.7 }, bordo: 1.6, sfoltisci: 50,
   coloreBordo: 'rgba(238, 224, 190, 0.85)' };
 
 /**
@@ -942,9 +942,24 @@ export function createCartaVista(contenitore, opzioni = {}) {
   // (nella regione di 120×90 km i bacini più grandi arrivano a ~2500 km²).
   const CLASSI_FIUMI = [[0.13, 0.35], [1, 0.7], [2.5, 1.1], [6, 1.6], [12, 2.3]];
 
-  /** Strade: i rami della rete, un Path2D per classe (sopra i fiumi: i ponti si vedono). */
+  /**
+   * Strade: un Path2D per classe (sopra i fiumi: i ponti si vedono). Il tracciato fine delle Scene, sfoltito a un punto
+   * ogni ~`STRADE_ZOOM.sfoltisci` m: i rami della rete su celle da 1 km passavano dritti sopra i laghi fini (segnalato
+   * dall'utente: a zoom basso una strada attraversava il lago fino al villaggio sull'isola, e ingrandendo spariva). I
+   * rami solo se la Carta non ha i tracciati fini.
+   */
   function costruisciStrade() {
-    const out = {};
+    const out = {}, C = carta.cella;
+    if (carta.stradeFini?.length) {
+      const passo = Math.max(1, Math.round(STRADE_ZOOM.sfoltisci / STRADE.scena.passo));
+      for (const f of percorsiStrade(carta, -Infinity, -Infinity, Infinity, Infinity)) {
+        const p = (out[f.classe] ??= new Path2D()), m = f.x.length;
+        p.moveTo(f.x[0] / C, f.z[0] / C);
+        for (let i = passo; i < m - 1; i += passo) p.lineTo(f.x[i] / C, f.z[i] / C);
+        p.lineTo(f.x[m - 1] / C, f.z[m - 1] / C);
+      }
+      return out;
+    }
     for (const r of carta.strade?.rami ?? []) {
       const p = (out[r.classe] ??= new Path2D());
       p.moveTo(r.x[0], r.y[0]);
