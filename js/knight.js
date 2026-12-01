@@ -80,6 +80,9 @@ const Knight = {
   via: null,      // 'giurata' | 'ventura' dall'investitura (docs/FACTIONS.md §3), null nella Veglia
   signore: null,  // id della casata a cui si è giurato fedeltà, o null
   stemma: null,   // stemma proprio del cavaliere di ventura { campo, pezza, figura } (G3 passo 2), o null
+  insegne: true,  // porta i colori (del signore o propri); false: vestito senza insegne (G3 passo 3)
+  servizio: null, // via giurata: { dal, prova (giorno in cui finisce), paga (ultimo giorno pagato) } (G3 passo 3)
+  sciolti: [],    // giuramenti sciolti: [{ id, giorno, tradimento }] (fama di incostante, casate tradite)
   contado: [],    // id dei luoghi fuori dal borgo di partenza dove si è lavorato (requisito dell'investitura)
   apprendista: null,
   compagni: [],   // max 3: { nome, archetipo:'lama'|'ombra'|'conoscitore', fedelta }
@@ -125,6 +128,9 @@ const Knight = {
     this.via          = null;   // dall'investitura: 'giurata' | 'ventura' (docs/FACTIONS.md §3; effetti con G3)
     this.signore      = null;   // id della casata giurata (via giurata), o null
     this.stemma       = null;   // stemma proprio di ventura, scelto all'investitura (js/mondo/fazioni.js stemmiDiVentura)
+    this.insegne      = true;
+    this.servizio     = null;
+    this.sciolti      = [];
     this.contado      = [];
     this.apprendista  = null;
     this.compagni     = [];

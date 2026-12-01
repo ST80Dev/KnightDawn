@@ -34,6 +34,19 @@
    essere riconosciuti (più facile con reputazione molto bassa o molto alta presso quella casata, o dopo averla
    combattuta): scontro o fuga. Di ventura: ostili solo i nemici del committente, finché dura il contratto. Terre di
    nessuno: i rischi di sempre. G3 fissa frequenze e contesto; i contenuti degli incontri li scrive la sessione Missioni.
+   **Fatto, da provare.** Al palazzo di ogni rocca: giurare alla sua casata (se accetta: `puoGiurare`, soglia d'Onore
+   per carattere, stima ≥ −1, mai chi l'ha tradita; incostante = 2+ giuramenti sciolti in una Luce: soglia +1 per
+   ognuno oltre il primo, prova doppia) o congedarsi (stima −1, si torna di ventura scegliendo lo stemma); passare a
+   una rivale del signore è tradimento (Onore −3, stima −3 con la tradita e −2 con la sua unione e i suoi alleati).
+   Prova di un Diario (nessuna per il giuramento dell'investitura); poi letto al castello (da Vespri) e cerusico
+   gratis nelle rocche della casata e della sua unione, paga di 5 oro a ogni Diario (`GIURAMENTO`). La stalla resta a
+   pagamento (deciso dall'utente: con i covi, G5). Insegne: si tolgono e rimettono dal diario (Zaino, 10 minuti).
+   Borghi delle casate rivali del signore: con le insegne le guardie respingono fuori dalla porta; senza, a ogni
+   ingresso una probabilità di essere riconosciuti (`RISCHIO`: 12% + 6% per punto di stima, in più o in meno, fino al
+   60%; riconosciuti: fuori dalla porta, stima −1). Contesto per eventi e incarichi in `ctx.fazione` (`casata`,
+   `signore`, `insegne`, `terraNemica`, `moltiplicatoreOstili` ×3 con le insegne e ×1,5 senza, `riconoscimento`,
+   `porteChiuse`): gli incontri ostili li scrive la sessione Missioni. Verifica delle regole in
+   `tools/verifica_fazioni.js`.
 4. **Città libere e ordini religiosi** (fazioni senza territorio). Affiliazione insieme al giuramento [deciso
    dall'utente, 30/11/2026]: a un ordine sempre; a una città libera solo se non è nemica del proprio signore.
 5. **Carta politica** (tinte, bordi delle unioni, legenda), dopo la fine di G2.
