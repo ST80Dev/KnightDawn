@@ -92,6 +92,20 @@ export function creaNastro(t, mat, passo = Infinity, quota = null, sezione = SEZ
         }
       }
     }
+    // Schiuma (cascate e rapide, richiesta dell'utente): dove il pelo scende ripido l'acqua schiarisce verso il bianco.
+    {
+      const C = CASCATE, da = mat.color, bi = new THREE.Color(C.schiuma), fatt = [bi.r / da.r, bi.g / da.g, bi.b / da.b];
+      for (let i = 0; i < q; i++) {
+        const a = Math.max(0, i - 1), b = Math.min(q - 1, i + 1);
+        const d = Math.hypot(pt[b * 4] - pt[a * 4], pt[b * 4 + 1] - pt[a * 4 + 1]);
+        const f = d > 0 ? smooth01(C.rapide[0], C.rapide[1], (pt[a * 4 + 2] - pt[b * 4 + 2]) / d) : 0;
+        if (f <= 0) continue;
+        for (let j = 0; j < k; j++) {
+          const centro = 1 - 0.35 * Math.abs(sezione[j]);
+          for (let c = 0; c < 3; c++) col[(i * k + j) * 4 + c] += (fatt[c] - col[(i * k + j) * 4 + c]) * f * centro;
+        }
+      }
+    }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
   }
   geo.setIndex(indici);
@@ -100,6 +114,95 @@ export function creaNastro(t, mat, passo = Infinity, quota = null, sezione = SEZ
   mesh.name = 'fiume';
   return mesh;
 }               // vertici del blocco per lato di un quadrato di lago (4 × 7,8 m)
+
+// ─── Cascate (ACQUE; richiesta dell'utente: «un effetto simile al fumo delle case per dare il senso dell'acqua sospesa») ───
+// Nel blocco: dove il pelo dell'acqua scende ripido il nastro schiarisce verso il bianco (`rapide`: pendenza da cui comincia e
+// a cui è pieno), e alla base dei salti (pendenza oltre `salto`, almeno `minimo` m giù in un tratto) sbuffi di acqua
+// nebulizzata che salgono, si allargano e svaniscono, animati nello shader (nessun lavoro per fotogramma sulla CPU): uno ogni
+// `ogni` m di caduta, al più `massimo` per blocco, `sbuffi` punti ciascuno, alti e larghi secondo la caduta e il fiume.
+export const CASCATE = { schiuma: '#e6eef0', rapide: [0.12, 0.45], salto: 0.3, minimo: 2, ogni: 18, massimo: 60, sbuffi: 9,
+  colore: '#dfe8ea', opacita: 0.32, dimensione: 3.2, velocita: 0.22 };
+const smooth01 = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+let _texSpruzzo = null;
+function texturaSpruzzo() {
+  if (_texSpruzzo) return _texSpruzzo;
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const g = c.getContext('2d'), grad = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  grad.addColorStop(0, 'rgba(255,255,255,0.85)');
+  grad.addColorStop(0.5, 'rgba(255,255,255,0.35)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 32, 32);
+  _texSpruzzo = new THREE.CanvasTexture(c);
+  return _texSpruzzo;
+}
+
+/** Sbuffi alla base dei salti dei fiumi nel blocco (tracciati [x, z, pelo, w, …] locali): un oggetto Points o null. */
+function creaSpruzzi(tracciati) {
+  const C = CASCATE, base = [], fase = [], dir = [], scala = [];
+  let emessi = 0;
+  for (const t of tracciati) {
+    const m = t.length / 4;
+    let caduta = 0;
+    for (let i = 0; i < m - 1 && emessi < C.massimo; i++) {
+      const d = Math.hypot(t[i * 4 + 4] - t[i * 4], t[i * 4 + 5] - t[i * 4 + 1]), dh = t[i * 4 + 2] - t[i * 4 + 6];
+      const ripido = d > 0 && dh / d > C.salto;
+      if (ripido) caduta += dh;
+      // Fine del salto (o ogni `ogni` m di caduta): uno sbuffo al piede, alla quota del pelo.
+      if ((!ripido && caduta >= C.minimo) || caduta >= C.ogni) {
+        const j = ripido ? i + 1 : i, w = t[j * 4 + 3], H = Math.min(caduta, 40);
+        const sc = 1.2 + 0.35 * w + 0.12 * H;
+        for (let k = 0; k < C.sbuffi; k++) {
+          const a = (k * 2.39996 + i) % (2 * Math.PI), r = 0.4 + 0.6 * (((k * 7 + i * 13) % 11) / 11);
+          base.push(t[j * 4], t[j * 4 + 2] + 0.3, t[j * 4 + 1]);
+          fase.push(((k * 0.618034 + i * 0.37) % 1));
+          dir.push(Math.cos(a) * r, 0.2 + 0.4 * r, Math.sin(a) * r);
+          scala.push(sc);
+        }
+        emessi++;
+        caduta = 0;
+      }
+      if (!ripido) caduta = 0;
+    }
+  }
+  if (!base.length) return null;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(base, 3));
+  g.setAttribute('aFase', new THREE.Float32BufferAttribute(fase, 1));
+  g.setAttribute('aDir', new THREE.Float32BufferAttribute(dir, 3));
+  g.setAttribute('aScala', new THREE.Float32BufferAttribute(scala, 1));
+  g.computeBoundingSphere();
+  g.boundingSphere.radius += 30;
+  const mat = new THREE.PointsMaterial({ color: C.colore, size: C.dimensione, sizeAttenuation: true, map: texturaSpruzzo(),
+    transparent: true, opacity: C.opacita, depthWrite: false });
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uTempoAcqua = UNIFORMI_ACQUA.uTempoAcqua;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+uniform float uTempoAcqua;
+attribute float aFase;
+attribute vec3 aDir;
+attribute float aScala;
+varying float vSvanisce;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+  float eS = fract(aFase + uTempoAcqua * ${C.velocita.toFixed(3)});
+  transformed += aDir * (aScala * (0.25 + eS)) + vec3(0.0, aScala * 0.6 * eS, 0.0);
+  vSvanisce = sin(3.14159 * eS);`)
+      .replace('gl_PointSize = size;', 'gl_PointSize = size * aScala * (0.45 + 0.9 * eS);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying float vSvanisce;`)
+      .replace('#include <alphatest_fragment>', `diffuseColor.a *= vSvanisce;
+#ifdef USE_FOG
+  diffuseColor.rgb = mix(diffuseColor.rgb, fogColor, 0.35);
+#endif
+#include <alphatest_fragment>`);
+  };
+  mat.customProgramCacheKey = () => 'spruzzi';
+  const p = new THREE.Points(g, mat);
+  p.name = 'spruzzi';
+  return p;
+}
 
 // Superficie dell'acqua (richiesta dell'utente, 01/12/2026: il fondo si vedeva attraverso l'acqua e dava bande di colore
 // che seguivano il declivio, anche al largo). Colore uniforme: l'acqua non è più trasparente (solo i bordi sfumati dei
@@ -190,6 +293,7 @@ export function creaAcqueScena(acqua, meta, colore, centro, coloreStrada = null)
   const matFiume = alt ? materialeAcqua(colore, true) : mat;
   const quota = alt ? (x, z, pelo) => Math.max(pelo + SOPRA_PELO, alt(x, z) + F.sopraTerreno) : null;
   for (const t of acqua.tracciati) gruppo.add(alt ? creaNastro(t, matFiume, F.passo, quota, F.sezione, { ...F, terreno: alt, origine: centro }) : creaNastro(t, mat));
+  if (alt) { const sp = creaSpruzzi(acqua.tracciati); if (sp) gruppo.add(sp); }
 
   // Lanche (meandri abbandonati, js/mondo/scena.js): nastri d'acqua ferma come i fiumi, con i bordi sfumati.
   for (const t of acqua.lanche ?? []) gruppo.add(alt ? creaNastro(t, matFiume, F.passo, quota, F.sezione, { ...F, torrente: null, terreno: alt, origine: centro }) : creaNastro(t, mat));
@@ -217,6 +321,32 @@ export function creaAcqueScena(acqua, meta, colore, centro, coloreStrada = null)
     const mesh = new THREE.Mesh(geo, mat);
     mesh.name = 'laghi';
     gruppo.add(mesh);
+  }
+  // Paludi (chiazze d'acqua bassa): quadrati di 2 × 2 celle (~15,6 m) al livello della palude dove tutti i vertici sono di
+  // palude e lontani dalle strade; il micro-rilievo del fondo (js/mondo/scena.js, CHIAZZE) spunta qua e là e fa le chiazze.
+  if (acqua.palude) {
+    const pp = [], P = 2;
+    for (let r = 0; r + P < rows; r += P) {
+      for (let c = 0; c + P < cols; c += P) {
+        let livello = Infinity, ok = true;
+        for (let dr = 0; dr <= P && ok; dr++) for (let dc = 0; dc <= P; dc++) {
+          const v = acqua.palude[(r + dr) * cols + c + dc];
+          if (Number.isNaN(v)) { ok = false; break; }
+          if (v < livello) livello = v;
+        }
+        if (!ok) continue;
+        const x0 = -half + c * cellSize, x1 = x0 + P * cellSize, z0 = -half + r * cellSize, z1 = z0 + P * cellSize, y = livello + SOPRA_PELO;
+        pp.push(x0, y, z0, x0, y, z1, x1, y, z0, x1, y, z0, x0, y, z1, x1, y, z1);
+      }
+    }
+    if (pp.length) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pp, 3));
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.name = 'paludi';
+      gruppo.add(mesh);
+    }
   }
   // Strade (js/mondo/strade.js): nastro della carreggiata sul terreno disegnato.
   if (acqua.strade?.length && acqua.altezza) {

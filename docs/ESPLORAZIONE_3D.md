@@ -2763,6 +2763,32 @@ degli alberi, roccia e campagna).
   irregolare e mantello (`COPERTURA.radureSiti`). Seme 570549: 502 siti nel bosco, tutti con la radura. La Carta
   generata non cambia.
 
+**Terza revisione (01/12/2026).** Sulla Carta l'utente vedeva ancora una scacchiera fitta di macchie di 300–800 m:
+«le chiazze di radura e bosco vanno ancora allargate e diminuite di numero, non di proporzione di terreno». La causa
+erano le celle singole scelte a caso nelle zone estreme. Ora ogni cella segue un rumore largo (2,2 km, deformato di
+500 m su 1,2 km): le macchie sono di 0,5–2 km, e nelle zone estreme passano solo i suoi picchi.
+
+Misure (seme 570549):
+
+| misura | prima (#370) | ora |
+|---|---|---|
+| macchie del mosaico interne alle finestre (10 × 64 km²) | 295 | 63 |
+| radure nei boschi grandi (300 km²), compresi i siti | 0,59 per km² | 0,16 per km² |
+| boschetti nelle piane (300 km², ≥ 150 m) | 0,05 per km², mediana 271 m | 0,02 per km², mediana 551 m |
+| bosco sulla terra | 34,4 % | 34,5 % |
+
+- **Radure nei boschi grandi.** Ora sono quasi tutte quelle attorno ai siti (150–300 m). Quelle del mosaico sono
+  19 su 300 km², di cui 7 oltre i 500 m.
+- **Corde del bosco** (mediana / pesata): da 680 m / 2,3 km a 840 m / 3,4 km.
+
+Alberi del blocco:
+- passaggio 80000,32000: 61.163 → 68.295, il nuovo massimo, il 6 % sopra il bosco fitto di prima di #363 (64.471);
+- bosco compatto 80000,70000: 59.642 → 51.093;
+- bosco fitto 99937,43289: 58.377 → 30.160 (ora c'è una radura: il percorso `?prova` parte lì e cambia);
+- pianura 62000,62000: 25.777 → 21.553.
+
+Sagome lontane al massimo 29.449.
+
 ## Vista meno lunga dalle alture (novembre 2026)
 
 Segnalato dall'utente: da un'altura di 1500 m si vedeva quasi tutta la mappa (fisicamente possibile solo con aria
@@ -4716,6 +4742,16 @@ dei valichi (fondovalle) finivano sott'acqua.
   arriva col traghetto. Il ramo dei carri si spezza lì. Strade sull'acqua dei laghi fini nei 10 semi: 0,14 km (4 tratti di
   27–45 m, ponti e guadi alle rive).
 
+## Grotte che entrano nel pendio (01/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente: la grotta era «un blocco liscio a forma di casetta» appoggiato al pendio. In `rovine3d.js`:
+antro ad arco irregolare con la volta orizzontale che entra nel monte e il fondo che sale col terreno, colore dalla
+roccia al nero; fuori un guscio di roccia dove l'antro sporge; imboccatura di rocce spigolose (quelle della
+vegetazione, esportate) del colore del terreno nel punto: due massi ai lati, uno lungo sopra l'arco, un mucchio di
+massi e zolle di terra smossa sopra e ai lati, ghiaione a ventaglio verso valle. Una chiamata, ~1,5–1,8k triangoli
+(prima ~0,6k). Difetto corretto insieme: l'oggetto di grotte e luoghi del fantastico restava all'origine del blocco
+(geometrie in coordinate del sito), quindi si disegnava spostato di quanto il sito dista dal centro del blocco.
+
 ## Strade sul ripido, passo 1: sezione continua (01/12/2026) — fatto, misurato, da provare
 
 Segnalato dall'utente: sui tornanti in roccia il terreno attorno alla strada era a gradoni, «ripiani segmentati, irreali».
@@ -4744,6 +4780,28 @@ era quella del borgo, che nel monastero non si costruisce (il terrazzo è l'orto
 - Misura (19 monasteri di 570549, 259699, 825636, 327914; main → ramo): fine della strada → varco 38–155 m → 0; soglia
   sopra il terreno a 3 m 0,7–3,3 → 0–0,5 m (la rampa); salto per metro lungo i primi 30 m 0,6–3,2 → 0,1–0,6 m; verifica
   dei luoghi ok. `VERSIONE_GENERATORE` `+monasteri-porta-1`.
+
+## Strade sul ripido: biforcazioni, strade affiancate, monconi (01/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente sulla #375: «due strade troppo ravvicinate, gobbe in strada impraticabili» (570549, 61515,62398) e
+«quella strada finisce nel nulla», con un tornante sul tratto morto (42510,64449). Tre cause, tutte in `fondiConvergenti`
+e nelle quote di strade vicine:
+- Innesto dopo la fusione: si prendeva il punto del tronco più vicino al taglio, anche alle spalle o molto più in alto; il
+  raccordo cercato correva accanto al tronco e tornava indietro con un'inversione a U di pochi metri. Ora l'innesto sta
+  davanti al taglio (cono ±70°), a dislivello raggiungibile (≤ 0,9 × pmax × distanza), e il raccordo non deve fare giri
+  (≤ 1,4 × distanza + 20 m) né svolte oltre 110°; si provano fino a 4 punti, se nessuno va le strade restano separate
+  (`FUSIONE`).
+- Monconi: a un incrocio puro, se tutti gli altri rami si innestavano sul tronco prima del capo, il tronco proseguiva da
+  solo fino all'incrocio ormai vuoto. Ora si accorcia fino al primo innesto; un capo che fa da tronco a un altro non si
+  taglia più.
+- Strade affiancate (`quoteAffiancate`, `AFFIANCATE`): la strada minore resta nella fascia che la scarpata permette
+  rispetto alla maggiore (stessa quota finché carreggiate e banchine si toccano); lo scarto cambia al più 0,8 × pmax per
+  metro lungo la strada; ponti e guadi fermi.
+- Misura (main → ramo). Punto 1: gobba massima sulla carreggiata 2,4 → 0,15 m, inclinazione trasversale massima 34 → 2 %.
+  Su tutte le strade (570549, 42424): bordi oltre 25 cm dal piano 2,0 → 1,8 % e 0,53 → 0,32 %, inclinazione oltre 8 %
+  1,6 → 1,4 % e 0,36 → 0,22 %. Strada oltre 1,5 × pmax 0,23 → 0,27 % e 0,05 → 0,09 % della lunghezza (il prezzo delle
+  quote comuni). Capi di strada nel nulla su 5 semi: 67 → 21 (i restanti sono agli approdi). Porte raggiunte invariate.
+  Tempo invariato entro il rumore (+0,2 s). `VERSIONE_GENERATORE` `+strade-affiancate-1`.
 
 ## Fuori dal prototipo (non farlo ora)
 
@@ -5021,6 +5079,35 @@ Richiesta dell'utente (foto del fiume Serrano): fiumi lenti e sinuosi dove la pe
   a meandri: fiumi nel terreno 87 ms (main 115). Nastri dei fiumi più lunghi dove fanno meandri (~×1,9 di triangoli lì).
   Lanche: non fatte (la griglia dei laghi fini, 62,5 m, non disegna una mezzaluna larga 10–60 m). `VERSIONE_GENERATORE`
   `+meandri-1`.
+
+## ACQUE: cascate e rapide (01/12/2026) — fatto, da provare
+
+Richiesta dell'utente: cascate allo sfioro dei laghi e nei salti ripidi, con un effetto simile al fumo delle case (acqua
+nebulizzata sospesa nell'aria). Tutto in `js/3d/acqua.js` (`CASCATE`), il generatore non cambia.
+- *Schiuma*: nel blocco, dove il pelo dell'acqua scende oltre il 12 % il nastro del fiume schiarisce verso il bianco (pieno
+  al 45 %), più al centro che ai bordi. Colori per vertice: nessun costo per fotogramma.
+- *Spruzzi*: alla base di ogni salto (pendenza del pelo oltre il 30 %, almeno 2 m di caduta; uno ogni 18 m nei salti lunghi,
+  al più 60 per blocco) nove sbuffi di acqua nebulizzata che salgono, si allargano e svaniscono, alti e larghi secondo la
+  caduta e il fiume; animati nello shader con il tempo dell'acqua (nessun lavoro per fotogramma sulla CPU); verso il colore
+  della nebbia (di notte non brillano). Una chiamata per blocco (punti), solo dove ci sono salti.
+- Quanti (Node, blocchi da 2 km con fiumi): su 594–687 per mondo, con schiuma 131–228, con spruzzi 39–56; sbuffi per blocco al
+  più 8–27 (72–243 punti). Lo sfioro dei laghi ha spruzzi dove l'emissario scende ripido (la breccia è di 6 m).
+- Prestazioni: ms della GPU da misurare sulla scheda vera (F4, «acqua, cielo ed effetti»): i punti sono trasparenti e grandi
+  qualche metro, quindi il costo è di riempimento solo vicino ai salti.
+
+## ACQUE: chiazze d'acqua nelle paludi (01/12/2026) — fatto, da provare
+
+Approvato dall'utente: nelle paludi (conche medie attraversate dai fiumi, fondo colmato) acqua bassa a chiazze.
+- `colma` (scena.js): il fondo della palude ha un micro-rilievo (`CHIAZZE`: ~22 m, da 0,45 m sotto a 0,4 m sopra il livello);
+  dove resta sotto c'è acqua. `livelloPalude(carta, x, z)` (peso ≥ 0,5). Nel blocco (`generaScena`) `acqua.palude`: il livello
+  dove c'è palude, NaN fuori, sui fiumi e laghi e a meno di 6 m da una strada (niente strade allagate).
+- `creaAcqueScena` (acqua.js): quadrati di 2 × 2 celle (~15,6 m) al livello della palude dove tutti i vertici sono di palude,
+  stesso materiale dei laghi; il fondo spunta qua e là e fa le chiazze. Solo nel blocco: sull'orizzonte le paludi restano
+  terra (le chiazze sono più piccole delle celle degli anelli). Il cavaliere le guada (non conta come acqua profonda).
+- Misura (seme 570549, la palude più grande, blocco 35276 · 32104): 207 ha di palude nel blocco, bagnata il 51 %,
+  profondità per lo più ≤ 0,45 m (al più 1,2 m dove il fondo naturale era più basso); 15 700 triangoli d'acqua in più in quel
+  blocco (una chiamata); blocco 87–207 ms (main 78–195). Pipeline completa, 10 semi: rocche, villaggi e siti identici a main,
+  verifiche come main, tempi invariati. `VERSIONE_GENERATORE` `+chiazze-1`.
 
 ## ACQUE: lanche (01/12/2026) — fatto, da provare
 
