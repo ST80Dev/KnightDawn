@@ -1373,6 +1373,37 @@ function quoteNodi(carta) {
   carta.strade.info.nodi = { nodi, innesti, ms: Math.round(performance.now() - t0) };
 }
 
+/**
+ * Tratti la cui ricerca è fallita e che passano sull'acqua (laghi, mare) per più di `ACQUA_TRATTI` m: niente strada
+ * (segnalato dall'utente: villaggio su un'isola di un lago di sbarramento, la strada dritta sul lago con un carro sopra;
+ * seme 570549 a 65,5 · 6,2 km). Ci si arriva col traghetto (aggiungiTraghetti: riva isolata). Il tracciato fine resta
+ * vuoto: nessun nastro, carro o linea sulla Carta, e il tratto non si cerca più.
+ */
+export const ACQUA_TRATTI = 30;
+function togliSullAcqua(carta) {
+  const s = stradeScena(carta), es = { quota: 0, livello: NaN };
+  let tolti = 0;
+  for (const tr of s.tratti) {
+    const f = tr.fine;
+    if (!f || f.ok !== false || f.x.length < 2) continue;
+    let m = 0;
+    for (let i = 1; i < f.x.length; i++) {
+      const x = (f.x[i] + f.x[i - 1]) / 2, z = (f.z[i] + f.z[i - 1]) / 2, h = quotaMondo(carta, x, z);
+      const L = livelloLago(carta, x, z);
+      if (h <= 0 || (!Number.isNaN(L) && L > h)) m += Math.hypot(f.x[i] - f.x[i - 1], f.z[i] - f.z[i - 1]);
+    }
+    if (m <= ACQUA_TRATTI) continue;
+    tr.fine = { x: new Float64Array(0), z: new Float64Array(0), h: new Float64Array(0), tipo: new Uint8Array(0), attraversamenti: [],
+      semi: f.semi, ok: false, acqua: true };
+    tolti++;
+  }
+  if (tolti) {                                       // l'indice dei segmenti si rifà senza i tratti tolti
+    s.indice = new Map();
+    s.tratti.forEach((t, id) => { if (t.fine) indicizza(s, id); });
+  }
+  carta.strade.info.sullAcqua = tolti;
+}
+
 /** Indice per celle (cellaIndice) dei segmenti del tracciato fine del tratto `id` (distanzaStrada, spianaStrade). */
 function indicizza(s, id) {
   const Ci = STRADE.scena.cellaIndice, R = s.raggio, f = s.tratti[id].fine;
@@ -1397,11 +1428,12 @@ export function precalcolaStrade(carta) {
   if (!carta.strade) return carta;
   const t0 = performance.now(), C = carta.cella;
   raffinaStrade(carta, carta.cols * C / 2, carta.rows * C / 2, Math.max(carta.cols, carta.rows) * C);
+  togliSullAcqua(carta);
   fondiConvergenti(carta);
   quoteNodi(carta);
   carta.stradeFini = stradeScena(carta).tratti.map((t) => t.fine && {
     x: Float64Array.from(t.fine.x), z: Float64Array.from(t.fine.z), h: Float64Array.from(t.fine.h), tipo: Uint8Array.from(t.fine.tipo),
-    attraversamenti: t.fine.attraversamenti, semi: t.fine.semi, ok: t.fine.ok,
+    attraversamenti: t.fine.attraversamenti, semi: t.fine.semi, ok: t.fine.ok, ...(t.fine.acqua ? { acqua: true } : {}),
   });
   carta.strade.info.msFini = Math.round(performance.now() - t0);
   return carta;
@@ -1500,6 +1532,7 @@ export function percorsiStrade(carta, x0, z0, x1, z1) {
     if (a1 < x0 || a0 > x1 || b1 < z0 || b0 > z1) continue;
     if (!tr.fine) { out.push({ x: tr.px, z: tr.pz, classe: tr.classe }); continue; }
     const f = tr.fine;
+    if (f.x.length < 2) continue;                    // tratto tolto (sull'acqua): niente strada
     // Attraversamenti (ponti e guadi) con il punto di mezzo, per i segni sulla Carta zoomata.
     const attraversamenti = (f.attraversamenti || []).map((at) => ({ ponte: at.ponte,
       x: (f.x[at.a] + f.x[at.b]) / 2, z: (f.z[at.a] + f.z[at.b]) / 2, dx: f.x[at.b] - f.x[at.a], dz: f.z[at.b] - f.z[at.a] }));
