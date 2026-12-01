@@ -4725,6 +4725,7 @@ vegetazione, esportate) del colore del terreno nel punto: due massi ai lati, uno
 massi e zolle di terra smossa sopra e ai lati, ghiaione a ventaglio verso valle. Una chiamata, ~1,5–1,8k triangoli
 (prima ~0,6k). Difetto corretto insieme: l'oggetto di grotte e luoghi del fantastico restava all'origine del blocco
 (geometrie in coordinate del sito), quindi si disegnava spostato di quanto il sito dista dal centro del blocco.
+
 ## Strade sul ripido, passo 1: sezione continua (01/12/2026) — fatto, misurato, da provare
 
 Segnalato dall'utente: sui tornanti in roccia il terreno attorno alla strada era a gradoni, «ripiani segmentati, irreali».
