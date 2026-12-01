@@ -105,7 +105,7 @@ const COLORE_PONTE = 'rgba(52, 34, 20, 0.96)';
 const COLORE_GUADO = 'rgba(32, 72, 124, 0.95)';
 // Luoghi maggiori che non sono rocche (M8): stesso segno della rocca, altro colore e altra lettera.
 // Misure dei segni in pixel CSS (× dpr): più grandi di prima per leggerli sopra il rilievo (richiesta dell'utente).
-export const SEGNI = { valico: 6.5, ponte: 5.5, sito: [3.4, 4.4], panorama: 4.2, forcella: 4, approdo: 4.6, capanne: 3 };
+export const SEGNI = { valico: 6.5, ponte: 4.5, sito: [3.4, 4.4], panorama: 4.2, forcella: 4, approdo: 4.6, capanne: 3 };
 export const TIPI_LUOGO = { rocca: [COLORE_ROCCA, 'R'], monastero: ['#4b2f7a', 'M'], citta: ['#1d4f86', 'C'] };
 // Siti di villaggi e luoghi speciali (M8, js/mondo/siti.js): colore del segno.
 export const COLORI_SITI = { villaggio: '#5a3416', ovile: '#6f8f3a', rovina: '#6b6359', abbandonato: '#3c3833', grotta: '#1d1a17',
@@ -385,7 +385,8 @@ export function segnoSito(ctx, s, px, py, m) {
 // calcolato a pezzi tra un fotogramma e l'altro (`budget` ms) dopo che la vista si è fermata (`attesa` ms).
 const DETTAGLIO = { da: 1, passo: 2, attesa: 120, budget: 12, esagerazione: 2, equidistanze: [5, 10, 20, 25, 50, 100, 200, 250, 500],
   percorsi: 130,    // km: finestra entro cui si cercano e si disegnano i percorsi dei fiumi sul terreno
-  strade: 24 };     // km: finestra entro cui si cerca il tracciato fine delle strade (~50–100 ms per tratto di 4 km)
+  strade: 60 };     // km: finestra entro cui si disegna il tracciato fine delle strade (precalcolato nel Worker; 24 → 60 il 01/12,
+                    // segnalato dall'utente: a zoom medio strade grosse, ponti e fiumi fini non combaciavano)
 const fasciaDi = (m) => FASCE.find(([, a, b]) => m >= a && m < b)?.[0] ?? 'montagna';
 export const LUCE = (() => {             // luce da nord-ovest, alta 45°
   const x = -1, y = -1, z = 1.4142135623730951;
@@ -1308,12 +1309,12 @@ export function createCartaVista(contenitore, opzioni = {}) {
     // Ponti e guadi delle strade: nella Carta zoomata quelli delle Scene, altrimenti i ponti della rete (celle).
     {
       const segni = [];
+      // Solo con il tracciato fine: i ponti della rete (celle da 1 km) cadevano lontano dai fiumi fini (segnalato dall'utente).
       if (stradeFini) for (const f of stradeFini) for (const at of f.attraversamenti ?? []) segni.push({ ...at, x: at.x / carta.cella, y: at.z / carta.cella });
-      else for (const p of carta.strade?.ponti ?? []) segni.push({ ponte: true, x: p.x, y: p.y, dx: 1, dz: 0 });
       for (const g of segni) {
         if (!noto(g.x, g.y)) continue;
         const [px, py] = P(g.x, g.y);
-        const m = SEGNI.ponte * crescitaSegni(vista.z) * dpr;
+        const m = SEGNI.ponte * dpr;   // ponti e guadi restano piccoli a ogni zoom (richiesta dell'utente, 01/12)
         if (px < -2 * m || py < -2 * m || px > canvas.width + 2 * m || py > canvas.height + 2 * m) continue;
         if (g.ponte) conAlone(ctx, () => segnoPonte(ctx, px, py, m, Math.atan2(g.dz, g.dx)), 3 * dpr);
         else conAlone(ctx, () => segnoGuado(ctx, px, py, m), 3 * dpr);
