@@ -4634,6 +4634,10 @@ dei valichi (fondovalle) finivano sott'acqua.
   di cui 12 con ricerca fallita: isole o passaggi dove il giro non si trova); traghetti 87 → 108; rocche e villaggi
   invariati; km di strade +0–4 % (giri); tempo di generazione invariato entro il rumore. `VERSIONE_GENERATORE`
   `+strade-laghi-1`.
+- Poi (segnalato dall'utente: villaggio sull'isola, strada sul lago con un carro sopra): i tratti che dopo tutti i
+  tentativi passano ancora sull'acqua per più di 30 m si tolgono (`togliSullAcqua`, tracciato fine vuoto); all'isola si
+  arriva col traghetto. Il ramo dei carri si spezza lì. Strade sull'acqua dei laghi fini nei 10 semi: 0,14 km (4 tratti di
+  27–45 m, ponti e guadi alle rive).
 
 ## Fuori dal prototipo (non farlo ora)
 
