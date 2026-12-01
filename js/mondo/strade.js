@@ -36,10 +36,11 @@ export const STRADE = {
     // della maestra scende a 4 m, così il ripiano scavato nel pendio resta largo come prima (15 m) ma è più carreggiata.
     maestra: { p0: 0.05, pmax: 0.125, semi: 3.5, banchina: 4, nome: 'strada maestra' },
     carrareccia: { p0: 0.07, pmax: 0.175, semi: 2.25, banchina: 4.5, nome: 'carrareccia' },
-    mulattiera: { p0: 0.12, pmax: 0.31, semi: 1.4, banchina: 2.5, nome: 'mulattiera' },
-    sentiero: { p0: 0.20, pmax: 0.56, semi: 0.6, banchina: 1.2, nome: 'sentiero' },
-    // pmax +25 % (01/12/2026, richiesta dell'utente: salite più ripide nei tratti dritti, meno tornanti; prima
-    // 0,10 / 0,14 / 0,25 / 0,45).
+    mulattiera: { p0: 0.12, pmax: 0.18, semi: 1.4, banchina: 2.5, nome: 'mulattiera' },
+    sentiero: { p0: 0.12, pmax: 0.18, semi: 0.6, banchina: 1.2, nome: 'sentiero' },
+    // pmax +25 % per maestre e carrarecce (01/12/2026, richiesta dell'utente: salite più ripide nei tratti dritti, meno
+    // tornanti; prima 0,10 / 0,14). Mulattiere e sentieri al più 0,18 sostenuto (segnalato dall'utente: un sentiero dritto
+    // per centinaia di metri sul ripido, a cavallo non si scende; prima 0,25 / 0,45, poi +25 %).
   },
   carta: {
     tornanti: 1.2,              // un dislivello oltre pmax costa come la strada a tornanti (× questo)
@@ -80,9 +81,13 @@ export const STRADE = {
     oltre: 6,                   // oltre pmax il costo cresce di × (1 + oltre·(p − pmax)/pmax): gli strappi brevi si
                                 // accettano, le salite lunghe e ripide si girano (tornanti)
     fisso: { raggio: 150, passo: 50 },   // m: il punto fisso tra due tratti si sposta sul terreno più dolce vicino
-    svolta: 600,                // m equivalenti per un'inversione (180°), in proporzione per angoli minori: lati
+    svolta: { maestra: 600, carrareccia: 600, mulattiera: 150, sentiero: 100 },   // per classe:
+                                // m equivalenti per un'inversione (180°), in proporzione per angoli minori: lati
                                 // dei tornanti lunghi, niente denti di sega su un pendio uniforme. Era 60: «scale» di
-                                // tornanti a 20–30 m l'uno dall'altro (richiesta dell'utente: gambe lunghe, meno tornanti)
+                                // tornanti a 20–30 m l'uno dall'altro (richiesta dell'utente: gambe lunghe, meno tornanti).
+                                // 600 per tutte faceva salire sentieri e mulattiere dritti per centinaia di metri oltre
+                                // pmax (segnalato dall'utente: «in discesa a cavallo è insostenibile»): girare costava più
+                                // che salire ripido; per le strade strette un tornante costa poco.
     acqua: 40,                  // attraversare acqua non guadabile: × questo per metro (il ponte più corto)
     guado: 4,
     passo: 5,                   // m tra i punti del tracciato finale
@@ -1032,7 +1037,7 @@ function* tracciaTrattoAPezzi(carta, tr, W = STRADE.scena.corridoio) {
       const via = Math.sqrt(d2[kk]) / W;
       costo += L * S.attrazione * via * via;
       if (mura[kk]) costo *= mura[kk] === 2 ? S.portaCosto : S.mura.costo;
-      if (pk >= 0) costo += S.svolta * (1 - (ux * DX[v] + uz * DY[v]) / LUNGO[v]) / 2;
+      if (pk >= 0) costo += S.svolta[tr.classe] * (1 - (ux * DX[v] + uz * DY[v]) / LUNGO[v]) / 2;
       const nd = d + costo;
       if (nd < dist[kk]) { dist[kk] = nd; da[kk] = k; coda.spingi(kk, nd); }
     }

@@ -4912,6 +4912,20 @@ rami solo se la Carta non ha i tracciati fini.
   tracciato fine stesso (strade su argine lungo la riva, sopra il pelo; un tratto di 20 m sotto un laghetto a 570549
   61912,47414, da guardare a parte). Le Carte non cambiano.
 
+## Sentieri e mulattiere: niente salite dritte sul ripido (01/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente dopo la #397: un sentiero saliva dritto per la massima pendenza per centinaia di metri («a cavallo
+in discesa è insostenibile»), con attorno una macchia scura larga 50–80 m. Cause: con `svolta` a 600 m per tutte le classi
+(#392) per una strada stretta girare costava più che salire oltre pmax; e pmax di mulattiere e sentieri (0,25 / 0,45, poi
++25 %) era già alto. La macchia scura è [probabile] l'ombra della conca che il profilo scava lungo una salita dritta oltre
+pmax (fino a 3 m), allargata dai fianchi levigati: senza salite dritte sparisce con loro; così [probabile] il dente di sega
+del nastro sulla neve.
+- `STRADE.scena.svolta` per classe: 600 maestra e carrareccia, 150 mulattiera, 100 sentiero.
+- pmax di mulattiera e sentiero 0,18 (p0 del sentiero 0,12).
+- Misura (4 semi, main → ramo; mulattiere e sentieri): pendenza p95 su 20 m 0,23–0,35 → 0,16–0,23; tratto continuo più
+  lungo oltre 1,25 × 0,18 da 373–1870 m → 32–219 m; quota di lunghezza oltre 0,19: 13–30 % → 0,8–6 %; i tornanti tornano
+  (0–3 → 8–34 per classe). Maestre e carrarecce invariate. `VERSIONE_GENERATORE` `+sentieri-1`.
+
 ## Fuori dal prototipo (non farlo ora)
 
 Multiplayer, server/VPS, NPC con IA, mobile/touch, modelli esterni, combattimento in 3D, ombre di
