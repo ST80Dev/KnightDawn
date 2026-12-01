@@ -5230,3 +5230,25 @@ solo dai salti oltre il 30 %; un torrente che scende uniforme al 10–25 % non n
 - **Sbuffi lungo le rapide**: dove il pelo scende oltre il 10 % senza salto, uno sbuffo piccolo ogni 10 m di caduta (entro
   il tetto di sbuffi per blocco).
 - Solo `js/3d/acqua.js`; nessun cambio al generatore. Costo GPU da misurare (F4) sul torrente.
+
+## ACQUE: anse proporzionate e irregolari, niente fiume doppio (01/12/2026) — fatto, misurato, da provare
+
+Segnalazione dell'utente: fiumi a zig-zag regolare con anse di pochi metri, e un torrente «doppio» (due nastri intrecciati).
+Cause: λ = 11 × la larghezza con un minimo di 110 m e ω pieno anche sui fiumi piccoli (sinuosità ~1,9 ovunque, onda regolare);
+le lanche, archi specchiati delle anse, sui fiumi stretti cadevano fra le anse vicine; le anse di un fiume attraversavano un
+affluente che gli scorre accanto nella stessa piana.
+- `MEANDRI`: λ = 13 × la larghezza, almeno 260 m; ω da 0,35 × (bacino 150 km²) a pieno (2500 km²); ampiezza e λ variano da
+  un'ansa all'altra (`irregolare`, `varia`); le anse non passano a meno di `distacco` (30 m + larghezze) da un altro corso,
+  lontano dalle confluenze.
+- `LANCHE`: solo sui fiumi con semilarghezza ≥ 6 m, anse alte ≥ 35 m, e lontane 30 m da ogni punto del corso: ora rare
+  (0–1 per seme contro 0–63).
+- Misure su 4 semi: mezza onda p50 da 54–57 a 121–128 m, p5 da 13 a 29–32 m; punti di corso con un altro corso entro 30 m
+  (lontano dalle confluenze) da 32–1197 a 0. Sbocchi e piana invariati.
+- **Fiumi paralleli nelle piane** (segnalato dall'utente su tutti i mondi): la piana della #385 era un piano inclinato solo lungo
+  l'asse, e il deflusso a 8 direzioni faceva scendere gli affluenti paralleli al fiume per decine di km. Ora (`ALLUVIONI`): la
+  piana sale allontanandosi dal fiume (`laterale` 1,5 %, ±60 %, più un'ondulazione `mossa` di 4 m su 1,4 km lontano dall'alveo),
+  alza il terreno al più `alza` 3 m (alzarlo tutto sbarrava le valli laterali), e su richiesta dell'utente è più stretta
+  (`piatta` ~0,6–1,5 km per lato invece di 1,2–3; `taglio` 45 m invece di 80).
+- Misure (4 semi): km paralleli (un altro corso a 80–500 m, direzione entro 18°) dal 17–23 % al 5–9 % dei km; lontano 700 m
+  dalle confluenze dal 9–15 % allo 0,3–1,4 %. Km di fiume da 1562–2173 a 948–1178 (ef0433c: 1361–1680). Laghi +2–28 % di
+  superficie, paludi più numerose e più piccole; rocche spostate 4–13 per seme; villaggi e mulini invariati.
