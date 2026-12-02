@@ -1549,7 +1549,7 @@ function fondiConvergenti(carta) {
  * più vicino all'inizio del tratto parallelo, il tronco stesso, raccordo di ritorno nel punto più vicino alla fine. Il
  * pezzo in comune è lo stesso tracciato del tronco (stesse quote e attraversamenti): una strada sola.
  */
-export const TRONCO = { distanza: 600, minimo: 500, parallelo: 0.7, passo: 4, finestra: 12, buco: 10, giro: 1.6, giroExtra: 60, terzo: 0.34 };
+export const TRONCO = { distanza: 300, minimo: 2000, parallelo: 0.7, passo: 4, finestra: 12, buco: 10, giro: 1.6, giroExtra: 60, terzo: 0.34 };
 function troncoComune(carta) {
   const t0 = performance.now(), s = stradeScena(carta), T = s.tratti, P = TRONCO;
   const rango = (t) => RANGO[t.classe] ?? 0, lunghezza = (f) => { let l = 0; for (let i = 1; i < f.x.length; i++) l += Math.hypot(f.x[i] - f.x[i - 1], f.z[i] - f.z[i - 1]); return l; };
