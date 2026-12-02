@@ -4835,6 +4835,13 @@ vegetazione, esportate) del colore del terreno nel punto: due massi ai lati, uno
 massi e zolle di terra smossa sopra e ai lati, ghiaione a ventaglio verso valle. Una chiamata, ~1,5–1,8k triangoli
 (prima ~0,6k). Difetto corretto insieme: l'oggetto di grotte e luoghi del fantastico restava all'origine del blocco
 (geometrie in coordinate del sito), quindi si disegnava spostato di quanto il sito dista dal centro del blocco.
+- **Retro raccordato al pendio** (segnalazione dell'utente, 02/12: «dietro non è connessa con il pendio e le rocce stanno
+  sospese»). La volta resta orizzontale mentre il monte sale, quindi da monte e di lato si vedevano il guscio grigio e i
+  massi posati sopra, staccati dal terreno. Ora un cumulo di terra (`MISTERI.grotta.cumulo`) copre la volta e scende a
+  scarpata fino al terreno, ai lati e verso valle: fuori dall'antro sta al massimo 2,6 m sopra il terreno e cala
+  allontanandosi, così sui pendii ripidi non scende per decine di metri. Davanti all'imboccatura non c'è. Ha il colore
+  del terreno nel punto. I massi e le zolle del mucchio si posano sul cumulo, affondati per un terzo, e la collisione
+  copre la volta fino al fondo dell'antro. Una chiamata come prima, +0,3–0,6k triangoli.
 
 ## Strade sul ripido, passo 1: sezione continua (01/12/2026) — fatto, misurato, da provare
 
