@@ -459,8 +459,10 @@ uniform vec2 uOrigine;
 varying vec3 vBase;
 varying vec4 vStrati;
 varying vec2 vMondo;
-varying vec2 vLocCotto;`)
+varying vec2 vLocCotto;
+varying float vPareti;`)
       .replace('#include <project_vertex>', `#include <project_vertex>
+  vPareti = clamp(2.0 - length(normal), 0.0, 1.0);   // normale lunga 2: raccordo della maglia fine, niente luce di faccia
   vBase = base;
   vStrati = strati;
   vSuolo = aSuolo;
@@ -489,6 +491,7 @@ varying vec2 vMondo;
 varying vec2 vLocCotto;
 varying vec4 vSuolo;
 varying vec4 vCampi;
+varying float vPareti;
 uniform sampler2D uPermCampi;
 uniform float uOrti;
 uniform sampler2D uFondi;
@@ -800,7 +803,7 @@ ${ottaveGLSL(SUOLO.venature, 'venature')}
     // posizione), così una parete prende la luce tutta insieme e l'orlo stacca dal ripiano. Costo: qualche operazione.
     vec3 nF = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
     if (dot(nF, normal) < 0.0) nF = -nF;
-    float wF = 1.0 - smoothstep(${PARETI.coseno[0].toFixed(3)}, ${PARETI.coseno[1].toFixed(3)}, (vec4(nF, 0.0) * viewMatrix).y);
+    float wF = vPareti - vPareti * smoothstep(${PARETI.coseno[0].toFixed(3)}, ${PARETI.coseno[1].toFixed(3)}, (vec4(nF, 0.0) * viewMatrix).y);
     normal = normalize(mix(normal, nF, wF));
   }
 #endif
@@ -1079,7 +1082,7 @@ function magliaFine(M, pos0, nor0, col0, bas0, str0, cols, cell, half) {
     if ((bx - ax) * (cz - az) - (bz - az) * (cx - ax) > 0) indici.push(a, c, b); else indici.push(a, b, c);
   };
   const H = M.heights, Pc = { n: 0, t: new Float64Array(24), u: new Float64Array(24), v: new Float64Array(24), h: new Float64Array(24) };
-  const angoli = new Set();
+  const angoli = new Set(), ventagli = new Set();
   for (let r = 0; r < m; r++) {
     for (let c = 0; c < m; c++) {
       const a = r * cols + c, b = a + 1, d = a + cols, e = d + 1, q = F.mappa[r * m + c];
@@ -1095,6 +1098,7 @@ function magliaFine(M, pos0, nor0, col0, bas0, str0, cols, cell, half) {
       }
       if (perimetroCella(F, m, r, c, H[a], H[b], H[d], H[e], Pc)) {      // ventaglio
         const centro = aggiungi(c, r, 0.5, 0.5, (H[b] + H[d]) / 2); C.r.push(r);
+        ventagli.add(a); ventagli.add(b); ventagli.add(d); ventagli.add(e);
         const iv = [];
         for (let k = 0; k < Pc.n; k++) {
           const u = Pc.u[k], v = Pc.v[k];
@@ -1128,6 +1132,31 @@ function magliaFine(M, pos0, nor0, col0, bas0, str0, cols, cell, half) {
     normale(i, P[j * 3], P[j * 3 + 2]);
   }
   for (const i of angoli) normale(i, pos[i * 3], pos[i * 3 + 2]);
+  // Raccordo (segnalato dall'utente: «blocchi a triangolo o a cuneo di chiaroscuro, scuri e netti» lungo le strade):
+  // i triangoli fini e del ventaglio sopra ~40° prendevano la luce della faccia (PARETI), uno sì e il vicino no. Nei
+  // vertici del raccordo (nuovi e angoli delle celle fini e dei ventagli) la normale è la media per area delle facce
+  // che li toccano, e la sua lunghezza 2 dice allo shader di non usare la faccia (vPareti 0, sfuma sulla cella accanto).
+  const racc = new Uint8Array(tot);
+  for (let i = n0; i < tot; i++) racc[i] = 1;
+  for (const i of angoli) racc[i] = 1;
+  for (const i of ventagli) racc[i] = 1;
+  const somma = new Float64Array(tot * 3);
+  for (let t = 0; t < indici.length; t += 3) {
+    const a = indici[t], b = indici[t + 1], c = indici[t + 2];
+    if (!(racc[a] || racc[b] || racc[c])) continue;
+    const ux = pos[b * 3] - pos[a * 3], uy = pos[b * 3 + 1] - pos[a * 3 + 1], uz = pos[b * 3 + 2] - pos[a * 3 + 2];
+    const vx = pos[c * 3] - pos[a * 3], vy = pos[c * 3 + 1] - pos[a * 3 + 1], vz = pos[c * 3 + 2] - pos[a * 3 + 2];
+    let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+    if (y < 0) { x = -x; y = -y; z = -z; }
+    somma[a * 3] += x; somma[a * 3 + 1] += y; somma[a * 3 + 2] += z;
+    somma[b * 3] += x; somma[b * 3 + 1] += y; somma[b * 3 + 2] += z;
+    somma[c * 3] += x; somma[c * 3 + 1] += y; somma[c * 3 + 2] += z;
+  }
+  for (let i = 0; i < tot; i++) {
+    if (!racc[i]) continue;
+    const l = Math.hypot(somma[i * 3], somma[i * 3 + 1], somma[i * 3 + 2]) / 2;
+    if (l > 0) for (let q = 0; q < 3; q++) nor[i * 3 + q] = somma[i * 3 + q] / l;
+  }
   return { pos, nor, col, bas, str, indici: Uint32Array.from(indici), extra };
 }
 
