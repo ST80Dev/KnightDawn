@@ -4842,6 +4842,11 @@ massi e zolle di terra smossa sopra e ai lati, ghiaione a ventaglio verso valle.
   allontanandosi, così sui pendii ripidi non scende per decine di metri. Davanti all'imboccatura non c'è. Ha il colore
   del terreno nel punto. I massi e le zolle del mucchio si posano sul cumulo, affondati per un terzo, e la collisione
   copre la volta fino al fondo dell'antro. Una chiamata come prima, +0,3–0,6k triangoli.
+- **Fronte pieno** (riscontro dell'utente, 02/12: da davanti si vedeva attraverso fra i massi, «come un telo»). L'anello
+  fra la volta e il guscio, sul davanti, era aperto: ora è chiuso. Il cumulo si posa sul bordo del guscio lungo l'arco
+  (una fila della griglia cade su d = 0), e dove finisce sopra il terreno, ai fianchi dell'imboccatura e ai margini, una
+  parete vista dai due lati scende fin sotto il terreno: niente più ali sottili viste di taglio. Da fuori si vede solo
+  l'antro, che sfuma nel buio.
 
 ## Strade sul ripido, passo 1: sezione continua (01/12/2026) — fatto, misurato, da provare
 
