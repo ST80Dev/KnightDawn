@@ -79,7 +79,7 @@ export const STRADE = {
     giroLargo: 6,               // × corridoio: terzo tentativo, attorno ai laghi fini che sbarrano la valle
     attrazione: 0.6,            // costo in più al bordo del corridoio (cresce col quadrato)
     mura: { oltre: 15, costo: 4 },  // scarpate dei terrapieni (+ oltre m): costo × questo (strade al largo delle mura)
-    serpeggia: { ampiezza: 1, lunghezza: 600, ottave: 2, minimo: 0.35 },   // costo × (1 + ampiezza·rumore), rumore ±1 su ~lunghezza m
+    serpeggia: { ampiezza: 1, lunghezza: 600, ottave: 2, minimo: 0.35, piano: [0.05, 0.08] },   // costo × (1 + ampiezza·rumore), rumore ±1 su ~lunghezza m
     ripido: 8,                  // oltre `comodo` della classe: costo × (1 + ripido·((p − comodo)/comodo)²)
     oltre: 6,                   // oltre pmax il costo cresce di × (1 + oltre·(p − pmax)/pmax): gli strappi brevi si
                                 // accettano, le salite lunghe e ripide si girano (tornanti)
@@ -1038,7 +1038,9 @@ function* tracciaTrattoAPezzi(carta, tr, W = STRADE.scena.corridoio) {
       if (p > S.parete) continue;               // parete (affioramenti della landa): la strada gira attorno
       // Terreno non uniforme anche in piano (richiesta dell'utente: «km e km dritti», le strade dell'epoca giravano attorno
       // ad avvallamenti, boschi, fondi bagnati): un rumore a bassa frequenza moltiplica il costo, la strada devia dolce.
-      let costo = L * (1 + pp * pp) * 0.5 * (serpe[k] + serpe[kk]);
+      // Solo in piano (pendenza sotto `piano`): sul ripido il rumore faceva ondeggiare le gambe dei tornanti.
+      const inPiano = 1 - smoothstep(SP.piano[0], SP.piano[1], p);
+      let costo = L * (1 + pp * pp) * (1 + inPiano * (0.5 * (serpe[k] + serpe[kk]) - 1));
       if (p > K.pmax) costo *= 1 + S.oltre * (p - K.pmax) / K.pmax;
       // Oltre la pendenza comoda il costo cresce col quadrato (richiesta dell'utente: sul ripido una diagonale lunga a mezza
       // costa e pochi tornanti larghi, non la massima pendenza né lo zig-zag fitto al limite).
@@ -1051,7 +1053,9 @@ function* tracciaTrattoAPezzi(carta, tr, W = STRADE.scena.corridoio) {
       // Svolta: piena per un'inversione, quasi nulla per una curva dolce (quadrato della frazione d'angolo). Lineare,
       // con 600 m a inversione (#392), anche una curva di 30° costava ~80 m e in piano la linea dritta vinceva sempre
       // (segnalato dall'utente: strade dritte per 5–7 km).
-      if (pk >= 0) { const sv = (1 - (ux * DX[v] + uz * DY[v]) / LUNGO[v]) / 2; costo += S.svolta[tr.classe] * sv * sv; }
+      // In pendenza invece lineare, come nella #405: col quadrato un'inversione spezzata in più curve medie costava poco e
+      // tornavano le scale di tornanti stretti (segnalato dall'utente dopo la #412: «siamo tornati da capo con i tornanti»).
+      if (pk >= 0) { const sv = (1 - (ux * DX[v] + uz * DY[v]) / LUNGO[v]) / 2; costo += S.svolta[tr.classe] * (sv + inPiano * (sv * sv - sv)); }
       const nd = d + costo;
       if (nd < dist[kk]) { dist[kk] = nd; da[kk] = k; coda.spingi(kk, nd); }
     }
