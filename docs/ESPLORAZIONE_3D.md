@@ -4842,6 +4842,11 @@ massi e zolle di terra smossa sopra e ai lati, ghiaione a ventaglio verso valle.
   allontanandosi, così sui pendii ripidi non scende per decine di metri. Davanti all'imboccatura non c'è. Ha il colore
   del terreno nel punto. I massi e le zolle del mucchio si posano sul cumulo, affondati per un terzo, e la collisione
   copre la volta fino al fondo dell'antro. Una chiamata come prima, +0,3–0,6k triangoli.
+- **Fronte pieno** (riscontro dell'utente, 02/12: da davanti si vedeva attraverso fra i massi, «come un telo»). L'anello
+  fra la volta e il guscio, sul davanti, era aperto: ora è chiuso. Il cumulo si posa sul bordo del guscio lungo l'arco
+  (una fila della griglia cade su d = 0), e dove finisce sopra il terreno, ai fianchi dell'imboccatura e ai margini, una
+  parete vista dai due lati scende fin sotto il terreno: niente più ali sottili viste di taglio. Da fuori si vede solo
+  l'antro, che sfuma nel buio.
 
 ## Strade sul ripido, passo 1: sezione continua (01/12/2026) — fatto, misurato, da provare
 
@@ -5640,3 +5645,15 @@ Sezione in quel punto: palude 134,69, sponde a ±8 m 135,45 → ora 134,49–134
 - Misure (blocco sulla palude più grande; vertici di terra sopra lo specchio entro 30 m da un alveo; prima della #406 →
   main → ora): 570549 656 → 784 → 635, 31337 643 → 838 → 656, 12345 547 → 595 → 584. Nastro nella palude e orli
   invariati rispetto alla voce precedente.
+
+## ACQUE: senso dell'acqua — riflesso, luccichii, corrente, trasparenza (02/12/2026) — fatto, anteprima approvata, da provare
+
+Richiesta dell'utente: il fiume «sembra a densità di materiale pieno, non acqua»; «spingere di più sul riflesso e la
+trasparenza, con un azzurro meno accentuato». Anteprima (due immagini a confronto, 570549 34400,31860) approvata.
+- **Tutta l'acqua** (laghi, mare, fiumi, anche sull'orizzonte; `FLUSSO_FIUMI` in acqua.js): riflesso del cielo con Fresnel
+  (`riflessoMin` + `riflesso`·Fresnel^`potenza`) verso il colore della nebbia smorzato e con un tetto (all'alba la nebbia è
+  chiarissima: la causa dell'acqua «neve»), e luccichii del sole (speculare stretto sulla luce direzionale). Prima il riflesso
+  era al più 0,12 e senza luccichii.
+- **Fiumi del blocco** (`ACQUA_TRASPARENTE`): trasparenza per vertice (0,45 alla riva, 0,76 al centro guardando dall'alto; di
+  taglio torna piena), corrente (attributo `flusso`: increspature che scorrono a valle, più veloci dove il pelo scende),
+  colore più scuro e verde (`FIUME_SCENA.tinta` #3d5752, torrenti #5d776f). Laghi e mare restano opachi (il fondo dava bande).

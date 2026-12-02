@@ -498,6 +498,15 @@ export function* createMisteroAPezzi(suolo, sito, ox, oz, carta) {
         tri(A.pt[0], A.pt[N - 1], B.pt[N - 1], A.col, A.col, B.col, centro);   // pavimento
         tri(A.pt[0], B.pt[N - 1], B.pt[0], A.col, B.col, B.col, centro);
       }
+      {
+        // Fronte del guscio: l'anello fra la volta e il guscio, sulla prima fascia. Prima era aperto e da davanti, fra
+        // i massi dell'imboccatura, si vedeva attraverso (riscontro dell'utente, 02/12: «sembra coperta da un telo»).
+        const A = fasce[0], dietroA = [A.c[0] + su[0] * 1.5, A.pav + alto * 0.4, A.c[1] + su[1] * 1.5];
+        for (let j = 0; j + 1 < N; j++) {
+          tri(A.pt[j], A.pt[j + 1], A.fuori[j + 1], esterno, esterno, esterno, dietroA, false);
+          tri(A.pt[j], A.fuori[j + 1], A.fuori[j], esterno, esterno, esterno, dietroA, false);
+        }
+      }
       const Z = fasce[fasce.length - 1], dietro = [Z.c[0] - su[0] * 2, Z.pav + alto * 0.2, Z.c[1] - su[1] * 2];
       const mezzo = [Z.c[0], Z.pav, Z.c[1]];
       for (let j = 0; j + 1 < N; j++) {
@@ -521,7 +530,12 @@ export function* createMisteroAPezzi(suolo, sito, ox, oz, carta) {
     const onda = [rnd(), rnd(), rnd()].map((x) => x * 6.283);
     const copertura = (u, v) => {
       const d = u * su[0] + v * su[1], t = u * lat[0] + v * lat[1];
-      if (d < 0.35 && Math.abs(t) < largo / 2 + 0.35) return -Infinity;        // l'imboccatura resta libera
+      if (Math.abs(t) < largo / 2 + 0.35 && d < 0.35) {
+        // Davanti all'imboccatura niente; sulla prima fila (d = 0) il cumulo si posa sul bordo del guscio, lungo l'arco.
+        if (d < -0.01) return -Infinity;
+        const ct = Math.min(1, Math.abs(t) / (largo / 2 + 0.3));
+        return h0 + Math.pow(Math.sqrt(1 - ct * ct), 0.75) * (alto + 0.3);
+      }
       const e = Math.hypot(Math.max(0, Math.abs(t) - hw), Math.max(0, d - dFine - 0.5), Math.max(0, -d) * 2);
       const c = cima - e * K.scarpa + K.rumore * (Math.sin(d * 1.7 + onda[0]) * Math.sin(t * 1.3 + onda[1]) + 0.5 * Math.sin((d + t) * 3.1 + onda[2]));
       // Fuori dall'antro al massimo `fuori` m sopra il terreno, sempre meno allontanandosi: sui pendii ripidi la
@@ -530,13 +544,14 @@ export function* createMisteroAPezzi(suolo, sito, ox, oz, carta) {
     };
     const suoloG = (u, v) => Math.max(terreno(u, v), copertura(u, v));
     {
-      const passo = K.passo, d0g = -K.oltre, d1g = dFine + K.oltre, t1g = hw + K.oltre;
+      // Una fila della griglia cade esattamente su d = 0 (il fronte del guscio).
+      const passo = K.passo, d0g = -Math.ceil(K.oltre / passo) * passo, d1g = dFine + K.oltre, t1g = hw + K.oltre;
       const nd = Math.ceil((d1g - d0g) / passo), nt = Math.ceil(2 * t1g / passo);
       const P = [];
       for (let i = 0; i <= nd; i++) for (let j = 0; j <= nt; j++) {
-        const d = d0g + (d1g - d0g) * i / nd, t = -t1g + 2 * t1g * j / nt;
+        const d = d0g + passo * i, t = -t1g + 2 * t1g * j / nt;
         const u = su[0] * d + lat[0] * t, v = su[1] * d + lat[1] * t, h = terreno(u, v), c = copertura(u, v);
-        P.push({ u, v, y: c > h ? c : h - 0.04, sopra: c > h + 0.03, buco: c === -Infinity });
+        P.push({ u, v, y: c > h ? c : h - 0.04, sopra: c > h + 0.03, buco: c === -Infinity, arco: Math.abs(d) < 0.01 && Math.abs(t) < largo / 2 + 0.35 });
       }
       const pos = [], col = [], cc = new THREE.Color();
       // Colore del terreno nel punto, con la pendenza del terreno (non del cumulo: sulla scarpata diventava roccia
@@ -551,16 +566,29 @@ export function* createMisteroAPezzi(suolo, sito, ox, oz, carta) {
       };
       const colori = new Map();
       const colDi = (q) => { if (!colori.has(q)) colori.set(q, colore(q)); return colori.get(q); };
-      const tri = (a, b, c) => {
+      const lati = new Map();                              // spigolo → quante facce lo usano (per i bordi)
+      const tri = (ia, ib, ic) => {
+        const a = P[ia], b = P[ib], c = P[ic];
         if (a.buco || b.buco || c.buco || !(a.sopra || b.sopra || c.sopra)) return;
+        for (const [x, y] of [[ia, ib], [ib, ic], [ic, ia]]) { const k = x < y ? `${x},${y}` : `${y},${x}`; lati.set(k, (lati.get(k) ?? 0) + 1); }
         // Faccia in su (il verso della griglia dipende dagli assi della grotta).
         const ny = (c.u - a.u) * (b.v - a.v) - (b.u - a.u) * (c.v - a.v);
         const [B, Cq] = ny >= 0 ? [b, c] : [c, b];
         for (const q of [a, B, Cq]) { pos.push(q.u, q.y, q.v); col.push(...colDi(q)); }
       };
       for (let i = 0; i < nd; i++) for (let j = 0; j < nt; j++) {
-        const a = P[i * (nt + 1) + j], b = P[i * (nt + 1) + j + 1], c = P[(i + 1) * (nt + 1) + j], d = P[(i + 1) * (nt + 1) + j + 1];
+        const a = i * (nt + 1) + j, b = a + 1, c = a + nt + 1, d = c + 1;
         tri(a, b, d); tri(a, d, c);
+      }
+      // Bordi chiusi: dove il cumulo finisce sopra il terreno (ai fianchi dell'imboccatura, ai margini) una parete scende
+      // fin sotto il terreno, vista dai due lati; prima erano facce sottili viste di taglio, e da sotto si vedeva fuori.
+      // Non sull'arco: lì sotto c'è l'imboccatura.
+      for (const [k, n] of lati) {
+        if (n !== 1) continue;
+        const [ia, ib] = k.split(',').map(Number), a = P[ia], b = P[ib];
+        if ((a.arco && b.arco) || !(a.sopra || b.sopra)) continue;
+        const ga = { u: a.u, v: a.v, y: terreno(a.u, a.v) - 0.3 }, gb = { u: b.u, v: b.v, y: terreno(b.u, b.v) - 0.3 };
+        for (const [x, y2, z] of [[a, b, gb], [a, gb, ga], [a, gb, b], [a, ga, gb]]) for (const q of [x, y2, z]) { pos.push(q.u, q.y, q.v); col.push(...colDi(q.y === undefined ? a : (q === ga ? a : q === gb ? b : q))); }
       }
       if (pos.length) {
         const g = new THREE.BufferGeometry();

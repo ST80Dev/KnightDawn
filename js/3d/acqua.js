@@ -20,14 +20,17 @@ const SEZIONE_FIUME = [-1, 1];          // vertici attraverso il nastro (× semi
 // Riva (segnalato dall'utente: «il bordo sfumato sembra aria che si spande nel sottobosco»): i bordi del nastro non salgono
 // più sul terreno e non sfumano; restano al pelo e finiscono sotto la sponda, che fa la riva. Larghezza dei bordi variata da
 // un rumore (`riva`: ±quota, su `lunghezza` m) per piccole ondulazioni dove la sponda è bassa.
-const FIUME_SCENA = { sezione: [-1, -0.6, -0.3, 0, 0.3, 0.6, 1], alfa: [1, 1, 1, 1, 1, 1, 1], largo: 1.4, passo: 2.5,
+// Trasparenza (segnalato dall'utente: «sembra un fiume a densità di materiale pieno, non acqua»): alfa per vertice guardando
+// dall'alto, più bassa verso la riva dove l'acqua è bassa; di taglio torna piena (ACQUA_TRASPARENTE nello shader).
+const FIUME_SCENA = { sezione: [-1, -0.6, -0.3, 0, 0.3, 0.6, 1], alfa: [0.45, 0.62, 0.72, 0.76, 0.72, 0.62, 0.45], largo: 1.4, passo: 2.5,
+  tinta: '#3d5752',   // colore dei fiumi al posto di COLORE_ACQUA (più scuro e verde, meno azzurro)
   // Riva irregolare (segnalato dall'utente: «un nastro azzurro sul terreno»; vuole bordi irregolari tra acqua e riva): oltre
   // alla variazione relativa, `metri` di scostamento assoluto su ~`lunghezza[2]` m (al più 0,35 della semilarghezza), così anche
   // i corsi piccoli hanno rientranze e sporgenze; il bordo non scende sotto `minimo` della semilarghezza.
   riva: { quota: 0.22, metri: 0.6, lunghezza: [9, 23, 3.7], minimo: 0.7 },
   // Fondale (stessa segnalazione): verso la riva l'acqua è bassa e lascia vedere il fondo, più scura e più calda; al centro il
   // colore pieno. Fattori sul colore per vertice: `bordo` sui vertici di riva, `mezzo` su quelli a 0,6.
-  fondale: { bordo: [0.62, 0.6, 0.5], mezzo: [0.86, 0.85, 0.8] },
+  fondale: { bordo: [0.74, 0.72, 0.62], mezzo: [0.9, 0.89, 0.85] },   // più tenue: ora il fondo vero si vede un poco
   sopraTerreno: 0.1, margine: 0.08,
   // Torrenti [segnalato dalle sessioni M8 e cardine, chiesto dall'utente: l'acqua dei torrenti quasi non si vede].
   // Misurato su 5 torrenti del seme 570549: le sponde la coprono poco (da 20 m se ne vede il 50–100 %); il guaio è il
@@ -35,7 +38,7 @@ const FIUME_SCENA = { sezione: [-1, -0.6, -0.3, 0, 0.3, 0.6, 1], alfa: [1, 1, 1,
   // `largo[0]` m, sfumando fino a `largo[1]`) il nastro schiarisce fino a `colore`, più vicino al cielo, e al centro ha
   // strisce di corrente più chiare (`corrente`, fattore in luce lineare, a chiazze di ~15 m). Solo colori per vertice:
   // nessun costo per fotogramma, larghezza e bordi sfumati invariati (niente «canale»).
-  torrente: { largo: [4, 8], colore: '#7aa3b3', corrente: 1.6, ogni: 9 } };
+  torrente: { largo: [4, 8], colore: '#5d776f', corrente: 1.6, ogni: 9 } };
 
 /**
  * Nastro d'acqua lungo un pezzo di tracciato [x, z, pelo, semilarghezza, …] (coordinate locali): due vertici
@@ -43,7 +46,7 @@ const FIUME_SCENA = { sezione: [-1, -0.6, -0.3, 0, 0.3, 0.6, 1], alfa: [1, 1, 1,
  * dividono in parti non più lunghe di passo; `quota(x, z, pelo)` dà l'altezza di ciascun vertice (senza: appena
  * sopra il pelo dell'acqua).
  */
-export function creaNastro(t, mat, passo = Infinity, quota = null, sezione = SEZIONE_FIUME, { largo = 1.15, alfa = null, terreno = null, margine = 0.05, torrente = null, origine = null, riva = null, fondale = null } = {}) {
+export function creaNastro(t, mat, passo = Infinity, quota = null, sezione = SEZIONE_FIUME, { largo = 1.15, alfa = null, terreno = null, margine = 0.05, torrente = null, origine = null, riva = null, fondale = null, scorre = false } = {}) {
   const pt = [];                                          // punti suddivisi: x, z, pelo, w
   const m = t.length / 4;
   for (let i = 0; i < m; i++) {
@@ -96,6 +99,17 @@ export function creaNastro(t, mat, passo = Infinity, quota = null, sezione = SEZ
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  if (scorre) {                                           // corrente (shader dei fiumi): direzione a valle × velocità
+    const fl = new Float32Array(q * k * 2);
+    for (let i = 0; i < q; i++) {
+      const a = Math.max(0, i - 4), b = Math.min(q - 1, i + 4);
+      let tx = pt[b * 4] - pt[a * 4], tz = pt[b * 4 + 1] - pt[a * 4 + 1];
+      const l = Math.hypot(tx, tz) || 1, v = Math.min(2.5, 0.7 + 40 * Math.max(0, (pt[a * 4 + 2] - pt[b * 4 + 2]) / l));
+      tx = tx / l * v; tz = tz / l * v;
+      for (let j = 0; j < k; j++) { fl[(i * k + j) * 2] = tx; fl[(i * k + j) * 2 + 1] = tz; }
+    }
+    geo.setAttribute('flusso', new THREE.BufferAttribute(fl, 2));
+  }
   if (alfa) {                                             // colore bianco (vale quello del materiale), alfa per sezione
     const col = new Float32Array(q * k * 4).fill(1);
     for (let i = 0; i < q; i++) for (let j = 0; j < k; j++) col[(i * k + j) * 4 + 3] = alfa[j];
@@ -306,7 +320,7 @@ varying float vSvanisce;`)
 // regolari, moiré). Il riflesso del cielo è più debole e più scuro del colore della nebbia (`cielo`): all'alba e al
 // tramonto la nebbia è chiarissima e l'acqua sembrava neve.
 export const SUPERFICIE_ACQUA = { onde: 0.05, scale: [0.23, 0.17, 0.11, 0.071, 0.31, 0.047], velocita: [0.61, 0.47, 0.36, 0.25, 0.74, 0.19],
-  piega: 9, chiazze: 140, lontano: 180, riflesso: 0.12, cielo: 0.6, potenza: 5 };
+  piega: 9, chiazze: 140, lontano: 180 };   // riflesso del cielo: FLUSSO_FIUMI
 export const UNIFORMI_ACQUA = { uTempoAcqua: { value: 0 }, uOrigineAcqua: { value: new THREE.Vector2() } };
 
 /** Tempo (s) e origine della Scena nel mondo (m): un aggiornamento per fotogramma, valgono per tutta l'acqua. */
@@ -315,16 +329,31 @@ export function aggiornaAcqua(secondi, ox = 0, oz = 0) {
   UNIFORMI_ACQUA.uOrigineAcqua.value.set(ox, oz);
 }
 
-const S_ = SUPERFICIE_ACQUA, f_ = (v) => v.toFixed(4);
+// Senso dell'acqua (richiesta dell'utente: «spingere di più sul riflesso e la trasparenza, con un azzurro meno accentuato»; la
+// sola trasparenza «non dà il senso dell'acqua»). Riflesso e luccichii su tutta l'acqua (laghi, mare, fiumi, anche
+// sull'orizzonte); trasparenza e corrente solo sui fiumi del blocco (ACQUA_TRASPARENTE: laghi e mare restano opachi, il fondo
+// dava bande di colore). Corrente: increspature che scorrono a valle (`velocita` rad/s per unità di flusso, `ampiezza` sulla normale);
+// riflesso del cielo `riflessoMin` + `riflesso`·Fresnel^`potenza`, verso il colore della nebbia × `cielo` al più `tetto`;
+// luccichii del sole: speculare `luccichio`·(R·V)^`lucido`.
+export const FLUSSO_FIUMI = { velocita: 2.2, ampiezza: 0.07, potenza: 3.5, cielo: 0.8, tetto: 0.72, riflessoMin: 0.02, riflesso: 0.5,
+  luccichio: 0.9, lucido: 60 };
+const S_ = SUPERFICIE_ACQUA, FL_ = FLUSSO_FIUMI, f_ = (v) => v.toFixed(4);
 // Direzioni delle sei onde (unitarie, angoli irregolari) e pesi.
 const DIR_ONDE = [[0.8, 0.6], [-0.45, 0.89], [0.96, -0.28], [-0.74, -0.67], [0.21, 0.98], [0.53, -0.85]];
 const PESI_ONDE = [1, 0.8, 0.65, 0.5, 0.35, 0.45];
 const ACQUA_VERT = `#include <common>
-varying vec3 vPosAcqua;`;
+varying vec3 vPosAcqua;
+#ifdef ACQUA_TRASPARENTE
+attribute vec2 flusso;
+varying vec2 vFlusso;
+#endif`;
 const ACQUA_FRAG_PARS = `#include <common>
 uniform float uTempoAcqua;
 uniform vec2 uOrigineAcqua;
-varying vec3 vPosAcqua;`;
+varying vec3 vPosAcqua;
+#ifdef ACQUA_TRASPARENTE
+varying vec2 vFlusso;
+#endif`;
 const ACQUA_NORMALE = `#include <normal_fragment_begin>
 {
   vec2 pA = vPosAcqua.xz + uOrigineAcqua;
@@ -337,15 +366,44 @@ ${DIR_ONDE.map(([x, z], i) => `  { vec2 d = vec2(${f_(x)}, ${f_(z)}); gA += d * 
   float mA = 0.35 + 0.65 * smoothstep(-0.6, 0.8, sin(pA.x / ${f_(S_.chiazze)} + 1.7 * sin(pA.y / ${f_(S_.chiazze * 1.37)} + tA * 0.03)) * cos(pA.y / ${f_(S_.chiazze * 0.83)} - tA * 0.02));
   float lA = 1.0 / (1.0 + length(vViewPosition) / ${f_(S_.lontano)});
   gA *= ${f_(S_.onde)} * mA * lA;
+#ifdef ACQUA_TRASPARENTE
+  // Corrente (fiumi): increspature allungate di traverso che scorrono verso valle (vFlusso: direzione × velocità).
+  {
+    float vF = length(vFlusso);
+    if (vF > 0.001) {
+      vec2 fd = vFlusso / vF, fp = vec2(-fd.y, fd.x);
+      float u = dot(pA, fd), v = dot(pA, fp), s = tA * ${f_(FL_.velocita)} * vF;
+      vec2 gF = fd * (cos(u * 1.3 - s * 1.3 + 2.0 * sin(v * 0.45)) + 0.55 * cos(u * 2.7 - s * 2.7 + v * 0.9))
+              + fp * 0.35 * sin(v * 1.1 + u * 0.5 - s * 0.6);
+      gA += gF * ${f_(FL_.ampiezza)} * lA;
+    }
+  }
+#endif
   normal = normalize(normal - (viewMatrix * vec4(gA.x, 0.0, gA.y, 0.0)).xyz);
 }`;
-const ACQUA_RIFLESSO = `#ifdef USE_FOG
-{
-  float fA = pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), ${f_(S_.potenza)});
-  outgoingLight = mix(outgoingLight, min(fogColor * ${f_(S_.cielo)}, vec3(1.0)), fA * ${f_(S_.riflesso)});
-}
+const ACQUA_RIFLESSO = `{
+  // Riflesso del cielo (Fresnel, verso la nebbia smorzata e con un tetto: all'alba la nebbia è chiarissima e l'acqua sembrava
+  // neve) e luccichii del sole sulle increspature (speculare stretto sulla luce direzionale). Tutta l'acqua (FLUSSO_FIUMI).
+  vec3 vV = normalize(vViewPosition);
+  float fR = pow(1.0 - clamp(abs(dot(normal, vV)), 0.0, 1.0), ${f_(FL_.potenza)});
+#ifdef USE_FOG
+  vec3 cielo = min(fogColor * ${f_(FL_.cielo)}, vec3(${f_(FL_.tetto)}));
+#else
+  vec3 cielo = vec3(0.55, 0.62, 0.66);
 #endif
-#include <opaque_fragment>`;
+  outgoingLight = mix(outgoingLight, cielo, ${f_(FL_.riflessoMin)} + fR * ${f_(FL_.riflesso)});
+#if NUM_DIR_LIGHTS > 0
+  vec3 rS = reflect(-directionalLights[0].direction, normal);
+  outgoingLight += directionalLights[0].color * ${f_(FL_.luccichio)} * pow(max(dot(rS, vV), 0.0), ${f_(FL_.lucido)});
+#endif
+}
+#include <opaque_fragment>
+#ifdef ACQUA_TRASPARENTE
+{
+  // Trasparenza dei fiumi (alfa per vertice guardando dritto in giù, FIUME_SCENA.alfa); di taglio torna piena (Fresnel).
+  gl_FragColor.a = mix(gl_FragColor.a, 1.0, pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 2.0));
+}
+#endif`;
 function shaderAcqua(sh) {
   Object.assign(sh.uniforms, UNIFORMI_ACQUA);
   sh.vertexShader = sh.vertexShader.replace('#include <common>', ACQUA_VERT)
@@ -361,9 +419,10 @@ function shaderAcqua(sh) {
  */
 export function materialeAcqua(colore, bordi = false) {
   const mat = new THREE.MeshLambertMaterial({ color: colore, side: THREE.DoubleSide });
-  if (bordi) Object.assign(mat, { transparent: true, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+  if (bordi) Object.assign(mat, { transparent: true, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
+    defines: { ACQUA_TRASPARENTE: '' } });
   mat.onBeforeCompile = shaderAcqua;
-  mat.customProgramCacheKey = () => 'acqua';
+  mat.customProgramCacheKey = () => (bordi ? 'acqua-fiume' : 'acqua');
   return mat;
 }
 
@@ -380,9 +439,9 @@ export function creaAcqueScena(acqua, meta, colore, centro, coloreStrada = null)
   const mat = materialeAcqua(colore);
 
   const F = FIUME_SCENA, alt = acqua.altezza;
-  const matFiume = alt ? materialeAcqua(colore, true) : mat;
+  const matFiume = alt ? materialeAcqua(F.tinta, true) : mat;
   const quota = alt ? (x, z, pelo) => Math.max(pelo + SOPRA_PELO, alt(x, z) + F.sopraTerreno) : null;
-  for (const t of acqua.tracciati) gruppo.add(alt ? creaNastro(t, matFiume, F.passo, quota, F.sezione, { ...F, terreno: alt, origine: centro }) : creaNastro(t, mat));
+  for (const t of acqua.tracciati) gruppo.add(alt ? creaNastro(t, matFiume, F.passo, quota, F.sezione, { ...F, terreno: alt, origine: centro, scorre: true }) : creaNastro(t, mat));
   if (alt) { const sp = creaSpruzzi(acqua.tracciati); if (sp) gruppo.add(sp); }
   if (alt && acqua.sorgenti?.length) gruppo.add(creaRocceSorgenti(acqua.sorgenti, alt, centro));
 
