@@ -17,7 +17,7 @@
 import { BIOMA, ACQUA } from './carta.js';
 import { quotaMondo, scavaFiumi, livelloLago, distanzaPiano, raffinaZona, quotaPiano, spianaLuoghi, quotaBase, scavaApprodi, approdiCarta, pontileScena, APPRODO_SCENA,
   terrenoRipido, distanzaAcqua } from './scena.js';
-import { smoothstep, completa } from './rumore.js';
+import { smoothstep, completa, fbm, derivaSeme } from './rumore.js';
 
 // Otto vicini della Carta (come in carta.js e scena.js): spostamenti e distanze.
 const V8X = [1, -1, 0, 0, 1, 1, -1, -1], V8Y = [0, 0, 1, -1, 1, -1, 1, -1];
@@ -78,6 +78,7 @@ export const STRADE = {
     giroLargo: 6,               // × corridoio: terzo tentativo, attorno ai laghi fini che sbarrano la valle
     attrazione: 0.6,            // costo in più al bordo del corridoio (cresce col quadrato)
     mura: { oltre: 15, costo: 4 },  // scarpate dei terrapieni (+ oltre m): costo × questo (strade al largo delle mura)
+    serpeggia: { ampiezza: 1, lunghezza: 600, ottave: 2, minimo: 0.35 },   // costo × (1 + ampiezza·rumore), rumore ±1 su ~lunghezza m
     ripido: 8,                  // oltre `comodo` della classe: costo × (1 + ripido·((p − comodo)/comodo)²)
     oltre: 6,                   // oltre pmax il costo cresce di × (1 + oltre·(p − pmax)/pmax): gli strappi brevi si
                                 // accettano, le salite lunghe e ripide si girano (tornanti)
@@ -924,6 +925,7 @@ function* tracciaTrattoAPezzi(carta, tr, W = STRADE.scena.corridoio) {
   const vicinoDi = (E, P) => (x, z) => { const d = Math.hypot(x - E.x, z - E.z); return d < 40 && (!P || d < S.cella * 0.75 || davanti(P, x, z)); };
   const vicinoA = vicinoDi(A, portaA), vicinoB = vicinoDi(B, portaB);
   const hq = new Float64Array(N).fill(NaN), acqua = new Float32Array(N);   // 0 asciutto, >0 metri d'acqua
+  const serpe = new Float32Array(N), SP = S.serpeggia, semeSerpe = derivaSeme(carta.seme, 0x5e7e);
   const mura = new Uint8Array(N);                                       // 1: scarpata di un terrapieno
   const presso = new Uint8Array(N);                                     // 1: entro 40 m da una rampa (controllo dei passi)
   const esito = { quota: 0, livello: NaN };
@@ -974,6 +976,7 @@ function* tracciaTrattoAPezzi(carta, tr, W = STRADE.scena.corridoio) {
     // volte: la strada esce dritta e gira al largo. Un divieto secco faceva fallire 44 ricerche su 30 semi in più.
     if (!vicino && dp < sp + S.mura.oltre && ((portaA && Math.hypot(x - A.x, z - A.z) < S.portaLargo) || (portaB && Math.hypot(x - B.x, z - B.z) < S.portaLargo))) mura[k] = 2;
     hq[k] = h;
+    serpe[k] = Math.max(SP.minimo, 1 + SP.ampiezza * fbm(x, z, semeSerpe, SP.lunghezza, SP.ottave));   // mai ≤ 0: la ricerca non finirebbe
     // L'acqua la dice scavaFiumi, che dalla griglia non si saprebbe; ma solo dove un alveo può esserci davvero, cioè
     // vicino a un corso d'acqua (mappa delle distanze): altrove è asciutto e si risparmia il calcolo del terreno.
     if (preciso) acqua[k] = Number.isNaN(esito.livello) ? 0 : Math.max(0.01, esito.livello - h);
@@ -1032,7 +1035,9 @@ function* tracciaTrattoAPezzi(carta, tr, W = STRADE.scena.corridoio) {
       if ((presso[k] || presso[kk]) && k !== sA && kk !== sB && passoSuRampa(rampe, x0 + c * g, z0 + r * g, x0 + cc * g, z0 + rr * g, S.rampaMargine / 2)) continue;
       const L = LUNGO[v] * g, p = Math.max(Math.abs(hq[kk] - hq[k]), hv ? Math.abs(hv[kk] - hv[k]) : 0) / L, pp = p / K.p0;
       if (p > S.parete) continue;               // parete (affioramenti della landa): la strada gira attorno
-      let costo = L * (1 + pp * pp);
+      // Terreno non uniforme anche in piano (richiesta dell'utente: «km e km dritti», le strade dell'epoca giravano attorno
+      // ad avvallamenti, boschi, fondi bagnati): un rumore a bassa frequenza moltiplica il costo, la strada devia dolce.
+      let costo = L * (1 + pp * pp) * 0.5 * (serpe[k] + serpe[kk]);
       if (p > K.pmax) costo *= 1 + S.oltre * (p - K.pmax) / K.pmax;
       // Oltre la pendenza comoda il costo cresce col quadrato (richiesta dell'utente: sul ripido una diagonale lunga a mezza
       // costa e pochi tornanti larghi, non la massima pendenza né lo zig-zag fitto al limite).
@@ -1042,7 +1047,10 @@ function* tracciaTrattoAPezzi(carta, tr, W = STRADE.scena.corridoio) {
       const via = Math.sqrt(d2[kk]) / W;
       costo += L * S.attrazione * via * via;
       if (mura[kk]) costo *= mura[kk] === 2 ? S.portaCosto : S.mura.costo;
-      if (pk >= 0) costo += S.svolta[tr.classe] * (1 - (ux * DX[v] + uz * DY[v]) / LUNGO[v]) / 2;
+      // Svolta: piena per un'inversione, quasi nulla per una curva dolce (quadrato della frazione d'angolo). Lineare,
+      // con 600 m a inversione (#392), anche una curva di 30° costava ~80 m e in piano la linea dritta vinceva sempre
+      // (segnalato dall'utente: strade dritte per 5–7 km).
+      if (pk >= 0) { const sv = (1 - (ux * DX[v] + uz * DY[v]) / LUNGO[v]) / 2; costo += S.svolta[tr.classe] * sv * sv; }
       const nd = d + costo;
       if (nd < dist[kk]) { dist[kk] = nd; da[kk] = k; coda.spingi(kk, nd); }
     }

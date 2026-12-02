@@ -4962,6 +4962,20 @@ due tornanti larghi in alto. Cause: `svolta` a 600 m per tutte le classi (#392) 
   pendii oltre 30° l'errore è l'altezza del taglio, che la maglia da 7,8 m non segue. Rimedio vero: terreno più fitto
   lungo le strade (passo 3 del piano). `VERSIONE_GENERATORE` `+sentieri-1`.
 
+## Strade di pianura: niente rettilinei di chilometri (02/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente (Carta in pianura boscosa): strade dritte per 5–15 km, «monotono da giocare in scena; a
+quell'epoca avrebbero cambiato leggermente percorso». Cause: con `svolta` lineare a 600 m per inversione (#392) anche
+una curva di 30° costava ~80 m e in piano vinceva sempre la linea dritta; e in piano il costo era uniforme.
+- Svolta: `svolta·s²` con s = frazione d'angolo (piena per un'inversione, quasi nulla per una curva dolce).
+- `STRADE.scena.serpeggia`: il costo del passo × (1 + ampiezza·rumore), rumore a bassa frequenza (~600 m, 2 ottave),
+  mai sotto `minimo` (0,35): la strada devia dolcemente ogni qualche centinaio di metri.
+- Misura (4 semi, main → ramo): tratto più lungo entro 10 m da una retta 6,0–7,1 km → 2,1–2,8 km; km di strada in
+  rettilinei oltre 1,5 km 474–621 → 12–31 per seme; km totali +3–4 %; rocche e villaggi invariati; tornanti e salite
+  delle strette come nella #405. Non risolto: strade parallele entro 600 m per oltre 1 km, 229–330 → 293–373 km per seme
+  (due strade lungo lo stesso fondovalle a 150–350 m): serve unire i tratti paralleli in un tronco, passo a sé.
+  `VERSIONE_GENERATORE` `+serpeggia-1`.
+
 ## Fuori dal prototipo (non farlo ora)
 
 Multiplayer, server/VPS, NPC con IA, mobile/touch, modelli esterni, combattimento in 3D, ombre di
