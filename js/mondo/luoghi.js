@@ -175,6 +175,7 @@ function indiceFiumi(carta) {
   for (const f of carta.fiumi || []) {
     if (f[2] < soglia && f[f.length - 2] < soglia) continue;          // torrente: non conta come fiume
     for (let i = 4; i < f.length; i += 4) {
+      if (f[i - 2] < (carta.bacinoCorsi ?? 0)) continue;       // teste dei corsi (scena.js, FIUMI_FINI.testa): rigagnoli, non fiumi
       const ax = f[i - 4], ay = f[i - 3], bx = f[i], by = f[i + 1];
       const x0 = Math.max(0, Math.floor(Math.min(ax, bx) / lato)), x1 = Math.min(gc - 1, Math.floor(Math.max(ax, bx) / lato));
       const y0 = Math.max(0, Math.floor(Math.min(ay, by) / lato)), y1 = Math.min(gr - 1, Math.floor(Math.max(ay, by) / lato));

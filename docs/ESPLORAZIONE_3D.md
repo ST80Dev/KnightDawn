@@ -5657,3 +5657,18 @@ trasparenza, con un azzurro meno accentuato». Anteprima (due immagini a confron
 - **Fiumi del blocco** (`ACQUA_TRASPARENTE`): trasparenza per vertice (0,45 alla riva, 0,76 al centro guardando dall'alto; di
   taglio torna piena), corrente (attributo `flusso`: increspature che scorrono a valle, più veloci dove il pelo scende),
   colore più scuro e verde (`FIUME_SCENA.tinta` #3d5752, torrenti #5d776f). Laghi e mare restano opachi (il fondo dava bande).
+
+## ACQUE: i corsi nascono sulle colline, non in pianura (02/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente: «come fa un fiume a nascere praticamente nel piano dal nulla e non viene già dalle colline lontane
+qualche km?». Causa: un corso si disegna da 20 km² di bacino (`FIUMI_FINI.bacino`); in pianura quella soglia si raggiunge km
+lontano dai rilievi da cui l'acqua arriva. Proposta approvata dall'utente: risalire le teste.
+- `FIUMI_FINI.testa` (3 km²): da ogni testa di un corso si risale il ramo col bacino maggiore finché il bacino supera 3 km²
+  (niente rami nuovi, mai dentro mare e laghi). Larghezza dal bacino: `semilarghezza.min` 1,2 → 0,4 m (il corso cresce
+  scendendo); `SORGENTI` più corte (300 m, da 0,35 della larghezza) perché il corso nasce già stretto.
+- `carta.bacinoCorsi` (= 20): sotto questo bacino un punto è una testa. `luoghi.js` (indice dei fiumi delle rocche) e
+  `siti.js` (corso dei mulini) non contano le teste: rocche e luoghi identici a prima (48213: 33 su 33 nello stesso punto; senza
+  il filtro 9 rocche cambiavano posto), mulini solo su corsi veri.
+- Misure (570549, 48213): corsi 248/326 → 263/338, km 958/1072 → 1452/1630; rilievo entro 1 km sopra la sorgente (mediana)
+  53/54 → 155/131 m; sorgenti in piano (meno di 15 m) 6/9 → 0/2. Verifiche del mondo ok (79190: il KO dei crinali c'è già in
+  main). Generazione +0–5 %. Siti −9/−2 (non sulle teste).
