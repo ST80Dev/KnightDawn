@@ -1549,7 +1549,7 @@ function fondiConvergenti(carta) {
  * più vicino all'inizio del tratto parallelo, il tronco stesso, raccordo di ritorno nel punto più vicino alla fine. Il
  * pezzo in comune è lo stesso tracciato del tronco (stesse quote e attraversamenti): una strada sola.
  */
-export const TRONCO = { distanza: 300, minimo: 2000, parallelo: 0.7, passo: 4, finestra: 12, buco: 10, giro: 1.6, giroExtra: 60, terzo: 0.34 };
+export const TRONCO = { distanza: 300, minimo: 2000, parallelo: 0.7, passo: 4, finestra: 12, buco: 10, giro: 1.6, giroExtra: 60, terzo: 0.15 };
 function troncoComune(carta) {
   const t0 = performance.now(), s = stradeScena(carta), T = s.tratti, P = TRONCO;
   const rango = (t) => RANGO[t.classe] ?? 0, lunghezza = (f) => { let l = 0; for (let i = 1; i < f.x.length; i++) l += Math.hypot(f.x[i] - f.x[i - 1], f.z[i] - f.z[i - 1]); return l; };
@@ -1562,8 +1562,10 @@ function troncoComune(carta) {
     for (let j = 0; j < f.x.length; j += P.passo) { const k = Math.floor(f.x[j] / C) * 1000003 + Math.floor(f.z[j] / C); (punti.get(k) || punti.set(k, []).get(k)).push(id, j); } });
   const ordine = T.map((t, id) => id).filter((id) => valido(T[id])).sort((a, b) => (rango(T[a]) - rango(T[b])) || (L[a] - L[b]));
   let fusi = 0, metri = 0;
-  const cambiati = new Set();
+  const cambiati = new Set(), scarti = { corte: 0, raccordo: 0, casi: [], perche: [] };
+  const tronchi = new Set();   // già usati come tronco: non si spostano più (chi li ha copiati resterebbe sul vecchio)
   for (const a of ordine) {
+    if (tronchi.has(a)) continue;
     const t = T[a], f = t.fine, m = f.x.length;
     const s0 = new Float64Array(m); for (let i = 1; i < m; i++) s0[i] = s0[i - 1] + Math.hypot(f.x[i] - f.x[i - 1], f.z[i] - f.z[i - 1]);
     // Per ogni campione: per ogni tronco parallelo entro `distanza`, il suo punto più vicino.
@@ -1607,22 +1609,25 @@ function troncoComune(carta) {
     if (!corsa) continue;
     const g = T[corsa.o].fine, lista = corsa.lista, nT = Math.max(1, Math.floor(lista.length * P.terzo));
     let p0 = lista[0], p1 = lista[lista.length - 1];
-    for (let q = 0; q < nT; q++) if (lista[q].best.d < p0.best.d) p0 = lista[q];
-    for (let q = lista.length - nT; q < lista.length; q++) if (lista[q].best.d < p1.best.d) p1 = lista[q];
+    // Punti di raccordo: i più vicini contando anche il dislivello (le coppie parallele corrono spesso a quote diverse sullo
+    // stesso versante: il raccordo più corto è dove le quote si avvicinano).
+    const pmR = STRADE.classi[t.classe].pmax, costoR = (e) => e.best.d + Math.abs(f.h[e.i] - g.h[e.best.j]) / pmR;
+    for (let q = 0; q < nT; q++) if (costoR(lista[q]) < costoR(p0)) p0 = lista[q];
+    for (let q = lista.length - nT; q < lista.length; q++) if (costoR(lista[q]) < costoR(p1)) p1 = lista[q];
     const i0 = p0.i, i1 = p1.i, j0 = p0.best.j, j1 = p1.best.j;
-    if (i1 - i0 < 20 || Math.abs(j1 - j0) < 20 || i0 < 2 || i1 > m - 3) continue;
+    if (i1 - i0 < 20 || Math.abs(j1 - j0) < 20 || i0 < 2 || i1 > m - 3) { scarti.corte++; continue; }
     // Raccordi cercati come le strade (o un passo, se vicini); niente giri.
-    const raccordo = (ax, az, bx, bz) => {
-      const d = Math.hypot(bx - ax, bz - az);
+    const raccordo = (ax, az, bx, bz, dh) => {
+      const d = Math.hypot(bx - ax, bz - az), dEq = d + Math.abs(dh) / STRADE.classi[t.classe].pmax;
       if (d < FUSIONE.raccordo) return { x: [], z: [], h: null, tipo: [], at: [] };
       const r = tracciaTratto(carta, { classe: t.classe, px: Float64Array.from([ax, bx]), pz: Float64Array.from([az, bz]) });
-      if (!r.ok || r.x.length < 3) return null;
+      if (!r.ok || r.x.length < 3) { scarti.perche.push(['ko', Math.round(d)]); return null; }
       let l = 0; for (let q = 1; q < r.x.length; q++) l += Math.hypot(r.x[q] - r.x[q - 1], r.z[q] - r.z[q - 1]);
-      if (l > P.giro * d + P.giroExtra) return null;
+      if (l > P.giro * dEq + P.giroExtra) { scarti.perche.push(['giro', Math.round(d), Math.round(l)]); return null; }
       return { x: Array.from(r.x).slice(1, -1), z: Array.from(r.z).slice(1, -1), h: Array.from(r.h).slice(1, -1), tipo: Array.from(r.tipo).slice(1, -1), at: [] };
     };
-    const r0 = raccordo(f.x[i0], f.z[i0], g.x[j0], g.z[j0]), r1 = raccordo(g.x[j1], g.z[j1], f.x[i1], f.z[i1]);
-    if (!r0 || !r1) continue;
+    const r0 = raccordo(f.x[i0], f.z[i0], g.x[j0], g.z[j0], f.h[i0] - g.h[j0]), r1 = raccordo(g.x[j1], g.z[j1], f.x[i1], f.z[i1], g.h[j1] - f.h[i1]);
+    if (!r0 || !r1) { scarti.raccordo++; if (scarti.casi.length < 12) scarti.casi.push([a, corsa.o, Math.round(f.x[i0]), Math.round(f.z[i0]), r0 ? 1 : 0, r1 ? 1 : 0]); continue; }
     // Quote dei raccordi: dalla quota del tratto a quella del tronco, correggendo lo scarto in modo lineare.
     const aggiusta = (r, ha, hb) => { const n = r.x.length; if (!n) return; const da = ha - r.h[0], db = hb - r.h[n - 1];
       for (let q = 0; q < n; q++) r.h[q] += da + (db - da) * (n > 1 ? q / (n - 1) : 0); };
@@ -1646,10 +1651,11 @@ function troncoComune(carta) {
     for (const q of f.attraversamenti ?? []) if (q.a >= i1) at.push({ ...q, a: q.a + baseF, b: q.b + baseF });
     t.fine = { ...f, x: Float64Array.from(x), z: Float64Array.from(z), h: Float64Array.from(h), tipo: Uint8Array.from(tipo), attraversamenti: at,
     };   // i piazzali del pezzo tolto li scarta quotePiazzali (meno di 3 punti sull'arco)
-    cambiati.add(a); fusi++; metri += s0[i1] - s0[i0];
+    cambiati.add(a); tronchi.add(corsa.o); fusi++; metri += s0[i1] - s0[i0];
+    if ((scarti.fatti ??= []).length < 20) scarti.fatti.push([a, corsa.o, Math.round(f.x[i0]), Math.round(f.z[i0]), Math.round(f.x[i1]), Math.round(f.z[i1]), Math.round(s0[i1] - s0[i0])]);
   }
   if (fusi) { s.indice = new Map(); s.piazzali = new Map(); T.forEach((t, id) => { if (t.fine) indicizza(s, id); }); }
-  carta.strade.info.tronchi = { tratti: fusi, km: Math.round(metri / 100) / 10, ms: Math.round(performance.now() - t0) };
+  carta.strade.info.tronchi = { tratti: fusi, km: Math.round(metri / 100) / 10, ms: Math.round(performance.now() - t0), scarti };
 }
 
 /**
