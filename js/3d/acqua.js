@@ -20,14 +20,16 @@ const SEZIONE_FIUME = [-1, 1];          // vertici attraverso il nastro (× semi
 // Riva (segnalato dall'utente: «il bordo sfumato sembra aria che si spande nel sottobosco»): i bordi del nastro non salgono
 // più sul terreno e non sfumano; restano al pelo e finiscono sotto la sponda, che fa la riva. Larghezza dei bordi variata da
 // un rumore (`riva`: ±quota, su `lunghezza` m) per piccole ondulazioni dove la sponda è bassa.
-const FIUME_SCENA = { sezione: [-1, -0.6, -0.3, 0, 0.3, 0.6, 1], alfa: [1, 1, 1, 1, 1, 1, 1], largo: 1.4, passo: 2.5,
+// Trasparenza (segnalato dall'utente: «sembra un fiume a densità di materiale pieno, non acqua»): alfa per vertice guardando
+// dall'alto, più bassa verso la riva dove l'acqua è bassa; di taglio torna piena (ACQUA_TRASPARENTE nello shader).
+const FIUME_SCENA = { sezione: [-1, -0.6, -0.3, 0, 0.3, 0.6, 1], alfa: [0.55, 0.72, 0.8, 0.83, 0.8, 0.72, 0.55], largo: 1.4, passo: 2.5,
   // Riva irregolare (segnalato dall'utente: «un nastro azzurro sul terreno»; vuole bordi irregolari tra acqua e riva): oltre
   // alla variazione relativa, `metri` di scostamento assoluto su ~`lunghezza[2]` m (al più 0,35 della semilarghezza), così anche
   // i corsi piccoli hanno rientranze e sporgenze; il bordo non scende sotto `minimo` della semilarghezza.
   riva: { quota: 0.22, metri: 0.6, lunghezza: [9, 23, 3.7], minimo: 0.7 },
   // Fondale (stessa segnalazione): verso la riva l'acqua è bassa e lascia vedere il fondo, più scura e più calda; al centro il
   // colore pieno. Fattori sul colore per vertice: `bordo` sui vertici di riva, `mezzo` su quelli a 0,6.
-  fondale: { bordo: [0.62, 0.6, 0.5], mezzo: [0.86, 0.85, 0.8] },
+  fondale: { bordo: [0.74, 0.72, 0.62], mezzo: [0.9, 0.89, 0.85] },   // più tenue: ora il fondo vero si vede un poco
   sopraTerreno: 0.1, margine: 0.08,
   // Torrenti [segnalato dalle sessioni M8 e cardine, chiesto dall'utente: l'acqua dei torrenti quasi non si vede].
   // Misurato su 5 torrenti del seme 570549: le sponde la coprono poco (da 20 m se ne vede il 50–100 %); il guaio è il
@@ -345,7 +347,15 @@ const ACQUA_RIFLESSO = `#ifdef USE_FOG
   outgoingLight = mix(outgoingLight, min(fogColor * ${f_(S_.cielo)}, vec3(1.0)), fA * ${f_(S_.riflesso)});
 }
 #endif
-#include <opaque_fragment>`;
+#include <opaque_fragment>
+#ifdef ACQUA_TRASPARENTE
+{
+  // Trasparenza dei fiumi (FIUME_SCENA.trasparenza): guardando dall'alto si vede un poco il fondo, di taglio l'acqua riflette e
+  // torna piena (come l'acqua vera: Fresnel). L'alfa per vertice (sezione) è quella guardando dritto in giù.
+  float fT = pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), ${f_(2.0)});
+  gl_FragColor.a = mix(gl_FragColor.a, 1.0, fT);
+}
+#endif`;
 function shaderAcqua(sh) {
   Object.assign(sh.uniforms, UNIFORMI_ACQUA);
   sh.vertexShader = sh.vertexShader.replace('#include <common>', ACQUA_VERT)
@@ -361,9 +371,10 @@ function shaderAcqua(sh) {
  */
 export function materialeAcqua(colore, bordi = false) {
   const mat = new THREE.MeshLambertMaterial({ color: colore, side: THREE.DoubleSide });
-  if (bordi) Object.assign(mat, { transparent: true, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+  if (bordi) Object.assign(mat, { transparent: true, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
+    defines: { ACQUA_TRASPARENTE: '' } });
   mat.onBeforeCompile = shaderAcqua;
-  mat.customProgramCacheKey = () => 'acqua';
+  mat.customProgramCacheKey = () => (bordi ? 'acqua-fiume' : 'acqua');
   return mat;
 }
 
