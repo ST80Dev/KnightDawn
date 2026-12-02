@@ -28,7 +28,7 @@ import { raggioSito, climaDelLuogo, ambienteDelLuogo } from '../mondo/siti.js';
 import { generaCasate, blasoneSVG, blasonaturaDi, stemmiDiVentura, SMALTI, GIURAMENTO, puoGiurare, giorniDiProva, incostanza,
   rischioTerra, puoAffiliarsi } from '../mondo/fazioni.js';
 import { nomeCompleto } from '../mondo/nomi.js';
-import { NOMI_BIOMI } from '../mondo/carta.js';
+import { NOMI_BIOMI, BIOMA } from '../mondo/carta.js';
 import { createCartaVista, CLASSI_ROCCA } from './cartaVista.js';
 import { mostraMenuAvvio, chiavePartita, creaCartaCronista, creaScrittoio, nomeCasuale, creaMeridiana, creaCombattimento, mostraMorte } from './interfaccia.js';
 import { creaAvvisi, SEZIONI, sezioneDi } from './avvisi.js';
@@ -78,15 +78,55 @@ const SENZA_SALVATAGGI = PROVA_PRESTAZIONI || VISITA || (!!REGIONE_URL && !PARAM
 let regione = REGIONE_URL;                // regione della partita in corso (null: mondo generato), da init
 // ?persone=capsule: torna al segnaposto a capsula di abitanti3d.js, per confrontarlo coi modelli (persone3d.js).
 const PERSONE_CAPSULE = PARAMETRI.get('persone') === 'capsule';
-// Punti con nome per le prove (docs/PRESTAZIONI.md, «Punti di prova»), m del mondo del seme 570549: &punto=bosco (caso
-// peggiore della vegetazione), &punto=borgo (borgo con il mare: edifici, persone), &punto=partenza (come senza punto).
-// Quando il generatore cambia il mondo si aggiorna qui, e i link delle PR e dei documenti restano validi.
-const PUNTI_PROVA = { bosco: [80000, 32000], borgo: [97114, 80674], partenza: null };
+// Punti con nome per le prove (docs/PRESTAZIONI.md, «Punti di prova»), scelti a ogni caricamento dalla Carta del seme, così
+// restano validi quando il generatore cambia il mondo: &punto=bosco (il blocco più fitto di bosco sulla terraferma:
+// caso peggiore della vegetazione), &punto=borgo e &punto=partenza (fuori dalla porta del borgo di partenza).
+// ?centro=x,z (m del mondo) fissa un punto a mano. Il riquadro finale riporta le coordinate effettive del giro.
+const PUNTO_PROVA = PARAMETRI.get('punto');
 const CENTRO_PROVA = (() => {                                   // ?centro=x,z (m del mondo) per il percorso di prova
   const v = (PARAMETRI.get('centro') || '').split(',').map(Number);
-  if (v.length === 2 && v.every(Number.isFinite)) return v;
-  return PUNTI_PROVA[PARAMETRI.get('punto')] ?? null;
-})();   // scena di prova (terreno reale, castello)
+  return v.length === 2 && v.every(Number.isFinite) ? v : null;
+})();
+let avvisoPuntoProva = '';                // riga d'avviso del riquadro finale (punto finito in acqua, spostato)
+// Il blocco più boscoso della Carta: cella con più bosco nel quadrato di 7 km attorno, con la cella e le 8 vicine
+// all'asciutto (niente mare, laghi, fiumi, paludi). A parità, la più vicina al centro della Carta. ~50 mila celle: pochi ms.
+function puntoBosco(c) {
+  const { cols, rows } = c, R = 3;
+  const asciutta = (i) => !c.mare[i] && (!c.acque || c.acque[i] === 0) && c.bioma[i] !== BIOMA.ACQUA
+    && c.bioma[i] !== BIOMA.FIUME && c.bioma[i] !== BIOMA.PALUDE;
+  let best = null, bv = -1, bd = Infinity;
+  for (let r = R; r < rows - R; r++) {
+    for (let x = R; x < cols - R; x++) {
+      if (c.bioma[r * cols + x] !== BIOMA.FORESTA) continue;
+      let ok = true;
+      for (let dr = -1; dr <= 1 && ok; dr++) for (let dx = -1; dx <= 1; dx++) if (!asciutta((r + dr) * cols + x + dx)) { ok = false; break; }
+      if (!ok) continue;
+      let v = 0;
+      for (let dr = -R; dr <= R; dr++) for (let dx = -R; dx <= R; dx++) if (c.bioma[(r + dr) * cols + x + dx] === BIOMA.FORESTA) v++;
+      const d = (x - cols / 2) ** 2 + (r - rows / 2) ** 2;
+      if (v > bv || (v === bv && d < bd)) { bv = v; bd = d; best = { cx: (x + 0.5) * c.cella, cz: (r + 0.5) * c.cella }; }
+    }
+  }
+  return best;
+}
+// Il cavaliere al centro del blocco: se lì è acqua profonda, il punto percorribile più vicino (fino a 1 km) e un avviso.
+// x0, z0: m locali della Scena.
+function cavaliereAllAsciutto(x0 = 0, z0 = 0) {
+  if (suolo.percorribile(x0, z0)) { posizionaCavaliere(x0, z0, Math.PI); return; }
+  for (let d = 20; d <= 1000; d += 20) {
+    const n = Math.ceil(2 * Math.PI * d / 20);
+    for (let k = 0; k < n; k++) {
+      const a = k / n * 2 * Math.PI, x = x0 + d * Math.sin(a), z = z0 + d * Math.cos(a);
+      if (suolo.contains(x, z) && suolo.percorribile(x, z)) {
+        posizionaCavaliere(x, z, Math.PI);
+        avvisoPuntoProva = `⚠ il centro del blocco era in acqua: cavaliere spostato di ${d} m`;
+        return;
+      }
+    }
+  }
+  posizionaCavaliere(x0, z0, Math.PI);
+  avvisoPuntoProva = '⚠ il cavaliere è in acqua: misure non confrontabili, scegli un altro punto';
+}
 const COLORE_ACQUA = '#4d7282';
 const PROFONDITA_GUADO = 0.9;             // m d'acqua oltre i quali il cavaliere non entra (fiumi piccoli: si guadano)
 
@@ -3337,10 +3377,14 @@ async function init() {
         posizionaCavaliere(p.x, p.z, p.direzione);
         messaggio('Il punto salvato era dentro le mura di una rocca: si riparte fuori dalla porta del borgo.');
       }
-    } else if (SENZA_SALVATAGGI && CENTRO_PROVA) {
-      // Percorso di prova in un punto scelto (?centro=x,z in metri del mondo): cavaliere al centro del blocco.
-      await caricaScena({ tipo: 'mondo', cx: CENTRO_PROVA[0], cz: CENTRO_PROVA[1] });
-      posizionaCavaliere(0, 0, Math.PI);
+    } else if (SENZA_SALVATAGGI && (CENTRO_PROVA || PUNTO_PROVA === 'bosco')) {
+      // Percorso di prova in un punto scelto (?centro=x,z in metri del mondo, o &punto=bosco): cavaliere al centro del
+      // blocco, all'asciutto. &punto=borgo e &punto=partenza seguono la partenza normale qui sotto.
+      const p = CENTRO_PROVA ? { cx: CENTRO_PROVA[0], cz: CENTRO_PROVA[1] }
+        : (carta.bioma && puntoBosco(carta)) || puntoPartenza(carta);
+      await caricaScena({ tipo: 'mondo', ...p });
+      const m = terrain.meta.centroMondo;                       // il blocco può non essere centrato al metro sul punto
+      cavaliereAllAsciutto(p.cx - m.x, p.cz - m.z);
     } else {
       const sito = carta.luoghi?.find((l) => l.partenza);
       if (sito) {
@@ -4314,6 +4358,7 @@ function avanzaBlocco() {
 }
 let percorso = null;
 let percorsoNormale = null;               // istantanea alla fine del giro normale
+let partenzaGiro = null;                  // m del mondo: dove parte il cavaliere (riquadro finale)
 let provaAutomatica = PROVA_PRESTAZIONI;
 let attesaProva = 0;
 function avviaPercorso() {
@@ -4326,7 +4371,8 @@ function avviaPercorso() {
     sella.passaggio = null;
     knight.aggiornaSella(0, cavallo.sella());
   }
-  const k = knight.stato;
+  const k = knight.stato, m = terrain?.meta?.centroMondo;
+  partenzaGiro = m ? { x: Math.round(m.x + k.x), z: Math.round(m.z + k.z) } : null;
   percorso = creaPercorso({ x: k.x, y: k.y, z: k.z, direzione: k.direzione },
     { maxFotogramma: PARAMETRI.has('lento') ? Infinity : undefined, sella: Knight.inSella });
   percorsoNormale = null;
@@ -4335,6 +4381,13 @@ function avviaPercorso() {
   messaggio('Percorso di prova: circa 35 secondi, non toccare nulla.', 6000);
 }
 const fmtMs = (m) => (m ? `${fmt(m.media, 1)} ms (picco ${fmt(m.max, 1)})` : 'n/d');
+// Coordinate effettive del giro (m del mondo, partenza del cavaliere): le misure si confrontano solo a parità di punto.
+function puntoDelGiro() {
+  if (scenaAttuale?.tipo !== 'mondo' || !partenzaGiro) return [];
+  const { x, z } = partenzaGiro;
+  return [`punto del giro: ${x}, ${z}${PUNTO_PROVA ? ` (&punto=${PUNTO_PROVA})` : ''} · per rifarlo qui: ?seme=${carta?.seme}&prova&centro=${x},${z}`,
+    avvisoPuntoProva];
+}
 function fineDelPercorso() {
   const st = percorso.statistiche();
   if (percorso.interrotto || !st) {
@@ -4352,6 +4405,7 @@ function fineDelPercorso() {
       + ` · MSAA ${P.campioniMSAA}× · profondità: ${P.profonditaLog ? 'logaritmica' : P.profonditaInvertita ? 'invertita' : 'normale'}`
       + ` · ${buf.x}×${buf.y} pixel`,
     `qualità: ${qualita.nome} · risoluzione ×${fmt(qualita.scala, 2)}`,
+    ...puntoDelGiro(),
     `scena: ${scenaAttuale?.tipo === 'mondo' ? `seme ${carta?.seme}, centro ${scenaAttuale.cx}, ${scenaAttuale.cz}` : scenaAttuale?.tipo}`
       + ` · cavallo: ${!cavallo ? 'nessuno' : Knight.inSella ? 'in sella' : 'a piedi'}`
       + ` · vegetazione ${vegetazioneVisibile ? 'accesa' : 'spenta'}`,

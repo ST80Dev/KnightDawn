@@ -398,7 +398,7 @@ annota le celle cambiate e si rifà solo quel rettangolo (più tre celle per lat
 
 Dopo la #380 (vegetazione) il vecchio bosco fitto (`&centro=99937,43289`) cade in una radura: le misure fatte lì prima e
 dopo non si confrontano. Ora i punti hanno un nome (`PUNTI_PROVA` in `main.js`, seme 570549) e si aggiornano in un
-posto solo quando il generatore cambia il mondo:
+posto solo quando il generatore cambia il mondo (superato dal 02/12, vedi «Punti di prova robusti»):
 - `&punto=bosco` (80000, 32000): **caso peggiore**, quello del budget. Headless, media di 8 direzioni dello sguardo:
   vegetazione 69 992 istanze, 32 chiamate, 394 mila triangoli; scena 108 chiamate, 819 mila triangoli. Nello stesso
   ramo il vecchio punto: 48 341 istanze, 20 chiamate, 285 mila triangoli; scena 99 chiamate, 702 mila;
@@ -406,6 +406,18 @@ posto solo quando il generatore cambia il mondo:
 - `&punto=partenza`: la partenza del seme, come `?prova` senza punto.
 `&centro=x,z` resta per i casi liberi. Le righe della tabella qui sotto prima del 01/12/2026 con «bosco fitto» sono del
 vecchio punto: la nuova base va misurata con `&punto=bosco`.
+
+### Punti di prova robusti (02/12/2026)
+
+Con il mondo del 02/12 `&punto=bosco` (80000, 32000) partiva sotto un lago: le coordinate fisse non reggono ai cambi
+del generatore. Ora i punti si scelgono a ogni caricamento dalla Carta del seme (`puntoBosco` in `main.js`):
+- `&punto=bosco`: la cella di Carta con più bosco nel quadrato di 7 km attorno, con lei e le 8 vicine all'asciutto
+  (niente mare, laghi, fiumi, paludi); a parità la più vicina al centro. ~5 ms su 120×90 celle;
+- `&punto=borgo` e `&punto=partenza`: fuori dalla porta del borgo di partenza (come `?prova` senza punto);
+- `&centro=x,z`: punto fisso a mano.
+Se al punto c'è acqua profonda il cavaliere va al punto percorribile più vicino (entro 1 km) e il riquadro finale lo
+avvisa. Il riquadro riporta sempre «punto del giro: x, z» (m del mondo, partenza del cavaliere) con il link
+`&centro=x,z` per rifare il giro lì: si confrontano solo misure con lo stesso punto e lo stesso seme.
 
 ### Tracciato delle strade in parallelo (02/12/2026)
 
