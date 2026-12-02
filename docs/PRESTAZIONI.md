@@ -464,3 +464,12 @@ software; tra parentesi il lavoro della tela compreso):
 
 Il fondo si rifà solo spostandosi di un quarto della vista, cambiando zoom, a nebbia cambiata (al più una volta al
 secondo) o mentre il rilievo fine si calcola (al più ogni 250 ms). Ridotta a icona: nessun lavoro.
+
+### Orizzonte a spicchi (02/12/2026)
+
+Misura dell'utente nel bosco (59500, 44500): orizzonte 2,6 ms (anelli da 73 e 66 mila triangoli), terreno in tutto 4,8
+su 4,5. Ogni anello era una sola mesh, disegnata anche alle spalle della camera. Ora i triangoli di ogni anello sono
+ordinati in 12 spicchi attorno al centro (`ORIZZONTE.spicchi`) e ogni spicchio è una mesh con gli stessi buffer
+dell'anello (attributi e indici condivisi, `drawRange` e sfera propri): three.js scarta quelli fuori dall'inquadratura.
+L'anello intero resta, nascosto, per la cottura del colore (stesso materiale degli spicchi). Headless, media di 8
+direzioni dello sguardo nel bosco: 755 → 660 mila triangoli, 112 → 131 chiamate.
