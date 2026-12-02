@@ -4988,6 +4988,30 @@ spiazzo vuoto), una strada più stretta oltre il villaggio che non porta da ness
   [probabile] nel disegno 3D, js/3d/villaggio3d.js, da vedere con la sessione delle case). `VERSIONE_GENERATORE`
   `+villaggi-vuoti-1`.
 
+## Strade sul ripido: rampa fra le gambe dei tornanti (01/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente: fra le due gambe di un tornante (e fra strade vicine a quote diverse) una parete di 70–80°, a volte
+con la strada di sopra a sbalzo. Causa: la sezione continua (`SEZIONE`, media 1/r⁴ delle quote che ogni segmento vuole)
+concentrava tutto il dislivello dove cambiava il segmento che pesava di più; il piazzale (disco piano) arrivava anche fra
+le gambe, che lì salgono e scendono già.
+- `spianaStrade`: per ogni coppia di gambe da parti opposte del punto (un punto per gamba, il più vicino del tracciato)
+  rampa lineare fra i due bordi delle carreggiate (la banchina interna si rinuncia); le coppie pesano 1/(e₁·e₂)² e quanto
+  sono opposte, così la rampa non salta dove cambia la coppia. Conta del tutto con la rampa oltre il 35 % (sotto il 15 %
+  resta la sezione), sfuma con le strade lontane (bordi a 40–60 m), di sbieco, e negli ultimi 25 m prima del bordo della
+  pianta di un villaggio (i terrazzi restano). Sulla carreggiata niente cambia. `RAMPA_GAMBE`.
+- Piazzali: piano solo il mezzo disco dal centro verso l'apice; dal centro verso le gambe c'è la rampa.
+- Misura (4 semi 570549 / 825636 / 259699 / 42424, main → ramo; tutti gli apici, 594 / 70 / 61 / 234; punti fra le gambe
+  entro 45 m dall'apice): pendenza p95 68 / 66 / 67 / 66° → 46 / 39 / 38 / 47°; oltre 45° 32 / 32 / 30 / 29 % → 7,3 /
+  0,5 / 0 / 8,8 %; bordi della carreggiata vicino agli apici sospesi 4,5 / 3,4 / 4,3 / 1,1 → 2,1 / 1,5 / 1,8 / 0,4 %
+  (sepolti uguale). Su tutte le strade: bordi sospesi 0,19 → 0,14 % (570549), salto oltre 1 m in 1 m nei 30 m ai lati
+  5,0 → 3,0 % e 0,7–1,7 → 0,3–0,9 %. Terreno cambiato a lato delle strade 0,4–2,3 % dei punti; terrazzi dei villaggi e
+  piani dei luoghi invariati; km di strade invariati (il tracciato non cambia). Tempo: blocco nella zona più fitta di
+  tornanti 139 → 153 ms, altrove invariato. `VERSIONE_GENERATORE` `+rampa-gambe-1`.
+- Non risolto (tracciato, non terreno): dove le gambe distano meno delle due carreggiate (zig-zag stretti senza arco, 9–
+  32 % dei punti misurati) o la rampa ideale fra i bordi supera i 40° (scale di tornanti a 10–25 m con 10–20 m di
+  dislivello), nessun terreno sta sotto i 40°: restano massimi di 60–85°. Serve allargare quelle gambe o farle salire
+  meno vicino all'apice; una curva che sale (invece del piazzale piano) aumenta il dislivello fra le gambe affacciate.
+
 ## Fuori dal prototipo (non farlo ora)
 
 Multiplayer, server/VPS, NPC con IA, mobile/touch, modelli esterni, combattimento in 3D, ombre di
