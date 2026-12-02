@@ -92,6 +92,9 @@ export const STRADE = {
                                 // pmax (segnalato dall'utente: «in discesa a cavallo è insostenibile»): girare costava più
                                 // che salire ripido. Ora il ripido costa col quadrato oltre `comodo` (`ripido`): con 400
                                 // per le strade strette diagonali lunghe a mezza costa e pochi tornanti larghi.
+    svoltaPendenza: 4,          // × svolta in pendenza (oltre `serpeggia.piano`): scale di tornanti con apici a 30–100 m
+                                // (570549, 42660,65320) → gambe lunghe in traverso; da tenere d'occhio la p95 (vedi sopra)
+    troppoRipido: { fattore: 1.25, metri: 40, largo: 2 },   // ri-tracciato in un corridoio più largo (tracciaTrattoAPezzi)
     acqua: 40,                  // attraversare acqua non guadabile: × questo per metro (il ponte più corto)
     guado: 4,
     passo: 5,                   // m tra i punti del tracciato finale
@@ -890,7 +893,37 @@ function allargaTornanti(fx, fz, classe, vietati = null) {
 function tracciaTratto(carta, tr, W) { return completa(tracciaTrattoAPezzi(carta, tr, W)); }
 
 /** tracciaTratto a pezzi: yield ogni PEZZO celle della griglia e ogni PEZZO passi della ricerca. */
+/**
+ * Metri di tracciato con la pendenza (su 10 m) oltre `troppoRipido.fattore`·pmax della classe, ponti e guadi esclusi.
+ */
+function metriRipidi(f, classe) {
+  const lim = STRADE.classi[classe].pmax * STRADE.scena.troppoRipido.fattore, m = f.x.length, s = new Float64Array(m);
+  for (let i = 1; i < m; i++) s[i] = s[i - 1] + Math.hypot(f.x[i] - f.x[i - 1], f.z[i] - f.z[i - 1]);
+  let tot = 0;
+  for (let i = 0, j = 0; i < m - 1; i++) {
+    while (j < m - 1 && s[j] - s[i] < 10) j++;
+    if (s[j] - s[i] < 9) break;
+    if (f.tipo[i] || f.tipo[j]) continue;
+    if (Math.abs(f.h[j] - f.h[i]) / (s[j] - s[i]) > lim) tot += s[i + 1] - s[i];
+  }
+  return tot;
+}
+
+/**
+ * Tracciato fine di un tratto; se sale troppo ripido per più di `troppoRipido.metri` m (segnalato dall'utente: sentiero
+ * non percorribile, 570549 45460,67480, 1100 m di dislivello in 2,8 km chiusi nel corridoio: zig-zag di 20 m al 35–54 %),
+ * di nuovo in un corridoio `troppoRipido.largo` volte più largo, dove c'è posto per gambe lunghe; vince il meno ripido.
+ */
 function* tracciaTrattoAPezzi(carta, tr, W = STRADE.scena.corridoio) {
+  const f = yield* tracciaTrattoBase(carta, tr, W), TR = STRADE.scena.troppoRipido;
+  if (!f.ok || W !== STRADE.scena.corridoio) return f;
+  const r0 = metriRipidi(f, tr.classe);
+  if (r0 <= TR.metri) return f;
+  const g = yield* tracciaTrattoBase(carta, tr, TR.largo * W);
+  return g.ok && metriRipidi(g, tr.classe) < r0 ? g : f;
+}
+
+function* tracciaTrattoBase(carta, tr, W = STRADE.scena.corridoio) {
   const S = STRADE.scena, K = STRADE.classi[tr.classe], g = S.cella;
   const np = tr.px.length, px = Array.from(tr.px), pz = Array.from(tr.pz);
   [px[0], pz[0]] = estremo(carta, px[0], pz[0]);
@@ -1055,7 +1088,7 @@ function* tracciaTrattoAPezzi(carta, tr, W = STRADE.scena.corridoio) {
       // (segnalato dall'utente: strade dritte per 5–7 km).
       // In pendenza invece lineare, come nella #405: col quadrato un'inversione spezzata in più curve medie costava poco e
       // tornavano le scale di tornanti stretti (segnalato dall'utente dopo la #412: «siamo tornati da capo con i tornanti»).
-      if (pk >= 0) { const sv = (1 - (ux * DX[v] + uz * DY[v]) / LUNGO[v]) / 2; costo += S.svolta[tr.classe] * (sv + inPiano * (sv * sv - sv)); }
+      if (pk >= 0) { const sv = (1 - (ux * DX[v] + uz * DY[v]) / LUNGO[v]) / 2; costo += S.svolta[tr.classe] * ((1 - inPiano) * S.svoltaPendenza * sv + inPiano * sv * sv); }
       const nd = d + costo;
       if (nd < dist[kk]) { dist[kk] = nd; da[kk] = k; coda.spingi(kk, nd); }
     }
