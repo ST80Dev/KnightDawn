@@ -593,7 +593,7 @@ function collegaRaccordiCorti(carta, archi, registra, traccia, cellaDi) {
   }
   coppie.sort((u, v) => (v.r - v.e) - (u.r - u.e));
   const fatti = [], vicinoA = (k) => fatti.some((q) => Math.hypot((q % cols) - (k % cols), ((q / cols) | 0) - ((k / cols) | 0)) * cella / 1000 < V.zona);
-  let km = 0;
+  let km = 0; const dove = [];
   for (const c of coppie) {
     if (vicinoA(c.a) || vicinoA(c.b)) continue;
     const sullaRete = distanze(c.a, V.rapporto * c.e + 1).get(c.b) ?? Infinity;   // la rete è cambiata coi raccordi già fatti
@@ -608,8 +608,9 @@ function collegaRaccordiCorti(carta, archi, registra, traccia, cellaDi) {
     registra(celle2, classe, -1, -1, null, null);
     for (let k = prima; k < archi.length; k++) aggiungiArco(archi[k]);
     fatti.push(c.a, c.b); km += L;
+    if (dove.length < 8) dove.push([Math.round(((c.a % cols) + (c.b % cols) + 1) / 2 * cella), Math.round((((c.a / cols) | 0) + ((c.b / cols) | 0) + 1) / 2 * cella), +L.toFixed(1), +Math.min(sullaRete, 99).toFixed(1)]);
   }
-  return { strade: fatti.length / 2, km: Math.round(km) };
+  return { strade: fatti.length / 2, km: Math.round(km), dove };   // dove: [x, z, km del raccordo, km sulla rete prima]
 }
 
 function collegaVillaggiVicini(carta, archi, nodi, registra, traccia, cellaDi) {
