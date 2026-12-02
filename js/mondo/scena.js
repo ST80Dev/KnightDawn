@@ -1890,7 +1890,7 @@ function polilinea(carta, pronto, id) {
     }
     alPeloPalude(carta, p, y);
     p.letto = lettoMonotono(y, tr.A.L, tr.B.L);
-    tr.grezzo = conRiquadro(inizioSorgente(p, y, tr));
+    tr.grezzo = conRiquadro(rastrema(carta, inizioSorgente(p, y, tr), tr));
   }
   return tr.grezzo;
 }
@@ -1919,6 +1919,47 @@ function alPeloPalude(carta, p, y) {
     if (y[j] + p.prof[j] < pelo) y[j] = pelo - p.prof[j];
     else pelo = -Infinity;
   }
+}
+
+/**
+ * Sorgenti affusolate (segnalato dall'utente: «l'inizio dei fiumi e dei torrenti deve essere molto più affusolato fino a un
+ * rigagnolo, non può iniziare il fiume largo 3 m»): nei primi `lunghezza` m dalla sorgente vera (non dall'emissario di un
+ * lago, entro `lago` m) la semilarghezza parte da `minimo` volte la sua e la profondità da `profondita` volte; il letto
+ * sale di quanto cala la profondità (pelo invariato, sempre in discesa). `p.sorgente`: il tratto nasce qui (rocce, acqua.js).
+ */
+export const SORGENTI = { lunghezza: 500, minimo: 0.12, profondita: 0.4, lago: 40 };
+function rastrema(carta, p, tr) {
+  if (tr.ka !== 0) return p;
+  const S = SORGENTI, i0 = p.inizio ?? 0, x0 = p.x[i0], z0 = p.z[i0];
+  if (!Number.isNaN(livelloLago(carta, x0, z0))) return p;
+  for (let a = 0; a < 8; a++) if (!Number.isNaN(livelloLago(carta, x0 + S.lago * Math.cos(a * Math.PI / 4), z0 + S.lago * Math.sin(a * Math.PI / 4)))) return p;
+  p.sorgente = true;
+  let d = 0;
+  for (let i = i0; i < p.x.length; i++) {
+    if (i > i0) d += Math.hypot(p.x[i] - p.x[i - 1], p.z[i] - p.z[i - 1]);
+    if (d >= S.lunghezza) break;
+    const u = smoothstep(0, S.lunghezza, d), nuova = p.prof[i] * (S.profondita + (1 - S.profondita) * u);
+    p.w[i] *= S.minimo + (1 - S.minimo) * u;
+    p.letto[i] += p.prof[i] - nuova;
+    p.prof[i] = nuova;
+  }
+  return p;
+}
+
+/** Sorgenti nel blocco (coordinate locali): [x, z, pelo, dx, dz, w] con la direzione della corrente; per le rocce. */
+export function sorgentiBlocco(carta, cx, cz, half) {
+  const pronto = fiumiScena(carta), out = [];
+  for (const lista of pronto.trattiDi) {
+    if (!lista.length) continue;
+    const cv = polilinea(carta, pronto, lista[0]);
+    if (!cv.sorgente) continue;
+    const i = cv.inizio ?? 0, j = Math.min(cv.x.length - 1, i + 2);
+    const x = cv.x[i] - cx, z = cv.z[i] - cz;
+    if (Math.abs(x) > half - 4 || Math.abs(z) > half - 4) continue;
+    const dx = cv.x[j] - cv.x[i], dz = cv.z[j] - cv.z[i], l = Math.hypot(dx, dz) || 1;
+    out.push([x, z, cv.letto[i] + cv.prof[i], dx / l, dz / l, cv.w[i]]);
+  }
+  return out;
 }
 
 /** Primo punto bagnato di un tratto che parte da una sorgente (FIUMI_SCENA.secco): `p.inizio`. */
@@ -2007,7 +2048,7 @@ function raffina(carta, pronto, id) {
   }
   alPeloPalude(carta, p, y);
   p.letto = lettoMonotono(y, tr.A.L, tr.B.L);
-  pronto.raffinati.set(id, conRiquadro(inizioSorgente(p, y, tr)));
+  pronto.raffinati.set(id, conRiquadro(rastrema(carta, inizioSorgente(p, y, tr), tr)));
 }
 
 /**
@@ -3084,5 +3125,6 @@ export function* generaScenaAPezzi(carta, cx, cz) {
   };
   const attraversamenti = attraversamentiBlocco(carta, cx, cz, half);
   const lanche = lancheBlocco(carta, cx, cz, half);
-  return { meta, heights, acqua: { fiume, lago, palude, lanche, tracciati, strade, quoteStrade, capiStrade, altezza, attraversamenti } };
+  const sorgenti = sorgentiBlocco(carta, cx, cz, half);
+  return { meta, heights, acqua: { fiume, lago, palude, lanche, tracciati, sorgenti, strade, quoteStrade, capiStrade, altezza, attraversamenti } };
 }
