@@ -424,6 +424,17 @@ solo, si fa tutto in sequenza come prima; un errore in un figlio fa ripiegare su
   figli impiegano 12–17 s invece di ~9: la grafica software (SwiftShader) usa gli stessi processori [Probabile]; sulla
   scheda vera il guadagno dovrebbe avvicinarsi a quello di Node.
 
+### Maglia fitta lungo le strade sui pendii (02/12/2026)
+
+`MAGLIA_FINE` (`scena.js`): celle del blocco divise 3×3 lungo le strade dove il pendio trasversale supera 30° e la cella
+grossa sbaglia oltre 0,3 m (dettagli in `docs/ESPLORAZIONE_3D.md`). Costo per la scheda video: solo triangoli in più nella
+mesh del blocco (stessa chiamata, stesso materiale, stessa cottura). Misurato in Node sui due blocchi più fitti di strade
+ripide di 4 semi: +0,9–36 mila triangoli su 131 mila (570549 44000,70000: +28,5 mila, confermato nel browser headless:
+terreno 159 562 triangoli, scena 737 mila); `&punto=bosco` e `&punto=borgo`: nessuna cella fine, invariati. Preparazione del
+blocco (Node, a pezzi nel browser): +80–100 ms nei blocchi di montagna più fitti, invariata altrove. I ms di GPU del
+terreno vanno misurati sulla scheda vera (`&prova&centro=44000,70000`, F4); con 3×3 invece di 4×4 i triangoli in più si
+dimezzano circa (4×4: +23–62 mila).
+
 ### Minimappa (28/11/2026)
 
 Misura dell'utente (seme 825636, Libera, allargata, zoom tutto indietro, mondo svelato): 20 FPS girando lo sguardo, con

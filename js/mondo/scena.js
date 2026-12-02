@@ -13,7 +13,7 @@
 import { gradienteD, derivaSeme, smoothstep, ridged, completa, fbm, hash2 } from './rumore.js';
 import { ACQUA, BIOMA, profiloMassicci } from './carta.js';
 import { tracciaPercorso, lettoMonotono, PERCORSO } from './fiumi.js';
-import { spianaStrade, raffinaStrade, raffinaStradeAPezzi, stradeBlocco, attraversamentiBlocco } from './strade.js';   // import circolare: usate solo dentro le funzioni
+import { spianaStrade, raffinaStrade, raffinaStradeAPezzi, stradeBlocco, attraversamentiBlocco, STRADE } from './strade.js';   // import circolare: usate solo dentro le funzioni
 import { spianaVillaggi } from './villaggi.js';   // import circolare: usata solo dentro le funzioni
 
 export const SCENA = { lato: 2000, celle: 256 };   // 2×2 km, 257×257 vertici (come Tavullia)
@@ -3066,6 +3066,167 @@ function spianaSottoStrade(carta, cx, cz, heights, fiume, lago, n, cell, half, s
   return meglio;
 }
 
+/**
+ * Maglia più fitta lungo le strade sui pendii ripidi (segnalato dall'utente: il fianco della strada che taglia di
+ * traverso un pendio oltre i 30° si vedeva a dente di sega; lo spigolo della scarpata è più stretto della maglia da
+ * 7,8 m). Le celle toccate dalla fascia della strada (carreggiata, banchina e `fascia` m di scarpata) dove il pendio
+ * trasversale supera `pendenza` si dividono in `N`×`N` celle fini, con la quota vera (quotaFinale) in ogni vertice; le
+ * celle grosse accanto si chiudono a ventaglio sui vertici fini del lato comune (niente crepe). Mai a meno di `bordo`
+ * celle dal bordo del blocco (giunture con i blocchi vicini e l'orizzonte) né nelle celle con l'acqua.
+ * `lato`: per il pendio trasversale, quota della maglia a carreggiata + banchina + `lato` m da ciascuna parte.
+ * `scarto`: la cella si divide solo se la cella grossa sbaglia di più (m) in qualche vertice fine.
+ */
+export const MAGLIA_FINE = { N: 3, pendenza: Math.tan(30 * Math.PI / 180), fascia: 6, lato: 15, bordo: 2, scarto: 0.3 };
+
+/** Banchina (m) di una strada del blocco dalla sua semilarghezza (stradeBlocco dà solo quella). */
+function banchinaDi(semi) {
+  let b = 0, d = Infinity;
+  for (const K of Object.values(STRADE.classi)) if (Math.abs(K.semi - semi) < d) { d = Math.abs(K.semi - semi); b = K.banchina; }
+  return b;
+}
+
+/**
+ * Celle fini del blocco (MAGLIA_FINE). Scrive in `heights` la quota vera degli angoli delle celle fini (le stesse dei
+ * loro vertici fini). Restituisce null o { N, celle: Int32Array (indice r·(n−1)+c), mappa: Int32Array per cella (posto
+ * in `celle`, −1 = grossa), h: Float32Array ((N+1)² quote per cella fine, riga per riga da nord) }.
+ */
+function* celleFini(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, seed, esito) {
+  const F = MAGLIA_FINE, N = F.N, m = n - 1;
+  const segna = new Uint8Array(m * m);
+  const hq = (x, z) => {                               // quota della maglia grossa (triangoli come getHeight)
+    let fx = (x + half) / cell, fz = (z + half) / cell;
+    fx = Math.min(Math.max(fx, 0), m); fz = Math.min(Math.max(fz, 0), m);
+    const c = Math.min(Math.floor(fx), m - 1), r = Math.min(Math.floor(fz), m - 1), u = fx - c, v = fz - r;
+    const a = heights[r * n + c], b = heights[r * n + c + 1], d = heights[(r + 1) * n + c], e = heights[(r + 1) * n + c + 1];
+    return u + v <= 1 ? a + (b - a) * u + (d - a) * v : e + (d - e) * (1 - u) + (b - e) * (1 - v);
+  };
+  let quante = 0;
+  for (const t of strade) {
+    const k = t.length / 3;
+    for (let j = 0; j < k; j++) {
+      const x = t[j * 3], z = t[j * 3 + 1], w = t[j * 3 + 2];
+      const a = Math.max(0, j - 1), b = Math.min(k - 1, j + 1);
+      let dx = t[b * 3] - t[a * 3], dz = t[b * 3 + 1] - t[a * 3 + 1];
+      const l = Math.hypot(dx, dz);
+      if (!l) continue;
+      dx /= l; dz /= l;
+      const ripiano = w + banchinaDi(w), L = ripiano + F.lato;
+      const p = Math.abs(hq(x - dz * L, z + dx * L) - hq(x + dz * L, z - dx * L)) / (2 * L);
+      if (p <= F.pendenza) continue;
+      const W = ripiano + F.fascia;
+      const c0 = Math.max(F.bordo, Math.floor((x - W + half) / cell)), c1 = Math.min(m - 1 - F.bordo, Math.floor((x + W + half) / cell));
+      const r0 = Math.max(F.bordo, Math.floor((z - W + half) / cell)), r1 = Math.min(m - 1 - F.bordo, Math.floor((z + W + half) / cell));
+      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+        if (segna[r * m + c]) continue;
+        const ex = Math.max(-half + c * cell - x, 0, x - (-half + (c + 1) * cell));
+        const ez = Math.max(-half + r * cell - z, 0, z - (-half + (r + 1) * cell));
+        if (ex * ex + ez * ez > W * W) continue;
+        const i = r * n + c;
+        if (!Number.isNaN(fiume[i]) || !Number.isNaN(fiume[i + 1]) || !Number.isNaN(fiume[i + n]) || !Number.isNaN(fiume[i + n + 1])
+          || !Number.isNaN(lago[i]) || !Number.isNaN(lago[i + 1]) || !Number.isNaN(lago[i + n]) || !Number.isNaN(lago[i + n + 1])) continue;
+        segna[r * m + c] = 1; quante++;
+      }
+    }
+  }
+  if (!quante) return null;
+  const V = N + 1, celle = [], mappa = new Int32Array(m * m).fill(-1), h = new Float32Array(quante * V * V);
+  const fatti = new Map(), fl = m * N + 1, passo = cell / N;
+  let q = 0, k = 0;
+  for (let i = 0; i < m * m; i++) {
+    if (!segna[i]) continue;
+    if (++k % 32 === 0) yield;
+    const r = Math.floor(i / m), c = i % m, o = q * V * V;
+    for (let b = 0; b <= N; b++) for (let a = 0; a <= N; a++) {
+      const gx = c * N + a, gz = r * N + b, chiave = gz * fl + gx;
+      let y = fatti.get(chiave);
+      if (y === undefined) {
+        y = quotaFinale(carta, cx - half + gx * passo, cz - half + gz * passo, seed, esito);
+        fatti.set(chiave, y);
+      }
+      h[o + b * V + a] = y;
+    }
+    // Solo se la cella grossa (con gli angoli veri) sbaglia più di `scarto` m in qualche vertice fine.
+    const A = h[o], B = h[o + N], D = h[o + N * V], E = h[o + N * V + N];
+    let err = 0;
+    for (let b = 0; b <= N && err <= F.scarto; b++) for (let a = 0; a <= N; a++) {
+      const u = a / N, v = b / N, g = u + v <= 1 ? A + (B - A) * u + (D - A) * v : E + (D - E) * (1 - u) + (B - E) * (1 - v);
+      const d = Math.abs(h[o + b * V + a] - g);
+      if (d > err) err = d;
+    }
+    if (err <= F.scarto) continue;
+    celle.push(i); mappa[i] = q;
+    heights[r * n + c] = A; heights[r * n + c + 1] = B; heights[(r + 1) * n + c] = D; heights[(r + 1) * n + c + 1] = E;
+    q++;
+  }
+  if (!q) return null;
+  return { N, celle: Int32Array.from(celle), mappa, h: h.slice(0, q * V * V) };
+}
+
+/**
+ * Quota del terreno DISEGNATO del blocco nel punto (x, z) locale: maglia grossa (triangoli NO–SE), celle fini
+ * (MAGLIA_FINE, stessi triangoli in piccolo) e celle grosse accanto a una fine (ventaglio dal centro della cella: il
+ * centro sta sulla diagonale, quindi sui lati non divisi la superficie è quella di prima). La usano terrain.getHeight,
+ * la vegetazione e il nastro delle strade. `M` = { heights, n, cell, half, fine }.
+ */
+export function quotaMaglia(M, x, z) {
+  const { heights, n, cell, half, fine } = M, m = n - 1;
+  let fx = (x + half) / cell, fz = (z + half) / cell;
+  fx = fx < 0 ? 0 : fx > m ? m : fx; fz = fz < 0 ? 0 : fz > m ? m : fz;
+  const c = Math.min(Math.floor(fx), m - 1), r = Math.min(Math.floor(fz), m - 1);
+  let u = fx - c, v = fz - r;
+  const i = r * n + c, a = heights[i], b = heights[i + 1], d = heights[i + n], e = heights[i + n + 1];
+  if (fine) {
+    const k = fine.mappa[r * m + c], N = fine.N, V = N + 1;
+    if (k >= 0) {                                       // cella fine
+      const su = Math.min(Math.floor(u * N), N - 1), sv = Math.min(Math.floor(v * N), N - 1), o = k * V * V + sv * V + su, H = fine.h;
+      u = u * N - su; v = v * N - sv;
+      const A = H[o], B = H[o + 1], D = H[o + V], E = H[o + V + 1];
+      return u + v <= 1 ? A + (B - A) * u + (D - A) * v : E + (D - E) * (1 - u) + (B - E) * (1 - v);
+    }
+    const P = _perimetro;
+    if (perimetroCella(fine, m, r, c, a, b, d, e, P)) {
+      // Ventaglio: il raggio dal centro verso il punto incontra il contorno in un tratto (P[j], P[j+1]).
+      const du = u - 0.5, dv = v - 0.5, hc = (b + d) / 2;
+      if (du === 0 && dv === 0) return hc;
+      const s = 0.5 / Math.max(Math.abs(du), Math.abs(dv)), bu = 0.5 + du * s, bv = 0.5 + dv * s;
+      // posizione sul contorno (0..4, senso NO → NE → SE → SO): lato N, E, S, O
+      const t = bv <= 1e-9 ? bu : bu >= 1 - 1e-9 ? 1 + bv : bv >= 1 - 1e-9 ? 3 - bu : 4 - bv;
+      let j = 0;
+      while (j < P.n - 1 && P.t[j + 1] <= t) j++;
+      const j2 = j + 1 < P.n ? j + 1 : 0;
+      const x1 = P.u[j] - 0.5, z1 = P.v[j] - 0.5, x2 = P.u[j2] - 0.5, z2 = P.v[j2] - 0.5;
+      const det = x1 * z2 - x2 * z1;
+      if (Math.abs(det) < 1e-12) return hc;
+      const l1 = (du * z2 - x2 * dv) / det, l2 = (x1 * dv - du * z1) / det;
+      return hc + l1 * (P.h[j] - hc) + l2 * (P.h[j2] - hc);
+    }
+  }
+  return u + v <= 1 ? a + (b - a) * u + (d - a) * v : e + (d - e) * (1 - u) + (b - e) * (1 - v);
+}
+
+/**
+ * Contorno di una cella grossa con i vertici fini dei lati in comune con celle fini: in `P` (t: posizione sul contorno
+ * 0..4 da NO in senso orario, u, v nella cella, h quota), P.n punti. Falso se nessun vicino è fine.
+ */
+export function perimetroCella(fine, m, r, c, a, b, d, e, P) {
+  const nord = r > 0 ? fine.mappa[(r - 1) * m + c] : -1, est = c < m - 1 ? fine.mappa[r * m + c + 1] : -1;
+  const sud = r < m - 1 ? fine.mappa[(r + 1) * m + c] : -1, ovest = c > 0 ? fine.mappa[r * m + c - 1] : -1;
+  if (nord < 0 && est < 0 && sud < 0 && ovest < 0) return false;
+  const N = fine.N, V = N + 1, H = fine.h;
+  P.n = 0;
+  const metti = (t, u, v, h) => { P.t[P.n] = t; P.u[P.n] = u; P.v[P.n] = v; P.h[P.n] = h; P.n++; };
+  metti(0, 0, 0, a);
+  if (nord >= 0) for (let k = 1; k < N; k++) metti(k / N, k / N, 0, H[nord * V * V + N * V + k]);
+  metti(1, 1, 0, b);
+  if (est >= 0) for (let k = 1; k < N; k++) metti(1 + k / N, 1, k / N, H[est * V * V + k * V]);
+  metti(2, 1, 1, e);
+  if (sud >= 0) for (let k = N - 1; k >= 1; k--) metti(3 - k / N, k / N, 1, H[sud * V * V + k]);
+  metti(3, 0, 1, d);
+  if (ovest >= 0) for (let k = N - 1; k >= 1; k--) metti(4 - k / N, 0, k / N, H[ovest * V * V + k * V + N]);
+  return true;
+}
+const _perimetro = { n: 0, t: new Float64Array(24), u: new Float64Array(24), v: new Float64Array(24), h: new Float64Array(24) };
+
 export function* generaScenaAPezzi(carta, cx, cz) {
   const t0 = performance.now();
   cx = centroBlocco(cx); cz = centroBlocco(cz);
@@ -3091,6 +3252,8 @@ export function* generaScenaAPezzi(carta, cx, cz) {
   const quoteStrade = [], capiStrade = [];
   const strade = stradeBlocco(carta, cx, cz, half, 2, quoteStrade, capiStrade);
   const vicinoStrada = spianaSottoStrade(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, quoteStrade);
+  // Maglia fitta lungo le strade sui pendii ripidi (dopo il ripiano: gli angoli delle celle fini prendono la quota vera).
+  const fine = yield* celleFini(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, seed, esito);
   // Acqua delle paludi (chiazze): il livello dove c'è palude, NaN fuori e vicino alle strade (niente strade allagate).
   const palude = new Float32Array(n * n).fill(NaN);
   if (carta.paludi?.length) {
@@ -3115,14 +3278,10 @@ export function* generaScenaAPezzi(carta, cx, cz) {
     seme: carta.seme, centroMondo: { x: cx, z: cz },
     ms: performance.now() - t0, msFiumi, msStrade,
   };
-  // Quota del terreno disegnato (triangoli NO–SE come terrain.getHeight) per appoggiarci il nastro della strada.
-  const altezza = (x, z) => {
-    let fx = (x + half) / cell, fz = (z + half) / cell;
-    fx = Math.min(Math.max(fx, 0), n - 1); fz = Math.min(Math.max(fz, 0), n - 1);
-    const c = Math.min(Math.floor(fx), n - 2), r = Math.min(Math.floor(fz), n - 2), u = fx - c, v = fz - r;
-    const a = heights[r * n + c], b = heights[r * n + c + 1], d = heights[(r + 1) * n + c], e = heights[(r + 1) * n + c + 1];
-    return u + v <= 1 ? a + (b - a) * u + (d - a) * v : e + (d - e) * (1 - u) + (b - e) * (1 - v);
-  };
+  // Quota del terreno disegnato (come terrain.getHeight, celle fini comprese) per appoggiarci il nastro della strada.
+  const maglia = { heights, n, cell, half, fine };
+  const altezza = (x, z) => quotaMaglia(maglia, x, z);
+  if (fine) meta.fine = fine;
   const attraversamenti = attraversamentiBlocco(carta, cx, cz, half);
   const lanche = lancheBlocco(carta, cx, cz, half);
   const sorgenti = sorgentiBlocco(carta, cx, cz, half);

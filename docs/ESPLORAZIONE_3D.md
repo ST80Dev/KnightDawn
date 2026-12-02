@@ -4835,6 +4835,13 @@ vegetazione, esportate) del colore del terreno nel punto: due massi ai lati, uno
 massi e zolle di terra smossa sopra e ai lati, ghiaione a ventaglio verso valle. Una chiamata, ~1,5–1,8k triangoli
 (prima ~0,6k). Difetto corretto insieme: l'oggetto di grotte e luoghi del fantastico restava all'origine del blocco
 (geometrie in coordinate del sito), quindi si disegnava spostato di quanto il sito dista dal centro del blocco.
+- **Retro raccordato al pendio** (segnalazione dell'utente, 02/12: «dietro non è connessa con il pendio e le rocce stanno
+  sospese»). La volta resta orizzontale mentre il monte sale, quindi da monte e di lato si vedevano il guscio grigio e i
+  massi posati sopra, staccati dal terreno. Ora un cumulo di terra (`MISTERI.grotta.cumulo`) copre la volta e scende a
+  scarpata fino al terreno, ai lati e verso valle: fuori dall'antro sta al massimo 2,6 m sopra il terreno e cala
+  allontanandosi, così sui pendii ripidi non scende per decine di metri. Davanti all'imboccatura non c'è. Ha il colore
+  del terreno nel punto. I massi e le zolle del mucchio si posano sul cumulo, affondati per un terzo, e la collisione
+  copre la volta fino al fondo dell'antro. Una chiamata come prima, +0,3–0,6k triangoli.
 
 ## Strade sul ripido, passo 1: sezione continua (01/12/2026) — fatto, misurato, da provare
 
@@ -4976,6 +4983,22 @@ una curva di 30° costava ~80 m e in piano vinceva sempre la linea dritta; e in 
   (due strade lungo lo stesso fondovalle a 150–350 m): serve unire i tratti paralleli in un tronco, passo a sé.
   `VERSIONE_GENERATORE` `+serpeggia-1`.
 
+## Tornanti in pendenza e strade staccate dal pendio (02/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente dopo la #412 («siamo tornati da capo con i tornanti»): scale di tornanti fitti e terrazze
+squadrate fra le gambe (570549, 42660,65320 e 45391,67150).
+- Svolta e serpeggiare della #412 solo in piano: sotto `serpeggia.piano` (5–8 % di pendenza del passo) svolta
+  quadratica e rumore; in pendenza svolta lineare come nella #405 (col quadrato un'inversione spezzata in più curve
+  costava meno).
+- La banda dei piazzali dei tornanti (#392) non sposta più la quota oltre `taglio` (3 m) dal profilo: con due tornanti
+  vicini a quote molto diverse portava la strada 30–90 m sopra il pendio, e il terreno che la seguiva faceva pareti e
+  terrapieni fra le gambe. Lì l'arco resta in pendenza, senza disco piano.
+- Misura (570549, main → ramo): punti di sentiero oltre 30 m dal terreno naturale 333 → 0, oltre 5 m 7,1 → 2,4 %; altre
+  classi già 0. Tornanti per km (inversione entro 120 m) mulattiere 1,33 → 1,17 (1,20 prima della #412). Sugli altri
+  tre semi i tornanti per km restano quelli di prima della #412.
+- Non risolto: la scala di 42660,65320 c'era già prima della #412 (una mulattiera, 59 inversioni in 10 km, apici a
+  30–100 m). Serve una lunghezza minima delle gambe: passo a sé. `VERSIONE_GENERATORE` `+svolta-ripido-1`.
+
 ## Villaggi: niente vicoli vuoti né sentieri verso il nulla (02/12/2026) — fatto, misurato, da provare
 
 Segnalato dall'utente («come tanti»): un villaggio in pendio con vie e terra battuta senza case (una via a U con lo
@@ -5011,6 +5034,26 @@ le gambe, che lì salgono e scendono già.
   32 % dei punti misurati) o la rampa ideale fra i bordi supera i 40° (scale di tornanti a 10–25 m con 10–20 m di
   dislivello), nessun terreno sta sotto i 40°: restano massimi di 60–85°. Serve allargare quelle gambe o farle salire
   meno vicino all'apice; una curva che sale (invece del piazzale piano) aumenta il dislivello fra le gambe affacciate.
+## Strade sul ripido: maglia fitta lungo le strade sui pendii (02/12/2026) — fatto, misurato, da provare
+
+Segnalato (dente di sega rimasto dopo la #397 e i sentieri a mezza costa): dove la strada taglia di traverso un pendio oltre
+i 30° lo spigolo della scarpata è più stretto della maglia del blocco (celle da 7,8 m) e si vede a dente di sega.
+- `MAGLIA_FINE` (`scena.js`, `celleFini`): le celle toccate dalla fascia della strada (carreggiata, banchina e 6 m) dove il
+  pendio trasversale (sulla maglia, a 15 m oltre la banchina) supera 30° si dividono 3×3 con la quota vera in ogni vertice,
+  se la cella grossa sbaglia oltre 0,3 m in qualche vertice fine. Mai a 2 celle dal bordo del blocco, mai con l'acqua.
+- Celle grosse accanto: ventaglio dal centro della cella (sulla diagonale) ai vertici del contorno, compresi quelli fini
+  del lato comune: niente crepe, e sui lati non divisi la superficie resta quella di prima.
+- Una sola quota disegnata, `quotaMaglia`: la usano `terrain.getHeight`/`getSlope`, la vegetazione (`o.fine`) e il nastro
+  delle strade (`acqua.altezza`). Mesh (`terrain.js`, `magliaFine`): i vertici della griglia restano i primi, poi quelli
+  fini (colori e strati interpolati, normali dalla maglia); suolo e campi della vegetazione si estendono
+  (`estendiVertici`).
+- Misura (Node; i due blocchi con più strada su pendio oltre 30° di 4 semi; scarto fra maglia disegnata e terreno vero
+  nei punti attraverso la strada fino a 12 m oltre la banchina, main → ramo): p90 2,2 / 3,1 (570549), 2,0 / 1,6 (825636),
+  1,8 / 1,9 (259699), 2,6 / 2,1 (42424) → 0,3 / 0,5, 0,2 / 0,1, 0,3 / 0,3, 0,4 / 0,2 m; mediana 0,2–0,6 → 0,02–0,09 m.
+  Triangoli del blocco +0,9–36 mila su 131 mila; `&punto=bosco` e `&punto=borgo` invariati. Nessuna crepa (salto ai lati
+  delle celle < 1 mm). Le Carte non cambiano.
+- Scelto 3×3 invece del 4×4 proposto: 4×4 (soglia 0,5 m) dava p90 simile (0,2–1,1 m) con +23–62 mila triangoli nei blocchi
+  più fitti, oltre la stima di +10–30 mila.
 
 ## Fuori dal prototipo (non farlo ora)
 

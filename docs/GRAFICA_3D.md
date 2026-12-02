@@ -287,6 +287,28 @@ affollati di persone e di elementi distintivi», poi «fai tutto… molti più e
   triangoli visibili (kit intero 37k → 98k); case di campagna 13 → 16 chiamate; villaggio 171: 13 → 17 chiamate,
   6,9k → 11,2k triangoli. I triangoli del borgo triplicano: va guardato F4 («edifici» entro 1,5 ms).
 
+## Piede delle mura (`creaPiedeMura` in `js/3d/edifici3d.js`, `materialeMuro` con `piede`) — 01/12/2026, da provare dall'utente
+
+Richiesta dell'utente: fra muro pulito e prato lo stacco era netto. Vale per rocche, borghi e cinta dei monasteri.
+- **Base sporca nello shader** (niente geometria): `unisci(parti, quota)` dà a ogni vertice la quota sopra il terreno
+  visibile (nella rocca, oltre metà spessore dal filo esterno, il piano del cortile); nel primo ~1,5 m la pietra si
+  scurisce di terra e umido e prende chiazze di muschio. Bordo a chiazze da ~0,5 a ~2,3 m (rumore sulla posizione),
+  niente fascia dritta. Sulle facce in piano (rampe, lastrici) solo a ridosso del terreno e quasi senza muschio. I lati
+  della rocca sono a pezzi di ≤ 4 m (senza facce interne) perché la quota del terreno segua il pendio lungo il muro.
+- **Fascia di terra** larga 1–3 m a bordo irregolare (texture e alphaTest della terra delle case): parte da sotto il
+  muro, oltre la scarpa e attorno alle torri, ai fianchi delle torri-porta, al pianerottolo e ai fianchi della rampa
+  della rocca, ai fianchi della rampa dritta del borgo. Vicino al muro terra smossa, al bordo erba più scura. Mai davanti
+  alle porte, sulle rampe, dentro borgo e rocca (vie e case); la rocca dentro il borgo solo vicino alla rampa. Ai capi
+  interrotti si assottiglia.
+- **Piante e sassi** sulla fascia, a gruppi e più fitti contro il muro: erba alta, ortiche, felci, sassi caduti del colore
+  della pietra del luogo. Una geometria sola (una chiamata) per rocca, borgo o monastero, più una per la fascia.
+- **Ambiente** (`ambienteDelLuogo` in `js/mondo/siti.js`; `?ambiente=` lo forza per le prove): `prato` (muschio verde,
+  ortiche), `bosco` (muschio più fitto, felci), `monte` (sopra 1.100 m, montagna, roccia: muschio grigio-bruno, erba rada,
+  più sassi), `freddo` (neve, ghiaccio, pianura settentrionale, sotto zero), `secco` (sabbia, pianura meridionale, caldo
+  e asciutto: quasi niente muschio, erba secca rada). Valori in `PIEDE_MURA`.
+- **Rampa della rocca**: in fondo era aperta e dove il terreno scende oltre l'arrivo si vedeva il vuoto sotto la rampa;
+  ora una testata la chiude fino sotto il terreno.
+
 ## Muretti a secco (`M.muretto` in `js/3d/vegetazione3d.js`) — 02/12/2026, da provare dall'utente
 
 Segnalazione dell'utente: il muretto si sfaldava in file di sassi tutti uguali, a punta, staccati e sospesi.
