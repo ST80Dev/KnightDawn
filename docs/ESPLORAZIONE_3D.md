@@ -4962,6 +4962,27 @@ due tornanti larghi in alto. Cause: `svolta` a 600 m per tutte le classi (#392) 
   pendii oltre 30° l'errore è l'altezza del taglio, che la maglia da 7,8 m non segue. Rimedio vero: terreno più fitto
   lungo le strade (passo 3 del piano). `VERSIONE_GENERATORE` `+sentieri-1`.
 
+## Strade sul ripido: maglia fitta lungo le strade sui pendii (02/12/2026) — fatto, misurato, da provare
+
+Segnalato (dente di sega rimasto dopo la #397 e i sentieri a mezza costa): dove la strada taglia di traverso un pendio oltre
+i 30° lo spigolo della scarpata è più stretto della maglia del blocco (celle da 7,8 m) e si vede a dente di sega.
+- `MAGLIA_FINE` (`scena.js`, `celleFini`): le celle toccate dalla fascia della strada (carreggiata, banchina e 6 m) dove il
+  pendio trasversale (sulla maglia, a 15 m oltre la banchina) supera 30° si dividono 3×3 con la quota vera in ogni vertice,
+  se la cella grossa sbaglia oltre 0,3 m in qualche vertice fine. Mai a 2 celle dal bordo del blocco, mai con l'acqua.
+- Celle grosse accanto: ventaglio dal centro della cella (sulla diagonale) ai vertici del contorno, compresi quelli fini
+  del lato comune: niente crepe, e sui lati non divisi la superficie resta quella di prima.
+- Una sola quota disegnata, `quotaMaglia`: la usano `terrain.getHeight`/`getSlope`, la vegetazione (`o.fine`) e il nastro
+  delle strade (`acqua.altezza`). Mesh (`terrain.js`, `magliaFine`): i vertici della griglia restano i primi, poi quelli
+  fini (colori e strati interpolati, normali dalla maglia); suolo e campi della vegetazione si estendono
+  (`estendiVertici`).
+- Misura (Node; i due blocchi con più strada su pendio oltre 30° di 4 semi; scarto fra maglia disegnata e terreno vero
+  nei punti attraverso la strada fino a 12 m oltre la banchina, main → ramo): p90 2,2 / 3,1 (570549), 2,0 / 1,6 (825636),
+  1,8 / 1,9 (259699), 2,6 / 2,1 (42424) → 0,3 / 0,5, 0,2 / 0,1, 0,3 / 0,3, 0,4 / 0,2 m; mediana 0,2–0,6 → 0,02–0,09 m.
+  Triangoli del blocco +0,9–36 mila su 131 mila; `&punto=bosco` e `&punto=borgo` invariati. Nessuna crepa (salto ai lati
+  delle celle < 1 mm). Le Carte non cambiano.
+- Scelto 3×3 invece del 4×4 proposto: 4×4 (soglia 0,5 m) dava p90 simile (0,2–1,1 m) con +23–62 mila triangoli nei blocchi
+  più fitti, oltre la stima di +10–30 mila.
+
 ## Fuori dal prototipo (non farlo ora)
 
 Multiplayer, server/VPS, NPC con IA, mobile/touch, modelli esterni, combattimento in 3D, ombre di

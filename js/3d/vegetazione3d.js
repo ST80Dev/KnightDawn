@@ -1494,10 +1494,13 @@ export function* creaVegetazioneAPezzi(pos, terrain = null, renderer = null, bud
   const superficie = terrain?.mesh.getObjectByName('terreno-superficie');
   const nVertici = terrain ? terrain.meta.cols * terrain.meta.rows : 0;
   let coloriTerreno = null;
-  if (superficie && pos.suolo && superficie.geometry.attributes.position.count === nVertici) {
-    superficie.geometry.setAttribute('aSuolo', new THREE.BufferAttribute(pos.suolo, 4));
+  // Con le celle fini lungo le strade (terrain.js, magliaFine) i vertici in più seguono quelli della griglia: si estende.
+  const nSup = superficie?.geometry.attributes.position.count ?? 0;
+  const estendi = (a, k) => (nSup > nVertici && terrain.estendiVertici ? terrain.estendiVertici(a, k) : a);
+  if (superficie && pos.suolo && (nSup === nVertici || (nSup > nVertici && terrain.estendiVertici))) {
+    superficie.geometry.setAttribute('aSuolo', new THREE.BufferAttribute(estendi(pos.suolo, 4), 4));
     // Campi coltivati: coordinate degli appezzamenti per vertice (PARCELLE, vegetazione.js).
-    if (pos.aCampi) superficie.geometry.setAttribute('aCampi', new THREE.BufferAttribute(pos.aCampi, 4));
+    if (pos.aCampi) superficie.geometry.setAttribute('aCampi', new THREE.BufferAttribute(estendi(pos.aCampi, 4), 4));
     const uOrti = superficie.material?.userData?.uniformi?.uOrti;
     if (uOrti) uOrti.value = pos.campi?.orti || 0;     // raggio degli orti (PARCELLE.orti, tipoFondo)
     // Fondi coltivati del blocco (vegetazione.js, fondoColtivato): una texture R8 LATO_FONDI².

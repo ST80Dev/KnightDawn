@@ -13,7 +13,7 @@
 
 import { BIOMA, CLIMA, limiteNevi } from './carta.js';
 import { fbm, derivaSeme, smoothstep, hash2, mulberry32 } from './rumore.js';
-import { specchio, distanzaPiano, livelloLago, quotaFinale, tracciatiFiumi, pesoLanda, distanzaAcqua, quotaCarta } from './scena.js';
+import { specchio, distanzaPiano, livelloLago, quotaFinale, tracciatiFiumi, pesoLanda, distanzaAcqua, quotaCarta, quotaMaglia } from './scena.js';
 import { distanzaStrada } from './strade.js';
 import { raggioSito } from './siti.js';
 import * as SCENA_ACQUE from './scena.js';   // pesoPalude: paludi fini della Scena (sessione ACQUE), se ci sono
@@ -1094,7 +1094,10 @@ export function* posizionaVegetazioneAPezzi(o, budget = 2.5) {
     const i = _r * cols + _c;
     return (A[i] * (1 - _u) + A[i + 1] * _u) * (1 - _v) + (A[i + cols] * (1 - _u) + A[i + cols + 1] * _u) * _v;
   };
+  // Con le celle fini lungo le strade (o.fine, scena.js MAGLIA_FINE) la quota è quella della maglia disegnata.
+  const maglia = o.fine ? { heights, n: cols, cell, half, fine: o.fine } : null;
   const quota = () => {
+    if (maglia) return quotaMaglia(maglia, -half + (_c + _u) * cell, -half + (_r + _v) * cell);
     const i = _r * cols + _c, a = heights[i], b = heights[i + 1], d = heights[i + cols], e = heights[i + cols + 1];
     return _u + _v <= 1 ? a + (b - a) * _u + (d - a) * _v : e + (d - e) * (1 - _u) + (b - e) * (1 - _v);
   };
