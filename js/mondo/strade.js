@@ -1425,7 +1425,7 @@ function innestaAllaPorta(carta, tratti, tr) {
  * diventavano un tronco comune; nel tracciato fine scendevano nello stesso fondovalle. `innestaAllaPorta` faceva già
  * questo, ma solo alle porte, entro 400 m e sotto ~8 m di distanza. Misurato su 30 semi (docs/ESPLORAZIONE_3D.md).
  */
-export const FUSIONE = { distanza: 60, buco: 150, minimo: 120, estremo: 3, innesto: 12, raccordo: 15, cono: 0.34, salita: 0.9, prove: 4, giro: 1.4, giroExtra: 20, base: 3, svolta: -0.34 };
+export const FUSIONE = { distanza: 60, buco: 150, bucoInnesto: 300, minimo: 120, estremo: 3, innesto: 12, raccordo: 15, cono: 0.34, salita: 0.9, prove: 4, giro: 1.4, giroExtra: 20, base: 3, svolta: -0.34 };
 function fondiConvergenti(carta) {
   const s = stradeScena(carta), T = s.tratti, F = FUSIONE, passo = STRADE.scena.passo;
   const rango = (t) => RANGO[t.classe] ?? 0;
@@ -1465,8 +1465,8 @@ function fondiConvergenti(carta) {
   }
   // Tratto affiancato: dal capo comune verso l'interno, fin dove `f` resta entro `distanza` m da `g` (buchi fino a
   // `buco` m ammessi). Restituisce quanti punti di `f` (dal capo) stanno nel tronco comune.
-  const affiancati = (f, daFine, g) => {
-    const m = f.x.length, D2 = F.distanza * F.distanza, maxBuco = Math.round(F.buco / passo);
+  const affiancati = (f, daFine, g, bucoMax = F.buco) => {
+    const m = f.x.length, D2 = F.distanza * F.distanza, maxBuco = Math.round(bucoMax / passo);
     const k0 = daFine ? m - 1 : 0;
     let ultimo = 0, buco = 0, oltre = false;
     for (let i = 1; i < m - 2; i++) {
@@ -1495,7 +1495,9 @@ function fondiConvergenti(carta) {
     const tronco = (P) => innesti.has(P.id + (P.fine ? 'f' : 'i'));
     if (tronco(tagliaA ? A : B)) { if (!B || tronco(tagliaA ? B : A)) continue; tagliaA = !tagliaA; }
     const [C, tc, tt] = tagliaA ? [A, ta, tb] : [B, tb, ta];
-    const f = tc.fine, n = affiancati(f, C.fine, tt.fine);
+    // Innesto a T: ammessa un'ansa più lunga prima del tratto affiancato (segnalato dall'utente, 570549, 63790,26300: la
+    // maestra innestata sulla carrareccia faceva un'ansa di ~200 m e poi le correva accanto per 250 m, «ridondante»).
+    const f = tc.fine, n = affiancati(f, C.fine, tt.fine, B ? F.buco : F.bucoInnesto);
     if (n * passo < F.minimo || f.x.length - n < 4) continue;
     // Punto d'innesto: il punto del tronco più vicino all'ultimo punto affiancato.
     // Innesto sul tronco davanti al punto di taglio (entro un cono di ±70° dalla direzione in cui la strada tenuta
