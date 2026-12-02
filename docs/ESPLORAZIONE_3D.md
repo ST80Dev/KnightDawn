@@ -5100,6 +5100,18 @@ i 30° lo spigolo della scarpata è più stretto della maglia del blocco (celle 
 - Scelto 3×3 invece del 4×4 proposto: 4×4 (soglia 0,5 m) dava p90 simile (0,2–1,1 m) con +23–62 mila triangoli nei blocchi
   più fitti, oltre la stima di +10–30 mila.
 
+## Maglia fitta anche sulla scarpata fra due strade affiancate (02/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente (570549, 63790,26300, sotto la rocca): fra due strade affiancate a quote diverse una fila di cunei
+a dente di sega. Il terreno vero era liscio; la maglia da 7,8 m sbagliava fino a 2 m sulla scarpata ripida fra le due
+strade. Le celle fini (`MAGLIA_FINE`) guardavano solo il pendio medio fra i due lati della strada (qui ~22°): ora basta
+anche un solo lato oltre 35° (`MAGLIA_FINE.scarpata`).
+- Misura (Node, main → ramo). Punto segnalato, entro 25 m dalle strade: scarto maglia/terreno massimo 2,3 → 1,3 m, p90
+  0,44 → 0,32 m; sulla striscia fra le due strade gli scarti di −2,0 / +1,9 m spariscono. Blocchi più fitti di strade
+  ripide: triangoli in più +8,8–42 mila → +9,7–47 mila; 825636 (18000,84000) p90 1,74 → 0,11 m. `&punto=bosco` invariato,
+  `&punto=borgo` +1,2 mila triangoli. Nessuna crepa. Le Carte non cambiano.
+- La strada doppia (carrareccia e maestra affiancate per ~460 m) è del tracciato.
+
 ## Fuori dal prototipo (non farlo ora)
 
 Multiplayer, server/VPS, NPC con IA, mobile/touch, modelli esterni, combattimento in 3D, ombre di

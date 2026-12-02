@@ -3098,7 +3098,8 @@ function spianaSottoStrade(carta, cx, cz, heights, fiume, lago, n, cell, half, s
  * `lato`: per il pendio trasversale, quota della maglia a carreggiata + banchina + `lato` m da ciascuna parte.
  * `scarto`: la cella si divide solo se la cella grossa sbaglia di più (m) in qualche vertice fine.
  */
-export const MAGLIA_FINE = { N: 3, pendenza: Math.tan(30 * Math.PI / 180), fascia: 6, lato: 15, bordo: 2, scarto: 0.3 };
+export const MAGLIA_FINE = { N: 3, pendenza: Math.tan(30 * Math.PI / 180), fascia: 6, lato: 15, bordo: 2, scarto: 0.3,
+  scarpata: Math.tan(35 * Math.PI / 180) };
 
 /** Banchina (m) di una strada del blocco dalla sua semilarghezza (stradeBlocco dà solo quella). */
 function banchinaDi(semi) {
@@ -3133,8 +3134,12 @@ function* celleFini(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, 
       if (!l) continue;
       dx /= l; dz /= l;
       const ripiano = w + banchinaDi(w), L = ripiano + F.lato;
-      const p = Math.abs(hq(x - dz * L, z + dx * L) - hq(x + dz * L, z - dx * L)) / (2 * L);
-      if (p <= F.pendenza) continue;
+      // Pendio trasversale: il più ripido dei due lati, dal bordo del ripiano a `lato` m oltre (prima la media dei due
+      // lati: fra due strade affiancate a quote diverse la scarpata ripida fra loro restava fuori, segnalato dall'utente:
+      // «cunei a dente di sega» fra le due strade).
+      const hl = hq(x - dz * L, z + dx * L), hr = hq(x + dz * L, z - dx * L), hc = hq(x - dz * ripiano, z + dx * ripiano), hd = hq(x + dz * ripiano, z - dx * ripiano);
+      const media = Math.abs(hl - hr) / (2 * L), lato = Math.max(Math.abs(hl - hc), Math.abs(hr - hd)) / F.lato;
+      if (media <= F.pendenza && lato <= F.scarpata) continue;
       const W = ripiano + F.fascia;
       const c0 = Math.max(F.bordo, Math.floor((x - W + half) / cell)), c1 = Math.min(m - 1 - F.bordo, Math.floor((x + W + half) / cell));
       const r0 = Math.max(F.bordo, Math.floor((z - W + half) / cell)), r1 = Math.min(m - 1 - F.bordo, Math.floor((z + W + half) / cell));
