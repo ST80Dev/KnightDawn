@@ -4415,7 +4415,11 @@ function fineDelPercorso() {
       + ` ${fmt(st.cpu99, 1)} ms · massimo ${fmt(st.cpuMax, 1)} ms` : 'CPU: n/d',
     ...(st?.parti?.length ? ['CPU per parte (media · 1% peggiori · massimo, ms):',
       ...st.parti.map((p) => `  ${p.nome}: ${fmt(p.media, 2)} · ${fmt(p.p99, 1)} · ${fmt(p.max, 1)}`)] : []),
-    st?.lunghi ? `compiti lunghi fuori dal fotogramma (> 50 ms): ${st.lunghi.n} · il più lungo ${fmt(st.lunghi.max)} ms` : '',
+    st?.lunghi ? `compiti lunghi fuori dal fotogramma (> 50 ms): ${st.lunghi.n} · il più lungo ${fmt(st.lunghi.max)} ms`
+      + (st.lunghi.n ? ` a ${fmt(st.lunghi.t, 1)} s` : '') : '',
+    ...(st?.picchi?.length ? ['fotogrammi più lenti per il processore (secondo del giro · ms · nuovi in quel fotogramma):',
+      ...st.picchi.map((p) => `  ${fmt(p.t, 1)} s · ${fmt(p.ms, 1)} ms · ` + (p.d ? `programmi ${p.d.programmi}, texture`
+        + ` ${p.d.texture}, geometrie ${p.d.geometrie}` : 'n/d'))] : []),
     `GPU totale: ${fmtMs(percorsoNormale?.totale)} · budget ${fmt(BUDGET_GPU.totale, 1)} ms`,
     `chiamate ${percorsoNormale?.calls ?? 'n/d'} · ${fmt((percorsoNormale?.triangles ?? 0) / 1000)} mila triangoli`,
     'GPU per gruppo (ripartizione):',
@@ -4774,7 +4778,9 @@ function frame(now) {
   infoFrame.msInvio = r.msInvio;
   partiCPU['invio comandi'] = r.msInvio;
   if (percorso) {
-    percorso.registraCPU(infoFrame.msLogica + r.msInvio);
+    const inf = renderer.info;
+    percorso.registraCPU(infoFrame.msLogica + r.msInvio,
+      { programmi: inf.programs?.length ?? 0, texture: inf.memory.textures, geometrie: inf.memory.geometries });
     percorso.registraParti(partiCPU);
   }
 }

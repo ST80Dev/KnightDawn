@@ -158,12 +158,19 @@ export function creaPercorso(centro, { maxFotogramma = MAX_FOTOGRAMMA, sella = f
   const cpu = [];                          // ms di processore per fotogramma (logica + invio) nel giro normale
   const parti = {};                        // nome → ms per fotogramma, nel giro normale
   // Compiti lunghi del browser (> 50 ms), anche fuori dal fotogramma: raccolta di memoria, messaggi, timer…
-  const lunghi = { n: 0, max: 0 };
+  const lunghi = { n: 0, max: 0, t: NaN };
+  // Fotogrammi più lenti per il processore (diagnosi dei picchi): secondo del giro, ms e che cosa è cresciuto in quel
+  // fotogramma (programmi compilati, texture e geometrie caricate sulla GPU).
+  const picchi = [];
+  let risorse = null;
   let osservatore = null;
   try {
     osservatore = new PerformanceObserver((lista) => {
       if (t < 0 || t >= DURATA_GIRO) return;
-      for (const e of lista.getEntries()) { lunghi.n++; lunghi.max = Math.max(lunghi.max, e.duration); }
+      for (const e of lista.getEntries()) {
+        lunghi.n++;
+        if (e.duration > lunghi.max) { lunghi.max = e.duration; lunghi.t = t; }
+      }
     });
     osservatore.observe({ type: 'longtask', buffered: false });
   } catch { osservatore = null; }
@@ -205,8 +212,22 @@ export function creaPercorso(centro, { maxFotogramma = MAX_FOTOGRAMMA, sella = f
       camera.lookAt(mira);
       return { mira, azzera };
     },
-    /** ms di processore di questo fotogramma (logica + invio dei comandi). */
-    registraCPU(ms) { if (t >= 0 && t < DURATA_GIRO) cpu.push(ms); },
+    /**
+     * ms di processore di questo fotogramma (logica + invio dei comandi); `r` = { programmi, texture, geometrie }
+     * contati dopo il disegno: la crescita dal fotogramma prima dice se il picco è una compilazione o un caricamento.
+     */
+    registraCPU(ms, r = null) {
+      const d = r && risorse ? { programmi: r.programmi - risorse.programmi, texture: r.texture - risorse.texture,
+        geometrie: r.geometrie - risorse.geometrie } : null;
+      if (r) risorse = { ...r };
+      if (t < 0 || t >= DURATA_GIRO) return;
+      cpu.push(ms);
+      if (picchi.length < 3 || ms > picchi[picchi.length - 1].ms) {
+        picchi.push({ t, ms, d });
+        picchi.sort((a, b) => b.ms - a.ms);
+        if (picchi.length > 3) picchi.pop();
+      }
+    },
     /** ms di ciascuna parte del fotogramma (oggetto nome → ms). */
     registraParti(p) {
       if (t < 0 || t >= DURATA_GIRO) return;
@@ -226,7 +247,8 @@ export function creaPercorso(centro, { maxFotogramma = MAX_FOTOGRAMMA, sella = f
         return { nome, media: o.reduce((s, x) => s + x, 0) / o.length, p99: o[Math.min(o.length - 1, Math.floor(o.length * 0.99))], max: o[o.length - 1] };
       }).sort((x, y) => y.max - x.max);
       return { fotogrammi: v.length, fps: 1000 / media, msMedio: media, fps1: 1000 / p99, msPeggiore: v[v.length - 1],
-        cpuMedia, cpu99, cpuMax: c.length ? c[c.length - 1] : NaN, parti: elenco, lunghi: osservatore ? lunghi : null };
+        cpuMedia, cpu99, cpuMax: c.length ? c[c.length - 1] : NaN, parti: elenco, lunghi: osservatore ? lunghi : null,
+        picchi };
     },
   };
 }
