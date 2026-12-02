@@ -5009,6 +5009,21 @@ Richiesta dell'utente (570549, 42660,65320): scala di tornanti fitti, apici a 30
   0,235 → 0,181: girare costa ma salire ripido costa ancora di più); km +1–3 %; punti oltre 5 m dal terreno invariati.
   Maestre e carrarecce quasi invariate. `VERSIONE_GENERATORE` `+gambe-lunghe-1`.
 
+## Sentieri non percorribili: tratti troppo ripidi ritracciati (02/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente (570549, 45460,67480): sentiero con tornanti fitti ma gambe e apici troppo ripidi, il cavaliere non
+sale. Il tratto (579) sale 1100 m in 2,8 km in linea d'aria: nel corridoio di 450 m non c'era posto per gambe lunghe e
+il tracciato saliva quasi per la massima pendenza a zig-zag di 15–20 m. Prima della #419 la quota galleggiava sopra il
+pendio (le terrazze) e la pendenza vera non si vedeva.
+- `STRADE.scena.troppoRipido`: un tratto con più di `metri` (40) m di pendenza su 10 m oltre `fattore`·pmax (1,25) si
+  ricerca di nuovo in un corridoio `largo` (2) volte più largo; vince il meno ripido (tracciaTrattoAPezzi, metriRipidi).
+- Misura (4 semi, main → ramo), metri con pendenza su 10 m oltre 25 %: sentieri 1658/290/141/44 → 235/109/42/0, mulattiere
+  1469/406/1557/140 → 333/183/214/27; corse oltre pmax più lunghe di 30 m −30–60 %. Apici dei tornanti (massimo su 3 m
+  entro 20 m dal mezzo), sentieri 570549: p95 66 → 27 %, oltre 1,5·pmax 45 → 4; mulattiere 327914 p95 57 → 26 %.
+  km +1–9 % per sentieri e mulattiere; tempo delle strade +3–8 %.
+- Non risolto: pochi apici ancora ripidi (570549 sentiero 77150,51396 71 %; 327914 mulattiera 43100,70659 52 %).
+  `VERSIONE_GENERATORE` `+ritraccia-ripidi-1`.
+
 ## Villaggi: niente vicoli vuoti né sentieri verso il nulla (02/12/2026) — fatto, misurato, da provare
 
 Segnalato dall'utente («come tanti»): un villaggio in pendio con vie e terra battuta senza case (una via a U con lo
