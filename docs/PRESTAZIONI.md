@@ -464,3 +464,14 @@ software; tra parentesi il lavoro della tela compreso):
 
 Il fondo si rifà solo spostandosi di un quarto della vista, cambiando zoom, a nebbia cambiata (al più una volta al
 secondo) o mentre il rilievo fine si calcola (al più ogni 250 ms). Ridotta a icona: nessun lavoro.
+
+### Diagnosi del picco e edifici per materiale (02/12/2026)
+
+Misure dell'utente: nel bosco un picco di 50 ms nell'invio dei comandi (un solo compito lungo); nel borgo «edif. resto»
+2,2 ms con pochi triangoli. Due righe in più nel riquadro del percorso, senza effetti su ciò che si vede:
+- «fotogrammi più lenti per il processore»: i 3 peggiori con il secondo del giro e quanti programmi, texture e geometrie
+  sono nati in quel fotogramma (programmi > 0: compilazione tardiva; texture o geometrie: caricamento sulla GPU), più il
+  secondo del compito lungo più lungo;
+- edifici divisi per materiale dal suffisso del nome della mesh (`edificioPerMateriale` in `prestazioni.js`): «edif.
+  muri» (pietra, mattone, scuro, merli), «edif. intonaco», «edif. tetti» (tetto, paglia), «edif. legno», «edif. piede»
+  e «edif. resto» (stoffa, verde, strade, effetti…).

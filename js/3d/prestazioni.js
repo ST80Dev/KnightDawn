@@ -12,24 +12,36 @@
 import * as THREE from 'three';
 
 export const GRUPPI = ['ter. blocco', 'ter. orizzonte', 'veg. sagome lontane', 'veg. sagome', 'veg. erba', 'veg. resto',
-  'edif. piede', 'edif. resto', 'personaggi', 'cielo', 'resto'];
+  'edif. piede', 'edif. muri', 'edif. intonaco', 'edif. tetti', 'edif. legno', 'edif. resto', 'personaggi', 'cielo', 'resto'];
 /** Famiglie di gruppi con un budget comune: chiave di BUDGET_GPU → gruppi (la somma si confronta col budget). Il cielo
  *  (cupola, stelle, precipitazioni: oggetti col nome che comincia per «cielo») sta nel budget di acqua, cielo ed effetti. */
 export const FAMIGLIE = {
   terreno: GRUPPI.filter((g) => g.startsWith('ter.')),
   vegetazione: GRUPPI.filter((g) => g.startsWith('veg.')),
-  // Piede degli edifici (fascia di terra e sassi attorno alle case, «…-piede») a parte dal resto (muri, tetti, dettagli).
+  // Piede degli edifici (fascia di terra e sassi attorno alle case, «…-piede») a parte; il resto diviso per materiale
+  // (misura del borgo: «edif. resto» 2,2 ms con pochi triangoli, va capito quale materiale pesa): vedi edificioPerMateriale.
   edifici: GRUPPI.filter((g) => g.startsWith('edif.')),
   resto: ['cielo', 'resto'],
 };
 /** Budget in ms di GPU (docs/PRESTAZIONI.md, «Obiettivi e budget», approvati dall'utente); vegetazione complessiva. */
 export const BUDGET_GPU = { terreno: 4.5, vegetazione: 6.5, edifici: 1.5, personaggi: 1.5, resto: 1.5, totale: 15.5 };
 /** Budget di un gruppo (i gruppi «ter. …» e «veg. …» condividono quello della famiglia: null = vedi la somma). */
+/** Gruppo di una mesh di edifici dal suffisso del nome (`…-pietra`, `borgo-mattone`, `rocca-tetto`…). */
+export function edificioPerMateriale(nome) {
+  const k = nome.slice(nome.lastIndexOf('-') + 1);
+  if (k === 'piede') return 'edif. piede';
+  if (/^(pietra|mattone|scuro|merli)$/.test(k)) return 'edif. muri';
+  if (k === 'intonaco') return 'edif. intonaco';
+  if (/^(tetto|paglia|coppi|tegole)$/.test(k)) return 'edif. tetti';
+  if (k === 'legno') return 'edif. legno';
+  return 'edif. resto';
+}
 export const budgetDi = (g) => (Object.values(FAMIGLIE).some((f) => f.includes(g)) ? null : BUDGET_GPU[g]);
 
 /** Ordine di disegno dei gruppi nella misura: lo stesso del fotogramma normale (il blocco del suolo dopo gli altri
  *  opachi, poi gli anelli dell'orizzonte e il cielo), così ogni gruppo paga solo i pixel che paga davvero. */
-const ORDINE_GRUPPI = ['veg. sagome lontane', 'veg. sagome', 'veg. erba', 'veg. resto', 'edif. resto', 'edif. piede', 'personaggi',
+const ORDINE_GRUPPI = ['veg. sagome lontane', 'veg. sagome', 'veg. erba', 'veg. resto', 'edif. muri', 'edif. intonaco', 'edif. tetti',
+  'edif. legno', 'edif. resto', 'edif. piede', 'personaggi',
   'ter. blocco', 'ter. orizzonte', 'cielo', 'resto'];
 
 const CAMPIONI = 90;                       // media mobile sugli ultimi ~1,5 s a 60 FPS
