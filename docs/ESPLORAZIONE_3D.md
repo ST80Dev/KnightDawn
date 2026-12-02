@@ -5057,6 +5057,20 @@ strade restavano separate.
   fusioni quasi invariate; con `buco` 300 per tutte invece le parallele crescevano su due semi (+5–7 %). Pendenze dei
   sentieri e delle mulattiere invariate. `VERSIONE_GENERATORE` `+innesto-ansa-1`.
 
+## Tornanti su spalle e dossi, non a metà parete (02/12/2026) — fatto, misurato, da provare
+
+Richiesta di STRADE-TERRENO (approvata dal cardine): fra le gambe dei tornanti restavano pareti di taglio e riporto oltre
+45° (anche 78–83°), soprattutto dove il tornante cade a metà di un versante ripido.
+- `STRADE.scena.svoltaParete` (da 0,58 a 0,84, fattore 3): nella ricerca la svolta costa fino a 4 volte dove il versante
+  (pendenza della quota «vera», media su ~40 m, nella cella della svolta) passa da 30° a 40°; solo per le svolte vere
+  (oltre ~60°). I tornanti scelgono spalle, dossi e tratti meno ripidi.
+- Misura (4 semi, main → ramo), metrica di STRADE-TERRENO (punti fra le gambe entro 45 m dall'apice, terreno finale):
+  oltre 45° 4,1/2,9/7,7/0,3 → 2,8/2,0/2,0/0,3 %, p95 44/43/47/34 → 42/41/42/34°. Metri di sentiero oltre 25 % su 10 m
+  204/98/46/33 → 158/60/45/33; mulattiere 508/207/396/90 → 440/200/287/90. Tornanti per km quasi invariati. Corse di
+  mulattiera oltre pmax più lunghe di 30 m un po' in più su due semi (10 → 15, 23 → 34). Tempo delle strade in Node +7–15 %
+  (più tratti ritracciati in un corridoio largo). Provato anche fattore 6: più ripido sulle mulattiere di 327914 (scartato).
+  `VERSIONE_GENERATORE` `+svolta-parete-1`.
+
 ## Villaggi: niente vicoli vuoti né sentieri verso il nulla (02/12/2026) — fatto, misurato, da provare
 
 Segnalato dall'utente («come tanti»): un villaggio in pendio con vie e terra battuta senza case (una via a U con lo
