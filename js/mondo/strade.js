@@ -96,7 +96,7 @@ export const STRADE = {
                                 // pmax (segnalato dall'utente: «in discesa a cavallo è insostenibile»): girare costava più
                                 // che salire ripido. Ora il ripido costa col quadrato oltre `comodo` (`ripido`): con 400
                                 // per le strade strette diagonali lunghe a mezza costa e pochi tornanti larghi.
-    svoltaParete: { da: 0.58, a: 0.84, fattore: 6 },   // svolta × (1 + fattore) dove il versante vero è fra 30° e 40°+:
+    svoltaParete: { da: 0.58, a: 0.84, fattore: 3 },   // svolta × (1 + fattore) dove il versante vero è fra 30° e 40°+:
                                 // i tornanti cadono su spalle e dossi, non a metà parete (pareti di taglio fra le gambe)
     svoltaPendenza: 4,          // × svolta in pendenza (oltre `serpeggia.piano`): scale di tornanti con apici a 30–100 m
                                 // (570549, 42660,65320) → gambe lunghe in traverso; da tenere d'occhio la p95 (vedi sopra)
