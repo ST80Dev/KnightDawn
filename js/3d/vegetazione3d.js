@@ -985,12 +985,13 @@ function creaAtlante(renderer, geometrie) {
   renderer.setClearColor(0x000000, 0);
   renderer.clear();
   renderer.autoClear = false;
-  const lato = [];
+  const lato = [], poligoni = [];
   geometrie.forEach((geo, i) => {
     geo.computeBoundingBox();
     const b = geo.boundingBox;
     const S = Math.max(b.max.x - b.min.x, b.max.z - b.min.z, b.max.y) * 1.04;   // tessera quadrata, base a terra
     lato.push(S);
+    poligoni.push(poligonoSagoma(geo, S));
     camera.left = -S / 2; camera.right = S / 2; camera.bottom = 0; camera.top = S;
     camera.position.set(0, 0, 100); camera.lookAt(0, 0, 0);
     camera.updateProjectionMatrix();
@@ -1008,22 +1009,63 @@ function creaAtlante(renderer, geometrie) {
   renderer.setClearColor(colore, prima.alpha);
   renderer.autoClear = prima.auto;
   mat.dispose();
-  return { texture: target.texture, lato, target };
+  return { texture: target.texture, lato, target, poligoni };
+}
+
+// Sagome ritagliate (misura dell'utente nel bosco 59500, 44500: sagome 4,5 ms con 23 mila istanze, cioè pixel con alpha
+// test sovrapposti, non vertici): al posto del quadrato un poligono convesso di POLIGONO_SAGOMA.lati lati attorno
+// all'albero visto di lato, uno per tessera dell'atlante; meno pixel scartati, stessa immagine.
+const POLIGONO_SAGOMA = { lati: 12, margine: 2.5 / 256 };   // margine: ~2,5 pixel della tessera (filtro e mipmap)
+/**
+ * Poligono che contiene l'albero nella tessera (coordinate 0…1, x da sinistra, y dal suolo): le rette di appoggio della
+ * sua sagoma in `lati` direzioni equidistanti (multiplo di 4: ci sono anche i quattro lati della tessera), ciascuna
+ * allontanata di `margine`, poi ritagliate alla tessera. Intersezione dei semipiani a partire dalla tessera (al più
+ * `lati` vertici, in senso antiorario); se ne restano meno l'ultimo si ripete (triangoli nulli).
+ */
+function poligonoSagoma(geo, S) {
+  const { lati: K, margine } = POLIGONO_SAGOMA;
+  const pos = geo.attributes.position, d = new Float64Array(K).fill(-Infinity);
+  const nx = [], ny = [];
+  for (let k = 0; k < K; k++) { const a = (k / K) * Math.PI * 2; nx.push(Math.cos(a)); ny.push(Math.sin(a)); }
+  for (let i = 0; i < pos.count; i++) {
+    const u = pos.getX(i) / S + 0.5, v = pos.getY(i) / S;
+    for (let k = 0; k < K; k++) { const p = nx[k] * u + ny[k] * v; if (p > d[k]) d[k] = p; }
+  }
+  let poli = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  for (let k = 0; k < K; k++) {                 // Sutherland–Hodgman: tiene n·p <= d + margine
+    const c = d[k] + margine, f = (p) => c - (nx[k] * p[0] + ny[k] * p[1]), nuovo = [];
+    for (let i = 0; i < poli.length; i++) {
+      const p = poli[i], q = poli[(i + 1) % poli.length], fp = f(p), fq = f(q);
+      if (fp >= 0) nuovo.push(p);
+      if ((fp >= 0) !== (fq >= 0)) { const t = fp / (fp - fq); nuovo.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]); }
+    }
+    poli = nuovo;
+  }
+  const out = [];
+  for (let k = 0; k < K; k++) out.push(...poli[Math.min(k, poli.length - 1)]);
+  return out;
 }
 
 /** Materiale delle sagome: rivolte alla camera attorno all'asse verticale, luce come il terreno (normale in alto). */
-function materialeSagome(texture, uniDirada) {
+function materialeSagome(texture, uniDirada, poligoni) {
   const mat = new THREE.MeshLambertMaterial({ map: texture, alphaTest: 0.5 });
+  const K = POLIGONO_SAGOMA.lati, tab = poligoni.flatMap((p) => p.map((v) => v));
+  const uPoligoni = { value: Array.from({ length: tab.length / 2 }, (_, i) => new THREE.Vector2(tab[2 * i], tab[2 * i + 1])) };
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uDirada = uniDirada;
+    sh.uniforms.uPoligoni = uPoligoni;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
+// Vertici dei poligoni delle tessere (POLIGONO_SAGOMA): il vertice k della tessera t è uPoligoni[t * ${K} + k]
+uniform vec2 uPoligoni[${tab.length / 2}];
+attribute float aVertice;
 attribute float aTessera;
 // Comparsa graduale delle sagome diradate (vedi CRESCITA): soglia dell'albero (< 0: mai diradata, sempre piena)
 attribute float aSoglia;
 uniform vec2 uDirada;    // distanza da cui le sagome si diradano, esponente (densità (da/d)^(2k))`)
       .replace('#include <uv_vertex>', `#include <uv_vertex>
-  vMapUv = vec2((uv.x + aTessera) / ${ATLANTE.tessere.toFixed(1)}, uv.y);`)
+  vec2 kdQ = uPoligoni[int(aTessera + 0.5) * ${K} + int(aVertice + 0.5)];
+  vMapUv = vec2((kdQ.x + aTessera) / ${ATLANTE.tessere.toFixed(1)}, kdQ.y);`)
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  objectNormal = vec3(0.0, 1.0, 0.0);')
       .replace('#include <project_vertex>', `
   vec3 kdC = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
@@ -1035,18 +1077,31 @@ uniform vec2 uDirada;    // distanza da cui le sagome si diradano, esponente (de
   }
   vec3 kdV = cameraPosition - kdC; kdV.y = 0.0;
   vec3 kdR = normalize(vec3(kdV.z, 0.0, -kdV.x) + vec3(1e-4, 0.0, 0.0));
-  vec4 mvPosition = viewMatrix * vec4(kdC + kdR * position.x * kdS + vec3(0.0, position.y * kdS, 0.0), 1.0);
+  vec4 mvPosition = viewMatrix * vec4(kdC + kdR * (kdQ.x - 0.5) * kdS + vec3(0.0, kdQ.y * kdS, 0.0), 1.0);
   gl_Position = projectionMatrix * mvPosition;
   if (kdS <= 1e-4) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`);
   };
-  mat.customProgramCacheKey = () => 'kd-sagome-3';
+  mat.customProgramCacheKey = () => 'kd-sagome-4';
   return mat;
 }
 
-/** Quadrato di lato 1, base a terra al centro (x −0,5…0,5, y 0…1). */
+/**
+ * Poligono a ventaglio di POLIGONO_SAGOMA.lati vertici: la forma la dà lo shader (aVertice → uPoligoni); position serve
+ * solo a three.js (conteggi, limiti), un quadrato di lato 1 con la base a terra.
+ */
 function quadSagoma() {
-  const g = new THREE.PlaneGeometry(1, 1);
-  g.translate(0, 0.5, 0);
+  const K = POLIGONO_SAGOMA.lati, g = new THREE.BufferGeometry();
+  const p = new Float32Array(K * 3), iv = new Float32Array(K), idx = [];
+  for (let k = 0; k < K; k++) {
+    const a = (k / K) * Math.PI * 2;
+    p.set([0.5 * Math.cos(a), 0.5 + 0.5 * Math.sin(a), 0], k * 3); iv[k] = k;
+  }
+  for (let k = 1; k < K - 1; k++) idx.push(0, k, k + 1);
+  g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(K * 3).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(K * 2), 2));
+  g.setAttribute('aVertice', new THREE.BufferAttribute(iv, 1));
+  g.setIndex(idx);
   return g;
 }
 
@@ -1617,7 +1672,7 @@ export function* creaVegetazioneAPezzi(pos, terrain = null, renderer = null, bud
   let atlante = null, matSagome = null, sagomeBlocco = null;
   if (renderer) {
     atlante = atlanteCondiviso(renderer, modelli.sorgentiSagome);
-    matSagome = materialeSagome(atlante.texture, uniDirada);
+    matSagome = materialeSagome(atlante.texture, uniDirada, atlante.poligoni);
     const nAlberi = Object.values(pos.tipi).filter((t) => t.gruppo === 'alberi').reduce((s, t) => s + t.n, 0);
     sagomeBlocco = meshSagome(matSagome, nAlberi, 'vegetazione-sagome');
     oggetto.add(sagomeBlocco);

@@ -465,6 +465,25 @@ software; tra parentesi il lavoro della tela compreso):
 Il fondo si rifà solo spostandosi di un quarto della vista, cambiando zoom, a nebbia cambiata (al più una volta al
 secondo) o mentre il rilievo fine si calcola (al più ogni 250 ms). Ridotta a icona: nessun lavoro.
 
+### Sagome ritagliate (02/12/2026)
+
+Misura dell'utente nel bosco (59500, 44500, qualità media): vegetazione 9,3 ms su 6,5, di cui sagome 4,5 ms con 23 mila
+istanze da due triangoli. Il costo sono i pixel (quadrati con alpha test sovrapposti, metà scartati), non i vertici.
+Ora ogni sagoma è un poligono convesso di 12 vertici attorno all'albero visto di lato, uno per tessera dell'atlante
+(`poligonoSagoma` in `vegetazione3d.js`: rette di appoggio in 12 direzioni, margine di 2,5 pixel, ritagliate alla
+tessera); lo shader prende i vertici da una tabella per tessera, quindi resta una sola chiamata. Area del poligono
+rispetto al quadrato: dal 25 % (abete slanciato) al 57 % (pino), media ~42 %. Verifica in headless leggendo l'atlante:
+nessun pixel dell'albero (alfa ≥ 0,5) fuori dal poligono in nessuna tessera. Vale anche per le sagome lontane.
+
+### Orizzonte a spicchi (02/12/2026)
+
+Misura dell'utente nel bosco (59500, 44500): orizzonte 2,6 ms (anelli da 73 e 66 mila triangoli), terreno in tutto 4,8
+su 4,5. Ogni anello era una sola mesh, disegnata anche alle spalle della camera. Ora i triangoli di ogni anello sono
+ordinati in 12 spicchi attorno al centro (`ORIZZONTE.spicchi`) e ogni spicchio è una mesh con gli stessi buffer
+dell'anello (attributi e indici condivisi, `drawRange` e sfera propri): three.js scarta quelli fuori dall'inquadratura.
+L'anello intero resta, nascosto, per la cottura del colore (stesso materiale degli spicchi). Headless, media di 8
+direzioni dello sguardo nel bosco: 755 → 660 mila triangoli, 112 → 131 chiamate.
+
 ### Diagnosi del picco e edifici per materiale (02/12/2026)
 
 Misure dell'utente: nel bosco un picco di 50 ms nell'invio dei comandi (un solo compito lungo); nel borgo «edif. resto»
