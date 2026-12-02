@@ -1226,7 +1226,10 @@ function* tracciaTrattoAPezzi(carta, tr, W = STRADE.scena.corridoio) {
         if (hi[p] + L < hi[i]) hi[i] = hi[p] + L;
       }
     }
-    for (let i = 0; i < m; i++) hh[i] = lo[i] > hi[i] ? (lo[i] + hi[i]) / 2 : hh[i] < lo[i] ? lo[i] : hh[i] > hi[i] ? hi[i] : hh[i];
+    // Mai più di `taglio` m dal profilo di prima: la banda con due tornanti vicini a quote molto diverse portava la strada
+    // 30–90 m sopra o sotto il pendio (570549, 45391,67150: terrapieni e pareti fra le gambe). Lì l'arco resta in
+    // pendenza (niente disco piano, sotto).
+    for (let i = 0; i < m; i++) { const v = lo[i] > hi[i] ? (lo[i] + hi[i]) / 2 : hh[i] < lo[i] ? lo[i] : hh[i] > hi[i] ? hi[i] : hh[i]; hh[i] = Math.min(Math.max(v, hh[i] - S.taglio), hh[i] + S.taglio); }
     // Piazzale solo se l'arco è rimasto piano: due tornanti troppo vicini per il dislivello fra loro (rampe oltre pmax)
     // tengono la curva larga ma in pendenza, senza il disco piano (staccherebbe il bordo della strada).
     for (const A of archi) {
