@@ -464,3 +464,13 @@ software; tra parentesi il lavoro della tela compreso):
 
 Il fondo si rifà solo spostandosi di un quarto della vista, cambiando zoom, a nebbia cambiata (al più una volta al
 secondo) o mentre il rilievo fine si calcola (al più ogni 250 ms). Ridotta a icona: nessun lavoro.
+
+### Sagome ritagliate (02/12/2026)
+
+Misura dell'utente nel bosco (59500, 44500, qualità media): vegetazione 9,3 ms su 6,5, di cui sagome 4,5 ms con 23 mila
+istanze da due triangoli. Il costo sono i pixel (quadrati con alpha test sovrapposti, metà scartati), non i vertici.
+Ora ogni sagoma è un poligono convesso di 12 vertici attorno all'albero visto di lato, uno per tessera dell'atlante
+(`poligonoSagoma` in `vegetazione3d.js`: rette di appoggio in 12 direzioni, margine di 2,5 pixel, ritagliate alla
+tessera); lo shader prende i vertici da una tabella per tessera, quindi resta una sola chiamata. Area del poligono
+rispetto al quadrato: dal 25 % (abete slanciato) al 57 % (pino), media ~42 %. Verifica in headless leggendo l'atlante:
+nessun pixel dell'albero (alfa ≥ 0,5) fuori dal poligono in nessuna tessera. Vale anche per le sagome lontane.
