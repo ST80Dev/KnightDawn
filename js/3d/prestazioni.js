@@ -12,24 +12,36 @@
 import * as THREE from 'three';
 
 export const GRUPPI = ['ter. blocco', 'ter. orizzonte', 'veg. sagome lontane', 'veg. sagome', 'veg. erba', 'veg. resto',
-  'edif. piede', 'edif. resto', 'personaggi', 'cielo', 'resto'];
+  'edif. piede', 'edif. muri', 'edif. intonaco', 'edif. tetti', 'edif. legno', 'edif. resto', 'personaggi', 'cielo', 'resto'];
 /** Famiglie di gruppi con un budget comune: chiave di BUDGET_GPU → gruppi (la somma si confronta col budget). Il cielo
  *  (cupola, stelle, precipitazioni: oggetti col nome che comincia per «cielo») sta nel budget di acqua, cielo ed effetti. */
 export const FAMIGLIE = {
   terreno: GRUPPI.filter((g) => g.startsWith('ter.')),
   vegetazione: GRUPPI.filter((g) => g.startsWith('veg.')),
-  // Piede degli edifici (fascia di terra e sassi attorno alle case, «…-piede») a parte dal resto (muri, tetti, dettagli).
+  // Piede degli edifici (fascia di terra e sassi attorno alle case, «…-piede») a parte; il resto diviso per materiale
+  // (misura del borgo: «edif. resto» 2,2 ms con pochi triangoli, va capito quale materiale pesa): vedi edificioPerMateriale.
   edifici: GRUPPI.filter((g) => g.startsWith('edif.')),
   resto: ['cielo', 'resto'],
 };
 /** Budget in ms di GPU (docs/PRESTAZIONI.md, «Obiettivi e budget», approvati dall'utente); vegetazione complessiva. */
 export const BUDGET_GPU = { terreno: 4.5, vegetazione: 6.5, edifici: 1.5, personaggi: 1.5, resto: 1.5, totale: 15.5 };
 /** Budget di un gruppo (i gruppi «ter. …» e «veg. …» condividono quello della famiglia: null = vedi la somma). */
+/** Gruppo di una mesh di edifici dal suffisso del nome (`…-pietra`, `borgo-mattone`, `rocca-tetto`…). */
+export function edificioPerMateriale(nome) {
+  const k = nome.slice(nome.lastIndexOf('-') + 1);
+  if (k === 'piede') return 'edif. piede';
+  if (/^(pietra|mattone|scuro|merli)$/.test(k)) return 'edif. muri';
+  if (k === 'intonaco') return 'edif. intonaco';
+  if (/^(tetto|paglia|coppi|tegole)$/.test(k)) return 'edif. tetti';
+  if (k === 'legno') return 'edif. legno';
+  return 'edif. resto';
+}
 export const budgetDi = (g) => (Object.values(FAMIGLIE).some((f) => f.includes(g)) ? null : BUDGET_GPU[g]);
 
 /** Ordine di disegno dei gruppi nella misura: lo stesso del fotogramma normale (il blocco del suolo dopo gli altri
  *  opachi, poi gli anelli dell'orizzonte e il cielo), così ogni gruppo paga solo i pixel che paga davvero. */
-const ORDINE_GRUPPI = ['veg. sagome lontane', 'veg. sagome', 'veg. erba', 'veg. resto', 'edif. resto', 'edif. piede', 'personaggi',
+const ORDINE_GRUPPI = ['veg. sagome lontane', 'veg. sagome', 'veg. erba', 'veg. resto', 'edif. muri', 'edif. intonaco', 'edif. tetti',
+  'edif. legno', 'edif. resto', 'edif. piede', 'personaggi',
   'ter. blocco', 'ter. orizzonte', 'cielo', 'resto'];
 
 const CAMPIONI = 90;                       // media mobile sugli ultimi ~1,5 s a 60 FPS
@@ -158,12 +170,19 @@ export function creaPercorso(centro, { maxFotogramma = MAX_FOTOGRAMMA, sella = f
   const cpu = [];                          // ms di processore per fotogramma (logica + invio) nel giro normale
   const parti = {};                        // nome → ms per fotogramma, nel giro normale
   // Compiti lunghi del browser (> 50 ms), anche fuori dal fotogramma: raccolta di memoria, messaggi, timer…
-  const lunghi = { n: 0, max: 0 };
+  const lunghi = { n: 0, max: 0, t: NaN };
+  // Fotogrammi più lenti per il processore (diagnosi dei picchi): secondo del giro, ms e che cosa è cresciuto in quel
+  // fotogramma (programmi compilati, texture e geometrie caricate sulla GPU).
+  const picchi = [];
+  let risorse = null;
   let osservatore = null;
   try {
     osservatore = new PerformanceObserver((lista) => {
       if (t < 0 || t >= DURATA_GIRO) return;
-      for (const e of lista.getEntries()) { lunghi.n++; lunghi.max = Math.max(lunghi.max, e.duration); }
+      for (const e of lista.getEntries()) {
+        lunghi.n++;
+        if (e.duration > lunghi.max) { lunghi.max = e.duration; lunghi.t = t; }
+      }
     });
     osservatore.observe({ type: 'longtask', buffered: false });
   } catch { osservatore = null; }
@@ -205,8 +224,22 @@ export function creaPercorso(centro, { maxFotogramma = MAX_FOTOGRAMMA, sella = f
       camera.lookAt(mira);
       return { mira, azzera };
     },
-    /** ms di processore di questo fotogramma (logica + invio dei comandi). */
-    registraCPU(ms) { if (t >= 0 && t < DURATA_GIRO) cpu.push(ms); },
+    /**
+     * ms di processore di questo fotogramma (logica + invio dei comandi); `r` = { programmi, texture, geometrie }
+     * contati dopo il disegno: la crescita dal fotogramma prima dice se il picco è una compilazione o un caricamento.
+     */
+    registraCPU(ms, r = null) {
+      const d = r && risorse ? { programmi: r.programmi - risorse.programmi, texture: r.texture - risorse.texture,
+        geometrie: r.geometrie - risorse.geometrie } : null;
+      if (r) risorse = { ...r };
+      if (t < 0 || t >= DURATA_GIRO) return;
+      cpu.push(ms);
+      if (picchi.length < 3 || ms > picchi[picchi.length - 1].ms) {
+        picchi.push({ t, ms, d });
+        picchi.sort((a, b) => b.ms - a.ms);
+        if (picchi.length > 3) picchi.pop();
+      }
+    },
     /** ms di ciascuna parte del fotogramma (oggetto nome → ms). */
     registraParti(p) {
       if (t < 0 || t >= DURATA_GIRO) return;
@@ -226,7 +259,8 @@ export function creaPercorso(centro, { maxFotogramma = MAX_FOTOGRAMMA, sella = f
         return { nome, media: o.reduce((s, x) => s + x, 0) / o.length, p99: o[Math.min(o.length - 1, Math.floor(o.length * 0.99))], max: o[o.length - 1] };
       }).sort((x, y) => y.max - x.max);
       return { fotogrammi: v.length, fps: 1000 / media, msMedio: media, fps1: 1000 / p99, msPeggiore: v[v.length - 1],
-        cpuMedia, cpu99, cpuMax: c.length ? c[c.length - 1] : NaN, parti: elenco, lunghi: osservatore ? lunghi : null };
+        cpuMedia, cpu99, cpuMax: c.length ? c[c.length - 1] : NaN, parti: elenco, lunghi: osservatore ? lunghi : null,
+        picchi };
     },
   };
 }

@@ -483,3 +483,14 @@ ordinati in 12 spicchi attorno al centro (`ORIZZONTE.spicchi`) e ogni spicchio �
 dell'anello (attributi e indici condivisi, `drawRange` e sfera propri): three.js scarta quelli fuori dall'inquadratura.
 L'anello intero resta, nascosto, per la cottura del colore (stesso materiale degli spicchi). Headless, media di 8
 direzioni dello sguardo nel bosco: 755 → 660 mila triangoli, 112 → 131 chiamate.
+
+### Diagnosi del picco e edifici per materiale (02/12/2026)
+
+Misure dell'utente: nel bosco un picco di 50 ms nell'invio dei comandi (un solo compito lungo); nel borgo «edif. resto»
+2,2 ms con pochi triangoli. Due righe in più nel riquadro del percorso, senza effetti su ciò che si vede:
+- «fotogrammi più lenti per il processore»: i 3 peggiori con il secondo del giro e quanti programmi, texture e geometrie
+  sono nati in quel fotogramma (programmi > 0: compilazione tardiva; texture o geometrie: caricamento sulla GPU), più il
+  secondo del compito lungo più lungo;
+- edifici divisi per materiale dal suffisso del nome della mesh (`edificioPerMateriale` in `prestazioni.js`): «edif.
+  muri» (pietra, mattone, scuro, merli), «edif. intonaco», «edif. tetti» (tetto, paglia), «edif. legno», «edif. piede»
+  e «edif. resto» (stoffa, verde, strade, effetti…).
