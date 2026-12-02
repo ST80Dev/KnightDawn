@@ -317,7 +317,10 @@ export const MISTERI = {
   // ai lati verso monte, `sfasciume` di sassi a ventaglio verso valle. Misure in m.
   grotta: { imbocco: [3.4, 4.6], alto: [2.6, 3.4], arco: 9, fasce: [0, 0.8, 1.7, 2.7, 3.8, 5, 6.4], stringe: 0.94,
     buio: [0, 0.55, 0.85, 0.96, 1, 1, 1], stipite: [1.3, 1.8], architrave: 0.5, mucchio: [6, 10], masso: [0.6, 1.4],
-    zolle: [5, 8], zolla: [0.8, 1.5], sfasciume: [12, 18] },
+    zolle: [5, 8], zolla: [0.8, 1.5], sfasciume: [12, 18],
+    // Cumulo di terra sulla volta: `sopra` m sopra il guscio, scende di `scarpa` m per m, ± `rumore`; griglia a `passo`
+    // m fino a `oltre` m dall'antro.
+    cumulo: { sopra: 0.6, scarpa: 0.85, rumore: 0.25, passo: 0.8, oltre: 5, fuori: 2.6, cala: 0.75 } },
   cerchio: { raggio: [5, 9], pietre: [7, 12], alta: [1.8, 3.2], larga: [0.7, 1.3], spessa: [0.4, 0.7], cadute: [1, 2] },
   tumulo: { raggio: [7, 11], alto: [2, 3.2], anelli: 5, cordolo: [10, 16], porta: { largo: 1.5, alto: 1.6 } },
   albero: { tronco: { base: 1.5, cima: 1, alto: 5.5 }, chiome: [7, 10], chioma: [1.7, 2.7], pali: [2, 4], sassi: [8, 14] },
@@ -507,6 +510,66 @@ export function* createMisteroAPezzi(suolo, sito, ox, oz, carta) {
       tinte.push({ g, c: null });
     }
     yield* forse();
+    // ─── Cumulo di terra sopra e attorno all'antro (segnalazione dell'utente, 02/12: «dietro non è connessa con il
+    // pendio e le rocce stanno sospese») ───
+    // La volta resta orizzontale mentre il pendio sale: da monte e di lato si vedevano il guscio grigio e i massi
+    // appoggiati sopra, staccati dal terreno. Un cumulo copre la volta (`G.cumulo.sopra` m sopra il guscio) e scende a
+    // scarpata (`G.cumulo.scarpa`) fino al terreno, ai lati e verso valle; davanti all'imboccatura non c'è. Griglia
+    // lungo gli assi della grotta, solo dove sta sopra il terreno; colore del terreno del punto (coloreMondo) con un po'
+    // di terra smossa. Massi e zolle del mucchio si posano sul cumulo (suoloG).
+    const K = G.cumulo, dFine = G.fasce[fasce.length - 1], hw = largo / 2 + 0.6, cima = h0 + alto + 0.3 + K.sopra;
+    const onda = [rnd(), rnd(), rnd()].map((x) => x * 6.283);
+    const copertura = (u, v) => {
+      const d = u * su[0] + v * su[1], t = u * lat[0] + v * lat[1];
+      if (d < 0.35 && Math.abs(t) < largo / 2 + 0.35) return -Infinity;        // l'imboccatura resta libera
+      const e = Math.hypot(Math.max(0, Math.abs(t) - hw), Math.max(0, d - dFine - 0.5), Math.max(0, -d) * 2);
+      const c = cima - e * K.scarpa + K.rumore * (Math.sin(d * 1.7 + onda[0]) * Math.sin(t * 1.3 + onda[1]) + 0.5 * Math.sin((d + t) * 3.1 + onda[2]));
+      // Fuori dall'antro al massimo `fuori` m sopra il terreno, sempre meno allontanandosi: sui pendii ripidi la
+      // scarpata non scende per decine di metri verso valle.
+      return e > 0 ? Math.min(c, terreno(u, v) + Math.max(-1, K.fuori - e * K.cala)) : c;
+    };
+    const suoloG = (u, v) => Math.max(terreno(u, v), copertura(u, v));
+    {
+      const passo = K.passo, d0g = -K.oltre, d1g = dFine + K.oltre, t1g = hw + K.oltre;
+      const nd = Math.ceil((d1g - d0g) / passo), nt = Math.ceil(2 * t1g / passo);
+      const P = [];
+      for (let i = 0; i <= nd; i++) for (let j = 0; j <= nt; j++) {
+        const d = d0g + (d1g - d0g) * i / nd, t = -t1g + 2 * t1g * j / nt;
+        const u = su[0] * d + lat[0] * t, v = su[1] * d + lat[1] * t, h = terreno(u, v), c = copertura(u, v);
+        P.push({ u, v, y: c > h ? c : h - 0.04, sopra: c > h + 0.03, buco: c === -Infinity });
+      }
+      const pos = [], col = [], cc = new THREE.Color();
+      // Colore del terreno nel punto, con la pendenza del terreno (non del cumulo: sulla scarpata diventava roccia
+      // bruna), un po' scurito perché le facce del cumulo sono piatte e prendono più luce del suolo liscio.
+      const colMondo = (() => { try { return coloreMondo(carta); } catch { return null; } })();
+      const colore = (q) => {
+        const gu = terreno(q.u + 1, q.v) - terreno(q.u - 1, q.v), gv = terreno(q.u, q.v + 1) - terreno(q.u, q.v - 1);
+        const pend = Math.atan(Math.hypot(gu, gv) / 2) * 57.3;
+        if (colMondo) { try { colMondo(cc, sito.x + q.u, sito.z + q.v, terreno(q.u, q.v), pend); } catch { cc.setRGB(...C.terra); } }
+        else cc.setRGB(...C.terra);
+        return [cc.r * 0.72, cc.g * 0.72, cc.b * 0.72];
+      };
+      const colori = new Map();
+      const colDi = (q) => { if (!colori.has(q)) colori.set(q, colore(q)); return colori.get(q); };
+      const tri = (a, b, c) => {
+        if (a.buco || b.buco || c.buco || !(a.sopra || b.sopra || c.sopra)) return;
+        // Faccia in su (il verso della griglia dipende dagli assi della grotta).
+        const ny = (c.u - a.u) * (b.v - a.v) - (b.u - a.u) * (c.v - a.v);
+        const [B, Cq] = ny >= 0 ? [b, c] : [c, b];
+        for (const q of [a, B, Cq]) { pos.push(q.u, q.y, q.v); col.push(...colDi(q)); }
+      };
+      for (let i = 0; i < nd; i++) for (let j = 0; j < nt; j++) {
+        const a = P[i * (nt + 1) + j], b = P[i * (nt + 1) + j + 1], c = P[(i + 1) * (nt + 1) + j], d = P[(i + 1) * (nt + 1) + j + 1];
+        tri(a, b, d); tri(a, d, c);
+      }
+      if (pos.length) {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+        tinte.push({ g, c: null });
+      }
+    }
+    yield* forse();
     // Rocce spigolose: posate col centro a quota y, ruotate di `ang`, colore del terreno di roccia.
     const rocciaIn = (c, y, r, o, ang, tinta = pietra) => {
       const g = rocciaSpigolosa(r, rnd, { dettaglio: r > 1 ? 1 : 0, tagli: 8, ...o });
@@ -525,7 +588,7 @@ export function* createMisteroAPezzi(suolo, sito, ox, oz, carta) {
       rocciaIn(c, h0 + alto - 0.15 + r * G.architrave * 0.75, r, { sx: 1, sy: G.architrave, sz: 0.55 }, angLat + (rnd() - 0.5) * 0.25);
       if (rnd() < 0.6) {
         const c2 = [su[0] * (d0 + 1.2) + lat[0] * (rnd() - 0.5) * largo * 0.6, su[1] * (d0 + 1.2) + lat[1] * (rnd() - 0.5) * largo * 0.6];
-        rocciaIn(c2, Math.max(h0 + alto + 0.8, terreno(...c2)), r * 0.7, { sx: 0.9, sy: 0.6, sz: 0.8 }, rnd() * 6.28);
+        rocciaIn(c2, Math.max(h0 + alto + 0.8, suoloG(...c2) + r * 0.15), r * 0.7, { sx: 0.9, sy: 0.6, sz: 0.8 }, rnd() * 6.28);
       }
     }
     yield* forse();
@@ -534,7 +597,8 @@ export function* createMisteroAPezzi(suolo, sito, ox, oz, carta) {
       for (let k = 0; k < n; k++) {
         const t = (rnd() - 0.5) * 2 * (largo / 2 + 3), d = d0 + 0.6 + rnd() * 3.6, c = [su[0] * d + lat[0] * t, su[1] * d + lat[1] * t];
         const r = fra(rr), sopraArco = Math.abs(t) < largo / 2 + 0.5 ? h0 + alto + 0.3 + r * sy * 0.8 : -Infinity;   // non dentro la volta
-        rocciaIn(c, Math.max(terreno(...c) + r * sy * 0.35, sopraArco), r, { sx: 1, sy, sz: 0.9 }, rnd() * 6.28, tinta);
+        // Posati sul cumulo (o sul terreno), affondati per un terzo: niente massi sospesi.
+        rocciaIn(c, Math.max(suoloG(...c) + r * sy * 0.3, sopraArco), r, { sx: 1, sy, sz: 0.9 }, rnd() * 6.28, tinta);
       }
     };
     mucchio(quanti(G.mucchio), G.masso, pietra, 0.7);
@@ -546,7 +610,10 @@ export function* createMisteroAPezzi(suolo, sito, ox, oz, carta) {
       rocciaIn(c, terreno(...c) + l * 0.15, l, { sx: 1, sy: 0.55, sz: 0.85 }, rnd() * 6.28);
     }
     // Ostacoli: il mucchio e i fianchi; nell'antro si entra di un metro.
-    scatole.push({ cu: su[0] * (d0 + 3.2), cv: su[1] * (d0 + 3.2), au: lat[0], av: lat[1], hl: largo / 2 + 3, hw: 2.2 });
+    { // il mucchio e il cumulo sopra la volta, fino al fondo dell'antro
+      const a0 = d0 + 0.9, a1 = Math.max(d0 + 5.4, G.fasce[fasce.length - 1] + 1.5);
+      scatole.push({ cu: su[0] * (a0 + a1) / 2, cv: su[1] * (a0 + a1) / 2, au: lat[0], av: lat[1], hl: largo / 2 + 3, hw: (a1 - a0) / 2 });
+    }
     for (const lato of [1, -1]) {
       const t = lato * (largo / 2 + 2.4);
       scatole.push({ cu: su[0] * (d0 + 1.2) + lat[0] * t, cv: su[1] * (d0 + 1.2) + lat[1] * t, au: lat[0], av: lat[1], hl: 1.4, hw: 1.6 });
