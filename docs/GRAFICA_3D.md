@@ -286,3 +286,15 @@ affollati di persone e di elementi distintivi», poi «fai tutto… molti più e
 - Costo (headless, seme 570549, dal punto di partenza; prima = `main` del 29/11): borgo 33 → 37 chiamate, 28,7k → 89k
   triangoli visibili (kit intero 37k → 98k); case di campagna 13 → 16 chiamate; villaggio 171: 13 → 17 chiamate,
   6,9k → 11,2k triangoli. I triangoli del borgo triplicano: va guardato F4 («edifici» entro 1,5 ms).
+
+## Muretti a secco (`M.muretto` in `js/3d/vegetazione3d.js`) — 02/12/2026, da provare dall'utente
+
+Segnalazione dell'utente: il muretto si sfaldava in file di sassi tutti uguali, a punta, staccati e sospesi.
+- Tre corsi di pietre squadrate e **smussate** (cubo con gli spigoli tagliati, 44 triangoli; bozza per vertice), di
+  forme diverse (lunghe, medie, tozze; copertina di lastre piatte di traverso), che si toccano lungo il corso e fra un
+  corso e l'altro, sfalsate e non a livello. Un'anima scura di pietrame riempie le fessure: niente buchi.
+- Il corso di base scende 0,4 m sotto il piede: sul pendio il tratto non resta sospeso.
+- Una variante su quattro è **diroccata**: niente copertina a tratti, le pietre cadute a terra da un lato, a mucchio.
+- Livelli: smussate entro 30 m, le stesse pietre come scatole fino a 70 m, un blocco fino a 220 m.
+- Triangoli per km di muretto (588 tratti): vicino 129k → ~590k, ma solo entro 30 m (prima entro 50); da 30 a 70 m ~176k
+  (prima 129k); lontano 7k come prima. Chiamate: 3 → 9 dove ci sono muretti (quattro varianti per due livelli).

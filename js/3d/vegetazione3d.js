@@ -843,23 +843,107 @@ function creaModelli() {
   };
   M.mucchio = [{ fino: 200, varianti: [mucchio(7), mucchio(31)] }];
 
-  // Muretti a secco: tratti di 2,2 m lungo x (si sovrappongono a passo 1,7 m), alti ~0,95 m: due corsi di pietre
-  // spaccate e una fila di copertina; da lontano un blocco semplice.
-  const tratto = () => {
-    const pietre = [];
-    for (const [y, n, r, sy] of [[0.2, 4, 0.3, 0.62], [0.52, 4, 0.27, 0.6], [0.8, 3, 0.26, 0.5]]) {
-      for (let k = 0; k < n; k++) {
-        const x = -1.1 + (k + 0.5) * (2.2 / n) + (rnd() - 0.5) * 0.15;
-        pietre.push(R1(r * (0.9 + 0.25 * rnd()), { dettaglio: 0, tagli: 5, x, y, z: (rnd() - 0.5) * 0.08,
-          sx: 1.25 + 0.3 * rnd(), sy, sz: y < 0.4 ? 1.0 : 0.85 }));
+  // Muretti a secco: tratti di 2,2 m lungo x (si sovrappongono a passo 1,7 m), alti ~0,95 m. Richiesta dell'utente
+  // (02/12): prima pietre spaccate tutte uguali, a punta, staccate fra loro e sospese. Ora tre corsi di pietre squadrate
+  // e smussate (cubo con gli spigoli tagliati: 44 triangoli) di misure e forme diverse (lunghe, piatte, tozze), che si
+  // toccano lungo il corso e da un corso all'altro, sfalsate come in un muro vero; dietro un'anima scura di pietrame
+  // riempie le fessure. Il corso di base scende 0,4 m sotto il piede: sul pendio il tratto non resta sospeso. Una
+  // variante su quattro è diroccata: la copertina manca a tratti e le pietre cadute stanno a terra, ammucchiate da un
+  // lato. Vicino smussate, a media distanza le stesse pietre come scatole (12 triangoli), lontano un blocco.
+  const MURETTO = { lungo: 2.2, fondo: 0.5, corsi: [[-0.4, 0.32], [0.3, 0.26], [0.55, 0.24]], copertina: 0.17, smusso: [0.22, 0.5] };
+  /** Pietra squadrata L×H×D centrata in (x, y, z), smussata (det 1) o scatola (det 0); colore per pietra. */
+  const pietraMuro = (L, H, D, x, y, z, det, r, giro = 0, inclina = 0) => {
+    const c = MURETTO.smusso[0] + (MURETTO.smusso[1] - MURETTO.smusso[0]) * r();
+    const V = [], F = [];
+    if (det) {
+      // Cubo troncato: per ogni spigolo del cubo tre punti a distanza c dall'angolo; 6 ottagoni e 8 triangoli.
+      const id = new Map();
+      const vtx = (a, b2, cc) => { const k = `${a},${b2},${cc}`; if (!id.has(k)) { id.set(k, V.length); V.push([a, b2, cc]); } return id.get(k); };
+      for (let ax = 0; ax < 3; ax++) for (const sg of [-1, 1]) {
+        const pts = [];
+        for (const [u, w] of [[1 - c, 1], [1, 1 - c], [1, -(1 - c)], [1 - c, -1], [-(1 - c), -1], [-1, -(1 - c)], [-1, 1 - c], [-(1 - c), 1]]) {
+          const p3 = [0, 0, 0]; p3[ax] = sg; p3[(ax + 1) % 3] = u; p3[(ax + 2) % 3] = w; pts.push(vtx(...p3));
+        }
+        for (let k = 1; k < 7; k++) F.push([pts[0], pts[k], pts[k + 1]]);
+      }
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) F.push([vtx(sx * (1 - c), sy, sz), vtx(sx, sy * (1 - c), sz), vtx(sx, sy, sz * (1 - c))]);
+    } else {
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) V.push([sx, sy, sz]);
+      const q = (a, b2, cc, d) => { F.push([a, b2, cc], [a, cc, d]); };
+      q(0, 1, 3, 2); q(4, 6, 7, 5); q(0, 4, 5, 1); q(2, 3, 7, 6); q(0, 2, 6, 4); q(1, 5, 7, 3);
+    }
+    // Bozza: ogni vertice un po' fuori posto (pietra irregolare), uguale per i vertici condivisi: niente crepe.
+    const W = V.map(([a, b2, cc]) => [a * L / 2 * (1 + (r() - 0.5) * 0.2), b2 * H / 2 * (1 + (r() - 0.5) * 0.3), cc * D / 2 * (1 + (r() - 0.5) * 0.2)]);
+    const cg = Math.cos(giro), sgr = Math.sin(giro), ci = Math.cos(inclina), si = Math.sin(inclina);
+    const P = W.map(([a, b2, cc]) => { const a2 = a * ci - b2 * si, b3 = a * si + b2 * ci; return [x + a2 * cg + cc * sgr, y + b3, z - a2 * sgr + cc * cg]; });
+    const pos = [];
+    for (const [i, j, k] of F) {
+      const A = P[i], B = P[j], C = P[k];
+      const n = [(B[1] - A[1]) * (C[2] - A[2]) - (B[2] - A[2]) * (C[1] - A[1]), (B[2] - A[2]) * (C[0] - A[0]) - (B[0] - A[0]) * (C[2] - A[2]), (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0])];
+      const m = [(A[0] + B[0] + C[0]) / 3 - x, (A[1] + B[1] + C[1]) / 3 - y, (A[2] + B[2] + C[2]) / 3 - z];
+      pos.push(...A, ...(n[0] * m[0] + n[1] * m[1] + n[2] * m[2] >= 0 ? [...B, ...C] : [...C, ...B]));
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.computeVertexNormals();
+    const tono = r(), scuro = new THREE.Color(COL.roccia[0]), chiaro = new THREE.Color(COL.roccia[1]), musco = new THREE.Color('#7f8455');
+    const lic = r() < 0.2 ? 0.3 : 0, nf = g.attributes.normal;
+    return colora(g, (cc, px, py, pz, i) => {
+      const su = Math.max(0, nf.getY(i));
+      cc.copy(scuro).lerp(chiaro, 0.3 + 0.4 * tono + 0.2 * su).lerp(musco, lic * su);
+      cc.multiplyScalar(0.6 + 0.4 * Math.min(1, Math.max(0, (py + 0.2) / 0.5)));   // il piede del muro più scuro
+    });
+  };
+  const tratto = (det, seme, diroccato = false) => {
+    let s0 = seme;
+    const r = () => ((s0 = (s0 * 1664525 + 1013904223) >>> 0) / 4294967296);
+    const K = MURETTO, mezzo = K.lungo / 2, pietre = [];
+    // Anima: pietrame scuro fino sotto il piede, appena dentro le facce (riempie le fessure fra le pietre).
+    const anima = new THREE.BoxGeometry(K.lungo + 0.05, (diroccato ? 0.55 : 0.78) + 0.45, K.fondo * 0.78).toNonIndexed();
+    anima.translate(0, ((diroccato ? 0.55 : 0.78) - 0.45) / 2, 0);
+    pietre.push(colora(anima, (cc) => cc.set(COL.roccia[0]).multiplyScalar(0.55)));
+    let fase = r() * 0.4;
+    K.corsi.forEach(([y0, h0], ic) => {
+      // Lunghezze che riempiono il tratto (più un po' oltre i capi: i tratti si sovrappongono), sfalsate di corso in corso.
+      let x = -mezzo - 0.1 - fase;
+      while (x < mezzo + 0.05) {
+        const tipo = r(), L = tipo < 0.35 ? 0.65 + 0.3 * r() : tipo < 0.7 ? 0.38 + 0.2 * r() : 0.28 + 0.12 * r();   // lunga, media, tozza
+        const H = ic === 0 && y0 < 0 ? h0 + 0.42 : h0 * (tipo < 0.35 ? 0.78 + 0.2 * r() : 0.9 + 0.25 * r());
+        const onda = 0.035 * Math.sin(x * 2.3 + seme);                // corsi non a livello
+        const yc = ic === 0 ? (-0.42 + h0) / 2 + onda : y0 + H / 2 - 0.02 + onda + (r() - 0.5) * 0.04;
+        const xc = Math.max(-mezzo - 0.05, Math.min(mezzo + 0.05, x + L / 2));
+        if (diroccato && ic === 2 && r() < 0.6) { x += L + 0.02; continue; }        // copertina caduta qui
+        pietre.push(pietraMuro(L * 1.08, H * 1.08, K.fondo * (0.9 + 0.2 * r()), xc, yc, (r() - 0.5) * 0.06, det, r, (r() - 0.5) * 0.12, (r() - 0.5) * 0.16));
+        x += L;
+      }
+      fase = 0.15 + r() * 0.3;
+    });
+    // Copertina: lastre piatte di traverso, un po' più larghe del muro.
+    if (!diroccato) {
+      let x = -mezzo - 0.05;
+      while (x < mezzo) {
+        const L = 0.22 + 0.16 * r();
+        pietre.push(pietraMuro(L, K.copertina * (0.75 + 0.4 * r()), K.fondo * (1.1 + 0.15 * r()), x + L / 2, 0.79 + K.copertina / 2 - 0.02, (r() - 0.5) * 0.06, det, r, (r() - 0.5) * 0.15, (r() - 0.5) * 0.12));
+        x += L * 0.95;
+      }
+    } else {
+      // Pietre cadute: a terra da un lato, a mucchio (le une sulle altre), più basse e storte.
+      const lato = r() < 0.5 ? -1 : 1, cx = (r() - 0.5) * 1.2;
+      for (let k = 0; k < 7; k++) {
+        const L = 0.25 + 0.25 * r(), H = 0.13 + 0.1 * r(), sopra = k >= 4;
+        const z = lato * (K.fondo / 2 + 0.25 + 0.55 * r() * (sopra ? 0.5 : 1)), xx = cx + (r() - 0.5) * (sopra ? 0.5 : 1.3);
+        pietre.push(pietraMuro(L, H, 0.25 + 0.15 * r(), xx, H / 2 - 0.03 + (sopra ? 0.14 : 0), z, det, r, r() * 3, (r() - 0.5) * 0.5));
       }
     }
     return unisci(pietre);
   };
-  const blocco = new THREE.BoxGeometry(2.2, 0.9, 0.5).toNonIndexed();
-  blocco.translate(0, 0.42, 0);
+  const blocco = new THREE.BoxGeometry(2.2, 1.3, 0.5).toNonIndexed();
+  blocco.translate(0, 0.25, 0);
+  // Varianti: tre intere e una diroccata (stessi semi vicino e a media distanza: la forma non cambia avvicinandosi).
+  const semiMuretto = [11, 29, 47, 83];
   M.muretto = [
-    { fino: 50, piatto: true, varianti: [tratto(), tratto()] },
+    { fino: 30, piatto: true, varianti: semiMuretto.map((sm, i) => tratto(1, sm, i === 3)) },
+    { fino: 70, piatto: true, varianti: semiMuretto.map((sm, i) => tratto(0, sm, i === 3)) },
     { fino: 220, piatto: true, varianti: [colora(blocco, (c) => c.set(COL.roccia[0]).lerp(new THREE.Color(COL.roccia[1]), 0.35))] },
   ];
 
