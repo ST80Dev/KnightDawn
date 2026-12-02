@@ -407,6 +407,23 @@ posto solo quando il generatore cambia il mondo:
 `&centro=x,z` resta per i casi liberi. Le righe della tabella qui sotto prima del 01/12/2026 con «bosco fitto» sono del
 vecchio punto: la nuova base va misurata con `&punto=bosco`.
 
+### Tracciato delle strade in parallelo (02/12/2026)
+
+La generazione di una Carta in Node (seme 570549) dura ~54 s: il tracciato fine delle strade (`precalcolaStrade`) da solo
+~30 s, ed è a valle di quasi tutte le altre fasi. La ricerca di un tratto (`tracciaTratti` in `strade.js`) non legge gli
+altri tratti; li leggono solo gli innesti alle porte e l'indice. Quindi il lavoratore (`lavoratore.js`,
+`tracciatoInParallelo`) divide i tratti fra lavoratori figli (lo stesso file; i processori meno uno, al più 4), ciascuno
+con una copia della Carta, e poi fa innesti e indice in ordine (`precalcolaStrade` con i risultati). I pontili calcolati dai
+figli (`pontileScena`, tenuti nella Carta) si ricalcolano sulla Carta del lavoratore. Senza Worker, o con un processore
+solo, si fa tutto in sequenza come prima; un errore in un figlio fa ripiegare sulla sequenza.
+- **Identica byte per byte** al calcolo in sequenza (impronta di tutta la Carta finale, dopo villaggi e griglia): semi
+  570549, 12345, 825636, 42.
+- Node, 3 lavoratori veri (`worker_threads`): ricerca dei tratti 25 → 9,6 s; più ~4 s di innesti e rifiniture, che
+  restano in sequenza.
+- Browser headless (4 processori, quindi 3 figli), Carta pronta da zero con `&rigenera`: 63,0 → 55,4 s. In headless i
+  figli impiegano 12–17 s invece di ~9: la grafica software (SwiftShader) usa gli stessi processori [Probabile]; sulla
+  scheda vera il guadagno dovrebbe avvicinarsi a quello di Node.
+
 ### Minimappa (28/11/2026)
 
 Misura dell'utente (seme 825636, Libera, allargata, zoom tutto indietro, mondo svelato): 20 FPS girando lo sguardo, con

@@ -4962,6 +4962,32 @@ due tornanti larghi in alto. Cause: `svolta` a 600 m per tutte le classi (#392) 
   pendii oltre 30° l'errore è l'altezza del taglio, che la maglia da 7,8 m non segue. Rimedio vero: terreno più fitto
   lungo le strade (passo 3 del piano). `VERSIONE_GENERATORE` `+sentieri-1`.
 
+## Strade di pianura: niente rettilinei di chilometri (02/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente (Carta in pianura boscosa): strade dritte per 5–15 km, «monotono da giocare in scena; a
+quell'epoca avrebbero cambiato leggermente percorso». Cause: con `svolta` lineare a 600 m per inversione (#392) anche
+una curva di 30° costava ~80 m e in piano vinceva sempre la linea dritta; e in piano il costo era uniforme.
+- Svolta: `svolta·s²` con s = frazione d'angolo (piena per un'inversione, quasi nulla per una curva dolce).
+- `STRADE.scena.serpeggia`: il costo del passo × (1 + ampiezza·rumore), rumore a bassa frequenza (~600 m, 2 ottave),
+  mai sotto `minimo` (0,35): la strada devia dolcemente ogni qualche centinaio di metri.
+- Misura (4 semi, main → ramo): tratto più lungo entro 10 m da una retta 6,0–7,1 km → 2,1–2,8 km; km di strada in
+  rettilinei oltre 1,5 km 474–621 → 12–31 per seme; km totali +3–4 %; rocche e villaggi invariati; tornanti e salite
+  delle strette come nella #405. Non risolto: strade parallele entro 600 m per oltre 1 km, 229–330 → 293–373 km per seme
+  (due strade lungo lo stesso fondovalle a 150–350 m): serve unire i tratti paralleli in un tronco, passo a sé.
+  `VERSIONE_GENERATORE` `+serpeggia-1`.
+
+## Villaggi: niente vicoli vuoti né sentieri verso il nulla (02/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente («come tanti»): un villaggio in pendio con vie e terra battuta senza case (una via a U con lo
+spiazzo vuoto), una strada più stretta oltre il villaggio che non porta da nessuna parte, e l'accesso staccato.
+- I vicoli senza centri di casa entro `PIANTA.vuoto` m (14) si tolgono, con i loro terrazzi.
+- Il sentiero verso i campi oltre la piazza (villaggi con una sola strada) non si fa più (`PIANTA.sentiero.campi`).
+- Misura (4 semi, main → ramo): sentieri verso il nulla 103–116 → 0 per seme; vicoli senza case → 0 (le vie senza case
+  rimaste, 13–22 per seme, sono tratti di strada della rete che attraversano il villaggio); case invariate. Capi di
+  strada dentro un villaggio a più di 2 m da piazza e vie: 0–5 per seme già su main (il buco segnalato all'accesso è
+  [probabile] nel disegno 3D, js/3d/villaggio3d.js, da vedere con la sessione delle case). `VERSIONE_GENERATORE`
+  `+villaggi-vuoti-1`.
+
 ## Strade sul ripido: rampa fra le gambe dei tornanti (01/12/2026) — fatto, misurato, da provare
 
 Segnalato dall'utente: fra le due gambe di un tornante (e fra strade vicine a quote diverse) una parete di 70–80°, a volte
@@ -5519,3 +5545,30 @@ d'acqua della palude restavano sospesi sopra l'alveo lungo tutte le rive del fiu
   con il fiume allo stesso pelo (entro 0,15 m), che non si vedono. Punti fissi (posizione e letto) identici a main su
   570549, 48213, 79190. Punti rialzati a monte dell'ingresso: 37–71 per mondo; in 2–3 il terreno grezzo resta fino a 0,8 m
   sotto il pelo, e lì la sponda imposta da `scavaFiumiAlveo` fa un argine basso.
+
+## ACQUE: nella palude il fiume è palude (01/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente dopo la voce precedente: con il fiume al pelo, il nastro del fiume (altro materiale e colore, a scalini
+dove l'acqua della palude si interrompeva sulle celle dell'alveo) disegnava il corso dentro la palude. Scelta dell'utente: il
+fiume si indovina solo dalla striscia libera da canne e isolotti.
+- `generaScena`: sui vertici d'alveo con il pelo del fiume entro `FIUME_PALUDE.pelo` (0,15 m) sotto quello della palude,
+  l'acqua è della palude (`palude` al suo livello, `fiume` NaN): lo specchio è continuo; niente sassi d'alveo (vegetazione.js
+  li mette dove c'è `fiume`), e la vegetazione della palude resta fuori dal canale (acqua più fonda di `palude.fonda`).
+- `tracciatiFiumi(…, palude = true)` (solo il blocco; orizzonte e villaggi come prima): il nastro si ferma dove la palude lo
+  copre; il primo e l'ultimo punto coperti restano `FIUME_PALUDE.sotto` (0,3 m) sotto lo specchio, così il nastro entra
+  sotto l'acqua della palude invece di lasciare un tratto d'alveo asciutto.
+- Misure (blocco sulla palude più grande): nastro dentro la palude 570549 1119 → 57 m, 31337 1486 → 70 m, 12345 646 → 132 m
+  (solo spezzoni d'ingresso e uscita di 11–18 m che scendono sotto lo specchio); vertici d'alveo sotto il pelo scoperti 0
+  prima e dopo; orli sospesi 570549 197 → 11, 31337 247 → 12 (fiume allo stesso pelo, agli ingressi; 2 fuori conca).
+
+## ACQUE: sponde del fiume sotto lo specchio della palude (01/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente dopo la voce precedente (31337, 4961,62875): «sembrano stati costruiti pezzi di terreno sotto il fiume».
+Con il fiume portato al pelo della palude, le sponde imposte da `scavaFiumiAlveo` (fino a 0,8 m sopra il pelo) e gli argini
+emergevano dallo specchio come due strisce di terra lungo il corso, e il canale coperto sembrava un nastro rialzato.
+Sezione in quel punto: palude 134,69, sponde a ±8 m 135,45 → ora 134,49–134,61 (sotto lo specchio), alveo 134,10.
+- `scavaFiumiAlveo`: dove il punto è in una palude con il pelo entro `FIUME_PALUDE.pelo` da quello del fiume, la sponda non
+  sale sopra il terreno della palude (al più scende a metà alveo) e niente argine.
+- Misure (blocco sulla palude più grande; vertici di terra sopra lo specchio entro 30 m da un alveo; prima della #406 →
+  main → ora): 570549 656 → 784 → 635, 31337 643 → 838 → 656, 12345 547 → 595 → 584. Nastro nella palude e orli
+  invariati rispetto alla voce precedente.

@@ -1890,10 +1890,13 @@ function polilinea(carta, pronto, id) {
     }
     alPeloPalude(carta, p, y);
     p.letto = lettoMonotono(y, tr.A.L, tr.B.L);
-    tr.grezzo = conRiquadro(inizioSorgente(p, y, tr));
+    tr.grezzo = conRiquadro(rastrema(carta, inizioSorgente(p, y, tr), tr));
   }
   return tr.grezzo;
 }
+
+/** Fiume coperto dalla palude: pelo del fiume entro `pelo` m sotto quello della palude; il nastro finisce `sotto` m sotto lo specchio. */
+export const FIUME_PALUDE = { pelo: 0.15, sotto: 0.3 };
 
 /**
  * Letto «grezzo» `y` di un tratto attraverso una palude: il pelo è quello della palude (segnalato dall'utente: il fondo
@@ -1916,6 +1919,47 @@ function alPeloPalude(carta, p, y) {
     if (y[j] + p.prof[j] < pelo) y[j] = pelo - p.prof[j];
     else pelo = -Infinity;
   }
+}
+
+/**
+ * Sorgenti affusolate (segnalato dall'utente: «l'inizio dei fiumi e dei torrenti deve essere molto più affusolato fino a un
+ * rigagnolo, non può iniziare il fiume largo 3 m»): nei primi `lunghezza` m dalla sorgente vera (non dall'emissario di un
+ * lago, entro `lago` m) la semilarghezza parte da `minimo` volte la sua e la profondità da `profondita` volte; il letto
+ * sale di quanto cala la profondità (pelo invariato, sempre in discesa). `p.sorgente`: il tratto nasce qui (rocce, acqua.js).
+ */
+export const SORGENTI = { lunghezza: 500, minimo: 0.12, profondita: 0.4, lago: 40 };
+function rastrema(carta, p, tr) {
+  if (tr.ka !== 0) return p;
+  const S = SORGENTI, i0 = p.inizio ?? 0, x0 = p.x[i0], z0 = p.z[i0];
+  if (!Number.isNaN(livelloLago(carta, x0, z0))) return p;
+  for (let a = 0; a < 8; a++) if (!Number.isNaN(livelloLago(carta, x0 + S.lago * Math.cos(a * Math.PI / 4), z0 + S.lago * Math.sin(a * Math.PI / 4)))) return p;
+  p.sorgente = true;
+  let d = 0;
+  for (let i = i0; i < p.x.length; i++) {
+    if (i > i0) d += Math.hypot(p.x[i] - p.x[i - 1], p.z[i] - p.z[i - 1]);
+    if (d >= S.lunghezza) break;
+    const u = smoothstep(0, S.lunghezza, d), nuova = p.prof[i] * (S.profondita + (1 - S.profondita) * u);
+    p.w[i] *= S.minimo + (1 - S.minimo) * u;
+    p.letto[i] += p.prof[i] - nuova;
+    p.prof[i] = nuova;
+  }
+  return p;
+}
+
+/** Sorgenti nel blocco (coordinate locali): [x, z, pelo, dx, dz, w] con la direzione della corrente; per le rocce. */
+export function sorgentiBlocco(carta, cx, cz, half) {
+  const pronto = fiumiScena(carta), out = [];
+  for (const lista of pronto.trattiDi) {
+    if (!lista.length) continue;
+    const cv = polilinea(carta, pronto, lista[0]);
+    if (!cv.sorgente) continue;
+    const i = cv.inizio ?? 0, j = Math.min(cv.x.length - 1, i + 2);
+    const x = cv.x[i] - cx, z = cv.z[i] - cz;
+    if (Math.abs(x) > half - 4 || Math.abs(z) > half - 4) continue;
+    const dx = cv.x[j] - cv.x[i], dz = cv.z[j] - cv.z[i], l = Math.hypot(dx, dz) || 1;
+    out.push([x, z, cv.letto[i] + cv.prof[i], dx / l, dz / l, cv.w[i]]);
+  }
+  return out;
 }
 
 /** Primo punto bagnato di un tratto che parte da una sorgente (FIUMI_SCENA.secco): `p.inizio`. */
@@ -2004,7 +2048,7 @@ function raffina(carta, pronto, id) {
   }
   alPeloPalude(carta, p, y);
   p.letto = lettoMonotono(y, tr.A.L, tr.B.L);
-  pronto.raffinati.set(id, conRiquadro(inizioSorgente(p, y, tr)));
+  pronto.raffinati.set(id, conRiquadro(rastrema(carta, inizioSorgente(p, y, tr), tr)));
 }
 
 /**
@@ -2129,16 +2173,22 @@ function scavaFiumiAlveo(carta, x, z, h0, esito) {
     }
     }
   }
+  // Fiume al pelo di una palude (alPeloPalude): sponde e argini non salgono sopra il fondo della palude (segnalato
+  // dall'utente: con il fiume portato al pelo, sponde e argini 0,8 m sopra lo specchio facevano strisce di terra lungo il
+  // fiume dentro la palude, «pezzi di terreno costruiti sotto il fiume»). Il fondo della palude arriva fino all'alveo.
+  const inPalude = (pelo) => { const lp = livelloPalude(carta, x, z); return lp >= pelo - FIUME_PALUDE.pelo; };
   if (migliore !== Infinity) {                       // nell'alveo o sulle sponde: forma imposta
     if (mD < mW) {
       esito.livello = mL;
       esito.quota = mB + mProf * (mD / mW) * (mD / mW);
     } else {
       esito.quota = mL + F.sponda.altezza * smoothstep(0, 1, (mD - mW) / F.sponda.larghezza);
+      if (esito.quota > h0 && inPalude(mL)) esito.quota = Math.max(h0, mL - mProf * 0.5);
     }
     return esito.quota;
   }
   if (cap === Infinity) return h0;
+  if (h0 < peloArgine + F.sponda.altezza && inPalude(peloArgine)) { esito.quota = Math.max(Math.min(h0, cap), peloArgine - 2); return esito.quota; }
   // Versanti: mai sopra il terreno. Dove il terreno è più basso del fiume, un argine che scende piano dalla
   // sponda (il fiume non resta sospeso sopra una conca), che si raccorda al terreno entro la fascia dei versanti.
   let argine = Math.min(peloArgine + F.sponda.altezza - F.argine * fuoriMin, cap);
@@ -2882,7 +2932,7 @@ function indiceLaghetti(carta, L = carta.laghetti) {
  * (in quadrato) e, per ogni punto, entro `vista(w)` (i fiumi stretti si perdono prima). Sul bordo del quadrato
  * i pezzi finiscono esattamente nel punto d'incrocio, lo stesso per il blocco e per l'orizzonte.
  */
-export function tracciatiFiumi(carta, cx, cz, half, dentro, raggio = Infinity, vista = null) {
+export function tracciatiFiumi(carta, cx, cz, half, dentro, raggio = Infinity, vista = null, palude = false) {
   const pronto = fiumiScena(carta);
   const pezzi = [];
   const dist = (p) => Math.max(Math.abs(p[0]), Math.abs(p[1]));
@@ -2903,6 +2953,21 @@ export function tracciatiFiumi(carta, cx, cz, half, dentro, raggio = Infinity, v
         punti.push(lago >= pelo ? null : [cv.x[i] - cx, cv.z[i] - cz, pelo, cv.w[i]]);
       }
     });
+    // Nel blocco (`palude`): dove il fiume scorre al pelo di una palude lo copre l'acqua della palude (generaScena) e il
+    // nastro si ferma (segnalato dall'utente: il nastro di un altro colore disegnava il fiume a scalini nella palude). Il
+    // primo e l'ultimo punto coperti restano, appena sotto lo specchio, perché il nastro finisca sotto l'acqua della palude.
+    if (palude) {
+      const coperto = punti.map((p) => {
+        if (!p) return false;
+        const lp = livelloPalude(carta, p[0] + cx, p[1] + cz);
+        return lp >= p[2] - FIUME_PALUDE.pelo ? lp : false;
+      });
+      for (let k = 0; k < punti.length; k++) {
+        if (coperto[k] === false) continue;
+        const bordo = (k > 0 && punti[k - 1] && coperto[k - 1] === false) || (k + 1 < punti.length && punti[k + 1] && coperto[k + 1] === false);
+        punti[k] = bordo ? [punti[k][0], punti[k][1], Math.min(punti[k][2], coperto[k]) - FIUME_PALUDE.sotto, punti[k][3]] : null;
+      }
+    }
     for (const p of punti) {
       if (!p) { chiudi(); prima = null; continue; }
       if (prima && lato(prima) !== lato(p)) {
@@ -3030,13 +3095,19 @@ export function* generaScenaAPezzi(carta, cx, cz) {
   const palude = new Float32Array(n * n).fill(NaN);
   if (carta.paludi?.length) {
     for (let i = 0; i < n * n; i++) {
-      if (!Number.isNaN(fiume[i]) || !Number.isNaN(lago[i]) || vicinoStrada[i] < 6) continue;
-      palude[i] = livelloPalude(carta, cx - half + (i % n) * cell, cz - half + Math.floor(i / n) * cell);
+      if (!Number.isNaN(lago[i]) || vicinoStrada[i] < 6) continue;
+      const lp = livelloPalude(carta, cx - half + (i % n) * cell, cz - half + Math.floor(i / n) * cell);
+      if (!Number.isNaN(fiume[i])) {
+        // Fiume al pelo della palude (alPeloPalude): l'alveo è palude, l'acqua della palude lo copre senza buchi.
+        if (!(lp >= fiume[i] - FIUME_PALUDE.pelo)) continue;
+        fiume[i] = NaN;
+      }
+      palude[i] = lp;
     }
   }
   yield;
   // Tracciati dei fiumi nel blocco (coordinate locali, tagliati sul bordo): per il nastro d'acqua.
-  const tracciati = tracciatiFiumi(carta, cx, cz, half, true);
+  const tracciati = tracciatiFiumi(carta, cx, cz, half, true, Infinity, null, true);
   const meta = {
     name: `mondo-${carta.seme}`, cols: n, rows: n, cellSize: cell, sizeMeters: SCENA.lato,
     source: `${carta.reale ? `reale (${carta.reale.titolo}${carta.rilievoFine?.tessere ? ', dettaglio 31,25 m' : ''})` : 'generato'}`
@@ -3054,5 +3125,6 @@ export function* generaScenaAPezzi(carta, cx, cz) {
   };
   const attraversamenti = attraversamentiBlocco(carta, cx, cz, half);
   const lanche = lancheBlocco(carta, cx, cz, half);
-  return { meta, heights, acqua: { fiume, lago, palude, lanche, tracciati, strade, quoteStrade, capiStrade, altezza, attraversamenti } };
+  const sorgenti = sorgentiBlocco(carta, cx, cz, half);
+  return { meta, heights, acqua: { fiume, lago, palude, lanche, tracciati, sorgenti, strade, quoteStrade, capiStrade, altezza, attraversamenti } };
 }

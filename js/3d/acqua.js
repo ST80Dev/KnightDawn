@@ -21,7 +21,13 @@ const SEZIONE_FIUME = [-1, 1];          // vertici attraverso il nastro (× semi
 // più sul terreno e non sfumano; restano al pelo e finiscono sotto la sponda, che fa la riva. Larghezza dei bordi variata da
 // un rumore (`riva`: ±quota, su `lunghezza` m) per piccole ondulazioni dove la sponda è bassa.
 const FIUME_SCENA = { sezione: [-1, -0.6, -0.3, 0, 0.3, 0.6, 1], alfa: [1, 1, 1, 1, 1, 1, 1], largo: 1.4, passo: 2.5,
-  riva: { quota: 0.12, lunghezza: [9, 23] },
+  // Riva irregolare (segnalato dall'utente: «un nastro azzurro sul terreno»; vuole bordi irregolari tra acqua e riva): oltre
+  // alla variazione relativa, `metri` di scostamento assoluto su ~`lunghezza[2]` m (al più 0,35 della semilarghezza), così anche
+  // i corsi piccoli hanno rientranze e sporgenze; il bordo non scende sotto `minimo` della semilarghezza.
+  riva: { quota: 0.22, metri: 0.6, lunghezza: [9, 23, 3.7], minimo: 0.7 },
+  // Fondale (stessa segnalazione): verso la riva l'acqua è bassa e lascia vedere il fondo, più scura e più calda; al centro il
+  // colore pieno. Fattori sul colore per vertice: `bordo` sui vertici di riva, `mezzo` su quelli a 0,6.
+  fondale: { bordo: [0.62, 0.6, 0.5], mezzo: [0.86, 0.85, 0.8] },
   sopraTerreno: 0.1, margine: 0.08,
   // Torrenti [segnalato dalle sessioni M8 e cardine, chiesto dall'utente: l'acqua dei torrenti quasi non si vede].
   // Misurato su 5 torrenti del seme 570549: le sponde la coprono poco (da 20 m se ne vede il 50–100 %); il guaio è il
@@ -37,7 +43,7 @@ const FIUME_SCENA = { sezione: [-1, -0.6, -0.3, 0, 0.3, 0.6, 1], alfa: [1, 1, 1,
  * dividono in parti non più lunghe di passo; `quota(x, z, pelo)` dà l'altezza di ciascun vertice (senza: appena
  * sopra il pelo dell'acqua).
  */
-export function creaNastro(t, mat, passo = Infinity, quota = null, sezione = SEZIONE_FIUME, { largo = 1.15, alfa = null, terreno = null, margine = 0.05, torrente = null, origine = null, riva = null } = {}) {
+export function creaNastro(t, mat, passo = Infinity, quota = null, sezione = SEZIONE_FIUME, { largo = 1.15, alfa = null, terreno = null, margine = 0.05, torrente = null, origine = null, riva = null, fondale = null } = {}) {
   const pt = [];                                          // punti suddivisi: x, z, pelo, w
   const m = t.length / 4;
   for (let i = 0; i < m; i++) {
@@ -66,6 +72,11 @@ export function creaNastro(t, mat, passo = Infinity, quota = null, sezione = SEZ
       if (bordo) {                                        // ondulazione del bordo (coordinate del mondo: uguale fra i blocchi)
         const ox = (origine?.x ?? 0) + x, oz = (origine?.z ?? 0) + z, L = riva.lunghezza;
         ws *= 1 + riva.quota * (0.6 * Math.sin(ox / L[0] + 1.7 * Math.sin(oz / L[1])) + 0.4 * Math.sin((ox + oz) / L[1] + sezione[j] * 2.1));
+        if (riva.metri) {
+          const r = 0.65 * Math.sin(ox / L[2] + 2.3 * Math.sin(oz / L[0]) + sezione[j] * 1.3) + 0.35 * Math.sin((oz - 0.7 * ox) / (0.6 * L[2]) + sezione[j] * 0.7);
+          ws += Math.min(riva.metri, 0.35 * w) * r;
+        }
+        ws = Math.max(ws, (riva.minimo ?? 0) * w);
       }
       const px = x - tz * ws * sezione[j], pz = z + tx * ws * sezione[j];
       pos.set([px, quota && !bordo ? quota(px, pz, pelo) : pelo + SOPRA_PELO, pz], (i * k + j) * 3);
@@ -105,6 +116,10 @@ export function creaNastro(t, mat, passo = Infinity, quota = null, sezione = SEZ
           for (let a = 0; a < 3; a++) col[(i * k + j) * 4 + a] = (1 + (chiaro[a] - 1) * f) * (1 + (c - 1) * f);
         }
       }
+    }
+    if (fondale) for (let i = 0; i < q; i++) for (let j = 0; j < k; j++) {
+      const s = Math.abs(sezione[j]), f = s >= 1 ? fondale.bordo : s >= 0.6 ? fondale.mezzo : null;
+      if (f) for (let c = 0; c < 3; c++) col[(i * k + j) * 4 + c] *= f[c];
     }
     // Schiuma (cascate e rapide, richiesta dell'utente): dove il pelo scende ripido l'acqua schiarisce verso il bianco.
     {
@@ -160,6 +175,43 @@ function texturaSpruzzo() {
 }
 
 /** Sbuffi alla base dei salti dei fiumi nel blocco (tracciati [x, z, pelo, w, …] locali): un oggetto Points o null. */
+// ─── Rocce alle sorgenti (richiesta dell'utente: «delle rocce alla fonte per nasconderne parzialmente l'inizio») ───
+// Attorno al primo punto bagnato di ogni sorgente (scena.js, sorgentiBlocco): `quante` rocce basse, una più grande a monte e le
+// altre ai lati e un poco a valle, affondate per `affonda` della loro altezza. Forma, misura e posizione da un hash delle
+// coordinate del mondo: uguali fra un blocco e l'altro. Una sola InstancedMesh per blocco.
+export const ROCCE_SORGENTE = { quante: [3, 6], misura: [0.45, 1.3], grande: 1.5, affonda: 0.35, colore: '#77705f' };
+let _geoRoccia = null;
+function creaRocceSorgenti(sorgenti, alt, origine) {
+  const R = ROCCE_SORGENTE;
+  if (!_geoRoccia) { _geoRoccia = new THREE.DodecahedronGeometry(1, 0); _geoRoccia.userData.condivisa = true; }   // condivisa: libera() non la scarta
+  const mat = new THREE.MeshLambertMaterial({ color: R.colore, flatShading: true });
+  const casuale = (x, z, k) => { const s = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
+  const pose = [];
+  for (const [x, z, pelo, dx, dz, w] of sorgenti) {
+    const ox = (origine?.x ?? 0) + x, oz = (origine?.z ?? 0) + z;
+    const n = R.quante[0] + Math.floor(casuale(ox, oz, 0) * (R.quante[1] - R.quante[0] + 1));
+    for (let k = 0; k < n; k++) {
+      // la prima a monte, sopra il capo del rigagnolo; le altre ai lati, da 0,5 m a monte a 2,5 m a valle
+      const lungo = k === 0 ? -0.6 : -0.5 + 3 * casuale(ox, oz, k * 3 + 1);
+      const lato = k === 0 ? 0 : (k % 2 ? 1 : -1) * (Math.max(0.6, w * 1.6) + 0.9 * casuale(ox, oz, k * 3 + 2));
+      const px = x + dx * lungo - dz * lato, pz = z + dz * lungo + dx * lato;
+      const s = (R.misura[0] + (R.misura[1] - R.misura[0]) * casuale(ox, oz, k * 3 + 3)) * (k === 0 ? R.grande : 1);
+      const sy = s * (0.5 + 0.3 * casuale(ox, oz, k * 3 + 4));
+      const y = Math.max(alt(px, pz), pelo) - R.affonda * sy;
+      const m = new THREE.Matrix4().compose(new THREE.Vector3(px, y, pz),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0.3 * casuale(ox, oz, k + 7), 6.28 * casuale(ox, oz, k + 8), 0.3 * casuale(ox, oz, k + 9))),
+        new THREE.Vector3(s * (0.8 + 0.4 * casuale(ox, oz, k + 10)), sy, s));
+      pose.push(m);
+    }
+  }
+  const mesh = new THREE.InstancedMesh(_geoRoccia, mat, pose.length);
+  pose.forEach((m, i) => mesh.setMatrixAt(i, m));
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.computeBoundingSphere();
+  mesh.name = 'rocce-sorgenti';
+  return mesh;
+}
+
 function creaSpruzzi(tracciati) {
   const C = CASCATE, base = [], fase = [], dir = [], scala = [];
   let emessi = 0;
@@ -332,6 +384,7 @@ export function creaAcqueScena(acqua, meta, colore, centro, coloreStrada = null)
   const quota = alt ? (x, z, pelo) => Math.max(pelo + SOPRA_PELO, alt(x, z) + F.sopraTerreno) : null;
   for (const t of acqua.tracciati) gruppo.add(alt ? creaNastro(t, matFiume, F.passo, quota, F.sezione, { ...F, terreno: alt, origine: centro }) : creaNastro(t, mat));
   if (alt) { const sp = creaSpruzzi(acqua.tracciati); if (sp) gruppo.add(sp); }
+  if (alt && acqua.sorgenti?.length) gruppo.add(creaRocceSorgenti(acqua.sorgenti, alt, centro));
 
   // Lanche (meandri abbandonati, js/mondo/scena.js): nastri d'acqua ferma come i fiumi, con i bordi sfumati.
   for (const t of acqua.lanche ?? []) gruppo.add(alt ? creaNastro(t, matFiume, F.passo, quota, F.sezione, { ...F, torrente: null, terreno: alt, origine: centro }) : creaNastro(t, mat));

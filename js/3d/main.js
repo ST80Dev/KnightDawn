@@ -35,7 +35,7 @@ import { creaAvvisi, SEZIONI, sezioneDi } from './avvisi.js';
 import { creaDiario } from './diario.js';
 import { creaMinimappa } from './minimappa.js';
 import { creaViaggio, creaCammino } from './viaggio.js';
-import { meteDellaCarta, nomeCapo, vistaDallAltura, raggioVista } from '../mondo/viaggio.js';
+import { meteDellaCarta, nomeCapo, vistaDallAltura, raggioVista, componenteViaggio } from '../mondo/viaggio.js';
 import { creaOrizzonteAPezzi } from './orizzonte.js';
 import { creaAcqueScena, creaPonti, suoloStrade, ritagliaStradeNeiPaesi, materialeAcqua, aggiornaAcqua } from './acqua.js';
 import { vicinoAlBordo, trasla } from './blocchi.js';
@@ -320,14 +320,16 @@ const suolo = {
   get maxElev() { return _suolo.maxElev; },
   get meta() { return _suolo.meta; },
 };
-/** Pelo dell'acqua di fiumi e laghi in quota nel punto (vertice più vicino del blocco), o NaN. */
+/** Pelo dell'acqua di fiumi, laghi in quota e paludi nel punto (vertice più vicino del blocco), o NaN. */
 function livelloAcquaIn(x, z) {
   const L = livelliAcqua;
   if (!L) return NaN;
   const c = Math.round((x + L.half) / L.cell), r = Math.round((z + L.half) / L.cell);
   if (c < 0 || r < 0 || c >= L.cols || r >= L.cols) return NaN;
-  const a = L.fiume[r * L.cols + c], b = L.lago[r * L.cols + c];
-  return Number.isNaN(a) ? b : Number.isNaN(b) ? a : Math.max(a, b);
+  const i = r * L.cols + c, a = L.fiume[i], b = L.lago[i];
+  // Paludi: nel canale del fiume coperto dalla palude (js/mondo/scena.js, FIUME_PALUDE) la camera restava sul fondo.
+  const p = L.palude ? L.palude[i] : NaN, ab = Number.isNaN(a) ? b : Number.isNaN(b) ? a : Math.max(a, b);
+  return Number.isNaN(p) ? ab : Number.isNaN(ab) ? p : Math.max(ab, p);
 }
 // La camera non scende sotto il pelo dell'acqua (mare, fiumi, laghi).
 const suoloCamera = {
@@ -1737,7 +1739,14 @@ const incarichiAttivi = () => inStoria() && typeof Incarichi !== 'undefined';
 const partenzaLuogo = () => carta?.luoghi?.find((l) => l.partenza) ?? null;
 /** Il sito più vicino a `da` (predefinito: il borgo di partenza) fra i tipi dati (Incarichi.sitoVicino). */
 function trovaSito(tipi, entro = null, da = null) {
-  return typeof Incarichi === 'undefined' ? null : Incarichi.sitoVicino(carta?.siti, tipi, entro, da ?? partenzaLuogo());
+  const da_ = da ?? partenzaLuogo();
+  return typeof Incarichi === 'undefined' ? null : Incarichi.sitoVicino(carta?.siti, tipi, entro, da_, (s) => raggiungibile(da_, s));
+}
+/** I due punti (m) si raggiungono sulla rete di viaggio della Carta (strade, fuori strada, traghetti e barcaioli)? */
+function raggiungibile(a, b) {
+  if (!carta?.strade || !a || !b) return true;              // Tavullia o Carta senza rete: niente da controllare
+  const ca = componenteViaggio(carta, a.x, a.z), cb = componenteViaggio(carta, b.x, b.z);
+  return ca >= 0 && ca === cb;
 }
 /** Casata del territorio in (x, z), o null (terre di nessuno). */
 function casataDi(x, z) { const c = casate?.casataDi(x, z); return c ? { id: c.id, nome: c.nome } : null; }
@@ -1768,7 +1777,39 @@ function luogoQui(x, z) {
   const s = (carta.siti ?? []).find((q) => q.tipo === 'villaggio' && Math.hypot(q.x - x, q.z - z) < r * 0.6);
   return s ? luogoInfo({ sito: s }) : null;
 }
-const ctxIncarichi = (luogo = luogoAperto) => Events._ctx({ ...contestoEventi(), luogo });
+const ctxIncarichi = (luogo = luogoAperto) => Events._ctx({ ...contestoEventi(), luogo, raggiungibile,
+  partenza: luogoInfo(partenzaLuogo()) });
+// Robustezza (1/12/2026): un incarico non blocca mai la partita. Al caricamento si annullano senza costi quelli i cui
+// posti non esistono più (mondo cambiato); ogni tanto, quelli la cui meta non si raggiunge più dalla posizione del
+// cavaliere (Incarichi.annulla, nota nella cronaca e nel diario).
+function postoEsiste(p) {
+  if (!carta || p.id == null) return true;
+  const vicino = (q) => q && Math.hypot(q.x - p.x, q.z - p.z) < 60;
+  if (p.tipo === 'origine' || p.tipo === 'porta') {
+    const id = String(p.id), n = +id.slice(1);
+    return id[0] === 'l' ? vicino((carta.luoghi ?? []).find((l) => l.id === n)) : vicino((carta.siti ?? []).find((s) => s.id === n));
+  }
+  const s = (carta.siti ?? []).find((q) => q.id === p.id);
+  return !!s && s.tipo === p.tipo && vicino(s);
+}
+function controllaIncarichiAlCaricamento() {
+  if (!incarichiAttivi() || !carta) return;
+  for (const d of Incarichi.controllaMondo(postoEsiste)) annotaCronaca(`Incarico annullato: ${d.titolo}. Il mondo non è più quello di prima.`);
+}
+let _tImpraticabili = 0;
+function controllaMeteImpraticabili() {
+  if ((_tImpraticabili += 1) < 15) return;                   // ogni 15 s
+  _tImpraticabili = 0;
+  const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z;
+  if (componenteViaggio(carta, x, z) < 0) return;            // sull'acqua (in barca): si controlla a terra
+  const partenza = luogoInfo(partenzaLuogo());
+  for (const ist of [...Incarichi.attivi]) {
+    if (Incarichi.mete(ist, partenza).every((m) => raggiungibile({ x, z }, m))) continue;
+    Incarichi.annulla(ist, 'impraticabile');
+    annotaCronaca(`Incarico lasciato senza colpa: ${Incarichi.def(ist.id).titolo}. La strada si è rivelata impraticabile.`);
+    salvaOra();
+  }
+}
 /** Scelte degli incarichi alla porta di questo ruolo: le tappe in corso, poi le richieste di oggi. */
 function opzioniIncarichi(ruolo) {
   if (!incarichiAttivi() || !ruolo || !luogoAperto) return [];
@@ -1854,6 +1895,7 @@ async function _scegliTappa(ist, tid, s) {
 /** Ogni secondo reale: scadenze, richieste nuove negli avvisi, tappe che si aprono per posizione. */
 function controllaIncarichi() {
   if (!incarichiAttivi() || !nelMondo()) return;
+  if (carta?.strade) controllaMeteImpraticabili();
   const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z;
   const ctx = ctxIncarichi(luogoQui(x, z));
   for (const d of Incarichi.tick(ctx)) {
@@ -1951,7 +1993,8 @@ function blocchiIncarichi() {
   }
   const chiusi = Incarichi.chiusi.slice(-3).reverse().map((c) => ({ c, d: Incarichi.def(c.id) })).filter((x) => x.d);
   if (chiusi.length) blocchi.push({ voci: chiusi.map(({ c, d }) => ({ segno: c.esito === 'riuscito' ? 'fatto' : 'ignoto', nome: d.titolo,
-    destra: { riuscito: 'compiuto', rinunciato: 'lasciato', scaduto: 'tempo scaduto' }[c.esito] ?? 'fallito' })) });
+    destra: { riuscito: 'compiuto', rinunciato: 'lasciato', scaduto: 'tempo scaduto',
+      annullato: c.motivo === 'cambiato' ? 'il mondo è cambiato' : 'strada impraticabile' }[c.esito] ?? 'fallito' })) });
   const stima = Knight.reputazione.filter((r) => r.id.startsWith('casata.') && r.val !== 0);
   if (stima.length) blocchi.push({ titolo: 'Le casate', righe: stima.map((r) => ({ nome: r.nome,
     destra: r.val >= 3 ? 'ti stima molto' : r.val > 0 ? 'ti stima' : r.val <= -3 ? 'ti è nemica' : 'diffida di te' })) });
@@ -2930,7 +2973,7 @@ function applicaMondo(p, scambio = false) {
   ostacoli.push(...ponti);
   occlusori.push(...ponti.flatMap((q) => q.solidi));
   const { meta, dati } = p;
-  livelliAcqua = { fiume: dati.fiume, lago: dati.lago, cols: meta.cols, cell: meta.cellSize, half: meta.sizeMeters / 2 };
+  livelliAcqua = { fiume: dati.fiume, lago: dati.lago, palude: dati.palude, cols: meta.cols, cell: meta.cellSize, half: meta.sizeMeters / 2 };
   rocche = p.roc;
   for (const r of rocche) {
     scene.add(r.object);
@@ -3314,6 +3357,7 @@ async function init() {
 
   // Casate generate dalla Carta (anticipo di G3): la casata di partenza ha lo stesso nome di vegliaNomeCasata.
   casate = carta ? generaCasate(carta) : null;
+  controllaIncarichiAlCaricamento();
   preparaConoscenza();
 
   // Cavallo a piedi: dove sta rispetto al cavaliere (in sella sta sotto di lui, lo dice Knight.inSella).
