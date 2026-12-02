@@ -703,8 +703,7 @@ const FIUMI_SCENA = {
   // Larghezza e profondità crescono con il bacino (deciso con l'utente: torrenti piccoli alla sorgente, fiumi
   // grandi alle foci e dopo molti affluenti). Semilarghezza = k · bacino^esponente (km²), come nei fiumi veri
   // (larghezza ∝ portata^0,5–0,6): larghezza ~3,5 m a 20 km², ~12 m a 150, ~35 m a 1000, ~65 m a 2500.
-  // min 0,4 (era 1,2): le teste risalite fino a 3 km² (FIUMI_FINI.testa) crescono col bacino invece di restare larghe 2,4 m.
-  semilarghezza: { k: 0.3, esponente: 0.6, min: 0.4, max: 70 },
+  semilarghezza: { k: 0.3, esponente: 0.6, min: 1.2, max: 70 },
   profondita: { base: 0.3, perRadice: 0.045 },           // m d'acqua: ~0,5 a 20 km², ~0,85 a 150 (si guada), ~1,7 a 1000, ~2,5 a 2500
   sponda: { larghezza: 6, altezza: 0.8 },                // m: sponde basse oltre il pelo dell'acqua
   argine: 0.4,                                          // pendenza oltre le sponde dove il terreno è più basso
@@ -745,7 +744,7 @@ const FIUMI_SCENA = {
 // testa: le teste dei corsi risalgono fino a questo bacino (km²; segnalato dall'utente: «come fa un fiume a nascere nel piano dal
 // nulla e non viene già dalle colline qualche km più in là?»). Il corso si disegna da `bacino` km², ma a monte l'acqua che lo
 // forma arriva da km di pendii: da ogni testa si risale il ramo col bacino maggiore finché supera `testa` km² (niente rami nuovi).
-export const FIUMI_FINI = { passo: 62.5, bacino: 20, testa: 3, minimo: 12, liscia: [2, 2],
+export const FIUMI_FINI = { passo: 62.5, bacino: 20, testa: 3, testaMinima: 4, minimo: 12, liscia: [2, 2],
   // Foce a imbuto (deciso con l'utente): negli ultimi `lunghezza` m (× larghezza del fiume, entro `tra` m) il letto si
   // allarga fino a `mare`/`lago` volte, di più per i fiumi grandi (da `piccolo` a `grande` m di larghezza): estuario al
   // mare, delta basso al lago; i ruscelli costieri al più raddoppiano. Il quarto valore dei punti di carta.fiumi.
@@ -856,7 +855,7 @@ export function fiumiFini(carta, avanzamento = null) {
     if (r >= 0 && fiume(r) && (su[r] < 0 || bacino[i] > bacino[su[r]])) su[r] = i;
   }
   const punto = new Map();                               // cella → [x, y] (km) già lisciati: le confluenze coincidono
-  const fiumi = [], coda = [];
+  const fiumi = [], coda = [], teste = [];
   for (let i = 0; i < n; i++) if (fiume(i) && (ric[i] < 0 || !fiume(ric[i]))) coda.push([i, ric[i] >= 0 ? ric[i] : -1]);
   const L = (a, R, passate) => {                         // media mobile con estremi fermi
     for (let it = 0; it < passate; it++) {
@@ -876,23 +875,6 @@ export function fiumiFini(carta, avanzamento = null) {
     const celle = [];
     for (let i = bocca; i >= 0; i = su[i]) celle.push(i);
     celle.reverse();                                     // dalla sorgente alla bocca
-    // Testa: si risale dalla prima cella lungo il ramo col bacino maggiore fino a F.testa km² (alberi a monte disgiunti:
-    // nessuna cella presa due volte), mai dentro mare, laghi o laghetti.
-    const testa = [];
-    for (let cur = celle[0]; testa.length < 2000;) {
-      const q = cur % nx, r = (cur - q) / nx;
-      let meglio = -1;
-      for (let d = 0; d < 8; d++) {
-        const qq = q + DQ[d], rr = r + DR[d];
-        if (qq < 0 || rr < 0 || qq >= nx || rr >= nz) continue;
-        const j = rr * nx + qq;
-        if (ric[j] !== cur || foce[j] || inLago[j] || (lagoDi && lagoDi[j] >= 0) || bacino[j] < F.testa) continue;
-        if (meglio < 0 || bacino[j] > bacino[meglio]) meglio = j;
-      }
-      if (meglio < 0) break;
-      testa.push(meglio); cur = meglio;
-    }
-    if (testa.length) celle.unshift(...testa.reverse());
     if (celle.length < F.minimo) continue;
     // Punti: le celle, poi (se c'è) il punto a valle: la foce (mare, lago) o il punto del fiume in cui si confluisce.
     let xs = celle.map((i) => (i % nx) * P / C), ys = celle.map((i) => Math.floor(i / nx) * P / C);
@@ -912,6 +894,36 @@ export function fiumiFini(carta, avanzamento = null) {
     // Laghi di sbarramento: il corso si interrompe dove entra nel lago (delta basso) e riparte dallo sfioro.
     if (lagoDi) for (const pezzo of spezzaNeiLaghi(f, lagoDi, nx, nz, P, C, acquaIn)) fiumi.push(pezzo);
     else fiumi.push(f);
+    // Testa (FIUMI_FINI.testa): dalla prima cella si risale il ramo col bacino maggiore fino a `testa` km² (alberi a monte
+    // disgiunti: nessuna cella presa due volte; mai in mare, laghi, laghetti). È un corso a parte che confluisce nel primo
+    // punto del tronco: il tronco resta identico (anse e deriva si calcolano lungo il corso, e con la testa attaccata un
+    // quarto dei corsi si spostava di decine di metri; a cascata cambiavano rocche, siti e strade).
+    if (!carta.rilievoFine && !(lagoDi && lagoDi[celle[0]] >= 0)) {
+      const sopra = [];
+      for (let cur = celle[0]; sopra.length < 2000;) {
+        const q = cur % nx, r = (cur - q) / nx;
+        let meglio = -1;
+        for (let d = 0; d < 8; d++) {
+          const qq = q + DQ[d], rr = r + DR[d];
+          if (qq < 0 || rr < 0 || qq >= nx || rr >= nz) continue;
+          const j = rr * nx + qq;
+          if (ric[j] !== cur || foce[j] || inLago[j] || (lagoDi && lagoDi[j] >= 0) || bacino[j] < F.testa) continue;
+          if (meglio < 0 || bacino[j] > bacino[meglio]) meglio = j;
+        }
+        if (meglio < 0) break;
+        sopra.push(meglio); cur = meglio;
+      }
+      if (sopra.length >= F.testaMinima) {
+        sopra.reverse();                                 // dalla sorgente in giù
+        let hx = sopra.map((i) => (i % nx) * P / C), hy = sopra.map((i) => Math.floor(i / nx) * P / C);
+        hx.push(f[0]); hy.push(f[1]);
+        hx = L(hx, ...F.liscia); hy = L(hy, ...F.liscia);
+        const h = new Float32Array(hx.length * 4);
+        for (let k = 0; k < hx.length; k++) { h[k * 4] = hx[k]; h[k * 4 + 1] = hy[k]; h[k * 4 + 2] = k < sopra.length ? bacino[sopra[k]] : f[2]; h[k * 4 + 3] = 1; }
+        h[(hx.length - 1) * 4] = f[0]; h[(hx.length - 1) * 4 + 1] = f[1];   // esatto sul primo punto del tronco
+        teste.push(h);
+      }
+    }
     // Affluenti: le altre celle di fiume che scendono in questo tronco.
     for (const c of celle) {
       const q = c % nx, r = (c - q) / nx;
@@ -925,6 +937,18 @@ export function fiumiFini(carta, avanzamento = null) {
   }
   carta.bacinoCorsi = F.bacino;                          // sotto: teste dei corsi (luoghi e siti non le contano come fiumi)
   carta.fiumi = carta.rilievoFine ? fiumi : tagliaCappi(confluisci(meandri(carta, fiumi, g, nx, nz, P).map((f) => splineCorso(f, C)), C), C);
+  // Teste: liscie (spline, niente anse), e l'ultimo punto esatto sul primo punto del tronco com'è dopo anse e spline
+  // (se il tronco non comincia più lì, la testa resta fuori). Dopo i tronchi: chi li legge in ordine li trova uguali.
+  if (teste.length) {
+    const inizi = new Map(carta.fiumi.map((f) => [f[0] + ',' + f[1], f]));
+    for (const h of teste) {
+      const m = h.length / 4, tronco = inizi.get(h[(m - 1) * 4] + ',' + h[(m - 1) * 4 + 1]);
+      if (!tronco) continue;
+      const s = splineCorso(h, C), k = s.length / 4 - 1;
+      s[k * 4] = tronco[0]; s[k * 4 + 1] = tronco[1]; s[k * 4 + 2] = tronco[2];
+      carta.fiumi.push(s);
+    }
+  }
   // Ogni lago di sbarramento ha un corso che entra o esce (segnalato dall'utente: niente laghi chiusi senza emissario). Una
   // conca attraversata da un corso troppo corto per essere disegnato (meno di FIUMI_FINI.minimo celle) diventava un lago senza
   // fiumi: resta una palude.
@@ -1751,7 +1775,8 @@ export function fiumiScena(carta) {
   for (const f of carta.fiumi || []) {
     const m = f.length / 4;
     if (m < 2) continue;
-    const x = new Float64Array(m), z = new Float64Array(m), letto = new Float64Array(m);
+    const x = new Float64Array(m), z = new Float64Array(m), letto = new Float64Array(m), bac = new Float32Array(m);
+    const testa = f[2] < (carta.bacinoCorsi ?? 0);
     const w = new Float64Array(m), prof = new Float64Array(m), passi = new Float64Array(m);
     for (let i = 0; i < m; i++) {
       x[i] = f[i * 4] * C; z[i] = f[i * 4 + 1] * C;
@@ -1763,6 +1788,8 @@ export function fiumiScena(carta) {
       const imbuto = carta.fiumiFini && f[i * 4 + 3] > 1 ? f[i * 4 + 3] : 1;
       w[i] = Math.min(SW.max, Math.max(SW.min, SW.k * Math.pow(b, SW.esponente))) * imbuto;
       prof[i] = (F.profondita.base + F.profondita.perRadice * r) / Math.sqrt(imbuto);
+      // Testa (FIUMI_FINI.testa): un rigagnolo largo e fondo quanto l'inizio affusolato del tronco in cui sbocca (SORGENTI).
+      if (testa) { w[i] *= SORGENTI.minimo; prof[i] *= SORGENTI.profondita; }
       // Letto sotto la superficie liscia della Carta: pelo dell'acqua F.sponda.altezza sotto il terreno.
       // Vicino ai laghi conta la riva rialzata come nella Scena (scavaFiumi), dentro il livello del lago.
       const suolo = conRiva(carta, x[i], z[i], carta.fiumiFini ? quotaMondo(carta, x[i], z[i]) : quotaCarta(carta, x[i], z[i]));
@@ -1792,8 +1819,12 @@ export function fiumiScena(carta) {
     }
     const chiavi = [];
     for (let i = 0; i < m; i++) chiavi.push(chiave(f[i * 4], f[i * 4 + 1]));
-    curve.push({ x, z, letto, w, prof, chiavi, passi });
+    for (let i = 0; i < m; i++) bac[i] = f[i * 4 + 2];
+    curve.push({ x, z, letto, w, prof, chiavi, passi, bac, testa });
   }
+  // Tronchi in cui sbocca una testa (FIUMI_FINI.testa): l'ultimo punto della testa è il primo del tronco.
+  const fineTeste = new Set(curve.filter((cv) => cv.testa).map((cv) => cv.chiavi[cv.chiavi.length - 1]));
+  for (const cv of curve) cv.alimentata = !cv.testa && fineTeste.has(cv.chiavi[0]);
   const { tratti, trattiDi } = puntiFissi(carta, curve);
   // Indice: celle di F.cellaIndice m → tratti il cui riquadro, allargato del raggio dei versanti e del
   // corridoio del percorso, le tocca.
@@ -1900,11 +1931,11 @@ function polilinea(carta, pronto, id) {
     // discesa tra i due punti fissi). Con il letto della Carta il fiume restava sopra il fondo e l'argine lo
     // reggeva su un terrapieno (segnalato dall'utente).
     const cv = pronto.curve[tr.ci], n = tr.kb - tr.ka + 1;
-    const p = { x: new Float64Array(n), z: new Float64Array(n), letto: new Float64Array(n), w: new Float64Array(n), prof: new Float64Array(n) };
+    const p = { x: new Float64Array(n), z: new Float64Array(n), letto: new Float64Array(n), w: new Float64Array(n), prof: new Float64Array(n), bac: new Float32Array(n), testa: cv.testa };
     const seme = derivaSeme(carta.seme, 101), y = new Float64Array(n);
     for (let j = 0; j < n; j++) {
       const i = tr.ka + j;
-      p.x[j] = cv.x[i]; p.z[j] = cv.z[i]; p.w[j] = cv.w[i]; p.prof[j] = cv.prof[i];
+      p.x[j] = cv.x[i]; p.z[j] = cv.z[i]; p.w[j] = cv.w[i]; p.prof[j] = cv.prof[i]; p.bac[j] = cv.bac[i];
     }
     p.x[0] = tr.A.x; p.z[0] = tr.A.z; p.x[n - 1] = tr.B.x; p.z[n - 1] = tr.B.z;
     for (let j = 0; j < n; j++) {
@@ -1912,7 +1943,8 @@ function polilinea(carta, pronto, id) {
     }
     alPeloPalude(carta, p, y);
     p.letto = lettoMonotono(y, tr.A.L, tr.B.L);
-    tr.grezzo = conRiquadro(rastrema(carta, inizioSorgente(p, y, tr), tr));
+    p.alimentata = cv.alimentata;
+    tr.grezzo = conRiquadro(asciuttoSenzaTeste(rastrema(carta, inizioSorgente(p, y, tr), tr)));
   }
   return tr.grezzo;
 }
@@ -1944,18 +1976,50 @@ function alPeloPalude(carta, p, y) {
 }
 
 /**
+ * Teste dei corsi e siti (FIUMI_FINI.testa; richiesta della sessione principale: «siti identici a prima, niente case
+ * nell'acqua»). Mentre si scelgono i siti (`carta.senzaTeste`, siti.js) le teste non esistono: villaggi, ovili e mulini
+ * cadono dove cadevano senza. Dopo, entro `raggio` m da un sito la testa si spegne (niente alveo né nastro): il rigagnolo
+ * si interra prima delle case e riaffiora dopo. Indice dei siti a celle di `cella` m, rifatto se i siti cambiano.
+ */
+export const TESTE_SITI = { raggio: 110, cella: 250 };
+const _indiceSiti = new WeakMap();
+export function testaSpenta(carta, x, z) {
+  const siti = carta.siti;
+  if (!siti?.length) return false;
+  const T = TESTE_SITI;
+  let I = _indiceSiti.get(carta);
+  if (!I || I.n !== siti.length) {
+    I = { n: siti.length, celle: new Map() };
+    for (const s of siti) {
+      const k = Math.floor(s.x / T.cella) * 100003 + Math.floor(s.z / T.cella);
+      let l = I.celle.get(k); if (!l) I.celle.set(k, (l = [])); l.push(s.x, s.z);
+    }
+    _indiceSiti.set(carta, I);
+  }
+  const cx = Math.floor(x / T.cella), cz = Math.floor(z / T.cella), r2 = T.raggio * T.raggio;
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+    const l = I.celle.get((cx + a) * 100003 + cz + b);
+    if (l) for (let k = 0; k < l.length; k += 2) { const dx = l[k] - x, dz = l[k + 1] - z; if (dx * dx + dz * dz < r2) return true; }
+  }
+  return false;
+}
+
+/**
  * Sorgenti affusolate (segnalato dall'utente: «l'inizio dei fiumi e dei torrenti deve essere molto più affusolato fino a un
  * rigagnolo, non può iniziare il fiume largo 3 m»): nei primi `lunghezza` m dalla sorgente vera (non dall'emissario di un
  * lago, entro `lago` m) la semilarghezza parte da `minimo` volte la sua e la profondità da `profondita` volte; il letto
  * sale di quanto cala la profondità (pelo invariato, sempre in discesa). `p.sorgente`: il tratto nasce qui (rocce, acqua.js).
  */
-export const SORGENTI = { lunghezza: 300, minimo: 0.35, profondita: 0.5, lago: 40 };   // con le teste (FIUMI_FINI.testa) il corso nasce già stretto
+export const SORGENTI = { lunghezza: 500, minimo: 0.12, profondita: 0.4, lago: 40 };
 function rastrema(carta, p, tr) {
   if (tr.ka !== 0) return p;
+  // Testa: già stretta (fiumiScena), qui solo il segno della sorgente (rocce). Tronco alimentato da una testa: affusolato come
+  // prima (il terreno resta quello di prima), ma la sorgente è in cima alla testa.
+  if (p.testa) { p.sorgente = true; return p; }
   const S = SORGENTI, i0 = p.inizio ?? 0, x0 = p.x[i0], z0 = p.z[i0];
   if (!Number.isNaN(livelloLago(carta, x0, z0))) return p;
   for (let a = 0; a < 8; a++) if (!Number.isNaN(livelloLago(carta, x0 + S.lago * Math.cos(a * Math.PI / 4), z0 + S.lago * Math.sin(a * Math.PI / 4)))) return p;
-  p.sorgente = true;
+  p.sorgente = !p.alimentata;
   let d = 0;
   for (let i = i0; i < p.x.length; i++) {
     if (i > i0) d += Math.hypot(p.x[i] - p.x[i - 1], p.z[i] - p.z[i - 1]);
@@ -1975,6 +2039,7 @@ export function sorgentiBlocco(carta, cx, cz, half) {
     if (!lista.length) continue;
     const cv = polilinea(carta, pronto, lista[0]);
     if (!cv.sorgente) continue;
+    if (cv.testa && testaSpenta(carta, cv.x[cv.inizio ?? 0], cv.z[cv.inizio ?? 0])) continue;
     const i = cv.inizio ?? 0, j = Math.min(cv.x.length - 1, i + 2);
     const x = cv.x[i] - cx, z = cv.z[i] - cz;
     if (Math.abs(x) > half - 4 || Math.abs(z) > half - 4) continue;
@@ -1982,6 +2047,12 @@ export function sorgentiBlocco(carta, cx, cz, half) {
     out.push([x, z, cv.letto[i] + cv.prof[i], dx / l, dz / l, cv.w[i]]);
   }
   return out;
+}
+
+/** Tronco alimentato da una testa: l'asciutto in cima resta solo senza teste (scavaFiumiAlveo con `carta.senzaTeste`). */
+function asciuttoSenzaTeste(p) {
+  if (p.alimentata && p.inizio > 0) { p.inizioSenzaTeste = p.inizio; p.inizio = 0; }
+  return p;
 }
 
 /** Primo punto bagnato di un tratto che parte da una sorgente (FIUMI_SCENA.secco): `p.inizio`. */
@@ -2137,23 +2208,30 @@ function scavaFiumiAlveo(carta, x, z, h0, esito) {
   const chiaveCella = Math.floor(x / F.cellaIndice) * 1000003 + Math.floor(z / F.cellaIndice);
   const lista = indice.get(chiaveCella);
   if (!lista) return h0;
+  const senzaTeste = carta.bacinoCorsi > 0 && (carta.senzaTeste || testaSpenta(carta, x, z));
   let migliore = Infinity, mL = 0, mW = 0, mB = 0, mProf = 0, mD = 0;   // tratto con l'alveo più vicino
   let cap = Infinity;                       // versanti: il più basso tra i tratti
   let fuoriMin = Infinity, peloArgine = 0, Rargine = 1;   // tratto più vicino fuori dalle sponde (argine)
   let dettaglio = NaN;                      // h0 − quota liscia della Carta: il rilievo fine del punto
   for (let k = 0; k < lista.length; k++) {
     const cv = polilinea(carta, pronto, lista[k]);
+    if (cv.testa && senzaTeste) continue;               // testa spenta (siti: TESTE_SITI)
     const [rx0, rz0, rx1, rz1] = cv.riquadro;
     if (x < rx0 - R || x > rx1 + R || z < rz0 - R || z > rz1 + R) continue;
     const segmenti = cv.celle.get(Math.floor(x / F.cellaSegmenti) * 1000003 + Math.floor(z / F.cellaSegmenti));
     if (!segmenti) continue;
     // Primo tratto di un corso d'acqua: distanza dalla sorgente lungo il percorso (per la valle che nasce piano).
-    const i0 = cv.inizio ?? 0;                     // prima della sorgente vera: asciutto
-    if (pronto.tratti[lista[k]].ka === 0 && !cv.daSorgente) {
+    // Tronco alimentato da una testa (TESTE_SITI): senza teste com'era (asciutto fino a `inizioSenzaTeste`, valle che nasce
+    // piano dalla sorgente), con le teste bagnato dal primo punto e senza sorgente.
+    const vecchio = senzaTeste && cv.inizioSenzaTeste !== undefined;
+    const i0 = vecchio ? cv.inizioSenzaTeste : (cv.inizio ?? 0);   // prima della sorgente vera: asciutto
+    const sorgente = pronto.tratti[lista[k]].ka === 0 && (vecchio || !cv.alimentata);
+    if (sorgente && !cv.daSorgente) {
+      const j0 = cv.inizioSenzaTeste ?? cv.inizio ?? 0;
       cv.daSorgente = new Float64Array(cv.x.length);
-      for (let i = i0 + 1; i < cv.x.length; i++) cv.daSorgente[i] = cv.daSorgente[i - 1] + Math.hypot(cv.x[i] - cv.x[i - 1], cv.z[i] - cv.z[i - 1]);
+      for (let i = j0 + 1; i < cv.x.length; i++) cv.daSorgente[i] = cv.daSorgente[i - 1] + Math.hypot(cv.x[i] - cv.x[i - 1], cv.z[i] - cv.z[i - 1]);
     }
-    const sorgente = pronto.tratti[lista[k]].ka === 0;
+    const daSorgente = sorgente ? cv.daSorgente : null;
     for (const i of segmenti) {
     if (i < i0) continue;
     const ax = cv.x[i], az = cv.z[i], bx = cv.x[i + 1], bz = cv.z[i + 1];
@@ -2183,8 +2261,8 @@ function scavaFiumiAlveo(carta, x, z, h0, esito) {
       // levigata (anche 40 m) scavava accanto all'alveo una fossa e il fiume restava in cima a un muro.
       let c = Math.max(pelo + F.sponda.altezza, pelo + F.sponda.altezza
         + fuori * (F.versante + F.curva * (fuori / Rv) * (fuori / Rv)) + dettaglio * smoothstep(0, 0.6 * Rv, fuori));
-      if (cv.daSorgente && c < h0) {
-        const ds = cv.daSorgente[i] + (cv.daSorgente[i + 1] - cv.daSorgente[i]) * t;
+      if (daSorgente && c < h0) {
+        const ds = daSorgente[i] + (daSorgente[i + 1] - daSorgente[i]) * t;
         if (ds < F.sorgente) c = h0 - (h0 - c) * smoothstep(0, F.sorgente, ds);
         // Mai pareti: anche vicino alla sorgente il fianco sale al più di `ripa` m per metro dalla sponda (prima, con
         // l'alveo profondo e i versanti attenuati, restava un canyon con pareti verticali; segnalato dall'utente).
@@ -2553,6 +2631,7 @@ export function mappaAcqua(carta) {
   const metti = (A, q, r) => { if (q >= 0 && r >= 0 && q < nx && r < nz) A[r * nx + q] = 0; };
   for (const f of carta.fiumi ?? []) {                      // punti dei corsi d'acqua (x, y in km)
     const m = f.length / 4;
+    if (f[2] < (carta.bacinoCorsi ?? 0)) continue;              // teste dei corsi (FIUMI_FINI.testa): rigagnoli, non acqua per i siti
     for (let k = 0; k < m; k++) {
       const q = Math.round(f[k * 4] * C / P), r = Math.round(f[k * 4 + 1] * C / P);
       metti(d, q, r); metti(dolce, q, r);
@@ -2972,7 +3051,8 @@ export function tracciatiFiumi(carta, cx, cz, half, dentro, raggio = Infinity, v
       for (let i = j === 0 ? (cv.inizio ?? 0) : 1; i < cv.x.length; i++) {
         // Dentro un lago in quota il nastro non serve (resterebbe visibile sotto la superficie).
         const pelo = cv.letto[i] + cv.prof[i], lago = livelloLago(carta, cv.x[i], cv.z[i]);
-        punti.push(lago >= pelo ? null : [cv.x[i] - cx, cv.z[i] - cz, pelo, cv.w[i]]);
+        const spenta = cv.testa && testaSpenta(carta, cv.x[i], cv.z[i]);
+        punti.push(lago >= pelo || spenta ? null : [cv.x[i] - cx, cv.z[i] - cz, pelo, cv.w[i]]);
       }
     });
     // Nel blocco (`palude`): dove il fiume scorre al pelo di una palude lo copre l'acqua della palude (generaScena) e il

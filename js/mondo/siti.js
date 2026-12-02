@@ -411,8 +411,8 @@ function scegliTipo(carta, insieme, F, tipo, numero, seme, extra = null, variant
 function corsiDacqua(carta) {
   const P = 200, g = new Map(), C = carta.cella;
   for (const f of carta.fiumi ?? []) {
+    if (f[2] < (carta.bacinoCorsi ?? 0)) continue;     // testa di un corso: un rigagnolo non muove una ruota
     for (let k = 0; k < f.length / 4; k++) {
-      if (f[k * 4 + 2] < (carta.bacinoCorsi ?? 0)) continue;     // teste dei corsi: un rigagnolo non muove una ruota
       const x = f[k * 4] * C, z = f[k * 4 + 1] * C;
       const chiave = Math.floor(x / P) * 100003 + Math.floor(z / P);
       let a = g.get(chiave);
@@ -591,6 +591,11 @@ function sitiVeri(carta, insieme, F, seed) {
 
 /** Prima delle strade: classi delle rocche, villaggi e luoghi speciali. Scrive `carta.siti`. */
 export function aggiungiSiti(carta) {
+  // Teste dei corsi (scena.js, TESTE_SITI): mentre si scelgono i siti non esistono, così i siti restano quelli di prima.
+  carta.senzaTeste = true;
+  try { return _aggiungiSiti(carta); } finally { delete carta.senzaTeste; }
+}
+function _aggiungiSiti(carta) {
   const t0 = performance.now();
   const seme = derivaSeme(carta.seme, 1801);
   const F = campi(carta);
@@ -676,6 +681,11 @@ export function aggiungiSiti(carta) {
 
 /** Dopo le strade: accampamenti (mercanti e soldati lungo le strade, briganti nei boschi lontani). */
 export function completaSiti(carta) {
+  // Teste dei corsi (scena.js, TESTE_SITI): mentre si scelgono i siti non esistono, così i siti restano quelli di prima.
+  carta.senzaTeste = true;
+  try { return _completaSiti(carta); } finally { delete carta.senzaTeste; }
+}
+function _completaSiti(carta) {
   const t0 = performance.now();
   const insieme = carta._insiemeSiti, F = carta._campiSiti;
   delete carta._insiemeSiti; delete carta._campiSiti;
