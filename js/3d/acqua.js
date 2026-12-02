@@ -22,8 +22,8 @@ const SEZIONE_FIUME = [-1, 1];          // vertici attraverso il nastro (× semi
 // un rumore (`riva`: ±quota, su `lunghezza` m) per piccole ondulazioni dove la sponda è bassa.
 // Trasparenza (segnalato dall'utente: «sembra un fiume a densità di materiale pieno, non acqua»): alfa per vertice guardando
 // dall'alto, più bassa verso la riva dove l'acqua è bassa; di taglio torna piena (ACQUA_TRASPARENTE nello shader).
-const FIUME_SCENA = { sezione: [-1, -0.6, -0.3, 0, 0.3, 0.6, 1], alfa: [0.35, 0.5, 0.6, 0.64, 0.6, 0.5, 0.35], largo: 1.4, passo: 2.5,
-  tinta: '#536b6c',   // colore dei fiumi al posto di COLORE_ACQUA (più spento, meno azzurro)
+const FIUME_SCENA = { sezione: [-1, -0.6, -0.3, 0, 0.3, 0.6, 1], alfa: [0.45, 0.62, 0.72, 0.76, 0.72, 0.62, 0.45], largo: 1.4, passo: 2.5,
+  tinta: '#3d5752',   // colore dei fiumi al posto di COLORE_ACQUA (più scuro e verde, meno azzurro)
   // Riva irregolare (segnalato dall'utente: «un nastro azzurro sul terreno»; vuole bordi irregolari tra acqua e riva): oltre
   // alla variazione relativa, `metri` di scostamento assoluto su ~`lunghezza[2]` m (al più 0,35 della semilarghezza), così anche
   // i corsi piccoli hanno rientranze e sporgenze; il bordo non scende sotto `minimo` della semilarghezza.
@@ -38,7 +38,7 @@ const FIUME_SCENA = { sezione: [-1, -0.6, -0.3, 0, 0.3, 0.6, 1], alfa: [0.35, 0.
   // `largo[0]` m, sfumando fino a `largo[1]`) il nastro schiarisce fino a `colore`, più vicino al cielo, e al centro ha
   // strisce di corrente più chiare (`corrente`, fattore in luce lineare, a chiazze di ~15 m). Solo colori per vertice:
   // nessun costo per fotogramma, larghezza e bordi sfumati invariati (niente «canale»).
-  torrente: { largo: [4, 8], colore: '#71898a', corrente: 1.6, ogni: 9 } };
+  torrente: { largo: [4, 8], colore: '#5d776f', corrente: 1.6, ogni: 9 } };
 
 /**
  * Nastro d'acqua lungo un pezzo di tracciato [x, z, pelo, semilarghezza, …] (coordinate locali): due vertici
@@ -335,7 +335,7 @@ export function aggiornaAcqua(secondi, ox = 0, oz = 0) {
 // dava bande di colore). Corrente: increspature che scorrono a valle (`velocita` rad/s per unità di flusso, `ampiezza` sulla normale);
 // riflesso del cielo `riflessoMin` + `riflesso`·Fresnel^`potenza`, verso il colore della nebbia × `cielo` al più `tetto`;
 // luccichii del sole: speculare `luccichio`·(R·V)^`lucido`.
-export const FLUSSO_FIUMI = { velocita: 2.2, ampiezza: 0.07, potenza: 3, cielo: 0.85, tetto: 0.78, riflessoMin: 0.1, riflesso: 0.5,
+export const FLUSSO_FIUMI = { velocita: 2.2, ampiezza: 0.07, potenza: 3.5, cielo: 0.8, tetto: 0.72, riflessoMin: 0.02, riflesso: 0.5,
   luccichio: 0.9, lucido: 60 };
 const S_ = SUPERFICIE_ACQUA, FL_ = FLUSSO_FIUMI, f_ = (v) => v.toFixed(4);
 // Direzioni delle sei onde (unitarie, angoli irregolari) e pesi.
