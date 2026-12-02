@@ -4999,6 +4999,16 @@ squadrate fra le gambe (570549, 42660,65320 e 45391,67150).
 - Non risolto: la scala di 42660,65320 c'era già prima della #412 (una mulattiera, 59 inversioni in 10 km, apici a
   30–100 m). Serve una lunghezza minima delle gambe: passo a sé. `VERSIONE_GENERATORE` `+svolta-ripido-1`.
 
+## Tornanti: gambe lunghe sui pendii ripidi (02/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente (570549, 42660,65320): scala di tornanti fitti, apici a 30–100 m, già prima della #412.
+- `STRADE.scena.svoltaPendenza` (4): in pendenza (oltre `serpeggia.piano`) la svolta costa 4 volte; in piano invariata.
+  Il caso: mediana fra apici consecutivi 97 → 247 m, inversioni 3,8 → 2,7 per km, p95 invariata.
+- Misura (4 semi, main → ramo), mulattiere e sentieri: inversioni (entro 120 m) per km −10–17 %; mediana fra apici
+  82–253 → 167–352 m sui semi di montagna (570549, 42424, 327914); pendenza p95 uguale o più bassa (327914 mulattiere
+  0,235 → 0,181: girare costa ma salire ripido costa ancora di più); km +1–3 %; punti oltre 5 m dal terreno invariati.
+  Maestre e carrarecce quasi invariate. `VERSIONE_GENERATORE` `+gambe-lunghe-1`.
+
 ## Villaggi: niente vicoli vuoti né sentieri verso il nulla (02/12/2026) — fatto, misurato, da provare
 
 Segnalato dall'utente («come tanti»): un villaggio in pendio con vie e terra battuta senza case (una via a U con lo
