@@ -2886,7 +2886,7 @@ function* preparaMondo(desc) {
   const pp = creaPonti(dati.attraversamenti, dati.altezza, strade.quotaSuolo);
   yield 'acque e ponti';
   const posVeg = yield* posizionaVegetazioneAPezzi({
-    heights, cols: meta.cols, cell: meta.cellSize, cx, cz, acqua: dati,
+    heights, fine: meta.fine, cols: meta.cols, cell: meta.cellSize, cx, cz, acqua: dati,
     copertura: coperturaMondo(carta, Calendar.stagione), seme: carta.seme, carta,
     piani: [...(carta.luoghi || []).flatMap((l) => l.piani || []),
       ...(carta.siti || []).filter((s) => s.tipo === 'villaggio' || s.tipo === 'ovile' || s.tipo === 'eremo').map((s) => pianoDelSito(s)),
