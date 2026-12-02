@@ -1541,6 +1541,118 @@ function fondiConvergenti(carta) {
 }
 
 /**
+ * Strade parallele in un tronco comune (segnalato dall'utente: coppie di strade dritte e parallele a poche centinaia di
+ * metri l'una dall'altra per chilometri; «la seconda deve innestarsi sulla prima, oppure non va creata»). Due rami della
+ * rete passano per celle diverse (1 km) ma nel tracciato fine scendono nello stesso fondovalle e corrono affiancati a
+ * 150–350 m. Dove un tratto corre parallelo (|cos| ≥ `parallelo`) a un altro più importante (classe; a parità il più
+ * lungo) entro `distanza` m per almeno `minimo` m, il pezzo parallelo si sostituisce: raccordo fino al tronco nel punto
+ * più vicino all'inizio del tratto parallelo, il tronco stesso, raccordo di ritorno nel punto più vicino alla fine. Il
+ * pezzo in comune è lo stesso tracciato del tronco (stesse quote e attraversamenti): una strada sola.
+ */
+export const TRONCO = { distanza: 600, minimo: 500, parallelo: 0.7, passo: 4, finestra: 12, buco: 10, giro: 1.6, giroExtra: 60, terzo: 0.34 };
+function troncoComune(carta) {
+  const t0 = performance.now(), s = stradeScena(carta), T = s.tratti, P = TRONCO;
+  const rango = (t) => RANGO[t.classe] ?? 0, lunghezza = (f) => { let l = 0; for (let i = 1; i < f.x.length; i++) l += Math.hypot(f.x[i] - f.x[i - 1], f.z[i] - f.z[i - 1]); return l; };
+  const valido = (t) => t.fine && t.fine.x.length > 40 && !t.fine.acqua;
+  const L = T.map((t) => (valido(t) ? lunghezza(t.fine) : 0));
+  const maggiore = (o, a) => rango(T[o]) > rango(T[a]) || (rango(T[o]) === rango(T[a]) && L[o] > L[a]);
+  // Indice dei punti (uno ogni `passo`) per celle di `distanza` m.
+  const C = P.distanza, punti = new Map();
+  T.forEach((t, id) => { if (!valido(t)) return; const f = t.fine;
+    for (let j = 0; j < f.x.length; j += P.passo) { const k = Math.floor(f.x[j] / C) * 1000003 + Math.floor(f.z[j] / C); (punti.get(k) || punti.set(k, []).get(k)).push(id, j); } });
+  const ordine = T.map((t, id) => id).filter((id) => valido(T[id])).sort((a, b) => (rango(T[a]) - rango(T[b])) || (L[a] - L[b]));
+  let fusi = 0, metri = 0;
+  const cambiati = new Set();
+  for (const a of ordine) {
+    const t = T[a], f = t.fine, m = f.x.length;
+    const s0 = new Float64Array(m); for (let i = 1; i < m; i++) s0[i] = s0[i - 1] + Math.hypot(f.x[i] - f.x[i - 1], f.z[i] - f.z[i - 1]);
+    // Per ogni campione: per ogni tronco parallelo entro `distanza`, il suo punto più vicino.
+    const camp = [];
+    const W = P.finestra;
+    for (let i = W; i < m - W; i += P.passo) {
+      const dx = f.x[i + W] - f.x[i - W], dz = f.z[i + W] - f.z[i - W], dl = Math.hypot(dx, dz) || 1;
+      const cx = Math.floor(f.x[i] / C), cz = Math.floor(f.z[i] / C);
+      const per = new Map();
+      for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) {
+        const l = punti.get((cx + u) * 1000003 + cz + v);
+        if (l) for (let q = 0; q < l.length; q += 2) {
+          const o = l[q], j = l[q + 1];
+          if (o === a || T[o].ramo === t.ramo || cambiati.has(o) || !maggiore(o, a)) continue;
+          const g = T[o].fine;
+          if (j < W || j >= g.x.length - W) continue;
+          const d = Math.hypot(g.x[j] - f.x[i], g.z[j] - f.z[i]);
+          if (d > C) continue;
+          const pr = per.get(o);
+          if (pr && d >= pr.d) continue;
+          const gx = g.x[j + W] - g.x[j - W], gz = g.z[j + W] - g.z[j - W], gl = Math.hypot(gx, gz) || 1;
+          if (Math.abs((dx * gx + dz * gz) / (dl * gl)) < P.parallelo) continue;
+          per.set(o, { o, j, d });
+        }
+      }
+      camp.push({ i, per });
+    }
+    // Corse parallele a ciascun tronco (buchi fino a `buco` campioni); la più lunga oltre `minimo`.
+    let corsa = null;
+    const candidati = new Set(); for (const c of camp) for (const o of c.per.keys()) candidati.add(o);
+    for (const o of candidati) {
+      let cur = null, buco = 0;
+      const chiudi = () => { if (cur && s0[cur.fine] - s0[cur.inizio] >= P.minimo && (!corsa || s0[cur.fine] - s0[cur.inizio] > s0[corsa.fine] - s0[corsa.inizio])) corsa = cur; cur = null; };
+      for (const c of camp) {
+        const b0 = c.per.get(o);
+        if (b0) { if (!cur) cur = { o, inizio: c.i, fine: c.i, lista: [] }; cur.fine = c.i; cur.lista.push({ i: c.i, best: b0 }); buco = 0; continue; }
+        if (cur && ++buco > P.buco) { chiudi(); buco = 0; }
+      }
+      chiudi();
+    }
+    if (!corsa) continue;
+    const g = T[corsa.o].fine, lista = corsa.lista, nT = Math.max(1, Math.floor(lista.length * P.terzo));
+    let p0 = lista[0], p1 = lista[lista.length - 1];
+    for (let q = 0; q < nT; q++) if (lista[q].best.d < p0.best.d) p0 = lista[q];
+    for (let q = lista.length - nT; q < lista.length; q++) if (lista[q].best.d < p1.best.d) p1 = lista[q];
+    const i0 = p0.i, i1 = p1.i, j0 = p0.best.j, j1 = p1.best.j;
+    if (i1 - i0 < 20 || Math.abs(j1 - j0) < 20 || i0 < 2 || i1 > m - 3) continue;
+    // Raccordi cercati come le strade (o un passo, se vicini); niente giri.
+    const raccordo = (ax, az, bx, bz) => {
+      const d = Math.hypot(bx - ax, bz - az);
+      if (d < FUSIONE.raccordo) return { x: [], z: [], h: null, tipo: [], at: [] };
+      const r = tracciaTratto(carta, { classe: t.classe, px: Float64Array.from([ax, bx]), pz: Float64Array.from([az, bz]) });
+      if (!r.ok || r.x.length < 3) return null;
+      let l = 0; for (let q = 1; q < r.x.length; q++) l += Math.hypot(r.x[q] - r.x[q - 1], r.z[q] - r.z[q - 1]);
+      if (l > P.giro * d + P.giroExtra) return null;
+      return { x: Array.from(r.x).slice(1, -1), z: Array.from(r.z).slice(1, -1), h: Array.from(r.h).slice(1, -1), tipo: Array.from(r.tipo).slice(1, -1), at: [] };
+    };
+    const r0 = raccordo(f.x[i0], f.z[i0], g.x[j0], g.z[j0]), r1 = raccordo(g.x[j1], g.z[j1], f.x[i1], f.z[i1]);
+    if (!r0 || !r1) continue;
+    // Quote dei raccordi: dalla quota del tratto a quella del tronco, correggendo lo scarto in modo lineare.
+    const aggiusta = (r, ha, hb) => { const n = r.x.length; if (!n) return; const da = ha - r.h[0], db = hb - r.h[n - 1];
+      for (let q = 0; q < n; q++) r.h[q] += da + (db - da) * (n > 1 ? q / (n - 1) : 0); };
+    aggiusta(r0, f.h[i0], g.h[j0]); aggiusta(r1, g.h[j1], f.h[i1]);
+    const verso = j1 >= j0 ? 1 : -1, x = [], z = [], h = [], tipo = [], at = [];
+    const aggiungi = (X, Z, H, TP) => { for (let q = 0; q < X.length; q++) { x.push(X[q]); z.push(Z[q]); h.push(H[q]); tipo.push(TP[q]); } };
+    for (let i = 0; i <= i0; i++) { x.push(f.x[i]); z.push(f.z[i]); h.push(f.h[i]); tipo.push(f.tipo[i]); }
+    for (const q of f.attraversamenti ?? []) if (q.b <= i0) at.push({ ...q });
+    aggiungi(r0.x, r0.z, r0.h, r0.tipo);
+    const baseG = x.length;
+    for (let j = j0; verso > 0 ? j <= j1 : j >= j1; j += verso) { x.push(g.x[j]); z.push(g.z[j]); h.push(g.h[j]); tipo.push(g.tipo[j]); }
+    for (const q of g.attraversamenti ?? []) {
+      const lo = Math.min(j0, j1), hi = Math.max(j0, j1);
+      if (q.a < lo || q.b > hi) continue;
+      const qa = verso > 0 ? q.a - j0 : j0 - q.b, qb = verso > 0 ? q.b - j0 : j0 - q.a;
+      at.push({ ...q, a: baseG + qa, b: baseG + qb });
+    }
+    aggiungi(r1.x, r1.z, r1.h, r1.tipo);
+    const baseF = x.length - i1;
+    for (let i = i1; i < m; i++) { x.push(f.x[i]); z.push(f.z[i]); h.push(f.h[i]); tipo.push(f.tipo[i]); }
+    for (const q of f.attraversamenti ?? []) if (q.a >= i1) at.push({ ...q, a: q.a + baseF, b: q.b + baseF });
+    t.fine = { ...f, x: Float64Array.from(x), z: Float64Array.from(z), h: Float64Array.from(h), tipo: Uint8Array.from(tipo), attraversamenti: at,
+    };   // i piazzali del pezzo tolto li scarta quotePiazzali (meno di 3 punti sull'arco)
+    cambiati.add(a); fusi++; metri += s0[i1] - s0[i0];
+  }
+  if (fusi) { s.indice = new Map(); s.piazzali = new Map(); T.forEach((t, id) => { if (t.fine) indicizza(s, id); }); }
+  carta.strade.info.tronchi = { tratti: fusi, km: Math.round(metri / 100) / 10, ms: Math.round(performance.now() - t0) };
+}
+
+/**
  * Stessa quota dove le strade si incontrano (segnalato dall'utente, seme 825636, villaggio 40: gradino di 7,5 m
  * all'incrocio). Ogni tratto calcola la sua quota da solo: un guado o un ponte vicino al capo la sposta, e due strade che
  * finiscono nello stesso punto arrivavano a quote diverse. Qui, dopo tutti i tratti: (1) capi entro `NODI.capo` m l'uno
@@ -1845,6 +1957,7 @@ export function precalcolaStrade(carta, avanzamento = null, tracciati = null) {
   tornantiSuAltre(carta);
   togliSullAcqua(carta);
   fondiConvergenti(carta);
+  troncoComune(carta);
   quoteNodi(carta);
   quoteAffiancate(carta);
   quotePiazzali(carta);
