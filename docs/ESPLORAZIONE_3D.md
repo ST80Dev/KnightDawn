@@ -5029,6 +5029,21 @@ pendio (le terrazze) e la pendenza vera non si vedeva.
 - Non risolto: pochi apici ancora ripidi (570549 sentiero 77150,51396 71 %; 327914 mulattiera 43100,70659 52 %).
   `VERSIONE_GENERATORE` `+ritraccia-ripidi-1`.
 
+## Raccordi corti fra strade vicine (02/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente (approvata col cardine): due strade vicine in linea d'aria che sulla rete si raggiungono solo con
+un giro lungo. Il tronco comune per le parallele è stato provato e lasciato (ramo strade-tronco, non unito): le
+«parallele» più lunghe erano gambe lunghe di tornanti delle carrarecce, che l'utente vuole tenere.
+- `STRADE.carta.raccordiCorti` (collegaRaccordiCorti, dopo le strade fra villaggi): fra due celle della rete a
+  `min`–`max` km (1–2) in linea d'aria che sulla rete distano più di `rapporto`× (4) e almeno `minimo` km (4), una
+  mulattiera (sentiero oltre `quotaSentiero`) se non supera `pratico`× (1,8) la linea d'aria; uno per zona (`zona` 3 km),
+  prima dove si risparmia di più. In `carta.strade.info.raccordiCorti` numero, km e i primi punti.
+- Misura (4 semi, main → ramo): raccordi 17/12/17/13 per seme (17–27 km sulla Carta); zone con coppie vicine ma lontane
+  sulla rete 33/27/22/20 → 25/19/17/16 (le restanti: raccordo troppo lungo, fiume o crinale in mezzo); km di mulattiere
+  +22–45 per seme, maestre e carrarecce invariate; tornanti e pendenza p95 per classe invariati; metri di mulattiera
+  oltre 25 % su 10 m un po' in più (327914 304 → 396, 825636 31 → 90: i raccordi salgono versanti); tempo delle strade
+  +1–4 %. `VERSIONE_GENERATORE` `+raccordi-corti-1`.
+
 ## Villaggi: niente vicoli vuoti né sentieri verso il nulla (02/12/2026) — fatto, misurato, da provare
 
 Segnalato dall'utente («come tanti»): un villaggio in pendio con vie e terra battuta senza case (una via a U con lo
