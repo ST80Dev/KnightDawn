@@ -92,6 +92,8 @@ export const STRADE = {
                                 // pmax (segnalato dall'utente: «in discesa a cavallo è insostenibile»): girare costava più
                                 // che salire ripido. Ora il ripido costa col quadrato oltre `comodo` (`ripido`): con 400
                                 // per le strade strette diagonali lunghe a mezza costa e pochi tornanti larghi.
+    svoltaPendenza: 4,          // × svolta in pendenza (oltre `serpeggia.piano`): scale di tornanti con apici a 30–100 m
+                                // (570549, 42660,65320) → gambe lunghe in traverso; da tenere d'occhio la p95 (vedi sopra)
     acqua: 40,                  // attraversare acqua non guadabile: × questo per metro (il ponte più corto)
     guado: 4,
     passo: 5,                   // m tra i punti del tracciato finale
@@ -1055,7 +1057,7 @@ function* tracciaTrattoAPezzi(carta, tr, W = STRADE.scena.corridoio) {
       // (segnalato dall'utente: strade dritte per 5–7 km).
       // In pendenza invece lineare, come nella #405: col quadrato un'inversione spezzata in più curve medie costava poco e
       // tornavano le scale di tornanti stretti (segnalato dall'utente dopo la #412: «siamo tornati da capo con i tornanti»).
-      if (pk >= 0) { const sv = (1 - (ux * DX[v] + uz * DY[v]) / LUNGO[v]) / 2; costo += S.svolta[tr.classe] * (sv + inPiano * (sv * sv - sv)); }
+      if (pk >= 0) { const sv = (1 - (ux * DX[v] + uz * DY[v]) / LUNGO[v]) / 2; costo += S.svolta[tr.classe] * ((1 - inPiano) * S.svoltaPendenza * sv + inPiano * sv * sv); }
       const nd = d + costo;
       if (nd < dist[kk]) { dist[kk] = nd; da[kk] = k; coda.spingi(kk, nd); }
     }
