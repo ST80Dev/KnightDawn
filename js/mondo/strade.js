@@ -96,6 +96,8 @@ export const STRADE = {
                                 // pmax (segnalato dall'utente: «in discesa a cavallo è insostenibile»): girare costava più
                                 // che salire ripido. Ora il ripido costa col quadrato oltre `comodo` (`ripido`): con 400
                                 // per le strade strette diagonali lunghe a mezza costa e pochi tornanti larghi.
+    svoltaParete: { da: 0.58, a: 0.84, fattore: 6 },   // svolta × (1 + fattore) dove il versante vero è fra 30° e 40°+:
+                                // i tornanti cadono su spalle e dossi, non a metà parete (pareti di taglio fra le gambe)
     svoltaPendenza: 4,          // × svolta in pendenza (oltre `serpeggia.piano`): scale di tornanti con apici a 30–100 m
                                 // (570549, 42660,65320) → gambe lunghe in traverso; da tenere d'occhio la p95 (vedi sopra)
     troppoRipido: { fattore: 1.25, metri: 40, largo: 2 },   // ri-tracciato in un corridoio più largo (tracciaTrattoAPezzi)
@@ -1148,7 +1150,16 @@ function* tracciaTrattoBase(carta, tr, W = STRADE.scena.corridoio) {
       // (segnalato dall'utente: strade dritte per 5–7 km).
       // In pendenza invece lineare, come nella #405: col quadrato un'inversione spezzata in più curve medie costava poco e
       // tornavano le scale di tornanti stretti (segnalato dall'utente dopo la #412: «siamo tornati da capo con i tornanti»).
-      if (pk >= 0) { const sv = (1 - (ux * DX[v] + uz * DY[v]) / LUNGO[v]) / 2; costo += S.svolta[tr.classe] * ((1 - inPiano) * S.svoltaPendenza * sv + inPiano * sv * sv); }
+      if (pk >= 0) {
+        const sv = (1 - (ux * DX[v] + uz * DY[v]) / LUNGO[v]) / 2;
+        let parete = 1;
+        if (sv > 0.25) {                         // solo per le svolte vere: pendenza del versante nella cella della svolta
+          const hh = hv ?? hq, gx = (c > 0 && c < nx - 1) ? (hh[k + 1] - hh[k - 1]) / (2 * g) : 0, gz = (r > 0 && r < nz - 1) ? (hh[k + nx] - hh[k - nx]) / (2 * g) : 0;
+          const pv = Math.hypot(gx || 0, gz || 0);
+          parete = 1 + S.svoltaParete.fattore * smoothstep(S.svoltaParete.da, S.svoltaParete.a, pv);
+        }
+        costo += S.svolta[tr.classe] * parete * ((1 - inPiano) * S.svoltaPendenza * sv + inPiano * sv * sv);
+      }
       const nd = d + costo;
       if (nd < dist[kk]) { dist[kk] = nd; da[kk] = k; coda.spingi(kk, nd); }
     }
