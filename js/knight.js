@@ -31,13 +31,18 @@ const TRAVEL_COST = [
 // Scala dei ranghi del cavaliere (progressione sociale, non livelli RPG).
 // Vedi docs/EARLY_GAME.md §2. Il rango sblocca accesso e opportunità; i bonus
 // passivi restano modesti. La partita inizia da 'garzone' (Età della Veglia).
+// Sette ranghi, nomi decisi con l'utente il 2/12/2026 (i ruoli delle vie, docs/FACTIONS.md §3, sono un'altra cosa).
 const RANGHI = [
   { id: 'garzone',  nome: 'Garzone' },
   { id: 'scudiero', nome: 'Scudiero' },
   { id: 'errante',  nome: 'Cavaliere Errante' },
-  { id: 'ventura',  nome: 'Cavaliere di Ventura' },
-  { id: 'campione', nome: 'Campione' },
+  { id: 'esperto',  nome: 'Cavaliere Esperto' },
+  { id: 'maestro',  nome: 'Cavaliere Maestro' },
+  { id: 'veterano', nome: 'Cavaliere Veterano' },
+  { id: 'leggenda', nome: 'Cavaliere Leggenda' },
 ];
+// Ranghi dei salvataggi di prima (scala a cinque): «Cavaliere di Ventura» era il gradino dopo l'Errante, «Campione» l'ultimo.
+const RANGHI_VECCHI = { ventura: 'esperto', campione: 'veterano' };
 
 // Recupero Forza e Salute per tipo di sosta.
 const RECOVERY = {
@@ -165,6 +170,14 @@ const Knight = {
 
   // Promozione di rango: imposta rango/titolo e applica un bonus modesto a un
   // cap (EARLY_GAME.md §2). Ritorna true se la promozione è avvenuta.
+  /** Rango letto da un salvataggio (anche di prima della scala a sette): id valido, e titolo coerente. */
+  normalizzaRango(rango) {
+    const id = RANGHI_VECCHI[rango] ?? rango;
+    const r = RANGHI.find(x => x.id === id) ?? RANGHI[0];
+    this.rango = r.id;
+    this.titolo = r.nome;
+  },
+
   promuovi(rango) {
     const r = RANGHI.find(x => x.id === rango);
     if (!r) return false;

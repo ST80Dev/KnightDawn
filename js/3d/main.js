@@ -70,6 +70,10 @@ const PROVA_PRESTAZIONI = PARAMETRI.has('prova');             // percorso di pro
 // ?visita: come ?prova (niente menu né salvataggi, &centro=x,z) ma senza il giro automatico delle prestazioni: per guardare
 // un punto (link di prova delle PR). Segnalato dall'utente il 30/11: ?prova faceva partire 35 s di misure a ogni controllo.
 const VISITA = PARAMETRI.has('visita');
+// `&rango=<id>` (garzone, scudiero, errante, esperto, maestro, veterano, leggenda): solo per guardare l'abito di quel
+// rango fuori dalla Storia; cambia il modello, non lo stato del cavaliere.
+const RANGO_URL = PARAMETRI.get('rango');
+const rangoDaVedere = () => (RANGO_URL && !inStoria() ? RANGO_URL : Knight.rango);
 // Modalità reale: la Carta e le Scene sul rilievo vero di Nord Marche e Romagna. Si sceglie nel menu d'avvio («Mondo»), con
 // partite a parte (Save.mondo). ?mondo=reale da solo è la scorciatoia di sviluppo: parte come il percorso di prova (niente
 // menu, niente salvataggi letti né scritti; &centro=x,z); con ?storia o ?libera usa invece le partite del mondo reale.
@@ -1402,7 +1406,7 @@ const DIREZIONI = ['a nord', 'a nord-est', 'a est', 'a sud-est', 'a sud', 'a sud
 function aggiornaAvvisi(dt) {
   if (!avvisi || (_tAvvisi += dt) < 1) return;
   _tAvvisi = 0;
-  knight?.abito(abitoPerRango(Knight.rango));   // l'abito cambia solo quando cambia il livello
+  knight?.abito(abitoPerRango(rangoDaVedere()));   // l'abito cambia solo quando cambia il livello
   aggiornaLivrea();                              // colori e stemma: solo quando cambiano signore, insegne o Onore
   controllaServizio();                           // G3 passo 3: prova, paga del signore
   controllaBorghiNemici();                       // G3 passo 3: porte chiuse ai colori nemici, riconoscimento
@@ -3185,7 +3189,7 @@ function ripristinaCavallo(sc) {
 function posizionaCavaliere(x, z, direzione) {
   x += scostamento.x; z += scostamento.z;
   if (!knight) {
-    knight = createKnight(suolo, { x, z, direzione }, ostacoli, abitoPerRango(Knight.rango));
+    knight = createKnight(suolo, { x, z, direzione }, ostacoli, abitoPerRango(rangoDaVedere()));
     scene.add(knight.object);
   } else {
     Object.assign(knight.stato, { x, z, direzione, velocita: 0, velAngolare: 0, velEffettiva: 0 });

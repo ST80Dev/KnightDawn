@@ -51,17 +51,19 @@ non power-creep). Riempie il `[TBD] Sistema di progressione` del GDD §2.
 **Livello e ruolo** [deciso con l'utente, 28/11/2026: nomi comprensibili, «Bannerale» tolto perché in italiano non si
 capisce]. Due cose distinte: il **livello** dice quanto il cavaliere ha vissuto e viene dall'**Esperienza**; il **ruolo**
 dice a chi serve e viene dalla via scelta all'investitura (`docs/FACTIONS.md` §3). Nel gioco si leggono insieme:
-«Rodrick, Veterano, Capitano della casata Corvin»; «Rodrick, Cavaliere Provato, Capitano di ventura».
+«Rodrick, Cavaliere Maestro, Capitano della casata Corvin»; «Rodrick, Cavaliere Esperto, Capitano di ventura».
+[Nomi dei livelli rivisti con l'utente il 2/12/2026: sette ranghi, `RANGHI` in `js/knight.js`; i salvataggi di prima
+leggono «ventura» come Cavaliere Esperto e «campione» come Cavaliere Veterano.]
 
 | Livello (Esperienza) | Fase | Ruolo, via giurata | Ruolo, via della ventura | Sblocca |
 |---|---|---|---|---|
 | **Garzone** | Veglia | — | — | lavori umili, mercato base, primo ronzino |
 | **Scudiero** | Veglia | — | — | maestro d'armi, prime armi vere, piccole missioni fuori porta |
 | **Cavaliere Errante** | investitura | Cavaliere al servizio di una casata | Cavaliere di ventura | libertà sulla mappa, contratti, 1° compagno |
-| **Cavaliere Provato** | inizio | Cavaliere della casata | Capitano di ventura | corti minori, 1° covo |
-| **Veterano** | metà | Capitano della casata (stendardo, comanda uomini) | Condottiero | più compagni, contratti grandi |
-| **Campione** | avanzata | Campione della casata | Campione | corti maggiori, contratti d'élite |
-| **Leggenda** | fine | Leggenda | Leggenda | i racconti precedono il cavaliere (S8) |
+| **Cavaliere Esperto** | inizio | Cavaliere della casata | Capitano di ventura | corti minori, 1° covo |
+| **Cavaliere Maestro** | metà | Capitano della casata (stendardo, comanda uomini) | Condottiero | più compagni, contratti grandi |
+| **Cavaliere Veterano** | avanzata | Campione della casata | Campione | corti maggiori, contratti d'élite |
+| **Cavaliere Leggenda** | fine | Leggenda | Leggenda | i racconti precedono il cavaliere (S8) |
 
 Il ruolo sale con la reputazione presso chi si serve e con le nomine (evento narrativo), ma non supera il livello di una
 colonna: un Cavaliere Errante non diventa Capitano. Cambiando via si cambia colonna allo stesso gradino, se la nuova

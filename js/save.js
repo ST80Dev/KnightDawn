@@ -114,7 +114,7 @@ const Save = {
     const k = blob.knight;
     Knight.nome     = k.nome;
     Knight.titolo   = k.titolo;
-    Knight.rango    = k.rango || 'garzone';
+    Knight.normalizzaRango(k.rango || 'garzone');   // anche i ranghi della scala di prima (ventura, campione)
     Knight.forza    = k.forza;
     Knight.volonta  = k.volonta;
     Knight.salute   = k.salute;

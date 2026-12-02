@@ -82,7 +82,7 @@ Si definisce attraverso le scelte di gioco:
 
 **Progressione per ranghi.** Il cavaliere non parte tale: inizia come **garzone
 di stalla** nella Veglia e sale di **livello** con l'Esperienza (Garzone → Scudiero → Cavaliere Errante →
-Cavaliere Provato → Veterano → Campione → Leggenda), con un **ruolo** secondo la via (giurato: fino a Capitano e
+Cavaliere Esperto → Cavaliere Maestro → Cavaliere Veterano → Cavaliere Leggenda; nomi rivisti il 2/12/2026), con un **ruolo** secondo la via (giurato: fino a Capitano e
 Campione della casata; di ventura: Capitano di ventura, Condottiero). Livelli e ruoli sbloccano
 *accesso e opportunità* (corti, contratti, covi, compagni) con bonus modesti —
 niente albero abilità. Dettaglio completo (apertura, azioni, mercato) in

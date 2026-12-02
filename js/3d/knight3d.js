@@ -96,25 +96,33 @@ const COL = {
   legno:       { color: '#6b4a2c' },
   fessura:     { color: '#0c0906' },
   // Abiti dei livelli bassi (docs/GRAFICA_3D.md, «Aspetto del cavaliere per livello»): stoffe e cuoio opachi.
-  lana:        { color: '#6e5c44' },   // tunica e cappuccio del garzone
+  lana:        { color: '#6e5c44' },   // tunica del garzone
   lanaScura:   { color: '#463a2e' },   // calze
   imbottito:   { color: '#8c7350' },   // giaco imbottito dello scudiero
   cuoioChiaro: { color: '#6a4628' },   // stivali, guanti, cinghie
-  pelle:       { color: '#a8806a' },   // mani del garzone (il volto resta in ombra sotto il cappuccio)
+  pelle:       { color: '#a8806a' },   // viso, collo e mani nude
+  capelli:     { color: '#3b2a1c' },   // capelli, sopracciglia e barba
+  grigio:      { color: '#8e8983' },   // barba brizzolata del Cavaliere Maestro
 };
 
 /**
- * Abiti per livello (tranche A, G1 passo 6; deciso con l'utente il 30/11/2026). Stessi snodi e misure del corpo per tutti:
- * - garzone: cappuccio di lana con mantellina, tunica fino al ginocchio, cintura, calze e scarpe; niente armi;
- * - scudiero: cuffia di maglia, giaco imbottito, spada corta, scudo tondo di legno;
- * - errante: cavaliere inesperto, **senza elmo**: cuffia di maglia, maglia sotto la sopravveste, spada, scudo, mantello,
- *   speroni dorati;
- * - veterano: il modello di prima (grande elmo, spallacci, schinieri), per la tranche C.
+ * Abiti per rango (docs/GRAFICA_3D.md, «Aspetto del cavaliere per livello»; teste decise con l'utente il 2/12/2026). Un
+ * abito per ognuno dei sette ranghi (js/knight.js, RANGHI), stessi snodi e misure del corpo. Il corpo cresce di pezzi:
+ * stoffa → giaco → maglia e sopravveste → gambe di piastra → braccia e spallacci → gorgiera. La testa dice il rango:
+ * - garzone: testa nuda, capelli e barba; tunica di lana, niente armi;
+ * - scudiero: cappello di ferro a tesa larga, viso scoperto; giaco imbottito, spada corta, scudo tondo;
+ * - errante: camaglio di maglia aperto sul viso e cervelliera; maglia e sopravveste, spada, scudo, mantello, speroni;
+ * - esperto: bacinetto aperto a punta con nasale, camaglio; in più gambe di piastra;
+ * - maestro: bacinetto con la visiera alzata, barba brizzolata; in più braccia di piastra e spallacci;
+ * - veterano: bacinetto con la visiera a becco chiusa; armatura completa con gorgiera;
+ * - leggenda: grande elmo decorato (corona, croce dorata), armatura completa.
+ * Viso (occhi, naso, sopracciglia, barba) solo dove si vede: dal garzone al maestro.
  */
-export const ABITI = ['garzone', 'scudiero', 'errante', 'veterano'];
-/** Abito per il rango del cavaliere (js/knight.js, RANGHI). */
+export const ABITI = ['garzone', 'scudiero', 'errante', 'esperto', 'maestro', 'veterano', 'leggenda'];
+/** Abito per il rango del cavaliere (js/knight.js, RANGHI); i ranghi dei salvataggi di prima: ventura → esperto, campione → veterano. */
 export function abitoPerRango(rango) {
-  return rango === 'garzone' ? 'garzone' : rango === 'scudiero' ? 'scudiero' : rango === 'campione' ? 'veterano' : 'errante';
+  if (ABITI.includes(rango)) return rango;
+  return { ventura: 'esperto', campione: 'veterano' }[rango] ?? 'errante';
 }
 
 // ─── Costruzione del modello ────────────────────────────────────────────
@@ -256,7 +264,7 @@ function gambaStoffa(m, x, abito) {
 
 /** Gamba: anca → coscia → ginocchio → stinco → caviglia → piede. */
 function gamba(m, x, abito = 'veterano') {
-  if (abito !== 'veterano') return gambaStoffa(m, x, abito);
+  if (ABITI.indexOf(abito) < 3) return gambaStoffa(m, x, abito);   // piastra dal Cavaliere Esperto
   const esterno = Math.sign(x) || 1;   // lato esterno della gamba (+X per la sinistra)
   const caviglia = pivot(0, -STINCO, 0, scarpa(m));
 
@@ -307,7 +315,7 @@ function guanto(m, mat = m.acciaioScuro, polsino = true) {
 
 /** Braccio di stoffa, imbottito o di maglia (abiti senza armatura). Stessi snodi del braccio d'armatura. */
 function braccioStoffa(m, x, abito) {
-  const mat = { garzone: m.lana, scudiero: m.imbottito, errante: m.maglia }[abito];
+  const mat = { garzone: m.lana, scudiero: m.imbottito }[abito] ?? m.maglia;
   const mano = abito === 'garzone' ? guanto(m, m.pelle, false) : guanto(m, m.cuoioChiaro);
   const gomito = pivot(0, -0.30, 0,
     tornio([[0.0, 0.02], [0.05, 0.02], [0.052, -0.06], [0.046, -0.2], [0.042, -0.25], [0.0, -0.25]], mat,
@@ -323,7 +331,7 @@ function braccioStoffa(m, x, abito) {
 
 /** Braccio: spalla → braccio → gomito → avambraccio → guanto. Restituisce { spalla, gomito }. */
 function braccio(m, x, abito = 'veterano') {
-  if (abito !== 'veterano') return braccioStoffa(m, x, abito);
+  if (ABITI.indexOf(abito) < 4) return braccioStoffa(m, x, abito);   // piastra dal Cavaliere Maestro
   const esterno = Math.sign(x) || 1;
   const cubitiera = calotta(0.06, 1.3, m.acciaio, 16);
   cubitiera.rotation.x = -Math.PI / 2;                         // cupola rivolta all'indietro (gomito)
@@ -423,34 +431,150 @@ function elmo(m) {
   return g;
 }
 
+/** Sposta un oggetto e lo restituisce. */
+function posa(o, x, y, z) { o.position.set(x, y, z); return o; }
+
+/** Calotta sferica con il polo in alto: `fino` = frazione di π dall'alto (0,5 = mezza sfera). */
+function cupola(r, fino, mat, seg = 16, anelli = 6) {
+  return mesh(new THREE.SphereGeometry(r, seg, anelli, 0, Math.PI * 2, 0, Math.PI * fino), mat);
+}
+
 /**
- * Copricapo che lascia il volto in ombra (niente volto scoperto: con le primitive sembrerebbe un manichino):
- * cappuccio di lana con la punta dietro (garzone) o cuffia di maglia con il camaglio sul collo (scudiero, errante).
- * Origine alla base del collo, come l'elmo.
+ * Testa con il viso (low-poly, come il resto): collo, cranio, occhi, sopracciglia, naso, barba e baffi, capelli.
+ * Origine alla base del collo, come l'elmo. `capelli`: false sotto un copricapo che li nasconde.
  */
-function cappuccio(m, mat, punta) {
+function testaConViso(m, { barba = m.capelli, capelli = true } = {}) {
   const g = new THREE.Group();
-  g.add(tornio([[0.0, -0.06], [0.13, -0.06], [0.125, 0.02], [0.128, 0.12], [0.124, 0.2], [0.106, 0.26],
-    [0.07, 0.295], [0.0, 0.31]], mat, { seg: 18, sz: 1.08 }));
-  // volto in ombra nell'apertura
-  const viso = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 8), m.fessura);
-  viso.scale.set(0.95, 1.15, 0.45);
-  viso.position.set(0, 0.15, 0.112);
-  g.add(viso);
-  // orlo dell'apertura, un poco in rilievo
-  const orlo = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.012, 5, 16), mat);
-  orlo.scale.set(0.95, 1.2, 1);
-  orlo.position.set(0, 0.15, 0.118);
-  g.add(orlo);
-  if (punta) {                                                 // la punta del cappuccio ricade sulla nuca
-    const p = mesh(new THREE.ConeGeometry(0.05, 0.22, 8), mat, 0, 0.2, -0.13);
-    p.rotation.x = -2.3;
-    g.add(p);
+  g.add(cyl(0.048, 0.054, 0.1, 10, m.pelle, 0, 0.05, 0));                          // collo
+  const cranio = new THREE.Mesh(new THREE.SphereGeometry(0.098, 12, 9), m.pelle);
+  cranio.scale.set(0.92, 1.1, 1.0);
+  cranio.position.set(0, 0.175, 0.005);
+  g.add(cranio);
+  for (const sx of [-1, 1]) {
+    g.add(mesh(new THREE.SphereGeometry(0.011, 6, 4), m.fessura, sx * 0.033, 0.19, 0.09));   // occhio
+    const ciglio = box(0.034, 0.009, 0.012, m.capelli, sx * 0.034, 0.207, 0.093);
+    ciglio.rotation.z = sx * -0.15;
+    g.add(ciglio);
+    g.add(mesh(new THREE.SphereGeometry(0.016, 6, 4), m.pelle, sx * 0.088, 0.17, 0.0));     // orecchio
+  }
+  const naso = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.045, 4), m.pelle);
+  naso.rotation.x = Math.PI / 2 + 0.35;                        // punta in avanti e un poco in giù
+  naso.position.set(0, 0.165, 0.103);
+  g.add(naso);
+  // barba: la metà davanti di una fascia di sfera attorno alla mascella, più il mento e i baffi
+  const b = new THREE.Mesh(new THREE.SphereGeometry(0.101, 12, 5, 0, Math.PI, Math.PI * 0.56, Math.PI * 0.3), barba);
+  b.scale.set(0.95, 1.12, 1.02);
+  b.position.set(0, 0.172, 0.01);
+  g.add(b);
+  const mento = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 5), barba);
+  mento.scale.set(1.1, 0.9, 0.8);
+  mento.position.set(0, 0.085, 0.08);
+  g.add(mento);
+  g.add(box(0.056, 0.012, 0.014, barba, 0, 0.143, 0.104));                         // baffi
+  if (capelli) {
+    // calotta dei capelli inclinata all'indietro (la fronte resta scoperta) e la nuca
+    const c = cupola(0.104, 0.42, m.capelli, 14, 6);
+    c.scale.set(0.95, 1.08, 1.03);
+    c.rotation.x = -0.32;
+    c.position.set(0, 0.178, -0.004);
+    g.add(c);
+    const nuca = new THREE.Mesh(new THREE.SphereGeometry(0.103, 10, 4, Math.PI, Math.PI, Math.PI * 0.38, Math.PI * 0.27), m.capelli);
+    nuca.scale.set(0.95, 1.1, 1.03);
+    nuca.position.set(0, 0.175, 0.0);
+    g.add(nuca);
   }
   return g;
 }
 
-/** Mantellina del cappuccio o camaglio della cuffia: sulle spalle, sopra il busto (non gira con la testa). */
+/** Camaglio di maglia aperto sul viso: copre testa, orecchie e nuca, lascia fuori viso e barba. */
+function camaglio(m) {
+  const c = new THREE.Mesh(new THREE.SphereGeometry(0.113, 14, 8, Math.PI / 2 + 0.78, Math.PI * 2 - 1.56, 0, Math.PI * 0.8),
+    m.maglia);
+  c.scale.set(1.0, 1.12, 1.06);
+  c.position.set(0, 0.172, 0.0);
+  return c;
+}
+
+/** Bacinetto a punta (aperto sopra gli occhi); `chiuso`: scende fino al collo e chiude il viso. */
+function bacinetto(m, chiuso = false) {
+  const profilo = chiuso
+    ? [[0.0, 0.02], [0.118, 0.025], [0.126, 0.12], [0.122, 0.2], [0.104, 0.27], [0.06, 0.325], [0.0, 0.365]]
+    : [[0.121, 0.205], [0.116, 0.255], [0.09, 0.3], [0.05, 0.335], [0.0, 0.37]];
+  return tornio(profilo, m.acciaio, { seg: 20, sz: 1.08 });
+}
+
+/** Testa per abito (vedi ABITI): viso, capelli e copricapo. Origine alla base del collo. */
+function testaPerAbito(m, abito) {
+  const g = new THREE.Group();
+  if (abito === 'leggenda') {
+    g.add(elmo(m));
+    // corona d'oro attorno alla cima dell'elmo (un cilindro aperto con il bordo alto a punte: un solo oggetto) e una
+    // croce dorata sopra (una sola forma estrusa)
+    const corona = new THREE.CylinderGeometry(0.12, 0.124, 0.05, 12, 1, true);
+    const p = corona.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      if (p.getY(i) > 0 && Math.round(Math.atan2(p.getZ(i), p.getX(i)) / (Math.PI / 6)) % 2 === 0) p.setY(i, 0.055);
+    }
+    corona.computeVertexNormals();
+    const oro = m.ottone.clone();
+    oro.side = THREE.DoubleSide;
+    const c = mesh(corona, oro, 0, 0.262, 0);
+    c.scale.set(1, 1, 1.1);
+    g.add(c);
+    const croce = new THREE.Shape();
+    for (const [x, y] of [[-0.008, 0], [0.008, 0], [0.008, 0.05], [0.03, 0.05], [0.03, 0.066], [0.008, 0.066], [0.008, 0.09],
+      [-0.008, 0.09], [-0.008, 0.066], [-0.03, 0.066], [-0.03, 0.05], [-0.008, 0.05]]) croce[x === -0.008 && y === 0 ? 'moveTo' : 'lineTo'](x, y);
+    const cg = new THREE.ExtrudeGeometry(croce, { depth: 0.014, bevelEnabled: false });
+    cg.translate(0, 0, -0.007);
+    g.add(mesh(cg, m.ottone, 0, 0.315, 0));
+    return g;
+  }
+  if (abito === 'veterano') {
+    g.add(bacinetto(m, true));
+    // visiera a becco abbassata, con le fessure per gli occhi
+    const becco = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.16, 10), m.acciaio);
+    becco.rotation.x = Math.PI / 2;
+    becco.scale.set(1.15, 1, 0.9);
+    becco.position.set(0, 0.155, 0.135);
+    g.add(becco);
+    for (const sx of [-1, 1]) {
+      const f = box(0.05, 0.012, 0.03, m.fessura, sx * 0.034, 0.19, 0.128);
+      f.rotation.y = sx * 0.4;
+      g.add(f);
+    }
+    for (const sx of [-1, 1]) g.add(mesh(new THREE.SphereGeometry(0.014, 6, 4), m.ottone, sx * 0.122, 0.2, 0.02));   // perni
+    return g;
+  }
+  const scoperto = abito === 'garzone';
+  g.add(testaConViso(m, { barba: abito === 'maestro' ? m.grigio : m.capelli, capelli: scoperto || abito === 'scudiero' }));
+  if (abito === 'scudiero') {
+    // cappello di ferro a tesa larga (da fante)
+    g.add(posa(cupola(0.112, 0.46, m.acciaio, 16, 5), 0, 0.188, 0));
+    const tesa = tornio([[0.2, 0.19], [0.17, 0.198], [0.11, 0.23]], m.acciaio, { seg: 20 });
+    tesa.material = tesa.material.clone();
+    tesa.material.side = THREE.DoubleSide;                     // la tesa si vede anche da sotto
+    g.add(tesa);
+  } else if (abito === 'errante') {
+    g.add(camaglio(m));
+    g.add(posa(cupola(0.12, 0.38, m.acciaio, 16, 5), 0, 0.188, 0));   // cervelliera
+  } else if (abito === 'esperto' || abito === 'maestro') {
+    g.add(camaglio(m));
+    g.add(bacinetto(m));
+    if (abito === 'esperto') g.add(box(0.02, 0.08, 0.014, m.acciaio, 0, 0.185, 0.122));     // nasale
+    else {
+      // visiera a becco alzata sulla fronte, con i perni alle tempie
+      const becco = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.15, 10), m.acciaio);
+      becco.rotation.x = -0.35;
+      becco.scale.set(1.1, 1, 0.75);
+      becco.position.set(0, 0.33, 0.07);
+      g.add(becco);
+      for (const sx of [-1, 1]) g.add(mesh(new THREE.SphereGeometry(0.014, 6, 4), m.ottone, sx * 0.125, 0.225, 0.02));
+    }
+  }
+  return g;
+}
+
+/** Camaglio sulle spalle, sopra il busto (non gira con la testa). */
 function mantellina(mat, larga) {
   return tornio([[0.12, 0.6], [0.2, 0.52], [larga, 0.4], [larga + 0.01, 0.36]], mat,
     { seg: 20, sz: 0.72 });
@@ -622,9 +746,12 @@ function applicaLivrea(mod, l) {
 }
 
 function buildModel(abito = 'veterano') {
+  if (!ABITI.includes(abito)) abito = abitoPerRango(abito);
   const m = materiali();
-  const armatura = abito === 'veterano';
-  // Stoffa del busto e della falda: tunica (garzone), giaco imbottito (scudiero), sopravveste (errante, veterano).
+  const liv = ABITI.indexOf(abito);
+  const armatura = liv >= 5;                 // armatura completa (gorgiera): Veterano e Leggenda
+  const cavaliere = liv >= 2;                // sopravveste con lo stemma, spada, scudo a goccia, mantello
+  // Stoffa del busto e della falda: tunica (garzone), giaco imbottito (scudiero), sopravveste (dal Cavaliere Errante).
   const veste = { garzone: m.lana, scudiero: m.imbottito }[abito] ?? m.sopraveste;
   const sotto = { garzone: m.lana, scudiero: m.imbottito }[abito] ?? m.maglia;     // gonnellino sotto la veste
 
@@ -636,7 +763,7 @@ function buildModel(abito = 'veterano') {
 
   // Bacino: gonnellino sotto la veste, e gambe
   corpo.add(tornio([[0.17, 1.02], [0.19, 0.94], [0.205, 0.84], [0.0, 0.84]], sotto,
-    { seg: armatura ? 20 : 14, sz: 0.68 }));
+    { seg: liv >= 3 ? 20 : 14, sz: 0.68 }));
   const gambaD = gamba(m, -ANCA_X, abito);
   const gambaS = gamba(m, ANCA_X, abito);
   corpo.add(gambaD.anca, gambaS.anca);
@@ -664,7 +791,7 @@ function buildModel(abito = 'veterano') {
       m.cuoioChiaro, { seg: 24, sz: 0.69 }));
   }
   let petto = null;
-  if (abito === 'errante' || armatura) {
+  if (cavaliere) {
     // stemma sul petto (G3 passo 2: lo scudetto della casata o il proprio; senza insegne non si vede)
     const geo = new THREE.PlaneGeometry(0.17, 0.2, 6, 1);
     geo.translate(0, 0.27, 0.136);
@@ -672,23 +799,22 @@ function buildModel(abito = 'veterano') {
     busto.add(petto);
   }
 
-  let testa;
-  if (armatura) {
-    // spallacci e gorgiera
+  if (liv >= 4) {
+    // spallacci (dal Cavaliere Maestro)
     for (const sx of [-1, 1]) {
       const sp = spallaccio(m, sx);
       sp.position.set(0.25 * sx, 0.43, 0);
       busto.add(sp);
     }
-    busto.add(tornio([[0.0, 0.46], [0.13, 0.46], [0.11, 0.52], [0.092, 0.58], [0.0, 0.58]], m.acciaio,
-      { seg: 24, sz: 0.95 }));
-    testa = pivot(0, 0.56, 0, elmo(m));                  // grande elmo
-  } else {
-    // cappuccio con mantellina (garzone) o cuffia di maglia con camaglio (scudiero, errante): il volto resta in ombra
-    const mat = abito === 'garzone' ? m.lana : m.maglia;
-    busto.add(mantellina(mat, abito === 'garzone' ? 0.27 : 0.24));
-    testa = pivot(0, 0.56, 0, cappuccio(m, mat, abito === 'garzone'));
   }
+  if (armatura) {
+    busto.add(tornio([[0.0, 0.46], [0.13, 0.46], [0.11, 0.52], [0.092, 0.58], [0.0, 0.58]], m.acciaio,
+      { seg: 24, sz: 0.95 }));                                  // gorgiera
+  } else if (cavaliere) {
+    busto.add(mantellina(m.maglia, 0.24));                     // camaglio sulle spalle
+  }
+  // testa per rango: viso e barba dal Garzone al Maestro, elmo chiuso dal Veterano (testaPerAbito)
+  const testa = pivot(0, 0.56, 0, testaPerAbito(m, abito));
   busto.add(testa);
 
   // Braccia: destro libero, sinistro regge lo scudo
@@ -696,7 +822,7 @@ function buildModel(abito = 'veterano') {
   const braccioS = braccio(m, 0.29, abito);
   busto.add(braccioD.spalla, braccioS.spalla);
   let scudoStemma = null;                    // lo scudo a goccia porta lo stemma (applicaLivrea)
-  if (abito !== 'garzone') {
+  if (liv >= 1) {
     const sc = abito === 'scudiero' ? scudoTondo(m) : scudo(m);
     if (abito !== 'scudiero') scudoStemma = sc;
     sc.rotation.y = Math.PI / 2;               // faccia verso l'esterno (+X)
@@ -707,7 +833,7 @@ function buildModel(abito = 'veterano') {
   braccioD.mano.add(torcia.g);
 
   // Spada al fianco sinistro, inclinata con l'elsa in avanti (corta per lo scudiero)
-  if (abito !== 'garzone') {
+  if (liv >= 1) {
     const spada = spadaNelFodero(m);
     spada.position.set(0.25, 0.04, 0.02);
     spada.rotation.set(0.62, 0, 0.1);
@@ -717,7 +843,7 @@ function buildModel(abito = 'veterano') {
 
   // Mantello appeso dietro le spalle (il pivot c'è sempre: lo muove l'animazione)
   const attaccoMantello = pivot(0, 0.47, -0.15);
-  if (abito === 'errante' || armatura) attaccoMantello.add(mantello(m));
+  if (cavaliere) attaccoMantello.add(mantello(m));
   busto.add(attaccoMantello);
 
   return {
