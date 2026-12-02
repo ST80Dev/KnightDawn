@@ -475,7 +475,7 @@ const COL = {
 };
 
 /** Ciuffo d'erba: fili piegati (due triangoli ciascuno), alla base scuri, in punta chiari. Il colore vero è per istanza. */
-function ciuffoErba(rnd, fili = 14) {
+export function ciuffoErba(rnd, fili = 14) {
   const pos = [], col = [];
   const ca = new THREE.Color(0.62, 0.66, 0.6), cb = new THREE.Color(1.12, 1.12, 1.0);
   for (let k = 0; k < fili; k++) {
@@ -500,7 +500,7 @@ function ciuffoErba(rnd, fili = 14) {
 }
 
 /** Felce: fronde ad arco (strisce che si assottigliano) attorno al centro. */
-function felce(rnd, fronde = 7) {
+export function felce(rnd, fronde = 7) {
   const pos = [], col = [];
   const ca = new THREE.Color(COL.felce[0]), cb = new THREE.Color(COL.felce[1]);
   const S = 5;
@@ -1134,7 +1134,7 @@ const VICINO = { erba: { raggio: 70, max: 12000 }, felce: { raggio: 70, max: 300
  * (altrimenti il retro guarda in basso e resta nero), così prendono la luce come il prato. Niente vento (deciso con
  * l'utente: niente iperrealismo).
  */
-function materialeFili(opz) {
+export function materialeFili(opz) {
   const mat = new THREE.MeshLambertMaterial({ ...opz, side: THREE.DoubleSide });
   mat.onBeforeCompile = (sh) => {
     sh.fragmentShader = sh.fragmentShader

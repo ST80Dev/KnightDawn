@@ -778,6 +778,23 @@ export function climaDelLuogo(carta, x, z) {
   return t >= CLIMI.caldo && u <= CLIMI.secco ? 'caldo' : 'temperato';
 }
 
+/**
+ * Ambiente del luogo per il piede delle mura (muschio, fascia di terra, piante: PIEDE_MURA in js/3d/edifici3d.js):
+ * 'bosco' (foresta, palude), 'monte' (montagna, roccia, o sopra `ALTO_MONTE` m), 'freddo' (neve, ghiaccio, pianura
+ * settentrionale, sotto zero), 'secco' (sabbia, pianura meridionale, caldo e asciutto), altrimenti 'prato'.
+ */
+const ALTO_MONTE = 1100;
+export function ambienteDelLuogo(carta, x, z, quota = 0) {
+  const c = Math.min(carta.cols - 1, Math.max(0, Math.floor(x / carta.cella)));
+  const r = Math.min(carta.rows - 1, Math.max(0, Math.floor(z / carta.cella)));
+  const i = r * carta.cols + c, b = carta.bioma?.[i], t = carta.temperatura?.[i] ?? 8, u = carta.umidita?.[i] ?? 0.5;
+  if (b === BIOMA.MONTAGNA || b === BIOMA.ROCCIA || quota >= ALTO_MONTE) return 'monte';
+  if (b === BIOMA.NEVE || b === BIOMA.GHIACCIO || b === BIOMA.PIANURA_N || t <= 0) return 'freddo';
+  if (b === BIOMA.SABBIA || b === BIOMA.PIANURA_S || (t >= CLIMI.caldo && u <= CLIMI.secco)) return 'secco';
+  if (b === BIOMA.FORESTA || b === BIOMA.PALUDE) return 'bosco';
+  return 'prato';
+}
+
 /** Nome leggibile per la Carta e per F3. */
 export const NOMI_SITI = {
   villaggio: 'villaggio', rovina: 'rovine', abbandonato: 'luogo abbandonato', grotta: 'grotta', eremo: 'eremo',
