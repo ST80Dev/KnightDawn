@@ -703,7 +703,8 @@ const FIUMI_SCENA = {
   // Larghezza e profondità crescono con il bacino (deciso con l'utente: torrenti piccoli alla sorgente, fiumi
   // grandi alle foci e dopo molti affluenti). Semilarghezza = k · bacino^esponente (km²), come nei fiumi veri
   // (larghezza ∝ portata^0,5–0,6): larghezza ~3,5 m a 20 km², ~12 m a 150, ~35 m a 1000, ~65 m a 2500.
-  semilarghezza: { k: 0.3, esponente: 0.6, min: 1.2, max: 70 },
+  // min 0,4 (era 1,2): le teste risalite fino a 3 km² (FIUMI_FINI.testa) crescono col bacino invece di restare larghe 2,4 m.
+  semilarghezza: { k: 0.3, esponente: 0.6, min: 0.4, max: 70 },
   profondita: { base: 0.3, perRadice: 0.045 },           // m d'acqua: ~0,5 a 20 km², ~0,85 a 150 (si guada), ~1,7 a 1000, ~2,5 a 2500
   sponda: { larghezza: 6, altezza: 0.8 },                // m: sponde basse oltre il pelo dell'acqua
   argine: 0.4,                                          // pendenza oltre le sponde dove il terreno è più basso
@@ -741,7 +742,10 @@ const FIUMI_SCENA = {
  * i fiumi stanno sul fondo delle valli vere invece di essere scavati dopo lungo i tracciati della Carta a 1 km
  * (radice di fiumi rialzati, canyon e strade di traverso segnalati dall'utente). `carta.fiumiFini` = true.
  */
-export const FIUMI_FINI = { passo: 62.5, bacino: 20, minimo: 12, liscia: [2, 2],
+// testa: le teste dei corsi risalgono fino a questo bacino (km²; segnalato dall'utente: «come fa un fiume a nascere nel piano dal
+// nulla e non viene già dalle colline qualche km più in là?»). Il corso si disegna da `bacino` km², ma a monte l'acqua che lo
+// forma arriva da km di pendii: da ogni testa si risale il ramo col bacino maggiore finché supera `testa` km² (niente rami nuovi).
+export const FIUMI_FINI = { passo: 62.5, bacino: 20, testa: 3, minimo: 12, liscia: [2, 2],
   // Foce a imbuto (deciso con l'utente): negli ultimi `lunghezza` m (× larghezza del fiume, entro `tra` m) il letto si
   // allarga fino a `mare`/`lago` volte, di più per i fiumi grandi (da `piccolo` a `grande` m di larghezza): estuario al
   // mare, delta basso al lago; i ruscelli costieri al più raddoppiano. Il quarto valore dei punti di carta.fiumi.
@@ -872,6 +876,23 @@ export function fiumiFini(carta, avanzamento = null) {
     const celle = [];
     for (let i = bocca; i >= 0; i = su[i]) celle.push(i);
     celle.reverse();                                     // dalla sorgente alla bocca
+    // Testa: si risale dalla prima cella lungo il ramo col bacino maggiore fino a F.testa km² (alberi a monte disgiunti:
+    // nessuna cella presa due volte), mai dentro mare, laghi o laghetti.
+    const testa = [];
+    for (let cur = celle[0]; testa.length < 2000;) {
+      const q = cur % nx, r = (cur - q) / nx;
+      let meglio = -1;
+      for (let d = 0; d < 8; d++) {
+        const qq = q + DQ[d], rr = r + DR[d];
+        if (qq < 0 || rr < 0 || qq >= nx || rr >= nz) continue;
+        const j = rr * nx + qq;
+        if (ric[j] !== cur || foce[j] || inLago[j] || (lagoDi && lagoDi[j] >= 0) || bacino[j] < F.testa) continue;
+        if (meglio < 0 || bacino[j] > bacino[meglio]) meglio = j;
+      }
+      if (meglio < 0) break;
+      testa.push(meglio); cur = meglio;
+    }
+    if (testa.length) celle.unshift(...testa.reverse());
     if (celle.length < F.minimo) continue;
     // Punti: le celle, poi (se c'è) il punto a valle: la foce (mare, lago) o il punto del fiume in cui si confluisce.
     let xs = celle.map((i) => (i % nx) * P / C), ys = celle.map((i) => Math.floor(i / nx) * P / C);
@@ -902,6 +923,7 @@ export function fiumiFini(carta, avanzamento = null) {
       }
     }
   }
+  carta.bacinoCorsi = F.bacino;                          // sotto: teste dei corsi (luoghi e siti non le contano come fiumi)
   carta.fiumi = carta.rilievoFine ? fiumi : tagliaCappi(confluisci(meandri(carta, fiumi, g, nx, nz, P).map((f) => splineCorso(f, C)), C), C);
   // Ogni lago di sbarramento ha un corso che entra o esce (segnalato dall'utente: niente laghi chiusi senza emissario). Una
   // conca attraversata da un corso troppo corto per essere disegnato (meno di FIUMI_FINI.minimo celle) diventava un lago senza
@@ -1927,7 +1949,7 @@ function alPeloPalude(carta, p, y) {
  * lago, entro `lago` m) la semilarghezza parte da `minimo` volte la sua e la profondità da `profondita` volte; il letto
  * sale di quanto cala la profondità (pelo invariato, sempre in discesa). `p.sorgente`: il tratto nasce qui (rocce, acqua.js).
  */
-export const SORGENTI = { lunghezza: 500, minimo: 0.12, profondita: 0.4, lago: 40 };
+export const SORGENTI = { lunghezza: 300, minimo: 0.35, profondita: 0.5, lago: 40 };   // con le teste (FIUMI_FINI.testa) il corso nasce già stretto
 function rastrema(carta, p, tr) {
   if (tr.ka !== 0) return p;
   const S = SORGENTI, i0 = p.inizio ?? 0, x0 = p.x[i0], z0 = p.z[i0];

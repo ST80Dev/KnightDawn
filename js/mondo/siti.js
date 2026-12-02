@@ -412,6 +412,7 @@ function corsiDacqua(carta) {
   const P = 200, g = new Map(), C = carta.cella;
   for (const f of carta.fiumi ?? []) {
     for (let k = 0; k < f.length / 4; k++) {
+      if (f[k * 4 + 2] < (carta.bacinoCorsi ?? 0)) continue;     // teste dei corsi: un rigagnolo non muove una ruota
       const x = f[k * 4] * C, z = f[k * 4 + 1] * C;
       const chiave = Math.floor(x / P) * 100003 + Math.floor(z / P);
       let a = g.get(chiave);

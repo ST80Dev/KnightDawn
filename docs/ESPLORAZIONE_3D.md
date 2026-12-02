@@ -5615,3 +5615,18 @@ Sezione in quel punto: palude 134,69, sponde a ±8 m 135,45 → ora 134,49–134
 - Misure (blocco sulla palude più grande; vertici di terra sopra lo specchio entro 30 m da un alveo; prima della #406 →
   main → ora): 570549 656 → 784 → 635, 31337 643 → 838 → 656, 12345 547 → 595 → 584. Nastro nella palude e orli
   invariati rispetto alla voce precedente.
+
+## ACQUE: i corsi nascono sulle colline, non in pianura (02/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente: «come fa un fiume a nascere praticamente nel piano dal nulla e non viene già dalle colline lontane
+qualche km?». Causa: un corso si disegna da 20 km² di bacino (`FIUMI_FINI.bacino`); in pianura quella soglia si raggiunge km
+lontano dai rilievi da cui l'acqua arriva. Proposta approvata dall'utente: risalire le teste.
+- `FIUMI_FINI.testa` (3 km²): da ogni testa di un corso si risale il ramo col bacino maggiore finché il bacino supera 3 km²
+  (niente rami nuovi, mai dentro mare e laghi). Larghezza dal bacino: `semilarghezza.min` 1,2 → 0,4 m (il corso cresce
+  scendendo); `SORGENTI` più corte (300 m, da 0,35 della larghezza) perché il corso nasce già stretto.
+- `carta.bacinoCorsi` (= 20): sotto questo bacino un punto è una testa. `luoghi.js` (indice dei fiumi delle rocche) e
+  `siti.js` (corso dei mulini) non contano le teste: rocche e luoghi identici a prima (48213: 33 su 33 nello stesso punto; senza
+  il filtro 9 rocche cambiavano posto), mulini solo su corsi veri.
+- Misure (570549, 48213): corsi 248/326 → 263/338, km 958/1072 → 1452/1630; rilievo entro 1 km sopra la sorgente (mediana)
+  53/54 → 155/131 m; sorgenti in piano (meno di 15 m) 6/9 → 0/2. Verifiche del mondo ok (79190: il KO dei crinali c'è già in
+  main). Generazione +0–5 %. Siti −9/−2 (non sulle teste).
