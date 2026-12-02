@@ -26,6 +26,7 @@ import { MISURE_ROCCA } from './rocca3d.js';
 import { CLASSI_BORGO } from './borgo3d.js';
 
 export const ORIZZONTE = {
+  spicchi: 12,                             // spicchi per anello: si disegnano solo quelli inquadrati
   anelli: [                                // passo e bordo esterno (m); il bordo interno è il precedente
     { passo: 62.5, raggio: 6000 },
     { passo: 187.5, raggio: 18000 },
@@ -135,6 +136,24 @@ function* anello(celle, colore, cx, cz) {   // a pezzi: yield a ogni riga di cel
     for (let c = 0; c < celle.n; c++) celle.cella(r, c, faccia);
     yield;
   }
+  // Spicchi (prestazioni, misura dell'utente nel bosco: orizzonte 2,6 ms con l'anello intero sempre disegnato): triangoli
+  // ordinati per spicchio attorno al centro; ogni spicchio si disegna come mesh a sé con gli stessi buffer (vedi sotto).
+  const S_ = ORIZZONTE.spicchi, nt = tri.length / 3, sp = new Uint8Array(nt), conta = new Array(S_).fill(0);
+  for (let t = 0; t < nt; t++) {
+    const a = tri[3 * t], b = tri[3 * t + 1], c = tri[3 * t + 2];
+    const ang = Math.atan2(pz[a] + pz[b] + pz[c], px[a] + px[b] + px[c]);
+    sp[t] = Math.min(S_ - 1, Math.floor((ang + Math.PI) / (2 * Math.PI) * S_));
+    conta[sp[t]]++;
+  }
+  const inizio = [0];
+  for (let k = 1; k < S_; k++) inizio.push(inizio[k - 1] + conta[k - 1]);
+  const ordinati = new Array(tri.length), riemp = inizio.slice();
+  for (let t = 0; t < nt; t++) {
+    const o = riemp[sp[t]]++ * 3;
+    ordinati[o] = tri[3 * t]; ordinati[o + 1] = tri[3 * t + 1]; ordinati[o + 2] = tri[3 * t + 2];
+  }
+  for (let i = 0; i < ordinati.length; i++) tri[i] = ordinati[i];
+  yield;
   const m = px.length;
   const pos = new Float32Array(m * 3), nor = new Float32Array(m * 3), col = new Float32Array(m * 3);
   const bas = new Float32Array(m * 3), str = new Float32Array(m * 4), S = nuoviStrati();
@@ -161,7 +180,35 @@ function* anello(celle, colore, cx, cz) {   // a pezzi: yield a ogni riga di cel
   geo.setAttribute('strati', new THREE.BufferAttribute(str, 4));
   geo.setIndex(tri.length > 65535 ? new THREE.Uint32BufferAttribute(tri, 1) : new THREE.Uint16BufferAttribute(tri, 1));
   geo.computeBoundingSphere();
+  geo.userData.spicchi = conta.map((n, k) => ({ inizio: inizio[k] * 3, conta: n * 3 }));
   return geo;
+}
+
+/**
+ * Mesh degli spicchi di un anello: geometrie che condividono attributi e indici dell'anello (un solo buffer sulla GPU)
+ * con il loro drawRange e la loro sfera, così three.js scarta quelli fuori dall'inquadratura.
+ */
+function spicchiAnello(geo, materiale) {
+  const pos = geo.attributes.position, idx = geo.index, out = [];
+  for (const { inizio, conta } of geo.userData.spicchi) {
+    if (!conta) continue;
+    const g = new THREE.BufferGeometry();
+    for (const [nome, a] of Object.entries(geo.attributes)) g.setAttribute(nome, a);
+    g.setIndex(idx);
+    g.setDrawRange(inizio, conta);
+    const box = new THREE.Box3(), v = new THREE.Vector3();
+    for (let i = inizio; i < inizio + conta; i++) box.expandByPoint(v.fromBufferAttribute(pos, idx.getX(i)));
+    const centro = box.getCenter(new THREE.Vector3());
+    let r2 = 0;
+    for (let i = inizio; i < inizio + conta; i++) r2 = Math.max(r2, centro.distanceToSquared(v.fromBufferAttribute(pos, idx.getX(i))));
+    g.boundingBox = box;
+    g.boundingSphere = new THREE.Sphere(centro, Math.sqrt(r2));
+    const m = new THREE.Mesh(g, materiale);
+    m.name = 'orizzonte-spicchio';
+    m.renderOrder = 1;
+    out.push(m);
+  }
+  return out;
 }
 
 /** Quota (m, già abbassata dalla curvatura) della superficie disegnata degli anelli nel punto, o NaN. */
@@ -424,11 +471,13 @@ export function* creaOrizzonteAPezzi(carta, cx, cz, terrain, coloreAcqua, stagio
   // altri oggetti opachi (renderOrder), così i pixel coperti da blocco, alberi ed edifici non si calcolano.
   const oggetto = new THREE.Group();
   oggetto.name = 'orizzonte';
+  // L'anello intero resta (nascosto) per la cottura del colore; si disegnano i suoi spicchi, con lo stesso materiale.
   geometrie.forEach((g, i) => {
     const m = new THREE.Mesh(g, materialeSuolo(cx, cz));
     m.userData.raggio = anelli[i].raggio;
     m.renderOrder = 1;
-    oggetto.add(m);
+    m.visible = false;
+    oggetto.add(m, ...spicchiAnello(g, m.material));
   });
 
   // Mare: una griglia larga che scende con la curvatura (un piano dritto spunterebbe sopra le coste lontane).
