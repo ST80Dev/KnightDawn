@@ -24,7 +24,7 @@ import { createVillaggioAPezzi, createMonasteroAPezzi, createEremoAPezzi, create
 import { createPassiAPezzi, luoghiDiPasso, pianoDelPasso, raggioPasso } from './passi3d.js';
 import { createRovinaAPezzi, createMisteroAPezzi } from './rovine3d.js';
 import { approdiDelBlocco, creaApprodo } from './approdi3d.js';
-import { raggioSito, climaDelLuogo } from '../mondo/siti.js';
+import { raggioSito, climaDelLuogo, ambienteDelLuogo } from '../mondo/siti.js';
 import { generaCasate, blasoneSVG, blasonaturaDi, stemmiDiVentura, SMALTI, GIURAMENTO, puoGiurare, giorniDiProva, incostanza,
   rischioTerra, puoAffiliarsi } from '../mondo/fazioni.js';
 import { nomeCompleto } from '../mondo/nomi.js';
@@ -64,6 +64,8 @@ let TAVULLIA = PARAMETRI.get('terreno') === 'tavullia';
 // 2 km): sul confine fra due climi tutto il blocco prende quello del centro, in cambio di un solo kit di edifici.
 const CLIMA_FORZATO = ['freddo', 'temperato', 'caldo'].includes(PARAMETRI.get('clima')) ? PARAMETRI.get('clima') : null;
 const climaDi = (x, z) => CLIMA_FORZATO ?? (carta ? climaDelLuogo(carta, x, z) : 'temperato');
+// Ambiente del piede delle mura (prato | bosco | monte | freddo | secco): `?ambiente=` lo forza, per provarli.
+const AMBIENTE_FORZATO = ['prato', 'bosco', 'monte', 'freddo', 'secco'].includes(PARAMETRI.get('ambiente')) ? PARAMETRI.get('ambiente') : null;
 const PROVA_PRESTAZIONI = PARAMETRI.has('prova');             // percorso di prova: niente salvataggi (vedi init)
 // ?visita: come ?prova (niente menu né salvataggi, &centro=x,z) ma senza il giro automatico delle prestazioni: per guardare
 // un punto (link di prova delle PR). Segnalato dall'utente il 30/11: ?prova faceva partire 35 s di misure a ogni controllo.
@@ -2763,10 +2765,11 @@ function* costruisciRocche(cx, cz, ter) {
     // Carte di prima delle forme irregolari (senza poligoni): niente rocca (la cache si rigenera con la versione).
     if (!l.piani[0].poligono) continue;
     const clima = climaDi(l.x, l.z);
-    const rocca = yield* createRoccaAPezzi(suoloMondo, l, x, z, clima);         // cinta poligonale, porta verso il borgo (M7)
+    const ambiente = AMBIENTE_FORZATO ?? ambienteDelLuogo(carta, l.x, l.z, l.piani[0].q);   // piede delle mura
+    const rocca = yield* createRoccaAPezzi(suoloMondo, l, x, z, clima, ambiente);         // cinta poligonale, porta verso il borgo (M7)
     out.push(rocca);
     // M7, passo 4: il borgo murato in pendio, addossato alla rocca.
-    const borgo = l.piani.length > 1 ? yield* createBorgoAPezzi(suoloMondo, l, x, z, rocca, clima) : null;
+    const borgo = l.piani.length > 1 ? yield* createBorgoAPezzi(suoloMondo, l, x, z, rocca, clima, ambiente) : null;
     if (borgo) out.push(borgo);
     // G3 passo 2: stendardi della casata sul mastio e sulle porte.
     const casata = casate?.perLuogo(l.id);
@@ -2883,7 +2886,7 @@ function* preparaMondo(desc) {
   const pp = creaPonti(dati.attraversamenti, dati.altezza, strade.quotaSuolo);
   yield 'acque e ponti';
   const posVeg = yield* posizionaVegetazioneAPezzi({
-    heights, cols: meta.cols, cell: meta.cellSize, cx, cz, acqua: dati,
+    heights, fine: meta.fine, cols: meta.cols, cell: meta.cellSize, cx, cz, acqua: dati,
     copertura: coperturaMondo(carta, Calendar.stagione), seme: carta.seme, carta,
     piani: [...(carta.luoghi || []).flatMap((l) => l.piani || []),
       ...(carta.siti || []).filter((s) => s.tipo === 'villaggio' || s.tipo === 'ovile' || s.tipo === 'eremo').map((s) => pianoDelSito(s)),

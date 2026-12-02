@@ -18,13 +18,13 @@
 // passo ogni ~PEZZO_MS ms e restituisce lo stesso oggetto di createVillaggio.
 
 import * as THREE from 'three';
-import { creaKit, completaPezzi, siToccano, PEZZO_MS } from './edifici3d.js';
+import { creaKit, creaPiedeMura, piedeDelMuro, completaPezzi, siToccano, PEZZO_MS } from './edifici3d.js';
 // Geometrie e utilità comuni di M7 (sola lettura: rocca3d.js non si tocca).
-import { localeDelLuogo, appoggiaSulTerreno, dentroPoligono, distanzaContorno, prisma, unisci, materialeMuro, tonoDelLuogo } from './rocca3d.js';
+import { localeDelLuogo, appoggiaSulTerreno, dentroPoligono, distanzaContorno, prisma, unisci, materialeMuro, tonoDelLuogo, areaPoligono, normaleLato } from './rocca3d.js';
 import { quotaFinale, livelloLago, tracciatiFiumi, SCENA } from '../mondo/scena.js';
 import { distanzaStrada } from '../mondo/strade.js';
 import { hash2 } from '../mondo/rumore.js';
-import { raggioSito, climaDelLuogo } from '../mondo/siti.js';
+import { raggioSito, climaDelLuogo, ambienteDelLuogo } from '../mondo/siti.js';
 
 export const VILLAGGI = {
   frazione: { pozzo: 0.6 },
@@ -792,13 +792,29 @@ export function* createMonasteroAPezzi(suolo, luogo, ox, oz, carta) {
 
   const r = yield* kit.chiudiAPezzi();
   // Muro di cinta: una sola chiamata, nella pietra del luogo.
-  const geoMuro = unisci(pezziMuro);
+  // Base sporca e fascia di terra con piante al piede, come le mura di rocche e borghi (creaPiedeMura).
+  const ambiente = ambienteDelLuogo(carta, luogo.x, luogo.z, luogo.piani?.[0]?.q ?? 0);
+  const geoMuro = unisci(pezziMuro, (x, z) => suolo.getHeight(x, z));
   if (geoMuro) {
-    const mesh = new THREE.Mesh(geoMuro, materialeMuro(tonoDelLuogo(luogo, 0x9c968a), 0.18));
+    const mesh = new THREE.Mesh(geoMuro, materialeMuro(tonoDelLuogo(luogo, 0x9c968a), 0.18, undefined, piedeDelMuro(ambiente)));
     mesh.name = `monastero-${luogo.id}-cinta`;
     r.object.add(mesh);
     r.misure.chiamate++;
     r.misure.triangoli += geoMuro.attributes.position.count / 3;
+    const vP = areaPoligono(P);
+    const piede = creaPiedeMura({
+      linee: [{ punti: P, chiusa: true, normali: P.map((a, i) => normaleLato(a, P[(i + 1) % P.length], vP)), fuori: 0, largo: [0.8, 2] }],
+      escludi: (u, v) => {
+        if (dentroPoligono(P, u, v)) return true;
+        const du = u - mPorta[0], dv = v - mPorta[1], lungo = Math.abs(du * croce[0] + dv * croce[1]), fuori = -(du * dentroDir[0] + dv * dentroDir[1]);
+        return lungo < M.muro.porta / 2 + M.muro.pilastro + 0.6 && fuori > -1 && fuori < 8;   // davanti al varco
+      },
+      quota: (x, z) => suolo.getHeight(x, z), X, Z, ambiente, seme: (Math.floor(luogo.x) * 97) ^ Math.floor(luogo.z) * 131,
+      pietra: tonoDelLuogo(luogo, 0x9c968a), nome: `monastero-${luogo.id}-piede`,
+    });
+    r.object.add(piede.object);
+    r.misure.chiamate += piede.chiamate;
+    r.misure.triangoli += piede.triangoli;
   }
   // ─── Suolo: terra battuta dentro la cinta, sentiero dalla porta alla chiesa, aiuole degli orti ───
   // Il suolo segue il terreno, mai sopra: `quotaSuolo` qui è null (come nei villaggi) e il cavaliere cammina sul

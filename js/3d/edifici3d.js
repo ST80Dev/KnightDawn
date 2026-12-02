@@ -17,7 +17,8 @@
 // quelle del blocco) e porta i punti nel blocco con X(u, v), Z(u, v); le direzioni con la stessa rotazione (ux, uz).
 
 import * as THREE from 'three';
-import { prisma, unisci, rifinisci, materialeMuro, tonoDelLuogo, texturaAlone } from './rocca3d.js';
+import { prisma, unisci, rifinisci, materialeMuro, tonoDelLuogo, texturaAlone, appoggiaSulTerreno } from './rocca3d.js';
+import { ciuffoErba, felce, materialeFili, rocciaSpigolosa } from './vegetazione3d.js';
 
 const COL = {
   pietra: '#aa9d87', intonaco: '#d2c6ad', tetto: '#ffffff', paglia: '#a8946a', legno: '#4a3220', finestra: '#1e1915',
@@ -2261,4 +2262,283 @@ function texturaFumo() {
   g.fillRect(0, 0, 32, 32);
   _fumo = new THREE.CanvasTexture(c);
   return _fumo;
+}
+
+// ─── Piede delle mura: raccordo fra mura e terreno (rocche, borghi, monasteri) ───
+// Richiesta dell'utente: lo stacco fra muro pulito e prato era netto e innaturale. Tre cose, secondo l'ambiente del
+// luogo (ambienteDelLuogo, js/mondo/siti.js):
+//   - la pietra si sporca nel primo metro e mezzo, a chiazze (materialeMuro con `piede`: nello shader, niente geometria);
+//   - una fascia di terra smossa ed erba più scura larga `largo` m a bordo irregolare (lo stesso principio della terra
+//     al piede delle case, texturaBase), che gira attorno alle torri e lungo i fianchi delle rampe;
+//   - sulla fascia ciuffi d'erba alta, ortiche, felci e sassi caduti, in una sola geometria (una chiamata).
+// muschio/forza: tinta e quantità del muschio sulla pietra; tinta: colore della fascia [vicino al muro, al bordo]
+// (terra smossa → erba scura); piante: per m di muro; specie: proporzioni; erba, ortica: [scuro, chiaro].
+export const PIEDE_MURA = {
+  largo: [1, 3], varia: 0.4, alto: 1.5, passo: 0.8, coda: 1.2,
+  ambienti: {
+    prato: { muschio: '#4f6e2c', forza: 0.75, tinta: [[1, 0.96, 0.9], [0.72, 0.9, 0.52]], piante: 0.8,
+      specie: { erba: 0.55, ortica: 0.3, felce: 0.15 }, sassi: 0.25, erba: ['#43602a', '#a3ae58'], ortica: ['#2d4c1c', '#62873a'] },
+    bosco: { muschio: '#3b6024', forza: 1, tinta: [[0.9, 0.88, 0.82], [0.64, 0.82, 0.48]], piante: 1.05,
+      specie: { erba: 0.3, ortica: 0.2, felce: 0.5 }, sassi: 0.25, erba: ['#3b5a26', '#8ea24f'], ortica: ['#294619', '#557d33'] },
+    monte: { muschio: '#6c6853', forza: 0.6, tinta: [[1, 0.98, 0.95], [0.86, 0.9, 0.74]], piante: 0.5,
+      specie: { erba: 0.85, felce: 0.15 }, sassi: 0.75, erba: ['#5a6238', '#a9a46b'], ortica: ['#3e5226', '#6a8040'] },
+    freddo: { muschio: '#5a644a', forza: 0.5, tinta: [[0.98, 0.98, 0.96], [0.82, 0.88, 0.74]], piante: 0.5,
+      specie: { erba: 0.85, felce: 0.15 }, sassi: 0.5, erba: ['#59613f', '#a5a684'], ortica: ['#3e5226', '#6a8040'] },
+    secco: { muschio: '#8e7e5a', forza: 0.12, tinta: [[1.1, 1.04, 0.94], [1.1, 1.05, 0.88]], piante: 0.3,
+      specie: { erba: 1 }, sassi: 0.7, erba: ['#7b6f40', '#cdbb7e'], ortica: ['#5a5a30', '#8a8450'] },
+  },
+};
+/** Opzione `piede` di materialeMuro per l'ambiente: tinta e quantità del muschio, altezza della base sporca. */
+export function piedeDelMuro(ambiente) {
+  const A = PIEDE_MURA.ambienti[ambiente] ?? PIEDE_MURA.ambienti.prato;
+  return { muschio: A.muschio, forza: A.forza, alto: PIEDE_MURA.alto };
+}
+
+/** Ortica: 3–5 steli dritti con foglie a punta in coppie incrociate. Colori grigi (la tinta è per pianta). */
+function ortica(rnd, steli = 4) {
+  const pos = [], col = [];
+  const sfuma = (t) => { const k = 0.58 + 0.5 * t; col.push(k, k, k * 0.95); };
+  for (let s = 0; s < steli; s++) {
+    const a = rnd() * 6.283, d = rnd() * 0.13, h = 0.45 + rnd() * 0.45, pende = 0.04 + rnd() * 0.1;
+    const bx = Math.cos(a) * d, bz = Math.sin(a) * d, tx = bx + Math.cos(a) * pende, tz = bz + Math.sin(a) * pende;
+    const w = 0.014, px = -Math.sin(a) * w, pz = Math.cos(a) * w;
+    pos.push(bx - px, 0, bz - pz, bx + px, 0, bz + pz, tx + px, h, tz + pz, bx - px, 0, bz - pz, tx + px, h, tz + pz, tx - px, h, tz - pz);
+    for (const t of [0, 0, 1, 0, 1, 1]) sfuma(t * 0.5);
+    const coppie = 3 + Math.floor(rnd() * 2);
+    for (let j = 0; j < coppie; j++) {
+      const t = 0.3 + 0.68 * j / coppie, cx = bx + (tx - bx) * t, cy = h * t, cz = bz + (tz - bz) * t;
+      const L = 0.15 * (1.15 - t * 0.6), W2 = L * 0.38, giro = a + j * Math.PI / 2 + rnd() * 0.3;
+      for (const sg of [-1, 1]) {
+        const dx = Math.cos(giro) * sg, dz = Math.sin(giro) * sg, ox = -dz * W2, oz = dx * W2;
+        const p0 = [cx, cy, cz], p1 = [cx + dx * L * 0.45 + ox, cy + 0.025, cz + dz * L * 0.45 + oz];
+        const p2 = [cx + dx * L, cy - 0.04, cz + dz * L], p3 = [cx + dx * L * 0.45 - ox, cy + 0.025, cz + dz * L * 0.45 - oz];
+        pos.push(...p0, ...p1, ...p2, ...p0, ...p2, ...p3);
+        for (let k = 0; k < 6; k++) sfuma(0.35 + 0.6 * t);
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.computeVertexNormals();
+  const nf = geo.attributes.normal;                  // prendono la luce come il prato
+  for (let i = 0; i < nf.count; i++) nf.setXYZ(i, nf.getX(i) * 0.4, 1, nf.getZ(i) * 0.4);
+  geo.normalizeNormals();
+  return geo;
+}
+
+let _modelliPiede = null, _matPiedeMura = null, _matPiante = null;
+/** Modelli delle piante e dei sassi del piede (fatti una volta, non indicizzati: posizione, normale, colore). */
+function modelliPiede() {
+  if (_modelliPiede) return _modelliPiede;
+  const rnd = rndDa(5151);
+  const piatta = (g) => (g.index ? g.toNonIndexed() : g);
+  const erba = [0, 1, 2].map((k) => { const g = piatta(ciuffoErba(rnd, 9 + k)); g.scale(1.2, 2.2 + 0.5 * k, 1.2); return g; });
+  const orticaM = [0, 1].map(() => piatta(ortica(rnd, 3 + Math.floor(rnd() * 3))));
+  const felceM = [0, 1].map(() => { const g = piatta(felce(rnd, 5 + Math.floor(rnd() * 2))); g.scale(0.8, 0.8, 0.8); return g; });
+  const sasso = [0, 1, 2].map(() => { const g = piatta(rocciaSpigolosa(1, rnd, { dettaglio: 0, tagli: 5, sy: 0.6 })); if (!g.attributes.normal) g.computeVertexNormals(); return g; });
+  _modelliPiede = { erba, ortica: orticaM, felce: felceM, sasso };
+  return _modelliPiede;
+}
+
+/**
+ * Fascia di terra e piante al piede delle mura. Coordinate locali (u, v) come nei moduli delle mura.
+ * linee: [{ punti: [[u, v]…], chiusa, lato (±1: la normale verso fuori è (e.v·lato, −e.u·lato)) o normali (per lato),
+ *   fuori: m dal filo del muro al terreno libero (scarpa), per lato o uno solo, largo: [min, max] (facoltativo) }].
+ * dischi: [{ u, v, r }] torri: la fascia parte da dove il disco finisce. escludi(u, v): true dove la fascia non va
+ * (dentro il borgo, sulle rampe, davanti alle porte): lì la fascia si interrompe e si assottiglia ai capi.
+ * quota(x, z): terreno nelle coordinate del blocco. Restituisce { object, triangoli, chiamate }.
+ */
+export function creaPiedeMura({ linee, dischi = [], escludi = null, quota, X, Z, ambiente = 'prato', seme = 1, pietra = '#aa9d87', nome = 'piede-mura' }) {
+  const A = PIEDE_MURA.ambienti[ambiente] ?? PIEDE_MURA.ambienti.prato, M = PIEDE_MURA;
+  const rnd = rndDa((seme >>> 0) || 1);
+  const terreno = (u, v) => quota(X(u, v), Z(u, v));
+  const corse = [];
+  for (const L of linee) {
+    const P = L.punti, n = P.length, chiusa = !!L.chiusa, nLati = chiusa ? n : n - 1;
+    const lati = [];
+    for (let i = 0; i < nLati; i++) {
+      const a = P[i], b = P[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (l < 1e-3) continue;
+      const e = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+      const nn = L.normali ? L.normali[i] : [e[1] * L.lato, -e[0] * L.lato];
+      lati.push({ a, b, l, e, n: nn, fuori: Array.isArray(L.fuori) ? L.fuori[i] : (L.fuori ?? 0) });
+    }
+    if (!lati.length) continue;
+    const camp = [];
+    lati.forEach((s, k) => {
+      const m = Math.max(1, Math.ceil(s.l / M.passo));
+      for (let q = 0; q < m; q++) {
+        const f = q / m;
+        camp.push({ u: s.a[0] + (s.b[0] - s.a[0]) * f, v: s.a[1] + (s.b[1] - s.a[1]) * f, du: s.n[0], dv: s.n[1], k: 1, fuori: s.fuori });
+      }
+      const nx = lati[k + 1] ?? (chiusa ? lati[0] : null);
+      if (!nx) { camp.push({ u: s.b[0], v: s.b[1], du: s.n[0], dv: s.n[1], k: 1, fuori: s.fuori }); return; }
+      const fuori = Math.max(s.fuori, nx.fuori);
+      if (nx.e[0] * s.n[0] + nx.e[1] * s.n[1] > 1e-3) {
+        // Angolo rientrante: un campione solo, sulla bisettrice (allungato quanto serve a restare parallelo ai lati).
+        let mu = s.n[0] + nx.n[0], mv = s.n[1] + nx.n[1];
+        const ml = Math.hypot(mu, mv) || 1; mu /= ml; mv /= ml;
+        camp.push({ u: s.b[0], v: s.b[1], du: mu, dv: mv, k: Math.min(2.5, 1 / Math.max(0.4, mu * s.n[0] + mv * s.n[1])), fuori });
+      } else {
+        // Angolo sporgente: ventaglio dalla normale di un lato a quella dell'altro.
+        const a0 = Math.atan2(s.n[1], s.n[0]);
+        let da = Math.atan2(nx.n[1], nx.n[0]) - a0;
+        while (da > Math.PI) da -= 2 * Math.PI;
+        while (da < -Math.PI) da += 2 * Math.PI;
+        const f = Math.max(1, Math.ceil(Math.abs(da) / 0.4));
+        for (let q = 0; q <= f; q++) { const an = a0 + da * q / f; camp.push({ u: s.b[0], v: s.b[1], du: Math.cos(an), dv: Math.sin(an), k: 1, fuori }); }
+      }
+    });
+    if (chiusa) camp.push({ ...camp[0] });
+    // Piede (dove comincia il terreno libero): scarpa del lato o fine della torre lungo la direzione.
+    for (const c of camp) {
+      let p = c.fuori * c.k;
+      for (const D of dischi) {
+        const cu = D.u - c.u, cv = D.v - c.v, b = cu * c.du + cv * c.dv, d2 = cu * cu + cv * cv - D.r * D.r;
+        const disc = b * b - d2;
+        // Solo le torri su cui il campione sta (o quasi): un raggio che ne incontra una lontana non conta.
+        if (d2 < 0.5 && disc > 0) p = Math.max(p, Math.min(b + Math.sqrt(disc), D.r * 2));
+      }
+      c.piede = p;
+    }
+    // Lunghezza percorsa a metà fascia (per le onde della larghezza e la texture).
+    let t = 0;
+    camp.forEach((c, i) => {
+      const mu = c.u + c.du * (c.piede + 1), mv = c.v + c.dv * (c.piede + 1);
+      if (i) t += Math.hypot(mu - camp[i - 1].mu, mv - camp[i - 1].mv);
+      c.mu = mu; c.mv = mv; c.t = t;
+    });
+    const giro = Math.max(t, 1), largo = L.largo ?? M.largo, w0 = largo[0] + (largo[1] - largo[0]) * (0.35 + 0.3 * rnd());
+    const fasi = [rnd(), rnd(), rnd()].map((x) => x * 6.283);
+    const fr = [5, 13, 31].map((lam) => (chiusa ? Math.max(1, Math.round(giro / lam)) * 6.283 / giro : 6.283 / lam));   // onde di 5, 13, 31 m (chiuse: intere sul giro)
+    for (const c of camp) {
+      const o = 0.5 * Math.sin(fr[0] * c.t + fasi[0]) + 0.3 * Math.sin(fr[1] * c.t + fasi[1]) + 0.2 * Math.sin(fr[2] * c.t + fasi[2]);
+      c.W = Math.min(largo[1], Math.max(largo[0] * 0.6, w0 * (1 + M.varia * 1.6 * o)));
+      c.fuoriZona = escludi ? escludi(c.u + c.du * (c.piede + c.W * 0.5), c.v + c.dv * (c.piede + c.W * 0.5)) || escludi(c.u + c.du * c.piede, c.v + c.dv * c.piede) : false;
+    }
+    // Corse di campioni contigui fuori dalle zone escluse; ai capi la fascia si assottiglia.
+    let corsa = [];
+    const chiudi = () => { if (corsa.length >= 2) corse.push({ camp: corsa, intera: chiusa && corsa.length === camp.length }); corsa = []; };
+    for (const c of camp) { if (c.fuoriZona) chiudi(); else corsa.push(c); }
+    chiudi();
+  }
+
+  const pos = [], uv = [], col = [], idx = [];
+  const piante = [];                                  // { tipo, u, v, ang, s, tinta }
+  const T0 = A.tinta[0], T1 = A.tinta[1];
+  const scegli = () => {
+    let x = rnd() * Object.values(A.specie).reduce((a, b) => a + b, 0);
+    for (const [k, p] of Object.entries(A.specie)) { if ((x -= p) <= 0) return k; }
+    return 'erba';
+  };
+  for (const { camp, intera } of corse) {
+    const tA = camp[0].t, tB = camp[camp.length - 1].t;
+    const base0 = pos.length / 3;
+    for (const c of camp) {
+      const coda = intera ? 1 : Math.min(1, (c.t - tA) / M.coda, (tB - c.t) / M.coda);
+      const W = c.W * Math.max(0, coda) ** 0.7, k = c.k;
+      const file = [-0.4, c.piede + 0.12 * W, c.piede + 0.72 * W, c.piede + W];
+      for (let r = 0; r < 4; r++) {
+        const d = r ? file[r] : file[0] * k;
+        const u = c.u + c.du * d, v = c.v + c.dv * d;
+        pos.push(X(u, v), terreno(u, v) + 0.02, Z(u, v));
+        uv.push(c.t / 2.5, (file[r] - c.piede) / 2.5);
+        const T = r < 2 ? T0 : T1, ch = r === 0 ? 0.62 : 1;
+        col.push(T[0] * ch, T[1] * ch, T[2] * ch, r === 3 ? 0.3 : 1);
+      }
+      c.Wv = W;
+    }
+    for (let q = 0; q < camp.length - 1; q++) {
+      const a = base0 + 4 * q, b = a + 4;
+      for (let r = 0; r < 3; r++) idx.push(a + r, b + r, a + r + 1, a + r + 1, b + r, b + r + 1);
+    }
+    // Piante e sassi: a gruppi (onda lungo il muro), più fitte contro il muro.
+    const fase = rnd() * 6.283;
+    for (let q = 0; q < camp.length - 1; q++) {
+      const c0 = camp[q], c1 = camp[q + 1], dt = c1.t - c0.t;
+      if (dt <= 0.05) continue;
+      const g = 0.5 + 0.5 * Math.sin(c0.t * 0.7 + fase) * Math.sin(c0.t * 0.23 + fase * 2);
+      const quante = A.piante * dt * 2.2 * g * g;
+      const metti = (tipo, f, fondo) => {
+        const W = c0.Wv + (c1.Wv - c0.Wv) * f;
+        if (W < 0.3) return;
+        const pu = c0.u + (c1.u - c0.u) * f, pv = c0.v + (c1.v - c0.v) * f;
+        const du = c0.du + (c1.du - c0.du) * f, dv = c0.dv + (c1.dv - c0.dv) * f, dl = Math.hypot(du, dv) || 1;
+        const pd = c0.piede + (c1.piede - c0.piede) * f + 0.12 + W * 0.85 * fondo;
+        const u = pu + du / dl * pd, v = pv + dv / dl * pd;
+        if (escludi && escludi(u, v)) return;
+        piante.push({ tipo, u, v, ang: rnd() * 6.283, s: 0.75 + rnd() * 0.5, tinta: rnd(), vicino: fondo });
+      };
+      for (let n = Math.floor(quante + rnd()); n > 0; n--) metti(scegli(), rnd(), rnd() ** 1.6);
+      if (rnd() < A.sassi * dt * 0.45) metti('sasso', rnd(), rnd() ** 2);
+    }
+  }
+
+  const object = new THREE.Group();
+  object.name = nome;
+  let triangoli = 0, chiamate = 0;
+  if (idx.length) {
+    const geo = new THREE.BufferGeometry();
+    appoggiaSulTerreno(pos, idx, (x, z) => quota(x, z) + 0.02, 0.005);
+    // Triangoli girati verso l'alto (il verso dipende dal lato delle linee): con DoubleSide un triangolo visto dal
+    // retro ha la normale capovolta, in giù, e la fascia esce nera.
+    for (let i = 0; i < idx.length; i += 3) {
+      const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3;
+      const ny = (pos[c] - pos[a]) * (pos[b + 2] - pos[a + 2]) - (pos[b] - pos[a]) * (pos[c + 2] - pos[a + 2]);
+      if (ny < 0) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; }
+    }
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    if (!_matPiedeMura) {
+      _matPiedeMura = new THREE.MeshLambertMaterial({ map: texturaBase(), vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide });
+      _matPiedeMura.polygonOffset = true; _matPiedeMura.polygonOffsetFactor = -3; _matPiedeMura.polygonOffsetUnits = -3;
+    }
+    const m = new THREE.Mesh(geo, _matPiedeMura);
+    m.name = `${nome}-fascia`;
+    object.add(m);
+    triangoli += idx.length / 3; chiamate++;
+  }
+  if (piante.length) {
+    const Mo = modelliPiede();
+    let nv = 0;
+    const modello = (p) => { const L = Mo[p.tipo]; return L[Math.floor(p.tinta * 997) % L.length]; };
+    for (const p of piante) nv += modello(p).attributes.position.count;
+    const P3 = new Float32Array(nv * 3), N3 = new Float32Array(nv * 3), C3 = new Float32Array(nv * 3);
+    const sc = new THREE.Color(), cc = new THREE.Color();
+    const pietraC = new THREE.Color(pietra), lum = (pietraC.r + pietraC.g + pietraC.b) / 3 || 1;
+    let o = 0;
+    for (const p of piante) {
+      const g = modello(p), gp = g.attributes.position, gn = g.attributes.normal, gc = g.attributes.color;
+      const x0 = X(p.u, p.v), z0 = Z(p.u, p.v), y0 = quota(x0, z0);
+      const co = Math.cos(p.ang), si = Math.sin(p.ang);
+      let s = p.s, sy = p.s;
+      if (p.tipo === 'sasso') { s = 0.12 + 0.25 * p.s ** 2; sy = s; sc.setRGB(pietraC.r / lum * 0.95, pietraC.g / lum * 0.95, pietraC.b / lum * 0.95); }
+      else if (p.tipo === 'felce') sc.setRGB(0.85 + 0.3 * p.tinta, 0.85 + 0.3 * p.tinta, 0.85 + 0.2 * p.tinta);
+      else { const T = A[p.tipo] ?? A.erba; sc.set(T[0]).lerp(cc.set(T[1]), 0.15 + 0.6 * p.tinta).multiplyScalar(1.5); }
+      if (p.tipo !== 'sasso') sy *= 0.85 + 0.35 * (1 - p.vicino);   // più alte contro il muro
+      const giu = p.tipo === 'sasso' ? -0.3 * s : -0.03;
+      for (let i = 0; i < gp.count; i++, o++) {
+        const lx = gp.getX(i) * s, ly = gp.getY(i) * sy, lz = gp.getZ(i) * s;
+        P3[o * 3] = x0 + lx * co - lz * si; P3[o * 3 + 1] = y0 + giu + ly; P3[o * 3 + 2] = z0 + lx * si + lz * co;
+        const nx = gn.getX(i), nz = gn.getZ(i);
+        N3[o * 3] = nx * co - nz * si; N3[o * 3 + 1] = gn.getY(i); N3[o * 3 + 2] = nx * si + nz * co;
+        C3[o * 3] = gc.getX(i) * sc.r; C3[o * 3 + 1] = gc.getY(i) * sc.g; C3[o * 3 + 2] = gc.getZ(i) * sc.b;
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(P3, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(N3, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(C3, 3));
+    geo.computeBoundingSphere();
+    _matPiante ??= materialeFili({ vertexColors: true });
+    const m = new THREE.Mesh(geo, _matPiante);
+    m.name = `${nome}-piante`;
+    object.add(m);
+    triangoli += nv / 3; chiamate++;
+  }
+  return { object, triangoli: Math.round(triangoli), chiamate, piante: piante.length };
 }

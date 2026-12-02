@@ -18,7 +18,7 @@
 import * as THREE from 'three';
 import { prisma, unisci, appoggiaSulTerreno, dentroPoligono, distanzaContorno, areaPoligono, normaleLato, localeDelLuogo, creaSpinta,
   scatolaLato, geoTorrePorta, geoGhiera, materialeMuro, rifinisci, tonoDelLuogo, stendardiNelBlocco } from './rocca3d.js';
-import { creaKit, siToccano, EDIFICI, PEZZO_MS, completaPezzi } from './edifici3d.js';
+import { creaKit, siToccano, EDIFICI, PEZZO_MS, completaPezzi, creaPiedeMura, piedeDelMuro } from './edifici3d.js';
 import { RAMPA_PORTA } from '../mondo/luoghi.js';
 
 /** Misure secondo la classe del luogo. vicoli: quanti vicoli trasversali. */
@@ -171,8 +171,8 @@ function ricampiona(p, passo) {
 // ─── Borgo ──────────────────────────────────────────────────────────────
 
 /** Versione sincrona: costruisce il borgo in un colpo (stesso risultato di createBorgoAPezzi). */
-export function createBorgo(suolo, luogo, ox, oz, rocca, clima = 'temperato') {
-  return completaPezzi(createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima));
+export function createBorgo(suolo, luogo, ox, oz, rocca, clima = 'temperato', ambiente = 'prato') {
+  return completaPezzi(createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima, ambiente));
 }
 
 /**
@@ -183,7 +183,7 @@ export function createBorgo(suolo, luogo, ox, oz, rocca, clima = 'temperato') {
  * @param {number} oz
  * @param {{ piede:number[], poligono:number[][] }} rocca  la rocca (rocca3d.js): piede della sua rampa, contorno (locali)
  */
-export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'temperato') {
+export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'temperato', ambiente = 'prato') {
   const K = CLASSI_BORGO[luogo.classe] ?? CLASSI_BORGO.casata;
   const ux = luogo.verso.x, uz = luogo.verso.z;
   const B = luogo.piani[1];
@@ -214,6 +214,9 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     mat[k] = k === 'legno' ? new THREE.MeshLambertMaterial({ color: c, flatShading: true }) : materialeMuro(tonoDelLuogo(luogo, c), LUCE_RIFLESSA);
     if (k === 'legno') mat[k].emissive.set(c).multiplyScalar(LUCE_RIFLESSA);
   }
+  // Le stesse pietre con la base sporca (materialeMuro, `piede`) per le parti unite con la quota del terreno.
+  const matPiede = {};
+  for (const k of ['mattone', 'scuro', 'pietra']) matPiede[k] = materialeMuro(tonoDelLuogo(luogo, COL[k]), LUCE_RIFLESSA, undefined, piedeDelMuro(ambiente));
   mat.strada = new THREE.MeshLambertMaterial({ map: texturaCiottolato(), color: '#ffffff' });
   mat.strada.polygonOffset = true;
   mat.strada.polygonOffsetFactor = -2;
@@ -248,6 +251,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     const [nu, nv] = n;
     const len = Math.hypot(B0[0] - A0[0], B0[1] - A0[1]);
     const k = Math.max(1, Math.round(len / TRATTO));
+    let fuori = 0;                                 // scarpa oltre il filo, al terreno (fascia del piede)
     for (let j = 0; j < k; j++) {
       const a = [A0[0] + (B0[0] - A0[0]) * j / k, A0[1] + (B0[1] - A0[1]) * j / k];
       const b = [A0[0] + (B0[0] - A0[0]) * (j + 1) / k, A0[1] + (B0[1] - A0[1]) * (j + 1) / k];
@@ -266,19 +270,20 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
       parti.scuro.push(prisma(q4(Ps), q4(P), base, yS));
       const terra = Math.min(terreno(a[0] + nu, a[1] + nv), terreno(b[0] + nu, b[1] + nv));
       scatole.push(scatolaLato(a, b, n, -SP, Math.max(0.2, (yS - terra) * SCARPA)));
+      fuori = Math.max(fuori, clamp((yS - terra) * SCARPA, 0, 2.5));
       const m = Math.max(1, Math.floor(l / 1.9));
       for (let i = 0; i < m; i++) {
         const t = (i + 0.5) / m;
         merli.push({ u: a[0] + (b[0] - a[0]) * t - nu * 0.3, v: a[1] + (b[1] - a[1]) * t - nv * 0.3, y: cima, nu, nv });
       }
     }
+    return fuori;
   }
+  const fuoriLato = [];
   for (let i = 0; i + 1 < nC; i++) {
     const a = BL[i], b = BL[i + 1], n = normaleLato(a, b, verso);
-    if (i === latoPorta) {
-      lato(a, loc(-gw / 2, 0), n);
-      lato(loc(gw / 2, 0), b, n);
-    } else lato(a, b, n);
+    if (i === latoPorta) fuoriLato[i] = Math.max(lato(a, loc(-gw / 2, 0), n), lato(loc(gw / 2, 0), b, n));
+    else fuoriLato[i] = lato(a, b, n);
   }
 
   yield;
@@ -937,9 +942,10 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
   object.name = 'borgo';
   const solidi = [];
   for (const [k, lista] of Object.entries(parti)) {
-    const geo = unisci(lista);
+    const sporca = k in matPiede;
+    const geo = unisci(lista, sporca ? (x, z) => suolo.getHeight(x, z) : null);
     if (!geo) continue;
-    const m = new THREE.Mesh(geo, mat[k]);
+    const m = new THREE.Mesh(geo, sporca ? matPiede[k] : mat[k]);
     m.name = `borgo-${k}`;
     object.add(m);
     if (k === 'mattone' || k === 'scuro') solidi.push(m);   // la camera non passa attraverso le mura
@@ -968,6 +974,40 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     : (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3), 0);
   const oggettiMura = object.children.length;
   object.add(edificiBorgo.object);
+  yield;
+  // ─── Piede delle mura: fascia di terra, piante e sassi (creaPiedeMura) ───
+  // Fuori dalla cinta, attorno alle torri, ai fianchi della torre-porta e della rampa dritta. Mai davanti alla porta
+  // (la strada), sulle rampe, dentro il borgo o la rocca.
+  const piedeMura = (() => {
+    const catena = BL.slice(0, nC);
+    const linee = [{ punti: catena, normali: catena.slice(0, -1).map((a, i) => normaleLato(a, catena[i + 1], verso)), fuori: fuoriLato }];
+    for (const sg of [-1, 1]) {
+      const e = [ge[0] * sg, ge[1] * sg];
+      linee.push({ punti: [loc(sg * gw / 2, 0), loc(sg * gw / 2, SPOR), loc(sg * (pw / 2 + 0.5), SPOR)], normali: [e, gn], fuori: 0.1, largo: [0.8, 1.8] });
+    }
+    const wr = RAMPA_PORTA.larghezza / 2 + 0.5;
+    if (rampaVera) for (const sg of [-1, 1]) {
+      linee.push({ punti: [loc(sg * wr, SPOR), loc(sg * wr, SPOR + lungaPorta)], normali: [[ge[0] * sg, ge[1] * sg]], fuori: 0, largo: [0.8, 2] });
+    }
+    const PR = rocca?.poligono, RT = rocca?.torre ?? 0;
+    const escludi = (u, v) => {
+      if (dentroPoligono(BL, u, v)) return true;
+      const du = u - gm[0], dv = v - gm[1], e = du * ge[0] + dv * ge[1], d = du * gn[0] + dv * gn[1];
+      if (Math.abs(e) < gw / 2 - 0.05 && d > -0.5 && d < SPOR - 0.05) return true;                  // sotto la torre-porta
+      if (Math.abs(e) < (rampaVera ? wr - 0.05 : pw / 2 + 1.2) && d > -1 && d < SPOR + lungaPorta + 4) return true;   // via e rampa
+      for (const [tu, tv] of torriFatte) if (Math.abs(u - tu) < lt - 0.05 && Math.abs(v - tv) < lt - 0.05 && Math.hypot(u - tu, v - tv) < lt) return true;
+      if (PR && (dentroPoligono(PR, u, v) || PR.some(([pu2, pv2]) => Math.hypot(u - pu2, v - pv2) < RT + 1.5))) return true;
+      for (const r of rampeMuro) {
+        const du2 = u - r.c[0], dv2 = v - r.c[1];
+        if (Math.abs(du2 * r.au + dv2 * r.av) <= r.A + 0.8 && Math.abs(-du2 * r.av + dv2 * r.au) <= r.B + 0.8) return true;
+      }
+      return false;
+    };
+    return creaPiedeMura({ linee, dischi: torriFatte.map(([u, v]) => ({ u, v, r: lt * 1.25 })), escludi,
+      quota: (x, z) => suolo.getHeight(x, z), X, Z, ambiente, seme: (Math.floor(luogo.x) * 40503) ^ (Math.floor(luogo.z) * 2246822519),
+      pietra: tonoDelLuogo(luogo, COL.scuro), nome: 'borgo-piede' });
+  })();
+  object.add(piedeMura.object);
   solidi.push(...edificiBorgo.solidi);
   object.updateMatrixWorld(true);
 
@@ -1052,8 +1092,8 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     stendardi: stendardiNelBlocco(stendardiL, X, Z, ux, uz),
     piazza: piazza ? { ...(([x, z]) => ({ x, z }))([X(...piazza.c), Z(...piazza.c)]), r: piazza.r } : null,
     misure: {
-      strade: strade.length, torri, merli: merli.length, oggetti: oggettiMura + edificiBorgo.misure.chiamate,
-      triangoli: triMura + edificiBorgo.misure.triangoli, case: edificiBorgo.misure.case,
+      strade: strade.length, torri, merli: merli.length, oggetti: oggettiMura + edificiBorgo.misure.chiamate + piedeMura.chiamate,
+      triangoli: triMura + edificiBorgo.misure.triangoli + piedeMura.triangoli, piede: piedeMura.piante, case: edificiBorgo.misure.case,
       edifici: edificiBorgo.edifici.length, zone: edificiBorgo.misure.zone,
       porteAlte: edificiBorgo.misure.porteAlte, distacco: edificiBorgo.misure.distacco,
       porteAlteV: edificiBorgo.misure.porteAlteV, distaccoV: edificiBorgo.misure.distaccoV,

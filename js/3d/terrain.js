@@ -18,6 +18,7 @@ import * as THREE from 'three';
 import { BIOMA, CLIMA } from '../mondo/carta.js';
 import { smoothstep, completa } from '../mondo/rumore.js';
 import { COPERTURA, coperturaMondo, nuovaCopertura, campagnaMondo, PARCELLE, PERM_CAMPI, CASE_CAMPAGNA, LATO_FONDI } from '../mondo/vegetazione.js';
+import { quotaMaglia, perimetroCella } from '../mondo/scena.js';
 
 const PAL = (typeof PALETTE !== 'undefined') ? PALETTE : {};
 
@@ -115,8 +116,13 @@ export function* createTerrainAPezzi(meta, heights, isFallback = false, colore =
     return { c, r, u: fx - c, v: fz - r };
   }
 
+  // Celle fini lungo le strade sui pendii (meta.fine, js/mondo/scena.js MAGLIA_FINE): quota e pendenza sulla maglia
+  // disegnata, celle fini e ventagli compresi.
+  const maglia = meta.fine ? { heights, n: cols, cell, half, fine: meta.fine } : null;
+
   /** Quota del terreno (m) nel punto (x, z), interpolata sul triangolo disegnato. */
   function getHeight(x, z) {
+    if (maglia) return quotaMaglia(maglia, x, z);
     const { c, r, u, v } = locate(x, z);
     const a = H(c, r), b = H(c + 1, r), d = H(c, r + 1), e = H(c + 1, r + 1);
     if (u + v <= 1) return a + (b - a) * u + (d - a) * v;            // triangolo NO: a, d, b
@@ -125,6 +131,15 @@ export function* createTerrainAPezzi(meta, heights, isFallback = false, colore =
 
   /** Pendenza del terreno (gradi, 0 = piano) nel punto (x, z). */
   function getSlope(x, z) {
+    if (maglia) {
+      const { c, r } = locate(x, z), m = cols - 1;
+      if (meta.fine.mappa[r * m + c] >= 0 || (c > 0 && meta.fine.mappa[r * m + c - 1] >= 0) || (c < m - 1 && meta.fine.mappa[r * m + c + 1] >= 0)
+        || (r > 0 && meta.fine.mappa[(r - 1) * m + c] >= 0) || (r < m - 1 && meta.fine.mappa[(r + 1) * m + c] >= 0)) {
+        const e = 0.25;
+        const gx = (getHeight(x + e, z) - getHeight(x - e, z)) / (2 * e), gz = (getHeight(x, z + e) - getHeight(x, z - e)) / (2 * e);
+        return Math.atan(Math.hypot(gx, gz)) * 180 / Math.PI;
+      }
+    }
     const { c, r, u, v } = locate(x, z);
     const a = H(c, r), b = H(c + 1, r), d = H(c, r + 1), e = H(c + 1, r + 1);
     const gx = (u + v <= 1) ? (b - a) / cell : (e - d) / cell;
@@ -139,12 +154,30 @@ export function* createTerrainAPezzi(meta, heights, isFallback = false, colore =
 
   const mesh = new THREE.Group();
   mesh.name = 'terreno';
-  mesh.add(colore
-    ? yield* buildSurfaceMondo(heights, cols, rows, cell, half, colore, meta.centroMondo)
-    : buildSurface(heights, cols, rows, cell, half, minElev, maxElev));
+  const superficie = colore
+    ? yield* buildSurfaceMondo(heights, cols, rows, cell, half, colore, meta.centroMondo, maglia)
+    : buildSurface(heights, cols, rows, cell, half, minElev, maxElev);
+  mesh.add(superficie);
   mesh.add(buildSkirt(heights, cols, rows, cell, half, minElev - PROFONDITA_BORDO));
 
-  return { mesh, meta, heights, isFallback, size, half, minElev, maxElev, getHeight, getSlope, contains };
+  // Attributi per vertice fatti da altri sulla griglia grossa (suolo e campi della vegetazione): estesi ai vertici delle
+  // celle fini, interpolati dalla cella grossa che li contiene.
+  const extra = superficie.userData.extra;
+  function estendiVertici(arr, k) {
+    if (!extra) return arr;
+    const n0 = cols * rows, out = new Float32Array((n0 + extra.c.length) * k);
+    out.set(arr.subarray(0, n0 * k));
+    for (let j = 0; j < extra.c.length; j++) {
+      const i = extra.r[j] * cols + extra.c[j], u = extra.u[j], v = extra.v[j];
+      for (let q = 0; q < k; q++) {
+        out[(n0 + j) * k + q] = (arr[i * k + q] * (1 - u) + arr[(i + 1) * k + q] * u) * (1 - v)
+          + (arr[(i + cols) * k + q] * (1 - u) + arr[(i + cols + 1) * k + q] * u) * v;
+      }
+    }
+    return out;
+  }
+
+  return { mesh, meta, heights, isFallback, size, half, minElev, maxElev, getHeight, getSlope, contains, estendiVertici };
 }
 
 // ─── Colori del mondo generato (passo 7) ────────────────────────────────
@@ -939,7 +972,7 @@ export function nuoviStrati() {
  * Superficie del mondo generato: colori e normali per vertice (lisce), triangoli come buildSurface (diagonale
  * NE–SO), quindi getHeight combacia. `colore` lavora in coordinate del mondo: centro del blocco + locali.
  */
-function* buildSurfaceMondo(heights, cols, rows, cell, half, colore, centro) {
+function* buildSurfaceMondo(heights, cols, rows, cell, half, colore, centro, maglia = null) {
   const n = cols * rows;
   const H = (c, r) => heights[Math.min(Math.max(r, 0), rows - 1) * cols + Math.min(Math.max(c, 0), cols - 1)];
   const nor = new Float32Array(n * 3), col = new Float32Array(n * 3);
@@ -974,6 +1007,23 @@ function* buildSurfaceMondo(heights, cols, rows, cell, half, colore, centro) {
       pos[i * 3] = -half + c * cell; pos[i * 3 + 1] = heights[i]; pos[i * 3 + 2] = -half + r * cell;
     }
   }
+  if (maglia) {
+    const fini = magliaFine(maglia, pos, nor, col, bas, str, cols, cell, half);
+    yield;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(fini.pos, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(fini.nor, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(fini.col, 3));
+    geo.setAttribute('base', new THREE.BufferAttribute(fini.bas, 3));
+    geo.setAttribute('strati', new THREE.BufferAttribute(fini.str, 4));
+    geo.setIndex(new THREE.BufferAttribute(fini.indici, 1));
+    geo.computeBoundingSphere();
+    geo.computeBoundingBox();
+    const m = new THREE.Mesh(geo, materialeSuolo(cx, cz, half));
+    m.name = 'terreno-superficie';
+    m.userData.extra = fini.extra;
+    return m;
+  }
   const indici = new Uint32Array((cols - 1) * (rows - 1) * 6);
   let o = 0;
   for (let r = 0; r < rows - 1; r++) {
@@ -995,6 +1045,90 @@ function* buildSurfaceMondo(heights, cols, rows, cell, half, colore, centro) {
   const m = new THREE.Mesh(geo, materialeSuolo(cx, cz, half));
   m.name = 'terreno-superficie';
   return m;
+}
+
+/**
+ * Maglia con le celle fini (js/mondo/scena.js, MAGLIA_FINE): i vertici della griglia grossa restano i primi (stessi
+ * indici: suolo e campi della vegetazione li leggono così), poi i vertici fini e i centri dei ventagli. Celle fini:
+ * N×N celle piccole con la stessa diagonale; celle grosse accanto a una fine: ventaglio dal centro (sulla diagonale) ai
+ * vertici del contorno, compresi quelli fini del lato comune. Colori e strati dei vertici nuovi interpolati dalla cella
+ * grossa; normali dalla maglia disegnata (anche agli angoli delle celle fini). `extra`: cella e (u, v) di ogni vertice
+ * nuovo, per estendere gli altri attributi (estendiVertici).
+ */
+function magliaFine(M, pos0, nor0, col0, bas0, str0, cols, cell, half) {
+  const F = M.fine, N = F.N, V = N + 1, m = cols - 1, n0 = cols * cols, fp = cell / N, fl = m * N + 1;
+  const P = [], C = [], U = [], W = [], idx = new Map();
+  const aggiungi = (c, r, u, v, y) => { P.push(-half + (c + u) * cell, y, -half + (r + v) * cell); C.push(c); U.push(u); W.push(v); return n0 + C.length - 1; };
+  C.r = [];
+  const vertice = (gx, gz, y) => {
+    if (gx % N === 0 && gz % N === 0) return (gz / N) * cols + gx / N;
+    const k = gz * fl + gx;
+    let j = idx.get(k);
+    if (j === undefined) {
+      const c = Math.min(Math.floor(gx / N), m - 1), r = Math.min(Math.floor(gz / N), m - 1);
+      j = aggiungi(c, r, gx / N - c, gz / N - r, y); C.r.push(r);
+      idx.set(k, j);
+    }
+    return j;
+  };
+  const indici = [];
+  const tri = (a, b, c) => {                         // stesso verso dei triangoli grossi (a, d, b)
+    const ax = a < n0 ? pos0[a * 3] : P[(a - n0) * 3], az = a < n0 ? pos0[a * 3 + 2] : P[(a - n0) * 3 + 2];
+    const bx = b < n0 ? pos0[b * 3] : P[(b - n0) * 3], bz = b < n0 ? pos0[b * 3 + 2] : P[(b - n0) * 3 + 2];
+    const cx = c < n0 ? pos0[c * 3] : P[(c - n0) * 3], cz = c < n0 ? pos0[c * 3 + 2] : P[(c - n0) * 3 + 2];
+    if ((bx - ax) * (cz - az) - (bz - az) * (cx - ax) > 0) indici.push(a, c, b); else indici.push(a, b, c);
+  };
+  const H = M.heights, Pc = { n: 0, t: new Float64Array(24), u: new Float64Array(24), v: new Float64Array(24), h: new Float64Array(24) };
+  const angoli = new Set();
+  for (let r = 0; r < m; r++) {
+    for (let c = 0; c < m; c++) {
+      const a = r * cols + c, b = a + 1, d = a + cols, e = d + 1, q = F.mappa[r * m + c];
+      if (q >= 0) {                                    // cella fine
+        angoli.add(a); angoli.add(b); angoli.add(d); angoli.add(e);
+        const o = q * V * V, iv = new Int32Array(V * V);
+        for (let y = 0; y <= N; y++) for (let x = 0; x <= N; x++) iv[y * V + x] = vertice(c * N + x, r * N + y, F.h[o + y * V + x]);
+        for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+          const A = iv[y * V + x], B = iv[y * V + x + 1], D = iv[(y + 1) * V + x], E = iv[(y + 1) * V + x + 1];
+          indici.push(A, D, B, B, D, E);
+        }
+        continue;
+      }
+      if (perimetroCella(F, m, r, c, H[a], H[b], H[d], H[e], Pc)) {      // ventaglio
+        const centro = aggiungi(c, r, 0.5, 0.5, (H[b] + H[d]) / 2); C.r.push(r);
+        const iv = [];
+        for (let k = 0; k < Pc.n; k++) {
+          const u = Pc.u[k], v = Pc.v[k];
+          iv.push((u === 0 || u === 1) && (v === 0 || v === 1) ? (r + v) * cols + c + u : vertice(Math.round((c + u) * N), Math.round((r + v) * N), Pc.h[k]));
+        }
+        for (let k = 0; k < iv.length; k++) tri(centro, iv[k], iv[(k + 1) % iv.length]);
+        continue;
+      }
+      indici.push(a, d, b, b, d, e);
+    }
+  }
+  const nx = C.length, tot = n0 + nx;
+  const pos = new Float32Array(tot * 3), nor = new Float32Array(tot * 3), col = new Float32Array(tot * 3), bas = new Float32Array(tot * 3), str = new Float32Array(tot * 4);
+  pos.set(pos0); nor.set(nor0); col.set(col0); bas.set(bas0); str.set(str0);
+  pos.set(P, n0 * 3);
+  const extra = { c: Int32Array.from(C), r: Int32Array.from(C.r), u: Float32Array.from(U), v: Float32Array.from(W) };
+  const bil = (A, k, j, q) => {
+    const i = extra.r[j] * cols + extra.c[j], u = extra.u[j], v = extra.v[j];
+    return (A[i * k + q] * (1 - u) + A[(i + 1) * k + q] * u) * (1 - v) + (A[(i + cols) * k + q] * (1 - u) + A[(i + cols + 1) * k + q] * u) * v;
+  };
+  const normale = (i, x, z) => {
+    const gx = (quotaMaglia(M, x + fp, z) - quotaMaglia(M, x - fp, z)) / (2 * fp);
+    const gz = (quotaMaglia(M, x, z + fp) - quotaMaglia(M, x, z - fp)) / (2 * fp);
+    const l = Math.hypot(gx, 1, gz);
+    nor[i * 3] = -gx / l; nor[i * 3 + 1] = 1 / l; nor[i * 3 + 2] = -gz / l;
+  };
+  for (let j = 0; j < nx; j++) {
+    const i = n0 + j;
+    for (let q = 0; q < 3; q++) { col[i * 3 + q] = bil(col0, 3, j, q); bas[i * 3 + q] = bil(bas0, 3, j, q); }
+    for (let q = 0; q < 4; q++) str[i * 4 + q] = bil(str0, 4, j, q);
+    normale(i, P[j * 3], P[j * 3 + 2]);
+  }
+  for (const i of angoli) normale(i, pos[i * 3], pos[i * 3 + 2]);
+  return { pos, nor, col, bas, str, indici: Uint32Array.from(indici), extra };
 }
 
 // ─── Mesh della superficie ──────────────────────────────────────────────

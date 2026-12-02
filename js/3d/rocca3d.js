@@ -10,7 +10,7 @@
 // Da qui vengono anche le geometrie e le collisioni che il borgo (borgo3d.js) usa per la sua cinta.
 
 import * as THREE from 'three';
-import { creaKit, siToccano, EDIFICI, completaPezzi } from './edifici3d.js';
+import { creaKit, siToccano, EDIFICI, completaPezzi, creaPiedeMura, piedeDelMuro } from './edifici3d.js';
 import { dipingiStemma } from './knight3d.js';
 import { SMALTI } from '../mondo/fazioni.js';
 
@@ -58,13 +58,16 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 // ─── Geometrie comuni (anche per il borgo) ────────────────────────────────
 
 /** Prisma a facce piane tra due quadrilateri (punti [x, z], stesso ordine), facce verso l'esterno. */
-export function prisma(basso, alto, yb, yt) {
+export function prisma(basso, alto, yb, yt, salta = null) {
+  // salta: indici delle facce da non fare (3: lato 1–2, 5: lato 3–0), per i muri a pezzi: niente facce interne,
+  // che a filo del muro uscivano come righe sottili fra un pezzo e l'altro.
   // yt: un numero (cima piana) o 4 quote, una per vertice di `alto` (cima in pendenza: parapetti delle rampe).
   const V = [...basso.map(([x, z]) => [x, yb, z]), ...alto.map(([x, z], i) => [x, Array.isArray(yt) ? yt[i] : yt, z])];
   const C = [0, 1, 2].map((k) => V.reduce((s, v) => s + v[k], 0) / 8);
   const facce = [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]];
   const pos = [];
-  for (const f of facce) {
+  for (const [k, f] of facce.entries()) {
+    if (salta && salta.includes(k)) continue;
     const [a, b, c, d] = f.map((i) => V[i]);
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
     const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
@@ -233,9 +236,16 @@ export function rifinisci(geo, orientata = true, ombra = null, asse = null) {
   return geo;
 }
 /** Materiale di muratura: colore × texture dei corsi × colore per vertice (vedi GRADAZIONE). */
-export function materialeMuro(colore, riflessa, mappa = texturaMuro()) {
+/**
+ * `piede` (facoltativo, piedeDelMuro in edifici3d.js): { muschio, forza, alto }. Base sporca: nel primo `alto` m sopra
+ * il terreno (attributo `suolo` di unisci con la quota: solo geometrie che lo hanno!) la pietra si scurisce di terra e
+ * umido e prende chiazze di muschio della tinta dell'ambiente; il bordo è frastagliato da un rumore sulla posizione.
+ * Nessuna geometria: qualche istruzione nello shader, solo sui pixel del muro vicini al terreno.
+ */
+export function materialeMuro(colore, riflessa, mappa = texturaMuro(), piede = null) {
   const m = new THREE.MeshLambertMaterial({ color: colore, flatShading: true, map: mappa, vertexColors: true });
   m.emissive.set(colore).multiplyScalar(riflessa * OMBRA_SOLE.riflessa);
+  const mu = piede && new THREE.Color(piede.muschio);
   // Facce in ombra davvero scure (richiesta dell'utente: una facciata girata dal sole sembrava illuminata come le
   // altre). Senza ombre portate, la luce del cielo e quella riflessa arrivano uguali su ogni parete verticale: qui
   // calano sulle facce girate dalla parte opposta al sole (o alla luna, la luce direzionale più forte), fino a
@@ -254,8 +264,43 @@ export function materialeMuro(colore, riflessa, mappa = texturaMuro()) {
           totalEmissiveRadiance *= kOmbra;
         }
       #endif`);
+    if (!piede) return;
+    sh.uniforms.uMuschio = { value: new THREE.Vector4(mu.r, mu.g, mu.b, piede.forza) };
+    sh.uniforms.uPiedeAlto = { value: piede.alto };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float suolo;\nvarying float vSuolo;\nvarying vec3 vPiedePos;\nvarying float vPiedeSu;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSuolo = suolo;\nvPiedePos = position;\nvPiedeSu = normal.y;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying float vSuolo;
+        varying vec3 vPiedePos;
+        varying float vPiedeSu;
+        uniform vec4 uMuschio;
+        uniform float uPiedeAlto;
+        float kdHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+        float kdRumore(vec3 x) {
+          vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(mix(kdHash(i), kdHash(i + vec3(1, 0, 0)), f.x), mix(kdHash(i + vec3(0, 1, 0)), kdHash(i + vec3(1, 1, 0)), f.x), f.y),
+                     mix(mix(kdHash(i + vec3(0, 0, 1)), kdHash(i + vec3(1, 0, 1)), f.x), mix(kdHash(i + vec3(0, 1, 1)), kdHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+        }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        if (vSuolo < uPiedeAlto * 1.9) {
+          vec3 q = vPiedePos * vec3(1.0, 1.4, 1.0);
+          float n1 = kdRumore(q * 0.45), n2 = kdRumore(q * 1.7 + 3.1), n3 = kdRumore(q * 5.3 + 7.7);
+          float n = n1 * 0.55 + n2 * 0.3 + n3 * 0.15;
+          // Bordo a chiazze, da ~0,5 a ~2,3 m; sulle facce in piano (rampe, lastrici) solo a ridosso del terreno.
+          float lim = uPiedeAlto * (0.3 + 1.2 * n) * mix(1.0, 0.18, smoothstep(0.5, 0.85, vPiedeSu));
+          float k = (1.0 - smoothstep(lim * 0.45, lim, vSuolo)) * (0.78 + 0.22 * n3);
+          vec3 c = diffuseColor.rgb;
+          float lum = dot(c, vec3(0.3, 0.59, 0.11));
+          vec3 terra = c * vec3(0.5, 0.44, 0.36) * (1.0 - 0.28 * (1.0 - smoothstep(0.0, 0.6, vSuolo)));   // umido al piede
+          float piatta = smoothstep(0.5, 0.85, vPiedeSu);        // dove si cammina: terra, quasi niente muschio
+          float mm = smoothstep(0.36, 0.62, n2 * 0.65 + n1 * 0.35 + 0.2 * (1.0 - clamp(vSuolo / lim, 0.0, 1.0))) * uMuschio.a * (1.0 - 0.85 * piatta);
+          vec3 sporco = mix(terra, uMuschio.rgb * lum * 4.0, mm);
+          diffuseColor.rgb = mix(c, sporco, k);
+        }`);
   };
-  m.customProgramCacheKey = () => 'muro-ombra-sole';
+  m.customProgramCacheKey = () => (piede ? 'muro-ombra-sole-piede' : 'muro-ombra-sole');
   return m;
 }
 
@@ -287,7 +332,11 @@ export function appoggiaSulTerreno(pos, idx, altezza, margine = 0.005) {
 }
 
 /** Unisce geometrie (posizione e normale) in una sola, non indicizzata, con uv e colori di rifinisci(). */
-export function unisci(parti) {
+/**
+ * `quota(x, z)` (facoltativa): terreno visibile nelle coordinate della geometria. Se c'è, ogni vertice porta l'attributo
+ * `suolo` (m sopra il terreno) per la base sporca delle mura (materialeMuro con `piede`).
+ */
+export function unisci(parti, quota = null) {
   if (!parti.length) return null;
   const n = parti.reduce((s, g) => s + (g.index ? g.index.count : g.attributes.position.count), 0);
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), ombra = new Float32Array(n), asse = new Float32Array(n * 2);
@@ -318,6 +367,11 @@ export function unisci(parti) {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   rifinisci(geo, true, ombra, asse);
+  if (quota) {
+    const su = new Float32Array(n);
+    for (let i = 0; i < n; i++) su[i] = pos[3 * i + 1] - quota(pos[3 * i], pos[3 * i + 2]);
+    geo.setAttribute('suolo', new THREE.BufferAttribute(su, 1));
+  }
   geo.computeBoundingSphere();
   geo.computeBoundingBox();
   return geo;
@@ -645,8 +699,8 @@ function casoLuogo(luogo, k) {
 // ─── Rocca ───────────────────────────────────────────────────────────────
 
 /** Versione sincrona: costruisce la rocca in un colpo (stesso risultato di createRoccaAPezzi). */
-export function createRocca(suolo, luogo, ox, oz, clima = 'temperato') {
-  return completaPezzi(createRoccaAPezzi(suolo, luogo, ox, oz, clima));
+export function createRocca(suolo, luogo, ox, oz, clima = 'temperato', ambiente = 'prato') {
+  return completaPezzi(createRoccaAPezzi(suolo, luogo, ox, oz, clima, ambiente));
 }
 
 /**
@@ -656,7 +710,7 @@ export function createRocca(suolo, luogo, ox, oz, clima = 'temperato') {
  * @param {number} ox  centro del sito nel blocco
  * @param {number} oz
  */
-export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato') {
+export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', ambiente = 'prato') {
   const K = MISURE_ROCCA[luogo.classe] ?? MISURE_ROCCA.casata;
   const ux = luogo.verso.x, uz = luogo.verso.z;
   const R0 = luogo.piani[0], B = luogo.piani[1];
@@ -699,6 +753,11 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato') {
     mat[k] = MURATURA.has(k) ? materialeMuro(tonoDelLuogo(luogo, c), LUCE_RIFLESSA) : new THREE.MeshLambertMaterial({ color: c, flatShading: true });
     if (!MURATURA.has(k)) mat[k].emissive.set(c).multiplyScalar(LUCE_RIFLESSA);
   }
+  // Le stesse pietre con la base sporca (materialeMuro, `piede`) per le parti unite con la quota del terreno.
+  const matPiede = {};
+  for (const k of ['mattone', 'scuro', 'pietra']) matPiede[k] = materialeMuro(tonoDelLuogo(luogo, COL[k]), LUCE_RIFLESSA, undefined, piedeDelMuro(ambiente));
+  const fuoriLato = new Array(N).fill(0);                // scarpa al piede di ogni lato (m oltre il filo), per la fascia
+  const dischiPiede = [];                                // torri: { u, v, r } (fascia attorno)
   mat.terra.flatShading = false;
   mat.terra.polygonOffset = true;
   mat.terra.polygonOffsetFactor = -1;
@@ -740,10 +799,18 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato') {
       const yS = clamp(q.max + 2.5, base + 1, cima - 2);
       const off = (yS - base) * SCARPA;
       const i0 = [a[0] - n[0] * SP, a[1] - n[1] * SP], i1 = [b[0] - n[0] * SP, b[1] - n[1] * SP];
-      const muro = [i0, i1, b, a];
-      parti.mattone.push(prisma(quad(muro), quad(muro), base, cima));
-      const fuori = [i0, i1, [b[0] + n[0] * off, b[1] + n[1] * off], [a[0] + n[0] * off, a[1] + n[1] * off]];
-      parti.scuro.push(prisma(quad(fuori), quad(muro), base, yS));
+      // A pezzi di ≤ 4 m: la base sporca segue la quota del terreno ai vertici (unisci con la quota).
+      const pz = Math.max(1, Math.ceil(l / 4));
+      for (let j = 0; j < pz; j++) {
+        const f0 = j / pz, f1 = (j + 1) / pz, L = (p, q, f) => [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f];
+        const A0 = L(a, b, f0), B0 = L(a, b, f1), I0 = L(i0, i1, f0), I1 = L(i0, i1, f1);
+        const muro = [I0, I1, B0, A0];
+        const salta = [...(j < pz - 1 ? [3] : []), ...(j > 0 ? [5] : [])];
+        parti.mattone.push(prisma(quad(muro), quad(muro), base, cima, salta));
+        const fuori = [I0, I1, [B0[0] + n[0] * off, B0[1] + n[1] * off], [A0[0] + n[0] * off, A0[1] + n[1] * off]];
+        parti.scuro.push(prisma(quad(fuori), quad(muro), base, yS, salta));
+      }
+      fuoriLato[i] = Math.max(fuoriLato[i], clamp((yS - (q.min + q.max) / 2) * SCARPA, 0, 2.5));
       // Collisione a pezzi di ~3 m: la scarpa sporge di più dove il terreno è più basso.
       const k = Math.max(1, Math.round(l / 3));
       for (let j = 0; j < k; j++) {
@@ -793,6 +860,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato') {
         beccatelli.push({ u: cu + nu * (RT + 0.2), v: cv + nv * (RT + 0.2), y: top - par - 0.3, nu, nv });
       }
       cerchi.push({ u: cu, v: cv, r: RT + Math.max(0, yS - qMin) * SCARPA });
+      dischiPiede.push({ u: cu, v: cv, r: RT + Math.max(0, yS - (qMin + qMax) / 2) * SCARPA });
     } else {
       // Quadrata, girata lungo la bisettrice (uno spigolo verso l'esterno).
       const au = bu, av = bv, q4 = (h) => [[-h, -h], [h, -h], [h, h], [-h, h]].map(([a, b]) => [cu + au * a - av * b, cv + av * a + au * b]);
@@ -810,6 +878,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato') {
       }
       const h = RT + Math.max(0, yS - qMin) * SCARPA;
       scatole.push({ cu, cv, au, av, hl: h, hw: h });
+      dischiPiede.push({ u: cu, v: cv, r: (RT + Math.max(0, yS - (qMin + qMax) / 2) * SCARPA) * 1.2 });
     }
   }
 
@@ -1105,6 +1174,14 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato') {
           cima: Math.max(y0, y1) + RAMPA.parapetto });   // muretto basso: si scavalca (non verso un salto alto)
       }
     }
+    {
+      // Testata in fondo alla rampa, fino sotto il terreno: prima il fondo era aperto e, dove il terreno scende oltre
+      // l'arrivo, sotto la rampa si vedeva il vuoto (segnalazione dell'utente: «un buco dove si stacca dal terreno»).
+      const tl = rampa.l, yE = quotaRampa(tl), yb = Math.min(terra(tl, -W / 2), terra(tl, 0), terra(tl, W / 2)) - 0.5;
+      const sp = W / 2 + RAMPA.muretto;
+      const a = P3(tl, -sp, yE), b = P3(tl, sp, yE), c = P3(tl, sp, Math.min(yb, yE - 0.3)), d = P3(tl, -sp, Math.min(yb, yE - 0.3));
+      tri(a, b, c); tri(a, c, d); tri(a, c, b); tri(a, d, c);
+    }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.computeVertexNormals();
@@ -1145,10 +1222,16 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato') {
   const object = new THREE.Group();
   object.name = 'rocca';
   const solidi = [];
+  // Terreno visibile per la base sporca: nel cortile (oltre metà spessore dal filo esterno) il piano del cortile.
+  const quotaVista = (x, z) => {
+    const [u, v] = inLocale(x, z), h = terreno(u, v);
+    return dentroPoligono(P, u, v) && distanzaContorno(P, u, v) > SP * 0.5 ? Math.max(h, piano) : h;
+  };
   for (const [k, lista] of Object.entries(parti)) {
-    const geo = unisci(lista);
+    const sporca = k in matPiede;
+    const geo = unisci(lista, sporca ? quotaVista : null);
     if (!geo) continue;
-    const m = new THREE.Mesh(geo, mat[k]);
+    const m = new THREE.Mesh(geo, sporca ? matPiede[k] : mat[k]);
     m.name = `rocca-${k}`;
     object.add(m);
     if (k === 'mattone' || k === 'scuro') solidi.push(m);
@@ -1404,6 +1487,51 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato') {
     * (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3 : 0), 0);
   const oggettiMura = object.children.filter((m) => m.isMesh).length;
   object.add(edificiRocca.object);
+  yield;
+  // ─── Piede delle mura: fascia di terra, piante e sassi (creaPiedeMura) ───
+  // Attorno alla cinta e alle torri, ai terrazzi, alla torre-porta, al pianerottolo e ai fianchi della rampa. Dentro il
+  // borgo solo vicino alla rampa (altrove ci sono vie e case); mai sulla rampa e sul pianerottolo.
+  const piedeMura = (() => {
+    const linee = [{ punti: P, chiusa: true, normali: P.map((a, i) => normaleLato(a, P[(i + 1) % N], verso)), fuori: fuoriLato }];
+    const terr = [];
+    for (const T of luogo.piani.slice(2)) {
+      if (T.tipo !== 'terrazzo' || !T.poligono) continue;
+      const PT = localeDelLuogo(luogo, T.poligono), vt = areaPoligono(PT), nT = PT.length, k0 = (T.nRocca ?? 2) - 1;
+      terr.push(PT);
+      const punti = [...PT.slice(k0), PT[0]];
+      linee.push({ punti, normali: punti.slice(0, -1).map((a, i) => normaleLato(a, punti[i + 1], vt)), fuori: 0.4 });
+    }
+    for (const sg of [-1, 1]) {                              // torre-porta e pianerottolo, sui due fianchi
+      const punti = [loc(sg * GW / 2, 0), loc(sg * GW / 2, SPOR), loc(sg * PLm, SPOR), loc(sg * PLm, SPOR + DL), loc(0, SPOR + DL)];
+      const e = [ge[0] * sg, ge[1] * sg];
+      linee.push({ punti, normali: [e, gn, e, gn], fuori: 0.25, largo: [0.8, 1.8] });
+    }
+    for (const sg of [-1, 1]) {                              // fianchi della rampa
+      const o = sg * (W / 2 + RAMPA.muretto), A0 = [rampa.start[0] + rpu * o, rampa.start[1] + rpv * o];
+      const B0 = [rFine[0] + rpu * o, rFine[1] + rpv * o];
+      linee.push({ punti: [A0, B0], normali: [[rpu * sg, rpv * sg]], fuori: 0, largo: [0.8, 2] });
+    }
+    const sullaRampaLarga = (u, v) => {
+      const du = u - rampa.start[0], dv = v - rampa.start[1];
+      const t = du * rampa.dir[0] + dv * rampa.dir[1], s2 = du * rpu + dv * rpv;
+      return { dentro: t >= -0.3 && t <= rampa.l + 0.3 && Math.abs(s2) <= W / 2 + RAMPA.muretto - 0.05,
+        vicino: t >= -6 && t <= rampa.l + 4 && Math.abs(s2) <= W / 2 + 6 };
+    };
+    const escludi = (u, v) => {
+      const r = sullaRampaLarga(u, v);
+      if (r.dentro) return true;
+      const du = u - gm[0], dv = v - gm[1], e = du * ge[0] + dv * ge[1], d = du * gn[0] + dv * gn[1];
+      if (Math.abs(e) <= PLm + 0.15 && d >= SPOR - 0.3 && d <= SPOR + DL + 0.15) return true;      // pianerottolo
+      if (Math.abs(e) < GW / 2 - 0.05 && d > -0.5 && d < SPOR - 0.05) return true;               // sotto la torre-porta
+      if (dentroPoligono(P, u, v)) return true;
+      if (terr.some((PT) => dentroPoligono(PT, u, v))) return true;
+      if (PB && dentroPoligono(PB, u, v) && !r.vicino && !(Math.abs(e) < GW / 2 + 6 && d > -1 && d < SPOR + DL + 6)) return true;
+      return false;
+    };
+    return creaPiedeMura({ linee, dischi: dischiPiede, escludi, quota: (x, z) => suolo.getHeight(x, z), X, Z, ambiente,
+      seme: (Math.floor(luogo.x) * 2654435761) ^ Math.floor(luogo.z), pietra: tonoDelLuogo(luogo, COL.scuro), nome: 'rocca-piede' });
+  })();
+  object.add(piedeMura.object);
   solidi.push(...edificiRocca.solidi);
   object.updateMatrixWorld(true);
 
@@ -1471,8 +1599,8 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato') {
     sorgenti: edificiRocca.sorgenti,
     stendardi: stendardiNelBlocco(stendardiL, X, Z, ux, uz),   // G3 passo 2 (creaStendardi)
     misure: {
-      oggetti: oggettiMura + edificiRocca.misure.chiamate, merli: merli.length, edifici: edificiRocca.edifici.length,
-      triangoli: triMura + edificiRocca.misure.triangoli, corte: [...corteFatta].sort().join(','),
+      oggetti: oggettiMura + edificiRocca.misure.chiamate + piedeMura.chiamate, merli: merli.length, edifici: edificiRocca.edifici.length,
+      triangoli: triMura + edificiRocca.misure.triangoli + piedeMura.triangoli, piede: piedeMura.piante, corte: [...corteFatta].sort().join(','),
     },
   };
 }

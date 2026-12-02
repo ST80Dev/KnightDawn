@@ -33,9 +33,10 @@ export const PIANTA = {
   arretra: [1.5, 4],        // m tra il bordo della via e la facciata
   margine: 2.2,             // m tra due edifici
   tentativi: 160,
+  vuoto: 14,                // m: un vicolo senza centri di casa entro questa distanza dall'asse si toglie
   interno: 0.85,            // × R: vie e case stanno dentro
   vicolo: { largo: 2.8, lungo: [22, 45], pendenza: 0.08, passo: 2, svolta: 0.15, ripiano: 1.5, minimo: 12 },
-  sentiero: { largo: 1.2, lungo: [25, 40] },
+  sentiero: { largo: 1.2, lungo: [25, 40], campi: false },
   terrazzo: { scavo: 2.5, bordo: 1.5 },   // m al più tra terreno e terrazzo; m di terrazzo attorno alla casa
   piazza: { bordo: 1 },     // m di ripiano oltre il cerchio della piazza
   scarpata: 0.6,            // pendenza delle scarpate fra terrazzi e terreno (come quelle delle strade)
@@ -192,8 +193,9 @@ function piantaVillaggio(carta, s) {
     piazza = { c: [0, 0], r: rP, q: quota(0, 0), verso: [1, 0] };
   }
 
-  // Sentiero oltre la piazza (villaggio con una sola strada): verso i campi, senza ripiano, si assottiglia.
-  if (capo && accessi <= 1) {
+  // Sentiero oltre la piazza (villaggio con una sola strada): verso i campi, senza ripiano, si assottiglia. Spento
+  // (segnalato dall'utente: «dopo il villaggio continua una strada più stretta che non porta da nessuna parte»).
+  if (PIANTA.sentiero.campi && capo && accessi <= 1) {
     const S = PIANTA.sentiero, lun = S.lungo[0] + rnd() * (S.lungo[1] - S.lungo[0]);
     let d = [...piazza.verso], p = [piazza.c[0] + d[0] * piazza.r * 0.8, piazza.c[1] + d[1] * piazza.r * 0.8];
     const P = [p], piega = (rnd() - 0.5) * 0.04;
@@ -355,6 +357,10 @@ function piantaVillaggio(carta, s) {
 
   // Nella Carta (cache e pagina) quote e coordinate al centimetro; i terrazzi si ricavano da vie, piazza e lotti
   // (terrazziPianta), così la Carta non li porta due volte.
+  // Vicoli senza case (segnalato dall'utente: «una via a U con lo spiazzo intorno resta vuota»): si tolgono, con i loro
+  // terrazzi. Una casa sta su un vicolo se il suo centro è entro `PIANTA.vuoto` m dall'asse.
+  const tieni = vie.filter((w) => w.rete || w.sentiero || lotti.some((L) => vicino(w.punti, L.c[0], L.c[1]).d < PIANTA.vuoto));
+  vie.length = 0; vie.push(...tieni);
   const r2 = (x) => Math.round(x * 100) / 100, pt = (p) => [r2(p[0]), r2(p[1])];
   const pianta = {
     piazza: { c: pt(piazza.c), r: piazza.r, q: r2(piazza.q) },
@@ -402,6 +408,26 @@ function indiceVillaggi(carta) {
     }
   }
   return I;
+}
+
+/**
+ * Distanza (m) del punto dal centro del villaggio in cui cade, in unità del suo raggio di pianta: { d, r } scritto in
+ * `out`, d = Infinity fuori da ogni villaggio. Per la rampa fra le strade (strade.js, spianaStrade), che nei villaggi
+ * lascia i terrazzi come sono.
+ */
+export function villaggioIn(carta, x, z, out = { d: Infinity, r: 0 }) {
+  out.d = Infinity;
+  let I = _indice.get(carta);
+  if (!I) { I = indiceVillaggi(carta); _indice.set(carta, I); }
+  const l = I.size ? I.get(Math.floor(x / PIANTA.cella) * 100003 + Math.floor(z / PIANTA.cella)) : null;
+  if (!l) return out;
+  for (const s of l) {
+    const u = x - s.x, v = z - s.z, r = s.pianta.raggio;
+    if (u * u + v * v > r * r) continue;
+    out.d = Math.sqrt(u * u + v * v); out.r = r;
+    return out;
+  }
+  return out;
 }
 
 /**

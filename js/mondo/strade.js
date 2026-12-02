@@ -23,6 +23,7 @@ import { smoothstep, completa, fbm, derivaSeme } from './rumore.js';
 const V8X = [1, -1, 0, 0, 1, 1, -1, -1], V8Y = [0, 0, 1, -1, 1, -1, 1, -1];
 const V8D = [1, 1, 1, 1, Math.SQRT2, Math.SQRT2, Math.SQRT2, Math.SQRT2];
 import { RAMPA_PORTA } from './luoghi.js';   // import circolare (luoghi → scena → strade): usata solo dentro le funzioni
+import { villaggioIn } from './villaggi.js';  // import circolare: usata solo dentro le funzioni
 
 export const STRADE = {
   // Classi [Ipotesi del piano, da tarare guardando]: pendenza comoda p0, massima pmax, semilarghezza (m).
@@ -78,7 +79,7 @@ export const STRADE = {
     giroLargo: 6,               // × corridoio: terzo tentativo, attorno ai laghi fini che sbarrano la valle
     attrazione: 0.6,            // costo in più al bordo del corridoio (cresce col quadrato)
     mura: { oltre: 15, costo: 4 },  // scarpate dei terrapieni (+ oltre m): costo × questo (strade al largo delle mura)
-    serpeggia: { ampiezza: 1, lunghezza: 600, ottave: 2, minimo: 0.35 },   // costo × (1 + ampiezza·rumore), rumore ±1 su ~lunghezza m
+    serpeggia: { ampiezza: 1, lunghezza: 600, ottave: 2, minimo: 0.35, piano: [0.05, 0.08] },   // costo × (1 + ampiezza·rumore), rumore ±1 su ~lunghezza m
     ripido: 8,                  // oltre `comodo` della classe: costo × (1 + ripido·((p − comodo)/comodo)²)
     oltre: 6,                   // oltre pmax il costo cresce di × (1 + oltre·(p − pmax)/pmax): gli strappi brevi si
                                 // accettano, le salite lunghe e ripide si girano (tornanti)
@@ -1037,7 +1038,9 @@ function* tracciaTrattoAPezzi(carta, tr, W = STRADE.scena.corridoio) {
       if (p > S.parete) continue;               // parete (affioramenti della landa): la strada gira attorno
       // Terreno non uniforme anche in piano (richiesta dell'utente: «km e km dritti», le strade dell'epoca giravano attorno
       // ad avvallamenti, boschi, fondi bagnati): un rumore a bassa frequenza moltiplica il costo, la strada devia dolce.
-      let costo = L * (1 + pp * pp) * 0.5 * (serpe[k] + serpe[kk]);
+      // Solo in piano (pendenza sotto `piano`): sul ripido il rumore faceva ondeggiare le gambe dei tornanti.
+      const inPiano = 1 - smoothstep(SP.piano[0], SP.piano[1], p);
+      let costo = L * (1 + pp * pp) * (1 + inPiano * (0.5 * (serpe[k] + serpe[kk]) - 1));
       if (p > K.pmax) costo *= 1 + S.oltre * (p - K.pmax) / K.pmax;
       // Oltre la pendenza comoda il costo cresce col quadrato (richiesta dell'utente: sul ripido una diagonale lunga a mezza
       // costa e pochi tornanti larghi, non la massima pendenza né lo zig-zag fitto al limite).
@@ -1050,7 +1053,9 @@ function* tracciaTrattoAPezzi(carta, tr, W = STRADE.scena.corridoio) {
       // Svolta: piena per un'inversione, quasi nulla per una curva dolce (quadrato della frazione d'angolo). Lineare,
       // con 600 m a inversione (#392), anche una curva di 30° costava ~80 m e in piano la linea dritta vinceva sempre
       // (segnalato dall'utente: strade dritte per 5–7 km).
-      if (pk >= 0) { const sv = (1 - (ux * DX[v] + uz * DY[v]) / LUNGO[v]) / 2; costo += S.svolta[tr.classe] * sv * sv; }
+      // In pendenza invece lineare, come nella #405: col quadrato un'inversione spezzata in più curve medie costava poco e
+      // tornavano le scale di tornanti stretti (segnalato dall'utente dopo la #412: «siamo tornati da capo con i tornanti»).
+      if (pk >= 0) { const sv = (1 - (ux * DX[v] + uz * DY[v]) / LUNGO[v]) / 2; costo += S.svolta[tr.classe] * (sv + inPiano * (sv * sv - sv)); }
       const nd = d + costo;
       if (nd < dist[kk]) { dist[kk] = nd; da[kk] = k; coda.spingi(kk, nd); }
     }
@@ -1221,7 +1226,10 @@ function* tracciaTrattoAPezzi(carta, tr, W = STRADE.scena.corridoio) {
         if (hi[p] + L < hi[i]) hi[i] = hi[p] + L;
       }
     }
-    for (let i = 0; i < m; i++) hh[i] = lo[i] > hi[i] ? (lo[i] + hi[i]) / 2 : hh[i] < lo[i] ? lo[i] : hh[i] > hi[i] ? hi[i] : hh[i];
+    // Mai più di `taglio` m dal profilo di prima: la banda con due tornanti vicini a quote molto diverse portava la strada
+    // 30–90 m sopra o sotto il pendio (570549, 45391,67150: terrapieni e pareti fra le gambe). Lì l'arco resta in
+    // pendenza (niente disco piano, sotto).
+    for (let i = 0; i < m; i++) { const v = lo[i] > hi[i] ? (lo[i] + hi[i]) / 2 : hh[i] < lo[i] ? lo[i] : hh[i] > hi[i] ? hi[i] : hh[i]; hh[i] = Math.min(Math.max(v, hh[i] - S.taglio), hh[i] + S.taglio); }
     // Piazzale solo se l'arco è rimasto piano: due tornanti troppo vicini per il dislivello fra loro (rampe oltre pmax)
     // tengono la curva larga ma in pendenza, senza il disco piano (staccherebbe il bordo della strada).
     for (const A of archi) {
@@ -1958,8 +1966,66 @@ export function spianaStrade(carta, x, z, h, esito) {
     const r = e + SEZIONE.asse * v.d + SEZIONE.minimo, w = 1 / (r * r * r * r);
     sw += w; sv += w * c;
   }
-  return sv / sw;
+  const h0 = sv / sw;
+  // Fra due strade vicine a quote diverse (gambe di un tornante, strade affiancate): rampa continua fra i bordi delle due
+  // carreggiate (segnalato dall'utente: pareti di 70–80° fra le gambe dei tornanti, strada di sopra a sbalzo). La media
+  // pesata sopra concentrava il dislivello in pochi metri, dove cambiava la strada che pesava di più; la rampa lo spalma
+  // su tutto lo spazio fra le due carreggiate, rinunciando alla banchina interna. Per ogni coppia di gambe (un punto per
+  // gamba, il più vicino) da parti opposte del punto: rampa lineare fra i due bordi, pesata con 1/(e₁·e₂)² (contano le
+  // gambe più vicine da una parte e dall'altra). Quanto conta la rampa (β): pieno con le due gambe opposte e la rampa
+  // oltre il 35 %, niente con le strade lontane, di sbieco o quasi alla stessa quota (lì la sezione basta).
+  // Tutto continuo nel punto: scegliendo una coppia sola la rampa saltava dove la scelta cambiava.
+  // Sulla carreggiata resta la sezione; e niente da fare se nessuna coppia può superare la pendenza minima (per due
+  // strade a distanza e₁, e₂ dai bordi: e₁ + e₂ ≥ 2·e minima).
+  const R = RAMPA_GAMBE;
+  let emin = Infinity, hmin = Infinity, hmax = -Infinity;
+  for (let k = 0; k < n; k++) {
+    const v = _vic[k];
+    if (v.acqua) continue;
+    v.e = v.d - v.semi;
+    if (v.e < emin) emin = v.e;
+    if (v.h < hmin) hmin = v.h;
+    if (v.h > hmax) hmax = v.h;
+  }
+  if (emin <= 0 || hmax - hmin <= R.pendenza[0] * 2 * emin) return h0;
+  // Un punto per gamba: il segmento più vicino della sua strada (minimo locale della distanza lungo il tracciato).
+  let m = 0;
+  for (let k = 0; k < n; k++) {
+    const v = _vic[k], f = v.f, i = v.i;
+    if (v.acqua) continue;
+    if (f && !((i === 0 || v.d <= distSeg(f, i - 1, x, z)) && (i + 2 >= f.x.length || v.d < distSeg(f, i + 1, x, z)))) continue;
+    _gam[m++] = v;
+  }
+  if (m < 2) return h0;
+  // Peso della coppia: quanto le due gambe sono opposte e vicine (non la pendenza: una strada quasi alla stessa quota
+  // fra il punto e una più lontana deve fermare la rampa verso quella). β = la pendenza media delle coppie, pesata così,
+  // per la coppia più opposta e vicina.
+  let sw2 = 0, sr = 0, sp = 0, gm = 0;
+  for (let i = 0; i < m; i++) {
+    const A = _gam[i], ax = A.x - x, az = A.z - z;
+    for (let j = i + 1; j < m; j++) {
+      const B = _gam[j], e = A.e + B.e;
+      const g = smoothstep(R.coseno[0], R.coseno[1], (ax * (B.x - x) + az * (B.z - z)) / (A.d * B.d || 1))
+        * (1 - smoothstep(R.distanza[0], R.distanza[1], e));
+      if (g <= 0) continue;
+      const w = g / (A.e * A.e * B.e * B.e);
+      sw2 += w; sr += w * (A.h + (B.h - A.h) * A.e / e);
+      sp += w * smoothstep(R.pendenza[0], R.pendenza[1], Math.abs(B.h - A.h) / e);
+      if (g > gm) gm = g;
+    }
+  }
+  if (!sw2) return h0;
+  // Nei villaggi i terrazzi delle case restano: la rampa sfuma negli ultimi `villaggio` m prima del bordo della pianta.
+  villaggioIn(carta, x, z, _vil);
+  const fv = _vil.d === Infinity ? 1 : smoothstep(_vil.r - R.villaggio, _vil.r, _vil.d);
+  const beta = fv * gm * sp / sw2;
+  return h0 + beta * (sr / sw2 - h0);
 }
+const _gam = [], _vil = { d: Infinity, r: 0 };
+/** Rampa fra due strade vicine (spianaStrade): coseno fra le direzioni verso le due strade (da… a: pieno), pendenza della
+ * rampa (da… a), distanza fra i bordi delle carreggiate oltre cui si torna alla sezione (m, da… a), fascia al bordo dei
+ * villaggi in cui la rampa sfuma (m). */
+export const RAMPA_GAMBE = { coseno: [-0.3, -0.7], pendenza: [0.15, 0.35], distanza: [40, 60], villaggio: 25 };
 
 /**
  * Segmenti di strada vicini al punto (solo tratti già raffinati), ciascuno per sé: le due gambe di un tornante sono
@@ -1979,23 +2045,44 @@ function stradeVicine(carta, x, z, out) {
     const ax = f.x[i], az = f.z[i], vx = f.x[i + 1] - ax, vz = f.z[i + 1] - az, l2 = vx * vx + vz * vz;
     let t = l2 > 0 ? ((x - ax) * vx + (z - az) * vz) / l2 : 0;
     t = t < 0 ? 0 : t > 1 ? 1 : t;
-    const dx = x - ax - vx * t, dz = z - az - vz * t, d = Math.sqrt(dx * dx + dz * dz);
+    const dx = x - ax - vx * t, dz = z - az - vz * t, d = Math.sqrt(dx * dx + dz * dz);   // come distSeg (minimo locale)
     if (d > s.raggio) continue;
-    if (!out[n]) out[n] = { d: 0, h: 0, semi: 0, banchina: 0, l: 0, u: 0, p: 0 };
+    if (!out[n]) out[n] = { d: 0, h: 0, semi: 0, banchina: 0, x: 0, z: 0, acqua: false, f: null, i: 0, e: 0 };
     const v = out[n++];
     v.d = d; v.h = f.h[i] + (f.h[i + 1] - f.h[i]) * t; v.semi = f.semi; v.banchina = STRADE.classi[tr.classe].banchina;
+    v.x = x - dx; v.z = z - dz; v.acqua = !!(f.tipo && (f.tipo[i] || f.tipo[i + 1]));
+    v.f = f; v.i = i;
   }
-  // Piazzali dei tornanti: un disco piano alla quota dell'arco (anche l'interno della curva), come una strada con
-  // distanza = quanto si è fuori dal disco.
+  // Piazzali dei tornanti: mezzo disco piano alla quota dell'arco (l'interno della curva, dal centro verso l'apice), come
+  // una strada con distanza = quanto si è fuori. Prima era il disco intero: dal centro verso le gambe, che lì salgono e
+  // scendono già, il disco piano seppelliva il bordo della gamba in salita e lasciava sospeso quello della gamba in
+  // discesa (±1–2 m); ora fra le gambe c'è la rampa (spianaStrade).
   const lp = s.piazzali?.get(Math.floor(x / Ci) * 1000003 + Math.floor(z / Ci));
   if (lp) for (let k = 0; k < lp.length; k += 2) {
-    const P = lp[k], d = Math.max(0, Math.hypot(x - P.x, z - P.z) - P.r);
+    const P = lp[k], ex = x - P.x, ez = z - P.z, t = ex * P.dx + ez * P.dz;
+    let d, px, pz;
+    if (t >= 0) {
+      const r = Math.sqrt(ex * ex + ez * ez), q = r > P.r ? P.r / r : 1;
+      d = r - P.r; px = P.x + ex * q; pz = P.z + ez * q;
+    } else {                                           // dietro al centro: distanza dal diametro
+      const l = -ex * P.dz + ez * P.dx, lc = l > P.r ? P.r : l < -P.r ? -P.r : l;
+      d = Math.sqrt(t * t + (l - lc) * (l - lc)); px = P.x - P.dz * lc; pz = P.z + P.dx * lc;
+    }
+    if (d < 0) d = 0;
     if (d > s.raggio) continue;
-    if (!out[n]) out[n] = { d: 0, h: 0, semi: 0, banchina: 0, l: 0, u: 0, p: 0 };
+    if (!out[n]) out[n] = { d: 0, h: 0, semi: 0, banchina: 0, x: 0, z: 0, acqua: false, f: null, i: 0, e: 0 };
     const v = out[n++];
-    v.d = d; v.h = P.h; v.semi = 0; v.banchina = 0;
+    v.d = d; v.h = P.h; v.semi = 0; v.banchina = 0; v.x = px; v.z = pz; v.acqua = false; v.f = null;
   }
   return n;
+}
+/** Distanza del punto dal segmento i del tracciato fine f. */
+function distSeg(f, i, x, z) {
+  const ax = f.x[i], az = f.z[i], vx = f.x[i + 1] - ax, vz = f.z[i + 1] - az, l2 = vx * vx + vz * vz;
+  let t = l2 > 0 ? ((x - ax) * vx + (z - az) * vz) / l2 : 0;
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  const dx = x - ax - vx * t, dz = z - az - vz * t;
+  return Math.sqrt(dx * dx + dz * dz);
 }
 const _vic = [];
 
