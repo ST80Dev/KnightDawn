@@ -5139,6 +5139,20 @@ anche un solo lato oltre 35° (`MAGLIA_FINE.scarpata`).
   `&punto=borgo` +1,2 mila triangoli. Nessuna crepa. Le Carte non cambiano.
 - La strada doppia (carrareccia e maestra affiancate per ~460 m) è del tracciato.
 
+## Luce liscia sul raccordo della maglia fitta (02/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente (570549, 42660,65320): lungo e attorno alle strade sul versante liscio, blocchi a triangolo o a
+cuneo di chiaroscuro, scuri e netti. Causa: la luce di faccia delle pareti (passo 3 della landa, `PARETI`, sopra ~40°)
+scattava sui triangoli fini e del ventaglio, più piccoli e più ripidi di quelli grossi: uno prendeva la luce della faccia,
+il vicino quella per vertice. Ora nel raccordo (vertici nuovi, angoli delle celle fini e dei ventagli) la normale è la
+media per area delle facce che toccano il vertice e lo shader non usa la faccia (`vPareti`: normale lunga 2 nel
+raccordo; sfuma a 1 sulla cella grossa accanto). Fuori dal raccordo le pareti restano come prima.
+- Misura (Node, blocco di 42660,65320, main → ramo; salto della normale di luce sul lato comune fra triangoli
+  adiacenti): dentro il raccordo max 40,6° → 0°, lati oltre 10° 84 → 0; fra raccordo e celle grosse lati oltre 10°
+  146 → 38 (i restanti sono fra due triangoli grossi, come nel resto del terreno: max 31,9° invariato). Normale per
+  vertice contro la media delle facce: max 9,5° → 0°. Triangoli invariati (147 622). Costruzione della maglia +7 ms per
+  blocco. Le Carte non cambiano.
+
 ## Fuori dal prototipo (non farlo ora)
 
 Multiplayer, server/VPS, NPC con IA, mobile/touch, modelli esterni, combattimento in 3D, ombre di
