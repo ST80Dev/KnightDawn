@@ -1425,7 +1425,7 @@ function innestaAllaPorta(carta, tratti, tr) {
  * diventavano un tronco comune; nel tracciato fine scendevano nello stesso fondovalle. `innestaAllaPorta` faceva già
  * questo, ma solo alle porte, entro 400 m e sotto ~8 m di distanza. Misurato su 30 semi (docs/ESPLORAZIONE_3D.md).
  */
-export const FUSIONE = { distanza: 60, buco: 150, minimo: 120, estremo: 3, innesto: 12, raccordo: 15, cono: 0.34, salita: 0.9, prove: 4, giro: 1.4, giroExtra: 20, base: 3, svolta: -0.34 };
+export const FUSIONE = { distanza: 60, buco: 300, minimo: 120, estremo: 3, innesto: 12, raccordo: 15, cono: 0.34, salita: 0.9, prove: 4, giro: 1.4, giroExtra: 20, base: 3, svolta: -0.34 };
 function fondiConvergenti(carta) {
   const s = stradeScena(carta), T = s.tratti, F = FUSIONE, passo = STRADE.scena.passo;
   const rango = (t) => RANGO[t.classe] ?? 0;
