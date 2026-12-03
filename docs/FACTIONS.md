@@ -225,7 +225,9 @@ scala. Gradi e porte:
 - Quanto muove la stima (riferimento per incarichi ed eventi): incarico compiuto +1 (rischio 4–5: +2), fallito o
   abbandonato −1; combattere per la fazione in una sua guerra +2; battere i suoi soldati −1 (−2 alla porta); lavorare
   per una sua rivale −1 quando lo viene a sapere; tradimento −3 (e −2 ai suoi alleati); un dono di 30 oro +1 (una volta
-  per Diario). Nota: oggi un incarico compiuto da errante dà +3 (`js/incarichi.js`): da riportare a questa scala.
+  per Diario); tradire il committente (vendere il suo messaggio alla rivale) −3, come un tradimento. La sessione degli
+  incarichi allinea i suoi premi a questa scala dopo l'approvazione dei gradi. Con +1 a incarico la risalita dopo un
+  tradimento (−3 → +3) chiede circa 6 incarichi per la casata tradita, meno con le guerre combattute per lei (+2).
 - Col tempo, senza fatti con la fazione, la stima torna verso 0: un punto ogni 150 giorni, l'odio ogni 300; la casata
   tradita non dimentica (sotto 0 non risale da sola). La risalita dopo un tradimento è lenta così com'è: solo nuove
   gesta per quella casata fino a +3, con Onore +3, riaprono il giuramento [approvato dall'utente].
