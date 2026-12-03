@@ -121,6 +121,12 @@ Maestro.
   5 408 → 5 770 e 42 → 54, Cavaliere Errante 8 384 → 8 762 e 46 → 57, Esperto 10 330 e 68, Maestro 14 922 e 84, Veterano
   14 284 e 73, Leggenda 14 764 e 84 (il modello di prima con il grande elmo: 14 696 e 82). Tutti sotto ~15 000 triangoli
   e sotto le 86 chiamate di riferimento (`docs/PRESTAZIONI.md`).
+- **Ritocchi dopo la prova** (3/12/2026). **Stato: fatto, da provare dall'utente.** Tesa dello Scudiero stretta e
+  spiovente (era «un sombrero»); testa con viso +18 % (`TESTA_VISO`), occhi e sopracciglia più marcati, apertura del
+  camaglio più larga; busto più stretto in alto, spalle più vicine (`SPALLA_X` 0,255, prima 0,29), deltoide tondo sulle
+  braccia di stoffa e maglia, spallacci accostati dal Maestro in su. Misure (prima → dopo): Garzone 4 214 → 4 454 e
+  37 → 39, Scudiero 5 770 → 6 010 e 54 → 56, Errante 8 762 → 9 002 e 57 → 59, Esperto 10 330 → 10 570 e 68 → 70;
+  Maestro, Veterano e Leggenda invariati (14 922, 14 284, 14 764).
 - **C — quando esisteranno quei livelli (G4, S5):** stendardo del Capitano.
 
 ## Persone dei borghi (`js/3d/persone3d.js`) — fatto, da provare dall'utente
