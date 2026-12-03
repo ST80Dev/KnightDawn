@@ -46,6 +46,7 @@ const SEMI = elenco ? elenco.split(',').map(Number) : [570549, ...Array.from({ l
   for (const [nome, ok] of regole) if (!ok) { console.log('   ✗ regola: ' + nome); falliti++; }
   console.log(`regole del giuramento: ${regole.length - regole.filter(([, ok]) => !ok).length}/${regole.length}`);
   const somma = { casate: [], unioni: [], alleanze: [], indipendenti: [], libere: [], ms: [] };
+  const vocazioni = {}, disposizioni = {}, figure = new Set();
   for (const seme of SEMI) {
     const carta = completaSiti(aggiungiStrade(aggiungiSiti(aggiungiLuoghi(fiumiFini(generaCarta(seme))))));
     aggiungiNomi(carta);
@@ -53,6 +54,7 @@ const SEMI = elenco ? elenco.split(',').map(Number) : [570549, ...Array.from({ l
     const f = generaCasate(carta);
     const ms = performance.now() - t;
     const v = verificaCasate(carta, f);
+    for (const c of f.casate) { vocazioni[c.vocazione.id] = (vocazioni[c.vocazione.id] ?? 0) + 1; disposizioni[c.blasone.disposizione] = (disposizioni[c.blasone.disposizione] ?? 0) + 1; figure.add(c.blasone.figura); }
     somma.casate.push(v.casate); somma.unioni.push(v.unioni); somma.alleanze.push(v.alleanze);
     somma.indipendenti.push(v.indipendenti / v.casate); somma.libere.push(v.terreDiNessuno); somma.ms.push(ms);
     console.log(`seme ${seme}: ${v.ok ? 'ok' : 'ERRORI'} · ${v.casate} casate (${v.indipendenti} indipendenti), ${v.unioni} unioni, `
@@ -63,7 +65,7 @@ const SEMI = elenco ? elenco.split(',').map(Number) : [570549, ...Array.from({ l
       for (const u of f.unioni) console.log(`   ${u.nome}: ${u.membri.map((id) => f.perId.get(id).nome).join(', ')}`);
       for (const a of f.alleanze) console.log(`   alleanza: ${(f.unione(a.a) ?? f.perId.get(a.a)).nome} + ${(f.unione(a.b) ?? f.perId.get(a.b)).nome}`);
       for (const x of [...f.citta, ...f.ordini]) console.log(`   ${x.nome}: ${blasonaturaDi(x.blasone)}${x.casata ? `, ${x.rivale ? 'rivale' : 'in buoni rapporti con'} della ${f.perId.get(x.casata).nome}` : ''}${x.monasteri ? `, ${x.monasteri.length} monasteri` : ''}`);
-      for (const c of f.casate) console.log(`   ${c.nome} (${c.carattere}, forza ${c.forza}): ${c.signore.titolo} ${c.signore.nome}, ${blasonaturaDi(c.blasone)}`);
+      for (const c of f.casate) console.log(`   ${c.nome} (${c.carattere}, forza ${c.forza}, vive di ${c.vocazione.id}): ${c.signore.titolo} ${c.signore.nome}, ${blasonaturaDi(c.blasone)}`);
     }
   }
   const forbice = (a, pct = false) => { const m = (x) => (pct ? `${(x * 100).toFixed(0)}%` : Number.isInteger(x) ? x : x.toFixed(0));
@@ -71,5 +73,7 @@ const SEMI = elenco ? elenco.split(',').map(Number) : [570549, ...Array.from({ l
   console.log(`\n${SEMI.length} semi, ${falliti} con errori. Casate ${forbice(somma.casate)}, unioni ${forbice(somma.unioni)}, `
     + `alleanze ${forbice(somma.alleanze)}, indipendenti ${forbice(somma.indipendenti, true)}, terre di nessuno ${forbice(somma.libere, true)}, `
     + `calcolo ${forbice(somma.ms)} ms.`);
+  const elenca = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ');
+  console.log(`Stemmi: ${figure.size} figure diverse; vocazioni: ${elenca(vocazioni)}; disposizioni: ${elenca(disposizioni)}.`);
   process.exit(falliti ? 1 : 0);
 })();
