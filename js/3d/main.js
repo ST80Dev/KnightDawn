@@ -406,6 +406,7 @@ let nonSalvare = false;                   // true mentre si torna al menu dopo a
 
 /** Stato di una partita nuova. Storia: il garzone della Veglia. Libera: Cavaliere Errante già armato, fuori Veglia. */
 function nuovaPartitaDati(m, nome) {
+  Save.partita = Save.nuovaIdentita();
   Knight.init(nome || nomeCasuale());
   Calendar.init();
   if (typeof Events !== 'undefined' && Events.reset) Events.reset();
@@ -1760,21 +1761,23 @@ function mostraGiuramento(passi, testi) {
  * borgo, rifocillati), dopo l'investitura si muore. Ogni secondo reale, a carte chiuse.
  */
 async function controllaFame() {
-  if (!inStoria() || !Knight.digiunoGiorni) return;
-  Knight.rispettaFame();
+  if (!inStoria()) return;
+  if (Knight.digiunoGiorni) Knight.rispettaFame();
   if (Knight.salute.cur > 0 || morteAperta || cronista) return;
-  if (!Calendar.inVeglia) { mostraLaMorte('fame'); return; }
+  const fame = Knight.digiunoGiorni > 0;
+  if (!Calendar.inVeglia) { mostraLaMorte({ causa: fame ? 'fame' : 'ferite' }); return; }
   Calendar.avanzaMinuti(360);
   Knight.digiunoGiorni = 0;
   Knight.ultimoPasto = giornoDiGioco();
   Knight.giornoControllato = Math.max(Knight.giornoControllato, giornoDiGioco());
   Knight.salute.cur = 30;
   await risvegliaNelBorgo();
-  annotaCronaca('Svenuto per la fame: raccolto e rifocillato al borgo.');
+  annotaCronaca(fame ? 'Svenuto per la fame: raccolto e rifocillato al borgo.' : 'Svenuto per le ferite: raccolto e curato al borgo.');
   salvaOra();
   cartaCronista.mostra({
     titolo: 'Il risveglio',
-    testo: 'La fame ti ha piegato le gambe. Qualcuno ti ha trovato e riportato al borgo; ti risvegli con una scodella di brodo caldo fra le mani.',
+    testo: fame ? 'La fame ti ha piegato le gambe. Qualcuno ti ha trovato e riportato al borgo; ti risvegli con una scodella di brodo caldo fra le mani.'
+      : 'Le ferite ti hanno piegato le gambe. Qualcuno ti ha trovato e riportato al borgo; ti risvegli fasciato, con una scodella di brodo caldo fra le mani.',
     righe: ['Sono passate circa 6 ore.', 'Salute 30. Il pasto di oggi è fatto.'],
     opzioni: [ESCI],
   });
@@ -2182,7 +2185,7 @@ function combatti({ enemy, terrain = null, veglia = Calendar.inVeglia, slancio =
 }
 
 /** Dopo uno scontro: svenimento (Veglia) o morte. true se hanno preso la scena (l'evento non prosegue). */
-async function dopoLoScontro(esito) {
+async function dopoLoScontro(esito, nemico = null) {
   if (esito === 'svenuto') {
     const r = Combat.svieni(Knight);
     annotaCronaca(`Ti risvegli nel borgo dopo ${Math.round(r.minuti / 60)} ore${r.oroPerso ? `, senza i ${r.oroPerso} oro che avevi` : ''}.`);
@@ -2199,7 +2202,7 @@ async function dopoLoScontro(esito) {
     });
     return true;
   }
-  if (esito === 'morte') { mostraLaMorte(); return true; }
+  if (esito === 'morte') { mostraLaMorte({ causa: 'scontro', nemico }); return true; }
   return false;
 }
 
@@ -2216,24 +2219,84 @@ async function risvegliaNelBorgo() {
   posizionaCavaliere(lx - scostamento.x, lz - scostamento.z, p.direzione);
 }
 
-/** Schermata di morte. In Storia la partita finisce: il salvataggio si cancella e si torna al menu. */
-function mostraLaMorte(causa = null) {
-  const storia = inStoria();
-  if (storia) { nonSalvare = true; Save.stopAutosave(); Save.cancella('storia'); }
+/**
+ * Fine partita (EARLY_GAME.md §6). Dopo l'investitura, in Storia, la morte chiude la partita: la pagina dice come, dove e
+ * quando, il rango, i giorni vissuti, la casata servita e qualche riga della cronaca; il salvataggio si cancella e
+ * l'identità della partita entra nel cimitero (Save.chiudiPartita), così nemmeno un file scaricato prima la riapre.
+ * Nella Veglia non si arriva qui (si sviene); in Libera la stessa pagina permette di rialzarsi.
+ * `anteprima`: ?morte= fuori dalla Storia, per vedere la pagina della Storia senza toccare alcun salvataggio.
+ */
+const CAUSE_MORTE = {
+  scontro: (n) => n ? `cade per mano di ${n.charAt(0).toLowerCase() + n.slice(1)}` : 'cade in combattimento',
+  fame: () => 'muore di stenti, vinto dalla fame',
+  ferite: () => 'muore delle sue ferite',
+};
+function dettagliMorte() {
+  const giorni = 1 + Math.floor(Calendar.passiTotali / CALENDAR.PASSI_PER_GIORNO);
+  let dove = null;
+  if (carta && knight && scenaAttuale?.tipo === 'mondo') {
+    const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z;
+    const vicini = [...(carta.luoghi ?? []), ...(carta.siti ?? [])].filter((q) => q.nome)
+      .map((q) => ({ q, d: Math.hypot(q.x - x, q.z - z) })).sort((a, b) => a.d - b.d);
+    const v = vicini[0];
+    const a = (n) => (/^[aeiouAEIOU]/.test(n) ? 'ad ' : 'a ') + n;
+    if (v && v.d < 400) dove = a(v.q.nome);
+    else if (v && v.d < 3000) dove = `nei pressi di ${v.q.nome}`;
+    const c = casataDi(x, z);
+    if (c) dove = `${dove ? dove + ', ' : ''}nelle terre della ${c.nome}`;
+    if (!dove) dove = `in ${(NOMI_BIOMI[biomaQui()] ?? 'aperta campagna').toLowerCase()}`;
+  } else if (TAVULLIA) dove = 'a Tavullia';
+  const casata = Knight.via === 'giurata' ? casate?.perId.get(Knight.signore)?.nome ?? null : null;
+  const notevoli = /^(Prima battaglia|Incarico compiuto|Investitura|Giuri fedeltà|La .* ti riconosce)/;
+  const tutte = Knight.cronaca.map((c) => c.testo ?? String(c));
+  const imprese = tutte.filter((t) => notevoli.test(t));
+  const scelte = [...new Set([...imprese.slice(-4), ...tutte.slice(-3)])].slice(-6);
+  const compiuti = (Incarichi?.chiusi ?? []).filter((c) => c.esito === 'riuscito').length;
+  return { giorni, dove, casata, cronaca: scelte, compiuti };
+}
+function mostraLaMorte({ causa = 'scontro', nemico = null, anteprima = false } = {}) {
+  const storia = inStoria() || anteprima;
+  if (inStoria()) { nonSalvare = true; Save.chiudiPartita(); }
   morteAperta = true; cronista = true; tasti.clear();
-  const quando = Calendar.inVeglia ? `giorno ${Calendar.giornoVeglia} della Veglia` : `Diario ${Calendar.diario}`;
+  const d = dettagliMorte();
+  const quando = Calendar.inVeglia ? `nel giorno ${Calendar.giornoVeglia} della Veglia` : `al ${Calendar.formatEsteso()}`;
+  const come = (CAUSE_MORTE[causa] ?? CAUSE_MORTE.scontro)(nemico);
   const s = mostraMorte({
     titolo: 'Qui finisce la cronaca',
-    testo: `${Knight.titolo} ${Knight.nome} ${causa === 'fame' ? 'muore di stenti' : 'cade'}, all'ora di ${Calendar.oraCanonica()}, ${quando}. Il vento copre le sue ultime parole; i cronisti ne scriveranno poche righe.`,
-    righe: storia ? ['La partita Storia è finita: il suo salvataggio è cancellato. Un file scaricato prima resta tuo.'] : ['Modalità Libera: puoi rialzarti e continuare le prove.'],
+    testo: `${Knight.titolo} ${Knight.nome} ${come}${d.dove ? ` ${d.dove}` : ''}, all'ora di ${Calendar.oraCanonica()}, ${quando}. `
+      + 'Il vento copre le sue ultime parole; i cronisti ne scriveranno poche righe.',
+    tabella: [
+      ['Rango raggiunto', Knight.rangoNome()],
+      ['Giorni vissuti', `${d.giorni}`],
+      ['Casata servita', d.casata ?? (Knight.via === 'ventura' ? 'nessuna: cavaliere di ventura' : 'nessuna')],
+      ['Incarichi compiuti', `${d.compiuti}`],
+      ['Onore', `${Math.round(Knight.onore ?? 0)}`],
+    ],
+    cronaca: anteprima && !d.cronaca.length ? ['(esempio) Prima battaglia: lupo, vittoria, Salute −12.', '(esempio) Una riga dal diario del cavaliere.'] : d.cronaca,
+    righe: anteprima ? ['Anteprima (?morte): nessun salvataggio è stato toccato.']
+      : storia ? ['La storia è chiusa: il salvataggio è cancellato e questo cavaliere non si riprende, nemmeno da un file scaricato prima.']
+        : ['Modalità Libera: puoi rialzarti e continuare le prove.'],
     opzioni: [
       ...(storia ? [] : [{ testo: 'Rialzarti (Libera)', scegli: () => {
         Knight.salute.cur = Math.max(Knight.salute.cur, Math.round(Knight.salute.max / 2));
         s.chiudi(); morteAperta = false; cronista = null; salvaOra();
       } }]),
+      ...(storia ? [{ testo: 'Nuova storia', scegli: () => nuovaStoria() }] : []),
       { testo: 'Torna al menu', scegli: () => tornaAlMenu() },
     ],
   });
+}
+
+/** «Nuova storia» dalla fine partita: una partita Storia nuova (seme e nome a caso), senza passare dal menu. */
+function nuovaStoria() {
+  nonSalvare = true;
+  Save.stopAutosave();
+  const url = new URL(window.location.href);
+  for (const k of ['seme', 'terreno', 'libera', 'carta', 'mondo', 'centro', 'visita', 'morte', 'rango']) url.searchParams.delete(k);
+  // In anteprima (?morte) una Storia salvata c'è ancora: si va al menu, che non la riprende senza chiederlo.
+  if (Save.infoPartita('storia')) { tornaAlMenu(); return; }
+  url.searchParams.set('storia', '');
+  window.location.replace(url);
 }
 
 /**
@@ -2254,7 +2317,7 @@ async function applicaConCombattimenti(effetti, { veglia = Calendar.inVeglia } =
       if (ramo) righe.push(...Events.applyEffects(ramo, contestoEventi()));
       annotaScontro(r, prima, istantanea());
     }
-    if (await dopoLoScontro(r.esito)) return { righe, combattuto: true, finita: true };
+    if (await dopoLoScontro(r.esito, r.nemico)) return { righe, combattuto: true, finita: true };
   }
   return { righe, combattuto: coda.length > 0, finita: false };
 }
@@ -4961,6 +5024,11 @@ function frame(now) {
 camera.position.set(0, 300, 900);          // vista provvisoria mentre il terreno si carica
 init().then(() => {
   if (PARAMETRI.has('carta') && !inStoria()) cartaVista.apri();
+  // ?morte=scontro|fame|ferite (fuori dalla Storia): anteprima della pagina di fine partita, senza toccare i salvataggi.
+  if (PARAMETRI.has('morte') && !inStoria()) {
+    nonSalvare = true;
+    mostraLaMorte({ causa: PARAMETRI.get('morte') || 'scontro', nemico: 'Un brigante di strada', anteprima: true });
+  }
 }).catch((err) => {
   console.error('[init]', err);
   avvisoHud(`Errore di avvio: ${err.message}`);

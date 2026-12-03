@@ -1164,7 +1164,10 @@ export function creaCombattimento(opzioni = {}) {
 
 /**
  * Schermata di morte (G1 passo 4): il velo scuro su tutto e una pergamena con il racconto della fine e i pulsanti.
- * @param {{ titolo: string, testo: string, righe?: string[], opzioni: { testo: string, scegli: () => void }[] }} c
+ * Fine partita (EARLY_GAME.md §6): `tabella` (coppie [voce, valore]: rango, giorni, casata…) e `cronaca` (le ultime righe
+ * del diario) sotto il racconto.
+ * @param {{ titolo: string, testo: string, tabella?: [string, string][], cronaca?: string[], righe?: string[],
+ *   opzioni: { testo: string, scegli: () => void }[] }} c
  * @returns {{ chiudi: () => void }}
  */
 export function mostraMorte(c) {
@@ -1174,6 +1177,8 @@ export function mostraMorte(c) {
   el.innerHTML = '<div class="foglio-morte"><div class="contenuto">'
     + `<div class="croce">✠</div><div class="titolo">${_esc(c.titolo)}</div><div class="fregio"></div>`
     + `<div class="testo">${_esc(c.testo)}</div>`
+    + (c.tabella?.length ? `<div class="tabella">${c.tabella.map(([n, v]) => `<div class="voce"><span>${_esc(n)}</span><span>${_esc(v)}</span></div>`).join('')}</div>` : '')
+    + (c.cronaca?.length ? `<div class="cronaca"><div class="intestazione">Dalla cronaca</div>${c.cronaca.map((r) => `<div>${_esc(r)}</div>`).join('')}</div>` : '')
     + (c.righe?.length ? `<div class="righe">${c.righe.map((r) => `<div>${_esc(r)}</div>`).join('')}</div>` : '')
     + `<div class="scelte">${c.opzioni.map((o, i) => `<button type="button" data-i="${i}">${_esc(o.testo)}</button>`).join('')}</div>`
     + '</div></div>';

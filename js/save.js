@@ -30,6 +30,8 @@ const Save = {
   // Mondo della partita: 'generato' o il nome di una regione della modalità reale ('nordmarche'). Ogni mondo ha le sue
   // partite (slot a parte), così una partita sul mondo reale non sostituisce quella sul mondo generato.
   mondo: 'generato',
+  // Identità della partita (una per storia, scritta nel blob): serve a riconoscere i cavalieri morti (cimitero).
+  partita: null,
 
   /** Slot dell'autosave di una modalità, nel mondo dato (di default quello della partita in corso). */
   slotAutosave(modalita, mondo = this.mondo) {
@@ -60,6 +62,7 @@ const Save = {
       timestamp: Date.now(),
       modalita: this.modalita,
       mondo: this.mondo,
+      partita: this.partita,
       knight: this._snapshotKnight(),
       calendar: Calendar.toJSON(),
       events: (typeof Events !== 'undefined' && Events.toJSON) ? Events.toJSON() : null,
@@ -111,6 +114,8 @@ const Save = {
   applyBlob(blob) {
     if (!blob || blob.version !== SAVE_VERSION) return false;
 
+    // I salvataggi di prima non hanno l'identità: ne ricevono una adesso (i file scaricati prima non si riconoscono).
+    this.partita = blob.partita || this.nuovaIdentita();
     const k = blob.knight;
     Knight.nome     = k.nome;
     Knight.titolo   = k.titolo;
@@ -217,6 +222,9 @@ const Save = {
     const d = row && row.data;
     if (!d || !d.knight || !d.calendar) throw new Error('Il file non è un salvataggio di Knight Dawn.');
     if (d.version !== SAVE_VERSION) throw new Error(`Salvataggio di un'altra versione (${d.version}, serve ${SAVE_VERSION}).`);
+    if (d.modalita === 'storia' && this.morta(d.partita)) {
+      throw new Error(`${d.knight.nome || 'Questo cavaliere'} è morto: la sua storia è chiusa e non si riprende.`);
+    }
     return { modalita: d.modalita === 'storia' ? 'storia' : 'libera', mondo: d.mondo || 'generato', row };
   },
 
@@ -230,6 +238,29 @@ const Save = {
       console.error('Importazione fallita:', e);
       return false;
     }
+  },
+
+  // ─── Fine partita (EARLY_GAME.md §6): una storia finita con la morte non si riprende ─────────────
+
+  /** Identità nuova per una partita (all'inizio di una storia). */
+  nuovaIdentita() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); },
+
+  /** Le identità delle partite Storia finite con la morte (in questo browser). */
+  _cimitero() {
+    try { const v = JSON.parse(localStorage.getItem('knightdawn.cimitero') || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+  },
+  morta(id) { return !!id && this._cimitero().includes(id); },
+
+  /** Chiude la partita Storia in corso: cancella il salvataggio e ne segna l'identità, così i file scaricati non la riaprono. */
+  chiudiPartita(mondo = this.mondo) {
+    this.stopAutosave();
+    this.cancella('storia', mondo);
+    if (!this.partita) return;
+    try {
+      const c = this._cimitero().filter((x) => x !== this.partita);
+      c.push(this.partita);
+      localStorage.setItem('knightdawn.cimitero', JSON.stringify(c.slice(-200)));
+    } catch (e) { console.error('Cimitero:', e); }
   },
 
   /** Cancella la partita salvata di una modalità (G1 passo 4: la morte dopo l'investitura chiude la Storia). */
