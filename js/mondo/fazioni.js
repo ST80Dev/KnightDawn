@@ -56,6 +56,10 @@ export const FIGURE = {
   anello: { nome: 'un anello', d: 'M50 34 A26 26 0 1 0 50.01 34 Z M50 46 A14 14 0 1 1 49.99 46 Z' },
   spada: { nome: 'una spada', d: 'M47 14 H53 V70 H66 V77 H53 V84 C58 86 58 94 50 96 C42 94 42 86 47 84 V77 H34 V70 H47 Z' },
   chiave: { nome: 'una chiave', d: 'M44 18 A12 12 0 1 1 56 18 V22 A12 12 0 0 1 56 40 V82 H66 V90 H56 V96 H66 V104 H44 Z M50 24 A5 5 0 1 0 50.01 24 Z' },
+  // Animali (G3, buchi completati): sagome semplici, senza dettagli interni.
+  leone: { nome: 'un leone rampante', d: 'M38 16 C46 14 54 20 54 28 C58 32 60 38 58 44 C62 50 63 56 63 62 C68 56 72 48 72 40 C72 34 78 30 86 34 C84 38 80 38 78 42 C78 54 74 66 66 74 C68 84 66 90 60 94 L66 104 L72 106 L72 110 L54 110 L52 100 C48 96 46 92 46 88 L38 92 L30 96 L24 92 L32 88 L40 82 C42 76 42 70 44 64 L34 60 L24 58 L20 52 L28 54 L36 54 L42 50 L32 44 L22 40 L18 34 L26 36 L36 40 L40 38 C34 38 28 34 28 30 L24 30 L28 26 L26 22 L32 22 C32 18 34 16 38 16 Z' },
+  aquila: { nome: 'un\'aquila', d: 'M50 22 L45 26 L44 34 L38 40 L28 30 L14 24 L18 36 L10 40 L20 46 L12 54 L28 56 L40 58 L42 70 L34 84 L30 98 L40 90 L44 100 L50 92 L56 100 L60 90 L70 98 L66 84 L58 70 L60 58 L72 56 L88 54 L80 46 L90 40 L82 36 L86 24 L72 30 L62 40 L56 34 L55 26 Z' },
+  cervo: { nome: 'una testa di cervo', d: 'M50 50 L44 46 L38 38 L36 28 L32 16 L30 26 L31 34 L24 28 L22 18 L19 28 L24 38 L16 36 L12 30 L13 38 L22 44 L34 48 L38 54 L30 54 L20 52 L26 60 L36 62 L38 74 L42 90 L46 98 L50 100 L54 98 L58 90 L62 74 L64 62 L74 60 L80 52 L70 54 L62 54 L66 48 L78 44 L87 38 L88 30 L84 36 L76 38 L81 28 L78 18 L76 28 L69 34 L70 26 L68 16 L64 28 L62 38 L56 46 Z' },
   giglio: { nome: 'un giglio', d: 'M50 16 C58 30 60 44 54 58 H70 C68 46 74 36 86 38 C80 46 80 56 72 64 H58 V70 H66 V76 H58 C58 86 62 94 68 98 H32 C38 94 42 86 42 76 H34 V70 H42 V64 H28 C20 56 20 46 14 38 C26 36 32 46 30 58 H46 C40 44 42 30 50 16 Z' },
 };
 // Figure piene (stella, torre…) vanno con il campo in un colore e la figura nel metallo o viceversa; le partizioni
@@ -488,6 +492,7 @@ export const GIURAMENTO = {
   sogliaOnore: { onorevole: 1, pia: 0, prudente: 0, ambiziosa: -2, avida: -5, crudele: -5 },
   repMinima: -1,            // con stima più bassa la casata non ti riceve (una casata lasciata in pace sì: congedo −1)
   tradimento: { onore: -3, repTradita: -3, repAlleati: -2 },
+  perdono: { onore: 3, rep: 3 },   // la casata tradita riprende solo chi ha Onore e stima presso di lei almeno così
   congedo: { rep: -1 },
 };
 /** Quanti giuramenti sciolti negli ultimi GIURAMENTO.incostanzaGiorni (la fama di incostante cresce da 2 in su). */
@@ -500,10 +505,15 @@ export function giorniDiProva(sciolti = [], oggi = 0) {
 }
 /**
  * La casata `c` accetta il giuramento? → { ok, perche? }. `k`: { onore, rep (presso c), sciolti: [{ id, giorno,
- * tradimento }], oggi }. Chi l'ha tradita non è accettato (in G3 mai: il perdono per una grande impresa è G4).
+ * tradimento }], oggi }. Chi l'ha tradita perdona solo un cavaliere di grande onore che ha riguadagnato la sua stima con
+ * nuove gesta in suo favore (deciso dall'utente dopo il collaudo di G3: GIURAMENTO.perdono).
  */
 export function puoGiurare(c, k) {
-  if ((k.sciolti ?? []).some((s) => s.id === c.id && s.tradimento)) return { ok: false, perche: 'non perdona chi l\'ha tradita' };
+  if ((k.sciolti ?? []).some((s) => s.id === c.id && s.tradimento)) {
+    const P = GIURAMENTO.perdono;
+    if ((k.rep ?? 0) < P.rep) return { ok: false, perche: `non perdona chi l'ha tradita: servono nuove gesta in suo favore (stima almeno +${P.rep})` };
+    if ((k.onore ?? 0) < P.onore) return { ok: false, perche: `non perdona chi l'ha tradita: serve un nome d'onore (Onore almeno +${P.onore})` };
+  }
   if ((k.rep ?? 0) < GIURAMENTO.repMinima) return { ok: false, perche: 'diffida troppo di te' };
   const soglia = (GIURAMENTO.sogliaOnore[c.carattere] ?? 0) + Math.max(0, incostanza(k.sciolti, k.oggi) - 1);
   if ((k.onore ?? 0) < soglia) return { ok: false, perche: `chiede più onore (almeno ${soglia > 0 ? '+' : ''}${soglia})` };
@@ -514,17 +524,25 @@ export function puoGiurare(c, k) {
  * `signore`: id della casata giurata o null; `insegne`: se il cavaliere porta i colori; `rep`: stima presso `qui`.
  * → { nemica, moltiplicatore (per gli incontri ostili: pattuglie, cavalieri che sfidano), porteChiuse,
  *     riconoscimento (probabilità di essere riconosciuti senza insegne, a ogni ingresso in un borgo) }.
- * Di ventura nessuna casata è nemica (i nemici del committente arriveranno con i contratti, G4).
+ * Di ventura (deciso dall'utente dopo il collaudo di G3): sono nemiche le rivali dei committenti degli incarichi aperti
+ * (`committenti`: id delle casate), finché dura il contratto; il cavaliere porta il suo stemma, non i colori di chi lo paga:
+ * porte aperte, rischio come senza insegne. → anche `committente`: l'id della casata di cui `qui` è rivale (o null).
  */
 export const RISCHIO = { conInsegne: 3, senzaInsegne: 1.5, riconoscimento: 0.12, perStima: 0.06, massimo: 0.6 };
-export function rischioTerra(f, qui, signore, insegne = true, rep = 0) {
+export function rischioTerra(f, qui, signore, insegne = true, rep = 0, committenti = []) {
+  const ric = () => Math.min(RISCHIO.massimo, RISCHIO.riconoscimento + RISCHIO.perStima * Math.abs(rep));
   const nemica = !!(f && qui && signore && qui.id !== signore && f.relazione(signore, qui.id) === -1);
-  if (!nemica) return { nemica: false, moltiplicatore: 1, porteChiuse: false, riconoscimento: 0 };
+  if (!nemica) {
+    const committente = !signore && f && qui ? committenti.find((id) => id !== qui.id && f.relazione(id, qui.id) === -1) ?? null : null;
+    if (!committente) return { nemica: false, moltiplicatore: 1, porteChiuse: false, riconoscimento: 0, committente: null };
+    return { nemica: true, moltiplicatore: RISCHIO.senzaInsegne, porteChiuse: false, riconoscimento: ric(), committente };
+  }
   return {
     nemica: true,
     moltiplicatore: insegne ? RISCHIO.conInsegne : RISCHIO.senzaInsegne,
     porteChiuse: !!insegne,
-    riconoscimento: insegne ? 1 : Math.min(RISCHIO.massimo, RISCHIO.riconoscimento + RISCHIO.perStima * Math.abs(rep)),
+    riconoscimento: insegne ? 1 : ric(),
+    committente: null,
   };
 }
 

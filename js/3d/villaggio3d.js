@@ -20,7 +20,7 @@
 import * as THREE from 'three';
 import { creaKit, creaPiedeMura, piedeDelMuro, completaPezzi, siToccano, PEZZO_MS } from './edifici3d.js';
 // Geometrie e utilità comuni di M7 (sola lettura: rocca3d.js non si tocca).
-import { localeDelLuogo, appoggiaSulTerreno, dentroPoligono, distanzaContorno, prisma, unisci, materialeMuro, tonoDelLuogo, areaPoligono, normaleLato } from './rocca3d.js';
+import { localeDelLuogo, appoggiaSulTerreno, dentroPoligono, distanzaContorno, prisma, unisci, materialeMuro, tonoDelLuogo, areaPoligono, normaleLato, stendardiNelBlocco } from './rocca3d.js';
 import { quotaFinale, livelloLago, tracciatiFiumi, SCENA } from '../mondo/scena.js';
 import { distanzaStrada } from '../mondo/strade.js';
 import { hash2 } from '../mondo/rumore.js';
@@ -853,7 +853,11 @@ export function* createMonasteroAPezzi(suolo, luogo, ox, oz, carta) {
   ]);
   yield;
   const raggio = Lm;
-  return { tipo: 'monastero', luogo, object: r.object, solidi: r.solidi,
+  // G3: lo stendardo dell'ordine su un'asta accanto alla porta, fuori dalla cinta (creaStendardi in main.js).
+  const sa = [mPorta[0] - dentroDir[0] * 2 + croce[0] * (M.muro.porta / 2 + M.muro.pilastro + 1.2),
+    mPorta[1] - dentroDir[1] * 2 + croce[1] * (M.muro.porta / 2 + M.muro.pilastro + 1.2)];
+  const stendardi = stendardiNelBlocco([{ tipo: 'asta', u: sa[0], v: sa[1], y: terreno(sa[0], sa[1]) - 0.1 }], X, Z, ux, uz);
+  return { tipo: 'monastero', luogo, object: r.object, solidi: r.solidi, stendardi,
     spingiFuori: spintaDaScatole([...r.scatole, ...muroScatole], ox, oz, raggio + 20), quotaSuolo: () => null,
     dentro: () => false, aggiornaLuci: r.aggiornaLuci, sorgenti: r.sorgenti, misure: r.misure, edifici: r.edifici, raggio };
 }

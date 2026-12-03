@@ -618,6 +618,7 @@ const fmt = (n, d = 0) => n.toLocaleString('it-IT', { minimumFractionDigits: d, 
  */
 // Carta politica (G3 passo 5): la tinta di una casata è il colore (non il metallo) del suo stemma, schiarito un poco
 // perché il rilievo sotto resti leggibile; il nero diventa un grigio ardesia.
+const IGNOTA_POLITICA = [120, 112, 100, 70];        // celle di cui non si sa di chi sono (solo in Storia)
 const ALFA_POLITICA = 92;                       // su 255
 const COLORE_UNIONE = '#6e1414';
 function tintaCasata(c) {
@@ -708,24 +709,30 @@ export function createCartaVista(contenitore, opzioni = {}) {
     if (f) {
       const stemma = (b) => (g, x, y) => { g.save(); g.translate(x - 6, y - 7); dipingiStemma(g, 12, 14, b, true); g.restore(); };
       titolo('casate');
-      for (const c of f.casate) voce(c.nome.replace(/^Casata /, ''), (g, x, y) => {
+      const nota = opzioni.casataNota ?? (() => true);
+      const casateNote = f.casate.filter(nota), unioniNote = f.unioni.filter((u) => nota(f.perId.get(u.capo)));
+      for (const c of casateNote) voce(c.nome.replace(/^Casata /, ''), (g, x, y) => {
         const [r, gg, bb] = tintaCasata(c);
         g.fillStyle = `rgba(${r},${gg},${bb},0.55)`; g.fillRect(4, y - 8, 28, 16);
         stemma(c.blasone)(g, x, y);
       });
       voce('terra di nessuno', () => {});
-      if (f.unioni.length) {
+      if (opzioni.politicaAttiva?.()) voce('terre di cui non sai', (g, x, y) => { g.fillStyle = `rgba(${IGNOTA_POLITICA.slice(0, 3).join(',')},0.6)`; g.fillRect(4, y - 8, 28, 16); });
+      if (unioniNote.length) {
         titolo('unioni');
-        for (const u of f.unioni) voce(u.nome, (g, x, y) => { g.strokeStyle = COLORE_UNIONE; g.lineWidth = 3; g.strokeRect(x - 9, y - 5, 18, 10); });
+        for (const u of unioniNote) voce(u.nome, (g, x, y) => { g.strokeStyle = COLORE_UNIONE; g.lineWidth = 3; g.strokeRect(x - 9, y - 5, 18, 10); });
       }
-      if (f.alleanze.length) {
+      const parteNota = (id) => { const u = f.unione(id); return u ? unioniNote.includes(u) : nota(f.perId.get(id)); };
+      const alleanze = f.alleanze.filter((a) => parteNota(a.a) && parteNota(a.b));
+      if (alleanze.length) {
         titolo('alleanze');
         const nome = (id) => (f.unione(id) ?? f.perId.get(id))?.nome.replace(/^Casata /, '') ?? id;
-        for (const a of f.alleanze) righe.push({ h: 16, dis: (g, y) => testo(g, `${nome(a.a)} e ${nome(a.b)}`, y, '#d8c8a0', 10.5) });
+        for (const a of alleanze) righe.push({ h: 16, dis: (g, y) => testo(g, `${nome(a.a)} e ${nome(a.b)}`, y, '#d8c8a0', 10.5) });
       }
-      if (f.citta.length || f.ordini.length) {
+      const altre = [...f.citta, ...f.ordini].filter(nota);
+      if (altre.length) {
         titolo('città e ordini');
-        for (const x of [...f.citta, ...f.ordini]) voce(x.nome.replace(/^Comune di /, ''), stemma(x.blasone));
+        for (const x of altre) voce(x.nome.replace(/^Comune di /, ''), stemma(x.blasone));
       }
     }
     // Scala del livello mostrato
@@ -1151,13 +1158,17 @@ export function createCartaVista(contenitore, opzioni = {}) {
    * fanno una volta per Carta; a ogni fotogramma un drawImage e due stroke.
    */
   function preparaPolitica(f) {
-    if (politica && politica.f === f && politica.seme === carta.seme) return politica;
+    const ver = opzioni.versionePolitica?.() ?? 0;
+    if (politica && politica.f === f && politica.seme === carta.seme && politica.ver === ver) return politica;
     const { cols, rows } = carta, T = f.territorio;
+    // Conoscenza politica (G3, dopo il collaudo): in Storia solo le celle di cui si sa di chi sono; le altre velate di grigio.
+    const nota = opzioni.politicaNota ?? (() => true);
     const tela = document.createElement('canvas');
     tela.width = cols; tela.height = rows;
     const g = tela.getContext('2d'), img = g.createImageData(cols, rows);
     const tinte = f.casate.map(tintaCasata);
     for (let i = 0; i < cols * rows; i++) {
+      if (!nota(i)) { img.data.set(IGNOTA_POLITICA, i * 4); continue; }
       if (T[i] < 0) continue;
       const [r, gg, b] = tinte[T[i]];
       img.data.set([r, gg, b, ALFA_POLITICA], i * 4);
@@ -1166,7 +1177,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
     const unione = (i) => (i < 0 ? '' : f.casate[i].unione ?? `sola:${i}`);
     const confini = new Path2D(), unioni = new Path2D();
     const lato = (i, j, x0, y0, x1, y1) => {
-      if (T[i] === T[j]) return;
+      if (T[i] === T[j] || !nota(i) || !nota(j)) return;
       confini.moveTo(x0, y0); confini.lineTo(x1, y1);
       const ui = T[i] >= 0 ? f.casate[T[i]].unione : null, uj = T[j] >= 0 ? f.casate[T[j]].unione : null;
       if ((ui || uj) && unione(T[i]) !== unione(T[j])) { unioni.moveTo(x0, y0); unioni.lineTo(x1, y1); }
@@ -1176,7 +1187,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
       if (x + 1 < cols) lato(i, i + 1, x + 1, y, x + 1, y + 1);
       if (y + 1 < rows) lato(i, i + cols, x, y + 1, x + 1, y + 1);
     }
-    politica = { f, seme: carta.seme, img: tela, confini, unioni };
+    politica = { f, seme: carta.seme, ver, img: tela, confini, unioni };
     return politica;
   }
   /** Le fazioni della partita, solo se la Carta mostrata è quella della partita (non un altro seme di prova). */
