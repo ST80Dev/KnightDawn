@@ -153,7 +153,10 @@ const News = {
     const passo = Number.isFinite(f.passo) ? f.passo : Number.isFinite(f.giorno) ? f.giorno * ppg
       : (typeof Calendar !== 'undefined' ? Calendar.passiTotali : 0);
     const peso = f.peso === 2 || f.peso === 3 ? f.peso : 1;
-    const g = { id: String(f.id), tipo: String(f.tipo), passo, x, z, luogo: L ? L.id || null : f.luogo || null,
+    // luogo.id: già nella forma di luogoInfo ('l<id>', 's<id>'), oppure l'id della Carta con luogo.tipo
+    // ('villaggio' → carta.siti, il resto → carta.luoghi).
+    const idL = !L || L.id == null ? null : !L.tipo || /^[ls]\d/.test(String(L.id)) ? String(L.id) : (L.tipo === 'villaggio' ? 's' : 'l') + L.id;
+    const g = { id: String(f.id), tipo: String(f.tipo), passo, x, z, luogo: L ? idL : f.luogo || null,
       nomeLuogo: L ? L.nome || null : null, casate: Array.isArray(f.casate) ? f.casate.slice() : [], testo: f.testo || '',
       testoEsito: f.testoEsito || null, esito: f.esito || null, numeri: f.numeri || null, dati: f.dati || null, peso,
       clima: f.clima || null, token: token || null };

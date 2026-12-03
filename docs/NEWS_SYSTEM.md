@@ -52,7 +52,8 @@ legato al fatto e il cavaliere lo sa quando il motore delle notizie glielo fa sa
   `assedio.iniziato`, `assedio.finito`, `borgo.preso`, `battaglia`, `ribellione`, `alleanza.fatta`, `alleanza.rotta`,
   `unione.formata`, `unione.sciolta`, `matrimonio`, `morte`, `erede`, `casata.estinta`, `carestia`.
 - `giorno`: come `giornoDiGioco` in main.js (il Passo è giorno × 8). In alternativa `passo`.
-- `luogo`: `id` come `luogoInfo` in main.js (`'l<id>'` rocche, città, monasteri; `'s<id>'` villaggi), `nome`, `x, z`
+- `luogo`: `{ tipo, id, nome, x, z }` con l'id della Carta e `tipo` (`'villaggio'` → `carta.siti`, il resto →
+  `carta.luoghi`), oppure `id` già come `luogoInfo` in main.js (`'l<id>'`, `'s<id>'`); `x, z`
   in metri: l'origine dell'onda; nel luogo del fatto si sa subito. In alternativa `x, z` e `luogo` come stringa.
 - `casate`: chi agisce per primo (i suoi corvi); anche `unione.<id>`, `citta.<id>`, `ordine.<n>`.
 - `peso`: 1 locale, 2 regionale, 3 grande (anche il clima vago ovunque). `esito`: codice; `dati`: per i testi.

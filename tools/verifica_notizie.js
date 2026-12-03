@@ -127,6 +127,12 @@ function correlazione(xs, ys) {
     const fx = News.fatti.find((q) => q.id === 'f1');
     if (!fx || fx.passo !== 96 || tok.fatto !== 'f1' || News.saFatto('f1')) err(seme, 'emit con fatto: pubblicazione');
     if (News.fatto({ id: 'f1', tipo: 'x', x: 0, z: 0 })) err(seme, 'fatto: doppione');
+    // luogo con l'id della Carta e il tipo (come lo dà la simulazione delle casate).
+    const vil = nodi.find((q) => q.sito);
+    const fl = News.fatto({ id: 'fl', tipo: 'razzia', giorno: 0, luogo: { tipo: 'villaggio', id: vil.sito.id, nome: 'x', x: vil.x, z: vil.z }, testo: 'x' });
+    const fr = News.fatto({ id: 'fr', tipo: 'razzia', giorno: 0, luogo: { tipo: 'rocca', id: o.luogo.id, nome: 'x', x: o.x, z: o.z }, testo: 'x' });
+    if (fl.luogo !== vil.id || fr.luogo !== o.id || News.statoA(fl, vil.id, 0) !== 'certa') err(seme, `luogo: ${fl.luogo} ${fr.luogo}`);
+    News.fatti = News.fatti.filter((q) => q !== fl && q !== fr);
     const arr = News.arrivi(fx);
     const lontano = nodi.filter((q) => arr[q.id] > 16).sort((p, q) => arr[q.id] - arr[p.id])[0];
     if (!lontano) { err(seme, 'nessun luogo lontano per la prova delle voci'); continue; }
