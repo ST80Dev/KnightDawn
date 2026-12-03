@@ -1276,7 +1276,7 @@ function schedaCasata(c) {
   const alleati = casate.alleati(c.id), rivali = casate.rivali(c.id);
   const forza = c.forza >= 6 ? 'potente' : c.forza >= 4 ? 'forte' : c.forza >= 3 ? 'di media forza' : 'debole';
   return { titolo: c.nome, stemma: blasoneSVG(c.blasone, 44),
-    testo: `Arme: ${blasonaturaDi(c.blasone)}. Comanda ${c.signore.donna ? 'la' : 'il'} ${signoreDi(c)}; una casata ${c.carattere}, ${forza}.`,
+    testo: `Arme: ${blasonaturaDi(c.blasone)}. Comanda ${c.signore.donna ? 'la' : 'il'} ${signoreDi(c)}; una casata ${c.carattere}, ${forza}${c.vocazione ? `, che vive di ${c.vocazione.testo}` : ''}.`,
     righe: [
       { nome: 'Rocche', info: nomiLuoghi.length ? nomiLuoghi.join(', ') : `${c.rocche.length}`, destra: `${c.rocche.length}` },
       { nome: 'Unione', info: u ? `${u.nome}${u.capo === c.id ? ', ne è a capo' : ''}` : 'nessuna: indipendente' },
@@ -1695,7 +1695,7 @@ function scegliStemma(poi) {
     nota: 'Lo stemma non si cambia: la gente impara a riconoscerlo.',
     obbligata: true,
     opzioni: proposte.map((b) => ({ testo: blasonaturaDi(b)[0].toUpperCase() + blasonaturaDi(b).slice(1), stemma: blasoneSVG(b, 34),
-      scegli: () => { Knight.stemma = { campo: b.campo, pezza: b.pezza, figura: b.figura, chiave: b.chiave }; poi(); } })),
+      scegli: () => { Knight.stemma = { ...b }; poi(); } })),
   });
 }
 function mostraGiuramento(passi, testi) {

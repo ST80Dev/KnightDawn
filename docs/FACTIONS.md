@@ -17,8 +17,13 @@
 1. **Casate, unioni, alleanze e blasoni** (dati in `js/mondo/fazioni.js`, sezione «Casate» del diario). **Fatto, da
    provare.** Almeno 10 casate (sotto, le rocche minori più isolate diventano sedi); 2–4 unioni (regno, ducati, leghe) di
    2–4 casate, circa metà o un terzo delle casate indipendenti; 2–4 alleanze fra unioni e casate indipendenti, mai fra
-   rivali; nella stessa unione nessuna rivalità. Blasoni: un metallo e un colore (regola araldica) e una di 17 figure
-   (pezze e figure semplici) o uno di 3 animali (leone, aquila, testa di cervo; aggiunti dopo il collaudo), diversi per casata, campo diverso fra vicine. Signori con nome e titolo
+   rivali; nella stessa unione nessuna rivalità. Blasoni [rifatti su richiesta dell'utente dopo il collaudo]: un metallo
+   e un colore (regola araldica), una di 40 figure con dettagli interni (animali, mare, forgia, commerci, campi, boschi,
+   armi, chiesa, corone, teschi…) e una disposizione (sola, bordura, capo con tre figure piccole, partito, troncato,
+   inquartato, trinciato «dell'uno nell'altro», tre figure, fascia o scaglione fra tre figure). Le figure vengono dalla
+   **vocazione** della casata (di che cosa vive: mare, miniere e forge, commerci, campi, boschi, guerra; dal paesaggio
+   attorno alla sede, dalle città vicine e dalle rivalità, si legge nella scheda) e dal suo carattere; i comuni hanno
+   figure di mercato e di mura, gli ordini quelle del loro nome o della fede. Diversi per casata, campo diverso fra vicine. Signori con nome e titolo
    (re, duca, signore). Territorio per **costo di viaggio** (stessi costi del viaggio sulla Carta, `js/mondo/viaggio.js`)
    fino a un raggio per classe (`FAZIONI.raggio`). Diario: dove sei, il tuo signore, unioni, indipendenti, alleanze,
    scheda di ogni casata (arme, signore, carattere, rocche, unione, alleate, rivali, stima). Verifica: `node

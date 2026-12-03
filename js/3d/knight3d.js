@@ -7,7 +7,7 @@
 // Rotazione intorno a X: angolo negativo = arto in avanti, positivo = indietro.
 
 import * as THREE from 'three';
-import { SMALTI, FIGURE, SCUDO_SVG } from '../mondo/fazioni.js';
+import { SMALTI, SCUDO_SVG, stratiBlasone } from '../mondo/fazioni.js';
 
 const PAL = (typeof PALETTE !== 'undefined') ? PALETTE : {};
 
@@ -588,6 +588,8 @@ const LIVREA = { veste: '#6e5a40', scudoNudo: '#7a5a36', mantello: '#5a1410', ma
 const ORO_SCURO = '#8a6a26';
 
 /** Dipinge lo stemma (campo e figura) su un contesto 2D, nel riquadro w×h; `scudetto`: dentro la sagoma dello scudo. */
+const _tracciati = new Map();
+const _tracciato = (d) => { let p = _tracciati.get(d); if (!p) { p = new Path2D(d); _tracciati.set(d, p); } return p; };
 export function dipingiStemma(ctx, w, h, b, scudetto = false) {
   ctx.clearRect(0, 0, w, h);
   if (!b) return;
@@ -595,10 +597,15 @@ export function dipingiStemma(ctx, w, h, b, scudetto = false) {
   ctx.scale(w / 100, h / 120);
   const sagoma = new Path2D(SCUDO_SVG);
   if (scudetto) ctx.clip(sagoma);
-  ctx.fillStyle = SMALTI[b.campo];
-  ctx.fillRect(0, 0, 100, 120);
-  const f = FIGURE[b.figura];
-  if (f) { ctx.fillStyle = SMALTI[b.pezza]; ctx.fill(new Path2D(f.d), 'evenodd'); }
+  // Gli strati dello stemma (fazioni.js stratiBlasone): campo, pezze, figure con i dettagli, ritagli dei partiti.
+  for (const st of stratiBlasone(b)) {
+    ctx.save();
+    if (st.clip) ctx.clip(_tracciato(st.clip));
+    if (st.t) { ctx.translate(st.t.x, st.t.y); ctx.scale(st.t.s, st.t.s); }
+    ctx.fillStyle = SMALTI[st.smalto];
+    ctx.fill(_tracciato(st.d), st.evenodd ? 'evenodd' : 'nonzero');
+    ctx.restore();
+  }
   if (scudetto) { ctx.lineWidth = 5; ctx.strokeStyle = '#2a1c0c'; ctx.stroke(sagoma); }
   ctx.restore();
 }
