@@ -63,16 +63,20 @@ un pezzo 3D per ogni oggetto del catalogo). Motivo: la modellazione dei pezzi sa
 al mondo; il cavaliere si vede sempre di spalle a 3–5 m, il mondo intorno è ciò che rende il gioco vario. Livelli,
 ruoli ed Esperienza in `docs/EARLY_GAME.md` §2, Onore in `docs/GDD.md` §2, casate in `docs/FACTIONS.md`.
 
-**1. Abito per livello** (sei abiti completi, uno per gruppo di livelli).
+**1. Abito e testa per rango** (sette, uno per rango; teste decise con l'utente il 2/12/2026 su un mock approvato: dai
+ranghi bassi sparisce il cappuccio con il volto in ombra, «sembrava un palombaro»). La testa conta più del corpo: in terza
+persona si vede da dietro e di lato. Viso low-poly (occhi, naso, sopracciglia, orecchie, barba e baffi) dal Garzone al
+Maestro.
 
-| Abito | Livelli | Com'è |
+| Rango | Testa | Corpo |
 |---|---|---|
-| Garzone | Garzone | cappuccio di lana, tunica e cintura, niente armi in vista |
-| Scudiero | Scudiero | cuffia di maglia, giaco di cuoio, spada corta nel fodero, scudo di legno |
-| Cavaliere Errante | Cavaliere Errante | **cavaliere inesperto, via di mezzo** [deciso con l'utente, 30/11/2026]: più dello scudiero, meno del cavaliere fatto: **senza elmo** (deciso dall'utente), cuffia di maglia, maglia sotto la sopravveste, spada, scudo, mantello, speroni dorati; così gira i borghi e fa anche i lavori a giornata senza stonare. Elmo e armatura completa dal livello dopo |
-| Cavaliere | Cavaliere Provato | cotta di maglia con sopravveste, elmo, spada, scudo, **speroni dorati** (il segno storico del cavaliere) |
-| Veterano | Veterano, Campione | armatura più completa (quella di oggi), grande elmo, cimiero |
-| Leggenda | Leggenda | la più ricca: finiture, cimiero alto, mantello pregiato |
+| Garzone | testa nuda, capelli e barba | tunica di lana fino al ginocchio, cintura, calze e scarpe; niente armi |
+| Scudiero | cappello di ferro a tesa larga, viso scoperto | giaco imbottito, stivali, spada corta, scudo tondo di legno |
+| Cavaliere Errante | camaglio di maglia aperto sul viso, cervelliera | maglia e sopravveste con lo stemma, spada, scudo, mantello, speroni |
+| Cavaliere Esperto | bacinetto aperto a punta con nasale, camaglio | come l'Errante, più le gambe di piastra (primi pezzi di piastra) |
+| Cavaliere Maestro | bacinetto con la visiera a becco alzata, barba brizzolata | in più braccia di piastra e spallacci |
+| Cavaliere Veterano | bacinetto con la visiera a becco chiusa | armatura completa con gorgiera |
+| Cavaliere Leggenda | grande elmo decorato: corona e croce dorate | armatura completa con gorgiera |
 
 **2. Ruolo: colori, non pezzi.**
 - **Via giurata:** sopravveste, scudo e gualdrappa del cavallo nei **colori della casata** (generati in G3).
@@ -87,7 +91,8 @@ ruoli ed Esperienza in `docs/EARLY_GAME.md` §2, Onore in `docs/GDD.md` §2, cas
 
 **Vincoli.**
 - Stessi snodi e misure del corpo di oggi (vedi sopra): animazione, collisioni e camera non cambiano.
-- Niente volto scoperto: con le sole primitive verrebbe da manichino; cappuccio, cuffia ed elmo lo evitano.
+- Volto: prima coperto (cappuccio, cuffia, elmo) per non fare un manichino; dal 2/12/2026 (decisione dell'utente) viso
+  low-poly scoperto con barba dal Garzone al Maestro, elmo chiuso dal Veterano.
 - L'abito si cambia **solo quando cambia il livello**, colori e stemmi quando cambiano ruolo o Onore: mai per
   fotogramma; un solo modello alla volta, stesse chiamate di disegno di oggi (~15 000 triangoli al massimo).
 - Modalità Libera: parte con l'abito del suo livello (Cavaliere Errante).
@@ -95,7 +100,7 @@ ruoli ed Esperienza in `docs/EARLY_GAME.md` §2, Onore in `docs/GDD.md` §2, cas
 
 **Tranche.**
 - **A — con l'investitura (G1 passo 6):** abiti Garzone, Scudiero e Cavaliere Errante. Il garzone diventa cavaliere anche a
-  vedersi, ma inesperto. L'abito Cavaliere arriva con il livello Cavaliere Provato (G4).
+  vedersi, ma inesperto. (Teste e abiti dei ranghi successivi: vedi sotto, 2/12/2026.)
   **Stato: fatto, da provare dall'utente.** `js/3d/knight3d.js`: `buildModel(abito)` con `ABITI` e `abitoPerRango`;
   `knight.abito(nome)` ricostruisce il modello solo quando cambia il livello (main.js lo controlla ogni secondo) e copia la
   posa, senza scatti. Il volto resta in ombra sotto cappuccio o cuffia. Misure (Node, senza la torcia): Garzone 4 092
@@ -110,7 +115,13 @@ ruoli ed Esperienza in `docs/EARLY_GAME.md` §2, Onore in `docs/GDD.md` §2, cas
   (`knight.livrea`, `cavallo.gualdrappa`), mai per fotogramma. Misure (Node, senza torcia): Cavaliere Errante 8 372
   triangoli e 45 chiamate (prima 8 770 e 50: la croce in rilievo e l'umbone sono diventati pittura), più 1 chiamata con
   lo scudetto sul petto.
-- **C — quando esisteranno quei livelli (G4, S5):** abiti Veterano e Leggenda, stendardo del Capitano.
+- **Teste e sette ranghi** (2/12/2026). **Stato: fatto, da provare dall'utente.** `testaPerAbito` e `testaConViso` in
+  `js/3d/knight3d.js`, `ABITI` con i sette ranghi; `&rango=<id>` fuori dalla Storia mostra l'abito di un rango (solo il
+  modello). Misure (Node, senza torcia; prima → dopo): Garzone 4 092 → 4 214 triangoli e 28 → 37 chiamate, Scudiero
+  5 408 → 5 770 e 42 → 54, Cavaliere Errante 8 384 → 8 762 e 46 → 57, Esperto 10 330 e 68, Maestro 14 922 e 84, Veterano
+  14 284 e 73, Leggenda 14 764 e 84 (il modello di prima con il grande elmo: 14 696 e 82). Tutti sotto ~15 000 triangoli
+  e sotto le 86 chiamate di riferimento (`docs/PRESTAZIONI.md`).
+- **C — quando esisteranno quei livelli (G4, S5):** stendardo del Capitano.
 
 ## Persone dei borghi (`js/3d/persone3d.js`) — fatto, da provare dall'utente
 
