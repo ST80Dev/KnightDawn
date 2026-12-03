@@ -611,6 +611,10 @@ function apriCapanna(e, righe = []) {
   }
   const pastore = c.chi === 'pastore';
   const opzioni = [];
+  if (pastore) {                                           // il pastore sa di chi sono i pascoli (conoscenza politica)
+    const q = sappiDaChiCiVive();
+    if (q?.nuovo) righe = [...righe, q.casata ? `Il pastore: «Questi pascoli? Sono della ${q.casata.nome}.»` : '«Qui? Terra di nessuno: nessun signore, nessuna decima.»'];
+  }
   if (pastore) {
     opzioni.push({ testo: `Comprare pane e formaggio (${Capanna.P.prezzoPasto} oro)`,
       disponibile: Knight.oro >= Capanna.P.prezzoPasto && !Knight.zainoPieno(),
@@ -1218,25 +1222,36 @@ function diarioCasate() {
   const blocchi = [];
   const sc = _casataAperta && casate.perId.get(_casataAperta);
   if (sc) blocchi.push(schedaCasata(sc));
-  let qui = null;
-  if (scenaAttuale?.tipo === 'mondo' && knight) qui = casate.casataDi(scenaAttuale.cx + knight.stato.x, scenaAttuale.cz + knight.stato.z);
+  let qui = null, quiNoto = true;
+  if (scenaAttuale?.tipo === 'mondo' && knight) {
+    const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z;
+    qui = casate.casataDi(x, z);
+    quiNoto = !politicaAttiva() || Conoscenza.politicaNota(x, z);
+  }
   const parti = [];
-  if (scenaAttuale?.tipo === 'mondo') parti.push(qui ? `Sei nelle terre della ${qui.nome}.` : 'Sei in una terra di nessuno: qui non comanda alcuna casata.');
+  if (scenaAttuale?.tipo === 'mondo') {
+    parti.push(!quiNoto ? 'Non sai di chi siano queste terre: chiedilo a chi ci vive.'
+      : qui ? `Sei nelle terre della ${qui.nome}.` : 'Sei in una terra di nessuno: qui non comanda alcuna casata.');
+  }
   if (Knight.via === 'giurata' && casate.perId.get(Knight.signore)) {
     const sv = Knight.servizio, oggi = giornoDiGioco();
     parti.push(`Servi la ${casate.perId.get(Knight.signore).nome}${sv && oggi < sv.prova ? `: in prova ancora ${sv.prova - oggi} giorni` : ''}.`);
   }
   const fq = contestoFazione();
-  if (fq?.terraNemica) parti.push(fq.insegne ? 'Queste sono terre nemiche, e porti i colori: le porte dei borghi restano chiuse.' : 'Queste sono terre nemiche: senza insegne, ma qualcuno potrebbe riconoscerti.');
+  if (fq?.terraNemica && quiNoto && fq.committente) parti.push(`Queste sono terre nemiche della ${casate.perId.get(fq.committente)?.nome ?? 'casata'} per cui lavori: qualcuno potrebbe riconoscerti.`);
+  else if (fq?.terraNemica && quiNoto) parti.push(fq.insegne ? 'Queste sono terre nemiche, e porti i colori: le porte dei borghi restano chiuse.' : 'Queste sono terre nemiche: senza insegne, ma qualcuno potrebbe riconoscerti.');
   else if (Knight.via === 'ventura') parti.push('Sei di ventura: nessun signore, nessun obbligo.');
   if (parti.length) blocchi.push({ testo: parti.join(' ') });
-  for (const u of casate.unioni) {
+  // Conoscenza politica: solo le casate (città, ordini) di cui il cavaliere ha notizia; un'unione se ne conosce il capo.
+  const note = casate.casate.filter(casataNota);
+  const unioniNote = casate.unioni.filter((u) => casataNota(casate.perId.get(u.capo)));
+  for (const u of unioniNote) {
     const capo = casate.perId.get(u.capo);
     blocchi.push({ titolo: u.nome, stemma: blasoneSVG(capo.blasone, 22),
       testo: `${u.tipo === 'lega' ? 'Una lega di casate' : u.tipo === 'regno' ? 'Un regno' : 'Un ducato'} sotto la ${capo.nome}: chi tocca un membro, li chiama tutti alle armi.`,
-      righe: u.membri.map((id) => casate.perId.get(id)).map(riga) });
+      righe: u.membri.map((id) => casate.perId.get(id)).filter(casataNota).map(riga) });
   }
-  const indip = casate.casate.filter((c) => !c.unione);
+  const indip = note.filter((c) => !c.unione || !unioniNote.some((u) => u.id === c.unione));
   if (indip.length) blocchi.push({ titolo: 'Casate indipendenti', righe: indip.map(riga) });
   // Città libere e ordini (passo 4): senza territorio, con stemma, stima e affiliazione.
   const rigaAltra = (x) => ({ stemma: blasoneSVG(x.blasone, 26), nome: x.nome,
@@ -1244,13 +1259,18 @@ function diarioCasate() {
       : x.casata ? `${x.rivale ? 'in lite con' : 'in pace con'} la ${casate.perId.get(x.casata)?.nome ?? ''}` : 'nelle terre di nessuno',
     destra: [Knight.affiliazioni.includes(x.id) ? (x.tipo === 'ordine' ? 'confratello' : 'cittadino') : '',
       Knight.via === 'giurata' && casate.cittaNemica(x.id, Knight.signore) ? 'nemica del tuo signore' : '', stimaDi(Knight.repDi(x.id))].filter(Boolean).join(' · ') });
-  if (casate.citta.length) blocchi.push({ titolo: 'Città libere', testo: 'Comuni di mercanti e artigiani: nessun signore, solo il consiglio. Ci si fa cittadini al loro palazzo.', righe: casate.citta.map(rigaAltra) });
-  if (casate.ordini.length) blocchi.push({ titolo: 'Ordini religiosi', testo: 'Monaci e frati: curano, ospitano e ricordano. Ci si fa confratelli nella chiesa di un loro monastero.', righe: casate.ordini.map(rigaAltra) });
+  const citta = casate.citta.filter(casataNota), ordini = casate.ordini.filter(casataNota);
+  if (citta.length) blocchi.push({ titolo: 'Città libere', testo: 'Comuni di mercanti e artigiani: nessun signore, solo il consiglio. Ci si fa cittadini al loro palazzo.', righe: citta.map(rigaAltra) });
+  if (ordini.length) blocchi.push({ titolo: 'Ordini religiosi', testo: 'Monaci e frati: curano, ospitano e ricordano. Ci si fa confratelli nella chiesa di un loro monastero.', righe: ordini.map(rigaAltra) });
+  const parteNota = (id) => { const u = casate.unione(id); return u ? unioniNote.includes(u) : casataNota(casate.perId.get(id)); };
   const nomeParte = (id) => (casate.unione(id) ?? casate.perId.get(id))?.nome ?? id;
-  if (casate.alleanze.length) {
-    blocchi.push({ titolo: 'Alleanze', righe: casate.alleanze.map((a) => ({ nome: `${nomeParte(a.a)} e ${nomeParte(a.b)}`, info: 'patto di aiuto' })) });
+  const alleanze = casate.alleanze.filter((a) => parteNota(a.a) && parteNota(a.b));
+  if (alleanze.length) {
+    blocchi.push({ titolo: 'Alleanze', righe: alleanze.map((a) => ({ nome: `${nomeParte(a.a)} e ${nomeParte(a.b)}`, info: 'patto di aiuto' })) });
   }
-  return { sottotitolo: `${casate.casate.length} casate, ${casate.unioni.length} unioni, ${casate.alleanze.length} alleanze, ${casate.citta.length} città, ${casate.ordini.length} ordini`, blocchi };
+  const ignote = casate.casate.length - note.length;
+  if (ignote > 0) blocchi.push({ testo: 'Di altre casate non sai ancora nulla: lo saprai entrando nelle loro terre e parlando con chi ci vive.' });
+  return { sottotitolo: `${note.length} casate${ignote > 0 ? ' conosciute' : ''}, ${unioniNote.length} unioni, ${alleanze.length} alleanze, ${citta.length} città, ${ordini.length} ordini`, blocchi };
 }
 /** La scheda di una casata: blasone, signore, carattere, rocche, unione, alleati, rivali e la tua stima. */
 function schedaCasata(c) {
@@ -1302,7 +1322,7 @@ function parlaPerStrada(p) {
     const tipiChiacchiere = Object.keys(BATTUTE.chiacchiere);
     // I bambini non portano voci sui luoghi: al loro posto domande al cavaliere.
     const voce = p.chi === 'bambino' ? 'ch:domande' : 'voce';
-    const scaletta = ['meta', voce, ...(Math.random() < 0.5 ? [voce] : [])];
+    const scaletta = ['meta', voce, ...(Math.random() < 0.5 ? [voce] : []), ...(p.chi === 'bambino' ? [] : ['terre'])];
     if (BATTUTE.colore[p.chi]) scaletta.push('colore');
     const n = 2 + Math.floor(Math.random() * 4);
     for (let i = 0; i < n; i++) scaletta.push('ch:' + aCaso(tipiChiacchiere));
@@ -1322,6 +1342,14 @@ function parlaPerStrada(p) {
       const t = aCaso(lista); stato.chiacchiere.add(t);
       return t;
     }
+  }
+  if (passo === 'terre') {                               // di chi sono queste terre (conoscenza politica)
+    if (politicaAttiva() && !Conoscenza.politicaNota(x, z)) {
+      const q = sappiDiQui(x, z, POLITICA.voce);
+      annotaCronaca(frasePolitica(q.casata));
+      return q.casata ? `«Sei nelle terre della ${q.casata.nome}, non lo sapevi?»` : '«Qui non comanda nessuno, cavaliere: terra di nessuno.»';
+    }
+    return parlaPerStrada(p);
   }
   if (passo === 'meta') {
     const parti = [];
@@ -1408,6 +1436,7 @@ function aggiornaAvvisi(dt) {
   _tAvvisi = 0;
   knight?.abito(abitoPerRango(rangoDaVedere()));   // l'abito cambia solo quando cambia il livello
   aggiornaLivrea();                              // colori e stemma: solo quando cambiano signore, insegne o Onore
+  iniziaPolitica();                              // G3: ciò che il garzone sa di chi comanda dove (una volta)
   controllaServizio();                           // G3 passo 3: prova, paga del signore
   controllaBorghiNemici();                       // G3 passo 3: porte chiuse ai colori nemici, riconoscimento
   controllaIncarichi();
@@ -1611,8 +1640,9 @@ function eventoNemico(f) {
   return ev;
 }
 /** L'evento, con la fazione del punto in cui succede (anche sulla Carta, lontano dalla Scena). */
-function mostraEventoNemico(ev, f, dopo) {
+function mostraEventoNemico(ev, f, dopo, x = null, z = null) {
   _fazioneEvento = f;
+  if (x != null && politicaAttiva()) sappiDiQui(x, z, POLITICA.assalto);   // un assalto dice di chi sono le terre
   mostraEventoCasuale(ev, () => { _fazioneEvento = null; dopo(); });
 }
 /** Ogni secondo: il cammino a piedi o in sella fuori dai luoghi, in terra nemica. */
@@ -1628,7 +1658,7 @@ function controllaNemici() {
   const f = contestoFazione();
   if (!f?.terraNemica || Math.random() >= EVENTI_NEMICI.perKm * EVENTI_NEMICI.tratto / 1000 * f.moltiplicatoreOstili) return;
   const ev = eventoNemico(f);
-  if (ev) mostraEventoNemico(ev, f, () => cartaCronista.chiudi());
+  if (ev) mostraEventoNemico(ev, f, () => cartaCronista.chiudi(), x, z);
 }
 
 // ─── Investitura (G1 passo 6, docs/EARLY_GAME.md §7): tre riquadri nella Carta del cronista ─────────────────────────
@@ -1756,6 +1786,12 @@ let luogoAperto = null;                    // il luogo della porta aperta, per g
 function apriCronista(e, luogo = null) {
   edificioAperto = e.tipo ?? null;
   if (e.tipo === 'capanna' && typeof Capanna !== 'undefined') { apriCapanna(e); return; }
+  // Conoscenza politica: a ogni porta di villaggio, borgo o monastero si sa di chi sono le terre.
+  if (politicaAttiva()) {
+    sappiDaChiCiVive();
+    const fx = luogo && casate.fazioneDiLuogo(luogo.id);
+    if (fx) Conoscenza.conosci(fx.id);
+  }
   ruoloAperto = e.porta ? idDellaPorta(e, luogo)?.slice('veglia.'.length) ?? null : null;
   luogoAperto = luogoInfo(luogo);
   const ev = eventoDellaPorta(e, luogo);
@@ -2519,9 +2555,70 @@ function contestoFazione() {
 function fazioneIn(x, z) {
   if (!casate) return null;
   const qui = casate.casataDi(x, z);
-  const r = rischioTerra(casate, qui, signoreAttuale()?.id ?? null, Knight.insegne !== false, qui ? Knight.repDi(qui.id) : 0);
+  const r = rischioTerra(casate, qui, signoreAttuale()?.id ?? null, Knight.insegne !== false, qui ? Knight.repDi(qui.id) : 0, committentiAperti());
   return { casata: qui ? { id: qui.id, nome: qui.nome } : null, signore: signoreAttuale()?.id ?? null, insegne: Knight.insegne !== false,
-    terraNemica: r.nemica, moltiplicatoreOstili: r.moltiplicatore, riconoscimento: r.riconoscimento, porteChiuse: r.porteChiuse };
+    terraNemica: r.nemica, moltiplicatoreOstili: r.moltiplicatore, riconoscimento: r.riconoscimento, porteChiuse: r.porteChiuse,
+    committente: r.committente };
+}
+/** Di ventura: le casate committenti degli incarichi aperti (le loro rivali sono nemiche finché dura il contratto). */
+function committentiAperti() {
+  if (Knight.via !== 'ventura' || typeof Incarichi === 'undefined') return [];
+  return [...new Set((Incarichi.attivi ?? []).map((a) => a.committente?.id).filter(Boolean))];
+}
+// ─── Conoscenza politica (G3, deciso dall'utente dopo il collaudo di G3) ─────────────────────────────────────────────────
+// Di chi sono le terre non si vede da lontano (la nebbia fisica resta quella di G2): lo si sa della casata da cui si
+// parte (tutto il suo territorio), entrando in un borgo o in una rocca, da chi ci vive (passanti, pastori, porte di
+// villaggi e borghi) e da un assalto. Di una casata si ha notizia se è quella di terre note, il signore, una rivale o
+// alleata della casata di partenza o del signore, o se ti conosce (stima ≠ 0). Gli assalti in terra nemica arrivano
+// anche se non sai di esserci. In Libera si sa tutto (Conoscenza.attiva false).
+const POLITICA = { luogo: 4000, voce: 2500, assalto: 1500, inizio: 3000 };
+const politicaAttiva = () => typeof Conoscenza !== 'undefined' && Conoscenza.attiva && !!Conoscenza.politica && !!casate;
+/** Una casata e le sue rivali e alleate: chi viene dalle sue terre (o la serve) ne sa gli amici e i nemici. */
+function conosciAttorno(c) { if (c) Conoscenza.conosci(c.id, ...casate.rivali(c.id), ...casate.alleati(c.id)); }
+/** Ciò che il garzone sa all'inizio (e, per le partite di prima, ciò che il cavaliere sa già): una volta per partita. */
+function iniziaPolitica() {
+  if (!politicaAttiva() || Conoscenza.politicaIniziata) return;
+  Conoscenza.politicaIniziata = true;
+  const T = casate.territorio, sito = carta.luoghi?.find((l) => l.partenza);
+  const c = sito ? casate.perLuogo(sito.id) ?? casate.casataDi(sito.x, sito.z) : null;
+  if (c) { const i = casate.casate.indexOf(c); Conoscenza.notaCelle((k) => T[k] === i); conosciAttorno(c); }
+  if (sito) Conoscenza.notaPolitica(sito.x, sito.z, POLITICA.inizio);
+  conosciAttorno(signoreAttuale());
+  for (const x of [...casate.casate, ...casate.citta, ...casate.ordini]) {
+    if (Knight.repDi(x.id) !== 0 || Knight.affiliazioni.includes(x.id)) Conoscenza.conosci(x.id);
+  }
+}
+/** Si viene a sapere di chi sono le terre entro `raggio` m da (x, z). → { casata (o null), nuovo }. */
+function sappiDiQui(x, z, raggio) {
+  const c = casate?.casataDi(x, z) ?? null;
+  if (!politicaAttiva()) return { casata: c, nuovo: false };
+  const prima = Conoscenza.politicaNota(x, z);
+  Conoscenza.notaPolitica(x, z, raggio);
+  const nome = c ? Conoscenza.conosci(c.id) : false;
+  return { casata: c, nuovo: !prima || nome };
+}
+const frasePolitica = (c) => (c ? `Queste sono terre della ${c.nome}.` : 'Queste sono terre di nessuno: qui non comanda alcuna casata.');
+/** Chi ci vive te lo dice: nella cronaca (e in un messaggio) solo se è una cosa che non sapevi. */
+function sappiDaChiCiVive(raggio = POLITICA.voce) {
+  if (!politicaAttiva() || !knight || scenaAttuale?.tipo !== 'mondo') return null;
+  const r = sappiDiQui(scenaAttuale.cx + knight.stato.x, scenaAttuale.cz + knight.stato.z, raggio);
+  if (r.nuovo) { annotaCronaca(frasePolitica(r.casata)); messaggio(frasePolitica(r.casata)); }
+  return r;
+}
+/** Di una casata si ha notizia? (In Libera sempre.) Anche se se ne conoscono le terre senza averne sentito il nome. */
+let _casateDelleTerre = null, _verTerre = -1;
+function casataNota(c) {
+  if (!politicaAttiva()) return true;
+  if (Conoscenza.conosciuta(c.id) || Knight.repDi(c.id) !== 0 || Knight.affiliazioni.includes(c.id)
+    || (Knight.via === 'giurata' && Knight.signore === c.id)) return true;
+  if (c.tipo === 'citta' || c.tipo === 'ordine') return false;
+  if (_verTerre !== Conoscenza.versionePolitica) {
+    _verTerre = Conoscenza.versionePolitica;
+    _casateDelleTerre = new Set();
+    const T = casate.territorio;
+    for (let k = 0; k < T.length; k++) if (T[k] >= 0 && Conoscenza.politica[k]) _casateDelleTerre.add(casate.casate[T[k]].id);
+  }
+  return _casateDelleTerre.has(c.id);
 }
 /** Ogni secondo: servizio creato per le partite di prima, fine della prova, paga a ogni Diario. */
 function controllaServizio() {
@@ -2734,20 +2831,27 @@ function controllaBorghiNemici() {
     if (!r.dentro || !r.luogo) continue;
     const k = `${r.tipo}:${r.luogo.id}`;
     if (!r.dentro(x, z)) { _ingressiNemici.delete(k); continue; }
-    if (_ingressiNemici.has(k) || !s) continue;
+    if (_ingressiNemici.has(k)) continue;
     _ingressiNemici.add(k);
+    // Conoscenza politica: entrando si sa di chi è il borgo (e la città o l'ordine che ci sta).
+    if (politicaAttiva()) {
+      const qui = sappiDiQui(r.luogo.x, r.luogo.z, POLITICA.luogo);
+      const fx = casate.fazioneDiLuogo(r.luogo.id);
+      if (fx) Conoscenza.conosci(fx.id);
+      if (qui.nuovo) annotaCronaca(frasePolitica(qui.casata));
+    }
+    const committenti = committentiAperti();
+    if (!s && !committenti.length) continue;
     const c = casate.perLuogo(r.luogo.id);
     if (!c || r.luogo.tipo !== 'rocca') continue;
-    const ri = rischioTerra(casate, c, s.id, Knight.insegne !== false, Knight.repDi(c.id));
+    const ri = rischioTerra(casate, c, s?.id ?? null, Knight.insegne !== false, Knight.repDi(c.id), committenti);
     if (!ri.nemica) continue;
     if (ri.porteChiuse) { respingi(r.luogo, c, 'colori'); return; }
-    if (Math.random() < ri.riconoscimento) { respingi(r.luogo, c, 'riconosciuto'); return; }
+    if (Math.random() < ri.riconoscimento) { riconosciutoAllaPorta(r.luogo, c); return; }
   }
 }
 function respingi(l, c, perche) {
-  const p = partenzaDelSito(l);
-  const lx = l.x + p.x - scenaAttuale.cx, lz = l.z + p.z - scenaAttuale.cz;
-  posizionaCavaliere(lx - scostamento.x, lz - scostamento.z, p.direzione);
+  respingiSenzaCarta(l);
   if (perche === 'riconosciuto') Knight.cambiaRep(c.id, -1, c.nome);
   annotaCronaca(perche === 'colori' ? `Le guardie della ${c.nome} non lasciano entrare chi porta i colori nemici.`
     : `Riconosciuto dalle guardie della ${c.nome}: ti cacciano dalla porta.`);
@@ -2760,6 +2864,63 @@ function respingi(l, c, perche) {
     nota: perche === 'colori' ? 'Senza insegne (diario, Zaino) si entra, a tuo rischio.' : null,
     opzioni: [ESCI],
   });
+}
+
+/**
+ * Riconosciuto senza insegne alla porta di un borgo nemico (deciso dall'utente dopo il collaudo di G3): le guardie ti fermano e
+ * scegli. Combattere: vinto, le guardie si ritirano e resti dentro (la casata ti stimerà meno: −2); perso, fuggito o
+ * arreso, fuori dalla porta (−1). Fuggire: GUARDIE.fuga di riuscirci (con fatica), altrimenti ti prendono e si combatte.
+ * Arrendersi: fuori, −1 e una multa.
+ */
+const GUARDIE = { fuga: 0.55, fatica: -10, multa: 5, repVinto: -2, repCacciato: -1 };
+function riconosciutoAllaPorta(l, c, righe = []) {
+  const fuori = (testo) => {
+    respingiSenzaCarta(l);
+    Knight.cambiaRep(c.id, GUARDIE.repCacciato, c.nome);
+    annotaCronaca(testo); salvaOra();
+  };
+  const combatti = async (prima = []) => {
+    cartaCronista.chiudi();
+    const r = await applicaConCombattimenti([{ type: 'combat', enemy: 'casata.soldato' }]);
+    if (r.finita) return;
+    const vinto = ultimoScontro?.esito === 'vittoria';
+    if (vinto) {
+      Knight.cambiaRep(c.id, GUARDIE.repVinto, c.nome);
+      annotaCronaca(`Alla porta, le guardie della ${c.nome} ti riconoscono: combatti, e si ritirano.`); salvaOra();
+    } else fuori(`Alla porta, le guardie della ${c.nome} ti riconoscono: perso lo scontro, ti gettano fuori.`);
+    cartaCronista.mostra({ titolo: vinto ? 'Le guardie si ritirano' : 'Fuori dalla porta',
+      testo: vinto ? 'Il soldato a terra, gli altri arretrano verso il corpo di guardia gridando aiuto. Per ora nessuno ti ferma: ma la casata se ne ricorderà.'
+        : 'Ti trascinano fuori dalla porta e la richiudono. Dal camminamento qualcuno ride.',
+      righe: [...prima, ...r.righe], opzioni: [ESCI] });
+  };
+  cartaCronista.mostra({
+    titolo: 'Riconosciuto',
+    testo: `Un soldato ti guarda due volte, poi chiama gli altri. «Lo conosco: serve i nemici della ${c.nome}.» Le aste si abbassano verso di te.`,
+    righe,
+    opzioni: [
+      { testo: 'Combattere le guardie', scegli: () => combatti() },
+      { testo: 'Fuggire dalla porta', scegli: () => {
+        Events.applyEffects([{ type: 'forza', delta: GUARDIE.fatica }], contestoEventi());
+        if (Math.random() < GUARDIE.fuga) {
+          respingiSenzaCarta(l);
+          annotaCronaca(`Riconosciuto alla porta della ${c.nome}: fuggi prima che ti prendano.`); salvaOra();
+          cartaCronista.mostra({ titolo: 'Fuga', testo: 'Ti butti fra i carri e corri fuori dalla porta. Le grida ti seguono fino al fossato, poi si perdono.', opzioni: [ESCI] });
+        } else combatti(['Provi a scappare, ma ti sbarrano la strada.']);
+      } },
+      { testo: `Arrenderti (fuori dal borgo, multa ${GUARDIE.multa} oro)`, scegli: () => {
+        const n = Math.min(Knight.oro, GUARDIE.multa);
+        Knight.oro -= n;
+        fuori(`Riconosciuto alla porta della ${c.nome}: ti arrendi, paghi ${n} oro e ti cacciano.`);
+        cartaCronista.mostra({ titolo: 'Cacciato', testo: `Getti la spada a terra. Ti prendono ${n ? `${n} oro «per il disturbo»` : 'quel poco che hai'} e ti spingono fuori dalla porta.`, opzioni: [ESCI] });
+      } },
+    ],
+  });
+}
+/** Fuori dalla porta del luogo `l`, dove si arriva dalla strada. */
+function respingiSenzaCarta(l) {
+  const p = partenzaDelSito(l);
+  const lx = l.x + p.x - scenaAttuale.cx, lz = l.z + p.z - scenaAttuale.cz;
+  posizionaCavaliere(lx - scostamento.x, lz - scostamento.z, p.direzione);
 }
 
 // ─── Livrea del cavaliere e stendardi (G3 passo 2, docs/GRAFICA_3D.md tranche B, docs/FACTIONS.md) ─────────────────
@@ -2864,7 +3025,10 @@ function* costruisciVillaggi(cx, cz, ter) {
     if (l.tipo !== 'monastero' || !l.piani?.[0]?.poligono) continue;
     const x = l.x - cx, z = l.z - cz, m = (l.raggioPiani ?? 300) + 50;
     if (Math.abs(x) > half + m || Math.abs(z) > half + m) continue;
-    out.push(yield* createMonasteroAPezzi(suoloMondo, l, x, z, carta));
+    const mon = yield* createMonasteroAPezzi(suoloMondo, l, x, z, carta);
+    const ordine = casate?.fazioneDiLuogo(l.id);                          // G3: lo stendardo dell'ordine alla porta
+    if (ordine?.blasone && mon.stendardi) mon.object.add(creaStendardi(mon.stendardi, ordine.blasone));
+    out.push(mon);
   }
   // Approdi (pontile e barca, js/3d/approdi3d.js): stessa interfaccia dei villaggi; l'impalcato è suolo (applicaMondo).
   for (const ap of approdiDelBlocco(carta, cx, cz, half)) { out.push(creaApprodo(suoloMondo, ap, cx, cz, carta)); yield; }
@@ -3513,6 +3677,11 @@ const cartaVista = createCartaVista(document.body, {
   onCambio: (aperta) => { tasti.clear(); minimappa?.nascondi(!!aperta); },
   cartaAttuale: () => carta,
   fazioni: () => casate,                   // G3 passo 5: Carta politica (casate, unioni, città e ordini)
+  // Conoscenza politica (G3, dopo il collaudo): celle e casate di cui il cavaliere sa; in Libera tutto.
+  politicaAttiva: () => politicaAttiva(),
+  politicaNota: (k) => !politicaAttiva() || Conoscenza.politicaNotaCella(k),
+  versionePolitica: () => (politicaAttiva() ? Conoscenza.versionePolitica : -1),
+  casataNota: (c) => casataNota(c),
   regione: () => regione,                  // mondo della partita: le anteprime della vista restano nello stesso mondo
   generaCarta: (seme, avanzamento, regione) => generaCartaAsincrona(seme, { avanzamento, cache: !PARAMETRI.has('rigenera'), regione }),
   verificaSemi,
@@ -3788,7 +3957,7 @@ async function passoDiViaggio(p) {
   const fz = fazioneIn(p.x, p.z);
   if (fz?.terraNemica && Math.random() < EVENTI_NEMICI.perKm * (Knight.isMounted() ? VIAGGIO.METRI_PER_PASSO_CAVALLO : VIAGGIO.METRI_PER_PASSO) / 1000 * fz.moltiplicatoreOstili) {
     const ev = eventoNemico(fz);
-    if (ev) { await finoAllaChiusura(() => mostraEventoNemico(ev, fz, () => cartaCronista.chiudi())); return esito(); }
+    if (ev) { await finoAllaChiusura(() => mostraEventoNemico(ev, fz, () => cartaCronista.chiudi(), p.x, p.z)); return esito(); }
   }
   const E = EVENTI_VIAGGIO;
   if (Math.random() >= (Calendar.eNotte() ? E.notte : p.strada ? E.strada : E.fuori)) return undefined;

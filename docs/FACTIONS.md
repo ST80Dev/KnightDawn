@@ -18,7 +18,7 @@
    provare.** Almeno 10 casate (sotto, le rocche minori più isolate diventano sedi); 2–4 unioni (regno, ducati, leghe) di
    2–4 casate, circa metà o un terzo delle casate indipendenti; 2–4 alleanze fra unioni e casate indipendenti, mai fra
    rivali; nella stessa unione nessuna rivalità. Blasoni: un metallo e un colore (regola araldica) e una di 17 figure
-   (pezze e figure semplici; animali più avanti), diversi per casata, campo diverso fra vicine. Signori con nome e titolo
+   (pezze e figure semplici) o uno di 3 animali (leone, aquila, testa di cervo; aggiunti dopo il collaudo), diversi per casata, campo diverso fra vicine. Signori con nome e titolo
    (re, duca, signore). Territorio per **costo di viaggio** (stessi costi del viaggio sulla Carta, `js/mondo/viaggio.js`)
    fino a un raggio per classe (`FAZIONI.raggio`). Diario: dove sei, il tuo signore, unioni, indipendenti, alleanze,
    scheda di ogni casata (arme, signore, carattere, rocche, unione, alleate, rivali, stima). Verifica: `node
@@ -27,7 +27,8 @@
    fra 3 proposte [deciso dall'utente, 30/11/2026]. **Fatto, da provare.** Colori del cavaliere e del cavallo (dettagli in
    `docs/GRAFICA_3D.md`, tranche B). Stendardi (`rocca3d.js`, `creaStendardi`): vessillo quadrato su un'asta sul mastio
    di ogni rocca e drappo con coda di rondine sopra le porte di rocca e borgo, nei colori della casata padrona; stoffa
-   ferma, tele e materiali uno per casata. Città e monasteri: con il passo 4.
+   ferma, tele e materiali uno per casata. Città: con il passo 4; monasteri: vessillo dell'ordine su un'asta accanto
+   alla porta (dopo il collaudo).
 3. **Effetti del giuramento** (§3). Rischio in terra nemica [deciso dall'utente, 30/11/2026]: con le insegne del proprio
    signore nelle terre di una casata rivale, incontri ostili più frequenti (pattuglie, cavalieri che sfidano o
    attaccano, per strada e nella Scena) e porte dei borghi chiuse; senza insegne si entra e il rischio cala, ma si può
@@ -43,7 +44,13 @@
    pagamento (deciso dall'utente: con i covi, G5). Insegne: si tolgono e rimettono dal diario (Zaino, 10 minuti).
    Borghi delle casate rivali del signore: con le insegne le guardie respingono fuori dalla porta; senza, a ogni
    ingresso una probabilità di essere riconosciuti (`RISCHIO`: 12% + 6% per punto di stima, in più o in meno, fino al
-   60%; riconosciuti: fuori dalla porta, stima −1). Contesto per eventi e incarichi in `ctx.fazione` (`casata`,
+   60%). Riconosciuti [deciso dall'utente dopo il collaudo]: le guardie ti fermano e scegli: combattere (un soldato di
+   casata; vinto, resti dentro e la casata ti stima −2; perso, fuori e −1), fuggire (55%, con fatica; altrimenti
+   ti prendono e si combatte) o arrenderti (fuori, −1, multa di 5 oro). Di ventura (dopo il collaudo): ostili le
+   rivali dei committenti degli incarichi aperti, finché l'incarico è aperto; porte aperte, rischio come senza insegne
+   (`rischioTerra(…, committenti)`, `ctx.fazione.committente`). Perdono del tradimento [deciso dall'utente dopo il
+   collaudo]: la tradita riprende solo chi ha Onore ≥ +3 e stima presso di lei ≥ +3, riguadagnata con nuove gesta in
+   suo favore (`GIURAMENTO.perdono`). Contesto per eventi e incarichi in `ctx.fazione` (`casata`,
    `signore`, `insegne`, `terraNemica`, `moltiplicatoreOstili` ×3 con le insegne e ×1,5 senza, `riconoscimento`,
    `porteChiuse`): gli incontri ostili li scrive la sessione Missioni. Verifica delle regole in
    `tools/verifica_fazioni.js`.
@@ -62,7 +69,18 @@
    nebbia, quindi in Storia si vede solo ciò che il cavaliere conosce. Legenda: casate con tinta e stemma, unioni,
    alleanze, città e ordini. Costo (headless, 1920×1080, vista intera): ridisegno 3,2–3,8 ms senza e 3,4–3,6 ms con
    (Libera), 48 ms in entrambi i casi in Storia (lo domina la nebbia); immagine e tracciati si fanno una volta per
-   Carta. La minimappa resta senza colori politici.
+   Carta. La minimappa resta senza colori politici [confermato dall'utente dopo il collaudo].
+
+**Conoscenza politica** [deciso dall'utente dopo il collaudo]. Di chi sono le terre non si scopre «a vista»: la vista
+dalle alture toglie la nebbia fisica (rilievo, biomi), non quella politica. Si sa all'inizio tutto il territorio della
+casata da cui si parte; poi lo si viene a sapere entrando in un borgo o in una rocca (4 km attorno), dalle persone per
+strada (una battuta: «sei nelle terre della…»), dal pastore nella capanna, a ogni porta di villaggio, borgo o monastero
+(2,5 km), e da un assalto (1,5 km). Gli assalti in terra nemica arrivano anche se non sai di esserci. Delle casate si
+conosce il nome se se ne conoscono le terre, se è il signore, una rivale o alleata della casata di partenza o del
+signore, o se ti conosce (stima diversa da 0); città e ordini quando ci si entra o ti conoscono. Diario e legenda della
+Carta politica mostrano solo ciò che si sa; sulla Carta politica le terre di cui non sai sono velate di grigio. Dati in
+`Conoscenza` (`js/news.js`: griglia a celle della Carta e nomi noti, nel salvataggio); in Libera si sa tutto. Nessuna
+affiliazione ai briganti per ora: restano a sé [deciso dall'utente].
 
 ## 1. Chi c'è nel mondo
 
@@ -182,7 +200,7 @@ scoperti, conseguenze. I lavori a giornata ci sono già per tutti i livelli, sen
 
 - ~~Numero di casate e unioni per mondo~~: almeno 10 casate, 2–4 unioni (deciso il 30/11/2026, G3 passo 1).
 - Nomi dei ranghi nelle due vie dopo Cavaliere Errante (`docs/EARLY_GAME.md` §2).
-- Se un tradimento possa mai essere perdonato del tutto.
-- ~~Affiliazione a ordini e città insieme al giuramento~~: deciso il 30/11/2026 (G3 passo 4); briganti da decidere.
+- ~~Se un tradimento possa mai essere perdonato~~: sì, con Onore e stima alti da nuove gesta per quella casata.
+- ~~Affiliazione a ordini e città insieme al giuramento~~: deciso il 30/11/2026 (G3 passo 4); briganti: nessuna affiliazione per ora.
 - Durata della prova e soglie della fama di incostante.
 - File nuovo per la generazione e la simulazione (proposta: `js/mondo/fazioni.js`, senza grafica né DOM).
