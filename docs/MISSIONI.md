@@ -277,15 +277,21 @@ la ruota con quello di valle; poi il prete.
 
 ### Lotto 6: incontri in terra nemica (1/12/2026, con G3 passo 3)
 
-Solo Storia, dopo la Veglia, per un cavaliere giurato (`ctx.fazione.terraNemica`: territorio di una rivale del signore;
-di ventura mai). Catalogo in `js/data/events_loc.js` (kind `nemica`, `where.riconosciuto`, `where.insegne`), aggancio in
+Solo Storia, dopo la Veglia (`ctx.fazione.terraNemica`: territorio di una rivale del signore; di ventura, dal 3/12/2026,
+di una rivale della casata committente di un incarico aperto, `ctx.fazione.committente`). Catalogo in `js/data/events_loc.js` (kind `nemica`, `where.riconosciuto`, `where.insegne`), aggancio in
 `js/3d/main.js`: `controllaNemici` (ogni secondo nella Scena, un tiro ogni 500 m di cammino fuori dai luoghi) e
 `passoDiViaggio` (un tiro per Passo sulla Carta, prima degli eventi di viaggio, con la fazione del punto del Passo:
 `fazioneIn`). Probabilità `EVENTI_NEMICI.perKm` 1,2 % al km × `moltiplicatoreOstili` (1,5 senza insegne, 3 con): a
 piedi con i colori ~17 % a Passo, ~9 % ogni 3 km… senza colori la metà. Il tiro del riconoscimento
 (`ctx.fazione.riconoscimento`: 1 con le insegne, 12 % + 6 % per punto di stima senza) sceglie fra gli eventi
-«riconosciuto» e «non riconosciuto». Gli effetti di stima vanno alla casata del territorio (nemica) e al signore.
-Verifica: sezione 8 (anche con e senza insegne e signore; stima al più ±2 per evento).
+«riconosciuto» e «non riconosciuto». Gli effetti di stima vanno alla casata del territorio (nemica) e al signore o, di
+ventura, al committente (`signore ?? committente`; «giurato» nella tabella vuol dire: con un signore o un committente; i
+testi dicono «tuo signore» o «tuo committente»). Il nome della casata del territorio si legge solo se il cavaliere ne ha
+notizia (`Conoscenza.conosciuta`), se no «di una casata che non conosci»; di solito la conosce già, perché l'assalto
+dice di chi sono le terre prima del testo (`sappiDiQui`). Verifica: sezione 8 (con e senza insegne, con signore, con
+committente, senza nessuno; stima al più ±2 per evento e solo alle casate in gioco; nome solo se noto) e sezione 9
+(risalita della stima: chi ha tradito, a −3, deve poter tornare a +3 con gli incarichi della casata tradita, offerti
+anche a −3; oggi 4 incarichi, fino a +8 per luogo).
 
 | id | quando | esiti |
 |---|---|---|
