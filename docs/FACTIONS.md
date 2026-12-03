@@ -167,21 +167,68 @@ scoperti, conseguenze. I lavori a giornata ci sono già per tutti i livelli, sen
 
 ## 4. Il mondo si muove da solo
 
-- **Simulazione astratta**, senza eserciti che camminano: ogni casata ha forza, ricchezza, ambizione,
-  rancori e relazioni (−100…+100) con le altre. Gli scontri si risolvono a tiri pesati.
-- **Due cadenze, nessuna breve** [proposta]:
-  - **giro minore ogni ~5 giorni di gioco**: tensioni, scaramucce di confine, razzie, briganti, matrimoni,
-    morti; ogni fatto è una **notizia** che parte dal suo luogo;
-  - **giro maggiore a ogni Diario** (~25 giorni): alleanze fatte e rotte, guerre dichiarate o concluse,
-    castelli che cambiano casata, unioni che si formano o si sciolgono; confini ricalcolati.
-- **Guerre a fasi** (tensione → dichiarazione → razzie → assedio o battaglia → pace o caduta del castello):
-  ogni fase dura giri, produce notizie e **incarichi** (difendere un villaggio, scortare un carro, portare
-  un messaggio oltre le linee, combattere nella battaglia campale).
-- **Il cavaliere pesa**: una battaglia vinta o persa da lui, un messaggio consegnato, un tradimento spostano
-  le probabilità. Il mondo non aspetta il cavaliere, ma il cavaliere può cambiarlo.
-- [Ipotesi, da tarare giocando] Se un giorno di gioco costa 10–20 minuti reali, il giro minore cade ogni
-  ~1–1,5 ore di gioco e il Diario ogni 4–8 ore: abbastanza raro da non essere caos, abbastanza frequente da
-  vedere il mondo cambiare in una partita.
+**G4, prima parte (dicembre 2026): logica in `js/mondo/cronaca.js`, verificata in Node, senza interfaccia** finché
+l'utente non chiude il collaudo di G3. Numeri tutti in `CRONACA` e tutti **[DA BILANCIARE]**.
+
+- **Simulazione astratta**, senza eserciti che camminano: per casata forza (le rocche per classe, per la ricchezza, meno
+  la stanchezza), ricchezza, stanchezza di guerra, ambizione (dal carattere), signore con età, erede, matrimonio;
+  relazioni −100…+100 fra casate (di partenza da G3: rivali −60, amiche +40, stessa unione +75) che tornano piano verso
+  la loro natura. Gli scontri si risolvono a tiri pesati sulla forza delle due parti (con unione e alleati).
+- **Deterministica** dal seme e dal calendario (giorno 0 = inizio del calendario ufficiale): lo stesso mondo allo
+  stesso giorno ha la stessa storia; lo stato è JSON (si salva così com'è; ripreso a metà, la storia non cambia).
+- **Due cadenze**: giro minore ogni 5 giorni (razzie e battaglie nelle guerre, scaramucce fra chi si odia, morti,
+  nascite, matrimoni) e giro maggiore a ogni Diario (relazioni, guerre dichiarate e concluse, assedi, alleanze fatte e
+  rotte, ribellioni, carestie). I borghi che cambiano casata spostano il territorio: ogni cella segue la sua rocca
+  (`roccheDelleCelle` in `fazioni.js`, stessa regola di G3).
+- **Guerre a fasi**: dichiarazione (a una confinante odiata, se la forza lo permette), razzie, assedio di una rocca di
+  confine (fino a 3 Diari: presa o respinto), battaglie; fine per stanchezza (resa) o per scelta dopo almeno 4 Diari
+  (pace); poi tregua di 200 giorni. Gli alleati entrano in guerra se vogliono, l'unione sempre.
+- **Famiglie**: i signori invecchiano e muoiono (malattia, battaglia); succede il figlio (o un reggente, se bambino) o
+  un cugino; senza nessuno la casata finisce e le sue rocche vanno alle vicine (per legami, forza e distanza). Un'unione
+  senza capo si scioglie.
+- **Freni** (§5): stanchezza di guerra, tregue, ribellioni nei borghi presi da poco (più facili per chi si è allargato
+  troppo), coalizione dei vicini contro chi ha 1,6 volte e 2 in più le rocche di partenza (che smette anche di
+  attaccare), l'ultima rocca di una casata che cade solo a chi è 4 volte più forte (e non già troppo grande) e finché restano molte casate;
+  chi è già troppo grande non eredita le rocche di una casata estinta.
+- **Fatti**: ogni giro ritorna i fatti nuovi, che diventano notizie. Formato concordato con la sessione delle notizie:
+  `{ id, tipo, giorno, luogo: { tipo, id, nome, x, z }, casate: [chi agisce, …], peso: 1 locale | 2 regionale | 3
+  grande, esito, dati, testo }`. Tipi: `guerra.dichiarata`, `guerra.finita`, `razzia`, `scaramuccia`, `battaglia`,
+  `assedio.iniziato`, `assedio.finito`, `borgo.preso`, `ribellione`, `alleanza.fatta`, `alleanza.rotta`,
+  `unione.sciolta`, `matrimonio`, `erede` (nascita o successione), `morte`, `casata.estinta`, `carestia`.
+- **Verifica**: `node tools/verifica_cronaca.js` (30 semi × 10 Luci): casate vive almeno 60%, nessuna oltre il 40%
+  delle terre né oltre il doppio della quota della più grande all'inizio (almeno 25%), né oltre 3 volte le rocche di partenza, guerre che finiscono (mai oltre 900 giorni), mappa che cambia
+  (almeno 3% in 10 Luci) ma non oltre il 25% in una Luce, al massimo 25 fatti per Diario, storia identica dopo la
+  ripresa da JSON.
+- Da fare con l'interfaccia (dopo il collaudo di G3): il ponte in `main.js` (stato nel salvataggio, giri al passare dei
+  giorni, fatti → `News.emit` non noti subito, territorio della Carta politica dallo stato), incarichi dalle fasi della
+  guerra, il cavaliere che pesa (battaglia vinta, messaggio consegnato, tradimento).
+- Rinviato: la magia resta fuori per ora [deciso dall'utente].
+
+## 4b. Reputazione
+
+**G4, prima parte: regole in `js/mondo/fazioni.js` (`REPUTAZIONE`, `gradoDi`, `stimaNelTempo`), numeri [DA
+BILANCIARE].** La reputazione è la stima di G3 (`Knight.repDi`, −5…+5, una per casata, città e ordine): nessuna seconda
+scala. Gradi e porte:
+
+| Stima | Grado | Prezzi | Contratti (rischio max) | Corte | Guardie |
+|---|---|---|---|---|---|
+| −5 | nemico giurato (taglia di 40 oro) | non vende | nessuno | chiusa | arrestano |
+| −4 | nemico giurato | non vende | nessuno | chiusa | arrestano |
+| −3 | ostile | ×1,4 | nessuno | chiusa | cacciano |
+| −2 | ostile | ×1,25 | nessuno | anticamera | sorvegliano |
+| −1 | diffidente | ×1,1 | 1 | anticamera | sorvegliano |
+| 0 | sconosciuto | ×1 | 2 | udienza | normali |
+| +1, +2 | stimato | ×0,95, ×0,9 | 3 | udienza | normali |
+| +3, +4 | amico | ×0,85, ×0,8 | 4 | ospite | salutano |
+| +5 | campione | ×0,75 | 5 | ospite | salutano |
+
+- Quanto muove la stima (riferimento per incarichi ed eventi): incarico compiuto +1 (rischio 4–5: +2), fallito o
+  abbandonato −1; combattere per la fazione in una sua guerra +2; battere i suoi soldati −1 (−2 alla porta); lavorare
+  per una sua rivale −1 quando lo viene a sapere; tradimento −3 (e −2 ai suoi alleati); un dono di 30 oro +1 (una volta
+  per Diario). Nota: oggi un incarico compiuto da errante dà +3 (`js/incarichi.js`): da riportare a questa scala.
+- Col tempo, senza fatti con la fazione, la stima torna verso 0: un punto ogni 150 giorni, l'odio ogni 300; la casata
+  tradita non dimentica (sotto 0 non risale da sola). La risalita dopo un tradimento è lenta così com'è: solo nuove
+  gesta per quella casata fino a +3, con Onore +3, riaprono il giuramento [approvato dall'utente].
 
 ## 5. Cosa rischia questo sistema
 
