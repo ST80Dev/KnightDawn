@@ -20,7 +20,9 @@
 //    percorso vero, cercaPercorso); un salvataggio con un posto che non c'è più si carica e l'incarico si annulla.
 // 8. Eventi casuali alle porte e al risveglio (js/data/events_loc.js, kind 'porta' e 'sonno'): struttura, porte
 //    esistenti, nemici; in molti stati del cavaliere e a ogni ora: si presentano da qualche parte, c'è sempre una scelta
-//    disponibile, ogni scelta si applica senza errori (scontri risolti in automatico) e resta nei limiti.
+//    disponibile, ogni scelta si applica senza errori (scontri risolti in automatico) e resta nei limiti. In terra
+//    nemica (kind 'nemica'): con signore, con committente di ventura o senza; nome della casata solo se noto.
+// 9. Risalita della stima: da −3 (tradimento) a +3 con gli incarichi della casata tradita.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -43,6 +45,7 @@ const Events = G('Events'), Enemies = G('Enemies');
 
 const errori = [], avvisi = [];
 const err = (id, m) => errori.push(`${id}: ${m}`);
+const testo = (t, ctx) => (typeof t === 'function' ? t(ctx) : t);
 const TIPI_SITO = ['villaggio', 'ovile', 'mulino', 'eremo', 'rovina', 'grotta', 'ospizio', 'sentinella', 'abbandonato', 'fantastico',
   'accampamento', 'capanna'];
 const ORE = [undefined, 'giorno', 'sera', 'notte'];
@@ -571,9 +574,11 @@ function eventiCasuali() {
     for (const n of nemici) if (!Enemies.get(n)) err(id, `nemico sconosciuto: ${n}`);
     let presenti = 0, prove = 0;
     const est = { oro: [0, 0], onore: [0, 0], salute: [0, 0] };
-    // Terra nemica: il contesto di G3 (ctx.fazione), con e senza signore e insegne.
-    const fazioni = ev.kind !== 'nemica' ? [null] : [true, false].flatMap(insegne => ['casata.S', null].map(signore => ({
-      casata: { id: 'casata.N', nome: 'Casata Nemica' }, signore, insegne, terraNemica: true, moltiplicatoreOstili: insegne ? 3 : 1.5,
+    // Terra nemica: il contesto di G3 (ctx.fazione), con e senza signore e insegne; di ventura, con il committente di un
+    // contratto aperto al posto del signore.
+    const padroni = [{ signore: 'casata.S', committente: null }, { signore: null, committente: 'casata.C' }, { signore: null, committente: null }];
+    const fazioni = ev.kind !== 'nemica' ? [null] : [true, false].flatMap(insegne => padroni.map(p => ({
+      casata: { id: 'casata.N', nome: 'Casata Nemica' }, ...p, insegne, terraNemica: true, moltiplicatoreOstili: insegne ? 3 : 1.5,
       riconoscimento: insegne ? 1 : 0.3, porteChiuse: insegne })));
     for (const fz of fazioni) for (const st of stati) for (let ora = 0; ora < 8; ora++) {
       preparaFase('errante', 'cavaliere');
@@ -586,6 +591,7 @@ function eventiCasuali() {
       if (ev.condition && !ev.condition(ctx)) continue;
       if (fz && ev.where?.insegne != null && ev.where.insegne !== fz.insegne) continue;
       if (typeof ev.text === 'function') ev.text(ctx);
+      for (const o of ev.options) testo(o.text, ctx);
       presenti++;
       const disp = ev.options.filter(o => !o.prereq || o.prereq(ctx));
       if (!disp.length) err(id, `nessuna scelta disponibile (oro ${st.oro}, ora ${ora})`);
@@ -594,27 +600,75 @@ function eventiCasuali() {
         ripristina(base);
         const o0 = Knight.oro, on0 = Knight.onore, s0 = Knight.salute.cur, f0 = Knight.forza.cur;
         const rep0 = JSON.stringify(Knight.reputazione);
-        try { Events.applyEffects(o.effects || [], extra); } catch (e) { err(id, `«${o.text}»: ${e.message}`); break; }
+        try { Events.applyEffects(o.effects || [], extra); } catch (e) { err(id, `«${testo(o.text, ctx)}»: ${e.message}`); break; }
         for (const r of Knight.reputazione) {
           const prima = (JSON.parse(rep0).find(x => x.id === r.id) || { val: 0 }).val;
-          if (Math.abs(r.val - prima) > 2) err(id, `«${o.text}»: stima di ${r.id} ${r.val - prima}`);
+          if (Math.abs(r.val - prima) > 2) err(id, `«${testo(o.text, ctx)}»: stima di ${r.id} ${r.val - prima}`);
+          if (fz && r.val !== prima && ![fz.casata.id, fz.signore, fz.committente].includes(r.id))
+            err(id, `«${testo(o.text, ctx)}»: stima di ${r.id}, che qui non c'entra`);
         }
         prove++;
         const d = { oro: Knight.oro - o0, onore: Knight.onore - on0, salute: Knight.salute.cur - s0 };
         for (const k of Object.keys(est)) { est[k][0] = Math.min(est[k][0], d[k]); est[k][1] = Math.max(est[k][1], d[k]); }
-        if (Math.abs(d.oro) > LIMITI_CASUALI.oro) err(id, `«${o.text}»: oro ${d.oro}`);
-        if (Math.abs(d.onore) > LIMITI_CASUALI.onore) err(id, `«${o.text}»: Onore ${d.onore}`);
-        if (Knight.oro < 0) err(id, `«${o.text}»: oro negativo`);
-        if (Knight.zaino.length > Knight.postiZaino()) err(id, `«${o.text}»: zaino oltre i posti`);
-        if (!nemici.length && d.salute < LIMITI_CASUALI.salute) err(id, `«${o.text}»: Salute ${d.salute}`);
-        if (!nemici.length && Knight.forza.cur - f0 < LIMITI_CASUALI.forza) err(id, `«${o.text}»: Forza ${Knight.forza.cur - f0}`);
+        if (Math.abs(d.oro) > LIMITI_CASUALI.oro) err(id, `«${testo(o.text, ctx)}»: oro ${d.oro}`);
+        if (Math.abs(d.onore) > LIMITI_CASUALI.onore) err(id, `«${testo(o.text, ctx)}»: Onore ${d.onore}`);
+        if (Knight.oro < 0) err(id, `«${testo(o.text, ctx)}»: oro negativo`);
+        if (Knight.zaino.length > Knight.postiZaino()) err(id, `«${testo(o.text, ctx)}»: zaino oltre i posti`);
+        if (!nemici.length && d.salute < LIMITI_CASUALI.salute) err(id, `«${testo(o.text, ctx)}»: Salute ${d.salute}`);
+        if (!nemici.length && Knight.forza.cur - f0 < LIMITI_CASUALI.forza) err(id, `«${testo(o.text, ctx)}»: Forza ${Knight.forza.cur - f0}`);
       }
     }
     if (!presenti) err(id, 'non si presenta in nessuno stato provato');
     righe.push(`${errori.some(x => x.startsWith(id + ':')) ? '✗' : '✓'} ${id} (${ev.kind}): in ${presenti}/${fazioni.length * stati.length * 8} stati, ${prove} prove; ` +
       `oro ${est.oro.join('…')}, Onore ${est.onore.join('…')}, Salute ${est.salute.join('…')}`);
   }
+  conoscenzaNemica(evs);
   return { righe, n: evs.length };
+}
+/** Il nome della casata nemica si legge solo se il cavaliere ne ha notizia (Conoscenza, G3). */
+function conoscenzaNemica(evs) {
+  const Con = G('Conoscenza'), salva = { attiva: Con.attiva, casate: Con.casate };
+  const ctx = Events._ctx({ fazione: { casata: { id: 'casata.N', nome: 'Casata Nemica' }, signore: 'casata.S', committente: null,
+    insegne: true, terraNemica: true, moltiplicatoreOstili: 3, riconoscimento: 1, porteChiuse: true } });
+  for (const ev of evs.filter(e => e.kind === 'nemica' && typeof e.text === 'function')) {
+    Con.attiva = true; Con.casate = new Set();
+    if (ev.text(ctx).includes('Casata Nemica')) err(ev.id, 'nomina una casata che il cavaliere non conosce');
+    Con.casate = new Set(['casata.N']);
+    if (!ev.text(ctx).includes('Casata Nemica')) err(ev.id, 'non nomina la casata, che il cavaliere conosce');
+  }
+  Con.attiva = salva.attiva; Con.casate = salva.casate;
+}
+
+// ─── 9. Risalita della stima ─────────────────────────────────────────────────
+// Chi ha tradito una casata (stima −3) può tornare da lei solo con stima ≥ +3 (docs/FACTIONS.md §3): gli incarichi di
+// quella casata devono restare offerti anche con la stima a −3 e, sommati, devono poter dare almeno i 6 punti che servono.
+function risalita() {
+  const conCasata = Object.values(Incarichi.catalogo).filter(d => d.fase === 'errante' && d.committente === 'casata');
+  let somma = 0, offerti = 0;
+  const migliore = (def) => {
+    let m = (def.ricompensa?.rep?.committente) || 0;
+    for (const t of Object.values(def.tappe)) for (const o of t.opzioni) {
+      m = Math.max(m, o.ricompensa?.rep?.committente || 0);
+      for (const c of o.caso || []) m = Math.max(m, c.ricompensa?.rep?.committente || 0);
+    }
+    return m;
+  };
+  for (const def of conCasata) {
+    preparaFase(def.fase, STATI_FASE[def.fase].at(-1));
+    oraOfferta();
+    Incarichi.reset();
+    for (const x of def.serveFatti || []) Incarichi.impara(x);
+    Knight.reputazione = [{ id: 'casata.A', nome: 'Casata Alfa', val: -3 }];
+    const f = Incarichi._inFinestra; Incarichi._inFinestra = () => true;
+    const si = Incarichi.offribile(def, contesto(def));
+    Incarichi._inFinestra = f;
+    if (!si || def.giurata) continue;               // quelli per il proprio signore non servono a chi l'ha tradito
+    offerti++;
+    somma += migliore(def);
+  }
+  const righe = [`Risalita della stima da −3: ${offerti} incarichi offerti dalla casata tradita, fino a +${somma} in tutto (ne servono 6)`];
+  if (somma < 6) err('risalita', `dalla stima −3 si arriva al più a ${-3 + somma}, non a +3`);
+  return righe;
 }
 
 // ─── Esecuzione ──────────────────────────────────────────────────────────────
@@ -643,6 +697,7 @@ function eventiCasuali() {
   }
   rivali();
   const cas = eventiCasuali();
+  righe.push('', ...risalita());
   if (MONDI) righe.push(...await mondi(MONDI.split(',').map(Number)));
   if (SEMI) righe.push(...await mondi(Array.from({ length: +SEMI || 30 }, (_, i) => 570549 + i * 7919)));
   console.log(`Incarichi: ${defs.length} (${defs.filter(d => d.fase === 'veglia').length} nella Veglia, ${defs.filter(d => d.fase === 'errante').length} dopo l'investitura)`);

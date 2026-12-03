@@ -359,17 +359,25 @@ Events.register({
 // con o senza i colori. Frequenza in js/3d/main.js (EVENTI_NEMICI × moltiplicatoreOstili), per strada nella Scena e sulla
 // Carta. Contenuti in docs/MISSIONI.md.
 const _enNemica = (ctx) => ctx.fazione && ctx.fazione.casata;
-const _enNome = (ctx) => (_enNemica(ctx) ? _enNemica(ctx).nome : 'la casata nemica');
+// Il nome della casata del luogo solo se il cavaliere ne ha notizia (Conoscenza, G3); se no resta anonima.
+const _enDella = (ctx) => {
+  const c = _enNemica(ctx);
+  if (!c) return 'della casata nemica';
+  return typeof Conoscenza !== 'undefined' && !Conoscenza.conosciuta(c.id) ? 'di una casata che non conosci' : `della ${c.nome}`;
+};
+// Per chi si combatte: il signore (giurata) o, di ventura, la casata committente del contratto aperto.
+const _enPadrone = (ctx) => ctx.fazione && (ctx.fazione.signore || ctx.fazione.committente) || null;
+const _enChi = (ctx) => (ctx.fazione && ctx.fazione.signore ? 'tuo signore' : 'tuo committente');
 const _enRep = (chi, delta) => (ctx) => {
   const f = ctx.fazione || {};
-  const id = chi === 'nemica' ? f.casata && f.casata.id : f.signore;
+  const id = chi === 'nemica' ? f.casata && f.casata.id : (f.signore || f.committente);
   if (id) Knight.cambiaRep(id, delta);
 };
 
 Events.register({
   id: 'nemica.pattuglia', kind: 'nemica', where: { riconosciuto: true }, cooldown: 8,
   title: 'La pattuglia',
-  text: (ctx) => `Quattro uomini con i colori della ${_enNome(ctx)} escono da dietro una siepe e ti sbarrano la strada. Il caporale ti guarda le insegne e sputa. «Lo sapevo. Uno dei loro.»`,
+  text: (ctx) => `Quattro uomini con i colori ${_enDella(ctx)} escono da dietro una siepe e ti sbarrano la strada. Il caporale ti guarda le insegne e sputa. «Lo sapevo. Uno dei loro.»`,
   options: [
     { text: 'Combattere',
       effects: [{ type: 'combat', enemy: 'casata.soldato', onWin: [_enRep('nemica', -1), _enRep('signore', 1)], onFlee: [{ type: 'volonta', delta: -5 }] }],
@@ -383,9 +391,9 @@ Events.register({
 
 Events.register({
   id: 'nemica.cavaliere', kind: 'nemica', where: { riconosciuto: true, insegne: true }, cooldown: 24,
-  condition: (ctx) => !!(ctx.fazione && ctx.fazione.signore),
+  condition: (ctx) => !!_enPadrone(ctx),
   title: 'Il cavaliere nemico',
-  text: (ctx) => `Un cavaliere della ${_enNome(ctx)} ferma il cavallo in mezzo alla strada e abbassa la visiera. «Porti quei colori sulla mia terra. O li togli, o li difendi.»`,
+  text: (ctx) => `Un cavaliere ${_enDella(ctx)} ferma il cavallo in mezzo alla strada e abbassa la visiera. «Porti quei colori sulla mia terra. O li togli, o li difendi.»`,
   options: [
     { text: 'Difenderli',
       effects: [{ type: 'combat', enemy: 'casata.cavaliere', onWin: [{ type: 'onore', delta: 1 }, _enRep('signore', 1), _enRep('nemica', -1)],
@@ -399,7 +407,7 @@ Events.register({
 Events.register({
   id: 'nemica.domande', kind: 'nemica', where: { riconosciuto: false }, cooldown: 16,
   title: 'Chi sei?',
-  text: (ctx) => `Due armigeri della ${_enNome(ctx)} ti fermano. «Forestiero. Da dove vieni, e per chi porti la spada?»`,
+  text: (ctx) => `Due armigeri ${_enDella(ctx)} ti fermano. «Forestiero. Da dove vieni, e per chi porti la spada?»`,
   options: [
     { text: 'Dire che sei un cavaliere di ventura in cerca di lavoro',
       effects: [_ecCaso(0.65, { testo: 'Si guardano, poi alzano le spalle. «Va\' pure.»' },
@@ -415,11 +423,11 @@ Events.register({
 
 Events.register({
   id: 'nemica.disertore', kind: 'nemica', where: { riconosciuto: false }, cooldown: 32,
-  condition: (ctx) => !!(ctx.fazione && ctx.fazione.signore),
+  condition: (ctx) => !!_enPadrone(ctx),
   title: 'Il disertore',
-  text: (ctx) => `Un uomo magro, con la giubba della ${_enNome(ctx)} rivoltata, ti si avvicina sottovoce. «So dove tengono i cavalli e quanti sono alla torre. Al tuo signore interesserebbe. Quattro monete, e me ne vado lontano.»`,
+  text: (ctx) => `Un uomo magro, con la giubba ${_enDella(ctx)} rivoltata, ti si avvicina sottovoce. «So dove tengono i cavalli e quanti sono alla torre. Al ${_enChi(ctx)} interesserebbe. Quattro monete, e me ne vado lontano.»`,
   options: [
-    { text: 'Pagare (4 oro) e portare la notizia al tuo signore', prereq: (ctx) => ctx.knight.oro >= 4, prereqLabel: '(servono 4 oro)',
+    { text: (ctx) => `Pagare (4 oro) e portare la notizia al ${_enChi(ctx)}`, prereq: (ctx) => ctx.knight.oro >= 4, prereqLabel: '(servono 4 oro)',
       effects: [{ type: 'oro', delta: -4 }, _enRep('signore', 1)], reply: 'Parla in fretta, poi sparisce fra gli alberi.' },
     { text: 'Consegnarlo alla sua casata', effects: [{ type: 'onore', delta: -1 }, _enRep('nemica', 1), { type: 'oro', delta: 3 }],
       reply: 'Lo trascinano via. Il capitano ti dà tre monete e non ti guarda in faccia.' },
@@ -443,15 +451,15 @@ Events.register({
 
 Events.register({
   id: 'nemica.saccheggio', kind: 'nemica', cooldown: 40,
-  condition: (ctx) => !!(ctx.fazione && ctx.fazione.signore),
+  condition: (ctx) => !!_enPadrone(ctx),
   title: 'Il granaio',
-  text: (ctx) => `Un granaio isolato della ${_enNome(ctx)}, la porta socchiusa. Nessuno in vista. Dentro, sacchi di grano e una cassetta.`,
+  text: (ctx) => `Un granaio isolato ${_enDella(ctx)}, la porta socchiusa. Nessuno in vista. Dentro, sacchi di grano e una cassetta.`,
   options: [
     { text: 'Prendere la cassetta', effects: [{ type: 'onore', delta: -1 }, _ecCaso(0.7,
       { testo: 'Dentro, monete della decima.', effects: [{ type: 'oro', delta: 8 }] },
       { testo: 'Il fattore ti sorprende con il forcone e grida aiuto. Scappi a mani vuote.', effects: [_enRep('nemica', -1)] })],
       reply: 'Entri piano.' },
-    { text: 'Dare fuoco al granaio, per il tuo signore', effects: [{ type: 'onore', delta: -1 }, _enRep('signore', 1), _enRep('nemica', -1), { type: 'tempo', minuti: 20 }],
+    { text: (ctx) => `Dare fuoco al granaio, per il ${_enChi(ctx)}`, effects: [{ type: 'onore', delta: -1 }, _enRep('signore', 1), _enRep('nemica', -1), { type: 'tempo', minuti: 20 }],
       reply: 'Il fumo si vede da lontano. Te ne vai prima che arrivi qualcuno.' },
     { text: 'Tirare dritto', effects: [], reply: 'Non sei un ladro di grano.' },
   ],
