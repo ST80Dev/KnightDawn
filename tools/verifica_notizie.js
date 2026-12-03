@@ -119,39 +119,52 @@ function correlazione(xs, ys) {
       nomeCasata: (id) => f.perId.get(id)?.nome ?? id, casate: () => f.casate.map((x) => x.id), nomeLuogo, voce: NOTIZIE.voce });
     const roc = nodi.filter((q) => q.luogo && q.luogo.tipo === 'rocca');
     const o = roc[0], ca = f.perLuogo(o.luogo.id), cb = f.casate.find((x) => x !== ca);
-    const fx = News.fatto({ id: 'f1', tipo: 'battaglia', passo: 100, x: o.x, z: o.z, luogo: o.id, casate: [ca.id, cb.id],
-      testo: 'La {c0} si è scontrata con la {c1} presso {luogo}: {n:morti} morti.', numeri: { morti: 40 }, esito: 'Ha vinto la {c0}.', peso: 3 });
-    if (!fx || News.fatto({ id: 'f1', tipo: 'x', x: 0, z: 0 })) err(seme, 'fatto: pubblicazione o doppione');
+    // Il formato del «mondo che si muove»: testo semplice, luogo come oggetto, giorno; pubblicato con News.emit.
+    const tok = News.emit({ tipo: 'evento', tag: 'mondo.battaglia', testo: 'x', x: o.x, y: o.z, faction: ca.id,
+      fatto: { id: 'f1', tipo: 'battaglia', giorno: 12, luogo: { id: o.id, nome: o.luogo.nome ?? 'la rocca', x: o.x, z: o.z },
+        casate: [ca.id, cb.id], peso: 3, esito: 'vinta', dati: { morti: 40 },
+        testo: `La ${ca.nome} si è scontrata con la ${cb.nome} presso ${o.luogo.nome ?? 'la rocca'}: 40 morti.`, testoEsito: `Ha vinto la ${ca.nome}.` } }, false);
+    const fx = News.fatti.find((q) => q.id === 'f1');
+    if (!fx || fx.passo !== 96 || tok.fatto !== 'f1' || News.saFatto('f1')) err(seme, 'emit con fatto: pubblicazione');
+    if (News.fatto({ id: 'f1', tipo: 'x', x: 0, z: 0 })) err(seme, 'fatto: doppione');
     const arr = News.arrivi(fx);
     const lontano = nodi.filter((q) => arr[q.id] > 16).sort((p, q) => arr[q.id] - arr[p.id])[0];
     if (!lontano) { err(seme, 'nessun luogo lontano per la prova delle voci'); continue; }
     const T = arr[lontano.id], L = lontano.id;
-    const prima = News.statoA(fx, L, 100 + T * NOTIZIE.voce - 1), voce = News.statoA(fx, L, 100 + T * NOTIZIE.voce + 0.5),
-      certa = News.statoA(fx, L, 100 + T + 0.5);
+    const prima = News.statoA(fx, L, 96 + T * NOTIZIE.voce - 1), voce = News.statoA(fx, L, 96 + T * NOTIZIE.voce + 0.5),
+      certa = News.statoA(fx, L, 96 + T + 0.5);
     if (prima !== null || voce !== 'voce' || certa !== 'certa') err(seme, `onda a ${L}: ${prima} → ${voce} → ${certa}`);
-    if (News.statoA(fx, o.id, 100) !== 'certa') err(seme, 'nel luogo del fatto non è certo subito');
+    if (News.statoA(fx, o.id, 96) !== 'certa') err(seme, 'nel luogo del fatto non è certo subito');
     const tv = News.testoVoce(fx, L), tt = News.testoVero(fx);
     if (tv === tt || /[{}]/.test(tv) || /[{}]/.test(tt) || !tt.includes(ca.nome)) err(seme, `testi: «${tt}» / «${tv}»`);
-    let distinte = new Set(nodi.map((q) => News.testoVoce(fx, q.id)));
+    // Ogni tipo di distorsione compare da qualche parte, e i segnaposto funzionano ancora.
+    const tutte = nodi.map((q) => News.testoVoce(fx, q.id));
+    if (!tutte.some((v) => !v.includes(ca.nome) || !v.includes(cb.nome))) err(seme, 'voci: nessun nome scambiato');
+    if (!tutte.some((v) => !v.includes(': 40 morti'))) err(seme, 'voci: nessun numero gonfiato');
+    if (!tutte.some((v) => !v.includes('Ha vinto'))) err(seme, 'voci: nessun esito incerto');
+    const fp = News.fatto({ id: 'fp', tipo: 'razzia', passo: 0, x: o.x, z: o.z, casate: [cb.id], testo: 'La {c0} ha razziato {luogo}: {n:case} case bruciate.', numeri: { case: 6 } });
+    if (/[{}]/.test(News.testoVero(fp)) || !News.testoVero(fp).includes(cb.nome)) err(seme, `segnaposto: «${News.testoVero(fp)}»`);
+    News.fatti = News.fatti.filter((q) => q.id !== 'fp');
+    const distinte = new Set(nodi.map((q) => News.testoVoce(fx, q.id)));
     if (distinte.size < 3) err(seme, `voci troppo uguali fra i luoghi (${distinte.size})`);
     // Il cavaliere: sente la voce, poi la certezza; sul posto sa subito.
-    const n1 = News.ascolta(L, 100 + T * NOTIZIE.voce + 0.5);
+    const n1 = News.ascolta(L, 96 + T * NOTIZIE.voce + 0.5);
     if (n1.length !== 1 || News.saFatto('f1') !== 'voce') err(seme, 'ascolta: la voce non si sente');
-    if (News.ascolta(L, 100 + T * NOTIZIE.voce + 1).length) err(seme, 'ascolta: la stessa voce due volte');
-    News.ascolta(L, 100 + T + 0.5);
-    if (News.saFatto('f1') !== 'certa' || !News.sa('fatto.f1')) err(seme, 'ascolta: la certezza non arriva');
+    if (News.ascolta(L, 96 + T * NOTIZIE.voce + 1).length) err(seme, 'ascolta: la stessa voce due volte');
+    News.ascolta(L, 96 + T + 0.5);
+    if (News.saFatto('f1') !== 'certa' || !News.sa('mondo.battaglia') || News.sa('fatto.f1')) err(seme, 'ascolta: la certezza non arriva (o il token non è quello del fatto)');
     const f2 = News.fatto({ id: 'f2', tipo: 'razzia', passo: 120, x: lontano.x, z: lontano.z, casate: [cb.id], testo: 'Razzia della {c0}.', peso: 1 });
     if (News.sulPosto(lontano.x + 300, lontano.z, 119).length) err(seme, 'sul posto prima del fatto');
     if (News.sulPosto(lontano.x + 300, lontano.z, 121).length !== 1 || News.saFatto('f2') !== 'certa') err(seme, 'sul posto non diventa certo');
     // Durata e clima.
     if (News.statoA(f2, lontano.id, 120 + News.REGOLE.durata[1] + 1) !== null) err(seme, 'il fatto non si dimentica');
-    const senza = nodi.find((q) => News.statoA(fx, q.id, 100 + News.REGOLE.climaDopo + 1) === null);
-    if (senza && !News.climaA(senza.id, 100 + News.REGOLE.climaDopo + 1).length) err(seme, 'clima: il fatto grande non si sente');
-    if (News.climaA(o.id, 101).length) err(seme, 'clima: c\'è prima del tempo');
+    const senza = nodi.find((q) => News.statoA(fx, q.id, 96 + News.REGOLE.climaDopo + 1) === null);
+    if (senza && !News.climaA(senza.id, 96 + News.REGOLE.climaDopo + 1).length) err(seme, 'clima: il fatto grande non si sente');
+    if (News.climaA(o.id, 97).length) err(seme, 'clima: c\'è prima del tempo');
     // Salvataggio.
     const js = JSON.parse(JSON.stringify(News.toJSON()));
     News.reset(); News.fromJSON(js);
-    if (News.fatti.length !== 2 || News.saFatto('f1') !== 'certa' || News.statoA(News.fatti[0], L, 100 + T + 0.5) !== 'certa') err(seme, 'salvataggio');
+    if (News.fatti.length !== 2 || News.saFatto('f1') !== 'certa' || News.statoA(News.fatti[0], L, 96 + T + 0.5) !== 'certa') err(seme, 'salvataggio');
     News.fromJSON({ tokens: [], note: [], counter: 0 });
     if (News.fatti.length !== 0) err(seme, 'salvataggio vecchio');
     righe.push(`  voce: «${tv}»\n  vero: «${tt}» (${L}: voce dopo ${(T * NOTIZIE.voce / 8).toFixed(1)} giorni, certezza dopo ${(T / 8).toFixed(1)})`);

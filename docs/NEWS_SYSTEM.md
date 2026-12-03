@@ -39,21 +39,27 @@ e `News.ultime()` lo trovano.
 
 ### Il fatto
 
-Lo crea il «mondo che si muove» (G4, sessione delle casate) e lo pubblica con `News.fatto(f)`:
+Formato concordato con il «mondo che si muove» (la simulazione delle casate, `docs/FACTIONS.md`). La simulazione
+ritorna i fatti di ogni giro; un ponte in `js/3d/main.js` li pubblica con
+`News.emit({ tipo: 'evento', tag: 'mondo.' + f.tipo, testo: f.testo, x, y, faction, fatto: f }, false)`: il token resta
+legato al fatto e il cavaliere lo sa quando il motore delle notizie glielo fa sapere. In alternativa `News.fatto(f)`.
 
 ```
-{ id, tipo, passo, x, z, luogo, casate: [id…], testo, numeri, esito, peso, clima }
+{ id, tipo, giorno, luogo: { id, nome, x, z }, casate: [id…], peso, esito, dati, testo, testoEsito }
 ```
 
-- `tipo`: `battaglia`, `assedio`, `morte`, `successione`, `matrimonio`, `alleanza`, `rottura`, `tradimento`, `razzia`,
-  `carestia`… (elenco aperto).
-- `passo`: `Calendar.passiTotali` quando accade (se manca, quello attuale). `x, z`: metri del mondo.
-- `luogo`: `'l<id>'` (rocche, città, monasteri: `carta.luoghi`) o `'s<id>'` (villaggi: `carta.siti`), come `luogoInfo`
-  in `js/3d/main.js`; lì il fatto è certo subito.
-- `casate`: gli attori; la prima è la protagonista (i suoi corvi).
-- `testo`: la frase vera, con segnaposto `{c0}` `{c1}`… (nomi delle casate), `{luogo}`, `{n:chiave}` (da `numeri`).
-- `esito`: frase a parte, facoltativa (nelle voci diventa incerta). `peso`: 1 locale, 2 regionale, 3 grande (con il
-  clima vago ovunque). `clima`: frase vaga facoltativa (se manca, una per tipo).
+- `id`: unico e stabile per seme. `tipo`: `guerra.dichiarata`, `guerra.finita`, `scaramuccia`, `razzia`,
+  `assedio.iniziato`, `assedio.finito`, `borgo.preso`, `battaglia`, `ribellione`, `alleanza.fatta`, `alleanza.rotta`,
+  `unione.formata`, `unione.sciolta`, `matrimonio`, `morte`, `erede`, `casata.estinta`, `carestia`.
+- `giorno`: come `giornoDiGioco` in main.js (il Passo è giorno × 8). In alternativa `passo`.
+- `luogo`: `id` come `luogoInfo` in main.js (`'l<id>'` rocche, città, monasteri; `'s<id>'` villaggi), `nome`, `x, z`
+  in metri: l'origine dell'onda; nel luogo del fatto si sa subito. In alternativa `x, z` e `luogo` come stringa.
+- `casate`: chi agisce per primo (i suoi corvi); anche `unione.<id>`, `citta.<id>`, `ordine.<n>`.
+- `peso`: 1 locale, 2 regionale, 3 grande (anche il clima vago ovunque). `esito`: codice; `dati`: per i testi.
+- `testo`: la verità, frase breve. Le voci scambiano i nomi delle casate che vi compaiono e gonfiano i numeri.
+  Facoltativi i segnaposto `{c0}` `{c1}`… `{luogo}` `{n:chiave}` (con `numeri`).
+- `testoEsito`: facoltativa, la frase dell'esito, a parte: nelle voci diventa incerta. `clima`: frase vaga facoltativa
+  (se manca, una per tipo).
 
 ## Propagazione
 
