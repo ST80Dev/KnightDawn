@@ -1279,6 +1279,19 @@ const TONO = {
 };
 const GIALLO = new THREE.Color('#d9c85a');
 const RIDISTRIBUISCI = { ms: 1.5, pezzo: 2000 };   // tempo per fotogramma e alberi tra un controllo e l'altro
+// Ordine per distanza delle istanze dei modelli 3D (ridistribuisci): secchi da `passo` m, array riusati. Uno per
+// vegetazione (al cambio di blocco due vegetazioni ridistribuiscono a pezzi negli stessi fotogrammi).
+const ORDINE_PASSO = 1, ORDINE_SECCHI = 1024;
+function nuovoOrdine() {
+  return { passo: ORDINE_PASSO, secchi: ORDINE_SECCHI, k: new Int32Array(0), l: new Uint8Array(0), b: new Uint16Array(0),
+    ord: new Int32Array(0), conta: new Int32Array(ORDINE_SECCHI + 1) };
+}
+function cresciOrdine(O, n) {
+  const m = Math.max(n, O.k.length * 2, 4096);
+  const k = new Int32Array(m), l = new Uint8Array(m), b = new Uint16Array(m);
+  k.set(O.k); l.set(O.l); b.set(O.b);
+  Object.assign(O, { k, l, b, ord: new Int32Array(m) });
+}
 const RIASSEGNA_DOPO = 12;              // m di spostamento della camera prima di ridistribuire le istanze
 // Raggi lunghi con densità bassa (richiesta dell'utente: il bordo del cerchio a ~30 m si vedeva).
 const VICINO = { erba: { raggio: 70, max: 12000 }, felce: { raggio: 70, max: 3000 }, ciottolo: { raggio: 50, max: 6000 }, rifai: 5 };
@@ -1929,6 +1942,7 @@ export function* creaVegetazioneAPezzi(pos, terrain = null, renderer = null, bud
   // Ridistribuzione delle istanze tra livelli e varianti: generatore che si ferma ogni RIDISTRIBUISCI.pezzo alberi.
   // Mentre lavora, ogni tipo resta come prima finché non è finito (i conteggi cambiano alla fine del tipo).
   let lavoro = null;
+  const ORDINE = nuovoOrdine();
   function* ridistribuisci(cx, cz) {
     let nSag = 0, passi = 0;
     const aS = sagomeBlocco ? sagomeBlocco.instanceMatrix.array : null;
@@ -1944,6 +1958,7 @@ export function* creaVegetazioneAPezzi(pos, terrain = null, renderer = null, bud
       const conta = T.mesh.map((ms) => new Array(ms.length).fill(0));
       const am = T.mesh.map((ms) => ms.map((m) => m.instanceMatrix.array));
       const ac = T.mesh.map((ms) => ms.map((m) => m.instanceColor.array));
+      let ns = 0;
       for (let k = 0; k < T.n; k++) {
         if (++passi % RIDISTRIBUISCI.pezzo === 0) yield;
         const dx = T.xz[k * 2] - cx, dz = T.xz[k * 2 + 1] - cz, d2 = dx * dx + dz * dz;
@@ -1965,6 +1980,22 @@ export function* creaVegetazioneAPezzi(pos, terrain = null, renderer = null, bud
           nSag++;
           continue;
         }
+        // Modelli 3D: si raccolgono e si scrivono poi dal più vicino al più lontano (sotto).
+        if (ns >= ORDINE.k.length) cresciOrdine(ORDINE, ns + 1);
+        ORDINE.k[ns] = k; ORDINE.l[ns] = l;
+        ORDINE.b[ns] = Math.min(ORDINE.secchi - 1, Math.floor(Math.sqrt(d2) / ORDINE.passo));
+        ns++;
+      }
+      // Dal più vicino al più lontano dentro ogni mesh (ordinamento per secchi di ORDINE.passo m, lineare): la GPU
+      // scarta con la profondità i pixel degli alberi coperti da quelli davanti invece di colorarli due volte
+      // (misura dell'utente nel bosco: «veg. resto» 3,6 ms, abeti vicini a palchi sovrapposti).
+      const sec = ORDINE.conta.fill(0);
+      for (let i = 0; i < ns; i++) sec[ORDINE.b[i] + 1]++;
+      for (let i = 1; i <= ORDINE.secchi; i++) sec[i] += sec[i - 1];
+      for (let i = 0; i < ns; i++) ORDINE.ord[sec[ORDINE.b[i]]++] = i;
+      for (let q = 0; q < ns; q++) {
+        if (++passi % RIDISTRIBUISCI.pezzo === 0) yield;
+        const i = ORDINE.ord[q], k = ORDINE.k[i], l = ORDINE.l[i];
         const vi = Math.floor(T.varia[k] * T.mesh[l].length);
         const j = conta[l][vi]++;
         am[l][vi].set(T.matrici.subarray(k * 16, k * 16 + 16), j * 16);
