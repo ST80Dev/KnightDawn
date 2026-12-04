@@ -2532,7 +2532,59 @@ function nascondiLuciDi(o) {
 /** Compila in parallelo i materiali non ancora compilati della scena (cavaliere, cavallo, persone…); niente attese. */
 function precompilaScena() {
   fissaLuci();
-  renderer.compileAsync(scene, camera).catch((e) => console.warn('[precompila]', e));
+  renderer.compileAsync(scene, camera).then(accodaGeometrie).catch((e) => console.warn('[precompila]', e));
+}
+
+// Geometrie caricate prima del primo disegno (docs/PRESTAZIONI.md, «Geometrie caricate in anticipo»). three.js carica
+// sulla GPU i buffer di una mesh solo la prima volta che entra nell'inquadratura: nel giro del bosco un fotogramma da
+// 45 ms con una geometria nuova (alberi vicini con i loro attributi per istanza, una fattoria che entra in vista…).
+// Dopo la compilazione dei programmi, le mesh mai preparate si disegnano una volta, a lotti
+// di PREPARA.byte per fotogramma (in un pixel dello schermo), ignorando l'inquadratura: buffer e stati di disegno
+// sono pronti prima che servano.
+// Si usa uno strato della camera (anche sulle luci, così i programmi restano quelli già compilati).
+const PREPARA = { byte: 4 << 20, strato: 31 };
+const _preparate = new WeakSet();         // geometrie già passate da qui
+let _codaPrepara = [];
+const _vistaPrepara = new THREE.Vector4(), _forbicePrepara = new THREE.Vector4();
+function accodaGeometrie() {
+  scene.traverse((o) => {
+    if (o.isLight) { o.layers.enable(PREPARA.strato); return; }
+    if (!(o.isMesh || o.isLine || o.isPoints) || !o.geometry || _preparate.has(o.geometry)) return;
+    _preparate.add(o.geometry);
+    _codaPrepara.push(o);
+  });
+}
+const byteGeometria = (o) => {
+  const g = o.geometry;
+  let b = g.index ? g.index.array.byteLength : 0;
+  for (const k in g.attributes) b += g.attributes[k].array?.byteLength || 0;
+  return b + (o.instanceMatrix ? o.instanceMatrix.array.byteLength : 0);
+};
+function preparaGeometrie(budget = PREPARA.byte) {
+  if (!_codaPrepara.length) return;
+  const lotto = [];
+  for (let b = 0; _codaPrepara.length && (b < budget || !lotto.length);) {
+    const o = _codaPrepara.pop();
+    if (!o.parent) continue;                // tolta dalla scena intanto
+    // Anche le mesh nascoste (livelli della vegetazione senza istanze, che compaiono quando un albero si avvicina):
+    // three.js carica i buffer di una mesh visibile anche se ha 0 istanze da disegnare.
+    lotto.push({ o, culled: o.frustumCulled, visibile: o.visible });
+    o.layers.enable(PREPARA.strato);
+    o.frustumCulled = false;
+    o.visible = true;
+    b += byteGeometria(o);
+  }
+  if (!lotto.length) return;
+  // Sullo schermo, in un solo pixel (forbice), non in un bersaglio a parte: con un bersaglio three.js userebbe altri
+  // programmi (niente tone mapping, altro spazio colore), da compilare. Il fotogramma che segue ridisegna tutto.
+  const strati = camera.layers.mask, forbice = renderer.getScissorTest();
+  renderer.getViewport(_vistaPrepara); renderer.getScissor(_forbicePrepara);
+  camera.layers.set(PREPARA.strato);
+  renderer.setViewport(0, 0, 1, 1); renderer.setScissor(0, 0, 1, 1); renderer.setScissorTest(true);
+  renderer.render(scene, camera);
+  renderer.setScissorTest(forbice); renderer.setScissor(_forbicePrepara); renderer.setViewport(_vistaPrepara);
+  camera.layers.mask = strati;
+  for (const { o, culled, visibile } of lotto) { o.layers.disable(PREPARA.strato); o.frustumCulled = culled; o.visible = visibile; }
 }
 
 function luciVicine(t, buio) {
@@ -5035,6 +5087,7 @@ function frame(now) {
   qualita.aggiorna(dtReale, !!percorso || provaPrestazioni !== 0);
   infoFrame.msLogica = performance.now() - t0;
   const modoDisegno = percorso ? percorso.modo : provaPrestazioni === 1 ? 'gruppi' : 'normale';
+  preparaGeometrie();
   const r = profilatore.disegna(scene, camera, modoDisegno, gruppoDi);
   infoFrame.calls = r.calls;
   infoFrame.triangles = r.triangles;
