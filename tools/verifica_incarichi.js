@@ -689,6 +689,7 @@ function conoscenzaNemica(evs) {
 // ─── 9. Risalita della stima ─────────────────────────────────────────────────
 // Chi ha tradito una casata (stima −3) può tornare da lei solo con stima ≥ +3 (docs/FACTIONS.md §3): gli incarichi di
 // quella casata devono restare offerti anche con la stima a −3 e, sommati, devono poter dare almeno i 6 punti che servono.
+let contratti = () => 5;                 // gradoDi(stima).contratti di fazioni.js (caricato all'avvio)
 function risalita() {
   const conCasata = Object.values(Incarichi.catalogo).filter(d => d.fase === 'errante' && d.committente === 'casata');
   let somma = 0, offerti = 0;
@@ -707,7 +708,7 @@ function risalita() {
     for (const x of def.serveFatti || []) Incarichi.impara(x);
     Knight.reputazione = [{ id: 'casata.A', nome: 'Casata Alfa', val: -3 }];
     const f = Incarichi._inFinestra; Incarichi._inFinestra = () => true;
-    const si = Incarichi.offribile(def, contesto(def));
+    const si = Incarichi.offribile(def, contesto(def, { contratti: (id) => contratti(Knight.repDi(id)) }));
     Incarichi._inFinestra = f;
     if (!si || def.giurata) continue;               // quelli per il proprio signore non servono a chi l'ha tradito
     offerti++;
@@ -720,6 +721,8 @@ function risalita() {
 
 // ─── Esecuzione ──────────────────────────────────────────────────────────────
 (async () => {
+  const { gradoDi } = await import(path.join(RADICE, 'js/mondo/fazioni.js'));
+  contratti = (rep) => gradoDi(rep).contratti;
   const defs = Object.values(Incarichi.catalogo);
   const righe = [];
   for (const def of defs) {
