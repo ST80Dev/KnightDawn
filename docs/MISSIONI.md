@@ -51,6 +51,8 @@ borgo di partenza, senza committenti di casata.
   conferma); gli ultimi tre chiusi; la stima delle casate (ti stima, ti stima molto, diffida, ti è nemica).
 - **Fine.** Riuscito, fallito, scaduto, rinunciato. Ricompense e conseguenze: oro, Onore, Esperienza, oggetto, `rep`
   (committente, rivale), `fatto`. Rinuncia predefinita: stima del committente −1, e Onore −1 dal rischio 3.
+- **Scala della stima** (`docs/FACTIONS.md` §4b, verificata da `scalaStima`): compiuto +1, dal rischio 4 +2; fallito o
+  abbandonato −1; una scelta che tradisce il committente fino a −3.
 - **Fatti del mondo** (`Incarichi.fatti`, salvati): una scelta con `fatto` lo lascia; una scelta con `serveFatto` compare
   solo se è noto. La verifica controlla che ogni fatto richiesto sia lasciato da qualcuno.
 - **Casate** (`js/mondo/fazioni.js`): una per rocca «maggiore» o «casata» (10–13 per mondo), le «minori» vassalle della
@@ -189,7 +191,7 @@ magra e onore in un villaggio, stima contro tradimento.
 | `errante.reliquia` | 3 (2) | cappella di un borgo oltre 5 km, 40 % | rovina (max 14 km) di notte → cappella | 3 giorni | paga onesta; venderla: ricca, Onore −2 |
 | `errante.sfida` | 5 (4) | taverna di un borgo oltre 4 km, 35 %, casata | fuori (300 m) di giorno | 30 ore | stima della casata, rancore della rivale, onore |
 | `errante.lupi` | 2 (2) | cappella di un villaggio, 40 %, una volta per villaggio | fuori di giorno (tana), poi fuori di notte → cappella | 4 giorni | paga magra, onore |
-| `errante.dispaccio` | 3 (3) | palazzo ovunque, 40 %, casata | fuori (2,5 km) → sentinella o ospizio (max 14 km) → palazzo | 2 giorni | stima; venderlo: stima della rivale +2, committente −3, Onore −2 |
+| `errante.dispaccio` | 3 (3) | palazzo ovunque, 40 %, casata | fuori (2,5 km) → sentinella o ospizio (max 14 km) → palazzo | 2 giorni | stima +1; venderlo: stima della rivale +2, committente −3, Onore −2 |
 
 **Il pellegrino cieco.** Nella forra due predoni: affrontarli, pagare 5 oro, o (con `carbonai.amici` del lotto 2) il
 sentiero dei carbonai. All'eremo: lasciarlo (Onore +1) o dargli 3 oro (Onore +2). Lascia `pellegrino.benedizione`.
@@ -210,7 +212,7 @@ fino all'alba: Forza −15, 60 %). Paga: 4 oro, Onore +1, carne secca; o niente 
 
 **Il dispaccio sigillato.** Sulla strada un emissario della rivale offre una borsa: rifiutare (60 % passa, 40 % agguato:
 soldato), vendere (20 oro, Onore −2, stima −3 del committente, +2 della rivale, fatto `dispaccio.venduto`), o colpirlo.
-Alla torre, poi al castellano: 10 oro, stima +2, rancore −1. Fallire: stima −2.
+Alla torre, poi al castellano: 10 oro, stima +1, rancore −1. Fallire: stima −1.
 
 ### Lotto 4 (carri e voci di strada, 30/11/2026)
 
@@ -235,7 +237,7 @@ incarico e luogo (`annunciati`: `strada:<id>@<luogo>`); nei villaggi solo gli in
 |---|---|---|---|---|---|
 | `errante.carroRubato` | 3 (3) | mercato ovunque oltre 3 km, 35 % | carro entro 500 m → inseguimento → ladri → mercato | 30 ore | onesta; tenersi un sacco: Onore −1 |
 | `errante.capitano` | 3 (2) | taverna di un borgo oltre 2 km, 35 % | eremo o ospizio (max 15 km), di giorno → grotta, rovina o casa abbandonata (max 14 km) → taverna | 4 giorni | onesta, onore; tenere tutto: Onore −1 |
-| `errante.confine` | 3 (3) | palazzo di un borgo oltre 3 km, 35 %, casata | fuori (2,5 km) di notte → palazzo | 3 giorni | stima +2, rancore −1 |
+| `errante.confine` | 3 (3) | palazzo di un borgo oltre 3 km, 35 %, casata | fuori (2,5 km) di notte → palazzo | 3 giorni | stima +1, rancore −1 |
 | `errante.chiusa` | 2 (1) | cappella di un villaggio, 35 %, una volta per villaggio | mulino (max 6 km) di notte, anche due notti | 3 giorni | magra; fatto `mulino.valle` |
 
 **Il carro rubato.** Inseguire un carro (motore: `dove.carro.entro` lega un carro fino a 500 m; `dove.insegui` con esito

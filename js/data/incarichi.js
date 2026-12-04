@@ -930,8 +930,8 @@ Incarichi.registra({
       opzioni: [{ text: 'Ricevere la paga', minuti: 15, vai: 'riuscito' }, NON_ORA],
     },
   },
-  ricompensa: { oro: 10, esperienza: 12, rep: { committente: 2, rivale: -1 } },
-  fallimento: { testo: 'Il dispaccio non è arrivato. La {casata} lo saprà.', esperienza: 3, rep: { committente: -2 } },
+  ricompensa: { oro: 10, esperienza: 12, rep: { committente: 1, rivale: -1 } },
+  fallimento: { testo: 'Il dispaccio non è arrivato. La {casata} lo saprà.', esperienza: 3, rep: { committente: -1 } },
 });
 
 // ═══ Lotto 4: dopo l'investitura, sulle strade (docs/MISSIONI.md §3) ═══════════════════════════════════════════════
@@ -1153,7 +1153,7 @@ Incarichi.registra({
       opzioni: [{ text: 'Riscuotere', minuti: 15, vai: 'riuscito', reply: 'Ti paga, e ti versa da bere.' }, NON_ORA],
     },
   },
-  ricompensa: { oro: 12, esperienza: 14, rep: { committente: 2, rivale: -1 } },
+  ricompensa: { oro: 12, esperienza: 14, rep: { committente: 1, rivale: -1 } },
   fallimento: { testo: 'La pietra resta dove l\'hanno messa.', esperienza: 3, rep: { committente: -1 } },
 });
 
