@@ -54,7 +54,7 @@ const GUIDA_VOCI = [
   { id: 'notizie', titolo: 'Le notizie',
     testo: 'Quel che accade nel mondo non arriva subito, né tutto insieme: viaggia con mercanti, corrieri e pellegrini. '
       + 'Prima del fatto certo corre la voce, e la voce può sbagliare. Le notizie si sentono entrando nei borghi e nei '
-      + 'villaggi, e le raccontano i passanti, i pastori, gli osti. Nel diario resta quel che sai, e da chi l\'hai saputo.' },
+      + 'villaggi, e le raccontano i passanti, i pastori, gli osti. Nel diario resta quel che sai, quando e dove l\'hai saputo.' },
   { id: 'mondo', titolo: 'Il mondo si muove',
     testo: 'Le casate non stanno ferme ad aspettarti: si fanno guerra, assediano rocche, si alleano e si voltano le spalle; '
       + 'i signori muoiono e altri prendono il loro posto. Un borgo può cambiare padrone, e con lui chi ti apre la porta. '
