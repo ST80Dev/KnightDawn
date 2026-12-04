@@ -93,17 +93,37 @@ function naturaDi(f, a, b) {
 }
 
 /** Il contesto calcolato (non salvato): rocche e celle della Carta, una volta per Carta. */
+/** Le coppie di rocche le cui terre si toccano (non cambiano: una volta per Carta). */
+function roccheCheSiToccano(C, carta) {
+  const T = C.cella, { cols, rows } = carta, coppie = new Set();
+  const D = [[1, 0], [0, 1], [1, 1], [-1, 1]];
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    const a = T[y * cols + x];
+    if (a < 0) continue;
+    for (const [dx, dy] of D) {
+      const xx = x + dx, yy = y + dy;
+      if (xx < 0 || xx >= cols || yy >= rows) continue;
+      const b = T[yy * cols + xx];
+      if (b >= 0 && b !== a) coppie.add(a < b ? a * 65536 + b : b * 65536 + a);
+    }
+  }
+  return [...coppie].map((k) => [C.rocche[Math.floor(k / 65536)].id, C.rocche[k % 65536].id]);
+}
 const _contesti = new WeakMap();
 function contesto(carta, f) {
   let x = _contesti.get(carta);
   if (!x || x.f !== f) {
     const rc = roccheDelleCelle(carta);
     x = { f, ...rc, perId: new Map(rc.rocche.map((r) => [r.id, r])), villaggi: (carta.siti ?? []).filter((v) => v.tipo === 'villaggio') };
+    x.toccano = roccheCheSiToccano(x, carta);
     _contesti.set(carta, x);
   }
   return x;
 }
 
+/** Calcola subito ciò che si fa una volta per Carta (rocche delle celle, confini): da chiamare al caricamento, così il
+ *  primo giro nel gioco non paga il calcolo in un fotogramma. */
+export function preparaCronaca(carta, f) { contesto(carta, f); }
 /** Il territorio dello stato: Int16Array delle celle con l'indice della casata in f.casate (−1 nessuno). */
 export function territorioCronaca(stato, carta, f) {
   const C = contesto(carta, f);
@@ -165,16 +185,10 @@ const forzaLato = (ctx, ids) => ids.reduce((t, id) => t + forza(ctx, id), 0);
 function confinanti(ctx) {
   const firma = JSON.stringify(ctx.stato.proprietari);
   if (ctx.C._firma === firma) return ctx.C._confini;
-  const T = territorioCronaca(ctx.stato, ctx.carta, ctx.f), { cols, rows } = ctx.carta, set = new Set();
-  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-    const a = T[y * cols + x];
-    if (a < 0) continue;
-    for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) {
-      const xx = x + dx, yy = y + dy;
-      if (xx < 0 || xx >= cols || yy >= rows) continue;
-      const b = T[yy * cols + xx];
-      if (b >= 0 && b !== a) set.add(coppia(ctx.f.casate[a].id, ctx.f.casate[b].id));
-    }
+  const set = new Set(), P = ctx.stato.proprietari;
+  for (const [r1, r2] of ctx.C.toccano) {
+    const a = P[r1], b = P[r2];
+    if (a && b && a !== b) set.add(coppia(a, b));
   }
   ctx.C._firma = firma; ctx.C._confini = set;
   return set;
@@ -526,4 +540,81 @@ function alleanze(ctx) {
     s.alleanze.push([parte(ctx, a), parte(ctx, b)]);
     fatto(ctx, 'alleanza.fatta', luogoRocca(ctx, sedeDi(ctx, a)), [a, b], 2, `La ${nomeDi(ctx, a)} e la ${nomeDi(ctx, b)} stringono alleanza.`);
   }
+}
+
+// ─── La vista viva (G4, parte visibile): le casate come sono oggi, con la stessa interfaccia di generaCasate ────────
+// Chi gioca usa questa al posto delle casate di G3: rocche, territorio, signori, unioni, alleanze e rivalità vengono
+// dallo stato della cronaca; il resto (nomi, blasoni, vocazioni) resta quello generato. Si ricostruisce solo quando lo
+// stato cambia (dopo un giro con fatti): costa un passaggio sulle celle della Carta.
+export const VISTA = { rivali: -40, amiche: 25 };
+export function vistaCronaca(f, stato, carta) {
+  const C = contesto(carta, f), s = stato;
+  const territorio = territorioCronaca(s, carta, f);
+  const casate = f.casate.map((c) => {
+    const st = s.casate[c.id] ?? {};
+    const rocche = roccheDi(s, c.id);
+    const sede = rocche.includes(c.sede) ? c.sede : rocche[0] ?? c.sede;
+    const u = s.unioni.find((x) => x.membri.includes(c.id));
+    const signore = st.signore ? { ...c.signore, nome: st.signore.nome, donna: st.signore.donna,
+      titolo: st.signore.donna === c.signore.donna ? c.signore.titolo : (st.signore.donna ? 'signora' : 'signore') } : c.signore;
+    return { ...c, rocche, sede, unione: u?.id ?? null, signore, viva: st.viva !== false, forza: c.forza + rocche.length - c.rocche.length };
+  });
+  const perId = new Map(casate.map((c) => [c.id, c]));
+  const perLuogo = new Map();
+  for (const [r, id] of Object.entries(s.proprietari)) if (perId.get(id)?.viva) perLuogo.set(Number(r), perId.get(id));
+  const unioni = s.unioni.map((u) => ({ ...(f.unione(u.id) ?? {}), id: u.id, capo: u.capo, membri: [...u.membri] }));
+  const unionePerId = new Map(unioni.map((u) => [u.id, u]));
+  const alleanze = s.alleanze.map(([a, b], i) => ({ id: `alleanza.${i}`, a, b }));
+  const coppia2 = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+  const parte = (id) => perId.get(id)?.unione ?? id;
+  const alleate = new Set(alleanze.map((x) => coppia2(x.a, x.b)));
+  const nemici = new Set();
+  for (const w of s.guerre) for (const a of w.lato.a) for (const b of w.lato.b) nemici.add(coppia2(a, b));
+  const stessaUnione = (a, b) => { const u = perId.get(a)?.unione; return !!u && u === perId.get(b)?.unione; };
+  const alleateTra = (a, b) => alleate.has(coppia2(parte(a), parte(b)));
+  const relazione = (a, b) => {
+    if (a === b) return 1;
+    if (!perId.get(a)?.viva || !perId.get(b)?.viva) return 0;
+    if (nemici.has(coppia2(a, b))) return -1;
+    if (stessaUnione(a, b) || alleateTra(a, b)) return 1;
+    const r = s.rel[coppia2(a, b)] ?? 0;
+    return r <= VISTA.rivali ? -1 : r >= VISTA.amiche ? 1 : 0;
+  };
+  const rivali = (id) => casate.filter((c) => c.id !== id && relazione(id, c.id) === -1).map((c) => c.id);
+  const alleati = (id) => casate.filter((c) => c.id !== id && c.viva && alleateTra(id, c.id) && !stessaUnione(id, c.id)).map((c) => c.id);
+  const rapporto = (a, b) => (a === b ? null : nemici.has(coppia2(a, b)) ? 'in guerra' : stessaUnione(a, b) ? 'stessa unione'
+    : alleateTra(a, b) ? 'alleate' : relazione(a, b) === -1 ? 'rivali' : relazione(a, b) === 1 ? 'in buoni rapporti' : null);
+  const { cols, rows, cella } = carta;
+  const indiceIn = (x, z) => {
+    const cc = Math.floor(x / cella), rr = Math.floor(z / cella);
+    return cc < 0 || rr < 0 || cc >= cols || rr >= rows ? -1 : territorio[rr * cols + cc];
+  };
+  const casataDi = (x, z) => { const i = indiceIn(x, z); return i >= 0 ? casate[i] : null; };
+  // Le città stanno con chi tiene oggi le terre attorno; rivalità e affiliazioni restano quelle generate.
+  const citta = f.citta.map((c) => ({ ...c, casata: casataDi(c.x, c.z)?.id ?? c.casata }));
+  const cittaPerLuogo = new Map(citta.map((c) => [c.luogo, c]));
+  const altre = new Map([...citta, ...f.ordini].map((x) => [x.id, x]));
+  const cittaNemica = (idCitta, idCasata) => {
+    const c = altre.get(idCitta);
+    if (!c || c.tipo !== 'citta' || !c.rivale || !c.casata || !idCasata) return false;
+    return c.casata === idCasata || stessaUnione(c.casata, idCasata);
+  };
+  // Guerre e assedi di oggi.
+  const guerre = s.guerre.map((w) => ({ id: w.id, a: [...w.lato.a], b: [...w.lato.b], dal: w.dal,
+    assedio: w.assedio ? { rocca: w.assedio.rocca, da: w.assedio.da, contro: w.assedio.contro } : null }));
+  const inGuerra = (id) => guerre.filter((w) => w.a.includes(id) || w.b.includes(id));
+  const assedi = new Map(guerre.filter((w) => w.assedio).map((w) => [Number(w.assedio.rocca), w.assedio]));
+  return {
+    casate, unioni, alleanze, perId, relazione, rapporto, rivali, alleati, casataDi, territorio,
+    citta, ordini: f.ordini, altra: (id) => altre.get(id) ?? null, cittaNemica,
+    fazioneDiLuogo: (id) => cittaPerLuogo.get(id) ?? f.fazioneDiLuogo(id),
+    unioneDi: (id) => unionePerId.get(perId.get(id)?.unione) ?? null, unione: (id) => unionePerId.get(id) ?? f.unione(id) ?? null,
+    perLuogo: (id) => perLuogo.get(id) ?? null,
+    // In più rispetto a G3.
+    vive: casate.filter((c) => c.viva), guerre, inGuerra, assedioDi: (idLuogo) => assedi.get(Number(idLuogo)) ?? null,
+    nemiciInGuerra: (a, b) => nemici.has(coppia2(a, b)), giorno: s.giorno, base: f,
+    /** La casata delle terre in (x, z) è in guerra? → la guerra (la prima), o null. */
+    guerraIn: (x, z) => { const c = casataDi(x, z); return c ? inGuerra(c.id)[0] ?? null : null; },
+    luogoRocca: (r) => C.perId.get(Number(r)) ?? null,
+  };
 }

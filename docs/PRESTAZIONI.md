@@ -135,7 +135,8 @@ Nel codice di oggi [Probabile, da confermare con le misure del passo 1]:
      (`onBeforeCompile`: per vertice il verso dell'oscillazione e la quota dello snodo, per istanza fase e
      ampiezza del passo), i colori di veste, pelle e capelli e la capigliatura sono attributi di istanza, la
      corporatura sta nella matrice di istanza; elmo e lancia delle guardie stanno nella stessa geometria e si
-     chiudono in un punto per chi non li porta. 1.070 triangoli a persona (17.120 per 16, **+2,3 %** dei triangoli
+     chiudono in un punto per chi non li porta. 1.070 triangoli a persona (1.282 con gli attrezzi dei
+     viandanti; 1.251 col corpo unico del 4/12/2026, nel borgo di prova 115 chiamate e 632 mila triangoli prima e dopo) (17.120 per 16, **+2,3 %** dei triangoli
      di scena nel borgo). La geometria si rifà per Scena, perché porta gli attributi di istanza, e `libera()` la
      pulisce col resto di `abitanti.object`; il **materiale è uno solo per tutta la partita**
      (`userData.condivisa`, PR #231), così il cambio di blocco non ricompila lo shader. Verificato in headless:
