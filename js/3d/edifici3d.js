@@ -161,11 +161,10 @@ const SEGNI = {
 // Massi (solo in campagna, nel borgo e nella rocca i vicoli sono stretti): quanti con probabilità `massi`, di `masso` m,
 // contro i fianchi e il retro, mai a meno di `spazio` m da un altro ostacolo alto (si passa sempre). Porta: niente sassi
 // entro `porta` m dal suo asse.
-/**
- * Prova del contatto oggetti–terreno (`?suolo=prova`, con VEGETAZIONE): fasce al piede anche di rovine, pontili,
- * maestà dei crocevia e fienili su pali. Spenta senza il parametro, così si confronta con quello che c'è.
- */
-export const SUOLO_PROVA = typeof location !== 'undefined' && new URLSearchParams(location.search).get('suolo') === 'prova';
+// Prova del contatto oggetti–terreno (`?suolo=prova`, con VEGETAZIONE): la stessa costante del terreno. Fasce al piede
+// anche di rovine, pontili, maestà dei crocevia e fienili su pali; spenta senza il parametro.
+export { SUOLO_PROVA } from './terrain.js';
+import { SUOLO_PROVA } from './terrain.js';
 
 const BASE = { largo: { campagna: [1.4, 1.8], borgo: [0.8, 1.1], rocca: [0.8, 1.1] }, varia: 0.45, sagrato: { campagna: [1.1, 1.9], borgo: [0.35, 0.7], rocca: [0.25, 0.5] },
   sagratoLargo: [0.9, 1.4], macchie: [0, 2], macchia: [0.35, 0.8],

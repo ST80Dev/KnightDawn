@@ -5840,7 +5840,7 @@ l'hanno già (`piede()`, `creaPiedeMura`, terra battuta). Restavano senza:
   del blocco.
 - **fienile su pali** del kit (`tettoia`): `piede()` con `consuma: false`, così i numeri del kit non cambiano.
 
-Tutto dietro `SUOLO_PROVA` (edifici3d.js, `?suolo=prova`). Senza il parametro non cambia nulla. Tavullia resta com'è
+Tutto dietro `SUOLO_PROVA` (terrain.js, riesportata da edifici3d.js; `?suolo=prova`). Senza il parametro non cambia nulla. Tavullia resta com'è
 (scena di prova).
 
 Misure headless (seme 570549, `&visita`), senza → con `&suolo=prova`, nessun errore:
@@ -5851,3 +5851,17 @@ Misure headless (seme 570549, `&visita`), senza → con `&suolo=prova`, nessun e
 | pontile 69651,79125 | 107 → 110 | +2,1k |
 | maestà 81650,69972 | 134 → 136 | +4,4k |
 | frazione con fienili 80878,71811 | 125 → 125 | +1,5k, nella mesh dei piedi che c'era già |
+
+## Terreno vicino: variazione leggera del suolo entro 30 m (04/12/2026) — in prova con `&suolo=prova`
+
+Segnalato dall'utente: sotto i piedi e sotto gli oggetti il terreno sembra una superficie liscia continua (colore cotto a
+~1 m per pixel). Con `&suolo=prova` nell'indirizzo (senza: com'era), nel blocco cotto, solo entro 30 m (sfuma da 16 m)
+e mai nella qualità bassa: variazione leggera in coordinate del mondo, rumori da 0,5 a 4 m, **nessuna forma né tessera
+che si ripete** (correzione dell'utente). Terra nuda a chiazze nel prato (più sul ripido e attorno agli oggetti, da
+`uPiede`), erba più folta e scura sul piano, più scuro vicino all'acqua, chiazze chiare e scure nella lettiera, terra più
+scura all'orlo della roccia; la stessa variazione inclina appena la luce entro 14 m. Codice: `SUOLO_GRANA` in
+`js/3d/terrain.js` (`GRANA`, `SUOLO_PROVA`). Il contatto degli oggetti e il manto d'erba vicino sono della sessione
+vegetazione, con lo stesso parametro.
+- Misura (headless, `?seme=570549&prova&punto=bosco`, senza → con): 380,7 → 377,0 ms per fotogramma (rendering
+  software, differenza nel rumore), chiamate 101 = 101; nessun errore. I ms della GPU vanno letti sulla scheda vera (F3).
+- Se nella prova non convince si toglie: è tutto dietro il parametro.
