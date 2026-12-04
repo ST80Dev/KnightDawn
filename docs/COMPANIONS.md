@@ -229,7 +229,6 @@ nel riquadro di combattimento).
   dormire da Vespri, compagni lasciati all'alloggio).
 - **Accampamenti** di soldati (Lama) e di mercanti (Ombra): non hanno porte, quindi tasto E entro 30 m dal centro,
   «cerca uomini d'arme»: la stessa carta delle taverne. Gli accampamenti di briganti no.
-
 - **Carta** (tasto M, Storia): i propri covi (stendardo verde col bordo d'oro) e i cavalli lasciati agli osti (ferro di
   cavallo), col nome; disegnati con il percorso del viaggio (`disegnaSegniCavaliere` in cartaVista.js).
 - **Confronto**: la carta si apre da sola appena non ce n'è un'altra aperta.
@@ -237,8 +236,14 @@ nel riquadro di combattimento).
   paga, arretrati con il pulsante «Paga»), covi, cavalli dagli osti.
 - **Combattimento**: chi viaggia col cavaliere compare sotto l'equipaggiamento, con ruolo e Salute; le righe del seguito
   (cure, intercettazione, caduti) nella cronaca dello scontro.
-- **Compagni nella Scena: rinviati.** Serve una misura del costo nel bosco (`?prova&punto=bosco`) con 3 figure in più
-  che seguono il cavaliere; si fa in un passo a sé, se l'utente lo vuole. Sulla Carta il segno dei covi: passo a sé.
+- **Compagni nella Scena** (5/12/2026, `js/3d/compagni3d.js`): apprendista e compagni seguono il cavaliere a piedi, in
+  formazione dietro di lui (Lama a destra, Ombra a sinistra, Conoscitore in coda, apprendista vicino), con le figure
+  delle persone (`persone3d.js`, una InstancedMesh propria) e la veste del colore dell'archetipo; la Lama con elmo e
+  lancia. Niente cavalli per i compagni (un cavallo vale ~12 chiamate): **quando il cavaliere è in sella il seguito non
+  si disegna** (decisione del cardine). Niente collisioni: seguono una formazione morbida e si posano sul suolo.
+  Misura headless con 4 figure (seme 570549): borgo `&visita&centro=97042,80681` 120 → **121 chiamate**, 636.763 →
+  641.959 triangoli; bosco `&prova&punto=bosco` 93 → **94 chiamate**, 814.239 → 819.435 triangoli (+0,6 %). Stima GPU:
+  i 16 abitanti di un borgo valgono ~0,1 ms, quindi 4 figure ~0,03 ms (da confermare con F4, gruppo «resto»).
 
 ## 7. Stato nel salvataggio
 

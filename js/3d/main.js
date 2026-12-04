@@ -55,6 +55,7 @@ import { semeDaTesto, completa } from '../mondo/rumore.js';
 import { creaCielo, posizioneSole, visibilitaDelGiorno } from './cielo.js';
 import { creaMusica } from './musica.js';
 import { creaSeguito3d } from './seguito3d.js';
+import { creaCompagni3d } from './compagni3d.js';
 import { creaProfilatore, creaPercorso, GRUPPI, FAMIGLIE, BUDGET_GPU, BUDGET_GPU_BORGO, RAGGIO_BORGO, budgetDi, creaQualita, edificioPerMateriale } from './prestazioni.js';
 
 const LONTANO = 130000;                   // m: distanza massima disegnata dalla camera
@@ -914,6 +915,10 @@ const seguito3d = creaSeguito3d({ carta: () => carta, casate: () => casate, cart
   messaggio: (t) => messaggio(t), cartaAperta: () => !!cronista || cartaCronista.aperta,
   posizione: () => (nelMondo() ? { x: scenaAttuale.cx + knight.stato.x, z: scenaAttuale.cz + knight.stato.z } : null),
   bioma: () => (nelMondo() ? biomaQui() : null), dormiNelBorgo: (o) => dormiNelBorgo(o), riapriDiario: () => diario.apri('seguito') });
+const membriInScena = () => (typeof Seguito === 'undefined' ? [] : Seguito.conTe().map(({ chi, ref }) => ({ id: ref.id, ruolo: chi })));
+// G5: il seguito che cammina dietro il cavaliere (compagni3d.js; una chiamata di disegno, solo a piedi).
+const compagni3d = creaCompagni3d({ creaPersone, quota: (x, z) => suolo.getHeight(x, z), contiene: (x, z) => !!_suolo && suolo.contains(x, z) });
+scene.add(compagni3d.object);
 
 /** Nome della casata della rocca di partenza (dal seme; G3 lo riprenderà). */
 const nomeCasata = () => casataPartenza()?.nome ?? (typeof vegliaNomeCasata === 'function' ? vegliaNomeCasata(carta?.seme ?? 0) : 'la casata');
@@ -4191,6 +4196,7 @@ async function init() {
     parlaPerStrada: (p) => parlaPerStrada(p),
     get vegetazione() { return vegetazione; }, get cavallo() { return cavallo; }, get ponti() { return ponti; },
     get legnaBlocco() { return legnaBlocco; }, get fuocoCampo() { return fuocoCampo; },
+    compagni3d,                              // G5: il seguito nella Scena (misure dalla console)
     caricaScena, posizionaCavaliere, minimappa,
     /** Viaggio sulla Carta (G2): kd.viaggio.proponi(kd.mete()[i]) dalla console. */
     get viaggio() { return viaggio; }, get cammino() { return camminoCarta; }, eventiViaggio: EVENTI_VIAGGIO, vista: (x, z) => avviaVista(x, z), get vistaInCorso() { return !!_vista; }, mete: () => meteNote(),
@@ -5457,6 +5463,8 @@ function frame(now) {
     if (cavallo && !inPausa && !cronista && !Knight.inSella && !sella.passaggio) cavallo.update(dt, percorso ? null : knight.stato);
     avvisoCavallo();
     if (abitanti && !inPausa && !cronista && !percorso) abitanti.update(dt, knight.stato, 1 - _luceGiorno);
+    if (!inPausa && !cronista) compagni3d.aggiorna(dt, { cavaliere: knight?.stato ?? null, membri: membriInScena(),   // G5
+      visibile: inStoria() && !Calendar.inVeglia && !Knight.inSella && !sella.passaggio && scenaAttuale?.tipo === 'mondo' });
     if (carri && scenaAttuale?.tipo === 'mondo') {
       // Fermi in pausa e nel percorso di prova (misure confrontabili); tempo in s di Scena (1 s reale = 1 s di Scena)
       carri.update(inPausa || cronista || percorso ? 0 : dt, { camera, centro: terrain.meta.centroMondo,
