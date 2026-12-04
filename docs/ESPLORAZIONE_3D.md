@@ -5759,3 +5759,26 @@ Richiesta dell'utente (rocca di Wilfield): edifici ammassati, un edificio addoss
   portale del piano nobile (pianerottolo, ~15 gradini, parapetti pieni, pilastrini); loggia a pilastri su metà del piano
   terra con terrazza e parapetto; torretta tonda con tetto a cono su uno spigolo; marcapiani e cornice di gronda anche
   sui fianchi; stemma sopra il portale con il drappo della casata (`r.stemma` → `creaStendardi`).
+
+## Case del borgo contro la cinta a una falda (04/12/2026) — fatto, misurato, da provare
+
+Contesto: richiesta del cardine di applicare a borghi e villaggi il criterio di «spazio intorno» delle rocche.
+- **Villaggi: non toccati.** Misure in Node sul seme 570549, con la catena completa del lavoratore e il tracciato fine:
+  - frazioni 1/8/10 case (min/mediana/max), villaggi 12/18/23;
+  - distanza dalla casa più vicina 2,7 / 5,1–5,7 / 11–14 m (p10/mediana/p90);
+  - copertura del nucleo dell'8 %.
+
+  Non sono ammassati.
+- **Borghi:** fitti per scelta dentro le mura (lotti a contatto), e restano così. Il difetto era quello della rocca di
+  Wilfield: i lotti stanno a 0,3 m dalla faccia interna della cinta e lo sporto del tetto (0,3–0,95 m secondo il clima,
+  più 0,45 m di graticcio) entrava nel muro.
+  - Ora le case e gli edifici del mestiere (non la chiesa) col retro entro `MURA_ADDOSSA` = 1,5 m dalla cinta hanno il
+    tetto a una falda verso la strada, senza graticcio. Il colmo sta sotto il cammino di ronda (quota del terreno + H − 0,6).
+  - `kit.casa` accetta `addossato` e `colmoMax`, come `kit.edificio`.
+  - Le misure del borgo le contano in `caseMura`.
+- **Misure** (headless, borgo di Wilfield, maggiore, 148 lotti):
+  - prima: 30 retro entro 1,5 m dal muro, 28 entro 1 m, il più vicino a 0,31 m;
+  - dopo: 26 case addossate (alcune scelte casuali cambiano dopo la prima casa a una falda);
+  - triangoli del borgo da 223,6k a 212,5k, oggetti 44 invariati.
+- **Resta aperto:** 26 case hanno un fianco entro 1,5 m dalla cinta, quasi tutte agli angoli dell'anello. Lì la gronda
+  laterale (0,2–0,4 m) può ancora toccare il muro, ma non è stato misurato caso per caso.
