@@ -165,7 +165,11 @@ riflessi, vestiti definiti e altri particolari che hai fatto sul cavaliere».
   (tunica con l'orlo appena svasato, collo, mento, cranio); gambe e braccia nascono dentro il tronco e alle giunture
   l'oscillazione sfuma per vertice (`aSetPeso`: niente arti staccati né spalle a palla); l'orlo della tunica segue
   un poco le cosce, davanti più che dietro. Stessa animazione nello shader, stessi snodi, 1.251 triangoli a persona
-  (prima 1.282), sempre una chiamata per tutte. Prima: tronco tornito, spalla tonda e testa staccata. Le braccia si staccano dal corpo
+  (prima 1.282), sempre una chiamata per tutte. Prima: tronco tornito, spalla tonda e testa staccata.
+- **Volto** (4/12/2026, deciso dal cardine: solo a costo quasi nullo): la testa è un solido a 12 spicchi e il volto
+  sta nei colori dei vertici: occhi scuri, sopracciglia del colore dei capelli, barba e baffi (un adulto su due circa,
+  i calvi più spesso; `iRuolo.z` = guardia + 2 × barba), naso come un vertice spinto avanti. 1.299 triangoli a persona
+  (+3,8 %), nessuna chiamata in più. Da vicino gli occhi sono macchie sfumate: è il limite del metodo. Le braccia si staccano dal corpo
   di ~12°: a piombo sui fianchi sembravano appese. Proporzioni dal cavaliere (anca 0,90 m, spalla 1,40 m,
   testa 1,60 m), adulto di ~1,72 m, bambino a ~0,65.
 - **Capigliatura**: guscio sul cranio il cui bordo inferiore cambia quota secondo la direzione — attaccatura sulla
