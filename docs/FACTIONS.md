@@ -228,12 +228,12 @@ scala. Gradi e porte:
 |---|---|---|---|---|---|
 | −5 | nemico giurato (taglia di 40 oro) | non vende | nessuno | chiusa | arrestano |
 | −4 | nemico giurato | non vende | nessuno | chiusa | arrestano |
-| −3 | ostile | ×1,4 | nessuno | chiusa | cacciano |
-| −2 | ostile | ×1,25 | nessuno | anticamera | sorvegliano |
-| −1 | diffidente | ×1,1 | 1 | anticamera | sorvegliano |
-| 0 | sconosciuto | ×1 | 2 | udienza | normali |
-| +1, +2 | stimato | ×0,95, ×0,9 | 3 | udienza | normali |
-| +3, +4 | amico | ×0,85, ×0,8 | 4 | ospite | salutano |
+| −3 | ostile | ×1,4 | 3 | chiusa | cacciano |
+| −2 | ostile | ×1,25 | 3 | anticamera | sorvegliano |
+| −1 | diffidente | ×1,1 | 3 | anticamera | sorvegliano |
+| 0 | sconosciuto | ×1 | 4 | udienza | normali |
+| +1, +2 | stimato | ×0,95, ×0,9 | 4 | udienza | normali |
+| +3, +4 | amico | ×0,85, ×0,8 | 5 | ospite | salutano |
 | +5 | campione | ×0,75 | 5 | ospite | salutano |
 
 - Quanto muove la stima (riferimento per incarichi ed eventi): incarico compiuto +1 (rischio 4–5: +2), fallito o
@@ -246,7 +246,9 @@ scala. Gradi e porte:
   secondo la fazione del luogo (a −4 e −5 non vendono; si vende al contrario: chi ti stima paga di più); corte del palazzo
   (chiusa: non si entra; anticamera: non si giura; ospite: letto gratis); guardie alla porta delle rocche (salutano,
   sorvegliano, cacciano, arrestano: combattere, fuggire o arrendersi); a −5 la taglia, riconosciuti anche senza insegne.
-  I contratti per grado li applica la parte degli incarichi.
+  I contratti per grado li applica la parte degli incarichi (`Incarichi.offribile`, `ctx.contratti`). Tabella dei
+  contratti decisa il 04/12/2026: chi comincia ha quasi tutto; dopo un tradimento solo lavori fino al rischio 3, e la
+  risalita (verificata in `tools/verifica_incarichi.js`) passa anche per doni e guerre.
 - Col tempo, senza fatti con la fazione, la stima torna verso 0: un punto ogni 150 giorni, l'odio ogni 300; la casata
   tradita non dimentica (sotto 0 non risale da sola). La risalita dopo un tradimento è lenta così com'è: solo nuove
   gesta per quella casata fino a +3, con Onore +3, riaprono il giuramento [approvato dall'utente].

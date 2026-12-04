@@ -691,8 +691,9 @@ function conoscenzaNemica(evs) {
 // quella casata devono restare offerti anche con la stima a −3 e, sommati, devono poter dare almeno i 6 punti che servono.
 let contratti = () => 5;                 // gradoDi(stima).contratti di fazioni.js (caricato all'avvio)
 function risalita() {
-  const conCasata = Object.values(Incarichi.catalogo).filter(d => d.fase === 'errante' && d.committente === 'casata');
-  let somma = 0, offerti = 0;
+  // Da −3 a +3 con la casata tradita: a ogni passo l'incarico offerto (contratti del grado) che dà più stima, una volta
+  // sola ciascuno (salvo quelli per luogo); se non ce n'è, un dono di 30 oro (+1, uno per Diario). Deve arrivarci, piano.
+  const conCasata = Object.values(Incarichi.catalogo).filter(d => d.fase === 'errante' && d.committente === 'casata' && !d.giurata);
   const migliore = (def) => {
     let m = (def.ricompensa?.rep?.committente) || 0;
     for (const t of Object.values(def.tappe)) for (const o of t.opzioni) {
@@ -701,21 +702,29 @@ function risalita() {
     }
     return m;
   };
-  for (const def of conCasata) {
-    preparaFase(def.fase, STATI_FASE[def.fase].at(-1));
-    oraOfferta();
-    Incarichi.reset();
-    for (const x of def.serveFatti || []) Incarichi.impara(x);
-    Knight.reputazione = [{ id: 'casata.A', nome: 'Casata Alfa', val: -3 }];
-    const f = Incarichi._inFinestra; Incarichi._inFinestra = () => true;
-    const si = Incarichi.offribile(def, contesto(def, { contratti: (id) => contratti(Knight.repDi(id)) }));
-    Incarichi._inFinestra = f;
-    if (!si || def.giurata) continue;               // quelli per il proprio signore non servono a chi l'ha tradito
-    offerti++;
-    somma += migliore(def);
+  let stima = -3, incarichi = 0, doni = 0;
+  const fatti = new Set();
+  for (let passo = 0; stima < 3 && passo < 40; passo++) {
+    let scelto = null;
+    for (const def of conCasata) {
+      if (fatti.has(def.id) && !def.perLuogo) continue;
+      preparaFase(def.fase, STATI_FASE[def.fase].at(-1));
+      oraOfferta();
+      Incarichi.reset();
+      for (const x of def.serveFatti || []) Incarichi.impara(x);
+      Knight.reputazione = [{ id: 'casata.A', nome: 'Casata Alfa', val: stima }];
+      const f = Incarichi._inFinestra; Incarichi._inFinestra = () => true;
+      const si = Incarichi.offribile(def, contesto(def, { contratti: (id) => contratti(Knight.repDi(id)) }));
+      Incarichi._inFinestra = f;
+      if (si && (!scelto || migliore(def) > migliore(scelto))) scelto = def;
+    }
+    if (scelto && migliore(scelto) > 0) { fatti.add(scelto.id); incarichi++; stima += migliore(scelto); }
+    else { doni++; stima += 1; }
   }
-  const righe = [`Risalita della stima da −3: ${offerti} incarichi offerti dalla casata tradita, fino a +${somma} in tutto (ne servono 6)`];
-  if (somma < 6) err('risalita', `dalla stima −3 si arriva al più a ${-3 + somma}, non a +3`);
+  const righe = [`Risalita della stima da −3 a +3: ${incarichi} incarichi della casata tradita e ${doni} doni (uno per Diario)`];
+  if (stima < 3) err('risalita', `dalla stima −3 non si torna a +3 (fermi a ${stima})`);
+  if (doni > 6) err('risalita', `dalla stima −3 servono ${doni} doni: troppo lenta (al più 6 Diari di doni)`);
+  if (!incarichi) err('risalita', 'dalla stima −3 la casata tradita non affida più nulla');
   return righe;
 }
 

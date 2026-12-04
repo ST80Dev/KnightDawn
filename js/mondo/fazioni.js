@@ -872,7 +872,9 @@ export const REPUTAZIONE = {
   // Prezzi di botteghe, stalle e alloggi della fazione (moltiplicatore): null = non ti vende nulla.
   prezzi: { '-5': null, '-4': null, '-3': 1.4, '-2': 1.25, '-1': 1.1, 0: 1, 1: 0.95, 2: 0.9, 3: 0.85, 4: 0.8, 5: 0.75 },
   // Rischio massimo dei contratti che la fazione ti affida (0 = nessuno; gli incarichi vanno da 1 a 5).
-  contratti: { '-5': 0, '-4': 0, '-3': 0, '-2': 0, '-1': 1, 0: 2, 1: 3, 2: 3, 3: 4, 4: 4, 5: 5 },
+  // Rischio massimo degli incarichi che la fazione affida (deciso il 04/12/2026): chi comincia lavora (fino a 4); la sfida
+  // per il nome della casata da +3; dopo un tradimento lavori fino al rischio 3, per risalire piano.
+  contratti: { '-5': 0, '-4': 0, '-3': 3, '-2': 3, '-1': 3, 0: 4, 1: 4, 2: 4, 3: 5, 4: 5, 5: 5 },
   // Corte (palazzo del signore, consiglio della città, priore): chiusa, anticamera (solo i servi), udienza, ospite.
   corte: { '-5': 'chiusa', '-4': 'chiusa', '-3': 'chiusa', '-2': 'anticamera', '-1': 'anticamera', 0: 'udienza', 1: 'udienza',
     2: 'udienza', 3: 'ospite', 4: 'ospite', 5: 'ospite' },
