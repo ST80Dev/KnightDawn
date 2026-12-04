@@ -457,6 +457,10 @@ async function verificaInterfaccia() {
   Seguito.riprendi(carta.siti[0], giorno, {}); for (const k of ['stalla', 'deposito', 'alloggio']) Seguito.sistema(1, k);
   Seguito.lasciaCavallo(1);
   esplora(() => ui.apriCovo(carta.siti[0]), 4);
+  const segni = ui.segniCarta();
+  ok(segni.some((g) => g.tipo === 'covo' && g.x === 1000 && g.z === 1000), 'segno del covo sulla Carta');
+  Knight.cavallo = Items.makeMount('ronzino'); Seguito.lasciaInLocanda({ id: 'l3', nome: 'Borgo Prova', x: 400, z: 500 }, 5, giorno);
+  ok(ui.segniCarta().some((g) => g.tipo === 'stalla' && g.x === 400 && g.z === 500), 'segno del cavallo dall\'oste');
   const dia = ui.sezioneDiario();
   ok(dia.blocchi.length >= 3 && dia.blocchi.every((b) => Array.isArray(b.righe)), 'sezione del diario');
   ok(carte > 20, `carte esplorate: ${carte}`);

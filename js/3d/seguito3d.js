@@ -219,11 +219,11 @@ export function creaSeguito3d(d) {
     if (Knight.cavallo || Seguito.inLocanda(id).length) primaVolta('stalla');
     if (Knight.cavallo) {
       if (gratis) out.push({ testo: `Lasciare il ${Knight.cavallo.nome} nella stalla della casata (gratis)`,
-        scegli: () => fatto(Seguito.lasciaInLocanda({ id, nome: luogo.nome ?? 'il borgo' }, 1, oggi(), true), () => C().chiudi()) });
+        scegli: () => fatto(Seguito.lasciaInLocanda({ id, nome: luogo.nome ?? 'il borgo', x: luogo.x, z: luogo.z }, 1, oggi(), true), () => C().chiudi()) });
       else for (const g of [5, 10, 25]) {
         const costo = Seguito.costoLocanda(g);
         out.push({ testo: `Lasciare il ${Knight.cavallo.nome} all'oste per ${g} giorni (${costo} oro)`, disponibile: Knight.oro >= costo,
-          etichetta: `(servono ${costo} oro)`, scegli: () => fatto(Seguito.lasciaInLocanda({ id, nome: luogo.nome ?? 'il borgo' }, g, oggi()), () => C().chiudi()) });
+          etichetta: `(servono ${costo} oro)`, scegli: () => fatto(Seguito.lasciaInLocanda({ id, nome: luogo.nome ?? 'il borgo', x: luogo.x, z: luogo.z }, g, oggi()), () => C().chiudi()) });
       }
     }
     Seguito.inLocanda(id).forEach((l, i) => {
@@ -363,8 +363,21 @@ export function creaSeguito3d(d) {
     return { titolo: 'Seguito e covi', sottotitolo: Seguito.compagni.length ? `Paga a Diario: ${Seguito.compagni.reduce((s, c) => s + (c.dove === 'con' ? c.paga : Math.ceil(c.paga / 2)), 0)} oro` : '', blocchi };
   }
 
+  /** Segni del cavaliere sulla Carta (cartaVista.js, disegnaSegniCavaliere): i covi e i cavalli lasciati agli osti. */
+  function segniCarta() {
+    if (typeof Seguito === 'undefined' || !d.inStoria()) return [];
+    const out = Seguito.covi.map((c) => ({ x: c.sito.x, z: c.sito.z, tipo: 'covo', nome: `Covo: ${nomeSito(c.sito)}` }));
+    const luoghi = d.carta()?.luoghi ?? [];
+    for (const l of Seguito.locande) {
+      // Salvataggi di prima senza coordinate: il borgo dall'id ('l' + id del luogo).
+      const b = l.x != null ? l : luoghi.find((q) => 'l' + q.id === l.borgo);
+      if (b) out.push({ x: b.x, z: b.z, tipo: 'stalla', nome: `${l.cavallo.nome} dall'oste` });
+    }
+    return out;
+  }
+
   return {
-    controlla, opzioniPorta, sitoVicino, invito, apriCovo, dopoSonno, sezioneDiario,
+    controlla, segniCarta, opzioniPorta, sitoVicino, invito, apriCovo, dopoSonno, sezioneDiario,
     /** Moltiplicatore della Forza spesa camminando (Ombra in bosco, palude, montagna), aggiornato ogni secondo. */
     get fattoreForza() { return fattoreForza; },
   };

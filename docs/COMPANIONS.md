@@ -229,6 +229,9 @@ nel riquadro di combattimento).
   dormire da Vespri, compagni lasciati all'alloggio).
 - **Accampamenti** di soldati (Lama) e di mercanti (Ombra): non hanno porte, quindi tasto E entro 30 m dal centro,
   «cerca uomini d'arme»: la stessa carta delle taverne. Gli accampamenti di briganti no.
+
+- **Carta** (tasto M, Storia): i propri covi (stendardo verde col bordo d'oro) e i cavalli lasciati agli osti (ferro di
+  cavallo), col nome; disegnati con il percorso del viaggio (`disegnaSegniCavaliere` in cartaVista.js).
 - **Confronto**: la carta si apre da sola appena non ce n'è un'altra aperta.
 - **Diario**: sezione «Seguito e covi» (8): apprendista, compagni (fedeltà a parole, indole dopo il primo Diario, Salute,
   paga, arretrati con il pulsante «Paga»), covi, cavalli dagli osti.
