@@ -514,6 +514,114 @@ function riposa() {
   raccontaAzione({ titolo, frasi, prima: stato, dopo: istantanea() }).then((fatto) => { if (fatto) cartaCronista.chiudi(); });
 }
 
+// ─── Attendi (T in Storia; js/attesa.js, regole dal cardine il 4/12/2026) ─────────────────────────────────────────────
+// Fermi, a piedi o in sella, fuori dal combattimento e dalle Carte: una pressione di T = un Passo che scorre davvero
+// (calendario, fame, paghe, mondo che si muove, notizie, scadenze: fra un Passo e l'altro i controlli di ogni secondo
+// girano come camminando). T tenuto o premuto due volte: il menu (fino a Vespri, fino all'alba, più Passi). L'attesa
+// si ferma da sola a un incontro, a una notizia nuova, a una carta che si apre; T la interrompe. Alla fine il riassunto
+// nel riquadro degli avvisi e nella cronaca. In Libera T resta Avanza (strumento di sviluppo).
+const ATTESA_GIOCO = { msPerPasso: 1100, doppio: 350, riparo: 60, strada: 40 };
+let _attesa = null;                       // { smetti } durante un'attesa
+let _tT = null;                           // attesa di una seconda pressione (o del tasto tenuto)
+function tastoAttesa() {
+  if (_attesa) { _attesa.smetti = true; return; }
+  if (_tT) { clearTimeout(_tT); _tT = null; menuAttesa(); return; }
+  _tT = setTimeout(() => { _tT = null; if (tasti.has('KeyT')) menuAttesa(); else attendi(1); }, ATTESA_GIOCO.doppio);
+}
+/** Perché ora non si può attendere ('' se si può). */
+function nonSiAttende() {
+  if (!knight || inPausa || cronista || cartaVista.aperta || riquadroCombattimento.aperto || morteAperta || camminoCarta.attivo) return '-';
+  if (sella.passaggio || knight.stato.scavalco) return '-';
+  if (Knight.inSella && cavallo && cavallo.stato.velEffettiva > 0.1) return 'Ferma il cavallo prima di far passare il tempo.';
+  if (knight.stato.velEffettiva > 0.1) return 'Fermati prima di far passare il tempo.';
+  return '';
+}
+/** Dove si attende: riparo, sicurezza, fuoco, freddo, strada (m del mondo dal cavaliere). */
+function ambienteAttesa() {
+  const k = knight.stato, o = _origine(), x = o.cx + k.x, z = o.cz + k.z;
+  if (!nelMondo()) return { riparo: true, sicuro: true, fuoco: false, freddo: false, strada: false, incontri: false };
+  const luogo = vicinoAiLuoghi(x, z), R = ATTESA_GIOCO.riparo;
+  const capanna = (carta.siti ?? []).some((s) => s.tipo === 'capanna' && Math.hypot(s.x - x, s.z - z) < R);
+  const covo = typeof Seguito !== 'undefined' && (Seguito.covi ?? []).some((c) => !c.ostile && c.sito && Math.hypot(c.sito.x - x, c.sito.z - z) < R);
+  const fuoco = !!(fuocoCampo?.f.acceso && Math.hypot(fuocoCampo.lx - k.x, fuocoCampo.lz - k.z) < FUOCO.vicino);
+  distanzaStrada(carta, x, z, _sullaStradaInc);
+  return { riparo: luogo || capanna || covo, sicuro: luogo || covo, fuoco, freddo: FUOCO.freddi.has(biomaQui()),
+    strada: _sullaStradaInc.d < ATTESA_GIOCO.strada, incontri: incontriAttivi(), x, z };
+}
+/** T tenuto o premuto due volte: quanto attendere. */
+function menuAttesa() {
+  const no = nonSiAttende();
+  if (no) { if (no !== '-') messaggio(no); return; }
+  const vai = (n) => () => { cartaCronista.chiudi(); setTimeout(() => attendi(n), 0); };
+  const vespri = Calendar.indiceNelGiorno() < 4 ? Attesa.passiFinoA(4) : 0;
+  const amb = ambienteAttesa();
+  cartaCronista.mostra({
+    titolo: 'Attendere',
+    testo: amb.riparo ? 'Ti metti comodo al riparo e lasci passare il tempo.' : 'Ti fermi dove sei e lasci passare il tempo, con un occhio alla strada.',
+    nota: `${Calendar.oraCanonica()} · Forza ${Math.ceil(Knight.forza.cur)} · Salute ${Math.ceil(Knight.salute.cur)} · T durante l'attesa per smettere`,
+    opzioni: [
+      { testo: 'Un Passo (circa tre ore)', scegli: vai(1) },
+      { testo: `Fino a Vespri (${vespri} Passi)`, disponibile: vespri > 0, etichetta: 'È già sera', scegli: vai(vespri) },
+      { testo: `Fino all'alba (${Attesa.passiFinoA(0)} Passi)`, scegli: vai(Attesa.passiFinoA(0)) },
+      { testo: 'Due Passi', scegli: vai(2) },
+      { testo: 'Quattro Passi', scegli: vai(4) },
+    ],
+  });
+}
+async function attendi(passi) {
+  const no = nonSiAttende();
+  if (no) { if (no !== '-') messaggio(no); return; }
+  Guida.spiegaUnaVolta('attesa');
+  const forza0 = Knight.forza.cur, salute0 = Knight.salute.cur, ora0 = Calendar.oraCanonica();
+  const nonLetti = () => fogliNotizie().filter((d) => !d.letto).length;
+  const letti0 = nonLetti();
+  _attesa = { smetti: false };
+  tasti.clear();
+  let nemico = null, amb = null;
+  const r = await Attesa.esegui(passi, () => (amb = ambienteAttesa()), {
+    giornata: () => controllaGiornata(),
+    attendi: () => {
+      messaggio(`Attendi… ${Calendar.oraCanonica()} (T per smettere)`, ATTESA_GIOCO.msPerPasso + 400);
+      return new Promise((ok) => setTimeout(ok, ATTESA_GIOCO.msPerPasso));
+    },
+    ferma: () => _attesa.smetti || !!cronista || cartaVista.aperta || riquadroCombattimento.aperto || morteAperta || inPausa,
+    dopo: () => {
+      const fine = Knight.controllaTorcia(adessoPassi());
+      if (fine) annotaCronaca(fine);
+      if (morteAperta) return 'morte';
+      if (nonLetti() > letti0) return 'notizia';
+      // Terra nemica: come un Passo di viaggio (passoDiViaggio), fuori dai luoghi abitati
+      if (inStoria() && amb && !amb.sicuro && nelMondo()) {
+        const fz = fazioneIn(amb.x, amb.z);
+        if (fz?.terraNemica && Math.random() < EVENTI_NEMICI.perKm * VIAGGIO.METRI_PER_PASSO / 1000 * fz.moltiplicatoreOstili) {
+          const ev = eventoNemico(fz);
+          if (ev) { nemico = { ev, fz }; return 'nemici'; }
+        }
+      }
+      return null;
+    },
+  });
+  _attesa = null;
+  aggiornaTorcia();
+  const forza = Math.round(Knight.forza.cur - forza0), salute = Math.round(Knight.salute.cur - salute0);
+  const MOTIVI = { incontro: 'Qualcosa si avvicina: l\'attesa finisce.', notizia: 'Arriva una notizia: l\'attesa finisce.',
+    nemici: 'Gente armata in vista: l\'attesa finisce.', smesso: 'Smetti di attendere.', morte: '' };
+  const riassunto = [`Attendi da ${ora0} a ${Calendar.oraCanonica()} (${r.fatti} ${r.fatti === 1 ? 'Passo' : 'Passi'}).`,
+    forza ? `Forza ${forza > 0 ? '+' : ''}${forza}.` : '', salute ? `Salute ${salute}.` : '', ...r.testi, MOTIVI[r.motivo] ?? '']
+    .filter(Boolean).join(' ');
+  if (r.fatti) {
+    annotaCronaca(riassunto);
+    annotaNotizia({ tipo: 'notizia', tag: `attesa.${Calendar.passiTotali}`, chi: 'L\'attesa', titolo: 'L\'attesa', testo: riassunto });
+  }
+  messaggio(riassunto, 7000);
+  salvaOra();
+  if (r.motivo === 'incontro') {
+    const e = Combat.pescaIncontro({ bioma: biomaQui(), momento: Combat.momento(Calendar.indiceNelGiorno()),
+      veglia: Calendar.inVeglia, primaSangue: Knight.primaSangue, luce: torciaAccesa() || !!amb?.fuoco });
+    if (e) apriIncontro(e);
+  } else if (r.motivo === 'nemici' && nemico) mostraEventoNemico(nemico.ev, nemico.fz, () => cartaCronista.chiudi(), amb.x, amb.z);
+}
+
 // ─── Fuoco del campo (R di notte all'aperto, docs/GDD.md §2 «Pasti e zaino») ─────────────────────────────────
 // Con l'acciarino alla cintura e legna vicino (alberi o arbusti, legnaEntro) R accende il fuoco: cerchio di pietre,
 // legna, fiamme, fumo (edifici3d.js, creaFuocoCampo), luce fra le luci vicine; il cavaliere siede accanto e il cavallo
@@ -4892,7 +5000,7 @@ function aggiornaIndicatoreAndatura() {
 const LEGENDA = () => [
   ['A piedi', [['W A S D', 'muovi'], ['Shift', 'scatto'], ['Ctrl', 'camminata sì/no'], ['Spazio', 'scavalca'], ['R', 'riposa · dormi']]],
   ['In sella', [['E', 'monta · smonta'], ['W', 'trotto'], ['Shift', 'galoppo'], ['Ctrl', 'passo sì/no'], ['F', 'fischia il cavallo'], ['Q', 'lato della camera']]],
-  ['Azioni', [['E', 'parla · entra'], ['L', 'torcia'], ['I', 'diario'], ['J', 'scrittoio'], ['M', 'Carta'], ['P', 'pausa']]],
+  ['Azioni', [['E', 'parla · entra'], ['L', 'torcia'], ...(inStoria() ? [['T', 'attendi']] : []), ['I', 'diario'], ['J', 'scrittoio'], ['M', 'Carta'], ['P', 'pausa']]],
   ['Vista', [['mouse', 'trascina: gira'], ['rotella', 'distanza'], ['C', 'camera libera'], ['N', 'minimappa'], ['+ −', 'zoom minimappa']]],
   ['Sistema', [['U', 'musica'], ['F2', 'qualità'], ['F3', 'info'], ['F8', 'menu'],
     ...(inStoria() ? [] : [['T', 'avanza'], ['K', 'combattimento']])]],
@@ -5110,7 +5218,7 @@ window.addEventListener('keydown', (e) => {
   if (TASTI_CAMMINATA.includes(e.code) && !e.repeat) camminata = !camminata;
   if (e.code === 'KeyR' && !e.repeat) riposa();
   if (e.code === 'KeyL' && !e.repeat) luceTorcia();
-  if (e.code === 'KeyT' && !e.repeat) avanza();
+  if (e.code === 'KeyT' && !e.repeat) { if (inStoria()) tastoAttesa(); else avanza(); }   // Storia: Attendi; Libera: Avanza (sviluppo)
   if (e.code === 'KeyP' && !e.repeat) cambiaPausa();
   if (e.code === 'KeyV' && !e.repeat && vegetazione) {
     vegetazioneVisibile = !vegetazioneVisibile;
@@ -5643,7 +5751,7 @@ function frame(now) {
   if (knight) {
     if (percorso) {
       // Percorso di prova: tempo di gioco fermo, la camera segue il giro fisso.
-    } else if (!inPausa && !cronista) {
+    } else if (!inPausa && !cronista && !_attesa) {
       if (cavallo && (Knight.inSella || sella.passaggio)) guidaInSella(dt);
       else knight.update(dt, leggiInput());
       if (SEGUI_BLOCCO && scenaAttuale?.tipo === 'mondo' && vicinoAlBordo(knight.stato.x, knight.stato.z, terrain.size / 2)) cambiaBlocco();
