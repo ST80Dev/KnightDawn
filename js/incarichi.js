@@ -669,6 +669,20 @@ const Incarichi = {
     }
     return via;
   },
+  /**
+   * G6: gli incarichi con una tappa al covo il cui covo non è più del cavaliere (Seguito.covo(id) → null: rioccupato,
+   * lasciato) si annullano senza costi né ricompense (motivo 'covo'). Ritorna le definizioni annullate.
+   */
+  coviPersi(ctx) {
+    const S = this._seguito(ctx), via = [];
+    if (!S || typeof S.covo !== 'function') return via;
+    for (const a of [...this.attivi]) {
+      if (!Object.values(a.legami || {}).some(l => l && l.covo && !S.covo(l.id))) continue;
+      this.annulla(a, 'covo');
+      via.push(this.def(a.id));
+    }
+    return via;
+  },
   /** Cosa costa rinunciare, scritto per il diario. */
   costoRinunciaTesto(ist) {
     const r = this._costoRinuncia(this.def(ist.id)), parti = [];

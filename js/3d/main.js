@@ -2259,6 +2259,8 @@ function controllaMeteImpraticabili() {
   _tImpraticabili = 0;
   const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z;
   if (componenteViaggio(carta, x, z) < 0) return;            // sull'acqua (in barca): si controlla a terra
+  // G6: un incarico del covo con il covo perso si chiude senza costi.
+  for (const d of Incarichi.coviPersi()) { annotaCronaca(`Incarico chiuso senza colpa: ${d.titolo}. Il covo non è più tuo.`); salvaOra(); }
   const partenza = luogoInfo(partenzaLuogo());
   for (const ist of [...Incarichi.attivi]) {
     if (Incarichi.mete(ist, partenza).every((m) => raggiungibile({ x, z }, m))) continue;
