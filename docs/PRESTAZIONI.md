@@ -536,3 +536,11 @@ vicino al più lontano (ordinamento per secchi da 1 m, lineare, array riusati pe
 prima. Headless (swiftshader: i pixel li calcola il processore, quindi i pixel coperti si vedono nel tempo), bosco
 59500, 44500, solo i modelli 3D della vegetazione, somma di 8 direzioni: `main` 457 e 452 ms, dopo 412 e 406 ms (−10 %).
 Tutta la scena: 1 589 contro 1 592–1 675 ms, dentro il rumore.
+
+### Cespuglio medio lontano (04/12/2026)
+
+Il cespuglio a dettaglio medio (fino a 160 m, ~400 istanze nel bosco) ha ora un terzo livello oltre i 60 m: lo stesso
+cespuglio senza le schegge del bordo, che a quella distanza non arrivano a un pixel. I numeri a caso del livello medio sono
+registrati e riletti, così i ciuffi restano negli stessi posti e il passaggio a 60 m non fa saltare la forma; le altre 19
+specie restano identiche al bit (verifica in Node). Triangoli per cespuglio 124/132 → 80. Headless nel bosco, media di 8
+direzioni: cespugli medi 52 → 34 mila triangoli, totale 836 → 818 mila (−2 %), chiamate 144 → 146 (un livello in più).
