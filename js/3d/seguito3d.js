@@ -17,6 +17,8 @@ const COVO_VICINO = 30;                       // m dal centro del luogo per l'in
 const NOMI_STRUTTURE = { stalla: 'Stalla', deposito: 'Deposito', alloggio: 'Alloggio', volieria: 'Volieria' };
 const ARCHETIPO = (t) => (typeof COMPAGNI_DATI !== 'undefined' ? COMPAGNI_DATI.archetipi[t]?.nome : t) ?? t;
 const GRADO = (g) => (typeof COMPAGNI_DATI !== 'undefined' ? COMPAGNI_DATI.gradi[g] : '') ?? '';
+/** Id degli agganci «la prima volta» (la sessione HUD può cambiarli qui). */
+export const PRIMA_VOLTA = { compagno: 'seguito.compagno', apprendista: 'seguito.apprendista', covo: 'seguito.covo', stalla: 'seguito.stalla' };
 const parole = (f) => (typeof COMPAGNI_DATI !== 'undefined' ? COMPAGNI_DATI.fedeltaParole(f) : '');
 
 /**
@@ -24,7 +26,10 @@ const parole = (f) => (typeof COMPAGNI_DATI !== 'undefined' ? COMPAGNI_DATI.fede
  *   annotaNotizia: (doc) => void, salvaOra: () => void, giornoDiGioco: () => number, inStoria: () => boolean,
  *   signoreAttuale: () => object|null, diCasa: (c) => boolean, provaFinita: () => boolean, messaggio: (t) => void,
  *   posizione: () => { x, z }|null, bioma: () => number|null, dormiNelBorgo: (o) => string, cartaAperta: () => boolean,
- *   metaIncarico?: (sito) => boolean }} d
+ *   metaIncarico?: (sito) => boolean, primaVolta?: (id: string) => void }} d
+ * `primaVolta`: aggancio per le spiegazioni «la prima volta» (sessione HUD): chiamato con PRIMA_VOLTA.* nei punti in
+ * cui il giocatore incontra per la prima volta un candidato compagno, l'apprendista, un covo riprendibile, la stalla
+ * dell'oste; chi lo riceve decide se mostrare la spiegazione (una volta sola).
  */
 export function creaSeguito3d(d) {
   const attivo = () => typeof Seguito !== 'undefined' && d.inStoria() && !Calendar.inVeglia;
@@ -34,6 +39,7 @@ export function creaSeguito3d(d) {
   const coda = [];                             // Carte di confronto in attesa di una carta libera
   let fattoreForza = 1;
 
+  const primaVolta = (k) => { try { d.primaVolta?.(PRIMA_VOLTA[k]); } catch (e) { console.error('[seguito] prima volta', e); } };
   const avvisa = (testo) => d.annotaNotizia({ tipo: 'notizia', tag: 'seguito', chi: 'Il seguito', testo });
   const fatto = (r, poi) => { if (r.ok) d.annotaCronaca(r.testo); else d.messaggio(r.testo); d.salvaOra(); poi?.(r); };
 
@@ -125,6 +131,7 @@ export function creaSeguito3d(d) {
     if (!cand) testo = 'Chiedi in giro, offri da bere: nessuno qui cerca un padrone, per ora. Forse al prossimo Diario.';
     else if (cand.rifiuta) testo = cand.rifiuta;
     else {
+      primaVolta('compagno');
       const a = typeof COMPAGNI_DATI !== 'undefined' ? COMPAGNI_DATI.archetipi[cand.tipo] : null;
       testo = `${cand.nome} si fa avanti: ${a?.descr ?? ''}`;
       righe.push(`${ARCHETIPO(cand.tipo)}, ${GRADO(cand.grado)}. Chiede ${cand.paga} oro a Diario, il primo subito.`);
@@ -180,6 +187,7 @@ export function creaSeguito3d(d) {
     figlio: 'È il figlio dell\'oste, e l\'oste non lo trattiene: «Meglio con un cavaliere che a lavare boccali.»',
   };
   function cartaApprendista(luogo, r) {
+    primaVolta('apprendista');
     C().mostra({
       titolo: 'Un ragazzo', testo: `Si avvicina quando ti vede da solo. «Prendetemi con voi, messere. Porto le vostre cose, striglio il cavallo, imparo.» ${RACCONTI[r.origine]}`,
       righe: ['Un apprendista non chiede paga: mangia con te, cresce con te, e un giorno se ne andrà per la sua strada.'],
@@ -197,6 +205,7 @@ export function creaSeguito3d(d) {
   // ─── Stalla dell'oste ────────────────────────────────────────────────────────────────────────────────────────────
   function opzioniLocanda(luogo) {
     const out = [], id = idLuogo(luogo), gratis = stallaGratis(luogo);
+    if (Knight.cavallo || Seguito.inLocanda(id).length) primaVolta('stalla');
     if (Knight.cavallo) {
       if (gratis) out.push({ testo: `Lasciare il ${Knight.cavallo.nome} nella stalla della casata (gratis)`,
         scegli: () => fatto(Seguito.lasciaInLocanda({ id, nome: luogo.nome ?? 'il borgo' }, 1, oggi(), true), () => C().chiudi()) });
@@ -280,6 +289,7 @@ export function creaSeguito3d(d) {
   }
   function cartaRipresa(s) {
     const P = Seguito.profilo(s), v = Seguito.puoRiprendere(s, contestoRipresa(s));
+    primaVolta('covo');
     const righe = [`Si potrebbe sistemare: ${P.stalla ? `una stalla per ${P.stalla} cavall${P.stalla === 1 ? 'o' : 'i'}, ` : ''}un deposito da ${P.deposito} posti`
       + `${P.alloggio != null ? ', un alloggio' : ''}.`, 'Un custode lo terrà per te, se lo paghi.'];
     const opzioni = [];
