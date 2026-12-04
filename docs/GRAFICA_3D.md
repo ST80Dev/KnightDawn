@@ -147,7 +147,7 @@ Maestro.
   i giurati della stessa casata hanno lo stesso mantello. Di ventura: niente stemma sul dorso, il motivo del proprio
   stemma fra cinque (anche seminato di crocette e grande croce). Una tela 256×512 per cavaliere, nessuna chiamata in più. Misure (modello a pezzi → corpo unico, triangoli e
   chiamate): Garzone 4 454/39 → 3 651/1, Scudiero 6 010/56 → 4 885/11, Errante 9 002/59 → 8 123/15, Esperto 10 570/70 →
-  9 447/14, Maestro 14 922/84 → 11 301/14, Veterano 14 284/73 → 10 820/14, Leggenda 14 764/84 → 10 528/31.
+  10 039/14, Maestro 14 922/84 → 11 893/14, Veterano 14 284/73 → 11 412/14, Leggenda 15 356/84 → 11 120/31 (col mantello nuovo).
 - **C — quando esisteranno quei livelli (G4, S5):** stendardo del Capitano.
 
 ## Persone dei borghi (`js/3d/persone3d.js`) — fatto, da provare dall'utente
