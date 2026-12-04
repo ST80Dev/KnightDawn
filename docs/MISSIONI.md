@@ -371,6 +371,20 @@ i frati mandano grano al paese della carestia (affamati sulla strada, l'uomo del
 tentazione di venderlo); il castellano manda una lettera al capitano oltre le linee dell'assedio; una madre manda a
 cercare il figlio sul campo della battaglia (spogliatori di cadaveri, il ragazzo vivo sotto un carro).
 
+### G5: il compagno traditore che torna nemico
+
+Aggancio: `Seguito.traditoreNemico(giornoDiGioco)` (traditori marcati nemico, non ripresi, oltre i Diari del recupero) →
+in main.js `incontraTraditore()`, nel controllo del cammino fuori dai luoghi (`controllaNemici`), ovunque, prima della
+terra nemica: `INCONTRO_TRADITORE.perTratto` 4 % ogni 500 m (~1 ogni 12 km). `ctx.traditore = { id, nome, tipo, grado }`.
+Eventi `kind: 'traditore'` in `js/data/events_loc.js`, uno per mestiere; ogni scelta chiude l'incontro
+(`Seguito.traditoreAffrontato(id, esito)`), anche fuga, resa e sconfitta. Il grado per ora non cambia il nemico.
+
+| Evento | Mestiere | Scelte |
+|---|---|---|
+| `traditore.lama` | lama | battersi (soldato; vittoria Onore +1, resa −5 oro); ricordargli il passato (Volontà −5, se ne va) |
+| `traditore.ombra` | ombra | combattere (banda della boscaglia); pagare 8 oro (Volontà −8); scappare (Forza −12, 30 min) |
+| `traditore.conoscitore` | conoscitore | combattere (predoni); dividere la strada come una volta (1 ora, ti lasciano passare) |
+
 ### Lotti successivi (proposta)
 
 - **Lotto 8**: approdo e barca (d'accordo con G2), altri incarichi di servizio (scorta del signore, messaggi fra

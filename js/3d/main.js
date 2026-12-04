@@ -1690,7 +1690,7 @@ const contestoEventi = () => ({ casata: nomeCasata(), luogo: luogoAperto, edific
   trovaSito, storia: inStoria(), casataPartenza: casataPartenza(), casataDi, rivaleDi, rivaliDi: (id) => casate?.rivali(id) ?? [],
   nomeCasata: (id) => casate?.perId.get(id)?.nome ?? id, fazione: _fazioneEvento ?? contestoFazione(),
   aiutaInGuerra: (id, punti) => aiutaInGuerra(id, punti),   // G4: effetto 'guerra.aiuto' degli incarichi (Incarichi lo applica)
-  notizie: notizieDelLuogo, saNotizia: (id) => { const f = News.sappi?.(id); if (f) conosciNomiSentiti(News.testoVero(f)); } });
+  traditore: _traditoreEvento, notizie: notizieDelLuogo, saNotizia: (id) => { const f = News.sappi?.(id); if (f) conosciNomiSentiti(News.testoVero(f)); } });
 
 // Scrittoio (J): i fogli delle notizie che il cavaliere ha ricevuto, dal più recente. Mentre è aperto il gioco è fermo.
 const scrittoio = creaScrittoio({
@@ -1848,6 +1848,20 @@ function mostraEventoNemico(ev, f, dopo, x = null, z = null) {
   if (x != null && politicaAttiva()) sappiDiQui(x, z, POLITICA.assalto);   // un assalto dice di chi sono le terre
   mostraEventoCasuale(ev, () => { _fazioneEvento = null; dopo(); });
 }
+// G5: il compagno che ha tradito e torna nemico (Seguito.traditoreNemico): lo si incontra camminando fuori dai luoghi,
+// ovunque, una volta sola (gli eventi 'traditore' in events_loc.js chiudono l'incontro con Seguito.traditoreAffrontato).
+const INCONTRO_TRADITORE = { perTratto: 0.04 };   // [DA BILANCIARE] per tratto di EVENTI_NEMICI.tratto m: ~1 ogni 12 km
+let _traditoreEvento = null;
+function incontraTraditore() {
+  if (!inStoria() || typeof Seguito === 'undefined' || !Seguito.traditoreNemico) return false;
+  const t = Seguito.traditoreNemico(giornoDiGioco());
+  if (!t || Math.random() >= INCONTRO_TRADITORE.perTratto) return false;
+  _traditoreEvento = t;
+  const ev = Events._pick((x) => x.kind === 'traditore', contestoEventi());
+  if (!ev) { _traditoreEvento = null; return false; }
+  mostraEventoCasuale(ev, () => { _traditoreEvento = null; cartaCronista.chiudi(); salvaOra(); });
+  return true;
+}
 /** Ogni secondo: il cammino a piedi o in sella fuori dai luoghi, in terra nemica. */
 function controllaNemici() {
   if (!nelMondo() || !casualiAttivi() || cartaCronista.aperta || riquadroCombattimento.aperto || inPausa || morteAperta) { _nemiciUltimo = null; return; }
@@ -1858,6 +1872,7 @@ function controllaNemici() {
   if (d > 200) return;                                   // un salto (teletrasporto, cambio di Scena): non è cammino
   if ((_nemiciMetri += d) < EVENTI_NEMICI.tratto) return;
   _nemiciMetri = 0;
+  if (incontraTraditore()) return;
   const f = contestoFazione();
   if (!f?.terraNemica || Math.random() >= EVENTI_NEMICI.perKm * EVENTI_NEMICI.tratto / 1000 * f.moltiplicatoreOstili) return;
   const ev = eventoNemico(f);

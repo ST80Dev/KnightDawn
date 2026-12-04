@@ -599,7 +599,7 @@ function salvataggioMondoCambiato(carta, seme, p, raggiungibile) {
 const LIMITI_CASUALI = { oro: 12, onore: 1, salute: -16, forza: -15 };
 function eventiCasuali() {
   const ruoli = new Set(['ovile', ...Object.values(G('VEGLIA_EDIFICI')).map(x => x.slice('veglia.'.length))]);
-  const evs = Events.registry.filter(e => e.kind === 'porta' || e.kind === 'sonno' || e.kind === 'nemica');
+  const evs = Events.registry.filter(e => e.kind === 'porta' || e.kind === 'sonno' || e.kind === 'nemica' || e.kind === 'traditore');
   const stati = [];
   for (const oro of [0, 2, 3, 6, 12, 40]) for (const cav of [false, true]) for (const zaino of [[], ['Pane e formaggio', 'Bende di lino'], 'pieno'])
     stati.push({ oro, cav, zaino });
@@ -613,6 +613,7 @@ function eventiCasuali() {
       if (!ev.where?.porte?.length) err(id, 'nessuna porta');
       for (const l of ev.where?.luoghi || []) if (!['borgo', 'villaggio', 'monastero'].includes(l)) err(id, `luogo sconosciuto: ${l}`);
     } else if (ev.kind === 'sonno') { for (const d of ev.where?.dove || []) if (!['taverna', 'fienile'].includes(d)) err(id, `sonno: posto sconosciuto ${d}`); }
+    else if (ev.kind === 'traditore') { if (ev.where) err(id, 'traditore: niente filtri where'); }
     else for (const k of Object.keys(ev.where || {})) if (!['riconosciuto', 'insegne'].includes(k)) err(id, `terra nemica: filtro sconosciuto ${k}`);
     if (!ev.cooldown) avvisi.push(`${id}: senza cooldown`);
     const nemici = [];
@@ -624,7 +625,8 @@ function eventiCasuali() {
     // Terra nemica: il contesto di G3 (ctx.fazione), con e senza signore e insegne; di ventura, con il committente di un
     // contratto aperto al posto del signore.
     const padroni = [{ signore: 'casata.S', committente: null }, { signore: null, committente: 'casata.C' }, { signore: null, committente: null }];
-    const fazioni = ev.kind !== 'nemica' ? [null] : [true, false].flatMap(insegne => padroni.map(p => ({
+    const fazioni = ev.kind === 'traditore' ? ['lama', 'ombra', 'conoscitore'].map(tipo => ({ traditore: { id: 'ex.1', nome: 'Berto', tipo, grado: 1 } }))
+      : ev.kind !== 'nemica' ? [null] : [true, false].flatMap(insegne => padroni.map(p => ({
       casata: { id: 'casata.N', nome: 'Casata Nemica' }, ...p, insegne, terraNemica: true, moltiplicatoreOstili: insegne ? 3 : 1.5,
       riconoscimento: insegne ? 1 : 0.3, porteChiuse: insegne })));
     for (const fz of fazioni) for (const st of stati) for (let ora = 0; ora < 8; ora++) {
@@ -633,10 +635,10 @@ function eventiCasuali() {
       Knight.oro = st.oro;
       if (st.cav) { Knight.cavallo = G('Items').makeMount('ronzino'); Knight.inSella = true; }
       Knight.zaino = st.zaino === 'pieno' ? Array(Knight.postiZaino()).fill('Torcia') : [...st.zaino];
-      const extra = fz ? { fazione: fz } : {};
+      const extra = !fz ? {} : fz.traditore ? fz : { fazione: fz };
       const ctx = Events._ctx(extra);
       if (ev.condition && !ev.condition(ctx)) continue;
-      if (fz && ev.where?.insegne != null && ev.where.insegne !== fz.insegne) continue;
+      if (fz && !fz.traditore && ev.where?.insegne != null && ev.where.insegne !== fz.insegne) continue;
       if (typeof ev.text === 'function') ev.text(ctx);
       for (const o of ev.options) testo(o.text, ctx);
       presenti++;
