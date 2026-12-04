@@ -112,6 +112,8 @@ export function mostraMenuAvvio(opzioni) {
             <option value="tavullia">Tavullia (scena di prova, terreno reale)</option>
           </select></label>
         </div>
+        <div class="riga usanze"><label><input type="checkbox" class="usanze-pref"> Usanze del regno: il cronista spiega in breve
+          ciò che incontri per la prima volta</label></div>
         <div class="avviso" hidden></div>
         <button type="button" class="comincia">Comincia</button>
       </div>
@@ -141,6 +143,10 @@ export function mostraMenuAvvio(opzioni) {
     const modoScelto = () => el.querySelector('input[name="modalita"]:checked').value;
     const selMondo = el.querySelector('.mondo');
     const nomePartita = (m, mo) => `${MODALITA[m].nome}${mo === 'generato' ? '' : ` su ${MONDI[mo].nome}`}`;
+    // Usanze del regno (js/data/guida.js): accese in Storia, spente in Libera; cambiando modalità torna la regola.
+    const inUsanze = el.querySelector('.usanze-pref');
+    el.querySelectorAll('input[name="modalita"]').forEach((r) => r.addEventListener('change', () => { inUsanze.checked = modoScelto() === 'storia'; }));
+    inUsanze.checked = modoScelto() === 'storia';
     const aggiorna = () => {
       const m = modoScelto(), mo = selMondo.value, p = partite[chiavePartita(m, mo)];
       rigaLuogo.hidden = m !== 'libera' || mo !== 'generato';   // Tavullia: scena di prova del mondo generato
@@ -199,7 +205,7 @@ export function mostraMenuAvvio(opzioni) {
       if (partite[chiavePartita(m, mo)] && !window.confirm(`Cominciare una nuova partita ${nomePartita(m, mo)}? Quella salvata verrà cancellata.`)) return;
       fine({ modalita: m, mondo: mo, nuova: true, seme: inSeme.value.trim(),
         luogo: m === 'libera' && mo === 'generato' ? el.querySelector('.dove').value : 'partenza',
-        nome: m === 'storia' ? (inNome.value.trim() || nomeCasuale()) : null });
+        nome: m === 'storia' ? (inNome.value.trim() || nomeCasuale()) : null, usanze: inUsanze.checked });
     };
     el.querySelector('.comincia').addEventListener('click', comincia);
     // Invio nel campo del seme comincia (sui pulsanti fa il loro clic); nessun tasto arriva al gioco mentre il menu

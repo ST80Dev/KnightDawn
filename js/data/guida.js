@@ -1,0 +1,157 @@
+// Knight Dawn — Usanze del regno: le spiegazioni della prima volta (deciso dall'utente il 4/12/2026).
+// Dopo la Veglia, quando qualcosa di nuovo si presenta al cavaliere per la prima volta, il cronista dice in poche righe
+// che cosa rappresenta e che cosa apre (possibilità e doveri), senza numeri, senza dire come risolvere le cose né che
+// cosa convenga fare. Ogni nota esce una volta sola per partita (nel salvataggio) e resta nel diario, «Usanze».
+// In Storia sono accese; in Libera spente, ma si accendono dal menu (nuova partita) o dal diario.
+// NIENTE contenuti degli incarichi qui (docs/MISSIONI.md è nascosto all'utente).
+// Script classico, senza grafica né DOM: main.js lo legge come globale (Guida) e mostra le note (avvisi e diario).
+//
+// Agganci (chi chiama Guida.spiegaUnaVolta(id)):
+//   cavaliere, via.giurata, via.ventura   main.js, investitura (mostraGiuramento)
+//   luogo.borgo, luogo.citta, luogo.villaggio, luogo.monastero   main.js, entrando da cavaliere (controllaUsanze)
+//   notte                                 main.js, sera o notte fuori dai luoghi abitati (controllaUsanze)
+//   notizie, mondo                        main.js, la prima notizia saputa; il primo fatto di guerra o di signori (riceviNotizia)
+//   incarichi                             main.js, il primo incarico accettato
+//   terre.nemiche                         main.js, il primo borgo nemico (controllaBorghiNemici)
+//   cronaca.guerra, cronaca.assedio, cronaca.signore   main.js, effetti visibili della cronaca (primaVoltaCronaca, fazioni)
+//   carta.politica                        cartaVista.js, la prima volta che si accende la Carta politica
+//   seguito.compagno, seguito.apprendista, seguito.covo, seguito.stalla   G5 (interfaccia del seguito)
+
+const GUIDA_VOCI = [
+  { id: 'cavaliere', titolo: 'Il nome del cavaliere',
+    testo: 'Gli speroni sono solo il primo gradino. Da qui il tuo nome cresce con ciò che vivi: scontri, incarichi, luoghi '
+      + 'nuovi, imprese di cui si parla; la stessa fatica, ripetuta, insegna sempre meno. Accanto al rango contano l\'Onore, '
+      + 'che è la parola data e mantenuta, e la stima di ciascuna casata, che si guadagna e si perde con i fatti. '
+      + 'Il diario tiene il conto di entrambi.' },
+  { id: 'via.giurata', titolo: 'Il giuramento',
+    testo: 'Hai un signore. I suoi castelli ti devono un letto e le sue terre protezione; tu gli devi la spada quando chiama '
+      + 'alle armi, e i suoi nemici sono i tuoi. Porti i suoi colori: chi li vede sa chi servi, nel bene e nel male. '
+      + 'Un giuramento si può sciogliere, al palazzo del signore; ma passare a un suo rivale è tradimento, e il tradimento '
+      + 'si paga in Onore e non si dimentica.' },
+  { id: 'via.ventura', titolo: 'La ventura',
+    testo: 'Non servi nessuno: lavori a contratto, per chi paga e finché dura il patto. Nessuno ti chiama alle armi, ma '
+      + 'nessun castello ti deve un letto e nessuno ti protegge. Porti i tuoi colori. Un giorno potrai giurare fedeltà '
+      + 'a una casata che ti accetti, al palazzo del suo signore; e da lì lasciarla, in pace o tradendo, con quel che ne segue.' },
+  { id: 'luogo.borgo', titolo: 'Borghi e rocche',
+    testo: 'Un borgo vive all\'ombra della sua rocca. Al palazzo siede il signore: lì si chiede udienza, si giura o ci si '
+      + 'congeda. Al mercato si compra e si vende; all\'osteria si mangia, si dorme e si ascolta, perché l\'oste sa sempre '
+      + 'qualcosa. Alle porte c\'è chi cerca un braccio armato, e chi ti guarda i colori prima di farti entrare.' },
+  { id: 'luogo.citta', titolo: 'Le città',
+    testo: 'Una città non ha un signore solo: la governa il comune, con i suoi registri e i suoi notai. Se ne può diventare '
+      + 'cittadini senza giurare a una casata, e chi è dei loro trova un letto e le cure. Ma il comune ha i suoi nemici, e '
+      + 'chi ne serve uno non resta a lungo nei suoi registri.' },
+  { id: 'luogo.villaggio', titolo: 'I villaggi',
+    testo: 'Nei villaggi non ci sono palazzi: c\'è gente che lavora la terra e sa quel che succede nei dintorni. Qui si '
+      + 'trova lavoro a giornata, qualche richiesta d\'aiuto e notizie di prima mano, a volte già vecchie, a volte sbagliate.' },
+  { id: 'luogo.monastero', titolo: 'I monasteri',
+    testo: 'Dietro queste mura vive un ordine, non una casata: ha la sua regola, la sua stima per te, i suoi amici e i suoi '
+      + 'nemici. Si può entrare fra i confratelli laici senza lasciare il proprio signore, e chi è dei loro trova un letto '
+      + 'e le cure dei frati.' },
+  { id: 'notte', titolo: 'La notte fuori dalle mura',
+    testo: 'Fuori dalle mura il buio è vero. Una torcia fa strada fino all\'alba (L); chi ha l\'acciarino può accendere un '
+      + 'fuoco dove trova legna (R), e il fuoco tiene lontani il freddo e le bestie. Le capanne dei pastori danno un tetto, '
+      + 'a volte un ospite. All\'addiaccio si dorme lo stesso, ma non sempre tranquilli.' },
+  { id: 'notizie', titolo: 'Le notizie',
+    testo: 'Quel che accade nel mondo non arriva subito, né tutto insieme: viaggia con mercanti, corrieri e pellegrini. '
+      + 'Prima del fatto certo corre la voce, e la voce può sbagliare. Le notizie si sentono entrando nei borghi e nei '
+      + 'villaggi, e le raccontano i passanti, i pastori, gli osti. Nel diario resta quel che sai, e da chi l\'hai saputo.' },
+  { id: 'mondo', titolo: 'Il mondo si muove',
+    testo: 'Le casate non stanno ferme ad aspettarti: si fanno guerra, assediano rocche, si alleano e si voltano le spalle; '
+      + 'i signori muoiono e altri prendono il loro posto. Un borgo può cambiare padrone, e con lui chi ti apre la porta. '
+      + 'Ciò che sapevi ieri oggi può essere vecchio.' },
+  { id: 'cronaca.guerra', titolo: 'Terre in guerra',
+    testo: 'Qui si combatte. Sulle strade di una guerra passano soldati, razziatori e gente in fuga; chi porta i colori '
+      + 'di una parte è un bersaglio per l\'altra, e chi serve una delle due casate può essere chiamato alle armi. '
+      + 'Anche chi non c\'entra rischia di trovarsi in mezzo.' },
+  { id: 'cronaca.assedio', titolo: 'L\'assedio',
+    testo: 'Un borgo assediato non apre le porte a nessuno: dentro si contano le scorte, fuori si aspetta. Finché dura, '
+      + 'quel che c\'era dentro le mura resta fuori dalla tua portata; quando finisce, qualcuno avrà vinto.' },
+  { id: 'cronaca.signore', titolo: 'Un nuovo signore',
+    testo: 'Questa rocca è passata di mano. Con il signore cambiano i colori sulle mura, gli amici e i nemici, e il modo '
+      + 'in cui ti accolgono alla porta. Quel che sapevi di questo luogo va rivisto.' },
+  { id: 'carta.politica', titolo: 'La Carta politica',
+    testo: 'Mostra chi comanda dove: le terre di ogni casata, le unioni e le alleanze, le città e gli ordini. Ma è la carta '
+      + 'di ciò che sai: le terre di cui non hai notizia restano velate, e quel che sai può essere già cambiato.' },
+  { id: 'incarichi', titolo: 'Gli incarichi',
+    testo: 'Un incarico è una parola data, a chi lo affida e a te stesso. Se ne può portare più d\'uno insieme, ma il tempo '
+      + 'corre per tutti. Non sempre si compie per intero: anche un risultato a metà conta qualcosa, e anche un fallimento '
+      + 'si viene a sapere. I Propositi del diario tengono il conto.' },
+  { id: 'terre.nemiche', titolo: 'Terre nemiche',
+    testo: 'Sei fra le mura di chi è nemico di chi servi. Qui i colori parlano per te: con le insegne addosso certe porte '
+      + 'restano chiuse; senza, si passa, ma qualcuno può riconoscerti, e allora tocca a te decidere. Le insegne si tolgono '
+      + 'e si rimettono dallo Zaino del diario.' },
+  { id: 'seguito.compagno', titolo: 'Uomini d\'arme',
+    testo: 'Un cavaliere non è obbligato a viaggiare solo. Ci sono uomini d\'arme che si legano a chi li paga: combattono '
+      + 'al tuo fianco, ma vogliono la paga a tempo debito e misurano la fedeltà su come li tratti e su come ti comporti. '
+      + 'Quanti puoi tenerne dipende dal tuo nome.' },
+  { id: 'seguito.apprendista', titolo: 'L\'apprendista',
+    testo: 'Qualcuno ha scelto di seguirti per imparare. Un apprendista non chiede oro: mangia e dorme con te, ti porta '
+      + 'qualcosa e cresce con quel che vede. La sua lealtà si costruisce col tempo e si perde con le azioni disonorevoli. '
+      + 'Un giorno, comunque vada, prenderà la sua strada.' },
+  { id: 'seguito.covo', titolo: 'Un covo',
+    testo: 'Un luogo abbandonato può diventare tuo: un rifugio dove lasciare il cavallo, mettere al sicuro quel che non '
+      + 'porti, dormire al coperto e lasciare chi ti segue. Ma un covo vuole un custode, e il custode vuole la paga: senza, '
+      + 'il covo va in malora poco a poco.' },
+  { id: 'seguito.stalla', titolo: 'La stalla della locanda',
+    testo: 'Nelle locande dei borghi e delle città si può lasciare il cavallo all\'oste, che lo tiene e lo rimette in forze. '
+      + 'Si paga prima; chi torna tardi trova un debito, e chi non torna affatto può non trovare più il cavallo.' },
+];
+
+// I fatti del mondo che si muove (js/mondo/cronaca.js) che spiegano «il mondo si muove» la prima volta che se ne sa.
+const GUIDA_FATTI_DEL_MONDO = /^(guerra|razzia|assedio|battaglia|borgo\.preso|ribellione|alleanza|unione|morte|erede|casata\.estinta)/;
+
+const Guida = {
+  attiva: false,
+  viste: [],          // id delle note già uscite, nell'ordine
+  nonLette: [],       // id delle note uscite e non ancora lette (nel diario)
+  onNuova: null,      // (voce) => void: main.js mostra la nota (avvisi)
+
+  voce(id) { return GUIDA_VOCI.find((v) => v.id === id) ?? null; },
+  _inVeglia() { return typeof Calendar !== 'undefined' && Calendar.inVeglia; },
+
+  /** Nuova partita: accese o spente (Storia accese di regola, Libera spente). */
+  reset(attiva) { this.attiva = !!attiva; this.viste = []; this.nonLette = []; },
+
+  /** La nota `id` se è la prima volta (e le usanze sono accese, fuori dalla Veglia): la segna e la mostra. → voce o null. */
+  spiegaUnaVolta(id) {
+    if (!this.attiva || this._inVeglia() || this.viste.includes(id)) return null;
+    const v = this.voce(id);
+    if (!v) return null;
+    this.viste.push(id);
+    this.nonLette.push(id);
+    if (this.onNuova) this.onNuova(v);
+    return v;
+  },
+  /** Una notizia saputa (tipo del fatto, da News): «notizie» la prima volta, «mondo» al primo fatto di guerre e signori. */
+  dopoNotizia(tipoFatto) {
+    this.spiegaUnaVolta('notizie');
+    if (tipoFatto && GUIDA_FATTI_DEL_MONDO.test(tipoFatto)) this.spiegaUnaVolta('mondo');
+  },
+
+  /** Le note già uscite, dalla più recente; `nuova`: non ancora letta. */
+  lette() { return this.viste.slice().reverse().map((id) => ({ ...this.voce(id), nuova: this.nonLette.includes(id) })).filter((v) => v.id); },
+  primaNonLetta() { return this.nonLette.length ? this.voce(this.nonLette[0]) : null; },
+  segnaLette() { this.nonLette = []; },
+  /** La sezione «Usanze del regno» del diario (solo dati): `riga` è quella per accenderle o spegnerle (main.js). */
+  sezioneDiario(riga) {
+    const note = this.lette();
+    return { sottotitolo: 'Quel che il cronista ti ha spiegato la prima volta', blocchi: [
+      { righe: [riga] },
+      ...(note.length ? note.map((v) => ({ titolo: v.nuova ? `${v.titolo} (nuova)` : v.titolo, testo: v.testo }))
+        : [{ testo: this.attiva ? 'Ancora niente. Quando qualcosa di nuovo ti si presenterà per la prima volta, il cronista lo spiegherà qui.'
+          : 'Le spiegazioni della prima volta sono spente per questa partita.' }]),
+    ] };
+  },
+  accendi(b) { this.attiva = !!b; },
+
+  toJSON() { return { attiva: this.attiva, viste: this.viste.slice(), nonLette: this.nonLette.slice() }; },
+  /** `perDifetto`: i salvataggi di prima non hanno le usanze (Storia accese, Libera spente). */
+  fromJSON(o, perDifetto) {
+    const ids = (a) => (Array.isArray(a) ? a.filter((id) => typeof id === 'string' && GUIDA_VOCI.some((v) => v.id === id)) : []);
+    this.attiva = o && typeof o.attiva === 'boolean' ? o.attiva : !!perDifetto;
+    this.viste = ids(o?.viste);
+    this.nonLette = ids(o?.nonLette).filter((id) => this.viste.includes(id));
+  },
+};
+
+if (typeof module !== 'undefined') module.exports = { Guida, GUIDA_VOCI };
