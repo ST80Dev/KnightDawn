@@ -390,6 +390,64 @@ function misura(nemico, grado, apprendista, n = 2000) {
   ok(Save.applyBlob(JSON.parse(JSON.stringify(b))) && Seguito.compagni.length === 0, 'blob senza seguito: vuoto');
 }
 
+// ─── 8. Interfaccia (js/3d/seguito3d.js) con una Carta del cronista finta ──────────────────────────────────────────
+// Ogni carta si apre e ogni scelta disponibile si applica senza errori (esplorazione in ampiezza, profondità limitata).
+async function verificaInterfaccia() {
+  for (const n of ['Seguito', 'SEGUITO', 'Knight', 'Calendar', 'Items', 'COMPAGNI_DATI']) globalThis[n] = G(n);
+  const { creaSeguito3d } = await import(path.join(RADICE, 'js/3d/seguito3d.js'));
+  let ultima = null, aperta = false, giorno = 300;
+  const carta = { seme: 570549, siti: [
+    { id: 1, tipo: 'abbandonato', variante: 'maniero', x: 1000, z: 1000 },
+    { id: 2, tipo: 'grotta', x: 5000, z: 5000, nome: 'Grotta Prova' },
+    { id: 3, tipo: 'rovina', variante: 'chiesa', x: 9000, z: 9000 } ] };
+  const casate = { fazioneDiLuogo: (id) => (id === 7 ? { id: 'citta.7', tipo: 'citta' } : null), perLuogo: () => ({ id: 'casata.A', nome: 'Casata A' }),
+    casataDi: () => ({ id: 'casata.A', nome: 'Casata A' }) };
+  const ui = creaSeguito3d({ carta: () => carta, casate: () => casate, cartaCronista: { mostra: (c) => { ultima = c; aperta = true; }, chiudi: () => { aperta = false; } },
+    ESCI: { testo: 'Esci', scegli: () => { aperta = false; } }, annotaCronaca: () => {}, annotaNotizia: () => {}, salvaOra: () => {},
+    giornoDiGioco: () => giorno, inStoria: () => true, signoreAttuale: () => null, diCasa: () => false, provaFinita: () => false,
+    messaggio: () => {}, posizione: () => ({ x: 0, z: 0 }), bioma: () => 2, dormiNelBorgo: () => 'Dormi.', cartaAperta: () => aperta, riapriDiario: () => {} });
+  let carte = 0;
+  const esplora = (apri, prof = 3) => {
+    apri();
+    if (!aperta || !ultima || prof <= 0) return;
+    const c = ultima;
+    carte++;
+    ok(typeof c.titolo === 'string' && Array.isArray(c.opzioni) && c.opzioni.some((o) => o.testo === 'Esci' || o.testo.startsWith('Torna')), `carta «${c.titolo}» senza uscita`);
+    for (const o of c.opzioni.filter((x) => x.disponibile !== false && x.testo !== 'Esci')) {
+      const salva = JSON.stringify(Seguito.toJSON()), oro = Knight.oro, cav = Knight.cavallo && { ...Knight.cavallo }, zaino = [...Knight.zaino];
+      try { esplora(() => o.scegli(), prof - 1); } catch (e) { ok(false, `«${c.titolo}» → «${o.testo}»: ${e.message}`); }
+      Seguito.fromJSON(JSON.parse(salva)); Knight.oro = oro; Knight.cavallo = cav; Knight.zaino = zaino;
+    }
+  };
+  cavaliere('veterano', 300);
+  Calendar.fineVeglia();
+  Knight.cavallo = Items.makeMount('corsiero');
+  Knight.zaino = ['Pane e formaggio', 'Torcia'];
+  const borgo = { id: 3, tipo: 'rocca', nome: 'Borgo Prova' }, citta = { id: 7, tipo: 'rocca', nome: 'Città Prova' };
+  for (const [tipo, l] of [['taverna', borgo], ['stalla', borgo], ['taverna', citta], ['chiesa', { id: 9, tipo: 'monastero' }], ['porta', { sito: { id: 4, tipo: 'eremo' } }]]) {
+    const ops = ui.opzioniPorta(tipo, l);
+    ok(ops.length > 0, `${tipo} di ${l.nome ?? l.tipo ?? 'eremo'}: nessuna opzione del seguito`);
+    for (const o of ops) esplora(() => o.scegli());
+  }
+  // Un compagno con arretrati e il confronto.
+  compagno('lama', 1, 'leale', giorno); Seguito.regola(giorno);
+  Knight.oro = 0; Seguito.regola(giorno + D); giorno += 2 * D;
+  aperta = false; ui.controlla(); Knight.oro = 300;
+  ok(aperta && /parlarti/.test(ultima.titolo), 'ritardo lungo: si apre la carta del confronto');
+  esplora(() => {}, 0);
+  for (const o of ultima.opzioni) { const s0 = JSON.stringify(Seguito.toJSON()), oro = Knight.oro; try { o.scegli(); } catch (e) { ok(false, `confronto «${o.testo}»: ${e.message}`); } Seguito.fromJSON(JSON.parse(s0)); Knight.oro = oro; }
+  // Covi: invito vicino al luogo, ripresa, e la carta del covo con le sue strutture.
+  ok(ui.sitoVicino(1010, 990)?.id === 1 && !ui.sitoVicino(1100, 1000), 'luogo da covo entro 30 m');
+  for (const s of carta.siti) esplora(() => ui.apriCovo(s), 4);
+  Seguito.riprendi(carta.siti[0], giorno, {}); for (const k of ['stalla', 'deposito', 'alloggio']) Seguito.sistema(1, k);
+  Seguito.lasciaCavallo(1);
+  esplora(() => ui.apriCovo(carta.siti[0]), 4);
+  const dia = ui.sezioneDiario();
+  ok(dia.blocchi.length >= 3 && dia.blocchi.every((b) => Array.isArray(b.righe)), 'sezione del diario');
+  ok(carte > 20, `carte esplorate: ${carte}`);
+}
+verificaInterfaccia().catch((e) => { errori.push('interfaccia: ' + e.stack); }).finally(() => {
 console.log(`${prove} prove.`);
 if (errori.length) { console.log(`${errori.length} errori:\n- ` + errori.join('\n- ')); process.exit(1); }
 console.log('Nessun errore.');
+});
