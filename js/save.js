@@ -273,6 +273,22 @@ const Save = {
 
   // ─── Fine partita (EARLY_GAME.md §6): una storia finita con la morte non si riprende ─────────────
 
+  /** Le identità delle partite salvate in questo browser (slot e copie di riserva): i loro mondi restano in «mondi». */
+  partiteSalvate() {
+    const out = new Set();
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || !(k.startsWith(SAVE_PREFIX) || k.startsWith(RISERVA_PREFIX))) continue;
+        const p = JSON.parse(localStorage.getItem(k))?.data?.partita;
+        if (typeof p === 'string') out.add(p);
+      }
+    } catch (e) {
+      return null;                                        // non si sa: nessun mondo va tolto
+    }
+    return [...out];
+  },
+
   /** Identità nuova per una partita (all'inizio di una storia). */
   nuovaIdentita() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); },
 

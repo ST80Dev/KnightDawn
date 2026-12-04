@@ -1,7 +1,9 @@
 // Knight Dawn — Web Worker del generatore del mondo (M6). Genera la Carta fuori dal filo della pagina, che
 // intanto resta reattiva (schermata di caricamento), fa le verifiche e tiene una cache in IndexedDB.
 //
-// Messaggi in arrivo:  { id, seme, cache, regione }   (cache: false = ignora e rigenera; regione: modalità reale)
+// Messaggi in arrivo:  { id, seme, cache, regione, partita, versioneNata }   (cache: false = ignora e rigenera;
+//                        regione: modalità reale; partita: identità della partita salvata, il suo mondo sta in «mondi»)
+//                      { id, tieniMondi: [partite] }   (toglie dall'archivio «mondi» le partite che nessuno slot usa più)
 //                      { id, semi: [..] }             (verifica su più semi, senza cache: esito per regola)
 //                      { id, tracciaTratti: ids, carta } (lavoratore figlio: tracciato fine di un gruppo di strade)
 // Messaggi in uscita:  { id, tipo: 'avanzamento', testo, frazione }
@@ -10,7 +12,10 @@
 //                      { id, tipo: 'errore', messaggio }
 //
 // Cache: database «knightdawn», archivio «carte», chiave «VERSIONE_GENERATORE|seme». Restano le ultime
-// CACHE_MASSIMO Carte usate (~8–10 MB l'una). Non è un salvataggio: la Carta si rigenera identica dal seme.
+// CACHE_MASSIMO Carte usate (~47 MB l'una). La cache si rigenera dal seme; il mondo di una partita no: archivio «mondi»
+// (partite sicure, passo 2, docs/ESPLORAZIONE_3D.md): chiave = identità della partita, { pacco (Carta in gzip, ~24 MB),
+// seme, regione, versione, creato }. Lo si legge prima di tutto, così un aggiornamento del generatore non cambia il mondo
+// di una partita in corso; una partita di prima, senza mondo, adotta la Carta della cache della sua versione se c'è ancora.
 
 import { generaCarta, VERSIONE_GENERATORE } from './carta.js';
 import { verificaFiumi, verificaPanorami, verificaVarieta, verificaLuoghi, verificaAccessi } from './verifica.js';
@@ -21,6 +26,7 @@ import { aggiungiSiti, completaSiti, verificaSiti } from './siti.js';
 import { pianteVillaggi } from './villaggi.js';
 import { caricaRegione, generaCartaReale, VERSIONE_REALE } from './reale.js';
 import { aggiungiNomi } from './nomi.js';
+import { impacchettaCarta, spacchettaCarta } from './generatore.js';
 
 const CACHE_MASSIMO = 3;
 
@@ -62,8 +68,10 @@ function avanzamentoAFasi(avanzamento) {
 
 function apriDB() {
   return new Promise((risolvi, rifiuta) => {
-    const r = indexedDB.open('knightdawn', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('carte');
+    const r = indexedDB.open('knightdawn', 2);
+    r.onupgradeneeded = () => {
+      for (const nome of ['carte', 'mondi']) if (!r.result.objectStoreNames.contains(nome)) r.result.createObjectStore(nome);
+    };
     r.onsuccess = () => risolvi(r.result);
     r.onerror = () => rifiuta(r.error);
   });
@@ -102,6 +110,44 @@ async function scriviCache(chiave, carta) {
     }
   } catch {
     // la cache è un'ottimizzazione: se non si può scrivere, pazienza
+  }
+}
+
+/** Il mondo salvato di una partita ({ pacco, seme, regione, versione, creato }), o null. */
+async function leggiMondo(partita) {
+  try {
+    const db = await apriDB();
+    return (await richiesta(db.transaction('mondi', 'readonly').objectStore('mondi').get(partita))) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Conserva il mondo di una partita; false se non si può (spazio del browser, finestra privata). */
+async function scriviMondo(partita, carta, seme, regione, versione) {
+  try {
+    const pacco = await impacchettaCarta(carta);
+    const db = await apriDB();
+    await richiesta(db.transaction('mondi', 'readwrite').objectStore('mondi')
+      .put({ pacco, seme, regione, versione, creato: Date.now() }, partita));
+    return true;
+  } catch (err) {
+    console.warn('[mondi] il mondo della partita non si è potuto conservare:', err);
+    return false;
+  }
+}
+
+/** Toglie dall'archivio «mondi» le partite che non sono in `tenere`. → { tenuti, tolti } */
+async function tieniMondi(tenere) {
+  try {
+    const db = await apriDB(), via = new Set(tenere);
+    const chiavi = await richiesta(db.transaction('mondi', 'readonly').objectStore('mondi').getAllKeys());
+    const tx = db.transaction('mondi', 'readwrite').objectStore('mondi');
+    const tolti = chiavi.filter((k) => !via.has(k));
+    for (const k of tolti) tx.delete(k);
+    return { tenuti: chiavi.length - tolti.length, tolti: tolti.length };
+  } catch {
+    return { tenuti: 0, tolti: 0 };
   }
 }
 
@@ -175,7 +221,7 @@ async function tracciatoInParallelo(carta, avanzamento) {
 }
 
 self.onmessage = async (e) => {
-  const { id, seme, cache = true, regione = null } = e.data;
+  const { id, seme, cache = true, regione = null, partita = null, versioneNata = null } = e.data;
   const avanzamento = (testo, frazione) => self.postMessage({ id, tipo: 'avanzamento', testo, frazione });
   if (e.data.tracciaTratti) {                         // lavoratore figlio (tracciatoInParallelo)
     try {
@@ -188,13 +234,29 @@ self.onmessage = async (e) => {
     } catch (err) { self.postMessage({ tipo: 'errore', messaggio: String(err && err.stack || err) }); }
     return;
   }
+  if (e.data.tieniMondi) {
+    self.postMessage({ id, tipo: 'mondi', esito: await tieniMondi(e.data.tieniMondi) });
+    return;
+  }
   if (e.data.semi) {
     try { verificaSemi(id, e.data.semi); } catch (err) { self.postMessage({ id, tipo: 'errore', messaggio: String(err && err.stack || err) }); }
     return;
   }
   try {
-    const chiave = `${VERSIONE_GENERATORE}|${regione ? `${regione}-${VERSIONE_REALE}|` : ''}${seme >>> 0}`;
-    let carta = cache ? await leggiCache(chiave) : null;
+    const versione = `${VERSIONE_GENERATORE}${regione ? `|${regione}-${VERSIONE_REALE}` : ''}`;   // come firmaMondo
+    const chiave = `${versione}|${seme >>> 0}`;
+    // Il mondo della partita: prima l'archivio «mondi»; poi, per una partita di prima, la cache della sua versione.
+    const mondo = partita ? await leggiMondo(partita) : null;
+    let carta = null, versioneCarta = versione, daConservare = !!partita;
+    if (mondo && mondo.seme === seme >>> 0 && (mondo.regione ?? null) === regione) {
+      try { carta = await spacchettaCarta(mondo.pacco); versioneCarta = mondo.versione; daConservare = false; }
+      catch (err) { console.warn('[mondi] mondo salvato illeggibile, si rigenera:', err); }
+    }
+    if (!carta && partita && versioneNata && versioneNata !== versione) {
+      carta = await leggiCache(`${versioneNata}|${seme >>> 0}`);
+      if (carta) versioneCarta = versioneNata;
+    }
+    if (!carta && cache) carta = await leggiCache(chiave);
     if (carta) {
       carta.daCache = true;
     } else {
@@ -231,6 +293,11 @@ self.onmessage = async (e) => {
       carta.daCache = false;
       await scriviCache(chiave, carta);                // prima di trasferire i buffer (la put li copia)
     }
+    carta.versioneMondo = versioneCarta;               // con quale generatore è nato il mondo che si gioca
+    if (daConservare) {
+      avanzamento('conservo il mondo della partita', 0.99);
+      carta.mondoConservato = await scriviMondo(partita, carta, seme >>> 0, regione, versioneCarta);   // prima del trasferimento
+    } else carta.mondoConservato = !!partita;
     avanzamento('pronto', 1);
     self.postMessage({ id, tipo: 'carta', carta }, trasferibili(carta));
   } catch (err) {
