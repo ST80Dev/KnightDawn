@@ -25,7 +25,7 @@ import { createPassiAPezzi, luoghiDiPasso, pianoDelPasso, raggioPasso } from './
 import { createRovinaAPezzi, createMisteroAPezzi } from './rovine3d.js';
 import { approdiDelBlocco, creaApprodo } from './approdi3d.js';
 import { raggioSito, climaDelLuogo, ambienteDelLuogo } from '../mondo/siti.js';
-import { generaCasate, blasoneSVG, blasonaturaDi, stemmiDiVentura, SMALTI, GIURAMENTO, puoGiurare, giorniDiProva, incostanza,
+import { generaCasate, costruisciCasate, blasoneSVG, blasonaturaDi, stemmiDiVentura, SMALTI, GIURAMENTO, puoGiurare, giorniDiProva, incostanza,
   rischioTerra, puoAffiliarsi, gradoDi, REPUTAZIONE, stimaNelTempo } from '../mondo/fazioni.js';
 import { iniziaCronaca, avanzaCronaca, vistaCronaca, CRONACA, preparaCronaca as preparaContestoCronaca, aiutaInGuerra as aiutoCronaca } from '../mondo/cronaca.js';
 import { nomeCompleto } from '../mondo/nomi.js';
@@ -40,7 +40,8 @@ import { meteDellaCarta, nomeCapo, vistaDallAltura, raggioVista, componenteViagg
 import { creaOrizzonteAPezzi } from './orizzonte.js';
 import { creaAcqueScena, creaPonti, suoloStrade, ritagliaStradeNeiPaesi, materialeAcqua, aggiornaAcqua } from './acqua.js';
 import { vicinoAlBordo, trasla } from './blocchi.js';
-import { generaCartaAsincrona, verificaSemi, firmaMondo } from '../mondo/generatore.js';
+import { generaCartaAsincrona, verificaSemi, firmaMondo, tieniMondi, fileColMondo, eFileColMondo, leggiFileColMondo }
+  from '../mondo/generatore.js';
 import { generaScenaAPezzi, centroBlocco, quotaFinale } from '../mondo/scena.js';
 import { attesaTessere } from '../mondo/reale.js';
 import { arriviNotizia, NOTIZIE } from '../mondo/notizie.js';
@@ -279,9 +280,17 @@ function chiudiCaricamento() {
 async function cartaDelMondo(seme) {
   mostraCaricamento('Generazione del mondo', 0);
   try {
-    return await generaCartaAsincrona(seme, {
+    // Partite sicure: una partita che si salva ha il suo mondo nell'archivio «mondi» (js/mondo/lavoratore.js).
+    const partita = SENZA_SALVATAGGI || nonSalvare ? null : Save.partita;
+    const c = await generaCartaAsincrona(seme, {
       avanzamento: mostraCaricamento, cache: !PARAMETRI.has('rigenera'), regione,
+      partita, versioneNata: partita ? Save.firmaSalvata?.versione : null,
     });
+    if (partita && !c.mondoConservato) console.warn('[mondi] il mondo di questa partita non è conservato nel browser');
+    if (partita && Save.firmaSalvata && c.versioneMondo && c.versioneMondo !== Save.firmaSalvata.versione) {
+      console.warn('[mondi] la partita è nata con un altro generatore: il mondo è stato rifatto con quello di oggi');
+    }
+    return c;
   } finally {
     chiudiCaricamento();
   }
@@ -3184,7 +3193,8 @@ let casateBase = null, cronacaStato = null, cronacaPasso0 = 0, _vistaDaRifare = 
 const cronacaAttiva = () => !!casateBase && !!carta && !PROVA_PRESTAZIONI && !VISITA;
 /** Dopo il caricamento della Carta: le casate di G3 e, se c'è, la cronaca salvata della stessa Carta. */
 function preparaCronaca(salvata) {
-  casateBase = carta ? generaCasate(carta) : null;
+  // Partite sicure: le casate di base salvate col mondo della partita (carta.casate, js/mondo/lavoratore.js), se ci sono.
+  casateBase = carta ? (carta.casate ? costruisciCasate(carta, carta.casate) : generaCasate(carta)) : null;
   cronacaStato = null; _vistaDaRifare = false;
   if (casateBase && salvata && salvata.seme === carta.seme && salvata.stato?.v === CRONACA.versione) {
     cronacaStato = salvata.stato; cronacaPasso0 = salvata.passo0 | 0;
@@ -4253,6 +4263,13 @@ async function sceltaDiAvvio() {
     leggiFile: (testo) => Save.leggiFile(testo),
     archi: typeof Archi !== 'undefined' ? Archi.scelte() : null,
     albo: (() => { try { return JSON.parse(localStorage.getItem('knightdawn.albo') || '[]'); } catch { return []; } })(),
+    // Partite sicure, passo 2b: file «col mondo» (js/mondo/generatore.js).
+    esportaMondo: (m, mondo) => { const t = Save.esporta(m, mondo); return t ? fileColMondo(t, JSON.parse(t).data?.partita) : null; },
+    leggiFileMondo: (bytes) => {
+      if (!eFileColMondo(bytes)) return null;
+      const f = leggiFileColMondo(bytes);
+      return { ...Save.leggiFile(f.testo), conserva: f.conserva };
+    },
   });
 }
 
@@ -4278,6 +4295,11 @@ async function init() {
   }
   Save.modalita = modalita;
   Save.mondo = regione ?? 'generato';      // applyBlob lo rilegge dal salvataggio: resta quello scelto
+  if (!SENZA_SALVATAGGI) {                 // partite sicure: via i mondi delle partite che nessuno slot usa più
+    const salvate = Save.partiteSalvate();
+    if (salvate) tieniMondi([...salvate, Save.partita]).catch(() => {});
+    navigator.storage?.persist?.().catch(() => {});
+  }
   const sc = ripresa ? Save.scenaSalvata : null;
   const finiti = (...v) => v.every(Number.isFinite);
   TAVULLIA = !regione && (ripresa ? sc?.terreno === 'tavullia' : scelta.luogo === 'tavullia');
