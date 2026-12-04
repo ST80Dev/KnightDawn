@@ -227,14 +227,15 @@ nel riquadro di combattimento).
 - **Covo**: tasto E entro 30 m dal centro di una rovina, di un luogo abbandonato o di una grotta: «guarda il luogo» (cosa
   si potrebbe sistemare, se si può riprendere e perché no) o «covo» (custode, strutture da sistemare, stalla, deposito,
   dormire da Vespri, compagni lasciati all'alloggio).
+- **Accampamenti** di soldati (Lama) e di mercanti (Ombra): non hanno porte, quindi tasto E entro 30 m dal centro,
+  «cerca uomini d'arme»: la stessa carta delle taverne. Gli accampamenti di briganti no.
 - **Confronto**: la carta si apre da sola appena non ce n'è un'altra aperta.
 - **Diario**: sezione «Seguito e covi» (8): apprendista, compagni (fedeltà a parole, indole dopo il primo Diario, Salute,
   paga, arretrati con il pulsante «Paga»), covi, cavalli dagli osti.
 - **Combattimento**: chi viaggia col cavaliere compare sotto l'equipaggiamento, con ruolo e Salute; le righe del seguito
   (cure, intercettazione, caduti) nella cronaca dello scontro.
 - **Compagni nella Scena: rinviati.** Serve una misura del costo nel bosco (`?prova&punto=bosco`) con 3 figure in più
-  che seguono il cavaliere; si fa in un passo a sé, se l'utente lo vuole. Sulla Carta il segno dei covi: anche questo
-  dopo.
+  che seguono il cavaliere; si fa in un passo a sé, se l'utente lo vuole. Sulla Carta il segno dei covi: passo a sé.
 
 ## 7. Stato nel salvataggio
 
