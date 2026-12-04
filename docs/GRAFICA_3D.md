@@ -127,6 +127,12 @@ Maestro.
   braccia di stoffa e maglia, spallacci accostati dal Maestro in su. Misure (prima → dopo): Garzone 4 214 → 4 454 e
   37 → 39, Scudiero 5 770 → 6 010 e 54 → 56, Errante 8 762 → 9 002 e 57 → 59, Esperto 10 330 → 10 570 e 68 → 70;
   Maestro, Veterano e Leggenda invariati (14 922, 14 284, 14 764).
+- **Corpo unico con scheletro — prova** (4/12/2026, deciso dall'utente: «rimodellare meglio tutta la base del
+  cavaliere», prima uno Scudiero di prova). `buildCorpoUnico` in `js/3d/knight3d.js`, solo con `&corpo=nuovo` e solo
+  per lo Scudiero: un `SkinnedMesh` (colori nei vertici) sugli stessi snodi del modello a pezzi, ora ossa; pesi sfumati
+  alle giunture (spalla, collo, anca, ginocchio, gomito). Spalle a 0,19 m (prima 0,255) con la spalla del giaco che segue il braccio (profilo continuo collo-spalla-braccio), collo corto dentro il colletto del
+  giaco, testa con barba, occhi, naso e sopracciglia come masse. Scudiero: 6 010 → **4 766** triangoli, 56 → **12**
+  chiamate. Se l'utente approva: gli altri sei ranghi sulla stessa base, poi le persone dei borghi.
 - **C — quando esisteranno quei livelli (G4, S5):** stendardo del Capitano.
 
 ## Persone dei borghi (`js/3d/persone3d.js`) — fatto, da provare dall'utente

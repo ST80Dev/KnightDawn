@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { loadTerrain, componiSuolo, createTerrainAPezzi, coloreMondo, coloreStrada, cuociSuolo, cuociOrizzonteAPezzi } from './terrain.js';
-import { createKnight, abitoPerRango } from './knight3d.js';
+import { createKnight, abitoPerRango, usaCorpoNuovo } from './knight3d.js';
 import { createCavallo } from './cavallo3d.js';
 import { createFollowCamera } from './camera.js';
 import { createCastle } from './castle3d.js';
@@ -73,6 +73,8 @@ const VISITA = PARAMETRI.has('visita');
 // `&rango=<id>` (garzone, scudiero, errante, esperto, maestro, veterano, leggenda): solo per guardare l'abito di quel
 // rango fuori dalla Storia; cambia il modello, non lo stato del cavaliere.
 const RANGO_URL = PARAMETRI.get('rango');
+// ?corpo=nuovo: il corpo unico con scheletro (prova del 4/12/2026, per ora solo lo Scudiero: knight3d.js, buildCorpoUnico).
+usaCorpoNuovo(PARAMETRI.get('corpo') === 'nuovo');
 const rangoDaVedere = () => (RANGO_URL && !inStoria() ? RANGO_URL : Knight.rango);
 // Modalità reale: la Carta e le Scene sul rilievo vero di Nord Marche e Romagna. Si sceglie nel menu d'avvio («Mondo»), con
 // partite a parte (Save.mondo). ?mondo=reale da solo è la scorciatoia di sviluppo: parte come il percorso di prova (niente
