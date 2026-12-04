@@ -149,7 +149,8 @@ due archi, che aggiungono struttura sopra.
 
 - **Dove**: al covo, al monastero (ogni porta), nella rocca del proprio signore (via giurata); «Lasciar passare gli anni»
   fra le scelte della porta. **Quando**: dopo l'investitura, in Storia, mai con un capitolo di una trama aperto.
-- **Quanto**: 1, 2, 3 o 5 anni (1 anno = 50 giorni).
+- **Quanto**: un Diario (25 giorni), 1, 2, 3 o 5 anni (1 anno = una Luce = 50 giorni); le attese brevi, a ore, sono
+  «Attendi» (tasto T, sessione Investitura, `js/attesa.js`).
 - **Regole** (approvate dal cardine): il seguito resta solo se pagato in anticipo (chi è al covo a mezza paga), altrimenti
   se ne va senza colpa; l'apprendista cresce (+12 di crescita l'anno); covi, custodi e paghe restano fermi; gli incarichi
   aperti si chiudono senza costo; le stime tornano verso 0 col tempo (come sempre); niente paga arretrata del signore;

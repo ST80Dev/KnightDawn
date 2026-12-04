@@ -382,7 +382,7 @@ const Archi = {
   },
 
   // ─── Anni di quiete (G6, docs/ARCHI.md §3.4) ────────────────────────────────────────────────────────────────────
-  QUIETE: { anni: [1, 2, 3, 5] },
+  QUIETE: { anni: [0.5, 1, 2, 3, 5] },   // da un Diario (mezzo anno) a cinque Luci (decisione dell'utente, 4/12/2026)
   /** Si può lasciar passare gli anni? Dopo l'investitura, non ritirato, e non con un capitolo di una trama aperto. */
   puoQuiete(k) {
     k = k || (typeof Knight !== 'undefined' ? Knight : {});

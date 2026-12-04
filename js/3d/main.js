@@ -2867,7 +2867,7 @@ function chiediQuiete() {
     testo: `Hai ${anni} anni. Puoi appendere la spada per un po' e lasciare che il mondo vada avanti senza di te: poi la riprenderai.`,
     righe: ['Gli incarichi aperti si chiudono senza colpa; il seguito resta solo se lo paghi in anticipo; le stime delle casate tornano piano a niente.',
       'Quello che accade nel regno lo saprai tutto insieme, al ritorno.'],
-    opzioni: [...Archi.QUIETE.anni.map((n) => ({ testo: n === 1 ? 'Un anno' : `${n} anni`, scegli: () => quieteSeguito(n) })), ESCI],
+    opzioni: [...Archi.QUIETE.anni.map((n) => ({ testo: n === 0.5 ? 'Un Diario' : n === 1 ? 'Un anno (una Luce)' : `${n} anni`, scegli: () => quieteSeguito(n) })), ESCI],
   });
 }
 /** Con un seguito: pagarlo in anticipo o lasciarlo andare. */
@@ -2876,7 +2876,7 @@ function quieteSeguito(anni) {
   if (!Seguito.compagni.length) { eseguiQuiete(anni, false); return; }
   const costo = Seguito.costoQuiete(oggi, giorni);
   cartaCronista.mostra({
-    titolo: 'Il tuo seguito', testo: `${Seguito.compagni.map((c) => c.nome).join(', ')}: per ${anni === 1 ? 'un anno' : `${anni} anni`} di quiete vogliono la paga in anticipo.`,
+    titolo: 'Il tuo seguito', testo: `${Seguito.compagni.map((c) => c.nome).join(', ')}: per ${anni === 0.5 ? 'un Diario' : anni === 1 ? 'un anno' : `${anni} anni`} di quiete vogliono la paga in anticipo.`,
     opzioni: [
       { testo: `Pagarli in anticipo (${costo} oro)`, disponibile: Knight.oro >= costo, etichetta: `(servono ${costo} oro)`, scegli: () => eseguiQuiete(anni, true) },
       { testo: 'Lasciarli andare per la loro strada', scegli: () => eseguiQuiete(anni, false) },
@@ -2901,7 +2901,8 @@ function eseguiQuiete(anni, pagaSeguito) {
   if (Knight.servizio) Knight.servizio.paga = oggi;            // nessun arretrato di paga per gli anni di quiete
   const mondo = quieteCronaca();
   const passati = Math.round(giorni / Archi.ETA.giorniAnno * 10) / 10;
-  annotaCronaca(`Passano ${passati === 1 ? 'un anno' : `${String(passati).replace('.', ',')} anni`} di quiete. Ora hai ${Archi.anni(oggi)} anni.`);
+  const durata = giorni <= 25 ? 'un Diario' : passati === 1 ? 'un anno' : `${String(passati).replace('.', ',')} anni`;
+  annotaCronaca(`Passa${giorni <= 25 || passati === 1 ? '' : 'no'} ${durata} di quiete. Ora hai ${Archi.anni(oggi)} anni.`);
   salvaOra();
   const chiudi = () => {
     if (fine == null) { cartaCronista.chiudi(); return; }

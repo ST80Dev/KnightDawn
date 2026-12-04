@@ -478,6 +478,8 @@ const ctx = (oggi, extra = {}) => ({ oggi, knight: Knight, nomeCasata: (id) => (
   ok(Seguito.ultimoDiario === Seguito.diarioDi(2 * Y), 'covi e paghe fermi: si riparte dal Diario della fine');
   r = Seguito.quiete(2 * Y, 3 * Y, { paga: false });
   ok(!Seguito.compagni.length && Knight.onore === 3 && Seguito.ex.some((e) => e.id === 'c.prova' && e.come === 'quiete' && e.saldato), `non pagato: se ne va senza colpa (${r[0]})`);
+  ok(Archi.QUIETE.anni[0] === 0.5 && Archi.QUIETE.anni.at(-1) === 5, 'durate: da un Diario a cinque Luci');
+  ok(Seguito.costoQuiete(0, 25) === 0, 'senza seguito un Diario di quiete non costa nulla');
   const regola = Seguito.regola(5 * Y + 3, {});
   ok(!regola.avvisi.some((t) => /paga|arretr/i.test(t)), 'dopo la quiete nessuna paga mancata da regolare');
 }
