@@ -451,6 +451,37 @@ const ctx = (oggi, extra = {}) => ({ oggi, knight: Knight, nomeCasata: (id) => (
   ARCHI_DATI.profezia.scadenza = sc;
 }
 
+// ─── 11. Anni di quiete ───────────────────────────────────────────────────────────────────────────────────────
+{
+  const Y = Archi.ETA.giorniAnno;
+  cavaliere();
+  ok(Archi.puoQuiete(Knight), 'quiete possibile dopo l\'investitura');
+  Knight.via = null; ok(!Archi.puoQuiete(Knight), 'niente quiete prima dell\'investitura'); Knight.via = 'ventura';
+  Archi.stato = 'aperto'; ok(!Archi.puoQuiete(Knight), 'niente quiete con un capitolo aperto'); Archi.stato = 'attesa';
+  Archi.ritira(1); ok(!Archi.puoQuiete(Knight), 'niente quiete da ritirato');
+  // Fine naturale durante la quiete: mai da giovani, sempre entro i 62.
+  cavaliere();
+  ok(Archi.fineDurante(0, 5 * Y) === null, 'nessuna fine naturale a 14–19 anni');
+  const g62 = (62 - 14) * Y;
+  const f = Archi.fineDurante(g62 - 5 * Y, g62 + 10);
+  ok(f != null && f <= g62 + 25 && Archi.eta(f) >= 55, `fine naturale entro i 62 anni (giorno ${f}, ${Archi.eta(f ?? 0).toFixed(1)} anni)`);
+  // Seguito: pagato resta, altrimenti se ne va senza colpa; apprendista cresce; covi fermi.
+  Knight.rango = 'maestro'; Knight.oro = 1000; Knight.onore = 3; Seguito.reset();
+  const cand = { id: 'c.prova', nome: 'Bruno', tipo: 'lama', grado: 0, paga: 6, extra: 0, indole: 'leale', luogo: 'l1' };
+  Seguito.assolda(cand, 0);
+  Seguito.accogliApprendista({ nome: 'Tito' }, 0, 1);
+  const costo = Seguito.costoQuiete(0, 2 * Y);
+  ok(costo === 6 * 4, `costo della quiete: ${costo} (4 Diari × 6)`);
+  let r = Seguito.quiete(0, 2 * Y, { paga: true });
+  ok(Seguito.compagni.length === 1 && Knight.oro === 1000 - costo - 6 && Seguito.compagni[0].coperto === Seguito.diarioDi(2 * Y), `pagato in anticipo, resta: ${r.join(' ')}`);
+  ok(Seguito.apprendista.crescita === 24, `l'apprendista cresce: ${Seguito.apprendista.crescita}`);
+  ok(Seguito.ultimoDiario === Seguito.diarioDi(2 * Y), 'covi e paghe fermi: si riparte dal Diario della fine');
+  r = Seguito.quiete(2 * Y, 3 * Y, { paga: false });
+  ok(!Seguito.compagni.length && Knight.onore === 3 && Seguito.ex.some((e) => e.id === 'c.prova' && e.come === 'quiete' && e.saldato), `non pagato: se ne va senza colpa (${r[0]})`);
+  const regola = Seguito.regola(5 * Y + 3, {});
+  ok(!regola.avvisi.some((t) => /paga|arretr/i.test(t)), 'dopo la quiete nessuna paga mancata da regolare');
+}
+
 if (errori.length) {
   console.log(`verifica_archi: ${errori.length} errori su ${prove} prove`);
   for (const e of errori) console.log('  ✗ ' + e);
