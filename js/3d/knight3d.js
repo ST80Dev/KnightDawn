@@ -973,7 +973,7 @@ function buildCorpoUnico(abito) {
   // ── Collo e testa: un solo solido dalla base del collo (dentro il busto) alla cima del capo ──
   const T = Y_TESTA - 0.06;                // testa più bassa sullo snodo: poco collo sopra le spalle
   // profilo davanti (zf) e dietro (zb) separati: il mento sporge, la nuca sale dal collo al cranio senza rientranze
-  const PROFONDITA = 0.9;                  // testa meno profonda dalla nuca al naso (richiesta dell'utente, 4/12/2026)
+  const PROFONDITA = 0.84;                // testa meno profonda dalla nuca al naso (richiesta dell'utente, 4/12/2026)
   const testaAnelli = [
     { y: T - 0.04, rx: 0.072, zf: 0.07, zb: 0.07 }, { y: T + 0.02, rx: 0.066, zf: 0.068, zb: 0.062 },
     { y: T + 0.065, rx: 0.063, zf: 0.07, zb: 0.06 },
@@ -1025,8 +1025,8 @@ function buildCorpoUnico(abito) {
   // ── Pezzi rigidi: cappello di ferro, spada corta, scudo tondo, torcia; il mantello non c'è (pivot per l'animazione) ──
   const cappello = new THREE.Group();
   cappello.add(posa(cupola(0.108, 0.5, m.acciaio, 18, 6), 0, 0.166, -0.004));     // cala fino alla fronte
-  cappello.children[0].scale.set(1, 0.96, 1.04);
-  const tesa = tornio([[0.152, 0.152], [0.13, 0.164], [0.104, 0.172]], m.acciaio, { seg: 22, sz: 1.04 });   // stretta, spiovente
+  cappello.children[0].scale.set(1, 0.96, 0.99);
+  const tesa = tornio([[0.152, 0.152], [0.13, 0.164], [0.104, 0.172]], m.acciaio, { seg: 22, sz: 0.99 });   // stretta, spiovente
   tesa.material = tesa.material.clone();
   tesa.material.side = THREE.DoubleSide;
   cappello.add(tesa);
