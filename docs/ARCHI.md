@@ -1,6 +1,6 @@
 # Knight Dawn — Archi narrativi e titoli emergenti (G6, parte 1)
 
-> **Stato:** proposta di design (4/12/2026), da approvare prima del codice. Base: `docs/GDD.md` §2 *Inizio partita —
+> **Stato:** approvato dal cardine (4/12/2026); codice della parte 1 fatto (struttura, titoli, menu, ritiro in prova). Base: `docs/GDD.md` §2 *Inizio partita —
 > Scelta dell'arco* e *Il cavaliere* (titolo emergente), §5 fase S8. Numeri tutti **[DA BILANCIARE]**, nel codice in una
 > sola tabella. I **contenuti** delle trame (capitoli, profezia, testi, nomi, condizioni, premi) stanno in
 > `docs/MISSIONI.md` e li scrive la sessione Missioni: qui solo la struttura e le regole.
@@ -100,6 +100,17 @@ due archi, che aggiungono struttura sopra.
 - La morte chiude la partita in ogni arco; la pagina di fine partita dice l'arco e fin dove era arrivato («al terzo
   capitolo di sei»).
 
+### 2.4 Ritiro volontario (in prova: l'utente deve ancora confermarlo)
+
+- In Sandbox, o ad arco compiuto o fallito, dopo l'investitura, il cavaliere può **ritirarsi**: dal diario (Cronaca,
+  «Il tuo nome») o da un luogo amico (locanda, monastero, covo), con conferma.
+- Si apre la pagina di fine partita in versione **epilogo**: titolo, rango, giorni, casata, incarichi, seguito, Onore,
+  «come lo ricorderanno» (dal titolo o dall'Onore).
+- La Storia **non si cancella** come alla morte: resta nel menu («ritirato» nella riga del salvataggio) e riaprendola si
+  rilegge l'epilogo, senza più giocare né salvare.
+- Isolato per poterlo togliere: `Archi.puoRitirarsi` / `ritira` / `ritirato` in `js/archi.js`; in `main.js`
+  `ritiroPossibile`, `chiediRitiro`, `opzioniRitiro`, il ramo `ritiro` di `mostraEpilogo` e una riga in `init`.
+
 ## 3. Stato nel salvataggio
 
 ```js
@@ -123,8 +134,8 @@ cavaliere; gli scontri passati no).
   macchina dei capitoli/atti sopra `Incarichi`. Senza grafica.
 - `js/data/titoli.js` — catalogo dei titoli (dati: condizioni, punteggi, forme). Lo scrivo io: i titoli sono visibili e non
   rivelano trame.
-- `js/data/archi.js` — catalogo dei capitoli e degli atti: **della sessione Missioni** (io lascio il file con la forma
-  dei dati e un capitolo di prova nascosto ai menu).
+- `js/data/archi.js` — catalogo dei capitoli e degli atti: **della sessione Missioni** (il file ha la forma dei dati e
+  gli archi vuoti; il catalogo di prova sta in `tools/verifica_archi.js`, così nel gioco non c'è nulla di finto).
 - `tools/verifica_archi.js` — verifica in Node: titoli su storie simulate (che nascano, che non cambino troppo, che il
   luogo sia giusto), macchina dei capitoli con un catalogo di prova, salvataggio.
 - Agganci: `combat.js` (una riga in `_chiudi`, come il seguito), `save.js`, `index.html`; `main.js` poche righe (controllo

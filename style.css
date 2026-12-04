@@ -349,6 +349,7 @@ html, body {
 #menu-avvio .modo input { position: absolute; left: 12px; top: 14px; margin: 0; accent-color: #c8a030; }
 #menu-avvio .riga { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
 #menu-avvio .riga.usanze input { accent-color: #c8a030; margin: 0 6px 0 0; }
+#menu-avvio .riga.arco .arco-riga { flex-basis: 100%; font-size: 0.85em; opacity: 0.75; font-style: italic; }
 #menu-avvio .riga[hidden], #menu-avvio .avviso[hidden] { display: none; }
 #menu-avvio .seme { width: 14ch; margin-left: 6px; }
 #menu-avvio .dove { margin-left: 6px; max-width: 100%; }

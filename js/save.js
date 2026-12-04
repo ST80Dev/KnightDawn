@@ -118,6 +118,7 @@ const Save = {
       sciolti: Knight.sciolti.map(x => ({ ...x })),
       affiliazioni: [...Knight.affiliazioni],
       seguito: (typeof Seguito !== 'undefined') ? Seguito.toJSON() : null,   // G5: apprendista, compagni, covi, stalle
+      archi: (typeof Archi !== 'undefined') ? Archi.toJSON() : null,         // G6: arco, gesta, titolo, ritiro
     };
   },
 
@@ -162,6 +163,7 @@ const Save = {
     Knight.sciolti       = Array.isArray(k.sciolti) ? k.sciolti.map(x => ({ ...x })) : [];
     Knight.affiliazioni  = Array.isArray(k.affiliazioni) ? k.affiliazioni.filter(x => typeof x === 'string') : [];
     if (typeof Seguito !== 'undefined') Seguito.fromJSON(k.seguito);   // i salvataggi di prima: seguito vuoto
+    if (typeof Archi !== 'undefined') Archi.fromJSON(k.archi, oggi);   // i salvataggi di prima: Sandbox, gesta vuote
 
     Calendar.fromJSON(blob.calendar);
     if (typeof Events !== 'undefined' && Events.fromJSON) Events.fromJSON(blob.events);
@@ -198,7 +200,7 @@ const Save = {
     const row = {
       slot,
       player_name: Knight.nome,
-      label: Calendar.formatCompatto(),
+      label: (typeof Archi !== 'undefined' && Archi.ritirato ? 'ritirato · ' : '') + Calendar.formatCompatto(),   // G6: Storia chiusa col ritiro
       updated_at: new Date().toISOString(),
       data: this.buildBlob(),
     };
