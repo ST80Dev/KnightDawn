@@ -764,13 +764,15 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     }
     // Travetti sotto la gronda, davanti e dietro (non sotto la paglia, che non li lascia vedere, né sul tetto piatto).
     if (falda > 0 && T0 && !T0.paglia && muro !== 'legno' && rndCasa(c, 11)() < DETTAGLI_CASA.travetti) {
-      const L = 0.46, y = gronda - T0.spessore + T0.alza - falda * L - 0.08, n = Math.max(2, Math.round((2 * a - 0.6) / 0.85));
+      // Inclinati come la falda e a contatto col suo intradosso (prima orizzontali, sotto il punto più basso: vicino al
+      // muro restava un vuoto e da sotto sembravano sospesi, segnalazione del 04/12/2026).
+      const L = 0.46, xc = L / 2 - 0.05, y = gronda - T0.spessore + T0.alza - falda * xc - 0.075, n = Math.max(2, Math.round((2 * a - 0.6) / 0.85));
       for (const j of [1, -1]) {
         if (j < 0 && !retro) continue;
         for (let k = 0; k <= n; k++) {
           const t = -a + 0.3 + (2 * a - 0.6) * k / n;
           dettagli.push({ tipo: 'trave', u: c[0] + s[0] * t + f[0] * j * (bT + L / 2 - 0.05), v: c[1] + s[1] * t + f[1] * j * (bT + L / 2 - 0.05), y,
-            fu: f[0], fv: f[1], sx: 0.11, sy: 0.13, sz: L });
+            fu: f[0], fv: f[1], sx: 0.11, sy: 0.13, sz: L, pend: j * Math.atan(falda) });
         }
       }
     }
@@ -1319,6 +1321,17 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
         parti.pietra.push(prisma(q4(Rp), q4(Rp), pav - 0.3, yT - 0.35));
         const q = pt(t, b + prof);
         scatole.push({ cu: q[0], cv: q[1], au: s[0], av: s[1], hl: 0.3, hw: 0.3 });
+      }
+      // Archi a tutto sesto fra i pilastri: per ogni campata conci dall'arco fino sotto la terrazza (arco e pennacchi).
+      for (let i = 0; i < nP; i++) {
+        const ta = t0 + (t1 - t0) * i / nP + 0.28, tb = t0 + (t1 - t0) * (i + 1) / nP - 0.28, rA = (tb - ta) / 2, tm = (ta + tb) / 2;
+        const yI = Math.min(yT - 0.4 - rA, yT - 0.9), NA = 6;
+        for (let kk = 0; kk < NA; kk++) {
+          const a0 = Math.PI * kk / NA, a1 = Math.PI * (kk + 1) / NA;
+          const x0 = tm - Math.cos(a0) * rA, x1 = tm - Math.cos(a1) * rA, y0 = yI + Math.sin(a0) * rA, y1 = yI + Math.sin(a1) * rA;
+          const Ra = [[x0, b + prof - 0.25], [x1, b + prof - 0.25], [x1, b + prof + 0.25], [x0, b + prof + 0.25]].map(([t, d]) => pt(t, d));
+          parti.pietra.push(prisma(q4(Ra), q4(Ra), yT - 0.38, [y0, y1, y1, y0]));   // intradosso inclinato lungo l'arco
+        }
       }
       const Rl = [[t0 - 0.3, b], [t1 + 0.3, b], [t1 + 0.3, b + prof + 0.3], [t0 - 0.3, b + prof + 0.3]].map(([t, d]) => pt(t, d));
       parti.pietra.push(prisma(q4(Rl), q4(Rl), yT - 0.4, yT));
@@ -2047,7 +2060,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       if (!zone.has(k)) zone.set(k, []);
       zone.get(k).push(d);
     }
-    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), qr = new THREE.Quaternion(), yAx = new THREE.Vector3(0, 1, 0), zAx = new THREE.Vector3(0, 0, 1), sc = new THREE.Vector3(), p3 = new THREE.Vector3();
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), qr = new THREE.Quaternion(), yAx = new THREE.Vector3(0, 1, 0), zAx = new THREE.Vector3(0, 0, 1), xAx = new THREE.Vector3(1, 0, 0), sc = new THREE.Vector3(), p3 = new THREE.Vector3();
     let istanze = 0;
     for (const lista of zone.values()) {
       let cu = 0, cv = 0, cy = 0;
@@ -2068,6 +2081,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
           const nx = ux * d.fu - uz * d.fv, nz = uz * d.fu + ux * d.fv;
           q.setFromAxisAngle(yAx, Math.atan2(nx, nz));
           if (d.rot) q.multiply(qr.setFromAxisAngle(zAx, d.rot));          // travi oblique del graticcio
+          if (d.pend) q.multiply(qr.setFromAxisAngle(xAx, d.pend));         // travetti inclinati come la falda
           sc.set(d.sx ?? 1, d.sy ?? 1, d.sz ?? 1);
           im.setMatrixAt(i, m4.compose(p3.set(X(d.u, d.v) - lod.position.x, d.y - cy, Z(d.u, d.v) - lod.position.z), q, sc));
         });
