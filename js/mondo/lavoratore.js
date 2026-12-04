@@ -72,7 +72,10 @@ function apriDB() {
     r.onupgradeneeded = () => {
       for (const nome of ['carte', 'mondi']) if (!r.result.objectStoreNames.contains(nome)) r.result.createObjectStore(nome);
     };
-    r.onsuccess = () => risolvi(r.result);
+    // Un'altra scheda con il gioco di prima (database alla versione 1) blocca l'aggiornamento: niente attesa, si va
+    // avanti senza cache né mondi; le nostre connessioni si chiudono quando un'altra scheda chiede una versione nuova.
+    r.onblocked = () => rifiuta(new Error('database bloccato da un\'altra scheda'));
+    r.onsuccess = () => { r.result.onversionchange = () => r.result.close(); risolvi(r.result); };
     r.onerror = () => rifiuta(r.error);
   });
 }
