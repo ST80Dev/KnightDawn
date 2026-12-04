@@ -90,7 +90,8 @@ function oraOfferta() {
 const oraPer = (ore) => (ore === 'notte' ? 5 : ore === 'sera' ? 4 : 1);
 
 // Contesto: un luogo adatto all'offerta, due casate rivali, un sito di ogni tipo a 2 km.
-const CASATE = { 'casata.A': { id: 'casata.A', nome: 'Casata Alfa' }, 'casata.B': { id: 'casata.B', nome: 'Casata Beta' } };
+const CASATE = { 'casata.A': { id: 'casata.A', nome: 'Casata Alfa' }, 'casata.B': { id: 'casata.B', nome: 'Casata Beta' },
+  'casata.C': { id: 'casata.C', nome: 'Casata Gamma' } };
 function luogoPer(def, id = 'L1') {
   const d = def.offerta ? def.offerta.dove : { luogo: 'borgo' }, q = d.luogo || 'partenza';
   const dp = d.oltre != null ? d.oltre + 1000 : 0;
@@ -122,6 +123,8 @@ function contesto(def, extra) {
     casataDi: () => CASATE['casata.A'], rivaleDi: (id) => (id === 'casata.A' ? CASATE['casata.B'] : CASATE['casata.A']),
     nomeCasata: (id) => (CASATE[id] || {}).nome || id, notizie: notiziePer(def),
     guerraDi: (id) => (id === 'casata.A' ? { id: 'guerra.1', contro: 'casata.B' } : null),
+    // Lotto 8: la casata A è alleata della C, che ha la sede a 6 km.
+    alleatiDi: (id) => (id === 'casata.A' ? ['casata.C'] : []), sedeDi: (id) => (id === 'casata.C' ? { id: 'L9', x: 6000, z: 0 } : null),
   }), extra || {});
 }
 
@@ -176,6 +179,15 @@ function struttura(def) {
   if (ricompense.some(r => r.insegna && !(r.insegna > 0 && r.insegna <= 15))) err(id, 'ricompensa.insegna fuori da 1–15 punti');
   if (ricompense.some(r => r.covo) && !Object.values(tappe).some(t => t.dove && t.dove.covo)) err(id, 'ricompensa.covo senza una tappa al covo');
   if (def.serveApprendista && def.genere !== 'addestramento') err(id, 'serveApprendista in un incarico che non è di addestramento');
+  // Lotto 8: {alleato} e le tappe alla sede dell'alleata solo con offerta.alleato (che vuole un committente di casata).
+  const conAlleato = !!(def.offerta && def.offerta.alleato);
+  if (conAlleato && def.committente !== 'casata') err(id, 'offerta.alleato senza committente di casata');
+  if (conAlleato && !(def.offerta.alleato.entro > 0 && def.offerta.alleato.entro <= 40000)) err(id, 'offerta.alleato: serve «entro» (m), al più 40 km');
+  if (!conAlleato && JSON.stringify(def, (k, v) => (typeof v === 'function' ? undefined : v)).includes('{alleato}')) err(id, '{alleato} senza offerta.alleato');
+  for (const [tid, t] of Object.entries(tappe)) {
+    if (t.dove && t.dove.luogo === 'alleato' && !(t.dove.porta && conAlleato)) err(id, `tappa ${tid}: «luogo: alleato» vuole una porta e offerta.alleato`);
+  }
+  if (conAlleato && !Object.values(tappe).some(t => t.dove && t.dove.luogo === 'alleato')) err(id, 'offerta.alleato senza una tappa alla sede dell\'alleata');
   for (const t0 of [].concat(def.inizio)) {
     if (!tappe[t0]) err(id, `tappa d'inizio «${t0}» inesistente`);
     else if (tappe[t0].dove.qui) err(id, 'una tappa d\'inizio non può essere «qui»');
@@ -559,6 +571,9 @@ async function mondi(semi) {
           casataDi: (x, z) => f.casataDi(x, z), rivaleDi: (id) => { const r = f.rivali(id)[0]; return r ? f.perId.get(r) : null; } };
         // G4: in guerra con la prima rivale (offerta.guerra).
         base.guerraDi = (id) => { const r = f.rivali(id)[0]; return r ? { id: 'g.' + id, contro: r } : null; };
+        // Lotto 8: alleanze e sedi vere (come sedeDiCasata in main.js).
+        base.alleatiDi = (id) => f.alleati(id);
+        base.sedeDi = (id) => { const c = f.perId.get(id), l = c && carta.luoghi.find(q => q.id === c.sede); return l ? { id: 'l' + l.id, x: l.x, z: l.z } : null; };
         // G4: il fatto di una notizia nel luogo abitato più vicino oltre 1,5 km (le casate di lì e di qui coinvolte).
         if (def.offerta.notizia) {
           const n = def.offerta.notizia;
@@ -584,6 +599,7 @@ async function mondi(semi) {
           if (t.dove.sito) mete.push(ctx.trovaSito(t.dove.sito, t.dove.entro, luogo));
           if (t.dove.notizia) mete.push(Incarichi._notiziaPer(def, ctx));
           if (t.dove.covo) mete.push(Incarichi.covoVicino(ctx, t.dove.entro, luogo));
+          if (t.dove.luogo === 'alleato') mete.push(Incarichi.chiPer(def, ctx).alleato.sede);
           if (t.dove.porta && t.dove.luogo === 'partenza') mete.push(p);
         }
         for (const s of mete) {
@@ -836,6 +852,34 @@ function seguitoIncarichi() {
   return [`Seguito: ${righe.join('; ')}${errori.length > n0 ? ' (ERRORI)' : ''}`];
 }
 
+// ─── 12. Lotto 8: incarichi fra alleati ──────────────────────────────────────────────────────────────────────────
+// Senza alleata (o con la sede non raggiungibile) non si offrono; la tappa alla sede dell'alleata si gioca lì e non altrove.
+function alleatiIncarichi() {
+  const righe = [], n0 = errori.length;
+  const fw = Incarichi._inFinestra; Incarichi._inFinestra = () => true;
+  try {
+    for (const def of Object.values(Incarichi.catalogo).filter(d => d.offerta && d.offerta.alleato)) {
+      preparaFase(def.fase, STATI_FASE[def.fase].at(-1)); defCorrente = def; oraOfferta();
+      if (!Incarichi.offribile(def, contesto(def))) { err(def.id, 'non si offre neanche con un\'alleata'); continue; }
+      if (Incarichi.offribile(def, contesto(def, { alleatiDi: () => [] }))) err(def.id, 'si offre senza alleate');
+      if (Incarichi.offribile(def, contesto(def, { raggiungibile: (a, b) => b.id !== 'L9' }))) err(def.id, 'si offre con la sede dell\'alleata irraggiungibile');
+      const ctx = contesto(def), ist = Incarichi.accetta(def.id, ctx);
+      if (!ist || !ist.alleato || ist.alleato.id !== 'casata.C') { err(def.id, 'accetta: alleata nell\'istanza'); continue; }
+      const [tid] = Object.entries(def.tappe).find(([, t]) => t.dove.luogo === 'alleato');
+      ist.aperte = [tid];
+      const meta = Incarichi.metaDi(ist, tid);
+      if (!meta || meta.id !== 'L9') err(def.id, 'la meta della tappa è la sede dell\'alleata');
+      const ruolo = def.tappe[tid].dove.porta;
+      if (!Incarichi.tappeAllaPorta(ruolo, { id: 'L9', x: 6000, z: 0 }).some(q => q.tid === tid)) err(def.id, 'la tappa non si apre alla porta dell\'alleata');
+      if (Incarichi.tappeAllaPorta(ruolo, ctx.luogo).some(q => q.tid === tid)) err(def.id, 'la tappa dell\'alleata si apre alla porta del committente');
+      if (!Incarichi.testo(def.tappe[tid].testo, ist).includes('Casata Gamma')) err(def.id, '{alleato} non diventa il nome dell\'alleata');
+      righe.push(def.id);
+      Incarichi.reset();
+    }
+  } finally { Incarichi._inFinestra = fw; Incarichi.reset(); }
+  return [`Alleati: ${righe.join(', ')}${errori.length > n0 ? ' (ERRORI)' : ''}`];
+}
+
 // ─── Esecuzione ──────────────────────────────────────────────────────────────
 (async () => {
   const { gradoDi } = await import(path.join(RADICE, 'js/mondo/fazioni.js'));
@@ -867,6 +911,7 @@ function seguitoIncarichi() {
   rivali();
   righe.push(...capitoloDiProva());
   righe.push(...seguitoIncarichi());
+  righe.push(...alleatiIncarichi());
   const cas = eventiCasuali();
   righe.push('', ...risalita());
   if (MONDI) righe.push(...await mondi(MONDI.split(',').map(Number)));

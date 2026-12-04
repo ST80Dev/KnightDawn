@@ -47,7 +47,10 @@
 //              (Seguito.donaAlCovo)),
 //            caso: [{ p, vai, reply, ricompensa }] | combat: { enemy, vittoria, sconfitta, fuga, resa, stallo, morte, altrimenti } }
 //   serveFatto: la scelta compare solo se il fatto è noto (lasciato da un altro incarico o evento); fatto: lo lascia.
-// Testi: {casata} e {rivale} diventano i nomi della casata committente e della sua rivale.
+// Testi: {casata} e {rivale} diventano i nomi della casata committente e della sua rivale; {alleato} quello dell'alleata.
+// Lotto 8, offerta.alleato = { entro } (committente 'casata'; sede dell'alleata entro `entro` m): l'incarico si offre solo se la casata del luogo ha un'alleata con la
+//   sede raggiungibile (ctx.alleatiDi(id) → [id], ctx.sedeDi(id) → { id: 'l<n>', x, z }; la più vicina); una tappa
+//   dove: { porta, luogo: 'alleato' } si gioca a quella porta della sede dell'alleata.
 //
 // Esperienza (docs/EARLY_GAME.md §2): decisa ma non ancora in codice. Le ricompense la portano già; il motore la passa a
 // Knight.aggiungiEsperienza(punti, chiave) se esiste, altrimenti la mette da parte in `espInAttesa` (nel salvataggio).
@@ -117,6 +120,7 @@ const Incarichi = {
     const n = chi && chi.notizia;
     return s.replace(/\{casata\}/g, (chi && chi.committente && chi.committente.nome) || 'il signore')
       .replace(/\{rivale\}/g, (chi && chi.rivale && chi.rivale.nome) || 'i loro nemici')
+      .replace(/\{alleato\}/g, (chi && chi.alleato && chi.alleato.nome) || 'gli alleati')
       .replace(/\{luogoNotizia\}/g, (n && n.nomeLuogo) || 'laggiù');
   },
   /** Committente e rivale per un'offerta in questo luogo. */
@@ -131,7 +135,24 @@ const Incarichi = {
       const nemico = g ? { id: g.contro, nome: ctx.nomeCasata ? ctx.nomeCasata(g.contro) : g.contro } : null;
       return { committente: g ? c : null, rivale: nemico, notizia, guerra: g ? g.id : null };
     }
-    return { committente: c || null, rivale: (c && ctx.rivaleDi && ctx.rivaleDi(c.id)) || null, notizia };
+    const rivale = (c && ctx.rivaleDi && ctx.rivaleDi(c.id)) || null;
+    if (def.offerta && def.offerta.alleato) return { committente: c || null, rivale, notizia, alleato: c ? this._alleatoPer(c, ctx, def.offerta.alleato.entro) : null };
+    return { committente: c || null, rivale, notizia };
+  },
+  /** Lotto 8: l'alleata della casata `c` con la sede raggiungibile più vicina al luogo → { id, nome, sede } o null. */
+  _alleatoPer(c, ctx, entro) {
+    if (!ctx.alleatiDi || !ctx.sedeDi) return null;
+    const luogo = ctx.luogo;
+    let meglio = null, dm = Infinity;
+    for (const id of ctx.alleatiDi(c.id) || []) {
+      const sede = ctx.sedeDi(id);
+      if (!sede || sede.id === luogo.id) continue;
+      if (ctx.raggiungibile && !ctx.raggiungibile(luogo, sede)) continue;
+      const d = Math.hypot(sede.x - luogo.x, sede.z - luogo.z);
+      if (entro != null && d > entro) continue;
+      if (d < dm) { dm = d; meglio = { id, nome: ctx.nomeCasata ? ctx.nomeCasata(id) : id, sede: { id: sede.id, x: sede.x, z: sede.z } }; }
+    }
+    return meglio;
   },
   /**
    * G4: la notizia a cui si lega un'offerta (offerta.notizia = { tipi, entro, eta, casata: 'qui', voce }): il fatto più
@@ -244,6 +265,7 @@ const Incarichi = {
     if (Object.values(def.tappe).some(t => t.dove.covo && !this.covoVicino(ctx, t.dove.entro, luogo))) return false;
     if (def.committente === 'casata' && !this.chiPer(def, ctx).committente) return false;
     if (def.offerta.notizia && !this._notiziaPer(def, ctx)) return false;
+    if (def.offerta.alleato && !this.chiPer(def, ctx).alleato) return false;
     // G4: una casata affida incarichi fino al rischio che la sua stima permette (ctx.contratti(id) → rischio massimo,
     // gradoDi(stima).contratti in fazioni.js; 0 = nessuno).
     if (def.committente === 'casata' && ctx.contratti) {
@@ -322,12 +344,15 @@ const Incarichi = {
     const ist = { id, aperte: [].concat(def.inizio), fatte: [], origine: { id: luogo.id, x: luogo.x, z: luogo.z },
       committente: chi.committente && { id: chi.committente.id, nome: chi.committente.nome },
       rivale: chi.rivale && { id: chi.rivale.id, nome: chi.rivale.nome },
+      alleato: chi.alleato ? { id: chi.alleato.id, nome: chi.alleato.nome } : null,
       notizia: chi.notizia && { id: chi.notizia.id, tipo: chi.notizia.tipo, x: chi.notizia.x, z: chi.notizia.z,
         nomeLuogo: chi.notizia.nomeLuogo || null },
       inizio: ora, scade: def.scadenza && !def.arco ? ora + def.scadenza : null, legami: {}, dentro: {} };
     for (const [tid, t] of Object.entries(def.tappe)) {
       if (t.dove.sito) { const s = ctx.trovaSito(t.dove.sito, t.dove.entro, luogo); ist.legami[tid] = { x: s.x, z: s.z, tipo: s.tipo, id: s.id }; }
       if (t.dove.covo) ist.legami[tid] = this.covoVicino(ctx, t.dove.entro, luogo);
+      // Lotto 8: la porta della sede dell'alleata (si gioca lì, la meta sulla Carta è quella).
+      if (t.dove.porta && t.dove.luogo === 'alleato' && chi.alleato) ist.legami[tid] = { ...chi.alleato.sede, tipo: 'porta' };
       // G4: dove è accaduto il fatto della notizia (tappa dove: { notizia: true }); si arriva come a un sito.
       if (t.dove.notizia && ist.notizia) ist.legami[tid] = { x: ist.notizia.x, z: ist.notizia.z, tipo: 'notizia', id: ist.notizia.id };
     }
@@ -363,7 +388,9 @@ const Incarichi = {
     for (const a of this.attivi) for (const tid of this.tappeAttive(a)) {
       const t = this.tappa(a, tid);
       if (t.dove.porta !== ruolo || !this.oraVa(t.ore)) continue;
-      const qui = t.dove.luogo === 'partenza' ? luogo && luogo.partenza : luogo && luogo.id === a.origine.id;
+      const qui = t.dove.luogo === 'partenza' ? luogo && luogo.partenza
+        : t.dove.luogo === 'alleato' ? luogo && a.legami[tid] && luogo.id === a.legami[tid].id
+        : luogo && luogo.id === a.origine.id;
       if (qui) out.push({ ist: a, tid });
     }
     return out;
