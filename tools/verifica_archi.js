@@ -12,7 +12,7 @@
 // 5. Ritiro: in Sandbox sì, ad arco in corso no, ad arco compiuto sì; dopo il ritiro nulla si muove.
 // 6. Salvataggio: toJSON/fromJSON; salvataggi di prima → Sandbox e gesta vuote; blob completo di save.js.
 // 7. Età: 14 anni all'inizio, 1 Luce = 1 anno, stagioni della vita e pesi degli incarichi, compleanni, fine naturale
-//    fra 55 e 62 (mediana, deterministica). 8. Fama: da 1 a 10, crescente con le gesta; albo. 9. Più trame nel menu.
+//    fra 55 e 62 (mediana, deterministica). 8. Fama da 0 a 100: curva, quattro carriere simulate, albo di prima. 9. Più trame.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -373,27 +373,66 @@ const ctx = (oggi, extra = {}) => ({ oggi, knight: Knight, nomeCasata: (id) => (
   ok(a1 === a2, 'fine naturale deterministica dal seme della vita');
 }
 
-// ─── 8. Fama ──────────────────────────────────────────────────────────────────
+// ─── 8. Fama (0–100) ──────────────────────────────────────────────────────────
 {
   cavaliere({ rango: 'errante' });
   const f0 = Archi.fama(ctx(0));
-  ok(f0.voto >= 1 && f0.voto <= 3, `cavaliere appena investito: fama ${f0.voto}`);
+  ok(f0.voto >= 0 && f0.voto <= 15, `cavaliere appena investito: fama ${f0.voto}`);
   cavaliere({ rango: 'veterano', onore: 8 });
   for (let i = 0; i < 40; i++) scontro('vittoria', 'umano', 'bandito', 'Vorn');
   for (let i = 0; i < 3; i++) scontro('vittoria', 'mitico', 'troll', 'Monte Cupo');
   for (let i = 0; i < 20; i++) Incarichi.chiusi.push({ id: 'x' + i, esito: 'riuscito', luogo: 'l1', quando: 0 });
   Archi.controlla(ctx(D));
   const f1 = Archi.fama(ctx(D));
-  ok(f1.voto >= 7 && f1.voto <= 9, `veterano con molte gesta: fama ${f1.voto} (${f1.punti} punti)`);
+  ok(f1.voto >= 65 && f1.voto <= 80, `veterano con molte gesta: fama ${f1.voto} (${f1.punti} punti)`);
   cavaliere({ rango: 'leggenda', onore: 10 });
   for (let i = 0; i < 80; i++) scontro('vittoria', 'umano', 'bandito', 'Vorn');
   for (let i = 0; i < 6; i++) scontro('vittoria', 'mitico', 'drago', 'Monte Cupo');
   for (let i = 0; i < 40; i++) Incarichi.chiusi.push({ id: 'y' + i, esito: 'riuscito', luogo: 'l1', quando: 0 });
-  ok(Archi.fama(ctx(D)).voto >= 9, 'una leggenda: fama 9–10');
+  const f2 = Archi.fama(ctx(D)).voto;
+  ok(f2 >= 80 && f2 <= 97, `rango leggenda con molte gesta, senza trama né seguito: fama ${f2}`);
   Knight.sciolti.push({ id: 'c1', giorno: 1, tradimento: true });
   ok(Archi.fama(ctx(D)).parole.includes('temuto'), 'un traditore famoso è temuto più che amato');
   const v = Archi.voceAlbo({ ...ctx(5 * Archi.ETA.giorniAnno), data: 'x' }, 'morte');
-  ok(v.nome === 'Prova' && v.anni === 19 && v.fama >= 1 && v.causa === 'morte', 'voce dell\'albo');
+  ok(v.nome === 'Prova' && v.anni === 19 && Number.isInteger(v.fama) && v.scala === 100 && v.causa === 'morte', 'voce dell\'albo');
+  // Curva: intera, crescente, mai 100 per carriere pensabili, distingue fini simili in alto.
+  let cresce = true;
+  for (let p = 1; p <= 600; p++) if (Archi.scalaFama(p) < Archi.scalaFama(p - 1)) cresce = false;
+  ok(cresce && Archi.scalaFama(0) === 0 && Archi.scalaFama(400) < 100, `curva crescente, 100 quasi irraggiungibile (400 punti: ${Archi.scalaFama(400)})`);
+  ok(Archi.scalaFama(160) - Archi.scalaFama(140) >= 3 && Archi.scalaFama(220) - Archi.scalaFama(180) >= 3, 'fra i grandi resta spazio (+20 punti → almeno +3)');
+  // Albo della scala di prima: ×10 e segnato.
+  const conv = Archi.convertiAlbo([{ nome: 'a', fama: 7 }, { nome: 'b', fama: 63, scala: 100 }, null]);
+  ok(conv.length === 2 && conv[0].fama === 70 && conv[0].stimata && conv[1].fama === 63 && !conv[1].stimata, 'albo di prima convertito');
+  // Storie simulate: quattro carriere, 200 vite ciascuna, gesta a caso nei loro intervalli.
+  const rng = (seme) => () => { seme = (seme * 1664525 + 1013904223) >>> 0; return seme / 4294967296; };
+  const tra = (r, a, b) => a + Math.floor(r() * (b - a + 1));
+  const CARRIERE = {
+    investito: { rango: ['errante'], vittorie: [0, 5], riusciti: [0, 2], mitici: [0, 0], onore: [-2, 3], diari: [0, 0], trama: 0, attesa: [0, 15] },
+    buona: { rango: ['esperto', 'maestro'], vittorie: [10, 25], riusciti: [6, 15], mitici: [0, 1], onore: [0, 6], diari: [0, 3], trama: 0.3, attesa: [40, 60] },
+    veterano: { rango: ['veterano'], vittorie: [30, 50], riusciti: [15, 25], mitici: [2, 4], onore: [4, 10], diari: [2, 6], trama: 0.5, attesa: [65, 80] },
+    leggenda: { rango: ['leggenda'], vittorie: [60, 100], riusciti: [30, 50], mitici: [5, 8], onore: [8, 15], diari: [5, 10], trama: 1, attesa: [85, 97] },
+  };
+  const tab = [];
+  for (const [nome, C] of Object.entries(CARRIERE)) {
+    const voti = [];
+    for (let i = 1; i <= 200; i++) {
+      const r = rng(i * 104729 + nome.length);
+      cavaliere({ rango: C.rango[tra(r, 0, C.rango.length - 1)], onore: tra(r, ...C.onore) });
+      for (let j = tra(r, ...C.vittorie); j > 0; j--) scontro('vittoria', 'umano', 'bandito', 'Vorn');
+      for (let j = tra(r, ...C.mitici); j > 0; j--) scontro('vittoria', 'mitico', 'troll', 'Monte Cupo');
+      for (let j = tra(r, ...C.riusciti); j > 0; j--) Incarichi.chiusi.push({ id: 'z' + j, esito: 'riuscito', luogo: 'l1', quando: 0 });
+      Archi.gesta.diariPieni = tra(r, ...C.diari);
+      if (r() < C.trama) { Archi.arco = 'campagna'; Archi.stato = 'compiuto'; }
+      Archi.controlla(ctx(D));
+      voti.push(Archi.fama(ctx(D)).voto);
+    }
+    voti.sort((a, b) => a - b);
+    const med = voti[100], p10 = voti[20], p90 = voti[180];
+    ok(med >= C.attesa[0] && med <= C.attesa[1], `${nome}: mediana ${med} in ${C.attesa.join('–')}`);
+    ok(voti[199] < 100, `${nome}: mai 100 (max ${voti[199]})`);
+    tab.push(`${nome.padEnd(10)} 10° ${String(p10).padStart(2)} · mediana ${String(med).padStart(2)} · 90° ${String(p90).padStart(2)} · max ${voti[199]}   (attesa ${C.attesa.join('–')})`);
+  }
+  if (STORIE) console.log('Fama su storie simulate (200 vite per carriera):\n  ' + tab.join('\n  '));
 }
 
 // ─── 9. Più trame ─────────────────────────────────────────────────────────────

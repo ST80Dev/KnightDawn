@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import { approdiCarta, pontileScena } from '../mondo/scena.js';
 import { hash2 } from '../mondo/rumore.js';
+import { SUOLO_PROVA, creaPiedeMura } from './edifici3d.js';
 
 export const APPRODI = {
   pontile: {
@@ -215,6 +216,18 @@ export function creaApprodo(suolo, ap, cx, cz, carta) {
   }
 
   const misure = { case: 0, edifici: 0, chiamate: 0, triangoli: 0 };
+  if (SUOLO_PROVA && impalcato) {
+    // Fascia al piede del capo a terra (?suolo=prova): terra calpestata ed erba attorno all'attacco del pontile, fino
+    // all'acqua (sotto il pelo niente).
+    const { ds } = impalcato, w = P.largo / 2, d1 = 0.4;
+    const Q = [[ds, -w], [d1, -w], [d1, w], [ds, w]].map(([d, o]) => [sx + vx * d + lx * o, sz + vz * d + lz * o]);
+    const N = [[-lx, -lz], [vx, vz], [lx, lz], [-vx, -vz]];
+    const piede = creaPiedeMura({ linee: [{ punti: Q, chiusa: true, normali: N, fuori: 0, largo: [0.6, 1.3] }],
+      escludi: (u, v) => quota(u, v) < pelo + 0.05, quota, X: (u) => u, Z: (u, v) => v, seme: seme ^ 0x91ed,
+      pietra: '#8a7f6e', nome: `approdo-${ap.id}-piede` });
+    oggetto.add(piede.object);
+    misure.chiamate += piede.chiamate; misure.triangoli += piede.triangoli;
+  }
   if (parti.length) {
     const g = unisci(parti);
     const m = new THREE.Mesh(g, materiali().legno);
