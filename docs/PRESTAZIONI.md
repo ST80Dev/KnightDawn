@@ -526,3 +526,11 @@ usano un rettangolo stretto attorno al poligono della tessera (`rettangoloSagoma
 vicine tengono il poligono. Le sagome del blocco si diradano da 220 m invece che da 300 (`SAGOME_DIRADA.da`, deciso dal
 cardine; l'abete pieno resta fino a 60 m). Headless nel bosco, media di 8 direzioni: triangoli 995 → 836 mila (sagome
 lontane 181 → 36 mila), chiamate 144 invariate; il diradamento avviene nello shader e non cambia i triangoli contati.
+
+### Cespuglio medio lontano (04/12/2026)
+
+Il cespuglio a dettaglio medio (fino a 160 m, ~400 istanze nel bosco) ha ora un terzo livello oltre i 60 m: lo stesso
+cespuglio senza le schegge del bordo, che a quella distanza non arrivano a un pixel. I numeri a caso del livello medio sono
+registrati e riletti, così i ciuffi restano negli stessi posti e il passaggio a 60 m non fa saltare la forma; le altre 19
+specie restano identiche al bit (verifica in Node). Triangoli per cespuglio 124/132 → 80. Headless nel bosco, media di 8
+direzioni: cespugli medi 52 → 34 mila triangoli, totale 836 → 818 mila (−2 %), chiamate 144 → 146 (un livello in più).
