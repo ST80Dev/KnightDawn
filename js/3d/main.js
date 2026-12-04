@@ -1532,6 +1532,11 @@ function raccontaNotizia(x, z, chi) {
   riceviNotizia(n, chi, true);
   return n.testo;
 }
+/** G4, per gli incarichi legati ai fatti del mondo: che cosa si sa nel luogo `id` adesso ([{ fatto, certezza }]). */
+function notizieDelLuogo(id) {
+  if (!inStoria() || typeof News === 'undefined' || !News._collegamento || !News.fatti?.length || !id) return [];
+  return News.notizieA(id, passoDiGioco());
+}
 /** Quando: «oggi», «ieri», «N giorni fa». */
 function quantoFa(passo) {
   const g = Math.floor(passoDiGioco() / CALENDAR.PASSI_PER_GIORNO) - Math.floor(passo / CALENDAR.PASSI_PER_GIORNO);
@@ -1630,7 +1635,8 @@ function annunciaLuoghi(x, z) {
 }
 const contestoEventi = () => ({ casata: nomeCasata(), luogo: luogoAperto, edificio: edificioAperto, dormi: dormiNelBorgo, notizia: annotaNotizia, mangia: mangiaSulPosto,
   trovaSito, storia: inStoria(), casataPartenza: casataPartenza(), casataDi, rivaleDi, rivaliDi: (id) => casate?.rivali(id) ?? [],
-  nomeCasata: (id) => casate?.perId.get(id)?.nome ?? id, fazione: _fazioneEvento ?? contestoFazione() });
+  nomeCasata: (id) => casate?.perId.get(id)?.nome ?? id, fazione: _fazioneEvento ?? contestoFazione(),
+  notizie: notizieDelLuogo, saNotizia: (id) => { const f = News.sappi?.(id); if (f) conosciNomiSentiti(News.testoVero(f)); } });
 
 // Scrittoio (J): i fogli delle notizie che il cavaliere ha ricevuto, dal più recente. Mentre è aperto il gioco è fermo.
 const scrittoio = creaScrittoio({
@@ -2024,7 +2030,7 @@ const ctxIncarichi = (luogo = luogoAperto) => Events._ctx({ ...contestoEventi(),
 // posti non esistono più (mondo cambiato); ogni tanto, quelli la cui meta non si raggiunge più dalla posizione del
 // cavaliere (Incarichi.annulla, nota nella cronaca e nel diario).
 function postoEsiste(p) {
-  if (!carta || p.id == null) return true;
+  if (!carta || p.id == null || p.tipo === 'notizia') return true;   // il luogo di un fatto: un punto del mondo, c'è sempre
   const vicino = (q) => q && Math.hypot(q.x - p.x, q.z - p.z) < 60;
   if (p.tipo === 'origine' || p.tipo === 'porta') {
     const id = String(p.id), n = +id.slice(1);

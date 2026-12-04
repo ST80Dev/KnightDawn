@@ -140,7 +140,7 @@ function cono(r, h, lati, y, scuro, chiaro, { seme = 1, frastaglio = 0.15, x = 0
  * mescolate a quelle dei ciuffi: niente aspetto a palle sfaccettate. Dentro e sotto più scuro (ombra delle foglie).
  */
 function chioma({ x = 0, y, z = 0, a, b, c = a, ciuffi, raggio, dettaglio = 1, scuro, chiaro, rnd, morbido = 0.75,
-  pieno = 0.55, sotto = 0.35, schegge = 0, inviluppo = null, leggero = false }) {
+  pieno = 0.55, sotto = 0.35, schegge = 0, inviluppo = null, leggero = false, senzaSchegge = false }) {
   const parti = [];
   // Luce e colore secondo l'inviluppo dell'intera chioma (se dato): un albero fatto di gruppi di foglie si illumina
   // come una chioma sola, non come tante palle.
@@ -189,7 +189,8 @@ function chioma({ x = 0, y, z = 0, a, b, c = a, ciuffi, raggio, dettaglio = 1, s
         do { qx = rnd() * 2 - 1; qy = rnd() * 2 - 1; qz = rnd() * 2 - 1; q2 = qx * qx + qy * qy + qz * qz; } while (q2 > 1);
         g.translate(px + qx * r * 0.8, py + qy * r * 0.6, pz + qz * r * 0.8);
         g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3));
-        pezzi.push(g);
+        // `senzaSchegge`: stessi numeri a caso, stesso nucleo, schegge scartate (il livello lontano di una forma media).
+        if (senzaSchegge) g.dispose(); else pezzi.push(g);
       }
       geo = unisci(pezzi);
     } else {
@@ -726,24 +727,35 @@ function creaModelli() {
   ];
   // Cespugli (richiesta dell'utente: «pezzi vuoti, fatti da più elementi, non un blocco unico come un masso»):
   // 3–5 ciuffi distinti su rametti dalla base, con spazi in mezzo.
-  const cesp = (n, larg, alt, ciuffi, det) => {
+  const cesp = (n, larg, alt, ciuffi, det, g = rnd, nudo = false) => {
     const parti = [];
     for (let k = 0; k < n; k++) {
       // Ciuffi bassi: il più basso tocca terra, gli altri a altezze diverse; nessuno sospeso sopra un gambo. Ciuffi
       // ravvicinati e uno al centro (richiesta dell'utente: «sembrano mezzi spogli»): vuoti piccoli, non trasparenze.
-      const an = (k / n) * Math.PI * 2 + rnd() * 1.2, d = k === 1 ? 0 : larg * (0.15 + 0.45 * rnd()), r = 0.3 + 0.18 * rnd();
-      const h = Math.max(r * 0.55, alt * (k === 0 ? 0.15 : 0.2 + 0.5 * rnd()));
+      const an = (k / n) * Math.PI * 2 + g() * 1.2, d = k === 1 ? 0 : larg * (0.15 + 0.45 * g()), r = 0.3 + 0.18 * g();
+      const h = Math.max(r * 0.55, alt * (k === 0 ? 0.15 : 0.2 + 0.5 * g()));
       const x = Math.cos(an) * d, z = Math.sin(an) * d;
-      parti.push(...chioma({ x, y: h, z, a: r, b: r * (0.7 + 0.3 * rnd()), ciuffi, raggio: [0.3, 0.46], dettaglio: det,
-        scuro: C[0], chiaro: C[1], rnd, sotto: 0.3, pieno: 0.3, morbido: 0.6, schegge: det ? 6 : 2,
+      parti.push(...chioma({ x, y: h, z, a: r, b: r * (0.7 + 0.3 * g()), ciuffi, raggio: [0.3, 0.46], dettaglio: det,
+        scuro: C[0], chiaro: C[1], rnd: g, sotto: 0.3, pieno: 0.3, morbido: 0.6, schegge: det ? 6 : 2, senzaSchegge: nudo,
         inviluppo: { x: 0, y: alt * 0.5, z: 0, a: larg + 0.3, b: alt * 0.7 + 0.2, c: larg + 0.3 } }));
       if (det) parti.push(ramoVerso(0, 0, 0, x * 0.85, h - r * 0.5, z * 0.85, 0.035, 0.015, COL.corteccia, 3));
     }
     return unisci(parti);
   };
+  // Oltre 60 m (PRESTAZIONI.md, «Cespuglio medio lontano»): lo stesso cespuglio medio senza le schegge del bordo, che a quella distanza
+  // non arrivano a un pixel. Stessi numeri a caso (registrati e riletti): ciuffi negli stessi posti, nessun salto.
+  const cespMedio = (n, larg, alt) => {
+    const valori = [], g = () => { const v = rnd(); valori.push(v); return v; };
+    const medio = cesp(n, larg, alt, 1, 0, g);
+    let i = 0;
+    return [medio, cesp(n, larg, alt, 1, 0, () => valori[i++], true)];
+  };
+  const vicini = [cesp(6, 0.9, 0.9, 2, 1), cesp(5, 0.75, 1.0, 2, 1)];
+  const [cm1, cl1] = cespMedio(4, 0.9, 0.9), [cm2, cl2] = cespMedio(4, 0.75, 1.0);
   M.cespuglio = [
-    { fino: 35, varianti: [cesp(6, 0.9, 0.9, 2, 1), cesp(5, 0.75, 1.0, 2, 1)] },
-    { fino: 160, varianti: [cesp(4, 0.9, 0.9, 1, 0), cesp(4, 0.75, 1.0, 1, 0)] },
+    { fino: 35, varianti: vicini },
+    { fino: 60, varianti: [cm1, cm2] },
+    { fino: 160, varianti: [cl1, cl2] },
   ];
   M['arbusto alto'] = [
     { fino: 35, varianti: [unisci(chioma({ y: 0.35, a: 1.4, b: 0.45, ciuffi: 8, raggio: [0.4, 0.6], scuro: MG[0], chiaro: MG[1], rnd, sotto: 0, pieno: 0.3 }))] },

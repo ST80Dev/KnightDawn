@@ -348,6 +348,28 @@ ogni scelta senza errori). Qui solo ciò che il giocatore scopre.
 
 Non ancora: candidati negli accampamenti di soldati e mercanti (non hanno porte), recupero del deposito di un covo perso.
 
+### Lotto G4: incarichi legati ai fatti del mondo
+
+Motore (`js/incarichi.js`): `offerta.notizia = { tipi, entro, eta, casata: 'qui', voce }`: l'offerta c'è solo se nel
+luogo si sa per certo (`ctx.notizie`, cioè `News.notizieA` in main.js) un fatto recente di quei tipi, entro `entro` m,
+accaduto da al più `eta` Passi, raggiungibile; con `casata: 'qui'` la casata del luogo dev'essere fra i protagonisti. Il
+fatto si lega all'istanza (`ist.notizia`); la tappa `dove: { notizia: true }` porta dove è accaduto (come un sito);
+`{luogoNotizia}` nei testi è il suo nome. Accettando, il cavaliere sa il fatto per certo (`News.sappi`). Nuovi luoghi
+d'offerta: `monastero`, `abitato` (borghi, villaggi e monasteri fuori dal borgo di partenza). Verifica: tipi di fatto
+noti, `entro` ed `eta`, `{luogoNotizia}` solo con una notizia; nei mondi un fatto nel luogo abitato più vicino.
+
+| Incarico | Rischio | Offerta | Notizia | Tappe | Ricompensa |
+|---|---|---|---|---|---|
+| `errante.razziati` | 2 | locanda di un villaggio, 60 % | razzia entro 10 km, ultimi 10 giorni | case bruciate (giorno) → sciacallo (ladro) o fienile → locanda | 4 oro, Onore +1; aiutare col tetto: Onore +2 |
+| `errante.carestia` | 2 | cappella di un monastero, 60 % | carestia entro 15 km, ultimi 30 giorni | mulino (max 12 km) → affamati per strada → il paese | 3 oro, Onore +2; all'uomo del signore 6 oro; venderlo 12 oro, Onore −2 |
+| `errante.assedio` | 4 | palazzo di un borgo, 50 %, casata | assedio iniziato entro 30 km, ultimi 20 giorni, casata del luogo coinvolta | fra i fuochi di notte (strisciare o soldato) → sentinella → capitano → palazzo | 20 oro, stima +2, rancore −1 |
+| `errante.battaglia` | 3 | taverna ovunque fuori dal borgo di partenza, 50 % | battaglia entro 12 km, ultimi 6 giorni | il campo (Volontà −10) → spogliatori (banda o 5 oro) → il figlio → taverna | 6 oro, Onore +1; solo l'anello: Onore −1 |
+
+Trame: dopo la razzia un contadino ferito manda a cercare la sorella (sciacalli fra le macerie, un tetto da rifare);
+i frati mandano grano al paese della carestia (affamati sulla strada, l'uomo del signore che vuole «custodirlo», la
+tentazione di venderlo); il castellano manda una lettera al capitano oltre le linee dell'assedio; una madre manda a
+cercare il figlio sul campo della battaglia (spogliatori di cadaveri, il ragazzo vivo sotto un carro).
+
 ### Lotti successivi (proposta)
 
 - **Lotto 8**: approdo e barca (d'accordo con G2), altri incarichi di servizio (scorta del signore, messaggi fra

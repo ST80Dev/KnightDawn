@@ -50,7 +50,11 @@ const TIPI_SITO = ['villaggio', 'ovile', 'mulino', 'eremo', 'rovina', 'grotta', 
   'accampamento', 'capanna'];
 const ORE = [undefined, 'giorno', 'sera', 'notte'];
 const FINI = new Set(['riuscito', 'fallito']);
-const LUOGHI = ['partenza', 'borgo', 'villaggio', 'ovunque'];
+// Tipi dei fatti del mondo che si muove (docs/NEWS_SYSTEM.md).
+const TIPI_FATTO = ['guerra.dichiarata', 'guerra.finita', 'scaramuccia', 'razzia', 'assedio.iniziato', 'assedio.finito', 'borgo.preso',
+  'battaglia', 'ribellione', 'alleanza.fatta', 'alleanza.rotta', 'unione.formata', 'unione.sciolta', 'matrimonio', 'morte', 'erede',
+  'casata.estinta', 'carestia'];
+const LUOGHI = ['partenza', 'borgo', 'villaggio', 'ovunque', 'monastero', 'abitato'];
 
 // ─── Stati del cavaliere ─────────────────────────────────────────────────────
 const STATI = {
@@ -90,14 +94,22 @@ const CASATE = { 'casata.A': { id: 'casata.A', nome: 'Casata Alfa' }, 'casata.B'
 function luogoPer(def, id = 'L1') {
   const d = def.offerta.dove, q = d.luogo || 'partenza';
   const dp = d.oltre != null ? d.oltre + 1000 : 0;
-  return { id, x: 0, z: 0, tipo: q === 'villaggio' ? 'villaggio' : 'borgo', partenza: q === 'partenza' || (q === 'ovunque' && dp === 0), dalPartenza: dp };
+  return { id, x: 0, z: 0, tipo: q === 'villaggio' ? 'villaggio' : q === 'monastero' ? 'monastero' : 'borgo',
+    partenza: q === 'partenza' || (q === 'ovunque' && dp === 0), dalPartenza: dp };
+}
+// G4: per un'offerta legata a una notizia, il fatto giusto a 1,5 km, certo nel luogo, appena accaduto (casata A coinvolta).
+function notiziePer(def) {
+  const n = def.offerta.notizia;
+  if (!n) return () => [];
+  const spp = G('CALENDAR').SECONDI_PER_PASSO;
+  return () => [{ certezza: 'certa', fatto: { id: 'prova.' + def.id, tipo: n.tipi[0], passo: Incarichi.minutiOra() * 60 / spp, x: 1500, z: 0, casate: ['casata.A', 'casata.B'], nomeLuogo: 'Prova' } }];
 }
 function contesto(def, extra) {
   return Object.assign(Events._ctx({
     storia: true, luogo: luogoPer(def),
     trovaSito: (tipi) => ({ x: 2000, z: 0, tipo: tipi[0] }),
     casataDi: () => CASATE['casata.A'], rivaleDi: (id) => (id === 'casata.A' ? CASATE['casata.B'] : CASATE['casata.A']),
-    nomeCasata: (id) => (CASATE[id] || {}).nome || id,
+    nomeCasata: (id) => (CASATE[id] || {}).nome || id, notizie: notiziePer(def),
   }), extra || {});
 }
 
@@ -128,6 +140,14 @@ function struttura(def) {
   if (def.fase === 'veglia' && o && (o.luogo || 'partenza') !== 'partenza') err(id, 'nella Veglia gli incarichi stanno nel borgo di partenza');
   if (def.fase === 'veglia' && def.committente) err(id, 'nella Veglia niente committenti di casata (incarichi semplici)');
   for (const e of def.esclude || []) if (!Incarichi.catalogo[e]) err(id, `esclude un incarico inesistente «${e}»`);
+  const nz = def.offerta && def.offerta.notizia;
+  if (nz) {
+    if (!Array.isArray(nz.tipi) || !nz.tipi.length || nz.tipi.some(t => !TIPI_FATTO.some(f => f === t || f.startsWith(t + '.')))) err(id, 'notizia: tipi di fatto sconosciuti');
+    if (!(nz.entro > 0) || !(nz.eta > 0)) err(id, 'notizia: servono «entro» (m) ed «eta» (Passi)');
+    if (nz.casata === 'qui' && def.committente !== 'casata') err(id, 'notizia: «casata: qui» senza committente di casata');
+    if (def.fase === 'veglia') err(id, 'notizia: nella Veglia il mondo non si muove ancora');
+    if (/\{luogoNotizia\}/.test(def.offerta.voce?.testo ?? '')) err(id, 'notizia: la voce negli avvisi non riempie {luogoNotizia}');
+  } else if (JSON.stringify(def, (k, v) => (typeof v === 'function' ? undefined : v)).includes('{luogoNotizia}')) err(id, '{luogoNotizia} senza notizia');
   for (const t0 of [].concat(def.inizio)) {
     if (!tappe[t0]) err(id, `tappa d'inizio «${t0}» inesistente`);
     else if (tappe[t0].dove.qui) err(id, 'una tappa d\'inizio non può essere «qui»');
@@ -137,8 +157,9 @@ function struttura(def) {
     err(id, `la tappa «${nome}» ha il nome di una parola del motore: «vai: '${nome}'» non la apre`);
   for (const [tid, t] of Object.entries(tappe)) {
     const dove = t.dove || {};
-    const tipi = ['porta', 'sito', 'fuori', 'qui', 'carro', 'scorta'].filter(k => dove[k]);
-    if (tipi.length !== 1) err(id, `tappa ${tid}: «dove» deve avere uno solo fra porta, sito, fuori, qui, carro, scorta`);
+    const tipi = ['porta', 'sito', 'fuori', 'qui', 'carro', 'scorta', 'notizia'].filter(k => dove[k]);
+    if (tipi.length !== 1) err(id, `tappa ${tid}: «dove» deve avere uno solo fra porta, sito, fuori, qui, carro, scorta, notizia`);
+    if (dove.notizia && !def.offerta.notizia) err(id, `tappa ${tid}: va al luogo di una notizia, ma l'offerta non ne chiede una`);
     if (dove.scorta) {
       const e = t.esiti || {};
       const servono = ['arrivato', 'sparito', 'abbandonato', 'ricomincia', ...(dove.insegui ? ['raggiunto'] : [])];
@@ -477,6 +498,7 @@ async function mondi(semi) {
     const p = carta.luoghi.find(l => l.partenza);
     // I luoghi con le porte, come li vede il motore 3D: rocche e città (borghi) e villaggi.
     const luoghi = [...carta.luoghi.filter(l => l.tipo === 'rocca' || l.tipo === 'citta').map(l => ({ id: 'l' + l.id, x: l.x, z: l.z, tipo: 'borgo', partenza: !!l.partenza })),
+      ...carta.luoghi.filter(l => l.tipo === 'monastero').map(l => ({ id: 'l' + l.id, x: l.x, z: l.z, tipo: 'monastero', partenza: false })),
       ...carta.siti.filter(s => s.tipo === 'villaggio').map(s => ({ id: 's' + s.id, x: s.x, z: s.z, tipo: 'villaggio', partenza: false }))]
       .map(l => ({ ...l, dalPartenza: Math.hypot(l.x - p.x, l.z - p.z) }));
     const conti = [];
@@ -486,6 +508,15 @@ async function mondi(semi) {
         preparaFase(def.fase, STATI_FASE[def.fase].at(-1));
         defCorrente = def; oraOfferta();
         const base = { luogo, casataDi: (x, z) => f.casataDi(x, z), rivaleDi: (id) => { const r = f.rivali(id)[0]; return r ? f.perId.get(r) : null; } };
+        // G4: il fatto di una notizia nel luogo abitato più vicino oltre 1,5 km (le casate di lì e di qui coinvolte).
+        if (def.offerta.notizia) {
+          const n = def.offerta.notizia;
+          const altro = luoghi.filter(q => q !== luogo && Math.hypot(q.x - luogo.x, q.z - luogo.z) > 1500)
+            .reduce((m, q) => (!m || Math.hypot(q.x - luogo.x, q.z - luogo.z) < Math.hypot(m.x - luogo.x, m.z - luogo.z) ? q : m), null);
+          const spp = G('CALENDAR').SECONDI_PER_PASSO;
+          base.notizie = () => (altro ? [{ certezza: 'certa', fatto: { id: 'm.' + altro.id, tipo: n.tipi[0], passo: Incarichi.minutiOra() * 60 / spp,
+            x: altro.x, z: altro.z, casate: [f.casataDi(altro.x, altro.z)?.id, f.casataDi(luogo.x, luogo.z)?.id].filter(Boolean), nomeLuogo: 'x' } }] : []);
+        }
         // Come il motore 3D (main.js, trovaSito e ctxIncarichi): siti scelti fra quelli raggiungibili, porta di partenza raggiungibile.
         const ctx = contesto(def, { ...base, raggiungibile, partenza: p,
           trovaSito: (tipi, entro, da) => Incarichi.sitoVicino(carta.siti, tipi, entro, da, (s) => raggiungibile(da, s)) });
@@ -500,6 +531,7 @@ async function mondi(semi) {
         const mete = [];
         for (const t of Object.values(def.tappe)) {
           if (t.dove.sito) mete.push(ctx.trovaSito(t.dove.sito, t.dove.entro, luogo));
+          if (t.dove.notizia) mete.push(Incarichi._notiziaPer(def, ctx));
           if (t.dove.porta && t.dove.luogo === 'partenza') mete.push(p);
         }
         for (const s of mete) {
