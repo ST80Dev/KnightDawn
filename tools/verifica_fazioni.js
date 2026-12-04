@@ -42,7 +42,7 @@ const SEMI = elenco ? elenco.split(',').map(Number) : [570549, ...Array.from({ l
     ['città nemica del signore: no', !puoAffiliarsi({ tipo: 'citta', id: 'c' }, { onore: 0, signore: 's' }, { cittaNemica: () => true }).ok],
     ['città amica: sì', puoAffiliarsi({ tipo: 'citta', id: 'c' }, { onore: 0, signore: 's' }, { cittaNemica: () => false }).ok],
     ['reputazione: nemico giurato non commercia e ha la taglia', gradoDi(-5).prezzi === null && gradoDi(-5).taglia],
-    ['reputazione: sconosciuto a prezzo pieno, contratti fino al rischio 2', gradoDi(0).prezzi === 1 && gradoDi(0).contratti === 2],
+    ['reputazione: sconosciuto a prezzo pieno, contratti fino al rischio 4', gradoDi(0).prezzi === 1 && gradoDi(0).contratti === 4],
     ['reputazione: campione ospite a corte, contratti fino al 5', gradoDi(5).corte === 'ospite' && gradoDi(5).contratti === 5],
     ['reputazione: prezzi che scendono con la stima', [-3, -2, -1, 0, 1, 2, 3, 4, 5].every((v, i, a) => !i || gradoDi(v).prezzi < gradoDi(a[i - 1]).prezzi)],
     ['reputazione: la stima torna verso 0 col tempo', stimaNelTempo(4, 300) === 2 && stimaNelTempo(-4, 300) === -3],

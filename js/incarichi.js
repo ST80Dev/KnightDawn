@@ -68,7 +68,8 @@ const Incarichi = {
     veglia: () => ({ oro: 5, onore: 1, esperienza: 10, rep: 1 }),
     errante: (rischio) => ({ oro: 8 * rischio, onore: 2, esperienza: 6 * rischio, rep: 3 }),
   },
-  RINUNCIA: { rep: { committente: -1 } },  // costo predefinito della rinuncia (in più: Onore −1 dal rischio 3)
+  RINUNCIA: { rep: { committente: -1 } },
+  STIMA_GUERRA: 2,        // REPUTAZIONE.azioni.difesa (fazioni.js): combattere per una casata nella sua guerra  // costo predefinito della rinuncia (in più: Onore −1 dal rischio 3)
   OFFERTE_PER_LUOGO: 3,
   RAGGIO_ARRIVO: 70,
   RAGGIO_USCITA: 140,
@@ -118,6 +119,13 @@ const Incarichi = {
     const notizia = def.offerta.notizia ? this._notiziaPer(def, ctx) : null;
     if (def.committente !== 'casata' || !ctx || !ctx.luogo || !ctx.casataDi) return { committente: null, rivale: null, notizia };
     const c = ctx.casataDi(ctx.luogo.x, ctx.luogo.z);
+    // G4, offerta.guerra: la casata del luogo dev'essere in guerra (ctx.guerraDi(id) → { id, contro } o null); la
+    // rivale dell'incarico è il nemico di quella guerra.
+    if (def.offerta.guerra) {
+      const g = c && ctx.guerraDi ? ctx.guerraDi(c.id) : null;
+      const nemico = g ? { id: g.contro, nome: ctx.nomeCasata ? ctx.nomeCasata(g.contro) : g.contro } : null;
+      return { committente: g ? c : null, rivale: nemico, notizia, guerra: g ? g.id : null };
+    }
     return { committente: c || null, rivale: (c && ctx.rivaleDi && ctx.rivaleDi(c.id)) || null, notizia };
   },
   /**
@@ -209,6 +217,12 @@ const Incarichi = {
     if (def.requisiti && !def.requisiti(ctx)) return false;
     if (def.committente === 'casata' && !this.chiPer(def, ctx).committente) return false;
     if (def.offerta.notizia && !this._notiziaPer(def, ctx)) return false;
+    // G4: una casata affida incarichi fino al rischio che la sua stima permette (ctx.contratti(id) → rischio massimo,
+    // gradoDi(stima).contratti in fazioni.js; 0 = nessuno).
+    if (def.committente === 'casata' && ctx.contratti) {
+      const c = this.chiPer(def, ctx).committente;
+      if (c && (def.rischio || 1) > ctx.contratti(c.id)) return false;
+    }
     // serveFatti: solo se il cavaliere sa già questi fatti (seguiti di altri incarichi). giurata: solo per chi ha giurato
     // alla casata del luogo (incarichi di servizio per il signore).
     if ((def.serveFatti || []).some(f => !this.sa(f))) return false;
@@ -474,6 +488,13 @@ const Incarichi = {
     if (r.testo) log(this.testo(r.testo, ist));
     this.impara(r.fatto);
     if (r.esperienza) this.esperienza(r.esperienza, 'incarico.' + ist.id);
+    // G4: aver combattuto per il committente nella sua guerra (ricompensa.guerra = punti: 1 uno scontro, 2 un'impresa).
+    // La stima la dà la guerra (ctx.aiutaInGuerra in main.js: +2 al committente, −1 al nemico); senza, solo i +2.
+    if (r.guerra && ist.committente) {
+      // Se nel frattempo la guerra è finita (aiutaInGuerra → null), resta la stima per il lavoro fatto.
+      const aiuto = ctx && ctx.aiutaInGuerra ? ctx.aiutaInGuerra(ist.committente.id, r.guerra) : null;
+      if (!aiuto) this._rep(ist.committente.id, this.STIMA_GUERRA, ctx);
+    }
     if (r.rep) {
       if (r.rep.committente && ist.committente) this._rep(ist.committente.id, r.rep.committente, ctx);
       if (r.rep.rivale && ist.rivale) this._rep(ist.rivale.id, r.rep.rivale, ctx);

@@ -141,6 +141,8 @@ Nel codice di oggi [Probabile, da confermare con le misure del passo 1]:
      pulisce col resto di `abitanti.object`; il **materiale è uno solo per tutta la partita**
      (`userData.condivisa`, PR #231), così il cambio di blocco non ricompila lo shader. Verificato in headless:
      dopo un cambio di blocco geometria nuova, stesso materiale, zero `dispose`, 16 persone prima e dopo.
+     Il seguito del cavaliere (G5, `compagni3d.js`, fino a 4 figure, solo a piedi) è una InstancedMesh a parte:
+     **+1 chiamata** e ~5.200 triangoli nel borgo e nel bosco (misure in `docs/COMPANIONS.md` §6).
      Ripiego per il confronto: `?persone=capsule` (il segnaposto di `abitanti3d.js`,
      una chiamata a persona). Il tetto di 8 oggetti a persona resta la regola per chi non può usare le istanze.
      Misura headless (borgo del seme 570549, `&centro=97042,80681`, 16 persone in campo): chiamate del

@@ -110,6 +110,7 @@ function contesto(def, extra) {
     trovaSito: (tipi) => ({ x: 2000, z: 0, tipo: tipi[0] }),
     casataDi: () => CASATE['casata.A'], rivaleDi: (id) => (id === 'casata.A' ? CASATE['casata.B'] : CASATE['casata.A']),
     nomeCasata: (id) => (CASATE[id] || {}).nome || id, notizie: notiziePer(def),
+    guerraDi: (id) => (id === 'casata.A' ? { id: 'guerra.1', contro: 'casata.B' } : null),
   }), extra || {});
 }
 
@@ -140,6 +141,10 @@ function struttura(def) {
   if (def.fase === 'veglia' && o && (o.luogo || 'partenza') !== 'partenza') err(id, 'nella Veglia gli incarichi stanno nel borgo di partenza');
   if (def.fase === 'veglia' && def.committente) err(id, 'nella Veglia niente committenti di casata (incarichi semplici)');
   for (const e of def.esclude || []) if (!Incarichi.catalogo[e]) err(id, `esclude un incarico inesistente «${e}»`);
+  if (def.offerta && def.offerta.guerra && def.committente !== 'casata') err(id, 'guerra: serve un committente di casata');
+  const guerraIn = (r) => r && r.guerra != null;
+  if ([def.ricompensa, def.fallimento, def.rinuncia].some(guerraIn) && !(def.offerta && def.offerta.guerra)) err(id, 'ricompensa.guerra senza offerta.guerra');
+  if (def.ricompensa && def.ricompensa.guerra && def.ricompensa.rep && def.ricompensa.rep.committente) err(id, 'ricompensa.guerra dà già la stima: niente rep.committente');
   const nz = def.offerta && def.offerta.notizia;
   if (nz) {
     if (!Array.isArray(nz.tipi) || !nz.tipi.length || nz.tipi.some(t => !TIPI_FATTO.some(f => f === t || f.startsWith(t + '.')))) err(id, 'notizia: tipi di fatto sconosciuti');
@@ -508,6 +513,8 @@ async function mondi(semi) {
         preparaFase(def.fase, STATI_FASE[def.fase].at(-1));
         defCorrente = def; oraOfferta();
         const base = { luogo, casataDi: (x, z) => f.casataDi(x, z), rivaleDi: (id) => { const r = f.rivali(id)[0]; return r ? f.perId.get(r) : null; } };
+        // G4: in guerra con la prima rivale (offerta.guerra).
+        base.guerraDi = (id) => { const r = f.rivali(id)[0]; return r ? { id: 'g.' + id, contro: r } : null; };
         // G4: il fatto di una notizia nel luogo abitato più vicino oltre 1,5 km (le casate di lì e di qui coinvolte).
         if (def.offerta.notizia) {
           const n = def.offerta.notizia;
@@ -691,9 +698,11 @@ function conoscenzaNemica(evs) {
 // ─── 9. Risalita della stima ─────────────────────────────────────────────────
 // Chi ha tradito una casata (stima −3) può tornare da lei solo con stima ≥ +3 (docs/FACTIONS.md §3): gli incarichi di
 // quella casata devono restare offerti anche con la stima a −3 e, sommati, devono poter dare almeno i 6 punti che servono.
+let contratti = () => 5;                 // gradoDi(stima).contratti di fazioni.js (caricato all'avvio)
 function risalita() {
-  const conCasata = Object.values(Incarichi.catalogo).filter(d => d.fase === 'errante' && d.committente === 'casata');
-  let somma = 0, offerti = 0;
+  // Da −3 a +3 con la casata tradita: a ogni passo l'incarico offerto (contratti del grado) che dà più stima, una volta
+  // sola ciascuno (salvo quelli per luogo); se non ce n'è, un dono di 30 oro (+1, uno per Diario). Deve arrivarci, piano.
+  const conCasata = Object.values(Incarichi.catalogo).filter(d => d.fase === 'errante' && d.committente === 'casata' && !d.giurata);
   const migliore = (def) => {
     let m = (def.ricompensa?.rep?.committente) || 0;
     for (const t of Object.values(def.tappe)) for (const o of t.opzioni) {
@@ -702,26 +711,36 @@ function risalita() {
     }
     return m;
   };
-  for (const def of conCasata) {
-    preparaFase(def.fase, STATI_FASE[def.fase].at(-1));
-    oraOfferta();
-    Incarichi.reset();
-    for (const x of def.serveFatti || []) Incarichi.impara(x);
-    Knight.reputazione = [{ id: 'casata.A', nome: 'Casata Alfa', val: -3 }];
-    const f = Incarichi._inFinestra; Incarichi._inFinestra = () => true;
-    const si = Incarichi.offribile(def, contesto(def));
-    Incarichi._inFinestra = f;
-    if (!si || def.giurata) continue;               // quelli per il proprio signore non servono a chi l'ha tradito
-    offerti++;
-    somma += migliore(def);
+  let stima = -3, incarichi = 0, doni = 0;
+  const fatti = new Set();
+  for (let passo = 0; stima < 3 && passo < 40; passo++) {
+    let scelto = null;
+    for (const def of conCasata) {
+      if (fatti.has(def.id) && !def.perLuogo) continue;
+      preparaFase(def.fase, STATI_FASE[def.fase].at(-1));
+      oraOfferta();
+      Incarichi.reset();
+      for (const x of def.serveFatti || []) Incarichi.impara(x);
+      Knight.reputazione = [{ id: 'casata.A', nome: 'Casata Alfa', val: stima }];
+      const f = Incarichi._inFinestra; Incarichi._inFinestra = () => true;
+      const si = Incarichi.offribile(def, contesto(def, { contratti: (id) => contratti(Knight.repDi(id)) }));
+      Incarichi._inFinestra = f;
+      if (si && (!scelto || migliore(def) > migliore(scelto))) scelto = def;
+    }
+    if (scelto && migliore(scelto) > 0) { fatti.add(scelto.id); incarichi++; stima += migliore(scelto); }
+    else { doni++; stima += 1; }
   }
-  const righe = [`Risalita della stima da −3: ${offerti} incarichi offerti dalla casata tradita, fino a +${somma} in tutto (ne servono 6)`];
-  if (somma < 6) err('risalita', `dalla stima −3 si arriva al più a ${-3 + somma}, non a +3`);
+  const righe = [`Risalita della stima da −3 a +3: ${incarichi} incarichi della casata tradita e ${doni} doni (uno per Diario)`];
+  if (stima < 3) err('risalita', `dalla stima −3 non si torna a +3 (fermi a ${stima})`);
+  if (doni > 6) err('risalita', `dalla stima −3 servono ${doni} doni: troppo lenta (al più 6 Diari di doni)`);
+  if (!incarichi) err('risalita', 'dalla stima −3 la casata tradita non affida più nulla');
   return righe;
 }
 
 // ─── Esecuzione ──────────────────────────────────────────────────────────────
 (async () => {
+  const { gradoDi } = await import(path.join(RADICE, 'js/mondo/fazioni.js'));
+  contratti = (rep) => gradoDi(rep).contratti;
   const defs = Object.values(Incarichi.catalogo);
   const righe = [];
   for (const def of defs) {
