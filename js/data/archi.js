@@ -1,0 +1,61 @@
+// Knight Dawn — Catalogo degli archi narrativi (G6, docs/ARCHI.md §2). Solo dati: la macchina è in js/archi.js.
+// I CONTENUTI (capitoli, atti, annunci, epiloghi) sono della sessione Missioni e sono descritti in docs/MISSIONI.md:
+// qui c'è la forma dei dati. Finché `capitoli` di un arco è vuoto, nel menu l'arco si vede ma non si sceglie
+// («in preparazione»). La Sandbox non ha capitoli: è sempre sotto.
+//
+// Arco: { nome, riga (una riga per il menu), capitoli: [Capitolo], scadenza?: giorni dall'inizio dell'arco (solo la
+//   Profezia: se passano, la profezia si compie senza il cavaliere), epilogo: { titolo, testo }, fallimento?: { titolo, testo } }
+// Capitolo: {
+//   id,                 // id dell'incarico (catalogo di js/data/incarichi.js, con `arco: 'campagna'|'profezia'` al posto
+//                       //   di `offerta`): si avvia con Incarichi.avvia(id, ctx, origine), non scade, non si rinuncia
+//   titolo,             // per il diario (parte «Arco» dei Propositi) e per la pagina di fine partita
+//   apre: {             // condizioni di apertura, tutte facoltative
+//     giorni,           //   giorni dall'investitura
+//     dopo,             //   giorni dalla chiusura del capitolo precedente
+//     rango,            //   rango minimo del cavaliere (id di RANGHI: 'errante', 'esperto', …)
+//     fatto,            //   un fatto saputo (Incarichi.sa)
+//     luogo,            //   origine: 'partenza' | 'signore' | 'l<n>' | 's<n>' (senza: il luogo abitato più vicino)
+//     stima,            //   { casata: 'signore' | 'partenza', min }
+//   },
+//   annuncio: { titolo, testo },   // foglio negli avvisi quando si apre (testo della sessione Missioni)
+//   seFallisce: 'riprova' | 'fine', // fallito il capitolo: si riapre più avanti (Campagna) o l'arco finisce (Profezia)
+// }
+
+const ARCHI_DATI = {
+  sandbox: {
+    nome: 'Sandbox', riga: 'il mondo aperto, nessuna trama imposta: la cronaca la scrivi tu',
+    capitoli: [],
+  },
+  campagna: {
+    nome: 'Campagna a episodi', riga: 'capitoli brevi, uno dopo l\'altro; fra un capitolo e l\'altro il mondo aperto',
+    // «Il sigillo spezzato» (contenuti: docs/MISSIONI.md, G6). Incarichi campagna.1…5 in js/data/incarichi.js.
+    capitoli: [
+      { id: 'campagna.1', titolo: 'L\'eremita e la lettera', apre: { giorni: 3, luogo: 'partenza' }, seFallisce: 'riprova',
+        annuncio: { titolo: 'Un messaggio per te', testo: 'Un ragazzo trafelato ti cerca al borgo: un eremita, ferito, ha chiesto di te per nome. Il cappellano sa dove trovarlo.' } },
+      { id: 'campagna.2', titolo: 'Le pietre del giuramento', apre: { dopo: 6 }, seFallisce: 'riprova',
+        annuncio: { titolo: 'Il sigillo', testo: 'Il cappellano ti manda a dire: lo stesso sigillo della lettera è inciso su una lastra, fra certe rovine. Qualcuno ci sta già scavando.' } },
+      { id: 'campagna.3', titolo: 'Il nome sulla pietra', apre: { dopo: 6, luogo: 'partenza' }, seFallisce: 'riprova',
+        annuncio: { titolo: 'Un nome', testo: 'Il nome inciso sulla lastra lo porta ancora qualcuno, in un villaggio dei dintorni. E altri lo stanno cercando.' } },
+      { id: 'campagna.4', titolo: 'Il cavaliere senza stemma', apre: { dopo: 8 }, seFallisce: 'riprova',
+        annuncio: { titolo: 'Ti cercano', testo: 'Per strada si dice che un cavaliere con lo scudo coperto chieda di te in ogni locanda. Dicono che aspetti al tramonto, fuori dai paesi.' } },
+      { id: 'campagna.5', titolo: 'La rocca dimenticata', apre: { dopo: 10 }, seFallisce: 'riprova',
+        annuncio: { titolo: 'La rocca', testo: 'Si vedono luci, di notte, in una rocca abbandonata da generazioni. Uomini armati vanno e vengono. Il sigillo è di nuovo sulle loro bandiere.' } },
+    ],
+    epilogo: { titolo: 'La campagna è compiuta', testo: 'Il sigillo spezzato non tornerà più sulle bandiere. Di quella casata resta un racconto, e nelle locande lo raccontano con il tuo nome dentro. La strada, intanto, continua.' },
+  },
+  profezia: {
+    nome: 'Profezia', riga: 'tre atti, rivelazioni e un tempo che scorre: il mondo non aspetta',
+    // «La stella di cenere» (contenuti: docs/MISSIONI.md, G6). Incarichi profezia.1…3 in js/data/incarichi.js.
+    capitoli: [
+      { id: 'profezia.1', titolo: 'La veggente della grotta', apre: { giorni: 5 }, seFallisce: 'fine',
+        annuncio: { titolo: 'Una stella caduta', testo: 'Stanotte una stella è caduta oltre i colli: l\'hanno vista tutti. Una veggente, dicono, sapeva che sarebbe successo, e ora chiede di un cavaliere.' } },
+      { id: 'profezia.2', titolo: 'La cenere della stella', apre: { dopo: 10 }, seFallisce: 'fine',
+        annuncio: { titolo: 'La cenere', testo: 'Dove è caduta la stella la terra è nera, e le casate ci mandano già i loro uomini. La veggente ha detto: chi trova la pietra, trova la corona.' } },
+      { id: 'profezia.3', titolo: 'La corona di cenere', apre: { dopo: 10 }, seFallisce: 'fine',
+        annuncio: { titolo: 'L\'altare', testo: 'La pietra ti scalda il mantello anche di notte. Sogni un altare antico, e un uomo con la spada sguainata che ti aspetta. La Luce finisce presto.' } },
+    ],
+    scadenza: 300,
+    epilogo: { titolo: 'La profezia è compiuta', testo: 'La corona di cenere ha trovato chi decideva di lei: tu. Di quella notte all\'altare si parlerà a lungo, e ognuno la racconterà a modo suo.' },
+    fallimento: { titolo: 'La profezia si è compiuta senza di te', testo: 'Altri hanno raccolto la corona di cenere. Il mondo va avanti, e tu con lui: ma per strada, ogni tanto, qualcuno ti guarda come chi è arrivato tardi.' },
+  },
+};

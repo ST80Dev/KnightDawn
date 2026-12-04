@@ -139,6 +139,7 @@ const Knight = {
     this.affiliazioni = [];
     this.contado      = [];
     if (typeof Seguito !== 'undefined') Seguito.reset();
+    if (typeof Archi !== 'undefined') Archi.reset();   // G6: arco Sandbox (il menu lo cambia), gesta e titolo vuoti
     this.cronaca      = [];
   },
 
