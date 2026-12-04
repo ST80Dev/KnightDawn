@@ -214,8 +214,14 @@ l'utente non chiude il collaudo di G3. Numeri tutti in `CRONACA` e tutti **[DA B
   - Guerre: nelle terre in guerra, per chi vi è nemico, gli eventi in terra nemica ×1,5; entrando, un avviso una volta
     per guerra. Assedio: porte chiuse a tutti (Storia); fuori dalle mura, verso chi assedia, due accampamenti di soldati
     (le tende dei luoghi di passo, nessun modello nuovo), costruiti con il blocco.
-  - Da fare: incarichi dalle fasi della guerra, il cavaliere che pesa (battaglia vinta, messaggio consegnato,
-    tradimento), la stima che torna verso 0 col tempo (`stimaNelTempo`, ancora non collegata).
+  - Il cavaliere pesa: `aiutaInGuerra(stato, casata, punti)` in `cronaca.js` (in `main.js` lo stesso nome, con la stima)
+    ricorda per un Diario che il cavaliere ha combattuto per una parte; ogni punto vale +10% di forza a quel lato in
+    battaglie e assedi, fino a +35% [DA BILANCIARE]. La casata aiutata +2 di stima, il capo dell'altra parte −1. Verifica:
+    aiutando sempre una parte, le battaglie che vince salgono di pochi punti (controllo in `verifica_cronaca.js`, al
+    massimo +15). Lo chiamano gli incarichi delle fasi della guerra (parte delle notizie e degli incarichi).
+  - La stima torna verso 0 col tempo (`stimaNelTempo`): ogni voce ricorda giorno e valore dell'ultimo cambio; la casata
+    tradita non dimentica.
+  - Da fare: incarichi dalle fasi della guerra (Missioni), messaggi consegnati e tradimenti che pesano sugli esiti.
 - Rinviato: la magia resta fuori per ora [deciso dall'utente].
 
 ## 4b. Reputazione

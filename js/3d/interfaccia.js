@@ -112,6 +112,8 @@ export function mostraMenuAvvio(opzioni) {
             <option value="tavullia">Tavullia (scena di prova, terreno reale)</option>
           </select></label>
         </div>
+        <div class="riga usanze"><label><input type="checkbox" class="usanze-pref"> Usanze del regno: il cronista spiega in breve
+          ciò che incontri per la prima volta</label></div>
         <div class="avviso" hidden></div>
         <button type="button" class="comincia">Comincia</button>
       </div>
@@ -141,6 +143,10 @@ export function mostraMenuAvvio(opzioni) {
     const modoScelto = () => el.querySelector('input[name="modalita"]:checked').value;
     const selMondo = el.querySelector('.mondo');
     const nomePartita = (m, mo) => `${MODALITA[m].nome}${mo === 'generato' ? '' : ` su ${MONDI[mo].nome}`}`;
+    // Usanze del regno (js/data/guida.js): accese in Storia, spente in Libera; cambiando modalità torna la regola.
+    const inUsanze = el.querySelector('.usanze-pref');
+    el.querySelectorAll('input[name="modalita"]').forEach((r) => r.addEventListener('change', () => { inUsanze.checked = modoScelto() === 'storia'; }));
+    inUsanze.checked = modoScelto() === 'storia';
     const aggiorna = () => {
       const m = modoScelto(), mo = selMondo.value, p = partite[chiavePartita(m, mo)];
       rigaLuogo.hidden = m !== 'libera' || mo !== 'generato';   // Tavullia: scena di prova del mondo generato
@@ -199,7 +205,7 @@ export function mostraMenuAvvio(opzioni) {
       if (partite[chiavePartita(m, mo)] && !window.confirm(`Cominciare una nuova partita ${nomePartita(m, mo)}? Quella salvata verrà cancellata.`)) return;
       fine({ modalita: m, mondo: mo, nuova: true, seme: inSeme.value.trim(),
         luogo: m === 'libera' && mo === 'generato' ? el.querySelector('.dove').value : 'partenza',
-        nome: m === 'storia' ? (inNome.value.trim() || nomeCasuale()) : null });
+        nome: m === 'storia' ? (inNome.value.trim() || nomeCasuale()) : null, usanze: inUsanze.checked });
     };
     el.querySelector('.comincia').addEventListener('click', comincia);
     // Invio nel campo del seme comincia (sui pulsanti fa il loro clic); nessun tasto arriva al gioco mentre il menu
@@ -1107,7 +1113,8 @@ export function creaCombattimento(opzioni = {}) {
   /**
    * @param {{ titolo: string, nota?: string,
    *   cavaliere: { nome: string, titolo?: string, salute: {cur:number,max:number}, forza: {cur:number,max:number},
-   *     volonta: {cur:number,max:number}, equip: Object<string,string|null>, cavallo?: string|null },
+   *     volonta: {cur:number,max:number}, equip: Object<string,string|null>, cavallo?: string|null,
+ *     seguito?: [{ nome, ruolo, salute }] },
    *   nemico: { nome: string, tipo: string, categoria?: string, numerosita?: string, descr?: string, pericolo?: number },
    *   round: number, roundMax: number, minuti: number, slancio: number, soglia: number,
    *   cronaca: { testo: string, segno?: 'piu'|'meno'|'' }[],
@@ -1142,7 +1149,9 @@ export function creaCombattimento(opzioni = {}) {
       + `<section class="lato cavaliere">${sagomaCavaliere(k.equip)}<div class="nome">${_esc(k.nome)}</div>`
       + `<div class="sotto">${_esc(k.titolo ?? '')}</div>`
       + _barra('Salute', k.salute, 'salute') + _barra('Forza', k.forza) + _barra('Volontà', k.volonta)
-      + `<div class="equip">${eq.length ? eq.map((x) => `<span>${_esc(x)}</span>`).join('') : '<span class="vuoto">a mani nude</span>'}</div></section>`
+      + `<div class="equip">${eq.length ? eq.map((x) => `<span>${_esc(x)}</span>`).join('') : '<span class="vuoto">a mani nude</span>'}</div>`
+      + (k.seguito?.length ? `<div class="seguito">${k.seguito.map((m) => `<span class="${m.salute <= 0 ? 'caduto' : ''}">${_esc(m.nome)} <i>${_esc(m.ruolo)} · ${Math.ceil(m.salute)}</i></span>`).join('')}</div>` : '')
+      + '</section>'
       + '<section class="centro">'
       + `<div class="round">${v.round ? `Round ${v.round} di ${v.roundMax}` : `Fino a ${v.roundMax} Round`} · ${v.minuti} minuti</div>`
       + `<div class="slancio"><div class="fune">${tacca(S)}${tacca(-S)}<b style="left:${pos.toFixed(1)}%"></b></div>`

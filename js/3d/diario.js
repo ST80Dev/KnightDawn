@@ -14,6 +14,8 @@ export const SEZIONI_DIARIO = [
   ['luoghi', 'Luoghi', 'Luoghi conosciuti', '#2a4a5a'],
   ['casate', 'Casate', 'Casate e alleanze', '#5a2a3a'],
   ['notizie', 'Notizie', 'Notizie dal mondo', '#4a3a1a'],
+  ['seguito', 'Seguito', 'Seguito e covi', '#3a4a2a'],
+  ['usanze', 'Usanze', 'Usanze del regno', '#3a2a4a'],
 ];
 const ATTRIBUTI = [['forza', 'Forza'], ['salute', 'Salute'], ['volonta', 'Volontà']];
 

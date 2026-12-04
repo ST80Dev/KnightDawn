@@ -39,6 +39,9 @@ export const CRONACA = {
   vita: { minima: 0.012, vecchiaia: 0.002, scala: 8, inBattaglia: 0.05 },
   famiglia: { erede: 0.75, nascita: 0.9, matrimonio: 0.25, cugino: 0.6, estinzioneMinima: 0.6 },
   ricchezza: { pace: 0.3, guerra: -0.5, razzia: 0.4, carestia: 3 },
+  // Il cavaliere che combatte per una parte (G4): ogni punto d'aiuto vale +10% di forza a quel lato in battaglie e
+  // assedi, fino a +35%, per un Diario dall'ultimo aiuto. Un peso modesto: una guerra non si vince da soli.
+  cavaliere: { perPunto: 0.1, massimo: 0.35, durata: 25 },
 };
 
 // ─── Casualità stabile: un numero in [0, 1) da una chiave (FNV-1a + mescolamento) ──────────────────────────────────
@@ -181,6 +184,13 @@ function forza(ctx, id) {
   return p * (0.7 + c.ricchezza / 20) * Math.max(0.3, 1 - c.stanchezza * 0.08);
 }
 const forzaLato = (ctx, ids) => ids.reduce((t, id) => t + forza(ctx, id), 0);
+/** Il peso del cavaliere sul lato `lato` ('a'|'b') della guerra: un moltiplicatore della forza (1 = nessun aiuto). */
+function pesoCavaliere(ctx, w, lato) {
+  const a = ctx.stato.aiuti?.[w.id], K = CRONACA.cavaliere;
+  if (!a || a.lato !== lato || ctx.stato.giorno - a.giorno > K.durata) return 1;
+  return 1 + Math.min(K.massimo, a.punti * K.perPunto);
+}
+const forzaInGuerra = (ctx, w, lato) => forzaLato(ctx, w.lato[lato]) * pesoCavaliere(ctx, w, lato);
 /** Casate i cui territori si toccano (8 vicini sulla griglia della Carta), ricalcolate quando cambia una rocca. */
 function confinanti(ctx) {
   const firma = JSON.stringify(ctx.stato.proprietari);
@@ -260,7 +270,7 @@ function giroMinore(ctx) {
   for (const id of ids) famiglia(ctx, id);
 }
 function battaglia(ctx, w) {
-  const s = ctx.stato, fa = forzaLato(ctx, w.lato.a), fb = forzaLato(ctx, w.lato.b);
+  const s = ctx.stato, fa = forzaInGuerra(ctx, w, 'a'), fb = forzaInGuerra(ctx, w, 'b');
   const vinceA = tira(ctx, `esito:${w.id}`) < fa / (fa + fb);
   const [vinti, perdenti] = vinceA ? [w.lato.a, w.lato.b] : [w.lato.b, w.lato.a];
   for (const id of perdenti) if (s.casate[id]?.viva) s.casate[id].stanchezza += 1;
@@ -453,7 +463,8 @@ function proseguiGuerra(ctx, w) {
   } else if (w.assedio) {
     const S = w.assedio, A2 = K.assedio;
     S.giri++;
-    const pa = forzaLato(ctx, w.lato.a.includes(S.da) ? w.lato.a : w.lato.b), pd = forzaLato(ctx, w.lato.a.includes(S.da) ? w.lato.b : w.lato.a);
+    const latoDa = w.lato.a.includes(S.da) ? 'a' : 'b', latoContro = latoDa === 'a' ? 'b' : 'a';
+    const pa = forzaInGuerra(ctx, w, latoDa), pd = forzaInGuerra(ctx, w, latoContro);
     let p = Math.max(A2.minimo, Math.min(A2.massimo, A2.base + A2.perForza * (pa - pd) / Math.max(1, pd)));
     const ultima = roccheDi(s, S.contro).length <= 1;
     if (ultima) p = !troppoGrande(ctx, S.da) && pa >= pd * K.sede.rapporto && vive(ctx).length > Object.keys(s.casate).length * K.sede.finoA ? p * K.sede.perGiro : 0;
@@ -496,6 +507,7 @@ function finisciGuerra(ctx, w, esito, vinto) {
   const s = ctx.stato;
   if (!s.guerre.includes(w)) return;
   s.guerre = s.guerre.filter((x) => x !== w);
+  if (s.aiuti) delete s.aiuti[w.id];
   const A = w.lato.a[0], B = w.lato.b[0];
   for (const x of w.lato.a) for (const y of w.lato.b) {
     s.tregue[coppia(x, y)] = s.giorno + CRONACA.guerra.tregua;
@@ -540,6 +552,22 @@ function alleanze(ctx) {
     s.alleanze.push([parte(ctx, a), parte(ctx, b)]);
     fatto(ctx, 'alleanza.fatta', luogoRocca(ctx, sedeDi(ctx, a)), [a, b], 2, `La ${nomeDi(ctx, a)} e la ${nomeDi(ctx, b)} stringono alleanza.`);
   }
+}
+
+/**
+ * Il cavaliere combatte per `casata` in una sua guerra (battaglia, assedio, villaggio difeso: lo decide chi chiama).
+ * Lo stato ricorda l'aiuto per un Diario (CRONACA.cavaliere); aiutare l'altra parte cancella quello di prima.
+ * → { guerra, contro } (la guerra e il capo dell'altra parte), o null se la casata non è in guerra.
+ */
+export function aiutaInGuerra(stato, casata, punti = 1) {
+  const w = stato.guerre.find((x) => x.lato.a.includes(casata) || x.lato.b.includes(casata));
+  if (!w) return null;
+  const lato = w.lato.a.includes(casata) ? 'a' : 'b';
+  stato.aiuti ??= {};
+  const prima = stato.aiuti[w.id];
+  const base = prima && prima.lato === lato && stato.giorno - prima.giorno <= CRONACA.cavaliere.durata ? prima.punti : 0;
+  stato.aiuti[w.id] = { lato, punti: base + punti, giorno: stato.giorno };
+  return { guerra: w.id, contro: w.lato[lato === 'a' ? 'b' : 'a'][0] };
 }
 
 // ─── La vista viva (G4, parte visibile): le casate come sono oggi, con la stessa interfaccia di generaCasate ────────
@@ -601,7 +629,8 @@ export function vistaCronaca(f, stato, carta) {
   };
   // Guerre e assedi di oggi.
   const guerre = s.guerre.map((w) => ({ id: w.id, a: [...w.lato.a], b: [...w.lato.b], dal: w.dal,
-    assedio: w.assedio ? { rocca: w.assedio.rocca, da: w.assedio.da, contro: w.assedio.contro } : null }));
+    assedio: w.assedio ? { rocca: w.assedio.rocca, da: w.assedio.da, contro: w.assedio.contro } : null,
+    aiuto: s.aiuti?.[w.id] ? { ...s.aiuti[w.id], per: w.lato[s.aiuti[w.id].lato][0] } : null }));
   const inGuerra = (id) => guerre.filter((w) => w.a.includes(id) || w.b.includes(id));
   const assedi = new Map(guerre.filter((w) => w.assedio).map((w) => [Number(w.assedio.rocca), w.assedio]));
   return {

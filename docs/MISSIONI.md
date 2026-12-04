@@ -332,6 +332,23 @@ Limiti: oro ±12, Onore ±1, Salute −16 e Forza −15 fuori dagli scontri.
 Non fatti qui (sono di G2): eventi di viaggio sulla Carta (`events_travel.js`, `passoDiViaggio`), notte all'addiaccio e
 nella capanna.
 
+### Seguito (G5, 4/12/2026)
+
+Regole in `js/seguito.js`, carte in `js/3d/seguito3d.js`, verifica `tools/verifica_seguito.js` (sezione 8: ogni carta e
+ogni scelta senza errori). Qui solo ciò che il giocatore scopre.
+
+| evento | dove | quando | esiti |
+|---|---|---|---|
+| ragazzo che chiede di seguirti | taverne e ospizi di borghi e città | da Errante, senza apprendista; 12 % per luogo e per Diario (dal seme) | prenderlo: apprendista (origine orfano, fuggito o figlio dell'oste; lealtà 40–70, ambizione 20–80); mandarlo via: non torna in quel Diario |
+| confronto per la paga | ovunque, appena una carta è libera | compagno con 2 Diari di arretrati | pagare con un Diario in più (fedeltà +10); promettere (al Diario dopo, se non pagato: se ne va e Onore −1); lasciarlo andare (Onore −1 se ha arretrati) |
+| uscita dell'apprendista | avviso e cronaca | dopo 4 Diari, 2 % + 1 %/Diario + 4 %/stadio (max 20 %); lealtà < 15 subito | compagnia (lealtà e ambizione ≥ 60), reclamato o per la sua strada (ambizione ≥ 60), benedizione (lealtà ≥ 60), di notte (lealtà < 15) |
+| tradimento di un compagno venale | avviso | 3 Diari senza paga o fedeltà 0 | porta via fino a metà degli arretrati; senza oro da prendere vende la tua posizione: stima −1 con la casata delle terre dove sei |
+| ex compagno ritrovato | stessa porta dove fu assoldato | entro 6 Diari | riprenderlo: arretrati (×2 se ha tradito) + un Diario; saldare il debito di chi se n'è andato in silenzio evita il debito d'onore |
+| traditore che torna nemico | incontro (sessione Missioni) | 10 % dei traditori non ripresi (`ex[].nemico`), dopo i 6 Diari del recupero | aggancio: `Seguito.traditoreNemico(giorno)` → `{ id, nome, tipo, grado, giorno }` o null; dopo l'incontro `Seguito.traditoreAffrontato(id, esito)` (non torna più). L'incontro lo scrive Missioni |
+
+Accampamenti di soldati (Lama) e di mercanti (Ombra): tasto E vicino all'accampamento, stessa carta delle taverne
+(5/12/2026). Non ancora: recupero del deposito di un covo perso.
+
 ### Lotto G4: incarichi legati ai fatti del mondo
 
 Motore (`js/incarichi.js`): `offerta.notizia = { tipi, entro, eta, casata: 'qui', voce }`: l'offerta c'è solo se nel

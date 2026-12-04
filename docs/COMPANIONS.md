@@ -213,17 +213,32 @@ Tolte o rinviate (revisione del 30/11/2026): fucina, dispensa, archivio.
   il cavallo e tiene il ricavato (la notizia aspetta nel diario).
 - Nessun deposito né alloggio in locanda: per quelli serve un covo.
 
-## 6. Interfaccia (G5 passo 3, sintesi)
+## 6. Interfaccia (G5 passo 3, fatta il 4/12/2026)
 
-- **Carta del cronista**: «Cercare uomini d'arme» nei luoghi adatti; un compagno si **assolda / congeda / paga** dalla
-  taverna e dal covo; l'evento di confronto e quelli dell'apprendista sono carte come le altre.
-- **Diario**: una pagina «Seguito» (chi c'è, grado, Salute, fedeltà detta a parole: «fedele», «scontento», «sul punto di
-  andarsene»; arretrati) e «Covi» (dove, strutture, anticipo del custode, cavalli e deposito).
-- **Covo come luogo**: arrivati nella Scena al luogo ripreso, la sua Carta del cronista con le azioni (stalla, deposito,
-  alloggio, custode, compagni lasciati). Sulla Carta un segno per i propri covi e le stalle con un cavallo.
-- **Compagni nella Scena**: figure che seguono il cavaliere **solo se il costo misurato sta nel budget** di
-  `docs/PRESTAZIONI.md` (riuso del kit di `abitanti3d.js`, una manciata di chiamate); altrimenti solo nel riquadro di
-  combattimento e nel diario.
+Tutto in `js/3d/seguito3d.js`; in `main.js` solo gli agganci (istanza dopo `ESCI`, controllo di ogni secondo in
+`aggiornaAvvisi`, opzioni delle porte in `apriCronista` e `mostraEvento`, voce `covo` di `AZIONI_TASTO` e invito in
+`cercaPortaVicina`, sezione del diario, sonno in `dormiNelBorgo` e `dormiAllAperto`, Forza in `contaPercorso`, seguito
+nel riquadro di combattimento).
+- **Porte** (solo Storia, dopo l'investitura): taverne e ospizi dei borghi (Lama) e delle città (Ombra, Conoscitore),
+  chiesa, foresteria, biblioteca e infermeria dei monasteri e porte degli eremi (Conoscitore): «Cercare uomini d'arme»
+  (candidato del Diario, ex compagni da riprendere, debiti da saldare), «Parlare col tuo seguito» (arretrati, congedo).
+  Taverne e stalle di borghi e città: la stalla dell'oste (5, 10 o 25 giorni; gratis nelle terre del proprio signore
+  dopo la prova), riprendere il cavallo saldando il debito.
+- **Covo**: tasto E entro 30 m dal centro di una rovina, di un luogo abbandonato o di una grotta: «guarda il luogo» (cosa
+  si potrebbe sistemare, se si può riprendere e perché no) o «covo» (custode, strutture da sistemare, stalla, deposito,
+  dormire da Vespri, compagni lasciati all'alloggio).
+- **Accampamenti** di soldati (Lama) e di mercanti (Ombra): non hanno porte, quindi tasto E entro 30 m dal centro,
+  «cerca uomini d'arme»: la stessa carta delle taverne. Gli accampamenti di briganti no.
+
+- **Carta** (tasto M, Storia): i propri covi (stendardo verde col bordo d'oro) e i cavalli lasciati agli osti (ferro di
+  cavallo), col nome; disegnati con il percorso del viaggio (`disegnaSegniCavaliere` in cartaVista.js).
+- **Confronto**: la carta si apre da sola appena non ce n'è un'altra aperta.
+- **Diario**: sezione «Seguito e covi» (8): apprendista, compagni (fedeltà a parole, indole dopo il primo Diario, Salute,
+  paga, arretrati con il pulsante «Paga»), covi, cavalli dagli osti.
+- **Combattimento**: chi viaggia col cavaliere compare sotto l'equipaggiamento, con ruolo e Salute; le righe del seguito
+  (cure, intercettazione, caduti) nella cronaca dello scontro.
+- **Compagni nella Scena: rinviati.** Serve una misura del costo nel bosco (`?prova&punto=bosco`) con 3 figure in più
+  che seguono il cavaliere; si fa in un passo a sé, se l'utente lo vuole. Sulla Carta il segno dei covi: passo a sé.
 
 ## 7. Stato nel salvataggio
 
