@@ -973,6 +973,7 @@ function buildCorpoUnico(abito) {
   // ── Collo e testa: un solo solido dalla base del collo (dentro il busto) alla cima del capo ──
   const T = Y_TESTA - 0.06;                // testa più bassa sullo snodo: poco collo sopra le spalle
   // profilo davanti (zf) e dietro (zb) separati: il mento sporge, la nuca sale dal collo al cranio senza rientranze
+  const PROFONDITA = 0.9;                  // testa meno profonda dalla nuca al naso (richiesta dell'utente, 4/12/2026)
   const testaAnelli = [
     { y: T - 0.04, rx: 0.072, zf: 0.07, zb: 0.07 }, { y: T + 0.02, rx: 0.066, zf: 0.068, zb: 0.062 },
     { y: T + 0.065, rx: 0.063, zf: 0.07, zb: 0.06 },
@@ -985,7 +986,7 @@ function buildCorpoUnico(abito) {
     { y: T + 0.26, rx: 0.083, zf: 0.096, zb: 0.102 },
     { y: T + 0.29, rx: 0.068, zf: 0.077, zb: 0.089 },
     { y: T + 0.31, rx: 0.04, zf: 0.042, zb: 0.058 },
-  ];
+  ].map((a) => (a.y >= T + 0.08 ? { ...a, zf: a.zf * PROFONDITA, zb: a.zb * PROFONDITA } : a));
 
   // Colori sfumati fra i vertici: la barba svanisce verso la nuca, i capelli scendono sotto le orecchie e si perdono
   // sul collo (richiesta dell'utente, 4/12/2026).
@@ -1004,13 +1005,13 @@ function buildCorpoUnico(abito) {
     colore: coloreTesta });
   const pTesta = uno(testa);
   // naso, orecchie, occhi, sopracciglia, baffi: masse che si leggono da lontano
-  B.ellissoide([0, T + 0.172, 0.104], [0.016, 0.03, 0.02], { seg: 8, anelli: 5, peso: pTesta, colore: () => K.pelle });
+  B.ellissoide([0, T + 0.172, 0.104 * PROFONDITA], [0.016, 0.03, 0.02], { seg: 8, anelli: 5, peso: pTesta, colore: () => K.pelle });
   for (const sx of [-1, 1]) {
     B.ellissoide([sx * 0.083, T + 0.18, 0.0], [0.012, 0.026, 0.018], { seg: 8, anelli: 4, peso: pTesta, colore: () => K.pelleOmbra });
-    B.ellissoide([sx * 0.031, T + 0.198, 0.093], [0.016, 0.01, 0.01], { seg: 8, anelli: 4, peso: pTesta, colore: () => K.occhi });
-    B.ellissoide([sx * 0.032, T + 0.217, 0.097], [0.022, 0.007, 0.009], { seg: 8, anelli: 3, peso: pTesta, colore: () => K.capelli });
+    B.ellissoide([sx * 0.031, T + 0.198, 0.093 * PROFONDITA], [0.016, 0.01, 0.01], { seg: 8, anelli: 4, peso: pTesta, colore: () => K.occhi });
+    B.ellissoide([sx * 0.032, T + 0.217, 0.097 * PROFONDITA], [0.022, 0.007, 0.009], { seg: 8, anelli: 3, peso: pTesta, colore: () => K.capelli });
   }
-  B.ellissoide([0, T + 0.146, 0.101], [0.034, 0.009, 0.012], { seg: 10, anelli: 3, peso: pTesta, colore: () => K.barba });
+  B.ellissoide([0, T + 0.146, 0.101 * PROFONDITA], [0.034, 0.009, 0.012], { seg: 10, anelli: 3, peso: pTesta, colore: () => K.barba });
 
   const geo = B.geometria();
   const pelle = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
@@ -1024,8 +1025,8 @@ function buildCorpoUnico(abito) {
   // ── Pezzi rigidi: cappello di ferro, spada corta, scudo tondo, torcia; il mantello non c'è (pivot per l'animazione) ──
   const cappello = new THREE.Group();
   cappello.add(posa(cupola(0.108, 0.5, m.acciaio, 18, 6), 0, 0.166, -0.004));     // cala fino alla fronte
-  cappello.children[0].scale.set(1, 0.96, 1.13);
-  const tesa = tornio([[0.152, 0.152], [0.13, 0.164], [0.104, 0.172]], m.acciaio, { seg: 22, sz: 1.12 });   // stretta, spiovente
+  cappello.children[0].scale.set(1, 0.96, 1.04);
+  const tesa = tornio([[0.152, 0.152], [0.13, 0.164], [0.104, 0.172]], m.acciaio, { seg: 22, sz: 1.04 });   // stretta, spiovente
   tesa.material = tesa.material.clone();
   tesa.material.side = THREE.DoubleSide;
   cappello.add(tesa);
