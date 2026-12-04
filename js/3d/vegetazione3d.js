@@ -10,6 +10,11 @@
 import * as THREE from 'three';
 import { STRIDE, SAGOME, SAGOME_LATIFOGLIA, SAGOME_CONIFERA, boscoLontanoAPezzi, finisci, LATO_FONDI } from '../mondo/vegetazione.js';
 
+// Prova del suolo vicino (indirizzo con `&suolo=prova`; senza, tutto come prima): contatto oggetti–terreno (CONTATTO),
+// oggetti minuti a terra (MINUTI). Il parametro lo leggerà `suoloProva()` di terrain.js (sessione STRADE-TERRENO);
+// finché non c'è, qui.
+export const SUOLO_PROVA = typeof location !== 'undefined' && new URLSearchParams(location.search).get('suolo') === 'prova';
+
 // ─── Costruzione delle geometrie ─────────────────────────────────────────
 
 /** Generatore pseudo-casuale fisso (le geometrie sono le stesse a ogni avvio). */
@@ -1309,6 +1314,19 @@ function cresciOrdine(O, n) {
 const RIASSEGNA_DOPO = 12;              // m di spostamento della camera prima di ridistribuire le istanze
 // Raggi lunghi con densità bassa (richiesta dell'utente: il bordo del cerchio a ~30 m si vedeva).
 const VICINO = { erba: { raggio: 70, max: 12000 }, felce: { raggio: 70, max: 3000 }, ciottolo: { raggio: 50, max: 6000 }, rifai: 5 };
+// Oggetti minuti a terra (prova del suolo, vegetazione.js V.minuti): istanze della stessa mesh dei ciottoli, con scala,
+// rotazione e colore per forma, quindi nessuna chiamata di disegno in più. Raggio (m) e istanze in più.
+const MINUTI = { raggio: 45, max: 6000 };
+// Per forma (0 sassolino, 1 zolla, 2 rametto, 3 foglia): misure del ciottolo (raggio 0,12) e colori lineari che
+// moltiplicano il grigio della roccia (~0,25 lineare): quindi ~4× il colore voluto.
+const FORME_MINUTI = [
+  { s: [0.22, 0.5], sy: [0.6, 1.1], sz: [0.7, 1.3], gira: 1 },          // sassolino: rotazione libera
+  { s: [0.8, 1.5], sy: [0.35, 0.6], sz: [0.7, 1.2], gira: 0.25 },        // zolla: col colore del suolo, più bruna
+  { s: [0.07, 0.11], sy: [0.08, 0.12], sz: [1.4, 2.8], gira: 0.12 },     // rametto: lungo 0,3–0,7 m
+  { s: [0.28, 0.45], sy: [0.05, 0.08], sz: [0.2, 0.36], gira: 0.3 },     // foglia: piatta, 6–10 cm
+];
+const COLORI_FOGLIE = [[1.7, 1.05, 0.4], [1.2, 0.7, 0.3], [1.9, 1.55, 0.6], [0.9, 0.65, 0.35], [1.4, 1.2, 0.5]];
+if (SUOLO_PROVA) VICINO.ciottolo.max += MINUTI.max;
 
 /**
  * Materiale di erba e felci: fili e fronde sono a una faccia vista dai due lati; la normale non si capovolge sul retro
@@ -1334,8 +1352,6 @@ export function materialeFili(opz) {
 // - le rocce affondano di più (CONTATTO.affonda, nello shader: la quota del suolo resta nota, 0 nel sistema dell'oggetto);
 // - sul suolo, cerchi di lettiera ai piedi degli alberi e di terra scura attorno ai massi (texture uContatto del blocco,
 //   letta solo durante la cottura del colore: terrain.js, SUOLO_CONTATTO).
-// Il parametro lo leggerà `suoloProva()` di terrain.js (sessione STRADE-TERRENO); finché non c'è, qui.
-export const SUOLO_PROVA = typeof location !== 'undefined' && new URLSearchParams(location.search).get('suolo') === 'prova';
 /**
  * Per tipo: f = fascia come quota dell'altezza della geometria, max = fascia massima (unità della geometria, ≈ m a
  * scala 1), forza 0–1 alla base, scuro (moltiplica il colore del suolo), terra 0–1 (vira verso la terra scura).
@@ -1350,7 +1366,7 @@ const CONTATTO = {
     affioramento: { f: 0.3, max: 9, forza: 0.8, scuro: 0.6, terra: 0.35 },
     rupe: { f: 0.08, max: 0.5, forza: 0.8, scuro: 0.6, terra: 0.4 },
     guglia: { f: 0.08, max: 0.5, forza: 0.8, scuro: 0.6, terra: 0.4 },
-    ciottolo: { f: 0.45, max: 9, forza: 0.8, scuro: 0.65, terra: 0.3 },
+    ciottolo: { f: 0.3, max: 9, forza: 0.8, scuro: 0.65, terra: 0.3 },
     latifoglia: { f: 0.1, max: 0.7, forza: 0.75, scuro: 0.55, terra: 0.45 },
     conifera: { f: 0.1, max: 0.6, forza: 0.75, scuro: 0.55, terra: 0.45 },
     pino: { f: 0.1, max: 0.6, forza: 0.75, scuro: 0.55, terra: 0.45 },
@@ -2014,7 +2030,13 @@ export function* creaVegetazioneAPezzi(pos, terrain = null, renderer = null, bud
   function* generaVicini(cx, cz) {
     for (const nome of Object.keys(vicini)) {
       const V = vicini[nome], nF = VICINO_FASCE[nome] || 4, parti = [];
-      for (let f = 0; f < nF; f++) { parti.push(pos.erbaAttorno(cx, cz, { [nome]: V.raggio }, [f, nF])[nome]); yield; }
+      const minuti = nome === 'ciottolo' && SUOLO_PROVA;
+      for (let f = 0; f < nF; f++) {
+        const e = pos.erbaAttorno(cx, cz, minuti ? { [nome]: V.raggio, minuto: MINUTI.raggio } : { [nome]: V.raggio }, [f, nF]);
+        parti.push(e[nome]);
+        if (minuti && e.minuto) parti.push(e.minuto);
+        yield;
+      }
       const am = tempVicini[nome].m, ac = tempVicini[nome].c;
       let j = 0, passi = 0;
       for (const T of parti) {
@@ -2027,6 +2049,12 @@ export function* creaVegetazioneAPezzi(pos, terrain = null, renderer = null, bud
           const f = 1 - Math.min(1, Math.max(0, (dist - 0.7 * V.raggio) / (0.3 * V.raggio)));
           if (f <= 0.05) continue;
           const sz = T.dati[o + 3] * f, v = T.dati[o + 5];
+          if (T.forma) {                         // oggetti minuti (prova del suolo)
+            minuto(T.forma[k], x, T.dati[o + 1], z, f, T.dati[o + 4], v, am, j);
+            ac[j * 3] = _c.r; ac[j * 3 + 1] = _c.g; ac[j * 3 + 2] = _c.b;
+            j++;
+            continue;
+          }
           p.set(x, T.dati[o + 1], z);
           q.setFromAxisAngle(_v.set(0, 1, 0), T.dati[o + 4]);
           sc.set(sz, sz * (0.8 + 0.5 * v), sz);
@@ -2048,6 +2076,20 @@ export function* creaVegetazioneAPezzi(pos, terrain = null, renderer = null, bud
       V.mesh.instanceColor.needsUpdate = true;
       yield;
     }
+  }
+  /** Oggetto minuto `forma` (FORME_MINUTI) in (x, y, z): matrice in am[j] e colore in _c. */
+  function minuto(forma, x, y, z, f, rot, v, am, j) {
+    const F = FORME_MINUTI[forma], v2 = (v * 7.13) % 1, v3 = (v * 3.71) % 1, v4 = (v * 17.31) % 1;
+    const s = (F.s[0] + (F.s[1] - F.s[0]) * v) * f;
+    sc.set(s, s * (F.sy[0] + (F.sy[1] - F.sy[0]) * v2), s * (F.sz[0] + (F.sz[1] - F.sz[0]) * v3));
+    e.set((v2 - 0.5) * 2 * Math.PI * F.gira, rot, (v4 - 0.5) * 2 * Math.PI * F.gira);
+    q.setFromEuler(e);
+    p.set(x, y - (forma === 1 ? 0.02 : forma === 0 ? 0.01 : -0.004), z);
+    m4.compose(p, q, sc).toArray(am, j * 16);
+    if (forma === 0) { const b = 0.6 + 0.6 * v4, w = v3 - 0.5; _c.setRGB(b * (1 + 0.15 * w), b, b * (1 - 0.15 * w)); }
+    else if (forma === 1) { coloreSotto(_c, x, z); _c.setRGB(0.6 + _c.r * 1.2, 0.42 + _c.g * 0.6, 0.25 + _c.b * 0.5).multiplyScalar(0.7 + 0.4 * v4); }
+    else if (forma === 2) { const b = 0.75 + 0.5 * v4; _c.setRGB(0.95 * b, 0.68 * b, 0.42 * b); }
+    else { const C = COLORI_FOGLIE[Math.floor(v4 * COLORI_FOGLIE.length)], b = 0.8 + 0.4 * v2; _c.setRGB(C[0] * b, C[1] * b, C[2] * b); }
   }
   let ultimoVicino = null, msVicino = 0, lavoroVicino = null;
 
