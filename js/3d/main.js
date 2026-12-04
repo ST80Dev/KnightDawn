@@ -26,8 +26,8 @@ import { createRovinaAPezzi, createMisteroAPezzi } from './rovine3d.js';
 import { approdiDelBlocco, creaApprodo } from './approdi3d.js';
 import { raggioSito, climaDelLuogo, ambienteDelLuogo } from '../mondo/siti.js';
 import { generaCasate, blasoneSVG, blasonaturaDi, stemmiDiVentura, SMALTI, GIURAMENTO, puoGiurare, giorniDiProva, incostanza,
-  rischioTerra, puoAffiliarsi, gradoDi, REPUTAZIONE } from '../mondo/fazioni.js';
-import { iniziaCronaca, avanzaCronaca, vistaCronaca, CRONACA, preparaCronaca as preparaContestoCronaca } from '../mondo/cronaca.js';
+  rischioTerra, puoAffiliarsi, gradoDi, REPUTAZIONE, stimaNelTempo } from '../mondo/fazioni.js';
+import { iniziaCronaca, avanzaCronaca, vistaCronaca, CRONACA, preparaCronaca as preparaContestoCronaca, aiutaInGuerra as aiutoCronaca } from '../mondo/cronaca.js';
 import { nomeCompleto } from '../mondo/nomi.js';
 import { NOMI_BIOMI, BIOMA } from '../mondo/carta.js';
 import { createCartaVista, CLASSI_ROCCA } from './cartaVista.js';
@@ -1616,6 +1616,7 @@ function aggiornaAvvisi(dt) {
   controllaNotizie();                            // G4: notizie che arrivano nei luoghi e fatti visti di persona
   controllaNemici();                             // lotto 6: incontri in terra nemica
   avvisaGuerra();                                // G4: terre in guerra (una volta per guerra e per casata)
+  stimeNelTempo();                               // G4: le stime tornano piano verso 0
   controllaFame();
   if (inStoria() && Calendar.inVeglia && typeof vegliaMancaInvestitura === 'function' && !vegliaMancaInvestitura(Knight).length
     && !News.sa('veglia.pronto')) {
@@ -1663,6 +1664,7 @@ function annunciaLuoghi(x, z) {
 const contestoEventi = () => ({ casata: nomeCasata(), luogo: luogoAperto, edificio: edificioAperto, dormi: dormiNelBorgo, notizia: annotaNotizia, mangia: mangiaSulPosto,
   trovaSito, storia: inStoria(), casataPartenza: casataPartenza(), casataDi, rivaleDi, rivaliDi: (id) => casate?.rivali(id) ?? [],
   nomeCasata: (id) => casate?.perId.get(id)?.nome ?? id, fazione: _fazioneEvento ?? contestoFazione(),
+  aiutaInGuerra: (id, punti) => aiutaInGuerra(id, punti),   // G4: effetto 'guerra.aiuto' degli incarichi (Incarichi lo applica)
   notizie: notizieDelLuogo, saNotizia: (id) => { const f = News.sappi?.(id); if (f) conosciNomiSentiti(News.testoVero(f)); } });
 
 // Scrittoio (J): i fogli delle notizie che il cavaliere ha ricevuto, dal più recente. Mentre è aperto il gioco è fermo.
@@ -3034,7 +3036,9 @@ function guerreDi(c) {
   return casate.inGuerra(c.id).map((w) => {
     const contro = (w.a.includes(c.id) ? w.b : w.a).map((id) => casate.perId.get(id)?.nome).filter(Boolean).join(', ');
     const as = w.assedio, rocca = as ? casate.luogoRocca(as.rocca)?.nome : null;
-    return { nome: 'In guerra', info: `contro la ${contro}${as && rocca ? ` · ${as.da === c.id ? 'assedia' : 'è assediata a'} ${rocca}` : ''}`,
+    const aiuto = w.aiuto && casate.giorno - w.aiuto.giorno <= CRONACA.cavaliere.durata
+      ? (w.aiuto.per === c.id || (w.a.includes(c.id) ? w.a : w.b).includes(w.aiuto.per) ? ' · hai combattuto per lei' : ' · hai combattuto contro di lei') : '';
+    return { nome: 'In guerra', info: `contro la ${contro}${as && rocca ? ` · ${as.da === c.id ? 'assedia' : 'è assediata a'} ${rocca}` : ''}${aiuto}`,
       destra: `da ${Math.max(1, casate.giorno - w.dal)} giorni` };
   });
 }
@@ -3104,6 +3108,37 @@ function cortaChiusa(e, luogo) {
  * (js/data/guida.js) decide se spiegarlo: solo la prima volta, solo in Storia, non nella Veglia.
  */
 function primaVoltaCronaca(chiave) { if (typeof Guida !== 'undefined') Guida.spiegaUnaVolta(chiave); }
+/**
+ * Il cavaliere ha combattuto per `idCasata` in una sua guerra (battaglia, assedio, villaggio difeso): punto d'aggancio
+ * per gli incarichi delle fasi della guerra (Missioni). Pesa sugli esiti di battaglie e assedi per un Diario
+ * (CRONACA.cavaliere, modesto); la casata ti stima di più (REPUTAZIONE.azioni.difesa), il capo dell'altra parte meno
+ * (azioni.soldati). `punti`: 1 per uno scontro, 2 per un'impresa grande. → { guerra, contro } o null se non è in guerra.
+ */
+function aiutaInGuerra(idCasata, punti = 1) {
+  if (!cronacaStato || !casate) return null;
+  const r = aiutoCronaca(cronacaStato, idCasata, punti);
+  if (!r) return null;
+  const c = casate.perId.get(idCasata), x = casate.perId.get(r.contro);
+  Knight.cambiaRep(idCasata, REPUTAZIONE.azioni.difesa, c?.nome);
+  if (x) Knight.cambiaRep(x.id, REPUTAZIONE.azioni.soldati, x.nome);
+  annotaCronaca(`Hai combattuto per la ${c?.nome ?? 'casata'} nella sua guerra contro la ${x?.nome ?? 'casata nemica'}.`);
+  _vistaDaRifare = true;                                   // la scheda della guerra mostra l'aiuto
+  return r;
+}
+/**
+ * Ogni secondo (in Storia): le stime tornano piano verso 0 senza fatti con la fazione (stimaNelTempo, REPUTAZIONE.ritorno);
+ * la casata tradita non dimentica. Ogni voce ricorda da quando e da che valore (Knight.cambiaRep).
+ */
+function stimeNelTempo() {
+  if (!inStoria() || Calendar.inVeglia) return;
+  const oggi = giornoDiGioco();
+  for (const r of Knight.reputazione) {
+    if (!Number.isFinite(r.giorno)) { r.giorno = oggi; r.base = r.val; continue; }   // partite di prima: da oggi
+    const tradita = Knight.sciolti.some((x) => x.id === r.id && x.tradimento);
+    const v = stimaNelTempo(r.base ?? r.val, oggi - r.giorno, tradita);
+    if (v !== r.val) r.val = v;
+  }
+}
 /** Lo stato della cronaca per il salvataggio (Save.statoCronaca). */
 const statoCronaca = () => (cronacaStato && carta ? { seme: carta.seme, passo0: cronacaPasso0, stato: cronacaStato } : null);
 
@@ -4078,6 +4113,7 @@ async function init() {
 
   // Casate generate dalla Carta (anticipo di G3): la casata di partenza ha lo stesso nome di vegliaNomeCasata.
   preparaCronaca(ripresa ? Save.cronacaSalvata : null);   // G4: le casate come sono oggi (il mondo che si muove)
+  Knight.giornoRep = () => giornoDiGioco();                 // G4: da quando ogni stima torna verso 0
   Save.statoCronaca = statoCronaca;
   collegaNotizie();
   controllaIncarichiAlCaricamento();
@@ -4135,6 +4171,7 @@ async function init() {
     get cambiBlocco() { return { quanti: cambiBlocco, ms: msCambioBlocco, totale: msTotaleBlocco, inCorso: !!preparazione, ultimo: ultimoCambio }; },
     /** G4: il mondo che si muove (prove dalla console): vista viva, stato, accampamenti, e il punto d'aggancio delle notizie. */
     get casate() { return casate; }, get cronaca() { return cronacaStato; }, accampamenti: () => accampamentiAssedio(), sappiFatto: (f) => sappiFatto(f),
+    aiutaInGuerra: (id, punti) => aiutaInGuerra(id, punti),
   };
 
   creaLegenda();
