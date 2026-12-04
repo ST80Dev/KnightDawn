@@ -146,8 +146,8 @@ Nel codice di oggi [Probabile, da confermare con le misure del passo 1]:
      fotogramma 170 senza persone → **171 con**, triangoli 565.661 → 582.781. I millisecondi in headless non
      valgono (rendering software): il gruppo «personaggi» va letto con `F3`/`F4` sulla scheda vera.
    - *Sempre*: nessun lavoro oltre ~1,5 ms in un solo fotogramma (a pezzi o nel Worker); niente materiali o texture
-     creati durante il gioco, solo al caricamento; alpha test solo dove serve; il cavaliere oggi è 86 oggetti
-     (0,1 ms GPU, ma pesa sulle chiamate): unirlo per snodo prima di moltiplicare personaggi simili.
+     creati durante il gioco, solo al caricamento; alpha test solo dove serve; il cavaliere a pezzi era fino a 84
+     chiamate; dal 4/12/2026 è un corpo unico con scheletro (1–31 chiamate secondo il rango, `docs/GRAFICA_3D.md`).
    - *Ogni PR* che aggiunge cose disegnate dichiara costo e budget e passa dal percorso di prova alla partenza e nel
      caso peggiore (bosco fitto; nel borgo con `&centro=` sul borgo, quando c'è); risultati nella tabella in fondo.
 7. **Verifica e regola fissa.** Percorso di prova prima e dopo ogni PR che aggiunge cose disegnate; tabella dei risultati
