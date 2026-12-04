@@ -706,7 +706,9 @@ export function createCartaVista(contenitore, opzioni = {}) {
     const righe = [];                               // { h, dis(g, y) } in pixel CSS
     const testo = (g, t, y, col = '#d8c8a0', size = 11.5) => {
       g.fillStyle = col; g.font = `${size}px Georgia, serif`; g.textAlign = 'left'; g.textBaseline = 'middle';
-      g.fillText(t, 34, y);
+      // Le voci lunghe (soprannomi delle casate) si stringono fino a 8,5 px per restare nella legenda.
+      while (size > 8.5 && g.measureText(t).width > W - 38) { size -= 0.5; g.font = `${size}px Georgia, serif`; }
+      g.fillText(t, 34, y, W - 38);
     };
     const titolo = (t) => righe.push({ h: 19, dis: (g, y) => { g.fillStyle = '#c8a030'; g.font = '11px Georgia, serif';
       g.textAlign = 'left'; g.textBaseline = 'bottom'; g.fillText(t.toUpperCase(), 4, y + 7);
@@ -735,7 +737,8 @@ export function createCartaVista(contenitore, opzioni = {}) {
       titolo('casate');
       const nota = opzioni.casataNota ?? (() => true);
       const casateNote = f.casate.filter(nota), unioniNote = f.unioni.filter((u) => nota(f.perId.get(u.capo)));
-      for (const c of casateNote) voce(c.nome.replace(/^Casata /, ''), (g, x, y) => {
+      // Il soprannome (richiesta dell'utente): «Casata del Cervo Bianco»; le Carte di prima senza, il nome di famiglia.
+      for (const c of casateNote) voce(c.soprannome ? `Casata ${c.soprannome.testo}` : c.nome.replace(/^Casata /, ''), (g, x, y) => {
         const [r, gg, bb] = tintaCasata(c);
         g.fillStyle = `rgba(${r},${gg},${bb},0.55)`; g.fillRect(4, y - 8, 28, 16);
         stemma(c.blasone)(g, x, y);
