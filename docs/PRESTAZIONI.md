@@ -526,3 +526,13 @@ usano un rettangolo stretto attorno al poligono della tessera (`rettangoloSagoma
 vicine tengono il poligono. Le sagome del blocco si diradano da 220 m invece che da 300 (`SAGOME_DIRADA.da`, deciso dal
 cardine; l'abete pieno resta fino a 60 m). Headless nel bosco, media di 8 direzioni: triangoli 995 → 836 mila (sagome
 lontane 181 → 36 mila), chiamate 144 invariate; il diradamento avviene nello shader e non cambia i triangoli contati.
+
+### Alberi vicini dal più vicino al più lontano (04/12/2026)
+
+«veg. resto» (modelli 3D: abeti entro 60 m, abeti medi fino a 300 m, cespugli, latifoglie medie) valeva 3,6 ms nel bosco.
+Le istanze di ogni mesh si scrivevano nell'ordine del generatore: un albero lontano disegnato prima di uno vicino che
+lo copre pagava i suoi pixel per niente. Ora `ridistribuisci` raccoglie le istanze dei modelli 3D e le scrive dal più
+vicino al più lontano (ordinamento per secchi da 1 m, lineare, array riusati per vegetazione); le sagome restano come
+prima. Headless (swiftshader: i pixel li calcola il processore, quindi i pixel coperti si vedono nel tempo), bosco
+59500, 44500, solo i modelli 3D della vegetazione, somma di 8 direzioni: `main` 457 e 452 ms, dopo 412 e 406 ms (−10 %).
+Tutta la scena: 1 589 contro 1 592–1 675 ms, dentro il rumore.
