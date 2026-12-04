@@ -74,6 +74,11 @@ const T_ACCIAIO = [0, 0, 0, 1];
 const T_LEGNO = [0, 0, 0, 2];
 const T_VIMINI = [0, 0, 0, 3];
 const T_FELTRO = [0, 0, 0, 4];
+// Volto (colori per vertice della testa): occhi scuri, sopracciglia del colore dei capelli, barba per chi la porta
+const T_OCCHI = [0, 0, 0, 5];
+const T_CIGLIA = [0, 0, 0, 6];
+const T_BARBA = [0, 0, 0, 7];
+const COL_OCCHI = '#241a14';
 const COL_VIMINI = '#8a6a3c';
 const COL_FELTRO = '#4a3a2c';
 // Insiemi di pezzi che si chiudono in un punto per chi non li porta (aSetPeso): 1 elmo e lancia (guardia, iRuolo.z),
@@ -216,10 +221,8 @@ function pezziDelCorpo() {
     { y: 1.07, rx: 0.136, rz: 0.104 }, { y: 1.20, rx: 0.15, rz: 0.112 }, { y: 1.32, rx: 0.17, rz: 0.116 },
     { y: 1.385, rx: 0.198, rz: 0.11 }, { y: 1.425, rx: 0.16, rz: 0.095 }, { y: 1.447, rx: 0.092, rz: 0.07 },
     // collo, mento, cranio (le misure della testa di prima: la capigliatura ci si appoggia uguale)
-    { y: 1.47, rx: 0.05, rz: 0.052 }, { y: 1.50, rx: 0.047, rz: 0.049 }, { y: 1.518, rx: 0.07, rz: 0.078, cz: 0.012 },
-    { y: 1.545, rx: 0.088, rz: 0.097, cz: 0.008 }, { y: 1.59, rx: 0.097, rz: 0.105, cz: 0.003 },
-    { y: 1.64, rx: 0.096, rz: 0.104 }, { y: 1.682, rx: 0.083, rz: 0.09 }, { y: 1.71, rx: 0.052, rz: 0.058 },
-  ].reverse(), 9, { sopra: 1.722, sotto: null }, (x, y, z) => {
+    { y: 1.47, rx: 0.05, rz: 0.052 }, { y: 1.50, rx: 0.047, rz: 0.049 },
+  ].reverse(), 9, { sopra: 1.51, sotto: null }, (x, y, z) => {
     const lato = x >= 0 ? 1 : -1;
     if (y < 0.88) {                         // orlo: segue le cosce, davanti più che dietro
       const k = ss(0.87, 0.76, y) * (0.25 + 0.4 * ss(-0.05, 0.06, z)) * Math.min(1, Math.abs(x) / 0.08);
@@ -230,6 +233,25 @@ function pezziDelCorpo() {
     }
     return { snodo: FERMO, peso: 1, tinta: y > 1.452 ? T_PELLE : T_VESTE };
   }) });
+
+  // Testa: solido a parte con 12 spicchi, così due vertici cadono dove stanno gli occhi (±30°). Il volto è fatto
+  // di soli colori dei vertici (deciso dal cardine il 4/12/2026: nessuna chiamata, triangoli ≤ +5 %): occhi scuri,
+  // sopracciglia del colore dei capelli, barba e baffi per chi la porta (iRuolo.z), naso come un vertice spinto avanti.
+  P.push({ geo: solido([
+    { y: 1.512, rx: 0.062, rz: 0.07, cz: 0.012 },
+    { y: 1.545, rx: 0.088, rz: 0.097, cz: 0.008 }, { y: 1.578, rx: 0.096, rz: 0.104, cz: 0.004 },
+    { y: 1.61, rx: 0.097, rz: 0.105, cz: 0.002 }, { y: 1.638, rx: 0.096, rz: 0.104 },
+    { y: 1.682, rx: 0.083, rz: 0.09 }, { y: 1.71, rx: 0.052, rz: 0.058 },
+  ].reverse(), 12, { sopra: 1.722, sotto: null }, (x, y, z) => {
+    const a = Math.abs(Math.atan2(x, z)) * 180 / Math.PI;           // 0 davanti, 180 dietro
+    const davanti = z > 0.02;
+    let tinta = T_PELLE;
+    if (davanti && Math.abs(y - 1.61) < 0.004 && Math.abs(a - 30) < 4) tinta = T_OCCHI;
+    else if (davanti && Math.abs(y - 1.638) < 0.004 && Math.abs(a - 30) < 4) tinta = T_CIGLIA;
+    else if (davanti && y < 1.56 && a < 95) tinta = T_BARBA;                   // mento e guance
+    else if (davanti && Math.abs(y - 1.578) < 0.004 && a < 35) tinta = T_BARBA;  // baffi
+    return { snodo: FERMO, peso: 1, tinta };
+  }, (v) => { if (Math.abs(v.y - 1.578) < 0.004 && Math.abs(v.x) < 0.01 && v.z > 0.05) v.z += 0.018; }) });   // naso
 
   const capelli = capigliatura(0.113, 12, 5);
   capelli.scale(1.03, 1.14, 1.05);
@@ -401,8 +423,12 @@ function innesta(shader) {
     // Le tinte: un peso sotto 1 sulla veste scurisce senza aggiungere un vestito a parte (calzoni, scarpe).
     .replace('#include <color_vertex>', `
       vec3 kdTinta = aTinta.x * iVeste + aTinta.y * iPelle + aTinta.z * iCapelli;
+      // iRuolo.z = guardia (0/1) + 2 × barba (0/1)
+      float kdBarba = step(1.5, iRuolo.z);
       if (aTinta.w > 0.5) kdTinta = aTinta.w < 1.5 ? vec3(${tinta(COL_ACCIAIO)}) : aTinta.w < 2.5 ? vec3(${tinta(COL_LEGNO)})
-        : aTinta.w < 3.5 ? vec3(${tinta(COL_VIMINI)}) : vec3(${tinta(COL_FELTRO)});
+        : aTinta.w < 3.5 ? vec3(${tinta(COL_VIMINI)}) : aTinta.w < 4.5 ? vec3(${tinta(COL_FELTRO)})
+        : aTinta.w < 5.5 ? vec3(${tinta(COL_OCCHI)}) : aTinta.w < 6.5 ? iCapelli * 0.8
+        : mix(iPelle, iCapelli * 0.85, kdBarba);
       vColor = vec4(kdTinta, 1.0);`)
     // Gli angoli si calcolano una volta sola qui e servono anche a `begin_vertex`, più sotto nello stesso main().
     .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
@@ -460,7 +486,7 @@ function innesta(shader) {
         transformed = vec3(0.0, KD_TESTA_Y, 0.0) + d;
       }
       // Elmo e lancia: chi non è una guardia li chiude in un punto (triangoli degeneri, zero pixel); così gli attrezzi.
-      float kdVedi = kdSet < 1.5 ? iRuolo.z : (abs(kdSet - iRuolo.w) < 0.5 ? 1.0 : 0.0);
+      float kdVedi = kdSet < 1.5 ? iRuolo.z - 2.0 * step(1.5, iRuolo.z) : (abs(kdSet - iRuolo.w) < 0.5 ? 1.0 : 0.0);
       if (kdSet > 0.5) transformed = mix(vec3(0.0, 1.0, 0.0), transformed, kdVedi);
       transformed.y -= kdCaduta * (1.0 - iRuolo.x);`);                          // il corpo scende a gambe aperte
 }
@@ -538,7 +564,8 @@ export function creaPersone() {
       capelli,
       lung,
       vol,
-      dota: guardia ? 1 : 0,
+      // guardia (elmo e lancia) + 2 × barba: un adulto su due circa la porta; i calvi più spesso
+      dota: (guardia ? 1 : 0) + (!bambino && r() < (calvo ? 0.7 : 0.45) ? 2 : 0),
       attrezzo: ATTREZZI[attrezzo] ?? 0,
       posa: posa ?? [0, 0],
       fase: r() * Math.PI * 2,
