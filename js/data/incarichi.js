@@ -1720,3 +1720,288 @@ Incarichi.registra({
   ricompensa: { oro: 3, onore: 1, esperienza: 6 },
   fallimento: { testo: 'Il processo si è fatto senza di te.', esperienza: 1 },
 });
+
+// ═══ G6: capitoli d'arco (arco al posto di offerta: li avvia la macchina degli archi, js/archi.js e js/data/archi.js) ═══
+// Non si offrono, non scadono, non si rinunciano. Origine: il luogo del capitolo (apre.luogo in archi.js).
+
+// ─── Campagna «Il sigillo spezzato» ──────────────────────────────────────────
+Incarichi.registra({
+  id: 'campagna.1', fase: 'errante', titolo: 'L\'eremita e la lettera', rischio: 2, arco: 'campagna', inizio: 'eremo',
+  tappe: {
+    eremo: {
+      dove: { sito: ['eremo', 'rovina'], entro: 12000 }, ore: 'giorno', proposito: 'Trovare l\'eremita che ha mandato a chiamarti.',
+      titolo: 'L\'eremita', testo: 'L\'eremita è disteso sul suo giaciglio, pallido. «Sono venuti di notte, cercavano questa.» Ti mostra mezza lettera, con un sigillo spezzato. «L\'altra metà l\'hanno presa. Seguili: sono andati verso il bosco.»',
+      opzioni: [
+        { text: 'Seguire le tracce (1 ora)', minuti: 60,
+          caso: [{ p: 0.6, vai: 'ladri', reply: 'Due uomini, accampati sotto una quercia, contano qualcosa al fuoco.' },
+                 { p: 0.4, vai: 'tracce', reply: 'Le tracce si perdono in un ruscello. Ti tocca girare a lungo.' }] },
+        NON_ORA,
+      ],
+    },
+    tracce: {
+      dove: { qui: true }, proposito: 'Le tracce.',
+      titolo: 'Il ruscello', testo: 'Risali il ruscello fino a sera. Al buio, un fuoco tra gli alberi.',
+      opzioni: [{ text: 'Avvicinarti al fuoco', effects: [{ type: 'forza', delta: -10 }], vai: 'ladri' }],
+    },
+    ladri: {
+      dove: { qui: true }, proposito: 'I ladri della lettera.',
+      titolo: 'Al fuoco', testo: 'Due ladri, la metà della lettera fra le dita del più giovane. Ti vedono.',
+      opzioni: [
+        { text: 'Riprenderti la lettera', combat: { enemy: 'banditi.ladro', vittoria: 'ritorno', stallo: 'ritorno', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Comprarla (5 oro)', prereq: ctx => ctx.knight.oro >= 5, prereqLabel: '(servono 5 oro)', effects: [{ type: 'oro', delta: -5 }],
+          vai: 'ritorno', reply: '«Tanto non sappiamo leggere.» Te la lanciano.' },
+      ],
+    },
+    ritorno: {
+      dove: { porta: 'cappella' }, proposito: 'Portare le due metà della lettera al cappellano, che sa leggere i sigilli.',
+      titolo: 'Il cappellano', testo: 'Il cappellano accosta le due metà. Il sigillo è quello di una casata che non esiste più. «Qualcuno sta cercando di farla tornare. E per farlo, servono altre cose.»',
+      opzioni: [{ text: 'Ascoltare', minuti: 30, vai: 'riuscito', reply: 'Parla fino a tardi, a bassa voce.' }, NON_ORA],
+    },
+  },
+  ricompensa: { oro: 6, esperienza: 12, fatto: 'campagna.lettera' },
+  fallimento: { testo: 'La metà della lettera è perduta. Ma chi l\'ha presa si farà vivo di nuovo.', esperienza: 3 },
+});
+
+Incarichi.registra({
+  id: 'campagna.2', fase: 'errante', titolo: 'Le pietre del giuramento', rischio: 3, arco: 'campagna', inizio: 'rovina',
+  tappe: {
+    rovina: {
+      dove: { sito: ['rovina', 'abbandonato'], entro: 15000 }, proposito: 'Cercare nelle rovine la pietra con il sigillo della casata estinta.',
+      titolo: 'Le rovine', testo: 'Fra le pietre crollate qualcuno ha scavato da poco. In fondo alla buca, una lastra con lo stesso sigillo della lettera. E passi, alle tue spalle.',
+      opzioni: [
+        { text: 'Voltarti con la spada in pugno', combat: { enemy: 'banditi.predone', vittoria: 'lastra', stallo: 'lastra', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Nasconderti e aspettare', minuti: 60,
+          caso: [{ p: 0.5, vai: 'lastra', reply: 'Due scavatori arrivano, frugano, se ne vanno a mani vuote: la lastra l\'hai coperta tu.' },
+                 { p: 0.5, vai: 'scoperto', reply: 'Un cane ti fiuta. «Chi c\'è là?»' }] },
+        NON_ORA,
+      ],
+    },
+    scoperto: {
+      dove: { qui: true }, proposito: 'Gli scavatori.',
+      titolo: 'Scoperto', testo: 'Gli scavatori sono tre, e hanno picconi.',
+      opzioni: [
+        { text: 'Combattere', combat: { enemy: 'banditi.predone', vittoria: 'lastra', stallo: 'fallito', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Andartene', vai: 'fallito', reply: 'Ti guardano andare, picconi in spalla.' },
+      ],
+    },
+    lastra: {
+      dove: { qui: true }, proposito: 'La lastra.',
+      titolo: 'La lastra', testo: 'Sotto il sigillo, inciso: un nome, e una data di molti anni fa. Il nome di chi giurò l\'ultima volta per quella casata.',
+      opzioni: [
+        { text: 'Ricopiare l\'iscrizione e rompere la lastra', minuti: 30, vai: 'riuscito', reply: 'Nessun altro la leggerà.' },
+        { text: 'Ricopiare l\'iscrizione e lasciarla com\'è', minuti: 20, vai: 'riuscito', ricompensa: { oro: 6, onore: 1, esperienza: 14, fatto: 'campagna.lastra' },
+          reply: 'Non spetta a te cancellare la storia.' },
+      ],
+    },
+  },
+  ricompensa: { oro: 8, esperienza: 16, fatto: 'campagna.lastra' },
+  fallimento: { testo: 'La lastra è nelle mani di altri.', esperienza: 4 },
+});
+
+Incarichi.registra({
+  id: 'campagna.3', fase: 'errante', titolo: 'Il nome sulla pietra', rischio: 3, arco: 'campagna', inizio: 'villaggio',
+  tappe: {
+    villaggio: {
+      dove: { sito: ['villaggio'], entro: 10000 }, ore: 'giorno', proposito: 'Trovare nei villaggi i discendenti del nome inciso sulla pietra.',
+      titolo: 'Il vecchio', testo: 'Un vecchio porta lo stesso nome della pietra. «Mio nonno giurò per quella casata. Da allora la mia famiglia ha solo guai.» Abbassa la voce. «Sono venuti anche qui. Volevano il suo anello.»',
+      opzioni: [
+        { text: 'Chiedergli dell\'anello', minuti: 30, vai: 'anello' },
+        { text: 'Offrirgli protezione per la notte', minuti: 60, vai: 'notte' },
+        NON_ORA,
+      ],
+    },
+    anello: {
+      dove: { qui: true }, proposito: 'L\'anello.',
+      titolo: 'L\'anello', testo: 'Lo tiene in una scatola sotto il pavimento. «Prendilo tu. Io non lo voglio più vedere.»',
+      opzioni: [{ text: 'Prenderlo', vai: 'ritorno', reply: 'È freddo, pesante, con lo stesso sigillo.' }],
+    },
+    notte: {
+      dove: { qui: true }, proposito: 'La notte al villaggio.',
+      titolo: 'La notte', testo: 'A notte fonda bussano alla porta. Non aspettano risposta: la sfondano.',
+      opzioni: [
+        { text: 'Difendere il vecchio', combat: { enemy: 'casata.soldato', vittoria: 'anello', stallo: 'anello', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Farlo fuggire dal retro e trattenerli', effects: [{ type: 'salute', delta: -15 }], vai: 'anello',
+          reply: 'Il vecchio scappa nei campi. Tu ne esci con un taglio sul braccio, ma loro se ne vanno.' },
+      ],
+    },
+    ritorno: {
+      dove: { porta: 'cappella' }, proposito: 'Portare l\'anello al cappellano.',
+      titolo: 'Il cappellano', testo: '«La lettera, la pietra, l\'anello. Manca solo chi dovrebbe portarlo. E io credo di sapere chi lo vuole.»',
+      opzioni: [{ text: 'Ascoltare', minuti: 20, vai: 'riuscito' }, NON_ORA],
+    },
+  },
+  ricompensa: { oro: 8, onore: 1, esperienza: 16, fatto: 'campagna.anello' },
+  fallimento: { testo: 'L\'anello è sparito con chi l\'ha preso.', esperienza: 4 },
+});
+
+Incarichi.registra({
+  id: 'campagna.4', fase: 'errante', titolo: 'Il cavaliere senza stemma', rischio: 4, arco: 'campagna', inizio: 'strada',
+  tappe: {
+    strada: {
+      dove: { fuori: true, oltre: 2000 }, ore: 'sera', proposito: 'Aspettare sulla strada il cavaliere che cerca l\'anello.',
+      titolo: 'Sulla strada', testo: 'Al tramonto un cavaliere con lo scudo coperto da un telo ti sbarra la strada. «Hai qualcosa che è mio. Il sigillo di mio nonno.»',
+      opzioni: [
+        { text: 'Rispondere con la spada', combat: { enemy: 'casata.cavaliere', vittoria: 'vinto', stallo: 'pari', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Chiedergli chi è', minuti: 20, vai: 'parole' },
+      ],
+    },
+    parole: {
+      dove: { qui: true }, proposito: 'Il cavaliere.',
+      titolo: 'Il cavaliere', testo: '«Sono l\'ultimo di una casata che le altre hanno cancellato. Voglio solo ciò che mi spetta.» Ma i suoi uomini hanno bruciato un eremo e minacciato un vecchio.',
+      opzioni: [
+        { text: 'Sfidarlo, per l\'eremita e il vecchio', combat: { enemy: 'casata.cavaliere', vittoria: 'vinto', stallo: 'pari', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Dargli l\'anello', vai: 'fallito', effects: [{ type: 'onore', delta: -1 }], reply: 'Lo prende senza ringraziare, e sparisce nel buio.' },
+      ],
+    },
+    pari: {
+      dove: { qui: true }, proposito: 'Il cavaliere.',
+      titolo: 'Pari', testo: 'Vi fermate, ansimando. Lui abbassa la spada. «Non stanotte. Ci rivedremo dove tutto è cominciato.»',
+      opzioni: [{ text: 'Lasciarlo andare', vai: 'riuscito', ricompensa: { oro: 10, onore: 1, esperienza: 18, fatto: 'campagna.cavaliere' } }],
+    },
+    vinto: {
+      dove: { qui: true }, proposito: 'Il cavaliere.',
+      titolo: 'Vinto', testo: 'Il cavaliere è a terra. Sotto il telo, lo scudo ha il sigillo della casata estinta. «Uccidimi, o lasciami andare. Ma altri verranno. Hanno una rocca.»',
+      opzioni: [
+        { text: 'Risparmiarlo', vai: 'riuscito', ricompensa: { oro: 10, onore: 2, esperienza: 20, fatto: 'campagna.cavaliere' }, reply: 'Si rialza, ti guarda a lungo, se ne va a piedi.' },
+        { text: 'Farlo prigioniero e consegnarlo', minuti: 120, vai: 'riuscito', reply: 'Lo porti legato fino al borgo. Prima di entrare, ti sussurra dov\'è la rocca.' },
+      ],
+    },
+  },
+  ricompensa: { oro: 18, esperienza: 22, fatto: 'campagna.cavaliere' },
+  fallimento: { testo: 'Il cavaliere senza stemma ha avuto ciò che voleva.', esperienza: 5 },
+});
+
+Incarichi.registra({
+  id: 'campagna.5', fase: 'errante', titolo: 'La rocca dimenticata', rischio: 5, arco: 'campagna', inizio: 'rocca',
+  tappe: {
+    rocca: {
+      dove: { sito: ['abbandonato', 'rovina'], entro: 20000 }, ore: 'notte', proposito: 'Entrare nella rocca abbandonata dove si radunano quelli del sigillo.',
+      titolo: 'La rocca', testo: 'Un castello in rovina, ma le finestre sono accese. Dentro, uomini armati e uno stendardo con il sigillo spezzato, ricucito.',
+      opzioni: [
+        { text: 'Entrare dalla porta, a viso aperto', combat: { enemy: 'casata.soldato', vittoria: 'sala', stallo: 'sala', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Salire dalle mura crollate', effects: [{ type: 'forza', delta: -20 }],
+          caso: [{ p: 0.6, vai: 'sala', reply: 'Arrivi in alto senza che nessuno ti veda.' }, { p: 0.4, vai: 'guardie', reply: 'Una pietra cede. Le guardie alzano le torce.' }] },
+        NON_ORA,
+      ],
+    },
+    guardie: {
+      dove: { qui: true }, proposito: 'Le guardie.',
+      titolo: 'Le guardie', testo: 'Sono in tre, e ti hanno visto.',
+      opzioni: [{ text: 'Combattere', combat: { enemy: 'banditi.boscaglia', vittoria: 'sala', stallo: 'fallito', fuga: 'fallito', altrimenti: 'fallito' } }],
+    },
+    sala: {
+      dove: { qui: true }, proposito: 'La sala dello stendardo.',
+      titolo: 'Lo stendardo', testo: 'Nella sala, il capo di quelli del sigillo: un vecchio cavaliere, il padre del cavaliere senza stemma. «Ci hanno tolto tutto. Ce lo riprenderemo.»',
+      opzioni: [
+        { text: 'Batterti con lui', combat: { enemy: 'casata.cavaliere', vittoria: 'fine', stallo: 'fine', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Parlare ai suoi uomini, non a lui', minuti: 30,
+          caso: [{ p: 0.45, vai: 'fine', reply: '«Per un nome morto volete morire anche voi?» Qualcuno abbassa l\'arma, poi un altro.' },
+                 { p: 0.55, vai: 'duello', reply: 'Il vecchio ride. «Le parole le lascio ai preti.» Snuda la spada.' }] },
+        { text: 'Bruciare lo stendardo davanti ai suoi uomini', serveFatto: 'campagna.cavaliere', minuti: 10, vai: 'fine',
+          reply: 'Gli uomini guardano il fuoco, poi il loro capo. Uno a uno, se ne vanno.' },
+      ],
+    },
+    duello: {
+      dove: { qui: true }, proposito: 'Il duello.',
+      titolo: 'Il duello', testo: 'I suoi uomini fanno cerchio. Il vecchio cavaliere ti aspetta al centro della sala.',
+      opzioni: [{ text: 'Combattere', combat: { enemy: 'casata.cavaliere', vittoria: 'fine', stallo: 'fine', fuga: 'fallito', altrimenti: 'fallito' } }],
+    },
+    fine: {
+      dove: { qui: true }, proposito: 'La fine del sigillo.',
+      titolo: 'Il sigillo', testo: 'Il vecchio si siede su una pietra. «Era solo un nome.» Ti porge l\'ultimo pezzo del sigillo.',
+      opzioni: [{ text: 'Prenderlo', vai: 'riuscito', reply: 'Di quella casata resta un racconto, e il racconto è tuo.' }],
+    },
+  },
+  ricompensa: { oro: 30, onore: 2, esperienza: 28, fatto: 'campagna.compiuta' },
+  fallimento: { testo: 'Quelli del sigillo resistono ancora nella rocca dimenticata.', esperienza: 6 },
+});
+
+// ─── Profezia «La stella di cenere» ──────────────────────────────────────────
+Incarichi.registra({
+  id: 'profezia.1', fase: 'errante', titolo: 'La veggente della grotta', rischio: 3, arco: 'profezia', inizio: 'grotta',
+  tappe: {
+    grotta: {
+      dove: { sito: ['grotta', 'eremo'], entro: 15000 }, proposito: 'Trovare la veggente di cui parlano tutti.',
+      titolo: 'La veggente', testo: 'Una donna cieca siede davanti a un fuoco di ossa. «Ti aspettavo. Una stella è caduta di notte, e dove cade la cenere, cade una corona. Prima della fine della Luce, qualcuno la raccoglierà. Meglio che sia tu.»',
+      opzioni: [
+        { text: 'Chiederle dove è caduta', minuti: 60, vai: 'prova' },
+        { text: 'Lasciarle un\'offerta (3 oro)', prereq: ctx => ctx.knight.oro >= 3, prereqLabel: '(servono 3 oro)', effects: [{ type: 'oro', delta: -3 }],
+          minuti: 30, vai: 'prova', reply: 'Sorride. «Generoso. Ti dirò di più.»' },
+        NON_ORA,
+      ],
+    },
+    prova: {
+      dove: { qui: true }, proposito: 'La prova della veggente.',
+      titolo: 'La prova', testo: '«Ma prima devo sapere se sei degno.» Dal fondo della grotta, qualcosa si muove.',
+      opzioni: [
+        { text: 'Affrontarlo', combat: { enemy: 'bestie.orso', vittoria: 'riuscito', stallo: 'riuscito', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Restare immobile', effects: [{ type: 'volonta', delta: -15 }],
+          caso: [{ p: 0.6, vai: 'riuscito', reply: 'La bestia ti annusa e torna nel buio. La veggente annuisce.' },
+                 { p: 0.4, vai: 'fallito', reply: 'La paura ti tradisce: scappi. La veggente non ti chiama indietro.' }] },
+      ],
+    },
+  },
+  ricompensa: { oro: 4, esperienza: 16, fatto: 'profezia.atto1' },
+  fallimento: { testo: 'La veggente non parlerà più con te.', esperienza: 4 },
+});
+
+Incarichi.registra({
+  id: 'profezia.2', fase: 'errante', titolo: 'La cenere della stella', rischio: 4, arco: 'profezia', inizio: 'cratere',
+  tappe: {
+    cratere: {
+      dove: { sito: ['fantastico', 'rovina'], entro: 20000 }, proposito: 'Trovare il luogo dove è caduta la stella.',
+      titolo: 'La cenere', testo: 'La terra è bruciata in cerchio. Al centro, una pietra nera ancora tiepida. E attorno, altri che la cercano: uomini con i colori di una casata.',
+      opzioni: [
+        { text: 'Arrivare per primo alla pietra', combat: { enemy: 'casata.soldato', vittoria: 'pietra', stallo: 'pietra', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Aspettare la notte (4 ore)', minuti: 240,
+          caso: [{ p: 0.5, vai: 'pietra', reply: 'Di notte se ne vanno: hanno paura della cenere.' }, { p: 0.5, vai: 'custode', reply: 'Di notte, dalla cenere esce qualcosa.' }] },
+        NON_ORA,
+      ],
+    },
+    custode: {
+      dove: { qui: true }, proposito: 'Il custode della cenere.',
+      titolo: 'Il custode', testo: 'Una figura fatta di fumo e di brace si alza dal cerchio.',
+      opzioni: [{ text: 'Combattere', combat: { enemy: 'mitici.spettro', vittoria: 'pietra', stallo: 'fallito', fuga: 'fallito', altrimenti: 'fallito' } }],
+    },
+    pietra: {
+      dove: { qui: true }, proposito: 'La pietra della stella.',
+      titolo: 'La pietra', testo: 'La pietra pulsa, come un cuore. Dentro, si vede la forma di una corona.',
+      opzioni: [{ text: 'Avvolgerla nel mantello e portarla via', vai: 'riuscito', reply: 'Pesa più di quanto dovrebbe.' }],
+    },
+  },
+  ricompensa: { oro: 10, esperienza: 22, fatto: 'profezia.atto2' },
+  fallimento: { testo: 'La pietra della stella è nelle mani di una casata.', esperienza: 5 },
+});
+
+Incarichi.registra({
+  id: 'profezia.3', fase: 'errante', titolo: 'La corona di cenere', rischio: 5, arco: 'profezia', inizio: 'altare',
+  tappe: {
+    altare: {
+      dove: { sito: ['eremo', 'rovina', 'fantastico'], entro: 20000 }, ore: 'notte', proposito: 'Portare la pietra della stella all\'altare antico, prima della fine della Luce.',
+      titolo: 'L\'altare', testo: 'Sull\'altare antico la pietra si apre. La corona è lì, fatta di cenere che non cade. Una voce dietro di te: il signore della casata che cercava la pietra, con la spada sguainata. «Dammela.»',
+      opzioni: [
+        { text: 'Combattere per la corona', combat: { enemy: 'casata.cavaliere', vittoria: 'corona', stallo: 'corona', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Spezzare la corona prima che la prenda', effects: [{ type: 'salute', delta: -20 }], vai: 'spezzata',
+          reply: 'La cenere ti brucia le mani, ma la corona si sbriciola.' },
+        NON_ORA,
+      ],
+    },
+    corona: {
+      dove: { qui: true }, proposito: 'La corona.',
+      titolo: 'La corona', testo: 'Il signore è a terra. La corona aspetta.',
+      opzioni: [
+        { text: 'Lasciarla sull\'altare: nessuno la porterà', vai: 'riuscito', ricompensa: { oro: 20, onore: 2, esperienza: 30, fatto: 'profezia.compiuta' },
+          reply: 'La corona si spegne lentamente. All\'alba è solo cenere.' },
+        { text: 'Prenderla', vai: 'riuscito', ricompensa: { oro: 40, onore: -2, esperienza: 30, fatto: 'profezia.compiuta' },
+          reply: 'È leggera come la cenere. Qualcuno, un giorno, verrà a chiedertela.' },
+      ],
+    },
+    spezzata: {
+      dove: { qui: true }, proposito: 'La corona spezzata.',
+      titolo: 'La cenere', testo: 'Il signore guarda la cenere sull\'altare, poi te. Rinfodera la spada e se ne va senza una parola.',
+      opzioni: [{ text: 'Restare fino all\'alba', minuti: 240, vai: 'riuscito', ricompensa: { oro: 10, onore: 2, esperienza: 28, fatto: 'profezia.compiuta' } }],
+    },
+  },
+  ricompensa: { oro: 30, onore: 1, esperienza: 30, fatto: 'profezia.compiuta' },
+  fallimento: { testo: 'Un altro ha raccolto la corona di cenere.', esperienza: 6 },
+});

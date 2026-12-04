@@ -2279,7 +2279,7 @@ if (typeof Incarichi !== 'undefined') Incarichi.voceDiStrada = ({ x, z }) => {
     const ctx = ctxIncarichi(info);
     for (const def of Object.values(Incarichi.catalogo)) {
       const k = 'strada:' + def.id + '@' + info.id;
-      if (!def.offerta.voce || Incarichi.annunciati.includes(k) || !Incarichi.offribile(def, ctx)) continue;
+      if (def.arco || !def.offerta?.voce || Incarichi.annunciati.includes(k) || !Incarichi.offribile(def, ctx)) continue;
       if (info.tipo === 'villaggio' && def.offerta.dove.luogo !== 'villaggio') continue;   // nei villaggi non ci sono tutte le porte
       Incarichi.annunciati.push(k);
       const dir = DIREZIONI[Math.round(((Math.atan2(l.x - x, -(l.z - z)) / (Math.PI * 2)) * 8 + 8)) % 8];
@@ -2312,7 +2312,7 @@ function blocchiIncarichi() {
       destra: [m.meta && pos ? verso(m.meta) : null, m.ore === 'notte' ? 'di notte' : m.ore === 'giorno' ? 'di giorno' : null,
         !k && r.resta != null ? (r.resta < 60 ? 'il tempo stringe' : `restano ${_durata(r.resta)}`) : null].filter(Boolean).join(' · '),
     }))) });
-    blocchi.push({ righe: aperti.map((r) => ({
+    blocchi.push({ righe: aperti.filter((r) => !Incarichi.def(r.id)?.arco).map((r) => ({   // i capitoli d'arco non si rinunciano
       nome: r.titolo, info: _rinunciaChiesta === r.ist ? `Sicuro? Rinunciare ${r.rinuncia}.` : `Rinunciare ${r.rinuncia}`,
       azione: _rinunciaChiesta === r.ist ? 'Conferma' : 'Rinuncia',
       scegli: () => {

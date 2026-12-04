@@ -117,12 +117,12 @@ const Incarichi = {
   },
   /** Committente e rivale per un'offerta in questo luogo. */
   chiPer(def, ctx) {
-    const notizia = def.offerta.notizia ? this._notiziaPer(def, ctx) : null;
+    const notizia = def.offerta && def.offerta.notizia ? this._notiziaPer(def, ctx) : null;
     if (def.committente !== 'casata' || !ctx || !ctx.luogo || !ctx.casataDi) return { committente: null, rivale: null, notizia };
     const c = ctx.casataDi(ctx.luogo.x, ctx.luogo.z);
     // G4, offerta.guerra: la casata del luogo dev'essere in guerra (ctx.guerraDi(id) → { id, contro } o null); la
     // rivale dell'incarico è il nemico di quella guerra.
-    if (def.offerta.guerra) {
+    if (def.offerta && def.offerta.guerra) {
       const g = c && ctx.guerraDi ? ctx.guerraDi(c.id) : null;
       const nemico = g ? { id: g.contro, nome: ctx.nomeCasata ? ctx.nomeCasata(g.contro) : g.contro } : null;
       return { committente: g ? c : null, rivale: nemico, notizia, guerra: g ? g.id : null };
@@ -210,6 +210,7 @@ const Incarichi = {
   },
   /** L'incarico si può offrire adesso in ctx.luogo? */
   offribile(def, ctx) {
+    if (def.arco || !def.offerta) return false;          // i capitoli d'arco non si offrono alle porte (avvia)
     if (this.fase(ctx) !== def.fase) return false;
     if (this.aperto(def.id)) return false;
     const luogo = ctx && ctx.luogo;
@@ -257,7 +258,7 @@ const Incarichi = {
     const out = [];
     for (const d of Object.values(this.catalogo)) {
       const k = d.id + '@' + (ctx.luogo && ctx.luogo.id);
-      if (!d.offerta.voce || this.annunciati.includes(k) || !this.offribile(d, ctx)) continue;
+      if (d.arco || !d.offerta || !d.offerta.voce || this.annunciati.includes(k) || !this.offribile(d, ctx)) continue;
       this.annunciati.push(k);
       if (this.annunciati.length > 300) this.annunciati.splice(0, this.annunciati.length - 300);
       out.push(d);
@@ -278,13 +279,28 @@ const Incarichi = {
   accetta(id, ctx) {
     const def = this.def(id);
     if (!def || !this.offribile(def, ctx)) return null;
-    const ora = this.minutiOra(), luogo = ctx.luogo, chi = this.chiPer(def, ctx);
+    return this._istanza(def, ctx, ctx.luogo);
+  },
+  /**
+   * G6: un capitolo d'arco (def.arco) comincia da sé, senza offerta: l'istanza nasce in `origine` (il luogo del capitolo,
+   * { id, x, z, tipo, partenza, dalPartenza }; ctx.luogo = origine). Non scade e non si rinuncia. → l'istanza, o null
+   * (già aperto, oppure un sito delle tappe che non si trova).
+   */
+  avvia(id, ctx, origine) {
+    const def = this.def(id);
+    if (!def || !def.arco || !origine || this.aperto(id)) return null;
+    ctx = Object.assign({}, ctx, { luogo: origine });
+    for (const t of Object.values(def.tappe)) if (t.dove.sito && !(ctx.trovaSito && ctx.trovaSito(t.dove.sito, t.dove.entro, origine))) return null;
+    return this._istanza(def, ctx, origine);
+  },
+  _istanza(def, ctx, luogo) {
+    const id = def.id, ora = this.minutiOra(), chi = this.chiPer(def, ctx);
     const ist = { id, aperte: [].concat(def.inizio), fatte: [], origine: { id: luogo.id, x: luogo.x, z: luogo.z },
       committente: chi.committente && { id: chi.committente.id, nome: chi.committente.nome },
       rivale: chi.rivale && { id: chi.rivale.id, nome: chi.rivale.nome },
       notizia: chi.notizia && { id: chi.notizia.id, tipo: chi.notizia.tipo, x: chi.notizia.x, z: chi.notizia.z,
         nomeLuogo: chi.notizia.nomeLuogo || null },
-      inizio: ora, scade: def.scadenza ? ora + def.scadenza : null, legami: {}, dentro: {} };
+      inizio: ora, scade: def.scadenza && !def.arco ? ora + def.scadenza : null, legami: {}, dentro: {} };
     for (const [tid, t] of Object.entries(def.tappe)) {
       if (t.dove.sito) { const s = ctx.trovaSito(t.dove.sito, t.dove.entro, luogo); ist.legami[tid] = { x: s.x, z: s.z, tipo: s.tipo, id: s.id }; }
       // G4: dove è accaduto il fatto della notizia (tappa dove: { notizia: true }); si arriva come a un sito.
@@ -519,7 +535,11 @@ const Incarichi = {
     return r;
   },
   /** Rinunciare a un incarico aperto (dal diario): costa stima del committente e, dal rischio 3, Onore. */
-  rinuncia(ist, ctx) { if (this.attivi.includes(ist)) this.chiudi(ist, 'rinunciato', ctx); },
+  rinuncia(ist, ctx) {
+    const d = this.def(ist.id);
+    if (d && d.arco) return;                              // un capitolo d'arco non si rinuncia
+    if (this.attivi.includes(ist)) this.chiudi(ist, 'rinunciato', ctx);
+  },
   /**
    * Annulla senza costi né ricompense (esito 'annullato'): la meta è diventata irraggiungibile o non esiste più (mondo
    * cambiato fra un salvataggio e l'altro). `motivo` resta nei chiusi per il diario.

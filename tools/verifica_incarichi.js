@@ -92,14 +92,14 @@ const oraPer = (ore) => (ore === 'notte' ? 5 : ore === 'sera' ? 4 : 1);
 // Contesto: un luogo adatto all'offerta, due casate rivali, un sito di ogni tipo a 2 km.
 const CASATE = { 'casata.A': { id: 'casata.A', nome: 'Casata Alfa' }, 'casata.B': { id: 'casata.B', nome: 'Casata Beta' } };
 function luogoPer(def, id = 'L1') {
-  const d = def.offerta.dove, q = d.luogo || 'partenza';
+  const d = def.offerta ? def.offerta.dove : { luogo: 'borgo' }, q = d.luogo || 'partenza';
   const dp = d.oltre != null ? d.oltre + 1000 : 0;
   return { id, x: 0, z: 0, tipo: q === 'villaggio' ? 'villaggio' : q === 'monastero' ? 'monastero' : 'borgo',
     partenza: q === 'partenza' || (q === 'ovunque' && dp === 0), dalPartenza: dp };
 }
 // G4: per un'offerta legata a una notizia, il fatto giusto a 1,5 km, certo nel luogo, appena accaduto (casata A coinvolta).
 function notiziePer(def) {
-  const n = def.offerta.notizia;
+  const n = def.offerta && def.offerta.notizia;
   if (!n) return () => [];
   const spp = G('CALENDAR').SECONDI_PER_PASSO;
   return () => [{ certezza: 'certa', fatto: { id: 'prova.' + def.id, tipo: n.tipi[0], passo: Incarichi.minutiOra() * 60 / spp, x: 1500, z: 0, casate: ['casata.A', 'casata.B'], nomeLuogo: 'Prova' } }];
@@ -137,7 +137,12 @@ function struttura(def) {
   if (def.committente && def.committente !== 'casata') err(id, `committente sconosciuto «${def.committente}»`);
   if (def.genere && !Incarichi.GENERI.includes(def.genere)) err(id, `genere sconosciuto «${def.genere}»`);
   const o = def.offerta && def.offerta.dove;
-  if (!o || !Incarichi.RUOLI_PORTA.includes(o.porta)) err(id, 'offerta senza una porta nota');
+  if (def.arco) {
+    if (!['campagna', 'profezia'].includes(def.arco)) err(id, `arco sconosciuto «${def.arco}»`);
+    if (def.offerta) err(id, 'un capitolo d\'arco non ha offerta (comincia da sé)');
+    if (def.scadenza) err(id, 'un capitolo d\'arco non scade');
+    if (def.fase !== 'errante') err(id, 'i capitoli d\'arco sono dopo l\'investitura');
+  } else if (!o || !Incarichi.RUOLI_PORTA.includes(o.porta)) err(id, 'offerta senza una porta nota');
   if (o && o.luogo && !LUOGHI.includes(o.luogo)) err(id, `luogo d'offerta sconosciuto «${o.luogo}»`);
   if (def.fase === 'veglia' && o && (o.luogo || 'partenza') !== 'partenza') err(id, 'nella Veglia gli incarichi stanno nel borgo di partenza');
   if (def.fase === 'veglia' && def.committente) err(id, 'nella Veglia niente committenti di casata (incarichi semplici)');
@@ -165,7 +170,7 @@ function struttura(def) {
     const dove = t.dove || {};
     const tipi = ['porta', 'sito', 'fuori', 'qui', 'carro', 'scorta', 'notizia'].filter(k => dove[k]);
     if (tipi.length !== 1) err(id, `tappa ${tid}: «dove» deve avere uno solo fra porta, sito, fuori, qui, carro, scorta, notizia`);
-    if (dove.notizia && !def.offerta.notizia) err(id, `tappa ${tid}: va al luogo di una notizia, ma l'offerta non ne chiede una`);
+    if (dove.notizia && !(def.offerta && def.offerta.notizia)) err(id, `tappa ${tid}: va al luogo di una notizia, ma l'offerta non ne chiede una`);
     if (dove.scorta) {
       const e = t.esiti || {};
       const servono = ['arrivato', 'sparito', 'abbandonato', 'ricomincia', ...(dove.insegui ? ['raggiunto'] : [])];
@@ -231,7 +236,7 @@ function esplora(def, stato, fattiNoti) {
   const ctx = () => contesto(def);
   const salvaF = Incarichi._inFinestra;
   Incarichi._inFinestra = () => true;
-  const ist = Incarichi.accetta(def.id, ctx());
+  const ist = prendi(def, ctx());
   Incarichi._inFinestra = salvaF;
   if (!ist) return null;
   Incarichi.fatti = fattiNoti.slice();
@@ -336,11 +341,22 @@ function accettaPerProva(def) {
   oraOfferta();
   const salvaF = Incarichi._inFinestra;
   Incarichi._inFinestra = () => true;
-  const ist = Incarichi.accetta(def.id, contesto(def));
+  const ist = prendi(def, contesto(def));
   Incarichi._inFinestra = salvaF;
   return ist;
 }
+// G6: un capitolo d'arco comincia con Incarichi.avvia (nel luogo del contesto), gli altri si accettano alla porta.
+const prendi = (def, ctx) => (def.arco ? Incarichi.avvia(def.id, ctx, ctx.luogo) : Incarichi.accetta(def.id, ctx));
 function scadenzaERinuncia(def) {
+  if (def.arco) {
+    const ist = accettaPerProva(def);
+    if (!ist) { err(def.id, 'il capitolo non si avvia'); return; }
+    if (ist.scade != null) err(def.id, 'un capitolo d\'arco non scade');
+    Incarichi.rinuncia(ist, contesto(def));
+    if (!Incarichi.aperto(def.id)) err(def.id, 'un capitolo d\'arco non si rinuncia');
+    if (Incarichi.offribile(def, contesto(def))) err(def.id, 'un capitolo d\'arco non si offre alle porte');
+    return;
+  }
   if (def.scadenza && accettaPerProva(def)) {
     Calendar.avanzaMinuti(def.scadenza - 1);
     Incarichi.tick(contesto(def));
@@ -365,7 +381,7 @@ function simula(def, n = 400) {
   const conti = { riuscito: 0, fallito: 0 };
   for (let p = 0; p < n; p++) {
     const ist = (() => { preparaFase(def.fase, STATI_FASE[def.fase][p % STATI_FASE[def.fase].length]); oraOfferta();
-      const f = Incarichi._inFinestra; Incarichi._inFinestra = () => true; const i = Incarichi.accetta(def.id, contesto(def)); Incarichi._inFinestra = f; return i; })();
+      const f = Incarichi._inFinestra; Incarichi._inFinestra = () => true; const i = prendi(def, contesto(def)); Incarichi._inFinestra = f; return i; })();
     if (!ist) continue;
     for (let k = 0; k < 60 && Incarichi.attivi.includes(ist); k++) {
       const q = Incarichi.segueSubito(ist), att = Incarichi.tappeAttive(ist);
@@ -420,6 +436,7 @@ function rischioMisurato(scontri, sim) {
 
 // ─── 5. Offerte: finestra e rivali ───────────────────────────────────────────
 function offerte(def, peso = 1) {
+  if (def.arco) return;
   const p = Math.min(1, (def.offerta.prob == null ? 1 : def.offerta.prob) * peso);
   const A = G('Archi'), pesoPrima = A.pesoIncarico;
   A.pesoIncarico = () => peso;                       // l'età del cavaliere (G6): qui un peso fisso
@@ -512,6 +529,7 @@ async function mondi(semi) {
       .map(l => ({ ...l, dalPartenza: Math.hypot(l.x - p.x, l.z - p.z) }));
     const conti = [];
     for (const def of Object.values(Incarichi.catalogo)) {
+      if (def.arco) continue;                          // i capitoli d'arco li avvia la macchina degli archi (G6)
       let n = 0, distMax = 0;
       for (const luogo of luoghi) {
         preparaFase(def.fase, STATI_FASE[def.fase].at(-1));
@@ -741,6 +759,31 @@ function risalita() {
   return righe;
 }
 
+// ─── 10. Capitoli d'arco (G6): un capitolo di prova, registrato e tolto ──────────────────────────────────────────────
+const NON_ORA_PROVA = { text: 'Non ora' };
+function capitoloDiProva() {
+  const def = { id: 'prova.capitolo', fase: 'errante', titolo: 'Capitolo di prova', rischio: 2, arco: 'campagna', inizio: 'a',
+    tappe: { a: { dove: { sito: ['villaggio'], entro: 5000 }, proposito: 'Prova.', testo: 'Prova.',
+      opzioni: [{ text: 'Riuscire', vai: 'riuscito' }, { text: 'Fallire', vai: 'fallito' }, NON_ORA_PROVA] } },
+    ricompensa: { oro: 2, esperienza: 4 }, fallimento: { esperienza: 1 } };
+  Incarichi.registra(def);
+  const n0 = errori.length;
+  try {
+    struttura(def);
+    scadenzaERinuncia(def);
+    preparaFase('errante', 'cavaliere'); oraOfferta();
+    const ctx = contesto(def);
+    if (Incarichi.offerteAllaPorta('taverna', ctx).some(d => d.id === def.id) || Incarichi.daAnnunciare(ctx).some(d => d.id === def.id))
+      err('archi', 'un capitolo si offre o si annuncia alle porte');
+    const ist = Incarichi.avvia(def.id, ctx, ctx.luogo);
+    if (!ist || !ist.legami.a || Incarichi.avvia(def.id, ctx, ctx.luogo)) err('archi', 'avvia: istanza, siti legati, una volta sola');
+    if (Incarichi.avvia('errante.erbe', ctx, ctx.luogo)) err('archi', 'avvia accetta un incarico che non è d\'arco');
+    Incarichi.reset();
+    if (Incarichi.avvia(def.id, contesto(def, { trovaSito: () => null }), ctx.luogo)) err('archi', 'avvia senza il sito delle tappe');
+  } finally { delete Incarichi.catalogo[def.id]; }
+  return [`Capitoli d'arco: avvio provato con un capitolo di prova${errori.length > n0 ? ' (ERRORI)' : ''}`];
+}
+
 // ─── Esecuzione ──────────────────────────────────────────────────────────────
 (async () => {
   const { gradoDi } = await import(path.join(RADICE, 'js/mondo/fazioni.js'));
@@ -770,6 +813,7 @@ function risalita() {
     if (DETTAGLI) righe.push(...sc.map(x => `    ${x.tid}: ${x.stato} contro ${x.enemy}, vince ${Math.round(x.vittorie * 100)} %, perde ${Math.round(x.perdite * 100)} %, Salute −${Math.round(x.ferite)}`));
   }
   rivali();
+  righe.push(...capitoloDiProva());
   const cas = eventiCasuali();
   righe.push('', ...risalita());
   if (MONDI) righe.push(...await mondi(MONDI.split(',').map(Number)));
