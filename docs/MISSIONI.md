@@ -354,6 +354,22 @@ i frati mandano grano al paese della carestia (affamati sulla strada, l'uomo del
 tentazione di venderlo); il castellano manda una lettera al capitano oltre le linee dell'assedio; una madre manda a
 cercare il figlio sul campo della battaglia (spogliatori di cadaveri, il ragazzo vivo sotto un carro).
 
+### Lotto G4: incarichi delle fasi della guerra
+
+Motore: `offerta.guerra: true`: la casata del luogo dev'essere in guerra oggi (`ctx.guerraDi(id)` → `{ id, contro }`,
+da `casate.inGuerra` in main.js); `{rivale}` è il nemico di quella guerra. `ricompensa.guerra = punti` (1 uno scontro,
+2 un'impresa): chiama `ctx.aiutaInGuerra(casata, punti)` della sessione delle casate (forza in battaglia e stima +2 al
+committente, −1 al nemico); senza, +2 di stima (`Incarichi.STIMA_GUERRA`). Con `guerra` niente `rep.committente`
+(verificato). Per la guerra finita si usa una notizia (`guerra.finita`).
+
+| Incarico | Rischio | Offerta | Condizione | Tappe | Ricompensa |
+|---|---|---|---|---|---|
+| `errante.leva` | 4 | palazzo di un borgo, 60 %, casata | la casata è in guerra | villaggio di confine (max 12 km, giorno): soldato del nemico, o portare via la gente (Forza −15) → palazzo | 18 oro, guerra 1 (stima +2); gente salvata: 8 oro, Onore +1; fallire: stima −1 |
+| `errante.reduci` | 3 | locanda di un villaggio, 60 % | guerra finita entro 20 km, ultimi 25 giorni | mulino (max 10 km): predoni, parlare (50 % se ne vanno, 50 % rissa), pagare 6 oro → locanda | 8 oro, Onore +1 |
+
+Trame: il capitano della guarnigione manda a difendere un villaggio di confine dai razziatori del nemico; finita la
+guerra, soldati senza paga si prendono un mulino.
+
 ### Lotti successivi (proposta)
 
 - **Lotto 8**: approdo e barca (d'accordo con G2), altri incarichi di servizio (scorta del signore, messaggi fra

@@ -1546,6 +1546,11 @@ function notizieDelLuogo(id) {
   if (!inStoria() || typeof News === 'undefined' || !News._collegamento || !News.fatti?.length || !id) return [];
   return News.notizieA(id, passoDiGioco());
 }
+/** G4, per gli incarichi della guerra: la guerra di oggi della casata `id` → { id, contro (il primo nemico) } o null. */
+function guerraDiCasata(id) {
+  const w = casate?.inGuerra ? casate.inGuerra(id)[0] ?? null : null;
+  return w ? { id: w.id, contro: (w.a.includes(id) ? w.b : w.a)[0] } : null;
+}
 /** Quando: «oggi», «ieri», «N giorni fa». */
 function quantoFa(passo) {
   const g = Math.floor(passoDiGioco() / CALENDAR.PASSI_PER_GIORNO) - Math.floor(passo / CALENDAR.PASSI_PER_GIORNO);
@@ -1645,7 +1650,7 @@ function annunciaLuoghi(x, z) {
 const contestoEventi = () => ({ casata: nomeCasata(), luogo: luogoAperto, edificio: edificioAperto, dormi: dormiNelBorgo, notizia: annotaNotizia, mangia: mangiaSulPosto,
   trovaSito, storia: inStoria(), casataPartenza: casataPartenza(), casataDi, rivaleDi, rivaliDi: (id) => casate?.rivali(id) ?? [],
   nomeCasata: (id) => casate?.perId.get(id)?.nome ?? id, fazione: _fazioneEvento ?? contestoFazione(),
-  notizie: notizieDelLuogo, saNotizia: (id) => { const f = News.sappi?.(id); if (f) conosciNomiSentiti(News.testoVero(f)); } });
+  guerraDi: guerraDiCasata, notizie: notizieDelLuogo, saNotizia: (id) => { const f = News.sappi?.(id); if (f) conosciNomiSentiti(News.testoVero(f)); } });
 
 // Scrittoio (J): i fogli delle notizie che il cavaliere ha ricevuto, dal più recente. Mentre è aperto il gioco è fermo.
 const scrittoio = creaScrittoio({
