@@ -517,3 +517,12 @@ Misura dell'utente nel borgo (60014, 73868): GPU 13,8 su 15,5, ma edifici 2,2 su
 e gli edifici resterebbero sopra 1,5. Deciso dall'utente: nei borghi il budget passa a edifici 2,5 e vegetazione 5,5, con
 lo stesso totale. Nel riquadro del percorso (`budgetDelGiro` in `main.js`) vale se il giro parte entro 600 m
 (`RAGGIO_BORGO`) dal centro di una rocca: con il seme 570549 `&punto=borgo` è a 149 m, `&punto=bosco` a 1 527 m.
+
+### Sagome lontane a rettangolo e diradamento da 220 m (04/12/2026)
+
+Misura dell'utente nel bosco dopo la #432: sagome 3,8 ms (prima 4,5), ma sagome lontane 1,4 ms (prima 1,0). Lontane e
+piccole sullo schermo, pesano per i vertici: il poligono da 12 vertici costava più del quadrato. Ora le sagome lontane
+usano un rettangolo stretto attorno al poligono della tessera (`rettangoloSagoma`, 4 vertici, un materiale a parte); le
+vicine tengono il poligono. Le sagome del blocco si diradano da 220 m invece che da 300 (`SAGOME_DIRADA.da`, deciso dal
+cardine; l'abete pieno resta fino a 60 m). Headless nel bosco, media di 8 direzioni: triangoli 995 → 836 mila (sagome
+lontane 181 → 36 mila), chiamate 144 invariate; il diradamento avviene nello shader e non cambia i triangoli contati.
