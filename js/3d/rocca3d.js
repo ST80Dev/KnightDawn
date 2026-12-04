@@ -31,6 +31,9 @@ const CORTI = { dietro: 0.46, muro: false, altezza: 5.5, spessore: 1.3, porta: 3
 // Giardino murato della corte del signore (M7, passo 10c): [largo, fondo] in m per classe, e misure dell'orto.
 const GIARDINI = { minore: [15, 11], casata: [19, 14], maggiore: [23, 17], citta: [25, 18] };
 const ORTO = [9, 7];
+// Edifici lungo le mura (04/12/2026): m fra un edificio e l'altro nella fila; m fra il retro del palazzo e la cinta.
+const FILA = { spazio: 1.5 };
+const PALAZZO_MURO = 1.2;
 // stacco: m tra la torre-porta e la rampa lungo il muro (così passa fuori dalle torri dei vertici).
 const RAMPA = { larghezza: 4.4, stacco: 2.5, pendenza: 0.22, minima: 3, massima: 40, parapetto: 0.5, muretto: 0.45 };
 const SCARPA = 0.18;                      // inclinazione della scarpa alla base (tangente: ~10°)
@@ -1316,7 +1319,39 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
         taglie.push({ largo, fondo, piani: largo < 16 ? 2 : largo < 22 ? Math.min(3, E0.piani) : E0.piani });
       }
       const uMin = Math.min(...P.map((p) => p[0]));
+      // Davanti al corpo: scalinata frontale e loggia (edifici3d.js, palazzo), ~7 m; senza scalinata poco.
+      const davanti = (M) => (M.largo >= 14 && M.piani >= 2 ? 7.4 : 1);
+      // Prima contro le mura (richiesta dell'utente, 04/12/2026: edifici lungo le mura, cortile libero al centro): il lato
+      // più lontano dalla porta dove ci sta, col retro a `PALAZZO_MURO` m dal muro e la facciata verso il cortile.
+      const latiFondo = Array.from({ length: N }, (_, i) => i).filter((i) => i !== latoPorta)
+        .map((i) => { const A = P[i], Bv = P[(i + 1) % N]; return { i, d: Math.hypot((A[0] + Bv[0]) / 2 - gm[0], (A[1] + Bv[1]) / 2 - gm[1]) }; })
+        .sort((x, y) => y.d - x.d);
+      // Per ogni misura, prima contro le mura e poi libero: il palazzo si rimpicciolisce solo se non ci sta in nessun modo.
+      const controMuro = (M) => {
+        for (const { i } of latiFondo) {
+          const A = P[i], Bv = P[(i + 1) % N], l = Math.hypot(Bv[0] - A[0], Bv[1] - A[1]);
+          if (l < M.largo + 2 * (RT + 1.5)) continue;
+          const n = normaleLato(A, Bv, verso), t = [(Bv[0] - A[0]) / l, (Bv[1] - A[1]) / l], f = [-n[0], -n[1]];
+          const ext = davanti(M), dC = SP + PALAZZO_MURO + (M.fondo + ext) / 2;
+          let fatto = null;
+          // Dal centro del lato verso i capi.
+          for (let k = 0; k * 1.5 <= l / 2 && !fatto; k++) for (const sg of k ? [1, -1] : [1]) {
+            const x = l / 2 + sg * k * 1.5;
+            const L = { c: [A[0] + t[0] * x - n[0] * dC, A[1] + t[1] * x - n[1] * dC], f, s: [-f[1], f[0]], a: M.largo / 2 + 0.6, b: (M.fondo + ext) / 2 };
+            if (libero(L)) { fatto = L; break; }
+          }
+          if (!fatto) continue;
+          lotti.push(fatto);
+          const c = [fatto.c[0] - f[0] * ext / 2, fatto.c[1] - f[1] * ext / 2];
+          const r0 = kit.edificio(palazzo, { u: c[0], v: c[1], fu: f[0], fv: f[1], quota: piano - 0.15, misure: M });
+          edificiFatti.add('palazzo');
+          palazzoFatto = { c, f, s: fatto.s, M, L: fatto, stemma: r0?.stemma };
+          return true;
+        }
+        return false;
+      };
       for (const M of taglie) {
+        if (palazzoFatto || controMuro(M)) break;
         let fatto = null;
         const uMax = CORTI.muro && corti ? corti.uC - 2 : Math.max(...P.map((p) => p[0])) - M.fondo / 2;
         const vMin = Math.min(...P.map((p) => p[1])), vMax = Math.max(...P.map((p) => p[1]));
@@ -1325,7 +1360,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
             const dg = Math.hypot(rif[0] - u, rif[1] - v) || 1, verso = [(rif[0] - u) / dg, (rif[1] - v) / dg];
             const direzioni = [verso, ...Array.from({ length: 16 }, (_, k) => [Math.cos(k * Math.PI / 8), Math.sin(k * Math.PI / 8)])];
             for (const f of direzioni) {
-              const L = { c: [u, v], f, s: [-f[1], f[0]], a: M.largo / 2, b: M.fondo / 2 + (M.largo >= 18 ? 2 : 0.5) };  // + scala
+              const L = { c: [u, v], f, s: [-f[1], f[0]], a: M.largo / 2 + 0.6, b: M.fondo / 2 + davanti(M) / 2 };  // + scalinata
               if (!libero(L)) continue;
               fatto = { L, f };
               break;
@@ -1336,13 +1371,29 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
           lotti.push(fatto.L);
           // Il lotto comprende la scala davanti: il corpo sta nella sua metà posteriore.
           const sp = fatto.L.b - M.fondo / 2, c = [fatto.L.c[0] - fatto.f[0] * sp, fatto.L.c[1] - fatto.f[1] * sp];
-          kit.edificio(palazzo, { u: c[0], v: c[1], fu: fatto.f[0], fv: fatto.f[1], quota: piano - 0.15, misure: M });
+          const r0 = kit.edificio(palazzo, { u: c[0], v: c[1], fu: fatto.f[0], fv: fatto.f[1], quota: piano - 0.15, misure: M });
           edificiFatti.add('palazzo');
-          palazzoFatto = { c, f: fatto.f, s: fatto.L.s, M, L: fatto.L };
+          palazzoFatto = { c, f: fatto.f, s: fatto.L.s, M, L: fatto.L, stemma: r0?.stemma };
           break;
         }
       }
     }
+    /**
+     * Edificio addossato alla cinta sul lato (A, n, t) con il centro a x m da A: retro a filo del muro, tetto a una falda
+     * verso il cortile col colmo sotto il cammino di ronda. Serve libero il lotto e 1,5 m davanti alla porta.
+     */
+    const addossa = (tipo, A, n, t, x) => {
+      const E = EDIFICI[tipo], dC = SP + 0.02 + E.fondo / 2;
+      const c = [A[0] + t[0] * x - n[0] * dC, A[1] + t[1] * x - n[1] * dC], f = [-n[0], -n[1]], sv = [-f[1], f[0]];
+      // Il controllo parte 0,35 m dal muro (libero vuole SP + 0,3 dal contorno) e arriva 1,5 m oltre la facciata.
+      const d0 = SP + 0.37, d1 = SP + 0.02 + E.fondo + 1.5, dK = (d0 + d1) / 2;
+      const Lk = { c: [A[0] + t[0] * x - n[0] * dK, A[1] + t[1] * x - n[1] * dK], f, s: sv, a: E.largo / 2, b: (d1 - d0) / 2 };
+      if (!libero(Lk)) return false;
+      lotti.push({ c, f, s: sv, a: E.largo / 2, b: E.fondo / 2 + 0.75 });
+      kit.edificio(tipo, { u: c[0], v: c[1], fu: f[0], fv: f[1], quota: piano - 0.15, addossato: true, colmoMax: cima - 0.6 });
+      edificiFatti.add(tipo);
+      return true;
+    };
     /** Colloca un edificio nominato: lungo le mura, poi contro il muro interno, poi libero nel cortile. */
     const colloca = (tipo, zone) => { for (const z of zone) {
       const E = EDIFICI[tipo];
@@ -1354,10 +1405,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
         if (i === latoPorta || l < E.largo + 2) continue;
         const n = normaleLato(a, b, verso), t = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
         for (let x = E.largo / 2 + 1; x <= l - E.largo / 2 - 1 && !fatto; x += 1.5) {
-          const c = [a[0] + t[0] * x - n[0] * (SP + E.fondo / 2 + 0.3), a[1] + t[1] * x - n[1] * (SP + E.fondo / 2 + 0.3)];
-          const L = { c, f: [-n[0], -n[1]], s: [n[1], -n[0]], a: E.largo / 2, b: E.fondo / 2 };
-          if (!libero(L)) continue;
-          lotti.push(L); kit.edificio(tipo, { u: c[0], v: c[1], fu: -n[0], fv: -n[1], quota: piano - 0.15 }); fatto = true; edificiFatti.add(tipo);
+          if (addossa(tipo, a, n, t, x)) fatto = true;
         }
       }
       if (corti && !fatto) {                               // addossato al muro interno, nella sua corte
@@ -1379,10 +1427,9 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
         }
       }
     } };
-    colloca('cappella', ['signore', 'armi']);
-    if (luogo.classe !== 'minore') colloca('salaArmi', ['armi']);   // grande: prima del giardino, cerca un tratto di mura
+
     // Pertinenze della corte del signore (passo 10c): ad anelli attorno al palazzo, rivolte verso di esso.
-    const pertinenza = (tipo) => {
+    const pertinenza = (tipo, corte = true) => {
       if (!palazzoFatto) return;
       zona = CORTI.muro ? 'signore' : null;
       const E = EDIFICI[tipo];
@@ -1397,10 +1444,11 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
           if (!libero(L)) continue;
           lotti.push(L);
           kit.edificio(tipo, { u: c[0], v: c[1], fu: f[0], fv: f[1], quota: piano - 0.15 });
-          edificiFatti.add(tipo); corteFatta.add(tipo);
+          edificiFatti.add(tipo); if (corte) corteFatta.add(tipo);
           return;
         }
       }
+      if (!corte) return;
       // Attorno al palazzo non c'è posto: come gli edifici nominati, lungo le mura o libera nel cortile.
       colloca(tipo, [CORTI.muro ? 'signore' : null]);
       if (edificiFatti.has(tipo)) corteFatta.add(tipo);
@@ -1423,6 +1471,8 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
       }
     };
     if (!edificiFatti.has('palazzo')) console.warn('[rocca] palazzo non collocato', luogo.classe);
+    // Stemma della casata sopra il portale del palazzo: un drappo con le armi, come sulle porte (creaStendardi).
+    if (palazzoFatto?.stemma) stendardiL.push({ tipo: 'drappo', ...palazzoFatto.stemma });
     // Giardino murato (passo 10c): davanti al palazzo, col varco verso la sua facciata; se davanti non ci sta, di
     // fianco. Dalla misura della classe in giù, a passi di 2 m: dove la corte è stretta il giardino non c'è.
     if (palazzoFatto) {
@@ -1459,8 +1509,32 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
         }
       }
     }
-    for (const tipo of tipi) colloca(tipo, ['armi']);            // armeria: piccola, prima delle pertinenze
-    for (const tipo of ['cucina', 'cantina', 'colombaia', 'scuderia']) pertinenza(tipo);
+    // Edifici in fila lungo le mura (richiesta dell'utente, 04/12/2026): col lato lungo contro il muro, tetto a una falda
+    // verso il cortile, uno dopo l'altro a `FILA.spazio` m, dai lati più lunghi. Quelli che non ci stanno: come prima.
+    const fila = [...(luogo.classe === 'minore' ? [] : ['salaArmi', ...tipi]), 'cucina', 'cantina', 'scuderia'];
+    const latiLunghi = Array.from({ length: N }, (_, i) => i)
+      .map((i) => ({ i, l: Math.hypot(P[(i + 1) % N][0] - P[i][0], P[(i + 1) % N][1] - P[i][1]) })).sort((x, y) => y.l - x.l);
+    for (const { i, l } of latiLunghi) {
+      if (!fila.length) break;
+      const A = P[i], Bv = P[(i + 1) % N], n = normaleLato(A, Bv, verso), t = [(Bv[0] - A[0]) / l, (Bv[1] - A[1]) / l];
+      for (let x = 0; x <= l && fila.length;) {
+        const E = EDIFICI[fila[0]];
+        if (x + E.largo > l) break;
+        zona = null;
+        if (addossa(fila[0], A, n, t, x + E.largo / 2)) {
+          if (fila[0] !== 'salaArmi' && fila[0] !== 'armeria') corteFatta.add(fila[0]);
+          fila.shift(); x += E.largo + FILA.spazio;
+        } else x += 0.5;
+      }
+    }
+    for (const tipo of fila) {
+      if (tipo === 'salaArmi' || tipo === 'armeria') colloca(tipo, ['armi']);
+      else pertinenza(tipo);
+    }
+    // La cappella libera nel cortile, vicino al palazzo (decisione dell'utente); poi la colombaia, torre a sé.
+    pertinenza('cappella', false);
+    if (!edificiFatti.has('cappella')) colloca('cappella', ['signore', 'armi']);
+    pertinenza('colombaia');
     mettiOrto();
     // Pozzo: nella corte del signore, il punto libero più vicino al suo centro (o al centro del cortile).
     zona = corti ? 'signore' : null;

@@ -83,14 +83,15 @@ export const LUOGHI = {
   // (misure piene lungo il verso × di traverso) si aggancia ai due vertici anteriori della rocca.
   classi: {
     // Raggi più grandi col passo 10 di M7 (corte del signore: decisione dell'utente, rocche più grandi e articolate).
-    minore: { rocca: [54, 48], raggio: [18, 27], borgo: [60, 80] },
-    casata: { rocca: [68, 60], raggio: [23, 34], borgo: [90, 130] },
-    maggiore: { rocca: [84, 74], raggio: [28, 41], borgo: [130, 200] },
+    // Ancora +25 % il 04/12/2026 (richiesta dell'utente: edifici ammassati; ora stanno in fila lungo le mura).
+    minore: { rocca: [54, 48], raggio: [22, 34], borgo: [60, 80] },
+    casata: { rocca: [68, 60], raggio: [29, 42], borgo: [90, 130] },
+    maggiore: { rocca: [84, 74], raggio: [35, 51], borgo: [130, 200] },
     // Città (richiesta dell'utente, nov. 2026: «voglio città che siano più grandi delle normali rocche»): la classe
     // non si assegna qui, la chiede siti.js con `ripianificaLuogo` dopo aver scelto quali rocche diventano città.
-    citta: { rocca: [96, 86], raggio: [32, 45], borgo: [180, 270] },
+    citta: { rocca: [96, 86], raggio: [40, 56], borgo: [180, 270] },
   },
-  forma: { cala: 5, vertici: [5, 8], ondula: 0.16, borgoOndula: 0.2, portaMin: 10 },
+  forma: { cala: 6.5, vertici: [5, 8], ondula: 0.16, borgoOndula: 0.2, portaMin: 10 },
   // Arrivo alla porta del borgo: profilo del terreno fuori dalla porta (m), tratto più ripido su `finestra` m e pendenza
   // media; oltre `ripido` / `media` (tangenti, ~13% e 10%) il lato costa `peso` / `pesoMedia` m di salto per unità.
   // `pesoDirezione`: la stessa ripidezza conta anche nella scelta dell'orientamento del borgo (accanto al lavoro di terra).

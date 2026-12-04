@@ -513,10 +513,12 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
    * Tetto a due falde con colmo lungo s, da quota `gronda`, nello stile `stile` (TETTI): pendenza a caso nel suo
    * intervallo, colmo che si incurva un poco a metà, gronde non dritte, muschio; timpani nel materiale delle pareti.
    */
-  function tetto(c, s, f, a, b, gronda, materialeTimpano, stile = scegli(CL.coperture ?? COPERTURE[contesto])) {
+  function tetto(c, s, f, a, b, gronda, materialeTimpano, stile = scegli(CL.coperture ?? COPERTURE[contesto]), { forma = 'due', colmoMax = Infinity } = {}) {
     if (CL.sostituisci && stile in CL.sostituisci) stile = CL.sostituisci[stile] ?? scegli(CL.coperture);
     if (stile === 'terrazza') return terrazza(c, s, f, a, b, gronda, materialeTimpano);
     const T = TT[stile], falda = T.falda[0] + rnd() * (T.falda[1] - T.falda[0]);
+    if (forma === 'falda') return tettoUnaFalda(c, s, f, a, b, gronda, materialeTimpano, T, falda, colmoMax);
+    if (forma === 'padiglione') return tettoPadiglione(c, s, f, a, b, gronda, T, falda);
     const SP = T.sporto * (0.8 + rnd() * 0.4), A = a + SP * 0.8, Bf = b + SP;
     // Le gronde scendono a caso (e la paglia di 10 cm in più): senza alzare un poco la falda, sopra la linea del muro la
     // sua faccia restava sotto lo spigolo dei timpani e delle pareti, che bucavano la copertura (segnalazione dell'utente:
@@ -548,6 +550,61 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       materialeTimpano.push(esaedro(sopra, sotto));
     }
     return { colmo, falda, spessore: T.spessore, alza, paglia: !!T.paglia };
+  }
+
+  /**
+   * Tetto a una falda (edifici addossati alle mura: richiesta dell'utente, 04/12/2026). Il colmo sta contro il muro, sul
+   * retro (−f), e la falda scende verso il cortile (+f) con lo sporto; dietro nessuno sporto, così il tetto non entra nella
+   * cinta. Pendenza ridotta se il colmo supererebbe `colmoMax` (sotto il cammino di ronda). Fianchi triangolari e una
+   * fascia di muro sul retro, sopra la gronda, nel materiale delle pareti.
+   */
+  function tettoUnaFalda(c, s, f, a, b, gronda, materiale, T, falda0, colmoMax) {
+    const falda = Math.max(0.18, Math.min(falda0 * 0.8, (colmoMax - gronda) / (2 * b)));
+    const SP = T.sporto * (0.8 + rnd() * 0.4), A = a + SP * 0.6, alza = T.paglia ? 0.2 : 0.07;
+    const colmo = gronda + 2 * b * falda + alza, basso = gronda - SP * falda + alza;
+    const n = Math.max(2, Math.round(2 * A / 1.6));
+    for (let k = 0; k < n; k++) {
+      const i0 = -A + 2 * A * k / n, i1 = -A + 2 * A * (k + 1) / n, g0 = basso + (rnd() - 0.5) * 0.1, g1 = basso + (rnd() - 0.5) * 0.1;
+      const sopra = [[i0, -b, colmo], [i1, -b, colmo], [i1, b + SP, g1], [i0, b + SP, g0]]
+        .map(([i, j, y]) => P(c[0] + s[0] * i + f[0] * j, c[1] + s[1] * i + f[1] * j, y));
+      const sotto = sopra.map(([x, y, z]) => [x, y - T.spessore, z]);
+      const g = segna(esaedro(sopra, sotto), { tinta: T.tinta, muschio: T.muschio });
+      g.userData.asse = [ux * s[0] - uz * s[1], uz * s[0] + ux * s[1]];
+      (T.paglia ? parti.paglia : parti.tetto).push(g);
+    }
+    for (const lato of [-1, 1]) {                       // fianchi: triangoli rettangoli col lato alto contro il muro
+      const pA = P(c[0] + s[0] * lato * a + f[0] * -b, c[1] + s[1] * lato * a + f[1] * -b, gronda);
+      const pB = P(c[0] + s[0] * lato * a + f[0] * b, c[1] + s[1] * lato * a + f[1] * b, gronda);
+      const pC = P(c[0] + s[0] * lato * a + f[0] * -b, c[1] + s[1] * lato * a + f[1] * -b, colmo - alza - 0.05);
+      const dx = (ux * s[0] - uz * s[1]) * -lato * 0.3, dz = (uz * s[0] + ux * s[1]) * -lato * 0.3;
+      const sopra = [pA, pB, pC, pC], sotto = [pA, pB, pC, pC].map(([x, y, z]) => [x + dx, y, z + dz]);
+      materiale.push(esaedro(sopra, sotto));
+    }
+    const Rr = rett([c[0] - f[0] * (b - 0.15), c[1] - f[1] * (b - 0.15)], s, f, a, 0.15);   // muro del retro sopra la gronda
+    materiale.push(prisma(q4(Rr), q4(Rr), gronda - 0.1, colmo - alza - 0.05));
+    return { colmo, falda, spessore: T.spessore, alza, paglia: !!T.paglia, unaFalda: true };
+  }
+
+  /**
+   * Tetto a padiglione (palazzo): quattro falde con la stessa pendenza, colmo corto lungo s, niente timpani.
+   */
+  function tettoPadiglione(c, s, f, a, b, gronda, T, falda) {
+    const SP = T.sporto * (0.9 + rnd() * 0.3), A = a + SP, B = b + SP, alza = 0.07;
+    const colmo = gronda + b * falda + alza, basso = gronda - SP * falda + alza, R = Math.max(0.3, A - B);
+    const pt = (i, j, y) => P(c[0] + s[0] * i + f[0] * j, c[1] + s[1] * i + f[1] * j, y);
+    const falde = [
+      [[-R, 0, colmo], [R, 0, colmo], [A, B, basso], [-A, B, basso]],
+      [[R, 0, colmo], [-R, 0, colmo], [-A, -B, basso], [A, -B, basso]],
+      [[R, 0, colmo], [R, 0, colmo], [A, -B, basso], [A, B, basso]],
+      [[-R, 0, colmo], [-R, 0, colmo], [-A, B, basso], [-A, -B, basso]],
+    ];
+    falde.forEach((q, k) => {
+      const sopra = q.map(([i, j, y]) => pt(i, j, y)), sotto = sopra.map(([x, y, z]) => [x, y - T.spessore, z]);
+      const g = segna(esaedro(sopra, sotto), { tinta: T.tinta, muschio: T.muschio });
+      g.userData.asse = k < 2 ? [ux * s[0] - uz * s[1], uz * s[0] + ux * s[1]] : [ux * f[0] - uz * f[1], uz * f[0] + ux * f[1]];
+      parti.tetto.push(g);
+    });
+    return { colmo, falda, spessore: T.spessore, alza, paglia: false };
   }
 
   /**
@@ -622,7 +679,8 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
    * c: centro; f: fronte (verso la via); largo lungo la via, fondo di traverso; quota: pavimento dato (rocca).
    * I piani alti possono essere a graticcio e sporgere (GRATICCIO); muschio ed edera al piede di alcune case.
    */
-  function corpo({ c, f, largo, fondo, piani, intonaco, quota = null, porta = true, bottega = false, comignolo = true, finestre = true, retro = true, legno = null, copertura, tinta = null, scalaPorta = 1, muro = null }) {
+  function corpo({ c, f, largo, fondo, piani, intonaco, quota = null, porta = true, bottega = false, comignolo = true, finestre = true, retro = true, legno = null, copertura, tinta = null, scalaPorta = 1, muro = null, formaTetto = 'due', colmoMax = Infinity }) {
+    if (formaTetto === 'falda') { retro = false; legno = false; }      // addossato alle mura: niente retro, niente graticcio sporgente
     const s = [-f[1], f[0]], a = largo / 2, b = fondo / 2;
     const { mn, mx } = quote(c, s, f, a, b);
     ultimaPorta = null;
@@ -692,26 +750,29 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       facciata(fr, s, f, a, piani, pavimento, { porta, finestre, bottega, scalaPorta, quotaPorta: sogliaPorta, quotaVecchia: mx + 0.15 });
       if (retro) facciata(rt, s, [-f[0], -f[1]], a, piani, pavimento, { finestre });
     }
-    const tettoFatto = tetto(c, s, f, a, bT, gronda, aTronchi || muro === 'legno' ? parti.legno : aGraticcio || intonaco ? parti.intonaco : parti.pietra, copertura);
+    const tettoFatto = tetto(c, s, f, a, bT, gronda, aTronchi || muro === 'legno' ? parti.legno : aGraticcio || intonaco ? parti.intonaco : parti.pietra, copertura,
+      { forma: formaTetto, colmoMax });
     const T0 = tettoFatto;
     const { colmo, falda } = tettoFatto;
     if (comignolo && rnd() < (CL.comignolo?.p ?? 0.7)) {
       const t = (rnd() - 0.5) * a, dq = -bT * (0.2 + rnd() * 0.4), k = CL.comignolo?.scala ?? 1;
       const d = { tipo: 'comignolo', u: c[0] + s[0] * t + f[0] * dq, v: c[1] + s[1] * t + f[1] * dq,
-        y: gronda + (bT + dq) * falda - 0.3, fu: f[0], fv: f[1], sx: (0.8 + rnd() * 0.5) * k, sy: (0.7 + rnd() * 0.8) * k, sz: (0.8 + rnd() * 0.4) * k };
+        y: gronda + (T0.unaFalda ? bT - dq : bT + dq) * falda - 0.3, fu: f[0], fv: f[1], sx: (0.8 + rnd() * 0.5) * k, sy: (0.7 + rnd() * 0.8) * k, sz: (0.8 + rnd() * 0.4) * k };
       dettagli.push(d);
       // Fumo dalle case abitate (richiesta dell'utente): tre su quattro col fuoco acceso.
       if (abitato && rndCasa(c, 7)() < DETTAGLI_CASA.fumo) fumi.push({ u: d.u, v: d.v, y: d.y + 1.4 * d.sy + 0.1 });
     }
     // Travetti sotto la gronda, davanti e dietro (non sotto la paglia, che non li lascia vedere, né sul tetto piatto).
     if (falda > 0 && T0 && !T0.paglia && muro !== 'legno' && rndCasa(c, 11)() < DETTAGLI_CASA.travetti) {
-      const L = 0.46, y = gronda - T0.spessore + T0.alza - falda * L - 0.08, n = Math.max(2, Math.round((2 * a - 0.6) / 0.85));
+      // Inclinati come la falda e a contatto col suo intradosso (prima orizzontali, sotto il punto più basso: vicino al
+      // muro restava un vuoto e da sotto sembravano sospesi, segnalazione del 04/12/2026).
+      const L = 0.46, xc = L / 2 - 0.05, y = gronda - T0.spessore + T0.alza - falda * xc - 0.075, n = Math.max(2, Math.round((2 * a - 0.6) / 0.85));
       for (const j of [1, -1]) {
         if (j < 0 && !retro) continue;
         for (let k = 0; k <= n; k++) {
           const t = -a + 0.3 + (2 * a - 0.6) * k / n;
           dettagli.push({ tipo: 'trave', u: c[0] + s[0] * t + f[0] * j * (bT + L / 2 - 0.05), v: c[1] + s[1] * t + f[1] * j * (bT + L / 2 - 0.05), y,
-            fu: f[0], fv: f[1], sx: 0.11, sy: 0.13, sz: L });
+            fu: f[0], fv: f[1], sx: 0.11, sy: 0.13, sz: L, pend: j * Math.atan(falda) });
         }
       }
     }
@@ -1168,21 +1229,33 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
    * con bifore (due luci alte affiancate), ultimo piano con finestre medie; cornici di pietra tra i piani, stemma sopra il
    * portone; se è abbastanza largo, scala esterna in pietra con pianerottolo e porta al piano nobile.
    */
+  /**
+   * Palazzo del signore (richiesta dell'utente, 04/12/2026: «più sfarzoso», scalinata con i gradini di fronte alla porta).
+   * Tetto a padiglione; scalinata in asse con la facciata che sale al pianerottolo del piano nobile, col portale in
+   * cornice di pietra; loggia a pilastri su metà del piano terra, con la terrazza sopra; torretta tonda su uno spigolo
+   * della facciata; bifore al piano nobile, marcapiani, stemma sopra il portale (lo scudo qui; il drappo con le armi
+   * della casata lo appende chi costruisce la rocca, in `r.stemma`).
+   */
   function palazzo(c, f, E, quota) {
     const s = [-f[1], f[0]], a = E.largo / 2, b = E.fondo / 2;
-    const r = corpo({ c, f, largo: E.largo, fondo: E.fondo, piani: E.piani, intonaco: false, quota, porta: true, finestre: false,
-      retro: false, legno: false, copertura: E.copertura });
-    const pav = r.pavimento, fr = [c[0] + f[0] * b, c[1] + f[1] * b];
+    const scalinata = 2 * a >= 14 && E.piani >= 3;          // col portale al piano nobile serve un piano sopra per lo stemma
+    const r = corpo({ c, f, largo: E.largo, fondo: E.fondo, piani: E.piani, intonaco: false, quota, porta: !scalinata, finestre: false,
+      retro: false, legno: false, copertura: E.copertura, formaTetto: 'padiglione' });
+    const pav = r.pavimento, fr = [c[0] + f[0] * b, c[1] + f[1] * b], yT = pav + PIANO;
     const su = (t, o = 0.04) => [fr[0] + s[0] * t + f[0] * o, fr[1] + s[1] * t + f[1] * o];
-    const conScala = 2 * a >= 18;
-    const Ls = PIANO / 0.62, tAlto = a - 1 - Ls, tPian = tAlto - 1;          // scala: dal capo verso il centro
-    // Finestre.
+    const pt = (t, d) => [c[0] + s[0] * t + f[0] * d, c[1] + s[1] * t + f[1] * d];
+    const latoTorre = rnd() < 0.5 ? -1 : 1;                  // la torretta da una parte, la loggia dall'altra
+    const loggiaDa = -latoTorre * (a - 0.6), loggiaA = -latoTorre * 2.9;   // loggia: metà facciata, fino alla scalinata
+    const inLoggia = (t) => scalinata && Math.min(loggiaDa, loggiaA) - 0.5 <= t && t <= Math.max(loggiaDa, loggiaA) + 0.5;
+    // Finestre: bifore al piano nobile, finestre piccole al piano terra, quadrate sopra.
     const k = Math.max(2, Math.floor((2 * a - 2) / 3.4));
     for (let p = 0; p < E.piani; p++) {
       for (let i = 0; i < k; i++) {
         const t = -a + 2 * a * (i + 0.5) / k;
-        if (p === 0 && Math.abs(t) < 2) continue;                          // portone
-        if (conScala && p <= 1 && t > tPian - 1.6) continue;                // dietro la scala e la porta del piano nobile
+        if (p === 0 && Math.abs(t) < (scalinata ? 2.4 : 2)) continue;          // portone o scalinata
+        if (scalinata && p === 1 && Math.abs(t) < 1.8) continue;             // portale del piano nobile
+        if (scalinata && p === 2 && Math.abs(t) < 1.4) continue;             // stemma
+        if (Math.abs(t - latoTorre * a) < 2.2) continue;                     // dietro la torretta
         const nobile = p === 1, y = pav + p * PIANO + (p === 0 ? 1.6 : nobile ? 1.25 : 1.5);
         for (const o of nobile ? [-0.42, 0.42] : [0]) {
           const [u, v] = su(t + o);
@@ -1194,39 +1267,96 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
         }
       }
     }
-    // Cornici (marcapiani) tra i piani, lungo la facciata.
-    for (let p = 1; p < E.piani; p++) {
-      const y = pav + p * PIANO, [u, v] = su(0, 0.1), R2 = rett([u, v], s, f, a + 0.1, 0.14);
-      parti.pietra.push(prisma(q4(R2), q4(R2), y - 0.14, y + 0.1));
+    // Marcapiani tra i piani e cornice sotto la gronda, lungo la facciata e i fianchi.
+    for (let p = 1; p <= E.piani; p++) {
+      const y = p === E.piani ? r.gronda - 0.05 : pav + p * PIANO, h = p === E.piani ? 0.32 : 0.24;
+      const [u, v] = su(0, 0.1), R2 = rett([u, v], s, f, a + 0.12, 0.16);
+      parti.pietra.push(prisma(q4(R2), q4(R2), y - h, y + 0.08));
+      for (const lato of [-1, 1]) {
+        const Rf = rett(pt(lato * (a + 0.08), 0), s, f, 0.1, b + 0.2);
+        parti.pietra.push(prisma(q4(Rf), q4(Rf), y - h, y + 0.08));
+      }
     }
-    // Stemma della casata sopra il portone: scudo di legno dipinto in una cornice di pietra.
+    // Stemma: scudo di legno in una cornice di pietra, sopra il portale (al piano nobile se c'è la scalinata).
+    const yS = scalinata ? pav + 2 * PIANO + 0.25 : pav + 2.75;
     {
       const [u, v] = su(0, 0.1), Rc = rett([u, v], s, f, 0.62, 0.08), [u2, v2] = su(0, 0.17), Rs = rett([u2, v2], s, f, 0.48, 0.06);
-      parti.pietra.push(prisma(q4(Rc), q4(Rc), pav + 2.75, pav + 4.05));
-      parti.legno.push(prisma(q4(Rs), q4(Rs), pav + 2.85, [pav + 3.95, pav + 3.95, pav + 3.95, pav + 3.95]));
+      parti.pietra.push(prisma(q4(Rc), q4(Rc), yS, yS + 1.3));
+      parti.legno.push(prisma(q4(Rs), q4(Rs), yS + 0.1, yS + 1.2));
     }
-    if (conScala) {
-      // Scala esterna lungo la facciata: sale dal capo (t = a − 1) verso il centro fino al pianerottolo del piano nobile.
-      const w = 1.4, off = b + w / 2 + 0.05, yT = pav + PIANO;
-      const P4 = (t0, t1) => [[t0, off - w / 2], [t1, off - w / 2], [t1, off + w / 2], [t0, off + w / 2]]
-        .map(([t, d]) => [c[0] + s[0] * t + f[0] * d, c[1] + s[1] * t + f[1] * d]);
-      const gr = P4(a - 1, tAlto), pi = P4(tAlto, tPian - 1.2);
-      parti.pietra.push(prisma(q4(gr), q4(gr), pav - 0.5, [pav + 0.05, yT, yT, pav + 0.05]));
-      parti.pietra.push(prisma(q4(pi), q4(pi), pav - 0.5, yT));
-      // Parapetto sul lato esterno della scala e del pianerottolo.
-      const par = (t0, t1, y0, y1) => {
-        const pp = [[t0, off + w / 2], [t1, off + w / 2], [t1, off + w / 2 + 0.25], [t0, off + w / 2 + 0.25]]
-          .map(([t, d]) => [c[0] + s[0] * t + f[0] * d, c[1] + s[1] * t + f[1] * d]);
-        parti.pietra.push(prisma(q4(pp), q4(pp), pav - 0.3, [y0 + 0.9, y1 + 0.9, y1 + 0.9, y0 + 0.9]));
-      };
-      par(a - 1, tAlto, pav + 0.05, yT);
-      par(tAlto, tPian - 1.2, yT, yT);
-      // Porta del piano nobile sul pianerottolo.
-      const [u, v] = su(tPian - 0.1, 0.05);
-      dettagli.push({ tipo: 'porta', u, v, y: yT, fu: f[0], fv: f[1], sx: 0.95, sy: 1.05 });
-      const cs = [c[0] + s[0] * ((a - 1 + tPian - 1.2) / 2) + f[0] * off, c[1] + s[1] * ((a - 1 + tPian - 1.2) / 2) + f[1] * off];
-      scatole.push({ cu: cs[0], cv: cs[1], au: s[0], av: s[1], hl: (a - 1 - (tPian - 1.2)) / 2, hw: w / 2 + 0.3 });
-      sagome.push(prisma(q4(gr), q4(gr), pav - 0.5, yT));
+    // Drappo con le armi (alto almeno 3 m, creaStendardi): dalla cornice dello scudo in su, sotto la gronda.
+    if (scalinata) r.stemma = { u: su(0, 0.24)[0], v: su(0, 0.24)[1], y: Math.min(yS + 3.3, r.gronda - 0.4), nu: f[0], nv: f[1], alto: 3 };
+    if (scalinata) {
+      // Scalinata in asse: pianerottolo davanti al portale del piano nobile, rampa di gradini che scende dritta verso il
+      // cortile, parapetti pieni sui due lati. I gradini sono pezzi veri (alzata ~0,2 m).
+      const W = 2.8, D = 1.8, nG = Math.round(PIANO / 0.2), pedata = 0.32, Ls = nG * pedata;
+      const pian = [[-W / 2 - 0.3, b], [W / 2 + 0.3, b], [W / 2 + 0.3, b + D], [-W / 2 - 0.3, b + D]].map(([t, d]) => pt(t, d));
+      parti.pietra.push(segna(prisma(q4(pian), q4(pian), pav - 0.5, yT), { sporco: 1 }));
+      for (let g = 0; g < nG; g++) {                                     // gradini, dall'alto in basso
+        const d0 = b + D + g * pedata, d1 = d0 + pedata, y = yT - (g + 1) * (PIANO / nG);
+        const Rg = [[-W / 2, d0], [W / 2, d0], [W / 2, d1], [-W / 2, d1]].map(([t, d]) => pt(t, d));
+        parti.pietra.push(prisma(q4(Rg), q4(Rg), pav - 0.5, y + PIANO / nG));
+      }
+      for (const lato of [-1, 1]) {                                      // parapetti: sul pianerottolo e lungo la rampa
+        const t0 = lato * (W / 2 + 0.15), Rp = [[t0 - 0.15, b], [t0 + 0.15, b], [t0 + 0.15, b + D], [t0 - 0.15, b + D]].map(([t, d]) => pt(t, d));
+        parti.pietra.push(prisma(q4(Rp), q4(Rp), pav - 0.3, yT + 0.95));
+        const Rr = [[t0 - 0.15, b + D], [t0 + 0.15, b + D], [t0 + 0.15, b + D + Ls], [t0 - 0.15, b + D + Ls]].map(([t, d]) => pt(t, d));
+        parti.pietra.push(prisma(q4(Rr), q4(Rr), pav - 0.3, [yT + 0.95, yT + 0.95, pav + 0.95, pav + 0.95]));
+        const Rb = rett(pt(t0, b + D + Ls - 0.2), s, f, 0.28, 0.28);    // pilastrino in fondo
+        parti.pietra.push(prisma(q4(Rb), q4(Rb), pav - 0.3, pav + 1.3));
+      }
+      // Portale del piano nobile in cornice di pietra.
+      const [u, v] = su(0, 0.05);
+      dettagli.push({ tipo: 'porta', u, v, y: yT, fu: f[0], fv: f[1], sx: 1.1, sy: 1.2 });
+      cornicePorta(c, f, b, yT, 1.5, 2.64, yS - 0.05);
+      const cs = pt(0, b + (D + Ls) / 2);
+      scatole.push({ cu: cs[0], cv: cs[1], au: s[0], av: s[1], hl: W / 2 + 0.35, hw: (D + Ls) / 2 });
+      sagome.push(prisma(q4(pian), q4(pian), pav - 0.5, yT));
+      r.soglia = undefined;                                              // il portale ha già la sua cornice
+      // Loggia: pilastri a ~2,4 m dalla facciata e terrazza sopra, col parapetto.
+      const t0 = Math.min(loggiaDa, loggiaA), t1 = Math.max(loggiaDa, loggiaA), prof = 2.4;
+      const nP = Math.max(2, Math.round((t1 - t0) / 3));
+      for (let i = 0; i <= nP; i++) {
+        const t = t0 + (t1 - t0) * i / nP, Rp = rett(pt(t, b + prof), s, f, 0.28, 0.28);
+        parti.pietra.push(prisma(q4(Rp), q4(Rp), pav - 0.3, yT - 0.35));
+        const q = pt(t, b + prof);
+        scatole.push({ cu: q[0], cv: q[1], au: s[0], av: s[1], hl: 0.3, hw: 0.3 });
+      }
+      // Archi a tutto sesto fra i pilastri: per ogni campata conci dall'arco fino sotto la terrazza (arco e pennacchi).
+      for (let i = 0; i < nP; i++) {
+        const ta = t0 + (t1 - t0) * i / nP + 0.28, tb = t0 + (t1 - t0) * (i + 1) / nP - 0.28, rA = (tb - ta) / 2, tm = (ta + tb) / 2;
+        const yI = Math.min(yT - 0.4 - rA, yT - 0.9), NA = 6;
+        for (let kk = 0; kk < NA; kk++) {
+          const a0 = Math.PI * kk / NA, a1 = Math.PI * (kk + 1) / NA;
+          const x0 = tm - Math.cos(a0) * rA, x1 = tm - Math.cos(a1) * rA, y0 = yI + Math.sin(a0) * rA, y1 = yI + Math.sin(a1) * rA;
+          const Ra = [[x0, b + prof - 0.25], [x1, b + prof - 0.25], [x1, b + prof + 0.25], [x0, b + prof + 0.25]].map(([t, d]) => pt(t, d));
+          parti.pietra.push(prisma(q4(Ra), q4(Ra), yT - 0.38, [y0, y1, y1, y0]));   // intradosso inclinato lungo l'arco
+        }
+      }
+      const Rl = [[t0 - 0.3, b], [t1 + 0.3, b], [t1 + 0.3, b + prof + 0.3], [t0 - 0.3, b + prof + 0.3]].map(([t, d]) => pt(t, d));
+      parti.pietra.push(prisma(q4(Rl), q4(Rl), yT - 0.4, yT));
+      const Rq = [[t0 - 0.3, b + prof + 0.05], [t1 + 0.3, b + prof + 0.05], [t1 + 0.3, b + prof + 0.3], [t0 - 0.3, b + prof + 0.3]].map(([t, d]) => pt(t, d));
+      parti.pietra.push(prisma(q4(Rq), q4(Rq), yT, yT + 0.9));
+      sagome.push(prisma(q4(Rl), q4(Rl), yT - 0.4, yT + 0.9));
+    }
+    // Torretta tonda su uno spigolo della facciata, più alta del tetto, con il tetto a cono.
+    {
+      const rT = 1.7, q = pt(latoTorre * (a - 0.2), b - 0.2), top = r.colmo + 2.2;
+      const cil = new THREE.CylinderGeometry(rT, rT, top - pav + 0.5, 12);
+      cil.translate(...P(q[0], q[1], (top + pav - 0.5) / 2));
+      parti.pietra.push(segna(cil, { sporco: 1 }));
+      const cor = new THREE.CylinderGeometry(rT + 0.18, rT + 0.18, 0.35, 12);
+      cor.translate(...P(q[0], q[1], top - 0.1));
+      parti.pietra.push(cor);
+      const cono = new THREE.ConeGeometry(rT + 0.45, 3.2, 12);
+      cono.translate(...P(q[0], q[1], top + 1.6));
+      parti.tetto.push(segna(cono, { tinta: TT.lastre.tinta, muschio: 0.3 }));
+      for (let p = 1; p < E.piani + 1; p++) {                            // feritoie verso il cortile
+        const yy = pav + p * PIANO + 1.0, dir = [f[0] * 0.7 + s[0] * latoTorre * 0.7, f[1] * 0.7 + s[1] * latoTorre * 0.7];
+        dettagli.push({ tipo: 'finestra', u: q[0] + dir[0] * (rT + 0.02), v: q[1] + dir[1] * (rT + 0.02), y: yy, fu: dir[0], fv: dir[1], sx: 0.45, sy: 1.0 });
+      }
+      scatole.push({ cu: q[0], cv: q[1], au: s[0], av: s[1], hl: rT, hw: rT });
+      sagome.push(prisma(q4(rett(q, s, f, rT, rT)), q4(rett(q, s, f, rT, rT)), pav - 0.5, top + 3));
     }
     return r;
   }
@@ -1518,7 +1648,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   /**
    * Edificio nominato (EDIFICI). Restituisce le misure occupate (largo, fondo con gli annessi) per i lotti.
    */
-  function edificio(tipo, { u, v, fu, fv, quota = null, misure = null }) {
+  function edificio(tipo, { u, v, fu, fv, quota = null, misure = null, addossato = false, colmoMax = Infinity }) {
     // `misure` ({ largo, fondo, piani }): al posto di quelle di EDIFICI (il palazzo si restringe dove la cinta è stretta).
     const E = misure ? { ...EDIFICI[tipo], ...misure } : EDIFICI[tipo], f = [fu, fv], s = [-fv, fu], c = [u, v];
     let r;
@@ -1529,7 +1659,8 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       senzaMassi = tipo === 'mulino';
       r = corpo({ c, f, largo: E.largo, fondo: E.fondo, piani: E.piani, intonaco: E.intonaco, quota, bottega: tipo === 'stalla' || tipo === 'fabbro' || tipo === 'scuderia',
         comignolo: tipo !== 'chiesa' && tipo !== 'cappella' && !E.senzaComignolo, legno: E.graticcio ?? false, copertura: E.copertura,
-        scalaPorta: E.bassa || E.portaBassa ? 0.78 : 1, finestre: !E.senzaFinestre, muro: E.muro });
+        scalaPorta: E.bassa || E.portaBassa ? 0.78 : 1, finestre: !E.senzaFinestre, muro: E.muro,
+        formaTetto: addossato ? 'falda' : 'due', colmoMax });
       senzaMassi = false;
     }
     // Segni d'ingresso (SEGNI): cornice e gradino su ogni edificio in cui si entra, insegna dove c'è un mestiere.
@@ -1628,7 +1759,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     const porta = { u: u + f[0] * (E.fondo / 2 + 0.6), v: v + f[1] * (E.fondo / 2 + 0.6), fu, fv };
     edifici.push({ tipo, nome: E.nome, porta, largo: E.largo, fondo: E.fondo, piani: E.piani });
     const largo = E.largo + (E.recinto ? E.recinto + 1 : 0) * 2 + (E.tettoia ? E.tettoia + 0.4 : 0) * 2;
-    return { largo, fondo: E.fondo, pavimento: r.pavimento, gronda: r.gronda, colmo: r.colmo };
+    return { largo, fondo: E.fondo, pavimento: r.pavimento, gronda: r.gronda, colmo: r.colmo, stemma: r.stemma };
   }
 
   /** Torcia a muro (staffa e manico uniti nel legno; fiamma e alone in chiudi()), rivolta verso f; con `luce` una sorgente. */
@@ -1929,7 +2060,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       if (!zone.has(k)) zone.set(k, []);
       zone.get(k).push(d);
     }
-    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), qr = new THREE.Quaternion(), yAx = new THREE.Vector3(0, 1, 0), zAx = new THREE.Vector3(0, 0, 1), sc = new THREE.Vector3(), p3 = new THREE.Vector3();
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), qr = new THREE.Quaternion(), yAx = new THREE.Vector3(0, 1, 0), zAx = new THREE.Vector3(0, 0, 1), xAx = new THREE.Vector3(1, 0, 0), sc = new THREE.Vector3(), p3 = new THREE.Vector3();
     let istanze = 0;
     for (const lista of zone.values()) {
       let cu = 0, cv = 0, cy = 0;
@@ -1950,6 +2081,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
           const nx = ux * d.fu - uz * d.fv, nz = uz * d.fu + ux * d.fv;
           q.setFromAxisAngle(yAx, Math.atan2(nx, nz));
           if (d.rot) q.multiply(qr.setFromAxisAngle(zAx, d.rot));          // travi oblique del graticcio
+          if (d.pend) q.multiply(qr.setFromAxisAngle(xAx, d.pend));         // travetti inclinati come la falda
           sc.set(d.sx ?? 1, d.sy ?? 1, d.sz ?? 1);
           im.setMatrixAt(i, m4.compose(p3.set(X(d.u, d.v) - lod.position.x, d.y - cy, Z(d.u, d.v) - lod.position.z), q, sc));
         });

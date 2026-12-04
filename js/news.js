@@ -260,6 +260,13 @@ const News = {
     if (f.token && this.tokens.some((t) => t.id === f.token)) this.noteAlCavaliere.add(f.token);
     else this.emit({ tipo: 'evento', tag: 'fatto.' + f.id, testo: this.testoVero(f), x: f.x, y: f.z, faction: f.casate[0] || null }, true);
   },
+  /** Il cavaliere viene a sapere per certo il fatto `id` (glielo racconta chi gli offre un incarico). → il fatto, o null. */
+  sappi(id) {
+    const f = this.fatti.find((q) => q.id === id);
+    if (!f || this.certiAlCavaliere.has(id)) return null;
+    this._sapereCerto(f);
+    return f;
+  },
   /** Che cosa sa il cavaliere del fatto: null | 'voce' | 'certa'. */
   saFatto(id) { return this.certiAlCavaliere.has(id) ? 'certa' : this.vociAlCavaliere.has(id) ? 'voce' : null; },
 

@@ -52,7 +52,7 @@ const Combat = {
     const knight  = opts.knight  || Knight;
     const terrain = (opts.terrain != null) ? opts.terrain : 1;
     const roundMax = this._rollRoundMax(enemy);
-    return {
+    const state = {
       enemy, terrain, knight,
       round: 0, roundMax,
       minutiRound: opts.minutiRound || this.minutiRound(enemy),
@@ -61,8 +61,14 @@ const Combat = {
       usate: new Set(),
       cronaca: [],
       finito: false, esito: null,
+      imboscata: !!opts.imboscata,
+      seguito: null,   // G5: il seguito presente (js/seguito.js), null se il cavaliere è solo
     };
+    if (this._conSeguito(state)) Seguito.inizioScontro(state);
+    return state;
   },
+  /** Il seguito (js/seguito.js) conta solo per il cavaliere vero, non per un cavaliere di prova passato in opts.knight. */
+  _conSeguito(state) { return typeof Seguito !== 'undefined' && (typeof Knight === 'undefined' || state.knight === Knight); },
 
   // Risolve un nemico da id stringa o oggetto. Fallback difensivo a un
   // archetipo minimo se l'id è sconosciuto o il catalogo non è caricato.
@@ -210,7 +216,9 @@ const Combat = {
     }
 
     // L'arma spinge; armatura e scudo soprattutto parano (riducono le ferite, _ferisci), lo scudo spinge poco.
-    const vigoreEff = vigore + volonta + eq.arma + eq.scudo * 0.5 + terrenoBonus + cavalloBonus - ferito;
+    // Seguito (G5, docs/COMPANIONS.md §4): modificatori sull'unità, niente ordini individuali.
+    const seguitoBonus = state.seguito ? Seguito.vigore(state) : 0;
+    const vigoreEff = vigore + volonta + eq.arma + eq.scudo * 0.5 + terrenoBonus + cavalloBonus + seguitoBonus - ferito;
     const sfida = (e.sfida != null) ? e.sfida : 4;
     const rumore = (Math.random() + Math.random() - 1) * 4;  // due dadi: ±4, più spesso vicino a 0
 
@@ -222,6 +230,8 @@ const Combat = {
       state.carica = delta >= 1 ? 'schivata' : 'subita';
       if (delta >= 1) delta = Math.min(3, delta + 1);
     }
+    // Imboscata: con l'Ombra nel seguito il primo Round non si perde Slancio.
+    if (state.round === 1 && state.imboscata && delta < 0 && state.seguito && Seguito.reggeImboscata(state)) delta = 0;
     // Ferite: anche un Round vinto costa qualcosa (decisione dell'utente, 29/11/2026: in un duello vero si sanguina
     // anche vincendo); un Round perso male fa male. Armatura e scudo assorbono una parte del colpo.
     const C = this.COSTI;
@@ -261,7 +271,8 @@ const Combat = {
     const pieno = (d[0] + Math.random() * (d[1] - d[0])) * this.COSTI.moltiplicatoreFerite;
     const eq = this._valoreEquip(state.knight);
     const riduzione = Math.min(0.6, (eq.armatura + eq.scudo) * 0.15);
-    const danno = Math.max(1, Math.round(pieno * quota * (1 - riduzione)));
+    let danno = Math.max(1, Math.round(pieno * quota * (1 - riduzione)));
+    if (state.seguito) danno = Seguito.ferita(state, danno);   // G5: il seguito ne prende una parte, e il colpo mortale
     state.knight.danneggia(danno, 'salute');
     state.ferito = true;
     return danno;
@@ -312,7 +323,8 @@ const Combat = {
     const k = state.knight;
     const chance = 0.35 + (k.volonta.cur / k.volonta.max) * 0.35
                        + this._terrenoBonus(state.terrain, state.enemy) * 0.05
-                       - (this._tratto(state.enemy, 'veloce') ? 0.3 : 0);
+                       - (this._tratto(state.enemy, 'veloce') ? 0.3 : 0)
+                       + (state.seguito ? Seguito.fuga(state) : 0);
     if (Math.random() < chance) {
       state.cronaca.push(`${state.round}. Approfitti di un varco e fuggi.`);
       return this._chiudi(state, 'fuga');
@@ -343,7 +355,7 @@ const Combat = {
     this._avanzaCalendar(state);
     const e = state.enemy;
     const k = state.knight;
-    if (e.tipo !== 'umano' || k.onore < 2) {
+    if (e.tipo !== 'umano' || k.onore < this._onoreParlamento(state)) {
       state.cronaca.push(`${state.round}. Provi a parlare: nessuna risposta.`);
       return { state };
     }
@@ -379,7 +391,7 @@ const Combat = {
     const opts = ['continua', 'fuga', 'resa'];
     if (!state.usate.has('parlamento')
         && state.enemy.tipo === 'umano'
-        && state.knight.onore >= 2) {
+        && state.knight.onore >= this._onoreParlamento(state)) {
       opts.push('parlamento');
     }
     if (state.knight.salute.cur > 10) opts.push('colpoDisperato');
@@ -387,9 +399,17 @@ const Combat = {
   },
 
   // ─── Chiusura ───────────────────────────────────────────────────────────
+  /** Onore per chiedere parlamento: 2, o 1 con un Conoscitore nel seguito. */
+  _onoreParlamento(state) { return state.seguito ? Seguito.onoreParlamento(state) : 2; },
+
   _chiudi(state, esito) {
     state.finito = true;
     state.esito  = esito;
+    // G5: cure, vittorie e caduti del seguito; le righe vanno nella cronaca dello scontro.
+    if (state.seguito) {
+      const oggi = typeof Calendar !== 'undefined' ? Math.floor(Calendar.passiTotali / 8) : 0;
+      state.cronaca.push(...Seguito.fineScontro(state, esito, oggi).righe);
+    }
     return { state, outcome: esito };
   },
 

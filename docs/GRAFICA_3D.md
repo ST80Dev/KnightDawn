@@ -148,6 +148,12 @@ Maestro.
   stemma fra cinque (anche seminato di crocette e grande croce). Una tela 256×512 per cavaliere, nessuna chiamata in più. Misure (modello a pezzi → corpo unico, triangoli e
   chiamate): Garzone 4 454/39 → 3 651/1, Scudiero 6 010/56 → 4 885/11, Errante 9 002/59 → 8 123/15, Esperto 10 570/70 →
   10 039/14, Maestro 14 922/84 → 11 893/14, Veterano 14 284/73 → 11 412/14, Leggenda 15 356/84 → 11 120/31 (col mantello nuovo).
+- **Corpo unico predefinito** (4/12/2026, mandato dell'utente al cardine). `usaCorpoNuovo` è acceso salvo
+  `&corpo=vecchio` (il modello a pezzi, per il confronto). Verificate in headless le pose di `createKnight` sui sette
+  ranghi: camminata, scatto, sella da fermi e al galoppo, seduto al fuoco, torcia; nel gioco, senza parametri e con
+  `&corpo=vecchio`, nessun errore. Correzioni: la falda segue le cosce soprattutto davanti (pesi divisi fra le due
+  gambe al centro), un poco più larga ai fianchi, cosce più sottili sopra l'anca: in sella e nel passo lungo la coscia
+  non la buca; il manico della torcia passa nel pugno. Svenimento e combattimento non hanno pose proprie del modello.
 - **C — quando esisteranno quei livelli (G4, S5):** stendardo del Capitano.
 
 ## Persone dei borghi (`js/3d/persone3d.js`) — fatto, da provare dall'utente

@@ -90,8 +90,7 @@ const Knight = {
   sciolti: [],    // giuramenti sciolti: [{ id, giorno, tradimento }] (fama di incostante, casate tradite)
   affiliazioni: [], // città libere e ordini a cui è affiliato: [id] (G3 passo 4)
   contado: [],    // id dei luoghi fuori dal borgo di partenza dove si è lavorato (requisito dell'investitura)
-  apprendista: null,
-  compagni: [],   // max 3: { nome, archetipo:'lama'|'ombra'|'conoscitore', fedelta }
+  // Seguito e covi: stato in js/seguito.js (globale Seguito, G5), salvato con il cavaliere.
   cronaca: [],    // diario: le ultime azioni, dalla più vecchia { quando, testo } (al più 60)
 
   // Azzera e re-inizializza per una nuova partita.
@@ -139,8 +138,7 @@ const Knight = {
     this.sciolti      = [];
     this.affiliazioni = [];
     this.contado      = [];
-    this.apprendista  = null;
-    this.compagni     = [];
+    if (typeof Seguito !== 'undefined') Seguito.reset();
     this.cronaca      = [];
   },
 
@@ -201,7 +199,9 @@ const Knight = {
 
   /** Compra un oggetto: si indossa (permutando quello che c'era, al prezzo di rivendita) o va nello zaino. */
   /** Posti dello zaino: quelli a piedi, più le bisacce quando il cavallo è con te. */
-  postiZaino() { return Items.ZAINO_POSTI + (this.cavallo ? Items.BISACCE_POSTI : 0); },
+  postiZaino() {
+    return Items.ZAINO_POSTI + (this.cavallo ? Items.BISACCE_POSTI : 0) + (typeof Seguito !== 'undefined' ? Seguito.postiExtra() : 0);
+  },
   zainoPieno() { return this.zaino.length >= this.postiZaino(); },
   /** Ha di che accendere un fuoco (acciarino alla cintura). */
   haAcciarino() { return !!(this.equip.cintura && Items.catalog[this.equip.cintura]?.fuoco); },
@@ -251,7 +251,7 @@ const Knight = {
   /** Vende il cavallo. */
   vendiCavallo() {
     if (!this.cavallo) return { ok: false, testo: 'Non hai un cavallo.' };
-    const troppe = this.zaino.length - Items.ZAINO_POSTI;
+    const troppe = this.zaino.length - Items.ZAINO_POSTI - (typeof Seguito !== 'undefined' ? Seguito.postiExtra() : 0);
     if (troppe > 0) return { ok: false, testo: `Le bisacce non sono vuote: nello zaino non ci stanno ${troppe === 1 ? 'una cosa' : troppe + ' cose'}. Usa o vendi prima qualcosa.` };
     const v = Items.mountResale(this.cavallo.id), nome = this.cavallo.nome;
     this.cavallo = null; this.inSella = false;

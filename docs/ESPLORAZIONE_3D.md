@@ -5740,3 +5740,22 @@ lontano dai rilievi da cui l'acqua arriva. Proposta approvata dall'utente: risal
 - Misure (570549, 48213): corsi 248/326 → 263/338, km 958/1072 → 1452/1630; rilievo entro 1 km sopra la sorgente (mediana)
   53/54 → 155/131 m; sorgenti in piano (meno di 15 m) 6/9 → 0/2. Verifiche del mondo ok (79190: il KO dei crinali c'è già in
   main). Generazione +0–5 %. Siti −9/−2 (non sulle teste).
+
+## Rocche più ampie, edifici lungo le mura, palazzo più ricco (04/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente (rocca di Wilfield): edifici ammassati, un edificio addossato con il tetto che entrava nella cinta.
+- **Cinta +25 %** (`LUOGHI.classi.*.raggio` in luoghi.js): minore 22–34 m, casata 29–42, maggiore 35–51, città 40–56;
+  `forma.cala` 5 → 6,5 m, altrimenti sulle cime strette la cinta non cresce. Verifica dei luoghi e dei siti ok su 8 semi;
+  raggio mediano della rocca ~31 → ~38 m. `VERSIONE_GENERATORE` `+rocche-ampie-1`.
+- **Edifici in fila lungo le mura** (rocca3d.js, `addossa`): sala d'armi, armeria, cucina, cantina e scuderia stanno col
+  lato lungo contro la cinta, a filo del muro, dai lati più lunghi, a 1,5 m l'uno dall'altro, con 1,5 m liberi davanti
+  alla porta. Tetto **a una falda** (`tettoUnaFalda`, edifici3d.js): colmo contro il muro, sotto il cammino di ronda, falda
+  verso il cortile, nessuno sporto dietro. Il difetto segnalato (gronda dietro più lunga dello stacco di 0,3 m dal muro:
+  il tetto entrava nella cinta) non può più succedere. Chi non ci sta va libero nel cortile come prima.
+- **Palazzo** contro il muro più lontano dalla porta (retro a 1,2 m), facciata verso il cortile; per ogni misura prima
+  contro il muro e poi libero, così non si rimpicciolisce per stare al muro. **Cappella** libera vicino al palazzo
+  (decisione dell'utente); colombaia, giardino, orto e pozzo come prima: il centro del cortile resta libero.
+- **Palazzo più sfarzoso** (`palazzo` in edifici3d.js): tetto a padiglione; scalinata in asse con i gradini di fronte al
+  portale del piano nobile (pianerottolo, ~15 gradini, parapetti pieni, pilastrini); loggia a pilastri su metà del piano
+  terra con terrazza e parapetto; torretta tonda con tetto a cono su uno spigolo; marcapiani e cornice di gronda anche
+  sui fianchi; stemma sopra il portale con il drappo della casata (`r.stemma` → `creaStendardi`).
