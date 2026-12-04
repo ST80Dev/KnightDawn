@@ -12,6 +12,7 @@
 //   notte                                 main.js, sera o notte fuori dai luoghi abitati (controllaUsanze)
 //   notizie, mondo                        main.js, la prima notizia saputa; il primo fatto di guerra o di signori (riceviNotizia)
 //   incarichi                             main.js, il primo incarico accettato
+//   attesa                                main.js, la prima volta che si attende (T in Storia)
 //   terre.nemiche                         main.js, il primo borgo nemico (controllaBorghiNemici)
 //   cronaca.guerra, cronaca.assedio, cronaca.signore   main.js, effetti visibili della cronaca (primaVoltaCronaca, fazioni)
 //   carta.politica                        cartaVista.js, la prima volta che si accende la Carta politica
@@ -51,6 +52,10 @@ const GUIDA_VOCI = [
     testo: 'Fuori dalle mura il buio è vero. Una torcia fa strada fino all\'alba (L); chi ha l\'acciarino può accendere un '
       + 'fuoco dove trova legna (R), e il fuoco tiene lontani il freddo e le bestie. Le capanne dei pastori danno un tetto, '
       + 'a volte un ospite. All\'addiaccio si dorme lo stesso, ma non sempre tranquilli.' },
+  { id: 'attesa', titolo: 'Attendere',
+    testo: 'Fermo, a piedi o in sella, puoi lasciar passare il tempo (T): il mondo va avanti come se camminassi, con la '
+      + 'fame, le paghe e le notizie. Si riprende un poco di fiato, meno che dormendo. Al riparo nessuno ti disturba; '
+      + 'all\'aperto chi aspetta può essere trovato, e un fuoco tiene lontane le bestie. Se arriva qualcosa, l\'attesa finisce.' },
   { id: 'notizie', titolo: 'Le notizie',
     testo: 'Quel che accade nel mondo non arriva subito, né tutto insieme: viaggia con mercanti, corrieri e pellegrini. '
       + 'Prima del fatto certo corre la voce, e la voce può sbagliare. Le notizie si sentono entrando nei borghi e nei '

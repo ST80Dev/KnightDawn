@@ -408,6 +408,16 @@ let _texRumore128 = null, _texRumore512 = null;
 const textureRumore128 = () => _texRumore128 || (_texRumore128 = textureRumore(SUOLO.periodo / 128, 0x2545f491));
 const textureRumore512 = () => _texRumore512 || (_texRumore512 = textureRumore(SUOLO.periodo / 512, 0x6c078965));
 
+/**
+ * Prova del terreno vicino (&suolo=prova nell'indirizzo, per il confronto prima/dopo): variazione fine del suolo entro
+ * GRANA.fine m (SUOLO_GRANA). Senza parametro il gioco è com'era.
+ */
+export const SUOLO_PROVA = typeof location !== 'undefined' && new URLSearchParams(location.search).get('suolo') === 'prova';
+export const suoloProva = () => SUOLO_PROVA;
+// Variazione leggera sopra il colore cotto (rumori 0,5–4 m, nessun motivo ripetuto): colore fino a `fine` m (sfuma da
+// `sfuma`), rilievo della luce fino a `rilievo`.
+const GRANA = { sfuma: 16, fine: 30, rilievo: [5, 14] };
+
 export function materialeSuolo(cx, cz, mezzo = 1e9) {
   const P = SUOLO.periodo;
   const mat = new THREE.MeshLambertMaterial();
@@ -415,6 +425,7 @@ export function materialeSuolo(cx, cz, mezzo = 1e9) {
   // terra nuda e il bordo frastagliato della neve non si vedono ma costavano quanto nel blocco (misura: gli anelli
   // pesavano più del blocco). Modalità ridotta SUOLO_LONTANO.
   if (mezzo >= 1e8) mat.defines = { SUOLO_LONTANO: '' };
+  else if (SUOLO_PROVA) mat.defines = { SUOLO_GRANA: '' };
   const uniformi = {
     uOrigine: { value: new THREE.Vector2(((cx % P) + P) % P, ((cz % P) + P) % P) },
     uRoccia: { value: COLORE_ROCCIA.clone() },
@@ -479,6 +490,7 @@ uniform vec3 uNeveV;
 uniform vec3 uDettaglioNeve;
 float kdNeve = 0.0;   // quanta neve c'è in questo pixel (la usa il dettaglio della normale)
 float kdPrato = 0.0;  // quanto prato o sottobosco (vegetazione: micro-rilievo della normale)
+float kdGrana = 0.0;  // altezza della grana fine (m, SUOLO_GRANA), per il rilievo della luce
 uniform vec2 uCentro;
 uniform float uMezzo;
 uniform sampler2D uOmbre;
@@ -560,6 +572,48 @@ float sogliaSuolo(float x) {
     vec3 c = pow(cotto.rgb, vec3(2.2));
     kdNeve = clamp((cotto.a - 0.5) * 2.0, 0.0, 1.0);
     kdPrato = clamp((0.5 - cotto.a) * 2.0, 0.0, 1.0);
+#if defined(SUOLO_GRANA) && !defined(SENZA_RILIEVO)
+    {
+      // Terreno vicino (&suolo=prova): il colore cotto è a ~1 m per pixel e sotto i piedi sembrava una superficie liscia.
+      // Solo variazione leggera in coordinate del mondo (rumori da 0,5 a 4 m: nessuna forma né tessera che si ripete),
+      // modulata da suolo, pendenza, macchie larghe e vicinanza agli oggetti. Solo entro ${GRANA.fine} m (ramo per
+      // distanza: il resto dello schermo non paga nulla).
+      float dG = length(vViewPosition);
+      if (dG < ${GRANA.fine.toFixed(1)}) {
+        float vic = 1.0 - smoothstep(${GRANA.sfuma.toFixed(1)}, ${GRANA.fine.toFixed(1)}, dG);
+        vec2 p = vMondo;
+        float n1 = rumoreSuolo(p, 0.5), n2 = rumoreSuolo(p + 3.7, 1.0), n3 = rumoreSuolo(p + 11.3, 4.0);
+        float ny = (vec4(normalize(vNormal), 0.0) * viewMatrix).y;
+        float pend = smoothstep(0.97, 0.8, ny);                        // ~15°–37°
+        float roc = smoothstep(0.3, 0.7, vStrati.x);
+        float orlo = (1.0 - abs(clamp(vStrati.x, 0.0, 1.0) - 0.5) * 4.0);  // fascia al bordo della roccia
+        float lett = clamp(vSuolo.x, 0.0, 1.0);
+        float umido = clamp(vSuolo.y, 0.0, 1.0) * (1.0 - pend);
+        float piede = 0.0;
+        {
+          vec2 uvP = dB / (2.0 * uMezzo) + 0.5;
+          if (uvP.x > 0.0 && uvP.y > 0.0 && uvP.x < 1.0 && uvP.y < 1.0) piede = texture2D(uPiede, uvP).r;
+        }
+        float erba = kdPrato * (1.0 - kdNeve) * (1.0 - roc);
+        // Fondo: luminosità che varia di poco su 0,5–1 m dappertutto (media 1).
+        vec3 m = vec3(0.94 + 0.12 * (n1 * 0.6 + n2 * 0.4));
+        // Terra nuda a chiazze nel prato: più sul ripido, attorno agli oggetti e nelle macchie larghe.
+        float nuda = smoothstep(0.66, 0.84, n2 * 0.45 + n3 * 0.35 + n1 * 0.2 + 0.18 * pend + 0.3 * piede) * erba;
+        m = mix(m, vec3(1.0, 0.84, 0.66) * (0.86 + 0.12 * n1), nuda * 0.55);
+        // Erba più folta (più scura e verde) dove la macchia larga è bassa e il terreno è piano.
+        float folta = smoothstep(0.45, 0.25, n3 * 0.7 + n1 * 0.3) * (1.0 - pend) * erba;
+        m *= mix(vec3(1.0), vec3(0.86, 0.95, 0.82), folta * 0.8);
+        // Umido in basso (vicino all'acqua, dove è piano): più scuro.
+        m *= 1.0 - 0.14 * umido * (0.6 + 0.4 * n2);
+        // Lettiera: chiazze più chiare e più scure su 0,5–1 m.
+        m *= mix(vec3(1.0), vec3(0.86) + vec3(0.3, 0.26, 0.2) * n1 * n2 * 1.6, lett * (1.0 - roc) * 0.7);
+        // Orlo della roccia: terra più scura dove il suolo si assottiglia sulla pietra.
+        m *= 1.0 - 0.12 * clamp(orlo, 0.0, 1.0) * (0.5 + 0.5 * n1);
+        c *= mix(vec3(1.0), m, vic);
+        kdGrana = ((n1 - 0.5) * 0.03 + (n2 - 0.5) * 0.04 - nuda * 0.02) * vic;
+      }
+    }
+#endif
     if (uOmbreForza.x + uOmbreForza.y > 0.0) {
       vec2 uvO = dB / (2.0 * uMezzo) + 0.5;
       if (uvO.x > 0.0 && uvO.y > 0.0 && uvO.x < 1.0 && uvO.y < 1.0) {
@@ -842,7 +896,20 @@ ${ottaveGLSL(SUOLO.venature, 'venature')}
       #undef KD_PRATO
       normal = normalize(normal - (viewMatrix * vec4(gx, 0.0, gz, 0.0)).xyz * wPrato);
     }
-  }`);
+  }
+#if defined(SUOLO_GRANA) && defined(SUOLO_COTTO) && !defined(SENZA_RILIEVO)
+  {
+    // Rilievo della grana fine (&suolo=prova): pendenza dell'altezza kdGrana dalle derivate dello schermo (come una bump
+    // map, senza texture). Derivate fuori da ogni ramo; spento oltre ${GRANA.rilievo[1]} m, dove la grana è più fine di un pixel.
+    vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition);
+    float dhx = dFdx(kdGrana), dhy = dFdy(kdGrana);
+    float wG = 1.0 - smoothstep(${GRANA.rilievo[0].toFixed(1)}, ${GRANA.rilievo[1].toFixed(1)}, length(vViewPosition));
+    vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx);
+    float det = dot(dpx, r1);
+    vec3 grad = sign(det) * (dhx * r1 + dhy * r2) * wG;
+    normal = normalize(abs(det) * normal - grad);
+  }
+#endif`);
   };
   mat.customProgramCacheKey = () => 'suolo-mondo';
   return mat;

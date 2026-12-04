@@ -161,6 +161,11 @@ const SEGNI = {
 // Massi (solo in campagna, nel borgo e nella rocca i vicoli sono stretti): quanti con probabilità `massi`, di `masso` m,
 // contro i fianchi e il retro, mai a meno di `spazio` m da un altro ostacolo alto (si passa sempre). Porta: niente sassi
 // entro `porta` m dal suo asse.
+// Prova del contatto oggetti–terreno (`?suolo=prova`, con VEGETAZIONE): la stessa costante del terreno. Fasce al piede
+// anche di rovine, pontili, maestà dei crocevia e fienili su pali; spenta senza il parametro.
+export { SUOLO_PROVA } from './terrain.js';
+import { SUOLO_PROVA } from './terrain.js';
+
 const BASE = { largo: { campagna: [1.4, 1.8], borgo: [0.8, 1.1], rocca: [0.8, 1.1] }, varia: 0.45, sagrato: { campagna: [1.1, 1.9], borgo: [0.35, 0.7], rocca: [0.25, 0.5] },
   sagratoLargo: [0.9, 1.4], macchie: [0, 2], macchia: [0.35, 0.8],
   passoSassi: 3, sasso: [0.16, 0.5], gruppo: 0.35, controMuro: 0.6, lontano: 1.5,
@@ -807,8 +812,8 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
    * Un generatore proprio per casa (dal seme e dal centro): il resto del kit tira gli stessi numeri di prima, così le
    * case non cambiano aspetto per questo.
    */
-  function piede(c, s, f, a, b, porta = true) {
-    consumaComePrima(2 * (2 * a + 2 * b));
+  function piede(c, s, f, a, b, porta = true, { consuma = true } = {}) {
+    if (consuma) consumaComePrima(2 * (2 * a + 2 * b));   // senza: i numeri del kit restano quelli di prima
     let s1 = ((Math.round(c[0] * 8) * 73856093) ^ (Math.round(c[1] * 8) * 19349663) ^ (seme * 83492791)) >>> 0 || 1;
     const r = () => ((s1 = (s1 * 1103515245 + 12345) >>> 0) / 4294967296);
     for (let k = 0; k < 4; k++) r();
@@ -1384,6 +1389,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     tetto(c, s, f, a, b, gronda, parti.legno, rnd() < 0.6 ? 'scandole' : 'paglia');
     scatole.push({ cu: c[0], cv: c[1], au: s[0], av: s[1], hl: a, hw: b });
     sagome.push(prisma(q4(rett(c, s, f, a, b)), q4(rett(c, s, f, a, b)), gronda - 0.5, gronda + b * FALDA));
+    if (SUOLO_PROVA) piede(c, s, f, a, b, false, { consuma: false });   // terra calpestata sotto il fienile
   }
 
   /** Loggia: tetto su pilastri di pietra, aperta. */
