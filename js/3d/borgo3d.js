@@ -38,7 +38,8 @@ export const CLASSI_BORGO = {
 // tetto alto (prima 14–110, quasi sempre raggiunto dal posto, non dal numero); dopo le case lungo le strade gli isolati
 // si riempiono (case sul retro rivolte alla via più vicina, qualche orto); la piazza è lastricata, con loggia, chiesa e
 // taverna e una corona di botteghe affacciate; più banchi (4–22) su tre giri.
-const RIEMPI = { passo: 2.6, orto: 0.12, maxVia: 26 };   // m fra i tentativi; quota di orti; oltre maxVia m da una strada niente case
+const RIEMPI = { passo: 2.6, orto: 0.12, maxVia: 26 };
+const MURA_ADDOSSA = 1.5;   // m fra retro della casa e faccia interna della cinta sotto cui il tetto va a una falda   // m fra i tentativi; quota di orti; oltre maxVia m da una strada niente case
 // Case e edifici (passo 5, edifici3d.js): `case` al più per classe (8–14, 20–30, 40–60: dove c'è posto), edifici
 // nominati lungo la via principale dalla porta, piazza del mercato (raggio m) a metà della via con banchi e loggia,
 // chiesa nella sede maggiore; torriCasa: quota di case-torre nella metà del borgo verso la rocca.
@@ -807,6 +808,29 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
   };
   let inizioPezzo = performance.now();
   let caseFatte = 0;
+  /**
+   * Retro contro la cinta (segnalato dall'utente alla rocca di Wilfield, 04/12/2026: la gronda dietro entrava nel muro):
+   * se il retro sta entro MURA_ADDOSSA m dalla faccia interna, tetto a una falda verso la strada, col colmo sotto il
+   * cammino di ronda (come gli edifici addossati della rocca). Conta le case vicine al muro per le misure.
+   */
+  const caseMura = { retro: 0, fianco: 0 };
+  const controMura = (L) => {
+    const lato = (pu, pv, qu, qv) => {
+      let m = Infinity, qMax = -Infinity;
+      for (let k = 0; k <= 4; k++) {
+        const u = pu + (qu - pu) * k / 4, v = pv + (qv - pv) * k / 4;
+        m = Math.min(m, distanzaContorno(BL, u, v) - SP); qMax = Math.max(qMax, terreno(u, v));
+      }
+      return [m, qMax];
+    };
+    const P = (i, j) => [L.c[0] + L.s[0] * L.a * i + L.f[0] * L.b * j, L.c[1] + L.s[1] * L.a * i + L.f[1] * L.b * j];
+    const [dr, qr] = lato(...P(-1, -1), ...P(1, -1));
+    const df = Math.min(lato(...P(-1, -1), ...P(-1, 1))[0], lato(...P(1, -1), ...P(1, 1))[0]);
+    if (df < MURA_ADDOSSA) caseMura.fianco++;
+    if (dr >= MURA_ADDOSSA) return {};
+    caseMura.retro++;
+    return { addossato: true, colmoMax: qr + H - 0.6 };
+  };
   // Piazza: loggia, chiesa e taverna sul bordo, rivolte al centro; poi una corona di botteghe e case affacciate; banchi
   // dentro, fuori dalla via, su due giri.
   if (piazza) {
@@ -856,7 +880,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
   if (via) {
     for (const lato of [1, -1]) {
       yield* lungo(via, lato, prossimoEdificio,
-        (L) => { const tipo = daFare.shift(); kit.edificio(tipo, { u: L.c[0], v: L.c[1], fu: L.f[0], fv: L.f[1] }); }, { da: 3 });
+        (L) => { const tipo = daFare.shift(); kit.edificio(tipo, { u: L.c[0], v: L.c[1], fu: L.f[0], fv: L.f[1], ...(tipo === 'chiesa' ? {} : controMura(L)) }); }, { da: 3 });
     }
   }
   for (const st of strade) {                            // quelli rimasti (e la chiesa senza posto in piazza), sulle altre strade
@@ -864,14 +888,15 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     if (st === via) continue;
     for (const lato of [1, -1]) {
       yield* lungo(st, lato, prossimoEdificio,
-        (L) => { const tipo = daFare.shift(); kit.edificio(tipo, { u: L.c[0], v: L.c[1], fu: L.f[0], fv: L.f[1] }); });
+        (L) => { const tipo = daFare.shift(); kit.edificio(tipo, { u: L.c[0], v: L.c[1], fu: L.f[0], fv: L.f[1], ...(tipo === 'chiesa' ? {} : controMura(L)) }); });
     }
   }
   // Case: via (botteghe e schiere), poi anello lungo le mura, poi vicoli.
   const vicinoRocca = (c) => Math.hypot(c[0], c[1]) < Math.hypot(gm[0], gm[1]) * 0.5;
   const posaCasa = (L, tipo, spec) => {
     const t = K.torriCasa && vicinoRocca(L.c) && kit.rnd() < K.torriCasa ? 'torre' : tipo;
-    kit.casa({ u: L.c[0], v: L.c[1], fu: L.f[0], fv: L.f[1], tipo: t, largo: t === 'torre' ? Math.min(spec.largo, 5.5) : spec.largo, fondo: t === 'torre' ? Math.min(spec.fondo, 5.5) : spec.fondo });
+    const largo = t === 'torre' ? Math.min(spec.largo, 5.5) : spec.largo, fondo = t === 'torre' ? Math.min(spec.fondo, 5.5) : spec.fondo;
+    kit.casa({ u: L.c[0], v: L.c[1], fu: L.f[0], fv: L.f[1], tipo: t, largo, fondo, ...controMura(lotto(L.c, L.f, largo, fondo)) });
     caseFatte++;
   };
   for (const st of [via, ...strade.filter((x) => x.tipo === 'mura'), ...strade.filter((x) => x.tipo === 'vicolo')]) {
@@ -1097,6 +1122,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
       edifici: edificiBorgo.edifici.length, zone: edificiBorgo.misure.zone,
       porteAlte: edificiBorgo.misure.porteAlte, distacco: edificiBorgo.misure.distacco,
       porteAlteV: edificiBorgo.misure.porteAlteV, distaccoV: edificiBorgo.misure.distaccoV,
+      caseMura,                                   // case col retro (addossate, a una falda) o un fianco entro MURA_ADDOSSA m dal muro
     },
   };
 }

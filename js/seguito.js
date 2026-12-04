@@ -139,6 +139,13 @@ const Seguito = {
     for (const { ref } of this.conTe()) ref.salute = Math.min(100, ref.salute + salute * k);
   },
 
+  /** Chi viaggia col cavaliere, per il riquadro di combattimento: [{ nome, ruolo, salute }]. */
+  vista() {
+    const d = this._dati();
+    return this.conTe().map(({ chi, ref }) => ({ nome: ref.nome, salute: ref.salute,
+      ruolo: chi === 'apprendista' ? 'apprendista' : (d ? d.archetipi[chi].nome : chi) }));
+  },
+
   // ─── Combattimento (docs/COMPANIONS.md §4) ───────────────────────────────────────────────────────────────────────
   /** Da Combat.start: chi è presente. Senza nessuno, state.seguito resta null e il combattimento è quello di prima. */
   inizioScontro(state) {

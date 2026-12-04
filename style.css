@@ -637,6 +637,10 @@ body.con-avvisi #fps { top: 132px; }   /* il pannello F3 sotto gli avvisi */
 .combattimento .equip { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px 8px; font: italic 15px var(--kd-testo); color: #3e2810; }
 .combattimento .equip span::before { content: '❧ '; color: var(--kd-rubrica); font-style: normal; }
 .combattimento .equip .vuoto { color: var(--kd-sbiadito); }
+.combattimento .seguito { margin-top: 8px; display: flex; flex-direction: column; gap: 2px; font: 15px var(--kd-testo); color: #3e2810; }
+.combattimento .seguito span::before { content: '⚔ '; color: var(--kd-rubrica); }
+.combattimento .seguito i { color: var(--kd-sbiadito); }
+.combattimento .seguito .caduto { text-decoration: line-through; color: var(--kd-sbiadito); }
 .combattimento .centro { display: flex; flex-direction: column; min-height: 0; }
 .combattimento .round { font: 600 14px var(--kd-titolo); letter-spacing: .1em; text-align: center; color: #4a2f14; margin: 6px 0 10px; }
 .combattimento .slancio { margin: 0 10px 12px; }
