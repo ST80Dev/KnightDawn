@@ -350,6 +350,9 @@ html, body {
 #menu-avvio .riga { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
 #menu-avvio .riga.usanze input { accent-color: #c8a030; margin: 0 6px 0 0; }
 #menu-avvio .riga.arco .arco-riga { flex-basis: 100%; font-size: 0.85em; opacity: 0.75; font-style: italic; }
+#menu-avvio .albo .voce-albo { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; margin: 4px 0; font-size: 0.9em; }
+#menu-avvio .albo .voce-albo span:last-child { grid-column: 1 / -1; opacity: 0.75; font-size: 0.9em; }
+#menu-avvio .albo .fama { color: #c8a030; font-weight: bold; }
 #menu-avvio .riga[hidden], #menu-avvio .avviso[hidden] { display: none; }
 #menu-avvio .seme { width: 14ch; margin-left: 6px; }
 #menu-avvio .dove { margin-left: 6px; max-width: 100%; }
