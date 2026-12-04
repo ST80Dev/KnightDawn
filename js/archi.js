@@ -13,7 +13,7 @@
 // - Età (approvata il 4/12/2026, docs/ARCHI.md §3): 14 anni al primo giorno della Veglia, 1 Luce = 1 anno (come i signori
 //   della cronaca del mondo); stagioni della vita (giovinezza < 25, maturità 25–40, esperienza > 40) che pesano gli
 //   incarichi offerti; dai 55 la fine naturale (epilogo come il ritiro). Nessun calo di abilità.
-// - Fama: giudizio finale a parole e con un numero da 1 a 10, confrontabile fra partite (albo nel menu).
+// - Fama: giudizio finale a parole e con un numero da 0 a 100, confrontabile fra partite (albo nel menu).
 //
 // ctx di controlla(): { oggi, knight?, luogoQui?: { id, nome } | null, seguito?: n compagni con te,
 //   nomeLuogo?(id) → nome, nomeCasata?(id) → nome, stima?(casata: 'signore'|'partenza') → n | null,
@@ -395,31 +395,47 @@ const Archi = {
   },
 
   // ─── Fama ──────────────────────────────────────────────────────────────────
-  // Giudizio finale: un numero da 1 a 10 e le parole, dalle gesta (rango, incarichi, scontri, mitici, arco compiuto,
-  // titolo, Onore). Confrontabile fra partite: lo stesso calcolo per tutti. Valori [DA BILANCIARE].
+  // Giudizio finale: un intero da 0 a 100 e le parole, dalle gesta (rango, incarichi, scontri, mitici, trama compiuta,
+  // titolo, Onore, seguito). Confrontabile fra partite: lo stesso calcolo per tutti. Curva (richiesta dell'utente,
+  // 4/12/2026: distinguere fini simili, niente schiacciamento in alto): fama = 100 · x² / (1 + x²), x = punti / K.
+  // Lenta all'inizio, quasi lineare in mezzo, lenta in cima: appena investito ~3, buona carriera 40–60, veterano 65–80,
+  // leggenda 85–97; 100 solo con ~14 volte K (quasi irraggiungibile: si tronca, non si arrotonda). [DA BILANCIARE]
+  FAMA_K: 68,
   FAMA: [
-    [9, 'una leggenda: il suo nome lo cantano in tutto il regno'],
-    [7, 'celebrato dai cantori, ricordato in molte rocche'],
-    [5, 'un nome che il regno conosce'],
-    [3, 'ricordato nel contado, dimenticato oltre'],
-    [1, 'un cavaliere come tanti, presto dimenticato'],
+    [85, 'una leggenda: il suo nome lo cantano in tutto il regno'],
+    [65, 'celebrato dai cantori, ricordato in molte rocche'],
+    [40, 'un nome che il regno conosce'],
+    [20, 'ricordato nel contado, dimenticato oltre'],
+    [0, 'un cavaliere come tanti, presto dimenticato'],
   ],
-  fama(ctx = {}) {
+  puntiFama(ctx = {}) {
     const k = ctx.knight || (typeof Knight !== 'undefined' ? Knight : {}), s = this.sintesi(ctx);
     const rango = Math.max(0, this._rangoIdx(k.rango));
     const arco = this.arco !== 'sandbox' && this.stato === 'compiuto' ? 1 : 0;
-    const punti = rango * 6 + s.riusciti * 1.5 + s.vittorie * 0.4 + s.mitici * 4 + arco * 15
+    return rango * 6 + s.riusciti * 1.5 + s.vittorie * 0.4 + s.mitici * 4 + arco * 15
       + (this.titolo ? 4 : 0) + Math.max(0, s.onore) * 0.6 + s.diariPieni * 2;
-    const voto = Math.max(1, Math.min(10, Math.round(1 + 9 * (1 - Math.exp(-punti / 70)))));
+  },
+  /** Dai punti al numero da 0 a 100 (intero, troncato). */
+  scalaFama(punti) {
+    const x2 = Math.pow(Math.max(0, punti) / this.FAMA_K, 2);
+    return Math.max(0, Math.min(100, Math.floor(100 * x2 / (1 + x2))));
+  },
+  fama(ctx = {}) {
+    const s = this.sintesi(ctx), punti = this.puntiFama(ctx), voto = this.scalaFama(punti);
     let parole = this.FAMA.find(([min]) => voto >= min)[1];
-    if (s.tradimenti || s.onore <= -5) parole += voto >= 5 ? '; temuto più che amato' : '; e chi lo ricorda non ne parla bene';
+    if (s.tradimenti || s.onore <= -5) parole += voto >= 40 ? '; temuto più che amato' : '; e chi lo ricorda non ne parla bene';
     return { voto, parole, punti: Math.round(punti) };
+  },
+  /** Le voci dell'albo salvate con la scala di prima (1–10, senza `scala`): ×10, segnate come stimate. */
+  convertiAlbo(albo) {
+    return (Array.isArray(albo) ? albo : []).filter(v => v && typeof v === 'object').map(v =>
+      v.scala === 100 ? v : { ...v, fama: Math.min(100, Math.round((+v.fama || 0) * 10)), scala: 100, stimata: true });
   },
   /** La riga per l'albo dei cavalieri (menu): confrontabile fra partite. */
   voceAlbo(ctx = {}, causa = 'morte') {
     const k = ctx.knight || (typeof Knight !== 'undefined' ? Knight : {}), f = this.fama(ctx);
     return { nome: k.nome || '', titolo: this.nome(), rango: typeof k.rangoNome === 'function' ? k.rangoNome() : k.rango,
-      anni: this.anni(ctx.oggi || 0), fama: f.voto, parole: f.parole, causa, arco: this.arcoTesto(), quando: ctx.data || null };
+      anni: this.anni(ctx.oggi || 0), fama: f.voto, scala: 100, parole: f.parole, causa, arco: this.arcoTesto(), quando: ctx.data || null };
   },
 
   // ─── Controllo di ogni secondo ─────────────────────────────────────────────
