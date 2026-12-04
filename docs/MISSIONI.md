@@ -411,6 +411,28 @@ porte, non scade, non si rinuncia (dal diario non compare «Rinunciare»). Lo ap
 null se è già aperto o se un sito non si trova. L'esito si legge da `Incarichi.chiusi`. Verifica: un capitolo di prova
 (sezione 10) e, per i capitoli veri, le stesse prove degli altri incarichi avviati con `avvia`.
 
+### G6: Campagna «Il sigillo spezzato» e Profezia «La stella di cenere»
+
+Annunci, condizioni ed epiloghi in `js/data/archi.js`; capitoli in `js/data/incarichi.js` (`campagna.1…5`, `profezia.1…3`).
+
+**Campagna** (5 capitoli, se fallisce si riapre): una casata estinta che qualcuno vuole far tornare.
+
+| Capitolo | Rischio | Apre | Tappe | Premio |
+|---|---|---|---|---|
+| `campagna.1` L'eremita e la lettera | 2 | 3 giorni dall'investitura, al borgo di partenza | eremo (o rovina): l'eremita ferito; tracce → ladri (ladro, o 5 oro) → cappella | 6 oro, fatto `campagna.lettera` |
+| `campagna.2` Le pietre del giuramento | 3 | 6 giorni dopo | rovine (o abbandonato): predoni, o nascondersi (50 % scoperto) → lastra: romperla o lasciarla (Onore +1) | 8 oro, `campagna.lastra` |
+| `campagna.3` Il nome sulla pietra | 3 | 6 giorni dopo, borgo di partenza | villaggio: il vecchio, l'anello, o la notte (soldato, o Salute −15) → cappella | 8 oro, Onore +1, `campagna.anello` |
+| `campagna.4` Il cavaliere senza stemma | 4 | 8 giorni dopo | fuori, di sera: il cavaliere (cavaliere avversario); risparmiarlo (Onore +2) o consegnarlo; dargli l'anello: fallito | 18 oro, `campagna.cavaliere` |
+| `campagna.5` La rocca dimenticata | 5 | 10 giorni dopo | abbandonato (o rovina), di notte: porta (soldato) o mura (60 %); sala: duello col padre, parlare agli uomini (45 %), o bruciare lo stendardo se hai battuto il figlio | 30 oro, Onore +2, `campagna.compiuta` |
+
+**Profezia** (3 atti, se un atto fallisce l'arco finisce; scadenza 300 giorni dall'inizio dell'arco):
+
+| Atto | Rischio | Apre | Tappe | Premio |
+|---|---|---|---|---|
+| `profezia.1` La veggente della grotta | 3 | 5 giorni dall'investitura | grotta (o eremo): la veggente (offerta 3 oro facoltativa) → prova: orso, o restare immobili (60 %) | 4 oro, `profezia.atto1` |
+| `profezia.2` La cenere della stella | 4 | 10 giorni dopo | fantastico (o rovina): soldati di una casata, o aspettare la notte (50 % lo spettro) → la pietra | 10 oro, `profezia.atto2` |
+| `profezia.3` La corona di cenere | 5 | 10 giorni dopo | eremo, rovina o fantastico, di notte: il signore (cavaliere avversario), o spezzare la corona (Salute −20); lasciarla (Onore +2) o prenderla (40 oro, Onore −2) | 30 oro, `profezia.compiuta` |
+
 ### Lotti successivi (proposta)
 
 - **Lotto 8**: approdo e barca (d'accordo con G2), altri incarichi di servizio (scorta del signore, messaggi fra
