@@ -51,7 +51,7 @@ function _quando(iso) {
  *   letta da un file (la partita continua da lì).
  */
 export function mostraMenuAvvio(opzioni) {
-  const { partite, seme = '', esporta, leggiFile, riserve = {}, esportaMondo, leggiFileMondo } = opzioni;
+  const { partite, seme = '', esporta, leggiFile, riserve = {}, archi = null, esportaMondo, leggiFileMondo } = opzioni;
   return new Promise((risolvi) => {
     const el = document.createElement('div');
     el.id = 'menu-avvio';
@@ -100,6 +100,13 @@ export function mostraMenuAvvio(opzioni) {
           <label>Nome del cavaliere <input type="text" class="nome-garzone" maxlength="24" spellcheck="false"></label>
           <button type="button" class="nome-casuale" title="Un altro nome a caso">Casuale</button>
         </div>
+        ${archi ? `<div class="riga arco">
+          <label>Arco <select class="arco-scelto">
+            ${archi.map((a) => `<option value="${a.id}"${a.pronto ? '' : ' disabled'}${a.id === 'sandbox' ? ' selected' : ''}>`
+              + `${_esc(a.nome)}${a.pronto ? '' : ' (in preparazione)'}</option>`).join('')}
+          </select></label>
+          <span class="arco-riga">${_esc(archi.find((a) => a.id === 'sandbox')?.riga ?? '')}</span>
+        </div>` : ''}
         <div class="riga">
           <label>Mondo <select class="mondo">
             ${Object.entries(MONDI).map(([id, w]) => `<option value="${id}">${w.nome} (${w.riga})</option>`).join('')}
@@ -140,6 +147,9 @@ export function mostraMenuAvvio(opzioni) {
     selRacconto.addEventListener('change', () => { try { localStorage.setItem('kd.racconto', selRacconto.value); } catch { /* pazienza */ } });
     const rigaLuogo = el.querySelector('.luogo');
     const rigaNome = el.querySelector('.riga.nome'), inNome = el.querySelector('.nome-garzone');
+    // G6: l'arco (js/archi.js), solo in Storia; Sandbox predefinito, gli archi senza capitoli non si scelgono.
+    const rigaArco = el.querySelector('.riga.arco'), selArco = el.querySelector('.arco-scelto');
+    selArco?.addEventListener('change', () => { el.querySelector('.arco-riga').textContent = archi.find((a) => a.id === selArco.value)?.riga ?? ''; });
     inNome.value = nomeCasuale();
     el.querySelector('.nome-casuale').addEventListener('click', () => { inNome.value = nomeCasuale(); });
     const avviso = el.querySelector('.avviso');
@@ -154,6 +164,7 @@ export function mostraMenuAvvio(opzioni) {
       const m = modoScelto(), mo = selMondo.value, p = partite[chiavePartita(m, mo)];
       rigaLuogo.hidden = m !== 'libera' || mo !== 'generato';   // Tavullia: scena di prova del mondo generato
       rigaNome.hidden = m !== 'storia';
+      if (rigaArco) rigaArco.hidden = m !== 'storia';
       avviso.hidden = !p;
       avviso.textContent = p ? `La partita ${nomePartita(m, mo)} salvata verrà sostituita.` : '';
     };
@@ -224,7 +235,8 @@ export function mostraMenuAvvio(opzioni) {
       if (partite[chiavePartita(m, mo)] && !window.confirm(`Cominciare una nuova partita ${nomePartita(m, mo)}? Quella salvata verrà cancellata.`)) return;
       fine({ modalita: m, mondo: mo, nuova: true, seme: inSeme.value.trim(),
         luogo: m === 'libera' && mo === 'generato' ? el.querySelector('.dove').value : 'partenza',
-        nome: m === 'storia' ? (inNome.value.trim() || nomeCasuale()) : null, usanze: inUsanze.checked });
+        nome: m === 'storia' ? (inNome.value.trim() || nomeCasuale()) : null, usanze: inUsanze.checked,
+        arco: m === 'storia' && selArco ? selArco.value : 'sandbox' });
     };
     el.querySelector('.comincia').addEventListener('click', comincia);
     // Invio nel campo del seme comincia (sui pulsanti fa il loro clic); nessun tasto arriva al gioco mentre il menu

@@ -299,6 +299,7 @@ export function creaSeguito3d(d) {
         else if (m.dove === s.id) opzioni.push({ testo: `Riprendere ${m.nome} con te`, scegli: () => fatto(Seguito.riprendiDalCovo(s.id, id), () => apriCovo(s)) });
       }
     }
+    if (covo) opzioni.push(...(d.opzioniRitiro?.() ?? []));   // G6: ritiro volontario (in prova)
     C().mostra({ titolo: `Il covo: ${nomeSito(s)}`, testo: 'Il tuo rifugio. Qui nessuno ti chiede chi sei.', righe, opzioni: [...opzioni, d.ESCI] });
   }
   function cartaRipresa(s) {

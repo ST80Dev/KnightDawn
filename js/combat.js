@@ -410,6 +410,7 @@ const Combat = {
       const oggi = typeof Calendar !== 'undefined' ? Math.floor(Calendar.passiTotali / 8) : 0;
       state.cronaca.push(...Seguito.fineScontro(state, esito, oggi).righe);
     }
+    if (typeof Archi !== 'undefined') Archi.registraScontro(state, esito);   // G6: gesta per i titoli (js/archi.js)
     return { state, outcome: esito };
   },
 

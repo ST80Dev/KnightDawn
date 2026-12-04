@@ -420,7 +420,7 @@ const inStoria = () => modalita === 'storia';
 let nonSalvare = false;                   // true mentre si torna al menu dopo aver salvato, o nel percorso di prova
 
 /** Stato di una partita nuova. Storia: il garzone della Veglia. Libera: Cavaliere Errante già armato, fuori Veglia. */
-function nuovaPartitaDati(m, nome, usanze = m === 'storia') {
+function nuovaPartitaDati(m, nome, usanze = m === 'storia', arco = 'sandbox') {
   Save.partita = Save.nuovaIdentita();
   Save.firmaSalvata = null;                              // partite sicure: il mondo nuovo si firma al primo salvataggio
   Save.ripresaDiProva = false;
@@ -431,6 +431,7 @@ function nuovaPartitaDati(m, nome, usanze = m === 'storia') {
   if (typeof Incarichi !== 'undefined') Incarichi.reset();
   if (typeof Conoscenza !== 'undefined') Conoscenza.reset();
   Guida.reset(usanze);                                   // usanze del regno: Storia accese, Libera spente (menu)
+  if (typeof Archi !== 'undefined') Archi.reset(m === 'storia' ? arco : 'sandbox');   // G6: l'arco si sceglie solo in Storia
   if (m === 'libera') {
     Knight.promuovi('errante');
     Object.assign(Knight.equip, { arma: 'Spada da arme', armatura: 'Cotta di maglia', scudo: 'Scudo di legno' });
@@ -919,7 +920,7 @@ const cartaCronista = creaCartaCronista({
 });
 const ESCI = { testo: 'Esci', scegli: () => cartaCronista.chiudi() };
 // G5: seguito e covi (js/3d/seguito3d.js; regole in js/seguito.js). Funzioni sue, qui solo gli agganci.
-const seguito3d = creaSeguito3d({ carta: () => carta, casate: () => casate, cartaCronista, ESCI,
+const seguito3d = creaSeguito3d({ carta: () => carta, casate: () => casate, cartaCronista, ESCI, opzioniRitiro: () => opzioniRitiro('covo'),
   annotaCronaca: (t) => annotaCronaca(t), annotaNotizia: (doc) => annotaNotizia(doc), salvaOra: () => salvaOra(), giornoDiGioco: () => giornoDiGioco(),
   inStoria: () => inStoria(), signoreAttuale: () => signoreAttuale(), diCasa: (c) => diCasa(c), provaFinita: () => provaFinita(),
   messaggio: (t) => messaggio(t), cartaAperta: () => !!cronista || cartaCronista.aperta,
@@ -1106,7 +1107,7 @@ const diario = creaDiario({
   stato: () => ({
     nome: Knight.nome, titolo: Knight.titolo, oro: Knight.oro, onore: Knight.onore,
     data: `${Calendar.inVeglia ? Calendar.formatEsteso() : Calendar.formatCompatto()} · ${Calendar.oraCanonica()}`,
-    sottotitolo: `${Knight.titolo} · ${inStoria() && Calendar.inVeglia ? `al servizio della ${nomeCasata()}`
+    sottotitolo: `${Knight.titolo}${typeof Archi !== 'undefined' && Archi.nome() ? `, ${Archi.nome()}` : ''} · ${inStoria() && Calendar.inVeglia ? `al servizio della ${nomeCasata()}`
       : Knight.via === 'giurata' ? `al servizio della ${casate?.perId.get(Knight.signore)?.nome ?? nomeCasata()}`
       : Knight.via === 'ventura' ? 'di ventura' : 'senza signore'}${Knight.statoFame() === 'affamato' ? ' · affamato'
       : Knight.statoFame() === 'stremato' ? ' · stremato dalla fame' : ''}`,
@@ -1201,7 +1202,8 @@ function diarioSezione(id) {
   }
   if (id === 'propositi') {
     if (!(inStoria() && Calendar.inVeglia)) {
-      const inc = blocchiIncarichi();
+      const arco = typeof Archi !== 'undefined' ? Archi.propositi() : [];   // G6: la parte «Arco»
+      const inc = [...(arco.length ? [{ titolo: `Arco: ${Archi.ARCO(Archi.arco).nome}`, voci: arco }] : []), ...blocchiIncarichi()];
       if (inc.length) return { sottotitolo: 'le imprese del cavaliere', blocchi: inc };
       return { sottotitolo: 'le imprese del cavaliere', blocchi: [{ testo: inStoria()
         ? 'La Veglia è finita e il mondo è aperto. Le imprese che ti verranno affidate saranno scritte qui, con il tempo che resta e la strada da fare.'
@@ -1232,7 +1234,7 @@ function diarioSezione(id) {
   }
   if (id === 'cronaca') {
     return { sottotitolo: 'le ultime pagine, dalla più recente',
-      blocchi: [{ cronaca: Knight.cronaca.slice(-18).reverse(), vuota: 'Ancora nessuna pagina: la cronaca comincia con la prima fatica.' }] };
+      blocchi: [...blocchiDelNome(), { cronaca: Knight.cronaca.slice(-18).reverse(), vuota: 'Ancora nessuna pagina: la cronaca comincia con la prima fatica.' }] };
   }
   if (id === 'casate') return diarioCasate();
   if (id === 'seguito') return seguito3d.sezioneDiario();
@@ -1644,6 +1646,7 @@ function aggiornaAvvisi(dt) {
   iniziaPolitica();                              // G3: ciò che il garzone sa di chi comanda dove (una volta)
   controllaServizio();                           // G3 passo 3: prova, paga del signore
   seguito3d.controlla();                         // G5: paghe del seguito, custodi dei covi, stalle degli osti
+  controllaArchi();                              // G6: gesta, titolo, capitoli dell'arco (js/archi.js)
   controllaBorghiNemici();                       // G3 passo 3: porte chiuse ai colori nemici, riconoscimento
   controllaIncarichi();
   controllaNotizie();                            // G4: notizie che arrivano nei luoghi e fatti visti di persona
@@ -2043,7 +2046,7 @@ function apriCronista(e, luogo = null) {
   const caso = chiusa ? null : eventoCasualeAllaPorta(ruoloAperto, luogoAperto);
   if (caso) { mostraEventoCasuale(caso, () => apriCronista(e, luogo)); return; }
   if (ev) { mostraEvento(ev, luogo); return; }
-  const inc = [...opzioniIncarichi(ruoloAperto), ...opzioniCasata(e.tipo, luogo), ...opzioniOste(e, luogo), ...seguito3d.opzioniPorta(e.tipo, luogo)];
+  const inc = [...opzioniIncarichi(ruoloAperto), ...opzioniCasata(e.tipo, luogo), ...opzioniOste(e, luogo), ...seguito3d.opzioniPorta(e.tipo, luogo), ...opzioniRitiro(e.tipo, luogo)];
   const nota = inc.length ? null : Calendar.inVeglia && e.porta
     ? 'Qui nessuno ha lavoro per un garzone che non conosce.'
     : e.nota ?? (e.porta ? 'Le azioni di questo luogo arriveranno con le missioni.' : null);
@@ -2285,7 +2288,7 @@ if (typeof Incarichi !== 'undefined') Incarichi.voceDiStrada = ({ x, z }) => {
     const ctx = ctxIncarichi(info);
     for (const def of Object.values(Incarichi.catalogo)) {
       const k = 'strada:' + def.id + '@' + info.id;
-      if (!def.offerta.voce || Incarichi.annunciati.includes(k) || !Incarichi.offribile(def, ctx)) continue;
+      if (def.arco || !def.offerta?.voce || Incarichi.annunciati.includes(k) || !Incarichi.offribile(def, ctx)) continue;
       if (info.tipo === 'villaggio' && def.offerta.dove.luogo !== 'villaggio') continue;   // nei villaggi non ci sono tutte le porte
       Incarichi.annunciati.push(k);
       const dir = DIREZIONI[Math.round(((Math.atan2(l.x - x, -(l.z - z)) / (Math.PI * 2)) * 8 + 8)) % 8];
@@ -2318,7 +2321,7 @@ function blocchiIncarichi() {
       destra: [m.meta && pos ? verso(m.meta) : null, m.ore === 'notte' ? 'di notte' : m.ore === 'giorno' ? 'di giorno' : null,
         !k && r.resta != null ? (r.resta < 60 ? 'il tempo stringe' : `restano ${_durata(r.resta)}`) : null].filter(Boolean).join(' · '),
     }))) });
-    blocchi.push({ righe: aperti.map((r) => ({
+    blocchi.push({ righe: aperti.filter((r) => !Incarichi.def(r.id)?.arco).map((r) => ({   // i capitoli d'arco non si rinunciano
       nome: r.titolo, info: _rinunciaChiesta === r.ist ? `Sicuro? Rinunciare ${r.rinuncia}.` : `Rinunciare ${r.rinuncia}`,
       azione: _rinunciaChiesta === r.ist ? 'Conferma' : 'Rinuncia',
       scegli: () => {
@@ -2528,10 +2531,10 @@ function mostraLaMorte({ causa = 'scontro', nemico = null, anteprima = false } =
       ['Onore', `${Math.round(Knight.onore ?? 0)}`],
     ],
     cronaca: anteprima && !d.cronaca.length ? ['(esempio) Prima battaglia: lupo, vittoria, Salute −12.', '(esempio) Una riga dal diario del cavaliere.'] : d.cronaca,
-    righe: anteprima ? ['Anteprima (?morte): nessun salvataggio è stato toccato.']
+    righe: [...righeDelNome(), ...anteprima ? ['Anteprima (?morte): nessun salvataggio è stato toccato.']
       : storia && Save.infoRiserva(Save.mondo) ? ['La storia è chiusa. Fase di prova: puoi riprenderla una volta sola dall\'ultimo salvataggio («Riprendi (prova)», anche dal menu).']
       : storia ? ['La storia è chiusa: il salvataggio è cancellato e questo cavaliere non si riprende, nemmeno da un file scaricato prima.']
-        : ['Modalità Libera: puoi rialzarti e continuare le prove.'],
+        : ['Modalità Libera: puoi rialzarti e continuare le prove.']],
     opzioni: [
       ...(storia ? [] : [{ testo: 'Rialzarti (Libera)', scegli: () => {
         Knight.salute.cur = Math.max(Knight.salute.cur, Math.round(Knight.salute.max / 2));
@@ -2565,6 +2568,147 @@ function nuovaStoria() {
   // In anteprima (?morte) una Storia salvata c'è ancora: si va al menu, che non la riprende senza chiederlo.
   if (Save.infoPartita('storia')) { tornaAlMenu(); return; }
   url.searchParams.set('storia', '');
+  window.location.replace(url);
+}
+
+// ─── G6: archi narrativi e titoli emergenti (js/archi.js, docs/ARCHI.md) ─────────────────────────────────────────
+// Qui solo i ponti col mondo: il luogo delle gesta, il contesto del controllo di ogni secondo, le pagine di epilogo.
+// Il RITIRO volontario (in prova, da confermare con l'utente) sta tutto in ritiroPossibile / chiediRitiro e nel ramo
+// `ritiro` di mostraEpilogo: per toglierlo bastano questi e le loro righe in diarioSezione, apriCronista e init.
+/** Il luogo delle gesta: il borgo, il villaggio o il sito con nome più vicino entro 3 km, o null. */
+function luogoDelleGesta() {
+  if (TAVULLIA && scenaAttuale?.tipo !== 'mondo') return 'Tavullia';
+  if (!carta || !knight || scenaAttuale?.tipo !== 'mondo') return null;
+  const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z;
+  let meglio = null, dMin = 3000;
+  for (const q of [...(carta.luoghi ?? []), ...(carta.siti ?? [])]) {
+    if (!q.nome) continue;
+    const d = Math.hypot(q.x - x, q.z - z);
+    if (d < dMin) { dMin = d; meglio = q.nome; }
+  }
+  return meglio;
+}
+if (typeof Archi !== 'undefined') Archi.dove = luogoDelleGesta;
+/** Un luogo per l'origine di un capitolo: 'partenza' | 'signore' | 'l<n>' | 's<n>' (formato di luogoInfo), o null. */
+function luogoDellArco(spec) {
+  if (!carta) return null;
+  if (spec === 'partenza') return luogoInfo(partenzaLuogo());
+  if (spec === 'signore') {
+    const sede = Knight.via === 'giurata' ? casate?.perId.get(Knight.signore)?.sede : null;
+    const l = sede != null ? (carta.luoghi ?? []).find((q) => q.id === sede) : null;
+    return l ? luogoInfo(l) : null;
+  }
+  const n = /^([ls])(\d+)$/.exec(String(spec));
+  if (!n) return null;
+  const q = n[1] === 'l' ? (carta.luoghi ?? []).find((l) => l.id === +n[2]) : (carta.siti ?? []).find((s) => s.id === +n[2]);
+  return q ? luogoInfo(n[1] === 'l' ? q : { sito: q }) : null;
+}
+function contestoArchi() {
+  const nelM = carta && knight && scenaAttuale?.tipo === 'mondo';
+  const x = nelM ? scenaAttuale.cx + knight.stato.x : 0, z = nelM ? scenaAttuale.cz + knight.stato.z : 0;
+  return {
+    oggi: giornoDiGioco(), knight: Knight, luogoQui: nelM ? luogoQui(x, z) : null,
+    seguito: typeof Seguito !== 'undefined' ? Seguito.conTe().length : 0,
+    nomeLuogo: (id) => nomeDiLuogoNotizie(id), nomeCasata: (id) => nomeDiFazione(id),
+    stima: (c) => { const id = c === 'signore' ? Knight.signore : casataPartenza()?.id; return id ? Knight.repDi(id) : null; },
+    risolviLuogo: (spec) => luogoDellArco(spec),
+    luogoVicino: () => {
+      if (!nelM) return luogoInfo(partenzaLuogo());
+      const l = [...(carta.luoghi ?? [])].sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
+      return l ? luogoInfo(l) : null;
+    },
+    ctxIncarichi: (origine) => ctxIncarichi(origine),
+  };
+}
+/** Ogni secondo: gesta, titolo, capitoli dell'arco. */
+function controllaArchi() {
+  if (typeof Archi === 'undefined' || !knight || morteAperta) return;
+  const r = Archi.controlla(contestoArchi());
+  for (const t of r.cronaca) annotaCronaca(t);
+  for (const t of r.avvisi) { annotaCronaca(t); annotaNotizia({ tipo: 'voce', tag: 'titolo', chi: 'Nelle taverne', testo: t }); }
+  for (const a of r.annunci) annotaNotizia({ tipo: 'lettera', tag: 'arco', chi: a.titolo, titolo: a.titolo, testo: a.testo });
+  if (r.cronaca.length || r.avvisi.length || r.annunci.length || r.epilogo) salvaOra();
+  if (r.epilogo) mostraEpilogo(r.epilogo);
+}
+/** Righe del titolo per le pagine di fine partita ed epilogo: «Lo chiamavano …», «prima ancora: …», l'arco. */
+function righeDelNome() {
+  if (typeof Archi === 'undefined') return [];
+  const out = [], n = Archi.nome(), prima = Archi.storiaTitoli.map((t) => t.testo).filter((t) => t !== n);
+  if (n) out.push(`Lo chiamavano ${n}${prima.length ? `; prima ancora, ${prima.slice(-2).join(', poi ')}` : ''}.`);
+  const a = Archi.arcoTesto();
+  if (a) out.push(`${a}.`);
+  return out;
+}
+/** Il ritiro si può chiedere adesso? Storia, dopo l'investitura, in Sandbox o ad arco finito. */
+function ritiroPossibile() {
+  return inStoria() && !Calendar.inVeglia && typeof Archi !== 'undefined' && Archi.puoRitirarsi(Knight) && !morteAperta;
+}
+/** Ritirarsi (dal diario o da un luogo amico): con conferma, la Storia si chiude e resta da rileggere. */
+function chiediRitiro() {
+  if (!ritiroPossibile()) return;
+  if (!window.confirm(`Ritirare ${Knight.nome} dalla vita d'armi? La Storia si chiude con il suo epilogo: resta nel menu da rileggere, `
+    + 'ma non si gioca più.')) return;
+  diario.chiudi?.();
+  cartaCronista.chiudi?.();
+  Archi.ritira(giornoDiGioco());
+  annotaCronaca(`${Knight.nome} appende la spada al chiodo.`);
+  salvaOra();
+  mostraEpilogo({ ritiro: true });
+}
+/**
+ * Pagina di epilogo (come la fine partita): arco compiuto o fallito (con «Continua»), o ritiro (la Storia si chiude:
+ * niente più salvataggi; `rilettura` quando la si riapre dal menu).
+ */
+function mostraEpilogo({ ritiro = false, rilettura = false, esito = 'compiuto', titolo = '', testo = '' } = {}) {
+  morteAperta = true; cronista = true; tasti.clear();
+  if (ritiro) { nonSalvare = true; Save.stopAutosave(); }
+  const d = dettagliMorte();
+  const rango = Knight.rangoNome();
+  const s = mostraMorte({
+    titolo: ritiro ? 'Qui si chiude la cronaca' : titolo || (esito === 'fallito' ? 'L\'arco è finito' : 'Epilogo'),
+    testo: ritiro
+      ? `${rango} ${Knight.nome} appende la spada al chiodo${d.dove ? ` ${d.dove}` : ''}, al ${Calendar.formatEsteso()}. `
+        + 'Le strade del regno continueranno senza di lui; la sua cronaca, i cronisti la ricopieranno a lungo.'
+      : testo || 'Il cavaliere è ancora in sella: il mondo aperto lo aspetta.',
+    tabella: [
+      ['Rango', rango],
+      ['Giorni vissuti', `${d.giorni}`],
+      ['Casata servita', d.casata ?? (Knight.via === 'ventura' ? 'nessuna: cavaliere di ventura' : 'nessuna')],
+      ['Incarichi compiuti', `${d.compiuti}`],
+      ['Seguito', typeof Seguito !== 'undefined' ? `${Seguito.conTe().length}` : '0'],
+      ['Onore', `${Math.round(Knight.onore ?? 0)}`],
+    ],
+    cronaca: d.cronaca,
+    righe: [...righeDelNome(), Archi.ricordo(Knight),
+      ritiro ? 'La Storia è chiusa: resta nel menu da rileggere, ma non si gioca più.' : 'La cronaca continua nel mondo aperto.'],
+    opzioni: ritiro
+      ? [{ testo: 'Nuova storia', scegli: () => nuovaStoria() }, { testo: 'Torna al menu', scegli: () => { nonSalvare = true; tornaAlMenuSenzaSalvare(); } }]
+      : [{ testo: 'Continua', scegli: () => { s.chiudi(); morteAperta = false; cronista = null; } }],
+  });
+  if (rilettura) messaggio('Storia chiusa col ritiro: sola lettura.');
+}
+/** Diario, Cronaca: come ti chiamano, i titoli di prima e (in prova) il ritiro. */
+function blocchiDelNome() {
+  if (typeof Archi === 'undefined') return [];
+  const n = Archi.nome(), righe = [];
+  if (n) righe.push({ nome: n, info: 'come ti chiamano nelle taverne', destra: 'oggi' });
+  for (const t of [...Archi.storiaTitoli].reverse()) righe.push({ nome: t.testo, info: 'come ti chiamavano', destra: 'prima' });
+  const arco = Archi.arcoTesto();
+  if (arco) righe.push({ nome: arco, info: 'l\'arco della tua storia' });
+  if (ritiroPossibile()) righe.push({ nome: 'Ritirarti dalla vita d\'armi', info: 'la Storia si chiude con il suo epilogo (in prova)', azione: 'Ritirati', scegli: () => chiediRitiro() });
+  return righe.length ? [{ titolo: 'Il tuo nome', righe }] : [];
+}
+/** Il ritiro alla locanda, al monastero o al covo (luoghi amici), se si può. */
+function opzioniRitiro(tipo, luogo) {
+  if (!ritiroPossibile()) return [];
+  const amico = tipo === 'covo' || TIPI_OSTE.has(tipo) || luogo?.tipo === 'monastero';
+  return amico ? [{ testo: 'Ritirarti dalla vita d\'armi (in prova)', scegli: () => chiediRitiro() }] : [];
+}
+/** Al menu senza salvare (Storia chiusa col ritiro: il salvataggio resta com'era). */
+function tornaAlMenuSenzaSalvare() {
+  Save.stopAutosave();
+  const url = new URL(window.location.href);
+  for (const k of ['seme', 'terreno', 'storia', 'libera', 'carta', 'mondo', 'centro']) url.searchParams.delete(k);
   window.location.replace(url);
 }
 
@@ -4089,6 +4233,7 @@ async function sceltaDiAvvio() {
     esporta: (m, mondo) => Save.esporta(m, mondo),
     riserve: Object.fromEntries(['generato', 'nordmarche'].map((mo) => [mo, Save.infoRiserva(mo)]).filter(([, v]) => v)),
     leggiFile: (testo) => Save.leggiFile(testo),
+    archi: typeof Archi !== 'undefined' ? Archi.scelte() : null,
     // Partite sicure, passo 2b: file «col mondo» (js/mondo/generatore.js).
     esportaMondo: (m, mondo) => { const t = Save.esporta(m, mondo); return t ? fileColMondo(t, JSON.parse(t).data?.partita) : null; },
     leggiFileMondo: (bytes) => {
@@ -4117,7 +4262,7 @@ async function init() {
   const ripresa = scelta.importa ? Save.applyBlob(scelta.importa.data) : !scelta.nuova && await Save.load(slot);
   if (!ripresa) {
     if (!SENZA_SALVATAGGI) await Save.delete(slot);
-    nuovaPartitaDati(modalita, scelta.nome, scelta.usanze);
+    nuovaPartitaDati(modalita, scelta.nome, scelta.usanze, scelta.arco);
   }
   Save.modalita = modalita;
   Save.mondo = regione ?? 'generato';      // applyBlob lo rilegge dal salvataggio: resta quello scelto
@@ -4218,6 +4363,7 @@ async function init() {
   diario.mostra(true);
   preparaAvvisi();
   if (ripresa) messaggio(`Partita ${inStoria() ? 'Storia' : 'Libera'} ripresa dall'ultimo salvataggio.`);
+  if (ripresa && typeof Archi !== 'undefined' && Archi.ritirato) mostraEpilogo({ ritiro: true, rilettura: true });   // G6: sola lettura
 
   cam = createFollowCamera(camera, suoloCamera, knight, renderer.domElement, occlusori);
 
