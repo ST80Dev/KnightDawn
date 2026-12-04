@@ -625,7 +625,7 @@ function eventiCasuali() {
     // Terra nemica: il contesto di G3 (ctx.fazione), con e senza signore e insegne; di ventura, con il committente di un
     // contratto aperto al posto del signore.
     const padroni = [{ signore: 'casata.S', committente: null }, { signore: null, committente: 'casata.C' }, { signore: null, committente: null }];
-    const fazioni = ev.kind === 'traditore' ? ['lama', 'ombra', 'conoscitore'].map(tipo => ({ traditore: { id: 'ex.1', nome: 'Berto', tipo, grado: 1 } }))
+    const fazioni = ev.kind === 'traditore' ? ['lama', 'ombra', 'conoscitore'].flatMap(tipo => [0, 1, 2].map(grado => ({ traditore: { id: 'ex.1', nome: 'Berto', tipo, grado } })))
       : ev.kind !== 'nemica' ? [null] : [true, false].flatMap(insegne => padroni.map(p => ({
       casata: { id: 'casata.N', nome: 'Casata Nemica' }, ...p, insegne, terraNemica: true, moltiplicatoreOstili: insegne ? 3 : 1.5,
       riconoscimento: insegne ? 1 : 0.3, porteChiuse: insegne })));

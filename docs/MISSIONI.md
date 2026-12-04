@@ -377,13 +377,15 @@ Aggancio: `Seguito.traditoreNemico(giornoDiGioco)` (traditori marcati nemico, no
 in main.js `incontraTraditore()`, nel controllo del cammino fuori dai luoghi (`controllaNemici`), ovunque, prima della
 terra nemica: `INCONTRO_TRADITORE.perTratto` 4 % ogni 500 m (~1 ogni 12 km). `ctx.traditore = { id, nome, tipo, grado }`.
 Eventi `kind: 'traditore'` in `js/data/events_loc.js`, uno per mestiere; ogni scelta chiude l'incontro
-(`Seguito.traditoreAffrontato(id, esito)`), anche fuga, resa e sconfitta. Il grado per ora non cambia il nemico.
+(`Seguito.traditoreAffrontato(id, esito)`), anche fuga, resa e sconfitta. Il nemico dipende da mestiere e grado (novizio,
+provato, veterano): lama predone → soldato → cavaliere; ombra ladro → banda della boscaglia → predone; conoscitore banda →
+predoni → soldato.
 
 | Evento | Mestiere | Scelte |
 |---|---|---|
-| `traditore.lama` | lama | battersi (soldato; vittoria Onore +1, resa −5 oro); ricordargli il passato (Volontà −5, se ne va) |
-| `traditore.ombra` | ombra | combattere (banda della boscaglia); pagare 8 oro (Volontà −8); scappare (Forza −12, 30 min) |
-| `traditore.conoscitore` | conoscitore | combattere (predoni); dividere la strada come una volta (1 ora, ti lasciano passare) |
+| `traditore.lama` | lama | battersi (secondo il grado; vittoria Onore +1, resa −5 oro); ricordargli il passato (Volontà −5, se ne va) |
+| `traditore.ombra` | ombra | combattere (secondo il grado); pagare 8 oro (Volontà −8); scappare (Forza −12, 30 min) |
+| `traditore.conoscitore` | conoscitore | combattere (secondo il grado); dividere la strada come una volta (1 ora, ti lasciano passare) |
 
 ### Lotti successivi (proposta)
 
