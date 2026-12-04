@@ -463,7 +463,7 @@ export const VEGETAZIONE = {
   // Erba corta entro ~14 m dalla camera (prova del suolo, punto 3): ciuffi bassi e larghi, una cella ogni `passo` m,
   // dove c'è prato (D.erba), a macchie di `macchia` m: fitta in una, rada o assente nell'altra.
   corta: { passo: 0.5, macchia: 4, contrasto: [-0.25, 0.25], minimo: 0.06 },
-  minuti: { passo: 0.75, sassolino: [0.05, 0.8], zolla: [0.035, 0.2], rametto: 0.12, foglia: 0.55, macchia: 7 },
+  minuti: { passo: 0.75, sassolino: [0.02, 0.35], zolla: [0.015, 0.08], rametto: 0.05, foglia: 0.22, macchia: 7 },
   // Fiumi: in più sulle rive (densità per cella di riva) e nell'alveo dove l'acqua è bassa: pietre che affiorano o
   // stanno a pelo d'acqua (l'acqua è quasi opaca), una cella della griglia ogni `passo` m con probabilità
   // `probabilita` (meno dove è più fonda), di cui `massi` sono massi.

@@ -5859,8 +5859,11 @@ Richiesta dell'utente: il terreno sotto gli oggetti sembrava un piano liscio sta
   ogni 0,75 m, densità a macchie di ~7 m (×0,2–1,8). Le radici accennate dei tronchi c'erano già (`piedeTronco`).
 - Edifici e mura: hanno già il loro piede (edifici3d.js `piede`, `creaPiedeMura`): non si aggiunge una seconda fascia.
 
-Misure (Node, raggio 45 m): bosco 59500,44500 ~1 300 minuti (sassolini 106, rametti 293, foglie ~880 → di più dopo la
-taratura), borgo 60014,73868 ~1 100 (soprattutto zolle dei campi), 42660,65320 ~1 300 (sassolini). Headless
+Misure (Node, raggio 45 m): bosco 59500,44500 2 669 minuti (sassolini 165, rametti 433, foglie 2 053), borgo
+60014,73868 1 379 (zolle dei campi 898), prato 42500,53500 1 031, landa 34150,26450 1 899, pietraia 42660,65320 2 163
+(sassolini); 4–15 ms di processore per il cerchio intero, a fasce come l'erba. Headless
 (swiftshader, 1280×720, 8 direzioni, due giri), senza → con prova: bosco 81,9 → 81,9 chiamate, 810 → 845 mila
 triangoli, 1 936 → 1 958 ms; borgo 123,8 → 123,8 chiamate, 599 → 611 mila triangoli, 1 425 → 1 550 ms (+9 %, in un
-giro precedente +2 %: rumore della grafica software [Probabile]). I ms veri della GPU vanno misurati sulla scheda (F4).
+giro precedente +2 %: rumore della grafica software [Probabile]). Queste misure sono di prima della taratura finale delle
+macchie: nel bosco ora ~900 minuti in più, ~20 triangoli l'uno (stima: ~+18 mila triangoli). I ms veri della GPU vanno
+misurati sulla scheda (F4).

@@ -1325,7 +1325,10 @@ const FORME_MINUTI = [
   { s: [0.28, 0.45], sy: [0.05, 0.08], sz: [0.2, 0.36], gira: 0.3 },     // foglia: piatta, 6–10 cm
 ];
 const COLORI_FOGLIE = [[1.7, 1.05, 0.4], [1.2, 0.7, 0.3], [1.9, 1.55, 0.6], [0.9, 0.65, 0.35], [1.4, 1.2, 0.5]];
-if (SUOLO_PROVA) VICINO.ciottolo.max += MINUTI.max;
+// Erba corta entro CORTA.raggio m (prova del suolo, punto 3; vegetazione.js V.corta): istanze in più della mesh dell'erba,
+// basse e larghe (misure per istanza: larghezza, altezza), nessuna chiamata di disegno in più.
+const CORTA = { raggio: 14, max: 3000, largo: [1.2, 1.7], alto: [0.28, 0.45] };
+if (SUOLO_PROVA) { VICINO.ciottolo.max += MINUTI.max; VICINO.erba.max += CORTA.max; }
 
 /**
  * Materiale di erba e felci: fili e fronde sono a una faccia vista dai due lati; la normale non si capovolge sul retro
@@ -2029,11 +2032,13 @@ export function* creaVegetazioneAPezzi(pos, terrain = null, renderer = null, bud
   function* generaVicini(cx, cz) {
     for (const nome of Object.keys(vicini)) {
       const V = vicini[nome], nF = VICINO_FASCE[nome] || 4, parti = [];
-      const minuti = nome === 'ciottolo' && SUOLO_PROVA;
+      const minuti = nome === 'ciottolo' && SUOLO_PROVA, corta = nome === 'erba' && SUOLO_PROVA;
       for (let f = 0; f < nF; f++) {
-        const e = pos.erbaAttorno(cx, cz, minuti ? { [nome]: V.raggio, minuto: MINUTI.raggio } : { [nome]: V.raggio }, [f, nF]);
+        const e = pos.erbaAttorno(cx, cz, minuti ? { [nome]: V.raggio, minuto: MINUTI.raggio }
+          : corta ? { [nome]: V.raggio, corta: CORTA.raggio } : { [nome]: V.raggio }, [f, nF]);
         parti.push(e[nome]);
         if (minuti && e.minuto) parti.push(e.minuto);
+        if (corta && e.corta) parti.push(e.corta);
         yield;
       }
       const am = tempVicini[nome].m, ac = tempVicini[nome].c;
@@ -2042,10 +2047,10 @@ export function* creaVegetazioneAPezzi(pos, terrain = null, renderer = null, bud
         for (let k = 0; k < T.n && j < V.max; k++) {
           if (++passi % VICINO_PEZZO === 0) yield;
           const o = k * STRIDE, x = T.dati[o], z = T.dati[o + 2];
-          const dist = Math.hypot(x - cx, z - cz);
-          if (dist > V.raggio) continue;
+          const dist = Math.hypot(x - cx, z - cz), R = T.corta ? CORTA.raggio : V.raggio;
+          if (dist > R) continue;
           // Dissolvenza: verso il limite i ciuffi si rimpiccioliscono (niente bordo netto che avanza).
-          const f = 1 - Math.min(1, Math.max(0, (dist - 0.7 * V.raggio) / (0.3 * V.raggio)));
+          const f = 1 - Math.min(1, Math.max(0, (dist - 0.7 * R) / (0.3 * R)));
           if (f <= 0.05) continue;
           const sz = T.dati[o + 3] * f, v = T.dati[o + 5];
           if (T.forma) {                         // oggetti minuti (prova del suolo)
@@ -2056,7 +2061,10 @@ export function* creaVegetazioneAPezzi(pos, terrain = null, renderer = null, bud
           }
           p.set(x, T.dati[o + 1], z);
           q.setFromAxisAngle(_v.set(0, 1, 0), T.dati[o + 4]);
-          sc.set(sz, sz * (0.8 + 0.5 * v), sz);
+          if (T.corta) {                         // erba corta: bassa e larga (prova del suolo)
+            const l = sz * (CORTA.largo[0] + (CORTA.largo[1] - CORTA.largo[0]) * ((v * 7.13) % 1));
+            sc.set(l, sz * (CORTA.alto[0] + (CORTA.alto[1] - CORTA.alto[0]) * v), l);
+          } else sc.set(sz, sz * (0.8 + 0.5 * v), sz);
           m4.compose(p, q, sc).toArray(am, j * 16);
           if (nome === 'erba') coloreSotto(_c, x, z).multiplyScalar(1.15 + 0.25 * v);
           else if (nome === 'ciottolo') { const b = 0.65 + 0.5 * v, w = (v * 7.7) % 1 - 0.5; _c.setRGB(b * (1 + 0.1 * w), b, b * (1 - 0.1 * w)); }
