@@ -1609,6 +1609,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
   function cambiaPolitica(su = !mostraPolitica) {
     mostraPolitica = su;
     btnPolitica.classList.toggle('attivo', mostraPolitica);
+    if (su && typeof Guida !== 'undefined') Guida.spiegaUnaVolta('carta.politica');   // usanze del regno (js/data/guida.js)
     legenda();
     if (carta) ridisegna();
   }

@@ -369,6 +369,20 @@ const Seguito = {
     return this.ex.filter(e => e.luogo === luogoId && e.come !== 'morte' && d - e.diario <= SEGUITO.uscita.recuperoDiari
       && !this.compagni.some(c => c.id === e.id));
   },
+  /**
+   * Aggancio per gli incontri (docs/MISSIONI.md, lotto della sessione Missioni): un ex compagno traditore che torna come
+   * nemico, se ce n'è uno pronto (non ripreso e oltre i 6 Diari del recupero), o null. → { id, nome, tipo, grado, giorno }.
+   * Dopo l'incontro: `traditoreAffrontato(id, esito)` perché non torni una seconda volta.
+   */
+  traditoreNemico(oggi) {
+    const d = this.diarioDi(oggi);
+    const e = this.ex.find(x => x.come === 'tradimento' && x.nemico && !x.affrontato && d - x.diario > SEGUITO.uscita.recuperoDiari);
+    return e ? { id: e.id, nome: e.nome, tipo: e.tipo, grado: e.grado, giorno: e.giorno } : null;
+  },
+  traditoreAffrontato(id, esito = null) {
+    const e = this.ex.find(x => x.id === id);
+    if (e) { e.affrontato = true; e.esito = esito; }
+  },
   /** Costo per riprendere un ex compagno: arretrati (×2 dopo un tradimento) più un Diario anticipato. */
   costoRipresa(e) { return (e.saldato ? 0 : e.debito * (e.come === 'tradimento' ? 2 : 1)) + e.paga; },
   riprendiEx(id, oggi) {
