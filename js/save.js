@@ -63,6 +63,12 @@ const Save = {
   // G4: il mondo che si muove. Impostata dal motore 3D: () => { seme, passo0, stato } | null; dopo un caricamento, quella letta.
   statoCronaca: null,
   cronacaSalvata: null,
+  // Partite sicure (docs/ESPLORAZIONE_3D.md, «Partite sicure»): firma del mondo in cui la partita è nata (versione del
+  // generatore, seme, posizione dei luoghi; firmaMondo in js/mondo/generatore.js). statoMondo la dà il motore 3D per la
+  // Carta in uso; firmaSalvata è quella letta dal salvataggio e si riscrive com'era anche se il gioco nel frattempo ha
+  // cambiato generatore (in `ultima` la versione con cui si gioca ora): servirà a riagganciare i luoghi.
+  statoMondo: null,
+  firmaSalvata: null,
 
   // ─── Costruzione blob ────────────────────────────────────────────────
 
@@ -83,7 +89,17 @@ const Save = {
       guida: (typeof Guida !== 'undefined') ? Guida.toJSON() : null,        // usanze del regno: note già spiegate
       scena: (typeof this.statoScena === 'function') ? this.statoScena() : null,
       cronaca: (typeof this.statoCronaca === 'function') ? this.statoCronaca() : null,
+      generatore: this._firmaDaScrivere(),
     };
+  },
+
+  /** La firma del mondo da scrivere: quella di nascita se c'è (e il seme è lo stesso), altrimenti quella della Carta in uso. */
+  _firmaDaScrivere() {
+    const ora = (typeof this.statoMondo === 'function') ? this.statoMondo() : null;
+    const nata = this.firmaSalvata;
+    if (!nata || (ora && ora.seme !== nata.seme)) return ora;
+    if (!ora || ora.versione === nata.versione) return nata;
+    return { ...nata, ultima: ora.versione };
   },
 
   _snapshotKnight() {
@@ -174,6 +190,7 @@ const Save = {
     this.mondo = blob.mondo || 'generato';
     this.scenaSalvata = blob.scena || null;
     this.cronacaSalvata = blob.cronaca || null;
+    this.firmaSalvata = blob.generatore && typeof blob.generatore.versione === 'string' ? blob.generatore : null;
     return true;
   },
 
