@@ -356,6 +356,152 @@ export function blasonaturaDi(b) {
   }
 }
 
+// ─── Soprannomi delle casate (richiesta dell'utente, 04/12/2026) ─────────────────────────────────────────────────
+// Ogni casata tiene il nome di famiglia e riceve un soprannome italiano che segue lo stemma (figura e smalto), la
+// vocazione o il cielo: «Mallistor, detti del Cervo Bianco». Univoco nel mondo, deterministico dal seme (i salvataggi
+// di prima lo ricalcolano uguale). Grammatica: preposizione articolata dalla prima parola, aggettivi accordati.
+// Lessico delle figure: s/p singolare e plurale, g genere; conta: si può contare («delle Sette Querce»); agg: aggettivi
+// propri (chiavi di AGGETTIVI); comp: complementi fissi («dalle Ali Spiegate»).
+export const LESSICO = {
+  stella: { s: 'Stella', p: 'Stelle', g: 'f', conta: true },
+  torre: { s: 'Torre', p: 'Torri', g: 'f', conta: true, comp: ['di Guardia'] },
+  luna: { s: 'Luna', p: 'Lune', g: 'f', agg: ['calante', 'crescente'] },
+  rombo: { s: 'Losanga', p: 'Losanghe', g: 'f', conta: true },
+  anello: { s: 'Anello', p: 'Anelli', g: 'm', conta: true },
+  spada: { s: 'Spada', p: 'Spade', g: 'f', conta: true, agg: ['spezzato'] },
+  chiave: { s: 'Chiave', p: 'Chiavi', g: 'f', conta: true },
+  giglio: { s: 'Giglio', p: 'Gigli', g: 'm', conta: true },
+  leone: { s: 'Leone', p: 'Leoni', g: 'm', agg: ['rampante', 'ruggente'] },
+  aquila: { s: 'Aquila', p: 'Aquile', g: 'f', comp: ['dalle Ali Spiegate'], agg: ['bicipite'] },
+  cervo: { s: 'Cervo', p: 'Cervi', g: 'm', conta: true, agg: ['fuggente'] },
+  ancora: { s: 'Ancora', p: 'Ancore', g: 'f', conta: true },
+  nave: { s: 'Nave', p: 'Navi', g: 'f', conta: true, comp: ['dalle Vele Nere'] },
+  pesce: { s: 'Pesce', p: 'Pesci', g: 'm', conta: true, agg: ['guizzante'] },
+  conchiglia: { s: 'Conchiglia', p: 'Conchiglie', g: 'f', conta: true },
+  tridente: { s: 'Tridente', p: 'Tridenti', g: 'm', conta: true },
+  martello: { s: 'Martello', p: 'Martelli', g: 'm', conta: true, comp: ["e dell'Incudine"] },
+  monti: { s: 'Monte', p: 'Monti', g: 'm', conta: true },
+  bilancia: { s: 'Bilancia', p: 'Bilance', g: 'f', agg: ['giusto'] },
+  moneta: { s: 'Bisante', p: 'Bisanti', g: 'm', conta: true },
+  borsa: { s: 'Borsa', p: 'Borse', g: 'f', agg: ['colmo'] },
+  ruota: { s: 'Ruota', p: 'Ruote', g: 'f', conta: true },
+  covone: { s: 'Covone', p: 'Covoni', g: 'm', conta: true },
+  uva: { s: 'Grappolo', p: 'Grappoli', g: 'm', conta: true },
+  quercia: { s: 'Quercia', p: 'Querce', g: 'f', conta: true, agg: ['antico'] },
+  abete: { s: 'Abete', p: 'Abeti', g: 'm', conta: true },
+  corno: { s: 'Corno', p: 'Corni', g: 'm', comp: ['da Caccia'] },
+  frecce: { s: 'Freccia', p: 'Frecce', g: 'f', conta: true },
+  spade: { s: 'Spada', p: 'Spade', g: 'f', conta: true, agg: ['incrociato'], plurale: true },
+  ascia: { s: 'Scure', p: 'Scuri', g: 'f', conta: true },
+  elmo: { s: 'Elmo', p: 'Elmi', g: 'm', conta: true, agg: ['chiuso'] },
+  mazza: { s: 'Mazza', p: 'Mazze', g: 'f', agg: ['ferrato'] },
+  castello: { s: 'Castello', p: 'Castelli', g: 'm', conta: true },
+  calice: { s: 'Calice', p: 'Calici', g: 'm' },
+  libro: { s: 'Libro', p: 'Libri', g: 'm', agg: ['aperto'] },
+  campana: { s: 'Campana', p: 'Campane', g: 'f', conta: true },
+  sole: { s: 'Sole', p: 'Soli', g: 'm', agg: ['nascente', 'raggiante'] },
+  corona: { s: 'Corona', p: 'Corone', g: 'f', conta: true },
+  teschio: { s: 'Teschio', p: 'Teschi', g: 'm' },
+  serpe: { s: 'Serpe', p: 'Serpi', g: 'f', agg: ['avvolto'] },
+  // Pezze degli stemmi di prima
+  croce: { s: 'Croce', p: 'Croci', g: 'f', conta: true },
+  decusse: { s: 'Croce', p: 'Croci', g: 'f', comp: ["di Sant'Andrea"] },
+  palo: { s: 'Palo', p: 'Pali', g: 'm' },
+  fascia: { s: 'Fascia', p: 'Fasce', g: 'f' },
+  banda: { s: 'Banda', p: 'Bande', g: 'f' },
+  scaglione: { s: 'Scaglione', p: 'Scaglioni', g: 'm' },
+};
+// Aggettivi: [maschile singolare, femminile singolare, maschile plurale, femminile plurale].
+export const AGGETTIVI = {
+  dorato: ['Dorato', 'Dorata', 'Dorati', 'Dorate'], bianco: ['Bianco', 'Bianca', 'Bianchi', 'Bianche'],
+  argenteo: ['Argenteo', 'Argentea', 'Argentei', 'Argentee'], vermiglio: ['Vermiglio', 'Vermiglia', 'Vermigli', 'Vermiglie'],
+  rosso: ['Rosso', 'Rossa', 'Rossi', 'Rosse'], azzurro: ['Azzurro', 'Azzurra', 'Azzurri', 'Azzurre'],
+  verde: ['Verde', 'Verde', 'Verdi', 'Verdi'], nero: ['Nero', 'Nera', 'Neri', 'Nere'],
+  purpureo: ['Purpureo', 'Purpurea', 'Purpurei', 'Purpuree'],
+  calante: ['Calante', 'Calante', 'Calanti', 'Calanti'], crescente: ['Crescente', 'Crescente', 'Crescenti', 'Crescenti'],
+  spezzato: ['Spezzato', 'Spezzata', 'Spezzati', 'Spezzate'], rampante: ['Rampante', 'Rampante', 'Rampanti', 'Rampanti'],
+  ruggente: ['Ruggente', 'Ruggente', 'Ruggenti', 'Ruggenti'], bicipite: ['Bicipite', 'Bicipite', 'Bicipiti', 'Bicipiti'],
+  fuggente: ['Fuggente', 'Fuggente', 'Fuggenti', 'Fuggenti'], guizzante: ['Guizzante', 'Guizzante', 'Guizzanti', 'Guizzanti'],
+  giusto: ['Giusto', 'Giusta', 'Giusti', 'Giuste'], colmo: ['Colmo', 'Colma', 'Colmi', 'Colme'],
+  antico: ['Antico', 'Antica', 'Antichi', 'Antiche'], incrociato: ['Incrociato', 'Incrociata', 'Incrociati', 'Incrociate'],
+  chiuso: ['Chiuso', 'Chiusa', 'Chiusi', 'Chiuse'], ferrato: ['Ferrato', 'Ferrata', 'Ferrati', 'Ferrate'],
+  aperto: ['Aperto', 'Aperta', 'Aperti', 'Aperte'], nascente: ['Nascente', 'Nascente', 'Nascenti', 'Nascenti'],
+  raggiante: ['Raggiante', 'Raggiante', 'Raggianti', 'Raggianti'], avvolto: ['Avvolto', 'Avvolta', 'Avvolti', 'Avvolte'],
+};
+/** La forma dell'aggettivo per genere ('m'|'f') e numero ('s'|'p'). */
+export const accorda = (agg, g, n) => AGGETTIVI[agg][(g === 'f' ? 1 : 0) + (n === 'p' ? 2 : 0)];
+// Gli smalti come aggettivi (più d'uno: varietà) e come complemento di metallo.
+const AGG_SMALTO = { oro: ['dorato'], argento: ['bianco', 'argenteo'], rosso: ['vermiglio', 'rosso'], azzurro: ['azzurro'], verde: ['verde'],
+  nero: ['nero'], porpora: ['purpureo'] };
+const DI_METALLO = { oro: "d'Oro", argento: "d'Argento" };
+const NUMERI = ['Due', 'Tre', 'Cinque', 'Sette'];
+/** La preposizione «di» articolata davanti a `parola` (genere g, numero n): del, dello, dell', della, dei, degli, delle. */
+export function preposizioneDi(parola, g, n) {
+  const w = parola.toLowerCase();
+  const vocale = /^[aeiouàèéìòù]/.test(w), impura = /^(s[^aeiou]|z|gn|ps|pn|x|y)/.test(w);
+  if (n === 'p') return g === 'f' ? 'delle ' : vocale || impura ? 'degli ' : 'dei ';
+  if (vocale) return "dell'";
+  return g === 'f' ? 'della ' : impura ? 'dello ' : 'del ';
+}
+// Territorio (dalla vocazione) e cielo (dalla figura e dalla posizione): frasi con genere e numero della prima parola
+// che regge l'articolo.
+const TERRE = {
+  mare: [['Mare Grigio', 'm', 's'], ['Sette Onde', 'f', 'p'], ['Costa del Vento', 'f', 's'], ['Scogliera Bianca', 'f', 's']],
+  forgia: [['Alta Valle', 'f', 's'], ['Monti Neri', 'm', 'p'], ['Pietra Rossa', 'f', 's'], ['Valle del Ferro', 'f', 's']],
+  bosco: [['Bosco Antico', 'm', 's'], ['Selva Scura', 'f', 's'], ['Foresta Nera', 'f', 's'], ['Valle dei Lupi', 'f', 's']],
+  campi: [['Piana Dorata', 'f', 's'], ['Spighe Alte', 'f', 'p'], ['Valle Verde', 'f', 's'], ['Sette Mulini', 'm', 'p']],
+  commercio: [['Strada Maestra', 'f', 's'], ['Sette Porte', 'f', 'p'], ['Ponte di Pietra', 'm', 's'], ["Fiera d'Autunno", 'f', 's']],
+  armi: [['Marca di Confine', 'f', 's'], ['Cento Lance', 'f', 'p'], ['Guardia del Passo', 'f', 's'], ['Valle delle Battaglie', 'f', 's']],
+};
+const PUNTI = ['Nord', 'Sud', 'Levante', 'Ponente'];
+/** I soprannomi possibili di una casata, i preferiti prima. Ognuno: { testo, testa, g, n, agg, forma } (testa: senza preposizione). */
+function candidatiSoprannome(c, carta, seme) {
+  const b = c.blasone ?? {}, L = LESSICO[b.figura], k = `${seme}:${c.id}:sopr`, out = [];
+  const metti = (parole, g, n, forma, agg = null) => out.push({ testo: preposizioneDi(parole, g, n) + parole, testa: parole, g, n, agg, forma });
+  if (L) {
+    const n = L.plurale ? 'p' : 's', nome = n === 'p' ? L.p : L.s;
+    for (const a of AGG_SMALTO[b.pezza] ?? []) metti(`${nome} ${accorda(a, L.g, n)}`, L.g, n, 'colore', a);
+    if (DI_METALLO[b.pezza]) metti(`${nome} ${DI_METALLO[b.pezza]}`, L.g, n, 'metallo');
+    for (const a of L.agg ?? []) metti(`${nome} ${accorda(a, L.g, n)}`, L.g, n, 'epiteto', a);
+    for (const x of L.comp ?? []) metti(`${nome} ${x}`, L.g, n, 'epiteto');
+    if (L.conta) {
+      const num = b.disposizione === 'tre' ? 'Tre' : NUMERI[Math.floor(caso(`${k}:num`) * NUMERI.length)];
+      metti(`${num} ${L.p}`, L.g, 'p', 'numero');
+      for (const a of AGG_SMALTO[b.pezza] ?? []) metti(`${num} ${L.p} ${accorda(a, L.g, 'p')}`, L.g, 'p', 'riserva', a);
+    }
+    // Cielo: le figure del cielo, verso il punto della Carta dove sta la sede.
+    if (b.figura === 'stella' || b.figura === 'sole' || b.figura === 'luna') {
+      const dx = c.x / ((carta.cols || 1) * (carta.cella || 1)) - 0.5, dz = c.z / ((carta.rows || 1) * (carta.cella || 1)) - 0.5;
+      const punto = Math.abs(dz) >= Math.abs(dx) ? (dz < 0 ? 'Nord' : 'Sud') : (dx > 0 ? 'Levante' : 'Ponente');
+      metti(`${L.s} ${b.figura === 'sole' ? 'di' : 'del'} ${punto}`, L.g, 's', 'cielo');
+    }
+  }
+  for (const [parole, g, n] of TERRE[c.vocazione?.id] ?? TERRE.campi) metti(parole, g, n, 'terra');
+  // Ultima riserva (mai due uguali): la terra della casata con il punto della Carta.
+  for (const p of PUNTI) metti(`Terra di ${p}`, 'f', 's', 'ultima');
+  // Prima la forma scelta per questa casata (a caso, pesata, fra quelle che ha), poi le altre; la riserva in fondo.
+  const pesi = FORME_SOPRANNOME, disponibili = [...new Set(out.map((x) => x.forma))].filter((f) => pesi[f]);
+  const tot = disponibili.reduce((t, f) => t + pesi[f], 0);
+  let r = caso(`${k}:forma`) * tot, scelta = disponibili[0];
+  for (const f of disponibili) { r -= pesi[f]; if (r <= 0) { scelta = f; break; } }
+  const ordine = (x) => (x.forma === scelta ? 0 : x.forma === 'ultima' ? 3 : x.forma === 'riserva' ? 2 : 1) + caso(`${k}:${x.testo}`);
+  return out.sort((x, y) => ordine(x) - ordine(y));
+}
+// Quanto spesso ogni forma di soprannome (fra quelle che la casata può avere).
+const FORME_SOPRANNOME = { colore: 3, metallo: 2, numero: 2, epiteto: 2, cielo: 2, terra: 1.5 };
+/** Dà a ogni casata il soprannome (c.soprannome: { testo, testa, g, n, agg, forma }), univoco nel mondo; c.detti: «Mallistor, detti del…». */
+function assegnaSoprannomi(casate, carta, seme) {
+  const usati = new Set();
+  for (const c of casate) {
+    const scelto = candidatiSoprannome(c, carta, seme).find((x) => !usati.has(x.testo))
+      ?? { testo: `della Terra ${c.id}`, testa: 'Terra', g: 'f', n: 's', agg: null, forma: 'ultima' };
+    usati.add(scelto.testo);
+    c.soprannome = scelto;
+    c.cognome = c.nome.replace(/^Casata /, '');
+    c.detti = `${c.cognome}, detti ${scelto.testo}`;
+  }
+}
+
 /**
  * Di che cosa vive una casata (si legge nella scheda e sceglie le figure dello stemma): dal paesaggio attorno alla sede
  * (mare, monti, boschi, piane), dalle città vicine (commerci) e dalle rivalità (armi).
@@ -602,6 +748,7 @@ export function datiCasate(carta) {
     c.blasone = nuovoBlasone(`${seme}:${c.id}`, { vocazione: c.vocazione.id, carattere: c.carattere, usati,
       evitaCampi: new Set(vicine.map((v) => v.blasone?.campo).filter(Boolean)) });
   }
+    assegnaSoprannomi(casate, carta, seme);
   // Città libere e ordini religiosi (G3 passo 4, docs/FACTIONS.md §1): fazioni senza territorio, con stemma e stima.
   // Ogni città è un comune; con la casata nelle cui terre sta è in rivalità o in buoni rapporti (metà e metà). I
   // monasteri formano 1 ordine (fino a 4) o 2 (divisi lungo l'asse più lungo della Carta).
@@ -772,6 +919,28 @@ function fattoreFuori(carta, k) {
 }
 
 /** Controlli per la verifica in Node (tools/verifica_fazioni.js). */
+/** Controllo indipendente della grammatica di un soprannome: → null se va bene, altrimenti il problema. */
+export function grammaticaSoprannome(x) {
+  if (!x?.testo) return 'manca';
+  const m = /^(del|dello|della|dei|degli|delle) (\S+)|^dell'(\S+)/.exec(x.testo);
+  if (!m) return 'non comincia con una preposizione articolata';
+  const prep = m[1] ?? "dell'", parola = m[2] ?? m[3];
+  if (!/^[A-ZÀ-Ý]/.test(parola)) return 'la prima parola non è maiuscola';
+  const vocale = /^[aeiou]/i.test(parola), impura = /^(s[^aeiou]|z|gn|ps|pn|x|y)/i.test(parola);
+  const atteso = { del: ['m', 's'], dello: ['m', 's'], "dell'": [null, 's'], della: ['f', 's'], dei: ['m', 'p'], degli: ['m', 'p'], delle: ['f', 'p'] }[prep];
+  if ((atteso[0] && atteso[0] !== x.g) || atteso[1] !== x.n) return `«${prep}» non va con ${x.g === 'f' ? 'femminile' : 'maschile'} ${x.n === 'p' ? 'plurale' : 'singolare'}`;
+  if (prep === "dell'" && !vocale) return "«dell'» davanti a consonante";
+  if (vocale && prep !== "dell'" && !(x.n === 'p')) return `«${prep}» davanti a vocale`;
+  if (prep === 'degli' && !vocale && !impura) return '«degli» davanti a consonante semplice';
+  if (prep === 'dei' && (vocale || impura)) return '«dei» al posto di «degli»';
+  if (prep === 'dello' && !impura) return '«dello» al posto di «del»';
+  if (prep === 'del' && impura) return '«del» al posto di «dello»';
+  if (x.agg) {
+    const giusta = accorda(x.agg, x.g, x.n);
+    if (!x.testo.split(' ').includes(giusta)) return `aggettivo non accordato (atteso «${giusta}»)`;
+  }
+  return null;
+}
 export function verificaCasate(carta, f = generaCasate(carta)) {
   const errori = [];
   const nomi = new Set(f.casate.map((c) => c.nome));
@@ -801,6 +970,12 @@ export function verificaCasate(carta, f = generaCasate(carta)) {
   }
   for (const l of (carta.luoghi ?? []).filter((x) => x.tipo === 'citta')) {
     if (!f.fazioneDiLuogo(l.id)) errori.push(`città ${l.id} senza comune`);
+  }
+  // Soprannomi: uno per casata, tutti diversi, con la grammatica giusta (controllo scritto a parte dalle regole che li fanno).
+  if (new Set(f.casate.map((c) => c.soprannome?.testo)).size !== f.casate.length) errori.push('soprannomi ripetuti o mancanti');
+  for (const c of f.casate) {
+    const e = grammaticaSoprannome(c.soprannome);
+    if (e) errori.push(`${c.nome}, soprannome «${c.soprannome?.testo}»: ${e}`);
   }
   const tutti = [...f.casate, ...f.citta, ...f.ordini];
   if (new Set(tutti.map((x) => x.blasone.chiave)).size !== tutti.length) errori.push('stemmi ripetuti fra casate, città e ordini');

@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { trattiStrade } from '../mondo/strade.js';
 import { nomeCartello, nomeCompleto } from '../mondo/nomi.js';
 import { approdiCarta, pontileScena } from '../mondo/scena.js';
+import { SUOLO_PROVA, creaPiedeMura } from './edifici3d.js';
 
 export const CARTELLI = {
   miglio: 1480,                 // m in un miglio (il miglio romano, quello dei cartelli medievali italiani)
@@ -315,6 +316,7 @@ export function creaCartelli(carta, cx, cz, half, altezza) {
   const lista = [...cartelliCarta(carta), ...cartelliApprodi(carta, cx, cz, half)]
     .filter((c) => Math.abs(c.x - cx) < half - 2 && Math.abs(c.z - cz) < half - 2);
   const legno = raccoglitore(), facce = { pos: [], nor: [], uv: [] }, voci = [], scritte = [];
+  const lineePiede = [];                                // maestà: fascia al piede (?suolo=prova)
   const faccia = (L, H, mat, slot, dorso) => {
     // quad sulla faccia (+Z, o −Z per il dorso) che copre la parte rettangolare della tavola
     const g = new THREE.PlaneGeometry(L, H).toNonIndexed();
@@ -357,6 +359,12 @@ export function creaCartelli(carta, cx, cz, half, altezza) {
         .replace(/^MEZZO MIGLIO$/, 'mezzo miglio')}`).join('\n') });
       if (c.maesta) {
         const mx = c.maesta.x - cx, mz = c.maesta.z - cz, my = altezza(mx, mz), ry = -c.maesta.verso + Math.PI / 2;
+        if (SUOLO_PROVA) {
+          const cs = Math.cos(ry), sn = Math.sin(ry), h = 0.31;   // base 0,62 m ruotata come la BoxGeometry
+          const Q = [[-h, -h], [h, -h], [h, h], [-h, h]].map(([i, j]) => [mx + cs * i + sn * j, mz - sn * i + cs * j]);
+          const N = Q.map((a, k) => { const b = Q[(k + 1) % 4], u = (a[0] + b[0]) / 2 - mx, v = (a[1] + b[1]) / 2 - mz, l = Math.hypot(u, v) || 1; return [u / l, v / l]; });
+          lineePiede.push({ punti: Q, chiusa: true, normali: N, fuori: 0, largo: [0.5, 0.9] });
+        }
         legno.aggiungi(new THREE.BoxGeometry(0.62, 0.35, 0.62), matrice(mx, my + 0.1, mz, ry), tinta(K.colori.pietraScura, 1));
         legno.aggiungi(new THREE.BoxGeometry(0.5, 1.45, 0.5), matrice(mx, my + 0.95, mz, ry), K.colori.pietra);
         legno.aggiungi(new THREE.BoxGeometry(0.3, 0.42, 0.06), matrice(mx + Math.sin(ry) * 0.24, my + 1.3, mz + Math.cos(ry) * 0.24, ry), tinta(K.colori.pietraScura, 0.6));
@@ -378,8 +386,15 @@ export function creaCartelli(carta, cx, cz, half, altezza) {
       voci.push({ x, z, tipo: 'tavola', nome: c.nome, riga2: c.riga2, testo: c.completo });
     }
   }
+  let piedeMisure = null;
+  if (lineePiede.length) {
+    const piede = creaPiedeMura({ linee: lineePiede, quota: altezza, X: (u) => u, Z: (u, v) => v,
+      seme: (Math.floor(cx) * 97) ^ Math.floor(cz) * 131, pietra: '#9a9384', nome: 'cartelli-piede' });
+    gruppo.add(piede.object);
+    piedeMisure = piede;
+  }
   const misure = { pali: lista.filter((c) => c.tipo === 'palo').length, tavole: lista.filter((c) => c.tipo === 'tavola').length,
-    maesta: lista.filter((c) => c.maesta).length, scritte: scritte.length, triangoli: 0, chiamate: 0 };
+    maesta: lista.filter((c) => c.maesta).length, scritte: scritte.length, triangoli: piedeMisure?.triangoli ?? 0, chiamate: piedeMisure?.chiamate ?? 0 };
   const libere = [];
   if (!legno.vuoto()) {
     const g = legno.geometria();
