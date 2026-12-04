@@ -1858,6 +1858,152 @@ Incarichi.registra({
   fallimento: { testo: 'Il tetto del covo è rimasto aperto. La pioggia ha bagnato il deposito.', esperienza: 1 },
 });
 
+// ═══ Lotto 8: incarichi fra alleati (offerta.alleato: la casata del luogo ha un'alleata con la sede raggiungibile) ═══
+
+// ─── La lettera sigillata (palazzo di un borgo, casata) ──────────────────────
+Incarichi.registra({
+  id: 'errante.lettera', fase: 'errante', titolo: 'La lettera sigillata', rischio: 2, committente: 'casata',
+  offerta: {
+    dove: { porta: 'palazzo', luogo: 'borgo' }, chi: 'Il signore', prob: 0.35, durata: 4, alleato: { entro: 40000 },
+    testo: 'Il signore della {casata} ti porge una lettera chiusa con la cera. «Per il signore della {alleato}, nelle sue mani e in quelle di nessun altro. La {rivale} pagherebbe bene per leggerla.»',
+    accetta: 'Prendere la lettera',
+  },
+  scadenza: 6 * 24 * 60,
+  inizio: 'strada',
+  tappe: {
+    strada: {
+      dove: { fuori: true, oltre: 1500 }, proposito: 'Portare la lettera alla {alleato}: la strada è lunga.',
+      titolo: 'Ti seguono', testo: 'Da un\'ora un cavaliere senza insegne ti viene dietro, sempre alla stessa distanza. Al guado sprona il cavallo e ti raggiunge. «La lettera. Non serve che nessuno si faccia male.»',
+      opzioni: [
+        { text: 'Rispondere con la spada', combat: { enemy: 'casata.soldato', vittoria: 'consegna', stallo: 'consegna', fuga: 'consegna', altrimenti: 'fallito' } },
+        { text: 'Spronare e lasciarlo indietro', effects: [{ type: 'forza', delta: -15 }],
+          caso: [{ p: 0.6, vai: 'consegna', reply: 'Al trotto, poi al galoppo, fra gli alberi: quando ti volti non c\'è più.' },
+                 { p: 0.4, vai: 'raggiunto', reply: 'Il suo cavallo è più fresco del tuo.' }] },
+      ],
+    },
+    raggiunto: {
+      dove: { qui: true }, proposito: 'L\'inseguitore.',
+      titolo: 'Raggiunto', testo: 'Ti taglia la strada. Ha già la spada in mano.',
+      opzioni: [
+        { text: 'Combattere', combat: { enemy: 'casata.soldato', vittoria: 'consegna', stallo: 'consegna', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Consegnargli la lettera', vai: 'fallito', effects: [{ type: 'onore', delta: -1 }], reply: 'Se la infila nel giaco e se ne va senza una parola.' },
+      ],
+    },
+    consegna: {
+      dove: { porta: 'palazzo', luogo: 'alleato' }, proposito: 'Consegnare la lettera al signore della {alleato}, nel suo palazzo.',
+      titolo: 'Al palazzo della {alleato}', testo: 'Il signore della {alleato} guarda il sigillo intatto prima di romperlo. Legge due volte. «Dite al vostro signore che avrà la sua risposta. E che manda gente fidata.»',
+      opzioni: [{ text: 'Inchinarti e congedarti', minuti: 30, vai: 'riuscito' }, NON_ORA],
+    },
+  },
+  ricompensa: { oro: 8, esperienza: 10, rep: { committente: 1 } },
+  fallimento: { testo: 'La lettera non è arrivata. Il signore della {casata} lo saprà presto.', esperienza: 2, rep: { committente: -1 } },
+});
+
+// ─── La parola data (palazzo di un borgo, casata) ────────────────────────────
+Incarichi.registra({
+  id: 'errante.parola', fase: 'errante', titolo: 'La parola data', rischio: 1, committente: 'casata', genere: 'mediazione',
+  offerta: {
+    dove: { porta: 'palazzo', luogo: 'borgo' }, chi: 'Il siniscalco', prob: 0.3, durata: 5, alleato: { entro: 40000 },
+    testo: 'Il siniscalco della {casata} abbassa la voce. «Con la {alleato} c\'è un\'alleanza, ma da un po\' i loro mercanti pagano il pedaggio al nostro ponte come fossero stranieri. Il signore vuole che qualcuno vada a parlarne, senza offendere nessuno. E che torni con una risposta.»',
+    accetta: 'Andare a parlarne',
+  },
+  scadenza: 8 * 24 * 60,
+  inizio: 'andata',
+  tappe: {
+    andata: {
+      dove: { porta: 'palazzo', luogo: 'alleato' }, proposito: 'Parlare del pedaggio con il signore della {alleato}.',
+      titolo: 'Dalla {alleato}', testo: 'Il signore della {alleato} ascolta con le braccia incrociate. «Il ponte. Già. E il bosco che i vostri tagliano dalla nostra parte del fiume, di quello non si parla?»',
+      opzioni: [
+        { text: 'Proporre: niente pedaggio, e il bosco si divide', minuti: 90, vai: 'ritorno', fatto: 'parola.patto',
+          reply: '«Si può fare.» Chiama uno scrivano.' },
+        { text: 'Difendere le ragioni del tuo committente', minuti: 60, effects: [{ type: 'volonta', delta: -10 }],
+          caso: [{ p: 0.5, vai: 'ritorno', reply: 'Alla fine cede, ma ti guarda storto.' }, { p: 0.5, vai: 'fallito', reply: '«Allora non abbiamo niente da dirci.»' }] },
+        NON_ORA,
+      ],
+    },
+    ritorno: {
+      dove: { porta: 'palazzo' }, proposito: 'Riportare la risposta alla {casata}.',
+      titolo: 'La risposta', testo: 'Il siniscalco ascolta, annuisce, prende nota. «Bene. Se ne parlerà a cena, ma bene.»',
+      opzioni: [{ text: 'Riferire', minuti: 30, vai: 'riuscito' }, NON_ORA],
+    },
+  },
+  ricompensa: { oro: 6, esperienza: 6, rep: { committente: 1 } },
+  fallimento: { testo: 'Fra la {casata} e la {alleato} il ponte resta una questione aperta.', esperienza: 2 },
+});
+
+// ═══ Lotto 8: incarichi all'approdo (tappa dove: { approdo }: i capi delle tratte d'acqua di carta.traghetti) ══════
+
+// ─── Il passaggio (locanda di un luogo vicino a un approdo) ──────────────────
+Incarichi.registra({
+  id: 'errante.passaggio', fase: 'errante', titolo: 'Il passaggio', rischio: 1, perLuogo: true,
+  offerta: {
+    dove: { porta: 'taverna', luogo: 'ovunque' }, chi: 'Una vecchia', prob: 0.3, durata: 4,
+    testo: 'Una vecchia con un fagotto ti tira per la manica. «Mio figlio sta dall\'altra parte dell\'acqua e non lo vedo da due anni. Da sola sulla barca non ci salgo: i barcaioli fanno quello che vogliono con chi è solo. Con un cavaliere accanto, è un\'altra cosa.»',
+    accetta: 'Accompagnarla',
+  },
+  scadenza: 4 * 24 * 60,
+  inizio: 'molo',
+  tappe: {
+    molo: {
+      dove: { approdo: true, entro: 6000 }, ore: 'giorno', proposito: 'Accompagnare la vecchia all\'approdo.',
+      titolo: 'All\'approdo', testo: 'Il barcaiolo guarda la vecchia, poi te. «Per lei il doppio: è carico in più.» La vecchia stringe il fagotto.',
+      opzioni: [
+        { text: 'Pagare il doppio senza discutere (3 oro)', prereq: ctx => ctx.knight.oro >= 3, prereqLabel: '(servono 3 oro)', effects: [{ type: 'oro', delta: -3 }], vai: 'riva' },
+        { text: 'Ricordargli quanto vale la sua parola', effects: [{ type: 'volonta', delta: -8 }],
+          caso: [{ p: 0.6, vai: 'riva', reply: '«E va bene, va bene. Prezzo giusto.»' }, { p: 0.4, vai: 'riva', reply: 'Brontola, ma non chiede più niente: la vecchia sale gratis.' }] },
+        NON_ORA,
+      ],
+    },
+    riva: {
+      dove: { approdo: 'altra' }, proposito: 'Passare l\'acqua con la vecchia e portarla all\'altra riva («Imbarcati» al molo).',
+      titolo: 'L\'altra riva', testo: 'Sul pontile un uomo con le mani da fabbro aspetta senza sapere chi. Quando vede la vecchia lascia cadere il sacco e corre.',
+      opzioni: [{ text: 'Lasciarli soli', minuti: 20, vai: 'riuscito', reply: 'La vecchia ti cerca con gli occhi, sopra la spalla del figlio. Ti fa un cenno.' }],
+    },
+  },
+  ricompensa: { oro: 2, onore: 1, esperienza: 6 },
+  fallimento: { testo: 'La vecchia è tornata a casa da sola.', esperienza: 1 },
+});
+
+// ─── Il barcaiolo sparito (locanda di un luogo vicino a un approdo) ──────────
+Incarichi.registra({
+  id: 'errante.barcaiolo', fase: 'errante', titolo: 'Il barcaiolo sparito', rischio: 2, perLuogo: true,
+  offerta: {
+    dove: { porta: 'taverna', luogo: 'ovunque' }, chi: 'L\'oste', prob: 0.3, durata: 4,
+    testo: 'L\'oste asciuga lo stesso boccale da un pezzo. «Il barcaiolo ieri sera non è tornato. La barca è legata al pontile, ma lui non c\'è. Qualcuno dice di aver visto delle luci lungo la riva.»',
+    accetta: 'Andare a vedere',
+  },
+  scadenza: 3 * 24 * 60,
+  inizio: 'pontile',
+  tappe: {
+    pontile: {
+      dove: { approdo: true, entro: 6000 }, proposito: 'Cercare il barcaiolo all\'approdo.',
+      titolo: 'Il pontile', testo: 'La barca è legata male, con un nodo da terraiolo. Sul fango della riva, orme di stivali e qualcosa trascinato.',
+      opzioni: [
+        { text: 'Seguire le orme lungo la riva (1 ora)', minuti: 60,
+          caso: [{ p: 0.7, vai: 'contrabbandieri', reply: 'Dietro un canneto, un fuoco e tre uomini con delle casse.' },
+                 { p: 0.3, vai: 'canneto', reply: 'Le orme entrano nell\'acqua e spariscono.' }] },
+        NON_ORA,
+      ],
+    },
+    canneto: {
+      dove: { qui: true }, proposito: 'La riva.',
+      titolo: 'Il canneto', testo: 'Cerchi fino al buio, con l\'acqua alle ginocchia. Poi senti una voce soffocata.',
+      opzioni: [{ text: 'Andare verso la voce', effects: [{ type: 'forza', delta: -12 }], vai: 'contrabbandieri' }],
+    },
+    contrabbandieri: {
+      dove: { qui: true }, proposito: 'I contrabbandieri.',
+      titolo: 'I contrabbandieri', testo: 'Il barcaiolo è legato a un palo, la faccia gonfia. «Non voleva portarci di là senza dogana», ride uno. «Adesso ci porta gratis.»',
+      opzioni: [
+        { text: 'Liberarlo con la spada', combat: { enemy: 'banditi.predone', vittoria: 'riuscito', stallo: 'riuscito', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Comprarne la libertà (6 oro)', prereq: ctx => ctx.knight.oro >= 6, prereqLabel: '(servono 6 oro)', effects: [{ type: 'oro', delta: -6 }],
+          vai: 'riuscito', ricompensa: { esperienza: 6 }, reply: 'Contano le monete, sciolgono le corde e spariscono nel buio con le casse.' },
+      ],
+    },
+  },
+  ricompensa: { oro: 5, onore: 1, esperienza: 10 },
+  fallimento: { testo: 'Del barcaiolo non si sa più niente. Per un po\' la barca resterà ferma.', esperienza: 2 },
+});
+
 // ═══ G6: capitoli d'arco (arco al posto di offerta: li avvia la macchina degli archi, js/archi.js e js/data/archi.js) ═══
 // Non si offrono, non scadono, non si rinunciano. Origine: il luogo del capitolo (apre.luogo in archi.js).
 
