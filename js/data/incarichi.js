@@ -138,10 +138,10 @@ Incarichi.registra({
     mugnaio: {
       dove: { sito: ['mulino', 'villaggio'], entro: 9000 }, ore: 'giorno', proposito: 'Riscuotere il debito del mugnaio.',
       titolo: 'Il mugnaio',
-      testo: 'Il mugnaio è infarinato fino ai gomiti. Dietro di lui, su un pagliericcio, un bambino tossisce. «Dodici monete? Le ho spese in medicine. Ditegli che pagherò al raccolto.»',
+      testo: 'Il mugnaio è infarinato fino ai gomiti. Dietro di lui, su un pagliericcio, un bambino tossisce. «Dodici monete? Le ho spese in medicine. Ditegli che pagherò quando la macina tornerà a girare.»',
       opzioni: [
         { text: 'Pretendere il debito, adesso', minuti: 20, caso: [{ p: 0.7, vai: 'pagato' }, { p: 0.3, vai: 'figli' }] },
-        { text: 'Concedergli tempo fino al raccolto', minuti: 10, vai: 'ritorno', fatto: 'mugnaio.grato', reply: 'Il mugnaio ti benedice sottovoce.' },
+        { text: 'Concedergli tempo', minuti: 10, vai: 'ritorno', fatto: 'mugnaio.grato', reply: 'Il mugnaio ti benedice sottovoce.' },
         NON_ORA,
       ],
     },
@@ -184,7 +184,7 @@ Incarichi.registra({
           effects: [{ type: 'oro', delta: -12 }], vai: 'riuscito', ricompensa: { onore: 1, esperienza: 8 },
           reply: 'Il mercante intasca e scuote la testa. «Cavalieri.»' },
         { text: 'Dire la verità e chiedere pietà per lui', minuti: 15,
-          caso: [{ p: 0.4, vai: 'riuscito', ricompensa: { onore: 1, esperienza: 6 }, reply: '«Al raccolto, allora. Ma ci tornerete voi.»' },
+          caso: [{ p: 0.4, vai: 'riuscito', ricompensa: { onore: 1, esperienza: 6 }, reply: '«Più avanti, allora. Ma ci tornerete voi.»' },
                  { p: 0.6, vai: 'fallito', reply: '«La pietà non paga i sacchi.» Ti volta le spalle.' }] },
         NON_ORA,
       ],
@@ -1216,7 +1216,7 @@ Incarichi.registra({
   tappe: {
     villaggio: {
       dove: { sito: ['villaggio'], max: 12000 }, ore: 'giorno', proposito: 'Riscuotere il tributo al villaggio.',
-      titolo: 'Il villaggio', testo: 'Il capovilla ti riceve sulla soglia, il cappello in mano. Dietro di lui granai mezzi vuoti. «La grandine, signore. Non abbiamo niente. Se prendete il grano, l\'inverno ci ammazza.»',
+      titolo: 'Il villaggio', testo: 'Il capovilla ti riceve sulla soglia, il cappello in mano. Dietro di lui granai mezzi vuoti. «La grandine, signore. Non abbiamo niente. Se prendete il grano, la fame ci ammazza.»',
       opzioni: [
         { text: 'Pretendere il tributo intero', minuti: 60, caso: [
           { p: 0.7, vai: 'riscosso', reply: 'Pagano, in silenzio. Le donne guardano dalla porta.' },
@@ -1632,7 +1632,7 @@ Incarichi.registra({
       dove: { porta: 'palazzo' }, proposito: 'Dare il tuo consiglio al signore della {casata}.',
       titolo: 'Il signore', testo: 'Il signore della {casata} non alza gli occhi dalle carte. «I villaggi non pagano le decime: il raccolto è andato male. I miei capitani dicono di prendere con la forza. Il mio tesoriere dice di aspettare. Tu?»',
       opzioni: [
-        { text: 'Consigliare di aspettare il raccolto', minuti: 60, vai: 'riuscito', ricompensa: { oro: 4, onore: 1, esperienza: 6, rep: { committente: 1 } },
+        { text: 'Consigliare di aspettare che i villaggi si rimettano', minuti: 60, vai: 'riuscito', ricompensa: { oro: 4, onore: 1, esperienza: 6, rep: { committente: 1 } },
           reply: 'Il signore annuisce lentamente. «Un signore che affama i suoi non resta signore a lungo.»' },
         { text: 'Consigliare di dimezzare le decime, ma riscuoterle', minuti: 60, vai: 'riuscito',
           reply: '«Né il bastone né la carota: tutti e due a metà.» Sembra contento.' },
@@ -1922,7 +1922,7 @@ Incarichi.registra({
   tappe: {
     grotta: {
       dove: { sito: ['grotta', 'eremo'], entro: 15000 }, proposito: 'Trovare la veggente di cui parlano tutti.',
-      titolo: 'La veggente', testo: 'Una donna cieca siede davanti a un fuoco di ossa. «Ti aspettavo. Una stella è caduta di notte, e dove cade la cenere, cade una corona. Prima della fine della Luce, qualcuno la raccoglierà. Meglio che sia tu.»',
+      titolo: 'La veggente', testo: 'Una donna cieca siede davanti a un fuoco di ossa. «Ti aspettavo. Una stella è caduta di notte, e dove cade la cenere, cade una corona. Prima che passino tre Luci, qualcuno la raccoglierà. Meglio che sia tu.»',
       opzioni: [
         { text: 'Chiederle dove è caduta', minuti: 60, vai: 'prova' },
         { text: 'Lasciarle un\'offerta (3 oro)', prereq: ctx => ctx.knight.oro >= 3, prereqLabel: '(servono 3 oro)', effects: [{ type: 'oro', delta: -3 }],
@@ -1977,7 +1977,7 @@ Incarichi.registra({
   id: 'profezia.3', fase: 'errante', titolo: 'La corona di cenere', rischio: 5, arco: 'profezia', inizio: 'altare',
   tappe: {
     altare: {
-      dove: { sito: ['eremo', 'rovina', 'fantastico'], entro: 20000 }, ore: 'notte', proposito: 'Portare la pietra della stella all\'altare antico, prima della fine della Luce.',
+      dove: { sito: ['eremo', 'rovina', 'fantastico'], entro: 20000 }, ore: 'notte', proposito: 'Portare la pietra della stella all\'altare antico, prima che passino le tre Luci.',
       titolo: 'L\'altare', testo: 'Sull\'altare antico la pietra si apre. La corona è lì, fatta di cenere che non cade. Una voce dietro di te: il signore della casata che cercava la pietra, con la spada sguainata. «Dammela.»',
       opzioni: [
         { text: 'Combattere per la corona', combat: { enemy: 'casata.cavaliere', vittoria: 'corona', stallo: 'corona', fuga: 'fallito', altrimenti: 'fallito' } },
@@ -2036,7 +2036,7 @@ Incarichi.registra({
     },
   },
   ricompensa: { oro: 6, esperienza: 12, fatto: 'lupi.campo' },
-  fallimento: { testo: 'I Lupi hanno preso il resto del grano. Il villaggio passerà un inverno magro.', esperienza: 3 },
+  fallimento: { testo: 'I Lupi hanno preso il resto del grano. Il villaggio passerà mesi magri.', esperienza: 3 },
 });
 
 Incarichi.registra({
@@ -2204,7 +2204,7 @@ Incarichi.registra({
     },
     ascolto: {
       dove: { qui: true }, proposito: 'Il cerchio.',
-      titolo: 'Sotto la terra', testo: 'Appoggi l\'orecchio a terra. Laggiù, lontano, qualcosa respira, lento come le stagioni. Una voce senza parole ti dice: «Non ancora.»',
+      titolo: 'Sotto la terra', testo: 'Appoggi l\'orecchio a terra. Laggiù, lontano, qualcosa respira, lento come la terra. Una voce senza parole ti dice: «Non ancora.»',
       opzioni: [{ text: 'Segnare il posto e scendere', minuti: 60, vai: 'riuscito' }],
     },
   },

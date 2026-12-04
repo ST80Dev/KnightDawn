@@ -425,7 +425,7 @@ Annunci, condizioni ed epiloghi in `js/data/archi.js`; capitoli in `js/data/inca
 | `campagna.4` Il cavaliere senza stemma | 4 | 8 giorni dopo | fuori, di sera: il cavaliere (cavaliere avversario); risparmiarlo (Onore +2) o consegnarlo; dargli l'anello: fallito | 18 oro, `campagna.cavaliere` |
 | `campagna.5` La rocca dimenticata | 5 | 10 giorni dopo | abbandonato (o rovina), di notte: porta (soldato) o mura (60 %); sala: duello col padre, parlare agli uomini (45 %), o bruciare lo stendardo se hai battuto il figlio | 30 oro, Onore +2, `campagna.compiuta` |
 
-**Profezia** (3 atti, se un atto fallisce l'arco finisce; scadenza 300 giorni dall'inizio dell'arco):
+**Profezia** (3 atti, se un atto fallisce l'arco finisce; scadenza 150 giorni = tre Luci dall'inizio dell'arco):
 
 | Atto | Rischio | Apre | Tappe | Premio |
 |---|---|---|---|---|
@@ -447,7 +447,10 @@ spezzato» e «La stella di cenere» (chiavi `campagna` e `profezia` invariate, 
 | `lupi.3` Il capitano | 4 | 7 giorni dopo | fuori, di sera: il capitano (cavaliere avversario); con la lettera un patto (Onore +2, `lupi.patto`); ascoltarlo e promettere (Volontà −10, Onore +1, `lupi.patto`); vinto: risparmiarlo (Onore +1) o consegnarlo | 14 oro, `lupi.capitano` |
 | `lupi.4` La neve sul passo | 5 | 10 giorni dopo | abbandonato/rovina/grotta: salvare le donne (60 %, se no pattuglia: soldato o parlare 50 %) → fra due schiere: lettera al comandante (con `lupi.patto`: tregua, Onore +2), combattere coi Lupi (soldato), o sfidare il capitano (con `lupi.capitano`) | 25 oro, Onore +2, `lupi.compiuta` |
 
-**Profezia `collina`** (3 atti, se un atto fallisce l'arco finisce; scadenza 280 giorni):
+**Profezia `collina`** (3 atti, se un atto fallisce l'arco finisce; scadenza 150 giorni = tre Luci):
+
+Calendario B (4/12/2026: Luce = 50 giorni = un anno): le due Profezie scadono in tre Luci (150 giorni; aperture 25–26 giorni
+più il tempo per gli atti). I testi non parlano di stagioni che passano (il mondo resta in Primavera) né di «fine della Luce».
 
 | Atto | Rischio | Apre | Tappe | Premio |
 |---|---|---|---|---|
