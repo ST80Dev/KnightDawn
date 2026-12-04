@@ -81,6 +81,14 @@ due archi, che aggiungono struttura sopra.
   un'azione), e **segni del mondo** (eventi della cronaca del mondo spinti dalla profezia: per esempio una casata che
   si muove). Un **conto alla rovescia** largo (in Luci) per l'atto finale: se scade, la profezia si compie senza il
   cavaliere (fine dell'arco, non della partita).
+- **Accordo col motore degli incarichi** (sessione Missioni, 4/12/2026): un capitolo si avvia con
+  `Incarichi.avvia(id, ctx, origine)` (nessun controllo d'offerta; siti legati da `origine`), che la macchina degli archi
+  chiama quando si aprono le condizioni. `origine` = `apre.luogo` ('partenza' | 'signore' | 'l<n>' | 's<n>', risolto in
+  `{ id, x, z, tipo }`), altrimenti il luogo abitato più vicino al cavaliere. Nel catalogo i capitoli hanno
+  `arco: 'campagna'|'profezia'` al posto di `offerta`: niente probabilità, rinuncia o scadenza; esito letto da
+  `Incarichi.chiusi` (riuscito / fallito, il fallimento lo decide il capitolo). Requisiti `apre`: giorni, livello, fatto,
+  luogo e `stima: { casata: 'signore'|'partenza', min }`. Annunci ed epiloghi scritti dalla sessione Missioni in
+  `js/data/archi.js`.
 - **Contenuti** (quali capitoli, quali atti, testi, nemici, premi): catalogo in `js/data/archi.js` (dati, come
   `js/data/incarichi.js`), scritto dalla sessione Missioni e descritto in `docs/MISSIONI.md`. Finché il catalogo di un
   arco è vuoto, nel menu quell'arco si vede ma non si sceglie («in preparazione»).
