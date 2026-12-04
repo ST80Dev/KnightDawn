@@ -148,13 +148,18 @@ due archi, che aggiungono struttura sopra.
 
 ### 3.3 Fama finale
 
-- A ogni fine (morte, ritiro, fine naturale) un **giudizio** a parole e con un numero **da 1 a 10**, dallo stesso calcolo
-  per tutte le partite: rango, incarichi riusciti, vittorie, mitici vinti, trama compiuta, titolo, Onore, Diari col seguito
-  pieno (`Archi.fama`, curva che satura: 1 + 9·(1 − e^(−punti/70))). Bande: 9–10 leggenda, 7–8 celebrato dai cantori, 5–6 un
-  nome che il regno conosce, 3–4 ricordato nel contado, 1–2 presto dimenticato; chi ha tradito o ha l'Onore basso è
-  «temuto più che amato».
+- A ogni fine (morte, ritiro, fine naturale) un **giudizio** a parole e con un **intero da 0 a 100** (richiesta
+  dell'utente, 4/12/2026: deve distinguere fini simili), dallo stesso calcolo per tutte le partite. Punti da rango,
+  incarichi riusciti, vittorie, mitici vinti, trama compiuta, titolo, Onore, Diari col seguito pieno (`Archi.puntiFama`);
+  fama = ⌊100 · x² / (1 + x²)⌋ con x = punti / 68 (`Archi.scalaFama`): lenta all'inizio, quasi lineare in mezzo, lenta in
+  cima; 100 servirebbe ~14 volte 68 punti, cioè mai.
+- Storie simulate (`tools/verifica_archi.js --storie`, 200 vite per carriera; 10° · mediana · 90°): appena investito
+  3 · 4 · 6; buona carriera 32 · 42 · 52; veterano con molte gesta 68 · 73 · 78; leggenda 87 · 89 · 90 (max 91).
+- Bande delle parole: ≥ 85 leggenda, ≥ 65 celebrato dai cantori, ≥ 40 un nome che il regno conosce, ≥ 20 ricordato nel
+  contado, sotto presto dimenticato; chi ha tradito o ha l'Onore basso è «temuto più che amato».
+- Si legge anche durante la partita (diario → Cronaca → «Il tuo nome»).
 - **Albo dei cavalieri** nel menu d'avvio: le Storie chiuse in questo browser (nome, titolo, rango, età, fama, come è
-  finita), dalla fama più alta.
+  finita), dalla fama più alta. Le voci salvate con la scala di prima (1–10) valgono ×10 e si mostrano con «~».
 
 ## 4. Stato nel salvataggio
 

@@ -82,9 +82,9 @@ export function mostraMenuAvvio(opzioni) {
       ${albo.length ? `<div class="sezione albo"><div class="etichetta">Albo dei cavalieri</div>${[...albo]
         .sort((a, b) => b.fama - a.fama || String(b.quando).localeCompare(String(a.quando))).slice(0, 6).map((v) => {
           const fine = v.causa === 'morte' ? `caduto a ${v.anni} anni` : v.causa === 'vecchiaia' ? `ritirato per l'età a ${v.anni} anni` : `ritirato a ${v.anni} anni`;
-          return `<div class="voce-albo"><b>${_esc(v.nome)}${v.titolo ? `, ${_esc(v.titolo)}` : ''}</b><span class="fama">${v.fama}/10</span>`
+          return `<div class="voce-albo"><b>${_esc(v.nome)}${v.titolo ? `, ${_esc(v.titolo)}` : ''}</b><span class="fama">${v.stimata ? '~' : ''}${v.fama}/100</span>`
             + `<span>${_esc(v.rango ?? '')} · ${_esc(fine)} · ${_esc(v.parole ?? '')}</span></div>`;
-        }).join('')}</div>` : ''}
+        }).join('')}${albo.some((v) => v.stimata) ? '<div class="nota">~ fama stimata dalla scala di prima (1–10)</div>' : ''}</div>` : ''}
       <div class="sezione impostazioni">
         <div class="riga"><label>Racconto delle azioni <select class="racconto-pref">
           <option value="completo">completo (circa 11 secondi)</option>
