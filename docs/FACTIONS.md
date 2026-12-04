@@ -199,9 +199,23 @@ l'utente non chiude il collaudo di G3. Numeri tutti in `CRONACA` e tutti **[DA B
   delle terre né oltre il doppio della quota della più grande all'inizio (almeno 25%), né oltre 3 volte le rocche di partenza, guerre che finiscono (mai oltre 900 giorni), mappa che cambia
   (almeno 3% in 10 Luci) ma non oltre il 25% in una Luce, al massimo 25 fatti per Diario, storia identica dopo la
   ripresa da JSON.
-- Da fare con l'interfaccia (dopo il collaudo di G3): il ponte in `main.js` (stato nel salvataggio, giri al passare dei
-  giorni, fatti → `News.emit` non noti subito, territorio della Carta politica dallo stato), incarichi dalle fasi della
-  guerra, il cavaliere che pesa (battaglia vinta, messaggio consegnato, tradimento).
+- **Nel gioco (G4, parte visibile, dicembre 2026)**: il ponte è in `main.js` (sezione «Il mondo che si muove»).
+  - La cronaca comincia con il calendario ufficiale (Storia: alla fine della Veglia; Libera: subito, senza vincoli di
+    porte, prezzi e guardie); va avanti un giro alla volta, al massimo uno per fotogramma, e la vista si rifà nel
+    fotogramma dopo (giro ≤ 2 ms, vista ≤ 1 ms in Node; nessun costo negli altri fotogrammi). Stato nel salvataggio
+    (`Save.statoCronaca`, `blob.cronaca`).
+  - `vistaCronaca(f, stato, carta)` in `cronaca.js`: le casate come sono oggi, con la stessa interfaccia di
+    `generaCasate` (rocche, territorio, signori, unioni, alleanze; rivali da guerre e relazioni sotto −40, amiche sopra
+    +25) più `guerre`, `inGuerra`, `assedioDi`, `vive`. Al giorno 0 è identica a G3 (verificato). Stendardi, Carta
+    politica, porte e rischio la leggono senza cambiare: gli stendardi cambiano al blocco successivo.
+  - Ogni fatto va a `News.fatto` con il Passo del calendario di gioco; la lettura nei luoghi è della parte delle notizie.
+    In Storia le terre di una rocca che cambia padrone tornano «di cui non sai» finché non lo si viene a sapere di persona
+    o per notizia certa (`sappiFatto`, punto d'aggancio per le notizie).
+  - Guerre: nelle terre in guerra, per chi vi è nemico, gli eventi in terra nemica ×1,5; entrando, un avviso una volta
+    per guerra. Assedio: porte chiuse a tutti (Storia); fuori dalle mura, verso chi assedia, due accampamenti di soldati
+    (le tende dei luoghi di passo, nessun modello nuovo), costruiti con il blocco.
+  - Da fare: incarichi dalle fasi della guerra, il cavaliere che pesa (battaglia vinta, messaggio consegnato,
+    tradimento), la stima che torna verso 0 col tempo (`stimaNelTempo`, ancora non collegata).
 - Rinviato: la magia resta fuori per ora [deciso dall'utente].
 
 ## 4b. Reputazione
@@ -228,6 +242,11 @@ scala. Gradi e porte:
   per Diario); tradire il committente (vendere il suo messaggio alla rivale) −3, come un tradimento. La sessione degli
   incarichi allinea i suoi premi a questa scala dopo l'approvazione dei gradi. Con +1 a incarico la risalita dopo un
   tradimento (−3 → +3) chiede circa 6 incarichi per la casata tradita, meno con le guerre combattute per lei (+2).
+- Nel gioco (G4, parte visibile): il grado e le sue porte nella scheda della casata (diario); prezzi di botteghe e stalle
+  secondo la fazione del luogo (a −4 e −5 non vendono; si vende al contrario: chi ti stima paga di più); corte del palazzo
+  (chiusa: non si entra; anticamera: non si giura; ospite: letto gratis); guardie alla porta delle rocche (salutano,
+  sorvegliano, cacciano, arrestano: combattere, fuggire o arrendersi); a −5 la taglia, riconosciuti anche senza insegne.
+  I contratti per grado li applica la parte degli incarichi.
 - Col tempo, senza fatti con la fazione, la stima torna verso 0: un punto ogni 150 giorni, l'odio ogni 300; la casata
   tradita non dimentica (sotto 0 non risale da sola). La risalita dopo un tradimento è lenta così com'è: solo nuove
   gesta per quella casata fino a +3, con Onore +3, riaprono il giuramento [approvato dall'utente].

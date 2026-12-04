@@ -26,7 +26,8 @@ import { createRovinaAPezzi, createMisteroAPezzi } from './rovine3d.js';
 import { approdiDelBlocco, creaApprodo } from './approdi3d.js';
 import { raggioSito, climaDelLuogo, ambienteDelLuogo } from '../mondo/siti.js';
 import { generaCasate, blasoneSVG, blasonaturaDi, stemmiDiVentura, SMALTI, GIURAMENTO, puoGiurare, giorniDiProva, incostanza,
-  rischioTerra, puoAffiliarsi } from '../mondo/fazioni.js';
+  rischioTerra, puoAffiliarsi, gradoDi, REPUTAZIONE } from '../mondo/fazioni.js';
+import { iniziaCronaca, avanzaCronaca, vistaCronaca, CRONACA, preparaCronaca as preparaContestoCronaca } from '../mondo/cronaca.js';
 import { nomeCompleto } from '../mondo/nomi.js';
 import { NOMI_BIOMI, BIOMA } from '../mondo/carta.js';
 import { createCartaVista, CLASSI_ROCCA } from './cartaVista.js';
@@ -1005,22 +1006,31 @@ function aggiornaCavallo3D() {
 }
 
 /** Bottega di un edificio (Items.NEGOZI[tipo]): compra e vendi in tabella. `indietro`: torna all'evento. */
-function mostraMercato(tipo, indietro, righe = []) {
+function mostraMercato(tipo, indietro, righe = [], luogo = null) {
   const N = Items.NEGOZI[tipo] ?? Items.NEGOZI.loggia;
+  // G4: i prezzi secondo la stima della fazione del luogo (REPUTAZIONE.prezzi); a −4 e −5 non ti vendono nulla.
+  const fz = inStoria() ? fazioneDelLuogo(luogo) : null, gr = fz ? gradoDi(Knight.repDi(fz.id)) : null;
+  if (gr && gr.prezzi == null) {
+    cartaCronista.mostra({ titolo: N.nome, testo: `«Per te non c'è niente, qui.» Nelle terre della ${fz.nome} nessuno vuole fare affari con te.`,
+      nota: `Stima: ${gr.nome}`, opzioni: [{ testo: 'Tornare indietro', scegli: indietro }] });
+    return;
+  }
+  Knight.fattorePrezzi = gr?.prezzi ?? 1;
+  const P = (n) => Knight.prezzo(n);
   const affare = (r) => {
     if (r.ok) { Calendar.avanzaMinuti(MINUTI_AFFARE); aggiornaCavallo3D(); annotaCronaca(`${N.nome}: ${r.testo}`); salvaOra(); }
-    mostraMercato(tipo, indietro, [r.testo]);
+    mostraMercato(tipo, indietro, [r.testo], luogo);
   };
   const compra = [], vendi = [];
   if (N.vende.includes('cavalli')) {
     const permuta = Knight.cavallo ? Items.mountResale(Knight.cavallo.id) : 0;
     for (const m of Items.mountList()) {
-      const tuo = Knight.cavallo?.id === m.id, ok = !tuo && Knight.oro + permuta >= m.prezzo;
-      compra.push({ nome: m.nome, info: `viaggio ${m.vigoreMax} · battaglia ${m.possa}${tuo ? ' · è il tuo' : ''}`, prezzo: `${m.prezzo} oro`,
-        azione: Knight.cavallo ? 'Permuta' : 'Compra', disponibile: ok, etichetta: tuo ? 'Lo hai già' : `Servono ${m.prezzo} oro`,
+      const tuo = Knight.cavallo?.id === m.id, ok = !tuo && Knight.oro + permuta >= P(m.prezzo);
+      compra.push({ nome: m.nome, info: `viaggio ${m.vigoreMax} · battaglia ${m.possa}${tuo ? ' · è il tuo' : ''}`, prezzo: `${P(m.prezzo)} oro`,
+        azione: Knight.cavallo ? 'Permuta' : 'Compra', disponibile: ok, etichetta: tuo ? 'Lo hai già' : `Servono ${P(m.prezzo)} oro`,
         scegli: () => affare(Knight.compraCavallo(m.id)) });
     }
-    if (Knight.cavallo) vendi.push({ nome: Knight.cavallo.nome, prezzo: `+${Items.mountResale(Knight.cavallo.id)} oro`, azione: 'Vendi',
+    if (Knight.cavallo) vendi.push({ nome: Knight.cavallo.nome, prezzo: `+${Knight.ricavo(Items.mountResale(Knight.cavallo.id))} oro`, azione: 'Vendi',
       scegli: () => affare(Knight.vendiCavallo()) });
   }
   for (const it of Items.inVendita(N.vende)) {
@@ -1030,20 +1040,20 @@ function mostraMercato(tipo, indietro, righe = []) {
     const info = zaino ? (it.pasto ? `pasto${it.forza ? `, Forza +${it.forza}` : ''}` : it.salute ? `cura, Salute +${it.salute}`
       : it.luce ? 'luce per una notte (L)' : 'provvista')
       : `${it.fuoco ? 'alla cintura, per il fuoco' : it.slot}${vecchio && !tuo ? ` · al posto di ${vecchio}` : ''}${tuo ? ' · lo porti già' : ''}`;
-    compra.push({ nome: it.nome, info, prezzo: `${it.prezzo} oro`, azione: vecchio && !tuo ? 'Permuta' : 'Compra',
-      disponibile: !tuo && !pieno && Knight.oro + permuta >= it.prezzo,
-      etichetta: tuo ? 'Lo porti già' : pieno ? 'Zaino pieno' : `Servono ${it.prezzo} oro`,
+    compra.push({ nome: it.nome, info, prezzo: `${P(it.prezzo)} oro`, azione: vecchio && !tuo ? 'Permuta' : 'Compra',
+      disponibile: !tuo && !pieno && Knight.oro + permuta >= P(it.prezzo),
+      etichetta: tuo ? 'Lo porti già' : pieno ? 'Zaino pieno' : `Servono ${P(it.prezzo)} oro`,
       scegli: () => affare(Knight.compra(it.nome)) });
   }
   for (const slot of Items.SLOT_ORDER) {
     const nome = Knight.equip[slot];
     if (nome && N.vende.includes(slot) && Items.catalog[nome]) {
-      vendi.push({ nome, info: slot, prezzo: `+${Items.rivendita(nome)} oro`, azione: 'Vendi', scegli: () => affare(Knight.vendi(slot)) });
+      vendi.push({ nome, info: slot, prezzo: `+${Knight.ricavo(Items.rivendita(nome))} oro`, azione: 'Vendi', scegli: () => affare(Knight.vendi(slot)) });
     }
   }
   if (N.vende.includes('provviste')) {
     Knight.zaino.forEach((nome, i) => {
-      if (Items.catalog[nome]) vendi.push({ nome, info: 'nello zaino', prezzo: `+${Items.rivendita(nome)} oro`, azione: 'Vendi', scegli: () => affare(Knight.vendi('zaino', i)) });
+      if (Items.catalog[nome]) vendi.push({ nome, info: 'nello zaino', prezzo: `+${Knight.ricavo(Items.rivendita(nome))} oro`, azione: 'Vendi', scegli: () => affare(Knight.vendi('zaino', i)) });
     });
   }
   cartaCronista.mostra({
@@ -1216,7 +1226,18 @@ function diarioSezione(id) {
 // indipendenti e le alleanze; «Leggi» apre la scheda di una casata in cima alla pagina. In G3 il mondo è fermo e ciò che
 // si sa è esatto (le notizie in ritardo sono G4).
 let _casataAperta = null;
-const stimaDi = (v) => (v >= 3 ? 'ti stima molto' : v > 0 ? 'ti stima' : v <= -3 ? 'ti è nemica' : v < 0 ? 'diffida di te' : '');
+// G4: la stima si legge per gradi (REPUTAZIONE.gradi): «per lei sei amico», «ostile»… (0: niente da dire).
+const stimaDi = (v) => (Math.round(v) === 0 ? '' : `ti considera ${gradoDi(v).nome}`);
+/** Che cosa vuol dire la stima di una fazione, in breve (scheda della casata). */
+function effettiStima(v) {
+  const g = gradoDi(v), parti = [];
+  parti.push(g.prezzi == null ? 'non ti vende nulla' : g.prezzi === 1 ? 'prezzi pieni' : `prezzi ${g.prezzi < 1 ? '−' : '+'}${Math.round(Math.abs(g.prezzi - 1) * 100)}%`);
+  parti.push({ chiusa: 'a corte non entri', anticamera: 'a corte solo in anticamera', udienza: 'a corte ti ricevono', ospite: 'a corte sei ospite' }[g.corte]);
+  parti.push({ arrestano: 'le guardie ti arrestano', cacciano: 'le guardie ti cacciano', sorvegliano: 'le guardie ti tengono d\'occhio', normali: '', salutano: 'le guardie ti salutano' }[g.guardie]);
+  parti.push(g.contratti ? `contratti fino al rischio ${g.contratti}` : 'nessun contratto');
+  if (g.taglia) parti.push(`una taglia di ${REPUTAZIONE.taglia.oro} oro sulla tua testa`);
+  return parti.filter(Boolean).join(' · ');
+}
 const signoreDi = (c) => `${c.signore.titolo} ${c.signore.nome}`;
 /** Sezione «Usanze del regno» (js/data/guida.js): aprirla segna lette le note nuove; si accendono e spengono da qui. */
 function diarioUsanze() {
@@ -1230,7 +1251,7 @@ function diarioCasate() {
   if (!casate || !casate.casate.length) return { blocchi: [{ testo: 'Qui nessuna casata ha messo radici.' }] };
   const nomeSede = (c) => (c.nomeSede ? (/^[AEIOU]/i.test(c.nomeSede) ? `ad ${c.nomeSede}` : `a ${c.nomeSede}`) : '');
   const riga = (c) => ({ stemma: blasoneSVG(c.blasone, 26), nome: c.nome,
-    info: [signoreDi(c), c.carattere, nomeSede(c)].filter(Boolean).join(' · '),
+    info: c.viva === false ? 'non c\'è più' : [signoreDi(c), c.carattere, nomeSede(c), (casate.inGuerra?.(c.id) ?? []).length ? 'in guerra' : ''].filter(Boolean).join(' · '),
     destra: [Knight.via === 'giurata' && Knight.signore === c.id ? 'il tuo signore' : '',
       Knight.via === 'giurata' && Knight.signore && Knight.signore !== c.id ? casate.rapporto(Knight.signore, c.id) ?? '' : '',
       stimaDi(Knight.repDi(c.id))].filter(Boolean).join(' · '),
@@ -1295,6 +1316,10 @@ function schedaCasata(c) {
   const nomi = (ids) => ids.map((id) => casate.perId.get(id)?.nome).filter(Boolean).join(', ');
   const alleati = casate.alleati(c.id), rivali = casate.rivali(c.id);
   const forza = c.forza >= 6 ? 'potente' : c.forza >= 4 ? 'forte' : c.forza >= 3 ? 'di media forza' : 'debole';
+  if (c.viva === false) return { titolo: c.nome, stemma: blasoneSVG(c.blasone, 44),
+    testo: `Arme: ${blasonaturaDi(c.blasone)}. La casata non c'è più: le sue terre sono passate ad altri.`,
+    righe: [{ nome: 'La tua stima', info: 'non conta più', destra: '' },
+      { nome: 'Chiudi la scheda', azione: 'Chiudi', scegli: () => { _casataAperta = null; diario.apri('casate'); } }] };
   return { titolo: c.nome, stemma: blasoneSVG(c.blasone, 44),
     testo: `Arme: ${blasonaturaDi(c.blasone)}. Comanda ${c.signore.donna ? 'la' : 'il'} ${signoreDi(c)}; una casata ${c.carattere}, ${forza}${c.vocazione ? `, che vive di ${c.vocazione.testo}` : ''}.`,
     righe: [
@@ -1302,7 +1327,8 @@ function schedaCasata(c) {
       { nome: 'Unione', info: u ? `${u.nome}${u.capo === c.id ? ', ne è a capo' : ''}` : 'nessuna: indipendente' },
       ...(alleati.length ? [{ nome: 'Alleate', info: nomi(alleati.filter((id) => !u?.membri.includes(id))) || '—' }] : []),
       { nome: 'Rivali', info: rivali.length ? nomi(rivali) : 'nessuna' },
-      { nome: 'La tua stima', info: stimaDi(Knight.repDi(c.id)) || 'non ti conosce', destra: `${Knight.repDi(c.id) > 0 ? '+' : ''}${Knight.repDi(c.id)}` },
+      ...guerreDi(c),
+      { nome: 'La tua stima', info: `${gradoDi(Knight.repDi(c.id)).nome}: ${effettiStima(Knight.repDi(c.id))}`, destra: `${Knight.repDi(c.id) > 0 ? '+' : ''}${Knight.repDi(c.id)}` },
       { nome: 'Chiudi la scheda', azione: 'Chiudi', scegli: () => { _casataAperta = null; diario.apri('casate'); } },
     ] };
 }
@@ -1480,6 +1506,7 @@ function conosciNomiSentiti(testo) {
 function riceviNotizia(n, fonte, foglio) {
   conosciNomiSentiti(n.testo);
   Guida.dopoNotizia(n.fatto?.tipo);
+  if (n.certezza === 'certa') sappiFatto(n.fatto);   // G4: un borgo passato di mano, saputo per certo: ora sai di chi è
   annotaCronaca(`${fonte.charAt(0).toUpperCase() + fonte.slice(1)}: ${n.testo}`);
   if (foglio) annotaNotizia({ tipo: n.certezza === 'certa' ? 'notizia' : 'voce', tag: 'udito.' + n.fatto.id, chi: 'Notizie',
     fonte, testo: n.testo });
@@ -1583,6 +1610,7 @@ function aggiornaAvvisi(dt) {
   controllaIncarichi();
   controllaNotizie();                            // G4: notizie che arrivano nei luoghi e fatti visti di persona
   controllaNemici();                             // lotto 6: incontri in terra nemica
+  avvisaGuerra();                                // G4: terre in guerra (una volta per guerra e per casata)
   controllaFame();
   controllaUsanze();                             // usanze del regno: luoghi nuovi da cavaliere, la prima notte fuori
   if (inStoria() && Calendar.inVeglia && typeof vegliaMancaInvestitura === 'function' && !vegliaMancaInvestitura(Knight).length
@@ -1697,7 +1725,7 @@ async function scegliOpzione(ev, o, luogo) {
   if (o.apre === 'investitura') { apriInvestitura(ev, luogo); return; }
   if (o.apre === 'mercato') {
     const tipo = ev.id === 'veglia.stalla' ? 'stalla' : ev.id === 'veglia.taverna' ? 'taverna' : edificioAperto;
-    mostraMercato(tipo, () => mostraEvento(ev, luogo));
+    mostraMercato(tipo, () => mostraEvento(ev, luogo), [], luogo);
     return;
   }
   if (!o.effects?.length && !o.reply) { cartaCronista.chiudi(); return; }
@@ -1950,6 +1978,7 @@ function apriCronista(e, luogo = null) {
     const fx = luogo && casate.fazioneDiLuogo(luogo.id);
     if (fx) Conoscenza.conosci(fx.id);
   }
+  if (cortaChiusa(e, luogo)) return;
   ruoloAperto = e.porta ? idDellaPorta(e, luogo)?.slice('veglia.'.length) ?? null : null;
   luogoAperto = luogoInfo(luogo);
   const ev = eventoDellaPorta(e, luogo);
@@ -2855,9 +2884,14 @@ function fazioneIn(x, z) {
   if (!casate) return null;
   const qui = casate.casataDi(x, z);
   const r = rischioTerra(casate, qui, signoreAttuale()?.id ?? null, Knight.insegne !== false, qui ? Knight.repDi(qui.id) : 0, committentiAperti());
+  // G4: terre in guerra, più pattuglie (contro chi è nemico); la taglia (stima −5) vale anche senza insegne.
+  const w = qui && casate.inGuerra ? casate.inGuerra(qui.id)[0] ?? null : null;
+  const guerra = w ? { id: w.id, contro: (w.a.includes(qui.id) ? w.b : w.a)[0] } : null;
+  const taglia = !!qui && gradoDi(Knight.repDi(qui.id)).taglia;
   return { casata: qui ? { id: qui.id, nome: qui.nome } : null, signore: signoreAttuale()?.id ?? null, insegne: Knight.insegne !== false,
-    terraNemica: r.nemica, moltiplicatoreOstili: r.moltiplicatore, riconoscimento: r.riconoscimento, porteChiuse: r.porteChiuse,
-    committente: r.committente };
+    terraNemica: r.nemica || taglia, moltiplicatoreOstili: r.moltiplicatore * (r.nemica && guerra ? GUERRA_VISIBILE.pattuglie : 1),
+    riconoscimento: taglia ? Math.max(r.riconoscimento, GUERRA_VISIBILE.tagliaRiconosce) : r.riconoscimento, porteChiuse: r.porteChiuse,
+    committente: r.committente, guerra, taglia };
 }
 /** Di ventura: le casate committenti degli incarichi aperti (le loro rivali sono nemiche finché dura il contratto). */
 function committentiAperti() {
@@ -2919,6 +2953,167 @@ function casataNota(c) {
   }
   return _casateDelleTerre.has(c.id);
 }
+// ─── Il mondo che si muove (G4, docs/FACTIONS.md §4): il ponte fra la cronaca e il gioco ──────────────────────────────
+// La cronaca (js/mondo/cronaca.js) comincia con il calendario ufficiale (dopo la Veglia; in Libera subito) e va avanti un
+// giro (5 giorni) alla volta, al massimo uno per fotogramma, e la vista delle casate si rifà nel fotogramma dopo: niente
+// scatti anche dopo un lungo viaggio. `casate` è la vista viva (stessa interfaccia di G3); `casateBase` le casate generate.
+// Ogni fatto va a News.fatto (formato concordato, docs/NEWS_SYSTEM.md): le notizie nei luoghi le legge la parte di Missioni.
+// Una rocca che cambia padrone: le sue terre tornano «di cui non sai» finché non lo vieni a sapere (sappiFatto, o di persona).
+let casateBase = null, cronacaStato = null, cronacaPasso0 = 0, _vistaDaRifare = false;
+const cronacaAttiva = () => !!casateBase && !!carta && !PROVA_PRESTAZIONI && !VISITA;
+/** Dopo il caricamento della Carta: le casate di G3 e, se c'è, la cronaca salvata della stessa Carta. */
+function preparaCronaca(salvata) {
+  casateBase = carta ? generaCasate(carta) : null;
+  cronacaStato = null; _vistaDaRifare = false;
+  if (casateBase && salvata && salvata.seme === carta.seme && salvata.stato?.v === CRONACA.versione) {
+    cronacaStato = salvata.stato; cronacaPasso0 = salvata.passo0 | 0;
+  }
+  if (casateBase && cronacaAttiva()) preparaContestoCronaca(carta, casateBase);   // al caricamento, non al primo giro
+  casate = cronacaStato ? vistaCronaca(casateBase, cronacaStato, carta) : casateBase;
+}
+/** Giorni della cronaca (dal suo inizio). */
+const giornoCronaca = () => Math.floor((Calendar.passiTotali - cronacaPasso0) / CALENDAR.PASSI_PER_GIORNO);
+/** Ogni fotogramma: costa un confronto, tranne il fotogramma di un giro (≤ qualche ms) e quello dopo (la vista). */
+function aggiornaCronaca() {
+  if (!cronacaAttiva() || Calendar.inVeglia) return;
+  if (!cronacaStato) { cronacaStato = iniziaCronaca(carta, casateBase); cronacaPasso0 = Calendar.passiTotali; return; }
+  if (_vistaDaRifare) { _vistaDaRifare = false; cambiaVista(); return; }
+  const prossimo = (cronacaStato.giri + 1) * CRONACA.giroMinore;
+  if (giornoCronaca() < prossimo) return;
+  const fatti = avanzaCronaca(cronacaStato, carta, casateBase, prossimo);
+  for (const fx of fatti) pubblicaFatto(fx);
+  _vistaDaRifare = true;
+}
+/** La vista nuova: le terre passate di mano tornano ignote (in Storia), le cache che dipendono dalle casate si rifanno. */
+function cambiaVista() {
+  const prima = casate;
+  casate = vistaCronaca(casateBase, cronacaStato, carta);
+  _verTerre = -1;
+  if (!politicaAttiva() || !prima?.territorio) return;
+  const A = prima.territorio, B = casate.territorio, P = Conoscenza.politica;
+  if (P.length !== B.length) return;
+  const qui = scenaAttuale?.tipo === 'mondo' && knight ? { x: scenaAttuale.cx + knight.stato.x, z: scenaAttuale.cz + knight.stato.z } : null;
+  let cambiate = 0;
+  for (let k = 0; k < B.length; k++) if (A[k] !== B[k] && P[k]) { P[k] = 0; cambiate++; }
+  if (!cambiate) return;
+  Conoscenza.versionePolitica++;
+  if (qui) Conoscenza.notaPolitica(qui.x, qui.z, POLITICA.voce);      // dove sei lo vedi da te
+}
+/** Un borgo che ha cambiato signore, visto la prima volta: entrandoci (controllaBorghiNemici) dopo il passaggio. */
+function borgoCambiato(l) {
+  const p = cronacaStato?.presi?.[l.id], o = cronacaStato?.origine?.[l.id];
+  if (p || (o && cronacaStato.proprietari[l.id] !== o)) primaVoltaCronaca('cronaca.signore');
+}
+/** Un fatto della cronaca alle notizie: il Passo è quello del calendario di gioco (la cronaca conta da cronacaPasso0). */
+function pubblicaFatto(fx) {
+  if (typeof News === 'undefined' || !News.fatto) return;
+  News.fatto({ ...fx, passo: cronacaPasso0 + fx.giorno * CALENDAR.PASSI_PER_GIORNO });
+}
+/**
+ * Punto di aggancio per le notizie (Missioni): il cavaliere ha saputo per certo di un fatto. Se è un passaggio di mano
+ * (borgo preso, ribellione, casata estinta), ora sa di chi sono quelle terre: le celle della rocca tornano note.
+ */
+function sappiFatto(f) {
+  if (!politicaAttiva() || !f) return;
+  const T = casate.territorio, base = carta.cella, L = f.luogo && typeof f.luogo === 'object' ? f.luogo : null;
+  const x = Number.isFinite(f.x) ? f.x : L?.x, z = Number.isFinite(f.z) ? f.z : L?.z;
+  if (!/^(borgo\.preso|ribellione|casata\.estinta)$/.test(f.tipo) || !Number.isFinite(x)) return;
+  const k0 = Math.floor(z / base) * carta.cols + Math.floor(x / base), i = T[k0];
+  if (i == null || i < 0) return;
+  // Le celle della stessa casata entro il raggio di una rocca grande attorno al fatto.
+  Conoscenza.notaPolitica(x, z, POLITICA.luogo, (k) => T[k] === i);
+  for (const id of f.casate ?? []) Conoscenza.conosci(id);
+}
+// ─── Effetti visibili della cronaca e della stima (G4) ──────────────────────────────────────────────────────────────
+// Terre in guerra: più pattuglie per chi vi è nemico (moltiplicatore degli eventi in terra nemica) e un avviso entrando.
+// Assedio: il borgo assediato chiude le porte a tutti; fuori dalle mura, verso chi assedia, l'accampamento (le tende dei
+// luoghi di passo, passi3d.js: nessun modello nuovo), costruito con il blocco. Stima: guardie, prezzi, corte (gradoDi).
+const GUERRA_VISIBILE = { pattuglie: 1.5, tagliaRiconosce: 0.5, campi: 2, distanza: 70, apertura: 0.6 };
+/** La fazione che comanda in un luogo: la città o l'ordine che ci sta, o la casata della rocca, o quella delle terre. */
+function fazioneDelLuogo(l) {
+  if (!casate || !l) return null;
+  if (l.sito || l.id == null) return casate.casataDi(l.x, l.z);
+  return casate.fazioneDiLuogo(l.id) ?? casate.perLuogo(l.id) ?? casate.casataDi(l.x, l.z);
+}
+/** Righe della scheda di una casata: le sue guerre e i suoi assedi di oggi. */
+function guerreDi(c) {
+  if (!casate.inGuerra) return [];
+  return casate.inGuerra(c.id).map((w) => {
+    const contro = (w.a.includes(c.id) ? w.b : w.a).map((id) => casate.perId.get(id)?.nome).filter(Boolean).join(', ');
+    const as = w.assedio, rocca = as ? casate.luogoRocca(as.rocca)?.nome : null;
+    return { nome: 'In guerra', info: `contro la ${contro}${as && rocca ? ` · ${as.da === c.id ? 'assedia' : 'è assediata a'} ${rocca}` : ''}`,
+      destra: `da ${Math.max(1, casate.giorno - w.dal)} giorni` };
+  });
+}
+/** Ogni secondo: entrando nelle terre di una casata in guerra lo si viene a sapere (una volta per guerra). */
+const _guerreViste = new Set();
+function avvisaGuerra() {
+  if (!nelMondo() || !casate?.inGuerra || cartaCronista.aperta) return;
+  const f = contestoFazione();
+  if (!f?.guerra) return;
+  const k = `${f.guerra.id}:${f.casata.id}`;
+  if (_guerreViste.has(k)) return;
+  _guerreViste.add(k);
+  const contro = casate.perId.get(f.guerra.contro);
+  const t = `Queste terre sono in guerra: la ${f.casata.nome} combatte contro la ${contro?.nome ?? 'casata vicina'}. Sulle strade girano più armati.`;
+  if (politicaAttiva()) { Conoscenza.conosci(f.casata.id, f.guerra.contro); sappiDiQui(scenaAttuale.cx + knight.stato.x, scenaAttuale.cz + knight.stato.z, POLITICA.voce); }
+  annotaCronaca(t); messaggio(t);
+  primaVoltaCronaca('cronaca.guerra');
+}
+/** Alla porta di un borgo assediato (solo in Storia; in Libera niente vincoli). */
+function respingiAssedio(l, as) {
+  respingiSenzaCarta(l);
+  const da = casate.perId.get(as.da)?.nome ?? 'una casata nemica', di = casate.perId.get(as.contro)?.nome ?? 'la casata';
+  annotaCronaca(`${l.nome ?? 'Il borgo'} è assediato dalla ${da}: le porte restano chiuse.`);
+  cartaCronista.mostra({ titolo: 'Le porte sbarrate',
+    testo: `${l.nome ?? 'Il borgo'} è sotto assedio: la ${da} stringe le mura della ${di}. Dal camminamento ti gridano di andartene: nessuno apre, finché dura.`,
+    opzioni: [ESCI] });
+  primaVoltaCronaca('cronaca.assedio');
+}
+/** Gli accampamenti degli assedianti (luoghi di passo finti, tipo 'accampamento', variante 'soldati'), per vista. */
+let _campiVista = null, _campi = [];
+function accampamentiAssedio() {
+  if (!casate?.guerre || !carta) return [];
+  if (_campiVista === casate) return _campi;
+  _campiVista = casate; _campi = [];
+  for (const w of casate.guerre) {
+    const as = w.assedio, l = as && carta.luoghi?.find((x) => x.id === Number(as.rocca));
+    if (!l) continue;
+    // Verso la rocca più vicina di chi assedia (o a caso, dal seme).
+    const sue = (casate.perId.get(as.da)?.rocche ?? []).map((id) => carta.luoghi.find((x) => x.id === id)).filter(Boolean);
+    const verso = sue.sort((a, b) => Math.hypot(a.x - l.x, a.z - l.z) - Math.hypot(b.x - l.x, b.z - l.z))[0];
+    const a0 = verso ? Math.atan2(verso.z - l.z, verso.x - l.x) : (l.id * 2.4) % 6.283;
+    const d = (l.raggioPiani ?? 300) + GUERRA_VISIBILE.distanza;
+    let messi = 0;
+    for (const k of [0.5, -0.5, 1.5, -1.5, 2.5, -2.5]) {
+      if (messi >= GUERRA_VISIBILE.campi) break;
+      const a = a0 + k * GUERRA_VISIBILE.apertura;
+      const x = l.x + Math.cos(a) * d, z = l.z + Math.sin(a) * d;
+      if (!(quotaFinale(carta, x, z) > 2)) continue;                       // non in mare
+      _campi.push({ tipo: 'accampamento', variante: 'soldati', id: `assedio.${l.id}.${messi}`, x, z, assedio: as });
+      messi++;
+    }
+  }
+  return _campi;
+}
+/** Alla porta del palazzo di una casata che non ti vuole (stima −3 o meno): non si entra. → true se respinto. */
+function cortaChiusa(e, luogo) {
+  if (!inStoria() || Calendar.inVeglia || !TIPI_PALAZZO.has(e.tipo) || luogo?.tipo !== 'rocca' || !casate) return false;
+  const c = casate.perLuogo(luogo.id);
+  if (!c || signoreAttuale()?.id === c.id || gradoDi(Knight.repDi(c.id)).corte !== 'chiusa') return false;
+  cartaCronista.mostra({ titolo: e.nome, testo: `Un servo socchiude la porta e la richiude subito: alla corte della ${c.nome} il tuo nome non è gradito.`,
+    nota: `Stima: ${gradoDi(Knight.repDi(c.id)).nome}`, opzioni: [ESCI] });
+  return true;
+}
+/**
+ * Aggancio per le spiegazioni «la prima volta» (sessione HUD): il giocatore vede per la prima volta una guerra
+ * ('cronaca.guerra'), un assedio ('cronaca.assedio') o un borgo che ha cambiato signore ('cronaca.signore'). Guida
+ * (js/data/guida.js) decide se spiegarlo: solo la prima volta, solo in Storia, non nella Veglia.
+ */
+function primaVoltaCronaca(chiave) { if (typeof Guida !== 'undefined') Guida.spiegaUnaVolta(chiave); }
+/** Lo stato della cronaca per il salvataggio (Save.statoCronaca). */
+const statoCronaca = () => (cronacaStato && carta ? { seme: carta.seme, passo0: cronacaPasso0, stato: cronacaStato } : null);
+
 /** Ogni secondo: servizio creato per le partite di prima, fine della prova, paga a ogni Diario. */
 function controllaServizio() {
   if (!inStoria() || Calendar.inVeglia) return;
@@ -2950,13 +3145,16 @@ function opzioniCasata(tipo, luogo) {
   const out = [], s = signoreAttuale(), oggi = giornoDiGioco();
   const diQui = diCasa(c) && provaFinita();
   if (TIPI_PALAZZO.has(tipo)) {
+    // G4: la corte secondo la stima (REPUTAZIONE.corte): in anticamera non si giura; da ospite il letto è gratis.
+    const corte = s?.id === c.id ? 'ospite' : gradoDi(Knight.repDi(c.id)).corte;
     if (s?.id === c.id) out.push({ testo: 'Congedarti dal servizio', scegli: () => confermaCongedo(c) });
     else {
-      const v = puoGiurare(c, { onore: Knight.onore, rep: Knight.repDi(c.id), sciolti: Knight.sciolti, oggi });
+      const v = corte === 'anticamera' ? { ok: false, perche: 'ti ricevono solo in anticamera' }
+        : puoGiurare(c, { onore: Knight.onore, rep: Knight.repDi(c.id), sciolti: Knight.sciolti, oggi });
       out.push({ testo: `Giurare fedeltà alla ${c.nome}`, disponibile: v.ok, etichetta: v.ok ? '' : `(${v.perche})`,
         scegli: () => confermaGiuramento(c) });
     }
-    if (diQui) {
+    if (diQui || corte === 'ospite') {
       const sera = Calendar.indiceNelGiorno() >= 4;
       out.push({ testo: 'Chiedere un letto al castello (gratis)', disponibile: sera, etichetta: '(da Vespri)', scegli: () => {
         const testo = dormiNelBorgo({ dove: 'al castello', forza: 15, salute: 10 });
@@ -3139,10 +3337,20 @@ function controllaBorghiNemici() {
       if (fx) Conoscenza.conosci(fx.id);
       if (qui.nuovo) annotaCronaca(frasePolitica(qui.casata));
     }
+    // G4: un borgo assediato tiene chiuse le porte a tutti; la stima bassa chiama le guardie anche senza nemici.
+    if (r.luogo.tipo === 'rocca') borgoCambiato(r.luogo);
+    const as = casate.assedioDi?.(r.luogo.id);
+    if (as) { respingiAssedio(r.luogo, as); return; }
+    const cg = r.luogo.tipo === 'rocca' ? casate.perLuogo(r.luogo.id) : null;
+    const gr = cg ? gradoDi(Knight.repDi(cg.id)) : null;
+    if (gr?.guardie === 'arrestano') { riconosciutoAllaPorta(r.luogo, cg, [], gr.taglia ? 'taglia' : 'odio'); return; }
+    if (gr?.guardie === 'cacciano') { respingi(r.luogo, cg, 'stima'); return; }
+    if (gr?.guardie === 'salutano' || gr?.guardie === 'sorvegliano') messaggio(gr.guardie === 'salutano'
+      ? `Le guardie della ${cg.nome} ti riconoscono e ti salutano.` : `Le guardie della ${cg.nome} ti tengono d'occhio mentre passi la porta.`);
     const committenti = committentiAperti();
     if (!s && !committenti.length) continue;
-    const c = casate.perLuogo(r.luogo.id);
-    if (!c || r.luogo.tipo !== 'rocca') continue;
+    const c = cg;
+    if (!c) continue;
     const ri = rischioTerra(casate, c, s?.id ?? null, Knight.insegne !== false, Knight.repDi(c.id), committenti);
     if (!ri.nemica) continue;
     Guida.spiegaUnaVolta('terre.nemiche');
@@ -3154,12 +3362,14 @@ function respingi(l, c, perche) {
   respingiSenzaCarta(l);
   if (perche === 'riconosciuto') Knight.cambiaRep(c.id, -1, c.nome);
   annotaCronaca(perche === 'colori' ? `Le guardie della ${c.nome} non lasciano entrare chi porta i colori nemici.`
+    : perche === 'stima' ? `Le guardie della ${c.nome} non ti vogliono nel borgo: ti rimandano indietro.`
     : `Riconosciuto dalle guardie della ${c.nome}: ti cacciano dalla porta.`);
   salvaOra();
   cartaCronista.mostra({
-    titolo: perche === 'colori' ? 'Le porte chiuse' : 'Riconosciuto',
+    titolo: perche === 'colori' ? 'Le porte chiuse' : perche === 'stima' ? 'Non sei gradito' : 'Riconosciuto',
     testo: perche === 'colori'
       ? `Le guardie vedono i colori della ${signoreAttuale()?.nome ?? 'tua casata'} e incrociano le aste. «Non qui. Non con quelle insegne.» Ti accompagnano fuori dalla porta.`
+      : perche === 'stima' ? `«Sappiamo chi sei.» Le aste si incrociano davanti a te: la ${c.nome} non vuole saperne di te, e le guardie te lo dicono senza giri di parole.`
       : 'Un soldato ti guarda due volte, poi chiama gli altri. «Lo conosco: serve i nemici della casata.» Ti trascinano fuori dalla porta, e ti va bene così.',
     nota: perche === 'colori' ? 'Senza insegne (diario, Zaino) si entra, a tuo rischio.' : null,
     opzioni: [ESCI],
@@ -3173,7 +3383,7 @@ function respingi(l, c, perche) {
  * Arrendersi: fuori, −1 e una multa.
  */
 const GUARDIE = { fuga: 0.55, fatica: -10, multa: 5, repVinto: -2, repCacciato: -1 };
-function riconosciutoAllaPorta(l, c, righe = []) {
+function riconosciutoAllaPorta(l, c, righe = [], perche = 'nemico') {
   const fuori = (testo) => {
     respingiSenzaCarta(l);
     Knight.cambiaRep(c.id, GUARDIE.repCacciato, c.nome);
@@ -3195,7 +3405,9 @@ function riconosciutoAllaPorta(l, c, righe = []) {
   };
   cartaCronista.mostra({
     titolo: 'Riconosciuto',
-    testo: `Un soldato ti guarda due volte, poi chiama gli altri. «Lo conosco: serve i nemici della ${c.nome}.» Le aste si abbassano verso di te.`,
+    testo: perche === 'taglia' ? `Un soldato ti guarda due volte, poi grida: «È lui! C'è una taglia sulla sua testa!» Le aste si abbassano verso di te.`
+      : perche === 'odio' ? `«Fermo. La ${c.nome} ha dato ordine di prenderti.» Le aste si abbassano verso di te.`
+      : `Un soldato ti guarda due volte, poi chiama gli altri. «Lo conosco: serve i nemici della ${c.nome}.» Le aste si abbassano verso di te.`,
     righe,
     opzioni: [
       { testo: 'Combattere le guardie', scegli: () => combatti() },
@@ -3317,7 +3529,7 @@ function* costruisciVillaggi(cx, cz, ter) {
   }
   if (capanne.length) out.push(yield* createCapanneAPezzi(suoloMondo, capanne, cx, cz, carta));
   // Luoghi di passo (passi3d.js): segno dei valichi, posti di guardia, ospizi, accampamenti; un oggetto solo per blocco.
-  const passi = luoghiDiPasso(carta).filter((l) => Math.abs(l.x - cx) <= half + raggioPasso(l) + 50 && Math.abs(l.z - cz) <= half + raggioPasso(l) + 50);
+  const passi = [...luoghiDiPasso(carta), ...accampamentiAssedio()].filter((l) => Math.abs(l.x - cx) <= half + raggioPasso(l) + 50 && Math.abs(l.z - cz) <= half + raggioPasso(l) + 50);
   if (passi.length) out.push(yield* createPassiAPezzi(suoloMondo, passi, cx, cz, carta));
   // M8, passo 3: i monasteri sono rocche che hanno cambiato tipo, quindi hanno già il terrapieno e il poligono del
   // piano; `costruisciRocche` li salta e li costruiamo qui, con la stessa regola di inclusione delle rocche.
@@ -3404,7 +3616,7 @@ function* preparaMondo(desc) {
       ...(carta.siti || []).filter((s) => s.tipo === 'rovina' || s.tipo === 'abbandonato').map((s) => pianoDelSito(s, 0.45)),
       // Grotte e luoghi del fantastico: cerchio ancora più stretto, stanno dentro il paesaggio che li circonda.
       ...(carta.siti || []).filter((s) => s.tipo === 'grotta' || s.tipo === 'fantastico').map((s) => pianoDelSito(s, 0.4)),
-      ...luoghiDiPasso(carta).map((l) => pianoDelPasso(l))], mare: true,
+      ...[...luoghiDiPasso(carta), ...accampamentiAssedio()].map((l) => pianoDelPasso(l))], mare: true,
   }, MS_PEZZO);
   const legna = contaLegna(posVeg, meta.cellSize * (meta.cols - 1) / 2);   // per il fuoco del campo
   yield 'posizione vegetazione';
@@ -3873,7 +4085,8 @@ async function init() {
   }
 
   // Casate generate dalla Carta (anticipo di G3): la casata di partenza ha lo stesso nome di vegliaNomeCasata.
-  casate = carta ? generaCasate(carta) : null;
+  preparaCronaca(ripresa ? Save.cronacaSalvata : null);   // G4: le casate come sono oggi (il mondo che si muove)
+  Save.statoCronaca = statoCronaca;
   collegaNotizie();
   controllaIncarichiAlCaricamento();
   preparaConoscenza();
@@ -3928,6 +4141,8 @@ async function init() {
     /** M7, passo 9: ricentra il blocco (su { x, z } del mondo, o sul cavaliere) — per il percorso di prova. */
     cambiaBlocco: (x, z) => cambiaBlocco(Number.isFinite(x) && Number.isFinite(z) ? { x, z } : null),
     get cambiBlocco() { return { quanti: cambiBlocco, ms: msCambioBlocco, totale: msTotaleBlocco, inCorso: !!preparazione, ultimo: ultimoCambio }; },
+    /** G4: il mondo che si muove (prove dalla console): vista viva, stato, accampamenti, e il punto d'aggancio delle notizie. */
+    get casate() { return casate; }, get cronaca() { return cronacaStato; }, accampamenti: () => accampamentiAssedio(), sappiFatto: (f) => sappiFatto(f),
   };
 
   creaLegenda();
@@ -5159,6 +5374,7 @@ function frame(now) {
     tScambio = null;
   }
   if (camminoCarta.attivo && !cartaViaggio.aperta && !cartaCronista.aperta) camminoCarta.aggiorna(dtReale);   // viaggio sulla Carta (G2)
+  aggiornaCronaca();                       // G4: il mondo che si muove (un giro al più per fotogramma)
   avanzaVista();                           // vista dalle alture (G2, passo 5): un pezzo per fotogramma
   if (cartaVista.aperta) return;           // la Carta copre tutto: niente tempo di gioco, niente disegno
   if (provaAutomatica && knight && caricamento.hidden && (attesaProva += dt) > 3) { provaAutomatica = false; avviaPercorso(); }

@@ -161,8 +161,11 @@ Maestro.
 Il contrasto col cavaliere è voluto: lui è il personaggio del giocatore ed è rifinito, la gente intorno no.
 Livello di dettaglio deciso dall'utente (novembre 2026): «arti visibili, testa e capigliatura diverse, niente
 riflessi, vestiti definiti e altri particolari che hai fatto sul cavaliere».
-- **Forma**: tronco tornito (`LatheGeometry`) schiacciato in profondità, gambe con ginocchio e scarpa, braccia
-  con spalla tonda, gomito piegato a riposo e mano, collo e **testa staccata**. Le braccia si staccano dal corpo
+- **Forma** (dal 4/12/2026, sulla base del corpo unico del cavaliere): tronco, collo e testa in un solido ad anelli
+  (tunica con l'orlo appena svasato, collo, mento, cranio); gambe e braccia nascono dentro il tronco e alle giunture
+  l'oscillazione sfuma per vertice (`aSetPeso`: niente arti staccati né spalle a palla); l'orlo della tunica segue
+  un poco le cosce, davanti più che dietro. Stessa animazione nello shader, stessi snodi, 1.251 triangoli a persona
+  (prima 1.282), sempre una chiamata per tutte. Prima: tronco tornito, spalla tonda e testa staccata. Le braccia si staccano dal corpo
   di ~12°: a piombo sui fianchi sembravano appese. Proporzioni dal cavaliere (anca 0,90 m, spalla 1,40 m,
   testa 1,60 m), adulto di ~1,72 m, bambino a ~0,65.
 - **Capigliatura**: guscio sul cranio il cui bordo inferiore cambia quota secondo la direzione — attaccatura sulla

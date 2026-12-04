@@ -60,6 +60,9 @@ const Save = {
   statoScena: null,
   // Dopo un caricamento: la scena salvata (o null), letta dal motore 3D per riposizionare il cavaliere.
   scenaSalvata: null,
+  // G4: il mondo che si muove. Impostata dal motore 3D: () => { seme, passo0, stato } | null; dopo un caricamento, quella letta.
+  statoCronaca: null,
+  cronacaSalvata: null,
 
   // ─── Costruzione blob ────────────────────────────────────────────────
 
@@ -79,6 +82,7 @@ const Save = {
       conoscenza: (typeof Conoscenza !== 'undefined') ? Conoscenza.toJSON() : null,
       guida: (typeof Guida !== 'undefined') ? Guida.toJSON() : null,        // usanze del regno: note già spiegate
       scena: (typeof this.statoScena === 'function') ? this.statoScena() : null,
+      cronaca: (typeof this.statoCronaca === 'function') ? this.statoCronaca() : null,
     };
   },
 
@@ -169,6 +173,7 @@ const Save = {
     this.modalita = blob.modalita || 'libera';
     this.mondo = blob.mondo || 'generato';
     this.scenaSalvata = blob.scena || null;
+    this.cronacaSalvata = blob.cronaca || null;
     return true;
   },
 

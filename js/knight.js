@@ -206,31 +206,38 @@ const Knight = {
   /** Ha di che accendere un fuoco (acciarino alla cintura). */
   haAcciarino() { return !!(this.equip.cintura && Items.catalog[this.equip.cintura]?.fuoco); },
 
+  // G4: prezzi secondo la stima della fazione del luogo (REPUTAZIONE.prezzi, js/mondo/fazioni.js): lo imposta chi apre
+  // la bottega (non si salva). Chi ti stima ti vende per meno e ti paga di più; chi diffida il contrario.
+  fattorePrezzi: 1,
+  prezzo(base) { return Math.max(1, Math.round(base * this.fattorePrezzi)); },
+  ricavo(base) { return Math.max(0, Math.round(base * (2 - this.fattorePrezzi))); },
+
   compra(nome) {
     const it = Items.catalog[nome];
     if (!it) return { ok: false, testo: 'Questo non è in vendita.' };
+    const prezzo = this.prezzo(it.prezzo);
     if (it.slot === 'provviste') {
       if (this.zainoPieno()) return { ok: false, testo: this.cavallo ? 'Zaino e bisacce sono pieni.' : 'Lo zaino è pieno.' };
-      if (this.oro < it.prezzo) return { ok: false, testo: `Servono ${it.prezzo} oro.` };
-      this.oro -= it.prezzo;
+      if (this.oro < prezzo) return { ok: false, testo: `Servono ${prezzo} oro.` };
+      this.oro -= prezzo;
       this.zaino.push(nome);
-      return { ok: true, testo: `Metti nello zaino: ${nome} (−${it.prezzo} oro).` };
+      return { ok: true, testo: `Metti nello zaino: ${nome} (−${prezzo} oro).` };
     }
     const vecchio = this.equip[it.slot];
     const permuta = vecchio ? Items.rivendita(vecchio) : 0;
-    if (this.oro + permuta < it.prezzo) return { ok: false, testo: `Servono ${it.prezzo} oro.` };
-    this.oro += permuta - it.prezzo;
+    if (this.oro + permuta < prezzo) return { ok: false, testo: `Servono ${prezzo} oro.` };
+    this.oro += permuta - prezzo;
     this.equip[it.slot] = nome;
     return { ok: true, testo: vecchio
-      ? `Prendi ${nome} e lasci ${vecchio} in permuta (−${it.prezzo - permuta} oro).`
-      : `Prendi ${nome} (−${it.prezzo} oro).` };
+      ? `Prendi ${nome} e lasci ${vecchio} in permuta (−${prezzo - permuta} oro).`
+      : `Prendi ${nome} (−${prezzo} oro).` };
   },
 
   /** Vende ciò che si indossa in uno slot, o l'oggetto `i` dello zaino (slot = 'zaino'). */
   vendi(slot, i) {
     const nome = slot === 'zaino' ? this.zaino[i] : this.equip[slot];
     if (!nome || !Items.catalog[nome]) return { ok: false, testo: 'Nessuno lo compra.' };
-    const v = Items.rivendita(nome);
+    const v = this.ricavo(Items.rivendita(nome));
     if (slot === 'zaino') this.zaino.splice(i, 1); else this.equip[slot] = null;
     this.oro += v;
     return { ok: true, testo: `Vendi ${nome} (+${v} oro).` };
@@ -240,12 +247,12 @@ const Knight = {
   compraCavallo(id) {
     const m = Items.MOUNTS[id];
     if (!m) return { ok: false, testo: 'Non c\'è un cavallo così.' };
-    const permuta = this.cavallo ? Items.mountResale(this.cavallo.id) : 0;
-    if (this.oro + permuta < m.prezzo) return { ok: false, testo: `Servono ${m.prezzo} oro.` };
+    const permuta = this.cavallo ? Items.mountResale(this.cavallo.id) : 0, prezzo = this.prezzo(m.prezzo);
+    if (this.oro + permuta < prezzo) return { ok: false, testo: `Servono ${prezzo} oro.` };
     const vecchio = this.cavallo;
-    this.oro += permuta - m.prezzo;
+    this.oro += permuta - prezzo;
     this.cavallo = Items.makeMount(id);
-    return { ok: true, testo: vecchio ? `Prendi un ${m.nome} e lasci il ${vecchio.nome} in permuta.` : `Prendi un ${m.nome} (−${m.prezzo} oro).` };
+    return { ok: true, testo: vecchio ? `Prendi un ${m.nome} e lasci il ${vecchio.nome} in permuta.` : `Prendi un ${m.nome} (−${prezzo} oro).` };
   },
 
   /** Vende il cavallo. */
@@ -253,7 +260,7 @@ const Knight = {
     if (!this.cavallo) return { ok: false, testo: 'Non hai un cavallo.' };
     const troppe = this.zaino.length - Items.ZAINO_POSTI - (typeof Seguito !== 'undefined' ? Seguito.postiExtra() : 0);
     if (troppe > 0) return { ok: false, testo: `Le bisacce non sono vuote: nello zaino non ci stanno ${troppe === 1 ? 'una cosa' : troppe + ' cose'}. Usa o vendi prima qualcosa.` };
-    const v = Items.mountResale(this.cavallo.id), nome = this.cavallo.nome;
+    const v = this.ricavo(Items.mountResale(this.cavallo.id)), nome = this.cavallo.nome;
     this.cavallo = null; this.inSella = false;
     this.oro += v;
     return { ok: true, testo: `Vendi il ${nome} (+${v} oro).` };

@@ -135,7 +135,8 @@ Nel codice di oggi [Probabile, da confermare con le misure del passo 1]:
      (`onBeforeCompile`: per vertice il verso dell'oscillazione e la quota dello snodo, per istanza fase e
      ampiezza del passo), i colori di veste, pelle e capelli e la capigliatura sono attributi di istanza, la
      corporatura sta nella matrice di istanza; elmo e lancia delle guardie stanno nella stessa geometria e si
-     chiudono in un punto per chi non li porta. 1.070 triangoli a persona (17.120 per 16, **+2,3 %** dei triangoli
+     chiudono in un punto per chi non li porta. 1.070 triangoli a persona (1.282 con gli attrezzi dei
+     viandanti; 1.251 col corpo unico del 4/12/2026, nel borgo di prova 115 chiamate e 632 mila triangoli prima e dopo) (17.120 per 16, **+2,3 %** dei triangoli
      di scena nel borgo). La geometria si rifà per Scena, perché porta gli attributi di istanza, e `libera()` la
      pulisce col resto di `abitanti.object`; il **materiale è uno solo per tutta la partita**
      (`userData.condivisa`, PR #231), così il cambio di blocco non ricompila lo shader. Verificato in headless:
@@ -536,3 +537,11 @@ vicino al più lontano (ordinamento per secchi da 1 m, lineare, array riusati pe
 prima. Headless (swiftshader: i pixel li calcola il processore, quindi i pixel coperti si vedono nel tempo), bosco
 59500, 44500, solo i modelli 3D della vegetazione, somma di 8 direzioni: `main` 457 e 452 ms, dopo 412 e 406 ms (−10 %).
 Tutta la scena: 1 589 contro 1 592–1 675 ms, dentro il rumore.
+
+### Cespuglio medio lontano (04/12/2026)
+
+Il cespuglio a dettaglio medio (fino a 160 m, ~400 istanze nel bosco) ha ora un terzo livello oltre i 60 m: lo stesso
+cespuglio senza le schegge del bordo, che a quella distanza non arrivano a un pixel. I numeri a caso del livello medio sono
+registrati e riletti, così i ciuffi restano negli stessi posti e il passaggio a 60 m non fa saltare la forma; le altre 19
+specie restano identiche al bit (verifica in Node). Triangoli per cespuglio 124/132 → 80. Headless nel bosco, media di 8
+direzioni: cespugli medi 52 → 34 mila triangoli, totale 836 → 818 mila (−2 %), chiamate 144 → 146 (un livello in più).
