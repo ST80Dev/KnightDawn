@@ -407,6 +407,7 @@ let nonSalvare = false;                   // true mentre si torna al menu dopo a
 /** Stato di una partita nuova. Storia: il garzone della Veglia. Libera: Cavaliere Errante già armato, fuori Veglia. */
 function nuovaPartitaDati(m, nome) {
   Save.partita = Save.nuovaIdentita();
+  Save.ripresaDiProva = false;
   Knight.init(nome || nomeCasuale());
   Calendar.init();
   if (typeof Events !== 'undefined' && Events.reset) Events.reset();
@@ -2274,6 +2275,7 @@ function mostraLaMorte({ causa = 'scontro', nemico = null, anteprima = false } =
     ],
     cronaca: anteprima && !d.cronaca.length ? ['(esempio) Prima battaglia: lupo, vittoria, Salute −12.', '(esempio) Una riga dal diario del cavaliere.'] : d.cronaca,
     righe: anteprima ? ['Anteprima (?morte): nessun salvataggio è stato toccato.']
+      : storia && Save.infoRiserva(Save.mondo) ? ['La storia è chiusa. Fase di prova: puoi riprenderla una volta sola dall\'ultimo salvataggio («Riprendi (prova)», anche dal menu).']
       : storia ? ['La storia è chiusa: il salvataggio è cancellato e questo cavaliere non si riprende, nemmeno da un file scaricato prima.']
         : ['Modalità Libera: puoi rialzarti e continuare le prove.'],
     opzioni: [
@@ -2281,10 +2283,23 @@ function mostraLaMorte({ causa = 'scontro', nemico = null, anteprima = false } =
         Knight.salute.cur = Math.max(Knight.salute.cur, Math.round(Knight.salute.max / 2));
         s.chiudi(); morteAperta = false; cronista = null; salvaOra();
       } }]),
+      ...(storia && !anteprima && Save.infoRiserva(Save.mondo) ? [{ testo: 'Riprendi (prova)', scegli: () => riprendiDiProva() }] : []),
+      ...(anteprima && Save.RISERVA_DI_PROVA ? [{ testo: 'Riprendi (prova)', scegli: () => messaggio('Anteprima: nessuna copia di riserva da riprendere.') }] : []),
       ...(storia ? [{ testo: 'Nuova storia', scegli: () => nuovaStoria() }] : []),
       { testo: 'Torna al menu', scegli: () => tornaAlMenu() },
     ],
   });
+}
+
+/** «Riprendi (prova)»: la copia di riserva, una volta sola, dichiarata come ripresa di prova (Save.RISERVA_DI_PROVA). */
+function riprendiDiProva() {
+  if (!window.confirm('Ripresa di prova: la Storia riparte dall\'ultimo salvataggio prima della morte. Si può fare una volta sola: '
+    + 'se il cavaliere muore di nuovo, la storia si chiude per sempre. Continuare?')) return;
+  if (!Save.riprendiRiserva(Save.mondo)) { messaggio('La copia di riserva non c\'è più.'); return; }
+  const url = new URL(window.location.href);
+  for (const k of ['seme', 'terreno', 'libera', 'carta', 'centro', 'visita', 'morte', 'rango']) url.searchParams.delete(k);
+  url.searchParams.set('storia', '');
+  window.location.replace(url);
 }
 
 /** «Nuova storia» dalla fine partita: una partita Storia nuova (seme e nome a caso), senza passare dal menu. */
@@ -3546,6 +3561,7 @@ async function sceltaDiAvvio() {
   return mostraMenuAvvio({
     partite,
     esporta: (m, mondo) => Save.esporta(m, mondo),
+    riserve: Object.fromEntries(['generato', 'nordmarche'].map((mo) => [mo, Save.infoRiserva(mo)]).filter(([, v]) => v)),
     leggiFile: (testo) => Save.leggiFile(testo),
   });
 }
@@ -3564,6 +3580,7 @@ async function init() {
   const slot = Save.slotAutosave(modalita, Save.mondo);
   // Partita da file: entra nello slot della sua modalità e del suo mondo (se localStorage lo permette) e si riprende da lì.
   if (scelta.importa) Save.importa(modalita, scelta.importa, Save.mondo);
+  if (scelta.riserva) Save.riprendiRiserva(Save.mondo);   // ripresa di prova: la copia torna nello slot della Storia
   const ripresa = scelta.importa ? Save.applyBlob(scelta.importa.data) : !scelta.nuova && await Save.load(slot);
   if (!ripresa) {
     if (!SENZA_SALVATAGGI) await Save.delete(slot);

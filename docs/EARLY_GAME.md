@@ -230,6 +230,11 @@ lavorando.
     ricarica** («è morto: la sua storia è chiusa»). Limiti: i file scaricati prima di questa versione non hanno
     l'identità e si caricano ancora; il registro sta nel browser, quindi un altro browser o la cancellazione dei dati
     del sito lo svuotano. I file restano dell'utente: il gioco non li tocca. Le partite Libere non hanno fine.
+  - **Copia di riserva in fase di prova** (decisa il 4/12/2026). Alla morte, prima di chiudere la Storia, si conserva
+    l'ultimo salvataggio; dalla pagina di fine partita («Riprendi (prova)») o dal menu d'avvio («Riprendi in prova»)
+    si riprende **una volta sola**, dichiarandolo. La partita ripresa riparte con almeno 30 di Salute ed è segnata:
+    alla morte successiva nessuna copia. Dopo l'uso la copia sparisce. Gioco definitivo: `RISERVA_DI_PROVA = false`
+    in `js/save.js` e la copia non si fa più.
 - [TBD] Catalogo oggetti iniziali (armi/armature/cavalli) con prezzo base.
 - [TBD] Scelta dell'arco (Missione/Sandbox/Campagna, GDD §2): per ora default
   Sandbox; si aggancia qui quando si affronta S8.
