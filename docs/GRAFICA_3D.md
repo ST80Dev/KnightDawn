@@ -133,6 +133,15 @@ Maestro.
   alle giunture (spalla, collo, anca, ginocchio, gomito). Spalle a 0,19 m (prima 0,255) con la spalla del giaco che segue il braccio (profilo continuo collo-spalla-braccio), collo corto dentro il colletto del
   giaco, testa con barba, occhi, naso e sopracciglia come masse. Scudiero: 6 010 → **4 766** triangoli, 56 → **12**
   chiamate. Se l'utente approva: gli altri sei ranghi sulla stessa base, poi le persone dei borghi.
+- **Corpo unico per i sette ranghi** (4/12/2026, approvato lo Scudiero: «procedi con gli altri ranghi»). Sempre con
+  `&corpo=nuovo`. Tre pelli sullo stesso scheletro, una chiamata ciascuna: stoffa, cuoio, pelle e maglia (opache);
+  ferro (lucido: piastre di gambe dall'Esperto, di braccia e spallacci dal Maestro, gorgiera dal Veterano, cervelliera e
+  bacinetti); sopravveste col materiale della livrea (`applicaLivrea` invariata). Camaglio di maglia dalle spalle al capo,
+  aperto sul viso (Errante, Esperto, Maestro). Elmi chiusi di Veterano e Leggenda: quelli del modello a pezzi, abbassati
+  con la testa. Mantello stretto alle spalle nuove e un po' inclinato all'indietro. Misure (modello a pezzi → corpo
+  unico, triangoli e chiamate): Garzone 4 454/39 → 3 668/1, Scudiero 6 010/56 → 4 902/11, Errante 9 002/59 → 8 798/16,
+  Esperto 10 570/70 → 9 214/14, Maestro 14 922/84 → 10 290/15, Veterano 14 284/73 → 9 128/20, Leggenda 14 764/84 →
+  9 608/31.
 - **C — quando esisteranno quei livelli (G4, S5):** stendardo del Capitano.
 
 ## Persone dei borghi (`js/3d/persone3d.js`) — fatto, da provare dall'utente
