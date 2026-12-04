@@ -498,7 +498,13 @@ minuti reali di corsetta) passano ~3,5 ore, come per un escursionista vero e qua
 conta la salita (regola tipo Naismith). **La Carta è allineata alla Scena**: 1 km di corsetta costa ~37
 minuti di gioco in entrambe (a piedi ~14 km al giorno; a cavallo ~28), così andare di persona non è mai una
 penalità di calendario: costa solo tempo reale. **Niente salti di tempo senza motivo** [deciso con
-l'utente]: Avanza (tasto T) resta solo per i test. Il tempo passa muovendosi, agendo o riposando (R); per
+l'utente]: Avanza (tasto T) resta solo per i test, in Libera. In Storia T è **Attendi** (4/12/2026, idea
+dell'utente; `js/attesa.js`): fermi, a piedi o in sella, un Passo alla volta che scorre davvero (calendario, fame,
+paghe, mondo, notizie, scadenze); un poco di Forza (+4 a Passo all'aperto, +6 al riparo, meno del sonno; niente effetti
+del sonno); all'aperto il rischio d'incontro di un Passo di viaggio (meno al fuoco, nessuno nei luoghi sicuri), la terra
+nemica come in viaggio, il gelo di notte senza fuoco nei biomi freddi; T tenuto o premuto due volte apre il menu (fino a
+Vespri, fino all'alba, più Passi); l'attesa si ferma da sola a un incontro o a una notizia, e il riassunto va negli avvisi.
+Il tempo passa muovendosi, agendo, attendendo o riposando (R); per
 arrivare a un'ora precisa (un incontro a Vespri, le porte del borgo) ci saranno azioni con un motivo e un
 luogo: aspettare all'osteria, fare la guardia, appostarsi. La notte di solito si salta dormendo; chi resta
 sveglio la vede passare in ~54 minuti reali, al buio e con incontri più rischiosi: vegliare è una scelta. A ogni ora canonica il mondo

@@ -36,14 +36,24 @@
 //                                   con probabilità `agguato`), ricomincia (il carro non c'è più dopo un salvataggio)
 //        { scorta: true, insegui: true, vicino } inseguire il carro legato: esiti raggiunto (entro `vicino` m, 30),
 //                                   arrivato e sparito (è scappato), abbandonato (oltre `lontano` m), ricomincia
+//        { covo: true, entro }      il covo del cavaliere più vicino (Seguito.coviLista, G5), entro `entro` m: senza
+//                                   covi l'incarico non si offre; si arriva come a un sito
+//        { approdo: true, entro }   il capo di una tratta d'acqua più vicino (carta.traghetti, ctx.trovaApprodo): senza
+//                                   approdi entro `entro` m l'incarico non si offre; si arriva come a un sito
+//        { approdo: 'altra' }       l'altra riva della stessa tratta (ci si va con «Imbarcati», il passaggio di G2)
 // ore:   'giorno' (Prima–Nona) | 'sera' (da Vespri) | 'notte' (da Compieta): la tappa si apre solo allora
 // attende: la tappa è aperta ma si gioca solo quando le tappe elencate sono fatte (passi in ordine libero)
 // Scelta = { text, prereq(ctx), prereqLabel, serveFatto, minuti, effects, racconto, reply, fatto,
 //            vai: 'tappa' | ['tappa', …] | 'chiusa' (tappa fatta, nessuna nuova) | 'riuscito' | 'fallito',
-//            ricompensa (per questa fine),
+//            ricompensa (per questa fine; oltre a oro, onore, esperienza, fatto, rep, oggetto: insegna = punti di
+//              crescita all'apprendista (Seguito.insegna), covo = { struttura?, cassa? } al covo della tappa covo
+//              (Seguito.donaAlCovo)),
 //            caso: [{ p, vai, reply, ricompensa }] | combat: { enemy, vittoria, sconfitta, fuga, resa, stallo, morte, altrimenti } }
 //   serveFatto: la scelta compare solo se il fatto è noto (lasciato da un altro incarico o evento); fatto: lo lascia.
-// Testi: {casata} e {rivale} diventano i nomi della casata committente e della sua rivale.
+// Testi: {casata} e {rivale} diventano i nomi della casata committente e della sua rivale; {alleato} quello dell'alleata.
+// Lotto 8, offerta.alleato = { entro } (committente 'casata'; sede dell'alleata entro `entro` m): l'incarico si offre solo se la casata del luogo ha un'alleata con la
+//   sede raggiungibile (ctx.alleatiDi(id) → [id], ctx.sedeDi(id) → { id: 'l<n>', x, z }; la più vicina); una tappa
+//   dove: { porta, luogo: 'alleato' } si gioca a quella porta della sede dell'alleata.
 //
 // Esperienza (docs/EARLY_GAME.md §2): decisa ma non ancora in codice. Le ricompense la portano già; il motore la passa a
 // Knight.aggiungiEsperienza(punti, chiave) se esiste, altrimenti la mette da parte in `espInAttesa` (nel salvataggio).
@@ -69,6 +79,7 @@ const Incarichi = {
     errante: (rischio) => ({ oro: 8 * rischio, onore: 2, esperienza: 6 * rischio, rep: 3 }),
   },
   RINUNCIA: { rep: { committente: -1 } },
+  GENERI: ['azione', 'consiglio', 'mediazione', 'addestramento', 'covo'],   // def.genere (assente: azione), per l'età (G6)
   STIMA_GUERRA: 2,        // REPUTAZIONE.azioni.difesa (fazioni.js): combattere per una casata nella sua guerra  // costo predefinito della rinuncia (in più: Onore −1 dal rischio 3)
   OFFERTE_PER_LUOGO: 3,
   RAGGIO_ARRIVO: 70,
@@ -112,6 +123,7 @@ const Incarichi = {
     const n = chi && chi.notizia;
     return s.replace(/\{casata\}/g, (chi && chi.committente && chi.committente.nome) || 'il signore')
       .replace(/\{rivale\}/g, (chi && chi.rivale && chi.rivale.nome) || 'i loro nemici')
+      .replace(/\{alleato\}/g, (chi && chi.alleato && chi.alleato.nome) || 'gli alleati')
       .replace(/\{luogoNotizia\}/g, (n && n.nomeLuogo) || 'laggiù');
   },
   /** Committente e rivale per un'offerta in questo luogo. */
@@ -126,7 +138,24 @@ const Incarichi = {
       const nemico = g ? { id: g.contro, nome: ctx.nomeCasata ? ctx.nomeCasata(g.contro) : g.contro } : null;
       return { committente: g ? c : null, rivale: nemico, notizia, guerra: g ? g.id : null };
     }
-    return { committente: c || null, rivale: (c && ctx.rivaleDi && ctx.rivaleDi(c.id)) || null, notizia };
+    const rivale = (c && ctx.rivaleDi && ctx.rivaleDi(c.id)) || null;
+    if (def.offerta && def.offerta.alleato) return { committente: c || null, rivale, notizia, alleato: c ? this._alleatoPer(c, ctx, def.offerta.alleato.entro) : null };
+    return { committente: c || null, rivale, notizia };
+  },
+  /** Lotto 8: l'alleata della casata `c` con la sede raggiungibile più vicina al luogo → { id, nome, sede } o null. */
+  _alleatoPer(c, ctx, entro) {
+    if (!ctx.alleatiDi || !ctx.sedeDi) return null;
+    const luogo = ctx.luogo;
+    let meglio = null, dm = Infinity;
+    for (const id of ctx.alleatiDi(c.id) || []) {
+      const sede = ctx.sedeDi(id);
+      if (!sede || sede.id === luogo.id) continue;
+      if (ctx.raggiungibile && !ctx.raggiungibile(luogo, sede)) continue;
+      const d = Math.hypot(sede.x - luogo.x, sede.z - luogo.z);
+      if (entro != null && d > entro) continue;
+      if (d < dm) { dm = d; meglio = { id, nome: ctx.nomeCasata ? ctx.nomeCasata(id) : id, sede: { id: sede.id, x: sede.x, z: sede.z } }; }
+    }
+    return meglio;
   },
   /**
    * G4: la notizia a cui si lega un'offerta (offerta.notizia = { tipi, entro, eta, casata: 'qui', voce }): il fatto più
@@ -176,12 +205,50 @@ const Incarichi = {
     }
     return riserva ? riserva.s : null;
   },
+  /**
+   * Lotto 8: il capo d'approdo più vicino a `da` entro `entro` m (carta.traghetti: tratte { tipo, a, b } con i capi
+   * { px, pz } sulla riva; `va(capo)` → raggiungibile). → { x, z, tipo: 'approdo', id: '<tratta>.<a|b>', passaggio,
+   * altra: { x, z, tipo: 'approdo', id } } o null. I capi senza punto di riva (px) non contano.
+   */
+  approdoVicino(traghetti, entro, da, va) {
+    if (!da || !traghetti) return null;
+    let meglio = null, dm = Infinity;
+    traghetti.forEach((t, i) => {
+      for (const [k, capo, altro] of [['a', t.a, t.b], ['b', t.b, t.a]]) {
+        if (!capo || capo.px == null || !altro || altro.px == null) continue;
+        const d = Math.hypot(capo.px - da.x, capo.pz - da.z);
+        if (d > (entro == null ? Infinity : entro) || d >= dm || (va && !va({ x: capo.px, z: capo.pz }))) continue;
+        dm = d;
+        meglio = { x: capo.px, z: capo.pz, tipo: 'approdo', id: i + '.' + k, passaggio: t.tipo,
+          altra: { x: altro.px, z: altro.pz, tipo: 'approdo', id: i + '.' + (k === 'a' ? 'b' : 'a') } };
+      }
+    });
+    return meglio;
+  },
+  _approdo(ctx, entro, da) { return ctx && ctx.trovaApprodo ? ctx.trovaApprodo(entro, da) : null; },
 
   // ─── Offerte ───────────────────────────────────────────────────────────────
   aperto(id) { return this.attivi.find(a => a.id === id) || null; },
   _finito(def, luogoId) {
     return this.chiusi.some(c => c.id === def.id && c.esito !== 'annullato' && (!def.perLuogo || c.luogo === luogoId));
   },
+  // G6 (seguito di G5): i covi del cavaliere e l'apprendista. ctx.seguito per la verifica, se no il globale Seguito.
+  _seguito(ctx) { return (ctx && ctx.seguito) || (typeof Seguito !== 'undefined' ? Seguito : null); },
+  /** Il covo del cavaliere più vicino a `da`, entro `entro` m: { x, z, tipo, id, covo: true } o null. */
+  covoVicino(ctx, entro, da) {
+    const S = this._seguito(ctx);
+    if (!S || typeof S.coviLista !== 'function' || !da) return null;
+    let meglio = null, dm = Infinity;
+    for (const c of S.coviLista()) {
+      const d = Math.hypot(c.x - da.x, c.z - da.z);
+      if (d <= (entro || Infinity) && d < dm) { dm = d; meglio = c; }
+    }
+    if (!meglio) return null;
+    const covo = typeof S.covo === 'function' ? S.covo(meglio.id) : null;
+    return { x: meglio.x, z: meglio.z, tipo: (covo && covo.sito && covo.sito.tipo) || 'covo', id: meglio.id, covo: true };
+  },
+  /** L'apprendista c'è, vivo (con il cavaliere o al covo)? */
+  _apprendista(ctx) { const S = this._seguito(ctx), a = S && S.apprendista; return !!(a && !(a.salute <= 0)); },
   /** Il luogo va bene per questa offerta? */
   _luogoVa(def, luogo) {
     const d = def.offerta.dove, quale = d.luogo || 'partenza';
@@ -199,7 +266,9 @@ const Incarichi = {
   },
   /** L'offerta c'è in questa finestra di giorni, in questo luogo? (stabile: non cambia riaprendo la porta) */
   _inFinestra(def, luogoId) {
-    const p = def.offerta.prob == null ? 1 : def.offerta.prob;
+    // Età del cavaliere (G6): Archi.pesoIncarico(genere) moltiplica la probabilità (in vecchiaia meno azione, più consiglio).
+    const peso = typeof Archi !== 'undefined' && typeof Archi.pesoIncarico === 'function' ? Archi.pesoIncarico(def.genere || 'azione') : 1;
+    const p = Math.min(1, (def.offerta.prob == null ? 1 : def.offerta.prob) * (peso == null ? 1 : peso));
     if (p >= 1) return true;
     const giorno = Math.floor(this.minutiOra() / this.MINUTI_GIORNO);
     const finestra = Math.floor(giorno / (def.offerta.durata || 3));
@@ -216,8 +285,12 @@ const Incarichi = {
     if ((def.esclude || []).some(id => this.aperto(id))) return false;
     if (!this._inFinestra(def, luogo.id)) return false;
     if (def.requisiti && !def.requisiti(ctx)) return false;
+    if (def.serveApprendista && !this._apprendista(ctx)) return false;
+    if (Object.values(def.tappe).some(t => t.dove.covo && !this.covoVicino(ctx, t.dove.entro, luogo))) return false;
+    if (Object.values(def.tappe).some(t => t.dove.approdo === true && !this._approdo(ctx, t.dove.entro, luogo))) return false;
     if (def.committente === 'casata' && !this.chiPer(def, ctx).committente) return false;
     if (def.offerta.notizia && !this._notiziaPer(def, ctx)) return false;
+    if (def.offerta.alleato && !this.chiPer(def, ctx).alleato) return false;
     // G4: una casata affida incarichi fino al rischio che la sua stima permette (ctx.contratti(id) → rischio massimo,
     // gradoDi(stima).contratti in fazioni.js; 0 = nessuno).
     if (def.committente === 'casata' && ctx.contratti) {
@@ -288,6 +361,8 @@ const Incarichi = {
     if (!def || !def.arco || !origine || this.aperto(id)) return null;
     ctx = Object.assign({}, ctx, { luogo: origine });
     for (const t of Object.values(def.tappe)) if (t.dove.sito && !(ctx.trovaSito && ctx.trovaSito(t.dove.sito, t.dove.entro, origine))) return null;
+    if (Object.values(def.tappe).some(t => t.dove.covo && !this.covoVicino(ctx, t.dove.entro, origine))) return null;
+    if (Object.values(def.tappe).some(t => t.dove.approdo === true && !this._approdo(ctx, t.dove.entro, origine))) return null;
     return this._istanza(def, ctx, origine);
   },
   _istanza(def, ctx, luogo) {
@@ -295,11 +370,21 @@ const Incarichi = {
     const ist = { id, aperte: [].concat(def.inizio), fatte: [], origine: { id: luogo.id, x: luogo.x, z: luogo.z },
       committente: chi.committente && { id: chi.committente.id, nome: chi.committente.nome },
       rivale: chi.rivale && { id: chi.rivale.id, nome: chi.rivale.nome },
+      alleato: chi.alleato ? { id: chi.alleato.id, nome: chi.alleato.nome } : null,
       notizia: chi.notizia && { id: chi.notizia.id, tipo: chi.notizia.tipo, x: chi.notizia.x, z: chi.notizia.z,
         nomeLuogo: chi.notizia.nomeLuogo || null },
       inizio: ora, scade: def.scadenza && !def.arco ? ora + def.scadenza : null, legami: {}, dentro: {} };
     for (const [tid, t] of Object.entries(def.tappe)) {
       if (t.dove.sito) { const s = ctx.trovaSito(t.dove.sito, t.dove.entro, luogo); ist.legami[tid] = { x: s.x, z: s.z, tipo: s.tipo, id: s.id }; }
+      if (t.dove.covo) ist.legami[tid] = this.covoVicino(ctx, t.dove.entro, luogo);
+      // Lotto 8: l'approdo (una riva sola per incarico) e l'altra riva della stessa tratta.
+      if (t.dove.approdo === true) {
+        const ap = this._approdo(ctx, t.dove.entro, luogo);
+        ist.legami[tid] = { x: ap.x, z: ap.z, tipo: 'approdo', id: ap.id, passaggio: ap.passaggio };
+        for (const [k, u] of Object.entries(def.tappe)) if (u.dove.approdo === 'altra') ist.legami[k] = { ...ap.altra, passaggio: ap.passaggio };
+      }
+      // Lotto 8: la porta della sede dell'alleata (si gioca lì, la meta sulla Carta è quella).
+      if (t.dove.porta && t.dove.luogo === 'alleato' && chi.alleato) ist.legami[tid] = { ...chi.alleato.sede, tipo: 'porta' };
       // G4: dove è accaduto il fatto della notizia (tappa dove: { notizia: true }); si arriva come a un sito.
       if (t.dove.notizia && ist.notizia) ist.legami[tid] = { x: ist.notizia.x, z: ist.notizia.z, tipo: 'notizia', id: ist.notizia.id };
     }
@@ -335,7 +420,9 @@ const Incarichi = {
     for (const a of this.attivi) for (const tid of this.tappeAttive(a)) {
       const t = this.tappa(a, tid);
       if (t.dove.porta !== ruolo || !this.oraVa(t.ore)) continue;
-      const qui = t.dove.luogo === 'partenza' ? luogo && luogo.partenza : luogo && luogo.id === a.origine.id;
+      const qui = t.dove.luogo === 'partenza' ? luogo && luogo.partenza
+        : t.dove.luogo === 'alleato' ? luogo && a.legami[tid] && luogo.id === a.legami[tid].id
+        : luogo && luogo.id === a.origine.id;
       if (qui) out.push({ ist: a, tid });
     }
     return out;
@@ -362,7 +449,7 @@ const Incarichi = {
           return { ist: a, tid };
         }
         continue;
-      } else if (t.dove.sito || t.dove.notizia) {
+      } else if (t.dove.sito || t.dove.notizia || t.dove.covo || t.dove.approdo) {
         const m = a.legami[tid], d = m ? Math.hypot(m.x - pos.x, m.z - pos.z) : Infinity;
         const ra = pos.raggio || this.RAGGIO_ARRIVO;      // sulla Carta (eventoDiViaggio) il passo è più lungo
         if (a.dentro[tid] && d > Math.max(this.RAGGIO_USCITA, 2 * ra)) a.dentro[tid] = false;
@@ -514,6 +601,13 @@ const Incarichi = {
     if (r.rep) {
       if (r.rep.committente && ist.committente) this._rep(ist.committente.id, r.rep.committente, ctx);
       if (r.rep.rivale && ist.rivale) this._rep(ist.rivale.id, r.rep.rivale, ctx);
+    }
+    // G6: l'apprendista cresce (insegna = punti); il covo della tappa covo riceve una struttura o oro per il custode.
+    const S = this._seguito(ctx);
+    if (r.insegna && S && typeof S.insegna === 'function') for (const riga of S.insegna(r.insegna)) log(riga);
+    if (r.covo && S && typeof S.donaAlCovo === 'function') {
+      const l = Object.values(ist.legami || {}).find(x => x && x.covo);
+      if (l) { const d = S.donaAlCovo(l.id, r.covo); if (d && d.ok) log(d.testo); }
     }
     if (typeof Knight === 'undefined') return;
     if (r.oro) Knight.oro = Math.max(0, Knight.oro + r.oro);

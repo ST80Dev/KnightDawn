@@ -90,7 +90,8 @@ function oraOfferta() {
 const oraPer = (ore) => (ore === 'notte' ? 5 : ore === 'sera' ? 4 : 1);
 
 // Contesto: un luogo adatto all'offerta, due casate rivali, un sito di ogni tipo a 2 km.
-const CASATE = { 'casata.A': { id: 'casata.A', nome: 'Casata Alfa' }, 'casata.B': { id: 'casata.B', nome: 'Casata Beta' } };
+const CASATE = { 'casata.A': { id: 'casata.A', nome: 'Casata Alfa' }, 'casata.B': { id: 'casata.B', nome: 'Casata Beta' },
+  'casata.C': { id: 'casata.C', nome: 'Casata Gamma' } };
 function luogoPer(def, id = 'L1') {
   const d = def.offerta ? def.offerta.dove : { luogo: 'borgo' }, q = d.luogo || 'partenza';
   const dp = d.oltre != null ? d.oltre + 1000 : 0;
@@ -104,13 +105,28 @@ function notiziePer(def) {
   const spp = G('CALENDAR').SECONDI_PER_PASSO;
   return () => [{ certezza: 'certa', fatto: { id: 'prova.' + def.id, tipo: n.tipi[0], passo: Incarichi.minutiOra() * 60 / spp, x: 1500, z: 0, casate: ['casata.A', 'casata.B'], nomeLuogo: 'Prova' } }];
 }
+// G6: il seguito di prova (agganci di js/seguito.js): un apprendista e un covo a 3 km dal luogo; registra cosa riceve.
+function seguitoProva(covi = [{ id: 'covo.1', x: 3000, z: 0, nome: 'Covo di prova', tipo: 'abbandonato' }], apprendista = true) {
+  return {
+    apprendista: apprendista ? { id: 'a1', nome: 'Ragazzo', crescita: 10, stadio: 0, salute: 100, dove: 'con' } : null,
+    insegnati: 0, doni: [],
+    coviLista() { return covi.map(({ id, x, z, nome }) => ({ id, x, z, nome })); },
+    covo(id) { const c = covi.find(q => q.id === id); return c ? { id, sito: { id, tipo: c.tipo, x: c.x, z: c.z } } : null; },
+    insegna(punti) { if (!this.apprendista) return []; this.insegnati += punti; return []; },
+    donaAlCovo(id, dono) { this.doni.push({ id, ...dono }); return { ok: true, testo: 'Al covo: prova.' }; },
+  };
+}
 function contesto(def, extra) {
-  return Object.assign(Events._ctx({
+  return Object.assign(Events._ctx({ seguito: seguitoProva(),
     storia: true, luogo: luogoPer(def),
     trovaSito: (tipi) => ({ x: 2000, z: 0, tipo: tipi[0] }),
     casataDi: () => CASATE['casata.A'], rivaleDi: (id) => (id === 'casata.A' ? CASATE['casata.B'] : CASATE['casata.A']),
     nomeCasata: (id) => (CASATE[id] || {}).nome || id, notizie: notiziePer(def),
     guerraDi: (id) => (id === 'casata.A' ? { id: 'guerra.1', contro: 'casata.B' } : null),
+    // Lotto 8: la casata A è alleata della C, che ha la sede a 6 km.
+    // Lotto 8: un approdo a 1,5 km, l'altra riva a 800 m d'acqua.
+    trovaApprodo: () => ({ x: 1500, z: 0, tipo: 'approdo', id: '0.a', passaggio: 'traghetto', altra: { x: 1500, z: 800, tipo: 'approdo', id: '0.b' } }),
+    alleatiDi: (id) => (id === 'casata.A' ? ['casata.C'] : []), sedeDi: (id) => (id === 'casata.C' ? { id: 'L9', x: 6000, z: 0 } : null),
   }), extra || {});
 }
 
@@ -135,6 +151,7 @@ function struttura(def) {
   if (!def.titolo) err(id, 'senza titolo');
   if (!(def.rischio >= 1 && def.rischio <= 5)) err(id, 'rischio da 1 a 5 mancante');
   if (def.committente && def.committente !== 'casata') err(id, `committente sconosciuto «${def.committente}»`);
+  if (def.genere && !Incarichi.GENERI.includes(def.genere)) err(id, `genere sconosciuto «${def.genere}»`);
   const o = def.offerta && def.offerta.dove;
   if (def.arco) {
     if (!['campagna', 'profezia'].includes(def.arco)) err(id, `arco sconosciuto «${def.arco}»`);
@@ -158,6 +175,21 @@ function struttura(def) {
     if (def.fase === 'veglia') err(id, 'notizia: nella Veglia il mondo non si muove ancora');
     if (/\{luogoNotizia\}/.test(def.offerta.voce?.testo ?? '')) err(id, 'notizia: la voce negli avvisi non riempie {luogoNotizia}');
   } else if (JSON.stringify(def, (k, v) => (typeof v === 'function' ? undefined : v)).includes('{luogoNotizia}')) err(id, '{luogoNotizia} senza notizia');
+  // G6: ricompense per il seguito. insegna solo con serveApprendista; covo solo con una tappa al covo.
+  const ricompense = [def.ricompensa, def.fallimento, ...Object.values(tappe).flatMap(t => (t.opzioni || []).flatMap(s => [s.ricompensa, ...(s.caso || []).map(c => c.ricompensa)]))].filter(Boolean);
+  if (ricompense.some(r => r.insegna) && !def.serveApprendista) err(id, 'ricompensa.insegna senza serveApprendista');
+  if (ricompense.some(r => r.insegna && !(r.insegna > 0 && r.insegna <= 15))) err(id, 'ricompensa.insegna fuori da 1–15 punti');
+  if (ricompense.some(r => r.covo) && !Object.values(tappe).some(t => t.dove && t.dove.covo)) err(id, 'ricompensa.covo senza una tappa al covo');
+  if (def.serveApprendista && def.genere !== 'addestramento') err(id, 'serveApprendista in un incarico che non è di addestramento');
+  // Lotto 8: {alleato} e le tappe alla sede dell'alleata solo con offerta.alleato (che vuole un committente di casata).
+  const conAlleato = !!(def.offerta && def.offerta.alleato);
+  if (conAlleato && def.committente !== 'casata') err(id, 'offerta.alleato senza committente di casata');
+  if (conAlleato && !(def.offerta.alleato.entro > 0 && def.offerta.alleato.entro <= 40000)) err(id, 'offerta.alleato: serve «entro» (m), al più 40 km');
+  if (!conAlleato && JSON.stringify(def, (k, v) => (typeof v === 'function' ? undefined : v)).includes('{alleato}')) err(id, '{alleato} senza offerta.alleato');
+  for (const [tid, t] of Object.entries(tappe)) {
+    if (t.dove && t.dove.luogo === 'alleato' && !(t.dove.porta && conAlleato)) err(id, `tappa ${tid}: «luogo: alleato» vuole una porta e offerta.alleato`);
+  }
+  if (conAlleato && !Object.values(tappe).some(t => t.dove && t.dove.luogo === 'alleato')) err(id, 'offerta.alleato senza una tappa alla sede dell\'alleata');
   for (const t0 of [].concat(def.inizio)) {
     if (!tappe[t0]) err(id, `tappa d'inizio «${t0}» inesistente`);
     else if (tappe[t0].dove.qui) err(id, 'una tappa d\'inizio non può essere «qui»');
@@ -167,8 +199,13 @@ function struttura(def) {
     err(id, `la tappa «${nome}» ha il nome di una parola del motore: «vai: '${nome}'» non la apre`);
   for (const [tid, t] of Object.entries(tappe)) {
     const dove = t.dove || {};
-    const tipi = ['porta', 'sito', 'fuori', 'qui', 'carro', 'scorta', 'notizia'].filter(k => dove[k]);
-    if (tipi.length !== 1) err(id, `tappa ${tid}: «dove» deve avere uno solo fra porta, sito, fuori, qui, carro, scorta, notizia`);
+    const tipi = ['porta', 'sito', 'fuori', 'qui', 'carro', 'scorta', 'notizia', 'covo', 'approdo'].filter(k => dove[k]);
+    if (tipi.length !== 1) err(id, `tappa ${tid}: «dove» deve avere uno solo fra porta, sito, fuori, qui, carro, scorta, notizia, covo, approdo`);
+    if (dove.approdo && dove.approdo !== true && dove.approdo !== 'altra') err(id, `tappa ${tid}: approdo è true o 'altra'`);
+    if (dove.approdo === true && !(dove.entro > 0 && dove.entro <= 15000)) err(id, `tappa ${tid}: l'approdo vuole «entro» (m), al più 15 km`);
+    if (dove.approdo === 'altra' && Object.values(tappe).filter(u => u.dove && u.dove.approdo === true).length !== 1) err(id, `tappa ${tid}: l'altra riva vuole una e una sola tappa all'approdo`);
+    if (dove.covo && !(dove.entro > 0)) err(id, `tappa ${tid}: il covo più vicino senza «entro» può essere lontanissimo`);
+    if (dove.covo && def.genere !== 'covo') err(id, `tappa ${tid}: una tappa al covo in un incarico di genere «${def.genere || 'azione'}»`);
     if (dove.notizia && !(def.offerta && def.offerta.notizia)) err(id, `tappa ${tid}: va al luogo di una notizia, ma l'offerta non ne chiede una`);
     if (dove.scorta) {
       const e = t.esiti || {};
@@ -434,9 +471,11 @@ function rischioMisurato(scontri, sim) {
 }
 
 // ─── 5. Offerte: finestra e rivali ───────────────────────────────────────────
-function offerte(def) {
+function offerte(def, peso = 1) {
   if (def.arco) return;
-  const p = def.offerta.prob == null ? 1 : def.offerta.prob;
+  const p = Math.min(1, (def.offerta.prob == null ? 1 : def.offerta.prob) * peso);
+  const A = G('Archi'), pesoPrima = A.pesoIncarico;
+  A.pesoIncarico = () => peso;                       // l'età del cavaliere (G6): qui un peso fisso
   preparaFase(def.fase, STATI_FASE[def.fase].at(-1));
   oraOfferta();
   let si = 0, n = 0;
@@ -452,6 +491,7 @@ function offerte(def) {
     Incarichi.minutiOra = salva;
     n++;
   }
+  A.pesoIncarico = pesoPrima;
   if (Math.abs(si / n - p) > 0.12) err(def.id, `l'offerta c'è il ${Math.round(si / n * 100)} % delle volte invece del ${p * 100} %`);
 }
 function rivali() {
@@ -530,9 +570,16 @@ async function mondi(semi) {
       for (const luogo of luoghi) {
         preparaFase(def.fase, STATI_FASE[def.fase].at(-1));
         defCorrente = def; oraOfferta();
-        const base = { luogo, casataDi: (x, z) => f.casataDi(x, z), rivaleDi: (id) => { const r = f.rivali(id)[0]; return r ? f.perId.get(r) : null; } };
+        // G6: il covo del cavaliere = il sito abbandonato o la rovina raggiungibile più vicina (come un covo ripreso).
+        const sc = Incarichi.sitoVicino(carta.siti, ['abbandonato', 'rovina'], 15000, luogo, (s) => raggiungibile(luogo, s));
+        const base = { luogo, seguito: seguitoProva(sc ? [{ id: sc.id, x: sc.x, z: sc.z, nome: 'Covo', tipo: sc.tipo }] : []),
+          casataDi: (x, z) => f.casataDi(x, z), rivaleDi: (id) => { const r = f.rivali(id)[0]; return r ? f.perId.get(r) : null; } };
         // G4: in guerra con la prima rivale (offerta.guerra).
         base.guerraDi = (id) => { const r = f.rivali(id)[0]; return r ? { id: 'g.' + id, contro: r } : null; };
+        // Lotto 8: alleanze e sedi vere (come sedeDiCasata in main.js).
+        base.alleatiDi = (id) => f.alleati(id);
+        base.trovaApprodo = (entro, da) => Incarichi.approdoVicino(carta.traghetti, entro, da, (q) => raggiungibile(da, q));
+        base.sedeDi = (id) => { const c = f.perId.get(id), l = c && carta.luoghi.find(q => q.id === c.sede); return l ? { id: 'l' + l.id, x: l.x, z: l.z } : null; };
         // G4: il fatto di una notizia nel luogo abitato più vicino oltre 1,5 km (le casate di lì e di qui coinvolte).
         if (def.offerta.notizia) {
           const n = def.offerta.notizia;
@@ -557,6 +604,9 @@ async function mondi(semi) {
         for (const t of Object.values(def.tappe)) {
           if (t.dove.sito) mete.push(ctx.trovaSito(t.dove.sito, t.dove.entro, luogo));
           if (t.dove.notizia) mete.push(Incarichi._notiziaPer(def, ctx));
+          if (t.dove.covo) mete.push(Incarichi.covoVicino(ctx, t.dove.entro, luogo));
+          if (t.dove.luogo === 'alleato') mete.push(Incarichi.chiPer(def, ctx).alleato.sede);
+          if (t.dove.approdo === true) { const ap = ctx.trovaApprodo(t.dove.entro, luogo); mete.push(ap); if (Object.values(def.tappe).some(u => u.dove.approdo === 'altra')) mete.push(ap.altra); }
           if (t.dove.porta && t.dove.luogo === 'partenza') mete.push(p);
         }
         for (const s of mete) {
@@ -780,6 +830,93 @@ function capitoloDiProva() {
   return [`Capitoli d'arco: avvio provato con un capitolo di prova${errori.length > n0 ? ' (ERRORI)' : ''}`];
 }
 
+// ─── 11. Seguito (G6): apprendista e covi ──────────────────────────────────────────────────────────────────────────
+// Senza apprendista o senza covi l'incarico non si offre; la ricompensa fa crescere l'apprendista o arriva al covo giusto.
+function seguitoIncarichi() {
+  const righe = [], n0 = errori.length;
+  const fw = Incarichi._inFinestra; Incarichi._inFinestra = () => true;
+  try {
+    for (const def of Object.values(Incarichi.catalogo).filter(d => d.serveApprendista || Object.values(d.tappe).some(t => t.dove.covo))) {
+      const alCovo = Object.values(def.tappe).some(t => t.dove.covo);
+      preparaFase(def.fase, STATI_FASE[def.fase].at(-1)); defCorrente = def; oraOfferta();
+      if (!Incarichi.offribile(def, contesto(def))) { err(def.id, 'non si offre neanche col seguito di prova'); continue; }
+      if (def.serveApprendista && Incarichi.offribile(def, contesto(def, { seguito: seguitoProva(undefined, false) }))) err(def.id, 'si offre senza apprendista');
+      if (alCovo && Incarichi.offribile(def, contesto(def, { seguito: seguitoProva([]) }))) err(def.id, 'si offre senza covi');
+      if (alCovo && Incarichi.offribile(def, contesto(def, { seguito: seguitoProva([{ id: 'lontano', x: 90000, z: 0, nome: 'L', tipo: 'rovina' }]) }))) err(def.id, 'si offre con il covo troppo lontano');
+      // Riuscito: la ricompensa del catalogo arriva al seguito.
+      const sg = seguitoProva(), ctx = contesto(def, { seguito: sg });
+      const ist = Incarichi.accetta(def.id, ctx);
+      if (!ist) { err(def.id, 'accetta col seguito di prova'); continue; }
+      const covo = Object.values(ist.legami).find(l => l && l.covo);
+      if (alCovo && !(covo && covo.id === 'covo.1' && covo.tipo === 'abbandonato')) err(def.id, 'la tappa al covo non è legata al covo del cavaliere');
+      Incarichi.chiudi(ist, 'riuscito', ctx);
+      const r = def.ricompensa || {};
+      if (r.insegna && sg.insegnati !== r.insegna) err(def.id, `l'apprendista non cresce di ${r.insegna} (${sg.insegnati})`);
+      if (r.covo && !(sg.doni.length === 1 && sg.doni[0].id === 'covo.1')) err(def.id, 'il dono non arriva al covo');
+      righe.push(`${def.id}: ${def.serveApprendista ? `apprendista +${r.insegna || 0}` : ''}${alCovo ? `covo ${JSON.stringify(r.covo || {})}` : ''}`);
+    }
+  } finally { Incarichi._inFinestra = fw; Incarichi.reset(); }
+  return [`Seguito: ${righe.join('; ')}${errori.length > n0 ? ' (ERRORI)' : ''}`];
+}
+
+// ─── 12. Lotto 8: incarichi fra alleati ──────────────────────────────────────────────────────────────────────────
+// Senza alleata (o con la sede non raggiungibile) non si offrono; la tappa alla sede dell'alleata si gioca lì e non altrove.
+function alleatiIncarichi() {
+  const righe = [], n0 = errori.length;
+  const fw = Incarichi._inFinestra; Incarichi._inFinestra = () => true;
+  try {
+    for (const def of Object.values(Incarichi.catalogo).filter(d => d.offerta && d.offerta.alleato)) {
+      preparaFase(def.fase, STATI_FASE[def.fase].at(-1)); defCorrente = def; oraOfferta();
+      if (!Incarichi.offribile(def, contesto(def))) { err(def.id, 'non si offre neanche con un\'alleata'); continue; }
+      if (Incarichi.offribile(def, contesto(def, { alleatiDi: () => [] }))) err(def.id, 'si offre senza alleate');
+      if (Incarichi.offribile(def, contesto(def, { raggiungibile: (a, b) => b.id !== 'L9' }))) err(def.id, 'si offre con la sede dell\'alleata irraggiungibile');
+      const ctx = contesto(def), ist = Incarichi.accetta(def.id, ctx);
+      if (!ist || !ist.alleato || ist.alleato.id !== 'casata.C') { err(def.id, 'accetta: alleata nell\'istanza'); continue; }
+      const [tid] = Object.entries(def.tappe).find(([, t]) => t.dove.luogo === 'alleato');
+      ist.aperte = [tid];
+      const meta = Incarichi.metaDi(ist, tid);
+      if (!meta || meta.id !== 'L9') err(def.id, 'la meta della tappa è la sede dell\'alleata');
+      const ruolo = def.tappe[tid].dove.porta;
+      if (!Incarichi.tappeAllaPorta(ruolo, { id: 'L9', x: 6000, z: 0 }).some(q => q.tid === tid)) err(def.id, 'la tappa non si apre alla porta dell\'alleata');
+      if (Incarichi.tappeAllaPorta(ruolo, ctx.luogo).some(q => q.tid === tid)) err(def.id, 'la tappa dell\'alleata si apre alla porta del committente');
+      if (!Incarichi.testo(def.tappe[tid].testo, ist).includes('Casata Gamma')) err(def.id, '{alleato} non diventa il nome dell\'alleata');
+      righe.push(def.id);
+      Incarichi.reset();
+    }
+  } finally { Incarichi._inFinestra = fw; Incarichi.reset(); }
+  return [`Alleati: ${righe.join(', ')}${errori.length > n0 ? ' (ERRORI)' : ''}`];
+}
+
+// ─── 13. Lotto 8: incarichi all'approdo ──────────────────────────────────────────────────────────────────────────
+// Senza approdi vicini non si offrono; le due rive sono i due capi della stessa tratta; approdoVicino su una tratta finta.
+function approdiIncarichi() {
+  const righe = [], n0 = errori.length;
+  const fw = Incarichi._inFinestra; Incarichi._inFinestra = () => true;
+  try {
+    const finte = [{ tipo: 'barcaiolo', a: { px: 4000, pz: 0 }, b: { px: 4000, pz: 600 } }, { tipo: 'traghetto', a: { px: 900, pz: 0 }, b: { px: 900, pz: 400 } },
+      { tipo: 'mare', a: { px: null, pz: null }, b: { px: 100, pz: 0 } }];
+    const ap = Incarichi.approdoVicino(finte, 5000, { x: 0, z: 0 });
+    if (!ap || ap.id !== '1.a' || ap.altra.id !== '1.b' || ap.passaggio !== 'traghetto') err('approdi', `approdoVicino: il capo più vicino con la sua altra riva (${ap && ap.id})`);
+    if (Incarichi.approdoVicino(finte, 500, { x: 0, z: 0 })) err('approdi', 'approdoVicino oltre «entro»');
+    if (Incarichi.approdoVicino(finte, 5000, { x: 0, z: 0 }, () => false)) err('approdi', 'approdoVicino con le rive irraggiungibili');
+    for (const def of Object.values(Incarichi.catalogo).filter(d => Object.values(d.tappe).some(t => t.dove.approdo))) {
+      preparaFase(def.fase, STATI_FASE[def.fase].at(-1)); defCorrente = def; oraOfferta();
+      if (!Incarichi.offribile(def, contesto(def))) { err(def.id, 'non si offre neanche con un approdo'); continue; }
+      if (Incarichi.offribile(def, contesto(def, { trovaApprodo: () => null }))) err(def.id, 'si offre senza approdi');
+      const ist = Incarichi.accetta(def.id, contesto(def));
+      const [ta] = Object.entries(def.tappe).find(([, t]) => t.dove.approdo === true);
+      const tb = Object.entries(def.tappe).find(([, t]) => t.dove.approdo === 'altra');
+      if (!ist || ist.legami[ta].id !== '0.a' || (tb && ist.legami[tb[0]].id !== '0.b')) err(def.id, 'le rive legate non sono i due capi della tratta');
+      // Si arriva all'approdo come a un sito.
+      const q = Incarichi.tappaQui({ x: 1500, z: 10, neiLuoghi: false });
+      if (!q || q.tid !== ta) err(def.id, 'arrivati all\'approdo la tappa non si apre');
+      righe.push(def.id);
+      Incarichi.reset();
+    }
+  } finally { Incarichi._inFinestra = fw; Incarichi.reset(); }
+  return [`Approdi: ${righe.join(', ')}${errori.length > n0 ? ' (ERRORI)' : ''}`];
+}
+
 // ─── Esecuzione ──────────────────────────────────────────────────────────────
 (async () => {
   const { gradoDi } = await import(path.join(RADICE, 'js/mondo/fazioni.js'));
@@ -795,6 +932,7 @@ function capitoloDiProva() {
     const s = tuttiGliStati(def);
     scadenzaERinuncia(def);
     offerte(def);
+    if (!def.arco && (def.offerta.prob ?? 1) * 0.5 < 1) offerte(def, 0.5);   // con l'età la probabilità si dimezza davvero
     salvataggio(def);
     const sim = simula(def);
     const sc = perditeScontri(def);
@@ -809,6 +947,9 @@ function capitoloDiProva() {
   }
   rivali();
   righe.push(...capitoloDiProva());
+  righe.push(...seguitoIncarichi());
+  righe.push(...alleatiIncarichi());
+  righe.push(...approdiIncarichi());
   const cas = eventiCasuali();
   righe.push('', ...risalita());
   if (MONDI) righe.push(...await mondi(MONDI.split(',').map(Number)));

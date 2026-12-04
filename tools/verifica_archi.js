@@ -266,7 +266,7 @@ const ctx = (oggi, extra = {}) => ({ oggi, knight: Knight, nomeCasata: (id) => (
   Incarichi.chiudi(Incarichi.aperto('arco.prova3'), 'riuscito', {});
   r = Archi.controlla(cA(oggi));
   ok(Archi.stato === 'compiuto' && r.epilogo && r.epilogo.esito === 'compiuto', 'ultimo capitolo: arco compiuto, epilogo');
-  ok(Archi.arcoTesto() === 'Campagna a episodi: compiuta', `fine partita: ${Archi.arcoTesto()}`);
+  ok(Archi.arcoTesto() === `${ARCHI_DATI.campagna.nome}: compiuta`, `fine partita: ${Archi.arcoTesto()}`);
   ok(Archi.puoRitirarsi(Knight), 'ad arco compiuto il ritiro si può');
   ok(!Archi.controlla(cA(avanza(30))).epilogo, 'l\'epilogo una volta sola');
   // Profezia: un atto fallito chiude l'arco; la scadenza anche.
@@ -281,7 +281,7 @@ const ctx = (oggi, extra = {}) => ({ oggi, knight: Knight, nomeCasata: (id) => (
   cavaliere(); Archi.reset('profezia', Math.floor(Calendar.passiTotali / 8));
   oggi = avanza(0);
   Archi.controlla(cA(oggi));
-  ok(Archi.arcoTesto() === 'Profezia: al primo atto di 2', `fine partita a metà: ${Archi.arcoTesto()}`);
+  ok(Archi.arcoTesto() === `${ARCHI_DATI.profezia.nome}: al primo atto di 2`, `fine partita a metà: ${Archi.arcoTesto()}`);
   oggi = avanza(101);
   r = Archi.controlla(cA(oggi));
   ok(Archi.stato === 'fallito' && r.epilogo && !Incarichi.aperto('arco.prova1'), 'Profezia scaduta: l\'atto aperto si chiude, arco finito');
@@ -398,21 +398,23 @@ const ctx = (oggi, extra = {}) => ({ oggi, knight: Knight, nomeCasata: (id) => (
 
 // ─── 9. Più trame ─────────────────────────────────────────────────────────────
 {
-  const salvaC = ARCHI_DATI.campagna.capitoli, salvaPr = ARCHI_DATI.profezia.capitoli;
-  ARCHI_DATI.campagna.capitoli = []; ARCHI_DATI.profezia.capitoli = [];
+  // Le trame vere (sessione Missioni) si svuotano per la prova e si rimettono alla fine; le trame di prova hanno chiavi proprie.
+  const vere = Object.keys(ARCHI_DATI).filter(id => id !== 'sandbox' && ARCHI_DATI[id].capitoli.length);
+  const salva = Object.fromEntries(vere.map(id => [id, ARCHI_DATI[id].capitoli]));
+  for (const id of vere) ARCHI_DATI[id].capitoli = [];
   const vuote = Archi.scelte();
   ok(vuote.length === 3 && vuote.filter(a => !a.pronto).length === 2, 'senza trame: Sandbox e due tipi in preparazione');
   const cap = [{ id: 'arco.x', titolo: 'X' }];
-  ARCHI_DATI.lupi = { tipo: 'campagna', nome: 'I lupi del nord', riga: '', capitoli: cap };
-  ARCHI_DATI.sale = { tipo: 'campagna', nome: 'La via del sale', riga: '', capitoli: cap };
+  ARCHI_DATI['prova.lupi'] = { tipo: 'campagna', nome: 'I lupi del nord', riga: '', capitoli: cap };
+  ARCHI_DATI['prova.sale'] = { tipo: 'campagna', nome: 'La via del sale', riga: '', capitoli: cap };
   const sc = Archi.scelte();
-  ok(sc.some(a => a.id === 'lupi' && a.pronto) && sc.some(a => a.id === 'sale' && a.pronto) && !sc.some(a => a.id === 'campagna')
-    && sc.some(a => a.id === 'profezia' && !a.pronto), `due trame di Campagna, Profezia in preparazione: ${sc.map(a => a.id).join(',')}`);
-  Archi.reset('sale', 0);
-  ok(Archi.arco === 'sale' && Archi.arcoTesto() === 'La via del sale: al primo capitolo di 1', `trama scelta: ${Archi.arcoTesto()}`);
-  delete ARCHI_DATI.lupi; delete ARCHI_DATI.sale;
-  ARCHI_DATI.campagna.capitoli = salvaC; ARCHI_DATI.profezia.capitoli = salvaPr;
-  ok(Archi.scelte().filter(a => a.pronto).length === 3, 'con le trame della sessione Missioni: Sandbox, Campagna e Profezia sceglibili');
+  ok(sc.some(a => a.id === 'prova.lupi' && a.pronto) && sc.some(a => a.id === 'prova.sale' && a.pronto) && !sc.some(a => a.tipo === 'campagna' && !a.pronto)
+    && sc.some(a => a.tipo === 'profezia' && !a.pronto), `due trame di Campagna, Profezia in preparazione: ${sc.map(a => a.id).join(',')}`);
+  Archi.reset('prova.sale', 0);
+  ok(Archi.arco === 'prova.sale' && Archi.arcoTesto() === 'La via del sale: al primo capitolo di 1', `trama scelta: ${Archi.arcoTesto()}`);
+  delete ARCHI_DATI['prova.lupi']; delete ARCHI_DATI['prova.sale'];
+  for (const id of vere) ARCHI_DATI[id].capitoli = salva[id];
+  ok(Archi.scelte().filter(a => a.pronto).length === 1 + vere.length && vere.length >= 2, `con le trame della sessione Missioni: Sandbox e ${vere.length} trame sceglibili`);
 }
 
 // ─── 10. Calendario B (Luce = 50 giorni = 1 anno) e conversione delle Storie di prima ─────────────────────────

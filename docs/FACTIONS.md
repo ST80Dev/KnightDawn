@@ -116,6 +116,25 @@ affiliazione ai briganti per ora: restano a sé [deciso dall'utente].
   arriva. (G4; in G3 la Carta politica è esatta.)
 - Nelle Scene: stendardi del colore della casata su rocca e porta del borgo.
 
+### Soprannomi delle casate [richiesta dell'utente, 04/12/2026]
+
+Ogni casata tiene il nome di famiglia e riceve un soprannome italiano: «Mallistor, detti del Cervo Bianco»
+(`assegnaSoprannomi` in `fazioni.js`, lessico `LESSICO` e `AGGETTIVI`).
+- **Forme**:
+  - figura + colore dello smalto della figura («del Cervo Bianco», «del Grifone Vermiglio»);
+  - figura + metallo («della Bilancia d'Oro»);
+  - figura + numero («delle Sette Querce»; «Tre» se lo stemma ha tre figure);
+  - figura + epiteto («del Leone Rampante», «dell'Aquila dalle Ali Spiegate»);
+  - cielo per stella, sole e luna, verso il punto della Carta dove sta la sede («della Stella del Nord»);
+  - terra, dalla vocazione («dell'Alta Valle», «delle Sette Onde»).
+- La forma si sceglie a caso, pesata, fra quelle che la casata può avere. Il soprannome è univoco nel mondo e
+  deterministico dal seme: i salvataggi di prima lo ricalcolano uguale. Città e ordini restano come sono.
+- **Grammatica**: la preposizione articolata segue la prima parola (del, dello, dell', della, dei, degli, delle);
+  gli aggettivi si accordano in genere e numero. `verifica_fazioni.js` lo controlla su 30 semi con un controllo scritto
+  a parte (`grammaticaSoprannome`), insieme all'unicità.
+- **Dove si vede**: legenda della Carta politica («Casata del Cervo Bianco»), elenco e scheda delle casate nel diario
+  («Mallistor, detti del Cervo Bianco»).
+
 ## 3. Fedeltà o ventura
 
 La scelta si fa **quando si vuole e quante volte si vuole** [deciso con l'utente, novembre 2026]. La prima
