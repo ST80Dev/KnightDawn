@@ -1033,12 +1033,13 @@ function buildCorpoUnico(abito) {
       // paraspalle: un solo guscio arrotondato che segue la spalla dal collo a metà braccio, sopra la sopravveste
       const sg = Math.sign(x);
       const guscio = [
-        [1.502, 0.02, 0.03, 0.17], [1.494, 0.066, 0.082, 0.18], [1.477, 0.092, 0.112, 0.19], [1.452, 0.1, 0.13, 0.196],
-        [1.42, 0.097, 0.132, 0.2], [1.385, 0.092, 0.122, 0.2], [1.36, 0.09, 0.114, 0.199],
+        // cupola che scende dal collo alla punta della spalla seguendone la pendenza, senza spigolo in cima
+        [1.5, 0.02, 0.03, 0.15], [1.49, 0.05, 0.07, 0.165], [1.475, 0.075, 0.1, 0.18], [1.455, 0.085, 0.115, 0.19],
+        [1.43, 0.088, 0.12, 0.196], [1.40, 0.084, 0.115, 0.198], [1.375, 0.08, 0.108, 0.199], [1.36, 0.078, 0.1, 0.198],
       ].map(([y, rx, rz, cx]) => ({ y, rx, rz, cx: sg * cx }));
       // sotto la cupola due lame più strette, svasate in basso, che scendono sul braccio (foto dell'utente)
       for (const [y0, y1] of [[1.375, 1.325], [1.33, 1.28]]) {
-        F.solido([{ y: y0, rx: 0.08, rz: 0.086, cx: sg * 0.195 }, { y: y1, rx: 0.087, rz: 0.094, cx: sg * 0.194 }],
+        F.solido([{ y: y0, rx: 0.076, rz: 0.082, cx: sg * 0.195 }, { y: y1, rx: 0.083, rz: 0.09, cx: sg * 0.194 }],
           { seg: 16, aperto: true, colore: () => K.acciaio, peso: () => [[I(b.spalla), 1]] });
       }
       F.solido(guscio, { seg: 16, aperto: 'sotto', colore: () => K.acciaio, peso: (px, y) => {
