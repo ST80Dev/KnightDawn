@@ -395,7 +395,9 @@ Era → Luce → Diario → Passo
   cadenza per eventi di fazione, tributi, paghe, consigli. Numerato dentro la Luce (1–2).
 - **Luce** — **2 Diari = 400 Passi = 50 giorni = un anno di vita** (età del cavaliere e dei signori).
   Numerata dentro l'Era (*Prima Luce, Seconda Luce…*). Ha quattro parti di ~12,5 giorni con un nome
-  (provvisori: Luce Nuova, Luce Crescente, Luce Piena, Luce Calante) e **nessun effetto**.
+  (scelti dall'utente: i tempi del **Ghiaccio**, del **Fiore**, del **Sole** e della **Foglia**) e **nessun effetto**.
+  Data: «giorno 4 del Tempo del Ghiaccio, Terza Luce dell'Era Seconda»; nell'HUD «II · III · 1.25» (era · luce ·
+  diario.passo).
 - **Era** — **5 Luci = 2.000 Passi** (250 giorni, cinque anni di vita).
   Scandita da svolte cosmiche o cataclismi. Numerata in ordinale.
 - **Niente stagioni climatiche**: il mondo resta in Primavera (grafica, eventi, viaggio).
