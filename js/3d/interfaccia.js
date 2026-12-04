@@ -41,6 +41,8 @@ function _quando(iso) {
  *   seme?: string|null,                                       // precompila il campo
  *   esporta?: (modalita: string) => string|null,              // testo JSON della partita salvata, per scaricarla
  *   leggiFile?: (testo: string) => { modalita: string, row: object },  // lancia un Error se il file non va
+ *   esportaMondo?: (modalita: string, mondo: string) => Promise<Blob|null>,   // file «col mondo» (partite sicure)
+ *   leggiFileMondo?: (bytes: ArrayBuffer) => ({ modalita, mondo, row, conserva: () => Promise<boolean> }|null),
  *   riserve?: { [mondo: string]: { nome, label, updated_at } },  // copie di riserva delle Storie morte (fase di prova)
  * }} opzioni
  * @returns {Promise<{ modalita: 'storia'|'libera', nuova: boolean, seme: string, luogo: 'partenza'|'tavullia',
@@ -49,7 +51,7 @@ function _quando(iso) {
  *   letta da un file (la partita continua da lì).
  */
 export function mostraMenuAvvio(opzioni) {
-  const { partite, seme = '', esporta, leggiFile, riserve = {} } = opzioni;
+  const { partite, seme = '', esporta, leggiFile, riserve = {}, esportaMondo, leggiFileMondo } = opzioni;
   return new Promise((risolvi) => {
     const el = document.createElement('div');
     el.id = 'menu-avvio';
@@ -62,6 +64,7 @@ export function mostraMenuAvvio(opzioni) {
       return `<div class="partita"><button type="button" class="continua" data-modalita="${m}" data-mondo="${mo}"><b>${_esc(titolo)}</b>`
         + `<span>${_esc(det)}</span></button>`
         + (esporta ? `<button type="button" class="scarica" data-modalita="${m}" data-mondo="${mo}" title="Salva questa partita in un file, nella cartella che scegli">Salva con nome…</button>` : '')
+        + (esportaMondo ? `<button type="button" class="scarica-mondo" data-modalita="${m}" data-mondo="${mo}" title="Salva la partita insieme al suo mondo (~24 MB): si riprende uguale anche in un altro browser o dopo un aggiornamento del gioco">Salva col mondo…</button>` : '')
         + '</div>';
     }).join('') + Object.entries(riserve).map(([mo, r]) => {
       // Copia di riserva della Storia morta (fase di prova, Save.RISERVA_DI_PROVA): una ripresa sola.
@@ -76,7 +79,7 @@ export function mostraMenuAvvio(opzioni) {
       ${continua ? `<div class="sezione">${continua}</div>` : ''}
       ${leggiFile ? `<div class="sezione file">
         <button type="button" class="carica">Carica una partita da file…</button>
-        <input type="file" class="file-partita" accept=".json,application/json" hidden>
+        <input type="file" class="file-partita" accept=".json,.kdw,application/json" hidden>
         <div class="errore" hidden></div>
       </div>` : ''}
       <div class="sezione impostazioni">
@@ -173,15 +176,26 @@ export function mostraMenuAvvio(opzioni) {
         + 'se il cavaliere muore di nuovo, la storia si chiude per sempre. Continuare?')) return;
       fine({ modalita: 'storia', mondo: mo, nuova: false, seme: '', luogo: 'partenza', riserva: true });
     }));
-    el.querySelectorAll('.scarica').forEach((b) => b.addEventListener('click', () => {
-      const m = b.dataset.modalita, mo = b.dataset.mondo, testo = esporta(m, mo);
-      if (!testo) return;
+    const nomeDelFile = (m, mo, estensione) => {
       const p = partite[chiavePartita(m, mo)], d = p.updated_at ? new Date(p.updated_at) : new Date();
       const due = (n) => String(n).padStart(2, '0');
       const quando = `${d.getFullYear()}${due(d.getMonth() + 1)}${due(d.getDate())}-${due(d.getHours())}${due(d.getMinutes())}`;
       const dove = (mo === 'generato' ? '' : `${mo}-`) + (p.terreno === 'tavullia' ? 'tavullia' : `seme${p.seme ?? ''}`);
-      const nomeFile = `knightdawn-${m}-${dove}-${quando}.json`, blob = new Blob([testo], { type: 'application/json' });
-      salvaConNome(blob, nomeFile);
+      return `knightdawn-${m}-${dove}-${quando}.${estensione}`;
+    };
+    el.querySelectorAll('.scarica').forEach((b) => b.addEventListener('click', () => {
+      const m = b.dataset.modalita, mo = b.dataset.mondo, testo = esporta(m, mo);
+      if (!testo) return;
+      salvaConNome(new Blob([testo], { type: 'application/json' }), nomeDelFile(m, mo, 'json'));
+    }));
+    el.querySelectorAll('.scarica-mondo').forEach((b) => b.addEventListener('click', async () => {
+      const m = b.dataset.modalita, mo = b.dataset.mondo;
+      b.disabled = true;
+      try {
+        const blob = await esportaMondo(m, mo);
+        if (blob) salvaConNome(blob, nomeDelFile(m, mo, 'kdw'));
+        else window.alert('Il mondo di questa partita non è ancora conservato nel browser: riprendila una volta, poi riprova.');
+      } finally { b.disabled = false; }
     }));
     const inFile = el.querySelector('.file-partita'), errore = el.querySelector('.errore');
     el.querySelector('.carica')?.addEventListener('click', () => inFile.click());
@@ -190,9 +204,14 @@ export function mostraMenuAvvio(opzioni) {
       inFile.value = '';
       if (!f) return;
       try {
-        const { modalita: m, mondo: mo = 'generato', row } = leggiFile(await f.text());
+        const bytes = await f.arrayBuffer();
+        const colMondo = leggiFileMondo ? leggiFileMondo(bytes) : null;   // file «col mondo» (.kdw), o null
+        const { modalita: m, mondo: mo = 'generato', row } = colMondo ?? leggiFile(new TextDecoder().decode(bytes));
         if (!MONDI[mo]) throw new Error(`mondo sconosciuto: ${mo}`);
         if (partite[chiavePartita(m, mo)] && !window.confirm(`Il file contiene una partita ${nomePartita(m, mo)}: sostituirà quella salvata. Continuare?`)) return;
+        if (colMondo && !(await colMondo.conserva())) {
+          window.alert('Il mondo del file non si è potuto conservare nel browser (spazio?): la partita si riprende con il mondo di oggi.');
+        }
         fine({ modalita: m, mondo: mo, nuova: false, seme: '', luogo: 'partenza', importa: row });
       } catch (err) {
         errore.textContent = `«${f.name}»: ${err.message}`;

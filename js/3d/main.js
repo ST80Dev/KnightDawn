@@ -25,7 +25,7 @@ import { createPassiAPezzi, luoghiDiPasso, pianoDelPasso, raggioPasso } from './
 import { createRovinaAPezzi, createMisteroAPezzi } from './rovine3d.js';
 import { approdiDelBlocco, creaApprodo } from './approdi3d.js';
 import { raggioSito, climaDelLuogo, ambienteDelLuogo } from '../mondo/siti.js';
-import { generaCasate, blasoneSVG, blasonaturaDi, stemmiDiVentura, SMALTI, GIURAMENTO, puoGiurare, giorniDiProva, incostanza,
+import { generaCasate, costruisciCasate, blasoneSVG, blasonaturaDi, stemmiDiVentura, SMALTI, GIURAMENTO, puoGiurare, giorniDiProva, incostanza,
   rischioTerra, puoAffiliarsi, gradoDi, REPUTAZIONE, stimaNelTempo } from '../mondo/fazioni.js';
 import { iniziaCronaca, avanzaCronaca, vistaCronaca, CRONACA, preparaCronaca as preparaContestoCronaca, aiutaInGuerra as aiutoCronaca } from '../mondo/cronaca.js';
 import { nomeCompleto } from '../mondo/nomi.js';
@@ -40,7 +40,8 @@ import { meteDellaCarta, nomeCapo, vistaDallAltura, raggioVista, componenteViagg
 import { creaOrizzonteAPezzi } from './orizzonte.js';
 import { creaAcqueScena, creaPonti, suoloStrade, ritagliaStradeNeiPaesi, materialeAcqua, aggiornaAcqua } from './acqua.js';
 import { vicinoAlBordo, trasla } from './blocchi.js';
-import { generaCartaAsincrona, verificaSemi, firmaMondo, tieniMondi } from '../mondo/generatore.js';
+import { generaCartaAsincrona, verificaSemi, firmaMondo, tieniMondi, fileColMondo, eFileColMondo, leggiFileColMondo }
+  from '../mondo/generatore.js';
 import { generaScenaAPezzi, centroBlocco, quotaFinale } from '../mondo/scena.js';
 import { attesaTessere } from '../mondo/reale.js';
 import { arriviNotizia, NOTIZIE } from '../mondo/notizie.js';
@@ -3020,7 +3021,8 @@ let casateBase = null, cronacaStato = null, cronacaPasso0 = 0, _vistaDaRifare = 
 const cronacaAttiva = () => !!casateBase && !!carta && !PROVA_PRESTAZIONI && !VISITA;
 /** Dopo il caricamento della Carta: le casate di G3 e, se c'è, la cronaca salvata della stessa Carta. */
 function preparaCronaca(salvata) {
-  casateBase = carta ? generaCasate(carta) : null;
+  // Partite sicure: le casate di base salvate col mondo della partita (carta.casate, js/mondo/lavoratore.js), se ci sono.
+  casateBase = carta ? (carta.casate ? costruisciCasate(carta, carta.casate) : generaCasate(carta)) : null;
   cronacaStato = null; _vistaDaRifare = false;
   if (casateBase && salvata && salvata.seme === carta.seme && salvata.stato?.v === CRONACA.versione) {
     cronacaStato = salvata.stato; cronacaPasso0 = salvata.passo0 | 0;
@@ -4087,6 +4089,13 @@ async function sceltaDiAvvio() {
     esporta: (m, mondo) => Save.esporta(m, mondo),
     riserve: Object.fromEntries(['generato', 'nordmarche'].map((mo) => [mo, Save.infoRiserva(mo)]).filter(([, v]) => v)),
     leggiFile: (testo) => Save.leggiFile(testo),
+    // Partite sicure, passo 2b: file «col mondo» (js/mondo/generatore.js).
+    esportaMondo: (m, mondo) => { const t = Save.esporta(m, mondo); return t ? fileColMondo(t, JSON.parse(t).data?.partita) : null; },
+    leggiFileMondo: (bytes) => {
+      if (!eFileColMondo(bytes)) return null;
+      const f = leggiFileColMondo(bytes);
+      return { ...Save.leggiFile(f.testo), conserva: f.conserva };
+    },
   });
 }
 

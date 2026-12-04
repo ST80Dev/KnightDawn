@@ -337,7 +337,7 @@ html, body {
 #menu-avvio .partita { display: flex; gap: 8px; margin-bottom: 8px; }
 #menu-avvio .partita:last-child { margin-bottom: 0; }
 #menu-avvio .continua, #menu-avvio .riserva { display: block; flex: 1; min-width: 0; text-align: left; }
-#menu-avvio .scarica { flex: none; font-size: 17px; }
+#menu-avvio .scarica, #menu-avvio .scarica-mondo { flex: none; font-size: 17px; }
 #menu-avvio .carica { width: 100%; }
 #menu-avvio .errore { color: #e8a070; font-size: 17px; margin-top: 8px; }
 #menu-avvio .errore[hidden] { display: none; }

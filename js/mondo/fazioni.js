@@ -461,7 +461,7 @@ export function stemmiDiVentura(chiave, usati = new Set(), n = 3) {
  *   perId, relazione(a, b) → −1 rivali | 0 | +1 amiche (stessa unione e alleate comprese), rapporto(a, b) → testo|null,
  *   rivali(id), alleati(id) → [id casata], unioneDi(id) → unione|null, casataDi(x, z) → casata|null, perLuogo(idLuogo) }.
  */
-export function generaCasate(carta) {
+export function datiCasate(carta) {
   const seme = carta.seme ?? 0;
   const rocche = (carta.luoghi ?? []).filter((l) => l.tipo === 'rocca');
   const sedi = rocche.filter((l) => l.classe === 'maggiore' || l.classe === 'casata');
@@ -553,7 +553,6 @@ export function generaCasate(carta) {
     const nomeCapo = capo.nome.replace(/^Casata /, '');
     u.nome = `${TIPI_UNIONE[u.tipo].nome} di ${capo.nomeSede ?? nomeCapo}`;
   });
-  const unionePerId = new Map(unioni.map((u) => [u.id, u]));
   const stessaUnione = (a, b) => { const ua = perId.get(a)?.unione; return !!ua && ua === perId.get(b)?.unione; };
   // Nella stessa unione non si è rivali.
   for (const u of unioni) for (const a of u.membri) for (const b of u.membri) if (a < b) rel.set(chiave(a, b), 1);
@@ -628,9 +627,6 @@ export function generaCasate(carta) {
       nomiMonasteri: g.map((m) => m.nome).filter(Boolean), x: g[0].x, z: g[0].z, blasone: blasoneOrdine(NOMI_ORDINI[nomi[i]], i),
     }));
   }
-  const ordineDiLuogo = new Map(ordini.flatMap((o) => o.monasteri.map((id) => [id, o])));
-  const cittaDiLuogo = new Map(citta.map((c) => [c.luogo, c]));
-  const altrePerId = new Map([...citta, ...ordini].map((x) => [x.id, x]));
 
   // Signori: nome proprio dal seme; il titolo dice il rango (re, duca, capo della lega, signore).
   for (const c of casate) {
@@ -641,12 +637,6 @@ export function generaCasate(carta) {
       : (donna ? 'signora' : 'signore')) : (donna ? 'signora' : 'signore');
     c.signore = { nome: proprio, titolo, donna };
   }
-
-  const relazione = (a, b) => (a === b ? 1 : rel.get(chiave(a, b)) ?? 0);
-  const rivali = (id) => casate.filter((c) => relazione(id, c.id) === -1).map((c) => c.id);
-  const alleati = (id) => casate.filter((c) => c.id !== id && alleate.has(chiave(id, c.id))).map((c) => c.id);
-  const rapporto = (a, b) => (a === b ? null : stessaUnione(a, b) ? 'stessa unione' : alleate.has(chiave(a, b)) ? 'alleate'
-    : relazione(a, b) === -1 ? 'rivali' : relazione(a, b) === 1 ? 'in buoni rapporti' : null);
 
   // Territorio: costo di viaggio da ogni rocca (sede o vassalla), diviso per il raggio della sua classe; la cella va a
   // chi ha il valore minore, se sotto 1. Mare e laghi restano fuori.
@@ -670,6 +660,33 @@ export function generaCasate(carta) {
     c.casata = casate[i].id;
     c.rivale = caso(`${seme}:comune:${c.id}`) < 0.5;
   }
+  return { versione: 1, casate, unioni, alleanze, rel: [...rel], alleate: [...alleate], citta, ordini, territorio: proprietario };
+}
+
+/**
+ * Le casate da dati di datiCasate (generati oggi o salvati col mondo della partita, js/mondo/lavoratore.js): indici e
+ * domande (relazione, rivali, casataDi…). I dati non si toccano (se ne fa una copia).
+ */
+export function costruisciCasate(carta, dati) {
+  const d = structuredClone(dati);
+  const { casate, unioni, alleanze, citta, ordini } = d;
+  const proprietario = d.territorio;
+  const rel = new Map(d.rel), alleate = new Set(d.alleate);
+  const chiave = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+  const perId = new Map(casate.map((c) => [c.id, c]));
+  const perLuogo = new Map(casate.flatMap((c) => c.rocche.map((r) => [r, c])));
+  const unionePerId = new Map(unioni.map((u) => [u.id, u]));
+  const stessaUnione = (a, b) => { const ua = perId.get(a)?.unione; return !!ua && ua === perId.get(b)?.unione; };
+  const ordineDiLuogo = new Map(ordini.flatMap((o) => o.monasteri.map((id) => [id, o])));
+  const cittaDiLuogo = new Map(citta.map((c) => [c.luogo, c]));
+  const altrePerId = new Map([...citta, ...ordini].map((x) => [x.id, x]));
+  const { cols, rows, cella } = carta;
+  const relazione = (a, b) => (a === b ? 1 : rel.get(chiave(a, b)) ?? 0);
+  const rivali = (id) => casate.filter((c) => relazione(id, c.id) === -1).map((c) => c.id);
+  const alleati = (id) => casate.filter((c) => c.id !== id && alleate.has(chiave(id, c.id))).map((c) => c.id);
+  const rapporto = (a, b) => (a === b ? null : stessaUnione(a, b) ? 'stessa unione' : alleate.has(chiave(a, b)) ? 'alleate'
+    : relazione(a, b) === -1 ? 'rivali' : relazione(a, b) === 1 ? 'in buoni rapporti' : null);
+
   /** Una città è nemica di una casata se è in rivalità con lei o con la sua unione. */
   const cittaNemica = (idCitta, idCasata) => {
     const c = altrePerId.get(idCitta);
@@ -689,6 +706,11 @@ export function generaCasate(carta) {
     unioneDi: (id) => unionePerId.get(perId.get(id)?.unione) ?? null, unione: (id) => unionePerId.get(id) ?? null,
     perLuogo: (id) => perLuogo.get(id) ?? null,
   };
+}
+
+/** Casate della Carta col codice di oggi (datiCasate + costruisciCasate). */
+export function generaCasate(carta) {
+  return costruisciCasate(carta, datiCasate(carta));
 }
 
 /**

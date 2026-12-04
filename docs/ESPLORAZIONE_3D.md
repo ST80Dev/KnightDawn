@@ -5799,7 +5799,7 @@ Contesto: richiesta del cardine di applicare a borghi e villaggi il criterio di 
   - Wilfield ha gli stessi triangoli di prima (212,5k) e gli stessi 44 oggetti. Le scelte casuali non cambiano, perciò
     la pianta resta identica.
 
-## Partite sicure: il salvataggio conserva il suo mondo (04/12/2026) — passi 1 e 2 fatti, da provare
+## Partite sicure: il salvataggio conserva il suo mondo (04/12/2026) — passi 1, 2 e 2b fatti, da provare
 
 Decisione dell'utente: il generatore si congela dopo G5 e una Storia lunga deve poter continuare dopo un aggiornamento
 del gioco senza che il mondo le cambi sotto i piedi. Il problema, misurato in Node (seme 570549, Carta completa con tre
@@ -5833,8 +5833,17 @@ Piano approvato (un passo per PR):
    chiede al browser di non sfrattare i dati (`navigator.storage.persist`). Se il mondo non si può conservare (spazio)
    o la partita è nata con un altro generatore e il suo mondo non c'è più, per ora solo un avviso in console: il passo
    3 aggiunge il riaggancio e l'avviso al giocatore.
-   Resta da fare (passo 2b): le casate di base salvate col mondo (oggi `generaCasate` le rifà dalla Carta col codice
-   di oggi) e la voce «scarica col mondo» (file piccoli come ora, più il file grande a parte).
+   **Passo 2b** (fatto): **casate col mondo** — `generaCasate` (`js/mondo/fazioni.js`) è diviso in `datiCasate` (casate,
+   unioni, alleanze, relazioni, città, ordini, territorio: dati puri, ~35 kB) e `costruisciCasate` (indici e domande);
+   il Worker mette i dati in `carta.casate` prima di conservare il mondo e il gioco li ricostruisce da lì, così un
+   ritocco a `fazioni.js` non ridistribuisce le casate di una partita in corso (vale finché `costruisciCasate` legge i
+   dati di prima: regola del passo 4). Verificato: stesso risultato di prima su 10 semi (tutte le domande), verifiche
+   di fazioni (30 semi) e cronaca invariate. Il contesto della cronaca (`preparaContestoCronaca`) e il suo stato
+   iniziale restano calcolati dal codice; lo stato si salva già col salvataggio dalla prima volta.
+   **File «col mondo»** (fatto): nel menu, accanto a «Salva con nome…» (file piccolo, come prima), «Salva col mondo…»
+   scrive un `.kdw` (~24 MB: 'KDP1', JSON con la riga dello slot e i dati del mondo, poi il pacco). «Carica una partita
+   da file…» accetta anche il `.kdw`: il mondo entra nell'archivio sotto l'identità della partita, che riparte su quel
+   mondo anche in un altro browser (headless: browser pulito, pronta in 26 s, stessa partita).
 3. Riaggancio dei riferimenti (tipo e posizione, con la firma) quando il mondo manca o la versione non torna, con avviso.
 4. Regola: dopo il congelamento il generatore cambia solo per i mondi nuovi; il codice deve accettare Carte vecchie
    (i campi nuovi si calcolano sulla Carta salvata senza spostare nulla), con una verifica in Node.
