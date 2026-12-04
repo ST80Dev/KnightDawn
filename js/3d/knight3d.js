@@ -1008,10 +1008,14 @@ function buildCorpoUnico(abito) {
     const k = 0.6 * ss(0.13, 0.2, Math.abs(x)) * ss(1.3, 1.38, y);
     return [[I(busto), 1 - k], [I(x > 0 ? braccioS.spalla : braccioD.spalla), k]];
   };
-  const pesoFalda = (x, y) => {
-    const t = THREE.MathUtils.clamp((0.98 - y) / 0.3, 0, 1), k = t * 0.55 * Math.min(1, Math.abs(x) / 0.12);
-    return [[I(busto), 1 - k], [I(x > 0 ? gambaS.anca : gambaD.anca), k]];
+  // falda: scendendo segue sempre più le cosce; davanti molto (in sella, seduti e nel passo lungo la coscia non la buca),
+  // dietro poco (resta un panno che pende); al centro si divide fra le due gambe, così non si strappa fra le cosce
+  const pesoGonna = (altezza) => (x, y, z) => {
+    const t = THREE.MathUtils.clamp((1.0 - y) / altezza, 0, 1);
+    const k = t * (0.3 + 0.55 * ss(-0.09, 0.05, z)), a = ss(-0.07, 0.07, x);
+    return [[I(busto), 1 - k], [I(gambaS.anca), k * a], [I(gambaD.anca), k * (1 - a)]];
   };
+  const pesoFalda = pesoGonna(0.11);
   const piu = (anelli, d, dz = d) => anelli.map((a) => ({ ...a, rx: a.rx + d, rz: a.rz + dz }));
 
   // ── Bacino e busto: un solo tronco dalle anche al collo, spalle alte e breve pendenza verso il collo ──
@@ -1027,8 +1031,8 @@ function buildCorpoUnico(abito) {
       : liv === 1 && Math.abs(((y - 1.0) / 0.09) % 1) < 0.08 && y > 1.06 && y < 1.4 ? K.giacoCuciture : stoffa) });
   // falda: tunica del garzone fino al ginocchio, giaco dello scudiero a metà coscia; dal Cavaliere Errante la falda è
   // della sopravveste (sotto, la maglia delle gambe)
-  const falda = (fondo) => [{ y: 0.99, rx: 0.15, rz: 0.104 }, { y: 0.93, rx: 0.172, rz: 0.122 }, { y: 0.86, rx: 0.186, rz: 0.132 },
-    { y: 0.8, rx: 0.195, rz: 0.14 }, ...(fondo < 0.72 ? [{ y: 0.72, rx: 0.205, rz: 0.15 }] : []),
+  const falda = (fondo) => [{ y: 0.99, rx: 0.15, rz: 0.104 }, { y: 0.93, rx: 0.182, rz: 0.128 }, { y: 0.86, rx: 0.202, rz: 0.14 },
+    { y: 0.8, rx: 0.208, rz: 0.146 }, ...(fondo < 0.72 ? [{ y: 0.72, rx: 0.205, rz: 0.15 }] : []),
     { y: fondo, rx: 0.205 + (0.7 - fondo) * 0.12, rz: 0.152 + (0.7 - fondo) * 0.08 }];
   if (liv <= 1) {
     const fondo = liv === 0 ? 0.55 : 0.70;
@@ -1042,10 +1046,7 @@ function buildCorpoUnico(abito) {
     if (liv >= 5) {
       // Veterano e Leggenda: sopravveste lunga fin sotto il ginocchio, larga, che cade senza stringere le gambe
       const lunga = [...falda(0.72), { y: 0.56, rx: 0.24, rz: 0.178 }, { y: 0.40, rx: 0.27, rz: 0.2 }];
-      const pesoLunga = (x, y) => {
-        const k = THREE.MathUtils.clamp((0.98 - y) / 0.55, 0, 1) * 0.4 * Math.min(1, Math.abs(x) / 0.14);
-        return [[I(busto), 1 - k], [I(x > 0 ? gambaS.anca : gambaD.anca), k]];
-      };
+      const pesoLunga = pesoGonna(0.3);
       V.solido(piu(lunga, 0.012, 0.014), { seg: 24, aperto: true, peso: pesoLunga, colore: () => K.acciaio });
     } else {
       V.solido(piu(falda(liv === 2 ? 0.74 : 0.64), 0.012, 0.014), { seg: 24, aperto: true, peso: pesoFalda, colore: () => K.acciaio });
@@ -1063,7 +1064,7 @@ function buildCorpoUnico(abito) {
       : y > (Y_GIN + Y_CAV) / 2 ? giuntura(y, Y_GIN, 0.05, I(g.anca), I(g.ginocchio))
         : giuntura(y, Y_CAV, 0.03, I(g.ginocchio), I(g.caviglia)));
     const anelliGamba = [
-      { y: 0.97, rx: 0.06, rz: 0.07 }, { y: 0.92, rx: 0.074, rz: 0.084 }, { y: 0.80, rx: 0.077, rz: 0.085 },
+      { y: 0.97, rx: 0.05, rz: 0.058 }, { y: 0.92, rx: 0.062, rz: 0.073 }, { y: 0.86, rx: 0.074, rz: 0.083 }, { y: 0.80, rx: 0.077, rz: 0.085 },
       { y: 0.66, rx: 0.07, rz: 0.076 }, { y: 0.53, rx: 0.058, rz: 0.062 }, { y: Y_GIN, rx: 0.053, rz: 0.057 },
       { y: 0.41, rx: 0.062, rz: 0.066 }, { y: 0.39, rx: 0.06, rz: 0.065 }, { y: 0.31, rx: 0.062, rz: 0.069, cz: -0.008 },
       { y: 0.21, rx: 0.048, rz: 0.052 }, { y: 0.12, rx: 0.04, rz: 0.044 }, { y: Y_CAV, rx: 0.04, rz: 0.046 },
@@ -1078,7 +1079,7 @@ function buildCorpoUnico(abito) {
     } else {
       // piastre: cosciale, ginocchiera, schiniere e scarpa di ferro, sulla stessa pelle delle gambe
       const lucido = (y) => (y > 0.88 || y < 0.07 ? K.acciaioScuro : K.acciaio);
-      F.solido(piu(anelliGamba.filter((a) => a.y <= 0.88 && a.y >= 0.5), 0.012), { seg: 14, aperto: true, peso: pesoGamba, colore: lucido });
+      F.solido(piu(anelliGamba.filter((a) => a.y <= 0.84 && a.y >= 0.5), 0.012), { seg: 14, aperto: true, peso: pesoGamba, colore: lucido });
       F.solido(piu(anelliGamba.filter((a) => a.y <= 0.43 && a.y >= 0.08), 0.012), { seg: 14, aperto: true, peso: pesoGamba, colore: lucido });
       F.ellissoide([x, Y_GIN, 0.04], [0.058, 0.06, 0.04], { seg: 12, anelli: 6,
         peso: () => [[I(g.anca), 0.5], [I(g.ginocchio), 0.5]], colore: () => K.acciaio });
@@ -1319,6 +1320,7 @@ function buildCorpoUnico(abito) {
     }
   }
   const torcia = torciaInMano(m);
+  torcia.g.position.set(0, -0.06, 0.012);                    // il manico passa nel pugno (più corto di quello a pezzi)
   braccioD.mano.add(torcia.g);
   const attaccoMantello = osso(0, 0.46, -0.1);
   if (liv >= 3) {                                             // mantello dall'Esperto: l'Errante è più spoglio

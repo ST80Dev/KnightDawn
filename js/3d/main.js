@@ -74,8 +74,8 @@ const VISITA = PARAMETRI.has('visita');
 // `&rango=<id>` (garzone, scudiero, errante, esperto, maestro, veterano, leggenda): solo per guardare l'abito di quel
 // rango fuori dalla Storia; cambia il modello, non lo stato del cavaliere.
 const RANGO_URL = PARAMETRI.get('rango');
-// ?corpo=nuovo: il corpo unico con scheletro (prova del 4/12/2026, per ora solo lo Scudiero: knight3d.js, buildCorpoUnico).
-usaCorpoNuovo(PARAMETRI.get('corpo') === 'nuovo');
+// Corpo unico con scheletro (knight3d.js, buildCorpoUnico) per tutti i ranghi; &corpo=vecchio: il modello a pezzi.
+usaCorpoNuovo(PARAMETRI.get('corpo') !== 'vecchio');
 const rangoDaVedere = () => (RANGO_URL && !inStoria() ? RANGO_URL : Knight.rango);
 // Modalità reale: la Carta e le Scene sul rilievo vero di Nord Marche e Romagna. Si sceglie nel menu d'avvio («Mondo»), con
 // partite a parte (Save.mondo). ?mondo=reale da solo è la scorciatoia di sviluppo: parte come il percorso di prova (niente
