@@ -1931,6 +1931,79 @@ Incarichi.registra({
   fallimento: { testo: 'Fra la {casata} e la {alleato} il ponte resta una questione aperta.', esperienza: 2 },
 });
 
+// ═══ Lotto 8: incarichi all'approdo (tappa dove: { approdo }: i capi delle tratte d'acqua di carta.traghetti) ══════
+
+// ─── Il passaggio (locanda di un luogo vicino a un approdo) ──────────────────
+Incarichi.registra({
+  id: 'errante.passaggio', fase: 'errante', titolo: 'Il passaggio', rischio: 1, perLuogo: true,
+  offerta: {
+    dove: { porta: 'taverna', luogo: 'ovunque' }, chi: 'Una vecchia', prob: 0.3, durata: 4,
+    testo: 'Una vecchia con un fagotto ti tira per la manica. «Mio figlio sta dall\'altra parte dell\'acqua e non lo vedo da due anni. Da sola sulla barca non ci salgo: i barcaioli fanno quello che vogliono con chi è solo. Con un cavaliere accanto, è un\'altra cosa.»',
+    accetta: 'Accompagnarla',
+  },
+  scadenza: 4 * 24 * 60,
+  inizio: 'molo',
+  tappe: {
+    molo: {
+      dove: { approdo: true, entro: 6000 }, ore: 'giorno', proposito: 'Accompagnare la vecchia all\'approdo.',
+      titolo: 'All\'approdo', testo: 'Il barcaiolo guarda la vecchia, poi te. «Per lei il doppio: è carico in più.» La vecchia stringe il fagotto.',
+      opzioni: [
+        { text: 'Pagare il doppio senza discutere (3 oro)', prereq: ctx => ctx.knight.oro >= 3, prereqLabel: '(servono 3 oro)', effects: [{ type: 'oro', delta: -3 }], vai: 'riva' },
+        { text: 'Ricordargli quanto vale la sua parola', effects: [{ type: 'volonta', delta: -8 }],
+          caso: [{ p: 0.6, vai: 'riva', reply: '«E va bene, va bene. Prezzo giusto.»' }, { p: 0.4, vai: 'riva', reply: 'Brontola, ma non chiede più niente: la vecchia sale gratis.' }] },
+        NON_ORA,
+      ],
+    },
+    riva: {
+      dove: { approdo: 'altra' }, proposito: 'Passare l\'acqua con la vecchia e portarla all\'altra riva («Imbarcati» al molo).',
+      titolo: 'L\'altra riva', testo: 'Sul pontile un uomo con le mani da fabbro aspetta senza sapere chi. Quando vede la vecchia lascia cadere il sacco e corre.',
+      opzioni: [{ text: 'Lasciarli soli', minuti: 20, vai: 'riuscito', reply: 'La vecchia ti cerca con gli occhi, sopra la spalla del figlio. Ti fa un cenno.' }],
+    },
+  },
+  ricompensa: { oro: 2, onore: 1, esperienza: 6 },
+  fallimento: { testo: 'La vecchia è tornata a casa da sola.', esperienza: 1 },
+});
+
+// ─── Il barcaiolo sparito (locanda di un luogo vicino a un approdo) ──────────
+Incarichi.registra({
+  id: 'errante.barcaiolo', fase: 'errante', titolo: 'Il barcaiolo sparito', rischio: 2, perLuogo: true,
+  offerta: {
+    dove: { porta: 'taverna', luogo: 'ovunque' }, chi: 'L\'oste', prob: 0.3, durata: 4,
+    testo: 'L\'oste asciuga lo stesso boccale da un pezzo. «Il barcaiolo ieri sera non è tornato. La barca è legata al pontile, ma lui non c\'è. Qualcuno dice di aver visto delle luci lungo la riva.»',
+    accetta: 'Andare a vedere',
+  },
+  scadenza: 3 * 24 * 60,
+  inizio: 'pontile',
+  tappe: {
+    pontile: {
+      dove: { approdo: true, entro: 6000 }, proposito: 'Cercare il barcaiolo all\'approdo.',
+      titolo: 'Il pontile', testo: 'La barca è legata male, con un nodo da terraiolo. Sul fango della riva, orme di stivali e qualcosa trascinato.',
+      opzioni: [
+        { text: 'Seguire le orme lungo la riva (1 ora)', minuti: 60,
+          caso: [{ p: 0.7, vai: 'contrabbandieri', reply: 'Dietro un canneto, un fuoco e tre uomini con delle casse.' },
+                 { p: 0.3, vai: 'canneto', reply: 'Le orme entrano nell\'acqua e spariscono.' }] },
+        NON_ORA,
+      ],
+    },
+    canneto: {
+      dove: { qui: true }, proposito: 'La riva.',
+      titolo: 'Il canneto', testo: 'Cerchi fino al buio, con l\'acqua alle ginocchia. Poi senti una voce soffocata.',
+      opzioni: [{ text: 'Andare verso la voce', effects: [{ type: 'forza', delta: -12 }], vai: 'contrabbandieri' }],
+    },
+    contrabbandieri: {
+      dove: { qui: true }, proposito: 'I contrabbandieri.',
+      titolo: 'I contrabbandieri', testo: 'Il barcaiolo è legato a un palo, la faccia gonfia. «Non voleva portarci di là senza dogana», ride uno. «Adesso ci porta gratis.»',
+      opzioni: [
+        { text: 'Liberarlo con la spada', combat: { enemy: 'banditi.predone', vittoria: 'riuscito', stallo: 'riuscito', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Comprarne la libertà (6 oro)', prereq: ctx => ctx.knight.oro >= 6, prereqLabel: '(servono 6 oro)', effects: [{ type: 'oro', delta: -6 }],
+          vai: 'riuscito', ricompensa: { esperienza: 6 }, reply: 'Contano le monete, sciolgono le corde e spariscono nel buio con le casse.' },
+      ],
+    },
+  },
+  ricompensa: { oro: 5, onore: 1, esperienza: 10 },
+  fallimento: { testo: 'Del barcaiolo non si sa più niente. Per un po\' la barca resterà ferma.', esperienza: 2 },
+});
+
 // ═══ G6: capitoli d'arco (arco al posto di offerta: li avvia la macchina degli archi, js/archi.js e js/data/archi.js) ═══
 // Non si offrono, non scadono, non si rinunciano. Origine: il luogo del capitolo (apre.luogo in archi.js).
 

@@ -38,6 +38,9 @@
 //                                   arrivato e sparito (è scappato), abbandonato (oltre `lontano` m), ricomincia
 //        { covo: true, entro }      il covo del cavaliere più vicino (Seguito.coviLista, G5), entro `entro` m: senza
 //                                   covi l'incarico non si offre; si arriva come a un sito
+//        { approdo: true, entro }   il capo di una tratta d'acqua più vicino (carta.traghetti, ctx.trovaApprodo): senza
+//                                   approdi entro `entro` m l'incarico non si offre; si arriva come a un sito
+//        { approdo: 'altra' }       l'altra riva della stessa tratta (ci si va con «Imbarcati», il passaggio di G2)
 // ore:   'giorno' (Prima–Nona) | 'sera' (da Vespri) | 'notte' (da Compieta): la tappa si apre solo allora
 // attende: la tappa è aperta ma si gioca solo quando le tappe elencate sono fatte (passi in ordine libero)
 // Scelta = { text, prereq(ctx), prereqLabel, serveFatto, minuti, effects, racconto, reply, fatto,
@@ -202,6 +205,27 @@ const Incarichi = {
     }
     return riserva ? riserva.s : null;
   },
+  /**
+   * Lotto 8: il capo d'approdo più vicino a `da` entro `entro` m (carta.traghetti: tratte { tipo, a, b } con i capi
+   * { px, pz } sulla riva; `va(capo)` → raggiungibile). → { x, z, tipo: 'approdo', id: '<tratta>.<a|b>', passaggio,
+   * altra: { x, z, tipo: 'approdo', id } } o null. I capi senza punto di riva (px) non contano.
+   */
+  approdoVicino(traghetti, entro, da, va) {
+    if (!da || !traghetti) return null;
+    let meglio = null, dm = Infinity;
+    traghetti.forEach((t, i) => {
+      for (const [k, capo, altro] of [['a', t.a, t.b], ['b', t.b, t.a]]) {
+        if (!capo || capo.px == null || !altro || altro.px == null) continue;
+        const d = Math.hypot(capo.px - da.x, capo.pz - da.z);
+        if (d > (entro == null ? Infinity : entro) || d >= dm || (va && !va({ x: capo.px, z: capo.pz }))) continue;
+        dm = d;
+        meglio = { x: capo.px, z: capo.pz, tipo: 'approdo', id: i + '.' + k, passaggio: t.tipo,
+          altra: { x: altro.px, z: altro.pz, tipo: 'approdo', id: i + '.' + (k === 'a' ? 'b' : 'a') } };
+      }
+    });
+    return meglio;
+  },
+  _approdo(ctx, entro, da) { return ctx && ctx.trovaApprodo ? ctx.trovaApprodo(entro, da) : null; },
 
   // ─── Offerte ───────────────────────────────────────────────────────────────
   aperto(id) { return this.attivi.find(a => a.id === id) || null; },
@@ -263,6 +287,7 @@ const Incarichi = {
     if (def.requisiti && !def.requisiti(ctx)) return false;
     if (def.serveApprendista && !this._apprendista(ctx)) return false;
     if (Object.values(def.tappe).some(t => t.dove.covo && !this.covoVicino(ctx, t.dove.entro, luogo))) return false;
+    if (Object.values(def.tappe).some(t => t.dove.approdo === true && !this._approdo(ctx, t.dove.entro, luogo))) return false;
     if (def.committente === 'casata' && !this.chiPer(def, ctx).committente) return false;
     if (def.offerta.notizia && !this._notiziaPer(def, ctx)) return false;
     if (def.offerta.alleato && !this.chiPer(def, ctx).alleato) return false;
@@ -337,6 +362,7 @@ const Incarichi = {
     ctx = Object.assign({}, ctx, { luogo: origine });
     for (const t of Object.values(def.tappe)) if (t.dove.sito && !(ctx.trovaSito && ctx.trovaSito(t.dove.sito, t.dove.entro, origine))) return null;
     if (Object.values(def.tappe).some(t => t.dove.covo && !this.covoVicino(ctx, t.dove.entro, origine))) return null;
+    if (Object.values(def.tappe).some(t => t.dove.approdo === true && !this._approdo(ctx, t.dove.entro, origine))) return null;
     return this._istanza(def, ctx, origine);
   },
   _istanza(def, ctx, luogo) {
@@ -351,6 +377,12 @@ const Incarichi = {
     for (const [tid, t] of Object.entries(def.tappe)) {
       if (t.dove.sito) { const s = ctx.trovaSito(t.dove.sito, t.dove.entro, luogo); ist.legami[tid] = { x: s.x, z: s.z, tipo: s.tipo, id: s.id }; }
       if (t.dove.covo) ist.legami[tid] = this.covoVicino(ctx, t.dove.entro, luogo);
+      // Lotto 8: l'approdo (una riva sola per incarico) e l'altra riva della stessa tratta.
+      if (t.dove.approdo === true) {
+        const ap = this._approdo(ctx, t.dove.entro, luogo);
+        ist.legami[tid] = { x: ap.x, z: ap.z, tipo: 'approdo', id: ap.id, passaggio: ap.passaggio };
+        for (const [k, u] of Object.entries(def.tappe)) if (u.dove.approdo === 'altra') ist.legami[k] = { ...ap.altra, passaggio: ap.passaggio };
+      }
       // Lotto 8: la porta della sede dell'alleata (si gioca lì, la meta sulla Carta è quella).
       if (t.dove.porta && t.dove.luogo === 'alleato' && chi.alleato) ist.legami[tid] = { ...chi.alleato.sede, tipo: 'porta' };
       // G4: dove è accaduto il fatto della notizia (tappa dove: { notizia: true }); si arriva come a un sito.
@@ -417,7 +449,7 @@ const Incarichi = {
           return { ist: a, tid };
         }
         continue;
-      } else if (t.dove.sito || t.dove.notizia || t.dove.covo) {
+      } else if (t.dove.sito || t.dove.notizia || t.dove.covo || t.dove.approdo) {
         const m = a.legami[tid], d = m ? Math.hypot(m.x - pos.x, m.z - pos.z) : Infinity;
         const ra = pos.raggio || this.RAGGIO_ARRIVO;      // sulla Carta (eventoDiViaggio) il passo è più lungo
         if (a.dentro[tid] && d > Math.max(this.RAGGIO_USCITA, 2 * ra)) a.dentro[tid] = false;

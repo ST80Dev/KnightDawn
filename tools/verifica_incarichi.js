@@ -124,6 +124,8 @@ function contesto(def, extra) {
     nomeCasata: (id) => (CASATE[id] || {}).nome || id, notizie: notiziePer(def),
     guerraDi: (id) => (id === 'casata.A' ? { id: 'guerra.1', contro: 'casata.B' } : null),
     // Lotto 8: la casata A è alleata della C, che ha la sede a 6 km.
+    // Lotto 8: un approdo a 1,5 km, l'altra riva a 800 m d'acqua.
+    trovaApprodo: () => ({ x: 1500, z: 0, tipo: 'approdo', id: '0.a', passaggio: 'traghetto', altra: { x: 1500, z: 800, tipo: 'approdo', id: '0.b' } }),
     alleatiDi: (id) => (id === 'casata.A' ? ['casata.C'] : []), sedeDi: (id) => (id === 'casata.C' ? { id: 'L9', x: 6000, z: 0 } : null),
   }), extra || {});
 }
@@ -197,8 +199,11 @@ function struttura(def) {
     err(id, `la tappa «${nome}» ha il nome di una parola del motore: «vai: '${nome}'» non la apre`);
   for (const [tid, t] of Object.entries(tappe)) {
     const dove = t.dove || {};
-    const tipi = ['porta', 'sito', 'fuori', 'qui', 'carro', 'scorta', 'notizia', 'covo'].filter(k => dove[k]);
-    if (tipi.length !== 1) err(id, `tappa ${tid}: «dove» deve avere uno solo fra porta, sito, fuori, qui, carro, scorta, notizia, covo`);
+    const tipi = ['porta', 'sito', 'fuori', 'qui', 'carro', 'scorta', 'notizia', 'covo', 'approdo'].filter(k => dove[k]);
+    if (tipi.length !== 1) err(id, `tappa ${tid}: «dove» deve avere uno solo fra porta, sito, fuori, qui, carro, scorta, notizia, covo, approdo`);
+    if (dove.approdo && dove.approdo !== true && dove.approdo !== 'altra') err(id, `tappa ${tid}: approdo è true o 'altra'`);
+    if (dove.approdo === true && !(dove.entro > 0 && dove.entro <= 15000)) err(id, `tappa ${tid}: l'approdo vuole «entro» (m), al più 15 km`);
+    if (dove.approdo === 'altra' && Object.values(tappe).filter(u => u.dove && u.dove.approdo === true).length !== 1) err(id, `tappa ${tid}: l'altra riva vuole una e una sola tappa all'approdo`);
     if (dove.covo && !(dove.entro > 0)) err(id, `tappa ${tid}: il covo più vicino senza «entro» può essere lontanissimo`);
     if (dove.covo && def.genere !== 'covo') err(id, `tappa ${tid}: una tappa al covo in un incarico di genere «${def.genere || 'azione'}»`);
     if (dove.notizia && !(def.offerta && def.offerta.notizia)) err(id, `tappa ${tid}: va al luogo di una notizia, ma l'offerta non ne chiede una`);
@@ -573,6 +578,7 @@ async function mondi(semi) {
         base.guerraDi = (id) => { const r = f.rivali(id)[0]; return r ? { id: 'g.' + id, contro: r } : null; };
         // Lotto 8: alleanze e sedi vere (come sedeDiCasata in main.js).
         base.alleatiDi = (id) => f.alleati(id);
+        base.trovaApprodo = (entro, da) => Incarichi.approdoVicino(carta.traghetti, entro, da, (q) => raggiungibile(da, q));
         base.sedeDi = (id) => { const c = f.perId.get(id), l = c && carta.luoghi.find(q => q.id === c.sede); return l ? { id: 'l' + l.id, x: l.x, z: l.z } : null; };
         // G4: il fatto di una notizia nel luogo abitato più vicino oltre 1,5 km (le casate di lì e di qui coinvolte).
         if (def.offerta.notizia) {
@@ -600,6 +606,7 @@ async function mondi(semi) {
           if (t.dove.notizia) mete.push(Incarichi._notiziaPer(def, ctx));
           if (t.dove.covo) mete.push(Incarichi.covoVicino(ctx, t.dove.entro, luogo));
           if (t.dove.luogo === 'alleato') mete.push(Incarichi.chiPer(def, ctx).alleato.sede);
+          if (t.dove.approdo === true) { const ap = ctx.trovaApprodo(t.dove.entro, luogo); mete.push(ap); if (Object.values(def.tappe).some(u => u.dove.approdo === 'altra')) mete.push(ap.altra); }
           if (t.dove.porta && t.dove.luogo === 'partenza') mete.push(p);
         }
         for (const s of mete) {
@@ -880,6 +887,36 @@ function alleatiIncarichi() {
   return [`Alleati: ${righe.join(', ')}${errori.length > n0 ? ' (ERRORI)' : ''}`];
 }
 
+// ─── 13. Lotto 8: incarichi all'approdo ──────────────────────────────────────────────────────────────────────────
+// Senza approdi vicini non si offrono; le due rive sono i due capi della stessa tratta; approdoVicino su una tratta finta.
+function approdiIncarichi() {
+  const righe = [], n0 = errori.length;
+  const fw = Incarichi._inFinestra; Incarichi._inFinestra = () => true;
+  try {
+    const finte = [{ tipo: 'barcaiolo', a: { px: 4000, pz: 0 }, b: { px: 4000, pz: 600 } }, { tipo: 'traghetto', a: { px: 900, pz: 0 }, b: { px: 900, pz: 400 } },
+      { tipo: 'mare', a: { px: null, pz: null }, b: { px: 100, pz: 0 } }];
+    const ap = Incarichi.approdoVicino(finte, 5000, { x: 0, z: 0 });
+    if (!ap || ap.id !== '1.a' || ap.altra.id !== '1.b' || ap.passaggio !== 'traghetto') err('approdi', `approdoVicino: il capo più vicino con la sua altra riva (${ap && ap.id})`);
+    if (Incarichi.approdoVicino(finte, 500, { x: 0, z: 0 })) err('approdi', 'approdoVicino oltre «entro»');
+    if (Incarichi.approdoVicino(finte, 5000, { x: 0, z: 0 }, () => false)) err('approdi', 'approdoVicino con le rive irraggiungibili');
+    for (const def of Object.values(Incarichi.catalogo).filter(d => Object.values(d.tappe).some(t => t.dove.approdo))) {
+      preparaFase(def.fase, STATI_FASE[def.fase].at(-1)); defCorrente = def; oraOfferta();
+      if (!Incarichi.offribile(def, contesto(def))) { err(def.id, 'non si offre neanche con un approdo'); continue; }
+      if (Incarichi.offribile(def, contesto(def, { trovaApprodo: () => null }))) err(def.id, 'si offre senza approdi');
+      const ist = Incarichi.accetta(def.id, contesto(def));
+      const [ta] = Object.entries(def.tappe).find(([, t]) => t.dove.approdo === true);
+      const tb = Object.entries(def.tappe).find(([, t]) => t.dove.approdo === 'altra');
+      if (!ist || ist.legami[ta].id !== '0.a' || (tb && ist.legami[tb[0]].id !== '0.b')) err(def.id, 'le rive legate non sono i due capi della tratta');
+      // Si arriva all'approdo come a un sito.
+      const q = Incarichi.tappaQui({ x: 1500, z: 10, neiLuoghi: false });
+      if (!q || q.tid !== ta) err(def.id, 'arrivati all\'approdo la tappa non si apre');
+      righe.push(def.id);
+      Incarichi.reset();
+    }
+  } finally { Incarichi._inFinestra = fw; Incarichi.reset(); }
+  return [`Approdi: ${righe.join(', ')}${errori.length > n0 ? ' (ERRORI)' : ''}`];
+}
+
 // ─── Esecuzione ──────────────────────────────────────────────────────────────
 (async () => {
   const { gradoDi } = await import(path.join(RADICE, 'js/mondo/fazioni.js'));
@@ -912,6 +949,7 @@ function alleatiIncarichi() {
   righe.push(...capitoloDiProva());
   righe.push(...seguitoIncarichi());
   righe.push(...alleatiIncarichi());
+  righe.push(...approdiIncarichi());
   const cas = eventiCasuali();
   righe.push('', ...risalita());
   if (MONDI) righe.push(...await mondi(MONDI.split(',').map(Number)));

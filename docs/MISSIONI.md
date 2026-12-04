@@ -497,8 +497,21 @@ tappa si apre alla sede dell'alleata e non a casa del committente). Alleate entr
 | `errante.lettera` | azione | 2 | palazzo di un borgo, 35 %, casata con alleata entro 40 km | lettera sigillata per l'alleata: un inseguitore (soldato, o spronare: 60 %, se no raggiunto: combattere o cedere la lettera, Onore −1) → palazzo dell'alleata | 8 oro, stima +1 (fallito: −1) |
 | `errante.parola` | mediazione | 1 | palazzo di un borgo, 30 %, casata con alleata entro 40 km | il pedaggio al ponte: dall'alleata proporre l'accordo (fatto `parola.patto`) o difendere le ragioni (Volontà −10, 50 %) → riferire al palazzo del committente | 6 oro, stima +1 |
 
+### Lotto 8: incarichi all'approdo
+
+Motore: tappa `dove: { approdo: true, entro }` = il capo di una tratta d'acqua più vicino (`carta.traghetti`, capi con
+`px, pz` sulla riva; `Incarichi.approdoVicino`, `ctx.trovaApprodo` in main.js; raggiungibile); `dove: { approdo: 'altra' }`
+= l'altra riva della stessa tratta, a cui si arriva con «Imbarcati» (G2, nessun aggancio nuovo). Legame `tipo: 'approdo'`,
+id '<tratta>.<a|b>' (`postoEsiste` in main.js lo riconosce). Senza approdi entro `entro` l'incarico non si offre. Verifica:
+sezione 13. Approdi entro 6 km: 15–42 luoghi per mondo su 3 semi (l'altra riva fino a ~27 km, per mare).
+
+| Incarico | Genere | Rischio | Offerta | Trama | Ricompensa |
+|---|---|---|---|---|---|
+| `errante.passaggio` | azione | 1 | locanda ovunque, 30 %, per luogo, approdo entro 6 km | la vecchia da portare all'altra riva: il barcaiolo chiede il doppio (3 oro, o Volontà −8) → l'altra riva | 2 oro, Onore +1 |
+| `errante.barcaiolo` | azione | 2 | locanda ovunque, 30 %, per luogo, approdo entro 6 km | il barcaiolo sparito: orme (70 %, se no il canneto, Forza −12) → contrabbandieri: predone o 6 oro | 5 oro, Onore +1 |
+
 ### Lotti successivi (proposta)
 
-- **Lotto 8, resto**: approdo e barca (d'accordo con G2), scorta del signore (servono il corteo o un carro del signore).
+- **Lotto 8, resto**: scorta del signore (sessione Veicoli: `carri.parti({ da, a, tipo, casata })`, proposta al cardine).
 - **Eventi casuali, secondo giro**: alle porte dei villaggi (mulino, ovile), eventi legati alla stima delle casate, a
   piedi nella Scena fuori dai luoghi (da concordare con G2).
