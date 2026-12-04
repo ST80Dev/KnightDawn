@@ -1276,7 +1276,7 @@ function diarioCasate() {
   if (!casate || !casate.casate.length) return { blocchi: [{ testo: 'Qui nessuna casata ha messo radici.' }] };
   const nomeSede = (c) => (c.nomeSede ? (/^[AEIOU]/i.test(c.nomeSede) ? `ad ${c.nomeSede}` : `a ${c.nomeSede}`) : '');
   const riga = (c) => ({ stemma: blasoneSVG(c.blasone, 26), nome: c.nome,
-    info: c.viva === false ? 'non c\'è più' : [signoreDi(c), c.carattere, nomeSede(c), (casate.inGuerra?.(c.id) ?? []).length ? 'in guerra' : ''].filter(Boolean).join(' · '),
+    info: c.viva === false ? 'non c\'è più' : [c.soprannome ? `detti ${c.soprannome.testo}` : '', signoreDi(c), c.carattere, nomeSede(c), (casate.inGuerra?.(c.id) ?? []).length ? 'in guerra' : ''].filter(Boolean).join(' · '),
     destra: [Knight.via === 'giurata' && Knight.signore === c.id ? 'il tuo signore' : '',
       Knight.via === 'giurata' && Knight.signore && Knight.signore !== c.id ? casate.rapporto(Knight.signore, c.id) ?? '' : '',
       stimaDi(Knight.repDi(c.id))].filter(Boolean).join(' · '),
@@ -1342,11 +1342,11 @@ function schedaCasata(c) {
   const alleati = casate.alleati(c.id), rivali = casate.rivali(c.id);
   const forza = c.forza >= 6 ? 'potente' : c.forza >= 4 ? 'forte' : c.forza >= 3 ? 'di media forza' : 'debole';
   if (c.viva === false) return { titolo: c.nome, stemma: blasoneSVG(c.blasone, 44),
-    testo: `Arme: ${blasonaturaDi(c.blasone)}. La casata non c'è più: le sue terre sono passate ad altri.`,
+    testo: `${c.detti ? `${c.detti}. ` : ''}Arme: ${blasonaturaDi(c.blasone)}. La casata non c'è più: le sue terre sono passate ad altri.`,
     righe: [{ nome: 'La tua stima', info: 'non conta più', destra: '' },
       { nome: 'Chiudi la scheda', azione: 'Chiudi', scegli: () => { _casataAperta = null; diario.apri('casate'); } }] };
   return { titolo: c.nome, stemma: blasoneSVG(c.blasone, 44),
-    testo: `Arme: ${blasonaturaDi(c.blasone)}. Comanda ${c.signore.donna ? 'la' : 'il'} ${signoreDi(c)}; una casata ${c.carattere}, ${forza}${c.vocazione ? `, che vive di ${c.vocazione.testo}` : ''}.`,
+    testo: `${c.detti ? `${c.detti}. ` : ''}Arme: ${blasonaturaDi(c.blasone)}. Comanda ${c.signore.donna ? 'la' : 'il'} ${signoreDi(c)}; una casata ${c.carattere}, ${forza}${c.vocazione ? `, che vive di ${c.vocazione.testo}` : ''}.`,
     righe: [
       { nome: 'Rocche', info: nomiLuoghi.length ? nomiLuoghi.join(', ') : `${c.rocche.length}`, destra: `${c.rocche.length}` },
       { nome: 'Unione', info: u ? `${u.nome}${u.capo === c.id ? ', ne è a capo' : ''}` : 'nessuna: indipendente' },
