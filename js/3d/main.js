@@ -1098,7 +1098,7 @@ const diario = creaDiario({
   stato: () => ({
     nome: Knight.nome, titolo: Knight.titolo, oro: Knight.oro, onore: Knight.onore,
     data: `${Calendar.inVeglia ? Calendar.formatEsteso() : Calendar.formatCompatto()} · ${Calendar.oraCanonica()}`,
-    sottotitolo: `${Knight.titolo}${typeof Archi !== 'undefined' && Archi.nome() ? `, ${Archi.nome()}` : ''} · ${inStoria() && Calendar.inVeglia ? `al servizio della ${nomeCasata()}`
+    sottotitolo: `${Knight.titolo}${typeof Archi !== 'undefined' && Archi.nome() ? `, ${Archi.nome()}` : ''}${typeof Archi !== 'undefined' && inStoria() ? `, ${Archi.anni(giornoDiGioco())} anni` : ''} · ${inStoria() && Calendar.inVeglia ? `al servizio della ${nomeCasata()}`
       : Knight.via === 'giurata' ? `al servizio della ${casate?.perId.get(Knight.signore)?.nome ?? nomeCasata()}`
       : Knight.via === 'ventura' ? 'di ventura' : 'senza signore'}${Knight.statoFame() === 'affamato' ? ' · affamato'
       : Knight.statoFame() === 'stremato' ? ' · stremato dalla fame' : ''}`,
@@ -2505,6 +2505,7 @@ function dettagliMorte() {
 }
 function mostraLaMorte({ causa = 'scontro', nemico = null, anteprima = false } = {}) {
   const storia = inStoria() || anteprima;
+  if (inStoria() && !anteprima) scriviAlbo('morte');   // G6: fama finale nell'albo dei cavalieri
   if (inStoria()) { nonSalvare = true; Save.chiudiPartita(); }
   morteAperta = true; cronista = true; tasti.clear();
   const d = dettagliMorte();
@@ -2517,12 +2518,13 @@ function mostraLaMorte({ causa = 'scontro', nemico = null, anteprima = false } =
     tabella: [
       ['Rango raggiunto', Knight.rangoNome()],
       ['Giorni vissuti', `${d.giorni}`],
+      ...(typeof Archi !== 'undefined' && storia ? [['Età', `${Archi.anni(giornoDiGioco())} anni`]] : []),
       ['Casata servita', d.casata ?? (Knight.via === 'ventura' ? 'nessuna: cavaliere di ventura' : 'nessuna')],
       ['Incarichi compiuti', `${d.compiuti}`],
       ['Onore', `${Math.round(Knight.onore ?? 0)}`],
     ],
     cronaca: anteprima && !d.cronaca.length ? ['(esempio) Prima battaglia: lupo, vittoria, Salute −12.', '(esempio) Una riga dal diario del cavaliere.'] : d.cronaca,
-    righe: [...righeDelNome(), ...anteprima ? ['Anteprima (?morte): nessun salvataggio è stato toccato.']
+    righe: [...righeDelNome(), ...righeDellaFama(), ...anteprima ? ['Anteprima (?morte): nessun salvataggio è stato toccato.']
       : storia && Save.infoRiserva(Save.mondo) ? ['La storia è chiusa. Fase di prova: puoi riprenderla una volta sola dall\'ultimo salvataggio («Riprendi (prova)», anche dal menu).']
       : storia ? ['La storia è chiusa: il salvataggio è cancellato e questo cavaliere non si riprende, nemmeno da un file scaricato prima.']
         : ['Modalità Libera: puoi rialzarti e continuare le prove.']],
@@ -2564,8 +2566,8 @@ function nuovaStoria() {
 
 // ─── G6: archi narrativi e titoli emergenti (js/archi.js, docs/ARCHI.md) ─────────────────────────────────────────
 // Qui solo i ponti col mondo: il luogo delle gesta, il contesto del controllo di ogni secondo, le pagine di epilogo.
-// Il RITIRO volontario (in prova, da confermare con l'utente) sta tutto in ritiroPossibile / chiediRitiro e nel ramo
-// `ritiro` di mostraEpilogo: per toglierlo bastano questi e le loro righe in diarioSezione, apriCronista e init.
+// Il RITIRO volontario (confermato dall'utente il 4/12/2026) e la fine naturale dell'età (dai 55 anni) chiudono la Storia
+// con l'epilogo: resta nel menu in sola lettura. Fama finale nell'albo dei cavalieri (localStorage 'knightdawn.albo').
 /** Il luogo delle gesta: il borgo, il villaggio o il sito con nome più vicino entro 3 km, o null. */
 function luogoDelleGesta() {
   if (TAVULLIA && scenaAttuale?.tipo !== 'mondo') return 'Tavullia';
@@ -2598,7 +2600,7 @@ function contestoArchi() {
   const nelM = carta && knight && scenaAttuale?.tipo === 'mondo';
   const x = nelM ? scenaAttuale.cx + knight.stato.x : 0, z = nelM ? scenaAttuale.cz + knight.stato.z : 0;
   return {
-    oggi: giornoDiGioco(), knight: Knight, luogoQui: nelM ? luogoQui(x, z) : null,
+    oggi: giornoDiGioco(), knight: Knight, luogoQui: nelM ? luogoQui(x, z) : null, storia: inStoria(),
     seguito: typeof Seguito !== 'undefined' ? Seguito.conTe().length : 0,
     nomeLuogo: (id) => nomeDiLuogoNotizie(id), nomeCasata: (id) => nomeDiFazione(id),
     stima: (c) => { const id = c === 'signore' ? Knight.signore : casataPartenza()?.id; return id ? Knight.repDi(id) : null; },
@@ -2619,7 +2621,29 @@ function controllaArchi() {
   for (const t of r.avvisi) { annotaCronaca(t); annotaNotizia({ tipo: 'voce', tag: 'titolo', chi: 'Nelle taverne', testo: t }); }
   for (const a of r.annunci) annotaNotizia({ tipo: 'lettera', tag: 'arco', chi: a.titolo, titolo: a.titolo, testo: a.testo });
   if (r.cronaca.length || r.avvisi.length || r.annunci.length || r.epilogo) salvaOra();
-  if (r.epilogo) mostraEpilogo(r.epilogo);
+  if (r.fine && inStoria()) {                          // l'età: la vita d'armi finisce (epilogo come il ritiro)
+    diario.chiudi?.(); cartaCronista.chiudi?.();
+    Archi.ritira(giornoDiGioco(), 'vecchiaia');
+    annotaCronaca(`A ${r.fine.anni} anni ${Knight.nome} appende la spada al chiodo: il braccio non è più quello di una volta.`);
+    salvaOra();
+    mostraEpilogo({ ritiro: true });
+  } else if (r.epilogo) mostraEpilogo(r.epilogo);
+}
+/** L'albo dei cavalieri (in questo browser): la fama finale di ogni Storia chiusa, confrontabile fra partite. */
+function scriviAlbo(causa) {
+  if (!inStoria() || typeof Archi === 'undefined') return;
+  try {
+    const albo = JSON.parse(localStorage.getItem('knightdawn.albo') || '[]').filter((v) => v && v.partita !== Save.partita);
+    albo.push({ ...Archi.voceAlbo({ knight: Knight, oggi: giornoDiGioco(), data: new Date().toISOString(),
+      nomeCasata: (id) => nomeDiFazione(id) }, causa), partita: Save.partita });
+    localStorage.setItem('knightdawn.albo', JSON.stringify(albo.slice(-30)));
+  } catch { /* senza localStorage l'albo non c'è */ }
+}
+/** Righe di età e fama per le pagine finali. */
+function righeDellaFama() {
+  if (typeof Archi === 'undefined' || !inStoria()) return [];
+  const f = Archi.fama({ knight: Knight, oggi: giornoDiGioco(), nomeCasata: (id) => nomeDiFazione(id) });
+  return [`Il giudizio dei cronisti: ${f.parole} (fama ${f.voto} su 10).`];
 }
 /** Righe del titolo per le pagine di fine partita ed epilogo: «Lo chiamavano …», «prima ancora: …», l'arco. */
 function righeDelNome() {
@@ -2654,15 +2678,18 @@ function mostraEpilogo({ ritiro = false, rilettura = false, esito = 'compiuto', 
   morteAperta = true; cronista = true; tasti.clear();
   if (ritiro) { nonSalvare = true; Save.stopAutosave(); }
   const d = dettagliMorte();
-  const rango = Knight.rangoNome();
+  const rango = Knight.rangoNome(), vecchiaia = Archi.ritirato?.causa === 'vecchiaia';
+  if (ritiro && !rilettura) scriviAlbo(vecchiaia ? 'vecchiaia' : 'ritiro');
   const s = mostraMorte({
     titolo: ritiro ? 'Qui si chiude la cronaca' : titolo || (esito === 'fallito' ? 'L\'arco è finito' : 'Epilogo'),
     testo: ritiro
-      ? `${rango} ${Knight.nome} appende la spada al chiodo${d.dove ? ` ${d.dove}` : ''}, al ${Calendar.formatEsteso()}. `
+      ? `${rango} ${Knight.nome} appende la spada al chiodo${d.dove ? ` ${d.dove}` : ''}, al ${Calendar.formatEsteso()}, `
+        + `a ${Archi.anni(giornoDiGioco())} anni${vecchiaia ? ': il braccio non regge più la lama come una volta' : ''}. `
         + 'Le strade del regno continueranno senza di lui; la sua cronaca, i cronisti la ricopieranno a lungo.'
       : testo || 'Il cavaliere è ancora in sella: il mondo aperto lo aspetta.',
     tabella: [
       ['Rango', rango],
+      ['Età', `${Archi.anni(giornoDiGioco())} anni`],
       ['Giorni vissuti', `${d.giorni}`],
       ['Casata servita', d.casata ?? (Knight.via === 'ventura' ? 'nessuna: cavaliere di ventura' : 'nessuna')],
       ['Incarichi compiuti', `${d.compiuti}`],
@@ -2670,7 +2697,7 @@ function mostraEpilogo({ ritiro = false, rilettura = false, esito = 'compiuto', 
       ['Onore', `${Math.round(Knight.onore ?? 0)}`],
     ],
     cronaca: d.cronaca,
-    righe: [...righeDelNome(), Archi.ricordo(Knight),
+    righe: [...righeDelNome(), Archi.ricordo(Knight), ...righeDellaFama(),
       ritiro ? 'La Storia è chiusa: resta nel menu da rileggere, ma non si gioca più.' : 'La cronaca continua nel mondo aperto.'],
     opzioni: ritiro
       ? [{ testo: 'Nuova storia', scegli: () => nuovaStoria() }, { testo: 'Torna al menu', scegli: () => { nonSalvare = true; tornaAlMenuSenzaSalvare(); } }]
@@ -2682,18 +2709,19 @@ function mostraEpilogo({ ritiro = false, rilettura = false, esito = 'compiuto', 
 function blocchiDelNome() {
   if (typeof Archi === 'undefined') return [];
   const n = Archi.nome(), righe = [];
+  if (inStoria()) righe.push({ nome: `${Archi.anni(giornoDiGioco())} anni`, info: Archi.STAGIONI_VITA[Archi.stagione(giornoDiGioco())], destra: 'età' });
   if (n) righe.push({ nome: n, info: 'come ti chiamano nelle taverne', destra: 'oggi' });
   for (const t of [...Archi.storiaTitoli].reverse()) righe.push({ nome: t.testo, info: 'come ti chiamavano', destra: 'prima' });
   const arco = Archi.arcoTesto();
   if (arco) righe.push({ nome: arco, info: 'l\'arco della tua storia' });
-  if (ritiroPossibile()) righe.push({ nome: 'Ritirarti dalla vita d\'armi', info: 'la Storia si chiude con il suo epilogo (in prova)', azione: 'Ritirati', scegli: () => chiediRitiro() });
+  if (ritiroPossibile()) righe.push({ nome: 'Ritirarti dalla vita d\'armi', info: 'la Storia si chiude con il suo epilogo', azione: 'Ritirati', scegli: () => chiediRitiro() });
   return righe.length ? [{ titolo: 'Il tuo nome', righe }] : [];
 }
 /** Il ritiro alla locanda, al monastero o al covo (luoghi amici), se si può. */
 function opzioniRitiro(tipo, luogo) {
   if (!ritiroPossibile()) return [];
   const amico = tipo === 'covo' || TIPI_OSTE.has(tipo) || luogo?.tipo === 'monastero';
-  return amico ? [{ testo: 'Ritirarti dalla vita d\'armi (in prova)', scegli: () => chiediRitiro() }] : [];
+  return amico ? [{ testo: 'Ritirarti dalla vita d\'armi', scegli: () => chiediRitiro() }] : [];
 }
 /** Al menu senza salvare (Storia chiusa col ritiro: il salvataggio resta com'era). */
 function tornaAlMenuSenzaSalvare() {
@@ -4224,6 +4252,7 @@ async function sceltaDiAvvio() {
     riserve: Object.fromEntries(['generato', 'nordmarche'].map((mo) => [mo, Save.infoRiserva(mo)]).filter(([, v]) => v)),
     leggiFile: (testo) => Save.leggiFile(testo),
     archi: typeof Archi !== 'undefined' ? Archi.scelte() : null,
+    albo: (() => { try { return JSON.parse(localStorage.getItem('knightdawn.albo') || '[]'); } catch { return []; } })(),
   });
 }
 

@@ -3,8 +3,12 @@
 // qui c'è la forma dei dati. Finché `capitoli` di un arco è vuoto, nel menu l'arco si vede ma non si sceglie
 // («in preparazione»). La Sandbox non ha capitoli: è sempre sotto.
 //
-// Arco: { nome, riga (una riga per il menu), capitoli: [Capitolo], scadenza?: giorni dall'inizio dell'arco (solo la
-//   Profezia: se passano, la profezia si compie senza il cavaliere), epilogo: { titolo, testo }, fallimento?: { titolo, testo } }
+// PIÙ TRAME (deciso dall'utente, 4/12/2026): ogni chiave oltre a `sandbox` è una trama, di tipo 'campagna' o 'profezia';
+// nel menu ogni trama con capitoli è una voce; un tipo senza trame pronte si vede una volta, «in preparazione».
+// Finita una trama si continua in sandbox (con l'età che corre: docs/ARCHI.md §3).
+// Trama: { tipo: 'campagna' | 'profezia', nome, riga (una riga per il menu), capitoli: [Capitolo], scadenza?: giorni
+//   dall'inizio (solo Profezia: se passano, la profezia si compie senza il cavaliere), epilogo: { titolo, testo },
+//   fallimento?: { titolo, testo } }
 // Capitolo: {
 //   id,                 // id dell'incarico (catalogo di js/data/incarichi.js, con `arco: 'campagna'|'profezia'` al posto
 //                       //   di `offerta`): si avvia con Incarichi.avvia(id, ctx, origine), non scade, non si rinuncia
@@ -26,13 +30,14 @@ const ARCHI_DATI = {
     nome: 'Sandbox', riga: 'il mondo aperto, nessuna trama imposta: la cronaca la scrivi tu',
     capitoli: [],
   },
+  // Segnaposto dei due tipi (vuoti): le trame vere della sessione Missioni si aggiungono con chiavi proprie.
   campagna: {
-    nome: 'Campagna a episodi', riga: 'capitoli brevi, uno dopo l\'altro; fra un capitolo e l\'altro il mondo aperto',
+    tipo: 'campagna', nome: 'Campagna a episodi', riga: 'capitoli brevi, uno dopo l\'altro; fra un capitolo e l\'altro il mondo aperto',
     capitoli: [],
     epilogo: { titolo: 'La campagna è compiuta', testo: '' },
   },
   profezia: {
-    nome: 'Profezia', riga: 'tre atti, rivelazioni e un tempo che scorre: il mondo non aspetta',
+    tipo: 'profezia', nome: 'Profezia', riga: 'tre atti, rivelazioni e un tempo che scorre: il mondo non aspetta',
     capitoli: [],
     scadenza: null,
     epilogo: { titolo: 'La profezia è compiuta', testo: '' },
