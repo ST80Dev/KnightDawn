@@ -104,8 +104,19 @@ function notiziePer(def) {
   const spp = G('CALENDAR').SECONDI_PER_PASSO;
   return () => [{ certezza: 'certa', fatto: { id: 'prova.' + def.id, tipo: n.tipi[0], passo: Incarichi.minutiOra() * 60 / spp, x: 1500, z: 0, casate: ['casata.A', 'casata.B'], nomeLuogo: 'Prova' } }];
 }
+// G6: il seguito di prova (agganci di js/seguito.js): un apprendista e un covo a 3 km dal luogo; registra cosa riceve.
+function seguitoProva(covi = [{ id: 'covo.1', x: 3000, z: 0, nome: 'Covo di prova', tipo: 'abbandonato' }], apprendista = true) {
+  return {
+    apprendista: apprendista ? { id: 'a1', nome: 'Ragazzo', crescita: 10, stadio: 0, salute: 100, dove: 'con' } : null,
+    insegnati: 0, doni: [],
+    coviLista() { return covi.map(({ id, x, z, nome }) => ({ id, x, z, nome })); },
+    covo(id) { const c = covi.find(q => q.id === id); return c ? { id, sito: { id, tipo: c.tipo, x: c.x, z: c.z } } : null; },
+    insegna(punti) { if (!this.apprendista) return []; this.insegnati += punti; return []; },
+    donaAlCovo(id, dono) { this.doni.push({ id, ...dono }); return { ok: true, testo: 'Al covo: prova.' }; },
+  };
+}
 function contesto(def, extra) {
-  return Object.assign(Events._ctx({
+  return Object.assign(Events._ctx({ seguito: seguitoProva(),
     storia: true, luogo: luogoPer(def),
     trovaSito: (tipi) => ({ x: 2000, z: 0, tipo: tipi[0] }),
     casataDi: () => CASATE['casata.A'], rivaleDi: (id) => (id === 'casata.A' ? CASATE['casata.B'] : CASATE['casata.A']),
@@ -159,6 +170,12 @@ function struttura(def) {
     if (def.fase === 'veglia') err(id, 'notizia: nella Veglia il mondo non si muove ancora');
     if (/\{luogoNotizia\}/.test(def.offerta.voce?.testo ?? '')) err(id, 'notizia: la voce negli avvisi non riempie {luogoNotizia}');
   } else if (JSON.stringify(def, (k, v) => (typeof v === 'function' ? undefined : v)).includes('{luogoNotizia}')) err(id, '{luogoNotizia} senza notizia');
+  // G6: ricompense per il seguito. insegna solo con serveApprendista; covo solo con una tappa al covo.
+  const ricompense = [def.ricompensa, def.fallimento, ...Object.values(tappe).flatMap(t => (t.opzioni || []).flatMap(s => [s.ricompensa, ...(s.caso || []).map(c => c.ricompensa)]))].filter(Boolean);
+  if (ricompense.some(r => r.insegna) && !def.serveApprendista) err(id, 'ricompensa.insegna senza serveApprendista');
+  if (ricompense.some(r => r.insegna && !(r.insegna > 0 && r.insegna <= 15))) err(id, 'ricompensa.insegna fuori da 1–15 punti');
+  if (ricompense.some(r => r.covo) && !Object.values(tappe).some(t => t.dove && t.dove.covo)) err(id, 'ricompensa.covo senza una tappa al covo');
+  if (def.serveApprendista && def.genere !== 'addestramento') err(id, 'serveApprendista in un incarico che non è di addestramento');
   for (const t0 of [].concat(def.inizio)) {
     if (!tappe[t0]) err(id, `tappa d'inizio «${t0}» inesistente`);
     else if (tappe[t0].dove.qui) err(id, 'una tappa d\'inizio non può essere «qui»');
@@ -168,8 +185,10 @@ function struttura(def) {
     err(id, `la tappa «${nome}» ha il nome di una parola del motore: «vai: '${nome}'» non la apre`);
   for (const [tid, t] of Object.entries(tappe)) {
     const dove = t.dove || {};
-    const tipi = ['porta', 'sito', 'fuori', 'qui', 'carro', 'scorta', 'notizia'].filter(k => dove[k]);
-    if (tipi.length !== 1) err(id, `tappa ${tid}: «dove» deve avere uno solo fra porta, sito, fuori, qui, carro, scorta, notizia`);
+    const tipi = ['porta', 'sito', 'fuori', 'qui', 'carro', 'scorta', 'notizia', 'covo'].filter(k => dove[k]);
+    if (tipi.length !== 1) err(id, `tappa ${tid}: «dove» deve avere uno solo fra porta, sito, fuori, qui, carro, scorta, notizia, covo`);
+    if (dove.covo && !(dove.entro > 0)) err(id, `tappa ${tid}: il covo più vicino senza «entro» può essere lontanissimo`);
+    if (dove.covo && def.genere !== 'covo') err(id, `tappa ${tid}: una tappa al covo in un incarico di genere «${def.genere || 'azione'}»`);
     if (dove.notizia && !(def.offerta && def.offerta.notizia)) err(id, `tappa ${tid}: va al luogo di una notizia, ma l'offerta non ne chiede una`);
     if (dove.scorta) {
       const e = t.esiti || {};
@@ -534,7 +553,10 @@ async function mondi(semi) {
       for (const luogo of luoghi) {
         preparaFase(def.fase, STATI_FASE[def.fase].at(-1));
         defCorrente = def; oraOfferta();
-        const base = { luogo, casataDi: (x, z) => f.casataDi(x, z), rivaleDi: (id) => { const r = f.rivali(id)[0]; return r ? f.perId.get(r) : null; } };
+        // G6: il covo del cavaliere = il sito abbandonato o la rovina raggiungibile più vicina (come un covo ripreso).
+        const sc = Incarichi.sitoVicino(carta.siti, ['abbandonato', 'rovina'], 15000, luogo, (s) => raggiungibile(luogo, s));
+        const base = { luogo, seguito: seguitoProva(sc ? [{ id: sc.id, x: sc.x, z: sc.z, nome: 'Covo', tipo: sc.tipo }] : []),
+          casataDi: (x, z) => f.casataDi(x, z), rivaleDi: (id) => { const r = f.rivali(id)[0]; return r ? f.perId.get(r) : null; } };
         // G4: in guerra con la prima rivale (offerta.guerra).
         base.guerraDi = (id) => { const r = f.rivali(id)[0]; return r ? { id: 'g.' + id, contro: r } : null; };
         // G4: il fatto di una notizia nel luogo abitato più vicino oltre 1,5 km (le casate di lì e di qui coinvolte).
@@ -561,6 +583,7 @@ async function mondi(semi) {
         for (const t of Object.values(def.tappe)) {
           if (t.dove.sito) mete.push(ctx.trovaSito(t.dove.sito, t.dove.entro, luogo));
           if (t.dove.notizia) mete.push(Incarichi._notiziaPer(def, ctx));
+          if (t.dove.covo) mete.push(Incarichi.covoVicino(ctx, t.dove.entro, luogo));
           if (t.dove.porta && t.dove.luogo === 'partenza') mete.push(p);
         }
         for (const s of mete) {
@@ -784,6 +807,35 @@ function capitoloDiProva() {
   return [`Capitoli d'arco: avvio provato con un capitolo di prova${errori.length > n0 ? ' (ERRORI)' : ''}`];
 }
 
+// ─── 11. Seguito (G6): apprendista e covi ──────────────────────────────────────────────────────────────────────────
+// Senza apprendista o senza covi l'incarico non si offre; la ricompensa fa crescere l'apprendista o arriva al covo giusto.
+function seguitoIncarichi() {
+  const righe = [], n0 = errori.length;
+  const fw = Incarichi._inFinestra; Incarichi._inFinestra = () => true;
+  try {
+    for (const def of Object.values(Incarichi.catalogo).filter(d => d.serveApprendista || Object.values(d.tappe).some(t => t.dove.covo))) {
+      const alCovo = Object.values(def.tappe).some(t => t.dove.covo);
+      preparaFase(def.fase, STATI_FASE[def.fase].at(-1)); defCorrente = def; oraOfferta();
+      if (!Incarichi.offribile(def, contesto(def))) { err(def.id, 'non si offre neanche col seguito di prova'); continue; }
+      if (def.serveApprendista && Incarichi.offribile(def, contesto(def, { seguito: seguitoProva(undefined, false) }))) err(def.id, 'si offre senza apprendista');
+      if (alCovo && Incarichi.offribile(def, contesto(def, { seguito: seguitoProva([]) }))) err(def.id, 'si offre senza covi');
+      if (alCovo && Incarichi.offribile(def, contesto(def, { seguito: seguitoProva([{ id: 'lontano', x: 90000, z: 0, nome: 'L', tipo: 'rovina' }]) }))) err(def.id, 'si offre con il covo troppo lontano');
+      // Riuscito: la ricompensa del catalogo arriva al seguito.
+      const sg = seguitoProva(), ctx = contesto(def, { seguito: sg });
+      const ist = Incarichi.accetta(def.id, ctx);
+      if (!ist) { err(def.id, 'accetta col seguito di prova'); continue; }
+      const covo = Object.values(ist.legami).find(l => l && l.covo);
+      if (alCovo && !(covo && covo.id === 'covo.1' && covo.tipo === 'abbandonato')) err(def.id, 'la tappa al covo non è legata al covo del cavaliere');
+      Incarichi.chiudi(ist, 'riuscito', ctx);
+      const r = def.ricompensa || {};
+      if (r.insegna && sg.insegnati !== r.insegna) err(def.id, `l'apprendista non cresce di ${r.insegna} (${sg.insegnati})`);
+      if (r.covo && !(sg.doni.length === 1 && sg.doni[0].id === 'covo.1')) err(def.id, 'il dono non arriva al covo');
+      righe.push(`${def.id}: ${def.serveApprendista ? `apprendista +${r.insegna || 0}` : ''}${alCovo ? `covo ${JSON.stringify(r.covo || {})}` : ''}`);
+    }
+  } finally { Incarichi._inFinestra = fw; Incarichi.reset(); }
+  return [`Seguito: ${righe.join('; ')}${errori.length > n0 ? ' (ERRORI)' : ''}`];
+}
+
 // ─── Esecuzione ──────────────────────────────────────────────────────────────
 (async () => {
   const { gradoDi } = await import(path.join(RADICE, 'js/mondo/fazioni.js'));
@@ -814,6 +866,7 @@ function capitoloDiProva() {
   }
   rivali();
   righe.push(...capitoloDiProva());
+  righe.push(...seguitoIncarichi());
   const cas = eventiCasuali();
   righe.push('', ...risalita());
   if (MONDI) righe.push(...await mondi(MONDI.split(',').map(Number)));

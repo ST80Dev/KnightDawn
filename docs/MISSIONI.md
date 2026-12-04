@@ -470,7 +470,19 @@ pesi in js/archi.js), al massimo 1; senza Archi il peso è 1. Verifica: prob con
 | `errante.pozzi` | mediazione | 1 | locanda di un villaggio, 35 %, per luogo | due famiglie e un pozzo: ascoltarle entrambe → turni, scavare un secondo pozzo (Forza −25, Onore +2) o dare ragione a uno (fallito) | 3 oro, Onore +1 |
 | `errante.testimone` | consiglio | 1 | palazzo di un borgo, 30 % | il mercante e l'orfano: leggere le carte (fatto `testimone.letto`) → la cifra raschiata (Onore +2), ingiusto, o «niente prove» (Onore −1) | 3 oro, Onore +1 |
 
-Da fare: addestramento dell'apprendista e cura dei covi (agganci del seguito da G5).
+**Addestramento e covi** (agganci di `js/seguito.js`, G5). Motore: `serveApprendista` (solo con un apprendista vivo, con
+il cavaliere o al covo); tappa `dove: { covo: true, entro }` = il covo del cavaliere più vicino (`Seguito.coviLista`; senza
+covi entro `entro` l'incarico non si offre; legame col tipo vero del sito, così `controllaMondo` lo riconosce);
+`ricompensa.insegna` = punti di crescita (`Seguito.insegna`, 1–15), `ricompensa.covo` = `{ struttura?, cassa? }`
+(`Seguito.donaAlCovo` sul covo della tappa; struttura gratis se il covo la ammette). Verifica: sezione 11 (senza
+apprendista / senza covi / covo lontano non si offre; la ricompensa arriva).
+
+| Incarico | Genere | Rischio | Offerta | Trama | Ricompensa |
+|---|---|---|---|---|---|
+| `errante.lezione` | addestramento | 1 | sala d'armi di un borgo, 40 % | il maestro d'armi: la lezione fino a sera (Forza −15) o pagare 4 oro (insegna 6) | insegna 10 |
+| `errante.caccia` | addestramento | 2 | locanda di un villaggio, 35 %, per luogo | il cinghiale: lui guida (60 %; se no la pista persa) o guidi tu (insegna 5) → cinghiale | 4 oro, insegna 12 (fallito: 3) |
+| `errante.covolupi` | covo | 2 | locanda di un luogo abitato, 35 %, covo entro 15 km | di notte al covo: branco, o recinto e fuochi (Forza −20) → 5 oro al custode (stalla, cassa 5) o niente | Onore +1, stalla |
+| `errante.covotetto` | covo | 1 | locanda di un luogo abitato, 35 %, covo entro 15 km | travi al mulino (4 oro o Forza −25) → al covo: lavorare (Forza −15) o pagare un aiuto (3 oro) | alloggio, 2 oro al custode |
 
 ### Lotti successivi (proposta)
 
