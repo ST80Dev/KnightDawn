@@ -433,6 +433,20 @@ Annunci, condizioni ed epiloghi in `js/data/archi.js`; capitoli in `js/data/inca
 | `profezia.2` La cenere della stella | 4 | 10 giorni dopo | fantastico (o rovina): soldati di una casata, o aspettare la notte (50 % lo spettro) → la pietra | 10 oro, `profezia.atto2` |
 | `profezia.3` La corona di cenere | 5 | 10 giorni dopo | eremo, rovina o fantastico, di notte: il signore (cavaliere avversario), o spezzare la corona (Salute −20); lasciarla (Onore +2) o prenderla (40 oro, Onore −2) | 30 oro, `profezia.compiuta` |
 
+### G6: età del cavaliere e incarichi non d'azione
+
+`def.genere`: 'azione' (predefinito) | 'consiglio' | 'mediazione' | 'addestramento' | 'covo' (`Incarichi.GENERI`). La
+probabilità d'offerta si moltiplica per `Archi.pesoIncarico(genere)` (sessione G5/G6: giovinezza, maturità, esperienza;
+pesi in js/archi.js), al massimo 1; senza Archi il peso è 1. Verifica: prob con peso 1 e con peso 0,5.
+
+| Incarico | Genere | Rischio | Offerta | Trama | Ricompensa |
+|---|---|---|---|---|---|
+| `errante.consiglio` | consiglio | 1 | palazzo di un borgo, 30 %, casata | decime e raccolto cattivo: aspettare (Onore +1), dimezzare, la forza (Onore −1) | 5 oro, stima +1 |
+| `errante.pozzi` | mediazione | 1 | locanda di un villaggio, 35 %, per luogo | due famiglie e un pozzo: ascoltarle entrambe → turni, scavare un secondo pozzo (Forza −25, Onore +2) o dare ragione a uno (fallito) | 3 oro, Onore +1 |
+| `errante.testimone` | consiglio | 1 | palazzo di un borgo, 30 % | il mercante e l'orfano: leggere le carte (fatto `testimone.letto`) → la cifra raschiata (Onore +2), ingiusto, o «niente prove» (Onore −1) | 3 oro, Onore +1 |
+
+Da fare: addestramento dell'apprendista e cura dei covi (agganci del seguito da G5).
+
 ### Lotti successivi (proposta)
 
 - **Lotto 8**: approdo e barca (d'accordo con G2), altri incarichi di servizio (scorta del signore, messaggi fra

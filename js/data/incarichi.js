@@ -1614,6 +1614,113 @@ Incarichi.registra({
   fallimento: { testo: 'Il mulino resta in mano ai reduci.', esperienza: 3 },
 });
 
+// ═══ G6: incarichi di consiglio e mediazione (genere: con l'età si offrono di più, docs/ARCHI.md) ═════════════════
+
+// ─── Il consiglio del signore (borgo, casata) ────────────────────────────────
+Incarichi.registra({
+  id: 'errante.consiglio', fase: 'errante', titolo: 'Il consiglio del signore', rischio: 1, committente: 'casata', genere: 'consiglio',
+  offerta: {
+    dove: { porta: 'palazzo', luogo: 'borgo' }, chi: 'Il ciambellano', prob: 0.3, durata: 4,
+    testo: 'Il ciambellano della {casata} ti accompagna in una stanza piccola, piena di carte. «Il signore deve decidere una cosa, e chi gli sta intorno dice solo quello che vuole sentirsi dire. Ha chiesto di qualcuno che abbia visto il mondo.»',
+    accetta: 'Andare dal signore',
+    voce: { chi: 'Voce di palazzo', testo: 'Al palazzo il signore cerca un consiglio da qualcuno che non sia dei suoi.' },
+  },
+  scadenza: 2 * 24 * 60,
+  inizio: 'udienza',
+  tappe: {
+    udienza: {
+      dove: { porta: 'palazzo' }, proposito: 'Dare il tuo consiglio al signore della {casata}.',
+      titolo: 'Il signore', testo: 'Il signore della {casata} non alza gli occhi dalle carte. «I villaggi non pagano le decime: il raccolto è andato male. I miei capitani dicono di prendere con la forza. Il mio tesoriere dice di aspettare. Tu?»',
+      opzioni: [
+        { text: 'Consigliare di aspettare il raccolto', minuti: 60, vai: 'riuscito', ricompensa: { oro: 4, onore: 1, esperienza: 6, rep: { committente: 1 } },
+          reply: 'Il signore annuisce lentamente. «Un signore che affama i suoi non resta signore a lungo.»' },
+        { text: 'Consigliare di dimezzare le decime, ma riscuoterle', minuti: 60, vai: 'riuscito',
+          reply: '«Né il bastone né la carota: tutti e due a metà.» Sembra contento.' },
+        { text: 'Consigliare la forza', minuti: 30, vai: 'riuscito', ricompensa: { oro: 6, onore: -1, esperienza: 4, rep: { committente: 1 } },
+          reply: 'I capitani sorridono. Nei villaggi, tra qualche giorno, non sorriderà nessuno.' },
+        NON_ORA,
+      ],
+    },
+  },
+  ricompensa: { oro: 5, esperienza: 6, rep: { committente: 1 } },
+  fallimento: { testo: 'Il signore ha deciso senza di te.', esperienza: 1, rep: { committente: -1 } },
+});
+
+// ─── La lite dei due pozzi (villaggio, mediazione) ───────────────────────────
+Incarichi.registra({
+  id: 'errante.pozzi', fase: 'errante', titolo: 'La lite del pozzo', rischio: 1, genere: 'mediazione', perLuogo: true,
+  offerta: {
+    dove: { porta: 'taverna', luogo: 'villaggio' }, chi: 'L\'oste', prob: 0.35, durata: 4,
+    testo: 'L\'oste sospira. «Due famiglie, un pozzo solo, e da un mese non si parlano. Ieri sono volati i bastoni. A me serve qualcuno che li ascolti tutti e due e che nessuno dei due possa dire di parte.»',
+    accetta: 'Ascoltarli',
+    voce: { chi: 'Voce di locanda', testo: 'In un villaggio due famiglie litigano per un pozzo, e cercano qualcuno che metta pace.' },
+  },
+  scadenza: 3 * 24 * 60,
+  inizio: ['prima', 'seconda'],
+  tappe: {
+    prima: {
+      dove: { porta: 'taverna' }, proposito: 'Ascoltare la prima famiglia.',
+      titolo: 'La prima famiglia', testo: 'Il capofamiglia batte il pugno sul tavolo. «Il pozzo l\'ha scavato mio padre. Gli altri sono arrivati dopo.»',
+      opzioni: [{ text: 'Ascoltare fino in fondo (1 ora)', minuti: 60, vai: 'accordo', reply: 'Parla a lungo. Alla fine è più stanco che arrabbiato. «Va bene. Sentiamo cosa dicono quegli altri.»' }, NON_ORA],
+    },
+    seconda: {
+      dove: { porta: 'mercato' }, proposito: 'Ascoltare la seconda famiglia, al mercato del villaggio.',
+      titolo: 'La seconda famiglia', testo: 'La vedova che guida l\'altra famiglia ha sette figli e un orto che senz\'acqua secca. «Il pozzo è sul terreno di tutti. Lo dice il prete.»',
+      opzioni: [{ text: 'Ascoltare fino in fondo (1 ora)', minuti: 60, vai: 'accordo', reply: 'Alla fine piange, ma di rabbia. «Se lui accetta, accetto anch\'io. Ma non ci credo.»' }, NON_ORA],
+    },
+    accordo: {
+      dove: { porta: 'taverna' }, attende: ['prima', 'seconda'], proposito: 'Proporre un accordo alle due famiglie, alla locanda.',
+      titolo: 'L\'accordo', testo: 'Le due famiglie, ai due lati della sala. L\'oste ha messo il vino buono sul tavolo.',
+      opzioni: [
+        { text: 'Turni: mattina agli uni, sera agli altri', minuti: 60, vai: 'riuscito', reply: 'Brontolano, ma si stringono la mano.' },
+        { text: 'Scavare insieme un secondo pozzo (un giorno di lavoro)', minuti: 480, effects: [{ type: 'forza', delta: -25 }], vai: 'riuscito',
+          ricompensa: { oro: 3, onore: 2, esperienza: 6 }, reply: 'A sera c\'è acqua nel secondo pozzo, e i figli delle due famiglie ci giocano attorno.' },
+        { text: 'Dare ragione a chi ha scavato il pozzo', minuti: 30, vai: 'fallito', reply: 'La vedova esce sbattendo la porta. La lite non è finita.' },
+        NON_ORA,
+      ],
+    },
+  },
+  ricompensa: { oro: 3, onore: 1, esperienza: 6 },
+  fallimento: { testo: 'Al pozzo si litiga ancora.', esperienza: 1 },
+});
+
+// ─── La testimonianza (borgo, consiglio) ─────────────────────────────────────
+Incarichi.registra({
+  id: 'errante.testimone', fase: 'errante', titolo: 'La parola di un cavaliere', rischio: 1, genere: 'consiglio',
+  offerta: {
+    dove: { porta: 'palazzo', luogo: 'borgo' }, chi: 'Un notaio', prob: 0.3, durata: 4,
+    testo: 'Un notaio con le dita macchiate d\'inchiostro ti ferma. «Al tribunale del borgo si giudica un mercante accusato di aver ingannato un orfano. Nessuno dei testimoni è al di sopra delle parti. La parola di un cavaliere, invece, conta. Vuoi ascoltare le carte e dire cosa ne pensi?»',
+    accetta: 'Ascoltare le carte',
+    voce: { chi: 'Voce di palazzo', testo: 'Al tribunale del borgo cercano un testimone che non sia di nessuna delle due parti.' },
+  },
+  scadenza: 2 * 24 * 60,
+  inizio: 'carte',
+  tappe: {
+    carte: {
+      dove: { porta: 'palazzo' }, proposito: 'Leggere le carte del processo al palazzo.',
+      titolo: 'Le carte', testo: 'Il contratto dice una cosa, i conti un\'altra. Il mercante ha comprato la bottega del padre dell\'orfano per un quarto del suo valore, il giorno dopo il funerale.',
+      opzioni: [
+        { text: 'Leggere tutto con attenzione (2 ore)', minuti: 120, vai: 'aula', fatto: 'testimone.letto', reply: 'Una cifra non torna: qualcuno ha raschiato e riscritto.' },
+        { text: 'Dare un\'occhiata e andare in aula', minuti: 20, vai: 'aula' },
+        NON_ORA,
+      ],
+    },
+    aula: {
+      dove: { qui: true }, proposito: 'Il tribunale.',
+      titolo: 'In aula', testo: 'Il giudice ti chiede cosa ne pensi. Il mercante ti guarda; l\'orfano guarda per terra.',
+      opzioni: [
+        { text: 'Mostrare la cifra raschiata', serveFatto: 'testimone.letto', vai: 'riuscito', ricompensa: { oro: 4, onore: 2, esperienza: 6 },
+          reply: 'Il mercante impallidisce. La bottega torna all\'orfano.' },
+        { text: 'Dire che il contratto ti sembra ingiusto', vai: 'riuscito', reply: 'Il giudice prende nota. Il mercante dovrà pagare la differenza.' },
+        { text: 'Dire che non ci sono prove', vai: 'riuscito', ricompensa: { oro: 2, onore: -1, esperienza: 4 },
+          reply: 'Il mercante ti sorride all\'uscita, e ti mette qualcosa in mano.' },
+      ],
+    },
+  },
+  ricompensa: { oro: 3, onore: 1, esperienza: 6 },
+  fallimento: { testo: 'Il processo si è fatto senza di te.', esperienza: 1 },
+});
+
 // ═══ G6: capitoli d'arco (arco al posto di offerta: li avvia la macchina degli archi, js/archi.js e js/data/archi.js) ═══
 // Non si offrono, non scadono, non si rinunciano. Origine: il luogo del capitolo (apre.luogo in archi.js).
 
