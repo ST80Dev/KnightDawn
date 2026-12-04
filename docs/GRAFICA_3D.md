@@ -133,6 +133,21 @@ Maestro.
   alle giunture (spalla, collo, anca, ginocchio, gomito). Spalle a 0,19 m (prima 0,255) con la spalla del giaco che segue il braccio (profilo continuo collo-spalla-braccio), collo corto dentro il colletto del
   giaco, testa con barba, occhi, naso e sopracciglia come masse. Scudiero: 6 010 → **4 766** triangoli, 56 → **12**
   chiamate. Se l'utente approva: gli altri sei ranghi sulla stessa base, poi le persone dei borghi.
+- **Corpo unico per i sette ranghi** (4/12/2026, approvato lo Scudiero: «procedi con gli altri ranghi»). Sempre con
+  `&corpo=nuovo`. Tre pelli sullo stesso scheletro, una chiamata ciascuna: stoffa, cuoio, pelle e maglia (opache);
+  ferro (lucido: piastre di gambe dall'Esperto, di braccia e spallacci dal Maestro, gorgiera dal Veterano, cervelliera e
+  bacinetti, paraspalle dal Maestro: cupola aderente sulla spalla e due lame sul braccio, con rivetti); sopravveste col materiale della livrea (`applicaLivrea` invariata),
+  senza maniche e con spalle larghe, sopra la maglia fino al collo (Veterano e Leggenda: lunga e larga fin sotto il
+  ginocchio); camaglio corto che finisce sotto la sopravveste
+  (Errante, Esperto, Maestro). Viso: naso a piramide, bocca sotto i baffi, mento di profilo. Elmo del Veterano a pan di
+  zucchero più piccolo; Leggenda col grande elmo del modello a pezzi. Mantello dall'Esperto: più corto per Esperto e Maestro, più lungo per la Leggenda. Mantello con pieghe a ventaglio e orlo arrotondato (anche nel modello a pezzi). Con i colori di uno stemma è nel colore
+  del campo (più cupo con l'Onore medio, pregiato con l'alto) e porta ornamenti nel secondo smalto, con un motivo fisso
+  per stemma (dalla sua chiave, senza toccare il generatore). Giurato (`livrea.giurata`, da `Knight.via`): lo stemma della
+  casata grande sul dorso, in uno scudo filettato, e il motivo della casata fra bordura, fasce all'orlo e scaglioni; tutti
+  i giurati della stessa casata hanno lo stesso mantello. Di ventura: niente stemma sul dorso, il motivo del proprio
+  stemma fra cinque (anche seminato di crocette e grande croce). Una tela 256×512 per cavaliere, nessuna chiamata in più. Misure (modello a pezzi → corpo unico, triangoli e
+  chiamate): Garzone 4 454/39 → 3 651/1, Scudiero 6 010/56 → 4 885/11, Errante 9 002/59 → 8 123/15, Esperto 10 570/70 →
+  10 039/14, Maestro 14 922/84 → 11 893/14, Veterano 14 284/73 → 11 412/14, Leggenda 15 356/84 → 11 120/31 (col mantello nuovo).
 - **C — quando esisteranno quei livelli (G4, S5):** stendardo del Capitano.
 
 ## Persone dei borghi (`js/3d/persone3d.js`) — fatto, da provare dall'utente

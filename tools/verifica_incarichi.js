@@ -430,6 +430,21 @@ function rivali() {
   Incarichi._inFinestra = f;
 }
 
+// Scala della stima (docs/FACTIONS.md §4b): incarico compiuto +1 (rischio 4–5: +2), fallito o abbandonato −1; una
+// scelta che tradisce il committente fino a −3. Vale per la ricompensa e le fini dell'incarico, e per ogni scelta.
+function scalaStima(def) {
+  if (def.committente !== 'casata') return;
+  const su = def.rischio >= 4 ? 2 : 1;
+  const r = def.ricompensa?.rep?.committente, f = def.fallimento?.rep?.committente, n = (def.rinuncia || Incarichi.RINUNCIA).rep?.committente;
+  if (r != null && r !== su) err(def.id, `stima del compiuto ${r}, la scala dice +${su}`);
+  if (f != null && f !== -1) err(def.id, `stima del fallito ${f}, la scala dice −1`);
+  if (n != null && n !== -1) err(def.id, `stima dell'abbandono ${n}, la scala dice −1`);
+  for (const t of Object.values(def.tappe)) for (const o of t.opzioni) for (const q of [o, ...(o.caso || [])]) {
+    const v = q.ricompensa?.rep?.committente;
+    if (v != null && (v > su || v < -3)) err(def.id, `«${o.text}»: stima ${v} fuori scala (−3…+${su})`);
+  }
+}
+
 // ─── 6. Salvataggio ──────────────────────────────────────────────────────────
 function salvataggio(def) {
   const ist = accettaPerProva(def);
@@ -679,6 +694,7 @@ function risalita() {
     defCorrente = def;
     const n0 = errori.length;
     struttura(def);
+    scalaStima(def);
     if (errori.length > n0) { righe.push(`✗ ${def.id}: struttura`); continue; }
     const s = tuttiGliStati(def);
     scadenzaERinuncia(def);

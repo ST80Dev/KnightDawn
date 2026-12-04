@@ -43,6 +43,7 @@ import { vicinoAlBordo, trasla } from './blocchi.js';
 import { generaCartaAsincrona, verificaSemi } from '../mondo/generatore.js';
 import { generaScenaAPezzi, centroBlocco, quotaFinale } from '../mondo/scena.js';
 import { attesaTessere } from '../mondo/reale.js';
+import { arriviNotizia, NOTIZIE } from '../mondo/notizie.js';
 import { creaCartelli, disegnaPannello } from './cartelli3d.js';
 import { distanzaStrada, percorsiStrade } from '../mondo/strade.js';
 import { posizionaVegetazione, posizionaVegetazioneAPezzi, coperturaMondo, coperturaTavullia, contaLegna, legnaEntro } from '../mondo/vegetazione.js';
@@ -1202,6 +1203,7 @@ function diarioSezione(id) {
       blocchi: [{ cronaca: Knight.cronaca.slice(-18).reverse(), vuota: 'Ancora nessuna pagina: la cronaca comincia con la prima fatica.' }] };
   }
   if (id === 'casate') return diarioCasate();
+  if (id === 'notizie') return diarioNotizie();
   // Luoghi conosciuti: rocche e siti già visti (in Storia, nebbia della conoscenza), dal più vicino.
   if (!carta || !knight || scenaAttuale?.tipo !== 'mondo') return { blocchi: [{ testo: 'Qui il mondo non ha nomi da segnare.' }] };
   const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z;
@@ -1352,7 +1354,7 @@ function parlaPerStrada(p) {
     const tipiChiacchiere = Object.keys(BATTUTE.chiacchiere);
     // I bambini non portano voci sui luoghi: al loro posto domande al cavaliere.
     const voce = p.chi === 'bambino' ? 'ch:domande' : 'voce';
-    const scaletta = ['meta', voce, ...(Math.random() < 0.5 ? [voce] : []), ...(p.chi === 'bambino' ? [] : ['terre'])];
+    const scaletta = ['meta', voce, ...(Math.random() < 0.5 ? [voce] : []), ...(p.chi === 'bambino' ? [] : ['terre', 'notizia'])];
     if (BATTUTE.colore[p.chi]) scaletta.push('colore');
     const n = 2 + Math.floor(Math.random() * 4);
     for (let i = 0; i < n; i++) scaletta.push('ch:' + aCaso(tipiChiacchiere));
@@ -1380,6 +1382,10 @@ function parlaPerStrada(p) {
       return q.casata ? `«Sei nelle terre della ${q.casata.nome}, non lo sapevi?»` : '«Qui non comanda nessuno, cavaliere: terra di nessuno.»';
     }
     return parlaPerStrada(p);
+  }
+  if (passo === 'notizia') {                             // G4: un fatto del mondo, come si sa dalle sue parti
+    const t = raccontaNotizia(x, z, 'per strada, ' + p.nome.charAt(0).toLowerCase() + p.nome.slice(1));
+    return t ? `«${t}»` : parlaPerStrada(p);
   }
   if (passo === 'meta') {
     const parti = [];
@@ -1441,6 +1447,120 @@ function annotaNotizia(doc) {
   avvisi?.aggiorna();
 }
 
+// ─── Notizie del mondo che si propagano (G4, docs/NEWS_SYSTEM.md; js/news.js, js/mondo/notizie.js) ────────────────
+// I fatti del mondo che si muove arrivano in News dal ponte della cronaca (funzioni a parte). Qui solo il loro viaggio
+// verso il cavaliere: il calcolo degli arrivi per fatto (al bisogno, uno al secondo in anticipo), l'ascolto entrando
+// in borghi e villaggi, i fatti visti di persona, i nomi delle casate sentiti (Conoscenza), la sezione «Notizie» del
+// diario, passanti e osti che raccontano. Niente lavoro per fotogramma: tutto dal controllo di ogni secondo.
+const NOTIZIE_GIOCO = { fogliPerIngresso: 2, sulPostoOgni: 150 };   // [DA BILANCIARE] fogli negli avvisi a ogni ingresso; m fra due controlli sul posto
+let _luogoNotizie = null;                  // id del luogo abitato in cui il cavaliere è entrato per ultimo (luogoQui)
+const _ultimoSulPosto = { x: NaN, z: NaN };
+const passoDiGioco = () => Calendar.passiTotali + Calendar.frazione;
+/** Nome di una casata, di un'unione, di un comune o di un ordine, per i testi delle notizie. */
+function nomeDiFazione(id) {
+  if (!casate || id == null) return null;
+  return casate.perId.get(id)?.nome ?? casate.unione(id)?.nome ?? casate.altra(id)?.nome ?? null;
+}
+function nomeDiLuogoNotizie(id) {
+  const n = /^([ls])(\d+)$/.exec(String(id));
+  if (!n || !carta) return null;
+  const l = n[1] === 'l' ? carta.luoghi?.find((q) => q.id === +n[2]) : carta.siti?.find((q) => q.id === +n[2]);
+  return nomeCompleto(l);
+}
+/** Le rocche della casata protagonista e delle sue alleate: lì volano i suoi corvi. */
+function roccheAmiche(id) {
+  const c = casate?.perId.get(id);
+  if (!c) return [];
+  return [c, ...casate.alleati(id).map((a) => casate.perId.get(a)).filter(Boolean)].flatMap((q) => q.rocche);
+}
+/** Dopo la Carta e le casate: News sa come calcolare gli arrivi e come chiamare casate e luoghi. */
+function collegaNotizie() {
+  if (typeof News === 'undefined' || !News.collega) return;
+  if (!carta || !casate) { News.collega(null); return; }
+  _luogoNotizie = null;
+  News.collega({
+    arrivi: (f) => arriviNotizia(carta, f.x, f.z, { amiche: roccheAmiche(f.casate[0]) }),
+    nomeCasata: nomeDiFazione,
+    casate: () => casate.casate.map((c) => c.id),
+    nomeLuogo: nomeDiLuogoNotizie,
+    voce: NOTIZIE.voce,
+  });
+}
+/** I nomi di casate (unioni, comuni, ordini) che compaiono in un testo sentito: ora il cavaliere ne ha notizia. */
+function conosciNomiSentiti(testo) {
+  if (!politicaAttiva() || !testo) return;
+  const tutte = [...casate.casate, ...(casate.unioni ?? []), ...(casate.citta ?? []), ...(casate.ordini ?? [])];
+  for (const c of tutte) if (c.nome && testo.includes(c.nome)) Conoscenza.conosci(c.id);
+}
+/** Una notizia appena saputa: nomi conosciuti, riga nella cronaca e (le prime) un foglio negli avvisi. */
+function riceviNotizia(n, fonte, foglio) {
+  conosciNomiSentiti(n.testo);
+  if (n.certezza === 'certa') sappiFatto(n.fatto);   // G4: un borgo passato di mano, saputo per certo: ora sai di chi è
+  annotaCronaca(`${fonte.charAt(0).toUpperCase() + fonte.slice(1)}: ${n.testo}`);
+  if (foglio) annotaNotizia({ tipo: n.certezza === 'certa' ? 'notizia' : 'voce', tag: 'udito.' + n.fatto.id, chi: 'Notizie',
+    fonte, testo: n.testo });
+}
+/** Entrando in un borgo, un villaggio o un monastero: il cavaliere sente quel che vi si sa. */
+function ascoltaNotizie(luogo) {
+  if (!luogo || !News.fatti?.length) return;
+  const nuove = News.ascolta(luogo.id, passoDiGioco());
+  if (!nuove.length) return;
+  const dove = nomeDiLuogoNotizie(luogo.id);
+  nuove.forEach((n, i) => riceviNotizia(n, dove ? `a ${dove}` : 'in paese', i < NOTIZIE_GIOCO.fogliPerIngresso));
+  salvaOra();
+}
+/** Ogni secondo reale (aggiornaAvvisi): un fatto in anticipo, l'ingresso nei luoghi, i fatti visti di persona. */
+function controllaNotizie() {
+  if (!inStoria() || typeof News === 'undefined' || !News._collegamento || !nelMondo() || !News.fatti?.length) return;
+  const passo = passoDiGioco();
+  News.preparaArrivi(passo, 1);
+  const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z;
+  const qui = luogoQui(x, z);
+  if ((qui?.id ?? null) !== _luogoNotizie) { _luogoNotizie = qui?.id ?? null; ascoltaNotizie(qui); }
+  if (Math.hypot(x - _ultimoSulPosto.x, z - _ultimoSulPosto.z) < NOTIZIE_GIOCO.sulPostoOgni) return;
+  _ultimoSulPosto.x = x; _ultimoSulPosto.z = z;
+  const viste = News.sulPosto(x, z, passo);
+  for (const n of viste) riceviNotizia(n, 'visto con i tuoi occhi', true);
+  if (viste.length) salvaOra();
+}
+/** Il luogo abitato più vicino a (x, z), come id delle notizie: lì si sa quel che racconta chi ne viene. */
+function luogoNotizieVicino(x, z) {
+  let best = null, bd = Infinity;
+  for (const l of carta?.luoghi ?? []) { const d = Math.hypot(l.x - x, l.z - z); if (d < bd) { bd = d; best = 'l' + l.id; } }
+  for (const s of carta?.siti ?? []) {
+    if (s.tipo !== 'villaggio') continue;
+    const d = Math.hypot(s.x - x, s.z - z); if (d < bd) { bd = d; best = 's' + s.id; }
+  }
+  return best;
+}
+/** Un passante o un oste racconta la notizia più recente che si sa dalle sue parti. → il testo, o null. */
+function raccontaNotizia(x, z, chi) {
+  if (!inStoria() || typeof News === 'undefined' || !News._collegamento || !News.fatti?.length) return null;
+  const n = News.racconta(luogoNotizieVicino(x, z), passoDiGioco());
+  if (!n) return null;
+  riceviNotizia(n, chi, true);
+  return n.testo;
+}
+/** Quando: «oggi», «ieri», «N giorni fa». */
+function quantoFa(passo) {
+  const g = Math.floor(passoDiGioco() / CALENDAR.PASSI_PER_GIORNO) - Math.floor(passo / CALENDAR.PASSI_PER_GIORNO);
+  return g <= 0 ? 'oggi' : g === 1 ? 'ieri' : `${g} giorni fa`;
+}
+/** Sezione «Notizie» del diario: ciò che il cavaliere sa dei fatti del mondo, certi e voci, con quando e dove. */
+function diarioNotizie() {
+  const tutte = typeof News !== 'undefined' && News.notizieDelCavaliere ? News.notizieDelCavaliere().slice(0, 24) : [];
+  const righe = tutte.map((n) => {
+    const dove = n.fatto.nomeLuogo ?? (n.fatto.luogo ? nomeDiLuogoNotizie(n.fatto.luogo) : null);
+    const segno = n.certezza === 'certa' ? (n.corretta ? 'certa (la voce era un\'altra)' : 'certa') : 'voce';
+    return { quando: `${quantoFa(n.fatto.passo)}${dove ? ' · ' + dove : ''} · ${segno}`, testo: n.testo };
+  });
+  const clima = luogoQui(scenaAttuale?.cx + (knight?.stato.x ?? 0), scenaAttuale?.cz + (knight?.stato.z ?? 0));
+  const vaghe = typeof News !== 'undefined' && News.climaA ? News.climaA(clima?.id ?? null, passoDiGioco()) : [];
+  return { sottotitolo: 'fatti del mondo: certi e voci, dal più recente',
+    blocchi: [{ cronaca: righe, vuota: 'Nessuna notizia: le notizie si sentono nei borghi, nei villaggi e per strada.' },
+      ...(vaghe.length ? [{ testo: vaghe.join(' ') }] : [])] };
+}
+
 // ─── Avvisi in alto a sinistra (js/3d/avvisi.js) ────────────────────────
 // Striscia «dal mondo»: i fogli delle notizie (News con `doc`). Striscia «consiglio»: vegliaConsigli dallo stato del
 // garzone, ricalcolati solo quando cambia qualcosa che conta (controllo ogni secondo reale, nessun lavoro per fotogramma).
@@ -1470,6 +1590,7 @@ function aggiornaAvvisi(dt) {
   controllaServizio();                           // G3 passo 3: prova, paga del signore
   controllaBorghiNemici();                       // G3 passo 3: porte chiuse ai colori nemici, riconoscimento
   controllaIncarichi();
+  controllaNotizie();                            // G4: notizie che arrivano nei luoghi e fatti visti di persona
   controllaNemici();                             // lotto 6: incontri in terra nemica
   avvisaGuerra();                                // G4: terre in guerra (una volta per guerra e per casata)
   controllaFame();
@@ -1834,7 +1955,7 @@ function apriCronista(e, luogo = null) {
   const caso = chiusa ? null : eventoCasualeAllaPorta(ruoloAperto, luogoAperto);
   if (caso) { mostraEventoCasuale(caso, () => apriCronista(e, luogo)); return; }
   if (ev) { mostraEvento(ev, luogo); return; }
-  const inc = [...opzioniIncarichi(ruoloAperto), ...opzioniCasata(e.tipo, luogo)];
+  const inc = [...opzioniIncarichi(ruoloAperto), ...opzioniCasata(e.tipo, luogo), ...opzioniOste(e, luogo)];
   const nota = inc.length ? null : Calendar.inVeglia && e.porta
     ? 'Qui nessuno ha lavoro per un garzone che non conosce.'
     : e.nota ?? (e.porta ? 'Le azioni di questo luogo arriveranno con le missioni.' : null);
@@ -1843,6 +1964,20 @@ function apriCronista(e, luogo = null) {
     testo: e.riga ?? RIGHE_CRONISTA[e.tipo] ?? 'Qui finisce la strada e comincia il racconto.',
     nota, opzioni: [...inc, ESCI],
   });
+}
+
+/** G4: all'osteria (taverna, locanda, ospizio) l'oste racconta le notizie che si sanno lì. */
+const TIPI_OSTE = new Set(['taverna', 'ospizio']);
+function opzioniOste(e, luogo) {
+  if (!TIPI_OSTE.has(e.tipo) || !inStoria() || Calendar.inVeglia || !luogo || typeof News === 'undefined' || !News._collegamento) return [];
+  const L = luogoInfo(luogo);
+  return [{ testo: "Chiedere notizie all'oste", scegli: () => {
+    const t = raccontaNotizia(L.x, L.z, "dall'oste");
+    const vaghe = t ? [] : News.climaA(L.id, passoDiGioco());
+    cartaCronista.mostra({ titolo: e.nome, testo: t ? `L'oste abbassa la voce: «${t}»`
+      : vaghe.length ? `L'oste scrolla le spalle: «Di sicuro niente. ${vaghe[0]}»` : "L'oste scrolla le spalle: «Qui non si sa niente di nuovo, cavaliere.»",
+      opzioni: [{ testo: 'Torna al banco', scegli: () => apriCronista(e, luogo) }, ESCI] });
+  } }];
 }
 
 // ─── Incarichi (js/incarichi.js, catalogo js/data/incarichi.js) ─────────────────────────────────────────────────
@@ -3265,14 +3400,14 @@ function livreaCavaliere() {
   const blasone = Knight.via === 'giurata' ? casate?.perId.get(Knight.signore)?.blasone ?? null
     : Knight.via === 'ventura' ? stemmaDiVentura() : null;
   const onore = Knight.onore >= ONORE_LIVREA.alto ? 'alto' : Knight.onore <= ONORE_LIVREA.basso ? 'basso' : 'medio';
-  return { blasone, onore, insegne: Knight.insegne !== false };
+  return { blasone, onore, insegne: Knight.insegne !== false, giurata: Knight.via === 'giurata' };
 }
 let _firmaLivrea = null;
 /** Ridipinge cavaliere e gualdrappa se la livrea è cambiata (o sempre, con `forza`: modelli appena creati). */
 function aggiornaLivrea(forza = false) {
   if (!knight) return;
   const l = livreaCavaliere();
-  const firma = `${l.blasone?.chiave ?? '-'}|${l.onore}|${l.insegne}|${!!cavallo}`;
+  const firma = `${l.blasone?.chiave ?? '-'}|${l.onore}|${l.insegne}|${l.giurata}|${!!cavallo}`;
   if (!forza && firma === _firmaLivrea) return;
   _firmaLivrea = firma;
   knight.livrea(l);
@@ -3903,6 +4038,7 @@ async function init() {
   // Casate generate dalla Carta (anticipo di G3): la casata di partenza ha lo stesso nome di vegliaNomeCasata.
   preparaCronaca(ripresa ? Save.cronacaSalvata : null);   // G4: le casate come sono oggi (il mondo che si muove)
   Save.statoCronaca = statoCronaca;
+  collegaNotizie();
   controllaIncarichiAlCaricamento();
   preparaConoscenza();
 
