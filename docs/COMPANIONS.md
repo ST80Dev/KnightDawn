@@ -1,6 +1,6 @@
 # Knight Dawn — Seguito e covi (G5)
 
-> **Stato:** proposta di design per **G5** (4/12/2026), da approvare prima del codice. Base: `docs/GDD.md` §2 *Seguito* e
+> **Stato:** design approvato (4/12/2026, PR #449); logica pura fatta (G5 passo 2, §10); interfaccia: passo 3. Base: `docs/GDD.md` §2 *Seguito* e
 > §3 *Compagnia e covi* (la revisione con l'utente del 30/11/2026 in testa a quella sezione prevale sul resto del GDD).
 > Tutti i numeri sono **[DA BILANCIARE]** e stanno, nel codice, in una sola tabella (`SEGUITO`). Gli eventi che danno o
 > tolgono apprendista e compagni, e i loro testi, stanno in `docs/MISSIONI.md` (l'utente non lo legge): qui solo le regole.
@@ -112,17 +112,30 @@ mostra il seguito nella colonna del cavaliere con le sue barre di Salute.
 
 | Chi | Al vigore (Slancio) | Altro, in combattimento |
 |---|---|---|
-| **Lama** (nov./prov./vet.) | +0,75 / +1 / +1,25; nei terreni aperti (pianura, collina) +0,25 in più | assorbe il 25 % delle ferite del cavaliere (le prende lui) |
-| **Ombra** | +0,25 / +0,5 / +0,5 | fuga: +15 / +20 / +25 % di riuscita; contro un'imboscata il primo Round non si perde Slancio |
-| **Conoscitore** | — | ferite del cavaliere −10 / −15 / −20 %; a fine scontro cura Salute +3 / +5 / +7; «Chiedere parlamento» anche con Onore +1 |
-| **Apprendista** | +0,25 / +0,5 / +0,75 | — |
+| **Lama** (nov./prov./vet.) | +0,1 / +0,125 / +0,15; nei terreni aperti (pianura, collina) +0,05 in più | prende su di sé il 10 % delle ferite del cavaliere |
+| **Ombra** | +0,05 / +0,1 / +0,1 | fuga: +15 / +20 / +25 % di riuscita; contro un'imboscata il primo Round non si perde Slancio |
+| **Conoscitore** | — | ferite del cavaliere −5 / −7,5 / −10 %; a fine scontro cura Salute +2 / +3 / +4; «Chiedere parlamento» anche con Onore +1 |
+| **Apprendista** | +0,05 / +0,1 / +0,1 | — |
 
-- Il seguito prende anche colpi suoi: a ogni Round in cui il cavaliere è ferito, ogni membro presente ha il 25 % di
-  probabilità di prendere metà di quel colpo (sulla sua Salute). Così compagni deboli e lunghi scontri costano.
+- Il seguito prende anche colpi suoi: a ogni Round in cui il cavaliere è ferito, ogni membro presente ha il 35 % di
+  probabilità di prendere un colpo pieno (sulla sua Salute). Così compagni deboli e lunghi scontri costano.
 - **Fatica**: il seguito non ha Forza propria; la fatica del cavaliere non cambia.
-- **Taratura**: prima del codice si misura in Node (stessa prova di `docs/COMBAT.md` §5): obiettivo, con seguito pieno
-  di veterani pagati, il duello col cavaliere avversario dal 36 % al **55–65 %**, non oltre; contro predoni e lupi poca
-  differenza (lì si vince già).
+- **Taratura** (G5 passo 2, misura del 4/12/2026, `node tools/verifica_seguito.js --misura`, 2000 scontri, cavaliere con
+  spada, giaco e scudo di legno, Forza e Salute piene, pianura). Il vigore è piccolo di proposito: **+0,25 di vigore vale
+  circa +11 punti** di vittorie alla pari. Obiettivo verificato in automatico: seguito pieno di veterani pagati **+10…+20
+  punti** contro il cavaliere avversario. (Il duello senza seguito oggi si vince il ~48 %, non il 36 % scritto in
+  `docs/COMBAT.md` §5: misura di prima delle ultime modifiche al combattimento.)
+
+| Nemico | Seguito | Vittorie senza → con | Salute persa senza → con |
+|---|---|---|---|
+| cavaliere avversario | 3 veterani | 50 → 65 % | 24 → 13 |
+| cavaliere avversario | 3 novizi | 49 → 60 % | 24 → 17 |
+| cavaliere avversario | 3 veterani + apprendista scudiero | 49 → 69 % | 24 → 12 |
+| predone / soldato | 3 veterani | 88 → 93 % / 83 → 89 % | 5 → 1 / 12 → 5 |
+| orso | 3 veterani | 48 → 60 % | 33 → 20 |
+| **3 cavalieri di fila, senza riposo** | 3 veterani | morte **92 → 15 %** (intercettazione in 28 % delle serie) | — |
+
+  Il seguito salva soprattutto negli scontri di fila (meno ferite e l'intercettazione): voluto, ma da riguardare giocando.
 
 **Fuori dal combattimento** (piccoli, nessun pulsante in più):
 - **Ombra**: Forza del viaggio −10 % in bosco, palude, montagna; nella Carta del cronista «Chiedi notizie» pesca una voce in
@@ -237,7 +250,8 @@ ripreso a metà da JSON, lo stesso Diario dà lo stesso esito. Le partite vecchi
   scontro: altrimenti ogni compagno diventa una vita in più.
 - [Probabile] **L'economia è povera**: oggi un incarico dopo l'investitura rende 8–40 oro e il signore paga 5 oro a Diario.
   Tre veterani costano 36 oro a Diario più i custodi: si reggono solo con 2–3 incarichi a Diario. È voluto (il seguito
-  pieno è da metà partita), ma va riguardato con i numeri degli incarichi di G4.
+  pieno è da metà partita), ma va riguardato con i numeri degli incarichi di G4. **Deciso (4/12/2026): resta così per ora,
+  si ribilancia con G4.**
 - [Certo] **Più cavalli** cambiano un'abitudine del codice (`Knight.cavallo` unico, permuta automatica al mercato): la
   permuta resta quando il cavallo è con te; si compra senza permuta solo a piedi.
 - [Probabile] **Pochi luoghi adatti**: 10–15 abbandonati, 15–20 rovine, 10–15 grotte per mondo, alcuni in terre ostili:
@@ -245,8 +259,23 @@ ripreso a metà da JSON, lo stesso Diario dà lo stesso esito. Le partite vecchi
   `VERSIONE_GENERATORE`).
 - [Ipotesi] I compagni visibili nella Scena possono costare più del budget nel bosco: si decide con la misura.
 
-## 9. Da decidere
+## 9. Decisioni (4/12/2026)
 
-1. L'intercettazione del colpo mortale (§3.4): una volta per scontro va bene, o la morte del seguito deve solo **precedere**
-   quella del cavaliere nell'ordine delle ferite, senza salvarlo?
-2. La paga automatica a ogni Diario (§3.2) o pagata a mano alla taverna/covo con un promemoria nel diario?
+1. Intercettazione del colpo mortale: **sì, una volta per scontro** (chi intercetta prende il colpo e può morire).
+2. Paga **automatica** a ogni Diario, con avviso nel riquadro avvisi e riga nel diario quando l'oro non basta.
+
+## 10. Codice (G5 passo 2)
+
+- `js/seguito.js` — globale `Seguito` e tabella `SEGUITO` (tutti i numeri): stato, ingaggio, paga e fedeltà a ogni Diario
+  (`regola(oggi, ctx)` → `{ avvisi, cronaca, eventi }`), apprendista, covi, stalle delle locande, agganci per il
+  combattimento e per l'interfaccia (`postiExtra`, `fattoreForza`, `fattoreSonno`, `fattoreIncontriSonno`, `deterrenza`,
+  `dormi`). Script classico, senza grafica.
+- `js/data/compagni.js` — nomi, archetipi, righe del diario e degli avvisi.
+- `js/combat.js` — legge il seguito (`state.seguito`, null senza nessuno: combattimento identico a prima); `opts.imboscata`.
+- `js/knight.js` — posti dello zaino con l'apprendista; il vecchio campo `compagni` non c'è più. `js/save.js` salva
+  `knight.seguito`; i salvataggi di prima si caricano con il seguito vuoto. Più cavalli: quello con sé è `Knight.cavallo`
+  (permuta al mercato solo per lui), gli altri stanno nelle stalle del covo e delle locande con le loro bisacce.
+- `tools/verifica_seguito.js` — verifica in Node (regole, degrado, salvataggio) e misura del combattimento (`--misura`).
+- Eventi (G5 passo 3, catalogo in `docs/MISSIONI.md`): arrivo e uscita dell'apprendista (`accogliApprendista`, eventi
+  `apprendista.uscita`), confronto (`confronto(id, 'salda'|'prometti'|'lascia')`), voce venduta da un traditore
+  (`tradimento.voce`: main.js decide la fazione), ex traditori che tornano come nemici (`ex[].nemico`).

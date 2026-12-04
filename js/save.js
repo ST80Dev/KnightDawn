@@ -112,8 +112,7 @@ const Save = {
       servizio: Knight.servizio,
       sciolti: Knight.sciolti.map(x => ({ ...x })),
       affiliazioni: [...Knight.affiliazioni],
-      apprendista: Knight.apprendista,
-      compagni: Knight.compagni.map(c => ({ ...c })),
+      seguito: (typeof Seguito !== 'undefined') ? Seguito.toJSON() : null,   // G5: apprendista, compagni, covi, stalle
     };
   },
 
@@ -157,8 +156,7 @@ const Save = {
     Knight.servizio      = k.servizio && typeof k.servizio === 'object' ? { ...k.servizio } : null;
     Knight.sciolti       = Array.isArray(k.sciolti) ? k.sciolti.map(x => ({ ...x })) : [];
     Knight.affiliazioni  = Array.isArray(k.affiliazioni) ? k.affiliazioni.filter(x => typeof x === 'string') : [];
-    Knight.apprendista = k.apprendista;
-    Knight.compagni    = k.compagni;
+    if (typeof Seguito !== 'undefined') Seguito.fromJSON(k.seguito);   // i salvataggi di prima: seguito vuoto
 
     Calendar.fromJSON(blob.calendar);
     if (typeof Events !== 'undefined' && Events.fromJSON) Events.fromJSON(blob.events);
