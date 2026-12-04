@@ -5798,3 +5798,31 @@ Contesto: richiesta del cardine di applicare a borghi e villaggi il criterio di 
   - città (seme 570549, luogo 5): 38 fianchi vicini, 4 gronde accorciate;
   - Wilfield ha gli stessi triangoli di prima (212,5k) e gli stessi 44 oggetti. Le scelte casuali non cambiano, perciò
     la pianta resta identica.
+
+## Partite sicure: il salvataggio conserva il suo mondo (04/12/2026) — passo 1 fatto, da provare
+
+Decisione dell'utente: il generatore si congela dopo G5 e una Storia lunga deve poter continuare dopo un aggiornamento
+del gioco senza che il mondo le cambi sotto i piedi. Il problema, misurato in Node (seme 570549, Carta completa con tre
+versioni del generatore): i salvataggi indicano i luoghi con l'id, che è la **posizione nell'elenco** (`carta.luoghi[k]`,
+`carta.siti[k]`), e gli id slittano in silenzio.
+- Fra due versioni consecutive (una capanna in meno): 819 siti su 2028 cambiano id e 1890 cambiano nome (i nomi si danno
+  in ordine). Rocche invariate.
+- Dopo due giorni di correzioni: 4 rocche si scambiano l'id (stessa posizione, quindi la cronaca le attribuisce alla
+  casata sbagliata); dei 494 siti che non sono capanne solo 18 tengono l'id giusto; 120 villaggi su 295 si spostano di
+  più di 200 m.
+- A parità di Carta, la Scena calcolata col codice di due giorni prima cambia poco: identica in 2 punti su 4, negli
+  altri lo 0,1–0,4 % dei vertici di più di 0,5 m (ritocchi locali di fiumi e paludi). La volatilità sta nella Carta.
+- Carta completa: 47 MB, 24 MB in gzip (0,85 s per comprimere, 0,2 s per decomprimere); senza cache si genera in 55–70 s.
+
+Piano approvato (un passo per PR):
+1. **Firma del mondo nel salvataggio** (fatto): `firmaMondo` (`js/mondo/generatore.js`) scrive in `blob.generatore` la
+   `VERSIONE_GENERATORE` (con la regione e `VERSIONE_REALE` nella modalità reale), il seme e la posizione di luoghi
+   (`[id, tipo, x, z, nome, classe]`) e siti tranne le capanne (`[id, tipo, x, z]`), ~15 kB. Si riscrive la firma di
+   nascita anche dopo un aggiornamento (in `ultima` la versione con cui si gioca ora). Le partite di prima prendono la
+   firma del mondo in uso al primo salvataggio.
+2. La Carta si conserva in IndexedDB (archivio «mondi», chiave = identità della partita, gzip), insieme alle casate di
+   base; la si legge prima della cache. Vale per Storia, Libera e mondo reale. File scaricati piccoli, più «scarica col
+   mondo» a parte.
+3. Riaggancio dei riferimenti (tipo e posizione, con la firma) quando il mondo manca o la versione non torna, con avviso.
+4. Regola: dopo il congelamento il generatore cambia solo per i mondi nuovi; il codice deve accettare Carte vecchie
+   (i campi nuovi si calcolano sulla Carta salvata senza spostare nulla), con una verifica in Node.

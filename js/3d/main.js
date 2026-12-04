@@ -40,7 +40,7 @@ import { meteDellaCarta, nomeCapo, vistaDallAltura, raggioVista, componenteViagg
 import { creaOrizzonteAPezzi } from './orizzonte.js';
 import { creaAcqueScena, creaPonti, suoloStrade, ritagliaStradeNeiPaesi, materialeAcqua, aggiornaAcqua } from './acqua.js';
 import { vicinoAlBordo, trasla } from './blocchi.js';
-import { generaCartaAsincrona, verificaSemi } from '../mondo/generatore.js';
+import { generaCartaAsincrona, verificaSemi, firmaMondo } from '../mondo/generatore.js';
 import { generaScenaAPezzi, centroBlocco, quotaFinale } from '../mondo/scena.js';
 import { attesaTessere } from '../mondo/reale.js';
 import { arriviNotizia, NOTIZIE } from '../mondo/notizie.js';
@@ -413,6 +413,7 @@ let nonSalvare = false;                   // true mentre si torna al menu dopo a
 /** Stato di una partita nuova. Storia: il garzone della Veglia. Libera: Cavaliere Errante già armato, fuori Veglia. */
 function nuovaPartitaDati(m, nome, usanze = m === 'storia') {
   Save.partita = Save.nuovaIdentita();
+  Save.firmaSalvata = null;                              // partite sicure: il mondo nuovo si firma al primo salvataggio
   Save.ripresaDiProva = false;
   Knight.init(nome || nomeCasuale());
   Calendar.init();
@@ -4169,6 +4170,7 @@ async function init() {
   preparaCronaca(ripresa ? Save.cronacaSalvata : null);   // G4: le casate come sono oggi (il mondo che si muove)
   Knight.giornoRep = () => giornoDiGioco();                 // G4: da quando ogni stima torna verso 0
   Save.statoCronaca = statoCronaca;
+  Save.statoMondo = () => (carta ? firmaMondo(carta, Save.mondo !== 'generato' ? Save.mondo : null) : null);   // partite sicure
   collegaNotizie();
   controllaIncarichiAlCaricamento();
   preparaConoscenza();
