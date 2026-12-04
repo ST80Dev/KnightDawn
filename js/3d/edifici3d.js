@@ -894,13 +894,14 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   }
 
   /** Casa di un tipo (TIPI_CASA), misure a caso nel tipo salvo quelle date. */
-  function casa({ u, v, fu, fv, tipo = 'schiera', largo, fondo, quota = null }) {
+  function casa({ u, v, fu, fv, tipo = 'schiera', largo, fondo, quota = null, addossato = false, colmoMax = Infinity }) {
     const T = TIPI_CASA[tipo] ?? TIPI_CASA.schiera;
     const L = largo ?? T.largo[0] + rnd() * (T.largo[1] - T.largo[0]);
     const F = fondo ?? T.fondo[0] + rnd() * (T.fondo[1] - T.fondo[0]);
     const piani = T.piani[0] + Math.floor(rnd() * (T.piani[1] - T.piani[0] + 1));
     const tinte = CL.tinte, tinta = tinte ? tinte[Math.floor(rnd() * tinte.length)] : null;
-    const r = corpo({ c: [u, v], f: [fu, fv], largo: L, fondo: F, piani, intonaco: rnd() < (CL.intonaco ?? T.intonaco), quota, bottega: tipo === 'bottega', tinta });
+    const r = corpo({ c: [u, v], f: [fu, fv], largo: L, fondo: F, piani, intonaco: rnd() < (CL.intonaco ?? T.intonaco), quota, bottega: tipo === 'bottega', tinta,
+      formaTetto: addossato ? 'falda' : 'due', colmoMax });   // retro contro la cinta del borgo: una falda
     if ((tipo === 'rurale' || tipo === 'bassa') && rnd() < (CL.forno ?? 0)) {   // caldo: forno a cupola accanto alla casa
       const lato = rnd() < 0.5 ? -1 : 1, d = r.a + 1.5;
       r.fianco = lato;
