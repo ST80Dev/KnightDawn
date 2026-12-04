@@ -11,6 +11,8 @@
 //    Incarichi.chiusi, riprova dopo un fallimento, epilogo; scadenza della Profezia; menu («in preparazione»).
 // 5. Ritiro: in Sandbox sì, ad arco in corso no, ad arco compiuto sì; dopo il ritiro nulla si muove.
 // 6. Salvataggio: toJSON/fromJSON; salvataggi di prima → Sandbox e gesta vuote; blob completo di save.js.
+// 7. Età: 14 anni all'inizio, 1 Luce = 1 anno, stagioni della vita e pesi degli incarichi, compleanni, fine naturale
+//    fra 55 e 62 (mediana, deterministica). 8. Fama: da 1 a 10, crescente con le gesta; albo. 9. Più trame nel menu.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -191,6 +193,12 @@ const ctx = (oggi, extra = {}) => ({ oggi, knight: Knight, nomeCasata: (id) => (
 {
   ok(Archi.scelte().find(a => a.id === 'sandbox').pronto, 'Sandbox sempre sceglibile');
   ok(Archi.scelte().filter(a => a.id !== 'sandbox').every(a => a.pronto === ARCHI_DATI[a.id].capitoli.length > 0), 'archi senza capitoli: in preparazione');
+  // Le trame vere (sessione Missioni): ogni capitolo è un incarico d'arco nel catalogo, con un tipo valido.
+  for (const [id, a] of Object.entries(ARCHI_DATI)) {
+    if (id === 'sandbox') continue;
+    ok(a.tipo === 'campagna' || a.tipo === 'profezia', `trama ${id}: tipo ${a.tipo}`);
+    for (const c of a.capitoli) ok(Incarichi.def(c.id) && Incarichi.def(c.id).arco, `trama ${id}: il capitolo ${c.id} è un incarico d'arco`);
+  }
   // Capitoli di prova: incarichi minimi nel catalogo, con `arco` al posto di `offerta` (accordo con la sessione Missioni).
   const tappe = { a: { dove: { porta: 'taverna' }, proposito: 'prova' } };
   for (const id of ['arco.prova1', 'arco.prova2', 'arco.prova3']) Incarichi.registra({ id, arco: 'campagna', titolo: id, tappe, inizio: ['a'] });
@@ -277,12 +285,15 @@ const ctx = (oggi, extra = {}) => ({ oggi, knight: Knight, nomeCasata: (id) => (
   oggi = avanza(101);
   r = Archi.controlla(cA(oggi));
   ok(Archi.stato === 'fallito' && r.epilogo && !Incarichi.aperto('arco.prova1'), 'Profezia scaduta: l\'atto aperto si chiude, arco finito');
-  Object.assign(ARCHI_DATI.campagna, salva, { capitoli: [] }); Object.assign(ARCHI_DATI.profezia, salvaP, { capitoli: [], scadenza: null });
+  Object.assign(ARCHI_DATI.campagna, salva); Object.assign(ARCHI_DATI.profezia, salvaP);
   for (const id of ['arco.prova1', 'arco.prova2', 'arco.prova3']) delete Incarichi.catalogo[id];
   if (!avviaVero) delete Incarichi.avvia;
   // Senza Incarichi.avvia (oggi, prima della sessione Missioni) o senza capitoli: nulla si apre e nulla si rompe.
+  const veri = ARCHI_DATI.campagna.capitoli;
+  ARCHI_DATI.campagna.capitoli = [];
   cavaliere(); Archi.reset('campagna', 0);
   ok(!Archi.controlla(cA(500)).annunci.length && Archi.stato === 'attesa', 'catalogo vuoto: nulla si muove');
+  ARCHI_DATI.campagna.capitoli = veri;
 }
 
 // ─── 5. Ritiro ────────────────────────────────────────────────────────────────
@@ -322,6 +333,86 @@ const ctx = (oggi, extra = {}) => ({ oggi, knight: Knight, nomeCasata: (id) => (
   ok(Save.applyBlob(b) && Archi.titolo && Archi.titolo.testo === 'il Macellaro di Vorn' && Archi.ritirato, 'save.js salva e ricarica archi, titolo e ritiro');
   delete b.knight.archi;
   ok(Save.applyBlob(b) && Archi.arco === 'sandbox' && !Archi.titolo && !Archi.ritirato, 'blob senza archi: Sandbox');
+}
+
+// ─── 7. Età, stagioni della vita, fine naturale ───────────────────────────────
+{
+  const A = 300;
+  ok(Archi.eta(0) === 14 && Archi.anni(11 * A) === 25 && Archi.anni(26 * A) === 40, 'età: 14 anni al primo giorno, 1 Luce = 1 anno');
+  ok(Archi.stagione(10 * A) === 'giovinezza' && Archi.stagione(11 * A) === 'maturita' && Archi.stagione(26 * A) === 'esperienza', 'stagioni della vita a 25 e 40');
+  ok(Archi.pesoIncarico('azione', 0) === 1 && Archi.pesoIncarico('consiglio', 0) < 0.5 && Archi.pesoIncarico('consiglio', 30 * A) > 1
+    && Archi.pesoIncarico('azione', 30 * A) < 0.5 && Archi.pesoIncarico(undefined, 30 * A) === Archi.pesoIncarico('azione', 30 * A), 'pesi degli incarichi per stagione');
+  cavaliere();
+  Archi.controlla(ctx(10 * A + 280));
+  let r = Archi.controlla(ctx(11 * A + 1));
+  ok(r.cronaca.includes('Compi 25 anni.') && r.avvisi.some(t => t.includes('venticinque')), `compleanno e maturità: ${JSON.stringify(r.cronaca)}`);
+  r = Archi.controlla(ctx(13 * A + 1));
+  ok(r.cronaca.length === 2 && r.cronaca[1] === 'Compi 27 anni.', 'più compleanni insieme (dopo un salto di tempo)');
+  cavaliere();
+  r = Archi.controlla({ ...ctx(30 * A), storia: false });
+  ok(!r.cronaca.some(t => t.startsWith('Compi')), 'in Libera l\'età non scrive nulla');
+  // Fine naturale: mai prima dei 55, certa a 62; distribuzione su 2000 vite.
+  let prima = 0, eta = [];
+  for (let v = 1; v <= 2000; v++) {
+    cavaliere(); Archi.semeVita = v * 2654435761 % 2147483647 || 1;
+    let fine = null;
+    for (let g = 0; g <= 50 * A && fine == null; g += 25) {
+      const o = Archi.controlla({ ...ctx(g), knight: Knight });
+      if (o.fine) fine = Archi.eta(g);
+    }
+    if (fine != null && fine < 55) prima++;
+    eta.push(fine ?? 99);
+  }
+  eta.sort((a, b) => a - b);
+  const mediana = eta[1000], ultima = eta[1999];
+  ok(!prima && ultima <= 62.1, `fine naturale fra 55 e 62 (prima: ${prima}, ultima: ${ultima.toFixed(1)})`);
+  ok(mediana >= 56.5 && mediana <= 59, `età mediana di fine: ${mediana.toFixed(1)}`);
+  if (STORIE) console.log(`Fine naturale: mediana ${mediana.toFixed(1)} anni, 10° ${eta[200].toFixed(1)}, 90° ${eta[1800].toFixed(1)}`);
+  cavaliere(); Archi.semeVita = 12345;
+  const a1 = Archi.fineNaturale(42 * A), a2 = Archi.fineNaturale(42 * A);
+  ok(a1 === a2, 'fine naturale deterministica dal seme della vita');
+}
+
+// ─── 8. Fama ──────────────────────────────────────────────────────────────────
+{
+  cavaliere({ rango: 'errante' });
+  const f0 = Archi.fama(ctx(0));
+  ok(f0.voto >= 1 && f0.voto <= 3, `cavaliere appena investito: fama ${f0.voto}`);
+  cavaliere({ rango: 'veterano', onore: 8 });
+  for (let i = 0; i < 40; i++) scontro('vittoria', 'umano', 'bandito', 'Vorn');
+  for (let i = 0; i < 3; i++) scontro('vittoria', 'mitico', 'troll', 'Monte Cupo');
+  for (let i = 0; i < 20; i++) Incarichi.chiusi.push({ id: 'x' + i, esito: 'riuscito', luogo: 'l1', quando: 0 });
+  Archi.controlla(ctx(D));
+  const f1 = Archi.fama(ctx(D));
+  ok(f1.voto >= 7 && f1.voto <= 9, `veterano con molte gesta: fama ${f1.voto} (${f1.punti} punti)`);
+  cavaliere({ rango: 'leggenda', onore: 10 });
+  for (let i = 0; i < 80; i++) scontro('vittoria', 'umano', 'bandito', 'Vorn');
+  for (let i = 0; i < 6; i++) scontro('vittoria', 'mitico', 'drago', 'Monte Cupo');
+  for (let i = 0; i < 40; i++) Incarichi.chiusi.push({ id: 'y' + i, esito: 'riuscito', luogo: 'l1', quando: 0 });
+  ok(Archi.fama(ctx(D)).voto >= 9, 'una leggenda: fama 9–10');
+  Knight.sciolti.push({ id: 'c1', giorno: 1, tradimento: true });
+  ok(Archi.fama(ctx(D)).parole.includes('temuto'), 'un traditore famoso è temuto più che amato');
+  const v = Archi.voceAlbo({ ...ctx(5 * 300), data: 'x' }, 'morte');
+  ok(v.nome === 'Prova' && v.anni === 19 && v.fama >= 1 && v.causa === 'morte', 'voce dell\'albo');
+}
+
+// ─── 9. Più trame ─────────────────────────────────────────────────────────────
+{
+  const salvaC = ARCHI_DATI.campagna.capitoli, salvaPr = ARCHI_DATI.profezia.capitoli;
+  ARCHI_DATI.campagna.capitoli = []; ARCHI_DATI.profezia.capitoli = [];
+  const vuote = Archi.scelte();
+  ok(vuote.length === 3 && vuote.filter(a => !a.pronto).length === 2, 'senza trame: Sandbox e due tipi in preparazione');
+  const cap = [{ id: 'arco.x', titolo: 'X' }];
+  ARCHI_DATI.lupi = { tipo: 'campagna', nome: 'I lupi del nord', riga: '', capitoli: cap };
+  ARCHI_DATI.sale = { tipo: 'campagna', nome: 'La via del sale', riga: '', capitoli: cap };
+  const sc = Archi.scelte();
+  ok(sc.some(a => a.id === 'lupi' && a.pronto) && sc.some(a => a.id === 'sale' && a.pronto) && !sc.some(a => a.id === 'campagna')
+    && sc.some(a => a.id === 'profezia' && !a.pronto), `due trame di Campagna, Profezia in preparazione: ${sc.map(a => a.id).join(',')}`);
+  Archi.reset('sale', 0);
+  ok(Archi.arco === 'sale' && Archi.arcoTesto() === 'La via del sale: al primo capitolo di 1', `trama scelta: ${Archi.arcoTesto()}`);
+  delete ARCHI_DATI.lupi; delete ARCHI_DATI.sale;
+  ARCHI_DATI.campagna.capitoli = salvaC; ARCHI_DATI.profezia.capitoli = salvaPr;
+  ok(Archi.scelte().filter(a => a.pronto).length === 3, 'con le trame della sessione Missioni: Sandbox, Campagna e Profezia sceglibili');
 }
 
 if (errori.length) {

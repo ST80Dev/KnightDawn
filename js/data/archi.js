@@ -3,8 +3,12 @@
 // qui c'è la forma dei dati. Finché `capitoli` di un arco è vuoto, nel menu l'arco si vede ma non si sceglie
 // («in preparazione»). La Sandbox non ha capitoli: è sempre sotto.
 //
-// Arco: { nome, riga (una riga per il menu), capitoli: [Capitolo], scadenza?: giorni dall'inizio dell'arco (solo la
-//   Profezia: se passano, la profezia si compie senza il cavaliere), epilogo: { titolo, testo }, fallimento?: { titolo, testo } }
+// PIÙ TRAME (deciso dall'utente, 4/12/2026): ogni chiave oltre a `sandbox` è una trama, di tipo 'campagna' o 'profezia';
+// nel menu ogni trama con capitoli è una voce; un tipo senza trame pronte si vede una volta, «in preparazione».
+// Finita una trama si continua in sandbox (con l'età che corre: docs/ARCHI.md §3).
+// Trama: { tipo: 'campagna' | 'profezia', nome, riga (una riga per il menu), capitoli: [Capitolo], scadenza?: giorni
+//   dall'inizio (solo Profezia: se passano, la profezia si compie senza il cavaliere), epilogo: { titolo, testo },
+//   fallimento?: { titolo, testo } }
 // Capitolo: {
 //   id,                 // id dell'incarico (catalogo di js/data/incarichi.js, con `arco: 'campagna'|'profezia'` al posto
 //                       //   di `offerta`): si avvia con Incarichi.avvia(id, ctx, origine), non scade, non si rinuncia
@@ -26,8 +30,9 @@ const ARCHI_DATI = {
     nome: 'Sandbox', riga: 'il mondo aperto, nessuna trama imposta: la cronaca la scrivi tu',
     capitoli: [],
   },
+  // Prime trame (sessione Missioni). Altre trame: chiavi proprie con il loro `tipo`.
   campagna: {
-    nome: 'Campagna a episodi', riga: 'capitoli brevi, uno dopo l\'altro; fra un capitolo e l\'altro il mondo aperto',
+    tipo: 'campagna', nome: 'Campagna a episodi', riga: 'capitoli brevi, uno dopo l\'altro; fra un capitolo e l\'altro il mondo aperto',
     // «Il sigillo spezzato» (contenuti: docs/MISSIONI.md, G6). Incarichi campagna.1…5 in js/data/incarichi.js.
     capitoli: [
       { id: 'campagna.1', titolo: 'L\'eremita e la lettera', apre: { giorni: 3, luogo: 'partenza' }, seFallisce: 'riprova',
@@ -44,7 +49,7 @@ const ARCHI_DATI = {
     epilogo: { titolo: 'La campagna è compiuta', testo: 'Il sigillo spezzato non tornerà più sulle bandiere. Di quella casata resta un racconto, e nelle locande lo raccontano con il tuo nome dentro. La strada, intanto, continua.' },
   },
   profezia: {
-    nome: 'Profezia', riga: 'tre atti, rivelazioni e un tempo che scorre: il mondo non aspetta',
+    tipo: 'profezia', nome: 'Profezia', riga: 'tre atti, rivelazioni e un tempo che scorre: il mondo non aspetta',
     // «La stella di cenere» (contenuti: docs/MISSIONI.md, G6). Incarichi profezia.1…3 in js/data/incarichi.js.
     capitoli: [
       { id: 'profezia.1', titolo: 'La veggente della grotta', apre: { giorni: 5 }, seFallisce: 'fine',

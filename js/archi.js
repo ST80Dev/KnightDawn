@@ -8,8 +8,12 @@
 //   vecchio è durato almeno 2 Diari.
 // - Arco: Sandbox (predefinito), Campagna, Profezia. Capitoli dal catalogo di js/data/archi.js (sessione Missioni),
 //   avviati con Incarichi.avvia(id, ctx, origine) quando le condizioni `apre` si aprono; esito letto da Incarichi.chiusi.
-// - Ritiro volontario (in prova, da confermare con l'utente): in Sandbox o ad arco finito la Storia si chiude con un
-//   epilogo e resta in sola lettura. Tutto in `puoRitirarsi` / `ritira` / `ritirato`: si toglie da qui e da main.js.
+// - Ritiro volontario (confermato dall'utente, 4/12/2026): in Sandbox o ad arco finito la Storia si chiude con un
+//   epilogo e resta in sola lettura (`puoRitirarsi` / `ritira` / `ritirato`).
+// - Età (approvata il 4/12/2026, docs/ARCHI.md §3): 14 anni al primo giorno della Veglia, 1 Luce = 1 anno (come i signori
+//   della cronaca del mondo); stagioni della vita (giovinezza < 25, maturità 25–40, esperienza > 40) che pesano gli
+//   incarichi offerti; dai 55 la fine naturale (epilogo come il ritiro). Nessun calo di abilità.
+// - Fama: giudizio finale a parole e con un numero da 1 a 10, confrontabile fra partite (albo nel menu).
 //
 // ctx di controlla(): { oggi, knight?, luogoQui?: { id, nome } | null, seguito?: n compagni con te,
 //   nomeLuogo?(id) → nome, nomeCasata?(id) → nome, stima?(casata: 'signore'|'partenza') → n | null,
@@ -37,9 +41,10 @@ const Archi = {
   gesta: null,
   titolo: null,            // { id, testo, dal, punteggio }
   storiaTitoli: [],        // [{ testo, dal, al }]
-  ritirato: null,          // { giorno } dopo il ritiro volontario
+  ritirato: null,          // { giorno, causa: 'scelta'|'vecchiaia' } dopo il ritiro
+  semeVita: 1,             // seme della fine naturale (scelto alla nuova partita, nel salvataggio)
   dove: null,              // dal motore 3D: () => nome del luogo delle gesta (borgo o sito vicino, o la regione), o null
-  _diario: -1, _rango: null, _sciolti: -1, _ricalcola: false,
+  _diario: -1, _rango: null, _sciolti: -1, _ricalcola: false, _anni: null, _stagione: null, _diarioVita: null,
 
   vuote() {
     return { esiti: {}, tipi: {}, categorie: {}, parlamenti: 0, luoghi: {}, onoreMin: 0, investitura: null,
@@ -51,14 +56,18 @@ const Archi = {
     this.capitolo = 0; this.stato = 'attesa'; this.dal = oggi; this.inizio = oggi; this.apertura = null;
     this.gesta = this.vuote(); this.titolo = null; this.storiaTitoli = []; this.ritirato = null;
     this._diario = -1; this._rango = null; this._sciolti = -1; this._ricalcola = false;
+    this._anni = null; this._stagione = null; this._diarioVita = null;
+    this.semeVita = 1 + Math.floor(Math.random() * 2147483646);
   },
   ARCO(id) { return typeof ARCHI_DATI !== 'undefined' ? ARCHI_DATI[id] || null : null; },
 
   /** Per il menu: gli archi, con `pronto` false se non hanno ancora capitoli («in preparazione»). */
   scelte() {
     if (typeof ARCHI_DATI === 'undefined') return [{ id: 'sandbox', nome: 'Sandbox', riga: '', pronto: true }];
-    return Object.entries(ARCHI_DATI).filter(([, a]) => !a.nascosto)
-      .map(([id, a]) => ({ id, nome: a.nome, riga: a.riga || '', pronto: id === 'sandbox' || a.capitoli.length > 0 }));
+    // Più trame per tipo (Campagna, Profezia): ognuna è una voce; un tipo senza trame pronte si vede una volta, grigio.
+    const tutte = Object.entries(ARCHI_DATI).filter(([, a]) => !a.nascosto)
+      .map(([id, a]) => ({ id, tipo: a.tipo || id, nome: a.nome, riga: a.riga || '', pronto: id === 'sandbox' || a.capitoli.length > 0 }));
+    return tutte.filter(a => a.pronto || !tutte.some(b => b.pronto && b.tipo === a.tipo) && tutte.findIndex(b => b.tipo === a.tipo) === tutte.indexOf(a));
   },
 
   // ─── Registro delle gesta ──────────────────────────────────────────────────
@@ -262,7 +271,7 @@ const Archi = {
       } else this.stato = 'attesa';
       return;
     }
-    const fine = fallito && (cap.seFallisce || (this.arco === 'profezia' ? 'fine' : 'riprova')) === 'fine';
+    const fine = fallito && (cap.seFallisce || (A.tipo === 'profezia' ? 'fine' : 'riprova')) === 'fine';
     this.dal = oggi; this.apertura = null;
     if (fine) {
       this.stato = 'fallito';
@@ -275,7 +284,7 @@ const Archi = {
     const A = this.ARCO(this.arco);
     if (!A || this.arco === 'sandbox') return null;
     const N = ['primo', 'secondo', 'terzo', 'quarto', 'quinto', 'sesto', 'settimo', 'ottavo'];
-    const tot = A.capitoli.length, parola = this.arco === 'profezia' ? 'atto' : 'capitolo';
+    const tot = A.capitoli.length, parola = A.tipo === 'profezia' ? 'atto' : 'capitolo';
     if (this.stato === 'compiuto') return `${A.nome}: compiuta`;
     if (this.stato === 'fallito') return `${A.nome}: fallita al ${N[this.capitolo] || this.capitolo + 1 + 'º'} ${parola}`;
     return `${A.nome}: al ${N[this.capitolo] || this.capitolo + 1 + 'º'} ${parola} di ${tot}`;
@@ -291,17 +300,115 @@ const Archi = {
     }));
   },
 
-  // ─── Ritiro volontario (in prova: da confermare con l'utente; si toglie insieme al suo blocco in main.js) ──────
+  // ─── Ritiro volontario ─────────────────────────────────────────────────────
   puoRitirarsi(k) {
     k = k || (typeof Knight !== 'undefined' ? Knight : {});
     return !this.ritirato && !!k.via && (this.arco === 'sandbox' || this.finito());
   },
-  ritira(oggi) { this.ritirato = { giorno: oggi || 0 }; },
+  ritira(oggi, causa = 'scelta') { this.ritirato = { giorno: oggi || 0, causa }; },
+
+  // ─── Età e stagioni della vita ─────────────────────────────────────────────
+  // Valori [DA BILANCIARE]. `fine`: dai 55 anni, a ogni Diario, la probabilità che la vita d'armi finisca (annua:
+  // base + perAnno × anni oltre i 55, a 62 certa); avvisi a 50 e a 54.
+  ETA: {
+    inizio: 14, giorniAnno: 300, giovinezza: 25, maturita: 40, fine: 55, certa: 62,
+    fineAnnua: { base: 0.12, perAnno: 0.06 },
+    avvisi: { 50: 'Hai cinquant\'anni: la spada pesa come sempre, ma ti accorgi di contare gli inverni.',
+      54: 'Il cerusico ti guarda le mani e non dice niente. Gli anni d\'armi stanno per finire: decidi tu come chiuderli.' },
+    // Moltiplicatore delle offerte d'incarico per genere (accordo con la sessione Missioni): azione, consiglio,
+    // mediazione, addestramento, covo.
+    pesi: {
+      giovinezza: { azione: 1, consiglio: 0.3, mediazione: 0.3, addestramento: 0.2, covo: 0.6 },
+      maturita: { azione: 1, consiglio: 0.8, mediazione: 0.8, addestramento: 0.6, covo: 1 },
+      esperienza: { azione: 0.45, consiglio: 1.3, mediazione: 1.3, addestramento: 1.4, covo: 1.2 },
+    },
+  },
+  STAGIONI_VITA: { giovinezza: 'giovinezza', maturita: 'maturità', esperienza: 'età dell\'esperienza' },
+  /** Età in anni (con i decimali) al giorno di gioco `oggi` (0 = primo giorno della Veglia). */
+  eta(oggi) { return this.ETA.inizio + Math.max(0, oggi || 0) / this.ETA.giorniAnno; },
+  anni(oggi) { return Math.floor(this.eta(oggi)); },
+  stagione(oggi) {
+    const a = this.eta(oggi);
+    return a < this.ETA.giovinezza ? 'giovinezza' : a < this.ETA.maturita ? 'maturita' : 'esperienza';
+  },
+  /** Peso di un incarico offerto per il suo genere nella stagione della vita (1 senza dati o in Node senza giorno). */
+  pesoIncarico(genere, oggi) {
+    const g = typeof oggi === 'number' ? oggi : (typeof Calendar !== 'undefined' ? Math.floor(Calendar.passiTotali / 8) : 0);
+    const p = this.ETA.pesi[this.stagione(g)];
+    return (p && p[genere || 'azione']) || 1;
+  },
+  _casoVita(diario) {
+    let h = (this.semeVita || 1) >>> 0;
+    h = Math.imul(h ^ (diario + 0x9e3779b9), 0x85ebca6b) >>> 0;
+    h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  },
+  /** Fine della vita d'armi in questo Diario? Deterministica dal seme della vita (niente salvataggi da rigiocare). */
+  fineNaturale(oggi) {
+    const a = this.eta(oggi), E = this.ETA;
+    if (a < E.fine) return false;
+    if (a >= E.certa) return true;
+    const annua = Math.min(1, E.fineAnnua.base + E.fineAnnua.perAnno * (a - E.fine));
+    const perDiario = 1 - Math.pow(1 - annua, 25 / E.giorniAnno);
+    return this._casoVita(Math.floor(oggi / 25)) < perDiario;
+  },
+  /** Ogni nuovo Diario: compleanni, stagioni della vita, fine naturale. Scrive in out. */
+  _passoEta(oggi, out) {
+    const anni = this.anni(oggi);
+    if (this._anni == null) { this._anni = anni; this._stagione = this.stagione(oggi); }
+    if (anni > this._anni) {
+      for (let a = this._anni + 1; a <= anni; a++) {
+        out.cronaca.push(`Compi ${a} anni.`);
+        if (this.ETA.avvisi[a]) out.avvisi.push(this.ETA.avvisi[a]);
+      }
+      this._anni = anni;
+    }
+    const st = this.stagione(oggi);
+    if (st !== this._stagione) {
+      this._stagione = st;
+      out.avvisi.push(st === 'maturita'
+        ? 'Hai venticinque anni: nei borghi non ti guardano più come un ragazzo. Ti chiedono consiglio, ogni tanto.'
+        : 'Hai passato i quaranta: meno chiamate alle armi, più gente che cerca il tuo consiglio e chi ti chiede di insegnare.');
+    }
+    const diario = Math.floor(oggi / 25);
+    if (diario !== this._diarioVita) {
+      this._diarioVita = diario;
+      if (this.fineNaturale(oggi)) out.fine = { causa: 'vecchiaia', anni };
+    }
+  },
+
+  // ─── Fama ──────────────────────────────────────────────────────────────────
+  // Giudizio finale: un numero da 1 a 10 e le parole, dalle gesta (rango, incarichi, scontri, mitici, arco compiuto,
+  // titolo, Onore). Confrontabile fra partite: lo stesso calcolo per tutti. Valori [DA BILANCIARE].
+  FAMA: [
+    [9, 'una leggenda: il suo nome lo cantano in tutto il regno'],
+    [7, 'celebrato dai cantori, ricordato in molte rocche'],
+    [5, 'un nome che il regno conosce'],
+    [3, 'ricordato nel contado, dimenticato oltre'],
+    [1, 'un cavaliere come tanti, presto dimenticato'],
+  ],
+  fama(ctx = {}) {
+    const k = ctx.knight || (typeof Knight !== 'undefined' ? Knight : {}), s = this.sintesi(ctx);
+    const rango = Math.max(0, this._rangoIdx(k.rango));
+    const arco = this.arco !== 'sandbox' && this.stato === 'compiuto' ? 1 : 0;
+    const punti = rango * 6 + s.riusciti * 1.5 + s.vittorie * 0.4 + s.mitici * 4 + arco * 15
+      + (this.titolo ? 4 : 0) + Math.max(0, s.onore) * 0.6 + s.diariPieni * 2;
+    const voto = Math.max(1, Math.min(10, Math.round(1 + 9 * (1 - Math.exp(-punti / 70)))));
+    let parole = this.FAMA.find(([min]) => voto >= min)[1];
+    if (s.tradimenti || s.onore <= -5) parole += voto >= 5 ? '; temuto più che amato' : '; e chi lo ricorda non ne parla bene';
+    return { voto, parole, punti: Math.round(punti) };
+  },
+  /** La riga per l'albo dei cavalieri (menu): confrontabile fra partite. */
+  voceAlbo(ctx = {}, causa = 'morte') {
+    const k = ctx.knight || (typeof Knight !== 'undefined' ? Knight : {}), f = this.fama(ctx);
+    return { nome: k.nome || '', titolo: this.nome(), rango: typeof k.rangoNome === 'function' ? k.rangoNome() : k.rango,
+      anni: this.anni(ctx.oggi || 0), fama: f.voto, parole: f.parole, causa, arco: this.arcoTesto(), quando: ctx.data || null };
+  },
 
   // ─── Controllo di ogni secondo ─────────────────────────────────────────────
-  /** Ritorna { avvisi, cronaca, annunci: [{ titolo, testo }], epilogo: null | { esito, titolo, testo } }. */
+  /** Ritorna { avvisi, cronaca, annunci: [{ titolo, testo }], epilogo: null | { esito, titolo, testo }, fine: null | { causa, anni } }. */
   controlla(ctx = {}) {
-    const out = { avvisi: [], cronaca: [], annunci: [], epilogo: null };
+    const out = { avvisi: [], cronaca: [], annunci: [], epilogo: null, fine: null };
     if (this.ritirato) return out;
     if (!this.gesta) this.gesta = this.vuote();
     const g = this.gesta, k = ctx.knight || (typeof Knight !== 'undefined' ? Knight : {}), oggi = ctx.oggi || 0;
@@ -328,6 +435,7 @@ const Archi = {
           : `Nelle taverne ormai ti chiamano ${r.testo}.`);
       }
     }
+    if (ctx.storia !== false) this._passoEta(oggi, out);   // l'età conta in Storia (in Libera: ctx.storia = false)
     this._passoArco(ctx, out);
     return out;
   },
@@ -335,7 +443,8 @@ const Archi = {
   // ─── Salvataggio ───────────────────────────────────────────────────────────
   toJSON() {
     return { arco: this.arco, capitolo: this.capitolo, stato: this.stato, dal: this.dal, inizio: this.inizio,
-      apertura: this.apertura, gesta: this.gesta, titolo: this.titolo, storiaTitoli: this.storiaTitoli, ritirato: this.ritirato };
+      apertura: this.apertura, gesta: this.gesta, titolo: this.titolo, storiaTitoli: this.storiaTitoli, ritirato: this.ritirato,
+      semeVita: this.semeVita };
   },
   /** I salvataggi di prima (senza archi): Sandbox, gesta vuote (gli scontri passati non si ricostruiscono). */
   fromJSON(d, oggi = 0) {
@@ -353,6 +462,7 @@ const Archi = {
     this.gesta = v;
     this.titolo = d.titolo && typeof d.titolo.testo === 'string' ? { ...d.titolo } : null;
     this.storiaTitoli = Array.isArray(d.storiaTitoli) ? d.storiaTitoli.filter(t => t && typeof t.testo === 'string') : [];
-    this.ritirato = d.ritirato && typeof d.ritirato === 'object' ? { giorno: d.ritirato.giorno || 0 } : null;
+    this.ritirato = d.ritirato && typeof d.ritirato === 'object' ? { giorno: d.ritirato.giorno || 0, causa: d.ritirato.causa || 'scelta' } : null;
+    if (Number.isInteger(d.semeVita) && d.semeVita > 0) this.semeVita = d.semeVita;
   },
 };
