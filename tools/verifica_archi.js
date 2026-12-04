@@ -193,6 +193,12 @@ const ctx = (oggi, extra = {}) => ({ oggi, knight: Knight, nomeCasata: (id) => (
 {
   ok(Archi.scelte().find(a => a.id === 'sandbox').pronto, 'Sandbox sempre sceglibile');
   ok(Archi.scelte().filter(a => a.id !== 'sandbox').every(a => a.pronto === ARCHI_DATI[a.id].capitoli.length > 0), 'archi senza capitoli: in preparazione');
+  // Le trame vere (sessione Missioni): ogni capitolo è un incarico d'arco nel catalogo, con un tipo valido.
+  for (const [id, a] of Object.entries(ARCHI_DATI)) {
+    if (id === 'sandbox') continue;
+    ok(a.tipo === 'campagna' || a.tipo === 'profezia', `trama ${id}: tipo ${a.tipo}`);
+    for (const c of a.capitoli) ok(Incarichi.def(c.id) && Incarichi.def(c.id).arco, `trama ${id}: il capitolo ${c.id} è un incarico d'arco`);
+  }
   // Capitoli di prova: incarichi minimi nel catalogo, con `arco` al posto di `offerta` (accordo con la sessione Missioni).
   const tappe = { a: { dove: { porta: 'taverna' }, proposito: 'prova' } };
   for (const id of ['arco.prova1', 'arco.prova2', 'arco.prova3']) Incarichi.registra({ id, arco: 'campagna', titolo: id, tappe, inizio: ['a'] });
@@ -279,12 +285,15 @@ const ctx = (oggi, extra = {}) => ({ oggi, knight: Knight, nomeCasata: (id) => (
   oggi = avanza(101);
   r = Archi.controlla(cA(oggi));
   ok(Archi.stato === 'fallito' && r.epilogo && !Incarichi.aperto('arco.prova1'), 'Profezia scaduta: l\'atto aperto si chiude, arco finito');
-  Object.assign(ARCHI_DATI.campagna, salva, { capitoli: [] }); Object.assign(ARCHI_DATI.profezia, salvaP, { capitoli: [], scadenza: null });
+  Object.assign(ARCHI_DATI.campagna, salva); Object.assign(ARCHI_DATI.profezia, salvaP);
   for (const id of ['arco.prova1', 'arco.prova2', 'arco.prova3']) delete Incarichi.catalogo[id];
   if (!avviaVero) delete Incarichi.avvia;
   // Senza Incarichi.avvia (oggi, prima della sessione Missioni) o senza capitoli: nulla si apre e nulla si rompe.
+  const veri = ARCHI_DATI.campagna.capitoli;
+  ARCHI_DATI.campagna.capitoli = [];
   cavaliere(); Archi.reset('campagna', 0);
   ok(!Archi.controlla(cA(500)).annunci.length && Archi.stato === 'attesa', 'catalogo vuoto: nulla si muove');
+  ARCHI_DATI.campagna.capitoli = veri;
 }
 
 // ─── 5. Ritiro ────────────────────────────────────────────────────────────────
@@ -389,6 +398,8 @@ const ctx = (oggi, extra = {}) => ({ oggi, knight: Knight, nomeCasata: (id) => (
 
 // ─── 9. Più trame ─────────────────────────────────────────────────────────────
 {
+  const salvaC = ARCHI_DATI.campagna.capitoli, salvaPr = ARCHI_DATI.profezia.capitoli;
+  ARCHI_DATI.campagna.capitoli = []; ARCHI_DATI.profezia.capitoli = [];
   const vuote = Archi.scelte();
   ok(vuote.length === 3 && vuote.filter(a => !a.pronto).length === 2, 'senza trame: Sandbox e due tipi in preparazione');
   const cap = [{ id: 'arco.x', titolo: 'X' }];
@@ -400,6 +411,8 @@ const ctx = (oggi, extra = {}) => ({ oggi, knight: Knight, nomeCasata: (id) => (
   Archi.reset('sale', 0);
   ok(Archi.arco === 'sale' && Archi.arcoTesto() === 'La via del sale: al primo capitolo di 1', `trama scelta: ${Archi.arcoTesto()}`);
   delete ARCHI_DATI.lupi; delete ARCHI_DATI.sale;
+  ARCHI_DATI.campagna.capitoli = salvaC; ARCHI_DATI.profezia.capitoli = salvaPr;
+  ok(Archi.scelte().filter(a => a.pronto).length === 3, 'con le trame della sessione Missioni: Sandbox, Campagna e Profezia sceglibili');
 }
 
 if (errori.length) {
