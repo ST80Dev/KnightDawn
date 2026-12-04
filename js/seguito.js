@@ -280,6 +280,29 @@ const Seguito = {
     const a = this.apprendista;
     if (a && a.dove === 'con') { a.crescita = Math.min(100, a.crescita + SEGUITO.apprendista.crescitaIncarico); this._stadio(a, []); }
   },
+  // ─── Per gli incarichi di addestramento e dei covi (sessione Missioni, G6: età del cavaliere) ───────────────────
+  /** Fa crescere l'apprendista di `punti` (0–100), anche se è al covo. Ritorna le righe (stadio nuovo), [] senza apprendista. */
+  insegna(punti) {
+    const a = this.apprendista, righe = [];
+    if (!a || !(punti > 0)) return righe;
+    a.crescita = Math.min(100, a.crescita + punti);
+    this._stadio(a, righe);
+    return righe;
+  },
+  /** I covi del cavaliere come luoghi: [{ id, x, z, nome }]. */
+  coviLista() { return this.covi.map(c => ({ id: c.id, x: c.sito.x, z: c.sito.z, nome: c.nome })); },
+  /** Un dono al covo: una struttura sistemata gratis e/o oro nella cassa del custode. Ritorna { ok, testo }. */
+  donaAlCovo(covoId, { struttura = null, cassa = 0 } = {}) {
+    const c = this.covo(covoId);
+    if (!c) return { ok: false, testo: 'Non è un tuo covo.' };
+    const parti = [];
+    if (struttura && !c.strutture[struttura] && this.costoStruttura(c, struttura) != null) {
+      c.strutture[struttura] = true;
+      parti.push(struttura === 'deposito' ? 'il deposito' : struttura === 'stalla' ? 'la stalla' : struttura === 'alloggio' ? 'l\'alloggio' : 'la volieria');
+    }
+    if (cassa > 0) { c.cassa += cassa; parti.push(`${cassa} oro per il custode`); }
+    return parti.length ? { ok: true, testo: `Al covo: ${parti.join(' e ')}.` } : { ok: false, testo: 'Niente da fare al covo.' };
+  },
   _stadio(a, righe) {
     const s = this.stadioApprendista(a.crescita);
     if (s > a.stadio) { a.stadio = s; righe.push(this._testo('apprendistoStadio', a.nome, this._dati()?.stadiApprendista[s] || '')); }

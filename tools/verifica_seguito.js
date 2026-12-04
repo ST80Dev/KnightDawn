@@ -465,6 +465,19 @@ async function verificaInterfaccia() {
   ok(dia.blocchi.length >= 3 && dia.blocchi.every((b) => Array.isArray(b.righe)), 'sezione del diario');
   ok(carte > 20, `carte esplorate: ${carte}`);
 }
+// Per gli incarichi di addestramento e dei covi (sessione Missioni): insegna, coviLista, donaAlCovo.
+{
+  cavaliere('esperto');
+  Seguito.accogliApprendista({ nome: 'Tito' }, 0, 1);
+  const r = Seguito.insegna(40);
+  ok(Seguito.apprendista.crescita === 40 && r.length === 1, 'insegna: l\'apprendista cresce (e cambia stadio)');
+  ok(Seguito.insegna(5).length === 0 && Seguito.apprendista.crescita === 45, 'insegna senza cambio di stadio');
+  Seguito.covi.push({ id: 9, sito: { id: 9, tipo: 'rovina', variante: 'torre', x: 10, z: 20 }, nome: 'la torre', strutture: {}, cassa: 0, cavalli: [], deposito: [] });
+  ok(JSON.stringify(Seguito.coviLista()) === '[{"id":9,"x":10,"z":20,"nome":"la torre"}]', 'coviLista');
+  const d = Seguito.donaAlCovo(9, { struttura: 'deposito', cassa: 6 });
+  ok(d.ok && Seguito.covo(9).strutture.deposito && Seguito.covo(9).cassa === 6, `donaAlCovo: ${d.testo}`);
+  ok(!Seguito.donaAlCovo(99, { cassa: 1 }).ok, 'donaAlCovo: covo che non è tuo');
+}
 verificaInterfaccia().catch((e) => { errori.push('interfaccia: ' + e.stack); }).finally(() => {
 console.log(`${prove} prove.`);
 if (errori.length) { console.log(`${errori.length} errori:\n- ` + errori.join('\n- ')); process.exit(1); }

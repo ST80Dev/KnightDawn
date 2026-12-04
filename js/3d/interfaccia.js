@@ -51,7 +51,7 @@ function _quando(iso) {
  *   letta da un file (la partita continua da lì).
  */
 export function mostraMenuAvvio(opzioni) {
-  const { partite, seme = '', esporta, leggiFile, riserve = {}, archi = null, esportaMondo, leggiFileMondo } = opzioni;
+  const { partite, seme = '', esporta, leggiFile, riserve = {}, archi = null, albo = [], esportaMondo, leggiFileMondo } = opzioni;
   return new Promise((risolvi) => {
     const el = document.createElement('div');
     el.id = 'menu-avvio';
@@ -82,6 +82,12 @@ export function mostraMenuAvvio(opzioni) {
         <input type="file" class="file-partita" accept=".json,.kdw,application/json" hidden>
         <div class="errore" hidden></div>
       </div>` : ''}
+      ${albo.length ? `<div class="sezione albo"><div class="etichetta">Albo dei cavalieri</div>${[...albo]
+        .sort((a, b) => b.fama - a.fama || String(b.quando).localeCompare(String(a.quando))).slice(0, 6).map((v) => {
+          const fine = v.causa === 'morte' ? `caduto a ${v.anni} anni` : v.causa === 'vecchiaia' ? `ritirato per l'età a ${v.anni} anni` : `ritirato a ${v.anni} anni`;
+          return `<div class="voce-albo"><b>${_esc(v.nome)}${v.titolo ? `, ${_esc(v.titolo)}` : ''}</b><span class="fama">${v.fama}/10</span>`
+            + `<span>${_esc(v.rango ?? '')} · ${_esc(fine)} · ${_esc(v.parole ?? '')}</span></div>`;
+        }).join('')}</div>` : ''}
       <div class="sezione impostazioni">
         <div class="riga"><label>Racconto delle azioni <select class="racconto-pref">
           <option value="completo">completo (circa 11 secondi)</option>
@@ -103,7 +109,7 @@ export function mostraMenuAvvio(opzioni) {
         ${archi ? `<div class="riga arco">
           <label>Arco <select class="arco-scelto">
             ${archi.map((a) => `<option value="${a.id}"${a.pronto ? '' : ' disabled'}${a.id === 'sandbox' ? ' selected' : ''}>`
-              + `${_esc(a.nome)}${a.pronto ? '' : ' (in preparazione)'}</option>`).join('')}
+              + `${a.pronto && a.id !== a.tipo && a.id !== 'sandbox' ? `${a.tipo === 'profezia' ? 'Profezia' : 'Campagna'}: ` : ''}${_esc(a.nome)}${a.pronto ? '' : ' (in preparazione)'}</option>`).join('')}
           </select></label>
           <span class="arco-riga">${_esc(archi.find((a) => a.id === 'sandbox')?.riga ?? '')}</span>
         </div>` : ''}

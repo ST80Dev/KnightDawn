@@ -100,7 +100,7 @@ due archi, che aggiungono struttura sopra.
 - La morte chiude la partita in ogni arco; la pagina di fine partita dice l'arco e fin dove era arrivato («al terzo
   capitolo di sei»).
 
-### 2.4 Ritiro volontario (in prova: l'utente deve ancora confermarlo)
+### 2.4 Ritiro volontario (confermato dall'utente, 4/12/2026)
 
 - In Sandbox, o ad arco compiuto o fallito, dopo l'investitura, il cavaliere può **ritirarsi**: dal diario (Cronaca,
   «Il tuo nome») o da un luogo amico (locanda, monastero, covo), con conferma.
@@ -108,26 +108,72 @@ due archi, che aggiungono struttura sopra.
   «come lo ricorderanno» (dal titolo o dall'Onore).
 - La Storia **non si cancella** come alla morte: resta nel menu («ritirato» nella riga del salvataggio) e riaprendola si
   rilegge l'epilogo, senza più giocare né salvare.
-- Isolato per poterlo togliere: `Archi.puoRitirarsi` / `ritira` / `ritirato` in `js/archi.js`; in `main.js`
-  `ritiroPossibile`, `chiediRitiro`, `opzioniRitiro`, il ramo `ritiro` di `mostraEpilogo` e una riga in `init`.
+- Codice: `Archi.puoRitirarsi` / `ritira` / `ritirato` in `js/archi.js`; in `main.js` `ritiroPossibile`, `chiediRitiro`,
+  `opzioniRitiro`, il ramo `ritiro` di `mostraEpilogo` e una riga in `init`.
 
-## 3. Stato nel salvataggio
+### 2.5 Più trame (deciso dall'utente, 4/12/2026)
+
+- Non una Campagna e una Profezia, ma **più trame** per tipo: in `js/data/archi.js` ogni chiave oltre a `sandbox` è una
+  trama con `tipo: 'campagna' | 'profezia'`. Nel menu ogni trama pronta è una voce («Campagna: I lupi del nord»); un tipo
+  senza trame pronte si vede una volta, grigio, «in preparazione».
+- Finita una trama (compiuta o fallita) si continua in **sandbox**, con l'età che corre (§3): la carriera finisce comunque
+  con la morte, il ritiro o la fine naturale.
+
+## 3. Età del cavaliere e fama (approvate dall'utente, 4/12/2026)
+
+### 3.1 Scala del tempo (misura del 4/12/2026)
+
+- [Certo] Una Luce = 300 giorni = 2.400 Passi. Ritmi stimati dai numeri del codice [Probabile]: chi gioca soprattutto di
+  persona ~45 ore reali per Luce, un giocatore misto ~15, chi viaggia sulla Carta veloce ~4,3.
+- **1 Luce = 1 anno**, come già per i signori della cronaca del mondo (`CRONACA.anno`). Con 1,5 o 2 anni il cavaliere
+  invecchierebbe più in fretta dei signori accanto a lui, e comunque la carriera intera (15→55) chiederebbe 300–600 ore.
+- **[DA DECIDERE] Anni di quiete**: per rendere raggiungibile la carriera, il cavaliere sceglie di lasciar passare 1–5 anni
+  (al covo, al monastero, nella rocca del signore, fra un capitolo e l'altro di una trama); il mondo li vive davvero
+  (`avanzaCronaca` salta in avanti), il seguito resta solo se pagato, gli incarichi aperti si chiudono senza costo, le
+  stime tornano verso 0. Con ~8 quieti da ~4 anni la carriera sta in ~40–50 ore di gioco misto. Proposto al cardine.
+
+### 3.2 Età e stagioni della vita
+
+- 14 anni il primo giorno della Veglia; l'età cresce col calendario. Nessun calo di abilità.
+- **Giovinezza** < 25, **maturità** 25–40, **età dell'esperienza** > 40: un avviso quando cambia, una riga di cronaca a
+  ogni compleanno; l'età si legge nel diario (sotto il nome e in Cronaca → «Il tuo nome») e sulle pagine finali.
+- Le stagioni pesano gli **incarichi offerti** per genere (`azione`, `consiglio`, `mediazione`, `addestramento`, `covo`;
+  campo `genere` del catalogo, sessione Missioni): `Archi.pesoIncarico(genere)` → moltiplicatore della probabilità
+  d'offerta. Giovinezza: azione 1, consiglio e mediazione 0,3, addestramento 0,2, covo 0,6; maturità 1 / 0,8 / 0,8 / 0,6 / 1;
+  esperienza 0,45 / 1,3 / 1,3 / 1,4 / 1,2 [DA BILANCIARE].
+- **Fine naturale**: dai 55 anni, a ogni Diario, una probabilità (12 % l'anno a 55, +6 % per anno; certa a 62),
+  deterministica da un seme della vita salvato con la partita (niente salvataggi da rigiocare). Avvisi a 50 e 54 anni.
+  Verifica: mediana ~58 anni, 10 % entro 55,7, 90 % entro 61,3. Si chiude come il ritiro: epilogo, Storia in sola lettura.
+- Solo in Storia: in Libera l'età non scrive nulla.
+
+### 3.3 Fama finale
+
+- A ogni fine (morte, ritiro, fine naturale) un **giudizio** a parole e con un numero **da 1 a 10**, dallo stesso calcolo
+  per tutte le partite: rango, incarichi riusciti, vittorie, mitici vinti, trama compiuta, titolo, Onore, Diari col seguito
+  pieno (`Archi.fama`, curva che satura: 1 + 9·(1 − e^(−punti/70))). Bande: 9–10 leggenda, 7–8 celebrato dai cantori, 5–6 un
+  nome che il regno conosce, 3–4 ricordato nel contado, 1–2 presto dimenticato; chi ha tradito o ha l'Onore basso è
+  «temuto più che amato».
+- **Albo dei cavalieri** nel menu d'avvio: le Storie chiuse in questo browser (nome, titolo, rango, età, fama, come è
+  finita), dalla fama più alta.
+
+## 4. Stato nel salvataggio
 
 ```js
 Archi = {
-  arco: 'sandbox' | 'campagna' | 'profezia',     // scelto al menu, non cambia
+  arco: 'sandbox' | id della trama,               // scelto al menu, non cambia (tipo nella trama)
   capitolo: 0,                                    // indice del capitolo/atto in corso (o compiuti)
   stato: 'attesa' | 'aperto' | 'compiuto' | 'fallito',
   dal: giorno,                                    // da quando è in quello stato
   gesta: { scontri: { [esito]: n }, nemici: { [categoria]: { vinti, luoghi: { [nome]: n } } }, fughe, rese, ... },
   titolo: null | { id, testo, dal, punteggio },  storiaTitoli: [{ testo, dal, al }],
+  ritirato: null | { giorno, causa: 'scelta' | 'vecchiaia' },  semeVita,   // fine naturale deterministica
 }
 ```
 
 Salvataggi di prima: arco Sandbox, gesta vuote (si ricostruisce quel che si può da `Incarichi.chiusi` e dallo stato del
 cavaliere; gli scontri passati no).
 
-## 4. File (proposta)
+## 5. File
 
 - `docs/ARCHI.md` — questo documento (approvato).
 - `js/archi.js` — logica pura (script classico, globale `Archi`): registro delle gesta, calcolo e cambio del titolo,
@@ -141,7 +187,7 @@ cavaliere; gli scontri passati no).
 - Agganci: `combat.js` (una riga in `_chiudi`, come il seguito), `save.js`, `index.html`; `main.js` poche righe (controllo
   di ogni secondo, nome del luogo per le gesta); `diario.js`/`interfaccia.js` per diario, fine partita, epilogo e menu.
 
-## 5. Rischi
+## 6. Rischi
 
 - [Probabile] **Titoli banali o sempre gli stessi**: con poche gesta vince sempre la stessa famiglia (in un mondo pieno di
   lupi, «cacciatore di lupi»). Si misura con storie simulate nella verifica e si tara il catalogo.
