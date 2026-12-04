@@ -31,6 +31,7 @@ const News = {
     this.fatti = [];
     this.vociAlCavaliere = new Set();
     this.certiAlCavaliere = new Set();
+    this.doveVoce = {};
     this._arrivi = new Map();
   },
 
@@ -137,6 +138,7 @@ const News = {
   fatti: [],
   vociAlCavaliere: new Set(),     // id dei fatti di cui il cavaliere ha sentito la voce
   certiAlCavaliere: new Set(),    // id dei fatti che il cavaliere sa per certo
+  doveVoce: {},                   // id del fatto → luogo in cui il cavaliere ne ha sentito la voce (anche dopo la certezza)
   _arrivi: new Map(),
   _collegamento: null,
 
@@ -201,9 +203,44 @@ const News = {
       const id = n.fatto.id;
       if (this.certiAlCavaliere.has(id)) continue;
       if (n.certezza === 'certa') { this._sapereCerto(n.fatto); nuove.push(n); }
-      else if (!this.vociAlCavaliere.has(id)) { this.vociAlCavaliere.add(id); nuove.push(n); }
+      else if (!this.vociAlCavaliere.has(id)) { this.vociAlCavaliere.add(id); this.doveVoce[id] = idLuogo; nuove.push(n); }
     }
     return nuove;
+  },
+  /** Il cavaliere sente da qualcuno (un passante, un oste) la notizia più recente che si sa in `idLuogo` e lui non
+   *  sa ancora (o sa solo come voce, se lì è certa). → la notizia, o null. */
+  racconta(idLuogo, passo) {
+    for (const n of this.notizieA(idLuogo, passo)) {
+      const id = n.fatto.id;
+      if (this.certiAlCavaliere.has(id) || (n.certezza === 'voce' && this.vociAlCavaliere.has(id))) continue;
+      if (n.certezza === 'certa') this._sapereCerto(n.fatto);
+      else { this.vociAlCavaliere.add(id); this.doveVoce[id] = idLuogo; }
+      return n;
+    }
+    return null;
+  },
+  /** Ciò che il cavaliere sa dei fatti, i più recenti prima: [{ fatto, certezza, testo, corretta }] (`corretta`: ne
+   *  aveva sentito prima una voce, poi è arrivata la certezza). */
+  notizieDelCavaliere() {
+    const out = [];
+    for (let i = this.fatti.length - 1; i >= 0; i--) {
+      const f = this.fatti[i], st = this.saFatto(f.id);
+      if (!st) continue;
+      const dove = this.doveVoce[f.id];
+      out.push({ fatto: f, certezza: st, testo: st === 'certa' ? this.testoVero(f) : this.testoVoce(f, dove),
+        corretta: st === 'certa' && dove !== undefined });
+    }
+    return out;
+  },
+  /** Calcola in anticipo gli arrivi di al più `n` fatti ancora vivi (fuori dai momenti di gioco). → quanti. */
+  preparaArrivi(passo, n = 1) {
+    let k = 0;
+    for (let i = this.fatti.length - 1; i >= 0 && k < n; i--) {
+      const f = this.fatti[i];
+      if (this._arrivi.has(f.id) || passo - f.passo > this.REGOLE.durata[f.peso]) continue;
+      this.arrivi(f); k++;
+    }
+    return k;
   },
   /** Di persona: i fatti accaduti vicino a (x, z) fino al Passo diventano certi. → quelli nuovi. */
   sulPosto(x, z, passo) {
@@ -287,6 +324,7 @@ const News = {
       fatti: this.fatti,
       voci: [...this.vociAlCavaliere],
       certi: [...this.certiAlCavaliere],
+      doveVoce: this.doveVoce,
     };
   },
   fromJSON(data) {
@@ -298,6 +336,7 @@ const News = {
     this.fatti           = Array.isArray(data.fatti) ? data.fatti : [];
     this.vociAlCavaliere = new Set(Array.isArray(data.voci) ? data.voci : []);
     this.certiAlCavaliere = new Set(Array.isArray(data.certi) ? data.certi : []);
+    this.doveVoce = data.doveVoce && typeof data.doveVoce === 'object' ? data.doveVoce : {};
     this._arrivi = new Map();
   },
 };

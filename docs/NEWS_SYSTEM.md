@@ -1,8 +1,8 @@
 # Knight Dawn — Sistema di propagazione delle informazioni
 
 > La definizione concettuale è in `docs/GDD.md` §3 *Propagazione delle informazioni*. Qui l'implementazione.
-> **Stato (G4, dicembre 2026):** logica fatta e verificata in Node (`tools/verifica_notizie.js`); **non ancora collegata
-> al gioco** (niente interfaccia finché l'utente non chiude il collaudo di G3). Numeri segnati [DA BILANCIARE].
+> **Stato (G4, dicembre 2026):** logica verificata in Node (`tools/verifica_notizie.js`) e collegata al gioco in Storia
+> (`js/3d/main.js`, sezione «Notizie del mondo che si propagano»). I fatti li porta il ponte della cronaca. Numeri segnati [DA BILANCIARE].
 
 ## Scopo
 
@@ -31,6 +31,9 @@ News.ascolta(idLuogo, passo)   // il cavaliere impara quel che si sa lì → le 
 News.sulPosto(x, z, passo)     // di persona: i fatti vicini diventano certi
 News.saFatto(id)               // null | 'voce' | 'certa'
 News.climaA(idLuogo, passo)    // frasi vaghe dei fatti grandi non ancora arrivati lì
+News.racconta(idLuogo, passo)  // un passante o un oste: la notizia più recente del luogo che il cavaliere non sa
+News.notizieDelCavaliere()     // [{ fatto, certezza, testo, corretta }] per il diario (corretta: prima voce, poi certa)
+News.preparaArrivi(passo, n)   // calcola in anticipo gli arrivi di n fatti vivi
 News.testoVero(f), News.testoVoce(f, idLuogo)
 ```
 
@@ -88,6 +91,20 @@ no). Il calcolo è al bisogno, la prima volta che si legge un fatto, e non si sa
    stesso luogo: un nome di casata sbagliato, numeri gonfiati, esito incerto. «Si dice che…».
 3. **Clima**: i fatti di peso 3, in forma vaga, dove la notizia non è ancora arrivata nemmeno come voce.
 
+## Nel gioco (`js/3d/main.js`)
+
+- `collegaNotizie()` dopo la Carta e le casate: arrivi da `arriviNotizia` (corvi: rocche della casata protagonista e
+  delle sue alleate), nomi di casate, unioni, comuni, ordini e luoghi.
+- `controllaNotizie()` nel controllo di ogni secondo reale (mai per fotogramma), solo in Storia: prepara gli arrivi di un
+  fatto; entrando in un borgo, un villaggio o un monastero (`luogoQui`) il cavaliere ascolta (`News.ascolta`); ogni
+  150 m di cammino guarda i fatti vicini (`News.sulPosto`).
+- Ogni notizia nuova: riga nella cronaca, un foglio negli avvisi (al più 2 per ingresso), i nomi di casata che vi
+  compaiono diventano noti (Conoscenza, anche quelli sbagliati di una voce).
+- Passanti (una battuta della loro scaletta) e osti (taverne, locande e ospizi: «Chiedere notizie all'oste»)
+  raccontano la notizia più recente del luogo abitato più vicino; se l'oste non ne ha, il clima.
+- Diario, sezione «Notizie»: quel che il cavaliere sa, le più recenti prima (24), con quando, dove, certa o voce; la
+  voce corretta quando arriva la certezza; in fondo il clima del luogo.
+
 ## Verifica
 
 `node tools/verifica_notizie.js` (5 semi; `--semi N`; oppure un elenco). Per seme, fatti in ogni rocca, città e
@@ -99,8 +116,6 @@ salvataggio; ms per fatto.
 
 ## Da fare
 
-- Collegamento al gioco (con l'interfaccia, dopo il collaudo di G3): `News.collega` in `js/3d/main.js`, `ascolta`
-  entrando in borghi e villaggi, `sulPosto` camminando, le notizie nella Carta del cronista; il nome di una casata
-  sentito in una notizia la fa conoscere (Conoscenza).
+- Ascolto durante il viaggio sulla Carta (i luoghi attraversati senza entrare nella Scena).
 - Spie e informatori, sogni e reliquie (dopo). Volieria del covo (G5).
 - Il cavaliere come vettore: chi viene da lontano porta notizie (dopo).
