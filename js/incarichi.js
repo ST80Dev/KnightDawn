@@ -69,6 +69,7 @@ const Incarichi = {
     errante: (rischio) => ({ oro: 8 * rischio, onore: 2, esperienza: 6 * rischio, rep: 3 }),
   },
   RINUNCIA: { rep: { committente: -1 } },
+  GENERI: ['azione', 'consiglio', 'mediazione', 'addestramento', 'covo'],   // def.genere (assente: azione), per l'età (G6)
   STIMA_GUERRA: 2,        // REPUTAZIONE.azioni.difesa (fazioni.js): combattere per una casata nella sua guerra  // costo predefinito della rinuncia (in più: Onore −1 dal rischio 3)
   OFFERTE_PER_LUOGO: 3,
   RAGGIO_ARRIVO: 70,
@@ -199,7 +200,9 @@ const Incarichi = {
   },
   /** L'offerta c'è in questa finestra di giorni, in questo luogo? (stabile: non cambia riaprendo la porta) */
   _inFinestra(def, luogoId) {
-    const p = def.offerta.prob == null ? 1 : def.offerta.prob;
+    // Età del cavaliere (G6): Archi.pesoIncarico(genere) moltiplica la probabilità (in vecchiaia meno azione, più consiglio).
+    const peso = typeof Archi !== 'undefined' && typeof Archi.pesoIncarico === 'function' ? Archi.pesoIncarico(def.genere || 'azione') : 1;
+    const p = Math.min(1, (def.offerta.prob == null ? 1 : def.offerta.prob) * (peso == null ? 1 : peso));
     if (p >= 1) return true;
     const giorno = Math.floor(this.minutiOra() / this.MINUTI_GIORNO);
     const finestra = Math.floor(giorno / (def.offerta.durata || 3));

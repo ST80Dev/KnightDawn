@@ -135,6 +135,7 @@ function struttura(def) {
   if (!def.titolo) err(id, 'senza titolo');
   if (!(def.rischio >= 1 && def.rischio <= 5)) err(id, 'rischio da 1 a 5 mancante');
   if (def.committente && def.committente !== 'casata') err(id, `committente sconosciuto «${def.committente}»`);
+  if (def.genere && !Incarichi.GENERI.includes(def.genere)) err(id, `genere sconosciuto «${def.genere}»`);
   const o = def.offerta && def.offerta.dove;
   if (def.arco) {
     if (!['campagna', 'profezia'].includes(def.arco)) err(id, `arco sconosciuto «${def.arco}»`);
@@ -434,9 +435,11 @@ function rischioMisurato(scontri, sim) {
 }
 
 // ─── 5. Offerte: finestra e rivali ───────────────────────────────────────────
-function offerte(def) {
+function offerte(def, peso = 1) {
   if (def.arco) return;
-  const p = def.offerta.prob == null ? 1 : def.offerta.prob;
+  const p = Math.min(1, (def.offerta.prob == null ? 1 : def.offerta.prob) * peso);
+  const A = G('Archi'), pesoPrima = A.pesoIncarico;
+  A.pesoIncarico = () => peso;                       // l'età del cavaliere (G6): qui un peso fisso
   preparaFase(def.fase, STATI_FASE[def.fase].at(-1));
   oraOfferta();
   let si = 0, n = 0;
@@ -452,6 +455,7 @@ function offerte(def) {
     Incarichi.minutiOra = salva;
     n++;
   }
+  A.pesoIncarico = pesoPrima;
   if (Math.abs(si / n - p) > 0.12) err(def.id, `l'offerta c'è il ${Math.round(si / n * 100)} % delle volte invece del ${p * 100} %`);
 }
 function rivali() {
@@ -795,6 +799,7 @@ function capitoloDiProva() {
     const s = tuttiGliStati(def);
     scadenzaERinuncia(def);
     offerte(def);
+    if (!def.arco && (def.offerta.prob ?? 1) * 0.5 < 1) offerte(def, 0.5);   // con l'età la probabilità si dimezza davvero
     salvataggio(def);
     const sim = simula(def);
     const sc = perditeScontri(def);

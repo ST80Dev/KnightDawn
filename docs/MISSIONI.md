@@ -425,13 +425,52 @@ Annunci, condizioni ed epiloghi in `js/data/archi.js`; capitoli in `js/data/inca
 | `campagna.4` Il cavaliere senza stemma | 4 | 8 giorni dopo | fuori, di sera: il cavaliere (cavaliere avversario); risparmiarlo (Onore +2) o consegnarlo; dargli l'anello: fallito | 18 oro, `campagna.cavaliere` |
 | `campagna.5` La rocca dimenticata | 5 | 10 giorni dopo | abbandonato (o rovina), di notte: porta (soldato) o mura (60 %); sala: duello col padre, parlare agli uomini (45 %), o bruciare lo stendardo se hai battuto il figlio | 30 oro, Onore +2, `campagna.compiuta` |
 
-**Profezia** (3 atti, se un atto fallisce l'arco finisce; scadenza 300 giorni dall'inizio dell'arco):
+**Profezia** (3 atti, se un atto fallisce l'arco finisce; scadenza 150 giorni = tre Luci dall'inizio dell'arco):
 
 | Atto | Rischio | Apre | Tappe | Premio |
 |---|---|---|---|---|
 | `profezia.1` La veggente della grotta | 3 | 5 giorni dall'investitura | grotta (o eremo): la veggente (offerta 3 oro facoltativa) → prova: orso, o restare immobili (60 %) | 4 oro, `profezia.atto1` |
 | `profezia.2` La cenere della stella | 4 | 10 giorni dopo | fantastico (o rovina): soldati di una casata, o aspettare la notte (50 % lo spettro) → la pietra | 10 oro, `profezia.atto2` |
 | `profezia.3` La corona di cenere | 5 | 10 giorni dopo | eremo, rovina o fantastico, di notte: il signore (cavaliere avversario), o spezzare la corona (Salute −20); lasciarla (Onore +2) o prenderla (40 oro, Onore −2) | 30 oro, `profezia.compiuta` |
+
+### G6: altre trame — Campagna «I lupi del passo» e Profezia «Il re sotto la collina»
+
+Nel menu ogni trama è una voce «Campagna: …» / «Profezia: …» (`nome` della trama). Le prime due si chiamano ora «Il sigillo
+spezzato» e «La stella di cenere» (chiavi `campagna` e `profezia` invariate, per i salvataggi). Onore al più ±2 per scelta.
+
+**Campagna `lupi`** (4 capitoli, se fallisce si riapre): soldati congedati senza paga che taglieggiano i villaggi sotto un passo.
+
+| Capitolo | Rischio | Apre | Tappe | Premio |
+|---|---|---|---|---|
+| `lupi.1` Il villaggio taglieggiato | 2 | 3 giorni dall'investitura | villaggio (ovile, mulino): aspettarli (predone) o pagare 6 oro e seguirli (30 % si combatte) → il campo | 6 oro, fatto `lupi.campo` |
+| `lupi.2` Le insegne strappate | 3 | 6 giorni dopo | fuori, di giorno: lupo o giro per le rocce (Forza −18) → grotta/rovina/abbandonato di notte: sentinella (boscaglia) o strisciare (55 %) → la lettera di congedo; prendere l'oro (12, Onore −1) = fallito | 6 oro, `lupi.lettera` |
+| `lupi.3` Il capitano | 4 | 7 giorni dopo | fuori, di sera: il capitano (cavaliere avversario); con la lettera un patto (Onore +2, `lupi.patto`); ascoltarlo e promettere (Volontà −10, Onore +1, `lupi.patto`); vinto: risparmiarlo (Onore +1) o consegnarlo | 14 oro, `lupi.capitano` |
+| `lupi.4` La neve sul passo | 5 | 10 giorni dopo | abbandonato/rovina/grotta: salvare le donne (60 %, se no pattuglia: soldato o parlare 50 %) → fra due schiere: lettera al comandante (con `lupi.patto`: tregua, Onore +2), combattere coi Lupi (soldato), o sfidare il capitano (con `lupi.capitano`) | 25 oro, Onore +2, `lupi.compiuta` |
+
+**Profezia `collina`** (3 atti, se un atto fallisce l'arco finisce; scadenza 150 giorni = tre Luci):
+
+Calendario B (4/12/2026: Luce = 50 giorni = un anno): le due Profezie scadono in tre Luci (150 giorni; aperture 25–26 giorni
+più il tempo per gli atti). I testi non parlano di stagioni che passano (il mondo resta in Primavera) né di «fine della Luce».
+
+| Atto | Rischio | Apre | Tappe | Premio |
+|---|---|---|---|---|
+| `collina.1` Le campane | 3 | 4 giorni dall'investitura, borgo di partenza | cappella: la pergamena → colle (fantastico/rovina/grotta) di notte: branco, o restare immobile (Volontà −15, 60 %) → ascoltare | 4 oro, `collina.atto1` |
+| `collina.2` Il guardiano di pietra | 4 | 10 giorni dopo | grotta/rovina/fantastico: troll, o la domanda: «il sonno» passa, «la spada» 40 %, «l'oro» 15 oro e fallito → la sala: prendere la campana (`collina.campana`) o uscire (Onore +1) | `collina.campana` |
+| `collina.3` Il risveglio | 5 | 12 giorni dopo | di notte: con la campana il re torna a dormire (seppellirla Onore +2); rispondergli (Volontà −15, 50 %: patto, Salute −15, Onore +2) o duello (cavaliere nero); vinto: lasciare la corona (Onore +2) o prenderla (40 oro, Onore −2) | 25 oro, Onore +1, `collina.compiuta` |
+
+### G6: età del cavaliere e incarichi non d'azione
+
+`def.genere`: 'azione' (predefinito) | 'consiglio' | 'mediazione' | 'addestramento' | 'covo' (`Incarichi.GENERI`). La
+probabilità d'offerta si moltiplica per `Archi.pesoIncarico(genere)` (sessione G5/G6: giovinezza, maturità, esperienza;
+pesi in js/archi.js), al massimo 1; senza Archi il peso è 1. Verifica: prob con peso 1 e con peso 0,5.
+
+| Incarico | Genere | Rischio | Offerta | Trama | Ricompensa |
+|---|---|---|---|---|---|
+| `errante.consiglio` | consiglio | 1 | palazzo di un borgo, 30 %, casata | decime e raccolto cattivo: aspettare (Onore +1), dimezzare, la forza (Onore −1) | 5 oro, stima +1 |
+| `errante.pozzi` | mediazione | 1 | locanda di un villaggio, 35 %, per luogo | due famiglie e un pozzo: ascoltarle entrambe → turni, scavare un secondo pozzo (Forza −25, Onore +2) o dare ragione a uno (fallito) | 3 oro, Onore +1 |
+| `errante.testimone` | consiglio | 1 | palazzo di un borgo, 30 % | il mercante e l'orfano: leggere le carte (fatto `testimone.letto`) → la cifra raschiata (Onore +2), ingiusto, o «niente prove» (Onore −1) | 3 oro, Onore +1 |
+
+Da fare: addestramento dell'apprendista e cura dei covi (agganci del seguito da G5).
 
 ### Lotti successivi (proposta)
 
