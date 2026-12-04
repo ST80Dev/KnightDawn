@@ -16,10 +16,10 @@
 // Costruzione a pezzi (blocco che segue il cavaliere, M7 passo 9): il generatore cede il passo ogni ~PEZZO_MS ms.
 
 import * as THREE from 'three';
-import { creaKit, completaPezzi, PEZZO_MS } from './edifici3d.js';
+import { creaKit, completaPezzi, PEZZO_MS, SUOLO_PROVA, creaPiedeMura } from './edifici3d.js';
 import { prisma, unisci, materialeMuro } from './rocca3d.js';
 import { hash2 } from '../mondo/rumore.js';
-import { climaDelLuogo } from '../mondo/siti.js';
+import { climaDelLuogo, ambienteDelLuogo } from '../mondo/siti.js';
 import { SUOLO, geoTerra, distRett, attaccaSuolo, spintaDaScatole } from './villaggio3d.js';
 import { rocciaSpigolosa } from './vegetazione3d.js';
 import { coloreMondo } from './terrain.js';
@@ -76,6 +76,16 @@ function invecchia(geo, terreno, ox, oz) {
 function muroRotto(P, chiuso, { alto, spessore = ROVINE.muro.spessore, fase = 0 }, terreno, rnd, pezzi, scatole) {
   const M = ROVINE.muro;
   const punti = chiuso ? [...P, P[0]] : P;
+  if (pezzi.linee) {
+    // Fascia al piede (?suolo=prova): sui due lati, la faccia sulla linea P e quella a `spessore` verso la normale.
+    const lati = [];
+    for (let i = 0; i + 1 < punti.length; i++) {
+      const a = punti[i], b = punti[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      lati.push([-(b[1] - a[1]) / l, (b[0] - a[0]) / l]);
+    }
+    pezzi.linee.push({ punti: P, chiusa: chiuso, normali: lati.map(([x, z]) => [-x, -z]), fuori: 0 },
+      { punti: P, chiusa: chiuso, normali: lati, fuori: spessore });
+  }
   let s = 0;
   const profilo = (t) => clamp(0.55 + 0.45 * Math.sin(t * 0.23 + fase) + 0.3 * Math.sin(t * 0.61 + fase * 2.3), 0, 1);
   for (let i = 0; i + 1 < punti.length; i++) {
@@ -108,6 +118,11 @@ function muroRotto(P, chiuso, { alto, spessore = ROVINE.muro.spessore, fase = 0 
 function monconeTorre(c, lato, alti, spessore, terreno, rnd, pezzi, scatole) {
   const a = lato / 2;
   const ang = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([i, j]) => [c[0] + i * a, c[1] + j * a]);
+  if (pezzi.linee) {                                     // fascia al piede (?suolo=prova): fuori e dentro il moncone
+    const nn = ang.map((p0, i) => { const p1 = ang[(i + 1) % 4], l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]); return [(p1[1] - p0[1]) / l, -(p1[0] - p0[0]) / l]; });
+    pezzi.linee.push({ punti: ang, chiusa: true, normali: nn.map(([x, z]) => [-x, -z]), fuori: 0 },
+      { punti: ang, chiusa: true, normali: nn, fuori: spessore });
+  }
   for (let i = 0; i < 4; i++) {
     const p0 = ang[i], p1 = ang[(i + 1) % 4];
     const l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
@@ -163,6 +178,7 @@ export function* createRovinaAPezzi(suolo, sito, ox, oz, carta) {
   const abbandonato = sito.tipo === 'abbandonato';
   const A = ROVINE.abbandonato;
   const pezzi = [], scatole = [], forme = [];
+  if (SUOLO_PROVA) pezzi.linee = [];                    // linee dei muri per la fascia al piede (creaPiedeMura)
   let t0 = performance.now();
   const forse = function* () { if (performance.now() - t0 > PEZZO_MS) { yield; t0 = performance.now(); } };
   const fra = ([a, b]) => a + rnd() * (b - a);
@@ -284,6 +300,15 @@ export function* createRovinaAPezzi(suolo, sito, ox, oz, carta) {
     r.misure.triangoli += geo.attributes.position.count / 3;
   }
   yield;
+  if (pezzi.linee?.length) {
+    // Fascia al piede dei muri rotti e dei monconi (?suolo=prova): erba alta, ortiche e sassi, come le mura dei borghi.
+    const piede = creaPiedeMura({ linee: pezzi.linee, quota: (x, z) => suolo.getHeight(x, z), X: (u) => ox + u, Z: (u, v) => oz + v,
+      ambiente: ambienteDelLuogo(carta, sito.x, sito.z, suolo.getHeight(ox, oz)), seme: (seme ^ 0x91ed) >>> 0,
+      pietra: '#' + new THREE.Color(ROVINE.colore).getHexString(), nome: `${r.object.name}-piede` });
+    r.object.add(piede.object);
+    r.misure.chiamate += piede.chiamate;
+    r.misure.triangoli += piede.triangoli;
+  }
   // Suolo: solo i luoghi abbandonati tengono un'aia sbiadita; su una rovina è cresciuta l'erba.
   if (abbandonato) {
     const distForme = (u, v) => {
