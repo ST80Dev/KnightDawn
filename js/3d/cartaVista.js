@@ -326,6 +326,30 @@ export function misuraLuogo(l, z) {
 }
 
 /** Triangolo: gruppo montuoso (pieno scuro col bordo chiaro) o punto panoramico. */
+/**
+ * Segni del cavaliere sulla Carta (G5): i suoi covi (stendardo verde col bordo d'oro) e i cavalli lasciati agli osti
+ * (ferro di cavallo). `segni`: [{ x, z (m), tipo: 'covo'|'stalla', nome }]; P(x, z) in metri → pixel.
+ */
+export function disegnaSegniCavaliere(ctx, segni, P, dpr) {
+  if (!segni?.length) return;
+  ctx.save();
+  ctx.font = `italic ${Math.round(11 * dpr)}px Georgia, serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  for (const g of segni) {
+    const [px, py] = P(g.x, g.z), m = 6 * dpr;
+    ctx.lineWidth = 1.4 * dpr;
+    if (g.tipo === 'covo') {
+      ctx.fillStyle = '#2f5a2a'; ctx.strokeStyle = '#e6c25a';
+      ctx.beginPath(); ctx.moveTo(px - m, py - m); ctx.lineTo(px + m, py - m); ctx.lineTo(px + m, py + m * 0.4);
+      ctx.lineTo(px, py + m * 1.2); ctx.lineTo(px - m, py + m * 0.4); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else {
+      ctx.strokeStyle = '#5a3a12'; ctx.lineWidth = 2.2 * dpr;
+      ctx.beginPath(); ctx.arc(px, py, m * 0.8, Math.PI * 0.15, Math.PI * 0.85, true); ctx.stroke();
+    }
+    if (g.nome) conAlone(ctx, () => { ctx.fillStyle = g.tipo === 'covo' ? '#2f5a2a' : '#5a3a12'; ctx.fillText(g.nome, px + m + 3 * dpr, py - m * 0.2); });
+  }
+  ctx.restore();
+}
+
 export function segnoTriangolo(ctx, px, py, m, colore, bordo = null) {
   ctx.fillStyle = colore;
   ctx.beginPath(); ctx.moveTo(px, py - m); ctx.lineTo(px + m, py + m * 0.8); ctx.lineTo(px - m, py + m * 0.8); ctx.closePath();
@@ -1435,6 +1459,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
       const C = carta.cella, Pm = (x, z) => P(x / C, z / C);
       disegnaPercorso(ctx, opzioni.percorso?.(), Pm, dpr);
       disegnaTappe(ctx, opzioni.tappe?.(), Pm, dpr);
+      disegnaSegniCavaliere(ctx, opzioni.segni?.(), Pm, dpr);   // G5: covi e cavalli dagli osti
       if (aggancio) { const [ax, ay] = Pm(aggancio.x, aggancio.z); disegnaAggancio(ctx, ax, ay, aggancio.nome, dpr); }
     }
     const p = diPartita() ? opzioni.posizione?.() : null;

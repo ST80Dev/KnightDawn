@@ -9,7 +9,7 @@
 //   covi: [{ id, sito: { id, tipo, variante, nome, x, z }, nome, dal, strutture, cassa, nonPagati, custode, ostile,
 //            cavalli: [cavallo], deposito: [oggetto] }]
 //   persi: [{ id, nome, deposito, giorno }]           covi rioccupati (ciò che restava nel deposito: solo per evento)
-//   locande: [{ borgo, nome, cavallo, pagatoFino, gratis }]
+//   locande: [{ borgo, nome, x, z, cavallo, pagatoFino, gratis }]
 //   presi: [id dei candidati già assoldati o scartati]   ultimoDiario, onoreVisto
 //
 // Regole a ogni cambio di Diario (25 giorni): `Seguito.regola(oggi, ctx)`, deterministica dal seme, dal Diario e dagli id
@@ -707,7 +707,7 @@ const Seguito = {
     if (Knight.oro < costo) return { ok: false, testo: `Servono ${costo} oro.` };
     Knight.oro -= costo;
     const cav = this._staccaCavallo();
-    this.locande.push({ borgo: borgo.id, nome: borgo.nome || '', cavallo: cav, pagatoFino: gratis ? null : oggi + g, gratis: !!gratis });
+    this.locande.push({ borgo: borgo.id, nome: borgo.nome || '', x: borgo.x, z: borgo.z, cavallo: cav, pagatoFino: gratis ? null : oggi + g, gratis: !!gratis });
     return { ok: true, testo: gratis ? `Lasci il ${cav.nome} nella stalla della casata.` : `Lasci il ${cav.nome} all'oste per ${g} giorni (−${costo} oro).` };
   },
   /** Cavalli lasciati in questo borgo. */

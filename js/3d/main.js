@@ -4187,6 +4187,7 @@ const cartaVista = createCartaVista(document.body, {
   onCambio: (aperta) => { tasti.clear(); minimappa?.nascondi(!!aperta); },
   cartaAttuale: () => carta,
   fazioni: () => casate,                   // G3 passo 5: Carta politica (casate, unioni, città e ordini)
+  segni: () => seguito3d.segniCarta(),      // G5: covi e cavalli dagli osti
   // Conoscenza politica (G3, dopo il collaudo): celle e casate di cui il cavaliere sa; in Libera tutto.
   politicaAttiva: () => politicaAttiva(),
   politicaNota: (k) => !politicaAttiva() || Conoscenza.politicaNotaCella(k),
