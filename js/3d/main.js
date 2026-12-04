@@ -912,8 +912,7 @@ const seguito3d = creaSeguito3d({ carta: () => carta, casate: () => casate, cart
   inStoria: () => inStoria(), signoreAttuale: () => signoreAttuale(), diCasa: (c) => diCasa(c), provaFinita: () => provaFinita(),
   messaggio: (t) => messaggio(t), cartaAperta: () => !!cronista || cartaCronista.aperta,
   posizione: () => (nelMondo() ? { x: scenaAttuale.cx + knight.stato.x, z: scenaAttuale.cz + knight.stato.z } : null),
-  bioma: () => (nelMondo() ? biomaQui() : null), dormiNelBorgo: (o) => dormiNelBorgo(o), riapriDiario: () => diario.apri('seguito'),
-  primaVolta: null });   // aggancio della sessione HUD: (id) => spiegazione la prima volta (PRIMA_VOLTA in seguito3d.js)
+  bioma: () => (nelMondo() ? biomaQui() : null), dormiNelBorgo: (o) => dormiNelBorgo(o), riapriDiario: () => diario.apri('seguito') });
 
 /** Nome della casata della rocca di partenza (dal seme; G3 lo riprenderà). */
 const nomeCasata = () => casataPartenza()?.nome ?? (typeof vegliaNomeCasata === 'function' ? vegliaNomeCasata(carta?.seme ?? 0) : 'la casata');

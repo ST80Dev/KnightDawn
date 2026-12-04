@@ -27,9 +27,9 @@ const parole = (f) => (typeof COMPAGNI_DATI !== 'undefined' ? COMPAGNI_DATI.fede
  *   signoreAttuale: () => object|null, diCasa: (c) => boolean, provaFinita: () => boolean, messaggio: (t) => void,
  *   posizione: () => { x, z }|null, bioma: () => number|null, dormiNelBorgo: (o) => string, cartaAperta: () => boolean,
  *   metaIncarico?: (sito) => boolean, primaVolta?: (id: string) => void }} d
- * `primaVolta`: aggancio per le spiegazioni «la prima volta» (sessione HUD): chiamato con PRIMA_VOLTA.* nei punti in
- * cui il giocatore incontra per la prima volta un candidato compagno, l'apprendista, un covo riprendibile, la stalla
- * dell'oste; chi lo riceve decide se mostrare la spiegazione (una volta sola).
+ * `primaVolta`: aggancio per le spiegazioni «la prima volta»; senza, Guida.spiegaUnaVolta (js/data/guida.js) se c'è.
+ * Chiamato con PRIMA_VOLTA.* al primo candidato compagno mostrato, all'arrivo dell'apprendista, a un luogo che si può
+ * davvero riprendere come covo, alle opzioni della stalla dell'oste; il «solo la prima volta» lo decide chi lo riceve.
  */
 export function creaSeguito3d(d) {
   const attivo = () => typeof Seguito !== 'undefined' && d.inStoria() && !Calendar.inVeglia;
@@ -39,7 +39,13 @@ export function creaSeguito3d(d) {
   const coda = [];                             // Carte di confronto in attesa di una carta libera
   let fattoreForza = 1;
 
-  const primaVolta = (k) => { try { d.primaVolta?.(PRIMA_VOLTA[k]); } catch (e) { console.error('[seguito] prima volta', e); } };
+  // Senza un aggancio passato da main.js, il catalogo delle «Usanze del regno» (js/data/guida.js, globale Guida), se c'è.
+  const primaVolta = (k) => {
+    try {
+      if (d.primaVolta) d.primaVolta(PRIMA_VOLTA[k]);
+      else if (typeof Guida !== 'undefined') Guida.spiegaUnaVolta(PRIMA_VOLTA[k]);
+    } catch (e) { console.error('[seguito] prima volta', e); }
+  };
   const avvisa = (testo) => d.annotaNotizia({ tipo: 'notizia', tag: 'seguito', chi: 'Il seguito', testo });
   const fatto = (r, poi) => { if (r.ok) d.annotaCronaca(r.testo); else d.messaggio(r.testo); d.salvaOra(); poi?.(r); };
 
@@ -187,15 +193,14 @@ export function creaSeguito3d(d) {
     figlio: 'È il figlio dell\'oste, e l\'oste non lo trattiene: «Meglio con un cavaliere che a lavare boccali.»',
   };
   function cartaApprendista(luogo, r) {
-    primaVolta('apprendista');
     C().mostra({
       titolo: 'Un ragazzo', testo: `Si avvicina quando ti vede da solo. «Prendetemi con voi, messere. Porto le vostre cose, striglio il cavallo, imparo.» ${RACCONTI[r.origine]}`,
       righe: ['Un apprendista non chiede paga: mangia con te, cresce con te, e un giorno se ne andrà per la sua strada.'],
       opzioni: [
         { testo: 'Prenderlo con te', scegli: () => {
           Seguito.presi.push(r.chiave);
-          fatto(Seguito.accogliApprendista({ origine: r.origine }, oggi(), seme()), (x) => C().mostra({ titolo: Seguito.apprendista?.nome ?? 'Il ragazzo',
-            testo: x.ok ? 'Raccoglie un fagotto e ti segue, senza voltarsi.' : x.testo, opzioni: [d.ESCI] }));
+          fatto(Seguito.accogliApprendista({ origine: r.origine }, oggi(), seme()), (x) => (x.ok && primaVolta('apprendista'), C().mostra({ titolo: Seguito.apprendista?.nome ?? 'Il ragazzo',
+            testo: x.ok ? 'Raccoglie un fagotto e ti segue, senza voltarsi.' : x.testo, opzioni: [d.ESCI] })));
         } },
         { testo: 'Mandarlo via', scegli: () => { Seguito.presi.push(r.chiave); d.salvaOra(); C().chiudi(); } },
       ],
@@ -289,7 +294,7 @@ export function creaSeguito3d(d) {
   }
   function cartaRipresa(s) {
     const P = Seguito.profilo(s), v = Seguito.puoRiprendere(s, contestoRipresa(s));
-    primaVolta('covo');
+    if (v.ok) primaVolta('covo');
     const righe = [`Si potrebbe sistemare: ${P.stalla ? `una stalla per ${P.stalla} cavall${P.stalla === 1 ? 'o' : 'i'}, ` : ''}un deposito da ${P.deposito} posti`
       + `${P.alloggio != null ? ', un alloggio' : ''}.`, 'Un custode lo terrà per te, se lo paghi.'];
     const opzioni = [];
