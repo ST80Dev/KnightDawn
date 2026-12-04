@@ -106,7 +106,7 @@ export function mostraMenuAvvio(opzioni) {
         ${archi ? `<div class="riga arco">
           <label>Arco <select class="arco-scelto">
             ${archi.map((a) => `<option value="${a.id}"${a.pronto ? '' : ' disabled'}${a.id === 'sandbox' ? ' selected' : ''}>`
-              + `${a.pronto && a.id !== a.tipo && a.id !== 'sandbox' ? `${a.tipo === 'profezia' ? 'Profezia' : 'Campagna'}: ` : ''}${_esc(a.nome)}${a.pronto ? '' : ' (in preparazione)'}</option>`).join('')}
+              + `${a.pronto && (a.tipo === 'campagna' || a.tipo === 'profezia') ? `${a.tipo === 'profezia' ? 'Profezia' : 'Campagna'}: ` : ''}${_esc(a.nome)}${a.pronto ? '' : ' (in preparazione)'}</option>`).join('')}
           </select></label>
           <span class="arco-riga">${_esc(archi.find((a) => a.id === 'sandbox')?.riga ?? '')}</span>
         </div>` : ''}

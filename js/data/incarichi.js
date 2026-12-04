@@ -138,10 +138,10 @@ Incarichi.registra({
     mugnaio: {
       dove: { sito: ['mulino', 'villaggio'], entro: 9000 }, ore: 'giorno', proposito: 'Riscuotere il debito del mugnaio.',
       titolo: 'Il mugnaio',
-      testo: 'Il mugnaio è infarinato fino ai gomiti. Dietro di lui, su un pagliericcio, un bambino tossisce. «Dodici monete? Le ho spese in medicine. Ditegli che pagherò al raccolto.»',
+      testo: 'Il mugnaio è infarinato fino ai gomiti. Dietro di lui, su un pagliericcio, un bambino tossisce. «Dodici monete? Le ho spese in medicine. Ditegli che pagherò quando la macina tornerà a girare.»',
       opzioni: [
         { text: 'Pretendere il debito, adesso', minuti: 20, caso: [{ p: 0.7, vai: 'pagato' }, { p: 0.3, vai: 'figli' }] },
-        { text: 'Concedergli tempo fino al raccolto', minuti: 10, vai: 'ritorno', fatto: 'mugnaio.grato', reply: 'Il mugnaio ti benedice sottovoce.' },
+        { text: 'Concedergli tempo', minuti: 10, vai: 'ritorno', fatto: 'mugnaio.grato', reply: 'Il mugnaio ti benedice sottovoce.' },
         NON_ORA,
       ],
     },
@@ -184,7 +184,7 @@ Incarichi.registra({
           effects: [{ type: 'oro', delta: -12 }], vai: 'riuscito', ricompensa: { onore: 1, esperienza: 8 },
           reply: 'Il mercante intasca e scuote la testa. «Cavalieri.»' },
         { text: 'Dire la verità e chiedere pietà per lui', minuti: 15,
-          caso: [{ p: 0.4, vai: 'riuscito', ricompensa: { onore: 1, esperienza: 6 }, reply: '«Al raccolto, allora. Ma ci tornerete voi.»' },
+          caso: [{ p: 0.4, vai: 'riuscito', ricompensa: { onore: 1, esperienza: 6 }, reply: '«Più avanti, allora. Ma ci tornerete voi.»' },
                  { p: 0.6, vai: 'fallito', reply: '«La pietà non paga i sacchi.» Ti volta le spalle.' }] },
         NON_ORA,
       ],
@@ -1216,7 +1216,7 @@ Incarichi.registra({
   tappe: {
     villaggio: {
       dove: { sito: ['villaggio'], max: 12000 }, ore: 'giorno', proposito: 'Riscuotere il tributo al villaggio.',
-      titolo: 'Il villaggio', testo: 'Il capovilla ti riceve sulla soglia, il cappello in mano. Dietro di lui granai mezzi vuoti. «La grandine, signore. Non abbiamo niente. Se prendete il grano, l\'inverno ci ammazza.»',
+      titolo: 'Il villaggio', testo: 'Il capovilla ti riceve sulla soglia, il cappello in mano. Dietro di lui granai mezzi vuoti. «La grandine, signore. Non abbiamo niente. Se prendete il grano, la fame ci ammazza.»',
       opzioni: [
         { text: 'Pretendere il tributo intero', minuti: 60, caso: [
           { p: 0.7, vai: 'riscosso', reply: 'Pagano, in silenzio. Le donne guardano dalla porta.' },
@@ -1632,7 +1632,7 @@ Incarichi.registra({
       dove: { porta: 'palazzo' }, proposito: 'Dare il tuo consiglio al signore della {casata}.',
       titolo: 'Il signore', testo: 'Il signore della {casata} non alza gli occhi dalle carte. «I villaggi non pagano le decime: il raccolto è andato male. I miei capitani dicono di prendere con la forza. Il mio tesoriere dice di aspettare. Tu?»',
       opzioni: [
-        { text: 'Consigliare di aspettare il raccolto', minuti: 60, vai: 'riuscito', ricompensa: { oro: 4, onore: 1, esperienza: 6, rep: { committente: 1 } },
+        { text: 'Consigliare di aspettare che i villaggi si rimettano', minuti: 60, vai: 'riuscito', ricompensa: { oro: 4, onore: 1, esperienza: 6, rep: { committente: 1 } },
           reply: 'Il signore annuisce lentamente. «Un signore che affama i suoi non resta signore a lungo.»' },
         { text: 'Consigliare di dimezzare le decime, ma riscuoterle', minuti: 60, vai: 'riuscito',
           reply: '«Né il bastone né la carota: tutti e due a metà.» Sembra contento.' },
@@ -1922,7 +1922,7 @@ Incarichi.registra({
   tappe: {
     grotta: {
       dove: { sito: ['grotta', 'eremo'], entro: 15000 }, proposito: 'Trovare la veggente di cui parlano tutti.',
-      titolo: 'La veggente', testo: 'Una donna cieca siede davanti a un fuoco di ossa. «Ti aspettavo. Una stella è caduta di notte, e dove cade la cenere, cade una corona. Prima della fine della Luce, qualcuno la raccoglierà. Meglio che sia tu.»',
+      titolo: 'La veggente', testo: 'Una donna cieca siede davanti a un fuoco di ossa. «Ti aspettavo. Una stella è caduta di notte, e dove cade la cenere, cade una corona. Prima che passino tre Luci, qualcuno la raccoglierà. Meglio che sia tu.»',
       opzioni: [
         { text: 'Chiederle dove è caduta', minuti: 60, vai: 'prova' },
         { text: 'Lasciarle un\'offerta (3 oro)', prereq: ctx => ctx.knight.oro >= 3, prereqLabel: '(servono 3 oro)', effects: [{ type: 'oro', delta: -3 }],
@@ -1977,7 +1977,7 @@ Incarichi.registra({
   id: 'profezia.3', fase: 'errante', titolo: 'La corona di cenere', rischio: 5, arco: 'profezia', inizio: 'altare',
   tappe: {
     altare: {
-      dove: { sito: ['eremo', 'rovina', 'fantastico'], entro: 20000 }, ore: 'notte', proposito: 'Portare la pietra della stella all\'altare antico, prima della fine della Luce.',
+      dove: { sito: ['eremo', 'rovina', 'fantastico'], entro: 20000 }, ore: 'notte', proposito: 'Portare la pietra della stella all\'altare antico, prima che passino le tre Luci.',
       titolo: 'L\'altare', testo: 'Sull\'altare antico la pietra si apre. La corona è lì, fatta di cenere che non cade. Una voce dietro di te: il signore della casata che cercava la pietra, con la spada sguainata. «Dammela.»',
       opzioni: [
         { text: 'Combattere per la corona', combat: { enemy: 'casata.cavaliere', vittoria: 'corona', stallo: 'corona', fuga: 'fallito', altrimenti: 'fallito' } },
@@ -2004,4 +2004,290 @@ Incarichi.registra({
   },
   ricompensa: { oro: 30, onore: 1, esperienza: 30, fatto: 'profezia.compiuta' },
   fallimento: { testo: 'Un altro ha raccolto la corona di cenere.', esperienza: 6 },
+});
+
+// ─── Campagna «I lupi del passo» ─────────────────────────────────────────────
+Incarichi.registra({
+  id: 'lupi.1', fase: 'errante', titolo: 'Il villaggio taglieggiato', rischio: 2, arco: 'campagna', inizio: 'villaggio',
+  tappe: {
+    villaggio: {
+      dove: { sito: ['villaggio', 'ovile', 'mulino'], entro: 12000 }, ore: 'giorno', proposito: 'Sentire che cosa è successo al villaggio che ha mandato a chiamare un cavaliere.',
+      titolo: 'Il villaggio', testo: 'Il granaio è vuoto, le porte sfondate. Il più vecchio ti parla sottovoce: «Si fanno chiamare i Lupi. Scendono dal passo ogni luna nuova, e stanotte tornano per il resto.»',
+      opzioni: [
+        { text: 'Aspettarli al granaio, stanotte (3 ore)', minuti: 180, vai: 'notte' },
+        { text: 'Pagare la loro parte e seguirli (6 oro)', prereq: ctx => ctx.knight.oro >= 6, prereqLabel: '(servono 6 oro)', effects: [{ type: 'oro', delta: -6 }], minuti: 120,
+          caso: [{ p: 0.7, vai: 'campo', reply: 'Prendono l\'oro e salgono verso il passo. Tu dietro, a distanza.' },
+                 { p: 0.3, vai: 'notte', reply: 'Contano l\'oro, ridono, e vogliono anche il grano. Allora è la spada.' }] },
+        NON_ORA,
+      ],
+    },
+    notte: {
+      dove: { qui: true }, proposito: 'I Lupi.',
+      titolo: 'Al granaio', testo: 'Arrivano in quattro, senza torce. Si muovono come soldati, non come briganti.',
+      opzioni: [
+        { text: 'Sbarrargli la strada', combat: { enemy: 'banditi.predone', vittoria: 'campo', stallo: 'campo', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Lasciarli passare e seguirne uno', effects: [{ type: 'forza', delta: -12 }], vai: 'campo', reply: 'Uno resta indietro col sacco. Lo segui su per il sentiero.' },
+      ],
+    },
+    campo: {
+      dove: { qui: true }, proposito: 'Il campo sul passo.',
+      titolo: 'Sul passo', testo: 'Dall\'alto vedi il loro campo: tende in fila, un fuoco per ogni dieci uomini, una sentinella al cambio. Sono soldati, o lo sono stati.',
+      opzioni: [{ text: 'Tornare al villaggio a dirlo', minuti: 90, vai: 'riuscito', reply: '«Soldati?» Il vecchio scuote la testa. «Allora non smetteranno.»' }],
+    },
+  },
+  ricompensa: { oro: 6, esperienza: 12, fatto: 'lupi.campo' },
+  fallimento: { testo: 'I Lupi hanno preso il resto del grano. Il villaggio passerà mesi magri.', esperienza: 3 },
+});
+
+Incarichi.registra({
+  id: 'lupi.2', fase: 'errante', titolo: 'Le insegne strappate', rischio: 3, arco: 'campagna', inizio: 'sentiero',
+  tappe: {
+    sentiero: {
+      dove: { fuori: true, oltre: 1500 }, ore: 'giorno', proposito: 'Salire verso il passo dove sono accampati i Lupi.',
+      titolo: 'Il sentiero', testo: 'Sul sentiero, ossa spolpate e orme grandi. Non tutti i lupi del passo sono uomini.',
+      opzioni: [
+        { text: 'Proseguire con la spada in mano', combat: { enemy: 'bestie.lupo', vittoria: 'accampamento', stallo: 'accampamento', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Girare largo per le rocce', effects: [{ type: 'forza', delta: -18 }], minuti: 90, vai: 'accampamento', reply: 'Mani e ginocchia graffiate, ma nessuno ti ha sentito.' },
+      ],
+    },
+    accampamento: {
+      dove: { sito: ['grotta', 'rovina', 'abbandonato'], entro: 15000 }, ore: 'notte', proposito: 'Entrare nel campo dei Lupi e capire chi sono.',
+      titolo: 'Il campo', testo: 'Il campo dorme. Nella tenda più grande, una cassa. Davanti, una sentinella che sbadiglia.',
+      opzioni: [
+        { text: 'Mettere a tacere la sentinella', combat: { enemy: 'banditi.boscaglia', vittoria: 'cassa', stallo: 'fallito', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Strisciare fino alla tenda', minuti: 40,
+          caso: [{ p: 0.55, vai: 'cassa', reply: 'La sentinella guarda il fuoco. Tu passi alle sue spalle.' },
+                 { p: 0.45, vai: 'scoperto', reply: 'Un cane abbaia. Il campo si sveglia.' }] },
+      ],
+    },
+    scoperto: {
+      dove: { qui: true }, proposito: 'Il campo è sveglio.',
+      titolo: 'Scoperto', testo: 'Torce, voci, uomini che cercano le armi al buio.',
+      opzioni: [
+        { text: 'Aprirti la strada', combat: { enemy: 'banditi.predone', vittoria: 'cassa', stallo: 'fallito', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Scappare giù per il ghiaione', effects: [{ type: 'salute', delta: -10 }], vai: 'fallito', reply: 'Rotoli fino al bosco. Del campo non hai visto niente.' },
+      ],
+    },
+    cassa: {
+      dove: { qui: true }, proposito: 'La cassa.',
+      titolo: 'La cassa', testo: 'Dentro, avvolte in un mantello, insegne di una compagnia d\'armi, strappate a metà. E una lettera di congedo, senza paga, con il sigillo di una casata della regione.',
+      opzioni: [
+        { text: 'Prendere la lettera e andartene', minuti: 20, vai: 'riuscito', reply: 'Nessuno ti vede scendere.' },
+        { text: 'Lasciare la lettera e prendere l\'oro della cassa', effects: [{ type: 'oro', delta: 12 }, { type: 'onore', delta: -1 }], vai: 'fallito',
+          reply: 'Oro buono. Ma chi siano i Lupi, non lo saprai.' },
+      ],
+    },
+  },
+  ricompensa: { oro: 6, esperienza: 16, fatto: 'lupi.lettera' },
+  fallimento: { testo: 'Dei Lupi sai ancora poco. Torneranno a scendere.', esperienza: 4 },
+});
+
+Incarichi.registra({
+  id: 'lupi.3', fase: 'errante', titolo: 'Il capitano', rischio: 4, arco: 'campagna', inizio: 'strada',
+  tappe: {
+    strada: {
+      dove: { fuori: true, oltre: 1500 }, ore: 'sera', proposito: 'Aspettare il capitano dei Lupi, che ha chiesto di parlarti.',
+      titolo: 'Il capitano', testo: 'Al tramonto un uomo smonta da cavallo a dieci passi da te. Mantello logoro, armatura buona. «Sono il capitano dei Lupi. Hai qualcosa di mio, o hai ammazzato qualcuno dei miei. In tutti e due i casi, parliamo.»',
+      opzioni: [
+        { text: 'Mostrargli la lettera di congedo', serveFatto: 'lupi.lettera', minuti: 40, vai: 'patto' },
+        { text: 'Ascoltarlo', minuti: 30, vai: 'parole' },
+        { text: 'Sfidarlo subito', combat: { enemy: 'casata.cavaliere', vittoria: 'vinto', stallo: 'parole', fuga: 'fallito', altrimenti: 'fallito' } },
+      ],
+    },
+    parole: {
+      dove: { qui: true }, proposito: 'Il capitano.',
+      titolo: 'Le sue ragioni', testo: '«Abbiamo combattuto tre anni per una casata. Poi ci hanno mandati via senza paga, e chi chiedeva è finito impiccato. Il grano dei villaggi è la nostra paga.»',
+      opzioni: [
+        { text: '«Il grano non era loro da dare»: sfidarlo', combat: { enemy: 'casata.cavaliere', vittoria: 'vinto', stallo: 'pari', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Promettergli di portare le sue ragioni a un tribunale', effects: [{ type: 'volonta', delta: -10 }], vai: 'riuscito',
+          ricompensa: { oro: 8, onore: 1, esperienza: 20, fatto: 'lupi.patto' }, reply: '«Un cavaliere che promette. Vedremo.» Ti lascia una tregua di un mese.' },
+      ],
+    },
+    patto: {
+      dove: { qui: true }, proposito: 'Il capitano.',
+      titolo: 'La lettera', testo: 'Il capitano legge la lettera e per un momento non parla. «Ce l\'hai tu. Con questa, un tribunale ci deve ascoltare.»',
+      opzioni: [
+        { text: 'Proporgli un patto: niente più razzie, e la lettera arriva al tribunale', vai: 'riuscito',
+          ricompensa: { oro: 10, onore: 2, esperienza: 22, fatto: 'lupi.patto' }, reply: 'Vi stringete la mano. Dietro di lui, i suoi uomini abbassano le armi.' },
+        { text: 'Tenerti la lettera e sfidarlo', combat: { enemy: 'casata.cavaliere', vittoria: 'vinto', stallo: 'pari', fuga: 'fallito', altrimenti: 'fallito' } },
+      ],
+    },
+    pari: {
+      dove: { qui: true }, proposito: 'Il capitano.',
+      titolo: 'Pari', testo: 'Nessuno dei due cede. Il capitano rinfodera per primo. «Sai combattere. Peccato che stai dalla parte sbagliata.»',
+      opzioni: [{ text: 'Lasciarlo andare', vai: 'riuscito', ricompensa: { oro: 8, esperienza: 18, fatto: 'lupi.capitano' } }],
+    },
+    vinto: {
+      dove: { qui: true }, proposito: 'Il capitano.',
+      titolo: 'A terra', testo: 'Il capitano è a terra, la spada lontana. «Se muoio io, i miei scendono a valle tutti insieme. Pensaci.»',
+      opzioni: [
+        { text: 'Risparmiarlo', vai: 'riuscito', ricompensa: { oro: 10, onore: 1, esperienza: 20, fatto: 'lupi.capitano' }, reply: 'Si rialza, raccoglie la spada, se ne va senza voltarsi.' },
+        { text: 'Legarlo e portarlo al borgo', minuti: 120, vai: 'riuscito', reply: 'Il signore ringrazia, e lo fa gettare in cella.' },
+      ],
+    },
+  },
+  ricompensa: { oro: 14, esperienza: 22, fatto: 'lupi.capitano' },
+  fallimento: { testo: 'Il capitano dei Lupi è tornato sul passo, più forte di prima.', esperienza: 5 },
+});
+
+Incarichi.registra({
+  id: 'lupi.4', fase: 'errante', titolo: 'La neve sul passo', rischio: 5, arco: 'campagna', inizio: 'passo',
+  tappe: {
+    passo: {
+      dove: { sito: ['abbandonato', 'rovina', 'grotta'], entro: 20000 }, ore: 'giorno', proposito: 'Arrivare al passo prima dei soldati mandati a finire i Lupi.',
+      titolo: 'Il passo', testo: 'Nevica. Dal basso sale una colonna con le insegne della casata che ha congedato i Lupi: vengono a chiudere i conti. Sul passo, i Lupi; fra loro e la colonna, le donne del villaggio salite a riprendersi il grano.',
+      opzioni: [
+        { text: 'Mettere in salvo le donne del villaggio', minuti: 90, effects: [{ type: 'forza', delta: -20 }],
+          caso: [{ p: 0.6, vai: 'scontro', reply: 'Le porti giù per un canalone. Quando torni, i due schieramenti sono già a tiro.' },
+                 { p: 0.4, vai: 'pattuglia', reply: 'Una pattuglia vi taglia la strada.' }] },
+        { text: 'Correre dai Lupi', vai: 'scontro' },
+      ],
+    },
+    pattuglia: {
+      dove: { qui: true }, proposito: 'La pattuglia.',
+      titolo: 'La pattuglia', testo: '«Gente del passo: aiutano i briganti.» Il sergente alza la lancia.',
+      opzioni: [
+        { text: 'Mettersi davanti alle donne', combat: { enemy: 'casata.soldato', vittoria: 'scontro', stallo: 'scontro', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Dire chi sei e chi sono', effects: [{ type: 'volonta', delta: -12 }],
+          caso: [{ p: 0.5, vai: 'scontro', reply: 'Il sergente esita, poi vi lascia passare.' }, { p: 0.5, vai: 'fallito', reply: 'Il sergente non ti crede. Vi riportano tutti a valle, legati.' }] },
+      ],
+    },
+    scontro: {
+      dove: { qui: true }, proposito: 'Il passo.',
+      titolo: 'Fra due schiere', testo: 'Da una parte i soldati, dall\'altra i Lupi. In mezzo, tu e la neve.',
+      opzioni: [
+        { text: 'Portare la lettera del congedo al comandante', serveFatto: 'lupi.patto', minuti: 60, vai: 'tregua' },
+        { text: 'Combattere con i Lupi', combat: { enemy: 'casata.soldato', vittoria: 'riuscito', stallo: 'ultimo', fuga: 'fallito', altrimenti: 'fallito' },
+          reply: 'I soldati ripiegano a valle. I Lupi hanno vinto, per stavolta.' },
+        { text: 'Sfidare il capitano dei Lupi davanti a tutti', serveFatto: 'lupi.capitano', combat: { enemy: 'casata.cavaliere', vittoria: 'resa', stallo: 'ultimo', fuga: 'fallito', altrimenti: 'fallito' } },
+      ],
+    },
+    tregua: {
+      dove: { qui: true }, proposito: 'Il comandante.',
+      titolo: 'La lettera', testo: 'Il comandante legge, si gratta la barba, guarda la neve. «Se lo sapesse il tribunale, la casata ci perderebbe la faccia. Non spetta a me.» Fa suonare la ritirata.',
+      opzioni: [{ text: 'Scendere a valle con i Lupi disarmati', minuti: 180, vai: 'riuscito', ricompensa: { oro: 20, onore: 2, esperienza: 30, fatto: 'lupi.compiuta' },
+        reply: 'I Lupi consegnano le armi al tribunale. Qualcuno, l\'anno dopo, ara i campi sotto il passo.' }],
+    },
+    resa: {
+      dove: { qui: true }, proposito: 'Il capitano.',
+      titolo: 'La resa', testo: 'Il capitano è in ginocchio nella neve. I suoi uomini guardano lui, poi te. Gettano le armi.',
+      opzioni: [{ text: 'Consegnarli ai soldati, con la promessa della vita', minuti: 60, vai: 'riuscito', reply: 'Il comandante promette. Speri che la tenga.' }],
+    },
+    ultimo: {
+      dove: { qui: true }, proposito: 'Il passo.',
+      titolo: 'La bufera', testo: 'La bufera copre tutto. Quando passa, i due schieramenti si sono ritirati, ognuno dalla sua parte. Nessuno ha vinto.',
+      opzioni: [{ text: 'Scendere a valle', minuti: 120, vai: 'fallito' }],
+    },
+  },
+  ricompensa: { oro: 25, onore: 2, esperienza: 28, fatto: 'lupi.compiuta' },
+  fallimento: { testo: 'Il passo resta conteso. I Lupi e la casata si faranno la guerra ancora a lungo.', esperienza: 6 },
+});
+
+// ─── Profezia «Il re sotto la collina» ───────────────────────────────────────
+Incarichi.registra({
+  id: 'collina.1', fase: 'errante', titolo: 'Le campane', rischio: 3, arco: 'profezia', inizio: 'cappella',
+  tappe: {
+    cappella: {
+      dove: { porta: 'cappella' }, proposito: 'Chiedere al cappellano delle campane che suonano da sole.',
+      titolo: 'Le campane', testo: 'Il cappellano è pallido. «Tre notti di fila, a mezzanotte, la campana ha suonato. Nessuno la tocca. Nei libri vecchi c\'è scritto che succede quando il re sotto la collina si gira nel sonno.» Ti dà una pergamena con un colle disegnato.',
+      opzioni: [{ text: 'Prendere la pergamena', minuti: 30, vai: 'colle' }, NON_ORA],
+    },
+    colle: {
+      dove: { sito: ['fantastico', 'rovina', 'grotta'], entro: 15000 }, ore: 'notte', proposito: 'Salire di notte sul colle disegnato nella pergamena.',
+      titolo: 'Il colle', testo: 'Sul colle, pietre in cerchio, e dentro il cerchio il terreno è caldo come pane. Intorno, occhi gialli fra i cespugli.',
+      opzioni: [
+        { text: 'Difendere il cerchio', combat: { enemy: 'bestie.branco', vittoria: 'ascolto', stallo: 'ascolto', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Restare immobile al centro del cerchio', effects: [{ type: 'volonta', delta: -15 }],
+          caso: [{ p: 0.6, vai: 'ascolto', reply: 'I lupi girano, annusano, non entrano. All\'alba spariscono.' },
+                 { p: 0.4, vai: 'fallito', reply: 'Un lupo salta dentro il cerchio. Te la cavi, ma il colle non ti parla più.' }] },
+      ],
+    },
+    ascolto: {
+      dove: { qui: true }, proposito: 'Il cerchio.',
+      titolo: 'Sotto la terra', testo: 'Appoggi l\'orecchio a terra. Laggiù, lontano, qualcosa respira, lento come la terra. Una voce senza parole ti dice: «Non ancora.»',
+      opzioni: [{ text: 'Segnare il posto e scendere', minuti: 60, vai: 'riuscito' }],
+    },
+  },
+  ricompensa: { oro: 4, esperienza: 14, fatto: 'collina.atto1' },
+  fallimento: { testo: 'Il colle tace. La campana ha smesso di suonare: per ora.', esperienza: 3 },
+});
+
+Incarichi.registra({
+  id: 'collina.2', fase: 'errante', titolo: 'Il guardiano di pietra', rischio: 4, arco: 'profezia', inizio: 'porta',
+  tappe: {
+    porta: {
+      dove: { sito: ['grotta', 'rovina', 'fantastico'], entro: 18000 }, ore: 'giorno', proposito: 'Trovare l\'ingresso della collina.',
+      titolo: 'La porta nella roccia', testo: 'Una porta di pietra, senza maniglia, mezza coperta dall\'edera. Davanti, una statua di guerriero, alta il doppio di un uomo. Quando ti avvicini, la statua gira la testa.',
+      opzioni: [
+        { text: 'Combattere il guardiano', combat: { enemy: 'mitici.troll', vittoria: 'dentro', stallo: 'enigma', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Inchinarti e chiedere il passo', minuti: 20, vai: 'enigma' },
+      ],
+    },
+    enigma: {
+      dove: { qui: true }, proposito: 'Il guardiano.',
+      titolo: 'La domanda', testo: 'La statua parla con una voce di sassi che rotolano. «Che cosa vuoi dal re? La sua spada, il suo oro, o il suo sonno?»',
+      opzioni: [
+        { text: '«Il suo sonno»', vai: 'dentro', reply: 'La statua si scosta. La porta si apre senza rumore.' },
+        { text: '«La sua spada»', caso: [{ p: 0.4, vai: 'dentro', reply: 'La statua ride, e si scosta.' }, { p: 0.6, vai: 'fallito', reply: 'La statua torna pietra. La porta resta chiusa.' }] },
+        { text: '«Il suo oro»', effects: [{ type: 'oro', delta: 15 }, { type: 'onore', delta: -1 }], vai: 'fallito', reply: 'Ai tuoi piedi cadono monete antiche. La porta non si aprirà più per te.' },
+      ],
+    },
+    dentro: {
+      dove: { qui: true }, proposito: 'Nella collina.',
+      titolo: 'La sala', testo: 'Una sala lunga, colonne di radici. In fondo, un trono, e sul trono un uomo che dorme, con la corona e la barba fino ai piedi. Fra le mani, una campana piccola, d\'oro.',
+      opzioni: [
+        { text: 'Prendere la campana', minuti: 20, vai: 'riuscito', reply: 'Il re non si muove. La campana è tiepida.' },
+        { text: 'Non toccare nulla e uscire', minuti: 20, vai: 'riuscito', ricompensa: { oro: 0, onore: 1, esperienza: 20, fatto: 'collina.atto2' }, reply: 'Esci a ritroso, un passo alla volta.' },
+      ],
+    },
+  },
+  ricompensa: { oro: 0, esperienza: 22, fatto: 'collina.campana' },
+  fallimento: { testo: 'La porta della collina si è chiusa.', esperienza: 5 },
+});
+
+Incarichi.registra({
+  id: 'collina.3', fase: 'errante', titolo: 'Il risveglio', rischio: 5, arco: 'profezia', inizio: 'collina',
+  tappe: {
+    collina: {
+      dove: { sito: ['fantastico', 'rovina', 'grotta'], entro: 20000 }, ore: 'notte', proposito: 'Tornare alla collina: la terra trema, il re si sveglia.',
+      titolo: 'La collina si apre', testo: 'La collina è spaccata in due. Dalla fenditura esce il re, armato, e dietro di lui un\'ombra di guerrieri. «Mille anni. Di chi è ora questa terra?»',
+      opzioni: [
+        { text: 'Suonare la campana d\'oro', serveFatto: 'collina.campana', minuti: 10, vai: 'sonno' },
+        { text: 'Rispondergli: «Di chi la lavora»', effects: [{ type: 'volonta', delta: -15 }],
+          caso: [{ p: 0.5, vai: 'ascolta', reply: 'Il re ti guarda a lungo. Abbassa la spada.' }, { p: 0.5, vai: 'duello', reply: '«Parole da servo.» Alza la spada.' }] },
+        { text: 'Sfidarlo', vai: 'duello' },
+      ],
+    },
+    duello: {
+      dove: { qui: true }, proposito: 'Il re.',
+      titolo: 'Il re', testo: 'Il re combatte come nei racconti: lento, terribile, senza fatica.',
+      opzioni: [
+        { text: 'Combattere', combat: { enemy: 'mitici.cavaliere_nero', vittoria: 'vinto', stallo: 'ascolta', fuga: 'fallito', altrimenti: 'fallito' } },
+      ],
+    },
+    sonno: {
+      dove: { qui: true }, proposito: 'La campana.',
+      titolo: 'La campana', testo: 'Il suono è piccolo, ma lo sentono tutti. Il re vacilla, si siede sulla pietra, chiude gli occhi. «Non ancora», dice. Le ombre si sciolgono nella nebbia.',
+      opzioni: [
+        { text: 'Seppellire la campana nella fenditura', minuti: 120, vai: 'riuscito', ricompensa: { oro: 10, onore: 2, esperienza: 30, fatto: 'collina.compiuta' },
+          reply: 'All\'alba la collina è chiusa. Nessuno potrà più svegliarlo.' },
+        { text: 'Tenere la campana', minuti: 60, vai: 'riuscito', reply: 'La collina si richiude. La campana, nella tua bisaccia, è tiepida.' },
+      ],
+    },
+    ascolta: {
+      dove: { qui: true }, proposito: 'Il re.',
+      titolo: 'Il patto', testo: '«Allora dormirò ancora», dice il re, «finché chi la lavora non la tradisce. Tu sarai il mio testimone.» Ti tocca la spalla con la spada. Il colpo ti lascia senza fiato.',
+      opzioni: [{ text: 'Restare fino all\'alba', minuti: 240, effects: [{ type: 'salute', delta: -15 }], vai: 'riuscito', ricompensa: { oro: 10, onore: 2, esperienza: 28, fatto: 'collina.compiuta' } }],
+    },
+    vinto: {
+      dove: { qui: true }, proposito: 'Il re.',
+      titolo: 'La corona', testo: 'Il re cade in ginocchio e diventa polvere. Resta la corona, nella cenere.',
+      opzioni: [
+        { text: 'Lasciarla nella collina', minuti: 60, vai: 'riuscito', ricompensa: { oro: 10, onore: 2, esperienza: 30, fatto: 'collina.compiuta' } },
+        { text: 'Prenderla', minuti: 30, vai: 'riuscito', effects: [{ type: 'onore', delta: -2 }], ricompensa: { oro: 40, esperienza: 30, fatto: 'collina.compiuta' } },
+      ],
+    },
+  },
+  ricompensa: { oro: 25, onore: 1, esperienza: 30, fatto: 'collina.compiuta' },
+  fallimento: { testo: 'Il re sotto la collina è sveglio, e la sua ombra cammina per la regione.', esperienza: 6 },
 });
