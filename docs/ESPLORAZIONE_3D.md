@@ -5840,3 +5840,27 @@ vegetazione, con lo stesso parametro.
 - Misura (headless, `?seme=570549&prova&punto=bosco`, senza → con): 380,7 → 377,0 ms per fotogramma (rendering
   software, differenza nel rumore), chiamate 101 = 101; nessun errore. I ms della GPU vanno letti sulla scheda vera (F3).
 - Se nella prova non convince si toglie: è tutto dietro il parametro.
+
+## Terreno vicino: contatto oggetti–terreno e oggetti minuti a terra (04/12/2026) — in prova con `&suolo=prova`
+
+Richiesta dell'utente: il terreno sotto gli oggetti sembrava un piano liscio staccato da ciò che lo popola. Solo con
+`&suolo=prova` (senza: com'era), nessuna chiamata di disegno in più (vegetazione3d.js `CONTATTO`, `MINUTI`; vegetazione.js
+`V.minuti`; terrain.js `SUOLO_CONTATTO`):
+- **Base nel colore del suolo**: sassi, massi, rupi, tronchi, cespugli, siepi, muretti, tronchi caduti, ciuffi d'erba,
+  felci e ciottoli sfumano alla base verso il colore del suolo che hanno sotto (il vertex shader legge la texture cotta del
+  blocco nel punto del vertice, con piede scuro e ombre finte), scurito e virato alla terra scura; fascia per tipo
+  (quota dell'altezza dell'oggetto, con un massimo: tronchi ~0,6 m, metà inferiore dei ciuffi).
+- **Rocce più affondate**: 0,3 dell'altezza della geometria nello shader invece di 0,15·s nella matrice (collisioni
+  allineate).
+- **Al suolo**: cerchio di lettiera (con muschio) ai piedi di alberi e arbusti, orlo di terra scura attorno a massi,
+  affioramenti, rupi e muretti, a bordo frastagliato; texture `uContatto` del blocco (2048², RG) letta solo nella cottura.
+- **Oggetti minuti** entro 45 m, istanze della mesh dei ciottoli (scala, rotazione e colore per forma): sassolini
+  ovunque (di più sui sassosi e sulle strade), zolle nei prati e nei campi, rametti e foglie secche nel bosco; una cella
+  ogni 0,75 m, densità a macchie di ~7 m (×0,2–1,8). Le radici accennate dei tronchi c'erano già (`piedeTronco`).
+- Edifici e mura: hanno già il loro piede (edifici3d.js `piede`, `creaPiedeMura`): non si aggiunge una seconda fascia.
+
+Misure (Node, raggio 45 m): bosco 59500,44500 ~1 300 minuti (sassolini 106, rametti 293, foglie ~880 → di più dopo la
+taratura), borgo 60014,73868 ~1 100 (soprattutto zolle dei campi), 42660,65320 ~1 300 (sassolini). Headless
+(swiftshader, 1280×720, 8 direzioni, due giri), senza → con prova: bosco 81,9 → 81,9 chiamate, 810 → 845 mila
+triangoli, 1 936 → 1 958 ms; borgo 123,8 → 123,8 chiamate, 599 → 611 mila triangoli, 1 425 → 1 550 ms (+9 %, in un
+giro precedente +2 %: rumore della grafica software [Probabile]). I ms veri della GPU vanno misurati sulla scheda (F4).

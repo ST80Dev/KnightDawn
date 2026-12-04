@@ -8,12 +8,11 @@
 // deformate a codice, colori per vertice, un materiale per livello; nessun asset esterno (regola 6).
 
 import * as THREE from 'three';
+import { SUOLO_PROVA } from './terrain.js';
 import { STRIDE, SAGOME, SAGOME_LATIFOGLIA, SAGOME_CONIFERA, boscoLontanoAPezzi, finisci, LATO_FONDI } from '../mondo/vegetazione.js';
 
-// Prova del suolo vicino (indirizzo con `&suolo=prova`; senza, tutto come prima): contatto oggetti–terreno (CONTATTO),
-// oggetti minuti a terra (MINUTI). Il parametro lo leggerà `suoloProva()` di terrain.js (sessione STRADE-TERRENO);
-// finché non c'è, qui.
-export const SUOLO_PROVA = typeof location !== 'undefined' && new URLSearchParams(location.search).get('suolo') === 'prova';
+// Prova del suolo vicino (`SUOLO_PROVA` di terrain.js, indirizzo con `&suolo=prova`; senza, tutto come prima):
+// contatto oggetti–terreno (CONTATTO), oggetti minuti a terra (MINUTI).
 
 // ─── Costruzione delle geometrie ─────────────────────────────────────────
 
