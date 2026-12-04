@@ -80,6 +80,7 @@ const Save = {
       news: (typeof News !== 'undefined' && News.toJSON) ? News.toJSON() : null,
       incarichi: (typeof Incarichi !== 'undefined') ? Incarichi.toJSON() : null,
       conoscenza: (typeof Conoscenza !== 'undefined') ? Conoscenza.toJSON() : null,
+      guida: (typeof Guida !== 'undefined') ? Guida.toJSON() : null,        // usanze del regno: note già spiegate
       scena: (typeof this.statoScena === 'function') ? this.statoScena() : null,
       cronaca: (typeof this.statoCronaca === 'function') ? this.statoCronaca() : null,
     };
@@ -167,6 +168,7 @@ const Save = {
     if (typeof News   !== 'undefined' && News.fromJSON)   News.fromJSON(blob.news);
     if (typeof Incarichi !== 'undefined') Incarichi.fromJSON(blob.incarichi);
     if (typeof Conoscenza !== 'undefined') Conoscenza.fromJSON(blob.conoscenza);
+    if (typeof Guida !== 'undefined') Guida.fromJSON(blob.guida, blob.modalita === 'storia');
 
     this.modalita = blob.modalita || 'libera';
     this.mondo = blob.mondo || 'generato';

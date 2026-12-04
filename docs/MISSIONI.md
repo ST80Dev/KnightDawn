@@ -344,9 +344,10 @@ ogni scelta senza errori). Qui solo ciò che il giocatore scopre.
 | uscita dell'apprendista | avviso e cronaca | dopo 4 Diari, 2 % + 1 %/Diario + 4 %/stadio (max 20 %); lealtà < 15 subito | compagnia (lealtà e ambizione ≥ 60), reclamato o per la sua strada (ambizione ≥ 60), benedizione (lealtà ≥ 60), di notte (lealtà < 15) |
 | tradimento di un compagno venale | avviso | 3 Diari senza paga o fedeltà 0 | porta via fino a metà degli arretrati; senza oro da prendere vende la tua posizione: stima −1 con la casata delle terre dove sei |
 | ex compagno ritrovato | stessa porta dove fu assoldato | entro 6 Diari | riprenderlo: arretrati (×2 se ha tradito) + un Diario; saldare il debito di chi se n'è andato in silenzio evita il debito d'onore |
-| traditore che torna nemico | — | 10 % dei traditori non ripresi (`ex[].nemico`) | **non ancora in gioco**: lo prenderà un lotto di incontri |
+| traditore che torna nemico | incontro (sessione Missioni) | 10 % dei traditori non ripresi (`ex[].nemico`), dopo i 6 Diari del recupero | aggancio: `Seguito.traditoreNemico(giorno)` → `{ id, nome, tipo, grado, giorno }` o null; dopo l'incontro `Seguito.traditoreAffrontato(id, esito)` (non torna più). L'incontro lo scrive Missioni |
 
-Non ancora: candidati negli accampamenti di soldati e mercanti (non hanno porte), recupero del deposito di un covo perso.
+Accampamenti di soldati (Lama) e di mercanti (Ombra): tasto E vicino all'accampamento, stessa carta delle taverne
+(5/12/2026). Non ancora: recupero del deposito di un covo perso.
 
 ### Lotto G4: incarichi legati ai fatti del mondo
 

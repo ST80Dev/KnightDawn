@@ -131,6 +131,13 @@ ok(Seguito.limiti().compagni === 0 && Seguito.limiti().apprendista === 0, 'garzo
   const costo = Seguito.costoRipresa(e);
   ok(costo === e.debito * 2 + e.paga, 'dopo un tradimento si riprende con arretrati ×2');
   ok(!Seguito.riprendiEx(v.id, 10 * D).ok, 'oltre 6 Diari non si trova più');
+  // Traditore che torna nemico: aggancio per gli incontri (una volta sola, dopo i 6 Diari del recupero).
+  e.nemico = true;
+  ok(Seguito.traditoreNemico(8 * D) === null, 'traditore: non prima della fine del recupero');
+  const t = Seguito.traditoreNemico(10 * D);
+  ok(t && t.id === v.id && t.tipo === 'ombra', 'traditore che torna nemico');
+  Seguito.traditoreAffrontato(v.id, 'vittoria');
+  ok(Seguito.traditoreNemico(20 * D) === null, 'traditore affrontato: non torna più');
   // Congedo con arretrati: Onore −1.
   cavaliere('maestro', 50);
   const c2 = compagno('conoscitore', 0, 'leale', 0);
@@ -438,10 +445,22 @@ async function verificaInterfaccia() {
   for (const o of ultima.opzioni) { const s0 = JSON.stringify(Seguito.toJSON()), oro = Knight.oro; try { o.scegli(); } catch (e) { ok(false, `confronto «${o.testo}»: ${e.message}`); } Seguito.fromJSON(JSON.parse(s0)); Knight.oro = oro; }
   // Covi: invito vicino al luogo, ripresa, e la carta del covo con le sue strutture.
   ok(ui.sitoVicino(1010, 990)?.id === 1 && !ui.sitoVicino(1100, 1000), 'luogo da covo entro 30 m');
+  // Accampamenti di soldati e mercanti: uomini d'arme col tasto E (niente porte); i briganti no.
+  carta.siti.push({ id: 5, tipo: 'accampamento', variante: 'soldati', x: 20000, z: 20000 }, { id: 6, tipo: 'accampamento', variante: 'briganti', x: 30000, z: 30000 });
+  ok(ui.sitoVicino(20005, 20000)?.id === 5 && !ui.sitoVicino(30000, 30000), 'accampamento di soldati sì, di briganti no');
+  ok(/uomini/.test(ui.invito(carta.siti[3])), 'invito dell\'accampamento');
+  esplora(() => ui.apriCovo(carta.siti[3]), 3);
+  { let lame = 0, altri = 0;
+    for (let i = 0; i < 300; i++) { const c = Seguito.candidato({ id: `s${100 + i}`, tipo: 'soldati' }, 400, { seme: 3 }); if (c && !c.rifiuta) (c.tipo === 'lama' ? lame++ : altri++); }
+    ok(lame > 100 && altri === 0, `accampamenti di soldati: solo Lame (${lame})`); }
   for (const s of carta.siti) esplora(() => ui.apriCovo(s), 4);
   Seguito.riprendi(carta.siti[0], giorno, {}); for (const k of ['stalla', 'deposito', 'alloggio']) Seguito.sistema(1, k);
   Seguito.lasciaCavallo(1);
   esplora(() => ui.apriCovo(carta.siti[0]), 4);
+  const segni = ui.segniCarta();
+  ok(segni.some((g) => g.tipo === 'covo' && g.x === 1000 && g.z === 1000), 'segno del covo sulla Carta');
+  Knight.cavallo = Items.makeMount('ronzino'); Seguito.lasciaInLocanda({ id: 'l3', nome: 'Borgo Prova', x: 400, z: 500 }, 5, giorno);
+  ok(ui.segniCarta().some((g) => g.tipo === 'stalla' && g.x === 400 && g.z === 500), 'segno del cavallo dall\'oste');
   const dia = ui.sezioneDiario();
   ok(dia.blocchi.length >= 3 && dia.blocchi.every((b) => Array.isArray(b.righe)), 'sezione del diario');
   ok(carte > 20, `carte esplorate: ${carte}`);

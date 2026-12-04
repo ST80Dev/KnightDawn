@@ -9,7 +9,7 @@
 //   covi: [{ id, sito: { id, tipo, variante, nome, x, z }, nome, dal, strutture, cassa, nonPagati, custode, ostile,
 //            cavalli: [cavallo], deposito: [oggetto] }]
 //   persi: [{ id, nome, deposito, giorno }]           covi rioccupati (ciò che restava nel deposito: solo per evento)
-//   locande: [{ borgo, nome, cavallo, pagatoFino, gratis }]
+//   locande: [{ borgo, nome, x, z, cavallo, pagatoFino, gratis }]
 //   presi: [id dei candidati già assoldati o scartati]   ultimoDiario, onoreVisto
 //
 // Regole a ogni cambio di Diario (25 giorni): `Seguito.regola(oggi, ctx)`, deterministica dal seme, dal Diario e dagli id
@@ -369,6 +369,20 @@ const Seguito = {
     return this.ex.filter(e => e.luogo === luogoId && e.come !== 'morte' && d - e.diario <= SEGUITO.uscita.recuperoDiari
       && !this.compagni.some(c => c.id === e.id));
   },
+  /**
+   * Aggancio per gli incontri (docs/MISSIONI.md, lotto della sessione Missioni): un ex compagno traditore che torna come
+   * nemico, se ce n'è uno pronto (non ripreso e oltre i 6 Diari del recupero), o null. → { id, nome, tipo, grado, giorno }.
+   * Dopo l'incontro: `traditoreAffrontato(id, esito)` perché non torni una seconda volta.
+   */
+  traditoreNemico(oggi) {
+    const d = this.diarioDi(oggi);
+    const e = this.ex.find(x => x.come === 'tradimento' && x.nemico && !x.affrontato && d - x.diario > SEGUITO.uscita.recuperoDiari);
+    return e ? { id: e.id, nome: e.nome, tipo: e.tipo, grado: e.grado, giorno: e.giorno } : null;
+  },
+  traditoreAffrontato(id, esito = null) {
+    const e = this.ex.find(x => x.id === id);
+    if (e) { e.affrontato = true; e.esito = esito; }
+  },
   /** Costo per riprendere un ex compagno: arretrati (×2 dopo un tradimento) più un Diario anticipato. */
   costoRipresa(e) { return (e.saldato ? 0 : e.debito * (e.come === 'tradimento' ? 2 : 1)) + e.paga; },
   riprendiEx(id, oggi) {
@@ -707,7 +721,7 @@ const Seguito = {
     if (Knight.oro < costo) return { ok: false, testo: `Servono ${costo} oro.` };
     Knight.oro -= costo;
     const cav = this._staccaCavallo();
-    this.locande.push({ borgo: borgo.id, nome: borgo.nome || '', cavallo: cav, pagatoFino: gratis ? null : oggi + g, gratis: !!gratis });
+    this.locande.push({ borgo: borgo.id, nome: borgo.nome || '', x: borgo.x, z: borgo.z, cavallo: cav, pagatoFino: gratis ? null : oggi + g, gratis: !!gratis });
     return { ok: true, testo: gratis ? `Lasci il ${cav.nome} nella stalla della casata.` : `Lasci il ${cav.nome} all'oste per ${g} giorni (−${costo} oro).` };
   },
   /** Cavalli lasciati in questo borgo. */

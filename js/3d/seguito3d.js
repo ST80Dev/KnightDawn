@@ -7,12 +7,14 @@
 //     degli eremi (Conoscitore): «Cercare uomini d'arme», ex compagni da riprendere, arretrati e congedo;
 //   - taverne e stalle di borghi e città: la stalla dell'oste (gratis nelle terre del proprio signore dopo la prova);
 //   - rovine, luoghi abbandonati e grotte (tasto E vicino al luogo): il covo;
+//   - accampamenti di soldati (Lama) e di mercanti (Ombra), tasto E vicino al fuoco: «Cercare uomini d'arme»;
 //   - ogni secondo: Seguito.regola (paga a ogni Diario, fedeltà, custodi, locande) → avvisi, cronaca, Carte di confronto.
 
 const TIPI_TAVERNA = new Set(['taverna', 'ospizio']);
 const TIPI_STALLA = new Set(['taverna', 'stalla']);
 const TIPI_CONOSCITORE = new Set(['chiesa', 'foresteria', 'biblioteca', 'infermeria']);
 const SITI_COVO = new Set(['rovina', 'abbandonato', 'grotta']);
+const SITI_UOMINI = new Set(['soldati', 'mercanti']);   // accampamenti dove si cercano uomini d'arme (niente porte: tasto E)
 const COVO_VICINO = 30;                       // m dal centro del luogo per l'invito «E: covo»
 const NOMI_STRUTTURE = { stalla: 'Stalla', deposito: 'Deposito', alloggio: 'Alloggio', volieria: 'Volieria' };
 const ARCHETIPO = (t) => (typeof COMPAGNI_DATI !== 'undefined' ? COMPAGNI_DATI.archetipi[t]?.nome : t) ?? t;
@@ -53,7 +55,11 @@ export function creaSeguito3d(d) {
   /** Tipo di luogo per i candidati: borgo, citta, monastero, eremo; null altrove. */
   function tipoLuogo(luogo) {
     if (!luogo) return null;
-    if (luogo.sito) return luogo.sito.tipo === 'eremo' ? 'eremo' : null;
+    if (luogo.sito) {
+      if (luogo.sito.tipo === 'eremo') return 'eremo';
+      if (luogo.sito.tipo === 'accampamento' && SITI_UOMINI.has(luogo.sito.variante)) return luogo.sito.variante;   // soldati, mercanti
+      return null;
+    }
     if (luogo.tipo === 'monastero') return 'monastero';
     return d.casate()?.fazioneDiLuogo(luogo.id)?.tipo === 'citta' ? 'citta' : 'borgo';
   }
@@ -213,11 +219,11 @@ export function creaSeguito3d(d) {
     if (Knight.cavallo || Seguito.inLocanda(id).length) primaVolta('stalla');
     if (Knight.cavallo) {
       if (gratis) out.push({ testo: `Lasciare il ${Knight.cavallo.nome} nella stalla della casata (gratis)`,
-        scegli: () => fatto(Seguito.lasciaInLocanda({ id, nome: luogo.nome ?? 'il borgo' }, 1, oggi(), true), () => C().chiudi()) });
+        scegli: () => fatto(Seguito.lasciaInLocanda({ id, nome: luogo.nome ?? 'il borgo', x: luogo.x, z: luogo.z }, 1, oggi(), true), () => C().chiudi()) });
       else for (const g of [5, 10, 25]) {
         const costo = Seguito.costoLocanda(g);
         out.push({ testo: `Lasciare il ${Knight.cavallo.nome} all'oste per ${g} giorni (${costo} oro)`, disponibile: Knight.oro >= costo,
-          etichetta: `(servono ${costo} oro)`, scegli: () => fatto(Seguito.lasciaInLocanda({ id, nome: luogo.nome ?? 'il borgo' }, g, oggi()), () => C().chiudi()) });
+          etichetta: `(servono ${costo} oro)`, scegli: () => fatto(Seguito.lasciaInLocanda({ id, nome: luogo.nome ?? 'il borgo', x: luogo.x, z: luogo.z }, g, oggi()), () => C().chiudi()) });
       }
     }
     Seguito.inLocanda(id).forEach((l, i) => {
@@ -237,20 +243,23 @@ export function creaSeguito3d(d) {
     if (!carta?.siti) return null;
     let best = null, bd = COVO_VICINO;
     for (const s of carta.siti) {
-      if (!SITI_COVO.has(s.tipo) || Math.abs(s.x - x) > bd || Math.abs(s.z - z) > bd) continue;
+      const campo = s.tipo === 'accampamento' && SITI_UOMINI.has(s.variante) && Seguito.limiti().compagni > 0;
+      if ((!SITI_COVO.has(s.tipo) && !campo) || Math.abs(s.x - x) > bd || Math.abs(s.z - z) > bd) continue;
       const dd = Math.hypot(s.x - x, s.z - z);
-      if (dd < bd && Seguito.profilo(s)) { bd = dd; best = s; }
+      if (dd < bd && (campo || Seguito.profilo(s))) { bd = dd; best = s; }
     }
     return best;
   }
   const nomeSito = (s) => s.nome ?? (s.tipo === 'grotta' ? 'la grotta' : s.tipo === 'rovina' ? `le rovine (${s.variante})` : `il ${s.variante} abbandonato`);
-  const invito = (s) => (Seguito.covo(s.id) ? `covo — ${nomeSito(s)}` : `guarda ${nomeSito(s)}`);
+  const invito = (s) => (s.tipo === 'accampamento' ? `cerca uomini d'arme — accampamento ${s.variante === 'soldati' ? 'di soldati' : 'di mercanti'}`
+    : Seguito.covo(s.id) ? `covo — ${nomeSito(s)}` : `guarda ${nomeSito(s)}`);
 
   function contestoRipresa(s) {
     const cs = d.casate(), c = cs?.casataDi(s.x, s.z);
     return { stima: c ? Knight.repDi(c.id) : null, diCasa: !!c && d.diCasa(c), meta: !!d.metaIncarico?.(s) };
   }
   function apriCovo(s) {
+    if (s.tipo === 'accampamento') return cartaUomini('accampamento', { sito: s });
     const covo = Seguito.covo(s.id);
     if (!covo) return cartaRipresa(s);
     const P = Seguito.profilo(s), righe = [], opzioni = [];
@@ -354,8 +363,21 @@ export function creaSeguito3d(d) {
     return { titolo: 'Seguito e covi', sottotitolo: Seguito.compagni.length ? `Paga a Diario: ${Seguito.compagni.reduce((s, c) => s + (c.dove === 'con' ? c.paga : Math.ceil(c.paga / 2)), 0)} oro` : '', blocchi };
   }
 
+  /** Segni del cavaliere sulla Carta (cartaVista.js, disegnaSegniCavaliere): i covi e i cavalli lasciati agli osti. */
+  function segniCarta() {
+    if (typeof Seguito === 'undefined' || !d.inStoria()) return [];
+    const out = Seguito.covi.map((c) => ({ x: c.sito.x, z: c.sito.z, tipo: 'covo', nome: `Covo: ${nomeSito(c.sito)}` }));
+    const luoghi = d.carta()?.luoghi ?? [];
+    for (const l of Seguito.locande) {
+      // Salvataggi di prima senza coordinate: il borgo dall'id ('l' + id del luogo).
+      const b = l.x != null ? l : luoghi.find((q) => 'l' + q.id === l.borgo);
+      if (b) out.push({ x: b.x, z: b.z, tipo: 'stalla', nome: `${l.cavallo.nome} dall'oste` });
+    }
+    return out;
+  }
+
   return {
-    controlla, opzioniPorta, sitoVicino, invito, apriCovo, dopoSonno, sezioneDiario,
+    controlla, segniCarta, opzioniPorta, sitoVicino, invito, apriCovo, dopoSonno, sezioneDiario,
     /** Moltiplicatore della Forza spesa camminando (Ombra in bosco, palude, montagna), aggiornato ogni secondo. */
     get fattoreForza() { return fattoreForza; },
   };
