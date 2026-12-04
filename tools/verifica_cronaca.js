@@ -15,7 +15,7 @@ const LUCI = argv.includes('--luci') ? Number(argv[argv.indexOf('--luci') + 1]) 
 const STAMPA = argv.includes('--fatti');
 // Soglie dei controlli [DA BILANCIARE con la simulazione]
 const SOGLIE = { viveMinime: 0.6, quotaMassima: 0.4, quotaCrescita: 2, crescitaMassima: 3, guerraMassima: 900, cambioPerLuceMassimo: 0.25,
-  cambioTotaleMinimo: 0.03, fattiPerDiarioMax: 25, guerrePerLuceMin: 0.3, giroMs: 5 };
+  cambioTotaleMinimo: 0.03, fattiPerDiarioMax: 25, guerrePerLuceMin: 0.3, giroMs: 5, pesoMassimo: 0.15 };
 
 (async () => {
   const imp = (f) => import(path.join(RADICE, 'js/mondo', f));
@@ -23,7 +23,7 @@ const SOGLIE = { viveMinime: 0.6, quotaMassima: 0.4, quotaCrescita: 2, crescitaM
     { generaCasate }, C] = await Promise.all(['carta.js', 'luoghi.js', 'strade.js', 'scena.js', 'siti.js', 'nomi.js', 'fazioni.js', 'cronaca.js'].map(imp));
   const giorni = LUCI * C.CRONACA.anno;
   let falliti = 0;
-  const tot = { tipi: {}, vive: [], cambio: [], guerre: [], durate: [], quote: [], fattiDiario: [], ms: [], giro: [], vista: [] };
+  const tot = { tipi: {}, vive: [], cambio: [], guerre: [], durate: [], quote: [], fattiDiario: [], ms: [], giro: [], vista: [], peso: [[0, 0], [0, 0]] };
   for (const seme of SEMI) {
     const carta = completaSiti(aggiungiStrade(aggiungiSiti(aggiungiLuoghi(fiumiFini(generaCarta(seme))))));
     aggiungiNomi(carta);
@@ -60,6 +60,21 @@ const SOGLIE = { viveMinime: 0.6, quotaMassima: 0.4, quotaCrescita: 2, crescitaM
     }
     const ms = performance.now() - t0;
     if (giroMax > SOGLIE.giroMs) avvisi0.push(`un giro ha preso ${giroMax.toFixed(1)} ms (limite ${SOGLIE.giroMs})`);
+    // Il peso del cavaliere (CRONACA.cavaliere): la stessa storia due volte, aiutando sempre la parte 'b' di ogni guerra
+    // oppure no; le battaglie vinte da chi è aiutato devono salire, ma di poco (una guerra non si vince da soli).
+    for (const aiuta of [false, true]) {
+      const sa = C.iniziaCronaca(carta, f);
+      let vinte = 0, tutte = 0;
+      for (let g = C.CRONACA.giroMinore; g <= giorni; g += C.CRONACA.giroMinore) {
+        const aiutati = new Set(sa.guerre.map((w) => w.lato.b[0]));
+        if (aiuta) for (const id of aiutati) C.aiutaInGuerra(sa, id, 1);
+        for (const x of C.avanzaCronaca(sa, carta, f, g)) {
+          if (x.tipo !== 'battaglia' || !x.casate.some((id) => aiutati.has(id))) continue;
+          tutte++; if (aiutati.has(x.dati.vincitore)) vinte++;
+        }
+      }
+      tot.peso[aiuta ? 1 : 0][0] += vinte; tot.peso[aiuta ? 1 : 0][1] += tutte;
+    }
     // Ripresa da JSON a metà: la storia deve essere la stessa.
     const s2 = C.iniziaCronaca(carta, f);
     C.avanzaCronaca(s2, carta, f, Math.floor(giorni / 2));
@@ -110,6 +125,9 @@ const SOGLIE = { viveMinime: 0.6, quotaMassima: 0.4, quotaCrescita: 2, crescitaM
   console.log(`\n${SEMI.length} semi × ${LUCI} Luci, ${falliti} con errori. Casate vive ${forbice(tot.vive, true)}, guerre per Luce ${forbice(tot.guerre)}, `
     + `durata delle guerre ${tot.durate.length ? `${Math.min(...tot.durate)}–${Math.max(...tot.durate)} giorni (media ${media(tot.durate).toFixed(0)})` : '—'}, `
     + `mappa cambiata ${forbice(tot.cambio, true)}, quota massima ${forbice(tot.quote, true)}, fatti per Diario ${forbice(tot.fattiDiario)}, calcolo ${forbice(tot.ms, false, 0)} ms, giro più lento ${forbice(tot.giro, false, 1)} ms, vista ${forbice(tot.vista, false, 1)} ms.`);
+  const [senza, con] = tot.peso.map(([v, t]) => v / Math.max(1, t));
+  console.log(`Peso del cavaliere: chi è sempre aiutato vince il ${(con * 100).toFixed(0)}% delle battaglie, senza aiuto il ${(senza * 100).toFixed(0)}%.`);
+  if (!(con > senza) || con - senza > SOGLIE.pesoMassimo) { console.log(`   ✗ peso del cavaliere fuori misura (atteso fra 0 e +${SOGLIE.pesoMassimo * 100} punti)`); falliti++; }
   console.log('Fatti: ' + Object.entries(tot.tipi).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', '));
   process.exit(falliti ? 1 : 0);
 })();

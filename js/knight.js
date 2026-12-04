@@ -473,10 +473,15 @@ const Knight = {
 
   // Reputazione presso una casata (−5…+5): la voce si crea alla prima occasione (casate generate, js/mondo/fazioni.js).
   repDi(id) { const r = this.reputazione.find(x => x.id === id); return r ? r.val : 0; },
+  // G4: ogni cambio ricorda il giorno e il valore da cui la stima torna piano verso 0 (stimaNelTempo, in main.js).
+  // `giornoRep`: lo imposta il motore (giorno di gioco); senza, il ritorno parte al primo controllo.
+  giornoRep: null,
   cambiaRep(id, delta, nome) {
     let r = this.reputazione.find(x => x.id === id);
     if (!r) { r = { id, nome: nome || id, val: 0 }; this.reputazione.push(r); }
     r.val = Math.max(-5, Math.min(5, r.val + delta));
+    r.base = r.val;
+    r.giorno = typeof this.giornoRep === 'function' ? this.giornoRep() : null;
     return r.val;
   },
 
