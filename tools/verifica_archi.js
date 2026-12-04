@@ -1,0 +1,332 @@
+#!/usr/bin/env node
+// Knight Dawn — verifica di archi e titoli (js/archi.js, docs/ARCHI.md), in Node, senza browser.
+//   node tools/verifica_archi.js            controlli completi (esce con 1 se qualcosa non va)
+//   node tools/verifica_archi.js --storie   in più: i titoli di 5 profili di cavaliere su 20 semi, Diario per Diario
+//
+// 1. Gesta: gli scontri veri (Combat) entrano nel registro, col luogo; il parlamento riuscito conta.
+// 2. Titoli: niente prima dell'investitura né sotto il minimo di gesta; nascono, il luogo è quello con più gesta; non
+//    cambiano prima di 2 Diari né senza il 25 % in più; forme con casata e bestie; avviso quando cambiano.
+// 3. Storie simulate (5 profili × 20 semi): vince la famiglia attesa, al più 3 cambi in 20 Diari.
+// 4. Arco con un catalogo di prova (Campagna e Profezia): capitoli che si aprono alle condizioni, annuncio, esito da
+//    Incarichi.chiusi, riprova dopo un fallimento, epilogo; scadenza della Profezia; menu («in preparazione»).
+// 5. Ritiro: in Sandbox sì, ad arco in corso no, ad arco compiuto sì; dopo il ritiro nulla si muove.
+// 6. Salvataggio: toJSON/fromJSON; salvataggi di prima → Sandbox e gesta vuote; blob completo di save.js.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const RADICE = path.join(__dirname, '..');
+const SCRIPT = [...fs.readFileSync(path.join(RADICE, 'index.html'), 'utf8').matchAll(/<script src="(js\/[^"]+)"><\/script>/g)].map(m => m[1]);
+const STORIE = process.argv.includes('--storie');
+const memoria = {};
+const ctxVm = vm.createContext({ console, Math, JSON, Date, Set, Map, Object, Array,
+  localStorage: { getItem: (k) => memoria[k] ?? null, setItem: (k, v) => { memoria[k] = String(v); }, removeItem: (k) => { delete memoria[k]; } } });
+for (const f of SCRIPT) vm.runInContext(fs.readFileSync(path.join(RADICE, f), 'utf8'), ctxVm, { filename: f });
+const G = (expr) => vm.runInContext(expr, ctxVm);
+const Archi = G('Archi'), ARCHI_DATI = G('ARCHI_DATI'), TITOLI = G('TITOLI'), Knight = G('Knight'), Calendar = G('Calendar');
+const Combat = G('Combat'), Incarichi = G('Incarichi'), Save = G('Save'), Seguito = G('Seguito');
+
+const errori = [];
+let prove = 0;
+const ok = (cond, msg) => { prove++; if (!cond) errori.push(msg); };
+const D = Archi.REGOLE.giorniDiario;
+
+function cavaliere({ via = 'ventura', onore = 0, rango = 'errante' } = {}) {
+  Calendar.init(); Calendar.fineVeglia && Calendar.fineVeglia();
+  Knight.init('Prova');
+  Knight.rango = rango; Knight.via = via; Knight.onore = onore;
+  Object.assign(Knight.equip, { arma: 'Spada da arme', armatura: 'Giaco di cuoio', scudo: 'Scudo di legno' });
+  Incarichi.reset();
+  Archi.reset('sandbox', 0);
+}
+/** Uno scontro finto nel registro: esito, tipo e categoria del nemico, luogo. */
+const scontro = (esito, tipo = 'umano', categoria = 'bandito', luogo = 'Vorn', usate = []) =>
+  Archi.registraScontro({ enemy: { tipo, categoria }, usate: new Set(usate) }, esito, luogo);
+const ctx = (oggi, extra = {}) => ({ oggi, knight: Knight, nomeCasata: (id) => (id === 'c1' ? 'Casata dei Brenni' : null),
+  nomeLuogo: (id) => ({ l1: 'Vorn', l2: 'Albareto', s3: 'Mulino Grosso' }[id] ?? null), ...extra });
+
+// ─── 1. Gesta dagli scontri veri ───────────────────────────────────────────────
+{
+  cavaliere();
+  Archi.dove = () => 'Rocca Brenna';
+  for (let i = 0; i < 20; i++) {
+    Knight.salute.cur = Knight.salute.max; Knight.forza.cur = Knight.forza.max;
+    const st = Combat.start({ enemy: i % 2 ? 'banditi.viandante' : Object.values(G('Enemies').catalog).find(e => e.tipo === 'bestia').id, terrain: 1 });
+    let g = 0; while (!st.finito && g++ < 60) Combat.step(st, 'continua');
+  }
+  const s = Archi.sintesi(ctx(0));
+  ok(s.scontri >= 17 && s.scontri <= 20, `gli scontri veri nel registro (la morte no): ${s.scontri}`);
+  const luoghi = Object.values(Archi.gesta.luoghi).flatMap(o => Object.keys(o));
+  ok(!luoghi.length || luoghi.every(l => l === 'Rocca Brenna'), 'il luogo viene da Archi.dove');
+  Archi.dove = null;
+  cavaliere();
+  scontro('vittoria', 'umano', 'bandito', 'Vorn', ['parlamento']);
+  ok(Archi.gesta.parlamenti === 1, 'il parlamento riuscito conta');
+}
+
+// ─── 2. Regole dei titoli ─────────────────────────────────────────────────────
+{
+  // Prima dell'investitura: niente, nemmeno con molte gesta.
+  cavaliere({ onore: -5 }); Knight.via = null;
+  for (let i = 0; i < 10; i++) scontro('vittoria');
+  Archi.gesta.onoreMin = -5;
+  let r = Archi.controlla(ctx(D));
+  ok(!Archi.titolo && !r.avvisi.length, 'nessun titolo prima dell\'investitura');
+  // Sotto il minimo di gesta: niente.
+  cavaliere({ onore: -5 });
+  for (let i = 0; i < Archi.REGOLE.minScontri - 1; i++) scontro('vittoria');
+  Archi.controlla(ctx(D));
+  ok(!Archi.titolo, 'nessun titolo sotto il minimo di gesta');
+  // Nasce: Macellaro, del luogo con più gesta.
+  cavaliere({ onore: -4 });
+  for (let i = 0; i < 5; i++) scontro('vittoria', 'umano', 'bandito', 'Vorn');
+  for (let i = 0; i < 3; i++) scontro('vittoria', 'umano', 'bandito', 'Albareto');
+  r = Archi.controlla(ctx(D));
+  ok(Archi.titolo && Archi.titolo.testo === 'il Macellaro di Vorn', `nasce «il Macellaro di Vorn»: ${Archi.titolo && Archi.titolo.testo}`);
+  ok(r.avvisi.length === 1 && r.avvisi[0].includes('il Macellaro di Vorn'), 'un avviso quando nasce');
+  ok(!Archi.controlla(ctx(D)).avvisi.length, 'nessun avviso finché non cambia');
+  // Diventa un Ammazzamostri (molto di più), ma non prima di 2 Diari.
+  scontro('vittoria', 'mitico', 'troll', 'Monte Cupo'); scontro('vittoria', 'mitico', 'drago', 'Monte Cupo');
+  Archi.controlla(ctx(D + 10));
+  ok(Archi.titolo.id === 'macellaro', 'non cambia prima di 2 Diari, anche dopo un fatto grosso');
+  r = Archi.controlla(ctx(3 * D + 1));
+  ok(Archi.titolo.id === 'ammazzamostri' && Archi.titolo.testo === 'l\'Ammazzamostri di Monte Cupo', `cambia dopo 2 Diari: ${Archi.titolo.testo}`);
+  ok(r.avvisi[0] && r.avvisi[0].includes('non ti chiamano più il Macellaro di Vorn'), 'avviso del cambio col titolo di prima');
+  ok(Archi.storiaTitoli.length === 1 && Archi.storiaTitoli[0].testo === 'il Macellaro di Vorn', 'il titolo di prima resta nella storia dei titoli');
+  // Il 25 %: un rivale appena sopra non vince.
+  cavaliere({ onore: 0 });
+  for (let i = 0; i < 6; i++) scontro('fuga', 'umano', 'bandito', 'Vorn');            // Ombra: 12
+  Archi.controlla(ctx(D));
+  ok(Archi.titolo && Archi.titolo.id === 'ombra', `nasce l'Ombra: ${Archi.titolo && Archi.titolo.id}`);
+  for (let i = 0; i < 5; i++) scontro('sconfitta');                                     // Duro a morire: 13 < 12 × 1,25
+  Archi.controlla(ctx(4 * D));
+  ok(Archi.titolo.id === 'ombra', 'un rivale con meno del 25 % in più non vince');
+  for (let i = 0; i < 2; i++) scontro('sconfitta');                                     // 7 × 2,6 = 18,2 ≥ 15
+  Archi.controlla(ctx(5 * D));
+  ok(Archi.titolo.id === 'duro', `con il 25 % in più vince: ${Archi.titolo.id}`);
+  // Forme: casata, bestie, senza luogo.
+  cavaliere({ via: 'giurata' });
+  Knight.signore = 'c1'; Knight.servizio = { dal: 0, prova: 10, paga: 0 };
+  for (let i = 0; i < 5; i++) scontro('vittoria', 'umano', 'bandito', null);
+  Archi.controlla(ctx(4 * D));
+  ok(Archi.titolo && Archi.titolo.testo === 'la Spada della Casata dei Brenni', `forma con la casata: ${Archi.titolo && Archi.titolo.testo}`);
+  cavaliere();
+  for (let i = 0; i < 6; i++) scontro('vittoria', 'bestia', 'lupo', 'Vorn');
+  Archi.controlla(ctx(D));
+  ok(Archi.titolo && Archi.titolo.testo === 'il Flagello dei Lupi', `forma con le bestie: ${Archi.titolo && Archi.titolo.testo}`);
+  cavaliere({ onore: -4 });
+  for (let i = 0; i < 6; i++) scontro('vittoria', 'umano', 'bandito', null);
+  Archi.controlla(ctx(D));
+  ok(Archi.titolo && Archi.titolo.testo === 'il Macellaro', `senza luogo, la forma breve: ${Archi.titolo && Archi.titolo.testo}`);
+  // Incarichi: il Fidato del luogo con più incarichi riusciti.
+  cavaliere({ via: 'giurata' });
+  for (let i = 0; i < 7; i++) Incarichi.chiusi.push({ id: 'x' + i, esito: 'riuscito', luogo: i < 5 ? 's3' : 'l2', quando: 0 });
+  Archi.controlla(ctx(D));
+  ok(Archi.titolo && Archi.titolo.testo === 'il Fidato di Mulino Grosso', `luogo degli incarichi: ${Archi.titolo && Archi.titolo.testo}`);
+  // Spergiuro dopo un tradimento: subito ricalcolato (fatto grosso), ma col vincolo dei 2 Diari.
+  cavaliere({ via: 'ventura' });
+  for (let i = 0; i < 5; i++) scontro('vittoria', 'bestia', 'cinghiale', 'Vorn');
+  Archi.controlla(ctx(D));
+  const prima = Archi.titolo && Archi.titolo.id;
+  Knight.sciolti.push({ id: 'c1', giorno: 3 * D, tradimento: true });
+  Archi.controlla(ctx(3 * D + 2));
+  ok(prima && Archi.titolo.id === 'spergiuro', `il tradimento cambia il titolo subito (dopo 2 Diari): ${prima} → ${Archi.titolo.id}`);
+  ok(TITOLI.length >= 15 && new Set(TITOLI.map(t => t.id)).size === TITOLI.length, `catalogo: ${TITOLI.length} titoli, id unici`);
+  ok(TITOLI.every(t => t.ricordo && t.forma), 'ogni titolo ha forma e ricordo');
+}
+
+// ─── 3. Storie simulate ───────────────────────────────────────────────────────
+{
+  const rng = (seme) => () => { seme = (seme * 1664525 + 1013904223) >>> 0; return seme / 4294967296; };
+  const LUOGHI = ['Vorn', 'Albareto', 'Pietralunga', 'Casalfosco'];
+  // Ogni profilo: ciò che fa in un Diario. `attesa`: famiglie che deve avere alla fine.
+  const PROFILI = {
+    brutale: { onore: -4, attesa: ['mano pesante'], diario(r) {
+      for (let i = 0; i < 3; i++) scontro(r() < 0.85 ? 'vittoria' : 'fuga', 'umano', 'bandito', LUOGHI[r() * 2 | 0]);
+      if (r() < 0.5) scontro('vittoria', 'bestia', 'lupo', LUOGHI[0]);
+    } },
+    cacciatore: { onore: 2, attesa: ['cacciatore'], diario(r) {
+      for (let i = 0; i < 3; i++) scontro(r() < 0.8 ? 'vittoria' : 'fuga', 'bestia', ['lupo', 'orso', 'cinghiale', 'lupo'][r() * 4 | 0], LUOGHI[r() * 3 | 0]);
+    } },
+    fuggiasco: { onore: 0, attesa: ['fuggiasco'], diario(r) {
+      for (let i = 0; i < 2; i++) scontro(r() < 0.7 ? 'fuga' : r() < 0.5 ? 'vittoria' : 'sconfitta', r() < 0.5 ? 'umano' : 'bestia', 'lupo', LUOGHI[r() * 4 | 0]);
+    } },
+    pellegrino: { onore: 3, attesa: ['pellegrino'], diario(r, d) {
+      for (let i = 0; i < 2; i++) Archi.gesta.visitati.push('l' + (d * 3 + i));
+      if (r() < 0.4) scontro('vittoria', 'bestia', 'lupo', LUOGHI[1]);
+    } },
+    giurato: { onore: 4, via: 'giurata', attesa: ['fedele', 'mercenario'], diario(r, d) {
+      if (r() < 0.6) Incarichi.chiusi.push({ id: 'i' + d, esito: 'riuscito', luogo: 'l1', quando: d });
+      if (r() < 0.5) scontro('vittoria', 'umano', 'soldato', LUOGHI[0]);
+    } },
+  };
+  const tabella = [];
+  for (const [nome, P] of Object.entries(PROFILI)) {
+    const finali = {};
+    let cambiMax = 0;
+    for (let seme = 1; seme <= 20; seme++) {
+      cavaliere({ onore: P.onore, via: P.via || 'ventura' });
+      if (P.via === 'giurata') { Knight.signore = 'c1'; Knight.servizio = { dal: 0, prova: 10, paga: 0 }; }
+      const r = rng(seme * 7919);
+      let cambi = 0, ultimo = null;
+      for (let d = 1; d <= 20; d++) {
+        P.diario(r, d);
+        Archi.controlla(ctx(d * D));
+        if (Archi.titolo && Archi.titolo.id !== ultimo) { if (ultimo) cambi++; ultimo = Archi.titolo.id; }
+      }
+      cambiMax = Math.max(cambiMax, cambi);
+      const fam = Archi.titolo ? TITOLI.find(t => t.id === Archi.titolo.id).famiglia : '—';
+      finali[fam] = (finali[fam] || 0) + 1;
+    }
+    const giusti = P.attesa.reduce((a, f) => a + (finali[f] || 0), 0);
+    ok(giusti >= 16, `${nome}: la famiglia attesa (${P.attesa.join('/')}) in ${giusti}/20 storie (${JSON.stringify(finali)})`);
+    ok(cambiMax <= 3, `${nome}: al più 3 cambi di titolo in 20 Diari (${cambiMax})`);
+    tabella.push(`${nome.padEnd(11)} ${String(giusti).padStart(2)}/20 attesi · cambi max ${cambiMax} · ${JSON.stringify(finali)}`);
+  }
+  if (STORIE) console.log('Storie simulate (20 Diari, 20 semi):\n  ' + tabella.join('\n  '));
+}
+
+// ─── 4. Arco con un catalogo di prova ─────────────────────────────────────────
+{
+  ok(Archi.scelte().find(a => a.id === 'sandbox').pronto, 'Sandbox sempre sceglibile');
+  ok(Archi.scelte().filter(a => a.id !== 'sandbox').every(a => a.pronto === ARCHI_DATI[a.id].capitoli.length > 0), 'archi senza capitoli: in preparazione');
+  // Capitoli di prova: incarichi minimi nel catalogo, con `arco` al posto di `offerta` (accordo con la sessione Missioni).
+  const tappe = { a: { dove: { porta: 'taverna' }, proposito: 'prova' } };
+  for (const id of ['arco.prova1', 'arco.prova2', 'arco.prova3']) Incarichi.registra({ id, arco: 'campagna', titolo: id, tappe, inizio: ['a'] });
+  // Incarichi.avvia lo scrive la sessione Missioni: se non c'è ancora, uno minimo per la prova.
+  const avviaVero = typeof Incarichi.avvia === 'function';
+  if (!avviaVero) {
+    Incarichi.avvia = function (id, c, origine) {
+      const ist = { id, aperte: ['a'], fatte: [], origine: { id: origine.id, x: origine.x, z: origine.z }, committente: null, rivale: null,
+        inizio: this.minutiOra(), scade: null, legami: {}, dentro: {} };
+      this.attivi.push(ist);
+      return ist;
+    };
+  }
+  const salva = { ...ARCHI_DATI.campagna }, salvaP = { ...ARCHI_DATI.profezia };
+  ARCHI_DATI.campagna.capitoli = [
+    { id: 'arco.prova1', titolo: 'Primo', apre: { giorni: 10 }, annuncio: { titolo: 'Un messo', testo: 'prova' } },
+    { id: 'arco.prova2', titolo: 'Secondo', apre: { dopo: 5, rango: 'esperto', luogo: 'partenza' } },
+    { id: 'arco.prova3', titolo: 'Terzo', apre: { fatto: 'prova.fatto', stima: { casata: 'signore', min: 2 } } },
+  ];
+  const origini = [];
+  const cA = (oggi, extra = {}) => ({ ...ctx(oggi), luogoVicino: () => ({ id: 'l9', x: 0, z: 0, tipo: 'borgo' }),
+    risolviLuogo: (s) => { origini.push(s); return s === 'partenza' ? { id: 'l1', x: 5, z: 5, tipo: 'borgo' } : null; },
+    stima: () => 3, ...extra });
+  const avanza = (giorni) => { Calendar.passiTotali += giorni * 8; return Math.floor(Calendar.passiTotali / 8); };
+  ok(Archi.scelte().find(a => a.id === 'campagna').pronto, 'con capitoli la Campagna si sceglie');
+  cavaliere(); Archi.reset('campagna', 0);
+  let oggi = avanza(0);
+  let r = Archi.controlla(cA(oggi));
+  ok(Archi.stato === 'attesa' && !r.annunci.length, 'il primo capitolo aspetta i suoi giorni');
+  oggi = avanza(11);
+  r = Archi.controlla(cA(oggi));
+  ok(Archi.stato === 'aperto' && r.annunci.length === 1 && r.annunci[0].titolo === 'Un messo', 'il primo capitolo si apre con l\'annuncio');
+  ok(Incarichi.aperto('arco.prova1') && Incarichi.aperto('arco.prova1').origine.id === 'l9', 'avviato al luogo più vicino');
+  ok(!Archi.puoRitirarsi(Knight), 'niente ritiro ad arco in corso');
+  // Fallito: si riprova (Campagna).
+  Incarichi.chiudi(Incarichi.aperto('arco.prova1'), 'fallito', {});
+  Archi.controlla(cA(oggi));
+  ok(Archi.stato === 'attesa' && Archi.capitolo === 0, 'capitolo fallito in Campagna: si riprova');
+  oggi = avanza(1);
+  Archi.controlla(cA(oggi));
+  ok(Archi.stato === 'aperto', 'riaperto');
+  Incarichi.chiudi(Incarichi.aperto('arco.prova1'), 'riuscito', {});
+  r = Archi.controlla(cA(oggi));
+  ok(Archi.capitolo === 1 && Archi.stato === 'attesa' && r.cronaca.some(t => t.includes('compiuto')), 'compiuto: tocca al secondo');
+  oggi = avanza(6);
+  Archi.controlla(cA(oggi));
+  ok(Archi.stato === 'attesa', 'il secondo aspetta il rango');
+  Knight.rango = 'esperto';
+  Archi.controlla(cA(oggi));
+  ok(Archi.stato === 'aperto' && origini.includes('partenza') && Incarichi.aperto('arco.prova2').origine.id === 'l1', 'il secondo si apre al borgo di partenza');
+  Incarichi.chiudi(Incarichi.aperto('arco.prova2'), 'riuscito', {});
+  Archi.controlla(cA(oggi));
+  Archi.controlla(cA(oggi));
+  ok(Archi.capitolo === 2 && Archi.stato === 'attesa', 'il terzo aspetta il fatto');
+  Incarichi.impara('prova.fatto');
+  Archi.controlla(cA(oggi, { stima: () => 1 }));
+  ok(Archi.stato === 'attesa', 'il terzo aspetta la stima del signore');
+  Archi.controlla(cA(oggi));
+  ok(Archi.stato === 'aperto', 'il terzo si apre');
+  // Un incarico annullato (mondo cambiato) non chiude l'arco: si riapre.
+  Incarichi.annulla(Incarichi.aperto('arco.prova3'), 'cambiato');
+  Archi.controlla(cA(oggi));
+  ok(Archi.stato === 'attesa' && Archi.capitolo === 2, 'annullato: si riapre più avanti');
+  Archi.controlla(cA(oggi));
+  Incarichi.chiudi(Incarichi.aperto('arco.prova3'), 'riuscito', {});
+  r = Archi.controlla(cA(oggi));
+  ok(Archi.stato === 'compiuto' && r.epilogo && r.epilogo.esito === 'compiuto', 'ultimo capitolo: arco compiuto, epilogo');
+  ok(Archi.arcoTesto() === 'Campagna a episodi: compiuta', `fine partita: ${Archi.arcoTesto()}`);
+  ok(Archi.puoRitirarsi(Knight), 'ad arco compiuto il ritiro si può');
+  ok(!Archi.controlla(cA(avanza(30))).epilogo, 'l\'epilogo una volta sola');
+  // Profezia: un atto fallito chiude l'arco; la scadenza anche.
+  ARCHI_DATI.profezia.capitoli = [{ id: 'arco.prova1', titolo: 'Atto I' }, { id: 'arco.prova2', titolo: 'Atto II' }];
+  ARCHI_DATI.profezia.scadenza = 100;
+  cavaliere(); Archi.reset('profezia', Math.floor(Calendar.passiTotali / 8));
+  oggi = avanza(0);
+  Archi.controlla(cA(oggi));
+  Incarichi.chiudi(Incarichi.aperto('arco.prova1'), 'fallito', {});
+  r = Archi.controlla(cA(oggi));
+  ok(Archi.stato === 'fallito' && r.epilogo && r.epilogo.esito === 'fallito', 'Profezia: atto fallito, arco finito');
+  cavaliere(); Archi.reset('profezia', Math.floor(Calendar.passiTotali / 8));
+  oggi = avanza(0);
+  Archi.controlla(cA(oggi));
+  ok(Archi.arcoTesto() === 'Profezia: al primo atto di 2', `fine partita a metà: ${Archi.arcoTesto()}`);
+  oggi = avanza(101);
+  r = Archi.controlla(cA(oggi));
+  ok(Archi.stato === 'fallito' && r.epilogo && !Incarichi.aperto('arco.prova1'), 'Profezia scaduta: l\'atto aperto si chiude, arco finito');
+  Object.assign(ARCHI_DATI.campagna, salva, { capitoli: [] }); Object.assign(ARCHI_DATI.profezia, salvaP, { capitoli: [], scadenza: null });
+  for (const id of ['arco.prova1', 'arco.prova2', 'arco.prova3']) delete Incarichi.catalogo[id];
+  if (!avviaVero) delete Incarichi.avvia;
+  // Senza Incarichi.avvia (oggi, prima della sessione Missioni) o senza capitoli: nulla si apre e nulla si rompe.
+  cavaliere(); Archi.reset('campagna', 0);
+  ok(!Archi.controlla(cA(500)).annunci.length && Archi.stato === 'attesa', 'catalogo vuoto: nulla si muove');
+}
+
+// ─── 5. Ritiro ────────────────────────────────────────────────────────────────
+{
+  cavaliere(); Knight.via = null;
+  ok(!Archi.puoRitirarsi(Knight), 'niente ritiro prima dell\'investitura');
+  Knight.via = 'ventura';
+  ok(Archi.puoRitirarsi(Knight), 'in Sandbox il ritiro si può');
+  for (let i = 0; i < 6; i++) scontro('vittoria', 'bestia', 'lupo', 'Vorn');
+  Archi.ritira(40);
+  const r = Archi.controlla(ctx(D * 5));
+  ok(Archi.ritirato && !r.avvisi.length && !Archi.titolo && !Archi.puoRitirarsi(Knight), 'dopo il ritiro nulla si muove');
+  ok(typeof Archi.ricordo(Knight) === 'string' && Archi.ricordo(Knight).length > 10, 'come lo ricorderanno');
+}
+
+// ─── 6. Salvataggio ───────────────────────────────────────────────────────────
+{
+  cavaliere({ onore: -4 });
+  for (let i = 0; i < 6; i++) scontro('vittoria', 'umano', 'bandito', 'Vorn');
+  Archi.controlla(ctx(D));
+  const j = JSON.parse(JSON.stringify(Archi.toJSON()));
+  Archi.reset();
+  Archi.fromJSON(j);
+  ok(Archi.titolo && Archi.titolo.testo === 'il Macellaro di Vorn' && Archi.gesta.tipi.umano.vinti === 6, 'toJSON/fromJSON');
+  Archi.fromJSON(null, 30);
+  ok(Archi.arco === 'sandbox' && !Archi.titolo && Archi.gesta.esiti && !Object.keys(Archi.gesta.esiti).length, 'salvataggio di prima: Sandbox, gesta vuote');
+  Archi.fromJSON({ arco: 'inesistente', stato: 'boh', gesta: { esiti: 'rotto' } }, 0);
+  ok(Archi.arco === 'sandbox' && Archi.stato === 'attesa' && typeof Archi.gesta.esiti === 'object', 'dati rotti: valori sani');
+  // Blob completo di save.js.
+  cavaliere({ onore: -4 });
+  Archi.reset('sandbox', 0);
+  for (let i = 0; i < 6; i++) scontro('vittoria', 'umano', 'bandito', 'Vorn');
+  Archi.controlla(ctx(D));
+  Archi.ritira(30);
+  const b = JSON.parse(JSON.stringify(Save.buildBlob()));
+  Archi.reset();
+  ok(Save.applyBlob(b) && Archi.titolo && Archi.titolo.testo === 'il Macellaro di Vorn' && Archi.ritirato, 'save.js salva e ricarica archi, titolo e ritiro');
+  delete b.knight.archi;
+  ok(Save.applyBlob(b) && Archi.arco === 'sandbox' && !Archi.titolo && !Archi.ritirato, 'blob senza archi: Sandbox');
+}
+
+if (errori.length) {
+  console.log(`verifica_archi: ${errori.length} errori su ${prove} prove`);
+  for (const e of errori) console.log('  ✗ ' + e);
+  process.exit(1);
+}
+console.log(`verifica_archi: ${prove} prove superate`);
