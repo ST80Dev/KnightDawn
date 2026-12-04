@@ -906,12 +906,18 @@ function buildCorpoUnico(abito) {
   const tronco = [
     { y: 0.84, rx: 0.09, rz: 0.07 }, { y: 0.88, rx: 0.15, rz: 0.105 }, { y: 0.96, rx: 0.158, rz: 0.11 },
     { y: 1.05, rx: 0.145, rz: 0.102 }, { y: 1.15, rx: 0.145, rz: 0.108 }, { y: 1.25, rx: 0.15, rz: 0.116, cz: 0.005 },
-    { y: 1.33, rx: 0.155, rz: 0.114, cz: 0.004 }, { y: 1.39, rx: 0.17, rz: 0.104 }, { y: 1.435, rx: 0.165, rz: 0.09 },
-    { y: 1.47, rx: 0.118, rz: 0.074 }, { y: 1.50, rx: 0.08, rz: 0.07 }, { y: 1.535, rx: 0.07, rz: 0.068, cz: 0.004 },
-    { y: 1.55, rx: 0.06, rz: 0.06, cz: 0.004 },
-  ].map((a) => ({ ...a, n: a.y > 1.0 && a.y < 1.42 ? 2.5 : 2.2 }));
+    { y: 1.31, rx: 0.16, rz: 0.114, cz: 0.004 }, { y: 1.36, rx: 0.205, rz: 0.11 }, { y: 1.40, rx: 0.232, rz: 0.104 },
+    { y: 1.425, rx: 0.226, rz: 0.096 }, { y: 1.45, rx: 0.195, rz: 0.086 }, { y: 1.475, rx: 0.14, rz: 0.077 },
+    { y: 1.50, rx: 0.098, rz: 0.072 }, { y: 1.525, rx: 0.078, rz: 0.07, cz: 0.004 }, { y: 1.55, rx: 0.068, rz: 0.066, cz: 0.004 },
+  ].map((a) => ({ ...a, n: a.y > 1.0 && a.y < 1.33 ? 2.5 : 2.2 }));
   B.solido(tronco, { seg: 24,
-    peso: (x, y) => giuntura(y, 1.0, 0.05, I(busto), I(corpo)),
+    peso: (x, y) => {
+      if (y < 1.1) return giuntura(y, 1.0, 0.05, I(busto), I(corpo));
+      // la spalla del giaco: verso l'esterno e in alto segue anche il braccio (profilo continuo collo-spalla-braccio)
+      const ss = (a, b, v) => { const t = THREE.MathUtils.clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+      const k = 0.6 * ss(0.13, 0.2, Math.abs(x)) * ss(1.3, 1.38, y);
+      return [[I(busto), 1 - k], [I(x > 0 ? braccioS.spalla : braccioD.spalla), k]];
+    },
     colore: (x, y, z, f) => (Math.abs(y - 0.99) < 0.022 ? (Math.abs(x) < 0.03 && f > 0.6 ? K.fibbia : K.cintura)
       : Math.abs(((y - 1.0) / 0.09) % 1) < 0.08 && y > 1.06 && y < 1.4 ? K.giacoCuciture : K.giaco) });
   // falda del giaco fino a metà coscia: segue il busto in alto e la gamba del suo lato in basso
@@ -944,14 +950,15 @@ function buildCorpoUnico(abito) {
   for (const b of [braccioD, braccioS]) {
     const x = b.spalla.position.x;
     B.solido([
-      { y: Y_SPALLA + 0.045, rx: 0.026, rz: 0.03 }, { y: Y_SPALLA + 0.03, rx: 0.055, rz: 0.062 },
-      { y: Y_SPALLA, rx: 0.064, rz: 0.07 }, { y: Y_SPALLA - 0.07, rx: 0.06, rz: 0.064 },
+      { y: Y_SPALLA + 0.01, rx: 0.03, rz: 0.035 }, { y: Y_SPALLA - 0.01, rx: 0.056, rz: 0.064 },
+      { y: Y_SPALLA - 0.04, rx: 0.06, rz: 0.066 }, { y: Y_SPALLA - 0.09, rx: 0.059, rz: 0.063 },
       { y: Y_SPALLA - 0.18, rx: 0.054, rz: 0.058 }, { y: Y_GOMITO, rx: 0.048, rz: 0.052 },
       { y: Y_GOMITO - 0.07, rx: 0.05, rz: 0.053 }, { y: Y_GOMITO - 0.16, rx: 0.043, rz: 0.044 },
       { y: Y_POLSO + 0.025, rx: 0.042, rz: 0.042 }, { y: Y_POLSO + 0.01, rx: 0.03, rz: 0.03 },
       { y: Y_POLSO - 0.02, rx: 0.028, rz: 0.042, cz: 0.008 }, { y: Y_POLSO - 0.07, rx: 0.026, rz: 0.045, cz: 0.012 },
       { y: Y_POLSO - 0.1, rx: 0.02, rz: 0.03, cz: 0.012 },
-    ].map((a) => ({ ...a, cx: x })), { seg: 12,
+    // in alto un poco verso il busto, a filo della spalla del giaco
+    ].map((a) => ({ ...a, cx: x * (1 - 0.05 * THREE.MathUtils.clamp((a.y - Y_GOMITO) / 0.15, 0, 1)) })), { seg: 12,
       peso: (px, y) => (y > Y_SPALLA - 0.1
         ? [[I(busto), THREE.MathUtils.clamp((y - (Y_SPALLA - 0.06)) / 0.14, 0, 0.75)],
           [I(b.spalla), 1 - THREE.MathUtils.clamp((y - (Y_SPALLA - 0.06)) / 0.14, 0, 0.75)]]
@@ -962,9 +969,9 @@ function buildCorpoUnico(abito) {
   }
 
   // ── Collo e testa: un solo solido dalla base del collo (dentro il busto) alla cima del capo ──
-  const T = Y_TESTA;
+  const T = Y_TESTA - 0.035;               // testa più bassa sullo snodo: collo corto
   const testaAnelli = [
-    { y: T - 0.075, rx: 0.062, rz: 0.062 }, { y: T, rx: 0.06, rz: 0.06, cz: 0.004 }, { y: T + 0.06, rx: 0.057, rz: 0.058, cz: 0.006 },
+    { y: T - 0.04, rx: 0.072, rz: 0.07 }, { y: T + 0.02, rx: 0.066, rz: 0.064, cz: 0.004 }, { y: T + 0.065, rx: 0.062, rz: 0.062, cz: 0.008 },
     { y: T + 0.085, rx: 0.045, rz: 0.06, cz: 0.03 },              // sotto il mento
     { y: T + 0.105, rx: 0.068, rz: 0.088, cz: 0.022 },            // mascella
     { y: T + 0.135, rx: 0.077, rz: 0.097, cz: 0.012 },            // bocca
@@ -1003,9 +1010,9 @@ function buildCorpoUnico(abito) {
 
   // ── Pezzi rigidi: cappello di ferro, spada corta, scudo tondo, torcia; il mantello non c'è (pivot per l'animazione) ──
   const cappello = new THREE.Group();
-  cappello.add(posa(cupola(0.108, 0.5, m.acciaio, 18, 6), 0, 0.226, -0.004));     // cala fino alla fronte
+  cappello.add(posa(cupola(0.108, 0.5, m.acciaio, 18, 6), 0, 0.191, -0.004));     // cala fino alla fronte
   cappello.children[0].scale.set(1, 0.96, 1.13);
-  const tesa = tornio([[0.152, 0.212], [0.13, 0.224], [0.104, 0.232]], m.acciaio, { seg: 22, sz: 1.12 });   // stretta, spiovente
+  const tesa = tornio([[0.152, 0.177], [0.13, 0.189], [0.104, 0.197]], m.acciaio, { seg: 22, sz: 1.12 });   // stretta, spiovente
   tesa.material = tesa.material.clone();
   tesa.material.side = THREE.DoubleSide;
   cappello.add(tesa);

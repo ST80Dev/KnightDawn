@@ -130,8 +130,8 @@ Maestro.
 - **Corpo unico con scheletro — prova** (4/12/2026, deciso dall'utente: «rimodellare meglio tutta la base del
   cavaliere», prima uno Scudiero di prova). `buildCorpoUnico` in `js/3d/knight3d.js`, solo con `&corpo=nuovo` e solo
   per lo Scudiero: un `SkinnedMesh` (colori nei vertici) sugli stessi snodi del modello a pezzi, ora ossa; pesi sfumati
-  alle giunture (spalla, collo, anca, ginocchio, gomito). Spalle a 0,19 m (prima 0,255), collo dentro il colletto del
-  giaco, testa con barba, occhi, naso e sopracciglia come masse. Scudiero: 6 010 → **4 574** triangoli, 56 → **12**
+  alle giunture (spalla, collo, anca, ginocchio, gomito). Spalle a 0,19 m (prima 0,255) con la spalla del giaco che segue il braccio (profilo continuo collo-spalla-braccio), collo corto dentro il colletto del
+  giaco, testa con barba, occhi, naso e sopracciglia come masse. Scudiero: 6 010 → **4 766** triangoli, 56 → **12**
   chiamate. Se l'utente approva: gli altri sei ranghi sulla stessa base, poi le persone dei borghi.
 - **C — quando esisteranno quei livelli (G4, S5):** stendardo del Capitano.
 
