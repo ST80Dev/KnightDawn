@@ -140,7 +140,7 @@ Maestro.
   aperto sul viso (Errante, Esperto, Maestro). Elmi chiusi di Veterano e Leggenda: quelli del modello a pezzi, abbassati
   con la testa. Mantello stretto alle spalle nuove e un po' inclinato all'indietro. Misure (modello a pezzi → corpo
   unico, triangoli e chiamate): Garzone 4 454/39 → 3 668/1, Scudiero 6 010/56 → 4 902/11, Errante 9 002/59 → 8 798/16,
-  Esperto 10 570/70 → 9 214/14, Maestro 14 922/84 → 10 290/15, Veterano 14 284/73 → 9 128/20, Leggenda 14 764/84 →
+  Esperto 10 570/70 → 9 214/14, Maestro 14 922/84 → 10 590/14, Veterano 14 284/73 → 9 128/20, Leggenda 14 764/84 →
   9 608/31.
 - **C — quando esisteranno quei livelli (G4, S5):** stendardo del Capitano.
 
