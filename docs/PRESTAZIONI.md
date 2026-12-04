@@ -494,3 +494,17 @@ Misure dell'utente: nel bosco un picco di 50 ms nell'invio dei comandi (un solo 
 - edifici divisi per materiale dal suffisso del nome della mesh (`edificioPerMateriale` in `prestazioni.js`): «edif.
   muri» (pietra, mattone, scuro, merli), «edif. intonaco», «edif. tetti» (tetto, paglia), «edif. legno», «edif. piede»
   e «edif. resto» (stoffa, verde, strade, effetti…).
+
+### Geometrie caricate in anticipo (04/12/2026)
+
+Misura dell'utente nel bosco dopo la #434: picco di 45,9 ms nell'invio dei comandi a 3,5 s del giro, con una geometria
+nuova e nessun programma o texture nuovi (poi 42,2 ms a 3,8 s, 21 ms con 12 geometrie). three.js carica sulla GPU i
+buffer di una mesh solo la prima volta che la disegna, cioè quando entra nell'inquadratura o diventa visibile. Headless,
+registrando il primo disegno di ogni mesh: durante il giro entravano per la prima volta una fattoria (14 mesh, ~5 MB),
+gli spicchi dell'orizzonte e soprattutto i livelli vicini delle latifoglie (`latifoglia-18-*`, `-35-*`: 6–11 MB
+ciascuno di attributi per istanza), nascosti finché un albero di quella specie non si avvicina.
+Ora (`preparaGeometrie` in `main.js`), dopo ogni `compileAsync` le mesh mai preparate, anche quelle nascoste, si
+disegnano una volta in un pixel dello schermo (forbice), a lotti di ~4 MB per fotogramma, ignorando l'inquadratura, con
+uno strato della camera (31) acceso anche sulle luci. Non in un bersaglio a parte: lì three.js usa altri programmi (senza
+tone mapping) e li compilava, da 40 a 75 programmi. Headless: nessun programma nuovo, tutte le geometrie pronte prima del
+giro, nessun primo disegno durante il giro.
