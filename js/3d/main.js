@@ -2966,6 +2966,11 @@ function cambiaVista() {
   Conoscenza.versionePolitica++;
   if (qui) Conoscenza.notaPolitica(qui.x, qui.z, POLITICA.voce);      // dove sei lo vedi da te
 }
+/** Un borgo che ha cambiato signore, visto la prima volta: entrandoci (controllaBorghiNemici) dopo il passaggio. */
+function borgoCambiato(l) {
+  const p = cronacaStato?.presi?.[l.id], o = cronacaStato?.origine?.[l.id];
+  if (p || (o && cronacaStato.proprietari[l.id] !== o)) primaVoltaCronaca('cronaca.signore');
+}
 /** Un fatto della cronaca alle notizie: il Passo è quello del calendario di gioco (la cronaca conta da cronacaPasso0). */
 function pubblicaFatto(fx) {
   if (typeof News === 'undefined' || !News.fatto) return;
@@ -3020,6 +3025,7 @@ function avvisaGuerra() {
   const t = `Queste terre sono in guerra: la ${f.casata.nome} combatte contro la ${contro?.nome ?? 'casata vicina'}. Sulle strade girano più armati.`;
   if (politicaAttiva()) { Conoscenza.conosci(f.casata.id, f.guerra.contro); sappiDiQui(scenaAttuale.cx + knight.stato.x, scenaAttuale.cz + knight.stato.z, POLITICA.voce); }
   annotaCronaca(t); messaggio(t);
+  primaVoltaCronaca('cronaca.guerra');
 }
 /** Alla porta di un borgo assediato (solo in Storia; in Libera niente vincoli). */
 function respingiAssedio(l, as) {
@@ -3029,6 +3035,7 @@ function respingiAssedio(l, as) {
   cartaCronista.mostra({ titolo: 'Le porte sbarrate',
     testo: `${l.nome ?? 'Il borgo'} è sotto assedio: la ${da} stringe le mura della ${di}. Dal camminamento ti gridano di andartene: nessuno apre, finché dura.`,
     opzioni: [ESCI] });
+  primaVoltaCronaca('cronaca.assedio');
 }
 /** Gli accampamenti degli assedianti (luoghi di passo finti, tipo 'accampamento', variante 'soldati'), per vista. */
 let _campiVista = null, _campi = [];
@@ -3065,6 +3072,12 @@ function cortaChiusa(e, luogo) {
     nota: `Stima: ${gradoDi(Knight.repDi(c.id)).nome}`, opzioni: [ESCI] });
   return true;
 }
+/**
+ * Aggancio per le spiegazioni «la prima volta» (sessione HUD): il giocatore vede per la prima volta una guerra
+ * ('cronaca.guerra'), un assedio ('cronaca.assedio') o un borgo che ha cambiato signore ('cronaca.signore'). Per ora
+ * non fa nulla: la funzione delle spiegazioni la collega qui.
+ */
+function primaVoltaCronaca(chiave) { void chiave; }
 /** Lo stato della cronaca per il salvataggio (Save.statoCronaca). */
 const statoCronaca = () => (cronacaStato && carta ? { seme: carta.seme, passo0: cronacaPasso0, stato: cronacaStato } : null);
 
@@ -3292,6 +3305,7 @@ function controllaBorghiNemici() {
       if (qui.nuovo) annotaCronaca(frasePolitica(qui.casata));
     }
     // G4: un borgo assediato tiene chiuse le porte a tutti; la stima bassa chiama le guardie anche senza nemici.
+    if (r.luogo.tipo === 'rocca') borgoCambiato(r.luogo);
     const as = casate.assedioDi?.(r.luogo.id);
     if (as) { respingiAssedio(r.luogo, as); return; }
     const cg = r.luogo.tipo === 'rocca' ? casate.perLuogo(r.luogo.id) : null;
