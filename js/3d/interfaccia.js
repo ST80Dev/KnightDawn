@@ -1107,7 +1107,8 @@ export function creaCombattimento(opzioni = {}) {
   /**
    * @param {{ titolo: string, nota?: string,
    *   cavaliere: { nome: string, titolo?: string, salute: {cur:number,max:number}, forza: {cur:number,max:number},
-   *     volonta: {cur:number,max:number}, equip: Object<string,string|null>, cavallo?: string|null },
+   *     volonta: {cur:number,max:number}, equip: Object<string,string|null>, cavallo?: string|null,
+ *     seguito?: [{ nome, ruolo, salute }] },
    *   nemico: { nome: string, tipo: string, categoria?: string, numerosita?: string, descr?: string, pericolo?: number },
    *   round: number, roundMax: number, minuti: number, slancio: number, soglia: number,
    *   cronaca: { testo: string, segno?: 'piu'|'meno'|'' }[],
@@ -1142,7 +1143,9 @@ export function creaCombattimento(opzioni = {}) {
       + `<section class="lato cavaliere">${sagomaCavaliere(k.equip)}<div class="nome">${_esc(k.nome)}</div>`
       + `<div class="sotto">${_esc(k.titolo ?? '')}</div>`
       + _barra('Salute', k.salute, 'salute') + _barra('Forza', k.forza) + _barra('Volontà', k.volonta)
-      + `<div class="equip">${eq.length ? eq.map((x) => `<span>${_esc(x)}</span>`).join('') : '<span class="vuoto">a mani nude</span>'}</div></section>`
+      + `<div class="equip">${eq.length ? eq.map((x) => `<span>${_esc(x)}</span>`).join('') : '<span class="vuoto">a mani nude</span>'}</div>`
+      + (k.seguito?.length ? `<div class="seguito">${k.seguito.map((m) => `<span class="${m.salute <= 0 ? 'caduto' : ''}">${_esc(m.nome)} <i>${_esc(m.ruolo)} · ${Math.ceil(m.salute)}</i></span>`).join('')}</div>` : '')
+      + '</section>'
       + '<section class="centro">'
       + `<div class="round">${v.round ? `Round ${v.round} di ${v.roundMax}` : `Fino a ${v.roundMax} Round`} · ${v.minuti} minuti</div>`
       + `<div class="slancio"><div class="fune">${tacca(S)}${tacca(-S)}<b style="left:${pos.toFixed(1)}%"></b></div>`

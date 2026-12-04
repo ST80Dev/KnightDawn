@@ -53,6 +53,7 @@ import { creaPersone } from './persone3d.js';
 import { semeDaTesto, completa } from '../mondo/rumore.js';
 import { creaCielo, posizioneSole, visibilitaDelGiorno } from './cielo.js';
 import { creaMusica } from './musica.js';
+import { creaSeguito3d } from './seguito3d.js';
 import { creaProfilatore, creaPercorso, GRUPPI, FAMIGLIE, BUDGET_GPU, BUDGET_GPU_BORGO, RAGGIO_BORGO, budgetDi, creaQualita, edificioPerMateriale } from './prestazioni.js';
 
 const LONTANO = 130000;                   // m: distanza massima disegnata dalla camera
@@ -686,7 +687,7 @@ function dormiInCapanna(ospite) {
 }
 
 function dormiAllAperto(fuoco, perche = '') {
-  const prima = Knight.forza.cur, stato = istantanea();
+  const prima = Knight.forza.cur, stato = istantanea(), primaSalute = Knight.salute.cur;
   const freddo = scenaAttuale?.tipo === 'mondo' && FUOCO.freddi.has(biomaQui());
   const passi = Calendar.avanzaFinoA(0);
   Knight.riposaPassi(passi);
@@ -696,6 +697,7 @@ function dormiAllAperto(fuoco, perche = '') {
   const finita = Knight.controllaTorcia(adessoPassi());   // a Prima la torcia è consumata
   if (finita) p.testi.push(finita);
   if (fuoco && fuocoCampo) fuocoCampo.f.spegni();         // al risveglio resta la cenere
+  seguito3d.dopoSonno(primaSalute);                       // G5: il seguito dorme con te
   messaggio(`Dormi ${fuoco ? 'accanto al fuoco' : 'all\'addiaccio'} fino a Prima (${_ore(passi)})${_guadagno(prima)}${p.testi.length ? ' ' + p.testi.join(' ') : ''}`);
   const titolo = fuoco ? 'La notte accanto al fuoco' : 'La notte all\'addiaccio';
   const frasi = fuoco
@@ -707,7 +709,7 @@ function dormiAllAperto(fuoco, perche = '') {
   // Un incontro nel sonno (solo dove gli incontri sono attivi, fuori dai borghi): meno spesso al fuoco, e niente timidi.
   const k = knight.stato, o = _origine();
   const S = Combat.INCONTRI.sonno;
-  const bestia = incontriAttivi() && nelMondo() && !vicinoAiLuoghi(o.cx + k.x, o.cz + k.z) && Math.random() < (fuoco ? S.fuoco : S.addiaccio)
+  const bestia = incontriAttivi() && nelMondo() && !vicinoAiLuoghi(o.cx + k.x, o.cz + k.z) && Math.random() < (fuoco ? S.fuoco : S.addiaccio) * Seguito.fattoreIncontriSonno()
     ? Combat.pescaIncontro({ bioma: biomaQui(), momento: 'notte', veglia: inStoria() && Calendar.inVeglia, primaSangue: Knight.primaSangue, luce: fuoco })
     : null;
   raccontaAzione({ titolo, frasi, prima: stato, dopo: istantanea() }).then((fatto) => {
@@ -805,6 +807,7 @@ const AZIONI_TASTO = [
       riga: personaVicina.viaggio ? parlaPerStrada(personaVicina) : personaVicina.riga ?? abitanti.riga(personaVicina) }) },
   { nome: 'porta', pronta: () => portaVicina, esegui: () => apriCronista(portaVicina, portaLuogo) },
   { nome: 'imbarca', pronta: () => approdoVicino, esegui: () => imbarcati(approdoVicino) },
+  { nome: 'covo', pronta: () => covoVicino, esegui: () => seguito3d.apriCovo(covoVicino) },   // G5: rovine, abbandonati, grotte
   { nome: 'sella', pronta: () => cavallo && !sella.passaggio && (Knight.inSella || cavalloVicino()), esegui: () => montaOSmonta() },
 ];
 // ─── «Imbarcati» al molo (G2, passo 4) ────────────────────────────────────────────────────────────────────────────
@@ -833,12 +836,14 @@ function imbarcati(lista) {
       { testo: 'Annulla', scegli: () => cartaViaggio.chiudi() }] });
 }
 let portaVicina = null;                    // { nome, tipo, porta } dell'edificio vicino, o null
+let covoVicino = null;                     // G5: il luogo da covo vicino (seguito3d.js), o null
 let portaLuogo = null;                     // il luogo (carta.luoghi, o { sito } per un villaggio) dell'edificio vicino
 let _invitoPorta = null;
 function cercaPortaVicina() {
   portaVicina = null;
   personaVicina = null;
   approdoVicino = null;
+  covoVicino = null;
   if (!knight || cronista || percorso || sella.passaggio) {
     if (_invitoPorta) _invitoPorta.hidden = true;
     cartelloVicino = null; aggiornaPannelloCartello();
@@ -868,11 +873,14 @@ function cercaPortaVicina() {
   cartelloVicino = cartelli?.vicino(st.x, st.z, PANNELLO_CARTELLO.distanza) ?? null;
   aggiornaPannelloCartello();
   approdoVicino = !personaVicina && !portaVicina ? cercaApprodo() : null;
-  _invitoPorta.hidden = !portaVicina && !personaVicina && !monta && !approdoVicino;
+  covoVicino = !personaVicina && !portaVicina && !approdoVicino && nelMondo()
+    ? seguito3d.sitoVicino(scenaAttuale.cx + st.x, scenaAttuale.cz + st.z) : null;
+  _invitoPorta.hidden = !portaVicina && !personaVicina && !monta && !approdoVicino && !covoVicino;
   if (personaVicina) _invitoPorta.textContent = `${PORTA.nomeTasto}: parla — ${personaVicina.nome}`;
   else if (portaVicina) _invitoPorta.textContent = `${PORTA.nomeTasto}: entra — ${portaVicina.nome}`;
   else if (approdoVicino) _invitoPorta.textContent = `${PORTA.nomeTasto}: imbarcati — ${approdoVicino.length === 1
     ? `${NOMI_PASSAGGIO[approdoVicino[0].t.tipo]} per ${metaNave(approdoVicino[0]).nome}` : 'scegli la barca'}`;
+  else if (covoVicino) _invitoPorta.textContent = `${PORTA.nomeTasto}: ${seguito3d.invito(covoVicino)}`;
   else if (monta) _invitoPorta.textContent = `${PORTA.nomeTasto}: monta in sella`;
 }
 
@@ -897,14 +905,21 @@ const cartaCronista = creaCartaCronista({
     setTimeout(() => { if (!cartaCronista.aperta && !_sceltaViaggio) _fazioneEvento = null; }, 0); },   // evento in terra nemica chiuso con Esc
 });
 const ESCI = { testo: 'Esci', scegli: () => cartaCronista.chiudi() };
+// G5: seguito e covi (js/3d/seguito3d.js; regole in js/seguito.js). Funzioni sue, qui solo gli agganci.
+const seguito3d = creaSeguito3d({ carta: () => carta, casate: () => casate, cartaCronista, ESCI,
+  annotaCronaca: (t) => annotaCronaca(t), annotaNotizia: (doc) => annotaNotizia(doc), salvaOra: () => salvaOra(), giornoDiGioco: () => giornoDiGioco(),
+  inStoria: () => inStoria(), signoreAttuale: () => signoreAttuale(), diCasa: (c) => diCasa(c), provaFinita: () => provaFinita(),
+  messaggio: (t) => messaggio(t), cartaAperta: () => !!cronista || cartaCronista.aperta,
+  posizione: () => (nelMondo() ? { x: scenaAttuale.cx + knight.stato.x, z: scenaAttuale.cz + knight.stato.z } : null),
+  bioma: () => (nelMondo() ? biomaQui() : null), dormiNelBorgo: (o) => dormiNelBorgo(o), riapriDiario: () => diario.apri('seguito') });
 
 /** Nome della casata della rocca di partenza (dal seme; G3 lo riprenderà). */
 const nomeCasata = () => casataPartenza()?.nome ?? (typeof vegliaNomeCasata === 'function' ? vegliaNomeCasata(carta?.seme ?? 0) : 'la casata');
 const casataPartenza = () => { const c = casate?.casate.find((x) => x.partenza); return c ? { id: c.id, nome: c.nome } : null; };
 
 /** Dormire fino a Prima in un luogo del borgo (stalla, taverna): come R di sera, più i bonus del letto. */
-function dormiNelBorgo({ dove, forza = 0, salute = 0 }) {
-  const prima = Knight.forza.cur;
+function dormiNelBorgo({ dove, forza = 0, salute = 0, alloggio = false }) {
+  const prima = Knight.forza.cur, primaSalute = Knight.salute.cur;
   const passi = Calendar.avanzaFinoA(0);
   Knight.riposaPassi(passi);
   Knight.forza.cur = Math.min(Knight.forza.max, Knight.forza.cur + forza);
@@ -914,6 +929,7 @@ function dormiNelBorgo({ dove, forza = 0, salute = 0 }) {
   if (p.digiuno) Knight.forza.cur = prima;                 // a stomaco vuoto il sonno non ristora
   const finita = Knight.controllaTorcia(adessoPassi());
   if (finita) p.testi.push(finita);
+  seguito3d.dopoSonno(primaSalute, { alloggio });       // G5: il seguito dorme con te
   tiraSonnoCasuale(dove);
   return `Dormi ${dove} fino a Prima (${_ore(passi)})${_guadagno(prima)}${p.testi.length ? ' ' + p.testi.join(' ') : ''}`;
 }
@@ -1193,6 +1209,7 @@ function diarioSezione(id) {
       blocchi: [{ cronaca: Knight.cronaca.slice(-18).reverse(), vuota: 'Ancora nessuna pagina: la cronaca comincia con la prima fatica.' }] };
   }
   if (id === 'casate') return diarioCasate();
+  if (id === 'seguito') return seguito3d.sezioneDiario();
   if (id === 'notizie') return diarioNotizie();
   // Luoghi conosciuti: rocche e siti già visti (in Storia, nebbia della conoscenza), dal più vicino.
   if (!carta || !knight || scenaAttuale?.tipo !== 'mondo') return { blocchi: [{ testo: 'Qui il mondo non ha nomi da segnare.' }] };
@@ -1561,6 +1578,7 @@ function aggiornaAvvisi(dt) {
   aggiornaLivrea();                              // colori e stemma: solo quando cambiano signore, insegne o Onore
   iniziaPolitica();                              // G3: ciò che il garzone sa di chi comanda dove (una volta)
   controllaServizio();                           // G3 passo 3: prova, paga del signore
+  seguito3d.controlla();                         // G5: paghe del seguito, custodi dei covi, stalle degli osti
   controllaBorghiNemici();                       // G3 passo 3: porte chiuse ai colori nemici, riconoscimento
   controllaIncarichi();
   controllaNotizie();                            // G4: notizie che arrivano nei luoghi e fatti visti di persona
@@ -1654,7 +1672,7 @@ function mostraEvento(ev, luogo) {
     titolo,
     testo: testoDi(ev.text, ctx),
     nota: `${Calendar.oraCanonica()} · ${Knight.oro} oro · Forza ${Math.ceil(Knight.forza.cur)}`,
-    opzioni: [...opzioniIncarichi(ruoloAperto), ...opzioniCasata(edificioAperto, luogo), ...ev.options.filter((o) => !o.mostra || o.mostra(ctx)).map((o) => ({
+    opzioni: [...opzioniIncarichi(ruoloAperto), ...opzioniCasata(edificioAperto, luogo), ...seguito3d.opzioniPorta(edificioAperto, luogo), ...ev.options.filter((o) => !o.mostra || o.mostra(ctx)).map((o) => ({
       testo: testoDi(o.text, ctx), etichetta: typeof o.prereqLabel === 'function' ? o.prereqLabel(ctx) : o.prereqLabel,
       disponibile: !o.prereq || !!o.prereq(ctx),
       scegli: () => scegliOpzione(ev, o, luogo),
@@ -1926,7 +1944,7 @@ function apriCronista(e, luogo = null) {
   const caso = chiusa ? null : eventoCasualeAllaPorta(ruoloAperto, luogoAperto);
   if (caso) { mostraEventoCasuale(caso, () => apriCronista(e, luogo)); return; }
   if (ev) { mostraEvento(ev, luogo); return; }
-  const inc = [...opzioniIncarichi(ruoloAperto), ...opzioniCasata(e.tipo, luogo), ...opzioniOste(e, luogo)];
+  const inc = [...opzioniIncarichi(ruoloAperto), ...opzioniCasata(e.tipo, luogo), ...opzioniOste(e, luogo), ...seguito3d.opzioniPorta(e.tipo, luogo)];
   const nota = inc.length ? null : Calendar.inVeglia && e.porta
     ? 'Qui nessuno ha lavoro per un garzone che non conosce.'
     : e.nota ?? (e.porta ? 'Le azioni di questo luogo arriveranno con le missioni.' : null);
@@ -2281,7 +2299,7 @@ function combatti({ enemy, terrain = null, veglia = Calendar.inVeglia, slancio =
       titolo: `Scontro: ${e.nome}`,
       nota: `${Calendar.oraCanonica()} · ${NOMI_BIOMI[st.terrain] ?? 'terre ignote'} · ${st.minutiRound} minuti per Round`,
       cavaliere: { nome: Knight.nome, titolo: Knight.titolo, salute: Knight.salute, forza: Knight.forza, volonta: Knight.volonta,
-        equip: Knight.equip, cavallo: Knight.isMounted() ? Knight.cavallo?.nome : null },
+        equip: Knight.equip, cavallo: Knight.isMounted() ? Knight.cavallo?.nome : null, seguito: Seguito.vista() },
       nemico: { nome: e.nome, tipo: e.tipo, categoria: e.categoria, numerosita: e.numerosita, descr: e.descr, pericolo: pericoloDi(e.sfida ?? 10) },
       round: st.round, roundMax: st.roundMax, minuti: st.round * st.minutiRound, slancio: st.slancio, soglia: Combat.SLANCIO_VITTORIA,
       cronaca,
@@ -2767,7 +2785,9 @@ function contaPercorso() {
   if (d < 1e-6) return;
   // In sella: Forza della camminata (×0,7 con isMounted), la fatica dell'andatura la paga il cavallo (vigore)
   const andatura = k.velocita < 0 || Knight.inSella ? 'camminata' : k.andatura;   // all'indietro si va al passo
+  const f0 = Knight.forza.cur;
   Knight.consumaForzaMetri(d, salita, andatura);
+  if (seguito3d.fattoreForza < 1) Knight.forza.cur += (f0 - Knight.forza.cur) * (1 - seguito3d.fattoreForza);   // G5: l'Ombra trova la via
   if (Knight.inSella && cavallo) Knight.consumaVigoreMetri(d, cavallo.stato.andatura);
   if (d < 30) cercaIncontro(d);            // un salto (cambio di Scena, risveglio) non è cammino
 }
