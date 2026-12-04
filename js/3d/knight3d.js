@@ -987,13 +987,21 @@ function buildCorpoUnico(abito) {
     { y: T + 0.31, rx: 0.04, zf: 0.042, zb: 0.058 },
   ];
 
-  const barba = (y, f) => y < T + 0.15 && y > T + 0.07 && f > -0.25;
+  // Colori sfumati fra i vertici: la barba svanisce verso la nuca, i capelli scendono sotto le orecchie e si perdono
+  // sul collo (richiesta dell'utente, 4/12/2026).
+  const ss = (a, b, v) => { const t = THREE.MathUtils.clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const coloreTesta = (x, y, z, f) => {
+    if (y > T + 0.128 && y < T + 0.142 && Math.abs(x) < 0.025 && f > 0.8) return K.labbra;
+    const c = K.pelleOmbra.clone().lerp(K.pelle, ss(T + 0.03, T + 0.09, y));
+    const barba = (1 - ss(T + 0.13, T + 0.165, y)) * ss(T + 0.055, T + 0.085, y) * ss(-0.45, 0.1, f);
+    c.lerp(K.barba, barba);
+    const nuca = ss(0.0, 0.5, -f) * ss(T + 0.04, T + 0.13, y);               // dietro: fin sotto le orecchie, sfumati
+    const sopra = ss(T + 0.2, T + 0.235, y) * (1 - ss(0.35, 0.65, f));        // sopra la fronte e ai lati, sotto il cappello
+    return c.lerp(K.capelli, Math.max(nuca, sopra));
+  };
   B.solido(testaAnelli, { seg: 20,
     peso: (x, y) => giuntura(y, T + 0.02, 0.04, I(testa), I(busto)),
-    colore: (x, y, z, f) => (barba(y, f) ? (y > T + 0.128 && y < T + 0.142 && Math.abs(x) < 0.025 && f > 0.8 ? K.labbra : K.barba)
-      : y > T + 0.215 && f < 0.55 ? K.capelli
-        : y > T + 0.12 && f < -0.15 ? K.capelli
-          : y < T + 0.07 ? K.pelleOmbra : K.pelle) });
+    colore: coloreTesta });
   const pTesta = uno(testa);
   // naso, orecchie, occhi, sopracciglia, baffi: masse che si leggono da lontano
   B.ellissoide([0, T + 0.172, 0.104], [0.016, 0.03, 0.02], { seg: 8, anelli: 5, peso: pTesta, colore: () => K.pelle });
