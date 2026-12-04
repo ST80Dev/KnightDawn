@@ -1721,6 +1721,143 @@ Incarichi.registra({
   fallimento: { testo: 'Il processo si è fatto senza di te.', esperienza: 1 },
 });
 
+// ═══ G6: addestramento dell'apprendista e cura dei covi (genere; agganci del seguito di G5 in js/seguito.js) ═════
+// serveApprendista: solo con un apprendista vivo. Tappa dove: { covo: true }: il covo del cavaliere più vicino.
+// ricompensa.insegna: punti di crescita all'apprendista; ricompensa.covo: struttura e/o oro per il custode.
+
+// ─── La lezione del maestro d'armi (borgo, sala d'armi) ─────────────────────
+Incarichi.registra({
+  id: 'errante.lezione', fase: 'errante', titolo: 'La lezione del maestro d\'armi', rischio: 1, genere: 'addestramento', serveApprendista: true,
+  offerta: {
+    dove: { porta: 'saladarmi', luogo: 'borgo' }, chi: 'Il maestro d\'armi', prob: 0.4, durata: 5,
+    testo: 'Il maestro d\'armi guarda il tuo apprendista dalla testa ai piedi. «Tiene la spada come una zappa. Dammelo per un giorno, e tu resta a guardare: certe cose si imparano meglio se il cavaliere le rifà davanti a lui.»',
+    accetta: 'Restare per la lezione',
+  },
+  scadenza: 2 * 24 * 60,
+  inizio: 'cortile',
+  tappe: {
+    cortile: {
+      dove: { porta: 'saladarmi' }, ore: 'giorno', proposito: 'Tornare in sala d\'armi per la lezione dell\'apprendista.',
+      titolo: 'Nel cortile', testo: 'Il maestro mette in mano al ragazzo una spada di legno, e a te una vera. «Tu attacchi piano. Lui para. Poi si cambia.»',
+      opzioni: [
+        { text: 'Fare la lezione fino a sera (8 ore)', minuti: 480, effects: [{ type: 'forza', delta: -15 }], vai: 'riuscito',
+          reply: 'A sera il ragazzo ha le mani piene di vesciche, ma para dritto.' },
+        { text: 'Lasciarlo al maestro e pagare la giornata (4 oro)', prereq: ctx => ctx.knight.oro >= 4, prereqLabel: '(servono 4 oro)', minuti: 60,
+          effects: [{ type: 'oro', delta: -4 }], vai: 'riuscito', ricompensa: { esperienza: 2, insegna: 6 }, reply: 'Il maestro intasca e si rimbocca le maniche.' },
+        NON_ORA,
+      ],
+    },
+  },
+  ricompensa: { esperienza: 4, insegna: 10 },
+  fallimento: { testo: 'La lezione è saltata.', esperienza: 0 },
+});
+
+// ─── Il cinghiale dei campi (villaggio, locanda) ─────────────────────────────
+Incarichi.registra({
+  id: 'errante.caccia', fase: 'errante', titolo: 'Il cinghiale dei campi', rischio: 2, genere: 'addestramento', serveApprendista: true, perLuogo: true,
+  offerta: {
+    dove: { porta: 'taverna', luogo: 'villaggio' }, chi: 'L\'oste', prob: 0.35, durata: 4,
+    testo: 'L\'oste indica il tuo apprendista con il mento. «Un cinghiale ci rovina i campi da una settimana. Il ragazzo è giovane, ma una caccia insegna più di dieci lezioni. Se lo prendete, la carne è vostra e qualcosa ve lo diamo.»',
+    accetta: 'Andare a caccia',
+  },
+  scadenza: 3 * 24 * 60,
+  inizio: 'campi',
+  tappe: {
+    campi: {
+      dove: { fuori: true, oltre: 600 }, ore: 'giorno', proposito: 'Cercare il cinghiale nei campi, con l\'apprendista.',
+      titolo: 'Le orme', testo: 'Fango smosso, spighe a terra, orme profonde. Il ragazzo stringe la lancia e ti guarda: tocca a lui o a te?',
+      opzioni: [
+        { text: 'Lasciare che guidi lui la caccia', minuti: 90,
+          caso: [{ p: 0.6, vai: 'cinghiale', reply: 'Il ragazzo legge le orme meglio di quanto credessi. Il cinghiale è nel canneto.' },
+                 { p: 0.4, vai: 'perso', reply: 'Il ragazzo segue le orme sbagliate per un\'ora.' }] },
+        { text: 'Guidare tu, e fargli vedere come si fa', minuti: 60, vai: 'cinghiale', ricompensa: { oro: 4, esperienza: 6, insegna: 5 } },
+      ],
+    },
+    perso: {
+      dove: { qui: true }, proposito: 'La pista persa.',
+      titolo: 'La pista persa', testo: 'Il ragazzo è rosso in faccia. «Erano queste, giuro.» Il sole cala.',
+      opzioni: [
+        { text: 'Insegnargli a ritrovare la pista (1 ora)', minuti: 60, vai: 'cinghiale', reply: 'Ritornate sui vostri passi, piano. Ecco le orme giuste.' },
+        { text: 'Lasciar perdere per oggi', vai: 'fallito' },
+      ],
+    },
+    cinghiale: {
+      dove: { qui: true }, proposito: 'Il cinghiale.',
+      titolo: 'Il cinghiale', testo: 'Il cinghiale esce dal canneto a testa bassa. Il ragazzo è un passo dietro di te.',
+      opzioni: [
+        { text: 'Affrontarlo', combat: { enemy: 'bestie.cinghiale', vittoria: 'riuscito', stallo: 'fallito', fuga: 'fallito', altrimenti: 'fallito' } },
+      ],
+    },
+  },
+  ricompensa: { oro: 4, esperienza: 8, insegna: 12 },
+  fallimento: { testo: 'Il cinghiale è ancora nei campi. Il ragazzo, almeno, ha visto com\'è.', esperienza: 2, insegna: 3 },
+});
+
+// ─── I lupi intorno al covo (locanda di un luogo abitato vicino a un covo) ───
+Incarichi.registra({
+  id: 'errante.covolupi', fase: 'errante', titolo: 'I lupi intorno al covo', rischio: 2, genere: 'covo',
+  offerta: {
+    dove: { porta: 'taverna', luogo: 'abitato' }, chi: 'Un garzone', prob: 0.35, durata: 5,
+    testo: 'Un garzone infangato ti ferma sulla porta. «Mi manda il custode del vostro covo. Ci sono lupi, di notte: hanno già sbranato una capra, e i cavalli non dormono più.»',
+    accetta: 'Andare al covo',
+  },
+  scadenza: 4 * 24 * 60,
+  inizio: 'covo',
+  tappe: {
+    covo: {
+      dove: { covo: true, entro: 15000 }, ore: 'notte', proposito: 'Andare al covo di notte, quando arrivano i lupi.',
+      titolo: 'Al covo', testo: 'Il custode ti aspetta con una lanterna. «Vengono da quella parte, dopo mezzanotte.» Dal bosco, un ululato.',
+      opzioni: [
+        { text: 'Aspettarli fuori, con la spada', combat: { enemy: 'bestie.branco', vittoria: 'riuscito', stallo: 'recinto', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Rinforzare il recinto e accendere fuochi (Forza −20)', minuti: 180, effects: [{ type: 'forza', delta: -20 }], vai: 'recinto' },
+      ],
+    },
+    recinto: {
+      dove: { qui: true }, proposito: 'Il recinto.',
+      titolo: 'Il recinto', testo: 'I lupi girano intorno ai fuochi fino all\'alba, poi se ne vanno. Torneranno, ma il recinto adesso tiene.',
+      opzioni: [{ text: 'Lasciare al custode di che comprare legna (5 oro)', prereq: ctx => ctx.knight.oro >= 5, prereqLabel: '(servono 5 oro)',
+        effects: [{ type: 'oro', delta: -5 }], vai: 'riuscito', ricompensa: { esperienza: 6, covo: { struttura: 'stalla', cassa: 5 } } },
+        { text: 'Andartene all\'alba', vai: 'riuscito', ricompensa: { esperienza: 4 } }],
+    },
+  },
+  ricompensa: { esperienza: 10, onore: 1, covo: { struttura: 'stalla' } },
+  fallimento: { testo: 'I lupi hanno sbranato un cavallo del covo. Il custode non dice niente, ma ti guarda.', esperienza: 2 },
+});
+
+// ─── Il tetto del covo (locanda di un luogo abitato vicino a un covo) ────────
+Incarichi.registra({
+  id: 'errante.covotetto', fase: 'errante', titolo: 'Il tetto del covo', rischio: 1, genere: 'covo',
+  offerta: {
+    dove: { porta: 'taverna', luogo: 'abitato' }, chi: 'Il carrettiere', prob: 0.35, durata: 5,
+    testo: '«Siete voi quello del covo?» Il carrettiere si toglie il cappello. «Il vostro custode dice che il temporale ha scoperchiato mezzo tetto. Servono travi, e al mulino ne hanno.»',
+    accetta: 'Pensarci tu',
+  },
+  scadenza: 5 * 24 * 60,
+  inizio: 'mulino',
+  tappe: {
+    mulino: {
+      dove: { sito: ['mulino', 'villaggio'], entro: 12000 }, ore: 'giorno', proposito: 'Procurarsi le travi per il tetto del covo.',
+      titolo: 'Le travi', testo: 'Il mugnaio ha travi buone, accatastate dietro la macina. «Quattro oro, e ve le porta mio figlio col carro. O le caricate voi.»',
+      opzioni: [
+        { text: 'Pagare il carro (4 oro)', prereq: ctx => ctx.knight.oro >= 4, prereqLabel: '(servono 4 oro)', effects: [{ type: 'oro', delta: -4 }], minuti: 30, vai: 'covo' },
+        { text: 'Caricarle tu (Forza −25)', minuti: 120, effects: [{ type: 'forza', delta: -25 }], vai: 'covo' },
+        NON_ORA,
+      ],
+    },
+    covo: {
+      dove: { covo: true, entro: 15000 }, ore: 'giorno', proposito: 'Portare le travi al covo e rifare il tetto.',
+      titolo: 'Il tetto', testo: 'Il custode ha già tolto le tegole rotte. Con le travi, in due, il tetto si rifà in un giorno.',
+      opzioni: [
+        { text: 'Lavorare con lui fino a sera (6 ore)', minuti: 360, effects: [{ type: 'forza', delta: -15 }], vai: 'riuscito' },
+        { text: 'Lasciare le travi e pagargli un aiuto (3 oro)', prereq: ctx => ctx.knight.oro >= 3, prereqLabel: '(servono 3 oro)', effects: [{ type: 'oro', delta: -3 }],
+          minuti: 30, vai: 'riuscito', ricompensa: { esperienza: 3, covo: { struttura: 'alloggio' } } },
+      ],
+    },
+  },
+  ricompensa: { esperienza: 6, covo: { struttura: 'alloggio', cassa: 2 } },
+  fallimento: { testo: 'Il tetto del covo è rimasto aperto. La pioggia ha bagnato il deposito.', esperienza: 1 },
+});
+
 // ═══ G6: capitoli d'arco (arco al posto di offerta: li avvia la macchina degli archi, js/archi.js e js/data/archi.js) ═══
 // Non si offrono, non scadono, non si rinunciano. Origine: il luogo del capitolo (apre.luogo in archi.js).
 
