@@ -52,7 +52,7 @@ import { creaPersone } from './persone3d.js';
 import { semeDaTesto, completa } from '../mondo/rumore.js';
 import { creaCielo, posizioneSole, visibilitaDelGiorno } from './cielo.js';
 import { creaMusica } from './musica.js';
-import { creaProfilatore, creaPercorso, GRUPPI, FAMIGLIE, BUDGET_GPU, budgetDi, creaQualita, edificioPerMateriale } from './prestazioni.js';
+import { creaProfilatore, creaPercorso, GRUPPI, FAMIGLIE, BUDGET_GPU, BUDGET_GPU_BORGO, RAGGIO_BORGO, budgetDi, creaQualita, edificioPerMateriale } from './prestazioni.js';
 
 const LONTANO = 130000;                   // m: distanza massima disegnata dalla camera
 const PARAMETRI = new URL(window.location.href).searchParams;
@@ -4695,6 +4695,12 @@ function puntoDelGiro() {
   return [`punto del giro: ${x}, ${z}${PUNTO_PROVA ? ` (&punto=${PUNTO_PROVA})` : ''} · per rifarlo qui: ?seme=${carta?.seme}&prova&centro=${x},${z}`,
     avvisoPuntoProva];
 }
+// Budget del giro: quello dei borghi se il giro parte entro RAGGIO_BORGO dal centro di una rocca (docs/PRESTAZIONI.md).
+function budgetDelGiro() {
+  if (!partenzaGiro || !carta?.luoghi) return BUDGET_GPU;
+  const { x, z } = partenzaGiro;
+  return rocche.some((r) => r.luogo && Math.hypot(r.luogo.x - x, r.luogo.z - z) < RAGGIO_BORGO) ? BUDGET_GPU_BORGO : BUDGET_GPU;
+}
 function fineDelPercorso() {
   const st = percorso.statistiche();
   if (percorso.interrotto || !st) {
@@ -4705,6 +4711,7 @@ function fineDelPercorso() {
     return;
   }
   const P = profilatore.info, buf = renderer.getDrawingBufferSize(_dimBuffer);
+  const B = budgetDelGiro();
   const righe = [
     `Knight Dawn — percorso di prova (${new Date().toISOString().slice(0, 16).replace('T', ' ')})`,
     `scheda: ${P.scheda}`,
@@ -4734,10 +4741,11 @@ function fineDelPercorso() {
       const m = profilatore.media(g), b = budgetDi(g);
       return `  ${g}: ${fmtMs(m)}${b != null ? ` · budget ${fmt(b, 1)}${m && m.media > b ? '  ⚠ oltre il budget' : ''}` : ''}`;
     }),
+    ...(B === BUDGET_GPU_BORGO ? [`  (giro nel borgo: budget del borgo, edifici ${fmt(B.edifici, 1)} e vegetazione ${fmt(B.vegetazione, 1)})`] : []),
     ...Object.entries(FAMIGLIE).map(([chiave, gruppi]) => {
       const v = gruppi.reduce((s, g) => s + (profilatore.media(g)?.media || 0), 0);
-      return `  ${chiave === 'resto' ? 'acqua, cielo ed effetti' : chiave} in tutto: ${fmt(v, 1)} ms · budget ${fmt(BUDGET_GPU[chiave], 1)}`
-        + (v > BUDGET_GPU[chiave] + 0.05 ? '  ⚠ oltre il budget' : '');
+      return `  ${chiave === 'resto' ? 'acqua, cielo ed effetti' : chiave} in tutto: ${fmt(v, 1)} ms · budget ${fmt(B[chiave], 1)}`
+        + (v > B[chiave] + 0.05 ? '  ⚠ oltre il budget' : '');
     }),
   ];
   // Gli oggetti più pesanti (triangoli disegnati, istanze comprese): per capire se qualcosa si duplica.
