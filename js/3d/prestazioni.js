@@ -25,6 +25,10 @@ export const FAMIGLIE = {
 };
 /** Budget in ms di GPU (docs/PRESTAZIONI.md, «Obiettivi e budget», approvati dall'utente); vegetazione complessiva. */
 export const BUDGET_GPU = { terreno: 4.5, vegetazione: 6.5, edifici: 1.5, personaggi: 1.5, resto: 1.5, totale: 15.5 };
+/** Nei borghi (deciso dall'utente il 04/12/2026): gli edifici riempiono la vista e la vegetazione è poca; stesso totale. */
+export const BUDGET_GPU_BORGO = { ...BUDGET_GPU, edifici: 2.5, vegetazione: 5.5 };
+/** Raggio (m) dal centro di una rocca entro cui un giro di prova conta come «nel borgo». */
+export const RAGGIO_BORGO = 600;
 /** Budget di un gruppo (i gruppi «ter. …» e «veg. …» condividono quello della famiglia: null = vedi la somma). */
 /** Gruppo di una mesh di edifici dal suffisso del nome (`…-pietra`, `borgo-mattone`, `rocca-tetto`…). */
 export function edificioPerMateriale(nome) {

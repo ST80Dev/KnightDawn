@@ -1,0 +1,97 @@
+#!/usr/bin/env node
+// Knight Dawn — verifica del mondo che si muove (js/mondo/cronaca.js), in Node, senza browser.
+//   node tools/verifica_cronaca.js                 30 semi (570549 e 1…29), 10 Luci ciascuno
+//   node tools/verifica_cronaca.js 570549,7 --luci 20 --fatti    solo quei semi, più Luci, stampa i fatti grandi
+// Controlli: nessuna casata sparisce del tutto né restano poche casate; nessuna casata ingoia il mondo; le guerre
+// finiscono; la mappa politica cambia ma non impazzisce; deterministico (stesso seme, stessi fatti); lo stato si
+// salva e riprende (JSON) senza cambiare la storia. Esce con 1 se qualcosa non va.
+'use strict';
+const path = require('path');
+const RADICE = path.join(__dirname, '..');
+const argv = process.argv.slice(2);
+const elenco = argv.find((a) => /^\d/.test(a) && !argv[argv.indexOf(a) - 1]?.startsWith('--'));
+const SEMI = elenco ? elenco.split(',').map(Number) : [570549, ...Array.from({ length: 29 }, (_, i) => i + 1)];
+const LUCI = argv.includes('--luci') ? Number(argv[argv.indexOf('--luci') + 1]) || 10 : 10;
+const STAMPA = argv.includes('--fatti');
+// Soglie dei controlli [DA BILANCIARE con la simulazione]
+const SOGLIE = { viveMinime: 0.6, quotaMassima: 0.4, quotaCrescita: 2, crescitaMassima: 3, guerraMassima: 900, cambioPerLuceMassimo: 0.25,
+  cambioTotaleMinimo: 0.03, fattiPerDiarioMax: 25, guerrePerLuceMin: 0.3 };
+
+(async () => {
+  const imp = (f) => import(path.join(RADICE, 'js/mondo', f));
+  const [{ generaCarta }, { aggiungiLuoghi }, { aggiungiStrade }, { fiumiFini }, { aggiungiSiti, completaSiti }, { aggiungiNomi },
+    { generaCasate }, C] = await Promise.all(['carta.js', 'luoghi.js', 'strade.js', 'scena.js', 'siti.js', 'nomi.js', 'fazioni.js', 'cronaca.js'].map(imp));
+  const giorni = LUCI * C.CRONACA.anno;
+  let falliti = 0;
+  const tot = { tipi: {}, vive: [], cambio: [], guerre: [], durate: [], quote: [], fattiDiario: [], ms: [] };
+  for (const seme of SEMI) {
+    const carta = completaSiti(aggiungiStrade(aggiungiSiti(aggiungiLuoghi(fiumiFini(generaCarta(seme))))));
+    aggiungiNomi(carta);
+    const f = generaCasate(carta);
+    const t0 = performance.now();
+    const s = C.iniziaCronaca(carta, f);
+    const terra0 = C.territorioCronaca(s, carta, f);
+    const errori = [], fatti = [];
+    let prima = terra0, cambioMax = 0;
+    for (let l = 1; l <= LUCI; l++) {
+      fatti.push(...C.avanzaCronaca(s, carta, f, l * C.CRONACA.anno));
+      const t = C.territorioCronaca(s, carta, f);
+      let n = 0, terra = 0;
+      for (let k = 0; k < t.length; k++) { if (t[k] !== -1 || prima[k] !== -1) terra++; if (t[k] !== prima[k]) n++; }
+      cambioMax = Math.max(cambioMax, n / Math.max(1, terra));
+      prima = t;
+    }
+    const ms = performance.now() - t0;
+    // Ripresa da JSON a metà: la storia deve essere la stessa.
+    const s2 = C.iniziaCronaca(carta, f);
+    C.avanzaCronaca(s2, carta, f, Math.floor(giorni / 2));
+    const s3 = JSON.parse(JSON.stringify(s2));
+    const resto = C.avanzaCronaca(s3, carta, f, giorni);
+    const restoAtteso = fatti.filter((x) => x.giorno > Math.floor(giorni / 2 / C.CRONACA.giroMinore) * C.CRONACA.giroMinore);
+    if (resto.length !== restoAtteso.length || resto.some((x, i) => x.id !== restoAtteso[i].id || x.testo !== restoAtteso[i].testo)) errori.push('ripresa dal salvataggio: storia diversa');
+    // Controlli
+    const ids = Object.keys(s.casate), vive = ids.filter((id) => s.casate[id].viva);
+    if (vive.length < ids.length * SOGLIE.viveMinime) errori.push(`restano ${vive.length} casate su ${ids.length}`);
+    const tf = C.territorioCronaca(s, carta, f);
+    const celle = new Map(); let terra = 0;
+    for (const v of tf) if (v >= 0) { celle.set(v, (celle.get(v) ?? 0) + 1); terra++; }
+    const quota = Math.max(...celle.values()) / Math.max(1, terra);
+    let quota0 = 0; { const m = new Map(); let t = 0; for (const v of terra0) if (v >= 0) { m.set(v, (m.get(v) ?? 0) + 1); t++; } quota0 = Math.max(...m.values()) / Math.max(1, t); }
+    if (quota > Math.min(SOGLIE.quotaMassima, Math.max(0.25, quota0 * SOGLIE.quotaCrescita))) errori.push(`una casata ha il ${(quota * 100).toFixed(0)}% delle terre (all'inizio la più grande ne aveva il ${(quota0 * 100).toFixed(0)}%)`);
+    for (const id of vive) {
+      const r = C.roccheDi(s, id).length;
+      if (r > Math.max(4, s.iniziali[id] * SOGLIE.crescitaMassima)) errori.push(`${f.perId.get(id).nome}: ${r} rocche (all'inizio ${s.iniziali[id]})`);
+    }
+    const dichiarate = fatti.filter((x) => x.tipo === 'guerra.dichiarata'), finite = fatti.filter((x) => x.tipo === 'guerra.finita');
+    for (const w of s.guerre) if (s.giorno - w.dal > SOGLIE.guerraMassima) errori.push(`guerra senza fine dal giorno ${w.dal}`);
+    for (const x of finite) tot.durate.push(x.dati.giorni);
+    let cambioTot = 0, terraTot = 0;
+    for (let k = 0; k < tf.length; k++) { if (tf[k] !== -1 || terra0[k] !== -1) terraTot++; if (tf[k] !== terra0[k]) cambioTot++; }
+    if (cambioMax > SOGLIE.cambioPerLuceMassimo) errori.push(`in una Luce cambia padrone il ${(cambioMax * 100).toFixed(0)}% delle terre`);
+    if (cambioTot / terraTot < SOGLIE.cambioTotaleMinimo) errori.push(`in ${LUCI} Luci la mappa è quasi ferma (${(cambioTot / terraTot * 100).toFixed(1)}%)`);
+    const avvisi = [];
+    if (dichiarate.length / LUCI < SOGLIE.guerrePerLuceMin) avvisi.push(`mondo tranquillo: ${dichiarate.length} guerre in ${LUCI} Luci`);
+    const perDiario = fatti.length / (giorni / C.CRONACA.giroMaggiore);
+    if (perDiario > SOGLIE.fattiPerDiarioMax) errori.push(`troppi fatti: ${perDiario.toFixed(1)} per Diario`);
+    const signoriCambiati = ids.filter((id) => s.casate[id].generazione > 1).length;
+    for (const x of fatti) tot.tipi[x.tipo] = (tot.tipi[x.tipo] ?? 0) + 1;
+    for (const x of fatti) if (!x.id || !x.tipo || !Number.isFinite(x.giorno) || !x.luogo || !Number.isFinite(x.luogo.x) || !x.casate?.length || !x.testo) { errori.push(`fatto malformato: ${JSON.stringify(x).slice(0, 120)}`); break; }
+    tot.vive.push(vive.length / ids.length); tot.cambio.push(cambioTot / terraTot); tot.guerre.push(dichiarate.length / LUCI); tot.quote.push(quota);
+    tot.fattiDiario.push(perDiario); tot.ms.push(ms);
+    console.log(`seme ${seme}: ${errori.length ? 'ERRORI' : 'ok'} · casate ${vive.length}/${ids.length}, guerre ${dichiarate.length} (finite ${finite.length}, in corso ${s.guerre.length}), `
+      + `borghi presi ${fatti.filter((x) => x.tipo === 'borgo.preso').length}, ribellioni ${fatti.filter((x) => x.tipo === 'ribellione').length}, signori cambiati ${signoriCambiati}, `
+      + `mappa cambiata ${(cambioTot / terraTot * 100).toFixed(0)}% (max ${(cambioMax * 100).toFixed(0)}% in una Luce), quota massima ${(quota * 100).toFixed(0)}%, `
+      + `${perDiario.toFixed(1)} fatti per Diario · ${ms.toFixed(0)} ms`);
+    for (const e of errori) console.log('   ✗ ' + e);
+    for (const e of avvisi) console.log('   · ' + e);
+    if (STAMPA) for (const x of fatti.filter((y) => y.peso >= 3)) console.log(`   g${x.giorno} ${x.tipo}: ${x.testo}`);
+    if (errori.length) falliti++;
+  }
+  const forbice = (a, pct = false, d = 1) => { const m = (x) => (pct ? `${(x * 100).toFixed(0)}%` : x.toFixed(d)); return `${m(Math.min(...a))}–${m(Math.max(...a))}`; };
+  const media = (a) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
+  console.log(`\n${SEMI.length} semi × ${LUCI} Luci, ${falliti} con errori. Casate vive ${forbice(tot.vive, true)}, guerre per Luce ${forbice(tot.guerre)}, `
+    + `durata delle guerre ${tot.durate.length ? `${Math.min(...tot.durate)}–${Math.max(...tot.durate)} giorni (media ${media(tot.durate).toFixed(0)})` : '—'}, `
+    + `mappa cambiata ${forbice(tot.cambio, true)}, quota massima ${forbice(tot.quote, true)}, fatti per Diario ${forbice(tot.fattiDiario)}, calcolo ${forbice(tot.ms, false, 0)} ms.`);
+  console.log('Fatti: ' + Object.entries(tot.tipi).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', '));
+  process.exit(falliti ? 1 : 0);
+})();

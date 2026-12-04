@@ -41,6 +41,7 @@ function _quando(iso) {
  *   seme?: string|null,                                       // precompila il campo
  *   esporta?: (modalita: string) => string|null,              // testo JSON della partita salvata, per scaricarla
  *   leggiFile?: (testo: string) => { modalita: string, row: object },  // lancia un Error se il file non va
+ *   riserve?: { [mondo: string]: { nome, label, updated_at } },  // copie di riserva delle Storie morte (fase di prova)
  * }} opzioni
  * @returns {Promise<{ modalita: 'storia'|'libera', nuova: boolean, seme: string, luogo: 'partenza'|'tavullia',
  *   importa?: object, nome?: string|null }>}
@@ -48,7 +49,7 @@ function _quando(iso) {
  *   letta da un file (la partita continua da lì).
  */
 export function mostraMenuAvvio(opzioni) {
-  const { partite, seme = '', esporta, leggiFile } = opzioni;
+  const { partite, seme = '', esporta, leggiFile, riserve = {} } = opzioni;
   return new Promise((risolvi) => {
     const el = document.createElement('div');
     el.id = 'menu-avvio';
@@ -62,6 +63,11 @@ export function mostraMenuAvvio(opzioni) {
         + `<span>${_esc(det)}</span></button>`
         + (esporta ? `<button type="button" class="scarica" data-modalita="${m}" data-mondo="${mo}" title="Salva questa partita in un file, nella cartella che scegli">Salva con nome…</button>` : '')
         + '</div>';
+    }).join('') + Object.entries(riserve).map(([mo, r]) => {
+      // Copia di riserva della Storia morta (fase di prova, Save.RISERVA_DI_PROVA): una ripresa sola.
+      const det = [r.nome && `${r.nome}, caduto`, _quando(r.updated_at) && `ultimo salvataggio del ${_quando(r.updated_at)}`].filter(Boolean).join(' · ');
+      return `<div class="partita"><button type="button" class="riserva" data-mondo="${mo}"><b>${_esc(`Riprendi in prova — Storia${mo === 'generato' ? '' : ` · ${MONDI[mo].nome}`}`)}</b>`
+        + `<span>${_esc(det)} · una volta sola</span></button></div>`;
     }).join('');
     el.innerHTML = `<div class="riquadro">
       <div class="titolo">Knight Dawn</div>
@@ -153,6 +159,13 @@ export function mostraMenuAvvio(opzioni) {
     };
     el.querySelectorAll('.continua').forEach((b) => b.addEventListener('click', () => {
       fine({ modalita: b.dataset.modalita, mondo: b.dataset.mondo, nuova: false, seme: '', luogo: 'partenza' });
+    }));
+    el.querySelectorAll('.riserva').forEach((b) => b.addEventListener('click', () => {
+      const mo = b.dataset.mondo;
+      if (partite[chiavePartita('storia', mo)] && !window.confirm('La partita Storia salvata verrà sostituita dalla ripresa di prova. Continuare?')) return;
+      if (!window.confirm('Ripresa di prova: la Storia riparte dall\'ultimo salvataggio prima della morte. Si può fare una volta sola: '
+        + 'se il cavaliere muore di nuovo, la storia si chiude per sempre. Continuare?')) return;
+      fine({ modalita: 'storia', mondo: mo, nuova: false, seme: '', luogo: 'partenza', riserva: true });
     }));
     el.querySelectorAll('.scarica').forEach((b) => b.addEventListener('click', () => {
       const m = b.dataset.modalita, mo = b.dataset.mondo, testo = esporta(m, mo);

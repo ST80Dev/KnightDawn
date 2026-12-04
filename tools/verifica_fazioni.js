@@ -16,7 +16,7 @@ const SEMI = elenco ? elenco.split(',').map(Number) : [570549, ...Array.from({ l
 (async () => {
   const imp = (f) => import(path.join(RADICE, 'js/mondo', f));
   const [{ generaCarta }, { aggiungiLuoghi }, { aggiungiStrade }, { fiumiFini }, { aggiungiSiti, completaSiti }, { aggiungiNomi },
-    { generaCasate, verificaCasate, blasonaturaDi, puoGiurare, giorniDiProva, rischioTerra, stemmiDiVentura, puoAffiliarsi }] =
+    { generaCasate, verificaCasate, blasonaturaDi, puoGiurare, giorniDiProva, rischioTerra, stemmiDiVentura, puoAffiliarsi, gradoDi, stimaNelTempo, roccheDelleCelle }] =
     await Promise.all(['carta.js', 'luoghi.js', 'strade.js', 'scena.js', 'siti.js', 'nomi.js', 'fazioni.js'].map(imp));
   // Regole del giuramento e delle terre nemiche (G3 passo 3), su casi scritti a mano.
   let falliti = 0;
@@ -41,6 +41,12 @@ const SEMI = elenco ? elenco.split(',').map(Number) : [570549, ...Array.from({ l
     ['ordine: accetta anche i giurati', puoAffiliarsi({ tipo: 'ordine' }, { onore: 0, signore: 's' }, { cittaNemica: () => true }).ok],
     ['città nemica del signore: no', !puoAffiliarsi({ tipo: 'citta', id: 'c' }, { onore: 0, signore: 's' }, { cittaNemica: () => true }).ok],
     ['città amica: sì', puoAffiliarsi({ tipo: 'citta', id: 'c' }, { onore: 0, signore: 's' }, { cittaNemica: () => false }).ok],
+    ['reputazione: nemico giurato non commercia e ha la taglia', gradoDi(-5).prezzi === null && gradoDi(-5).taglia],
+    ['reputazione: sconosciuto a prezzo pieno, contratti fino al rischio 2', gradoDi(0).prezzi === 1 && gradoDi(0).contratti === 2],
+    ['reputazione: campione ospite a corte, contratti fino al 5', gradoDi(5).corte === 'ospite' && gradoDi(5).contratti === 5],
+    ['reputazione: prezzi che scendono con la stima', [-3, -2, -1, 0, 1, 2, 3, 4, 5].every((v, i, a) => !i || gradoDi(v).prezzi < gradoDi(a[i - 1]).prezzi)],
+    ['reputazione: la stima torna verso 0 col tempo', stimaNelTempo(4, 300) === 2 && stimaNelTempo(-4, 300) === -3],
+    ['reputazione: la tradita non dimentica', stimaNelTempo(-3, 3000, true) === -3],
     ['tre stemmi di ventura diversi', new Set(stemmiDiVentura('x').map((b) => b.figura)).size === 3],
   ];
   for (const [nome, ok] of regole) if (!ok) { console.log('   ✗ regola: ' + nome); falliti++; }
@@ -54,6 +60,12 @@ const SEMI = elenco ? elenco.split(',').map(Number) : [570549, ...Array.from({ l
     const f = generaCasate(carta);
     const ms = performance.now() - t;
     const v = verificaCasate(carta, f);
+    // Il territorio per rocca (G4, il mondo che si muove) deve dare lo stesso territorio di G3.
+    { const rc = roccheDelleCelle(carta), idx = new Map(f.casate.map((c, i) => [c.id, i]));
+      for (let k = 0; k < rc.cella.length; k++) {
+        const atteso = rc.cella[k] < 0 ? -1 : idx.get(f.perLuogo(rc.rocche[rc.cella[k]].id)?.id) ?? -1;
+        if (atteso !== f.territorio[k]) { v.errori.push('territorio per rocca diverso da quello delle casate'); v.ok = false; break; }
+      } }
     for (const c of f.casate) { vocazioni[c.vocazione.id] = (vocazioni[c.vocazione.id] ?? 0) + 1; disposizioni[c.blasone.disposizione] = (disposizioni[c.blasone.disposizione] ?? 0) + 1; figure.add(c.blasone.figura); }
     somma.casate.push(v.casate); somma.unioni.push(v.unioni); somma.alleanze.push(v.alleanze);
     somma.indipendenti.push(v.indipendenti / v.casate); somma.libere.push(v.terreDiNessuno); somma.ms.push(ms);

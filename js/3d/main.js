@@ -52,7 +52,7 @@ import { creaPersone } from './persone3d.js';
 import { semeDaTesto, completa } from '../mondo/rumore.js';
 import { creaCielo, posizioneSole, visibilitaDelGiorno } from './cielo.js';
 import { creaMusica } from './musica.js';
-import { creaProfilatore, creaPercorso, GRUPPI, FAMIGLIE, BUDGET_GPU, budgetDi, creaQualita, edificioPerMateriale } from './prestazioni.js';
+import { creaProfilatore, creaPercorso, GRUPPI, FAMIGLIE, BUDGET_GPU, BUDGET_GPU_BORGO, RAGGIO_BORGO, budgetDi, creaQualita, edificioPerMateriale } from './prestazioni.js';
 
 const LONTANO = 130000;                   // m: distanza massima disegnata dalla camera
 const PARAMETRI = new URL(window.location.href).searchParams;
@@ -409,6 +409,7 @@ let nonSalvare = false;                   // true mentre si torna al menu dopo a
 /** Stato di una partita nuova. Storia: il garzone della Veglia. Libera: Cavaliere Errante già armato, fuori Veglia. */
 function nuovaPartitaDati(m, nome) {
   Save.partita = Save.nuovaIdentita();
+  Save.ripresaDiProva = false;
   Knight.init(nome || nomeCasuale());
   Calendar.init();
   if (typeof Events !== 'undefined' && Events.reset) Events.reset();
@@ -2276,6 +2277,7 @@ function mostraLaMorte({ causa = 'scontro', nemico = null, anteprima = false } =
     ],
     cronaca: anteprima && !d.cronaca.length ? ['(esempio) Prima battaglia: lupo, vittoria, Salute −12.', '(esempio) Una riga dal diario del cavaliere.'] : d.cronaca,
     righe: anteprima ? ['Anteprima (?morte): nessun salvataggio è stato toccato.']
+      : storia && Save.infoRiserva(Save.mondo) ? ['La storia è chiusa. Fase di prova: puoi riprenderla una volta sola dall\'ultimo salvataggio («Riprendi (prova)», anche dal menu).']
       : storia ? ['La storia è chiusa: il salvataggio è cancellato e questo cavaliere non si riprende, nemmeno da un file scaricato prima.']
         : ['Modalità Libera: puoi rialzarti e continuare le prove.'],
     opzioni: [
@@ -2283,10 +2285,23 @@ function mostraLaMorte({ causa = 'scontro', nemico = null, anteprima = false } =
         Knight.salute.cur = Math.max(Knight.salute.cur, Math.round(Knight.salute.max / 2));
         s.chiudi(); morteAperta = false; cronista = null; salvaOra();
       } }]),
+      ...(storia && !anteprima && Save.infoRiserva(Save.mondo) ? [{ testo: 'Riprendi (prova)', scegli: () => riprendiDiProva() }] : []),
+      ...(anteprima && Save.RISERVA_DI_PROVA ? [{ testo: 'Riprendi (prova)', scegli: () => messaggio('Anteprima: nessuna copia di riserva da riprendere.') }] : []),
       ...(storia ? [{ testo: 'Nuova storia', scegli: () => nuovaStoria() }] : []),
       { testo: 'Torna al menu', scegli: () => tornaAlMenu() },
     ],
   });
+}
+
+/** «Riprendi (prova)»: la copia di riserva, una volta sola, dichiarata come ripresa di prova (Save.RISERVA_DI_PROVA). */
+function riprendiDiProva() {
+  if (!window.confirm('Ripresa di prova: la Storia riparte dall\'ultimo salvataggio prima della morte. Si può fare una volta sola: '
+    + 'se il cavaliere muore di nuovo, la storia si chiude per sempre. Continuare?')) return;
+  if (!Save.riprendiRiserva(Save.mondo)) { messaggio('La copia di riserva non c\'è più.'); return; }
+  const url = new URL(window.location.href);
+  for (const k of ['seme', 'terreno', 'libera', 'carta', 'centro', 'visita', 'morte', 'rango']) url.searchParams.delete(k);
+  url.searchParams.set('storia', '');
+  window.location.replace(url);
 }
 
 /** «Nuova storia» dalla fine partita: una partita Storia nuova (seme e nome a caso), senza passare dal menu. */
@@ -2517,7 +2532,59 @@ function nascondiLuciDi(o) {
 /** Compila in parallelo i materiali non ancora compilati della scena (cavaliere, cavallo, persone…); niente attese. */
 function precompilaScena() {
   fissaLuci();
-  renderer.compileAsync(scene, camera).catch((e) => console.warn('[precompila]', e));
+  renderer.compileAsync(scene, camera).then(accodaGeometrie).catch((e) => console.warn('[precompila]', e));
+}
+
+// Geometrie caricate prima del primo disegno (docs/PRESTAZIONI.md, «Geometrie caricate in anticipo»). three.js carica
+// sulla GPU i buffer di una mesh solo la prima volta che entra nell'inquadratura: nel giro del bosco un fotogramma da
+// 45 ms con una geometria nuova (alberi vicini con i loro attributi per istanza, una fattoria che entra in vista…).
+// Dopo la compilazione dei programmi, le mesh mai preparate si disegnano una volta, a lotti
+// di PREPARA.byte per fotogramma (in un pixel dello schermo), ignorando l'inquadratura: buffer e stati di disegno
+// sono pronti prima che servano.
+// Si usa uno strato della camera (anche sulle luci, così i programmi restano quelli già compilati).
+const PREPARA = { byte: 4 << 20, strato: 31 };
+const _preparate = new WeakSet();         // geometrie già passate da qui
+let _codaPrepara = [];
+const _vistaPrepara = new THREE.Vector4(), _forbicePrepara = new THREE.Vector4();
+function accodaGeometrie() {
+  scene.traverse((o) => {
+    if (o.isLight) { o.layers.enable(PREPARA.strato); return; }
+    if (!(o.isMesh || o.isLine || o.isPoints) || !o.geometry || _preparate.has(o.geometry)) return;
+    _preparate.add(o.geometry);
+    _codaPrepara.push(o);
+  });
+}
+const byteGeometria = (o) => {
+  const g = o.geometry;
+  let b = g.index ? g.index.array.byteLength : 0;
+  for (const k in g.attributes) b += g.attributes[k].array?.byteLength || 0;
+  return b + (o.instanceMatrix ? o.instanceMatrix.array.byteLength : 0);
+};
+function preparaGeometrie(budget = PREPARA.byte) {
+  if (!_codaPrepara.length) return;
+  const lotto = [];
+  for (let b = 0; _codaPrepara.length && (b < budget || !lotto.length);) {
+    const o = _codaPrepara.pop();
+    if (!o.parent) continue;                // tolta dalla scena intanto
+    // Anche le mesh nascoste (livelli della vegetazione senza istanze, che compaiono quando un albero si avvicina):
+    // three.js carica i buffer di una mesh visibile anche se ha 0 istanze da disegnare.
+    lotto.push({ o, culled: o.frustumCulled, visibile: o.visible });
+    o.layers.enable(PREPARA.strato);
+    o.frustumCulled = false;
+    o.visible = true;
+    b += byteGeometria(o);
+  }
+  if (!lotto.length) return;
+  // Sullo schermo, in un solo pixel (forbice), non in un bersaglio a parte: con un bersaglio three.js userebbe altri
+  // programmi (niente tone mapping, altro spazio colore), da compilare. Il fotogramma che segue ridisegna tutto.
+  const strati = camera.layers.mask, forbice = renderer.getScissorTest();
+  renderer.getViewport(_vistaPrepara); renderer.getScissor(_forbicePrepara);
+  camera.layers.set(PREPARA.strato);
+  renderer.setViewport(0, 0, 1, 1); renderer.setScissor(0, 0, 1, 1); renderer.setScissorTest(true);
+  renderer.render(scene, camera);
+  renderer.setScissorTest(forbice); renderer.setScissor(_forbicePrepara); renderer.setViewport(_vistaPrepara);
+  camera.layers.mask = strati;
+  for (const { o, culled, visibile } of lotto) { o.layers.disable(PREPARA.strato); o.frustumCulled = culled; o.visible = visibile; }
 }
 
 function luciVicine(t, buio) {
@@ -3548,6 +3615,7 @@ async function sceltaDiAvvio() {
   return mostraMenuAvvio({
     partite,
     esporta: (m, mondo) => Save.esporta(m, mondo),
+    riserve: Object.fromEntries(['generato', 'nordmarche'].map((mo) => [mo, Save.infoRiserva(mo)]).filter(([, v]) => v)),
     leggiFile: (testo) => Save.leggiFile(testo),
   });
 }
@@ -3566,6 +3634,7 @@ async function init() {
   const slot = Save.slotAutosave(modalita, Save.mondo);
   // Partita da file: entra nello slot della sua modalità e del suo mondo (se localStorage lo permette) e si riprende da lì.
   if (scelta.importa) Save.importa(modalita, scelta.importa, Save.mondo);
+  if (scelta.riserva) Save.riprendiRiserva(Save.mondo);   // ripresa di prova: la copia torna nello slot della Storia
   const ripresa = scelta.importa ? Save.applyBlob(scelta.importa.data) : !scelta.nuova && await Save.load(slot);
   if (!ripresa) {
     if (!SENZA_SALVATAGGI) await Save.delete(slot);
@@ -4626,6 +4695,12 @@ function puntoDelGiro() {
   return [`punto del giro: ${x}, ${z}${PUNTO_PROVA ? ` (&punto=${PUNTO_PROVA})` : ''} · per rifarlo qui: ?seme=${carta?.seme}&prova&centro=${x},${z}`,
     avvisoPuntoProva];
 }
+// Budget del giro: quello dei borghi se il giro parte entro RAGGIO_BORGO dal centro di una rocca (docs/PRESTAZIONI.md).
+function budgetDelGiro() {
+  if (!partenzaGiro || !carta?.luoghi) return BUDGET_GPU;
+  const { x, z } = partenzaGiro;
+  return rocche.some((r) => r.luogo && Math.hypot(r.luogo.x - x, r.luogo.z - z) < RAGGIO_BORGO) ? BUDGET_GPU_BORGO : BUDGET_GPU;
+}
 function fineDelPercorso() {
   const st = percorso.statistiche();
   if (percorso.interrotto || !st) {
@@ -4636,6 +4711,7 @@ function fineDelPercorso() {
     return;
   }
   const P = profilatore.info, buf = renderer.getDrawingBufferSize(_dimBuffer);
+  const B = budgetDelGiro();
   const righe = [
     `Knight Dawn — percorso di prova (${new Date().toISOString().slice(0, 16).replace('T', ' ')})`,
     `scheda: ${P.scheda}`,
@@ -4665,10 +4741,11 @@ function fineDelPercorso() {
       const m = profilatore.media(g), b = budgetDi(g);
       return `  ${g}: ${fmtMs(m)}${b != null ? ` · budget ${fmt(b, 1)}${m && m.media > b ? '  ⚠ oltre il budget' : ''}` : ''}`;
     }),
+    ...(B === BUDGET_GPU_BORGO ? [`  (giro nel borgo: budget del borgo, edifici ${fmt(B.edifici, 1)} e vegetazione ${fmt(B.vegetazione, 1)})`] : []),
     ...Object.entries(FAMIGLIE).map(([chiave, gruppi]) => {
       const v = gruppi.reduce((s, g) => s + (profilatore.media(g)?.media || 0), 0);
-      return `  ${chiave === 'resto' ? 'acqua, cielo ed effetti' : chiave} in tutto: ${fmt(v, 1)} ms · budget ${fmt(BUDGET_GPU[chiave], 1)}`
-        + (v > BUDGET_GPU[chiave] + 0.05 ? '  ⚠ oltre il budget' : '');
+      return `  ${chiave === 'resto' ? 'acqua, cielo ed effetti' : chiave} in tutto: ${fmt(v, 1)} ms · budget ${fmt(B[chiave], 1)}`
+        + (v > B[chiave] + 0.05 ? '  ⚠ oltre il budget' : '');
     }),
   ];
   // Gli oggetti più pesanti (triangoli disegnati, istanze comprese): per capire se qualcosa si duplica.
@@ -5010,6 +5087,7 @@ function frame(now) {
   qualita.aggiorna(dtReale, !!percorso || provaPrestazioni !== 0);
   infoFrame.msLogica = performance.now() - t0;
   const modoDisegno = percorso ? percorso.modo : provaPrestazioni === 1 ? 'gruppi' : 'normale';
+  preparaGeometrie();
   const r = profilatore.disegna(scene, camera, modoDisegno, gruppoDi);
   infoFrame.calls = r.calls;
   infoFrame.triangles = r.triangles;

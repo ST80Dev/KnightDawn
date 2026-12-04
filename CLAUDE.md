@@ -25,12 +25,12 @@ Link per guardare un punto: `?seme=570549&visita&centro=x,z` (niente misure); `?
   (Tavullia), `rocca3d.js`, `borgo3d.js`, `edifici3d.js` (kit unico degli edifici), `villaggio3d.js` (villaggi, ovili, mulini),
   `rovine3d.js`, `approdi3d.js` (pontili e barche), `carri3d.js` (veicoli sulle strade), `cartelli3d.js` (cartelli e maestà ai crocevia), `vegetazione3d.js`, `minimappa.js`, `cartaVista.js`, `viaggio.js` (viaggio sulla Carta), `interfaccia.js` (menu d'avvio, Carta del cronista, combattimento), `avvisi.js` (riquadro avvisi), `diario.js` (diario del cavaliere), `musica.js` (sottofondo)
 - `js/mondo/` — generatore del mondo, moduli ES senza grafica né DOM (`rumore.js`, `carta.js`, `verifica.js`,
-  `scena.js`, `fiumi.js`, `luoghi.js`, `strade.js`, `siti.js`, `vegetazione.js`, `fazioni.js` (casate), `villaggi.js` (pianta e terrazzi dei villaggi), `viaggio.js` (percorso e costi del viaggio), `nomi.js` (nomi dei luoghi), `reale.js` (modalità reale); `lavoratore.js` = Web Worker con cache IndexedDB, `generatore.js` = lato pagina); la vista di
+  `scena.js`, `fiumi.js`, `luoghi.js`, `strade.js`, `siti.js`, `vegetazione.js`, `fazioni.js` (casate e reputazione), `cronaca.js` (il mondo che si muove), `villaggi.js` (pianta e terrazzi dei villaggi), `viaggio.js` (percorso e costi del viaggio), `notizie.js` (tempi d'arrivo delle notizie), `nomi.js` (nomi dei luoghi), `reale.js` (modalità reale); `lavoratore.js` = Web Worker con cache IndexedDB, `generatore.js` = lato pagina); la vista di
   sviluppo della Carta è `js/3d/cartaVista.js`. Cambiando le Carte generate: aggiornare `VERSIONE_GENERATORE`
 - `js/` — logica di gioco ereditata, script classici senza grafica (`config` `calendar` `knight`
   `combat` `events` `news` `save` `incarichi` + `data/`). I moduli 3D li leggono come globali.
 - `assets/terrain/` — heightmap reali (`.bin` + `.json`); `assets/fonts/` — font dell'interfaccia (SIL OFL, `README.md`); `assets/audio/` — musica (licenze nel `README.md`)
-- `tools/dem/` — script Python per generare le heightmap (istruzioni nel suo `README.md`); `tools/verifica_incarichi.js` — verifica in Node di incarichi ed eventi; `tools/verifica_fazioni.js` — casate, unioni, alleanze su 30 semi
+- `tools/dem/` — script Python per generare le heightmap (istruzioni nel suo `README.md`); `tools/verifica_incarichi.js` — verifica in Node di incarichi ed eventi; `tools/verifica_fazioni.js` — casate, unioni, alleanze su 30 semi; `tools/verifica_cronaca.js` — il mondo che si muove su 30 semi × 10 Luci; `tools/verifica_notizie.js` — propagazione delle notizie
 - `lib/three/` — Three.js r187 vendorizzato (`three.module.js` + `three.core.js` + `LICENSE`, addon usati
   in `addons/`, importati come `three/addons/...`): NON modificare
 

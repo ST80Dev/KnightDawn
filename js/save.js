@@ -19,7 +19,11 @@ const MANUAL_SLOTS = [1, 2, 3, 4, 5];
 const ALL_SLOTS = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 const AUTOSAVE_INTERVAL = 60_000; // 1 minuto
 const SAVE_PREFIX = 'knightdawn.slot.';
-const SAVE_VERSION = 2;           // 2: localStorage + Scena 3D (la 1 era il 2D su Supabase)
+const SAVE_VERSION = 2;
+// Copia di riserva in fase di prova (EARLY_GAME.md §6): alla morte in Storia si conserva l'ultimo salvataggio, che si
+// può riprendere UNA volta come «ripresa di prova». Gioco definitivo: false (nessuna copia, la morte chiude e basta).
+const RISERVA_DI_PROVA = true;
+const RISERVA_PREFIX = 'knightdawn.riserva.';           // 2: localStorage + Scena 3D (la 1 era il 2D su Supabase)
 
 const Save = {
   _autoTimer: null,
@@ -32,6 +36,9 @@ const Save = {
   mondo: 'generato',
   // Identità della partita (una per storia, scritta nel blob): serve a riconoscere i cavalieri morti (cimitero).
   partita: null,
+  // La partita è già stata ripresa una volta dalla copia di riserva: alla prossima morte nessuna copia.
+  ripresaDiProva: false,
+  RISERVA_DI_PROVA,
 
   /** Slot dell'autosave di una modalità, nel mondo dato (di default quello della partita in corso). */
   slotAutosave(modalita, mondo = this.mondo) {
@@ -63,6 +70,7 @@ const Save = {
       modalita: this.modalita,
       mondo: this.mondo,
       partita: this.partita,
+      ripresaDiProva: this.ripresaDiProva || undefined,
       knight: this._snapshotKnight(),
       calendar: Calendar.toJSON(),
       events: (typeof Events !== 'undefined' && Events.toJSON) ? Events.toJSON() : null,
@@ -116,6 +124,7 @@ const Save = {
 
     // I salvataggi di prima non hanno l'identità: ne ricevono una adesso (i file scaricati prima non si riconoscono).
     this.partita = blob.partita || this.nuovaIdentita();
+    this.ripresaDiProva = !!blob.ripresaDiProva;
     const k = blob.knight;
     Knight.nome     = k.nome;
     Knight.titolo   = k.titolo;
@@ -254,6 +263,11 @@ const Save = {
   /** Chiude la partita Storia in corso: cancella il salvataggio e ne segna l'identità, così i file scaricati non la riaprono. */
   chiudiPartita(mondo = this.mondo) {
     this.stopAutosave();
+    const ultima = this._leggi(this.slotAutosave('storia', mondo));
+    try {
+      if (RISERVA_DI_PROVA && ultima && !this.ripresaDiProva) localStorage.setItem(RISERVA_PREFIX + mondo, JSON.stringify(ultima));
+      else localStorage.removeItem(RISERVA_PREFIX + mondo);
+    } catch (e) { console.error('Copia di riserva:', e); }
     this.cancella('storia', mondo);
     if (!this.partita) return;
     try {
@@ -261,6 +275,38 @@ const Save = {
       c.push(this.partita);
       localStorage.setItem('knightdawn.cimitero', JSON.stringify(c.slice(-200)));
     } catch (e) { console.error('Cimitero:', e); }
+  },
+
+  /** La copia di riserva della Storia morta in un mondo ({ nome, label, updated_at }), o null. */
+  infoRiserva(mondo = 'generato') {
+    if (!RISERVA_DI_PROVA) return null;
+    try {
+      const row = JSON.parse(localStorage.getItem(RISERVA_PREFIX + mondo) || 'null');
+      if (!row || !row.data || row.data.version !== SAVE_VERSION) return null;
+      return { nome: row.data.knight?.nome ?? '', label: row.label, updated_at: row.updated_at };
+    } catch (e) { return null; }
+  },
+
+  /**
+   * Riprende la copia di riserva (una volta): torna nello slot della Storia, segnata come ripresa di prova (alla
+   * prossima morte nessuna copia), con almeno 30 di Salute; la copia sparisce e la partita esce dal cimitero.
+   */
+  riprendiRiserva(mondo = 'generato') {
+    if (!this.infoRiserva(mondo)) return false;
+    try {
+      const row = JSON.parse(localStorage.getItem(RISERVA_PREFIX + mondo));
+      const d = row.data;
+      d.ripresaDiProva = true;
+      if (d.knight?.salute) d.knight.salute.cur = Math.max(d.knight.salute.cur || 0, Math.min(30, d.knight.salute.max || 30));
+      const slot = this.slotAutosave('storia', mondo);
+      localStorage.setItem(this._key(slot), JSON.stringify({ ...row, slot }));
+      localStorage.removeItem(RISERVA_PREFIX + mondo);
+      if (d.partita) localStorage.setItem('knightdawn.cimitero', JSON.stringify(this._cimitero().filter((x) => x !== d.partita)));
+      return true;
+    } catch (e) {
+      console.error('Ripresa di prova:', e);
+      return false;
+    }
   },
 
   /** Cancella la partita salvata di una modalità (G1 passo 4: la morte dopo l'investitura chiude la Storia). */

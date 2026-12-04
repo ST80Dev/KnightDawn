@@ -50,6 +50,7 @@ Nel codice di oggi [Probabile, da confermare con le misure del passo 1]:
 | Terreno (blocco + orizzonte) | 4,5 | 15 | blocco cotto in texture; anelli ridotti (misurato 4,4) |
 | Vegetazione | 6,5 | 35 | sagome oltre la media distanza (misurato 6,5 nel bosco fitto, 3,4 alla partenza) |
 | Borgo, cavallo e persone, insieme | 3 | 120 | edifici 1,5 + personaggi 1,5 nel profilatore; regole al passo 6 |
+| *Nei borghi* | — | — | edifici **2,5** e vegetazione **5,5**, stesso totale (deciso dall'utente il 04/12/2026) |
 | Acqua, cielo, effetti | 1,5 | 10 | (misurato 0,3–1,0) |
 | Totale | 15,5 | — | margine ~1 ms sui 16,6 dei 60 FPS |
 
@@ -494,3 +495,25 @@ Misure dell'utente: nel bosco un picco di 50 ms nell'invio dei comandi (un solo 
 - edifici divisi per materiale dal suffisso del nome della mesh (`edificioPerMateriale` in `prestazioni.js`): «edif.
   muri» (pietra, mattone, scuro, merli), «edif. intonaco», «edif. tetti» (tetto, paglia), «edif. legno», «edif. piede»
   e «edif. resto» (stoffa, verde, strade, effetti…).
+
+### Geometrie caricate in anticipo (04/12/2026)
+
+Misura dell'utente nel bosco dopo la #434: picco di 45,9 ms nell'invio dei comandi a 3,5 s del giro, con una geometria
+nuova e nessun programma o texture nuovi (poi 42,2 ms a 3,8 s, 21 ms con 12 geometrie). three.js carica sulla GPU i
+buffer di una mesh solo la prima volta che la disegna, cioè quando entra nell'inquadratura o diventa visibile. Headless,
+registrando il primo disegno di ogni mesh: durante il giro entravano per la prima volta una fattoria (14 mesh, ~5 MB),
+gli spicchi dell'orizzonte e soprattutto i livelli vicini delle latifoglie (`latifoglia-18-*`, `-35-*`: 6–11 MB
+ciascuno di attributi per istanza), nascosti finché un albero di quella specie non si avvicina.
+Ora (`preparaGeometrie` in `main.js`), dopo ogni `compileAsync` le mesh mai preparate, anche quelle nascoste, si
+disegnano una volta in un pixel dello schermo (forbice), a lotti di ~4 MB per fotogramma, ignorando l'inquadratura, con
+uno strato della camera (31) acceso anche sulle luci. Non in un bersaglio a parte: lì three.js usa altri programmi (senza
+tone mapping) e li compilava, da 40 a 75 programmi. Headless: nessun programma nuovo, tutte le geometrie pronte prima del
+giro, nessun primo disegno durante il giro.
+
+### Budget dei borghi (04/12/2026)
+
+Misura dell'utente nel borgo (60014, 73868): GPU 13,8 su 15,5, ma edifici 2,2 su 1,5 (muri 1,0) e vegetazione 3,7 su
+6,5. Lo shader della pietra è leggero: semplificarlo da lontano o dividere le mura in tratti varrebbe 0,3–0,7 ms in tutto
+e gli edifici resterebbero sopra 1,5. Deciso dall'utente: nei borghi il budget passa a edifici 2,5 e vegetazione 5,5, con
+lo stesso totale. Nel riquadro del percorso (`budgetDelGiro` in `main.js`) vale se il giro parte entro 600 m
+(`RAGGIO_BORGO`) dal centro di una rocca: con il seme 570549 `&punto=borgo` è a 149 m, `&punto=bosco` a 1 527 m.
