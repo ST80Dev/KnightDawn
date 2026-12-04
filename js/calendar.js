@@ -7,7 +7,8 @@
 // 1 Diario   = 200 Passi  (25 giorni, "un mese")
 // 1 Luce     = 2 Diari = 400 Passi  (50 giorni) = un anno di vita (età del cavaliere e dei signori)
 // 1 Era      = 5 Luci = 2.000 Passi
-// La Luce ha quattro parti di ~12,5 giorni (100 Passi), con un nome e nessun effetto: niente clima, grafica o eventi
+// La Luce ha quattro parti di ~12,5 giorni (100 Passi), i «tempi» del Ghiaccio, del Fiore, del Sole e della Foglia, con un
+// nome e nessun effetto: niente clima, grafica o eventi
 // di stagione (il mondo resta in Primavera: `stagione` vale sempre 0, la leggono solo grafica e carri).
 // Calendario di prima (fino al 4/12/2026): Luce = 12 Diari = 2.400 Passi; i salvataggi si convertono al caricamento
 // (fromJSON: il tempo assoluto resta, la data si ricalcola; `riformato` per la riga del cronista).
@@ -20,8 +21,9 @@ const CALENDAR = {
   DIARI_PER_LUCE:      2,
   PARTI_PER_LUCE:      4,
   LUCI_PER_ERA:        5,
-  // Nomi provvisori delle quattro parti della Luce (l'utente deve ancora confermarli).
-  NOMI_PARTI: ['Luce Nuova', 'Luce Crescente', 'Luce Piena', 'Luce Calante'],
+  // Le quattro parti della Luce, dall'inizio (scelti dall'utente il 4/12/2026): solo nomi, nessun effetto sul clima.
+  NOMI_PARTI: ['Ghiaccio', 'Fiore', 'Sole', 'Foglia'],
+  ARTICOLI_PARTI: ['del', 'del', 'del', 'della'],      // «Tempo del Ghiaccio», «Tempo della Foglia»
 
   PASSI_PER_PARTE:     100,   // 400 / 4
   PASSI_PER_LUCE:      400,   // 200 × 2
@@ -182,8 +184,15 @@ const Calendar = {
     this._data();
   },
 
+  /** «Tempo del Ghiaccio», «Tempo della Foglia». */
   nomeParte() {
-    return CALENDAR.NOMI_PARTI[this.parte] || CALENDAR.NOMI_PARTI[0];
+    const i = this.parte >= 0 && this.parte < 4 ? this.parte : 0;
+    return 'Tempo ' + CALENDAR.ARTICOLI_PARTI[i] + ' ' + CALENDAR.NOMI_PARTI[i];
+  },
+  /** Giorno dentro il tempo (1–13: un tempo dura dodici giorni e mezzo). */
+  giornoNelTempo() {
+    const n = Math.max(0, this.passiTotali - this.inizio);
+    return 1 + Math.floor((n % CALENDAR.PASSI_PER_PARTE) / CALENDAR.PASSI_PER_GIORNO);
   },
 
   nomeStagione() {
@@ -202,11 +211,12 @@ const Calendar = {
     return (ord[this.luce - 1] || this.luce + 'ª') + ' Luce';
   },
 
-  // Forma estesa: "Passo 5 del Diario 2 della Seconda Luce (Luce Piena), Prima Era"
+  // Forma estesa: "giorno 4 del Tempo del Ghiaccio, Terza Luce dell'Era Seconda" (si legge dopo «al», «è il», «Oggi:»)
   formatEsteso() {
     if (this.inVeglia) return 'Veglia · giorno ' + this.giornoVeglia;
-    return 'Passo ' + this.passo + ' del Diario ' + this.diario + ' della ' + this.nomeLuce() +
-           ' (' + this.nomeParte() + '), ' + this.nomeEra();
+    const ord = ['Prima', 'Seconda', 'Terza', 'Quarta', 'Quinta', 'Sesta', 'Settima', 'Ottava', 'Nona', 'Decima'];
+    return 'giorno ' + this.giornoNelTempo() + ' del ' + this.nomeParte() + ', ' + this.nomeLuce() +
+           ' dell\'Era ' + (ord[this.era - 1] || this.era + 'ª');
   },
 
   // Forma compatta HUD: "I · I · 2.5" (era · luce · diario.passo)
