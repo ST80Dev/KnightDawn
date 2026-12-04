@@ -32,7 +32,7 @@ const ARCHI_DATI = {
   },
   // Prime trame (sessione Missioni). Altre trame: chiavi proprie con il loro `tipo`.
   campagna: {
-    tipo: 'campagna', nome: 'Campagna a episodi', riga: 'capitoli brevi, uno dopo l\'altro; fra un capitolo e l\'altro il mondo aperto',
+    tipo: 'campagna', nome: 'Il sigillo spezzato', riga: 'capitoli brevi, uno dopo l\'altro; fra un capitolo e l\'altro il mondo aperto',
     // «Il sigillo spezzato» (contenuti: docs/MISSIONI.md, G6). Incarichi campagna.1…5 in js/data/incarichi.js.
     capitoli: [
       { id: 'campagna.1', titolo: 'L\'eremita e la lettera', apre: { giorni: 3, luogo: 'partenza' }, seFallisce: 'riprova',
@@ -48,8 +48,23 @@ const ARCHI_DATI = {
     ],
     epilogo: { titolo: 'La campagna è compiuta', testo: 'Il sigillo spezzato non tornerà più sulle bandiere. Di quella casata resta un racconto, e nelle locande lo raccontano con il tuo nome dentro. La strada, intanto, continua.' },
   },
+  lupi: {
+    tipo: 'campagna', nome: 'I lupi del passo', riga: 'quattro capitoli fra i villaggi e un passo di montagna; fra un capitolo e l\'altro il mondo aperto',
+    // «I lupi del passo» (contenuti: docs/MISSIONI.md, G6). Incarichi lupi.1…4 in js/data/incarichi.js.
+    capitoli: [
+      { id: 'lupi.1', titolo: 'Il villaggio taglieggiato', apre: { giorni: 3 }, seFallisce: 'riprova',
+        annuncio: { titolo: 'Un villaggio chiede aiuto', testo: 'Un contadino ti ferma per strada, il cappello in mano: al suo villaggio hanno portato via il grano, e chi l\'ha preso tornerà. Cercano un cavaliere.' } },
+      { id: 'lupi.2', titolo: 'Le insegne strappate', apre: { dopo: 6 }, seFallisce: 'riprova',
+        annuncio: { titolo: 'Il passo', testo: 'Dal passo scendono di nuovo. Chi sono quegli uomini che marciano come soldati? Qualcuno dovrebbe salire a vedere.' } },
+      { id: 'lupi.3', titolo: 'Il capitano', apre: { dopo: 7 }, seFallisce: 'riprova',
+        annuncio: { titolo: 'Un messaggio', testo: 'Un ragazzo ti porta un messaggio a voce: il capitano dei Lupi vuole parlarti, da solo, sulla strada, al tramonto.' } },
+      { id: 'lupi.4', titolo: 'La neve sul passo', apre: { dopo: 10 }, seFallisce: 'riprova',
+        annuncio: { titolo: 'La colonna', testo: 'Una colonna di soldati è partita verso il passo. Dicono che vada a chiudere i conti con i Lupi, e che non farà prigionieri. Sul passo comincia a nevicare.' } },
+    ],
+    epilogo: { titolo: 'La campagna è compiuta', testo: 'Sul passo è tornato il silenzio. Nei villaggi sotto la montagna, il grano resta nei granai, e d\'inverno, accanto al fuoco, si racconta del cavaliere che salì fra i Lupi.' },
+  },
   profezia: {
-    tipo: 'profezia', nome: 'Profezia', riga: 'tre atti, rivelazioni e un tempo che scorre: il mondo non aspetta',
+    tipo: 'profezia', nome: 'La stella di cenere', riga: 'tre atti, rivelazioni e un tempo che scorre: il mondo non aspetta',
     // «La stella di cenere» (contenuti: docs/MISSIONI.md, G6). Incarichi profezia.1…3 in js/data/incarichi.js.
     capitoli: [
       { id: 'profezia.1', titolo: 'La veggente della grotta', apre: { giorni: 5 }, seFallisce: 'fine',
@@ -62,5 +77,20 @@ const ARCHI_DATI = {
     scadenza: 300,
     epilogo: { titolo: 'La profezia è compiuta', testo: 'La corona di cenere ha trovato chi decideva di lei: tu. Di quella notte all\'altare si parlerà a lungo, e ognuno la racconterà a modo suo.' },
     fallimento: { titolo: 'La profezia si è compiuta senza di te', testo: 'Altri hanno raccolto la corona di cenere. Il mondo va avanti, e tu con lui: ma per strada, ogni tanto, qualcuno ti guarda come chi è arrivato tardi.' },
+  },
+  collina: {
+    tipo: 'profezia', nome: 'Il re sotto la collina', riga: 'tre atti: un re dorme da mille anni, e si sta svegliando',
+    // «Il re sotto la collina» (contenuti: docs/MISSIONI.md, G6). Incarichi collina.1…3 in js/data/incarichi.js.
+    capitoli: [
+      { id: 'collina.1', titolo: 'Le campane', apre: { giorni: 4, luogo: 'partenza' }, seFallisce: 'fine',
+        annuncio: { titolo: 'La campana', testo: 'Stanotte, a mezzanotte, la campana della cappella ha suonato da sola. È la terza notte. Il cappellano chiede di te.' } },
+      { id: 'collina.2', titolo: 'Il guardiano di pietra', apre: { dopo: 10 }, seFallisce: 'fine',
+        annuncio: { titolo: 'Il colle', testo: 'Le pecore non vogliono più pascolare sul colle delle pietre in cerchio. Un pastore giura di aver visto una porta, nella roccia, che prima non c\'era.' } },
+      { id: 'collina.3', titolo: 'Il risveglio', apre: { dopo: 12 }, seFallisce: 'fine',
+        annuncio: { titolo: 'La terra trema', testo: 'Stanotte la terra ha tremato, e dalla parte del colle si è alzata una nebbia che non se ne va. Le campane suonano tutte insieme. Il re si sveglia.' } },
+    ],
+    scadenza: 280,
+    epilogo: { titolo: 'La profezia è compiuta', testo: 'La collina tace. Il re dorme, o non c\'è più: lo sai solo tu. Nelle sere d\'inverno qualcuno racconta di una campana d\'oro, e di un cavaliere che salì sul colle quando tutti scappavano.' },
+    fallimento: { titolo: 'La profezia si è compiuta senza di te', testo: 'Il re sotto la collina si è svegliato, e nessuno gli ha risposto. La sua ombra cammina per la regione, e i signori hanno paura. Tu eri altrove.' },
   },
 };
