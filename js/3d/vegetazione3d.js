@@ -1047,9 +1047,9 @@ function poligonoSagoma(geo, S) {
 }
 
 /** Materiale delle sagome: rivolte alla camera attorno all'asse verticale, luce come il terreno (normale in alto). */
-function materialeSagome(texture, uniDirada, poligoni) {
+function materialeSagome(texture, uniDirada, poligoni) {   // poligoni: uno per tessera, tutti con K vertici
   const mat = new THREE.MeshLambertMaterial({ map: texture, alphaTest: 0.5 });
-  const K = POLIGONO_SAGOMA.lati, tab = poligoni.flatMap((p) => p.map((v) => v));
+  const K = poligoni[0].length / 2, tab = poligoni.flatMap((p) => p.map((v) => v));
   const uPoligoni = { value: Array.from({ length: tab.length / 2 }, (_, i) => new THREE.Vector2(tab[2 * i], tab[2 * i + 1])) };
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uDirada = uniDirada;
@@ -1081,16 +1081,29 @@ uniform vec2 uDirada;    // distanza da cui le sagome si diradano, esponente (de
   gl_Position = projectionMatrix * mvPosition;
   if (kdS <= 1e-4) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`);
   };
-  mat.customProgramCacheKey = () => 'kd-sagome-4';
+  mat.customProgramCacheKey = () => `kd-sagome-4-${K}`;
   return mat;
+}
+
+/**
+ * Rettangolo stretto attorno al poligono di una tessera (4 vertici, antiorario), per le sagome lontane: misura
+ * dell'utente dopo la #432, sagome lontane da 1,0 a 1,4 ms col poligono da 12 vertici. Lontane, piccole sullo schermo,
+ * pesano per i vertici più che per i pixel: 4 vertici bastano.
+ */
+function rettangoloSagoma(p) {
+  let x0 = 1, y0 = 1, x1 = 0, y1 = 0;
+  for (let i = 0; i < p.length; i += 2) {
+    x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]);
+  }
+  return [x0, y0, x1, y0, x1, y1, x0, y1];
 }
 
 /**
  * Poligono a ventaglio di POLIGONO_SAGOMA.lati vertici: la forma la dà lo shader (aVertice → uPoligoni); position serve
  * solo a three.js (conteggi, limiti), un quadrato di lato 1 con la base a terra.
  */
-function quadSagoma() {
-  const K = POLIGONO_SAGOMA.lati, g = new THREE.BufferGeometry();
+function quadSagoma(K = POLIGONO_SAGOMA.lati) {
+  const g = new THREE.BufferGeometry();
   const p = new Float32Array(K * 3), iv = new Float32Array(K), idx = [];
   for (let k = 0; k < K; k++) {
     const a = (k / K) * Math.PI * 2;
@@ -1106,8 +1119,8 @@ function quadSagoma() {
 }
 
 /** InstancedMesh di sagome con capacità `n` (matrici scritte a mano: posizione e scala). */
-function meshSagome(materiale, n, nome) {
-  const m = new THREE.InstancedMesh(quadSagoma(), materiale, Math.max(1, n));
+function meshSagome(materiale, n, nome, K = POLIGONO_SAGOMA.lati) {
+  const m = new THREE.InstancedMesh(quadSagoma(K), materiale, Math.max(1, n));
   m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   const t = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, n)), 1);
   t.setUsage(THREE.DynamicDrawUsage);
@@ -1134,7 +1147,9 @@ const SAGOMA_BORDO = { fascia: 150, oltre: 120 };
 // Sagome del blocco diradate con la distanza dalla camera (misura nel bosco fitto: 59 000 sagome, 3,3 ms): piene fino
 // a `da` m, poi la densità cala fino al 36 % al bordo del blocco, la densità del bosco lontano (cella 10 m contro 6):
 // le due si raccordano. Gli alberi dietro sono comunque coperti.
-const SAGOME_DIRADA = { da: 300, bordo: 0.36 };
+const SAGOME_DIRADA = { da: 220, bordo: 0.36 };
+// (04/12/2026, misura dell'utente nel bosco: vegetazione 9,2 su 6,5, sagome 3,8 ms) Diradate da 220 m invece che da 300:
+// tra 220 e 300 m il bosco di sagome è un po' più rado; il raccordo col bosco lontano al bordo del blocco resta.
 // (dopo la misura nel bosco fitto con le latifoglie medie a 200 m: sagome 2,5 ms con 38 800 istanze, sovrapposte con
 // alpha test) Diradate già da `da` m, con una legge più dolce: densità (da/d)^k, k tale che al bordo del blocco valga
 // `bordo`, la densità del bosco lontano (cella 10 m contro 6): il raccordo resta.
@@ -1669,7 +1684,7 @@ export function* creaVegetazioneAPezzi(pos, terrain = null, renderer = null, bud
   const uniDirada = { value: new THREE.Vector2(SAGOME_DIRADA.da, 0) };
 
   // Sagome: atlante (serve il renderer) e mesh delle sagome del blocco, comune a tutti gli alberi.
-  let atlante = null, matSagome = null, sagomeBlocco = null;
+  let atlante = null, matSagome = null, matLontane = null, sagomeBlocco = null;
   if (renderer) {
     atlante = atlanteCondiviso(renderer, modelli.sorgentiSagome);
     matSagome = materialeSagome(atlante.texture, uniDirada, atlante.poligoni);
@@ -1989,7 +2004,8 @@ export function* creaVegetazioneAPezzi(pos, terrain = null, renderer = null, bud
     if (!matSagome || !quota) return;
     const b = yield* boscoLontanoAPezzi(carta, cx, cz, halfBlocco, quota, stagione, budget);
     let t2 = performance.now(), ms = 0;
-    lontano = meshSagome(matSagome, b.n, 'vegetazione-sagome-lontane');
+    matLontane ??= materialeSagome(atlante.texture, uniDirada, atlante.poligoni.map(rettangoloSagoma));
+    lontano = meshSagome(matLontane, b.n, 'vegetazione-sagome-lontane', 4);
     const a = lontano.instanceMatrix.array, ta = lontano.geometry.attributes.aTessera.array;
     for (let k = 0; k < b.n; k++) {
       const o = k * 5, ti = b.dati[o + 4];
