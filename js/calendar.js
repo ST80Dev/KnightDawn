@@ -1,28 +1,31 @@
 // Knight Dawn — calendario del mondo
-// Gerarchia: Era → Luce → Stagione → Diario → Passo
+// Gerarchia: Era → Luce → Diario → Passo (calendario B, deciso dall'utente il 4/12/2026)
 //
 // 1 Passo    = ~3 ore in-fiction (unità di tempo; nelle Scene 3D la distanza si
 //              converte in frazioni di Passo, vedi VIAGGIO in config.js)
 // 1 giorno   = 8 Passi, uno per ora canonica (Prima, Terza, … Lodi)
-// 1 Diario   = 200 Passi  (~25 giorni, "un mese")
-// 1 Stagione = 3 Diari = 600 Passi  (~2,5 mesi)
-// 1 Luce     = 4 Stagioni = 12 Diari = 2.400 Passi  (~10 mesi, "un anno")
-// 1 Era      = 5 Luci = 60 Diari = 12.000 Passi  ("un lustro")
+// 1 Diario   = 200 Passi  (25 giorni, "un mese")
+// 1 Luce     = 2 Diari = 400 Passi  (50 giorni) = un anno di vita (età del cavaliere e dei signori)
+// 1 Era      = 5 Luci = 2.000 Passi
+// La Luce ha quattro parti di ~12,5 giorni (100 Passi), con un nome e nessun effetto: niente clima, grafica o eventi
+// di stagione (il mondo resta in Primavera: `stagione` vale sempre 0, la leggono solo grafica e carri).
+// Calendario di prima (fino al 4/12/2026): Luce = 12 Diari = 2.400 Passi; i salvataggi si convertono al caricamento
+// (fromJSON: il tempo assoluto resta, la data si ricalcola; `riformato` per la riga del cronista).
 //
 // Velocità di scorrimento regolabile dal giocatore: 4–30 sec/passo.
 
 const CALENDAR = {
+  VERSIONE:            2,     // 1: Luce di 12 Diari; 2: calendario B
   PASSI_PER_DIARIO:    200,
-  DIARI_PER_STAGIONE:  3,
-  STAGIONI_PER_LUCE:   4,
+  DIARI_PER_LUCE:      2,
+  PARTI_PER_LUCE:      4,
   LUCI_PER_ERA:        5,
-  // Stagioni ferme [deciso con l'utente, novembre 2026, docs/GDD.md §3]: il mondo resta in Primavera e i Diari
-  // si contano da 1 a 12 dentro la Luce; la data non nomina la stagione. true riattiva lo scorrimento.
-  STAGIONI_ATTIVE:     false,
+  // Nomi provvisori delle quattro parti della Luce (l'utente deve ancora confermarli).
+  NOMI_PARTI: ['Luce Nuova', 'Luce Crescente', 'Luce Piena', 'Luce Calante'],
 
-  PASSI_PER_STAGIONE:  600,   // 200 × 3
-  PASSI_PER_LUCE:      2400,  // 600 × 4
-  PASSI_PER_ERA:       12000, // 2400 × 5
+  PASSI_PER_PARTE:     100,   // 400 / 4
+  PASSI_PER_LUCE:      400,   // 200 × 2
+  PASSI_PER_ERA:       2000,  // 400 × 5
   PASSI_PER_GIORNO:    8,
   SECONDI_PER_PASSO:   10800,  // 3 ore
   INDICE_NOTTE:        5,      // da Compieta (indice 5) a Lodi (7) è notte
@@ -31,6 +34,7 @@ const CALENDAR = {
   ORE_CANONICHE: ['Prima', 'Terza', 'Sesta', 'Nona', 'Vespri', 'Compieta', 'Mattutino', 'Lodi'],
   ORA_INIZIO_GIORNO: 6,
 
+  // Stagioni climatiche: spente (calendario B). La grafica resta in Primavera.
   NOMI_STAGIONI: ['Primavera', 'Estate', 'Autunno', 'Inverno'],
 
   SPEED_MIN: 4,    // sec per passo (massima velocità)
@@ -43,9 +47,12 @@ const Calendar = {
   frazione: 0,     // parte del Passo corrente già trascorsa (0–1): la accumulano le Scene 3D
   era: 1,
   luce: 1,
-  stagione: 0,   // indice 0-3 → Primavera..Inverno
-  diario: 1,     // 1-based dentro la stagione corrente
+  stagione: 0,   // sempre 0 (Primavera): stagioni climatiche spente, la legge solo la grafica
+  parte: 0,      // 0-3: parte della Luce (CALENDAR.NOMI_PARTI), solo un nome
+  diario: 1,     // 1-based dentro la Luce (1–2)
   passo: 1,      // 1-based dentro il diario corrente
+  inizio: 0,     // passiTotali all'inizio del conto (fine della Veglia, all'ora di Prima): la data si ricava da qui
+  riformato: false, // true se il salvataggio aveva il calendario di prima (main.js scrive una riga e lo rimette a false)
 
   inVeglia: true, // true fino all'evento di soglia
   giornoVeglia: 1, // ricavato dai Passi: 8 Passi = 1 giorno
@@ -58,8 +65,11 @@ const Calendar = {
     this.era          = 1;
     this.luce         = 1;
     this.stagione     = 0;
+    this.parte        = 0;
     this.diario       = 1;
     this.passo        = 1;
+    this.inizio       = 0;
+    this.riformato    = false;
     this.inVeglia     = true;
     this.giornoVeglia = 1;
     this.velocita     = CALENDAR.SPEED_DEFAULT;
@@ -150,39 +160,30 @@ const Calendar = {
       return;
     }
 
-    this.passo++;
-    if (this.passo > CALENDAR.PASSI_PER_DIARIO) {
-      this.passo = 1;
-      this.diario++;
-    }
-    if (CALENDAR.STAGIONI_ATTIVE) {
-      if (this.diario > CALENDAR.DIARI_PER_STAGIONE) {
-        this.diario = 1;
-        this.stagione++;
-      }
-      if (this.stagione >= CALENDAR.STAGIONI_PER_LUCE) {
-        this.stagione = 0;
-        this.luce++;
-      }
-    } else if (this.diario > CALENDAR.DIARI_PER_STAGIONE * CALENDAR.STAGIONI_PER_LUCE) {
-      this.diario = 1;
-      this.luce++;
-    }
-    if (this.luce > CALENDAR.LUCI_PER_ERA) {
-      this.luce = 1;
-      this.era++;
-    }
+    this._data();
+  },
+
+  /** Era, Luce, parte, Diario e Passo ricavati dai Passi dall'inizio del conto (un'unica regola per tick e caricamento). */
+  _data() {
+    const n = Math.max(0, this.passiTotali - this.inizio);
+    this.era    = 1 + Math.floor(n / CALENDAR.PASSI_PER_ERA);
+    this.luce   = 1 + Math.floor((n % CALENDAR.PASSI_PER_ERA) / CALENDAR.PASSI_PER_LUCE);
+    this.parte  = Math.floor((n % CALENDAR.PASSI_PER_LUCE) / CALENDAR.PASSI_PER_PARTE);
+    this.diario = 1 + Math.floor((n % CALENDAR.PASSI_PER_LUCE) / CALENDAR.PASSI_PER_DIARIO);
+    this.passo  = 1 + (n % CALENDAR.PASSI_PER_DIARIO);
+    this.stagione = 0;
   },
 
   fineVeglia() {
     this.inVeglia = false;
-    this.era      = 1;
-    this.luce     = 1;
-    this.stagione = 0;
-    this.diario   = 1;
-    // L'ora del giorno resta quella di prima (prima ripartiva da Prima, qualunque ora fosse): il Passo nel Diario
-    // comincia dall'ora canonica corrente.
-    this.passo    = 1 + (this.passiTotali % CALENDAR.PASSI_PER_GIORNO);
+    // L'ora del giorno resta quella di prima (prima ripartiva da Prima, qualunque ora fosse): il conto comincia dalla
+    // Prima di oggi, così il Passo nel Diario corrisponde all'ora canonica corrente.
+    this.inizio   = this.passiTotali - (this.passiTotali % CALENDAR.PASSI_PER_GIORNO);
+    this._data();
+  },
+
+  nomeParte() {
+    return CALENDAR.NOMI_PARTI[this.parte] || CALENDAR.NOMI_PARTI[0];
   },
 
   nomeStagione() {
@@ -201,22 +202,17 @@ const Calendar = {
     return (ord[this.luce - 1] || this.luce + 'ª') + ' Luce';
   },
 
-  // Forma estesa: "Passo 5 del Diario 2, Autunno della Seconda Luce, Prima Era"
+  // Forma estesa: "Passo 5 del Diario 2 della Seconda Luce (Luce Piena), Prima Era"
   formatEsteso() {
     if (this.inVeglia) return 'Veglia · giorno ' + this.giornoVeglia;
-    return 'Passo ' + this.passo +
-           ' del Diario ' + this.diario +
-           (CALENDAR.STAGIONI_ATTIVE ? ', ' + this.nomeStagione() + ' della ' : ' della ') + this.nomeLuce() +
-           ', ' + this.nomeEra();
+    return 'Passo ' + this.passo + ' del Diario ' + this.diario + ' della ' + this.nomeLuce() +
+           ' (' + this.nomeParte() + '), ' + this.nomeEra();
   },
 
-  // Forma compatta HUD: "I · I · 7.5" (era · luce · diario.passo); con le stagioni attive "I · I · Pri 1.5"
+  // Forma compatta HUD: "I · I · 2.5" (era · luce · diario.passo)
   formatCompatto() {
     if (this.inVeglia) return 'Veglia · g' + this.giornoVeglia;
-    const stagAbbr = CALENDAR.STAGIONI_ATTIVE ? this.nomeStagione().substring(0, 3) + ' ' : '';
-    return this._romano(this.era) + ' · ' +
-           this._romano(this.luce) + ' · ' +
-           stagAbbr + this.diario + '.' + this.passo;
+    return this._romano(this.era) + ' · ' + this._romano(this.luce) + ' · ' + this.diario + '.' + this.passo;
   },
 
   _romano(n) {
@@ -232,11 +228,12 @@ const Calendar = {
   // Serializzazione per save/load.
   toJSON() {
     return {
+      versione:     CALENDAR.VERSIONE,
       passiTotali:  this.passiTotali,
       frazione:     this.frazione,
+      inizio:       this.inizio,
       era:          this.era,
       luce:         this.luce,
-      stagione:     this.stagione,
       diario:       this.diario,
       passo:        this.passo,
       inVeglia:     this.inVeglia,
@@ -245,17 +242,28 @@ const Calendar = {
     };
   },
 
+  /**
+   * Caricamento. La data si ricava sempre dai Passi (`inizio`); i salvataggi del calendario di prima (Luce di 12 Diari,
+   * senza `versione`) ricavano `inizio` dalla loro data e alzano `riformato`: il tempo vissuto non cambia, cambia solo
+   * come si conta.
+   */
   fromJSON(data) {
     if (!data) return;
     this.passiTotali  = data.passiTotali  || 0;
     this.frazione     = data.frazione     || 0;
-    this.era          = data.era          || 1;
-    this.luce         = data.luce         || 1;
-    this.stagione     = CALENDAR.STAGIONI_ATTIVE ? (data.stagione || 0) : 0;
-    this.diario       = data.diario       || 1;
-    this.passo        = data.passo        || 1;
     this.inVeglia     = data.inVeglia !== undefined ? data.inVeglia : true;
     this.giornoVeglia = data.giornoVeglia || 1;
     this.velocita     = data.velocita     || CALENDAR.SPEED_DEFAULT;
+    this.riformato    = false;
+    if (data.versione === CALENDAR.VERSIONE && Number.isFinite(data.inizio)) this.inizio = data.inizio;
+    else if (!this.inVeglia) {
+      // Calendario 1: Era di 12.000 Passi, Luce di 2.400, Diario di 200 (stagioni ferme, Diari 1–12 nella Luce).
+      const n = ((data.era || 1) - 1) * 12000 + ((data.luce || 1) - 1) * 2400 + ((data.diario || 1) - 1) * 200 + ((data.passo || 1) - 1);
+      this.inizio = Math.max(0, this.passiTotali - n);
+      this.riformato = true;
+    } else this.inizio = 0;
+    if (this.inVeglia) {
+      this.era = 1; this.luce = 1; this.parte = 0; this.diario = 1; this.passo = 1; this.stagione = 0;
+    } else this._data();
   },
 };

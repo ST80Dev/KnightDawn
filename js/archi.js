@@ -36,7 +36,8 @@ const Archi = {
   capitolo: 0,             // indice del capitolo/atto in corso (o il numero dei compiuti)
   stato: 'attesa',         // 'attesa' | 'aperto' | 'compiuto' | 'fallito'
   dal: 0,                  // giorno da cui è in questo stato
-  inizio: 0,               // giorno di inizio dell'arco (scadenza della Profezia)
+  inizio: 0,               // giorno di inizio dell'arco
+  scadeIl: null,           // giorno assoluto della scadenza della Profezia (fissato all'inizio: non cambia coi dati)
   apertura: null,          // minuti (Incarichi.minutiOra) dell'avvio del capitolo aperto
   gesta: null,
   titolo: null,            // { id, testo, dal, punteggio }
@@ -54,6 +55,8 @@ const Archi = {
   reset(arco = 'sandbox', oggi = 0) {
     this.arco = this.ARCO(arco) ? arco : 'sandbox';
     this.capitolo = 0; this.stato = 'attesa'; this.dal = oggi; this.inizio = oggi; this.apertura = null;
+    const T = this.ARCO(this.arco);
+    this.scadeIl = T && T.scadenza ? oggi + T.scadenza : null;
     this.gesta = this.vuote(); this.titolo = null; this.storiaTitoli = []; this.ritirato = null;
     this._diario = -1; this._rango = null; this._sciolti = -1; this._ricalcola = false;
     this._anni = null; this._stagione = null; this._diarioVita = null;
@@ -235,7 +238,7 @@ const Archi = {
     const A = this.ARCO(this.arco), oggi = ctx.oggi || 0;
     if (!A || !A.capitoli.length || this.finito() || typeof Incarichi === 'undefined') return;
     // Profezia: il tempo scorre. Scaduto, la profezia si compie senza il cavaliere (fine dell'arco, non della partita).
-    if (A.scadenza && oggi - this.inizio > A.scadenza) {
+    if (this.scadeIl != null && oggi > this.scadeIl) {
       const cap = this.capitoloAttuale(), ist = cap && Incarichi.aperto(cap.id);
       if (ist) Incarichi.annulla(ist, 'profezia');
       this.stato = 'fallito'; this.dal = oggi;
@@ -311,7 +314,8 @@ const Archi = {
   // Valori [DA BILANCIARE]. `fine`: dai 55 anni, a ogni Diario, la probabilità che la vita d'armi finisca (annua:
   // base + perAnno × anni oltre i 55, a 62 certa); avvisi a 50 e a 54.
   ETA: {
-    inizio: 14, giorniAnno: 300, giovinezza: 25, maturita: 40, fine: 55, certa: 62,
+    // giorniAnno: 1 Luce = 1 anno (calendario B, 4/12/2026: Luce di 50 giorni; prima 300).
+    inizio: 14, giorniAnno: 50, giovinezza: 25, maturita: 40, fine: 55, certa: 62,
     fineAnnua: { base: 0.12, perAnno: 0.06 },
     avvisi: { 50: 'Hai cinquant\'anni: la spada pesa come sempre, ma ti accorgi di contare gli inverni.',
       54: 'Il cerusico ti guarda le mani e non dice niente. Gli anni d\'armi stanno per finire: decidi tu come chiuderli.' },
@@ -443,7 +447,7 @@ const Archi = {
   // ─── Salvataggio ───────────────────────────────────────────────────────────
   toJSON() {
     return { arco: this.arco, capitolo: this.capitolo, stato: this.stato, dal: this.dal, inizio: this.inizio,
-      apertura: this.apertura, gesta: this.gesta, titolo: this.titolo, storiaTitoli: this.storiaTitoli, ritirato: this.ritirato,
+      apertura: this.apertura, scadeIl: this.scadeIl, gesta: this.gesta, titolo: this.titolo, storiaTitoli: this.storiaTitoli, ritirato: this.ritirato,
       semeVita: this.semeVita };
   },
   /** I salvataggi di prima (senza archi): Sandbox, gesta vuote (gli scontri passati non si ricostruiscono). */
@@ -455,6 +459,9 @@ const Archi = {
     this.dal = Number.isFinite(d.dal) ? d.dal : oggi;
     this.inizio = Number.isFinite(d.inizio) ? d.inizio : 0;
     this.apertura = Number.isFinite(d.apertura) ? d.apertura : null;
+    // Salvataggi di prima: la scadenza era inizio + scadenza dei dati di allora.
+    if (Number.isFinite(d.scadeIl)) this.scadeIl = d.scadeIl;
+    else { const T = this.ARCO(this.arco); this.scadeIl = T && T.scadenza ? this.inizio + T.scadenza : null; }
     const g = d.gesta && typeof d.gesta === 'object' ? d.gesta : {}, v = this.vuote();
     for (const c of Object.keys(v)) if (g[c] != null && typeof g[c] === typeof v[c]) v[c] = g[c];
     if (g.investitura != null && Number.isFinite(g.investitura)) v.investitura = g.investitura;

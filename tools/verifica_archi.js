@@ -337,13 +337,13 @@ const ctx = (oggi, extra = {}) => ({ oggi, knight: Knight, nomeCasata: (id) => (
 
 // ─── 7. Età, stagioni della vita, fine naturale ───────────────────────────────
 {
-  const A = 300;
+  const A = Archi.ETA.giorniAnno;
   ok(Archi.eta(0) === 14 && Archi.anni(11 * A) === 25 && Archi.anni(26 * A) === 40, 'età: 14 anni al primo giorno, 1 Luce = 1 anno');
   ok(Archi.stagione(10 * A) === 'giovinezza' && Archi.stagione(11 * A) === 'maturita' && Archi.stagione(26 * A) === 'esperienza', 'stagioni della vita a 25 e 40');
   ok(Archi.pesoIncarico('azione', 0) === 1 && Archi.pesoIncarico('consiglio', 0) < 0.5 && Archi.pesoIncarico('consiglio', 30 * A) > 1
     && Archi.pesoIncarico('azione', 30 * A) < 0.5 && Archi.pesoIncarico(undefined, 30 * A) === Archi.pesoIncarico('azione', 30 * A), 'pesi degli incarichi per stagione');
   cavaliere();
-  Archi.controlla(ctx(10 * A + 280));
+  Archi.controlla(ctx(11 * A - 20));
   let r = Archi.controlla(ctx(11 * A + 1));
   ok(r.cronaca.includes('Compi 25 anni.') && r.avvisi.some(t => t.includes('venticinque')), `compleanno e maturità: ${JSON.stringify(r.cronaca)}`);
   r = Archi.controlla(ctx(13 * A + 1));
@@ -392,7 +392,7 @@ const ctx = (oggi, extra = {}) => ({ oggi, knight: Knight, nomeCasata: (id) => (
   ok(Archi.fama(ctx(D)).voto >= 9, 'una leggenda: fama 9–10');
   Knight.sciolti.push({ id: 'c1', giorno: 1, tradimento: true });
   ok(Archi.fama(ctx(D)).parole.includes('temuto'), 'un traditore famoso è temuto più che amato');
-  const v = Archi.voceAlbo({ ...ctx(5 * 300), data: 'x' }, 'morte');
+  const v = Archi.voceAlbo({ ...ctx(5 * Archi.ETA.giorniAnno), data: 'x' }, 'morte');
   ok(v.nome === 'Prova' && v.anni === 19 && v.fama >= 1 && v.causa === 'morte', 'voce dell\'albo');
 }
 
@@ -413,6 +413,40 @@ const ctx = (oggi, extra = {}) => ({ oggi, knight: Knight, nomeCasata: (id) => (
   delete ARCHI_DATI.lupi; delete ARCHI_DATI.sale;
   ARCHI_DATI.campagna.capitoli = salvaC; ARCHI_DATI.profezia.capitoli = salvaPr;
   ok(Archi.scelte().filter(a => a.pronto).length === 3, 'con le trame della sessione Missioni: Sandbox, Campagna e Profezia sceglibili');
+}
+
+// ─── 10. Calendario B (Luce = 50 giorni = 1 anno) e conversione delle Storie di prima ─────────────────────────
+{
+  const CAL = G('CALENDAR');
+  ok(CAL.PASSI_PER_LUCE === 400 && CAL.PASSI_PER_ERA === 2000 && Archi.ETA.giorniAnno * 8 === CAL.PASSI_PER_LUCE, 'Luce = 400 Passi = 50 giorni = un anno di vita');
+  Calendar.init(); Calendar.avanza(8 * 11 + 3); Calendar.fineVeglia();
+  ok(Calendar.luce === 1 && Calendar.diario === 1 && Calendar.passo === 4 && Calendar.oraCanonica() === 'Nona', `inizio del conto all'ora di adesso: ${Calendar.formatEsteso()}`);
+  Calendar.avanza(8 * 37);
+  ok(Calendar.luce === 1 && Calendar.diario === 2 && Calendar.parte === 2 && Calendar.oraCanonica() === 'Nona', `37 giorni dopo: ${Calendar.formatEsteso()}`);
+  Calendar.avanza(8 * 13);
+  ok(Calendar.luce === 2 && Calendar.diario === 1 && Calendar.parte === 0, `50 giorni dopo: ${Calendar.formatEsteso()}`);
+  Calendar.avanza(8 * 50 * 4);
+  ok(Calendar.era === 2 && Calendar.luce === 1, `cinque Luci fanno un'Era: ${Calendar.formatEsteso()}`);
+  ok(Calendar.stagione === 0, 'niente stagioni climatiche: sempre Primavera');
+  const j = JSON.parse(JSON.stringify(Calendar.toJSON())), prima = Calendar.formatEsteso();
+  Calendar.init(); Calendar.fromJSON(j);
+  ok(Calendar.formatEsteso() === prima && !Calendar.riformato, 'salvataggio e ripresa: stessa data');
+  // Storia di prima: Veglia di 11 giorni e 3 Passi, poi 450 giorni col calendario di prima (Diari 1–12 nella Luce).
+  const n = 8 * 450 + 3, pt = 8 * 11 + n;
+  Calendar.fromJSON({ passiTotali: pt, inVeglia: false, era: 1, luce: 1 + Math.floor(n / 2400), diario: 1 + Math.floor((n % 2400) / 200), passo: 1 + (n % 200) });
+  ok(Calendar.riformato && Calendar.inizio === 88 && Calendar.era === 2 && Calendar.luce === 5 && Calendar.oraCanonica() === 'Nona',
+    `Storia di prima convertita: ${Calendar.formatEsteso()} (inizio ${Calendar.inizio})`);
+  Calendar.fromJSON({ passiTotali: 40, inVeglia: true, giornoVeglia: 6 });
+  ok(!Calendar.riformato && Calendar.giornoVeglia === 6 && Calendar.formatEsteso() === 'Veglia · giorno 6', 'una Veglia di prima resta com\'era');
+  // Profezia: scadenza in giorni assoluti fissata all'inizio; i salvataggi di prima la ricavano dai dati.
+  const sc = ARCHI_DATI.profezia.scadenza;
+  Archi.reset('profezia', 40);
+  ok(Archi.scadeIl === 40 + sc, 'scadenza della Profezia fissata all\'inizio');
+  ARCHI_DATI.profezia.scadenza = 999;
+  ok(Archi.toJSON().scadeIl === 40 + sc, 'cambiare i dati non sposta la scadenza di una Storia cominciata');
+  Archi.fromJSON({ arco: 'profezia', inizio: 40, stato: 'attesa' }, 100);
+  ok(Archi.scadeIl === 40 + 999, 'salvataggio di prima: scadenza ricavata da inizio e dati');
+  ARCHI_DATI.profezia.scadenza = sc;
 }
 
 if (errori.length) {
