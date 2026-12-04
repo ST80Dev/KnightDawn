@@ -402,6 +402,15 @@ predoni → soldato.
 | `traditore.ombra` | ombra | combattere (secondo il grado); pagare 8 oro (Volontà −8); scappare (Forza −12, 30 min) |
 | `traditore.conoscitore` | conoscitore | combattere (secondo il grado); dividere la strada come una volta (1 ora, ti lasciano passare) |
 
+### G6: capitoli d'arco (motore)
+
+Un capitolo della Campagna o della Profezia è un incarico del catalogo con `arco: 'campagna'|'profezia'` al posto di
+`offerta` (catalogo degli archi in `js/data/archi.js`, macchina in `docs/ARCHI.md`). Non si offre né si annuncia alle
+porte, non scade, non si rinuncia (dal diario non compare «Rinunciare»). Lo apre la macchina degli archi con
+`Incarichi.avvia(id, ctx, origine)`: l'istanza nasce in `origine` (le tappe «porta» tornano lì), i siti si legano da lì;
+null se è già aperto o se un sito non si trova. L'esito si legge da `Incarichi.chiusi`. Verifica: un capitolo di prova
+(sezione 10) e, per i capitoli veri, le stesse prove degli altri incarichi avviati con `avvia`.
+
 ### Lotti successivi (proposta)
 
 - **Lotto 8**: approdo e barca (d'accordo con G2), altri incarichi di servizio (scorta del signore, messaggi fra
