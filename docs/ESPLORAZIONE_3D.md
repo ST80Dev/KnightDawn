@@ -5826,3 +5826,17 @@ Piano approvato (un passo per PR):
 3. Riaggancio dei riferimenti (tipo e posizione, con la firma) quando il mondo manca o la versione non torna, con avviso.
 4. Regola: dopo il congelamento il generatore cambia solo per i mondi nuovi; il codice deve accettare Carte vecchie
    (i campi nuovi si calcolano sulla Carta salvata senza spostare nulla), con una verifica in Node.
+
+## Terreno vicino: variazione leggera del suolo entro 30 m (04/12/2026) — in prova con `&suolo=prova`
+
+Segnalato dall'utente: sotto i piedi e sotto gli oggetti il terreno sembra una superficie liscia continua (colore cotto a
+~1 m per pixel). Con `&suolo=prova` nell'indirizzo (senza: com'era), nel blocco cotto, solo entro 30 m (sfuma da 16 m)
+e mai nella qualità bassa: variazione leggera in coordinate del mondo, rumori da 0,5 a 4 m, **nessuna forma né tessera
+che si ripete** (correzione dell'utente). Terra nuda a chiazze nel prato (più sul ripido e attorno agli oggetti, da
+`uPiede`), erba più folta e scura sul piano, più scuro vicino all'acqua, chiazze chiare e scure nella lettiera, terra più
+scura all'orlo della roccia; la stessa variazione inclina appena la luce entro 14 m. Codice: `SUOLO_GRANA` in
+`js/3d/terrain.js` (`GRANA`, `SUOLO_PROVA`). Il contatto degli oggetti e il manto d'erba vicino sono della sessione
+vegetazione, con lo stesso parametro.
+- Misura (headless, `?seme=570549&prova&punto=bosco`, senza → con): 380,7 → 377,0 ms per fotogramma (rendering
+  software, differenza nel rumore), chiamate 101 = 101; nessun errore. I ms della GPU vanno letti sulla scheda vera (F3).
+- Se nella prova non convince si toglie: è tutto dietro il parametro.
