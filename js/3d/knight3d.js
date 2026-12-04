@@ -854,7 +854,11 @@ function creaCostruttore() {
     g.computeVertexNormals();
     return g;
   }
-  return { solido, ellissoide, geometria };
+  /** Triangoli a facce piatte (vertici propri per faccia): naso a piramide, feritoie. tri: [[p0, p1, p2], ...]. */
+  function poligono(tri, { peso, colore }) {
+    for (const t of tri) for (const [x, y, z] of t) idx.push(aggiungiVertice(x, y, z, peso(x, y, z), colore(x, y, z, 0)));
+  }
+  return { solido, ellissoide, poligono, geometria };
 }
 
 /** Sfuma fra due ossa attorno alla quota di una giuntura: sopra `yj + h` tutto `sopra`, sotto `yj - h` tutto `sotto`. */
@@ -880,7 +884,7 @@ function buildCorpoUnico(abito) {
   const orlo = liv === 0 ? K.lanaOrlo : liv === 1 ? K.giacoCuciture : K.magliaScura;
   const calze = liv <= 1 ? K.calze : K.maglia;
   const piede = liv === 0 ? K.scarpe : K.stivali;
-  const mano = liv <= 1 ? K.pelle : liv <= 3 ? K.guanti : K.guantiFerro;
+  const mano = liv <= 2 ? K.pelle : liv === 3 ? K.guanti : K.guantiFerro;   // ranghi bassi più spogli
   const viso = liv <= 4;                           // dal Garzone al Maestro la testa si vede
   const ss = (a, b, v) => { const t = THREE.MathUtils.clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
@@ -959,7 +963,7 @@ function buildCorpoUnico(abito) {
     const veste = piu(tronco.filter((a) => a.y >= 0.96 && a.y <= 1.43), 0.012, 0.014)
       .map((a) => (a.y >= 1.36 ? { ...a, rx: a.rx + 0.006 } : a));
     V.solido([{ y: 1.455, rx: 0.16, rz: 0.09 }, ...veste.reverse()], { seg: 24, aperto: true, peso: pesoBusto, colore: () => K.acciaio });
-    V.solido(piu(falda(0.64), 0.012, 0.014), { seg: 24, aperto: true, peso: pesoFalda, colore: () => K.acciaio });
+    V.solido(piu(falda(liv === 2 ? 0.74 : 0.64), 0.012, 0.014), { seg: 24, aperto: true, peso: pesoFalda, colore: () => K.acciaio });
     // cintura di cuoio sopra la sopravveste
     B.solido([{ y: 1.012, rx: 0.164, rz: 0.12 }, { y: 0.975, rx: 0.17, rz: 0.124 }], { seg: 24, aperto: true,
       peso: (x, y) => giuntura(y, 1.0, 0.05, I(busto), I(corpo)),
@@ -1066,20 +1070,25 @@ function buildCorpoUnico(abito) {
     };
     B.solido(testaAnelli, { seg: 20, peso: pesoTesta, colore: coloreTesta });
     // naso, orecchie, occhi, sopracciglia, baffi: masse che si leggono da lontano
-    B.ellissoide([0, T + 0.172, 0.104 * PROFONDITA], [0.016, 0.03, 0.02], { seg: 8, anelli: 5, peso: pTesta, colore: () => K.pelle });
+    // naso: piramide a base triangolare che scende in avanti dalla radice fra gli occhi (richiesta dell'utente)
+    const zN = 0.084, radice = [0, T + 0.205, zN - 0.006], sx_ = [-0.019, T + 0.148, zN - 0.004], dx_ = [0.019, T + 0.148, zN - 0.004];
+    const punta = [0, T + 0.152, zN + 0.032];
+    B.poligono([[radice, sx_, punta], [radice, punta, dx_], [sx_, dx_, punta]], { peso: pTesta, colore: () => K.pelle });
     for (const sx of [-1, 1]) {
-      if (liv <= 1) B.ellissoide([sx * 0.083, T + 0.18, 0.0], [0.012, 0.026, 0.018], { seg: 8, anelli: 4, peso: pTesta, colore: () => K.pelleOmbra });
+      if (liv <= 2) B.ellissoide([sx * 0.083, T + 0.18, 0.0], [0.012, 0.026, 0.018], { seg: 8, anelli: 4, peso: pTesta, colore: () => K.pelleOmbra });
       B.ellissoide([sx * 0.031, T + 0.198, 0.093 * PROFONDITA], [0.016, 0.01, 0.01], { seg: 8, anelli: 4, peso: pTesta, colore: () => K.occhi });
       B.ellissoide([sx * 0.032, T + 0.217, 0.097 * PROFONDITA], [0.022, 0.007, 0.009], { seg: 8, anelli: 3, peso: pTesta, colore: () => K.barba });
     }
     B.ellissoide([0, T + 0.146, 0.101 * PROFONDITA], [0.034, 0.009, 0.012], { seg: 10, anelli: 3, peso: pTesta, colore: () => K.barba });
   }
 
-  // ── Camaglio di maglia (Errante, Esperto, Maestro): dalle spalle alla cima del capo, aperto sul viso ──
-  if (liv >= 2 && liv <= 4) {
+  // ── Camaglio di maglia (Esperto, Maestro): dalle spalle alla cima del capo, aperto sul viso; sulle spalle a filo
+  // della sopravveste, appena sopra (richiesta dell'utente: non deve sbordare) ──
+  if (liv >= 3 && liv <= 4) {
     const spalle = [
-      { y: 1.385, rx: 0.27, rz: 0.15 }, { y: 1.415, rx: 0.265, rz: 0.14 }, { y: 1.445, rx: 0.24, rz: 0.124 },
-      { y: 1.468, rx: 0.188, rz: 0.106 }, { y: 1.488, rx: 0.128, rz: 0.092 }, { y: 1.51, rx: 0.09, zf: 0.092, zb: 0.086 },
+      { y: 1.37, rx: 0.244, rz: 0.136 }, { y: 1.40, rx: 0.263, rz: 0.13 }, { y: 1.43, rx: 0.262, rz: 0.123 },
+      { y: 1.455, rx: 0.222, rz: 0.106 }, { y: 1.472, rx: 0.164, rz: 0.088 }, { y: 1.488, rx: 0.114, rz: 0.083 },
+      { y: 1.51, rx: 0.09, zf: 0.092, zb: 0.086 },
     ];
     const capo = testaAnelli.filter((a) => a.y >= T + 0.04).map((a) => ({ ...a, rx: a.rx + 0.014,
       zf: Math.max(a.zf, 0.07) + 0.014, zb: a.zb + 0.014 }));
@@ -1091,8 +1100,8 @@ function buildCorpoUnico(abito) {
 
   // ── Gorgiera (Veterano, Leggenda) ──
   if (liv >= 5) {
-    F.solido([{ y: T + 0.06, rx: 0.075, rz: 0.075 }, { y: 1.5, rx: 0.1, rz: 0.09 }, { y: 1.47, rx: 0.165, rz: 0.1 },
-      { y: 1.44, rx: 0.215, rz: 0.11 }, { y: 1.41, rx: 0.225, rz: 0.118 }], { seg: 24, aperto: true,
+    F.solido([{ y: T + 0.06, rx: 0.075, rz: 0.075 }, { y: 1.5, rx: 0.1, rz: 0.092 }, { y: 1.475, rx: 0.17, rz: 0.102 },
+      { y: 1.456, rx: 0.205, rz: 0.106 }], { seg: 24, aperto: true,
       peso: (x, y) => (y > T ? pesoTesta(x, y) : pesoBusto(x, y)), colore: (x, y) => (y > 1.49 ? K.acciaioScuro : K.acciaio) });
   }
 
@@ -1110,20 +1119,48 @@ function buildCorpoUnico(abito) {
     metalloTesta([{ y: T + 0.232, rx: 0.104, rz: 0.103 }, { y: T + 0.224, rx: 0.13, rz: 0.129 }, { y: T + 0.212, rx: 0.152, rz: 0.15 }],
       { aperto: true, colore: () => K.acciaioScuro });
   } else if (liv === 2) {
-    metalloTesta(calotta(T + 0.235, 0.114, 0.108, 0.114), { aperto: 'sotto' });                      // cervelliera
+    // elmo conico col nasale, sulla testa nuda: si vedono viso, capelli e barba (il rango più basso dei cavalieri)
+    metalloTesta([{ y: T + 0.37, rx: 0.002, rz: 0.002 }, { y: T + 0.33, rx: 0.05, rz: 0.048 },
+      { y: T + 0.285, rx: 0.084, rz: 0.083 }, { y: T + 0.245, rx: 0.096, rz: 0.094 }, { y: T + 0.226, rx: 0.098, rz: 0.096 }],
+      { aperto: 'sotto' });
+    metalloTesta([{ y: T + 0.238, rx: 0.1, rz: 0.098 }, { y: T + 0.222, rx: 0.1, rz: 0.098 }], { aperto: true, colore: () => K.fibbia });  // orlo
+    F.poligono([[[-0.012, T + 0.232, 0.096], [0.012, T + 0.232, 0.096], [0.009, T + 0.158, 0.124]],
+      [[-0.012, T + 0.232, 0.096], [0.009, T + 0.158, 0.124], [-0.009, T + 0.158, 0.124]]], { peso: pTesta, colore: () => K.acciaio });   // nasale, davanti al naso
   } else if (liv === 3 || liv === 4) {
-    // bacinetto a punta, aperto sul viso
-    metalloTesta([{ y: T + 0.385, rx: 0.002, rz: 0.002 }, { y: T + 0.35, rx: 0.058, rz: 0.06, cz: -0.006 },
-      { y: T + 0.305, rx: 0.1, rz: 0.104, cz: -0.006 }, { y: T + 0.255, rx: 0.114, rz: 0.116, cz: -0.004 },
-      { y: T + 0.205, rx: 0.116, rz: 0.116 }], { aperto: 'sotto' });
-    if (liv === 3) F.ellissoide([0, T + 0.185, 0.112], [0.009, 0.04, 0.007], { seg: 6, anelli: 4, peso: pTesta, colore: () => K.acciaio });  // nasale
-    else {
-      // visiera alzata: una piastra ricurva sulla fronte del bacinetto, con i perni alle tempie
+    if (liv === 3) {
+      // elmo a spicchi con il nasale e le fasce rivettate, sopra il camaglio
+      metalloTesta([{ y: T + 0.385, rx: 0.002, rz: 0.002 }, { y: T + 0.345, rx: 0.055, rz: 0.057 },
+        { y: T + 0.3, rx: 0.098, rz: 0.1 }, { y: T + 0.25, rx: 0.114, rz: 0.115 }, { y: T + 0.215, rx: 0.116, rz: 0.116 }], { aperto: 'sotto' });
+      metalloTesta([{ y: T + 0.228, rx: 0.119, rz: 0.119 }, { y: T + 0.21, rx: 0.119, rz: 0.119 }], { aperto: true, colore: () => K.acciaioScuro });
+      F.poligono([[[-0.013, T + 0.222, 0.117], [0.013, T + 0.222, 0.117], [0.01, T + 0.15, 0.128]],
+        [[-0.013, T + 0.222, 0.117], [0.01, T + 0.15, 0.128], [-0.01, T + 0.15, 0.128]]], { peso: pTesta, colore: () => K.acciaio });
+      for (let k = -3; k <= 3; k++) {
+        const a = k * 0.42;
+        F.ellissoide([Math.sin(a) * 0.121, T + 0.219, Math.cos(a) * 0.121], [0.006, 0.006, 0.006], { seg: 6, anelli: 3, peso: pTesta, colore: () => K.acciaioScuro });
+      }
+    } else {
+      // bacinetto a punta, aperto sul viso, con la visiera alzata
+      metalloTesta([{ y: T + 0.385, rx: 0.002, rz: 0.002 }, { y: T + 0.35, rx: 0.058, rz: 0.06, cz: -0.006 },
+        { y: T + 0.305, rx: 0.1, rz: 0.104, cz: -0.006 }, { y: T + 0.255, rx: 0.114, rz: 0.116, cz: -0.004 },
+        { y: T + 0.205, rx: 0.116, rz: 0.116 }], { aperto: 'sotto' });
       F.ellissoide([0, T + 0.272, 0.078], [0.098, 0.034, 0.058], { seg: 16, anelli: 6, peso: pTesta, colore: () => K.acciaioScuro });
       for (const sx of [-1, 1]) F.ellissoide([sx * 0.112, T + 0.235, 0.01], [0.012, 0.012, 0.012], { seg: 8, anelli: 4, peso: pTesta, colore: () => C('#a8853f') });
     }
-  } else if (liv >= 5) {
-    // Veterano e Leggenda: l'elmo chiuso del modello a pezzi, sulla testa più bassa
+  } else if (liv === 5) {
+    // elmo a pan di zucchero: chiuso, faccia piatta con le feritoie per gli occhi, fori per il respiro e la costola
+    metalloTesta([{ y: T + 0.375, rx: 0.004, rz: 0.004 }, { y: T + 0.345, rx: 0.06, rz: 0.06 }, { y: T + 0.3, rx: 0.098, rz: 0.1 },
+      { y: T + 0.25, rx: 0.112, rz: 0.114, n: 2.3 }, { y: T + 0.17, rx: 0.114, rz: 0.116, n: 2.5 }, { y: T + 0.08, rx: 0.11, rz: 0.114, n: 2.5 },
+      { y: T + 0.02, rx: 0.106, rz: 0.11, n: 2.4 }], { aperto: 'sotto', seg: 24 });
+    const zF = 0.115, nero = () => C('#0c0906');
+    for (const sx of [-1, 1]) {
+      F.ellissoide([sx * 0.042, T + 0.21, zF], [0.034, 0.006, 0.006], { seg: 8, anelli: 3, peso: pTesta, colore: nero });   // feritoia
+      for (let rr = 0; rr < 3; rr++) for (let c = 0; c < 3; c++) {
+        F.ellissoide([sx * (0.03 + c * 0.017), T + 0.13 - rr * 0.025, zF - c * 0.004], [0.0045, 0.0045, 0.004], { seg: 6, anelli: 3, peso: pTesta, colore: nero });
+      }
+    }
+    F.ellissoide([0, T + 0.2, zF + 0.002], [0.007, 0.15, 0.006], { seg: 6, anelli: 6, peso: pTesta, colore: () => K.acciaioScuro });   // costola
+  } else if (liv >= 6) {
+    // Leggenda: il grande elmo del modello a pezzi (corona e croce), sulla testa più bassa
     const elmoChiuso = testaPerAbito(m, abito);
     elmoChiuso.position.y = dy;
     elmoChiuso.scale.set(0.92, 0.95, 0.92);
@@ -1181,7 +1218,7 @@ function buildCorpoUnico(abito) {
   const torcia = torciaInMano(m);
   braccioD.mano.add(torcia.g);
   const attaccoMantello = osso(0, 0.46, -0.1);
-  if (liv >= 2) {
+  if (liv >= 3) {                                             // mantello dall'Esperto: l'Errante è più spoglio
     const mt = mantello(m);
     mt.scale.x = 0.82;                                         // spalle più strette del modello a pezzi
     mt.rotation.x = 0.16;                                      // scende un po' all'indietro: la falda non lo buca
