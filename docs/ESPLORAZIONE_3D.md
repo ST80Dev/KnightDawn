@@ -5782,3 +5782,19 @@ Contesto: richiesta del cardine di applicare a borghi e villaggi il criterio di 
   - triangoli del borgo da 223,6k a 212,5k, oggetti 44 invariati.
 - **Resta aperto:** 26 case hanno un fianco entro 1,5 m dalla cinta, quasi tutte agli angoli dell'anello. Lì la gronda
   laterale (0,2–0,4 m) può ancora toccare il muro, ma non è stato misurato caso per caso.
+
+## Case d'angolo del borgo: gronda laterale contro la cinta (04/12/2026) — fatto, misurato, da provare
+
+È il seguito della sezione precedente, chiesto dal cardine: misurare caso per caso e correggere solo dove la gronda tocca.
+- Per le case e gli edifici (non la chiesa) con un fianco entro `MURA_ADDOSSA` = 1,5 m dalla cinta, `controMura`
+  passa al kit `fianco: { libero, cima }`:
+  - `libero`: la distanza del fianco dalla faccia interna;
+  - `cima`: la quota del terreno lungo quel fianco + H.
+- In `tetto` e `tettoUnaFalda`, `fiancoLibero` accorcia lo sporto laterale fino a `libero` − 0,08 m (minimo 0,04 m) solo
+  se la gronda arriva al muro. Non si accorcia se lo sporto passa a lato del muro, o se la gronda più bassa sta sopra
+  i merli (`cima` + 1,2). Il conteggio è in `misure.fianchiMura` (vicini, corretti).
+- **Misure** (headless):
+  - borgo di Wilfield: 26 fianchi vicini, 3 gronde accorciate;
+  - città (seme 570549, luogo 5): 38 fianchi vicini, 4 gronde accorciate;
+  - Wilfield ha gli stessi triangoli di prima (212,5k) e gli stessi 44 oggetti. Le scelte casuali non cambiano, perciò
+    la pianta resta identica.

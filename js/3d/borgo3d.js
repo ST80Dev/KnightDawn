@@ -825,11 +825,14 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     };
     const P = (i, j) => [L.c[0] + L.s[0] * L.a * i + L.f[0] * L.b * j, L.c[1] + L.s[1] * L.a * i + L.f[1] * L.b * j];
     const [dr, qr] = lato(...P(-1, -1), ...P(1, -1));
-    const df = Math.min(lato(...P(-1, -1), ...P(-1, 1))[0], lato(...P(1, -1), ...P(1, 1))[0]);
-    if (df < MURA_ADDOSSA) caseMura.fianco++;
-    if (dr >= MURA_ADDOSSA) return {};
+    const [d1, q1] = lato(...P(-1, -1), ...P(-1, 1)), [d2, q2] = lato(...P(1, -1), ...P(1, 1));
+    const df = Math.min(d1, d2);
+    const out = {};
+    // Fianco vicino alla cinta (case d'angolo dell'anello): il kit accorcia la gronda laterale se tocca il muro.
+    if (df < MURA_ADDOSSA) { caseMura.fianco++; out.fianco = { libero: df, cima: (d1 <= d2 ? q1 : q2) + H }; }
+    if (dr >= MURA_ADDOSSA) return out;
     caseMura.retro++;
-    return { addossato: true, colmoMax: qr + H - 0.6 };
+    return { ...out, addossato: true, colmoMax: qr + H - 0.6 };
   };
   // Piazza: loggia, chiesa e taverna sul bordo, rivolte al centro; poi una corona di botteghe e case affacciate; banchi
   // dentro, fuori dalla via, su due giri.
@@ -1122,7 +1125,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
       edifici: edificiBorgo.edifici.length, zone: edificiBorgo.misure.zone,
       porteAlte: edificiBorgo.misure.porteAlte, distacco: edificiBorgo.misure.distacco,
       porteAlteV: edificiBorgo.misure.porteAlteV, distaccoV: edificiBorgo.misure.distaccoV,
-      caseMura,                                   // case col retro (addossate, a una falda) o un fianco entro MURA_ADDOSSA m dal muro
+      caseMura, fianchiMura: edificiBorgo.misure.fianchiMura,   // case col retro (addossate, a una falda) o un fianco entro MURA_ADDOSSA m dal muro
     },
   };
 }
