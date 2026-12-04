@@ -803,7 +803,9 @@ function creaCostruttore() {
         const t = (i / seg) * Math.PI * 2;
         const c = Math.cos(t), s = Math.sin(t);
         const ex = Math.sign(c) * Math.abs(c) ** (2 / n), ez = Math.sign(s) * Math.abs(s) ** (2 / n);
-        const x = (a.cx ?? 0) + a.rx * ex, z = (a.cz ?? 0) + a.rz * ez, y = Math.max(pavimento, a.y);
+        // zf/zb: profilo davanti e dietro separati (testa: mento avanti, nuca continua col collo)
+        const rz = a.zf !== undefined ? (s >= 0 ? a.zf : a.zb) : a.rz;
+        const x = (a.cx ?? 0) + a.rx * ex, z = (a.cz ?? 0) + rz * ez, y = Math.max(pavimento, a.y);
         riga.push(aggiungiVertice(x, y, z, peso(x, y, z), colore(x, y, z, s)));
       }
       righe.push(riga);
@@ -970,24 +972,27 @@ function buildCorpoUnico(abito) {
 
   // ── Collo e testa: un solo solido dalla base del collo (dentro il busto) alla cima del capo ──
   const T = Y_TESTA - 0.035;               // testa più bassa sullo snodo: collo corto
+  // profilo davanti (zf) e dietro (zb) separati: il mento sporge, la nuca sale dal collo al cranio senza rientranze
   const testaAnelli = [
-    { y: T - 0.04, rx: 0.072, rz: 0.07 }, { y: T + 0.02, rx: 0.066, rz: 0.064, cz: 0.004 }, { y: T + 0.065, rx: 0.062, rz: 0.062, cz: 0.008 },
-    { y: T + 0.085, rx: 0.045, rz: 0.06, cz: 0.03 },              // sotto il mento
-    { y: T + 0.105, rx: 0.068, rz: 0.088, cz: 0.022 },            // mascella
-    { y: T + 0.135, rx: 0.077, rz: 0.097, cz: 0.012 },            // bocca
-    { y: T + 0.17, rx: 0.082, rz: 0.1, cz: 0.008 },               // zigomi
-    { y: T + 0.20, rx: 0.085, rz: 0.102, cz: 0.004 },             // occhi
-    { y: T + 0.225, rx: 0.086, rz: 0.102 },                       // sopracciglia
-    { y: T + 0.26, rx: 0.083, rz: 0.099, cz: -0.003 },
-    { y: T + 0.29, rx: 0.068, rz: 0.083, cz: -0.006 },
-    { y: T + 0.31, rx: 0.04, rz: 0.05, cz: -0.008 },
+    { y: T - 0.04, rx: 0.072, zf: 0.07, zb: 0.07 }, { y: T + 0.02, rx: 0.066, zf: 0.068, zb: 0.062 },
+    { y: T + 0.065, rx: 0.063, zf: 0.07, zb: 0.06 },
+    { y: T + 0.085, rx: 0.058, zf: 0.09, zb: 0.064 },              // sotto il mento
+    { y: T + 0.105, rx: 0.068, zf: 0.11, zb: 0.074 },              // mascella
+    { y: T + 0.135, rx: 0.077, zf: 0.109, zb: 0.086 },             // bocca
+    { y: T + 0.17, rx: 0.082, zf: 0.108, zb: 0.093 },              // zigomi
+    { y: T + 0.20, rx: 0.085, zf: 0.106, zb: 0.098 },              // occhi
+    { y: T + 0.225, rx: 0.086, zf: 0.102, zb: 0.102 },             // sopracciglia
+    { y: T + 0.26, rx: 0.083, zf: 0.096, zb: 0.102 },
+    { y: T + 0.29, rx: 0.068, zf: 0.077, zb: 0.089 },
+    { y: T + 0.31, rx: 0.04, zf: 0.042, zb: 0.058 },
   ];
+
   const barba = (y, f) => y < T + 0.15 && y > T + 0.07 && f > -0.25;
   B.solido(testaAnelli, { seg: 20,
     peso: (x, y) => giuntura(y, T + 0.02, 0.04, I(testa), I(busto)),
     colore: (x, y, z, f) => (barba(y, f) ? (y > T + 0.128 && y < T + 0.142 && Math.abs(x) < 0.025 && f > 0.8 ? K.labbra : K.barba)
       : y > T + 0.215 && f < 0.55 ? K.capelli
-        : y > T + 0.15 && f < -0.35 ? K.capelli
+        : y > T + 0.12 && f < -0.15 ? K.capelli
           : y < T + 0.07 ? K.pelleOmbra : K.pelle) });
   const pTesta = uno(testa);
   // naso, orecchie, occhi, sopracciglia, baffi: masse che si leggono da lontano
