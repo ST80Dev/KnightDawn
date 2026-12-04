@@ -147,7 +147,7 @@ function materiali() {
   m.stemmaScudo = new THREE.MeshLambertMaterial({ map: tela(128, 168) });
   m.stemmaPetto = new THREE.MeshLambertMaterial({ map: tela(64, 76), alphaTest: 0.5, side: THREE.DoubleSide });
   // mantello: fondo e ornamenti della casata dipinti su una tela (applicaLivrea); finché non c'è livrea, il rosso scuro
-  m.mantello.map = tela(128, 256);
+  m.mantello.map = tela(256, 512);
   dipingiMantello(m.mantello.map.image, COL.mantello.color, null, 0);
   m.mantello.color.set('#ffffff');
   return m;
@@ -721,16 +721,38 @@ function mantello(m) {
 }
 
 /**
- * Dipinge il mantello sulla sua tela (in alto il collo, in basso l'orlo): fondo e, per chi porta i colori di una casata,
- * ornamenti nel secondo smalto dello stemma. Cinque temi, scelti dalla casata: bordura, fasce all'orlo, seminato di
- * crocette, grande croce sul dorso, scaglioni all'orlo.
+ * Dipinge il mantello sulla sua tela (in alto il collo, in basso l'orlo): fondo e ornamenti nel secondo smalto dello
+ * stemma, in uno dei temi; `stemma`: lo stemma della casata grande sul dorso (cavaliere giurato). Il tema è fisso per
+ * stemma (dalla sua chiave): tutti i giurati di una casata portano lo stesso mantello. Temi: bordura, fasce all'orlo,
+ * seminato di crocette, grande croce sul dorso, scaglioni all'orlo; col grande stemma solo quelli che lasciano libero il
+ * dorso (bordura, fasce, scaglioni).
  */
 const TEMI_MANTELLO = 5;
-function dipingiMantello(c, fondo, ornato, tema) {
-  const ctx = c.getContext('2d'), W = c.width, H = c.height;
+let _telaStemma = null;
+function dipingiMantello(c, fondo, ornato, tema, stemma = null) {
+  const ctx = c.getContext('2d');
+  ctx.save();
+  ctx.scale(c.width / 128, c.height / 256);    // i temi sono disegnati su 128×256
+  const W = 128, H = 256;
   ctx.fillStyle = fondo;
   ctx.fillRect(0, 0, W, H);
-  if (!ornato) return;
+  if (ornato) disegnaTema(ctx, W, H, ornato, tema);
+  ctx.restore();
+  if (stemma) {
+    // lo stemma (nella sagoma dello scudo) su una tela a parte, poi sul dorso con un filetto nel secondo smalto
+    if (!_telaStemma) { _telaStemma = document.createElement('canvas'); _telaStemma.width = 100; _telaStemma.height = 120; }
+    dipingiStemma(_telaStemma.getContext('2d'), 100, 120, stemma, true);
+    const k = c.width / 128, w = 74 * k, h = 89 * k, x = (c.width - w) / 2, y = 42 * k;
+    ctx.save();
+    ctx.translate(x - 3 * k, y - 3 * k);
+    ctx.scale((w + 6 * k) / 100, (h + 7 * k) / 120);
+    ctx.fillStyle = ornato || '#d4a42a';
+    ctx.fill(new Path2D(SCUDO_SVG));
+    ctx.restore();
+    ctx.drawImage(_telaStemma, x, y, w, h);
+  }
+}
+function disegnaTema(ctx, W, H, ornato, tema) {
   ctx.fillStyle = ornato;
   const rett = (x, y, w, h) => ctx.fillRect(x, y, w, h);
   if (tema === 0) {                            // bordura doppia lungo i lati e l'orlo
@@ -758,7 +780,7 @@ function dipingiMantello(c, fondo, ornato, tema) {
 const temaCasata = (chiave) => { let h = 0; for (const ch of String(chiave)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % TEMI_MANTELLO; };
 
 // ─── Livrea: colori e stemma (G3 passo 2, docs/GRAFICA_3D.md tranche B) ─────────────────────────────────
-// { blasone: { campo, pezza, figura } | null, onore: 'alto' | 'medio' | 'basso', insegne: boolean }.
+// { blasone: { campo, pezza, figura } | null, onore: 'alto' | 'medio' | 'basso', insegne: boolean, giurata: boolean }.
 // Giurato: lo stemma della casata; di ventura: il proprio. Senza insegne (o con l'Onore basso: «il cavaliere senza
 // colori») sopravveste di lana grezza, scudo di legno nudo, niente stemma sul petto, mantello scuro. Onore alto: bordo
 // dello scudo dorato e mantello pregiato; con i colori di una casata il mantello ne prende il colore e gli ornamenti.
@@ -798,7 +820,10 @@ function applicaLivrea(mod, l) {
   if (b) mant.multiplyScalar(alto ? 0.62 : 0.42);
   // il colore sta nella tela (fondo e ornamenti della casata): il materiale resta bianco
   m.mantello.color.set('#ffffff');
-  dipingiMantello(m.mantello.map.image, `#${mant.getHexString()}`, b ? SMALTI[b.pezza] : null, b ? temaCasata(b.chiave) : 0);
+  // giurato: lo stemma della casata sul dorso e il motivo fisso della casata; di ventura: il motivo del proprio stemma
+  const giurato = !!(b && l.giurata);
+  const tema = b ? (giurato ? [0, 1, 4][temaCasata(b.chiave) % 3] : temaCasata(b.chiave)) : 0;
+  dipingiMantello(m.mantello.map.image, `#${mant.getHexString()}`, b ? SMALTI[b.pezza] : null, tema, giurato ? b : null);
   m.mantello.map.needsUpdate = true;
   for (const [mat, scudetto] of [[m.stemmaScudo, false], [m.stemmaPetto, true]]) {
     const c = mat.map.image, ctx = c.getContext('2d');

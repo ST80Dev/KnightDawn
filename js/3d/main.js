@@ -3002,14 +3002,14 @@ function livreaCavaliere() {
   const blasone = Knight.via === 'giurata' ? casate?.perId.get(Knight.signore)?.blasone ?? null
     : Knight.via === 'ventura' ? stemmaDiVentura() : null;
   const onore = Knight.onore >= ONORE_LIVREA.alto ? 'alto' : Knight.onore <= ONORE_LIVREA.basso ? 'basso' : 'medio';
-  return { blasone, onore, insegne: Knight.insegne !== false };
+  return { blasone, onore, insegne: Knight.insegne !== false, giurata: Knight.via === 'giurata' };
 }
 let _firmaLivrea = null;
 /** Ridipinge cavaliere e gualdrappa se la livrea è cambiata (o sempre, con `forza`: modelli appena creati). */
 function aggiornaLivrea(forza = false) {
   if (!knight) return;
   const l = livreaCavaliere();
-  const firma = `${l.blasone?.chiave ?? '-'}|${l.onore}|${l.insegne}|${!!cavallo}`;
+  const firma = `${l.blasone?.chiave ?? '-'}|${l.onore}|${l.insegne}|${l.giurata}|${!!cavallo}`;
   if (!forza && firma === _firmaLivrea) return;
   _firmaLivrea = firma;
   knight.livrea(l);
