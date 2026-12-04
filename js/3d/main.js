@@ -1819,7 +1819,7 @@ const contestoEventi = () => ({ casata: nomeCasata(), luogo: luogoAperto, edific
   nomeCasata: (id) => casate?.perId.get(id)?.nome ?? id, fazione: _fazioneEvento ?? contestoFazione(),
   contratti: (id) => (inStoria() ? gradoDi(Knight.repDi(id)).contratti : 5),
   aiutaInGuerra: (id, punti) => aiutaInGuerra(id, punti),   // G4: effetto 'guerra.aiuto' degli incarichi (Incarichi lo applica)
-  alleatiDi: (id) => casate?.alleati(id) ?? [], sedeDi: sedeDiCasata,   // lotto 8: messaggi fra alleati (Incarichi, offerta.alleato)
+  alleatiDi: (id) => casate?.alleati(id) ?? [], sedeDi: sedeDiCasata, trovaApprodo,   // lotto 8: alleati (offerta.alleato) e approdi
   traditore: _traditoreEvento, guerraDi: guerraDiCasata, notizie: notizieDelLuogo, saNotizia: (id) => { const f = News.sappi?.(id); if (f) conosciNomiSentiti(News.testoVero(f)); } });
 
 // Scrittoio (J): i fogli delle notizie che il cavaliere ha ricevuto, dal più recente. Mentre è aperto il gioco è fermo.
@@ -2190,6 +2190,11 @@ function trovaSito(tipi, entro = null, da = null) {
   const da_ = da ?? partenzaLuogo();
   return typeof Incarichi === 'undefined' ? null : Incarichi.sitoVicino(carta?.siti, tipi, entro, da_, (s) => raggiungibile(da_, s));
 }
+/** Lotto 8: il capo d'approdo (carta.traghetti) più vicino e raggiungibile, per le tappe degli incarichi; o null. */
+function trovaApprodo(entro = null, da = null) {
+  const da_ = da ?? partenzaLuogo();
+  return typeof Incarichi === 'undefined' ? null : Incarichi.approdoVicino(carta?.traghetti, entro, da_, (p) => raggiungibile(da_, p));
+}
 /** I due punti (m) si raggiungono sulla rete di viaggio della Carta (strade, fuori strada, traghetti e barcaioli)? */
 function raggiungibile(a, b) {
   if (!carta?.strade || !a || !b) return true;              // Tavullia o Carta senza rete: niente da controllare
@@ -2236,6 +2241,10 @@ function postoEsiste(p) {
   if (p.tipo === 'origine' || p.tipo === 'porta') {
     const id = String(p.id), n = +id.slice(1);
     return id[0] === 'l' ? vicino((carta.luoghi ?? []).find((l) => l.id === n)) : vicino((carta.siti ?? []).find((s) => s.id === n));
+  }
+  if (p.tipo === 'approdo') {                                   // lotto 8: '<tratta>.<a|b>' di carta.traghetti
+    const [i, k] = String(p.id).split('.'), capo = carta.traghetti?.[+i]?.[k];
+    return !!capo && capo.px != null && Math.hypot(capo.px - p.x, capo.pz - p.z) < 60;
   }
   const s = (carta.siti ?? []).find((q) => q.id === p.id);
   return !!s && s.tipo === p.tipo && vicino(s);
