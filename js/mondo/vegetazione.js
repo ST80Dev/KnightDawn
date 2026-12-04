@@ -460,7 +460,7 @@ export const VEGETAZIONE = {
   // dal posto: sassolini ovunque (di più sui sassosi e sulle strade), zolle nei prati e soprattutto nei campi, rametti e
   // foglie secche nel bosco. Probabilità per cella; tutte moltiplicate per macchie di `macchia` m (0,2–1,8), così la
   // densità varia a chiazze.
-  minuti: { passo: 0.75, sassolino: [0.05, 0.8], zolla: [0.035, 0.2], rametto: 0.12, foglia: 0.55, macchia: 7 },
+  minuti: { passo: 0.75, sassolino: [0.02, 0.35], zolla: [0.015, 0.08], rametto: 0.05, foglia: 0.22, macchia: 7 },
   // Fiumi: in più sulle rive (densità per cella di riva) e nell'alveo dove l'acqua è bassa: pietre che affiorano o
   // stanno a pelo d'acqua (l'acqua è quasi opaca), una cella della griglia ogni `passo` m con probabilità
   // `probabilita` (meno dove è più fonda), di cui `massi` sono massi.
@@ -1731,7 +1731,7 @@ export function* posizionaVegetazioneAPezzi(o, budget = 2.5) {
         trova(lx, lz);
         if (!asciutta()) continue;
         const fo = campo(D.foresta), er = campo(D.erba) / V.vicino.erba, ci = campo(D.ciottolo) / V.vicino.ciottolo, cm = campo(D.campo);
-        const macchia = 0.2 + 1.6 * smoothstep(0.25, 0.75, fbm(X, Z, sM, M.macchia, 2));
+        const macchia = 0.2 + 1.6 * smoothstep(-0.35, 0.35, fbm(X, Z, sM, M.macchia, 2));
         const pS = (M.sassolino[0] + M.sassolino[1] * ci) * (1 - 0.6 * fo);
         const pZ = M.zolla[0] * Math.min(1, er) + M.zolla[1] * cm;
         const pR = M.rametto * fo, pF = M.foglia * fo;
