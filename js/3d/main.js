@@ -26,8 +26,8 @@ import { createRovinaAPezzi, createMisteroAPezzi } from './rovine3d.js';
 import { approdiDelBlocco, creaApprodo } from './approdi3d.js';
 import { raggioSito, climaDelLuogo, ambienteDelLuogo } from '../mondo/siti.js';
 import { generaCasate, blasoneSVG, blasonaturaDi, stemmiDiVentura, SMALTI, GIURAMENTO, puoGiurare, giorniDiProva, incostanza,
-  rischioTerra, puoAffiliarsi, gradoDi, REPUTAZIONE } from '../mondo/fazioni.js';
-import { iniziaCronaca, avanzaCronaca, vistaCronaca, CRONACA, preparaCronaca as preparaContestoCronaca } from '../mondo/cronaca.js';
+  rischioTerra, puoAffiliarsi, gradoDi, REPUTAZIONE, stimaNelTempo } from '../mondo/fazioni.js';
+import { iniziaCronaca, avanzaCronaca, vistaCronaca, CRONACA, preparaCronaca as preparaContestoCronaca, aiutaInGuerra as aiutoCronaca } from '../mondo/cronaca.js';
 import { nomeCompleto } from '../mondo/nomi.js';
 import { NOMI_BIOMI, BIOMA } from '../mondo/carta.js';
 import { createCartaVista, CLASSI_ROCCA } from './cartaVista.js';
@@ -54,6 +54,7 @@ import { creaPersone } from './persone3d.js';
 import { semeDaTesto, completa } from '../mondo/rumore.js';
 import { creaCielo, posizioneSole, visibilitaDelGiorno } from './cielo.js';
 import { creaMusica } from './musica.js';
+import { creaSeguito3d } from './seguito3d.js';
 import { creaProfilatore, creaPercorso, GRUPPI, FAMIGLIE, BUDGET_GPU, BUDGET_GPU_BORGO, RAGGIO_BORGO, budgetDi, creaQualita, edificioPerMateriale } from './prestazioni.js';
 
 const LONTANO = 130000;                   // m: distanza massima disegnata dalla camera
@@ -409,7 +410,7 @@ const inStoria = () => modalita === 'storia';
 let nonSalvare = false;                   // true mentre si torna al menu dopo aver salvato, o nel percorso di prova
 
 /** Stato di una partita nuova. Storia: il garzone della Veglia. Libera: Cavaliere Errante già armato, fuori Veglia. */
-function nuovaPartitaDati(m, nome) {
+function nuovaPartitaDati(m, nome, usanze = m === 'storia') {
   Save.partita = Save.nuovaIdentita();
   Save.ripresaDiProva = false;
   Knight.init(nome || nomeCasuale());
@@ -418,6 +419,7 @@ function nuovaPartitaDati(m, nome) {
   if (typeof News !== 'undefined' && News.reset) News.reset();
   if (typeof Incarichi !== 'undefined') Incarichi.reset();
   if (typeof Conoscenza !== 'undefined') Conoscenza.reset();
+  Guida.reset(usanze);                                   // usanze del regno: Storia accese, Libera spente (menu)
   if (m === 'libera') {
     Knight.promuovi('errante');
     Object.assign(Knight.equip, { arma: 'Spada da arme', armatura: 'Cotta di maglia', scudo: 'Scudo di legno' });
@@ -687,7 +689,7 @@ function dormiInCapanna(ospite) {
 }
 
 function dormiAllAperto(fuoco, perche = '') {
-  const prima = Knight.forza.cur, stato = istantanea();
+  const prima = Knight.forza.cur, stato = istantanea(), primaSalute = Knight.salute.cur;
   const freddo = scenaAttuale?.tipo === 'mondo' && FUOCO.freddi.has(biomaQui());
   const passi = Calendar.avanzaFinoA(0);
   Knight.riposaPassi(passi);
@@ -697,6 +699,7 @@ function dormiAllAperto(fuoco, perche = '') {
   const finita = Knight.controllaTorcia(adessoPassi());   // a Prima la torcia è consumata
   if (finita) p.testi.push(finita);
   if (fuoco && fuocoCampo) fuocoCampo.f.spegni();         // al risveglio resta la cenere
+  seguito3d.dopoSonno(primaSalute);                       // G5: il seguito dorme con te
   messaggio(`Dormi ${fuoco ? 'accanto al fuoco' : 'all\'addiaccio'} fino a Prima (${_ore(passi)})${_guadagno(prima)}${p.testi.length ? ' ' + p.testi.join(' ') : ''}`);
   const titolo = fuoco ? 'La notte accanto al fuoco' : 'La notte all\'addiaccio';
   const frasi = fuoco
@@ -708,7 +711,7 @@ function dormiAllAperto(fuoco, perche = '') {
   // Un incontro nel sonno (solo dove gli incontri sono attivi, fuori dai borghi): meno spesso al fuoco, e niente timidi.
   const k = knight.stato, o = _origine();
   const S = Combat.INCONTRI.sonno;
-  const bestia = incontriAttivi() && nelMondo() && !vicinoAiLuoghi(o.cx + k.x, o.cz + k.z) && Math.random() < (fuoco ? S.fuoco : S.addiaccio)
+  const bestia = incontriAttivi() && nelMondo() && !vicinoAiLuoghi(o.cx + k.x, o.cz + k.z) && Math.random() < (fuoco ? S.fuoco : S.addiaccio) * Seguito.fattoreIncontriSonno()
     ? Combat.pescaIncontro({ bioma: biomaQui(), momento: 'notte', veglia: inStoria() && Calendar.inVeglia, primaSangue: Knight.primaSangue, luce: fuoco })
     : null;
   raccontaAzione({ titolo, frasi, prima: stato, dopo: istantanea() }).then((fatto) => {
@@ -806,6 +809,7 @@ const AZIONI_TASTO = [
       riga: personaVicina.viaggio ? parlaPerStrada(personaVicina) : personaVicina.riga ?? abitanti.riga(personaVicina) }) },
   { nome: 'porta', pronta: () => portaVicina, esegui: () => apriCronista(portaVicina, portaLuogo) },
   { nome: 'imbarca', pronta: () => approdoVicino, esegui: () => imbarcati(approdoVicino) },
+  { nome: 'covo', pronta: () => covoVicino, esegui: () => seguito3d.apriCovo(covoVicino) },   // G5: rovine, abbandonati, grotte
   { nome: 'sella', pronta: () => cavallo && !sella.passaggio && (Knight.inSella || cavalloVicino()), esegui: () => montaOSmonta() },
 ];
 // ─── «Imbarcati» al molo (G2, passo 4) ────────────────────────────────────────────────────────────────────────────
@@ -834,12 +838,14 @@ function imbarcati(lista) {
       { testo: 'Annulla', scegli: () => cartaViaggio.chiudi() }] });
 }
 let portaVicina = null;                    // { nome, tipo, porta } dell'edificio vicino, o null
+let covoVicino = null;                     // G5: il luogo da covo vicino (seguito3d.js), o null
 let portaLuogo = null;                     // il luogo (carta.luoghi, o { sito } per un villaggio) dell'edificio vicino
 let _invitoPorta = null;
 function cercaPortaVicina() {
   portaVicina = null;
   personaVicina = null;
   approdoVicino = null;
+  covoVicino = null;
   if (!knight || cronista || percorso || sella.passaggio) {
     if (_invitoPorta) _invitoPorta.hidden = true;
     cartelloVicino = null; aggiornaPannelloCartello();
@@ -869,11 +875,14 @@ function cercaPortaVicina() {
   cartelloVicino = cartelli?.vicino(st.x, st.z, PANNELLO_CARTELLO.distanza) ?? null;
   aggiornaPannelloCartello();
   approdoVicino = !personaVicina && !portaVicina ? cercaApprodo() : null;
-  _invitoPorta.hidden = !portaVicina && !personaVicina && !monta && !approdoVicino;
+  covoVicino = !personaVicina && !portaVicina && !approdoVicino && nelMondo()
+    ? seguito3d.sitoVicino(scenaAttuale.cx + st.x, scenaAttuale.cz + st.z) : null;
+  _invitoPorta.hidden = !portaVicina && !personaVicina && !monta && !approdoVicino && !covoVicino;
   if (personaVicina) _invitoPorta.textContent = `${PORTA.nomeTasto}: parla — ${personaVicina.nome}`;
   else if (portaVicina) _invitoPorta.textContent = `${PORTA.nomeTasto}: entra — ${portaVicina.nome}`;
   else if (approdoVicino) _invitoPorta.textContent = `${PORTA.nomeTasto}: imbarcati — ${approdoVicino.length === 1
     ? `${NOMI_PASSAGGIO[approdoVicino[0].t.tipo]} per ${metaNave(approdoVicino[0]).nome}` : 'scegli la barca'}`;
+  else if (covoVicino) _invitoPorta.textContent = `${PORTA.nomeTasto}: ${seguito3d.invito(covoVicino)}`;
   else if (monta) _invitoPorta.textContent = `${PORTA.nomeTasto}: monta in sella`;
 }
 
@@ -898,14 +907,21 @@ const cartaCronista = creaCartaCronista({
     setTimeout(() => { if (!cartaCronista.aperta && !_sceltaViaggio) _fazioneEvento = null; }, 0); },   // evento in terra nemica chiuso con Esc
 });
 const ESCI = { testo: 'Esci', scegli: () => cartaCronista.chiudi() };
+// G5: seguito e covi (js/3d/seguito3d.js; regole in js/seguito.js). Funzioni sue, qui solo gli agganci.
+const seguito3d = creaSeguito3d({ carta: () => carta, casate: () => casate, cartaCronista, ESCI,
+  annotaCronaca: (t) => annotaCronaca(t), annotaNotizia: (doc) => annotaNotizia(doc), salvaOra: () => salvaOra(), giornoDiGioco: () => giornoDiGioco(),
+  inStoria: () => inStoria(), signoreAttuale: () => signoreAttuale(), diCasa: (c) => diCasa(c), provaFinita: () => provaFinita(),
+  messaggio: (t) => messaggio(t), cartaAperta: () => !!cronista || cartaCronista.aperta,
+  posizione: () => (nelMondo() ? { x: scenaAttuale.cx + knight.stato.x, z: scenaAttuale.cz + knight.stato.z } : null),
+  bioma: () => (nelMondo() ? biomaQui() : null), dormiNelBorgo: (o) => dormiNelBorgo(o), riapriDiario: () => diario.apri('seguito') });
 
 /** Nome della casata della rocca di partenza (dal seme; G3 lo riprenderà). */
 const nomeCasata = () => casataPartenza()?.nome ?? (typeof vegliaNomeCasata === 'function' ? vegliaNomeCasata(carta?.seme ?? 0) : 'la casata');
 const casataPartenza = () => { const c = casate?.casate.find((x) => x.partenza); return c ? { id: c.id, nome: c.nome } : null; };
 
 /** Dormire fino a Prima in un luogo del borgo (stalla, taverna): come R di sera, più i bonus del letto. */
-function dormiNelBorgo({ dove, forza = 0, salute = 0 }) {
-  const prima = Knight.forza.cur;
+function dormiNelBorgo({ dove, forza = 0, salute = 0, alloggio = false }) {
+  const prima = Knight.forza.cur, primaSalute = Knight.salute.cur;
   const passi = Calendar.avanzaFinoA(0);
   Knight.riposaPassi(passi);
   Knight.forza.cur = Math.min(Knight.forza.max, Knight.forza.cur + forza);
@@ -915,6 +931,7 @@ function dormiNelBorgo({ dove, forza = 0, salute = 0 }) {
   if (p.digiuno) Knight.forza.cur = prima;                 // a stomaco vuoto il sonno non ristora
   const finita = Knight.controllaTorcia(adessoPassi());
   if (finita) p.testi.push(finita);
+  seguito3d.dopoSonno(primaSalute, { alloggio });       // G5: il seguito dorme con te
   tiraSonnoCasuale(dove);
   return `Dormi ${dove} fino a Prima (${_ore(passi)})${_guadagno(prima)}${p.testi.length ? ' ' + p.testi.join(' ') : ''}`;
 }
@@ -1203,7 +1220,9 @@ function diarioSezione(id) {
       blocchi: [{ cronaca: Knight.cronaca.slice(-18).reverse(), vuota: 'Ancora nessuna pagina: la cronaca comincia con la prima fatica.' }] };
   }
   if (id === 'casate') return diarioCasate();
+  if (id === 'seguito') return seguito3d.sezioneDiario();
   if (id === 'notizie') return diarioNotizie();
+  if (id === 'usanze') return diarioUsanze();
   // Luoghi conosciuti: rocche e siti già visti (in Storia, nebbia della conoscenza), dal più vicino.
   if (!carta || !knight || scenaAttuale?.tipo !== 'mondo') return { blocchi: [{ testo: 'Qui il mondo non ha nomi da segnare.' }] };
   const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z;
@@ -1237,6 +1256,14 @@ function effettiStima(v) {
   return parti.filter(Boolean).join(' · ');
 }
 const signoreDi = (c) => `${c.signore.titolo} ${c.signore.nome}`;
+/** Sezione «Usanze del regno» (js/data/guida.js): aprirla segna lette le note nuove; si accendono e spengono da qui. */
+function diarioUsanze() {
+  const s = Guida.sezioneDiario({ nome: 'Spiegazioni della prima volta', info: 'una volta sola, quando qualcosa è nuovo',
+    destra: Guida.attiva ? 'accese' : 'spente', azione: Guida.attiva ? 'Spegni' : 'Accendi',
+    scegli: () => { Guida.accendi(!Guida.attiva); salvaOra(); diario.apri('usanze'); } });
+  if (Guida.nonLette.length) { Guida.segnaLette(); salvaOra(); avvisi?.aggiorna(); }
+  return s;
+}
 function diarioCasate() {
   if (!casate || !casate.casate.length) return { blocchi: [{ testo: 'Qui nessuna casata ha messo radici.' }] };
   const nomeSede = (c) => (c.nomeSede ? (/^[AEIOU]/i.test(c.nomeSede) ? `ad ${c.nomeSede}` : `a ${c.nomeSede}`) : '');
@@ -1495,6 +1522,7 @@ function conosciNomiSentiti(testo) {
 /** Una notizia appena saputa: nomi conosciuti, riga nella cronaca e (le prime) un foglio negli avvisi. */
 function riceviNotizia(n, fonte, foglio) {
   conosciNomiSentiti(n.testo);
+  Guida.dopoNotizia(n.fatto?.tipo);
   if (n.certezza === 'certa') sappiFatto(n.fatto);   // G4: un borgo passato di mano, saputo per certo: ora sai di chi è
   annotaCronaca(`${fonte.charAt(0).toUpperCase() + fonte.slice(1)}: ${n.testo}`);
   if (foglio) annotaNotizia({ tipo: n.certezza === 'certa' ? 'notizia' : 'voce', tag: 'udito.' + n.fatto.id, chi: 'Notizie',
@@ -1577,7 +1605,9 @@ function diarioNotizie() {
 let avvisi = null;
 const fogliNotizie = () => (typeof News === 'undefined' ? [] : News.ultime(200).filter((t) => t.doc).map((t) => { t.doc.id ??= t.id; return t.doc; }));
 function preparaAvvisi() {
-  avvisi ??= creaAvvisi({ notizie: fogliNotizie, onApri: (s) => { if (!cronista) scrittoio.apri(null, s); } });
+  avvisi ??= creaAvvisi({ notizie: fogliNotizie, usanza: () => Guida.primaNonLetta(),
+    onApri: (s) => { if (!cronista) { if (s === 'usanze') diario.apri('usanze'); else scrittoio.apri(null, s); } } });
+  Guida.onNuova = () => { avvisi?.aggiorna(); salvaOra(); };   // usanze del regno: la nota della prima volta
   _firmaConsigli = null;
   for (const d of fogliNotizie()) d.letto ??= true;          // fogli dei salvataggi di prima: già letti
   _luoghiVisti = null;
@@ -1598,12 +1628,15 @@ function aggiornaAvvisi(dt) {
   aggiornaLivrea();                              // colori e stemma: solo quando cambiano signore, insegne o Onore
   iniziaPolitica();                              // G3: ciò che il garzone sa di chi comanda dove (una volta)
   controllaServizio();                           // G3 passo 3: prova, paga del signore
+  seguito3d.controlla();                         // G5: paghe del seguito, custodi dei covi, stalle degli osti
   controllaBorghiNemici();                       // G3 passo 3: porte chiuse ai colori nemici, riconoscimento
   controllaIncarichi();
   controllaNotizie();                            // G4: notizie che arrivano nei luoghi e fatti visti di persona
   controllaNemici();                             // lotto 6: incontri in terra nemica
   avvisaGuerra();                                // G4: terre in guerra (una volta per guerra e per casata)
+  stimeNelTempo();                               // G4: le stime tornano piano verso 0
   controllaFame();
+  controllaUsanze();                             // usanze del regno: luoghi nuovi da cavaliere, la prima notte fuori
   if (inStoria() && Calendar.inVeglia && typeof vegliaMancaInvestitura === 'function' && !vegliaMancaInvestitura(Knight).length
     && !News.sa('veglia.pronto')) {
     annotaNotizia({ tipo: 'bando', tag: 'veglia.pronto', chi: 'Il cappellano', titolo: 'Sei pronto', sottotitolo: 'dalla cappella',
@@ -1629,6 +1662,17 @@ function aggiornaAvvisi(dt) {
       testo: `Giorno di mercato alla loggia: pane e formaggio a ${prezzo('Pane e formaggio')} oro, bende di lino a ${prezzo('Bende di lino')}.` });
   }
 }
+/** Usanze del regno (js/data/guida.js): il primo borgo, città, villaggio e monastero da cavaliere; la prima sera fuori. */
+function controllaUsanze() {
+  if (!Guida.attiva || Calendar.inVeglia || !nelMondo() || cronista) return;
+  const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z, r = Combat.INCONTRI.borgo;
+  const l = (carta.luoghi ?? []).find((q) => Math.hypot(q.x - x, q.z - z) < r);
+  const s = l ? null : (carta.siti ?? []).find((q) => USANZE_SITI[q.tipo] && Math.hypot(q.x - x, q.z - z) < r * 0.6);
+  if (l) Guida.spiegaUnaVolta(l.tipo === 'monastero' ? 'luogo.monastero' : l.classe === 'citta' ? 'luogo.citta' : 'luogo.borgo');
+  else if (s) Guida.spiegaUnaVolta(USANZE_SITI[s.tipo]);
+  else if (seraONotte()) Guida.spiegaUnaVolta('notte');
+}
+const USANZE_SITI = { villaggio: 'luogo.villaggio', monastero: 'luogo.monastero', eremo: 'luogo.monastero' };
 /** Luoghi appena intravisti (nebbia della conoscenza): un fatto nella striscia «dal mondo». */
 const NOMI_SITI = { villaggio: 'un villaggio', monastero: 'un monastero', eremo: 'un eremo', mulino: 'un mulino', ospizio: 'un ospizio di valico',
   rovina: 'delle rovine', citta: 'una città' };
@@ -1650,6 +1694,8 @@ function annunciaLuoghi(x, z) {
 const contestoEventi = () => ({ casata: nomeCasata(), luogo: luogoAperto, edificio: edificioAperto, dormi: dormiNelBorgo, notizia: annotaNotizia, mangia: mangiaSulPosto,
   trovaSito, storia: inStoria(), casataPartenza: casataPartenza(), casataDi, rivaleDi, rivaliDi: (id) => casate?.rivali(id) ?? [],
   nomeCasata: (id) => casate?.perId.get(id)?.nome ?? id, fazione: _fazioneEvento ?? contestoFazione(),
+  contratti: (id) => (inStoria() ? gradoDi(Knight.repDi(id)).contratti : 5),
+  aiutaInGuerra: (id, punti) => aiutaInGuerra(id, punti),   // G4: effetto 'guerra.aiuto' degli incarichi (Incarichi lo applica)
   guerraDi: guerraDiCasata, notizie: notizieDelLuogo, saNotizia: (id) => { const f = News.sappi?.(id); if (f) conosciNomiSentiti(News.testoVero(f)); } });
 
 // Scrittoio (J): i fogli delle notizie che il cavaliere ha ricevuto, dal più recente. Mentre è aperto il gioco è fermo.
@@ -1693,7 +1739,7 @@ function mostraEvento(ev, luogo) {
     titolo,
     testo: testoDi(ev.text, ctx),
     nota: `${Calendar.oraCanonica()} · ${Knight.oro} oro · Forza ${Math.ceil(Knight.forza.cur)}`,
-    opzioni: [...opzioniIncarichi(ruoloAperto), ...opzioniCasata(edificioAperto, luogo), ...ev.options.filter((o) => !o.mostra || o.mostra(ctx)).map((o) => ({
+    opzioni: [...opzioniIncarichi(ruoloAperto), ...opzioniCasata(edificioAperto, luogo), ...seguito3d.opzioniPorta(edificioAperto, luogo), ...ev.options.filter((o) => !o.mostra || o.mostra(ctx)).map((o) => ({
       testo: testoDi(o.text, ctx), etichetta: typeof o.prereqLabel === 'function' ? o.prereqLabel(ctx) : o.prereqLabel,
       disponibile: !o.prereq || !!o.prereq(ctx),
       scegli: () => scegliOpzione(ev, o, luogo),
@@ -1876,6 +1922,7 @@ function mostraGiuramento(passi, testi) {
     aggiornaLivrea();
     const comeServe = via === 'giurata' ? `al servizio della ${casata}` : 'di ventura';
     annotaCronaca(`Investitura all'alba: Cavaliere Errante, ${comeServe}.`);
+    Guida.spiegaUnaVolta('cavaliere'); Guida.spiegaUnaVolta('via.' + Knight.via);
     salvaOra();
     cartaCronista.mostra({
       titolo: 'Cavaliere Errante',
@@ -1966,7 +2013,7 @@ function apriCronista(e, luogo = null) {
   const caso = chiusa ? null : eventoCasualeAllaPorta(ruoloAperto, luogoAperto);
   if (caso) { mostraEventoCasuale(caso, () => apriCronista(e, luogo)); return; }
   if (ev) { mostraEvento(ev, luogo); return; }
-  const inc = [...opzioniIncarichi(ruoloAperto), ...opzioniCasata(e.tipo, luogo), ...opzioniOste(e, luogo)];
+  const inc = [...opzioniIncarichi(ruoloAperto), ...opzioniCasata(e.tipo, luogo), ...opzioniOste(e, luogo), ...seguito3d.opzioniPorta(e.tipo, luogo)];
   const nota = inc.length ? null : Calendar.inVeglia && e.porta
     ? 'Qui nessuno ha lavoro per un garzone che non conosce.'
     : e.nota ?? (e.porta ? 'Le azioni di questo luogo arriveranno con le missioni.' : null);
@@ -2099,6 +2146,7 @@ function mostraOfferta(d) {
         const ist = Incarichi.accetta(d.id, Events._ctx({ ...contestoEventi(), luogo: luogoAperto, log: (m) => righe.push(m) }));
         if (!ist) { cartaCronista.mostra({ titolo: d.titolo, testo: 'Non è più il momento.', opzioni: [ESCI] }); return; }
         annotaCronaca(`Incarico accettato: ${d.titolo}.`);
+        Guida.spiegaUnaVolta('incarichi');
         salvaOra();
         cartaCronista.mostra({ titolo: d.titolo, testo: 'Lo segni nel diario, fra i propositi.', righe, opzioni: [ESCI] });
       } },
@@ -2321,7 +2369,7 @@ function combatti({ enemy, terrain = null, veglia = Calendar.inVeglia, slancio =
       titolo: `Scontro: ${e.nome}`,
       nota: `${Calendar.oraCanonica()} · ${NOMI_BIOMI[st.terrain] ?? 'terre ignote'} · ${st.minutiRound} minuti per Round`,
       cavaliere: { nome: Knight.nome, titolo: Knight.titolo, salute: Knight.salute, forza: Knight.forza, volonta: Knight.volonta,
-        equip: Knight.equip, cavallo: Knight.isMounted() ? Knight.cavallo?.nome : null },
+        equip: Knight.equip, cavallo: Knight.isMounted() ? Knight.cavallo?.nome : null, seguito: Seguito.vista() },
       nemico: { nome: e.nome, tipo: e.tipo, categoria: e.categoria, numerosita: e.numerosita, descr: e.descr, pericolo: pericoloDi(e.sfida ?? 10) },
       round: st.round, roundMax: st.roundMax, minuti: st.round * st.minutiRound, slancio: st.slancio, soglia: Combat.SLANCIO_VITTORIA,
       cronaca,
@@ -2807,7 +2855,9 @@ function contaPercorso() {
   if (d < 1e-6) return;
   // In sella: Forza della camminata (×0,7 con isMounted), la fatica dell'andatura la paga il cavallo (vigore)
   const andatura = k.velocita < 0 || Knight.inSella ? 'camminata' : k.andatura;   // all'indietro si va al passo
+  const f0 = Knight.forza.cur;
   Knight.consumaForzaMetri(d, salita, andatura);
+  if (seguito3d.fattoreForza < 1) Knight.forza.cur += (f0 - Knight.forza.cur) * (1 - seguito3d.fattoreForza);   // G5: l'Ombra trova la via
   if (Knight.inSella && cavallo) Knight.consumaVigoreMetri(d, cavallo.stato.andatura);
   if (d < 30) cercaIncontro(d);            // un salto (cambio di Scena, risveglio) non è cammino
 }
@@ -3019,7 +3069,9 @@ function guerreDi(c) {
   return casate.inGuerra(c.id).map((w) => {
     const contro = (w.a.includes(c.id) ? w.b : w.a).map((id) => casate.perId.get(id)?.nome).filter(Boolean).join(', ');
     const as = w.assedio, rocca = as ? casate.luogoRocca(as.rocca)?.nome : null;
-    return { nome: 'In guerra', info: `contro la ${contro}${as && rocca ? ` · ${as.da === c.id ? 'assedia' : 'è assediata a'} ${rocca}` : ''}`,
+    const aiuto = w.aiuto && casate.giorno - w.aiuto.giorno <= CRONACA.cavaliere.durata
+      ? (w.aiuto.per === c.id || (w.a.includes(c.id) ? w.a : w.b).includes(w.aiuto.per) ? ' · hai combattuto per lei' : ' · hai combattuto contro di lei') : '';
+    return { nome: 'In guerra', info: `contro la ${contro}${as && rocca ? ` · ${as.da === c.id ? 'assedia' : 'è assediata a'} ${rocca}` : ''}${aiuto}`,
       destra: `da ${Math.max(1, casate.giorno - w.dal)} giorni` };
   });
 }
@@ -3085,10 +3137,41 @@ function cortaChiusa(e, luogo) {
 }
 /**
  * Aggancio per le spiegazioni «la prima volta» (sessione HUD): il giocatore vede per la prima volta una guerra
- * ('cronaca.guerra'), un assedio ('cronaca.assedio') o un borgo che ha cambiato signore ('cronaca.signore'). Per ora
- * non fa nulla: la funzione delle spiegazioni la collega qui.
+ * ('cronaca.guerra'), un assedio ('cronaca.assedio') o un borgo che ha cambiato signore ('cronaca.signore'). Guida
+ * (js/data/guida.js) decide se spiegarlo: solo la prima volta, solo in Storia, non nella Veglia.
  */
-function primaVoltaCronaca(chiave) { void chiave; }
+function primaVoltaCronaca(chiave) { if (typeof Guida !== 'undefined') Guida.spiegaUnaVolta(chiave); }
+/**
+ * Il cavaliere ha combattuto per `idCasata` in una sua guerra (battaglia, assedio, villaggio difeso): punto d'aggancio
+ * per gli incarichi delle fasi della guerra (Missioni). Pesa sugli esiti di battaglie e assedi per un Diario
+ * (CRONACA.cavaliere, modesto); la casata ti stima di più (REPUTAZIONE.azioni.difesa), il capo dell'altra parte meno
+ * (azioni.soldati). `punti`: 1 per uno scontro, 2 per un'impresa grande. → { guerra, contro } o null se non è in guerra.
+ */
+function aiutaInGuerra(idCasata, punti = 1) {
+  if (!cronacaStato || !casate) return null;
+  const r = aiutoCronaca(cronacaStato, idCasata, punti);
+  if (!r) return null;
+  const c = casate.perId.get(idCasata), x = casate.perId.get(r.contro);
+  Knight.cambiaRep(idCasata, REPUTAZIONE.azioni.difesa, c?.nome);
+  if (x) Knight.cambiaRep(x.id, REPUTAZIONE.azioni.soldati, x.nome);
+  annotaCronaca(`Hai combattuto per la ${c?.nome ?? 'casata'} nella sua guerra contro la ${x?.nome ?? 'casata nemica'}.`);
+  _vistaDaRifare = true;                                   // la scheda della guerra mostra l'aiuto
+  return r;
+}
+/**
+ * Ogni secondo (in Storia): le stime tornano piano verso 0 senza fatti con la fazione (stimaNelTempo, REPUTAZIONE.ritorno);
+ * la casata tradita non dimentica. Ogni voce ricorda da quando e da che valore (Knight.cambiaRep).
+ */
+function stimeNelTempo() {
+  if (!inStoria() || Calendar.inVeglia) return;
+  const oggi = giornoDiGioco();
+  for (const r of Knight.reputazione) {
+    if (!Number.isFinite(r.giorno)) { r.giorno = oggi; r.base = r.val; continue; }   // partite di prima: da oggi
+    const tradita = Knight.sciolti.some((x) => x.id === r.id && x.tradimento);
+    const v = stimaNelTempo(r.base ?? r.val, oggi - r.giorno, tradita);
+    if (v !== r.val) r.val = v;
+  }
+}
 /** Lo stato della cronaca per il salvataggio (Save.statoCronaca). */
 const statoCronaca = () => (cronacaStato && carta ? { seme: carta.seme, passo0: cronacaPasso0, stato: cronacaStato } : null);
 
@@ -3331,6 +3414,7 @@ function controllaBorghiNemici() {
     if (!c) continue;
     const ri = rischioTerra(casate, c, s?.id ?? null, Knight.insegne !== false, Knight.repDi(c.id), committenti);
     if (!ri.nemica) continue;
+    Guida.spiegaUnaVolta('terre.nemiche');
     if (ri.porteChiuse) { respingi(r.luogo, c, 'colori'); return; }
     if (Math.random() < ri.riconoscimento) { riconosciutoAllaPorta(r.luogo, c); return; }
   }
@@ -3995,7 +4079,7 @@ async function init() {
   const ripresa = scelta.importa ? Save.applyBlob(scelta.importa.data) : !scelta.nuova && await Save.load(slot);
   if (!ripresa) {
     if (!SENZA_SALVATAGGI) await Save.delete(slot);
-    nuovaPartitaDati(modalita, scelta.nome);
+    nuovaPartitaDati(modalita, scelta.nome, scelta.usanze);
   }
   Save.modalita = modalita;
   Save.mondo = regione ?? 'generato';      // applyBlob lo rilegge dal salvataggio: resta quello scelto
@@ -4063,6 +4147,7 @@ async function init() {
 
   // Casate generate dalla Carta (anticipo di G3): la casata di partenza ha lo stesso nome di vegliaNomeCasata.
   preparaCronaca(ripresa ? Save.cronacaSalvata : null);   // G4: le casate come sono oggi (il mondo che si muove)
+  Knight.giornoRep = () => giornoDiGioco();                 // G4: da quando ogni stima torna verso 0
   Save.statoCronaca = statoCronaca;
   collegaNotizie();
   controllaIncarichiAlCaricamento();
@@ -4120,6 +4205,7 @@ async function init() {
     get cambiBlocco() { return { quanti: cambiBlocco, ms: msCambioBlocco, totale: msTotaleBlocco, inCorso: !!preparazione, ultimo: ultimoCambio }; },
     /** G4: il mondo che si muove (prove dalla console): vista viva, stato, accampamenti, e il punto d'aggancio delle notizie. */
     get casate() { return casate; }, get cronaca() { return cronacaStato; }, accampamenti: () => accampamentiAssedio(), sappiFatto: (f) => sappiFatto(f),
+    aiutaInGuerra: (id, punti) => aiutaInGuerra(id, punti),
   };
 
   creaLegenda();
@@ -4172,6 +4258,7 @@ const cartaVista = createCartaVista(document.body, {
   onCambio: (aperta) => { tasti.clear(); minimappa?.nascondi(!!aperta); },
   cartaAttuale: () => carta,
   fazioni: () => casate,                   // G3 passo 5: Carta politica (casate, unioni, città e ordini)
+  segni: () => seguito3d.segniCarta(),      // G5: covi e cavalli dagli osti
   // Conoscenza politica (G3, dopo il collaudo): celle e casate di cui il cavaliere sa; in Libera tutto.
   politicaAttiva: () => politicaAttiva(),
   politicaNota: (k) => !politicaAttiva() || Conoscenza.politicaNotaCella(k),

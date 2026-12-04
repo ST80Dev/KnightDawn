@@ -217,6 +217,12 @@ const Incarichi = {
     if (def.requisiti && !def.requisiti(ctx)) return false;
     if (def.committente === 'casata' && !this.chiPer(def, ctx).committente) return false;
     if (def.offerta.notizia && !this._notiziaPer(def, ctx)) return false;
+    // G4: una casata affida incarichi fino al rischio che la sua stima permette (ctx.contratti(id) → rischio massimo,
+    // gradoDi(stima).contratti in fazioni.js; 0 = nessuno).
+    if (def.committente === 'casata' && ctx.contratti) {
+      const c = this.chiPer(def, ctx).committente;
+      if (c && (def.rischio || 1) > ctx.contratti(c.id)) return false;
+    }
     // serveFatti: solo se il cavaliere sa già questi fatti (seguiti di altri incarichi). giurata: solo per chi ha giurato
     // alla casata del luogo (incarichi di servizio per il signore).
     if ((def.serveFatti || []).some(f => !this.sa(f))) return false;

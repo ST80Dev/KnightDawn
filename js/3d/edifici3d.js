@@ -491,6 +491,16 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   const edifici = [];                                  // edifici nominati: { tipo, nome, porta: { u, v, fu, fv } }
   const posti = [];                                    // dove stanno le persone del mercato: { tipo: 'banco'|'loggia', u, v, fu, fv, … }
   let case_ = 0;
+  // Fianchi vicini alla cinta del borgo (`fianco` di corpo): quanti, e quante gronde laterali accorciate perché toccavano.
+  const fianchiMura = { vicini: 0, corretti: 0 };
+  /** Sporto laterale A − a del tetto, accorciato se la gronda (quota `basso`) tocca il muro accanto (`fianco`). */
+  const fiancoLibero = (A, a, basso, fianco) => {
+    if (!fianco) return A;
+    fianchiMura.vicini++;
+    if (A - a <= fianco.libero - 0.08 || basso > fianco.cima + 1.2) return A;   // passa a lato, o sopra i merli
+    fianchiMura.corretti++;
+    return a + Math.max(0.04, fianco.libero - 0.08);
+  };
   let ultimaPorta = null;
   let senzaMassi = false;                              // mulino: sul fianco c'è la ruota, che il kit non conosce                              // l'ultima porta messa da facciata(): la sua altezza serve alla cornice
   const P = (u, v, y) => [X(u, v), y, Z(u, v)];
@@ -513,18 +523,19 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
    * Tetto a due falde con colmo lungo s, da quota `gronda`, nello stile `stile` (TETTI): pendenza a caso nel suo
    * intervallo, colmo che si incurva un poco a metà, gronde non dritte, muschio; timpani nel materiale delle pareti.
    */
-  function tetto(c, s, f, a, b, gronda, materialeTimpano, stile = scegli(CL.coperture ?? COPERTURE[contesto]), { forma = 'due', colmoMax = Infinity } = {}) {
+  function tetto(c, s, f, a, b, gronda, materialeTimpano, stile = scegli(CL.coperture ?? COPERTURE[contesto]), { forma = 'due', colmoMax = Infinity, fianco = null } = {}) {
     if (CL.sostituisci && stile in CL.sostituisci) stile = CL.sostituisci[stile] ?? scegli(CL.coperture);
     if (stile === 'terrazza') return terrazza(c, s, f, a, b, gronda, materialeTimpano);
     const T = TT[stile], falda = T.falda[0] + rnd() * (T.falda[1] - T.falda[0]);
-    if (forma === 'falda') return tettoUnaFalda(c, s, f, a, b, gronda, materialeTimpano, T, falda, colmoMax);
+    if (forma === 'falda') return tettoUnaFalda(c, s, f, a, b, gronda, materialeTimpano, T, falda, colmoMax, fianco);
     if (forma === 'padiglione') return tettoPadiglione(c, s, f, a, b, gronda, T, falda);
-    const SP = T.sporto * (0.8 + rnd() * 0.4), A = a + SP * 0.8, Bf = b + SP;
+    const SP = T.sporto * (0.8 + rnd() * 0.4), Bf = b + SP;
     // Le gronde scendono a caso (e la paglia di 10 cm in più): senza alzare un poco la falda, sopra la linea del muro la
     // sua faccia restava sotto lo spigolo dei timpani e delle pareti, che bucavano la copertura (segnalazione dell'utente:
     // capanna con un riquadro di pietra sopra la paglia). L'alzata resta minore dello spessore: sotto non si apre nulla.
     const alza = T.paglia ? 0.2 : 0.07;
     const colmo = gronda + b * falda + alza, basso = gronda - SP * falda + alza, cala = (0.05 + rnd() * 0.12) * a;
+    const A = fiancoLibero(a + SP * 0.8, a, basso, fianco);
     const n = Math.max(2, Math.round(2 * A / 1.6));
     const yc = (t) => colmo - cala * Math.sin(Math.PI * t) + (rnd() - 0.5) * 0.04;   // colmo che si incurva
     const ridge = Array.from({ length: n + 1 }, (_, k) => yc(k / n));
@@ -558,10 +569,11 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
    * cinta. Pendenza ridotta se il colmo supererebbe `colmoMax` (sotto il cammino di ronda). Fianchi triangolari e una
    * fascia di muro sul retro, sopra la gronda, nel materiale delle pareti.
    */
-  function tettoUnaFalda(c, s, f, a, b, gronda, materiale, T, falda0, colmoMax) {
+  function tettoUnaFalda(c, s, f, a, b, gronda, materiale, T, falda0, colmoMax, fianco = null) {
     const falda = Math.max(0.18, Math.min(falda0 * 0.8, (colmoMax - gronda) / (2 * b)));
-    const SP = T.sporto * (0.8 + rnd() * 0.4), A = a + SP * 0.6, alza = T.paglia ? 0.2 : 0.07;
+    const SP = T.sporto * (0.8 + rnd() * 0.4), alza = T.paglia ? 0.2 : 0.07;
     const colmo = gronda + 2 * b * falda + alza, basso = gronda - SP * falda + alza;
+    const A = fiancoLibero(a + SP * 0.6, a, basso, fianco);
     const n = Math.max(2, Math.round(2 * A / 1.6));
     for (let k = 0; k < n; k++) {
       const i0 = -A + 2 * A * k / n, i1 = -A + 2 * A * (k + 1) / n, g0 = basso + (rnd() - 0.5) * 0.1, g1 = basso + (rnd() - 0.5) * 0.1;
@@ -679,7 +691,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
    * c: centro; f: fronte (verso la via); largo lungo la via, fondo di traverso; quota: pavimento dato (rocca).
    * I piani alti possono essere a graticcio e sporgere (GRATICCIO); muschio ed edera al piede di alcune case.
    */
-  function corpo({ c, f, largo, fondo, piani, intonaco, quota = null, porta = true, bottega = false, comignolo = true, finestre = true, retro = true, legno = null, copertura, tinta = null, scalaPorta = 1, muro = null, formaTetto = 'due', colmoMax = Infinity }) {
+  function corpo({ c, f, largo, fondo, piani, intonaco, quota = null, porta = true, bottega = false, comignolo = true, finestre = true, retro = true, legno = null, copertura, tinta = null, scalaPorta = 1, muro = null, formaTetto = 'due', colmoMax = Infinity, fianco = null }) {
     if (formaTetto === 'falda') { retro = false; legno = false; }      // addossato alle mura: niente retro, niente graticcio sporgente
     const s = [-f[1], f[0]], a = largo / 2, b = fondo / 2;
     const { mn, mx } = quote(c, s, f, a, b);
@@ -751,7 +763,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       if (retro) facciata(rt, s, [-f[0], -f[1]], a, piani, pavimento, { finestre });
     }
     const tettoFatto = tetto(c, s, f, a, bT, gronda, aTronchi || muro === 'legno' ? parti.legno : aGraticcio || intonaco ? parti.intonaco : parti.pietra, copertura,
-      { forma: formaTetto, colmoMax });
+      { forma: formaTetto, colmoMax, fianco });
     const T0 = tettoFatto;
     const { colmo, falda } = tettoFatto;
     if (comignolo && rnd() < (CL.comignolo?.p ?? 0.7)) {
@@ -894,13 +906,14 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   }
 
   /** Casa di un tipo (TIPI_CASA), misure a caso nel tipo salvo quelle date. */
-  function casa({ u, v, fu, fv, tipo = 'schiera', largo, fondo, quota = null }) {
+  function casa({ u, v, fu, fv, tipo = 'schiera', largo, fondo, quota = null, addossato = false, colmoMax = Infinity, fianco = null }) {
     const T = TIPI_CASA[tipo] ?? TIPI_CASA.schiera;
     const L = largo ?? T.largo[0] + rnd() * (T.largo[1] - T.largo[0]);
     const F = fondo ?? T.fondo[0] + rnd() * (T.fondo[1] - T.fondo[0]);
     const piani = T.piani[0] + Math.floor(rnd() * (T.piani[1] - T.piani[0] + 1));
     const tinte = CL.tinte, tinta = tinte ? tinte[Math.floor(rnd() * tinte.length)] : null;
-    const r = corpo({ c: [u, v], f: [fu, fv], largo: L, fondo: F, piani, intonaco: rnd() < (CL.intonaco ?? T.intonaco), quota, bottega: tipo === 'bottega', tinta });
+    const r = corpo({ c: [u, v], f: [fu, fv], largo: L, fondo: F, piani, intonaco: rnd() < (CL.intonaco ?? T.intonaco), quota, bottega: tipo === 'bottega', tinta,
+      formaTetto: addossato ? 'falda' : 'due', colmoMax, fianco });   // retro contro la cinta del borgo: una falda
     if ((tipo === 'rurale' || tipo === 'bassa') && rnd() < (CL.forno ?? 0)) {   // caldo: forno a cupola accanto alla casa
       const lato = rnd() < 0.5 ? -1 : 1, d = r.a + 1.5;
       r.fianco = lato;
@@ -1648,7 +1661,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   /**
    * Edificio nominato (EDIFICI). Restituisce le misure occupate (largo, fondo con gli annessi) per i lotti.
    */
-  function edificio(tipo, { u, v, fu, fv, quota = null, misure = null, addossato = false, colmoMax = Infinity }) {
+  function edificio(tipo, { u, v, fu, fv, quota = null, misure = null, addossato = false, colmoMax = Infinity, fianco = null }) {
     // `misure` ({ largo, fondo, piani }): al posto di quelle di EDIFICI (il palazzo si restringe dove la cinta è stretta).
     const E = misure ? { ...EDIFICI[tipo], ...misure } : EDIFICI[tipo], f = [fu, fv], s = [-fv, fu], c = [u, v];
     let r;
@@ -1660,7 +1673,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       r = corpo({ c, f, largo: E.largo, fondo: E.fondo, piani: E.piani, intonaco: E.intonaco, quota, bottega: tipo === 'stalla' || tipo === 'fabbro' || tipo === 'scuderia',
         comignolo: tipo !== 'chiesa' && tipo !== 'cappella' && !E.senzaComignolo, legno: E.graticcio ?? false, copertura: E.copertura,
         scalaPorta: E.bassa || E.portaBassa ? 0.78 : 1, finestre: !E.senzaFinestre, muro: E.muro,
-        formaTetto: addossato ? 'falda' : 'due', colmoMax });
+        formaTetto: addossato ? 'falda' : 'due', colmoMax, fianco });
       senzaMassi = false;
     }
     // Segni d'ingresso (SEGNI): cornice e gradino su ogni edificio in cui si entra, insegna dove c'è un mestiere.
@@ -2188,7 +2201,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       if (dist > distaccoMax) distaccoMax = dist;
       if (d.yV) { const dv = d.yV - q; if (dv > 0.4) porteAlteV++; if (dv > distaccoMaxV) distaccoMaxV = dv; }
     }
-    return { object, solidi, scatole, edifici, posti, sorgenti, aggiornaLuci, misure: { case: case_, edifici: edifici.length, istanze, zone: zone.size, chiamate, triangoli, porteAlte, distacco: +distaccoMax.toFixed(2), porteAlteV, distaccoV: +distaccoMaxV.toFixed(2) } };
+    return { object, solidi, scatole, edifici, posti, sorgenti, aggiornaLuci, misure: { case: case_, edifici: edifici.length, istanze, zone: zone.size, chiamate, triangoli, porteAlte, distacco: +distaccoMax.toFixed(2), porteAlteV, distaccoV: +distaccoMaxV.toFixed(2), fianchiMura } };
   }
 
   const chiudi = () => completaPezzi(chiudiAPezzi());

@@ -131,6 +131,13 @@ ok(Seguito.limiti().compagni === 0 && Seguito.limiti().apprendista === 0, 'garzo
   const costo = Seguito.costoRipresa(e);
   ok(costo === e.debito * 2 + e.paga, 'dopo un tradimento si riprende con arretrati ×2');
   ok(!Seguito.riprendiEx(v.id, 10 * D).ok, 'oltre 6 Diari non si trova più');
+  // Traditore che torna nemico: aggancio per gli incontri (una volta sola, dopo i 6 Diari del recupero).
+  e.nemico = true;
+  ok(Seguito.traditoreNemico(8 * D) === null, 'traditore: non prima della fine del recupero');
+  const t = Seguito.traditoreNemico(10 * D);
+  ok(t && t.id === v.id && t.tipo === 'ombra', 'traditore che torna nemico');
+  Seguito.traditoreAffrontato(v.id, 'vittoria');
+  ok(Seguito.traditoreNemico(20 * D) === null, 'traditore affrontato: non torna più');
   // Congedo con arretrati: Onore −1.
   cavaliere('maestro', 50);
   const c2 = compagno('conoscitore', 0, 'leale', 0);
@@ -390,6 +397,76 @@ function misura(nemico, grado, apprendista, n = 2000) {
   ok(Save.applyBlob(JSON.parse(JSON.stringify(b))) && Seguito.compagni.length === 0, 'blob senza seguito: vuoto');
 }
 
+// ─── 8. Interfaccia (js/3d/seguito3d.js) con una Carta del cronista finta ──────────────────────────────────────────
+// Ogni carta si apre e ogni scelta disponibile si applica senza errori (esplorazione in ampiezza, profondità limitata).
+async function verificaInterfaccia() {
+  for (const n of ['Seguito', 'SEGUITO', 'Knight', 'Calendar', 'Items', 'COMPAGNI_DATI']) globalThis[n] = G(n);
+  const { creaSeguito3d } = await import(path.join(RADICE, 'js/3d/seguito3d.js'));
+  let ultima = null, aperta = false, giorno = 300;
+  const carta = { seme: 570549, siti: [
+    { id: 1, tipo: 'abbandonato', variante: 'maniero', x: 1000, z: 1000 },
+    { id: 2, tipo: 'grotta', x: 5000, z: 5000, nome: 'Grotta Prova' },
+    { id: 3, tipo: 'rovina', variante: 'chiesa', x: 9000, z: 9000 } ] };
+  const casate = { fazioneDiLuogo: (id) => (id === 7 ? { id: 'citta.7', tipo: 'citta' } : null), perLuogo: () => ({ id: 'casata.A', nome: 'Casata A' }),
+    casataDi: () => ({ id: 'casata.A', nome: 'Casata A' }) };
+  const ui = creaSeguito3d({ carta: () => carta, casate: () => casate, cartaCronista: { mostra: (c) => { ultima = c; aperta = true; }, chiudi: () => { aperta = false; } },
+    ESCI: { testo: 'Esci', scegli: () => { aperta = false; } }, annotaCronaca: () => {}, annotaNotizia: () => {}, salvaOra: () => {},
+    giornoDiGioco: () => giorno, inStoria: () => true, signoreAttuale: () => null, diCasa: () => false, provaFinita: () => false,
+    messaggio: () => {}, posizione: () => ({ x: 0, z: 0 }), bioma: () => 2, dormiNelBorgo: () => 'Dormi.', cartaAperta: () => aperta, riapriDiario: () => {} });
+  let carte = 0;
+  const esplora = (apri, prof = 3) => {
+    apri();
+    if (!aperta || !ultima || prof <= 0) return;
+    const c = ultima;
+    carte++;
+    ok(typeof c.titolo === 'string' && Array.isArray(c.opzioni) && c.opzioni.some((o) => o.testo === 'Esci' || o.testo.startsWith('Torna')), `carta «${c.titolo}» senza uscita`);
+    for (const o of c.opzioni.filter((x) => x.disponibile !== false && x.testo !== 'Esci')) {
+      const salva = JSON.stringify(Seguito.toJSON()), oro = Knight.oro, cav = Knight.cavallo && { ...Knight.cavallo }, zaino = [...Knight.zaino];
+      try { esplora(() => o.scegli(), prof - 1); } catch (e) { ok(false, `«${c.titolo}» → «${o.testo}»: ${e.message}`); }
+      Seguito.fromJSON(JSON.parse(salva)); Knight.oro = oro; Knight.cavallo = cav; Knight.zaino = zaino;
+    }
+  };
+  cavaliere('veterano', 300);
+  Calendar.fineVeglia();
+  Knight.cavallo = Items.makeMount('corsiero');
+  Knight.zaino = ['Pane e formaggio', 'Torcia'];
+  const borgo = { id: 3, tipo: 'rocca', nome: 'Borgo Prova' }, citta = { id: 7, tipo: 'rocca', nome: 'Città Prova' };
+  for (const [tipo, l] of [['taverna', borgo], ['stalla', borgo], ['taverna', citta], ['chiesa', { id: 9, tipo: 'monastero' }], ['porta', { sito: { id: 4, tipo: 'eremo' } }]]) {
+    const ops = ui.opzioniPorta(tipo, l);
+    ok(ops.length > 0, `${tipo} di ${l.nome ?? l.tipo ?? 'eremo'}: nessuna opzione del seguito`);
+    for (const o of ops) esplora(() => o.scegli());
+  }
+  // Un compagno con arretrati e il confronto.
+  compagno('lama', 1, 'leale', giorno); Seguito.regola(giorno);
+  Knight.oro = 0; Seguito.regola(giorno + D); giorno += 2 * D;
+  aperta = false; ui.controlla(); Knight.oro = 300;
+  ok(aperta && /parlarti/.test(ultima.titolo), 'ritardo lungo: si apre la carta del confronto');
+  esplora(() => {}, 0);
+  for (const o of ultima.opzioni) { const s0 = JSON.stringify(Seguito.toJSON()), oro = Knight.oro; try { o.scegli(); } catch (e) { ok(false, `confronto «${o.testo}»: ${e.message}`); } Seguito.fromJSON(JSON.parse(s0)); Knight.oro = oro; }
+  // Covi: invito vicino al luogo, ripresa, e la carta del covo con le sue strutture.
+  ok(ui.sitoVicino(1010, 990)?.id === 1 && !ui.sitoVicino(1100, 1000), 'luogo da covo entro 30 m');
+  // Accampamenti di soldati e mercanti: uomini d'arme col tasto E (niente porte); i briganti no.
+  carta.siti.push({ id: 5, tipo: 'accampamento', variante: 'soldati', x: 20000, z: 20000 }, { id: 6, tipo: 'accampamento', variante: 'briganti', x: 30000, z: 30000 });
+  ok(ui.sitoVicino(20005, 20000)?.id === 5 && !ui.sitoVicino(30000, 30000), 'accampamento di soldati sì, di briganti no');
+  ok(/uomini/.test(ui.invito(carta.siti[3])), 'invito dell\'accampamento');
+  esplora(() => ui.apriCovo(carta.siti[3]), 3);
+  { let lame = 0, altri = 0;
+    for (let i = 0; i < 300; i++) { const c = Seguito.candidato({ id: `s${100 + i}`, tipo: 'soldati' }, 400, { seme: 3 }); if (c && !c.rifiuta) (c.tipo === 'lama' ? lame++ : altri++); }
+    ok(lame > 100 && altri === 0, `accampamenti di soldati: solo Lame (${lame})`); }
+  for (const s of carta.siti) esplora(() => ui.apriCovo(s), 4);
+  Seguito.riprendi(carta.siti[0], giorno, {}); for (const k of ['stalla', 'deposito', 'alloggio']) Seguito.sistema(1, k);
+  Seguito.lasciaCavallo(1);
+  esplora(() => ui.apriCovo(carta.siti[0]), 4);
+  const segni = ui.segniCarta();
+  ok(segni.some((g) => g.tipo === 'covo' && g.x === 1000 && g.z === 1000), 'segno del covo sulla Carta');
+  Knight.cavallo = Items.makeMount('ronzino'); Seguito.lasciaInLocanda({ id: 'l3', nome: 'Borgo Prova', x: 400, z: 500 }, 5, giorno);
+  ok(ui.segniCarta().some((g) => g.tipo === 'stalla' && g.x === 400 && g.z === 500), 'segno del cavallo dall\'oste');
+  const dia = ui.sezioneDiario();
+  ok(dia.blocchi.length >= 3 && dia.blocchi.every((b) => Array.isArray(b.righe)), 'sezione del diario');
+  ok(carte > 20, `carte esplorate: ${carte}`);
+}
+verificaInterfaccia().catch((e) => { errori.push('interfaccia: ' + e.stack); }).finally(() => {
 console.log(`${prove} prove.`);
 if (errori.length) { console.log(`${errori.length} errori:\n- ` + errori.join('\n- ')); process.exit(1); }
 console.log('Nessun errore.');
+});

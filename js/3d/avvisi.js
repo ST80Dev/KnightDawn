@@ -5,6 +5,8 @@
 // Ogni striscia cambia lentamente (CICLO_MS) e solo tra i messaggi recenti; un messaggio nuovo resta fermo con il
 // sigillo finché non viene letto (mouse sopra o clic). Nessun costo per fotogramma: il DOM cambia solo all'arrivo di un
 // messaggio o allo scatto del ciclo. Solo DOM, niente Three.js.
+// Sotto, quando c'è, la striscia delle «Usanze del regno» (js/data/guida.js): la nota della prima volta, intera, ferma
+// col sigillo finché non la si apre con un clic (diario, sezione Usanze).
 
 import { sfondoSvg, strappo, rng } from './interfaccia.js';
 
@@ -38,8 +40,9 @@ function striscia(seme, w, h) {
 
 /**
  * Riquadro degli avvisi.
- * @param {{ onApri: (sezione: string) => void, notizie: () => object[] }} opzioni
+ * @param {{ onApri: (sezione: string) => void, notizie: () => object[], usanza?: () => ({ id, titolo, testo } | null) }} opzioni
  *   `notizie()`: i fogli ricevuti (doc con `id`, `tipo`, `testo`, `chi`, `letto`), dal più recente.
+ *   `usanza()`: la prima nota delle usanze non ancora letta (il clic apre la sezione 'usanze').
  * @returns {{ aggiorna: () => void, consigli: (lista: object[]) => void, nascondi: (b: boolean) => void,
  *   consigliAttuali: () => object[], nonLetti: (sezione: string) => number, segnaLetti: (sezione: string) => void, distruggi: () => void }}
  */
@@ -49,16 +52,29 @@ export function creaAvvisi(opzioni) {
   el.innerHTML = `<div class="linguette">${SEZIONI.map(([id, n]) => `<button type="button" data-s="${id}">${n}</button>`).join('')}`
     + '<span class="tasto">J: scrittoio</span></div>'
     + '<div class="striscia mondo" hidden><div class="chi"></div><div class="riga"></div><span class="segno"></span></div>'
-    + '<div class="striscia consiglio" hidden><div class="chi"></div><div class="riga"></div><span class="segno"></span></div>';
+    + '<div class="striscia consiglio" hidden><div class="chi"></div><div class="riga"></div><span class="segno"></span></div>'
+    + `<div class="striscia usanza" hidden><div class="chi">Usanze del regno</div><div class="riga"><b></b><span></span></div>${SIGILLO('U')}</div>`;
   document.body.appendChild(el);
   document.body.classList.add('con-avvisi');
   const linguette = Object.fromEntries([...el.querySelectorAll('.linguette button')].map((b) => [b.dataset.s, b]));
   for (const [id, b] of Object.entries(linguette)) b.addEventListener('click', () => opzioni.onApri(id));
-  const strisce = [...el.querySelectorAll('.striscia')].map((s, i) => ({
+  const strisce = [...el.querySelectorAll('.striscia.mondo, .striscia.consiglio')].map((s, i) => ({
     el: s, chi: s.querySelector('.chi'), riga: s.querySelector('.riga'), segno: s.querySelector('.segno'),
     i: 0, mostrato: null, timer: 0, stacca: sfondoSvg(s, (w, h) => striscia(11 + i * 7, w, h)),
   }));
   const [S1, S2] = strisce;
+  // Usanze del regno: la nota intera; il DOM cambia solo quando cambia la nota.
+  const U = { el: el.querySelector('.striscia.usanza'), id: null };
+  U.titolo = U.el.querySelector('.riga b'); U.testo = U.el.querySelector('.riga span');
+  U.stacca = sfondoSvg(U.el, (w, h) => striscia(29, w, h));
+  U.el.addEventListener('click', () => opzioni.onApri('usanze'));
+  function aggiornaUsanza() {
+    const v = opzioni.usanza?.() ?? null;
+    if ((v?.id ?? null) === U.id) return;
+    U.id = v?.id ?? null;
+    U.el.hidden = !v;
+    if (v) { U.titolo.textContent = v.titolo + '. '; U.testo.textContent = v.testo; }
+  }
 
   let sopra = false, nascosto = false, contati = {};
   let consigli = [];                         // [{ chi, testo, peso }], il primo è il più urgente
@@ -111,6 +127,7 @@ export function creaAvvisi(opzioni) {
   function aggiorna() {
     scegli(S1, candidatiMondo, false);
     scegli(S2, candidatiConsiglio, false);
+    aggiornaUsanza();
     aggiornaLinguette();
   }
   /** Il messaggio di una striscia è stato letto (mouse sopra o clic). */
@@ -153,7 +170,7 @@ export function creaAvvisi(opzioni) {
       el.hidden = b;
       document.body.classList.toggle('con-avvisi', !b);
     },
-    distruggi() { strisce.forEach((s) => { clearTimeout(s.timer); s.stacca(); }); el.remove(); document.body.classList.remove('con-avvisi'); },
+    distruggi() { strisce.forEach((s) => { clearTimeout(s.timer); s.stacca(); }); U.stacca(); el.remove(); document.body.classList.remove('con-avvisi'); },
   };
 }
 
