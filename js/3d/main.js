@@ -3080,10 +3080,10 @@ function cortaChiusa(e, luogo) {
 }
 /**
  * Aggancio per le spiegazioni «la prima volta» (sessione HUD): il giocatore vede per la prima volta una guerra
- * ('cronaca.guerra'), un assedio ('cronaca.assedio') o un borgo che ha cambiato signore ('cronaca.signore'). Per ora
- * non fa nulla: la funzione delle spiegazioni la collega qui.
+ * ('cronaca.guerra'), un assedio ('cronaca.assedio') o un borgo che ha cambiato signore ('cronaca.signore'). Guida
+ * (js/data/guida.js) decide se spiegarlo: solo la prima volta, solo in Storia, non nella Veglia.
  */
-function primaVoltaCronaca(chiave) { void chiave; }
+function primaVoltaCronaca(chiave) { if (typeof Guida !== 'undefined') Guida.spiegaUnaVolta(chiave); }
 /** Lo stato della cronaca per il salvataggio (Save.statoCronaca). */
 const statoCronaca = () => (cronacaStato && carta ? { seme: carta.seme, passo0: cronacaPasso0, stato: cronacaStato } : null);
 
