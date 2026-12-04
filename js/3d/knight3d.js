@@ -1250,6 +1250,7 @@ function buildCorpoUnico(abito) {
     const mt = mantello(m);
     mt.scale.x = 0.82;                                         // spalle più strette del modello a pezzi
     mt.rotation.x = 0.16;                                      // scende un po' all'indietro: la falda non lo buca
+    mt.scale.y = liv >= 6 ? 1.2 : liv >= 5 ? 1 : 0.85;          // più corto per Esperto e Maestro, lungo per la Leggenda
     attaccoMantello.add(mt);
   }
   busto.add(attaccoMantello);
