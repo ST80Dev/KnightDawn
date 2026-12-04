@@ -140,7 +140,10 @@ Maestro.
   senza maniche e con spalle larghe, sopra la maglia fino al collo (Veterano e Leggenda: lunga e larga fin sotto il
   ginocchio); camaglio corto che finisce sotto la sopravveste
   (Errante, Esperto, Maestro). Viso: naso a piramide, bocca sotto i baffi, mento di profilo. Elmo del Veterano a pan di
-  zucchero più piccolo; Leggenda col grande elmo del modello a pezzi. Mantello dall'Esperto: più corto per Esperto e Maestro, più lungo per la Leggenda. Misure (modello a pezzi → corpo unico, triangoli e
+  zucchero più piccolo; Leggenda col grande elmo del modello a pezzi. Mantello dall'Esperto: più corto per Esperto e Maestro, più lungo per la Leggenda. Mantello con pieghe a ventaglio e orlo arrotondato (anche nel modello a pezzi); con i colori di una casata
+  è nel colore del campo (più cupo con l'Onore medio, pregiato con l'alto) e porta ornamenti nel secondo smalto, in uno di
+  cinque temi scelto dalla casata: bordura, fasce all'orlo, seminato di crocette, grande croce sul dorso, scaglioni. Una tela
+  128×256 per cavaliere, nessuna chiamata in più. Misure (modello a pezzi → corpo unico, triangoli e
   chiamate): Garzone 4 454/39 → 3 651/1, Scudiero 6 010/56 → 4 885/11, Errante 9 002/59 → 8 123/15, Esperto 10 570/70 →
   9 447/14, Maestro 14 922/84 → 11 301/14, Veterano 14 284/73 → 10 820/14, Leggenda 14 764/84 → 10 528/31.
 - **C — quando esisteranno quei livelli (G4, S5):** stendardo del Capitano.

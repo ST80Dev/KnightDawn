@@ -146,6 +146,10 @@ function materiali() {
   };
   m.stemmaScudo = new THREE.MeshLambertMaterial({ map: tela(128, 168) });
   m.stemmaPetto = new THREE.MeshLambertMaterial({ map: tela(64, 76), alphaTest: 0.5, side: THREE.DoubleSide });
+  // mantello: fondo e ornamenti della casata dipinti su una tela (applicaLivrea); finché non c'è livrea, il rosso scuro
+  m.mantello.map = tela(128, 256);
+  dipingiMantello(m.mantello.map.image, COL.mantello.color, null, 0);
+  m.mantello.color.set('#ffffff');
   return m;
 }
 
@@ -697,25 +701,67 @@ function spadaNelFodero(m) {
 
 /** Mantello: telo che si allarga verso il basso e avvolge un po' la schiena, appeso alle spalle. */
 function mantello(m) {
-  const geo = new THREE.PlaneGeometry(0.46, 1.02, 8, 12);
+  // pieghe verticali che si aprono a ventaglio verso il basso (fatte su u, prima di allargare l'orlo), angoli dell'orlo
+  // arrotondati e orlo che segue le pieghe: un panno che cade, non una lastra
+  const geo = new THREE.PlaneGeometry(0.46, 1.02, 28, 14);
   geo.translate(0, -0.51, 0);
   const p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const t = -p.getY(i);                      // 0 in alto, 1 in basso
+    const u = p.getX(i) / 0.23;                // −1 … 1
+    const fase = u * Math.PI * 3.5;            // sette mezze pieghe
     const x = p.getX(i) * (1 + 0.38 * t);
     p.setX(i, x);
-    // avvolge la schiena (centro più indietro dei bordi) e fa due pieghe verticali morbide
-    p.setZ(i, 1.1 * x * x - 0.012 * Math.cos(x * 28) * t);
+    p.setY(i, p.getY(i) + 0.014 * t * Math.cos(fase) + 0.05 * t * t * Math.abs(u) ** 3);
+    // avvolge la schiena (centro più indietro dei bordi); le pieghe vanno solo all'indietro: la falda non le buca
+    p.setZ(i, 1.1 * x * x - (0.004 + 0.034 * t) * (0.5 + 0.5 * Math.cos(fase)));
   }
   geo.computeVertexNormals();
   return new THREE.Mesh(geo, m.mantello);
 }
 
+/**
+ * Dipinge il mantello sulla sua tela (in alto il collo, in basso l'orlo): fondo e, per chi porta i colori di una casata,
+ * ornamenti nel secondo smalto dello stemma. Cinque temi, scelti dalla casata: bordura, fasce all'orlo, seminato di
+ * crocette, grande croce sul dorso, scaglioni all'orlo.
+ */
+const TEMI_MANTELLO = 5;
+function dipingiMantello(c, fondo, ornato, tema) {
+  const ctx = c.getContext('2d'), W = c.width, H = c.height;
+  ctx.fillStyle = fondo;
+  ctx.fillRect(0, 0, W, H);
+  if (!ornato) return;
+  ctx.fillStyle = ornato;
+  const rett = (x, y, w, h) => ctx.fillRect(x, y, w, h);
+  if (tema === 0) {                            // bordura doppia lungo i lati e l'orlo
+    rett(0, 0, 9, H); rett(W - 9, 0, 9, H); rett(0, H - 12, W, 12);
+    rett(14, 0, 3, H - 16); rett(W - 17, 0, 3, H - 16); rett(14, H - 19, W - 28, 3);
+  } else if (tema === 1) {                     // fasce all'orlo e una sotto il collo
+    rett(0, H - 34, W, 10); rett(0, H - 18, W, 6); rett(0, 18, W, 6);
+  } else if (tema === 2) {                     // seminato di crocette sfalsate
+    for (let r = 0; r < 9; r++) for (let k = 0; k < 5; k++) {
+      const x = 13 + k * 26 + (r % 2) * 13, y = 22 + r * 26;
+      if (x > W - 6) continue;
+      rett(x - 5, y - 1.5, 10, 3); rett(x - 1.5, y - 5, 3, 10);
+    }
+  } else if (tema === 3) {                     // grande croce sul dorso
+    rett(W / 2 - 9, 30, 18, 150); rett(W / 2 - 42, 64, 84, 18);
+  } else {                                     // due scaglioni all'orlo
+    for (const y0 of [H - 70, H - 40]) {
+      ctx.beginPath();
+      ctx.moveTo(0, y0 + 34); ctx.lineTo(W / 2, y0); ctx.lineTo(W, y0 + 34);
+      ctx.lineTo(W, y0 + 46); ctx.lineTo(W / 2, y0 + 12); ctx.lineTo(0, y0 + 46);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+}
+const temaCasata = (chiave) => { let h = 0; for (const ch of String(chiave)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % TEMI_MANTELLO; };
+
 // ─── Livrea: colori e stemma (G3 passo 2, docs/GRAFICA_3D.md tranche B) ─────────────────────────────────
 // { blasone: { campo, pezza, figura } | null, onore: 'alto' | 'medio' | 'basso', insegne: boolean }.
 // Giurato: lo stemma della casata; di ventura: il proprio. Senza insegne (o con l'Onore basso: «il cavaliere senza
 // colori») sopravveste di lana grezza, scudo di legno nudo, niente stemma sul petto, mantello scuro. Onore alto: bordo
-// dello scudo dorato e mantello pregiato nel colore dello stemma.
+// dello scudo dorato e mantello pregiato; con i colori di una casata il mantello ne prende il colore e gli ornamenti.
 const LIVREA = { veste: '#6e5a40', scudoNudo: '#7a5a36', mantello: '#5a1410', mantelloScuro: '#2c2723' };
 const ORO_SCURO = '#8a6a26';
 
@@ -747,9 +793,13 @@ function applicaLivrea(mod, l) {
   const b = l && l.insegne !== false && l.onore !== 'basso' ? l.blasone : null;
   m.sopraveste.color.set(b ? SMALTI[b.campo] : LIVREA.veste);
   const alto = l?.onore === 'alto', basso = l?.onore === 'basso' || (l && l.insegne === false);
-  const mant = new THREE.Color(basso ? LIVREA.mantelloScuro : alto && b ? SMALTI[b.campo] : LIVREA.mantello);
-  if (alto && b) mant.multiplyScalar(0.62);
-  m.mantello.color.copy(mant);
+  // mantello nel colore della casata (più cupo con l'Onore medio, pregiato con l'alto), ornamenti nel secondo smalto
+  const mant = new THREE.Color(basso ? LIVREA.mantelloScuro : b ? SMALTI[b.campo] : LIVREA.mantello);
+  if (b) mant.multiplyScalar(alto ? 0.62 : 0.42);
+  // il colore sta nella tela (fondo e ornamenti della casata): il materiale resta bianco
+  m.mantello.color.set('#ffffff');
+  dipingiMantello(m.mantello.map.image, `#${mant.getHexString()}`, b ? SMALTI[b.pezza] : null, b ? temaCasata(b.chiave) : 0);
+  m.mantello.map.needsUpdate = true;
   for (const [mat, scudetto] of [[m.stemmaScudo, false], [m.stemmaPetto, true]]) {
     const c = mat.map.image, ctx = c.getContext('2d');
     if (b) dipingiStemma(ctx, c.width, c.height, b, scudetto);
