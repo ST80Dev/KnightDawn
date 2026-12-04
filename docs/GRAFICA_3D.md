@@ -136,12 +136,12 @@ Maestro.
 - **Corpo unico per i sette ranghi** (4/12/2026, approvato lo Scudiero: «procedi con gli altri ranghi»). Sempre con
   `&corpo=nuovo`. Tre pelli sullo stesso scheletro, una chiamata ciascuna: stoffa, cuoio, pelle e maglia (opache);
   ferro (lucido: piastre di gambe dall'Esperto, di braccia e spallacci dal Maestro, gorgiera dal Veterano, cervelliera e
-  bacinetti, paraspalle a guscio unico dal collo a metà braccio dal Maestro); sopravveste col materiale della livrea (`applicaLivrea` invariata),
+  bacinetti, paraspalle dal Maestro: cupola unica sulla spalla e due lame sul braccio); sopravveste col materiale della livrea (`applicaLivrea` invariata),
   senza maniche e con spalle larghe, sopra la maglia fino al collo; camaglio corto che finisce sotto la sopravveste
   (Errante, Esperto, Maestro). Viso: naso a piramide, bocca sotto i baffi, mento di profilo. Elmo del Veterano a pan di
   zucchero più piccolo; Leggenda col grande elmo del modello a pezzi. Misure (modello a pezzi → corpo unico, triangoli e
   chiamate): Garzone 4 454/39 → 3 651/1, Scudiero 6 010/56 → 4 885/11, Errante 9 002/59 → 8 123/15, Esperto 10 570/70 →
-  9 447/14, Maestro 14 922/84 → 10 381/14, Veterano 14 284/73 → 9 852/14, Leggenda 14 764/84 → 9 560/31.
+  9 447/14, Maestro 14 922/84 → 10 445/14, Veterano 14 284/73 → 9 916/14, Leggenda 14 764/84 → 9 624/31.
 - **C — quando esisteranno quei livelli (G4, S5):** stendardo del Capitano.
 
 ## Persone dei borghi (`js/3d/persone3d.js`) — fatto, da provare dall'utente

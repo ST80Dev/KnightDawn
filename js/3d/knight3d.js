@@ -1034,8 +1034,13 @@ function buildCorpoUnico(abito) {
       const sg = Math.sign(x);
       const guscio = [
         [1.502, 0.02, 0.03, 0.17], [1.494, 0.066, 0.082, 0.18], [1.477, 0.092, 0.112, 0.19], [1.452, 0.1, 0.13, 0.196],
-        [1.42, 0.097, 0.132, 0.2], [1.38, 0.088, 0.118, 0.2], [1.33, 0.085, 0.096, 0.196], [1.28, 0.08, 0.088, 0.193],
+        [1.42, 0.097, 0.132, 0.2], [1.385, 0.092, 0.122, 0.2], [1.36, 0.09, 0.114, 0.199],
       ].map(([y, rx, rz, cx]) => ({ y, rx, rz, cx: sg * cx }));
+      // sotto la cupola due lame più strette, svasate in basso, che scendono sul braccio (foto dell'utente)
+      for (const [y0, y1] of [[1.375, 1.325], [1.33, 1.28]]) {
+        F.solido([{ y: y0, rx: 0.08, rz: 0.086, cx: sg * 0.195 }, { y: y1, rx: 0.087, rz: 0.094, cx: sg * 0.194 }],
+          { seg: 16, aperto: true, colore: () => K.acciaio, peso: () => [[I(b.spalla), 1]] });
+      }
       F.solido(guscio, { seg: 16, aperto: 'sotto', colore: () => K.acciaio, peso: (px, y) => {
         const t = 0.6 * THREE.MathUtils.clamp((y - 1.30) / 0.14, 0, 1);
         return [[I(busto), t], [I(b.spalla), 1 - t]];
