@@ -162,6 +162,19 @@ function correlazione(xs, ys) {
     const f2 = News.fatto({ id: 'f2', tipo: 'razzia', passo: 120, x: lontano.x, z: lontano.z, casate: [cb.id], testo: 'Razzia della {c0}.', peso: 1 });
     if (News.sulPosto(lontano.x + 300, lontano.z, 119).length) err(seme, 'sul posto prima del fatto');
     if (News.sulPosto(lontano.x + 300, lontano.z, 121).length !== 1 || News.saFatto('f2') !== 'certa') err(seme, 'sul posto non diventa certo');
+    // Il diario del cavaliere: f1 sentita prima come voce e poi certa (corretta), f2 vista di persona.
+    const dc = News.notizieDelCavaliere();
+    if (dc.length !== 2 || dc[0].fatto.id !== 'f2' || !dc.find((n) => n.fatto.id === 'f1')?.corretta || dc[0].corretta
+      || dc.some((n) => n.testo !== News.testoVero(n.fatto))) err(seme, 'notizie del cavaliere: ordine, certezza o «corretta»');
+    // Chi racconta: la notizia più recente che si sa dalle sue parti e il cavaliere non sa; una alla volta.
+    const f3 = News.fatto({ id: 'f3', tipo: 'carestia', passo: 130, x: o.x, z: o.z, casate: [ca.id], testo: 'Carestia presso la {c0}.', peso: 2 });
+    const r1 = News.racconta(o.id, 131);
+    if (r1?.fatto.id !== 'f3' || News.saFatto('f3') !== 'certa' || News.racconta(o.id, 132)) err(seme, 'racconta: la notizia del luogo');
+    if (News.racconta(L, 130 + 0.1)) err(seme, 'racconta: una notizia non ancora arrivata');
+    News.fatti = News.fatti.filter((q) => q !== f3); News.certiAlCavaliere.delete('f3');
+    // Gli arrivi si preparano in anticipo, uno per volta, solo per i fatti vivi.
+    News._arrivi = new Map();
+    if (News.preparaArrivi(130, 1) !== 1 || News._arrivi.size !== 1 || News.preparaArrivi(130 + 900, 5) !== 0) err(seme, 'preparaArrivi');
     // Durata e clima.
     if (News.statoA(f2, lontano.id, 120 + News.REGOLE.durata[1] + 1) !== null) err(seme, 'il fatto non si dimentica');
     const senza = nodi.find((q) => News.statoA(fx, q.id, 96 + News.REGOLE.climaDopo + 1) === null);
@@ -171,6 +184,7 @@ function correlazione(xs, ys) {
     const js = JSON.parse(JSON.stringify(News.toJSON()));
     News.reset(); News.fromJSON(js);
     if (News.fatti.length !== 2 || News.saFatto('f1') !== 'certa' || News.statoA(News.fatti[0], L, 96 + T + 0.5) !== 'certa') err(seme, 'salvataggio');
+    if (News.doveVoce.f1 !== L) err(seme, 'salvataggio: dove si è sentita la voce');
     News.fromJSON({ tokens: [], note: [], counter: 0 });
     if (News.fatti.length !== 0) err(seme, 'salvataggio vecchio');
     righe.push(`  voce: «${tv}»\n  vero: «${tt}» (${L}: voce dopo ${(T * NOTIZIE.voce / 8).toFixed(1)} giorni, certezza dopo ${(T / 8).toFixed(1)})`);
