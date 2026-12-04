@@ -964,7 +964,17 @@ function buildCorpoUnico(abito) {
     const veste = piu(tronco.filter((a) => a.y >= 0.96 && a.y <= 1.487), 0.014, 0.016)
       .map((a) => (a.y >= 1.36 && a.y <= 1.44 ? { ...a, rx: a.rx + 0.008 } : a));
     V.solido([{ y: 1.506, rx: 0.092, rz: 0.084, cz: 0.004 }, ...veste.reverse()], { seg: 24, aperto: true, peso: pesoBusto, colore: () => K.acciaio });
-    V.solido(piu(falda(liv === 2 ? 0.74 : 0.64), 0.012, 0.014), { seg: 24, aperto: true, peso: pesoFalda, colore: () => K.acciaio });
+    if (liv >= 5) {
+      // Veterano e Leggenda: sopravveste lunga fin sotto il ginocchio, larga, che cade senza stringere le gambe
+      const lunga = [...falda(0.72), { y: 0.56, rx: 0.24, rz: 0.178 }, { y: 0.40, rx: 0.27, rz: 0.2 }];
+      const pesoLunga = (x, y) => {
+        const k = THREE.MathUtils.clamp((0.98 - y) / 0.55, 0, 1) * 0.4 * Math.min(1, Math.abs(x) / 0.14);
+        return [[I(busto), 1 - k], [I(x > 0 ? gambaS.anca : gambaD.anca), k]];
+      };
+      V.solido(piu(lunga, 0.012, 0.014), { seg: 24, aperto: true, peso: pesoLunga, colore: () => K.acciaio });
+    } else {
+      V.solido(piu(falda(liv === 2 ? 0.74 : 0.64), 0.012, 0.014), { seg: 24, aperto: true, peso: pesoFalda, colore: () => K.acciaio });
+    }
     // cintura di cuoio sopra la sopravveste
     B.solido([{ y: 1.012, rx: 0.164, rz: 0.12 }, { y: 0.975, rx: 0.17, rz: 0.124 }], { seg: 24, aperto: true,
       peso: (x, y) => giuntura(y, 1.0, 0.05, I(busto), I(corpo)),
@@ -1034,14 +1044,21 @@ function buildCorpoUnico(abito) {
       const sg = Math.sign(x);
       const guscio = [
         // cupola che scende dal collo alla punta della spalla seguendone la pendenza, senza spigolo in cima
-        [1.5, 0.02, 0.03, 0.15], [1.49, 0.05, 0.07, 0.165], [1.475, 0.075, 0.1, 0.18], [1.455, 0.085, 0.115, 0.19],
-        [1.43, 0.088, 0.12, 0.196], [1.40, 0.084, 0.115, 0.198], [1.375, 0.08, 0.108, 0.199], [1.36, 0.078, 0.1, 0.198],
+        // aderente: esce dalla sopravveste e la sfiora, senza sporgere come una spallina
+        [1.49, 0.02, 0.03, 0.15], [1.482, 0.05, 0.07, 0.16], [1.468, 0.072, 0.1, 0.175], [1.45, 0.08, 0.112, 0.185],
+        [1.425, 0.082, 0.118, 0.19], [1.40, 0.078, 0.112, 0.192], [1.375, 0.078, 0.104, 0.193], [1.36, 0.08, 0.1, 0.193],
       ].map(([y, rx, rz, cx]) => ({ y, rx, rz, cx: sg * cx }));
       // sotto la cupola due lame più strette, svasate in basso, che scendono sul braccio (foto dell'utente)
       for (const [y0, y1] of [[1.375, 1.325], [1.33, 1.28]]) {
         F.solido([{ y: y0, rx: 0.076, rz: 0.082, cx: sg * 0.195 }, { y: y1, rx: 0.083, rz: 0.09, cx: sg * 0.194 }],
           { seg: 16, aperto: true, colore: () => K.acciaio, peso: () => [[I(b.spalla), 1]] });
       }
+      // rivetti lungo l'orlo della cupola e delle lame
+      const rivetto = (cx, y, rx, rz, a, peso) => F.ellissoide([sg * (cx + (rx + 0.003) * Math.cos(a)), y, (rz + 0.003) * Math.sin(a)],
+        [0.0075, 0.0075, 0.0075], { seg: 6, anelli: 3, peso, colore: () => K.acciaioScuro });
+      const pCupola = () => [[I(busto), 0.1], [I(b.spalla), 0.9]];
+      for (const a of [-1.1, -0.55, 0, 0.55, 1.1]) rivetto(0.192, 1.39, 0.078, 0.108, a, pCupola);
+      for (const y of [1.335, 1.29]) for (const a of [-0.7, 0, 0.7]) rivetto(0.194, y, 0.08, 0.087, a, () => [[I(b.spalla), 1]]);
       F.solido(guscio, { seg: 16, aperto: 'sotto', colore: () => K.acciaio, peso: (px, y) => {
         const t = 0.6 * THREE.MathUtils.clamp((y - 1.30) / 0.14, 0, 1);
         return [[I(busto), t], [I(b.spalla), 1 - t]];
