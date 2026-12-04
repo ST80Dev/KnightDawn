@@ -649,10 +649,10 @@ con ciascuna. La reputazione apre e chiude porte.
 - Culti e organizzazioni segrete
 - Creature/razze non umane
 
-[TBD] Lista fazioni definitiva
-[TBD] Matrice relazioni tra fazioni
-[TBD] Scala reputazione e conseguenze per livello
-[TBD] Eventi fazione-specifici
+Fazioni del mondo generato (G3, `docs/FACTIONS.md` §1): casate con unioni e alleanze, città libere, ordini religiosi;
+i briganti restano a sé (nessuna affiliazione per ora); culti e creature non umane più avanti, la magia è rinviata.
+Relazioni fra casate −100…+100 e scala della reputazione (−5…+5, gradi e porte: prezzi, contratti, corte, guardie):
+`docs/FACTIONS.md` §4 e §4b (G4). Eventi delle fazioni: notizie dal mondo che si muove (§4) e incontri in terra nemica.
 
 ### Interazione con luoghi
 

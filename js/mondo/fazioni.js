@@ -21,12 +21,12 @@ export const NOMI_CASATE = [
 ];
 export const CARATTERI = ['ambiziosa', 'prudente', 'pia', 'avida', 'crudele', 'onorevole'];
 // Nomi propri dei signori (registro anglo-fantasy del GDD §2).
-const NOMI_SIGNORI = [
+export const NOMI_SIGNORI = [
   'Aldwin', 'Berold', 'Cedric', 'Dorian', 'Edmund', 'Falric', 'Godric', 'Harlan', 'Ivor', 'Jocelin', 'Kenric', 'Leofric',
   'Merek', 'Osric', 'Percival', 'Randall', 'Sigmund', 'Tristan', 'Ulric', 'Wystan', 'Alaric', 'Bertrand', 'Conrad',
   'Drogo', 'Everard', 'Gervase', 'Hamond', 'Lambert', 'Odo', 'Roderick', 'Theobald', 'Walter',
 ];
-const NOMI_SIGNORE = ['Adela', 'Brunhild', 'Cecily', 'Edith', 'Isolde', 'Matilda', 'Rohesia', 'Sybil'];
+export const NOMI_SIGNORE = ['Adela', 'Brunhild', 'Cecily', 'Edith', 'Isolde', 'Matilda', 'Rohesia', 'Sybil'];
 
 // Blasoni: due smalti secondo la regola araldica (un metallo e un colore) e una figura. Le figure sono tracciati SVG
 // in un riquadro 100×120 (lo scudo), usati dal diario (SVG) e dal passo 2 (Path2D su canvas, stesso testo).
@@ -691,6 +691,22 @@ export function generaCasate(carta) {
   };
 }
 
+/**
+ * La rocca che comanda ogni cella (G4, il mondo che si muove: le rocche cambiano casata, le celle seguono la loro
+ * rocca). → { rocche: [luogo], cella: Int16Array cols*rows con l'indice della rocca, −1 = terra di nessuno }. Stessa
+ * regola del territorio di generaCasate (costo di viaggio fino al raggio della classe), fatta una volta per Carta.
+ */
+export function roccheDelleCelle(carta) {
+  const rocche = (carta.luoghi ?? []).filter((l) => l.tipo === 'rocca');
+  const { cols, rows } = carta;
+  const cella = new Int16Array(cols * rows).fill(-1);
+  if (!cols || !rows || !carta.mare) return { rocche, cella };
+  const migliore = new Float32Array(cols * rows).fill(1);
+  const rete = reteViaggio(carta);
+  rocche.forEach((r, i) => espandi(carta, rete, r, FAZIONI.raggio[r.classe] ?? FAZIONI.raggio.minore, i, migliore, cella));
+  return { rocche, cella };
+}
+
 const DIREZIONI = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 /** Dijkstra dalla cella della rocca fino al raggio R (metri di viaggio); scrive le celle dove vince. */
 function espandi(carta, rete, r, R, chi, migliore, proprietario) {
@@ -844,6 +860,56 @@ export function rischioTerra(f, qui, signore, insegne = true, rep = 0, committen
     riconoscimento: insegne ? 1 : ric(),
     committente: null,
   };
+}
+
+// ─── Reputazione (G4, proposta della sessione delle fazioni, numeri [DA BILANCIARE]) ─────────────────────────────
+// La stima di G3 (`Knight.repDi(id)`, −5…+5, una per casata, città, ordine) è la sola reputazione: qui le soglie e
+// le porte che apre e chiude. Cinque gradi per verso; ogni grado dice corte, contratti, prezzi e guardie.
+export const REPUTAZIONE = {
+  minimo: -5, massimo: 5,
+  // Gradi dal basso: [da, nome]. Il grado di una stima è l'ultimo con `da` ≤ stima.
+  gradi: [[-5, 'nemico giurato'], [-3, 'ostile'], [-1, 'diffidente'], [0, 'sconosciuto'], [1, 'stimato'], [3, 'amico'], [5, 'campione']],
+  // Prezzi di botteghe, stalle e alloggi della fazione (moltiplicatore): null = non ti vende nulla.
+  prezzi: { '-5': null, '-4': null, '-3': 1.4, '-2': 1.25, '-1': 1.1, 0: 1, 1: 0.95, 2: 0.9, 3: 0.85, 4: 0.8, 5: 0.75 },
+  // Rischio massimo dei contratti che la fazione ti affida (0 = nessuno; gli incarichi vanno da 1 a 5).
+  contratti: { '-5': 0, '-4': 0, '-3': 0, '-2': 0, '-1': 1, 0: 2, 1: 3, 2: 3, 3: 4, 4: 4, 5: 5 },
+  // Corte (palazzo del signore, consiglio della città, priore): chiusa, anticamera (solo i servi), udienza, ospite.
+  corte: { '-5': 'chiusa', '-4': 'chiusa', '-3': 'chiusa', '-2': 'anticamera', '-1': 'anticamera', 0: 'udienza', 1: 'udienza',
+    2: 'udienza', 3: 'ospite', 4: 'ospite', 5: 'ospite' },
+  // Guardie dei suoi borghi: in più al riconoscimento di RISCHIO (terre nemiche) e senza bisogno di guerra.
+  guardie: { '-5': 'arrestano', '-4': 'arrestano', '-3': 'cacciano', '-2': 'sorvegliano', '-1': 'sorvegliano', 0: 'normali',
+    1: 'normali', 2: 'normali', 3: 'salutano', 4: 'salutano', 5: 'salutano' },
+  // Taglia sulla testa (da −5): pagata a chi ti consegna; nei suoi borghi ti cercano anche senza insegne.
+  taglia: { da: -5, oro: 40 },
+  // Le stime tornano piano verso 0 se non succede nulla: un punto ogni `ritorno` giorni senza fatti con quella
+  // fazione; l'odio più piano (×2), e chi è stato tradito non dimentica (la stima negativa resta).
+  ritorno: 150, ritornoOdio: 2,
+  // Quanto muove la stima (riferimento per incarichi ed eventi; i contenuti li scrive la sessione Missioni).
+  azioni: {
+    incarico: { 1: 1, 2: 1, 3: 1, 4: 2, 5: 2 },   // compiuto, per rischio; fallito −1, abbandonato −1 (RINUNCIA)
+    difesa: 2,          // combattere per la fazione in una sua guerra (battaglia, assedio, villaggio difeso)
+    soldati: -1,        // battere i suoi soldati (−2 se in una sua terra, alla porta)
+    rivale: -1,         // lavorare per una sua rivale, quando lo viene a sapere
+    tradimento: -3,     // e −2 ai suoi alleati (GIURAMENTO.tradimento)
+    dono: 1,            // un dono di 30 oro o più (una volta per Diario)
+  },
+};
+/** Il grado di una stima: { nome, prezzi, contratti, corte, guardie, taglia }. */
+export function gradoDi(rep = 0) {
+  const R = REPUTAZIONE, v = Math.max(R.minimo, Math.min(R.massimo, Math.round(rep)));
+  let nome = R.gradi[0][1];
+  for (const [da, n] of R.gradi) if (v >= da) nome = n;
+  return { stima: v, nome, prezzi: R.prezzi[v], contratti: R.contratti[v], corte: R.corte[v], guardie: R.guardie[v], taglia: v <= R.taglia.da };
+}
+/**
+ * La stima dopo `giorni` senza fatti con la fazione: torna verso 0 di un punto ogni REPUTAZIONE.ritorno giorni (l'odio
+ * ogni ritorno × ritornoOdio); `tradita`: la casata tradita non dimentica (sotto 0 non risale da sola).
+ */
+export function stimaNelTempo(rep, giorni, tradita = false) {
+  const R = REPUTAZIONE;
+  if (rep > 0) return Math.max(0, rep - Math.floor(giorni / R.ritorno));
+  if (rep < 0 && !tradita) return Math.min(0, rep + Math.floor(giorni / (R.ritorno * R.ritornoOdio)));
+  return rep;
 }
 
 // ─── Affiliazioni a città libere e ordini (G3 passo 4, deciso dall'utente il 30/11/2026) ─────────────────────────
