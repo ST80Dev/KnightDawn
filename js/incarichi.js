@@ -485,8 +485,9 @@ const Incarichi = {
     // G4: aver combattuto per il committente nella sua guerra (ricompensa.guerra = punti: 1 uno scontro, 2 un'impresa).
     // La stima la dà la guerra (ctx.aiutaInGuerra in main.js: +2 al committente, −1 al nemico); senza, solo i +2.
     if (r.guerra && ist.committente) {
-      if (ctx && ctx.aiutaInGuerra) ctx.aiutaInGuerra(ist.committente.id, r.guerra);
-      else this._rep(ist.committente.id, this.STIMA_GUERRA, ctx);
+      // Se nel frattempo la guerra è finita (aiutaInGuerra → null), resta la stima per il lavoro fatto.
+      const aiuto = ctx && ctx.aiutaInGuerra ? ctx.aiutaInGuerra(ist.committente.id, r.guerra) : null;
+      if (!aiuto) this._rep(ist.committente.id, this.STIMA_GUERRA, ctx);
     }
     if (r.rep) {
       if (r.rep.committente && ist.committente) this._rep(ist.committente.id, r.rep.committente, ctx);
