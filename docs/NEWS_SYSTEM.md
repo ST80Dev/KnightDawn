@@ -1,66 +1,106 @@
 # Knight Dawn — Sistema di propagazione delle informazioni
 
-> **Stato:** stub. La definizione concettuale è in `docs/GDD.md` §3
-> *Propagazione delle informazioni*. Questo documento verrà ampliato
-> all'inizio della **Fase S6** della roadmap.
+> La definizione concettuale è in `docs/GDD.md` §3 *Propagazione delle informazioni*. Qui l'implementazione.
+> **Stato (G4, dicembre 2026):** logica fatta e verificata in Node (`tools/verifica_notizie.js`); **non ancora collegata
+> al gioco** (niente interfaccia finché l'utente non chiude il collaudo di G3). Numeri segnati [DA BILANCIARE].
 
 ## Scopo
 
-Modellare come le notizie del mondo (eventi puntuali, voci, clima generale)
-raggiungono il giocatore e gli altri attori con ritardo, distorsione e
-parzialità — coerentemente con un'ambientazione medievale.
+Le notizie del mondo (fatti puntuali, voci, clima generale) raggiungono il cavaliere con ritardo, distorsione e
+parzialità, in modo coerente con un'ambientazione medievale.
 
-## Punti chiave (da espandere)
+## API
 
-- **NewsToken**: struttura dati con id, tipo, coordinate origine, turno
-  di emissione, payload "verità", varianti rumor.
-- **Onde di propagazione**: raggio per Passo modulato dal tipo di terreno.
-- **Tre livelli**: voci certe locali, voci distorte (rumor), clima generale.
-- **Canali di lettura**: locande, NPC viaggianti, mercati, templi.
-- **Override**: corvi messaggeri di fazione, spie/informatori a pagamento,
-  poteri narrativi (sogni profetici, reliquie).
+`js/news.js` (script classico, senza grafica). L'API del 2D resta com'era:
 
-## Stato S3 (stub) → S6 (completo)
-
-**S3 — stub minimo già implementato (`js/news.js`):**
-
-API stabile (non cambierà passando a S6):
 ```js
-News.emit(payload, knownNow)
-News.sa(tag)
-News.saSu(tipo, faction?)
-News.ultime(n)
-News.propaga(passi)         // no-op in S3
-News.rumorAt(x, y, tag)     // no-op in S3
-News.toJSON()/fromJSON()
+News.emit(payload, knownNow)   News.sa(tag)   News.saSu(tipo, faction?)   News.ultime(n)
+News.propaga(passi)            // no-op: lo stato si legge dal Passo d'arrivo (sotto)
+News.rumorAt(x, y, tag)        // no-op
+News.toJSON()/fromJSON()       // ora con fatti, voci e certezze del cavaliere (i salvataggi di prima: nessun fatto)
 ```
 
-Schema NewsToken stabile:
+Fatti che si propagano (G4):
+
+```js
+News.collega({ arrivi(f), nomeCasata(id), casate(), nomeLuogo(id), voce })   // chi gioca (main.js) o la verifica
+News.fatto(f)                  // pubblica un fatto (uno per id) → il fatto o null
+News.statoA(f, idLuogo, passo) // null | 'voce' | 'certa'
+News.notizieA(idLuogo, passo)  // [{ fatto, certezza, testo }], le più recenti prima
+News.ascolta(idLuogo, passo)   // il cavaliere impara quel che si sa lì → le notizie nuove per lui
+News.sulPosto(x, z, passo)     // di persona: i fatti vicini diventano certi
+News.saFatto(id)               // null | 'voce' | 'certa'
+News.climaA(idLuogo, passo)    // frasi vaghe dei fatti grandi non ancora arrivati lì
+News.testoVero(f), News.testoVoce(f, idLuogo)
 ```
-{ id, tipo:'voce'|'evento'|'rumor'|'clima', tag, testo, x?, y?, faction?, turno }
+
+Quando il cavaliere sa un fatto per certo, nasce anche un token `fatto.<id>` (tipo `evento`): `News.sa('fatto.<id>')`
+e `News.ultime()` lo trovano.
+
+### Il fatto
+
+Formato concordato con il «mondo che si muove» (la simulazione delle casate, `docs/FACTIONS.md`). La simulazione
+ritorna i fatti di ogni giro; un ponte in `js/3d/main.js` li pubblica con
+`News.emit({ tipo: 'evento', tag: 'mondo.' + f.tipo, testo: f.testo, x, y, faction, fatto: f }, false)`: il token resta
+legato al fatto e il cavaliere lo sa quando il motore delle notizie glielo fa sapere. In alternativa `News.fatto(f)`.
+
+```
+{ id, tipo, giorno, luogo: { id, nome, x, z }, casate: [id…], peso, esito, dati, testo, testoEsito }
 ```
 
-In S3 `knownNow:true` è il default: la news pubblicata da un evento è
-immediatamente nota al cavaliere (sta parlando con la fonte). Niente
-propagazione, niente rumor, niente clima generale. Gli eventi possono
-già emettere e leggere news con tag — il pattern `news`+`log` doppio
-binario è documentato in `docs/EVENTS.md`.
+- `id`: unico e stabile per seme. `tipo`: `guerra.dichiarata`, `guerra.finita`, `scaramuccia`, `razzia`,
+  `assedio.iniziato`, `assedio.finito`, `borgo.preso`, `battaglia`, `ribellione`, `alleanza.fatta`, `alleanza.rotta`,
+  `unione.formata`, `unione.sciolta`, `matrimonio`, `morte`, `erede`, `casata.estinta`, `carestia`.
+- `giorno`: come `giornoDiGioco` in main.js (il Passo è giorno × 8). In alternativa `passo`.
+- `luogo`: `{ tipo, id, nome, x, z }` con l'id della Carta e `tipo` (`'villaggio'` → `carta.siti`, il resto →
+  `carta.luoghi`), oppure `id` già come `luogoInfo` in main.js (`'l<id>'`, `'s<id>'`); `x, z`
+  in metri: l'origine dell'onda; nel luogo del fatto si sa subito. In alternativa `x, z` e `luogo` come stringa.
+- `casate`: chi agisce per primo (i suoi corvi); anche `unione.<id>`, `citta.<id>`, `ordine.<n>`.
+- `peso`: 1 locale, 2 regionale, 3 grande (anche il clima vago ovunque). `esito`: codice; `dati`: per i testi.
+- `testo`: la verità, frase breve. Le voci scambiano i nomi delle casate che vi compaiono e gonfiano i numeri.
+  Facoltativi i segnaposto `{c0}` `{c1}`… `{luogo}` `{n:chiave}` (con `numeri`).
+- `testoEsito`: facoltativa, la frase dell'esito, a parte: nelle voci diventa incerta. `clima`: frase vaga facoltativa
+  (se manca, una per tipo).
 
-**S6 — implementazione completa:**
+## Propagazione
 
-- `News.propaga()` avanza le onde a ogni Passo, decide quali token
-  diventano noti in quali tile/nodi.
-- `News.rumorAt()` ritorna variante distorta nella fascia rumor.
-- Canali di lettura: taverne, mercati, NPC viaggianti, corvi.
-- Clima generale (granularità grossa, sempre disponibile).
-- Decadimento news vecchie → confluiscono in clima generale.
-- UI diario news per il giocatore.
+`js/mondo/notizie.js` (modulo ES senza grafica) calcola, per fatto, il Passo d'arrivo della certezza in ogni luogo
+abitato (`arriviNotizia(carta, x, z, { amiche })`): un'onda sulla griglia della Carta (1 km) con le regole del
+cammino di `js/mondo/viaggio.js` (bioma fuori strada, salita, guadi; mare e laghi fermano, traghetti e rotte di mare
+no). Il calcolo è al bisogno, la prima volta che si legge un fatto, e non si salva: ~10 ms a fatto.
 
-## TBD
+| Regola | Valore [DA BILANCIARE] |
+|---|---|
+| `NOTIZIE.lentezza`: tempo di una notizia rispetto a un viaggiatore a piedi | ×2 |
+| `NOTIZIE.strada`: sulle strade (mercanti, corrieri) | ×0,6 del tempo |
+| Velocità che ne vengono, in piano | strada ~32 km/giorno, pianura ~15, bosco ~12, montagna ~8 |
+| `NOTIZIE.voce`: la voce arriva dopo questa frazione del tempo della certezza | 0,5 |
+| `NOTIZIE.corvo`: corvi della casata protagonista, in linea d'aria fra le sue rocche amiche (passate con `amiche`) | 15 km/Passo, partono 1 Passo dopo che l'onda tocca la prima |
+| `News.REGOLE.durata`: per quanti Passi un fatto resta notizia (peso 1/2/3) | 200 / 400 / 800 (1, 2, 4 Diari) |
+| `News.REGOLE.sulPosto`: distanza per vederlo di persona | 1,5 km |
+| `News.REGOLE.climaDopo`: il clima dei fatti grandi si sente ovunque dopo | 8 Passi (un giorno) |
+| `News.REGOLE.gonfia`: le voci gonfiano i numeri | ×1,5…3 |
 
-- [ ] Tabella velocità di propagazione per terreno
-- [ ] Catalogo varianti rumor per tipo di evento
-- [ ] Specifica rete corvi (fazioni, nodi alleati)
-- [ ] Algoritmo di selezione versione (vera/rumor) al canale di lettura
-- [ ] Persistenza e decadimento delle news vecchie
-- [ ] Integrazione con **Volieria** (struttura di covo, §3 *Compagnia e covi*)
+### Tre livelli
+
+1. **Certa**: nel luogo del fatto subito; altrove quando arriva l'onda; per il cavaliere anche andando sul posto.
+2. **Voce**: fra metà del tempo d'arrivo e l'arrivo. Il testo ha sempre almeno una distorsione, la stessa nello
+   stesso luogo: un nome di casata sbagliato, numeri gonfiati, esito incerto. «Si dice che…».
+3. **Clima**: i fatti di peso 3, in forma vaga, dove la notizia non è ancora arrivata nemmeno come voce.
+
+## Verifica
+
+`node tools/verifica_notizie.js` (5 semi; `--semi N`; oppure un elenco). Per seme, fatti in ogni rocca, città e
+monastero e in un villaggio ogni 15: nessun arrivo più svelto della strada o della barca; tempo che cresce con la
+distanza (correlazione mediana ≥ 0,8); raggiunti esattamente i luoghi della stessa rete di viaggio; senza strade
+più lento, montagna più lenta del bosco e il bosco della pianura; i corvi non ritardano mai e anticipano; voce →
+certezza, testi senza segnaposto e diversi dal vero, il cavaliere che ascolta e va sul posto, durata, clima,
+salvataggio; ms per fatto.
+
+## Da fare
+
+- Collegamento al gioco (con l'interfaccia, dopo il collaudo di G3): `News.collega` in `js/3d/main.js`, `ascolta`
+  entrando in borghi e villaggi, `sulPosto` camminando, le notizie nella Carta del cronista; il nome di una casata
+  sentito in una notizia la fa conoscere (Conoscenza).
+- Spie e informatori, sogni e reliquie (dopo). Volieria del covo (G5).
+- Il cavaliere come vettore: chi viene da lontano porta notizie (dopo).

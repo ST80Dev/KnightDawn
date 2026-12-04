@@ -219,7 +219,17 @@ lavorando.
 - L'evento di soglia (investitura) è implementato: richiede **rango scudiero**
   (3 sessioni col maestro d'armi), **prima battaglia** (un incarico fuori porta
   vinto/sopravvissuto) e **oro** per armarsi. Numeri [DA BILANCIARE].
-- [TBD] Morte del cavaliere in battaglia: manca lo schermo di game-over.
+- **Fine partita** (3/12/2026, fatto, da provare). Dopo l'investitura, in Storia, a Salute 0 (scontro, fame o
+  ferite fuori dallo scontro) compare la pagina «Qui finisce la cronaca»: come, dove (luogo vicino e casata delle
+  terre) e quando (data del calendario), rango raggiunto, giorni vissuti, casata servita, incarichi compiuti, Onore e
+  qualche riga della cronaca del diario (imprese e ultime righe). Pulsanti «Nuova storia» (seme e nome a caso) e
+  «Torna al menu». Nella Veglia si sviene (fame o ferite); in Libera la stessa pagina permette di rialzarsi.
+  Prova: `?visita&morte=scontro|fame|ferite` mostra la pagina senza toccare i salvataggi.
+  - **Salvataggio e file scaricati:** la partita Storia si cancella e la sua identità (scritta nel salvataggio da
+    oggi) entra in un registro del browser (`knightdawn.cimitero`): un file scaricato prima della morte **non si
+    ricarica** («è morto: la sua storia è chiusa»). Limiti: i file scaricati prima di questa versione non hanno
+    l'identità e si caricano ancora; il registro sta nel browser, quindi un altro browser o la cancellazione dei dati
+    del sito lo svuotano. I file restano dell'utente: il gioco non li tocca. Le partite Libere non hanno fine.
 - [TBD] Catalogo oggetti iniziali (armi/armature/cavalli) con prezzo base.
 - [TBD] Scelta dell'arco (Missione/Sandbox/Campagna, GDD §2): per ora default
   Sandbox; si aggancia qui quando si affronta S8.

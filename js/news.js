@@ -1,4 +1,4 @@
-// Knight Dawn — Sistema news (stub S3, implementazione completa in S6)
+// Knight Dawn — Sistema news (stub S3; G4: fatti che si propagano, sotto «Fatti che si propagano»)
 //
 // In S3 questo modulo offre solo l'API che il sistema eventi userà per
 // produrre e leggere news. Niente propagazione a onde, niente rumor,
@@ -28,6 +28,10 @@ const News = {
     this.tokens = [];
     this.noteAlCavaliere = new Set();
     this._counter = 0;
+    this.fatti = [];
+    this.vociAlCavaliere = new Set();
+    this.certiAlCavaliere = new Set();
+    this._arrivi = new Map();
   },
 
   // Pubblica un token. Se knownNow è true (default), il cavaliere lo sa
@@ -48,6 +52,11 @@ const News = {
     };
     this.tokens.push(token);
     if (knownNow) this.noteAlCavaliere.add(token.id);
+    // G4: un token con un fatto lo pubblica anche come fatto che si propaga (noto subito solo con knownNow).
+    if (payload.fatto) {
+      const f = this.fatto(payload.fatto, token.id);
+      if (f) { token.fatto = f.id; if (knownNow) this.certiAlCavaliere.add(f.id); }
+    }
     return token;
   },
 
@@ -81,9 +90,193 @@ const News = {
     return out;
   },
 
-  // ─── Hook futuri S6 — oggi no-op ─────────────────────────────────────────
-  propaga(_passi)      { /* S6: avanza le onde sui token non ancora noti */ },
-  rumorAt(_x, _y, _tag){ /* S6: ritorna variante distorta in fascia rumor */ return null; },
+  // ─── Hook del 2D: le onde ora si calcolano per fatto (sotto), al bisogno ──────────────────────────────────
+  propaga(_passi)      { /* niente da fare: lo stato di un fatto in un luogo si legge dal suo Passo d'arrivo */ },
+  rumorAt(_x, _y, _tag){ return null; },
+
+  // ─── Fatti che si propagano (G4, docs/NEWS_SYSTEM.md) ──────────────────────────────────────────────────────
+  // Un fatto nasce in un punto della Carta a un certo giorno; un'onda lo porta ai luoghi abitati lungo strade e
+  // terreno (js/mondo/notizie.js). In ogni luogo arriva prima la voce distorta, poi la notizia certa; il cavaliere
+  // la sente quando ci passa (ascolta) o la vede di persona (sulPosto). Il clima dei fatti grandi è ovunque, vago.
+  //
+  // Fatto (formato concordato con il «mondo che si muove», docs/NEWS_SYSTEM.md): { id, tipo, giorno (o passo),
+  //   luogo: { id, nome, x, z } (o x, z e luogo 'l<id>'|'s<id>'), casate: [id…] (la prima agisce), peso 1|2|3,
+  //   esito (codice), dati, testo (la verità; facoltativi i segnaposto {c0} {c1}… {luogo} {n:chiave}),
+  //   testoEsito (frase dell'esito, a parte: nelle voci diventa incerta), numeri, clima }.
+  // Si pubblica con News.fatto(f) o con News.emit({ …, fatto: f }, false) (il token resta legato al fatto).
+  // Il calcolo dei tempi lo dà chi gioca (main.js) o la verifica: News.collega({ arrivi(f), nomeCasata(id),
+  //   casate(), nomeLuogo(id), voce }). Gli arrivi non si salvano: si ricalcolano al bisogno.
+  REGOLE: {
+    // [DA BILANCIARE] Per quanti Passi un fatto resta notizia (poi si dimentica), per peso.
+    durata: { 1: 200, 2: 400, 3: 800 },
+    sulPosto: 1500,          // m: entro questa distanza dal fatto il cavaliere lo vede di persona
+    climaDopo: 8,            // Passi: il clima di un fatto grande si sente ovunque dopo un giorno
+    gonfia: [1.5, 3],        // le voci gonfiano i numeri fra questi fattori
+    // Per tipo, o per la parte prima del punto («assedio.iniziato» → «assedio»).
+    climaPerTipo: {
+      guerra: 'Si parla di guerra fra casate.',
+      'guerra.finita': 'Si dice che una guerra sia finita.',
+      battaglia: 'Si parla di una battaglia, da qualche parte.',
+      scaramuccia: 'Si sentono storie di scontri ai confini.',
+      assedio: 'Si dice che da qualche parte ci sia un assedio.',
+      borgo: 'Si dice che un borgo abbia cambiato padrone.',
+      ribellione: 'Si parla di una rivolta.',
+      morte: 'Corre voce che sia morto qualcuno di importante.',
+      erede: 'Si dice che in una casata sia cambiato il signore.',
+      matrimonio: 'Si parla di nozze fra casate.',
+      alleanza: 'Si dice che fra le casate siano cambiate le alleanze.',
+      unione: 'Si dice che fra le casate siano cambiate le alleanze.',
+      casata: 'Si dice che una casata non ci sia più.',
+      tradimento: 'Si parla di un tradimento.',
+      razzia: 'Si sentono storie di razzie.',
+      carestia: 'Si dice che da qualche parte manchi il grano.',
+    },
+    climaGenerico: 'Arrivano notizie confuse da lontano.',
+    incerto: ['Chi dice in un modo, chi nell\u2019altro.', 'Come sia finita, nessuno lo sa di sicuro.', 'Sull\u2019esito ognuno ha la sua.'],
+  },
+  fatti: [],
+  vociAlCavaliere: new Set(),     // id dei fatti di cui il cavaliere ha sentito la voce
+  certiAlCavaliere: new Set(),    // id dei fatti che il cavaliere sa per certo
+  _arrivi: new Map(),
+  _collegamento: null,
+
+  collega(c) { this._collegamento = c || null; this._arrivi = new Map(); },
+
+  /** Pubblica un fatto (uno per id: la seconda volta lo ignora). → il fatto, o null se non è valido. */
+  fatto(f, token) {
+    if (!f || !f.id || !f.tipo) return null;
+    const L = f.luogo && typeof f.luogo === 'object' ? f.luogo : null;
+    const x = Number.isFinite(f.x) ? f.x : L && L.x, z = Number.isFinite(f.z) ? f.z : L && L.z;
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
+    if (this.fatti.some((q) => q.id === String(f.id))) return null;
+    const ppg = typeof CALENDAR !== 'undefined' ? CALENDAR.PASSI_PER_GIORNO : 8;
+    const passo = Number.isFinite(f.passo) ? f.passo : Number.isFinite(f.giorno) ? f.giorno * ppg
+      : (typeof Calendar !== 'undefined' ? Calendar.passiTotali : 0);
+    const peso = f.peso === 2 || f.peso === 3 ? f.peso : 1;
+    // luogo.id: già nella forma di luogoInfo ('l<id>', 's<id>'), oppure l'id della Carta con luogo.tipo
+    // ('villaggio' → carta.siti, il resto → carta.luoghi).
+    const idL = !L || L.id == null ? null : !L.tipo || /^[ls]\d/.test(String(L.id)) ? String(L.id) : (L.tipo === 'villaggio' ? 's' : 'l') + L.id;
+    const g = { id: String(f.id), tipo: String(f.tipo), passo, x, z, luogo: L ? idL : f.luogo || null,
+      nomeLuogo: L ? L.nome || null : null, casate: Array.isArray(f.casate) ? f.casate.slice() : [], testo: f.testo || '',
+      testoEsito: f.testoEsito || null, esito: f.esito || null, numeri: f.numeri || null, dati: f.dati || null, peso,
+      clima: f.clima || null, token: token || null };
+    this.fatti.push(g);
+    return g;
+  },
+
+  /** Passi dopo il fatto in cui la certezza arriva a ogni luogo: { idLuogo: Passi }, calcolati una volta. */
+  arrivi(f) {
+    if (!this._arrivi.has(f.id)) {
+      const c = this._collegamento;
+      this._arrivi.set(f.id, c && c.arrivi ? c.arrivi(f) || {} : {});
+    }
+    return this._arrivi.get(f.id);
+  },
+  /** Che cosa si sa del fatto nel luogo al Passo: null | 'voce' | 'certa'. */
+  statoA(f, idLuogo, passo) {
+    if (passo < f.passo) return null;
+    const eta = passo - f.passo;
+    if (eta > this.REGOLE.durata[f.peso]) return null;
+    if (f.luogo && f.luogo === idLuogo) return 'certa';
+    const t = this.arrivi(f)[idLuogo];
+    if (t == null) return null;
+    if (eta >= t) return 'certa';
+    return eta >= t * this._voce() ? 'voce' : null;
+  },
+  _voce() { return this._collegamento && this._collegamento.voce != null ? this._collegamento.voce : 0.5; },
+
+  /** Le notizie di un luogo al Passo, le più recenti prima: [{ fatto, certezza: 'certa'|'voce', testo }]. */
+  notizieA(idLuogo, passo) {
+    const out = [];
+    for (let i = this.fatti.length - 1; i >= 0; i--) {
+      const f = this.fatti[i], st = this.statoA(f, idLuogo, passo);
+      if (st) out.push({ fatto: f, certezza: st, testo: st === 'certa' ? this.testoVero(f) : this.testoVoce(f, idLuogo) });
+    }
+    return out;
+  },
+  /** Il cavaliere ascolta in un luogo: impara quel che vi si sa. → le notizie nuove per lui. */
+  ascolta(idLuogo, passo) {
+    const nuove = [];
+    for (const n of this.notizieA(idLuogo, passo)) {
+      const id = n.fatto.id;
+      if (this.certiAlCavaliere.has(id)) continue;
+      if (n.certezza === 'certa') { this._sapereCerto(n.fatto); nuove.push(n); }
+      else if (!this.vociAlCavaliere.has(id)) { this.vociAlCavaliere.add(id); nuove.push(n); }
+    }
+    return nuove;
+  },
+  /** Di persona: i fatti accaduti vicino a (x, z) fino al Passo diventano certi. → quelli nuovi. */
+  sulPosto(x, z, passo) {
+    const out = [];
+    for (const f of this.fatti) {
+      if (f.passo > passo || this.certiAlCavaliere.has(f.id)) continue;
+      if (Math.hypot(f.x - x, f.z - z) > this.REGOLE.sulPosto) continue;
+      this._sapereCerto(f);
+      out.push({ fatto: f, certezza: 'certa', testo: this.testoVero(f) });
+    }
+    return out;
+  },
+  _sapereCerto(f) {
+    this.certiAlCavaliere.add(f.id);
+    this.vociAlCavaliere.delete(f.id);
+    // Anche come token: il suo, se è arrivato con News.emit; se no uno nuovo, 'fatto.<id>' (News.sa, News.ultime).
+    if (f.token && this.tokens.some((t) => t.id === f.token)) this.noteAlCavaliere.add(f.token);
+    else this.emit({ tipo: 'evento', tag: 'fatto.' + f.id, testo: this.testoVero(f), x: f.x, y: f.z, faction: f.casate[0] || null }, true);
+  },
+  /** Che cosa sa il cavaliere del fatto: null | 'voce' | 'certa'. */
+  saFatto(id) { return this.certiAlCavaliere.has(id) ? 'certa' : this.vociAlCavaliere.has(id) ? 'voce' : null; },
+
+  /** Il clima: frasi vaghe dei fatti grandi che lì non sono ancora arrivati nemmeno come voce. */
+  climaA(idLuogo, passo) {
+    const out = [];
+    for (const f of this.fatti) {
+      if (f.peso < 3 || passo < f.passo + this.REGOLE.climaDopo || passo - f.passo > this.REGOLE.durata[f.peso]) continue;
+      if (idLuogo && this.statoA(f, idLuogo, passo)) continue;
+      const T = this.REGOLE.climaPerTipo;
+      const frase = f.clima || T[f.tipo] || T[f.tipo.split('.')[0]] || this.REGOLE.climaGenerico;
+      if (!out.includes(frase)) out.push(frase);
+    }
+    return out;
+  },
+
+  // Testi. Il testo è la verità; i segnaposto, se ci sono: {c0} {c1}… nomi delle casate, {luogo}, {n:chiave}.
+  _nome(id) { const c = this._collegamento; return (c && c.nomeCasata && c.nomeCasata(id)) || id; },
+  _riempi(testo, f) {
+    const c = this._collegamento || {};
+    return String(testo || '')
+      .replace(/\{c(\d+)\}/g, (m, i) => (f.casate[i] ? this._nome(f.casate[i]) : 'una casata'))
+      .replace(/\{luogo\}/g, () => f.nomeLuogo || (f.luogo && c.nomeLuogo ? c.nomeLuogo(f.luogo) : null) || 'un luogo lontano')
+      .replace(/\{n:(\w+)\}/g, (m, k) => (f.numeri && f.numeri[k] != null ? String(f.numeri[k]) : 'molti'));
+  },
+  testoVero(f) { return (this._riempi(f.testo, f) + (f.testoEsito ? ' ' + this._riempi(f.testoEsito, f) : '')).trim(); },
+  /**
+   * La voce: sempre almeno una distorsione, la stessa nello stesso luogo: il nome di una casata scambiato con un'altra,
+   * i numeri gonfiati, l'esito incerto (o «chi lo racconta non c'era»).
+   */
+  testoVoce(f, idLuogo) {
+    const R = this.REGOLE, c = this._collegamento || {};
+    let h = 2166136261;
+    for (const ch of f.id + '@' + (idLuogo || '')) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+    const caso = () => { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0; return ((h ^= h >>> 16) >>> 0) / 4294967296; };
+    let t = this._riempi(f.testo, f).trim();
+    const nomiIn = f.casate.map((id) => this._nome(id)).filter((n) => n && t.includes(n));
+    const altre = (c.casate ? c.casate() : []).filter((id) => !f.casate.includes(id)).map((id) => this._nome(id));
+    const scelte = [];
+    if (nomiIn.length && altre.length) scelte.push('nome');
+    if (/\d/.test(t)) scelte.push('numeri');
+    if (f.testoEsito || !scelte.length) scelte.push('esito');
+    const fa = new Set([scelte[Math.floor(caso() * scelte.length)]]);
+    for (const q of scelte) if (caso() < 0.35) fa.add(q);
+    if (fa.has('nome')) t = t.split(nomiIn[Math.floor(caso() * nomiIn.length)]).join(altre[Math.floor(caso() * altre.length)]);
+    if (fa.has('numeri')) t = t.replace(/\d+/g, (m) => String(Math.max(+m + 1, Math.round(+m * (R.gonfia[0] + caso() * (R.gonfia[1] - R.gonfia[0]))))));
+    // «La battaglia…» → «la battaglia…»; un nome proprio in testa resta com'è.
+    const propri = [...altre, ...f.casate.map((id) => this._nome(id)), f.nomeLuogo].filter(Boolean);
+    if (!propri.some((n) => t.startsWith(n))) t = t.charAt(0).toLowerCase() + t.slice(1);
+    let out = 'Si dice che ' + t;
+    if (f.testoEsito) out += ' ' + (fa.has('esito') ? R.incerto[Math.floor(caso() * R.incerto.length)] : this._riempi(f.testoEsito, f));
+    else if (fa.has('esito')) out += ' Ma chi lo racconta non c’era.';
+    return out;
+  },
 
   // ─── Save / load ─────────────────────────────────────────────────────────
   toJSON() {
@@ -91,6 +284,9 @@ const News = {
       tokens: this.tokens,
       note: [...this.noteAlCavaliere],
       counter: this._counter,
+      fatti: this.fatti,
+      voci: [...this.vociAlCavaliere],
+      certi: [...this.certiAlCavaliere],
     };
   },
   fromJSON(data) {
@@ -98,6 +294,11 @@ const News = {
     this.tokens          = Array.isArray(data.tokens) ? data.tokens : [];
     this.noteAlCavaliere = new Set(Array.isArray(data.note) ? data.note : []);
     this._counter        = data.counter | 0;
+    // G4: nei salvataggi di prima non ci sono fatti.
+    this.fatti           = Array.isArray(data.fatti) ? data.fatti : [];
+    this.vociAlCavaliere = new Set(Array.isArray(data.voci) ? data.voci : []);
+    this.certiAlCavaliere = new Set(Array.isArray(data.certi) ? data.certi : []);
+    this._arrivi = new Map();
   },
 };
 
