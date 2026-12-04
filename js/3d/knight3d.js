@@ -1030,11 +1030,16 @@ function buildCorpoUnico(abito) {
         peso: pesoBraccio, colore: () => K.acciaio });
       F.ellissoide([x, Y_GOMITO, -0.015], [0.055, 0.05, 0.05], { seg: 12, anelli: 6,
         peso: () => [[I(b.spalla), 0.5], [I(b.gomito), 0.5]], colore: () => K.acciaioScuro });
-      // paraspalle a tre lame, ampio, sopra la sopravveste (foto dell'utente)
-      for (const [dy, r] of [[0.035, 1], [-0.012, 0.95], [-0.055, 0.88]]) {
-        F.ellissoide([x * 1.1, Y_SPALLA + dy, 0], [0.11 * r, 0.068 * r, 0.12 * r], { seg: 16, anelli: 6,
-          peso: (px, y) => [[I(busto), 0.45], [I(b.spalla), 0.55]], colore: () => K.acciaio });
-      }
+      // paraspalle: un solo guscio arrotondato che segue la spalla dal collo a metà braccio, sopra la sopravveste
+      const sg = Math.sign(x);
+      const guscio = [
+        [1.502, 0.02, 0.03, 0.17], [1.494, 0.066, 0.082, 0.18], [1.477, 0.092, 0.112, 0.19], [1.452, 0.1, 0.13, 0.196],
+        [1.42, 0.097, 0.132, 0.2], [1.38, 0.088, 0.118, 0.2], [1.33, 0.085, 0.096, 0.196], [1.28, 0.08, 0.088, 0.193],
+      ].map(([y, rx, rz, cx]) => ({ y, rx, rz, cx: sg * cx }));
+      F.solido(guscio, { seg: 16, aperto: 'sotto', colore: () => K.acciaio, peso: (px, y) => {
+        const t = 0.6 * THREE.MathUtils.clamp((y - 1.30) / 0.14, 0, 1);
+        return [[I(busto), t], [I(b.spalla), 1 - t]];
+      } });
     }
   }
 
