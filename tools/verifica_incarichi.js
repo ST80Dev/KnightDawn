@@ -110,6 +110,7 @@ function contesto(def, extra) {
     trovaSito: (tipi) => ({ x: 2000, z: 0, tipo: tipi[0] }),
     casataDi: () => CASATE['casata.A'], rivaleDi: (id) => (id === 'casata.A' ? CASATE['casata.B'] : CASATE['casata.A']),
     nomeCasata: (id) => (CASATE[id] || {}).nome || id, notizie: notiziePer(def),
+    guerraDi: (id) => (id === 'casata.A' ? { id: 'guerra.1', contro: 'casata.B' } : null),
   }), extra || {});
 }
 
@@ -140,6 +141,10 @@ function struttura(def) {
   if (def.fase === 'veglia' && o && (o.luogo || 'partenza') !== 'partenza') err(id, 'nella Veglia gli incarichi stanno nel borgo di partenza');
   if (def.fase === 'veglia' && def.committente) err(id, 'nella Veglia niente committenti di casata (incarichi semplici)');
   for (const e of def.esclude || []) if (!Incarichi.catalogo[e]) err(id, `esclude un incarico inesistente «${e}»`);
+  if (def.offerta && def.offerta.guerra && def.committente !== 'casata') err(id, 'guerra: serve un committente di casata');
+  const guerraIn = (r) => r && r.guerra != null;
+  if ([def.ricompensa, def.fallimento, def.rinuncia].some(guerraIn) && !(def.offerta && def.offerta.guerra)) err(id, 'ricompensa.guerra senza offerta.guerra');
+  if (def.ricompensa && def.ricompensa.guerra && def.ricompensa.rep && def.ricompensa.rep.committente) err(id, 'ricompensa.guerra dà già la stima: niente rep.committente');
   const nz = def.offerta && def.offerta.notizia;
   if (nz) {
     if (!Array.isArray(nz.tipi) || !nz.tipi.length || nz.tipi.some(t => !TIPI_FATTO.some(f => f === t || f.startsWith(t + '.')))) err(id, 'notizia: tipi di fatto sconosciuti');
@@ -508,6 +513,8 @@ async function mondi(semi) {
         preparaFase(def.fase, STATI_FASE[def.fase].at(-1));
         defCorrente = def; oraOfferta();
         const base = { luogo, casataDi: (x, z) => f.casataDi(x, z), rivaleDi: (id) => { const r = f.rivali(id)[0]; return r ? f.perId.get(r) : null; } };
+        // G4: in guerra con la prima rivale (offerta.guerra).
+        base.guerraDi = (id) => { const r = f.rivali(id)[0]; return r ? { id: 'g.' + id, contro: r } : null; };
         // G4: il fatto di una notizia nel luogo abitato più vicino oltre 1,5 km (le casate di lì e di qui coinvolte).
         if (def.offerta.notizia) {
           const n = def.offerta.notizia;

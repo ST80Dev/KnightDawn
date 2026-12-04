@@ -1529,3 +1529,87 @@ Incarichi.registra({
   ricompensa: { oro: 6, onore: 1, esperienza: 16 },
   fallimento: { testo: 'La donna aspetterà ancora, alla porta.', esperienza: 4 },
 });
+
+// ═══ G4: incarichi delle fasi della guerra (offerta.guerra: la casata del luogo è in guerra; {rivale} è il nemico) ═══
+// ricompensa.guerra = punti d'aiuto alla casata nella sua guerra (aiutaInGuerra in main.js: la stima la dà la guerra).
+
+// ─── La chiamata alle armi (borgo di una casata in guerra) ───────────────────
+Incarichi.registra({
+  id: 'errante.leva', fase: 'errante', titolo: 'Il villaggio di confine', rischio: 4, committente: 'casata',
+  offerta: {
+    dove: { porta: 'palazzo', luogo: 'borgo' }, chi: 'Il capitano della guarnigione', prob: 0.6, durata: 3, guerra: true,
+    testo: 'Il capitano della {casata} ha una mappa piena di segni. «Siamo in guerra con la {rivale}, e i loro razziatori battono i villaggi sul confine. Uno è senza difesa. Va\' tu: tieni lontani quei cani finché non arrivano i miei.»',
+    accetta: 'Accettare',
+    voce: { chi: 'Voce di palazzo', testo: 'La guarnigione cerca spade per difendere i villaggi di confine.' },
+  },
+  scadenza: 3 * 24 * 60,
+  inizio: 'villaggio',
+  tappe: {
+    villaggio: {
+      dove: { sito: ['villaggio'], entro: 8000, max: 12000 }, ore: 'giorno', proposito: 'Difendere un villaggio di confine dai razziatori della {rivale}.',
+      titolo: 'Il villaggio', testo: 'Le donne hanno già nascosto il grano nel bosco. Dalla collina scende un drappello con i colori della {rivale}, torce in mano.',
+      opzioni: [
+        { text: 'Sbarrare la strada', combat: { enemy: 'casata.soldato', vittoria: 'riferire', stallo: 'riferire', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Portare via la gente nel bosco (2 ore)', minuti: 120, effects: [{ type: 'forza', delta: -15 }], vai: 'salvati',
+          reply: 'Bruciano due fienili, trovano case vuote. Nessuno muore.' },
+        NON_ORA,
+      ],
+    },
+    riferire: {
+      dove: { porta: 'palazzo' }, proposito: 'Riferire al capitano.',
+      titolo: 'Il capitano', testo: 'Il capitano ascolta, e per la prima volta sorride. «La {rivale} ci penserà due volte, prima di tornare.»',
+      opzioni: [{ text: 'Riscuotere', minuti: 15, vai: 'riuscito', reply: 'Ti paga davanti ai suoi uomini.' }, NON_ORA],
+    },
+    salvati: {
+      dove: { porta: 'palazzo' }, proposito: 'Riferire al capitano.',
+      titolo: 'Il capitano', testo: 'Il capitano storce la bocca. «Due fienili. Poteva andare peggio. Ma i razziatori sono ancora là fuori.»',
+      opzioni: [{ text: 'Riscuotere', minuti: 15, vai: 'riuscito', ricompensa: { oro: 8, onore: 1, esperienza: 14 }, reply: 'Paga meno, ma paga.' }, NON_ORA],
+    },
+  },
+  ricompensa: { oro: 18, esperienza: 20, guerra: 1 },
+  fallimento: { testo: 'Il villaggio di confine è bruciato.', esperienza: 5, rep: { committente: -1 } },
+});
+
+// ─── I reduci (villaggio, dopo la fine di una guerra) ────────────────────────
+Incarichi.registra({
+  id: 'errante.reduci', fase: 'errante', titolo: 'I reduci', rischio: 3,
+  offerta: {
+    dove: { porta: 'taverna', luogo: 'villaggio' }, chi: 'Il mugnaio', prob: 0.6, durata: 3,
+    notizia: { tipi: ['guerra.finita'], entro: 20000, eta: 200 },
+    testo: 'Il mugnaio parla piano, guardando la porta. «La guerra è finita e i soldati sono tornati, ma senza paga. Tre di loro si sono presi il mio mulino: macinano per chi paga loro, e chi non paga resta senza farina.»',
+    accetta: 'Accettare',
+    voce: { chi: 'Voce di locanda', testo: 'Un mugnaio cerca chi gli liberi il mulino da certi soldati senza paga.' },
+  },
+  scadenza: 3 * 24 * 60,
+  inizio: 'mulino',
+  tappe: {
+    mulino: {
+      dove: { sito: ['mulino'], entro: 6000, max: 10000 }, ore: 'giorno', proposito: 'Liberare il mulino dai soldati senza paga.',
+      titolo: 'Il mulino', testo: 'Tre uomini con le giubbe sbiadite di una guerra finita giocano a dadi sulla soglia. Il più vecchio ha una gamba di legno.',
+      opzioni: [
+        { text: 'Cacciarli', combat: { enemy: 'banditi.predone', vittoria: 'mugnaio', stallo: 'mugnaio', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Parlare con il vecchio', minuti: 30,
+          caso: [{ p: 0.5, vai: 'mugnaio', reply: '«Siamo stati soldati, non ladri.» Raccolgono le loro cose e se ne vanno.' },
+                 { p: 0.5, vai: 'rissa', reply: 'Il più giovane si alza di scatto. «E chi sei tu per dircelo?»' }] },
+        { text: 'Pagarli perché se ne vadano (6 oro)', prereq: ctx => ctx.knight.oro >= 6, prereqLabel: '(servono 6 oro)', effects: [{ type: 'oro', delta: -6 }],
+          minuti: 20, vai: 'mugnaio', reply: 'Contano le monete due volte, poi se ne vanno senza voltarsi.' },
+        NON_ORA,
+      ],
+    },
+    rissa: {
+      dove: { qui: true }, proposito: 'I soldati.',
+      titolo: 'La rissa', testo: 'Il giovane ha già il coltello in mano. Gli altri due si guardano.',
+      opzioni: [
+        { text: 'Combattere', combat: { enemy: 'banditi.predone', vittoria: 'mugnaio', stallo: 'mugnaio', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Andartene', vai: 'fallito', reply: 'Ridono alle tue spalle.' },
+      ],
+    },
+    mugnaio: {
+      dove: { porta: 'taverna' }, proposito: 'Tornare dal mugnaio, alla locanda.',
+      titolo: 'Il mugnaio', testo: 'Il mugnaio ha già saputo, e ti aspetta con un sacco di farina e una borsa.',
+      opzioni: [{ text: 'Riscuotere', minuti: 15, vai: 'riuscito', reply: '«Domani si macina per tutti.»' }, NON_ORA],
+    },
+  },
+  ricompensa: { oro: 8, onore: 1, esperienza: 14 },
+  fallimento: { testo: 'Il mulino resta in mano ai reduci.', esperienza: 3 },
+});
