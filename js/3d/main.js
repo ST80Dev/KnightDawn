@@ -1808,11 +1808,18 @@ function annunciaLuoghi(x, z) {
       testo: `Più avanti, ${dir}, si scorge ${nome}.` });
   }
 }
+/** La sede di una casata come luogo degli incarichi ({ id: 'l<n>', x, z }), o null. */
+function sedeDiCasata(id) {
+  const sede = casate?.perId.get(id)?.sede;
+  const l = sede != null ? (carta?.luoghi ?? []).find((q) => q.id === sede) : null;
+  return l ? { id: 'l' + l.id, x: l.x, z: l.z } : null;
+}
 const contestoEventi = () => ({ casata: nomeCasata(), luogo: luogoAperto, edificio: edificioAperto, dormi: dormiNelBorgo, notizia: annotaNotizia, mangia: mangiaSulPosto,
   trovaSito, storia: inStoria(), casataPartenza: casataPartenza(), casataDi, rivaleDi, rivaliDi: (id) => casate?.rivali(id) ?? [],
   nomeCasata: (id) => casate?.perId.get(id)?.nome ?? id, fazione: _fazioneEvento ?? contestoFazione(),
   contratti: (id) => (inStoria() ? gradoDi(Knight.repDi(id)).contratti : 5),
   aiutaInGuerra: (id, punti) => aiutaInGuerra(id, punti),   // G4: effetto 'guerra.aiuto' degli incarichi (Incarichi lo applica)
+  alleatiDi: (id) => casate?.alleati(id) ?? [], sedeDi: sedeDiCasata,   // lotto 8: messaggi fra alleati (Incarichi, offerta.alleato)
   traditore: _traditoreEvento, guerraDi: guerraDiCasata, notizie: notizieDelLuogo, saNotizia: (id) => { const f = News.sappi?.(id); if (f) conosciNomiSentiti(News.testoVero(f)); } });
 
 // Scrittoio (J): i fogli delle notizie che il cavaliere ha ricevuto, dal più recente. Mentre è aperto il gioco è fermo.

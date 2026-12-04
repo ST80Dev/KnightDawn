@@ -1858,6 +1858,79 @@ Incarichi.registra({
   fallimento: { testo: 'Il tetto del covo è rimasto aperto. La pioggia ha bagnato il deposito.', esperienza: 1 },
 });
 
+// ═══ Lotto 8: incarichi fra alleati (offerta.alleato: la casata del luogo ha un'alleata con la sede raggiungibile) ═══
+
+// ─── La lettera sigillata (palazzo di un borgo, casata) ──────────────────────
+Incarichi.registra({
+  id: 'errante.lettera', fase: 'errante', titolo: 'La lettera sigillata', rischio: 2, committente: 'casata',
+  offerta: {
+    dove: { porta: 'palazzo', luogo: 'borgo' }, chi: 'Il signore', prob: 0.35, durata: 4, alleato: { entro: 40000 },
+    testo: 'Il signore della {casata} ti porge una lettera chiusa con la cera. «Per il signore della {alleato}, nelle sue mani e in quelle di nessun altro. La {rivale} pagherebbe bene per leggerla.»',
+    accetta: 'Prendere la lettera',
+  },
+  scadenza: 6 * 24 * 60,
+  inizio: 'strada',
+  tappe: {
+    strada: {
+      dove: { fuori: true, oltre: 1500 }, proposito: 'Portare la lettera alla {alleato}: la strada è lunga.',
+      titolo: 'Ti seguono', testo: 'Da un\'ora un cavaliere senza insegne ti viene dietro, sempre alla stessa distanza. Al guado sprona il cavallo e ti raggiunge. «La lettera. Non serve che nessuno si faccia male.»',
+      opzioni: [
+        { text: 'Rispondere con la spada', combat: { enemy: 'casata.soldato', vittoria: 'consegna', stallo: 'consegna', fuga: 'consegna', altrimenti: 'fallito' } },
+        { text: 'Spronare e lasciarlo indietro', effects: [{ type: 'forza', delta: -15 }],
+          caso: [{ p: 0.6, vai: 'consegna', reply: 'Al trotto, poi al galoppo, fra gli alberi: quando ti volti non c\'è più.' },
+                 { p: 0.4, vai: 'raggiunto', reply: 'Il suo cavallo è più fresco del tuo.' }] },
+      ],
+    },
+    raggiunto: {
+      dove: { qui: true }, proposito: 'L\'inseguitore.',
+      titolo: 'Raggiunto', testo: 'Ti taglia la strada. Ha già la spada in mano.',
+      opzioni: [
+        { text: 'Combattere', combat: { enemy: 'casata.soldato', vittoria: 'consegna', stallo: 'consegna', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Consegnargli la lettera', vai: 'fallito', effects: [{ type: 'onore', delta: -1 }], reply: 'Se la infila nel giaco e se ne va senza una parola.' },
+      ],
+    },
+    consegna: {
+      dove: { porta: 'palazzo', luogo: 'alleato' }, proposito: 'Consegnare la lettera al signore della {alleato}, nel suo palazzo.',
+      titolo: 'Al palazzo della {alleato}', testo: 'Il signore della {alleato} guarda il sigillo intatto prima di romperlo. Legge due volte. «Dite al vostro signore che avrà la sua risposta. E che manda gente fidata.»',
+      opzioni: [{ text: 'Inchinarti e congedarti', minuti: 30, vai: 'riuscito' }, NON_ORA],
+    },
+  },
+  ricompensa: { oro: 8, esperienza: 10, rep: { committente: 1 } },
+  fallimento: { testo: 'La lettera non è arrivata. Il signore della {casata} lo saprà presto.', esperienza: 2, rep: { committente: -1 } },
+});
+
+// ─── La parola data (palazzo di un borgo, casata) ────────────────────────────
+Incarichi.registra({
+  id: 'errante.parola', fase: 'errante', titolo: 'La parola data', rischio: 1, committente: 'casata', genere: 'mediazione',
+  offerta: {
+    dove: { porta: 'palazzo', luogo: 'borgo' }, chi: 'Il siniscalco', prob: 0.3, durata: 5, alleato: { entro: 40000 },
+    testo: 'Il siniscalco della {casata} abbassa la voce. «Con la {alleato} c\'è un\'alleanza, ma da un po\' i loro mercanti pagano il pedaggio al nostro ponte come fossero stranieri. Il signore vuole che qualcuno vada a parlarne, senza offendere nessuno. E che torni con una risposta.»',
+    accetta: 'Andare a parlarne',
+  },
+  scadenza: 8 * 24 * 60,
+  inizio: 'andata',
+  tappe: {
+    andata: {
+      dove: { porta: 'palazzo', luogo: 'alleato' }, proposito: 'Parlare del pedaggio con il signore della {alleato}.',
+      titolo: 'Dalla {alleato}', testo: 'Il signore della {alleato} ascolta con le braccia incrociate. «Il ponte. Già. E il bosco che i vostri tagliano dalla nostra parte del fiume, di quello non si parla?»',
+      opzioni: [
+        { text: 'Proporre: niente pedaggio, e il bosco si divide', minuti: 90, vai: 'ritorno', fatto: 'parola.patto',
+          reply: '«Si può fare.» Chiama uno scrivano.' },
+        { text: 'Difendere le ragioni del tuo committente', minuti: 60, effects: [{ type: 'volonta', delta: -10 }],
+          caso: [{ p: 0.5, vai: 'ritorno', reply: 'Alla fine cede, ma ti guarda storto.' }, { p: 0.5, vai: 'fallito', reply: '«Allora non abbiamo niente da dirci.»' }] },
+        NON_ORA,
+      ],
+    },
+    ritorno: {
+      dove: { porta: 'palazzo' }, proposito: 'Riportare la risposta alla {casata}.',
+      titolo: 'La risposta', testo: 'Il siniscalco ascolta, annuisce, prende nota. «Bene. Se ne parlerà a cena, ma bene.»',
+      opzioni: [{ text: 'Riferire', minuti: 30, vai: 'riuscito' }, NON_ORA],
+    },
+  },
+  ricompensa: { oro: 6, esperienza: 6, rep: { committente: 1 } },
+  fallimento: { testo: 'Fra la {casata} e la {alleato} il ponte resta una questione aperta.', esperienza: 2 },
+});
+
 // ═══ G6: capitoli d'arco (arco al posto di offerta: li avvia la macchina degli archi, js/archi.js e js/data/archi.js) ═══
 // Non si offrono, non scadono, non si rinunciano. Origine: il luogo del capitolo (apre.luogo in archi.js).
 
