@@ -433,6 +433,9 @@ export function materialeSuolo(cx, cz, mezzo = 1e9) {
     // vegetazione3d.js tramite mat.userData.uniformi; negli anelli restano spente.
     uOmbre: { value: TEXTURE_NERA },
     uPiede: { value: TEXTURE_NERA },
+    // Contatto oggetti–terreno (prova, `&suolo=prova`): lettiera (r) e terra scura (g) ai piedi degli oggetti; con il
+    // define SUOLO_CONTATTO, che mette vegetazione3d.js. Letta solo nel colore (quindi nella cottura).
+    uContatto: { value: TEXTURE_NERA },
     uOmbreForza: { value: new THREE.Vector2(0, 0) },
     // Prestazioni (docs/PRESTAZIONI.md, passo 3): colore del blocco «cotto» in una texture al caricamento (cuociSuolo).
     uCotto: { value: TEXTURE_NERA },
@@ -483,6 +486,7 @@ uniform vec2 uCentro;
 uniform float uMezzo;
 uniform sampler2D uOmbre;
 uniform sampler2D uPiede;
+uniform sampler2D uContatto;
 uniform vec2 uOmbreForza;
 uniform sampler2D uCotto;
 varying vec3 vBase;
@@ -628,6 +632,23 @@ ${ottaveGLSL(SUOLO.venature, 'venature')}
             cPrato = mix(cPrato, ghiaia, smoothstep(0.15, 0.6, ghiaiaV + 0.25 * (r2 - 0.5)) * blocco);
           }
         }
+#ifdef SUOLO_CONTATTO
+        {
+          // Contatto oggetti–terreno (prova, vegetazione3d.js CONTATTO): r = lettiera ai piedi degli alberi, g = terra
+          // scura attorno ai massi. Dalla texture uContatto del blocco, letta qui (finisce nel colore cotto).
+          vec2 dC = vMondo - uCentro;
+          dC -= ${P.toFixed(1)} * floor(dC / ${P.toFixed(1)} + 0.5);
+          vec2 uvC = dC / (2.0 * uMezzo) + 0.5;
+          vec2 kc = (uvC.x > 0.0 && uvC.y > 0.0 && uvC.x < 1.0 && uvC.y < 1.0) ? texture2D(uContatto, uvC).rg : vec2(0.0);
+          float lettC = smoothstep(0.2, 0.55, kc.r + 0.35 * (r2 - 0.5) + 0.25 * (r3 - 0.5));
+          vec3 lettK = mix(vec3(0.03, 0.02, 0.01), vec3(0.085, 0.058, 0.03), smoothstep(0.3, 0.8, r2)) * (0.7 + 0.6 * r3);
+          lettK = mix(lettK, vec3(0.014, 0.03, 0.008), smoothstep(0.62, 0.8, r4) * 0.5);    // muschio
+          cPrato = mix(cPrato, lettK, lettC * 0.85 * blocco);
+          float terC = smoothstep(0.2, 0.6, kc.g + 0.3 * (r3 - 0.5));
+          vec3 terK = mix(vec3(0.035, 0.026, 0.015), cPrato * 0.5, 0.35 + 0.3 * r2);
+          cPrato = mix(cPrato, terK, terC * 0.8 * blocco);
+        }
+#endif
         if (vSuolo.z > 0.01) {
           // Campi coltivati attorno ai luoghi (niente stagioni; disegno in PARCELLE, js/mondo/vegetazione.js, che lo
           // calcola uguale per mettere siepi e muretti). Fondi larghi una banda e lunghi 130–220 m, divisi per il lungo

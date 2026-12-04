@@ -1226,8 +1226,10 @@ function* creaCollisioni(pos, stanco = () => false, pausa = null) {
       const v4 = (v * 17.31) % 1, y0 = t.dati[o + 1];
       if (SOMMITA[nome] === undefined) { cima = Infinity; alto = Infinity; }
       else {
-        const base = t.gruppo === 'rocce' ? y0 - 0.15 * s : nome === 'muretto' ? y0 - 0.08 : y0;
         const sv = ERETTE.has(nome) ? s * (0.9 + 0.2 * v) : t.gruppo === 'rocce' ? s * (0.55 + 0.7 * v) : nome === 'muretto' ? s * (0.88 + 0.24 * v4) : s * (0.85 + 0.3 * v4);
+        // Con la prova del suolo le rocce affondano nello shader (CONTATTO.affonda, in unità della geometria).
+        const base = t.gruppo === 'rocce' ? y0 - affondaMatrice(s) - (SUOLO_PROVA && ROCCE_AFFONDATE.has(nome) ? CONTATTO.affonda * sv : 0)
+          : nome === 'muretto' ? y0 - 0.08 : y0;
         cima = base + SOMMITA[nome] * sv;
         alto = cima - y0;
       }
@@ -1320,6 +1322,109 @@ export function materialeFili(opz) {
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(vNormal);');
   };
   mat.customProgramCacheKey = () => 'kd-fili-1';
+  return mat;
+}
+
+// ─── Contatto oggetti–terreno (prova, indirizzo con `&suolo=prova`; senza, tutto come prima) ───
+// Richiesta dell'utente (04/12/2026): il terreno sotto gli oggetti sembrava un piano liscio staccato da ciò che lo popola.
+// Senza chiamate di disegno in più:
+// - la base di ogni oggetto (sassi, massi, tronchi, cespugli, ciuffi d'erba, felci, muretti…) sfuma verso il colore del
+//   suolo che ha sotto: il vertex shader legge la texture cotta del blocco (uCotto, con piede scuro e ombre finte) nel
+//   punto del vertice; il frammento mescola entro una fascia dal suolo, scurita e virata alla terra scura;
+// - le rocce affondano di più (CONTATTO.affonda, nello shader: la quota del suolo resta nota, 0 nel sistema dell'oggetto);
+// - sul suolo, cerchi di lettiera ai piedi degli alberi e di terra scura attorno ai massi (texture uContatto del blocco,
+//   letta solo durante la cottura del colore: terrain.js, SUOLO_CONTATTO).
+// Il parametro lo leggerà `suoloProva()` di terrain.js (sessione STRADE-TERRENO); finché non c'è, qui.
+export const SUOLO_PROVA = typeof location !== 'undefined' && new URLSearchParams(location.search).get('suolo') === 'prova';
+/**
+ * Per tipo: f = fascia come quota dell'altezza della geometria, max = fascia massima (unità della geometria, ≈ m a
+ * scala 1), forza 0–1 alla base, scuro (moltiplica il colore del suolo), terra 0–1 (vira verso la terra scura).
+ * Rocce: `affonda` (unità della geometria) sotto il suolo, al posto dei 0,15·s della matrice.
+ */
+const CONTATTO = {
+  affonda: 0.3,
+  terraScura: [0.045, 0.032, 0.018],        // lineare
+  tipi: {
+    sasso: { f: 0.32, max: 9, forza: 0.85, scuro: 0.6, terra: 0.35 },
+    masso: { f: 0.22, max: 9, forza: 0.85, scuro: 0.6, terra: 0.35 },
+    affioramento: { f: 0.3, max: 9, forza: 0.8, scuro: 0.6, terra: 0.35 },
+    rupe: { f: 0.08, max: 0.5, forza: 0.8, scuro: 0.6, terra: 0.4 },
+    guglia: { f: 0.08, max: 0.5, forza: 0.8, scuro: 0.6, terra: 0.4 },
+    ciottolo: { f: 0.45, max: 9, forza: 0.8, scuro: 0.65, terra: 0.3 },
+    latifoglia: { f: 0.1, max: 0.7, forza: 0.75, scuro: 0.55, terra: 0.45 },
+    conifera: { f: 0.1, max: 0.6, forza: 0.75, scuro: 0.55, terra: 0.45 },
+    pino: { f: 0.1, max: 0.6, forza: 0.75, scuro: 0.55, terra: 0.45 },
+    riva: { f: 0.1, max: 0.6, forza: 0.75, scuro: 0.55, terra: 0.45 },
+    secco: { f: 0.1, max: 0.6, forza: 0.7, scuro: 0.6, terra: 0.45 },
+    cespuglio: { f: 0.2, max: 0.3, forza: 0.6, scuro: 0.7, terra: 0.3 },
+    'arbusto alto': { f: 0.2, max: 0.3, forza: 0.6, scuro: 0.7, terra: 0.3 },
+    sterpo: { f: 0.3, max: 0.3, forza: 0.6, scuro: 0.75, terra: 0.3 },
+    siepe: { f: 0.2, max: 0.35, forza: 0.6, scuro: 0.7, terra: 0.3 },
+    tronco: { f: 0.35, max: 0.3, forza: 0.7, scuro: 0.6, terra: 0.4 },
+    ramo: { f: 0.5, max: 0.2, forza: 0.6, scuro: 0.7, terra: 0.3 },
+    mucchio: { f: 0.3, max: 0.3, forza: 0.7, scuro: 0.6, terra: 0.35 },
+    muretto: { f: 0.25, max: 0.3, forza: 0.7, scuro: 0.6, terra: 0.35 },
+    erba: { f: 0.55, max: 9, forza: 0.9, scuro: 0.85, terra: 0 },
+    felce: { f: 0.3, max: 0.25, forza: 0.6, scuro: 0.8, terra: 0.2 },
+  },
+};
+const ROCCE_AFFONDATE = new Set(['sasso', 'masso', 'affioramento', 'rupe', 'guglia']);
+/** Rocce: abbassamento della matrice (m) e affondamento nello shader (unità della geometria), con o senza la prova. */
+const affondaMatrice = (s) => (SUOLO_PROVA ? 0 : 0.15 * s);
+
+/**
+ * Aggiunge al materiale la base che sfuma nel suolo (CONTATTO). `uniSuolo`: uniformi del materiale del blocco
+ * (materialeSuolo: uCotto, uPiede, uOmbre, uOmbreForza, uMezzo; condivise, quindi seguono la cottura). Solo con la prova.
+ */
+function conContatto(mat, uniSuolo, nome, geo) {
+  const P = CONTATTO.tipi[nome];
+  if (!SUOLO_PROVA || !P || !uniSuolo?.uCotto) return mat;
+  if (!geo.boundingBox) geo.computeBoundingBox();
+  const affonda = ROCCE_AFFONDATE.has(nome) ? CONTATTO.affonda : 0;
+  const alto = Math.max(geo.boundingBox.max.y - affonda, 0.05);
+  const uContatto = { value: new THREE.Vector4(affonda, Math.min(P.f * alto, P.max), P.forza, P.scuro) };
+  const uTerra = { value: new THREE.Vector4(...CONTATTO.terraScura, P.terra) };
+  const prima = mat.onBeforeCompile.bind(mat);
+  mat.onBeforeCompile = (sh, renderer) => {
+    prima(sh, renderer);
+    Object.assign(sh.uniforms, { uKdCotto: uniSuolo.uCotto, uKdPiede: uniSuolo.uPiede, uKdOmbre: uniSuolo.uOmbre,
+      uKdOmbreForza: uniSuolo.uOmbreForza, uKdMezzo: uniSuolo.uMezzo, uContatto, uKdTerra: uTerra });
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>
+uniform sampler2D uKdCotto, uKdPiede, uKdOmbre;
+uniform vec2 uKdOmbreForza;
+uniform float uKdMezzo;
+uniform vec4 uContatto;    // x: quota del suolo (affondamento), y: fascia, z: forza, w: scuro
+varying vec3 vKdTerra;
+varying float vKdBase;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+    vKdBase = (position.y - uContatto.x) / uContatto.y;
+    transformed.y -= uContatto.x;
+    vKdTerra = vec3(0.0);
+    if (vKdBase < 1.0) {
+      // Colore del suolo sotto il vertice: la texture cotta del blocco (oggetto e blocco hanno la stessa origine)
+      vec2 kdL = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xz / (2.0 * uKdMezzo) + 0.5;
+      vKdTerra = pow(textureLod(uKdCotto, vec2(kdL.x, 1.0 - kdL.y), 1.0).rgb, vec3(2.2));
+      if (uKdOmbreForza.x + uKdOmbreForza.y > 0.0) {
+        float kdOm = textureLod(uKdOmbre, kdL, 0.0).r * uKdOmbreForza.x;
+        float kdPi = textureLod(uKdPiede, kdL, 0.0).r * uKdOmbreForza.y;
+        vKdTerra *= 1.0 - max(kdOm, kdPi);
+      }
+    }`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform vec4 uContatto;
+uniform vec4 uKdTerra;     // terra scura (lineare) e quanto virarci
+varying vec3 vKdTerra;
+varying float vKdBase;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  {
+    float kdW = uContatto.z * (1.0 - smoothstep(0.0, 1.0, vKdBase));
+    if (kdW > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, mix(vKdTerra * uContatto.w, uKdTerra.rgb, uKdTerra.w), kdW);
+  }`);
+  };
+  const chiave = mat.customProgramCacheKey.bind(mat);
+  mat.customProgramCacheKey = () => `${chiave()}|kd-contatto-1`;
   return mat;
 }
 
@@ -1563,6 +1668,15 @@ const FORMA_OMBRA = {
   tronco: { h: 0.25, r: 1.6, v: 0.3, a: 0.5, p: 1.8 }, muretto: { h: 0.45, r: 1.2, v: 0.5, a: 0.55, p: 1.3 },
   siepe: { h: 1.0, r: 1.1, v: 1.2, a: 0.65, p: 1.3 }, mucchio: { h: 0.2, r: 0.7, v: 0.25, a: 0.5, p: 0.9 },
 };
+// Contatto (prova): cerchio di lettiera (o di terra scura, `terra`) attorno al piede, raggio r·p·s, forza 0–1.
+const CERCHI_CONTATTO = {
+  latifoglia: { r: 1.35, forza: 0.95 }, conifera: { r: 1.45, forza: 0.95 }, pino: { r: 1.3, forza: 0.85 },
+  riva: { r: 1.2, forza: 0.8 }, secco: { r: 1.2, forza: 0.7 }, cespuglio: { r: 1.0, forza: 0.6 },
+  'arbusto alto': { r: 1.0, forza: 0.6 }, siepe: { r: 1.05, forza: 0.6 }, tronco: { r: 0.9, forza: 0.6 },
+  sasso: { r: 1.15, forza: 0.8, terra: true }, masso: { r: 1.12, forza: 0.85, terra: true },
+  affioramento: { r: 1.08, forza: 0.8, terra: true }, rupe: { r: 1.15, forza: 0.85, terra: true },
+  guglia: { r: 1.2, forza: 0.85, terra: true }, muretto: { r: 1.1, forza: 0.6, terra: true },
+};
 const OMBRE = { lato: 1024, latoPiede: 2048, rifaiGradi: 5, perFotogramma: 8000, forza: 0.5, piede: 0.42 };
 
 // Le ombre si calcolano in JavaScript su un array di byte (texture a un canale), NON con una tela 2D: con la tela e
@@ -1612,6 +1726,25 @@ function* creaOmbre(oggetti, forme, half, stanco = () => false, pausa = null) {
     if (pausa && (i & 511) === 511 && stanco()) yield* pausa();
   }
   const piede = texturaCanale(bp, LP);
+  // Contatto oggetti–terreno (prova): lettiera (r) ai piedi di alberi e arbusti, terra scura (g) attorno alle rocce.
+  let contatto = null;
+  if (SUOLO_PROVA) {
+    const bl = new Uint8Array(LP * LP), bt = new Uint8Array(LP * LP);
+    for (let i = 0; i < n; i++) {
+      const f = forme[oggetti[i * 4 + 3]], C = f.c;
+      if (!C) continue;
+      const r = C.r * f.p * oggetti[i * 4 + 2] * kp;
+      if (r < 0.6) continue;
+      stampa(C.terra ? bt : bl, LP, (oggetti[i * 4] + half) * kp, (oggetti[i * 4 + 1] + half) * kp, r, r, 1, 0, C.forza);
+      if (pausa && (i & 511) === 511 && stanco()) yield* pausa();
+    }
+    const rg = new Uint8Array(LP * LP * 2);
+    for (let i = 0; i < LP * LP; i++) { rg[i * 2] = bl[i]; rg[i * 2 + 1] = bt[i]; }
+    contatto = new THREE.DataTexture(rg, LP, LP, THREE.RGFormat, THREE.UnsignedByteType);
+    contatto.minFilter = contatto.magFilter = THREE.LinearFilter;
+    contatto.generateMipmaps = false;
+    contatto.needsUpdate = true;
+  }
   // Sole: due array, uno mostrato e uno in lavorazione.
   const L = OMBRE.lato, ko = L / (2 * half);
   const buf = [new Uint8Array(L * L), new Uint8Array(L * L)];
@@ -1648,7 +1781,7 @@ function* creaOmbre(oggetti, forme, half, stanco = () => false, pausa = null) {
     }
     return !!lavoro;
   }
-  return { sole, piede, passo, oggetti: n };
+  return { sole, piede, contatto, passo, oggetti: n };
 }
 
 export function creaVegetazione(pos, terrain = null, renderer = null) {
@@ -1700,6 +1833,9 @@ export function* creaVegetazioneAPezzi(pos, terrain = null, renderer = null, bud
     coloriTerreno = superficie.geometry.attributes.color?.array || null;
   }
 
+  // Uniformi del suolo del blocco (contatto oggetti–terreno: CONTATTO, solo con la prova)
+  const uniSuoloBlocco = superficie?.material?.userData?.uniformi || null;
+
   // Uniformi condivise da tutti i materiali della vegetazione (visuale pulita)
   const uniVis = {
     uCav: { value: new THREE.Vector3() },
@@ -1735,7 +1871,7 @@ export function* creaVegetazioneAPezzi(pos, terrain = null, renderer = null, bud
     for (let k = 0; k < t.n; k++) {
       const d = t.dati, o = k * STRIDE;
       const s = d[o + 3], rot = d[o + 4], v = d[o + 5];
-      p.set(d[o], d[o + 1] + (roccia ? -0.15 * s : nome === 'siepe' ? -0.12 * s : 0), d[o + 2]);
+      p.set(d[o], d[o + 1] + (roccia ? -affondaMatrice(s) : nome === 'siepe' ? -0.12 * s : 0), d[o + 2]);
       // Rocce inclinate; alberi e arbusti tra slanciati e tozzi, larghi e stretti, con un'inclinazione minima.
       const v2 = (v * 7.13) % 1, v3 = (v * 3.71) % 1;
       const eretta = ERETTE.has(nome);
@@ -1791,7 +1927,8 @@ export function* creaVegetazioneAPezzi(pos, terrain = null, renderer = null, bud
         // Il livello più lontano, se finisce a una distanza, fa crescere l'oggetto prima di quella distanza
         const fine = li === livelli.length - 1 && Number.isFinite(L.fino) ? L.fino : null;
         const m = new THREE.InstancedMesh(geo,
-          conVisuale(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: !!L.piatto }), uniVis, 'pieno', geo, fine), t.n);
+          conContatto(conVisuale(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: !!L.piatto }), uniVis, 'pieno', geo, fine),
+            uniSuoloBlocco, nome, geo), t.n);
         m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(t.n * 3), 3);
         m.instanceColor.setUsage(THREE.DynamicDrawUsage);
@@ -1812,7 +1949,7 @@ export function* creaVegetazioneAPezzi(pos, terrain = null, renderer = null, bud
   const uniSuolo = superficie?.material?.userData?.uniformi;
   let ombre = null;
   if (uniSuolo && terrain) {
-    const nomi = Object.keys(FORMA_OMBRA), forme = nomi.map((k) => FORMA_OMBRA[k]);
+    const nomi = Object.keys(FORMA_OMBRA), forme = nomi.map((k) => ({ ...FORMA_OMBRA[k], c: CERCHI_CONTATTO[k] }));
     const lista = [];
     for (let ti = 0; ti < nomi.length; ti++) {
       const t = pos.tipi[nomi[ti]];
@@ -1826,6 +1963,13 @@ export function* creaVegetazioneAPezzi(pos, terrain = null, renderer = null, bud
     ombre = yield* creaOmbre(Float32Array.from(lista), forme, terrain.half, stanco, pausa);
     uniSuolo.uOmbre.value = ombre.sole;
     uniSuolo.uPiede.value = ombre.piede;
+    if (ombre.contatto && uniSuolo.uContatto) {
+      // Letta solo nella cottura del colore (terrain.js, SUOLO_CONTATTO): dopo la cottura del blocco non serve più.
+      uniSuolo.uContatto.value = ombre.contatto;
+      superficie.material.defines = { ...(superficie.material.defines || {}), SUOLO_CONTATTO: '' };
+      superficie.material.needsUpdate = true;
+      superficie.material.addEventListener('dispose', () => ombre.contatto.dispose());
+    }
     uniSuolo.uOmbreForza.value.set(0, OMBRE.piede);
   }
 
@@ -1837,9 +1981,9 @@ export function* creaVegetazioneAPezzi(pos, terrain = null, renderer = null, bud
     ciottolo: { geo: unisci([rocciaSpigolosa(0.12, rnd, { dettaglio: 0, tagli: 5, y: 0.02, sy: 0.6 })]), piatto: true, ...VICINO.ciottolo },
   };
   for (const [nome, V] of Object.entries(vicini)) {
-    V.mesh = new THREE.InstancedMesh(V.geo, V.fili
+    V.mesh = new THREE.InstancedMesh(V.geo, conContatto(V.fili
       ? conVisuale(materialeFili({ vertexColors: true }), uniVis, 'vicino')
-      : new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: !!V.piatto }), V.max);
+      : new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: !!V.piatto }), uniSuoloBlocco, nome, V.geo), V.max);
     V.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     V.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(V.max * 3), 3);
     V.mesh.frustumCulled = false;
