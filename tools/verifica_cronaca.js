@@ -28,6 +28,7 @@ const SOGLIE = { viveMinime: 0.6, quotaMassima: 0.4, quotaCrescita: 2, crescitaM
     const carta = completaSiti(aggiungiStrade(aggiungiSiti(aggiungiLuoghi(fiumiFini(generaCarta(seme))))));
     aggiungiNomi(carta);
     const f = generaCasate(carta);
+    C.preparaCronaca(carta, f);          // come nel gioco: al caricamento, fuori dalla misura dei giri
     const t0 = performance.now();
     const s = C.iniziaCronaca(carta, f);
     const terra0 = C.territorioCronaca(s, carta, f);

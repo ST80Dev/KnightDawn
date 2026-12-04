@@ -27,7 +27,7 @@ import { approdiDelBlocco, creaApprodo } from './approdi3d.js';
 import { raggioSito, climaDelLuogo, ambienteDelLuogo } from '../mondo/siti.js';
 import { generaCasate, blasoneSVG, blasonaturaDi, stemmiDiVentura, SMALTI, GIURAMENTO, puoGiurare, giorniDiProva, incostanza,
   rischioTerra, puoAffiliarsi, gradoDi, REPUTAZIONE } from '../mondo/fazioni.js';
-import { iniziaCronaca, avanzaCronaca, vistaCronaca, CRONACA } from '../mondo/cronaca.js';
+import { iniziaCronaca, avanzaCronaca, vistaCronaca, CRONACA, preparaCronaca as preparaContestoCronaca } from '../mondo/cronaca.js';
 import { nomeCompleto } from '../mondo/nomi.js';
 import { NOMI_BIOMI, BIOMA } from '../mondo/carta.js';
 import { createCartaVista, CLASSI_ROCCA } from './cartaVista.js';
@@ -2935,6 +2935,7 @@ function preparaCronaca(salvata) {
   if (casateBase && salvata && salvata.seme === carta.seme && salvata.stato?.v === CRONACA.versione) {
     cronacaStato = salvata.stato; cronacaPasso0 = salvata.passo0 | 0;
   }
+  if (casateBase && cronacaAttiva()) preparaContestoCronaca(carta, casateBase);   // al caricamento, non al primo giro
   casate = cronacaStato ? vistaCronaca(casateBase, cronacaStato, carta) : casateBase;
 }
 /** Giorni della cronaca (dal suo inizio). */

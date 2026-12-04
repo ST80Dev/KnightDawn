@@ -121,6 +121,9 @@ function contesto(carta, f) {
   return x;
 }
 
+/** Calcola subito ciò che si fa una volta per Carta (rocche delle celle, confini): da chiamare al caricamento, così il
+ *  primo giro nel gioco non paga il calcolo in un fotogramma. */
+export function preparaCronaca(carta, f) { contesto(carta, f); }
 /** Il territorio dello stato: Int16Array delle celle con l'indice della casata in f.casate (−1 nessuno). */
 export function territorioCronaca(stato, carta, f) {
   const C = contesto(carta, f);
