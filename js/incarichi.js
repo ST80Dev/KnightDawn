@@ -108,14 +108,41 @@ const Incarichi = {
   /** Sostituisce {casata} e {rivale}. `chi` = { committente, rivale } (istanza o offerta). */
   testo(s, chi) {
     if (typeof s !== 'string') return s;
+    const n = chi && chi.notizia;
     return s.replace(/\{casata\}/g, (chi && chi.committente && chi.committente.nome) || 'il signore')
-      .replace(/\{rivale\}/g, (chi && chi.rivale && chi.rivale.nome) || 'i loro nemici');
+      .replace(/\{rivale\}/g, (chi && chi.rivale && chi.rivale.nome) || 'i loro nemici')
+      .replace(/\{luogoNotizia\}/g, (n && n.nomeLuogo) || 'laggiù');
   },
   /** Committente e rivale per un'offerta in questo luogo. */
   chiPer(def, ctx) {
-    if (def.committente !== 'casata' || !ctx || !ctx.luogo || !ctx.casataDi) return { committente: null, rivale: null };
+    const notizia = def.offerta.notizia ? this._notiziaPer(def, ctx) : null;
+    if (def.committente !== 'casata' || !ctx || !ctx.luogo || !ctx.casataDi) return { committente: null, rivale: null, notizia };
     const c = ctx.casataDi(ctx.luogo.x, ctx.luogo.z);
-    return { committente: c || null, rivale: (c && ctx.rivaleDi && ctx.rivaleDi(c.id)) || null };
+    return { committente: c || null, rivale: (c && ctx.rivaleDi && ctx.rivaleDi(c.id)) || null, notizia };
+  },
+  /**
+   * G4: la notizia a cui si lega un'offerta (offerta.notizia = { tipi, entro, eta, casata: 'qui', voce }): il fatto più
+   * recente fra quelli che si sanno nel luogo (ctx.notizie(idLuogo) → [{ fatto, certezza }], le più recenti prima), dei
+   * tipi voluti («assedio» vale anche per «assedio.iniziato»), certo (o anche voce), entro `entro` m dal luogo, accaduto
+   * da al più `eta` Passi, con la casata del luogo fra i protagonisti (casata: 'qui'), raggiungibile. → il fatto, o null.
+   */
+  _notiziaPer(def, ctx) {
+    const n = def.offerta.notizia, luogo = ctx && ctx.luogo;
+    if (!n || !luogo || !ctx.notizie) return null;
+    const ora = this.minutiOra() * 60 / (typeof CALENDAR !== 'undefined' ? CALENDAR.SECONDI_PER_PASSO : 10800);
+    const qui = n.casata === 'qui' && ctx.casataDi ? ctx.casataDi(luogo.x, luogo.z) : null;
+    if (n.casata === 'qui' && !qui) return null;
+    for (const q of ctx.notizie(luogo.id) || []) {
+      const f = q.fatto;
+      if (!f || (q.certezza !== 'certa' && !n.voce)) continue;
+      if (!n.tipi.some(t => f.tipo === t || f.tipo.startsWith(t + '.'))) continue;
+      if (n.eta != null && ora - f.passo > n.eta) continue;
+      if (n.entro != null && Math.hypot(f.x - luogo.x, f.z - luogo.z) > n.entro) continue;
+      if (qui && !(f.casate || []).includes(qui.id)) continue;
+      if (ctx.raggiungibile && !ctx.raggiungibile(luogo, f)) continue;
+      return f;
+    }
+    return null;
   },
   /** Profilo dell'offerta, scritto per la carta: rischio, paga, Onore, stima, tempo. */
   profilo(def, chi) {
@@ -154,6 +181,9 @@ const Incarichi = {
     if (quale === 'partenza' && !luogo.partenza) return false;
     if (quale === 'borgo' && (luogo.tipo !== 'borgo' || luogo.partenza)) return false;
     if (quale === 'villaggio' && luogo.tipo !== 'villaggio') return false;
+    if (quale === 'monastero' && luogo.tipo !== 'monastero') return false;
+    if (quale === 'abitato' && luogo.partenza) return false;          // borghi, villaggi e monasteri, fuori dal borgo di partenza
+    if (d.sito && !d.sito.includes(luogo.sito || luogo.tipo)) return false;   // villaggio, ovile, mulino… (luogoInfo.sito)
     const dp = luogo.dalPartenza || 0;
     if (d.oltre != null && dp < d.oltre) return false;
     if (d.entro != null && dp > d.entro) return false;
@@ -178,6 +208,7 @@ const Incarichi = {
     if (!this._inFinestra(def, luogo.id)) return false;
     if (def.requisiti && !def.requisiti(ctx)) return false;
     if (def.committente === 'casata' && !this.chiPer(def, ctx).committente) return false;
+    if (def.offerta.notizia && !this._notiziaPer(def, ctx)) return false;
     // serveFatti: solo se il cavaliere sa già questi fatti (seguiti di altri incarichi). giurata: solo per chi ha giurato
     // alla casata del luogo (incarichi di servizio per il signore).
     if ((def.serveFatti || []).some(f => !this.sa(f))) return false;
@@ -234,10 +265,15 @@ const Incarichi = {
     const ist = { id, aperte: [].concat(def.inizio), fatte: [], origine: { id: luogo.id, x: luogo.x, z: luogo.z },
       committente: chi.committente && { id: chi.committente.id, nome: chi.committente.nome },
       rivale: chi.rivale && { id: chi.rivale.id, nome: chi.rivale.nome },
+      notizia: chi.notizia && { id: chi.notizia.id, tipo: chi.notizia.tipo, x: chi.notizia.x, z: chi.notizia.z,
+        nomeLuogo: chi.notizia.nomeLuogo || null },
       inizio: ora, scade: def.scadenza ? ora + def.scadenza : null, legami: {}, dentro: {} };
     for (const [tid, t] of Object.entries(def.tappe)) {
       if (t.dove.sito) { const s = ctx.trovaSito(t.dove.sito, t.dove.entro, luogo); ist.legami[tid] = { x: s.x, z: s.z, tipo: s.tipo, id: s.id }; }
+      // G4: dove è accaduto il fatto della notizia (tappa dove: { notizia: true }); si arriva come a un sito.
+      if (t.dove.notizia && ist.notizia) ist.legami[tid] = { x: ist.notizia.x, z: ist.notizia.z, tipo: 'notizia', id: ist.notizia.id };
     }
+    if (ist.notizia && ctx.saNotizia) ctx.saNotizia(ist.notizia.id);   // chi offre te lo racconta: ora lo sai per certo
     // Lavorare per la rivale di un committente: quello lo viene a sapere.
     for (const a of this.conflitti(def, ctx)) {
       this._rep(a.committente.id, -1, ctx);
@@ -296,7 +332,7 @@ const Incarichi = {
           return { ist: a, tid };
         }
         continue;
-      } else if (t.dove.sito) {
+      } else if (t.dove.sito || t.dove.notizia) {
         const m = a.legami[tid], d = m ? Math.hypot(m.x - pos.x, m.z - pos.z) : Infinity;
         const ra = pos.raggio || this.RAGGIO_ARRIVO;      // sulla Carta (eventoDiViaggio) il passo è più lungo
         if (a.dentro[tid] && d > Math.max(this.RAGGIO_USCITA, 2 * ra)) a.dentro[tid] = false;

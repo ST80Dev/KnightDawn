@@ -1328,3 +1328,204 @@ Incarichi.registra({
   ricompensa: { oro: 4, onore: 1, esperienza: 10 },
   fallimento: { testo: 'I due mugnai continuano a non parlarsi.', esperienza: 2 },
 });
+
+// ═══ G4: incarichi legati ai fatti del mondo (offerta.notizia: si offrono solo dove il fatto si sa per certo) ═══════
+// Il luogo del fatto è una tappa ({ notizia: true }); {luogoNotizia} nei testi è il suo nome.
+
+// ─── I razziati (villaggio, dopo una razzia vicina) ──────────────────────────
+Incarichi.registra({
+  id: 'errante.razziati', fase: 'errante', titolo: 'Dopo la razzia', rischio: 2,
+  offerta: {
+    dove: { porta: 'taverna', luogo: 'villaggio' }, chi: 'Un contadino con la testa fasciata', prob: 0.6, durata: 3,
+    notizia: { tipi: ['razzia'], entro: 10000, eta: 80 },
+    testo: 'Un contadino con la testa fasciata ti si siede davanti senza chiedere. «Hanno razziato {luogoNotizia}. Mia sorella sta là, e nessuno sa dirmi se è viva. Io con questa testa non arrivo in fondo al campo. Va\' a vedere, cavaliere. Portale questo pane.»',
+    accetta: 'Prendere il pane',
+    voce: { chi: 'Voce di locanda', testo: 'Un contadino ferito cerca qualcuno che vada a vedere un paese razziato.' },
+  },
+  scadenza: 3 * 24 * 60,
+  inizio: 'macerie',
+  tappe: {
+    macerie: {
+      dove: { notizia: true }, ore: 'giorno', proposito: 'Cercare la sorella del contadino a {luogoNotizia}, dove hanno razziato.',
+      titolo: 'Le case bruciate', testo: 'Travi annerite, un pozzo pieno di cenere, un cane che non smette di abbaiare. Chi è rimasto ti guarda dalle porte senza uscire.',
+      opzioni: [
+        { text: 'Cercarla casa per casa (1 ora)', minuti: 60,
+          caso: [{ p: 0.6, vai: 'trovata', reply: 'Una vecchia ti indica un fienile con il mento.' },
+                 { p: 0.4, vai: 'sciacalli', reply: 'Dietro l\'ultima casa senti frugare e ridere.' }] },
+        NON_ORA,
+      ],
+    },
+    sciacalli: {
+      dove: { qui: true }, proposito: 'Gli sciacalli.',
+      titolo: 'Sciacalli', testo: 'Un uomo smilzo rovista fra le macerie con un sacco già pieno. Ti vede e mette mano al coltello.',
+      opzioni: [
+        { text: 'Cacciarlo', combat: { enemy: 'banditi.ladro', vittoria: 'trovata', stallo: 'trovata', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Lasciarlo fare e cercare altrove (1 ora)', minuti: 60, vai: 'trovata', effects: [{ type: 'onore', delta: -1 }],
+          reply: 'Lo lasci al suo bottino. Più in là, un fienile con la porta sbarrata da dentro.' },
+      ],
+    },
+    trovata: {
+      dove: { qui: true }, proposito: 'La sorella del contadino.',
+      titolo: 'Nel fienile', testo: 'Una donna con due bambini stretti addosso. Quando senti il nome del fratello, scoppia a piangere.',
+      opzioni: [
+        { text: 'Darle il pane e promettere che il fratello saprà', minuti: 20, vai: 'ritorno', reply: 'Spezza il pane per i bambini prima ancora di ringraziarti.' },
+        { text: 'Aiutarla a rimettere un tetto sul fienile (3 ore)', minuti: 180, effects: [{ type: 'forza', delta: -15 }], vai: 'ritorno',
+          ricompensa: { oro: 4, onore: 2, esperienza: 12 }, reply: 'A sera il fienile ha di nuovo un tetto, storto ma asciutto.' },
+      ],
+    },
+    ritorno: {
+      dove: { porta: 'taverna' }, proposito: 'Tornare dal contadino, alla locanda.',
+      titolo: 'Il contadino', testo: 'Il contadino ti aspetta con le mani strette intorno a una scodella vuota.',
+      opzioni: [{ text: 'Dirgli che è viva', minuti: 15, vai: 'riuscito', reply: 'Chiude gli occhi. Ti mette in mano tutto quello che ha.' }, NON_ORA],
+    },
+  },
+  ricompensa: { oro: 4, onore: 1, esperienza: 10 },
+  fallimento: { testo: 'Il contadino non saprà niente della sorella, non da te.', esperienza: 2 },
+});
+
+// ─── Il grano dei frati (monastero, durante una carestia) ────────────────────
+Incarichi.registra({
+  id: 'errante.carestia', fase: 'errante', titolo: 'Il grano dei frati', rischio: 2,
+  offerta: {
+    dove: { porta: 'cappella', luogo: 'monastero' }, chi: 'Il cellerario', prob: 0.6, durata: 3,
+    notizia: { tipi: ['carestia'], entro: 15000, eta: 240 },
+    testo: 'Il cellerario conta i sacchi su una tavoletta di cera. «A {luogoNotizia} manca il grano e la gente mangia le ghiande. Abbiamo grano pagato al mulino qui vicino, ma nessuno che lo porti: per strada gli affamati fermano i muli. Tu non ti fermerai.»',
+    accetta: 'Portare il grano',
+    voce: { chi: 'Voce di chiostro', testo: 'I frati cercano qualcuno che porti grano dove manca.' },
+  },
+  scadenza: 4 * 24 * 60,
+  inizio: 'mulino',
+  tappe: {
+    mulino: {
+      dove: { sito: ['mulino'], entro: 8000, max: 12000 }, ore: 'giorno', proposito: 'Caricare il grano dei frati al mulino.',
+      titolo: 'Il mulino', testo: 'Il mugnaio ha già i sacchi pronti e un mulo che non ha voglia di partire.',
+      opzioni: [
+        { text: 'Caricare i sacchi (1 ora)', minuti: 60, effects: [{ type: 'forza', delta: -10 }], vai: 'strada', reply: 'Quattro sacchi, legati stretti. Il mulo sbuffa.' },
+        NON_ORA,
+      ],
+    },
+    strada: {
+      dove: { fuori: true, oltre: 1500 }, proposito: 'Portare il grano a {luogoNotizia}.',
+      titolo: 'Gli affamati', testo: 'Una decina di uomini e donne sbarra la strada. Hanno bastoni, e occhi che guardano solo i sacchi.',
+      opzioni: [
+        { text: 'Lasciargli un sacco', minuti: 20, vai: 'consegna', reply: 'Lo squarciano lì, sulla strada. Nessuno ti segue.' },
+        { text: 'Farti largo', combat: { enemy: 'popolo.avventori', vittoria: 'consegna', stallo: 'consegna', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Tornare indietro e girare al largo (2 ore)', minuti: 120, effects: [{ type: 'forza', delta: -10 }], vai: 'consegna',
+          reply: 'Per sentieri di capre, tirando il mulo per la cavezza.' },
+      ],
+    },
+    consegna: {
+      dove: { notizia: true }, proposito: 'Portare il grano a {luogoNotizia}.',
+      titolo: 'Il grano', testo: 'Appena vedono il mulo, la piazza si riempie. Un uomo del signore si fa avanti: «Lo prendo io in custodia. Lo spartiremo noi.»',
+      opzioni: [
+        { text: 'Spartirlo tu, casa per casa (2 ore)', minuti: 120, vai: 'riuscito', reply: 'Una scodella a testa, i bambini prima. Nessuno litiga.' },
+        { text: 'Consegnarlo all\'uomo del signore', minuti: 15, vai: 'riuscito', ricompensa: { oro: 6, esperienza: 8 },
+          reply: 'Ti allunga qualche moneta «per il disturbo». I sacchi spariscono in un magazzino.' },
+        { text: 'Venderne una parte a chi può pagare', minuti: 60, vai: 'riuscito', ricompensa: { oro: 12, onore: -2, esperienza: 6 },
+          reply: 'Chi ha monete mangia. Chi non ne ha guarda.' },
+        NON_ORA,
+      ],
+    },
+  },
+  ricompensa: { oro: 3, onore: 2, esperienza: 12 },
+  fallimento: { testo: 'Il grano dei frati non arriverà.', esperienza: 3 },
+});
+
+// ─── Dentro le mura (borgo, durante un assedio che tocca la casata) ──────────
+Incarichi.registra({
+  id: 'errante.assedio', fase: 'errante', titolo: 'Oltre le linee', rischio: 4, committente: 'casata',
+  offerta: {
+    dove: { porta: 'palazzo', luogo: 'borgo' }, chi: 'Il castellano', prob: 0.5, durata: 3,
+    notizia: { tipi: ['assedio.iniziato'], entro: 30000, eta: 160, casata: 'qui' },
+    testo: 'Il castellano della {casata} ha gli occhi rossi di chi non dorme. «A {luogoNotizia} c\'è l\'assedio. Questa lettera deve arrivare al nostro capitano, là, di notte, passando fra i fuochi. Se ti prendono, mangiala.»',
+    accetta: 'Prendere la lettera',
+    voce: { chi: 'Voce di palazzo', testo: 'Al palazzo cercano qualcuno che passi fra le linee di un assedio.' },
+  },
+  scadenza: 3 * 24 * 60,
+  inizio: 'linee',
+  tappe: {
+    linee: {
+      dove: { notizia: true }, ore: 'notte', proposito: 'Portare la lettera al capitano della {casata}, a {luogoNotizia}, di notte.',
+      titolo: 'I fuochi', testo: 'Fuochi di bivacco tutto intorno, voci, un cane. Fra due tende c\'è un buio largo quanto un uomo.',
+      opzioni: [
+        { text: 'Strisciare fra le tende', effects: [{ type: 'forza', delta: -15 }],
+          caso: [{ p: 0.55, vai: 'capitano', reply: 'Fango fino ai gomiti. Nessuno si volta.' },
+                 { p: 0.45, vai: 'sentinella', reply: 'Una mano ti afferra la caviglia.' }] },
+        { text: 'Passare con la spada in pugno', combat: { enemy: 'casata.soldato', vittoria: 'capitano', stallo: 'sentinella', fuga: 'fallito', altrimenti: 'fallito' } },
+        NON_ORA,
+      ],
+    },
+    sentinella: {
+      dove: { qui: true }, proposito: 'La sentinella.',
+      titolo: 'La sentinella', testo: 'La sentinella urla. Altri si svegliano.',
+      opzioni: [
+        { text: 'Combattere', combat: { enemy: 'casata.soldato', vittoria: 'capitano', stallo: 'fallito', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Mangiare la lettera e arrenderti', vai: 'fallito', reply: 'All\'alba ti lasciano andare senza armi né lettera.' },
+      ],
+    },
+    capitano: {
+      dove: { qui: true }, proposito: 'Il capitano.',
+      titolo: 'Il capitano', testo: 'Il capitano legge alla luce di una lanterna coperta, poi scrive la risposta sul retro con un tizzone.',
+      opzioni: [{ text: 'Prendere la risposta', minuti: 30, vai: 'ritorno', reply: '«Di\' al castellano che teniamo. Ancora per poco.»' }],
+    },
+    ritorno: {
+      dove: { porta: 'palazzo' }, proposito: 'Portare la risposta al castellano.',
+      titolo: 'Il castellano', testo: 'Il castellano legge due volte la risposta, poi la brucia.',
+      opzioni: [{ text: 'Riscuotere', minuti: 15, vai: 'riuscito', reply: '«La {casata} non dimentica chi passa fra i fuochi.»' }, NON_ORA],
+    },
+  },
+  ricompensa: { oro: 20, esperienza: 20, rep: { committente: 2, rivale: -1 } },
+  fallimento: { testo: 'La lettera non è arrivata.', esperienza: 5, rep: { committente: -1 } },
+});
+
+// ─── Dopo la battaglia (ovunque, quando la battaglia è recente e vicina) ─────
+Incarichi.registra({
+  id: 'errante.battaglia', fase: 'errante', titolo: 'L\'anello del figlio', rischio: 3,
+  offerta: {
+    dove: { porta: 'taverna', luogo: 'abitato' }, chi: 'Una donna vestita di nero', prob: 0.5, durata: 3,
+    notizia: { tipi: ['battaglia'], entro: 12000, eta: 48 },
+    testo: 'Una donna vestita di nero ti aspetta accanto alla porta. «Mio figlio era alla battaglia di {luogoNotizia}. Non è tornato. Trovalo, vivo o morto. Se è morto, riportami il suo anello: ha un giglio inciso.»',
+    accetta: 'Promettere',
+    voce: { chi: 'Voce di taverna', testo: 'Una madre cerca chi vada a cercare suo figlio dove si è combattuto.' },
+  },
+  scadenza: 2 * 24 * 60,
+  inizio: 'campo',
+  tappe: {
+    campo: {
+      dove: { notizia: true }, ore: 'giorno', proposito: 'Cercare il figlio della donna sul campo di battaglia, a {luogoNotizia}.',
+      titolo: 'Il campo', testo: 'Corvi, carri rovesciati, lance spezzate piantate nel fango. Qualcuno è già passato a spogliare i morti.',
+      opzioni: [
+        { text: 'Cercare fra i caduti (2 ore)', minuti: 120, effects: [{ type: 'volonta', delta: -10 }],
+          caso: [{ p: 0.5, vai: 'trovato', reply: 'Un giglio inciso su un anello, a una mano che si muove ancora.' },
+                 { p: 0.5, vai: 'spogliatori', reply: 'Dietro un carro, voci basse e il tintinnio di un sacco.' }] },
+        NON_ORA,
+      ],
+    },
+    spogliatori: {
+      dove: { qui: true }, proposito: 'Gli spogliatori di cadaveri.',
+      titolo: 'Spogliatori', testo: 'Tre uomini con un sacco di anelli, fibbie e denti d\'oro. Uno di loro ha in mano un anello con un giglio.',
+      opzioni: [
+        { text: 'Riprenderti l\'anello con la spada', combat: { enemy: 'banditi.boscaglia', vittoria: 'trovato', stallo: 'trovato', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Comprarlo (5 oro)', prereq: ctx => ctx.knight.oro >= 5, prereqLabel: '(servono 5 oro)', effects: [{ type: 'oro', delta: -5 }], vai: 'trovato',
+          reply: 'Lo mordono per vedere se le monete sono buone. L\'anello te lo lanciano. «Era ancora caldo, quello.»' },
+        { text: 'Andartene', vai: 'fallito', reply: 'Li lasci al loro lavoro.' },
+      ],
+    },
+    trovato: {
+      dove: { qui: true }, proposito: 'Il figlio della donna.',
+      titolo: 'Il giglio', testo: 'È lui: un ragazzo con una gamba spezzata sotto un carro, la bocca secca. Respira.',
+      opzioni: [
+        { text: 'Caricarlo in spalla e riportarlo alla madre', effects: [{ type: 'forza', delta: -20 }], vai: 'ritorno', reply: 'Pesa poco, ma la strada è lunga.' },
+        { text: 'Lasciargli l\'acqua e prendere solo l\'anello', effects: [{ type: 'onore', delta: -1 }], vai: 'ritorno',
+          reply: 'Ti guarda andare via. Non dice niente.' },
+      ],
+    },
+    ritorno: {
+      dove: { porta: 'taverna' }, proposito: 'Tornare dalla donna vestita di nero.',
+      titolo: 'La madre', testo: 'La donna ti vede da lontano e si alza.',
+      opzioni: [{ text: 'Raccontarle', minuti: 20, vai: 'riuscito', reply: 'Ti prende le mani fra le sue. Non le lascia per un pezzo.' }, NON_ORA],
+    },
+  },
+  ricompensa: { oro: 6, onore: 1, esperienza: 16 },
+  fallimento: { testo: 'La donna aspetterà ancora, alla porta.', esperienza: 4 },
+});
