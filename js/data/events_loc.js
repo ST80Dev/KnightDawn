@@ -464,3 +464,53 @@ Events.register({
     { text: 'Tirare dritto', effects: [], reply: 'Non sei un ladro di grano.' },
   ],
 });
+
+// ─── G5: il compagno traditore che torna nemico (Seguito.traditoreNemico, aggancio in main.js) ──────────────────────
+// Un solo incontro per traditore: ogni scelta lo chiude (Seguito.traditoreAffrontato). Il nemico dipende dal mestiere.
+// Il nemico secondo il mestiere e il grado a cui era arrivato (0 novizio, 1 provato, 2 veterano): chi hai fatto crescere
+// torna più pericoloso. Il grado lo fissa la scelta (funzione prima dello scontro); lo scontro lo legge quando comincia.
+const _NEMICI_TRADITORE = { lama: ['banditi.predone', 'casata.soldato', 'casata.cavaliere'],
+  ombra: ['banditi.ladro', 'banditi.boscaglia', 'banditi.predone'], conoscitore: ['banditi.boscaglia', 'banditi.predone', 'casata.soldato'] };
+let _gradoTraditore = 1;
+const _tradito = (esito) => (ctx) => { if (ctx.traditore && typeof Seguito !== 'undefined') Seguito.traditoreAffrontato(ctx.traditore.id, esito); };
+const _traditoreScontro = (tipo) => [(ctx) => { _gradoTraditore = Math.max(0, Math.min(2, ctx.traditore?.grado ?? 1)); }, { type: 'combat',
+  get enemy() { return _NEMICI_TRADITORE[tipo][_gradoTraditore]; },
+  onWin: [_tradito('vinto'), { type: 'onore', delta: 1 }], onFlee: [_tradito('fuggito')], onSurrender: [_tradito('resa'), { type: 'oro', delta: -5 }],
+  onDefeat: [_tradito('sconfitto')], onDeath: [_tradito('morto')] }];
+const _nomeTraditore = (ctx) => (ctx.traditore && ctx.traditore.nome) || 'il tuo vecchio compagno';
+
+Events.register({
+  id: 'traditore.lama', kind: 'traditore', cooldown: 1, condition: (ctx) => ctx.traditore?.tipo === 'lama',
+  title: 'Una vecchia conoscenza',
+  text: (ctx) => `In mezzo alla strada, con la spada già sguainata, c'è ${_nomeTraditore(ctx)}. Ha un mantello nuovo e colori che non sono i tuoi. «Ti avevo detto che ci saremmo rivisti.»`,
+  options: [
+    { text: 'Batterti', effects: _traditoreScontro('lama'), reply: 'Non serve dire altro.' },
+    { text: 'Ricordargli quello che avete passato insieme', effects: [_tradito('parlato'), { type: 'volonta', delta: -5 }],
+      reply: 'Abbassa la punta, poi la rinfodera. Se ne va senza voltarsi. Non lo rivedrai.' },
+  ],
+});
+
+Events.register({
+  id: 'traditore.ombra', kind: 'traditore', cooldown: 1, condition: (ctx) => ctx.traditore?.tipo === 'ombra',
+  title: 'Una vecchia conoscenza',
+  text: (ctx) => `Una voce che conosci, alle tue spalle: ${_nomeTraditore(ctx)}. Non è solo: dagli alberi escono altri due, coltelli in pugno. «La tua borsa, e siamo pari.»`,
+  options: [
+    { text: 'Combattere', effects: _traditoreScontro('ombra'), reply: 'Ti giri di scatto.' },
+    { text: 'Dargli quello che chiede (8 oro)', prereq: (ctx) => ctx.knight.oro >= 8, prereqLabel: '(servono 8 oro)',
+      effects: [{ type: 'oro', delta: -8 }, { type: 'volonta', delta: -8 }, _tradito('pagato')],
+      reply: 'Conta le monete con il sorriso di sempre. «Non cercarmi più.» Sparisce fra gli alberi.' },
+    { text: 'Scappare', effects: [{ type: 'forza', delta: -12 }, { type: 'tempo', minuti: 30 }, _tradito('fuggito')],
+      reply: 'Corri finché le loro risate si perdono nel bosco.' },
+  ],
+});
+
+Events.register({
+  id: 'traditore.conoscitore', kind: 'traditore', cooldown: 1, condition: (ctx) => ctx.traditore?.tipo === 'conoscitore',
+  title: 'Una vecchia conoscenza',
+  text: (ctx) => `Ti aspettavano: ${_nomeTraditore(ctx)} conosceva la strada che avresti preso, come conosceva tutte le altre. Con lui, uomini che non hanno l'aria di pellegrini.`,
+  options: [
+    { text: 'Combattere', effects: _traditoreScontro('conoscitore'), reply: 'Sono più di quanti pensavi.' },
+    { text: 'Offrirgli di dividere la strada, come una volta', effects: [{ type: 'tempo', minuti: 60 }, _tradito('parlato')],
+      reply: 'Ride, ma ascolta. Alla fine fa cenno ai suoi di lasciarti passare. «Per l\'ultima volta.»' },
+  ],
+});

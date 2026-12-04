@@ -2,14 +2,14 @@
 // lavora fuori dal filo della pagina e tiene una cache in IndexedDB. Se il Worker non parte (browser senza
 // Worker in moduli ES), genera qui, dopo aver lasciato disegnare la schermata di caricamento.
 
-import { generaCarta } from './carta.js';
+import { generaCarta, VERSIONE_GENERATORE } from './carta.js';
 import { verificaFiumi, verificaPanorami, verificaVarieta, verificaLuoghi, verificaAccessi } from './verifica.js';
 import { aggiungiLuoghi } from './luoghi.js';
 import { aggiungiStrade, precalcolaStrade, aggiungiTraghetti } from './strade.js';
 import { grigliaMondo, fiumiFini, terrenoBase } from './scena.js';
 import { aggiungiSiti, completaSiti, verificaSiti } from './siti.js';
 import { pianteVillaggi } from './villaggi.js';
-import { caricaRegione, generaCartaReale } from './reale.js';
+import { caricaRegione, generaCartaReale, VERSIONE_REALE } from './reale.js';
 import { aggiungiNomi } from './nomi.js';
 
 let lavoratore = null;
@@ -96,4 +96,29 @@ export function verificaSemi(semi, avanzamento) {
     attese.set(id, { risolvi, rifiuta, avanzamento });
     w.postMessage({ id, semi });
   });
+}
+
+// Partite sicure, passo 1 (4/12/2026): il salvataggio scrive con quale generatore è nato il suo mondo e dove stanno i luoghi
+// a cui può riferirsi (gli id sono posizioni negli elenchi della Carta e slittano quando il generatore cambia: misura in
+// docs/ESPLORAZIONE_3D.md, «Partite sicure»). Luoghi (rocche, borghi, monasteri): [id, tipo, x, z, nome, classe];
+// siti tranne le capanne: [id, tipo, x, z].
+const _firme = new WeakMap();
+/**
+ * Firma del mondo di una Carta, per il salvataggio: versione del generatore e posizione dei luoghi (m, arrotondati).
+ * @param {object} carta
+ * @param {string|null} regione  modalità reale: nome della regione (entra nella versione), null per il mondo generato
+ * @returns {{ versione: string, seme: number, luoghi: Array, siti: Array }}
+ */
+export function firmaMondo(carta, regione = null) {
+  let f = _firme.get(carta);
+  if (!f || f.regione !== regione) {
+    f = { regione, firma: {
+      versione: regione ? `${VERSIONE_GENERATORE}|${regione}-${VERSIONE_REALE}` : VERSIONE_GENERATORE,
+      seme: carta.seme >>> 0,
+      luoghi: (carta.luoghi ?? []).map((l) => [l.id, l.tipo, Math.round(l.x), Math.round(l.z), l.nome ?? null, l.classe ?? null]),
+      siti: (carta.siti ?? []).filter((s) => s.tipo !== 'capanna').map((s) => [s.id, s.tipo, Math.round(s.x), Math.round(s.z)]),
+    } };
+    _firme.set(carta, f);
+  }
+  return f.firma;
 }
