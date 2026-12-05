@@ -78,7 +78,7 @@ architettura: quelle stanno in `docs/`. Aggiornare la fase corrente a ogni cambi
 
 ## Fase corrente
 
-**G1** (Veglia), **G2** (viaggio sulla Carta) e **G3** (casate, unioni, alleanze, giuramento, città e ordini, Carta politica;
-`docs/FACTIONS.md`): **fatte** (G3 il 01/12/2026), in collaudo dall'utente. Prossima: **G4** (incarichi per luogo, reputazione,
-notizie che si propagano, mondo che si muove; `docs/GDD.md` §5). In parallelo: prestazioni nel budget di `docs/PRESTAZIONI.md`.
-La grafica prosegue quando un passo di gioco la richiede.
+**G1–G6 fatte** (Veglia, viaggio, casate, mondo che si muove e notizie, seguito e covi, archi, titoli, età e fine carriera,
+calendario B, anni di quiete), unite senza collaudo per scelta dell'utente (05/12/2026): il collaudo complessivo è da fare.
+In corso: secondo giro di eventi casuali; prove grafiche del suolo dietro `&suolo=prova`; prestazioni nel budget di
+`docs/PRESTAZIONI.md`. Rinviati: magia; partite sicure (#476, #480: mondo salvato con la partita) finché l'utente non avvia una Storia da tenere.
