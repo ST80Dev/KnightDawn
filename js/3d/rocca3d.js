@@ -190,6 +190,43 @@ export function texturaMuro() {
   _muro.anisotropy = 4;
   return _muro;
 }
+// PROVA reversibile (scelta dell'utente, dietro `&pietra=prova`): texture fotografica vera (Poly Haven, CC0: vedi
+// assets/textures/README.md) sulla pietra di mura e torri della rocca (mattone, scuro, merlo; non `pietra`, cornici e
+// lastrici), colore + normale. Senza il parametro non cambia
+// nulla e nessun file si carica. Integrazione con lo stile (materialeMuro con `vera`):
+//   - colore corretto nel materiale: la media della foto va sulla media di texturaMuro (misurate, lineari) e la
+//     saturazione cala, così tono del luogo, gradazione per vertice e base sporca restano quelli di sempre;
+//   - conci credibili: la foto copre `tessera` m (2 m reali, conci di 50–60 cm in altezza);
+//   - contro la ripetizione: lo scostamento per faccia di rifinisci e un rumore lento sulla posizione dell'oggetto
+//     (lo stesso kdRumore della base sporca) che schiarisce e scurisce a chiazze di metri;
+//   - mipmap (predefinite) e anisotropia 4, come le altre texture.
+export const PIETRA_PROVA = typeof location !== 'undefined' && new URLSearchParams(location.search).get('pietra') === 'prova';
+const PIETRA_VERA = { tessera: 2.4, saturazione: 0.5, rumore: 0.2, rilievo: 0.9,
+  foto: [0.1891, 0.1489, 0.1009], muro: [0.3865, 0.3741, 0.3456] };
+let _vera = null;
+function pietraVera() {
+  if (_vera) return _vera;
+  const L = new THREE.TextureLoader(), rip = GRADAZIONE.tessera / PIETRA_VERA.tessera;
+  const carica = (file, srgb) => {
+    const t = L.load(`assets/textures/${file}`);
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(rip, rip);
+    t.anisotropy = 4;
+    return t;
+  };
+  _vera = { colore: carica('pietra_colore.jpg', true), normale: carica('pietra_normale.jpg', false) };
+  return _vera;
+}
+if (PIETRA_PROVA) pietraVera();                          // subito: le immagini arrivano prima della scena
+// Rumore di valore 3D nello shader (base sporca, anti-ripetizione della pietra vera).
+const RUMORE_GLSL = `
+        float kdHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+        float kdRumore(vec3 x) {
+          vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(mix(kdHash(i), kdHash(i + vec3(1, 0, 0)), f.x), mix(kdHash(i + vec3(0, 1, 0)), kdHash(i + vec3(1, 1, 0)), f.x), f.y),
+                     mix(mix(kdHash(i + vec3(0, 0, 1)), kdHash(i + vec3(1, 0, 1)), f.x), mix(kdHash(i + vec3(0, 1, 1)), kdHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+        }`;
 const _h3 = (a, b, c) => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); };
 /**
  * Aggiunge `uv` (dalla posizione) e `color` (lato e chiazze) a una geometria. `orientata` = false per le geometrie
@@ -251,8 +288,13 @@ export function rifinisci(geo, orientata = true, ombra = null, asse = null) {
  * umido e prende chiazze di muschio della tinta dell'ambiente; il bordo è frastagliato da un rumore sulla posizione.
  * Nessuna geometria: qualche istruzione nello shader, solo sui pixel del muro vicini al terreno.
  */
-export function materialeMuro(colore, riflessa, mappa = texturaMuro(), piede = null) {
-  const m = new THREE.MeshLambertMaterial({ color: colore, flatShading: true, map: mappa, vertexColors: true });
+export function materialeMuro(colore, riflessa, mappa = texturaMuro(), piede = null, vera = false) {
+  const pv = vera && PIETRA_PROVA ? pietraVera() : null;
+  const m = new THREE.MeshLambertMaterial({ color: colore, flatShading: true, map: pv ? pv.colore : mappa, vertexColors: true });
+  if (pv) {
+    m.normalMap = pv.normale;
+    m.normalScale.set(PIETRA_VERA.rilievo, PIETRA_VERA.rilievo);
+  }
   m.emissive.set(colore).multiplyScalar(riflessa * OMBRA_SOLE.riflessa);
   const mu = piede && new THREE.Color(piede.muschio);
   // Facce in ombra davvero scure (richiesta dell'utente: una facciata girata dal sole sembrava illuminata come le
@@ -273,6 +315,22 @@ export function materialeMuro(colore, riflessa, mappa = texturaMuro(), piede = n
           totalEmissiveRadiance *= kOmbra;
         }
       #endif`);
+    if (piede || pv) sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${RUMORE_GLSL}`);
+    if (pv) {
+      const V = PIETRA_VERA, k = V.muro.map((x, i) => (x / V.foto[i]).toFixed(4)).join(', ');
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vPietraPos;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPietraPos = position;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vPietraPos;')
+        .replace('#include <map_fragment>', `
+        #ifdef USE_MAP
+          vec3 tf = texture2D(map, vMapUv).rgb * vec3(${k});
+          tf = mix(vec3(dot(tf, vec3(0.2126, 0.7152, 0.0722))), tf, ${V.saturazione.toFixed(2)});
+          float nr = kdRumore(vPietraPos * 0.23) * 0.6 + kdRumore(vPietraPos * 0.71 + 5.3) * 0.4;
+          diffuseColor.rgb *= tf * (1.0 + ${V.rumore.toFixed(2)} * (nr * 2.0 - 1.0));
+        #endif`);
+    }
     if (!piede) return;
     sh.uniforms.uMuschio = { value: new THREE.Vector4(mu.r, mu.g, mu.b, piede.forza) };
     sh.uniforms.uPiedeAlto = { value: piede.alto };
@@ -285,13 +343,7 @@ export function materialeMuro(colore, riflessa, mappa = texturaMuro(), piede = n
         varying vec3 vPiedePos;
         varying float vPiedeSu;
         uniform vec4 uMuschio;
-        uniform float uPiedeAlto;
-        float kdHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-        float kdRumore(vec3 x) {
-          vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-          return mix(mix(mix(kdHash(i), kdHash(i + vec3(1, 0, 0)), f.x), mix(kdHash(i + vec3(0, 1, 0)), kdHash(i + vec3(1, 1, 0)), f.x), f.y),
-                     mix(mix(kdHash(i + vec3(0, 0, 1)), kdHash(i + vec3(1, 0, 1)), f.x), mix(kdHash(i + vec3(0, 1, 1)), kdHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
-        }`)
+        uniform float uPiedeAlto;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         if (vSuolo < uPiedeAlto * 1.9) {
           vec3 q = vPiedePos * vec3(1.0, 1.4, 1.0);
@@ -309,7 +361,7 @@ export function materialeMuro(colore, riflessa, mappa = texturaMuro(), piede = n
           diffuseColor.rgb = mix(c, sporco, k);
         }`);
   };
-  m.customProgramCacheKey = () => (piede ? 'muro-ombra-sole-piede' : 'muro-ombra-sole');
+  m.customProgramCacheKey = () => (piede ? 'muro-ombra-sole-piede' : 'muro-ombra-sole') + (pv ? '-vera' : '');
   return m;
 }
 
@@ -815,12 +867,12 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
 
   const mat = {};
   for (const [k, c] of Object.entries(COL)) {
-    mat[k] = MURATURA.has(k) ? materialeMuro(tonoDelLuogo(luogo, c), LUCE_RIFLESSA) : new THREE.MeshLambertMaterial({ color: c, flatShading: true });
+    mat[k] = MURATURA.has(k) ? materialeMuro(tonoDelLuogo(luogo, c), LUCE_RIFLESSA, undefined, null, k !== 'pietra') : new THREE.MeshLambertMaterial({ color: c, flatShading: true });
     if (!MURATURA.has(k)) mat[k].emissive.set(c).multiplyScalar(LUCE_RIFLESSA);
   }
   // Le stesse pietre con la base sporca (materialeMuro, `piede`) per le parti unite con la quota del terreno.
   const matPiede = {};
-  for (const k of ['mattone', 'scuro', 'pietra']) matPiede[k] = materialeMuro(tonoDelLuogo(luogo, COL[k]), LUCE_RIFLESSA, undefined, piedeDelMuro(ambiente));
+  for (const k of ['mattone', 'scuro', 'pietra']) matPiede[k] = materialeMuro(tonoDelLuogo(luogo, COL[k]), LUCE_RIFLESSA, undefined, piedeDelMuro(ambiente), k !== 'pietra');
   const fuoriLato = new Array(N).fill(0);                // scarpa al piede di ogni lato (m oltre il filo), per la fascia
   const dischiPiede = [];                                // torri: { u, v, r } (fascia attorno)
   mat.terra.flatShading = false;
