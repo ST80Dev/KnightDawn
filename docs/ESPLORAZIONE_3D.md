@@ -4324,7 +4324,7 @@ trattenuto (non muore per la distanza né al riposo), non aspetta nessuno; la ca
 (`casate.perId.get(id).blasone`): livrea dallo smalto del campo, crini del cavallo di scorta da quello della pezza.
 Restituisce l'id, o null se A e B non sono collegati. Poi `vicini` (id = chiave, `corteo: true`, `verso` = la meta finale
 e la strada che manca su tutto il percorso), `esito` → 'in viaggio' | 'arrivato' | 'perduto', `carri.perdi(id)` (agguato
-perso). Prova fuori dalla Storia: `&corteo=A,B[,tipo]`. Misure (seme 570549, Node): percorso trovato per 34 luoghi su 35
+perso); `carri.collegati(da, a)` → sì/no senza creare veicoli (per offrire l'incarico solo dove si può). Prova fuori dalla Storia: `&corteo=A,B[,tipo]`. Misure (seme 570549, Node): percorso trovato per 34 luoghi su 35
 (il 7 non ha strade da carro entro 300 m), 0,6 ms in media e 3 ms al peggio per il calcolo; un viaggio di 46 km arriva in
 57 000 s di Scena; ripreso da un sistema nuovo a 17 m dal cavaliere. Costo in vista (headless, stessa inquadratura): una
 carrozza a 3 cavalli e scorta **+4 chiamate, +6506 triangoli**; nessuno quando non c'è un corteo.
