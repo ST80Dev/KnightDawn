@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { creaKit, siToccano, EDIFICI, completaPezzi, creaPiedeMura, piedeDelMuro } from './edifici3d.js';
 import { dipingiStemma } from './knight3d.js';
 import { SMALTI } from '../mondo/fazioni.js';
+import { trattiStrade } from '../mondo/strade.js';
 
 /** Misure secondo la classe del luogo. torre: raggio (tonde) o mezzo lato (quadrate). */
 export const MISURE_ROCCA = {
@@ -648,48 +649,103 @@ function materialiStendardo(b) {
   _materialiStendardo.set(b.chiave, m);
   return m;
 }
-/** Gli stendardi di una rocca o di un borgo (punti da `stendardi` del risultato) con lo stemma `b`. */
+/**
+ * Gli stendardi di una rocca, di un borgo e della loro strada (punti da `stendardi` dei risultati, in coordinate del
+ * blocco) con lo stemma `b`. Istanziati (richiesta dell'utente, 05/12/2026: «molti di più»): un'InstancedMesh per le aste,
+ * una per i vessilli e una per ogni lunghezza di drappo (arrotondata al mezzo metro), quanti che siano.
+ */
 export function creaStendardi(punti, b) {
   const g = new THREE.Group();
   g.name = 'stendardi';
   if (!b || !punti?.length || typeof document === 'undefined') return g;
   const m = materialiStendardo(b);
   _materialeAsta ??= new THREE.MeshLambertMaterial({ color: '#4a3826' });
-  const S = STENDARDO;
-  for (const p of punti) {
-    if (p.tipo === 'asta') {
-      const asta = new THREE.Mesh(new THREE.CylinderGeometry(S.asta.raggio * 0.7, S.asta.raggio, S.asta.altezza, 6), _materialeAsta);
-      asta.position.set(p.x, p.y + S.asta.altezza / 2, p.z);
-      const [w, h] = S.vessillo;
-      const geo = new THREE.PlaneGeometry(w, h, 6, 1);
-      const pos = geo.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
-        const t = (pos.getX(i) + w / 2) / w;                         // 0 all'asta, 1 in fondo
-        pos.setZ(i, 0.12 * Math.sin(t * Math.PI * 1.6) * t);
-        pos.setY(i, pos.getY(i) - 0.18 * t * t);                    // il lembo libero cede un poco
-      }
-      geo.computeVertexNormals();
-      geo.translate(w / 2 + S.asta.raggio, S.asta.altezza - h / 2 - 0.15, 0);
-      const vessillo = new THREE.Mesh(geo, m.vessillo);
-      vessillo.position.set(p.x, p.y, p.z);
-      vessillo.rotation.y = 0.5;                                     // il vento di sempre
-      g.add(asta, vessillo);
-    } else if (p.tipo === 'drappo') {
-      const h = Math.max(S.drappo.min, Math.min(S.drappo.max, p.alto ?? S.drappo.max));
-      // Tre fasce: stemma in alto e coda in fondo a misura fissa, il campo in mezzo si allunga quanto serve.
-      const geo = new THREE.PlaneGeometry(S.drappo.largo, h, 1, 3);
-      const mpx = S.drappo.largo / 64, T = TELA_DRAPPO;
-      const ys = [0, -T.testa * mpx, -(h - T.coda * mpx), -h];
-      const vs = [1, 1 - T.testa / T.alto, T.coda / T.alto, 0];
-      const pos = geo.attributes.position, uv = geo.attributes.uv;
-      for (let i = 0; i < pos.count; i++) { const r = Math.floor(i / 2); pos.setY(i, ys[r]); uv.setY(i, vs[r]); }
-      const drappo = new THREE.Mesh(geo, m.drappo);
-      drappo.position.set(p.x, p.y, p.z);
-      drappo.rotation.y = Math.atan2(p.nx, p.nz);
-      g.add(drappo);
+  const S = STENDARDO, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), U = new THREE.Vector3(1, 1, 1);
+  const Y = new THREE.Vector3(0, 1, 0);
+  const aste = punti.filter((p) => p.tipo === 'asta');
+  if (aste.length) {
+    const ga = new THREE.CylinderGeometry(S.asta.raggio * 0.7, S.asta.raggio, S.asta.altezza, 6);
+    ga.translate(0, S.asta.altezza / 2, 0);
+    const [w, h] = S.vessillo;
+    const gv = new THREE.PlaneGeometry(w, h, 6, 1);
+    const pos = gv.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const t = (pos.getX(i) + w / 2) / w;                         // 0 all'asta, 1 in fondo
+      pos.setZ(i, 0.12 * Math.sin(t * Math.PI * 1.6) * t);
+      pos.setY(i, pos.getY(i) - 0.18 * t * t);                    // il lembo libero cede un poco
     }
+    gv.computeVertexNormals();
+    gv.translate(w / 2 + S.asta.raggio, S.asta.altezza - h / 2 - 0.15, 0);
+    const ia = new THREE.InstancedMesh(ga, _materialeAsta, aste.length), iv = new THREE.InstancedMesh(gv, m.vessillo, aste.length);
+    aste.forEach((p, k) => {
+      ia.setMatrixAt(k, M.compose(V.set(p.x, p.y, p.z), Q.identity(), U));
+      // Il vento di sempre (0,5 rad), con un poco di gioco da un'asta all'altra.
+      iv.setMatrixAt(k, M.compose(V.set(p.x, p.y, p.z), Q.setFromAxisAngle(Y, 0.5 + ((k * 0.618) % 1 - 0.5) * 0.25), U));
+    });
+    for (const im of [ia, iv]) { im.computeBoundingSphere(); g.add(im); }
+    ia.name = 'stendardi-aste'; iv.name = 'stendardi-vessilli';
+  }
+  // Drappi: tre fasce (stemma in alto e coda in fondo a misura fissa, il campo in mezzo si allunga quanto serve).
+  const perAlto = new Map();
+  for (const p of punti) {
+    if (p.tipo !== 'drappo') continue;
+    const h = Math.round(2 * Math.max(S.drappo.min, Math.min(S.drappo.max, p.alto ?? S.drappo.max))) / 2;
+    if (!perAlto.has(h)) perAlto.set(h, []);
+    perAlto.get(h).push(p);
+  }
+  for (const [h, lista] of perAlto) {
+    const geo = new THREE.PlaneGeometry(S.drappo.largo, h, 1, 3);
+    const mpx = S.drappo.largo / 64, T = TELA_DRAPPO;
+    const ys = [0, -T.testa * mpx, -(h - T.coda * mpx), -h];
+    const vs = [1, 1 - T.testa / T.alto, T.coda / T.alto, 0];
+    const pos = geo.attributes.position, uv = geo.attributes.uv;
+    for (let i = 0; i < pos.count; i++) { const r = Math.floor(i / 2); pos.setY(i, ys[r]); uv.setY(i, vs[r]); }
+    const im = new THREE.InstancedMesh(geo, m.drappo, lista.length);
+    lista.forEach((p, k) => im.setMatrixAt(k, M.compose(V.set(p.x, p.y, p.z), Q.setFromAxisAngle(Y, Math.atan2(p.nx, p.nz)), U)));
+    im.computeBoundingSphere();
+    im.name = `stendardi-drappi-${h}`;
+    g.add(im);
   }
   return g;
+}
+
+/**
+ * Vessilli lungo l'ultimo tratto delle strade che arrivano alla porta del borgo (richiesta dell'utente, 05/12/2026): aste a
+ * lato della strada, alternate, a `VESSILLI_STRADA.passi` m dalla porta (o dall'arrivo della rampa lungo le mura). Punti
+ * in coordinate del blocco (cx, cz) con la quota da `altezza(x, z)` (del blocco).
+ */
+const VESSILLI_STRADA = { passi: [12, 27, 42], lato: [3.5, 4.6], strade: 2 };
+export function vessilliStrada(carta, luogo, cx, cz, altezza) {
+  const P = luogo.porta, out = [];
+  if (!P) return out;
+  const capi = [P, P.arrivo].filter(Boolean);
+  const lista = [];
+  for (const t of trattiStrade(carta)) {
+    const xs = t.fine ? t.fine.x : t.px, zs = t.fine ? t.fine.z : t.pz, n = xs.length;
+    if (n < 2) continue;
+    for (const c of capi) {
+      if (Math.hypot(xs[0] - c.x, zs[0] - c.z) < 3) lista.push({ t, xs, zs, verso: 1 });
+      else if (Math.hypot(xs[n - 1] - c.x, zs[n - 1] - c.z) < 3) lista.push({ t, xs, zs, verso: -1 });
+    }
+  }
+  lista.sort((a, b) => (b.t.classe === 'maestra') - (a.t.classe === 'maestra'));
+  for (const { t, xs, zs, verso } of lista.slice(0, VESSILLI_STRADA.strade)) {
+    const n = xs.length, idx = (i) => (verso > 0 ? i : n - 1 - i);
+    const lato = t.classe === 'maestra' ? VESSILLI_STRADA.lato[1] : VESSILLI_STRADA.lato[0];
+    let fatto = 0, k = 0;
+    for (let i = 1; i < n && k < VESSILLI_STRADA.passi.length; i++) {
+      const ax = xs[idx(i - 1)], az = zs[idx(i - 1)], bx = xs[idx(i)], bz = zs[idx(i)], l = Math.hypot(bx - ax, bz - az);
+      while (k < VESSILLI_STRADA.passi.length && fatto + l >= VESSILLI_STRADA.passi[k]) {
+        const f = l > 0 ? (VESSILLI_STRADA.passi[k] - fatto) / l : 0, dx = l > 0 ? (bx - ax) / l : 1, dz = l > 0 ? (bz - az) / l : 0;
+        const sg = k % 2 ? 1 : -1, x = ax + (bx - ax) * f - dz * lato * sg - cx, z = az + (bz - az) * f + dx * lato * sg - cz;
+        const y = altezza(x, z);
+        if (Number.isFinite(y)) out.push({ tipo: 'asta', x, y: y - 0.2, z, nx: 0, nz: 0 });
+        k++;
+      }
+      fatto += l;
+    }
+  }
+  return out;
 }
 
 function casoLuogo(luogo, k) {
@@ -789,6 +845,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
   yield;
   // ─── Mura: un prisma per lato (o due ai lati della torre-porta), scarpa all'esterno ───
   const cima = piano + H;
+  const stendardiL = [];                      // G3 passo 2: { tipo: 'asta'|'drappo', u, v, y, nu?, nv?, alto? } locali
   for (let i = 0; i < N; i++) {
     const a0 = P[i], b0 = P[(i + 1) % N], n = normaleLato(a0, b0, verso);
     const tratti = i === latoPorta
@@ -814,6 +871,11 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
         parti.scuro.push(prisma(quad(fuori), quad(muro), base, yS, salta));
       }
       fuoriLato[i] = Math.max(fuoriLato[i], clamp((yS - (q.min + q.max) / 2) * SCARPA, 0, 2.5));
+      // Vessilli (richiesta dell'utente, 05/12/2026): un drappo della casata a metà di ogni tratto lungo, appeso ai merli
+      // sulla faccia esterna, sopra la scarpa.
+      const altoD = Math.min(4.5, cima - 0.6 - yS);
+      if (l > 14 && altoD >= 3) stendardiL.push({ tipo: 'drappo', u: (a[0] + b[0]) / 2 + n[0] * 0.08, v: (a[1] + b[1]) / 2 + n[1] * 0.08,
+        y: cima - 0.3, nu: n[0], nv: n[1], alto: altoD });
       // Collisione a pezzi di ~3 m: la scarpa sporge di più dove il terreno è più basso.
       const k = Math.max(1, Math.round(l / 3));
       for (let j = 0; j < k; j++) {
@@ -849,6 +911,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
     const base = Math.min(qMin, piano) - 1;
     const top = cima + SOPRA_TORRI, yS = clamp(qMax + 2.5, base + 1, top - 4);
     const allarga = (yS - base) * SCARPA, par = 1.3;
+    if (i % 2 === 0) stendardiL.push({ tipo: 'asta', u: cu, v: cv, y: top - par });   // vessillo su una torre sì e una no
     if (tonde) {
       const y0 = (base + yS) / 2, y1 = (yS + top - par) / 2;
       const c1 = new THREE.CylinderGeometry(RT, RT + allarga, yS - base, 14); c1.translate(X(cu, cv), y0, Z(cu, cv));
@@ -947,7 +1010,6 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
   yield;
   // ─── Muro interno tra corte d'armi (davanti) e corte del signore (dietro), mastio a cavallo del muro ───
   let mastioL = null, corti = null;
-  const stendardiL = [];                      // G3 passo 2: { tipo: 'asta'|'drappo', u, v, y, nu?, nv?, alto? } locali
   {
     let uMin = Infinity, uMax = -Infinity;
     for (const [u] of P) { uMin = Math.min(uMin, u); uMax = Math.max(uMax, u); }
@@ -1345,7 +1407,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
           const c = [fatto.c[0] - f[0] * ext / 2, fatto.c[1] - f[1] * ext / 2];
           const r0 = kit.edificio(palazzo, { u: c[0], v: c[1], fu: f[0], fv: f[1], quota: piano - 0.15, misure: M });
           edificiFatti.add('palazzo');
-          palazzoFatto = { c, f, s: fatto.s, M, L: fatto, stemma: r0?.stemma };
+          palazzoFatto = { c, f, s: fatto.s, M, L: fatto, stemma: r0?.stemma, colmo: r0?.colmo };
           return true;
         }
         return false;
@@ -1373,7 +1435,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
           const sp = fatto.L.b - M.fondo / 2, c = [fatto.L.c[0] - fatto.f[0] * sp, fatto.L.c[1] - fatto.f[1] * sp];
           const r0 = kit.edificio(palazzo, { u: c[0], v: c[1], fu: fatto.f[0], fv: fatto.f[1], quota: piano - 0.15, misure: M });
           edificiFatti.add('palazzo');
-          palazzoFatto = { c, f: fatto.f, s: fatto.L.s, M, L: fatto.L, stemma: r0?.stemma };
+          palazzoFatto = { c, f: fatto.f, s: fatto.L.s, M, L: fatto.L, stemma: r0?.stemma, colmo: r0?.colmo };
           break;
         }
       }
@@ -1473,6 +1535,8 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
     if (!edificiFatti.has('palazzo')) console.warn('[rocca] palazzo non collocato', luogo.classe);
     // Stemma della casata sopra il portale del palazzo: un drappo con le armi, come sulle porte (creaStendardi).
     if (palazzoFatto?.stemma) stendardiL.push({ tipo: 'drappo', ...palazzoFatto.stemma });
+    // Un vessillo sul colmo del palazzo, sopra il tetto a padiglione.
+    if (palazzoFatto?.colmo) stendardiL.push({ tipo: 'asta', u: palazzoFatto.c[0], v: palazzoFatto.c[1], y: palazzoFatto.colmo - 0.25 });
     // Giardino murato (passo 10c): davanti al palazzo, col varco verso la sua facciata; se davanti non ci sta, di
     // fianco. Dalla misura della classe in giù, a passi di 2 m: dove la corte è stretta il giardino non c'è.
     if (palazzoFatto) {

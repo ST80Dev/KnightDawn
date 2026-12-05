@@ -248,6 +248,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
   // Ogni lato della catena in tratti di ~TRATTO m: base sotto il terreno esterno, cima H sopra il terreno interno più
   // alto del tratto; scarpa all'esterno. n = normale esterna; il muro sta tra il bordo e SP verso l'interno.
   const merli = [];                               // { u, v, y, nu, nv }
+  const stendardiL = [];                       // G3 passo 2 (rocca3d.js, creaStendardi)
   function lato(A0, B0, n) {
     const [nu, nv] = n;
     const len = Math.hypot(B0[0] - A0[0], B0[1] - A0[1]);
@@ -272,6 +273,11 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
       const terra = Math.min(terreno(a[0] + nu, a[1] + nv), terreno(b[0] + nu, b[1] + nv));
       scatole.push(scatolaLato(a, b, n, -SP, Math.max(0.2, (yS - terra) * SCARPA)));
       fuori = Math.max(fuori, clamp((yS - terra) * SCARPA, 0, 2.5));
+      // Vessilli (richiesta dell'utente, 05/12/2026): un drappo a metà di ogni lato lungo, sulla faccia esterna.
+      if (len > 16 && j === Math.floor(k / 2) && cima - 0.6 - yS >= 3) {
+        stendardiL.push({ tipo: 'drappo', u: (a[0] + b[0]) / 2 + nu * 0.08, v: (a[1] + b[1]) / 2 + nv * 0.08, y: cima - 0.3,
+          nu, nv, alto: Math.min(4.5, cima - 0.6 - yS) });
+      }
       const m = Math.max(1, Math.floor(l / 1.9));
       for (let i = 0; i < m; i++) {
         const t = (i + 0.5) / m;
@@ -315,6 +321,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
       qMin = Math.min(qMin, h); qD = Math.max(qD, h);
     }
     const base = qMin - 1, cima = qD + H + 2.5, e = 0.35;
+    if (torriFatte.length % 2 === 1) stendardiL.push({ tipo: 'asta', u, v, y: cima - 1.2 });   // una torre sì e una no
     parti.mattone.push(prisma(q4(sq(lt)), q4(sq(lt)), base, cima));
     parti.mattone.push(prisma(q4(sq(lt + e)), q4(sq(lt + e)), cima - 1.2, cima));    // parapetto sporgente
     scatole.push({ cu: u, cv: v, au, av, hl: lt + e, hw: lt + e });
@@ -328,7 +335,6 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
   }
 
   yield;
-  const stendardiL = [];                       // G3 passo 2 (rocca3d.js, creaStendardi)
   // ─── Torre-porta del borgo: il passaggio segue il terreno ───
   let gMin = Infinity, gMax = -Infinity;
   for (let d = SPOR - prof + 1; d <= SPOR + 1e-6; d += 0.5) {
@@ -353,6 +359,11 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     }
     const cima = gMax + H + PORTA.sopraMura;
     // G3 passo 2: drappo della casata sopra l'arco, sulla faccia esterna.
+    // Due aste fuori dalla porta, ai lati della rampa (richiesta dell'utente, 05/12/2026: vessilli anche fuori le mura).
+    for (const sgn of [-1, 1]) {
+      const [u, v] = loc(sgn * (gw / 2 + 2.6), SPOR + 2.2);
+      stendardiL.push({ tipo: 'asta', u, v, y: terreno(u, v) - 0.2 });
+    }
     stendardiL.push({ tipo: 'drappo', u: gm[0] + gn[0] * (SPOR + 0.06), v: gm[1] + gn[1] * (SPOR + 0.06), y: cima - 0.5,
       nu: gn[0], nv: gn[1], alto: cima - 0.5 - (imposta + pw / 2 + 0.5) });
     for (let k = 0; k < 4; k++) {
@@ -879,6 +890,13 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
         fatti++;
       }
     }
+    // Vessilli attorno alla piazza: aste sul bordo, fuori dalle strade e dai lotti.
+    for (let k = 0, messi = 0; k < 12 && messi < (K.chiesa ? 6 : 4); k++) {
+      const ang = k / 12 * Math.PI * 2 + 0.13, u = piazza.c[0] + Math.cos(ang) * (piazza.r - 0.9), v = piazza.c[1] + Math.sin(ang) * (piazza.r - 0.9);
+      if (suStrada(u, v, 1.2) || !dentroPoligono(BL, u, v) || lotti.some((A) => siToccano(A, lotto([u, v], [1, 0], 0.6, 0.6), 0.3))) continue;
+      stendardiL.push({ tipo: 'asta', u, v, y: terreno(u, v) - 0.2 });
+      messi++; k += 2;
+    }
   }
   if (via) {
     for (const lato of [1, -1]) {
@@ -896,11 +914,18 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
   }
   // Case: via (botteghe e schiere), poi anello lungo le mura, poi vicoli.
   const vicinoRocca = (c) => Math.hypot(c[0], c[1]) < Math.hypot(gm[0], gm[1]) * 0.5;
-  const posaCasa = (L, tipo, spec) => {
+  let caseVia = 0;
+  const posaCasa = (L, tipo, spec, sullaVia = false) => {
     const t = K.torriCasa && vicinoRocca(L.c) && kit.rnd() < K.torriCasa ? 'torre' : tipo;
     const largo = t === 'torre' ? Math.min(spec.largo, 5.5) : spec.largo, fondo = t === 'torre' ? Math.min(spec.fondo, 5.5) : spec.fondo;
-    kit.casa({ u: L.c[0], v: L.c[1], fu: L.f[0], fv: L.f[1], tipo: t, largo, fondo, ...controMura(lotto(L.c, L.f, largo, fondo)) });
+    const r = kit.casa({ u: L.c[0], v: L.c[1], fu: L.f[0], fv: L.f[1], tipo: t, largo, fondo, ...controMura(lotto(L.c, L.f, largo, fondo)) });
     caseFatte++;
+    // Vessilli lungo la via principale: un drappo appeso sotto la gronda di una casa ogni tre, di lato alla porta.
+    if (sullaVia && caseVia++ % 3 === 1 && r?.gronda - r?.pavimento >= 5.8) {
+      const s0 = [-L.f[1], L.f[0]], o = largo * 0.27, d = fondo / 2 + 0.1;
+      stendardiL.push({ tipo: 'drappo', u: L.c[0] + L.f[0] * d + s0[0] * o, v: L.c[1] + L.f[1] * d + s0[1] * o, y: r.gronda - 0.35,
+        nu: L.f[0], nv: L.f[1], alto: Math.min(4, r.gronda - r.pavimento - 2.8) });
+    }
   };
   for (const st of [via, ...strade.filter((x) => x.tipo === 'mura'), ...strade.filter((x) => x.tipo === 'vicolo')]) {
     if (!st) continue;
@@ -912,7 +937,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
         tipo = st.tipo === 'via' ? (r0 < 0.4 ? 'bottega' : 'schiera') : st.tipo === 'mura' ? (r0 < 0.55 ? 'schiera' : 'bassa') : (r0 < 0.5 ? 'bassa' : 'schiera');
         const T = { bottega: [7.5, 9], schiera: [6.5, 8.5], bassa: [6, 7], torre: [5, 5] }[tipo];
         return { largo: T[0] + kit.rnd() * 1.5, fondo: T[1] };
-      }, (L, spec) => posaCasa(L, tipo, spec));
+      }, (L, spec) => posaCasa(L, tipo, spec, st.tipo === 'via'));
     }
   }
   // Isolati (RIEMPI): dove resta posto fra le strade, case sul retro rivolte alla via più vicina e qualche orto. I

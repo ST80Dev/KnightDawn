@@ -17,7 +17,7 @@ import { createKnight, abitoPerRango, usaCorpoNuovo } from './knight3d.js';
 import { createCavallo } from './cavallo3d.js';
 import { createFollowCamera } from './camera.js';
 import { createCastle } from './castle3d.js';
-import { createRoccaAPezzi, creaStendardi } from './rocca3d.js';
+import { createRoccaAPezzi, creaStendardi, vessilliStrada } from './rocca3d.js';
 import { creaCaseCampagna, quotaFinestre, creaFuocoCampo, FUOCO_CAMPO } from './edifici3d.js';
 import { createBorgoAPezzi } from './borgo3d.js';
 import { createVillaggioAPezzi, createMonasteroAPezzi, createEremoAPezzi, createMulinoAPezzi, createCapanneAPezzi, pianoDelSito } from './villaggio3d.js';
@@ -4031,8 +4031,9 @@ function* costruisciRocche(cx, cz, ter) {
     // G3 passo 4: le città con lo stemma del comune.
     const insegna = l.tipo === 'rocca' ? casata?.blasone : l.tipo === 'citta' ? casate?.fazioneDiLuogo(l.id)?.blasone : null;
     if (insegna) {
-      rocca.object.add(creaStendardi(rocca.stendardi, insegna));
-      if (borgo) borgo.object.add(creaStendardi(borgo.stendardi, insegna));
+      // Un solo gruppo istanziato per rocca, borgo e strada d'arrivo (creaStendardi): quanti più vessilli, stesse chiamate.
+      const strada = borgo ? vessilliStrada(carta, l, cx, cz, suoloMondo.getHeight) : [];
+      rocca.object.add(creaStendardi([...rocca.stendardi, ...(borgo?.stendardi ?? []), ...strada], insegna));
     }
   }
   return out;
