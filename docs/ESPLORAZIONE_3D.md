@@ -6044,3 +6044,19 @@ versanti era lo stesso lungo tutto il corso. Ombreggiatura delle pareti (triango
   2,64 → 2,32 (deviazione 0,91 → 1,46); 104583,29348 (già stretta) fondo invariato, pendenza 1,48 → 1,79. Verifiche del mondo
   ok su 3 semi (79190: il KO dei crinali c'è già in main). Generazione di un blocco in gola +10–20 % (98–126 ms).
 - Non fatto: anse più strette nelle gole (il corso in gola segue la valle del rilievo fine; cambiarlo sposterebbe le valli).
+
+## Pareti lisce nelle gole e roccia a strati (05/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente (570549, 80505,68463, gola): sulle pareti ripide triangoli alternati chiaro/scuro, colonne
+verticali a fette. Causa: la luce della faccia delle pareti (passo 3 della landa, `PARETI`) valeva anche dentro le pareti
+a gradoni della maglia da 7,8 m, dove due triangoli vicini differiscono di 15–50°. Ora (`PARETI_LISCE` in
+`js/3d/terrain.js`): la luce della faccia solo dove la normale per vertice è sotto ~30–40° (l'orlo, dove la parete
+stacca dal ripiano), dentro la parete la luce per vertice; sul ripido la normale per vertice da ±2 celle invece di ±1; la
+roccia delle pareti prende bande orizzontali irregolari con la quota (spessori 2,5 e 9 m, piegate dal rumore largo),
+calcolate al momento solo dove il pendio è ripido e c'è roccia (il colore cotto, visto dall'alto, su una parete quasi
+verticale si stirava in colonne). Forma della gola: sessione acque, nel generatore.
+- Misura (Node, salto della normale di luce sul lato comune fra triangoli vicini con almeno uno oltre 40°, main → ramo):
+  entro 250 m dal punto segnalato p50 10,6° → 0°, p90 26,6° → 0,4°, lati oltre 10° 480 → 37; blocco intero lati oltre
+  10° 1759 → 257. Triangoli invariati.
+- Headless (rendering software, ms per fotogramma, main → ramo): gola 361 → 356, bosco 300 → 286: nessun costo
+  misurabile; chiamate invariate, nessun errore.
