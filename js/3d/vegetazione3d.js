@@ -1315,7 +1315,7 @@ const RIASSEGNA_DOPO = 12;              // m di spostamento della camera prima d
 const VICINO = { erba: { raggio: 70, max: 12000 }, felce: { raggio: 70, max: 3000 }, ciottolo: { raggio: 50, max: 6000 }, rifai: 5 };
 // Oggetti minuti a terra (prova del suolo, vegetazione.js V.minuti): istanze della stessa mesh dei ciottoli, con scala,
 // rotazione e colore per forma, quindi nessuna chiamata di disegno in più. Raggio (m) e istanze in più.
-const MINUTI = { raggio: 45, max: 6000 };
+const MINUTI = { raggio: 30, max: 6000 };
 // Per forma (0 sassolino, 1 zolla, 2 rametto, 3 foglia): misure del ciottolo (raggio 0,12) e colori lineari che
 // moltiplicano il grigio della roccia (~0,25 lineare): quindi ~4× il colore voluto.
 const FORME_MINUTI = [
@@ -1326,12 +1326,13 @@ const FORME_MINUTI = [
 ];
 const COLORI_FOGLIE = [[1.7, 1.05, 0.4], [1.2, 0.7, 0.3], [1.9, 1.55, 0.6], [0.9, 0.65, 0.35], [1.4, 1.2, 0.5]];
 // Erba corta entro CORTA.raggio m (prova del suolo, punto 3; vegetazione.js V.corta): istanze in più della mesh dell'erba,
-// basse e larghe (misure per istanza: larghezza, altezza), nessuna chiamata di disegno in più. Raggio 10 m (il minimo
+// basse e larghe (misure per istanza: larghezza, altezza; larghezza 0,9–1,1 dal 05/12, prima 1,2–1,7: costano i pixel
+// dei ciuffi vicini), nessuna chiamata di disegno in più. Raggio 10 m (il minimo
 // dei 10–15 chiesti dall'utente) e ciuffi più radi da `rado` m: al bordo ne resta la quota `radi` (PRESTAZIONI.md,
 // «Erba corta più corta»).
 // Il cerchio sta `avanti` m davanti alla camera (lungo lo sguardo): con 10 m di raggio, centrato sulla camera finiva
 // ~5 m davanti al cavaliere e poco dopo un passo di VICINO.rifai.
-const CORTA = { raggio: 10, avanti: 5, rado: 6, radi: 0.35, max: 3000, largo: [1.2, 1.7], alto: [0.28, 0.45] };
+const CORTA = { raggio: 10, avanti: 5, rado: 6, radi: 0.35, max: 3000, largo: [0.9, 1.1], alto: [0.28, 0.45] };
 if (SUOLO_PROVA) { VICINO.ciottolo.max += MINUTI.max; VICINO.erba.max += CORTA.max; }
 
 /**
