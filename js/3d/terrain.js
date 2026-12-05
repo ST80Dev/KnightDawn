@@ -347,6 +347,12 @@ export function coloreStrada(carta, stagione = 0) {
 // Pareti nette (passo 3 della landa): fra questi coseni della pendenza della faccia (≈ 50° e 40°) la luce passa dalla
 // normale per vertice a quella della faccia.
 const PARETI = { coseno: [0.643, 0.766] };
+// Pareti lisce (segnalato dall'utente nelle gole: «triangoli alternati chiaro/scuro, colonne verticali a fette»). Dentro
+// la parete (normale per vertice oltre ~30–40°: `dentro`, coseni) la luce resta quella per vertice, liscia; la luce della
+// faccia vale solo all'orlo, dove la parete stacca dal ripiano. Normali per vertice sul ripido da ±2 celle (`larga`,
+// tangenti della pendenza fine fra cui si passa da ±1 a ±2 celle). Roccia a strati con la quota: spessori `strati` m
+// (due rumori), piegati di ±`piega` m dal rumore largo, contrasto `contrasto`; solo dove la normale scende sotto `dove`.
+const PARETI_LISCE = { dentro: [0.766, 0.866], larga: [0.84, 1.43], strati: [2.5, 9], piega: 6, contrasto: 0.32, dove: [0.82, 0.6] };
 
 export const SUOLO = {
   periodo: 8192,
@@ -480,7 +486,8 @@ varying vec3 vBase;
 varying vec4 vStrati;
 varying vec2 vMondo;
 varying vec2 vLocCotto;
-varying float vPareti;`)
+varying float vPareti;
+varying float vQuota;`)
       .replace('#include <project_vertex>', `#include <project_vertex>
   vPareti = clamp(2.0 - length(normal), 0.0, 1.0);   // normale lunga 2: raccordo della maglia fine, niente luce di faccia
   vBase = base;
@@ -488,7 +495,8 @@ varying float vPareti;`)
   vSuolo = aSuolo;
   vCampi = aCampi;
   vMondo = (modelMatrix * vec4(transformed, 1.0)).xz + uOrigine;
-  vLocCotto = transformed.xz;`);
+  vLocCotto = transformed.xz;
+  vQuota = (modelMatrix * vec4(transformed, 1.0)).y;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform vec3 uRoccia;
@@ -510,6 +518,7 @@ uniform sampler2D uCotto;
 varying vec3 vBase;
 varying vec4 vStrati;
 varying vec2 vMondo;
+varying float vQuota;
 varying vec2 vLocCotto;
 varying vec4 vSuolo;
 varying vec4 vCampi;
@@ -582,6 +591,20 @@ float sogliaSuolo(float x) {
     vec3 c = pow(cotto.rgb, vec3(2.2));
     kdNeve = clamp((cotto.a - 0.5) * 2.0, 0.0, 1.0);
     kdPrato = clamp((0.5 - cotto.a) * 2.0, 0.0, 1.0);
+#ifndef SUOLO_LONTANO
+    {
+      // Roccia a strati con la quota (PARETI_LISCE): il colore cotto è visto dall'alto e su una parete quasi verticale si
+      // stira in colonne; qui, solo dove il pendio è ripido e c'è roccia, bande orizzontali irregolari (spessori di
+      // ${PARETI_LISCE.strati[0]} e ${PARETI_LISCE.strati[1]} m, piegate dal rumore largo), calcolate al momento.
+      float nY = (vec4(normalize(vNormal), 0.0) * viewMatrix).y;
+      float wS = smoothstep(${PARETI_LISCE.dove[0].toFixed(2)}, ${PARETI_LISCE.dove[1].toFixed(2)}, nY) * smoothstep(0.3, 0.6, vStrati.x) * (1.0 - kdNeve);
+      if (wS > 0.01) {
+        float q = vQuota + (rumoreSuolo(vMondo + 71.0, 32.0) - 0.5) * ${(2 * PARETI_LISCE.piega).toFixed(1)};
+        float st = rumoreSuolo(vec2(q, 13.7 + dot(vMondo, vec2(0.013, 0.009))), ${PARETI_LISCE.strati[0].toFixed(1)}) * 0.6 + rumoreSuolo(vec2(q, 41.3 + dot(vMondo, vec2(-0.007, 0.011))), ${PARETI_LISCE.strati[1].toFixed(1)}) * 0.4;
+        c *= 1.0 + ${PARETI_LISCE.contrasto.toFixed(2)} * (st - 0.5) * 2.0 * wS;
+      }
+    }
+#endif
 #if defined(SUOLO_GRANA) && !defined(SENZA_RILIEVO)
     {
       // Terreno vicino (&suolo=prova): il colore cotto è a ~1 m per pixel e sotto i piedi sembrava una superficie liscia.
@@ -905,6 +928,8 @@ ${ottaveGLSL(SUOLO.venature, 'venature')}
     vec3 nF = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
     if (dot(nF, normal) < 0.0) nF = -nF;
     float wF = vPareti - vPareti * smoothstep(${PARETI.coseno[0].toFixed(3)}, ${PARETI.coseno[1].toFixed(3)}, (vec4(nF, 0.0) * viewMatrix).y);
+    // Pareti lisce (PARETI_LISCE.dentro): dentro la parete niente luce della faccia, solo all'orlo.
+    wF *= smoothstep(${PARETI_LISCE.dentro[0].toFixed(3)}, ${PARETI_LISCE.dentro[1].toFixed(3)}, (vec4(normal, 0.0) * viewMatrix).y);
     normal = normalize(mix(normal, nF, wF));
   }
 #endif
@@ -1106,8 +1131,15 @@ function* buildSurfaceMondo(heights, cols, rows, cell, half, colore, centro, mag
       const sx = (H(c + k, r) - H(c - k, r)) / (2 * k * cell), sz = (H(c, r + k) - H(c, r - k)) / (2 * k * cell);
       // Luce: normali fini, che verso il bordo del blocco passano a quelle su ~60 m dell'orizzonte (niente riquadro).
       const bordo = smoothstep(half - 600, half, Math.max(Math.abs(c * cell - half), Math.abs(r * cell - half)));
-      const gx = ((H(c + 1, r) - H(c - 1, r)) / (2 * cell)) * (1 - bordo) + sx * bordo;
-      const gz = ((H(c, r + 1) - H(c, r - 1)) / (2 * cell)) * (1 - bordo) + sz * bordo;
+      let fx = (H(c + 1, r) - H(c - 1, r)) / (2 * cell), fz = (H(c, r + 1) - H(c, r - 1)) / (2 * cell);
+      // Pareti lisce: sul ripido la normale da ±2 celle (le pareti a gradoni di una cella davano luce a fette).
+      const wL = smoothstep(PARETI_LISCE.larga[0], PARETI_LISCE.larga[1], Math.hypot(fx, fz));
+      if (wL > 0) {
+        fx += ((H(c + 2, r) - H(c - 2, r)) / (4 * cell) - fx) * wL;
+        fz += ((H(c, r + 2) - H(c, r - 2)) / (4 * cell) - fz) * wL;
+      }
+      const gx = fx * (1 - bordo) + sx * bordo;
+      const gz = fz * (1 - bordo) + sz * bordo;
       const l = Math.hypot(gx, 1, gz);
       nor[i * 3] = -gx / l; nor[i * 3 + 1] = 1 / l; nor[i * 3 + 2] = -gz / l;
       const pend = Math.atan(Math.hypot(sx, sz)) * 180 / Math.PI;

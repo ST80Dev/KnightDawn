@@ -6027,6 +6027,40 @@ strada.
 
 - Prova texture vere sulla pietra, 05/12/2026: scartata, resa pari al procedurale.
 
+## ACQUE: gole meno regolari (05/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente (570549, dall'alto): valle incisa dal fiume che «sembra uno scavo per un'autostrada»: larghezza
+costante, pareti parallele alte uguali, fondo piatto uniforme. Cause misurate su una sezione (1992,17578): il rilievo fine
+stava 65–73 m sotto la Carta levigata e il versante (`salita + dettaglio`) finiva sotto la sponda; il tetto «non sotto la
+sponda» lo spianava in una lastra piatta larga fino a 160 m, con tutta la parete (40 m in 16–20 m) in fondo. E il profilo dei
+versanti era lo stesso lungo tutto il corso. Ombreggiatura delle pareti (triangoli chiari/scuri): STRADE-TERRENO.
+- `GOLE.fondoSale` (0,35): il fianco sale almeno del 35 % del suo profilo; il fondovalle non è più una lastra ma sale verso
+  le pareti, che partono prima e più dolci.
+- `GOLE` (scena.js, `parametriGole` per punto del tratto, in `conRiquadro`): larghezza della valle diversa sui due lati e
+  lungo il corso (0,55–1,2 volte), pareti a gradoni a tratti (6–14 m), conoidi di detrito al piede (fino a 7 m), fondo che
+  ondula di ±3 m lontano dalle sponde. Solo dove il versante entra nel terreno (il terreno vero resta il tetto).
+- Misure (570549, tre gole più lunghe e profonde, sezioni ogni 30 m su 1,4 km): 1992,17578 fondo 52/67 → 39/46 m per lato,
+  pendenza massima della parete 2,43 → 1,99 (più variabile: deviazione 0,77 → 1,17); 38499,78531 fondo 71/73 → 51/48 m,
+  2,64 → 2,32 (deviazione 0,91 → 1,46); 104583,29348 (già stretta) fondo invariato, pendenza 1,48 → 1,79. Verifiche del mondo
+  ok su 3 semi (79190: il KO dei crinali c'è già in main). Generazione di un blocco in gola +10–20 % (98–126 ms).
+- Non fatto: anse più strette nelle gole (il corso in gola segue la valle del rilievo fine; cambiarlo sposterebbe le valli).
+
+## Pareti lisce nelle gole e roccia a strati (05/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente (570549, 80505,68463, gola): sulle pareti ripide triangoli alternati chiaro/scuro, colonne
+verticali a fette. Causa: la luce della faccia delle pareti (passo 3 della landa, `PARETI`) valeva anche dentro le pareti
+a gradoni della maglia da 7,8 m, dove due triangoli vicini differiscono di 15–50°. Ora (`PARETI_LISCE` in
+`js/3d/terrain.js`): la luce della faccia solo dove la normale per vertice è sotto ~30–40° (l'orlo, dove la parete
+stacca dal ripiano), dentro la parete la luce per vertice; sul ripido la normale per vertice da ±2 celle invece di ±1; la
+roccia delle pareti prende bande orizzontali irregolari con la quota (spessori 2,5 e 9 m, piegate dal rumore largo),
+calcolate al momento solo dove il pendio è ripido e c'è roccia (il colore cotto, visto dall'alto, su una parete quasi
+verticale si stirava in colonne). Forma della gola: sessione acque, nel generatore.
+- Misura (Node, salto della normale di luce sul lato comune fra triangoli vicini con almeno uno oltre 40°, main → ramo):
+  entro 250 m dal punto segnalato p50 10,6° → 0°, p90 26,6° → 0,4°, lati oltre 10° 480 → 37; blocco intero lati oltre
+  10° 1759 → 257. Triangoli invariati.
+- Headless (rendering software, ms per fotogramma, main → ramo): gola 361 → 356, bosco 300 → 286: nessun costo
+  misurabile; chiamate invariate, nessun errore.
+
 ## Cinta della rocca +15 % invece di +22 % (05/12/2026) — fatto, misurato, da provare
 
 Decisione dell'utente (schermata del castello di partenza: cortile enorme e vuoto): la cinta resta più ampia di prima
