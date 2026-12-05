@@ -910,7 +910,8 @@ export function creaCarri(carta) {
   let ctx = null;                        // { centro, altezza(x, z), coperto(x, z) } dell'ultima Scena
   let tControllo = 0, tPrec = null, iniziale = true, contatore = 0;
   const cortei = new Map();              // cortei degli incarichi (parti): chiave dell'incarico → { v, esito }
-  let ultimoK = null;                    // ultima posizione del cavaliere (m del mondo), per riprendere un corteo
+  let ultimoK = null;
+  const collegamenti = new Map();         // collegati(da, a): coppia → sì/no                    // ultima posizione del cavaliere (m del mondo), per riprendere un corteo
   const stat = { vivi: 0, disegnati: 0, animali: 0, persone: 0, fermi: 0, orario: 0, viandanti: 0, viandantiVisti: 0, attesi: 0 };
 
   /** Rotte vicine al punto (m del mondo). */
@@ -1771,6 +1772,18 @@ export function creaCarri(carta) {
       cortei.set(id, { v, esito: 'in viaggio' });
       if (ultimoK) riponiCorteo(v, ultimoK.x, ultimoK.z); else v.riponi = true;
       return id;
+    },
+    /**
+     * A e B (come in `parti`) sono collegati da strade da carro? Solo il calcolo del percorso, senza veicoli; tenuto in
+     * memoria per coppia (la rete non cambia con la Carta).
+     */
+    collegati(da, a) {
+      const k = `${typeof da === 'object' ? `${da?.x},${da?.z}` : da}>${typeof a === 'object' ? `${a?.x},${a?.z}` : a}`;
+      if (!collegamenti.has(k)) {
+        const A = puntoLuogo(da), B = puntoLuogo(a);
+        collegamenti.set(k, !!(A && B && itinerario(A, B)?.length));
+      }
+      return collegamenti.get(k);
     },
     /** Il corteo `id` è perduto (agguato perso): sparisce, ed esito torna 'perduto'. false se non c'era. */
     perdi(id) {
