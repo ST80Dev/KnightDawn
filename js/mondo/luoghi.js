@@ -83,14 +83,15 @@ export const LUOGHI = {
   // (misure piene lungo il verso × di traverso) si aggancia ai due vertici anteriori della rocca.
   classi: {
     // Raggi più grandi col passo 10 di M7 (corte del signore: decisione dell'utente, rocche più grandi e articolate).
-    // Ancora +25 % il 04/12/2026 (richiesta dell'utente: edifici ammassati; ora stanno in fila lungo le mura), e +22 % il
-    // 05/12/2026 (passaggi di 2,5 m fra gli edifici, fascia libera davanti alle porte, 8 m davanti alla scalinata).
-    minore: { rocca: [54, 48], raggio: [27, 41.5], borgo: [60, 80] },
-    casata: { rocca: [68, 60], raggio: [35.5, 51], borgo: [90, 130] },
-    maggiore: { rocca: [84, 74], raggio: [42.5, 62], borgo: [130, 200] },
+    // Ancora +25 % il 04/12/2026 (richiesta dell'utente: edifici ammassati; ora stanno in fila lungo le mura), e +15 % il
+    // 05/12/2026 (passaggi di 2,5 m fra gli edifici, fascia libera davanti alle porte, 8 m davanti alla scalinata; prima
+    // +22 %, ridotto per scelta dell'utente: cortile troppo vasto e vuoto).
+    minore: { rocca: [54, 48], raggio: [25.5, 39], borgo: [60, 80] },
+    casata: { rocca: [68, 60], raggio: [33.5, 48.5], borgo: [90, 130] },
+    maggiore: { rocca: [84, 74], raggio: [40.5, 58.5], borgo: [130, 200] },
     // Città (richiesta dell'utente, nov. 2026: «voglio città che siano più grandi delle normali rocche»): la classe
     // non si assegna qui, la chiede siti.js con `ripianificaLuogo` dopo aver scelto quali rocche diventano città.
-    citta: { rocca: [96, 86], raggio: [49, 68], borgo: [180, 270] },
+    citta: { rocca: [96, 86], raggio: [46, 64.5], borgo: [180, 270] },
   },
   forma: { cala: 6.5, vertici: [5, 8], ondula: 0.16, borgoOndula: 0.2, portaMin: 10 },
   // Arrivo alla porta del borgo: profilo del terreno fuori dalla porta (m), tratto più ripido su `finestra` m e pendenza
