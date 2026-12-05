@@ -159,6 +159,13 @@ Maestro.
   Garzone a capo scoperto; sotto il cappello di ferro dello Scudiero e l'elmo col nasale dell'Errante restano solo le
   ciocche alla nuca e dietro le orecchie, sotto il bordo; dai camagli in su niente). Triangoli: Garzone 3 707 → 3 879,
   Scudiero 4 941 → 5 061, Errante 8 179 → 8 299, chiamate invariate.
+- **Petto, stemma, mani, mantello** (5/12/2026, collaudo dell'utente): la piega del petto un poco più in basso; lo
+  stemma sul petto adagiato sulla sopravveste (ogni vertice 4 mm davanti alla stoffa: prima era dietro e se ne vedeva
+  un pezzo); pugni chiusi (palmo, nocche, pollice) che reggono torcia, redini, arma e scudo; mantello attaccato più in
+  basso e vicino alla schiena, che non ruota più tutto insieme ma si piega lungo la sua lunghezza (`drappeggia`: un
+  quarto dell'angolo all'attacco, il resto distribuito verso l'orlo, con un'onda col passo e al galoppo; in sella il
+  panno scende e si piega all'indietro sulla groppa, seduto si stende a terra). ~450 vertici ricalcolati solo quando
+  l'angolo cambia. Triangoli: +~350 a rango (pugni e stemma più fitto), chiamate invariate.
 - **C — quando esisteranno quei livelli (G4, S5):** stendardo del Capitano.
 
 ## Persone dei borghi (`js/3d/persone3d.js`) — fatto, da provare dall'utente
