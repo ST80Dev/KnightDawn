@@ -1498,8 +1498,12 @@ Carta. Tavullia resta la scena di prova con il castello di M4.
    con almeno 1,7 m di scostamento dall'asse della porta, quindi il varco resta libero.
    *Popolani* (3 / 6 / 10 per borgo minore / casata / maggiore, dal 29/11/2026 8 / 16 / 26 più il mercato, vedi
    `docs/GRAFICA_3D.md`; popolani, popolane, bambini) camminano a tratti lungo
-   le strade del borgo, un po' fuori mezzeria, con soste; si fermano se davanti c'è qualcuno o il cavaliere. Chi sta
-   fermo si volta verso il cavaliere che arriva. Di notte restano fuori solo guardie e oste. Oltre 110 m non si
+   le strade del borgo, un po' fuori mezzeria. Dal 5/12/2026 (richiesta dell'utente: «sbarrano le vie, non riesco mai a
+   passare») nelle vie camminano sempre, senza soste; si fermano solo in piazza, ai banchi, sulle soglie. Chi ha il
+   cavaliere a meno di 2,2 m, o un passante davanti, si scosta verso il muro, fino a 0,4 m dal bordo della via (`ABITANTI.scosta`).
+   Fra due passanti un ingorgo dura al più 1,2 s, poi si sfiorano scostandosi. Simulazione di una via di 120 m con 36 passanti, 20 semi, cavaliere a 2,5 m/s:
+   prima bloccato (oltre 200 s), ora 48 s come a via vuota, passanti sovrapposti 0,7 %, update 0,05 ms.
+   Chi sta fermo si volta verso il cavaliere che arriva. Di notte restano fuori solo guardie e oste. Oltre 110 m non si
    disegnano né si muovono. Il cavaliere non le attraversa (ostacolo come mura e ponti). *«E: parla»*: entro 2,6 m e
    rivolti verso la persona (~45°) compare «E: parla — L'oste» e si apre una carta con una riga segnaposto; la
    persona ha la precedenza sulla porta. Prova (headless, seme 12345): 16 persone, i 6 popolani camminano 60 s

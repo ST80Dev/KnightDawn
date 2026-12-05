@@ -90,7 +90,8 @@ let regione = REGIONE_URL;                // regione della partita in corso (nul
 const PERSONE_CAPSULE = PARAMETRI.get('persone') === 'capsule';
 // Punti con nome per le prove (docs/PRESTAZIONI.md, «Punti di prova»), scelti a ogni caricamento dalla Carta del seme, così
 // restano validi quando il generatore cambia il mondo: &punto=bosco (il blocco più fitto di bosco sulla terraferma:
-// caso peggiore della vegetazione), &punto=borgo e &punto=partenza (fuori dalla porta del borgo di partenza).
+// caso peggiore della vegetazione), &punto=borgo (dentro il borgo di partenza: in piazza, o a metà della via principale)
+// e &punto=partenza (fuori dalla porta del borgo di partenza).
 // ?centro=x,z (m del mondo) fissa un punto a mano. Il riquadro finale riporta le coordinate effettive del giro.
 const PUNTO_PROVA = PARAMETRI.get('punto');
 const CENTRO_PROVA = (() => {                                   // ?centro=x,z (m del mondo) per il percorso di prova
@@ -136,6 +137,31 @@ function cavaliereAllAsciutto(x0 = 0, z0 = 0) {
   }
   posizionaCavaliere(x0, z0, Math.PI);
   avvisoPuntoProva = '⚠ il cavaliere è in acqua: misure non confrontabili, scegli un altro punto';
+}
+// &punto=borgo: un punto libero dentro le mura del borgo del sito, in piazza (centro, poi anelli verso il bordo) o, senza
+// piazza, a metà della via principale. Libero = percorribile e fuori da muri ed edifici di ogni rocca. null se non c'è.
+function puntoNelBorgo(sito) {
+  const B = rocche.find((r) => r.tipo === 'borgo' && r.luogo && r.luogo.id === sito.id);
+  if (!B) return null;
+  const libero = (x, z) => B.dentro(x, z) && suolo.percorribile(x, z)
+    && !rocche.some((r) => { const q = r.spingiFuori(x, z, 0.6); return q && Math.hypot(q.x - x, q.z - z) > 0.05; });
+  const candidati = [];
+  if (B.piazza) {
+    const { x, z, r } = B.piazza;
+    candidati.push([x, z, 'in piazza']);
+    for (let f = 0.15; f <= 0.8; f += 0.15) for (let k = 0; k < 16; k++) {
+      const a = k / 16 * Math.PI * 2;
+      candidati.push([x + Math.cos(a) * r * f, z + Math.sin(a) * r * f, 'in piazza']);
+    }
+  }
+  const via = B.strade?.find((s) => s.tipo === 'via')?.punti;
+  if (via?.length) {
+    for (let d = 0; d <= Math.floor(via.length / 2); d++) for (const i of [Math.floor(via.length / 2) - d, Math.floor(via.length / 2) + d]) {
+      if (via[i]) candidati.push([...B.inBlocco(via[i][0], via[i][1]), 'sulla via principale']);
+    }
+  }
+  for (const [x, z, dove] of candidati) if (libero(x, z)) return { x, z, dove };
+  return null;
 }
 const COLORE_ACQUA = '#4d7282';
 const PROFONDITA_GUADO = 0.9;             // m d'acqua oltre i quali il cavaliere non entra (fiumi piccoli: si guadano)
@@ -4618,6 +4644,20 @@ async function init() {
       await caricaScena({ tipo: 'mondo', ...p });
       const m = terrain.meta.centroMondo;                       // il blocco può non essere centrato al metro sul punto
       cavaliereAllAsciutto(p.cx - m.x, p.cz - m.z);
+    } else if (SENZA_SALVATAGGI && PUNTO_PROVA === 'borgo' && carta.luoghi?.some((l) => l.partenza)) {
+      // &punto=borgo (docs/PRESTAZIONI.md, «Punti di prova»): dentro le mura del borgo di partenza, all'asciutto e fuori
+      // dagli edifici; il riquadro finale lo dice. Se non si trova un posto libero, fuori dalla porta e un avviso.
+      const sito = carta.luoghi.find((l) => l.partenza);
+      await caricaScena({ tipo: 'mondo', cx: sito.x, cz: sito.z });
+      const p = puntoNelBorgo(sito);
+      if (p) {
+        posizionaCavaliere(p.x, p.z, Math.PI);
+        avvisoPuntoProva = `dentro le mura del borgo di partenza, ${p.dove}`;
+      } else {
+        const q = partenzaDelSito(sito);
+        posizionaCavaliere(q.x, q.z, q.direzione);
+        avvisoPuntoProva = '⚠ nessun posto libero dentro il borgo: giro fuori dalla porta, non confrontabile con il borgo';
+      }
     } else {
       const sito = carta.luoghi?.find((l) => l.partenza);
       if (sito) {
