@@ -4159,6 +4159,14 @@ function applicaMondo(p, scambio = false) {
     iniziale: !scambio,                    // al caricamento la Scena non si vede ancora: possono nascere anche vicino
   });
   ostacoli.push(carri);
+  // Prova del corteo di un incarico fuori dalla Storia: &corteo=A,B[,tipo] (id di carta.luoghi) fa partire un corteo da
+  // A a B con la livrea della casata di A; nasce sul percorso nel punto più vicino al cavaliere (con &centro=x,z).
+  if (PARAMETRI.has('corteo') && !carri.cortei.length) {
+    const [da, a, tipo] = PARAMETRI.get('corteo').split(',');
+    const r = carri.parti({ id: 'prova', da: Number(da), a: Number(a), tipo: tipo || 'carrozza',
+      blasone: casateBase?.perLuogo?.(Number(da))?.blasone ?? null });
+    console.info(r ? `corteo di prova da ${da} a ${a}` : `corteo di prova: nessuna strada da carro da ${da} a ${a}`);
+  }
   scenaAttuale = p.desc;
   statPendenze = misuraPendenze(terrain);
   cieloScena.invalida();                   // ricalcola le luci
