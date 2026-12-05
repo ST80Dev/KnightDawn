@@ -111,9 +111,12 @@ function capigliatura(R, SEG = 14, ANELLI = 5) {
     const sx = Math.sin(th), cz = Math.cos(th);
     // quota del bordo inferiore, in raggi: 0,55 davanti (attaccatura sulla fronte) · 0,22 ai lati (sopra
     // l'orecchio: guancia e tempia restano scoperte) · −0,52 dietro (nuca)
-    let bordo = 0.22 + 0.33 * Math.max(0, cz) - 0.74 * Math.max(0, -cz);
-    bordo += (sx > 0 ? -0.07 : 0.05) * Math.max(0, cz);     // scriminatura: da un lato il ciuffo scende di più
-    const fiMax = Math.acos(Math.min(0.94, Math.max(-0.94, bordo)));
+    // Chioma media (collaudo dell'utente, 4/12/2026): davanti l'attaccatura sulla fronte, ai lati copre le orecchie
+    // fino alla mascella, dietro la nuca fino alla mascella; il viso resta scoperto (più alto verso il davanti).
+    const av = Math.max(0, cz);
+    let bordo = -0.55 + 1.1 * Math.pow(av, 1.6) - 0.12 * Math.max(0, -cz);
+    bordo += (sx > 0 ? -0.07 : 0.05) * av;                   // scriminatura: da un lato il ciuffo scende di più
+    const fiMax = Math.acos(Math.min(0.94, Math.max(-0.8, bordo)));
     for (let j = 0; j <= ANELLI; j++) {
       const fi = (j / ANELLI) * fiMax;
       const s = Math.sin(fi), c = Math.cos(fi);
@@ -241,8 +244,9 @@ function pezziDelCorpo() {
     { y: 1.512, rx: 0.062, rz: 0.07, cz: 0.012 },
     { y: 1.545, rx: 0.088, rz: 0.097, cz: 0.008 }, { y: 1.578, rx: 0.096, rz: 0.104, cz: 0.004 },
     { y: 1.61, rx: 0.097, rz: 0.105, cz: 0.002 }, { y: 1.638, rx: 0.096, rz: 0.104 },
-    { y: 1.682, rx: 0.083, rz: 0.09 }, { y: 1.71, rx: 0.052, rz: 0.058 },
-  ].reverse(), 12, { sopra: 1.722, sotto: null }, (x, y, z) => {
+    // calotta arrotondata e più bassa (collaudo dell'utente, 4/12/2026), come il cavaliere
+    { y: 1.665, rx: 0.088, rz: 0.096 }, { y: 1.686, rx: 0.07, rz: 0.077 }, { y: 1.70, rx: 0.042, rz: 0.046 },
+  ].reverse(), 12, { sopra: 1.706, sotto: null }, (x, y, z) => {
     const a = Math.abs(Math.atan2(x, z)) * 180 / Math.PI;           // 0 davanti, 180 dietro
     const davanti = z > 0.02;
     let tinta = T_PELLE;
@@ -253,8 +257,8 @@ function pezziDelCorpo() {
     return { snodo: FERMO, peso: 1, tinta };
   }, (v) => { if (Math.abs(v.y - 1.578) < 0.004 && Math.abs(v.x) < 0.01 && v.z > 0.05) v.z += 0.018; }) });   // naso
 
-  const capelli = capigliatura(0.113, 12, 5);
-  capelli.scale(1.03, 1.14, 1.05);
+  const capelli = capigliatura(0.113, 12, 6);
+  capelli.scale(1.06, 1.07, 1.08);
   capelli.translate(0, H.testa, -0.006);
   metti(capelli, FERMO, T_CAPELLI);
 
@@ -480,7 +484,8 @@ function innesta(shader) {
         float px = d.x * kdCg - d.z * kdSg;
         d.z = d.x * kdSg + d.z * kdCg;
         d.x = px;
-        d.xz *= iMoto.w;
+        d.xz *= abs(iMoto.w);
+        if (iMoto.w < 0.0 && d.y > 0.06) d *= 0.8;                               // tonsura: la cima dentro il cranio
         float dietro = clamp(-d.z * 18.0, 0.0, 1.0);                            // si allunga solo sulla nuca
         if (d.y < 0.0) d.y *= mix(1.0, abs(iMoto.z), dietro);
         transformed = vec3(0.0, KD_TESTA_Y, 0.0) + d;
@@ -549,8 +554,10 @@ export function creaPersone() {
     const calvo = guardia || (!bambino && r() < 0.09);
     const capelli = new THREE.Color(CAPELLI[Math.floor(r() * CAPELLI.length)]);
     // Il segno della lunghezza dice da che parte sta la scriminatura (lo legge lo shader).
-    const lung = (bambino ? 0.6 + r() * 0.7 : 0.6 + r() * 1.6) * (r() < 0.5 ? -1 : 1);
-    const vol = calvo ? 0.0 : 0.88 + r() * 0.34;
+    // chioma media di base: la nuca si allunga poco (fino alla mascella o appena sotto), mai alle spalle
+    const lung = (bambino ? 0.8 + r() * 0.3 : 0.8 + r() * 0.45) * (r() < 0.5 ? -1 : 1);
+    // volume; negativo = tonsura (i chierici): la cima del capo resta scoperta
+    const vol = calvo ? 0.0 : (0.88 + r() * 0.34) * (ruolo === 'chierico' ? -1 : 1);
 
     // La tavola delle vesti di abitanti3d.js ha pochi toni: una schiaritura o una scurita per persona basta a
     // non far sembrare i popolani usciti dallo stesso telaio.

@@ -154,6 +154,11 @@ Maestro.
   `&corpo=vecchio`, nessun errore. Correzioni: la falda segue le cosce soprattutto davanti (pesi divisi fra le due
   gambe al centro), un poco più larga ai fianchi, cosce più sottili sopra l'anca: in sella e nel passo lungo la coscia
   non la buca; il manico della torcia passa nel pugno. Svenimento e combattimento non hanno pose proprie del modello.
+- **Testa e chioma** (4/12/2026, collaudo dell'utente): calotta più bassa e arrotondata, la testa non sale più
+  cilindrica. Chioma media: guscio sopra il cranio, aperto sul viso, che copre orecchie e nuca fino alla mascella (il
+  Garzone a capo scoperto; sotto il cappello di ferro dello Scudiero e l'elmo col nasale dell'Errante restano solo le
+  ciocche alla nuca e dietro le orecchie, sotto il bordo; dai camagli in su niente). Triangoli: Garzone 3 707 → 3 879,
+  Scudiero 4 941 → 5 061, Errante 8 179 → 8 299, chiamate invariate.
 - **C — quando esisteranno quei livelli (G4, S5):** stendardo del Capitano.
 
 ## Persone dei borghi (`js/3d/persone3d.js`) — fatto, da provare dall'utente
@@ -169,7 +174,10 @@ riflessi, vestiti definiti e altri particolari che hai fatto sul cavaliere».
 - **Volto** (4/12/2026, deciso dal cardine: solo a costo quasi nullo): la testa è un solido a 12 spicchi e il volto
   sta nei colori dei vertici: occhi scuri, sopracciglia del colore dei capelli, barba e baffi (un adulto su due circa,
   i calvi più spesso; `iRuolo.z` = guardia + 2 × barba), naso come un vertice spinto avanti. 1.299 triangoli a persona
-  (+3,8 %), nessuna chiamata in più. Da vicino gli occhi sono macchie sfumate: è il limite del metodo. Le braccia si staccano dal corpo
+  (+3,8 %), nessuna chiamata in più. Da vicino gli occhi sono macchie sfumate: è il limite del metodo.
+- **Testa e chioma** (4/12/2026, come il cavaliere): calotta più bassa e arrotondata; chioma media che copre orecchie e
+  nuca fino alla mascella (la nuca si allunga poco, mai alle spalle), calvi come prima, tonsura per i chierici (volume
+  negativo: la cima del guscio rientra nel cranio). 1.347 triangoli a persona (+3,7 %), una chiamata. Le braccia si staccano dal corpo
   di ~12°: a piombo sui fianchi sembravano appese. Proporzioni dal cavaliere (anca 0,90 m, spalla 1,40 m,
   testa 1,60 m), adulto di ~1,72 m, bambino a ~0,65.
 - **Capigliatura**: guscio sul cranio il cui bordo inferiore cambia quota secondo la direzione — attaccatura sulla

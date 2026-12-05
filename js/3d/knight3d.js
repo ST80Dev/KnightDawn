@@ -1155,9 +1155,11 @@ function buildCorpoUnico(abito) {
     { y: T + 0.17, rx: 0.082, zf: 0.108, zb: 0.093 },              // zigomi
     { y: T + 0.20, rx: 0.085, zf: 0.106, zb: 0.098 },              // occhi
     { y: T + 0.225, rx: 0.086, zf: 0.102, zb: 0.102 },             // sopracciglia
-    { y: T + 0.26, rx: 0.083, zf: 0.096, zb: 0.102 },
-    { y: T + 0.29, rx: 0.068, zf: 0.077, zb: 0.089 },
-    { y: T + 0.31, rx: 0.04, zf: 0.042, zb: 0.058 },
+    // calotta arrotondata e più bassa (collaudo dell'utente, 4/12/2026: la testa era troppo cilindrica verso l'alto)
+    { y: T + 0.245, rx: 0.085, zf: 0.1, zb: 0.103 },
+    { y: T + 0.262, rx: 0.078, zf: 0.09, zb: 0.097 },
+    { y: T + 0.276, rx: 0.063, zf: 0.072, zb: 0.081 },
+    { y: T + 0.286, rx: 0.036, zf: 0.04, zb: 0.048 },
   ].map((a) => (a.y >= T + 0.08 ? { ...a, zf: a.zf * PROFONDITA, zb: a.zb * PROFONDITA } : a));
   const pesoTesta = (x, y) => giuntura(y, T + 0.02, 0.04, I(testa), I(busto));
   const pTesta = uno(testa);
@@ -1180,12 +1182,24 @@ function buildCorpoUnico(abito) {
     const punta = [0, T + 0.164, zN + 0.032];
     B.poligono([[radice, sx_, punta], [radice, punta, dx_], [sx_, dx_, punta]], { peso: pTesta, colore: () => K.pelle });
     for (const sx of [-1, 1]) {
-      if (liv <= 2) B.ellissoide([sx * 0.083, T + 0.18, 0.0], [0.012, 0.026, 0.018], { seg: 8, anelli: 4, peso: pTesta, colore: () => K.pelleOmbra });
+      if (liv >= 1 && liv <= 2) B.ellissoide([sx * 0.083, T + 0.18, 0.0], [0.012, 0.026, 0.018], { seg: 8, anelli: 4, peso: pTesta, colore: () => K.pelleOmbra });
       B.ellissoide([sx * 0.031, T + 0.198, 0.093 * PROFONDITA], [0.016, 0.01, 0.01], { seg: 8, anelli: 4, peso: pTesta, colore: () => K.occhi });
       B.ellissoide([sx * 0.032, T + 0.217, 0.097 * PROFONDITA], [0.022, 0.007, 0.009], { seg: 8, anelli: 3, peso: pTesta, colore: () => K.barba });
     }
     B.ellissoide([0, T + 0.149, 0.101 * PROFONDITA], [0.034, 0.008, 0.012], { seg: 10, anelli: 3, peso: pTesta, colore: () => K.barba });   // baffi
     B.ellissoide([0, T + 0.127, 0.104 * PROFONDITA], [0.021, 0.0055, 0.009], { seg: 10, anelli: 3, peso: pTesta, colore: () => C('#8c4537') });   // bocca
+    // Chioma media (collaudo dell'utente, 4/12/2026): un guscio sopra il cranio che copre orecchie e nuca fino alla
+    // mascella, aperto sul viso. Il Garzone a capo scoperto la porta tutta; sotto il cappello di ferro (Scudiero) e
+    // l'elmo col nasale (Errante) restano solo le ciocche alla nuca e sopra le orecchie, sotto il bordo.
+    const sopra = liv === 0 ? Infinity : T + 0.222;
+    const chioma = testaAnelli.filter((a) => a.y >= T + 0.12 && a.y <= sopra)
+      .map((a) => ({ ...a, rx: a.rx + 0.014, zf: a.zf + 0.01, zb: a.zb + 0.018, cz: -0.004 }));
+    chioma.push({ y: T + 0.095, rx: 0.088, zf: 0.07, zb: 0.098, cz: -0.006 });   // punte, appena svasate, alla mascella
+    if (liv > 0) chioma.unshift({ y: sopra, rx: 0.09, zf: 0.08, zb: 0.1 });
+    B.solido(chioma.sort((a, b) => b.y - a.y), { seg: 20, aperto: liv === 0 ? 'sotto' : true, peso: pTesta,
+      colore: (x, y) => K.capelli.clone().multiplyScalar(0.82 + 0.25 * ss(T + 0.1, T + 0.25, y)),
+      // il viso resta scoperto: sotto l'attaccatura davanti; coi copricapi solo nuca e lati dietro le orecchie
+      buco: (y, f) => (liv === 0 ? f > 0.28 && y < T + 0.243 : f > -0.15) });
   }
 
   // ── Camaglio di maglia (Esperto, Maestro): dalle spalle alla cima del capo, aperto sul viso; sulle spalle a filo
