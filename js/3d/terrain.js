@@ -417,6 +417,12 @@ export const suoloProva = () => SUOLO_PROVA;
 // Variazione leggera sopra il colore cotto (rumori 0,5–4 m, nessun motivo ripetuto): colore fino a `fine` m (sfuma da
 // `sfuma`), rilievo della luce fino a `rilievo`.
 const GRANA = { sfuma: 16, fine: 30, rilievo: [5, 14] };
+// Stessa prova, da lontano (richiesta dell'utente: «troppe macchie più scure nel chiaro e nel verde; meglio ombreggiature
+// coerenti col terreno, più nette»): `macchie` scala le variazioni di colore cotte (ottave del dettaglio, terra nuda,
+// chiazze ocra e cupe, luminosità a 4 m); `esposizione`: quanto la luce del sole sul pendio rispetto al piano scurisce o
+// schiarisce il colore (in più dell'illuminazione normale); `valle`: scurimento massimo nei fondovalle, da `conca` m
+// sotto la media dei dintorni (raggio `raggio` m).
+const MACCHIE = { macchie: 0.4, esposizione: 0.55, valle: 0.16, conca: [1.5, 9], raggio: 40 };
 
 export function materialeSuolo(cx, cz, mezzo = 1e9) {
   const P = SUOLO.periodo;
@@ -424,7 +430,7 @@ export function materialeSuolo(cx, cz, mezzo = 1e9) {
   // Anelli dell'orizzonte (chiamati senza `mezzo`, da orizzonte.js): oltre 1 km i rumori sotto i 32 m, la lettiera, la
   // terra nuda e il bordo frastagliato della neve non si vedono ma costavano quanto nel blocco (misura: gli anelli
   // pesavano più del blocco). Modalità ridotta SUOLO_LONTANO.
-  if (mezzo >= 1e8) mat.defines = { SUOLO_LONTANO: '' };
+  if (mezzo >= 1e8) mat.defines = SUOLO_PROVA ? { SUOLO_LONTANO: '', SUOLO_GRANA: '' } : { SUOLO_LONTANO: '' };
   else if (SUOLO_PROVA) mat.defines = { SUOLO_GRANA: '' };
   const uniformi = {
     uOrigine: { value: new THREE.Vector2(((cx % P) + P) % P, ((cz % P) + P) % P) },
@@ -626,6 +632,20 @@ float sogliaSuolo(float x) {
         c *= 1.0 - max(om, pi);
       }
     }
+#if defined(SUOLO_GRANA) && NUM_DIR_LIGHTS > 0
+    {
+      // Prova (MACCHIE.esposizione): ombreggiatura legata alla forma del terreno. Il pendio al sole schiarisce e quello in
+      // ombra scurisce rispetto al piano (il piano resta com'era, a ogni ora): luce più netta sui versanti.
+      vec3 dirL = vec3(0.0);
+      for (int i = 0; i < NUM_DIR_LIGHTS; i++) dirL += directionalLights[i].direction * dot(directionalLights[i].color, vec3(0.333));
+      float fL = length(dirL);
+      if (fL > 1e-4) {
+        dirL /= fL;
+        float dN = dot(normalize(vNormal), dirL) - dot(viewMatrix[1].xyz, dirL);
+        c *= clamp(1.0 + ${MACCHIE.esposizione.toFixed(2)} * dN, 0.6, 1.3);
+      }
+    }
+#endif
     diffuseColor.rgb = c;
   }
 #else
@@ -644,6 +664,12 @@ ${ottaveGLSL(SUOLO.dettaglio.filter(([sc]) => sc >= 32), 'dettaglio')}
 ${ottaveGLSL(SUOLO.bordo, 'bordo')}
 ${ottaveGLSL(SUOLO.dettaglio, 'dettaglio')}
 ${ottaveGLSL(SUOLO.venature, 'venature')}
+#endif
+#ifdef SUOLO_GRANA
+    const float MACCHIE = ${MACCHIE.macchie.toFixed(2)};                // prova: macchie di colore ridotte (MACCHIE)
+    dettaglio *= MACCHIE;
+#else
+    const float MACCHIE = 1.0;
 #endif
     float roccia = sogliaSuolo(vStrati.x + bordo);
     vec3 cRoccia = mix(uRoccia, uRocciaScura, clamp(vStrati.w + venature, 0.0, 1.0)) * vStrati.z;
@@ -666,7 +692,7 @@ ${ottaveGLSL(SUOLO.venature, 'venature')}
         float r1 = rumoreSuolo(p, 32.0), r2 = rumoreSuolo(p, 8.0);
         float r3 = dist < 400.0 ? rumoreSuolo(p, 2.0) : 0.5, r4 = 1.0 - r1;
         float terra = smoothstep(0.62, 0.78, r1 * 0.6 + r2 * 0.4) * prato;
-        cPrato = mix(cPrato, vec3(0.19, 0.125, 0.06) * (0.8 + 0.4 * r3), terra * 0.5);
+        cPrato = mix(cPrato, vec3(0.19, 0.125, 0.06) * (0.8 + 0.4 * r3), terra * 0.5 * MACCHIE);
         if (suoloV > 0.01) {
           // Lettiera un po' meno cupa e con le chiazze chiare più marcate (richiesta dell'utente: nel bosco a Prima
           // il suolo era una massa nera unica): chiaro da 0,06 a 0,085, chiazze scure da 0,003 a 0,006 e meno estese.
@@ -821,9 +847,9 @@ ${ottaveGLSL(SUOLO.venature, 'venature')}
         if (vicinoP > 0.0 && prato > 0.01) {
           float r5 = rumoreSuolo(p, 4.0), r6 = rumoreSuolo(p + 37.0, 16.0);
           float aperto = (1.0 - vSuolo.x) * (1.0 - vSuolo.z);
-          cPrato = mix(cPrato, vec3(0.30, 0.23, 0.07), smoothstep(0.58, 0.82, r6) * 0.4 * prato * aperto * vicinoP);
-          cPrato = mix(cPrato, vec3(0.035, 0.08, 0.02), smoothstep(0.55, 0.8, r5 * 0.6 + r2 * 0.4) * 0.35 * prato * aperto * vicinoP);
-          cPrato *= mix(1.0, 0.62 + 0.76 * r5, prato * vicinoP);
+          cPrato = mix(cPrato, vec3(0.30, 0.23, 0.07), smoothstep(0.58, 0.82, r6) * 0.4 * prato * aperto * vicinoP * MACCHIE);
+          cPrato = mix(cPrato, vec3(0.035, 0.08, 0.02), smoothstep(0.55, 0.8, r5 * 0.6 + r2 * 0.4) * 0.35 * prato * aperto * vicinoP * MACCHIE);
+          cPrato *= mix(1.0, 0.62 + 0.76 * r5, prato * vicinoP * MACCHIE);
         }
 
       }
@@ -1073,6 +1099,7 @@ function* buildSurfaceMondo(heights, cols, rows, cell, half, colore, centro, mag
   // Il colore usa la pendenza su ~60 m (come l'orizzonte vicino): con quella fine il blocco veniva più roccioso
   // dei dintorni e si vedeva il riquadro. La luce usa le normali fini.
   const k = Math.max(1, Math.round(COLORI_MONDO.scalaPendenza / (2 * cell)));
+  const kValle = Math.max(1, Math.round(MACCHIE.raggio / cell));
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const i = r * cols + c;
@@ -1088,6 +1115,16 @@ function* buildSurfaceMondo(heights, cols, rows, cell, half, colore, centro, mag
       col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b;
       bas[i * 3] = S.base.r; bas[i * 3 + 1] = S.base.g; bas[i * 3 + 2] = S.base.b;
       str[i * 4] = S.roccia; str[i * 4 + 1] = S.neve; str[i * 4 + 2] = S.variazione; str[i * 4 + 3] = S.tono;
+      if (SUOLO_PROVA) {
+        // Prova (MACCHIE.valle): fondovalle un po' più scuri, da quanto il punto sta sotto la media dei dintorni. Sfuma
+        // verso il bordo del blocco (gli anelli non lo hanno).
+        const kv = kValle, h0 = heights[i];
+        const media = (H(c + kv, r) + H(c - kv, r) + H(c, r + kv) + H(c, r - kv)
+          + H(c + kv, r + kv) + H(c - kv, r - kv) + H(c + kv, r - kv) + H(c - kv, r + kv)) / 8;
+        const f = 1 - MACCHIE.valle * smoothstep(MACCHIE.conca[0], MACCHIE.conca[1], media - h0) * (1 - bordo);
+        for (let q = 0; q < 3; q++) { col[i * 3 + q] *= f; bas[i * 3 + q] *= f; }
+        str[i * 4 + 2] *= f;
+      }
     }
     if (r % RIGHE_PEZZO === RIGHE_PEZZO - 1) yield;
   }
