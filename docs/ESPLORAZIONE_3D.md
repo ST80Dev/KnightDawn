@@ -5892,3 +5892,20 @@ triangoli, 1 936 → 1 958 ms; borgo 123,8 → 123,8 chiamate, 599 → 611 mila 
 giro precedente +2 %: rumore della grafica software [Probabile]). Queste misure sono di prima della taratura finale delle
 macchie: nel bosco ora ~900 minuti in più, ~20 triangoli l'uno (stima: ~+18 mila triangoli). I ms veri della GPU vanno
 misurati sulla scheda (F4).
+
+## Terreno lontano: meno macchie, ombreggiatura dalla forma (05/12/2026) — in prova con `&suolo=prova`
+
+Richiesta dell'utente (campo aperto): «stonano le texture a macchia in lontananza: nel chiaro/giallo troppe macchie più
+scure e nel verde idem. Meglio diminuirle e prediligere ombreggiature coerenti col terreno, più nette». Solo con
+`&suolo=prova` (`MACCHIE` in `js/3d/terrain.js`):
+- macchie di colore cotte (ottave del dettaglio, terra nuda a 8–32 m, chiazze ocra e cupe a 4–16 m, luminosità a 4 m)
+  al 40 % (`MACCHIE.macchie`), anche negli anelli dell'orizzonte; la variazione fine entro 30 m resta;
+- esposizione: il pendio al sole schiarisce e quello in ombra scurisce rispetto al piano (`MACCHIE.esposizione`; il
+  piano non cambia a nessuna ora), nel blocco e negli anelli;
+- fondovalle fino al 16 % più scuri, da quanto il punto sta sotto la media dei dintorni su 40 m (calcolato al caricamento
+  nel colore per vertice: nessun costo per pixel; sfuma al bordo del blocco).
+- Misura (headless, rendering software, ms per fotogramma; il confronto che isola questo lavoro è `main` con
+  `&suolo=prova` → ramo con `&suolo=prova`): partenza 362 → 354–370, bosco 459 → 436: nella variabilità della misura.
+  Togliere ottave non fa guadagnare ms per fotogramma: il colore è cotto una volta al caricamento (blocco e anelli).
+  Il rallentamento di `&suolo=prova` rispetto a senza (partenza 303 → 354–370, bosco 398 → 436) viene dalla prova del
+  contatto e del manto d'erba, già in main.
