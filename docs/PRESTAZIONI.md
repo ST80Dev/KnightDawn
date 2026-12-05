@@ -547,3 +547,24 @@ cespuglio senza le schegge del bordo, che a quella distanza non arrivano a un pi
 registrati e riletti, così i ciuffi restano negli stessi posti e il passaggio a 60 m non fa saltare la forma; le altre 19
 specie restano identiche al bit (verifica in Node). Triangoli per cespuglio 124/132 → 80. Headless nel bosco, media di 8
 direzioni: cespugli medi 52 → 34 mila triangoli, totale 836 → 818 mila (−2 %), chiamate 144 → 146 (un livello in più).
+
+### Erba corta e oggetti minuti della prova del suolo (05/12/2026)
+
+Misura di main dopo #491–#502: senza `&suolo=prova` nulla cambia (chiamate e triangoli come il 04/12); con il flag la
+vegetazione costa in headless +23 % nel bosco e +49 % nel borgo (erba corta #495, oggetti minuti #491). Leve decise dal
+cardine, tutte solo con il flag: erba corta entro 10 m (prima 14; minimo dei 10–15 chiesti dall'utente) con il cerchio
+5 m avanti lungo lo sguardo (centrato sulla camera finiva ~5 m davanti al cavaliere) e più rada da 6 m; ciuffi più stretti
+(0,9–1,1 invece di 1,2–1,7); oggetti minuti entro 30 m (prima 45). Headless, flag acceso, main e branch alternati due
+volte, media di 8 direzioni con l'erba vicina rifatta per ogni direzione:
+
+| | main | branch |
+|---|---|---|
+| bosco: triangoli vegetazione | 599 mila | **560 mila** |
+| bosco: ms erba / minuti (soli) | 16,5 / 18 | **14 / 9** |
+| bosco: ms vegetazione in tutto | 207 | 218 (rumore ±7 %) |
+| borgo: triangoli vegetazione | 278 mila | **241 mila** |
+| borgo: ms erba / minuti (soli) | 40 / 7 | 38 / **4** |
+| borgo: ms vegetazione in tutto | 112 | 110 |
+
+I minuti si dimezzano; l'erba quasi non cala (i ciuffi vicinissimi restano) e il totale della vegetazione resta nel rumore
+di swiftshader: l'obiettivo del +10 % sul senza flag non è dimostrato. Decide la misura GPU dell'utente.
