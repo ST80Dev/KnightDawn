@@ -126,7 +126,10 @@ function contesto(def, extra) {
     // Lotto 8: la casata A è alleata della C, che ha la sede a 6 km.
     // Lotto 8: un approdo a 1,5 km, l'altra riva a 800 m d'acqua.
     trovaApprodo: () => ({ x: 1500, z: 0, tipo: 'approdo', id: '0.a', passaggio: 'traghetto', altra: { x: 1500, z: 800, tipo: 'approdo', id: '0.b' } }),
-    alleatiDi: (id) => (id === 'casata.A' ? ['casata.C'] : []), sedeDi: (id) => (id === 'casata.C' ? { id: 'L9', x: 6000, z: 0 } : null),
+    alleatiDi: (id) => (id === 'casata.A' ? ['casata.C'] : []),
+    // Lotto 8: la casata A ha un altro castello a 9 km, collegato da strade da carro.
+    luoghiDi: (id) => (id === 'casata.A' ? [{ id: 'L1', x: 0, z: 0 }, { id: 'L7', x: 9000, z: 0 }] : []),
+    corteoPossibile: () => true, nomeLuogo: (id) => (id === 'L7' ? 'Castel Prova' : null), sedeDi: (id) => (id === 'casata.C' ? { id: 'L9', x: 6000, z: 0 } : null),
   }), extra || {});
 }
 
@@ -190,6 +193,17 @@ function struttura(def) {
     if (t.dove && t.dove.luogo === 'alleato' && !(t.dove.porta && conAlleato)) err(id, `tappa ${tid}: «luogo: alleato» vuole una porta e offerta.alleato`);
   }
   if (conAlleato && !Object.values(tappe).some(t => t.dove && t.dove.luogo === 'alleato')) err(id, 'offerta.alleato senza una tappa alla sede dell\'alleata');
+  // Lotto 8: il corteo (offerta.corteo ↔ una tappa di scorta al corteo, committente di casata).
+  const conCorteo = !!(def.offerta && def.offerta.corteo);
+  if (conCorteo && def.committente !== 'casata') err(id, 'offerta.corteo senza committente di casata');
+  if (conCorteo && !(def.offerta.corteo.entro > 0 && def.offerta.corteo.entro <= 40000)) err(id, 'offerta.corteo: serve «entro» (m), al più 40 km');
+  if (conCorteo !== Object.values(tappe).some(t => t.dove && t.dove.corteo)) err(id, 'offerta.corteo e la tappa di scorta al corteo vanno insieme');
+  for (const [tid, t] of Object.entries(tappe)) {
+    if (t.dove && t.dove.corteo && !t.dove.scorta) err(id, `tappa ${tid}: «corteo» va con «scorta»`);
+    if (t.dove && t.dove.luogo === 'corteo' && !(t.dove.porta && conCorteo)) err(id, `tappa ${tid}: «luogo: corteo» vuole una porta e offerta.corteo`);
+    if (t.tratto != null && !(t.dove.scorta && t.tratto >= 1000 && t.tratto <= 8000 && t.esiti && t.esiti.tratto)) err(id, `tappa ${tid}: «tratto» (1–8 km) va con la scorta e l'esito «tratto»`);
+  }
+  if (!conCorteo && JSON.stringify(def, (k, v) => (typeof v === 'function' ? undefined : v)).includes('{metaCorteo}')) err(id, '{metaCorteo} senza offerta.corteo');
   for (const t0 of [].concat(def.inizio)) {
     if (!tappe[t0]) err(id, `tappa d'inizio «${t0}» inesistente`);
     else if (tappe[t0].dove.qui) err(id, 'una tappa d\'inizio non può essere «qui»');
@@ -209,10 +223,11 @@ function struttura(def) {
     if (dove.notizia && !(def.offerta && def.offerta.notizia)) err(id, `tappa ${tid}: va al luogo di una notizia, ma l'offerta non ne chiede una`);
     if (dove.scorta) {
       const e = t.esiti || {};
-      const servono = ['arrivato', 'sparito', 'abbandonato', 'ricomincia', ...(dove.insegui ? ['raggiunto'] : [])];
+      // Lotto 8: il corteo non «ricomincia» (rinasce da sé dopo un caricamento).
+      const servono = ['arrivato', 'sparito', 'abbandonato', ...(dove.corteo ? [] : ['ricomincia']), ...(dove.insegui ? ['raggiunto'] : [])];
       for (const k of servono) if (!e[k]) err(id, `tappa ${tid}: la scorta non dice dove va con «${k}»`);
       for (const [k, d] of Object.entries(e)) {
-        if (![...servono, ...(dove.insegui ? [] : ['agguato'])].includes(k)) err(id, `tappa ${tid}: esito di scorta sconosciuto «${k}»`);
+        if (![...servono, ...(dove.insegui ? [] : ['agguato']), ...(t.tratto ? ['tratto'] : [])].includes(k)) err(id, `tappa ${tid}: esito di scorta sconosciuto «${k}»`);
         if (!FINI.has(d) && !tappe[d]) err(id, `tappa ${tid}: esito «${k}» verso «${d}» inesistente`);
       }
       if (e.ricomincia && tappe[e.ricomincia] && !tappe[e.ricomincia].dove.carro) err(id, `tappa ${tid}: «ricomincia» deve tornare a una tappa che trova un carro`);
@@ -578,6 +593,9 @@ async function mondi(semi) {
         base.guerraDi = (id) => { const r = f.rivali(id)[0]; return r ? { id: 'g.' + id, contro: r } : null; };
         // Lotto 8: alleanze e sedi vere (come sedeDiCasata in main.js).
         base.alleatiDi = (id) => f.alleati(id);
+        // Lotto 8: i castelli della casata; le strade da carro le sa solo carri3d.js: qui basta la rete di viaggio.
+        base.luoghiDi = (id) => (f.perId.get(id)?.rocche ?? []).map(n => carta.luoghi.find(q => q.id === n)).filter(Boolean).map(l => ({ id: 'l' + l.id, x: l.x, z: l.z }));
+        base.corteoPossibile = (a, b) => raggiungibile(a, b);
         base.trovaApprodo = (entro, da) => Incarichi.approdoVicino(carta.traghetti, entro, da, (q) => raggiungibile(da, q));
         base.sedeDi = (id) => { const c = f.perId.get(id), l = c && carta.luoghi.find(q => q.id === c.sede); return l ? { id: 'l' + l.id, x: l.x, z: l.z } : null; };
         // G4: il fatto di una notizia nel luogo abitato più vicino oltre 1,5 km (le casate di lì e di qui coinvolte).
@@ -606,6 +624,7 @@ async function mondi(semi) {
           if (t.dove.notizia) mete.push(Incarichi._notiziaPer(def, ctx));
           if (t.dove.covo) mete.push(Incarichi.covoVicino(ctx, t.dove.entro, luogo));
           if (t.dove.luogo === 'alleato') mete.push(Incarichi.chiPer(def, ctx).alleato.sede);
+          if (t.dove.corteo) mete.push(Incarichi.chiPer(def, ctx).corteo.a);
           if (t.dove.approdo === true) { const ap = ctx.trovaApprodo(t.dove.entro, luogo); mete.push(ap); if (Object.values(def.tappe).some(u => u.dove.approdo === 'altra')) mete.push(ap.altra); }
           if (t.dove.porta && t.dove.luogo === 'partenza') mete.push(p);
         }
@@ -928,6 +947,48 @@ function approdiIncarichi() {
   return [`Approdi: ${righe.join(', ')}${errori.length > n0 ? ' (ERRORI)' : ''}`];
 }
 
+// ─── 14. Lotto 8: il corteo del signore ──────────────────────────────────────────────────────────────────────────
+// Senza un altro castello raggiungibile non si offre; la chiave del corteo; finché il corteo non c'è si aspetta;
+// 'perduto' → sparito; un incarico chiuso male mette la chiave fra i cortei da far sparire.
+function corteoIncarichi() {
+  const righe = [], n0 = errori.length;
+  const fw = Incarichi._inFinestra; Incarichi._inFinestra = () => true;
+  try {
+    for (const def of Object.values(Incarichi.catalogo).filter(d => d.offerta && d.offerta.corteo)) {
+      preparaFase(def.fase, STATI_FASE[def.fase].at(-1)); defCorrente = def; oraOfferta();
+      if (!Incarichi.offribile(def, contesto(def))) { err(def.id, 'non si offre neanche con un altro castello'); continue; }
+      if (Incarichi.offribile(def, contesto(def, { corteoPossibile: () => false }))) err(def.id, 'si offre senza strade da carro');
+      if (Incarichi.offribile(def, contesto(def, { luoghiDi: () => [{ id: 'L1', x: 0, z: 0 }] }))) err(def.id, 'si offre senza un altro castello');
+      const ctx = contesto(def), ist = Incarichi.accetta(def.id, ctx);
+      if (!ist || !ist.corteo || ist.corteo.a.id !== 'L7' || typeof ist.carro !== 'string') { err(def.id, 'accetta: corteo e chiave'); continue; }
+      if (!Incarichi.testo(def.offerta.testo, Incarichi.chiPer(def, ctx)).includes('Castel Prova')) err(def.id, '{metaCorteo} non diventa il nome della meta');
+      const tid = Incarichi.scortaDi(ist);
+      if (Incarichi.scortaTick(ist, { esito: null, metri: Infinity, distanza: Infinity }, ctx) !== null || Incarichi.scortaDi(ist) !== tid) err(def.id, 'senza corteo la scorta non aspetta');
+      Incarichi.scortaTick(ist, { esito: 'in viaggio', metri: 9000, distanza: 20 }, ctx);
+      if (ist.metri0 !== 9000) err(def.id, 'la strada del corteo non è misurata al primo passo');
+      // Con «tratto»: l'agguato non prima di metà tratto; finito il tratto, la tappa del tratto; la porta della meta.
+      const tv = def.tappe[tid];
+      if (tv.tratto) {
+        const salva = JSON.parse(JSON.stringify(ist));
+        ist.agguatoPrevisto = false;
+        if (Incarichi.scortaTick(ist, { esito: 'in viaggio', metri: 9000 - tv.tratto / 2 + 10, distanza: 20 }, ctx)) err(def.id, 'agguato prima di metà tratto');
+        if (Incarichi.scortaTick(ist, { esito: 'in viaggio', metri: 9000 - tv.tratto, distanza: 20 }, ctx) !== 'tratto') err(def.id, 'finito il tratto non succede niente');
+        const [tm] = Object.entries(def.tappe).find(([, t]) => t.dove.luogo === 'corteo') || [];
+        if (!tm || !Incarichi.tappeAllaPorta('palazzo', { id: 'L7', x: 9000, z: 0 }).length && !ist.aperte.length) err(def.id, 'manca la porta della meta');
+        if (tm && Incarichi.metaDi(ist, tm)?.id !== 'L7') err(def.id, 'la porta della meta non è il castello del corteo');
+        Object.assign(ist, salva);
+      }
+      const chiave = ist.carro;
+      Incarichi.scortaTick(ist, { esito: 'perduto', metri: 5000, distanza: 20 }, ctx);
+      if (Incarichi.attivi.includes(ist) || !Incarichi.corteiPerduti.includes(chiave)) err(def.id, 'corteo perduto: l\'incarico non fallisce o il corteo non sparisce');
+      Incarichi.corteiPerduti.length = 0;
+      righe.push(def.id);
+      Incarichi.reset();
+    }
+  } finally { Incarichi._inFinestra = fw; Incarichi.reset(); Incarichi.corteiPerduti.length = 0; }
+  return [`Corteo: ${righe.join(', ')}${errori.length > n0 ? ' (ERRORI)' : ''}`];
+}
+
 // ─── Esecuzione ──────────────────────────────────────────────────────────────
 (async () => {
   const { gradoDi } = await import(path.join(RADICE, 'js/mondo/fazioni.js'));
@@ -961,6 +1022,7 @@ function approdiIncarichi() {
   righe.push(...seguitoIncarichi());
   righe.push(...alleatiIncarichi());
   righe.push(...approdiIncarichi());
+  righe.push(...corteoIncarichi());
   const cas = eventiCasuali();
   righe.push('', ...risalita());
   if (MONDI) righe.push(...await mondi(MONDI.split(',').map(Number)));

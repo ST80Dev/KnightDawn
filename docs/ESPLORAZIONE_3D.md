@@ -4315,6 +4315,20 @@ lontano; false se non c'è più); `carri.esito(id)` → 'in viaggio' | 'arrivato
 L'arrivo a una rocca o a un villaggio lo toglie comunque: è la fine della scorta. Provato in Node: un carro trattenuto
 resta vivo con il cavaliere a 7 km e dopo un riposo, e arriva dopo 2 ore di Scena.
 
+**Corteo di un incarico** (05/12/2026, «scorta del signore», sessione Incarichi, via libera del cardine):
+`carri.parti({ id, da, a, tipo, blasone })` fa partire un veicolo da un luogo a un altro scelto (`da`/`a`: id di
+`carta.luoghi`, anche `'l<n>'`, o `{ x, z }` del mondo) lungo il percorso più breve sulle strade da carro (grafo delle
+rotte: incroci e innesti a T nei due sensi; le carrarecce costano ×1,4). `id` è la chiave dell'incarico: con un id già
+vivo non fa nulla; nuovo o dopo un caricamento, il corteo nasce sul percorso nel punto più vicino al cavaliere. È
+trattenuto (non muore per la distanza né al riposo), non aspetta nessuno; la carrozza va al 90 % del passo. `blasone`
+(`casate.perId.get(id).blasone`): livrea dallo smalto del campo, crini del cavallo di scorta da quello della pezza.
+Restituisce l'id, o null se A e B non sono collegati. Poi `vicini` (id = chiave, `corteo: true`, `verso` = la meta finale
+e la strada che manca su tutto il percorso), `esito` → 'in viaggio' | 'arrivato' | 'perduto', `carri.perdi(id)` (agguato
+perso); `carri.collegati(da, a)` → sì/no senza creare veicoli (per offrire l'incarico solo dove si può). Prova fuori dalla Storia: `&corteo=A,B[,tipo]`. Misure (seme 570549, Node): percorso trovato per 34 luoghi su 35
+(il 7 non ha strade da carro entro 300 m), 0,6 ms in media e 3 ms al peggio per il calcolo; un viaggio di 46 km arriva in
+57 000 s di Scena; ripreso da un sistema nuovo a 17 m dal cavaliere. Costo in vista (headless, stessa inquadratura): una
+carrozza a 3 cavalli e scorta **+4 chiamate, +6506 triangoli**; nessuno quando non c'è un corteo.
+
 ### Viandanti a piedi (29/11/2026) — fatto, da provare
 
 > Dalla sessione cardine, deciso dall'utente: «vedere qualcosa di umano quasi sempre lungo le strade». Codice in
@@ -5892,6 +5906,26 @@ triangoli, 1 936 → 1 958 ms; borgo 123,8 → 123,8 chiamate, 599 → 611 mila 
 giro precedente +2 %: rumore della grafica software [Probabile]). Queste misure sono di prima della taratura finale delle
 macchie: nel bosco ora ~900 minuti in più, ~20 triangoli l'uno (stima: ~+18 mila triangoli). I ms veri della GPU vanno
 misurati sulla scheda (F4).
+
+## Terreno vicino: erba corta a macchie entro 14 m (05/12/2026) — in prova con `&suolo=prova`
+
+Punto 3 del terreno vicino: il piano del prato dove si guarda è coperto da ciuffi bassi e larghi (alti 0,28–0,45, larghi
+1,2–1,7 volte un ciuffo normale), istanze in più della mesh dell'erba (vegetazione3d.js `CORTA`, vegetazione.js
+`V.corta`): nessuna chiamata di disegno in più. Una cella ogni 0,5 m entro 14 m, dove c'è prato (`D.erba`), con densità a
+macchie di ~4 m da piena a quasi nulla (0,06): fitta in una, rada o assente nell'altra; sfuma negli ultimi 4 m. La base
+prende il colore del suolo come gli altri ciuffi (contatto).
+
+Misure. Node, entro 14 m: prato 42500,53500 1 245 ciuffi, borgo 60014,73868 1 153, landa 34150,26450 430, bosco 59500,44500
+379. Headless (swiftshader, 1280×720, 8 direzioni, due giri), main → punti 2 e 3 insieme:
+
+| Punto | Chiamate | Triangoli | ms (swiftshader) |
+|---|---|---|---|
+| bosco 59500,44500 | 81,9 → 81,9 | 810 → 880 mila (+8,6 %) | 1 890 → 2 053 (+9 %) |
+| borgo 60014,73868 | 123,8 → 123,8 | 599 → 661 mila (+10 %) | 1 423 → 1 742 (+22 %) |
+| prato 42500,53500 | 86,5 → 86,5 | 886 → 960 mila (+8 %) | 1 736 → 2 214 (+27 %) |
+
+Nella grafica software il costo segue i pixel: l'erba corta copre gran parte del primo piano. Sulla scheda vera va
+misurato con F4 (gruppo «veg. erba»); se pesa, si riduce `CORTA.raggio` (14 → 10 m: circa metà dei ciuffi) o la densità.
 
 ## Terreno lontano: meno macchie, ombreggiatura dalla forma (05/12/2026) — in prova con `&suolo=prova`
 

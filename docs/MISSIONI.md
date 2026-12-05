@@ -511,8 +511,24 @@ sezione 13. Approdi entro 6 km: 15–42 luoghi per mondo su 3 semi (l'altra riva
 | `errante.passaggio` | azione | 1 | locanda ovunque, 30 %, per luogo, approdo entro 6 km | la vecchia da portare all'altra riva: il barcaiolo chiede il doppio (3 oro, o Volontà −8) → l'altra riva | 2 oro, Onore +1 |
 | `errante.barcaiolo` | azione | 2 | locanda ovunque, 30 %, per luogo, approdo entro 6 km | il barcaiolo sparito: orme (70 %, se no il canneto, Forza −12) → contrabbandieri: predone o 6 oro | 5 oro, Onore +1 |
 
+### Lotto 8: la scorta del signore
+
+Motore: `offerta.corteo = { entro }` (committente 'casata'): si offre solo se la casata del luogo ha un altro castello
+entro `entro` m collegato da strade da carro (`ctx.luoghiDi(id)`, `ctx.corteoPossibile(a, b)` = `carri.collegati` della
+sessione Veicoli; il più vicino); `{metaCorteo}` = il nome della meta. Tappa `dove: { scorta: true, corteo: true, lontano }`:
+il motore 3D fa partire il corteo con `carri.parti({ id: ist.carro, da, a, tipo: 'carrozza', blasone })` (anche dopo un
+caricamento: rinasce vicino al cavaliere), poi vicini / esito come la scorta; niente «ricomincia»; 'perduto' = sparito;
+`tratto` (m) sulla tappa di scorta: dopo quei metri di strada esito 'tratto' (le strade fra castelli sono di 17–46 km:
+si scorta il tratto più esposto, poi `dove: { porta, luogo: 'corteo' }` = il palazzo della meta, sulla Carta);
+chiuso male (fallito, rinunciato, annullato) → `Incarichi.corteiPerduti` → `carri.perdi`. Se il corteo non parte,
+l'incarico si annulla senza costi. Verifica: sezione 14; nei mondi la strada da carro è stimata con la rete di viaggio
+(21–24 luoghi per mondo su 3 semi, meta fino a ~25 km).
+
+| Incarico | Genere | Rischio | Offerta | Trama | Ricompensa |
+|---|---|---|---|---|---|
+| `errante.corteo` | azione | 3 | palazzo di un borgo, 30 %, di giorno, casata con un altro castello entro 30 km | scortare la carrozza della signora per 3 km di strada (agguato 60 % a metà: soldati, o il loro capo con Volontà −10, cavaliere) → la signora congeda (il resto sulla Carta) → palazzo della meta: inchinarsi, o rifiutare la borsa (Onore +1, niente oro); se il corteo arriva prima, l'arrivo | 16 oro, stima +1 (fallito: −1) |
+
 ### Lotti successivi (proposta)
 
-- **Lotto 8, resto**: scorta del signore (sessione Veicoli: `carri.parti({ da, a, tipo, casata })`, proposta al cardine).
 - **Eventi casuali, secondo giro**: alle porte dei villaggi (mulino, ovile), eventi legati alla stima delle casate, a
   piedi nella Scena fuori dai luoghi (da concordare con G2).

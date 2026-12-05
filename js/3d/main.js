@@ -1808,6 +1808,11 @@ function annunciaLuoghi(x, z) {
       testo: `Più avanti, ${dir}, si scorge ${nome}.` });
   }
 }
+/** I luoghi (rocche) di una casata come luoghi degli incarichi: [{ id: 'l<n>', x, z }]. */
+function luoghiDiCasata(id) {
+  const ids = casate?.perId.get(id)?.rocche ?? [];
+  return ids.map((n) => (carta?.luoghi ?? []).find((q) => q.id === n)).filter(Boolean).map((l) => ({ id: 'l' + l.id, x: l.x, z: l.z }));
+}
 /** La sede di una casata come luogo degli incarichi ({ id: 'l<n>', x, z }), o null. */
 function sedeDiCasata(id) {
   const sede = casate?.perId.get(id)?.sede;
@@ -1819,7 +1824,10 @@ const contestoEventi = () => ({ casata: nomeCasata(), luogo: luogoAperto, edific
   nomeCasata: (id) => casate?.perId.get(id)?.nome ?? id, fazione: _fazioneEvento ?? contestoFazione(),
   contratti: (id) => (inStoria() ? gradoDi(Knight.repDi(id)).contratti : 5),
   aiutaInGuerra: (id, punti) => aiutaInGuerra(id, punti),   // G4: effetto 'guerra.aiuto' degli incarichi (Incarichi lo applica)
-  alleatiDi: (id) => casate?.alleati(id) ?? [], sedeDi: sedeDiCasata, trovaApprodo,   // lotto 8: alleati (offerta.alleato) e approdi
+  alleatiDi: (id) => casate?.alleati(id) ?? [], sedeDi: sedeDiCasata, trovaApprodo,
+  // Lotto 8: il corteo del signore (carri3d.js, carri.collegati / parti): i luoghi della casata e il loro nome.
+  luoghiDi: luoghiDiCasata, nomeLuogo: nomeDiLuogoNotizie,
+  corteoPossibile: (a, b) => !!(carri && typeof carri.collegati === 'function' && carri.collegati(a.id, b.id)),   // lotto 8: alleati (offerta.alleato) e approdi
   traditore: _traditoreEvento, guerraDi: guerraDiCasata, notizie: notizieDelLuogo, saNotizia: (id) => { const f = News.sappi?.(id); if (f) conosciNomiSentiti(News.testoVero(f)); } });
 
 // Scrittoio (J): i fogli delle notizie che il cavaliere ha ricevuto, dal più recente. Mentre è aperto il gioco è fermo.
@@ -2380,9 +2388,21 @@ const _carriTrattenuti = new Set();
 function controllaScorte(ctx) {
   if (!carri) return;
   const legati = new Set();
+  // Lotto 8: i cortei degli incarichi chiusi male spariscono; quelli in corso partono (o rinascono dopo un caricamento).
+  for (const k of Incarichi.corteiPerduti.splice(0)) carri.perdi?.(k);
+  for (const ist of [...Incarichi.attivi]) {
+    if (!ist.corteo || !Incarichi.scortaDi(ist) || carri.esito(ist.carro) != null) continue;
+    const r = typeof carri.parti === 'function' ? carri.parti({ id: ist.carro, da: ist.corteo.da.id, a: ist.corteo.a.id, tipo: 'carrozza',
+      blasone: casate?.perId.get(ist.corteo.casata)?.blasone ?? null }) : null;
+    if (r == null) {
+      Incarichi.annulla(ist, 'impraticabile');
+      annotaCronaca(`Incarico lasciato senza colpa: ${Incarichi.def(ist.id).titolo}. Il corteo non è potuto partire.`);
+      salvaOra();
+    }
+  }
   for (const ist of [...Incarichi.attivi]) {
     if (!Incarichi.scortaDi(ist)) continue;
-    if (ist.carro != null && !ist.trattenuto) ist.trattenuto = carri.trattieni(ist.carro, true);
+    if (ist.carro != null && !ist.trattenuto && !ist.corteo) ist.trattenuto = carri.trattieni(ist.carro, true);   // il corteo è già trattenuto
     const c = ist.carro != null ? carri.vicini(knight.stato.x, knight.stato.z, SCORTA.cerca).find((v) => v.id === ist.carro) : null;
     const nome = Incarichi.scortaTick(ist, { esito: ist.carro != null ? carri.esito(ist.carro) : null,
       metri: c ? c.verso.metri : Infinity, distanza: c ? c.distanza : Infinity }, ctx);
@@ -4252,6 +4272,14 @@ function applicaMondo(p, scambio = false) {
     iniziale: !scambio,                    // al caricamento la Scena non si vede ancora: possono nascere anche vicino
   });
   ostacoli.push(carri);
+  // Prova del corteo di un incarico fuori dalla Storia: &corteo=A,B[,tipo] (id di carta.luoghi) fa partire un corteo da
+  // A a B con la livrea della casata di A; nasce sul percorso nel punto più vicino al cavaliere (con &centro=x,z).
+  if (PARAMETRI.has('corteo') && !carri.cortei.length) {
+    const [da, a, tipo] = PARAMETRI.get('corteo').split(',');
+    const r = carri.parti({ id: 'prova', da: Number(da), a: Number(a), tipo: tipo || 'carrozza',
+      blasone: casateBase?.perLuogo?.(Number(da))?.blasone ?? null });
+    console.info(r ? `corteo di prova da ${da} a ${a}` : `corteo di prova: nessuna strada da carro da ${da} a ${a}`);
+  }
   scenaAttuale = p.desc;
   statPendenze = misuraPendenze(terrain);
   cieloScena.invalida();                   // ricalcola le luci
