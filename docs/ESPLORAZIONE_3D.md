@@ -5867,3 +5867,23 @@ triangoli, 1 936 → 1 958 ms; borgo 123,8 → 123,8 chiamate, 599 → 611 mila 
 giro precedente +2 %: rumore della grafica software [Probabile]). Queste misure sono di prima della taratura finale delle
 macchie: nel bosco ora ~900 minuti in più, ~20 triangoli l'uno (stima: ~+18 mila triangoli). I ms veri della GPU vanno
 misurati sulla scheda (F4).
+
+## Terreno vicino: erba corta a macchie entro 14 m (05/12/2026) — in prova con `&suolo=prova`
+
+Punto 3 del terreno vicino: il piano del prato dove si guarda è coperto da ciuffi bassi e larghi (alti 0,28–0,45, larghi
+1,2–1,7 volte un ciuffo normale), istanze in più della mesh dell'erba (vegetazione3d.js `CORTA`, vegetazione.js
+`V.corta`): nessuna chiamata di disegno in più. Una cella ogni 0,5 m entro 14 m, dove c'è prato (`D.erba`), con densità a
+macchie di ~4 m da piena a quasi nulla (0,06): fitta in una, rada o assente nell'altra; sfuma negli ultimi 4 m. La base
+prende il colore del suolo come gli altri ciuffi (contatto).
+
+Misure. Node, entro 14 m: prato 42500,53500 1 245 ciuffi, borgo 60014,73868 1 153, landa 34150,26450 430, bosco 59500,44500
+379. Headless (swiftshader, 1280×720, 8 direzioni, due giri), main → punti 2 e 3 insieme:
+
+| Punto | Chiamate | Triangoli | ms (swiftshader) |
+|---|---|---|---|
+| bosco 59500,44500 | 81,9 → 81,9 | 810 → 880 mila (+8,6 %) | 1 890 → 2 053 (+9 %) |
+| borgo 60014,73868 | 123,8 → 123,8 | 599 → 661 mila (+10 %) | 1 423 → 1 742 (+22 %) |
+| prato 42500,53500 | 86,5 → 86,5 | 886 → 960 mila (+8 %) | 1 736 → 2 214 (+27 %) |
+
+Nella grafica software il costo segue i pixel: l'erba corta copre gran parte del primo piano. Sulla scheda vera va
+misurato con F4 (gruppo «veg. erba»); se pesa, si riduce `CORTA.raggio` (14 → 10 m: circa metà dei ciuffi) o la densità.
