@@ -717,7 +717,38 @@ function mantello(m) {
     p.setZ(i, 1.1 * x * x - (0.004 + 0.034 * t) * (0.5 + 0.5 * Math.cos(fase)));
   }
   geo.computeVertexNormals();
-  return new THREE.Mesh(geo, m.mantello);
+  const mesh = new THREE.Mesh(geo, m.mantello);
+  // Drappeggio (collaudo dell'utente, 5/12/2026: in corsa e in sella era una lastra rigida, alta e staccata): il panno
+  // non ruota tutto insieme, si piega lungo la sua lunghezza come stoffa pesante. `ang`: quanto l'orlo va all'indietro
+  // (rad, la cima resta quasi verticale); `onda`: ampiezza dell'ondeggiare; `tempo` in s. Le righe dell'orlo seguono la
+  // curva calcolata riga per riga (15 righe, ~450 vertici: lavoro minimo).
+  const base = Float32Array.from(p.array), RIGHE = 15, COL = 29, L = 1.02 / (RIGHE - 1);
+  const ry = new Float32Array(RIGHE), rz = new Float32Array(RIGHE);
+  let ultimo = '';
+  mesh.userData.drappeggia = (ang, onda = 0, tempo = 0, curva = 1.4) => {
+    const chiave = `${ang.toFixed(3)}|${curva}|${(onda * Math.sin(tempo * 3.1)).toFixed(3)}`;
+    if (chiave === ultimo) return;
+    ultimo = chiave;
+    let y = 0, z = 0;
+    for (let r = 0; r < RIGHE; r++) {
+      const t = r / (RIGHE - 1);
+      ry[r] = y; rz[r] = z;
+      const th = ang * Math.pow(t + 0.5 / (RIGHE - 1), curva) + onda * t * Math.sin(tempo * 3.1 - t * 4.5);
+      y -= Math.cos(th) * L; z -= Math.sin(th) * L;
+    }
+    for (let i = 0; i < p.count; i++) {
+      const r = Math.floor(i / COL), t = r / (RIGHE - 1);
+      const by = base[i * 3 + 1] + t * 1.02;            // scarto dell'orlo rispetto alla sua riga (pieghe, angoli)
+      const u = base[i * 3] / 0.3;
+      const ondaX = onda * t * 0.6 * Math.sin(tempo * 2.3 + u * 2.2 - t * 3);   // un poco di moto anche di lato
+      p.array[i * 3 + 1] = ry[r] + by;
+      p.array[i * 3 + 2] = rz[r] + base[i * 3 + 2] + ondaX * 0.04;
+    }
+    p.needsUpdate = true;
+    geo.computeVertexNormals();
+    geo.computeBoundingSphere();
+  };
+  return mesh;
 }
 
 /**
@@ -1022,7 +1053,7 @@ function buildCorpoUnico(abito) {
   const tronco = [
     { y: 0.84, rx: 0.09, rz: 0.07 }, { y: 0.88, rx: 0.15, rz: 0.105 }, { y: 0.96, rx: 0.158, rz: 0.11 },
     { y: 1.05, rx: 0.148, rz: 0.104 }, { y: 1.15, rx: 0.153, rz: 0.113 }, { y: 1.25, rx: 0.163, rz: 0.124, cz: 0.006 },
-    { y: 1.31, rx: 0.172, rz: 0.122, cz: 0.005 }, { y: 1.36, rx: 0.215, rz: 0.115 }, { y: 1.40, rx: 0.234, rz: 0.106 },
+    { y: 1.29, rx: 0.17, rz: 0.123, cz: 0.005 }, { y: 1.345, rx: 0.205, rz: 0.118 }, { y: 1.37, rx: 0.222, rz: 0.113 }, { y: 1.40, rx: 0.234, rz: 0.106 },
     { y: 1.43, rx: 0.23, rz: 0.097 }, { y: 1.455, rx: 0.205, rz: 0.088 }, { y: 1.472, rx: 0.155, rz: 0.08 },
     { y: 1.487, rx: 0.1, rz: 0.073 }, { y: 1.502, rx: 0.08, rz: 0.07, cz: 0.004 }, { y: 1.52, rx: 0.07, rz: 0.066, cz: 0.004 },
   ].map((a) => ({ ...a, n: a.y > 1.0 && a.y < 1.33 ? 2.5 : 2.2 }));
@@ -1102,12 +1133,15 @@ function buildCorpoUnico(abito) {
       { y: Y_SPALLA - 0.18, rx: 0.058, rz: 0.062 }, { y: Y_GOMITO, rx: 0.05, rz: 0.054 },
       { y: Y_GOMITO - 0.07, rx: 0.054, rz: 0.056 }, { y: Y_GOMITO - 0.16, rx: 0.045, rz: 0.046 },
       { y: Y_POLSO + 0.025, rx: 0.042, rz: 0.042 }, { y: Y_POLSO + 0.01, rx: 0.03, rz: 0.03 },
-      { y: Y_POLSO - 0.02, rx: 0.028, rz: 0.042, cz: 0.008 }, { y: Y_POLSO - 0.07, rx: 0.026, rz: 0.045, cz: 0.012 },
-      { y: Y_POLSO - 0.1, rx: 0.02, rz: 0.03, cz: 0.012 },
+      // pugno chiuso (collaudo, 5/12/2026: le mani non si leggevano): palmo largo, nocche in avanti, chiuso sotto; regge
+      // torcia, redini, arma e scudo
+      { y: Y_POLSO - 0.015, rx: 0.033, rz: 0.044, cz: 0.008 }, { y: Y_POLSO - 0.045, rx: 0.037, rz: 0.05, cz: 0.012 },
+      { y: Y_POLSO - 0.075, rx: 0.035, rz: 0.049, cz: 0.013 }, { y: Y_POLSO - 0.098, rx: 0.024, rz: 0.034, cz: 0.012 },
     ].map((a) => ({ ...a, cx: x * (1 - 0.05 * THREE.MathUtils.clamp((a.y - Y_GOMITO) / 0.15, 0, 1)) }));
     B.solido(anelliBraccio, { seg: 12, peso: pesoBraccio,
       colore: (px, y) => (y < Y_POLSO + 0.012 ? mano : y < Y_POLSO + 0.035 ? (liv >= 2 ? mano : orlo) : stoffa) });
-    B.ellissoide([x, Y_POLSO - 0.055, 0.04], [0.012, 0.025, 0.012], { seg: 6, anelli: 4, peso: uno(b.mano), colore: () => mano });  // pollice
+    B.ellissoide([x, Y_POLSO - 0.05, 0.05], [0.014, 0.026, 0.014], { seg: 6, anelli: 4, peso: uno(b.mano), colore: () => mano });  // pollice
+    B.ellissoide([x, Y_POLSO - 0.068, 0.052], [0.033, 0.02, 0.016], { seg: 8, anelli: 4, peso: uno(b.mano), colore: () => mano });  // nocche
     if (liv >= 4) {
       // bracciale e cannone di piastra, cubitiera al gomito, spallaccio a due lame che segue spalla e busto
       F.solido(piu(anelliBraccio.filter((a) => a.y <= Y_SPALLA - 0.05 && a.y >= Y_GOMITO + 0.02), 0.01), { seg: 12, aperto: true,
@@ -1307,9 +1341,23 @@ function buildCorpoUnico(abito) {
   // ── Pezzi rigidi: stemma sul petto, armi, scudo, mantello, speroni, torcia ──
   let petto = null;
   if (liv >= 2) {
-    const geo = new THREE.PlaneGeometry(0.17, 0.2, 6, 1);
-    geo.translate(0, 0.25, 0.137);
-    petto = new THREE.Mesh(incurva(geo, 1.4), m.stemmaPetto);
+    // Stemma sul petto, adagiato sulla sopravveste (collaudo, 5/12/2026: era dietro la stoffa e se ne vedeva solo un
+    // pezzo): ogni vertice sta 4 mm davanti alla superficie della sopravveste a quella quota (anelli del tronco + 16 mm).
+    const geo = new THREE.PlaneGeometry(0.16, 0.19, 8, 6);
+    geo.translate(0, 0.245, 0);
+    const pp = geo.attributes.position;
+    const sotto = [...tronco].sort((a, b) => a.y - b.y);
+    for (let i = 0; i < pp.count; i++) {
+      const x = pp.getX(i), y = pp.getY(i) + Y_BUSTO;
+      let k = sotto.findIndex((a) => a.y >= y);
+      if (k <= 0) k = Math.max(1, k < 0 ? sotto.length - 1 : 1);
+      const a = sotto[k - 1], b = sotto[k], f = THREE.MathUtils.clamp((y - a.y) / (b.y - a.y), 0, 1);
+      const rx = THREE.MathUtils.lerp(a.rx, b.rx, f) + 0.014, rz = THREE.MathUtils.lerp(a.rz, b.rz, f) + 0.016;
+      const cz = THREE.MathUtils.lerp(a.cz ?? 0, b.cz ?? 0, f), n = THREE.MathUtils.lerp(a.n ?? 2, b.n ?? 2, f);
+      pp.setZ(i, cz + rz * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(x) / rx, n)), 1 / n) + 0.004);
+    }
+    geo.computeVertexNormals();
+    petto = new THREE.Mesh(geo, m.stemmaPetto);
     busto.add(petto);
   }
   let scudoStemma = null;
@@ -1336,11 +1384,11 @@ function buildCorpoUnico(abito) {
   const torcia = torciaInMano(m);
   torcia.g.position.set(0, -0.06, 0.012);                    // il manico passa nel pugno (più corto di quello a pezzi)
   braccioD.mano.add(torcia.g);
-  const attaccoMantello = osso(0, 0.46, -0.1);
+  const attaccoMantello = osso(0, 0.445, -0.092);   // più basso e vicino alla schiena (collaudo, 5/12/2026)
   if (liv >= 3) {                                             // mantello dall'Esperto: l'Errante è più spoglio
     const mt = mantello(m);
     mt.scale.x = 0.82;                                         // spalle più strette del modello a pezzi
-    mt.rotation.x = 0.16;                                      // scende un po' all'indietro: la falda non lo buca
+    mt.rotation.x = 0.1;                                       // scende appena all'indietro: il drappeggio fa il resto
     mt.scale.y = liv >= 6 ? 1.2 : liv >= 5 ? 1 : 0.85;          // più corto per Esperto e Maestro, lungo per la Leggenda
     attaccoMantello.add(mt);
   }
@@ -1671,7 +1719,7 @@ export function createKnight(terrain, start = { x: 0, z: 0, direzione: Math.PI }
     mod.braccioS.spalla.rotation.x = -0.35 * k;
     mod.braccioS.spalla.rotation.z = 0.13;
     mod.braccioS.gomito.rotation.x = -0.9;
-    mod.mantello.rotation.x = 0.15 + 0.5 * k;
+    posaMantello(0.15 + 0.5 * k, 0);
   }
   function aggiornaScavalco(dt) {
     const S = stato.scavalco;
@@ -1889,8 +1937,8 @@ export function createKnight(terrain, start = { x: 0, z: 0, direzione: Math.PI }
     if (mod.torcia.g.visible) posaTorcia(0.5 + 0.12 * ampBraccia * s);
 
     // Mantello: si solleva all'indietro con la velocità e sventola col passo
-    mod.mantello.rotation.x = 0.05 + passoF * 0.12 + slancio * 0.45
-      + Math.sin(stato.fase * 2) * 0.05 * passoF + respiro * 0.01 * riposo;
+    // Mantello: con la velocità l'orlo va all'indietro e il panno ondeggia col passo (drappeggio, non lastra rigida)
+    posaMantello(0.05 + passoF * 0.12 + slancio * 0.5 + respiro * 0.01 * riposo, 0.04 * passoF + 0.1 * slancio, stato.fase / 1.3);
   }
 
   // ─── Torcia accesa: braccio destro alzato in avanti, fiamma che tremola ───
@@ -1905,6 +1953,13 @@ export function createKnight(terrain, start = { x: 0, z: 0, direzione: Math.PI }
   }
 
   // ─── Seduto per terra (fuoco del campo): ginocchia alzate, braccia sulle ginocchia, busto in avanti ───
+  /** Mantello: un quarto dell'angolo alla cima (l'attacco alle spalle), il resto nel drappeggio lungo il panno. */
+  // `curva`: quanto presto il panno si piega (sotto 1: subito, come in sella sulla groppa; sopra 1: verso l'orlo).
+  function posaMantello(ang, onda = 0, tempo = stato.tempo, curva = 1.4) {
+    mod.mantello.rotation.x = 0.25 * ang;
+    for (const c of mod.mantello.children) c.userData.drappeggia?.(0.85 * ang, onda, tempo, curva);
+  }
+
   function posaSeduta() {
     mod.corpo.position.y = -(ALTEZZA_ANCA - 0.12);
     for (const g of gambe) {
@@ -1922,8 +1977,7 @@ export function createKnight(terrain, start = { x: 0, z: 0, direzione: Math.PI }
     mod.testa.rotation.x = 0.15;
     mod.braccioD.spalla.rotation.x = -0.75; mod.braccioD.spalla.rotation.z = -0.12; mod.braccioD.gomito.rotation.x = -0.5;
     mod.braccioS.spalla.rotation.x = -0.75; mod.braccioS.spalla.rotation.z = 0.15; mod.braccioS.gomito.rotation.x = -0.6;
-    mod.mantello.rotation.x = 0.9;
-    mod.mantello.scale.y = 0.75;
+    posaMantello(1.15, 0);                                      // seduto: il panno si stende a terra dietro
   }
 
   // ─── Ombra adagiata sul terreno ───
@@ -1967,8 +2021,8 @@ export function createKnight(terrain, start = { x: 0, z: 0, direzione: Math.PI }
     mod.braccioS.spalla.rotation.z = 0.13;
     mod.braccioS.gomito.rotation.x = -(0.75 + 0.35 * e);
     if (mod.torcia.g.visible) posaTorcia(0.45);
-    mod.mantello.rotation.x = 0.05 + e * (0.75 + 0.3 * corsa + 0.04 * Math.sin(t * 7) * s.moto);
-    mod.mantello.scale.y = 1 - 0.3 * e;
+    // in sella il panno scende sulla groppa e si piega all'indietro; al galoppo ondeggia
+    posaMantello(0.05 + e * (1.0 + 0.2 * corsa), e * (0.06 * s.moto + 0.16 * corsa), t, 1.4 - 0.3 * e);
     ombra.visible = peso < 0.5;
   }
 
@@ -2019,7 +2073,7 @@ export function createKnight(terrain, start = { x: 0, z: 0, direzione: Math.PI }
     siedi(seduto, direzione) {
       stato.seduto = !!seduto;
       if (Number.isFinite(direzione)) stato.direzione = direzione;
-      if (!seduto) { mod.corpo.position.y = 0; mod.mantello.scale.y = 1; return; }
+      if (!seduto) { mod.corpo.position.y = 0; return; }
       stato.y = stato.yVis = terrain.getHeight(stato.x, stato.z);
       mod.root.position.set(stato.x, stato.y, stato.z);
       mod.root.rotation.set(0, stato.direzione, 0);
