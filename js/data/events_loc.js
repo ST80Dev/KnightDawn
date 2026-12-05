@@ -514,3 +514,161 @@ Events.register({
       reply: 'Ride, ma ascolta. Alla fine fa cenno ai suoi di lasciarti passare. «Per l\'ultima volta.»' },
   ],
 });
+
+// ─── kind 'scena': eventi a piedi o a cavallo nella Scena, fuori dai luoghi (secondo giro, 5/12/2026) ───────────────
+// Il tiro e la carta li fa G2 in main.js (sui metri percorsi, con le pause degli incontri). ctx.scena = { bioma,
+// momento: 'giorno' | 'sera' | 'notte', vicinoStrada, strada: { d, classe }, inSella, x, z }. where.biomes: codici
+// World.BIOME (1 pianura, 2 foresta, 3 collina, 4 montagna, 5 palude, 10 roccia…). inSella: false = non in sella.
+const _esMomento = (ctx, ...m) => !!(ctx.scena && m.includes(ctx.scena.momento));
+const _esStrada = (ctx) => !!(ctx.scena && ctx.scena.vicinoStrada);
+const _esSella = (ctx) => !!(ctx.scena ? ctx.scena.inSella : ctx.knight && ctx.knight.inSella);
+const _esDai = (oggetto, testo) => (ctx) => {
+  if (!Knight.zainoPieno()) { Knight.zaino.push(oggetto); ctx.log(testo); } else ctx.log('Non hai posto per portarlo via.');
+};
+
+Events.register({
+  id: 'scena.ferito', kind: 'scena', cooldown: 24,
+  condition: (ctx) => _esStrada(ctx) && _esMomento(ctx, 'giorno', 'sera'),
+  title: 'Sul ciglio della strada',
+  text: 'Un uomo è seduto sul ciglio, la gamba fasciata alla meglio con uno straccio sporco di sangue. «Briganti. Mi hanno preso il mulo e tutto. Non chiedo niente, solo un sorso d\'acqua.»',
+  options: [
+    { text: 'Fasciarlo con le tue bende', prereq: _ecHa('Bende di lino'), prereqLabel: '(servono bende)',
+      effects: [_ecTogli('Bende di lino'), { type: 'onore', delta: 1 }, { type: 'tempo', minuti: 20 }],
+      reply: 'Stringi bene. L\'uomo ti stringe la mano con tutte e due le sue.' },
+    { text: 'Dargli da bere e aiutarlo fino al primo villaggio', effects: [{ type: 'forza', delta: -8 }, { type: 'tempo', minuti: 60 }, _ecCaso(0.5,
+      { testo: 'Al villaggio lo riconoscono: è il fratello del fabbro, che ti mette in mano due monete.', effects: [{ type: 'oro', delta: 2 }] },
+      { testo: 'Al villaggio lo affidano alla vedova del pozzo. Ti ringraziano come possono.', effects: [{ type: 'onore', delta: 1 }] })],
+      reply: 'Si appoggia alla tua spalla, zoppicando.' },
+    { text: 'Tirare dritto', effects: [], reply: 'Senti il suo sguardo sulla schiena per un pezzo di strada.' },
+  ],
+});
+
+Events.register({
+  id: 'scena.pozzo', kind: 'scena', where: { biomes: [2, 3] }, cooldown: 48,
+  condition: (ctx) => !_esStrada(ctx) && _esMomento(ctx, 'giorno', 'sera'),
+  title: 'Il pozzo nel bosco',
+  text: 'Fra gli alberi, un pozzo di pietra che nessuno usa più, coperto di muschio. In fondo, alla luce, qualcosa luccica: monete gettate da chi passava ed esprimeva un desiderio.',
+  options: [
+    { text: 'Calarsi a prenderle', effects: [{ type: 'forza', delta: -10 }, { type: 'tempo', minuti: 40 }, _ecCaso(0.55,
+      { testo: 'Monete vecchie, verdi di muffa, ma buone.', effects: [{ type: 'oro', delta: 4 }] },
+      { testo: 'Una pietra cede sotto il piede. Risali senza niente, con un ginocchio sbucciato.', effects: [{ type: 'salute', delta: -6 }] })],
+      reply: 'Le pietre sono viscide.' },
+    { text: 'Gettarci una moneta anche tu', prereq: (ctx) => ctx.knight.oro >= 1, prereqLabel: '(serve 1 oro)',
+      effects: [{ type: 'oro', delta: -1 }, { type: 'volonta', delta: 8 }], reply: 'Il tonfo arriva dopo un po\'. Chissà.' },
+    { text: 'Lasciare il pozzo ai desideri degli altri', effects: [], reply: 'Riprendi il cammino.' },
+  ],
+});
+
+Events.register({
+  id: 'scena.cervo', kind: 'scena', where: { biomes: [2, 3, 11, 12] }, cooldown: 32,
+  condition: (ctx) => _esMomento(ctx, 'giorno'),
+  title: 'Il cervo',
+  text: 'Un cervo con un palco enorme attraversa il sentiero davanti a te, si ferma, ti guarda. Le terre di un signore, probabilmente: la caccia qui è sua.',
+  options: [
+    { text: 'Inseguirlo a cavallo', prereq: _esSella, prereqLabel: '(serve essere in sella)',
+      effects: [{ type: 'forza', delta: -8 }, { type: 'tempo', minuti: 60 }, _ecCaso(0.4,
+        { testo: 'Lo raggiungi in una radura. Carne per giorni, e nessuno ti ha visto.', effects: [_esDai('Carne secca e mele', 'Ne affumichi un pezzo per il viaggio.')] },
+        { testo: 'Il cervo sparisce nel fitto. Il cavallo è sfiancato.' })],
+      reply: 'Sproni.' },
+    { text: 'Restare a guardarlo', effects: [{ type: 'volonta', delta: 6 }], reply: 'Se ne va senza fretta. Ti resta addosso una calma strana.' },
+  ],
+});
+
+Events.register({
+  id: 'scena.croce', kind: 'scena', cooldown: 32,
+  condition: (ctx) => _esStrada(ctx),
+  title: 'La croce di confine',
+  text: 'Al bivio, una croce di pietra segna il confine fra due terre. Ai piedi, un cesto di uova e pane: un\'offerta fresca di stamattina.',
+  options: [
+    { text: 'Fermarti a pregare', effects: [{ type: 'tempo', minuti: 20 }, { type: 'volonta', delta: 8 }], reply: 'Il vento muove l\'erba. Per un poco, niente fretta.' },
+    { text: 'Prendere il pane dell\'offerta', prereq: (ctx) => !ctx.knight.zainoPieno(), prereqLabel: '(zaino pieno)',
+      effects: [{ type: 'onore', delta: -1 }, _esDai('Pane e formaggio', 'Il pane va nello zaino.')], reply: 'Nessuno ti ha visto. Quasi nessuno.' },
+    { text: 'Proseguire', effects: [], reply: 'La croce resta alle tue spalle.' },
+  ],
+});
+
+Events.register({
+  id: 'scena.impiccato', kind: 'scena', cooldown: 64,
+  condition: (ctx) => _esStrada(ctx) && _esMomento(ctx, 'sera', 'notte'),
+  title: 'All\'incrocio',
+  text: 'All\'incrocio pende un impiccato, con un cartello al collo: «LADRO». I corvi sono già passati. Ai piedi, stivali buoni che nessuno ha ancora preso.',
+  options: [
+    { text: 'Tirarlo giù e seppellirlo', effects: [{ type: 'forza', delta: -10 }, { type: 'tempo', minuti: 90 }, { type: 'onore', delta: 1 }],
+      reply: 'Nessuno dovrebbe restare appeso ai corvi. Neanche un ladro.' },
+    { text: 'Prendere gli stivali e venderli al primo villaggio', effects: [{ type: 'onore', delta: -1 }, { type: 'oro', delta: 2 }],
+      reply: 'Il calzolaio non fa domande.' },
+    { text: 'Passare oltre in fretta', effects: [{ type: 'volonta', delta: -4 }], reply: 'La corda scricchiola dietro di te.' },
+  ],
+});
+
+Events.register({
+  id: 'scena.fuochi', kind: 'scena', where: { biomes: [5] }, cooldown: 48, inSella: false,
+  condition: (ctx) => _esMomento(ctx, 'notte'),
+  title: 'Luci nella palude',
+  text: 'Sull\'acqua della palude danzano luci azzurre, a filo dell\'erba. Si allontanano quando ti avvicini, poi si fermano, come ad aspettarti.',
+  options: [
+    { text: 'Seguirle', prereq: (ctx) => !_esSella(ctx), prereqLabel: '(non a cavallo, nella palude)', effects: [{ type: 'tempo', minuti: 60 }, _ecCaso(0.35,
+      { testo: 'Ti portano a un tronco cavo. Dentro, il gruzzolo di qualcuno che non è mai tornato a prenderlo.', effects: [{ type: 'oro', delta: 5 }] },
+      { testo: 'Spariscono. Sei nel fango fino alle ginocchia, e ci metti un\'ora a uscirne.', effects: [{ type: 'salute', delta: -8 }, { type: 'forza', delta: -10 }] })],
+      reply: 'L\'acqua è fredda.' },
+    { text: 'Fare il segno della croce e tornare alla strada', effects: [{ type: 'volonta', delta: -4 }], reply: 'Le luci si spengono una alla volta.' },
+  ],
+});
+
+Events.register({
+  id: 'scena.pentito', kind: 'scena', cooldown: 48,
+  condition: (ctx) => _esStrada(ctx) && _esMomento(ctx, 'sera'),
+  title: 'Il brigante pentito',
+  text: 'Un ragazzo esce dagli alberi con le mani alzate. Ha un coltello alla cintura e la faccia di chi non mangia da giorni. «Ero con quelli del bosco. Non ce la faccio più. Portatemi dove volete, ma non uccidetemi.»',
+  options: [
+    { text: 'Lasciarlo andare con un consiglio e del pane', prereq: _ecHa('Pane e formaggio'), prereqLabel: '(serve del pane)',
+      effects: [_ecTogli('Pane e formaggio'), { type: 'onore', delta: 1 }], reply: '«Va\' a un monastero, e di\' che ti manda un cavaliere.»' },
+    { text: 'Consegnarlo alla giustizia del primo borgo', effects: [{ type: 'tempo', minuti: 120 }, { type: 'oro', delta: 3 }],
+      reply: 'Il castellano paga la taglia. Il ragazzo non ti guarda mentre lo portano via.' },
+    { text: 'Non fidarti: disarmarlo con la forza', effects: [{ type: 'combat', enemy: 'banditi.affamato', onWin: [{ type: 'oro', delta: 1 }], onFlee: [{ type: 'volonta', delta: -4 }] }],
+      reply: 'Il ragazzo tira fuori il coltello, più per paura che per altro.' },
+  ],
+});
+
+Events.register({
+  id: 'scena.frana', kind: 'scena', where: { biomes: [4, 10] }, cooldown: 40,
+  condition: (ctx) => _esMomento(ctx, 'giorno', 'sera'),
+  title: 'La frana',
+  text: 'Il sentiero è sparito sotto una frana fresca: sassi, terra, un albero sradicato. Di là si vede dove riprende.',
+  options: [
+    { text: 'Arrampicarti sopra la frana', prereq: (ctx) => !_esSella(ctx), prereqLabel: '(non a cavallo)', effects: [{ type: 'forza', delta: -12 }, _ecCaso(0.8, { testo: 'Dall\'altra parte, sudato ma intero.' },
+      { testo: 'Un sasso rotola: ti prende la caviglia.', effects: [{ type: 'salute', delta: -8 }] })], reply: 'Mani e piedi.' },
+    { text: 'Fare il giro largo (2 ore)', effects: [{ type: 'tempo', minuti: 120 }, { type: 'forza', delta: -5 }], reply: 'Più lungo, ma sicuro.' },
+    { text: 'Condurre il cavallo a mano per il pendio', prereq: _esSella, prereqLabel: '(serve essere in sella)',
+      effects: [{ type: 'tempo', minuti: 60 }, { type: 'forza', delta: -8 }], reply: 'Il cavallo sbuffa a ogni passo, ma passa.' },
+  ],
+});
+
+Events.register({
+  id: 'scena.carbonaio', kind: 'scena', where: { biomes: [2] }, cooldown: 48,
+  condition: (ctx) => _esMomento(ctx, 'giorno'),
+  title: 'La carbonaia',
+  text: 'Fumo azzurro fra gli alberi: una carbonaia, e un uomo nero dalla testa ai piedi che corre intorno al cumulo. «Si è aperta una crepa! Se prende aria brucia tutto: una mano, per carità!»',
+  options: [
+    { text: 'Spalare terra sulla crepa', effects: [{ type: 'forza', delta: -10 }, { type: 'tempo', minuti: 45 }, _ecCaso(0.7,
+      { testo: 'La crepa si chiude. Il carbonaio ti dà quel che ha: due monete e una risata nera.', effects: [{ type: 'oro', delta: 2 }] },
+      { testo: 'Il fuoco esce lo stesso. Salvate metà della legna, e tu ti sei bruciato le mani.', effects: [{ type: 'salute', delta: -5 }] })],
+      reply: 'Il calore ti brucia la faccia.' },
+    { text: 'Avere fretta', effects: [], reply: 'Le sue imprecazioni ti seguono per un pezzo.' },
+  ],
+});
+
+Events.register({
+  id: 'scena.cane', kind: 'scena', cooldown: 64,
+  title: 'Il cane',
+  text: 'Da un po\' un cane magro ti segue a dieci passi. Quando ti fermi, si ferma. Ha un collare di cuoio con un nome inciso.',
+  options: [
+    { text: 'Dargli da mangiare', prereq: _ecHa('Pane e formaggio'), prereqLabel: '(serve del pane)',
+      effects: [_ecTogli('Pane e formaggio'), { type: 'volonta', delta: 8 }], reply: 'Mangia, scodinzola, e per un pezzo di strada ti tiene compagnia. Poi sparisce.' },
+    { text: 'Leggere il nome e cercare il padrone', effects: [{ type: 'tempo', minuti: 60 }, _ecCaso(0.5,
+      { testo: 'Al casale vicino una bambina corre incontro al cane, urlando. Il padre ti mette in mano una moneta.', effects: [{ type: 'oro', delta: 1 }, { type: 'onore', delta: 1 }] },
+      { testo: 'Nessuno lo conosce. Il cane, alla fine, se ne va da solo.' })],
+      reply: '«Fido», dice il collare. Naturalmente.' },
+    { text: 'Scacciarlo', effects: [], reply: 'Il cane abbassa la coda e resta indietro.' },
+  ],
+});

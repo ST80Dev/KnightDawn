@@ -583,6 +583,26 @@ l'incarico si annulla senza costi. Verifica: sezione 14; nei mondi la strada da 
 |---|---|---|---|---|---|
 | `errante.corteo` | azione | 3 | palazzo di un borgo, 30 %, di giorno, casata con un altro castello entro 30 km | scortare la carrozza della signora per 3 km di strada (agguato 60 % a metà: soldati, o il loro capo con Volontà −10, cavaliere) → la signora congeda (il resto sulla Carta) → palazzo della meta: inchinarsi, o rifiutare la borsa (Onore +1, niente oro); se il corteo arriva prima, l'arrivo | 16 oro, stima +1 (fallito: −1) |
 
+### Eventi casuali, secondo giro: a piedi nella Scena (kind 'scena', 5/12/2026)
+
+Il tiro è di G2 in main.js (sui metri percorsi fuori dai luoghi: ogni 500 m, 12 % di giorno, 15 % di sera, 8 % di notte;
+pause con gli incontri), la carta come per gli eventi di viaggio. `ctx.scena = { bioma, momento, vicinoStrada, strada,
+inSella, x, z }`; `where.biomes`; `ev.inSella === false` = non in sella. Senza l'aggancio di G2 non escono mai.
+Verifica: sezione 8, con strada sì/no, a piedi e in sella, a ogni ora.
+
+| Evento | Dove | Quando | Scelte |
+|---|---|---|---|
+| `scena.ferito` | vicino alla strada | giorno, sera | bende (Onore +1); accompagnarlo (Forza −8; 2 oro o Onore +1); no |
+| `scena.pozzo` | foresta, collina, lontano dalla strada | giorno, sera | calarsi (Forza −10; 55 % 4 oro, se no Salute −6); una moneta (Volontà +8); no |
+| `scena.cervo` | foresta, collina, pianure | giorno | inseguirlo in sella (40 % carne secca); guardarlo (Volontà +6) |
+| `scena.croce` | vicino alla strada | sempre | pregare (Volontà +8); il pane dell'offerta (Onore −1); no |
+| `scena.impiccato` | vicino alla strada | sera, notte | seppellirlo (Forza −10, Onore +1); gli stivali (2 oro, Onore −1); no (Volontà −4) |
+| `scena.fuochi` | palude, non in sella | notte | seguirle (35 % 5 oro, se no Salute −8, Forza −10); no |
+| `scena.pentito` | vicino alla strada | sera | lasciarlo col pane (Onore +1); alla giustizia (3 oro); disarmarlo (brigante affamato) |
+| `scena.frana` | montagna, roccia | giorno, sera | arrampicarsi a piedi (Forza −12, 20 % Salute −8); il giro (2 ore); col cavallo a mano |
+| `scena.carbonaio` | foresta | giorno | spalare (Forza −10; 70 % 2 oro, se no Salute −5); no |
+| `scena.cane` | ovunque | sempre | il pane (Volontà +8); cercare il padrone (50 % 1 oro e Onore +1); no |
+
 ### Lotti successivi (proposta)
 
 - **Eventi casuali, secondo giro**: alle porte dei villaggi (mulino, ovile), eventi legati alla stima delle casate, a
