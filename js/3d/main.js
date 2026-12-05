@@ -4499,6 +4499,10 @@ async function init() {
   preparaAvvisi();
   if (ripresa) messaggio(`Partita ${inStoria() ? 'Storia' : 'Libera'} ripresa dall'ultimo salvataggio.`);
   if (ripresa && typeof Archi !== 'undefined' && Archi.ritirato) mostraEpilogo({ ritiro: true, rilettura: true });   // G6: sola lettura
+  if (Calendar.riformato) {                   // calendario B (4/12/2026): una Storia di prima, convertita al caricamento
+    Calendar.riformato = false;
+    annotaCronaca(`Il calendario del regno è stato riformato: ora la Luce dura cinquanta giorni, un anno. Oggi è il ${Calendar.formatEsteso()}.`);
+  }
 
   cam = createFollowCamera(camera, suoloCamera, knight, renderer.domElement, occlusori);
 
