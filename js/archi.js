@@ -381,6 +381,19 @@ const Archi = {
     }
   },
 
+  // ─── Anni di quiete (G6, docs/ARCHI.md §3.4) ────────────────────────────────────────────────────────────────────
+  QUIETE: { anni: [0.5, 1, 2, 3, 5] },   // da un Diario (mezzo anno) a cinque Luci (decisione dell'utente, 4/12/2026)
+  /** Si può lasciar passare gli anni? Dopo l'investitura, non ritirato, e non con un capitolo di una trama aperto. */
+  puoQuiete(k) {
+    k = k || (typeof Knight !== 'undefined' ? Knight : {});
+    return !this.ritirato && !!k.via && this.stato !== 'aperto';
+  },
+  /** La fine naturale durante la quiete: il primo giorno (inizio di un Diario) in cui arriva, fra `da` e `a`, o null. */
+  fineDurante(da, a) {
+    for (let d = Math.floor(da / 25) + 1; d * 25 <= a; d++) if (this.fineNaturale(d * 25)) return d * 25;
+    return null;
+  },
+
   // ─── Fama ──────────────────────────────────────────────────────────────────
   // Giudizio finale: un intero da 0 a 100 e le parole, dalle gesta (rango, incarichi, scontri, mitici, trama compiuta,
   // titolo, Onore, seguito). Confrontabile fra partite: lo stesso calcolo per tutti. Curva (richiesta dell'utente,

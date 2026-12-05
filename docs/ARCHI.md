@@ -127,7 +127,7 @@ due archi, che aggiungono struttura sopra.
   cavaliere (`Archi.ETA.giorniAnno`) e per i signori della cronaca del mondo (`CRONACA.anno`). Prima la Luce durava 300
   giorni e una carriera intera (15→55) chiedeva 300–600 ore di gioco tipico.
 - Con 50 giorni l'anno la carriera è 40 × 50 = 2.000 giorni = 16.000 Passi: [Probabile] ~100 ore di gioco misto (~165 Passi
-  per ora reale), ~30 ore per chi viaggia sulla Carta veloce, ~300 per chi gioca tutto di persona. Gli **anni di quiete** facoltativi (approvati, in arrivo) la accorciano a piacere.
+  per ora reale), ~30 ore per chi viaggia sulla Carta veloce, ~300 per chi gioca tutto di persona. Gli **anni di quiete** facoltativi (§3.4) la accorciano a piacere: con ~8 quieti da 3–5 anni la carriera sta in ~40 ore.
 - La Profezia ha una scadenza in giorni fissata all'inizio della trama (`Archi.scadeIl`), così un cambio dei dati non
   tocca le Storie già cominciate.
 
@@ -144,6 +144,24 @@ due archi, che aggiungono struttura sopra.
   deterministica da un seme della vita salvato con la partita (niente salvataggi da rigiocare). Avvisi a 50 e 54 anni.
   Verifica: mediana ~58 anni, 10 % entro 55,5, 90 % entro 61. Si chiude come il ritiro: epilogo, Storia in sola lettura.
 - Solo in Storia: in Libera l'età non scrive nulla.
+
+### 3.4 Anni di quiete (approvati dall'utente, 4/12/2026)
+
+- **Dove**: al covo, al monastero (ogni porta), nella rocca del proprio signore (via giurata); «Lasciar passare gli anni»
+  fra le scelte della porta. **Quando**: dopo l'investitura, in Storia, mai con un capitolo di una trama aperto.
+- **Quanto**: un Diario (25 giorni), 1, 2, 3 o 5 anni (1 anno = una Luce = 50 giorni); le attese brevi, a ore, sono
+  «Attendi» (tasto T, sessione Investitura, `js/attesa.js`).
+- **Regole** (approvate dal cardine): il seguito resta solo se pagato in anticipo (chi è al covo a mezza paga), altrimenti
+  se ne va senza colpa; l'apprendista cresce (+12 di crescita l'anno); covi, custodi e paghe restano fermi; gli incarichi
+  aperti si chiudono senza costo; le stime tornano verso 0 col tempo (come sempre); niente paga arretrata del signore;
+  Forza, Salute, Volontà e cavallo tornano pieni, nessuna fame.
+- **Il mondo**: la cronaca recupera i giri in un colpo (~30 ms per 5 anni, misura del 4/12/2026). I fatti non entrano
+  nelle notizie: una pagina li riassume (guerre, borghi presi, signori morti, casate estinte e gli ultimi fatti grandi) e
+  si danno per saputi (terre e casate note).
+- **La fine naturale** si tira per ogni Diario della quiete: se arriva, la quiete finisce quel giorno e la Storia si chiude
+  con l'epilogo («il braccio non risponde più»).
+- Codice: `Archi.puoQuiete` / `fineDurante` / `QUIETE`, `Seguito.costoQuiete` / `quiete`; in `main.js` `quietePossibile`,
+  `chiediQuiete`, `eseguiQuiete`, `quieteCronaca` (e `kd.quiete(anni)` dalla console, per le prove).
 
 ### 3.3 Fama finale
 
