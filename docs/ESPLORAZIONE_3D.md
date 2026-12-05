@@ -4320,6 +4320,9 @@ resta vivo con il cavaliere a 7 km e dopo un riposo, e arriva dopo 2 ore di Scen
 lato: 2,45 m sulla maestra, 1,58 sulla carrareccia (dove i carri vanno quasi al centro). Misura in Node (seme 570549,
 maestra vicino al borgo): ruota esterna dal 45–47 % al 35–38 % della larghezza, viandanti dal 45 % al 31–33 %. La stessa
 regola vale per le persone di borghi e villaggi (sessione Case/Edifici).
+Sulle carrarecce chi incrocia un veicolo in senso opposto entro 25 m si sposta verso il bordo (fino a 0,63 m, 0,6 m/s)
+finché non è passato, poi torna (prova in Node, due veicoli sulla stessa carrareccia: carrozze da −0,85 m di
+sovrapposizione a +0,02 m di distanza tra le sagome, carri da −0,05 a +1,2 m).
 
 **Corteo di un incarico** (05/12/2026, «scorta del signore», sessione Incarichi, via libera del cardine):
 `carri.parti({ id, da, a, tipo, blasone })` fa partire un veicolo da un luogo a un altro scelto (`da`/`a`: id di

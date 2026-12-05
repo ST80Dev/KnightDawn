@@ -1002,7 +1002,7 @@ export function creaCarri(carta) {
     }
     puntoRotta(r, s, out);
     out.fx = out.tx * verso; out.fz = out.tz * verso;
-    const corsia = Math.max(0, limiteCorsia(r) - v.T.mezza) + lato;
+    const corsia = Math.max(0, limiteCorsia(r) - v.T.mezza) + (v.scarto ?? 0) + lato;
     // A sinistra della carreggiata: sinistra di (fx, fz) è (fz, −fx), come in cavallo3d.js
     out.x += out.fz * corsia; out.z -= out.fx * corsia;
     if (ctx) {
@@ -1461,6 +1461,20 @@ export function creaCarri(carta) {
         continue;
       }
       v.lontano = false;
+      // Incrocio su una carrareccia (stretta: i carri vanno quasi al centro): chi incrocia un veicolo in senso opposto
+      // entro 25 m si sposta verso il bordo finché non è passato, poi torna. Sulla maestra c'è posto per tutti e due.
+      if (dt > 0) {
+        let voluto = 0;
+        if (v.rotta.classe !== 'maestra') {
+          for (const w of vivi) {
+            if (w === v || w.lontano || w.fx0 * v.fx0 + w.fz0 * v.fz0 > -0.3) continue;
+            if (!(Math.hypot(w.animali[0].x - v.animali[0].x, w.animali[0].z - v.animali[0].z) <= 25)) continue;
+            voluto = Math.max(0, 2.25 - v.T.mezza - 0.05 - Math.max(0, limiteCorsia(v.rotta) - v.T.mezza));
+            break;
+          }
+        }
+        v.scarto = (v.scarto ?? 0) + clamp(voluto - (v.scarto ?? 0), -0.6 * dt, 0.6 * dt);
+      }
       // Pose (anche da fermi: il blocco cambia, la quota del suolo con lui)
       for (const a of v.animali) poniAnimale(v, a, a.off);
       if (v.scorta) poniAnimale(v, v.scorta, v.scorta.off);
