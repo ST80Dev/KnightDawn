@@ -606,14 +606,104 @@ export function tonoDelLuogo(luogo, colore) {
 }
 
 // ─── Stendardi della casata (G3 passo 2, docs/FACTIONS.md §2 «Nelle Scene») ──────────────────────────────────────
-// Un vessillo quadrato su un'asta sul terrazzo del mastio e un drappo lungo appeso sopra l'arco delle porte (rocca e
-// borgo). Stoffa ferma (niente animazione: costo zero per fotogramma), un'onda accennata nella forma. Le tele e i
-// materiali sono uno per casata, condivisi fra rocche e blocchi. Costo: 3–4 oggetti e ~60 triangoli per rocca.
-const STENDARDO = { asta: { altezza: 6.5, raggio: 0.07 }, vessillo: [1.9, 2.2], drappo: { largo: 1.5, max: 5.5, min: 3 } };
+// Vessilli su aste (rocca, mura, borgo, strada d'arrivo) e drappi appesi sopra gli archi delle porte. Stoffa pesante
+// (richiesta dell'utente, 05/12/2026: «pali tutti identici con stendardi quadrati in aria, tesi anche senza vento»): la
+// forma la fa il vertex shader (innestoStoffa) con una fase per istanza, zero lavoro CPU per fotogramma. Un vento lento
+// e variabile (finché il meteo non ne avrà uno): col poco vento la stoffa pende lungo l'asta e fa pieghe, col vento si
+// apre e ondeggia, con onde che corrono dall'asta alla coda e il lembo libero che si muove di più. Forme (iForma.x):
+// 0 vessillo d'arme dall'asta, 1 gonfalone con le code pendente da una traversa, 2 pennone triangolare (sulle torri),
+// 3 drappo appeso alle mura, quasi fermo. Aste di altezze diverse; la traversa del gonfalone sta nell'asta e si
+// chiude nello shader dove non serve. Chiamate come prima: aste, vessilli, drappi per lunghezza.
+const STENDARDO = {
+  asta: { altezza: 6.5, raggio: 0.07 },
+  vessillo: [1.9, 2.2], gonfalone: [1.5, 2.4], pennone: [3.0, 0.85], mastio: [2.4, 2.6],
+  drappo: { largo: 1.5, max: 5.5, min: 3 },
+  seg: [8, 6],                                // suddivisione delle tele sulle aste (lungo × attraverso)
+};
 // Tela del drappo (64×224): fascia 6 px, stemma 77 px, campo, coda di rondine 30 px; in metri sul drappo largo 1,5 m.
 const TELA_DRAPPO = { alto: 224, testa: 6 + 64 * 1.2, coda: 30 };
 const _materialiStendardo = new Map();
 let _materialeAsta = null;
+// Tempo condiviso da tutte le stoffe: lo aggiorna onBeforeRender della prima che si disegna (niente main.js).
+const UNIFORMI_STOFFA = { uTempoStoffa: { value: 0 } };
+const aggiornaTempoStoffa = () => { UNIFORMI_STOFFA.uTempoStoffa.value = (performance.now() / 1000) % 3600; };
+const STOFFA_GLSL = /* glsl */`
+attribute vec4 iForma;            // forma, fase, larghezza (lungo la stoffa), altezza (attraverso)
+uniform float uTempoStoffa;
+varying vec3 vStoffa;             // s (0 al lato attaccato, 1 al lembo libero), b (attraverso), forma
+float kdVento(float fase) {       // 0 bonaccia … 1 vento teso: lento e variabile, con raffiche per asta
+  float t = uTempoStoffa;
+  float v = 0.42 + 0.33 * sin(t * 0.021 + 0.7) + 0.22 * sin(t * 0.057 + 2.1);
+  return clamp(v + 0.12 * sin(t * 0.37 + fase * 1.7), 0.0, 1.0);
+}
+vec3 kdStoffa(float s, float b) {
+  float forma = iForma.x, fase = iForma.y, L = iForma.z, A = iForma.w, t = uTempoStoffa;
+  float k = kdVento(fase);
+  if (forma < 2.5 && abs(forma - 1.0) > 0.5) {
+    // Vessillo e pennone dall'asta: l'angolo dalla verticale cresce col vento; il lembo libero cede di più.
+    float a0 = mix(0.16, 1.45, k) + (forma > 1.5 ? 0.06 : 0.0), c = (1.0 - k) * 0.55 + 0.12 + 0.001;
+    float x = L * (cos(a0 - c * s) - cos(a0)) / c;
+    float y = -L * (sin(a0) - sin(a0 - c * s)) / c;
+    float ph = s * (5.0 + 2.0 * k) - t * (1.4 + 4.6 * k) + fase + b * 0.9;
+    float am = L * (0.03 + 0.11 * k) * pow(s, 0.75) + (1.0 - k) * 0.09 * s;
+    float z = am * sin(ph) + (1.0 - k) * 0.05 * sin(b * 9.0 + s * 3.0 + fase);
+    y += am * 0.3 * k * cos(ph);
+    return vec3(0.07 + x, -b * A + y, z);
+  }
+  if (forma < 2.5) {
+    // Gonfalone: pende dalla traversa (s in giù); il vento lo spinge indietro e lo fa ondeggiare.
+    float be = k * 0.42 * s + 0.05 * sin(t * 0.8 + fase);
+    float ph = s * 4.0 - t * (1.1 + 3.0 * k) + b * 2.2 + fase;
+    float z = s * L * sin(be) + L * (0.02 + 0.05 * k) * s * sin(ph);
+    return vec3((b - 0.5) * A, -s * L * cos(be), 0.14 + z);
+  }
+  // Drappo alle mura: appeso, quasi fermo; il fondo si scosta appena dal muro (mai dentro).
+  float z = s * s * (0.03 + 0.06 * k) * (0.6 + 0.4 * sin(t * 0.6 + fase + b * 2.5));
+  return vec3((b - 0.5) * A, -s * L, z);
+}
+vec2 kdSB(vec3 p) {               // il piano di base è 1×1: x lungo, y attraverso (in alto 0) o, ruotato, il contrario
+  vec2 q = vec2(p.x + 0.5, 0.5 - p.y);
+  return abs(iForma.x - 1.0) < 0.5 || iForma.x > 2.5 ? q.yx : q;
+}
+`;
+function innestoStoffa(sh) {
+  sh.uniforms.uTempoStoffa = UNIFORMI_STOFFA.uTempoStoffa;
+  sh.vertexShader = STOFFA_GLSL + sh.vertexShader
+    .replace('#include <beginnormal_vertex>', `
+  vec2 kdQ = kdSB(position);
+  vec3 kdP = kdStoffa(kdQ.x, kdQ.y);
+  vec3 kdDs = kdStoffa(kdQ.x + 0.02, kdQ.y) - kdP, kdDb = kdStoffa(kdQ.x, kdQ.y + 0.02) - kdP;
+  vec3 objectNormal = normalize(cross(kdDs, kdDb));
+  if (abs(iForma.x - 1.0) > 0.5 && iForma.x < 2.5) objectNormal = -objectNormal;   // vessillo e pennone: piano girato
+  vStoffa = vec3(kdQ, iForma.x);`)
+    .replace('#include <begin_vertex>', 'vec3 transformed = kdP;')
+    .replace('#include <uv_vertex>', `#include <uv_vertex>
+  // Vessillo e pennone: la tela si legge dall'asta; gonfalone: dritta dall'alto (il drappo ha le sue uv).
+  vec2 kdUv = kdSB(position);
+  if (iForma.x < 2.5) vMapUv = abs(iForma.x - 1.0) < 0.5 ? vec2(kdUv.y, 1.0 - kdUv.x) : vec2(kdUv.x, 1.0 - kdUv.y);`);
+  sh.fragmentShader = 'varying vec3 vStoffa;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+  if (vStoffa.z > 1.5 && vStoffa.z < 2.5 && abs(vStoffa.y - 0.5) > 0.5 * (1.0 - 0.94 * vStoffa.x)) discard;   // pennone
+  if (abs(vStoffa.z - 1.0) < 0.5 && vStoffa.x > 1.0 - 0.17 * abs(fract(vStoffa.y * 3.0) - 0.5) * 2.0) discard;   // code`);
+}
+function materialeStoffa(map, extra = {}) {
+  const m = new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide, ...extra });
+  m.onBeforeCompile = innestoStoffa;
+  m.customProgramCacheKey = () => 'stoffa';
+  return m;
+}
+function materialeAsta() {
+  if (_materialeAsta) return _materialeAsta;
+  _materialeAsta = new THREE.MeshLambertMaterial({ color: '#4a3826' });
+  // iAsta: altezza (scala), traversa (0/1); la traversa si apre in cima all'asta solo per i gonfaloni.
+  _materialeAsta.onBeforeCompile = (sh) => {
+    sh.vertexShader = 'attribute vec2 iAsta;\nattribute float aTraversa;\n' + sh.vertexShader.replace('#include <begin_vertex>', `
+  vec3 transformed = position;
+  if (aTraversa > 0.5) { transformed.y += (iAsta.x - 1.0) * ${STENDARDO.asta.altezza.toFixed(2)}; transformed.x *= iAsta.y; }
+  else transformed.y *= iAsta.x;`);
+  };
+  _materialeAsta.customProgramCacheKey = () => 'asta-stendardo';
+  return _materialeAsta;
+}
 /** Punti locali → coordinate del blocco, con la normale del drappo ruotata come il luogo. */
 export function stendardiNelBlocco(punti, X, Z, ux, uz) {
   return punti.map((p) => ({ ...p, x: X(p.u, p.v), z: Z(p.u, p.v),
@@ -647,48 +737,65 @@ function materialiStendardo(b) {
     ctx.globalCompositeOperation = 'destination-out';
     ctx.beginPath(); ctx.moveTo(w * 0.2, h); ctx.lineTo(w / 2, h - 30); ctx.lineTo(w * 0.8, h); ctx.closePath(); ctx.fill();
   });
-  m = {
-    vessillo: new THREE.MeshLambertMaterial({ map: vessillo, side: THREE.DoubleSide }),
-    drappo: new THREE.MeshLambertMaterial({ map: drappo, side: THREE.DoubleSide, alphaTest: 0.5 }),
-  };
+  m = { vessillo: materialeStoffa(vessillo), drappo: materialeStoffa(drappo, { alphaTest: 0.5 }) };
   _materialiStendardo.set(b.chiave, m);
   return m;
+}
+/** Numero fisso in [0, 1) dalla posizione (la stessa asta ha sempre la stessa forma e altezza). */
+function casoPunto(p, k) {
+  let h = Math.imul(Math.round(p.x * 10) ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(Math.round(p.z * 10) + k * 7919, 0xc2b2ae35);
+  h ^= h >>> 16; h = Math.imul(h, 0x7feb352d); h ^= h >>> 15;
+  return (h >>> 0) / 4294967296;
 }
 /**
  * Gli stendardi di una rocca, di un borgo e della loro strada (punti da `stendardi` dei risultati, in coordinate del
  * blocco) con lo stemma `b`. Istanziati (richiesta dell'utente, 05/12/2026: «molti di più»): un'InstancedMesh per le aste,
- * una per i vessilli e una per ciascuna delle due lunghezze di drappo (4,5 e 3 m), quanti che siano.
+ * una per le stoffe sulle aste e una per ciascuna delle due lunghezze di drappo (4,5 e 3 m), quanti che siano.
+ * Sulle torri (`su: 'torre'`) un pennone su un'asta corta, sul mastio un vessillo grande, altrove vessilli e gonfaloni.
  */
 export function creaStendardi(punti, b) {
   const g = new THREE.Group();
   g.name = 'stendardi';
   if (!b || !punti?.length || typeof document === 'undefined') return g;
   const m = materialiStendardo(b);
-  _materialeAsta ??= new THREE.MeshLambertMaterial({ color: '#4a3826' });
   const S = STENDARDO, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), U = new THREE.Vector3(1, 1, 1);
   const Y = new THREE.Vector3(0, 1, 0);
   const aste = punti.filter((p) => p.tipo === 'asta');
   if (aste.length) {
-    const ga = new THREE.CylinderGeometry(S.asta.raggio * 0.7, S.asta.raggio, S.asta.altezza, 6);
-    ga.translate(0, S.asta.altezza / 2, 0);
-    const [w, h] = S.vessillo;
-    const gv = new THREE.PlaneGeometry(w, h, 6, 1);
-    const pos = gv.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const t = (pos.getX(i) + w / 2) / w;                         // 0 all'asta, 1 in fondo
-      pos.setZ(i, 0.12 * Math.sin(t * Math.PI * 1.6) * t);
-      pos.setY(i, pos.getY(i) - 0.18 * t * t);                    // il lembo libero cede un poco
+    const H = S.asta.altezza, r = S.asta.raggio;
+    const fusto = new THREE.CylinderGeometry(r * 0.7, r, H, 6);
+    fusto.translate(0, H / 2, 0);
+    const trav = new THREE.CylinderGeometry(r * 0.6, r * 0.6, S.gonfalone[1] + 0.3, 5);
+    trav.rotateZ(Math.PI / 2);
+    trav.translate(0, H - 0.12, 0.14);
+    const pezzi = [fusto, trav].map((x) => x.toNonIndexed()), ga = new THREE.BufferGeometry();
+    for (const nome of ['position', 'normal']) {
+      ga.setAttribute(nome, new THREE.Float32BufferAttribute([...pezzi[0].attributes[nome].array, ...pezzi[1].attributes[nome].array], 3));
     }
-    gv.computeVertexNormals();
-    gv.translate(w / 2 + S.asta.raggio, S.asta.altezza - h / 2 - 0.15, 0);
-    const ia = new THREE.InstancedMesh(ga, _materialeAsta, aste.length), iv = new THREE.InstancedMesh(gv, m.vessillo, aste.length);
+    ga.setAttribute('aTraversa', new THREE.Float32BufferAttribute(
+      [...new Array(pezzi[0].attributes.position.count).fill(0), ...new Array(pezzi[1].attributes.position.count).fill(1)], 1));
+    const gv = new THREE.PlaneGeometry(1, 1, ...S.seg);
+    const n = aste.length, iAsta = new Float32Array(n * 2), iForma = new Float32Array(n * 4);
+    const ia = new THREE.InstancedMesh(ga, materialeAsta(), n), iv = new THREE.InstancedMesh(gv, m.vessillo, n);
     aste.forEach((p, k) => {
-      ia.setMatrixAt(k, M.compose(V.set(p.x, p.y, p.z), Q.identity(), U));
-      // Il vento di sempre (0,5 rad), con un poco di gioco da un'asta all'altra.
-      iv.setMatrixAt(k, M.compose(V.set(p.x, p.y, p.z), Q.setFromAxisAngle(Y, 0.5 + ((k * 0.618) % 1 - 0.5) * 0.25), U));
+      const c1 = casoPunto(p, 1), c2 = casoPunto(p, 2);
+      const forma = p.su === 'torre' ? 2 : p.su === 'mastio' ? 0 : c1 < 0.4 ? 1 : 0;
+      const alto = p.su === 'torre' ? 0.62 + 0.12 * c2 : p.su === 'mastio' ? 1.15 : p.su === 'tetto' ? 0.7 : 0.78 + 0.4 * c2;
+      const [L, A] = forma === 2 ? S.pennone : forma === 1 ? S.gonfalone : p.su === 'mastio' ? S.mastio : S.vessillo;
+      iAsta[k * 2] = alto; iAsta[k * 2 + 1] = forma === 1 ? 1 : 0;
+      iForma.set([forma, c1 * 40, L * (0.9 + 0.2 * c2), A], k * 4);
+      // La stoffa attaccata in cima all'asta; il vento di sempre (0,5 rad) con un poco di gioco da un'asta all'altra.
+      // L'asta gira come la sua stoffa (la traversa del gonfalone le sta sopra).
+      Q.setFromAxisAngle(Y, 0.5 + (c1 - 0.5) * 0.3 + (forma === 1 ? 1.2 : 0));
+      ia.setMatrixAt(k, M.compose(V.set(p.x, p.y, p.z), Q, U));
+      const cima = p.y + H * alto - (forma === 1 ? 0.12 : 0.15);
+      iv.setMatrixAt(k, M.compose(V.set(p.x, cima, p.z), Q, U));
     });
-    for (const im of [ia, iv]) { im.computeBoundingSphere(); g.add(im); }
+    ia.geometry.setAttribute('iAsta', new THREE.InstancedBufferAttribute(iAsta, 2));
+    iv.geometry.setAttribute('iForma', new THREE.InstancedBufferAttribute(iForma, 4));
+    for (const im of [ia, iv]) { im.computeBoundingSphere(); im.boundingSphere.radius += 4; g.add(im); }
     ia.name = 'stendardi-aste'; iv.name = 'stendardi-vessilli';
+    iv.onBeforeRender = aggiornaTempoStoffa;
   }
   // Drappi: tre fasce (stemma in alto e coda in fondo a misura fissa, il campo in mezzo si allunga quanto serve).
   const perAlto = new Map();
@@ -700,16 +807,28 @@ export function creaStendardi(punti, b) {
     perAlto.get(h).push(p);
   }
   for (const [h, lista] of perAlto) {
-    const geo = new THREE.PlaneGeometry(S.drappo.largo, h, 1, 3);
+    // Piano 1×1 (y in alto 0,5) con le uv a tratti: le misure in metri le dà iForma nello shader.
+    const geo = new THREE.PlaneGeometry(1, 1, 3, 8);
     const mpx = S.drappo.largo / 64, T = TELA_DRAPPO;
-    const ys = [0, -T.testa * mpx, -(h - T.coda * mpx), -h];
-    const vs = [1, 1 - T.testa / T.alto, T.coda / T.alto, 0];
+    const ys = [0, T.testa * mpx / h, 1 - T.coda * mpx / h, 1], vs = [1, 1 - T.testa / T.alto, T.coda / T.alto, 0];
     const pos = geo.attributes.position, uv = geo.attributes.uv;
-    for (let i = 0; i < pos.count; i++) { const r = Math.floor(i / 2); pos.setY(i, ys[r]); uv.setY(i, vs[r]); }
+    for (let i = 0; i < pos.count; i++) {
+      const s = 0.5 - pos.getY(i);
+      let j = 0;
+      while (j < 2 && s > ys[j + 1]) j++;
+      uv.setY(i, vs[j] + (vs[j + 1] - vs[j]) * (s - ys[j]) / (ys[j + 1] - ys[j]));
+    }
     const im = new THREE.InstancedMesh(geo, m.drappo, lista.length);
-    lista.forEach((p, k) => im.setMatrixAt(k, M.compose(V.set(p.x, p.y, p.z), Q.setFromAxisAngle(Y, Math.atan2(p.nx, p.nz)), U)));
+    const iForma = new Float32Array(lista.length * 4);
+    lista.forEach((p, k) => {
+      iForma.set([3, casoPunto(p, 3) * 40, h, S.drappo.largo], k * 4);
+      im.setMatrixAt(k, M.compose(V.set(p.x, p.y, p.z), Q.setFromAxisAngle(Y, Math.atan2(p.nx, p.nz)), U));
+    });
+    geo.setAttribute('iForma', new THREE.InstancedBufferAttribute(iForma, 4));
     im.computeBoundingSphere();
+    im.boundingSphere.radius += h;
     im.name = `stendardi-drappi-${h}`;
+    im.onBeforeRender = aggiornaTempoStoffa;
     g.add(im);
   }
   return g;
@@ -917,7 +1036,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
     const base = Math.min(qMin, piano) - 1;
     const top = cima + SOPRA_TORRI, yS = clamp(qMax + 2.5, base + 1, top - 4);
     const allarga = (yS - base) * SCARPA, par = 1.3;
-    if (i % 2 === 0) stendardiL.push({ tipo: 'asta', u: cu, v: cv, y: top - par });   // vessillo su una torre sì e una no
+    if (i % 2 === 0) stendardiL.push({ tipo: 'asta', u: cu, v: cv, y: top - par, su: 'torre' });   // vessillo su una torre sì e una no
     if (tonde) {
       const y0 = (base + yS) / 2, y1 = (yS + top - par) / 2;
       const c1 = new THREE.CylinderGeometry(RT, RT + allarga, yS - base, 14); c1.translate(X(cu, cv), y0, Z(cu, cv));
@@ -1074,7 +1193,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
     const q4 = (e) => [[-h - e, -h - e], [h + e, -h - e], [h + e, h + e], [-h - e, h + e]].map(([a, b]) => [cm[0] + a, cm[1] + b]);
     mastioL = { c: cm, s: [1, 0], f: [0, 1], a: h + 1.5, b: h + 1.5 };
     const base = piano - 1, yS = piano + 1.5, top = piano + K.mastio.altezza, par = 1.4, off = (yS - base) * SCARPA;
-    stendardiL.push({ tipo: 'asta', u: cm[0], v: cm[1], y: top - par });   // G3 passo 2: sul terrazzo del mastio
+    stendardiL.push({ tipo: 'asta', u: cm[0], v: cm[1], y: top - par, su: 'mastio' });   // G3 passo 2: sul terrazzo del mastio
     parti.scuro.push(prisma(quad(q4(off)), quad(q4(0)), base, yS));
     parti.mattone.push(prisma(quad(q4(0)), quad(q4(0)), yS, top - par));
     parti.mattone.push(prisma(quad(q4(0.4)), quad(q4(0.4)), top - par, top));
@@ -1560,7 +1679,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
     // Stemma della casata sopra il portale del palazzo: un drappo con le armi, come sulle porte (creaStendardi).
     if (palazzoFatto?.stemma) stendardiL.push({ tipo: 'drappo', ...palazzoFatto.stemma });
     // Un vessillo sul colmo del palazzo, sopra il tetto a padiglione.
-    if (palazzoFatto?.colmo) stendardiL.push({ tipo: 'asta', u: palazzoFatto.c[0], v: palazzoFatto.c[1], y: palazzoFatto.colmo - 0.25 });
+    if (palazzoFatto?.colmo) stendardiL.push({ tipo: 'asta', u: palazzoFatto.c[0], v: palazzoFatto.c[1], y: palazzoFatto.colmo - 0.25, su: 'tetto' });
     // Cappella garantita (richiesta dell'utente, 05/12/2026: senza cappella la Veglia non si chiude): subito dopo il
     // palazzo, prima di giardino e pertinenze. Libera nel cortile vicino al palazzo (decisione dell'utente), poi lungo le
     // mura o contro il muro interno, poi libera; se non entra, più piccola (come il palazzo), fino a una a un piano.

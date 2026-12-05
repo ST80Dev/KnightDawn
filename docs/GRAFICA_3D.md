@@ -167,6 +167,19 @@ Maestro.
   panno scende e si piega all'indietro sulla groppa, seduto si stende a terra). ~450 vertici ricalcolati solo quando
   l'angolo cambia. Triangoli: +~350 a rango (pugni e stemma più fitto), chiamate invariate.
 - **C — quando esisteranno quei livelli (G4, S5):** stendardo del Capitano.
+- **Stendardi** (`rocca3d.js`, `creaStendardi`; 5/12/2026, richiesta dell'utente: «pali tutti identici con stendardi
+  quadrati in aria, tesi anche senza vento»): stoffa pesante mossa nel vertex shader (`innestoStoffa`), con fase per
+  istanza e nessun lavoro CPU a fotogramma. Il vento è lento e variabile, con raffiche per asta, finché il meteo non ne
+  avrà uno: circa il 30 % del tempo bonaccia, il 15 % vento teso. Con poco vento il vessillo pende lungo l'asta e fa
+  pieghe; col vento si apre, il lembo cede e le onde corrono dall'asta alla coda. Forme:
+  - vessillo d'arme;
+  - gonfalone con tre code, appeso a una traversa (sta nella geometria dell'asta e si chiude nello shader dove non serve);
+  - pennone triangolare sulle torri (`su: 'torre'`), su un'asta corta;
+  - vessillo grande sul mastio;
+  - i drappi sopra le porte restano appesi e quasi fermi, scostandosi appena dal muro.
+
+  Altezze delle aste fra 0,8 e 1,2 volte. Tele 8×6 segmenti. Chiamate invariate; +~95 triangoli per vessillo
+  (rocca 598 → 601 mila nel blocco).
 
 ## Persone dei borghi (`js/3d/persone3d.js`) — fatto, da provare dall'utente
 
