@@ -475,7 +475,8 @@ il cavaliere o al covo); tappa `dove: { covo: true, entro }` = il covo del caval
 covi entro `entro` l'incarico non si offre; legame col tipo vero del sito, così `controllaMondo` lo riconosce);
 `ricompensa.insegna` = punti di crescita (`Seguito.insegna`, 1–15), `ricompensa.covo` = `{ struttura?, cassa? }`
 (`Seguito.donaAlCovo` sul covo della tappa; struttura gratis se il covo la ammette). Verifica: sezione 11 (senza
-apprendista / senza covi / covo lontano non si offre; la ricompensa arriva).
+apprendista / senza covi / covo lontano non si offre; la ricompensa arriva). Covo perso con l'incarico aperto
+(`Seguito.covo(id)` → null): `Incarichi.coviPersi` lo annulla senza costi (main.js, ogni 15 s, con una riga di cronaca).
 
 | Incarico | Genere | Rischio | Offerta | Trama | Ricompensa |
 |---|---|---|---|---|---|

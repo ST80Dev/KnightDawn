@@ -2259,6 +2259,8 @@ function controllaMeteImpraticabili() {
   _tImpraticabili = 0;
   const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z;
   if (componenteViaggio(carta, x, z) < 0) return;            // sull'acqua (in barca): si controlla a terra
+  // G6: un incarico del covo con il covo perso si chiude senza costi.
+  for (const d of Incarichi.coviPersi()) { annotaCronaca(`Incarico chiuso senza colpa: ${d.titolo}. Il covo non è più tuo.`); salvaOra(); }
   const partenza = luogoInfo(partenzaLuogo());
   for (const ist of [...Incarichi.attivi]) {
     if (Incarichi.mete(ist, partenza).every((m) => raggiungibile({ x, z }, m))) continue;
@@ -2845,11 +2847,102 @@ function blocchiDelNome() {
   if (ritiroPossibile()) righe.push({ nome: 'Ritirarti dalla vita d\'armi', info: 'la Storia si chiude con il suo epilogo', azione: 'Ritirati', scegli: () => chiediRitiro() });
   return righe.length ? [{ titolo: 'Il tuo nome', righe }] : [];
 }
-/** Il ritiro alla locanda, al monastero o al covo (luoghi amici), se si può. */
+/** Alla porta: anni di quiete (covo, monastero, rocca del signore) e ritiro (locanda, monastero, covo), se si può. */
 function opzioniRitiro(tipo, luogo) {
-  if (!ritiroPossibile()) return [];
+  const out = quietePossibile(tipo, luogo) ? [{ testo: 'Lasciar passare gli anni', scegli: () => chiediQuiete() }] : [];
+  if (!ritiroPossibile()) return out;
   const amico = tipo === 'covo' || TIPI_OSTE.has(tipo) || luogo?.tipo === 'monastero';
-  return amico ? [{ testo: 'Ritirarti dalla vita d\'armi', scegli: () => chiediRitiro() }] : [];
+  return amico ? [...out, { testo: 'Ritirarti dalla vita d\'armi', scegli: () => chiediRitiro() }] : out;
+}
+// ─── Anni di quiete (G6, docs/ARCHI.md §3.4; approvati dall'utente il 4/12/2026) ─────────────────────────────────────
+// Al covo, al monastero o nella rocca del proprio signore, fra un capitolo e l'altro: il cavaliere lascia passare 1–5 anni.
+// Il mondo li vive davvero (la cronaca recupera i giri in un colpo, ~30 ms per 5 anni), ma i fatti non passano dalle
+// notizie: si riassumono in una pagina e si danno per saputi. Il seguito resta se pagato in anticipo, gli incarichi aperti
+// si chiudono senza costo, le stime tornano piano verso 0 (stimeNelTempo), covi e custodi restano fermi.
+/** La quiete si può chiedere qui? Covo, monastero, rocca del signore; Storia, dopo l'investitura, nessun capitolo aperto. */
+function quietePossibile(tipo, luogo) {
+  if (!inStoria() || Calendar.inVeglia || typeof Archi === 'undefined' || !Archi.puoQuiete(Knight) || morteAperta) return false;
+  if (tipo === 'covo' || luogo?.tipo === 'monastero') return true;
+  const sede = Knight.via === 'giurata' ? casate?.perId.get(Knight.signore)?.sede : null;
+  return sede != null && luogo && !luogo.sito && luogo.id === sede;
+}
+function chiediQuiete() {
+  const anni = Archi.anni(giornoDiGioco());
+  cartaCronista.mostra({
+    titolo: 'Anni di quiete',
+    testo: `Hai ${anni} anni. Puoi appendere la spada per un po' e lasciare che il mondo vada avanti senza di te: poi la riprenderai.`,
+    righe: ['Gli incarichi aperti si chiudono senza colpa; il seguito resta solo se lo paghi in anticipo; le stime delle casate tornano piano a niente.',
+      'Quello che accade nel regno lo saprai tutto insieme, al ritorno.'],
+    opzioni: [...Archi.QUIETE.anni.map((n) => ({ testo: n === 0.5 ? 'Un Diario' : n === 1 ? 'Un anno (una Luce)' : `${n} anni`, scegli: () => quieteSeguito(n) })), ESCI],
+  });
+}
+/** Con un seguito: pagarlo in anticipo o lasciarlo andare. */
+function quieteSeguito(anni) {
+  const giorni = anni * Archi.ETA.giorniAnno, oggi = giornoDiGioco();
+  if (!Seguito.compagni.length) { eseguiQuiete(anni, false); return; }
+  const costo = Seguito.costoQuiete(oggi, giorni);
+  cartaCronista.mostra({
+    titolo: 'Il tuo seguito', testo: `${Seguito.compagni.map((c) => c.nome).join(', ')}: per ${anni === 0.5 ? 'un Diario' : anni === 1 ? 'un anno' : `${anni} anni`} di quiete vogliono la paga in anticipo.`,
+    opzioni: [
+      { testo: `Pagarli in anticipo (${costo} oro)`, disponibile: Knight.oro >= costo, etichetta: `(servono ${costo} oro)`, scegli: () => eseguiQuiete(anni, true) },
+      { testo: 'Lasciarli andare per la loro strada', scegli: () => eseguiQuiete(anni, false) },
+      ESCI,
+    ],
+  });
+}
+/** Il salto: tempo, seguito, incarichi, cavaliere, cronaca del mondo; poi la pagina del riassunto (o l'epilogo). */
+function eseguiQuiete(anni, pagaSeguito) {
+  const da = giornoDiGioco();
+  let giorni = anni * Archi.ETA.giorniAnno;
+  const fine = Archi.fineDurante(da, da + giorni);
+  if (fine != null) giorni = Math.max(1, fine - da);
+  const righe = [];
+  for (const ist of [...Incarichi.attivi]) { Incarichi.annulla(ist, 'quiete'); righe.push(`Incarico lasciato senza colpa: ${Incarichi.def(ist.id)?.titolo ?? ist.id}.`); }
+  righe.push(...Seguito.quiete(da, giorni, { paga: pagaSeguito }));
+  Calendar.avanza(giorni * CALENDAR.PASSI_PER_GIORNO);
+  const oggi = giornoDiGioco();
+  Knight.ultimoPasto = oggi; Knight.giornoControllato = oggi; Knight.digiunoGiorni = 0;
+  Knight.forza.cur = Knight.forza.max; Knight.salute.cur = Knight.salute.max; Knight.volonta.cur = Knight.volonta.max;
+  if (Knight.cavallo) Knight.cavallo.vigore = Knight.cavallo.vigoreMax;
+  if (Knight.servizio) Knight.servizio.paga = oggi;            // nessun arretrato di paga per gli anni di quiete
+  const mondo = quieteCronaca();
+  const passati = Math.round(giorni / Archi.ETA.giorniAnno * 10) / 10;
+  const durata = giorni <= 25 ? 'un Diario' : passati === 1 ? 'un anno' : `${String(passati).replace('.', ',')} anni`;
+  annotaCronaca(`Passa${giorni <= 25 || passati === 1 ? '' : 'no'} ${durata} di quiete. Ora hai ${Archi.anni(oggi)} anni.`);
+  salvaOra();
+  const chiudi = () => {
+    if (fine == null) { cartaCronista.chiudi(); return; }
+    cartaCronista.chiudi();
+    Archi.ritira(oggi, 'vecchiaia');
+    annotaCronaca(`A ${Archi.anni(oggi)} anni ${Knight.nome} non riprende più la spada.`);
+    salvaOra();
+    mostraEpilogo({ ritiro: true });
+  };
+  cartaCronista.mostra({
+    titolo: fine == null ? 'Gli anni passano' : 'Gli anni passano, e non tornano',
+    testo: `È il ${Calendar.formatEsteso()}. Hai ${Archi.anni(oggi)} anni.${fine != null ? ' Quando provi a riprendere la spada, il braccio non risponde più come una volta.' : ''}`,
+    righe: [...righe, ...mondo],
+    opzioni: [{ testo: fine == null ? 'Riprendere la strada' : 'Così finisce', scegli: chiudi }],
+  });
+}
+/** La cronaca del mondo recupera i giri della quiete in un colpo; i fatti si danno per saputi (niente notizie). → righe. */
+function quieteCronaca() {
+  if (!cronacaAttiva() || !cronacaStato) return [];
+  const fatti = [];
+  for (let guardia = 0; guardia < 2000; guardia++) {
+    const prossimo = (cronacaStato.giri + 1) * CRONACA.giroMinore;
+    if (giornoCronaca() < prossimo) break;
+    fatti.push(...avanzaCronaca(cronacaStato, carta, casateBase, prossimo));
+  }
+  _vistaDaRifare = false;
+  cambiaVista();
+  for (const fx of fatti) { sappiFatto(fx); for (const id of fx.casate ?? []) Conoscenza.conosci(id); }
+  const conta = (t) => fatti.filter((x) => x.tipo === t).length;
+  const righe = [`Nel regno: ${conta('guerra.dichiarata')} guerre dichiarate, ${conta('guerra.finita')} finite, ${conta('borgo.preso')} borghi presi, `
+    + `${conta('morte')} signori morti, ${conta('casata.estinta')} casate estinte.`];
+  const grandi = fatti.filter((x) => /^(casata\.estinta|borgo\.preso|morte)$/.test(x.tipo) || (x.tipo === 'guerra.dichiarata' && x.peso >= 3));
+  righe.push(...grandi.slice(-6).map((x) => x.testo));
+  return righe;
 }
 /** Al menu senza salvare (Storia chiusa col ritiro: il salvataggio resta com'era). */
 function tornaAlMenuSenzaSalvare() {
@@ -4159,6 +4252,14 @@ function applicaMondo(p, scambio = false) {
     iniziale: !scambio,                    // al caricamento la Scena non si vede ancora: possono nascere anche vicino
   });
   ostacoli.push(carri);
+  // Prova del corteo di un incarico fuori dalla Storia: &corteo=A,B[,tipo] (id di carta.luoghi) fa partire un corteo da
+  // A a B con la livrea della casata di A; nasce sul percorso nel punto più vicino al cavaliere (con &centro=x,z).
+  if (PARAMETRI.has('corteo') && !carri.cortei.length) {
+    const [da, a, tipo] = PARAMETRI.get('corteo').split(',');
+    const r = carri.parti({ id: 'prova', da: Number(da), a: Number(a), tipo: tipo || 'carrozza',
+      blasone: casateBase?.perLuogo?.(Number(da))?.blasone ?? null });
+    console.info(r ? `corteo di prova da ${da} a ${a}` : `corteo di prova: nessuna strada da carro da ${da} a ${a}`);
+  }
   scenaAttuale = p.desc;
   statPendenze = misuraPendenze(terrain);
   cieloScena.invalida();                   // ricalcola le luci
@@ -4499,6 +4600,10 @@ async function init() {
   preparaAvvisi();
   if (ripresa) messaggio(`Partita ${inStoria() ? 'Storia' : 'Libera'} ripresa dall'ultimo salvataggio.`);
   if (ripresa && typeof Archi !== 'undefined' && Archi.ritirato) mostraEpilogo({ ritiro: true, rilettura: true });   // G6: sola lettura
+  if (Calendar.riformato) {                   // calendario B (4/12/2026): una Storia di prima, convertita al caricamento
+    Calendar.riformato = false;
+    annotaCronaca(`Il calendario del regno è stato riformato: ora la Luce dura cinquanta giorni, un anno. Oggi è il ${Calendar.formatEsteso()}.`);
+  }
 
   cam = createFollowCamera(camera, suoloCamera, knight, renderer.domElement, occlusori);
 
@@ -4518,6 +4623,7 @@ async function init() {
     get carta() { return carta; }, get scena() { return scenaAttuale; }, get orizzonte() { return orizzonte; },
     get rocche() { return rocche; }, get villaggi() { return villaggi; }, get campagna() { return campagna; }, get abitanti() { return abitanti; },
     get carri() { return carri; }, get cartelli() { return cartelli; },
+    quiete: (anni, paga = false) => eseguiQuiete(anni, paga),   // G6: anni di quiete dalla console (prove)
     /** Battute per strada (prove dalla console): la risposta di una persona data da carri.personaVicina. */
     parlaPerStrada: (p) => parlaPerStrada(p),
     get vegetazione() { return vegetazione; }, get cavallo() { return cavallo; }, get ponti() { return ponti; },

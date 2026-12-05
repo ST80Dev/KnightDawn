@@ -853,6 +853,17 @@ function seguitoIncarichi() {
       const r = def.ricompensa || {};
       if (r.insegna && sg.insegnati !== r.insegna) err(def.id, `l'apprendista non cresce di ${r.insegna} (${sg.insegnati})`);
       if (r.covo && !(sg.doni.length === 1 && sg.doni[0].id === 'covo.1')) err(def.id, 'il dono non arriva al covo');
+      // Covo perso con l'incarico aperto: si annulla senza costi (Incarichi.coviPersi, ogni 15 s in main.js).
+      if (alCovo) {
+        Incarichi.reset();
+        const sg2 = seguitoProva(), ctx2 = contesto(def, { seguito: sg2 }), oro0 = Knight.oro;
+        const ist2 = Incarichi.accetta(def.id, ctx2);
+        if (Incarichi.coviPersi(ctx2).length) err(def.id, 'coviPersi annulla con il covo ancora suo');
+        sg2.covo = () => null;
+        const via = Incarichi.coviPersi(ctx2);
+        if (!(via.length === 1 && via[0].id === def.id && !Incarichi.attivi.includes(ist2) && Knight.oro === oro0
+          && Incarichi.chiusi.at(-1).esito === 'annullato')) err(def.id, 'con il covo perso l\'incarico non si annulla senza costi');
+      }
       righe.push(`${def.id}: ${def.serveApprendista ? `apprendista +${r.insegna || 0}` : ''}${alCovo ? `covo ${JSON.stringify(r.covo || {})}` : ''}`);
     }
   } finally { Incarichi._inFinestra = fw; Incarichi.reset(); }

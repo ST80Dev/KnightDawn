@@ -15,7 +15,7 @@
 //                    //                  | legacy: stringa = structureType (backcompat S3)
 //     if,            // opz. prereq di selezione: { repMin, repMax, onoreMin, onoreMax, titolo }
 //     once,          // se true, una volta sola per partita
-//     oncePerLuce,   // se true, una volta per Luce (anno)
+//     oncePerLuce,   // se true, una volta per Luce (anno di vita: 50 giorni col calendario B)
 //     cooldown,      // passi minimi prima di poter ripetersi (default 0)
 //     weight,        // peso di selezione (default 1)
 //     condition(ctx),// opz. funzione → bool. ctx = { knight, world, meta }

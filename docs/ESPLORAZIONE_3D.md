@@ -4315,6 +4315,20 @@ lontano; false se non c'è più); `carri.esito(id)` → 'in viaggio' | 'arrivato
 L'arrivo a una rocca o a un villaggio lo toglie comunque: è la fine della scorta. Provato in Node: un carro trattenuto
 resta vivo con il cavaliere a 7 km e dopo un riposo, e arriva dopo 2 ore di Scena.
 
+**Corteo di un incarico** (05/12/2026, «scorta del signore», sessione Incarichi, via libera del cardine):
+`carri.parti({ id, da, a, tipo, blasone })` fa partire un veicolo da un luogo a un altro scelto (`da`/`a`: id di
+`carta.luoghi`, anche `'l<n>'`, o `{ x, z }` del mondo) lungo il percorso più breve sulle strade da carro (grafo delle
+rotte: incroci e innesti a T nei due sensi; le carrarecce costano ×1,4). `id` è la chiave dell'incarico: con un id già
+vivo non fa nulla; nuovo o dopo un caricamento, il corteo nasce sul percorso nel punto più vicino al cavaliere. È
+trattenuto (non muore per la distanza né al riposo), non aspetta nessuno; la carrozza va al 90 % del passo. `blasone`
+(`casate.perId.get(id).blasone`): livrea dallo smalto del campo, crini del cavallo di scorta da quello della pezza.
+Restituisce l'id, o null se A e B non sono collegati. Poi `vicini` (id = chiave, `corteo: true`, `verso` = la meta finale
+e la strada che manca su tutto il percorso), `esito` → 'in viaggio' | 'arrivato' | 'perduto', `carri.perdi(id)` (agguato
+perso). Prova fuori dalla Storia: `&corteo=A,B[,tipo]`. Misure (seme 570549, Node): percorso trovato per 34 luoghi su 35
+(il 7 non ha strade da carro entro 300 m), 0,6 ms in media e 3 ms al peggio per il calcolo; un viaggio di 46 km arriva in
+57 000 s di Scena; ripreso da un sistema nuovo a 17 m dal cavaliere. Costo in vista (headless, stessa inquadratura): una
+carrozza a 3 cavalli e scorta **+4 chiamate, +6506 triangoli**; nessuno quando non c'è un corteo.
+
 ### Viandanti a piedi (29/11/2026) — fatto, da provare
 
 > Dalla sessione cardine, deciso dall'utente: «vedere qualcosa di umano quasi sempre lungo le strade». Codice in
