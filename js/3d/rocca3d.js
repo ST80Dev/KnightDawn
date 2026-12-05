@@ -1974,7 +1974,8 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
     // Grande albero (tiglio o olmo) con le panche attorno, nel cortile aperto.
     {
       const A = CORTILE.albero, o = palazzoFatto ? piu(palazzoFatto.c, palazzoFatto.f, palazzoFatto.M.fondo / 2 + 12) : [0, 0];
-      const L = cerca(o, A, A, [[1, 0]], 40);
+      let L = null, kA = 1;
+      for (const k of [1, 0.78, 0.62]) if (!L) { L = cerca(o, A * k, A * k, [[1, 0]], 40); kA = k; }   // più piccolo dove serve
       if (L) {
         lotti.push({ ...L, a: 1.6, b: 1.6 });                         // si cammina sotto la chioma
         const [u, v] = L.c, h = 3.2 + rnd() * 0.8;
@@ -1987,7 +1988,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
           posa(ra, u, v, Y + h + 0.6, Math.sin(ang), Math.cos(ang), 'legno', { tinta: [0.7, 0.62, 0.55] });
         }
         for (let k = 0; k < 9; k++) {                               // chioma a grappoli
-          const ang = k * 2.4 + rnd(), r0 = k ? 1.6 + rnd() * 1.6 : 0, raggio = 1.9 + rnd() * 1.0;
+          const ang = k * 2.4 + rnd(), r0 = k ? (1.6 + rnd() * 1.6) * kA : 0, raggio = (1.9 + rnd() * 1.0) * (0.4 + 0.6 * kA);
           const ch = new THREE.IcosahedronGeometry(raggio, 1);
           ch.scale(1, 0.8, 1);
           posa(ch, u + Math.cos(ang) * r0, v + Math.sin(ang) * r0, Y + h + 1.6 + (k ? rnd() * 1.8 : 2.4), 1, 0, 'verde',
