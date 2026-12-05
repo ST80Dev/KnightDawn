@@ -417,7 +417,9 @@ Con il mondo del 02/12 `&punto=bosco` (80000, 32000) partiva sotto un lago: le c
 del generatore. Ora i punti si scelgono a ogni caricamento dalla Carta del seme (`puntoBosco` in `main.js`):
 - `&punto=bosco`: la cella di Carta con più bosco nel quadrato di 7 km attorno, con lei e le 8 vicine all'asciutto
   (niente mare, laghi, fiumi, paludi); a parità la più vicina al centro. ~5 ms su 120×90 celle;
-- `&punto=borgo` e `&punto=partenza`: fuori dalla porta del borgo di partenza (come `?prova` senza punto);
+- `&punto=partenza`: fuori dalla porta del borgo di partenza (come `?prova` senza punto);
+- `&punto=borgo` (dal 05/12, prima uguale a `partenza`): dentro le mura del borgo di partenza, in piazza (o a metà
+  della via principale), all'asciutto e fuori dagli edifici (`puntoNelBorgo`); vedi «Punto del borgo dentro le mura»;
 - `&centro=x,z`: punto fisso a mano.
 Se al punto c'è acqua profonda il cavaliere va al punto percorribile più vicino (entro 1 km) e il riquadro finale lo
 avvisa. Il riquadro riporta sempre «punto del giro: x, z» (m del mondo, partenza del cavaliere) con il link
