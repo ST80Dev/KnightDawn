@@ -17,7 +17,7 @@ import { createKnight, abitoPerRango, usaCorpoNuovo } from './knight3d.js';
 import { createCavallo } from './cavallo3d.js';
 import { createFollowCamera } from './camera.js';
 import { createCastle } from './castle3d.js';
-import { createRoccaAPezzi, creaStendardi } from './rocca3d.js';
+import { createRoccaAPezzi, creaStendardi, vessilliStrada } from './rocca3d.js';
 import { creaCaseCampagna, quotaFinestre, creaFuocoCampo, FUOCO_CAMPO } from './edifici3d.js';
 import { createBorgoAPezzi } from './borgo3d.js';
 import { createVillaggioAPezzi, createMonasteroAPezzi, createEremoAPezzi, createMulinoAPezzi, createCapanneAPezzi, pianoDelSito } from './villaggio3d.js';
@@ -4031,8 +4031,9 @@ function* costruisciRocche(cx, cz, ter) {
     // G3 passo 4: le città con lo stemma del comune.
     const insegna = l.tipo === 'rocca' ? casata?.blasone : l.tipo === 'citta' ? casate?.fazioneDiLuogo(l.id)?.blasone : null;
     if (insegna) {
-      rocca.object.add(creaStendardi(rocca.stendardi, insegna));
-      if (borgo) borgo.object.add(creaStendardi(borgo.stendardi, insegna));
+      // Un solo gruppo istanziato per rocca, borgo e strada d'arrivo (creaStendardi): quanti più vessilli, stesse chiamate.
+      const strada = borgo ? vessilliStrada(carta, l, cx, cz, suoloMondo.getHeight) : [];
+      rocca.object.add(creaStendardi([...rocca.stendardi, ...(borgo?.stendardi ?? []), ...strada], insegna));
     }
   }
   return out;
@@ -4593,6 +4594,8 @@ async function init() {
     scriviIndirizzo();
   } else {
     carta = await cartaDelMondo(seme);
+    // Le casate prima della prima Scena: senza, il primo blocco nasceva senza stendardi (si vedevano solo dal blocco dopo).
+    preparaCronaca(ripresa ? Save.cronacaSalvata : null);
     // Un salvataggio del mondo di prima (600×450 km) può stare fuori dalla regione di oggi: si riparte.
     const dentro = (x, z) => x >= 0 && z >= 0 && x <= carta.cols * carta.cella && z <= carta.rows * carta.cella;
     if (sc && sc.terreno === 'mondo' && sc.seme === seme && finiti(sc.cx, sc.cz, sc.x, sc.z) && dentro(sc.cx, sc.cz)) {
@@ -4633,7 +4636,7 @@ async function init() {
   }
 
   // Casate generate dalla Carta (anticipo di G3): la casata di partenza ha lo stesso nome di vegliaNomeCasata.
-  preparaCronaca(ripresa ? Save.cronacaSalvata : null);   // G4: le casate come sono oggi (il mondo che si muove)
+  if (TAVULLIA) preparaCronaca(ripresa ? Save.cronacaSalvata : null);   // G4: le casate come sono oggi (nel mondo: sopra, prima della Scena)
   Knight.giornoRep = () => giornoDiGioco();                 // G4: da quando ogni stima torna verso 0
   Save.statoCronaca = statoCronaca;
   Save.statoMondo = () => (carta ? firmaMondo(carta, Save.mondo !== 'generato' ? Save.mondo : null) : null);   // partite sicure

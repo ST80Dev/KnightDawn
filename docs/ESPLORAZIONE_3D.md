@@ -5991,6 +5991,27 @@ una cinta più ampia e il giardino solo nelle città.
 
 `verificaLuoghi` e `verificaSiti` sono ok sui 30 semi; il dislivello massimo delle rocche resta 10,6–12 m.
 
+## Vessilli della casata, molti di più (05/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente: molti più vessilli nei borghi (via principale, piazza, porte), nelle rocche (mura, torri,
+palazzo) e fuori dalle mura (accanto alla porta, lungo l'ultimo tratto di strada), senza chiamate in più.
+
+- **Dove**:
+  - **rocca**: un'asta su una torre sì e una no; un drappo a metà di ogni tratto di mura lungo più di 14 m, sulla
+    faccia esterna sopra la scarpa; un'asta sul colmo del palazzo;
+  - **borgo**: un'asta su una torre sì e una no; un drappo a metà dei lati lunghi della cinta; un drappo sotto la
+    gronda di una casa ogni tre lungo la via principale, di lato alla porta; 4–6 aste sul bordo della piazza; due aste
+    fuori dalla porta, ai lati della rampa;
+  - **strada d'arrivo** (`vessilliStrada`, rocca3d.js): aste alternate a 12, 27 e 42 m dalla porta (o dall'arrivo
+    della rampa lungo le mura), sulle due strade principali.
+- **Istanziati** (`creaStendardi`): un solo gruppo per rocca, borgo e strada. Contiene un'InstancedMesh per le aste,
+  una per i vessilli e una per ciascuna delle due lunghezze di drappo (4,5 e 3 m).
+- **Difetto trovato**: le casate si preparavano dopo la prima Scena, quindi il primo blocco (partenza, `visita`)
+  nasceva senza stendardi. Ora `preparaCronaca` viene prima di `caricaScena`.
+- **Misure**:
+  - Node, seme 570549, 31 luoghi: vessilli per luogo da 4 a 36 di mediana (27–56), più quelli della strada;
+  - headless, partenza: da 4 vessilli in 5 chiamate a 40 in 4 chiamate (59 istanze, 810 triangoli).
+
 ## Cartelli col nome vicino alla porta (05/12/2026) — fatto, misurato, da provare
 
 Richiesta dell'utente: la tavola col nome del borgo o della rocca va messa pochi metri prima della porta, a lato della
