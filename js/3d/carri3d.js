@@ -71,7 +71,7 @@ export const VIANDANTI = {
   borgo: { raggio: 2500, fattore: 4, citta: 5 },
   villaggio: { raggio: 1000, fattore: 3 },
   passoCampioni: 50,   // m tra i punti di strada su cui si misura la densità
-  margine: 0.45,       // m dal bordo della carreggiata: camminano sul ciglio, a sinistra come i carri
+  centro: 0.3,         // m: il viandante sta questo dentro il limite della parte centrale (CORSIA), a sinistra come i carri
   scansa: 1.3,         // m di lato per scansarsi (sulla banchina)
   davanti: 2.6,        // m davanti: chi sbarra la strada
   // Chi s'incontra: [tipo, peso] per luogo
@@ -160,6 +160,15 @@ export const BATTUTE = {
 };
 
 // Per tipo: velocità in piano (m/s), semilarghezza (m), animali, ruote (raggio, interasse, carreggiata), lunghezze.
+/**
+ * Parte centrale della carreggiata (richiesta dell'utente, 05/12/2026: «sembrano nell'erba»): la ruota esterna di un
+ * veicolo e il viandante stanno entro il 35 % della larghezza dal centro, ciascuno sul suo lato (a sinistra). Semi-
+ * larghezze come js/mondo/strade.js (maestra 3,5 m, carrareccia 2,25): limite 2,45 m e 1,58 m; sulle carrarecce i carri
+ * stanno quasi al centro. Stessa regola delle persone di borghi e villaggi.
+ */
+export const CORSIA = 0.35;
+const limiteCorsia = (r) => CORSIA * 2 * (r.classe === 'maestra' ? 3.5 : 2.25);
+
 const TIPI = {
   // buoi: plaustro a due ruote piene, coppia aggiogata (`coppia`: m dall'asse della strada a ciascun bue)
   buoi: { vel: 0.75, mezza: 0.95, animali: [2, 2], ruota: 0.7, interasse: 0, carreggiata: 0.86, passo: 0, stacco: 3.6, coppia: 0.55 },
@@ -993,7 +1002,7 @@ export function creaCarri(carta) {
     }
     puntoRotta(r, s, out);
     out.fx = out.tx * verso; out.fz = out.tz * verso;
-    const corsia = Math.max(0, (r.classe === 'maestra' ? 3.5 : 2.25) - v.T.mezza - 0.35) + lato;
+    const corsia = Math.max(0, limiteCorsia(r) - v.T.mezza) + lato;
     // A sinistra della carreggiata: sinistra di (fx, fz) è (fz, −fx), come in cavallo3d.js
     out.x += out.fz * corsia; out.z -= out.fx * corsia;
     if (ctx) {
@@ -1226,7 +1235,6 @@ export function creaCarri(carta) {
   const viandanti = [];
   let tVia = 0, campioni = null, inizialeVia = true;
   const rndVia = (() => { let x = (seme ^ 0x5bd1e995) >>> 0 || 1; return () => { x = (Math.imul(x, 1664525) + 1013904223) >>> 0; return x / 4294967296; }; })();
-  const semiStrada = (r) => (r.classe === 'maestra' ? 3.5 : 2.25);
 
   /** Punti di strada entro il raggio dal cavaliere con il loro peso (viandanti attesi lì), rifatti ogni 150 m. */
   function campionaStrade(kx, kz) {
@@ -1318,7 +1326,7 @@ export function creaCarri(carta) {
 
   /** Un viandante: si scansa sulla banchina se qualcuno è sul suo passo, se non può aspetta; poi torna sul ciglio. */
   function muoviViandante(w, dt, mobili) {
-    const base = semiStrada(w.rotta) - VIANDANTI.margine;
+    const base = limiteCorsia(w.rotta) - VIANDANTI.centro;
     let voluta = w.vNom, latVoluto = w.lato;
     if (!viaLibera(w, base + w.lato, mobili)) {
       if (viaLibera(w, base + VIANDANTI.scansa, mobili)) latVoluto = VIANDANTI.scansa;
@@ -1355,7 +1363,7 @@ export function creaCarri(carta) {
 
   /** Posa del viandante: posizione sul ciglio (o sulla banchina), quota del suolo, verso di marcia. */
   function poniViandante(w) {
-    puntoVia(w, 0, semiStrada(w.rotta) - VIANDANTI.margine + w.lato, _w);
+    puntoVia(w, 0, limiteCorsia(w.rotta) - VIANDANTI.centro + w.lato, _w);
     w.x = _w.x; w.z = _w.z; w.fx = _w.fx; w.fz = _w.fz;
     const hh = ctx.altezza(w.x, w.z);
     w.h = Number.isFinite(hh) ? hh : (Number.isFinite(_w.h) ? _w.h : 0);
