@@ -460,7 +460,7 @@ export const VEGETAZIONE = {
   // dal posto: sassolini ovunque (di più sui sassosi e sulle strade), zolle nei prati e soprattutto nei campi, rametti e
   // foglie secche nel bosco. Probabilità per cella; tutte moltiplicate per macchie di `macchia` m (0,2–1,8), così la
   // densità varia a chiazze.
-  // Erba corta entro ~14 m dalla camera (prova del suolo, punto 3): ciuffi bassi e larghi, una cella ogni `passo` m,
+  // Erba corta entro ~10 m dalla camera (prova del suolo, punto 3): ciuffi bassi e larghi, una cella ogni `passo` m,
   // dove c'è prato (D.erba), a macchie di `macchia` m: fitta in una, rada o assente nell'altra.
   corta: { passo: 0.5, macchia: 4, contrasto: [-0.25, 0.25], minimo: 0.06 },
   minuti: { passo: 0.75, sassolino: [0.02, 0.35], zolla: [0.015, 0.08], rametto: 0.05, foglia: 0.22, macchia: 7 },

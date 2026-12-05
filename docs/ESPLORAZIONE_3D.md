@@ -4315,6 +4315,15 @@ lontano; false se non c'è più); `carri.esito(id)` → 'in viaggio' | 'arrivato
 L'arrivo a una rocca o a un villaggio lo toglie comunque: è la fine della scorta. Provato in Node: un carro trattenuto
 resta vivo con il cavaliere a 7 km e dopo un riposo, e arriva dopo 2 ore di Scena.
 
+**Parte centrale della carreggiata** (05/12/2026, richiesta dell'utente: «sembrano nell'erba»): `CORSIA` = 0,35 in
+`carri3d.js`. La ruota esterna dei veicoli e i viandanti stanno entro il 35 % della larghezza dal centro, ciascuno sul suo
+lato: 2,45 m sulla maestra, 1,58 sulla carrareccia (dove i carri vanno quasi al centro). Misura in Node (seme 570549,
+maestra vicino al borgo): ruota esterna dal 45–47 % al 35–38 % della larghezza, viandanti dal 45 % al 31–33 %. La stessa
+regola vale per le persone di borghi e villaggi (sessione Case/Edifici).
+Sulle carrarecce chi incrocia un veicolo in senso opposto entro 25 m si sposta verso il bordo (fino a 0,63 m, 0,6 m/s)
+finché non è passato, poi torna (prova in Node, due veicoli sulla stessa carrareccia: carrozze da −0,85 m di
+sovrapposizione a +0,02 m di distanza tra le sagome, carri da −0,05 a +1,2 m).
+
 **Corteo di un incarico** (05/12/2026, «scorta del signore», sessione Incarichi, via libera del cardine):
 `carri.parti({ id, da, a, tipo, blasone })` fa partire un veicolo da un luogo a un altro scelto (`da`/`a`: id di
 `carta.luoghi`, anche `'l<n>'`, o `{ x, z }` del mondo) lungo il percorso più breve sulle strade da carro (grafo delle
@@ -4346,7 +4355,7 @@ carrozza a 3 cavalli e scorta **+4 chiamate, +6506 triangoli**; nessuno quando n
   50 m (rifatto ogni 150 m di cammino) e nascono persone dove la densità le vuole, durante il gioco solo oltre 350 m;
   al più 20 vive. Misurato in Node sul seme 570549: viandanti attesi **entro 250 m** (quelli che si vedono) 3,3 vicino ai
   borghi, 1,75 vicino ai villaggi, 0,7 in campagna (attesi meno di 0,5 nel 23 % dei punti di campagna).
-- **Come camminano**: sul ciglio sinistro (0,45 m dal bordo), 1,05–1,35 m/s secondo chi sono (bambini e venditori con
+- **Come camminano**: a sinistra, nella parte centrale (dal 05/12/2026: 0,3 m dentro il limite `CORSIA`, vedi sotto), 1,05–1,35 m/s secondo chi sono (bambini e venditori con
   la gerla più lenti), più lenti in salita.
   **Andatura** (`js/3d/persone3d.js`, la stessa degli abitanti dei borghi e di chi accompagna i veicoli): ogni gamba sta a
   terra per il 60 % del ciclo con il piede fermo mentre il corpo gli passa sopra, poi torna avanti col ginocchio piegato;
