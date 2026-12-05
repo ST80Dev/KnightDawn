@@ -456,6 +456,11 @@ export const VEGETAZIONE = {
   // Solo vicino al cavaliere (erbaAttorno): probabilità per cella di 1,1 m (erba), 2,2 m (felci), 1,6 m (ciottoli).
   // Erba e felci più rade (richiesta dell'utente): il prato lo fa soprattutto lo shader del terreno (colori, chiaroscuri).
   vicino: { erba: 0.4, felce: 0.12, ciottolo: 1, passoErba: 1.1, passoFelci: 2.2, passoCiottoli: 1.6 },
+  // Oggetti minuti a terra (prova del suolo, `&suolo=prova`, vegetazione3d.js): una cella ogni `passo` m, forma scelta
+  // dal posto: sassolini ovunque (di più sui sassosi e sulle strade), zolle nei prati e soprattutto nei campi, rametti e
+  // foglie secche nel bosco. Probabilità per cella; tutte moltiplicate per macchie di `macchia` m (0,2–1,8), così la
+  // densità varia a chiazze.
+  minuti: { passo: 0.75, sassolino: [0.02, 0.35], zolla: [0.015, 0.08], rametto: 0.05, foglia: 0.22, macchia: 7 },
   // Fiumi: in più sulle rive (densità per cella di riva) e nell'alveo dove l'acqua è bassa: pietre che affiorano o
   // stanno a pelo d'acqua (l'acqua è quasi opaca), una cella della griglia ogni `passo` m con probabilità
   // `probabilita` (meno dove è più fonda), di cui `massi` sono massi.
@@ -1666,7 +1671,7 @@ export function* posizionaVegetazioneAPezzi(o, budget = 2.5) {
    * Erba, felci e ciottoli in un cerchio attorno a (lx, lz) locali, raggio per tipo ({erba, felce, ciottolo}) o unico: stesse regole (griglie del mondo, hash) del resto,
    * quindi tornando in un punto si ritrovano gli stessi ciuffi. Formato come `tipi` (STRIDE per oggetto).
    */
-  const sE = derivaSeme(seme, 450), sF = derivaSeme(seme, 451), sC = derivaSeme(seme, 452);
+  const sE = derivaSeme(seme, 450), sF = derivaSeme(seme, 451), sC = derivaSeme(seme, 452), sM = derivaSeme(seme, 453);
   // `fascia` (facoltativa) [k, n]: solo la k-esima di n fasce di righe del cerchio (lavoro diviso tra fotogrammi;
   // le fasce insieme danno esattamente il cerchio intero).
   function erbaAttorno(lx0, lz0, raggi, fascia = null) {
@@ -1699,7 +1704,48 @@ export function* posizionaVegetazioneAPezzi(o, budget = 2.5) {
       }
       esito[nome] = { dati: Float32Array.from(b), n: b.length / STRIDE };
     }
+    const rM = typeof raggi === 'number' ? 0 : raggi.minuto ?? 0;
+    if (rM > 0) esito.minuto = minutiAttorno(lx0, lz0, rM, fascia);
     return esito;
+  }
+
+  /**
+   * Oggetti minuti a terra (V.minuti) entro r m da (lx0, lz0) locali: dati per oggetto come le altre istanze (STRIDE) e
+   * `forma` (MINUTI: 0 sassolino, 1 zolla, 2 rametto, 3 foglia).
+   */
+  function minutiAttorno(lx0, lz0, r, fascia) {
+    const M = V.minuti, P = M.passo, b = [], forme = [];
+    const X0 = cx + lx0, Z0 = cz + lz0;
+    const i0 = Math.floor((X0 - r) / P), i1 = Math.floor((X0 + r) / P);
+    let j0 = Math.floor((Z0 - r) / P), j1 = Math.floor((Z0 + r) / P);
+    if (fascia) {
+      const nR = j1 - j0 + 1, a = j0 + Math.floor(nR * fascia[0] / fascia[1]);
+      j1 = j0 + Math.floor(nR * (fascia[0] + 1) / fascia[1]) - 1; j0 = a;
+    }
+    for (let iz = j0; iz <= j1; iz++) {
+      for (let ix = i0; ix <= i1; ix++) {
+        const hj = hash2(ix, iz, sM ^ 0x9e3779b9);
+        const X = (ix + (hj & 0xffff) / 65536) * P, Z = (iz + (hj >>> 16) / 65536) * P;
+        const lx = X - cx, lz = Z - cz, dx = lx - lx0, dz = lz - lz0;
+        if (dx * dx + dz * dz > r * r || lx < -half || lx > half || lz < -half || lz > half) continue;
+        trova(lx, lz);
+        if (!asciutta()) continue;
+        const fo = campo(D.foresta), er = campo(D.erba) / V.vicino.erba, ci = campo(D.ciottolo) / V.vicino.ciottolo, cm = campo(D.campo);
+        const macchia = 0.2 + 1.6 * smoothstep(-0.35, 0.35, fbm(X, Z, sM, M.macchia, 2));
+        const pS = (M.sassolino[0] + M.sassolino[1] * ci) * (1 - 0.6 * fo);
+        const pZ = M.zolla[0] * Math.min(1, er) + M.zolla[1] * cm;
+        const pR = M.rametto * fo, pF = M.foglia * fo;
+        let u = hash2(ix, iz, sM) / 4294967296 / macchia, forma = -1;
+        if (u < pS) forma = 0; else if ((u -= pS) < pZ) forma = 1; else if ((u -= pZ) < pR) forma = 2; else if (u - pR < pF) forma = 3;
+        if (forma < 0) continue;
+        if (oltreScarpata(X, Z) < 0) continue;
+        if (forma > 0 && oltreStrada(X, Z) < 0) continue;            // sulla carreggiata solo sassolini
+        const h = hash2(ix, iz, sM ^ 0x2545f491);
+        b.push(lx, quota(), lz, 0.7 + 0.6 * ((h & 0xffff) / 65536), ((h >>> 16) & 0x3ff) / 1024 * 2 * Math.PI, (h >>> 26) / 64);
+        forme.push(forma);
+      }
+    }
+    return { dati: Float32Array.from(b), n: b.length / STRIDE, forma: Uint8Array.from(forme) };
   }
 
   return { tipi, ms: performance.now() - t0 - attesa, msCampi, suolo, campi, aCampi, fondi, case: caseQui, erbaAttorno };
