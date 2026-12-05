@@ -460,6 +460,9 @@ export const VEGETAZIONE = {
   // dal posto: sassolini ovunque (di più sui sassosi e sulle strade), zolle nei prati e soprattutto nei campi, rametti e
   // foglie secche nel bosco. Probabilità per cella; tutte moltiplicate per macchie di `macchia` m (0,2–1,8), così la
   // densità varia a chiazze.
+  // Erba corta entro ~14 m dalla camera (prova del suolo, punto 3): ciuffi bassi e larghi, una cella ogni `passo` m,
+  // dove c'è prato (D.erba), a macchie di `macchia` m: fitta in una, rada o assente nell'altra.
+  corta: { passo: 0.5, macchia: 4, contrasto: [-0.25, 0.25], minimo: 0.06 },
   minuti: { passo: 0.75, sassolino: [0.02, 0.35], zolla: [0.015, 0.08], rametto: 0.05, foglia: 0.22, macchia: 7 },
   // Fiumi: in più sulle rive (densità per cella di riva) e nell'alveo dove l'acqua è bassa: pietre che affiorano o
   // stanno a pelo d'acqua (l'acqua è quasi opaca), una cella della griglia ogni `passo` m con probabilità
@@ -1671,7 +1674,7 @@ export function* posizionaVegetazioneAPezzi(o, budget = 2.5) {
    * Erba, felci e ciottoli in un cerchio attorno a (lx, lz) locali, raggio per tipo ({erba, felce, ciottolo}) o unico: stesse regole (griglie del mondo, hash) del resto,
    * quindi tornando in un punto si ritrovano gli stessi ciuffi. Formato come `tipi` (STRIDE per oggetto).
    */
-  const sE = derivaSeme(seme, 450), sF = derivaSeme(seme, 451), sC = derivaSeme(seme, 452), sM = derivaSeme(seme, 453);
+  const sE = derivaSeme(seme, 450), sF = derivaSeme(seme, 451), sC = derivaSeme(seme, 452), sM = derivaSeme(seme, 453), sK = derivaSeme(seme, 454);
   // `fascia` (facoltativa) [k, n]: solo la k-esima di n fasce di righe del cerchio (lavoro diviso tra fotogrammi;
   // le fasce insieme danno esattamente il cerchio intero).
   function erbaAttorno(lx0, lz0, raggi, fascia = null) {
@@ -1706,7 +1709,38 @@ export function* posizionaVegetazioneAPezzi(o, budget = 2.5) {
     }
     const rM = typeof raggi === 'number' ? 0 : raggi.minuto ?? 0;
     if (rM > 0) esito.minuto = minutiAttorno(lx0, lz0, rM, fascia);
+    const rC = typeof raggi === 'number' ? 0 : raggi.corta ?? 0;
+    if (rC > 0) esito.corta = cortaAttorno(lx0, lz0, rC, fascia);
     return esito;
+  }
+
+  /** Erba corta (V.corta) entro r m da (lx0, lz0) locali: dati come i ciuffi d'erba (STRIDE). */
+  function cortaAttorno(lx0, lz0, r, fascia) {
+    const C = V.corta, P = C.passo, b = [];
+    const X0 = cx + lx0, Z0 = cz + lz0;
+    const i0 = Math.floor((X0 - r) / P), i1 = Math.floor((X0 + r) / P);
+    let j0 = Math.floor((Z0 - r) / P), j1 = Math.floor((Z0 + r) / P);
+    if (fascia) {
+      const nR = j1 - j0 + 1, a = j0 + Math.floor(nR * fascia[0] / fascia[1]);
+      j1 = j0 + Math.floor(nR * (fascia[0] + 1) / fascia[1]) - 1; j0 = a;
+    }
+    for (let iz = j0; iz <= j1; iz++) {
+      for (let ix = i0; ix <= i1; ix++) {
+        const hj = hash2(ix, iz, sK ^ 0x9e3779b9);
+        const X = (ix + (hj & 0xffff) / 65536) * P, Z = (iz + (hj >>> 16) / 65536) * P;
+        const lx = X - cx, lz = Z - cz, dx = lx - lx0, dz = lz - lz0;
+        if (dx * dx + dz * dz > r * r || lx < -half || lx > half || lz < -half || lz > half) continue;
+        trova(lx, lz);
+        const er = smoothstep(0.03, 0.25, campo(D.erba) / V.vicino.erba);
+        if (er <= 0.02 || !asciutta()) continue;
+        const macchia = C.minimo + (1 - C.minimo) * smoothstep(C.contrasto[0], C.contrasto[1], fbm(X, Z, sK, C.macchia, 2));
+        if (hash2(ix, iz, sK) / 4294967296 >= er * macchia) continue;
+        if (oltreScarpata(X, Z) < 0 || oltreStrada(X, Z) < 0) continue;
+        const h = hash2(ix, iz, sK ^ 0x2545f491);
+        b.push(lx, quota(), lz, 0.7 + 0.6 * ((h & 0xffff) / 65536), ((h >>> 16) & 0x3ff) / 1024 * 2 * Math.PI, (h >>> 26) / 64);
+      }
+    }
+    return { dati: Float32Array.from(b), n: b.length / STRIDE, corta: true };
   }
 
   /**
