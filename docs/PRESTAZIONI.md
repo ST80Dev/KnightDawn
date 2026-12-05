@@ -570,3 +570,27 @@ volte, media di 8 direzioni con l'erba vicina rifatta per ogni direzione:
 
 I minuti si dimezzano; l'erba quasi non cala (i ciuffi vicinissimi restano) e il totale della vegetazione resta nel rumore
 di swiftshader: l'obiettivo del +10 % sul senza flag non è dimostrato. Decide la misura GPU dell'utente.
+
+### Punto del borgo dentro le mura (05/12/2026)
+
+Segnalazione dell'utente: `&punto=borgo` partiva fuori dal borgo (era per costruzione uguale a `&punto=partenza`). Ora il
+cavaliere parte dentro le mura del borgo di partenza (`puntoNelBorgo` in `main.js`): il centro della piazza o, se è
+occupato, il primo punto libero su anelli fino a 0,8 del raggio; senza piazza, a metà della via principale. Libero =
+dentro la cinta, percorribile e fuori da muri ed edifici di ogni rocca; se non c'è, si torna fuori dalla porta con un
+avviso. Il riquadro finale lo scrive («dentro le mura del borgo di partenza, in piazza»). Con il seme 570549: punto
+60089, 73832, a 5 m dal centro della piazza (raggio 9 m), 71 m dalla rocca, quindi budget del borgo (`RAGGIO_BORGO`).
+Il cavaliere resta fermo per tutto il giro: la vista di gioco (camera a 4,5 m) è dentro le mura; la vista alta (camera a
+120 m, 70 m d'altezza) guarda il borgo da fuori, come negli altri punti.
+
+Nuovo riferimento del borgo (headless, media di 8 direzioni attorno al cavaliere; ms di swiftshader, solo rapporti):
+
+| | fuori dalla porta (prima) | in piazza (ora) |
+|---|---|---|
+| chiamate | 152 | 159 |
+| triangoli | 651 mila | 607 mila |
+| edifici: chiamate / triangoli / ms | 49 / 81 mila / 19 | **66 / 124 mila / 58** |
+| vegetazione: chiamate / triangoli / ms | 37 / 253 mila / 73 | 29 / 166 mila / 61 |
+| terreno ms | 55 | 66 |
+
+In piazza gli edifici pesano circa il triplo: è il caso che il budget del borgo (edifici 2,5 ms) deve coprire. La
+misura GPU dell'utente con il nuovo punto diventa il riferimento.
