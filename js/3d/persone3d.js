@@ -79,6 +79,8 @@ const T_OCCHI = [0, 0, 0, 5];
 const T_CIGLIA = [0, 0, 0, 6];
 const T_BARBA = [0, 0, 0, 7];
 const COL_OCCHI = '#241a14';
+const T_BOCCA = [0, 0, 0, 8];
+const COL_BOCCA = '#7c3b30';
 const COL_VIMINI = '#8a6a3c';
 const COL_FELTRO = '#4a3a2c';
 // Insiemi di pezzi che si chiudono in un punto per chi non li porta (aSetPeso): 1 elmo e lancia (guardia, iRuolo.z),
@@ -120,7 +122,10 @@ function capigliatura(R, SEG = 14, ANELLI = 5) {
     for (let j = 0; j <= ANELLI; j++) {
       const fi = (j / ANELLI) * fiMax;
       const s = Math.sin(fi), c = Math.cos(fi);
-      pos.push(R * s * sx, R * c, R * s * cz);
+      // sotto l'equatore il guscio rientra verso la nuca e la mascella (aderente, non una scodella staccata dietro) e
+      // le punte sono appena mosse (collaudo, 5/12/2026)
+      const k = (c < 0 ? 1 - 0.36 * -c : 1) * (1 + 0.035 * Math.max(0, -c) * Math.sin(th * 7));
+      pos.push(R * s * sx * k, R * c, R * s * cz * k);
       nrm.push(s * sx, c, s * cz);             // normali della sfera: il guscio resta liscio
     }
   }
@@ -237,9 +242,9 @@ function pezziDelCorpo() {
     return { snodo: FERMO, peso: 1, tinta: y > 1.452 ? T_PELLE : T_VESTE };
   }) });
 
-  // Testa: solido a parte con 12 spicchi, così due vertici cadono dove stanno gli occhi (±30°). Il volto è fatto
-  // di soli colori dei vertici (deciso dal cardine il 4/12/2026: nessuna chiamata, triangoli ≤ +5 %): occhi scuri,
-  // sopracciglia del colore dei capelli, barba e baffi per chi la porta (iRuolo.z), naso come un vertice spinto avanti.
+  // Testa: solido a 12 spicchi. Il volto (deciso dal cardine il 5/12/2026: i soli colori dei vertici non si leggevano)
+  // ha pochi triangoli veri: occhi, arcata delle sopracciglia, naso sporgente, bocca; la barba resta nei colori dei
+  // vertici per chi la porta (iRuolo.z). Tetto: +8 % di triangoli, sempre una chiamata.
   P.push({ geo: solido([
     { y: 1.512, rx: 0.062, rz: 0.07, cz: 0.012 },
     { y: 1.545, rx: 0.088, rz: 0.097, cz: 0.008 }, { y: 1.578, rx: 0.096, rz: 0.104, cz: 0.004 },
@@ -248,18 +253,41 @@ function pezziDelCorpo() {
     { y: 1.665, rx: 0.088, rz: 0.096 }, { y: 1.686, rx: 0.07, rz: 0.077 }, { y: 1.70, rx: 0.042, rz: 0.046 },
   ].reverse(), 12, { sopra: 1.706, sotto: null }, (x, y, z) => {
     const a = Math.abs(Math.atan2(x, z)) * 180 / Math.PI;           // 0 davanti, 180 dietro
-    const davanti = z > 0.02;
-    let tinta = T_PELLE;
-    if (davanti && Math.abs(y - 1.61) < 0.004 && Math.abs(a - 30) < 4) tinta = T_OCCHI;
-    else if (davanti && Math.abs(y - 1.638) < 0.004 && Math.abs(a - 30) < 4) tinta = T_CIGLIA;
-    else if (davanti && y < 1.56 && a < 95) tinta = T_BARBA;                   // mento e guance
-    else if (davanti && Math.abs(y - 1.578) < 0.004 && a < 35) tinta = T_BARBA;  // baffi
-    return { snodo: FERMO, peso: 1, tinta };
-  }, (v) => { if (Math.abs(v.y - 1.578) < 0.004 && Math.abs(v.x) < 0.01 && v.z > 0.05) v.z += 0.018; }) });   // naso
+    const barba = z > 0.02 && ((y < 1.56 && a < 95) || (Math.abs(y - 1.578) < 0.004 && a < 35));   // mento, guance, baffi
+    return { snodo: FERMO, peso: 1, tinta: barba ? T_BARBA : T_PELLE };
+  }) });
+  // superficie davanti della testa a (x, y): per appoggiare i pezzi del viso
+  const fronte = (x, y) => {
+    const r = y > 1.594 ? { rx: 0.097, rz: 0.105, cz: 0.002 } : { rx: 0.096, rz: 0.104, cz: 0.004 };
+    return r.cz + r.rz * Math.sqrt(Math.max(0, 1 - (x / r.rx) ** 2));
+  };
+  for (const sx of [-1, 1]) {
+    const ox = sx * 0.034;
+    const occhio = new THREE.OctahedronGeometry(0.011, 0);                         // 8 triangoli
+    occhio.scale(1.25, 0.75, 0.6).translate(ox, 1.611, fronte(ox, 1.611) - 0.002);
+    metti(occhio, FERMO, T_OCCHI);
+    const arcata = new THREE.BoxGeometry(0.036, 0.009, 0.014);                     // sopracciglio sull'arcata
+    arcata.rotateZ(-sx * 0.12).translate(ox, 1.629, fronte(ox, 1.629) + 0.002);
+    metti(arcata, FERMO, T_CIGLIA);
+  }
+  {
+    const zN = fronte(0, 1.6);                                                     // naso: piramide che sporge e scende
+    const naso = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(0, 1.618, zN - 0.004), new THREE.Vector3(-0.014, 1.576, zN - 0.002), new THREE.Vector3(0, 1.58, zN + 0.026),
+      new THREE.Vector3(0, 1.618, zN - 0.004), new THREE.Vector3(0, 1.58, zN + 0.026), new THREE.Vector3(0.014, 1.576, zN - 0.002),
+      new THREE.Vector3(-0.014, 1.576, zN - 0.002), new THREE.Vector3(0.014, 1.576, zN - 0.002), new THREE.Vector3(0, 1.58, zN + 0.026),
+    ]);
+    naso.setIndex([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    naso.computeVertexNormals();
+    metti(naso, FERMO, T_PELLE);
+    const bocca = new THREE.BoxGeometry(0.03, 0.006, 0.01);
+    bocca.translate(0, 1.553, fronte(0, 1.553) - 0.001);
+    metti(bocca, FERMO, T_BOCCA);
+  }
 
   const capelli = capigliatura(0.113, 12, 6);
-  capelli.scale(1.06, 1.07, 1.08);
-  capelli.translate(0, H.testa, -0.006);
+  capelli.scale(1.06, 1.07, 1.05);
+  capelli.translate(0, H.testa, -0.002);
   metti(capelli, FERMO, T_CAPELLI);
 
   for (const lato of [-1, 1]) {
@@ -348,7 +376,7 @@ function pezziDelCorpo() {
 
 /** Unisce i pezzi in una geometria sola (non indicizzata) con gli attributi `aSnodo` e `aTinta`. */
 function geometriaPersona() {
-  const pezzi = pezziDelCorpo().map((p) => ({ ...p, geo: p.geo.toNonIndexed() }));
+  const pezzi = pezziDelCorpo().map((p) => ({ ...p, geo: p.geo.index ? p.geo.toNonIndexed() : p.geo }));
   let n = 0;
   for (const p of pezzi) n += p.geo.attributes.position.count;
   const pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3);
@@ -432,7 +460,7 @@ function innesta(shader) {
       if (aTinta.w > 0.5) kdTinta = aTinta.w < 1.5 ? vec3(${tinta(COL_ACCIAIO)}) : aTinta.w < 2.5 ? vec3(${tinta(COL_LEGNO)})
         : aTinta.w < 3.5 ? vec3(${tinta(COL_VIMINI)}) : aTinta.w < 4.5 ? vec3(${tinta(COL_FELTRO)})
         : aTinta.w < 5.5 ? vec3(${tinta(COL_OCCHI)}) : aTinta.w < 6.5 ? iCapelli * 0.8
-        : mix(iPelle, iCapelli * 0.85, kdBarba);
+        : aTinta.w < 7.5 ? mix(iPelle, iCapelli * 0.85, kdBarba) : mix(vec3(${tinta(COL_BOCCA)}), iCapelli * 0.7, kdBarba * 0.6);
       vColor = vec4(kdTinta, 1.0);`)
     // Gli angoli si calcolano una volta sola qui e servono anche a `begin_vertex`, più sotto nello stesso main().
     .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
@@ -484,8 +512,11 @@ function innesta(shader) {
         float px = d.x * kdCg - d.z * kdSg;
         d.z = d.x * kdSg + d.z * kdCg;
         d.x = px;
-        d.xz *= abs(iMoto.w);
-        if (iMoto.w < 0.0 && d.y > 0.06) d *= 0.8;                               // tonsura: la cima dentro il cranio
+        float kdVol = abs(iMoto.w);
+        float kdCorona = step(1.5, kdVol);                                      // calvizie a corona
+        d.xz *= kdVol - kdCorona;
+        // tonsura: la cima dentro il cranio; corona: anche la fronte e la parte alta, restano nuca e lati
+        if (iMoto.w < 0.0 && (d.y > 0.06 || (kdCorona > 0.5 && (d.y > 0.01 || d.z > 0.02)))) d *= 0.78;
         float dietro = clamp(-d.z * 18.0, 0.0, 1.0);                            // si allunga solo sulla nuca
         if (d.y < 0.0) d.y *= mix(1.0, abs(iMoto.z), dietro);
         transformed = vec3(0.0, KD_TESTA_Y, 0.0) + d;
@@ -551,13 +582,17 @@ export function creaPersone() {
     // Capigliatura: colore dalla tavola, lunghezza sulla nuca e volume dal seme; qualche adulto è calvo.
     // Le guardie portano cappello di ferro e lancia (sotto l'elmo i capelli non si vedono).
     const guardia = ruolo === 'guardia' || ruolo === 'soldato';   // i soldati degli accampamenti (passi3d.js) come le guardie
-    const calvo = guardia || (!bambino && r() < 0.09);
+    const calvo = guardia || (!bambino && r() < 0.12);
     const capelli = new THREE.Color(CAPELLI[Math.floor(r() * CAPELLI.length)]);
     // Il segno della lunghezza dice da che parte sta la scriminatura (lo legge lo shader).
     // chioma media di base: la nuca si allunga poco (fino alla mascella o appena sotto), mai alle spalle
     const lung = (bambino ? 0.8 + r() * 0.3 : 0.8 + r() * 0.45) * (r() < 0.5 ? -1 : 1);
     // volume; negativo = tonsura (i chierici): la cima del capo resta scoperta
-    const vol = calvo ? 0.0 : (0.88 + r() * 0.34) * (ruolo === 'chierico' ? -1 : 1);
+    // Volume sempre ≥ 1 (sotto, il guscio entrava nella testa: macchie di cranio fra i capelli). Il segno e la
+    // grandezza dicono la forma allo shader: positivo chioma intera; negativo fino a 1,5 tonsura (i chierici);
+    // oltre −1,5 calvizie a corona (pelato davanti e sopra, capelli dietro e ai lati). Le guardie, sotto l'elmo, 0.
+    const v0 = 1.0 + r() * 0.22;
+    const vol = guardia ? 0.0 : calvo ? -(v0 + 1.0) : ruolo === 'chierico' ? -v0 : v0;
 
     // La tavola delle vesti di abitanti3d.js ha pochi toni: una schiaritura o una scurita per persona basta a
     // non far sembrare i popolani usciti dallo stesso telaio.

@@ -184,7 +184,12 @@ riflessi, vestiti definiti e altri particolari che hai fatto sul cavaliere».
   (+3,8 %), nessuna chiamata in più. Da vicino gli occhi sono macchie sfumate: è il limite del metodo.
 - **Testa e chioma** (4/12/2026, come il cavaliere): calotta più bassa e arrotondata; chioma media che copre orecchie e
   nuca fino alla mascella (la nuca si allunga poco, mai alle spalle), calvi come prima, tonsura per i chierici (volume
-  negativo: la cima del guscio rientra nel cranio). 1.347 triangoli a persona (+3,7 %), una chiamata. Le braccia si staccano dal corpo
+  negativo: la cima del guscio rientra nel cranio). 1.347 triangoli a persona (+3,7 %), una chiamata.
+- **Volti veri e capigliature chiuse** (5/12/2026, decisione del cardine: tetto +8 %): occhi (ottaedri scuri), arcata
+  delle sopracciglia nel colore dei capelli, naso a piramide che sporge, bocca; la barba resta nei colori dei vertici.
+  Capigliatura: volume sempre ≥ 1 (sotto entrava nella testa: macchie di cranio), sotto l'equatore il guscio rientra
+  verso nuca e mascella (aderente, non staccato dietro) con le punte appena mosse; calvizie a corona pulita (pelato
+  davanti e sopra, capelli dietro e ai lati), tonsura dei chierici. 1.402 triangoli a persona (+4,1 %), una chiamata. Le braccia si staccano dal corpo
   di ~12°: a piombo sui fianchi sembravano appese. Proporzioni dal cavaliere (anca 0,90 m, spalla 1,40 m,
   testa 1,60 m), adulto di ~1,72 m, bambino a ~0,65.
 - **Capigliatura**: guscio sul cranio il cui bordo inferiore cambia quota secondo la direzione — attaccatura sulla
