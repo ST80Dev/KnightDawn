@@ -10,7 +10,11 @@ export const ABITANTI = {
   parla: { distanza: 2.6, rivolto: 0.7 },  // «E: parla» entro 2,6 m, rivolti verso la persona (entro ~45°)
   lontano: 110,                            // m: oltre, le persone non si disegnano e non si muovono
   velocita: [0.9, 1.35],                   // m/s dei popolani
-  sosta: [2, 9],                           // s di sosta a fine tratto
+  sosta: [2, 9],                           // s di sosta a fine tratto: solo in piazza (fuori si cammina sempre)
+  // Nelle vie (richiesta dell'utente, 05/12/2026: «sbarrano le vie e non riesco mai a passare»): nessuna sosta, e chi
+  // si trova davanti il cavaliere (entro `cavaliere` m) o un altro passante si scosta di lato, verso il muro, fino a
+  // `margine` m dal bordo della via; larghezze delle vie da borgo3d.js (STRADE).
+  scosta: { cavaliere: 2.2, velocita: 1.6, margine: 0.4, ingorgo: 1.2, via: 4.2, mura: 3.0, vicolo: 2.6 },
   tratto: [6, 22],                         // punti della strada percorsi prima di fermarsi
   notte: 0.55,                             // buio oltre il quale restano fuori solo guardie e oste
   popolani: { minore: 8, casata: 16, maggiore: 26, citta: 36 },
@@ -221,7 +225,10 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
     }
     // Popolani lungo le strade del borgo.
     if (r.tipo !== 'borgo' || !r.strade?.length) continue;
-    const percorsi = r.strade.filter((st) => st.punti.length >= 6).map((st) => st.punti.map(([u, v]) => blocco(u, v)));
+    const strade = r.strade.filter((st) => st.punti.length >= 6);
+    const percorsi = strade.map((st) => st.punti.map(([u, v]) => blocco(u, v)));
+    // Di quanto ci si può scostare dalla mezzeria di ciascuna via (metà larghezza meno il margine dal muro).
+    const S = ABITANTI.scosta, mezze = new Map(percorsi.map((P, k) => [P, Math.max(0.5, (S[strade[k].tipo] ?? S.vicolo) / 2 - S.margine)]));
     if (!percorsi.length) continue;
     const quanti = (ABITANTI.popolani[r.luogo?.classe] ?? ABITANTI.popolani.casata);
     // Chi gira per la piazza: percorsi chiusi attorno al centro, fra i due giri di banchi.
@@ -232,16 +239,17 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
         const P = Array.from({ length: N + 1 }, (_, i) => { const a = f0 + i / N * Math.PI * 2; return [pz.x + Math.cos(a) * rr, pz.z + Math.sin(a) * rr]; });
         const ruolo = rnd() < 0.12 ? 'bambino' : rnd() < 0.5 ? 'popolano' : 'popolana';
         const p = aggiungi(ruolo, P[0][0], P[0][1], 0, { fisso: false, P, i: 0, verso: rnd() < 0.5 ? 1 : -1, lato: (rnd() - 0.5) * 0.8,
-          meta: 0, sosta: tra([0, 4]), v: tra(ABITANTI.velocita) * 0.8 });
+          meta: 0, sosta: tra([0, 4]), v: tra(ABITANTI.velocita) * 0.8, piazza: true, mezza: 1.2 });
         p.meta = nuovaMeta(p);
       }
     }
     for (let k = 0; k < quanti; k++) {
-      const P = scegli(percorsi), i = Math.floor(rnd() * (P.length - 1));
+      const P = scegli(percorsi), i = Math.floor(rnd() * (P.length - 1)), mezza = mezze.get(P);
       const ruolo = rnd() < 0.12 ? 'bambino' : rnd() < 0.5 ? 'popolano' : 'popolana';
-      const lato = (rnd() - 0.5) * 1.6;                       // non tutti sulla mezzeria
-      const p = aggiungi(ruolo, P[i][0], P[i][1], 0, { fisso: false, P, i, verso: rnd() < 0.5 ? 1 : -1, lato,
-        meta: 0, sosta: tra([0, 3]), v: tra(ABITANTI.velocita) * (ruolo === 'bambino' ? 1.2 : 1) });
+      // Non tutti sulla mezzeria: ciascuno tiene un lato della via (come chi va e chi viene).
+      const lato = (rnd() < 0.5 ? -1 : 1) * mezza * (0.35 + rnd() * 0.45);
+      const p = aggiungi(ruolo, P[i][0], P[i][1], 0, { fisso: false, P, i, verso: rnd() < 0.5 ? 1 : -1, lato, mezza,
+        meta: 0, sosta: 0, v: tra(ABITANTI.velocita) * (ruolo === 'bambino' ? 1.2 : 1) });
       p.meta = nuovaMeta(p);
     }
   }
@@ -253,14 +261,33 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
     return Math.max(0, Math.min(p.P.length - 1, m));
   }
 
-  const libero = (p, x, z, cav) => {
-    if (cav && Math.hypot(cav.x - x, cav.z - z) < 1.1) return false;
+  /** Chi occupa il punto (x, z) per p: il cavaliere, un'altra persona, o null se è libero. */
+  const ingombro = (p, x, z, cav) => {
+    if (cav && Math.hypot(cav.x - x, cav.z - z) < 1.1) return cav;
     for (const q of persone) {
       if (q === p || !q.modello.object.visible) continue;
-      if (Math.hypot(q.x - x, q.z - z) < ABITANTI.raggio * 2.2) return false;
+      if (Math.hypot(q.x - x, q.z - z) < ABITANTI.raggio * 2.2) return q;
     }
-    return true;
+    return null;
   };
+
+  /**
+   * Scosta p di lato rispetto alla via (normale nx, nz), dalla parte opposta a chi ha davanti (o): sposta la sua
+   * corsia (p.lato, fino a p.mezza) e lo porta subito verso di essa, se il posto è libero.
+   */
+  function scosta(p, o, nx, nz, dt) {
+    const S = ABITANTI.scosta;
+    const lato = (o.x - p.x) * nx + (o.z - p.z) * nz;
+    // L'altro sta da una parte: verso il muro opposto. Di fronte: sempre dalla stessa mano rispetto al proprio cammino
+    // (la normale gira col verso), così due che s'incontrano si scansano da parti opposte e non si inseguono.
+    const verso = Math.abs(lato) > 0.15 ? -Math.sign(lato) : 1;
+    const prima = p.lato;
+    p.lato = Math.max(-p.mezza, Math.min(p.mezza, p.lato + verso * S.velocita * dt));
+    const d = p.lato - prima;
+    if (!d) return;
+    const x = p.x + nx * d, z = p.z + nz * d;
+    if (!ingombro(p, x, z, null)) { p.x = x; p.z = z; }
+  }
 
   /**
    * @param {number} dt  s
@@ -280,20 +307,37 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
         else {
           const j = p.i + p.verso, Q = p.P[Math.max(0, Math.min(p.P.length - 1, j))], R = p.P[p.i];
           const tx = Q[0] - R[0], tz = Q[1] - R[1], l = Math.hypot(tx, tz) || 1;
-          const qx = Q[0] - tz / l * p.lato, qz = Q[1] + tx / l * p.lato;      // un po' fuori mezzeria
+          const vx = -tz / l, vz = tx / l;                                    // normale alla via (verso di p.lato)
+          // Nelle vie: il cavaliere vicino davanti (o di lato) fa scostare verso il muro, prima di arrivarci addosso.
+          if (!p.piazza && cav && Math.hypot(cav.x - p.x, cav.z - p.z) < ABITANTI.scosta.cavaliere) scosta(p, cav, vx, vz, dt);
+          const qx = Q[0] + vx * p.lato, qz = Q[1] + vz * p.lato;           // un po' fuori mezzeria
           const dx = qx - p.x, dz = qz - p.z, d = Math.hypot(dx, dz);
           const passo = Math.min(d, p.v * dt);
           const nx = p.x + dx / (d || 1) * passo, nz = p.z + dz / (d || 1) * passo;
-          if (libero(p, nx + dx / (d || 1) * 0.4, nz + dz / (d || 1) * 0.4, cav)) {
+          const ax = nx + dx / (d || 1) * 0.4, az = nz + dz / (d || 1) * 0.4;
+          let o = ingombro(p, ax, az, cav);
+          // Un ingorgo fra passanti non dura: dopo `ingorgo` s ci si passa accanto, scostandosi; il cavaliere no.
+          if (o && o !== cav && !p.piazza && (p.bloccato = (p.bloccato ?? 0) + dt) > ABITANTI.scosta.ingorgo) {
+            scosta(p, o, vx, vz, dt);
+            o = null;
+          } else if (!o) p.bloccato = 0;
+          if (!o) {
             p.x = nx; p.z = nz;
             p.stato.modo = 'cammina'; p.stato.velocita = p.v;
             const voluto = Math.atan2(dx, dz);
             let dd = voluto - p.dir; dd = Math.atan2(Math.sin(dd), Math.cos(dd));
             p.dir += dd * Math.min(1, dt * 6);
+          } else if (!p.piazza) {
+            // Bloccato: non resta fermo a fare da muro, si fa di lato (e intanto continua a camminare sul posto).
+            scosta(p, o, vx, vz, dt);
+            p.stato.modo = 'cammina'; p.stato.velocita = p.v * 0.5;
           }
           if (d < 0.3) {
             p.i = j;
-            if (p.i === p.meta || p.i <= 0 || p.i >= p.P.length - 1) { p.sosta = tra(ABITANTI.sosta); p.meta = nuovaMeta(p); }
+            if (p.i === p.meta || p.i <= 0 || p.i >= p.P.length - 1) {
+              p.sosta = p.piazza ? tra(ABITANTI.sosta) : 0;                 // nelle vie si gira e si riparte
+              p.meta = nuovaMeta(p);
+            }
           }
         }
         o.position.set(p.x, quota(p.x, p.z), p.z);
