@@ -583,6 +583,27 @@ l'incarico si annulla senza costi. Verifica: sezione 14; nei mondi la strada da 
 |---|---|---|---|---|---|
 | `errante.corteo` | azione | 3 | palazzo di un borgo, 30 %, di giorno, casata con un altro castello entro 30 km | scortare la carrozza della signora per 3 km di strada (agguato 60 % a metà: soldati, o il loro capo con Volontà −10, cavaliere) → la signora congeda (il resto sulla Carta) → palazzo della meta: inchinarsi, o rifiutare la borsa (Onore +1, niente oro); se il corteo arriva prima, l'arrivo | 16 oro, stima +1 (fallito: −1) |
 
+### Eventi casuali, secondo giro: mulini, ovili, stima della casata (5/12/2026)
+
+Alle porte (kind 'porta', `js/data/events_loc.js`; tiro e probabilità come gli altri, main.js `eventoCasualeAllaPorta`).
+`where.siti`: solo in quel sito (`ctx.luogo.sito`: mulino, ovile). `where.stima = [min, max]`: solo con la stima della casata
+del luogo (`ctx.fazione.casata`, `Knight.repDi`) in quell'intervallo (condition `_ecStima`); il primo di questi eventi fa
+uscire l'usanza `stima.genti` (guida.js). Verifica: sezione 8, con i siti e con la stima da −5 a +5.
+
+| Evento | Dove | Quando | Scelte |
+|---|---|---|---|
+| `porta.mulino.sacchi` | mulino (porta del mulino) | di giorno | caricare i sacchi (Forza −10, 3 oro, o pane e formaggio); no |
+| `porta.mulino.ruota` | mulino | — | nell'acqua (Forza −10, Salute −4; 50 % 4 oro, se no Onore +1); col cavallo (70 % 2 oro); no |
+| `porta.mulino.gesso` | mulino | — | dirglielo (Onore +1, Volontà −5); tacere; farina per tacere (Onore −1, pane e formaggio) |
+| `porta.ovile.agnello` | ovile (stalla) | di giorno | calarsi (Forza −8; 75 % formaggio, se no Salute −6 e Onore +1); col cavallo (1 oro); no |
+| `porta.ovile.lupi` | ovile | di sera | la guardia (lupo, vittoria 4 oro); i fuochi (Forza −6, 1 oro); no |
+| `porta.ovile.tosatura` | ovile | di giorno | tenere le pecore (Forza −8, 2 oro); la coperta (3 oro, Volontà +8); no |
+| `porta.stima.ospite` | taverna | stima +3…+5 | accettare (Forza +12); pagare lo stesso (2 oro, Onore +1) |
+| `porta.stima.supplica` | mercato, cappella | stima +3…+5 | parlare al castellano (60 % Onore +1); 4 oro (Onore +1); no (Volontà −4) |
+| `porta.stima.malvisto` | taverna, mercato | stima −2…−1 | sopportare (Volontà −6); da bere (3 oro, 40 % stima +1); la rissa (avventori) |
+| `porta.stima.guardie` | taverna, mercato di un borgo | stima −5…−3 | la multa (8 oro); la spada (soldato, vittoria stima −1); scappare (Forza −12, 60 %, se no la borsa) |
+| `porta.stima.rimedio` | palazzo, cappella | stima −2…−1 | un dono (6 oro, stima +1); un giorno al muro (Forza −14, stima +1); no |
+
 ### Eventi casuali, secondo giro: a piedi nella Scena (kind 'scena', 5/12/2026)
 
 Il tiro è di G2 in main.js (sui metri percorsi fuori dai luoghi: ogni 500 m, 12 % di giorno, 15 % di sera, 8 % di notte;
@@ -605,5 +626,4 @@ Verifica: sezione 8, con strada sì/no, a piedi e in sella, a ogni ora.
 
 ### Lotti successivi (proposta)
 
-- **Eventi casuali, secondo giro**: alle porte dei villaggi (mulino, ovile), eventi legati alla stima delle casate, a
-  piedi nella Scena fuori dai luoghi (da concordare con G2).
+- **Eventi casuali, secondo giro, resto**: a piedi nella Scena fuori dai luoghi (con G2: aggancio nella Scena).

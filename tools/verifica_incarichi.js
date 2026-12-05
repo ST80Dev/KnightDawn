@@ -706,6 +706,11 @@ function eventiCasuali() {
       for (const r of ev.where?.porte || []) if (!ruoli.has(r)) err(id, `porta sconosciuta: ${r}`);
       if (!ev.where?.porte?.length) err(id, 'nessuna porta');
       for (const l of ev.where?.luoghi || []) if (!['borgo', 'villaggio', 'monastero'].includes(l)) err(id, `luogo sconosciuto: ${l}`);
+      // Secondo giro: where.siti (mulino, ovile) e where.stima = [min, max] (−5…+5), con la condition che la guarda.
+      for (const x of ev.where?.siti || []) if (!['mulino', 'ovile', 'villaggio'].includes(x)) err(id, `sito sconosciuto: ${x}`);
+      const st = ev.where?.stima;
+      if (st && !(Array.isArray(st) && st.length === 2 && st[0] >= -5 && st[1] <= 5 && st[0] <= st[1])) err(id, 'where.stima: [min, max] fra −5 e +5');
+      if (st && !ev.condition) err(id, 'where.stima senza condition');
     } else if (ev.kind === 'sonno') { for (const d of ev.where?.dove || []) if (!['taverna', 'fienile'].includes(d)) err(id, `sonno: posto sconosciuto ${d}`); }
     else if (ev.kind === 'traditore') { if (ev.where) err(id, 'traditore: niente filtri where'); }
     // Secondo giro: eventi nella Scena fuori dai luoghi (aggancio di G2 in main.js); where.biomes, codici World.BIOME.
@@ -726,6 +731,7 @@ function eventiCasuali() {
     const padroni = [{ signore: 'casata.S', committente: null }, { signore: null, committente: 'casata.C' }, { signore: null, committente: null }];
     const fazioni = ev.kind === 'traditore' ? ['lama', 'ombra', 'conoscitore'].flatMap(tipo => [0, 1, 2].map(grado => ({ traditore: { id: 'ex.1', nome: 'Berto', tipo, grado } })))
       : ev.kind === 'scena' ? [true, false].map(v => ({ scenaStrada: v }))
+      : ev.where?.stima ? [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5].map(v => ({ casata: { id: 'casata.Q', nome: 'Casata del Luogo' }, signore: null, committente: null, stimaProva: v }))
       : ev.kind !== 'nemica' ? [null] : [true, false].flatMap(insegne => padroni.map(p => ({
       casata: { id: 'casata.N', nome: 'Casata Nemica' }, ...p, insegne, terraNemica: true, moltiplicatoreOstili: insegne ? 3 : 1.5,
       riconoscimento: insegne ? 1 : 0.3, porteChiuse: insegne })));
@@ -741,8 +747,11 @@ function eventiCasuali() {
         extra.scena = { bioma: (ev.where?.biomes || [1])[0], momento: ora < 4 ? 'giorno' : ora === 4 ? 'sera' : 'notte',
           vicinoStrada: fz.scenaStrada, strada: { d: fz.scenaStrada ? 10 : 400, classe: fz.scenaStrada ? 'carrareccia' : '' }, inSella: st.cav, x: 0, z: 0 };
       }
+      if (fz && fz.stimaProva != null) Knight.reputazione = [{ id: fz.casata.id, nome: fz.casata.nome, val: fz.stimaProva }];
+      if (ev.where?.siti) extra.luogo = { id: 's1', tipo: 'villaggio', sito: ev.where.siti[0] };
       const ctx = Events._ctx(extra);
       if (ev.condition && !ev.condition(ctx)) continue;
+      if (fz && fz.stimaProva != null && (fz.stimaProva < ev.where.stima[0] || fz.stimaProva > ev.where.stima[1])) err(id, `si presenta con la stima ${fz.stimaProva}, fuori da where.stima`);
       if (fz && !fz.traditore && ev.where?.insegne != null && ev.where.insegne !== fz.insegne) continue;
       if (typeof ev.text === 'function') ev.text(ctx);
       for (const o of ev.options) testo(o.text, ctx);

@@ -1922,8 +1922,11 @@ function eventoCasualeAllaPorta(ruolo, luogo) {
   if (_porteTirate.has(k)) return null;
   _porteTirate.add(k);
   if (Math.random() >= EVENTI_CASUALI.porta) return null;
-  return Events._pick((x) => x.kind === 'porta' && x.where.porte.includes(ruolo)
-    && (!x.where.luoghi || x.where.luoghi.includes(luogo.tipo)), contestoEventi());
+  // Secondo giro: where.siti (mulino, ovile: luogoInfo.sito); la stima della casata la guarda la condition dell'evento.
+  const ev = Events._pick((x) => x.kind === 'porta' && x.where.porte.includes(ruolo)
+    && (!x.where.luoghi || x.where.luoghi.includes(luogo.tipo)) && (!x.where.siti || x.where.siti.includes(luogo.sito)), contestoEventi());
+  if (ev?.where?.stima && typeof Guida !== 'undefined') Guida.spiegaUnaVolta('stima.genti');   // la gente ricorda la stima
+  return ev;
 }
 let _sonnoCasuale = null;
 function tiraSonnoCasuale(dove) {
@@ -2976,9 +2979,9 @@ function tornaAlMenuSenzaSalvare() {
  * Applica gli effetti di una scelta; ogni effetto combat si gioca nel riquadro e il suo ramo si applica al ritorno.
  * Ritorna { righe, combattuto, finita }: finita se svenimento o morte hanno preso la scena.
  */
-async function applicaConCombattimenti(effetti, { veglia = Calendar.inVeglia } = {}) {
+async function applicaConCombattimenti(effetti, { veglia = Calendar.inVeglia, extra = null } = {}) {
   const coda = [];
-  const righe = Events.applyEffects(effetti, { ...contestoEventi(), combatti: (eff, terrain) => coda.push({ eff, terrain }) });
+  const righe = Events.applyEffects(effetti, { ...contestoEventi(), ...extra, combatti: (eff, terrain) => coda.push({ eff, terrain }) });
   for (const { eff, terrain } of coda) {
     const prima = istantanea();
     const r = await combatti({ enemy: eff.enemy, terrain, veglia, slancio: eff.slancio ?? 0 });
@@ -2987,7 +2990,7 @@ async function applicaConCombattimenti(effetti, { veglia = Calendar.inVeglia } =
     ultimoScontro = r;
     if (r.esito !== 'morte') {
       const ramo = Events.ramoCombattimento(eff, r.esito === 'svenuto' ? 'sconfitta' : r.esito);
-      if (ramo) righe.push(...Events.applyEffects(ramo, contestoEventi()));
+      if (ramo) righe.push(...Events.applyEffects(ramo, { ...contestoEventi(), ...extra }));
       annotaScontro(r, prima, istantanea());
     }
     if (await dopoLoScontro(r.esito, r.nemico)) return { righe, combattuto: true, finita: true };
@@ -3088,10 +3091,50 @@ function cercaIncontro(d) {
   if (e) apriIncontro(e);
 }
 
+// Eventi a piedi o in sella fuori dai luoghi (kind 'scena', testi in js/data/events_loc.js). Un tiro ogni EVENTI_SCENA.ogni
+// metri di cammino, da contaPercorso: nessun costo per fotogramma. Probabilità per momento del giorno; dopo un evento
+// pausaMetri di cammino e pausaPassi di tempo (1/3 di Passo = un'ora); tra evento e incontro dopoIncontro metri di quiete,
+// nei due sensi. Stesse condizioni degli incontri (Storia, o Libera con gli incontri della prova), mai a riquadro aperto.
+// ctx.scena = { bioma, momento, vicinoStrada, strada: { d, classe }, inSella, x, z } per prereq, mostra ed effetti.
+const EVENTI_SCENA = { ogni: 500, prob: { giorno: 0.12, sera: 0.15, notte: 0.08 }, pausaMetri: 1500, pausaPassi: 1 / 3, dopoIncontro: 400 };
+let _evMetri = 0, _evQuiete = 0, _evUltimo = -Infinity;
+const tempoInPassi = () => Calendar.passiTotali + Calendar.frazione;
+/** Da contaPercorso, dopo cercaIncontro: `d` metri appena fatti. */
+function cercaEventoScena(d) {
+  if (!incontriAttivi() || !nelMondo() || cronista || percorso || cartaCronista.aperta || riquadroCombattimento.aperto) return;
+  if (_evQuiete > 0) { _evQuiete -= d; return; }
+  if ((_evMetri += d) < EVENTI_SCENA.ogni) return;
+  _evMetri = 0;
+  const dt = tempoInPassi() - _evUltimo;
+  if (dt >= 0 && dt < EVENTI_SCENA.pausaPassi) return;
+  const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z;
+  if (vicinoAiLuoghi(x, z)) return;
+  const momento = Combat.momento(Calendar.indiceNelGiorno());
+  if (Math.random() >= EVENTI_SCENA.prob[momento]) return;
+  apriEventoScena(x, z, momento);
+}
+/** Pesca e mostra un evento 'scena' nel punto (x, z) del mondo; `ev` forza un evento (prove dalla console). */
+function apriEventoScena(x, z, momento = Combat.momento(Calendar.indiceNelGiorno()), ev = null) {
+  const bioma = biomaIn(x, z);
+  distanzaStrada(carta, x, z, _sullaStradaInc);
+  const scena = { bioma, momento, vicinoStrada: _sullaStradaInc.d < 40, strada: { d: _sullaStradaInc.d, classe: _sullaStradaInc.classe },
+    inSella: !!Knight.inSella, x, z };
+  ev ??= Events._pick((e) => e.kind === 'scena' && (!e.where?.biomes || e.where.biomes.includes(bioma)) && !(scena.inSella && e.inSella === false),
+    { ...contestoEventi(), scena });
+  if (!ev) return false;
+  _evUltimo = tempoInPassi();
+  _evQuiete = EVENTI_SCENA.pausaMetri;
+  _incQuiete = Math.max(_incQuiete, EVENTI_SCENA.dopoIncontro);
+  tasti.clear();
+  mostraEventoViaggio(ev, bioma, { scena });
+  return true;
+}
+
 /** La carta dell'incontro: chi è, e le due scelte. Il gioco è fermo. */
 function apriIncontro(e) {
   _incQuiete = Combat.INCONTRI.pausa;
   _incMetri = 0;
+  _evQuiete = Math.max(_evQuiete, EVENTI_SCENA.dopoIncontro);
   tasti.clear();
   const galoppo = Knight.isMounted() && !Knight.isHorseTired() && !sfinito();
   const p = Combat.probSottrarsi(e, { inSella: Knight.isMounted(), galoppo });
@@ -3293,7 +3336,7 @@ function contaPercorso() {
   Knight.consumaForzaMetri(d, salita, andatura);
   if (seguito3d.fattoreForza < 1) Knight.forza.cur += (f0 - Knight.forza.cur) * (1 - seguito3d.fattoreForza);   // G5: l'Ombra trova la via
   if (Knight.inSella && cavallo) Knight.consumaVigoreMetri(d, cavallo.stato.andatura);
-  if (d < 30) cercaIncontro(d);            // un salto (cambio di Scena, risveglio) non è cammino
+  if (d < 30) { cercaIncontro(d); cercaEventoScena(d); }   // un salto (cambio di Scena, risveglio) non è cammino
 }
 
 // ─── Scene: Tavullia o un blocco del mondo generato ────────────────────
@@ -4651,7 +4694,10 @@ async function init() {
     compagni3d,                              // G5: il seguito nella Scena (misure dalla console)
     caricaScena, posizionaCavaliere, minimappa,
     /** Viaggio sulla Carta (G2): kd.viaggio.proponi(kd.mete()[i]) dalla console. */
-    get viaggio() { return viaggio; }, get cammino() { return camminoCarta; }, eventiViaggio: EVENTI_VIAGGIO, vista: (x, z) => avviaVista(x, z), get vistaInCorso() { return !!_vista; }, mete: () => meteNote(),
+    get viaggio() { return viaggio; }, get cammino() { return camminoCarta; }, eventiViaggio: EVENTI_VIAGGIO,
+    /** Eventi a piedi o in sella (kind 'scena'): kd.eventoScena() ne pesca uno qui, kd.eventoScena('id') lo forza. */
+    eventoScena: (id) => apriEventoScena(scenaAttuale.cx + knight.stato.x, scenaAttuale.cz + knight.stato.z, undefined,
+      id ? Events.getById(id) : null), eventiScena: EVENTI_SCENA, vista: (x, z) => avviaVista(x, z), get vistaInCorso() { return !!_vista; }, mete: () => meteNote(),
     /** M7, passo 9: ricentra il blocco (su { x, z } del mondo, o sul cavaliere) — per il percorso di prova. */
     cambiaBlocco: (x, z) => cambiaBlocco(Number.isFinite(x) && Number.isFinite(z) ? { x, z } : null),
     get cambiBlocco() { return { quanti: cambiBlocco, ms: msCambioBlocco, totale: msTotaleBlocco, inCorso: !!preparazione, ultimo: ultimoCambio }; },
@@ -5007,8 +5053,8 @@ async function passoDiViaggio(p) {
   return esito();
 }
 /** Un evento di viaggio nella Carta del cronista, sopra la Carta: scelta, effetti (scontri nel riquadro), racconto. */
-function mostraEventoViaggio(ev, bioma) {
-  const ctx = Events._ctx(contestoEventi());
+function mostraEventoViaggio(ev, bioma, extra = null) {
+  const ctx = Events._ctx({ ...contestoEventi(), ...extra });
   const titolo = testoDi(ev.title, ctx);
   cartaCronista.mostra({
     titolo,
@@ -5017,19 +5063,19 @@ function mostraEventoViaggio(ev, bioma) {
     opzioni: ev.options.filter((o) => !o.mostra || o.mostra(ctx)).map((o) => ({
       testo: testoDi(o.text, ctx), etichetta: typeof o.prereqLabel === 'function' ? o.prereqLabel(ctx) : o.prereqLabel,
       disponibile: !o.prereq || !!o.prereq(ctx),
-      scegli: () => scegliEventoViaggio(ev, o, titolo),
+      scegli: () => scegliEventoViaggio(ev, o, titolo, extra),
     })),
   });
 }
-async function scegliEventoViaggio(ev, o, titolo) {
+async function scegliEventoViaggio(ev, o, titolo, extra = null) {
   _sceltaViaggio++;
   try {
     const prima = istantanea();
-    const { righe, combattuto, finita } = await applicaConCombattimenti(o.effects ?? []);
+    const { righe, combattuto, finita } = await applicaConCombattimenti(o.effects ?? [], { extra });
     Events.markSeen(ev);
     salvaOra();
     if (finita) return;
-    const ctx = Events._ctx(contestoEventi());
+    const ctx = Events._ctx({ ...contestoEventi(), ...extra });
     const frasi = o.racconto ?? (o.reply ? o.reply.split(/(?<=[.!?…»])\s+/) : [testoDi(o.text, ctx)]);
     if (!combattuto) await raccontaAzione({ titolo, frasi, prima, dopo: istantanea() });
     cartaCronista.mostra({ titolo, testo: o.reply ?? '', righe, opzioni: [{ testo: 'Riprendi il cammino', scegli: () => cartaCronista.chiudi() }] });

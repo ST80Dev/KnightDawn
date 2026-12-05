@@ -17,6 +17,7 @@
 //   cronaca.guerra, cronaca.assedio, cronaca.signore   main.js, effetti visibili della cronaca (primaVoltaCronaca, fazioni)
 //   carta.politica                        cartaVista.js, la prima volta che si accende la Carta politica
 //   seguito.compagno, seguito.apprendista, seguito.covo, seguito.stalla   G5 (interfaccia del seguito)
+//   stima.genti                           main.js, il primo evento alla porta legato alla stima della casata del luogo
 
 const GUIDA_VOCI = [
   { id: 'cavaliere', titolo: 'Il nome del cavaliere',
@@ -85,6 +86,10 @@ const GUIDA_VOCI = [
     testo: 'Sei fra le mura di chi è nemico di chi servi. Qui i colori parlano per te: con le insegne addosso certe porte '
       + 'restano chiuse; senza, si passa, ma qualcuno può riconoscerti, e allora tocca a te decidere. Le insegne si tolgono '
       + 'e si rimettono dallo Zaino del diario.' },
+  { id: 'stima.genti', titolo: 'La gente ricorda',
+    testo: 'Nelle terre di una casata non è solo il signore a sapere come stai con lui: lo sanno l\'oste, il mercante, il '
+      + 'cappellano e le guardie alla porta. Chi è stimato trova porte aperte e chi gli chiede qualcosa; chi è malvisto '
+      + 'trova sguardi, conti più cari, e a volte qualcuno che glielo fa pagare. Le voci viaggiano nei due sensi.' },
   { id: 'seguito.compagno', titolo: 'Uomini d\'arme',
     testo: 'Un cavaliere non è obbligato a viaggiare solo. Ci sono uomini d\'arme che si legano a chi li paga: combattono '
       + 'al tuo fianco, ma vogliono la paga a tempo debito e misurano la fedeltà su come li tratti e su come ti comporti. '
