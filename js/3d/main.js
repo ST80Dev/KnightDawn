@@ -2766,7 +2766,7 @@ function controllaArchi() {
 function scriviAlbo(causa) {
   if (!inStoria() || typeof Archi === 'undefined') return;
   try {
-    const albo = JSON.parse(localStorage.getItem('knightdawn.albo') || '[]').filter((v) => v && v.partita !== Save.partita);
+    const albo = Archi.convertiAlbo(JSON.parse(localStorage.getItem('knightdawn.albo') || '[]')).filter((v) => v.partita !== Save.partita);
     albo.push({ ...Archi.voceAlbo({ knight: Knight, oggi: giornoDiGioco(), data: new Date().toISOString(),
       nomeCasata: (id) => nomeDiFazione(id) }, causa), partita: Save.partita });
     localStorage.setItem('knightdawn.albo', JSON.stringify(albo.slice(-30)));
@@ -2776,7 +2776,7 @@ function scriviAlbo(causa) {
 function righeDellaFama() {
   if (typeof Archi === 'undefined' || !inStoria()) return [];
   const f = Archi.fama({ knight: Knight, oggi: giornoDiGioco(), nomeCasata: (id) => nomeDiFazione(id) });
-  return [`Il giudizio dei cronisti: ${f.parole} (fama ${f.voto} su 10).`];
+  return [`Il giudizio dei cronisti: ${f.parole} (fama ${f.voto} su 100).`];
 }
 /** Righe del titolo per le pagine di fine partita ed epilogo: «Lo chiamavano …», «prima ancora: …», l'arco. */
 function righeDelNome() {
@@ -2844,6 +2844,10 @@ function blocchiDelNome() {
   const n = Archi.nome(), righe = [];
   if (inStoria()) righe.push({ nome: `${Archi.anni(giornoDiGioco())} anni`, info: Archi.STAGIONI_VITA[Archi.stagione(giornoDiGioco())], destra: 'età' });
   if (n) righe.push({ nome: n, info: 'come ti chiamano nelle taverne', destra: 'oggi' });
+  if (inStoria() && Knight.via) {
+    const f = Archi.fama({ knight: Knight, oggi: giornoDiGioco(), nomeCasata: (id) => nomeDiFazione(id) });
+    righe.push({ nome: `Fama ${f.voto} su 100`, info: f.parole, destra: 'oggi' });
+  }
   for (const t of [...Archi.storiaTitoli].reverse()) righe.push({ nome: t.testo, info: 'come ti chiamavano', destra: 'prima' });
   const arco = Archi.arcoTesto();
   if (arco) righe.push({ nome: arco, info: 'l\'arco della tua storia' });
@@ -4386,7 +4390,7 @@ async function sceltaDiAvvio() {
     riserve: Object.fromEntries(['generato', 'nordmarche'].map((mo) => [mo, Save.infoRiserva(mo)]).filter(([, v]) => v)),
     leggiFile: (testo) => Save.leggiFile(testo),
     archi: typeof Archi !== 'undefined' ? Archi.scelte() : null,
-    albo: (() => { try { return JSON.parse(localStorage.getItem('knightdawn.albo') || '[]'); } catch { return []; } })(),
+    albo: (() => { try { return Archi.convertiAlbo(JSON.parse(localStorage.getItem('knightdawn.albo') || '[]')); } catch { return []; } })(),
     // Partite sicure, passo 2b: file «col mondo» (js/mondo/generatore.js).
     esportaMondo: (m, mondo) => { const t = Save.esporta(m, mondo); return t ? fileColMondo(t, JSON.parse(t).data?.partita) : null; },
     leggiFileMondo: (bytes) => {
