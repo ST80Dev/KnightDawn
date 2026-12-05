@@ -4594,6 +4594,8 @@ async function init() {
     scriviIndirizzo();
   } else {
     carta = await cartaDelMondo(seme);
+    // Le casate prima della prima Scena: senza, il primo blocco nasceva senza stendardi (si vedevano solo dal blocco dopo).
+    preparaCronaca(ripresa ? Save.cronacaSalvata : null);
     // Un salvataggio del mondo di prima (600×450 km) può stare fuori dalla regione di oggi: si riparte.
     const dentro = (x, z) => x >= 0 && z >= 0 && x <= carta.cols * carta.cella && z <= carta.rows * carta.cella;
     if (sc && sc.terreno === 'mondo' && sc.seme === seme && finiti(sc.cx, sc.cz, sc.x, sc.z) && dentro(sc.cx, sc.cz)) {
@@ -4634,7 +4636,7 @@ async function init() {
   }
 
   // Casate generate dalla Carta (anticipo di G3): la casata di partenza ha lo stesso nome di vegliaNomeCasata.
-  preparaCronaca(ripresa ? Save.cronacaSalvata : null);   // G4: le casate come sono oggi (il mondo che si muove)
+  if (TAVULLIA) preparaCronaca(ripresa ? Save.cronacaSalvata : null);   // G4: le casate come sono oggi (nel mondo: sopra, prima della Scena)
   Knight.giornoRep = () => giornoDiGioco();                 // G4: da quando ogni stima torna verso 0
   Save.statoCronaca = statoCronaca;
   Save.statoMondo = () => (carta ? firmaMondo(carta, Save.mondo !== 'generato' ? Save.mondo : null) : null);   // partite sicure

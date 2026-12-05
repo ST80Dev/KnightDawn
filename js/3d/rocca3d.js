@@ -657,7 +657,7 @@ function materialiStendardo(b) {
 /**
  * Gli stendardi di una rocca, di un borgo e della loro strada (punti da `stendardi` dei risultati, in coordinate del
  * blocco) con lo stemma `b`. Istanziati (richiesta dell'utente, 05/12/2026: «molti di più»): un'InstancedMesh per le aste,
- * una per i vessilli e una per ogni lunghezza di drappo (arrotondata al mezzo metro), quanti che siano.
+ * una per i vessilli e una per ciascuna delle due lunghezze di drappo (4,5 e 3 m), quanti che siano.
  */
 export function creaStendardi(punti, b) {
   const g = new THREE.Group();
@@ -694,7 +694,8 @@ export function creaStendardi(punti, b) {
   const perAlto = new Map();
   for (const p of punti) {
     if (p.tipo !== 'drappo') continue;
-    const h = Math.round(2 * Math.max(S.drappo.min, Math.min(S.drappo.max, p.alto ?? S.drappo.max))) / 2;
+    // Due lunghezze sole (due istanziate): 4,5 m dove c'è posto, se no 3 m (mai più lungo del posto che c'è).
+    const h = (p.alto ?? S.drappo.max) >= 4.5 ? 4.5 : S.drappo.min;
     if (!perAlto.has(h)) perAlto.set(h, []);
     perAlto.get(h).push(p);
   }
