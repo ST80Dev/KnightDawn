@@ -1922,8 +1922,11 @@ function eventoCasualeAllaPorta(ruolo, luogo) {
   if (_porteTirate.has(k)) return null;
   _porteTirate.add(k);
   if (Math.random() >= EVENTI_CASUALI.porta) return null;
-  return Events._pick((x) => x.kind === 'porta' && x.where.porte.includes(ruolo)
-    && (!x.where.luoghi || x.where.luoghi.includes(luogo.tipo)), contestoEventi());
+  // Secondo giro: where.siti (mulino, ovile: luogoInfo.sito); la stima della casata la guarda la condition dell'evento.
+  const ev = Events._pick((x) => x.kind === 'porta' && x.where.porte.includes(ruolo)
+    && (!x.where.luoghi || x.where.luoghi.includes(luogo.tipo)) && (!x.where.siti || x.where.siti.includes(luogo.sito)), contestoEventi());
+  if (ev?.where?.stima && typeof Guida !== 'undefined') Guida.spiegaUnaVolta('stima.genti');   // la gente ricorda la stima
+  return ev;
 }
 let _sonnoCasuale = null;
 function tiraSonnoCasuale(dove) {

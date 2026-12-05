@@ -354,6 +354,195 @@ Events.register({
 });
 
 // ═══ Incontri in terra nemica (lotto 6, con G3 passo 3) ═════════════════════════════════════════════════════════════
+// ─── Secondo giro (5/12/2026): porte di mulini e ovili, e la stima della casata del luogo ─────────────────────────
+// where.siti: solo nei villaggi di quel sito (ctx.luogo.sito: 'mulino', 'ovile'; filtro in main.js, eventoCasualeAllaPorta).
+// where.stima = [min, max]: solo se la stima della casata del luogo (ctx.fazione.casata) è in quell'intervallo
+// (condition con _ecStima; il campo serve alla verifica). La prima volta: Guida 'stima.genti'.
+const _ecStimaQui = (ctx) => (ctx && ctx.fazione && ctx.fazione.casata && typeof Knight !== 'undefined' ? Knight.repDi(ctx.fazione.casata.id) : null);
+const _ecStima = (ctx, min, max) => { const s = _ecStimaQui(ctx); return s != null && s >= min && s <= max; };
+const _ecRepQui = (delta) => (ctx) => {
+  const c = ctx && ctx.fazione && ctx.fazione.casata;
+  if (c && typeof Knight !== 'undefined') Knight.cambiaRep(c.id, delta, c.nome);
+};
+const _ecDai = (oggetto, testo) => (ctx) => {
+  if (!Knight.zainoPieno()) { Knight.zaino.push(oggetto); ctx.log(testo); } else ctx.log('Non hai posto per portarlo via.');
+};
+
+// ─── Mulini ──────────────────────────────────────────────────────────────────
+Events.register({
+  id: 'porta.mulino.sacchi', kind: 'porta', where: { porte: ['mulino'], siti: ['mulino'] }, cooldown: 24,
+  condition: () => _ecGiorno(),
+  title: 'Il mugnaio senza garzone',
+  text: 'Il mugnaio ha la schiena piegata sotto un sacco. «Il garzone è a letto con la febbre, e i carri aspettano. Una mano, cavaliere? Pago in farina o in monete, come volete.»',
+  options: [
+    { text: 'Caricare i sacchi (2 ore)', effects: [{ type: 'forza', delta: -10 }, { type: 'tempo', minuti: 120 }, { type: 'oro', delta: 3 }],
+      reply: 'Sacchi bianchi su sacchi bianchi. Il mugnaio ti conta tre monete in mano.' },
+    { text: 'Caricare i sacchi, e farsi pagare in pane', prereq: (ctx) => !ctx.knight.zainoPieno(), prereqLabel: '(zaino pieno)',
+      effects: [{ type: 'forza', delta: -10 }, { type: 'tempo', minuti: 120 }, _ecDai('Pane e formaggio', 'La moglie del mugnaio ti incarta pane e formaggio.')],
+      reply: 'Sacchi bianchi su sacchi bianchi.' },
+    { text: 'Avere altro da fare', effects: [], reply: 'Il mugnaio sospira e si rimette il sacco in spalla.' },
+  ],
+});
+
+Events.register({
+  id: 'porta.mulino.ruota', kind: 'porta', where: { porte: ['mulino'], siti: ['mulino'] }, cooldown: 32,
+  title: 'La ruota ferma',
+  text: 'La ruota del mulino non gira: un tronco portato dalla piena si è incastrato fra le pale. Il mugnaio guarda l\'acqua fredda e non si decide.',
+  options: [
+    { text: 'Entrare nell\'acqua e liberarla',
+      effects: [{ type: 'forza', delta: -10 }, { type: 'salute', delta: -4 }, { type: 'tempo', minuti: 60 }, _ecCaso(0.5,
+        { testo: 'Il tronco si stacca e la ruota riparte con uno scroscio. Il mugnaio ti mette in mano quattro monete.', effects: [{ type: 'oro', delta: 4 }] },
+        { testo: 'Il tronco si stacca. Il mugnaio non ha monete, ma lo racconterà a tutti.', effects: [{ type: 'onore', delta: 1 }] })],
+      reply: 'L\'acqua ti toglie il fiato.' },
+    { text: 'Legare una corda al cavallo e tirare', prereq: (ctx) => ctx.knight.inSella || !!ctx.knight.cavallo, prereqLabel: '(serve un cavallo)',
+      effects: [{ type: 'tempo', minuti: 45 }, _ecCaso(0.7, { testo: 'Il cavallo punta gli zoccoli e il tronco viene via.', effects: [{ type: 'oro', delta: 2 }] },
+        { testo: 'La corda si spezza. Il mugnaio ringrazia lo stesso.' })],
+      reply: 'Fai un nodo da barcaiolo.' },
+    { text: 'Lasciarlo al mugnaio', effects: [], reply: '«Aspetterò mio cognato», dice, senza convinzione.' },
+  ],
+});
+
+Events.register({
+  id: 'porta.mulino.gesso', kind: 'porta', where: { porte: ['mulino'], siti: ['mulino'] }, cooldown: 48,
+  title: 'Farina bianca, troppo bianca',
+  text: 'Dietro la macina, un sacco di gesso macinato fine, e una paletta sporca di farina. Il mugnaio ti vede guardare e diventa rosso.',
+  options: [
+    { text: 'Dirgli in faccia che lo sai', effects: [{ type: 'onore', delta: 1 }, { type: 'volonta', delta: -5 }],
+      reply: '«Il grano è poco e il signore vuole la sua parte», borbotta. Ma il sacco di gesso finisce nel fiume.' },
+    { text: 'Far finta di niente', effects: [], reply: 'Esci. Il pane del villaggio, da oggi, ha un sapore diverso.' },
+    { text: 'Accettare un sacco di farina buona per tacere', prereq: (ctx) => !ctx.knight.zainoPieno(), prereqLabel: '(zaino pieno)',
+      effects: [{ type: 'onore', delta: -1 }, _ecDai('Pane e formaggio', 'Farina buona e un formaggio, in un fagotto.')],
+      reply: 'Il mugnaio ti chiama fratello, e non ti guarda negli occhi.' },
+  ],
+});
+
+// ─── Ovili ───────────────────────────────────────────────────────────────────
+Events.register({
+  id: 'porta.ovile.agnello', kind: 'porta', where: { porte: ['stalla'], siti: ['ovile'] }, cooldown: 24,
+  condition: () => _ecGiorno(),
+  title: 'L\'agnello nel crepaccio',
+  text: 'Il pastore è chino su un crepaccio dietro l\'ovile. Laggiù, un agnello bela. «Io non ci arrivo, ho le ginocchia di un vecchio.»',
+  options: [
+    { text: 'Calarsi nel crepaccio',
+      effects: [{ type: 'forza', delta: -8 }, { type: 'tempo', minuti: 40 }, _ecCaso(0.75,
+        { testo: 'Risali con l\'agnello sotto il braccio. Il pastore ti dà un formaggio intero.', effects: [_ecDai('Pane e formaggio', 'Il formaggio va nello zaino.')] },
+        { testo: 'Un sasso cede: l\'agnello lo salvi, ma ti graffi tutto.', effects: [{ type: 'salute', delta: -6 }, { type: 'onore', delta: 1 }] })],
+      reply: 'Ti tieni alle radici.' },
+    { text: 'Calarsi con una corda dal cavallo', prereq: (ctx) => !!ctx.knight.cavallo, prereqLabel: '(serve un cavallo)',
+      effects: [{ type: 'tempo', minuti: 30 }, { type: 'oro', delta: 1 }],
+      reply: 'Il cavallo tiene. L\'agnello torna alla madre, il pastore ti dà la moneta che ha.' },
+    { text: 'Augurargli buona fortuna', effects: [], reply: 'Il pastore non risponde. Guarda giù.' },
+  ],
+});
+
+Events.register({
+  id: 'porta.ovile.lupi', kind: 'porta', where: { porte: ['stalla'], siti: ['ovile'] }, cooldown: 40,
+  condition: () => _ecSera(),
+  title: 'Orme intorno al recinto',
+  text: 'Il pastore ti mostra le orme nel fango, intorno al recinto. «Tornano stanotte. Due notti fa mi hanno preso un montone. Se restate di guardia, vi do quello che ho.»',
+  options: [
+    { text: 'Fare la guardia al recinto',
+      effects: [{ type: 'tempo', minuti: 180 }, { type: 'combat', enemy: 'bestie.lupo', onWin: [{ type: 'oro', delta: 4 }], onFlee: [{ type: 'volonta', delta: -5 }] }],
+      reply: 'Ti siedi con la schiena al recinto. A mezzanotte, due occhi gialli.' },
+    { text: 'Accendere fuochi intorno al recinto', effects: [{ type: 'forza', delta: -6 }, { type: 'tempo', minuti: 90 }, { type: 'oro', delta: 1 }],
+      reply: 'I lupi girano al largo fino all\'alba. Il pastore ti dà una moneta e molte grazie.' },
+    { text: 'Avere altra strada da fare', effects: [], reply: 'Il pastore chiude il cancello con un fil di ferro.' },
+  ],
+});
+
+Events.register({
+  id: 'porta.ovile.tosatura', kind: 'porta', where: { porte: ['stalla'], siti: ['ovile'] }, cooldown: 48,
+  condition: () => _ecGiorno(),
+  title: 'La tosatura',
+  text: 'Nel cortile dell\'ovile si tosa: pecore a terra, forbici, risate. «Cavaliere, se tenete ferme le bestie andiamo il doppio più svelti.»',
+  options: [
+    { text: 'Tenere ferme le pecore (2 ore)', effects: [{ type: 'forza', delta: -8 }, { type: 'tempo', minuti: 120 }, { type: 'oro', delta: 2 }],
+      reply: 'Alla fine hai lana dappertutto, e due monete.' },
+    { text: 'Comprare una coperta di lana (3 oro)', prereq: (ctx) => ctx.knight.oro >= 3, prereqLabel: '(servono 3 oro)',
+      effects: [{ type: 'oro', delta: -3 }, { type: 'volonta', delta: 8 }],
+      reply: 'Lana grezza, calda. Stanotte dormirai meglio.' },
+    { text: 'Salutare e andare', effects: [], reply: 'Qualcuno ti lancia un fiocco di lana, ridendo.' },
+  ],
+});
+
+// ─── La stima della casata del luogo ─────────────────────────────────────────
+Events.register({
+  id: 'porta.stima.ospite', kind: 'porta', where: { porte: ['taverna'], stima: [3, 5] }, cooldown: 40,
+  condition: (ctx) => _ecStima(ctx, 3, 5),
+  title: 'Offre la casa',
+  text: 'L\'oste ti riconosce e alza la voce perché lo sentano tutti. «Il cavaliere che ha servito il nostro signore! Qui non paga.» Ti mette davanti una scodella fumante.',
+  options: [
+    { text: 'Accettare', effects: [{ type: 'forza', delta: 12 }, { type: 'tempo', minuti: 40 }], reply: 'Mangi in silenzio, con mezza sala che ti guarda.' },
+    { text: 'Pagare lo stesso (2 oro)', prereq: (ctx) => ctx.knight.oro >= 2, prereqLabel: '(servono 2 oro)',
+      effects: [{ type: 'oro', delta: -2 }, { type: 'forza', delta: 12 }, { type: 'onore', delta: 1 }, { type: 'tempo', minuti: 40 }],
+      reply: 'L\'oste prende le monete come si prende un regalo.' },
+  ],
+});
+
+Events.register({
+  id: 'porta.stima.supplica', kind: 'porta', where: { porte: ['mercato', 'cappella'], stima: [3, 5] }, cooldown: 48,
+  condition: (ctx) => _ecStima(ctx, 3, 5),
+  title: 'Una supplica',
+  text: (ctx) => `Una donna ti ferma, le mani giunte. «Voi il signore vi ascolta. Mio figlio è in cella per una rissa da niente: una parola vostra, e la ${ctx.fazione.casata.nome} lo lascia andare.»`,
+  options: [
+    { text: 'Andare a parlare al castellano (1 ora)', effects: [{ type: 'tempo', minuti: 60 }, _ecCaso(0.6,
+      { testo: 'Il castellano sbuffa, ma firma. La donna ti bacia le mani.', effects: [{ type: 'onore', delta: 1 }] },
+      { testo: 'Il castellano non vuole sentire ragioni. «Il ragazzo ha rotto una testa. Resta dov\'è.»' })],
+      reply: 'La donna ti segue fino alla porta del castello.' },
+    { text: 'Spenderci la tua parola e un po\' d\'oro (4 oro)', prereq: (ctx) => ctx.knight.oro >= 4, prereqLabel: '(servono 4 oro)',
+      effects: [{ type: 'oro', delta: -4 }, { type: 'onore', delta: 1 }, { type: 'tempo', minuti: 60 }],
+      reply: 'Il carceriere conta le monete. Il ragazzo esce a testa bassa.' },
+    { text: 'Dire che non è affare tuo', effects: [{ type: 'volonta', delta: -4 }], reply: 'La donna abbassa le mani e se ne va.' },
+  ],
+});
+
+Events.register({
+  id: 'porta.stima.malvisto', kind: 'porta', where: { porte: ['taverna', 'mercato'], stima: [-2, -1] }, cooldown: 32,
+  condition: (ctx) => _ecStima(ctx, -2, -1),
+  title: 'Sguardi storti',
+  text: (ctx) => `Al tuo passaggio la gente si zittisce. Qualcuno sputa per terra. Si sa, da queste parti, che con la ${ctx.fazione.casata.nome} non sei in buoni rapporti.`,
+  options: [
+    { text: 'Fare finta di niente', effects: [{ type: 'volonta', delta: -6 }], reply: 'Le voci riprendono alle tue spalle.' },
+    { text: 'Offrire da bere a chi ti guarda storto (3 oro)', prereq: (ctx) => ctx.knight.oro >= 3, prereqLabel: '(servono 3 oro)',
+      effects: [{ type: 'oro', delta: -3 }, { type: 'tempo', minuti: 40 }, _ecCaso(0.4,
+        { testo: 'Alla seconda coppa qualcuno ride con te. Le voci girano anche in meglio.', effects: [_ecRepQui(1)] },
+        { testo: 'Bevono il tuo vino e continuano a guardarti storto.' })],
+      reply: 'Batti le monete sul banco.' },
+    { text: 'Chiedere a voce alta chi ha qualcosa da dirti', effects: [{ type: 'combat', enemy: 'popolo.avventori', onWin: [{ type: 'volonta', delta: 5 }], onFlee: [{ type: 'volonta', delta: -8 }] }],
+      reply: 'Un uomo grosso si alza dal fondo della sala.' },
+  ],
+});
+
+Events.register({
+  id: 'porta.stima.guardie', kind: 'porta', where: { porte: ['taverna', 'mercato'], luoghi: ['borgo'], stima: [-5, -3] }, cooldown: 32,
+  condition: (ctx) => _ecStima(ctx, -5, -3),
+  title: 'Le guardie',
+  text: (ctx) => `Due guardie con i colori della ${ctx.fazione.casata.nome} ti si piantano davanti. «Il signore ha una lista. Tu ci sei sopra. Vieni con noi, o paghi la multa qui.»`,
+  options: [
+    { text: 'Pagare la multa (8 oro)', prereq: (ctx) => ctx.knight.oro >= 8, prereqLabel: '(servono 8 oro)',
+      effects: [{ type: 'oro', delta: -8 }], reply: 'Contano, si guardano, ti lasciano andare. «Non farti rivedere.»' },
+    { text: 'Rispondere con la spada', effects: [{ type: 'combat', enemy: 'casata.soldato', onWin: [_ecRepQui(-1)], onFlee: [{ type: 'forza', delta: -8 }] }],
+      reply: 'Le guardie abbassano le lance.' },
+    { text: 'Scappare fra la folla', effects: [{ type: 'forza', delta: -12 }, _ecCaso(0.6, { testo: 'Ti perdono nei vicoli.' },
+      { testo: 'Ti raggiungono alla porta del borgo. Ti svuotano la borsa e ti spingono fuori.', effects: [_ecPerdi('La multa la prendono da sé.')] })],
+      reply: 'Ti butti fra i banchi.' },
+  ],
+});
+
+Events.register({
+  id: 'porta.stima.rimedio', kind: 'porta', where: { porte: ['palazzo', 'cappella'], stima: [-2, -1] }, cooldown: 64,
+  condition: (ctx) => _ecStima(ctx, -2, -1),
+  title: 'Un modo per rimediare',
+  text: (ctx) => `Il cappellano ti prende da parte. «Alla ${ctx.fazione.casata.nome} non ti vogliono bene, lo sai. Ma il signore è più pratico di quanto sembri: un dono al castello, o un lavoro onesto per la comunità, e le cose cambiano.»`,
+  options: [
+    { text: 'Lasciare un dono per il castello (6 oro)', prereq: (ctx) => ctx.knight.oro >= 6, prereqLabel: '(servono 6 oro)',
+      effects: [{ type: 'oro', delta: -6 }, _ecRepQui(1)], reply: 'Il cappellano annota il dono su un registro.' },
+    { text: 'Lavorare un giorno al muro del borgo', effects: [{ type: 'forza', delta: -14 }, { type: 'tempo', minuti: 360 }, _ecRepQui(1)],
+      reply: 'Pietre su pietre, sotto gli occhi di tutti. A sera qualcuno ti porta un\'acqua.' },
+    { text: 'Rifiutare: non hai niente da farti perdonare', effects: [], reply: 'Il cappellano allarga le braccia.' },
+  ],
+});
+
 // kind 'nemica': solo dove ctx.fazione.terraNemica (territorio di una rivale del signore). where.riconosciuto: true =
 // solo se il cavaliere è riconosciuto (tiro con ctx.fazione.riconoscimento), false = solo se non lo è; where.insegne:
 // con o senza i colori. Frequenza in js/3d/main.js (EVENTI_NEMICI × moltiplicatoreOstili), per strada nella Scena e sulla
