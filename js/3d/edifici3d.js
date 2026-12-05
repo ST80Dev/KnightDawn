@@ -1002,8 +1002,8 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   }
 
   /** Forno a cupola (clima caldo): base tonda e cupola d'intonaco, una bocca scura. */
-  function forno(u, v, tinta = null) {
-    const h0 = terreno(u, v), r0 = 0.85 + rnd() * 0.25;
+  function forno(u, v, tinta = null, quota = null) {
+    const h0 = quota ?? terreno(u, v), r0 = 0.85 + rnd() * 0.25;
     const b0 = new THREE.CylinderGeometry(r0, r0 * 1.05, 0.7, 10); b0.translate(X(u, v), h0 + 0.3, Z(u, v));
     const cu = new THREE.SphereGeometry(r0 * 0.95, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2); cu.translate(X(u, v), h0 + 0.65, Z(u, v));
     parti.intonaco.push(segna(b0, { tinta, sporco: 1 }), segna(cu, { tinta }));
@@ -1114,8 +1114,8 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   }
 
   /** Panca (e tavolo) di legno addossata alla facciata, verso f. */
-  function panca(u, v, fu, fv, conTavolo = false) {
-    const f = [fu, fv], s = [-fv, fu], h0 = terreno(u, v);
+  function panca(u, v, fu, fv, conTavolo = false, quota = null) {
+    const f = [fu, fv], s = [-fv, fu], h0 = quota ?? terreno(u, v);
     const R = rett([u, v], s, f, 0.95, 0.22);
     parti.legno.push(segna(prisma(q4(R), q4(R), h0 + 0.38, h0 + 0.46), { tinta: [1.25, 1.1, 0.95] }));
     for (const i of [-1, 1]) {
@@ -1148,8 +1148,8 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   }
 
   /** Abbeveratoio di pietra (stalla): vasca scavata, con l'acqua. */
-  function abbeveratoio(u, v, fu, fv) {
-    const f = [fu, fv], s = [-fv, fu], h0 = terreno(u, v), L = 1.9, W = 0.62, H = 0.55;
+  function abbeveratoio(u, v, fu, fv, quota = null) {
+    const f = [fu, fv], s = [-fv, fu], h0 = quota ?? terreno(u, v), L = 1.9, W = 0.62, H = 0.55;
     const R = rett([u, v], s, f, L / 2, W / 2);
     parti.pietra.push(segna(prisma(q4(R), q4(R), h0 - 0.3, h0 + H), { sporco: 1, edera: 0.4 }));
     const Ri = rett([u, v], s, f, L / 2 - 0.14, W / 2 - 0.13);
@@ -1158,8 +1158,8 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   }
 
   /** Incudine su ceppo (fabbro), e il mucchio di carbone accanto. */
-  function incudine(u, v, fu, fv) {
-    const f = [fu, fv], s = [-fv, fu], h0 = terreno(u, v);
+  function incudine(u, v, fu, fv, quota = null) {
+    const f = [fu, fv], s = [-fv, fu], h0 = quota ?? terreno(u, v);
     const cep = new THREE.CylinderGeometry(0.3, 0.34, 0.6, 9);
     cep.translate(X(u, v), h0 + 0.3, Z(u, v));
     parti.legno.push(segna(cep, { tinta: [0.85, 0.78, 0.7] }));
@@ -1172,7 +1172,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     corno.rotateZ(Math.PI / 2);
     parti.pietra.push(segna(nelPiano(corno, u + s[0] * 0.58, v + s[1] * 0.58, h0 + 0.69, f[0], f[1]), ferro));
     scatole.push({ cu: u, cv: v, au: s[0], av: s[1], hl: 0.5, hw: 0.3, cima: h0 + 0.78 });
-    const cu = u - f[0] * 1.3, cv2 = v - f[1] * 1.3, hc = terreno(cu, cv2);
+    const cu = u - f[0] * 1.3, cv2 = v - f[1] * 1.3, hc = quota ?? terreno(cu, cv2);
     const car = new THREE.ConeGeometry(0.55, 0.45, 8);
     car.translate(X(cu, cv2), hc + 0.2, Z(cu, cv2));
     parti.pietra.push(segna(car, { tinta: [0.2, 0.19, 0.18] }));                              // carbone
@@ -1215,8 +1215,8 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   }
 
   /** Pagliaio: covone tondo di paglia attorno a un palo. */
-  function pagliaio(u, v) {
-    const h0 = terreno(u, v), r0 = 1.4 + rnd() * 0.5, h = 1.2 + rnd() * 0.6;
+  function pagliaio(u, v, quota = null) {
+    const h0 = quota ?? terreno(u, v), r0 = 1.4 + rnd() * 0.5, h = 1.2 + rnd() * 0.6;
     const c1 = new THREE.CylinderGeometry(r0, r0 * 0.92, h, 10, 1, false); c1.translate(X(u, v), h0 + h / 2 - 0.1, Z(u, v));
     const c2 = new THREE.ConeGeometry(r0 * 1.06, 1.8 + rnd() * 0.8, 10); c2.translate(X(u, v), h0 + h + 0.8, Z(u, v));
     parti.paglia.push(segna(c1, { muschio: 0.2 }), segna(c2, { muschio: 0.3 }));
@@ -1226,20 +1226,20 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     sagome.push(prisma(q4(rett([u, v], [1, 0], [0, 1], r0, r0)), q4(rett([u, v], [1, 0], [0, 1], r0, r0)), h0, h0 + h + 2));
   }
   /** Catasta di legna (contro un muro, facciata verso f). */
-  function catasta(u, v, fu, fv, scala = 1) {
-    const f = [fu, fv], s = [-fv, fu], h0 = terreno(u, v), L = (1.6 + rnd() * 1.2) * scala, H = (0.8 + rnd() * 0.6) * scala;
+  function catasta(u, v, fu, fv, scala = 1, quota = null) {
+    const f = [fu, fv], s = [-fv, fu], h0 = quota ?? terreno(u, v), L = (1.6 + rnd() * 1.2) * scala, H = (0.8 + rnd() * 0.6) * scala;
     const R = rett([u, v], s, f, L / 2, 0.4 * scala);
     parti.legno.push(segna(prisma(q4(R), q4(R), h0 - 0.1, [h0 + H, h0 + H * 0.9, h0 + H * 0.95, h0 + H]), { tinta: [1.35, 1.2, 1.05] }));
     scatole.push({ cu: u, cv: v, au: s[0], av: s[1], hl: L / 2, hw: 0.4 * scala, cima: h0 + H });   // si scavalca se bassa
   }
   /** Botte (o due), di legno. */
-  function botte(u, v) {
+  function botte(u, v, quota = null) {
     for (let k = 0; k < 1 + Math.floor(rnd() * 2); k++) {
-      const du = (k ? 0.85 : 0), h0 = terreno(u + du, v);
+      const du = (k ? 0.85 : 0), h0 = quota ?? terreno(u + du, v);
       const g = new THREE.CylinderGeometry(0.36, 0.42, 0.95, 9); g.translate(X(u + du, v), h0 + 0.47, Z(u + du, v));
       parti.legno.push(segna(g, { tinta: [1.3, 1.15, 1.0] }));
     }
-    scatole.push({ cu: u + 0.4, cv: v, au: 1, av: 0, hl: 0.9, hw: 0.45, cima: Math.max(terreno(u, v), terreno(u + 0.85, v)) + 0.95 });
+    scatole.push({ cu: u + 0.4, cv: v, au: 1, av: 0, hl: 0.9, hw: 0.45, cima: (quota ?? Math.max(terreno(u, v), terreno(u + 0.85, v))) + 0.95 });
   }
 
   /** Tettoia su quattro pali (fienile, fabbro). */
@@ -1385,12 +1385,12 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     return r;
   }
 
-  function tettoia(c, f, largo, fondo, gronda) {
+  function tettoia(c, f, largo, fondo, gronda, quota = null) {
     const s = [-f[1], f[0]], a = largo / 2, b = fondo / 2;
     for (const i of [-1, 1]) for (const j of [-1, 1]) {
       const pu = c[0] + s[0] * (a - 0.2) * i + f[0] * (b - 0.2) * j, pv = c[1] + s[1] * (a - 0.2) * i + f[1] * (b - 0.2) * j;
       const R = rett([pu, pv], s, f, 0.13, 0.13);
-      parti.legno.push(prisma(q4(R), q4(R), terreno(pu, pv) - 0.3, gronda));
+      parti.legno.push(prisma(q4(R), q4(R), (quota ?? terreno(pu, pv)) - 0.3, gronda));
     }
     tetto(c, s, f, a, b, gronda, parti.legno, rnd() < 0.6 ? 'scandole' : 'paglia');
     scatole.push({ cu: c[0], cv: c[1], au: s[0], av: s[1], hl: a, hw: b });
@@ -2224,7 +2224,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   const dettaglio = (d) => dettagli.push(d);
   const sagoma = (geo) => sagome.push(geo);
   return { casa, edificio, pozzo, banco, loggia, corpo, giardino, orto, chiudi, chiudiAPezzi, rnd, rett, pagliaio, catasta, botte, torcia,
-    croce, vela, panca, tettoia, aggiungi, ostacolo, dettaglio, sagoma, P, q4 };
+    croce, vela, panca, tettoia, aggiungi, ostacolo, dettaglio, sagoma, P, q4, abbeveratoio, incudine, forno };
 }
 
 // ─── Lotti ────────────────────────────────────────────────────────────────
