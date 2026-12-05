@@ -1382,21 +1382,21 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
      * Edificio addossato alla cinta sul lato (A, n, t) con il centro a x m da A: retro a filo del muro, tetto a una falda
      * verso il cortile col colmo sotto il cammino di ronda. Serve libero il lotto e 1,5 m davanti alla porta.
      */
-    const addossa = (tipo, A, n, t, x) => {
-      const E = EDIFICI[tipo], dC = SP + 0.02 + E.fondo / 2;
+    const addossa = (tipo, A, n, t, x, misure = null) => {
+      const E = misure ? { ...EDIFICI[tipo], ...misure } : EDIFICI[tipo], dC = SP + 0.02 + E.fondo / 2;
       const c = [A[0] + t[0] * x - n[0] * dC, A[1] + t[1] * x - n[1] * dC], f = [-n[0], -n[1]], sv = [-f[1], f[0]];
       // Il controllo parte 0,35 m dal muro (libero vuole SP + 0,3 dal contorno) e arriva 1,5 m oltre la facciata.
       const d0 = SP + 0.37, d1 = SP + 0.02 + E.fondo + 1.5, dK = (d0 + d1) / 2;
       const Lk = { c: [A[0] + t[0] * x - n[0] * dK, A[1] + t[1] * x - n[1] * dK], f, s: sv, a: E.largo / 2, b: (d1 - d0) / 2 };
       if (!libero(Lk)) return false;
       lotti.push({ c, f, s: sv, a: E.largo / 2, b: E.fondo / 2 + 0.75 });
-      kit.edificio(tipo, { u: c[0], v: c[1], fu: f[0], fv: f[1], quota: piano - 0.15, addossato: true, colmoMax: cima - 0.6 });
+      kit.edificio(tipo, { u: c[0], v: c[1], fu: f[0], fv: f[1], quota: piano - 0.15, addossato: true, colmoMax: cima - 0.6, misure });
       edificiFatti.add(tipo);
       return true;
     };
     /** Colloca un edificio nominato: lungo le mura, poi contro il muro interno, poi libero nel cortile. */
-    const colloca = (tipo, zone) => { for (const z of zone) {
-      const E = EDIFICI[tipo];
+    const colloca = (tipo, zone, misure = null) => { for (const z of zone) {
+      const E = misure ? { ...EDIFICI[tipo], ...misure } : EDIFICI[tipo];
       zona = z;                                           // la cappella nella corte del signore, se c'è posto
       if (edificiFatti.has(tipo)) continue;
       let fatto = false;
@@ -1405,7 +1405,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
         if (i === latoPorta || l < E.largo + 2) continue;
         const n = normaleLato(a, b, verso), t = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
         for (let x = E.largo / 2 + 1; x <= l - E.largo / 2 - 1 && !fatto; x += 1.5) {
-          if (addossa(tipo, a, n, t, x)) fatto = true;
+          if (addossa(tipo, a, n, t, x, misure)) fatto = true;
         }
       }
       if (corti && !fatto) {                               // addossato al muro interno, nella sua corte
@@ -1414,7 +1414,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
           const c = [corti.uC + lato * d, v], f = [lato, 0];
           const L = { c, f, s: [-f[1], f[0]], a: E.largo / 2, b: E.fondo / 2 };
           if (!libero(L)) continue;
-          lotti.push(L); kit.edificio(tipo, { u: c[0], v: c[1], fu: f[0], fv: f[1], quota: piano - 0.15 }); fatto = true; edificiFatti.add(tipo);
+          lotti.push(L); kit.edificio(tipo, { u: c[0], v: c[1], fu: f[0], fv: f[1], quota: piano - 0.15, misure }); fatto = true; edificiFatti.add(tipo);
         }
       }
       for (let r0 = 2; r0 < 45 && !fatto; r0 += 1.5) {      // libero nel cortile, rivolto verso la porta
@@ -1423,7 +1423,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
           const dg = Math.hypot(gm[0] - c[0], gm[1] - c[1]) || 1, f = [(gm[0] - c[0]) / dg, (gm[1] - c[1]) / dg];
           const L = { c, f, s: [-f[1], f[0]], a: E.largo / 2, b: E.fondo / 2 };
           if (!libero(L)) continue;
-          lotti.push(L); kit.edificio(tipo, { u: c[0], v: c[1], fu: f[0], fv: f[1], quota: piano - 0.15 }); fatto = true; edificiFatti.add(tipo);
+          lotti.push(L); kit.edificio(tipo, { u: c[0], v: c[1], fu: f[0], fv: f[1], quota: piano - 0.15, misure }); fatto = true; edificiFatti.add(tipo);
         }
       }
     } };
@@ -1473,6 +1473,17 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
     if (!edificiFatti.has('palazzo')) console.warn('[rocca] palazzo non collocato', luogo.classe);
     // Stemma della casata sopra il portale del palazzo: un drappo con le armi, come sulle porte (creaStendardi).
     if (palazzoFatto?.stemma) stendardiL.push({ tipo: 'drappo', ...palazzoFatto.stemma });
+    // Cappella garantita (richiesta dell'utente, 05/12/2026: senza cappella la Veglia non si chiude): subito dopo il
+    // palazzo, prima di giardino e pertinenze. Libera nel cortile vicino al palazzo (decisione dell'utente), poi lungo le
+    // mura o contro il muro interno, poi libera; se non entra, più piccola (come il palazzo), fino a una a un piano.
+    pertinenza('cappella', false);
+    if (!edificiFatti.has('cappella')) colloca('cappella', ['signore', 'armi', null]);
+    for (const [k, piani] of [[0.85, 2], [0.7, 1], [0.58, 1]]) {
+      if (edificiFatti.has('cappella')) break;
+      const Ec = EDIFICI.cappella;
+      colloca('cappella', ['signore', 'armi', null], { largo: Math.max(4, Ec.largo * k), fondo: Math.max(5.5, Ec.fondo * k), piani });
+    }
+    if (!edificiFatti.has('cappella')) console.warn('[rocca] cappella non collocata', luogo.classe, luogo.id);
     // Giardino murato (passo 10c): davanti al palazzo, col varco verso la sua facciata; se davanti non ci sta, di
     // fianco. Dalla misura della classe in giù, a passi di 2 m: dove la corte è stretta il giardino non c'è.
     if (palazzoFatto) {
@@ -1531,9 +1542,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
       if (tipo === 'salaArmi' || tipo === 'armeria') colloca(tipo, ['armi']);
       else pertinenza(tipo);
     }
-    // La cappella libera nel cortile, vicino al palazzo (decisione dell'utente); poi la colombaia, torre a sé.
-    pertinenza('cappella', false);
-    if (!edificiFatti.has('cappella')) colloca('cappella', ['signore', 'armi']);
+    // Poi la colombaia, torre a sé (la cappella è già fatta, subito dopo il palazzo).
     pertinenza('colombaia');
     mettiOrto();
     // Pozzo: nella corte del signore, il punto libero più vicino al suo centro (o al centro del cortile).
