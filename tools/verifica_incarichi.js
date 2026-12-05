@@ -693,7 +693,7 @@ function salvataggioMondoCambiato(carta, seme, p, raggiungibile) {
 const LIMITI_CASUALI = { oro: 12, onore: 1, salute: -16, forza: -15 };
 function eventiCasuali() {
   const ruoli = new Set(['ovile', ...Object.values(G('VEGLIA_EDIFICI')).map(x => x.slice('veglia.'.length))]);
-  const evs = Events.registry.filter(e => e.kind === 'porta' || e.kind === 'sonno' || e.kind === 'nemica' || e.kind === 'traditore');
+  const evs = Events.registry.filter(e => ['porta', 'sonno', 'nemica', 'traditore', 'scena'].includes(e.kind));
   const stati = [];
   for (const oro of [0, 2, 3, 6, 12, 40]) for (const cav of [false, true]) for (const zaino of [[], ['Pane e formaggio', 'Bende di lino'], 'pieno'])
     stati.push({ oro, cav, zaino });
@@ -713,6 +713,11 @@ function eventiCasuali() {
       if (st && !ev.condition) err(id, 'where.stima senza condition');
     } else if (ev.kind === 'sonno') { for (const d of ev.where?.dove || []) if (!['taverna', 'fienile'].includes(d)) err(id, `sonno: posto sconosciuto ${d}`); }
     else if (ev.kind === 'traditore') { if (ev.where) err(id, 'traditore: niente filtri where'); }
+    // Secondo giro: eventi nella Scena fuori dai luoghi (aggancio di G2 in main.js); where.biomes, codici World.BIOME.
+    else if (ev.kind === 'scena') {
+      for (const k of Object.keys(ev.where || {})) if (k !== 'biomes') err(id, `scena: filtro sconosciuto ${k}`);
+      for (const b of ev.where?.biomes || []) if (![1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12].includes(b)) err(id, `scena: bioma sconosciuto ${b}`);
+    }
     else for (const k of Object.keys(ev.where || {})) if (!['riconosciuto', 'insegne'].includes(k)) err(id, `terra nemica: filtro sconosciuto ${k}`);
     if (!ev.cooldown) avvisi.push(`${id}: senza cooldown`);
     const nemici = [];
@@ -725,6 +730,7 @@ function eventiCasuali() {
     // contratto aperto al posto del signore.
     const padroni = [{ signore: 'casata.S', committente: null }, { signore: null, committente: 'casata.C' }, { signore: null, committente: null }];
     const fazioni = ev.kind === 'traditore' ? ['lama', 'ombra', 'conoscitore'].flatMap(tipo => [0, 1, 2].map(grado => ({ traditore: { id: 'ex.1', nome: 'Berto', tipo, grado } })))
+      : ev.kind === 'scena' ? [true, false].map(v => ({ scenaStrada: v }))
       : ev.where?.stima ? [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5].map(v => ({ casata: { id: 'casata.Q', nome: 'Casata del Luogo' }, signore: null, committente: null, stimaProva: v }))
       : ev.kind !== 'nemica' ? [null] : [true, false].flatMap(insegne => padroni.map(p => ({
       casata: { id: 'casata.N', nome: 'Casata Nemica' }, ...p, insegne, terraNemica: true, moltiplicatoreOstili: insegne ? 3 : 1.5,
@@ -735,7 +741,12 @@ function eventiCasuali() {
       Knight.oro = st.oro;
       if (st.cav) { Knight.cavallo = G('Items').makeMount('ronzino'); Knight.inSella = true; }
       Knight.zaino = st.zaino === 'pieno' ? Array(Knight.postiZaino()).fill('Torcia') : [...st.zaino];
-      const extra = !fz ? {} : fz.traditore ? fz : { fazione: fz };
+      const extra = !fz ? {} : fz.traditore ? fz : fz.scenaStrada != null ? {} : { fazione: fz };
+      if (fz && fz.scenaStrada != null) {
+        if (ev.inSella === false && st.cav) continue;
+        extra.scena = { bioma: (ev.where?.biomes || [1])[0], momento: ora < 4 ? 'giorno' : ora === 4 ? 'sera' : 'notte',
+          vicinoStrada: fz.scenaStrada, strada: { d: fz.scenaStrada ? 10 : 400, classe: fz.scenaStrada ? 'carrareccia' : '' }, inSella: st.cav, x: 0, z: 0 };
+      }
       if (fz && fz.stimaProva != null) Knight.reputazione = [{ id: fz.casata.id, nome: fz.casata.nome, val: fz.stimaProva }];
       if (ev.where?.siti) extra.luogo = { id: 's1', tipo: 'villaggio', sito: ev.where.siti[0] };
       const ctx = Events._ctx(extra);

@@ -604,6 +604,26 @@ uscire l'usanza `stima.genti` (guida.js). Verifica: sezione 8, con i siti e con 
 | `porta.stima.guardie` | taverna, mercato di un borgo | stima −5…−3 | la multa (8 oro); la spada (soldato, vittoria stima −1); scappare (Forza −12, 60 %, se no la borsa) |
 | `porta.stima.rimedio` | palazzo, cappella | stima −2…−1 | un dono (6 oro, stima +1); un giorno al muro (Forza −14, stima +1); no |
 
+### Eventi casuali, secondo giro: a piedi nella Scena (kind 'scena', 5/12/2026)
+
+Il tiro è di G2 in main.js (sui metri percorsi fuori dai luoghi: ogni 500 m, 12 % di giorno, 15 % di sera, 8 % di notte;
+pause con gli incontri), la carta come per gli eventi di viaggio. `ctx.scena = { bioma, momento, vicinoStrada, strada,
+inSella, x, z }`; `where.biomes`; `ev.inSella === false` = non in sella. Senza l'aggancio di G2 non escono mai.
+Verifica: sezione 8, con strada sì/no, a piedi e in sella, a ogni ora.
+
+| Evento | Dove | Quando | Scelte |
+|---|---|---|---|
+| `scena.ferito` | vicino alla strada | giorno, sera | bende (Onore +1); accompagnarlo (Forza −8; 2 oro o Onore +1); no |
+| `scena.pozzo` | foresta, collina, lontano dalla strada | giorno, sera | calarsi (Forza −10; 55 % 4 oro, se no Salute −6); una moneta (Volontà +8); no |
+| `scena.cervo` | foresta, collina, pianure | giorno | inseguirlo in sella (40 % carne secca); guardarlo (Volontà +6) |
+| `scena.croce` | vicino alla strada | sempre | pregare (Volontà +8); il pane dell'offerta (Onore −1); no |
+| `scena.impiccato` | vicino alla strada | sera, notte | seppellirlo (Forza −10, Onore +1); gli stivali (2 oro, Onore −1); no (Volontà −4) |
+| `scena.fuochi` | palude, non in sella | notte | seguirle (35 % 5 oro, se no Salute −8, Forza −10); no |
+| `scena.pentito` | vicino alla strada | sera | lasciarlo col pane (Onore +1); alla giustizia (3 oro); disarmarlo (brigante affamato) |
+| `scena.frana` | montagna, roccia | giorno, sera | arrampicarsi a piedi (Forza −12, 20 % Salute −8); il giro (2 ore); col cavallo a mano |
+| `scena.carbonaio` | foresta | giorno | spalare (Forza −10; 70 % 2 oro, se no Salute −5); no |
+| `scena.cane` | ovunque | sempre | il pane (Volontà +8); cercare il padrone (50 % 1 oro e Onore +1); no |
+
 ### Lotti successivi (proposta)
 
 - **Eventi casuali, secondo giro, resto**: a piedi nella Scena fuori dai luoghi (con G2: aggancio nella Scena).
