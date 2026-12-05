@@ -1931,6 +1931,67 @@ Incarichi.registra({
   fallimento: { testo: 'Fra la {casata} e la {alleato} il ponte resta una questione aperta.', esperienza: 2 },
 });
 
+// ─── La carrozza del signore (palazzo di un borgo, casata; corteo di carri3d.js: carri.parti) ─────────────────────
+Incarichi.registra({
+  id: 'errante.corteo', fase: 'errante', titolo: 'La carrozza del signore', rischio: 3, committente: 'casata',
+  requisiti: () => _giorno(),
+  offerta: {
+    dove: { porta: 'palazzo', luogo: 'borgo' }, chi: 'Il ciambellano', prob: 0.3, durata: 4, corteo: { entro: 30000 },
+    testo: 'Il ciambellano della {casata} ha fretta. «La signora parte oggi per {metaCorteo}, in carrozza. La scorta è già a cavallo, ma il signore vuole un cavaliere al suo fianco: le strade non sono più quelle di una volta, e la {rivale} lo sa che lei viaggia.»',
+    accetta: 'Mettersi al fianco della carrozza',
+  },
+  scadenza: 2 * 24 * 60,
+  inizio: 'viaggio',
+  tappe: {
+    viaggio: {
+      dove: { scorta: true, corteo: true, lontano: 900 }, proposito: 'Restare al fianco della carrozza della {casata} per il primo tratto di strada, il più esposto.',
+      titolo: 'In viaggio', testo: 'La carrozza avanza sulla strada, la scorta ai lati.', opzioni: [],
+      agguato: 0.6, tratto: 3000,
+      esiti: { arrivato: 'arrivo', tratto: 'congedo', sparito: 'fallito', abbandonato: 'perso', agguato: 'agguato' },
+    },
+    agguato: {
+      dove: { qui: true }, proposito: 'Difendere la carrozza.',
+      titolo: 'Agguato', testo: 'Un albero di traverso sulla strada, e dal bosco escono uomini senza insegne, ma con armi buone. Il capo punta la spada verso la carrozza. «Non vogliamo voi. Vogliamo lei.»',
+      opzioni: [
+        { text: 'Difendere la carrozza', combat: { enemy: 'casata.soldato', vittoria: 'viaggio', stallo: 'viaggio', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Sfidare il loro capo, da solo a solo', effects: [{ type: 'volonta', delta: -10 }],
+          combat: { enemy: 'casata.cavaliere', vittoria: 'viaggio', stallo: 'viaggio', fuga: 'fallito', altrimenti: 'fallito' } },
+      ],
+    },
+    congedo: {
+      dove: { qui: true }, proposito: 'La signora.',
+      titolo: 'Il tratto peggiore è passato', testo: 'Al bivio la signora fa fermare la carrozza. «Da qui la strada è dei nostri. Andate avanti e fate sapere che arrivo: ci rivedremo a {metaCorteo}.»',
+      opzioni: [{ text: 'Spronare il cavallo verso {metaCorteo}', vai: 'meta' }],
+    },
+    meta: {
+      dove: { porta: 'palazzo', luogo: 'corteo' }, proposito: 'Annunciare la signora al palazzo di {metaCorteo} e aspettare la carrozza.',
+      titolo: 'A {metaCorteo}', testo: 'Al palazzo ti fanno aspettare in cortile. Al tramonto entra la carrozza, impolverata. La signora scende, ti guarda un momento. «Mio marito saprà che non mi avete lasciata quando contava.»',
+      opzioni: [
+        { text: 'Inchinarti', vai: 'riuscito' },
+        { text: 'Rifiutare la borsa che ti porge: «Era un dovere»', vai: 'riuscito', ricompensa: { onore: 1, esperienza: 14, rep: { committente: 1 } },
+          reply: 'Sorride appena, e ritira la borsa.' },
+        NON_ORA,
+      ],
+    },
+    perso: {
+      dove: { qui: true }, proposito: 'La carrozza.',
+      titolo: 'La carrozza è lontana', testo: 'Ti volti: della carrozza nessuna traccia. Eri lì per restarle accanto.',
+      opzioni: [{ text: 'Lasciar perdere', vai: 'fallito' }],
+    },
+    arrivo: {
+      dove: { qui: true }, proposito: 'L\'arrivo.',
+      titolo: 'All\'arrivo', testo: 'La carrozza si ferma davanti alla porta. La signora scende, ti guarda un momento. «Mio marito saprà che non mi avete lasciata un passo.»',
+      opzioni: [
+        { text: 'Inchinarti', vai: 'riuscito' },
+        { text: 'Rifiutare la borsa che ti porge: «Era un dovere»', vai: 'riuscito', ricompensa: { onore: 1, esperienza: 14, rep: { committente: 1 } },
+          reply: 'Sorride appena, e ritira la borsa.' },
+      ],
+    },
+  },
+  ricompensa: { oro: 16, esperienza: 14, rep: { committente: 1 } },
+  fallimento: { testo: 'La carrozza della {casata} non è arrivata con te. Al castello lo sapranno presto.', esperienza: 3, rep: { committente: -1 } },
+});
+
 // ═══ Lotto 8: incarichi all'approdo (tappa dove: { approdo }: i capi delle tratte d'acqua di carta.traghetti) ══════
 
 // ─── Il passaggio (locanda di un luogo vicino a un approdo) ──────────────────
