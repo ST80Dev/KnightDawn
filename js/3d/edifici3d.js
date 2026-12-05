@@ -492,6 +492,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   const sassiPiede = [];                               // sassi e massi del piede, sistemati in chiudi()
   const fumi = [];                                     // comignoli che fumano: { u, v, y } (cima)
   const scatole = [];                                  // collisioni (locali)
+  const rampe = [];                                    // suoli in salita (scalinata del palazzo): { c, s, f, a, d0, d1, d2, y0, y1 } locali
   const dettagli = [];                                 // { tipo, u, v, y, fu, fv, sx, sy, sz }
   const edifici = [];                                  // edifici nominati: { tipo, nome, porta: { u, v, fu, fv } }
   const posti = [];                                    // dove stanno le persone del mercato: { tipo: 'banco'|'loggia', u, v, fu, fv, … }
@@ -1327,8 +1328,13 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       const [u, v] = su(0, 0.05);
       dettagli.push({ tipo: 'porta', u, v, y: yT, fu: f[0], fv: f[1], sx: 1.1, sy: 1.2 });
       cornicePorta(c, f, b, yT, 1.5, 2.64, yS - 0.05);
-      const cs = pt(0, b + (D + Ls) / 2);
-      scatole.push({ cu: cs[0], cv: cs[1], au: s[0], av: s[1], hl: W / 2 + 0.35, hw: (D + Ls) / 2 });
+      // Si sale (segnalato dall'utente, 05/12/2026: la scalinata non si saliva): il suolo segue i gradini (rampe, nella
+      // quotaSuolo della rocca) e collidono solo i parapetti e i pilastrini in fondo.
+      rampe.push({ c, s, f, a: W / 2, d0: b, d1: b + D, d2: b + D + Ls, y0: pav, y1: yT });
+      for (const lato of [-1, 1]) {
+        const cp = pt(lato * (W / 2 + 0.15), b + (D + Ls) / 2);
+        scatole.push({ cu: cp[0], cv: cp[1], au: f[0], av: f[1], hl: (D + Ls) / 2, hw: 0.2 });
+      }
       sagome.push(prisma(q4(pian), q4(pian), pav - 0.5, yT));
       r.soglia = undefined;                                              // il portale ha già la sua cornice
       // Loggia: pilastri a ~2,4 m dalla facciata e terrazza sopra, col parapetto.
@@ -2207,7 +2213,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       if (dist > distaccoMax) distaccoMax = dist;
       if (d.yV) { const dv = d.yV - q; if (dv > 0.4) porteAlteV++; if (dv > distaccoMaxV) distaccoMaxV = dv; }
     }
-    return { object, solidi, scatole, edifici, posti, sorgenti, aggiornaLuci, misure: { case: case_, edifici: edifici.length, istanze, zone: zone.size, chiamate, triangoli, porteAlte, distacco: +distaccoMax.toFixed(2), porteAlteV, distaccoV: +distaccoMaxV.toFixed(2), fianchiMura } };
+    return { object, solidi, scatole, rampe, edifici, posti, sorgenti, aggiornaLuci, misure: { case: case_, edifici: edifici.length, istanze, zone: zone.size, chiamate, triangoli, porteAlte, distacco: +distaccoMax.toFixed(2), porteAlteV, distaccoV: +distaccoMaxV.toFixed(2), fianchiMura } };
   }
 
   const chiudi = () => completaPezzi(chiudiAPezzi());

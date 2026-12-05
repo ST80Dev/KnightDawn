@@ -4315,6 +4315,15 @@ lontano; false se non c'è più); `carri.esito(id)` → 'in viaggio' | 'arrivato
 L'arrivo a una rocca o a un villaggio lo toglie comunque: è la fine della scorta. Provato in Node: un carro trattenuto
 resta vivo con il cavaliere a 7 km e dopo un riposo, e arriva dopo 2 ore di Scena.
 
+**Parte centrale della carreggiata** (05/12/2026, richiesta dell'utente: «sembrano nell'erba»): `CORSIA` = 0,35 in
+`carri3d.js`. La ruota esterna dei veicoli e i viandanti stanno entro il 35 % della larghezza dal centro, ciascuno sul suo
+lato: 2,45 m sulla maestra, 1,58 sulla carrareccia (dove i carri vanno quasi al centro). Misura in Node (seme 570549,
+maestra vicino al borgo): ruota esterna dal 45–47 % al 35–38 % della larghezza, viandanti dal 45 % al 31–33 %. La stessa
+regola vale per le persone di borghi e villaggi (sessione Case/Edifici).
+Sulle carrarecce chi incrocia un veicolo in senso opposto entro 25 m si sposta verso il bordo (fino a 0,63 m, 0,6 m/s)
+finché non è passato, poi torna (prova in Node, due veicoli sulla stessa carrareccia: carrozze da −0,85 m di
+sovrapposizione a +0,02 m di distanza tra le sagome, carri da −0,05 a +1,2 m).
+
 **Corteo di un incarico** (05/12/2026, «scorta del signore», sessione Incarichi, via libera del cardine):
 `carri.parti({ id, da, a, tipo, blasone })` fa partire un veicolo da un luogo a un altro scelto (`da`/`a`: id di
 `carta.luoghi`, anche `'l<n>'`, o `{ x, z }` del mondo) lungo il percorso più breve sulle strade da carro (grafo delle
@@ -4346,7 +4355,7 @@ carrozza a 3 cavalli e scorta **+4 chiamate, +6506 triangoli**; nessuno quando n
   50 m (rifatto ogni 150 m di cammino) e nascono persone dove la densità le vuole, durante il gioco solo oltre 350 m;
   al più 20 vive. Misurato in Node sul seme 570549: viandanti attesi **entro 250 m** (quelli che si vedono) 3,3 vicino ai
   borghi, 1,75 vicino ai villaggi, 0,7 in campagna (attesi meno di 0,5 nel 23 % dei punti di campagna).
-- **Come camminano**: sul ciglio sinistro (0,45 m dal bordo), 1,05–1,35 m/s secondo chi sono (bambini e venditori con
+- **Come camminano**: a sinistra, nella parte centrale (dal 05/12/2026: 0,3 m dentro il limite `CORSIA`, vedi sotto), 1,05–1,35 m/s secondo chi sono (bambini e venditori con
   la gerla più lenti), più lenti in salita.
   **Andatura** (`js/3d/persone3d.js`, la stessa degli abitanti dei borghi e di chi accompagna i veicoli): ogni gamba sta a
   terra per il 60 % del ciclo con il piede fermo mentre il corpo gli passa sopra, poi torna avanti col ginocchio piegato;
@@ -5943,3 +5952,41 @@ scure e nel verde idem. Meglio diminuirle e prediligere ombreggiature coerenti c
   Togliere ottave non fa guadagnare ms per fotogramma: il colore è cotto una volta al caricamento (blocco e anelli).
   Il rallentamento di `&suolo=prova` rispetto a senza (partenza 303 → 354–370, bosco 398 → 436) viene dalla prova del
   contatto e del manto d'erba, già in main.
+
+## Luogo di culto garantito e rocca percorribile (05/12/2026) — fatto, misurato, da provare
+
+Segnalazioni dell'utente: per l'investitura non trovava né la chiesa nel borgo né la cappella nella rocca. Nella rocca
+gli edifici erano incastrati, alcune porte irraggiungibili e la scalinata del palazzo non si saliva. Ha chiesto anche
+una cinta più ampia e il giardino solo nelle città.
+
+- **Cappella** (`rocca3d.js`):
+  - si colloca subito dopo il palazzo, prima di giardino e pertinenze;
+  - si prova nell'ordine: libera vicino al palazzo, lungo le mura, contro il muro interno, libera nel cortile;
+  - se non entra, più piccola (85 %, 70 %, 58 %, a un piano).
+- **Chiesa del borgo** (`borgo3d.js`):
+  - i borghi minori e di casata hanno una chiesetta con le misure della pieve (`CHIESETTA` = `VILLAGGI.pieve`), sulla
+    piazza o lungo la via;
+  - senza posto, la prima piazzola libera rivolta alla strada più vicina, anche ridotta (`CHIESETTA_RIDOTTA`).
+- **Passaggi** (`PASSAGGI`):
+  - 2,5 m liberi fra due edifici;
+  - una fascia libera di 4 m davanti a ogni porta (lotti `fascia`, contro cui basta non toccare);
+  - 8 m liberi davanti al piede della scalinata del palazzo (lunga `SCALINATA` = 6,6 m);
+  - fila lungo le mura a 2,6 m.
+- **Scalinata salibile** (`edifici3d.js`, palazzo): il kit restituisce `rampe` e la `quotaSuolo` della rocca segue i
+  gradini (pianerottolo, poi la discesa). Collidono solo i parapetti, non più un blocco unico.
+- **Cinta +22 %** (`luoghi.js`, raggi per classe; `VERSIONE_GENERATORE` `+rocche-ampie-2`); giardino solo nelle città.
+- **Verifica** (Node, 30 semi, banco di prova nello scratchpad: rocche e borghi costruiti in Node con un canvas finto).
+  La percorribilità usa una griglia di 0,3 m, il raggio del cavaliere di 0,4 m e le collisioni della rocca, esposte in
+  `ostacoli`. La visita parte dalla porta della rocca.
+
+| | prima | dopo |
+|---|---|---|
+| partenze con cappella o chiesa | 26 / 30 | 30 / 30 |
+| rocche con cappella (838) | 763 | 838 |
+| borghi minori e di casata con chiesa (650) | 0 | 648 (in 2 minori resta la cappella della rocca) |
+| porte irraggiungibili / rocche con tutte le porte raggiungibili | 927 / 3 di 838 | 0 / 838 di 838 |
+| raggio mediano della cinta: minore, casata, maggiore, città (m) | 36,0 / 42,7 / 50,7 / 57,8 | 42,6 / 51,5 / 59,0 / 68,8 |
+| triangoli mediani della rocca (casata) · oggetti | 28,3k · 22 | 29,0k · 22 |
+| scena a Wilfield (headless): chiamate · triangoli disegnati | 159 · 631k | 152 · 605k |
+
+`verificaLuoghi` e `verificaSiti` sono ok sui 30 semi; il dislivello massimo delle rocche resta 10,6–12 m.
