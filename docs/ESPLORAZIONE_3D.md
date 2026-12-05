@@ -5990,3 +5990,12 @@ una cinta più ampia e il giardino solo nelle città.
 | scena a Wilfield (headless): chiamate · triangoli disegnati | 159 · 631k | 152 · 605k |
 
 `verificaLuoghi` e `verificaSiti` sono ok sui 30 semi; il dislivello massimo delle rocche resta 10,6–12 m.
+
+## Cartelli col nome vicino alla porta (05/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente: la tavola col nome del borgo o della rocca va messa pochi metri prima della porta, a lato della
+strada.
+- `CARTELLI.ingresso`: rocca da 110 a 16 m, città da 160 a 18 m, contati dal capo della strada, cioè dalla porta del
+  borgo (o dall'arrivo della rampa lungo le mura); `lato` da 5 a 4,6 m. Monasteri e villaggi non cambiano.
+- Misura (seme 570549, tutte le tavole col nome di rocche e città, distanza dalla porta): mediana da 110 a 20 m,
+  minimo da 72 a 10 m.
