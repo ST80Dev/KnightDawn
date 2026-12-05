@@ -5506,6 +5506,7 @@ function applicaProva(n) {
  * Gruppo di un oggetto disegnabile per il profilatore (null = «resto»). La vegetazione si divide per tipo di mesh
  * (sagome lontane, sagome nel blocco, erba, resto) dal nome, ovunque sia appesa.
  */
+const _sguardoVeg = new THREE.Vector3();   // direzione dello sguardo per l'erba corta (vegetazione.aggiorna)
 function gruppoDi(o) {
   const nome = o.name || '';
   if (nome.startsWith('vegetazione')) {
@@ -6025,7 +6026,7 @@ function frame(now) {
     tt = segna('camera', tt);
   }
   if (vegetazione && vegetazioneVisibile) {
-    vegetazione.aggiorna(camera.position.x, camera.position.z, sole.position, _luceGiorno);
+    vegetazione.aggiorna(camera.position.x, camera.position.z, sole.position, _luceGiorno, camera.getWorldDirection(_sguardoVeg));
     tt = segna('vegetazione: aggiorna', tt);
     // Visuale pulita: ciò che sta tra camera e cavaliere si dirada (solo con la camera alle spalle)
     if (knight && modoCamera === 'segui' && !percorso) vegetazione.visuale(knight.stato.x, knight.stato.y, knight.stato.z);
