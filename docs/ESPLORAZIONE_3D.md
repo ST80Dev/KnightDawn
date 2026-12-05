@@ -6060,3 +6060,25 @@ verticale si stirava in colonne). Forma della gola: sessione acque, nel generato
   10° 1759 → 257. Triangoli invariati.
 - Headless (rendering software, ms per fotogramma, main → ramo): gola 361 → 356, bosco 300 → 286: nessun costo
   misurabile; chiamate invariate, nessun errore.
+
+## Cinta della rocca +15 % invece di +22 % (05/12/2026) — fatto, misurato, da provare
+
+Decisione dell'utente (schermata del castello di partenza: cortile enorme e vuoto): la cinta resta più ampia di prima
+delle rocche ampie del 05/12, ma di +15 % sul lato invece di +22 %.
+- `luoghi.js`, raggi per classe = quelli di prima × 1,15: minore [25,5, 39], casata [33,5, 48,5], maggiore [40,5, 58,5],
+  città [46, 64,5]. `VERSIONE_GENERATORE` `+cinta-15-1`.
+- **Verifica** (Node, 30 semi, 838 rocche, stesso banco di prova della percorribilità):
+
+| | +22 % | +15 % |
+|---|---|---|
+| raggio mediano della cinta: minore, casata, maggiore, città (m) | 42,6 / 51,5 / 59,0 / 68,8 | 41,1 / 49,8 / 56,9 / 66,2 |
+| porte irraggiungibili / rocche con tutte le porte raggiungibili | 0 / 838 | 0 / 838 |
+| rocche con cappella | 838 | 838 |
+| scuderia: casata, maggiore, minore | 261 / 100 / 360 | 243 / 98 / 356 |
+| sala d'armi di casata · cucina · cantina (281) | 279 · 280 · 277 | 271 · 274 · 273 |
+| triangoli mediani della rocca (casata) | 29,0k | 28,5k |
+
+  Palazzo con la scalinata (≥ 14 m di facciata e 3 piani): casata 263 / 264, maggiore 90 / 90, città 84 / 84, minore
+  332 / 342 (28 semi); sui 5 semi del primo gruppo uguale a +22 %. `verificaLuoghi` e `verificaSiti` ok sui 30 semi.
+  Le regole di passaggio reggono in tutte le classi; il prezzo è qualche pertinenza in meno nei castelli di casata
+  (scuderia −18 su 281, sala d'armi −8).
