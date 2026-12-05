@@ -6082,3 +6082,37 @@ delle rocche ampie del 05/12, ma di +15 % sul lato invece di +22 %.
   332 / 342 (28 semi); sui 5 semi del primo gruppo uguale a +22 %. `verificaLuoghi` e `verificaSiti` ok sui 30 semi.
   Le regole di passaggio reggono in tutte le classi; il prezzo è qualche pertinenza in meno nei castelli di casata
   (scuderia −18 su 281, sala d'armi −8).
+## Cortile vivo della rocca (05/12/2026) — fatto, misurato, da provare
+
+Decisione dell'utente (schermata del castello di partenza: cortile enorme e vuoto, terra battuta uniforme). Elementi
+che non sono edifici, dopo palazzo, cappella, pertinenze, orto e pozzo (`rocca3d.js`, `CORTILE`). Tutti si collocano
+con `libero` e restano in `lotti`, quindi rispettano corridoi di 2,5 m, fasce davanti alle porte (4 m) e alla
+scalinata (8 m) e corridoi d'ingresso. Se un elemento non trova posto si saltano prima le misure piene, poi lui.
+- **Recinto dei cavalli** davanti alla scuderia (senza scuderia: vicino al centro).
+  - Staccionata con un varco di 2,6 m e una fascia libera davanti; dentro un abbeveratoio, una mangiatoia col fieno
+    e balle di fieno in un angolo.
+  - 2–4 cavalli fermi: `cavalliFermi` in `carri3d.js`, una InstancedMesh con la geometria e il materiale dei cavalli
+    dei carri (stesso programma), sella e gualdrappa.
+  - Misure (largo × fondo, cavalli): minore 8 × 6 m, 2; casata 10 × 7 m, 3; maggiore 11 × 8 m, 4; città 12 × 8 m, 4.
+    Senza posto scende fino a 6 × 5 m.
+- **Campo d'armi** davanti alla sala d'armi o all'armeria: quintana col braccio, scudo e sacco, due bersagli di
+  paglia su cavalletto, due manichini (uno con lo scudo), rastrelliera con sei lance.
+- **Grande albero** (tronco, quattro rami, chioma a grappoli) con due panche, nel cortile aperto davanti al palazzo.
+  Senza posto la chioma è più piccola; sotto si cammina.
+- **Percorsi lastricati** di 2,4 m dalla porta al piede della scalinata del palazzo, alla cappella e al pozzo.
+  - Il percorso è il più corto su una griglia di 1 m fra gli edifici, poi tirato in pochi tratti dritti.
+  - Vengono dopo recinto, campo e albero, che aggirano, e prima delle cose alle mura, che li lasciano liberi.
+  - Pietra del kit, un po' più scura.
+- **Terra battuta variata**: chiazze di qualche metro e grana di decimetri, col rumore nello shader della terra
+  (nessuna geometria in più).
+- **A ridosso delle mura**: cataste di legna, botti, pagliaio, carro in sosta con le stanghe a terra, gabbie dei polli
+  con le galline, tettoia col forno, tettoia con la forgia. A turno sui lati, lato della porta escluso; quanti: minore
+  4, casata 6, maggiore 7, città 8.
+- Il kit accetta `quota` facoltativa su panca, abbeveratoio, incudine, pagliaio, catasta, botte, forno e tettoia (nel
+  cortile il terreno vero sta sotto il piano) e la esporta; tutto si unisce ai pezzi per materiale del kit.
+- **Misure** (Node, 30 semi, 838 rocche):
+  - porte irraggiungibili 0 e cappella 838 / 838, come prima;
+  - recinto in 772, campo d'armi in 745, percorsi in 838;
+  - oggetti mediani della rocca da 22 a 25; triangoli mediani: casata 28,5k → 30,9k, città 35,1k → 38,8k.
+- **Misure headless** dentro la rocca di partenza (`centro=60160,73840`): chiamate 134 → 139, triangoli 568k → 574k,
+  programmi 53 → 54 (terra), nessun errore.

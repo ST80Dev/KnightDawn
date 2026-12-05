@@ -14,6 +14,7 @@ import { creaKit, siToccano, EDIFICI, completaPezzi, creaPiedeMura, piedeDelMuro
 import { dipingiStemma } from './knight3d.js';
 import { SMALTI } from '../mondo/fazioni.js';
 import { trattiStrade } from '../mondo/strade.js';
+import { cavalliFermi } from './carri3d.js';
 
 /** Misure secondo la classe del luogo. torre: raggio (tonde) o mezzo lato (quadrate). */
 export const MISURE_ROCCA = {
@@ -39,6 +40,26 @@ const FILA = { spazio: 2.6 };
 // `SCALINATA` m dalla facciata (edifici3d.js, palazzo: pianerottolo 1,8 + 15 gradini da 0,32).
 const PASSAGGI = { corridoio: 2.5, porta: 4, scalinata: 8 };
 const SCALINATA = 6.6;
+// Cortile vivo (richiesta dell'utente, 05/12/2026: cortile vasto e vuoto, terra battuta uniforme). Elementi che non
+// sono edifici, tutti nel kit della rocca (si uniscono ai pezzi per materiale: nessuna chiamata in più) tranne i cavalli
+// del recinto, una InstancedMesh con la geometria dei cavalli dei carri (carri3d.js, cavalliFermi). Per classe:
+//   recinto [largo, fondo, cavalli], campo d'armi [largo, fondo], gruppi di cose a ridosso delle mura.
+const CORTILE = {
+  recinto: { minore: [8, 6, 2], casata: [10, 7, 3], maggiore: [11, 8, 4], citta: [12, 8, 4] },
+  campo: { minore: [9, 7], casata: [11, 8], maggiore: [12, 9], citta: [13, 9] },
+  muri: { minore: 4, casata: 6, maggiore: 7, citta: 8 },
+  lastrico: 2.4,          // m: larghezza dei percorsi lastricati fra porta, palazzo, cappella e pozzo
+  albero: 4.5,            // m: mezzo lato del posto del grande albero (sotto la chioma)
+  varco: 2.6,             // m: varco del recinto (e fascia libera davanti, 2,5 m)
+};
+// Rumore di valore 3D negli shader (terra battuta del cortile).
+const RUMORE_GLSL = `
+        float kdHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+        float kdRumore(vec3 x) {
+          vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(mix(kdHash(i), kdHash(i + vec3(1, 0, 0)), f.x), mix(kdHash(i + vec3(0, 1, 0)), kdHash(i + vec3(1, 1, 0)), f.x), f.y),
+                     mix(mix(kdHash(i + vec3(0, 0, 1)), kdHash(i + vec3(1, 0, 1)), f.x), mix(kdHash(i + vec3(0, 1, 1)), kdHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+        }`;
 const PALAZZO_MURO = 1.2;
 // stacco: m tra la torre-porta e la rampa lungo il muro (così passa fuori dalle torri dei vertici).
 const RAMPA = { larghezza: 4.4, stacco: 2.5, pendenza: 0.22, minima: 3, massima: 40, parapetto: 0.5, muretto: 0.45 };
@@ -946,6 +967,17 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
   mat.terra.polygonOffset = true;
   mat.terra.polygonOffsetFactor = -1;
   mat.terra.polygonOffsetUnits = -1;
+  // Terra battuta con un po' di variazione (richiesta dell'utente): chiazze più chiare e più scure di qualche metro e una
+  // grana di decimetri, dal rumore sulla posizione. Nessuna geometria in più, qualche istruzione per pixel.
+  mat.terra.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTerraPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTerraPos = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vTerraPos;${RUMORE_GLSL}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float tn = kdRumore(vTerraPos * 0.16) * 0.55 + kdRumore(vTerraPos * 0.6 + 3.7) * 0.3 + kdRumore(vTerraPos * 2.9 + 9.1) * 0.15;
+        diffuseColor.rgb *= mix(vec3(0.8, 0.8, 0.8), vec3(1.12, 1.09, 1.03), tn);`);
+  };
+  mat.terra.customProgramCacheKey = () => 'rocca-terra';
   const parti = { mattone: [], scuro: [], pietra: [], legno: [], terra: [] };
   const scatole = [], cerchi = [];
   const merli = [], beccatelli = [];                     // { u, v, y, nu, nv }
@@ -1445,6 +1477,10 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
   const kit = creaKit({ X, Z, ux, uz, terreno, luogo, seme: (Math.floor(luogo.x) * 19349663) ^ (Math.floor(luogo.z) * 83492791), nome: 'rocca-edifici', contesto: 'rocca', clima, zone: 1 });   // la rocca sta in una zona sola: meno chiamate
   let giardinoFatto = null;                      // giardino murato: centro, misure e varco (locali)
   const corteFatta = new Set();                  // giardino, orto e pertinenze davvero costruiti (F3 e prove)
+  const cavalliCortile = [];                     // cavalli del recinto (cavalliFermi, dopo il kit)
+  const misureCortile = { lastrico: 0, recinto: 0, cavalli: 0, campo: 0, albero: 0, muri: 0 };
+  const posati = {};                             // tipo → { u, v, fu, fv, misure } (il cortile vivo si mette accanto)
+  const edificioK = (tipo, o) => { posati[tipo] = o; return kit.edificio(tipo, o); };
   {
     const lotti = [mastioL];
     const passaggio = [gm[0] - gn[0] * (PORTA.profondita - SPOR + 4), gm[1] - gn[1] * (PORTA.profondita - SPOR + 4)];
@@ -1550,7 +1586,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
           if (!fatto) continue;
           lotti.push(...lottiPalazzo(fatto, M, ext));
           const c = [fatto.c[0] - f[0] * ext / 2, fatto.c[1] - f[1] * ext / 2];
-          const r0 = kit.edificio(palazzo, { u: c[0], v: c[1], fu: f[0], fv: f[1], quota: piano - 0.15, misure: M });
+          const r0 = edificioK(palazzo, { u: c[0], v: c[1], fu: f[0], fv: f[1], quota: piano - 0.15, misure: M });
           edificiFatti.add('palazzo');
           palazzoFatto = { c, f, s: fatto.s, M, L: fatto, stemma: r0?.stemma, colmo: r0?.colmo };
           return true;
@@ -1578,7 +1614,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
           lotti.push(...lottiPalazzo(fatto.L, M, davanti(M)));
           // Il lotto comprende la scala davanti: il corpo sta nella sua metà posteriore.
           const sp = fatto.L.b - M.fondo / 2, c = [fatto.L.c[0] - fatto.f[0] * sp, fatto.L.c[1] - fatto.f[1] * sp];
-          const r0 = kit.edificio(palazzo, { u: c[0], v: c[1], fu: fatto.f[0], fv: fatto.f[1], quota: piano - 0.15, misure: M });
+          const r0 = edificioK(palazzo, { u: c[0], v: c[1], fu: fatto.f[0], fv: fatto.f[1], quota: piano - 0.15, misure: M });
           edificiFatti.add('palazzo');
           palazzoFatto = { c, f: fatto.f, s: fatto.L.s, M, L: fatto.L, stemma: r0?.stemma, colmo: r0?.colmo };
           break;
@@ -1596,7 +1632,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
       const d0 = SP + 0.37, d1 = SP + 0.02 + E.fondo, dK = (d0 + d1) / 2;
       const Lk = { c: [A[0] + t[0] * x - n[0] * dK, A[1] + t[1] * x - n[1] * dK], f, s: sv, a: E.largo / 2, b: (d1 - d0) / 2 };
       if (!conFascia(Lk)) return false;
-      kit.edificio(tipo, { u: c[0], v: c[1], fu: f[0], fv: f[1], quota: piano - 0.15, addossato: true, colmoMax: cima - 0.6, misure });
+      edificioK(tipo, { u: c[0], v: c[1], fu: f[0], fv: f[1], quota: piano - 0.15, addossato: true, colmoMax: cima - 0.6, misure });
       edificiFatti.add(tipo);
       return true;
     };
@@ -1620,7 +1656,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
           const c = [corti.uC + lato * d, v], f = [lato, 0];
           const L = { c, f, s: [-f[1], f[0]], a: E.largo / 2, b: E.fondo / 2 };
           if (!conFascia(L)) continue;
-          kit.edificio(tipo, { u: c[0], v: c[1], fu: f[0], fv: f[1], quota: piano - 0.15, misure }); fatto = true; edificiFatti.add(tipo);
+          edificioK(tipo, { u: c[0], v: c[1], fu: f[0], fv: f[1], quota: piano - 0.15, misure }); fatto = true; edificiFatti.add(tipo);
         }
       }
       for (let r0 = 2; r0 < 45 && !fatto; r0 += 1.5) {      // libero nel cortile, rivolto verso la porta
@@ -1629,7 +1665,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
           const dg = Math.hypot(gm[0] - c[0], gm[1] - c[1]) || 1, f = [(gm[0] - c[0]) / dg, (gm[1] - c[1]) / dg];
           const L = { c, f, s: [-f[1], f[0]], a: E.largo / 2, b: E.fondo / 2 };
           if (!conFascia(L)) continue;
-          kit.edificio(tipo, { u: c[0], v: c[1], fu: f[0], fv: f[1], quota: piano - 0.15, misure }); fatto = true; edificiFatti.add(tipo);
+          edificioK(tipo, { u: c[0], v: c[1], fu: f[0], fv: f[1], quota: piano - 0.15, misure }); fatto = true; edificiFatti.add(tipo);
         }
       }
     } };
@@ -1648,7 +1684,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
           const w = E.largo + (E.recinto ? (E.recinto + 1) * 2 : 0);
           const L = { c, f, s: [-f[1], f[0]], a: w / 2, b: E.fondo / 2 };
           if (!conFascia(L)) continue;
-          kit.edificio(tipo, { u: c[0], v: c[1], fu: f[0], fv: f[1], quota: piano - 0.15 });
+          edificioK(tipo, { u: c[0], v: c[1], fu: f[0], fv: f[1], quota: piano - 0.15 });
           edificiFatti.add(tipo); if (corte) corteFatta.add(tipo);
           return;
         }
@@ -1764,6 +1800,377 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
       if (!migliore || d < migliore.d) migliore = { d, u, v };
     }
     if (migliore) kit.pozzo(migliore.u, migliore.v, piano - 0.15);
+    if (migliore) lotti.push({ c: [migliore.u, migliore.v], s: [1, 0], f: [0, 1], a: 1.4, b: 1.4 });
+
+    // ─── Cortile vivo (CORTILE): percorsi lastricati, recinto dei cavalli, campo d'armi, grande albero, cose alle mura ───
+    // Tutto con `libero` e in `lotti`: corridoi di PASSAGGI.corridoio m fra un elemento e l'altro e gli edifici, fasce
+    // libere davanti a porte e scalinata, niente nei corridoi d'ingresso. Ognuno si salta se non trova posto.
+    zona = null;
+    const classe = CORTILE.recinto[luogo.classe] ? luogo.classe : 'casata';
+    const Y = piano - 0.04;                                       // base delle cose posate sul cortile
+    const rnd = kit.rnd, rq = (c, s, f, a, b) => kit.q4(kit.rett(c, s, f, a, b));
+    const lastra = (c, s, f, a, b, y0, y1, m, segni) => kit.aggiungi(m, prisma(rq(c, s, f, a, b), rq(c, s, f, a, b), y0, y1), segni);
+    /** Geometria centrata nell'origine, col suo asse z girato lungo (du, dv) locali e portata in (u, y, v). */
+    const posa = (g, u, v, y, du, dv, m, segni) => {
+      g.rotateY(Math.atan2(ux * du - uz * dv, uz * du + ux * dv));
+      g.translate(X(u, v), y, Z(u, v));
+      return kit.aggiungi(m, g, segni);
+    };
+    const ostacolo = (c, s, a, b, cima = null) => kit.ostacolo({ cu: c[0], cv: c[1], au: s[0], av: s[1], hl: a, hw: b, ...(cima === null ? {} : { cima }) });
+    const piu = (c, s, i, f = [0, 0], j = 0) => [c[0] + s[0] * i + f[0] * j, c[1] + s[1] * i + f[1] * j];
+    /** Primo posto libero per un lotto (a × b, assi s/f) cercando ad anelli attorno a `o`, con le direzioni `fs`. */
+    const cerca = (o, a, b, fs, rMax = 40, extra = null) => {
+      for (let r0 = 0; r0 < rMax; r0 += 1.5) {
+        for (let k = 0; k < (r0 ? 16 : 1); k++) {
+          const c = [o[0] + Math.cos(k * Math.PI / 8) * r0, o[1] + Math.sin(k * Math.PI / 8) * r0];
+          for (const f of fs) {
+            const L = { c, f, s: [-f[1], f[0]], a, b };
+            if (libero(L) && (!extra || extra(L))) return L;
+          }
+        }
+      }
+      return null;
+    };
+    const fronte = (o, d = 0) => {
+      const E = o.misure ? { ...EDIFICI[o.tipo] ?? {}, ...o.misure } : EDIFICI[o.tipo] ?? { fondo: 6 };
+      return [o.u + o.fu * (E.fondo / 2 + d), o.v + o.fv * (E.fondo / 2 + d)];
+    };
+    for (const [k, o] of Object.entries(posati)) o.tipo = k;
+
+    // Recinto dei cavalli accanto alla scuderia: staccionata con un varco, abbeveratoio, mangiatoia col fieno, 2–4 cavalli.
+    {
+      const [RW0, RD0, nCav0] = CORTILE.recinto[classe], V = CORTILE.varco;
+      const sc = posati.scuderia;
+      const fs = sc ? [[sc.fu, sc.fv], [-sc.fv, sc.fu]] : [[1, 0], [0, 1]];
+      // Lotto: il recinto più la fascia libera davanti al varco (lato verso la scuderia o verso il centro). Dove non c'è
+      // posto, più piccolo (−2 m, −1 m, un cavallo in meno), fino a 6 × 5 m.
+      const meta = sc ? [sc.u, sc.v] : passaggio;
+      let L = null, RW = RW0, RD = RD0, nCav = nCav0;
+      for (; !L && RW >= 6; RW -= 2, RD = Math.max(5, RD - 1), nCav = Math.max(2, nCav - 1)) L = cerca(sc ? fronte(sc, 4 + RD / 2 + 2.5) : [0, 0], RW / 2 + 0.3, RD / 2 + 0.3, fs, 40, (L) => {
+        const lato = (meta[0] - L.c[0]) * L.f[0] + (meta[1] - L.c[1]) * L.f[1] >= 0 ? 1 : -1;
+        const Lv = { c: piu(L.c, L.f, lato * (L.b + 1.3)), s: L.s, f: L.f, a: V / 2 + 0.4, b: 1.25 };
+        if (!libero(Lv)) return false;
+        L.lato = lato; L.varco = Lv;
+        return true;
+      });
+      if (L) { RW = L.a * 2 - 0.6; RD = L.b * 2 - 0.6; nCav = Math.max(2, nCav0 - Math.round((RW0 - RW) / 2)); }
+      if (L) {
+        lotti.push(L, { ...L.varco, fascia: true });
+        const { c, s, f } = L, a = RW / 2, b = RD / 2, lato = L.lato;
+        const ang = [piu(c, s, -a, f, -b), piu(c, s, a, f, -b), piu(c, s, a, f, b), piu(c, s, -a, f, b)];
+        // lati: il varco sta nel lato verso `meta` (j = lato·b)
+        const lati = [[ang[0], ang[1]], [ang[1], ang[2]], [ang[2], ang[3]], [ang[3], ang[0]]];
+        const latoVarco = lato > 0 ? 2 : 0;
+        const staccionata = (A, B) => {
+          const l = Math.hypot(B[0] - A[0], B[1] - A[1]);
+          if (l < 0.3) return;
+          const d = [(B[0] - A[0]) / l, (B[1] - A[1]) / l], n = [-d[1], d[0]], m = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+          const np = Math.max(1, Math.round(l / 2));
+          for (let k = 0; k <= np; k++) lastra(piu(A, d, l * k / np), d, n, 0.07, 0.07, Y - 0.2, Y + 1.3, 'legno');
+          for (const y of [0.55, 1.1]) lastra(m, d, n, l / 2, 0.045, Y + y - 0.06, Y + y + 0.06, 'legno', { tinta: [1.15, 1.05, 0.95] });
+          ostacolo(m, d, l / 2, 0.12, Y + 1.2);
+        };
+        lati.forEach(([A, B], i) => {
+          if (i !== latoVarco) { staccionata(A, B); return; }
+          const l = Math.hypot(B[0] - A[0], B[1] - A[1]), d = [(B[0] - A[0]) / l, (B[1] - A[1]) / l];
+          staccionata(A, piu(A, d, (l - V) / 2));
+          staccionata(piu(A, d, (l + V) / 2), B);
+        });
+        // Abbeveratoio contro il lato opposto al varco, mangiatoia col fieno su un fianco.
+        const fi = [f[0] * -lato, f[1] * -lato];                      // verso il fondo del recinto
+        const ca = piu(c, fi, b - 0.6, s, -a * 0.35);
+        kit.abbeveratoio(ca[0], ca[1], -fi[0], -fi[1], Y);
+        const cm = piu(c, s, a - 0.55, fi, -b * 0.15);
+        lastra(cm, fi, [-s[0], -s[1]], 0.9, 0.3, Y + 0.5, Y + 0.85, 'legno', { tinta: [0.95, 0.85, 0.72] });
+        lastra(cm, fi, [-s[0], -s[1]], 0.85, 0.24, Y + 0.85, Y + 1.0, 'paglia');
+        for (const i of [-1, 1]) for (const j of [-1, 1]) lastra(piu(cm, fi, i * 0.8, s, j * 0.22), fi, s, 0.05, 0.05, Y, Y + 0.5, 'legno');
+        ostacolo(cm, fi, 0.95, 0.35, Y + 1.0);
+        // Fieno: due balle e una sopra, in un angolo fuori dal varco.
+        const cf = piu(c, s, -a + 0.9, fi, b - 1.0);
+        for (const [i, j, y] of [[0, 0, 0], [0, 0.55, 0], [0, 0.28, 0.48]]) lastra(piu(cf, s, i, fi, j - 0.28), s, fi, 0.6, 0.27, Y + y, Y + y + 0.48, 'paglia');
+        ostacolo(cf, s, 0.65, 0.6, Y + 0.96);
+        // Cavalli: in fila larga nel mezzo, girati un po' a caso, chi lungo il recinto e chi di traverso.
+        for (let i = 0; i < nCav; i++) {
+          const t = -a + 1.6 + (2 * a - 3.2) * (nCav > 1 ? i / (nCav - 1) : 0.5) + (rnd() - 0.5) * 0.6;
+          const p = piu(c, s, t, fi, (rnd() - 0.5) * (b - 2.2));
+          const g = (i % 2 ? Math.PI / 2 : 0) + (rnd() - 0.5) * 0.7, dir = [s[0] * Math.cos(g) + f[0] * Math.sin(g), s[1] * Math.cos(g) + f[1] * Math.sin(g)];
+          cavalliCortile.push({ u: p[0], v: p[1], du: dir[0], dv: dir[1] });
+          ostacolo(p, dir, 1.15, 0.4);
+        }
+        misureCortile.recinto = 1; misureCortile.cavalli = nCav;
+        corteFatta.add('recinto');
+      }
+    }
+
+    // Campo d'armi vicino alla sala d'armi: quintana, bersagli di paglia, manichini, rastrelliera di lance.
+    {
+      const sa = posati.salaArmi ?? posati.armeria;
+      let [CW, CD] = CORTILE.campo[classe], L = null;
+      for (; !L && CW >= 7; CW -= 2, CD = Math.max(6, CD - 1)) {
+        L = cerca(sa ? fronte(sa, 4 + CD / 2 + 2.5) : [gm[0] / 2, gm[1] / 2], CW / 2, CD / 2, sa ? [[sa.fu, sa.fv], [-sa.fv, sa.fu]] : [[1, 0], [0, 1]], 40);
+      }
+      if (L) { CW = L.a * 2; CD = L.b * 2; }
+      if (L) {
+        lotti.push(L);
+        const { c, s, f } = L, a = CW / 2, b = CD / 2;
+        const scudo = (p, d, y, tinta) => {
+          lastra(p, d, [-d[1], d[0]], 0.04, 0.32, y - 0.42, y + 0.42, 'stoffa', { tinta });
+        };
+        // Quintana: palo, braccio girevole con lo scudo da un capo e il sacco dall'altro.
+        const q = piu(c, s, -a + 2.2);
+        lastra(q, s, f, 0.12, 0.12, Y - 0.2, Y + 2.3, 'legno');
+        lastra(q, s, f, 1.25, 0.06, Y + 1.95, Y + 2.07, 'legno', { tinta: [1.1, 1.0, 0.9] });
+        scudo(piu(q, s, 1.15, f, 0.08), f, Y + 1.6, [0.62, 0.14, 0.1]);
+        const sacco = new THREE.IcosahedronGeometry(0.28, 0);
+        sacco.scale(1, 1.4, 1);
+        posa(sacco, ...piu(q, s, -1.2), Y + 1.45, f[0], f[1], 'paglia');
+        lastra(piu(q, s, -1.2), s, f, 0.02, 0.02, Y + 1.8, Y + 1.98, 'legno');
+        ostacolo(q, s, 0.3, 0.3);
+        // Bersagli di paglia su cavalletto, rivolti verso la quintana.
+        for (const j of [-1, 1]) {
+          const p = piu(c, s, a - 1.3, f, j * b * 0.5);
+          for (const i of [-1, 1]) lastra(piu(p, f, i * 0.45, s, 0.18), s, f, 0.05, 0.05, Y, Y + 1.5, 'legno');
+          const g = new THREE.CylinderGeometry(0.62, 0.62, 0.28, 12);
+          g.rotateX(Math.PI / 2);
+          posa(g, p[0], p[1], Y + 1.15, -s[0], -s[1], 'paglia');
+          const g2 = new THREE.CylinderGeometry(0.2, 0.2, 0.04, 10);
+          g2.rotateX(Math.PI / 2);
+          const pc = piu(p, s, -0.16);
+          posa(g2, pc[0], pc[1], Y + 1.15, -s[0], -s[1], 'stoffa', { tinta: [0.7, 0.12, 0.1] });
+          ostacolo(p, s, 0.35, 0.7);
+        }
+        // Manichini: palo, braccia, corpo e testa di paglia, uno con lo scudo.
+        for (const j of [-1, 1]) {
+          const p = piu(c, s, -0.3 + j * 0.8, f, j * b * 0.45);
+          lastra(p, s, f, 0.07, 0.07, Y - 0.2, Y + 1.95, 'legno');
+          lastra(piu(p, s, 0, f, 0), f, s, 0.06, 0.62, Y + 1.42, Y + 1.52, 'legno');
+          const corpo = new THREE.CylinderGeometry(0.22, 0.27, 0.8, 8);
+          posa(corpo, p[0], p[1], Y + 1.25, s[0], s[1], 'paglia');
+          const testa = new THREE.IcosahedronGeometry(0.17, 0);
+          posa(testa, p[0], p[1], Y + 1.85, s[0], s[1], 'paglia');
+          if (j > 0) scudo(piu(p, f, 0.62, s, -0.1), s, Y + 1.2, [0.18, 0.24, 0.5]);
+          ostacolo(p, s, 0.35, 0.35);
+        }
+        // Rastrelliera di lance sul lato lungo.
+        {
+          const p = piu(c, f, -b + 0.5);
+          for (const i of [-1, 1]) lastra(piu(p, s, i * 1.0), s, f, 0.06, 0.06, Y - 0.1, Y + 1.6, 'legno');
+          for (const y of [0.35, 1.45]) lastra(p, s, f, 1.05, 0.05, Y + y - 0.05, Y + y + 0.05, 'legno', { tinta: [1.1, 1.0, 0.9] });
+          for (let k = 0; k < 6; k++) {
+            const t = -0.85 + k * 0.34, g = new THREE.CylinderGeometry(0.025, 0.03, 3.3, 5);
+            g.rotateX(-0.12);
+            posa(g, ...piu(p, s, t, f, 0.12), Y + 1.62, f[0], f[1], 'legno', { tinta: [1.25, 1.12, 0.95] });
+            const pt = new THREE.ConeGeometry(0.045, 0.28, 5);
+            pt.rotateX(-0.12);
+            posa(pt, ...piu(p, s, t, f, 0.12 - 0.2), Y + 3.38, f[0], f[1], 'pietra', { tinta: [0.45, 0.47, 0.5] });
+          }
+          ostacolo(p, s, 1.1, 0.35, Y + 1.6);
+        }
+        misureCortile.campo = 1;
+        corteFatta.add('campo');
+      }
+    }
+
+    // Grande albero (tiglio o olmo) con le panche attorno, nel cortile aperto.
+    {
+      const A = CORTILE.albero, o = palazzoFatto ? piu(palazzoFatto.c, palazzoFatto.f, palazzoFatto.M.fondo / 2 + 12) : [0, 0];
+      let L = null, kA = 1;
+      for (const k of [1, 0.78, 0.62]) if (!L) { L = cerca(o, A * k, A * k, [[1, 0]], 40); kA = k; }   // più piccolo dove serve
+      if (L) {
+        lotti.push({ ...L, a: 1.6, b: 1.6 });                         // si cammina sotto la chioma
+        const [u, v] = L.c, h = 3.2 + rnd() * 0.8;
+        const tronco = new THREE.CylinderGeometry(0.32, 0.5, h + 0.4, 9);
+        posa(tronco, u, v, Y + h / 2 - 0.2, 1, 0, 'legno', { tinta: [0.7, 0.62, 0.55] });
+        for (let k = 0; k < 4; k++) {                               // rami principali
+          const ang = k * Math.PI / 2 + rnd() * 0.8, ra = new THREE.CylinderGeometry(0.12, 0.2, 2.6, 6);
+          ra.rotateX(0.75);
+          ra.translate(0, 0, 0.9);
+          posa(ra, u, v, Y + h + 0.6, Math.sin(ang), Math.cos(ang), 'legno', { tinta: [0.7, 0.62, 0.55] });
+        }
+        for (let k = 0; k < 9; k++) {                               // chioma a grappoli
+          const ang = k * 2.4 + rnd(), r0 = k ? (1.6 + rnd() * 1.6) * kA : 0, raggio = (1.9 + rnd() * 1.0) * (0.4 + 0.6 * kA);
+          const ch = new THREE.IcosahedronGeometry(raggio, 1);
+          ch.scale(1, 0.8, 1);
+          posa(ch, u + Math.cos(ang) * r0, v + Math.sin(ang) * r0, Y + h + 1.6 + (k ? rnd() * 1.8 : 2.4), 1, 0, 'verde',
+            { tinta: [0.85 + rnd() * 0.2, 0.95 + rnd() * 0.15, 0.85 + rnd() * 0.15] });
+        }
+        ostacolo([u, v], [1, 0], 0.5, 0.5);
+        for (const k of [0, 2]) {                                   // due panche ai lati del tronco
+          const d = [Math.cos(k * Math.PI / 2), Math.sin(k * Math.PI / 2)];
+          kit.panca(u + d[0] * 1.6, v + d[1] * 1.6, d[0], d[1], false, Y);
+        }
+        misureCortile.albero = 1;
+        corteFatta.add('albero');
+      }
+    }
+
+    // Percorsi lastricati dalla porta della rocca al piede della scalinata del palazzo, alla cappella e al pozzo (dopo recinto,
+    // campo e albero, che aggirano; prima delle cose alle mura, che li lasciano liberi); il resto resta terra battuta. Strada più corta su una griglia di 1 m fra gli edifici, poi tirata in pochi tratti dritti.
+    {
+      const W = CORTILE.lastrico, mete = [];
+      if (palazzoFatto) {
+        const { c, f, M } = palazzoFatto, scala = M.largo >= 14 && M.piani >= 3;
+        mete.push(piu(c, f, M.fondo / 2 + (scala ? SCALINATA + 0.6 : 1.4)));
+      }
+      if (posati.cappella) mete.push(fronte(posati.cappella, 1.4));
+      if (migliore) mete.push([migliore.u, migliore.v + 2.4]);       // davanti alla vera
+      const occupato = (u, v, m = 0) => !dentroPoligono(P, u, v) || distanzaContorno(P, u, v) < SP + 0.6 + m
+        || lotti.some((L) => !L.fascia && Math.abs((u - L.c[0]) * L.s[0] + (v - L.c[1]) * L.s[1]) < L.a + 0.2 + m
+          && Math.abs((u - L.c[0]) * L.f[0] + (v - L.c[1]) * L.f[1]) < L.b + 0.2 + m);
+      const tratto = (A, B) => {
+        const l = Math.hypot(B[0] - A[0], B[1] - A[1]);
+        if (l < 0.5) return true;
+        const d = [(B[0] - A[0]) / l, (B[1] - A[1]) / l], n = [-d[1], d[0]];
+        for (let t = 0; t <= l; t += 0.6) for (const o of [-W / 2, 0, W / 2]) if (occupato(A[0] + d[0] * t + n[0] * o, A[1] + d[1] * t + n[1] * o)) return false;
+        return true;
+      };
+      // Griglia di 1 m sul cortile: libera dove ci passa tutto il lastrico; visita in ampiezza (8 vicini) dalla porta.
+      const G = 1, U0 = Math.min(...P.map((q) => q[0])), V0 = Math.min(...P.map((q) => q[1]));
+      const nu = Math.ceil((Math.max(...P.map((q) => q[0])) - U0) / G) + 1, nv = Math.ceil((Math.max(...P.map((q) => q[1])) - V0) / G) + 1;
+      const pt = (i, j) => [U0 + i * G, V0 + j * G];
+      const ok = new Uint8Array(nu * nv);
+      for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) ok[i * nv + j] = occupato(...pt(i, j), W / 2) ? 0 : 1;
+      const vicina = (q) => {                                      // cella libera più vicina entro 3 m
+        let best = -1, bd = 9;
+        const ci = Math.round((q[0] - U0) / G), cj = Math.round((q[1] - V0) / G);
+        for (let i = ci - 3; i <= ci + 3; i++) for (let j = cj - 3; j <= cj + 3; j++) {
+          if (i < 0 || j < 0 || i >= nu || j >= nv || !ok[i * nv + j]) continue;
+          const d = Math.hypot(...pt(i, j).map((x, k) => x - q[k]));
+          if (d < bd) { bd = d; best = i * nv + j; }
+        }
+        return best;
+      };
+      const da = vicina(passaggio), prec = new Int32Array(nu * nv).fill(-1);
+      if (da >= 0) {
+        prec[da] = da;
+        const coda = [da];
+        for (let k = 0; k < coda.length; k++) {
+          const q = coda[k], i = Math.floor(q / nv), j = q % nv;
+          for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+            const a2 = i + di, b2 = j + dj;
+            if (a2 < 0 || b2 < 0 || a2 >= nu || b2 >= nv) continue;
+            const r = a2 * nv + b2;
+            if (ok[r] && prec[r] < 0 && (!di || !dj || (ok[a2 * nv + j] && ok[i * nv + b2]))) { prec[r] = q; coda.push(r); }
+          }
+        }
+      }
+      const fatti = [];
+      for (const M of mete) {
+        const a = da >= 0 ? vicina(M) : -1;
+        if (a < 0 || prec[a] < 0) continue;
+        const celle = [];
+        for (let q = a; ; q = prec[q]) { celle.push(pt(Math.floor(q / nv), q % nv)); if (q === da) break; }
+        celle.reverse();
+        // Tirata: dal punto attuale il più lontano raggiungibile in linea retta.
+        const via = [celle[0]];
+        for (let i = 0; i < celle.length - 1;) {
+          let j = celle.length - 1;
+          while (j > i + 1 && !tratto(celle[i], celle[j])) j--;
+          via.push(celle[j]); i = j;
+        }
+        fatti.push(via);
+      }
+      if (fatti.length) {                                          // dal lastrico della porta al primo tratto
+        const c = [gm[0] + gn[0] * (SPOR - PORTA.profondita - 2.5), gm[1] + gn[1] * (SPOR - PORTA.profondita - 2.5)];
+        lastra(c, gn, ge, 1.6, W / 2, Y - 0.08, piano + 0.04, 'pietra', { tinta: [0.86, 0.85, 0.82] });
+      }
+      for (const via of fatti) {
+        for (let i = 1; i < via.length; i++) {
+          const A = via[i - 1], B = via[i], l = Math.hypot(B[0] - A[0], B[1] - A[1]);
+          if (l < 0.3) continue;
+          const d = [(B[0] - A[0]) / l, (B[1] - A[1]) / l], n = [-d[1], d[0]], c = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+          // asse s lungo il tratto (rett: a lungo s, b lungo f)
+          lastra(c, d, [-n[0], -n[1]], l / 2, W / 2, Y - 0.08, piano + 0.04, 'pietra', { tinta: [0.86, 0.85, 0.82] });
+          lotti.push({ c, s: d, f: n, a: l / 2, b: W / 2, fascia: true });
+          misureCortile.lastrico += l;
+        }
+        for (const p of via.slice(1, -1)) {                       // giunti delle svolte
+          const g = new THREE.CylinderGeometry(W / 2, W / 2, 0.12, 10);
+          posa(g, p[0], p[1], piano - 0.02, 1, 0, 'pietra', { tinta: [0.86, 0.85, 0.82] });
+        }
+      }
+    }
+
+    // A ridosso delle mura: cataste di legna, pagliai, botti, carri in sosta, gabbie dei polli, tettoie col forno o la
+    // forgia. A turno sui lati (la porta esclusa), ognuno nel primo tratto libero dopo il precedente.
+    {
+      const tipi = ['legna', 'botti', 'tettoia', 'carro', 'polli', 'pagliaio', 'legna', 'forgia', 'botti', 'carro'];
+      const MISURE = { legna: [3.4, 1.0], botti: [2.6, 1.1], tettoia: [4.6, 3.4], forgia: [4.6, 3.4], carro: [4.6, 1.8], polli: [2.6, 1.0], pagliaio: [4.0, 4.0] };
+      const quanti = CORTILE.muri[classe];
+      const cursori = Array.from({ length: N }, () => 2);
+      let messi = 0, k = 0, giro = 0;
+      while (messi < quanti && giro < 3) {
+        let messoQui = false;
+        for (let i = 0; i < N && messi < quanti; i++) {
+          if (i === latoPorta) continue;
+          const A0 = P[i], B0 = P[(i + 1) % N], l = Math.hypot(B0[0] - A0[0], B0[1] - A0[1]);
+          const n = normaleLato(A0, B0, verso), t = [(B0[0] - A0[0]) / l, (B0[1] - A0[1]) / l], f = [-n[0], -n[1]];
+          const tipo = tipi[k % tipi.length], [lg, pr] = MISURE[tipo];
+          for (let x = cursori[i]; x + lg <= l - 2; x += 1) {
+            const dC = SP + 0.45 + pr / 2, c = [A0[0] + t[0] * (x + lg / 2) - n[0] * dC, A0[1] + t[1] * (x + lg / 2) - n[1] * dC];
+            const L = { c, s: t, f, a: lg / 2, b: pr / 2 };
+            if (!libero(L)) continue;
+            lotti.push(L);
+            cursori[i] = x + lg + 1;
+            cosaAlMuro(tipo, c, t, f, lg, pr);
+            messi++; k++; messoQui = true;
+            break;
+          }
+          if (!messoQui) cursori[i] = l;                             // lato pieno
+          messoQui = false;
+        }
+        giro++;
+      }
+      misureCortile.muri = messi;
+    }
+    function cosaAlMuro(tipo, c, s, f, lg, pr) {
+      if (tipo === 'legna') {
+        for (const i of [-1, 1]) kit.catasta(...piu(c, s, i * lg / 4), f[0], f[1], 0.9, Y);
+      } else if (tipo === 'botti') {
+        kit.botte(...piu(c, s, -lg / 2 + 0.5), Y);
+        kit.botte(...piu(c, s, 0.4), Y);
+      } else if (tipo === 'pagliaio') {
+        kit.pagliaio(c[0], c[1], Y);
+      } else if (tipo === 'polli') {
+        for (const [i, y] of [[-0.6, 0], [0.4, 0], [-0.1, 0.52]]) {
+          const p = piu(c, s, i);
+          lastra(p, s, f, 0.45, 0.33, Y + y, Y + y + 0.5, 'legno', { tinta: [1.3, 1.18, 1.0] });
+          for (const j of [-0.25, 0, 0.25]) lastra(piu(p, s, j, f, 0.34), s, f, 0.03, 0.015, Y + y + 0.05, Y + y + 0.45, 'legno', { tinta: [0.7, 0.6, 0.5] });
+        }
+        for (let q = 0; q < 3; q++) {                                // galline razzolano davanti
+          const g = new THREE.IcosahedronGeometry(0.15, 0);
+          g.scale(1, 0.85, 1.35);
+          posa(g, ...piu(c, s, (rnd() - 0.5) * lg, f, 0.9 + rnd() * 0.6), Y + 0.16, rnd() - 0.5, rnd() - 0.5, 'stoffa',
+            { tinta: rnd() < 0.5 ? [0.92, 0.88, 0.8] : [0.55, 0.32, 0.18] });
+        }
+        ostacolo(c, s, lg / 2, pr / 2, Y + 1.0);
+      } else if (tipo === 'carro') {
+        // Carro in sosta lungo il muro, le stanghe a terra.
+        const yb = Y + 0.85, cc = piu(c, s, 0.6);
+        lastra(cc, s, f, 1.35, 0.65, yb, yb + 0.08, 'legno', { tinta: [1.15, 1.05, 0.92] });
+        for (const j of [-1, 1]) lastra(piu(cc, f, j * 0.62), s, f, 1.35, 0.04, yb + 0.08, yb + 0.42, 'legno');
+        for (const i of [-1, 1]) lastra(piu(cc, s, i * 1.32), s, f, 0.04, 0.62, yb + 0.08, yb + 0.42, 'legno');
+        for (const j of [-1, 1]) {
+          const r = new THREE.CylinderGeometry(0.52, 0.52, 0.09, 12);
+          r.rotateX(Math.PI / 2);
+          posa(r, ...piu(cc, f, j * 0.78), Y + 0.52, f[0], f[1], 'legno', { tinta: [0.85, 0.75, 0.65] });
+        }
+        for (const j of [-1, 1]) {                                   // stanghe appoggiate a terra
+          const g = new THREE.BoxGeometry(0.08, 0.08, 1.75);
+          g.rotateX(Math.atan2(0.8, 1.55));
+          posa(g, ...piu(cc, s, -2.1, f, j * 0.43), Y + 0.45, -s[0], -s[1], 'legno');
+        }
+        ostacolo(piu(c, s, -0.2), s, lg / 2 - 0.1, 0.8, Y + 1.3);
+      } else if (tipo === 'tettoia' || tipo === 'forgia') {
+        kit.tettoia(c, f, lg - 0.2, pr - 0.2, Y + 2.7, Y);
+        if (tipo === 'tettoia') kit.forno(c[0], c[1], null, Y);
+        else {
+          kit.forno(...piu(c, s, -0.8), null, Y);
+          kit.incudine(...piu(c, s, 1.0, f, 0.4), f[0], f[1], Y);
+        }
+      }
+    }
+    corteFatta.add(`muri${misureCortile.muri}`);
   }
   yield;
   const edificiRocca = yield* kit.chiudiAPezzi();
@@ -1778,6 +2185,11 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
     * (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3 : 0), 0);
   const oggettiMura = object.children.filter((m) => m.isMesh).length;
   object.add(edificiRocca.object);
+  if (cavalliCortile.length) {
+    const sc = (Math.floor(luogo.x) * 73856093) ^ (Math.floor(luogo.z) * 19349663);
+    object.add(cavalliFermi(cavalliCortile.map((c) => ({ x: X(c.u, c.v), y: piano, z: Z(c.u, c.v),
+      dir: Math.atan2(ux * c.du - uz * c.dv, uz * c.du + ux * c.dv), seme: sc }))));
+  }
   yield;
   // ─── Piede delle mura: fascia di terra, piante e sassi (creaPiedeMura) ───
   // Attorno alla cinta e alle torri, ai terrazzi, alla torre-porta, al pianerottolo e ai fianchi della rampa. Dentro il
@@ -1896,7 +2308,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
     sorgenti: edificiRocca.sorgenti,
     stendardi: stendardiNelBlocco(stendardiL, X, Z, ux, uz),   // G3 passo 2 (creaStendardi)
     misure: {
-      oggetti: oggettiMura + edificiRocca.misure.chiamate + piedeMura.chiamate, merli: merli.length, edifici: edificiRocca.edifici.length,
+      oggetti: oggettiMura + edificiRocca.misure.chiamate + piedeMura.chiamate + (cavalliCortile.length ? 1 : 0), cortile: misureCortile, merli: merli.length, edifici: edificiRocca.edifici.length,
       triangoli: triMura + edificiRocca.misure.triangoli + piedeMura.triangoli, piede: piedeMura.piante, corte: [...corteFatta].sort().join(','),
     },
   };

@@ -830,6 +830,36 @@ function materialeAnimali(specie = 'cavallo') {
   return _matAnimali[specie];
 }
 
+/**
+ * Cavalli fermi (recinto della rocca, rocca3d.js): una InstancedMesh con la geometria e il materiale dei cavalli dei
+ * veicoli (stesso programma: nessuna compilazione in più), una chiamata di disegno. `lista`: { x, y, z, dir, seme } nelle
+ * coordinate del blocco (dir: angolo attorno a y, 0 = verso +z). Fermi (moto 0), con sella e gualdrappa `stoffa`.
+ */
+export function cavalliFermi(lista, stoffa = '#6a2a22') {
+  const n = lista.length, geo = geometriaAnimale();
+  const mesh = new THREE.InstancedMesh(geo, materialeAnimali('cavallo'), n);
+  const iMant = new Float32Array(n * 3), iCrin = new Float32Array(n * 3), iStof = new Float32Array(n * 3), iMoto = new Float32Array(n * 4);
+  const st = new THREE.Color(stoffa), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), y = new THREE.Vector3(0, 1, 0);
+  const p = new THREE.Vector3(), sc = new THREE.Vector3();
+  lista.forEach((a, i) => {
+    const m = MANTELLI.cavallo[Math.floor(tiro(a.seme, i, 7) * MANTELLI.cavallo.length)];
+    new THREE.Color(m[0]).toArray(iMant, i * 3);
+    new THREE.Color(m[1]).toArray(iCrin, i * 3);
+    st.toArray(iStof, i * 3);
+    iMoto.set([tiro(a.seme, i, 9), 0, 0, 1], i * 4);
+    const k = 1.0 + 0.06 * tiro(a.seme, i, 11);
+    mesh.setMatrixAt(i, m4.compose(p.set(a.x, a.y, a.z), q.setFromAxisAngle(y, a.dir), sc.set(k, k, k)));
+  });
+  geo.setAttribute('iMantello', new THREE.InstancedBufferAttribute(iMant, 3));
+  geo.setAttribute('iCrini', new THREE.InstancedBufferAttribute(iCrin, 3));
+  geo.setAttribute('iStoffa', new THREE.InstancedBufferAttribute(iStof, 3));
+  geo.setAttribute('iMoto', new THREE.InstancedBufferAttribute(iMoto, 4));
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.computeBoundingSphere();
+  mesh.name = 'rocca-cavalli';
+  return mesh;
+}
+
 /** InstancedMesh con capacità fissa, `count` rifatto a ogni fotogramma (solo le istanze visibili). */
 function istanze(geo, mat, n, nome) {
   const m = new THREE.InstancedMesh(geo, mat, n);
