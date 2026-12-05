@@ -1326,8 +1326,12 @@ const FORME_MINUTI = [
 ];
 const COLORI_FOGLIE = [[1.7, 1.05, 0.4], [1.2, 0.7, 0.3], [1.9, 1.55, 0.6], [0.9, 0.65, 0.35], [1.4, 1.2, 0.5]];
 // Erba corta entro CORTA.raggio m (prova del suolo, punto 3; vegetazione.js V.corta): istanze in più della mesh dell'erba,
-// basse e larghe (misure per istanza: larghezza, altezza), nessuna chiamata di disegno in più.
-const CORTA = { raggio: 14, max: 3000, largo: [1.2, 1.7], alto: [0.28, 0.45] };
+// basse e larghe (misure per istanza: larghezza, altezza), nessuna chiamata di disegno in più. Raggio 10 m (il minimo
+// dei 10–15 chiesti dall'utente) e ciuffi più radi da `rado` m: al bordo ne resta la quota `radi` (PRESTAZIONI.md,
+// «Erba corta più corta»).
+// Il cerchio sta `avanti` m davanti alla camera (lungo lo sguardo): con 10 m di raggio, centrato sulla camera finiva
+// ~5 m davanti al cavaliere e poco dopo un passo di VICINO.rifai.
+const CORTA = { raggio: 10, avanti: 5, rado: 6, radi: 0.35, max: 3000, largo: [1.2, 1.7], alto: [0.28, 0.45] };
 if (SUOLO_PROVA) { VICINO.ciottolo.max += MINUTI.max; VICINO.erba.max += CORTA.max; }
 
 /**
@@ -2029,16 +2033,15 @@ export function* creaVegetazioneAPezzi(pos, terrain = null, renderer = null, bud
   // tutte insieme (niente fotogrammi con mezza erba).
   const VICINO_FASCE = { erba: 32, felce: 6, ciottolo: 10 }, VICINO_PEZZO = 1000;
   const tempVicini = Object.fromEntries(Object.entries(vicini).map(([k, V]) => [k, { m: new Float32Array(V.max * 16), c: new Float32Array(V.max * 3) }]));
-  function* generaVicini(cx, cz) {
+  function* generaVicini(cx, cz, ax = cx, az = cz) {
     for (const nome of Object.keys(vicini)) {
       const V = vicini[nome], nF = VICINO_FASCE[nome] || 4, parti = [];
       const minuti = nome === 'ciottolo' && SUOLO_PROVA, corta = nome === 'erba' && SUOLO_PROVA;
       for (let f = 0; f < nF; f++) {
-        const e = pos.erbaAttorno(cx, cz, minuti ? { [nome]: V.raggio, minuto: MINUTI.raggio }
-          : corta ? { [nome]: V.raggio, corta: CORTA.raggio } : { [nome]: V.raggio }, [f, nF]);
+        const e = pos.erbaAttorno(cx, cz, minuti ? { [nome]: V.raggio, minuto: MINUTI.raggio } : { [nome]: V.raggio }, [f, nF]);
         parti.push(e[nome]);
         if (minuti && e.minuto) parti.push(e.minuto);
-        if (corta && e.corta) parti.push(e.corta);
+        if (corta) { const c = pos.erbaAttorno(ax, az, { corta: CORTA.raggio }, [f, nF]).corta; if (c) parti.push(c); }
         yield;
       }
       const am = tempVicini[nome].m, ac = tempVicini[nome].c;
@@ -2047,12 +2050,16 @@ export function* creaVegetazioneAPezzi(pos, terrain = null, renderer = null, bud
         for (let k = 0; k < T.n && j < V.max; k++) {
           if (++passi % VICINO_PEZZO === 0) yield;
           const o = k * STRIDE, x = T.dati[o], z = T.dati[o + 2];
-          const dist = Math.hypot(x - cx, z - cz), R = T.corta ? CORTA.raggio : V.raggio;
+          const dist = T.corta ? Math.hypot(x - ax, z - az) : Math.hypot(x - cx, z - cz), R = T.corta ? CORTA.raggio : V.raggio;
           if (dist > R) continue;
           // Dissolvenza: verso il limite i ciuffi si rimpiccioliscono (niente bordo netto che avanza).
           const f = 1 - Math.min(1, Math.max(0, (dist - 0.7 * R) / (0.3 * R)));
           if (f <= 0.05) continue;
           const sz = T.dati[o + 3] * f, v = T.dati[o + 5];
+          if (T.corta && dist > CORTA.rado) {    // erba corta più rada verso il bordo (scelta fissa per ciuffo)
+            const tieni = 1 - (1 - CORTA.radi) * (dist - CORTA.rado) / (CORTA.raggio - CORTA.rado);
+            if ((v * 53.37) % 1 > tieni) continue;
+          }
           if (T.forma) {                         // oggetti minuti (prova del suolo)
             minuto(T.forma[k], x, T.dati[o + 1], z, f, T.dati[o + 4], v, am, j);
             ac[j * 3] = _c.r; ac[j * 3 + 1] = _c.g; ac[j * 3 + 2] = _c.b;
@@ -2107,7 +2114,7 @@ export function* creaVegetazioneAPezzi(pos, terrain = null, renderer = null, bud
    * Ogni fotogramma: erba vicina, livelli di dettaglio e (se `sole`, direzione verso il sole) ombre finte.
    * `giorno` 0–1 attenua le ombre del sole di notte.
    */
-  function aggiorna(cx, cz, sole = null, giorno = 1) {
+  function aggiorna(cx, cz, sole = null, giorno = 1, sguardo = null) {
     if (ombre && sole) {
       const t2 = performance.now();
       _v.copy(sole).normalize();
@@ -2120,9 +2127,13 @@ export function* creaVegetazioneAPezzi(pos, terrain = null, renderer = null, bud
     // l'erba vicina, poi la ridistribuzione. La prima volta tutto subito (la Scena è appena caricata).
     const t0 = performance.now();
     const prima = !ultimo;
-    if (!lavoroVicino && pos.erbaAttorno && (!ultimoVicino || Math.hypot(cx - ultimoVicino.x, cz - ultimoVicino.z) >= VICINO.rifai)) {
-      ultimoVicino = { x: cx, z: cz };
-      lavoroVicino = generaVicini(cx, cz);
+    // Centro dell'erba corta (prova del suolo): CORTA.avanti m davanti alla camera; si rifà anche girando lo sguardo.
+    let ax = cx, az = cz;
+    if (SUOLO_PROVA && sguardo) { const h = Math.hypot(sguardo.x, sguardo.z); if (h > 1e-3) { ax += sguardo.x / h * CORTA.avanti; az += sguardo.z / h * CORTA.avanti; } }
+    if (!lavoroVicino && pos.erbaAttorno && (!ultimoVicino || Math.hypot(cx - ultimoVicino.x, cz - ultimoVicino.z) >= VICINO.rifai
+      || Math.hypot(ax - ultimoVicino.ax, az - ultimoVicino.az) >= VICINO.rifai)) {
+      ultimoVicino = { x: cx, z: cz, ax, az };
+      lavoroVicino = generaVicini(cx, cz, ax, az);
     }
     if (!lavoro && (prima || Math.hypot(cx - ultimo.x, cz - ultimo.z) >= RIASSEGNA_DOPO)) {
       ultimo = { x: cx, z: cz };
