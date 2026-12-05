@@ -29,7 +29,7 @@ Link per guardare un punto: `?seme=570549&visita&centro=x,z` (niente misure); `?
   sviluppo della Carta è `js/3d/cartaVista.js`. Cambiando le Carte generate: aggiornare `VERSIONE_GENERATORE`
 - `js/` — logica di gioco ereditata, script classici senza grafica (`config` `calendar` `knight`
   `combat` `attesa` (T in Storia) `events` `news` `save` `incarichi` `seguito` (seguito e covi) `archi` (archi narrativi e titoli) + `data/`, con `data/compagni.js`, `data/titoli.js`, `data/archi.js` e `data/guida.js` (usanze del regno: le spiegazioni della prima volta)). I moduli 3D li leggono come globali.
-- `assets/terrain/` — heightmap reali (`.bin` + `.json`); `assets/fonts/` — font dell'interfaccia (SIL OFL, `README.md`); `assets/audio/` — musica (licenze nel `README.md`); `assets/textures/` — solo la prova `&pietra=prova` (CC0, `README.md`)
+- `assets/terrain/` — heightmap reali (`.bin` + `.json`); `assets/fonts/` — font dell'interfaccia (SIL OFL, `README.md`); `assets/audio/` — musica (licenze nel `README.md`)
 - `tools/dem/` — script Python per generare le heightmap (istruzioni nel suo `README.md`); `tools/verifica_incarichi.js` — verifica in Node di incarichi ed eventi; `tools/verifica_fazioni.js` — casate, unioni, alleanze su 30 semi; `tools/verifica_cronaca.js` — il mondo che si muove su 30 semi × 10 Luci; `tools/verifica_notizie.js` — propagazione delle notizie; `tools/verifica_seguito.js` — seguito e covi (`--misura`: combattimento); `tools/verifica_attesa.js` — Attendi; `tools/verifica_archi.js` — titoli e archi (`--storie`: storie simulate)
 - `lib/three/` — Three.js r187 vendorizzato (`three.module.js` + `three.core.js` + `LICENSE`, addon usati
   in `addons/`, importati come `three/addons/...`): NON modificare

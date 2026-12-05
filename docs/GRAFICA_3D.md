@@ -20,8 +20,6 @@
   del sole). Se un giorno servissero riflessi veri: `MeshStandardMaterial` + ambiente generato dal cielo (PMREM),
   rigenerato solo al cambio di luce e mai nello stesso fotogramma della creazione della Scena.
 - **Texture:** solo generate dal codice (canvas o shader). Non sono asset esterni. Colori dalla palette.
-  Unica eccezione, solo in prova (`&pietra=prova`, 05/12/2026): foto CC0 di Poly Haven sulla pietra di mura e torri
-  della rocca, in `assets/textures/` (vedi `docs/ESPLORAZIONE_3D.md`, «Pietra vera sulle mura della rocca»).
 - **Dettaglio fine nello shader:** dove la griglia è troppo rada per dare forma (terreno: un punto ogni 7,8 m),
   si inclina la normale nello shader con rumore in coordinate del blocco: solo luce, la geometria e `getHeight`
   non cambiano. Si dissolve con la distanza.

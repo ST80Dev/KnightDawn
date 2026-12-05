@@ -6021,21 +6021,4 @@ strada.
 - Misura (seme 570549, tutte le tavole col nome di rocche e città, distanza dalla porta): mediana da 110 a 20 m,
   minimo da 72 a 10 m.
 
-## Pietra vera sulle mura della rocca (`&pietra=prova`, 05/12/2026) — prova, da giudicare
-
-Prova reversibile decisa dall'utente: una texture fotografica vera su un solo materiale, la pietra delle mura e delle
-torri della rocca. Senza `&pietra=prova` non cambia nulla e non si carica nessun file.
-- **Set**: Medieval Blocks 03 di Poly Haven (Rob Tuytel, CC0), colore + normale a 1K, JPG ricompressi: 245 + 442 KB.
-  File e crediti in `assets/textures/` (README.md). Rugosità non usata: il materiale è Lambert e non la legge.
-- **Dove**: materiali `mattone`, `scuro` e `merlo` della rocca (mura, torri, scarpe, merli), anche nella versione con
-  la base sporca. Restano procedurali `pietra` (cornici, ghiere, lastrici, rampe), il borgo e gli edifici del kit.
-- **Stile** (`materialeMuro` con `vera`, rocca3d.js, `PIETRA_VERA`):
-  - colore corretto nello shader: la media lineare della foto va sulla media di `texturaMuro` (misurate) e la
-    saturazione scende a metà. Tono del luogo, gradazione per vertice, ombra secondo il sole e base sporca restano;
-  - la foto (2 m reali) copre 2,4 m: conci alti 50–60 cm;
-  - contro la ripetizione: lo scostamento per faccia di `rifinisci` e un rumore lento (`kdRumore`, lo stesso della
-    base sporca) sulla posizione dell'oggetto, ±20 % di chiarezza a chiazze di metri;
-  - mipmap e anisotropia 4, come le altre texture.
-- **Misure** (headless, seme 570549, partenza, `visita`): chiamate 199 → 199, triangoli 728 979 → 728 979, texture
-  30 → 32, programmi 53 → 55, nessun errore. I ms di GPU sulla UHD 730 si misurano su Pages con
-  `?seme=570549&prova&punto=borgo` e `&punto=partenza`, con e senza `&pietra=prova`.
+- Prova texture vere sulla pietra, 05/12/2026: scartata, resa pari al procedurale.
