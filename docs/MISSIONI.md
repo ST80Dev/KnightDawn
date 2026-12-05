@@ -458,6 +458,61 @@ più il tempo per gli atti). I testi non parlano di stagioni che passano (il mon
 | `collina.2` Il guardiano di pietra | 4 | 10 giorni dopo | grotta/rovina/fantastico: troll, o la domanda: «il sonno» passa, «la spada» 40 %, «l'oro» 15 oro e fallito → la sala: prendere la campana (`collina.campana`) o uscire (Onore +1) | `collina.campana` |
 | `collina.3` Il risveglio | 5 | 12 giorni dopo | di notte: con la campana il re torna a dormire (seppellirla Onore +2); rispondergli (Volontà −15, 50 %: patto, Salute −15, Onore +2) o duello (cavaliere nero); vinto: lasciare la corona (Onore +2) o prenderla (40 oro, Onore −2) | 25 oro, Onore +1, `collina.compiuta` |
 
+### G6: terzo e quarto giro di trame (5/12/2026)
+
+Due Campagne e due Profezie in più: quattro trame per tipo. Esiti misurati con scelte a caso
+(verifica_incarichi, 400 prove per capitolo; un giocatore vero sceglie meglio):
+
+| Trama | Tipo | Riuscita per capitolo | Esito |
+|---|---|---|---|
+| `campagna` | Campagna | 100 · 84 · 99 · 50 · 29 % | 8,6 tentativi attesi per 5 capitoli |
+| `lupi` | Campagna | 100 · 34 · 60 · 33 % | 8,6 per 4 |
+| `moneta` | Campagna | 44 · 84 · 55 · 34 % | 8,2 per 4 |
+| `febbre` | Campagna | 64 · 56 · 80 · 42 % | 7,0 per 4 |
+| `profezia` | Profezia | 67 · 72 · 84 % | compiuta 40 % |
+| `collina` | Profezia | 82 · 22 · 24 % | compiuta 5 % |
+| `lupobianco` | Profezia | 80 · 31 · 30 % | compiuta 7 % |
+| `eclisse` | Profezia | 80 · 76 · 38 % | compiuta 24 % |
+
+Campagne allineate a 7–9 tentativi attesi (richiesta del cardine, 5/12: con più trame il paragone fra partite deve reggere).
+Profezie: in `collina` e `lupobianco` gli atti 2 e 3 sono soprattutto scontri con creature mitiche (troll, cavaliere nero;
+licantropo) e la via senza scontro si apre solo con un fatto dell'atto prima, che a caso si manca spesso; `eclisse` ha
+nell'atto 2 nemici umani e nell'atto 3 una via senza scontro al 50 %; `profezia` ha quasi solo nemici umani.
+
+**Campagna `moneta` «La moneta leggera»** (4 capitoli, se fallisce si riapre): monete false, un siniscalco, un maestro falsario.
+
+| Capitolo | Rischio | Apre | Tappe | Premio |
+|---|---|---|---|---|
+| `moneta.1` Le monete leggere | 2 | 3 giorni, borgo di partenza | mercato → villaggio: aspettare il compratore (50 %, se no le ruote, Forza −12, 60 %) → predone, o comprargli una moneta (2 oro, 55 %) | 6 oro, `moneta.segno` |
+| `moneta.2` Il conio nel mulino | 3 | 6 giorni dopo | mulino (abbandonato, rovina) di notte: boscaglia, o bloccare la ruota (Forza −15, 40 %; se no boscaglia) → lo stampo e la lettera; spaccarlo Onore +1 | 8 oro, `moneta.stampo` |
+| `moneta.3` L'uomo del siniscalco | 3 | 6 giorni dopo, partenza | palazzo: accusarlo (Volontà −12, 30 %: Onore +2) o seguirlo di notte (fuori: soldato, o ascoltare 45 %) → la prova | 8 oro, Onore +1, `moneta.siniscalco` |
+| `moneta.4` La fucina nella rocca | 4 | 8 giorni dopo | abbandonato/rovina di notte: cavaliere avversario, o la cantina (Forza −18, 40 %; se no soldato) → il maestro: arrestarlo, distruggere tutto (Onore +2) o l'affare (30 oro, Onore −2) | 20 oro, Onore +1, `moneta.compiuta` |
+
+**Campagna `febbre` «La febbre dei pozzi»** (4 capitoli, se fallisce si riapre): una febbre dall'acqua, avvelenata apposta.
+
+| Capitolo | Rischio | Apre | Tappe | Premio |
+|---|---|---|---|---|
+| `febbre.1` La febbre | 1 | 2 giorni, partenza | guaritore → villaggio: curare casa per casa (Forza −20, Onore +1), lasciare le radici, o andarsene (Onore −1, fallito) | 2 oro, `febbre.pozzo` |
+| `febbre.2` La sorgente | 2 | 5 giorni dopo | grotta/rovina/eremo: branco, o il fuoco (25 %, se no il capobranco: branco o ritirarsi) → la carcassa e i sacchi di calce (Forza −15, 75 %) | 5 oro, `febbre.sacchi` |
+| `febbre.3` Le erbe dell'eremita | 2 | 5 giorni dopo | eremo/ospizio → rovina/fantastico/grotta: vipera, o coglierla piano (Volontà −10, 40 %); morso: Salute −15, 35 % | 4 oro, `febbre.erba` |
+| `febbre.4` Il cordone | 3 | 5 giorni dopo, partenza | palazzo: con `febbre.sacchi` l'ordine del signore → villaggio; o il cordone: soldato, o convincere il sergente (Volontà −12, 35 %) → la cura | 10 oro, Onore +2, `febbre.compiuta` |
+
+**Profezia `lupobianco` «Il lupo bianco»** (3 atti, scadenza 150 giorni): il figlio del signore è il lupo.
+
+| Atto | Rischio | Apre | Tappe | Premio |
+|---|---|---|---|---|
+| `lupobianco.1` La vecchia del bosco | 3 | 4 giorni | eremo/capanna/rovina di sera: chiederle (fatto `lupobianco.parole`) → la radura: branco, o immobile (Volontà −15, 60 %) | 4 oro, `lupobianco.atto1` |
+| `lupobianco.2` La terza notte | 4 | 8 giorni dopo | fuori, di notte: con le parole guardarlo negli occhi (Onore +1, `lupobianco.figlio`); seguirlo (55 %) o attaccarlo (licantropo) → la tana | 8 oro, `lupobianco.tana` |
+| `lupobianco.3` Il figlio del signore | 5 | 10 giorni dopo | grotta/rovina/fantastico di notte: con `lupobianco.figlio` le catene (Forza −25); parlargli (Volontà −20, 45 %; se no il lupo: licantropo, o resistere Salute −25, 50 %); o combattere | 25 oro (salvato: 20 oro, Onore +2), `lupobianco.compiuta` |
+
+**Profezia `eclisse` «Il giorno senza sole»** (3 atti, scadenza 150 giorni): un culto aspetta l'eclissi.
+
+| Atto | Rischio | Apre | Tappe | Premio |
+|---|---|---|---|---|
+| `eclisse.1` Il calendario delle stelle | 3 | 5 giorni, partenza | cappella → ospizio/eremo/villaggio: boscaglia, o seguirlo (60 %) | 4 oro, `eclisse.atto1` |
+| `eclisse.2` Il cerchio nero | 4 | 10 giorni dopo | rovina/fantastico/grotta di notte: predone, o la pietra (Forza −20, 50 %; se no spettro) → i pellegrini | 8 oro, `eclisse.atto2` |
+| `eclisse.3` Il giorno senza sole | 5 | 12 giorni dopo | fantastico/rovina/abbandonato di giorno: cavaliere nero, o aspettare la luce (Volontà −20, 50 %; se no il buio: Salute −20, 50 %) → rompere l'altare (Onore +2) o l'armatura (40 oro, Onore −2) | 25 oro, Onore +1, `eclisse.compiuta` |
+
 ### G6: età del cavaliere e incarichi non d'azione
 
 `def.genere`: 'azione' (predefinito) | 'consiglio' | 'mediazione' | 'addestramento' | 'covo' (`Incarichi.GENERI`). La
