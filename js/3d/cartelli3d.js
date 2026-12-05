@@ -17,8 +17,10 @@ export const CARTELLI = {
   miglio: 1480,                 // m in un miglio (il miglio romano, quello dei cartelli medievali italiani)
   cerca: 26000,                 // m: fin dove si cerca la meta di un braccio, lungo le strade
   scosta: 6.5,                  // m dal centro del crocevia al palo (fuori dalla carreggiata)
-  ingresso: { rocca: 110, citta: 160, monastero: 90, villaggio: 150 },   // m dalla meta, lungo la strada, alla tavola
-  lato: 5,                      // m dalla mezzeria della strada alla tavola d'ingresso
+  // m dalla meta, lungo la strada, alla tavola. Rocche e città: la strada comincia alla porta del borgo, e la tavola sta
+  // pochi metri prima, oltre la rampa (richiesta dell'utente, 05/12/2026: prima era a 110–160 m e non si vedeva).
+  ingresso: { rocca: 16, citta: 18, monastero: 90, villaggio: 150 },
+  lato: 4.6,                    // m dalla mezzeria della strada alla tavola d'ingresso (a lato della carreggiata)
   maesta: 0.45,                 // probabilità di una maestà a un crocevia con almeno due maestre o carrarecce
   bracci: 4,                    // al più tanti bracci per palo
   palo: { alto: 2.35, raggio: [0.075, 0.095] },

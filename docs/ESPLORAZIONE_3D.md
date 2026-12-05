@@ -6011,3 +6011,12 @@ palazzo) e fuori dalle mura (accanto alla porta, lungo l'ultimo tratto di strada
 - **Misure**:
   - Node, seme 570549, 31 luoghi: vessilli per luogo da 4 a 36 di mediana (27–56), più quelli della strada;
   - headless, partenza: da 4 vessilli in 5 chiamate a 40 in 4 chiamate (59 istanze, 810 triangoli).
+
+## Cartelli col nome vicino alla porta (05/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente: la tavola col nome del borgo o della rocca va messa pochi metri prima della porta, a lato della
+strada.
+- `CARTELLI.ingresso`: rocca da 110 a 16 m, città da 160 a 18 m, contati dal capo della strada, cioè dalla porta del
+  borgo (o dall'arrivo della rampa lungo le mura); `lato` da 5 a 4,6 m. Monasteri e villaggi non cambiano.
+- Misura (seme 570549, tutte le tavole col nome di rocche e città, distanza dalla porta): mediana da 110 a 20 m,
+  minimo da 72 a 10 m.
