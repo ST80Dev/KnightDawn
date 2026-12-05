@@ -748,7 +748,7 @@ export function datiCasate(carta) {
     c.blasone = nuovoBlasone(`${seme}:${c.id}`, { vocazione: c.vocazione.id, carattere: c.carattere, usati,
       evitaCampi: new Set(vicine.map((v) => v.blasone?.campo).filter(Boolean)) });
   }
-    assegnaSoprannomi(casate, carta, seme);
+  assegnaSoprannomi(casate, carta, seme);
   // Città libere e ordini religiosi (G3 passo 4, docs/FACTIONS.md §1): fazioni senza territorio, con stemma e stima.
   // Ogni città è un comune; con la casata nelle cui terre sta è in rivalità o in buoni rapporti (metà e metà). I
   // monasteri formano 1 ordine (fino a 4) o 2 (divisi lungo l'asse più lungo della Carta).
@@ -819,6 +819,8 @@ export function costruisciCasate(carta, dati) {
   const { casate, unioni, alleanze, citta, ordini } = d;
   const proprietario = d.territorio;
   const rel = new Map(d.rel), alleate = new Set(d.alleate);
+  // Mondi salvati prima dei soprannomi: si danno ora, dagli stessi dati (blasone, vocazione, x/z, nome, Carta, seme).
+  if (casate.some((c) => !c.soprannome)) assegnaSoprannomi(casate, carta, carta.seme ?? 0);
   const chiave = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
   const perId = new Map(casate.map((c) => [c.id, c]));
   const perLuogo = new Map(casate.flatMap((c) => c.rocche.map((r) => [r, c])));
