@@ -31,8 +31,8 @@
 2. **Colori, stemmi e stendardi** (tranche B di `docs/GRAFICA_3D.md`). Lo stemma di ventura si sceglie all'investitura
    fra 3 proposte [deciso dall'utente, 30/11/2026]. **Fatto, da provare.** Colori del cavaliere e del cavallo (dettagli in
    `docs/GRAFICA_3D.md`, tranche B). Stendardi (`rocca3d.js`, `creaStendardi`): vessillo quadrato su un'asta sul mastio
-   di ogni rocca e drappo con coda di rondine sopra le porte di rocca e borgo, nei colori della casata padrona; stoffa
-   ferma, tele e materiali uno per casata. Città: con il passo 4; monasteri: vessillo dell'ordine su un'asta accanto
+   di ogni rocca e drappo con coda di rondine sopra le porte di rocca e borgo, nei colori della casata padrona; tele e
+   materiali uno per casata. Stoffa morbida (5/12/2026, vedi `docs/GRAFICA_3D.md`, «Stendardi»). Città: con il passo 4; monasteri: vessillo dell'ordine su un'asta accanto
    alla porta (dopo il collaudo).
 3. **Effetti del giuramento** (§3). Rischio in terra nemica [deciso dall'utente, 30/11/2026]: con le insegne del proprio
    signore nelle terre di una casata rivale, incontri ostili più frequenti (pattuglie, cavalieri che sfidano o

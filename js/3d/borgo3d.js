@@ -326,7 +326,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
       qMin = Math.min(qMin, h); qD = Math.max(qD, h);
     }
     const base = qMin - 1, cima = qD + H + 2.5, e = 0.35;
-    if (torriFatte.length % 2 === 1) stendardiL.push({ tipo: 'asta', u, v, y: cima - 1.2 });   // una torre sì e una no
+    if (torriFatte.length % 2 === 1) stendardiL.push({ tipo: 'asta', u, v, y: cima - 1.2, su: 'torre' });   // una torre sì e una no
     parti.mattone.push(prisma(q4(sq(lt)), q4(sq(lt)), base, cima));
     parti.mattone.push(prisma(q4(sq(lt + e)), q4(sq(lt + e)), cima - 1.2, cima));    // parapetto sporgente
     scatole.push({ cu: u, cv: v, au, av, hl: lt + e, hw: lt + e });
