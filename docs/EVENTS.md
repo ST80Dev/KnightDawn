@@ -24,6 +24,21 @@ i luoghi, e il modello di **scelte narrative** stile gamebook
 - Trigger garantiti (scriptati) per archi narrativi
 - Trigger condizionati (presenza di compagno X, oggetto Y, reputazione Z)
 
+### Eventi a piedi o in sella nella Scena (kind `'scena'`)
+- Dove: nella Scena del mondo generato, fuori da borghi, rocche e villaggi (stesso limite degli incontri,
+  `vicinoAiLuoghi`). Quando: in Storia (in Libera solo con gli incontri della prova, tasto K), mai a riquadro aperto
+  né nel percorso di prova.
+- Frequenza (`EVENTI_SCENA` in `js/3d/main.js`): un tiro ogni 500 m di cammino, a piedi o in sella; probabilità
+  giorno 0,12 · sera 0,15 · notte 0,08. Dopo un evento: 1500 m e un'ora di gioco (1/3 di Passo) senza altri eventi.
+  Tra un evento e un incontro, 400 m di quiete nei due sensi. Il conto si fa sui metri percorsi (contaPercorso):
+  nessun costo per fotogramma.
+- Scelta: `Events._pick` sugli eventi `kind: 'scena'`, filtrati per `where.biomes` (se c'è) e `inSella: false`
+  (evento solo a piedi). Nel contesto `ctx.scena = { bioma, momento ('giorno'|'sera'|'notte'), vicinoStrada (< 40 m),
+  strada: { d, classe }, inSella, x, z }`, visibile a `condition`, `if`, `mostra`, `prereq` ed effetti.
+- Presentazione: la Carta del cronista sopra la Scena ferma, come gli eventi di viaggio sulla Carta; gli scontri
+  restano a turni nel riquadro del combattimento; chiusura con «Riprendi il cammino».
+- Prove dalla console: `kd.eventoScena()` pesca un evento qui, `kd.eventoScena('id')` lo forza.
+
 ### Modello scelte narrative (gamebook)
 - Opzioni numerate, da 2 a 5
 - Alcune opzioni con **prerequisito** (equipaggiamento, attributo,
