@@ -5893,8 +5893,23 @@ Piano approvato (un passo per PR):
    da file…» accetta anche il `.kdw`: il mondo entra nell'archivio sotto l'identità della partita, che riparte su quel
    mondo anche in un altro browser (headless: browser pulito, pronta in 26 s, stessa partita).
 3. Riaggancio dei riferimenti (tipo e posizione, con la firma) quando il mondo manca o la versione non torna, con avviso.
-4. Regola: dopo il congelamento il generatore cambia solo per i mondi nuovi; il codice deve accettare Carte vecchie
-   (i campi nuovi si calcolano sulla Carta salvata senza spostare nulla), con una verifica in Node.
+4. **Regola per le sessioni (06/12/2026):** il generatore cambia solo per i mondi nuovi; le partite in corso tengono la
+   Carta con cui sono nate. Quindi:
+   - **Ogni cambio che tocca la Carta** (`js/mondo/*`, `VERSIONE_GENERATORE`) **o il modo in cui il gioco la legge**
+     (Scena, borghi, rocche, rampe, villaggi, casate…) **va provato anche su un mondo salvato con la versione
+     precedente**, prima di chiedere l'unione: Storia salvata col codice di `main`, poi ripresa col codice nuovo, dalla
+     stessa origine (le due cartelle servite insieme, es. `/vecchio/` e `/nuovo/` sotto lo stesso server). La Scena deve
+     partire senza errori; nella PR si scrive che cosa si vede di diverso nel mondo vecchio.
+   - Il codice che legge la Carta non dà per scontati i campi nuovi: se manca il campo nuovo, usa il vecchio (esempio:
+     `p.nastro` delle rampe; senza, `borgo3d.js` disegna ancora tratti e ripiani d'angolo). Se serve davvero il campo
+     nuovo, lo si calcola sulla Carta salvata al caricamento, senza spostare luoghi, strade né id.
+   - Le casate di base stanno nel mondo (`carta.casate`): un campo nuovo delle casate si aggiunge in `datiCasate` e, per i
+     mondi di prima, in `costruisciCasate` dagli stessi dati (come il soprannome).
+   - Verifiche in Node: `tools/verifica_mondi.js` (pacco e casate) e `tools/verifica_fazioni.js`.
+   Prova del 06/12/2026 (Storia sul seme 570549 col codice di prima della #532, ripresa col codice di oggi): ripresa in
+   15 s senza errori, mondo conservato con la versione `…rampa-tratto-1`. Diverse solo le rampe lungo le mura: le 25 del
+   mondo restano negli stessi posti, ma col disegno di prima (159 tratti e 134 ripiani d'angolo, con le lastre a ventaglio
+   e i parapetti sfalsati) invece del nastro continuo della #532.
 
 ## Fascia al piede di rovine, pontili, maestà e fienili (`?suolo=prova`, 04/12/2026) — fatto, misurato, da provare
 
