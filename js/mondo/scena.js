@@ -2283,12 +2283,35 @@ function scavaFiumiAlveo(carta, x, z, h0, esito) {
 // l'ordine con scavaFiumi non conta. Solo operazioni esatte (decidono la forma del mondo).
 
 /**
+ * Nastro di una rampa lungo le mura (luoghi.js, parte 'nastro'): punto dell'asse più vicino a (x, z). Restituisce la
+ * distanza dall'asse e la quota lì (interpolata fra i punti, ogni metro). Fuori dal riquadro del pezzo (più `lontano` m)
+ * solo una stima per difetto della distanza, senza cercare il segmento.
+ */
+const _nastro = { d: 0, q: 0 };
+function vicinoNastro(p, x, z, lontano = 80) {
+  const ex = Math.abs(x - p.cx) - p.a, ez = Math.abs(z - p.cz) - p.b;
+  if (ex > lontano || ez > lontano) { _nastro.d = Math.max(ex, ez) + p.mezza; _nastro.q = p.q; return _nastro; }
+  const P = p.nastro;
+  let best = Infinity, q = P[0][2];
+  for (let i = 0; i + 1 < P.length; i++) {
+    const ax = P[i][0], az = P[i][1], dx = P[i + 1][0] - ax, dz = P[i + 1][1] - az, l2 = dx * dx + dz * dz || 1;
+    let t = ((x - ax) * dx + (z - az) * dz) / l2;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const fx = x - ax - dx * t, fz = z - az - dz * t, d2 = fx * fx + fz * fz;
+    if (d2 < best) { best = d2; q = P[i][2] + (P[i + 1][2] - P[i][2]) * t; }
+  }
+  _nastro.d = Math.sqrt(best); _nastro.q = q;
+  return _nastro;
+}
+
+/**
  * Quota di un piano nel punto (x, z): costante (`p.q`, la rocca) oppure, se il piano ha una `griglia` (il borgo,
  * M7: pendio naturale lisciato, decisione dell'utente), interpolata bilineare sulla griglia nel punto del contorno
  * più vicino (fuori dal piano vale quella del bordo: la scarpata parte da lì).
  * griglia = { nu, nv, h }: nu × nv quote lungo u (da −a ad a) e v (da −b a b), h[j·nu + i].
  */
 export function quotaPiano(p, x, z) {
+  if (p.nastro) return vicinoNastro(p, x, z, Infinity).q;
   const G = p.griglia;
   if (!G) return p.q;
   const dx = x - p.cx, dz = z - p.cz;
@@ -2307,6 +2330,7 @@ export function quotaPiano(p, x, z) {
 
 /** Distanza con segno (m) dal contorno di un piano: negativa dentro. */
 export function distanzaPiano(p, x, z) {
+  if (p.nastro) return vicinoNastro(p, x, z).d - p.mezza;
   const dx = x - p.cx, dz = z - p.cz;
   const lu = dx * p.ux + dz * p.uz, lv = -dx * p.uz + dz * p.ux;
   const qx = (lu < 0 ? -lu : lu) - (p.a - p.r), qy = (lv < 0 ? -lv : lv) - (p.b - p.r);
@@ -2372,8 +2396,8 @@ export function spianaPiani(P, x, z, h) {
   for (let j = 0; j < P.length; j++) {
     const p = P[j];
     if (p.tipo !== 'rampa' || distanzaPiano(p, x, z) > 0) continue;
-    const q = p.griglia ? quotaPiano(p, x, z) : p.q;
-    if (p.parte === 'tratto') return q;
+    const q = p.griglia || p.nastro ? quotaPiano(p, x, z) : p.q;
+    if (p.parte === 'tratto' || p.parte === 'nastro') return q;
     if (q > piatto) piatto = q;
   }
   if (piatto > -Infinity) return piatto;
@@ -2385,7 +2409,7 @@ export function spianaPiani(P, x, z, h) {
     if (f > ritorno) ritorno = f;
     if (f <= 0) continue;
     if (d < 0) d = 0;
-    const q = p.griglia ? quotaPiano(p, x, z) : p.q;
+    const q = p.griglia || p.nastro ? quotaPiano(p, x, z) : p.q;
     const a = q - d * T, b = q + d * T;
     if (a > lo) lo = a;
     if (b < hi) hi = b;
@@ -3227,6 +3251,16 @@ function* celleFini(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, 
     if (!l.porta?.rampaMuro || Math.abs(l.x - cx) > half + 200 || Math.abs(l.z - cz) > half + 200) continue;
     for (const p of l.piani) {
       if (p.tipo !== 'rampa') continue;
+      if (p.nastro) {
+        const R = p.mezza + F.rampa, k = Math.ceil(R / (cell / 2));
+        for (const [px, pz] of p.nastro) for (let ia = -k; ia <= k; ia++) for (let ib = -k; ib <= k; ib++) {
+          const x = px - cx + R * ia / k, z = pz - cz + R * ib / k;
+          const c = Math.floor((x + half) / cell), r = Math.floor((z + half) / cell);
+          if (c < F.bordo || r < F.bordo || c > m - 1 - F.bordo || r > m - 1 - F.bordo) continue;
+          if (segna[r * m + c] !== 2) { if (!segna[r * m + c]) quante++; segna[r * m + c] = 2; }
+        }
+        continue;
+      }
       const A = p.a + F.rampa, B = p.b + F.rampa, pa = Math.ceil(2 * A / (cell / 2)), pb = Math.ceil(2 * B / (cell / 2));
       for (let ia = 0; ia <= pa; ia++) for (let ib = 0; ib <= pb; ib++) {
         const a = -A + 2 * A * ia / pa, b = -B + 2 * B * ib / pb;

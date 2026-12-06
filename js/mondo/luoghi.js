@@ -37,7 +37,7 @@ export const RAMPA_PORTA = {
   pendenza: 0.1, minima: 3, massima: 30, larghezza: 7, sopra: 0.5, sporgenza: 1,
   muro: { soglia: 0.1, pendenza: 0.1, ripida: 0.14, estrema: 0.18, larghezza: 7, massima: 160, minima: 8, pianerottolo: 4, dritto: 10,
     curve: [0, 1 / 60, -1 / 60, 1 / 40, -1 / 40, 1 / 28, -1 / 28, 1 / 20, -1 / 20], archi: [10, 20, 30, 45, 60, 80],
-    giroMax: 2.1, pesoGiro: 8, pesoFuori: 12, pezzo: 3, margine: 1.5 },
+    giroMax: 2.1, pesoGiro: 8, pesoFuori: 12, pezzo: 3, margine: 1.5, fascia: 1.5 },
 };
 
 export const LUOGHI = {
@@ -921,8 +921,20 @@ function pianiInDirezione(carta, sito, classe, dir, seed, L) {
         const pc = (SPOR + d0) / 2 - 1, [pcx, pcz] = W(m[0] + nu * pc, m[1] + nv * pc);
         piani.push({ tipo: 'rampa', parte: 'pianerottolo', cx: pcx, cz: pcz, ux: pnxw, uz: pnzw,
           a: (d0 - SPOR) / 2 + 1, b: w / 2 + 0.5, r: 0, q: qS, s: Pc.scarpa.min });
-        // Tratti: il dritto iniziale e quello finale interi, la curva a pezzi di `pezzo` m (con un ripiano a ogni giunto).
+        // Nastro continuo (segnalato dall'utente: lastre a ventaglio con fessure, gradini ai ripiani d'angolo, parapetti
+        // sfalsati): un solo pezzo con i punti dell'asse ogni metro, la quota che scende senza ripiani. `lastricato`: la
+        // mezza larghezza della pietra; `mezza`: quella del terreno spianato, `fascia` m oltre (il terreno resta sotto il
+        // lastricato anche dove la maglia del blocco interpola fra punti a 2,6 m).
         const P = migliore.pts, tratti = [], tagli = [0];
+        {
+          const pts = P.map(([u, v, q]) => { const [x, z] = W(u, v); return [x, z, q]; });
+          let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, qm = 0;
+          for (const [x, z, q] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); qm += q; }
+          const mezza = w / 2 + 0.5 + RM.fascia;
+          piani.push({ tipo: 'rampa', parte: 'nastro', nastro: pts, lastricato: w / 2 + 0.5, mezza,
+            cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, ux: 1, uz: 0, a: (x1 - x0) / 2 + mezza, b: (z1 - z0) / 2 + mezza, r: 0,
+            q: qm / pts.length, s: Pc.scarpa.min });
+        }
         for (let t = 1; t < P.length - 1; t++) {
           const inCurva = migliore.k !== 0 && t > RM.dritto && t <= RM.dritto + migliore.arco;
           if (t === RM.dritto || (inCurva && (t - RM.dritto) % RM.pezzo === 0) || t === RM.dritto + migliore.arco) tagli.push(t);
@@ -931,14 +943,6 @@ function pianiInDirezione(carta, sito, classe, dir, seed, L) {
         for (let j = 0; j + 1 < tagli.length; j++) {
           const A = P[tagli[j]], B = P[tagli[j + 1]], lAB = Math.hypot(B[0] - A[0], B[1] - A[1]);
           if (lAB < 0.5) continue;
-          const [dxw, dzw] = versoMondo((B[0] - A[0]) / lAB, (B[1] - A[1]) / lAB), [cx2, cz2] = W((A[0] + B[0]) / 2, (A[1] + B[1]) / 2);
-          piani.push({ tipo: 'rampa', parte: 'tratto', cx: cx2, cz: cz2, ux: dxw, uz: dzw, a: lAB / 2, b: w / 2 + 0.5,
-            r: 0, q: (A[2] + B[2]) / 2, s: Pc.scarpa.min, griglia: { nu: 2, nv: 2, h: [A[2], B[2], A[2], B[2]] } });
-          if (j > 0) {
-            const [ax2, az2] = W(A[0], A[1]);
-            piani.push({ tipo: 'rampa', parte: 'angolo', cx: ax2, cz: az2, ux: dxw, uz: dzw, a: w / 2 + 0.5, b: w / 2 + 0.5,
-              r: 0, q: A[2], s: Pc.scarpa.min });
-          }
           tratti.push({ L: Math.round(lAB), q0: A[2], q1: B[2] });
         }
         const fine = P[P.length - 1], [axw, azw] = W(fine[0], fine[1]), [dxw, dzw] = versoMondo(migliore.du, migliore.dv);
