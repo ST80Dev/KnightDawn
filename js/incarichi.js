@@ -624,7 +624,8 @@ const Incarichi = {
     const def = this.def(ist.id);
     if (ist.corteo && ist.carro != null && esito !== 'riuscito') this.corteiPerduti.push(ist.carro);
     this.attivi = this.attivi.filter(a => a !== ist);
-    this.chiusi.push({ id: ist.id, esito, luogo: ist.origine.id, quando: this.minutiOra() });
+    this.chiusi.push({ id: ist.id, esito, luogo: ist.origine.id, quando: this.minutiOra(),
+      ...(ist.committente ? { committente: ist.committente.id } : {}) });   // G6: per il Libro delle Cronache
     if (this.chiusi.length > 300) this.chiusi.splice(0, this.chiusi.length - 300);
     const log = (ctx && ctx.log) || (() => {});
     let r = ricompensa || (esito === 'riuscito' ? def.ricompensa : esito === 'rinunciato' ? this._costoRinuncia(def) : def.fallimento);

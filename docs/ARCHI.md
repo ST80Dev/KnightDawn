@@ -219,3 +219,31 @@ cavaliere; gli scontri passati no).
   il gioco vero arriva con il catalogo della sessione Missioni.
 - [Ipotesi] Il luogo del titolo («di Vorn») può cadere su un luogo anonimo (un sito senza nome): in quel caso il titolo
   usa la regione della casata o la forma senza luogo.
+
+## 7. Il Libro delle Cronache (chiesto dall'utente, 6/12/2026)
+
+Una storia scritta di ciò che è successo, da rileggere quando si riprende la partita: non un elenco, un libro.
+`js/libro.js` (motore, globale `Libro`), `js/data/libro.js` (frasi), `tools/verifica_libro.js` (storie simulate, misure).
+
+- **Capitoli**: uno a ogni fine Tempo (Ghiaccio, Fiore, Sole, Foglia); un Tempo povero di fatti si fonde col successivo
+  (al più una Luce). In più: il capitolo d'apertura a fine Veglia (casate, signori, guerre, alleanze, il cavaliere e la sua
+  origine), «Gli anni quieti» (un capitolo per tutta la quiete), l'ultimo capitolo alla fine (ritiro, vecchiaia, morte).
+  Salvataggi di prima del libro: «Prima di queste pagine», ricostruito da ciò che il cavaliere sa.
+- **Che cosa entra** (decisione dell'utente, 6/12/2026): i fatti del mondo **quando il cavaliere li sa** (le voci come
+  voci, le notizie arrivate tardi come tali); della sua vita solo ciò che conta: incarichi importanti (peso ≥ 4:
+  `libro.peso` del catalogo, o rischio + 2 se il committente è una casata + 1 per consiglio e mediazione), raccontati in
+  2–3 frasi col nesso col mondo (la casata committente, la sua guerra, il luogo) e un riassunto del catalogo
+  (`libro.riuscito` / `libro.fallito`, sessione Missioni; senza, una frase generica); battaglie e assedi; giuramenti e
+  scioglimenti; titoli; trame (titolo del capitolo ed esito, niente contenuti); seguito che entra, se ne va o muore; covi;
+  cambi di grado della stima; la fama quando sale di grado; i compleanni. **Non entrano** gli scontri quotidiani (bestie,
+  briganti), i lavori e le piccole commissioni; degli scontri solo le svolte: la prima vittoria da cavaliere, una
+  creatura di leggenda, una ferita grave, il cavallo perduto.
+- **Prosa**: paragrafi per temi (le contese, le casate, il cavaliere, il seguito), i fatti più pesanti per capitolo,
+  connettivi e rimandi al prima («assediata due Tempi prima»), casate col soprannome alla prima comparsa. Varianti
+  scelte col seme, evitando quelle usate negli ultimi 3 capitoli (32 per le frasi di cornice).
+- **Salvataggio**: solo gli appunti (al più 24 per capitolo) e le varianti usate; la prosa si riscrive uguale a ogni
+  lettura. Misurato: 2–4 KB per Luce.
+- **Dove si legge**: diario, sezione «Libro» (tasto 0), dal capitolo più recente; «Leggi il libro» nell'epilogo e alla
+  morte. Una riga in cronaca quando si chiude un capitolo.
+- **Soglie della verifica**: frasi identiche ≤ 3 %; trigrammi già visti nei 3 capitoli prima ≤ 30 %; varianti riusate
+  entro 3 capitoli ≤ 10 %; ≤ 6 KB per Luce; ≤ 15 ms per capitolo.
