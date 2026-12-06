@@ -6116,3 +6116,42 @@ scalinata (8 m) e corridoi d'ingresso. Se un elemento non trova posto si saltano
   - oggetti mediani della rocca da 22 a 25; triangoli mediani: casata 28,5k → 30,9k, città 35,1k → 38,8k.
 - **Misure headless** dentro la rocca di partenza (`centro=60160,73840`): chiamate 134 → 139, triangoli 568k → 574k,
   programmi 53 → 54 (terra), nessun errore.
+
+## Ambienti della rocca (06/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente: a Wilfield, anche col cortile vivo, restava spazio e quasi tutto stava contro le mura.
+- **Tipi nuovi nel kit** (`EDIFICI`, `edifici3d.js`):
+  - **granaio** (10 × 6,5 m, 2 piani): sacchi davanti;
+  - **alloggio della guarnigione** (`caserma`, 14 × 7 m, 2 piani): torcia, panca e rastrelliera con le lance;
+  - **falconiera** (6 × 4,5 m): due posatoi a T col falco;
+  - **canile della muta** (7 × 4,5 m, porta bassa): recinto di 5 m accanto;
+  - **segrete** (`prigione`, 6 × 5 m, basso, porta bassa, senza finestre): finestrella a filo terra con la grata;
+  - **magazzino delle vettovaglie** (10 × 6 m): botti e sacchi davanti;
+  - **lavatoio** (`lavatoio()`): vasca con l'acqua e lastre per battere i panni, sotto una tettoia su pali;
+  - **cisterna** (`cisterna()`): vasca murata col coperchio di lastre, vera, pali e trave.
+- Il recinto del kit prende la `quota` dell'edificio quando c'è: nel cortile sta sul piano, non sul terreno sotto.
+- **Collocazione** (`rocca3d.js`, `AMBIENTI`), dopo pozzo e orto, prima del cortile vivo, per classe in ordine
+  d'importanza:
+  - minore: magazzino, granaio, segrete, cisterna;
+  - casata: caserma, granaio, magazzino, segrete, canile, lavatoio, cisterna;
+  - maggiore e città: le stesse più la falconiera.
+- **Dove vanno**:
+  - i primi 1 (minore), 2 (casata) o 3 (maggiore, città) stanno liberi nel cortile, in fila con la facciata verso il
+    centro: un lato di piazza d'armi, con 2,7 m fra l'uno e l'altro;
+  - gli altri vanno lungo le mura dove c'è posto (`addossa`; il lotto comprende il recinto del canile); chi non entra si
+    salta. Valgono `PASSAGGI` e le fasce davanti alle porte.
+- **Misure** (Node, 30 semi, 838 rocche):
+  - porte da 6 721 a 10 109, irraggiungibili 0, cappella 838 / 838;
+  - oggetti mediani 25 → 25 (tutto nei pezzi per materiale del kit);
+  - triangoli mediani: minore 26,9k → 28,6k, casata 31,3k → 34,1k, maggiore 34,6k → 39,7k, città 38,8k → 45,6k.
+  - Presenze dopo:
+
+| | minore (369) | casata (281) | maggiore (100) | città (88) |
+|---|---|---|---|---|
+| caserma · granaio · magazzino | – · 217 · 262 | 160 · 153 · 130 | 83 · 77 · 62 | 87 · 85 · 82 |
+| segrete · cisterna · lavatoio | 306 · 327 · – | 217 · 230 · 119 | 85 · 87 · 56 | 87 · 87 · 80 |
+| canile · falconiera | – | 45 · – | 37 · 75 | 68 · 84 |
+| recinto · campo d'armi · albero (prima → dopo) | 339 → 280 · 326 → 249 · 307 → 210 | 248 → 207 · 241 → 193 · 242 → 198 | 97 → 77 · 90 → 65 · 90 → 80 | 88 → 85 · 88 → 81 · 88 → 85 |
+
+- **Headless**, Wilfield (`centro=79000,72520`): chiamate 170 → 170, triangoli 643k → 649k, nessun errore.
+- Le porte nuove per ora non hanno eventi (`VEGLIA_EDIFICI`): segnalate per MISSIONI.
