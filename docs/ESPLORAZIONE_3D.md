@@ -6210,3 +6210,40 @@ Richiesta dell'utente: a Wilfield, anche col cortile vivo, restava spazio e quas
 
 - **Headless**, Wilfield (`centro=79000,72520`): chiamate 170 → 170, triangoli 643k → 649k, nessun errore.
 - Le porte nuove per ora non hanno eventi (`VEGLIA_EDIFICI`): segnalate per MISSIONI.
+
+## Palazzo come complesso: L e U (06/12/2026) — fatto, misurato, da provare (prima parte)
+
+Richiesta dell'utente: i cortili restavano spogli, ma niente altri elementi piccoli. Dove c'è spazio il palazzo dei
+signori diventa un complesso, «a volte un vero castello con archi e diversi edifici collegati» (piano approvato dal
+cardine).
+- **Castello di casata, palazzo a L** (`PALAZZO_COMPLESSO.L`, `edifici3d.js`, `complesso`). Al corpo di oggi
+  (26 × 13 m, scalinata) si aggiungono:
+  - un'ala di 7 m che sporge 16 m in avanti da un capo, a 2 piani;
+  - una torre quadra in testa all'ala, un piano più del palazzo, tetto a padiglione;
+  - un portico ad archi profondo 2,6 m lungo il lato interno dell'ala e della torre.
+  - La torretta tonda del palazzo semplice non c'è; la loggia a terra resta sull'altro lato.
+- **Rocca maggiore e città, palazzo a U** (`PALAZZO_COMPLESSO.U`): corpo 32 × 14 m con due ali di 7,5 m che sporgono
+  18 m (3 piani). Fra le ali:
+  - un cortile d'onore di 17 × 18 m lastricato, con una fontana a vasca ottagonale, colonnina e tazza;
+  - ai lati della scalinata, larga 5 m, arcate sovrapposte: un portico a terra e una loggia al piano nobile.
+  - Il complesso dimostrativo della città (corte chiusa e galleria) arriva nella seconda parte.
+- **Archi**: la funzione `arcata`, la stessa della loggia del palazzo, nei pezzi del kit. Nessuna chiamata in più.
+- **Collocazione** (`rocca3d.js`):
+  - prima del palazzo semplice, solo contro le mura sul lato più lontano dalla porta;
+  - casata prova la L; maggiore e città provano la U, poi la L;
+  - lotti separati per corpo e ali; il cortile d'onore e la striscia di 4 m davanti sono fasce libere;
+  - si tiene solo se dopo resta posto per la cappella (`cappellaCiSta`), altrimenti si scende di livello. La
+    cappella resta garantita.
+- **Misure** (Node, 30 semi, 838 rocche):
+  - porte irraggiungibili 0, anche dentro il cortile d'onore; cappella 838 / 838;
+  - complessi: L in 131 castelli di casata su 281; U in 38 rocche maggiori su 100 (L in 1) e in 72 città su 88
+    (L in 2);
+  - triangoli mediani: casata 34,1k → 34,7k, maggiore 39,7k → 40,7k, città 45,6k → 48,8k; oggetti 25 → 25;
+  - edifici persi:
+    - casata: caserma 160 → 146, magazzino 130 → 122, granaio 153 → 149, cisterna 230 → 225, scuderia e sala
+      d'armi −2, orto 212 → 204, recinto 207 → 203, campo d'armi 193 → 190, albero 198 → 190;
+    - maggiore: −1…−4 per tipo;
+    - città: giardino 88 → 69, gli altri ±3.
+- **Headless**:
+  - partenza (`centro=60160,73840`): chiamate 143 → 144, triangoli 580k → 583k;
+  - Wilfield: chiamate 168 → 167, triangoli 649k → 653k; nessun errore.
