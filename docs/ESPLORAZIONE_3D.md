@@ -6262,3 +6262,23 @@ vicino, ≤ 0 fuori dalla cinta. Distanze con `distanzaLotto`, `distanzaScatola`
   - castello di partenza: 5 nella rocca e 0 nel borgo;
   - rocche maggiori: 4–132 nella rocca e 57–122 nel borgo;
   - città: 26–97 nella rocca e 463–948 nel borgo.
+
+## Alberi dentro le mura di borghi e rocche (06/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente: dentro la cinta dei borghi restavano grandi spazi d'erba vuoti. Ora (vegetazione.js `ALBERI_MURA`,
+`alberiDentroMura`, `aggiungiAlberi`; vegetazione3d.js `fonteAlberi`; una riga in main.js dopo il posizionamento) si
+aggiungono latifoglie alle istanze del blocco: nessuna chiamata di disegno in più. Lo spazio libero lo dà
+`liberoAlberi(x, z)` di rocca e borgo (sessione EDIFICI, #535: metri dall'ingombro più vicino tra case e lotti, vie,
+piazza, mercato, orti, porte e passaggi, mura; ≤ 0 fuori).
+- **Borgo**: alberi da frutto (latifoglie piccole, scala 0,42–0,56) a gruppetti (macchie di rumore di ~22 m) dove ci sono
+  ≥ 3,5 m liberi, almeno 4,5 m l'uno dall'altro, al più uno ogni 45 m² di spazio libero; 0–2 grandi alberi isolati
+  (scala 1,0–1,3) dove ci sono ≥ 8 m liberi, a 11 m dagli altri. La soglia di 6 m chiesta all'inizio lasciava quasi tutti i
+  borghi senza alberi (pochi punti oltre 6 m dalle case).
+- **Rocca**: 1–3 alberi (scala 0,75–1,05) a ≥ 4,5 m dagli ingombri (il grande albero del cortile conta con il tronco: il
+  mezzo metro in più è il margine della chioma), preferendo i posti vicini a palazzo e mura (≤ 8 m liberi), a 10 m l'uno
+  dall'altro.
+
+Classifica dei borghi del seme 570549 (griglia 2 m, area con ≥ 8 m liberi; alberi messi in borgo e rocca): città 104650,71140
+2 860 m², 75 + 2; città 99490,41280 1 896 m², 85 + 3; città 108610,9970 1 568 m², 56 + 3; rocca maggiore 63290,25890
+260 m², 12 + 0; rocca maggiore 79000,72520 20 m², 12 + 1; città 37160,27360 4 m², 28 + 2; borghi di casata e di prova
+(60014,73868) 0–3 alberi: sono pieni di case.
