@@ -241,6 +241,12 @@ Una storia scritta di ciò che è successo, da rileggere quando si riprende la p
 - **Prosa**: paragrafi per temi (le contese, le casate, il cavaliere, il seguito), i fatti più pesanti per capitolo,
   connettivi e rimandi al prima («assediata due Tempi prima»), casate col soprannome alla prima comparsa. Varianti
   scelte col seme, evitando quelle usate negli ultimi 3 capitoli (32 per le frasi di cornice).
+- **Respiro** (chiesto dall'utente, 6/12/2026): i fatti importanti portano una conseguenza (chi guadagna, chi perde);
+  le guerre che durano hanno un bilancio («la bilancia pendeva dalla parte…») e, se tacciono, una riga («non giunsero
+  notizie»); a fine capitolo la situazione (guerre aperte, rocche passate di mano); il cronista nota quando il cavaliere
+  serve due casate in guerra fra loro. Un capitolo si chiude se il Tempo ha peso ≥ 9, altrimenti si fonde col successivo.
+  Lunghezza misurata: ~180 parole in media nei capitoli con fatti, fino a ~300 nei più ricchi (la cronaca produce
+  pochi fatti grandi per Tempo, soprattutto razzie: più lunghi vorrebbe dire riempire).
 - **Salvataggio**: solo gli appunti (al più 24 per capitolo) e le varianti usate; la prosa si riscrive uguale a ogni
   lettura. Misurato: 2–4 KB per Luce.
 - **Dove si legge**: diario, sezione «Libro» (tasto 0), dal capitolo più recente; «Leggi il libro» nell'epilogo e alla
