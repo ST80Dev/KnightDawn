@@ -4,6 +4,7 @@
 // Messaggi in arrivo:  { id, seme, cache, regione, partita, versioneNata }   (cache: false = ignora e rigenera;
 //                        regione: modalità reale; partita: identità della partita salvata, il suo mondo sta in «mondi»)
 //                      { id, tieniMondi: [partite] }   (toglie dall'archivio «mondi» le partite che nessuno slot usa più)
+//                      { id, leggiMondo: partita } / { id, scriviMondo: partita, record }   (file «col mondo»)
 //                      { id, semi: [..] }             (verifica su più semi, senza cache: esito per regola)
 //                      { id, tracciaTratti: ids, carta } (lavoratore figlio: tracciato fine di un gruppo di strade)
 // Messaggi in uscita:  { id, tipo: 'avanzamento', testo, frazione }
@@ -13,7 +14,8 @@
 //
 // Cache: database «knightdawn», archivio «carte», chiave «VERSIONE_GENERATORE|seme». Restano le ultime
 // CACHE_MASSIMO Carte usate (~47 MB l'una). La cache si rigenera dal seme; il mondo di una partita no: archivio «mondi»
-// (partite sicure, passo 2, docs/ESPLORAZIONE_3D.md): chiave = identità della partita, { pacco (Carta in gzip, ~24 MB),
+// (partite sicure, passo 2, docs/ESPLORAZIONE_3D.md): chiave = identità della partita, { pacco (Carta in gzip, ~24 MB,
+// con le casate di base in carta.casate),
 // seme, regione, versione, creato }. Lo si legge prima di tutto, così un aggiornamento del generatore non cambia il mondo
 // di una partita in corso; una partita di prima, senza mondo, adotta la Carta della cache della sua versione se c'è ancora.
 
@@ -27,6 +29,7 @@ import { pianteVillaggi } from './villaggi.js';
 import { caricaRegione, generaCartaReale, VERSIONE_REALE } from './reale.js';
 import { aggiungiNomi } from './nomi.js';
 import { impacchettaCarta, spacchettaCarta } from './generatore.js';
+import { datiCasate } from './fazioni.js';
 
 const CACHE_MASSIMO = 3;
 
@@ -237,6 +240,20 @@ self.onmessage = async (e) => {
     } catch (err) { self.postMessage({ tipo: 'errore', messaggio: String(err && err.stack || err) }); }
     return;
   }
+  if (e.data.leggiMondo) {                            // file «col mondo»: il record così com'è (pacco compreso)
+    self.postMessage({ id, tipo: 'mondo', record: await leggiMondo(e.data.leggiMondo) });
+    return;
+  }
+  if (e.data.scriviMondo) {                           // file «col mondo» caricato: il suo mondo entra nell'archivio
+    let ok = false;
+    try {
+      const db = await apriDB();
+      await richiesta(db.transaction('mondi', 'readwrite').objectStore('mondi').put(e.data.record, e.data.scriviMondo));
+      ok = true;
+    } catch (err) { console.warn('[mondi] il mondo del file non si è potuto conservare:', err); }
+    self.postMessage({ id, tipo: 'mondo', record: ok });
+    return;
+  }
   if (e.data.tieniMondi) {
     self.postMessage({ id, tipo: 'mondi', esito: await tieniMondi(e.data.tieniMondi) });
     return;
@@ -299,6 +316,8 @@ self.onmessage = async (e) => {
     carta.versioneMondo = versioneCarta;               // con quale generatore è nato il mondo che si gioca
     if (daConservare) {
       avanzamento('conservo il mondo della partita', 0.99);
+      // Le casate di base (G3) nascono col mondo e restano sue: un ritocco a fazioni.js non le ridistribuisce.
+      if (!carta.casate) carta.casate = datiCasate(carta);
       carta.mondoConservato = await scriviMondo(partita, carta, seme >>> 0, regione, versioneCarta);   // prima del trasferimento
     } else carta.mondoConservato = !!partita;
     avanzamento('pronto', 1);

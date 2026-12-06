@@ -28,6 +28,7 @@ function avviaLavoratore() {
       else if (m.tipo === 'carta') { attese.delete(m.id); a.risolvi(m.carta); }
       else if (m.tipo === 'semi') { attese.delete(m.id); a.risolvi(m.esiti); }
       else if (m.tipo === 'mondi') { attese.delete(m.id); a.risolvi(m.esito); }
+      else if (m.tipo === 'mondo') { attese.delete(m.id); a.risolvi(m.record); }
       else { attese.delete(m.id); a.rifiuta(new Error(m.messaggio)); }
     };
     lavoratore.onerror = (e) => {                     // il Worker non è partito: si genera nella pagina
@@ -87,15 +88,53 @@ export function generaCartaAsincrona(seme, opzioni = {}) {
   });
 }
 
-/** Toglie dall'archivio «mondi» i mondi delle partite che non sono in `partite` (le salvate e quella in corso). */
-export function tieniMondi(partite) {
+function chiediAlLavoratore(messaggio) {
   const w = avviaLavoratore();
   if (!w) return Promise.resolve(null);
   return new Promise((risolvi, rifiuta) => {
     const id = prossimoId++;
     attese.set(id, { risolvi, rifiuta });
-    w.postMessage({ id, tieniMondi: partite.filter((p) => typeof p === 'string') });
+    w.postMessage({ id, ...messaggio });
   });
+}
+
+// File «col mondo» (partite sicure, passo 2b): il salvataggio (la riga dello slot, JSON) e il mondo della partita (il
+// record dell'archivio «mondi», con il pacco gzip) in un file solo: 'KDP1', lunghezza (uint32), JSON { riga, mondo }
+// senza il pacco, poi il pacco. ~24 MB. Il file piccolo (solo JSON) resta quello di sempre.
+const FILE_COL_MONDO = 'KDP1';
+
+/** Il file col mondo di una partita (Blob), o null se il suo mondo non è nell'archivio. `testo`: la riga, JSON. */
+export async function fileColMondo(testo, partita) {
+  const record = partita ? await chiediAlLavoratore({ leggiMondo: partita }) : null;
+  if (!record?.pacco) return null;
+  const { pacco, ...mondo } = record;
+  const testa = new TextEncoder().encode(JSON.stringify({ riga: JSON.parse(testo), mondo }));
+  const lunghezza = new Uint8Array(4);
+  new DataView(lunghezza.buffer).setUint32(0, testa.length, true);
+  return new Blob([FILE_COL_MONDO, lunghezza, testa, pacco], { type: 'application/octet-stream' });
+}
+
+/** È un file col mondo? (i primi byte) */
+export function eFileColMondo(bytes) {
+  return bytes.byteLength > 8 && new TextDecoder().decode(new Uint8Array(bytes, 0, 4)) === FILE_COL_MONDO;
+}
+
+/**
+ * Legge un file col mondo: → { testo (la riga, JSON, per Save.leggiFile), conserva() → Promise<boolean> } . conserva
+ * scrive il mondo nell'archivio sotto l'identità della partita (da chiamare quando la partita è accettata).
+ */
+export function leggiFileColMondo(bytes) {
+  const u = new Uint8Array(bytes), lt = new DataView(bytes).getUint32(4, true);
+  const { riga, mondo } = JSON.parse(new TextDecoder().decode(u.subarray(8, 8 + lt)));
+  const pacco = u.slice(8 + lt);
+  const partita = riga?.data?.partita;
+  return { testo: JSON.stringify(riga), conserva: () => (partita && mondo
+    ? chiediAlLavoratore({ scriviMondo: partita, record: { ...mondo, pacco } }).then((ok) => !!ok) : Promise.resolve(false)) };
+}
+
+/** Toglie dall'archivio «mondi» i mondi delle partite che non sono in `partite` (le salvate e quella in corso). */
+export function tieniMondi(partite) {
+  return chiediAlLavoratore({ tieniMondi: partite.filter((p) => typeof p === 'string') });
 }
 
 /**
