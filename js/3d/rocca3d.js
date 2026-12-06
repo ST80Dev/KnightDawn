@@ -62,6 +62,10 @@ const AMBIENTI = {
   citta: ['caserma', 'granaio', 'magazzino', 'prigione', 'canile', 'falconiera', 'lavatoio', 'cisterna'],
   liberi: { minore: 1, casata: 2, maggiore: 3, citta: 3 },
 };
+// Galleria su archi della corte chiusa (città): passaggio coperto sopraelevato dal palazzo al mastio o alla cappella.
+// Larga `largo` m, piano di calpestio a `piano` m (sotto resta una luce ≥ 4 m), campate ≤ `campata` m, lunga min…max m.
+// Solo se sotto non attraversa edifici e i pilastri non cadono in fasce, corridoi o lotti (vincolo del cardine).
+const GALLERIA = { largo: 3, piano: 4.5, campata: 4.5, min: 5, max: 30 };
 // Rumore di valore 3D negli shader (terra battuta del cortile).
 const RUMORE_GLSL = `
         float kdHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -1569,6 +1573,73 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
       lotti.push(L, { c: [L.c[0] + L.f[0] * (L.b + prof / 2), L.c[1] + L.f[1] * (L.b + prof / 2)], f: L.f, s: L.s, a: L.a, b: prof / 2, fascia: true });
       return true;
     };
+    /** Galleria su archi (GALLERIA) dal complesso del palazzo al mastio o alla cappella; true se fatta. */
+    const galleria = () => {
+      const G = GALLERIA, vicino = (L, p) => {                     // punto del rettangolo L più vicino a p
+        const du = p[0] - L.c[0], dv = p[1] - L.c[1];
+        const x = clamp(du * L.s[0] + dv * L.s[1], -L.a, L.a), y = clamp(du * L.f[0] + dv * L.f[1], -L.b, L.b);
+        return [L.c[0] + L.s[0] * x + L.f[0] * y, L.c[1] + L.s[1] * x + L.f[1] * y];
+      };
+      const dentroL = (L, p, m) => Math.abs((p[0] - L.c[0]) * L.s[0] + (p[1] - L.c[1]) * L.s[1]) < L.a + m
+        && Math.abs((p[0] - L.c[0]) * L.f[0] + (p[1] - L.c[1]) * L.f[1]) < L.b + m;
+      const pc = posati.cappella, Ecp = pc && { ...EDIFICI.cappella, ...(pc.misure ?? {}) };
+      const mete = [mastioL, pc && { c: [pc.u, pc.v], f: [pc.fu, pc.fv], s: [-pc.fv, pc.fu], a: Ecp.largo / 2, b: Ecp.fondo / 2 }].filter(Boolean);
+      const mie = palazzoFatto.lotti.filter((L) => !L.fascia);
+      for (const T of mete) {
+        let best = null;
+        for (const L of mie) {
+          const A = vicino(L, T.c), B = vicino(T, A), l = Math.hypot(B[0] - A[0], B[1] - A[1]);
+          if (!best || l < best.l) best = { A, B, l, L };
+        }
+        if (!best || best.l < G.min || best.l > G.max) continue;
+        const { A, B, l } = best, d = [(B[0] - A[0]) / l, (B[1] - A[1]) / l], n = [-d[1], d[0]];
+        const pt2 = (t, o) => [A[0] + d[0] * t + n[0] * o, A[1] + d[1] * t + n[1] * o];
+        let ok = true;                                             // sotto: niente edifici (le fasce sì)
+        for (let t = 0.8; t <= l - 0.8 && ok; t += 0.5) for (const o of [-G.largo / 2, 0, G.largo / 2]) {
+          const p = pt2(t, o);
+          if (!dentroPoligono(P, ...p) || distanzaContorno(P, ...p) < SP + 0.3 || lotti.some((L) => L !== best.L && L !== T && !L.fascia && dentroL(L, p, 0.1))) { ok = false; break; }
+        }
+        if (!ok) continue;
+        const nb = Math.max(1, Math.ceil(l / G.campata)), pil = [];
+        for (let k = 1; k < nb; k++) pil.push(k * l / nb);
+        const lottiPil = pil.map((t) => ({ c: pt2(t, 0), s: d, f: n, a: 0.3, b: G.largo / 2 - 0.05 }));
+        if (lottiPil.some((Lp) => !libero(Lp))) continue;
+        // Fatta: piano, muri coi finestrini, tetto a due falde, pilastri e archi sulle due facce.
+        const Y0 = piano - 0.15, yP = Y0 + G.piano, m = pt2(l / 2, 0);
+        const rq = (c, a, b) => kit.q4(kit.rett(c, d, n, a, b));
+        const pr = (c, a, b, y0, y1, mat = 'pietra', segni = {}) => kit.aggiungi(mat, prisma(rq(c, a, b), rq(c, a, b), y0, y1), segni);
+        pr(m, l / 2, G.largo / 2, yP - 0.4, yP);
+        for (const sg of [-1, 1]) {
+          pr(pt2(l / 2, sg * (G.largo / 2 - 0.12)), l / 2, 0.12, yP, yP + 2.3);
+          for (let k = 0; k < nb; k++) {
+            const q = pt2((k + 0.5) * l / nb, sg * (G.largo / 2 + 0.01));
+            kit.dettaglio({ tipo: 'finestra', u: q[0], v: q[1], y: yP + 1.3, fu: n[0] * sg, fv: n[1] * sg, sx: 0.7, sy: 1.0 });
+          }
+          const R = [[-l / 2, 0], [l / 2, 0], [l / 2, sg * (G.largo / 2 + 0.35)], [-l / 2, sg * (G.largo / 2 + 0.35)]]
+            .map(([t, o]) => { const q = pt2(l / 2 + t, o); return [X(...q), Z(...q)]; });
+          kit.aggiungi('tetto', prisma(R, R, yP + 2.15, [yP + 3.0, yP + 3.0, yP + 2.25, yP + 2.25]));
+        }
+        const sost = [0, ...pil, l];
+        for (const t of pil) {
+          pr(pt2(t, 0), 0.3, G.largo / 2 - 0.05, Y0 - 0.3, yP - 0.4, 'pietra', { sporco: 1 });
+          kit.ostacolo({ cu: pt2(t, 0)[0], cv: pt2(t, 0)[1], au: d[0], av: d[1], hl: 0.32, hw: G.largo / 2 });
+        }
+        for (let k = 0; k < sost.length - 1; k++) {                // archi a tutto sesto fra i sostegni
+          const ta = sost[k] + (k ? 0.3 : 0.05), tb = sost[k + 1] - (k < sost.length - 2 ? 0.3 : 0.05), rA = (tb - ta) / 2, tm = (ta + tb) / 2;
+          const yI = yP - 0.4 - rA, NA = 8;
+          for (const sg of [-1, 1]) for (let kk = 0; kk < NA; kk++) {
+            const a0 = Math.PI * kk / NA, a1 = Math.PI * (kk + 1) / NA;
+            const x0 = tm - Math.cos(a0) * rA, x1 = tm - Math.cos(a1) * rA, y0 = yI + Math.sin(a0) * rA, y1 = yI + Math.sin(a1) * rA;
+            const o = sg * (G.largo / 2 - 0.2);
+            const Ra = [[x0, o - 0.2], [x1, o - 0.2], [x1, o + 0.2], [x0, o + 0.2]].map(([t, oo]) => { const q = pt2(t, oo); return [X(...q), Z(...q)]; });
+            kit.aggiungi('pietra', prisma(Ra, Ra, yP - 0.38, [y0, y1, y1, y0]));
+          }
+        }
+        lotti.push({ c: m, s: d, f: n, a: l / 2, b: G.largo / 2, fascia: true }, ...lottiPil);
+        return true;
+      }
+      return false;
+    };
     // Il palazzo per primo (è il più grande e la corte del signore è sua), poi gli altri.
     const palazzo = luogo.classe === 'minore' ? 'palazzoMinore'
       : luogo.classe === 'maggiore' || luogo.classe === 'citta' ? 'palazzoMaggiore' : 'palazzo';
@@ -1633,8 +1704,9 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
         return false;
       };
       // Complesso (richiesta dell'utente, 06/12/2026: cortili spogli, «a volte un vero castello con archi e diversi edifici
-      // collegati»): casata a L, maggiore e città a U (se non entra, a L), poi il palazzo semplice di prima. Solo contro le
-      // mura, sul lato più lontano dalla porta; si tiene solo se dopo resta posto per la cappella (garantita).
+      // collegati»): casata a L, maggiore a U, città a corte chiusa (C); se non entra si scende (C → U → L), poi il palazzo
+      // semplice di prima. Solo contro le mura, sul lato più lontano dalla porta; si tiene solo se dopo resta posto per la
+      // cappella (garantita).
       const Ec = EDIFICI.cappella;
       const cappellaCiSta = () => {
         const ca = Ec.largo * 0.85 / 2, cb = (Ec.fondo * 0.85 + PASSAGGI.porta) / 2, zona0 = zona;
@@ -1647,7 +1719,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
           return false;
         } finally { zona = zona0; }
       };
-      const forme = luogo.classe === 'casata' ? ['L'] : luogo.classe === 'maggiore' || luogo.classe === 'citta' ? ['U', 'L'] : [];
+      const forme = luogo.classe === 'casata' ? ['L'] : luogo.classe === 'maggiore' ? ['U', 'L'] : luogo.classe === 'citta' ? ['C', 'U', 'L'] : [];
       for (const forma of forme) {
         if (palazzoFatto) break;
         const C = PALAZZO_COMPLESSO[forma], M = { largo: E0.largo, fondo: E0.fondo, piani: E0.piani, forma };
@@ -1666,9 +1738,15 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
             const qq = (ts, d) => [cB[0] + sv[0] * ts + f[0] * d, cB[1] + sv[1] * ts + f[1] * d];
             const nuovi = [{ c: cB, f, s: sv, a: A / 2 + 0.6, b: B / 2 },
               { c: qq(0, B / 2 + C.avanti + 2), f, s: sv, a: A / 2 + 0.6, b: 2, fascia: true }];
-            if (forma === 'U') {
+            if (forma === 'U' || forma === 'C') {
+              const dC = forma === 'C' ? C.avanti - C.fronte : C.avanti, lib = A / 2 - C.ala;
               for (const g of [-1, 1]) nuovi.push({ c: qq(g * (A / 2 - C.ala / 2), B / 2 + C.avanti / 2), f, s: sv, a: C.ala / 2, b: C.avanti / 2 });
-              nuovi.push({ c: qq(0, B / 2 + C.avanti / 2), f, s: sv, a: A / 2 - C.ala, b: C.avanti / 2, fascia: true });
+              nuovi.push({ c: qq(0, B / 2 + dC / 2), f, s: sv, a: lib, b: dC / 2, fascia: true });
+              if (forma === 'C') {                               // ala davanti ai lati dell'androne, e l'androne libero
+                const w = C.androne / 2, hw = (lib - w) / 2, dF = B / 2 + C.avanti - C.fronte / 2;
+                for (const g of [-1, 1]) nuovi.push({ c: qq(g * (w + hw), dF), f, s: sv, a: hw, b: C.fronte / 2 });
+                nuovi.push({ c: qq(0, dF), f, s: sv, a: w, b: C.fronte / 2, fascia: true });
+              }
             } else {
               for (const g of [-1, 1]) nuovi.push({ c: qq(g * (A / 2 - C.ala / 2), B / 2 + C.avanti / 2), f, s: sv, a: C.ala / 2, b: C.avanti / 2, ...(g === lato ? {} : { fascia: true }) });
               nuovi.push({ c: qq(-lato * C.ala / 2, B / 2 + C.avanti / 2), f, s: sv, a: A / 2 - C.ala / 2, b: C.avanti / 2, fascia: true });
@@ -1677,7 +1755,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
             if (!cappellaCiSta()) { lotti.splice(lotti.length - nuovi.length, nuovi.length); continue; }
             const r0 = edificioK(palazzo, { u: cB[0], v: cB[1], fu: f[0], fv: f[1], quota: piano - 0.15, misure: { ...M, lato } });
             edificiFatti.add('palazzo');
-            palazzoFatto = { c: cB, f, s: sv, M, L, stemma: r0?.stemma, colmo: r0?.colmo, forma };
+            palazzoFatto = { c: cB, f, s: sv, M, L, stemma: r0?.stemma, colmo: r0?.colmo, forma, lotti: nuovi };
             corteFatta.add(`palazzo${forma}`);
           }
         }
@@ -1816,6 +1894,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
       colloca('cappella', ['signore', 'armi', null], { largo: Math.max(4, Ec.largo * k), fondo: Math.max(5.5, Ec.fondo * k), piani });
     }
     if (!edificiFatti.has('cappella')) console.warn('[rocca] cappella non collocata', luogo.classe, luogo.id);
+    if (palazzoFatto?.forma === 'C' && galleria()) corteFatta.add('galleria');
     // Giardino murato (passo 10c): davanti al palazzo, col varco verso la sua facciata; se davanti non ci sta, di
     // fianco. Dalla misura della classe in giù, a passi di 2 m: dove la corte è stretta il giardino non c'è.
     // Solo nelle rocche delle città (richiesta dell'utente, 05/12/2026): nelle altre il cortile resta ordinato.
