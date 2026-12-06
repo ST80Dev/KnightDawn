@@ -6312,3 +6312,19 @@ erano vuoti (quindi non disegnati) ora hanno istanze. ms entro il rumore.
   - città, ambienti persi: lavatoio −3, orto −5, albero −6, altri ≤ 2.
 - **Headless**, città con corte e galleria (`centro=37160,27360`): chiamate 137 → 131, triangoli 592k → 594k, nessun
   errore.
+
+## Posa sicura di cavaliere e cavallo (06/12/2026) — fatto, misurato, da provare
+
+Difetto segnalato dall'utente: il cavallo compariva dentro il parapetto di una rampa. Niente griglia di punti sicuri
+su tutto il mondo (enorme, e gli interni di rocche e borghi si costruiscono al momento): una ricerca a Scena caricata.
+
+- **Cavaliere**: ogni spostamento passa da `posizionaCavaliere`, che corregge il punto chiesto con `posaSicura`: a
+  spirale (0,5 m fino a 10 m, poi 1 m fino a 40 m) il primo punto con le collisioni del movimento: dentro il blocco,
+  niente acqua profonda, pendenza naturale ≤ 35°, nessun ostacolo più alto di un gradino (0,4 m) entro 0,5 m.
+  Vale per avvio, caricamento, arrivo dalla Carta, uscita dai luoghi, F8, ritorno dopo lo scontro, anni di quiete.
+- **Cavallo**: `postoLibero` prova groppa, ventre, petto e testa (~2,6 m) con quota e gradino del movimento. Causa del
+  difetto: alcuni moduli (borgo) rendono il punto anche quando non lo spostano, e `postoLibero` lo contava come
+  ostacolo: vicino a un borgo nessun posto andava e il cavallo finiva nel ripiego «dietro il cavaliere», senza
+  controllo. Ora `posizionaAccanto` vuole un posto libero e raggiungibile (linea libera fino al cavaliere); se i posti
+  vicini non vanno, cerca a spirale con otto orientamenti. In sella il cavaliere si posa dove c'è posto per il cavallo.
+- **Controllo dopo la posa** (`controllaPosa`): se qualcosa resta incastrato, ricerca da capo; i conti in `kd.pose`.

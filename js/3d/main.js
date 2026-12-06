@@ -4635,9 +4635,64 @@ function ripristinaCavallo(sc) {
   cavallo.posizionaSeLibero(knight.stato.x + c.dx, knight.stato.z + c.dz, c.direzione);
 }
 
+// Posa sicura (difetto segnalato dall'utente: cavallo nato dentro il parapetto di una rampa). Ogni spostamento del
+// cavaliere passa da posizionaCavaliere: lì il punto chiesto si corregge con posaSicura, a spirale (0,5 m fino a 10 m,
+// poi 1 m fino a POSA.raggio), con le stesse collisioni del movimento: acqua profonda, pareti, ostacoli più alti di un
+// gradino. Il cavallo: in sella con la sua impronta (≈2,6 × 0,9 m, otto orientamenti); a piedi accanto e raggiungibile
+// (cavallo3d.posizionaAccanto). Dopo la posa un controllo: se resta incastrato, ricerca da capo e conta in kd.pose.
+const POSA = { raggio: 40, pendenza: 35, raggioCavaliere: 0.5, gradino: 0.4 };
+const pose = { quante: 0, spostate: 0, incastrate: 0, cavalloSenzaPosto: 0 };
+/** Il cavaliere può stare in (x, z) (coordinate del suolo)? */
+function liberoPerCavaliere(x, z) {
+  if (Math.max(Math.abs(x), Math.abs(z)) > suolo.half - 5) return false;
+  if (suolo.percorribile && !suolo.percorribile(x, z)) return false;
+  if ((suolo.getSlopeNaturale ?? suolo.getSlope)(x, z) > POSA.pendenza) return false;
+  const y = suolo.getHeight(x, z);
+  for (const o of ostacoli) {
+    if (o === cavallo) continue;
+    const q = o.spingiFuori(x, z, POSA.raggioCavaliere, y, POSA.gradino);
+    if (q && Math.hypot(q.x - x, q.z - z) > 1e-3) return false;
+  }
+  return true;
+}
+/** Il primo punto (x, z) dove `ok`, a spirale attorno al punto chiesto; null se non c'è entro POSA.raggio. */
+function cercaASpirale(x, z, ok) {
+  if (ok(x, z)) return { x, z };
+  for (let r = 0.5; r <= POSA.raggio; r += r < 10 ? 0.5 : 1) {
+    const n = Math.max(8, Math.ceil(2 * Math.PI * r / (r < 10 ? 0.5 : 1)));
+    for (let i = 0; i < n; i++) {
+      const t = i / n * 2 * Math.PI, px = x + Math.sin(t) * r, pz = z + Math.cos(t) * r;
+      if (ok(px, pz)) return { x: px, z: pz };
+    }
+  }
+  return null;
+}
+/** Dove posare il cavaliere (in sella: anche il cavallo, orientato) vicino a (x, z) del suolo. */
+function posaSicura(x, z, direzione, inSella) {
+  let dir = direzione;
+  const ok = !inSella ? liberoPerCavaliere : (a, b) => {
+    if (!liberoPerCavaliere(a, b)) return false;
+    for (const i of [0, 1, -1, 2, -2, 3, -3, 4]) {
+      const d = direzione + i * Math.PI / 4;
+      if (cavallo.postoLibero(a, b, d)) { dir = d; return true; }
+    }
+    return false;
+  };
+  const p = cercaASpirale(x, z, ok) ?? (inSella ? cercaASpirale(x, z, liberoPerCavaliere) : null);
+  return p ? { ...p, direzione: dir } : { x, z, direzione };
+}
+
 /** Mette il cavaliere in (x, z) locali della Scena attuale; lo crea la prima volta. */
 function posizionaCavaliere(x, z, direzione) {
   x += scostamento.x; z += scostamento.z;
+  {
+    const inSella = !!(Knight.inSella && cavallo);
+    const p = posaSicura(x, z, direzione, inSella);
+    pose.quante++;
+    if (Math.hypot(p.x - x, p.z - z) > 1e-3) pose.spostate++;
+    ({ x, z } = p);
+    if (inSella) direzione = p.direzione;
+  }
   if (!knight) {
     knight = createKnight(suolo, { x, z, direzione }, ostacoli, abitoPerRango(rangoDaVedere()));
     scene.add(knight.object);
@@ -4660,14 +4715,29 @@ function posizionaCavaliere(x, z, direzione) {
     if (Knight.inSella) {                  // in sella si arriva in sella: il cavallo dove sta il cavaliere
       cavallo.posiziona(knight.stato.x, knight.stato.z, knight.stato.direzione);
       knight.aggiornaSella(0, cavallo.sella());
-    } else cavallo.posizionaAccanto(knight.stato);
+    } else if (!cavallo.posizionaAccanto(knight.stato)) pose.cavalloSenzaPosto++;
     if (!ostacoli.includes(cavallo)) ostacoli.push(cavallo);
   }
+  controllaPosa();
   if (cam) {
     if (modoCamera === 'libera') cambiaModoCamera();
     cam.riattiva();
   }
   precompilaScena();                       // cavaliere e cavallo (nati qui) compilati prima del primo disegno
+}
+
+/** Dopo la posa: cavaliere (e cavallo) non incastrati; altrimenti una seconda ricerca, e il conto in kd.pose. */
+function controllaPosa() {
+  const k = knight.stato;
+  const cavOk = !cavallo || Knight.inSella || cavallo.postoLibero(cavallo.stato.x, cavallo.stato.z, cavallo.stato.direzione);
+  if (liberoPerCavaliere(k.x, k.z) && cavOk) return;
+  pose.incastrate++;
+  if (!liberoPerCavaliere(k.x, k.z)) {
+    const p = cercaASpirale(k.x, k.z, liberoPerCavaliere);
+    if (p) { Object.assign(k, { x: p.x, z: p.z }); knight.update(0, { avanti: 0, gira: 0, giroMouse: 0, corsa: false, camminata: false }); }
+    _prec.x = k.x; _prec.y = k.y; _prec.z = k.z;
+  }
+  if (cavallo && !Knight.inSella) cavallo.posizionaAccanto(k);
 }
 
 const NOMI_CLASSI = { minore: 'rocca minore', casata: 'castello di casata', maggiore: 'sede maggiore', citta: 'città' };
@@ -4936,7 +5006,7 @@ async function init() {
     get vegetazione() { return vegetazione; }, get cavallo() { return cavallo; }, get ponti() { return ponti; },
     get legnaBlocco() { return legnaBlocco; }, get fuocoCampo() { return fuocoCampo; },
     compagni3d,                              // G5: il seguito nella Scena (misure dalla console)
-    caricaScena, posizionaCavaliere, minimappa,
+    caricaScena, posizionaCavaliere, minimappa, pose, liberoPerCavaliere,
     /** Viaggio sulla Carta (G2): kd.viaggio.proponi(kd.mete()[i]) dalla console. */
     get viaggio() { return viaggio; }, get cammino() { return camminoCarta; }, eventiViaggio: EVENTI_VIAGGIO,
     /** Eventi a piedi o in sella (kind 'scena'): kd.eventoScena() ne pesca uno qui, kd.eventoScena('id') lo forza. */

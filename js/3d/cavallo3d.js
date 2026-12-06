@@ -679,16 +679,27 @@ export function createCavallo(terrain, ostacoli = []) {
   function postoLibero(x, z, direzione) {
     if (!dentro(x, z)) return false;
     const sd = Math.sin(direzione), cd = Math.cos(direzione);
-    for (const k of [-1, 0, 1]) {
+    for (const k of [-1, 0, 1, 1.9]) {                  // groppa, ventre, petto, testa: ~2,6 m di impronta
       const px = x + sd * cfg.semiAsse * 1.2 * k, pz = z + cd * cfg.semiAsse * 1.2 * k;
       if (terrain.percorribile && !terrain.percorribile(px, pz)) return false;
       if (terrain.getSlope(px, pz) > cfg.pendenzaMax) return false;
-      for (const o of ostacoli) if (o !== self && o.spingiFuori(px, pz, cfg.raggio + 0.15)) return false;
+      // Spinto davvero (alcuni moduli rendono il punto anche se non lo spostano: vicino a un borgo tutto pareva occupato
+      // e il cavallo finiva nel ripiego, dentro il parapetto), con la quota e il gradino del movimento.
+      const h = terrain.getHeight(px, pz);
+      for (const o of ostacoli) {
+        if (o === self) continue;
+        const q = o.spingiFuori(px, pz, cfg.raggio + 0.15, h, cfg.gradino);
+        if (q && (Math.abs(q.x - px) > 1e-3 || Math.abs(q.z - pz) > 1e-3)) return false;
+      }
     }
     return true;
   }
 
-  /** Mette il cavallo accanto al cavaliere (a sinistra, poi a destra, dietro…), con la sua stessa direzione. */
+  /**
+   * Mette il cavallo accanto al cavaliere (a sinistra, poi a destra, dietro…), con la sua stessa direzione, in un posto
+   * libero e da cui raggiunge il cavaliere (niente parapetto o muro in mezzo). Se nessuno dei posti vicini va, cerca a
+   * spirale (passo 0,5 m, fino a 40 m) provando otto orientamenti. Vero se ha trovato posto.
+   */
   function posizionaAccanto(k) {
     const sd = Math.sin(k.direzione), cd = Math.cos(k.direzione);
     const a = cfg.accanto;
@@ -697,14 +708,37 @@ export function createCavallo(terrain, ostacoli = []) {
     let scelto = null;
     for (const [lx, lz] of prove) {
       const x = k.x + lx * cd + lz * sd, z = k.z - lx * sd + lz * cd;
-      if (postoLibero(x, z, k.direzione)) { scelto = { x, z }; break; }
+      if (postoLibero(x, z, k.direzione) && lineaLibera(x, z, k.x, k.z)) { scelto = { x, z, direzione: k.direzione }; break; }
     }
-    if (!scelto) scelto = { x: k.x - 3.2 * sd, z: k.z - 3.2 * cd };   // ripiego: dietro il cavaliere
+    if (!scelto) scelto = cercaPosto(k.x, k.z, k, true) ?? cercaPosto(k.x, k.z, k, false);
+    const trovato = !!scelto;
+    if (!scelto) scelto = { x: k.x - 3.2 * sd, z: k.z - 3.2 * cd, direzione: k.direzione };   // ripiego: dietro il cavaliere
     stato.x = scelto.x;
     stato.z = scelto.z;
-    stato.direzione = k.direzione;
+    stato.direzione = scelto.direzione;
     azzera();
     posa(0, true);
+    return trovato;
+  }
+  /**
+   * Il primo posto libero a spirale attorno a (x, z): passo 0,5 m fino a 10 m, poi 1 m fino a 40; otto orientamenti
+   * (prima quello del cavaliere). Almeno 1,8 m dal cavaliere `k`; con `raggiunge`, linea libera fino a lui.
+   */
+  function cercaPosto(x, z, k, raggiunge) {
+    const dirs = [0, 1, -1, 2, -2, 3, -3, 4].map((i) => angolo(k.direzione + i * Math.PI / 4));
+    for (let r = 0.5; r <= 40; r += r < 10 ? 0.5 : 1) {
+      const n = Math.max(8, Math.ceil(2 * Math.PI * r / (r < 10 ? 0.5 : 1)));
+      for (let i = 0; i < n; i++) {
+        const t = i / n * 2 * Math.PI, px = x + Math.sin(t) * r, pz = z + Math.cos(t) * r;
+        if (Math.hypot(px - k.x, pz - k.z) < 1.8) continue;
+        for (const d of dirs) {
+          if (!postoLibero(px, pz, d)) continue;
+          if (raggiunge && !lineaLibera(px, pz, k.x, k.z)) break;
+          return { x: px, z: pz, direzione: d };
+        }
+      }
+    }
+    return null;
   }
 
   /** Fermo, al passo, a seguire da capo (nuova Scena, ricomparsa). */
@@ -1291,7 +1325,7 @@ export function createCavallo(terrain, ostacoli = []) {
   }
 
   const api = {
-    object, cfg, stato, update, posizionaAccanto, spingiFuori, fischia, sella, aggiornaRedini,
+    object, cfg, stato, update, posizionaAccanto, spingiFuori, fischia, sella, aggiornaRedini, postoLibero,
     /** Il cavallo in (x, z) con la direzione data, se lì c'è posto (ripresa dal salvataggio); false altrimenti. */
     posizionaSeLibero(x, z, direzione) {
       if (![x, z, direzione].every(Number.isFinite) || !postoLibero(x, z, direzione)) return false;
