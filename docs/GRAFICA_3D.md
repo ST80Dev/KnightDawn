@@ -178,6 +178,8 @@ Maestro.
   - vessillo grande sul mastio;
   - i drappi sopra le porte restano appesi e quasi fermi, scostandosi appena dal muro.
 
+  Il ritmo è rallentato il 6/12/2026 (l'utente: «vibrano troppo velocemente»), con tutti i valori nella tabella
+  `STOFFA`: col vento teso un'onda ogni ~2,5 s, in bonaccia ~7 s; raffiche che cambiano in ~28 s; meno onde lungo la stoffa.
   Altezze delle aste fra 0,8 e 1,2 volte. Tele 8×6 segmenti. Chiamate invariate; +~95 triangoli per vessillo
   (rocca 598 → 601 mila nel blocco).
 

@@ -180,6 +180,15 @@ export const TIPI_CASA = {
   rurale:  { largo: [8, 11], fondo: [6.5, 8], piani: [1, 2], intonaco: 0.35 },
 };
 
+/**
+ * Palazzo come complesso (rocca3d.js lo chiede con `misure.forma`): ala (fondo, m), quanto sporge in avanti dalla
+ * facciata, piani delle ali, torre in testa all'ala (lato, L), profondità del portico (L), fontana (m dal fondo del cortile, U).
+ */
+export const PALAZZO_COMPLESSO = {
+  L: { ala: 7, avanti: 16, piani: 2, torre: 7, portico: 2.6 },
+  U: { ala: 7.5, avanti: 18, piani: 3, fontana: 5 },
+};
+
 /** Edifici nominati: misure (largo × fondo, m), piani, materiale delle pareti. */
 export const EDIFICI = {
   stalla:    { nome: 'Stalla', largo: 14, fondo: 7, piani: 1, intonaco: false, recinto: 8, copertura: 'paglia',
@@ -1275,7 +1284,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     const pav = r.pavimento, fr = [c[0] + f[0] * b, c[1] + f[1] * b], yT = pav + PIANO;
     const su = (t, o = 0.04) => [fr[0] + s[0] * t + f[0] * o, fr[1] + s[1] * t + f[1] * o];
     const pt = (t, d) => [c[0] + s[0] * t + f[0] * d, c[1] + s[1] * t + f[1] * d];
-    const latoTorre = rnd() < 0.5 ? -1 : 1;                  // la torretta da una parte, la loggia dall'altra
+    const latoTorre = E.lato ?? (rnd() < 0.5 ? -1 : 1);      // la torretta (o l'ala della L) da una parte, la loggia dall'altra
     const loggiaDa = -latoTorre * (a - 0.6), loggiaA = -latoTorre * 2.9;   // loggia: metà facciata, fino alla scalinata
     const inLoggia = (t) => scalinata && Math.min(loggiaDa, loggiaA) - 0.5 <= t && t <= Math.max(loggiaDa, loggiaA) + 0.5;
     // Finestre: bifore al piano nobile, finestre piccole al piano terra, quadrate sopra.
@@ -1320,7 +1329,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     if (scalinata) {
       // Scalinata in asse: pianerottolo davanti al portale del piano nobile, rampa di gradini che scende dritta verso il
       // cortile, parapetti pieni sui due lati. I gradini sono pezzi veri (alzata ~0,2 m).
-      const W = 2.8, D = 1.8, nG = Math.round(PIANO / 0.2), pedata = 0.32, Ls = nG * pedata;
+      const W = E.forma === 'U' ? 5 : 2.8, D = 1.8, nG = Math.round(PIANO / 0.2), pedata = 0.32, Ls = nG * pedata;
       const pian = [[-W / 2 - 0.3, b], [W / 2 + 0.3, b], [W / 2 + 0.3, b + D], [-W / 2 - 0.3, b + D]].map(([t, d]) => pt(t, d));
       parti.pietra.push(segna(prisma(q4(pian), q4(pian), pav - 0.5, yT), { sporco: 1 }));
       for (let g = 0; g < nG; g++) {                                     // gradini, dall'alto in basso
@@ -1349,34 +1358,12 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       }
       sagome.push(prisma(q4(pian), q4(pian), pav - 0.5, yT));
       r.soglia = undefined;                                              // il portale ha già la sua cornice
-      // Loggia: pilastri a ~2,4 m dalla facciata e terrazza sopra, col parapetto.
-      const t0 = Math.min(loggiaDa, loggiaA), t1 = Math.max(loggiaDa, loggiaA), prof = 2.4;
-      const nP = Math.max(2, Math.round((t1 - t0) / 3));
-      for (let i = 0; i <= nP; i++) {
-        const t = t0 + (t1 - t0) * i / nP, Rp = rett(pt(t, b + prof), s, f, 0.28, 0.28);
-        parti.pietra.push(prisma(q4(Rp), q4(Rp), pav - 0.3, yT - 0.35));
-        const q = pt(t, b + prof);
-        scatole.push({ cu: q[0], cv: q[1], au: s[0], av: s[1], hl: 0.3, hw: 0.3 });
-      }
-      // Archi a tutto sesto fra i pilastri: per ogni campata conci dall'arco fino sotto la terrazza (arco e pennacchi).
-      for (let i = 0; i < nP; i++) {
-        const ta = t0 + (t1 - t0) * i / nP + 0.28, tb = t0 + (t1 - t0) * (i + 1) / nP - 0.28, rA = (tb - ta) / 2, tm = (ta + tb) / 2;
-        const yI = Math.min(yT - 0.4 - rA, yT - 0.9), NA = 6;
-        for (let kk = 0; kk < NA; kk++) {
-          const a0 = Math.PI * kk / NA, a1 = Math.PI * (kk + 1) / NA;
-          const x0 = tm - Math.cos(a0) * rA, x1 = tm - Math.cos(a1) * rA, y0 = yI + Math.sin(a0) * rA, y1 = yI + Math.sin(a1) * rA;
-          const Ra = [[x0, b + prof - 0.25], [x1, b + prof - 0.25], [x1, b + prof + 0.25], [x0, b + prof + 0.25]].map(([t, d]) => pt(t, d));
-          parti.pietra.push(prisma(q4(Ra), q4(Ra), yT - 0.38, [y0, y1, y1, y0]));   // intradosso inclinato lungo l'arco
-        }
-      }
-      const Rl = [[t0 - 0.3, b], [t1 + 0.3, b], [t1 + 0.3, b + prof + 0.3], [t0 - 0.3, b + prof + 0.3]].map(([t, d]) => pt(t, d));
-      parti.pietra.push(prisma(q4(Rl), q4(Rl), yT - 0.4, yT));
-      const Rq = [[t0 - 0.3, b + prof + 0.05], [t1 + 0.3, b + prof + 0.05], [t1 + 0.3, b + prof + 0.3], [t0 - 0.3, b + prof + 0.3]].map(([t, d]) => pt(t, d));
-      parti.pietra.push(prisma(q4(Rq), q4(Rq), yT, yT + 0.9));
-      sagome.push(prisma(q4(Rl), q4(Rl), yT - 0.4, yT + 0.9));
+      // Loggia: pilastri a ~2,4 m dalla facciata e terrazza sopra, col parapetto (non nel palazzo a U: lì le arcate).
+      if (!E.forma || E.forma === 'L') arcata(pt, s, f, b, Math.min(loggiaDa, loggiaA), Math.max(loggiaDa, loggiaA), 2.4, pav, yT);
     }
-    // Torretta tonda su uno spigolo della facciata, più alta del tetto, con il tetto a cono.
-    {
+    if (E.forma) complesso(c, s, f, a, b, E, pav, yT, r, latoTorre, pt, quota);
+    // Torretta tonda su uno spigolo della facciata, più alta del tetto, con il tetto a cono (non nei complessi).
+    if (!E.forma) {
       const rT = 1.7, q = pt(latoTorre * (a - 0.2), b - 0.2), top = r.colmo + 2.2;
       const cil = new THREE.CylinderGeometry(rT, rT, top - pav + 0.5, 12);
       cil.translate(...P(q[0], q[1], (top + pav - 0.5) / 2));
@@ -1395,6 +1382,83 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       sagome.push(prisma(q4(rett(q, s, f, rT, rT)), q4(rett(q, s, f, rT, rT)), pav - 0.5, top + 3));
     }
     return r;
+  }
+
+  /**
+   * Arcata come la loggia del palazzo: pilastri e archi a tutto sesto lungo t0…t1 (asse s del riferimento `pt(t, d)`), a
+   * `prof` m davanti al muro (d = b), da y0 fino al solaio a yT; `parapetto` sul solaio; `collide`: pilastri come ostacoli.
+   */
+  function arcata(pt, s, f, b, t0, t1, prof, y0, yT, parapetto = true, collide = true) {
+    const nP = Math.max(2, Math.round((t1 - t0) / 3));
+    for (let i = 0; i <= nP; i++) {
+      const t = t0 + (t1 - t0) * i / nP, q = pt(t, b + prof), Rp = rett(q, s, f, 0.28, 0.28);
+      parti.pietra.push(prisma(q4(Rp), q4(Rp), y0 - 0.3, yT - 0.35));
+      if (collide) scatole.push({ cu: q[0], cv: q[1], au: s[0], av: s[1], hl: 0.3, hw: 0.3 });
+    }
+    // Archi a tutto sesto fra i pilastri: per ogni campata conci dall'arco fino sotto il solaio (arco e pennacchi).
+    for (let i = 0; i < nP; i++) {
+      const ta = t0 + (t1 - t0) * i / nP + 0.28, tb = t0 + (t1 - t0) * (i + 1) / nP - 0.28, rA = (tb - ta) / 2, tm = (ta + tb) / 2;
+      const yI = Math.min(yT - 0.4 - rA, yT - 0.9), NA = 6;
+      for (let kk = 0; kk < NA; kk++) {
+        const a0 = Math.PI * kk / NA, a1 = Math.PI * (kk + 1) / NA;
+        const x0 = tm - Math.cos(a0) * rA, x1 = tm - Math.cos(a1) * rA, yy0 = yI + Math.sin(a0) * rA, yy1 = yI + Math.sin(a1) * rA;
+        const Ra = [[x0, b + prof - 0.25], [x1, b + prof - 0.25], [x1, b + prof + 0.25], [x0, b + prof + 0.25]].map(([t, d]) => pt(t, d));
+        parti.pietra.push(prisma(q4(Ra), q4(Ra), yT - 0.38, [yy0, yy1, yy1, yy0]));   // intradosso inclinato lungo l'arco
+      }
+    }
+    const Rl = [[t0 - 0.3, b], [t1 + 0.3, b], [t1 + 0.3, b + prof + 0.3], [t0 - 0.3, b + prof + 0.3]].map(([t, d]) => pt(t, d));
+    parti.pietra.push(prisma(q4(Rl), q4(Rl), yT - 0.4, yT));
+    if (parapetto) {
+      const Rq = [[t0 - 0.3, b + prof + 0.05], [t1 + 0.3, b + prof + 0.05], [t1 + 0.3, b + prof + 0.3], [t0 - 0.3, b + prof + 0.3]].map(([t, d]) => pt(t, d));
+      parti.pietra.push(prisma(q4(Rq), q4(Rq), yT, yT + 0.9));
+    }
+    sagome.push(prisma(q4(Rl), q4(Rl), yT - 0.4, yT + (parapetto ? 0.9 : 0)));
+  }
+
+  /**
+   * Palazzo come complesso (richiesta dell'utente, 06/12/2026: «a volte un vero castello con archi e diversi edifici
+   * collegati»; PALAZZO_COMPLESSO). 'L': un'ala che sporge in avanti dal lato `latoTorre`, col portico ad archi sul lato
+   * verso il cortile e la torre della scala nell'angolo interno. 'U': due ali, cortile d'onore lastricato con la fontana,
+   * arcate sovrapposte (portico e loggia del piano nobile) sulla facciata ai lati della scalinata.
+   */
+  function complesso(c, s, f, a, b, E, pav, yT, r, latoTorre, pt, quota) {
+    const C = PALAZZO_COMPLESSO[E.forma], aW = C.ala, aL = C.avanti;
+    const ala = (sg, lungo = aL) => {
+      const cA = pt(sg * (a - aW / 2), b + lungo / 2), fA = [-s[0] * sg, -s[1] * sg], sA = [-fA[1], fA[0]];
+      corpo({ c: cA, f: fA, largo: lungo, fondo: aW, piani: C.piani, intonaco: false, quota, porta: false, retro: false,
+        legno: false, copertura: E.copertura });
+      return { ptA: (t, d) => [cA[0] + sA[0] * t + fA[0] * d, cA[1] + sA[1] * t + fA[1] * d], sA, fA };
+    };
+    if (E.forma === 'L') {
+      // L'ala, poi la torre quadra in testa (più alta del palazzo, tetto a padiglione), il portico lungo l'ala e la torre.
+      const { ptA, sA, fA } = ala(latoTorre, aL - C.torre);
+      const tq = pt(latoTorre * (a - aW / 2), b + aL - C.torre / 2);
+      corpo({ c: tq, f: fA, largo: C.torre, fondo: aW, piani: E.piani + 1, intonaco: false, quota, porta: false, retro: false,
+        legno: false, copertura: 'lastre', formaTetto: 'padiglione' });
+      const L0 = aL - C.torre;                                        // ptA: t lungo f del palazzo, centrato sull'ala
+      const verso = Math.sign(sA[0] * f[0] + sA[1] * f[1]) || 1;     // t crescente = lontano dalla facciata
+      const ta = verso * (-L0 / 2 + 0.6), tb = verso * (L0 / 2 + C.torre - 0.6);
+      arcata(ptA, sA, fA, aW / 2, Math.min(ta, tb), Math.max(ta, tb), C.portico, pav, yT);
+    } else {
+      ala(-1); ala(1);
+      const lib = a - aW;                                             // mezza larghezza del cortile d'onore
+      const sc = 5 / 2 + 0.9;                                         // scalinata larga e i suoi parapetti
+      for (const sg of [-1, 1]) {
+        const t0 = sg > 0 ? sc : -lib + 0.4, t1 = sg > 0 ? lib - 0.4 : -sc;
+        arcata(pt, s, f, b, t0, t1, 2.4, pav, yT, false);             // portico
+        arcata(pt, s, f, b, t0, t1, 2.4, yT, yT + PIANO, true, false); // loggia del piano nobile
+      }
+      // Cortile d'onore lastricato e fontana: vasca ottagonale, colonnina e tazza.
+      const Rc = [[-lib, b], [lib, b], [lib, b + aL], [-lib, b + aL]].map(([t, d]) => pt(t, d));
+      parti.pietra.push(segna(prisma(q4(Rc), q4(Rc), pav - 0.1, pav + 0.19), { tinta: [0.86, 0.85, 0.82] }));
+      const q = pt(0, b + aL - C.fontana);
+      const vasca = new THREE.CylinderGeometry(1.7, 1.8, 0.65, 8); vasca.translate(...P(...q, pav + 0.5));
+      const acqua = new THREE.CylinderGeometry(1.5, 1.5, 0.05, 8); acqua.translate(...P(...q, pav + 0.75));
+      const col = new THREE.CylinderGeometry(0.22, 0.3, 1.5, 8); col.translate(...P(...q, pav + 1.4));
+      const tazza = new THREE.CylinderGeometry(0.7, 0.3, 0.3, 8); tazza.translate(...P(...q, pav + 2.2));
+      parti.pietra.push(segna(vasca, { sporco: 1 }), segna(acqua, { tinta: [0.42, 0.5, 0.58] }), col, tazza);
+      scatole.push({ cu: q[0], cv: q[1], au: s[0], av: s[1], hl: 1.8, hw: 1.8, cima: pav + 0.85 });
+    }
   }
 
   function tettoia(c, f, largo, fondo, gronda, quota = null) {

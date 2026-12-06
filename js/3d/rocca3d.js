@@ -10,7 +10,7 @@
 // Da qui vengono anche le geometrie e le collisioni che il borgo (borgo3d.js) usa per la sua cinta.
 
 import * as THREE from 'three';
-import { creaKit, siToccano, EDIFICI, completaPezzi, creaPiedeMura, piedeDelMuro } from './edifici3d.js';
+import { creaKit, siToccano, EDIFICI, PALAZZO_COMPLESSO, completaPezzi, creaPiedeMura, piedeDelMuro } from './edifici3d.js';
 import { dipingiStemma } from './knight3d.js';
 import { SMALTI } from '../mondo/fazioni.js';
 import { trattiStrade } from '../mondo/strade.js';
@@ -439,6 +439,21 @@ export function distanzaContorno(P, u, v) {
   return Math.sqrt(d2);
 }
 
+/** Distanza (m) del punto dal rettangolo orientato { c, s, f, a, b } (a lungo s, b lungo f): negativa dentro. */
+export function distanzaLotto(u, v, L) {
+  const du = u - L.c[0], dv = v - L.c[1];
+  const x = Math.abs(du * L.s[0] + dv * L.s[1]) - L.a, y = Math.abs(du * L.f[0] + dv * L.f[1]) - L.b;
+  return Math.hypot(Math.max(x, 0), Math.max(y, 0)) + Math.min(Math.max(x, y), 0);
+}
+/** Distanza (m) dalla scatola di collisione { cu, cv, au, av, hl, hw }: negativa dentro. */
+export const distanzaScatola = (u, v, S) => distanzaLotto(u, v, { c: [S.cu, S.cv], s: [S.au, S.av], f: [-S.av, S.au], a: S.hl, b: S.hw });
+/** Distanza (m) dal segmento A–B. */
+export function distanzaSegmento(u, v, A, B) {
+  const eu = B[0] - A[0], ev = B[1] - A[1], l2 = eu * eu + ev * ev;
+  const t = l2 > 0 ? clamp(((u - A[0]) * eu + (v - A[1]) * ev) / l2, 0, 1) : 0;
+  return Math.hypot(u - A[0] - eu * t, v - A[1] - ev * t);
+}
+
 /** Area con segno (> 0: vertici in senso antiorario nel piano u, v). */
 export function areaPoligono(P) {
   let a = 0;
@@ -657,6 +672,17 @@ const _materialiStendardo = new Map();
 let _materialeAsta = null;
 // Tempo condiviso da tutte le stoffe: lo aggiorna onBeforeRender della prima che si disegna (niente main.js).
 const UNIFORMI_STOFFA = { uTempoStoffa: { value: 0 } };
+// Ritmo della stoffa, tutto qui (segnalazione dell'utente, 06/12/2026: «vibrano troppo velocemente al vento»).
+// Stoffa pesante: con vento teso un'onda ogni ~2,5 s, in bonaccia ~7 s; raffiche che cambiano in 20–30 s.
+const STOFFA = {
+  vento: { lento: [0.021, 0.057], raffica: 0.22, peso: 0.12 },  // rad/s delle due onde lente del vento e delle raffiche
+  onde: { bonaccia: 0.9, teso: 2.5 },        // rad/s delle onde sul vessillo (dalla bonaccia al vento teso)
+  numero: { bonaccia: 3.2, teso: 4.0 },      // onde lungo la stoffa (rad dall'asta alla coda)
+  ampiezza: { bonaccia: 0.03, teso: 0.09 },  // × lunghezza della stoffa, al lembo libero
+  gonfalone: { onde: [0.6, 1.6], numero: 3.0, ampiezza: [0.02, 0.045], dondolo: 0.45 },
+  drappo: 0.35,                              // rad/s del drappo alle mura
+};
+const g3 = (x) => x.toFixed(3);              // numero per il GLSL
 const aggiornaTempoStoffa = () => { UNIFORMI_STOFFA.uTempoStoffa.value = (performance.now() / 1000) % 3600; };
 const STOFFA_GLSL = /* glsl */`
 attribute vec4 iForma;            // forma, fase, larghezza (lungo la stoffa), altezza (attraverso)
@@ -664,8 +690,8 @@ uniform float uTempoStoffa;
 varying vec3 vStoffa;             // s (0 al lato attaccato, 1 al lembo libero), b (attraverso), forma
 float kdVento(float fase) {       // 0 bonaccia … 1 vento teso: lento e variabile, con raffiche per asta
   float t = uTempoStoffa;
-  float v = 0.42 + 0.33 * sin(t * 0.021 + 0.7) + 0.22 * sin(t * 0.057 + 2.1);
-  return clamp(v + 0.12 * sin(t * 0.37 + fase * 1.7), 0.0, 1.0);
+  float v = 0.42 + 0.33 * sin(t * ${g3(STOFFA.vento.lento[0])} + 0.7) + 0.22 * sin(t * ${g3(STOFFA.vento.lento[1])} + 2.1);
+  return clamp(v + ${g3(STOFFA.vento.peso)} * sin(t * ${g3(STOFFA.vento.raffica)} + fase * 1.7), 0.0, 1.0);
 }
 vec3 kdStoffa(float s, float b) {
   float forma = iForma.x, fase = iForma.y, L = iForma.z, A = iForma.w, t = uTempoStoffa;
@@ -675,21 +701,21 @@ vec3 kdStoffa(float s, float b) {
     float a0 = mix(0.16, 1.45, k) + (forma > 1.5 ? 0.06 : 0.0), c = (1.0 - k) * 0.55 + 0.12 + 0.001;
     float x = L * (cos(a0 - c * s) - cos(a0)) / c;
     float y = -L * (sin(a0) - sin(a0 - c * s)) / c;
-    float ph = s * (5.0 + 2.0 * k) - t * (1.4 + 4.6 * k) + fase + b * 0.9;
-    float am = L * (0.03 + 0.11 * k) * pow(s, 0.75) + (1.0 - k) * 0.09 * s;
+    float ph = s * mix(${g3(STOFFA.numero.bonaccia)}, ${g3(STOFFA.numero.teso)}, k) - t * mix(${g3(STOFFA.onde.bonaccia)}, ${g3(STOFFA.onde.teso)}, k) + fase + b * 0.6;
+    float am = L * mix(${g3(STOFFA.ampiezza.bonaccia)}, ${g3(STOFFA.ampiezza.teso)}, k) * pow(s, 0.75) + (1.0 - k) * 0.09 * s;
     float z = am * sin(ph) + (1.0 - k) * 0.05 * sin(b * 9.0 + s * 3.0 + fase);
     y += am * 0.3 * k * cos(ph);
     return vec3(0.07 + x, -b * A + y, z);
   }
   if (forma < 2.5) {
     // Gonfalone: pende dalla traversa (s in giù); il vento lo spinge indietro e lo fa ondeggiare.
-    float be = k * 0.42 * s + 0.05 * sin(t * 0.8 + fase);
-    float ph = s * 4.0 - t * (1.1 + 3.0 * k) + b * 2.2 + fase;
-    float z = s * L * sin(be) + L * (0.02 + 0.05 * k) * s * sin(ph);
+    float be = k * 0.42 * s + 0.05 * sin(t * ${g3(STOFFA.gonfalone.dondolo)} + fase);
+    float ph = s * ${g3(STOFFA.gonfalone.numero)} - t * mix(${g3(STOFFA.gonfalone.onde[0])}, ${g3(STOFFA.gonfalone.onde[1])}, k) + b * 1.5 + fase;
+    float z = s * L * sin(be) + L * mix(${g3(STOFFA.gonfalone.ampiezza[0])}, ${g3(STOFFA.gonfalone.ampiezza[1])}, k) * s * sin(ph);
     return vec3((b - 0.5) * A, -s * L * cos(be), 0.14 + z);
   }
   // Drappo alle mura: appeso, quasi fermo; il fondo si scosta appena dal muro (mai dentro).
-  float z = s * s * (0.03 + 0.06 * k) * (0.6 + 0.4 * sin(t * 0.6 + fase + b * 2.5));
+  float z = s * s * (0.03 + 0.06 * k) * (0.6 + 0.4 * sin(t * ${g3(STOFFA.drappo)} + fase + b * 2.5));
   return vec3((b - 0.5) * A, -s * L, z);
 }
 vec2 kdSB(vec3 p) {               // il piano di base è 1×1: x lungo, y attraverso (in alto 0) o, ruotato, il contrario
@@ -1489,10 +1515,12 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
   const corteFatta = new Set();                  // giardino, orto e pertinenze davvero costruiti (F3 e prove)
   const cavalliCortile = [];                     // cavalli del recinto (cavalliFermi, dopo il kit)
   const misureCortile = { lastrico: 0, recinto: 0, cavalli: 0, campo: 0, albero: 0, muri: 0 };
+  let lottiRocca = [], corridoiRocca = [];      // per liberoAlberi (vegetazione3d.js)
   const posati = {};                             // tipo → { u, v, fu, fv, misure } (il cortile vivo si mette accanto)
   const edificioK = (tipo, o) => { posati[tipo] = o; return kit.edificio(tipo, o); };
   {
     const lotti = [mastioL];
+    lottiRocca = lotti;
     const passaggio = [gm[0] - gn[0] * (PORTA.profondita - SPOR + 4), gm[1] - gn[1] * (PORTA.profondita - SPOR + 4)];
     // Zona: 'armi' davanti al muro interno, 'signore' dietro (con le corti); null ovunque (cinta senza muro interno).
     let zona = null;
@@ -1502,6 +1530,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
     const corridoi = !corti ? [[passaggio, [0, 0]]]
       : CORTI.muro ? [[passaggio, [corti.uC + 2, corti.vg]], [[corti.uC - 2, corti.vg], [corti.uC - 8, corti.vg]]]
         : [[passaggio, [corti.uC - 2, corti.vg]]];
+    corridoiRocca = corridoi;
     const nelCorridoio = (u, v) => corridoi.some(([a, b]) => {
       const du = b[0] - a[0], dv = b[1] - a[1], l2 = du * du + dv * dv || 1;
       const t = clamp(((u - a[0]) * du + (v - a[1]) * dv) / l2, 0, 1);
@@ -1603,6 +1632,56 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
         }
         return false;
       };
+      // Complesso (richiesta dell'utente, 06/12/2026: cortili spogli, «a volte un vero castello con archi e diversi edifici
+      // collegati»): casata a L, maggiore e città a U (se non entra, a L), poi il palazzo semplice di prima. Solo contro le
+      // mura, sul lato più lontano dalla porta; si tiene solo se dopo resta posto per la cappella (garantita).
+      const Ec = EDIFICI.cappella;
+      const cappellaCiSta = () => {
+        const ca = Ec.largo * 0.85 / 2, cb = (Ec.fondo * 0.85 + PASSAGGI.porta) / 2, zona0 = zona;
+        zona = null;
+        const us = P.map((q) => q[0]), vs = P.map((q) => q[1]);
+        try {
+          for (let u = Math.min(...us); u <= Math.max(...us); u += 2) for (let v = Math.min(...vs); v <= Math.max(...vs); v += 2) {
+            for (const f of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (libero({ c: [u, v], f, s: [-f[1], f[0]], a: ca, b: cb })) return true;
+          }
+          return false;
+        } finally { zona = zona0; }
+      };
+      const forme = luogo.classe === 'casata' ? ['L'] : luogo.classe === 'maggiore' || luogo.classe === 'citta' ? ['U', 'L'] : [];
+      for (const forma of forme) {
+        if (palazzoFatto) break;
+        const C = PALAZZO_COMPLESSO[forma], M = { largo: E0.largo, fondo: E0.fondo, piani: E0.piani, forma };
+        const ext = C.avanti + 4, B = M.fondo, A = M.largo, lato = kit.rnd() < 0.5 ? -1 : 1;   // lato dell'ala nella L
+        for (const { i } of latiFondo) {
+          if (palazzoFatto) break;
+          const A0 = P[i], B0 = P[(i + 1) % N], l = Math.hypot(B0[0] - A0[0], B0[1] - A0[1]);
+          if (l < A + 2 * (RT + 1.5)) continue;
+          const n = normaleLato(A0, B0, verso), t = [(B0[0] - A0[0]) / l, (B0[1] - A0[1]) / l], f = [-n[0], -n[1]], sv = [-f[1], f[0]];
+          const dC = SP + PALAZZO_MURO + (B + ext) / 2;
+          for (let k = 0; k * 1.5 <= l / 2 && !palazzoFatto; k++) for (const sg of k ? [1, -1] : [1]) {
+            const x = l / 2 + sg * k * 1.5, c0 = [A0[0] + t[0] * x - n[0] * dC, A0[1] + t[1] * x - n[1] * dC];
+            const L = { c: c0, f, s: sv, a: A / 2 + 0.6, b: (B + ext) / 2 };
+            if (!libero(L)) continue;
+            const cB = [c0[0] - f[0] * (L.b - B / 2), c0[1] - f[1] * (L.b - B / 2)];
+            const qq = (ts, d) => [cB[0] + sv[0] * ts + f[0] * d, cB[1] + sv[1] * ts + f[1] * d];
+            const nuovi = [{ c: cB, f, s: sv, a: A / 2 + 0.6, b: B / 2 },
+              { c: qq(0, B / 2 + C.avanti + 2), f, s: sv, a: A / 2 + 0.6, b: 2, fascia: true }];
+            if (forma === 'U') {
+              for (const g of [-1, 1]) nuovi.push({ c: qq(g * (A / 2 - C.ala / 2), B / 2 + C.avanti / 2), f, s: sv, a: C.ala / 2, b: C.avanti / 2 });
+              nuovi.push({ c: qq(0, B / 2 + C.avanti / 2), f, s: sv, a: A / 2 - C.ala, b: C.avanti / 2, fascia: true });
+            } else {
+              for (const g of [-1, 1]) nuovi.push({ c: qq(g * (A / 2 - C.ala / 2), B / 2 + C.avanti / 2), f, s: sv, a: C.ala / 2, b: C.avanti / 2, ...(g === lato ? {} : { fascia: true }) });
+              nuovi.push({ c: qq(-lato * C.ala / 2, B / 2 + C.avanti / 2), f, s: sv, a: A / 2 - C.ala / 2, b: C.avanti / 2, fascia: true });
+            }
+            lotti.push(...nuovi);
+            if (!cappellaCiSta()) { lotti.splice(lotti.length - nuovi.length, nuovi.length); continue; }
+            const r0 = edificioK(palazzo, { u: cB[0], v: cB[1], fu: f[0], fv: f[1], quota: piano - 0.15, misure: { ...M, lato } });
+            edificiFatti.add('palazzo');
+            palazzoFatto = { c: cB, f, s: sv, M, L, stemma: r0?.stemma, colmo: r0?.colmo, forma };
+            corteFatta.add(`palazzo${forma}`);
+          }
+        }
+      }
       for (const M of taglie) {
         if (palazzoFatto || controMuro(M)) break;
         let fatto = null;
@@ -2328,6 +2407,21 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
     const [u, v] = inLocale(x, z);
     return dentroPoligono(P, u, v) && distanzaContorno(P, u, v) > SP;
   }
+  /**
+   * Spazio per un albero (vegetazione3d.js), coordinate del blocco: metri dall'ingombro più vicino che non deve toccare
+   * (edifici, collisioni, lotti del cortile con le loro fasce davanti a porte e scalinata, lastrici, recinto, campo d'armi,
+   * grande albero, corridoi d'ingresso, torri, faccia interna delle mura). ≤ 0 fuori dalla cinta. Solo lettura.
+   */
+  function liberoAlberi(x, z) {
+    const [u, v] = inLocale(x, z);
+    if (!dentroPoligono(P, u, v)) return -distanzaContorno(P, u, v);
+    let d = distanzaContorno(P, u, v) - SP;
+    for (const L of lottiRocca) d = Math.min(d, distanzaLotto(u, v, L));
+    for (const S of scatole) d = Math.min(d, distanzaScatola(u, v, S));
+    for (const [A, B] of corridoiRocca) d = Math.min(d, distanzaSegmento(u, v, A, B) - PASSAGGI.corridoio);
+    for (const [tu, tv] of P) d = Math.min(d, Math.hypot(u - tu, v - tv) - RT - 1);
+    return d;
+  }
   function aggiornaLuci(t, buio, quota) {
     edificiRocca.aggiornaLuci(t, buio, quota);
     const accese = buio > 0.15;
@@ -2346,7 +2440,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
   // Piede della rampa (locale), un paio di metri oltre l'arrivo: da qui il borgo porta la sua via principale.
   const piede = [rFine[0] + rampa.dir[0] * 2, rFine[1] + rampa.dir[1] * 2];
   return {
-    tipo: 'rocca', luogo, object, solidi, spingiFuori, quotaSuolo, dentro, aggiornaLuci, inLocale,
+    tipo: 'rocca', luogo, object, solidi, spingiFuori, quotaSuolo, dentro, liberoAlberi, aggiornaLuci, inLocale,
     inBlocco: (u, v) => [X(u, v), Z(u, v)],      // locale → blocco (abitanti3d.js)
     piano, poligono: P, piede, torre: RT, tonde, terrazzi,
     corti,                                        // muro interno { uC, v0, v1, vm, vg } (locali) o null (passo 10)

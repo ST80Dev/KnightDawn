@@ -17,7 +17,8 @@
 
 import * as THREE from 'three';
 import { prisma, unisci, appoggiaSulTerreno, dentroPoligono, distanzaContorno, areaPoligono, normaleLato, localeDelLuogo, creaSpinta,
-  scatolaLato, geoTorrePorta, geoGhiera, materialeMuro, rifinisci, tonoDelLuogo, stendardiNelBlocco } from './rocca3d.js';
+  scatolaLato, geoTorrePorta, geoGhiera, materialeMuro, rifinisci, tonoDelLuogo, stendardiNelBlocco, distanzaLotto, distanzaScatola,
+  distanzaSegmento } from './rocca3d.js';
 import { creaKit, siToccano, EDIFICI, PEZZO_MS, completaPezzi, creaPiedeMura, piedeDelMuro } from './edifici3d.js';
 import { RAMPA_PORTA } from '../mondo/luoghi.js';
 
@@ -442,6 +443,27 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     const lux = luogo.verso.x, luz = luogo.verso.z;
     for (const p of luogo.piani) {
       if (p.tipo !== 'rampa') continue;
+      if (p.nastro) {
+        // Nastro continuo (luoghi.js): un pezzo per metro dell'asse, in pendenza da capo a capo, e i due fianchi raccordati
+        // a ogni giunto sulla bisettrice (lastricato e parapetti senza fessure né salti nella curva).
+        const L = localeDelLuogo(luogo, p.nastro.map(([x, z]) => [x, z])), Q = p.nastro.map((n) => n[2]), B = p.lastricato;
+        const fianchi = L.map((P, i) => {
+          const A0 = L[Math.max(i - 1, 0)], A1 = L[Math.min(i + 1, L.length - 1)];
+          const t0 = [P[0] - A0[0], P[1] - A0[1]], t1 = [A1[0] - P[0], A1[1] - P[1]];
+          const n0 = Math.hypot(...t0) || 1, n1 = Math.hypot(...t1) || 1;
+          const tu = (i > 0 ? t0[0] / n0 : 0) + (i < L.length - 1 ? t1[0] / n1 : 0), tv = (i > 0 ? t0[1] / n0 : 0) + (i < L.length - 1 ? t1[1] / n1 : 0);
+          const nt = Math.hypot(tu, tv) || 1, cosm = i > 0 && i < L.length - 1 ? Math.max(0.5, (t0[0] * t1[0] + t1[1] * t0[1]) / (n0 * n1) * 0.5 + 0.5) : 1;
+          const k = 1 / Math.sqrt(cosm);                // miter: la larghezza resta B anche nel giunto
+          return [-tv / nt * k, tu / nt * k];          // normale a sinistra, già allungata
+        });
+        const nastro = { P: L, Q, N: fianchi, B };
+        for (let i = 0; i + 1 < L.length; i++) {
+          const [u0, v0] = L[i], [u1, v1] = L[i + 1], l = Math.hypot(u1 - u0, v1 - v0) || 1;
+          rampeMuro.push({ parte: 'nastro', nastro, i, c: [(u0 + u1) / 2, (v0 + v1) / 2], au: (u1 - u0) / l, av: (v1 - v0) / l,
+            A: l / 2, B, q0: Q[i], q1: Q[i + 1] });
+        }
+        continue;
+      }
       const [c] = localeDelLuogo(luogo, [[p.cx, p.cz]]);
       const au = p.ux * lux + p.uz * luz, av = -p.ux * luz + p.uz * lux;
       const q0 = p.griglia ? p.griglia.h[0] : p.q, q1 = p.griglia ? p.griglia.h[1] : p.q;
@@ -456,7 +478,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     // sempre il pianerottolo o il ripiano piano sopra il tratto già in discesa: gradino di ~22 cm su tutte le rampe e
     // lastricato fino a 58 cm sopra il suolo calpestabile (segnalato dall'utente: «scalini quasi inesistenti, nel
     // borgo devono entrare carri e cavalli», «il cavaliere ci affonda con i piedi»).
-    const quotaIn = (r, a) => r.parte !== 'tratto' ? r.q0 : r.q0 + (r.q1 - r.q0) * clamp((a + r.A) / (2 * r.A), 0, 1);
+    const quotaIn = (r, a) => r.parte !== 'tratto' && r.parte !== 'nastro' ? r.q0 : r.q0 + (r.q1 - r.q0) * clamp((a + r.A) / (2 * r.A), 0, 1);
     quotaRampaMuro = quotaIn;
     const parapetto = (r, a0, b0, a1, b1) => {
       const P0 = punto(r, a0, b0), P1 = punto(r, a1, b1), l = Math.hypot(P1[0] - P0[0], P1[1] - P0[1]);
@@ -475,7 +497,36 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
       const du = u - f.c[0], dv = v - f.c[1];
       return Math.abs(du * f.au + dv * f.av) <= f.A && Math.abs(-du * f.av + dv * f.au) <= f.B + 0.3;
     });
+    // Nastro: lastricato a strisce trasversali tra i fianchi raccordati e parapetti continui a filo del lastricato.
+    for (const ns of new Set(rampeMuro.filter((r) => r.parte === 'nastro').map((r) => r.nastro))) {
+      const { P, Q, N, B } = ns, n = P.length;
+      const fianco = (i, b) => [P[i][0] + N[i][0] * b, P[i][1] + N[i][1] * b];
+      for (let i = 0; i + 1 < n; i++) {
+        const cc = [fianco(i, -B), fianco(i + 1, -B), fianco(i + 1, B), fianco(i, B)];
+        const yb = Math.min(Q[i], Q[i + 1], ...cc.map((p) => terreno(...p))) - 0.6;
+        // Facce trasversali solo ai due capi (dentro il nastro sarebbero righe tra una striscia e l'altra).
+        const salta = [...(i + 1 < n - 1 ? [3] : []), ...(i > 0 ? [5] : [])];
+        parti.pietra.push(prisma(q4(cc), q4(cc), yb, [Q[i] + 0.06, Q[i + 1] + 0.06, Q[i + 1] + 0.06, Q[i] + 0.06], salta));
+      }
+      // Parapetti: pezzi di ~2 m (tre punti dell'asse), stessi giunti del lastricato; spessore 0,44 m attorno a B + 0,25.
+      const h = 0.22, passo = 2;
+      for (const lato of [-1, 1]) for (let i = 0; i + 1 < n; i += passo) {
+        const j = Math.min(i + passo, n - 1), b = lato * (B + 0.25);
+        const pp = [];
+        for (let k = i; k <= j; k++) pp.push(k);
+        for (let k = 0; k + 1 < pp.length; k++) {
+          const a = pp[k], c = pp[k + 1];
+          const qd = [fianco(a, b - h), fianco(c, b - h), fianco(c, b + h), fianco(a, b + h)];
+          const yb = Math.min(Q[a], Q[c], terreno(...fianco(a, b)), terreno(...fianco(c, b))) - 0.6;
+          const salta = [...(c < n - 1 ? [3] : []), ...(a > 0 ? [5] : [])];
+          parti.pietra.push(prisma(q4(qd), q4(qd), yb, [Q[a] + 0.95, Q[c] + 0.95, Q[c] + 0.95, Q[a] + 0.95], salta));
+        }
+        const P0 = fianco(i, b), P1 = fianco(j, b), l = Math.hypot(P1[0] - P0[0], P1[1] - P0[1]);
+        scatole.push({ cu: (P0[0] + P1[0]) / 2, cv: (P0[1] + P1[1]) / 2, au: (P1[0] - P0[0]) / l, av: (P1[1] - P0[1]) / l, hl: l / 2 + 0.1, hw: h + 0.05 });
+      }
+    }
     for (const r of rampeMuro) {
+      if (r.parte === 'nastro') continue;
       // Lastricato: lastre su tutto il rettangolo, alla quota della rampa (il terrapieno sta subito sotto).
       const yb = Math.min(r.q0, r.q1) - 0.6;
       const cc = [punto(r, -r.A, -r.B), punto(r, r.A, -r.B), punto(r, r.A, r.B), punto(r, -r.A, r.B)];
@@ -1135,7 +1186,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
       const du = u - r.c[0], dv = v - r.c[1], a = du * r.au + dv * r.av, b = Math.abs(-du * r.av + dv * r.au);
       if (Math.abs(a) > r.A + TOLL) continue;
       const q = quotaRampaMuro(r, clamp(a, -r.A, r.A));
-      if (r.parte !== 'tratto') { if (b <= r.B + TOLL) qp = Math.max(qp, q); }
+      if (r.parte !== 'tratto' && r.parte !== 'nastro') { if (b <= r.B + TOLL) qp = Math.max(qp, q); }
       else if (b <= r.B + TOLL) qt = Math.max(qt, q);
       else if (b <= r.B + 0.6) qm = Math.max(qm, q);
     }
@@ -1175,9 +1226,28 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     const [u, v] = inLocale(x, z);
     return dentroPoligono(BL, u, v) && distanzaContorno(BL, u, v) > SP;
   }
+  /**
+   * Spazio per un albero (vegetazione3d.js), coordinate del blocco: metri dall'ingombro più vicino che non deve toccare
+   * (lotti di case, edifici e orti, collisioni con banchi e logge, carreggiate delle strade, piazza, passaggio della porta,
+   * faccia interna delle mura). ≤ 0 fuori dalla cinta. Solo lettura.
+   */
+  function liberoAlberi(x, z) {
+    const [u, v] = inLocale(x, z);
+    if (!dentroPoligono(BL, u, v)) return -distanzaContorno(BL, u, v);
+    let d = distanzaContorno(BL, u, v) - SP;
+    for (const L of lotti) d = Math.min(d, distanzaLotto(u, v, L));
+    for (const S of scatole) d = Math.min(d, distanzaScatola(u, v, S));
+    for (const st of strade) {
+      const m = (STRADE[st.tipo]?.larghezza ?? 3) / 2;
+      for (let i = 1; i < st.punti.length; i++) d = Math.min(d, distanzaSegmento(u, v, st.punti[i - 1], st.punti[i]) - m);
+    }
+    if (piazza) d = Math.min(d, Math.hypot(u - piazza.c[0], v - piazza.c[1]) - piazza.r);
+    d = Math.min(d, distanzaSegmento(u, v, gm, loc(0, SPOR - prof - 6)) - pw / 2 - 1);   // passaggio della porta
+    return d;
+  }
 
   return {
-    tipo: 'borgo', luogo, object, solidi, scatole, spingiFuori, quotaSuolo, dentro, inLocale,
+    tipo: 'borgo', luogo, object, solidi, scatole, spingiFuori, quotaSuolo, dentro, liberoAlberi, inLocale,
     inBlocco: (u, v) => [X(u, v), Z(u, v)],      // locale → blocco (abitanti3d.js)
     strade,                                       // polilinee locali (u, v): per gli edifici del passo 5
     poligono: BL,
