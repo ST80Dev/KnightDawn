@@ -2315,3 +2315,60 @@ export function* creaVegetazioneAPezzi(pos, terrain = null, renderer = null, bud
     msCostruzione: performance.now() - t0 - attesa,
   };
 }
+
+// ─── Alberi dentro le mura: spazio libero di rocche e borghi (js/mondo/vegetazione.js, alberiDentroMura) ───
+/** Distanza (m) dal segmento a–b. */
+function distSegmento(u, v, a, b) {
+  const du = b[0] - a[0], dv = b[1] - a[1], l2 = du * du + dv * dv;
+  const t = l2 > 0 ? Math.max(0, Math.min(1, ((u - a[0]) * du + (v - a[1]) * dv) / l2)) : 0;
+  return Math.hypot(u - a[0] - du * t, v - a[1] - dv * t);
+}
+/** Dentro il poligono (pari-dispari). */
+function dentroPoli(P, u, v) {
+  let d = false;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+    if ((P[i][1] > v) !== (P[j][1] > v) && u < (P[j][0] - P[i][0]) * (v - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) d = !d;
+  }
+  return d;
+}
+// Mezza larghezza delle vie del borgo (m), per lo spazio libero provvisorio.
+const VIE_BORGO = { via: 2.4, mura: 2, vicolo: 1.5 };
+
+/**
+ * Fonte di spazio libero per alberiDentroMura da una rocca o un borgo costruiti (coordinate del blocco), o null. Usa
+ * `liberoAlberi` se il luogo la esporta; per il borgo, finché non c'è, una stima dai dati esportati (cinta, scatole,
+ * vie, piazza, porta, mercato).
+ */
+export function fonteAlberi(o, terrain) {
+  if (!o?.poligono || !o.inBlocco) return null;
+  const quota = (x, z) => o.quotaSuolo?.(x, z) ?? terrain.getHeight(x, z);
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const [u, v] of o.poligono) {
+    const [x, z] = o.inBlocco(u, v);
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+  }
+  const base = { tipo: o.tipo, id: o.luogo?.id ?? 0, quota, x0, x1, z0, z1 };
+  if (o.liberoAlberi) return { ...base, libero: o.liberoAlberi };
+  if (o.tipo !== 'borgo') return null;
+  const P = o.poligono, sc = o.scatole || [], vie = o.strade || [], posti = o.mercato || [];
+  const libero = (x, z) => {
+    const [u, v] = o.inLocale(x, z);
+    if (!dentroPoli(P, u, v)) return 0;
+    let L = Infinity;
+    for (let i = 0; i < P.length; i++) L = Math.min(L, distSegmento(u, v, P[i], P[(i + 1) % P.length]) - 1.5);
+    for (const s of sc) {
+      const du = u - s.cu, dv = v - s.cv, p = du * s.au + dv * s.av, q = -du * s.av + dv * s.au;
+      L = Math.min(L, Math.hypot(Math.max(0, Math.abs(p) - s.hl), Math.max(0, Math.abs(q) - s.hw)));
+      if (L <= 0) return 0;
+    }
+    for (const st of vie) {
+      const w = VIE_BORGO[st.tipo] ?? 2, pt = st.punti;
+      for (let i = 0; i + 1 < pt.length; i++) L = Math.min(L, distSegmento(u, v, pt[i], pt[i + 1]) - w);
+    }
+    if (o.piazza) L = Math.min(L, Math.hypot(x - o.piazza.x, z - o.piazza.z) - o.piazza.r);
+    if (o.porta) L = Math.min(L, Math.hypot(u - o.porta.u, v - o.porta.v) - 8);
+    for (const m of posti) if (Number.isFinite(m.x)) L = Math.min(L, Math.hypot(x - m.x, z - m.z) - 3);
+    return L;
+  };
+  return { ...base, libero };
+}
