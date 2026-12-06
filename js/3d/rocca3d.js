@@ -52,6 +52,16 @@ const CORTILE = {
   albero: 4.5,            // m: mezzo lato del posto del grande albero (sotto la chioma)
   varco: 2.6,             // m: varco del recinto (e fascia libera davanti, 2,5 m)
 };
+// Ambienti della rocca (richiesta dell'utente, 06/12/2026: a Wilfield il cortile restava vuoto, tutto contro le mura),
+// per classe, in ordine d'importanza: i primi `liberi` in fila libera nel cortile (un lato di piazza d'armi rivolto al
+// centro), gli altri addossati alle mura dove c'è posto. Chi non entra si salta. Dopo pozzo e orto, prima del cortile vivo.
+const AMBIENTI = {
+  minore: ['magazzino', 'granaio', 'prigione', 'cisterna'],
+  casata: ['caserma', 'granaio', 'magazzino', 'prigione', 'canile', 'lavatoio', 'cisterna'],
+  maggiore: ['caserma', 'granaio', 'magazzino', 'prigione', 'canile', 'falconiera', 'lavatoio', 'cisterna'],
+  citta: ['caserma', 'granaio', 'magazzino', 'prigione', 'canile', 'falconiera', 'lavatoio', 'cisterna'],
+  liberi: { minore: 1, casata: 2, maggiore: 3, citta: 3 },
+};
 // Rumore di valore 3D negli shader (terra battuta del cortile).
 const RUMORE_GLSL = `
         float kdHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -1630,7 +1640,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
       const c = [A[0] + t[0] * x - n[0] * dC, A[1] + t[1] * x - n[1] * dC], f = [-n[0], -n[1]], sv = [-f[1], f[0]];
       // Il controllo parte 0,35 m dal muro (libero vuole SP + 0,3 dal contorno) e arriva alla fine della fascia davanti.
       const d0 = SP + 0.37, d1 = SP + 0.02 + E.fondo, dK = (d0 + d1) / 2;
-      const Lk = { c: [A[0] + t[0] * x - n[0] * dK, A[1] + t[1] * x - n[1] * dK], f, s: sv, a: E.largo / 2, b: (d1 - d0) / 2 };
+      const Lk = { c: [A[0] + t[0] * x - n[0] * dK, A[1] + t[1] * x - n[1] * dK], f, s: sv, a: E.largo / 2 + (E.recinto ? E.recinto + 1 : 0), b: (d1 - d0) / 2 };
       if (!conFascia(Lk)) return false;
       edificioK(tipo, { u: c[0], v: c[1], fu: f[0], fv: f[1], quota: piano - 0.15, addossato: true, colmoMax: cima - 0.6, misure });
       edificiFatti.add(tipo);
@@ -1801,6 +1811,50 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
     }
     if (migliore) kit.pozzo(migliore.u, migliore.v, piano - 0.15);
     if (migliore) lotti.push({ c: [migliore.u, migliore.v], s: [1, 0], f: [0, 1], a: 1.4, b: 1.4 });
+
+    // ─── Ambienti della rocca (AMBIENTI) ───
+    {
+      zona = null;
+      const cl = AMBIENTI[luogo.classe] ? luogo.classe : 'casata', lista = AMBIENTI[cl], nLiberi = AMBIENTI.liberi[cl];
+      const largoDi = (E) => E.largo + (E.recinto ? (E.recinto + 1) * 2 : 0);
+      const C0 = [P.reduce((q, p) => q + p[0], 0) / N, P.reduce((q, p) => q + p[1], 0) / N];
+      let fila0 = null;                                          // { c, f, s, w } dell'ultimo in fila libera
+      const posaLibero = (tipo, c, f) => {
+        const E = EDIFICI[tipo], L = { c, f, s: [-f[1], f[0]], a: largoDi(E) / 2, b: E.fondo / 2 };
+        if (!conFascia(L)) return false;
+        edificioK(tipo, { u: c[0], v: c[1], fu: f[0], fv: f[1], quota: piano - 0.15 });
+        edificiFatti.add(tipo); corteFatta.add(tipo);
+        fila0 = { c, f, s: L.s, w: largoDi(E) };
+        return true;
+      };
+      for (const tipo of lista.slice(0, nLiberi)) {
+        const E = EDIFICI[tipo];
+        let fatto = false;
+        if (fila0) for (const sg of [1, -1]) {                   // accanto al precedente, stessa facciata
+          const d = fila0.w / 2 + PASSAGGI.corridoio + 0.2 + largoDi(E) / 2;
+          if (!fatto) fatto = posaLibero(tipo, [fila0.c[0] + fila0.s[0] * d * sg, fila0.c[1] + fila0.s[1] * d * sg], fila0.f);
+        }
+        for (let r0 = 8; r0 < 40 && !fatto; r0 += 1.5) {         // ad anelli attorno al centro, rivolto al centro
+          for (let k = 0; k < 16 && !fatto; k++) {
+            const ang = k * Math.PI / 8, c = [C0[0] + Math.cos(ang) * r0, C0[1] + Math.sin(ang) * r0];
+            fatto = posaLibero(tipo, c, [-Math.cos(ang), -Math.sin(ang)]);
+          }
+        }
+      }
+      // Gli altri lungo le mura, dai lati più lunghi.
+      const resto = lista.slice(nLiberi);
+      for (const { i, l } of latiLunghi) {
+        if (!resto.length) break;
+        const A = P[i], Bv = P[(i + 1) % N], n = normaleLato(A, Bv, verso), t = [(Bv[0] - A[0]) / l, (Bv[1] - A[1]) / l];
+        for (let k = 0; k < resto.length; k++) {
+          const tipo = resto[k], w = largoDi(EDIFICI[tipo]);
+          for (let x = 1; x + w <= l - 1; x += 0.5) {
+            zona = null;
+            if (addossa(tipo, A, n, t, x + w / 2)) { corteFatta.add(tipo); resto.splice(k--, 1); break; }
+          }
+        }
+      }
+    }
 
     // ─── Cortile vivo (CORTILE): percorsi lastricati, recinto dei cavalli, campo d'armi, grande albero, cose alle mura ───
     // Tutto con `libero` e in `lotti`: corridoi di PASSAGGI.corridoio m fra un elemento e l'altro e gli edifici, fasce
