@@ -861,3 +861,241 @@ Events.register({
     { text: 'Scacciarlo', effects: [], reply: 'Il cane abbassa la coda e resta indietro.' },
   ],
 });
+
+// ─── Porte della rocca (dopo #530): caserma, canile, falconiera, segrete, lavatoio, granaio, magazzino, cisterna ───────
+// kind 'porta' come gli altri: where.porte = il tipo dell'edificio (main.js: ruolo della porta = tipo, per PORTE_ROCCA).
+// ev.guida: l'usanza da spiegare la prima volta che l'evento esce (main.js, eventoCasualeAllaPorta).
+// ctx.guerraDi(id) → { id, contro } o null; ctx.raccontaNotizia(chi) → testo di una notizia vera del luogo, o null.
+const PORTE_ROCCA = ['caserma', 'granaio', 'magazzino', 'prigione', 'canile', 'falconiera', 'lavatoio', 'cisterna'];
+const _erCasata = (ctx) => (ctx && ctx.fazione && ctx.fazione.casata) || null;
+const _erNome = (ctx) => (_erCasata(ctx) ? `della ${_erCasata(ctx).nome}` : 'del signore');
+const _erGuerra = (ctx) => { const c = _erCasata(ctx); return c && ctx.guerraDi ? ctx.guerraDi(c.id) : null; };
+const _erVoce = (chi, ripiego) => (ctx) => {
+  const t = ctx.raccontaNotizia ? ctx.raccontaNotizia(chi) : null;
+  ctx.log(t ? `«${t}»` : ripiego);
+};
+
+// Canile e falconiera: la caccia del signore.
+Events.register({
+  id: 'porta.canile.caccia', kind: 'porta', where: { porte: ['canile'] }, cooldown: 40, guida: 'rocca.caccia',
+  condition: () => _ecGiorno(),
+  title: 'La caccia del signore',
+  text: (ctx) => `Il canattiere ${_erNome(ctx)} tiene a fatica sei segugi al guinzaglio. «Il signore esce a caccia fra un'ora e gli manca un uomo a cavallo per chiudere la battuta. Un cavaliere farebbe la sua figura.»`,
+  options: [
+    { text: 'Unirsi alla battuta', prereq: (ctx) => !!ctx.knight.cavallo, prereqLabel: '(serve un cavallo)',
+      effects: [{ type: 'tempo', minuti: 300 }, { type: 'forza', delta: -12 },
+        _ecCaso(0.5, { testo: 'Il cinghiale sbuca dalla macchia proprio dalla tua parte, e lo volti verso le lance. Il signore ti fa un cenno col capo.', effects: [_ecRepQui(1)] },
+          { testo: 'La battuta gira tutto il giorno a vuoto. Il signore torna di cattivo umore, ma ti ha visto in sella.' })],
+      reply: 'I corni suonano, i cani tirano. Si parte.' },
+    { text: 'Ringraziare e declinare', effects: [], reply: 'Il canattiere alza le spalle e torna ai suoi cani.' },
+  ],
+});
+
+Events.register({
+  id: 'porta.canile.cucciolo', kind: 'porta', where: { porte: ['canile'] }, cooldown: 48,
+  title: 'Il cucciolo testardo',
+  text: 'Nel recinto un cucciolo di levriero rifiuta il richiamo e morde la corda. Il canattiere sbuffa. «Ha la testa dura. Se mi date una mano a tenerlo, finché impara, vi pago la giornata.»',
+  options: [
+    { text: 'Aiutare ad addestrarlo', effects: [{ type: 'tempo', minuti: 240 }, { type: 'forza', delta: -10 }, { type: 'oro', delta: 2 }],
+      reply: 'Corde, richiami, pazienza. A sera il cucciolo torna al fischio, almeno una volta su due.' },
+    { text: 'Grattargli le orecchie e andare', effects: [{ type: 'volonta', delta: 4 }], reply: 'Il cucciolo ti segue fino al cancello.' },
+  ],
+});
+
+Events.register({
+  id: 'porta.canile.perduto', kind: 'porta', where: { porte: ['canile'] }, cooldown: 48,
+  title: 'Il segugio che non è tornato',
+  text: (ctx) => `Il canattiere ${_erNome(ctx)} ha gli occhi rossi. «Il migliore della muta. Ieri ha preso una pista nel bosco e non è più tornato. Se il signore lo viene a sapere, la colpa è mia.»`,
+  options: [
+    { text: 'Andare a cercarlo nel bosco', effects: [{ type: 'tempo', minuti: 240 }, { type: 'forza', delta: -10 },
+      _ecCaso(0.6, { testo: 'Lo trovi con una zampa presa in un laccio da bracconiere. Lo liberi e lo riporti in braccio.', effects: [{ type: 'oro', delta: 3 }, { type: 'onore', delta: 1 }] },
+        { testo: 'Solo orme e un po\' di pelo su un rovo. Al tramonto torni a mani vuote, graffiato.', effects: [{ type: 'salute', delta: -4 }] })],
+      reply: 'Ti fai indicare la pista e ti metti in cammino.' },
+    { text: 'Dirgli che i cani tornano da soli', effects: [], reply: '«Questo no», mormora.' },
+  ],
+});
+
+Events.register({
+  id: 'porta.falconiera.falco', kind: 'porta', where: { porte: ['falconiera'] }, cooldown: 48, guida: 'rocca.caccia',
+  condition: () => _ecGiorno(),
+  title: 'Il falco volato via',
+  text: 'Il falconiere guarda il cielo con una mano sugli occhi e il logoro nell\'altra. «La femmina pellegrina del signore. Ha rotto il geto e se n\'è andata verso la collina. Se la perdo, perdo il posto.»',
+  options: [
+    { text: 'Seguirla verso la collina', effects: [{ type: 'tempo', minuti: 180 }, { type: 'forza', delta: -8 },
+      _ecCaso(0.5, { testo: 'La trovi posata su un albero secco, col geto impigliato. Il falconiere la richiama col logoro e lei scende.', effects: [{ type: 'oro', delta: 3 }, _ecRepQui(1)] },
+        { testo: 'La vedi girare alta, poi sparire oltre la cresta. Il falconiere non dice più niente.' })],
+      reply: 'Ti metti a correre col naso all\'insù.' },
+    { text: 'Augurargli buona fortuna', effects: [], reply: 'Il falconiere non ti sente nemmeno.' },
+  ],
+});
+
+Events.register({
+  id: 'porta.falconiera.guanto', kind: 'porta', where: { porte: ['falconiera'] }, cooldown: 40,
+  title: 'Il guanto del falconiere',
+  text: 'Nella penombra i falchi incappucciati stanno immobili sui posatoi. Il falconiere ti porge un guanto di cuoio spesso. «Volete sentire quanto pesa un astore? Tenete il braccio fermo e non guardatelo negli occhi.»',
+  options: [
+    { text: 'Infilare il guanto', effects: [_ecCaso(0.75, { testo: 'L\'astore si stringe sul guanto e resta lì, leggero e terribile. Per un momento capisci perché i signori ci spendono una fortuna.', effects: [{ type: 'volonta', delta: 8 }] },
+      { testo: 'L\'astore sbatte le ali e ti pianta un artiglio sopra il guanto. Il falconiere ride, e ti fascia.', effects: [{ type: 'salute', delta: -3 }] })],
+      reply: 'Tendi il braccio.' },
+    { text: 'Guardare da lontano', effects: [{ type: 'volonta', delta: 3 }], reply: 'Il falconiere annuisce: anche questa è prudenza.' },
+  ],
+});
+
+// Caserma: la guarnigione.
+Events.register({
+  id: 'porta.caserma.reclute', kind: 'porta', where: { porte: ['caserma'] }, cooldown: 40,
+  condition: () => _ecGiorno(),
+  title: 'Le reclute',
+  text: (ctx) => `Nel cortile della caserma un sergente ${_erNome(ctx)} urla contro una fila di ragazzi con le lance storte. Ti vede e si ferma. «Un cavaliere. Mi fate vedere a questi come si tiene uno scudo? Il castellano paga la giornata.»`,
+  options: [
+    { text: 'Addestrare le reclute fino a sera', effects: [{ type: 'tempo', minuti: 360 }, { type: 'forza', delta: -14 }, { type: 'oro', delta: 4 }, _ecRepQui(1)],
+      reply: 'A sera le lance sono un po\' meno storte. Il sergente ti batte una mano sulla spalla.' },
+    { text: 'Un\'ora soltanto', effects: [{ type: 'tempo', minuti: 60 }, { type: 'forza', delta: -5 }, { type: 'oro', delta: 1 }],
+      reply: 'Quanto basta perché due o tre capiscano dove si mettono i piedi.' },
+    { text: 'Non oggi', effects: [], reply: 'Il sergente torna a urlare.' },
+  ],
+});
+
+Events.register({
+  id: 'porta.caserma.sfida', kind: 'porta', where: { porte: ['caserma'] }, cooldown: 32,
+  title: 'Una sfida fra le brande',
+  text: 'Un soldato grosso come un armadio si alza da una branda. «Dicono che i cavalieri non sanno cosa sia un colpo vero. Spade di legno, al primo che va a terra. Tre monete a chi vince.» I compagni battono i pugni sul tavolo.',
+  options: [
+    { text: 'Accettare (posta 3 oro)', prereq: (ctx) => ctx.knight.oro >= 3, prereqLabel: '(servono 3 oro)',
+      effects: [{ type: 'forza', delta: -8 }, _ecCaso(0.55, { testo: 'Lo mandi a terra al terzo assalto. Ti paga ridendo, e ti offre da bere.', effects: [{ type: 'oro', delta: 3 }, { type: 'volonta', delta: 6 }] },
+        { testo: 'Ti coglie sul fianco e vai giù come un sacco. I soldati applaudono lui.', effects: [{ type: 'oro', delta: -3 }, { type: 'salute', delta: -3 }] })],
+      reply: 'Prendi la spada di legno che ti lanciano.' },
+    { text: 'Rifiutare con un sorriso', effects: [{ type: 'volonta', delta: -2 }], reply: '«Lo sapevo», dice qualcuno. Le risate ti seguono fino alla porta.' },
+  ],
+});
+
+Events.register({
+  id: 'porta.caserma.fronte', kind: 'porta', where: { porte: ['caserma'] }, cooldown: 24,
+  condition: (ctx) => !!_erGuerra(ctx),
+  title: 'Dal fronte',
+  text: (ctx) => {
+    const g = _erGuerra(ctx), nemico = g && ctx.nomeCasata ? ctx.nomeCasata(g.contro) : 'il nemico';
+    return `Alla caserma sono appena rientrati uomini infangati, uno col braccio al collo. La ${_erCasata(ctx).nome} è in guerra con la ${nemico}, e loro vengono da laggiù.`;
+  },
+  options: [
+    { text: 'Sedersi ad ascoltarli', effects: [{ type: 'tempo', minuti: 60 }, _erVoce('i soldati della guarnigione', 'Parlano di marce, di fango e di paghe in ritardo. Niente che tu non sappia già.')],
+      reply: 'Parlano a voce bassa, poi sempre più forte.' },
+    { text: 'Offrire da bere (2 oro)', prereq: (ctx) => ctx.knight.oro >= 2, prereqLabel: '(servono 2 oro)',
+      effects: [{ type: 'oro', delta: -2 }, { type: 'tempo', minuti: 90 }, _erVoce('i soldati della guarnigione', 'Col vino vengono fuori i nomi dei morti, non quelli dei luoghi.'), { type: 'volonta', delta: 5 }],
+      reply: 'Il vino scioglie le lingue e le facce.' },
+    { text: 'Lasciarli riposare', effects: [], reply: 'Nessuno ti trattiene.' },
+  ],
+});
+
+// Segrete: prigionieri e riscatti.
+Events.register({
+  id: 'porta.prigione.grata', kind: 'porta', where: { porte: ['prigione'] }, cooldown: 40,
+  title: 'La voce dalla grata',
+  text: 'Dalla finestrella a filo del selciato due mani si aggrappano alla grata. «Cavaliere! Mia moglie sta al villaggio qui sotto e non sa dove sono. Ditele solo che sono vivo. Solo questo.»',
+  options: [
+    { text: 'Promettere di avvisarla', effects: [{ type: 'tempo', minuti: 90 }, _ecCaso(0.75, { testo: 'La donna ti ascolta in silenzio, poi ti stringe le mani. Nessuno ti ha visto parlare alla grata.', effects: [{ type: 'onore', delta: 1 }] },
+      { testo: 'Una guardia ti ha visto chinato sulla grata. La voce arriva al castellano prima che tu arrivi al villaggio.', effects: [{ type: 'onore', delta: 1 }, _ecRepQui(-1)] })],
+      reply: 'Gli chiedi il nome. Te lo dice due volte.' },
+    { text: 'Chiamare la guardia', effects: [{ type: 'onore', delta: -1 }, { type: 'oro', delta: 1 }], reply: 'La guardia ti mette in mano una moneta. Dalla grata non viene più niente.' },
+    { text: 'Fingere di non sentire', effects: [{ type: 'volonta', delta: -3 }], reply: 'Le mani restano lì finché non giri l\'angolo.' },
+  ],
+});
+
+Events.register({
+  id: 'porta.prigione.riscatto', kind: 'porta', where: { porte: ['prigione'] }, cooldown: 64, guida: 'rocca.riscatto',
+  title: 'Il riscatto che non arriva',
+  text: (ctx) => `Il carceriere ${_erNome(ctx)} gioca coi dadi sul tavolo. «Laggiù c'è un cavaliere preso in battaglia. La sua famiglia non manda il riscatto: o sono poveri, o non lo vogliono indietro. Fra un mese lo mandano alla cava, e dalla cava non torna nessuno.»`,
+  options: [
+    { text: 'Pagare una parte del riscatto (8 oro)', prereq: (ctx) => ctx.knight.oro >= 8, prereqLabel: '(servono 8 oro)',
+      effects: [{ type: 'oro', delta: -8 }, { type: 'onore', delta: 1 }],
+      reply: 'Il carceriere conta le monete due volte. «Con questo e la parola di un cavaliere, il castellano lo lascia andare.» Il prigioniero ti guarda come si guarda un santo.' },
+    { text: 'Intercedere col castellano', effects: [{ type: 'tempo', minuti: 120 },
+      _ecCaso(0.4, { testo: 'Il castellano ti ascolta e cede: il prigioniero partirà sulla parola, e la parola è la tua.', effects: [{ type: 'onore', delta: 1 }] },
+        { testo: 'Il castellano ti ascolta e non cede. «Le regole del riscatto valgono per tutti. Anche per voi, se un giorno vi prendono.»' })],
+      reply: 'Ti fai annunciare.' },
+    { text: 'Non è affar tuo', effects: [], reply: 'Il carceriere tira i dadi.' },
+  ],
+});
+
+Events.register({
+  id: 'porta.prigione.pane', kind: 'porta', where: { porte: ['prigione'] }, cooldown: 32,
+  title: 'La razione',
+  text: 'Il carceriere ti mostra il paiolo: acqua e qualche fava. «Il castellano dice che chi sta in catene mangia quando ha pagato i debiti. Qualcuno di questi i debiti non li paga più.»',
+  options: [
+    { text: 'Lasciare del pane per i prigionieri', prereq: _ecHa('Pane e formaggio'), prereqLabel: '(serve Pane e formaggio)',
+      effects: [_ecTogli('Pane e formaggio'), { type: 'onore', delta: 1 }], reply: 'Il carceriere lo spezza in parti uguali. Almeno questo.' },
+    { text: 'Pagare un pasto caldo (2 oro)', prereq: (ctx) => ctx.knight.oro >= 2, prereqLabel: '(servono 2 oro)',
+      effects: [{ type: 'oro', delta: -2 }, { type: 'onore', delta: 1 }], reply: 'Dalla cucina arriva una pentola fumante. Laggiù qualcuno ride.' },
+    { text: 'Andarsene', effects: [], reply: 'L\'odore delle segrete ti resta addosso fino al cortile.' },
+  ],
+});
+
+// Lavatoio: voci e pettegolezzi (una notizia vera del luogo, se ce n'è).
+Events.register({
+  id: 'porta.lavatoio.voci', kind: 'porta', where: { porte: ['lavatoio'] }, cooldown: 16,
+  condition: () => _ecGiorno(),
+  title: 'Le lavandaie',
+  text: 'Sotto la tettoia del lavatoio le donne sbattono i panni sulla pietra e parlano tutte insieme. Quando ti avvicini abbassano la voce, ma non troppo.',
+  options: [
+    { text: 'Fermarsi ad ascoltare', effects: [{ type: 'tempo', minuti: 30 }, _erVoce('le lavandaie del lavatoio', 'Si parla della figlia del fornaio e di un mulo che ha morso il prete. Niente che serva a un cavaliere.')],
+      reply: 'Ti appoggi al pilastro e fai finta di guardare il cielo.' },
+    { text: 'Aiutare a strizzare un lenzuolo', effects: [{ type: 'tempo', minuti: 30 }, { type: 'forza', delta: -4 },
+      _erVoce('le lavandaie del lavatoio', 'Ridono di te, ma con simpatia. Ti raccontano tutto quello che sanno: cioè chi si sposa e chi no.')],
+      reply: 'Due donne ti mettono in mano un capo del lenzuolo. «Girate di là, cavaliere!»' },
+    { text: 'Passare oltre', effects: [], reply: 'Alle tue spalle riprende il chiacchiericcio.' },
+  ],
+});
+
+Events.register({
+  id: 'porta.lavatoio.di.te', kind: 'porta', where: { porte: ['lavatoio'] }, cooldown: 40,
+  title: 'Si parla di te',
+  text: 'Una lavandaia ti indica con il mento alla vicina. Le senti benissimo: parlano di un cavaliere forestiero, delle sue scarpe infangate e di quanto paga all\'osteria. Parlano di te.',
+  options: [
+    { text: 'Salutarle con un inchino', effects: [{ type: 'volonta', delta: 5 }], reply: 'Ridono, si danno di gomito, e una ti restituisce l\'inchino col bastone del bucato.' },
+    { text: 'Far finta di niente', effects: [{ type: 'volonta', delta: -3 }], reply: 'Le risate ti seguono per tutto il vicolo.' },
+  ],
+});
+
+// Granaio, magazzino, cisterna: ambiente e lavori minori.
+Events.register({
+  id: 'porta.granaio.carro', kind: 'porta', where: { porte: ['granaio'] }, cooldown: 24,
+  condition: () => _ecGiorno(),
+  title: 'Il carro della decima',
+  text: 'Davanti al granaio un carro carico di sacchi aspetta da ore. Lo scrivano tiene il conto su una tavoletta, i garzoni sono spariti. «Due monete a chi mi aiuta a scaricarlo prima che piova.»',
+  options: [
+    { text: 'Scaricare i sacchi', effects: [{ type: 'tempo', minuti: 120 }, { type: 'forza', delta: -10 }, { type: 'oro', delta: 2 }],
+      reply: 'Sacco dopo sacco, finché il carro è vuoto. Lo scrivano segna una croce accanto al tuo nome.' },
+    { text: 'Non è lavoro da cavaliere', effects: [], reply: 'Lo scrivano guarda il cielo grigio e sospira.' },
+  ],
+});
+
+Events.register({
+  id: 'porta.granaio.gatti', kind: 'porta', where: { porte: ['granaio'] }, cooldown: 40,
+  title: 'I gatti del granaio',
+  text: 'Nella penombra del granaio, fra i sacchi, tre gatti magri ti guardano senza paura. Il custode li indica con orgoglio: «Valgono più delle guardie. Da quando ci sono loro, i topi mangiano altrove.»',
+  options: [
+    { text: 'Riposare un poco all\'ombra dei sacchi', effects: [{ type: 'tempo', minuti: 30 }, { type: 'forza', delta: 4 }], reply: 'Odore di grano e di polvere. Un gatto ti si addormenta sui piedi.' },
+    { text: 'Uscire', effects: [], reply: 'Il custode chiude la porta dietro di te.' },
+  ],
+});
+
+Events.register({
+  id: 'porta.magazzino.conti', kind: 'porta', where: { porte: ['magazzino'] }, cooldown: 32,
+  title: 'I conti del dispensiere',
+  text: 'Il dispensiere conta le botti per la terza volta e ogni volta gliene esce una diversa. «Sapete far di conto, cavaliere? Il castellano vuole il registro stasera, e io ho gli occhi stanchi.»',
+  options: [
+    { text: 'Contare con lui', effects: [{ type: 'tempo', minuti: 90 }, { type: 'volonta', delta: -4 }, { type: 'oro', delta: 2 }],
+      reply: 'Botti, sacchi, forme di formaggio, corde. Alla fine il conto torna, e il dispensiere ti dà due monete e una mela.' },
+    { text: 'Augurargli buona fortuna', effects: [], reply: 'Il dispensiere ricomincia da capo.' },
+  ],
+});
+
+Events.register({
+  id: 'porta.cisterna.acqua', kind: 'porta', where: { porte: ['cisterna'] }, cooldown: 16,
+  title: 'La cisterna',
+  text: 'Una vasca murata, la vera di pietra consumata dalle corde. La serva che attinge ti porge il secchio senza che tu lo chieda. L\'acqua è fredda e sa di pietra.',
+  options: [
+    { text: 'Bere e bagnarsi il viso', effects: [{ type: 'forza', delta: 5 }, { type: 'volonta', delta: 2 }], reply: 'Per un momento il mondo è solo acqua fredda.' },
+    { text: 'Ringraziare e proseguire', effects: [], reply: 'La serva riprende a tirare su la corda.' },
+  ],
+});
