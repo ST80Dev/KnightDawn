@@ -17,7 +17,8 @@
 
 import * as THREE from 'three';
 import { prisma, unisci, appoggiaSulTerreno, dentroPoligono, distanzaContorno, areaPoligono, normaleLato, localeDelLuogo, creaSpinta,
-  scatolaLato, geoTorrePorta, geoGhiera, materialeMuro, rifinisci, tonoDelLuogo, stendardiNelBlocco } from './rocca3d.js';
+  scatolaLato, geoTorrePorta, geoGhiera, materialeMuro, rifinisci, tonoDelLuogo, stendardiNelBlocco, distanzaLotto, distanzaScatola,
+  distanzaSegmento } from './rocca3d.js';
 import { creaKit, siToccano, EDIFICI, PEZZO_MS, completaPezzi, creaPiedeMura, piedeDelMuro } from './edifici3d.js';
 import { RAMPA_PORTA } from '../mondo/luoghi.js';
 
@@ -1225,9 +1226,28 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     const [u, v] = inLocale(x, z);
     return dentroPoligono(BL, u, v) && distanzaContorno(BL, u, v) > SP;
   }
+  /**
+   * Spazio per un albero (vegetazione3d.js), coordinate del blocco: metri dall'ingombro più vicino che non deve toccare
+   * (lotti di case, edifici e orti, collisioni con banchi e logge, carreggiate delle strade, piazza, passaggio della porta,
+   * faccia interna delle mura). ≤ 0 fuori dalla cinta. Solo lettura.
+   */
+  function liberoAlberi(x, z) {
+    const [u, v] = inLocale(x, z);
+    if (!dentroPoligono(BL, u, v)) return -distanzaContorno(BL, u, v);
+    let d = distanzaContorno(BL, u, v) - SP;
+    for (const L of lotti) d = Math.min(d, distanzaLotto(u, v, L));
+    for (const S of scatole) d = Math.min(d, distanzaScatola(u, v, S));
+    for (const st of strade) {
+      const m = (STRADE[st.tipo]?.larghezza ?? 3) / 2;
+      for (let i = 1; i < st.punti.length; i++) d = Math.min(d, distanzaSegmento(u, v, st.punti[i - 1], st.punti[i]) - m);
+    }
+    if (piazza) d = Math.min(d, Math.hypot(u - piazza.c[0], v - piazza.c[1]) - piazza.r);
+    d = Math.min(d, distanzaSegmento(u, v, gm, loc(0, SPOR - prof - 6)) - pw / 2 - 1);   // passaggio della porta
+    return d;
+  }
 
   return {
-    tipo: 'borgo', luogo, object, solidi, scatole, spingiFuori, quotaSuolo, dentro, inLocale,
+    tipo: 'borgo', luogo, object, solidi, scatole, spingiFuori, quotaSuolo, dentro, liberoAlberi, inLocale,
     inBlocco: (u, v) => [X(u, v), Z(u, v)],      // locale → blocco (abitanti3d.js)
     strade,                                       // polilinee locali (u, v): per gli edifici del passo 5
     poligono: BL,
