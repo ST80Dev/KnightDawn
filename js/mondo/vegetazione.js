@@ -1995,3 +1995,91 @@ export function legnaEntro(G, x, z, raggio = LEGNA.raggio) {
   out.basta = out.alberi >= LEGNA.alberi || out.arbusti >= LEGNA.arbusti || out.mucchi > 0;
   return out;
 }
+
+// ─── Alberi dentro le mura (richiesta dell'utente, 06/12/2026) ───────────
+// Nei borghi, negli spazi vuoti fra le case, alberi da frutto a gruppetti e qualche grande albero isolato; nelle rocche
+// 1–3 alberi vicino al palazzo o lungo le mura. Sono latifoglie come le altre (istanze dei modelli esistenti: nessuna
+// chiamata di disegno in più), aggiunte alla vegetazione del blocco dopo il posizionamento. Lo spazio libero lo dicono
+// rocca e borgo (`liberoAlberi(x, z)`: metri dall'ingombro più vicino che un albero non deve toccare: case, vie,
+// piazza, porte, passaggi, mura; ≤ 0 fuori).
+export const ALBERI_MURA = {
+  griglia: 3,                                  // m: passo dei punti candidati
+  borgo: {
+    libero: 3.5, frutto: { scala: [0.42, 0.56], spazio: 4.5 }, grande: { scala: [1.0, 1.3], libero: 8, spazio: 11, quanti: [0, 2] },
+    macchie: 22, soglia: [-0.2, 0.25], densita: 0.6, quota: 1 / 45,   // al più un albero ogni 45 m² di spazio libero
+  },
+  rocca: { libero: 4.5, vicino: 8, scala: [0.75, 1.05], spazio: 10, quanti: [1, 3] },
+};
+
+/**
+ * Alberi dentro le mura. `fonti`: [{ tipo: 'borgo' | 'rocca', id, libero(x, z), quota(x, z), x0, x1, z0, z1 }]
+ * (coordinate del blocco). Restituisce un elenco di { x, y, z, s, rot, v } (dati di una latifoglia, STRIDE).
+ */
+export function alberiDentroMura(fonti, seme) {
+  const A = ALBERI_MURA, out = [];
+  for (const f of fonti) {
+    const s0 = derivaSeme(seme, 600 + (f.id ?? 0) * 7 + (f.tipo === 'rocca' ? 3 : 0));
+    const rnd = mulberry32(s0);
+    const cand = [];
+    const P = A.griglia;
+    for (let z = Math.floor(f.z0 / P) * P; z <= f.z1; z += P) {
+      for (let x = Math.floor(f.x0 / P) * P; x <= f.x1; x += P) {
+        const h = hash2(Math.round(x / P), Math.round(z / P), s0);
+        const X = x + ((h & 0xffff) / 65536 - 0.5) * P * 0.8, Z = z + ((h >>> 16) / 65536 - 0.5) * P * 0.8;
+        const L = f.libero(X, Z);
+        if (L >= (f.tipo === 'rocca' ? A.rocca.libero : A.borgo.libero)) cand.push({ x: X, z: Z, L, h: hash2(Math.round(x / P), Math.round(z / P), s0 ^ 0x2545f491) });
+      }
+    }
+    if (!cand.length) continue;
+    cand.sort((a, b) => a.h - b.h);              // ordine a caso, fisso
+    const presi = [];
+    const lontano = (x, z, d) => presi.every((p) => (p.x - x) ** 2 + (p.z - z) ** 2 >= Math.max(d, p.d) ** 2);
+    const metti = (c, scala, d) => {
+      const y = f.quota(c.x, c.z);
+      if (!Number.isFinite(y)) return;
+      presi.push({ x: c.x, z: c.z, d });
+      out.push({ x: c.x, y, z: c.z, s: scala[0] + (scala[1] - scala[0]) * rnd(), rot: rnd() * 2 * Math.PI, v: rnd() });
+    };
+    if (f.tipo === 'rocca') {
+      const R = A.rocca, n = R.quanti[0] + Math.floor(rnd() * (R.quanti[1] - R.quanti[0] + 1));
+      // Vicino al palazzo o lungo le mura: i candidati con poco spazio attorno (ma abbastanza) prima.
+      const vicini = cand.filter((c) => c.L <= R.vicino);
+      for (const c of (vicini.length ? vicini : cand)) {
+        if (presi.length >= n) break;
+        if (lontano(c.x, c.z, R.spazio)) metti(c, R.scala, R.spazio);
+      }
+      continue;
+    }
+    const B = A.borgo;
+    // Grandi alberi isolati dove lo spazio è ampio.
+    const nG = B.grande.quanti[0] + Math.floor(rnd() * (B.grande.quanti[1] - B.grande.quanti[0] + 1));
+    for (const c of cand) {
+      if (presi.length >= nG) break;
+      if (c.L >= B.grande.libero && lontano(c.x, c.z, B.grande.spazio)) metti(c, B.grande.scala, B.grande.spazio);
+    }
+    // Alberi da frutto a gruppetti (macchie di rumore), al più uno ogni 1/quota m² di spazio libero.
+    const max = Math.round(cand.length * P * P * B.quota);
+    let frutti = 0;
+    for (const c of cand) {
+      if (frutti >= max) break;
+      const m = smoothstep(B.soglia[0], B.soglia[1], fbm(c.x, c.z, s0, B.macchie, 2));
+      if ((c.h & 0xffff) / 65536 >= B.densita * m) continue;
+      if (!lontano(c.x, c.z, B.frutto.spazio)) continue;
+      metti(c, B.frutto.scala, B.frutto.spazio);
+      frutti++;
+    }
+  }
+  return out;
+}
+
+/** Aggiunge gli alberi (alberiDentroMura, coordinate del blocco) alle latifoglie di `pos` (posizionaVegetazione). */
+export function aggiungiAlberi(pos, alberi) {
+  if (!alberi.length) return pos;
+  const t = pos.tipi.latifoglia || (pos.tipi.latifoglia = { dati: new Float32Array(0), n: 0, gruppo: 'alberi' });
+  const d = new Float32Array((t.n + alberi.length) * STRIDE);
+  d.set(t.dati.subarray(0, t.n * STRIDE));
+  alberi.forEach((a, k) => d.set([a.x, a.y, a.z, a.s, a.rot, a.v], (t.n + k) * STRIDE));
+  t.dati = d;
+  t.n += alberi.length;
+  return pos;
+}
