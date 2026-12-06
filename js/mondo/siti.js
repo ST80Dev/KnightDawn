@@ -573,7 +573,7 @@ function sitiVeri(carta, insieme, F, seed) {
     if (c < 0 || r < 0 || c >= carta.cols || r >= carta.rows || !F.terra(i) || !lontanoDaiLuoghi(o, 1.5)) continue;
     if (!insieme.libero(o.x / C, o.z / C, 'villaggio', 1.2, 0.6)) continue;
     const p = affinaPunto(carta, c, r, 'alto', seed, 'villaggio');
-    if (!p) continue;
+    if (!p || !insieme.libero(p.x / C, p.z / C, 'villaggio', 1.2, 0.6)) continue;   // controllo sul punto affinato
     insieme.aggiungi({ tipo: 'villaggio', ...p, nome: o.nome, vero: o.id || o.nome, dimensione: 'villaggio' });
     fatti.villaggio++;
   }
@@ -581,8 +581,10 @@ function sitiVeri(carta, insieme, F, seed) {
     const c = Math.floor(o.x / C), r = Math.floor(o.z / C), i = r * carta.cols + c;
     if (c < 0 || r < 0 || c >= carta.cols || r >= carta.rows || !F.terra(i) || !lontanoDaiLuoghi(o, 1)) continue;
     if (!insieme.libero(o.x / C, o.z / C, 'rovina', 1.2, 0.5)) continue;
+    // Il punto affinato è il più alto della cella: se il villaggio vero della stessa cella c'è già, cadeva sopra di lui
+    // (segnalato dall'utente: una rovina attraversata dalle strade del villaggio). Il controllo si rifà lì.
     const p = affinaPunto(carta, c, r, 'alto', seed, 'rovina');
-    if (!p) continue;
+    if (!p || !insieme.libero(p.x / C, p.z / C, 'rovina', 1.2, 0.5)) continue;
     insieme.aggiungi({ tipo: 'rovina', ...p, nome: o.nome, variante: /torre/i.test(o.nome) ? 'torre' : 'castello' });
     fatti.rovina++;
   }
