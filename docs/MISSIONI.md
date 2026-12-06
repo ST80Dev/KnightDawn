@@ -627,3 +627,18 @@ Verifica: sezione 8, con strada sì/no, a piedi e in sella, a ogni ora.
 ### Lotti successivi (proposta)
 
 - **Eventi casuali, secondo giro, resto**: a piedi nella Scena fuori dai luoghi (con G2: aggancio nella Scena).
+
+### Libro delle Cronache: frasi degli incarichi (6/12/2026)
+
+Campo facoltativo `libro: { riuscito, fallito, peso? }` nel catalogo; il Libro di G6 (js/libro.js) lo legge con
+`Incarichi.def(id).libro`. Una frase per esito, al passato remoto, solo ciò che il cavaliere ha visto; segnaposti {K}, {L},
+{A} (anche {A:di}, {A:a}…). Entra nel Libro chi ha peso ≥ 4: rischio + 2 se committente casata + 1 per consiglio e
+mediazione, oppure `peso` forzato. Le trame non passano da qui. Verifica: sezione 1 (segnaposti, {K}, peso ≥ 4).
+
+| Peso | Incarichi con le frasi |
+|---|---|
+| calcolato (committente casata) | errante.razzia, sfida, dispaccio, confine, tributo, leva, consiglio, lettera, parola, corteo, assedio |
+| forzato a 4 | errante.pellegrino, capitano, compagnia, mulini, pozzi, testimone, battaglia, razziati, carestia |
+
+Restano fuori, come lavori e piccole commissioni: tutti i veglia.*, errante.debito, erbe, lupi, scorta, carroRubato, reliquia,
+chiusa, reduci, lezione, caccia, covolupi, covotetto, passaggio, barcaiolo.

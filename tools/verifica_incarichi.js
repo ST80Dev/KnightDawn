@@ -155,6 +155,26 @@ function struttura(def) {
   if (!(def.rischio >= 1 && def.rischio <= 5)) err(id, 'rischio da 1 a 5 mancante');
   if (def.committente && def.committente !== 'casata') err(id, `committente sconosciuto «${def.committente}»`);
   if (def.genere && !Incarichi.GENERI.includes(def.genere)) err(id, `genere sconosciuto «${def.genere}»`);
+  // Libro delle Cronache (G6, js/libro.js legge def.libro): una frase per esito, segnaposti {K} {L} {A}; facoltativo.
+  // Entra nel Libro chi ha peso ≥ 4: forzato, o rischio + 2 (committente casata) + 1 (consiglio, mediazione).
+  const lb = def.libro;
+  if (lb) {
+    if (def.arco) err(id, 'libro: le trame entrano nel Libro dai capitoli (data/archi.js), non da qui');
+    if (lb.peso != null && !(lb.peso >= 0 && lb.peso <= 10)) err(id, 'libro.peso da 0 a 10');
+    const peso = lb.peso ?? (def.rischio + (def.committente === 'casata' ? 2 : 0) + (['consiglio', 'mediazione'].includes(def.genere) ? 1 : 0));
+    if (peso < 4) err(id, `libro: frasi scritte ma peso ${peso} < 4, nel Libro non entrano`);
+    for (const k of ['riuscito', 'fallito']) {
+      const f = lb[k];
+      if (typeof f !== 'string' || !f) { err(id, `libro.${k}: manca la frase`); continue; }
+      for (const m of f.match(/\{[^}]*\}/g) || []) {
+        const [x, prep] = m.slice(1, -1).split(':');
+        if (!['K', 'L', 'A'].includes(x) || (prep && (x !== 'A' || !['di', 'a', 'da', 'per', 'contro', 'con', 'fra', 'su', 'in'].includes(prep)))) err(id, `libro.${k}: segnaposto sconosciuto ${m}`);
+        if (x === 'A' && def.committente !== 'casata') err(id, `libro.${k}: ${m} senza committente casata`);
+      }
+      if (!f.includes('{K}')) err(id, `libro.${k}: frase senza il cavaliere {K}`);
+      if (!/[.!?]$/.test(f)) err(id, `libro.${k}: frase senza punto finale`);
+    }
+  }
   const o = def.offerta && def.offerta.dove;
   if (def.arco) {
     if (!['campagna', 'profezia'].includes(def.arco)) err(id, `arco sconosciuto «${def.arco}»`);

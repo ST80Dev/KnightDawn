@@ -276,6 +276,8 @@ Incarichi.registra({
 // ─── Dopo l'investitura, lontano: la razzia (committente e rivale) ───────────
 Incarichi.registra({
   id: 'errante.razzia', fase: 'errante', titolo: 'La razzia', rischio: 4, committente: 'casata',
+  libro: { riuscito: 'Quando i razziatori di una casata nemica battevano le terre {A:di} attorno a {L}, fu {K} a cacciarli.',
+    fallito: '{K} non riuscì a fermare le razzie nelle terre {A:di}, presso {L}.' },
   offerta: {
     dove: { porta: 'palazzo', luogo: 'borgo', oltre: 8000 }, chi: 'Il castellano', prob: 0.5, durata: 3,
     testo: 'Il castellano della {casata} batte il pugno sul tavolo. «Uomini della {rivale} razziano le nostre terre. Ieri un villaggio qui attorno, domani chissà. Cacciali, e la {casata} saprà essere grata. Due giorni.»',
@@ -669,6 +671,9 @@ Incarichi.registra({
 // ─── Il pellegrino (accompagnare: onore, niente paga) ───────────────────────
 Incarichi.registra({
   id: 'errante.pellegrino', fase: 'errante', titolo: 'Il pellegrino cieco', rischio: 3,
+  libro: { peso: 4,
+    riuscito: 'A {L} un pellegrino cieco chiese a {K} di fargli da occhi, e {K} lo condusse fino alla meta.',
+    fallito: 'Un pellegrino cieco partì da {L} al fianco di {K}, ma non arrivò dove voleva.' },
   offerta: {
     dove: { porta: 'cappella', luogo: 'ovunque' }, chi: 'Un pellegrino', prob: 0.5, durata: 4,
     testo: 'Un vecchio con gli occhi bianchi e un bastone di nocciolo ti sente entrare. «Un cavaliere, dal passo. Devo arrivare all\'eremo, o all\'ospizio del passo, prima di morire. Non ho niente da darti, se non una preghiera.»',
@@ -775,6 +780,8 @@ Incarichi.registra({
 // ─── La sfida (duello per l'onore della casata) ──────────────────────────────
 Incarichi.registra({
   id: 'errante.sfida', fase: 'errante', titolo: 'Il guanto della sfida', rischio: 5, committente: 'casata',
+  libro: { riuscito: 'A {L} un cavaliere nemico gettò il guanto a {K}, accusando {A} di pagare vagabondi; {K} lo raccolse, e l\'onore {A:di} fu salvo.',
+    fallito: 'A {L} {K} raccolse il guanto di un cavaliere nemico, ma l\'onore {A:di} ne uscì ferito.' },
   offerta: {
     dove: { porta: 'taverna', luogo: 'borgo', oltre: 4000 }, chi: 'Un cavaliere', prob: 0.35, durata: 3,
     testo: 'Un cavaliere con i colori della {rivale} getta un guanto sul tuo tavolo. «Dicono che la {casata} paghi i vagabondi per farsi difendere. Domani all\'alba, sul prato fuori porta. Se hai sangue, vieni.» La sala tace e guarda te.',
@@ -888,6 +895,8 @@ Incarichi.registra({
 // ─── Il dispaccio per il valico (stima o tradimento) ────────────────────────
 Incarichi.registra({
   id: 'errante.dispaccio', fase: 'errante', titolo: 'Il dispaccio sigillato', rischio: 3, committente: 'casata',
+  libro: { riuscito: '{K} portò un dispaccio sigillato {A:di} da {L} fino al valico, su strade sorvegliate dai nemici.',
+    fallito: 'Un dispaccio {A:di}, affidato a {K} a {L}, non arrivò al valico come doveva.' },
   requisiti: () => _giorno(),
   offerta: {
     dove: { porta: 'palazzo', luogo: 'ovunque' }, chi: 'Il castellano', prob: 0.4, durata: 3,
@@ -1059,6 +1068,9 @@ Incarichi.registra({
 // ─── La paga del capitano (una voce che porta a un'altra voce) ───────────────
 Incarichi.registra({
   id: 'errante.capitano', fase: 'errante', titolo: 'La paga del capitano', rischio: 3,
+  libro: { peso: 4,
+    riuscito: 'A {L} un vecchio soldato affidò a {K} la ricerca della paga perduta della sua compagnia, e {K} la ritrovò.',
+    fallito: 'La paga perduta di una vecchia compagnia, cercata da {K} per un soldato di {L}, restò dov\'era.' },
   offerta: {
     dove: { porta: 'taverna', luogo: 'borgo', oltre: 2000 }, chi: 'Un vecchio soldato', prob: 0.35, durata: 4,
     testo: 'Un vecchio soldato senza due dita ti fa sedere. «Il mio capitano morì con la paga della compagnia addosso. Prima di morire la nascose, e lo disse solo all\'eremita che lo confessò. L\'eremita vive ancora, qui vicino. Io sono troppo vecchio per andarci. Dividiamo?»',
@@ -1117,6 +1129,8 @@ Incarichi.registra({
 // ─── La pietra di confine (casata contro rivale) ─────────────────────────────
 Incarichi.registra({
   id: 'errante.confine', fase: 'errante', titolo: 'La pietra di confine', rischio: 3, committente: 'casata',
+  libro: { riuscito: 'Per conto {A:di}, {K} vegliò di notte su una pietra di confine contesa presso {L}, e il pascolo restò {A:a}.',
+    fallito: 'La pietra di confine contesa presso {L} non tornò al suo posto, e {A} persero il pascolo nonostante {K}.' },
   offerta: {
     dove: { porta: 'palazzo', luogo: 'borgo', oltre: 3000 }, chi: 'Il fattore della casata', prob: 0.35, durata: 3,
     testo: 'Il fattore della {casata} batte il dito su una mappa. «La {rivale} ha spostato una pietra di confine di notte, e ora pretende il pascolo. Va\' a rimetterla al suo posto, di notte come loro. Senza far rumore, se puoi.»',
@@ -1204,6 +1218,8 @@ Incarichi.registra({
 // ─── Il tributo del villaggio (servizio per il signore giurato) ──────────────
 Incarichi.registra({
   id: 'errante.tributo', fase: 'errante', titolo: 'Il tributo', rischio: 2, committente: 'casata', giurata: true,
+  libro: { riuscito: '{K}, giurato {A:a}, riscosse il tributo di un villaggio presso {L} che da tempo non pagava.',
+    fallito: 'Il tributo che {A} attendevano da un villaggio presso {L} non arrivò, e {K} ne portò il peso.' },
   requisiti: () => _giorno(),
   offerta: {
     dove: { porta: 'palazzo', luogo: 'borgo' }, chi: 'Il siniscalco', prob: 0.5, durata: 3,
@@ -1254,6 +1270,9 @@ Incarichi.registra({
 // ─── I nomi della compagnia (seguito della paga del capitano) ────────────────
 Incarichi.registra({
   id: 'errante.compagnia', fase: 'errante', titolo: 'I nomi della compagnia', rischio: 1, serveFatti: ['capitano.grotta'],
+  libro: { peso: 4,
+    riuscito: 'A {L} una vedova chiese a {K} se il nome del marito fosse fra quelli di una compagnia caduta, e {K} le portò una risposta.',
+    fallito: 'Una vedova di {L} aspettò invano da {K} notizie del marito.' },
   offerta: {
     dove: { porta: 'cappella', luogo: 'ovunque' }, chi: 'Una vedova', prob: 0.5, durata: 5,
     testo: 'Una donna vestita di nero ti ferma sulla soglia della cappella. «Siete voi che avete trovato la cassetta del capitano? Mio marito era nella compagnia. Dicono che ci fosse una lista. Ditemi solo se il suo nome c\'era, e se qualcuno ha detto una messa per loro.»',
@@ -1291,6 +1310,9 @@ Incarichi.registra({
 // ─── La lite dei mulini (seguito della chiusa del mulino) ────────────────────
 Incarichi.registra({
   id: 'errante.mulini', fase: 'errante', titolo: 'La lite dei mulini', rischio: 2, serveFatti: ['mulino.valle'], perLuogo: true,
+  libro: { peso: 4,
+    riuscito: 'A {L} due mugnai non si rivolgevano più la parola; fu {K} a rimetterli allo stesso tavolo.',
+    fallito: '{K} provò a mettere pace fra i mugnai di {L}, ma la lite restò aperta.' },
   offerta: {
     dove: { porta: 'cappella', luogo: 'villaggio' }, chi: 'Il prete del villaggio', prob: 0.5, durata: 5,
     testo: 'Il prete ti prende in disparte. «Sappiamo che sei stato tu a scoprire chi apriva la chiusa. Ora i due mugnai non si parlano, e le famiglie si guardano storto. Tu sei estraneo a tutti e due: se li metti d\'accordo, ti ascolteranno.»',
@@ -1335,6 +1357,9 @@ Incarichi.registra({
 // ─── I razziati (villaggio, dopo una razzia vicina) ──────────────────────────
 Incarichi.registra({
   id: 'errante.razziati', fase: 'errante', titolo: 'Dopo la razzia', rischio: 2,
+  libro: { peso: 4,
+    riuscito: 'Dopo una razzia, un contadino ferito mandò {K} da {L} a cercare la sorella fra le case bruciate, e {K} gli riportò sue notizie.',
+    fallito: 'Un contadino di {L} chiese a {K} di cercare la sorella fra le case razziate, ma {K} non tornò con notizie.' },
   offerta: {
     dove: { porta: 'taverna', luogo: 'villaggio' }, chi: 'Un contadino con la testa fasciata', prob: 0.6, durata: 3,
     notizia: { tipi: ['razzia'], entro: 10000, eta: 80 },
@@ -1386,6 +1411,9 @@ Incarichi.registra({
 // ─── Il grano dei frati (monastero, durante una carestia) ────────────────────
 Incarichi.registra({
   id: 'errante.carestia', fase: 'errante', titolo: 'Il grano dei frati', rischio: 2,
+  libro: { peso: 4,
+    riuscito: 'Negli anni della fame, {K} portò il grano dei frati di {L} a chi non ne aveva più.',
+    fallito: 'Il grano dei frati di {L}, affidato a {K}, non arrivò a chi aveva fame.' },
   offerta: {
     dove: { porta: 'cappella', luogo: 'monastero' }, chi: 'Il cellerario', prob: 0.6, durata: 3,
     notizia: { tipi: ['carestia'], entro: 15000, eta: 240 },
@@ -1434,6 +1462,8 @@ Incarichi.registra({
 // ─── Dentro le mura (borgo, durante un assedio che tocca la casata) ──────────
 Incarichi.registra({
   id: 'errante.assedio', fase: 'errante', titolo: 'Oltre le linee', rischio: 4, committente: 'casata',
+  libro: { riuscito: 'Durante un assedio, {A} mandarono {K} oltre le linee nemiche, e {K} tornò a {L} con quanto gli era stato chiesto.',
+    fallito: '{K} provò a passare oltre le linee dell\'assedio per conto {A:di}, senza riuscirci.' },
   offerta: {
     dove: { porta: 'palazzo', luogo: 'borgo' }, chi: 'Il castellano', prob: 0.5, durata: 3,
     notizia: { tipi: ['assedio.iniziato'], entro: 30000, eta: 160, casata: 'qui' },
@@ -1481,6 +1511,9 @@ Incarichi.registra({
 // ─── Dopo la battaglia (ovunque, quando la battaglia è recente e vicina) ─────
 Incarichi.registra({
   id: 'errante.battaglia', fase: 'errante', titolo: 'L\'anello del figlio', rischio: 3,
+  libro: { peso: 4,
+    riuscito: 'A {L} una madre chiese a {K} di cercare il figlio sul campo di battaglia, e {K} le portò notizie certe.',
+    fallito: 'Una madre di {L} aspettò invano che {K} tornasse dal campo di battaglia con notizie del figlio.' },
   offerta: {
     dove: { porta: 'taverna', luogo: 'abitato' }, chi: 'Una donna vestita di nero', prob: 0.5, durata: 3,
     notizia: { tipi: ['battaglia'], entro: 12000, eta: 48 },
@@ -1536,6 +1569,8 @@ Incarichi.registra({
 // ─── La chiamata alle armi (borgo di una casata in guerra) ───────────────────
 Incarichi.registra({
   id: 'errante.leva', fase: 'errante', titolo: 'Il villaggio di confine', rischio: 4, committente: 'casata',
+  libro: { riuscito: 'In tempo di guerra, {A} mandarono {K} a difendere un villaggio di confine senza difesa, e il villaggio non cadde.',
+    fallito: 'Un villaggio di confine {A:di}, affidato a {K}, cadde in mano ai nemici.' },
   offerta: {
     dove: { porta: 'palazzo', luogo: 'borgo' }, chi: 'Il capitano della guarnigione', prob: 0.6, durata: 3, guerra: true,
     testo: 'Il capitano della {casata} ha una mappa piena di segni. «Siamo in guerra con la {rivale}, e i loro razziatori battono i villaggi sul confine. Uno è senza difesa. Va\' tu: tieni lontani quei cani finché non arrivano i miei.»',
@@ -1619,6 +1654,8 @@ Incarichi.registra({
 // ─── Il consiglio del signore (borgo, casata) ────────────────────────────────
 Incarichi.registra({
   id: 'errante.consiglio', fase: 'errante', titolo: 'Il consiglio del signore', rischio: 1, committente: 'casata', genere: 'consiglio',
+  libro: { riuscito: 'In un anno di raccolto cattivo, il signore {A:di} volle a {L} il consiglio di {K}, e lo ascoltò.',
+    fallito: 'Il signore {A:di} chiese consiglio a {K}, a {L}, ma non ne trasse nulla di buono.' },
   offerta: {
     dove: { porta: 'palazzo', luogo: 'borgo' }, chi: 'Il ciambellano', prob: 0.3, durata: 4,
     testo: 'Il ciambellano della {casata} ti accompagna in una stanza piccola, piena di carte. «Il signore deve decidere una cosa, e chi gli sta intorno dice solo quello che vuole sentirsi dire. Ha chiesto di qualcuno che abbia visto il mondo.»',
@@ -1649,6 +1686,9 @@ Incarichi.registra({
 // ─── La lite dei due pozzi (villaggio, mediazione) ───────────────────────────
 Incarichi.registra({
   id: 'errante.pozzi', fase: 'errante', titolo: 'La lite del pozzo', rischio: 1, genere: 'mediazione', perLuogo: true,
+  libro: { peso: 4,
+    riuscito: 'A {L} due famiglie si contendevano un pozzo, e {K} trovò il modo di accontentarle entrambe.',
+    fallito: 'La lite del pozzo, a {L}, finì peggio di come era cominciata, e qualcuno ne diede la colpa a {K}.' },
   offerta: {
     dove: { porta: 'taverna', luogo: 'villaggio' }, chi: 'L\'oste', prob: 0.35, durata: 4,
     testo: 'L\'oste sospira. «Due famiglie, un pozzo solo, e da un mese non si parlano. Ieri sono volati i bastoni. A me serve qualcuno che li ascolti tutti e due e che nessuno dei due possa dire di parte.»',
@@ -1687,6 +1727,9 @@ Incarichi.registra({
 // ─── La testimonianza (borgo, consiglio) ─────────────────────────────────────
 Incarichi.registra({
   id: 'errante.testimone', fase: 'errante', titolo: 'La parola di un cavaliere', rischio: 1, genere: 'consiglio',
+  libro: { peso: 4,
+    riuscito: 'A {L} un notaio chiamò {K} a testimoniare in una causa fra un mercante e un orfano, e la sua parola fece giustizia.',
+    fallito: 'Nella causa del mercante e dell\'orfano, a {L}, la parola di {K} non bastò a fare giustizia.' },
   offerta: {
     dove: { porta: 'palazzo', luogo: 'borgo' }, chi: 'Un notaio', prob: 0.3, durata: 4,
     testo: 'Un notaio con le dita macchiate d\'inchiostro ti ferma. «Al tribunale del borgo si giudica un mercante accusato di aver ingannato un orfano. Nessuno dei testimoni è al di sopra delle parti. La parola di un cavaliere, invece, conta. Vuoi ascoltare le carte e dire cosa ne pensi?»',
@@ -1863,6 +1906,8 @@ Incarichi.registra({
 // ─── La lettera sigillata (palazzo di un borgo, casata) ──────────────────────
 Incarichi.registra({
   id: 'errante.lettera', fase: 'errante', titolo: 'La lettera sigillata', rischio: 2, committente: 'casata',
+  libro: { riuscito: '{A} affidarono a {K}, a {L}, una lettera per i loro alleati, e {K} la mise nelle mani giuste.',
+    fallito: 'Una lettera {A:di} per i loro alleati, affidata a {K}, non arrivò come doveva.' },
   offerta: {
     dove: { porta: 'palazzo', luogo: 'borgo' }, chi: 'Il signore', prob: 0.35, durata: 4, alleato: { entro: 40000 },
     testo: 'Il signore della {casata} ti porge una lettera chiusa con la cera. «Per il signore della {alleato}, nelle sue mani e in quelle di nessun altro. La {rivale} pagherebbe bene per leggerla.»',
@@ -1902,6 +1947,8 @@ Incarichi.registra({
 // ─── La parola data (palazzo di un borgo, casata) ────────────────────────────
 Incarichi.registra({
   id: 'errante.parola', fase: 'errante', titolo: 'La parola data', rischio: 1, committente: 'casata', genere: 'mediazione',
+  libro: { riuscito: 'Fra {A} e i loro alleati c\'era una lite per un pedaggio; {K} portò la parola {A:di}, e la cosa si chiuse con onore.',
+    fallito: 'La lite del pedaggio fra {A} e i loro alleati, affidata alla parola di {K}, restò aperta.' },
   offerta: {
     dove: { porta: 'palazzo', luogo: 'borgo' }, chi: 'Il siniscalco', prob: 0.3, durata: 5, alleato: { entro: 40000 },
     testo: 'Il siniscalco della {casata} abbassa la voce. «Con la {alleato} c\'è un\'alleanza, ma da un po\' i loro mercanti pagano il pedaggio al nostro ponte come fossero stranieri. Il signore vuole che qualcuno vada a parlarne, senza offendere nessuno. E che torni con una risposta.»',
@@ -1934,6 +1981,8 @@ Incarichi.registra({
 // ─── La carrozza del signore (palazzo di un borgo, casata; corteo di carri3d.js: carri.parti) ─────────────────────
 Incarichi.registra({
   id: 'errante.corteo', fase: 'errante', titolo: 'La carrozza del signore', rischio: 3, committente: 'casata',
+  libro: { riuscito: '{K} scortò la carrozza della signora {A:di} da {L} all\'altro castello della casata.',
+    fallito: 'Il viaggio della signora {A:di}, che {K} doveva scortare da {L}, finì male.' },
   requisiti: () => _giorno(),
   offerta: {
     dove: { porta: 'palazzo', luogo: 'borgo' }, chi: 'Il ciambellano', prob: 0.3, durata: 4, corteo: { entro: 30000 },
