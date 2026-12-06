@@ -182,11 +182,15 @@ export const TIPI_CASA = {
 
 /**
  * Palazzo come complesso (rocca3d.js lo chiede con `misure.forma`): ala (fondo, m), quanto sporge in avanti dalla
- * facciata, piani delle ali, torre in testa all'ala (lato, L), profondità del portico (L), fontana (m dal fondo del cortile, U).
+ * facciata, piani delle ali, torre in testa all'ala (lato, L), profondità del portico (L), fontana (m dal fondo del cortile,
+ * U e C), ala davanti con l'androne (C).
  */
 export const PALAZZO_COMPLESSO = {
   L: { ala: 7, avanti: 16, piani: 2, torre: 7, portico: 2.6 },
   U: { ala: 7.5, avanti: 18, piani: 3, fontana: 5 },
+  // Corte chiusa (città): le ali arrivano fino all'ala davanti (`fronte` m di fondo, `pianiFronte`), divisa dall'androne
+  // (`androne` m di luce, arco alto `alto` m) che porta nel cortile d'onore.
+  C: { ala: 7.5, avanti: 24, piani: 3, fontana: 5, fronte: 8, pianiFronte: 2, androne: 4.4, alto: 5 },
 };
 
 /** Edifici nominati: misure (largo × fondo, m), piani, materiale delle pareti. */
@@ -1449,9 +1453,11 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
         arcata(pt, s, f, b, t0, t1, 2.4, yT, yT + PIANO, true, false); // loggia del piano nobile
       }
       // Cortile d'onore lastricato e fontana: vasca ottagonale, colonnina e tazza.
+      const dC = E.forma === 'C' ? aL - C.fronte : aL;              // profondità del cortile
       const Rc = [[-lib, b], [lib, b], [lib, b + aL], [-lib, b + aL]].map(([t, d]) => pt(t, d));
       parti.pietra.push(segna(prisma(q4(Rc), q4(Rc), pav - 0.1, pav + 0.19), { tinta: [0.86, 0.85, 0.82] }));
-      const q = pt(0, b + aL - C.fontana);
+      if (E.forma === 'C') androne(pt, s, f, b + aL - C.fronte / 2, lib, C, pav, quota);
+      const q = pt(0, b + dC - C.fontana);
       const vasca = new THREE.CylinderGeometry(1.7, 1.8, 0.65, 8); vasca.translate(...P(...q, pav + 0.5));
       const acqua = new THREE.CylinderGeometry(1.5, 1.5, 0.05, 8); acqua.translate(...P(...q, pav + 0.75));
       const col = new THREE.CylinderGeometry(0.22, 0.3, 1.5, 8); col.translate(...P(...q, pav + 1.4));
@@ -1459,6 +1465,39 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       parti.pietra.push(segna(vasca, { sporco: 1 }), segna(acqua, { tinta: [0.42, 0.5, 0.58] }), col, tazza);
       scatole.push({ cu: q[0], cv: q[1], au: s[0], av: s[1], hl: 1.8, hw: 1.8, cima: pav + 0.85 });
     }
+  }
+
+  /**
+   * Ala davanti della corte chiusa, centrata a `dM` (asse f del palazzo) fra le due ali (mezza luce `lib`): due corpi ai
+   * lati dell'androne e, sopra il passaggio, il ponte murato con l'arco a tutto sesto sulle due facce e il suo tetto.
+   */
+  function androne(pt, s, f, dM, lib, C, pav, quota) {
+    const w = C.androne / 2, hw = (lib - w) / 2, b2 = C.fronte / 2, gronda = pav + C.pianiFronte * PIANO;
+    for (const sg of [-1, 1]) {
+      corpo({ c: pt(sg * (w + hw), dM), f, largo: 2 * hw, fondo: C.fronte, piani: C.pianiFronte, intonaco: false, quota,
+        porta: false, legno: false, copertura: 'lastre' });
+    }
+    const Rb = rett(pt(0, dM), s, f, w + 0.05, b2);
+    parti.pietra.push(segna(prisma(q4(Rb), q4(Rb), pav + C.alto, gronda), { sporco: 1 }));
+    const rA = w - 0.1, yI = pav + C.alto - rA, NA = 8;               // arco: imposta a yI, chiave a pav + alto
+    for (const d of [dM - b2, dM + b2]) {
+      for (let kk = 0; kk < NA; kk++) {
+        const a0 = Math.PI * kk / NA, a1 = Math.PI * (kk + 1) / NA;
+        const x0 = -Math.cos(a0) * rA, x1 = -Math.cos(a1) * rA, y0 = yI + Math.sin(a0) * rA, y1 = yI + Math.sin(a1) * rA;
+        const Ra = [[x0, d - 0.3], [x1, d - 0.3], [x1, d + 0.3], [x0, d + 0.3]].map(([t, dd]) => pt(t, dd));
+        parti.pietra.push(prisma(q4(Ra), q4(Ra), pav + C.alto, [y0, y1, y1, y0]));
+      }
+    }
+    for (const sg of [-1, 1]) {                                     // stipiti sotto l'imposta
+      const R = rett(pt(sg * (w - 0.05), dM), s, f, 0.12, b2 + 0.05);
+      parti.pietra.push(prisma(q4(R), q4(R), pav - 0.3, yI));
+    }
+    const colmo = gronda + b2 * FALDA;                              // tetto a due falde, colmo lungo s come le ali
+    for (const sg of [-1, 1]) {
+      const R = [[-w - 0.1, dM], [w + 0.1, dM], [w + 0.1, dM + sg * (b2 + 0.3)], [-w - 0.1, dM + sg * (b2 + 0.3)]].map(([t, d]) => pt(t, d));
+      parti.tetto.push(segna(prisma(q4(R), q4(R), gronda - 0.15, [colmo, colmo, gronda - 0.05, gronda - 0.05]), { tinta: TT.lastre.tinta }));
+    }
+    sagome.push(prisma(q4(Rb), q4(Rb), pav + C.alto, colmo));
   }
 
   function tettoia(c, f, largo, fondo, gronda, quota = null) {

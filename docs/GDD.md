@@ -231,7 +231,8 @@ quando servono (tecnica e rischi in `docs/ESPLORAZIONE_3D.md`, «Modalità reale
   generato; laghi: niente bacini artificiali veri né laghi inventati, solo laghetti nelle conche chiuse (30/11/2026). Le distanze accorciate restano un'idea per regioni più grandi.
 - **Luoghi veri** [deciso con l'utente, 29/11/2026, al posto di «non riproduce città, paesi e borghi veri»]: nella
   modalità reale rocche, città, monasteri, villaggi e rovine stanno nei posti veri e hanno i nomi veri (Wikidata);
-  il seme decide lo stato (castelli in rovina) e le casate. Dettagli in `docs/ESPLORAZIONE_3D.md`.
+  il seme decide lo stato (castelli in rovina) e le casate; la rovina di un castello che cadrebbe sul villaggio vero
+  della stessa cella non si mette (06/12/2026: le strade del villaggio le passavano dentro). Dettagli in `docs/ESPLORAZIONE_3D.md`.
 - [TBD] Regione fissa o scelta dal giocatore.
 
 #### Regole di generazione: varietà ravvicinata, coerenza di massima
