@@ -155,6 +155,25 @@ function struttura(def) {
   if (!(def.rischio >= 1 && def.rischio <= 5)) err(id, 'rischio da 1 a 5 mancante');
   if (def.committente && def.committente !== 'casata') err(id, `committente sconosciuto «${def.committente}»`);
   if (def.genere && !Incarichi.GENERI.includes(def.genere)) err(id, `genere sconosciuto «${def.genere}»`);
+  // Libro delle Cronache (G6): peso 0–3; frasi solo con peso ≥ 2 e fuori dalle trame; segnaposti del Libro.
+  const cr = def.cronaca || (def.arco ? { peso: 3 } : null);
+  if (!cr || ![0, 1, 2, 3].includes(cr.peso)) err(id, 'cronaca.peso da 0 a 3 mancante');
+  else {
+    const frasi = [...(cr.riuscito || []), ...(cr.fallito || [])];
+    if (cr.peso >= 2 && !def.arco && !(cr.riuscito || []).length) err(id, 'cronaca: peso ≥ 2 senza frasi «riuscito»');
+    if ((cr.peso < 2 || def.arco) && frasi.length) err(id, 'cronaca: frasi con peso < 2 o in una trama');
+    for (const f of frasi) {
+      for (const m of f.match(/\{[^}]*\}/g) || []) {
+        const [k, prep] = m.slice(1, -1).split(':');
+        if (!['K', 'L', 'A', 'B'].includes(k) || (prep && (!'AB'.includes(k) || !['di', 'a', 'da', 'in', 'su', 'con', 'fra', 'per', 'contro'].includes(prep)))) err(id, `cronaca: segnaposto sconosciuto ${m}`);
+        if ('AB'.includes(k) && def.committente !== 'casata') err(id, `cronaca: ${m} senza committente casata`);
+      }
+      if (!/\{K\}/.test(f)) err(id, `cronaca: frase senza il cavaliere {K}: «${f}»`);
+      if (!/[.!?]$/.test(f)) err(id, `cronaca: frase senza punto finale: «${f}»`);
+    }
+    const ap = Incarichi.appuntoLibro({ id, origine: { id: 'L1' }, committente: { id: 'casata.C' }, rivale: { id: 'casata.R' }, alleato: null }, 'riuscito');
+    if (cr.peso ? !(ap && ap.t === 'incarico' && ap.p === cr.peso && ap.n === def.titolo && ap.a === 'casata.C' && ap.b === 'casata.R') : ap) err(id, 'cronaca: appunto per il Libro sbagliato');
+  }
   const o = def.offerta && def.offerta.dove;
   if (def.arco) {
     if (!['campagna', 'profezia'].includes(def.arco)) err(id, `arco sconosciuto «${def.arco}»`);

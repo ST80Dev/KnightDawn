@@ -620,12 +620,23 @@ const Incarichi = {
   },
   /** Lotto 8: chiavi dei cortei da far sparire (incarico fallito, rinunciato o annullato): le svuota il motore 3D. */
   corteiPerduti: [],
+  /** Libro delle Cronache (G6): l'appunto di un incarico chiuso, o null se non entra nel Libro (cronaca.peso 0; i capitoli d'arco senza cronaca valgono 3).
+   *  { t: 'incarico', id, n: titolo, e: esito, l: id del luogo dell'offerta, a: casata committente, b: alleata o rivale, p: peso }.
+   *  Le frasi sono in def.cronaca.riuscito / .fallito (segnaposti {K} {A} {B} {L}, come in js/data/libro.js). */
+  appuntoLibro(ist, esito) {
+    const def = this.def(ist.id), c = (def && def.cronaca) || (def && def.arco ? { peso: 3 } : null);   // capitoli d'arco: sempre
+    if (!c || !c.peso) return null;
+    const b = ist.alleato || ist.rivale;
+    return { t: 'incarico', id: ist.id, n: def.titolo, e: esito, l: ist.origine.id, a: ist.committente ? ist.committente.id : null,
+      b: b ? b.id : null, p: c.peso };
+  },
   chiudi(ist, esito, ctx, ricompensa) {
     const def = this.def(ist.id);
     if (ist.corteo && ist.carro != null && esito !== 'riuscito') this.corteiPerduti.push(ist.carro);
     this.attivi = this.attivi.filter(a => a !== ist);
     this.chiusi.push({ id: ist.id, esito, luogo: ist.origine.id, quando: this.minutiOra() });
     if (this.chiusi.length > 300) this.chiusi.splice(0, this.chiusi.length - 300);
+    if (ctx && ctx.annotaLibro && (esito === 'riuscito' || esito === 'fallito')) { const n = this.appuntoLibro(ist, esito); if (n) ctx.annotaLibro(n); }
     const log = (ctx && ctx.log) || (() => {});
     let r = ricompensa || (esito === 'riuscito' ? def.ricompensa : esito === 'rinunciato' ? this._costoRinuncia(def) : def.fallimento);
     if (!r) return;
