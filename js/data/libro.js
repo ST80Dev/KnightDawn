@@ -23,11 +23,11 @@ const LIBRO_DATI = {
 
   // Quando un capitolo si chiude e quanto ci entra [DA BILANCIARE con tools/verifica_libro.js].
   regole: {
-    pesoMinimo: 5,          // sotto questo peso (fatti saputi + gesta) il Tempo si fonde col successivo
+    pesoMinimo: 9,          // sotto questo peso (fatti saputi + gesta) il Tempo si fonde col successivo
     tempiMassimi: 4,        // mai più di una Luce in un capitolo
-    guerreMassime: 2,       // contese raccontate per esteso; le altre in una riga
-    frasiGuerra: 4,         // frasi per ogni contesa
-    frasiCasate: 4,         // frasi sulle casate (morti, nozze, alleanze)
+    guerreMassime: 3,       // contese raccontate per esteso; le altre in una riga
+    frasiGuerra: 5,         // frasi per ogni contesa
+    frasiCasate: 5,         // frasi sulle casate (morti, nozze, alleanze)
     frasiCavaliere: 5,      // voci (imprese, giuramenti, titoli…) sulla vita del cavaliere      // frasi sulle gesta del cavaliere
     frasiSeguito: 2,
     memoria: 3,             // le varianti usate negli ultimi N capitoli si evitano
@@ -179,7 +179,7 @@ const LIBRO_DATI = {
       'Sotto {L} {P} cercarono battaglia, e la persero.',
       '{V} ebbero la meglio {P:su}, in uno scontro presso {L} che molti ricordano ancora.',
       'Fu a {L} che {V} piegarono {P}, in una battaglia lunga e sanguinosa.',
-      { t: 'La guerra cominciata {Q} ebbe la sua battaglia presso {L}: vinsero {V}.', se: 'R' },
+      { t: 'La guerra cominciata {Q} arrivò allo scontro in campo aperto presso {L}, e vinsero {V}.', se: 'R' },
     ],
     battaglie: [
       '{V} e {P} si scontrarono {N} volte, e quasi sempre vinsero {V}.',
@@ -312,6 +312,125 @@ const LIBRO_DATI = {
       { t: '{A}, che {Q} avevano perso il loro capo, si estinsero: le terre andarono {B:a}.', se: 'R' },
     ],
   },
+  // Conseguenze: una frase dopo il fatto (chi guadagna, chi perde, che cosa cambia). Per i fatti importanti.
+  conseguenze: {
+    'guerra.dichiarata': [
+      '{B} chiusero le porte delle rocche e richiamarono gli uomini dai campi.',
+      'Sulle strade fra le terre {A:di} e quelle {B:di} si cominciò a viaggiare armati, o a non viaggiare affatto.',
+      'Chi aveva parenti oltre il confine smise di andarli a trovare.',
+      'Nei mercati di {L} il prezzo del ferro salì in una settimana.',
+      'Per {B} cominciava un tempo di veglie sulle mura.',
+    ],
+    'guerra.finita.resa': [
+      '{V} uscivano dalla guerra più ricchi di terre, e di nemici.',
+      'Per {P} fu una pace amara, pagata con terre e con orgoglio.',
+      'Nelle rocche {P:di} si contarono i vivi; in quelle {V:di} si brindò.',
+    ],
+    'guerra.finita.pace': [
+      'Nessuno aveva vinto, ma i campi tornarono a essere arati.',
+      'Le due casate tornarono a commerciare, guardandosi ancora di traverso.',
+    ],
+    battaglia: [
+      '{V} ne uscirono più forti; {P} dovettero contare i morti.',
+      'Dopo quella giornata {P} non osarono più uscire in campo aperto.',
+      'Si disse che {P} avessero lasciato sul campo i loro uomini migliori.',
+      'Per {V} fu una giornata da ricordare; per {P}, una da dimenticare in fretta.',
+    ],
+    'borgo.preso': [
+      'Con {L}, {A} si allargavano verso le terre {B:di}; per {B} era una ferita difficile da rimarginare.',
+      'A {L} cambiarono le insegne sulle porte, e con le insegne i gabellieri.',
+      'Per {B} era una perdita grave: {L} non era una rocca qualunque.',
+      'Chi viveva a {L} imparò in fretta a chi pagare le decime.',
+    ],
+    'assedio.iniziato': [
+      'Dentro le mura di {L} si cominciò a razionare il pane.',
+      'Dai villaggi attorno a {L} la gente fuggì verso i boschi.',
+      'Per {B} ogni giorno di assedio era un giorno di grano in meno.',
+    ],
+    'assedio.finito.respinto': [
+      'Per {B} fu uno smacco; a {L} si suonarono le campane a festa.',
+      'Le mura di {L} ne uscirono annerite, ma in piedi.',
+    ],
+    ribellione: [
+      'Per {B} fu uno smacco: la rocca era stata loro per poco.',
+      'A {L} si fece festa per tre giorni; nelle rocche {B:di} no.',
+    ],
+    morte: [
+      'Per {A} si apriva un tempo incerto.',
+      'Con la sua morte, i vicini {A:di} cominciarono a fare i conti.',
+    ],
+    matrimonio: [
+      'Da quel giorno fra {A} e {B} non si parlò più di confini.',
+      'I vicini di entrambe le casate presero nota di quel legame.',
+    ],
+    'alleanza.fatta': [
+      'Chi confinava con loro cominciò a guardarsi le spalle.',
+      'Insieme, {A} e {B} erano una forza con cui tutti dovevano fare i conti.',
+    ],
+    'alleanza.rotta': [
+      'I mercanti che andavano e venivano fra le due terre furono i primi ad accorgersene.',
+      'Da alleati a estranei, il passo fu breve; da estranei a nemici, si vedrà.',
+    ],
+    'casata.estinta': [
+      '{B} ne uscivano più grandi, e nessuno osò contestarlo.',
+      'Le rocche che erano state {A:di} cambiarono padrone senza che si sguainasse una spada.',
+    ],
+    carestia: [
+      'Il prezzo del grano salì anche nelle terre vicine.',
+      'Per {A} non c\'erano uomini da mandare in guerra: c\'erano bocche da sfamare.',
+    ],
+    'unione.sciolta': [
+      'Ogni casata che ne faceva parte tornò a fare da sé.',
+    ],
+  },
+  // Il bilancio di una guerra che dura da capitoli prima (punti: battaglie vinte, rocche prese, assedi respinti).
+  bilancio: {
+    pende: [
+      'Da quando era cominciata, {Q}, la guerra aveva dato più {V:a} che {P:a}.',
+      'A conti fatti, dopo tutto ciò che era successo da {Q}, la bilancia pendeva dalla parte {V:di}.',
+      'Chi teneva il conto, da {Q} in poi, dava ormai per vincitori {V}.',
+    ],
+    pari: [
+      'Da quando era cominciata, {Q}, nessuna delle due parti era riuscita a prevalere.',
+      'Dopo tutto ciò che era successo da {Q}, la guerra non aveva ancora un vincitore.',
+    ],
+  },
+  // A fine capitolo: com'era cambiata la situazione (guerre aperte, rocche passate di mano).
+  situazione: {
+    guerre: [
+      'Alla fine del {T}, si combatteva ancora: {ELENCO}.',
+      'Quando il {T} finì, restavano aperte {N} guerre: {ELENCO}.',
+      'Così, alla fine del {T}, la regione era ancora in armi: {ELENCO}.',
+    ],
+    guerra: [
+      'Alla fine del {T}, restava aperta la guerra fra {A} e {B}.',
+      'Quando il {T} finì, {A} e {B} erano ancora in guerra.',
+    ],
+    pace: [
+      'Alla fine del {T}, per la prima volta da molto tempo, nella regione non si combatteva.',
+      'Quando il {T} finì, le spade erano nei foderi: nessuna guerra era aperta.',
+    ],
+    prese: [
+      '{A} ne uscivano con {N} rocche in più.',
+      'Di quel Tempo, {A} guadagnarono {N} rocche.',
+    ],
+    presa: [
+      '{A} ne uscivano con una rocca in più, e {B} con una in meno.',
+      'Di quel Tempo, a guadagnare terre furono {A}, a perderle {B}.',
+    ],
+  },
+  // Una guerra di cui, in questo capitolo, non giunsero notizie.
+  silenzio: [
+    'Della guerra fra {A} e {B}, cominciata {Q}, non giunsero notizie: forse si combatteva ancora, forse no.',
+    'Fra {A} e {B} la guerra cominciata {Q} continuava, ma lontano dagli occhi del cronista.',
+    'Nessuna notizia, in quel Tempo, della guerra fra {A} e {B}.',
+  ],
+  // Il cavaliere che serve due casate in guerra fra loro.
+  doppio: [
+    'Non tutti, a {L}, gradirono che {K} servisse {A} e insieme {B}, che erano in guerra fra loro: c\'era chi lo chiamava prudente, e chi voltagabbana.',
+    'Servire {A} e {B}, che si facevano la guerra, era un gioco pericoloso; {K} lo giocò, e qualcuno se lo segnò.',
+    'Nelle osterie si notò che {K} prendeva soldi da {A} e da {B}, che pure si combattevano.',
+  ],
   // Le altre contese, in una riga sola.
   altreGuerre: [
     'Altre guerre, più lontane, continuavano: {ELENCO}.',
@@ -436,17 +555,22 @@ const LIBRO_DATI = {
       'Erano giorni di guerra per {A}, contro {B}, e a {L} servivano uomini fidati.',
       'Con la guerra {B:contro} che non dava tregua, {A} cercavano spade di cui fidarsi.',
       'Mentre {A} combattevano {B}, a {L} qualcuno pensò a {K}.',
+      'La guerra {B:contro} chiedeva uomini, e {A} pensarono a {K}.',
     ],
     'contesto.casata': [
       'A {L} lo mandarono a chiamare gli uomini {A:di}.',
       'Fu a {L} che {A} posero gli occhi su {K}.',
       'A {L} un messo {A:di} lo cercò per tutte le locande.',
       '{A} avevano bisogno di qualcuno che sapesse tacere, e a {L} trovarono {K}.',
+      'Gli uomini {A:di} avevano sentito parlare di {K}, e vennero a cercarlo.',
+      'Fu un messo {A:di} a portargli la proposta.',
     ],
     'contesto.popolo': [
       'A {L} la gente non sapeva più a chi rivolgersi.',
       'A {L} qualcuno chiese aiuto a {K}, e lui non si tirò indietro.',
       'Fu a {L} che {K} si trovò in mezzo a una faccenda più grande di quanto sembrasse.',
+      'Qualcuno chiese aiuto a {K}, e lui non si tirò indietro.',
+      'Non era cosa che lo riguardasse, ma {K} non volle voltarsi dall\'altra parte.',
     ],
     'casata.riuscito': [
       '{A} gli affidarono un compito delicato, di quelli che non si danno al primo venuto, e {K} lo portò a termine.',
@@ -473,6 +597,7 @@ const LIBRO_DATI = {
     'dopo.su': [
       'Da allora, presso {A}, il suo nome valeva qualcosa.',
       '{A} se ne ricordarono, e non per poco.',
+      'Da quel giorno, alla corte {A:di}, il suo nome si pronunciava con rispetto.',
       'A {L} ne parlarono per molte sere, e {A} non lo dimenticarono.',
     ],
     'dopo.giu': [
@@ -482,6 +607,8 @@ const LIBRO_DATI = {
     'dopo.popolo': [
       'A {L} se ne parlò per molte sere.',
       'A {L} c\'è ancora chi lo ricorda.',
+      'Era il genere di cosa che la gente non dimentica.',
+      'Se ne parlò a lungo, nelle sere d\'inverno.',
     ],
   },
   // Battaglie e assedi a cui il cavaliere prese parte.

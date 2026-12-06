@@ -311,7 +311,7 @@ const Libro = {
   _scegliVar(S, chiave, lista, v, cond = () => true) {
     if (!lista?.length) return '';
     let cand = lista.map((x, i) => ({ i, t: typeof x === 'string' ? x : x.t, se: typeof x === 'string' ? null : x.se }))
-      .filter((x) => cond(x.se));
+      .filter((x) => cond(x.se, x.t));
     if (!cand.length) return '';
     // Con un rimando disponibile, si preferisce una variante che lo usa.
     if (cand.some((x) => x.se === 'R') && this._h(`${S.cap.n}|${chiave}|R|${S.slot}`) < 0.65) cand = cand.filter((x) => x.se === 'R');
@@ -383,7 +383,7 @@ const Libro = {
     const art = { di: 'del', a: 'al', da: 'dal', su: 'sul', in: 'nel' };
     p = p.replace(/\u0000(.*)$/s, (m, resto) => this._minuscola(resto));
     return p.replace(/,\s*([.:;!?])/g, '$1').replace(/,\s*,/g, ',').replace(/\s+([,.:;])/g, '$1').replace(/\s{2,}/g, ' ')
-      .replace(/\b(di|a|da|su|in) il\b/g, (m, x) => art[x]).replace(/\b([Aa]) (A[a-zà-ù])/g, '$1d $2').replace(/\b([Ee]) (E[a-zà-ù])/g, '$1d $2')
+      .replace(/\b([Dd]i|[Aa]|[Dd]a|[Ss]u|[Ii]n) il\b/g, (m, x) => { const r = art[x.toLowerCase()]; return x[0] === x[0].toUpperCase() ? r[0].toUpperCase() + r.slice(1) : r; }).replace(/\b([Aa]) (A[a-zà-ù])/g, '$1d $2').replace(/\b([Ee]) (E[a-zà-ù])/g, '$1d $2')
       .replace(/(^|[.!?]\s+)([a-zà-ù])/g, (m, a, b) => a + b.toUpperCase()).trim();
   },
   /** Minuscola la prima lettera di una frase che segue un connettivo (non i nomi propri: solo se la parola è comune). */
@@ -469,7 +469,13 @@ const Libro = {
     if (n.t === 'razzia' && !n.l) return '';
     const genere = (se) => (se === 'donna' ? !!n.f : se === 'uomo' ? !n.f : true);
     const f = this._scegliVar(S, chiave, F[chiave] ?? [], v, (se) => (se === 'R' ? !!R : se === 'alleati' ? !!n.al?.length : genere(se)));
-    return f ? this._incerto(f, n, S) : '';
+    if (!f) return '';
+    // Una conseguenza (chi guadagna, chi perde): per i fatti importanti, non per le voci minori né per i gruppi.
+    const C = this.dati.conseguenze?.[chiave];
+    const pc = (n.p ?? 1) >= 3 ? 0.9 : (n.p ?? 1) >= 2 ? 0.65 : 0;
+    const cons = C && !(n.cnt > 1) && (!n.c || (n.p ?? 1) >= 3) && this._h(`${S.cap.n}|cons|${n.id ?? n.g}`) < pc
+      ? this._scegliVar(S, `cons.${chiave}`, C, v) : '';
+    return this._incerto(f, n, S) + (cons ? ` ${cons}` : '');
   },
   /** Voce o notizia arrivata tardi: la frase si avvolge. */
   _incerto(f, n, S) {
@@ -542,11 +548,16 @@ const Libro = {
         if (!rub.mondo || this._peso(n) > rub.mondo.w) rub.mondo = { n, w: this._peso(n) };
       }
       if (!frasi.length) continue;
+      const bil = this._bilancio(c, S);
+      if (bil) frasi.push(bil);
       const centro = this._centro(scelte);
       if (paragrafi.length && !scelte[0].c && !scelte[0].r) frasi[0] = this._conPar(S, centro, dove, 'g') + frasi[0];
       if (centro) dove = centro;
       paragrafi.push(frasi.join(' '));
     }
+    const sil = this._silenzio(contese, S);
+    if (sil) { if (paragrafi.length) paragrafi[paragrafi.length - 1] += ' ' + sil; else paragrafi.push(sil); }
+    const sit = grandi.length || mondo.length >= 3 ? this._situazione(S, mondo) : '';
     if (altre.length) {
       const el = altre.slice(0, 3).map((c) => this._scegliVar(S, 'guerraCorta', D.guerraCorta, { A: c.a, B: c.b }));
       const riga = this._scegliVar(S, 'altreGuerre', D.altreGuerre, { ELENCO: this._elenco(el) });
@@ -585,6 +596,7 @@ const Libro = {
     if (apertura) {
       if (paragrafi.length) paragrafi[0] = `${apertura} ${paragrafi[0].replace(/\u0000/, '')}`; else paragrafi.push(apertura);
     }
+    if (sit) paragrafi.push(sit);
     // 3. Il cavaliere.
     const { frasi: fc, rub: rc } = this._fraseCavaliere(cav, S, grandi.length + casate.length > 0, grandi.length > 0);
     if (fc.length) { paragrafi.push(...fc.join(' ').split(/\s*¶\s*/).filter(Boolean)); rub.cav = rc; }
@@ -613,6 +625,84 @@ const Libro = {
     const dir = centro && dove && Math.hypot(centro.x - dove.x, centro.z - dove.z) > 15 ? this._dir(centro.x - dove.x, centro.z - dove.z) : null;
     const con = this._scegliVar(S, 'paragrafo', this.dati.connettivi.paragrafo, { DIR: dir }, (se) => se !== 'DIR' || !!dir);
     return con ? `${con}\u0000` : '';
+  },
+  /** Le note di guerra fra due casate dal capitolo `da` a questo (per il bilancio e i silenzi). */
+  _notePari(a, b, da, S) {
+    const pari = (x) => (x.a === a && x.b === b) || (x.a === b && x.b === a);
+    const out = [];
+    for (let k = da; k < S.cap.n; k++) out.push(...(this.capitoli[k]?.note ?? []).filter(pari));
+    out.push(...(S.cap.note ?? []).filter(pari));
+    return out;
+  },
+  /** La guerra fra le casate di una contesa, se è stata dichiarata in un capitolo precedente: → { nota, cap } o null. */
+  _dichiarata(a, b, S) {
+    for (let k = S.cap.n - 1; k >= Math.max(0, S.cap.n - 16); k--) {
+      const c = this.capitoli[k];
+      const fine = (c?.note ?? []).find((x) => x.t === 'guerra.finita' && ((x.a === a && x.b === b) || (x.a === b && x.b === a)));
+      if (fine) return null;
+      const x = (c?.note ?? []).find((q) => q.t === 'guerra.dichiarata' && ((q.a === a && q.b === b) || (q.a === b && q.b === a)));
+      if (x) return { nota: x, cap: c };
+    }
+    return null;
+  },
+  /** Il bilancio di una guerra che dura da capitoli prima, quando in questo capitolo è successo qualcosa. */
+  _bilancio(c, S) {
+    if (c.note.some((x) => x.t === 'guerra.finita') || !c.note.some((x) => /^(battaglia|borgo\.preso|assedio\.finito|ribellione)$/.test(x.t))) return '';
+    const D = this._dichiarata(c.a, c.b, S);
+    if (!D || this._h(`${S.cap.n}|bil|${c.k}`) > 0.7) return '';
+    const punti = { [c.a]: 0, [c.b]: 0 };
+    for (const x of this._notePari(c.a, c.b, D.cap.n, S)) {
+      if (x.t === 'battaglia') punti[x.v ?? x.a] = (punti[x.v ?? x.a] ?? 0) + 1;
+      if (x.t === 'borgo.preso' || x.t === 'ribellione') punti[x.a] = (punti[x.a] ?? 0) + 2;
+      if (x.t === 'assedio.finito' && x.e === 'respinto') punti[x.a] = (punti[x.a] ?? 0) + 1;
+    }
+    const [V, P] = (punti[c.a] ?? 0) >= (punti[c.b] ?? 0) ? [c.a, c.b] : [c.b, c.a];
+    const Q = `${this._quando(D.cap, S)}`.replace(/^nel /, 'il ').replace(/ prima$/, ' fa');
+    const k = Math.abs((punti[c.a] ?? 0) - (punti[c.b] ?? 0)) >= 2 ? 'pende' : 'pari';
+    return this._scegliVar(S, `bilancio.${k}`, this.dati.bilancio[k], { V, P, Q });
+  },
+  /** Una guerra dichiarata nei capitoli prima, non finita, di cui in questo capitolo non si è saputo nulla. */
+  _silenzio(contese, S) {
+    if (S.cap.tipo === 'quiete' || this._h(`${S.cap.n}|sil`) > 0.6) return '';
+    const viste = new Set([...contese.keys()]);
+    for (let k = S.cap.n - 1; k >= Math.max(0, S.cap.n - 8); k--) {
+      for (const x of this.capitoli[k]?.note ?? []) {
+        if (x.t !== 'guerra.dichiarata') continue;
+        const key = [x.a, x.b].sort().join('|');
+        if (viste.has(key) || !this._dichiarata(x.a, x.b, S)) continue;
+        return this._scegliVar(S, 'silenzio', this.dati.silenzio, { A: x.a, B: x.b, Q: this._quando(this.capitoli[k], S) });
+      }
+    }
+    return '';
+  },
+  /** Com'era la situazione alla fine del capitolo: le guerre ancora aperte (dalla memoria del libro), le rocche prese. */
+  _situazione(S, mondo) {
+    if (S.cap.tipo === 'quiete' || this._h(`${S.cap.n}|sit`) > 0.75) return '';
+    const D = this.dati.situazione, T = this._nomeTempo(S.cap.ti);
+    const aperte = new Map();
+    const note = [];
+    for (let k = Math.max(0, S.cap.n - 16); k < S.cap.n; k++) note.push(...(this.capitoli[k]?.note ?? []));
+    note.push(...(S.cap.note ?? []));
+    for (const x of note) {
+      const key = [x.a, x.b].sort().join('|');
+      if (x.t === 'guerra.dichiarata') aperte.set(key, [x.a, x.b]);
+      if (x.t === 'guerra.finita') aperte.delete(key);
+    }
+    const frasi = [];
+    const el = [...aperte.values()].slice(-3);
+    if (el.length > 1) frasi.push(this._scegliVar(S, 'sit.guerre', D.guerre, { T, N: aperte.size,
+      ELENCO: this._elenco(el.map(([a, b]) => this._riempi('{A} contro {B}', { A: a, B: b }, S))) }));
+    else if (el.length === 1) frasi.push(this._scegliVar(S, 'sit.guerra', D.guerra, { T, A: el[0][0], B: el[0][1] }));
+    else if (note.some((x) => x.t === 'guerra.finita' && S.cap.note.includes(x))) frasi.push(this._scegliVar(S, 'sit.pace', D.pace, { T }));
+    // Le rocche passate di mano in questo capitolo.
+    const prese = {};
+    for (const x of mondo.filter((q) => q.t === 'borgo.preso' || q.t === 'ribellione')) prese[x.a] = (prese[x.a] ?? 0) + 1;
+    const top = Object.entries(prese).sort((a, b) => b[1] - a[1])[0];
+    if (top) {
+      const perde = mondo.find((q) => (q.t === 'borgo.preso' || q.t === 'ribellione') && q.a === top[0])?.b;
+      frasi.push(top[1] > 1 ? this._scegliVar(S, 'sit.prese', D.prese, { A: top[0], N: top[1] }) : this._scegliVar(S, 'sit.presa', D.presa, { A: top[0], B: perde }));
+    }
+    return frasi.join(' ');
   },
   _centro(note) {
     const xs = note.filter((n) => n.x != null);
@@ -679,11 +769,13 @@ const Libro = {
   _impresa(n, cav, S, usati) {
     const D = this.dati.impresa, v = { A: n.a, L: n.l ?? 'un borgo' };
     const frasi = [];
-    const nemico = this._guerraDi(n.a, S, n.g);
-    if (n.a && nemico) frasi.push(this._scegliVar(S, 'impresa.contesto.guerra', D['contesto.guerra'], { ...v, B: nemico }));
-    else if (this._h(`${S.cap.n}|ctx|${n.g}`) < 0.6) frasi.push(this._scegliVar(S, n.a ? 'impresa.contesto.casata' : 'impresa.contesto.popolo', D[n.a ? 'contesto.casata' : 'contesto.popolo'], v));
     const esito = n.e === 'riuscito' ? 'riuscito' : 'fallito';
     const r = n.i ? this.riassunto(n.i, esito) : null;
+    // Il luogo una volta sola: se il riassunto lo nomina, contesto e conseguenza senza {L}.
+    const senzaL = (se, t) => !(r && r.includes('{L}')) || !t.includes('{L}');
+    const nemico = this._guerraDi(n.a, S, n.g);
+    if (n.a && nemico) frasi.push(this._scegliVar(S, 'impresa.contesto.guerra', D['contesto.guerra'], { ...v, B: nemico }, senzaL));
+    else if (this._h(`${S.cap.n}|ctx|${n.g}`) < 0.6) frasi.push(this._scegliVar(S, n.a ? 'impresa.contesto.casata' : 'impresa.contesto.popolo', D[n.a ? 'contesto.casata' : 'contesto.popolo'], v, senzaL));
     if (r) frasi.push(this._riempi(r, v, S));
     else frasi.push(this._scegliVar(S, `impresa.${n.a ? 'casata' : 'popolo'}.${esito}`, D[`${n.a ? 'casata' : 'popolo'}.${esito}`], v));
     // Conseguenza: un cambio di stima della stessa casata a pochi giorni, o una riga.
@@ -693,7 +785,7 @@ const Libro = {
       frasi.push(this._scegliVar(S, st.v > 0 ? 'stima.su' : 'stima.giu', this.dati.cavaliere[st.v > 0 ? 'stima.su' : 'stima.giu'], { A: st.a, LIV: st.n }));
     } else if (this._h(`${S.cap.n}|dopo|${n.g}`) < 0.5) {
       const k = !n.a ? 'dopo.popolo' : esito === 'riuscito' ? 'dopo.su' : 'dopo.giu';
-      frasi.push(this._scegliVar(S, `impresa.${k}`, D[k], v));
+      frasi.push(this._scegliVar(S, `impresa.${k}`, D[k], v, senzaL));
     }
     return frasi.filter(Boolean).join(' ');
   },
@@ -707,7 +799,19 @@ const Libro = {
     const nemici = (k) => (D.nemici[k] ?? ['un nemico'])[0];
     const imprese = cav.filter((x) => x.t === 'incarico' && this._contaIncarico(x))
       .sort((x, y) => (y.w ?? 0) - (x.w ?? 0)).slice(0, R.impreseMassime ?? 3);
-    for (const n of imprese) cand.push({ n, w: 3 + (n.w ?? 4) / 4, f: () => this._impresa(n, cav, S, usati) });
+    // Chi ha servito il cavaliere in questo capitolo e nei precedenti (per notare chi serve due casate in guerra).
+    const serviti = [];
+    for (let k = Math.max(0, S.cap.n - 8); k < S.cap.n; k++) serviti.push(...(this.capitoli[k]?.note ?? []).filter((x) => x.t === 'incarico' && x.a && this._contaIncarico(x)));
+    let doppio = false;
+    for (const n of imprese) cand.push({ n, w: 3 + (n.w ?? 4) / 4, f: () => {
+      let t = this._impresa(n, cav, S, usati);
+      const nemico = !doppio && n.a ? this._guerraDi(n.a, S, n.g) : null;
+      if (nemico && [...serviti, ...imprese.filter((x) => x !== n && x.g <= n.g)].some((x) => x.a === nemico)) {
+        doppio = true;
+        t += ' ' + this._scegliVar(S, 'doppio', D.doppio, { A: n.a, B: nemico, L: n.l ?? 'un borgo' });
+      }
+      return t;
+    } });
     for (const n of cav.filter((x) => x.t === 'campo')) {
       const k = `${n.e === 'assedio' ? 'assedio' : 'battaglia'}.${n.v ? 'vinta' : 'persa'}`;
       cand.push({ n, w: 3.5, f: () => this._scegliVar(S, `campo.${k}`, D.campo[k], { A: n.a, B: n.b, L: n.l }) });
