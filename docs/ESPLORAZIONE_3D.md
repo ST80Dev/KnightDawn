@@ -6314,3 +6314,28 @@ Misura headless (swiftshader, 8 direzioni), main → ramo: città 104650,71140 l
 triangoli 938 → 947 mila; città 99490,41280 +88, 134,9 → 136,9, 1 105 → 1 115 mila; borgo di prova 60014,73868 nessun
 albero, invariato. Le chiamate in più non sono mesh nuove: livelli o varianti delle latifoglie che in quelle direzioni
 erano vuoti (quindi non disegnati) ora hanno istanze. ms entro il rumore.
+
+## Palazzo come complesso: corte chiusa e galleria delle città (06/12/2026) — fatto, misurato, da provare (seconda parte)
+
+- **Corte chiusa** (`PALAZZO_COMPLESSO.C`, solo città). Il palazzo a U chiude il quarto lato:
+  - le ali arrivano a 24 m dalla facciata;
+  - davanti c'è un'ala di 8 m a 2 piani, divisa dall'**androne**, un passaggio libero di 4,4 m che porta nel cortile
+    d'onore;
+  - sopra l'androne, un ponte murato con l'arco a tutto sesto alto 5 m sulle due facce, stipiti e tetto a due falde
+    (`androne()` nel kit);
+  - il cortile d'onore (16 m di profondità) ha lastrico, fontana, portico e loggia come nella U.
+- **Galleria su archi** (`GALLERIA`, rocca3d.js): passaggio coperto sopraelevato dal complesso al mastio o, se non si
+  può, alla cappella, lungo 5–30 m.
+  - Fatta: piano di calpestio a 4,5 m, larga 3 m; muri con finestrini e tetto a due falde; pilastri ogni ≤ 4,5 m; archi
+    a tutto sesto sulle due facce. Sotto resta una luce di ≥ 4 m.
+  - Solo se sotto non attraversa edifici e i pilastri cadono in posti liberi: niente fasce, corridoi o lotti (vincolo del
+    cardine).
+- **Collocazione**: città C → U → L → palazzo semplice, sempre col controllo della cappella; lotti separati per l'ala
+  davanti, androne e cortile come fasce. La galleria entra nei lotti come fascia, i pilastri come ostacoli.
+- **Misure** (Node, 30 semi):
+  - città: corte chiusa 69 su 88, galleria 48, U 3, L 2;
+  - porte irraggiungibili 0, cappella 838 su 838; minori, casata e maggiori identiche a prima;
+  - triangoli mediani delle città 48,8k → 51,6k, oggetti 25 → 25;
+  - città, ambienti persi: lavatoio −3, orto −5, albero −6, altri ≤ 2.
+- **Headless**, città con corte e galleria (`centro=37160,27360`): chiamate 137 → 131, triangoli 592k → 594k, nessun
+  errore.
