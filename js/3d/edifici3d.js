@@ -202,6 +202,18 @@ export const EDIFICI = {
   cantina:   { nome: 'Cantina', largo: 7, fondo: 5.5, piani: 1, intonaco: false, copertura: 'lastre', bassa: true },
   colombaia: { nome: 'Colombaia', largo: 3.6, fondo: 3.6, piani: 4, intonaco: false, torretta: true },
   scuderia:  { nome: 'Scuderia del signore', largo: 9, fondo: 6, piani: 1, intonaco: false, copertura: 'coppi' },
+  // Ambienti della rocca (richiesta dell'utente, 06/12/2026: a Wilfield il cortile restava vuoto). Lavatoio (vasca
+  // sotto una tettoia) e cisterna (vasca murata con la vera) non sono corpi chiusi: vedi lavatoio() e cisterna().
+  granaio:    { nome: 'Granaio', largo: 10, fondo: 6.5, piani: 2, intonaco: false, copertura: 'coppi', senzaComignolo: true },
+  caserma:    { nome: 'Alloggio della guarnigione', largo: 14, fondo: 7, piani: 2, intonaco: false, copertura: 'lastre' },
+  falconiera: { nome: 'Falconiera', largo: 6, fondo: 4.5, piani: 1, intonaco: false, copertura: 'scandole', senzaComignolo: true },
+  canile:     { nome: 'Canile della muta', largo: 7, fondo: 4.5, piani: 1, intonaco: false, copertura: 'paglia', recinto: 5,
+    portaBassa: true, senzaComignolo: true },
+  prigione:   { nome: 'Segrete', largo: 6, fondo: 5, piani: 1, intonaco: false, copertura: 'lastre', portaBassa: true,
+    senzaFinestre: true, senzaComignolo: true },
+  magazzino:  { nome: 'Magazzino delle vettovaglie', largo: 10, fondo: 6, piani: 1, intonaco: false, copertura: 'coppi', senzaComignolo: true },
+  lavatoio:   { nome: 'Lavatoio', largo: 7, fondo: 4.6, lavatoio: true },
+  cisterna:   { nome: 'Cisterna', largo: 4.4, fondo: 4.4, cisterna: true },
   // Monastero ed eremo (M8, passo 3): le misure arrivano da chi li costruisce (`misure`), qui solo nome e materiali.
   foresteria: { nome: 'Foresteria', largo: 11, fondo: 7.5, piani: 2, intonaco: true, copertura: 'lastre' },
   infermeria: { nome: 'Infermeria', largo: 8, fondo: 6.5, piani: 1, intonaco: true },
@@ -1676,8 +1688,11 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   function edificio(tipo, { u, v, fu, fv, quota = null, misure = null, addossato = false, colmoMax = Infinity, fianco = null }) {
     // `misure` ({ largo, fondo, piani }): al posto di quelle di EDIFICI (il palazzo si restringe dove la cinta è stretta).
     const E = misure ? { ...EDIFICI[tipo], ...misure } : EDIFICI[tipo], f = [fu, fv], s = [-fv, fu], c = [u, v];
+    const terrenoVero = terreno;
     let r;
     if (E.loggia) r = loggia(c, f, E.largo, E.fondo, quota);
+    else if (E.lavatoio) r = lavatoio(c, f, E, quota);
+    else if (E.cisterna) r = cisterna(c, f, E, quota);
     else if (E.palazzo) r = palazzo(c, f, E, quota);
     else if (E.torretta) r = torretta(c, f, E, quota);
     else {
@@ -1722,6 +1737,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       }
     }
     if (tipo === 'guaritore') erbeAppese(c, f, E.fondo / 2, r.pavimento, largoPorta);
+    if (tipo === 'falconiera' || tipo === 'caserma' || tipo === 'magazzino' || tipo === 'prigione' || tipo === 'granaio') ambienteRocca(tipo, c, s, f, E, r.pavimento ?? quota ?? terreno(u, v));
     // Croce in cima al timpano dalla parte opposta al campanile (il colmo corre lungo s: davanti, sopra la porta, c'è la
     // gronda, e la croce restava sospesa nel vuoto; segnalazione dell'utente). Braccio di traverso al colmo.
     if (E.campanile) croce([u - s[0] * (E.largo / 2 - 0.15), v - s[1] * (E.largo / 2 - 0.15)], r.colmo - 0.12, f, s);
@@ -1745,6 +1761,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     if (E.tettoia) tettoia([u + s[0] * (E.largo / 2 + E.tettoia / 2 + 0.2), v + s[1] * (E.largo / 2 + E.tettoia / 2 + 0.2)], f, E.tettoia, E.fondo * 0.9, r.pavimento + 3);
     if (E.recinto) {                                    // recinto di pali e due traverse, accanto alla stalla
       const w = E.recinto, cc = [u + s[0] * (E.largo / 2 + w / 2 + 0.5), v + s[1] * (E.largo / 2 + w / 2 + 0.5)], b = E.fondo / 2;
+      const terreno = (pu, pv) => quota ?? terrenoVero(pu, pv);        // nel cortile della rocca: il piano
       const lati = [[[-w / 2, -b], [w / 2, -b]], [[w / 2, -b], [w / 2, b]], [[w / 2, b], [-w / 2, b]]];
       for (const [[i0, j0], [i1, j1]] of lati) {
         const A = [cc[0] + s[0] * i0 + f[0] * j0, cc[1] + s[1] * i0 + f[1] * j0], B = [cc[0] + s[0] * i1 + f[0] * j1, cc[1] + s[1] * i1 + f[1] * j1];
@@ -1768,10 +1785,10 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       }
     }
     // Torce alla porta di taverna e stalla; il fabbro ha la forgia (luce bassa e rossa dalla porta).
-    if (tipo === 'taverna' || tipo === 'stalla' || tipo === 'cappella' || tipo === 'salaArmi') {
+    if (tipo === 'taverna' || tipo === 'stalla' || tipo === 'cappella' || tipo === 'salaArmi' || tipo === 'caserma') {
       const t = (tipo === 'stalla' ? 1.8 : 1.1);
       torcia(u + s[0] * t + f[0] * (E.fondo / 2 + 0.02), v + s[1] * t + f[1] * (E.fondo / 2 + 0.02), (r.pavimento ?? terreno(u, v)) + LUCI.torcia.altezza, fu, fv,
-        tipo === 'cappella' || tipo === 'salaArmi' ? null : LUCI.torcia);
+        tipo === 'cappella' || tipo === 'salaArmi' || tipo === 'caserma' ? null : LUCI.torcia);
     }
     if (tipo === 'fabbro') sorgenti.push({ u: u + f[0] * (E.fondo / 2 + 0.8), v: v + f[1] * (E.fondo / 2 + 0.8), y: (r.pavimento ?? terreno(u, v)) + 1.2, ...LUCI.forgia });
     if (tipo === 'taverna') {                           // insegna a bandiera sulla facciata
@@ -1785,6 +1802,85 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     edifici.push({ tipo, nome: E.nome, porta, largo: E.largo, fondo: E.fondo, piani: E.piani });
     const largo = E.largo + (E.recinto ? E.recinto + 1 : 0) * 2 + (E.tettoia ? E.tettoia + 0.4 : 0) * 2;
     return { largo, fondo: E.fondo, pavimento: r.pavimento, gronda: r.gronda, colmo: r.colmo, stemma: r.stemma };
+  }
+
+  /**
+   * Dettagli fuori dagli ambienti della rocca (EDIFICI granaio … magazzino): posatoi coi falchi davanti alla falconiera,
+   * panca e rastrelliera alla caserma, botti e sacchi al magazzino, la grata della finestrella delle segrete, sacchi al
+   * granaio. `h0`: quota del piano davanti.
+   */
+  function ambienteRocca(tipo, c, s, f, E, h0) {
+    const a = E.largo / 2, b = E.fondo / 2, ferro = { tinta: SEGNI.insegna.ferro };
+    const davanti = (t, d) => [c[0] + s[0] * t + f[0] * (b + d), c[1] + s[1] * t + f[1] * (b + d)];
+    const blocco = (q, ss, ff, aa, bb, y0, y1, m, segni = {}) => { const R = rett(q, ss, ff, aa, bb); parti[m].push(segna(prisma(q4(R), q4(R), y0, y1), segni)); };
+    if (tipo === 'falconiera') {
+      for (const t of [-a + 0.8, a - 0.8]) {                        // posatoi a T, un falco col cappuccio su ognuno
+        const q = davanti(t, 1.2);
+        blocco(q, s, f, 0.05, 0.05, h0 - 0.2, h0 + 1.25, 'legno');
+        blocco(q, s, f, 0.35, 0.04, h0 + 1.25, h0 + 1.32, 'legno');
+        const g = new THREE.IcosahedronGeometry(0.13, 0); g.scale(0.8, 1.35, 0.9); g.translate(...P(...q, h0 + 1.5));
+        parti.stoffa.push(segna(g, { tinta: [0.36, 0.28, 0.2] }));
+        scatole.push({ cu: q[0], cv: q[1], au: s[0], av: s[1], hl: 0.4, hw: 0.15, cima: h0 + 1.6 });
+      }
+    } else if (tipo === 'caserma') {
+      panca(...davanti(-a + 2.2, 0.6), f[0], f[1], false, h0);
+      const q = davanti(a - 2, 0.35);                              // rastrelliera con le lance contro il muro
+      blocco(q, s, f, 0.9, 0.05, h0 + 1.3, h0 + 1.38, 'legno');
+      for (let k = 0; k < 5; k++) {
+        const t = -0.7 + k * 0.35, g = new THREE.CylinderGeometry(0.025, 0.03, 2.8, 5);
+        g.translate(...P(q[0] + s[0] * t, q[1] + s[1] * t, h0 + 1.4));
+        parti.legno.push(segna(g, { tinta: [1.25, 1.12, 0.95] }));
+      }
+      scatole.push({ cu: q[0], cv: q[1], au: s[0], av: s[1], hl: 1.0, hw: 0.3, cima: h0 + 2.8 });
+    } else if (tipo === 'magazzino' || tipo === 'granaio') {
+      if (tipo === 'magazzino') botte(...davanti(a - 1.6, 0.6), h0);
+      const q = davanti(tipo === 'granaio' ? a - 1.4 : -a + 1.4, 0.55);   // sacchi ammucchiati
+      for (const [i, j, y] of [[-0.3, 0, 0], [0.3, 0, 0], [0, 0.05, 0.36]]) {
+        const g = new THREE.SphereGeometry(0.3, 7, 4); g.scale(1, 0.7, 0.75);
+        g.translate(...P(q[0] + s[0] * i + f[0] * j, q[1] + s[1] * i + f[1] * j, h0 + 0.2 + y));
+        parti.stoffa.push(segna(g, { tinta: [0.78, 0.7, 0.55] }));
+      }
+      scatole.push({ cu: q[0], cv: q[1], au: s[0], av: s[1], hl: 0.65, hw: 0.35, cima: h0 + 0.8 });
+    } else if (tipo === 'prigione') {
+      const q = davanti(a - 1.3, 0.02);                            // finestrella a filo terra con la grata
+      blocco(q, s, f, 0.4, 0.04, h0 + 0.15, h0 + 0.55, 'pietra', { tinta: [0.12, 0.11, 0.1] });
+      for (const t of [-0.25, 0, 0.25]) blocco([q[0] + s[0] * t + f[0] * 0.05, q[1] + s[1] * t + f[1] * 0.05], s, f, 0.02, 0.02, h0 + 0.12, h0 + 0.58, 'pietra', ferro);
+    }
+  }
+
+  /** Lavatoio: vasca di pietra con l'acqua sotto una tettoia su quattro pali, aperta sui lati. */
+  function lavatoio(c, f, E, quota) {
+    const s = [-f[1], f[0]], a = E.largo / 2, b = E.fondo / 2, { mn, mx } = quote(c, s, f, a, b), pav = quota ?? mx;
+    const Rv = rett(c, s, f, a - 0.8, b - 1.05);
+    parti.pietra.push(segna(prisma(q4(Rv), q4(Rv), Math.min(mn, pav) - 0.4, pav + 0.72), { sporco: 1, edera: 0.3 }));
+    const Ri = rett(c, s, f, a - 1.05, b - 1.3);
+    parti.pietra.push(segna(prisma(q4(Ri), q4(Ri), pav + 0.6, pav + 0.66), { tinta: [0.42, 0.5, 0.58] }));   // acqua
+    for (const j of [-1, 1]) {                                     // lastre inclinate per battere i panni
+      const Rl = rett([c[0] + f[0] * j * (b - 0.95), c[1] + f[1] * j * (b - 0.95)], s, f, a - 0.9, 0.16);
+      parti.pietra.push(prisma(q4(Rl), q4(Rl), pav + 0.62, pav + 0.8));
+    }
+    const gronda = pav + 2.9;
+    tettoia(c, f, E.largo, E.fondo, gronda, pav);
+    return { pavimento: pav, gronda, colmo: gronda + b * FALDA };
+  }
+
+  /** Cisterna: vasca murata quadrata con la vera, due pali e la trave col secchio. */
+  function cisterna(c, f, E, quota) {
+    const s = [-f[1], f[0]], a = E.largo / 2, b = E.fondo / 2, { mn, mx } = quote(c, s, f, a, b), pav = quota ?? mx;
+    const R = rett(c, s, f, a, b);
+    parti.pietra.push(segna(prisma(q4(R), q4(R), Math.min(mn, pav) - 0.4, pav + 0.55), { sporco: 1 }));
+    const Rc = rett(c, s, f, a - 0.15, b - 0.15);
+    parti.pietra.push(prisma(q4(Rc), q4(Rc), pav + 0.55, pav + 0.62));                       // coperchio di lastre
+    const vera = new THREE.CylinderGeometry(0.75, 0.8, 0.75, 10); vera.translate(...P(...c, pav + 0.62 + 0.37));
+    parti.pietra.push(vera);
+    for (const i of [-1, 1]) {
+      const Rp = rett([c[0] + s[0] * i * 0.7, c[1] + s[1] * i * 0.7], s, f, 0.1, 0.1);
+      parti.legno.push(prisma(q4(Rp), q4(Rp), pav + 1.2, pav + 2.7));
+    }
+    const Rt = rett(c, s, f, 0.82, 0.07);
+    parti.legno.push(prisma(q4(Rt), q4(Rt), pav + 2.55, pav + 2.68));
+    scatole.push({ cu: c[0], cv: c[1], au: s[0], av: s[1], hl: a, hw: b, cima: pav + 1.4 });
+    return { pavimento: pav, gronda: pav + 1, colmo: pav + 2.7 };
   }
 
   /** Torcia a muro (staffa e manico uniti nel legno; fiamma e alone in chiudi()), rivolta verso f; con `luce` una sorgente. */
