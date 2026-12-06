@@ -82,6 +82,7 @@ const Archi = {
     const tipo = e.tipo || 'umano', cat = e.categoria || tipo;
     const dove = luogo !== undefined ? luogo : (typeof this.dove === 'function' ? this.dove() : null);
     g.esiti[esito] = (g.esiti[esito] || 0) + 1;
+    g.ultimo = cat;   // G6: l'ultimo avversario, per il Libro delle Cronache (svolte)
     const t = g.tipi[tipo] || (g.tipi[tipo] = { vinti: 0, fughe: 0, persi: 0 });
     const c = g.categorie[cat] || (g.categorie[cat] = { tipo, vinti: 0, fughe: 0, persi: 0 });
     const chiave = esito === 'vittoria' ? 'vinti' : esito === 'fuga' ? 'fughe' : esito === 'sconfitta' ? 'persi' : null;

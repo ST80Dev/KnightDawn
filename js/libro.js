@@ -1,4 +1,4 @@
-// Knight Dawn — Il Libro delle Cronache (docs/ARCHI.md §4). Script classico, globale `Libro`, senza Three.js né DOM.
+// Knight Dawn — Il Libro delle Cronache (docs/ARCHI.md §7). Script classico, globale `Libro`, senza Three.js né DOM.
 // Mentre si gioca, il libro raccoglie APPUNTI compatti (fatti del mondo saputi dal cavaliere, gesta, giuramenti, seguito);
 // a ogni fine Tempo chiude un capitolo (o lo fonde col successivo se il Tempo è povero) e ne scrive la prosa con i modelli
 // di js/data/libro.js. Nel salvataggio vanno solo gli appunti e le varianti usate (`u`): la prosa si riscrive uguale a
@@ -23,8 +23,13 @@ const Libro = {
   capitoli: [],    // { n, tipo: 'apertura'|'prima'|'tempo'|'quiete'|'fine', da, a, ti, t0, lu, er, note, u, snap?, ep? }
   aperto: null,    // il capitolo in corso: { da, t0, tempi }
 
+  oss: null,       // ciò che il gioco ha già visto (per annotare solo i cambiamenti: js/3d/main.js, libroControlla)
+  ti: 0,           // il Tempo in corso (indice dall'inizio del conto)
+  daConvertire: false,   // caricato da un salvataggio di prima del Libro: al primo controllo, «Prima di queste pagine»
+
   reset(seme = 0, nome = '') {
     this.seme = seme >>> 0; this.nome = nome; this.casate = {}; this.appunti = []; this.capitoli = []; this.aperto = null;
+    this.oss = null; this.ti = 0; this.daConvertire = false;
   },
   get dati() { return typeof LIBRO_DATI !== 'undefined' ? LIBRO_DATI : null; },
 
@@ -43,11 +48,14 @@ const Libro = {
 
   /** Un fatto della cronaca del mondo (js/mondo/cronaca.js) → appunto. `voce`: saputo solo per voce; `tardi`: accaduto
    *  prima del capitolo in corso; `unione`: il nome dell'unione (unione.sciolta). */
-  daFatto(fx, { voce = false, tardi = false, unione = null } = {}) {
+  daFatto(fx, { voce = false, tardi = false, unione = null, g = null } = {}) {
     if (!fx?.tipo) return null;
     const d = fx.dati ?? {}, [a, b] = fx.casate ?? [];
-    const n = { t: fx.tipo, id: fx.id, g: Math.round(fx.giorno ?? 0), p: fx.peso ?? 1, a, b, l: fx.luogo?.nome ?? null };
-    if (fx.luogo?.x != null) { n.x = Math.round(fx.luogo.x / 1000); n.z = Math.round(fx.luogo.z / 1000); }
+    // Il fatto come lo dà la cronaca (luogo: { nome, x, z }, giorno) o come lo tiene News (nomeLuogo, x, z, passo).
+    const L = fx.luogo && typeof fx.luogo === 'object' ? fx.luogo : null;
+    const n = { t: fx.tipo, id: String(fx.id), g: Math.round(g ?? fx.giorno ?? 0), p: fx.peso ?? 1, a, b, l: L?.nome ?? fx.nomeLuogo ?? null };
+    const x = L?.x ?? fx.x, z = L?.z ?? fx.z;
+    if (Number.isFinite(x) && Number.isFinite(z)) { n.x = Math.round(x / 1000); n.z = Math.round(z / 1000); }
     if (voce) n.c = 1;
     if (tardi) n.r = 1;
     if (fx.esito) n.e = fx.esito;
@@ -110,28 +118,28 @@ const Libro = {
     return this._chiudi('tempo', tempo);
   },
 
-  /** Chiude subito (anni di quiete, ritiro, morte). tipo: 'quiete' | 'fine'; ep: { titolo, testo } per la fine. */
+  /** Chiude subito (anni di quiete, ritiro, morte). tipo: 'quiete' | 'fine'; ep: { titolo, testo } per la fine.
+   *  Per la quiete: prima `primaDellaQuiete` (chiude ciò che era successo prima), poi i fatti degli anni quieti, poi questo. */
   chiudi(tipo, tempo, ep = null) {
     if (!this.capitoli.length) return null;
     if (!this.aperto) this.aperto = { da: tempo.giorno, t0: tempo.ti, tempi: 0 };
     if (!this.aperto.tempi) this.aperto.t0 = tempo.ti;
-    if (tipo === 'quiete' && this.appunti.some((n) => n.t !== 'quiete' && n.g < (this.appunti.find((q) => q.t === 'quiete')?.g ?? Infinity))) {
-      // Quello che era successo prima della quiete resta nel suo capitolo.
-      const g = this.appunti.find((q) => q.t === 'quiete').g;
-      const prima = this.appunti.filter((n) => n.g < g && n.t !== 'quiete'), dopo = this.appunti.filter((n) => !(n.g < g && n.t !== 'quiete'));
-      this.appunti = prima;
-      this._chiudi('tempo', { ...tempo, giorno: g });
-      this.appunti = dopo;
-      this.aperto = { da: g, t0: tempo.ti, tempi: 1 };
-    }
     return this._chiudi(tipo, tempo, ep);
   },
 
+  /** Prima del salto degli anni di quiete: chiude il capitolo in corso (se ha qualcosa) e ricorda da quando si parte. */
+  primaDellaQuiete(tempo) {
+    if (!this.capitoli.length) return null;
+    const cap = this.appunti.length ? this._chiudi('tempo', tempo) : null;
+    this.aperto = { da: tempo.giorno, t0: tempo.ti, tempi: 0, lu0: tempo.lu, er0: tempo.er };
+    return cap;
+  },
   _chiudi(tipo, tempo, ep = null) {
     const ap = this.aperto;
     const cap = { n: this.capitoli.length, tipo, da: ap.da, a: tempo.giorno, ti: tempo.ti, t0: ap.t0 ?? tempo.ti, lu: tempo.lu, er: tempo.er,
       note: this._scegli(this.appunti) };
     if (ep) cap.ep = ep;
+    if (tipo === 'quiete' && ap.lu0) { cap.lu0 = ap.lu0; cap.er0 = ap.er0; }
     cap.u = this._scrivi(cap).u;
     this.capitoli.push(cap);
     this.appunti = [];
@@ -248,6 +256,7 @@ const Libro = {
   _sottotitolo(c) {
     const luce = `${this._ordinale(c.lu ?? 1)} Luce dell'Era ${this._ordinale(c.er ?? 1)}`;
     if (c.tipo === 'apertura' || c.tipo === 'prima') return luce;
+    if (c.tipo === 'quiete' && c.lu0) return `Dalla ${this._ordinale(c.lu0)} Luce${c.er0 !== c.er ? ` dell'Era ${this._ordinale(c.er0)}` : ''} alla ${luce}`;
     if ((c.ti ?? 0) <= (c.t0 ?? 0)) return `Il ${this._nomeTempo(c.ti ?? 0)}, ${luce}`;
     return `Dal ${this._nomeTempo(c.t0)} al ${this._nomeTempo(c.ti)}, ${luce}`;
   },
@@ -516,7 +525,8 @@ const Libro = {
     const altre = ordC.filter((c) => c.grande && !grandi.includes(c));
     let dove = null;
     // Apertura del capitolo: la stagione (o i più Tempi).
-    const apertura = (cap.tipo === 'quiete') ? null : (cap.ti > cap.t0)
+    const qn = cav.find((n) => n.t === 'quiete');
+    const apertura = (cap.tipo === 'quiete') ? (qn ? `${this._scegliVar(S, 'quiete', D.cavaliere.quiete, { N: qn.n })} ${this._scegliVar(S, 'quiete.mondo', D.quiete.mondo, {})}` : null) : (cap.ti > cap.t0)
       ? this._scegliVar(S, 'piuTempi', D.piuTempi, { N: cap.ti - cap.t0 + 1, T: this._nomeTempo(cap.t0) })
       : this._scegliVar(S, `stagione${((cap.ti % 4) + 4) % 4}`, D.stagioni[((cap.ti % 4) + 4) % 4], {});
     for (const c of grandi) {
@@ -716,7 +726,6 @@ const Libro = {
     for (const n of cav.filter((x) => x.t === 'stima').slice(-2))
       cand.push({ n, w: 1.5, f: () => (usati.has(n) ? '' : this._scegliVar(S, n.v > 0 ? 'stima.su' : 'stima.giu', C[n.v > 0 ? 'stima.su' : 'stima.giu'], { A: n.a, LIV: n.n })) });
     for (const n of cav.filter((x) => x.t === 'fama').slice(-1)) cand.push({ n, w: 2, f: () => this._scegliVar(S, 'fama', C.fama, { LIV: n.n }) });
-    for (const n of cav.filter((x) => x.t === 'quiete')) cand.push({ n, w: 9, f: () => this._scegliVar(S, 'quiete', C.quiete, { N: n.n }) });
 
     const scelte = cand.sort((x, y) => y.w - x.w).slice(0, R.frasiCavaliere)
       .sort((x, y) => (x.n.t === 'quiete' ? -1 : y.n.t === 'quiete' ? 1 : (x.n.g ?? 0) - (y.n.g ?? 0)));
@@ -751,7 +760,7 @@ const Libro = {
     const P = [];
     const cs = (sn.casate ?? []).slice().sort((a, b) => (b.r ?? 0) - (a.r ?? 0));
     if (cs.length) {
-      const f = [this._scegliVar(S, 'ap.regno', D.regno, { N: cs.length })];
+      const f = [cap.tipo === 'prima' ? this._scegliVar(S, 'prima.regno', this.dati.prima.regno, { N: cs.length }) : this._scegliVar(S, 'ap.regno', D.regno, { N: cs.length })];
       const [top, ...resto] = cs;
       f.push(this._scegliVar(S, 'ap.potente', D.potente, { A: top.id, L: top.l, N: top.r, S: top.s, TIT: top.tit ?? 'signore' }));
       for (const c of resto.slice(0, 3)) f.push(this._scegliVar(S, 'ap.altra', D.altra, { A: c.id, L: c.l, S: c.s, TIT: c.tit ?? 'signore' }));
@@ -784,12 +793,14 @@ const Libro = {
   // ─── Salvataggio ───────────────────────────────────────────────────────────────────────────────────────────────
   toJSON() {
     return { v: this.VERSIONE, seme: this.seme, nome: this.nome, casate: this.casate, appunti: this.appunti, capitoli: this.capitoli,
-      aperto: this.aperto };
+      aperto: this.aperto, oss: this.oss, ti: this.ti };
   },
+  /** Da un salvataggio. Senza libro (salvataggio di prima): vuoto, e da convertire quando il mondo è pronto. */
   fromJSON(o) {
     this.reset(o?.seme ?? 0, o?.nome ?? '');
-    if (!o || o.v !== this.VERSIONE) return false;
+    if (!o || o.v !== this.VERSIONE) { this.daConvertire = true; return false; }
     this.casate = o.casate ?? {}; this.appunti = o.appunti ?? []; this.capitoli = o.capitoli ?? []; this.aperto = o.aperto ?? null;
+    this.oss = o.oss ?? null; this.ti = o.ti | 0;
     return true;
   },
 };

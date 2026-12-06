@@ -449,6 +449,7 @@ function nuovaPartitaDati(m, nome, usanze = m === 'storia', arco = 'sandbox') {
   if (typeof Conoscenza !== 'undefined') Conoscenza.reset();
   Guida.reset(usanze);                                   // usanze del regno: Storia accese, Libera spente (menu)
   if (typeof Archi !== 'undefined') Archi.reset(m === 'storia' ? arco : 'sandbox');   // G6: l'arco si sceglie solo in Storia
+  if (typeof Libro !== 'undefined') Libro.reset();     // G6: il libro comincia a fine Veglia (libroControlla)
   if (m === 'libera') {
     Knight.promuovi('errante');
     Object.assign(Knight.equip, { arma: 'Spada da arme', armatura: 'Cotta di maglia', scudo: 'Scudo di legno' });
@@ -1272,6 +1273,7 @@ function cammino(m) {
 }
 function diarioSezione(id) {
   const oggi = giornoDiGioco();
+  if (id === 'libro') return libroSezione();
   if (id === 'zaino') {
     const addosso = Items.SLOT_ORDER.filter((s) => Knight.equip[s])
       .map((s) => ({ nome: Knight.equip[s], info: Items.catalog[Knight.equip[s]]?.fuoco ? 'alla cintura: accende il fuoco' : s }));
@@ -1666,6 +1668,7 @@ function riceviNotizia(n, fonte, foglio) {
   conosciNomiSentiti(n.testo);
   Guida.dopoNotizia(n.fatto?.tipo);
   if (n.certezza === 'certa') sappiFatto(n.fatto);   // G4: un borgo passato di mano, saputo per certo: ora sai di chi è
+  libroNotizia(n);                                    // G6: il Libro delle Cronache
   annotaCronaca(`${fonte.charAt(0).toUpperCase() + fonte.slice(1)}: ${n.testo}`);
   if (foglio) annotaNotizia({ tipo: n.certezza === 'certa' ? 'notizia' : 'voce', tag: 'udito.' + n.fatto.id, chi: 'Notizie',
     fonte, testo: n.testo });
@@ -1772,6 +1775,7 @@ function aggiornaAvvisi(dt) {
   controllaServizio();                           // G3 passo 3: prova, paga del signore
   seguito3d.controlla();                         // G5: paghe del seguito, custodi dei covi, stalle degli osti
   controllaArchi();                              // G6: gesta, titolo, capitoli dell'arco (js/archi.js)
+  libroControlla();                              // G6: il Libro delle Cronache (js/libro.js)
   controllaBorghiNemici();                       // G3 passo 3: porte chiuse ai colori nemici, riconoscimento
   controllaIncarichi();
   controllaNotizie();                            // G4: notizie che arrivano nei luoghi e fatti visti di persona
@@ -2682,6 +2686,7 @@ function mostraLaMorte({ causa = 'scontro', nemico = null, anteprima = false } =
   const storia = inStoria() || anteprima;
   if (inStoria() && !anteprima) scriviAlbo('morte');   // G6: fama finale nell'albo dei cavalieri
   if (inStoria()) { nonSalvare = true; Save.chiudiPartita(); }
+  if (storia && !anteprima) libroFine('La morte', `Qui finisce la cronaca: ${Knight.nome} ${(CAUSE_MORTE[causa] ?? CAUSE_MORTE.scontro)(nemico)}.`);
   morteAperta = true; cronista = true; tasti.clear();
   const d = dettagliMorte();
   const quando = Calendar.inVeglia ? `nel giorno ${Calendar.giornoVeglia} della Veglia` : `al ${Calendar.formatEsteso()}`;
@@ -2710,6 +2715,7 @@ function mostraLaMorte({ causa = 'scontro', nemico = null, anteprima = false } =
       } }]),
       ...(storia && !anteprima && Save.infoRiserva(Save.mondo) ? [{ testo: 'Riprendi (prova)', scegli: () => riprendiDiProva() }] : []),
       ...(anteprima && Save.RISERVA_DI_PROVA ? [{ testo: 'Riprendi (prova)', scegli: () => messaggio('Anteprima: nessuna copia di riserva da riprendere.') }] : []),
+      ...(storia && !anteprima && typeof Libro !== 'undefined' && Libro.capitoli.length ? [{ testo: 'Leggi il libro', scegli: () => mostraLibro() }] : []),
       ...(storia ? [{ testo: 'Nuova storia', scegli: () => nuovaStoria() }] : []),
       { testo: 'Torna al menu', scegli: () => tornaAlMenu() },
     ],
@@ -2804,6 +2810,167 @@ function controllaArchi() {
     mostraEpilogo({ ritiro: true });
   } else if (r.epilogo) mostraEpilogo(r.epilogo);
 }
+// ─── G6 · Il Libro delle Cronache (js/libro.js, js/data/libro.js, docs/ARCHI.md §7) ─────────────────────────────────
+// Il libro raccoglie gli appunti mentre si gioca e scrive un capitolo a ogni fine Tempo. Qui solo i collegamenti: i fatti
+// del mondo quando il cavaliere li viene a sapere (riceviNotizia, anni di quiete), e ogni secondo i cambiamenti della sua
+// vita (giuramenti, titoli, incarichi importanti, seguito, covi, stima, svolte), letti per differenza da `Libro.oss`.
+// Solo in Storia, dopo la Veglia. Le imprese minori non entrano (decisione dell'utente, 6/12/2026).
+const libroAttivo = () => typeof Libro !== 'undefined' && inStoria() && cronacaAttiva() && !!casate && !!casateBase && !Calendar.inVeglia;
+/** Il Tempo per il libro: giorno di gioco, indice del Tempo dall'inizio del conto, Luce ed Era. */
+function tempoLibro() {
+  const n = Math.max(0, Calendar.passiTotali - Calendar.inizio);
+  return { giorno: giornoDiGioco(), ti: Math.floor(n / CALENDAR.PASSI_PER_PARTE), lu: Calendar.luce, er: Calendar.era };
+}
+/** Il giorno di gioco di un fatto della cronaca (come lo tiene News: passo; o giorno della cronaca). */
+const giornoDelFatto = (f) => Math.floor((Number.isFinite(f.passo) ? f.passo : cronacaPasso0 + (f.giorno ?? 0) * CALENDAR.PASSI_PER_GIORNO) / CALENDAR.PASSI_PER_GIORNO);
+/** Il nome del luogo abitato più vicino al cavaliere (per gli appunti), o null. */
+function luogoDelLibro() {
+  if (!nelMondo() || !knight) return null;
+  return nomeDiLuogoNotizie(luogoNotizieVicino(scenaAttuale.cx + knight.stato.x, scenaAttuale.cz + knight.stato.z)) ?? null;
+}
+/** Una notizia saputa (certa o voce) → appunto del libro. `certa`: forza la certezza (anni di quiete). */
+function libroNotizia(n, certa = false) {
+  if (!libroAttivo() || !n?.fatto || !Libro.capitoli.length) return;
+  const f = n.fatto, g = giornoDelFatto(f);
+  const unione = f.tipo === 'unione.sciolta' ? nomeDiFazione(f.dati?.unione) : null;
+  Libro.annota(Libro.daFatto(f, { voce: !certa && n.certezza !== 'certa', tardi: g < (Libro.aperto?.da ?? 0), unione, g }));
+}
+/** Lo stato del regno per il capitolo d'apertura (o per «Prima di queste pagine»). */
+function libroFotografia() {
+  const vive = casate.casate.filter((c) => c.viva !== false && c.classe !== 'citta');
+  const id = (x) => (String(x).startsWith('unione') ? casate.unione?.(x)?.capo ?? null : x);
+  const sig = Knight.via === 'giurata' ? Knight.signore : null;
+  return {
+    casate: vive.map((c) => ({ id: c.id, r: c.rocche?.length ?? 0, l: c.nomeSede, s: c.signore?.nome, tit: c.signore?.titolo })),
+    guerre: (casate.guerre ?? []).map((w) => [w.a?.[0], w.b?.[0]]).filter(([a, b]) => a && b),
+    alleanze: (casate.alleanze ?? []).map((a) => [id(a.a), id(a.b)]).filter(([a, b]) => a && b && a !== b && Libro.casate[a] && Libro.casate[b]),
+    nemici: [], unioni: (casate.unioni ?? []).map((u) => u.nome).filter(Boolean),
+    cav: { eta: Archi.anni(giornoDiGioco()), l: partenzaLuogo()?.nome ?? casataPartenzaSede(), a: casataPartenza()?.id ?? null, via: Knight.via, sig },
+  };
+}
+const casataPartenzaSede = () => casate?.casate.find((x) => x.partenza)?.nomeSede ?? null;
+const LIBRO_STIMA = { 'nemico giurato': 'un nemico giurato', ostile: 'un nemico', diffidente: 'uno di cui diffidare', stimato: 'un uomo stimato',
+  amico: 'un amico', campione: 'il loro campione' };
+const LIBRO_FAMA = [[85, 'ben oltre i confini della regione'], [65, 'in tutti i borghi della regione'], [40, 'in mezza regione'], [20, 'nei villaggi d\'attorno']];
+/** Ciò che il libro ha già visto della vita del cavaliere (per annotare solo i cambiamenti). */
+function libroOsserva() {
+  const g = Archi.gesta ?? Archi.vuote(), vinti = Object.values(g.tipi ?? {}).reduce((s, t) => s + (t.vinti ?? 0), 0);
+  const cat = (c) => g.categorie?.[c] ?? { vinti: 0, persi: 0 };
+  return {
+    via: Knight.via, sig: Knight.signore ?? null, tit: Archi.titolo?.testo ?? null, anni: Archi.anni(giornoDiGioco()),
+    chiusi: Incarichi.chiusi.length, ex: (Seguito.ex ?? []).map((e) => `${e.id}|${e.giorno}|${e.come}`),
+    comp: Seguito.compagni.map((c) => c.id), covi: Seguito.covi.map((c) => c.id),
+    stima: Object.fromEntries(Knight.reputazione.map((r) => [r.id, gradoDi(r.val).nome])),
+    vinti, mitici: g.tipi?.mitico?.vinti ?? 0, campoV: cat('battaglia').vinti ?? 0, campoP: cat('battaglia').persi ?? 0,
+    ferito: Knight.salute.cur < Knight.salute.max * 0.15, cav: !!Knight.cavallo,
+    scontri: Object.values(g.esiti ?? {}).reduce((x, y) => x + y, 0),
+  };
+}
+/** Ogni secondo (con gli archi): avvia il libro, annota i cambiamenti, chiude i capitoli a fine Tempo. */
+function libroControlla() {
+  if (!libroAttivo() || morteAperta) return;
+  const T = tempoLibro();
+  if (!Libro.capitoli.length) {
+    const prima = Libro.daConvertire && T.giorno - Math.floor(Calendar.inizio / CALENDAR.PASSI_PER_GIORNO) > 2;
+    Libro.reset(carta?.seme ?? 0, Knight.nome);
+    for (const c of casateBase.casate) Libro.registraCasata(c.id, c.cognome, c.soprannome?.testo);
+    if (prima) {                                         // salvataggio di prima del Libro: ciò che si sapeva già
+      for (const x of News.notizieDelCavaliere?.().reverse() ?? []) libroNotizia({ fatto: x.fatto, certezza: x.certezza });
+      if (Knight.via === 'giurata' && Knight.signore) Libro.annota({ t: 'giura', g: T.giorno, a: Knight.signore });
+      if (Archi.titolo?.testo) Libro.annota({ t: 'titolo', g: T.giorno, n: Archi.titolo.testo });
+    }
+    Libro.apri(libroFotografia(), T, prima ? 'prima' : 'apertura');
+    Libro.ti = T.ti; Libro.oss = libroOsserva();
+    salvaOra();
+    return;
+  }
+  const o = Libro.oss ?? libroOsserva(), ora = libroOsserva(), g = T.giorno, l = luogoDelLibro();
+  if (ora.via === 'giurata' && ora.sig && ora.sig !== o.sig) Libro.annota({ t: 'giura', g, a: ora.sig, l });
+  if (o.sig && (ora.sig !== o.sig || ora.via !== 'giurata') && o.via === 'giurata') Libro.annota({ t: 'scioglie', g, a: o.sig });
+  if (ora.tit && ora.tit !== o.tit) Libro.annota({ t: 'titolo', g, n: ora.tit, l });
+  if (ora.anni > o.anni) Libro.annota({ t: 'eta', g, n: ora.anni });
+  for (const c of Incarichi.chiusi.slice(o.chiusi)) {
+    const def = Incarichi.def(c.id);
+    if (!def || !/^(riuscito|fallito)$/.test(c.esito)) continue;
+    if (def.arco) { Libro.annota({ t: 'arco', g, n: def.titolo, e: c.esito }); continue; }
+    Libro.annota({ t: 'incarico', g, i: def.id, n: def.titolo, e: c.esito, l: nomeDiLuogoNotizie(c.luogo) ?? l,
+      w: Libro.pesoIncarico(def), ...(c.committente ? { a: c.committente } : {}) });
+  }
+  for (const c of Seguito.compagni.filter((x) => !o.comp.includes(x.id)))
+    Libro.annota({ t: 'compagno', g, e: 'entra', n: c.nome, m: c.tipo, l });
+  for (const e of (Seguito.ex ?? []).filter((x) => !o.ex.includes(`${x.id}|${x.giorno}|${x.come}`)))
+    if (e.come !== 'quiete') Libro.annota({ t: 'compagno', g, e: e.come === 'morte' ? 'muore' : 'esce', n: e.nome, l });
+  for (const c of Seguito.covi.filter((x) => !o.covi.includes(x.id))) Libro.annota({ t: 'covo', g, e: 'preso', l: c.nome || l });
+  for (const id of o.covi.filter((x) => !ora.covi.includes(x))) Libro.annota({ t: 'covo', g, e: 'perso', l });
+  for (const [id, grado] of Object.entries(ora.stima)) {
+    const prima = o.stima[id] ?? 'sconosciuto';
+    if (grado === prima || !LIBRO_STIMA[grado] || !Libro.casate[id]) continue;
+    const ordine = REPUTAZIONE.gradi.map(([, n]) => n);
+    Libro.annota({ t: 'stima', g, a: id, v: ordine.indexOf(grado) > ordine.indexOf(prima) ? 1 : -1, n: LIBRO_STIMA[grado] });
+  }
+  // Le svolte: la prima vittoria da cavaliere, una creatura di leggenda, una ferita grave, il cavallo perduto, il campo.
+  const ultimo = Archi.gesta?.ultimo ?? null;
+  if (o.vinti === 0 && ora.vinti > 0) Libro.annota({ t: 'svolta', g, e: 'prima', k: ultimo, l });
+  if (ora.mitici > o.mitici) Libro.annota({ t: 'svolta', g, e: 'mitico', k: ultimo, l });
+  ora.gs = ora.scontri > (o.scontri ?? 0) ? g : o.gs ?? null;      // il giorno dell'ultimo scontro: la ferita viene da lì, non dalla fame
+  if (ora.ferito && !o.ferito && ora.gs === g) Libro.annota({ t: 'svolta', g, e: 'ferita', k: ultimo, l });
+  if (o.cav && !ora.cav && !Seguito.covi.some((c) => c.cavallo)) Libro.annota({ t: 'svolta', g, e: 'cavallo', l });
+  if (ora.campoV > o.campoV || ora.campoP > o.campoP) {
+    const mia = (Knight.via === 'giurata' && Knight.signore) || casataPartenza()?.id;
+    const w = (casate.guerre ?? []).find((x) => x.a.includes(mia) || x.b.includes(mia));
+    if (w) Libro.annota({ t: 'campo', g, e: w.assedio ? 'assedio' : 'battaglia', a: mia, b: w.a.includes(mia) ? w.b[0] : w.a[0], l, v: ora.campoV > o.campoV ? 1 : 0 });
+  }
+  Libro.oss = ora;
+  // Fine di un Tempo: la fama (una riga se è salita di grado), poi il capitolo.
+  if (T.ti > Libro.ti) {
+    const fama = Archi.scalaFama(Archi.puntiFama(contestoArchi()));
+    const grado = LIBRO_FAMA.find(([s]) => fama >= s);
+    if (grado && grado[1] !== Libro.oss.fama) { Libro.annota({ t: 'fama', g, n: grado[1] }); Libro.oss.fama = grado[1]; }
+    let cap = null;
+    for (let ti = Libro.ti; ti < T.ti && ti < Libro.ti + 8; ti++) cap = Libro.fineTempo({ ...T, ti }) ?? cap;
+    Libro.ti = T.ti;
+    if (cap) annotaCronaca('Il cronista ha scritto un nuovo capitolo nel Libro delle Cronache (diario, alla voce Libro).');
+    salvaOra();
+  }
+}
+/** Gli anni di quiete: un capitolo solo. */
+function libroQuiete(anni) {
+  if (!libroAttivo() || !Libro.capitoli.length) return;
+  const T = tempoLibro();
+  Libro.annota({ t: 'quiete', g: T.giorno, n: Math.max(1, Math.round(anni)) });
+  Libro.chiudi('quiete', T);
+  Libro.ti = T.ti; Libro.oss = libroOsserva();
+}
+/** La fine della Storia (ritiro, vecchiaia, morte): l'ultimo capitolo. */
+function libroFine(titolo, testo) {
+  if (!libroAttivo() || !Libro.capitoli.length || Libro.capitoli.at(-1)?.tipo === 'fine') return;
+  Libro.chiudi('fine', tempoLibro(), { titolo, testo });
+}
+/** La sezione «Libro» del diario: il frontespizio, poi i capitoli dal più recente. */
+function libroSezione() {
+  const fr = typeof Libro !== 'undefined' ? Libro.frontespizio() : { titolo: 'Il Libro delle Cronache', sotto: '' };
+  if (typeof Libro === 'undefined' || !Libro.capitoli.length)
+    return { titolo: fr.titolo, blocchi: [{ testo: inStoria() ? 'Il cronista comincerà a scrivere quando finirà la Veglia.' : 'Il libro si scrive solo in Storia.' }] };
+  const blocchi = [];
+  for (let i = Libro.capitoli.length - 1; i >= 0; i--) {
+    const t = Libro.testo(i);
+    blocchi.push({ titolo: t.titolo, nota: [t.sottotitolo, t.rubrica].filter(Boolean).join(' — '), paragrafi: t.paragrafi });
+  }
+  return { titolo: fr.titolo, sottotitolo: `${fr.sotto} · dal capitolo più recente`, blocchi };
+}
+/** Il libro intero in una pagina (dall'epilogo e dalla morte). */
+function mostraLibro() {
+  if (typeof Libro === 'undefined' || !Libro.capitoli.length) return;
+  const fr = Libro.frontespizio(), esc = (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const el = document.createElement('div');
+  el.className = 'libro-cronache';
+  el.innerHTML = `<div class="foglio"><h1>${esc(fr.titolo)}</h1><div class="sotto">${esc(fr.sotto)}</div>`
+    + Libro.capitoli.map((c, i) => { const t = Libro.testo(i); return `<h2>${esc(t.titolo)}</h2><div class="nota">${esc(t.sottotitolo)}${t.rubrica ? `<br><i>${esc(t.rubrica)}</i>` : ''}</div>`
+      + t.paragrafi.map((p) => `<p>${esc(p)}</p>`).join(''); }).join('')
+    + '<button type="button">Chiudi il libro</button></div>';
+  el.querySelector('button').addEventListener('click', () => el.remove());
+  document.body.appendChild(el);
+}
 /** L'albo dei cavalieri (in questo browser): la fama finale di ogni Storia chiusa, confrontabile fra partite. */
 function scriviAlbo(causa) {
   if (!inStoria() || typeof Archi === 'undefined') return;
@@ -2855,6 +3022,7 @@ function mostraEpilogo({ ritiro = false, rilettura = false, esito = 'compiuto', 
   const d = dettagliMorte();
   const rango = Knight.rangoNome(), vecchiaia = Archi.ritirato?.causa === 'vecchiaia';
   if (ritiro && !rilettura) scriviAlbo(vecchiaia ? 'vecchiaia' : 'ritiro');
+  if (ritiro && !rilettura) libroFine(vecchiaia ? 'La vecchiaia' : 'Il ritiro', `Qui finisce la cronaca: ${Knight.nome} appese la spada al chiodo, a ${Archi.anni(giornoDiGioco())} anni.`);
   const s = mostraMorte({
     titolo: ritiro ? 'Qui si chiude la cronaca' : titolo || (esito === 'fallito' ? 'L\'arco è finito' : 'Epilogo'),
     testo: ritiro
@@ -2875,7 +3043,8 @@ function mostraEpilogo({ ritiro = false, rilettura = false, esito = 'compiuto', 
     righe: [...righeDelNome(), Archi.ricordo(Knight), ...righeDellaFama(),
       ritiro ? 'La Storia è chiusa: resta nel menu da rileggere, ma non si gioca più.' : 'La cronaca continua nel mondo aperto.'],
     opzioni: ritiro
-      ? [{ testo: 'Nuova storia', scegli: () => nuovaStoria() }, { testo: 'Torna al menu', scegli: () => { nonSalvare = true; tornaAlMenuSenzaSalvare(); } }]
+      ? [...(typeof Libro !== 'undefined' && Libro.capitoli.length ? [{ testo: 'Leggi il libro', scegli: () => mostraLibro() }] : []),
+        { testo: 'Nuova storia', scegli: () => nuovaStoria() }, { testo: 'Torna al menu', scegli: () => { nonSalvare = true; tornaAlMenuSenzaSalvare(); } }]
       : [{ testo: 'Continua', scegli: () => { s.chiudi(); morteAperta = false; cronista = null; } }],
   });
   if (rilettura) messaggio('Storia chiusa col ritiro: sola lettura.');
@@ -2948,6 +3117,7 @@ function eseguiQuiete(anni, pagaSeguito) {
   const righe = [];
   for (const ist of [...Incarichi.attivi]) { Incarichi.annulla(ist, 'quiete'); righe.push(`Incarico lasciato senza colpa: ${Incarichi.def(ist.id)?.titolo ?? ist.id}.`); }
   righe.push(...Seguito.quiete(da, giorni, { paga: pagaSeguito }));
+  if (libroAttivo()) Libro.primaDellaQuiete(tempoLibro());   // G6: ciò che era successo prima resta nel suo capitolo
   Calendar.avanza(giorni * CALENDAR.PASSI_PER_GIORNO);
   const oggi = giornoDiGioco();
   Knight.ultimoPasto = oggi; Knight.giornoControllato = oggi; Knight.digiunoGiorni = 0;
@@ -2955,6 +3125,7 @@ function eseguiQuiete(anni, pagaSeguito) {
   if (Knight.cavallo) Knight.cavallo.vigore = Knight.cavallo.vigoreMax;
   if (Knight.servizio) Knight.servizio.paga = oggi;            // nessun arretrato di paga per gli anni di quiete
   const mondo = quieteCronaca();
+  libroQuiete(giorni / Archi.ETA.giorniAnno);         // G6: gli anni quieti, un capitolo del libro
   const passati = Math.round(giorni / Archi.ETA.giorniAnno * 10) / 10;
   const durata = giorni <= 25 ? 'un Diario' : passati === 1 ? 'un anno' : `${String(passati).replace('.', ',')} anni`;
   annotaCronaca(`Passa${giorni <= 25 || passati === 1 ? '' : 'no'} ${durata} di quiete. Ora hai ${Archi.anni(oggi)} anni.`);
@@ -2985,7 +3156,7 @@ function quieteCronaca() {
   }
   _vistaDaRifare = false;
   cambiaVista();
-  for (const fx of fatti) { sappiFatto(fx); for (const id of fx.casate ?? []) Conoscenza.conosci(id); }
+  for (const fx of fatti) { sappiFatto(fx); libroNotizia({ fatto: fx }, true); for (const id of fx.casate ?? []) Conoscenza.conosci(id); }
   const conta = (t) => fatti.filter((x) => x.tipo === t).length;
   const righe = [`Nel regno: ${conta('guerra.dichiarata')} guerre dichiarate, ${conta('guerra.finita')} finite, ${conta('borgo.preso')} borghi presi, `
     + `${conta('morte')} signori morti, ${conta('casata.estinta')} casate estinte.`];

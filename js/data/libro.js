@@ -1,4 +1,4 @@
-// Knight Dawn — Il Libro delle Cronache: modelli di frase (docs/LIBRO in docs/ARCHI.md §4). Solo dati: il motore è js/libro.js.
+// Knight Dawn — Il Libro delle Cronache: modelli di frase (docs/LIBRO in docs/ARCHI.md §7). Solo dati: il motore è js/libro.js.
 // Prosa procedurale: per ogni tipo di fatto molte varianti; il motore sceglie col seme, evita quelle usate di recente,
 // lega le frasi con connettivi e rimandi al prima. Niente contenuti di docs/MISSIONI.md: delle trame entrano solo i titoli
 // dei capitoli già chiusi e il loro esito.
@@ -618,9 +618,11 @@ const LIBRO_DATI = {
   prima: {
     titolo: 'Prima di queste pagine',
     inizio: [ 'Di ciò che accadde prima che il cronista prendesse la penna si sa poco, e lo si dice in breve.' ],
+    regno: [ 'Quando il cronista prese la penna, la regione era divisa fra {N} casate.', 'Quando cominciano queste pagine, {N} casate si dividevano la regione.' ],
   },
   // Anni di quiete: un capitolo solo.
   quiete: {
     titolo: 'Gli anni quieti',
+    mondo: [ 'Il regno, intanto, non si fermò ad aspettarlo.', 'Senza di lui, il mondo andò avanti.', 'Ma il regno non conobbe quiete.' ],
   },
 };

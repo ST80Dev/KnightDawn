@@ -135,6 +135,7 @@ const Save = {
       affiliazioni: [...Knight.affiliazioni],
       seguito: (typeof Seguito !== 'undefined') ? Seguito.toJSON() : null,   // G5: apprendista, compagni, covi, stalle
       archi: (typeof Archi !== 'undefined') ? Archi.toJSON() : null,         // G6: arco, gesta, titolo, ritiro
+      libro: (typeof Libro !== 'undefined') ? Libro.toJSON() : null,         // G6: il Libro delle Cronache
     };
   },
 
@@ -180,6 +181,7 @@ const Save = {
     Knight.affiliazioni  = Array.isArray(k.affiliazioni) ? k.affiliazioni.filter(x => typeof x === 'string') : [];
     if (typeof Seguito !== 'undefined') Seguito.fromJSON(k.seguito);   // i salvataggi di prima: seguito vuoto
     if (typeof Archi !== 'undefined') Archi.fromJSON(k.archi, oggi);   // i salvataggi di prima: Sandbox, gesta vuote
+    if (typeof Libro !== 'undefined') Libro.fromJSON(k.libro);       // i salvataggi di prima: «Prima di queste pagine»
 
     Calendar.fromJSON(blob.calendar);
     if (typeof Events !== 'undefined' && Events.fromJSON) Events.fromJSON(blob.events);
