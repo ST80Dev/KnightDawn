@@ -4245,11 +4245,22 @@ function* costruisciRocche(cx, cz, ter) {
  * M8, passi 2 e 3: villaggi, ovili ed eremi (carta.siti) e monasteri (carta.luoghi) il cui ingombro tocca il blocco o
  * gli sta a meno di 50 m, costruiti interi in coordinate del blocco (fuori dal blocco il terreno viene da quotaFinale,
  * come per le rocche).
+ * I siti (villaggi, rovine, mulini…) fuori dal blocco poggiano invece sulla superficie disegnata dell'orizzonte
+ * (`quotaOrizzonte`, coordinate del blocco): segnalato dall'utente, una rovina a cavallo del bordo restava sospesa, perché
+ * l'anello vicino (un vertice ogni 62,5 m) sulle creste sta fino a ~17 m sotto il rilievo vero (misura in Node, reale).
  */
-function* costruisciVillaggi(cx, cz, ter) {
+function* costruisciVillaggi(cx, cz, ter, quotaOrizzonte = null) {
   const half = ter.size / 2, out = [];
+  const dentro = (x, z) => Math.abs(x) <= half && Math.abs(z) <= half;
   const suoloMondo = {
-    getHeight: (x, z) => (Math.abs(x) <= half && Math.abs(z) <= half ? ter.getHeight(x, z) : quotaFinale(carta, x + cx, z + cz)),
+    getHeight: (x, z) => (dentro(x, z) ? ter.getHeight(x, z) : quotaFinale(carta, x + cx, z + cz)),
+  };
+  const suoloSiti = !quotaOrizzonte ? suoloMondo : {
+    getHeight: (x, z) => {
+      if (dentro(x, z)) return ter.getHeight(x, z);
+      const h = quotaOrizzonte(x, z);
+      return Number.isFinite(h) ? h : quotaFinale(carta, x + cx, z + cz);
+    },
   };
   const capanne = [];                       // capanne dei pastori del blocco: un oggetto solo (createCapanneAPezzi)
   for (const s of carta?.siti ?? []) {
@@ -4262,13 +4273,13 @@ function* costruisciVillaggi(cx, cz, ter) {
     if (s.tipo !== 'villaggio' && s.tipo !== 'ovile' && !eremo && !rovina && !mistero && !mulino) continue;
     const x = s.x - cx, z = s.z - cz, m = raggioSito(s) + 50;
     if (Math.abs(x) > half + m || Math.abs(z) > half + m) continue;
-    if (mistero) out.push(yield* createMisteroAPezzi(suoloMondo, s, x, z, carta));        // M8, passo 5
-    else if (rovina) out.push(yield* createRovinaAPezzi(suoloMondo, s, x, z, carta));     // M8, passo 4
-    else if (mulino) out.push(yield* createMulinoAPezzi(suoloMondo, s, x, z, carta));     // M8: mulino ad acqua
-    else out.push(eremo ? yield* createEremoAPezzi(suoloMondo, s, x, z, carta)
-      : yield* createVillaggioAPezzi(suoloMondo, s, x, z, carta, cx, cz));
+    if (mistero) out.push(yield* createMisteroAPezzi(suoloSiti, s, x, z, carta));        // M8, passo 5
+    else if (rovina) out.push(yield* createRovinaAPezzi(suoloSiti, s, x, z, carta));     // M8, passo 4
+    else if (mulino) out.push(yield* createMulinoAPezzi(suoloSiti, s, x, z, carta));     // M8: mulino ad acqua
+    else out.push(eremo ? yield* createEremoAPezzi(suoloSiti, s, x, z, carta)
+      : yield* createVillaggioAPezzi(suoloSiti, s, x, z, carta, cx, cz));
   }
-  if (capanne.length) out.push(yield* createCapanneAPezzi(suoloMondo, capanne, cx, cz, carta));
+  if (capanne.length) out.push(yield* createCapanneAPezzi(suoloSiti, capanne, cx, cz, carta));
   // Luoghi di passo (passi3d.js): segno dei valichi, posti di guardia, ospizi, accampamenti; un oggetto solo per blocco.
   const passi = [...luoghiDiPasso(carta), ...accampamentiAssedio()].filter((l) => Math.abs(l.x - cx) <= half + raggioPasso(l) + 50 && Math.abs(l.z - cz) <= half + raggioPasso(l) + 50);
   if (passi.length) out.push(yield* createPassiAPezzi(suoloMondo, passi, cx, cz, carta));
@@ -4328,9 +4339,12 @@ function* preparaMondo(desc) {
   yield 'terreno';
   const acque = creaAcqueScena(dati, meta, COLORE_ACQUA, meta.centroMondo, coloreStrada(carta, Calendar.stagione));
   yield 'acque';
+  // Orizzonte prima dei siti: quelli a cavallo del bordo poggiano sulla sua superficie disegnata (costruisciVillaggi).
+  const oriz = yield* creaOrizzonteAPezzi(carta, cx, cz, ter, COLORE_ACQUA, Calendar.stagione);
+  yield 'orizzonte';
   const roc = yield* costruisciRocche(cx, cz, ter);
   yield 'rocche';
-  const vil = yield* costruisciVillaggi(cx, cz, ter);
+  const vil = yield* costruisciVillaggi(cx, cz, ter, oriz.quota);
   yield 'villaggi';
   // La strada della rete finisce al limite dei paesi e riprende all'uscita (acqua.js), prima del suolo delle carreggiate.
   const paesi = vil.filter((v) => v.coperto);
@@ -4369,7 +4383,11 @@ function* preparaMondo(desc) {
   let camp = null;
   if (posVeg.case?.length) {
     const half = ter.size / 2;
-    const suoloC = { getHeight: (x, z) => (Math.abs(x) <= half && Math.abs(z) <= half ? ter.getHeight(x, z) : quotaFinale(carta, x + cx, z + cz)) };
+    const suoloC = { getHeight: (x, z) => {
+      if (Math.abs(x) <= half && Math.abs(z) <= half) return ter.getHeight(x, z);
+      const h = oriz.quota(x, z);                         // a cavallo del bordo: sulla superficie disegnata (come i siti)
+      return Number.isFinite(h) ? h : quotaFinale(carta, x + cx, z + cz);
+    } };
     camp = creaCaseCampagna(suoloC, posVeg.case, cx, cz, carta.seme, climaDi(cx, cz));
     yield 'case';
   }
@@ -4383,7 +4401,6 @@ function* preparaMondo(desc) {
   if (qualita.chiave === 'basso') applicaRilievo(false, ter.mesh);
   yield 'cottura';
   // Orizzonte: terreno lontano fino a ~110 km. Le pareti laterali del blocco si vedrebbero dall'esterno.
-  const oriz = yield* creaOrizzonteAPezzi(carta, cx, cz, ter, COLORE_ACQUA, Calendar.stagione);
   const msCotOriz = yield* cuociOrizzonteAPezzi(renderer, oriz, ter);   // colore degli anelli in texture (prestazioni)
   // Bosco lontano: sagome degli alberi negli anelli fino a ~4 km (niente stacco al bordo del blocco).
   yield 'orizzonte: luoghi';
