@@ -263,6 +263,9 @@ const Libro = {
     const R = this.dati?.regole ?? {};
     const recenti = new Set();
     for (let k = Math.max(0, cap.n - (R.memoria ?? 3)); k < cap.n; k++) for (const u of this.capitoli[k]?.u ?? []) recenti.add(u);
+    // Le frasi di cornice (stagioni, chiuse, compleanni) tornano a ogni capitolo: memoria lunga, finché ce ne sono di libere.
+    for (let k = Math.max(0, cap.n - (R.memoriaCornice ?? 32)); k < cap.n; k++)
+      for (const u of this.capitoli[k]?.u ?? []) if (/^(stagione|piuTempi|chiuse|compleanno|vuoto|paragrafo|leadCavaliere)/.test(u)) recenti.add(u);
     const presentate = new Set();
     for (let k = 0; k < cap.n; k++) {
       const c = this.capitoli[k];
@@ -354,7 +357,7 @@ const Libro = {
     const art = { di: 'del', a: 'al', da: 'dal', su: 'sul', in: 'nel' };
     p = p.replace(/\u0000(.*)$/s, (m, resto) => this._minuscola(resto));
     return p.replace(/,\s*([.:;!?])/g, '$1').replace(/,\s*,/g, ',').replace(/\s+([,.:;])/g, '$1').replace(/\s{2,}/g, ' ')
-      .replace(/\b(di|a|da|su|in) il\b/g, (m, x) => art[x]).replace(/\b([Aa]) (A[a-zà-ù])/g, '$1d $2')
+      .replace(/\b(di|a|da|su|in) il\b/g, (m, x) => art[x]).replace(/\b([Aa]) (A[a-zà-ù])/g, '$1d $2').replace(/\b([Ee]) (E[a-zà-ù])/g, '$1d $2')
       .replace(/(^|[.!?]\s+)([a-zà-ù])/g, (m, a, b) => a + b.toUpperCase()).trim();
   },
   /** Minuscola la prima lettera di una frase che segue un connettivo (non i nomi propri: solo se la parola è comune). */
@@ -433,6 +436,7 @@ const Libro = {
   /** Voce o notizia arrivata tardi: la frase si avvolge. */
   _incerto(f, n, S) {
     const D = this.dati;
+    if (n.c || n.r) f = f.replace(/^Fu allora che /, '');
     if (n.c) {
       const senza = f.replace(/[.]$/, '');
       if (/[:;]/.test(senza) || this._h(`${S.cap.n}|vc|${n.id ?? n.g}`) < 0.55) {
@@ -508,9 +512,6 @@ const Libro = {
       const riga = this._scegliVar(S, 'altreGuerre', D.altreGuerre, { ELENCO: this._elenco(el) });
       if (paragrafi.length) paragrafi[paragrafi.length - 1] += ' ' + riga; else paragrafi.push(riga);
     }
-    if (apertura) {
-      if (paragrafi.length) paragrafi[0] = `${apertura} ${paragrafi[0]}`; else paragrafi.push(apertura);
-    }
 
     // 2. Le casate: morti ed eredi, nozze, nascite, alleanze, estinzioni, carestie.
     const casate = mondo.filter((x) => !GUERRA.test(x.t));
@@ -540,6 +541,10 @@ const Libro = {
       }
     }
 
+    // La stagione apre il primo paragrafo (o sta da sola).
+    if (apertura) {
+      if (paragrafi.length) paragrafi[0] = `${apertura} ${paragrafi[0].replace(/\u0000/, '')}`; else paragrafi.push(apertura);
+    }
     // 3. Il cavaliere.
     const { frasi: fc, rub: rc } = this._fraseCavaliere(cav, S, grandi.length + casate.length > 0, grandi.length > 0);
     if (fc.length) { paragrafi.push(fc.join(' ')); rub.cav = rc; }

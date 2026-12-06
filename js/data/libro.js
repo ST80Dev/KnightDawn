@@ -31,6 +31,7 @@ const LIBRO_DATI = {
     frasiCavaliere: 5,      // frasi sulle gesta del cavaliere
     frasiSeguito: 2,
     memoria: 3,             // le varianti usate negli ultimi N capitoli si evitano
+    memoriaCornice: 32,     // per le frasi di cornice (stagioni, chiuse): finché ce ne sono di non usate
     noteMassime: 24,        // appunti tenuti per capitolo nel salvataggio
   },
 
