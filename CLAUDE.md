@@ -79,6 +79,7 @@ architettura: quelle stanno in `docs/`. Aggiornare la fase corrente a ogni cambi
 ## Fase corrente
 
 **G1–G6 fatte** (Veglia, viaggio, casate, mondo che si muove e notizie, seguito e covi, archi, titoli, età e fine carriera,
-calendario B, anni di quiete), unite senza collaudo per scelta dell'utente (05/12/2026): il collaudo complessivo è da fare.
-In corso: secondo giro di eventi casuali; prove grafiche del suolo dietro `&suolo=prova`; prestazioni nel budget di
-`docs/PRESTAZIONI.md`. Rinviati: magia; partite sicure (#476, #480: mondo salvato con la partita) finché l'utente non avvia una Storia da tenere.
+calendario B, anni di quiete, Libro delle Cronache), unite senza collaudo per scelta dell'utente: il collaudo complessivo è da fare.
+**Partite sicure** unite (06/12/2026): la Storia conserva il suo mondo (IndexedDB, export `.kdw`); i cambi del generatore valgono
+per i mondi nuovi. In corso: rifiniture grafiche di rocche, borghi e terreno; prove del suolo dietro `&suolo=prova`; prestazioni
+nel budget di `docs/PRESTAZIONI.md`. Rinviata: magia (ultima implementazione possibile).
