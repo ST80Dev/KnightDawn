@@ -141,19 +141,34 @@ const Libro = {
 
   /** Peso di un appunto (per chiudere il capitolo e per scegliere che cosa raccontare). */
   _peso(n) {
-    const K = { vittoria: 1, sconfitta: 1, fuga: 0.5, parlamento: 1 };
     switch (n.t) {
-      case 'scontro': return n.tp === 'mitico' && n.e === 'vittoria' ? 3 : (K[n.e] ?? 0.5);
-      case 'incarico': return n.e === 'riuscito' ? 2 : 1.5;
+      case 'incarico': return this._contaIncarico(n) ? 2 + (n.w ?? 4) / 4 : 0;
+      case 'svolta': return 2.5;
+      case 'campo': return 3;
       case 'giura': case 'scioglie': case 'titolo': case 'arco': return 3;
-      case 'compagno': case 'covo': return 1.5;
+      case 'compagno': return n.e === 'muore' ? 3 : n.e === 'entra' ? 2 : 1;
+      case 'covo': return 1.5;
       case 'fama': return 2;
-      case 'stima': return 1;
-      case 'visita': return 0.3;
+      case 'stima': return 1.5;
       case 'eta': return 0;
       case 'quiete': return 5;
+      case 'scontro': case 'visita': return 0;      // imprese minori: non entrano (deciso dall'utente, 6/12/2026)
       default: return (n.p ?? 1) * (n.c ? 0.6 : 1) * (n.r ? 0.8 : 1);
     }
+  },
+  /** Un incarico entra nel libro solo se è importante (n.w ≥ sogliaIncarico). */
+  _contaIncarico(n) { return (n.w ?? 0) >= (this.dati?.regole?.sogliaIncarico ?? 4); },
+  /** Importanza di un incarico dal catalogo: `libro.peso` se c'è; altrimenti rischio + 2 se il committente è una casata
+   *  + 1 per consiglio e mediazione (le faccende delicate). Le trame (archi) non passano di qui. */
+  pesoIncarico(def) {
+    if (!def) return 0;
+    if (def.libro?.peso != null) return def.libro.peso;
+    return (def.rischio ?? 1) + (def.committente === 'casata' ? 2 : 0) + (/^(consiglio|mediazione)$/.test(def.genere ?? '') ? 1 : 0);
+  },
+  /** Il riassunto di un incarico per il libro (catalogo: def.libro.riuscito / .fallito), o null. Sostituibile (verifiche). */
+  riassunto(id, esito) {
+    const def = typeof Incarichi !== 'undefined' ? Incarichi.def?.(id) : null;
+    return def?.libro?.[esito] ?? null;
   },
   /** Gli appunti da tenere nel salvataggio (i più pesanti; tutti quelli del cavaliere fino al tetto). */
   _scegli(ap) {
@@ -162,7 +177,7 @@ const Libro = {
     const ord = ap.map((n, i) => ({ n, i, w: this._peso(n) + (Libro._delMondo(n) ? 0 : 0.5) })).sort((x, y) => y.w - x.w).slice(0, max);
     return ord.sort((x, y) => x.i - y.i).map((o) => o.n);
   },
-  _delMondo(n) { return !/^(scontro|incarico|giura|scioglie|titolo|stima|fama|visita|compagno|covo|arco|eta|quiete)$/.test(n.t); },
+  _delMondo(n) { return !/^(scontro|incarico|giura|scioglie|titolo|stima|fama|visita|compagno|covo|arco|eta|quiete|svolta|campo)$/.test(n.t); },
 
   // ─── Lettura ───────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -315,7 +330,9 @@ const Libro = {
       S.presentate.add(id);
       return c.s ? `${this._prep(prep, art)} ${c.c}, detti ${c.s},` : `${this._prep(prep, art)} ${c.c}`;
     }
-    if (m > 1 && c.s && this._h(`${S.cap.n}|q|${id}|${m}`) < 0.3) return prep ? `${prep} quelli ${c.s}` : `quelli ${c.s}`;
+    S.alt = S.alt ?? {};
+    if (m > 1 && c.s && !S.alt[id] && this._h(`${S.cap.n}|q|${id}|${m}`) < 0.3) { S.alt[id] = true; return prep ? `${prep} quelli ${c.s}` : `quelli ${c.s}`; }
+    S.alt[id] = false;
     return `${this._prep(prep, art)} ${c.c}`;
   },
   /** Il nome di un'unione con l'articolo: «il Ducato di Frostmere», «della Contea di …». */
@@ -362,12 +379,24 @@ const Libro = {
   },
   /** Minuscola la prima lettera di una frase che segue un connettivo (non i nomi propri: solo se la parola è comune). */
   _minuscola(f) {
-    const w = /^[A-ZÀ-Ù][a-zà-ù']*/.exec(f)?.[0] ?? '';
-    const comuni = /^(Il|Lo|La|Le|Gli|I|Un|Una|Uno|Nel|Nella|Nei|Negli|Nelle|Sul|Sulla|Sui|Sulle|Sotto|Sulle|Dal|Dalla|Dai|Da|Di|Del|Della|Dei|Delle|A|Al|Alla|Ai|Agli|Alle|Presso|Per|Fu|Fra|Tra|Con|Contro|Ci|Si|Le|Non|Dopo|Poi|Già|Morì|Uomini|Stremati|Quello|Quelli|Ser|Nelle|Nei|Qualcuno|Ciò|E|Ma|Su|Sotto|Più|Questo|In)$/;
-    if (w && comuni.test(w) && w !== 'Ser') return f[0].toLowerCase() + f.slice(1);
+    const w = /^[A-ZÀ-Ù][a-zà-ù]*'?/.exec(f)?.[0] ?? '';
+    if (w && w !== 'Ser' && (this._comuni().has(w) || /'$/.test(w))) return f[0].toLowerCase() + f.slice(1);
     return f;
   },
-
+  /** Le parole comuni che aprono le frasi dei modelli (la prima parola di ogni modello che non comincia con un nome):
+   *  dopo un connettivo vanno in minuscola; i nomi propri (luoghi, persone, «Ser») restano come sono. */
+  _comuni() {
+    if (this._comuniCache) return this._comuniCache;
+    const c = new Set(['Il', 'Lo', 'La', 'Le', 'I', 'Gli', 'Un', 'Una', 'Uno', 'E', 'Ma', 'Poi', 'Quelli', 'Quello']);
+    const visita = (x) => {
+      if (typeof x === 'string') { const m = /^([A-ZÀ-Ù][a-zà-ù]*'?)/.exec(x); if (m && m[1] !== 'Ser') c.add(m[1]); }
+      else if (Array.isArray(x)) x.forEach(visita);
+      else if (x && typeof x === 'object') (x.t ? visita(x.t) : Object.values(x).forEach(visita));
+    };
+    visita(this.dati ?? {});
+    for (const k of ['frontespizio', 'nome']) c.delete(this.dati?.[k]?.split(' ')[0]);
+    return (this._comuniCache = c);
+  },
   // ─── Rimandi al prima ───
   /** Un appunto legato a `n`, in un capitolo precedente o prima nello stesso: → { nota, cap } o null. */
   _rimando(n, S) {
@@ -491,7 +520,8 @@ const Libro = {
       ? this._scegliVar(S, 'piuTempi', D.piuTempi, { N: cap.ti - cap.t0 + 1, T: this._nomeTempo(cap.t0) })
       : this._scegliVar(S, `stagione${((cap.ti % 4) + 4) % 4}`, D.stagioni[((cap.ti % 4) + 4) % 4], {});
     for (const c of grandi) {
-      const scelte = c.note.slice().sort((x, y) => this._peso(y) - this._peso(x)).slice(0, R.frasiGuerra).sort((x, y) => x.g - y.g);
+      const ord = (t) => ({ 'guerra.dichiarata': 0, 'assedio.iniziato': 1, battaglia: 2, 'borgo.preso': 3, 'assedio.finito': 4, ribellione: 5, 'guerra.finita': 6 }[t] ?? 2);
+      const scelte = c.note.slice().sort((x, y) => this._peso(y) - this._peso(x)).slice(0, R.frasiGuerra).sort((x, y) => x.g - y.g || ord(x.t) - ord(y.t));
       const frasi = [];
       let prima = null;
       for (const n of scelte) {
@@ -547,7 +577,7 @@ const Libro = {
     }
     // 3. Il cavaliere.
     const { frasi: fc, rub: rc } = this._fraseCavaliere(cav, S, grandi.length + casate.length > 0, grandi.length > 0);
-    if (fc.length) { paragrafi.push(fc.join(' ')); rub.cav = rc; }
+    if (fc.length) { paragrafi.push(...fc.join(' ').split(/\s*¶\s*/).filter(Boolean)); rub.cav = rc; }
     // 4. Il seguito.
     const fs = this._fraseSeguito(cav, S);
     if (fs.length) paragrafi.push(fs.join(' '));
@@ -603,9 +633,11 @@ const Libro = {
     let chiave = n.t;
     if (n.t === 'guerra.finita') chiave = n.e === 'resa' && n.v ? 'guerra.finita.resa' : 'guerra.finita.pace';
     if (n.t === 'assedio.finito') chiave = n.e === 'respinto' ? 'assedio.finito.respinto' : null;
-    if (n.t === 'scontro') chiave = n.e === 'vittoria' ? `vittoria.${n.tp}` : n.e === 'sconfitta' ? 'sconfitta' : null;
-    if (n.t === 'incarico') chiave = n.e === 'riuscito' ? (n.cnt > 1 ? 'incarichi' : n.a ? 'incarico.committente' : 'incarico.riuscito') : null;
-    if (n.t === 'compagno') chiave = n.e === 'entra' ? 'entra' : null;
+    if (n.t === 'scontro') chiave = null;
+    if (n.t === 'incarico') chiave = n.a ? 'impresa' : 'impresa.popolo';
+    if (n.t === 'campo') chiave = 'campo';
+    if (n.t === 'svolta') chiave = n.e === 'mitico' ? 'vittoria.mitico' : `svolta.${n.e}`;
+    if (n.t === 'compagno') chiave = n.e === 'entra' ? 'entra' : n.e === 'muore' ? 'muore' : null;
     if (n.t === 'arco') chiave = n.e === 'riuscito' ? 'arco' : null;
     const lista = chiave && D.rubriche[chiave];
     if (!lista) return null;
@@ -620,45 +652,60 @@ const Libro = {
     return this._riempi(t, v, S2).replace(/Ser (\S+)/, `Ser $1`);
   },
 
-  /** Le frasi delle gesta del cavaliere (raggruppate) → { frasi, rub } (l'appunto per la rubrica). */
+  /** La guerra in corso di una casata (dai capitoli recenti e da questo): → l'altra casata, o null. */
+  _guerraDi(a, S, g) {
+    if (!a) return null;
+    const note = [];
+    for (let k = Math.max(0, S.cap.n - 12); k < S.cap.n; k++) note.push(...(this.capitoli[k]?.note ?? []));
+    note.push(...(S.cap.note ?? []).filter((x) => x.g <= g));
+    let nemico = null;
+    for (const x of note) {
+      if (x.t === 'guerra.dichiarata' && (x.a === a || x.b === a || x.al?.includes(a))) nemico = x.a === a || x.al?.includes(a) ? x.b : x.a;
+      if (x.t === 'guerra.finita' && nemico && ((x.a === a && x.b === nemico) || (x.b === a && x.a === nemico))) nemico = null;
+    }
+    return nemico;
+  },
+  /** Un'impresa (incarico importante) in 2–3 frasi: contesto (la casata, la guerra), riassunto, conseguenza. */
+  _impresa(n, cav, S, usati) {
+    const D = this.dati.impresa, v = { A: n.a, L: n.l ?? 'un borgo' };
+    const frasi = [];
+    const nemico = this._guerraDi(n.a, S, n.g);
+    if (n.a && nemico) frasi.push(this._scegliVar(S, 'impresa.contesto.guerra', D['contesto.guerra'], { ...v, B: nemico }));
+    else if (this._h(`${S.cap.n}|ctx|${n.g}`) < 0.6) frasi.push(this._scegliVar(S, n.a ? 'impresa.contesto.casata' : 'impresa.contesto.popolo', D[n.a ? 'contesto.casata' : 'contesto.popolo'], v));
+    const esito = n.e === 'riuscito' ? 'riuscito' : 'fallito';
+    const r = n.i ? this.riassunto(n.i, esito) : null;
+    if (r) frasi.push(this._riempi(r, v, S));
+    else frasi.push(this._scegliVar(S, `impresa.${n.a ? 'casata' : 'popolo'}.${esito}`, D[`${n.a ? 'casata' : 'popolo'}.${esito}`], v));
+    // Conseguenza: un cambio di stima della stessa casata a pochi giorni, o una riga.
+    const st = cav.find((x) => x.t === 'stima' && x.a && x.a === n.a && Math.abs(x.g - n.g) <= 3 && !usati.has(x));
+    if (st) {
+      usati.add(st);
+      frasi.push(this._scegliVar(S, st.v > 0 ? 'stima.su' : 'stima.giu', this.dati.cavaliere[st.v > 0 ? 'stima.su' : 'stima.giu'], { A: st.a, LIV: st.n }));
+    } else if (this._h(`${S.cap.n}|dopo|${n.g}`) < 0.5) {
+      const k = !n.a ? 'dopo.popolo' : esito === 'riuscito' ? 'dopo.su' : 'dopo.giu';
+      frasi.push(this._scegliVar(S, `impresa.${k}`, D[k], v));
+    }
+    return frasi.filter(Boolean).join(' ');
+  },
+
+  /** Le frasi sulla vita del cavaliere → { frasi, rub } (l'appunto per la rubrica). Solo ciò che conta: imprese
+   *  importanti, battaglie e assedi, svolte, giuramenti, titoli, trame, stima forte, fama. */
   _fraseCavaliere(cav, S, dopoMondo, dopoGuerra) {
     const D = this.dati, C = D.cavaliere, R = D.regole;
-    const cand = [];   // { n (appunto o gruppo), w, f: () => frase }
-    // Vittorie raggruppate per tipo e categoria.
-    const vitt = new Map();
-    for (const n of cav.filter((x) => x.t === 'scontro' && x.e === 'vittoria')) {
-      const k = n.tp === 'mitico' ? `m|${n.k}|${n.g}` : `${n.tp}|${n.k}`;
-      const g = vitt.get(k) ?? { ...n, cnt: 0, luoghi: {} };
-      g.cnt++; g.luoghi[n.l] = (g.luoghi[n.l] ?? 0) + 1;
-      vitt.set(k, g);
+    const cand = [];   // { n, w, f: () => testo }
+    const usati = new Set();
+    const nemici = (k) => (D.nemici[k] ?? ['un nemico'])[0];
+    const imprese = cav.filter((x) => x.t === 'incarico' && this._contaIncarico(x))
+      .sort((x, y) => (y.w ?? 0) - (x.w ?? 0)).slice(0, R.impreseMassime ?? 3);
+    for (const n of imprese) cand.push({ n, w: 3 + (n.w ?? 4) / 4, f: () => this._impresa(n, cav, S, usati) });
+    for (const n of cav.filter((x) => x.t === 'campo')) {
+      const k = `${n.e === 'assedio' ? 'assedio' : 'battaglia'}.${n.v ? 'vinta' : 'persa'}`;
+      cand.push({ n, w: 3.5, f: () => this._scegliVar(S, `campo.${k}`, D.campo[k], { A: n.a, B: n.b, L: n.l }) });
     }
-    const nemici = (n) => {
-      const N = D.nemici[n.k] ?? ['un nemico', 'nemici'];
-      return n.cnt > 1 ? `${this._numero(n.cnt)} ${N[1]}` : N[0];
-    };
-    for (const g of vitt.values()) {
-      g.l = Object.entries(g.luoghi).sort((a, b) => b[1] - a[1])[0]?.[0] ?? g.l;
-      const chiave = `vittoria.${g.tp === 'mitico' ? 'mitico' : g.tp === 'bestia' ? 'bestia' : 'umano'}`;
-      cand.push({ n: g, w: g.tp === 'mitico' ? 3.5 : 0.8 + g.cnt * 0.5, f: () => this._scegliVar(S, chiave, C[chiave], { L: g.l, NB: nemici(g) }) });
+    for (const n of cav.filter((x) => x.t === 'svolta')) {
+      if (n.e === 'mitico') cand.push({ n, w: 3.5, f: () => this._scegliVar(S, 'vittoria.mitico', C['vittoria.mitico'], { L: n.l, NB: nemici(n.k) }) });
+      else if (D.svolta[n.e]) cand.push({ n, w: n.e === 'prima' ? 2.6 : 2.8, f: () => this._scegliVar(S, `svolta.${n.e}`, D.svolta[n.e], { L: n.l, NB: nemici(n.k) }) });
     }
-    for (const n of cav.filter((x) => x.t === 'scontro' && x.e === 'sconfitta').slice(0, 1))
-      cand.push({ n, w: 1.4, f: () => this._scegliVar(S, 'sconfitta', C.sconfitta, { L: n.l, NB: nemici({ ...n, cnt: 1 }) }) });
-    const fughe = cav.filter((x) => x.t === 'scontro' && x.e === 'fuga');
-    if (fughe.length) cand.push({ n: fughe[0], w: 0.6 + fughe.length * 0.2, f: () => this._scegliVar(S, 'fuga', C.fuga, { L: fughe[0].l, NB: nemici({ ...fughe[0], cnt: 1 }) }, (se) => se !== 'molte' || fughe.length > 1) });
-    for (const n of cav.filter((x) => x.t === 'scontro' && x.e === 'parlamento').slice(0, 1))
-      cand.push({ n, w: 1.2, f: () => this._scegliVar(S, 'parlamento', C.parlamento, { L: n.l, NB: nemici({ ...n, cnt: 1 }) }) });
-    // Incarichi.
-    const riusciti = cav.filter((x) => x.t === 'incarico' && x.e === 'riuscito');
-    if (riusciti.length >= 3) {
-      const top = riusciti.find((x) => x.a) ?? riusciti[riusciti.length - 1];
-      cand.push({ n: { ...top, cnt: riusciti.length }, w: 2 + riusciti.length * 0.5, f: () => this._scegliVar(S, 'incarichi', C.incarichi, { N: riusciti.length, L: top.l, T: top.n }) });
-    } else for (const n of riusciti) {
-      const ch = n.a && this._h(`${S.cap.n}|inc|${n.g}`) < 0.6 ? 'incarico.committente' : 'incarico.riuscito';
-      cand.push({ n: ch === 'incarico.committente' ? n : { ...n, a: undefined }, w: 2, f: () => this._scegliVar(S, ch, C[ch], { L: n.l, T: n.n, A: n.a }) });
-    }
-    for (const n of cav.filter((x) => x.t === 'incarico' && x.e === 'fallito').slice(0, 1))
-      cand.push({ n, w: 1.5, f: () => this._scegliVar(S, 'incarico.fallito', C['incarico.fallito'], { L: n.l, T: n.n }) });
-    // Giuramenti, titoli, trame, stima, fama, viaggi, quiete.
     for (const n of cav.filter((x) => x.t === 'giura')) cand.push({ n, w: 3, f: () => this._scegliVar(S, 'giura', C.giura, { A: n.a, L: n.l }) });
     for (const n of cav.filter((x) => x.t === 'scioglie')) {
       const R0 = this._rimando(n, S);
@@ -666,10 +713,9 @@ const Libro = {
     }
     for (const n of cav.filter((x) => x.t === 'titolo')) cand.push({ n, w: 3.2, f: () => this._scegliVar(S, 'titolo', C.titolo, { T: n.n, L: n.l ?? 'una locanda' }) });
     for (const n of cav.filter((x) => x.t === 'arco')) cand.push({ n, w: 3.4, f: () => this._scegliVar(S, n.e === 'riuscito' ? 'arco' : 'arco.fallito', C[n.e === 'riuscito' ? 'arco' : 'arco.fallito'], { T: n.n }) });
-    for (const n of cav.filter((x) => x.t === 'stima').slice(-2)) cand.push({ n, w: 1, f: () => this._scegliVar(S, n.v > 0 ? 'stima.su' : 'stima.giu', C[n.v > 0 ? 'stima.su' : 'stima.giu'], { A: n.a, LIV: n.n }) });
+    for (const n of cav.filter((x) => x.t === 'stima').slice(-2))
+      cand.push({ n, w: 1.5, f: () => (usati.has(n) ? '' : this._scegliVar(S, n.v > 0 ? 'stima.su' : 'stima.giu', C[n.v > 0 ? 'stima.su' : 'stima.giu'], { A: n.a, LIV: n.n })) });
     for (const n of cav.filter((x) => x.t === 'fama').slice(-1)) cand.push({ n, w: 2, f: () => this._scegliVar(S, 'fama', C.fama, { LIV: n.n }) });
-    const visite = [...new Set(cav.filter((x) => x.t === 'visita').map((x) => x.l))];
-    if (visite.length >= 2) cand.push({ n: visite, w: 0.5 + visite.length * 0.2, f: () => this._scegliVar(S, 'viaggio', C.viaggio, { ELENCO: this._elenco(visite.slice(0, 3)) }) });
     for (const n of cav.filter((x) => x.t === 'quiete')) cand.push({ n, w: 9, f: () => this._scegliVar(S, 'quiete', C.quiete, { N: n.n }) });
 
     const scelte = cand.sort((x, y) => y.w - x.w).slice(0, R.frasiCavaliere)
@@ -678,14 +724,15 @@ const Libro = {
     for (const c of scelte) {
       let f = c.f();
       if (!f) continue;
-      if (frasi.length && c.n.t !== 'quiete' && this._h(`${S.cap.n}|cc|${S.slot}`) < 0.4 && !/^(Fu |Poi |Più d'una|Non tutt|Fra un viaggio|In tutto)/.test(f))
+      if (frasi.length && /^(incarico|campo)$/.test(c.n.t)) { frasi.push('¶'); frasi.push(f); continue; }
+      if (frasi.length && frasi[frasi.length - 1] !== '¶' && c.n.t !== 'quiete' && this._h(`${S.cap.n}|cc|${S.slot}`) < 0.4 && !/^(Fu |Poi |Più d'una|Non tutt|Fra un viaggio|In tutto|Erano|Con la|Mentre)/.test(f))
         f = this._scegliVar(S, 'cavaliere', D.connettivi.cavaliere, {}) + this._minuscola(f);
       frasi.push(f);
     }
-    if (frasi.length && dopoMondo && this._h(`${S.cap.n}|cavlead`) < 0.5 && !/^(Poi|Fu )/.test(frasi[0]))
+    if (frasi.length && dopoMondo && this._h(`${S.cap.n}|cavlead`) < 0.5 && !/^(Poi|Fu |Erano|Con la|Mentre)/.test(frasi[0]))
       frasi[0] = this._scegliVar(S, 'leadCavaliere', D.connettivi.leadCavaliere, {}, (se) => se !== 'guerra' || dopoGuerra) + this._minuscola(frasi[0]);
     const top = scelte.slice().sort((x, y) => y.w - x.w)[0]?.n;
-    return { frasi, rub: Array.isArray(top) ? null : top };
+    return { frasi, rub: top && top.t !== 'stima' && top.t !== 'fama' ? top : null };
   },
   _fraseSeguito(cav, S) {
     const D = this.dati, F = D.seguito, R = D.regole;

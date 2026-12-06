@@ -38,6 +38,35 @@ const SOGLIE = {
 const ctxVm = vm.createContext({ console, Math, JSON, Object, Array, Set, Map });
 for (const f of ['js/data/libro.js', 'js/libro.js']) vm.runInContext(fs.readFileSync(path.join(RADICE, f), 'utf8'), ctxVm, { filename: f });
 const Libro = vm.runInContext('Libro', ctxVm);
+Libro.riassunto = (id, esito) => RIASSUNTI[id]?.[esito] ?? null;
+
+// Incarichi di prova: forma del catalogo vero (rischio, committente, genere), titoli dal catalogo. I `libro` (riassunti)
+// sono FRASI DI PROVA scritte qui per vedere il percorso del catalogo: quelle vere le scrive la sessione Missioni.
+const INCARICHI = [
+  { id: 'errante.debito', titolo: 'Il debito del mugnaio', rischio: 2 },
+  { id: 'errante.erbe', titolo: 'Tre erbe per il guaritore', rischio: 2 },
+  { id: 'errante.chiusa', titolo: 'La chiusa del mulino', rischio: 2 },
+  { id: 'errante.pozzi', titolo: 'La lite del pozzo', rischio: 1, genere: 'mediazione' },
+  { id: 'errante.scorta', titolo: 'Il carro del mercante', rischio: 3 },
+  { id: 'errante.pellegrino', titolo: 'Il pellegrino cieco', rischio: 3 },
+  { id: 'errante.razzia', titolo: 'La razzia', rischio: 4, committente: 'casata' },
+  { id: 'errante.sfida', titolo: 'Il guanto della sfida', rischio: 5, committente: 'casata',
+    libro: { riuscito: 'A {L} {K} raccolse la sfida di un cavaliere che aveva offeso {A}, e la vinse davanti a tutto il borgo.',
+      fallito: 'A {L} {K} raccolse la sfida di un cavaliere che aveva offeso {A}, e la perse davanti a tutto il borgo.' } },
+  { id: 'errante.dispaccio', titolo: 'Il dispaccio sigillato', rischio: 3, committente: 'casata',
+    libro: { riuscito: '{K} portò un dispaccio sigillato {A:di} attraverso terre poco sicure, e lo consegnò intatto.',
+      fallito: '{K} doveva portare un dispaccio sigillato {A:di}, ma il sigillo arrivò rotto, o non arrivò affatto.' } },
+  { id: 'errante.corteo', titolo: 'La carrozza del signore', rischio: 3, committente: 'casata',
+    libro: { riuscito: '{K} scortò la carrozza della signora {A:di} lungo strade poco sicure, e la riportò a casa sana e salva.',
+      fallito: '{K} scortò la carrozza della signora {A:di}, ma il viaggio finì male, e a corte non glielo perdonarono.' } },
+  { id: 'errante.confine', titolo: 'La pietra di confine', rischio: 3, committente: 'casata' },
+  { id: 'errante.assedio', titolo: 'Oltre le linee', rischio: 4, committente: 'casata' },
+  { id: 'errante.leva', titolo: 'Il villaggio di confine', rischio: 4, committente: 'casata' },
+  { id: 'errante.consiglio', titolo: 'Il consiglio del signore', rischio: 1, committente: 'casata', genere: 'consiglio' },
+  { id: 'errante.carroRubato', titolo: 'Il carro rubato', rischio: 3 },
+  { id: 'errante.reduci', titolo: 'I reduci', rischio: 3 },
+];
+const RIASSUNTI = Object.fromEntries(INCARICHI.filter((d) => d.libro).map((d) => [d.id, d.libro]));
 
 const errori = [];
 const ok = (c, m) => { if (!c) errori.push(m); };
@@ -85,7 +114,7 @@ const scegli = (r, xs) => xs[Math.floor(r() * xs.length)];
 
     // ── La storia, Tempo per Tempo ──
     const inArrivo = [];   // fatti lontani: { fx, giorno d'arrivo, voce }
-    let compagni = 0, titolo = false, giurato = via === 'giurata', visti = new Set([partenza.nomeSede]);
+    let compagni = 0, titolo = false, giurato = via === 'giurata', vittorie = 0, signore = via === 'giurata' ? partenza.id : null;
     for (let ti = 0; ti < TEMPI; ti++) {
       const g0 = ti * GT, g1 = (ti + 1) * GT;
       for (let g = Math.ceil(g0); g < g1; g++) {
@@ -112,26 +141,42 @@ const scegli = (r, xs) => xs[Math.floor(r() * xs.length)];
           const vicini = luoghi.filter((l) => Math.hypot(l.x - pos.x, l.z - pos.z) < 25000);
           const l = scegli(r, vicini.length ? vicini : luoghi);
           pos = { x: l.x, z: l.z, nome: l.nome };
-          if (!visti.has(l.nome)) { visti.add(l.nome); Libro.annota({ t: 'visita', g, l: l.nome }); }
         }
+        // Scontri: quelli quotidiani non vanno al libro; solo le svolte.
         if (r() < 0.22) {
-          const tp = r() < 0.55 ? 'bestia' : r() < 0.95 ? 'umano' : 'mitico';
-          const k = tp === 'bestia' ? scegli(r, ['lupo', 'lupo', 'cinghiale', 'orso', 'cani', 'vipera']) : tp === 'umano' ? scegli(r, ['bandito', 'bandito', 'ladro', 'soldato', 'cavaliere', 'rissa']) : scegli(r, ['gigante', 'wraith', 'mutaforma']);
-          const e = r() < 0.75 ? 'vittoria' : r() < 0.5 ? 'fuga' : r() < 0.6 ? 'sconfitta' : 'parlamento';
-          Libro.annota({ t: 'scontro', g, e, k, tp, l: pos.nome });
+          vittorie++;
+          const k = scegli(r, ['lupo', 'cinghiale', 'orso', 'bandito', 'soldato', 'cavaliere']);
+          if (vittorie === 1 && g > 2) Libro.annota({ t: 'svolta', g, e: 'prima', k, l: pos.nome });
+          else if (r() < 0.02) Libro.annota({ t: 'svolta', g, e: 'ferita', k, l: pos.nome });
+          else if (r() < 0.01) Libro.annota({ t: 'svolta', g, e: 'cavallo', k, l: pos.nome });
+          else if (r() < 0.01) Libro.annota({ t: 'svolta', g, e: 'mitico', k: scegli(r, ['gigante', 'wraith', 'mutaforma']), l: pos.nome });
         }
+        // Incarichi: tutti annotati col loro peso; il libro tiene solo gli importanti.
         if (r() < 0.08) {
-          const titoli = ['Il debito del mugnaio', 'Tre erbe per il guaritore', 'La razzia', 'La scorta del sale', 'Il ponte rotto', 'La figlia del fabbro', 'Le pecore smarrite', 'Il lupo di Valfonda'];
-          Libro.annota({ t: 'incarico', g, n: scegli(r, titoli), e: r() < 0.8 ? 'riuscito' : 'fallito', l: pos.nome, ...(r() < 0.3 ? { a: scegli(r, f.casate).id } : {}) });
+          const def = scegli(r, INCARICHI);
+          const vicine = f.casate.filter((c) => Math.hypot(c.x - pos.x, c.z - pos.z) < 30000);
+          const a = def.committente === 'casata' ? (scegli(r, vicine.length ? vicine : f.casate)).id : undefined;
+          const e = r() < 0.8 ? 'riuscito' : 'fallito';
+          Libro.annota({ t: 'incarico', g, i: def.id, n: def.titolo, e, l: pos.nome, w: Libro.pesoIncarico(def), ...(a ? { a } : {}) });
+          if (a && r() < 0.5) Libro.annota({ t: 'stima', g, a, v: e === 'riuscito' ? 1 : -1, n: e === 'riuscito' ? scegli(r, ['un amico', 'un uomo d\'onore', 'uno di casa']) : scegli(r, ['un sospetto', 'un uomo da tenere d\'occhio']) });
         }
-        if (!giurato && g > 60 && r() < 0.01) { giurato = true; Libro.annota({ t: 'giura', g, a: scegli(r, f.casate).id, l: pos.nome }); }
+        // Battaglie e assedi: se una guerra tocca la casata del cavaliere (o quella di partenza) e lui è vicino.
+        if (r() < 0.03) {
+          const mia = giurato ? signore : partenza.id;
+          const w = s.guerre.find((x) => x.lato.a.includes(mia) || x.lato.b.includes(mia));
+          if (w) {
+            const nem = w.lato.a.includes(mia) ? w.lato.b[0] : w.lato.a[0];
+            Libro.annota({ t: 'campo', g, e: r() < 0.6 ? 'battaglia' : 'assedio', a: mia, b: nem, l: pos.nome, v: r() < 0.55 ? 1 : 0 });
+          }
+        }
+        if (!giurato && g > 60 && r() < 0.01) { giurato = true; signore = scegli(r, f.casate).id; Libro.annota({ t: 'giura', g, a: signore, l: pos.nome }); }
         if (compagni < 3 && g > 20 && r() < 0.012) {
           compagni++;
           Libro.annota({ t: 'compagno', g, e: 'entra', n: `${scegli(r, ['Corrado', 'Guido', 'Lapo', 'Bice', 'Folco', 'Neri'])} detto ${scegli(r, ['il Falco', 'il Rosso', 'Mezzaspada', 'il Dotto'])}`, m: scegli(r, ['lama', 'ombra', 'conoscitore']), l: pos.nome });
         }
-        if (compagni && r() < 0.003) { compagni--; Libro.annota({ t: 'compagno', g, e: r() < 0.5 ? 'esce' : 'muore', n: 'Lapo detto il Falco', l: pos.nome }); }
+        if (compagni && r() < 0.004) { compagni--; Libro.annota({ t: 'compagno', g, e: r() < 0.5 ? 'esce' : 'muore', n: 'Lapo detto il Falco', l: pos.nome }); }
         if (!titolo && g > 80 && r() < 0.02) { titolo = true; Libro.annota({ t: 'titolo', g, n: scegli(r, ['il Flagello dei Lupi', 'il Fidato di ' + pos.nome, 'il Viandante']), l: pos.nome }); }
-        if (r() < 0.015) {
+        if (r() < 0.004) {
           const v = r() < 0.7 ? 1 : -1;
           Libro.annota({ t: 'stima', g, a: scegli(r, f.casate).id, v, n: v > 0 ? scegli(r, ['un amico', 'un uomo d\'onore', 'uno di casa']) : scegli(r, ['un sospetto', 'un nemico', 'un uomo da tenere d\'occhio']) });
         }

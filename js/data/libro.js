@@ -28,11 +28,14 @@ const LIBRO_DATI = {
     guerreMassime: 2,       // contese raccontate per esteso; le altre in una riga
     frasiGuerra: 4,         // frasi per ogni contesa
     frasiCasate: 4,         // frasi sulle casate (morti, nozze, alleanze)
-    frasiCavaliere: 5,      // frasi sulle gesta del cavaliere
+    frasiCavaliere: 5,      // voci (imprese, giuramenti, titoli…) sulla vita del cavaliere      // frasi sulle gesta del cavaliere
     frasiSeguito: 2,
     memoria: 3,             // le varianti usate negli ultimi N capitoli si evitano
     memoriaCornice: 32,     // per le frasi di cornice (stagioni, chiuse): finché ce ne sono di non usate
     noteMassime: 24,        // appunti tenuti per capitolo nel salvataggio
+    sogliaIncarico: 4,      // importanza minima di un incarico per entrare nel libro (Libro.pesoIncarico: rischio, committente
+                            //   nobile, genere; il catalogo può fissarla con `libro.peso`). Sotto: lavori e commissioni, non entrano
+    impreseMassime: 3,      // incarichi raccontati per esteso (2–3 frasi ciascuno) in un capitolo
   },
 
   // Bestie e nemici: [uno, plurale, genere] (per «uccise tre lupi», «un'aquila»).
@@ -156,7 +159,7 @@ const LIBRO_DATI = {
       'Stremati, {P} deposero le armi davanti {V:a}.',
       'La guerra finì con la resa {P:di}: {V} avevano vinto.',
       '{V} ebbero la loro vittoria: {P} si piegarono.',
-      { t: 'Finì così, con la resa {P:di}, la guerra cominciata {Q}.', se: 'R' },
+      { t: 'Finì così, con la resa {P:di}, la guerra {V:contro} cominciata {Q}.', se: 'R' },
       { t: 'Dopo {GG} di guerra, {P} si arresero {V:a}.', se: 'R' },
       { t: 'La guerra che {Q} aveva messo l\'uno contro l\'altro {V} e {P} finì: {P} si arresero.', se: 'R' },
     ],
@@ -174,7 +177,7 @@ const LIBRO_DATI = {
       'A {L} si combatté dall\'alba al tramonto; alla fine {P} lasciarono il campo {V:a}.',
       'La battaglia di {L} fu {V:di}: {P} si ritirarono contando i morti.',
       'Sotto {L} {P} cercarono battaglia, e la persero.',
-      '{V} ebbero la meglio su {P}, in uno scontro presso {L} che molti ricordano ancora.',
+      '{V} ebbero la meglio {P:su}, in uno scontro presso {L} che molti ricordano ancora.',
       'Fu a {L} che {V} piegarono {P}, in una battaglia lunga e sanguinosa.',
       { t: 'La guerra cominciata {Q} ebbe la sua battaglia presso {L}: vinsero {V}.', se: 'R' },
     ],
@@ -425,6 +428,96 @@ const LIBRO_DATI = {
       'Per {N} anni {K} non prese più la strada: visse quieto, mentre il mondo andava avanti senza di lui.',
     ],
   },
+  // ─── Imprese: gli incarichi importanti, in 2–3 frasi (contesto, riassunto, conseguenza) ───
+  // Il riassunto viene dal catalogo (js/data/incarichi.js, campo `libro: { riuscito, fallito }`, sessione Missioni); se
+  // manca, una di queste frasi generiche. Segnaposti: {K} {L} {A} (la casata committente).
+  impresa: {
+    'contesto.guerra': [
+      'Erano giorni di guerra per {A}, contro {B}, e a {L} servivano uomini fidati.',
+      'Con la guerra {B:contro} che non dava tregua, {A} cercavano spade di cui fidarsi.',
+      'Mentre {A} combattevano {B}, a {L} qualcuno pensò a {K}.',
+    ],
+    'contesto.casata': [
+      'A {L} lo mandarono a chiamare gli uomini {A:di}.',
+      'Fu a {L} che {A} posero gli occhi su {K}.',
+      'A {L} un messo {A:di} lo cercò per tutte le locande.',
+      '{A} avevano bisogno di qualcuno che sapesse tacere, e a {L} trovarono {K}.',
+    ],
+    'contesto.popolo': [
+      'A {L} la gente non sapeva più a chi rivolgersi.',
+      'A {L} qualcuno chiese aiuto a {K}, e lui non si tirò indietro.',
+      'Fu a {L} che {K} si trovò in mezzo a una faccenda più grande di quanto sembrasse.',
+    ],
+    'casata.riuscito': [
+      '{A} gli affidarono un compito delicato, di quelli che non si danno al primo venuto, e {K} lo portò a termine.',
+      'Il compito era delicato e il silenzio d\'obbligo: {K} fece ciò che {A} chiedevano, e lo fece bene.',
+      '{K} servì {A} in una faccenda che a corte si preferiva non nominare, e ne uscì con onore.',
+      'Per conto {A:di} {K} si occupò di una questione che richiedeva prudenza più che spada, e la risolse.',
+      '{A} misero nelle sue mani una cosa che contava, e lui non li deluse.',
+      'Ciò che {A} gli chiesero non fu facile, né senza pericolo; ma {K} tornò con quello che volevano.',
+    ],
+    'casata.fallito': [
+      '{A} gli affidarono un compito delicato, ma le cose andarono storte, e {K} tornò a mani vuote.',
+      'Il compito che {A} gli avevano affidato fallì, e la colpa, giusta o no, ricadde su di lui.',
+      'Per conto {A:di} {K} si mise in una faccenda delicata, e ne uscì peggio di come ci era entrato.',
+    ],
+    'popolo.riuscito': [
+      '{K} se ne prese carico e, non senza rischio, ne venne a capo.',
+      'Ci volle del coraggio, e anche un po\' di fortuna: {K} ne venne a capo.',
+      'Non era cosa da poco, e c\'era chi ci aveva già rimesso la pelle; {K} la portò a termine.',
+    ],
+    'popolo.fallito': [
+      '{K} ci provò, ma la faccenda gli sfuggì di mano.',
+      'Non bastò il coraggio: le cose finirono male, e {K} lo seppe per primo.',
+    ],
+    'dopo.su': [
+      'Da allora, presso {A}, il suo nome valeva qualcosa.',
+      '{A} se ne ricordarono, e non per poco.',
+      'A {L} ne parlarono per molte sere, e {A} non lo dimenticarono.',
+    ],
+    'dopo.giu': [
+      '{A} non lo dimenticarono, e non in bene.',
+      'Presso {A}, da allora, lo si guardò con sospetto.',
+    ],
+    'dopo.popolo': [
+      'A {L} se ne parlò per molte sere.',
+      'A {L} c\'è ancora chi lo ricorda.',
+    ],
+  },
+  // Battaglie e assedi a cui il cavaliere prese parte.
+  campo: {
+    'battaglia.vinta': [
+      'Presso {L} {K} combatté nelle file {A:di} contro {B}, e quella sera vide i nemici voltare le spalle.',
+      'Quando {A} e {B} si scontrarono presso {L}, {K} era fra i cavalieri {A:di}; e fu una vittoria.',
+    ],
+    'battaglia.persa': [
+      'Presso {L} {K} combatté per {A} contro {B}; la giornata fu persa, e lui tornò vivo per miracolo.',
+      'Fra le file {A:di}, presso {L}, {K} vide la sconfitta da vicino, e non la dimenticò.',
+    ],
+    'assedio.vinta': [
+      'Sotto le mura di {L} {K} era con {A}, e vide la rocca aprire le porte.',
+      '{K} passò l\'assedio di {L} nel campo {A:di}, fra il fango e le scale, fino alla resa.',
+    ],
+    'assedio.persa': [
+      'All\'assedio di {L} {K} era con {A}; le mura tennero, e dovettero levare le tende.',
+      '{K} passò molti giorni sotto le mura di {L} con {A}, e se ne andò senza averle viste cadere.',
+    ],
+  },
+  // Gli scontri che cambiano la storia (gli altri non entrano).
+  svolta: {
+    prima: [
+      'A {L} {K} vinse il suo primo scontro da cavaliere, contro {NB}: non era più soltanto un ragazzo con una spada.',
+      'Il primo nemico che {K} vinse da cavaliere fu {NB}, presso {L}; non lo avrebbe dimenticato.',
+    ],
+    ferita: [
+      'Presso {L} {K} fu ferito gravemente da {NB}, e per giorni non si seppe se ne sarebbe uscito.',
+      'A {L} {NB} lasciò su {K} una ferita che porta ancora; per molti giorni non poté reggere la spada.',
+    ],
+    cavallo: [
+      'Presso {L} {K} perse il suo cavallo, e dovette proseguire a piedi, come un pellegrino.',
+      'A {L} il cavallo di {K} cadde, e non si rialzò più.',
+    ],
+  },
   seguito: {
     entra: [
       'A {L} si unì a lui {C}, {M}.',
@@ -481,6 +574,13 @@ const LIBRO_DATI = {
     arco: [ 'di ciò che si chiamò «{T}»' ],
     quiete: [ 'degli anni quieti' ],
     sconfitta: [ 'della sconfitta di {K} presso {L}' ],
+    impresa: [ 'di come {K} servì {A}', 'di ciò che {K} fece a {L}' ],
+    'impresa.popolo': [ 'di ciò che {K} fece a {L}' ],
+    campo: [ 'della giornata di {L}', 'di come {K} combatté per {A}' ],
+    'svolta.prima': [ 'della prima vittoria di {K}' ],
+    'svolta.ferita': [ 'della ferita di {K}' ],
+    'svolta.cavallo': [ 'di come {K} perse il cavallo' ],
+    muore: [ 'della morte di {C}' ],
   },
 
   // ─── Capitolo d'apertura ───
