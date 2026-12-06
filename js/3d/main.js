@@ -468,13 +468,21 @@ function salvaOra() {
 }
 
 /** F8: salva e torna al menu d'avvio (lì si continua, si cambia modalità o si comincia una partita nuova). */
+// F8: al menu dall'indirizzo base. Restano solo le preferenze di disegno (elenco esplicito); ogni parametro di avvio o di
+// prova (seme, storia, visita, prova, punto, centro, corteo, rango…) si toglie, altrimenti la pagina ripartirebbe uguale.
+const PARAMETRI_DA_TENERE = ['qualita', 'msaa', 'profondita'];
+function indirizzoDelMenu() {
+  const url = new URL(window.location.href), tenuti = new URLSearchParams();
+  for (const k of PARAMETRI_DA_TENERE) if (url.searchParams.has(k)) tenuti.set(k, url.searchParams.get(k));
+  url.search = tenuti.toString();
+  url.hash = '';
+  return url.href;
+}
 function tornaAlMenu() {
   salvaOra();
   nonSalvare = true;
   Save.stopAutosave();
-  const url = new URL(window.location.href);
-  for (const k of ['seme', 'terreno', 'storia', 'libera', 'carta', 'mondo', 'centro']) url.searchParams.delete(k);
-  window.location.replace(url);
+  window.location.replace(indirizzoDelMenu());
 }
 
 /** In Storia gli strumenti di sviluppo sono spenti: avvisa e dice di no. */
@@ -3172,9 +3180,7 @@ function quieteCronaca() {
 /** Al menu senza salvare (Storia chiusa col ritiro: il salvataggio resta com'era). */
 function tornaAlMenuSenzaSalvare() {
   Save.stopAutosave();
-  const url = new URL(window.location.href);
-  for (const k of ['seme', 'terreno', 'storia', 'libera', 'carta', 'mondo', 'centro']) url.searchParams.delete(k);
-  window.location.replace(url);
+  window.location.replace(indirizzoDelMenu());
 }
 
 /**
