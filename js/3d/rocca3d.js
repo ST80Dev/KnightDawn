@@ -10,7 +10,7 @@
 // Da qui vengono anche le geometrie e le collisioni che il borgo (borgo3d.js) usa per la sua cinta.
 
 import * as THREE from 'three';
-import { creaKit, siToccano, EDIFICI, completaPezzi, creaPiedeMura, piedeDelMuro } from './edifici3d.js';
+import { creaKit, siToccano, EDIFICI, PALAZZO_COMPLESSO, completaPezzi, creaPiedeMura, piedeDelMuro } from './edifici3d.js';
 import { dipingiStemma } from './knight3d.js';
 import { SMALTI } from '../mondo/fazioni.js';
 import { trattiStrade } from '../mondo/strade.js';
@@ -1603,6 +1603,56 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
         }
         return false;
       };
+      // Complesso (richiesta dell'utente, 06/12/2026: cortili spogli, «a volte un vero castello con archi e diversi edifici
+      // collegati»): casata a L, maggiore e città a U (se non entra, a L), poi il palazzo semplice di prima. Solo contro le
+      // mura, sul lato più lontano dalla porta; si tiene solo se dopo resta posto per la cappella (garantita).
+      const Ec = EDIFICI.cappella;
+      const cappellaCiSta = () => {
+        const ca = Ec.largo * 0.85 / 2, cb = (Ec.fondo * 0.85 + PASSAGGI.porta) / 2, zona0 = zona;
+        zona = null;
+        const us = P.map((q) => q[0]), vs = P.map((q) => q[1]);
+        try {
+          for (let u = Math.min(...us); u <= Math.max(...us); u += 2) for (let v = Math.min(...vs); v <= Math.max(...vs); v += 2) {
+            for (const f of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (libero({ c: [u, v], f, s: [-f[1], f[0]], a: ca, b: cb })) return true;
+          }
+          return false;
+        } finally { zona = zona0; }
+      };
+      const forme = luogo.classe === 'casata' ? ['L'] : luogo.classe === 'maggiore' || luogo.classe === 'citta' ? ['U', 'L'] : [];
+      for (const forma of forme) {
+        if (palazzoFatto) break;
+        const C = PALAZZO_COMPLESSO[forma], M = { largo: E0.largo, fondo: E0.fondo, piani: E0.piani, forma };
+        const ext = C.avanti + 4, B = M.fondo, A = M.largo, lato = kit.rnd() < 0.5 ? -1 : 1;   // lato dell'ala nella L
+        for (const { i } of latiFondo) {
+          if (palazzoFatto) break;
+          const A0 = P[i], B0 = P[(i + 1) % N], l = Math.hypot(B0[0] - A0[0], B0[1] - A0[1]);
+          if (l < A + 2 * (RT + 1.5)) continue;
+          const n = normaleLato(A0, B0, verso), t = [(B0[0] - A0[0]) / l, (B0[1] - A0[1]) / l], f = [-n[0], -n[1]], sv = [-f[1], f[0]];
+          const dC = SP + PALAZZO_MURO + (B + ext) / 2;
+          for (let k = 0; k * 1.5 <= l / 2 && !palazzoFatto; k++) for (const sg of k ? [1, -1] : [1]) {
+            const x = l / 2 + sg * k * 1.5, c0 = [A0[0] + t[0] * x - n[0] * dC, A0[1] + t[1] * x - n[1] * dC];
+            const L = { c: c0, f, s: sv, a: A / 2 + 0.6, b: (B + ext) / 2 };
+            if (!libero(L)) continue;
+            const cB = [c0[0] - f[0] * (L.b - B / 2), c0[1] - f[1] * (L.b - B / 2)];
+            const qq = (ts, d) => [cB[0] + sv[0] * ts + f[0] * d, cB[1] + sv[1] * ts + f[1] * d];
+            const nuovi = [{ c: cB, f, s: sv, a: A / 2 + 0.6, b: B / 2 },
+              { c: qq(0, B / 2 + C.avanti + 2), f, s: sv, a: A / 2 + 0.6, b: 2, fascia: true }];
+            if (forma === 'U') {
+              for (const g of [-1, 1]) nuovi.push({ c: qq(g * (A / 2 - C.ala / 2), B / 2 + C.avanti / 2), f, s: sv, a: C.ala / 2, b: C.avanti / 2 });
+              nuovi.push({ c: qq(0, B / 2 + C.avanti / 2), f, s: sv, a: A / 2 - C.ala, b: C.avanti / 2, fascia: true });
+            } else {
+              for (const g of [-1, 1]) nuovi.push({ c: qq(g * (A / 2 - C.ala / 2), B / 2 + C.avanti / 2), f, s: sv, a: C.ala / 2, b: C.avanti / 2, ...(g === lato ? {} : { fascia: true }) });
+              nuovi.push({ c: qq(-lato * C.ala / 2, B / 2 + C.avanti / 2), f, s: sv, a: A / 2 - C.ala / 2, b: C.avanti / 2, fascia: true });
+            }
+            lotti.push(...nuovi);
+            if (!cappellaCiSta()) { lotti.splice(lotti.length - nuovi.length, nuovi.length); continue; }
+            const r0 = edificioK(palazzo, { u: cB[0], v: cB[1], fu: f[0], fv: f[1], quota: piano - 0.15, misure: { ...M, lato } });
+            edificiFatti.add('palazzo');
+            palazzoFatto = { c: cB, f, s: sv, M, L, stemma: r0?.stemma, colmo: r0?.colmo, forma };
+            corteFatta.add(`palazzo${forma}`);
+          }
+        }
+      }
       for (const M of taglie) {
         if (palazzoFatto || controMuro(M)) break;
         let fatto = null;
