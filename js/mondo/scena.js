@@ -2364,10 +2364,19 @@ export function spianaPiani(P, x, z, h) {
   let lo = -Infinity, hi = Infinity, ritorno = 0;
   // Rampe d'accesso lungo le mura (luoghi.js, tipo 'rampa'): dentro la loro impronta il terreno è la rampa, prima di
   // combinare gli altri piani (un tratto più basso a pochi metri, o il pianoro del borgo, la tirerebbero su o giù).
+  // Dove un tratto in pendenza entra in un pezzo piano (pianerottolo, ripiano d'angolo) vale il tratto, come per il
+  // lastricato (js/3d/borgo3d.js, quotaIn): prima valeva il primo pezzo trovato, quasi sempre quello piano, e il terreno
+  // usciva fino a 0,8 m sopra il lastricato del tratto già in discesa (segnalato dall'utente a Wilfield).
+  // Fra due pezzi piani sovrapposti (ripiani d'angolo di due tornanti) vale il più alto: il suo lastricato copre l'altro.
+  let piatto = -Infinity;
   for (let j = 0; j < P.length; j++) {
     const p = P[j];
-    if (p.tipo === 'rampa' && distanzaPiano(p, x, z) <= 0) return p.griglia ? quotaPiano(p, x, z) : p.q;
+    if (p.tipo !== 'rampa' || distanzaPiano(p, x, z) > 0) continue;
+    const q = p.griglia ? quotaPiano(p, x, z) : p.q;
+    if (p.parte === 'tratto') return q;
+    if (q > piatto) piatto = q;
   }
+  if (piatto > -Infinity) return piatto;
   for (let j = 0; j < P.length; j++) {
     const p = P[j];
     let d = distanzaPiano(p, x, z);
@@ -3154,7 +3163,7 @@ function spianaSottoStrade(carta, cx, cz, heights, fiume, lago, n, cell, half, s
  * `lato`: per il pendio trasversale, quota della maglia a carreggiata + banchina + `lato` m da ciascuna parte.
  * `scarto`: la cella si divide solo se la cella grossa sbaglia di più (m) in qualche vertice fine.
  */
-export const MAGLIA_FINE = { N: 3, pendenza: Math.tan(30 * Math.PI / 180), fascia: 6, lato: 15, bordo: 2, scarto: 0.3,
+export const MAGLIA_FINE = { rampa: 3, N: 3, pendenza: Math.tan(30 * Math.PI / 180), fascia: 6, lato: 15, bordo: 2, scarto: 0.3,
   scarpata: Math.tan(35 * Math.PI / 180) };
 
 /** Banchina (m) di una strada del blocco dalla sua semilarghezza (stradeBlocco dà solo quella). */
@@ -3211,6 +3220,23 @@ function* celleFini(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, 
       }
     }
   }
+  // Rampe d'accesso lungo le mura (luoghi.js, piani 'rampa'; segnalato dall'utente a Wilfield: «terreno che spunta in
+  // mezzo alla rampa»): il terreno vero è la rampa, ma la maglia da 7,8 m la tagliava fino a 0,8 m sopra il lastricato.
+  // Celle fini sempre (2 = senza la prova dello scarto) su tutta l'impronta più `rampa` m.
+  for (const l of carta.luoghi ?? []) {
+    if (!l.porta?.rampaMuro || Math.abs(l.x - cx) > half + 200 || Math.abs(l.z - cz) > half + 200) continue;
+    for (const p of l.piani) {
+      if (p.tipo !== 'rampa') continue;
+      const A = p.a + F.rampa, B = p.b + F.rampa, pa = Math.ceil(2 * A / (cell / 2)), pb = Math.ceil(2 * B / (cell / 2));
+      for (let ia = 0; ia <= pa; ia++) for (let ib = 0; ib <= pb; ib++) {
+        const a = -A + 2 * A * ia / pa, b = -B + 2 * B * ib / pb;
+        const x = p.cx - cx + p.ux * a - p.uz * b, z = p.cz - cz + p.uz * a + p.ux * b;
+        const c = Math.floor((x + half) / cell), r = Math.floor((z + half) / cell);
+        if (c < F.bordo || r < F.bordo || c > m - 1 - F.bordo || r > m - 1 - F.bordo) continue;
+        if (segna[r * m + c] !== 2) { if (!segna[r * m + c]) quante++; segna[r * m + c] = 2; }
+      }
+    }
+  }
   if (!quante) return null;
   const V = N + 1, celle = [], mappa = new Int32Array(m * m).fill(-1), h = new Float32Array(quante * V * V);
   const fatti = new Map(), fl = m * N + 1, passo = cell / N;
@@ -3236,7 +3262,7 @@ function* celleFini(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, 
       const d = Math.abs(h[o + b * V + a] - g);
       if (d > err) err = d;
     }
-    if (err <= F.scarto) continue;
+    if (err <= F.scarto && segna[i] !== 2) continue;
     celle.push(i); mappa[i] = q;
     heights[r * n + c] = A; heights[r * n + c + 1] = B; heights[(r + 1) * n + c] = D; heights[(r + 1) * n + c + 1] = E;
     q++;
