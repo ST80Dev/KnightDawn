@@ -36,37 +36,10 @@ const SOGLIE = {
 };
 
 const ctxVm = vm.createContext({ console, Math, JSON, Object, Array, Set, Map });
-for (const f of ['js/data/libro.js', 'js/libro.js']) vm.runInContext(fs.readFileSync(path.join(RADICE, f), 'utf8'), ctxVm, { filename: f });
+for (const f of ['js/incarichi.js', 'js/data/incarichi.js', 'js/data/libro.js', 'js/libro.js']) vm.runInContext(fs.readFileSync(path.join(RADICE, f), 'utf8'), ctxVm, { filename: f });
 const Libro = vm.runInContext('Libro', ctxVm);
-Libro.riassunto = (id, esito) => RIASSUNTI[id]?.[esito] ?? null;
-
-// Incarichi di prova: forma del catalogo vero (rischio, committente, genere), titoli dal catalogo. I `libro` (riassunti)
-// sono FRASI DI PROVA scritte qui per vedere il percorso del catalogo: quelle vere le scrive la sessione Missioni.
-const INCARICHI = [
-  { id: 'errante.debito', titolo: 'Il debito del mugnaio', rischio: 2 },
-  { id: 'errante.erbe', titolo: 'Tre erbe per il guaritore', rischio: 2 },
-  { id: 'errante.chiusa', titolo: 'La chiusa del mulino', rischio: 2 },
-  { id: 'errante.pozzi', titolo: 'La lite del pozzo', rischio: 1, genere: 'mediazione' },
-  { id: 'errante.scorta', titolo: 'Il carro del mercante', rischio: 3 },
-  { id: 'errante.pellegrino', titolo: 'Il pellegrino cieco', rischio: 3 },
-  { id: 'errante.razzia', titolo: 'La razzia', rischio: 4, committente: 'casata' },
-  { id: 'errante.sfida', titolo: 'Il guanto della sfida', rischio: 5, committente: 'casata',
-    libro: { riuscito: 'A {L} {K} raccolse la sfida di un cavaliere che aveva offeso {A}, e la vinse davanti a tutto il borgo.',
-      fallito: 'A {L} {K} raccolse la sfida di un cavaliere che aveva offeso {A}, e la perse davanti a tutto il borgo.' } },
-  { id: 'errante.dispaccio', titolo: 'Il dispaccio sigillato', rischio: 3, committente: 'casata',
-    libro: { riuscito: '{K} portò un dispaccio sigillato {A:di} attraverso terre poco sicure, e lo consegnò intatto.',
-      fallito: '{K} doveva portare un dispaccio sigillato {A:di}, ma il sigillo arrivò rotto, o non arrivò affatto.' } },
-  { id: 'errante.corteo', titolo: 'La carrozza del signore', rischio: 3, committente: 'casata',
-    libro: { riuscito: '{K} scortò la carrozza della signora {A:di} lungo strade poco sicure, e la riportò a casa sana e salva.',
-      fallito: '{K} scortò la carrozza della signora {A:di}, ma il viaggio finì male, e a corte non glielo perdonarono.' } },
-  { id: 'errante.confine', titolo: 'La pietra di confine', rischio: 3, committente: 'casata' },
-  { id: 'errante.assedio', titolo: 'Oltre le linee', rischio: 4, committente: 'casata' },
-  { id: 'errante.leva', titolo: 'Il villaggio di confine', rischio: 4, committente: 'casata' },
-  { id: 'errante.consiglio', titolo: 'Il consiglio del signore', rischio: 1, committente: 'casata', genere: 'consiglio' },
-  { id: 'errante.carroRubato', titolo: 'Il carro rubato', rischio: 3 },
-  { id: 'errante.reduci', titolo: 'I reduci', rischio: 3 },
-];
-const RIASSUNTI = Object.fromEntries(INCARICHI.filter((d) => d.libro).map((d) => [d.id, d.libro]));
+// Gli incarichi veri del catalogo (con i riassunti `libro` della sessione Missioni), senza le trame.
+const INCARICHI = Object.values(vm.runInContext('Incarichi', ctxVm).catalogo).filter((d) => d.fase === 'errante' && !d.arco);
 
 const errori = [];
 const ok = (c, m) => { if (!c) errori.push(m); };
@@ -84,7 +57,7 @@ const scegli = (r, xs) => xs[Math.floor(r() * xs.length)];
   const imp = (f) => import(path.join(RADICE, 'js/mondo', f));
   const [{ generaCarta }, { aggiungiLuoghi }, { aggiungiStrade }, { fiumiFini }, { aggiungiSiti, completaSiti }, { aggiungiNomi },
     { generaCasate }, C] = await Promise.all(['carta.js', 'luoghi.js', 'strade.js', 'scena.js', 'siti.js', 'nomi.js', 'fazioni.js', 'cronaca.js'].map(imp));
-  const tot = { frasi: 0, uguali: 0, tri: [], var: [], kb: [], ms: 0, capitoli: 0, voci: 0, tardi: 0, rimandi: 0, parole: [] };
+  const tot = { pieni: [], frasi: 0, uguali: 0, tri: [], var: [], kb: [], ms: 0, capitoli: 0, voci: 0, tardi: 0, rimandi: 0, parole: [] };
 
   for (const seme of SEMI) {
     const carta = completaSiti(aggiungiStrade(aggiungiSiti(aggiungiLuoghi(fiumiFini(generaCarta(seme))))));
@@ -123,9 +96,9 @@ const scegli = (r, xs) => xs[Math.floor(r() * xs.length)];
           for (const fx of C.avanzaCronaca(s, carta, f, g)) {
             const d = fx.luogo?.x != null ? Math.hypot(fx.luogo.x - pos.x, fx.luogo.z - pos.z) / 1000 : 50;
             const arrivo = g + d / 8;                       // le notizie viaggiano ~8 km al giorno
+            // Come notizie.js: i fatti grandi arrivano ovunque (prima come voce, poi certi); i piccoli solo vicino.
             if (d < 15 || (fx.peso >= 3 && d < 30)) inArrivo.push({ fx, a: arrivo, voce: false });
-            else if (d < 40 || fx.peso >= 3) inArrivo.push({ fx, a: arrivo + 2, voce: fx.peso < 3 && r() < 0.6 });
-            else if (fx.peso >= 2 && r() < 0.4) inArrivo.push({ fx, a: arrivo + 4, voce: true });
+            else if (fx.peso >= 2 || d < 40) inArrivo.push({ fx, a: arrivo + 2, voce: fx.peso < 3 && r() < 0.5 });
           }
         }
         for (let i = inArrivo.length - 1; i >= 0; i--) {
@@ -202,6 +175,7 @@ const scegli = (r, xs) => xs[Math.floor(r() * xs.length)];
       for (const fr of frasi) { tot.frasi++; if (frasiViste.has(fr)) tot.uguali++; frasiViste.add(fr); }
       const parole = t.paragrafi.join(' ').toLowerCase().replace(/[^a-zà-ù' ]/g, ' ').split(/\s+/).filter(Boolean);
       tot.parole.push(parole.length);
+      if ((Libro.capitoli[i].note ?? []).length >= 6 && Libro.capitoli[i].tipo === 'tempo') tot.pieni.push(parole.length);
       const tri = new Set(); for (let k = 0; k + 2 < parole.length; k++) tri.add(parole.slice(k, k + 3).join(' '));
       if (i >= 2) {
         const prima = new Set(); for (let k = Math.max(1, i - 3); k < i; k++) for (const x of triCap[k]) prima.add(x);
@@ -260,7 +234,7 @@ const scegli = (r, xs) => xs[Math.floor(r() * xs.length)];
     msCapitolo: tot.ms,
   };
   console.log(`\nLibro delle Cronache: ${SEMI.length} semi × ${LUCI} Luci → ${tot.capitoli} capitoli, ${tot.frasi} frasi, ` +
-    `~${Math.round(media(tot.parole))} parole per capitolo; ${tot.voci} voci, ${tot.tardi} notizie tarde, ${tot.rimandi} rimandi al prima.`);
+    `~${Math.round(media(tot.parole))} parole per capitolo (${Math.round(media(tot.pieni))} nei ${tot.pieni.length} capitoli con almeno 6 appunti, al più ${tot.pieni.length ? Math.max(...tot.pieni) : 0}); ${tot.voci} voci, ${tot.tardi} notizie tarde, ${tot.rimandi} rimandi al prima.`);
   for (const [k, v] of Object.entries(m)) {
     const s = SOGLIE[k], va = k.startsWith('kb') || k.startsWith('ms') ? v.toFixed(1) : `${(v * 100).toFixed(1)} %`;
     const sa = k.startsWith('kb') || k.startsWith('ms') ? s : `${s * 100} %`;
