@@ -2008,7 +2008,7 @@ export const ALBERI_MURA = {
     libero: 3.5, frutto: { scala: [0.42, 0.56], spazio: 4.5 }, grande: { scala: [1.0, 1.3], libero: 8, spazio: 11, quanti: [0, 2] },
     macchie: 22, soglia: [-0.2, 0.25], densita: 0.6, quota: 1 / 45,   // al più un albero ogni 45 m² di spazio libero
   },
-  rocca: { libero: 4, vicino: 8, scala: [0.75, 1.05], spazio: 10, quanti: [1, 3] },
+  rocca: { libero: 4.5, vicino: 8, scala: [0.75, 1.05], spazio: 10, quanti: [1, 3] },
 };
 
 /**
