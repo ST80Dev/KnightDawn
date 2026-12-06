@@ -5847,7 +5847,7 @@ Contesto: richiesta del cardine di applicare a borghi e villaggi il criterio di 
   - Wilfield ha gli stessi triangoli di prima (212,5k) e gli stessi 44 oggetti. Le scelte casuali non cambiano, perciò
     la pianta resta identica.
 
-## Partite sicure: il salvataggio conserva il suo mondo (04/12/2026) — passo 1 fatto, da provare
+## Partite sicure: il salvataggio conserva il suo mondo (04/12/2026) — passi 1 e 2 fatti, da provare
 
 Decisione dell'utente: il generatore si congela dopo G5 e una Storia lunga deve poter continuare dopo un aggiornamento
 del gioco senza che il mondo le cambi sotto i piedi. Il problema, misurato in Node (seme 570549, Carta completa con tre
@@ -5868,12 +5868,28 @@ Piano approvato (un passo per PR):
    (`[id, tipo, x, z, nome, classe]`) e siti tranne le capanne (`[id, tipo, x, z]`), ~15 kB. Si riscrive la firma di
    nascita anche dopo un aggiornamento (in `ultima` la versione con cui si gioca ora). Le partite di prima prendono la
    firma del mondo in uso al primo salvataggio.
-2. La Carta si conserva in IndexedDB (archivio «mondi», chiave = identità della partita, gzip), insieme alle casate di
-   base; la si legge prima della cache. Vale per Storia, Libera e mondo reale. File scaricati piccoli, più «scarica col
-   mondo» a parte.
+2. **La Carta si conserva in IndexedDB** (fatto): archivio «mondi» del database «knightdawn» (versione 2), chiave =
+   identità della partita, `{ pacco, seme, regione, versione, creato }`. Il pacco (`impacchettaCarta` /
+   `spacchettaCarta`, `js/mondo/generatore.js`) tiene la Carta così com'è: struttura in JSON con segni per array
+   tipizzati, riferimenti condivisi, Map, Infinity e undefined; buffer in fondo; gzip con CompressionStream. Misure
+   (Node, seme 570549): 24,2 MB; 1,5 s per impacchettare (una volta, alla nascita del mondo, nel Worker), 0,5–0,65 s per
+   rileggere; Carta riletta identica (`tools/verifica_mondi.js`). Nel browser headless la ripresa di una Storia dal
+   mondo salvato, con la cache vuota, è pronta in 10 s contro 62–64 s della generazione.
+   Ordine nel Worker: mondo della partita → per una partita di prima, Carta della cache con la versione della sua
+   firma → cache di oggi → generazione (e il mondo si conserva). Vale per Storia, Libera e mondo reale; non per
+   `?prova` e `?visita`. All'avvio si tolgono i mondi delle partite che nessuno slot (né copia di riserva) usa più e si
+   chiede al browser di non sfrattare i dati (`navigator.storage.persist`). Se il mondo non si può conservare (spazio)
+   o la partita è nata con un altro generatore e il suo mondo non c'è più, per ora solo un avviso in console: il passo
+   3 aggiunge il riaggancio e l'avviso al giocatore.
+   Resta da fare (passo 2b): le casate di base salvate col mondo (oggi `generaCasate` le rifà dalla Carta col codice
+   di oggi) e la voce «scarica col mondo» (file piccoli come ora, più il file grande a parte).
 3. Riaggancio dei riferimenti (tipo e posizione, con la firma) quando il mondo manca o la versione non torna, con avviso.
 4. Regola: dopo il congelamento il generatore cambia solo per i mondi nuovi; il codice deve accettare Carte vecchie
    (i campi nuovi si calcolano sulla Carta salvata senza spostare nulla), con una verifica in Node.
+   Prova del 06/12/2026 (Storia sul seme 570549 col codice di prima della #532, ripresa col codice di oggi): ripresa in
+   15 s senza errori, mondo conservato con la versione `…rampa-tratto-1`. Diverse solo le rampe lungo le mura: le 25 del
+   mondo restano negli stessi posti, ma col disegno di prima (159 tratti e 134 ripiani d'angolo, con le lastre a ventaglio
+   e i parapetti sfalsati) invece del nastro continuo della #532.
 
 ## Fascia al piede di rovine, pontili, maestà e fienili (`?suolo=prova`, 04/12/2026) — fatto, misurato, da provare
 

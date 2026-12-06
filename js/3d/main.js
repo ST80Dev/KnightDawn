@@ -40,7 +40,7 @@ import { meteDellaCarta, nomeCapo, vistaDallAltura, raggioVista, componenteViagg
 import { creaOrizzonteAPezzi } from './orizzonte.js';
 import { creaAcqueScena, creaPonti, suoloStrade, ritagliaStradeNeiPaesi, materialeAcqua, aggiornaAcqua } from './acqua.js';
 import { vicinoAlBordo, trasla } from './blocchi.js';
-import { generaCartaAsincrona, verificaSemi, firmaMondo } from '../mondo/generatore.js';
+import { generaCartaAsincrona, verificaSemi, firmaMondo, tieniMondi } from '../mondo/generatore.js';
 import { generaScenaAPezzi, centroBlocco, quotaFinale } from '../mondo/scena.js';
 import { attesaTessere } from '../mondo/reale.js';
 import { arriviNotizia, NOTIZIE } from '../mondo/notizie.js';
@@ -305,9 +305,17 @@ function chiudiCaricamento() {
 async function cartaDelMondo(seme) {
   mostraCaricamento('Generazione del mondo', 0);
   try {
-    return await generaCartaAsincrona(seme, {
+    // Partite sicure: una partita che si salva ha il suo mondo nell'archivio «mondi» (js/mondo/lavoratore.js).
+    const partita = SENZA_SALVATAGGI || nonSalvare ? null : Save.partita;
+    const c = await generaCartaAsincrona(seme, {
       avanzamento: mostraCaricamento, cache: !PARAMETRI.has('rigenera'), regione,
+      partita, versioneNata: partita ? Save.firmaSalvata?.versione : null,
     });
+    if (partita && !c.mondoConservato) console.warn('[mondi] il mondo di questa partita non è conservato nel browser');
+    if (partita && Save.firmaSalvata && c.versioneMondo && c.versioneMondo !== Save.firmaSalvata.versione) {
+      console.warn('[mondi] la partita è nata con un altro generatore: il mondo è stato rifatto con quello di oggi');
+    }
+    return c;
   } finally {
     chiudiCaricamento();
   }
@@ -4868,6 +4876,11 @@ async function init() {
   }
   Save.modalita = modalita;
   Save.mondo = regione ?? 'generato';      // applyBlob lo rilegge dal salvataggio: resta quello scelto
+  if (!SENZA_SALVATAGGI) {                 // partite sicure: via i mondi delle partite che nessuno slot usa più
+    const salvate = Save.partiteSalvate();
+    if (salvate) tieniMondi([...salvate, Save.partita]).catch(() => {});
+    navigator.storage?.persist?.().catch(() => {});
+  }
   const sc = ripresa ? Save.scenaSalvata : null;
   const finiti = (...v) => v.every(Number.isFinite);
   TAVULLIA = !regione && (ripresa ? sc?.terreno === 'tavullia' : scelta.luogo === 'tavullia');
