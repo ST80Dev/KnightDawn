@@ -21,7 +21,7 @@ export const CRONACA = {
   versione: 1,
   giroMinore: 5,               // giorni
   giroMaggiore: 25,            // giorni (un Diario)
-  anno: 300,                   // giorni in una Luce (età dei signori)
+  anno: 50,                    // giorni in una Luce = un anno di vita (età dei signori; calendario B, 4/12/2026: prima 300)
   // Relazioni −100…+100 fra casate: di partenza secondo G3, poi tornano piano verso la loro «natura».
   relazione: { rivali: -60, amiche: 40, unione: 75, alleate: 60, ritorno: 0.12, rumore: 6, dopoPace: -30 },
   // Guerra: si dichiara a una confinante odiata, se la forza (con gli alleati) lo permette.
@@ -30,14 +30,17 @@ export const CRONACA = {
   ambizione: { ambiziosa: 1.4, crudele: 1.3, avida: 1.0, onorevole: 0.8, prudente: 0.6, pia: 0.5 },
   assedio: { base: 0.25, perForza: 0.15, minimo: 0.08, massimo: 0.6, giriMassimi: 3 },
   razzia: 0.3, battaglia: 0.06, scaramuccia: 0.05, carestia: 0.015,
-  ribellione: { giorni: 250, base: 0.1, inGuerra: 0.1, successione: 0.3 },   // successione: crisi alla morte del signore di chi è troppo grande
+  ribellione: { giorni: 250, base: 0.1, inGuerra: 0.1, successione: 0.1 },   // successione: crisi alla morte del signore di chi è troppo grande (0,3 con la Luce di 300 giorni)
   coalizione: { oltre: 1.6, piu: 2, ira: -6, ambizione: 0.2 },   // chi ha 1,6 volte (e 2 in più) le rocche di partenza: i vicini lo temono, lui quasi si ferma
   // L'ultima rocca di una casata cade solo a chi è almeno 4 volte più forte (e non già troppo grande), di rado, e finché restano molte casate:
   // altrimenti il vinto si arrende e paga (le casate finiscono soprattutto per mancanza di eredi).
   sede: { rapporto: 4, perGiro: 0.2, finoA: 0.85 },
   alleanza: { fare: 0.08, soglia: 60, rompere: 0.3 },
   vita: { minima: 0.012, vecchiaia: 0.002, scala: 8, inBattaglia: 0.05 },
-  famiglia: { erede: 0.75, nascita: 0.9, matrimonio: 0.25, cugino: 0.6, estinzioneMinima: 0.6 },
+  // Calendario B (4/12/2026, anno di 50 giorni): i signori muoiono ~5 volte più spesso a parità di giorni. Ritarati perché il
+  // mondo resti stabile come prima: matrimonio 0,25 → 0,12, cugino 0,6 → 0,8, disgelo (rivalità raffreddate da un signore
+  // nuovo) 10 → 3, crisi di successione 0,3 → 0,1 (verifica_cronaca, 30 semi × 3.000 giorni).
+  famiglia: { erede: 0.75, nascita: 0.9, matrimonio: 0.12, cugino: 0.8, estinzioneMinima: 0.6, disgelo: 3 },
   ricchezza: { pace: 0.3, guerra: -0.5, razzia: 0.4, carestia: 3 },
   // Il cavaliere che combatte per una parte (G4): ogni punto d'aiuto vale +10% di forza a quel lato in battaglie e
   // assedi, fino a +35%, per un Diario dall'ultimo aiuto. Un peso modesto: una guerra non si vince da soli.
@@ -336,7 +339,7 @@ function morte(ctx, id, come) {
         `Morto il signore, ${ctx.C.perId.get(r)?.nome ?? 'una rocca'} si stacca dalla ${nomeDi(ctx, id)} e torna alla ${nomeDi(ctx, prima)}.`, 'tornata');
     }
     // Un signore nuovo: le vecchie rivalità si raffreddano un poco, le guerre si possono chiudere prima.
-    for (const b of vive(ctx)) if (b !== id && rel(ctx, id, b) < 0) cambiaRel(ctx, id, b, 10);
+    for (const b of vive(ctx)) if (b !== id && rel(ctx, id, b) < 0) cambiaRel(ctx, id, b, K.famiglia.disgelo);
     return;
   }
   estingui(ctx, id, 'senza eredi');

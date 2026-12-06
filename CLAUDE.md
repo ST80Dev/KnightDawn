@@ -28,9 +28,9 @@ Link per guardare un punto: `?seme=570549&visita&centro=x,z` (niente misure); `?
   `scena.js`, `fiumi.js`, `luoghi.js`, `strade.js`, `siti.js`, `vegetazione.js`, `fazioni.js` (casate e reputazione), `cronaca.js` (il mondo che si muove), `villaggi.js` (pianta e terrazzi dei villaggi), `viaggio.js` (percorso e costi del viaggio), `notizie.js` (tempi d'arrivo delle notizie), `nomi.js` (nomi dei luoghi), `reale.js` (modalità reale); `lavoratore.js` = Web Worker con cache IndexedDB, `generatore.js` = lato pagina); la vista di
   sviluppo della Carta è `js/3d/cartaVista.js`. Cambiando le Carte generate: aggiornare `VERSIONE_GENERATORE`
 - `js/` — logica di gioco ereditata, script classici senza grafica (`config` `calendar` `knight`
-  `combat` `attesa` (T in Storia) `events` `news` `save` `incarichi` `seguito` (seguito e covi) `archi` (archi narrativi e titoli) + `data/`, con `data/compagni.js`, `data/titoli.js`, `data/archi.js` e `data/guida.js` (usanze del regno: le spiegazioni della prima volta)). I moduli 3D li leggono come globali.
+  `combat` `attesa` (T in Storia) `events` `news` `save` `incarichi` `seguito` (seguito e covi) `archi` (archi narrativi e titoli) `libro` (Libro delle Cronache) + `data/`, con `data/compagni.js`, `data/titoli.js`, `data/archi.js`, `data/libro.js` (frasi del Libro) e `data/guida.js` (usanze del regno: le spiegazioni della prima volta)). I moduli 3D li leggono come globali.
 - `assets/terrain/` — heightmap reali (`.bin` + `.json`); `assets/fonts/` — font dell'interfaccia (SIL OFL, `README.md`); `assets/audio/` — musica (licenze nel `README.md`)
-- `tools/dem/` — script Python per generare le heightmap (istruzioni nel suo `README.md`); `tools/verifica_incarichi.js` — verifica in Node di incarichi ed eventi; `tools/verifica_fazioni.js` — casate, unioni, alleanze su 30 semi; `tools/verifica_cronaca.js` — il mondo che si muove su 30 semi × 10 Luci; `tools/verifica_notizie.js` — propagazione delle notizie; `tools/verifica_seguito.js` — seguito e covi (`--misura`: combattimento); `tools/verifica_attesa.js` — Attendi; `tools/verifica_archi.js` — titoli e archi (`--storie`: storie simulate); `tools/verifica_mondi.js` — il mondo salvato con la partita si rilegge identico
+- `tools/dem/` — script Python per generare le heightmap (istruzioni nel suo `README.md`); `tools/verifica_incarichi.js` — verifica in Node di incarichi ed eventi; `tools/verifica_fazioni.js` — casate, unioni, alleanze su 30 semi; `tools/verifica_cronaca.js` — il mondo che si muove su 30 semi × 10 Luci; `tools/verifica_notizie.js` — propagazione delle notizie; `tools/verifica_seguito.js` — seguito e covi (`--misura`: combattimento); `tools/verifica_attesa.js` — Attendi; `tools/verifica_archi.js` — titoli e archi (`--storie`: storie simulate); `tools/verifica_libro.js` — Libro delle Cronache (`--stampa`: il libro di una storia simulata); `tools/verifica_mondi.js` — il mondo salvato con la partita si rilegge identico
 - `lib/three/` — Three.js r187 vendorizzato (`three.module.js` + `three.core.js` + `LICENSE`, addon usati
   in `addons/`, importati come `three/addons/...`): NON modificare
 
@@ -78,7 +78,7 @@ architettura: quelle stanno in `docs/`. Aggiornare la fase corrente a ogni cambi
 
 ## Fase corrente
 
-**G1** (Veglia), **G2** (viaggio sulla Carta) e **G3** (casate, unioni, alleanze, giuramento, città e ordini, Carta politica;
-`docs/FACTIONS.md`): **fatte** (G3 il 01/12/2026), in collaudo dall'utente. Prossima: **G4** (incarichi per luogo, reputazione,
-notizie che si propagano, mondo che si muove; `docs/GDD.md` §5). In parallelo: prestazioni nel budget di `docs/PRESTAZIONI.md`.
-La grafica prosegue quando un passo di gioco la richiede.
+**G1–G6 fatte** (Veglia, viaggio, casate, mondo che si muove e notizie, seguito e covi, archi, titoli, età e fine carriera,
+calendario B, anni di quiete), unite senza collaudo per scelta dell'utente (05/12/2026): il collaudo complessivo è da fare.
+In corso: secondo giro di eventi casuali; prove grafiche del suolo dietro `&suolo=prova`; prestazioni nel budget di
+`docs/PRESTAZIONI.md`. Rinviati: magia; partite sicure (#476, #480: mondo salvato con la partita) finché l'utente non avvia una Storia da tenere.

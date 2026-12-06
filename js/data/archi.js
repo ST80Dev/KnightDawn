@@ -63,6 +63,36 @@ const ARCHI_DATI = {
     ],
     epilogo: { titolo: 'La campagna è compiuta', testo: 'Sul passo è tornato il silenzio. Nei villaggi sotto la montagna, il grano resta nei granai, e la sera, accanto al fuoco, si racconta del cavaliere che salì fra i Lupi.' },
   },
+  moneta: {
+    tipo: 'campagna', nome: 'La moneta leggera', riga: 'quattro capitoli fra mercati, mulini e palazzi: qualcuno batte moneta falsa',
+    // «La moneta leggera» (contenuti: docs/MISSIONI.md, G6). Incarichi moneta.1…4 in js/data/incarichi.js.
+    capitoli: [
+      { id: 'moneta.1', titolo: 'Le monete leggere', apre: { giorni: 3, luogo: 'partenza' }, seFallisce: 'riprova',
+        annuncio: { titolo: 'Monete strane', testo: 'Al mercato si lamentano tutti: girano monete che non pesano giusto. Il cambiavalute del borgo vorrebbe parlarne con qualcuno che porti la spada.' } },
+      { id: 'moneta.2', titolo: 'Il conio nel mulino', apre: { dopo: 6 }, seFallisce: 'riprova',
+        annuncio: { titolo: 'La ruota', testo: 'C\'è un mulino dove, dicono, la ruota gira anche quando non c\'è grano da macinare. E di notte, dal camino, esce fumo di forgia.' } },
+      { id: 'moneta.3', titolo: 'L\'uomo del siniscalco', apre: { dopo: 6, luogo: 'partenza' }, seFallisce: 'riprova',
+        annuncio: { titolo: 'La lettera', testo: 'La lettera trovata allo stampo nomina un siniscalco. Al palazzo del borgo ce n\'è uno che ha comprato tre cavalli nuovi in un mese.' } },
+      { id: 'moneta.4', titolo: 'La fucina nella rocca', apre: { dopo: 8 }, seFallisce: 'riprova',
+        annuncio: { titolo: 'Il maestro', testo: 'Il siniscalco è caduto, ma le monete leggere girano ancora. Da una rocca che nessuno usa più, di notte, si sente battere il martello.' } },
+    ],
+    epilogo: { titolo: 'La campagna è compiuta', testo: 'Le monete leggere sono sparite dai mercati, a poco a poco. I cambiavalute pesano ancora tutto due volte, ma ridono, e qualcuno al banco racconta del cavaliere che seguì una ruota incisa fino a una rocca.' },
+  },
+  febbre: {
+    tipo: 'campagna', nome: 'La febbre dei pozzi', riga: 'quattro capitoli brevi: una febbre nei villaggi, e qualcuno che la vuole',
+    // «La febbre dei pozzi» (contenuti: docs/MISSIONI.md, G6). Incarichi febbre.1…4 in js/data/incarichi.js.
+    capitoli: [
+      { id: 'febbre.1', titolo: 'La febbre', apre: { giorni: 2, luogo: 'partenza' }, seFallisce: 'riprova',
+        annuncio: { titolo: 'La febbre', testo: 'Dai villaggi arrivano carri di malati. Il guaritore del borgo non ne ha mai visti tanti, e cerca qualcuno che vada a vedere da dove viene il male.' } },
+      { id: 'febbre.2', titolo: 'La sorgente', apre: { dopo: 5 }, seFallisce: 'riprova',
+        annuncio: { titolo: 'L\'acqua', testo: 'Il guaritore è sicuro: il male viene dall\'acqua. Tutti i pozzi malati bevono dalla stessa sorgente, su fra le rocce.' } },
+      { id: 'febbre.3', titolo: 'Le erbe dell\'eremita', apre: { dopo: 5 }, seFallisce: 'riprova',
+        annuncio: { titolo: 'Le erbe', testo: 'La sorgente è pulita, ma i malati restano malati. Si dice che un eremita conosca un\'erba che li rimette in piedi.' } },
+      { id: 'febbre.4', titolo: 'Il cordone', apre: { dopo: 5, luogo: 'partenza' }, seFallisce: 'riprova',
+        annuncio: { titolo: 'Il fuoco', testo: 'Il signore ha perso la pazienza: ha mandato i soldati intorno al villaggio più malato, con le torce. Domani, si dice, lo brucia.' } },
+    ],
+    epilogo: { titolo: 'La campagna è compiuta', testo: 'La febbre è passata. Nei villaggi bevono di nuovo dai pozzi, e la conceria che buttava la calce nella sorgente ha cambiato padrone. Nelle osterie, quando qualcuno tossisce, gli dicono di andare a cercare il cavaliere dell\'erba lupina.' },
+  },
   profezia: {
     tipo: 'profezia', nome: 'La stella di cenere', riga: 'tre atti, rivelazioni e un tempo che scorre: il mondo non aspetta',
     // «La stella di cenere» (contenuti: docs/MISSIONI.md, G6). Incarichi profezia.1…3 in js/data/incarichi.js.
@@ -92,5 +122,35 @@ const ARCHI_DATI = {
     scadenza: 150,
     epilogo: { titolo: 'La profezia è compiuta', testo: 'La collina tace. Il re dorme, o non c\'è più: lo sai solo tu. Nelle sere lunghe qualcuno racconta di una campana d\'oro, e di un cavaliere che salì sul colle quando tutti scappavano.' },
     fallimento: { titolo: 'La profezia si è compiuta senza di te', testo: 'Il re sotto la collina si è svegliato, e nessuno gli ha risposto. La sua ombra cammina per la regione, e i signori hanno paura. Tu eri altrove.' },
+  },
+  lupobianco: {
+    tipo: 'profezia', nome: 'Il lupo bianco', riga: 'tre atti: quando il lupo bianco ulula tre notti, muore un signore',
+    // «Il lupo bianco» (contenuti: docs/MISSIONI.md, G6). Incarichi lupobianco.1…3 in js/data/incarichi.js.
+    capitoli: [
+      { id: 'lupobianco.1', titolo: 'La vecchia del bosco', apre: { giorni: 4 }, seFallisce: 'fine',
+        annuncio: { titolo: 'L\'ululato', testo: 'Da due notti un ululato scende dai monti, più lungo di quello di qualsiasi lupo. I vecchi dicono che è il lupo bianco, e una vecchia del bosco chiede di un cavaliere.' } },
+      { id: 'lupobianco.2', titolo: 'La terza notte', apre: { dopo: 8 }, seFallisce: 'fine',
+        annuncio: { titolo: 'La terza notte', testo: 'L\'ululato è tornato, e stavolta viene dalla strada del castello. Al castello il signore dorme con la spada accanto al letto.' } },
+      { id: 'lupobianco.3', titolo: 'Il figlio del signore', apre: { dopo: 10 }, seFallisce: 'fine',
+        annuncio: { titolo: 'La luna piena', testo: 'Stanotte è luna piena. Il figlio del signore non si vede da giorni, e i cani del castello non smettono di abbaiare verso i monti.' } },
+    ],
+    scadenza: 150,
+    epilogo: { titolo: 'La profezia è compiuta', testo: 'Il lupo bianco non ulula più sulle strade del castello. Al castello non se ne parla, e chi ne parla abbassa la voce. Ma ogni tanto qualcuno lascia un pezzo di pane fuori dalla porta, per la vecchia del bosco.' },
+    fallimento: { titolo: 'La profezia si è compiuta senza di te', testo: 'Il lupo bianco ha ululato la terza notte. Il signore è morto, il figlio è sparito, e sui monti c\'è un lupo in più.' },
+  },
+  eclisse: {
+    tipo: 'profezia', nome: 'Il giorno senza sole', riga: 'tre atti: a mezzogiorno il sole si spegnerà, e qualcuno lo aspetta',
+    // «Il giorno senza sole» (contenuti: docs/MISSIONI.md, G6). Incarichi eclisse.1…3 in js/data/incarichi.js.
+    capitoli: [
+      { id: 'eclisse.1', titolo: 'Il calendario delle stelle', apre: { giorni: 5, luogo: 'partenza' }, seFallisce: 'fine',
+        annuncio: { titolo: 'I conti del cappellano', testo: 'Il cappellano del borgo non dorme più: dai suoi conti, presto il sole si spegnerà a mezzogiorno. E dall\'ospizio della strada vecchia spariscono pellegrini.' } },
+      { id: 'eclisse.2', titolo: 'Il cerchio nero', apre: { dopo: 10 }, seFallisce: 'fine',
+        annuncio: { titolo: 'Il canto', testo: 'Di notte, dalle pietre vecchie, arriva un canto. I pastori non portano più le pecore da quelle parti.' } },
+      { id: 'eclisse.3', titolo: 'Il giorno senza sole', apre: { dopo: 12 }, seFallisce: 'fine',
+        annuncio: { titolo: 'Domani', testo: 'Il cappellano ha finito i conti: è domani, a mezzogiorno. Gli uomini in nero si radunano intorno all\'altare grande.' } },
+    ],
+    scadenza: 150,
+    epilogo: { titolo: 'La profezia è compiuta', testo: 'Il sole si è spento e si è riacceso, come diceva il cappellano. Il re antico non è tornato. All\'altare grande, oggi, ci pascolano le capre.' },
+    fallimento: { titolo: 'La profezia si è compiuta senza di te', testo: 'Il giorno senza sole è passato. Qualcuno, all\'altare, ha versato il sangue di un cavaliere che non eri tu. Nelle notti senza luna si sente ancora cantare.' },
   },
 };

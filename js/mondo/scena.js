@@ -1912,7 +1912,7 @@ function polilinea(carta, pronto, id) {
     }
     alPeloPalude(carta, p, y);
     p.letto = lettoMonotono(y, tr.A.L, tr.B.L);
-    tr.grezzo = conRiquadro(rastrema(carta, inizioSorgente(p, y, tr), tr));
+    tr.grezzo = conRiquadro(rastrema(carta, inizioSorgente(p, y, tr), tr), carta);
   }
   return tr.grezzo;
 }
@@ -2004,14 +2004,15 @@ function inizioSorgente(p, y, tr) {
  * (alveo, sponde e versanti: oltre, scavaFiumi non lo usa). Celle piccole e portata vera: con i meandri (punti fitti) le celle
  * da 1 km allargate di 1 km davano a ogni punto centinaia di segmenti da provare (blocco in piana 3× più lento).
  */
-function conRiquadro(p) {
+function conRiquadro(p, carta) {
   const F = FIUMI_SCENA, L = F.cellaSegmenti;
+  if (carta) p.gole = parametriGole(carta, p);
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   const celle = new Map();
   for (let i = 0; i < p.x.length; i++) {
     x0 = Math.min(x0, p.x[i]); x1 = Math.max(x1, p.x[i]); z0 = Math.min(z0, p.z[i]); z1 = Math.max(z1, p.z[i]);
     if (i === p.x.length - 1) break;
-    const w = Math.max(p.w[i], p.w[i + 1]), R = Math.min(F.raggio, w + F.sponda.larghezza + Math.min(F.raggio, F.valle.base + F.valle.perSemilarghezza * w)) + 1;
+    const w = Math.max(p.w[i], p.w[i + 1]), R = Math.min(F.raggio, w + F.sponda.larghezza + Math.min(F.raggio, (F.valle.base + F.valle.perSemilarghezza * w) * GOLE.massimo)) + 1;
     const a0 = Math.floor((Math.min(p.x[i], p.x[i + 1]) - R) / L), a1 = Math.floor((Math.max(p.x[i], p.x[i + 1]) + R) / L);
     const b0 = Math.floor((Math.min(p.z[i], p.z[i + 1]) - R) / L), b1 = Math.floor((Math.max(p.z[i], p.z[i + 1]) + R) / L);
     for (let b = b0; b <= b1; b++) {
@@ -2070,7 +2071,7 @@ function raffina(carta, pronto, id) {
   }
   alPeloPalude(carta, p, y);
   p.letto = lettoMonotono(y, tr.A.L, tr.B.L);
-  pronto.raffinati.set(id, conRiquadro(rastrema(carta, inizioSorgente(p, y, tr), tr)));
+  pronto.raffinati.set(id, conRiquadro(rastrema(carta, inizioSorgente(p, y, tr), tr), carta));
 }
 
 /**
@@ -2127,6 +2128,39 @@ export function scavaFiumi(carta, x, z, h0, esito = _esito) {
   return h < minimo ? minimo : h;
 }
 
+/**
+ * Gole (segnalato dall'utente: valle incisa che «sembra uno scavo per un'autostrada»: curva liscia, larghezza costante,
+ * pareti parallele alte uguali, fondo piatto). Il profilo dei versanti (FIUMI_SCENA.versante, curva) era lo stesso lungo
+ * tutto il corso. Ora, dove il versante entra nel terreno:
+ * - `larghezza`: la valle (Rv) si allarga e si stringe lungo il corso, diversa sui due lati (rumore sull'asse, ~`lunghezza`
+ *   m; il rumore vale in pratica ±0,3, da qui il guadagno), fra `minimo` e `massimo` volte;
+ * - `gradoni`: a tratti (forza da un rumore lento) le pareti salgono a gradini alti `alto` m (pedata piana, alzata ripida);
+ * - `conoidi`: al piede delle pareti, a chiazze, coni di detrito alti fino a `alto` m;
+ * - `fondo`: il fondovalle ondula di ± `fondo` m (rumore a ~`scala` m), lontano dalle sponde.
+ * Solo la forma dove il versante sta sotto il terreno (il terreno vero resta il tetto): pianure e argini invariati.
+ */
+export const GOLE = { lunghezza: 260, larghezza: 1.1, minimo: 0.55, massimo: 1.2,
+  gradoni: { lunghezza: 420, forza: 0.85, soglia: [-0.2, 0.15], alto: [6, 14], alzata: 0.5 },
+  conoidi: { lunghezza: 110, alto: 7, guadagno: 3, da: 0.25, a: 0.75 },
+  fondo: 3, scala: 60, fondoSale: 0.35 };
+
+/** Parametri delle gole per punto del tratto (GOLE): fattori di larghezza a sinistra e a destra, forza e altezza dei gradoni,
+ * altezza dei conoidi. Coordinate del mondo: uguali fra blocchi e orizzonte. */
+function parametriGole(carta, p) {
+  const G = GOLE, n = p.x.length, s = carta.seme, out = new Float32Array(n * 5);
+  const sL = derivaSeme(s, 2201), sR = derivaSeme(s, 2202), sT = derivaSeme(s, 2203), sA = derivaSeme(s, 2204), sC = derivaSeme(s, 2205);
+  const lim = (v) => Math.min(G.massimo, Math.max(G.minimo, v));
+  for (let i = 0; i < n; i++) {
+    const x = p.x[i], z = p.z[i];
+    out[i * 5] = lim(1 + G.larghezza * fbm(x, z, sL, G.lunghezza, 2));
+    out[i * 5 + 1] = lim(1 + G.larghezza * fbm(x, z, sR, G.lunghezza, 2));
+    out[i * 5 + 2] = G.gradoni.forza * smoothstep(G.gradoni.soglia[0], G.gradoni.soglia[1], fbm(x, z, sT, G.gradoni.lunghezza, 2));
+    out[i * 5 + 3] = G.gradoni.alto[0] + (G.gradoni.alto[1] - G.gradoni.alto[0]) * (0.5 + 0.5 * Math.max(-1, Math.min(1, 3 * fbm(x, z, sA, G.gradoni.lunghezza, 2))));
+    out[i * 5 + 4] = G.conoidi.alto * Math.min(1, Math.max(0, G.conoidi.guadagno * fbm(x, z, sC, G.conoidi.lunghezza, 2)));
+  }
+  return out;
+}
+
 function scavaFiumiAlveo(carta, x, z, h0, esito) {
   const F = FIUMI_SCENA, R = F.raggio;
   const pronto = fiumiScena(carta), { indice } = pronto;
@@ -2141,6 +2175,7 @@ function scavaFiumiAlveo(carta, x, z, h0, esito) {
   let cap = Infinity;                       // versanti: il più basso tra i tratti
   let fuoriMin = Infinity, peloArgine = 0, Rargine = 1;   // tratto più vicino fuori dalle sponde (argine)
   let dettaglio = NaN;                      // h0 − quota liscia della Carta: il rilievo fine del punto
+  let fondo = NaN;                          // GOLE: ondulazione del fondovalle nel punto
   for (let k = 0; k < lista.length; k++) {
     const cv = polilinea(carta, pronto, lista[k]);
     const [rx0, rz0, rx1, rz1] = cv.riquadro;
@@ -2169,7 +2204,10 @@ function scavaFiumiAlveo(carta, x, z, h0, esito) {
     const d = Math.sqrt(dx * dx + dz * dz);
     if (d >= R) continue;
     const w = cv.w[i] + (cv.w[i + 1] - cv.w[i]) * t;
-    const Rv = Math.min(R, F.valle.base + F.valle.perSemilarghezza * w);
+    // Gole (GOLE): larghezza della valle diversa sui due lati e lungo il corso.
+    const g = cv.gole, sx = vx * dz - vz * dx >= 0 ? 0 : 1;
+    const fg = g ? g[i * 5 + sx] + (g[(i + 1) * 5 + sx] - g[i * 5 + sx]) * t : 1;
+    const Rv = Math.min(R, (F.valle.base + F.valle.perSemilarghezza * w) * fg);
     if (d - w - F.sponda.larghezza >= Rv) continue;
     const prof = cv.prof[i] + (cv.prof[i + 1] - cv.prof[i]) * t;
     const letto = cv.letto[i] + (cv.letto[i + 1] - cv.letto[i]) * t;
@@ -2181,8 +2219,26 @@ function scavaFiumiAlveo(carta, x, z, h0, esito) {
       if (Number.isNaN(dettaglio)) dettaglio = h0 - quotaCarta(carta, x, z);
       // Il rilievo fine si somma al versante ma non lo porta sotto la sponda: dove era più basso della Carta
       // levigata (anche 40 m) scavava accanto all'alveo una fossa e il fiume restava in cima a un muro.
-      let c = Math.max(pelo + F.sponda.altezza, pelo + F.sponda.altezza
-        + fuori * (F.versante + F.curva * (fuori / Rv) * (fuori / Rv)) + dettaglio * smoothstep(0, 0.6 * Rv, fuori));
+      // Fondo che sale (GOLE.fondoSale): dove il rilievo fine sta decine di metri sotto la Carta levigata (dettaglio molto
+      // negativo) il versante finiva sotto la sponda e il tetto «non sotto la sponda» lo spianava in una lastra larga fino a
+      // 160 m, con la parete tutta in fondo (la «trincea»). Ora il fianco sale almeno di `fondoSale` del suo profilo.
+      const salita = fuori * (F.versante + F.curva * (fuori / Rv) * (fuori / Rv));
+      let c = pelo + F.sponda.altezza + Math.max(GOLE.fondoSale * salita, salita + dettaglio * smoothstep(0, 0.6 * Rv, fuori));
+      // Gole (GOLE): dove il versante entra nel terreno, fondo mosso, conoidi al piede e pareti a gradoni.
+      if (g && c < h0) {
+        const G = GOLE, base = pelo + F.sponda.altezza, u = fuori / Rv;
+        let alto = c - base;
+        if (Number.isNaN(fondo)) fondo = G.fondo * fbm(x, z, derivaSeme(carta.seme, 2206), G.scala, 2);
+        alto += fondo * smoothstep(0, 0.3 * Rv, fuori);
+        const A = g[i * 5 + 4] + (g[(i + 1) * 5 + 4] - g[i * 5 + 4]) * t;
+        if (A > 0 && u > G.conoidi.da && u < G.conoidi.a) alto += A * Math.sin(Math.PI * (u - G.conoidi.da) / (G.conoidi.a - G.conoidi.da));
+        const forza = g[i * 5 + 2] + (g[(i + 1) * 5 + 2] - g[i * 5 + 2]) * t;
+        if (forza > 0 && alto > 0) {
+          const T = g[i * 5 + 3] + (g[(i + 1) * 5 + 3] - g[i * 5 + 3]) * t, q = alto / T, k = Math.floor(q);
+          alto += ((k + smoothstep(G.gradoni.alzata, 1, q - k)) * T - alto) * forza;
+        }
+        c = base + Math.max(0, alto);
+      }
       if (cv.daSorgente && c < h0) {
         const ds = cv.daSorgente[i] + (cv.daSorgente[i + 1] - cv.daSorgente[i]) * t;
         if (ds < F.sorgente) c = h0 - (h0 - c) * smoothstep(0, F.sorgente, ds);
@@ -2227,12 +2283,35 @@ function scavaFiumiAlveo(carta, x, z, h0, esito) {
 // l'ordine con scavaFiumi non conta. Solo operazioni esatte (decidono la forma del mondo).
 
 /**
+ * Nastro di una rampa lungo le mura (luoghi.js, parte 'nastro'): punto dell'asse più vicino a (x, z). Restituisce la
+ * distanza dall'asse e la quota lì (interpolata fra i punti, ogni metro). Fuori dal riquadro del pezzo (più `lontano` m)
+ * solo una stima per difetto della distanza, senza cercare il segmento.
+ */
+const _nastro = { d: 0, q: 0 };
+function vicinoNastro(p, x, z, lontano = 80) {
+  const ex = Math.abs(x - p.cx) - p.a, ez = Math.abs(z - p.cz) - p.b;
+  if (ex > lontano || ez > lontano) { _nastro.d = Math.max(ex, ez) + p.mezza; _nastro.q = p.q; return _nastro; }
+  const P = p.nastro;
+  let best = Infinity, q = P[0][2];
+  for (let i = 0; i + 1 < P.length; i++) {
+    const ax = P[i][0], az = P[i][1], dx = P[i + 1][0] - ax, dz = P[i + 1][1] - az, l2 = dx * dx + dz * dz || 1;
+    let t = ((x - ax) * dx + (z - az) * dz) / l2;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const fx = x - ax - dx * t, fz = z - az - dz * t, d2 = fx * fx + fz * fz;
+    if (d2 < best) { best = d2; q = P[i][2] + (P[i + 1][2] - P[i][2]) * t; }
+  }
+  _nastro.d = Math.sqrt(best); _nastro.q = q;
+  return _nastro;
+}
+
+/**
  * Quota di un piano nel punto (x, z): costante (`p.q`, la rocca) oppure, se il piano ha una `griglia` (il borgo,
  * M7: pendio naturale lisciato, decisione dell'utente), interpolata bilineare sulla griglia nel punto del contorno
  * più vicino (fuori dal piano vale quella del bordo: la scarpata parte da lì).
  * griglia = { nu, nv, h }: nu × nv quote lungo u (da −a ad a) e v (da −b a b), h[j·nu + i].
  */
 export function quotaPiano(p, x, z) {
+  if (p.nastro) return vicinoNastro(p, x, z, Infinity).q;
   const G = p.griglia;
   if (!G) return p.q;
   const dx = x - p.cx, dz = z - p.cz;
@@ -2251,6 +2330,7 @@ export function quotaPiano(p, x, z) {
 
 /** Distanza con segno (m) dal contorno di un piano: negativa dentro. */
 export function distanzaPiano(p, x, z) {
+  if (p.nastro) return vicinoNastro(p, x, z).d - p.mezza;
   const dx = x - p.cx, dz = z - p.cz;
   const lu = dx * p.ux + dz * p.uz, lv = -dx * p.uz + dz * p.ux;
   const qx = (lu < 0 ? -lu : lu) - (p.a - p.r), qy = (lv < 0 ? -lv : lv) - (p.b - p.r);
@@ -2308,10 +2388,19 @@ export function spianaPiani(P, x, z, h) {
   let lo = -Infinity, hi = Infinity, ritorno = 0;
   // Rampe d'accesso lungo le mura (luoghi.js, tipo 'rampa'): dentro la loro impronta il terreno è la rampa, prima di
   // combinare gli altri piani (un tratto più basso a pochi metri, o il pianoro del borgo, la tirerebbero su o giù).
+  // Dove un tratto in pendenza entra in un pezzo piano (pianerottolo, ripiano d'angolo) vale il tratto, come per il
+  // lastricato (js/3d/borgo3d.js, quotaIn): prima valeva il primo pezzo trovato, quasi sempre quello piano, e il terreno
+  // usciva fino a 0,8 m sopra il lastricato del tratto già in discesa (segnalato dall'utente a Wilfield).
+  // Fra due pezzi piani sovrapposti (ripiani d'angolo di due tornanti) vale il più alto: il suo lastricato copre l'altro.
+  let piatto = -Infinity;
   for (let j = 0; j < P.length; j++) {
     const p = P[j];
-    if (p.tipo === 'rampa' && distanzaPiano(p, x, z) <= 0) return p.griglia ? quotaPiano(p, x, z) : p.q;
+    if (p.tipo !== 'rampa' || distanzaPiano(p, x, z) > 0) continue;
+    const q = p.griglia || p.nastro ? quotaPiano(p, x, z) : p.q;
+    if (p.parte === 'tratto' || p.parte === 'nastro') return q;
+    if (q > piatto) piatto = q;
   }
+  if (piatto > -Infinity) return piatto;
   for (let j = 0; j < P.length; j++) {
     const p = P[j];
     let d = distanzaPiano(p, x, z);
@@ -2320,7 +2409,7 @@ export function spianaPiani(P, x, z, h) {
     if (f > ritorno) ritorno = f;
     if (f <= 0) continue;
     if (d < 0) d = 0;
-    const q = p.griglia ? quotaPiano(p, x, z) : p.q;
+    const q = p.griglia || p.nastro ? quotaPiano(p, x, z) : p.q;
     const a = q - d * T, b = q + d * T;
     if (a > lo) lo = a;
     if (b < hi) hi = b;
@@ -3098,7 +3187,7 @@ function spianaSottoStrade(carta, cx, cz, heights, fiume, lago, n, cell, half, s
  * `lato`: per il pendio trasversale, quota della maglia a carreggiata + banchina + `lato` m da ciascuna parte.
  * `scarto`: la cella si divide solo se la cella grossa sbaglia di più (m) in qualche vertice fine.
  */
-export const MAGLIA_FINE = { N: 3, pendenza: Math.tan(30 * Math.PI / 180), fascia: 6, lato: 15, bordo: 2, scarto: 0.3,
+export const MAGLIA_FINE = { rampa: 3, N: 3, pendenza: Math.tan(30 * Math.PI / 180), fascia: 6, lato: 15, bordo: 2, scarto: 0.3,
   scarpata: Math.tan(35 * Math.PI / 180) };
 
 /** Banchina (m) di una strada del blocco dalla sua semilarghezza (stradeBlocco dà solo quella). */
@@ -3155,6 +3244,33 @@ function* celleFini(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, 
       }
     }
   }
+  // Rampe d'accesso lungo le mura (luoghi.js, piani 'rampa'; segnalato dall'utente a Wilfield: «terreno che spunta in
+  // mezzo alla rampa»): il terreno vero è la rampa, ma la maglia da 7,8 m la tagliava fino a 0,8 m sopra il lastricato.
+  // Celle fini sempre (2 = senza la prova dello scarto) su tutta l'impronta più `rampa` m.
+  for (const l of carta.luoghi ?? []) {
+    if (!l.porta?.rampaMuro || Math.abs(l.x - cx) > half + 200 || Math.abs(l.z - cz) > half + 200) continue;
+    for (const p of l.piani) {
+      if (p.tipo !== 'rampa') continue;
+      if (p.nastro) {
+        const R = p.mezza + F.rampa, k = Math.ceil(R / (cell / 2));
+        for (const [px, pz] of p.nastro) for (let ia = -k; ia <= k; ia++) for (let ib = -k; ib <= k; ib++) {
+          const x = px - cx + R * ia / k, z = pz - cz + R * ib / k;
+          const c = Math.floor((x + half) / cell), r = Math.floor((z + half) / cell);
+          if (c < F.bordo || r < F.bordo || c > m - 1 - F.bordo || r > m - 1 - F.bordo) continue;
+          if (segna[r * m + c] !== 2) { if (!segna[r * m + c]) quante++; segna[r * m + c] = 2; }
+        }
+        continue;
+      }
+      const A = p.a + F.rampa, B = p.b + F.rampa, pa = Math.ceil(2 * A / (cell / 2)), pb = Math.ceil(2 * B / (cell / 2));
+      for (let ia = 0; ia <= pa; ia++) for (let ib = 0; ib <= pb; ib++) {
+        const a = -A + 2 * A * ia / pa, b = -B + 2 * B * ib / pb;
+        const x = p.cx - cx + p.ux * a - p.uz * b, z = p.cz - cz + p.uz * a + p.ux * b;
+        const c = Math.floor((x + half) / cell), r = Math.floor((z + half) / cell);
+        if (c < F.bordo || r < F.bordo || c > m - 1 - F.bordo || r > m - 1 - F.bordo) continue;
+        if (segna[r * m + c] !== 2) { if (!segna[r * m + c]) quante++; segna[r * m + c] = 2; }
+      }
+    }
+  }
   if (!quante) return null;
   const V = N + 1, celle = [], mappa = new Int32Array(m * m).fill(-1), h = new Float32Array(quante * V * V);
   const fatti = new Map(), fl = m * N + 1, passo = cell / N;
@@ -3180,7 +3296,7 @@ function* celleFini(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, 
       const d = Math.abs(h[o + b * V + a] - g);
       if (d > err) err = d;
     }
-    if (err <= F.scarto) continue;
+    if (err <= F.scarto && segna[i] !== 2) continue;
     celle.push(i); mappa[i] = q;
     heights[r * n + c] = A; heights[r * n + c + 1] = B; heights[(r + 1) * n + c] = D; heights[(r + 1) * n + c + 1] = E;
     q++;

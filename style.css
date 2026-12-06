@@ -774,6 +774,18 @@ body.con-avvisi #fps { top: 132px; }   /* il pannello F3 sotto gli avvisi */
 .diario-aperto .tt { font: 600 15px var(--kd-titolo); letter-spacing: .1em; color: var(--kd-rubrica); border-bottom: 1px solid rgba(110, 70, 20, .55);
   padding-bottom: 3px; margin: 12px 0 2px; }
 .diario-aperto .testo { margin: 4px 0 10px; text-align: justify; font-style: italic; color: #3e2810; }
+.diario-aperto .testo.libro-p { font-style: normal; text-indent: 1.2em; margin: 0 0 6px; line-height: 1.45; }
+.diario-aperto .nota-libro { font-style: italic; font-size: .9em; color: #6a4a22; margin: 0 0 8px; }
+/* G6: il Libro delle Cronache, intero, dall'epilogo e dalla morte (sopra la schermata di fine). */
+.libro-cronache { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: rgba(6, 3, 1, .8); }
+.libro-cronache .foglio { width: min(860px, 92vw); max-height: 88vh; overflow-y: auto; padding: 36px 52px; box-sizing: border-box;
+  background: #efe2c2; color: #2e1d0a; border: 1px solid #8a6a3a; box-shadow: 0 10px 40px rgba(0, 0, 0, .6); font-family: inherit; }
+.libro-cronache h1 { margin: 0; text-align: center; font-size: 30px; letter-spacing: .04em; }
+.libro-cronache .sotto { text-align: center; font-style: italic; margin: 4px 0 24px; color: #6a4a22; }
+.libro-cronache h2 { margin: 26px 0 2px; font-size: 21px; }
+.libro-cronache .nota { font-size: 14px; color: #6a4a22; margin-bottom: 10px; }
+.libro-cronache p { margin: 0 0 8px; text-align: justify; text-indent: 1.2em; line-height: 1.5; font-size: 17px; }
+.libro-cronache button { display: block; margin: 28px auto 0; padding: 8px 22px; font: inherit; cursor: pointer; }
 .diario-aperto .vuota { font-style: italic; color: var(--kd-sbiadito); padding: 6px 4px; }
 .diario-aperto .voce-tab { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 5px 4px;
   border-bottom: 1px dotted rgba(110, 70, 20, .45); }

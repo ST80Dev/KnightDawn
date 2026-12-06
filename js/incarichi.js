@@ -41,6 +41,10 @@
 //        { approdo: true, entro }   il capo di una tratta d'acqua più vicino (carta.traghetti, ctx.trovaApprodo): senza
 //                                   approdi entro `entro` m l'incarico non si offre; si arriva come a un sito
 //        { approdo: 'altra' }       l'altra riva della stessa tratta (ci si va con «Imbarcati», il passaggio di G2)
+//        { scorta: true, corteo: true, lontano } scortare il corteo del committente (offerta.corteo): nessun carro da
+//                                   cercare, il motore 3D lo fa partire (carri.parti, chiave ist.carro); esiti come la
+//                                   scorta, senza «ricomincia» (il corteo rinasce da sé dopo un caricamento); con
+//                                   `tratto` (m) sulla tappa: esito 'tratto' dopo quei metri, l'agguato a metà
 // ore:   'giorno' (Prima–Nona) | 'sera' (da Vespri) | 'notte' (da Compieta): la tappa si apre solo allora
 // attende: la tappa è aperta ma si gioca solo quando le tappe elencate sono fatte (passi in ordine libero)
 // Scelta = { text, prereq(ctx), prereqLabel, serveFatto, minuti, effects, racconto, reply, fatto,
@@ -51,6 +55,9 @@
 //            caso: [{ p, vai, reply, ricompensa }] | combat: { enemy, vittoria, sconfitta, fuga, resa, stallo, morte, altrimenti } }
 //   serveFatto: la scelta compare solo se il fatto è noto (lasciato da un altro incarico o evento); fatto: lo lascia.
 // Testi: {casata} e {rivale} diventano i nomi della casata committente e della sua rivale; {alleato} quello dell'alleata.
+// Lotto 8, offerta.corteo = { entro } (committente 'casata'): il corteo del signore va dal luogo a un altro luogo della
+//   stessa casata entro `entro` m, collegato da strade da carro (ctx.luoghiDi(id) → [{ id: 'l<n>', x, z }],
+//   ctx.corteoPossibile(da, a) → bool); senza, l'incarico non si offre. {metaCorteo} = nome della meta (ctx.nomeLuogo).
 // Lotto 8, offerta.alleato = { entro } (committente 'casata'; sede dell'alleata entro `entro` m): l'incarico si offre solo se la casata del luogo ha un'alleata con la
 //   sede raggiungibile (ctx.alleatiDi(id) → [id], ctx.sedeDi(id) → { id: 'l<n>', x, z }; la più vicina); una tappa
 //   dove: { porta, luogo: 'alleato' } si gioca a quella porta della sede dell'alleata.
@@ -124,6 +131,7 @@ const Incarichi = {
     return s.replace(/\{casata\}/g, (chi && chi.committente && chi.committente.nome) || 'il signore')
       .replace(/\{rivale\}/g, (chi && chi.rivale && chi.rivale.nome) || 'i loro nemici')
       .replace(/\{alleato\}/g, (chi && chi.alleato && chi.alleato.nome) || 'gli alleati')
+      .replace(/\{metaCorteo\}/g, (chi && chi.corteo && chi.corteo.a && chi.corteo.a.nome) || 'l\'altro castello')
       .replace(/\{luogoNotizia\}/g, (n && n.nomeLuogo) || 'laggiù');
   },
   /** Committente e rivale per un'offerta in questo luogo. */
@@ -140,7 +148,22 @@ const Incarichi = {
     }
     const rivale = (c && ctx.rivaleDi && ctx.rivaleDi(c.id)) || null;
     if (def.offerta && def.offerta.alleato) return { committente: c || null, rivale, notizia, alleato: c ? this._alleatoPer(c, ctx, def.offerta.alleato.entro) : null };
+    if (def.offerta && def.offerta.corteo) return { committente: c || null, rivale, notizia, corteo: c ? this._cortePer(c, ctx, def.offerta.corteo.entro) : null };
     return { committente: c || null, rivale, notizia };
+  },
+  /** Lotto 8: il corteo della casata `c` dal luogo al suo luogo più vicino entro `entro` m su strade da carro, o null. */
+  _cortePer(c, ctx, entro) {
+    const luogo = ctx.luogo;
+    if (!ctx.luoghiDi || !ctx.corteoPossibile || !luogo) return null;
+    const cand = (ctx.luoghiDi(c.id) || []).filter(l => l.id !== luogo.id)
+      .map(l => ({ l, d: Math.hypot(l.x - luogo.x, l.z - luogo.z) })).filter(q => entro == null || q.d <= entro)
+      .sort((a, b) => a.d - b.d);
+    for (const { l } of cand) {
+      if (!ctx.corteoPossibile(luogo, l)) continue;
+      return { da: { id: luogo.id, x: luogo.x, z: luogo.z },
+        a: { id: l.id, x: l.x, z: l.z, nome: (ctx.nomeLuogo && ctx.nomeLuogo(l.id)) || null }, casata: c.id };
+    }
+    return null;
   },
   /** Lotto 8: l'alleata della casata `c` con la sede raggiungibile più vicina al luogo → { id, nome, sede } o null. */
   _alleatoPer(c, ctx, entro) {
@@ -291,6 +314,7 @@ const Incarichi = {
     if (def.committente === 'casata' && !this.chiPer(def, ctx).committente) return false;
     if (def.offerta.notizia && !this._notiziaPer(def, ctx)) return false;
     if (def.offerta.alleato && !this.chiPer(def, ctx).alleato) return false;
+    if (def.offerta.corteo && !this.chiPer(def, ctx).corteo) return false;
     // G4: una casata affida incarichi fino al rischio che la sua stima permette (ctx.contratti(id) → rischio massimo,
     // gradoDi(stima).contratti in fazioni.js; 0 = nessuno).
     if (def.committente === 'casata' && ctx.contratti) {
@@ -371,6 +395,7 @@ const Incarichi = {
       committente: chi.committente && { id: chi.committente.id, nome: chi.committente.nome },
       rivale: chi.rivale && { id: chi.rivale.id, nome: chi.rivale.nome },
       alleato: chi.alleato ? { id: chi.alleato.id, nome: chi.alleato.nome } : null,
+      corteo: chi.corteo || null,
       notizia: chi.notizia && { id: chi.notizia.id, tipo: chi.notizia.tipo, x: chi.notizia.x, z: chi.notizia.z,
         nomeLuogo: chi.notizia.nomeLuogo || null },
       inizio: ora, scade: def.scadenza && !def.arco ? ora + def.scadenza : null, legami: {}, dentro: {} };
@@ -385,10 +410,14 @@ const Incarichi = {
       }
       // Lotto 8: la porta della sede dell'alleata (si gioca lì, la meta sulla Carta è quella).
       if (t.dove.porta && t.dove.luogo === 'alleato' && chi.alleato) ist.legami[tid] = { ...chi.alleato.sede, tipo: 'porta' };
+      // Lotto 8: la porta del luogo dove va il corteo.
+      if (t.dove.porta && t.dove.luogo === 'corteo' && chi.corteo) ist.legami[tid] = { id: chi.corteo.a.id, x: chi.corteo.a.x, z: chi.corteo.a.z, tipo: 'porta' };
       // G4: dove è accaduto il fatto della notizia (tappa dove: { notizia: true }); si arriva come a un sito.
       if (t.dove.notizia && ist.notizia) ist.legami[tid] = { x: ist.notizia.x, z: ist.notizia.z, tipo: 'notizia', id: ist.notizia.id };
     }
-    if (ist.notizia && ctx.saNotizia) ctx.saNotizia(ist.notizia.id);   // chi offre te lo racconta: ora lo sai per certo
+    if (ist.notizia && ctx.saNotizia) ctx.saNotizia(ist.notizia.id);
+    // Lotto 8: la chiave del corteo (carri.parti / vicini / esito / perdi la usano come id del veicolo).
+    if (ist.corteo) ist.carro = 'corteo.' + id + '.' + ora;   // chi offre te lo racconta: ora lo sai per certo
     // Lavorare per la rivale di un committente: quello lo viene a sapere.
     for (const a of this.conflitti(def, ctx)) {
       this._rep(a.committente.id, -1, ctx);
@@ -421,7 +450,7 @@ const Incarichi = {
       const t = this.tappa(a, tid);
       if (t.dove.porta !== ruolo || !this.oraVa(t.ore)) continue;
       const qui = t.dove.luogo === 'partenza' ? luogo && luogo.partenza
-        : t.dove.luogo === 'alleato' ? luogo && a.legami[tid] && luogo.id === a.legami[tid].id
+        : t.dove.luogo === 'alleato' || t.dove.luogo === 'corteo' ? luogo && a.legami[tid] && luogo.id === a.legami[tid].id
         : luogo && luogo.id === a.origine.id;
       if (qui) out.push({ ist: a, tid });
     }
@@ -502,15 +531,24 @@ const Incarichi = {
     if (!tid) return null;
     const t = this.tappa(ist, tid);
     let nome = null;
-    if (ist.carro == null || stato.esito == null) nome = 'ricomincia';
+    // Lotto 8: il corteo lo fa (ri)partire il motore 3D; finché non c'è si aspetta. 'perduto' = sparito.
+    if (ist.corteo && (stato.esito == null || ist.carro == null)) return null;
+    if (ist.corteo && !ist.metri0 && Number.isFinite(stato.metri)) ist.metri0 = stato.metri;
+    if (stato.esito === 'perduto') nome = 'sparito';
+    else if (ist.carro == null || stato.esito == null) nome = 'ricomincia';
     else if (stato.esito === 'arrivato') nome = 'arrivato';
     else if (stato.esito === 'sparito') nome = 'sparito';
     else if (t.dove.insegui && stato.distanza < (t.dove.vicino || 30)) nome = 'raggiunto';
     else if (stato.distanza > (t.dove.lontano || 600)) nome = 'abbandonato';
-    else if (!ist.agguatoFatto && t.esiti.agguato && ist.metri0 && stato.metri < ist.metri0 * 0.6) {
+    else if (!ist.agguatoFatto && t.esiti.agguato && ist.metri0
+      && (t.tratto ? ist.metri0 - stato.metri >= t.tratto / 2 : stato.metri < ist.metri0 * 0.6)) {
       if (ist.agguatoPrevisto == null) ist.agguatoPrevisto = this.rng() < (t.agguato == null ? 0.5 : t.agguato);
       if (ist.agguatoPrevisto) nome = 'agguato'; else ist.agguatoFatto = true;
     }
+    // Lotto 8: `tratto` (m): fatti tanti metri di strada al fianco del corteo, esito 'tratto' (il resto sulla Carta);
+    // l'agguato, se c'è, a metà del tratto.
+    if (!nome && t.tratto && t.esiti.tratto && ist.metri0 && ist.metri0 - stato.metri >= t.tratto && stato.esito === 'in viaggio'
+      && !(stato.distanza > (t.dove.lontano || 600))) nome = 'tratto';
     if (nome && this.segnala(ist, tid, nome, ctx)) return nome;
     return null;
   },
@@ -580,10 +618,14 @@ const Incarichi = {
     if (!id || !delta || typeof Knight === 'undefined') return;
     if (Knight.cambiaRep) Knight.cambiaRep(id, delta, ctx && ctx.nomeCasata ? ctx.nomeCasata(id) : id);
   },
+  /** Lotto 8: chiavi dei cortei da far sparire (incarico fallito, rinunciato o annullato): le svuota il motore 3D. */
+  corteiPerduti: [],
   chiudi(ist, esito, ctx, ricompensa) {
     const def = this.def(ist.id);
+    if (ist.corteo && ist.carro != null && esito !== 'riuscito') this.corteiPerduti.push(ist.carro);
     this.attivi = this.attivi.filter(a => a !== ist);
-    this.chiusi.push({ id: ist.id, esito, luogo: ist.origine.id, quando: this.minutiOra() });
+    this.chiusi.push({ id: ist.id, esito, luogo: ist.origine.id, quando: this.minutiOra(),
+      ...(ist.committente ? { committente: ist.committente.id } : {}) });   // G6: per il Libro delle Cronache
     if (this.chiusi.length > 300) this.chiusi.splice(0, this.chiusi.length - 300);
     const log = (ctx && ctx.log) || (() => {});
     let r = ricompensa || (esito === 'riuscito' ? def.ricompensa : esito === 'rinunciato' ? this._costoRinuncia(def) : def.fallimento);
@@ -637,6 +679,7 @@ const Incarichi = {
    */
   annulla(ist, motivo) {
     if (!this.attivi.includes(ist)) return;
+    if (ist.corteo && ist.carro != null) this.corteiPerduti.push(ist.carro);
     this.attivi = this.attivi.filter(a => a !== ist);
     this.chiusi.push({ id: ist.id, esito: 'annullato', motivo: motivo || null, luogo: ist.origine.id, quando: this.minutiOra() });
   },
@@ -665,6 +708,20 @@ const Incarichi = {
       const posti = [{ ...a.origine, tipo: 'origine' }, ...Object.values(a.legami || {})];
       if (posti.every(p => esiste(p))) continue;
       this.annulla(a, 'cambiato');
+      via.push(this.def(a.id));
+    }
+    return via;
+  },
+  /**
+   * G6: gli incarichi con una tappa al covo il cui covo non è più del cavaliere (Seguito.covo(id) → null: rioccupato,
+   * lasciato) si annullano senza costi né ricompense (motivo 'covo'). Ritorna le definizioni annullate.
+   */
+  coviPersi(ctx) {
+    const S = this._seguito(ctx), via = [];
+    if (!S || typeof S.covo !== 'function') return via;
+    for (const a of [...this.attivi]) {
+      if (!Object.values(a.legami || {}).some(l => l && l.covo && !S.covo(l.id))) continue;
+      this.annulla(a, 'covo');
       via.push(this.def(a.id));
     }
     return via;

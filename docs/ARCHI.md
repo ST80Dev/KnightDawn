@@ -121,16 +121,15 @@ due archi, che aggiungono struttura sopra.
 
 ## 3. Età del cavaliere e fama (approvate dall'utente, 4/12/2026)
 
-### 3.1 Scala del tempo (misura del 4/12/2026)
+### 3.1 Scala del tempo
 
-- [Certo] Una Luce = 300 giorni = 2.400 Passi. Ritmi stimati dai numeri del codice [Probabile]: chi gioca soprattutto di
-  persona ~45 ore reali per Luce, un giocatore misto ~15, chi viaggia sulla Carta veloce ~4,3.
-- **1 Luce = 1 anno**, come già per i signori della cronaca del mondo (`CRONACA.anno`). Con 1,5 o 2 anni il cavaliere
-  invecchierebbe più in fretta dei signori accanto a lui, e comunque la carriera intera (15→55) chiederebbe 300–600 ore.
-- **[DA DECIDERE] Anni di quiete**: per rendere raggiungibile la carriera, il cavaliere sceglie di lasciar passare 1–5 anni
-  (al covo, al monastero, nella rocca del signore, fra un capitolo e l'altro di una trama); il mondo li vive davvero
-  (`avanzaCronaca` salta in avanti), il seguito resta solo se pagato, gli incarichi aperti si chiudono senza costo, le
-  stime tornano verso 0. Con ~8 quieti da ~4 anni la carriera sta in ~40–50 ore di gioco misto. Proposto al cardine.
+- **Calendario B** (deciso dall'utente, 4/12/2026; `docs/GDD.md` §3): **1 Luce = 50 giorni = 1 anno di vita**, per il
+  cavaliere (`Archi.ETA.giorniAnno`) e per i signori della cronaca del mondo (`CRONACA.anno`). Prima la Luce durava 300
+  giorni e una carriera intera (15→55) chiedeva 300–600 ore di gioco tipico.
+- Con 50 giorni l'anno la carriera è 40 × 50 = 2.000 giorni = 16.000 Passi: [Probabile] ~100 ore di gioco misto (~165 Passi
+  per ora reale), ~30 ore per chi viaggia sulla Carta veloce, ~300 per chi gioca tutto di persona. Gli **anni di quiete** facoltativi (§3.4) la accorciano a piacere: con ~8 quieti da 3–5 anni la carriera sta in ~40 ore.
+- La Profezia ha una scadenza in giorni fissata all'inizio della trama (`Archi.scadeIl`), così un cambio dei dati non
+  tocca le Storie già cominciate.
 
 ### 3.2 Età e stagioni della vita
 
@@ -141,10 +140,28 @@ due archi, che aggiungono struttura sopra.
   campo `genere` del catalogo, sessione Missioni): `Archi.pesoIncarico(genere)` → moltiplicatore della probabilità
   d'offerta. Giovinezza: azione 1, consiglio e mediazione 0,3, addestramento 0,2, covo 0,6; maturità 1 / 0,8 / 0,8 / 0,6 / 1;
   esperienza 0,45 / 1,3 / 1,3 / 1,4 / 1,2 [DA BILANCIARE].
-- **Fine naturale**: dai 55 anni, a ogni Diario, una probabilità (12 % l'anno a 55, +6 % per anno; certa a 62),
+- **Fine naturale**: dai 55 anni, a ogni Diario (mezza Luce), una probabilità (12 % l'anno a 55, +6 % per anno; certa a 62),
   deterministica da un seme della vita salvato con la partita (niente salvataggi da rigiocare). Avvisi a 50 e 54 anni.
-  Verifica: mediana ~58 anni, 10 % entro 55,7, 90 % entro 61,3. Si chiude come il ritiro: epilogo, Storia in sola lettura.
+  Verifica: mediana ~58 anni, 10 % entro 55,5, 90 % entro 61. Si chiude come il ritiro: epilogo, Storia in sola lettura.
 - Solo in Storia: in Libera l'età non scrive nulla.
+
+### 3.4 Anni di quiete (approvati dall'utente, 4/12/2026)
+
+- **Dove**: al covo, al monastero (ogni porta), nella rocca del proprio signore (via giurata); «Lasciar passare gli anni»
+  fra le scelte della porta. **Quando**: dopo l'investitura, in Storia, mai con un capitolo di una trama aperto.
+- **Quanto**: un Diario (25 giorni), 1, 2, 3 o 5 anni (1 anno = una Luce = 50 giorni); le attese brevi, a ore, sono
+  «Attendi» (tasto T, sessione Investitura, `js/attesa.js`).
+- **Regole** (approvate dal cardine): il seguito resta solo se pagato in anticipo (chi è al covo a mezza paga), altrimenti
+  se ne va senza colpa; l'apprendista cresce (+12 di crescita l'anno); covi, custodi e paghe restano fermi; gli incarichi
+  aperti si chiudono senza costo; le stime tornano verso 0 col tempo (come sempre); niente paga arretrata del signore;
+  Forza, Salute, Volontà e cavallo tornano pieni, nessuna fame.
+- **Il mondo**: la cronaca recupera i giri in un colpo (~30 ms per 5 anni, misura del 4/12/2026). I fatti non entrano
+  nelle notizie: una pagina li riassume (guerre, borghi presi, signori morti, casate estinte e gli ultimi fatti grandi) e
+  si danno per saputi (terre e casate note).
+- **La fine naturale** si tira per ogni Diario della quiete: se arriva, la quiete finisce quel giorno e la Storia si chiude
+  con l'epilogo («il braccio non risponde più»).
+- Codice: `Archi.puoQuiete` / `fineDurante` / `QUIETE`, `Seguito.costoQuiete` / `quiete`; in `main.js` `quietePossibile`,
+  `chiediQuiete`, `eseguiQuiete`, `quieteCronaca` (e `kd.quiete(anni)` dalla console, per le prove).
 
 ### 3.3 Fama finale
 
@@ -202,3 +219,37 @@ cavaliere; gli scontri passati no).
   il gioco vero arriva con il catalogo della sessione Missioni.
 - [Ipotesi] Il luogo del titolo («di Vorn») può cadere su un luogo anonimo (un sito senza nome): in quel caso il titolo
   usa la regione della casata o la forma senza luogo.
+
+## 7. Il Libro delle Cronache (chiesto dall'utente, 6/12/2026)
+
+Una storia scritta di ciò che è successo, da rileggere quando si riprende la partita: non un elenco, un libro.
+`js/libro.js` (motore, globale `Libro`), `js/data/libro.js` (frasi), `tools/verifica_libro.js` (storie simulate, misure).
+
+- **Capitoli**: uno a ogni fine Tempo (Ghiaccio, Fiore, Sole, Foglia); un Tempo povero di fatti si fonde col successivo
+  (al più una Luce). In più: il capitolo d'apertura a fine Veglia (casate, signori, guerre, alleanze, il cavaliere e la sua
+  origine), «Gli anni quieti» (un capitolo per tutta la quiete), l'ultimo capitolo alla fine (ritiro, vecchiaia, morte).
+  Salvataggi di prima del libro: «Prima di queste pagine», ricostruito da ciò che il cavaliere sa.
+- **Che cosa entra** (decisione dell'utente, 6/12/2026): i fatti del mondo **quando il cavaliere li sa** (le voci come
+  voci, le notizie arrivate tardi come tali); della sua vita solo ciò che conta: incarichi importanti (peso ≥ 4:
+  `libro.peso` del catalogo, o rischio + 2 se il committente è una casata + 1 per consiglio e mediazione), raccontati in
+  2–3 frasi col nesso col mondo (la casata committente, la sua guerra, il luogo) e un riassunto del catalogo
+  (`libro.riuscito` / `libro.fallito`, sessione Missioni; senza, una frase generica); battaglie e assedi; giuramenti e
+  scioglimenti; titoli; trame (titolo del capitolo ed esito, niente contenuti); seguito che entra, se ne va o muore; covi;
+  cambi di grado della stima; la fama quando sale di grado; i compleanni. **Non entrano** gli scontri quotidiani (bestie,
+  briganti), i lavori e le piccole commissioni; degli scontri solo le svolte: la prima vittoria da cavaliere, una
+  creatura di leggenda, una ferita grave, il cavallo perduto.
+- **Prosa**: paragrafi per temi (le contese, le casate, il cavaliere, il seguito), i fatti più pesanti per capitolo,
+  connettivi e rimandi al prima («assediata due Tempi prima»), casate col soprannome alla prima comparsa. Varianti
+  scelte col seme, evitando quelle usate negli ultimi 3 capitoli (32 per le frasi di cornice).
+- **Respiro** (chiesto dall'utente, 6/12/2026): i fatti importanti portano una conseguenza (chi guadagna, chi perde);
+  le guerre che durano hanno un bilancio («la bilancia pendeva dalla parte…») e, se tacciono, una riga («non giunsero
+  notizie»); a fine capitolo la situazione (guerre aperte, rocche passate di mano); il cronista nota quando il cavaliere
+  serve due casate in guerra fra loro. Un capitolo si chiude se il Tempo ha peso ≥ 9, altrimenti si fonde col successivo.
+  Lunghezza misurata: ~180 parole in media nei capitoli con fatti, fino a ~300 nei più ricchi (la cronaca produce
+  pochi fatti grandi per Tempo, soprattutto razzie: più lunghi vorrebbe dire riempire).
+- **Salvataggio**: solo gli appunti (al più 24 per capitolo) e le varianti usate; la prosa si riscrive uguale a ogni
+  lettura. Misurato: 2–4 KB per Luce.
+- **Dove si legge**: diario, sezione «Libro» (tasto 0), dal capitolo più recente; «Leggi il libro» nell'epilogo e alla
+  morte. Una riga in cronaca quando si chiude un capitolo.
+- **Soglie della verifica**: frasi identiche ≤ 3 %; trigrammi già visti nei 3 capitoli prima ≤ 30 %; varianti riusate
+  entro 3 capitoli ≤ 10 %; ≤ 6 KB per Luce; ≤ 15 ms per capitolo.

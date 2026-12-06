@@ -458,6 +458,61 @@ più il tempo per gli atti). I testi non parlano di stagioni che passano (il mon
 | `collina.2` Il guardiano di pietra | 4 | 10 giorni dopo | grotta/rovina/fantastico: troll, o la domanda: «il sonno» passa, «la spada» 40 %, «l'oro» 15 oro e fallito → la sala: prendere la campana (`collina.campana`) o uscire (Onore +1) | `collina.campana` |
 | `collina.3` Il risveglio | 5 | 12 giorni dopo | di notte: con la campana il re torna a dormire (seppellirla Onore +2); rispondergli (Volontà −15, 50 %: patto, Salute −15, Onore +2) o duello (cavaliere nero); vinto: lasciare la corona (Onore +2) o prenderla (40 oro, Onore −2) | 25 oro, Onore +1, `collina.compiuta` |
 
+### G6: terzo e quarto giro di trame (5/12/2026)
+
+Due Campagne e due Profezie in più: quattro trame per tipo. Esiti misurati con scelte a caso
+(verifica_incarichi, 400 prove per capitolo; un giocatore vero sceglie meglio):
+
+| Trama | Tipo | Riuscita per capitolo | Esito |
+|---|---|---|---|
+| `campagna` | Campagna | 100 · 84 · 99 · 50 · 29 % | 8,6 tentativi attesi per 5 capitoli |
+| `lupi` | Campagna | 100 · 34 · 60 · 33 % | 8,6 per 4 |
+| `moneta` | Campagna | 44 · 84 · 55 · 34 % | 8,2 per 4 |
+| `febbre` | Campagna | 64 · 56 · 80 · 42 % | 7,0 per 4 |
+| `profezia` | Profezia | 67 · 72 · 84 % | compiuta 40 % |
+| `collina` | Profezia | 82 · 22 · 24 % | compiuta 5 % |
+| `lupobianco` | Profezia | 80 · 31 · 30 % | compiuta 7 % |
+| `eclisse` | Profezia | 80 · 76 · 38 % | compiuta 24 % |
+
+Campagne allineate a 7–9 tentativi attesi (richiesta del cardine, 5/12: con più trame il paragone fra partite deve reggere).
+Profezie: in `collina` e `lupobianco` gli atti 2 e 3 sono soprattutto scontri con creature mitiche (troll, cavaliere nero;
+licantropo) e la via senza scontro si apre solo con un fatto dell'atto prima, che a caso si manca spesso; `eclisse` ha
+nell'atto 2 nemici umani e nell'atto 3 una via senza scontro al 50 %; `profezia` ha quasi solo nemici umani.
+
+**Campagna `moneta` «La moneta leggera»** (4 capitoli, se fallisce si riapre): monete false, un siniscalco, un maestro falsario.
+
+| Capitolo | Rischio | Apre | Tappe | Premio |
+|---|---|---|---|---|
+| `moneta.1` Le monete leggere | 2 | 3 giorni, borgo di partenza | mercato → villaggio: aspettare il compratore (50 %, se no le ruote, Forza −12, 60 %) → predone, o comprargli una moneta (2 oro, 55 %) | 6 oro, `moneta.segno` |
+| `moneta.2` Il conio nel mulino | 3 | 6 giorni dopo | mulino (abbandonato, rovina) di notte: boscaglia, o bloccare la ruota (Forza −15, 40 %; se no boscaglia) → lo stampo e la lettera; spaccarlo Onore +1 | 8 oro, `moneta.stampo` |
+| `moneta.3` L'uomo del siniscalco | 3 | 6 giorni dopo, partenza | palazzo: accusarlo (Volontà −12, 30 %: Onore +2) o seguirlo di notte (fuori: soldato, o ascoltare 45 %) → la prova | 8 oro, Onore +1, `moneta.siniscalco` |
+| `moneta.4` La fucina nella rocca | 4 | 8 giorni dopo | abbandonato/rovina di notte: cavaliere avversario, o la cantina (Forza −18, 40 %; se no soldato) → il maestro: arrestarlo, distruggere tutto (Onore +2) o l'affare (30 oro, Onore −2) | 20 oro, Onore +1, `moneta.compiuta` |
+
+**Campagna `febbre` «La febbre dei pozzi»** (4 capitoli, se fallisce si riapre): una febbre dall'acqua, avvelenata apposta.
+
+| Capitolo | Rischio | Apre | Tappe | Premio |
+|---|---|---|---|---|
+| `febbre.1` La febbre | 1 | 2 giorni, partenza | guaritore → villaggio: curare casa per casa (Forza −20, Onore +1), lasciare le radici, o andarsene (Onore −1, fallito) | 2 oro, `febbre.pozzo` |
+| `febbre.2` La sorgente | 2 | 5 giorni dopo | grotta/rovina/eremo: branco, o il fuoco (25 %, se no il capobranco: branco o ritirarsi) → la carcassa e i sacchi di calce (Forza −15, 75 %) | 5 oro, `febbre.sacchi` |
+| `febbre.3` Le erbe dell'eremita | 2 | 5 giorni dopo | eremo/ospizio → rovina/fantastico/grotta: vipera, o coglierla piano (Volontà −10, 40 %); morso: Salute −15, 35 % | 4 oro, `febbre.erba` |
+| `febbre.4` Il cordone | 3 | 5 giorni dopo, partenza | palazzo: con `febbre.sacchi` l'ordine del signore → villaggio; o il cordone: soldato, o convincere il sergente (Volontà −12, 35 %) → la cura | 10 oro, Onore +2, `febbre.compiuta` |
+
+**Profezia `lupobianco` «Il lupo bianco»** (3 atti, scadenza 150 giorni): il figlio del signore è il lupo.
+
+| Atto | Rischio | Apre | Tappe | Premio |
+|---|---|---|---|---|
+| `lupobianco.1` La vecchia del bosco | 3 | 4 giorni | eremo/capanna/rovina di sera: chiederle (fatto `lupobianco.parole`) → la radura: branco, o immobile (Volontà −15, 60 %) | 4 oro, `lupobianco.atto1` |
+| `lupobianco.2` La terza notte | 4 | 8 giorni dopo | fuori, di notte: con le parole guardarlo negli occhi (Onore +1, `lupobianco.figlio`); seguirlo (55 %) o attaccarlo (licantropo) → la tana | 8 oro, `lupobianco.tana` |
+| `lupobianco.3` Il figlio del signore | 5 | 10 giorni dopo | grotta/rovina/fantastico di notte: con `lupobianco.figlio` le catene (Forza −25); parlargli (Volontà −20, 45 %; se no il lupo: licantropo, o resistere Salute −25, 50 %); o combattere | 25 oro (salvato: 20 oro, Onore +2), `lupobianco.compiuta` |
+
+**Profezia `eclisse` «Il giorno senza sole»** (3 atti, scadenza 150 giorni): un culto aspetta l'eclissi.
+
+| Atto | Rischio | Apre | Tappe | Premio |
+|---|---|---|---|---|
+| `eclisse.1` Il calendario delle stelle | 3 | 5 giorni, partenza | cappella → ospizio/eremo/villaggio: boscaglia, o seguirlo (60 %) | 4 oro, `eclisse.atto1` |
+| `eclisse.2` Il cerchio nero | 4 | 10 giorni dopo | rovina/fantastico/grotta di notte: predone, o la pietra (Forza −20, 50 %; se no spettro) → i pellegrini | 8 oro, `eclisse.atto2` |
+| `eclisse.3` Il giorno senza sole | 5 | 12 giorni dopo | fantastico/rovina/abbandonato di giorno: cavaliere nero, o aspettare la luce (Volontà −20, 50 %; se no il buio: Salute −20, 50 %) → rompere l'altare (Onore +2) o l'armatura (40 oro, Onore −2) | 25 oro, Onore +1, `eclisse.compiuta` |
+
 ### G6: età del cavaliere e incarichi non d'azione
 
 `def.genere`: 'azione' (predefinito) | 'consiglio' | 'mediazione' | 'addestramento' | 'covo' (`Incarichi.GENERI`). La
@@ -475,7 +530,8 @@ il cavaliere o al covo); tappa `dove: { covo: true, entro }` = il covo del caval
 covi entro `entro` l'incarico non si offre; legame col tipo vero del sito, così `controllaMondo` lo riconosce);
 `ricompensa.insegna` = punti di crescita (`Seguito.insegna`, 1–15), `ricompensa.covo` = `{ struttura?, cassa? }`
 (`Seguito.donaAlCovo` sul covo della tappa; struttura gratis se il covo la ammette). Verifica: sezione 11 (senza
-apprendista / senza covi / covo lontano non si offre; la ricompensa arriva).
+apprendista / senza covi / covo lontano non si offre; la ricompensa arriva). Covo perso con l'incarico aperto
+(`Seguito.covo(id)` → null): `Incarichi.coviPersi` lo annulla senza costi (main.js, ogni 15 s, con una riga di cronaca).
 
 | Incarico | Genere | Rischio | Offerta | Trama | Ricompensa |
 |---|---|---|---|---|---|
@@ -510,8 +566,106 @@ sezione 13. Approdi entro 6 km: 15–42 luoghi per mondo su 3 semi (l'altra riva
 | `errante.passaggio` | azione | 1 | locanda ovunque, 30 %, per luogo, approdo entro 6 km | la vecchia da portare all'altra riva: il barcaiolo chiede il doppio (3 oro, o Volontà −8) → l'altra riva | 2 oro, Onore +1 |
 | `errante.barcaiolo` | azione | 2 | locanda ovunque, 30 %, per luogo, approdo entro 6 km | il barcaiolo sparito: orme (70 %, se no il canneto, Forza −12) → contrabbandieri: predone o 6 oro | 5 oro, Onore +1 |
 
+### Lotto 8: la scorta del signore
+
+Motore: `offerta.corteo = { entro }` (committente 'casata'): si offre solo se la casata del luogo ha un altro castello
+entro `entro` m collegato da strade da carro (`ctx.luoghiDi(id)`, `ctx.corteoPossibile(a, b)` = `carri.collegati` della
+sessione Veicoli; il più vicino); `{metaCorteo}` = il nome della meta. Tappa `dove: { scorta: true, corteo: true, lontano }`:
+il motore 3D fa partire il corteo con `carri.parti({ id: ist.carro, da, a, tipo: 'carrozza', blasone })` (anche dopo un
+caricamento: rinasce vicino al cavaliere), poi vicini / esito come la scorta; niente «ricomincia»; 'perduto' = sparito;
+`tratto` (m) sulla tappa di scorta: dopo quei metri di strada esito 'tratto' (le strade fra castelli sono di 17–46 km:
+si scorta il tratto più esposto, poi `dove: { porta, luogo: 'corteo' }` = il palazzo della meta, sulla Carta);
+chiuso male (fallito, rinunciato, annullato) → `Incarichi.corteiPerduti` → `carri.perdi`. Se il corteo non parte,
+l'incarico si annulla senza costi. Verifica: sezione 14; nei mondi la strada da carro è stimata con la rete di viaggio
+(21–24 luoghi per mondo su 3 semi, meta fino a ~25 km).
+
+| Incarico | Genere | Rischio | Offerta | Trama | Ricompensa |
+|---|---|---|---|---|---|
+| `errante.corteo` | azione | 3 | palazzo di un borgo, 30 %, di giorno, casata con un altro castello entro 30 km | scortare la carrozza della signora per 3 km di strada (agguato 60 % a metà: soldati, o il loro capo con Volontà −10, cavaliere) → la signora congeda (il resto sulla Carta) → palazzo della meta: inchinarsi, o rifiutare la borsa (Onore +1, niente oro); se il corteo arriva prima, l'arrivo | 16 oro, stima +1 (fallito: −1) |
+
+### Eventi casuali, secondo giro: mulini, ovili, stima della casata (5/12/2026)
+
+Alle porte (kind 'porta', `js/data/events_loc.js`; tiro e probabilità come gli altri, main.js `eventoCasualeAllaPorta`).
+`where.siti`: solo in quel sito (`ctx.luogo.sito`: mulino, ovile). `where.stima = [min, max]`: solo con la stima della casata
+del luogo (`ctx.fazione.casata`, `Knight.repDi`) in quell'intervallo (condition `_ecStima`); il primo di questi eventi fa
+uscire l'usanza `stima.genti` (guida.js). Verifica: sezione 8, con i siti e con la stima da −5 a +5.
+
+| Evento | Dove | Quando | Scelte |
+|---|---|---|---|
+| `porta.mulino.sacchi` | mulino (porta del mulino) | di giorno | caricare i sacchi (Forza −10, 3 oro, o pane e formaggio); no |
+| `porta.mulino.ruota` | mulino | — | nell'acqua (Forza −10, Salute −4; 50 % 4 oro, se no Onore +1); col cavallo (70 % 2 oro); no |
+| `porta.mulino.gesso` | mulino | — | dirglielo (Onore +1, Volontà −5); tacere; farina per tacere (Onore −1, pane e formaggio) |
+| `porta.ovile.agnello` | ovile (stalla) | di giorno | calarsi (Forza −8; 75 % formaggio, se no Salute −6 e Onore +1); col cavallo (1 oro); no |
+| `porta.ovile.lupi` | ovile | di sera | la guardia (lupo, vittoria 4 oro); i fuochi (Forza −6, 1 oro); no |
+| `porta.ovile.tosatura` | ovile | di giorno | tenere le pecore (Forza −8, 2 oro); la coperta (3 oro, Volontà +8); no |
+| `porta.stima.ospite` | taverna | stima +3…+5 | accettare (Forza +12); pagare lo stesso (2 oro, Onore +1) |
+| `porta.stima.supplica` | mercato, cappella | stima +3…+5 | parlare al castellano (60 % Onore +1); 4 oro (Onore +1); no (Volontà −4) |
+| `porta.stima.malvisto` | taverna, mercato | stima −2…−1 | sopportare (Volontà −6); da bere (3 oro, 40 % stima +1); la rissa (avventori) |
+| `porta.stima.guardie` | taverna, mercato di un borgo | stima −5…−3 | la multa (8 oro); la spada (soldato, vittoria stima −1); scappare (Forza −12, 60 %, se no la borsa) |
+| `porta.stima.rimedio` | palazzo, cappella | stima −2…−1 | un dono (6 oro, stima +1); un giorno al muro (Forza −14, stima +1); no |
+
+### Eventi casuali, secondo giro: a piedi nella Scena (kind 'scena', 5/12/2026)
+
+Il tiro è di G2 in main.js (sui metri percorsi fuori dai luoghi: ogni 500 m, 12 % di giorno, 15 % di sera, 8 % di notte;
+pause con gli incontri), la carta come per gli eventi di viaggio. `ctx.scena = { bioma, momento, vicinoStrada, strada,
+inSella, x, z }`; `where.biomes`; `ev.inSella === false` = non in sella. Senza l'aggancio di G2 non escono mai.
+Verifica: sezione 8, con strada sì/no, a piedi e in sella, a ogni ora.
+
+| Evento | Dove | Quando | Scelte |
+|---|---|---|---|
+| `scena.ferito` | vicino alla strada | giorno, sera | bende (Onore +1); accompagnarlo (Forza −8; 2 oro o Onore +1); no |
+| `scena.pozzo` | foresta, collina, lontano dalla strada | giorno, sera | calarsi (Forza −10; 55 % 4 oro, se no Salute −6); una moneta (Volontà +8); no |
+| `scena.cervo` | foresta, collina, pianure | giorno | inseguirlo in sella (40 % carne secca); guardarlo (Volontà +6) |
+| `scena.croce` | vicino alla strada | sempre | pregare (Volontà +8); il pane dell'offerta (Onore −1); no |
+| `scena.impiccato` | vicino alla strada | sera, notte | seppellirlo (Forza −10, Onore +1); gli stivali (2 oro, Onore −1); no (Volontà −4) |
+| `scena.fuochi` | palude, non in sella | notte | seguirle (35 % 5 oro, se no Salute −8, Forza −10); no |
+| `scena.pentito` | vicino alla strada | sera | lasciarlo col pane (Onore +1); alla giustizia (3 oro); disarmarlo (brigante affamato) |
+| `scena.frana` | montagna, roccia | giorno, sera | arrampicarsi a piedi (Forza −12, 20 % Salute −8); il giro (2 ore); col cavallo a mano |
+| `scena.carbonaio` | foresta | giorno | spalare (Forza −10; 70 % 2 oro, se no Salute −5); no |
+| `scena.cane` | ovunque | sempre | il pane (Volontà +8); cercare il padrone (50 % 1 oro e Onore +1); no |
+
 ### Lotti successivi (proposta)
 
-- **Lotto 8, resto**: scorta del signore (sessione Veicoli: `carri.parti({ da, a, tipo, casata })`, proposta al cardine).
-- **Eventi casuali, secondo giro**: alle porte dei villaggi (mulino, ovile), eventi legati alla stima delle casate, a
-  piedi nella Scena fuori dai luoghi (da concordare con G2).
+- **Eventi casuali, secondo giro, resto**: a piedi nella Scena fuori dai luoghi (con G2: aggancio nella Scena).
+
+### Libro delle Cronache: frasi degli incarichi (6/12/2026)
+
+Campo facoltativo `libro: { riuscito, fallito, peso? }` nel catalogo; il Libro di G6 (js/libro.js) lo legge con
+`Incarichi.def(id).libro`. Una frase per esito, al passato remoto, solo ciò che il cavaliere ha visto; segnaposti {K}, {L},
+{A} (anche {A:di}, {A:a}…). Entra nel Libro chi ha peso ≥ 4: rischio + 2 se committente casata + 1 per consiglio e
+mediazione, oppure `peso` forzato. Le trame non passano da qui. Verifica: sezione 1 (segnaposti, {K}, peso ≥ 4).
+
+| Peso | Incarichi con le frasi |
+|---|---|
+| calcolato (committente casata) | errante.razzia, sfida, dispaccio, confine, tributo, leva, consiglio, lettera, parola, corteo, assedio |
+| forzato a 4 | errante.pellegrino, capitano, compagnia, mulini, pozzi, testimone, battaglia, razziati, carestia |
+
+Restano fuori, come lavori e piccole commissioni: tutti i veglia.*, errante.debito, erbe, lupi, scorta, carroRubato, reliquia,
+chiusa, reduci, lezione, caccia, covolupi, covotetto, passaggio, barcaiolo.
+
+### Eventi alle porte della rocca (dopo #530, 6/12/2026)
+
+kind 'porta', `where.porte` = tipo dell'edificio (`PORTE_ROCCA` in events_loc.js: main.js dà alla porta il suo tipo come
+ruolo). `ev.guida` = usanza spiegata la prima volta (guida.js: `rocca.caccia`, `rocca.riscatto`). `ctx.raccontaNotizia(chi)`
+(main.js): una notizia vera che si sa nel luogo, o null (allora una riga di colore). Verifica: sezione 8, con e senza
+guerra della casata e notizia.
+
+| Evento | Porta | Quando | Scelte |
+|---|---|---|---|
+| `porta.canile.caccia` | canile | giorno | battuta (serve cavallo; tempo 5 h, Forza −12; 50 % stima +1); no. Usanza `rocca.caccia` |
+| `porta.canile.cucciolo` | canile | — | addestrarlo (4 h, Forza −10, 2 oro); carezza (Volontà +4) |
+| `porta.canile.perduto` | canile | — | cercarlo (4 h, Forza −10; 60 % 3 oro e Onore +1, se no Salute −4); no |
+| `porta.falconiera.falco` | falconiera | giorno | seguirlo (3 h, Forza −8; 50 % 3 oro e stima +1); no. Usanza `rocca.caccia` |
+| `porta.falconiera.guanto` | falconiera | — | il guanto (75 % Volontà +8, se no Salute −3); guardare (Volontà +3) |
+| `porta.caserma.reclute` | caserma | giorno | fino a sera (6 h, Forza −14, 4 oro, stima +1); un'ora (Forza −5, 1 oro); no |
+| `porta.caserma.sfida` | caserma | — | posta 3 oro (Forza −8; 55 % +3 oro e Volontà +6, se no −3 oro, Salute −3); rifiutare (Volontà −2) |
+| `porta.caserma.fronte` | caserma | casata del luogo in guerra | ascoltare (notizia); da bere (2 oro, notizia, Volontà +5); no |
+| `porta.prigione.grata` | prigione | — | avvisare la moglie (Onore +1; 25 % stima −1); la guardia (1 oro, Onore −1); no (Volontà −3) |
+| `porta.prigione.riscatto` | prigione | — | 8 oro (Onore +1); intercedere (40 % Onore +1); no. Usanza `rocca.riscatto` |
+| `porta.prigione.pane` | prigione | — | pane dallo zaino (Onore +1); pasto (2 oro, Onore +1); no |
+| `porta.lavatoio.voci` | lavatoio | giorno | ascoltare (notizia); strizzare (Forza −4, notizia); no |
+| `porta.lavatoio.di.te` | lavatoio | — | inchino (Volontà +5); niente (Volontà −3) |
+| `porta.granaio.carro` | granaio | giorno | scaricare (2 h, Forza −10, 2 oro); no |
+| `porta.granaio.gatti` | granaio | — | riposare (Forza +4); uscire |
+| `porta.magazzino.conti` | magazzino | — | contare (Volontà −4, 2 oro); no |
+| `porta.cisterna.acqua` | cisterna | — | bere (Forza +5, Volontà +2); proseguire |

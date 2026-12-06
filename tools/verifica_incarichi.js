@@ -126,7 +126,10 @@ function contesto(def, extra) {
     // Lotto 8: la casata A è alleata della C, che ha la sede a 6 km.
     // Lotto 8: un approdo a 1,5 km, l'altra riva a 800 m d'acqua.
     trovaApprodo: () => ({ x: 1500, z: 0, tipo: 'approdo', id: '0.a', passaggio: 'traghetto', altra: { x: 1500, z: 800, tipo: 'approdo', id: '0.b' } }),
-    alleatiDi: (id) => (id === 'casata.A' ? ['casata.C'] : []), sedeDi: (id) => (id === 'casata.C' ? { id: 'L9', x: 6000, z: 0 } : null),
+    alleatiDi: (id) => (id === 'casata.A' ? ['casata.C'] : []),
+    // Lotto 8: la casata A ha un altro castello a 9 km, collegato da strade da carro.
+    luoghiDi: (id) => (id === 'casata.A' ? [{ id: 'L1', x: 0, z: 0 }, { id: 'L7', x: 9000, z: 0 }] : []),
+    corteoPossibile: () => true, nomeLuogo: (id) => (id === 'L7' ? 'Castel Prova' : null), sedeDi: (id) => (id === 'casata.C' ? { id: 'L9', x: 6000, z: 0 } : null),
   }), extra || {});
 }
 
@@ -152,6 +155,26 @@ function struttura(def) {
   if (!(def.rischio >= 1 && def.rischio <= 5)) err(id, 'rischio da 1 a 5 mancante');
   if (def.committente && def.committente !== 'casata') err(id, `committente sconosciuto «${def.committente}»`);
   if (def.genere && !Incarichi.GENERI.includes(def.genere)) err(id, `genere sconosciuto «${def.genere}»`);
+  // Libro delle Cronache (G6, js/libro.js legge def.libro): una frase per esito, segnaposti {K} {L} {A}; facoltativo.
+  // Entra nel Libro chi ha peso ≥ 4: forzato, o rischio + 2 (committente casata) + 1 (consiglio, mediazione).
+  const lb = def.libro;
+  if (lb) {
+    if (def.arco) err(id, 'libro: le trame entrano nel Libro dai capitoli (data/archi.js), non da qui');
+    if (lb.peso != null && !(lb.peso >= 0 && lb.peso <= 10)) err(id, 'libro.peso da 0 a 10');
+    const peso = lb.peso ?? (def.rischio + (def.committente === 'casata' ? 2 : 0) + (['consiglio', 'mediazione'].includes(def.genere) ? 1 : 0));
+    if (peso < 4) err(id, `libro: frasi scritte ma peso ${peso} < 4, nel Libro non entrano`);
+    for (const k of ['riuscito', 'fallito']) {
+      const f = lb[k];
+      if (typeof f !== 'string' || !f) { err(id, `libro.${k}: manca la frase`); continue; }
+      for (const m of f.match(/\{[^}]*\}/g) || []) {
+        const [x, prep] = m.slice(1, -1).split(':');
+        if (!['K', 'L', 'A'].includes(x) || (prep && (x !== 'A' || !['di', 'a', 'da', 'per', 'contro', 'con', 'fra', 'su', 'in'].includes(prep)))) err(id, `libro.${k}: segnaposto sconosciuto ${m}`);
+        if (x === 'A' && def.committente !== 'casata') err(id, `libro.${k}: ${m} senza committente casata`);
+      }
+      if (!f.includes('{K}')) err(id, `libro.${k}: frase senza il cavaliere {K}`);
+      if (!/[.!?]$/.test(f)) err(id, `libro.${k}: frase senza punto finale`);
+    }
+  }
   const o = def.offerta && def.offerta.dove;
   if (def.arco) {
     if (!['campagna', 'profezia'].includes(def.arco)) err(id, `arco sconosciuto «${def.arco}»`);
@@ -190,6 +213,17 @@ function struttura(def) {
     if (t.dove && t.dove.luogo === 'alleato' && !(t.dove.porta && conAlleato)) err(id, `tappa ${tid}: «luogo: alleato» vuole una porta e offerta.alleato`);
   }
   if (conAlleato && !Object.values(tappe).some(t => t.dove && t.dove.luogo === 'alleato')) err(id, 'offerta.alleato senza una tappa alla sede dell\'alleata');
+  // Lotto 8: il corteo (offerta.corteo ↔ una tappa di scorta al corteo, committente di casata).
+  const conCorteo = !!(def.offerta && def.offerta.corteo);
+  if (conCorteo && def.committente !== 'casata') err(id, 'offerta.corteo senza committente di casata');
+  if (conCorteo && !(def.offerta.corteo.entro > 0 && def.offerta.corteo.entro <= 40000)) err(id, 'offerta.corteo: serve «entro» (m), al più 40 km');
+  if (conCorteo !== Object.values(tappe).some(t => t.dove && t.dove.corteo)) err(id, 'offerta.corteo e la tappa di scorta al corteo vanno insieme');
+  for (const [tid, t] of Object.entries(tappe)) {
+    if (t.dove && t.dove.corteo && !t.dove.scorta) err(id, `tappa ${tid}: «corteo» va con «scorta»`);
+    if (t.dove && t.dove.luogo === 'corteo' && !(t.dove.porta && conCorteo)) err(id, `tappa ${tid}: «luogo: corteo» vuole una porta e offerta.corteo`);
+    if (t.tratto != null && !(t.dove.scorta && t.tratto >= 1000 && t.tratto <= 8000 && t.esiti && t.esiti.tratto)) err(id, `tappa ${tid}: «tratto» (1–8 km) va con la scorta e l'esito «tratto»`);
+  }
+  if (!conCorteo && JSON.stringify(def, (k, v) => (typeof v === 'function' ? undefined : v)).includes('{metaCorteo}')) err(id, '{metaCorteo} senza offerta.corteo');
   for (const t0 of [].concat(def.inizio)) {
     if (!tappe[t0]) err(id, `tappa d'inizio «${t0}» inesistente`);
     else if (tappe[t0].dove.qui) err(id, 'una tappa d\'inizio non può essere «qui»');
@@ -209,10 +243,11 @@ function struttura(def) {
     if (dove.notizia && !(def.offerta && def.offerta.notizia)) err(id, `tappa ${tid}: va al luogo di una notizia, ma l'offerta non ne chiede una`);
     if (dove.scorta) {
       const e = t.esiti || {};
-      const servono = ['arrivato', 'sparito', 'abbandonato', 'ricomincia', ...(dove.insegui ? ['raggiunto'] : [])];
+      // Lotto 8: il corteo non «ricomincia» (rinasce da sé dopo un caricamento).
+      const servono = ['arrivato', 'sparito', 'abbandonato', ...(dove.corteo ? [] : ['ricomincia']), ...(dove.insegui ? ['raggiunto'] : [])];
       for (const k of servono) if (!e[k]) err(id, `tappa ${tid}: la scorta non dice dove va con «${k}»`);
       for (const [k, d] of Object.entries(e)) {
-        if (![...servono, ...(dove.insegui ? [] : ['agguato'])].includes(k)) err(id, `tappa ${tid}: esito di scorta sconosciuto «${k}»`);
+        if (![...servono, ...(dove.insegui ? [] : ['agguato']), ...(t.tratto ? ['tratto'] : [])].includes(k)) err(id, `tappa ${tid}: esito di scorta sconosciuto «${k}»`);
         if (!FINI.has(d) && !tappe[d]) err(id, `tappa ${tid}: esito «${k}» verso «${d}» inesistente`);
       }
       if (e.ricomincia && tappe[e.ricomincia] && !tappe[e.ricomincia].dove.carro) err(id, `tappa ${tid}: «ricomincia» deve tornare a una tappa che trova un carro`);
@@ -578,6 +613,9 @@ async function mondi(semi) {
         base.guerraDi = (id) => { const r = f.rivali(id)[0]; return r ? { id: 'g.' + id, contro: r } : null; };
         // Lotto 8: alleanze e sedi vere (come sedeDiCasata in main.js).
         base.alleatiDi = (id) => f.alleati(id);
+        // Lotto 8: i castelli della casata; le strade da carro le sa solo carri3d.js: qui basta la rete di viaggio.
+        base.luoghiDi = (id) => (f.perId.get(id)?.rocche ?? []).map(n => carta.luoghi.find(q => q.id === n)).filter(Boolean).map(l => ({ id: 'l' + l.id, x: l.x, z: l.z }));
+        base.corteoPossibile = (a, b) => raggiungibile(a, b);
         base.trovaApprodo = (entro, da) => Incarichi.approdoVicino(carta.traghetti, entro, da, (q) => raggiungibile(da, q));
         base.sedeDi = (id) => { const c = f.perId.get(id), l = c && carta.luoghi.find(q => q.id === c.sede); return l ? { id: 'l' + l.id, x: l.x, z: l.z } : null; };
         // G4: il fatto di una notizia nel luogo abitato più vicino oltre 1,5 km (le casate di lì e di qui coinvolte).
@@ -606,6 +644,7 @@ async function mondi(semi) {
           if (t.dove.notizia) mete.push(Incarichi._notiziaPer(def, ctx));
           if (t.dove.covo) mete.push(Incarichi.covoVicino(ctx, t.dove.entro, luogo));
           if (t.dove.luogo === 'alleato') mete.push(Incarichi.chiPer(def, ctx).alleato.sede);
+          if (t.dove.corteo) mete.push(Incarichi.chiPer(def, ctx).corteo.a);
           if (t.dove.approdo === true) { const ap = ctx.trovaApprodo(t.dove.entro, luogo); mete.push(ap); if (Object.values(def.tappe).some(u => u.dove.approdo === 'altra')) mete.push(ap.altra); }
           if (t.dove.porta && t.dove.luogo === 'partenza') mete.push(p);
         }
@@ -673,8 +712,9 @@ function salvataggioMondoCambiato(carta, seme, p, raggiungibile) {
 // ─── 8. Eventi casuali ───────────────────────────────────────────────────────
 const LIMITI_CASUALI = { oro: 12, onore: 1, salute: -16, forza: -15 };
 function eventiCasuali() {
-  const ruoli = new Set(['ovile', ...Object.values(G('VEGLIA_EDIFICI')).map(x => x.slice('veglia.'.length))]);
-  const evs = Events.registry.filter(e => e.kind === 'porta' || e.kind === 'sonno' || e.kind === 'nemica' || e.kind === 'traditore');
+  const ruoli = new Set(['ovile', ...Object.values(G('VEGLIA_EDIFICI')).map(x => x.slice('veglia.'.length)), ...G('PORTE_ROCCA')]);
+  const usanze = new Set(G('GUIDA_VOCI').map(v => v.id));
+  const evs = Events.registry.filter(e => ['porta', 'sonno', 'nemica', 'traditore', 'scena'].includes(e.kind));
   const stati = [];
   for (const oro of [0, 2, 3, 6, 12, 40]) for (const cav of [false, true]) for (const zaino of [[], ['Pane e formaggio', 'Bende di lino'], 'pieno'])
     stati.push({ oro, cav, zaino });
@@ -683,12 +723,23 @@ function eventiCasuali() {
     const id = ev.id;
     if (!ev.title || !ev.text) err(id, 'titolo o testo mancante');
     if (!ev.options || ev.options.length < 2) err(id, 'meno di due scelte');
+    if (ev.guida && !usanze.has(ev.guida)) err(id, `usanza sconosciuta: ${ev.guida}`);
     if (ev.kind === 'porta') {
       for (const r of ev.where?.porte || []) if (!ruoli.has(r)) err(id, `porta sconosciuta: ${r}`);
       if (!ev.where?.porte?.length) err(id, 'nessuna porta');
       for (const l of ev.where?.luoghi || []) if (!['borgo', 'villaggio', 'monastero'].includes(l)) err(id, `luogo sconosciuto: ${l}`);
+      // Secondo giro: where.siti (mulino, ovile) e where.stima = [min, max] (−5…+5), con la condition che la guarda.
+      for (const x of ev.where?.siti || []) if (!['mulino', 'ovile', 'villaggio'].includes(x)) err(id, `sito sconosciuto: ${x}`);
+      const st = ev.where?.stima;
+      if (st && !(Array.isArray(st) && st.length === 2 && st[0] >= -5 && st[1] <= 5 && st[0] <= st[1])) err(id, 'where.stima: [min, max] fra −5 e +5');
+      if (st && !ev.condition) err(id, 'where.stima senza condition');
     } else if (ev.kind === 'sonno') { for (const d of ev.where?.dove || []) if (!['taverna', 'fienile'].includes(d)) err(id, `sonno: posto sconosciuto ${d}`); }
     else if (ev.kind === 'traditore') { if (ev.where) err(id, 'traditore: niente filtri where'); }
+    // Secondo giro: eventi nella Scena fuori dai luoghi (aggancio di G2 in main.js); where.biomes, codici World.BIOME.
+    else if (ev.kind === 'scena') {
+      for (const k of Object.keys(ev.where || {})) if (k !== 'biomes') err(id, `scena: filtro sconosciuto ${k}`);
+      for (const b of ev.where?.biomes || []) if (![1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12].includes(b)) err(id, `scena: bioma sconosciuto ${b}`);
+    }
     else for (const k of Object.keys(ev.where || {})) if (!['riconosciuto', 'insegne'].includes(k)) err(id, `terra nemica: filtro sconosciuto ${k}`);
     if (!ev.cooldown) avvisi.push(`${id}: senza cooldown`);
     const nemici = [];
@@ -701,6 +752,11 @@ function eventiCasuali() {
     // contratto aperto al posto del signore.
     const padroni = [{ signore: 'casata.S', committente: null }, { signore: null, committente: 'casata.C' }, { signore: null, committente: null }];
     const fazioni = ev.kind === 'traditore' ? ['lama', 'ombra', 'conoscitore'].flatMap(tipo => [0, 1, 2].map(grado => ({ traditore: { id: 'ex.1', nome: 'Berto', tipo, grado } })))
+      : ev.kind === 'scena' ? [true, false].map(v => ({ scenaStrada: v }))
+      // Porte della rocca: con e senza casata, in guerra o no, con e senza una notizia da raccontare.
+      : ev.where?.porte?.some(r => G('PORTE_ROCCA').includes(r)) ? [true, false].flatMap(guerra => [true, false].map(notizia => ({
+        casata: { id: 'casata.Q', nome: 'Casata del Luogo' }, signore: null, committente: null, guerraProva: guerra, notiziaProva: notizia })))
+      : ev.where?.stima ? [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5].map(v => ({ casata: { id: 'casata.Q', nome: 'Casata del Luogo' }, signore: null, committente: null, stimaProva: v }))
       : ev.kind !== 'nemica' ? [null] : [true, false].flatMap(insegne => padroni.map(p => ({
       casata: { id: 'casata.N', nome: 'Casata Nemica' }, ...p, insegne, terraNemica: true, moltiplicatoreOstili: insegne ? 3 : 1.5,
       riconoscimento: insegne ? 1 : 0.3, porteChiuse: insegne })));
@@ -710,9 +766,22 @@ function eventiCasuali() {
       Knight.oro = st.oro;
       if (st.cav) { Knight.cavallo = G('Items').makeMount('ronzino'); Knight.inSella = true; }
       Knight.zaino = st.zaino === 'pieno' ? Array(Knight.postiZaino()).fill('Torcia') : [...st.zaino];
-      const extra = !fz ? {} : fz.traditore ? fz : { fazione: fz };
+      const extra = !fz ? {} : fz.traditore ? fz : fz.scenaStrada != null ? {} : { fazione: fz };
+      if (fz && fz.scenaStrada != null) {
+        if (ev.inSella === false && st.cav) continue;
+        extra.scena = { bioma: (ev.where?.biomes || [1])[0], momento: ora < 4 ? 'giorno' : ora === 4 ? 'sera' : 'notte',
+          vicinoStrada: fz.scenaStrada, strada: { d: fz.scenaStrada ? 10 : 400, classe: fz.scenaStrada ? 'carrareccia' : '' }, inSella: st.cav, x: 0, z: 0 };
+      }
+      if (fz && fz.stimaProva != null) Knight.reputazione = [{ id: fz.casata.id, nome: fz.casata.nome, val: fz.stimaProva }];
+      if (fz && fz.guerraProva != null) {
+        extra.guerraDi = () => (fz.guerraProva ? { id: 'guerra.1', contro: 'casata.R' } : null);
+        extra.nomeCasata = (cid) => (cid === 'casata.R' ? 'Casata Rivale' : cid);
+        extra.raccontaNotizia = () => (fz.notiziaProva ? 'Si dice che al guado sia passato un esercito.' : null);
+      }
+      if (ev.where?.siti) extra.luogo = { id: 's1', tipo: 'villaggio', sito: ev.where.siti[0] };
       const ctx = Events._ctx(extra);
       if (ev.condition && !ev.condition(ctx)) continue;
+      if (fz && fz.stimaProva != null && (fz.stimaProva < ev.where.stima[0] || fz.stimaProva > ev.where.stima[1])) err(id, `si presenta con la stima ${fz.stimaProva}, fuori da where.stima`);
       if (fz && !fz.traditore && ev.where?.insegne != null && ev.where.insegne !== fz.insegne) continue;
       if (typeof ev.text === 'function') ev.text(ctx);
       for (const o of ev.options) testo(o.text, ctx);
@@ -853,6 +922,17 @@ function seguitoIncarichi() {
       const r = def.ricompensa || {};
       if (r.insegna && sg.insegnati !== r.insegna) err(def.id, `l'apprendista non cresce di ${r.insegna} (${sg.insegnati})`);
       if (r.covo && !(sg.doni.length === 1 && sg.doni[0].id === 'covo.1')) err(def.id, 'il dono non arriva al covo');
+      // Covo perso con l'incarico aperto: si annulla senza costi (Incarichi.coviPersi, ogni 15 s in main.js).
+      if (alCovo) {
+        Incarichi.reset();
+        const sg2 = seguitoProva(), ctx2 = contesto(def, { seguito: sg2 }), oro0 = Knight.oro;
+        const ist2 = Incarichi.accetta(def.id, ctx2);
+        if (Incarichi.coviPersi(ctx2).length) err(def.id, 'coviPersi annulla con il covo ancora suo');
+        sg2.covo = () => null;
+        const via = Incarichi.coviPersi(ctx2);
+        if (!(via.length === 1 && via[0].id === def.id && !Incarichi.attivi.includes(ist2) && Knight.oro === oro0
+          && Incarichi.chiusi.at(-1).esito === 'annullato')) err(def.id, 'con il covo perso l\'incarico non si annulla senza costi');
+      }
       righe.push(`${def.id}: ${def.serveApprendista ? `apprendista +${r.insegna || 0}` : ''}${alCovo ? `covo ${JSON.stringify(r.covo || {})}` : ''}`);
     }
   } finally { Incarichi._inFinestra = fw; Incarichi.reset(); }
@@ -917,6 +997,48 @@ function approdiIncarichi() {
   return [`Approdi: ${righe.join(', ')}${errori.length > n0 ? ' (ERRORI)' : ''}`];
 }
 
+// ─── 14. Lotto 8: il corteo del signore ──────────────────────────────────────────────────────────────────────────
+// Senza un altro castello raggiungibile non si offre; la chiave del corteo; finché il corteo non c'è si aspetta;
+// 'perduto' → sparito; un incarico chiuso male mette la chiave fra i cortei da far sparire.
+function corteoIncarichi() {
+  const righe = [], n0 = errori.length;
+  const fw = Incarichi._inFinestra; Incarichi._inFinestra = () => true;
+  try {
+    for (const def of Object.values(Incarichi.catalogo).filter(d => d.offerta && d.offerta.corteo)) {
+      preparaFase(def.fase, STATI_FASE[def.fase].at(-1)); defCorrente = def; oraOfferta();
+      if (!Incarichi.offribile(def, contesto(def))) { err(def.id, 'non si offre neanche con un altro castello'); continue; }
+      if (Incarichi.offribile(def, contesto(def, { corteoPossibile: () => false }))) err(def.id, 'si offre senza strade da carro');
+      if (Incarichi.offribile(def, contesto(def, { luoghiDi: () => [{ id: 'L1', x: 0, z: 0 }] }))) err(def.id, 'si offre senza un altro castello');
+      const ctx = contesto(def), ist = Incarichi.accetta(def.id, ctx);
+      if (!ist || !ist.corteo || ist.corteo.a.id !== 'L7' || typeof ist.carro !== 'string') { err(def.id, 'accetta: corteo e chiave'); continue; }
+      if (!Incarichi.testo(def.offerta.testo, Incarichi.chiPer(def, ctx)).includes('Castel Prova')) err(def.id, '{metaCorteo} non diventa il nome della meta');
+      const tid = Incarichi.scortaDi(ist);
+      if (Incarichi.scortaTick(ist, { esito: null, metri: Infinity, distanza: Infinity }, ctx) !== null || Incarichi.scortaDi(ist) !== tid) err(def.id, 'senza corteo la scorta non aspetta');
+      Incarichi.scortaTick(ist, { esito: 'in viaggio', metri: 9000, distanza: 20 }, ctx);
+      if (ist.metri0 !== 9000) err(def.id, 'la strada del corteo non è misurata al primo passo');
+      // Con «tratto»: l'agguato non prima di metà tratto; finito il tratto, la tappa del tratto; la porta della meta.
+      const tv = def.tappe[tid];
+      if (tv.tratto) {
+        const salva = JSON.parse(JSON.stringify(ist));
+        ist.agguatoPrevisto = false;
+        if (Incarichi.scortaTick(ist, { esito: 'in viaggio', metri: 9000 - tv.tratto / 2 + 10, distanza: 20 }, ctx)) err(def.id, 'agguato prima di metà tratto');
+        if (Incarichi.scortaTick(ist, { esito: 'in viaggio', metri: 9000 - tv.tratto, distanza: 20 }, ctx) !== 'tratto') err(def.id, 'finito il tratto non succede niente');
+        const [tm] = Object.entries(def.tappe).find(([, t]) => t.dove.luogo === 'corteo') || [];
+        if (!tm || !Incarichi.tappeAllaPorta('palazzo', { id: 'L7', x: 9000, z: 0 }).length && !ist.aperte.length) err(def.id, 'manca la porta della meta');
+        if (tm && Incarichi.metaDi(ist, tm)?.id !== 'L7') err(def.id, 'la porta della meta non è il castello del corteo');
+        Object.assign(ist, salva);
+      }
+      const chiave = ist.carro;
+      Incarichi.scortaTick(ist, { esito: 'perduto', metri: 5000, distanza: 20 }, ctx);
+      if (Incarichi.attivi.includes(ist) || !Incarichi.corteiPerduti.includes(chiave)) err(def.id, 'corteo perduto: l\'incarico non fallisce o il corteo non sparisce');
+      Incarichi.corteiPerduti.length = 0;
+      righe.push(def.id);
+      Incarichi.reset();
+    }
+  } finally { Incarichi._inFinestra = fw; Incarichi.reset(); Incarichi.corteiPerduti.length = 0; }
+  return [`Corteo: ${righe.join(', ')}${errori.length > n0 ? ' (ERRORI)' : ''}`];
+}
+
 // ─── Esecuzione ──────────────────────────────────────────────────────────────
 (async () => {
   const { gradoDi } = await import(path.join(RADICE, 'js/mondo/fazioni.js'));
@@ -950,6 +1072,7 @@ function approdiIncarichi() {
   righe.push(...seguitoIncarichi());
   righe.push(...alleatiIncarichi());
   righe.push(...approdiIncarichi());
+  righe.push(...corteoIncarichi());
   const cas = eventiCasuali();
   righe.push('', ...risalita());
   if (MONDI) righe.push(...await mondi(MONDI.split(',').map(Number)));

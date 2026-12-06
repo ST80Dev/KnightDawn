@@ -347,6 +347,12 @@ export function coloreStrada(carta, stagione = 0) {
 // Pareti nette (passo 3 della landa): fra questi coseni della pendenza della faccia (≈ 50° e 40°) la luce passa dalla
 // normale per vertice a quella della faccia.
 const PARETI = { coseno: [0.643, 0.766] };
+// Pareti lisce (segnalato dall'utente nelle gole: «triangoli alternati chiaro/scuro, colonne verticali a fette»). Dentro
+// la parete (normale per vertice oltre ~30–40°: `dentro`, coseni) la luce resta quella per vertice, liscia; la luce della
+// faccia vale solo all'orlo, dove la parete stacca dal ripiano. Normali per vertice sul ripido da ±2 celle (`larga`,
+// tangenti della pendenza fine fra cui si passa da ±1 a ±2 celle). Roccia a strati con la quota: spessori `strati` m
+// (due rumori), piegati di ±`piega` m dal rumore largo, contrasto `contrasto`; solo dove la normale scende sotto `dove`.
+const PARETI_LISCE = { dentro: [0.766, 0.866], larga: [0.84, 1.43], strati: [2.5, 9], piega: 6, contrasto: 0.32, dove: [0.82, 0.6] };
 
 export const SUOLO = {
   periodo: 8192,
@@ -417,6 +423,12 @@ export const suoloProva = () => SUOLO_PROVA;
 // Variazione leggera sopra il colore cotto (rumori 0,5–4 m, nessun motivo ripetuto): colore fino a `fine` m (sfuma da
 // `sfuma`), rilievo della luce fino a `rilievo`.
 const GRANA = { sfuma: 16, fine: 30, rilievo: [5, 14] };
+// Stessa prova, da lontano (richiesta dell'utente: «troppe macchie più scure nel chiaro e nel verde; meglio ombreggiature
+// coerenti col terreno, più nette»): `macchie` scala le variazioni di colore cotte (ottave del dettaglio, terra nuda,
+// chiazze ocra e cupe, luminosità a 4 m); `esposizione`: quanto la luce del sole sul pendio rispetto al piano scurisce o
+// schiarisce il colore (in più dell'illuminazione normale); `valle`: scurimento massimo nei fondovalle, da `conca` m
+// sotto la media dei dintorni (raggio `raggio` m).
+const MACCHIE = { macchie: 0.4, esposizione: 0.55, valle: 0.16, conca: [1.5, 9], raggio: 40 };
 
 export function materialeSuolo(cx, cz, mezzo = 1e9) {
   const P = SUOLO.periodo;
@@ -424,7 +436,7 @@ export function materialeSuolo(cx, cz, mezzo = 1e9) {
   // Anelli dell'orizzonte (chiamati senza `mezzo`, da orizzonte.js): oltre 1 km i rumori sotto i 32 m, la lettiera, la
   // terra nuda e il bordo frastagliato della neve non si vedono ma costavano quanto nel blocco (misura: gli anelli
   // pesavano più del blocco). Modalità ridotta SUOLO_LONTANO.
-  if (mezzo >= 1e8) mat.defines = { SUOLO_LONTANO: '' };
+  if (mezzo >= 1e8) mat.defines = SUOLO_PROVA ? { SUOLO_LONTANO: '', SUOLO_GRANA: '' } : { SUOLO_LONTANO: '' };
   else if (SUOLO_PROVA) mat.defines = { SUOLO_GRANA: '' };
   const uniformi = {
     uOrigine: { value: new THREE.Vector2(((cx % P) + P) % P, ((cz % P) + P) % P) },
@@ -444,6 +456,9 @@ export function materialeSuolo(cx, cz, mezzo = 1e9) {
     // vegetazione3d.js tramite mat.userData.uniformi; negli anelli restano spente.
     uOmbre: { value: TEXTURE_NERA },
     uPiede: { value: TEXTURE_NERA },
+    // Contatto oggetti–terreno (prova, `&suolo=prova`): lettiera (r) e terra scura (g) ai piedi degli oggetti; con il
+    // define SUOLO_CONTATTO, che mette vegetazione3d.js. Letta solo nel colore (quindi nella cottura).
+    uContatto: { value: TEXTURE_NERA },
     uOmbreForza: { value: new THREE.Vector2(0, 0) },
     // Prestazioni (docs/PRESTAZIONI.md, passo 3): colore del blocco «cotto» in una texture al caricamento (cuociSuolo).
     uCotto: { value: TEXTURE_NERA },
@@ -471,7 +486,8 @@ varying vec3 vBase;
 varying vec4 vStrati;
 varying vec2 vMondo;
 varying vec2 vLocCotto;
-varying float vPareti;`)
+varying float vPareti;
+varying float vQuota;`)
       .replace('#include <project_vertex>', `#include <project_vertex>
   vPareti = clamp(2.0 - length(normal), 0.0, 1.0);   // normale lunga 2: raccordo della maglia fine, niente luce di faccia
   vBase = base;
@@ -479,7 +495,8 @@ varying float vPareti;`)
   vSuolo = aSuolo;
   vCampi = aCampi;
   vMondo = (modelMatrix * vec4(transformed, 1.0)).xz + uOrigine;
-  vLocCotto = transformed.xz;`);
+  vLocCotto = transformed.xz;
+  vQuota = (modelMatrix * vec4(transformed, 1.0)).y;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform vec3 uRoccia;
@@ -495,11 +512,13 @@ uniform vec2 uCentro;
 uniform float uMezzo;
 uniform sampler2D uOmbre;
 uniform sampler2D uPiede;
+uniform sampler2D uContatto;
 uniform vec2 uOmbreForza;
 uniform sampler2D uCotto;
 varying vec3 vBase;
 varying vec4 vStrati;
 varying vec2 vMondo;
+varying float vQuota;
 varying vec2 vLocCotto;
 varying vec4 vSuolo;
 varying vec4 vCampi;
@@ -572,6 +591,20 @@ float sogliaSuolo(float x) {
     vec3 c = pow(cotto.rgb, vec3(2.2));
     kdNeve = clamp((cotto.a - 0.5) * 2.0, 0.0, 1.0);
     kdPrato = clamp((0.5 - cotto.a) * 2.0, 0.0, 1.0);
+#ifndef SUOLO_LONTANO
+    {
+      // Roccia a strati con la quota (PARETI_LISCE): il colore cotto è visto dall'alto e su una parete quasi verticale si
+      // stira in colonne; qui, solo dove il pendio è ripido e c'è roccia, bande orizzontali irregolari (spessori di
+      // ${PARETI_LISCE.strati[0]} e ${PARETI_LISCE.strati[1]} m, piegate dal rumore largo), calcolate al momento.
+      float nY = (vec4(normalize(vNormal), 0.0) * viewMatrix).y;
+      float wS = smoothstep(${PARETI_LISCE.dove[0].toFixed(2)}, ${PARETI_LISCE.dove[1].toFixed(2)}, nY) * smoothstep(0.3, 0.6, vStrati.x) * (1.0 - kdNeve);
+      if (wS > 0.01) {
+        float q = vQuota + (rumoreSuolo(vMondo + 71.0, 32.0) - 0.5) * ${(2 * PARETI_LISCE.piega).toFixed(1)};
+        float st = rumoreSuolo(vec2(q, 13.7 + dot(vMondo, vec2(0.013, 0.009))), ${PARETI_LISCE.strati[0].toFixed(1)}) * 0.6 + rumoreSuolo(vec2(q, 41.3 + dot(vMondo, vec2(-0.007, 0.011))), ${PARETI_LISCE.strati[1].toFixed(1)}) * 0.4;
+        c *= 1.0 + ${PARETI_LISCE.contrasto.toFixed(2)} * (st - 0.5) * 2.0 * wS;
+      }
+    }
+#endif
 #if defined(SUOLO_GRANA) && !defined(SENZA_RILIEVO)
     {
       // Terreno vicino (&suolo=prova): il colore cotto è a ~1 m per pixel e sotto i piedi sembrava una superficie liscia.
@@ -622,6 +655,20 @@ float sogliaSuolo(float x) {
         c *= 1.0 - max(om, pi);
       }
     }
+#if defined(SUOLO_GRANA) && NUM_DIR_LIGHTS > 0
+    {
+      // Prova (MACCHIE.esposizione): ombreggiatura legata alla forma del terreno. Il pendio al sole schiarisce e quello in
+      // ombra scurisce rispetto al piano (il piano resta com'era, a ogni ora): luce più netta sui versanti.
+      vec3 dirL = vec3(0.0);
+      for (int i = 0; i < NUM_DIR_LIGHTS; i++) dirL += directionalLights[i].direction * dot(directionalLights[i].color, vec3(0.333));
+      float fL = length(dirL);
+      if (fL > 1e-4) {
+        dirL /= fL;
+        float dN = dot(normalize(vNormal), dirL) - dot(viewMatrix[1].xyz, dirL);
+        c *= clamp(1.0 + ${MACCHIE.esposizione.toFixed(2)} * dN, 0.6, 1.3);
+      }
+    }
+#endif
     diffuseColor.rgb = c;
   }
 #else
@@ -640,6 +687,12 @@ ${ottaveGLSL(SUOLO.dettaglio.filter(([sc]) => sc >= 32), 'dettaglio')}
 ${ottaveGLSL(SUOLO.bordo, 'bordo')}
 ${ottaveGLSL(SUOLO.dettaglio, 'dettaglio')}
 ${ottaveGLSL(SUOLO.venature, 'venature')}
+#endif
+#ifdef SUOLO_GRANA
+    const float MACCHIE = ${MACCHIE.macchie.toFixed(2)};                // prova: macchie di colore ridotte (MACCHIE)
+    dettaglio *= MACCHIE;
+#else
+    const float MACCHIE = 1.0;
 #endif
     float roccia = sogliaSuolo(vStrati.x + bordo);
     vec3 cRoccia = mix(uRoccia, uRocciaScura, clamp(vStrati.w + venature, 0.0, 1.0)) * vStrati.z;
@@ -662,7 +715,7 @@ ${ottaveGLSL(SUOLO.venature, 'venature')}
         float r1 = rumoreSuolo(p, 32.0), r2 = rumoreSuolo(p, 8.0);
         float r3 = dist < 400.0 ? rumoreSuolo(p, 2.0) : 0.5, r4 = 1.0 - r1;
         float terra = smoothstep(0.62, 0.78, r1 * 0.6 + r2 * 0.4) * prato;
-        cPrato = mix(cPrato, vec3(0.19, 0.125, 0.06) * (0.8 + 0.4 * r3), terra * 0.5);
+        cPrato = mix(cPrato, vec3(0.19, 0.125, 0.06) * (0.8 + 0.4 * r3), terra * 0.5 * MACCHIE);
         if (suoloV > 0.01) {
           // Lettiera un po' meno cupa e con le chiazze chiare più marcate (richiesta dell'utente: nel bosco a Prima
           // il suolo era una massa nera unica): chiaro da 0,06 a 0,085, chiazze scure da 0,003 a 0,006 e meno estese.
@@ -682,6 +735,23 @@ ${ottaveGLSL(SUOLO.venature, 'venature')}
             cPrato = mix(cPrato, ghiaia, smoothstep(0.15, 0.6, ghiaiaV + 0.25 * (r2 - 0.5)) * blocco);
           }
         }
+#ifdef SUOLO_CONTATTO
+        {
+          // Contatto oggetti–terreno (prova, vegetazione3d.js CONTATTO): r = lettiera ai piedi degli alberi, g = terra
+          // scura attorno ai massi. Dalla texture uContatto del blocco, letta qui (finisce nel colore cotto).
+          vec2 dC = vMondo - uCentro;
+          dC -= ${P.toFixed(1)} * floor(dC / ${P.toFixed(1)} + 0.5);
+          vec2 uvC = dC / (2.0 * uMezzo) + 0.5;
+          vec2 kc = (uvC.x > 0.0 && uvC.y > 0.0 && uvC.x < 1.0 && uvC.y < 1.0) ? texture2D(uContatto, uvC).rg : vec2(0.0);
+          float lettC = smoothstep(0.2, 0.55, kc.r + 0.35 * (r2 - 0.5) + 0.25 * (r3 - 0.5));
+          vec3 lettK = mix(vec3(0.03, 0.02, 0.01), vec3(0.085, 0.058, 0.03), smoothstep(0.3, 0.8, r2)) * (0.7 + 0.6 * r3);
+          lettK = mix(lettK, vec3(0.014, 0.03, 0.008), smoothstep(0.62, 0.8, r4) * 0.5);    // muschio
+          cPrato = mix(cPrato, lettK, lettC * 0.85 * blocco);
+          float terC = smoothstep(0.2, 0.6, kc.g + 0.3 * (r3 - 0.5));
+          vec3 terK = mix(vec3(0.035, 0.026, 0.015), cPrato * 0.5, 0.35 + 0.3 * r2);
+          cPrato = mix(cPrato, terK, terC * 0.8 * blocco);
+        }
+#endif
         if (vSuolo.z > 0.01) {
           // Campi coltivati attorno ai luoghi (niente stagioni; disegno in PARCELLE, js/mondo/vegetazione.js, che lo
           // calcola uguale per mettere siepi e muretti). Fondi larghi una banda e lunghi 130–220 m, divisi per il lungo
@@ -800,9 +870,9 @@ ${ottaveGLSL(SUOLO.venature, 'venature')}
         if (vicinoP > 0.0 && prato > 0.01) {
           float r5 = rumoreSuolo(p, 4.0), r6 = rumoreSuolo(p + 37.0, 16.0);
           float aperto = (1.0 - vSuolo.x) * (1.0 - vSuolo.z);
-          cPrato = mix(cPrato, vec3(0.30, 0.23, 0.07), smoothstep(0.58, 0.82, r6) * 0.4 * prato * aperto * vicinoP);
-          cPrato = mix(cPrato, vec3(0.035, 0.08, 0.02), smoothstep(0.55, 0.8, r5 * 0.6 + r2 * 0.4) * 0.35 * prato * aperto * vicinoP);
-          cPrato *= mix(1.0, 0.62 + 0.76 * r5, prato * vicinoP);
+          cPrato = mix(cPrato, vec3(0.30, 0.23, 0.07), smoothstep(0.58, 0.82, r6) * 0.4 * prato * aperto * vicinoP * MACCHIE);
+          cPrato = mix(cPrato, vec3(0.035, 0.08, 0.02), smoothstep(0.55, 0.8, r5 * 0.6 + r2 * 0.4) * 0.35 * prato * aperto * vicinoP * MACCHIE);
+          cPrato *= mix(1.0, 0.62 + 0.76 * r5, prato * vicinoP * MACCHIE);
         }
 
       }
@@ -858,6 +928,8 @@ ${ottaveGLSL(SUOLO.venature, 'venature')}
     vec3 nF = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
     if (dot(nF, normal) < 0.0) nF = -nF;
     float wF = vPareti - vPareti * smoothstep(${PARETI.coseno[0].toFixed(3)}, ${PARETI.coseno[1].toFixed(3)}, (vec4(nF, 0.0) * viewMatrix).y);
+    // Pareti lisce (PARETI_LISCE.dentro): dentro la parete niente luce della faccia, solo all'orlo.
+    wF *= smoothstep(${PARETI_LISCE.dentro[0].toFixed(3)}, ${PARETI_LISCE.dentro[1].toFixed(3)}, (vec4(normal, 0.0) * viewMatrix).y);
     normal = normalize(mix(normal, nF, wF));
   }
 #endif
@@ -1052,14 +1124,22 @@ function* buildSurfaceMondo(heights, cols, rows, cell, half, colore, centro, mag
   // Il colore usa la pendenza su ~60 m (come l'orizzonte vicino): con quella fine il blocco veniva più roccioso
   // dei dintorni e si vedeva il riquadro. La luce usa le normali fini.
   const k = Math.max(1, Math.round(COLORI_MONDO.scalaPendenza / (2 * cell)));
+  const kValle = Math.max(1, Math.round(MACCHIE.raggio / cell));
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const i = r * cols + c;
       const sx = (H(c + k, r) - H(c - k, r)) / (2 * k * cell), sz = (H(c, r + k) - H(c, r - k)) / (2 * k * cell);
       // Luce: normali fini, che verso il bordo del blocco passano a quelle su ~60 m dell'orizzonte (niente riquadro).
       const bordo = smoothstep(half - 600, half, Math.max(Math.abs(c * cell - half), Math.abs(r * cell - half)));
-      const gx = ((H(c + 1, r) - H(c - 1, r)) / (2 * cell)) * (1 - bordo) + sx * bordo;
-      const gz = ((H(c, r + 1) - H(c, r - 1)) / (2 * cell)) * (1 - bordo) + sz * bordo;
+      let fx = (H(c + 1, r) - H(c - 1, r)) / (2 * cell), fz = (H(c, r + 1) - H(c, r - 1)) / (2 * cell);
+      // Pareti lisce: sul ripido la normale da ±2 celle (le pareti a gradoni di una cella davano luce a fette).
+      const wL = smoothstep(PARETI_LISCE.larga[0], PARETI_LISCE.larga[1], Math.hypot(fx, fz));
+      if (wL > 0) {
+        fx += ((H(c + 2, r) - H(c - 2, r)) / (4 * cell) - fx) * wL;
+        fz += ((H(c, r + 2) - H(c, r - 2)) / (4 * cell) - fz) * wL;
+      }
+      const gx = fx * (1 - bordo) + sx * bordo;
+      const gz = fz * (1 - bordo) + sz * bordo;
       const l = Math.hypot(gx, 1, gz);
       nor[i * 3] = -gx / l; nor[i * 3 + 1] = 1 / l; nor[i * 3 + 2] = -gz / l;
       const pend = Math.atan(Math.hypot(sx, sz)) * 180 / Math.PI;
@@ -1067,6 +1147,16 @@ function* buildSurfaceMondo(heights, cols, rows, cell, half, colore, centro, mag
       col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b;
       bas[i * 3] = S.base.r; bas[i * 3 + 1] = S.base.g; bas[i * 3 + 2] = S.base.b;
       str[i * 4] = S.roccia; str[i * 4 + 1] = S.neve; str[i * 4 + 2] = S.variazione; str[i * 4 + 3] = S.tono;
+      if (SUOLO_PROVA) {
+        // Prova (MACCHIE.valle): fondovalle un po' più scuri, da quanto il punto sta sotto la media dei dintorni. Sfuma
+        // verso il bordo del blocco (gli anelli non lo hanno).
+        const kv = kValle, h0 = heights[i];
+        const media = (H(c + kv, r) + H(c - kv, r) + H(c, r + kv) + H(c, r - kv)
+          + H(c + kv, r + kv) + H(c - kv, r - kv) + H(c + kv, r - kv) + H(c - kv, r + kv)) / 8;
+        const f = 1 - MACCHIE.valle * smoothstep(MACCHIE.conca[0], MACCHIE.conca[1], media - h0) * (1 - bordo);
+        for (let q = 0; q < 3; q++) { col[i * 3 + q] *= f; bas[i * 3 + q] *= f; }
+        str[i * 4 + 2] *= f;
+      }
     }
     if (r % RIGHE_PEZZO === RIGHE_PEZZO - 1) yield;
   }

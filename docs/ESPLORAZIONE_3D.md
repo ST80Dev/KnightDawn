@@ -1498,8 +1498,12 @@ Carta. Tavullia resta la scena di prova con il castello di M4.
    con almeno 1,7 m di scostamento dall'asse della porta, quindi il varco resta libero.
    *Popolani* (3 / 6 / 10 per borgo minore / casata / maggiore, dal 29/11/2026 8 / 16 / 26 più il mercato, vedi
    `docs/GRAFICA_3D.md`; popolani, popolane, bambini) camminano a tratti lungo
-   le strade del borgo, un po' fuori mezzeria, con soste; si fermano se davanti c'è qualcuno o il cavaliere. Chi sta
-   fermo si volta verso il cavaliere che arriva. Di notte restano fuori solo guardie e oste. Oltre 110 m non si
+   le strade del borgo, un po' fuori mezzeria. Dal 5/12/2026 (richiesta dell'utente: «sbarrano le vie, non riesco mai a
+   passare») nelle vie camminano sempre, senza soste; si fermano solo in piazza, ai banchi, sulle soglie. Chi ha il
+   cavaliere a meno di 2,2 m, o un passante davanti, si scosta verso il muro, fino a 0,4 m dal bordo della via (`ABITANTI.scosta`).
+   Fra due passanti un ingorgo dura al più 1,2 s, poi si sfiorano scostandosi. Simulazione di una via di 120 m con 36 passanti, 20 semi, cavaliere a 2,5 m/s:
+   prima bloccato (oltre 200 s), ora 48 s come a via vuota, passanti sovrapposti 0,7 %, update 0,05 ms.
+   Chi sta fermo si volta verso il cavaliere che arriva. Di notte restano fuori solo guardie e oste. Oltre 110 m non si
    disegnano né si muovono. Il cavaliere non le attraversa (ostacolo come mura e ponti). *«E: parla»*: entro 2,6 m e
    rivolti verso la persona (~45°) compare «E: parla — L'oste» e si apre una carta con una riga segnaposto; la
    persona ha la precedenza sulla porta. Prova (headless, seme 12345): 16 persone, i 6 popolani camminano 60 s
@@ -4315,6 +4319,29 @@ lontano; false se non c'è più); `carri.esito(id)` → 'in viaggio' | 'arrivato
 L'arrivo a una rocca o a un villaggio lo toglie comunque: è la fine della scorta. Provato in Node: un carro trattenuto
 resta vivo con il cavaliere a 7 km e dopo un riposo, e arriva dopo 2 ore di Scena.
 
+**Parte centrale della carreggiata** (05/12/2026, richiesta dell'utente: «sembrano nell'erba»): `CORSIA` = 0,35 in
+`carri3d.js`. La ruota esterna dei veicoli e i viandanti stanno entro il 35 % della larghezza dal centro, ciascuno sul suo
+lato: 2,45 m sulla maestra, 1,58 sulla carrareccia (dove i carri vanno quasi al centro). Misura in Node (seme 570549,
+maestra vicino al borgo): ruota esterna dal 45–47 % al 35–38 % della larghezza, viandanti dal 45 % al 31–33 %. La stessa
+regola vale per le persone di borghi e villaggi (sessione Case/Edifici).
+Sulle carrarecce chi incrocia un veicolo in senso opposto entro 25 m si sposta verso il bordo (fino a 0,63 m, 0,6 m/s)
+finché non è passato, poi torna (prova in Node, due veicoli sulla stessa carrareccia: carrozze da −0,85 m di
+sovrapposizione a +0,02 m di distanza tra le sagome, carri da −0,05 a +1,2 m).
+
+**Corteo di un incarico** (05/12/2026, «scorta del signore», sessione Incarichi, via libera del cardine):
+`carri.parti({ id, da, a, tipo, blasone })` fa partire un veicolo da un luogo a un altro scelto (`da`/`a`: id di
+`carta.luoghi`, anche `'l<n>'`, o `{ x, z }` del mondo) lungo il percorso più breve sulle strade da carro (grafo delle
+rotte: incroci e innesti a T nei due sensi; le carrarecce costano ×1,4). `id` è la chiave dell'incarico: con un id già
+vivo non fa nulla; nuovo o dopo un caricamento, il corteo nasce sul percorso nel punto più vicino al cavaliere. È
+trattenuto (non muore per la distanza né al riposo), non aspetta nessuno; la carrozza va al 90 % del passo. `blasone`
+(`casate.perId.get(id).blasone`): livrea dallo smalto del campo, crini del cavallo di scorta da quello della pezza.
+Restituisce l'id, o null se A e B non sono collegati. Poi `vicini` (id = chiave, `corteo: true`, `verso` = la meta finale
+e la strada che manca su tutto il percorso), `esito` → 'in viaggio' | 'arrivato' | 'perduto', `carri.perdi(id)` (agguato
+perso); `carri.collegati(da, a)` → sì/no senza creare veicoli (per offrire l'incarico solo dove si può). Prova fuori dalla Storia: `&corteo=A,B[,tipo]`. Misure (seme 570549, Node): percorso trovato per 34 luoghi su 35
+(il 7 non ha strade da carro entro 300 m), 0,6 ms in media e 3 ms al peggio per il calcolo; un viaggio di 46 km arriva in
+57 000 s di Scena; ripreso da un sistema nuovo a 17 m dal cavaliere. Costo in vista (headless, stessa inquadratura): una
+carrozza a 3 cavalli e scorta **+4 chiamate, +6506 triangoli**; nessuno quando non c'è un corteo.
+
 ### Viandanti a piedi (29/11/2026) — fatto, da provare
 
 > Dalla sessione cardine, deciso dall'utente: «vedere qualcosa di umano quasi sempre lungo le strade». Codice in
@@ -4332,7 +4359,7 @@ resta vivo con il cavaliere a 7 km e dopo un riposo, e arriva dopo 2 ore di Scen
   50 m (rifatto ogni 150 m di cammino) e nascono persone dove la densità le vuole, durante il gioco solo oltre 350 m;
   al più 20 vive. Misurato in Node sul seme 570549: viandanti attesi **entro 250 m** (quelli che si vedono) 3,3 vicino ai
   borghi, 1,75 vicino ai villaggi, 0,7 in campagna (attesi meno di 0,5 nel 23 % dei punti di campagna).
-- **Come camminano**: sul ciglio sinistro (0,45 m dal bordo), 1,05–1,35 m/s secondo chi sono (bambini e venditori con
+- **Come camminano**: a sinistra, nella parte centrale (dal 05/12/2026: 0,3 m dentro il limite `CORSIA`, vedi sotto), 1,05–1,35 m/s secondo chi sono (bambini e venditori con
   la gerla più lenti), più lenti in salita.
   **Andatura** (`js/3d/persone3d.js`, la stessa degli abitanti dei borghi e di chi accompagna i veicoli): ogni gamba sta a
   terra per il 60 % del ciclo con il piede fermo mentre il corpo gli passa sopra, poi torna avanti col ginocchio piegato;
@@ -5070,6 +5097,27 @@ Richiesta di STRADE-TERRENO (approvata dal cardine): fra le gambe dei tornanti r
   mulattiera oltre pmax più lunghe di 30 m un po' in più su due semi (10 → 15, 23 → 34). Tempo delle strade in Node +7–15 %
   (più tratti ritracciati in un corridoio largo). Provato anche fattore 6: più ripido sulle mulattiere di 327914 (scartato).
   `VERSIONE_GENERATORE` `+svolta-parete-1`.
+
+## Rete sfoltita: niente doppioni né scorciatoie inutili (06/12/2026) — fatto, misurato, da provare
+
+Segnalazione dell'utente: troppe strade in certe zone (seme 570549, villaggio a nord di R2 verso x 80–81,5 km, z 67–68,5
+km: quattro strade ne escono, due sono doppioni). Dopo tutte le aggiunte (anelli, rocche dirette, villaggi, strade fra
+villaggi, raccordi corti) un controllo finale (`sfoltisci`, `STRADE.carta.sfoltisci`) toglie un ramo della rete se la
+rete senza di lui ne collega già i capi con un giro ≤ 1,25× la sua lunghezza. Il giro deve essere comodo quanto il ramo:
+una maestra si toglie solo per un giro di maestre, una carrareccia solo per un giro da carro (carri e cortei restano
+collegati), mulattiere e sentieri per qualunque giro. Prima i meno comodi, a parità i più lunghi: dei doppioni affiancati
+resta il più comodo. Mai l'unico collegamento di un luogo (il giro deve esistere). Gli archi perdono i passi dei rami tolti;
+ponti e guadi si ricontano.
+
+Misure su 11 semi (570549, 42424, 327914, 825636, 12345, 176190, 196631, 259699, 31337, 777, 8899), rete della Carta:
+- rami tolti 14–29 per seme, 34–100 km su 2140–2411 (2–4 %): carrarecce 28–81 km, mulattiere 0–30, sentieri 0–6, maestre 0;
+- nessuna coppia di luoghi (rocche e villaggi) scollegata, né sulla rete né sulle sole strade da carro; il giro fra due
+  luoghi si allunga al più del 9–25 % (p99 1,2–2,4 %);
+- luoghi con un solo accesso: +1…+6 per seme (erano su una strada di passaggio, ora in fondo a un ramo);
+- aggiunte chieste dall'utente: raccordi corti mai toccati (0 su 7–18); rocche dirette toccate in un tratto 8–20 su 38–60
+  per seme (di solito il tratto che correva accanto a una strada già esistente); strade fra villaggi 1–7 su 60–115.
+- Seme 570549, villaggio segnalato: da quattro strade a tre (tolti la mulattiera parallela a 300 m e la carrareccia doppia
+  verso nord-est).
 
 ## Villaggi: niente vicoli vuoti né sentieri verso il nulla (02/12/2026) — fatto, misurato, da provare
 
@@ -5877,3 +5925,377 @@ vegetazione, con lo stesso parametro.
 - Misura (headless, `?seme=570549&prova&punto=bosco`, senza → con): 380,7 → 377,0 ms per fotogramma (rendering
   software, differenza nel rumore), chiamate 101 = 101; nessun errore. I ms della GPU vanno letti sulla scheda vera (F3).
 - Se nella prova non convince si toglie: è tutto dietro il parametro.
+
+## Terreno vicino: contatto oggetti–terreno e oggetti minuti a terra (04/12/2026) — in prova con `&suolo=prova`
+
+Richiesta dell'utente: il terreno sotto gli oggetti sembrava un piano liscio staccato da ciò che lo popola. Solo con
+`&suolo=prova` (senza: com'era), nessuna chiamata di disegno in più (vegetazione3d.js `CONTATTO`, `MINUTI`; vegetazione.js
+`V.minuti`; terrain.js `SUOLO_CONTATTO`):
+- **Base nel colore del suolo**: sassi, massi, rupi, tronchi, cespugli, siepi, muretti, tronchi caduti, ciuffi d'erba,
+  felci e ciottoli sfumano alla base verso il colore del suolo che hanno sotto (il vertex shader legge la texture cotta del
+  blocco nel punto del vertice, con piede scuro e ombre finte), scurito e virato alla terra scura; fascia per tipo
+  (quota dell'altezza dell'oggetto, con un massimo: tronchi ~0,6 m, metà inferiore dei ciuffi).
+- **Rocce più affondate**: 0,3 dell'altezza della geometria nello shader invece di 0,15·s nella matrice (collisioni
+  allineate).
+- **Al suolo**: cerchio di lettiera (con muschio) ai piedi di alberi e arbusti, orlo di terra scura attorno a massi,
+  affioramenti, rupi e muretti, a bordo frastagliato; texture `uContatto` del blocco (2048², RG) letta solo nella cottura.
+- **Oggetti minuti** entro 45 m, istanze della mesh dei ciottoli (scala, rotazione e colore per forma): sassolini
+  ovunque (di più sui sassosi e sulle strade), zolle nei prati e nei campi, rametti e foglie secche nel bosco; una cella
+  ogni 0,75 m, densità a macchie di ~7 m (×0,2–1,8). Le radici accennate dei tronchi c'erano già (`piedeTronco`).
+- Edifici e mura: hanno già il loro piede (edifici3d.js `piede`, `creaPiedeMura`): non si aggiunge una seconda fascia.
+
+Misure (Node, raggio 45 m): bosco 59500,44500 2 669 minuti (sassolini 165, rametti 433, foglie 2 053), borgo
+60014,73868 1 379 (zolle dei campi 898), prato 42500,53500 1 031, landa 34150,26450 1 899, pietraia 42660,65320 2 163
+(sassolini); 4–15 ms di processore per il cerchio intero, a fasce come l'erba. Headless
+(swiftshader, 1280×720, 8 direzioni, due giri), senza → con prova: bosco 81,9 → 81,9 chiamate, 810 → 845 mila
+triangoli, 1 936 → 1 958 ms; borgo 123,8 → 123,8 chiamate, 599 → 611 mila triangoli, 1 425 → 1 550 ms (+9 %, in un
+giro precedente +2 %: rumore della grafica software [Probabile]). Queste misure sono di prima della taratura finale delle
+macchie: nel bosco ora ~900 minuti in più, ~20 triangoli l'uno (stima: ~+18 mila triangoli). I ms veri della GPU vanno
+misurati sulla scheda (F4).
+
+## Terreno vicino: erba corta a macchie entro 14 m (05/12/2026) — in prova con `&suolo=prova`
+
+Punto 3 del terreno vicino: il piano del prato dove si guarda è coperto da ciuffi bassi e larghi (alti 0,28–0,45, larghi
+1,2–1,7 volte un ciuffo normale), istanze in più della mesh dell'erba (vegetazione3d.js `CORTA`, vegetazione.js
+`V.corta`): nessuna chiamata di disegno in più. Una cella ogni 0,5 m entro 14 m, dove c'è prato (`D.erba`), con densità a
+macchie di ~4 m da piena a quasi nulla (0,06): fitta in una, rada o assente nell'altra; sfuma negli ultimi 4 m. La base
+prende il colore del suolo come gli altri ciuffi (contatto).
+
+Misure. Node, entro 14 m: prato 42500,53500 1 245 ciuffi, borgo 60014,73868 1 153, landa 34150,26450 430, bosco 59500,44500
+379. Headless (swiftshader, 1280×720, 8 direzioni, due giri), main → punti 2 e 3 insieme:
+
+| Punto | Chiamate | Triangoli | ms (swiftshader) |
+|---|---|---|---|
+| bosco 59500,44500 | 81,9 → 81,9 | 810 → 880 mila (+8,6 %) | 1 890 → 2 053 (+9 %) |
+| borgo 60014,73868 | 123,8 → 123,8 | 599 → 661 mila (+10 %) | 1 423 → 1 742 (+22 %) |
+| prato 42500,53500 | 86,5 → 86,5 | 886 → 960 mila (+8 %) | 1 736 → 2 214 (+27 %) |
+
+Nella grafica software il costo segue i pixel: l'erba corta copre gran parte del primo piano. Sulla scheda vera va
+misurato con F4 (gruppo «veg. erba»); se pesa, si riduce `CORTA.raggio` (14 → 10 m: circa metà dei ciuffi) o la densità.
+
+## Terreno lontano: meno macchie, ombreggiatura dalla forma (05/12/2026) — in prova con `&suolo=prova`
+
+Richiesta dell'utente (campo aperto): «stonano le texture a macchia in lontananza: nel chiaro/giallo troppe macchie più
+scure e nel verde idem. Meglio diminuirle e prediligere ombreggiature coerenti col terreno, più nette». Solo con
+`&suolo=prova` (`MACCHIE` in `js/3d/terrain.js`):
+- macchie di colore cotte (ottave del dettaglio, terra nuda a 8–32 m, chiazze ocra e cupe a 4–16 m, luminosità a 4 m)
+  al 40 % (`MACCHIE.macchie`), anche negli anelli dell'orizzonte; la variazione fine entro 30 m resta;
+- esposizione: il pendio al sole schiarisce e quello in ombra scurisce rispetto al piano (`MACCHIE.esposizione`; il
+  piano non cambia a nessuna ora), nel blocco e negli anelli;
+- fondovalle fino al 16 % più scuri, da quanto il punto sta sotto la media dei dintorni su 40 m (calcolato al caricamento
+  nel colore per vertice: nessun costo per pixel; sfuma al bordo del blocco).
+- Misura (headless, rendering software, ms per fotogramma; il confronto che isola questo lavoro è `main` con
+  `&suolo=prova` → ramo con `&suolo=prova`): partenza 362 → 354–370, bosco 459 → 436: nella variabilità della misura.
+  Togliere ottave non fa guadagnare ms per fotogramma: il colore è cotto una volta al caricamento (blocco e anelli).
+  Il rallentamento di `&suolo=prova` rispetto a senza (partenza 303 → 354–370, bosco 398 → 436) viene dalla prova del
+  contatto e del manto d'erba, già in main.
+
+## Luogo di culto garantito e rocca percorribile (05/12/2026) — fatto, misurato, da provare
+
+Segnalazioni dell'utente: per l'investitura non trovava né la chiesa nel borgo né la cappella nella rocca. Nella rocca
+gli edifici erano incastrati, alcune porte irraggiungibili e la scalinata del palazzo non si saliva. Ha chiesto anche
+una cinta più ampia e il giardino solo nelle città.
+
+- **Cappella** (`rocca3d.js`):
+  - si colloca subito dopo il palazzo, prima di giardino e pertinenze;
+  - si prova nell'ordine: libera vicino al palazzo, lungo le mura, contro il muro interno, libera nel cortile;
+  - se non entra, più piccola (85 %, 70 %, 58 %, a un piano).
+- **Chiesa del borgo** (`borgo3d.js`):
+  - i borghi minori e di casata hanno una chiesetta con le misure della pieve (`CHIESETTA` = `VILLAGGI.pieve`), sulla
+    piazza o lungo la via;
+  - senza posto, la prima piazzola libera rivolta alla strada più vicina, anche ridotta (`CHIESETTA_RIDOTTA`).
+- **Passaggi** (`PASSAGGI`):
+  - 2,5 m liberi fra due edifici;
+  - una fascia libera di 4 m davanti a ogni porta (lotti `fascia`, contro cui basta non toccare);
+  - 8 m liberi davanti al piede della scalinata del palazzo (lunga `SCALINATA` = 6,6 m);
+  - fila lungo le mura a 2,6 m.
+- **Scalinata salibile** (`edifici3d.js`, palazzo): il kit restituisce `rampe` e la `quotaSuolo` della rocca segue i
+  gradini (pianerottolo, poi la discesa). Collidono solo i parapetti, non più un blocco unico.
+- **Cinta +22 %** (`luoghi.js`, raggi per classe; `VERSIONE_GENERATORE` `+rocche-ampie-2`); giardino solo nelle città.
+- **Verifica** (Node, 30 semi, banco di prova nello scratchpad: rocche e borghi costruiti in Node con un canvas finto).
+  La percorribilità usa una griglia di 0,3 m, il raggio del cavaliere di 0,4 m e le collisioni della rocca, esposte in
+  `ostacoli`. La visita parte dalla porta della rocca.
+
+| | prima | dopo |
+|---|---|---|
+| partenze con cappella o chiesa | 26 / 30 | 30 / 30 |
+| rocche con cappella (838) | 763 | 838 |
+| borghi minori e di casata con chiesa (650) | 0 | 648 (in 2 minori resta la cappella della rocca) |
+| porte irraggiungibili / rocche con tutte le porte raggiungibili | 927 / 3 di 838 | 0 / 838 di 838 |
+| raggio mediano della cinta: minore, casata, maggiore, città (m) | 36,0 / 42,7 / 50,7 / 57,8 | 42,6 / 51,5 / 59,0 / 68,8 |
+| triangoli mediani della rocca (casata) · oggetti | 28,3k · 22 | 29,0k · 22 |
+| scena a Wilfield (headless): chiamate · triangoli disegnati | 159 · 631k | 152 · 605k |
+
+`verificaLuoghi` e `verificaSiti` sono ok sui 30 semi; il dislivello massimo delle rocche resta 10,6–12 m.
+
+## Vessilli della casata, molti di più (05/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente: molti più vessilli nei borghi (via principale, piazza, porte), nelle rocche (mura, torri,
+palazzo) e fuori dalle mura (accanto alla porta, lungo l'ultimo tratto di strada), senza chiamate in più.
+
+- **Dove**:
+  - **rocca**: un'asta su una torre sì e una no; un drappo a metà di ogni tratto di mura lungo più di 14 m, sulla
+    faccia esterna sopra la scarpa; un'asta sul colmo del palazzo;
+  - **borgo**: un'asta su una torre sì e una no; un drappo a metà dei lati lunghi della cinta; un drappo sotto la
+    gronda di una casa ogni tre lungo la via principale, di lato alla porta; 4–6 aste sul bordo della piazza; due aste
+    fuori dalla porta, ai lati della rampa;
+  - **strada d'arrivo** (`vessilliStrada`, rocca3d.js): aste alternate a 12, 27 e 42 m dalla porta (o dall'arrivo
+    della rampa lungo le mura), sulle due strade principali.
+- **Istanziati** (`creaStendardi`): un solo gruppo per rocca, borgo e strada. Contiene un'InstancedMesh per le aste,
+  una per i vessilli e una per ciascuna delle due lunghezze di drappo (4,5 e 3 m).
+- **Difetto trovato**: le casate si preparavano dopo la prima Scena, quindi il primo blocco (partenza, `visita`)
+  nasceva senza stendardi. Ora `preparaCronaca` viene prima di `caricaScena`.
+- **Misure**:
+  - Node, seme 570549, 31 luoghi: vessilli per luogo da 4 a 36 di mediana (27–56), più quelli della strada;
+  - headless, partenza: da 4 vessilli in 5 chiamate a 40 in 4 chiamate (59 istanze, 810 triangoli).
+
+## Cartelli col nome vicino alla porta (05/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente: la tavola col nome del borgo o della rocca va messa pochi metri prima della porta, a lato della
+strada.
+- `CARTELLI.ingresso`: rocca da 110 a 16 m, città da 160 a 18 m, contati dal capo della strada, cioè dalla porta del
+  borgo (o dall'arrivo della rampa lungo le mura); `lato` da 5 a 4,6 m. Monasteri e villaggi non cambiano.
+- Misura (seme 570549, tutte le tavole col nome di rocche e città, distanza dalla porta): mediana da 110 a 20 m,
+  minimo da 72 a 10 m.
+
+- Prova texture vere sulla pietra, 05/12/2026: scartata, resa pari al procedurale.
+
+## ACQUE: gole meno regolari (05/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente (570549, dall'alto): valle incisa dal fiume che «sembra uno scavo per un'autostrada»: larghezza
+costante, pareti parallele alte uguali, fondo piatto uniforme. Cause misurate su una sezione (1992,17578): il rilievo fine
+stava 65–73 m sotto la Carta levigata e il versante (`salita + dettaglio`) finiva sotto la sponda; il tetto «non sotto la
+sponda» lo spianava in una lastra piatta larga fino a 160 m, con tutta la parete (40 m in 16–20 m) in fondo. E il profilo dei
+versanti era lo stesso lungo tutto il corso. Ombreggiatura delle pareti (triangoli chiari/scuri): STRADE-TERRENO.
+- `GOLE.fondoSale` (0,35): il fianco sale almeno del 35 % del suo profilo; il fondovalle non è più una lastra ma sale verso
+  le pareti, che partono prima e più dolci.
+- `GOLE` (scena.js, `parametriGole` per punto del tratto, in `conRiquadro`): larghezza della valle diversa sui due lati e
+  lungo il corso (0,55–1,2 volte), pareti a gradoni a tratti (6–14 m), conoidi di detrito al piede (fino a 7 m), fondo che
+  ondula di ±3 m lontano dalle sponde. Solo dove il versante entra nel terreno (il terreno vero resta il tetto).
+- Misure (570549, tre gole più lunghe e profonde, sezioni ogni 30 m su 1,4 km): 1992,17578 fondo 52/67 → 39/46 m per lato,
+  pendenza massima della parete 2,43 → 1,99 (più variabile: deviazione 0,77 → 1,17); 38499,78531 fondo 71/73 → 51/48 m,
+  2,64 → 2,32 (deviazione 0,91 → 1,46); 104583,29348 (già stretta) fondo invariato, pendenza 1,48 → 1,79. Verifiche del mondo
+  ok su 3 semi (79190: il KO dei crinali c'è già in main). Generazione di un blocco in gola +10–20 % (98–126 ms).
+- Non fatto: anse più strette nelle gole (il corso in gola segue la valle del rilievo fine; cambiarlo sposterebbe le valli).
+
+## Pareti lisce nelle gole e roccia a strati (05/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente (570549, 80505,68463, gola): sulle pareti ripide triangoli alternati chiaro/scuro, colonne
+verticali a fette. Causa: la luce della faccia delle pareti (passo 3 della landa, `PARETI`) valeva anche dentro le pareti
+a gradoni della maglia da 7,8 m, dove due triangoli vicini differiscono di 15–50°. Ora (`PARETI_LISCE` in
+`js/3d/terrain.js`): la luce della faccia solo dove la normale per vertice è sotto ~30–40° (l'orlo, dove la parete
+stacca dal ripiano), dentro la parete la luce per vertice; sul ripido la normale per vertice da ±2 celle invece di ±1; la
+roccia delle pareti prende bande orizzontali irregolari con la quota (spessori 2,5 e 9 m, piegate dal rumore largo),
+calcolate al momento solo dove il pendio è ripido e c'è roccia (il colore cotto, visto dall'alto, su una parete quasi
+verticale si stirava in colonne). Forma della gola: sessione acque, nel generatore.
+- Misura (Node, salto della normale di luce sul lato comune fra triangoli vicini con almeno uno oltre 40°, main → ramo):
+  entro 250 m dal punto segnalato p50 10,6° → 0°, p90 26,6° → 0,4°, lati oltre 10° 480 → 37; blocco intero lati oltre
+  10° 1759 → 257. Triangoli invariati.
+- Headless (rendering software, ms per fotogramma, main → ramo): gola 361 → 356, bosco 300 → 286: nessun costo
+  misurabile; chiamate invariate, nessun errore.
+
+## Cinta della rocca +15 % invece di +22 % (05/12/2026) — fatto, misurato, da provare
+
+Decisione dell'utente (schermata del castello di partenza: cortile enorme e vuoto): la cinta resta più ampia di prima
+delle rocche ampie del 05/12, ma di +15 % sul lato invece di +22 %.
+- `luoghi.js`, raggi per classe = quelli di prima × 1,15: minore [25,5, 39], casata [33,5, 48,5], maggiore [40,5, 58,5],
+  città [46, 64,5]. `VERSIONE_GENERATORE` `+cinta-15-1`.
+- **Verifica** (Node, 30 semi, 838 rocche, stesso banco di prova della percorribilità):
+
+| | +22 % | +15 % |
+|---|---|---|
+| raggio mediano della cinta: minore, casata, maggiore, città (m) | 42,6 / 51,5 / 59,0 / 68,8 | 41,1 / 49,8 / 56,9 / 66,2 |
+| porte irraggiungibili / rocche con tutte le porte raggiungibili | 0 / 838 | 0 / 838 |
+| rocche con cappella | 838 | 838 |
+| scuderia: casata, maggiore, minore | 261 / 100 / 360 | 243 / 98 / 356 |
+| sala d'armi di casata · cucina · cantina (281) | 279 · 280 · 277 | 271 · 274 · 273 |
+| triangoli mediani della rocca (casata) | 29,0k | 28,5k |
+
+  Palazzo con la scalinata (≥ 14 m di facciata e 3 piani): casata 263 / 264, maggiore 90 / 90, città 84 / 84, minore
+  332 / 342 (28 semi); sui 5 semi del primo gruppo uguale a +22 %. `verificaLuoghi` e `verificaSiti` ok sui 30 semi.
+  Le regole di passaggio reggono in tutte le classi; il prezzo è qualche pertinenza in meno nei castelli di casata
+  (scuderia −18 su 281, sala d'armi −8).
+## Cortile vivo della rocca (05/12/2026) — fatto, misurato, da provare
+
+Decisione dell'utente (schermata del castello di partenza: cortile enorme e vuoto, terra battuta uniforme). Elementi
+che non sono edifici, dopo palazzo, cappella, pertinenze, orto e pozzo (`rocca3d.js`, `CORTILE`). Tutti si collocano
+con `libero` e restano in `lotti`, quindi rispettano corridoi di 2,5 m, fasce davanti alle porte (4 m) e alla
+scalinata (8 m) e corridoi d'ingresso. Se un elemento non trova posto si saltano prima le misure piene, poi lui.
+- **Recinto dei cavalli** davanti alla scuderia (senza scuderia: vicino al centro).
+  - Staccionata con un varco di 2,6 m e una fascia libera davanti; dentro un abbeveratoio, una mangiatoia col fieno
+    e balle di fieno in un angolo.
+  - 2–4 cavalli fermi: `cavalliFermi` in `carri3d.js`, una InstancedMesh con la geometria e il materiale dei cavalli
+    dei carri (stesso programma), sella e gualdrappa.
+  - Misure (largo × fondo, cavalli): minore 8 × 6 m, 2; casata 10 × 7 m, 3; maggiore 11 × 8 m, 4; città 12 × 8 m, 4.
+    Senza posto scende fino a 6 × 5 m.
+- **Campo d'armi** davanti alla sala d'armi o all'armeria: quintana col braccio, scudo e sacco, due bersagli di
+  paglia su cavalletto, due manichini (uno con lo scudo), rastrelliera con sei lance.
+- **Grande albero** (tronco, quattro rami, chioma a grappoli) con due panche, nel cortile aperto davanti al palazzo.
+  Senza posto la chioma è più piccola; sotto si cammina.
+- **Percorsi lastricati** di 2,4 m dalla porta al piede della scalinata del palazzo, alla cappella e al pozzo.
+  - Il percorso è il più corto su una griglia di 1 m fra gli edifici, poi tirato in pochi tratti dritti.
+  - Vengono dopo recinto, campo e albero, che aggirano, e prima delle cose alle mura, che li lasciano liberi.
+  - Pietra del kit, un po' più scura.
+- **Terra battuta variata**: chiazze di qualche metro e grana di decimetri, col rumore nello shader della terra
+  (nessuna geometria in più).
+- **A ridosso delle mura**: cataste di legna, botti, pagliaio, carro in sosta con le stanghe a terra, gabbie dei polli
+  con le galline, tettoia col forno, tettoia con la forgia. A turno sui lati, lato della porta escluso; quanti: minore
+  4, casata 6, maggiore 7, città 8.
+- Il kit accetta `quota` facoltativa su panca, abbeveratoio, incudine, pagliaio, catasta, botte, forno e tettoia (nel
+  cortile il terreno vero sta sotto il piano) e la esporta; tutto si unisce ai pezzi per materiale del kit.
+- **Misure** (Node, 30 semi, 838 rocche):
+  - porte irraggiungibili 0 e cappella 838 / 838, come prima;
+  - recinto in 772, campo d'armi in 745, percorsi in 838;
+  - oggetti mediani della rocca da 22 a 25; triangoli mediani: casata 28,5k → 30,9k, città 35,1k → 38,8k.
+- **Misure headless** dentro la rocca di partenza (`centro=60160,73840`): chiamate 134 → 139, triangoli 568k → 574k,
+  programmi 53 → 54 (terra), nessun errore.
+
+## Rampe lungo le mura: niente terreno sopra il lastricato (06/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente (Wilfield, 570549, 79000,72520): a metà salita della rampa d'accesso il terreno spuntava sopra il
+lastricato. Due cause, misurate in Node su tutte le 21 rampe lungo le mura del seme (`luoghi.js`, piani `rampa`):
+- dove un tratto in discesa entra in un pezzo piano (pianerottolo, ripiano d'angolo) il terreno prendeva la quota del
+  primo pezzo trovato, quasi sempre quello piano, più alto del tratto; il lastricato (`borgo3d.js`, `quotaIn`) segue il
+  tratto. Ora `spianaPiani` dà la precedenza al tratto e, fra due pezzi piani sovrapposti, al più alto (il suo lastricato
+  copre l'altro). Cambia le Carte: `VERSIONE_GENERATORE` `rampa-tratto-1`;
+- la maglia da 7,8 m tagliava fra quote lontane: sotto le rampe (impronta + `MAGLIA_FINE.rampa` = 3 m) ora sempre celle
+  fini, con la quota vera.
+- Misura (punti ogni 0,5 m sul lastricato, terreno disegnato sopra la sua quota, main → ramo): oltre 2 cm 13,2 % →
+  3,4 %, oltre 10 cm 7,2 % → 1,5 %, oltre 20 cm 0,2 % sul ramo; Wilfield 32,6 % → 6,1 %. Celle fini nei blocchi con rampa
+  in media 22 → 48 (circa 500 triangoli in più su 131 mila); tempo del blocco invariato. Headless a Wilfield: nessun errore.
+
+**Seguito: rampa a nastro continuo** (segnalato dall'utente dopo l'unione, punti di prova 1–3: cunei di terreno nel
+lastricato, lastre a ventaglio con fessure e gradini, parapetto spezzato in pezzi sfalsati, tutto nella curva). Causa:
+la curva era fatta di rettangoli (tratti) più un ripiano piano a ogni giunto; dentro la curva si sovrapponevano, fuori
+lasciavano cunei vuoti dove si vedeva il terrapieno, e ogni tratto aveva i suoi parapetti.
+- `luoghi.js`: dopo il pianerottolo un solo pezzo `parte: 'nastro'` con i punti dell'asse ogni metro `[x, z, quota]`,
+  `lastricato` (mezza larghezza, come il pianerottolo) e `mezza` = lastricato + `RAMPA_PORTA.muro.fascia` (1,5 m).
+  `rampaMuro.tratti` e `percorso` restano (statistiche, strade).
+- `scena.js`: `vicinoNastro` (punto più vicino dell'asse, quota interpolata) per `quotaPiano` e `distanzaPiano`;
+  in `spianaPiani` il nastro vale come un tratto; celle fini lungo tutto il nastro.
+- `borgo3d.js`: lastricato a strisce trasversali di 1 m fra i fianchi raccordati a ogni giunto sulla bisettrice (niente
+  facce fra una striscia e l'altra); parapetti continui sui due fianchi a B + 0,25 m con gli stessi giunti, collisioni a
+  pezzi di 2 m; il nastro come suolo vale come un tratto.
+- Misura (Node, 21 rampe del seme 570549, main → ramo), stessa geometria del disegno:
+  - lastricato non coperto (punti ogni 25 cm lungo l'asse e di traverso): 6,7 % → 0;
+  - punti con due lastre a quote diverse oltre 5 cm (gradini): 45,0 % → 0;
+  - giunti del parapetto con un salto oltre 5 cm in pianta o in quota: 270 su 286 → 0 su 1 830;
+  - terreno sopra il lastricato oltre 2 cm: 3,4 % → 0 (massimo 2 cm al pianerottolo di Thornstane).
+- Headless a Wilfield (`centro=78793,72492`, main → ramo): triangoli 603k → 598k, chiamate 128 → 126, nessun errore.
+- `VERSIONE_GENERATORE` `rampa-nastro-1`.
+
+## Ambienti della rocca (06/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente: a Wilfield, anche col cortile vivo, restava spazio e quasi tutto stava contro le mura.
+- **Tipi nuovi nel kit** (`EDIFICI`, `edifici3d.js`):
+  - **granaio** (10 × 6,5 m, 2 piani): sacchi davanti;
+  - **alloggio della guarnigione** (`caserma`, 14 × 7 m, 2 piani): torcia, panca e rastrelliera con le lance;
+  - **falconiera** (6 × 4,5 m): due posatoi a T col falco;
+  - **canile della muta** (7 × 4,5 m, porta bassa): recinto di 5 m accanto;
+  - **segrete** (`prigione`, 6 × 5 m, basso, porta bassa, senza finestre): finestrella a filo terra con la grata;
+  - **magazzino delle vettovaglie** (10 × 6 m): botti e sacchi davanti;
+  - **lavatoio** (`lavatoio()`): vasca con l'acqua e lastre per battere i panni, sotto una tettoia su pali;
+  - **cisterna** (`cisterna()`): vasca murata col coperchio di lastre, vera, pali e trave.
+- Il recinto del kit prende la `quota` dell'edificio quando c'è: nel cortile sta sul piano, non sul terreno sotto.
+- **Collocazione** (`rocca3d.js`, `AMBIENTI`), dopo pozzo e orto, prima del cortile vivo, per classe in ordine
+  d'importanza:
+  - minore: magazzino, granaio, segrete, cisterna;
+  - casata: caserma, granaio, magazzino, segrete, canile, lavatoio, cisterna;
+  - maggiore e città: le stesse più la falconiera.
+- **Dove vanno**:
+  - i primi 1 (minore), 2 (casata) o 3 (maggiore, città) stanno liberi nel cortile, in fila con la facciata verso il
+    centro: un lato di piazza d'armi, con 2,7 m fra l'uno e l'altro;
+  - gli altri vanno lungo le mura dove c'è posto (`addossa`; il lotto comprende il recinto del canile); chi non entra si
+    salta. Valgono `PASSAGGI` e le fasce davanti alle porte.
+- **Misure** (Node, 30 semi, 838 rocche):
+  - porte da 6 721 a 10 109, irraggiungibili 0, cappella 838 / 838;
+  - oggetti mediani 25 → 25 (tutto nei pezzi per materiale del kit);
+  - triangoli mediani: minore 26,9k → 28,6k, casata 31,3k → 34,1k, maggiore 34,6k → 39,7k, città 38,8k → 45,6k.
+  - Presenze dopo:
+
+| | minore (369) | casata (281) | maggiore (100) | città (88) |
+|---|---|---|---|---|
+| caserma · granaio · magazzino | – · 217 · 262 | 160 · 153 · 130 | 83 · 77 · 62 | 87 · 85 · 82 |
+| segrete · cisterna · lavatoio | 306 · 327 · – | 217 · 230 · 119 | 85 · 87 · 56 | 87 · 87 · 80 |
+| canile · falconiera | – | 45 · – | 37 · 75 | 68 · 84 |
+| recinto · campo d'armi · albero (prima → dopo) | 339 → 280 · 326 → 249 · 307 → 210 | 248 → 207 · 241 → 193 · 242 → 198 | 97 → 77 · 90 → 65 · 90 → 80 | 88 → 85 · 88 → 81 · 88 → 85 |
+
+- **Headless**, Wilfield (`centro=79000,72520`): chiamate 170 → 170, triangoli 643k → 649k, nessun errore.
+- Le porte nuove per ora non hanno eventi (`VEGLIA_EDIFICI`): segnalate per MISSIONI.
+
+## Palazzo come complesso: L e U (06/12/2026) — fatto, misurato, da provare (prima parte)
+
+Richiesta dell'utente: i cortili restavano spogli, ma niente altri elementi piccoli. Dove c'è spazio il palazzo dei
+signori diventa un complesso, «a volte un vero castello con archi e diversi edifici collegati» (piano approvato dal
+cardine).
+- **Castello di casata, palazzo a L** (`PALAZZO_COMPLESSO.L`, `edifici3d.js`, `complesso`). Al corpo di oggi
+  (26 × 13 m, scalinata) si aggiungono:
+  - un'ala di 7 m che sporge 16 m in avanti da un capo, a 2 piani;
+  - una torre quadra in testa all'ala, un piano più del palazzo, tetto a padiglione;
+  - un portico ad archi profondo 2,6 m lungo il lato interno dell'ala e della torre.
+  - La torretta tonda del palazzo semplice non c'è; la loggia a terra resta sull'altro lato.
+- **Rocca maggiore e città, palazzo a U** (`PALAZZO_COMPLESSO.U`): corpo 32 × 14 m con due ali di 7,5 m che sporgono
+  18 m (3 piani). Fra le ali:
+  - un cortile d'onore di 17 × 18 m lastricato, con una fontana a vasca ottagonale, colonnina e tazza;
+  - ai lati della scalinata, larga 5 m, arcate sovrapposte: un portico a terra e una loggia al piano nobile.
+  - Il complesso dimostrativo della città (corte chiusa e galleria) arriva nella seconda parte.
+- **Archi**: la funzione `arcata`, la stessa della loggia del palazzo, nei pezzi del kit. Nessuna chiamata in più.
+- **Collocazione** (`rocca3d.js`):
+  - prima del palazzo semplice, solo contro le mura sul lato più lontano dalla porta;
+  - casata prova la L; maggiore e città provano la U, poi la L;
+  - lotti separati per corpo e ali; il cortile d'onore e la striscia di 4 m davanti sono fasce libere;
+  - si tiene solo se dopo resta posto per la cappella (`cappellaCiSta`), altrimenti si scende di livello. La
+    cappella resta garantita.
+- **Misure** (Node, 30 semi, 838 rocche):
+  - porte irraggiungibili 0, anche dentro il cortile d'onore; cappella 838 / 838;
+  - complessi: L in 131 castelli di casata su 281; U in 38 rocche maggiori su 100 (L in 1) e in 72 città su 88
+    (L in 2);
+  - triangoli mediani: casata 34,1k → 34,7k, maggiore 39,7k → 40,7k, città 45,6k → 48,8k; oggetti 25 → 25;
+  - edifici persi:
+    - casata: caserma 160 → 146, magazzino 130 → 122, granaio 153 → 149, cisterna 230 → 225, scuderia e sala
+      d'armi −2, orto 212 → 204, recinto 207 → 203, campo d'armi 193 → 190, albero 198 → 190;
+    - maggiore: −1…−4 per tipo;
+    - città: giardino 88 → 69, gli altri ±3.
+- **Headless**:
+  - partenza (`centro=60160,73840`): chiamate 143 → 144, triangoli 580k → 583k;
+  - Wilfield: chiamate 168 → 167, triangoli 649k → 653k; nessun errore.
+
+## Spazio per gli alberi dentro le mura: `liberoAlberi` (06/12/2026) — fatto
+
+Per la vegetazione (alberi nel borgo e nella rocca, posati da vegetazione3d.js dopo rocche e borghi) rocca e borgo
+espongono `liberoAlberi(x, z)`, in coordinate del blocco e di sola lettura. Restituisce i metri dall'ingombro più
+vicino, ≤ 0 fuori dalla cinta. Distanze con `distanzaLotto`, `distanzaScatola` e `distanzaSegmento` (rocca3d.js).
+- **Rocca**: faccia interna delle mura, torri (+1 m), corridoi d'ingresso (−2,5 m), collisioni, e tutti i lotti del
+  cortile con le fasce di `PASSAGGI`: edifici, complesso del palazzo e cortile d'onore, ambienti, lastrici, recinto,
+  campo d'armi, grande albero, orto, giardino.
+- **Borgo**: faccia interna delle mura, lotti di case, edifici e orti, collisioni (banchi, logge, botti…), carreggiate
+  (metà larghezza di via, via delle mura e vicolo), piazza, passaggio della porta.
+- **Seme 570549**, punti di una griglia di 2 m sopra le soglie proposte (rocca ≥ 4 m, borgo ≥ 6 m):
+  - castello di partenza: 5 nella rocca e 0 nel borgo;
+  - rocche maggiori: 4–132 nella rocca e 57–122 nel borgo;
+  - città: 26–97 nella rocca e 463–948 nel borgo.
+
+## Alberi dentro le mura di borghi e rocche (06/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente: dentro la cinta dei borghi restavano grandi spazi d'erba vuoti. Ora (vegetazione.js `ALBERI_MURA`,
+`alberiDentroMura`, `aggiungiAlberi`; vegetazione3d.js `fonteAlberi`; una riga in main.js dopo il posizionamento) si
+aggiungono latifoglie alle istanze del blocco: nessuna chiamata di disegno in più. Lo spazio libero lo dà
+`liberoAlberi(x, z)` di rocca e borgo (sessione EDIFICI, #535: metri dall'ingombro più vicino tra case e lotti, vie,
+piazza, mercato, orti, porte e passaggi, mura; ≤ 0 fuori).
+- **Borgo**: alberi da frutto (latifoglie piccole, scala 0,42–0,56) a gruppetti (macchie di rumore di ~22 m) dove ci sono
+  ≥ 3,5 m liberi, almeno 4,5 m l'uno dall'altro, al più uno ogni 45 m² di spazio libero; 0–2 grandi alberi isolati
+  (scala 1,0–1,3) dove ci sono ≥ 8 m liberi, a 11 m dagli altri. La soglia di 6 m chiesta all'inizio lasciava quasi tutti i
+  borghi senza alberi (pochi punti oltre 6 m dalle case).
+- **Rocca**: 1–3 alberi (scala 0,75–1,05) a ≥ 4,5 m dagli ingombri (il grande albero del cortile conta con il tronco: il
+  mezzo metro in più è il margine della chioma), preferendo i posti vicini a palazzo e mura (≤ 8 m liberi), a 10 m l'uno
+  dall'altro.
+
+Classifica dei borghi del seme 570549 (griglia 2 m, area con ≥ 8 m liberi; alberi messi in borgo e rocca): città 104650,71140
+2 860 m², 75 + 2; città 99490,41280 1 896 m², 85 + 3; città 108610,9970 1 568 m², 56 + 3; rocca maggiore 63290,25890
+260 m², 12 + 0; rocca maggiore 79000,72520 20 m², 12 + 1; città 37160,27360 4 m², 28 + 2; borghi di casata e di prova
+(60014,73868) 0–3 alberi: sono pieni di case.
+
+Misura headless (swiftshader, 8 direzioni), main → ramo: città 104650,71140 latifoglie +77, chiamate 136,8 → 137,8,
+triangoli 938 → 947 mila; città 99490,41280 +88, 134,9 → 136,9, 1 105 → 1 115 mila; borgo di prova 60014,73868 nessun
+albero, invariato. Le chiamate in più non sono mesh nuove: livelli o varianti delle latifoglie che in quelle direzioni
+erano vuoti (quindi non disegnati) ora hanno istanze. ms entro il rumore.
