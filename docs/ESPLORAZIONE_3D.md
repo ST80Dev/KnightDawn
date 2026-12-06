@@ -6247,3 +6247,18 @@ cardine).
 - **Headless**:
   - partenza (`centro=60160,73840`): chiamate 143 → 144, triangoli 580k → 583k;
   - Wilfield: chiamate 168 → 167, triangoli 649k → 653k; nessun errore.
+
+## Spazio per gli alberi dentro le mura: `liberoAlberi` (06/12/2026) — fatto
+
+Per la vegetazione (alberi nel borgo e nella rocca, posati da vegetazione3d.js dopo rocche e borghi) rocca e borgo
+espongono `liberoAlberi(x, z)`, in coordinate del blocco e di sola lettura. Restituisce i metri dall'ingombro più
+vicino, ≤ 0 fuori dalla cinta. Distanze con `distanzaLotto`, `distanzaScatola` e `distanzaSegmento` (rocca3d.js).
+- **Rocca**: faccia interna delle mura, torri (+1 m), corridoi d'ingresso (−2,5 m), collisioni, e tutti i lotti del
+  cortile con le fasce di `PASSAGGI`: edifici, complesso del palazzo e cortile d'onore, ambienti, lastrici, recinto,
+  campo d'armi, grande albero, orto, giardino.
+- **Borgo**: faccia interna delle mura, lotti di case, edifici e orti, collisioni (banchi, logge, botti…), carreggiate
+  (metà larghezza di via, via delle mura e vicolo), piazza, passaggio della porta.
+- **Seme 570549**, punti di una griglia di 2 m sopra le soglie proposte (rocca ≥ 4 m, borgo ≥ 6 m):
+  - castello di partenza: 5 nella rocca e 0 nel borgo;
+  - rocche maggiori: 4–132 nella rocca e 57–122 nel borgo;
+  - città: 26–97 nella rocca e 463–948 nel borgo.

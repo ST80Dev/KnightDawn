@@ -439,6 +439,21 @@ export function distanzaContorno(P, u, v) {
   return Math.sqrt(d2);
 }
 
+/** Distanza (m) del punto dal rettangolo orientato { c, s, f, a, b } (a lungo s, b lungo f): negativa dentro. */
+export function distanzaLotto(u, v, L) {
+  const du = u - L.c[0], dv = v - L.c[1];
+  const x = Math.abs(du * L.s[0] + dv * L.s[1]) - L.a, y = Math.abs(du * L.f[0] + dv * L.f[1]) - L.b;
+  return Math.hypot(Math.max(x, 0), Math.max(y, 0)) + Math.min(Math.max(x, y), 0);
+}
+/** Distanza (m) dalla scatola di collisione { cu, cv, au, av, hl, hw }: negativa dentro. */
+export const distanzaScatola = (u, v, S) => distanzaLotto(u, v, { c: [S.cu, S.cv], s: [S.au, S.av], f: [-S.av, S.au], a: S.hl, b: S.hw });
+/** Distanza (m) dal segmento A–B. */
+export function distanzaSegmento(u, v, A, B) {
+  const eu = B[0] - A[0], ev = B[1] - A[1], l2 = eu * eu + ev * ev;
+  const t = l2 > 0 ? clamp(((u - A[0]) * eu + (v - A[1]) * ev) / l2, 0, 1) : 0;
+  return Math.hypot(u - A[0] - eu * t, v - A[1] - ev * t);
+}
+
 /** Area con segno (> 0: vertici in senso antiorario nel piano u, v). */
 export function areaPoligono(P) {
   let a = 0;
@@ -1500,10 +1515,12 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
   const corteFatta = new Set();                  // giardino, orto e pertinenze davvero costruiti (F3 e prove)
   const cavalliCortile = [];                     // cavalli del recinto (cavalliFermi, dopo il kit)
   const misureCortile = { lastrico: 0, recinto: 0, cavalli: 0, campo: 0, albero: 0, muri: 0 };
+  let lottiRocca = [], corridoiRocca = [];      // per liberoAlberi (vegetazione3d.js)
   const posati = {};                             // tipo → { u, v, fu, fv, misure } (il cortile vivo si mette accanto)
   const edificioK = (tipo, o) => { posati[tipo] = o; return kit.edificio(tipo, o); };
   {
     const lotti = [mastioL];
+    lottiRocca = lotti;
     const passaggio = [gm[0] - gn[0] * (PORTA.profondita - SPOR + 4), gm[1] - gn[1] * (PORTA.profondita - SPOR + 4)];
     // Zona: 'armi' davanti al muro interno, 'signore' dietro (con le corti); null ovunque (cinta senza muro interno).
     let zona = null;
@@ -1513,6 +1530,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
     const corridoi = !corti ? [[passaggio, [0, 0]]]
       : CORTI.muro ? [[passaggio, [corti.uC + 2, corti.vg]], [[corti.uC - 2, corti.vg], [corti.uC - 8, corti.vg]]]
         : [[passaggio, [corti.uC - 2, corti.vg]]];
+    corridoiRocca = corridoi;
     const nelCorridoio = (u, v) => corridoi.some(([a, b]) => {
       const du = b[0] - a[0], dv = b[1] - a[1], l2 = du * du + dv * dv || 1;
       const t = clamp(((u - a[0]) * du + (v - a[1]) * dv) / l2, 0, 1);
@@ -2389,6 +2407,21 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
     const [u, v] = inLocale(x, z);
     return dentroPoligono(P, u, v) && distanzaContorno(P, u, v) > SP;
   }
+  /**
+   * Spazio per un albero (vegetazione3d.js), coordinate del blocco: metri dall'ingombro più vicino che non deve toccare
+   * (edifici, collisioni, lotti del cortile con le loro fasce davanti a porte e scalinata, lastrici, recinto, campo d'armi,
+   * grande albero, corridoi d'ingresso, torri, faccia interna delle mura). ≤ 0 fuori dalla cinta. Solo lettura.
+   */
+  function liberoAlberi(x, z) {
+    const [u, v] = inLocale(x, z);
+    if (!dentroPoligono(P, u, v)) return -distanzaContorno(P, u, v);
+    let d = distanzaContorno(P, u, v) - SP;
+    for (const L of lottiRocca) d = Math.min(d, distanzaLotto(u, v, L));
+    for (const S of scatole) d = Math.min(d, distanzaScatola(u, v, S));
+    for (const [A, B] of corridoiRocca) d = Math.min(d, distanzaSegmento(u, v, A, B) - PASSAGGI.corridoio);
+    for (const [tu, tv] of P) d = Math.min(d, Math.hypot(u - tu, v - tv) - RT - 1);
+    return d;
+  }
   function aggiornaLuci(t, buio, quota) {
     edificiRocca.aggiornaLuci(t, buio, quota);
     const accese = buio > 0.15;
@@ -2407,7 +2440,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
   // Piede della rampa (locale), un paio di metri oltre l'arrivo: da qui il borgo porta la sua via principale.
   const piede = [rFine[0] + rampa.dir[0] * 2, rFine[1] + rampa.dir[1] * 2];
   return {
-    tipo: 'rocca', luogo, object, solidi, spingiFuori, quotaSuolo, dentro, aggiornaLuci, inLocale,
+    tipo: 'rocca', luogo, object, solidi, spingiFuori, quotaSuolo, dentro, liberoAlberi, aggiornaLuci, inLocale,
     inBlocco: (u, v) => [X(u, v), Z(u, v)],      // locale → blocco (abitanti3d.js)
     piano, poligono: P, piede, torre: RT, tonde, terrazzi,
     corti,                                        // muro interno { uC, v0, v1, vm, vg } (locali) o null (passo 10)
