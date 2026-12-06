@@ -6152,6 +6152,26 @@ lastricato. Due cause, misurate in Node su tutte le 21 rampe lungo le mura del s
   3,4 %, oltre 10 cm 7,2 % → 1,5 %, oltre 20 cm 0,2 % sul ramo; Wilfield 32,6 % → 6,1 %. Celle fini nei blocchi con rampa
   in media 22 → 48 (circa 500 triangoli in più su 131 mila); tempo del blocco invariato. Headless a Wilfield: nessun errore.
 
+**Seguito: rampa a nastro continuo** (segnalato dall'utente dopo l'unione, punti di prova 1–3: cunei di terreno nel
+lastricato, lastre a ventaglio con fessure e gradini, parapetto spezzato in pezzi sfalsati, tutto nella curva). Causa:
+la curva era fatta di rettangoli (tratti) più un ripiano piano a ogni giunto; dentro la curva si sovrapponevano, fuori
+lasciavano cunei vuoti dove si vedeva il terrapieno, e ogni tratto aveva i suoi parapetti.
+- `luoghi.js`: dopo il pianerottolo un solo pezzo `parte: 'nastro'` con i punti dell'asse ogni metro `[x, z, quota]`,
+  `lastricato` (mezza larghezza, come il pianerottolo) e `mezza` = lastricato + `RAMPA_PORTA.muro.fascia` (1,5 m).
+  `rampaMuro.tratti` e `percorso` restano (statistiche, strade).
+- `scena.js`: `vicinoNastro` (punto più vicino dell'asse, quota interpolata) per `quotaPiano` e `distanzaPiano`;
+  in `spianaPiani` il nastro vale come un tratto; celle fini lungo tutto il nastro.
+- `borgo3d.js`: lastricato a strisce trasversali di 1 m fra i fianchi raccordati a ogni giunto sulla bisettrice (niente
+  facce fra una striscia e l'altra); parapetti continui sui due fianchi a B + 0,25 m con gli stessi giunti, collisioni a
+  pezzi di 2 m; il nastro come suolo vale come un tratto.
+- Misura (Node, 21 rampe del seme 570549, main → ramo), stessa geometria del disegno:
+  - lastricato non coperto (punti ogni 25 cm lungo l'asse e di traverso): 6,7 % → 0;
+  - punti con due lastre a quote diverse oltre 5 cm (gradini): 45,0 % → 0;
+  - giunti del parapetto con un salto oltre 5 cm in pianta o in quota: 270 su 286 → 0 su 1 830;
+  - terreno sopra il lastricato oltre 2 cm: 3,4 % → 0 (massimo 2 cm al pianerottolo di Thornstane).
+- Headless a Wilfield (`centro=78793,72492`, main → ramo): triangoli 603k → 598k, chiamate 128 → 126, nessun errore.
+- `VERSIONE_GENERATORE` `rampa-nastro-1`.
+
 ## Ambienti della rocca (06/12/2026) — fatto, misurato, da provare
 
 Richiesta dell'utente: a Wilfield, anche col cortile vivo, restava spazio e quasi tutto stava contro le mura.
