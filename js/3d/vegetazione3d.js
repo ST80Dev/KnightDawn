@@ -2315,3 +2315,19 @@ export function* creaVegetazioneAPezzi(pos, terrain = null, renderer = null, bud
     msCostruzione: performance.now() - t0 - attesa,
   };
 }
+
+// ─── Alberi dentro le mura: spazio libero di rocche e borghi (js/mondo/vegetazione.js, alberiDentroMura) ───
+/**
+ * Fonte di spazio libero per alberiDentroMura da una rocca o un borgo costruiti (coordinate del blocco), o null se il
+ * luogo non esporta `liberoAlberi` (rocca3d.js, borgo3d.js).
+ */
+export function fonteAlberi(o, terrain) {
+  if (!o?.liberoAlberi || !o.poligono || !o.inBlocco) return null;
+  const quota = (x, z) => o.quotaSuolo?.(x, z) ?? terrain.getHeight(x, z);
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const [u, v] of o.poligono) {
+    const [x, z] = o.inBlocco(u, v);
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+  }
+  return { tipo: o.tipo, id: o.luogo?.id ?? 0, quota, x0, x1, z0, z1, libero: o.liberoAlberi };
+}
