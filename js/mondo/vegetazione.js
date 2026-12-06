@@ -2005,8 +2005,8 @@ export function legnaEntro(G, x, z, raggio = LEGNA.raggio) {
 export const ALBERI_MURA = {
   griglia: 3,                                  // m: passo dei punti candidati
   borgo: {
-    libero: 6, frutto: { scala: [0.42, 0.56], spazio: 4.5 }, grande: { scala: [1.1, 1.35], libero: 10, spazio: 11, quanti: [0, 2] },
-    macchie: 22, soglia: [-0.1, 0.35], densita: 0.55, quota: 1 / 70,   // al più un albero ogni 70 m² di spazio libero
+    libero: 3.5, frutto: { scala: [0.42, 0.56], spazio: 4.5 }, grande: { scala: [1.0, 1.3], libero: 8, spazio: 11, quanti: [0, 2] },
+    macchie: 22, soglia: [-0.2, 0.25], densita: 0.6, quota: 1 / 45,   // al più un albero ogni 45 m² di spazio libero
   },
   rocca: { libero: 4, vicino: 8, scala: [0.75, 1.05], spazio: 10, quanti: [1, 3] },
 };
