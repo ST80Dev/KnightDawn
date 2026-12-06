@@ -68,6 +68,12 @@ export const STRADE = {
     // `rapporto`× (e almeno `minimo` km) si collegano con una mulattiera (sentiero in quota), se il raccordo non supera
     // `pratico`× la linea d'aria; uno per zona (`zona` km fra gli estremi di due raccordi).
     raccordiCorti: { min: 1, max: 2, rapporto: 4, minimo: 4, pratico: 1.8, zona: 3 },
+    // Sfoltimento finale (segnalazione dell'utente: «troppe strade in certe zone», doppioni affiancati e scorciatoie che
+    // non accorciano): dopo tutte le aggiunte, un ramo si toglie se la rete senza di lui ne collega già i capi con un
+    // giro ≤ `rapporto`× la sua lunghezza (per una strada da carro, solo per strade da carro). Prima i meno comodi
+    // (sentieri, poi mulattiere…; a parità i più lunghi). Mai l'unico collegamento: il giro deve esistere. Una maestra si
+    // toglie solo per un giro di maestre, una carrareccia per un giro da carro (carri e cortei restano collegati).
+    sfoltisci: { rapporto: 1.25 },
     // Rocche e città (richiesta dell'utente: «connessioni libere per far risparmiare tempo di viaggio»): fra due rocche
     // entro `entro` m in linea d'aria, collegamento diretto se il giro sulla rete costa più di `rapporto`× il diretto.
     // Gli anelli sopra si fermano a 25 000 m equivalenti (~13 km in piano): fra rocche, quasi sempre più lontane, la rete
@@ -455,10 +461,10 @@ export function aggiungiStrade(carta) {
   }
   // Classe: tra rocche e valichi strade maestre, il resto carrarecce; poi la quota decide mulattiere e sentieri.
   const importante = (k) => nodi[k].tipo === 'rocca' || nodi[k].tipo === 'valico';
-  const ordine = scelti.map(([a, b]) => ({ a, b, classe: importante(a) && importante(b) && !aggiunte.has(a * N + b) ? 'maestra' : 'carrareccia', d: diretti[a][b] }))
+  const ordine = scelti.map(([a, b]) => ({ a, b, classe: importante(a) && importante(b) && !aggiunte.has(a * N + b) ? 'maestra' : 'carrareccia', d: diretti[a][b], diretta: aggiunte.has(a * N + b) }))
     .sort((u, v) => (u.classe === v.classe ? u.d - v.d : u.classe === 'maestra' ? -1 : 1));
   const stato = { strada: new Uint8Array(n), ponti: new Set() };
-  const archi = [], ponti = [];
+  const archi = [], ponti = [], origine = [];        // origine: da quale aggiunta viene ogni arco (per le misure)
   let guadi = 0;
   const registra = (celle, classe, da, a, inizio, fine) => {
     for (let s = 1; s < celle.length; s++) {
@@ -495,6 +501,7 @@ export function aggiungiStrade(carta) {
       celle = traccia(classe, [sa], sb) ?? celle;
     }
     registra(celle, classe, e.a, e.b, A, B);
+    origine[archi.length - 1] = e.diretta ? 'rocche' : e.classe === 'maestra' ? 'maestra' : 'rete';
   }
   // Villaggi non ancora sulla rete: un tratto dal villaggio alla prima cella di strada (Dijkstra fermato lì), in ordine
   // di id; i tratti già fatti valgono come strada per i successivi.
@@ -526,8 +533,16 @@ export function aggiungiStrade(carta) {
     registra(celle, classe, -1, id, null, { x, y });
     collegati++;
   }
+  for (let k = origine.length; k < archi.length; k++) origine[k] = 'villaggio';
   const traVillaggi = collegaVillaggiVicini(carta, archi, nodi, registra, traccia, cellaDi);
+  for (let k = origine.length; k < archi.length; k++) origine[k] = 'traVillaggi';
   const raccordiCorti = collegaRaccordiCorti(carta, archi, registra, traccia, cellaDi);
+  for (let k = origine.length; k < archi.length; k++) origine[k] = 'raccordo';
+  const sfoltite = sfoltisci(carta, archi, nodi, origine);
+  stato.strada.fill(0);
+  for (const a of archi) for (let s = 0; s < a.x.length; s++) stato.strada[cellaDi(a.x[s], a.y[s])] = 1;
+  for (let k = ponti.length - 1; k >= 0; k--) if (!sfoltite.ponti.has(cellaDi(ponti[k].x, ponti[k].y))) { stato.ponti.delete(cellaDi(ponti[k].x, ponti[k].y)); ponti.splice(k, 1); }
+  guadi = sfoltite.guadi;
   // Sentieri dalla rete alle cime panoramiche e alle forcelle dei gruppi montuosi.
   const mete = cime(carta).map((c) => ({ ...c, tipo: 'cima' }));
   for (const g of carta.massicci ?? []) for (const f of g.forcelle) mete.push({ x: f.x, y: f.y, tipo: 'forcella' });
@@ -550,7 +565,7 @@ export function aggiungiStrade(carta) {
     for (let s = 1; s < a.x.length; s++) l += Math.hypot(a.x[s] - a.x[s - 1], a.y[s] - a.y[s - 1]);
     km[a.classe] = (km[a.classe] ?? 0) + l * carta.cella / 1000;
   }
-  carta.strade = { nodi, archi, rami, ponti, info: { rami: rami.length, nodi: N, villaggiCollegati: collegati, traVillaggi, raccordiCorti, archi: archi.length, ponti: ponti.length, guadi, km, ms: performance.now() - t0 } };
+  carta.strade = { nodi, archi, rami, ponti, info: { rami: rami.length, nodi: N, villaggiCollegati: collegati, traVillaggi, raccordiCorti, sfoltite: sfoltite.info, archi: archi.length, ponti: ponti.length, guadi, km, ms: performance.now() - t0 } };
   return carta;
 }
 
@@ -667,6 +682,126 @@ function collegaVillaggiVicini(carta, archi, nodi, registra, traccia, cellaDi) {
     A.nuove++; B.nuove++; fatte++; km += L;
   }
   return { strade: fatte, km: Math.round(km) };
+}
+
+/**
+ * Sfoltimento finale della rete (STRADE.carta.sfoltisci): sui rami (pezzi unici fra incroci e nodi) un ramo si toglie se
+ * la rete senza di lui ne collega già i capi con un giro ≤ rapporto× la sua lunghezza, su strade comode almeno quanto
+ * serve (maestra: solo maestre; carrareccia: strade da carro; mulattiera e sentiero: tutte). Prima i meno comodi, a parità i più lunghi: dei doppioni
+ * affiancati resta il più comodo. Toglie dagli archi i passi dei rami tolti (un arco può spezzarsi in più pezzi).
+ * Ritorna i ponti e i guadi rimasti e le misure (rami e km tolti per classe e per origine, luoghi con un solo accesso).
+ */
+function sfoltisci(carta, archi, nodi, origine) {
+  const { cols } = carta, R = STRADE.carta.sfoltisci;
+  const cellaDi = (x, y) => Math.floor(y) * cols + Math.floor(x);
+  const chiave = (a, b) => (a < b ? a * 1e6 + b : b * 1e6 + a);
+  const rami = ramiRete(carta, archi, nodi);
+  // Archi che passano per ogni passo (per l'origine di un ramo).
+  const perPasso = new Map();
+  archi.forEach((a, k) => {
+    for (let s = 1; s < a.x.length; s++) {
+      const i = cellaDi(a.x[s - 1], a.y[s - 1]), j = cellaDi(a.x[s], a.y[s]);
+      if (i === j) continue;
+      const c = chiave(i, j);
+      if (!perPasso.has(c)) perPasso.set(c, new Set());
+      perPasso.get(c).add(k);
+    }
+  });
+  const R2 = rami.map((r) => {
+    let L = 0;
+    const passi = [];
+    for (let s = 1; s < r.x.length; s++) {
+      L += Math.hypot(r.x[s] - r.x[s - 1], r.y[s] - r.y[s - 1]);
+      const i = cellaDi(r.x[s - 1], r.y[s - 1]), j = cellaDi(r.x[s], r.y[s]);
+      if (i !== j) passi.push(chiave(i, j));
+    }
+    const da = new Set();
+    for (const c of passi) for (const k of perPasso.get(c) ?? []) da.add(origine[k] ?? 'altro');
+    return { r, L: L * carta.cella / 1000, u: cellaDi(r.x[0], r.y[0]), v: cellaDi(r.x.at(-1), r.y.at(-1)), rango: RANGO[r.classe], passi, da, via: false };
+  });
+  const lati = new Map();
+  for (const e of R2) for (const w of [e.u, e.v]) { if (!lati.has(w)) lati.set(w, []); lati.get(w).push(e); }
+  const giro = (e) => {                               // km sulla rete senza `e` fra i suoi capi (Infinity oltre il limite)
+    // il giro deve essere comodo quanto serve: una maestra solo per maestre, una carrareccia solo per strade da carro
+    const limite = R.rapporto * e.L, minimo = e.rango >= RANGO.carrareccia ? e.rango : 0;
+    const D = new Map([[e.u, 0]]), coda = [[0, e.u]];
+    while (coda.length) {
+      let m = 0; for (let k = 1; k < coda.length; k++) if (coda[k][0] < coda[m][0]) m = k;
+      const [d, w] = coda.splice(m, 1)[0];
+      if (w === e.v) return d;
+      if (d > (D.get(w) ?? Infinity)) continue;
+      for (const f of lati.get(w)) {
+        if (f === e || f.via || f.rango < minimo) continue;
+        const z = f.u === w ? f.v : f.u, nd = d + f.L;
+        if (nd <= limite && nd < (D.get(z) ?? Infinity)) { D.set(z, nd); coda.push([nd, z]); }
+      }
+    }
+    return Infinity;
+  };
+  const luoghi = nodi.filter((k) => k.tipo === 'rocca' || k.tipo === 'villaggio').map((k) => cellaDi(k.x, k.y));
+  const soli = () => luoghi.filter((w) => (lati.get(w) ?? []).filter((f) => !f.via).length === 1).length;
+  const soliPrima = soli();
+  const ordine = [...R2].sort((p, q) => p.rango - q.rango || q.L - p.L);
+  const tolti = new Set(), info = { rami: 0, km: {}, perClasse: {}, perOrigine: {}, anelli: 0, soliPrima, soliDopo: 0, dove: [] };
+  for (const e of ordine) {
+    if (e.u === e.v) continue;                        // anello senza incroci: si tiene
+    if (giro(e) === Infinity) continue;
+    e.via = true;
+    for (const c of e.passi) tolti.add(c);
+    info.rami++;
+    info.perClasse[e.r.classe] = (info.perClasse[e.r.classe] ?? 0) + 1;
+    info.km[e.r.classe] = +((info.km[e.r.classe] ?? 0) + e.L).toFixed(1);
+    for (const o of e.da) info.perOrigine[o] = (info.perOrigine[o] ?? 0) + 1;
+    if (info.dove.length < 12) {
+      const m = e.r.x.length >> 1;
+      info.dove.push([Math.round(e.r.x[m] * carta.cella), Math.round(e.r.y[m] * carta.cella), e.r.classe, +e.L.toFixed(2)]);
+    }
+  }
+  info.soliDopo = soli();
+  info.archi = {};                                    // per origine: [archi toccati, archi]
+  archi.forEach((a, k) => {
+    const o = origine[k] ?? 'altro', t = info.archi[o] ??= [0, 0];
+    t[1]++;
+    for (let s = 1; s < a.x.length; s++) {
+      const i = cellaDi(a.x[s - 1], a.y[s - 1]), j = cellaDi(a.x[s], a.y[s]);
+      if (i !== j && tolti.has(chiave(i, j))) { t[0]++; break; }
+    }
+  });
+  // Archi senza i passi tolti: ogni pezzo rimasto di almeno due punti resta un arco.
+  if (tolti.size) {
+    const nuovi = [];
+    for (const a of archi) {
+      let inizio = 0;
+      const chiudi = (fine) => {
+        if (fine - inizio < 1) return;
+        const pezzo = { ...a, x: a.x.slice(inizio, fine + 1), y: a.y.slice(inizio, fine + 1) };
+        if (inizio > 0) pezzo.da = -1;
+        if (fine < a.x.length - 1) pezzo.a = -1;
+        nuovi.push(pezzo);
+      };
+      for (let s = 1; s < a.x.length; s++) {
+        const i = cellaDi(a.x[s - 1], a.y[s - 1]), j = cellaDi(a.x[s], a.y[s]);
+        if (i !== j && tolti.has(chiave(i, j))) { chiudi(s - 1); inizio = s; }
+      }
+      chiudi(a.x.length - 1);
+    }
+    archi.length = 0;
+    nuovi.forEach((a, k) => { a.id = k; archi.push(a); });
+  }
+  // Ponti e guadi sui passi rimasti (stessa regola di registra).
+  const ponti = new Set();
+  let guadi = 0;
+  for (const a of archi) {
+    for (let s = 1; s < a.x.length; s++) {
+      const i = cellaDi(a.x[s - 1], a.y[s - 1]), j = cellaDi(a.x[s], a.y[s]);
+      const v = MX.findIndex((dx, w) => dx === (j % cols) - (i % cols) && MY[w] === ((j / cols) | 0) - ((i / cols) | 0));
+      if (v < 0) continue;
+      const f = attraversamento(carta, i, j, v);
+      if (f < 0) continue;
+      if (carta.bacino[f] >= carta.sogliaFiume) ponti.add(f); else guadi++;
+    }
+  }
+  return { ponti, guadi, info };
 }
 
 const RANGO = { maestra: 3, carrareccia: 2, mulattiera: 1, sentiero: 0 };
