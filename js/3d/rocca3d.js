@@ -657,6 +657,17 @@ const _materialiStendardo = new Map();
 let _materialeAsta = null;
 // Tempo condiviso da tutte le stoffe: lo aggiorna onBeforeRender della prima che si disegna (niente main.js).
 const UNIFORMI_STOFFA = { uTempoStoffa: { value: 0 } };
+// Ritmo della stoffa, tutto qui (segnalazione dell'utente, 06/12/2026: «vibrano troppo velocemente al vento»).
+// Stoffa pesante: con vento teso un'onda ogni ~2,5 s, in bonaccia ~7 s; raffiche che cambiano in 20–30 s.
+const STOFFA = {
+  vento: { lento: [0.021, 0.057], raffica: 0.22, peso: 0.12 },  // rad/s delle due onde lente del vento e delle raffiche
+  onde: { bonaccia: 0.9, teso: 2.5 },        // rad/s delle onde sul vessillo (dalla bonaccia al vento teso)
+  numero: { bonaccia: 3.2, teso: 4.0 },      // onde lungo la stoffa (rad dall'asta alla coda)
+  ampiezza: { bonaccia: 0.03, teso: 0.09 },  // × lunghezza della stoffa, al lembo libero
+  gonfalone: { onde: [0.6, 1.6], numero: 3.0, ampiezza: [0.02, 0.045], dondolo: 0.45 },
+  drappo: 0.35,                              // rad/s del drappo alle mura
+};
+const g3 = (x) => x.toFixed(3);              // numero per il GLSL
 const aggiornaTempoStoffa = () => { UNIFORMI_STOFFA.uTempoStoffa.value = (performance.now() / 1000) % 3600; };
 const STOFFA_GLSL = /* glsl */`
 attribute vec4 iForma;            // forma, fase, larghezza (lungo la stoffa), altezza (attraverso)
@@ -664,8 +675,8 @@ uniform float uTempoStoffa;
 varying vec3 vStoffa;             // s (0 al lato attaccato, 1 al lembo libero), b (attraverso), forma
 float kdVento(float fase) {       // 0 bonaccia … 1 vento teso: lento e variabile, con raffiche per asta
   float t = uTempoStoffa;
-  float v = 0.42 + 0.33 * sin(t * 0.021 + 0.7) + 0.22 * sin(t * 0.057 + 2.1);
-  return clamp(v + 0.12 * sin(t * 0.37 + fase * 1.7), 0.0, 1.0);
+  float v = 0.42 + 0.33 * sin(t * ${g3(STOFFA.vento.lento[0])} + 0.7) + 0.22 * sin(t * ${g3(STOFFA.vento.lento[1])} + 2.1);
+  return clamp(v + ${g3(STOFFA.vento.peso)} * sin(t * ${g3(STOFFA.vento.raffica)} + fase * 1.7), 0.0, 1.0);
 }
 vec3 kdStoffa(float s, float b) {
   float forma = iForma.x, fase = iForma.y, L = iForma.z, A = iForma.w, t = uTempoStoffa;
@@ -675,21 +686,21 @@ vec3 kdStoffa(float s, float b) {
     float a0 = mix(0.16, 1.45, k) + (forma > 1.5 ? 0.06 : 0.0), c = (1.0 - k) * 0.55 + 0.12 + 0.001;
     float x = L * (cos(a0 - c * s) - cos(a0)) / c;
     float y = -L * (sin(a0) - sin(a0 - c * s)) / c;
-    float ph = s * (5.0 + 2.0 * k) - t * (1.4 + 4.6 * k) + fase + b * 0.9;
-    float am = L * (0.03 + 0.11 * k) * pow(s, 0.75) + (1.0 - k) * 0.09 * s;
+    float ph = s * mix(${g3(STOFFA.numero.bonaccia)}, ${g3(STOFFA.numero.teso)}, k) - t * mix(${g3(STOFFA.onde.bonaccia)}, ${g3(STOFFA.onde.teso)}, k) + fase + b * 0.6;
+    float am = L * mix(${g3(STOFFA.ampiezza.bonaccia)}, ${g3(STOFFA.ampiezza.teso)}, k) * pow(s, 0.75) + (1.0 - k) * 0.09 * s;
     float z = am * sin(ph) + (1.0 - k) * 0.05 * sin(b * 9.0 + s * 3.0 + fase);
     y += am * 0.3 * k * cos(ph);
     return vec3(0.07 + x, -b * A + y, z);
   }
   if (forma < 2.5) {
     // Gonfalone: pende dalla traversa (s in giù); il vento lo spinge indietro e lo fa ondeggiare.
-    float be = k * 0.42 * s + 0.05 * sin(t * 0.8 + fase);
-    float ph = s * 4.0 - t * (1.1 + 3.0 * k) + b * 2.2 + fase;
-    float z = s * L * sin(be) + L * (0.02 + 0.05 * k) * s * sin(ph);
+    float be = k * 0.42 * s + 0.05 * sin(t * ${g3(STOFFA.gonfalone.dondolo)} + fase);
+    float ph = s * ${g3(STOFFA.gonfalone.numero)} - t * mix(${g3(STOFFA.gonfalone.onde[0])}, ${g3(STOFFA.gonfalone.onde[1])}, k) + b * 1.5 + fase;
+    float z = s * L * sin(be) + L * mix(${g3(STOFFA.gonfalone.ampiezza[0])}, ${g3(STOFFA.gonfalone.ampiezza[1])}, k) * s * sin(ph);
     return vec3((b - 0.5) * A, -s * L * cos(be), 0.14 + z);
   }
   // Drappo alle mura: appeso, quasi fermo; il fondo si scosta appena dal muro (mai dentro).
-  float z = s * s * (0.03 + 0.06 * k) * (0.6 + 0.4 * sin(t * 0.6 + fase + b * 2.5));
+  float z = s * s * (0.03 + 0.06 * k) * (0.6 + 0.4 * sin(t * ${g3(STOFFA.drappo)} + fase + b * 2.5));
   return vec3((b - 0.5) * A, -s * L, z);
 }
 vec2 kdSB(vec3 p) {               // il piano di base è 1×1: x lungo, y attraverso (in alto 0) o, ruotato, il contrario
