@@ -6282,3 +6282,8 @@ Classifica dei borghi del seme 570549 (griglia 2 m, area con ≥ 8 m liberi; alb
 2 860 m², 75 + 2; città 99490,41280 1 896 m², 85 + 3; città 108610,9970 1 568 m², 56 + 3; rocca maggiore 63290,25890
 260 m², 12 + 0; rocca maggiore 79000,72520 20 m², 12 + 1; città 37160,27360 4 m², 28 + 2; borghi di casata e di prova
 (60014,73868) 0–3 alberi: sono pieni di case.
+
+Misura headless (swiftshader, 8 direzioni), main → ramo: città 104650,71140 latifoglie +77, chiamate 136,8 → 137,8,
+triangoli 938 → 947 mila; città 99490,41280 +88, 134,9 → 136,9, 1 105 → 1 115 mila; borgo di prova 60014,73868 nessun
+albero, invariato. Le chiamate in più non sono mesh nuove: livelli o varianti delle latifoglie che in quelle direzioni
+erano vuoti (quindi non disegnati) ora hanno istanze. ms entro il rumore.
