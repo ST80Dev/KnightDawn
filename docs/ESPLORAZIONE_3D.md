@@ -5098,6 +5098,27 @@ Richiesta di STRADE-TERRENO (approvata dal cardine): fra le gambe dei tornanti r
   (più tratti ritracciati in un corridoio largo). Provato anche fattore 6: più ripido sulle mulattiere di 327914 (scartato).
   `VERSIONE_GENERATORE` `+svolta-parete-1`.
 
+## Rete sfoltita: niente doppioni né scorciatoie inutili (06/12/2026) — fatto, misurato, da provare
+
+Segnalazione dell'utente: troppe strade in certe zone (seme 570549, villaggio a nord di R2 verso x 80–81,5 km, z 67–68,5
+km: quattro strade ne escono, due sono doppioni). Dopo tutte le aggiunte (anelli, rocche dirette, villaggi, strade fra
+villaggi, raccordi corti) un controllo finale (`sfoltisci`, `STRADE.carta.sfoltisci`) toglie un ramo della rete se la
+rete senza di lui ne collega già i capi con un giro ≤ 1,25× la sua lunghezza. Il giro deve essere comodo quanto il ramo:
+una maestra si toglie solo per un giro di maestre, una carrareccia solo per un giro da carro (carri e cortei restano
+collegati), mulattiere e sentieri per qualunque giro. Prima i meno comodi, a parità i più lunghi: dei doppioni affiancati
+resta il più comodo. Mai l'unico collegamento di un luogo (il giro deve esistere). Gli archi perdono i passi dei rami tolti;
+ponti e guadi si ricontano.
+
+Misure su 11 semi (570549, 42424, 327914, 825636, 12345, 176190, 196631, 259699, 31337, 777, 8899), rete della Carta:
+- rami tolti 14–29 per seme, 34–100 km su 2140–2411 (2–4 %): carrarecce 28–81 km, mulattiere 0–30, sentieri 0–6, maestre 0;
+- nessuna coppia di luoghi (rocche e villaggi) scollegata, né sulla rete né sulle sole strade da carro; il giro fra due
+  luoghi si allunga al più del 9–25 % (p99 1,2–2,4 %);
+- luoghi con un solo accesso: +1…+6 per seme (erano su una strada di passaggio, ora in fondo a un ramo);
+- aggiunte chieste dall'utente: raccordi corti mai toccati (0 su 7–18); rocche dirette toccate in un tratto 8–20 su 38–60
+  per seme (di solito il tratto che correva accanto a una strada già esistente); strade fra villaggi 1–7 su 60–115.
+- Seme 570549, villaggio segnalato: da quattro strade a tre (tolti la mulattiera parallela a 300 m e la carrareccia doppia
+  verso nord-est).
+
 ## Villaggi: niente vicoli vuoti né sentieri verso il nulla (02/12/2026) — fatto, misurato, da provare
 
 Segnalato dall'utente («come tanti»): un villaggio in pendio con vie e terra battuta senza case (una via a U con lo
