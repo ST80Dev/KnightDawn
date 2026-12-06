@@ -6137,3 +6137,17 @@ scalinata (8 m) e corridoi d'ingresso. Se un elemento non trova posto si saltano
   - oggetti mediani della rocca da 22 a 25; triangoli mediani: casata 28,5k → 30,9k, città 35,1k → 38,8k.
 - **Misure headless** dentro la rocca di partenza (`centro=60160,73840`): chiamate 134 → 139, triangoli 568k → 574k,
   programmi 53 → 54 (terra), nessun errore.
+
+## Rampe lungo le mura: niente terreno sopra il lastricato (06/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente (Wilfield, 570549, 79000,72520): a metà salita della rampa d'accesso il terreno spuntava sopra il
+lastricato. Due cause, misurate in Node su tutte le 21 rampe lungo le mura del seme (`luoghi.js`, piani `rampa`):
+- dove un tratto in discesa entra in un pezzo piano (pianerottolo, ripiano d'angolo) il terreno prendeva la quota del
+  primo pezzo trovato, quasi sempre quello piano, più alto del tratto; il lastricato (`borgo3d.js`, `quotaIn`) segue il
+  tratto. Ora `spianaPiani` dà la precedenza al tratto e, fra due pezzi piani sovrapposti, al più alto (il suo lastricato
+  copre l'altro). Cambia le Carte: `VERSIONE_GENERATORE` `rampa-tratto-1`;
+- la maglia da 7,8 m tagliava fra quote lontane: sotto le rampe (impronta + `MAGLIA_FINE.rampa` = 3 m) ora sempre celle
+  fini, con la quota vera.
+- Misura (punti ogni 0,5 m sul lastricato, terreno disegnato sopra la sua quota, main → ramo): oltre 2 cm 13,2 % →
+  3,4 %, oltre 10 cm 7,2 % → 1,5 %, oltre 20 cm 0,2 % sul ramo; Wilfield 32,6 % → 6,1 %. Celle fini nei blocchi con rampa
+  in media 22 → 48 (circa 500 triangoli in più su 131 mila); tempo del blocco invariato. Headless a Wilfield: nessun errore.
