@@ -381,33 +381,37 @@ mitologico-cronachistica propria del mondo di gioco.
 
 #### Gerarchia
 
+**Calendario B** (deciso dall'utente il 4/12/2026; prima la Luce durava 12 Diari e 300 giorni):
+
 ```
-Era → Luce → Stagione → Diario → Passo
+Era → Luce → Diario → Passo
 ```
 
 - **Passo** — turno minimo del gioco: **~3 ore in-fiction**. È un'unità di **tempo**, non di spazio.
   Nel 2D valeva 1 tile; ora il viaggio converte la distanza in Passi (§3 *Viaggio*). Ogni Passo
   può generare eventi, consumare Forza, avviare combattimenti. Velocità di scorrimento sulla
   Carta regolabile (vedi sotto).
-- **Diario** — **200 Passi** (~25 giorni in-fiction, "un mese"). Unità di cronaca,
-  cadenza per eventi di fazione, tributi, consigli. Numerato dentro la Stagione (1-3); con le stagioni
-  ferme (oggi) numerato dentro la Luce (1-12).
-- **Stagione** — **3 Diari = 600 Passi** (~2,5 mesi). Quattro per Luce, nell'ordine:
-  Primavera, Estate, Autunno, Inverno. Modulano viaggio, eventi, raccolti.
-- **Luce** — **4 Stagioni = 12 Diari = 2.400 Passi** (~10 mesi, "un anno").
-  Numerata dentro l'Era (*Prima Luce, Seconda Luce…*).
-- **Era** — **5 Luci = 60 Diari = 12.000 Passi** ("un lustro", ~5 anni).
+- **Diario** — **200 Passi** (25 giorni in-fiction, "un mese"). Unità di cronaca,
+  cadenza per eventi di fazione, tributi, paghe, consigli. Numerato dentro la Luce (1–2).
+- **Luce** — **2 Diari = 400 Passi = 50 giorni = un anno di vita** (età del cavaliere e dei signori).
+  Numerata dentro l'Era (*Prima Luce, Seconda Luce…*). Ha quattro parti di ~12,5 giorni con un nome
+  (scelti dall'utente: i tempi del **Ghiaccio**, del **Fiore**, del **Sole** e della **Foglia**) e **nessun effetto**.
+  Data: «giorno 4 del Tempo del Ghiaccio, Terza Luce dell'Era Seconda»; nell'HUD «II · III · 1.25» (era · luce ·
+  diario.passo).
+- **Era** — **5 Luci = 2.000 Passi** (250 giorni, cinque anni di vita).
   Scandita da svolte cosmiche o cataclismi. Numerata in ordinale.
+- **Niente stagioni climatiche**: il mondo resta in Primavera (grafica, eventi, viaggio).
+- Le Storie col calendario di prima si convertono al caricamento: il tempo vissuto resta, la data si ricalcola, il
+  cronista lo annota («Il calendario del regno è stato riformato»).
 
 #### Conversioni di riferimento
 
 | Unità    | Passi  | Tempo appross. |
 |----------|--------|----------------|
 | Passo    | 1      | ~3 ore         |
-| Diario   | 200    | ~25 giorni     |
-| Stagione | 600    | ~2,5 mesi      |
-| Luce     | 2.400  | ~10 mesi       |
-| Era      | 12.000 | ~5 anni        |
+| Diario   | 200    | 25 giorni      |
+| Luce     | 400    | 50 giorni, un anno di vita |
+| Era      | 2.000  | 250 giorni, cinque anni di vita |
 
 #### Velocità di gioco e tempo reale
 

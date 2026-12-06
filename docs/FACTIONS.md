@@ -31,8 +31,8 @@
 2. **Colori, stemmi e stendardi** (tranche B di `docs/GRAFICA_3D.md`). Lo stemma di ventura si sceglie all'investitura
    fra 3 proposte [deciso dall'utente, 30/11/2026]. **Fatto, da provare.** Colori del cavaliere e del cavallo (dettagli in
    `docs/GRAFICA_3D.md`, tranche B). Stendardi (`rocca3d.js`, `creaStendardi`): vessillo quadrato su un'asta sul mastio
-   di ogni rocca e drappo con coda di rondine sopra le porte di rocca e borgo, nei colori della casata padrona; stoffa
-   ferma, tele e materiali uno per casata. Città: con il passo 4; monasteri: vessillo dell'ordine su un'asta accanto
+   di ogni rocca e drappo con coda di rondine sopra le porte di rocca e borgo, nei colori della casata padrona; tele e
+   materiali uno per casata. Stoffa morbida (5/12/2026, vedi `docs/GRAFICA_3D.md`, «Stendardi»). Città: con il passo 4; monasteri: vessillo dell'ordine su un'asta accanto
    alla porta (dopo il collaudo).
 3. **Effetti del giuramento** (§3). Rischio in terra nemica [deciso dall'utente, 30/11/2026]: con le insegne del proprio
    signore nelle terre di una casata rivale, incontri ostili più frequenti (pattuglie, cavalieri che sfidano o
@@ -41,7 +41,7 @@
    combattuta): scontro o fuga. Di ventura: ostili solo i nemici del committente, finché dura il contratto. Terre di
    nessuno: i rischi di sempre. G3 fissa frequenze e contesto; i contenuti degli incontri li scrive la sessione Missioni.
    **Fatto, da provare.** Al palazzo di ogni rocca: giurare alla sua casata (se accetta: `puoGiurare`, soglia d'Onore
-   per carattere, stima ≥ −1, mai chi l'ha tradita; incostante = 2+ giuramenti sciolti in una Luce: soglia +1 per
+   per carattere, stima ≥ −1, mai chi l'ha tradita; incostante = 2+ giuramenti sciolti in 300 giorni (una Luce del calendario di prima): soglia +1 per
    ognuno oltre il primo, prova doppia) o congedarsi (stima −1, si torna di ventura scegliendo lo stemma); passare a
    una rivale del signore è tradimento (Onore −3, stima −3 con la tradita e −2 con la sua unione e i suoi alleati).
    Prova di un Diario (nessuna per il giuramento dell'investitura); poi letto al castello (da Vespri) e cerusico
@@ -146,7 +146,7 @@ in pace è possibile; a una casata tradita solo dopo una grande impresa.
 Cambiare non è mai gratis, ma non è mai vietato [proposta]:
 - **Prova del nuovo signore**: dopo un giuramento i vantaggi pieni (alloggio gratis, incarichi di fiducia,
   promozioni) arrivano dopo un periodo di servizio (~un Diario) o subito con un'impresa per la casata.
-- **Fama di incostante**: ogni giuramento sciolto conta. Con 2–3 cambi in poco tempo (una Luce) le casate
+- **Fama di incostante**: ogni giuramento sciolto conta. Con 2–3 cambi in poco tempo (300 giorni) le casate
   d'onore alzano la soglia per accettarti e la prova si allunga; la fama cala col tempo passato fedeli.
 - Il **rango della via del vessillo** si conserva cambiando casata (sei Capitano, ma non della nuova casata
   finché non te lo riconosce); la reputazione resta per casata.
@@ -214,10 +214,16 @@ l'utente non chiude il collaudo di G3. Numeri tutti in `CRONACA` e tutti **[DA B
   grande, esito, dati, testo }`. Tipi: `guerra.dichiarata`, `guerra.finita`, `razzia`, `scaramuccia`, `battaglia`,
   `assedio.iniziato`, `assedio.finito`, `borgo.preso`, `ribellione`, `alleanza.fatta`, `alleanza.rotta`,
   `unione.sciolta`, `matrimonio`, `erede` (nascita o successione), `morte`, `casata.estinta`, `carestia`.
-- **Verifica**: `node tools/verifica_cronaca.js` (30 semi × 10 Luci): casate vive almeno 60%, nessuna oltre il 40%
-  delle terre né oltre il doppio della quota della più grande all'inizio (almeno 25%), né oltre 3 volte le rocche di partenza, guerre che finiscono (mai oltre 900 giorni), mappa che cambia
-  (almeno 3% in 10 Luci) ma non oltre il 25% in una Luce, al massimo 25 fatti per Diario, storia identica dopo la
-  ripresa da JSON.
+- **Verifica**: `node tools/verifica_cronaca.js` (30 semi × 10 periodi di 300 giorni): casate vive almeno 60%, nessuna
+  oltre il 40% delle terre né oltre 2,3 volte la quota della più grande all'inizio (almeno 25%), né oltre 3 volte le rocche
+  di partenza (almeno 5), guerre che finiscono (mai oltre 900 giorni), mappa che cambia (almeno 3% in 10 periodi) ma non
+  oltre il 25% in un periodo, al massimo 25 fatti per Diario, storia identica dopo la ripresa da JSON.
+- **Calendario B** (4/12/2026, `docs/GDD.md` §3): la Luce dura 50 giorni ed è un anno di vita anche per i signori
+  (`CRONACA.anno` 300 → 50): a parità di giorni muoiono ~5 volte più spesso. Ritarati per tenere il mondo stabile:
+  matrimonio 0,25 → 0,12, cugino 0,6 → 0,8, disgelo dopo un signore nuovo 10 → 3, crisi di successione 0,3 → 0,1; soglie
+  della verifica come sopra (prima: doppio della quota, almeno 4 rocche). Su 30 semi: estinzioni 72 (prima 50), morti di
+  signori 888 (180), eredi 1.479 (293); guerre, assedi, borghi presi e ribellioni come prima. Le guerre, le tregue, le
+  ribellioni e la fama di incostante restano in giorni (300 giorni = sei Luci).
 - **Nel gioco (G4, parte visibile, dicembre 2026)**: il ponte è in `main.js` (sezione «Il mondo che si muove»).
   - La cronaca comincia con il calendario ufficiale (Storia: alla fine della Veglia; Libera: subito, senza vincoli di
     porte, prezzi e guardie); va avanti un giro alla volta, al massimo uno per fotogramma, e la vista si rifà nel

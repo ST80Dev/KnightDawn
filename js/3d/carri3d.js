@@ -27,6 +27,7 @@ import * as THREE from 'three';
 import { FORME_CAVALLO as F } from './cavallo3d.js';
 import { creaPersone } from './persone3d.js';
 import { _trattiPerProve as trattiStrade } from '../mondo/strade.js';
+import { SMALTI } from '../mondo/fazioni.js';
 
 export const CARRI = {
   vivi: 1100,          // m dal cavaliere entro cui un veicolo dell'orario esiste davvero
@@ -70,7 +71,7 @@ export const VIANDANTI = {
   borgo: { raggio: 2500, fattore: 4, citta: 5 },
   villaggio: { raggio: 1000, fattore: 3 },
   passoCampioni: 50,   // m tra i punti di strada su cui si misura la densità
-  margine: 0.45,       // m dal bordo della carreggiata: camminano sul ciglio, a sinistra come i carri
+  centro: 0.3,         // m: il viandante sta questo dentro il limite della parte centrale (CORSIA), a sinistra come i carri
   scansa: 1.3,         // m di lato per scansarsi (sulla banchina)
   davanti: 2.6,        // m davanti: chi sbarra la strada
   // Chi s'incontra: [tipo, peso] per luogo
@@ -159,6 +160,15 @@ export const BATTUTE = {
 };
 
 // Per tipo: velocità in piano (m/s), semilarghezza (m), animali, ruote (raggio, interasse, carreggiata), lunghezze.
+/**
+ * Parte centrale della carreggiata (richiesta dell'utente, 05/12/2026: «sembrano nell'erba»): la ruota esterna di un
+ * veicolo e il viandante stanno entro il 35 % della larghezza dal centro, ciascuno sul suo lato (a sinistra). Semi-
+ * larghezze come js/mondo/strade.js (maestra 3,5 m, carrareccia 2,25): limite 2,45 m e 1,58 m; sulle carrarecce i carri
+ * stanno quasi al centro. Stessa regola delle persone di borghi e villaggi.
+ */
+export const CORSIA = 0.35;
+const limiteCorsia = (r) => CORSIA * 2 * (r.classe === 'maestra' ? 3.5 : 2.25);
+
 const TIPI = {
   // buoi: plaustro a due ruote piene, coppia aggiogata (`coppia`: m dall'asse della strada a ciascun bue)
   buoi: { vel: 0.75, mezza: 0.95, animali: [2, 2], ruota: 0.7, interasse: 0, carreggiata: 0.86, passo: 0, stacco: 3.6, coppia: 0.55 },
@@ -820,6 +830,36 @@ function materialeAnimali(specie = 'cavallo') {
   return _matAnimali[specie];
 }
 
+/**
+ * Cavalli fermi (recinto della rocca, rocca3d.js): una InstancedMesh con la geometria e il materiale dei cavalli dei
+ * veicoli (stesso programma: nessuna compilazione in più), una chiamata di disegno. `lista`: { x, y, z, dir, seme } nelle
+ * coordinate del blocco (dir: angolo attorno a y, 0 = verso +z). Fermi (moto 0), con sella e gualdrappa `stoffa`.
+ */
+export function cavalliFermi(lista, stoffa = '#6a2a22') {
+  const n = lista.length, geo = geometriaAnimale();
+  const mesh = new THREE.InstancedMesh(geo, materialeAnimali('cavallo'), n);
+  const iMant = new Float32Array(n * 3), iCrin = new Float32Array(n * 3), iStof = new Float32Array(n * 3), iMoto = new Float32Array(n * 4);
+  const st = new THREE.Color(stoffa), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), y = new THREE.Vector3(0, 1, 0);
+  const p = new THREE.Vector3(), sc = new THREE.Vector3();
+  lista.forEach((a, i) => {
+    const m = MANTELLI.cavallo[Math.floor(tiro(a.seme, i, 7) * MANTELLI.cavallo.length)];
+    new THREE.Color(m[0]).toArray(iMant, i * 3);
+    new THREE.Color(m[1]).toArray(iCrin, i * 3);
+    st.toArray(iStof, i * 3);
+    iMoto.set([tiro(a.seme, i, 9), 0, 0, 1], i * 4);
+    const k = 1.0 + 0.06 * tiro(a.seme, i, 11);
+    mesh.setMatrixAt(i, m4.compose(p.set(a.x, a.y, a.z), q.setFromAxisAngle(y, a.dir), sc.set(k, k, k)));
+  });
+  geo.setAttribute('iMantello', new THREE.InstancedBufferAttribute(iMant, 3));
+  geo.setAttribute('iCrini', new THREE.InstancedBufferAttribute(iCrin, 3));
+  geo.setAttribute('iStoffa', new THREE.InstancedBufferAttribute(iStof, 3));
+  geo.setAttribute('iMoto', new THREE.InstancedBufferAttribute(iMoto, 4));
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.computeBoundingSphere();
+  mesh.name = 'rocca-cavalli';
+  return mesh;
+}
+
 /** InstancedMesh con capacità fissa, `count` rifatto a ogni fotogramma (solo le istanze visibili). */
 function istanze(geo, mat, n, nome) {
   const m = new THREE.InstancedMesh(geo, mat, n);
@@ -908,6 +948,9 @@ export function creaCarri(carta) {
   const esiti = new Map();               // incarichi di scorta: numero del veicolo trattenuto → 'arrivato' | 'sparito'
   let ctx = null;                        // { centro, altezza(x, z), coperto(x, z) } dell'ultima Scena
   let tControllo = 0, tPrec = null, iniziale = true, contatore = 0;
+  const cortei = new Map();              // cortei degli incarichi (parti): chiave dell'incarico → { v, esito }
+  let ultimoK = null;
+  const collegamenti = new Map();         // collegati(da, a): coppia → sì/no                    // ultima posizione del cavaliere (m del mondo), per riprendere un corteo
   const stat = { vivi: 0, disegnati: 0, animali: 0, persone: 0, fermi: 0, orario: 0, viandanti: 0, viandantiVisti: 0, attesi: 0 };
 
   /** Rotte vicine al punto (m del mondo). */
@@ -920,7 +963,7 @@ export function creaCarri(carta) {
     const nAnimali = T.animali[0] + Math.floor(r(1) * (T.animali[1] - T.animali[0] + 1));
     const specie = d.tipo === 'buoi' ? 'bue' : d.tipo === 'carretto' ? (r(2) < 0.6 ? 'mulo' : 'asino') : 'cavallo';
     const mant = MANTELLI[specie][Math.floor(r(3) * MANTELLI[specie].length)];
-    const livrea = LIVREE[Math.floor(r(4) * LIVREE.length)];
+    const livrea = d.livrea ?? LIVREE[Math.floor(r(4) * LIVREE.length)];
     const animali = [];
     for (let i = 0; i < nAnimali; i++) {
       // Cavalli della stessa muta di solito dello stesso mantello; ogni tanto uno diverso
@@ -960,6 +1003,10 @@ export function creaCarri(carta) {
     const i = vivi.indexOf(v);
     if (i >= 0) vivi.splice(i, 1);
     if (v.trattenuto) esiti.set(v.n, arrivato ? 'arrivato' : 'sparito');
+    if (v.chiave != null && cortei.get(v.chiave)?.v === v) {
+      const c = cortei.get(v.chiave);
+      c.v = null; c.esito = arrivato ? 'arrivato' : 'perduto';
+    }
     for (const q of v.persone) { q.p.usata = false; q.p.object.visible = false; }
     if (v.libero) return;
     if (arrivato) { arrivati.add(v.id); ritardi.delete(v.id); return; }
@@ -985,7 +1032,7 @@ export function creaCarri(carta) {
     }
     puntoRotta(r, s, out);
     out.fx = out.tx * verso; out.fz = out.tz * verso;
-    const corsia = Math.max(0, (r.classe === 'maestra' ? 3.5 : 2.25) - v.T.mezza - 0.35) + lato;
+    const corsia = Math.max(0, limiteCorsia(r) - v.T.mezza) + (v.scarto ?? 0) + lato;
     // A sinistra della carreggiata: sinistra di (fx, fz) è (fz, −fx), come in cavallo3d.js
     out.x += out.fz * corsia; out.z -= out.fx * corsia;
     if (ctx) {
@@ -1008,6 +1055,7 @@ export function creaCarri(carta) {
       v.rotta = c.rotta;
       v.verso = tiro(v.n, seme, 13) < 0.5 ? 1 : -1;
       v.s = c.s;
+      v.ingresso = c.s;
       v.libero = true;
       return;
     }
@@ -1016,7 +1064,131 @@ export function creaCarri(carta) {
     v.rotta = c.rotta;
     v.verso = c.capo === 0 ? 1 : -1;
     v.s = c.capo === 0 ? oltre : c.rotta.L - oltre;
+    v.ingresso = c.capo === 0 ? 0 : c.rotta.L;
     v.libero = true;                       // fuori dall'orario: quando lascia la vita, non lascia ritardi
+  }
+
+  // ─── Cortei degli incarichi: un veicolo da un luogo a un altro scelto, lungo la rete (carri.parti) ───────────────
+  // Innesti a T visti dall'altra parte: per ogni rotta, i capi di altre rotte che finiscono sul suo fianco.
+  let fianchi = null;
+  function fianchiDi(r) {
+    if (!fianchi) {
+      fianchi = new Map();
+      for (const a of rete.lista) for (let e = 0; e < 2; e++) for (const c of a.vicini[e]) {
+        if (!c.fianco) continue;
+        if (!fianchi.has(c.rotta.id)) fianchi.set(c.rotta.id, []);
+        fianchi.get(c.rotta.id).push({ s: c.s, rotta: a, capo: e });
+      }
+    }
+    return fianchi.get(r.id) ?? [];
+  }
+
+  /** Punto di un luogo per il percorso: la porta sulla rete (nodo della rocca) da un id di carta.luoghi, o {x, z}. */
+  function puntoLuogo(q) {
+    const C = carta.cella, nodi = carta.strade?.nodi ?? [];
+    if (typeof q === 'number' || typeof q === 'string') {
+      const id = Number(String(q).replace(/^l/, ''));
+      const n = nodi.find((m) => m.tipo === 'rocca' && m.luogo === id);
+      if (n) return { x: n.x * C, z: n.y * C };
+      const l = carta.luoghi?.find((m) => m.id === id);
+      return l ? { x: l.x, z: l.z } : null;
+    }
+    if (!q || !Number.isFinite(q.x) || !Number.isFinite(q.z)) return null;
+    // Coordinate: il nodo di rocca più vicino entro 1,5 km (il centro del luogo non è la porta), se no il punto stesso
+    let migliore = null, dm = 1500;
+    for (const m of nodi) {
+      if (m.tipo !== 'rocca') continue;
+      const d = Math.hypot(m.x * C - q.x, m.y * C - q.z);
+      if (d < dm) { dm = d; migliore = { x: m.x * C, z: m.y * C }; }
+    }
+    return migliore ?? { x: q.x, z: q.z };
+  }
+
+  /**
+   * Il percorso più breve sulla rete da A a B (punti del mondo): tappe [{ rotta, s0, s1 }] in m di rete, o null.
+   * Stati: «al capo e della rotta r»; si passa percorrendo r, agli incroci, agli innesti a T (in entrambi i sensi).
+   * Le carrarecce costano un poco di più: il corteo preferisce le maestre.
+   */
+  function itinerario(A, B) {
+    // Le strade da carro finiscono alla porta o poco fuori (fino a ~200 m): capi entro 300 m dal luogo
+    const VICINO = 300, chiave = (r, e) => r.id * 2 + e, capo = (r, e) => (e ? r.L : 0);
+    const peso = (r) => (r.classe === 'maestra' ? 1 : 1.4);
+    const dist = new Map(), prec = new Map(), fatti = new Set(), aperti = [];
+    const metti = (r, e, d, da, tappe) => {
+      const k = chiave(r, e);
+      if (d >= (dist.get(k) ?? Infinity)) return;
+      dist.set(k, d); prec.set(k, { da, tappe, r, e }); aperti.push(k);
+    };
+    for (const r of rete.lista) for (let e = 0; e < 2; e++) {
+      if (Math.hypot(r.capi[e].x - A.x, r.capi[e].z - A.z) < VICINO) metti(r, e, 0, null, []);
+    }
+    let arrivo = null;
+    while (aperti.length) {
+      let im = 0;
+      for (let i = 1; i < aperti.length; i++) if (dist.get(aperti[i]) < dist.get(aperti[im])) im = i;
+      const k = aperti[im]; aperti[im] = aperti[aperti.length - 1]; aperti.pop();
+      if (fatti.has(k)) continue;
+      fatti.add(k);
+      const { r, e } = prec.get(k), d = dist.get(k);
+      if (prec.get(k).da !== null && Math.hypot(r.capi[e].x - B.x, r.capi[e].z - B.z) < VICINO) { arrivo = k; break; }
+      // Lungo la rotta fino all'altro capo
+      metti(r, 1 - e, d + r.L * peso(r), k, [{ rotta: r, s0: capo(r, e), s1: capo(r, 1 - e) }]);
+      // Lungo la rotta fino a un innesto a T, poi la rotta che parte da lì
+      for (const f of fianchiDi(r)) {
+        metti(f.rotta, 1 - f.capo, d + Math.abs(f.s - capo(r, e)) * peso(r) + f.rotta.L * peso(f.rotta), k,
+          [{ rotta: r, s0: capo(r, e), s1: f.s }, { rotta: f.rotta, s0: capo(f.rotta, f.capo), s1: capo(f.rotta, 1 - f.capo) }]);
+      }
+      // All'incrocio: un'altra rotta dallo stesso punto, o il fianco di una rotta (innesto a T)
+      for (const c of r.vicini[e]) {
+        if (!c.fianco) { metti(c.rotta, c.capo, d, k, []); continue; }
+        metti(c.rotta, 0, d + c.s * peso(c.rotta), k, [{ rotta: c.rotta, s0: c.s, s1: 0 }]);
+        metti(c.rotta, 1, d + (c.rotta.L - c.s) * peso(c.rotta), k, [{ rotta: c.rotta, s0: c.s, s1: c.rotta.L }]);
+      }
+    }
+    if (arrivo == null) return null;
+    const tappe = [];
+    for (let k = arrivo; k != null; k = prec.get(k).da) tappe.unshift(...prec.get(k).tappe);
+    return tappe.filter((t) => Math.abs(t.s1 - t.s0) > 0.5);
+  }
+
+  /** Il corteo ha passato la fine della tappa: la successiva (oltre l'incrocio), o l'arrivo. true se è arrivato. */
+  function avanzaTappa(v) {
+    for (;;) {
+      const t = v.itinerario[v.tappa];
+      const oltre = v.verso > 0 ? v.s - t.s1 : t.s1 - v.s;
+      if (oltre < 0) return false;
+      if (v.tappa === v.itinerario.length - 1) { muore(v, true); return true; }
+      v.prec = { rotta: v.rotta, s: t.s1, verso: v.verso };
+      const n = v.itinerario[++v.tappa];
+      v.rotta = n.rotta; v.verso = n.s1 > n.s0 ? 1 : -1;
+      v.s = n.s0 + v.verso * oltre; v.ingresso = n.s0;
+    }
+  }
+
+  /** Strada che manca al corteo (m di rete). */
+  const mancaCorteo = (v) => {
+    let m = Math.abs(v.itinerario[v.tappa].s1 - v.s);
+    for (let i = v.tappa + 1; i < v.itinerario.length; i++) m += Math.abs(v.itinerario[i].s1 - v.itinerario[i].s0);
+    return m;
+  };
+
+  /** Porta il corteo al punto del suo percorso più vicino a (x, z) (m del mondo), saltando le tappe prima. */
+  function riponiCorteo(v, x, z) {
+    let best = null;
+    v.itinerario.forEach((t, i) => {
+      const passo = 20 * Math.sign(t.s1 - t.s0), n = Math.ceil(Math.abs(t.s1 - t.s0) / 20);
+      for (let j = 0; j <= n; j++) {
+        const s = j === n ? t.s1 : t.s0 + j * passo;
+        puntoRotta(t.rotta, s, _p);
+        const d = Math.hypot(_p.x - x, _p.z - z);
+        if (!best || d < best.d) best = { d, i, s };
+      }
+    });
+    if (!best) return;
+    const t = v.itinerario[best.i];
+    v.tappa = best.i; v.rotta = t.rotta; v.verso = t.s1 > t.s0 ? 1 : -1; v.s = best.s; v.ingresso = best.s; v.prec = null;
+    // Il cavaliere non deve trovarselo addosso: una ventina di metri più avanti, se c'è strada
+    if (best.d < 15) { v.s += v.verso * 20 * (puntoRotta(v.rotta, v.s, _q).k); avanzaTappa(v); }
   }
 
   /** Le sagome (cerchi nel piano, m del mondo) di un veicolo, per le collisioni e per chi sbarra la strada. */
@@ -1093,7 +1265,6 @@ export function creaCarri(carta) {
   const viandanti = [];
   let tVia = 0, campioni = null, inizialeVia = true;
   const rndVia = (() => { let x = (seme ^ 0x5bd1e995) >>> 0 || 1; return () => { x = (Math.imul(x, 1664525) + 1013904223) >>> 0; return x / 4294967296; }; })();
-  const semiStrada = (r) => (r.classe === 'maestra' ? 3.5 : 2.25);
 
   /** Punti di strada entro il raggio dal cavaliere con il loro peso (viandanti attesi lì), rifatti ogni 150 m. */
   function campionaStrade(kx, kz) {
@@ -1185,7 +1356,7 @@ export function creaCarri(carta) {
 
   /** Un viandante: si scansa sulla banchina se qualcuno è sul suo passo, se non può aspetta; poi torna sul ciglio. */
   function muoviViandante(w, dt, mobili) {
-    const base = semiStrada(w.rotta) - VIANDANTI.margine;
+    const base = limiteCorsia(w.rotta) - VIANDANTI.centro;
     let voluta = w.vNom, latVoluto = w.lato;
     if (!viaLibera(w, base + w.lato, mobili)) {
       if (viaLibera(w, base + VIANDANTI.scansa, mobili)) latVoluto = VIANDANTI.scansa;
@@ -1222,7 +1393,7 @@ export function creaCarri(carta) {
 
   /** Posa del viandante: posizione sul ciglio (o sulla banchina), quota del suolo, verso di marcia. */
   function poniViandante(w) {
-    puntoVia(w, 0, semiStrada(w.rotta) - VIANDANTI.margine + w.lato, _w);
+    puntoVia(w, 0, limiteCorsia(w.rotta) - VIANDANTI.centro + w.lato, _w);
     w.x = _w.x; w.z = _w.z; w.fx = _w.fx; w.fz = _w.fz;
     const hh = ctx.altezza(w.x, w.z);
     w.h = Number.isFinite(hh) ? hh : (Number.isFinite(_w.h) ? _w.h : 0);
@@ -1271,6 +1442,8 @@ export function creaCarri(carta) {
       iniziale = true; inizialeVia = true;
     }
     tPrec = s.tempo;
+    ultimoK = { x: kx, z: kz };
+    for (const v of vivi) if (v.riponi) { v.riponi = false; riponiCorteo(v, kx, kz); }
     if ((tControllo -= dt) <= 0 || iniziale) {
       tControllo = CARRI.controllo;
       for (const v of [...vivi]) {
@@ -1302,8 +1475,9 @@ export function creaCarri(carta) {
         const ds = v.v * dt;
         puntoRotta(v.rotta, v.s, _q);
         v.s += v.verso * ds * _q.k;
-        if (v.prec && Math.abs(v.s - (v.verso > 0 ? 0 : v.rotta.L)) > 40) v.prec = null;   // il treno ha passato l'incrocio
-        if (v.s < 0 || v.s > v.rotta.L) { capolinea(v); if (!vivi.includes(v)) continue; }
+        if (v.prec && Math.abs(v.s - (v.ingresso ?? (v.verso > 0 ? 0 : v.rotta.L))) > 40) v.prec = null;   // il treno ha passato l'incrocio
+        if (v.itinerario) { if (avanzaTappa(v)) continue; }
+        else if (v.s < 0 || v.s > v.rotta.L) { capolinea(v); if (!vivi.includes(v)) continue; }
         v.ruote += ds / v.T.ruota;
         for (const a of v.animali) a.fase += ds / ((a.specie === 'bue' ? 1.2 : 1.5) * a.scala);
         if (v.scorta) v.scorta.fase += ds / 1.5;
@@ -1317,6 +1491,20 @@ export function creaCarri(carta) {
         continue;
       }
       v.lontano = false;
+      // Incrocio su una carrareccia (stretta: i carri vanno quasi al centro): chi incrocia un veicolo in senso opposto
+      // entro 25 m si sposta verso il bordo finché non è passato, poi torna. Sulla maestra c'è posto per tutti e due.
+      if (dt > 0) {
+        let voluto = 0;
+        if (v.rotta.classe !== 'maestra') {
+          for (const w of vivi) {
+            if (w === v || w.lontano || w.fx0 * v.fx0 + w.fz0 * v.fz0 > -0.3) continue;
+            if (!(Math.hypot(w.animali[0].x - v.animali[0].x, w.animali[0].z - v.animali[0].z) <= 25)) continue;
+            voluto = Math.max(0, 2.25 - v.T.mezza - 0.05 - Math.max(0, limiteCorsia(v.rotta) - v.T.mezza));
+            break;
+          }
+        }
+        v.scarto = (v.scarto ?? 0) + clamp(voluto - (v.scarto ?? 0), -0.6 * dt, 0.6 * dt);
+      }
       // Pose (anche da fermi: il blocco cambia, la quota del suolo con lui)
       for (const a of v.animali) poniAnimale(v, a, a.off);
       if (v.scorta) poniAnimale(v, v.scorta, v.scorta.off);
@@ -1583,9 +1771,11 @@ export function creaCarri(carta) {
         if (!v.cassa) continue;
         const lx = v.cassa.x - c.x, lz = v.cassa.z - c.z, d = Math.hypot(lx - x, lz - z);
         if (d > raggio) continue;
-        const capo = v.verso > 0 ? 1 : 0, punto = v.rotta.capi[capo];
-        out.push({ id: v.n, tipo: v.tipo, x: lx, z: lz, distanza: d, velocita: v.v, fermo: v.fermo > 0, trattenuto: !!v.trattenuto,
-          verso: { x: punto.x - c.x, z: punto.z - c.z, meta: v.rotta.meta[capo], metri: v.verso > 0 ? v.rotta.L - v.s : v.s } });
+        const capo = v.verso > 0 ? 1 : 0, punto = v.meta ?? v.rotta.capi[capo];
+        out.push({ id: v.chiave ?? v.n, tipo: v.tipo, x: lx, z: lz, distanza: d, velocita: v.v, fermo: v.fermo > 0, trattenuto: !!v.trattenuto,
+          corteo: v.chiave != null,
+          verso: { x: punto.x - c.x, z: punto.z - c.z, meta: v.meta ? 'rocca' : v.rotta.meta[capo],
+            metri: v.itinerario ? mancaCorteo(v) : v.verso > 0 ? v.rotta.L - v.s : v.s } });
       }
       return out.sort((a, b) => a.distanza - b.distanza);
     },
@@ -1595,7 +1785,7 @@ export function creaCarri(carta) {
      * c'è più (vedi `esito`). L'arrivo a una rocca o a un villaggio lo toglie comunque: è la fine della scorta.
      */
     trattieni(id, si = true) {
-      const v = vivi.find((w) => w.n === id);
+      const v = vivi.find((w) => w.n === id || (w.chiave != null && w.chiave === id));
       if (!v) return false;
       v.trattenuto = !!si;
       if (si) esiti.delete(id);
@@ -1603,9 +1793,59 @@ export function creaCarri(carta) {
     },
     /** Esito di un veicolo trattenuto: 'in viaggio' (vivo), 'arrivato' (a destinazione) o 'sparito'; null se mai trattenuto. */
     esito(id) {
+      if (cortei.has(id)) return cortei.get(id).v ? 'in viaggio' : cortei.get(id).esito;
       if (vivi.some((w) => w.n === id && w.trattenuto)) return 'in viaggio';
       return esiti.get(id) ?? null;
     },
+    /**
+     * Corteo di un incarico: un veicolo da `da` ad `a` (id di carta.luoghi, anche 'l<n>', o { x, z } del mondo), lungo il
+     * percorso più breve sulle strade da carro. `id` è la chiave dell'incarico: con un id già vivo non fa nulla (lo
+     * restituisce); con uno nuovo, o dopo un caricamento, il corteo nasce nel punto del percorso più vicino al cavaliere
+     * (alla partenza, se il cavaliere è là). Trattenuto: non muore per la distanza né al riposo, e non aspetta nessuno.
+     * `blasone` (casate.perId.get(id).blasone): la livrea prende campo e pezza. Restituisce id, o null se A e B non sono
+     * collegati da strade da carro. Poi vicini / esito / perdi con lo stesso id.
+     */
+    parti({ id, da, a, tipo = 'carrozza', blasone = null }) {
+      if (id == null || !TIPI[tipo]) return null;
+      if (cortei.get(id)?.v) return id;
+      const A = puntoLuogo(da), B = puntoLuogo(a);
+      if (!A || !B) return null;
+      const tappe = itinerario(A, B);
+      if (!tappe?.length) return null;
+      const t0 = tappe[0], verso = t0.s1 > t0.s0 ? 1 : -1;
+      const sm = (k) => (blasone && SMALTI[blasone[k]]) || null;
+      let h = 2166136261;
+      for (const ch of String(id)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+      const v = nasce({ id: 'corteo:' + id, rotta: t0.rotta, verso, s: t0.s0 + verso * 6, tipo,
+        vel: TIPI[tipo].vel * (tipo === 'carrozza' ? 0.9 : 1), tPartenza: tPrec ?? 0, seme: h >>> 0, libero: true,
+        livrea: sm('campo') ?? undefined });
+      v.chiave = id; v.itinerario = tappe; v.tappa = 0; v.ingresso = t0.s0; v.trattenuto = true; v.meta = B;
+      if (sm('pezza') && v.scorta) v.scorta.crini = new THREE.Color(sm('pezza'));
+      cortei.set(id, { v, esito: 'in viaggio' });
+      if (ultimoK) riponiCorteo(v, ultimoK.x, ultimoK.z); else v.riponi = true;
+      return id;
+    },
+    /**
+     * A e B (come in `parti`) sono collegati da strade da carro? Solo il calcolo del percorso, senza veicoli; tenuto in
+     * memoria per coppia (la rete non cambia con la Carta).
+     */
+    collegati(da, a) {
+      const k = `${typeof da === 'object' ? `${da?.x},${da?.z}` : da}>${typeof a === 'object' ? `${a?.x},${a?.z}` : a}`;
+      if (!collegamenti.has(k)) {
+        const A = puntoLuogo(da), B = puntoLuogo(a);
+        collegamenti.set(k, !!(A && B && itinerario(A, B)?.length));
+      }
+      return collegamenti.get(k);
+    },
+    /** Il corteo `id` è perduto (agguato perso): sparisce, ed esito torna 'perduto'. false se non c'era. */
+    perdi(id) {
+      const c = cortei.get(id);
+      if (!c?.v) return false;
+      muore(c.v, false);
+      return true;
+    },
+    /** Cortei vivi (per le prove): chiave, tipo, tappa, strada che manca (m). */
+    get cortei() { return [...cortei].filter(([, c]) => c.v).map(([k, c]) => ({ id: k, tipo: c.v.tipo, tappa: c.v.tappa, tappe: c.v.itinerario.length, manca: Math.round(mancaCorteo(c.v)) })); },
     get viandanti() { return viandanti; },
   };
 }

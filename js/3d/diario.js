@@ -16,6 +16,7 @@ export const SEZIONI_DIARIO = [
   ['notizie', 'Notizie', 'Notizie dal mondo', '#4a3a1a'],
   ['seguito', 'Seguito', 'Seguito e covi', '#3a4a2a'],
   ['usanze', 'Usanze', 'Usanze del regno', '#3a2a4a'],
+  ['libro', 'Libro', 'Il Libro delle Cronache', '#4a2a1a'],
 ];
 const ATTRIBUTI = [['forza', 'Forza'], ['salute', 'Salute'], ['volonta', 'Volontà']];
 
@@ -100,6 +101,8 @@ export function creaDiario(opzioni) {
   function blocco(b) {
     let h = b.titolo ? `<div class="tt">${b.stemma ?? ''}${_esc(b.titolo)}</div>` : '';
     if (b.testo) h += `<p class="testo">${_esc(b.testo)}</p>`;
+    if (b.nota) h += `<div class="nota-libro">${_esc(b.nota)}</div>`;
+    if (b.paragrafi) h += b.paragrafi.map((p) => `<p class="testo libro-p">${_esc(p)}</p>`).join('');
     if (b.righe) h += b.righe.length ? b.righe.map(riga).join('') : `<div class="vuota">${_esc(b.vuota ?? '')}</div>`;
     if (b.voci) h += b.voci.map((v) => `<div class="proposito ${v.segno.replace(' ', '-')}"><span class="s">${SEGNI[v.segno] ?? '○'}</span>`
       + `<span>${_esc(v.nome)}${v.info ? `<i>${_esc(v.info)}</i>` : ''}</span><span class="destra">${_esc(v.destra ?? '')}</span></div>`).join('');
@@ -133,7 +136,7 @@ export function creaDiario(opzioni) {
         <div class="sott quando">${_esc(s.data)}</div>
         <div class="indice">${SEZIONI_DIARIO.map(([x, , n]) => `<button type="button" data-s="${x}" class="${x === ultima ? 'su' : ''}">`
           + `<span>❧ ${n}</span><span>${x === 'zaino' ? 'I' : ''}</span></button>`).join('')}</div>
-        <div class="piede">Esc o I per chiudere · 1–${SEZIONI_DIARIO.length} le sezioni · il tempo è fermo</div></div>
+        <div class="piede">Esc o I per chiudere · 1–9 e 0 le sezioni · il tempo è fermo</div></div>
       <div class="pag pag-d"><h2>${_esc(sez.titolo ?? nomeLungo)}</h2>${sez.sottotitolo ? `<div class="sott">${_esc(sez.sottotitolo)}</div>` : ''}<div class="fregio"></div>
         <div class="corpo">${destra}</div></div>
       <div class="nastri">${SEZIONI_DIARIO.map(([x, n, , c]) => `<button type="button" data-s="${x}" class="${x === ultima ? 'su' : ''}" style="background:${c}">${n}</button>`).join('')}</div>
@@ -146,7 +149,7 @@ export function creaDiario(opzioni) {
   function tasto(e) {
     if (!libro) return false;
     if (e.code === 'Escape' || e.code === 'KeyI') { chiudi(); return true; }
-    const n = Number(e.key);
+    const n = e.key === '0' ? 10 : Number(e.key);
     if (n >= 1 && n <= SEZIONI_DIARIO.length) { apri(SEZIONI_DIARIO[n - 1][0]); return true; }
     return false;
   }

@@ -154,7 +154,34 @@ Maestro.
   `&corpo=vecchio`, nessun errore. Correzioni: la falda segue le cosce soprattutto davanti (pesi divisi fra le due
   gambe al centro), un poco più larga ai fianchi, cosce più sottili sopra l'anca: in sella e nel passo lungo la coscia
   non la buca; il manico della torcia passa nel pugno. Svenimento e combattimento non hanno pose proprie del modello.
+- **Testa e chioma** (4/12/2026, collaudo dell'utente): calotta più bassa e arrotondata, la testa non sale più
+  cilindrica. Chioma media: guscio sopra il cranio, aperto sul viso, che copre orecchie e nuca fino alla mascella (il
+  Garzone a capo scoperto; sotto il cappello di ferro dello Scudiero e l'elmo col nasale dell'Errante restano solo le
+  ciocche alla nuca e dietro le orecchie, sotto il bordo; dai camagli in su niente). Triangoli: Garzone 3 707 → 3 879,
+  Scudiero 4 941 → 5 061, Errante 8 179 → 8 299, chiamate invariate.
+- **Petto, stemma, mani, mantello** (5/12/2026, collaudo dell'utente): la piega del petto un poco più in basso; lo
+  stemma sul petto adagiato sulla sopravveste (ogni vertice 4 mm davanti alla stoffa: prima era dietro e se ne vedeva
+  un pezzo); pugni chiusi (palmo, nocche, pollice) che reggono torcia, redini, arma e scudo; mantello attaccato più in
+  basso e vicino alla schiena, che non ruota più tutto insieme ma si piega lungo la sua lunghezza (`drappeggia`: un
+  quarto dell'angolo all'attacco, il resto distribuito verso l'orlo, con un'onda col passo e al galoppo; in sella il
+  panno scende e si piega all'indietro sulla groppa, seduto si stende a terra). ~450 vertici ricalcolati solo quando
+  l'angolo cambia. Triangoli: +~350 a rango (pugni e stemma più fitto), chiamate invariate.
 - **C — quando esisteranno quei livelli (G4, S5):** stendardo del Capitano.
+- **Stendardi** (`rocca3d.js`, `creaStendardi`; 5/12/2026, richiesta dell'utente: «pali tutti identici con stendardi
+  quadrati in aria, tesi anche senza vento»): stoffa pesante mossa nel vertex shader (`innestoStoffa`), con fase per
+  istanza e nessun lavoro CPU a fotogramma. Il vento è lento e variabile, con raffiche per asta, finché il meteo non ne
+  avrà uno: circa il 30 % del tempo bonaccia, il 15 % vento teso. Con poco vento il vessillo pende lungo l'asta e fa
+  pieghe; col vento si apre, il lembo cede e le onde corrono dall'asta alla coda. Forme:
+  - vessillo d'arme;
+  - gonfalone con tre code, appeso a una traversa (sta nella geometria dell'asta e si chiude nello shader dove non serve);
+  - pennone triangolare sulle torri (`su: 'torre'`), su un'asta corta;
+  - vessillo grande sul mastio;
+  - i drappi sopra le porte restano appesi e quasi fermi, scostandosi appena dal muro.
+
+  Il ritmo è rallentato il 6/12/2026 (l'utente: «vibrano troppo velocemente»), con tutti i valori nella tabella
+  `STOFFA`: col vento teso un'onda ogni ~2,5 s, in bonaccia ~7 s; raffiche che cambiano in ~28 s; meno onde lungo la stoffa.
+  Altezze delle aste fra 0,8 e 1,2 volte. Tele 8×6 segmenti. Chiamate invariate; +~95 triangoli per vessillo
+  (rocca 598 → 601 mila nel blocco).
 
 ## Persone dei borghi (`js/3d/persone3d.js`) — fatto, da provare dall'utente
 
@@ -169,7 +196,15 @@ riflessi, vestiti definiti e altri particolari che hai fatto sul cavaliere».
 - **Volto** (4/12/2026, deciso dal cardine: solo a costo quasi nullo): la testa è un solido a 12 spicchi e il volto
   sta nei colori dei vertici: occhi scuri, sopracciglia del colore dei capelli, barba e baffi (un adulto su due circa,
   i calvi più spesso; `iRuolo.z` = guardia + 2 × barba), naso come un vertice spinto avanti. 1.299 triangoli a persona
-  (+3,8 %), nessuna chiamata in più. Da vicino gli occhi sono macchie sfumate: è il limite del metodo. Le braccia si staccano dal corpo
+  (+3,8 %), nessuna chiamata in più. Da vicino gli occhi sono macchie sfumate: è il limite del metodo.
+- **Testa e chioma** (4/12/2026, come il cavaliere): calotta più bassa e arrotondata; chioma media che copre orecchie e
+  nuca fino alla mascella (la nuca si allunga poco, mai alle spalle), calvi come prima, tonsura per i chierici (volume
+  negativo: la cima del guscio rientra nel cranio). 1.347 triangoli a persona (+3,7 %), una chiamata.
+- **Volti veri e capigliature chiuse** (5/12/2026, decisione del cardine: tetto +8 %): occhi (ottaedri scuri), arcata
+  delle sopracciglia nel colore dei capelli, naso a piramide che sporge, bocca; la barba resta nei colori dei vertici.
+  Capigliatura: volume sempre ≥ 1 (sotto entrava nella testa: macchie di cranio), sotto l'equatore il guscio rientra
+  verso nuca e mascella (aderente, non staccato dietro) con le punte appena mosse; calvizie a corona pulita (pelato
+  davanti e sopra, capelli dietro e ai lati), tonsura dei chierici. 1.402 triangoli a persona (+4,1 %), una chiamata. Le braccia si staccano dal corpo
   di ~12°: a piombo sui fianchi sembravano appese. Proporzioni dal cavaliere (anca 0,90 m, spalla 1,40 m,
   testa 1,60 m), adulto di ~1,72 m, bambino a ~0,65.
 - **Capigliatura**: guscio sul cranio il cui bordo inferiore cambia quota secondo la direzione — attaccatura sulla

@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Knight Dawn — verifica del mondo che si muove (js/mondo/cronaca.js), in Node, senza browser.
-//   node tools/verifica_cronaca.js                 30 semi (570549 e 1…29), 10 Luci ciascuno
-//   node tools/verifica_cronaca.js 570549,7 --luci 20 --fatti    solo quei semi, più Luci, stampa i fatti grandi
+//   node tools/verifica_cronaca.js                 30 semi (570549 e 1…29), 10 periodi di 300 giorni ciascuno
+//   node tools/verifica_cronaca.js 570549,7 --luci 20 --fatti    solo quei semi, più periodi, stampa i fatti grandi
+// Il «periodo» della misura resta di 300 giorni (la Luce del calendario di prima): col calendario B (Luce = 50 giorni,
+// 4/12/2026) le soglie per periodo restano confrontabili; cambia solo l'età dei signori (CRONACA.anno = 50).
 // Controlli: nessuna casata sparisce del tutto né restano poche casate; nessuna casata ingoia il mondo; le guerre
 // finiscono; la mappa politica cambia ma non impazzisce; deterministico (stesso seme, stessi fatti); lo stato si
 // salva e riprende (JSON) senza cambiare la storia. Esce con 1 se qualcosa non va.
@@ -13,15 +15,19 @@ const elenco = argv.find((a) => /^\d/.test(a) && !argv[argv.indexOf(a) - 1]?.sta
 const SEMI = elenco ? elenco.split(',').map(Number) : [570549, ...Array.from({ length: 29 }, (_, i) => i + 1)];
 const LUCI = argv.includes('--luci') ? Number(argv[argv.indexOf('--luci') + 1]) || 10 : 10;
 const STAMPA = argv.includes('--fatti');
+const PERIODO = 300;   // giorni di un periodo di misura (vedi sopra)
 // Soglie dei controlli [DA BILANCIARE con la simulazione]
-const SOGLIE = { viveMinime: 0.6, quotaMassima: 0.4, quotaCrescita: 2, crescitaMassima: 3, guerraMassima: 900, cambioPerLuceMassimo: 0.25,
+// Calendario B (4/12/2026): i signori muoiono ~5 volte più spesso a parità di giorni e le eredità concentrano un po' di più
+// le terre: quotaCrescita 2 → 2,3 e crescita minima ammessa 4 → 5 rocche (una casata da 1 che eredita 3 rocche e ne prende
+// una in guerra); le altre soglie invariate.
+const SOGLIE = { viveMinime: 0.6, quotaMassima: 0.4, quotaCrescita: 2.3, crescitaMassima: 3, crescitaMinima: 5, guerraMassima: 900, cambioPerLuceMassimo: 0.25,
   cambioTotaleMinimo: 0.03, fattiPerDiarioMax: 25, guerrePerLuceMin: 0.3, giroMs: 5, pesoMassimo: 0.15 };
 
 (async () => {
   const imp = (f) => import(path.join(RADICE, 'js/mondo', f));
   const [{ generaCarta }, { aggiungiLuoghi }, { aggiungiStrade }, { fiumiFini }, { aggiungiSiti, completaSiti }, { aggiungiNomi },
     { generaCasate }, C] = await Promise.all(['carta.js', 'luoghi.js', 'strade.js', 'scena.js', 'siti.js', 'nomi.js', 'fazioni.js', 'cronaca.js'].map(imp));
-  const giorni = LUCI * C.CRONACA.anno;
+  const giorni = LUCI * PERIODO;
   let falliti = 0;
   const tot = { tipi: {}, vive: [], cambio: [], guerre: [], durate: [], quote: [], fattiDiario: [], ms: [], giro: [], vista: [], peso: [[0, 0], [0, 0]] };
   for (const seme of SEMI) {
@@ -41,7 +47,7 @@ const SOGLIE = { viveMinime: 0.6, quotaMassima: 0.4, quotaCrescita: 2, crescitaM
     }
     for (let l = 1; l <= LUCI; l++) {
       // Un giro alla volta, come nel gioco (mai più di un giro per fotogramma): il giro più lento.
-      for (let g = (l - 1) * C.CRONACA.anno + C.CRONACA.giroMinore; g <= l * C.CRONACA.anno; g += C.CRONACA.giroMinore) {
+      for (let g = (l - 1) * PERIODO + C.CRONACA.giroMinore; g <= l * PERIODO; g += C.CRONACA.giroMinore) {
         const tg = performance.now();
         fatti.push(...C.avanzaCronaca(s, carta, f, g));
         giroMax = Math.max(giroMax, performance.now() - tg);
@@ -93,17 +99,17 @@ const SOGLIE = { viveMinime: 0.6, quotaMassima: 0.4, quotaCrescita: 2, crescitaM
     if (quota > Math.min(SOGLIE.quotaMassima, Math.max(0.25, quota0 * SOGLIE.quotaCrescita))) errori.push(`una casata ha il ${(quota * 100).toFixed(0)}% delle terre (all'inizio la più grande ne aveva il ${(quota0 * 100).toFixed(0)}%)`);
     for (const id of vive) {
       const r = C.roccheDi(s, id).length;
-      if (r > Math.max(4, s.iniziali[id] * SOGLIE.crescitaMassima)) errori.push(`${f.perId.get(id).nome}: ${r} rocche (all'inizio ${s.iniziali[id]})`);
+      if (r > Math.max(SOGLIE.crescitaMinima, s.iniziali[id] * SOGLIE.crescitaMassima)) errori.push(`${f.perId.get(id).nome}: ${r} rocche (all'inizio ${s.iniziali[id]})`);
     }
     const dichiarate = fatti.filter((x) => x.tipo === 'guerra.dichiarata'), finite = fatti.filter((x) => x.tipo === 'guerra.finita');
     for (const w of s.guerre) if (s.giorno - w.dal > SOGLIE.guerraMassima) errori.push(`guerra senza fine dal giorno ${w.dal}`);
     for (const x of finite) tot.durate.push(x.dati.giorni);
     let cambioTot = 0, terraTot = 0;
     for (let k = 0; k < tf.length; k++) { if (tf[k] !== -1 || terra0[k] !== -1) terraTot++; if (tf[k] !== terra0[k]) cambioTot++; }
-    if (cambioMax > SOGLIE.cambioPerLuceMassimo) errori.push(`in una Luce cambia padrone il ${(cambioMax * 100).toFixed(0)}% delle terre`);
-    if (cambioTot / terraTot < SOGLIE.cambioTotaleMinimo) errori.push(`in ${LUCI} Luci la mappa è quasi ferma (${(cambioTot / terraTot * 100).toFixed(1)}%)`);
+    if (cambioMax > SOGLIE.cambioPerLuceMassimo) errori.push(`in un periodo cambia padrone il ${(cambioMax * 100).toFixed(0)}% delle terre`);
+    if (cambioTot / terraTot < SOGLIE.cambioTotaleMinimo) errori.push(`in ${LUCI} periodi la mappa è quasi ferma (${(cambioTot / terraTot * 100).toFixed(1)}%)`);
     const avvisi = [...avvisi0];
-    if (dichiarate.length / LUCI < SOGLIE.guerrePerLuceMin) avvisi.push(`mondo tranquillo: ${dichiarate.length} guerre in ${LUCI} Luci`);
+    if (dichiarate.length / LUCI < SOGLIE.guerrePerLuceMin) avvisi.push(`mondo tranquillo: ${dichiarate.length} guerre in ${LUCI} periodi`);
     const perDiario = fatti.length / (giorni / C.CRONACA.giroMaggiore);
     if (perDiario > SOGLIE.fattiPerDiarioMax) errori.push(`troppi fatti: ${perDiario.toFixed(1)} per Diario`);
     const signoriCambiati = ids.filter((id) => s.casate[id].generazione > 1).length;
@@ -113,7 +119,7 @@ const SOGLIE = { viveMinime: 0.6, quotaMassima: 0.4, quotaCrescita: 2, crescitaM
     tot.fattiDiario.push(perDiario); tot.ms.push(ms); tot.giro.push(giroMax); tot.vista.push(vistaMax);
     console.log(`seme ${seme}: ${errori.length ? 'ERRORI' : 'ok'} · casate ${vive.length}/${ids.length}, guerre ${dichiarate.length} (finite ${finite.length}, in corso ${s.guerre.length}), `
       + `borghi presi ${fatti.filter((x) => x.tipo === 'borgo.preso').length}, ribellioni ${fatti.filter((x) => x.tipo === 'ribellione').length}, signori cambiati ${signoriCambiati}, `
-      + `mappa cambiata ${(cambioTot / terraTot * 100).toFixed(0)}% (max ${(cambioMax * 100).toFixed(0)}% in una Luce), quota massima ${(quota * 100).toFixed(0)}%, `
+      + `mappa cambiata ${(cambioTot / terraTot * 100).toFixed(0)}% (max ${(cambioMax * 100).toFixed(0)}% in un periodo), quota massima ${(quota * 100).toFixed(0)}%, `
       + `${perDiario.toFixed(1)} fatti per Diario · ${ms.toFixed(0)} ms`);
     for (const e of errori) console.log('   ✗ ' + e);
     for (const e of avvisi) console.log('   · ' + e);
@@ -122,7 +128,7 @@ const SOGLIE = { viveMinime: 0.6, quotaMassima: 0.4, quotaCrescita: 2, crescitaM
   }
   const forbice = (a, pct = false, d = 1) => { const m = (x) => (pct ? `${(x * 100).toFixed(0)}%` : x.toFixed(d)); return `${m(Math.min(...a))}–${m(Math.max(...a))}`; };
   const media = (a) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
-  console.log(`\n${SEMI.length} semi × ${LUCI} Luci, ${falliti} con errori. Casate vive ${forbice(tot.vive, true)}, guerre per Luce ${forbice(tot.guerre)}, `
+  console.log(`\n${SEMI.length} semi × ${LUCI} periodi di ${PERIODO} giorni, ${falliti} con errori. Casate vive ${forbice(tot.vive, true)}, guerre per periodo ${forbice(tot.guerre)}, `
     + `durata delle guerre ${tot.durate.length ? `${Math.min(...tot.durate)}–${Math.max(...tot.durate)} giorni (media ${media(tot.durate).toFixed(0)})` : '—'}, `
     + `mappa cambiata ${forbice(tot.cambio, true)}, quota massima ${forbice(tot.quote, true)}, fatti per Diario ${forbice(tot.fattiDiario)}, calcolo ${forbice(tot.ms, false, 0)} ms, giro più lento ${forbice(tot.giro, false, 1)} ms, vista ${forbice(tot.vista, false, 1)} ms.`);
   const [senza, con] = tot.peso.map(([v, t]) => v / Math.max(1, t));

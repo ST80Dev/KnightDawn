@@ -1002,7 +1002,7 @@ export const GIURAMENTO = {
   provaGiorni: 25,          // un Diario di servizio prima dei vantaggi pieni (alloggio e cure gratis, paga)
   paga: 5,                  // oro a ogni Diario di servizio, dopo la prova
   pagaOgni: 25,             // giorni
-  incostanzaGiorni: 300,    // una Luce: i giuramenti sciolti dentro questa finestra fanno la fama di incostante
+  incostanzaGiorni: 300,    // giorni (sei Luci col calendario B): i giuramenti sciolti dentro questa finestra fanno la fama di incostante
   // Onore minimo per essere accettati, secondo il carattere della casata (le crudeli e le avide prendono chiunque).
   sogliaOnore: { onorevole: 1, pia: 0, prudente: 0, ambiziosa: -2, avida: -5, crudele: -5 },
   repMinima: -1,            // con stima più bassa la casata non ti riceve (una casata lasciata in pace sì: congedo −1)

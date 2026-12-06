@@ -280,6 +280,46 @@ const Seguito = {
     const a = this.apprendista;
     if (a && a.dove === 'con') { a.crescita = Math.min(100, a.crescita + SEGUITO.apprendista.crescitaIncarico); this._stadio(a, []); }
   },
+  // ─── Anni di quiete (G6, docs/ARCHI.md §3.4; regole approvate dal cardine il 4/12/2026) ─────────────────────────
+  /** Quanto costa pagare in anticipo il seguito per `giorni` di quiete (chi è al covo prende mezza paga). */
+  costoQuiete(oggi, giorni) {
+    const diari = this.diarioDi(oggi + giorni) - this.diarioDi(oggi);
+    return this.compagni.reduce((t, c) => t + diari * (c.dove === 'con' ? c.paga : Math.ceil(c.paga / 2)) + (c.debito || 0), 0);
+  },
+  /**
+   * Gli anni di quiete: il seguito resta solo se pagato in anticipo (`paga`, con l'oro che basta), altrimenti se ne va
+   * senza colpa (nessun debito d'Onore); l'apprendista cresce; covi, custodi e paghe restano fermi (i Diari della quiete
+   * non si regolano). → righe per la pagina della quiete.
+   */
+  quiete(oggi, giorni, { paga = false } = {}) {
+    const righe = [], dFine = this.diarioDi(oggi + giorni), anni = giorni / 50;
+    if (this.compagni.length) {
+      const costo = this.costoQuiete(oggi, giorni);
+      if (paga && Knight.oro >= costo) {
+        Knight.oro -= costo;
+        for (const c of this.compagni) { c.coperto = dFine; c.debito = 0; c.arretrati = 0; c.promessa = null; }
+        righe.push(`Il seguito resta con te: paghe anticipate (−${costo} oro).`);
+      } else {
+        for (const c of [...this.compagni]) {
+          this.compagni = this.compagni.filter(x => x !== c);
+          c.debito = 0;
+          const e = this._exDa(c, 'quiete', oggi + giorni);
+          e.saldato = true;
+          righe.push(`${c.nome} prende la sua strada, senza rancore.`);
+        }
+      }
+    }
+    const a = this.apprendista;
+    if (a) {
+      a.crescita = Math.min(100, a.crescita + Math.round(12 * anni));
+      this._stadio(a, righe);
+      righe.push(`${a.nome} è cresciuto accanto a te.`);
+    }
+    this.ultimoDiario = dFine;           // covi, custodi e paghe: fermi durante la quiete
+    this.onoreVisto = Knight.onore;
+    return righe;
+  },
+
   // ─── Per gli incarichi di addestramento e dei covi (sessione Missioni, G6: età del cavaliere) ───────────────────
   /** Fa crescere l'apprendista di `punti` (0–100), anche se è al covo. Ritorna le righe (stadio nuovo), [] senza apprendista. */
   insegna(punti) {

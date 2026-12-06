@@ -417,7 +417,9 @@ Con il mondo del 02/12 `&punto=bosco` (80000, 32000) partiva sotto un lago: le c
 del generatore. Ora i punti si scelgono a ogni caricamento dalla Carta del seme (`puntoBosco` in `main.js`):
 - `&punto=bosco`: la cella di Carta con più bosco nel quadrato di 7 km attorno, con lei e le 8 vicine all'asciutto
   (niente mare, laghi, fiumi, paludi); a parità la più vicina al centro. ~5 ms su 120×90 celle;
-- `&punto=borgo` e `&punto=partenza`: fuori dalla porta del borgo di partenza (come `?prova` senza punto);
+- `&punto=partenza`: fuori dalla porta del borgo di partenza (come `?prova` senza punto);
+- `&punto=borgo` (dal 05/12, prima uguale a `partenza`): dentro le mura del borgo di partenza, in piazza (o a metà
+  della via principale), all'asciutto e fuori dagli edifici (`puntoNelBorgo`); vedi «Punto del borgo dentro le mura»;
 - `&centro=x,z`: punto fisso a mano.
 Se al punto c'è acqua profonda il cavaliere va al punto percorribile più vicino (entro 1 km) e il riquadro finale lo
 avvisa. Il riquadro riporta sempre «punto del giro: x, z» (m del mondo, partenza del cavaliere) con il link
@@ -547,3 +549,48 @@ cespuglio senza le schegge del bordo, che a quella distanza non arrivano a un pi
 registrati e riletti, così i ciuffi restano negli stessi posti e il passaggio a 60 m non fa saltare la forma; le altre 19
 specie restano identiche al bit (verifica in Node). Triangoli per cespuglio 124/132 → 80. Headless nel bosco, media di 8
 direzioni: cespugli medi 52 → 34 mila triangoli, totale 836 → 818 mila (−2 %), chiamate 144 → 146 (un livello in più).
+
+### Erba corta e oggetti minuti della prova del suolo (05/12/2026)
+
+Misura di main dopo #491–#502: senza `&suolo=prova` nulla cambia (chiamate e triangoli come il 04/12); con il flag la
+vegetazione costa in headless +23 % nel bosco e +49 % nel borgo (erba corta #495, oggetti minuti #491). Leve decise dal
+cardine, tutte solo con il flag: erba corta entro 10 m (prima 14; minimo dei 10–15 chiesti dall'utente) con il cerchio
+5 m avanti lungo lo sguardo (centrato sulla camera finiva ~5 m davanti al cavaliere) e più rada da 6 m; ciuffi più stretti
+(0,9–1,1 invece di 1,2–1,7); oggetti minuti entro 30 m (prima 45). Headless, flag acceso, main e branch alternati due
+volte, media di 8 direzioni con l'erba vicina rifatta per ogni direzione:
+
+| | main | branch |
+|---|---|---|
+| bosco: triangoli vegetazione | 599 mila | **560 mila** |
+| bosco: ms erba / minuti (soli) | 16,5 / 18 | **14 / 9** |
+| bosco: ms vegetazione in tutto | 207 | 218 (rumore ±7 %) |
+| borgo: triangoli vegetazione | 278 mila | **241 mila** |
+| borgo: ms erba / minuti (soli) | 40 / 7 | 38 / **4** |
+| borgo: ms vegetazione in tutto | 112 | 110 |
+
+I minuti si dimezzano; l'erba quasi non cala (i ciuffi vicinissimi restano) e il totale della vegetazione resta nel rumore
+di swiftshader: l'obiettivo del +10 % sul senza flag non è dimostrato. Decide la misura GPU dell'utente.
+
+### Punto del borgo dentro le mura (05/12/2026)
+
+Segnalazione dell'utente: `&punto=borgo` partiva fuori dal borgo (era per costruzione uguale a `&punto=partenza`). Ora il
+cavaliere parte dentro le mura del borgo di partenza (`puntoNelBorgo` in `main.js`): il centro della piazza o, se è
+occupato, il primo punto libero su anelli fino a 0,8 del raggio; senza piazza, a metà della via principale. Libero =
+dentro la cinta, percorribile e fuori da muri ed edifici di ogni rocca; se non c'è, si torna fuori dalla porta con un
+avviso. Il riquadro finale lo scrive («dentro le mura del borgo di partenza, in piazza»). Con il seme 570549: punto
+60089, 73832, a 5 m dal centro della piazza (raggio 9 m), 71 m dalla rocca, quindi budget del borgo (`RAGGIO_BORGO`).
+Il cavaliere resta fermo per tutto il giro: la vista di gioco (camera a 4,5 m) è dentro le mura; la vista alta (camera a
+120 m, 70 m d'altezza) guarda il borgo da fuori, come negli altri punti.
+
+Nuovo riferimento del borgo (headless, media di 8 direzioni attorno al cavaliere; ms di swiftshader, solo rapporti):
+
+| | fuori dalla porta (prima) | in piazza (ora) |
+|---|---|---|
+| chiamate | 152 | 159 |
+| triangoli | 651 mila | 607 mila |
+| edifici: chiamate / triangoli / ms | 49 / 81 mila / 19 | **66 / 124 mila / 58** |
+| vegetazione: chiamate / triangoli / ms | 37 / 253 mila / 73 | 29 / 166 mila / 61 |
+| terreno ms | 55 | 66 |
+
+In piazza gli edifici pesano circa il triplo: è il caso che il budget del borgo (edifici 2,5 ms) deve coprire. La
+misura GPU dell'utente con il nuovo punto diventa il riferimento.

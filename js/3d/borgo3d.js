@@ -17,7 +17,8 @@
 
 import * as THREE from 'three';
 import { prisma, unisci, appoggiaSulTerreno, dentroPoligono, distanzaContorno, areaPoligono, normaleLato, localeDelLuogo, creaSpinta,
-  scatolaLato, geoTorrePorta, geoGhiera, materialeMuro, rifinisci, tonoDelLuogo, stendardiNelBlocco } from './rocca3d.js';
+  scatolaLato, geoTorrePorta, geoGhiera, materialeMuro, rifinisci, tonoDelLuogo, stendardiNelBlocco, distanzaLotto, distanzaScatola,
+  distanzaSegmento } from './rocca3d.js';
 import { creaKit, siToccano, EDIFICI, PEZZO_MS, completaPezzi, creaPiedeMura, piedeDelMuro } from './edifici3d.js';
 import { RAMPA_PORTA } from '../mondo/luoghi.js';
 
@@ -39,7 +40,12 @@ export const CLASSI_BORGO = {
 // si riempiono (case sul retro rivolte alla via più vicina, qualche orto); la piazza è lastricata, con loggia, chiesa e
 // taverna e una corona di botteghe affacciate; più banchi (4–22) su tre giri.
 const RIEMPI = { passo: 2.6, orto: 0.12, maxVia: 26 };
-const MURA_ADDOSSA = 1.5;   // m fra retro della casa e faccia interna della cinta sotto cui il tetto va a una falda   // m fra i tentativi; quota di orti; oltre maxVia m da una strada niente case
+const MURA_ADDOSSA = 1.5;
+// Luogo di culto garantito (richiesta dell'utente, 05/12/2026: «né chiesa nel borgo né cappella nella rocca per
+// l'investitura»): i borghi minori e di casata, senza la chiesa grande, hanno una chiesetta con le misure della pieve dei
+// villaggi (VILLAGGI.pieve, villaggio3d.js), sulla piazza o lungo la via; se non entra, più piccola dove c'è posto.
+const CHIESETTA = { largo: 9, fondo: 16, piani: 2 };
+const CHIESETTA_RIDOTTA = [[1, 1], [0.85, 0.8], [0.7, 0.65]];   // m fra retro della casa e faccia interna della cinta sotto cui il tetto va a una falda   // m fra i tentativi; quota di orti; oltre maxVia m da una strada niente case
 // Case e edifici (passo 5, edifici3d.js): `case` al più per classe (8–14, 20–30, 40–60: dove c'è posto), edifici
 // nominati lungo la via principale dalla porta, piazza del mercato (raggio m) a metà della via con banchi e loggia,
 // chiesa nella sede maggiore; torriCasa: quota di case-torre nella metà del borgo verso la rocca.
@@ -248,6 +254,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
   // Ogni lato della catena in tratti di ~TRATTO m: base sotto il terreno esterno, cima H sopra il terreno interno più
   // alto del tratto; scarpa all'esterno. n = normale esterna; il muro sta tra il bordo e SP verso l'interno.
   const merli = [];                               // { u, v, y, nu, nv }
+  const stendardiL = [];                       // G3 passo 2 (rocca3d.js, creaStendardi)
   function lato(A0, B0, n) {
     const [nu, nv] = n;
     const len = Math.hypot(B0[0] - A0[0], B0[1] - A0[1]);
@@ -272,6 +279,11 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
       const terra = Math.min(terreno(a[0] + nu, a[1] + nv), terreno(b[0] + nu, b[1] + nv));
       scatole.push(scatolaLato(a, b, n, -SP, Math.max(0.2, (yS - terra) * SCARPA)));
       fuori = Math.max(fuori, clamp((yS - terra) * SCARPA, 0, 2.5));
+      // Vessilli (richiesta dell'utente, 05/12/2026): un drappo a metà di ogni lato lungo, sulla faccia esterna.
+      if (len > 16 && j === Math.floor(k / 2) && cima - 0.6 - yS >= 3) {
+        stendardiL.push({ tipo: 'drappo', u: (a[0] + b[0]) / 2 + nu * 0.08, v: (a[1] + b[1]) / 2 + nv * 0.08, y: cima - 0.3,
+          nu, nv, alto: Math.min(4.5, cima - 0.6 - yS) });
+      }
       const m = Math.max(1, Math.floor(l / 1.9));
       for (let i = 0; i < m; i++) {
         const t = (i + 0.5) / m;
@@ -315,6 +327,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
       qMin = Math.min(qMin, h); qD = Math.max(qD, h);
     }
     const base = qMin - 1, cima = qD + H + 2.5, e = 0.35;
+    if (torriFatte.length % 2 === 1) stendardiL.push({ tipo: 'asta', u, v, y: cima - 1.2, su: 'torre' });   // una torre sì e una no
     parti.mattone.push(prisma(q4(sq(lt)), q4(sq(lt)), base, cima));
     parti.mattone.push(prisma(q4(sq(lt + e)), q4(sq(lt + e)), cima - 1.2, cima));    // parapetto sporgente
     scatole.push({ cu: u, cv: v, au, av, hl: lt + e, hw: lt + e });
@@ -328,7 +341,6 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
   }
 
   yield;
-  const stendardiL = [];                       // G3 passo 2 (rocca3d.js, creaStendardi)
   // ─── Torre-porta del borgo: il passaggio segue il terreno ───
   let gMin = Infinity, gMax = -Infinity;
   for (let d = SPOR - prof + 1; d <= SPOR + 1e-6; d += 0.5) {
@@ -353,6 +365,11 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     }
     const cima = gMax + H + PORTA.sopraMura;
     // G3 passo 2: drappo della casata sopra l'arco, sulla faccia esterna.
+    // Due aste fuori dalla porta, ai lati della rampa (richiesta dell'utente, 05/12/2026: vessilli anche fuori le mura).
+    for (const sgn of [-1, 1]) {
+      const [u, v] = loc(sgn * (gw / 2 + 2.6), SPOR + 2.2);
+      stendardiL.push({ tipo: 'asta', u, v, y: terreno(u, v) - 0.2 });
+    }
     stendardiL.push({ tipo: 'drappo', u: gm[0] + gn[0] * (SPOR + 0.06), v: gm[1] + gn[1] * (SPOR + 0.06), y: cima - 0.5,
       nu: gn[0], nv: gn[1], alto: cima - 0.5 - (imposta + pw / 2 + 0.5) });
     for (let k = 0; k < 4; k++) {
@@ -426,6 +443,27 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     const lux = luogo.verso.x, luz = luogo.verso.z;
     for (const p of luogo.piani) {
       if (p.tipo !== 'rampa') continue;
+      if (p.nastro) {
+        // Nastro continuo (luoghi.js): un pezzo per metro dell'asse, in pendenza da capo a capo, e i due fianchi raccordati
+        // a ogni giunto sulla bisettrice (lastricato e parapetti senza fessure né salti nella curva).
+        const L = localeDelLuogo(luogo, p.nastro.map(([x, z]) => [x, z])), Q = p.nastro.map((n) => n[2]), B = p.lastricato;
+        const fianchi = L.map((P, i) => {
+          const A0 = L[Math.max(i - 1, 0)], A1 = L[Math.min(i + 1, L.length - 1)];
+          const t0 = [P[0] - A0[0], P[1] - A0[1]], t1 = [A1[0] - P[0], A1[1] - P[1]];
+          const n0 = Math.hypot(...t0) || 1, n1 = Math.hypot(...t1) || 1;
+          const tu = (i > 0 ? t0[0] / n0 : 0) + (i < L.length - 1 ? t1[0] / n1 : 0), tv = (i > 0 ? t0[1] / n0 : 0) + (i < L.length - 1 ? t1[1] / n1 : 0);
+          const nt = Math.hypot(tu, tv) || 1, cosm = i > 0 && i < L.length - 1 ? Math.max(0.5, (t0[0] * t1[0] + t1[1] * t0[1]) / (n0 * n1) * 0.5 + 0.5) : 1;
+          const k = 1 / Math.sqrt(cosm);                // miter: la larghezza resta B anche nel giunto
+          return [-tv / nt * k, tu / nt * k];          // normale a sinistra, già allungata
+        });
+        const nastro = { P: L, Q, N: fianchi, B };
+        for (let i = 0; i + 1 < L.length; i++) {
+          const [u0, v0] = L[i], [u1, v1] = L[i + 1], l = Math.hypot(u1 - u0, v1 - v0) || 1;
+          rampeMuro.push({ parte: 'nastro', nastro, i, c: [(u0 + u1) / 2, (v0 + v1) / 2], au: (u1 - u0) / l, av: (v1 - v0) / l,
+            A: l / 2, B, q0: Q[i], q1: Q[i + 1] });
+        }
+        continue;
+      }
       const [c] = localeDelLuogo(luogo, [[p.cx, p.cz]]);
       const au = p.ux * lux + p.uz * luz, av = -p.ux * luz + p.uz * lux;
       const q0 = p.griglia ? p.griglia.h[0] : p.q, q1 = p.griglia ? p.griglia.h[1] : p.q;
@@ -440,7 +478,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     // sempre il pianerottolo o il ripiano piano sopra il tratto già in discesa: gradino di ~22 cm su tutte le rampe e
     // lastricato fino a 58 cm sopra il suolo calpestabile (segnalato dall'utente: «scalini quasi inesistenti, nel
     // borgo devono entrare carri e cavalli», «il cavaliere ci affonda con i piedi»).
-    const quotaIn = (r, a) => r.parte !== 'tratto' ? r.q0 : r.q0 + (r.q1 - r.q0) * clamp((a + r.A) / (2 * r.A), 0, 1);
+    const quotaIn = (r, a) => r.parte !== 'tratto' && r.parte !== 'nastro' ? r.q0 : r.q0 + (r.q1 - r.q0) * clamp((a + r.A) / (2 * r.A), 0, 1);
     quotaRampaMuro = quotaIn;
     const parapetto = (r, a0, b0, a1, b1) => {
       const P0 = punto(r, a0, b0), P1 = punto(r, a1, b1), l = Math.hypot(P1[0] - P0[0], P1[1] - P0[1]);
@@ -459,7 +497,36 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
       const du = u - f.c[0], dv = v - f.c[1];
       return Math.abs(du * f.au + dv * f.av) <= f.A && Math.abs(-du * f.av + dv * f.au) <= f.B + 0.3;
     });
+    // Nastro: lastricato a strisce trasversali tra i fianchi raccordati e parapetti continui a filo del lastricato.
+    for (const ns of new Set(rampeMuro.filter((r) => r.parte === 'nastro').map((r) => r.nastro))) {
+      const { P, Q, N, B } = ns, n = P.length;
+      const fianco = (i, b) => [P[i][0] + N[i][0] * b, P[i][1] + N[i][1] * b];
+      for (let i = 0; i + 1 < n; i++) {
+        const cc = [fianco(i, -B), fianco(i + 1, -B), fianco(i + 1, B), fianco(i, B)];
+        const yb = Math.min(Q[i], Q[i + 1], ...cc.map((p) => terreno(...p))) - 0.6;
+        // Facce trasversali solo ai due capi (dentro il nastro sarebbero righe tra una striscia e l'altra).
+        const salta = [...(i + 1 < n - 1 ? [3] : []), ...(i > 0 ? [5] : [])];
+        parti.pietra.push(prisma(q4(cc), q4(cc), yb, [Q[i] + 0.06, Q[i + 1] + 0.06, Q[i + 1] + 0.06, Q[i] + 0.06], salta));
+      }
+      // Parapetti: pezzi di ~2 m (tre punti dell'asse), stessi giunti del lastricato; spessore 0,44 m attorno a B + 0,25.
+      const h = 0.22, passo = 2;
+      for (const lato of [-1, 1]) for (let i = 0; i + 1 < n; i += passo) {
+        const j = Math.min(i + passo, n - 1), b = lato * (B + 0.25);
+        const pp = [];
+        for (let k = i; k <= j; k++) pp.push(k);
+        for (let k = 0; k + 1 < pp.length; k++) {
+          const a = pp[k], c = pp[k + 1];
+          const qd = [fianco(a, b - h), fianco(c, b - h), fianco(c, b + h), fianco(a, b + h)];
+          const yb = Math.min(Q[a], Q[c], terreno(...fianco(a, b)), terreno(...fianco(c, b))) - 0.6;
+          const salta = [...(c < n - 1 ? [3] : []), ...(a > 0 ? [5] : [])];
+          parti.pietra.push(prisma(q4(qd), q4(qd), yb, [Q[a] + 0.95, Q[c] + 0.95, Q[c] + 0.95, Q[a] + 0.95], salta));
+        }
+        const P0 = fianco(i, b), P1 = fianco(j, b), l = Math.hypot(P1[0] - P0[0], P1[1] - P0[1]);
+        scatole.push({ cu: (P0[0] + P1[0]) / 2, cv: (P0[1] + P1[1]) / 2, au: (P1[0] - P0[0]) / l, av: (P1[1] - P0[1]) / l, hl: l / 2 + 0.1, hw: h + 0.05 });
+      }
+    }
     for (const r of rampeMuro) {
+      if (r.parte === 'nastro') continue;
       // Lastricato: lastre su tutto il rettangolo, alla quota della rampa (il terrapieno sta subito sotto).
       const yb = Math.min(r.q0, r.q1) - 0.6;
       const cc = [punto(r, -r.A, -r.B), punto(r, r.A, -r.B), punto(r, r.A, r.B), punto(r, -r.A, r.B)];
@@ -799,11 +866,19 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
   const geoStrade = faiStrade(piazza);
   // Edifici nominati lungo la via principale, dalla porta (la taverna, se c'è la piazza, sulla piazza).
   const daFare = [...K.edifici];
+  const tipoChiesa = K.chiesa ? 'chiesa' : 'chiesetta';   // ogni borgo ha la sua chiesa (la Veglia)
   // Lotto del prossimo edificio da posare: largo quanto l'edificio più recinto e tettoia ai lati (tutti e tre i giri:
   // prima il terzo usava la sola larghezza dell'edificio, e la tettoia del fabbro poteva finire sulla via).
+  const misureDi = (tipo) => (tipo === 'chiesetta' ? { ...EDIFICI.chiesa, ...CHIESETTA, nome: 'Chiesa' } : EDIFICI[tipo]);
+  /** Edificio nominato sul lotto L ('chiesetta': la chiesa del kit con le misure della pieve). */
+  const posaEdificio = (tipo, L, misure = null) => {
+    const chiesa = tipo === 'chiesa' || tipo === 'chiesetta';
+    kit.edificio(chiesa ? 'chiesa' : tipo, { u: L.c[0], v: L.c[1], fu: L.f[0], fv: L.f[1],
+      ...(misure || tipo === 'chiesetta' ? { misure: misure ?? CHIESETTA } : {}), ...(chiesa ? {} : controMura(L)) });
+  };
   const prossimoEdificio = () => {
     if (!daFare.length) return null;
-    const E = EDIFICI[daFare[0]];
+    const E = misureDi(daFare[0]);
     return { ...E, largo: E.largo + (E.recinto ? 2 * E.recinto + 2 : 0) + (E.tettoia ? 2 * E.tettoia + 1 : 0) };
   };
   let inizioPezzo = performance.now();
@@ -840,7 +915,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     // Sul bordo: il primo posto libero girando attorno alla piazza; per le case anche un poco più indietro e più piccole
     // (fra la piazza e le strade che ci arrivano resta poco), così la corona si chiude.
     const sulBordo = (tipo, { largo, fondo, casa } = {}) => {
-      const E = tipo ? EDIFICI[tipo] : { largo, fondo };
+      const E = tipo ? misureDi(tipo) : { largo, fondo };
       const giro0 = kit.rnd() * Math.PI * 2;
       const prove = casa ? [[E.largo, E.fondo, 0.4], [E.largo, E.fondo, 1.6], [5.4, 6.4, 0.4], [5.4, 6.4, 1.8]] : [[E.largo, E.fondo, 0.4], [E.largo, E.fondo, 1.8]];
       for (const [la, fo, dietro] of prove) {
@@ -851,7 +926,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
           if (libero(L, { piazzaOk: true })) {
             lotti.push(L);
             if (casa) kit.casa({ u: c[0], v: c[1], fu: -d[0], fv: -d[1], tipo: casa, largo: la, fondo: fo });
-            else kit.edificio(tipo, { u: c[0], v: c[1], fu: -d[0], fv: -d[1] });
+            else posaEdificio(tipo, L);
             return true;
           }
         }
@@ -859,7 +934,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
       return false;
     };
     if (K.loggia) sulBordo(K.loggia);
-    if (K.chiesa && !sulBordo('chiesa')) daFare.push('chiesa');   // se sulla piazza non c'è posto, lungo le strade
+    if (!sulBordo(tipoChiesa)) daFare.push(tipoChiesa);   // se sulla piazza non c'è posto, lungo le strade
     if (daFare.includes('taverna') && sulBordo('taverna')) daFare.splice(daFare.indexOf('taverna'), 1);
     for (let k = 0; k < 40 && caseFatte < K.case; k++) {
       const bottega = kit.rnd() < 0.6;
@@ -879,11 +954,19 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
         fatti++;
       }
     }
+    // Vessilli attorno alla piazza: aste sul bordo, fuori dalle strade e dai lotti.
+    for (let k = 0, messi = 0; k < 12 && messi < (K.chiesa ? 6 : 4); k++) {
+      const ang = k / 12 * Math.PI * 2 + 0.13, u = piazza.c[0] + Math.cos(ang) * (piazza.r - 0.9), v = piazza.c[1] + Math.sin(ang) * (piazza.r - 0.9);
+      if (suStrada(u, v, 1.2) || !dentroPoligono(BL, u, v) || lotti.some((A) => siToccano(A, lotto([u, v], [1, 0], 0.6, 0.6), 0.3))) continue;
+      stendardiL.push({ tipo: 'asta', u, v, y: terreno(u, v) - 0.2 });
+      messi++; k += 2;
+    }
   }
+  if (!piazza) daFare.push(tipoChiesa);                 // senza piazza: lungo la via principale
   if (via) {
     for (const lato of [1, -1]) {
       yield* lungo(via, lato, prossimoEdificio,
-        (L) => { const tipo = daFare.shift(); kit.edificio(tipo, { u: L.c[0], v: L.c[1], fu: L.f[0], fv: L.f[1], ...(tipo === 'chiesa' ? {} : controMura(L)) }); }, { da: 3 });
+        (L) => posaEdificio(daFare.shift(), L), { da: 3 });
     }
   }
   for (const st of strade) {                            // quelli rimasti (e la chiesa senza posto in piazza), sulle altre strade
@@ -891,16 +974,54 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     if (st === via) continue;
     for (const lato of [1, -1]) {
       yield* lungo(st, lato, prossimoEdificio,
-        (L) => { const tipo = daFare.shift(); kit.edificio(tipo, { u: L.c[0], v: L.c[1], fu: L.f[0], fv: L.f[1], ...(tipo === 'chiesa' ? {} : controMura(L)) }); });
+        (L) => posaEdificio(daFare.shift(), L));
     }
+  }
+  // La chiesa non è entrata lungo le strade: dove c'è posto nel borgo, rivolta alla strada più vicina, e se serve più
+  // piccola (CHIESETTA_RIDOTTA). Prima delle case, che altrimenti prendono tutto.
+  if (daFare.includes(tipoChiesa)) {
+    const E0 = misureDi(tipoChiesa);
+    let U0 = Infinity, U1 = -Infinity, V0 = Infinity, V1 = -Infinity;
+    for (const [u, v] of BL) { U0 = Math.min(U0, u); U1 = Math.max(U1, u); V0 = Math.min(V0, v); V1 = Math.max(V1, v); }
+    fuori: for (const [kl, kf] of CHIESETTA_RIDOTTA) {
+      const largo = E0.largo * kl, fondo = E0.fondo * kf;
+      for (let u = U0 + 4; u < U1 - 4; u += 2) for (let v = V0 + 4; v < V1 - 4; v += 2) {
+        if (!dentroPoligono(BL, u, v)) continue;
+        let best = Infinity, q = null;
+        for (const [a, b] of segmenti) {
+          const du = b[0] - a[0], dv = b[1] - a[1], l2 = du * du + dv * dv;
+          const t = l2 > 0 ? clamp(((u - a[0]) * du + (v - a[1]) * dv) / l2, 0, 1) : 0;
+          const d = Math.hypot(u - a[0] - du * t, v - a[1] - dv * t);
+          if (d < best) { best = d; q = [a[0] + du * t, a[1] + dv * t]; }
+        }
+        if (!q || best < 0.5) continue;
+        const f = [(q[0] - u) / best, (q[1] - v) / best];
+        for (const ff of [f, [-f[1], f[0]], [f[1], -f[0]]]) {
+          const L = lotto([u, v], ff, largo, fondo);
+          if (!libero(L)) continue;
+          lotti.push(L);
+          posaEdificio(tipoChiesa, L, { ...(tipoChiesa === 'chiesetta' ? CHIESETTA : {}), largo, fondo });
+          daFare.splice(daFare.indexOf(tipoChiesa), 1);
+          break fuori;
+        }
+      }
+    }
+    if (daFare.includes(tipoChiesa)) console.warn('[borgo] chiesa non collocata', luogo.classe, luogo.id);
   }
   // Case: via (botteghe e schiere), poi anello lungo le mura, poi vicoli.
   const vicinoRocca = (c) => Math.hypot(c[0], c[1]) < Math.hypot(gm[0], gm[1]) * 0.5;
-  const posaCasa = (L, tipo, spec) => {
+  let caseVia = 0;
+  const posaCasa = (L, tipo, spec, sullaVia = false) => {
     const t = K.torriCasa && vicinoRocca(L.c) && kit.rnd() < K.torriCasa ? 'torre' : tipo;
     const largo = t === 'torre' ? Math.min(spec.largo, 5.5) : spec.largo, fondo = t === 'torre' ? Math.min(spec.fondo, 5.5) : spec.fondo;
-    kit.casa({ u: L.c[0], v: L.c[1], fu: L.f[0], fv: L.f[1], tipo: t, largo, fondo, ...controMura(lotto(L.c, L.f, largo, fondo)) });
+    const r = kit.casa({ u: L.c[0], v: L.c[1], fu: L.f[0], fv: L.f[1], tipo: t, largo, fondo, ...controMura(lotto(L.c, L.f, largo, fondo)) });
     caseFatte++;
+    // Vessilli lungo la via principale: un drappo appeso sotto la gronda di una casa ogni tre, di lato alla porta.
+    if (sullaVia && caseVia++ % 3 === 1 && r?.gronda - r?.pavimento >= 5.8) {
+      const s0 = [-L.f[1], L.f[0]], o = largo * 0.27, d = fondo / 2 + 0.1;
+      stendardiL.push({ tipo: 'drappo', u: L.c[0] + L.f[0] * d + s0[0] * o, v: L.c[1] + L.f[1] * d + s0[1] * o, y: r.gronda - 0.35,
+        nu: L.f[0], nv: L.f[1], alto: Math.min(4, r.gronda - r.pavimento - 2.8) });
+    }
   };
   for (const st of [via, ...strade.filter((x) => x.tipo === 'mura'), ...strade.filter((x) => x.tipo === 'vicolo')]) {
     if (!st) continue;
@@ -912,7 +1033,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
         tipo = st.tipo === 'via' ? (r0 < 0.4 ? 'bottega' : 'schiera') : st.tipo === 'mura' ? (r0 < 0.55 ? 'schiera' : 'bassa') : (r0 < 0.5 ? 'bassa' : 'schiera');
         const T = { bottega: [7.5, 9], schiera: [6.5, 8.5], bassa: [6, 7], torre: [5, 5] }[tipo];
         return { largo: T[0] + kit.rnd() * 1.5, fondo: T[1] };
-      }, (L, spec) => posaCasa(L, tipo, spec));
+      }, (L, spec) => posaCasa(L, tipo, spec, st.tipo === 'via'));
     }
   }
   // Isolati (RIEMPI): dove resta posto fra le strade, case sul retro rivolte alla via più vicina e qualche orto. I
@@ -1065,7 +1186,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
       const du = u - r.c[0], dv = v - r.c[1], a = du * r.au + dv * r.av, b = Math.abs(-du * r.av + dv * r.au);
       if (Math.abs(a) > r.A + TOLL) continue;
       const q = quotaRampaMuro(r, clamp(a, -r.A, r.A));
-      if (r.parte !== 'tratto') { if (b <= r.B + TOLL) qp = Math.max(qp, q); }
+      if (r.parte !== 'tratto' && r.parte !== 'nastro') { if (b <= r.B + TOLL) qp = Math.max(qp, q); }
       else if (b <= r.B + TOLL) qt = Math.max(qt, q);
       else if (b <= r.B + 0.6) qm = Math.max(qm, q);
     }
@@ -1105,9 +1226,28 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     const [u, v] = inLocale(x, z);
     return dentroPoligono(BL, u, v) && distanzaContorno(BL, u, v) > SP;
   }
+  /**
+   * Spazio per un albero (vegetazione3d.js), coordinate del blocco: metri dall'ingombro più vicino che non deve toccare
+   * (lotti di case, edifici e orti, collisioni con banchi e logge, carreggiate delle strade, piazza, passaggio della porta,
+   * faccia interna delle mura). ≤ 0 fuori dalla cinta. Solo lettura.
+   */
+  function liberoAlberi(x, z) {
+    const [u, v] = inLocale(x, z);
+    if (!dentroPoligono(BL, u, v)) return -distanzaContorno(BL, u, v);
+    let d = distanzaContorno(BL, u, v) - SP;
+    for (const L of lotti) d = Math.min(d, distanzaLotto(u, v, L));
+    for (const S of scatole) d = Math.min(d, distanzaScatola(u, v, S));
+    for (const st of strade) {
+      const m = (STRADE[st.tipo]?.larghezza ?? 3) / 2;
+      for (let i = 1; i < st.punti.length; i++) d = Math.min(d, distanzaSegmento(u, v, st.punti[i - 1], st.punti[i]) - m);
+    }
+    if (piazza) d = Math.min(d, Math.hypot(u - piazza.c[0], v - piazza.c[1]) - piazza.r);
+    d = Math.min(d, distanzaSegmento(u, v, gm, loc(0, SPOR - prof - 6)) - pw / 2 - 1);   // passaggio della porta
+    return d;
+  }
 
   return {
-    tipo: 'borgo', luogo, object, solidi, scatole, spingiFuori, quotaSuolo, dentro, inLocale,
+    tipo: 'borgo', luogo, object, solidi, scatole, spingiFuori, quotaSuolo, dentro, liberoAlberi, inLocale,
     inBlocco: (u, v) => [X(u, v), Z(u, v)],      // locale → blocco (abitanti3d.js)
     strade,                                       // polilinee locali (u, v): per gli edifici del passo 5
     poligono: BL,
