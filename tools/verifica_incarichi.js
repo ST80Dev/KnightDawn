@@ -712,7 +712,8 @@ function salvataggioMondoCambiato(carta, seme, p, raggiungibile) {
 // ─── 8. Eventi casuali ───────────────────────────────────────────────────────
 const LIMITI_CASUALI = { oro: 12, onore: 1, salute: -16, forza: -15 };
 function eventiCasuali() {
-  const ruoli = new Set(['ovile', ...Object.values(G('VEGLIA_EDIFICI')).map(x => x.slice('veglia.'.length))]);
+  const ruoli = new Set(['ovile', ...Object.values(G('VEGLIA_EDIFICI')).map(x => x.slice('veglia.'.length)), ...G('PORTE_ROCCA')]);
+  const usanze = new Set(G('GUIDA_VOCI').map(v => v.id));
   const evs = Events.registry.filter(e => ['porta', 'sonno', 'nemica', 'traditore', 'scena'].includes(e.kind));
   const stati = [];
   for (const oro of [0, 2, 3, 6, 12, 40]) for (const cav of [false, true]) for (const zaino of [[], ['Pane e formaggio', 'Bende di lino'], 'pieno'])
@@ -722,6 +723,7 @@ function eventiCasuali() {
     const id = ev.id;
     if (!ev.title || !ev.text) err(id, 'titolo o testo mancante');
     if (!ev.options || ev.options.length < 2) err(id, 'meno di due scelte');
+    if (ev.guida && !usanze.has(ev.guida)) err(id, `usanza sconosciuta: ${ev.guida}`);
     if (ev.kind === 'porta') {
       for (const r of ev.where?.porte || []) if (!ruoli.has(r)) err(id, `porta sconosciuta: ${r}`);
       if (!ev.where?.porte?.length) err(id, 'nessuna porta');
@@ -751,6 +753,9 @@ function eventiCasuali() {
     const padroni = [{ signore: 'casata.S', committente: null }, { signore: null, committente: 'casata.C' }, { signore: null, committente: null }];
     const fazioni = ev.kind === 'traditore' ? ['lama', 'ombra', 'conoscitore'].flatMap(tipo => [0, 1, 2].map(grado => ({ traditore: { id: 'ex.1', nome: 'Berto', tipo, grado } })))
       : ev.kind === 'scena' ? [true, false].map(v => ({ scenaStrada: v }))
+      // Porte della rocca: con e senza casata, in guerra o no, con e senza una notizia da raccontare.
+      : ev.where?.porte?.some(r => G('PORTE_ROCCA').includes(r)) ? [true, false].flatMap(guerra => [true, false].map(notizia => ({
+        casata: { id: 'casata.Q', nome: 'Casata del Luogo' }, signore: null, committente: null, guerraProva: guerra, notiziaProva: notizia })))
       : ev.where?.stima ? [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5].map(v => ({ casata: { id: 'casata.Q', nome: 'Casata del Luogo' }, signore: null, committente: null, stimaProva: v }))
       : ev.kind !== 'nemica' ? [null] : [true, false].flatMap(insegne => padroni.map(p => ({
       casata: { id: 'casata.N', nome: 'Casata Nemica' }, ...p, insegne, terraNemica: true, moltiplicatoreOstili: insegne ? 3 : 1.5,
@@ -768,6 +773,11 @@ function eventiCasuali() {
           vicinoStrada: fz.scenaStrada, strada: { d: fz.scenaStrada ? 10 : 400, classe: fz.scenaStrada ? 'carrareccia' : '' }, inSella: st.cav, x: 0, z: 0 };
       }
       if (fz && fz.stimaProva != null) Knight.reputazione = [{ id: fz.casata.id, nome: fz.casata.nome, val: fz.stimaProva }];
+      if (fz && fz.guerraProva != null) {
+        extra.guerraDi = () => (fz.guerraProva ? { id: 'guerra.1', contro: 'casata.R' } : null);
+        extra.nomeCasata = (cid) => (cid === 'casata.R' ? 'Casata Rivale' : cid);
+        extra.raccontaNotizia = () => (fz.notiziaProva ? 'Si dice che al guado sia passato un esercito.' : null);
+      }
       if (ev.where?.siti) extra.luogo = { id: 's1', tipo: 'villaggio', sito: ev.where.siti[0] };
       const ctx = Events._ctx(extra);
       if (ev.condition && !ev.condition(ctx)) continue;

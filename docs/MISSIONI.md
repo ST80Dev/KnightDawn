@@ -642,3 +642,30 @@ mediazione, oppure `peso` forzato. Le trame non passano da qui. Verifica: sezion
 
 Restano fuori, come lavori e piccole commissioni: tutti i veglia.*, errante.debito, erbe, lupi, scorta, carroRubato, reliquia,
 chiusa, reduci, lezione, caccia, covolupi, covotetto, passaggio, barcaiolo.
+
+### Eventi alle porte della rocca (dopo #530, 6/12/2026)
+
+kind 'porta', `where.porte` = tipo dell'edificio (`PORTE_ROCCA` in events_loc.js: main.js dà alla porta il suo tipo come
+ruolo). `ev.guida` = usanza spiegata la prima volta (guida.js: `rocca.caccia`, `rocca.riscatto`). `ctx.raccontaNotizia(chi)`
+(main.js): una notizia vera che si sa nel luogo, o null (allora una riga di colore). Verifica: sezione 8, con e senza
+guerra della casata e notizia.
+
+| Evento | Porta | Quando | Scelte |
+|---|---|---|---|
+| `porta.canile.caccia` | canile | giorno | battuta (serve cavallo; tempo 5 h, Forza −12; 50 % stima +1); no. Usanza `rocca.caccia` |
+| `porta.canile.cucciolo` | canile | — | addestrarlo (4 h, Forza −10, 2 oro); carezza (Volontà +4) |
+| `porta.canile.perduto` | canile | — | cercarlo (4 h, Forza −10; 60 % 3 oro e Onore +1, se no Salute −4); no |
+| `porta.falconiera.falco` | falconiera | giorno | seguirlo (3 h, Forza −8; 50 % 3 oro e stima +1); no. Usanza `rocca.caccia` |
+| `porta.falconiera.guanto` | falconiera | — | il guanto (75 % Volontà +8, se no Salute −3); guardare (Volontà +3) |
+| `porta.caserma.reclute` | caserma | giorno | fino a sera (6 h, Forza −14, 4 oro, stima +1); un'ora (Forza −5, 1 oro); no |
+| `porta.caserma.sfida` | caserma | — | posta 3 oro (Forza −8; 55 % +3 oro e Volontà +6, se no −3 oro, Salute −3); rifiutare (Volontà −2) |
+| `porta.caserma.fronte` | caserma | casata del luogo in guerra | ascoltare (notizia); da bere (2 oro, notizia, Volontà +5); no |
+| `porta.prigione.grata` | prigione | — | avvisare la moglie (Onore +1; 25 % stima −1); la guardia (1 oro, Onore −1); no (Volontà −3) |
+| `porta.prigione.riscatto` | prigione | — | 8 oro (Onore +1); intercedere (40 % Onore +1); no. Usanza `rocca.riscatto` |
+| `porta.prigione.pane` | prigione | — | pane dallo zaino (Onore +1); pasto (2 oro, Onore +1); no |
+| `porta.lavatoio.voci` | lavatoio | giorno | ascoltare (notizia); strizzare (Forza −4, notizia); no |
+| `porta.lavatoio.di.te` | lavatoio | — | inchino (Volontà +5); niente (Volontà −3) |
+| `porta.granaio.carro` | granaio | giorno | scaricare (2 h, Forza −10, 2 oro); no |
+| `porta.granaio.gatti` | granaio | — | riposare (Forza +4); uscire |
+| `porta.magazzino.conti` | magazzino | — | contare (Volontà −4, 2 oro); no |
+| `porta.cisterna.acqua` | cisterna | — | bere (Forza +5, Volontà +2); proseguire |

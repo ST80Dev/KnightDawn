@@ -18,6 +18,7 @@
 //   carta.politica                        cartaVista.js, la prima volta che si accende la Carta politica
 //   seguito.compagno, seguito.apprendista, seguito.covo, seguito.stalla   G5 (interfaccia del seguito)
 //   stima.genti                           main.js, il primo evento alla porta legato alla stima della casata del luogo
+//   rocca.caccia, rocca.riscatto          main.js, il primo evento alla porta con ev.guida (canile, falconiera, segrete)
 
 const GUIDA_VOCI = [
   { id: 'cavaliere', titolo: 'Il nome del cavaliere',
@@ -90,6 +91,14 @@ const GUIDA_VOCI = [
     testo: 'Nelle terre di una casata non è solo il signore a sapere come stai con lui: lo sanno l\'oste, il mercante, il '
       + 'cappellano e le guardie alla porta. Chi è stimato trova porte aperte e chi gli chiede qualcosa; chi è malvisto '
       + 'trova sguardi, conti più cari, e a volte qualcuno che glielo fa pagare. Le voci viaggiano nei due sensi.' },
+  { id: 'rocca.caccia', titolo: 'La caccia del signore',
+    testo: 'La selvaggina dei boschi di una casata è del signore: cacciarla senza permesso è furto, e i guardacaccia lo '
+      + 'sanno bene. Cani e falchi costano quanto un cavallo e valgono di più per chi li possiede. Essere chiamati a una '
+      + 'battuta è un onore: il signore guarda chi cavalca con lui.' },
+  { id: 'rocca.riscatto', titolo: 'Il riscatto',
+    testo: 'Chi è preso in battaglia, se ha un nome, non si uccide: si tiene finché la famiglia o il suo signore pagano il '
+      + 'riscatto, e intanto si tratta secondo il suo rango. Chi non ha nessuno che paghi resta nelle segrete, o finisce a '
+      + 'lavorare per chi lo tiene. La parola di un cavaliere può valere come pegno.' },
   { id: 'seguito.compagno', titolo: 'Uomini d\'arme',
     testo: 'Un cavaliere non è obbligato a viaggiare solo. Ci sono uomini d\'arme che si legano a chi li paga: combattono '
       + 'al tuo fianco, ma vogliono la paga a tempo debito e misurano la fedeltà su come li tratti e su come ti comporti. '

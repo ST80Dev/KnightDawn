@@ -1858,7 +1858,9 @@ const contestoEventi = () => ({ casata: nomeCasata(), luogo: luogoAperto, edific
   // Lotto 8: il corteo del signore (carri3d.js, carri.collegati / parti): i luoghi della casata e il loro nome.
   luoghiDi: luoghiDiCasata, nomeLuogo: nomeDiLuogoNotizie,
   corteoPossibile: (a, b) => !!(carri && typeof carri.collegati === 'function' && carri.collegati(a.id, b.id)),   // lotto 8: alleati (offerta.alleato) e approdi
-  traditore: _traditoreEvento, guerraDi: guerraDiCasata, notizie: notizieDelLuogo, saNotizia: (id) => { const f = News.sappi?.(id); if (f) conosciNomiSentiti(News.testoVero(f)); } });
+  traditore: _traditoreEvento, guerraDi: guerraDiCasata,
+  raccontaNotizia: (chi) => (luogoAperto ? raccontaNotizia(luogoAperto.x, luogoAperto.z, chi) : null),   // il lavatoio, la caserma
+  notizie: notizieDelLuogo, saNotizia: (id) => { const f = News.sappi?.(id); if (f) conosciNomiSentiti(News.testoVero(f)); } });
 
 // Scrittoio (J): i fogli delle notizie che il cavaliere ha ricevuto, dal più recente. Mentre è aperto il gioco è fermo.
 const scrittoio = creaScrittoio({
@@ -1956,6 +1958,7 @@ function eventoCasualeAllaPorta(ruolo, luogo) {
   const ev = Events._pick((x) => x.kind === 'porta' && x.where.porte.includes(ruolo)
     && (!x.where.luoghi || x.where.luoghi.includes(luogo.tipo)) && (!x.where.siti || x.where.siti.includes(luogo.sito)), contestoEventi());
   if (ev?.where?.stima && typeof Guida !== 'undefined') Guida.spiegaUnaVolta('stima.genti');   // la gente ricorda la stima
+  if (ev?.guida && typeof Guida !== 'undefined') Guida.spiegaUnaVolta(ev.guida);   // un'usanza nuova (caccia, riscatto)
   return ev;
 }
 let _sonnoCasuale = null;
@@ -2185,7 +2188,9 @@ function apriCronista(e, luogo = null) {
     if (fx) Conoscenza.conosci(fx.id);
   }
   if (cortaChiusa(e, luogo)) return;
-  ruoloAperto = e.porta ? idDellaPorta(e, luogo)?.slice('veglia.'.length) ?? null : null;
+  // Le porte della rocca (#530: caserma, canile, segrete…) hanno come ruolo il loro tipo (events_loc.js, PORTE_ROCCA).
+  ruoloAperto = e.porta ? idDellaPorta(e, luogo)?.slice('veglia.'.length)
+    ?? (typeof PORTE_ROCCA !== 'undefined' && PORTE_ROCCA.includes(e.tipo) ? e.tipo : null) : null;
   luogoAperto = luogoInfo(luogo);
   const ev = eventoDellaPorta(e, luogo);
   // Un evento casuale solo a porta aperta (la taverna chiusa di notte non ha avventori).
