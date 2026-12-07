@@ -31,7 +31,7 @@ import { iniziaCronaca, avanzaCronaca, vistaCronaca, CRONACA, preparaCronaca as 
 import { nomeCompleto } from '../mondo/nomi.js';
 import { NOMI_BIOMI, BIOMA } from '../mondo/carta.js';
 import { createCartaVista, CLASSI_ROCCA } from './cartaVista.js';
-import { mostraMenuAvvio, chiavePartita, creaCartaCronista, creaScrittoio, nomeCasuale, creaMeridiana, creaCombattimento, mostraMorte } from './interfaccia.js';
+import { mostraMenuAvvio, chiavePartita, creaCartaCronista, creaScrittoio, nomeCasuale, creaMeridiana, creaCombattimento, mostraMorte, segnoDiEdificio } from './interfaccia.js';
 import { creaAvvisi, SEZIONI, sezioneDi } from './avvisi.js';
 import { creaDiario } from './diario.js';
 import { creaMinimappa } from './minimappa.js';
@@ -1071,7 +1071,7 @@ const cartaCronista = creaCartaCronista({
   onChiudi: () => { cronista = null; tasti.clear(); salvaOra(); setTimeout(fineCartaIncarico, 0); setTimeout(controllaChiusuraViaggio, 0);
     setTimeout(() => { if (!cartaCronista.aperta && !_sceltaViaggio) _fazioneEvento = null; }, 0); },   // evento in terra nemica chiuso con Esc
 });
-const ESCI = { testo: 'Esci', scegli: () => cartaCronista.chiudi() };
+const ESCI = { tipo: 'andarsene', testo: 'Esci', scegli: () => cartaCronista.chiudi() };
 // G5: seguito e covi (js/3d/seguito3d.js; regole in js/seguito.js). Funzioni sue, qui solo gli agganci.
 const seguito3d = creaSeguito3d({ carta: () => carta, casate: () => casate, cartaCronista, ESCI, opzioniRitiro: () => opzioniRitiro('covo'),
   annotaCronaca: (t) => annotaCronaca(t), annotaNotizia: (doc) => annotaNotizia(doc), salvaOra: () => salvaOra(), giornoDiGioco: () => giornoDiGioco(),
@@ -1960,7 +1960,7 @@ function mostraEvento(ev, luogo) {
     nota: `${Calendar.oraCanonica()} · ${Knight.oro} oro · Forza ${Math.ceil(Knight.forza.cur)}`,
     opzioni: [...opzioniIncarichi(ruoloAperto), ...opzioniCasata(edificioAperto, luogo), ...seguito3d.opzioniPorta(edificioAperto, luogo), ...ev.options.filter((o) => !o.mostra || o.mostra(ctx)).map((o) => ({
       testo: testoDi(o.text, ctx), etichetta: typeof o.prereqLabel === 'function' ? o.prereqLabel(ctx) : o.prereqLabel,
-      disponibile: !o.prereq || !!o.prereq(ctx),
+      disponibile: !o.prereq || !!o.prereq(ctx), tipo: o.tipo, effetti: o.effects,
       scegli: () => scegliOpzione(ev, o, luogo),
     }))],
   });
@@ -2033,7 +2033,7 @@ function mostraEventoCasuale(ev, dopo) {
     nota: `${Calendar.oraCanonica()} · ${Knight.oro} oro · Forza ${Math.ceil(Knight.forza.cur)}`,
     opzioni: ev.options.filter((o) => !o.mostra || o.mostra(ctx)).map((o) => ({
       testo: testoDi(o.text, ctx), etichetta: typeof o.prereqLabel === 'function' ? o.prereqLabel(ctx) : o.prereqLabel,
-      disponibile: !o.prereq || !!o.prereq(ctx),
+      disponibile: !o.prereq || !!o.prereq(ctx), tipo: o.tipo, effetti: o.effects,
       scegli: () => scegliEventoCasuale(ev, o, titolo, dopo),
     })),
   });
@@ -2115,6 +2115,7 @@ function controllaNemici() {
 function apriInvestitura(ev, luogo) {
   const casata = nomeCasata();
   cartaCronista.mostra({
+    segno: 'prete',
     titolo: 'L\'investitura',
     testo: `Il cappellano ti squadra a lungo, poi annuisce. «Il signore della ${casata} ti armerà cavaliere all'alba. Stanotte la passerai qui, davanti all'altare.»`,
     righe: [
@@ -2175,6 +2176,7 @@ function mostraGiuramento(passi, testi) {
     });
   };
   cartaCronista.mostra({
+    segno: 'signore',
     titolo: 'Il giuramento',
     testo: `All'alba il signore della ${casata} entra con la spada nuda. La lama piatta ti tocca le spalle, una e poi l'altra. «Alzati, cavaliere. Ora scegli: servirai sotto i miei colori, o cercherai fortuna per conto tuo?»`,
     righe: [`La notte in cappella: ${Math.round(passi * 3)} ore.`, ...testi],
@@ -2235,6 +2237,7 @@ let ruoloAperto = null;                    // ruolo della porta aperta per gli i
 let luogoAperto = null;                    // il luogo della porta aperta, per gli incarichi (luogoInfo), o null
 function apriCronista(e, luogo = null) {
   edificioAperto = e.tipo ?? null;
+  if (!cartaCronista.aperta) cartaCronista.segna(segnoDiEdificio(e.tipo));   // il segno della porta nell'intestazione
   if (e.tipo === 'capanna' && typeof Capanna !== 'undefined') { apriCapanna(e); return; }
   // Conoscenza politica: a ogni porta di villaggio, borgo o monastero si sa di chi sono le terre.
   if (politicaAttiva()) {
@@ -2375,8 +2378,8 @@ function opzioniIncarichi(ruolo) {
   if (!incarichiAttivi() || !ruolo || !luogoAperto) return [];
   const ctx = ctxIncarichi();
   return [
-    ...Incarichi.tappeAllaPorta(ruolo, luogoAperto).map(({ ist, tid }) => ({ testo: Incarichi.def(ist.id).titolo, scegli: () => mostraTappa(ist, tid) })),
-    ...Incarichi.offerteAllaPorta(ruolo, ctx).map((d) => ({ testo: `${d.offerta.chi} ha una richiesta`, scegli: () => mostraOfferta(d) })),
+    ...Incarichi.tappeAllaPorta(ruolo, luogoAperto).map(({ ist, tid }) => ({ tipo: 'incarico', testo: Incarichi.def(ist.id).titolo, scegli: () => mostraTappa(ist, tid) })),
+    ...Incarichi.offerteAllaPorta(ruolo, ctx).map((d) => ({ tipo: 'incarico', testo: `${d.offerta.chi} ha una richiesta`, scegli: () => mostraOfferta(d) })),
   ];
 }
 const _durata = (min) => {
@@ -2392,7 +2395,7 @@ function mostraOfferta(d) {
   cartaCronista.mostra({
     titolo: d.titolo, testo: Incarichi.testo(d.offerta.testo, chi) + (avviso ? `\n\n${avviso}` : ''), nota,
     opzioni: [
-      { testo: d.offerta.accetta || 'Accettare', scegli: () => {
+      { tipo: 'incarico', testo: d.offerta.accetta || 'Accettare', scegli: () => {
         const righe = [];
         const ist = Incarichi.accetta(d.id, Events._ctx({ ...contestoEventi(), luogo: luogoAperto, log: (m) => righe.push(m) }));
         if (!ist) { cartaCronista.mostra({ titolo: d.titolo, testo: 'Non è più il momento.', opzioni: [ESCI] }); return; }
@@ -4035,6 +4038,7 @@ function confermaGiuramento(c) {
   ];
   if (incostanza(Knight.sciolti, oggi) >= 1) righe.push('Si comincia a dire che cambi signore spesso: le casate d\'onore se ne ricordano.');
   cartaCronista.mostra({
+    segno: 'signore',
     titolo: `Il giuramento alla ${c.nome}`,
     testo: `${c.signore.donna ? 'La' : 'Il'} ${c.signore.titolo} ${c.signore.nome} ti ascolta dal suo seggio. «Mi offri la tua spada. Sai che cosa chiedo in cambio.»`,
     righe,
@@ -4160,6 +4164,7 @@ function respingi(l, c, perche) {
     : `Riconosciuto dalle guardie della ${c.nome}: ti cacciano dalla porta.`);
   salvaOra();
   cartaCronista.mostra({
+    segno: 'guardia',
     titolo: perche === 'colori' ? 'Le porte chiuse' : perche === 'stima' ? 'Non sei gradito' : 'Riconosciuto',
     testo: perche === 'colori'
       ? `Le guardie vedono i colori della ${signoreAttuale()?.nome ?? 'tua casata'} e incrociano le aste. «Non qui. Non con quelle insegne.» Ti accompagnano fuori dalla porta.`

@@ -424,6 +424,16 @@ html, body {
 .carta-cronista .righe div::before { content: '❧ '; color: var(--kd-rubrica); font-style: normal; }
 .carta-cronista .nota { clear: both; font: 400 13px var(--kd-titolo); letter-spacing: .08em; color: #4a2f14; text-align: center; margin: 4px 0 12px; }
 .carta-cronista .scelte { clear: both; display: block; border-top: 1px solid rgba(110, 70, 20, .55); }
+/* Segni del gioco (interfaccia.js SEGNI): a inchiostro, a vettori; il luogo o la persona accanto al titolo, il tipo accanto
+   a ogni scelta (spento se la scelta non c'è). */
+.segno { flex: none; width: 21px; height: 21px; align-self: center; }
+.segno .l { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.segno .p { fill: currentColor; }
+.segno.t-inchiostro { color: #3c2a18; } .segno.t-rubrica { color: #7a1f12; } .segno.t-oro { color: #8f6416; }
+.carta-cronista .scelte button:disabled .segno { opacity: .38; }
+.segno-luogo { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; margin-right: 12px; vertical-align: -9px;
+  border-radius: 50%; background: #fbf4e2; border: 1.5px solid #5a4630; box-shadow: inset 0 0 0 3px rgba(90, 70, 48, .12); }
+.segno.grande { width: 27px; height: 27px; }
 .carta-cronista .scelte button {
   display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 7px 8px; text-align: left; cursor: pointer;
   font: 18px var(--kd-testo); color: var(--kd-inchiostro); background: none; border: 0; border-bottom: 1px solid rgba(110, 70, 20, .55);

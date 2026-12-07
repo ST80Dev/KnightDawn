@@ -483,6 +483,97 @@ export function sfondoSvg(el, disegna) {
   return () => ro?.disconnect();
 }
 
+// ─── Segni del gioco: un solo vocabolario (luoghi, persone, tipi di scelta) ─────────────────────────────────────────
+// Approvato dall'utente sull'anteprima del 07/12/2026. Tracciati SVG in un riquadro 24×24, tratto 1,75 a punte tonde:
+// [tracciato del tratto, tracciato pieno]. La carta del cronista li usa come SVG in linea (segnoSvg); la pianta della
+// minimappa può disegnarli sul canvas con new Path2D(tracciato) (stessi nomi: ferro, boccale, incudine, croce, spade,
+// ampolla, corona, bilancia, pozzo…), così il gioco ha un solo vocabolario.
+export const SEGNI = {
+  // ── luoghi (come la pianta della minimappa) ──
+  ferro: ['M6.5 19 V11 A5.5 5.5 0 0 1 17.5 11 V19 M5 19h3 M16 19h3', ''],
+  boccale: ['M6 6h9v13H6z M15 8.5c4 0 4 7 0 7 M8.5 9v7 M12 9v7', ''],
+  incudine: ['M10.5 13v4 M7 18h8', 'M3 8h13.5l-2 5H7.5l-1.8-2.2L3 10z'],
+  croce: ['M12 3.5v17 M7 8.5h10', ''],
+  spade: ['M5 19L19 5 M19 19L5 5 M4.5 14.5l5 5 M19.5 14.5l-5 5 M16 3.5l4.5 4.5 M8 3.5L3.5 8', ''],
+  ampolla: ['M10 3.5h4 M10.5 3.5v5 M13.5 3.5v5', 'M10.5 8.5h3l4 4.8a5.5 5.5 0 1 1-11 0z'],
+  corona: ['', 'M4 18V8l4.2 4.5L12 5l3.8 7.5L20 8v10z'],
+  bilancia: ['M12 4v15 M8 19h8 M4.5 7h15 M6.5 7l-2.5 6 M6.5 7l2.5 6 M17.5 7l-2.5 6 M17.5 7l2.5 6', 'M3.5 13h6a3 3 0 0 1-6 0z M14.5 13h6a3 3 0 0 1-6 0z'],
+  pozzo: ['M5 5h14 M7 5v6 M17 5v6 M12 5v3 M5.5 14a6.5 3 0 0 0 13 0 M5.5 14v4.5a6.5 2.5 0 0 0 13 0V14 M5.5 14a6.5 3 0 0 1 13 0', 'M10.5 8h3v3h-3z'],
+  monastero: ['M5 20V11l7-5 7 5v9z M12 2.5v4 M10.3 4h3.4 M10 20v-5a2 2 0 0 1 4 0v5', ''],
+  mulino: ['M9 20l1.5-8h3L15 20 M12 9L5 4.5 M12 9l7-4.5 M12 9L5.5 15 M12 9l6.5 6', 'M12 9m-1.6 0a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0'],
+  canile: ['', 'M12 13.5c-3 0-5 2.6-5 4.4 0 1.7 1.6 2.2 2.8 1.6 1.3-.6 3.1-.6 4.4 0 1.2.6 2.8.1 2.8-1.6 0-1.8-2-4.4-5-4.4z M6.3 11.5a1.9 2.4 0 1 0 0.1 0z M17.6 11.5a1.9 2.4 0 1 0 .1 0z M9.6 6.6a1.9 2.5 0 1 0 .1 0z M14.3 6.6a1.9 2.5 0 1 0 .1 0z'],
+  falconiera: ['M4 13c4-1 7-4 9-9 1 4 0 7-2 9 3 0 6 1 9 4-4 0-6 0-8 1l-2 3-1-3c-2 0-3.5-1-5-5z', ''],
+  segrete: ['M5 4h14v16H5z M9 4v16 M15 4v16 M5 10h14 M5 15h14', ''],
+  capanna: ['M3.5 12L12 4l8.5 8 M6 10.5V20h12v-9.5 M10 20v-5h4v5', ''],
+  porta: ['M5 20V10a7 7 0 0 1 14 0v10z M12 3v17 M9.5 13.5v1 M14.5 13.5v1', ''],
+  // ── persone ──
+  popolano: ['M12 8.5m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M5 20c0-4 3-6.5 7-6.5s7 2.5 7 6.5', ''],
+  mercante: ['M12 7.5m-2.6 0a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0 M5 20c0-3.6 3-6 7-6s7 2.4 7 6', 'M16 13.5l3.5-1 1.5 3-3.5 1.5z'],
+  guardia: ['M6.5 12a5.5 6.5 0 0 1 11 0v3h-11z M12 3.5v2.3 M6.5 15l1.5 4.5h8l1.5-4.5 M9.5 12h5', ''],
+  prete: ['M12 7.5m-2.6 0a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0 M6 20l2-8h8l2 8z M12 13.5v4.5 M10.3 15.2h3.4', ''],
+  signore: ['M12 10m-2.8 0a2.8 2.8 0 1 0 5.6 0a2.8 2.8 0 1 0-5.6 0 M5 20.5c0-3.8 3-6 7-6s7 2.2 7 6', 'M8 6.5V3.5l2 1.5 2-2 2 2 2-1.5v3z'],
+  // ── tipi di scelta ──
+  lavoro: ['M4 20l9-9 M11.5 6.5l6 6', 'M10.5 4.5l3-1.5 7.5 7.5-1.5 3z'],
+  commercio: ['M12 4v15 M8 19h8 M4.5 7h15 M6.5 7l-2.5 6 M6.5 7l2.5 6 M17.5 7l-2.5 6 M17.5 7l2.5 6', 'M3.5 13h6a3 3 0 0 1-6 0z M14.5 13h6a3 3 0 0 1-6 0z'],
+  riposo: ['', 'M15.5 3.5a8.5 8.5 0 1 0 5 13.2A7 7 0 0 1 15.5 3.5z'],
+  cibo: ['M4 11h16a8 7 0 0 1-16 0z M9 20h6 M9 7c0-1.5 1.5-1.5 1.5-3 M13.5 7c0-1.5 1.5-1.5 1.5-3', ''],
+  cura: ['M10 3.5h4 M10.5 3.5v5 M13.5 3.5v5 M10.5 8.5l-4 4.8a5.5 5.5 0 1 0 11 0l-4-4.8 M10 15h4 M12 13v4', ''],
+  preghiera: ['M9 10h6v10H9z M12 10V7', 'M12 2.5c1.6 1.8 1.8 3.4 0 4.6-1.8-1.2-1.6-2.8 0-4.6z'],
+  addestramento: ['M12 3l1.5 3v9h-3V6z M7.5 15h9 M12 15v3.5 M10 20.5h4', ''],
+  combattimento: ['M5 19L19 5 M19 19L5 5 M4.5 14.5l5 5 M19.5 14.5l-5 5 M16 3.5l4.5 4.5 M8 3.5L3.5 8', ''],
+  dialogo: ['M4 5h16v10h-8l-4.5 4v-4H4z M8 9h8 M8 12h5', ''],
+  notizia: ['M7 4h11v13a3 3 0 0 1-3 3H6 M7 4a2 2 0 0 0-2 2v2h2 M6 20a3 3 0 0 0 3-3v-1H3v1a3 3 0 0 0 3 3 M10 8h5 M10 11h5', ''],
+  incarico: ['M12 3l6 9-6 9-6-9z', 'M12 8l3.2 4-3.2 4-3.2-4z'],
+  denaro: ['M12 12m-7.5 0a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0 M12 12m-4.5 0a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0-9 0', ''],
+  andarsene: ['M13 4H5v16h8 M10 12h10 M16.5 8.5L20 12l-3.5 3.5', ''],
+};
+// Colore per tipo: inchiostro bruno; rubrica per incarichi e pericolo; oro per il denaro.
+const TINTA_SEGNO = { incarico: 'rubrica', combattimento: 'rubrica', denaro: 'oro' };
+/** Un segno come SVG in linea (vuoto se il nome non c'è). */
+export function segnoSvg(nome, cls = 'segno') {
+  const s = SEGNI[nome];
+  if (!s) return '';
+  const [tratto, pieno] = s;
+  return `<svg class="${cls} t-${TINTA_SEGNO[nome] ?? 'inchiostro'}" viewBox="0 0 24 24" aria-hidden="true">`
+    + (pieno ? `<path d="${pieno}" class="p"/>` : '') + (tratto ? `<path d="${tratto}" class="l"/>` : '') + '</svg>';
+}
+/** Il segno di un edificio (tipo di edifici3d.js, porte della Carta del cronista); «porta» se non ne ha uno suo. */
+const SEGNO_EDIFICIO = {
+  stalla: 'ferro', scuderia: 'ferro', taverna: 'boccale', foresteria: 'boccale', ospizio: 'boccale', cucina: 'boccale', cantina: 'boccale',
+  fabbro: 'incudine', cappella: 'croce', chiesa: 'croce', salaArmi: 'spade', armeria: 'spade', caserma: 'spade', sentinella: 'spade',
+  corpoGuardia: 'spade', guaritore: 'ampolla', infermeria: 'ampolla', palazzetto: 'corona', palazzoMinore: 'corona', palazzo: 'corona',
+  palazzoMaggiore: 'corona', loggia: 'bilancia', loggiaGrande: 'bilancia', mercato: 'bilancia', pozzo: 'pozzo', cisterna: 'pozzo',
+  dormitorio: 'monastero', biblioteca: 'monastero', refettorio: 'monastero', monastero: 'monastero', mulino: 'mulino', canile: 'canile',
+  falconiera: 'falconiera', colombaia: 'falconiera', segrete: 'segrete', capanna: 'capanna',
+};
+export const segnoDiEdificio = (tipo) => SEGNO_EDIFICIO[tipo] ?? 'porta';
+// Tipo di una scelta, se i dati non lo dicono (campo `tipo`): prima gli effetti, poi le parole, nell'ordine (la prima che va).
+const PAROLE_SCELTA = [
+  ['andarsene', /^(esci|andar(sene|tene)|torna|lasciare stare|non ora|non ancora|indietro|arrender|restare al servizio|partire$|chiudi)/i],
+  ['combattimento', /(batter|combatt|sfid|attacc|affront|duell|colpir|caricar|assalt|difender)/i],
+  ['incarico', /(incaric|consegn|giura|inginocch|richiesta|accettare|rinunciare all)/i],
+  ['cibo', /(mangi|minestra|pasto|pane |pane$|cena|zuppa|formaggio|bere|birra|vino|carne)/i],
+  ['riposo', /(dormi|ripos|pagliericcio|letto|fienile|sosta|accampa|notte)/i],
+  ['cura', /(curar|cure|fascia|ferit|guarir|medic|bende)/i],
+  ['preghiera', /(preg|messa|benedi|confess|candel|vespri|elemosin)/i],
+  ['addestramento', /(allen|lezion|impar|esercit|addestr|maestro d'armi|scherm)/i],
+  ['commercio', /(compr|vend|mercat|bottega|permut|baratt|prezz)/i],
+  ['denaro', /(pagar|salda|multa|dono|donar|prestit|debit|riscatt|\bpaga\b)/i],
+  ['notizia', /(notizi|voci|novità|bando|racconta|ascoltar)/i],
+  ['lavoro', /(lavor|strigli|spal|aiutar|giornata|fatica|braccia|tagliar|raccogli|scaricar|portar|pulir|riparar|mantice)/i],
+  ['dialogo', /(chied|parlar|spiegar|domand|convinc|udienza|presentar|salutar|discuter|trattar)/i],
+];
+/** Il tipo di una scelta: `tipo` esplicito, poi gli effetti (combattimento), poi le parole, poi l'oro speso; o null. */
+export function tipoScelta({ tipo, testo = '', effetti = null } = {}) {
+  if (tipo) return tipo;
+  const eff = Array.isArray(effetti) ? effetti.filter((e) => e && typeof e === 'object') : [];
+  if (eff.some((e) => e.type === 'combat')) return 'combattimento';
+  const t = String(testo);
+  for (const [k, re] of PAROLE_SCELTA) if (re.test(t)) return k;
+  if (eff.some((e) => e.type === 'oro' && e.delta < 0)) return 'denaro';
+  return null;
+}
+
 /**
  * Carta del cronista (G1, passo 2): pergamena in una cornice intagliata, al centro dello schermo sopra la scena ferma.
  * Mostra un titolo, un testo (con iniziale miniata), righe di cronaca (esito) e una lista di pulsanti tematici; un
@@ -491,6 +582,8 @@ export function sfondoSvg(el, disegna) {
  */
 export function creaCartaCronista(opzioni = {}) {
   let el = null, contenuto = null, scelte = [], stacca = null, semeCornice = 0;
+  let segnoAttuale = null;                        // il segno del luogo o della persona: resta per le carte che seguono
+  let segnoPronto = null;                         // segna(): il segno della prossima carta aperta subito dopo (stesso giro)
   let obbligata = false;                          // carta da cui si esce solo scegliendo (giuramento): Esc ed E non chiudono
   function chiudi() {
     if (!el) return;
@@ -498,13 +591,17 @@ export function creaCartaCronista(opzioni = {}) {
     el.remove();
     el = null;
     scelte = [];
+    segnoAttuale = null;
     opzioni.onChiudi?.();
   }
   /**
    * @param {{ titolo: string, testo?: string, righe?: string[], nota?: string,
    *   tabelle?: { titolo: string, vuota?: string, righe: { nome: string, info?: string, prezzo?: string,
    *     azione?: string, disponibile?: boolean, etichetta?: string, scegli?: () => void }[] }[],
-   *   opzioni: { testo: string, etichetta?: string, disponibile?: boolean, stemma?: string, scegli: () => void }[] }} c
+   *   opzioni: { testo: string, etichetta?: string, disponibile?: boolean, stemma?: string, tipo?: string, effetti?: object[],
+   *     scegli: () => void }[], segno?: string|null }} c
+   *   segno: il segno del luogo o della persona (SEGNI), che resta per le carte successive finché la carta non si chiude;
+   *   tipo della scelta (SEGNI): se manca lo si deduce (tipoScelta).
    *   stemma: SVG già pronto, generato dal gioco (fazioni.js blasoneSVG), davanti al testo della scelta.
    *   tabelle: elenchi con un pulsante per riga (mercato, zaino), dopo la nota e prima delle scelte.
    *   obbligata: Esc ed E non chiudono la carta, si esce solo con una scelta.
@@ -525,7 +622,11 @@ export function creaCartaCronista(opzioni = {}) {
     scelte = c.opzioni.filter((o) => o.disponibile !== false);
     el.classList.toggle('larga', !!c.tabelle?.length);
     let n = 0;
-    contenuto.innerHTML = `<div class="titolo">${_esc(c.titolo)}</div><div class="fregio"></div>`
+    if (c.segno !== undefined) segnoAttuale = c.segno;
+    else if (nuova && segnoPronto) segnoAttuale = segnoPronto;
+    segnoPronto = null;
+    const intestazione = segnoAttuale && SEGNI[segnoAttuale] ? `<span class="segno-luogo">${segnoSvg(segnoAttuale, 'segno grande')}</span>` : '';
+    contenuto.innerHTML = `<div class="titolo">${intestazione}${_esc(c.titolo)}</div><div class="fregio"></div>`
       + (c.testo ? `<div class="testo${/^[A-Za-zÀ-ÿ]/.test(c.testo) ? ' miniata' : ''}">${_esc(c.testo)}</div>` : '')
       + (c.righe?.length ? `<div class="righe">${c.righe.map((r) => `<div>${_esc(r)}</div>`).join('')}</div>` : '')
       + (c.nota ? `<div class="nota">${_esc(c.nota)}</div>` : '')
@@ -540,7 +641,9 @@ export function creaCartaCronista(opzioni = {}) {
         }).join('') : `<div class="vuota">${_esc(t.vuota ?? '—')}</div>`) + '</div>').join('')
       + `<div class="scelte">${c.opzioni.map((o, i) => {
         const ok = o.disponibile !== false;
+        const tipo = tipoScelta(o);
         return `<button type="button" data-i="${i}"${ok ? '' : ' disabled'}><span class="n">${ok ? ++n : '·'}</span>`
+          + (tipo ? segnoSvg(tipo) : '<span class="segno"></span>')
           + `${o.stemma ?? ''}<span>${_esc(o.testo)}${o.etichetta && !ok ? ` <span class="req">${_esc(o.etichetta)}</span>` : ''}</span></button>`;
       }).join('')}</div>`;
     contenuto.querySelectorAll('.scelte button').forEach((b) => b.addEventListener('click', () => c.opzioni[+b.dataset.i].scegli()));
@@ -634,7 +737,12 @@ export function creaCartaCronista(opzioni = {}) {
       raf = requestAnimationFrame(ciclo);
     });
   }
-  return { mostra, chiudi, tasto, racconta, get aperta() { return !!el; }, get inRacconto() { return !!avanzaRacconto; } };
+  /** Il segno (SEGNI) della carta che si apre subito dopo, in questo stesso giro: porte ed eventi lo ereditano. */
+  function segna(nome) {
+    segnoPronto = nome ?? null;
+    setTimeout(() => { segnoPronto = null; }, 0);   // se nessuna carta si apre (uno scontro), non resta per la prossima
+  }
+  return { mostra, chiudi, tasto, racconta, segna, get aperta() { return !!el; }, get inRacconto() { return !!avanzaRacconto; } };
 }
 
 // ─── Meridiana (richiesta dell'utente, novembre 2026): in alto a sinistra, il momento del giorno ──────────────────
