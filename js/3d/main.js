@@ -1016,6 +1016,15 @@ function cercaPortaVicina() {
     for (const e of r.edifici ?? []) {
       const p = e.porta;
       if (p.x === undefined) continue;
+      // Pozzo, cisterna, lavatoio (porta.tondo, edifici3d.js): da ogni lato, a meno di 1,6 m dal bordo e rivolti al centro.
+      if (p.cx !== undefined) {
+        const cx = st.x - p.cx, cz = st.z - p.cz, dc = Math.hypot(cx, cz), d = Math.max(0, dc - p.raggio);
+        if (d > 1.6 || d > migliore || (dc > 0.01 && -(dx0 * cx + dz0 * cz) / dc < PORTA.rivolto)) continue;
+        migliore = d;
+        portaVicina = e;
+        portaLuogo = r.luogo ?? (r.sito ? { sito: r.sito } : null);
+        continue;
+      }
       const ex = st.x - p.x, ez = st.z - p.z, d = Math.hypot(ex, ez);
       if (d > migliore) continue;
       if (ex * p.nx + ez * p.nz < -0.3) continue;                      // dalla parte giusta della porta
@@ -1774,11 +1783,19 @@ function preparaAvvisi() {
   for (const d of fogliNotizie()) d.letto ??= true;          // fogli dei salvataggi di prima: già letti
   _luoghiVisti = null;
   if (typeof Conoscenza !== 'undefined' && Conoscenza.attiva) annunciaLuoghi(0, 0);   // quelli già noti non si annunciano
-  if (inStoria() && Calendar.inVeglia && !News.sa('veglia.bando.inizio')) {
-    annotaNotizia({ tipo: 'bando', tag: 'veglia.bando.inizio', chi: 'Bando alla porta', titolo: 'Bando',
-      sottotitolo: 'del castellano', testo: 'Il castellano fa sapere: alla stalla e al pozzo cercano braccia. Si paga a sera.' });
-  }
   aggiornaAvvisi(Infinity);
+}
+// Gli edifici del luogo di partenza (rocca e borgo): Map tipo → 'borgo' | 'rocca'. Si leggono quando la Scena li ha
+// costruiti e si tengono (fuori dal blocco restano quelli visti): bando e consigli della Veglia nominano solo questi.
+let _presentiPartenza = null;
+function presentiPartenza() {
+  const m = new Map();
+  for (const r of [...rocche, ...villaggi]) {
+    if (!r.luogo?.partenza) continue;
+    for (const e of r.edifici ?? []) if (!m.has(e.tipo)) m.set(e.tipo, r.tipo === 'borgo' ? 'borgo' : 'rocca');
+  }
+  if (m.size) _presentiPartenza = m;
+  return _presentiPartenza;
 }
 let _firmaConsigli = null, _tAvvisi = 0;
 const DIREZIONI = ['a nord', 'a nord-est', 'a est', 'a sud-est', 'a sud', 'a sud-ovest', 'a ovest', 'a nord-ovest'];
@@ -1804,13 +1821,20 @@ function aggiornaAvvisi(dt) {
   if (inStoria() && Calendar.inVeglia && typeof vegliaMancaInvestitura === 'function' && !vegliaMancaInvestitura(Knight).length
     && !News.sa('veglia.pronto')) {
     annotaNotizia({ tipo: 'bando', tag: 'veglia.pronto', chi: 'Il cappellano', titolo: 'Sei pronto', sottotitolo: 'dalla cappella',
-      testo: 'Il cappellano ti manda a dire: hai tutto ciò che serve. Presentati alla cappella del borgo per l\'investitura.' });
+      testo: `Il cappellano ti manda a dire: hai tutto ciò che serve. Presentati ${typeof vegliaDove === 'function'
+        ? vegliaDove(presentiPartenza(), vegliaPresente(presentiPartenza(), ['cappella', 'chiesa'])) : 'alla cappella'} per l'investitura.` });
+  }
+  // Il bando d'inizio della Veglia, appena si sa che cosa c'è nel luogo di partenza (vegliaBando, events_veglia.js).
+  const presenti = inStoria() && Calendar.inVeglia ? presentiPartenza() : null;
+  if (presenti && !News.sa('veglia.bando.inizio') && typeof vegliaBando === 'function') {
+    annotaNotizia({ tipo: 'bando', tag: 'veglia.bando.inizio', chi: 'Bando alla porta', titolo: 'Bando',
+      sottotitolo: 'del castellano', testo: vegliaBando(presenti).testo });
   }
   const oggi = giornoDiGioco(), ora = Calendar.indiceNelGiorno();
   const pasto = Knight.zaino.some((n) => Items.catalog[n]?.pasto);
   const firma = [ora, oggi, Knight.oro, Knight.rango, Knight.addestramento, Knight.primaSangue, Knight.forza.cur < 25,
     Knight.salute.cur < Knight.salute.max * 0.3, Knight.ultimoPasto >= oggi, pasto, inStoria(), consigliIncarichi().map((c) => c.testo),
-    Knight.digiunoGiorni, Knight.contado.length].join();
+    Knight.digiunoGiorni, Knight.contado.length, presenti ? [...presenti.keys()] : 0].join();
   if (firma !== _firmaConsigli) {
     _firmaConsigli = firma;
     const fame = inStoria() ? Knight.statoFame() : null;
@@ -1818,9 +1842,10 @@ function aggiornaAvvisi(dt) {
       ? 'Sei stremato dalla fame: la Forza è dimezzata e i lavori pesanti non li reggi. Mangia, subito.'
       : fame === 'affamato' ? 'Tre giorni senza un pasto: le forze calano. Domani sarà peggio.'
       : 'Ieri non hai mangiato. Un giorno o due si reggono; il terzo no.' }] : []), ...consigliIncarichi(), ...(inStoria() && typeof vegliaConsigli === 'function'
-      ? vegliaConsigli({ knight: Knight, ora, mangiato: Knight.ultimoPasto >= oggi, pastoNelloZaino: pasto }) : [])]);
+      ? vegliaConsigli({ knight: Knight, ora, mangiato: Knight.ultimoPasto >= oggi, pastoNelloZaino: pasto, presenti }) : [])]);
   }
-  if (inStoria() && Calendar.inVeglia && ora <= 3 && !News.sa('veglia.mercato.' + oggi)) {
+  const loggia = presenti && typeof vegliaPresente === 'function' ? vegliaPresente(presenti, ['loggia', 'loggiaGrande']) : 'loggia';
+  if (inStoria() && Calendar.inVeglia && ora <= 3 && loggia && !News.sa('veglia.mercato.' + oggi)) {
     const prezzo = (n) => Items.catalog[n]?.prezzo;
     annotaNotizia({ tipo: 'notizia', tag: 'veglia.mercato.' + oggi, chi: 'Dal borgo', fonte: 'il banditore del mercato',
       testo: `Giorno di mercato alla loggia: pane e formaggio a ${prezzo('Pane e formaggio')} oro, bende di lino a ${prezzo('Bende di lino')}.` });
