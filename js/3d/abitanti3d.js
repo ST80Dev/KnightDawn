@@ -36,7 +36,7 @@ const RUOLO_EDIFICIO = {
 export const NOMI_RUOLI = {
   oste: "L'oste", fabbro: 'Il fabbro', stalliere: 'Lo stalliere', guaritore: 'Il guaritore', chierico: 'Il chierico',
   maestroArmi: "Il maestro d'armi", armaiolo: "L'armaiolo", mercante: 'Un mercante', guardia: 'Una guardia',
-  popolano: 'Un popolano', popolana: 'Una popolana', bambino: 'Un bambino',
+  popolano: 'Un popolano', popolana: 'Una popolana', bambino: 'Un bambino', contadino: 'Un contadino',
   frate: 'Un frate', soldato: 'Un soldato', brigante: 'Un brigante',
 };
 export const RIGHE_PERSONE = {
@@ -52,13 +52,14 @@ export const RIGHE_PERSONE = {
   popolano: 'Un cenno del capo, e tira dritto per la sua strada.',
   popolana: 'Vi squadra un momento, poi torna alle sue faccende.',
   bambino: 'Vi fissa a bocca aperta, poi scappa via ridendo.',
+  contadino: '«La terra non aspetta, cavaliere. Buona strada.»',
   frate: '«Il passo è aperto, ma la neve non avvisa. Se cala la nebbia, fermatevi qui.»',
   soldato: '«Siamo di guardia alla strada. Voi da dove venite, e per conto di chi?»',
   brigante: 'Vi squadra dalla testa alle armi, poi sputa nel fuoco senza dire niente.',
 };
 const COLORI = {
   popolano: ['#6b5a44', '#7a6a50', '#5a4a3a', '#8a7458'], popolana: ['#7a5a48', '#6a6a50', '#8a6a5a', '#5a5040'],
-  bambino: ['#7a6a50', '#8a7458'], mercante: ['#6a2c2a', '#2f4a6a'], chierico: ['#3a3430'], oste: ['#6b4a30'],
+  bambino: ['#7a6a50', '#8a7458'], contadino: ['#6b6a3a', '#5a5a34', '#7a6a48'], mercante: ['#6a2c2a', '#2f4a6a'], chierico: ['#3a3430'], oste: ['#6b4a30'],
   fabbro: ['#3a3028'], stalliere: ['#5a4a30'], frate: ['#4a3a2c', '#5a4a38'], soldato: ['#6a2420', '#5a2a22'],
   brigante: ['#3a352c', '#4a3f30', '#2e2a24'], guaritore: ['#4a5a3a'], maestroArmi: ['#555555'], armaiolo: ['#4a4038'],
 };
@@ -133,7 +134,7 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
   function aggiungi(ruolo, x, z, dir, extra = {}) {
     const s = Math.floor(rnd() * 1e9);
     const colori = { veste: extra.veste ?? scegli(COLORI[ruolo] ?? COLORI.popolano), pelle: scegli(PELLE) };
-    const modello = creaPersona({ ruolo, colori, seme: s });
+    const modello = creaPersona({ ruolo, colori, seme: s, attrezzo: extra.attrezzo ?? null });
     const p = { ruolo, nome: NOMI_RUOLI[ruolo] ?? 'Qualcuno', x, z, dir, modello, fisso: true, notturno: false,
       stato: { modo: 'fermo', velocita: 0 }, ...extra };
     modello.object.position.set(x, extra.quotaFissa ?? quota(x, z), z);
@@ -157,6 +158,29 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
     }
     // Persone portate dal luogo stesso (passi3d.js: guardie dei valichi, chi vive negli accampamenti), nel blocco.
     for (const p of r.persone ?? []) aggiungi(p.ruolo, p.x, p.z, p.dir, { veste: p.veste, notturno: !!p.notturno });
+    // Villaggi (villaggio3d.js, 07/12/2026): contadini nell'orto con la zappa, e gente che cammina per le vie e il
+    // sentiero con le regole delle vie del borgo (mai ferma in mezzo, si scosta davanti al cavaliere).
+    if (r.gente) {
+      const S = ABITANTI.scosta;
+      for (const o of r.gente.orti) aggiungi('contadino', o.x, o.z, o.dir, { attrezzo: 'zappa' });
+      const vie = r.percorsi.map((w) => ({ P: w.punti, mezza: Math.max(0.4, w.largo / 2 - S.margine) }));
+      for (let k = 0; k < r.gente.cammina && vie.length; k++) {
+        const w = scegli(vie), i = Math.floor(rnd() * (w.P.length - 1));
+        const ruolo = rnd() < 0.2 ? 'bambino' : rnd() < 0.45 ? 'contadino' : rnd() < 0.6 ? 'popolana' : 'popolano';
+        const p = aggiungi(ruolo, w.P[i][0], w.P[i][1], 0, { fisso: false, P: w.P, i, verso: rnd() < 0.5 ? 1 : -1,
+          lato: (rnd() < 0.5 ? -1 : 1) * w.mezza * (0.35 + rnd() * 0.45), mezza: w.mezza, meta: 0, sosta: 0,
+          v: tra(ABITANTI.velocita) * (ruolo === 'bambino' ? 1.2 : 0.9), attrezzo: ruolo === 'contadino' && rnd() < 0.5 ? 'zappa' : null });
+        p.meta = nuovaMeta(p);
+      }
+      // Nei campi attorno: chi lavora con la zappa, e chi va avanti e indietro sul suo tratto (uno per tratto).
+      for (const c of r.gente.campi ?? []) {
+        if (c.lavora) { aggiungi('contadino', c.x, c.z, c.dir, { attrezzo: 'zappa' }); continue; }
+        const i = Math.floor(rnd() * (c.punti.length - 1));
+        const p = aggiungi('contadino', c.punti[i][0], c.punti[i][1], 0, { fisso: false, P: c.punti, i, verso: rnd() < 0.5 ? 1 : -1,
+          lato: 0, mezza: 0.4, meta: 0, sosta: 0, v: tra(ABITANTI.velocita) * 0.8, attrezzo: rnd() < 0.6 ? 'zappa' : null });
+        p.meta = nuovaMeta(p);
+      }
+    }
     if (!blocco || !r.porta) continue;
     // Guardie: due fuori dalla porta del borgo, una fuori da quella della rocca.
     // Il posto non è più fisso: fuori dalla porta c'è spesso una rampa o un pianerottolo con i parapetti, e uno
@@ -242,6 +266,14 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
         const ruolo = rnd() < 0.12 ? 'bambino' : rnd() < 0.5 ? 'popolano' : 'popolana';
         const p = aggiungi(ruolo, P[0][0], P[0][1], 0, { fisso: false, P, i: 0, verso: rnd() < 0.5 ? 1 : -1, lato: (rnd() - 0.5) * 0.8,
           meta: 0, sosta: tra([0, 4]), v: tra(ABITANTI.velocita) * 0.8, piazza: true, mezza: 1.2, mercato: 'giro' });
+        p.meta = nuovaMeta(p);
+      }
+      // Nei campi attorno: chi lavora con la zappa, e chi va avanti e indietro sul suo tratto (uno per tratto).
+      for (const c of r.gente.campi ?? []) {
+        if (c.lavora) { aggiungi('contadino', c.x, c.z, c.dir, { attrezzo: 'zappa' }); continue; }
+        const i = Math.floor(rnd() * (c.punti.length - 1));
+        const p = aggiungi('contadino', c.punti[i][0], c.punti[i][1], 0, { fisso: false, P: c.punti, i, verso: rnd() < 0.5 ? 1 : -1,
+          lato: 0, mezza: 0.4, meta: 0, sosta: 0, v: tra(ABITANTI.velocita) * 0.8, attrezzo: rnd() < 0.6 ? 'zappa' : null });
         p.meta = nuovaMeta(p);
       }
     }

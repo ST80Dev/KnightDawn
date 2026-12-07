@@ -1503,6 +1503,19 @@ Carta. Tavullia resta la scena di prova con il castello di M4.
    cavaliere a meno di 2,2 m, o un passante davanti, si scosta verso il muro, fino a 0,4 m dal bordo della via (`ABITANTI.scosta`).
    Fra due passanti un ingorgo dura al più 1,2 s, poi si sfiorano scostandosi. Simulazione di una via di 120 m con 36 passanti, 20 semi, cavaliere a 2,5 m/s:
    prima bloccato (oltre 200 s), ora 48 s come a via vuota, passanti sovrapposti 0,7 %, update 0,05 ms.
+   *Villaggi* (7/12/2026, richiesta dell'utente: «i villaggi sono quasi vuoti»): `villaggio3d.js` dà ad `abitanti3d.js`
+   le vie e il sentiero del villaggio (`percorsi`) e qualche orto dietro le case rurali (`gente`, quantità in
+   `VILLAGGI.gente`).
+   - Villaggio: 8 persone che camminano, con le regole delle vie del borgo, e 3 contadini con la zappa negli orti.
+   - Frazione: 4 che camminano e 2 negli orti.
+   - Più chi sta alla porta degli edifici nominati.
+   - Sulle strade di campagna fuori dal paese restano i viandanti di `carri3d.js`.
+
+   Contadini nei campi attorno, fra 60 e 300 m dal centro (`VILLAGGI.campi`): lontano dalle strade, in piano e
+   all'asciutto. Metà lavora con la zappa, metà va avanti e indietro su un tratto di 30 m. Ce ne sono 6 attorno a un
+   villaggio, 4 attorno a una frazione, 1 attorno a un ovile.
+   Villaggio del seme 570549 a `52878,72122`: da 0 a 19 persone, +1 chiamata, update 0,03 ms; scelta dei posti nei campi
+   0,7 ms alla costruzione.
    Chi sta fermo si volta verso il cavaliere che arriva. Di notte restano fuori solo guardie e oste. Oltre 110 m non si
    disegnano né si muovono. Il cavaliere non le attraversa (ostacolo come mura e ponti). *«E: parla»*: entro 2,6 m e
    rivolti verso la persona (~45°) compare «E: parla — L'oste» e si apre una carta con una riga segnaposto; la

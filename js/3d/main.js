@@ -4765,7 +4765,7 @@ function applicaMondo(p, scambio = false) {
   // Persone ai loro posti e per le strade (passo 7), sul suolo composto. Al cambio di blocco (scambiaBlocco) si rifanno
   // con rocche e borghi, già nelle coordinate del blocco nuovo: non serve spostarle (abitanti.sposta resta per altri usi).
   // Con rocche e borghi anche i luoghi che portano le loro persone (passi3d.js: guardie dei valichi, accampamenti).
-  const conPersone = [...rocche, ...villaggi.filter((v) => v.persone?.length || v.edifici?.some((e) => e.tipo === 'ospizio'))];
+  const conPersone = [...rocche, ...villaggi.filter((v) => v.persone?.length || v.gente || v.edifici?.some((e) => e.tipo === 'ospizio'))];
   if (conPersone.length) {
     // I modelli stanno in persone3d.js: tutte le persone del blocco in una sola InstancedMesh, agganciata dentro
     // `abitanti.object` così il profilatore la conta tra i «personaggi» e `libera()` la pulisce col resto.
