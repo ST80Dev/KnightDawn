@@ -41,7 +41,7 @@ export const CLASSI_BORGO = {
 // taverna e una corona di botteghe affacciate; più banchi (4–22) su tre giri.
 const RIEMPI = { passo: 2.6, orto: 0.12, maxVia: 26 };
 const MURA_ADDOSSA = 1.5;
-const FRONTE = { largo: 2, via: 26 };        // m: passaggio libero davanti alla porta, fino alla strada al più a `via` m (libero())
+const FRONTE = { largo: 2.4, via: 26 };        // m: passaggio libero davanti alla porta, fino alla strada al più a `via` m (libero())
 // Fabbro e taverna garantiti: misure ridotte da provare, in ordine, se le intere non entrano (borgo3d.js, dopo le strade).
 const RIDOTTI = {
   fabbro: [{ tettoia: 0 }, { largo: 7.5, fondo: 6, tettoia: 0 }, { largo: 6, fondo: 5, tettoia: 0 }],
