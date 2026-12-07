@@ -76,7 +76,7 @@ const R = 0.4;
   const { distanzaScatola } = await imp('js/3d', 'rocca3d.js');
 
   const sovrapposizioni = (P) => {
-    const V = P.filter((p) => p.cosa !== 'porta'), o = [];
+    const V = P.filter((p) => p.cosa !== 'porta' && p.cosa !== 'lotto'), o = [];
     for (let i = 0; i < V.length; i++) for (let j = i + 1; j < V.length; j++) {
       if (V[i].id !== V[j].id && siToccano(V[i], V[j], -0.15)) o.push(`${V[i].chi}.${V[i].cosa}+${V[j].chi}.${V[j].cosa} @${V[i].c.map(Math.round)}`);
     }
@@ -209,7 +209,7 @@ const R = 0.4;
       tot.sovrP += ov.length;
       for (const p of P) if (p.cosa === 'corpo' && p.porta) {
         const u = p.porta[0] + p.fp[0], w = p.porta[1] + p.fp[1];
-        if (r.scatole.some((S) => distanzaScatola(u, w, S) < 0)) tot.murate++;
+        if (r.scatole.some((S) => distanzaScatola(u, w, S) < 0)) { tot.murate++; if (process.env.ELENCO) console.log(seme, 'porta murata', v.id, p.chi, p.porta.map(Math.round), r.scatole.filter((S) => distanzaScatola(u, w, S) < 0).map((S) => [S.hl.toFixed(1), S.hw.toFixed(1), S.cima !== undefined])); }
       }
       if (process.env.ELENCO && ov.length) console.log(seme, 'paese', v.id, ov);
     }

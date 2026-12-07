@@ -448,6 +448,8 @@ export function* createVillaggioAPezzi(suolo, sito, ox, oz, carta, cx, cz) {
     piazze.push(P.piazza);
     const cP = P.piazza.c;
     if (rnd() < V.pozzo) kit.pozzo(cP[0] + (rnd() - 0.5) * 2, cP[1] + (rnd() - 0.5) * 2);
+    // Lotti decisi dalla pianta: gli annessi delle altre case (tettoie, pagliai) non ci entrano, né davanti alla facciata.
+    for (const L of P.lotti) kit.prenota({ c: L.c, s: [-L.f[1], L.f[0]], f: L.f, a: L.largo / 2 + 0.4, b: L.fondo / 2 + 0.4 });   // + sporto dei piani alti
     for (const L of P.lotti) {
       costruisci(L.tipo ? { tipo: L.tipo, variante: L.variante } : { casa: L.casa }, L.c, L.f, L.largo, L.fondo);
       yield* forse();

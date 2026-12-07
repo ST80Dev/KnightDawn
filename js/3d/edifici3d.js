@@ -776,7 +776,8 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     // Lo sporto dei piani alti solo dove c'è posto: non entra nei volumi già posati di altri edifici (segnalazione
     // dell'utente a Wilfield, 07/12/2026: il graticcio di una casa compenetrava la testata della vicina).
     const mio = idPianta;
-    const sporge = (aa, bb) => !piante.some((P) => P.id !== mio && siToccano(P, { c, s, f, a: aa, b: bb }, -0.05));
+    const sporge = (aa, bb) => !piante.some((P) => P.id !== mio && !(P.cosa === 'lotto' && Math.hypot(P.c[0] - c[0], P.c[1] - c[1]) < 0.01)
+      && siToccano(P, { c, s, f, a: aa, b: bb }, -0.05));
     let aT = a;
     if (aGraticcio) {
       // Piano terra in pietra, piani alti intonacati a graticcio che sporgono davanti e dietro.
@@ -992,7 +993,8 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       if (rnd() < 0.6) {                                 // fienile: tettoia su pali accanto alla casa
         // Dal lato libero (o niente): non entra nei volumi di altri edifici (verifica dei paesi, 07/12/2026).
         const w = 4.5, mio = idPianta, cT = (l) => [u + r.s[0] * l * (r.a + w / 2 + 0.2), v + r.s[1] * l * (r.a + w / 2 + 0.2)];
-        const libero = (l) => !piante.some((P) => P.id !== mio && siToccano(P, { c: cT(l), s: r.s, f: [fu, fv], a: w / 2, b: F * 0.45 }, -0.05));
+        const proprio = (P) => P.cosa === 'lotto' && Math.hypot(P.c[0] - u, P.c[1] - v) < 0.01;   // il lotto di questa casa
+        const libero = (l) => !piante.some((P) => P.id !== mio && !proprio(P) && siToccano(P, { c: cT(l), s: r.s, f: [fu, fv], a: w / 2, b: F * 0.45 }, -0.05));
         const l2 = libero(lato) ? lato : libero(-lato) ? -lato : 0;
         if (l2) {
           tettoia(cT(l2), [fu, fv], w, F * 0.9, r.pavimento + 3.2);
@@ -1287,7 +1289,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
 
   /** Pagliaio: covone tondo di paglia attorno a un palo. */
   function pagliaio(u, v, quota = null) {
-    if (nelPassaggio(u, v, 2)) return;
+    if (nelPassaggio(u, v, 2) || suLotto(u, v, 2)) return;
     const h0 = quota ?? terreno(u, v), r0 = 1.4 + rnd() * 0.5, h = 1.2 + rnd() * 0.6;
     const c1 = new THREE.CylinderGeometry(r0, r0 * 0.92, h, 10, 1, false); c1.translate(X(u, v), h0 + h / 2 - 0.1, Z(u, v));
     const c2 = new THREE.ConeGeometry(r0 * 1.06, 1.8 + rnd() * 0.8, 10); c2.translate(X(u, v), h0 + h + 0.8, Z(u, v));
@@ -2498,7 +2500,15 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   const ostacolo = (S) => scatole.push(S);
   const dettaglio = (d) => dettagli.push(d);
   const sagoma = (geo) => sagome.push(geo);
-  return { piante, rampe, riserva, casa, edificio, pozzo, banco, loggia, corpo, giardino, orto, chiudi, chiudiAPezzi, rnd, rett, pagliaio, catasta, botte, torcia,
+  /** Lotto già deciso da chi posa (villaggi): gli annessi delle altre case (tettoie, sporti) non ci entrano. */
+  const prenota = (L) => piante.push({ id: 'lotto', cosa: 'lotto', c: L.c, s: L.s, f: L.f, a: L.a, b: L.b });
+  /** Il punto (con raggio r) cade su un lotto prenotato o nei 2,5 m davanti alla sua facciata? */
+  const suLotto = (u, v, r) => piante.some((P) => {
+    if (P.cosa !== 'lotto') return false;
+    const du = u - P.c[0], dv = v - P.c[1], df = du * P.f[0] + dv * P.f[1];
+    return Math.abs(du * P.s[0] + dv * P.s[1]) < P.a + r && df > -P.b - r && df < P.b + 2.5 + r;
+  });
+  return { piante, rampe, riserva, prenota, casa, edificio, pozzo, banco, loggia, corpo, giardino, orto, chiudi, chiudiAPezzi, rnd, rett, pagliaio, catasta, botte, torcia,
     croce, vela, panca, tettoia, aggiungi, ostacolo, dettaglio, sagoma, P, q4, abbeveratoio, incudine, forno };
 }
 

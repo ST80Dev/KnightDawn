@@ -38,7 +38,7 @@ export const PIANTA = {
   interno: 0.85,            // × R: vie e case stanno dentro
   vicolo: { largo: 2.8, lungo: [22, 45], pendenza: 0.08, passo: 2, svolta: 0.15, ripiano: 1.5, minimo: 12 },
   sentiero: { largo: 1.2, lungo: [25, 40], campi: false },
-  terrazzo: { scavo: 2.5, bordo: 1.5 },   // m al più tra terreno e terrazzo; m di terrazzo attorno alla casa
+  terrazzo: { scavo: 2.5, ripiego: 4, bordo: 1.5 },   // m al più tra terreno e terrazzo; m di terrazzo attorno alla casa
   piazza: { bordo: 1 },     // m di ripiano oltre il cerchio della piazza
   scarpata: 0.6,            // pendenza delle scarpate fra terrazzi e terreno (come quelle delle strade)
   cella: 256,               // m: indice dei villaggi per spianaVillaggi
@@ -264,6 +264,7 @@ function piantaVillaggio(carta, s) {
 
   // ─── Lotti delle case ───
   const T = PIANTA.terrazzo;
+  let scavo = T.scavo;   // frazioni in forte pendio: per l'osteria e le prime case si scava di più (T.ripiego)
   /** Il lotto (centro c, fronte f, mezze misure a lungo s, b lungo f) si può costruire? Restituisce la quota del terrazzo o null. */
   function libero(c, f, a, b) {
     const sv = [-f[1], f[0]], L = { c, s: sv, f, a, b };
@@ -279,7 +280,7 @@ function piantaVillaggio(carta, s) {
       qq.push(h); somma += h; n++;
     }
     const q = somma / n;
-    for (const h of qq) if (Math.abs(h - q) > T.scavo) return null;
+    for (const h of qq) if (Math.abs(h - q) > scavo) return null;
     return q;
   }
   const misura = (e) => PIANTA.misure[e.variante ?? e.tipo ?? e.casa];
@@ -343,7 +344,14 @@ function piantaVillaggio(carta, s) {
   // Pieve in fondo alla piazza, di fronte alla via; l'osteria sulla piazza di fianco o sulla via; il fabbro all'ingresso.
   if (grande) posa({ tipo: 'chiesa' }, [0, 0.5, -0.5, 1, -1], 30);
   const oste = grande ? { tipo: 'taverna' } : { tipo: 'taverna', variante: 'osteria' };
-  if (!posa(oste, [1.4, -1.4, 2, -2, 0.8, -0.8], 80)) posa({ tipo: 'taverna', variante: 'osteriaPiccola' }, [1.4, -1.4, 2, -2, 0.8, -0.8, 0, 2.6, -2.6], 120);
+  // Frazioni strette (pendio, acqua): l'osteria piccola tutt'intorno alla piazza, poi lungo la strada che arriva.
+  const giro = Array.from({ length: 16 }, (_, k) => (k + 0.5) * Math.PI / 8 - Math.PI);
+  const piccola = { tipo: 'taverna', variante: 'osteriaPiccola' };
+  if (!posa(oste, [1.4, -1.4, 2, -2, 0.8, -0.8], 80) && !posa(piccola, [1.4, -1.4, 2, -2, 0.8, -0.8, 0, 2.6, -2.6, ...giro], 120) && !allIngresso(piccola)) {
+    scavo = T.ripiego;
+    if (!posa(piccola, giro, 120)) allIngresso(piccola);
+    scavo = T.scavo;
+  }
   if (rnd() < S.fabbro && !allIngresso({ tipo: 'fabbro' }) && grande) posa({ tipo: 'fabbro', variante: 'fabbroPiccolo' }, [2.4, -2.4, 0.9, -0.9], 80);
   // Servizi: ognuno con la sua probabilità, almeno `minimo` (a caso fra quelli non usciti).
   const servizi = Object.keys(S.servizi).filter((t) => rnd() < S.servizi[t]);
@@ -376,6 +384,12 @@ function piantaVillaggio(carta, s) {
     }
   }
 
+  // Almeno due case con la porta anche nella frazione più stretta: lungo la strada che arriva.
+  for (let k = 0; k < 4 && nc < 2; k++) if (allIngresso({ casa: 'bassa' })) nc++;
+  scavo = T.ripiego;
+  for (let k = 0; k < 6 && nc < 2; k++) if (allIngresso({ casa: 'bassa' })) nc++;
+  scavo = T.scavo;
+
   // Nella Carta (cache e pagina) quote e coordinate al centimetro; i terrazzi si ricavano da vie, piazza e lotti
   // (terrazziPianta), così la Carta non li porta due volte.
   // Vicoli senza case (segnalato dall'utente: «una via a U con lo spiazzo intorno resta vuota»): si tolgono, con i loro
@@ -393,7 +407,7 @@ function piantaVillaggio(carta, s) {
   let raggio = R;
   for (const t of terrazziPianta(pianta)) {
     const c = t.t === 1 ? t.b : t.c, e = t.t === 0 ? t.r : t.t === 1 ? t.w : Math.hypot(t.a, t.b);
-    raggio = Math.max(raggio, Math.hypot(c[0], c[1]) + e + T.scavo / PIANTA.scarpata + 2);
+    raggio = Math.max(raggio, Math.hypot(c[0], c[1]) + e + T.ripiego / PIANTA.scarpata + 2);
   }
   pianta.raggio = Math.ceil(raggio);
   return pianta;
