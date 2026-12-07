@@ -568,6 +568,9 @@ In ogni luogo c'è dove dormire, e la scelta è in elenco anche di giorno con «
 | Pieve di un villaggio | Un tetto per la notte dal prete | 1 | Forza +8, Salute +5 |
 | Stalla | Il fienile | 1 (gratis nella partenza) | Salute +5 |
 | Palazzo della rocca | Un letto al castello | gratis, solo giurati o ospiti; altrimenti la scelta è spenta con la condizione | Forza +15, Salute +10 |
+| Capanna dei pastori | E alla porta: dormire al coperto (ospite del pastore, a volte) | gratis | Forza +5, Salute +3; ~12 % di guai nella notte |
+| Fienile lungo la strada | E alla porta, o R di sera vicino: dormire nel fienile | gratis | Forza +4, Salute +2; ~11 % di guai (furto, brigante, cani) |
+| Grotta | R di sera vicino: dormire nella grotta | gratis | Forza +2, Salute +1; ~11 % di guai (soprattutto bestie) |
 | Fuori | R di notte: all'aperto (col fuoco meglio) | — | come prima |
 
 Con una carestia vicina i prezzi salgono di metà (arrotondati in su).

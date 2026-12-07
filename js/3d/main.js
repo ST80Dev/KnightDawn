@@ -42,7 +42,7 @@ import { creaAcqueScena, creaPonti, suoloStrade, ritagliaStradeNeiPaesi, materia
 import { vicinoAlBordo, trasla } from './blocchi.js';
 import { generaCartaAsincrona, verificaSemi, firmaMondo, tieniMondi, fileColMondo, eFileColMondo, leggiFileColMondo }
   from '../mondo/generatore.js';
-import { generaScenaAPezzi, centroBlocco, quotaFinale } from '../mondo/scena.js';
+import { generaScenaAPezzi, centroBlocco, quotaFinale, distanzaAcqua } from '../mondo/scena.js';
 import { attesaTessere } from '../mondo/reale.js';
 import { arriviNotizia, NOTIZIE } from '../mondo/notizie.js';
 import { creaCartelli, disegnaPannello } from './cartelli3d.js';
@@ -540,6 +540,9 @@ function riposa() {
     // Fuoco del campo: con l'acciarino, all'aperto e con legna vicino (o accanto a un fuoco che arde già).
     const k = knight.stato, f = fuocoCampo?.f.acceso ? fuocoCampo : null;
     const alFuoco = f && Math.hypot(f.lx - k.x, f.lz - k.z) < FUOCO.vicino;
+    // Vicino a un fienile o a una grotta: il riparo (gratis, al coperto) prima del fuoco all'aperto.
+    const o = _origine(), rip = !alFuoco && nelMondo() ? riparoQui(o.cx + k.x, o.cz + k.z) : null;
+    if (rip) { apriRiparo(rip); return; }
     if (alFuoco || puoAccendere().ok) { apriFuoco(!alFuoco); return; }
     dormiAllAperto(false, puoAccendere().perche);
     return;
@@ -590,7 +593,7 @@ function ambienteAttesa() {
   const covo = typeof Seguito !== 'undefined' && (Seguito.covi ?? []).some((c) => !c.ostile && c.sito && Math.hypot(c.sito.x - x, c.sito.z - z) < R);
   const fuoco = !!(fuocoCampo?.f.acceso && Math.hypot(fuocoCampo.lx - k.x, fuocoCampo.lz - k.z) < FUOCO.vicino);
   distanzaStrada(carta, x, z, _sullaStradaInc);
-  return { riparo: luogo || capanna || covo, sicuro: luogo || covo, fuoco, freddo: FUOCO.freddi.has(biomaQui()),
+  return { riparo: luogo || capanna || covo || !!riparoQui(x, z), sicuro: luogo || covo, fuoco, freddo: FUOCO.freddi.has(biomaQui()),
     strada: _sullaStradaInc.d < ATTESA_GIOCO.strada, incontri: incontriAttivi(), x, z };
 }
 /** T tenuto o premuto due volte: quanto attendere. */
@@ -813,6 +816,62 @@ function apriCapanna(e, righe = []) {
     nota: `${Calendar.oraCanonica()} · ${Knight.oro} oro · zaino ${Knight.zaino.length}/${Knight.postiZaino()}`,
     righe, opzioni,
   });
+}
+// ─── Ripari lungo le strade: fienile e grotta (logica e testi in js/data/events_poi.js: Riparo) ─────────────────
+// E alla porta del fienile (edificio di CASE) o R di sera vicino a un fienile o a una grotta: la carta del riparo, con
+// «Dormire qui fino a Prima» (da Vespri; di giorno in elenco con l'avviso, come le porte del borgo) e la sosta.
+const RIPARI_SONNO = ['fienile', 'grotta'];
+/** Il riparo (sito fienile o grotta) entro ATTESA_GIOCO.riparo m dal punto del mondo, o null. */
+function riparoQui(x, z) {
+  if (typeof Riparo === 'undefined' || !carta?.siti) return null;
+  let meglio = null, dm = ATTESA_GIOCO.riparo;
+  for (const s of carta.siti) if (RIPARI_SONNO.includes(s.tipo)) { const d = Math.hypot(s.x - x, s.z - z); if (d < dm) { dm = d; meglio = s; } }
+  return meglio;
+}
+function apriRiparo(sito, righe = []) {
+  const T = Riparo.TIPI[sito.tipo], sera = seraONotte();
+  cartaCronista.mostra({
+    titolo: nomeCompleto(sito) ? `${T.nome}, presso ${nomeCompleto(sito)}` : T.nome,
+    testo: T.testo,
+    nota: `${Calendar.oraCanonica()} · ${Knight.oro} oro · Forza ${Math.ceil(Knight.forza.cur)} · Salute ${Math.ceil(Knight.salute.cur)}`,
+    righe,
+    opzioni: [
+      { testo: 'Dormire qui fino a Prima', disponibile: sera, etichetta: '(da Vespri)', scegli: () => dormiNelRiparo(sito.tipo) },
+      { testo: 'Riposare un poco al riparo', disponibile: !sera && Knight.forza.cur < Knight.forza.max, etichetta: sera ? 'È sera: meglio dormire' : 'Sei riposato',
+        scegli: () => {
+          const stato = istantanea();
+          Calendar.avanza(VIAGGIO.PASSI_SOSTA); Knight.riposaPassi(VIAGGIO.PASSI_SOSTA); salvaOra();
+          raccontaAzione({ titolo: 'Una sosta al riparo', frasi: ['Ti siedi all\'asciutto, la schiena contro la parete.', 'Il tempo passa lento; il fiato torna.'],
+            prima: stato, dopo: istantanea() }).then(() => cartaCronista.chiudi());
+        } },
+      ESCI,
+    ],
+  });
+}
+/** Notte nel riparo fino a Prima: gratis, al coperto (niente gelo né incontri all'aperto), ristoro poco; di rado guai. */
+function dormiNelRiparo(tipo) {
+  const T = Riparo.TIPI[tipo], prima = Knight.forza.cur, primaSalute = Knight.salute.cur, stato = istantanea();
+  const passi = Calendar.avanzaFinoA(0);
+  Knight.riposaPassi(passi);
+  const p = controllaGiornata();
+  if (p.digiuno) Knight.forza.cur = prima;
+  Knight.forza.cur = Math.min(Knight.forza.max, Knight.forza.cur + T.ristoro.forza);
+  Knight.salute.cur = Math.min(Knight.salute.max, Knight.salute.cur + T.ristoro.salute);
+  const finita = Knight.controllaTorcia(adessoPassi());
+  if (finita) p.testi.push(finita);
+  seguito3d.dopoSonno(primaSalute);                       // G5: il seguito dorme con te
+  const guaio = Riparo.notte(tipo), frasi = [...T.sera, ...p.testi];
+  let bestia = null;
+  if (guaio === 'furto') frasi.push(Capanna.ruba(Knight));
+  else if (guaio === 'brigante' || guaio === 'animale') {
+    const b = Enemies.get(guaio === 'brigante' ? 'banditi.affamato' : Riparo.animale(tipo));
+    bestia = { ...b, incontro: guaio === 'brigante' ? b.incontro : `Nel cuore della notte un rumore ti sveglia: ${b.nome.toLowerCase()} ha trovato il tuo riparo.` };
+    frasi.push('Nel cuore della notte un rumore ti sveglia di colpo.');
+  } else frasi.push(T.bene);
+  messaggio(`Dormi ${T.dove} fino a Prima (${_ore(passi)})${_guadagno(prima)}`);
+  salvaOra();
+  raccontaAzione({ titolo: `Una notte ${T.dove}`, frasi, prima: stato, dopo: istantanea() })
+    .then(() => { if (bestia) combattiIncontro(bestia, -1); else cartaCronista.chiudi(); });
 }
 /** Notte nella capanna fino a Prima: al coperto (niente gelo), ristoro buono; da ospite anche un pasto. Di rado guai. */
 function dormiInCapanna(ospite) {
@@ -1566,7 +1625,8 @@ function diarioSezione(id) {
         { segno: Knight.primaSangue ? 'fatto' : 'da fare', nome: 'Affrontare la prima battaglia',
           info: 'Fuori porta, dove le bestie non hanno padrone.', destra: Knight.primaSangue ? 'fatto' : 'da fare' },
         { segno: contado >= sogliaC ? 'fatto' : contado ? 'mezzo' : 'da fare', nome: 'Farti conoscere nel contado',
-          info: 'Lavora a giornata nei villaggi, negli ovili e ai mulini: un nome si fa fuori dalle mura.',
+          info: (() => { const l = contado < sogliaC && typeof vegliaLavoroDove === 'function' ? lavoroNelContado()[0] : null;   // solo un posto vero
+            return l ? `Lavora a giornata fuori dalle mura: ${vegliaLavoroDove(l)}, per esempio.` : 'Lavora a giornata fuori dalle mura, dove cercano braccia: un nome si fa fuori dalle mura.'; })(),
           destra: contado >= sogliaC ? 'fatto' : `${contado} luoghi su ${sogliaC}` },
         { segno: Knight.oro >= sogliaO ? 'fatto' : Knight.oro > 0 ? 'mezzo' : 'da fare', nome: 'Mettere da parte il prezzo dell\'investitura',
           info: 'La veglia d\'armi si paga in cera e in monete.', destra: `${Math.min(Knight.oro, sogliaO)} oro su ${sogliaO}` },
@@ -2185,7 +2245,8 @@ function aggiornaAvvisi(dt) {
       ? 'Sei stremato dalla fame: la Forza è dimezzata e i lavori pesanti non li reggi. Mangia, subito.'
       : fame === 'affamato' ? 'Tre giorni senza un pasto: le forze calano. Domani sarà peggio.'
       : 'Ieri non hai mangiato. Un giorno o due si reggono; il terzo no.' }] : []), ...consigliIncarichi(), ...[consiglioNotte()].filter(Boolean), ...(inStoria() && typeof vegliaConsigli === 'function'
-      ? vegliaConsigli({ knight: Knight, ora, mangiato: Knight.ultimoPasto >= oggi, pastoNelloZaino: pasto, presenti }) : [])]);
+      ? vegliaConsigli({ knight: Knight, ora, mangiato: Knight.ultimoPasto >= oggi, pastoNelloZaino: pasto, presenti,
+        lavoro: Calendar.inVeglia ? lavoroNelContado() : [] }) : [])]);
   }
   const loggia = presenti && typeof vegliaPresente === 'function' ? vegliaPresente(presenti, ['loggia', 'loggiaGrande']) : 'loggia';
   if (inStoria() && Calendar.inVeglia && ora <= 3 && loggia && !News.sa('veglia.mercato.' + oggi)) {
@@ -2193,6 +2254,24 @@ function aggiornaAvvisi(dt) {
     annotaNotizia({ tipo: 'notizia', tag: 'veglia.mercato.' + oggi, chi: 'Dal borgo', fonte: 'il banditore del mercato',
       testo: `Giorno di mercato alla loggia: pane e formaggio a ${prezzo('Pane e formaggio')} oro, bende di lino a ${prezzo('Bende di lino')}.` });
   }
+}
+/**
+ * Veglia, «farsi conoscere nel contado»: i due siti più vicini al borgo di partenza dove si lavora davvero (una porta di
+ * lavoro nella loro pianta: vegliaLavoriVicini, events_veglia.js), col nome e la strada. Rifatto quando cambia il contado.
+ */
+let _lavoroContado = null;
+function lavoroNelContado() {
+  const p = partenzaLuogo();
+  if (!carta || !p || typeof vegliaLavoriVicini !== 'function') return [];
+  const k = Knight.contado.join();
+  if (_lavoroContado?.k === k && _lavoroContado.carta === carta) return _lavoroContado.v;
+  // Prima entro 2 ore di cammino (Incarichi.PRIMI.entro); se lì non ce ne sono due, anche più lontano (la strada è detta).
+  const va = (s) => raggiungibile(p, s), vicini = vegliaLavoriVicini(carta.siti, p, Knight.contado, va, 2, Incarichi.PRIMI?.entro ?? 8000);
+  const v = (vicini.length >= 2 ? vicini : vegliaLavoriVicini(carta.siti, p, Knight.contado, va, 2, 20000))
+    .map((l) => ({ ...l, nome: nomeCompleto(l.sito) ?? null,
+      dove: `${DIREZIONI[Math.round(((Math.atan2(l.x - p.x, -(l.z - p.z)) / (Math.PI * 2)) * 8 + 8)) % 8]} del borgo, ${cammino(l.d)}` }));
+  _lavoroContado = { k, carta, v };
+  return v;
 }
 /** Usanze del regno (js/data/guida.js): il primo borgo, città, villaggio e monastero da cavaliere; la prima sera fuori. */
 function controllaUsanze() {
@@ -2578,6 +2657,11 @@ function apriCronista(e, luogo = null) {
   edificioAperto = e.tipo ?? null;
   if (!cartaCronista.aperta) cartaCronista.segna(segnoDiEdificio(e.tipo));   // il segno della porta nell'intestazione
   if (e.tipo === 'capanna' && typeof Capanna !== 'undefined') { apriCapanna(e); return; }
+  // La porta del fienile lungo la strada (edificio 'fienile' di un sito 'fienile'): la carta del riparo.
+  if (typeof Riparo !== 'undefined' && (e.sito?.tipo === 'fienile' || e.tipo === 'fienile' && !luogo)) {
+    const sito = e.sito ?? riparoQui(scenaAttuale.cx + knight.stato.x, scenaAttuale.cz + knight.stato.z);
+    if (sito && Riparo.TIPI[sito.tipo]) { apriRiparo(sito); return; }
+  }
   // Conoscenza politica: a ogni porta di villaggio, borgo o monastero si sa di chi sono le terre.
   if (politicaAttiva()) {
     sappiDaChiCiVive();
@@ -2658,7 +2742,9 @@ function luogoInfo(luogo) {
   if (!luogo) return null;
   // `sito`: tipo del sito (villaggio, ovile, mulino, eremo…) per gli eventi delle porte; `tipo` resta quello degli
   // incarichi (ogni sito conta come villaggio).
-  const l = luogo.sito ? { id: 's' + luogo.sito.id, x: luogo.sito.x, z: luogo.sito.z, tipo: 'villaggio', partenza: false, sito: luogo.sito.tipo }
+  // `servizi`: le porte che il sito ha davvero (Incarichi.serviziSito): offerte e voci solo per quelle.
+  const l = luogo.sito ? { id: 's' + luogo.sito.id, x: luogo.sito.x, z: luogo.sito.z, tipo: 'villaggio', partenza: false, sito: luogo.sito.tipo,
+    servizi: typeof Incarichi !== 'undefined' ? Incarichi.serviziSito(luogo.sito) : null }
     : { id: 'l' + luogo.id, x: luogo.x, z: luogo.z, tipo: luogo.tipo === 'monastero' ? 'monastero' : 'borgo', partenza: !!luogo.partenza, sito: null };
   const p = partenzaLuogo();
   l.dalPartenza = p ? Math.hypot(p.x - l.x, p.z - l.z) : 0;
@@ -2812,7 +2898,7 @@ function controllaIncarichi() {
   controllaScorte(ctx);
   if (cronista || percorso || sella.passaggio) return;
   const carriQui = carri ? carri.vicini(knight.stato.x, knight.stato.z, SCORTA.cerca) : [];   // tappaQui sceglie per `entro`
-  const t = Incarichi.tappaQui({ x, z, neiLuoghi: vicinoAiLuoghi(x, z), carri: carriQui });
+  const t = Incarichi.tappaQui({ x, z, neiLuoghi: vicinoAiLuoghi(x, z), carri: carriQui, fiume: () => fiumeQui() });
   if (t) mostraTappa(t.ist, t.tid);
 }
 // Scorta ai carri (carri3d.js: vicini, trattieni, esito). Il carro legato a un incarico resta in vita finché dura la
@@ -3741,7 +3827,8 @@ function cercaIncontro(d) {
 // pausaMetri di cammino e pausaPassi di tempo (1/3 di Passo = un'ora); tra evento e incontro dopoIncontro metri di quiete,
 // nei due sensi. Stesse condizioni degli incontri (Storia, o Libera con gli incontri della prova), mai a riquadro aperto.
 // ctx.scena = { bioma, momento, vicinoStrada, strada: { d, classe }, inSella, x, z } per prereq, mostra ed effetti.
-const EVENTI_SCENA = { ogni: 500, prob: { giorno: 0.12, sera: 0.15, notte: 0.08 }, pausaMetri: 1500, pausaPassi: 1 / 3, dopoIncontro: 400 };
+// 07/12/2026 («il mondo è troppo spoglio»): più incontri di giorno e di sera (prima 0,12 e 0,15), stesse pause.
+const EVENTI_SCENA = { ogni: 500, prob: { giorno: 0.2, sera: 0.2, notte: 0.08 }, pausaMetri: 1500, pausaPassi: 1 / 3, dopoIncontro: 400 };
 let _evMetri = 0, _evQuiete = 0, _evUltimo = -Infinity;
 const tempoInPassi = () => Calendar.passiTotali + Calendar.frazione;
 /** Da contaPercorso, dopo cercaIncontro: `d` metri appena fatti. */
@@ -3771,7 +3858,8 @@ function apriEventoScena(x, z, momento = Combat.momento(Calendar.indiceNelGiorno
   _evQuiete = EVENTI_SCENA.pausaMetri;
   _incQuiete = Math.max(_incQuiete, EVENTI_SCENA.dopoIncontro);
   tasti.clear();
-  mostraEventoViaggio(ev, bioma, { scena });
+  // Chi si incontra per strada racconta le notizie di qui (eventi 'scena' con ctx.raccontaNotizia: contadini, viandanti).
+  mostraEventoViaggio(ev, bioma, { scena, raccontaNotizia: (chi) => raccontaNotizia(x, z, chi), fiumeVicino: fiumeQui });
   return true;
 }
 
@@ -5188,6 +5276,24 @@ function sponda(x, z, direzione) {
   }
   return meglio;
 }
+/**
+ * Un fiume (o palude) da guadare entro ATTRAVERSA.cerca m dal cavaliere, nella Scena (sponda: c'è l'altra riva)? Per le
+ * tappe e gli eventi che lo chiedono (dove.fiume, ctx.fiumeVicino): il guado si gioca solo dove l'acqua c'è. Rifatto
+ * solo dopo 10 m di cammino (32 raggi × 200 m di letture del suolo).
+ */
+let _fiumeQui = null;
+function fiumeQui() {
+  if (!nelMondo() || camminoCarta?.attivo || !knight) return false;
+  const s = knight.stato;
+  if (_fiumeQui && Math.hypot(_fiumeQui.x - s.x, _fiumeQui.z - s.z) < 10) return _fiumeQui.si;
+  _fiumeQui = { x: s.x, z: s.z, si: !!sponda(s.x, s.z, s.direzione) };
+  return _fiumeQui.si;
+}
+/** Sulla Carta: acqua dolce (fiumi, torrenti, laghi interni) entro 150 m dal punto del mondo (mappa a 125 m, carta.acquaVicina). */
+function fiumeSullaCarta(x, z) {
+  if (!carta?.acquaVicina) return true;              // Tavullia o Carte senza la mappa: non si sa, si lascia fare
+  return distanzaAcqua(carta, x, z, true) < 150;
+}
 /** Effetto 'attraversa': nella Scena, il cavaliere (e il cavallo) sulla sponda opposta. true se l'ha spostato. */
 function attraversaAcqua() {
   if (!nelMondo() || camminoCarta?.attivo) return false;
@@ -5987,7 +6093,7 @@ async function passoDiViaggio(p) {
   const esito = () => (morteAperta || scenaAttuale !== prima.scena || Math.hypot(knight.stato.x - prima.x, knight.stato.z - prima.z) > 1
     ? 'annulla' : undefined);
   if (typeof Incarichi !== 'undefined' && Incarichi.eventoDiViaggio) {
-    const r = Incarichi.eventoDiViaggio({ x: p.x, z: p.z, neiLuoghi, raggio: VIAGGIO.METRI_PER_PASSO / 2 + 300 });
+    const r = Incarichi.eventoDiViaggio({ x: p.x, z: p.z, neiLuoghi, raggio: VIAGGIO.METRI_PER_PASSO / 2 + 300, fiume: () => fiumeSullaCarta(p.x, p.z) });
     if (r) {
       await new Promise((risolvi) => Incarichi.mostra(r.ist, r.tid, risolvi));
       return esito();
@@ -6008,9 +6114,10 @@ async function passoDiViaggio(p) {
       veglia: Calendar.inVeglia, primaSangue: Knight.primaSangue, luce: torciaAccesa() });
     if (e) { await finoAllaChiusura(() => apriIncontro(e)); return esito(); }
   }
-  const ev = Events._pick((x) => x.kind === 'travel' && (!x.where?.biomes || x.where.biomes.includes(bioma)), contestoEventi());
+  const fiumeVicino = () => fiumeSullaCarta(p.x, p.z);   // il ponticello crollato, il guado: solo vicino a un fiume
+  const ev = Events._pick((x) => x.kind === 'travel' && (!x.where?.biomes || x.where.biomes.includes(bioma)), { ...contestoEventi(), fiumeVicino });
   if (!ev) return undefined;
-  await finoAllaChiusura(() => mostraEventoViaggio(ev, bioma));
+  await finoAllaChiusura(() => mostraEventoViaggio(ev, bioma, { fiumeVicino }));
   return esito();
 }
 /** Un evento di viaggio nella Carta del cronista, sopra la Carta: scelta, effetti (scontri nel riquadro), racconto. */

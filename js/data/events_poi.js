@@ -149,3 +149,34 @@ const Capanna = {
   ],
   riga(rnd = Math.random) { return this.RIGHE[Math.floor(rnd() * this.RIGHE.length)]; },
 };
+
+// ─── Ripari lungo le strade: fienile e grotta (richiesta dell'utente, 07/12/2026: «il mondo è troppo spoglio») ──────
+// Siti 'fienile' (nuovi, lungo le strade: js/mondo/siti.js, RIPARI) e 'grotta'; la capanna ha già il suo (Capanna).
+// Si dorme gratis, al coperto (niente gelo, niente incontri del sonno all'aperto), ma si riposa meno che in taverna e
+// meno che nella capanna; di rado una brutta sorpresa nella notte (furto, un brigante, un animale). La carta la apre
+// main.js (apriRiparo: E alla porta del fienile, R di sera vicino a un riparo). [Valori decisi da Claude, DA TARARE.]
+const Riparo = {
+  TIPI: {
+    fienile: {
+      nome: 'Il fienile', dove: 'nel fienile', ristoro: { forza: 4, salute: 2 },
+      notte: { furto: 0.06, brigante: 0.03, animale: 0.02 }, animali: ['bestie.cani', 'bestie.lupo'],
+      testo: 'Un fienile di travi lungo la strada, aperto su un lato: balle di fieno fino al tetto, l\'odore dolce dell\'erba secca. Nessuno a guardia.',
+      sera: ['Ti scavi una buca nel fieno e ti ci infili col mantello addosso.', 'Il fieno punge e fruscia a ogni movimento; fuori il vento batte sulle tavole.'],
+      bene: 'All\'alba ti svegli con il fieno nei capelli, intorpidito ma al caldo.',
+    },
+    grotta: {
+      nome: 'La grotta', dove: 'nella grotta', ristoro: { forza: 2, salute: 1 },
+      notte: { furto: 0.01, brigante: 0.03, animale: 0.07 }, animali: ['bestie.lupo', 'bestie.orso', 'bestie.cinghiale'],
+      testo: 'L\'imboccatura di una grotta, bassa e asciutta. Dentro, la cenere di un fuoco vecchio: qualcun altro ci ha già passato la notte.',
+      sera: ['Ti stendi sulla roccia, il mantello sotto la testa, lontano dall\'imboccatura.', 'Dal fondo arriva lo stillicidio dell\'acqua; fuori, i versi della notte.'],
+      bene: 'All\'alba esci dalla grotta indolenzito: la roccia è un letto duro, ma asciutto.',
+    },
+  },
+  /** Com'è andata una notte nel riparo `tipo`: 'quieta' | 'furto' | 'brigante' | 'animale'. */
+  notte(tipo, rnd = Math.random) {
+    const N = this.TIPI[tipo].notte, r = rnd();
+    return r < N.furto ? 'furto' : r < N.furto + N.brigante ? 'brigante' : r < N.furto + N.brigante + N.animale ? 'animale' : 'quieta';
+  },
+  /** L'animale che arriva di notte nel riparo `tipo`. */
+  animale(tipo, rnd = Math.random) { const A = this.TIPI[tipo].animali; return A[Math.floor(rnd() * A.length)]; },
+};
