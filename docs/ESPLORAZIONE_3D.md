@@ -6389,8 +6389,8 @@ Villaggi no.
 
 - **Cosa mostra**: cinte (borgo e rocca contigui insieme; rocca e cortile in grigio), torri (vertici della rocca,
   `torri` esportate da `borgo3d.js`), porte (varco e arco rosso verso fuori), vie principali e anello (niente vicoli né
-  case), piazza, rampa d'accesso tratteggiata; gli edifici nominati come segni (`SEGNI_EDIFICI` in `minimappa.js`:
-  stalla, taverna, fabbro, cappella/chiesa, sala d'armi, guaritore, palazzo, mercato, pozzo; gli altri un punto) solo
+  case), piazza, rampa d'accesso tratteggiata; gli edifici nominati come segni del vocabolario unico
+  (`SEGNI` e `segnoDiEdificio` di `interfaccia.js`, in un dischetto; «porta» per quelli senza segno proprio) solo
   se scoperti; la meta dell'incarico attivo (rombo dorato, anche non scoperta); cavaliere e cavallo. Allargata: nomi
   accanto ai segni e legenda dei segni scoperti in basso a sinistra. Titolo «Borgo/Rocca/Città/Monastero di …».
 - **Scoperta**: passando entro 25 m dalla porta dell'edificio. Si salva con la partita in `Conoscenza.edifici`
