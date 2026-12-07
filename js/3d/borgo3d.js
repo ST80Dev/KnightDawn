@@ -41,7 +41,7 @@ export const CLASSI_BORGO = {
 // taverna e una corona di botteghe affacciate; più banchi (4–22) su tre giri.
 const RIEMPI = { passo: 2.6, orto: 0.12, maxVia: 26 };
 const MURA_ADDOSSA = 1.5;
-const FRONTE = { largo: 1.6, via: 26 };      // m: passaggio libero davanti alla porta, fino alla strada al più a `via` m (libero())
+const FRONTE = { largo: 2, via: 26 };        // m: passaggio libero davanti alla porta, fino alla strada al più a `via` m (libero())
 // Luogo di culto garantito (richiesta dell'utente, 05/12/2026: «né chiesa nel borgo né cappella nella rocca per
 // l'investitura»): i borghi minori e di casata, senza la chiesa grande, hanno una chiesetta con le misure della pieve dei
 // villaggi (VILLAGGI.pieve, villaggio3d.js), sulla piazza o lungo la via; se non entra, più piccola dove c'è posto.
