@@ -406,3 +406,18 @@ Segnalazione dell'utente: il muretto si sfaldava in file di sassi tutti uguali, 
 - Livelli: smussate entro 30 m, le stesse pietre come scatole fino a 70 m, un blocco fino a 220 m.
 - Triangoli per km di muretto (588 tratti): vicino 129k → ~590k, ma solo entro 30 m (prima entro 50); da 30 a 70 m ~176k
   (prima 129k); lontano 7k come prima. Chiamate: 3 → 9 dove ci sono muretti (quattro varianti per due livelli).
+
+## Ombre leggibili di pieno giorno (`cielo.js` `CICLO.riempimento`, `rocca3d.js`, `main.js`) — 07/12/2026, da provare dall'utente
+
+Segnalato dall'utente nel cortile di una rocca verso le 13: facce in ombra di mura ed edifici quasi nere, anche alzando
+la luminosità. Stile non fotorealistico: la parte in ombra deve restare leggibile.
+- Solo col sole oltre 14° (pieno da 30°): alba, tramonto e notte restano com'erano; il sole non cambia.
+- Luce emisferica +0,2 (0,45 → 0,65); colore «da terra» (rimbalzo) da `#8a7550` a `#c0a276`, più chiaro e caldo: tocca
+  le pareti, quasi niente il terreno, che guarda in alto.
+- Pietre (`materialeMuro`): lo scurimento delle facce girate dal sole scende fino a 0,8 invece di 0,38 (uniform
+  condivisa `uOmbraMinimo`, impostata da `main.js` con `impostaOmbraPietre`); luce riflessa delle pietre × 1,3.
+- Misura headless (cortile di partenza, `centro=60160,73840`, ore 13, colonna di prova a 16 facce, luminanza mostrata
+  0–1, main → ramo):
+  - pietra: facce in ombra 0,141 → 0,231, facce al sole 0,327 → 0,355, rapporto 0,43 → 0,65;
+  - legno (Lambert senza ritocchi): ombra 0,084 → 0,122, sole 0,259 → 0,273, rapporto 0,33 → 0,45.
+- Costo: nessuno (stesse chiamate e programmi; una uniform in più nello shader della pietra).
