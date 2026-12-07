@@ -6166,6 +6166,29 @@ versanti era lo stesso lungo tutto il corso. Ombreggiatura delle pareti (triango
   ok su 3 semi (79190: il KO dei crinali c'è già in main). Generazione di un blocco in gola +10–20 % (98–126 ms).
 - Non fatto: anse più strette nelle gole (il corso in gola segue la valle del rilievo fine; cambiarlo sposterebbe le valli).
 
+## ACQUE: acqua sopra le rive ai guadi in pendenza (07/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente (570549, Storia): su un pendio, dove una strada attraversa un ruscello, l'acqua «sborda e forma onde
+in rilievo, più alte del terreno a fianco». Misura in Node (353 attraversamenti; i 12 guadi sui torrenti più ripidi): in
+tutti l'acqua stava da 1,8 a 12,5 m sopra il terreno a fianco, in un terzo-metà dei vertici del nastro entro 80 m.
+Cause: (1) lo sterro della strada abbassava il pendio ai lati del torrente fino a 12 m, l'alveo restava al pelo (torrente
+su un muretto); (2) al guado la soglia della strada stava fino a 5 m sopra il pelo (diga scavalcata a gobba); (3) sui
+torrenti ripidi la maglia da 7,8 m sbagliava fino a 10 m e il nastro, alzato sul terreno disegnato, superava le rive.
+- `alveoStrade` (scena.js, `ALVEO_STRADE`): l'alveo scende con lo sterro della strada (letto e pelo di quanto la strada
+  abbassa il terreno senza fiume); dove la soglia del guado sta sopra il pelo l'acqua le scorre sopra (velo di 5 cm), a valle
+  un salto. Il riporto no (un fiume accanto a una strada in rilevato salirebbe sull'argine). `esito.strada` dà lo
+  spostamento del pelo; `tracciatiFiumi` lo applica al nastro con un punto ogni metro dove cambia, e davanti alla soglia una
+  pozza (fino a 1,5 m) invece della risalita.
+- `MAGLIA_FINE.acqua`: celle fini (3×3) lungo i corsi dove la maglia grossa si scosta dal pelo più di 1 m.
+- Nastro (acqua.js, `FIUME_RIVA`): i vertici alzati sul terreno non superano la più alta delle due rive (+5 cm); a monte
+  di una gobba fino a 1,5 m l'acqua ristagna e scende a gradino. Con la riva più bassa il nastro su un fondo inclinato di
+  traverso finiva sotto il terreno (~600 vertici per blocco di gola): scartato.
+- Misure (12 guadi più ripidi, main → branch): acqua sopra la riva più alta 1,8–12,5 m → 0,05–0,28 m in 11 guadi, nessun
+  vertice oltre 0,3 m; nel più ripido (42637,54323, pendenza del pelo 158 %) 12,5 → 3,7 m, 209/340 → 35/720 vertici, e
+  restano risalite fino a 6,6 m dove il torrente corre in una fessura sotto il riporto della strada (la maglia non la
+  disegna). Risalite oltre 0,2 m negli altri 11: 0–1 per guado, al più 0,38 m (main 0–2, al più 0,57 m). Strade e guadi invariati (ponti 51, guadi 95, 2707 km).
+  Blocco con un guado ripido: generazione +5–20 % (dove sono le celle fini e il pelo vicino alle strade).
+
 ## Pareti lisce nelle gole e roccia a strati (05/12/2026) — fatto, misurato, da provare
 
 Segnalato dall'utente (570549, 80505,68463, gola): sulle pareti ripide triangoli alternati chiaro/scuro, colonne
