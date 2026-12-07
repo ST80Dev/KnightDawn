@@ -60,8 +60,10 @@ export const CARRI = {
   frenata: 1.6,        // m/s²
   davanti: 4.5,        // m davanti al primo animale: se c'è il cavaliere, il cavallo o un altro veicolo, si ferma
   // Il cavaliere vicino (richiesta dell'utente, 07/12/2026): entro `vicino` m da una sagoma, o sulla strada fino a
-  // `davanti` m avanti, il veicolo si ferma e aspetta; riparte quando è oltre di `margine` m in più.
-  attesa: { vicino: 5, davanti: 12, margine: 2.5 },
+  // `davanti` m avanti, il veicolo si ferma e aspetta; riparte quando è oltre di `margine` m in più. Stesse soglie dei
+  // viandanti (VIANDANTI.attesa, decisione dell'utente): il comportamento è uguale per tutti.
+  attesa: null,
+  frenataCavalli: 4,   // m/s²: i cavalieri frenano più dei carri (un messo al galoppo si ferma in ~4 m)
   margine: 0.35,       // m in più attorno alle sagome per decidere che la strada è sbarrata
 };
 
@@ -115,7 +117,7 @@ export const VIANDANTI = {
   centro: 0.3,         // m: il viandante sta questo dentro il limite della parte centrale (CORSIA), a sinistra come i carri
   scansa: 1.3,         // m di lato per scansarsi (sulla banchina)
   davanti: 2.6,        // m davanti: chi sbarra la strada
-  attesa: { vicino: 3.5, davanti: 7, margine: 2 },   // come CARRI.attesa: il cavaliere vicino, si ferma e lo guarda
+  attesa: { vicino: 3.5, davanti: 7, margine: 2 },   // il cavaliere vicino: si ferma e lo guarda (vale anche per i carri)
   // Chi s'incontra: [tipo, peso] per luogo
   tipi: {
     borgo: [['contadino', 0.28], ['popolano', 0.17], ['popolana', 0.15], ['venditore', 0.15], ['pellegrino', 0.1], ['bambino', 0.15]],
@@ -123,6 +125,7 @@ export const VIANDANTI = {
     campagna: [['pellegrino', 0.32], ['venditore', 0.25], ['contadino', 0.25], ['popolano', 0.18]],
   },
 };
+CARRI.attesa = VIANDANTI.attesa;
 const PERSONE_VIA = {
   contadino: { ruolo: 'popolano', attrezzo: 'zappa', vel: 1.25, n: 5, nome: 'Un contadino',
     riga: '«La terra è dura quest\'anno, ma non mente.» Si rimette la zappa in spalla e tira dritto.' },
@@ -1835,7 +1838,7 @@ export function creaCarri(carta) {
           ferma = Math.abs((v.scarto ?? 0) - CAVALIERI.sorpasso.scarto) < 0.1;
         }
         const voluta = ferma ? 0 : v.vNom * 1.08 * fattorePendenza(g) * (v.sorpasso > 0 && blocco ? 0.5 : 1);
-        const acc = voluta > v.v ? CARRI.accelerazione : CARRI.frenata;
+        const acc = voluta > v.v ? CARRI.accelerazione : v.tipo === 'cavalcata' ? CARRI.frenataCavalli : CARRI.frenata;
         v.v += clamp(voluta - v.v, -acc * dt, acc * dt);
         if (v.v < 0.01 && voluta === 0) v.v = 0;
         v.fermo = v.v < 0.05 ? v.fermo + dt : 0;

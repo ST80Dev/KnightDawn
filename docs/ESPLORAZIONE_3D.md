@@ -4473,14 +4473,15 @@ mediana 0,08 ms, al più 1,7 ms in Node, 2–6 ms la prima volta nel browser hea
 
 Richiesta dell'utente: carri, viandanti e cavalieri si fermano quando il cavaliere va loro vicino (a pochi metri, o
 davanti sulla loro strada) e ripartono quando si allontana. Le soste brevi a bordo strada non servono (decisione
-dell'utente). `CARRI.attesa = { vicino: 5, davanti: 12, margine: 2.5 }`: un veicolo (anche un gruppo di cavalieri)
-aspetta se il cavaliere è entro 5 m da una sua sagoma o sulla sua strada fino a 12 m avanti; riparte quando è oltre di
-2,5 m in più (niente avvia-e-ferma al limite). Il veicolo di una scorta no: il cavaliere gli sta accanto apposta (resta
-la fermata di prima, se gli sbarra la strada). `VIANDANTI.attesa = { vicino: 3,5, davanti: 7, margine: 2 }`: il
+dell'utente). Stesse soglie per tutti (precisazione dell'utente): `VIANDANTI.attesa = { vicino: 3,5, davanti: 7,
+margine: 2 }`, e `CARRI.attesa` è la stessa tabella. Un veicolo (anche un gruppo di cavalieri) aspetta se il cavaliere è
+entro 3,5 m da una sua sagoma o sulla sua strada fino a 7 m avanti; riparte quando è oltre di 2 m in più (niente
+avvia-e-ferma al limite). I cavalieri frenano a 4 m/s² (i carri 1,6): un messo al galoppo si ferma in ~4 m. Il veicolo
+di una scorta no: il cavaliere gli sta accanto apposta (resta la fermata di prima, se gli sbarra la strada). Il
 viandante si ferma e si volta verso il cavaliere. Prova in Node (seme 570549, cavaliere fermo in mezzo a una maestra per
-15 min): 6 fra veicoli e viandanti aspettano, chi si muove non gli passa mai a meno di 13,8 m; allontanato il
-cavaliere, ripartono tutti. Headless: la pattuglia di `&cavalieri=pattuglia` si ferma col cavaliere 16 m avanti e
-riparte quando lui si sposta.
+15 min): 6 fra veicoli e viandanti aspettano, chi si muove non gli passa mai a meno di 9,3 m; allontanato il
+cavaliere, ripartono tutti. Headless: la pattuglia e il messo di `&cavalieri=` si fermano col cavaliere 16 m avanti e
+ripartono quando lui si sposta.
 
 ## Viaggio di notte: torcia, fuoco del campo, zaino (28/11/2026) — prima PR fatta, da provare
 
