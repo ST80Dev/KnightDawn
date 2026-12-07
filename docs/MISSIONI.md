@@ -690,3 +690,25 @@ catalogo: non si vende né si usa; il diario lo segna «per l'incarico …» (`I
 | errante.debito | Dodici monete del mugnaio (tappa consegna) |
 | errante.tributo | Tributo del villaggio (tappe riscosso, meta) |
 | errante.erbe | Erbe per il guaritore (alla prima erba raccolta, non dopo uno scontro) |
+
+### Primi incarichi vicini, servizi veri, incontri e ripari (7/12/2026)
+
+Richieste dell'utente: «il primo incarico mandava a 3 ore di cammino», «il mondo è troppo spoglio», «mi mandavano al
+villaggio vicino e lì non c'era nulla».
+- **Primi incarichi** (`Incarichi.PRIMI = { errante: 3, entro: 8000 }`): nella Veglia e per i primi tre incarichi dopo
+  l'investitura ogni meta (sito, covo, approdo, sede dell'alleata, meta del corteo, luogo della notizia, porta di
+  partenza) sta entro 8 km in linea d'aria dal luogo dell'offerta (≈ «2 ore di cammino»); senza, l'incarico non si
+  offre. L'istanza segna `vicino`: un carro da seguire non va oltre 8 km di strada. Misura su 30 mondi: 6–7 incarichi
+  della Veglia e 1–5 dopo l'investitura nel borgo di partenza, meta più lontana 7,8 km.
+- **Servizi veri** (`Incarichi.serviziSito`): un villaggio ha le porte della sua pianta (`sito.pianta.lotti[].tipo`
+  tradotti con `VEGLIA_EDIFICI`), l'ovile la stalla, il mulino il mulino. Offerte, voci di strada e annunci solo per
+  porte che ci sono. Il consiglio del contado nella Veglia nomina i due luoghi veri più vicini con un lavoro a
+  giornata (`vegliaLavoriVicini`, `VEGLIA_PORTE_LAVORO`), con nome, direzione e cammino. Verifica su 30 mondi (`--semi`).
+- **Guado**: la tappa del fosso della lettera chiede `dove.fiume` (un fiume da guadare entro 80 m, `pos.fiume` da
+  main.js); `travel.ponte_rotto` chiede `ctx.fiumeVicino` (acqua dolce entro 150 m sulla Carta).
+- **Incontri lungo il cammino** (kind 'scena', terzo giro): `scena.campi` (contadini; il lavoro cambia con la parte
+  della Luce), `scena.pastore`, `scena.gregge`, `scena.viandante.strada`, `scena.viandante.fame`,
+  `scena.viandante.compagnia` (a volte un ladro), `scena.ambulante`, `scena.carretto`. Chi si incontra racconta notizie
+  vere (`ctx.raccontaNotizia`). Probabilità per 500 m: giorno e sera 0,2 (prima 0,12 e 0,15).
+- **Ripari** (`Riparo`, events_poi.js): fienile (siti di STRADE-rete, porta di CASE) e grotta, gratis, ristoro sotto la
+  capanna, guai ~11 % (furto, brigante, animale del riparo).
