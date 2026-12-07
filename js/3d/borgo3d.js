@@ -846,7 +846,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
       const n = [-d[1], d[0]];
       for (let t = t0; t <= versoVia; t += 0.4) {
         const u = da[0] + d[0] * t, v = da[1] + d[1] * t;
-        if (!dentroPoligono(BL, u, v)) return null;
+        if (!dentroPoligono(BL, u, v) || distanzaContorno(BL, u, v) < SP + W) return null;   // non rasente le mura
         if (arriva(u, v, n, d)) return { c: [da[0] + d[0] * t / 2, da[1] + d[1] * t / 2], s: n, f: d, a: W, b: t / 2, fronte: true };
       }
       return null;
@@ -862,7 +862,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     return prove;
   };
   /** Prende il lotto (e il passaggio davanti alla porta che libero() gli ha trovato). */
-  const occupa = (L) => { lotti.push(L, ...(L.passaggio ?? [])); };
+  const occupa = (L) => { lotti.push(L, ...(L.passaggio ?? [])); for (const P of L.passaggio ?? []) kit.riserva(P); };
   const lotto = (c, f, largo, fondo) => ({ c, f, s: [-f[1], f[0]], a: largo / 2, b: fondo / 2 });
   /** Cammina lungo una strada su un lato e prova i lotti; `prossimo()` dà le misure (null: basta). */
   // Generatore: cede il passo (yield) quando il pezzo supera PEZZO_MS, senza cambiare l'ordine delle scelte casuali.

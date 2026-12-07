@@ -521,6 +521,13 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   // l'edificio o la casa a cui appartengono (i pezzi dello stesso si toccano di proposito).
   const piante = [];
   let idPianta = null, chiPianta = null, contaPiante = 0;
+  // Passaggi riservati davanti alle porte (borgo3d.js, riserva()): cataste, botti, panche, pagliai e forni non ci vanno.
+  const passaggi = [];
+  const riserva = (L) => passaggi.push(L);
+  const nelPassaggio = (u, v, r) => passaggi.some((P) => {
+    const du = u - P.c[0], dv = v - P.c[1];
+    return Math.abs(du * P.s[0] + dv * P.s[1]) < P.a + r && Math.abs(du * P.f[0] + dv * P.f[1]) < P.b + r;
+  });
   const pid = () => idPianta ?? ++contaPiante;     // fuori da un edificio o da una casa ogni pezzo fa da sé
   const conId = (fn) => (...a) => {
     const prima = [idPianta, chiPianta]; idPianta = ++contaPiante; chiPianta = typeof a[0] === 'string' ? a[0] : a[0]?.tipo ?? 'casa';
@@ -1045,6 +1052,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
 
   /** Forno a cupola (clima caldo): base tonda e cupola d'intonaco, una bocca scura. */
   function forno(u, v, tinta = null, quota = null) {
+    if (nelPassaggio(u, v, 1.1)) return;
     const h0 = quota ?? terreno(u, v), r0 = 0.85 + rnd() * 0.25;
     const b0 = new THREE.CylinderGeometry(r0, r0 * 1.05, 0.7, 10); b0.translate(X(u, v), h0 + 0.3, Z(u, v));
     const cu = new THREE.SphereGeometry(r0 * 0.95, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2); cu.translate(X(u, v), h0 + 0.65, Z(u, v));
@@ -1157,6 +1165,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
 
   /** Panca (e tavolo) di legno addossata alla facciata, verso f. */
   function panca(u, v, fu, fv, conTavolo = false, quota = null) {
+    if (nelPassaggio(u, v, 1)) return;
     const f = [fu, fv], s = [-fv, fu], h0 = quota ?? terreno(u, v);
     const R = rett([u, v], s, f, 0.95, 0.22);
     parti.legno.push(segna(prisma(q4(R), q4(R), h0 + 0.38, h0 + 0.46), { tinta: [1.25, 1.1, 0.95] }));
@@ -1258,6 +1267,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
 
   /** Pagliaio: covone tondo di paglia attorno a un palo. */
   function pagliaio(u, v, quota = null) {
+    if (nelPassaggio(u, v, 2)) return;
     const h0 = quota ?? terreno(u, v), r0 = 1.4 + rnd() * 0.5, h = 1.2 + rnd() * 0.6;
     const c1 = new THREE.CylinderGeometry(r0, r0 * 0.92, h, 10, 1, false); c1.translate(X(u, v), h0 + h / 2 - 0.1, Z(u, v));
     const c2 = new THREE.ConeGeometry(r0 * 1.06, 1.8 + rnd() * 0.8, 10); c2.translate(X(u, v), h0 + h + 0.8, Z(u, v));
@@ -1269,6 +1279,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   }
   /** Catasta di legna (contro un muro, facciata verso f). */
   function catasta(u, v, fu, fv, scala = 1, quota = null) {
+    if (nelPassaggio(u, v, 1.6 * scala)) return;
     const f = [fu, fv], s = [-fv, fu], h0 = quota ?? terreno(u, v), L = (1.6 + rnd() * 1.2) * scala, H = (0.8 + rnd() * 0.6) * scala;
     const R = rett([u, v], s, f, L / 2, 0.4 * scala);
     parti.legno.push(segna(prisma(q4(R), q4(R), h0 - 0.1, [h0 + H, h0 + H * 0.9, h0 + H * 0.95, h0 + H]), { tinta: [1.35, 1.2, 1.05] }));
@@ -1276,6 +1287,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   }
   /** Botte (o due), di legno. */
   function botte(u, v, quota = null) {
+    if (nelPassaggio(u, v, 1.4)) return;
     for (let k = 0; k < 1 + Math.floor(rnd() * 2); k++) {
       const du = (k ? 0.85 : 0), h0 = quota ?? terreno(u + du, v);
       const g = new THREE.CylinderGeometry(0.36, 0.42, 0.95, 9); g.translate(X(u + du, v), h0 + 0.47, Z(u + du, v));
@@ -2448,7 +2460,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   const ostacolo = (S) => scatole.push(S);
   const dettaglio = (d) => dettagli.push(d);
   const sagoma = (geo) => sagome.push(geo);
-  return { piante, casa, edificio, pozzo, banco, loggia, corpo, giardino, orto, chiudi, chiudiAPezzi, rnd, rett, pagliaio, catasta, botte, torcia,
+  return { piante, riserva, casa, edificio, pozzo, banco, loggia, corpo, giardino, orto, chiudi, chiudiAPezzi, rnd, rett, pagliaio, catasta, botte, torcia,
     croce, vela, panca, tettoia, aggiungi, ostacolo, dettaglio, sagoma, P, q4, abbeveratoio, incudine, forno };
 }
 
