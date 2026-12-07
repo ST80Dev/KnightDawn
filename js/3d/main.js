@@ -1317,6 +1317,8 @@ function diarioSezione(id) {
           scegli: () => { luceTorcia(true); _rigaZaino = null; diario.apri('zaino'); } };
       }
       const azione = it.pasto ? 'Mangia' : it.salute || it.forza ? 'Usa' : null;
+      const per = !Items.catalog[nome] && typeof Incarichi !== 'undefined' ? Incarichi.oggettoDi(nome) : null;   // fagotti, lettere…
+      if (per) return { nome, info: `per l'incarico «${per.titolo}»`, azione: null };
       return { nome, info: it.pasto ? `pasto${it.forza ? `, Forza +${it.forza}` : ''}` : it.salute ? `Salute +${it.salute}` : '',
         azione, disponibile: !(it.salute && !it.pasto && Knight.salute.cur >= Knight.salute.max), etichetta: 'Non sei ferito',
         scegli: () => {

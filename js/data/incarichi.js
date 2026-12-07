@@ -8,6 +8,7 @@ const NON_ORA = { text: 'Non ora' };
 // ─── Veglia: il fagotto per il villaggio ─────────────────────────────────────
 Incarichi.registra({
   id: 'veglia.fagotto', fase: 'veglia', titolo: 'Il fagotto della vedova', rischio: 2,
+  oggetto: 'Fagotto della vedova',                       // nello zaino finché l'incarico è aperto (js/incarichi.js, _oggetto)
   requisiti: () => _giorno(),
   offerta: {
     dove: { porta: 'taverna' }, chi: "L'oste",
@@ -164,6 +165,7 @@ Incarichi.registra({
       ],
     },
     consegna: {
+      prende: 'Dodici monete del mugnaio',
       dove: { porta: 'mercato' }, ore: 'giorno', proposito: 'Portare il denaro al mercante.',
       titolo: 'Il mercante',
       testo: 'Il mercante allunga la mano prima ancora che tu parli.',
@@ -213,7 +215,7 @@ Incarichi.registra({
       testo: 'Fra le felci, dove la terra è scura, spunta il ciuffo di foglie che il guaritore ti ha descritto. Bisogna scavare.',
       opzioni: [
         { text: 'Scavare con pazienza (2 ore)', minuti: 120, effects: [{ type: 'forza', delta: -6 }],
-          caso: [{ p: 0.75, vai: 'chiusa', reply: 'La radice viene via intera, lunga come un dito.' },
+          caso: [{ p: 0.75, vai: 'chiusa', oggetto: 'Erbe per il guaritore', reply: 'La radice viene via intera, lunga come un dito.' },
                  { p: 0.25, vai: 'cinghiale', reply: 'Un grugnito alle tue spalle: non sei l\'unico che scava qui.' }] },
         NON_ORA,
       ],
@@ -232,9 +234,9 @@ Incarichi.registra({
       titolo: 'Il fiore pallido',
       testo: 'Al buio, fra l\'erba alta, qualcosa di bianco si apre lentamente. Il fiore. Lì vicino, un fruscio.',
       opzioni: [
-        { text: 'Coglierlo in fretta', minuti: 20, caso: [{ p: 0.6, vai: 'chiusa', reply: 'Lo avvolgi in un panno umido, come ti è stato detto.' },
+        { text: 'Coglierlo in fretta', minuti: 20, caso: [{ p: 0.6, vai: 'chiusa', oggetto: 'Erbe per il guaritore', reply: 'Lo avvolgi in un panno umido, come ti è stato detto.' },
           { p: 0.4, vai: 'lupi', reply: 'Il fruscio diventa un ringhio.' }] },
-        { text: 'Aspettare immobile che il fruscio passi (1 ora)', minuti: 60, vai: 'chiusa', reply: 'Passa. Il fiore è tuo.' },
+        { text: 'Aspettare immobile che il fruscio passi (1 ora)', minuti: 60, vai: 'chiusa', oggetto: 'Erbe per il guaritore', reply: 'Passa. Il fiore è tuo.' },
         NON_ORA,
       ],
     },
@@ -252,9 +254,9 @@ Incarichi.registra({
       titolo: 'La gora del mulino',
       testo: 'L\'acqua corre veloce sotto la ruota; sulle pietre del canale cresce un muschio verde scuro. Il mugnaio ti guarda dall\'uscio.',
       opzioni: [
-        { text: 'Chiedere il permesso e raccoglierlo (1 ora)', minuti: 60, vai: 'chiusa', reply: 'Il mugnaio fa un cenno. Ti bagni fino alle ginocchia, ma il muschio è tuo.' },
+        { text: 'Chiedere il permesso e raccoglierlo (1 ora)', minuti: 60, vai: 'chiusa', oggetto: 'Erbe per il guaritore', reply: 'Il mugnaio fa un cenno. Ti bagni fino alle ginocchia, ma il muschio è tuo.' },
         { text: 'Il mugnaio ti riconosce: lasciarti aiutare', serveFatto: 'mugnaio.grato', minuti: 20, effects: [{ type: 'salute', delta: 10 }],
-          vai: 'chiusa', reply: 'Il mugnaio te lo raccoglie lui, e ti mette in mano una scodella di zuppa.' },
+          vai: 'chiusa', oggetto: 'Erbe per il guaritore', reply: 'Il mugnaio te lo raccoglie lui, e ti mette in mano una scodella di zuppa.' },
         NON_ORA,
       ],
     },
@@ -421,6 +423,7 @@ Incarichi.registra({
 // ─── La lettera del cappellano (messaggio, con un guado) ────────────────────
 Incarichi.registra({
   id: 'veglia.lettera', fase: 'veglia', titolo: 'La lettera del cappellano', rischio: 1,
+  oggetto: 'Lettera del cappellano',                       // nello zaino finché l'incarico è aperto (js/incarichi.js, _oggetto)
   requisiti: () => _giorno(),
   offerta: {
     dove: { porta: 'cappella' }, chi: 'Il cappellano',
@@ -453,6 +456,7 @@ Incarichi.registra({
       ],
     },
     risposta: {
+      prende: 'Risposta per il cappellano',
       dove: { qui: true }, proposito: 'Riportare la risposta al cappellano.',
       titolo: 'La risposta', testo: 'Ti consegna un foglio piegato e sigillato in fretta. La cera è ancora tiepida, e cede appena la tocchi.',
       opzioni: [
@@ -583,6 +587,7 @@ Incarichi.registra({
       ],
     },
     restituito: {
+      prende: 'Borsellino del mercante',
       dove: { porta: 'mercato' }, proposito: 'Riportare il borsellino al mercante.',
       titolo: 'Il mercante', testo: 'Il mercante soppesa il borsellino e lo apre.',
       opzioni: [
@@ -761,6 +766,7 @@ Incarichi.registra({
       ],
     },
     scelta: {
+      prende: 'Reliquiario d\'argento',
       dove: { porta: 'cappella' }, proposito: 'Portare il reliquiario al monaco.',
       titolo: 'Il monaco', testo: 'Il monaco allunga le mani tremanti. Dietro di lui, nella penombra, un mercante ti fa un cenno: ha visto cosa porti.',
       opzioni: [
@@ -895,6 +901,7 @@ Incarichi.registra({
 // ─── Il dispaccio per il valico (stima o tradimento) ────────────────────────
 Incarichi.registra({
   id: 'errante.dispaccio', fase: 'errante', titolo: 'Il dispaccio sigillato', rischio: 3, committente: 'casata',
+  oggetto: 'Dispaccio sigillato',                       // nello zaino finché l'incarico è aperto (js/incarichi.js, _oggetto)
   libro: { riuscito: '{K} portò un dispaccio sigillato {A:di} da {L} fino al valico, su strade sorvegliate dai nemici.',
     fallito: 'Un dispaccio {A:di}, affidato a {K} a {L}, non arrivò al valico come doveva.' },
   requisiti: () => _giorno(),
@@ -923,12 +930,14 @@ Incarichi.registra({
       opzioni: [{ text: 'Aprirti la strada', combat: { enemy: 'casata.soldato', vittoria: 'torre', stallo: 'torre', fuga: 'torre', altrimenti: 'fallito' } }],
     },
     venduto: {
+      prende: null,
       dove: { qui: true }, proposito: 'Il dispaccio.',
       titolo: 'Il prezzo', testo: 'L\'uomo spezza il sigillo, legge, sorride. Ti lancia la borsa. «La {rivale} si ricorderà di te.»',
       opzioni: [{ text: 'Prendere la borsa', vai: 'riuscito', ricompensa: { oro: 20, onore: -2, esperienza: 6, rep: { committente: -3, rivale: 2 }, fatto: 'dispaccio.venduto' },
         reply: 'Pesa, la borsa. Anche qualcos\'altro, dentro di te.' }],
     },
     torre: {
+      prende: null,
       dove: { sito: ['sentinella', 'ospizio'], entro: 10000, max: 14000 }, proposito: 'Consegnare il dispaccio alla torre del valico.',
       titolo: 'La torre', testo: 'Il capoposto rompe il sigillo davanti a te e si fa scuro in volto. «Lo temevamo. Torna dal castellano e digli che terremo il passo.»',
       opzioni: [{ text: 'Ripartire con la risposta', minuti: 30, vai: 'ritorno' }, NON_ORA],
@@ -1105,6 +1114,7 @@ Incarichi.registra({
       ],
     },
     cassa: {
+      prende: 'Cassetta del capitano',
       dove: { qui: true }, proposito: 'Decidere della paga del capitano.',
       titolo: 'La cassetta', testo: 'Sotto una pietra smossa, una cassetta di ferro arrugginita. Dentro, monete di una casata che non esiste più, e una lista di nomi: la compagnia.',
       opzioni: [
@@ -1252,11 +1262,13 @@ Incarichi.registra({
       ],
     },
     riscosso: {
+      prende: 'Tributo del villaggio',
       dove: { porta: 'palazzo' }, proposito: 'Consegnare il tributo al siniscalco.',
       titolo: 'Il siniscalco', testo: 'Il siniscalco pesa il sacchetto e annota sul registro.',
       opzioni: [{ text: 'Consegnare', minuti: 15, vai: 'riuscito', reply: '«La casata non dimentica chi la serve.»' }, NON_ORA],
     },
     meta: {
+      prende: 'Tributo del villaggio',
       dove: { porta: 'palazzo' }, proposito: 'Portare la metà del tributo e la tua parola per il resto.',
       titolo: 'Il siniscalco', testo: 'Il siniscalco guarda il sacchetto mezzo vuoto, poi te.',
       opzioni: [{ text: 'Dare la tua parola per il resto', minuti: 15, vai: 'riuscito', ricompensa: { oro: 2, onore: 1, esperienza: 10, rep: { committente: 0 } },
@@ -1433,6 +1445,7 @@ Incarichi.registra({
       ],
     },
     strada: {
+      prende: 'Sacchi di grano dei frati',
       dove: { fuori: true, oltre: 1500 }, proposito: 'Portare il grano a {luogoNotizia}.',
       titolo: 'Gli affamati', testo: 'Una decina di uomini e donne sbarra la strada. Hanno bastoni, e occhi che guardano solo i sacchi.',
       opzioni: [
@@ -1545,6 +1558,7 @@ Incarichi.registra({
       ],
     },
     trovato: {
+      prende: 'Anello col giglio',
       dove: { qui: true }, proposito: 'Il figlio della donna.',
       titolo: 'Il giglio', testo: 'È lui: un ragazzo con una gamba spezzata sotto un carro, la bocca secca. Respira.',
       opzioni: [
@@ -1906,6 +1920,7 @@ Incarichi.registra({
 // ─── La lettera sigillata (palazzo di un borgo, casata) ──────────────────────
 Incarichi.registra({
   id: 'errante.lettera', fase: 'errante', titolo: 'La lettera sigillata', rischio: 2, committente: 'casata',
+  oggetto: 'Lettera sigillata',                       // nello zaino finché l'incarico è aperto (js/incarichi.js, _oggetto)
   libro: { riuscito: '{A} affidarono a {K}, a {L}, una lettera per i loro alleati, e {K} la mise nelle mani giuste.',
     fallito: 'Una lettera {A:di} per i loro alleati, affidata a {K}, non arrivò come doveva.' },
   offerta: {
@@ -1935,6 +1950,7 @@ Incarichi.registra({
       ],
     },
     consegna: {
+      prende: null,
       dove: { porta: 'palazzo', luogo: 'alleato' }, proposito: 'Consegnare la lettera al signore della {alleato}, nel suo palazzo.',
       titolo: 'Al palazzo della {alleato}', testo: 'Il signore della {alleato} guarda il sigillo intatto prima di romperlo. Legge due volte. «Dite al vostro signore che avrà la sua risposta. E che manda gente fidata.»',
       opzioni: [{ text: 'Inchinarti e congedarti', minuti: 30, vai: 'riuscito' }, NON_ORA],
