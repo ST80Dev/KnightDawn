@@ -6549,3 +6549,19 @@ anche se manca un edificio della Veglia.
 
 Verifica (30 semi, 838 luoghi): luoghi senza posto per i cavalli 6 → 0; fabbro, taverna e guaritore mancanti 0;
 sovrapposizioni, edifici senza porta e porte chiuse 0; edifici nei borghi 64 637 (prima 64 643).
+
+## Tre segnalazioni della Veglia: loggia, edifici affondati, stoffe (07/12/2026) — fatto, misurato, da provare
+
+- **Loggia calpestabile**: il pavimento rialzato della loggia (`loggia()` del kit) entra fra le `rampe` del kit e
+  `quotaSuolo` del borgo lo legge (come la scalinata del palazzo nella rocca): il cavaliere cammina sul pavimento. Sul
+  pendio il lato a valle resta un gradone (a Wilfield 2 m): si entra dal lato a monte.
+- **Edifici affondati nella rocca**: due cause. (1) Case del borgo dentro la cinta della rocca, sotto il piano del
+  cortile (il borgo escludeva solo i vertici della rocca, cioè le torri): ora `lontanoDa` esclude l'interno della rocca e
+  una fascia di spessore + 2 m oltre la sua cinta (anche per i passaggi e `liberoAlberi`). (2) Con la quota data (rocca)
+  la soglia della porta seguiva il terreno naturale davanti, sotto il terrapieno: ora sta sul piano.
+- **Verifica**: `tools/verifica_edifici.js` conta anche le soglie sotto il suolo calpestabile (rocca, borgo, terreno,
+  oltre 0,1 m): Wilfield 16 → 0; sui 30 semi 0. Con `ELENCO=1` stampa i casi.
+- **Stoffe**: un solo parametro, `VENTO_STOFFA` (0,5 rad/s, ~1 onda ogni 12 s), per vessilli, pennoni, gonfaloni, drappi
+  alle mura e drappi del borgo; la forza del vento cambia in minuti, raffiche più lente e deboli.
+- `VERSIONE_GENERATORE` +`veglia-pavimenti-1`. Edifici nei borghi 64 637 → 63 011 (−2,5 %: le case che stavano dentro
+  la rocca).
