@@ -1102,7 +1102,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
           }
         }
       }
-      if (daFare.includes(tipo)) console.warn('[borgo] edificio non collocato', tipo, luogo.classe, luogo.id);
+      if (daFare.includes(tipo) && prima(tipo)) console.warn('[borgo] edificio non collocato', tipo, luogo.classe, luogo.id);   // solo i garantiti
     }
   }
   // Case: via (botteghe e schiere), poi anello lungo le mura, poi vicoli.
