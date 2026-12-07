@@ -2,10 +2,12 @@
 // Compatto, sempre visibile: nome, rango, oro, giorno e ora canonica, Forza, Salute, Volontà e le linguette delle sezioni.
 // Aperto (clic, o I per lo Zaino): un libro al centro con il gioco fermo; a sinistra lo stato, dove sei e gli incarichi
 // in corso in breve (opzioni.sinistra; l'indice sarebbe un doppione dei nastri), a destra la
-// sezione (Zaino ed equipaggiamento, Cavallo, Propositi, Cronaca, Luoghi conosciuti, Casate e alleanze), con i nastri
-// per cambiarla.
+// sezione (Zaino ed equipaggiamento, Cavallo, Propositi, Cronaca, Luoghi conosciuti, Casate e alleanze, … Chi è chi), con
+// i nastri per cambiarla. I nomi noti nei testi si segnano (interfaccia.js annotaNomi).
 // Il contenuto delle sezioni lo prepara main.js (dati del gioco); qui solo il DOM. Il compatto tocca il DOM solo quando
 // un valore cambia. Niente Three.js.
+
+import { annotaNomi } from './interfaccia.js';
 
 export const SEZIONI_DIARIO = [
   ['zaino', 'Zaino', 'Zaino ed equipaggiamento', '#7a1f12'],
@@ -18,6 +20,7 @@ export const SEZIONI_DIARIO = [
   ['seguito', 'Seguito', 'Seguito e covi', '#3a4a2a'],
   ['usanze', 'Usanze', 'Usanze del regno', '#3a2a4a'],
   ['libro', 'Libro', 'Il Libro delle Cronache', '#4a2a1a'],
+  ['chi', 'Chi è chi', 'Chi è chi', '#2a3a4a'],
 ];
 const ATTRIBUTI = [['forza', 'Forza'], ['salute', 'Salute'], ['volonta', 'Volontà']];
 
@@ -141,6 +144,7 @@ export function creaDiario(opzioni) {
         <div class="corpo">${destra}</div></div>
       <div class="nastri">${SEZIONI_DIARIO.map(([x, n, , c]) => `<button type="button" data-s="${x}" class="${x === ultima ? 'su' : ''}" style="background:${c}">${n}</button>`).join('')}</div>
     </div>`;
+    libro.querySelectorAll('.pag-s .riassunto, .pag-d .corpo').forEach(annotaNomi);
     libro.querySelectorAll('.nastri button').forEach((b) => b.addEventListener('click', () => apri(b.dataset.s)));
     libro.querySelectorAll('.pag-d .voce-tab button').forEach((b, i) => b.addEventListener('click', () => { azioni[i].scegli?.(); }));
     el.classList.add('nascosto');

@@ -8,6 +8,8 @@
 // in corso un altro (titolo, cosa fare, dove, quanto resta), con un richiamo breve sotto la riga del libro compattato.
 // Nessun costo per fotogramma: il DOM cambia solo all'arrivo di un messaggio o a un clic. Solo DOM, niente Three.js.
 
+import { annotaNomi } from './interfaccia.js';
+
 export const SEZIONI = [['notizie', 'Notizie'], ['voci', 'Voci'], ['bandi', 'Bandi'], ['consigli', 'Consigli']];
 const SEGNALIBRI = [['incarichi', 'Incarichi'], ...SEZIONI, ['usanze', 'Usanze']];
 const PRECEDENTI = 40;                     // pagine precedenti mostrate al massimo
@@ -85,6 +87,8 @@ export function creaAvvisi(opzioni) {
     P.titoletto.hidden = !altre.length;
     P.precedenti.innerHTML = altre.slice(0, PRECEDENTI).map((v) => `<div class="voce">`
       + `${v.chi || v.quando ? `<div class="chi">${_esc([v.chi, v.quando].filter(Boolean).join(' · '))}</div>` : ''}<p>${testoVoce(v)}</p></div>`).join('');
+    annotaNomi(P.principale);
+    annotaNomi(P.precedenti);
     P.precedenti.scrollTop = 0;
   }
   // La riga del libro compattato: l'ultima novità (prima le usanze), altrimenti l'ultimo foglio arrivato.

@@ -31,7 +31,7 @@ import { iniziaCronaca, avanzaCronaca, vistaCronaca, CRONACA, preparaCronaca as 
 import { nomeCompleto } from '../mondo/nomi.js';
 import { NOMI_BIOMI, BIOMA } from '../mondo/carta.js';
 import { createCartaVista, CLASSI_ROCCA } from './cartaVista.js';
-import { mostraMenuAvvio, chiavePartita, creaCartaCronista, creaScrittoio, nomeCasuale, creaMeridiana, creaCombattimento, mostraMorte, segnoDiEdificio } from './interfaccia.js';
+import { mostraMenuAvvio, chiavePartita, creaCartaCronista, creaScrittoio, nomeCasuale, creaMeridiana, creaCombattimento, mostraMorte, segnoDiEdificio, impostaNomi } from './interfaccia.js';
 import { creaAvvisi, SEZIONI, sezioneDi } from './avvisi.js';
 import { creaDiario } from './diario.js';
 import { creaMinimappa } from './minimappa.js';
@@ -1487,6 +1487,7 @@ function cammino(m) {
 function diarioSezione(id) {
   const oggi = giornoDiGioco();
   if (id === 'libro') return libroSezione();
+  if (id === 'chi') return diarioChiEChi();
   if (id === 'zaino') {
     const addosso = Items.SLOT_ORDER.filter((s) => Knight.equip[s])
       .map((s) => ({ nome: Knight.equip[s], info: Items.catalog[Knight.equip[s]]?.fuoco ? 'alla cintura: accende il fuoco' : s }));
@@ -1707,6 +1708,147 @@ function schedaCasata(c) {
       { nome: 'La tua stima', info: `${gradoDi(Knight.repDi(c.id)).nome}: ${effettiStima(Knight.repDi(c.id))}`, destra: `${Knight.repDi(c.id) > 0 ? '+' : ''}${Knight.repDi(c.id)}` },
       { nome: 'Chiudi la scheda', azione: 'Chiudi', scegli: () => { _casataAperta = null; diario.apri('casate'); } },
     ] };
+}
+
+// ─── Chi è chi (richiesta dell'utente, 07/12/2026) ──────────────────────────────────────────────────────────────
+// I nomi che il gioco conosce, per i testi (interfaccia.js annotaNomi: colore del legame, stemmino, scheda di una riga)
+// e per la pagina «Chi è chi» del diario. Casate, unioni, comuni e ordini; signori (titolo e nome), il seguito; i luoghi
+// con un nome. Legame: la stima di fazioni.js (REPUTAZIONE), e per chi ha giurato il signore e le sue rivali.
+const LEGAMI = { alleato: 'amica', neutrale: 'neutrale', ostile: 'ostile' };
+function legameDi(id) {
+  if (!casate || id == null) return 'neutrale';
+  const u = casate.unione?.(id);
+  if (u) return legameDi(u.capo);
+  const r = Math.round(Knight.repDi(id) ?? 0);
+  const sig = Knight.via === 'giurata' ? Knight.signore : null;
+  const rel = sig && casate.perId.get(id) ? casate.relazione(sig, id) : 0;
+  if (sig === id) return 'alleato';
+  if (r <= -1 || rel === -1) return 'ostile';
+  if (r >= 1 || rel === 1) return 'alleato';
+  return 'neutrale';
+}
+const stemmino = (b) => (b ? blasoneSVG(b, 14) : '');
+const conosciFazione = (id) => { if (politicaAttiva() && id != null && !Conoscenza.conosciuta(id)) Conoscenza.conosci(id); };
+const nomeSedeDi = (c) => c.nomeSede ?? carta?.luoghi?.find((l) => l.id === c.sede)?.nome ?? null;
+/** Una riga su una casata (comune, ordine, unione): sede, alleanze, come ti considera. */
+function schedaFazione(x) {
+  const parti = [];
+  const u = casate.unione?.(x.id);
+  if (u) {
+    const capo = casate.perId.get(u.capo);
+    parti.push(`${u.tipo === 'lega' ? 'lega' : u.tipo === 'regno' ? 'regno' : 'ducato'} sotto la ${capo?.nome ?? '…'}`);
+    parti.push(`membri: ${u.membri.map((id) => casate.perId.get(id)).filter((c) => c && casataNota(c)).map((c) => c.nome).join(', ') || '—'}`);
+    return parti.join(' · ');
+  }
+  if (x.tipo === 'citta') parti.push(`comune${x.casata ? `, ${x.rivale ? 'in lite con' : 'in pace con'} la ${casate.perId.get(x.casata)?.nome ?? ''}` : ''}`);
+  else if (x.tipo === 'ordine') parti.push(`ordine religioso, ${x.monasteri.length} monasteri`);
+  else if (x.viva === false) return 'la casata non c\'è più';
+  else {
+    const sede = nomeSedeDi(x);
+    if (sede) parti.push(`sede ${/^[AEIOU]/i.test(sede) ? 'ad' : 'a'} ${sede}`);
+    const un = casate.unioneDi(x.id);
+    const alleate = casate.alleati(x.id).filter((id) => !un?.membri.includes(id)).map((id) => casate.perId.get(id)).filter((c) => c && casataNota(c));
+    const al = [un && casataNota(casate.perId.get(un.capo)) ? un.nome : '', ...alleate.map((c) => c.nome)].filter(Boolean);
+    parti.push(al.length ? `alleanze: ${al.join(', ')}` : 'nessuna alleanza nota');
+  }
+  if (Knight.via === 'giurata' && Knight.signore === x.id) parti.push('il tuo signore');
+  else if (Knight.via === 'giurata' && Knight.signore && casate.perId.get(x.id) && casate.relazione(Knight.signore, x.id) === -1) parti.push('rivale del tuo signore');
+  const g = gradoDi(Knight.repDi(x.id));
+  parti.push(g.stima === 0 ? 'per lei sei uno sconosciuto' : `ti considera ${g.nome}`);
+  return parti.join(' · ');
+}
+const tipoDiLuogo = (l) => (l.sito ? (NOMI_SITI[l.tipo] ?? l.tipo).replace(/^(un|una|delle|dei|degli|uno) /, '')
+  : l.partenza && inStoria() ? 'il borgo della Veglia' : l.tipo === 'monastero' ? 'monastero' : l.tipo === 'citta' ? 'città'
+    : CLASSI_ROCCA[l.classe]?.[0] ?? 'rocca');
+function schedaLuogo(l) {
+  const fz = fazioneDelLuogo(l);
+  const noto = !politicaAttiva() || Conoscenza.politicaNota(l.x, l.z) || (fz && fz.tipo && fz.tipo !== 'casata' && casataNota(fz));
+  return [tipoDiLuogo(l), !noto ? 'di chi sia non lo sai' : fz ? `della ${fz.nome}` : 'terra di nessuno'].join(' · ');
+}
+/** Tutti i nomi per i testi: [{ chiave, nome, tipo, legame, stemma, scheda, sentito }]. */
+function vociNomi() {
+  const out = [];
+  if (casate) {
+    for (const c of [...casate.casate, ...(casate.citta ?? []), ...(casate.ordini ?? [])]) {
+      out.push({ chiave: `f:${c.id}`, nome: c.nome, tipo: 'casata', legame: legameDi(c.id), stemma: stemmino(c.blasone),
+        scheda: () => schedaFazione(c), sentito: () => conosciFazione(c.id) });
+      if (c.signore?.nome && c.viva !== false) {
+        out.push({ chiave: `p:${c.id}`, nome: `${c.signore.titolo} ${c.signore.nome}`, tipo: 'persona', legame: legameDi(c.id), stemma: stemmino(c.blasone),
+          scheda: () => `${c.signore.titolo} della ${c.nome}`, sentito: () => conosciFazione(c.id) });
+      }
+    }
+    for (const u of casate.unioni ?? []) {
+      const capo = casate.perId.get(u.capo);
+      out.push({ chiave: `f:${u.id}`, nome: u.nome, tipo: 'casata', legame: legameDi(u.capo), stemma: stemmino(capo?.blasone),
+        scheda: () => schedaFazione(u), sentito: () => conosciFazione(u.capo) });
+    }
+  }
+  if (typeof Seguito !== 'undefined') {
+    const arch = (t) => Seguito._dati?.()?.archetipi?.[t]?.nome?.toLowerCase() ?? 'compagno';
+    for (const c of Seguito.compagni ?? []) out.push({ chiave: `s:${c.id}`, nome: c.nome, tipo: 'persona', legame: 'alleato',
+      scheda: () => `${arch(c.tipo)} del tuo seguito${c.dove && c.dove !== 'con' ? ', lontano da te' : ''}` });
+    const a = Seguito.apprendista;
+    if (a) out.push({ chiave: `s:${a.id}`, nome: a.nome, tipo: 'persona', legame: 'alleato', scheda: () => 'il tuo apprendista' });
+    for (const c of Seguito.ex ?? []) out.push({ chiave: `s:${c.id}`, nome: c.nome, tipo: 'persona', legame: c.nemico ? 'ostile' : 'neutrale',
+      scheda: () => `${arch(c.tipo)}, un tempo nel tuo seguito${c.nemico ? ', ora ti è nemico' : ''}` });
+  }
+  if (carta) {
+    const luogo = (l, sito) => {
+      const v = { chiave: `${sito ? 's' : 'l'}${l.id}`, tipo: 'luogo', scheda: () => schedaLuogo(sito ? { ...l, sito: true } : l) };
+      out.push({ ...v, nome: l.nome });
+      const lungo = nomeCompleto(l);
+      if (lungo && lungo !== l.nome) out.push({ ...v, nome: lungo });
+    };
+    for (const l of carta.luoghi ?? []) if (l.nome) luogo(l, false);
+    for (const s of carta.siti ?? []) if (s.nome) luogo(s, true);
+  }
+  return out;
+}
+impostaNomi(vociNomi);
+
+/** Pagina «Chi è chi»: per casata, chi comanda e i luoghi noti che tiene; poi comuni e ordini, il seguito, gli altri luoghi. */
+function diarioChiEChi() {
+  if (!casate) return { blocchi: [{ testo: 'Qui nessuno ha un nome da ricordare.' }] };
+  const k = typeof Conoscenza !== 'undefined' && Conoscenza.attiva ? Conoscenza : null;
+  const luoghiNoti = [...(carta?.luoghi ?? []).filter((l) => l.nome), ...(carta?.siti ?? []).filter((s) => s.nome).map((s) => ({ ...s, sito: true }))]
+    .filter((l) => !k || k.livello(l.x, l.z) >= 1);
+  const perFazione = new Map(), senza = [];
+  for (const l of luoghiNoti) {
+    const fz = fazioneDelLuogo(l);
+    const noto = !politicaAttiva() || Conoscenza.politicaNota(l.x, l.z) || (fz && fz.tipo && fz.tipo !== 'casata' && casataNota(fz));
+    if (fz && noto) { if (!perFazione.has(fz.id)) perFazione.set(fz.id, []); perFazione.get(fz.id).push(l); } else senza.push(l);
+  }
+  const rigaLuogo = (l) => ({ nome: l.nome, info: tipoDiLuogo(l) });
+  const legameTesto = (id) => { const g = gradoDi(Knight.repDi(id)); return g.stima === 0 ? 'sconosciuto' : g.nome; };
+  const blocchi = [{ testo: 'Chi hai incontrato e di chi hai sentito parlare. Il colore del nome dice il legame: verde amico, rosso ostile, '
+    + 'inchiostro neutrale. Passa il mouse su un nome, qui e nei testi, per una riga su chi è.' }];
+  const note = casate.casate.filter(casataNota).sort((a, b) => (Knight.signore === b.id) - (Knight.signore === a.id) || a.nome.localeCompare(b.nome));
+  for (const c of note) {
+    const righe = [];
+    if (c.signore?.nome && c.viva !== false) righe.push({ nome: `${c.signore.titolo} ${c.signore.nome}`, info: 'comanda la casata' });
+    righe.push(...(perFazione.get(c.id) ?? []).sort((a, b) => !!a.sito - !!b.sito || a.nome.localeCompare(b.nome)).map(rigaLuogo));
+    blocchi.push({ titolo: c.nome, stemma: blasoneSVG(c.blasone, 22),
+      testo: `${LEGAMI[legameDi(c.id)][0].toUpperCase()}${LEGAMI[legameDi(c.id)].slice(1)}: ${schedaFazione(c)}.`, righe });
+  }
+  const altre = [...(casate.citta ?? []), ...(casate.ordini ?? [])].filter(casataNota);
+  for (const x of altre) {
+    blocchi.push({ titolo: x.nome, stemma: blasoneSVG(x.blasone, 22), testo: `${schedaFazione(x)}.`,
+      righe: (perFazione.get(x.id) ?? []).map(rigaLuogo) });
+  }
+  if (typeof Seguito !== 'undefined') {
+    const arch = (t) => Seguito._dati?.()?.archetipi?.[t]?.nome ?? 'Compagno';
+    const righe = [...(Seguito.compagni ?? []).map((c) => ({ nome: c.nome, info: arch(c.tipo) })),
+      ...(Seguito.apprendista ? [{ nome: Seguito.apprendista.nome, info: 'apprendista' }] : []),
+      ...(Seguito.ex ?? []).map((c) => ({ nome: c.nome, info: `${arch(c.tipo)}, non più con te`, destra: c.nemico ? 'nemico' : '' }))];
+    if (righe.length) blocchi.push({ titolo: 'Il tuo seguito', righe });
+  }
+  if (senza.length) {
+    blocchi.push({ titolo: 'Altri luoghi', testo: 'Luoghi di cui non sai chi comandi, o terre di nessuno.',
+      righe: senza.sort((a, b) => a.nome.localeCompare(b.nome)).map(rigaLuogo) });
+  }
+  const ignote = casate.casate.length - note.length;
+  if (ignote > 0) blocchi.push({ testo: 'Di altre casate non sai ancora nulla.' });
+  return { sottotitolo: `${note.length} casate, ${luoghiNoti.length} luoghi con un nome`, blocchi };
 }
 
 // ─── Battute per strada (carri3d.js: viandanti e chi guida i carri; richiesta dell'utente, 29/11/2026) ───────────
