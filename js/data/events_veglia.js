@@ -113,7 +113,7 @@ const VEGLIA_EDIFICI = {
   cappella: 'veglia.cappella', chiesa: 'veglia.cappella',
   guaritore: 'veglia.guaritore', infermeria: 'veglia.guaritore',
   palazzetto: 'veglia.palazzo', palazzoMinore: 'veglia.palazzo', palazzo: 'veglia.palazzo', palazzoMaggiore: 'veglia.palazzo',
-  mulino: 'veglia.mulino', casa: 'veglia.casa', fienile: 'veglia.fienile', lavatoio: 'veglia.fonte',
+  mulino: 'veglia.mulino', casa: 'veglia.casa', lavatoio: 'veglia.fonte',
   foresteria: 'veglia.foresteria', dormitorio: 'veglia.foresteria', ospizio: 'veglia.foresteria',
 };
 
@@ -303,21 +303,7 @@ Events.register({
   ],
 });
 
-// ─── Fienile lungo la strada (riparo per la notte) e fonte ───────────────────
-Events.register({
-  id: 'veglia.fienile', kind: 'location', where: 'castle', condition: _allaPorta, cooldown: 0,
-  title: 'Il fienile',
-  text: 'Una tettoia su quattro pali, il fieno ammucchiato fino alle travi. Nessuno di guardia: chi passa, di notte, ci dorme.',
-  tone: 'contemplativo', portata: 'marginale',
-  options: [
-    { anchiChiuso: true, text: 'Dormire nel fieno', prereq: () => _sera(), prereqLabel: '(da Vespri)',
-      effects: [ ctx => { if (ctx.dormi) ctx.log(ctx.dormi({ dove: 'nel fienile', salute: 4 })); } ],
-      racconto: ['Ti scavi un giaciglio nel fieno, al riparo dal vento.', 'Fuori la notte è nera; qualche cane abbaia lontano.',
-        'All\'alba hai fieno nei capelli e le ossa intere.'],
-      reply: 'Il fieno punge, ma il tetto tiene e il freddo resta fuori.' },
-    { text: 'Andartene', effects: [] },
-  ],
-});
+// ─── Fonte lungo la strada (il fienile, riparo per la notte, lo apre MISSIONI in apriCronista) ───
 Events.register({
   id: 'veglia.fonte', kind: 'location', where: 'castle', condition: _allaPorta, cooldown: 0,
   title: 'La fonte',
