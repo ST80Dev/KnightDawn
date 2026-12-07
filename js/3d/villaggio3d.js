@@ -37,7 +37,10 @@ export const VILLAGGI = {
   margine: 2.2,             // m tra due edifici
   // Gente (abitanti3d.js; 07/12/2026): quanti camminano per le vie e il sentiero, e quante case rurali hanno qualcuno
   // al lavoro nell'orto. Densità moderata: le persone del blocco sono tutte in una chiamata (persone3d.js).
-  gente: { villaggio: { cammina: 8, orti: 3 }, frazione: { cammina: 4, orti: 2 }, ovile: { cammina: 0, orti: 0 } },
+  gente: { villaggio: { cammina: 8, orti: 3, campi: 6 }, frazione: { cammina: 4, orti: 2, campi: 4 }, ovile: { cammina: 0, orti: 0, campi: 1 } },
+  // Contadini nei campi attorno (richiesta dell'utente, 07/12/2026): fra `campi.da` e `campi.a` m dal centro, lontano
+  // dalle strade, in piano e all'asciutto; metà al lavoro con la zappa, metà avanti e indietro su un tratto di `tratto` m.
+  campi: { da: 60, a: 300, strada: 6, pendenza: 0.16, tratto: 30, prove: 24 },
 };
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -473,6 +476,25 @@ export function* createVillaggioAPezzi(suolo, sito, ox, oz, carta, cx, cz) {
   const percorsi = vie.filter((w) => w.punti.length >= 2)
     .map((w) => ({ punti: ricampiona(w.punti, 2).map(([u, v]) => [ox + u, oz + v]), largo: w.largo }))
     .filter((w) => w.punti.length >= 6);
+  // Campi attorno: un punto buono (asciutto, in piano, fuori dalle strade e dalle case) per ciascun contadino.
+  const C = VILLAGGI.campi, campi = [], inPiano = (u, v) => Math.abs(quota(u + 2, v) - quota(u - 2, v)) < C.pendenza * 4
+    && Math.abs(quota(u, v + 2) - quota(u, v - 2)) < C.pendenza * 4;
+  const buono = (u, v) => Math.hypot(u, v) > R + 8 && fuoriStrada(u, v) > C.strada && fuoriVie(u, v) > C.strada && asciutto(u, v) && inPiano(u, v);
+  for (let k = 0; k < G.campi; k++) {
+    for (let t = 0; t < C.prove; t++) {
+      const a = rnd() * Math.PI * 2, d = C.da + rnd() * (C.a - C.da), u = Math.cos(a) * d, v = Math.sin(a) * d;
+      if (!buono(u, v)) continue;
+      if (k % 2 === 0) { campi.push({ x: ox + u, z: oz + v, dir: rnd() * Math.PI * 2, lavora: true }); break; }
+      // Chi cammina: un tratto dritto, avanti e indietro, tutto su terreno buono.
+      const b = rnd() * Math.PI, P = [];
+      for (let i = 0; i <= C.tratto / 2; i++) {
+        const pu = u + Math.cos(b) * (i * 2 - C.tratto / 2), pv = v + Math.sin(b) * (i * 2 - C.tratto / 2);
+        if (!buono(pu, pv)) break;
+        P.push([ox + pu, oz + pv]);
+      }
+      if (P.length >= 8) { campi.push({ punti: P, largo: 1.6 }); break; }
+    }
+  }
   const orti = rurali.slice(0, G.orti).map((L) => {
     const d = L.b + SUOLO.aia * 0.6, lat = (rnd() - 0.5) * L.a;
     return { x: ox + L.c[0] - L.f[0] * d + L.s[0] * lat, z: oz + L.c[1] - L.f[1] * d + L.s[1] * lat, dir: rnd() * Math.PI * 2 };
@@ -480,7 +502,7 @@ export function* createVillaggioAPezzi(suolo, sito, ox, oz, carta, cx, cz) {
   return { tipo: ovile ? 'ovile' : 'villaggio', sito, object: r.object, solidi: r.solidi,
     spingiFuori: spintaDaScatole(r.scatole, ox, oz, R + 20), quotaSuolo: () => null, coperto,
     dentro: () => false, aggiornaLuci: r.aggiornaLuci, sorgenti: r.sorgenti, misure: r.misure, edifici: r.edifici, raggio: R,
-    percorsi, gente: { cammina: percorsi.length ? G.cammina : 0, orti } };
+    percorsi, gente: { cammina: percorsi.length ? G.cammina : 0, orti, campi } };
 }
 
 // ─── Monastero ed eremo (M8, passo 3) ──────────────────────────────────────

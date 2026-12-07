@@ -1511,7 +1511,11 @@ Carta. Tavullia resta la scena di prova con il castello di M4.
    - Più chi sta alla porta degli edifici nominati.
    - Sulle strade di campagna fuori dal paese restano i viandanti di `carri3d.js`.
 
-   Villaggio del seme 570549 a `52878,72122`: da 0 a 13 persone, +1 chiamata, update 0,015 ms.
+   Contadini nei campi attorno, fra 60 e 300 m dal centro (`VILLAGGI.campi`): lontano dalle strade, in piano e
+   all'asciutto. Metà lavora con la zappa, metà va avanti e indietro su un tratto di 30 m. Ce ne sono 6 attorno a un
+   villaggio, 4 attorno a una frazione, 1 attorno a un ovile.
+   Villaggio del seme 570549 a `52878,72122`: da 0 a 19 persone, +1 chiamata, update 0,03 ms; scelta dei posti nei campi
+   0,7 ms alla costruzione.
    Chi sta fermo si volta verso il cavaliere che arriva. Di notte restano fuori solo guardie e oste. Oltre 110 m non si
    disegnano né si muovono. Il cavaliere non le attraversa (ostacolo come mura e ponti). *«E: parla»*: entro 2,6 m e
    rivolti verso la persona (~45°) compare «E: parla — L'oste» e si apre una carta con una riga segnaposto; la
