@@ -203,23 +203,25 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
     for (const m of r.mercato ?? []) {
       if (m.tipo === 'banco') {
         const dir = versoDi(m.nx, m.nz);
+        // mercato/merce/banco: chi parla al mercato (main.js, parlaAlMercato: frasi, merce del banco, richieste).
         aggiungi('mercante', m.x - m.nx * 1.0 + m.sx * (rnd() - 0.5) * 0.8, m.z - m.nz * 1.0 + m.sz * (rnd() - 0.5) * 0.8, dir,
-          { veste: scegli(['#6a2c2a', '#2f4a6a', '#5a4a2a', '#4a5a3a', '#6a5a4a']) });
+          { veste: scegli(['#6a2c2a', '#2f4a6a', '#5a4a2a', '#4a5a3a', '#6a5a4a']), mercato: 'banco', merce: m.merce ?? 'frutta',
+            banco: `${Math.round(m.x)},${Math.round(m.z)}` });
         let x = rnd(), n = 0;
         for (const p of ABITANTI.mercato.clienti) { if ((x -= p) < 0) break; n++; }
         for (let k = 0; k < n; k++) {
           const lat = (k ? 1 : -1) * (0.35 + rnd() * 0.5), d = 1.25 + rnd() * 0.5;
           const ruolo = rnd() < 0.1 ? 'bambino' : rnd() < 0.55 ? 'popolana' : 'popolano';
-          aggiungi(ruolo, m.x + m.nx * d + m.sx * lat, m.z + m.nz * d + m.sz * lat, dir + Math.PI + (rnd() - 0.5) * 0.6);
+          aggiungi(ruolo, m.x + m.nx * d + m.sx * lat, m.z + m.nz * d + m.sz * lat, dir + Math.PI + (rnd() - 0.5) * 0.6, { mercato: 'cliente' });
         }
       } else if (m.tipo === 'loggia') {
-        if (m.notaio) aggiungi('mercante', m.notaio.x, m.notaio.z, versoDi(m.nx, m.nz), { veste: '#2a2a3a', nome: 'Il notaio', quotaFissa: m.y });
+        if (m.notaio) aggiungi('mercante', m.notaio.x, m.notaio.z, versoDi(m.nx, m.nz), { veste: '#2a2a3a', nome: 'Il notaio', quotaFissa: m.y, mercato: 'loggia' });
         const quanti = Math.round(tra(ABITANTI.mercato.loggia));
         for (let k = 0; k < quanti; k++) {
           const i = (rnd() - 0.5) * 2 * Math.max(0.5, m.a - 2.3), j = (rnd() - 0.3) * m.b * 0.9;   // lontano da botti e banco ai capi
           const x = m.x + m.sx * i + m.nx * j, z = m.z + m.sz * i + m.nz * j;
           if (persone.some((q) => Math.hypot(q.x - x, q.z - z) < 0.9)) continue;
-          aggiungi(rnd() < 0.5 ? 'mercante' : rnd() < 0.5 ? 'popolano' : 'popolana', x, z, rnd() * Math.PI * 2, { quotaFissa: m.y });
+          aggiungi(rnd() < 0.5 ? 'mercante' : rnd() < 0.5 ? 'popolano' : 'popolana', x, z, rnd() * Math.PI * 2, { quotaFissa: m.y, mercato: 'loggia' });
         }
       }
     }
@@ -239,7 +241,7 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
         const P = Array.from({ length: N + 1 }, (_, i) => { const a = f0 + i / N * Math.PI * 2; return [pz.x + Math.cos(a) * rr, pz.z + Math.sin(a) * rr]; });
         const ruolo = rnd() < 0.12 ? 'bambino' : rnd() < 0.5 ? 'popolano' : 'popolana';
         const p = aggiungi(ruolo, P[0][0], P[0][1], 0, { fisso: false, P, i: 0, verso: rnd() < 0.5 ? 1 : -1, lato: (rnd() - 0.5) * 0.8,
-          meta: 0, sosta: tra([0, 4]), v: tra(ABITANTI.velocita) * 0.8, piazza: true, mezza: 1.2 });
+          meta: 0, sosta: tra([0, 4]), v: tra(ABITANTI.velocita) * 0.8, piazza: true, mezza: 1.2, mercato: 'giro' });
         p.meta = nuovaMeta(p);
       }
     }

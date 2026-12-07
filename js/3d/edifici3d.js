@@ -2088,7 +2088,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     parti.legno.push(prisma(q4(Rg), q4(Rg), terreno(...cg) - 0.05, terreno(...cg) + 0.45));
     scatole.push({ cu: u, cv: v, au: s[0], av: s[1], hl: 1.15, hw: 0.6 });
     scatole.push({ cu: pt(lato * 1.6, 0.25)[0], cv: pt(lato * 1.6, 0.25)[1], au: s[0], av: s[1], hl: 0.35, hw: 0.65, cima: h0 + 0.5 });
-    posti.push({ tipo: 'banco', u, v, fu, fv });
+    posti.push({ tipo: 'banco', u, v, fu, fv, merce });                                 // merce: per il mercante (main.js)
   }
 
 
