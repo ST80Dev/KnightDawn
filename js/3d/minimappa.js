@@ -47,6 +47,88 @@ const STATI = ['icona', 'piccola', 'grande'];
 
 const COLORE_CAVALLO = '#6b4a2a';
 
+// ─── Pianta del luogo (deciso dall'utente, 07/12/2026) ───
+// Fra le mura di un borgo, di una rocca o di un monastero la minimappa passa da sola alla pianta del luogo e torna al
+// mondo uscendo. Mura con torri e porte, vie principali e piazza (niente case), gli edifici con cui si parla come segni,
+// solo dopo averli scoperti; la meta dell'incarico; il cavaliere. La pianta (dati in m del mondo) la prepara main.js.
+// Disegno in cache su una tela a parte, rifatto solo a ogni cambio (scoperta, meta, zoom, misura): a ogni ridisegno
+// solo il blocco della tela, freccia, cavallo e legenda.
+export const PIANTA = {
+  margine: 0.08,                 // dell'inquadratura, per parte
+  zoom: [1, 2, 3],               // ingrandimenti sull'inquadratura intera (+ e −), attorno al cavaliere
+  latoMax: 3000,                 // px: oltre, l'ingrandimento si ferma (tela in cache)
+  colori: { fondo: '#e9dcbc', dentro: '#d9c8a0', cortile: '#cfc6b4', mura: '#5a4630', porta: '#a3402a', via: '#c09a5a',
+    viaBordo: '#8a6a3a', piazza: '#efd9a4', rampa: '#7a6040', segno: '#fbf4e2', bordoSegno: '#5a4630', glifo: '#3c2a18',
+    meta: '#d8a828', testo: '#3c2a18' },
+};
+/** Categoria del segno di un edificio (tipo di edifici3d.js): [glifo, nome nella legenda]. */
+export const SEGNI_EDIFICI = {
+  stalla: ['ferro', 'Stalla'], scuderia: ['ferro', 'Stalla'],
+  taverna: ['boccale', 'Taverna'], foresteria: ['boccale', 'Foresteria'],
+  fabbro: ['incudine', 'Fabbro'],
+  cappella: ['croce', 'Cappella o chiesa'], chiesa: ['croce', 'Cappella o chiesa'],
+  salaArmi: ['spade', 'Sala d\'armi'], armeria: ['spade', 'Sala d\'armi'], caserma: ['spade', 'Guarnigione'],
+  guaritore: ['ampolla', 'Guaritore'], infermeria: ['ampolla', 'Guaritore'],
+  palazzetto: ['corona', 'Palazzo'], palazzoMinore: ['corona', 'Palazzo'], palazzo: ['corona', 'Palazzo'], palazzoMaggiore: ['corona', 'Palazzo'],
+  loggia: ['bilancia', 'Mercato'], loggiaGrande: ['bilancia', 'Mercato'], mercato: ['bilancia', 'Mercato'],
+  pozzo: ['pozzo', 'Pozzo'], cisterna: ['pozzo', 'Pozzo'],
+};
+const segnoDi = (tipo) => SEGNI_EDIFICI[tipo] ?? ['punto', 'Altro'];
+/** Il segno di un edificio: dischetto chiaro bordato con il glifo (a vettori), raggio m px. */
+export function segnoEdificio(g, glifo, x, y, m, dpr = 1) {
+  const C = PIANTA.colori;
+  g.save();
+  g.fillStyle = C.segno; g.strokeStyle = C.bordoSegno; g.lineWidth = 1.2 * dpr;
+  g.beginPath(); g.arc(x, y, m, 0, Math.PI * 2); g.fill(); g.stroke();
+  g.strokeStyle = g.fillStyle = C.glifo; g.lineWidth = Math.max(1, m * 0.16); g.lineCap = 'round'; g.lineJoin = 'round';
+  const k = m * 0.55;
+  g.beginPath();
+  switch (glifo) {
+    case 'ferro':                                   // ferro di cavallo: U aperta in basso
+      g.arc(x, y - k * 0.1, k * 0.75, Math.PI * 0.9, Math.PI * 2.1); g.moveTo(x - k * 0.7, y + 0.1 * k); g.lineTo(x - k * 0.7, y + k * 0.8);
+      g.moveTo(x + k * 0.7, y + 0.1 * k); g.lineTo(x + k * 0.7, y + k * 0.8); g.stroke(); break;
+    case 'boccale':                                 // boccale col manico
+      g.rect(x - k * 0.6, y - k * 0.7, k * 0.9, k * 1.5); g.moveTo(x + k * 0.3, y - k * 0.4);
+      g.quadraticCurveTo(x + k * 1.0, y - k * 0.4, x + k * 0.3, y + k * 0.4); g.stroke(); break;
+    case 'incudine':                                // incudine: piano col corno e il ceppo
+      g.moveTo(x - k, y - k * 0.4); g.lineTo(x + k * 0.6, y - k * 0.4); g.lineTo(x + k * 0.3, y); g.lineTo(x - k * 0.5, y);
+      g.closePath(); g.fill(); g.beginPath(); g.moveTo(x - k * 0.15, y); g.lineTo(x - k * 0.15, y + k * 0.7);
+      g.moveTo(x - k * 0.6, y + k * 0.75); g.lineTo(x + k * 0.3, y + k * 0.75); g.stroke(); break;
+    case 'croce':
+      g.moveTo(x, y - k); g.lineTo(x, y + k); g.moveTo(x - k * 0.6, y - k * 0.3); g.lineTo(x + k * 0.6, y - k * 0.3); g.stroke(); break;
+    case 'spade':                                   // spade incrociate
+      g.moveTo(x - k * 0.8, y + k * 0.8); g.lineTo(x + k * 0.8, y - k * 0.8); g.moveTo(x + k * 0.8, y + k * 0.8); g.lineTo(x - k * 0.8, y - k * 0.8);
+      g.moveTo(x - k * 0.75, y + k * 0.3); g.lineTo(x - k * 0.3, y + k * 0.75); g.moveTo(x + k * 0.75, y + k * 0.3); g.lineTo(x + k * 0.3, y + k * 0.75);
+      g.stroke(); break;
+    case 'ampolla':                                 // ampolla: collo e pancia
+      g.moveTo(x - k * 0.2, y - k); g.lineTo(x + k * 0.2, y - k); g.moveTo(x - k * 0.15, y - k); g.lineTo(x - k * 0.15, y - k * 0.3);
+      g.moveTo(x + k * 0.15, y - k); g.lineTo(x + k * 0.15, y - k * 0.3); g.stroke();
+      g.beginPath(); g.arc(x, y + k * 0.25, k * 0.6, 0, Math.PI * 2); g.fill(); break;
+    case 'corona':
+      g.moveTo(x - k * 0.8, y + k * 0.5); g.lineTo(x - k * 0.8, y - k * 0.5); g.lineTo(x - k * 0.4, y); g.lineTo(x, y - k * 0.7);
+      g.lineTo(x + k * 0.4, y); g.lineTo(x + k * 0.8, y - k * 0.5); g.lineTo(x + k * 0.8, y + k * 0.5); g.closePath(); g.fill(); break;
+    case 'bilancia':                                // bilancia: asta, giogo e due piatti
+      g.moveTo(x, y - k * 0.8); g.lineTo(x, y + k * 0.8); g.moveTo(x - k * 0.4, y + k * 0.8); g.lineTo(x + k * 0.4, y + k * 0.8);
+      g.moveTo(x - k * 0.85, y - k * 0.5); g.lineTo(x + k * 0.85, y - k * 0.5); g.stroke();
+      for (const sx of [-1, 1]) { g.beginPath(); g.arc(x + sx * k * 0.65, y - k * 0.05, k * 0.3, 0, Math.PI); g.fill(); }
+      break;
+    case 'pozzo':                                   // pozzo: anello e il secchio sopra
+      g.arc(x, y + k * 0.15, k * 0.6, 0, Math.PI * 2); g.moveTo(x - k * 0.8, y - k * 0.75); g.lineTo(x + k * 0.8, y - k * 0.75);
+      g.stroke(); g.beginPath(); g.rect(x - k * 0.2, y - k * 0.6, k * 0.4, k * 0.35); g.fill(); break;
+    default:
+      g.arc(x, y, k * 0.35, 0, Math.PI * 2); g.fill();
+  }
+  g.restore();
+}
+/** Rombo dorato della meta dell'incarico, centrato in (x, y). */
+function segnoMeta(g, x, y, m, dpr) {
+  g.save();
+  g.fillStyle = PIANTA.colori.meta; g.strokeStyle = '#3c2a18'; g.lineWidth = 1.3 * dpr;
+  g.beginPath(); g.moveTo(x, y - m); g.lineTo(x + m * 0.7, y); g.lineTo(x, y + m); g.lineTo(x - m * 0.7, y); g.closePath();
+  g.fill(); g.stroke();
+  g.restore();
+}
+
 /**
  * Crea la minimappa (nascosta finché non c'è una posizione nel mondo generato) e la aggiunge a `contenitore`.
  * @param {HTMLElement} contenitore
@@ -72,6 +154,7 @@ export function creaMinimappa(contenitore, opzioni) {
   el.innerHTML = `
     <canvas></canvas>
     <div class="nord" title="Nord">N</div>
+    <div class="titolo" hidden></div>
     <div class="scala"><i></i><span></span></div>
     <div class="comandi">
       <button type="button" class="meno" title="Allontana (−)">−</button>
@@ -86,6 +169,7 @@ export function creaMinimappa(contenitore, opzioni) {
   const ctx = canvas.getContext('2d');
   const elScala = el.querySelector('.scala i'), elScalaTesto = el.querySelector('.scala span');
   const elPiede = el.querySelector('.piede');
+  const elTitolo = el.querySelector('.titolo');
 
   // Preferenze di chi gioca (zoom, allargata): comodità del browser, si può perdere senza danno.
   let livello = MINIMAPPA.zoomIniziale, stato = 'piccola';
@@ -112,6 +196,10 @@ export function creaMinimappa(contenitore, opzioni) {
   let pos = null;
   let aggancio = null;                         // viaggio (G2): la meta sotto il puntatore, o null
   let percorsoVisto = null;                    // l'ultimo percorso disegnato (per ridisegnare quando cambia)
+  // Pianta del luogo (vedi in testa): quella data da opzioni.pianta(), la sua tela in cache e l'ingrandimento.
+  let pianta = null, zoomPianta = 0, versionePianta = -1, piantaFatta = null;
+  const telaPianta = document.createElement('canvas'), pctx = telaPianta.getContext('2d');
+  let infoPianta = null;                       // { s, x0, z0 } della tela in cache (s: pixel del dispositivo per metro)
 
   // ─── Carta del mondo, 1 pixel per km (una volta per Carta e stagione) ───
   let cartaFatta = null, stagioneFatta = -1, rilievo = null, piatta = null, colore = null;
@@ -306,6 +394,7 @@ export function creaMinimappa(contenitore, opzioni) {
     sporca = fondoSporco = true;
   }
   function piede() {
+    if (pianta) { elPiede.textContent = grande ? 'pianta del luogo · rotella o +/−: zoom · N: a icona' : ''; return; }
     elPiede.textContent = !grande ? ''
       : (opzioni.prove?.() ?? true) ? 'clic: viaggio (Shift: tappa) · rotella o +/−: zoom · N: a icona'
         : 'clic: viaggio (Shift: tappa) · rotella o +/−: zoom · N: a icona · M: Carta';
@@ -489,26 +578,147 @@ export function creaMinimappa(contenitore, opzioni) {
     disegnaPercorso(ctx, percorsoVisto, P, dpr);
     disegnaTappe(ctx, opzioni.tappe?.(), P, dpr);
     if (aggancio && grande) { const [ax, ay] = P(aggancio.x, aggancio.z); disegnaAggancio(ctx, ax, ay, aggancio.nome, dpr); }
-    // Il cavaliere al centro, con la direzione in cui guarda (x verso est, z verso sud: in avanti è (sin, cos)).
-    {
-      const x = W / 2, y = W / 2, dx = Math.sin(pos.direzione), dy = Math.cos(pos.direzione);
-      const L = 9 * dpr, w = 5.5 * dpr;
-      ctx.fillStyle = COLORE_CAVALIERE; ctx.strokeStyle = '#fff6e0'; ctx.lineWidth = 1.4 * dpr;
-      ctx.beginPath();
-      ctx.moveTo(x + dx * L, y + dy * L);
-      ctx.lineTo(x - dx * L * 0.6 - dy * w, y - dy * L * 0.6 + dx * w);
-      ctx.lineTo(x - dx * L * 0.25, y - dy * L * 0.25);
-      ctx.lineTo(x - dx * L * 0.6 + dy * w, y - dy * L * 0.6 - dx * w);
-      ctx.closePath(); ctx.fill(); ctx.stroke();
-    }
-    // Scala: un valore tondo lungo ~1/4 del lato.
-    const voluto = lato * mpp() / 4;
-    const tondo = [1, 2, 5].flatMap((a) => [1, 10, 100, 1000, 10000].map((b) => a * b)).sort((a, b) => a - b)
-      .filter((m) => m <= voluto).pop() ?? 1;
-    elScala.style.width = `${tondo / mpp()}px`;
-    elScalaTesto.textContent = tondo >= 1000 ? `${tondo / 1000} km` : `${tondo} m`;
+    // Il cavaliere al centro, con la direzione in cui guarda.
+    freccia(W / 2, W / 2, pos.direzione);
+    scala(mpp());
     misure.msRidisegno = performance.now() - t0;
     misure.maxRidisegno = Math.max(misure.maxRidisegno, misure.msRidisegno);
+  }
+  // ─── Pianta del luogo ───
+  const latoPianta = () => { const b = pianta.bbox; return Math.max(b.x1 - b.x0, b.z1 - b.z0, 20); };
+  /** Pixel del dispositivo per metro: l'inquadratura intera (col margine) per l'ingrandimento attuale. */
+  const scalaPianta = (z = zoomPianta) => canvas.width * (1 - 2 * PIANTA.margine) / latoPianta() * PIANTA.zoom[z];
+  /** La pianta in cache (tutto il luogo col margine) alla scala s: fondo, cinte, vie, mura, porte, torri, segni. */
+  function rifaiPianta(s) {
+    const C = PIANTA.colori, b = pianta.bbox, mg = latoPianta() * PIANTA.margine;
+    const x0 = b.x0 - mg, z0 = b.z0 - mg;
+    telaPianta.width = Math.min(PIANTA.latoMax, Math.ceil((b.x1 - b.x0 + 2 * mg) * s));
+    telaPianta.height = Math.min(PIANTA.latoMax, Math.ceil((b.z1 - b.z0 + 2 * mg) * s));
+    const g = pctx, P = (x, z) => [(x - x0) * s, (z - z0) * s];
+    const tracciato = (punti, chiuso) => {
+      g.beginPath();
+      punti.forEach(([x, z], i) => { const [a, c] = P(x, z); if (i) g.lineTo(a, c); else g.moveTo(a, c); });
+      if (chiuso) g.closePath();
+    };
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = C.fondo; g.fillRect(0, 0, telaPianta.width, telaPianta.height);
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    for (const c of pianta.cinte) { tracciato(c.punti, true); g.fillStyle = c.rocca ? C.cortile : C.dentro; g.fill(); }
+    if (pianta.piazza) {
+      const [a, c] = P(pianta.piazza.x, pianta.piazza.z);
+      g.fillStyle = C.piazza; g.strokeStyle = C.viaBordo; g.lineWidth = 0.8 * dpr;
+      g.beginPath(); g.arc(a, c, Math.max(3 * dpr, pianta.piazza.r * s), 0, Math.PI * 2); g.fill(); g.stroke();
+    }
+    const larga = Math.max(1.6 * dpr, Math.min(4 * dpr, 4 * s));         // ~4 m di carreggiata, tra 1,6 e 4 px
+    g.strokeStyle = C.viaBordo; g.lineWidth = larga + 1.4 * dpr;
+    for (const v of pianta.vie) { tracciato(v, false); g.stroke(); }
+    g.strokeStyle = C.via; g.lineWidth = larga;
+    for (const v of pianta.vie) { tracciato(v, false); g.stroke(); }
+    g.strokeStyle = C.rampa; g.lineWidth = 1.6 * dpr; g.setLineDash([4 * dpr, 3 * dpr]);
+    for (const r of pianta.rampe) { tracciato(r, false); g.stroke(); }
+    g.setLineDash([]);
+    g.strokeStyle = C.mura;
+    for (const c of pianta.cinte) { g.lineWidth = (c.rocca ? 4 : 3) * dpr; tracciato(c.punti, true); g.stroke(); }
+    // Porte: varco nella linea e un piccolo arco rosso mattone verso fuori.
+    for (const p of pianta.porte) {
+      const [a, c] = P(p.x, p.z), tu = -p.nz, tv = p.nx, h = (p.rocca ? 5 : 4.5) * dpr;
+      g.strokeStyle = C.dentro; g.lineWidth = (p.rocca ? 5 : 4) * dpr; g.lineCap = 'butt';
+      g.beginPath(); g.moveTo(a - tu * h, c - tv * h); g.lineTo(a + tu * h, c + tv * h); g.stroke();
+      g.strokeStyle = C.porta; g.lineWidth = 2 * dpr; g.lineCap = 'round';
+      const ang = Math.atan2(p.nz, p.nx);
+      g.beginPath(); g.arc(a, c, h, ang - Math.PI / 2, ang + Math.PI / 2); g.stroke();
+    }
+    for (const t of pianta.torri) {
+      const [a, c] = P(t.x, t.z), m = (t.rocca ? 3.2 : 2.6) * dpr;
+      g.fillStyle = C.mura; g.beginPath();
+      if (t.tonda) g.arc(a, c, m * 1.1, 0, Math.PI * 2); else g.rect(a - m, c - m, 2 * m, 2 * m);
+      g.fill();
+    }
+    // Edifici scoperti e meta dell'incarico (questa anche se l'edificio non è ancora scoperto).
+    const m = (grande ? 7 : 5.5) * dpr;
+    g.font = `${Math.round(11 * dpr)}px Georgia, serif`; g.textAlign = 'left'; g.textBaseline = 'middle';
+    for (const e of pianta.edifici) {
+      if (!e.noto) continue;
+      const [a, c] = P(e.x, e.z);
+      segnoEdificio(g, segnoDi(e.tipo)[0], a, c, m, dpr);
+      if (grande) {
+        g.lineWidth = 3 * dpr; g.strokeStyle = 'rgba(233, 220, 188, 0.85)'; g.strokeText(e.nome, a + m + 3 * dpr, c);
+        g.fillStyle = PIANTA.colori.testo; g.fillText(e.nome, a + m + 3 * dpr, c);
+      }
+    }
+    for (const e of pianta.edifici) {
+      if (!e.meta) continue;
+      const [a, c] = P(e.x, e.z);
+      segnoMeta(g, a, c - m - 5 * dpr, 5 * dpr, dpr);
+    }
+    infoPianta = { s, x0, z0 };
+    piantaFatta = pianta; versionePianta = pianta.versione;
+    misure.fondi++;
+  }
+  /** La freccia del cavaliere in (x, y) px, verso `dir` (x verso est, z verso sud: in avanti è (sin, cos)). */
+  function freccia(x, y, dir) {
+    const dx = Math.sin(dir), dy = Math.cos(dir), L = 9 * dpr, w = 5.5 * dpr;
+    ctx.fillStyle = COLORE_CAVALIERE; ctx.strokeStyle = '#fff6e0'; ctx.lineWidth = 1.4 * dpr;
+    ctx.beginPath();
+    ctx.moveTo(x + dx * L, y + dy * L);
+    ctx.lineTo(x - dx * L * 0.6 - dy * w, y - dy * L * 0.6 + dx * w);
+    ctx.lineTo(x - dx * L * 0.25, y - dy * L * 0.25);
+    ctx.lineTo(x - dx * L * 0.6 + dy * w, y - dy * L * 0.6 - dx * w);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  /** Scala: un valore tondo lungo ~1/4 del lato; `m` metri per pixel CSS. */
+  function scala(m) {
+    const voluto = lato * m / 4;
+    const tondo = [1, 2, 5].flatMap((a) => [1, 10, 100, 1000, 10000].map((b) => a * b)).sort((a, b) => a - b)
+      .filter((v) => v <= voluto).pop() ?? 1;
+    elScala.style.width = `${tondo / m}px`;
+    elScalaTesto.textContent = tondo >= 1000 ? `${tondo / 1000} km` : `${tondo} m`;
+  }
+  /** Pianta: la tela in cache (rifatta se cambia), poi cavallo, cavaliere, legenda (allargata) e scala. */
+  function ridisegnaPianta() {
+    const t0 = performance.now();
+    const W = canvas.width, s = scalaPianta();
+    if (!infoPianta || infoPianta.s !== s || piantaFatta !== pianta || versionePianta !== pianta.versione) rifaiPianta(s);
+    const b = pianta.bbox, cx = zoomPianta ? pos.x : (b.x0 + b.x1) / 2, cz = zoomPianta ? pos.z : (b.z0 + b.z1) / 2;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = PIANTA.colori.fondo; ctx.fillRect(0, 0, W, W);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(telaPianta, Math.round(W / 2 + (infoPianta.x0 - cx) * s), Math.round(W / 2 + (infoPianta.z0 - cz) * s));
+    const P = (x, z) => [W / 2 + (x - cx) * s, W / 2 + (z - cz) * s];
+    const cv = opzioni.cavallo?.();
+    if (cv && Math.hypot(cv.x - pos.x, cv.z - pos.z) > 3) {
+      const [x, y] = P(cv.x, cv.z);
+      if (x > 0 && y > 0 && x < W && y < W) {
+        ctx.fillStyle = COLORE_CAVALLO; ctx.strokeStyle = '#f4ead0'; ctx.lineWidth = 1.2 * dpr;
+        ctx.beginPath(); ctx.arc(x, y, 4.5 * dpr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+    }
+    const [kx, ky] = P(pos.x, pos.z);
+    freccia(kx, ky, pos.direzione);
+    if (grande) legenda(W);
+    scala(dpr / s);
+    misure.msRidisegno = performance.now() - t0;
+    misure.maxRidisegno = Math.max(misure.maxRidisegno, misure.msRidisegno);
+  }
+  /** Legenda dei segni scoperti, in basso a sinistra (allargata). */
+  function legenda(W) {
+    const voci = new Map();
+    for (const e of pianta.edifici) if (e.noto) { const [gl, nome] = segnoDi(e.tipo); if (!voci.has(nome)) voci.set(nome, gl); }
+    if (pianta.edifici.some((e) => e.meta)) voci.set('Meta dell\'incarico', 'meta');
+    if (!voci.size) return;
+    const r = 6 * dpr, h = 17 * dpr, pad = 6 * dpr;
+    ctx.font = `${Math.round(11 * dpr)}px Georgia, serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    const larg = Math.max(...[...voci.keys()].map((n) => ctx.measureText(n).width)) + 2 * r + 3 * pad;
+    const alt = voci.size * h + pad, x0 = pad, y0 = W - alt - 30 * dpr;
+    ctx.fillStyle = 'rgba(251, 244, 226, 0.9)'; ctx.strokeStyle = PIANTA.colori.bordoSegno; ctx.lineWidth = 1 * dpr;
+    ctx.fillRect(x0, y0, larg, alt); ctx.strokeRect(x0, y0, larg, alt);
+    let y = y0 + pad / 2 + h / 2;
+    for (const [nome, gl] of voci) {
+      if (gl === 'meta') segnoMeta(ctx, x0 + pad + r, y, r * 0.9, dpr);
+      else segnoEdificio(ctx, gl, x0 + pad + r, y, r, dpr);
+      ctx.fillStyle = PIANTA.colori.testo; ctx.fillText(nome, x0 + 2 * pad + 2 * r, y);
+      y += h;
+    }
   }
   /** Una linea in metri del mondo; i punti più vicini di `tol` m all'ultimo disegnato si saltano (non l'ultimo). */
   function linea(g, f, tol) {
@@ -527,6 +737,14 @@ export function creaMinimappa(contenitore, opzioni) {
   // ─── Comandi ───
   function zoom(d) {
     if (stato === 'icona') return;
+    if (pianta) {                              // nella pianta: ingrandimento sull'inquadratura intera, non lo zoom del mondo
+      const n = Math.min(PIANTA.zoom.length - 1, Math.max(0, zoomPianta - d));
+      if (n === zoomPianta) return;
+      const b = pianta.bbox, mg = 1 + 2 * PIANTA.margine;
+      if (Math.max(b.x1 - b.x0, b.z1 - b.z0) * mg * scalaPianta(n) > PIANTA.latoMax) return;   // tela troppo grande
+      zoomPianta = n; sporca = true;
+      return;
+    }
     const n = Math.min(MINIMAPPA.zoom.length - 1, Math.max(0, livello + d));
     if (n === livello) return;
     livello = n; lavoro = null; sporca = fondoSporco = true; ricorda();
@@ -555,6 +773,7 @@ export function creaMinimappa(contenitore, opzioni) {
   canvas.addEventListener('click', (e) => {
     if (!pos) return;
     if (!grande) { imposta('grande'); return; }
+    if (pianta) return;                        // nella pianta il clic non porta in viaggio
     if (aggancio && opzioni.onMeta) { opzioni.onMeta(aggancio, e.shiftKey); return; }
     const p = nelMondo(e);
     // Punto libero (G2): meta o tappa, solo dove non c'è nebbia e non è acqua.
@@ -569,7 +788,7 @@ export function creaMinimappa(contenitore, opzioni) {
   });
   const PUNTI = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
   canvas.addEventListener('pointermove', (e) => {
-    if (!grande || !pos || !cartaFatta) return;
+    if (!grande || !pos || !cartaFatta || pianta) return;
     // Viaggio (G2): la meta conosciuta più vicina entro AGGANCIO_PX si aggancia.
     const prima = aggancio;
     aggancio = null;
@@ -603,7 +822,8 @@ export function creaMinimappa(contenitore, opzioni) {
       const d = (r) => r && { det: r.det, passo: r.passo, n: r.n, righe: r.righe, ms: Math.round(r.ms), x0: r.x0, z0: r.z0, w: r.w, fiumi: r.fiumi.length, strade: r.strade.length };
       return { stato, livello, mpp: mpp(), lato, dettaglio: dettaglio(), corrente: d(corrente), lavoro: d(lavoro),
         fondi: misure.fondi, msFondo: +misure.msFondo.toFixed(2), msRidisegno: +misure.msRidisegno.toFixed(2),
-        maxRidisegno: +misure.maxRidisegno.toFixed(2) };
+        maxRidisegno: +misure.maxRidisegno.toFixed(2), pianta: pianta && { titolo: pianta.titolo, zoom: PIANTA.zoom[zoomPianta],
+          edifici: pianta.edifici.length, noti: pianta.edifici.filter((e) => e.noto).length, mete: pianta.edifici.filter((e) => e.meta).length } };
     },
     get stato() { return stato; },
     /** Per le misure dalla console: il prossimo ridisegno rifà anche il fondo. */
@@ -621,6 +841,24 @@ export function creaMinimappa(contenitore, opzioni) {
       }
       if (el.hidden) { el.hidden = false; adatta(); }
       if (stato === 'icona') return;           // ridotta a icona: nessun lavoro
+      // Pianta del luogo: fra le mura sostituisce il mondo; uscendo si torna al mondo con lo zoom di prima.
+      const pt = opzioni.pianta?.() ?? null;
+      if (pt !== pianta) {
+        if (!pt || !pianta || pt.chiave !== pianta.chiave) zoomPianta = 0;
+        pianta = pt; infoPianta = null; sporca = fondoSporco = true;
+        elTitolo.hidden = !pianta; elTitolo.textContent = pianta?.titolo ?? '';
+        piede();
+      }
+      if (pianta) {
+        if (pianta.versione !== versionePianta) { sporca = true; elTitolo.textContent = pianta.titolo ?? ''; }
+        const spost = Math.hypot(pos.x - ultimo.x, pos.z - ultimo.z) * scalaPianta() / dpr;
+        if (!sporca && !(spost > 0.3) && !(Math.abs(pos.direzione - ultimo.d) > 0.03)) return;
+        if (now - tUltimo < (grande ? MINIMAPPA.ridisegnoMsGrande : MINIMAPPA.ridisegnoMs)) return;
+        ridisegnaPianta();
+        tUltimo = now; sporca = false;
+        ultimo.x = pos.x; ultimo.z = pos.z; ultimo.d = pos.direzione;
+        return;
+      }
       preparaCarta(c);
       const k = opzioni.conoscenza?.();
       if (k && k.dati) preparaMaschera(k);

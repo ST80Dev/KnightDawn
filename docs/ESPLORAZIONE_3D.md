@@ -1503,6 +1503,19 @@ Carta. Tavullia resta la scena di prova con il castello di M4.
    cavaliere a meno di 2,2 m, o un passante davanti, si scosta verso il muro, fino a 0,4 m dal bordo della via (`ABITANTI.scosta`).
    Fra due passanti un ingorgo dura al più 1,2 s, poi si sfiorano scostandosi. Simulazione di una via di 120 m con 36 passanti, 20 semi, cavaliere a 2,5 m/s:
    prima bloccato (oltre 200 s), ora 48 s come a via vuota, passanti sovrapposti 0,7 %, update 0,05 ms.
+   *Villaggi* (7/12/2026, richiesta dell'utente: «i villaggi sono quasi vuoti»): `villaggio3d.js` dà ad `abitanti3d.js`
+   le vie e il sentiero del villaggio (`percorsi`) e qualche orto dietro le case rurali (`gente`, quantità in
+   `VILLAGGI.gente`).
+   - Villaggio: 8 persone che camminano, con le regole delle vie del borgo, e 3 contadini con la zappa negli orti.
+   - Frazione: 4 che camminano e 2 negli orti.
+   - Più chi sta alla porta degli edifici nominati.
+   - Sulle strade di campagna fuori dal paese restano i viandanti di `carri3d.js`.
+
+   Contadini nei campi attorno, fra 60 e 300 m dal centro (`VILLAGGI.campi`): lontano dalle strade, in piano e
+   all'asciutto. Metà lavora con la zappa, metà va avanti e indietro su un tratto di 30 m. Ce ne sono 6 attorno a un
+   villaggio, 4 attorno a una frazione, 1 attorno a un ovile.
+   Villaggio del seme 570549 a `52878,72122`: da 0 a 19 persone, +1 chiamata, update 0,03 ms; scelta dei posti nei campi
+   0,7 ms alla costruzione.
    Chi sta fermo si volta verso il cavaliere che arriva. Di notte restano fuori solo guardie e oste. Oltre 110 m non si
    disegnano né si muovono. Il cavaliere non le attraversa (ostacolo come mura e ponti). *«E: parla»*: entro 2,6 m e
    rivolti verso la persona (~45°) compare «E: parla — L'oste» e si apre una carta con una riga segnaposto; la
@@ -6367,3 +6380,55 @@ rocca. Il borgo non conosce il passaggio della porta della rocca (lì il suo `li
 albero entra nelle capsule attorno a porte (±16 m lungo la normale, raggio 6 m), rampe e accessi (raggio 5 m) di tutti i
 luoghi del blocco (vegetazione3d.js `passaggiVietati`). Verifica in Node su 30 semi (`tools/verifica_alberi_mura.mjs`, rocche
 e borghi costruiti con una tela finta, ~70 s a seme): alberi nei passaggi 244 → 0, alberi in tutto 9 127 → 8 737.
+
+## Pianta del luogo nella minimappa (07/12/2026) — fatto, da provare
+
+Deciso dall'utente (mockup approvato dal cardine): fra le mura di un borgo, di una rocca, di una città o di un
+monastero la minimappa passa da sola alla pianta del luogo e torna al mondo, con lo zoom di prima, appena si esce.
+Villaggi no.
+
+- **Cosa mostra**: cinte (borgo e rocca contigui insieme; rocca e cortile in grigio), torri (vertici della rocca,
+  `torri` esportate da `borgo3d.js`), porte (varco e arco rosso verso fuori), vie principali e anello (niente vicoli né
+  case), piazza, rampa d'accesso tratteggiata; gli edifici nominati come segni (`SEGNI_EDIFICI` in `minimappa.js`:
+  stalla, taverna, fabbro, cappella/chiesa, sala d'armi, guaritore, palazzo, mercato, pozzo; gli altri un punto) solo
+  se scoperti; la meta dell'incarico attivo (rombo dorato, anche non scoperta); cavaliere e cavallo. Allargata: nomi
+  accanto ai segni e legenda dei segni scoperti in basso a sinistra. Titolo «Borgo/Rocca/Città/Monastero di …».
+- **Scoperta**: passando entro 25 m dalla porta dell'edificio. Si salva con la partita in `Conoscenza.edifici`
+  (`{ id del luogo: ['tipo@x,z'] }`); in Libera vale per la sessione.
+- **Zoom**: nella pianta + e − ingrandiscono l'inquadratura intera (×1, ×2, ×3 attorno al cavaliere), senza toccare lo
+  zoom del mondo. Il clic nella pianta allargata non porta in viaggio.
+- **Costo**: il controllo «dentro le mura» e le scoperte ogni 3 m di cammino (o dopo un salto); la pianta si disegna in
+  una tela in cache solo all'ingresso, a una scoperta, al cambio di meta o di zoom (1–2 ms); a ogni ridisegno solo il
+  blocco della tela, la freccia e la legenda (3–7 ms headless, ~1 FPS).
+- Monasteri: cinta e porta dal piano della Carta (`villaggio3d.js` non espone il poligono).
+
+## Edifici incastrati e porte murate nei borghi (07/12/2026) — fatto, misurato, da provare
+
+Segnalazione dell'utente a Wilfield (`?seme=570549&visita&centro=78793,72492`, nel borgo a ~200 m dal centro della
+rocca): edifici che si compenetrano (tetti sovrapposti, il graticcio che sporge dentro la casa accanto) e case senza
+porta visibile. Nella rocca le piante non si sovrappongono (0 su 838 rocche, prima e dopo): il difetto era del borgo.
+
+- **Cause.** (1) I lotti del borgo hanno la sola pianta del piano terra; i piani alti a graticcio sporgono 0,45 m
+  davanti e dietro (in clima freddo i tronchi 0,22 m tutt'attorno), e le case si possono toccare: lo sporto entrava
+  nella vicina. (2) Un lotto poteva posarsi col retro a pochi cm dalla facciata di un'altra casa (porta murata) o
+  chiudere un cortile su cui dava una porta.
+- **Kit** (`edifici3d.js`): registra le piante dei volumi (`piante`: corpi con lo sporto, tettoie, logge, torrette,
+  il punto davanti alla porta degli edifici nominati), ognuna con l'edificio a cui appartiene (`conId` avvolge `casa`
+  ed `edificio`). Lo sporto dei piani alti si fa solo dove non entra nei volumi di altri edifici (intero, metà o
+  niente). `kit.piante` è esposto; `misure.piante` in rocca e borgo per la verifica.
+- **Borgo** (`borgo3d.js`): `libero()` controlla anche `kit.piante` e vuole per ogni porta un **passaggio libero**
+  (`FRONTE`: largo 2 m) dal centro della facciata fino a una strada, alla piazza o al passaggio di un'altra porta, al
+  più a 26 m: dritto, oppure un tratto davanti alla porta e poi di lato lungo la facciata (case di seconda fila). Il
+  passaggio entra fra i lotti (niente case, banchi o alberi sopra). Gli orti non ne hanno.
+- **Edifici della Veglia nel borgo** (verifica degli Incarichi: guaritore e taverna mancavano in 150631, 483452,
+  692921; porta della stalla chiusa in 514002, 961168): gli edifici nominati che non entrano lungo le strade vanno
+  dove c'è posto nel borgo, rivolti alla strada più vicina, come già la chiesa. Sui 5 semi: tutti presenti, porte
+  raggiungibili.
+- **Oggetti e mura**: cataste, botti, panche, pagliai e forni delle case non si posano sui passaggi (`kit.riserva`); i
+  passaggi non corrono rasenti alle mura. Indice a celle per lotti e volumi: la posa resta nei tempi di prima.
+- **Verifica** (`node tools/verifica_edifici.js`, 30 semi, 838 luoghi; griglia 0,5 m, visita dalla porta della cinta, raggio del cavaliere 0,4 m):
+  borghi: compenetrazioni fra edifici 3310 (in 667 borghi) → 0; porte non raggiungibili 3460 (652 borghi) → 1 (passaggio
+  in diagonale: con griglia 0,25 m si raggiunge); edifici senza porta 0 → 0; case ed edifici 68 906 → 65 007 (−5,7 %).
+  Rocche: 0 compenetrazioni e 0 porte chiuse, prima e dopo. Edifici della Veglia nei borghi di casata: mancanti 71 → 0;
+  nei minori la stalla manca ancora in 289 su 369 (prima 350: il lotto con il recinto è largo 32 m; la rocca ha la sua).
+  Posa del borgo in Node: Wilfield ~1,1 s come prima, Wintholm (città) 1,3 → 1,5 s.

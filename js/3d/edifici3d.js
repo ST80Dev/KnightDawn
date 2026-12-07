@@ -517,6 +517,22 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   const sassiPiede = [];                               // sassi e massi del piede, sistemati in chiudi()
   const fumi = [];                                     // comignoli che fumano: { u, v, y } (cima)
   const scatole = [];                                  // collisioni (locali)
+  // Piante dei volumi (corpi col loro sporto, tettoie, logge, torrette) per la verifica delle sovrapposizioni: `id` è
+  // l'edificio o la casa a cui appartengono (i pezzi dello stesso si toccano di proposito).
+  const piante = [];
+  let idPianta = null, chiPianta = null, contaPiante = 0;
+  // Passaggi riservati davanti alle porte (borgo3d.js, riserva()): cataste, botti, panche, pagliai e forni non ci vanno.
+  const passaggi = [];
+  const riserva = (L) => passaggi.push(L);
+  const nelPassaggio = (u, v, r) => passaggi.some((P) => {
+    const du = u - P.c[0], dv = v - P.c[1];
+    return Math.abs(du * P.s[0] + dv * P.s[1]) < P.a + r && Math.abs(du * P.f[0] + dv * P.f[1]) < P.b + r;
+  });
+  const pid = () => idPianta ?? ++contaPiante;     // fuori da un edificio o da una casa ogni pezzo fa da sé
+  const conId = (fn) => (...a) => {
+    const prima = [idPianta, chiPianta]; idPianta = ++contaPiante; chiPianta = typeof a[0] === 'string' ? a[0] : a[0]?.tipo ?? 'casa';
+    try { return fn(...a); } finally { [idPianta, chiPianta] = prima; }
+  };
   const rampe = [];                                    // suoli in salita (scalinata del palazzo): { c, s, f, a, d0, d1, d2, y0, y1 } locali
   const dettagli = [];                                 // { tipo, u, v, y, fu, fv, sx, sy, sz }
   const edifici = [];                                  // edifici nominati: { tipo, nome, porta: { u, v, fu, fv } }
@@ -749,10 +765,15 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     if (aTronchi || CL.graticcio === 0) aGraticcio = false;
     let bT = b;                                               // mezza profondità del tetto (sporto del graticcio)
     const fr = [c[0] + f[0] * b, c[1] + f[1] * b], rt = [c[0] - f[0] * b, c[1] - f[1] * b];
+    // Lo sporto dei piani alti solo dove c'è posto: non entra nei volumi già posati di altri edifici (segnalazione
+    // dell'utente a Wilfield, 07/12/2026: il graticcio di una casa compenetrava la testata della vicina).
+    const mio = idPianta;
+    const sporge = (aa, bb) => !piante.some((P) => P.id !== mio && siToccano(P, { c, s, f, a: aa, b: bb }, -0.05));
+    let aT = a;
     if (aGraticcio) {
       // Piano terra in pietra, piani alti intonacati a graticcio che sporgono davanti e dietro.
       parti.pietra.push(segna(prisma(q4(storto(R)), q4(storto(R)), pavimento + 0.5, pavimento + PIANO), { edera: umido }));
-      const j = GRATICCIO.sporto, Rj = rett(c, s, f, a, b + j);
+      const j = [GRATICCIO.sporto, GRATICCIO.sporto / 2, 0].find((x) => x === 0 || sporge(a, b + x)), Rj = rett(c, s, f, a, b + j);
       bT = b + j;
       parti.intonaco.push(prisma(q4(storto(Rj)), q4(storto(Rj)), pavimento + PIANO, gronda));
       parti.legno.push(prisma(q4(Rj), q4(Rj), pavimento + PIANO - 0.22, pavimento + PIANO));   // testate dei travetti
@@ -768,8 +789,8 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     } else if (aTronchi) {
       // Piano terra in pietra, piani alti in tronchi scuri che sporgono un poco; a volte un ballatoio sul davanti.
       parti.pietra.push(segna(prisma(q4(storto(R)), q4(storto(R)), pavimento + 0.5, pavimento + PIANO), { edera: umido }));
-      const j = 0.22, Rj = rett(c, s, f, a + j, b + j), tn = 0.85 + rnd() * 0.3;
-      bT = b + j;
+      const j = sporge(a + 0.22, b + 0.22) ? 0.22 : sporge(a + 0.1, b + 0.1) ? 0.1 : 0, Rj = rett(c, s, f, a + j, b + j), tn = 0.85 + rnd() * 0.3;
+      bT = b + j; aT = a + j;
       parti.legno.push(segna(prisma(q4(storto(Rj)), q4(storto(Rj)), pavimento + PIANO - 0.1, gronda), { tinta: [tn * 1.75, tn * 1.5, tn * 1.25] }));
       facciata([c[0] + f[0] * bT, c[1] + f[1] * bT], s, f, a, piani, pavimento, { finestre, daPiano: 1 });
       if (retro) facciata([c[0] - f[0] * bT, c[1] - f[1] * bT], s, [-f[0], -f[1]], a, piani, pavimento, { finestre, daPiano: 1 });
@@ -825,6 +846,8 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     // Cima della cornice della porta: sotto la faccia del tetto davanti al muro (sulla capanna, bassa, l'architrave
     // spuntava sopra la paglia), e alta quanto la porta di questa casa.
     const cimaPorta = gronda - falda * (bT - b + SEGNI.cornice.sporto) - 0.1;
+    piante.push({ id: pid(), chi: chiPianta, cosa: 'corpo', c, s, f, a: aT, b: Math.max(b, bT),
+      ...(ultimaPorta ? { porta: [ultimaPorta.u, ultimaPorta.v], fp: [ultimaPorta.fu, ultimaPorta.fv] } : {}) });
     return { pavimento, gronda, colmo, s, a, b, soglia: sogliaPorta, altaPorta: ultimaPorta ? 2.2 * ultimaPorta.sy : null, cimaPorta };
   }
 
@@ -937,7 +960,8 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   }
 
   /** Casa di un tipo (TIPI_CASA), misure a caso nel tipo salvo quelle date. */
-  function casa({ u, v, fu, fv, tipo = 'schiera', largo, fondo, quota = null, addossato = false, colmoMax = Infinity, fianco = null }) {
+  const casa = conId(casaDentro);
+  function casaDentro({ u, v, fu, fv, tipo = 'schiera', largo, fondo, quota = null, addossato = false, colmoMax = Infinity, fianco = null }) {
     const T = TIPI_CASA[tipo] ?? TIPI_CASA.schiera;
     const L = largo ?? T.largo[0] + rnd() * (T.largo[1] - T.largo[0]);
     const F = fondo ?? T.fondo[0] + rnd() * (T.fondo[1] - T.fondo[0]);
@@ -1028,6 +1052,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
 
   /** Forno a cupola (clima caldo): base tonda e cupola d'intonaco, una bocca scura. */
   function forno(u, v, tinta = null, quota = null) {
+    if (nelPassaggio(u, v, 1.1)) return;
     const h0 = quota ?? terreno(u, v), r0 = 0.85 + rnd() * 0.25;
     const b0 = new THREE.CylinderGeometry(r0, r0 * 1.05, 0.7, 10); b0.translate(X(u, v), h0 + 0.3, Z(u, v));
     const cu = new THREE.SphereGeometry(r0 * 0.95, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2); cu.translate(X(u, v), h0 + 0.65, Z(u, v));
@@ -1140,6 +1165,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
 
   /** Panca (e tavolo) di legno addossata alla facciata, verso f. */
   function panca(u, v, fu, fv, conTavolo = false, quota = null) {
+    if (nelPassaggio(u, v, 1)) return;
     const f = [fu, fv], s = [-fv, fu], h0 = quota ?? terreno(u, v);
     const R = rett([u, v], s, f, 0.95, 0.22);
     parti.legno.push(segna(prisma(q4(R), q4(R), h0 + 0.38, h0 + 0.46), { tinta: [1.25, 1.1, 0.95] }));
@@ -1241,6 +1267,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
 
   /** Pagliaio: covone tondo di paglia attorno a un palo. */
   function pagliaio(u, v, quota = null) {
+    if (nelPassaggio(u, v, 2)) return;
     const h0 = quota ?? terreno(u, v), r0 = 1.4 + rnd() * 0.5, h = 1.2 + rnd() * 0.6;
     const c1 = new THREE.CylinderGeometry(r0, r0 * 0.92, h, 10, 1, false); c1.translate(X(u, v), h0 + h / 2 - 0.1, Z(u, v));
     const c2 = new THREE.ConeGeometry(r0 * 1.06, 1.8 + rnd() * 0.8, 10); c2.translate(X(u, v), h0 + h + 0.8, Z(u, v));
@@ -1252,6 +1279,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   }
   /** Catasta di legna (contro un muro, facciata verso f). */
   function catasta(u, v, fu, fv, scala = 1, quota = null) {
+    if (nelPassaggio(u, v, 1.6 * scala)) return;
     const f = [fu, fv], s = [-fv, fu], h0 = quota ?? terreno(u, v), L = (1.6 + rnd() * 1.2) * scala, H = (0.8 + rnd() * 0.6) * scala;
     const R = rett([u, v], s, f, L / 2, 0.4 * scala);
     parti.legno.push(segna(prisma(q4(R), q4(R), h0 - 0.1, [h0 + H, h0 + H * 0.9, h0 + H * 0.95, h0 + H]), { tinta: [1.35, 1.2, 1.05] }));
@@ -1259,6 +1287,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   }
   /** Botte (o due), di legno. */
   function botte(u, v, quota = null) {
+    if (nelPassaggio(u, v, 1.4)) return;
     for (let k = 0; k < 1 + Math.floor(rnd() * 2); k++) {
       const du = (k ? 0.85 : 0), h0 = quota ?? terreno(u + du, v);
       const g = new THREE.CylinderGeometry(0.36, 0.42, 0.95, 9); g.translate(X(u + du, v), h0 + 0.47, Z(u + du, v));
@@ -1503,6 +1532,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
 
   function tettoia(c, f, largo, fondo, gronda, quota = null) {
     const s = [-f[1], f[0]], a = largo / 2, b = fondo / 2;
+    piante.push({ id: pid(), chi: chiPianta, cosa: 'tettoia', c, s, f, a, b });
     for (const i of [-1, 1]) for (const j of [-1, 1]) {
       const pu = c[0] + s[0] * (a - 0.2) * i + f[0] * (b - 0.2) * j, pv = c[1] + s[1] * (a - 0.2) * i + f[1] * (b - 0.2) * j;
       const R = rett([pu, pv], s, f, 0.13, 0.13);
@@ -1517,6 +1547,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   /** Loggia: tetto su pilastri di pietra, aperta. */
   function loggia(c, f, largo, fondo, quota) {
     const s = [-f[1], f[0]], a = largo / 2, b = fondo / 2, { mn, mx } = quote(c, s, f, a, b);
+    piante.push({ id: pid(), chi: chiPianta, cosa: 'loggia', c, s, f, a, b });
     const pav = (quota ?? mx) + 0.15, gronda = pav + 4.2;
     const R = rett(c, s, f, a, b);
     parti.pietra.push(prisma(q4(R), q4(R), Math.min(mn, pav) - 0.6, pav));                  // pavimento rialzato
@@ -1627,6 +1658,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
    */
   function torretta(c, f, E, quota) {
     const s = [-f[1], f[0]], h = E.largo / 2, { mn, mx } = quote(c, s, f, h, h);
+    piante.push({ id: pid(), chi: chiPianta, cosa: 'torretta', c, s, f, a: h, b: h });
     const pav = (quota ?? mx) + 0.15, alto = pav + E.piani * PIANO * 0.8;
     const R = rett(c, s, f, h, h);
     parti.pietra.push(segna(prisma(q4(R), q4(R), Math.min(mn, pav) - 0.6, alto), { sporco: 1 }));
@@ -1789,7 +1821,8 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   /**
    * Edificio nominato (EDIFICI). Restituisce le misure occupate (largo, fondo con gli annessi) per i lotti.
    */
-  function edificio(tipo, { u, v, fu, fv, quota = null, misure = null, addossato = false, colmoMax = Infinity, fianco = null }) {
+  const edificio = conId(edificioDentro);
+  function edificioDentro(tipo, { u, v, fu, fv, quota = null, misure = null, addossato = false, colmoMax = Infinity, fianco = null }) {
     // `misure` ({ largo, fondo, piani }): al posto di quelle di EDIFICI (il palazzo si restringe dove la cinta è stretta).
     const E = misure ? { ...EDIFICI[tipo], ...misure } : EDIFICI[tipo], f = [fu, fv], s = [-fv, fu], c = [u, v];
     const terrenoVero = terreno;
@@ -1905,6 +1938,8 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     const porta = { u: u + f[0] * (E.fondo / 2 + 0.6), v: v + f[1] * (E.fondo / 2 + 0.6), fu, fv };
     if (E.lavatoio || E.cisterna) porta.tondo = { u, v, r: Math.max(E.largo, E.fondo) / 2 };   // aperti: da ogni lato
     edifici.push({ tipo, nome: E.nome, porta, largo: E.largo, fondo: E.fondo, piani: E.piani });
+    // Il punto davanti alla porta (verifica, e niente sporti o lotti di altri che lo coprano).
+    piante.push({ id: pid(), chi: chiPianta, cosa: 'porta', c: [porta.u, porta.v], s, f, a: 0, b: 0, porta: [porta.u, porta.v] });
     const largo = E.largo + (E.recinto ? E.recinto + 1 : 0) * 2 + (E.tettoia ? E.tettoia + 0.4 : 0) * 2;
     return { largo, fondo: E.fondo, pavimento: r.pavimento, gronda: r.gronda, colmo: r.colmo, stemma: r.stemma };
   }
@@ -2416,7 +2451,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       if (dist > distaccoMax) distaccoMax = dist;
       if (d.yV) { const dv = d.yV - q; if (dv > 0.4) porteAlteV++; if (dv > distaccoMaxV) distaccoMaxV = dv; }
     }
-    return { object, solidi, scatole, rampe, edifici, posti, sorgenti, aggiornaLuci, misure: { case: case_, edifici: edifici.length, istanze, zone: zone.size, chiamate, triangoli, porteAlte, distacco: +distaccoMax.toFixed(2), porteAlteV, distaccoV: +distaccoMaxV.toFixed(2), fianchiMura } };
+    return { object, solidi, scatole, rampe, edifici, posti, sorgenti, aggiornaLuci, misure: { piante, case: case_, edifici: edifici.length, istanze, zone: zone.size, chiamate, triangoli, porteAlte, distacco: +distaccoMax.toFixed(2), porteAlteV, distaccoV: +distaccoMaxV.toFixed(2), fianchiMura } };
   }
 
   const chiudi = () => completaPezzi(chiudiAPezzi());
@@ -2426,7 +2461,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   const ostacolo = (S) => scatole.push(S);
   const dettaglio = (d) => dettagli.push(d);
   const sagoma = (geo) => sagome.push(geo);
-  return { casa, edificio, pozzo, banco, loggia, corpo, giardino, orto, chiudi, chiudiAPezzi, rnd, rett, pagliaio, catasta, botte, torcia,
+  return { piante, riserva, casa, edificio, pozzo, banco, loggia, corpo, giardino, orto, chiudi, chiudiAPezzi, rnd, rett, pagliaio, catasta, botte, torcia,
     croce, vela, panca, tettoia, aggiungi, ostacolo, dettaglio, sagoma, P, q4, abbeveratoio, incudine, forno };
 }
 

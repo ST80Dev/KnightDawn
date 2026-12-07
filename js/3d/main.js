@@ -31,7 +31,7 @@ import { iniziaCronaca, avanzaCronaca, vistaCronaca, CRONACA, preparaCronaca as 
 import { nomeCompleto } from '../mondo/nomi.js';
 import { NOMI_BIOMI, BIOMA } from '../mondo/carta.js';
 import { createCartaVista, CLASSI_ROCCA } from './cartaVista.js';
-import { mostraMenuAvvio, chiavePartita, creaCartaCronista, creaScrittoio, nomeCasuale, creaMeridiana, creaCombattimento, mostraMorte } from './interfaccia.js';
+import { mostraMenuAvvio, chiavePartita, creaCartaCronista, creaScrittoio, nomeCasuale, creaMeridiana, creaCombattimento, mostraMorte, segnoDiEdificio } from './interfaccia.js';
 import { creaAvvisi, SEZIONI, sezioneDi } from './avvisi.js';
 import { creaDiario } from './diario.js';
 import { creaMinimappa } from './minimappa.js';
@@ -1071,7 +1071,7 @@ const cartaCronista = creaCartaCronista({
   onChiudi: () => { cronista = null; tasti.clear(); salvaOra(); setTimeout(fineCartaIncarico, 0); setTimeout(controllaChiusuraViaggio, 0);
     setTimeout(() => { if (!cartaCronista.aperta && !_sceltaViaggio) _fazioneEvento = null; }, 0); },   // evento in terra nemica chiuso con Esc
 });
-const ESCI = { testo: 'Esci', scegli: () => cartaCronista.chiudi() };
+const ESCI = { tipo: 'andarsene', testo: 'Esci', scegli: () => cartaCronista.chiudi() };
 // G5: seguito e covi (js/3d/seguito3d.js; regole in js/seguito.js). Funzioni sue, qui solo gli agganci.
 const seguito3d = creaSeguito3d({ carta: () => carta, casate: () => casate, cartaCronista, ESCI, opzioniRitiro: () => opzioniRitiro('covo'),
   annotaCronaca: (t) => annotaCronaca(t), annotaNotizia: (doc) => annotaNotizia(doc), salvaOra: () => salvaOra(), giornoDiGioco: () => giornoDiGioco(),
@@ -2155,7 +2155,7 @@ function mostraEvento(ev, luogo) {
     nota: `${Calendar.oraCanonica()} · ${Knight.oro} oro · Forza ${Math.ceil(Knight.forza.cur)}`,
     opzioni: [...opzioniIncarichi(ruoloAperto), ...opzioniCasata(edificioAperto, luogo), ...seguito3d.opzioniPorta(edificioAperto, luogo), ...ev.options.filter((o) => !o.mostra || o.mostra(ctx)).map((o) => ({
       testo: testoDi(o.text, ctx), etichetta: typeof o.prereqLabel === 'function' ? o.prereqLabel(ctx) : o.prereqLabel,
-      disponibile: !o.prereq || !!o.prereq(ctx),
+      disponibile: !o.prereq || !!o.prereq(ctx), tipo: o.tipo, effetti: o.effects,
       scegli: () => scegliOpzione(ev, o, luogo),
     }))],
   });
@@ -2228,7 +2228,7 @@ function mostraEventoCasuale(ev, dopo) {
     nota: `${Calendar.oraCanonica()} · ${Knight.oro} oro · Forza ${Math.ceil(Knight.forza.cur)}`,
     opzioni: ev.options.filter((o) => !o.mostra || o.mostra(ctx)).map((o) => ({
       testo: testoDi(o.text, ctx), etichetta: typeof o.prereqLabel === 'function' ? o.prereqLabel(ctx) : o.prereqLabel,
-      disponibile: !o.prereq || !!o.prereq(ctx),
+      disponibile: !o.prereq || !!o.prereq(ctx), tipo: o.tipo, effetti: o.effects,
       scegli: () => scegliEventoCasuale(ev, o, titolo, dopo),
     })),
   });
@@ -2310,6 +2310,7 @@ function controllaNemici() {
 function apriInvestitura(ev, luogo) {
   const casata = nomeCasata();
   cartaCronista.mostra({
+    segno: 'prete',
     titolo: 'L\'investitura',
     testo: `Il cappellano ti squadra a lungo, poi annuisce. «Il signore della ${casata} ti armerà cavaliere all'alba. Stanotte la passerai qui, davanti all'altare.»`,
     righe: [
@@ -2370,6 +2371,7 @@ function mostraGiuramento(passi, testi) {
     });
   };
   cartaCronista.mostra({
+    segno: 'signore',
     titolo: 'Il giuramento',
     testo: `All'alba il signore della ${casata} entra con la spada nuda. La lama piatta ti tocca le spalle, una e poi l'altra. «Alzati, cavaliere. Ora scegli: servirai sotto i miei colori, o cercherai fortuna per conto tuo?»`,
     righe: [`La notte in cappella: ${Math.round(passi * 3)} ore.`, ...testi],
@@ -2430,6 +2432,7 @@ let ruoloAperto = null;                    // ruolo della porta aperta per gli i
 let luogoAperto = null;                    // il luogo della porta aperta, per gli incarichi (luogoInfo), o null
 function apriCronista(e, luogo = null) {
   edificioAperto = e.tipo ?? null;
+  if (!cartaCronista.aperta) cartaCronista.segna(segnoDiEdificio(e.tipo));   // il segno della porta nell'intestazione
   if (e.tipo === 'capanna' && typeof Capanna !== 'undefined') { apriCapanna(e); return; }
   // Conoscenza politica: a ogni porta di villaggio, borgo o monastero si sa di chi sono le terre.
   if (politicaAttiva()) {
@@ -2570,8 +2573,8 @@ function opzioniIncarichi(ruolo) {
   if (!incarichiAttivi() || !ruolo || !luogoAperto) return [];
   const ctx = ctxIncarichi();
   return [
-    ...Incarichi.tappeAllaPorta(ruolo, luogoAperto).map(({ ist, tid }) => ({ testo: Incarichi.def(ist.id).titolo, scegli: () => mostraTappa(ist, tid) })),
-    ...Incarichi.offerteAllaPorta(ruolo, ctx).map((d) => ({ testo: `${d.offerta.chi} ha una richiesta`, scegli: () => mostraOfferta(d) })),
+    ...Incarichi.tappeAllaPorta(ruolo, luogoAperto).map(({ ist, tid }) => ({ tipo: 'incarico', testo: Incarichi.def(ist.id).titolo, scegli: () => mostraTappa(ist, tid) })),
+    ...Incarichi.offerteAllaPorta(ruolo, ctx).map((d) => ({ tipo: 'incarico', testo: `${d.offerta.chi} ha una richiesta`, scegli: () => mostraOfferta(d) })),
   ];
 }
 const _durata = (min) => {
@@ -2587,7 +2590,7 @@ function mostraOfferta(d) {
   cartaCronista.mostra({
     titolo: d.titolo, testo: Incarichi.testo(d.offerta.testo, chi) + (avviso ? `\n\n${avviso}` : ''), nota,
     opzioni: [
-      { testo: d.offerta.accetta || 'Accettare', scegli: () => {
+      { tipo: 'incarico', testo: d.offerta.accetta || 'Accettare', scegli: () => {
         const righe = [];
         const ist = Incarichi.accetta(d.id, Events._ctx({ ...contestoEventi(), luogo: luogoAperto, log: (m) => righe.push(m) }));
         if (!ist) { cartaCronista.mostra({ titolo: d.titolo, testo: 'Non è più il momento.', opzioni: [ESCI] }); return; }
@@ -3835,6 +3838,7 @@ function contaPercorso() {
   if (seguito3d.fattoreForza < 1) Knight.forza.cur += (f0 - Knight.forza.cur) * (1 - seguito3d.fattoreForza);   // G5: l'Ombra trova la via
   if (Knight.inSella && cavallo) Knight.consumaVigoreMetri(d, cavallo.stato.andatura);
   if (d < 30) { cercaIncontro(d); cercaEventoScena(d); }   // un salto (cambio di Scena, risveglio) non è cammino
+  aggiornaPianta();                        // pianta del luogo nella minimappa: scoperte degli edifici (ogni 3 m)
 }
 
 // ─── Scene: Tavullia o un blocco del mondo generato ────────────────────
@@ -4282,6 +4286,7 @@ function confermaGiuramento(c) {
   ];
   if (incostanza(Knight.sciolti, oggi) >= 1) righe.push('Si comincia a dire che cambi signore spesso: le casate d\'onore se ne ricordano.');
   cartaCronista.mostra({
+    segno: 'signore',
     titolo: `Il giuramento alla ${c.nome}`,
     testo: `${c.signore.donna ? 'La' : 'Il'} ${c.signore.titolo} ${c.signore.nome} ti ascolta dal suo seggio. «Mi offri la tua spada. Sai che cosa chiedo in cambio.»`,
     righe,
@@ -4407,6 +4412,7 @@ function respingi(l, c, perche) {
     : `Riconosciuto dalle guardie della ${c.nome}: ti cacciano dalla porta.`);
   salvaOra();
   cartaCronista.mostra({
+    segno: 'guardia',
     titolo: perche === 'colori' ? 'Le porte chiuse' : perche === 'stima' ? 'Non sei gradito' : 'Riconosciuto',
     testo: perche === 'colori'
       ? `Le guardie vedono i colori della ${signoreAttuale()?.nome ?? 'tua casata'} e incrociano le aste. «Non qui. Non con quelle insegne.» Ti accompagnano fuori dalla porta.`
@@ -4805,7 +4811,7 @@ function applicaMondo(p, scambio = false) {
   // Persone ai loro posti e per le strade (passo 7), sul suolo composto. Al cambio di blocco (scambiaBlocco) si rifanno
   // con rocche e borghi, già nelle coordinate del blocco nuovo: non serve spostarle (abitanti.sposta resta per altri usi).
   // Con rocche e borghi anche i luoghi che portano le loro persone (passi3d.js: guardie dei valichi, accampamenti).
-  const conPersone = [...rocche, ...villaggi.filter((v) => v.persone?.length || v.edifici?.some((e) => e.tipo === 'ospizio'))];
+  const conPersone = [...rocche, ...villaggi.filter((v) => v.persone?.length || v.gente || v.edifici?.some((e) => e.tipo === 'ospizio'))];
   if (conPersone.length) {
     // I modelli stanno in persone3d.js: tutte le persone del blocco in una sola InstancedMesh, agganciata dentro
     // `abitanti.object` così il profilatore la conta tra i «personaggi» e `libera()` la pulisce col resto.
@@ -5518,6 +5524,123 @@ function avanzaVista() {
   if (_vista && _vista.next().done) { _vista = null; Conoscenza.chiudiScorto(); }
 }
 
+// Pianta del luogo nella minimappa (deciso dall'utente, 07/12/2026; disegno in minimappa.js): fra le mura di un borgo,
+// di una rocca o di un monastero la minimappa mostra la pianta del luogo (borgo e rocca insieme). Gli edifici con cui
+// si parla compaiono dopo averli scoperti, passando entro PIANTA_LUOGO.scopre m dalla porta (Conoscenza.edifici, salvato
+// con la partita; in Libera vale solo per la sessione). Il controllo si fa ogni PIANTA_LUOGO.ogni m di cammino o dopo
+// un salto, mai per fotogramma da fermi.
+const PIANTA_LUOGO = { ogni: 3, scopre: 25 };
+let _piante = null;                          // { rocche, scena, per: Map(id → [rocche e borghi del luogo]), fatte: Map }
+let _piantaQui = null, _piantaVersione = 0;
+const _piantaUltimo = { x: NaN, z: NaN };
+const _edificiLibera = new Set();            // Libera: edifici scoperti nella sessione
+const edificioNotoQui = (id, chiave) => (Conoscenza.attiva ? Conoscenza.edificioNoto(id, chiave) : _edificiLibera.has(id + '|' + chiave));
+const scopriEdificioQui = (id, chiave) => {
+  if (Conoscenza.attiva) return Conoscenza.scopriEdificio(id, chiave);
+  if (_edificiLibera.has(id + '|' + chiave)) return false;
+  _edificiLibera.add(id + '|' + chiave); return true;
+};
+function pianteScena() {
+  if (_piante?.rocche === rocche && _piante.villaggi === villaggi && _piante.scena === scenaAttuale) return _piante;
+  const per = new Map();
+  const aggiungi = (r) => { if (!per.has(r.luogo.id)) per.set(r.luogo.id, []); per.get(r.luogo.id).push(r); };
+  for (const r of rocche) if (r.luogo && r.poligono?.length && r.dentro && r.inBlocco) aggiungi(r);
+  // Monasteri (villaggio3d.js): la cinta è il poligono del piano della Carta, in m del mondo, e la porta quella del luogo.
+  for (const v of villaggi) if (v.tipo === 'monastero' && v.luogo?.piani?.[0]?.poligono?.length) aggiungi(v);
+  _piante = { rocche, villaggi, scena: scenaAttuale, per, fatte: new Map() };
+  _piantaQui = null;
+  return _piante;
+}
+/** Gli edifici nominati di un pezzo (porta in coordinate del blocco) nella pianta, in m del mondo. */
+function aggiungiEdifici(out, r, cx, cz) {
+  for (const e of r.edifici ?? []) {
+    if (e.porta?.x === undefined) continue;
+    const x = cx + e.porta.x, z = cz + e.porta.z;
+    out.edifici.push({ chiave: `${e.tipo}@${Math.round(x)},${Math.round(z)}`, tipo: e.tipo, nome: e.nome, x, z, e, noto: false, meta: false });
+  }
+}
+/** Il punto (x, z) del mondo è dentro il poligono P ([[x, z]…])? */
+function dentroPoligonoMondo(P, x, z) {
+  let d = false;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+    const [xi, zi] = P[i], [xj, zj] = P[j];
+    if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) d = !d;
+  }
+  return d;
+}
+/** La pianta di un luogo (m del mondo) dai suoi pezzi 3D: cinte, torri, porte, vie, rampe, piazza, edifici nominati. */
+function costruisciPianta(id, pezzi) {
+  const cx = scenaAttuale.cx, cz = scenaAttuale.cz, luogo = pezzi[0].luogo;
+  const out = { chiave: `${carta.seme}:${id}`, id, luogo, cinte: [], torri: [], porte: [], vie: [], rampe: [], piazza: null, edifici: [] };
+  for (const r of pezzi) {
+    if (r.tipo === 'monastero') {                 // muro di cinta basso, senza torri; dentro, gli edifici
+      const P = r.luogo.piani[0].poligono, Pt = r.luogo.porta;
+      out.cinte.push({ rocca: false, punti: P.map(([x, z]) => [x, z]) });
+      if (Pt) out.porte.push({ x: Pt.x, z: Pt.z, nx: Pt.nx, nz: Pt.nz, rocca: false });
+    }
+    const L = (u, v) => { const [x, z] = r.inBlocco(u, v); return [cx + x, cz + z]; };
+    const rocca = r.tipo === 'rocca';
+    if (r.tipo === 'monastero') { aggiungiEdifici(out, r, cx, cz); continue; }
+    out.cinte.push({ rocca, punti: r.poligono.map(([u, v]) => L(u, v)) });
+    for (const [u, v] of rocca ? r.poligono : (r.torri ?? r.poligono)) { const [x, z] = L(u, v); out.torri.push({ x, z, rocca, tonda: rocca && !!r.tonde }); }
+    if (r.porta) {
+      const [x, z] = L(r.porta.u, r.porta.v), [x2, z2] = L(r.porta.u + r.porta.nu, r.porta.v + r.porta.nv);
+      out.porte.push({ x, z, nx: x2 - x, nz: z2 - z, rocca });
+    }
+    for (const st of r.strade ?? []) if (st.tipo !== 'vicolo' && st.punti?.length > 1) out.vie.push(st.punti.map(([u, v]) => L(u, v)));
+    if (r.accesso?.length > 1) out.rampe.push(r.accesso.map(([u, v]) => L(u, v)));
+    if (r.piazza) out.piazza = { x: cx + r.piazza.x, z: cz + r.piazza.z, r: r.piazza.r };
+    aggiungiEdifici(out, r, cx, cz);
+  }
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  for (const c of out.cinte) for (const [x, z] of c.punti) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  for (const r of out.rampe) for (const [x, z] of r) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  out.bbox = { x0, z0, x1, z1 };
+  return out;
+}
+/** Edifici scoperti e meta dell'incarico della pianta; true se qualcosa è cambiato. */
+function aggiornaSegniPianta(pt, kx, kz) {
+  let cambiato = false;
+  const info = luogoInfo(pt.luogo);
+  for (const ed of pt.edifici) {
+    if (!ed.noto && Math.hypot(ed.x - kx, ed.z - kz) <= PIANTA_LUOGO.scopre) scopriEdificioQui(pt.id, ed.chiave);
+    const noto = edificioNotoQui(pt.id, ed.chiave);
+    const ruolo = idDellaPorta(ed.e, pt.luogo)?.slice('veglia.'.length)
+      ?? (typeof PORTE_ROCCA !== 'undefined' && PORTE_ROCCA.includes(ed.tipo) ? ed.tipo : null);
+    const meta = !!ruolo && typeof Incarichi !== 'undefined' && Incarichi.tappeAllaPorta(ruolo, info).length > 0;
+    if (noto !== ed.noto || meta !== ed.meta) { ed.noto = noto; ed.meta = meta; cambiato = true; }
+  }
+  return cambiato;
+}
+/** Dentro le mura di un luogo? Ogni PIANTA_LUOGO.ogni m (o dopo un salto): pianta attiva, scoperte, meta. */
+function aggiornaPianta() {
+  if (!nelMondo()) { _piantaQui = null; return; }
+  const P = pianteScena();
+  const kx = scenaAttuale.cx + knight.stato.x, kz = scenaAttuale.cz + knight.stato.z;
+  if (_piantaUltimo.p === P && Math.hypot(kx - _piantaUltimo.x, kz - _piantaUltimo.z) < PIANTA_LUOGO.ogni) return;
+  _piantaUltimo.x = kx; _piantaUltimo.z = kz; _piantaUltimo.p = P;
+  let qui = null, pezzo = null;
+  for (const [id, pezzi] of P.per) {
+    const r = pezzi.find((q) => (q.tipo === 'monastero' ? dentroPoligonoMondo(q.luogo.piani[0].poligono, kx, kz)
+      : q.dentro(knight.stato.x, knight.stato.z)));
+    if (r) { qui = id; pezzo = r; break; }
+  }
+  if (qui === null) { _piantaQui = null; return; }
+  let pt = P.fatte.get(qui);
+  if (!pt) { pt = costruisciPianta(qui, P.per.get(qui)); P.fatte.set(qui, pt); }
+  const l = pt.luogo, nome = l.nome ?? '';
+  const titolo = l.tipo === 'monastero' ? `Monastero${nome ? ' di ' + nome : ''}` : l.tipo === 'citta' ? `Città${nome ? ' di ' + nome : ''}`
+    : `${pezzo.tipo === 'rocca' ? 'Rocca' : 'Borgo'}${nome ? ' di ' + nome : ''}`;
+  const cambiato = aggiornaSegniPianta(pt, kx, kz);
+  if (cambiato || pt.versione === undefined || pt.titolo !== titolo) { pt.titolo = titolo; pt.versione = ++_piantaVersione; }
+  _piantaQui = pt;
+}
+/** Per la minimappa: la pianta del luogo in cui si trova il cavaliere, o null. */
+function piantaQui() {
+  aggiornaPianta();
+  return _piantaQui;
+}
+
 // Minimappa (js/3d/minimappa.js): in basso a destra durante il gioco di persona, solo nel mondo generato.
 const nelMondo = () => scenaAttuale?.tipo === 'mondo' && knight && carta;
 const minimappa = creaMinimappa(document.body, {
@@ -5533,6 +5656,7 @@ const minimappa = creaMinimappa(document.body, {
   onPunto: (x, z, tappa) => { if (!nelMondo()) return false; viaggio.proponi(puntoScelto(x, z), tappa); return true; },
   percorso: () => viaggio.percorso,
   tappe: () => viaggio.tappe,
+  pianta: () => piantaQui(),
   onVai: (x, z) => {
     if (!soloInLibera('Il clic sulla minimappa che porta lì')) return;
     vaiA(x, z).catch((err) => { console.error('[minimappa]', err); messaggio(`Errore: ${err.message}`); });

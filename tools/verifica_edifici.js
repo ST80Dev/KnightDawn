@@ -1,0 +1,183 @@
+#!/usr/bin/env node
+// Knight Dawn — edifici di rocche e borghi (docs/ESPLORAZIONE_3D.md, «Edifici incastrati e porte murate nei borghi»).
+// In Node, senza browser (Three.js da lib/three, un finto `document` per le tele delle texture).
+//   node tools/verifica_edifici.js                 30 semi (gli stessi delle verifiche di rocche e borghi; ~2 min a seme)
+//   node tools/verifica_edifici.js 570549,12345    semi scelti
+//   node tools/verifica_edifici.js 570549 --luogo 1   un solo luogo (id), con l'elenco dei difetti
+// Per ogni rocca e ogni borgo murato:
+//   - sovrapposizioni fra i volumi del kit (misure.piante: corpi con lo sporto dei piani alti, tettoie, logge, torrette)
+//     di edifici diversi, oltre 0,15 m (le case a schiera si toccano di proposito);
+//   - edifici senza porta;
+//   - porte non raggiungibili: griglia di 0,5 m, libera fuori dalle collisioni allargate del raggio del cavaliere
+//     (0,4 m; si scavalca quel che è più basso di 0,4 m), visita dalla porta della cinta; una porta è raggiungibile se
+//     una cella visitata sta entro 1 m. Se una porta risulta chiusa, il luogo si rifà con la griglia di 0,25 m (i
+//     passaggi in diagonale larghi poco più del cavaliere sfuggono alla griglia grossa).
+// Conta anche gli edifici della Veglia nei borghi (stalla, taverna, fabbro, guaritore). Esce con 1 se c'è una
+// sovrapposizione, un edificio senza porta o una porta chiusa.
+'use strict';
+const path = require('path');
+const { register } = require('node:module');
+const { pathToFileURL } = require('node:url');
+const RADICE = path.join(__dirname, '..');
+const args = process.argv.slice(2);
+const elenco = args.find((a) => /^\d/.test(a) && args[args.indexOf(a) - 1] !== '--luogo');
+const SOLO = args.includes('--luogo') ? Number(args[args.indexOf('--luogo') + 1]) : null;
+const SEMI = elenco ? elenco.split(',').map(Number) : [570549, 40595, 88109, 135623, 183137, 1000, 48514, 96028, 143542, 191056,
+  8919, 56433, 103947, 151461, 198975, 16838, 64352, 111866, 159380, 206894, 24757, 72271, 119785, 167299, 214813,
+  32676, 80190, 127704, 175218, 222732];
+
+// `three` e `three/addons/…` dai file di lib/three (in pagina li dà l'importmap).
+const tre = pathToFileURL(path.join(RADICE, 'lib/three')).href;
+register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, n) {
+  if (s === 'three') return { url: '${tre}/three.module.js', shortCircuit: true };
+  if (s.startsWith('three/addons/')) return { url: '${tre}/addons/' + s.slice(13), shortCircuit: true };
+  return n(s, c);
+}`));
+// Tele finte: le texture procedurali disegnano su una tela 2D che qui non serve.
+const tela = () => {
+  const c = { width: 1, height: 1, style: {} };
+  const g = new Proxy({ canvas: c }, {
+    get(t, k) {
+      if (k in t) return t[k];
+      if (k === 'getImageData' || k === 'createImageData') return (a, b, w, h) => ({ data: new Uint8ClampedArray(Math.max(1, (w ?? c.width) * (h ?? c.height) * 4)), width: w ?? c.width, height: h ?? c.height });
+      if (/^create(Linear|Radial|Conic)Gradient$|^createPattern$/.test(k)) return () => ({ addColorStop() {} });
+      if (k === 'measureText') return () => ({ width: 10, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2 });
+      return () => {};
+    },
+    set(t, k, v) { t[k] = v; return true; },
+  });
+  c.getContext = () => g; c.toDataURL = () => '';
+  return c;
+};
+globalThis.document = { createElement: tela };
+globalThis.window = globalThis;
+const avviso = console.warn;
+console.warn = (...a) => { if (!/toNonIndexed/.test(String(a[0]))) avviso(...a); };
+
+const R = 0.4;
+(async () => {
+  const imp = (d, f) => import(pathToFileURL(path.join(RADICE, d, f)).href);
+  const [{ generaCarta }, { aggiungiLuoghi }, { aggiungiStrade, precalcolaStrade, aggiungiTraghetti }, S, { aggiungiSiti, completaSiti, ambienteDelLuogo, climaDelLuogo },
+    { aggiungiNomi }, { pianteVillaggi }] = await Promise.all([['js/mondo', 'carta.js'], ['js/mondo', 'luoghi.js'], ['js/mondo', 'strade.js'],
+    ['js/mondo', 'scena.js'], ['js/mondo', 'siti.js'], ['js/mondo', 'nomi.js'], ['js/mondo', 'villaggi.js']].map(([d, f]) => imp(d, f)));
+  const { createRocca, dentroPoligono, distanzaContorno } = await imp('js/3d', 'rocca3d.js');
+  const { createBorgo } = await imp('js/3d', 'borgo3d.js');
+  const { siToccano } = await imp('js/3d', 'edifici3d.js');
+
+  const sovrapposizioni = (P) => {
+    const V = P.filter((p) => p.cosa !== 'porta'), o = [];
+    for (let i = 0; i < V.length; i++) for (let j = i + 1; j < V.length; j++) {
+      if (V[i].id !== V[j].id && siToccano(V[i], V[j], -0.15)) o.push(`${V[i].chi}.${V[i].cosa}+${V[j].chi}.${V[j].cosa} @${V[i].c.map(Math.round)}`);
+    }
+    return o;
+  };
+  // Porte di ogni edificio (corpi con la porta, e il punto davanti alla porta degli edifici nominati).
+  const porteDi = (P) => {
+    const ed = new Map();
+    for (const p of P) {
+      if (p.cosa !== 'corpo' && p.cosa !== 'porta') continue;
+      const e = ed.get(p.id) ?? { chi: p.chi, porte: [] };
+      if (p.porta) e.porte.push(p.porta);
+      ed.set(p.id, e);
+    }
+    return [...ed.values()];
+  };
+  /** Porte non raggiungibili dalla porta della cinta (null: nessun punto di partenza libero). */
+  function chiuse(edifici, poli, SP, scatole, cerchi, porta, quota, passo) {
+    let U0 = Infinity, U1 = -Infinity, V0 = Infinity, V1 = -Infinity;
+    for (const [u, v] of poli) { U0 = Math.min(U0, u); U1 = Math.max(U1, u); V0 = Math.min(V0, v); V1 = Math.max(V1, v); }
+    const nu = Math.ceil((U1 - U0) / passo) + 1, nv = Math.ceil((V1 - V0) / passo) + 1, B = 8, secchi = new Map();
+    for (const s of scatole) {
+      if (s.cima !== undefined && s.cima <= quota(s.cu, s.cv) + 0.4) continue;
+      const ru = Math.abs(s.au) * s.hl + Math.abs(s.av) * s.hw + R, rv = Math.abs(s.av) * s.hl + Math.abs(s.au) * s.hw + R;
+      for (let i = Math.floor((s.cu - ru - U0) / B); i <= Math.floor((s.cu + ru - U0) / B); i++)
+        for (let j = Math.floor((s.cv - rv - V0) / B); j <= Math.floor((s.cv + rv - V0) / B); j++) {
+          const k = i * 100000 + j;
+          if (!secchi.has(k)) secchi.set(k, []);
+          secchi.get(k).push(s);
+        }
+    }
+    const libero = new Uint8Array(nu * nv);
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+      const u = U0 + i * passo, v = V0 + j * passo;
+      if (!dentroPoligono(poli, u, v) || distanzaContorno(poli, u, v) < SP + R) continue;
+      let ok = true;
+      for (const s of secchi.get(Math.floor((u - U0) / B) * 100000 + Math.floor((v - V0) / B)) ?? []) {
+        const du = u - s.cu, dv = v - s.cv;
+        if (Math.abs(du * s.au + dv * s.av) < s.hl + R && Math.abs(-du * s.av + dv * s.au) < s.hw + R) { ok = false; break; }
+      }
+      if (ok) for (const c of cerchi) if (Math.hypot(u - c.u, v - c.v) < c.r + R) { ok = false; break; }
+      if (ok) libero[i * nv + j] = 1;
+    }
+    const cella = (u, v) => [Math.round((u - U0) / passo), Math.round((v - V0) / passo)];
+    let via = null;
+    for (const sgn of [1, -1]) for (let d = 0; d < 10 && !via; d += 0.25) {
+      const [i, j] = cella(porta.u - sgn * porta.nu * (SP + 1 + d), porta.v - sgn * porta.nv * (SP + 1 + d));
+      if (i >= 0 && j >= 0 && i < nu && j < nv && libero[i * nv + j]) via = [i, j];
+    }
+    if (!via) return null;
+    const vis = new Uint8Array(nu * nv), coda = [via];
+    vis[via[0] * nv + via[1]] = 1;
+    for (let k = 0; k < coda.length; k++) {
+      const [i, j] = coda[k];
+      for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
+        if (a < 0 || b < 0 || a >= nu || b >= nv) continue;
+        const q = a * nv + b;
+        if (libero[q] && !vis[q]) { vis[q] = 1; coda.push([a, b]); }
+      }
+    }
+    const k = Math.ceil(1 / passo);
+    return edifici.filter((e) => e.porte.length && !e.porte.some(([u, v]) => {
+      const [ci, cj] = cella(u, v);
+      for (let di = -k; di <= k; di++) for (let dj = -k; dj <= k; dj++) {
+        const a = ci + di, b = cj + dj;
+        if (a >= 0 && b >= 0 && a < nu && b < nv && vis[a * nv + b]) return true;
+      }
+      return false;
+    })).map((e) => `${e.chi}@${e.porte[0].map(Math.round)}`);
+  }
+  const esamina = (P, ...resto) => {
+    const edifici = porteDi(P);
+    let c = chiuse(edifici, ...resto, 0.5);
+    if (c?.length) c = chiuse(edifici, ...resto, 0.25);
+    return { sovr: sovrapposizioni(P), senza: edifici.filter((e) => !e.porte.length).map((e) => e.chi), chiuse: c, edifici: edifici.length };
+  };
+
+  const VEGLIA = ['stalla', 'taverna', 'fabbro', 'guaritore'];
+  const tot = { luoghi: 0, sovrR: 0, sovrB: 0, senza: 0, chiuse: 0, edificiB: 0 }, mancano = {};
+  for (const seme of SEMI) {
+    const t0 = performance.now();
+    const carta = generaCarta(seme); S.fiumiFini(carta); aggiungiLuoghi(carta); S.terrenoBase(carta); aggiungiSiti(carta); aggiungiStrade(carta);
+    completaSiti(carta); aggiungiNomi(carta); aggiungiTraghetti(carta); precalcolaStrade(carta); pianteVillaggi(carta);
+    const riga = { sovrR: 0, sovrB: 0, senza: 0, chiuse: 0 };
+    for (const l of carta.luoghi) {
+      if (!l.piani?.[0]?.poligono || l.tipo === 'monastero' || (SOLO !== null && l.id !== SOLO)) continue;
+      const suolo = { getHeight: (x, z) => S.quotaFinale(carta, x + l.x, z + l.z) };
+      const amb = ambienteDelLuogo(carta, l.x, l.z, l.piani[0].q), cl = climaDelLuogo(carta, l.x, l.z);
+      const r = createRocca(suolo, l, 0, 0, cl, amb);
+      const b = l.piani.length > 1 ? createBorgo(suolo, l, 0, 0, r, cl, amb) : null;
+      const O = r.ostacoli, er = esamina(r.misure.piante, r.poligono, O.spessore, O.scatole, O.cerchi, r.porta, () => r.piano);
+      const eb = b && esamina(b.misure.piante, b.poligono, 1.4, b.scatole, [], b.porta, (u, v) => suolo.getHeight(...b.inBlocco(u, v)));
+      tot.luoghi++;
+      riga.sovrR += er.sovr.length; riga.sovrB += eb?.sovr.length ?? 0;
+      riga.senza += er.senza.length + (eb?.senza.length ?? 0);
+      riga.chiuse += (er.chiuse?.length ?? 1) + (eb ? eb.chiuse?.length ?? 1 : 0);
+      if (b) {
+        tot.edificiB += eb.edifici;
+        const tipi = new Set(b.edifici.map((e) => e.tipo)), cavalli = tipi.has('stalla') || r.edifici.some((e) => e.tipo === 'stalla' || e.tipo === 'scuderia');
+        for (const t of VEGLIA) {
+          if (t === 'guaritore' && l.classe === 'minore') continue;              // il borgo minore non lo prevede
+          if (t === 'stalla' ? !cavalli : !tipi.has(t)) mancano[`${l.classe}:${t}`] = (mancano[`${l.classe}:${t}`] ?? 0) + 1;
+        }
+      }
+      if (SOLO !== null) console.log(JSON.stringify({ luogo: l.nome, classe: l.classe, rocca: er, borgo: eb }, null, 1));
+    }
+    for (const k in riga) tot[k] += riga[k];
+    console.log(`seme ${seme}: sovrapposizioni rocca ${riga.sovrR}, borgo ${riga.sovrB}; senza porta ${riga.senza}; porte chiuse ${riga.chiuse}` +
+      ` (${((performance.now() - t0) / 1000).toFixed(0)} s)`);
+  }
+  console.log(`Totale: ${tot.luoghi} luoghi; sovrapposizioni rocca ${tot.sovrR}, borgo ${tot.sovrB}; senza porta ${tot.senza};` +
+    ` porte chiuse ${tot.chiuse}; edifici nei borghi ${tot.edificiB}`);
+  console.log('Veglia, mancanti (classe:edificio; stalla = né stalla né scuderia nel luogo):', JSON.stringify(mancano));
+  process.exit(tot.sovrR + tot.sovrB + tot.senza + tot.chiuse ? 1 : 0);
+})();
