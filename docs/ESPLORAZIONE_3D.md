@@ -6380,3 +6380,24 @@ rocca. Il borgo non conosce il passaggio della porta della rocca (lì il suo `li
 albero entra nelle capsule attorno a porte (±16 m lungo la normale, raggio 6 m), rampe e accessi (raggio 5 m) di tutti i
 luoghi del blocco (vegetazione3d.js `passaggiVietati`). Verifica in Node su 30 semi (`tools/verifica_alberi_mura.mjs`, rocche
 e borghi costruiti con una tela finta, ~70 s a seme): alberi nei passaggi 244 → 0, alberi in tutto 9 127 → 8 737.
+
+## Pianta del luogo nella minimappa (07/12/2026) — fatto, da provare
+
+Deciso dall'utente (mockup approvato dal cardine): fra le mura di un borgo, di una rocca, di una città o di un
+monastero la minimappa passa da sola alla pianta del luogo e torna al mondo, con lo zoom di prima, appena si esce.
+Villaggi no.
+
+- **Cosa mostra**: cinte (borgo e rocca contigui insieme; rocca e cortile in grigio), torri (vertici della rocca,
+  `torri` esportate da `borgo3d.js`), porte (varco e arco rosso verso fuori), vie principali e anello (niente vicoli né
+  case), piazza, rampa d'accesso tratteggiata; gli edifici nominati come segni (`SEGNI_EDIFICI` in `minimappa.js`:
+  stalla, taverna, fabbro, cappella/chiesa, sala d'armi, guaritore, palazzo, mercato, pozzo; gli altri un punto) solo
+  se scoperti; la meta dell'incarico attivo (rombo dorato, anche non scoperta); cavaliere e cavallo. Allargata: nomi
+  accanto ai segni e legenda dei segni scoperti in basso a sinistra. Titolo «Borgo/Rocca/Città/Monastero di …».
+- **Scoperta**: passando entro 25 m dalla porta dell'edificio. Si salva con la partita in `Conoscenza.edifici`
+  (`{ id del luogo: ['tipo@x,z'] }`); in Libera vale per la sessione.
+- **Zoom**: nella pianta + e − ingrandiscono l'inquadratura intera (×1, ×2, ×3 attorno al cavaliere), senza toccare lo
+  zoom del mondo. Il clic nella pianta allargata non porta in viaggio.
+- **Costo**: il controllo «dentro le mura» e le scoperte ogni 3 m di cammino (o dopo un salto); la pianta si disegna in
+  una tela in cache solo all'ingresso, a una scoperta, al cambio di meta o di zoom (1–2 ms); a ogni ridisegno solo il
+  blocco della tela, la freccia e la legenda (3–7 ms headless, ~1 FPS).
+- Monasteri: cinta e porta dal piano della Carta (`villaggio3d.js` non espone il poligono).
