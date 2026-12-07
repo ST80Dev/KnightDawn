@@ -6187,7 +6187,7 @@ torrenti ripidi la maglia da 7,8 m sbagliava fino a 10 m e il nastro, alzato sul
 - Misure (12 guadi più ripidi, main → branch): acqua sopra la riva più alta 1,8–12,5 m → 0,05–0,28 m in 11 guadi, nessun
   vertice oltre 0,3 m; nel più ripido (42637,54323, pendenza del pelo 158 %) 12,5 → 3,7 m, 209/340 → 35/720 vertici, e
   restano risalite fino a 6,6 m dove il torrente corre in una fessura sotto il riporto della strada (la maglia non la
-  disegna). Risalite oltre 0,2 m negli altri: 0–3 (main 0–2). Strade e guadi invariati (ponti 51, guadi 95, 2707 km).
+  disegna). Risalite oltre 0,2 m negli altri 11: 0–1 per guado, al più 0,38 m (main 0–2, al più 0,57 m). Strade e guadi invariati (ponti 51, guadi 95, 2707 km).
   Blocco con un guado ripido: generazione +5–20 % (dove sono le celle fini e il pelo vicino alle strade).
 
 ## Pareti lisce nelle gole e roccia a strati (05/12/2026) — fatto, misurato, da provare
