@@ -53,7 +53,21 @@ const Save = {
     if ((row.data.modalita || 'libera') !== modalita) return null;
     if ((row.data.mondo || 'generato') !== mondo) return null;
     const sc = row.data.scena || {};
-    return { label: row.label, updated_at: row.updated_at, seme: sc.seme, terreno: sc.terreno, mondo };
+    return { label: row.label, updated_at: row.updated_at, seme: sc.seme, terreno: sc.terreno, mondo,
+      nome: row.data.knight?.nome || row.player_name || null };
+  },
+
+  /**
+   * Nome (senza estensione) del file scaricato di una partita: il cavaliere e il tempo trascorso nel calendario,
+   * `<Nome>_E<era>_L<luce>_S<tempo 1–4>_G<giorno>`, es. «Arondel_E2_L3_S1_G04»; null se la partita non c'è.
+   */
+  nomeFile(modalita, mondo = 'generato') {
+    const row = this._leggi(this.slotAutosave(modalita, mondo));
+    if (!row || !row.data) return null;
+    const nome = String(row.data.knight?.nome || row.player_name || '').normalize('NFC')
+      .replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '').trim().replace(/\s+/g, '-').replace(/^\.+/, '').slice(0, 40) || 'Cavaliere';
+    const c = (typeof Calendar !== 'undefined' && Calendar.codiceDi(row.data.calendar)) || { era: 1, luce: 1, tempo: 1, giorno: 1 };
+    return `${nome}_E${c.era}_L${c.luce}_S${c.tempo}_G${String(c.giorno).padStart(2, '0')}`;
   },
 
   // Impostata dal motore 3D: () => ({ terreno, x, z, direzione }). null = nessuna scena attiva.

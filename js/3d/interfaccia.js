@@ -41,6 +41,7 @@ function _quando(iso) {
  *   seme?: string|null,                                       // precompila il campo
  *   esporta?: (modalita: string) => string|null,              // testo JSON della partita salvata, per scaricarla
  *   leggiFile?: (testo: string) => { modalita: string, row: object },  // lancia un Error se il file non va
+ *   nomeFile?: (modalita: string, mondo: string) => string|null,   // nome dei file scaricati (cavaliere e calendario)
  *   esportaMondo?: (modalita: string, mondo: string) => Promise<Blob|null>,   // file «col mondo» (partite sicure)
  *   leggiFileMondo?: (bytes: ArrayBuffer) => ({ modalita, mondo, row, conserva: () => Promise<boolean> }|null),
  *   riserve?: { [mondo: string]: { nome, label, updated_at } },  // copie di riserva delle Storie morte (fase di prova)
@@ -51,7 +52,7 @@ function _quando(iso) {
  *   letta da un file (la partita continua da lì).
  */
 export function mostraMenuAvvio(opzioni) {
-  const { partite, seme = '', esporta, leggiFile, riserve = {}, archi = null, albo = [], esportaMondo, leggiFileMondo } = opzioni;
+  const { partite, seme = '', esporta, leggiFile, riserve = {}, archi = null, albo = [], esportaMondo, leggiFileMondo, nomeFile } = opzioni;
   return new Promise((risolvi) => {
     const el = document.createElement('div');
     el.id = 'menu-avvio';
@@ -59,7 +60,7 @@ export function mostraMenuAvvio(opzioni) {
     const continua = chiavi.filter(([m, mo]) => partite[chiavePartita(m, mo)]).map(([m, mo]) => {
       const p = partite[chiavePartita(m, mo)];
       const dove = p.terreno === 'tavullia' ? 'Tavullia' : (Number.isFinite(p.seme) ? `seme ${p.seme}` : '');
-      const det = [p.label, dove, _quando(p.updated_at) && `salvata il ${_quando(p.updated_at)}`].filter(Boolean).join(' · ');
+      const det = [p.nome, p.label, dove, _quando(p.updated_at) && `salvata il ${_quando(p.updated_at)}`].filter(Boolean).join(' · ');
       const titolo = `Continua — ${MODALITA[m].nome}${mo === 'generato' ? '' : ` · ${MONDI[mo].nome}`}`;
       return `<div class="partita"><button type="button" class="continua" data-modalita="${m}" data-mondo="${mo}"><b>${_esc(titolo)}</b>`
         + `<span>${_esc(det)}</span></button>`
@@ -194,6 +195,8 @@ export function mostraMenuAvvio(opzioni) {
       fine({ modalita: 'storia', mondo: mo, nuova: false, seme: '', luogo: 'partenza', riserva: true });
     }));
     const nomeDelFile = (m, mo, estensione) => {
+      const proprio = nomeFile?.(m, mo);                 // «Arondel_E2_L3_S1_G04» (Save.nomeFile)
+      if (proprio) return `${proprio}.${estensione}`;
       const p = partite[chiavePartita(m, mo)], d = p.updated_at ? new Date(p.updated_at) : new Date();
       const due = (n) => String(n).padStart(2, '0');
       const quando = `${d.getFullYear()}${due(d.getMonth() + 1)}${due(d.getDate())}-${due(d.getHours())}${due(d.getMinutes())}`;
@@ -1255,8 +1258,10 @@ export function mostraMorte(c) {
 async function salvaConNome(blob, nomeFile) {
   if (window.showSaveFilePicker) {
     try {
+      const colMondo = /\.kdw$/i.test(nomeFile);        // file «col mondo» (partite sicure): non è JSON
       const h = await window.showSaveFilePicker({ suggestedName: nomeFile,
-        types: [{ description: 'Partita di Knight Dawn', accept: { 'application/json': ['.json'] } }] });
+        types: [colMondo ? { description: 'Partita di Knight Dawn col suo mondo', accept: { 'application/octet-stream': ['.kdw'] } }
+          : { description: 'Partita di Knight Dawn', accept: { 'application/json': ['.json'] } }] });
       const w = await h.createWritable();
       await w.write(blob);
       await w.close();

@@ -5073,6 +5073,7 @@ async function sceltaDiAvvio() {
     archi: typeof Archi !== 'undefined' ? Archi.scelte() : null,
     albo: (() => { try { return Archi.convertiAlbo(JSON.parse(localStorage.getItem('knightdawn.albo') || '[]')); } catch { return []; } })(),
     // Partite sicure, passo 2b: file «col mondo» (js/mondo/generatore.js).
+    nomeFile: (m, mondo) => Save.nomeFile(m, mondo),
     esportaMondo: (m, mondo) => { const t = Save.esporta(m, mondo); return t ? fileColMondo(t, JSON.parse(t).data?.partita) : null; },
     leggiFileMondo: (bytes) => {
       if (!eFileColMondo(bytes)) return null;
