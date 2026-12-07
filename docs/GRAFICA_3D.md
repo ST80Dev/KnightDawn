@@ -180,6 +180,10 @@ Maestro.
 
   Il ritmo è rallentato il 6/12/2026 (l'utente: «vibrano troppo velocemente»), con tutti i valori nella tabella
   `STOFFA`: col vento teso un'onda ogni ~2,5 s, in bonaccia ~7 s; raffiche che cambiano in ~28 s; meno onde lungo la stoffa.
+  Drappi sulle facciate con cornici (7/12/2026; l'utente: il drappo del palazzo era addossato e tagliato dai
+  marcapiani): appesi a una traversa in cima a un braccio che sporge dal muro (`stacco`: 0,5 m sul palazzo, 0,35 m
+  sulle case della via principale). Hanno pieghe verticali e dondolano piano (`STOFFA.staccato`); braccio e traversa
+  sono istanze delle aste. I drappi delle mura e delle porte restano addossati.
   Altezze delle aste fra 0,8 e 1,2 volte. Tele 8×6 segmenti. Chiamate invariate; +~95 triangoli per vessillo
   (rocca 598 → 601 mila nel blocco).
 

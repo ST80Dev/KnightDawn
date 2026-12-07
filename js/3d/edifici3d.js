@@ -1328,8 +1328,9 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       parti.pietra.push(prisma(q4(Rc), q4(Rc), yS, yS + 1.3));
       parti.legno.push(prisma(q4(Rs), q4(Rs), yS + 0.1, yS + 1.2));
     }
-    // Drappo con le armi (alto almeno 3 m, creaStendardi): dalla cornice dello scudo in su, sotto la gronda.
-    if (scalinata) r.stemma = { u: su(0, 0.24)[0], v: su(0, 0.24)[1], y: Math.min(yS + 3.3, r.gronda - 0.4), nu: f[0], nv: f[1], alto: 3 };
+    // Drappo con le armi (alto almeno 3 m, creaStendardi): dalla cornice dello scudo in su, sotto la gronda. Appeso a un
+    // braccio a 0,5 m dal muro (segnalazione dell'utente, 07/12/2026: addossato, i marcapiani lo tagliavano).
+    if (scalinata) r.stemma = { u: su(0, 0.02)[0], v: su(0, 0.02)[1], y: Math.min(yS + 3.3, r.gronda - 0.45), nu: f[0], nv: f[1], alto: 3, stacco: 0.5 };
     if (scalinata) {
       // Scalinata in asse: pianerottolo davanti al portale del piano nobile, rampa di gradini che scende dritta verso il
       // cortile, parapetti pieni sui due lati. I gradini sono pezzi veri (alzata ~0,2 m).

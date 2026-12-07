@@ -685,6 +685,8 @@ const STOFFA = {
   ampiezza: { bonaccia: 0.03, teso: 0.09 },  // × lunghezza della stoffa, al lembo libero
   gonfalone: { onde: [0.6, 1.6], numero: 3.0, ampiezza: [0.02, 0.045], dondolo: 0.45 },
   drappo: 0.35,                              // rad/s del drappo alle mura
+  // Drappo staccato dal muro su un braccio (facciate con cornici, 07/12/2026): pende con pieghe verticali, dondola piano.
+  staccato: { vento: 0.1, dondolo: 0.3, dondoloAmpiezza: 0.03, onde: [0.5, 1.2], ampiezza: [0.008, 0.02], pieghe: 0.04 },
 };
 const g3 = (x) => x.toFixed(3);              // numero per il GLSL
 const aggiornaTempoStoffa = () => { UNIFORMI_STOFFA.uTempoStoffa.value = (performance.now() / 1000) % 3600; };
@@ -717,6 +719,14 @@ vec3 kdStoffa(float s, float b) {
     float ph = s * ${g3(STOFFA.gonfalone.numero)} - t * mix(${g3(STOFFA.gonfalone.onde[0])}, ${g3(STOFFA.gonfalone.onde[1])}, k) + b * 1.5 + fase;
     float z = s * L * sin(be) + L * mix(${g3(STOFFA.gonfalone.ampiezza[0])}, ${g3(STOFFA.gonfalone.ampiezza[1])}, k) * s * sin(ph);
     return vec3((b - 0.5) * A, -s * L * cos(be), 0.14 + z);
+  }
+  if (forma > 3.5) {
+    // Drappo su un braccio, staccato dal muro: pieghe verticali fisse, il vento lo scosta appena e lo fa dondolare.
+    float be = k * ${g3(STOFFA.staccato.vento)} * s + ${g3(STOFFA.staccato.dondoloAmpiezza)} * sin(t * ${g3(STOFFA.staccato.dondolo)} + fase);
+    float ph = s * 2.5 - t * mix(${g3(STOFFA.staccato.onde[0])}, ${g3(STOFFA.staccato.onde[1])}, k) + b * 1.2 + fase;
+    float z = s * L * sin(be) + L * mix(${g3(STOFFA.staccato.ampiezza[0])}, ${g3(STOFFA.staccato.ampiezza[1])}, k) * s * sin(ph)
+      + A * ${g3(STOFFA.staccato.pieghe)} * sin(b * 9.42 + fase) * (0.5 + 0.5 * s);
+    return vec3((b - 0.5) * A, -s * L * cos(be), z);
   }
   // Drappo alle mura: appeso, quasi fermo; il fondo si scosta appena dal muro (mai dentro).
   float z = s * s * (0.03 + 0.06 * k) * (0.6 + 0.4 * sin(t * ${g3(STOFFA.drappo)} + fase + b * 2.5));
@@ -822,7 +832,10 @@ export function creaStendardi(punti, b) {
   const S = STENDARDO, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), U = new THREE.Vector3(1, 1, 1);
   const Y = new THREE.Vector3(0, 1, 0);
   const aste = punti.filter((p) => p.tipo === 'asta');
-  if (aste.length) {
+  // Drappi staccati dal muro (`stacco` m, sotto cornici e marcapiani): un braccio dal muro e una traversa che li regge,
+  // istanze in più delle aste (stessa chiamata).
+  const staccati = punti.filter((p) => p.tipo === 'drappo' && p.stacco > 0);
+  if (aste.length || staccati.length) {
     const H = S.asta.altezza, r = S.asta.raggio;
     const fusto = new THREE.CylinderGeometry(r * 0.7, r, H, 6);
     fusto.translate(0, H / 2, 0);
@@ -836,8 +849,8 @@ export function creaStendardi(punti, b) {
     ga.setAttribute('aTraversa', new THREE.Float32BufferAttribute(
       [...new Array(pezzi[0].attributes.position.count).fill(0), ...new Array(pezzi[1].attributes.position.count).fill(1)], 1));
     const gv = new THREE.PlaneGeometry(1, 1, ...S.seg);
-    const n = aste.length, iAsta = new Float32Array(n * 2), iForma = new Float32Array(n * 4);
-    const ia = new THREE.InstancedMesh(ga, materialeAsta(), n), iv = new THREE.InstancedMesh(gv, m.vessillo, n);
+    const n = aste.length, nl = n + staccati.length * 2, iAsta = new Float32Array(nl * 2), iForma = new Float32Array(n * 4);
+    const ia = new THREE.InstancedMesh(ga, materialeAsta(), nl), iv = n ? new THREE.InstancedMesh(gv, m.vessillo, n) : null;
     aste.forEach((p, k) => {
       const c1 = casoPunto(p, 1), c2 = casoPunto(p, 2);
       const forma = p.su === 'torre' ? 2 : p.su === 'mastio' ? 0 : c1 < 0.4 ? 1 : 0;
@@ -852,11 +865,23 @@ export function creaStendardi(punti, b) {
       const cima = p.y + H * alto - (forma === 1 ? 0.12 : 0.15);
       iv.setMatrixAt(k, M.compose(V.set(p.x, cima, p.z), Q, U));
     });
+    const X90 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2), N = new THREE.Vector3();
+    staccati.forEach((p, j) => {
+      const k = n + j * 2, yb = p.y + 0.03;
+      N.set(p.nx, 0, p.nz).normalize();
+      Q.setFromAxisAngle(Y, Math.atan2(p.nx, p.nz));
+      // Braccio: un'asta corta coricata, dal muro in fuori fino alla traversa.
+      iAsta[k * 2] = p.stacco / H; iAsta[k * 2 + 1] = 0;
+      ia.setMatrixAt(k, M.compose(V.set(p.x, yb, p.z), Q.clone().multiply(X90), U));
+      // Traversa sola (asta di altezza 0), larga quanto il drappo, all'estremità del braccio.
+      iAsta[(k + 1) * 2] = 0; iAsta[(k + 1) * 2 + 1] = (S.drappo.largo + 0.3) / (S.gonfalone[1] + 0.3);
+      ia.setMatrixAt(k + 1, M.compose(V.set(p.x + N.x * (p.stacco - 0.14), yb + 0.12, p.z + N.z * (p.stacco - 0.14)), Q, U));
+    });
     ia.geometry.setAttribute('iAsta', new THREE.InstancedBufferAttribute(iAsta, 2));
-    iv.geometry.setAttribute('iForma', new THREE.InstancedBufferAttribute(iForma, 4));
-    for (const im of [ia, iv]) { im.computeBoundingSphere(); im.boundingSphere.radius += 4; g.add(im); }
-    ia.name = 'stendardi-aste'; iv.name = 'stendardi-vessilli';
-    iv.onBeforeRender = aggiornaTempoStoffa;
+    if (iv) iv.geometry.setAttribute('iForma', new THREE.InstancedBufferAttribute(iForma, 4));
+    for (const im of [ia, iv]) { if (!im) continue; im.computeBoundingSphere(); im.boundingSphere.radius += 4; g.add(im); }
+    ia.name = 'stendardi-aste';
+    if (iv) { iv.name = 'stendardi-vessilli'; iv.onBeforeRender = aggiornaTempoStoffa; }
   }
   // Drappi: tre fasce (stemma in alto e coda in fondo a misura fissa, il campo in mezzo si allunga quanto serve).
   const perAlto = new Map();
@@ -869,7 +894,7 @@ export function creaStendardi(punti, b) {
   }
   for (const [h, lista] of perAlto) {
     // Piano 1×1 (y in alto 0,5) con le uv a tratti: le misure in metri le dà iForma nello shader.
-    const geo = new THREE.PlaneGeometry(1, 1, 3, 8);
+    const geo = new THREE.PlaneGeometry(1, 1, 6, 8);                // 6 colonne: le pieghe dei drappi staccati
     const mpx = S.drappo.largo / 64, T = TELA_DRAPPO;
     const ys = [0, T.testa * mpx / h, 1 - T.coda * mpx / h, 1], vs = [1, 1 - T.testa / T.alto, T.coda / T.alto, 0];
     const pos = geo.attributes.position, uv = geo.attributes.uv;
@@ -882,8 +907,9 @@ export function creaStendardi(punti, b) {
     const im = new THREE.InstancedMesh(geo, m.drappo, lista.length);
     const iForma = new Float32Array(lista.length * 4);
     lista.forEach((p, k) => {
-      iForma.set([3, casoPunto(p, 3) * 40, h, S.drappo.largo], k * 4);
-      im.setMatrixAt(k, M.compose(V.set(p.x, p.y, p.z), Q.setFromAxisAngle(Y, Math.atan2(p.nx, p.nz)), U));
+      const st = p.stacco > 0 ? p.stacco : 0, nn = Math.hypot(p.nx, p.nz) || 1;
+      iForma.set([st ? 4 : 3, casoPunto(p, 3) * 40, h, S.drappo.largo], k * 4);
+      im.setMatrixAt(k, M.compose(V.set(p.x + p.nx / nn * st, p.y, p.z + p.nz / nn * st), Q.setFromAxisAngle(Y, Math.atan2(p.nx, p.nz)), U));
     });
     geo.setAttribute('iForma', new THREE.InstancedBufferAttribute(iForma, 4));
     im.computeBoundingSphere();
