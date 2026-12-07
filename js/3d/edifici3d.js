@@ -229,6 +229,9 @@ export const EDIFICI = {
     senzaFinestre: true, senzaComignolo: true },
   magazzino:  { nome: 'Magazzino delle vettovaglie', largo: 10, fondo: 6, piani: 1, intonaco: false, copertura: 'coppi', senzaComignolo: true },
   lavatoio:   { nome: 'Lavatoio', largo: 7, fondo: 4.6, lavatoio: true },
+  // Fienile di campagna lungo le strade (STRADE-rete, 07/12/2026): tettoia su pali col fieno ammucchiato dentro; riparo
+  // per la notte (la porta è il lato aperto davanti).
+  fienile:    { nome: 'Fienile', largo: 8, fondo: 6, fienile: true },
   cisterna:   { nome: 'Cisterna', largo: 4.4, fondo: 4.4, cisterna: true },
   // Monastero ed eremo (M8, passo 3): le misure arrivano da chi li costruisce (`misure`), qui solo nome e materiali.
   foresteria: { nome: 'Foresteria', largo: 11, fondo: 7.5, piani: 2, intonaco: true, copertura: 'lastre' },
@@ -1840,6 +1843,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     if (E.loggia) r = loggia(c, f, E.largo, E.fondo, quota);
     else if (E.lavatoio) r = lavatoio(c, f, E, quota);
     else if (E.cisterna) r = cisterna(c, f, E, quota);
+    else if (E.fienile) r = fienileAperto(c, f, E, quota);
     else if (E.palazzo) r = palazzo(c, f, E, quota);
     else if (E.torretta) r = torretta(c, f, E, quota);
     else {
@@ -2011,6 +2015,19 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     }
     const gronda = pav + 2.9;
     tettoia(c, f, E.largo, E.fondo, gronda, pav);
+    return { pavimento: pav, gronda, colmo: gronda + b * FALDA };
+  }
+
+  /** Fienile aperto: tettoia su pali, il fieno ammucchiato nella metà dietro, un pagliaio accanto. */
+  function fienileAperto(c, f, E, quota) {
+    const s = [-f[1], f[0]], a = E.largo / 2, b = E.fondo / 2, { mn, mx } = quote(c, s, f, a, b), pav = quota ?? mn;
+    const gronda = pav + 3.6;
+    tettoia(c, f, E.largo, E.fondo, gronda, quota);
+    const ch = [c[0] - f[0] * b * 0.35, c[1] - f[1] * b * 0.35], Rf = rett(ch, s, f, a - 0.35, b * 0.6);
+    const h = 1.6 + rnd() * 0.6;
+    parti.paglia.push(segna(prisma(q4(Rf), q4(Rf), Math.min(mn, pav) - 0.2, [pav + h, pav + h * 0.9, pav + h * 1.05, pav + h * 0.95]), { muschio: 0.25 }));
+    const lato = rnd() < 0.5 ? -1 : 1;
+    pagliaio(c[0] + s[0] * lato * (a + 2.4) - f[0] * b * 0.3, c[1] + s[1] * lato * (a + 2.4) - f[1] * b * 0.3);
     return { pavimento: pav, gronda, colmo: gronda + b * FALDA };
   }
 

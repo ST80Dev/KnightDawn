@@ -20,7 +20,7 @@ import { createCastle } from './castle3d.js';
 import { createRoccaAPezzi, creaStendardi, vessilliStrada, impostaOmbraPietre } from './rocca3d.js';
 import { creaCaseCampagna, quotaFinestre, creaFuocoCampo, FUOCO_CAMPO } from './edifici3d.js';
 import { createBorgoAPezzi } from './borgo3d.js';
-import { createVillaggioAPezzi, createMonasteroAPezzi, createEremoAPezzi, createMulinoAPezzi, createCapanneAPezzi, pianoDelSito } from './villaggio3d.js';
+import { createVillaggioAPezzi, createMonasteroAPezzi, createEremoAPezzi, createMulinoAPezzi, createSosteAPezzi, TIPI_SOSTA, pianoDelSito } from './villaggio3d.js';
 import { createPassiAPezzi, luoghiDiPasso, pianoDelPasso, raggioPasso } from './passi3d.js';
 import { createRovinaAPezzi, createMisteroAPezzi } from './rovine3d.js';
 import { approdiDelBlocco, creaApprodo } from './approdi3d.js';
@@ -1024,7 +1024,7 @@ function cercaPortaVicina() {
         if (d > 1.6 || d > migliore || (dc > 0.01 && -(dx0 * cx + dz0 * cz) / dc < PORTA.rivolto)) continue;
         migliore = d;
         portaVicina = e;
-        portaLuogo = r.luogo ?? (r.sito ? { sito: r.sito } : null);
+        portaLuogo = r.luogo ?? (e.sito ? { sito: e.sito } : r.sito ? { sito: r.sito } : null);
         continue;
       }
       const ex = st.x - p.x, ez = st.z - p.z, d = Math.hypot(ex, ez);
@@ -1033,7 +1033,7 @@ function cercaPortaVicina() {
       if (-(dx0 * p.nx + dz0 * p.nz) < PORTA.rivolto) continue;        // rivolto verso la porta
       migliore = d;
       portaVicina = e;
-      portaLuogo = r.luogo ?? (r.sito ? { sito: r.sito } : null);
+      portaLuogo = r.luogo ?? (e.sito ? { sito: e.sito } : r.sito ? { sito: r.sito } : null);
     }
   }
   if (!_invitoPorta) _invitoPorta = avvisoHud('', 'messaggio');
@@ -4712,10 +4712,11 @@ function* costruisciVillaggi(cx, cz, ter, quotaOrizzonte = null) {
       return Number.isFinite(h) ? h : quotaFinale(carta, x + cx, z + cz);
     },
   };
-  const capanne = [];                       // capanne dei pastori del blocco: un oggetto solo (createCapanneAPezzi)
+  // Capanne dei pastori, casali, fienili, cappelle, fonti, osterie del blocco: un oggetto solo (createSosteAPezzi).
+  const soste = [];
   for (const s of carta?.siti ?? []) {
-    if (s.tipo === 'capanna') {
-      if (Math.abs(s.x - cx) <= half + raggioSito(s) + 50 && Math.abs(s.z - cz) <= half + raggioSito(s) + 50) capanne.push(s);
+    if (s.tipo === 'capanna' || TIPI_SOSTA.has(s.tipo)) {
+      if (Math.abs(s.x - cx) <= half + raggioSito(s) + 50 && Math.abs(s.z - cz) <= half + raggioSito(s) + 50) soste.push(s);
       continue;
     }
     const eremo = s.tipo === 'eremo', rovina = s.tipo === 'rovina' || s.tipo === 'abbandonato';
@@ -4729,7 +4730,7 @@ function* costruisciVillaggi(cx, cz, ter, quotaOrizzonte = null) {
     else out.push(eremo ? yield* createEremoAPezzi(suoloSiti, s, x, z, carta)
       : yield* createVillaggioAPezzi(suoloSiti, s, x, z, carta, cx, cz));
   }
-  if (capanne.length) out.push(yield* createCapanneAPezzi(suoloSiti, capanne, cx, cz, carta));
+  if (soste.length) out.push(yield* createSosteAPezzi(suoloSiti, soste, cx, cz, carta));
   // Luoghi di passo (passi3d.js): segno dei valichi, posti di guardia, ospizi, accampamenti; un oggetto solo per blocco.
   const passi = [...luoghiDiPasso(carta), ...accampamentiAssedio()].filter((l) => Math.abs(l.x - cx) <= half + raggioPasso(l) + 50 && Math.abs(l.z - cz) <= half + raggioPasso(l) + 50);
   if (passi.length) out.push(yield* createPassiAPezzi(suoloMondo, passi, cx, cz, carta));
@@ -6768,8 +6769,8 @@ function aggiornaPannello(now) {
           + ` ${r.misure.edifici} edifici, ${r.misure.oggetti} oggetti, ${fmt(r.misure.triangoli)} triangoli`;
       }
       for (const r of villaggi) {
-        if (r.tipo === 'capanne') {
-          testo += `\ncapanne dei pastori: ${r.misure.case}, ${r.misure.chiamate} chiamate, ${fmt(r.misure.triangoli)} triangoli`;
+        if (r.tipo === 'soste') {
+          testo += `\ncapanne e luoghi lungo le strade: ${r.misure.soste}, ${r.misure.chiamate} chiamate, ${fmt(r.misure.triangoli)} triangoli`;
           continue;
         }
         const o = r.sito ?? r.luogo;
