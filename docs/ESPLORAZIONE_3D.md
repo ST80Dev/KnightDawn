@@ -5199,9 +5199,11 @@ raggio + metà carreggiata + banchina + 4 m (o 12 m in più), all'asciutto anche
 Carta e minimappa: i luoghi minori (`SITI_MINORI`) solo da vicino, come le capanne; l'osteria sempre.
 
 Misure su 30 semi (570549 e 1–29), strade fini (Node, `precalcolaStrade`), prima → dopo:
-- rocca → primo villaggio per strada: mediana per seme 5,5–7,8 → 2,9–4,1 km (mediana delle mediane 6,5 → 3,4); p90
-  11,3 → 6,7 km; rocche oltre 5 km 708 → 230 su 995. Restano lontane le rocche molto più in alto dei villaggi possibili
-  (la strada deve salire) e quelle fra rocce senz'acqua (nessun villaggio ammesso).
+- rocca → primo villaggio per strada: mediana per seme 5,5–7,8 → 2,7–3,8 km (mediana delle mediane 6,5 → 3,4); p90
+  11,3 → 6,3 km; massimo per seme (mediana) 15,7 → 9,3 km; rocche oltre 5 km 708 → 201 su 995. Restano lontane le rocche
+  molto più in alto dei villaggi possibili (la strada deve salire). Dove nessun villaggio ha acqua dolce a portata (la
+  partenza del seme 570549, fra rocce e mare: 21 km di strada dal primo villaggio) un villaggio «del pozzo» senza la regola
+  dell'acqua (`pozzo: true`), scelta di giocabilità.
 - punto di strada → luogo più vicino (km di strada): massimo per seme 8,8–56,8 → 0,8–4,8 (mediana 17,2 → 0,8); p95
   4,3–8,1 → 0,5–0,6; punti oltre 1 km 57–68 % → 0–0,3 %. Un luogo ogni ~1,5 km di strada.
 - nuovi siti per mondo: casali 542–674 lungo le strade + 51–86 nel contado, fienili 331–427, fonti 262–448, cappelle
