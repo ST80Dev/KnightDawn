@@ -620,12 +620,15 @@ html, body {
 #menu-avvio .impostazioni .riga { margin-bottom: 0; }
 
 /* ── Avvisi a sinistra (js/3d/avvisi.js): pagina di libro con segnalibri; compattata in alto ── */
-.avvisi { position: fixed; top: 14px; left: 16px; z-index: 8; font-family: var(--kd-testo); color: #3a2612; }
+.avvisi { position: fixed; top: 14px; left: 16px; z-index: 8; font-family: var(--kd-testo); color: #3a2612;
+  display: flex; flex-direction: column; width: max-content; }
+/* La larghezza la dà la fila dei segnalibri: pagina e riga compattata la riempiono senza allargarla (width 0, min 100%). */
+.avvisi > .libro, .avvisi > .ridotto { width: 0; min-width: 100%; box-sizing: border-box; }
 .avvisi[hidden] { display: none; }
 .avvisi .libro { display: none; align-items: flex-start; }
 .avvisi.aperto .libro { display: flex; }
 .avvisi.aperto .ridotto { display: none; }
-.avvisi .pagina { width: 420px; max-height: 75vh; box-sizing: border-box; display: flex; flex-direction: column;
+.avvisi .pagina { width: 100%; max-height: 75vh; box-sizing: border-box; display: flex; flex-direction: column;
   background: linear-gradient(90deg, #d9c597 0%, #f1e3bf 8%, #f4e8c8 60%, #ead9b0 100%); border: 1px solid #7a5a2a;
   border-left: 10px solid #4a1c0c; border-radius: 2px 6px 6px 2px;
   box-shadow: 0 10px 28px rgba(0, 0, 0, .55), inset 0 0 40px rgba(120, 80, 30, .25); }
@@ -649,18 +652,20 @@ html, body {
   border-top: 1px solid rgba(122, 90, 42, .45); font: italic 14px var(--kd-testo); color: #5a4226; }
 .avvisi .scrittoio-link { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 .avvisi .scrittoio-link:hover { color: var(--kd-rubrica); }
-/* Segnalibri: nastri di cuoio sul bordo destro, l'estremo frastagliato come un libro vecchio; quello aperto color pagina. */
-.avvisi .segnalibri { display: flex; flex-direction: column; gap: 6px; padding-top: 22px; margin-left: -1px; }
-.avvisi .segnalibri button { position: relative; width: 44px; height: 104px; padding: 0 0 0 4px; cursor: pointer; border: 0;
-  writing-mode: vertical-rl; font: 700 12px var(--kd-titolo); letter-spacing: .14em; text-transform: uppercase; color: #f3d98c;
-  background: linear-gradient(90deg, #5a2210, #8b3a1a 70%, #7a3216); border-radius: 0 9px 13px 0 / 0 14px 8px 0;
-  clip-path: polygon(0 0, 86% 0, 97% 6%, 93% 19%, 100% 33%, 95% 48%, 100% 63%, 94% 78%, 99% 92%, 88% 100%, 0 100%); }
-.avvisi .segnalibri button.su { width: 52px; color: var(--kd-rubrica); background: linear-gradient(90deg, #ead9b0, #f4e8c8 60%, #e6d2a2); }
-.avvisi .segnalibri button:hover:not(.su) { color: #fff3cf; background: linear-gradient(90deg, #6a2a12, #a24a22 70%, #8b3a1a); }
-.avvisi .segnalibri button.nuovo::after { content: ''; position: absolute; left: 7px; top: 8px; width: 9px; height: 9px; border-radius: 50%;
+/* Segnalibri: una fila di nastri di cuoio sopra la pagina, sempre nello stesso posto (aperto e compattato); quello aperto
+   color pagina, attaccato al bordo superiore. */
+.avvisi .segnalibri { display: flex; gap: 4px; padding-left: 12px; align-items: flex-end; height: 32px; }
+.avvisi .segnalibri button { position: relative; height: 27px; padding: 3px 13px 0; cursor: pointer; border: 0;
+  font: 700 12px var(--kd-titolo); letter-spacing: .12em; text-transform: uppercase; color: #f3d98c;
+  background: linear-gradient(0deg, #6a2a12, #8b3a1a 70%, #7a3216); border-radius: 9px 11px 0 0 / 12px 7px 0 0;
+  clip-path: polygon(0 22%, 4% 3%, 14% 11%, 30% 1%, 47% 10%, 64% 0, 80% 12%, 93% 4%, 100% 22%, 100% 100%, 0 100%);
+  box-shadow: 0 -2px 6px rgba(0, 0, 0, .35); }
+.avvisi .segnalibri button.su { height: 32px; color: var(--kd-rubrica); background: linear-gradient(0deg, #f1e3bf, #e2cf9f); }
+.avvisi .segnalibri button:hover:not(.su) { color: #fff3cf; background: linear-gradient(0deg, #7a3418, #a24a22); }
+.avvisi .segnalibri button.nuovo::after { content: ''; position: absolute; right: 5px; top: 7px; width: 8px; height: 8px; border-radius: 50%;
   background: #e0702a; box-shadow: 0 0 0 2px #4a1c0c; }
-/* Compattato: una riga in alto, i segnalibri pendono sotto. */
-.avvisi .ridotto { width: 420px; }
+/* Compattato: sotto i segnalibri una riga con l'ultima voce. */
+
 .avvisi .ridotto .riga { height: 46px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 0 5px 0 14px; cursor: pointer;
   background: linear-gradient(180deg, #f1e3bf, #e2cf9f); border: 1px solid #7a5a2a; border-left: 10px solid #4a1c0c; border-radius: 2px 6px 6px 2px;
   box-shadow: 0 6px 16px rgba(0, 0, 0, .5); }
@@ -672,19 +677,10 @@ html, body {
   font: 600 13px var(--kd-titolo); letter-spacing: .03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .avvisi .richiamo[hidden] { display: none; }
 .avvisi .richiamo:hover { background: #f1e3bf; }
-.avvisi .segnalibri-sotto { display: flex; gap: 4px; padding-left: 14px; align-items: flex-start; }
-.avvisi .segnalibri-sotto button { position: relative; height: 26px; padding: 0 11px 3px; cursor: pointer; border: 0;
-  font: 700 11px var(--kd-titolo); letter-spacing: .12em; text-transform: uppercase; color: #f3d98c;
-  background: linear-gradient(180deg, #6a2a12, #8b3a1a 70%, #7a3216); border-radius: 0 0 11px 8px / 0 0 7px 12px;
-  clip-path: polygon(0 0, 100% 0, 100% 78%, 93% 96%, 80% 88%, 64% 100%, 47% 90%, 30% 99%, 14% 89%, 4% 97%, 0 80%); }
-.avvisi .segnalibri-sotto button.su { height: 30px; color: var(--kd-rubrica); background: linear-gradient(180deg, #e2cf9f, #f4e8c8); }
-.avvisi .segnalibri-sotto button:hover:not(.su) { color: #fff3cf; background: linear-gradient(180deg, #7a3418, #a24a22); }
-.avvisi .segnalibri-sotto button.nuovo::after { content: ''; position: absolute; right: 5px; top: 4px; width: 8px; height: 8px; border-radius: 50%;
-  background: #e0702a; box-shadow: 0 0 0 2px #4a1c0c; }
 .scrittoio .sezioni button.nuovo::after { content: ''; position: absolute; right: -3px; top: -3px;
   width: 9px; height: 9px; border-radius: 50%; background: #c0301c; box-shadow: 0 0 0 1.5px #f3d98c; }
 body.con-avvisi #fps { top: 128px; }                     /* il pannello F3 sotto il libro compattato… */
-body.con-avvisi.avvisi-aperti #fps { top: 8px; left: 510px; }   /* …o accanto alla pagina aperta */
+body.con-avvisi.avvisi-aperti #fps { top: 8px; left: 600px; }   /* …o accanto alla pagina aperta (larga quanto i segnalibri) */
 
 /* Scrittoio diviso in sezioni (le stesse linguette degli avvisi) */
 .scrittoio .sezioni { grid-column: 1 / -1; display: flex; gap: 6px; }

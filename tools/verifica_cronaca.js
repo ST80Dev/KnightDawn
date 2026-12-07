@@ -51,6 +51,11 @@ const SOGLIE = { viveMinime: 0.6, quotaMassima: 0.4, quotaCrescita: 2.3, crescit
         const tg = performance.now();
         fatti.push(...C.avanzaCronaca(s, carta, f, g));
         giroMax = Math.max(giroMax, performance.now() - tg);
+        // Persone di rilievo vive (signori ed eredi): nomi tutti diversi nel mondo (07/12/2026, «Chi è chi»).
+        const nomi = Object.values(s.casate).filter((c) => c.viva !== false).flatMap((c) => [c.signore?.nome, c.erede?.nome]).filter(Boolean);
+        if (new Set(nomi).size !== nomi.length && !errori.some((e) => e.startsWith('nomi ripetuti'))) {
+          errori.push(`nomi ripetuti fra signori ed eredi al giorno ${g}: ${nomi.filter((n, i) => nomi.indexOf(n) !== i).join(', ')}`);
+        }
       }
       // La vista viva (quella che usa il gioco) dice le stesse cose dello stato.
       const tv = performance.now(), v = C.vistaCronaca(f, s, carta);

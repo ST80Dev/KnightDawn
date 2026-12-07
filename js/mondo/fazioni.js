@@ -8,9 +8,9 @@
 // VERSIONE_GENERATORE): una per rocca di classe «maggiore» o «casata»; se sono meno di FAZIONI.minimoCasate, le rocche
 // minori più lontane dalle sedi diventano sedi anche loro. Ogni altra rocca minore è vassalla della sede più vicina.
 // Città e monasteri restano fuori (comuni e ordini: passo 4).
-// La casata della rocca di partenza ha il nome di `vegliaNomeCasata(seme)` (js/data/events_veglia.js): stessa lista,
-// stesso indice, così il nome visto nella Veglia non cambia. Gli id (`casata.<id della sede>`) restano quelli
-// dell'anticipo del 29/11: la reputazione salvata vale ancora.
+// Ogni casata si chiama dalla sua sede («Casata di Wintby», 07/12/2026); la Veglia legge il nome della casata di partenza
+// da qui (main.js nomeCasata; `vegliaNomeCasata` resta solo per i mondi senza casate). Gli id (`casata.<id della
+// sede>`) restano quelli dell'anticipo del 29/11: la reputazione salvata vale ancora.
 
 import { reteViaggio, VIAGGIO_CARTA } from './viaggio.js';
 
@@ -21,12 +21,33 @@ export const NOMI_CASATE = [
 ];
 export const CARATTERI = ['ambiziosa', 'prudente', 'pia', 'avida', 'crudele', 'onorevole'];
 // Nomi propri dei signori (registro anglo-fantasy del GDD §2).
+// Le persone di rilievo vive (signori ed eredi) hanno nomi tutti diversi nel mondo (07/12/2026, «Chi è chi»): liste
+// lunghe, e nomeUnico salta quelli già portati.
 export const NOMI_SIGNORI = [
   'Aldwin', 'Berold', 'Cedric', 'Dorian', 'Edmund', 'Falric', 'Godric', 'Harlan', 'Ivor', 'Jocelin', 'Kenric', 'Leofric',
   'Merek', 'Osric', 'Percival', 'Randall', 'Sigmund', 'Tristan', 'Ulric', 'Wystan', 'Alaric', 'Bertrand', 'Conrad',
   'Drogo', 'Everard', 'Gervase', 'Hamond', 'Lambert', 'Odo', 'Roderick', 'Theobald', 'Walter',
+  'Anselm', 'Baldric', 'Cuthbert', 'Eustace', 'Fulbert', 'Gilbert', 'Hugo', 'Ingram', 'Lothar', 'Mauger', 'Norbert',
+  'Oswin', 'Piers', 'Reynard', 'Simeon', 'Thurstan', 'Urien', 'Waleran', 'Aymer', 'Brice', 'Corwen', 'Eadric',
+  'Geoffrey', 'Humbert', 'Jorund', 'Mabon', 'Roland', 'Stephen', 'Tancred', 'Wulfric',
 ];
-export const NOMI_SIGNORE = ['Adela', 'Brunhild', 'Cecily', 'Edith', 'Isolde', 'Matilda', 'Rohesia', 'Sybil'];
+export const NOMI_SIGNORE = ['Adela', 'Brunhild', 'Cecily', 'Edith', 'Isolde', 'Matilda', 'Rohesia', 'Sybil',
+  'Aveline', 'Beatrix', 'Clemence', 'Eleanor', 'Gisela', 'Hawise', 'Ida', 'Joanna', 'Lucia', 'Margery', 'Nesta', 'Oriel',
+  'Petronel', 'Rosamund', 'Sabine', 'Theda', 'Ursula', 'Wenna', 'Agnes', 'Elfrida', 'Gunnora', 'Mirela'];
+/**
+ * Un nome dalla lista `nomi` scelto da `r` in [0, 1), che nessuno in `usati` porta già (lo aggiunge). Se la lista è
+ * finita, il nome con un ordinale («Theobald II»).
+ */
+export function nomeUnico(nomi, r, usati) {
+  const i0 = Math.floor(r * nomi.length);
+  for (let k = 1; k < 10; k++) {
+    for (let j = 0; j < nomi.length; j++) {
+      const n = nomi[(i0 + j) % nomi.length] + (k === 1 ? '' : ` ${['', '', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'][k]}`);
+      if (!usati.has(n)) { usati.add(n); return n; }
+    }
+  }
+  return nomi[i0];
+}
 
 // Blasoni: due smalti secondo la regola araldica (un metallo e un colore) e una figura. Le figure sono tracciati SVG
 // in un riquadro 100×120 (lo scudo), usati dal diario (SVG) e dal passo 2 (Path2D su canvas, stesso testo).
@@ -511,8 +532,11 @@ function assegnaSoprannomi(casate, carta, seme) {
       ?? { testo: `della Terra ${c.id}`, testa: 'Terra', g: 'f', n: 's', agg: null, forma: 'ultima' };
     usati.add(scelto.testo);
     c.soprannome = scelto;
-    c.cognome = c.nome.replace(/^Casata /, '');
-    c.detti = `${c.cognome}, detti ${scelto.testo}`;
+    // «Casata di Wintby»: cognome «Wintby» (i Wintby), detti «Quelli di Wintby, detti della…»; i mondi di prima tengono il
+    // nome di famiglia («Durenhall, detti della…»).
+    const diSede = /^Casata di /.test(c.nome);
+    c.cognome = c.nome.replace(/^Casata (di )?/, '');
+    c.detti = `${diSede ? `Quelli di ${c.cognome}` : c.cognome}, detti ${scelto.testo}`;
   }
 }
 
@@ -643,7 +667,10 @@ export function datiCasate(carta) {
     .sort((a, b) => caso(`${seme}:nome:${a}`) - caso(`${seme}:nome:${b}`));
   const casate = [...sedi, ...promosse].map((s) => ({
     id: `casata.${s.id}`,
-    nome: 'Casata ' + NOMI_CASATE[s === sedePartenza ? iPartenza : liberi.shift() ?? iPartenza],
+    // La casata prende il nome dalla sua sede (richiesta dell'utente, 07/12/2026): «Casata di Wintby». Il nome di famiglia
+    // della lista resta solo se la sede non ha nome.
+    nome: (() => { const fam = NOMI_CASATE[s === sedePartenza ? iPartenza : liberi.shift() ?? iPartenza];
+      return s.nome ? `Casata di ${s.nome}` : `Casata ${fam}`; })(),
     carattere: CARATTERI[Math.floor(caso(`${seme}:carattere:${s.id}`) * CARATTERI.length)],
     sede: s.id, nomeSede: s.nome ?? null, rocche: [s.id], x: s.x, z: s.z, classe: s.classe, partenza: s === sedePartenza,
     unione: null,
@@ -789,10 +816,11 @@ export function datiCasate(carta) {
     }));
   }
 
-  // Signori: nome proprio dal seme; il titolo dice il rango (re, duca, capo della lega, signore).
+  // Signori: nome proprio dal seme, uno diverso per ognuno; il titolo dice il rango (re, duca, capo della lega, signore).
+  const nomiPresi = new Set();
   for (const c of casate) {
     const donna = caso(`${seme}:donna:${c.id}`) < 0.15;
-    const proprio = pesca(donna ? NOMI_SIGNORE : NOMI_SIGNORI, `${seme}:signore:${c.id}`);
+    const proprio = nomeUnico(donna ? NOMI_SIGNORE : NOMI_SIGNORI, caso(`${seme}:signore:${c.id}`), nomiPresi);
     const u = unioni.find((x) => x.capo === c.id);
     const titolo = u ? (u.tipo === 'regno' ? (donna ? 'regina' : 're') : u.tipo === 'ducato' ? (donna ? 'duchessa' : 'duca')
       : (donna ? 'signora' : 'signore')) : (donna ? 'signora' : 'signore');
