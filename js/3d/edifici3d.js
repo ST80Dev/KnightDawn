@@ -1328,8 +1328,9 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       parti.pietra.push(prisma(q4(Rc), q4(Rc), yS, yS + 1.3));
       parti.legno.push(prisma(q4(Rs), q4(Rs), yS + 0.1, yS + 1.2));
     }
-    // Drappo con le armi (alto almeno 3 m, creaStendardi): dalla cornice dello scudo in su, sotto la gronda.
-    if (scalinata) r.stemma = { u: su(0, 0.24)[0], v: su(0, 0.24)[1], y: Math.min(yS + 3.3, r.gronda - 0.4), nu: f[0], nv: f[1], alto: 3 };
+    // Drappo con le armi (alto almeno 3 m, creaStendardi): dalla cornice dello scudo in su, sotto la gronda. Appeso a un
+    // braccio a 0,5 m dal muro (segnalazione dell'utente, 07/12/2026: addossato, i marcapiani lo tagliavano).
+    if (scalinata) r.stemma = { u: su(0, 0.02)[0], v: su(0, 0.02)[1], y: Math.min(yS + 3.3, r.gronda - 0.45), nu: f[0], nv: f[1], alto: 3, stacco: 0.5 };
     if (scalinata) {
       // Scalinata in asse: pianerottolo davanti al portale del piano nobile, rampa di gradini che scende dritta verso il
       // cortile, parapetti pieni sui due lati. I gradini sono pezzi veri (alzata ~0,2 m).
@@ -1902,6 +1903,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       parti.legno.push(prisma(q4(R2), q4(R2), y + 0.1, y + 0.22));
     }
     const porta = { u: u + f[0] * (E.fondo / 2 + 0.6), v: v + f[1] * (E.fondo / 2 + 0.6), fu, fv };
+    if (E.lavatoio || E.cisterna) porta.tondo = { u, v, r: Math.max(E.largo, E.fondo) / 2 };   // aperti: da ogni lato
     edifici.push({ tipo, nome: E.nome, porta, largo: E.largo, fondo: E.fondo, piani: E.piani });
     const largo = E.largo + (E.recinto ? E.recinto + 1 : 0) * 2 + (E.tettoia ? E.tettoia + 0.4 : 0) * 2;
     return { largo, fondo: E.fondo, pavimento: r.pavimento, gronda: r.gronda, colmo: r.colmo, stemma: r.stemma };
@@ -2011,7 +2013,8 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     const Rt = rett([u, v], [1, 0], [0, 1], 1.15, 0.08);
     parti.legno.push(prisma(q4(Rt), q4(Rt), h0 + 2.4, h0 + 2.55));
     scatole.push({ cu: u, cv: v, au: 1, av: 0, hl: 1.25, hw: 1.25 });
-    edifici.push({ tipo: 'pozzo', nome: 'Pozzo', porta: { u: u, v: v + 1.6, fu: 0, fv: 1 } });
+    // tondo: si usa da ogni lato (main.js, cercaPortaVicina): centro e raggio della vera.
+    edifici.push({ tipo: 'pozzo', nome: 'Pozzo', porta: { u: u, v: v + 1.6, fu: 0, fv: 1, tondo: { u, v, r: 1.2 } } });
   }
 
   /**
@@ -2088,7 +2091,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     parti.legno.push(prisma(q4(Rg), q4(Rg), terreno(...cg) - 0.05, terreno(...cg) + 0.45));
     scatole.push({ cu: u, cv: v, au: s[0], av: s[1], hl: 1.15, hw: 0.6 });
     scatole.push({ cu: pt(lato * 1.6, 0.25)[0], cv: pt(lato * 1.6, 0.25)[1], au: s[0], av: s[1], hl: 0.35, hw: 0.65, cima: h0 + 0.5 });
-    posti.push({ tipo: 'banco', u, v, fu, fv });
+    posti.push({ tipo: 'banco', u, v, fu, fv, merce });                                 // merce: per il mercante (main.js)
   }
 
 
@@ -2402,6 +2405,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     for (const e of edifici) {
       const p = e.porta;
       Object.assign(p, { x: X(p.u, p.v), z: Z(p.u, p.v), nx: ux * p.fu - uz * p.fv, nz: uz * p.fu + ux * p.fv });
+      if (p.tondo) Object.assign(p, { cx: X(p.tondo.u, p.tondo.v), cz: Z(p.tondo.u, p.tondo.v), raggio: p.tondo.r });
     }
     // Diagnostica (prove): porte la cui soglia sta più di 40 cm sopra il terreno davanti, e il distacco massimo.
     let porteAlte = 0, distaccoMax = 0, porteAlteV = 0, distaccoMaxV = 0;

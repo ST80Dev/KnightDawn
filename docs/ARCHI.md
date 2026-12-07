@@ -247,6 +247,11 @@ Una storia scritta di ciò che è successo, da rileggere quando si riprende la p
   serve due casate in guerra fra loro. Un capitolo si chiude se il Tempo ha peso ≥ 9, altrimenti si fonde col successivo.
   Lunghezza misurata: ~180 parole in media nei capitoli con fatti, fino a ~300 nei più ricchi (la cronaca produce
   pochi fatti grandi per Tempo, soprattutto razzie: più lunghi vorrebbe dire riempire).
+- **Proemio** (chiesto dall'utente, 7/12/2026): la prima pagina, solo nelle Storie nuove, scritta all'inizio della
+  Veglia e aperta da sola (gioco fermo finché non si chiude); poi resta nel libro, prima di «Come stavano le cose». Nomi
+  veri della partita (cavaliere, età, borgo, casata col soprannome, Tempo), ~280 parole in sei paragrafi a due varianti:
+  il regno, la Carta e la strada, la gente, forza e riposo e oro, il tempo che scorre. Nessuna istruzione esplicita.
+  I capitoli si numerano dal primo racconto: proemio, apertura e «Prima di queste pagine» non hanno numero.
 - **Salvataggio**: solo gli appunti (al più 24 per capitolo) e le varianti usate; la prosa si riscrive uguale a ogni
   lettura. Misurato: 2–4 KB per Luce.
 - **Dove si legge**: diario, sezione «Libro» (tasto 0), dal capitolo più recente; «Leggi il libro» nell'epilogo e alla

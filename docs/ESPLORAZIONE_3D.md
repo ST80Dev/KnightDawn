@@ -4319,6 +4319,14 @@ lontano; false se non c'è più); `carri.esito(id)` → 'in viaggio' | 'arrivato
 L'arrivo a una rocca o a un villaggio lo toglie comunque: è la fine della scorta. Provato in Node: un carro trattenuto
 resta vivo con il cavaliere a 7 km e dopo un riposo, e arriva dopo 2 ore di Scena.
 
+**Carri dei villaggi** (07/12/2026, richiesta dell'utente: «le strade attorno ai villaggi sono quasi vuote»): sulle
+rotte che toccano un villaggio o gli passano entro 500 m c'è un secondo orario (`CARRI.vicinoVillaggio`: una partenza
+ogni 1200 s per verso; carro 35 %, carretto 40 %, buoi 25 %), i cui veicoli nascono solo entro 500 m da un villaggio e
+poi vanno per la loro strada come gli altri (stesse regole: `CORSIA`, scansa, fermate). Il resto della rete non cambia.
+Misure (seme 570549, Node, 8 villaggi più collegati, 20 minuti di giorno): veicoli entro 500 m in media da 0,9 a 3,8;
+aggiornamento medio da 0,08 a 0,16 ms, peggiore da 2,0 a 3,2 ms. Headless vicino a `95122,29500`: da 1 a 3 veicoli vivi;
+in vista uno in più = +5 chiamate, +3,2 mila triangoli.
+
 **Parte centrale della carreggiata** (05/12/2026, richiesta dell'utente: «sembrano nell'erba»): `CORSIA` = 0,35 in
 `carri3d.js`. La ruota esterna dei veicoli e i viandanti stanno entro il 35 % della larghezza dal centro, ciascuno sul suo
 lato: 2,45 m sulla maestra, 1,58 sulla carrareccia (dove i carri vanno quasi al centro). Misura in Node (seme 570549,
@@ -6353,6 +6361,12 @@ su tutto il mondo (enorme, e gli interni di rocche e borghi si costruiscono al m
   controllo. Ora `posizionaAccanto` vuole un posto libero e raggiungibile (linea libera fino al cavaliere); se i posti
   vicini non vanno, cerca a spirale con otto orientamenti. In sella il cavaliere si posa dove c'è posto per il cavallo.
 - **Controllo dopo la posa** (`controllaPosa`): se qualcosa resta incastrato, ricerca da capo; i conti in `kd.pose`.
+
+**Passaggi (07/12/2026).** Segnalato dall'utente a Wilfield (78793,72492): un albero del borgo davanti alla porta della
+rocca. Il borgo non conosce il passaggio della porta della rocca (lì il suo `liberoAlberi` dava 4,5 m liberi). Ora nessun
+albero entra nelle capsule attorno a porte (±16 m lungo la normale, raggio 6 m), rampe e accessi (raggio 5 m) di tutti i
+luoghi del blocco (vegetazione3d.js `passaggiVietati`). Verifica in Node su 30 semi (`tools/verifica_alberi_mura.mjs`, rocche
+e borghi costruiti con una tela finta, ~70 s a seme): alberi nei passaggi 244 → 0, alberi in tutto 9 127 → 8 737.
 
 ## Pianta del luogo nella minimappa (07/12/2026) — fatto, da provare
 

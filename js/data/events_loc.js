@@ -1099,3 +1099,67 @@ Events.register({
     { text: 'Ringraziare e proseguire', effects: [], reply: 'La serva riprende a tirare su la corda.' },
   ],
 });
+
+// ─── Banchi del mercato: le richieste dei mercanti (js/data/mercato.js; main.js parlaAlMercato) ──────────────────────
+// kind 'porta' con porte ['banco'] (tutti i banchi) o ['banco.<merce>'] (frutta, pane, sacchi, stoffe, vasi): escono
+// parlando al mercante di un banco, al più una volta al giorno per banco (MERCATO.richiesta), solo dopo la Veglia.
+Events.register({
+  id: 'porta.banco.ladruncolo', kind: 'porta', where: { porte: ['banco'] }, cooldown: 24,
+  title: 'Al ladro!',
+  text: 'Mentre il mercante ti parla, un ragazzino magro allunga la mano sul banco, afferra qualcosa e scatta fra la folla. «Al ladro! Fermatelo, cavaliere!»',
+  options: [
+    { text: 'Corrergli dietro', effects: [{ type: 'forza', delta: -8 },
+      _ecCaso(0.55, { testo: 'Lo acciuffi per il colletto in fondo al vicolo. Il mercante riprende la sua roba e ti mette in mano due monete.', effects: [{ type: 'oro', delta: 2 }] },
+        { testo: 'Sparisce fra due carri. Torni a mani vuote, col fiato corto.' })],
+      reply: 'Ti butti fra la gente.' },
+    { text: 'Lasciarlo andare: ha fame', effects: [{ type: 'volonta', delta: 3 }], reply: 'Il mercante ti guarda male. «La fame ce l\'ho anch\'io.»' },
+  ],
+});
+
+Events.register({
+  id: 'porta.banco.consegna', kind: 'porta', where: { porte: ['banco'] }, cooldown: 32,
+  title: 'Una consegna',
+  text: '«Siete diretto fuori dal borgo? La locanda del villaggio qui vicino aspetta la sua merce da due giorni, e io non posso lasciare il banco. Vi pago la strada.»',
+  options: [
+    { text: 'Portare la merce (un\'ora di cammino)', effects: [{ type: 'tempo', minuti: 60 }, { type: 'forza', delta: -6 }, { type: 'oro', delta: 2 }],
+      reply: 'Il locandiere conta i pezzi, borbotta, e ti offre un bicchiere. Il mercante ti aveva già pagato.' },
+    { text: 'Non è la vostra strada', effects: [], reply: '«Pazienza. Aspetterà ancora.»' },
+  ],
+});
+
+Events.register({
+  id: 'porta.banco.bilancia', kind: 'porta', where: { porte: ['banco'] }, cooldown: 48,
+  title: 'La bilancia del vicino',
+  text: 'Il mercante abbassa la voce. «Il mio vicino di banco ha la bilancia truccata: pesa una libbra e ne dà tre quarti. A me nessuno crede. A un cavaliere sì.»',
+  options: [
+    { text: 'Pesare davanti a tutti la merce del vicino', effects: [_ecCaso(0.7, { testo: 'La bilancia mente, e lo vedono tutti. Il vicino paga la multa alla guardia e ti maledice a mezza voce.', effects: [{ type: 'onore', delta: 1 }] },
+      { testo: 'La bilancia è giusta. Il vicino ride, la gente ride. Il mercante si fa piccolo dietro il banco.', effects: [{ type: 'volonta', delta: -4 }] })],
+      reply: 'Prendi una libbra di fave dal banco del vicino e chiedi la bilancia della guardia.' },
+    { text: 'Non immischiarsi', effects: [], reply: '«Lo sapevo», mormora il mercante.' },
+  ],
+});
+
+Events.register({
+  id: 'porta.banco.debitore', kind: 'porta', where: { porte: ['banco'] }, cooldown: 40,
+  title: 'Il cliente che non paga',
+  text: 'Un uomo grosso ha preso la merce e se ne va senza pagare, ridendo. Il mercante allarga le braccia. «Tutte le settimane così. Nessuno gli dice niente.»',
+  options: [
+    { text: 'Fermarlo e farlo pagare', effects: [_ecCaso(0.6, { testo: 'Gli sbarri la strada. Ti guarda, guarda la spada, e lascia due monete sul banco.', effects: [{ type: 'onore', delta: 1 }, { type: 'oro', delta: 1 }] },
+      { testo: 'Ti spinge di lato e vuole la rissa.', effects: [{ type: 'combat', enemy: 'banditi.ladro', onWin: [{ type: 'oro', delta: 2 }], onFlee: [{ type: 'volonta', delta: -4 }] }] })],
+      reply: 'Gli vai dietro.' },
+    { text: 'Pagare voi il conto (2 oro)', prereq: (ctx) => ctx.knight.oro >= 2, prereqLabel: '(servono 2 oro)',
+      effects: [{ type: 'oro', delta: -2 }, { type: 'volonta', delta: 3 }], reply: 'Il mercante non sa se ringraziarvi o vergognarsi.' },
+    { text: 'Fare finta di niente', effects: [], reply: 'L\'uomo grosso sparisce dietro l\'angolo.' },
+  ],
+});
+
+Events.register({
+  id: 'porta.banco.stoffa', kind: 'porta', where: { porte: ['banco.stoffe'] }, cooldown: 48,
+  title: 'La pezza macchiata',
+  text: 'Il mercante di stoffe ti mostra una pezza di lana con una macchia scura nel mezzo. «Il tintore me l\'ha rovinata, e non me la ripaga. Se la portate al guaritore, ne fa bende. Vi pago la fatica in bende.»',
+  options: [
+    { text: 'Portarla al guaritore', effects: [{ type: 'tempo', minuti: 40 }, _ecDai('Bende di lino', 'Il guaritore la taglia in strisce e te ne lascia un rotolo.')],
+      reply: 'Ti metti la pezza sotto il braccio.' },
+    { text: 'Non avete tempo', effects: [], reply: 'Il mercante ripiega la pezza con un sospiro.' },
+  ],
+});
