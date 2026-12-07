@@ -988,9 +988,14 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     if (tipo === 'rurale') {
       const lato = rnd() < 0.5 ? -1 : 1;
       if (rnd() < 0.6) {                                 // fienile: tettoia su pali accanto alla casa
-        const w = 4.5, c2 = [u + r.s[0] * lato * (r.a + w / 2 + 0.2), v + r.s[1] * lato * (r.a + w / 2 + 0.2)];
-        tettoia(c2, [fu, fv], w, F * 0.9, r.pavimento + 3.2);
-        r.fianco = lato;
+        // Dal lato libero (o niente): non entra nei volumi di altri edifici (verifica dei paesi, 07/12/2026).
+        const w = 4.5, mio = idPianta, cT = (l) => [u + r.s[0] * l * (r.a + w / 2 + 0.2), v + r.s[1] * l * (r.a + w / 2 + 0.2)];
+        const libero = (l) => !piante.some((P) => P.id !== mio && siToccano(P, { c: cT(l), s: r.s, f: [fu, fv], a: w / 2, b: F * 0.45 }, -0.05));
+        const l2 = libero(lato) ? lato : libero(-lato) ? -lato : 0;
+        if (l2) {
+          tettoia(cT(l2), [fu, fv], w, F * 0.9, r.pavimento + 3.2);
+          r.fianco = l2;
+        }
       }
       if (rnd() < 0.7) {                                  // pagliaio sull'aia, davanti di lato
         const d = r.a + 3 + rnd() * 3;

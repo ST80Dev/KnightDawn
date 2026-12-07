@@ -526,6 +526,7 @@ export function* createVillaggioAPezzi(suolo, sito, ox, oz, carta, cx, cz) {
   return { tipo: ovile ? 'ovile' : 'villaggio', sito, object: r.object, solidi: r.solidi,
     spingiFuori: spintaDaScatole(r.scatole, ox, oz, R + 20), quotaSuolo: () => null, coperto, liberoAlberi,
     centro: { x: ox, z: oz },                     // centro del villaggio nel blocco (raggio: R)
+    scatole: r.scatole,                           // collisioni locali (attorno al centro; tools/verifica_edifici.js)
     dentro: () => false, aggiornaLuci: r.aggiornaLuci, sorgenti: r.sorgenti, misure: r.misure, edifici: r.edifici, raggio: R,
     percorsi, gente: { cammina: percorsi.length ? G.cammina : 0, orti, campi } };
 }
