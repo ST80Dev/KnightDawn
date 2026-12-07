@@ -6353,3 +6353,28 @@ su tutto il mondo (enorme, e gli interni di rocche e borghi si costruiscono al m
   controllo. Ora `posizionaAccanto` vuole un posto libero e raggiungibile (linea libera fino al cavaliere); se i posti
   vicini non vanno, cerca a spirale con otto orientamenti. In sella il cavaliere si posa dove c'è posto per il cavallo.
 - **Controllo dopo la posa** (`controllaPosa`): se qualcosa resta incastrato, ricerca da capo; i conti in `kd.pose`.
+
+## Edifici incastrati e porte murate nei borghi (07/12/2026) — fatto, misurato, da provare
+
+Segnalazione dell'utente a Wilfield (`?seme=570549&visita&centro=78793,72492`, nel borgo a ~200 m dal centro della
+rocca): edifici che si compenetrano (tetti sovrapposti, il graticcio che sporge dentro la casa accanto) e case senza
+porta visibile. Nella rocca le piante non si sovrappongono (0 su 838 rocche, prima e dopo): il difetto era del borgo.
+
+- **Cause.** (1) I lotti del borgo hanno la sola pianta del piano terra; i piani alti a graticcio sporgono 0,45 m
+  davanti e dietro (in clima freddo i tronchi 0,22 m tutt'attorno), e le case si possono toccare: lo sporto entrava
+  nella vicina. (2) Un lotto poteva posarsi col retro a pochi cm dalla facciata di un'altra casa (porta murata) o
+  chiudere un cortile su cui dava una porta.
+- **Kit** (`edifici3d.js`): registra le piante dei volumi (`piante`: corpi con lo sporto, tettoie, logge, torrette,
+  il punto davanti alla porta degli edifici nominati), ognuna con l'edificio a cui appartiene (`conId` avvolge `casa`
+  ed `edificio`). Lo sporto dei piani alti si fa solo dove non entra nei volumi di altri edifici (intero, metà o
+  niente). `kit.piante` è esposto; `misure.piante` in rocca e borgo per la verifica.
+- **Borgo** (`borgo3d.js`): `libero()` controlla anche `kit.piante` e vuole per ogni porta un **passaggio libero**
+  (`FRONTE`: largo 2 m) dal centro della facciata fino a una strada, alla piazza o al passaggio di un'altra porta, al
+  più a 26 m: dritto, oppure un tratto davanti alla porta e poi di lato lungo la facciata (case di seconda fila). Il
+  passaggio entra fra i lotti (niente case, banchi o alberi sopra). Gli orti non ne hanno.
+- **Edifici della Veglia nel borgo** (verifica degli Incarichi: guaritore e taverna mancavano in 150631, 483452,
+  692921; porta della stalla chiusa in 514002, 961168): gli edifici nominati che non entrano lungo le strade vanno
+  dove c'è posto nel borgo, rivolti alla strada più vicina, come già la chiesa. Sui 5 semi: tutti presenti, porte
+  raggiungibili.
+- **Verifica** (Node, 30 semi, 838 luoghi; griglia 0,5 m, visita dalla porta della cinta, raggio del cavaliere 0,4 m):
+  vedi la tabella nella PR.
