@@ -823,7 +823,12 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
   const rp = rocca.porta, rr = rocca.rampa;
   const pianerottolo = rp ? [rp.u + rp.nu * (rp.sporgenza + 4), rp.v + rp.nv * (rp.sporgenza + 4)] : null;
   let piazza = null;
+  // Niente case dentro la rocca né rasenti alla sua cinta (segnalazione dell'utente, 07/12/2026: case del borgo dentro
+  // la rocca, sotto il piano del cortile, con la porta a metà): prima contavano solo i vertici, cioè le torri.
+  const RP = rocca.poligono, RSP = (rocca.ostacoli?.spessore ?? 2) + 2;
+  const fuoriRocca = (u, v) => !dentroPoligono(RP, u, v) && distanzaContorno(RP, u, v) > RSP;
   const lontanoDa = (u, v) => {
+    if (!fuoriRocca(u, v)) return false;
     if (Math.hypot(u - gm[0], v - gm[1]) < prof + 5) return false;
     for (const [tu, tv] of rocca.poligono) if (Math.hypot(u - tu, v - tv) < (rocca.torre ?? 3.6) + 3) return false;
     for (const [tu, tv] of torriFatte) if (Math.hypot(u - tu, v - tv) < lt + 1.5) return false;
@@ -880,7 +885,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
       let k = 0;
       for (let t = t0; t <= versoVia; t += 0.4) {
         const u = da[0] + d[0] * t, v = da[1] + d[1] * t;
-        if (!dentroPoligono(BL, u, v) || (k++ % 3 === 0 && distanzaContorno(BL, u, v) < SP + W)) return null;   // non rasente le mura (ogni 1,2 m)
+        if (!dentroPoligono(BL, u, v) || (k++ % 3 === 0 && (distanzaContorno(BL, u, v) < SP + W || !fuoriRocca(u, v)))) return null;   // non rasente le mura (ogni 1,2 m)
         if (arriva(u, v, n, d)) return { c: [da[0] + d[0] * t / 2, da[1] + d[1] * t / 2], s: n, f: d, a: W, b: t / 2, fronte: true };
       }
       return null;
@@ -1294,6 +1299,12 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     // discesa negli ultimi 3 m: il suolo scendeva sotto il lastricato, che restava alla quota della rampa.
     // Prima i tratti (entro TOLL dal bordo, come le lastre piane ritagliate), poi i pezzi piani, poi il margine esterno
     // dei tratti (0,6 m: sotto il parapetto, mai sotto il terreno).
+    // Pavimenti calpestabili del kit (loggia del mercato): il suolo è il pavimento.
+    for (const R of kit.rampe) {
+      const du = u - R.c[0], dv = v - R.c[1], t = du * R.s[0] + dv * R.s[1], d = du * R.f[0] + dv * R.f[1];
+      if (Math.abs(t) > R.a + 0.05 || d < R.d0 - 0.05 || d > R.d2) continue;
+      return d <= R.d1 ? R.y1 : R.y1 - (d - R.d1) / (R.d2 - R.d1) * (R.y1 - R.y0);
+    }
     const qr = quotaRampe(u, v);
     if (qr > -Infinity) return Math.max(qr, terreno(u, v));
     const du = u - gm[0], dv = v - gm[1], e = du * ge[0] + dv * ge[1], d = du * gn[0] + dv * gn[1];
@@ -1328,6 +1339,8 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     const [u, v] = inLocale(x, z);
     if (!dentroPoligono(BL, u, v)) return -distanzaContorno(BL, u, v);
     let d = distanzaContorno(BL, u, v) - SP;
+    if (dentroPoligono(RP, u, v)) return -distanzaContorno(RP, u, v);   // la rocca ha il suo liberoAlberi
+    d = Math.min(d, distanzaContorno(RP, u, v) - RSP);
     for (const L of lotti) d = Math.min(d, distanzaLotto(u, v, L));
     for (const S of scatole) d = Math.min(d, distanzaScatola(u, v, S));
     for (const st of strade) {
