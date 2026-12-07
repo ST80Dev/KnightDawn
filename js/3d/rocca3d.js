@@ -1554,7 +1554,14 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
   const misureCortile = { lastrico: 0, recinto: 0, cavalli: 0, campo: 0, albero: 0, muri: 0 };
   let lottiRocca = [], corridoiRocca = [];      // per liberoAlberi (vegetazione3d.js)
   const posati = {};                             // tipo → { u, v, fu, fv, misure } (il cortile vivo si mette accanto)
-  const edificioK = (tipo, o) => { posati[tipo] = o; return kit.edificio(tipo, o); };
+  const ingombri = [];                           // { tipo, c, s, f, a, b }: pianta di ogni edificio e tettoia (verifica)
+  const edificioK = (tipo, o) => {
+    posati[tipo] = o;
+    const E = o.misure ? { ...EDIFICI[tipo], ...o.misure } : EDIFICI[tipo], f = [o.fu, o.fv];
+    ingombri.push({ tipo, c: [o.u, o.v], f, s: [-f[1], f[0]], a: E.largo / 2, b: E.fondo / 2 });
+    if (E.recinto) ingombri.push({ tipo: tipo + '-recinto', c: [o.u + -f[1] * (E.largo / 2 + E.recinto / 2 + 0.5), o.v + f[0] * (E.largo / 2 + E.recinto / 2 + 0.5)], f, s: [-f[1], f[0]], a: E.recinto / 2, b: E.fondo / 2 });
+    return kit.edificio(tipo, o);
+  };
   {
     const lotti = [mastioL];
     lottiRocca = lotti;
@@ -1789,6 +1796,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
             const r0 = edificioK(palazzo, { u: cB[0], v: cB[1], fu: f[0], fv: f[1], quota: piano - 0.15, misure: { ...M, lato } });
             edificiFatti.add('palazzo');
             palazzoFatto = { c: cB, f, s: sv, M, L, stemma: r0?.stemma, colmo: r0?.colmo, forma, lotti: nuovi };
+            ingombri.push(...nuovi.slice(2).filter((Lx) => !Lx.fascia).map((Lx) => ({ tipo: 'ala', ...Lx })));
             corteFatta.add(`palazzo${forma}`);
           }
         }
@@ -2369,6 +2377,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
       misureCortile.muri = messi;
     }
     function cosaAlMuro(tipo, c, s, f, lg, pr) {
+      if (tipo === 'tettoia' || tipo === 'forgia' || tipo === 'carro' || tipo === 'pagliaio') ingombri.push({ tipo, c, s, f, a: lg / 2, b: pr / 2 });
       if (tipo === 'legna') {
         for (const i of [-1, 1]) kit.catasta(...piu(c, s, i * lg / 4), f[0], f[1], 0.9, Y);
       } else if (tipo === 'botti') {
@@ -2568,7 +2577,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
     sorgenti: edificiRocca.sorgenti,
     stendardi: stendardiNelBlocco(stendardiL, X, Z, ux, uz),   // G3 passo 2 (creaStendardi)
     misure: {
-      oggetti: oggettiMura + edificiRocca.misure.chiamate + piedeMura.chiamate + (cavalliCortile.length ? 1 : 0), cortile: misureCortile, merli: merli.length, edifici: edificiRocca.edifici.length,
+      ingombri, piante: edificiRocca.misure.piante, oggetti: oggettiMura + edificiRocca.misure.chiamate + piedeMura.chiamate + (cavalliCortile.length ? 1 : 0), cortile: misureCortile, merli: merli.length, edifici: edificiRocca.edifici.length,
       triangoli: triMura + edificiRocca.misure.triangoli + piedeMura.triangoli, piede: piedeMura.piante, corte: [...corteFatta].sort().join(','),
     },
   };
