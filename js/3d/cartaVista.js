@@ -11,7 +11,7 @@
 
 import { ACQUA, BIOMA, NOMI_BIOMI, profiloMassicci } from '../mondo/carta.js';
 import { verificaFiumi, verificaPanorami, verificaVarieta, verificaLuoghi } from '../mondo/verifica.js';
-import { verificaSiti, NOMI_SITI } from '../mondo/siti.js';
+import { verificaSiti, NOMI_SITI, SITI_MINORI } from '../mondo/siti.js';
 import { semeDaTesto, derivaSeme } from '../mondo/rumore.js';
 import { quotaFinale, livelloLago, raffinaZona, percorsiFiumi, leggiGriglia } from '../mondo/scena.js';
 import { raffinaStrade, percorsiStrade, STRADE } from '../mondo/strade.js';
@@ -110,10 +110,11 @@ export const TIPI_LUOGO = { rocca: [COLORE_ROCCA, 'R'], monastero: ['#4b2f7a', '
 // Siti di villaggi e luoghi speciali (M8, js/mondo/siti.js): colore del segno.
 export const COLORI_SITI = { villaggio: '#5a3416', ovile: '#6f8f3a', rovina: '#6b6359', abbandonato: '#3c3833', grotta: '#1d1a17',
   eremo: '#4b2f7a', fantastico: '#1f7a6a', accampamento: '#b0451c', sentinella: '#d9822b', ospizio: '#d9822b',
-  mulino: '#2f6ea8', capanna: '#7a5a3a' };
+  mulino: '#2f6ea8', capanna: '#7a5a3a', casale: '#7a4a24', fienile: '#9a7a3a', cappella: '#4b2f7a', fonte: '#2f6ea8',
+  osteria: '#8c3a1c' };
 // Ordine del menu «Vai a» (M8): luoghi maggiori, poi i siti.
 const VAI_A = ['rocca', 'monastero', 'citta', 'villaggio', 'mulino', 'rovina', 'abbandonato', 'grotta', 'eremo',
-  'fantastico', 'accampamento', 'sentinella', 'ospizio', 'ovile', 'capanna'];
+  'fantastico', 'accampamento', 'sentinella', 'ospizio', 'ovile', 'capanna', 'osteria', 'casale', 'fienile', 'cappella', 'fonte'];
 
 // Segni della Carta in pixel dello schermo. Un alone chiaro dietro al tratto li stacca dal rilievo (segnalato
 // dall'utente: ponti e valichi si perdevano nel disegno di altimetria e terreno).
@@ -394,6 +395,18 @@ export function segnoSito(ctx, s, px, py, m) {
       ctx.moveTo(px, py - m * 1.1); ctx.lineTo(px + m * 1.1, py + m * 0.9); ctx.lineTo(px - m * 1.1, py + m * 0.9); ctx.closePath(); ctx.fill(); break;
     case 'sentinella':                                 // torre stretta
       ctx.rect(px - m * 0.45, py - m * 1.2, m * 0.9, m * 2.2); ctx.fill(); break;
+    case 'casale':                                     // casetta piccola, solo a tratto
+      ctx.moveTo(px - m * 0.6, py + m * 0.6); ctx.lineTo(px - m * 0.6, py - m * 0.1); ctx.lineTo(px, py - m * 0.7);
+      ctx.lineTo(px + m * 0.6, py - m * 0.1); ctx.lineTo(px + m * 0.6, py + m * 0.6); ctx.closePath(); ctx.stroke(); break;
+    case 'osteria':                                    // casetta piena con l'insegna
+      ctx.moveTo(px - m * 0.8, py + m * 0.8); ctx.lineTo(px - m * 0.8, py - m * 0.1); ctx.lineTo(px, py - m * 0.9);
+      ctx.lineTo(px + m * 0.8, py - m * 0.1); ctx.lineTo(px + m * 0.8, py + m * 0.8); ctx.closePath(); ctx.fill();
+      ctx.moveTo(px + m * 0.8, py); ctx.lineTo(px + m * 1.3, py); ctx.lineTo(px + m * 1.3, py + m * 0.4); ctx.stroke(); break;
+    case 'fienile': ctx.rect(px - m * 0.6, py - m * 0.4, m * 1.2, m * 0.9); ctx.stroke(); break;
+    case 'cappella':                                   // croce sottile
+      ctx.moveTo(px, py - m * 0.8); ctx.lineTo(px, py + m * 0.8); ctx.moveTo(px - m * 0.45, py - m * 0.3); ctx.lineTo(px + m * 0.45, py - m * 0.3);
+      ctx.stroke(); break;
+    case 'fonte': ctx.arc(px, py, m * 0.4, 0, Math.PI * 2); ctx.fill(); break;
     case 'mulino': {                                   // ruota: cerchio con quattro raggi
       ctx.arc(px, py, m * 0.85, 0, Math.PI * 2);
       for (let k = 0; k < 4; k++) {
@@ -1429,7 +1442,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
       ctx.lineWidth = 1.6 * dpr;
       for (const st of carta.siti) {
         // Capanne dei pastori (~2.000 per mondo): solo da vicino (zoom ≥ SEGNI.capanne), altrimenti coprono la Carta.
-        if (st.tipo === 'capanna' && vista.z < SEGNI.capanne) continue;
+        if (SITI_MINORI.has(st.tipo) && vista.z < SEGNI.capanne) continue;   // anche casali, fienili, cappelle, fonti
         if (!noto(st.x / C, st.z / C)) continue;
         const [px, py] = P(st.x / C, st.z / C);
         if (px < -m - 4 || py < -m - 4 || px > larghezza + m + 4 || py > altezza + m + 4) continue;

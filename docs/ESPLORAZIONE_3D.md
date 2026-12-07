@@ -5173,6 +5173,42 @@ Richiesta di STRADE-TERRENO (approvata dal cardine): fra le gambe dei tornanti r
   (più tratti ritracciati in un corridoio largo). Provato anche fattore 6: più ripido sulle mulattiere di 327914 (scartato).
   `VERSIONE_GENERATORE` `+svolta-parete-1`.
 
+## Contado e luoghi lungo le strade (07/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente: il mondo è troppo spoglio, dalla rocca al primo villaggio tre ore di cammino e in mezzo nulla.
+
+**Contado** (`siti.js`, `aggiungiContado`, `SITI.contado`; prima di tutti gli altri siti): attorno a ogni rocca, città e
+monastero un villaggio a 1,6–2,5 km in linea d'aria (fino a 4 se non c'è posto), scelto con le regole dei villaggi (acqua
+compresa) e con una quota vicina a quella del luogo (`salto`: una rocca in cima al monte col villaggio 800 m più in basso
+dava 6 km di tornanti); 1–3 casali (`casale`) a 0,8–3 km; un mulino entro 3 km se c'è un corso d'acqua (conta nel numero
+dei mulini del mondo; i villaggi del contado contano nei 250–300). Il sito ha `contado` = id del luogo. Nella rete
+(`strade.js`, `collegaContado`, `STRADE.carta.contado`): se il giro sulla rete fra villaggio e porta supera 1,15× la linea
+d'aria (e 2 km), una strada diretta tracciata senza lo sconto del riuso (deve accorciare, non ripercorrere il giro).
+
+**Lungo le strade** (`siti.js`, `luoghiLungoStrade`, `SITI.lungo`; dopo `precalcolaStrade`, nel Worker e in
+`generatore.js`): grafo dei punti delle strade fini ogni 50 m (estremi coincidenti uniti, innesti a T legati entro 60 m),
+km di strada dal luogo più vicino (rocche e siti entro 150 m dalla strada). Prima le osterie (`osteria`) ai crocevia delle
+strade da carro lontani almeno 1,5 km da ogni luogo, a 7 km l'una dall'altra; poi, finché un punto di strada sta a più di
+0,8 km da un luogo, al punto più lontano un luogo minore: casale, fienile, cappella o fonte (in quota e sui sentieri
+capanna, fonte o cappella; se il tipo non trova posto, cappella e poi fonte). Il sito sta accanto alla strada fine: centro a
+raggio + metà carreggiata + banchina + 4 m (o 12 m in più), all'asciutto anche sulla Carta, lontano dalle altre carreggiate
+(tornanti), pendenza ≤ 0,2 (cappella e capanna 0,3, fonte 0,5), scorrendo lungo la strada fino a 300 m. Campi in più:
+`strada: true`, `verso` (radianti, dal sito verso la strada), `distanza` (m dal centro della strada). Ripari per la notte:
+`RIPARI` = fienile, capanna, grotta. Modelli 3D: CASE (villaggio3d.js); finché mancano, `costruisciVillaggi` salta i tipi.
+Carta e minimappa: i luoghi minori (`SITI_MINORI`) solo da vicino, come le capanne; l'osteria sempre.
+
+Misure su 30 semi (570549 e 1–29), strade fini (Node, `precalcolaStrade`), prima → dopo:
+- rocca → primo villaggio per strada: mediana per seme 5,5–7,8 → 2,7–3,8 km (mediana delle mediane 6,5 → 3,4); p90
+  11,3 → 6,3 km; massimo per seme (mediana) 15,7 → 9,3 km; rocche oltre 5 km 708 → 201 su 995. Restano lontane le rocche
+  molto più in alto dei villaggi possibili (la strada deve salire). Dove nessun villaggio ha acqua dolce a portata (la
+  partenza del seme 570549, fra rocce e mare: 21 km di strada dal primo villaggio) un villaggio «del pozzo» senza la regola
+  dell'acqua (`pozzo: true`), scelta di giocabilità.
+- punto di strada → luogo più vicino (km di strada): massimo per seme 8,8–56,8 → 0,8–4,8 (mediana 17,2 → 0,8); p95
+  4,3–8,1 → 0,5–0,6; punti oltre 1 km 57–68 % → 0–0,3 %. Un luogo ogni ~1,5 km di strada.
+- nuovi siti per mondo: casali 542–674 lungo le strade + 51–86 nel contado, fienili 331–427, fonti 262–448, cappelle
+  217–304, capanne 16–110, osterie 42–60; siti in tutto 1957–2811 → 3770–4554. Tempo di `luoghiLungoStrade` 1–7 s.
+- strade: km fini 2219–2692 → 2221–2719 (le strade del contado).
+
 ## Rete sfoltita: niente doppioni né scorciatoie inutili (06/12/2026) — fatto, misurato, da provare
 
 Segnalazione dell'utente: troppe strade in certe zone (seme 570549, villaggio a nord di R2 verso x 80–81,5 km, z 67–68,5
