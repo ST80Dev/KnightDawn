@@ -1062,7 +1062,10 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
         : [[ingombroDi(tipo).largo, ingombroDi(tipo).fondo]];
       // Stalla senza recinto (scelta del cardine, 07/12/2026): solo se il luogo non ha altrove dove lasciare il cavallo.
       const senzaRecinto = tipo === 'stalla' && !(rocca.edifici ?? []).some((e) => e.tipo === 'stalla' || e.tipo === 'scuderia');
-      if (senzaRecinto) prove.push([EDIFICI.stalla.largo, EDIFICI.stalla.fondo, { recinto: 0 }]);
+      if (senzaRecinto) {
+        prove.push([EDIFICI.stalla.largo, EDIFICI.stalla.fondo, { recinto: 0 }]);
+        prove.push([10, 6, { largo: 10, fondo: 6, recinto: 0 }]);   // più piccola, per pochi cavalli
+      }
       fuori: for (const [largo, fondo, misure = null] of prove) {
         for (let u = U0 + 4; u < U1 - 4; u += 2) for (let v = V0 + 4; v < V1 - 4; v += 2) {
           if (!dentroPoligono(BL, u, v)) continue;
