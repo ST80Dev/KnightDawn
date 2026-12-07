@@ -1105,6 +1105,39 @@ function dormiNelBorgo({ dove, forza = 0, salute = 0, alloggio = false }) {
   return `Dormi ${dove} fino a Prima (${_ore(passi)})${_guadagno(prima)}${p.testi.length ? ' ' + p.testi.join(' ') : ''}`;
 }
 
+// ─── Riposo notturno: prezzi per qualità e classe del luogo (con la carestia), e il consiglio verso sera ─────────────
+const NOTTE = {
+  prezzi: { letto: { villaggio: 1, minore: 2, casata: 2, maggiore: 3, citta: 4 }, fienile: 1, frati: 1, casa: 1 },
+  carestia: 1.5,                                           // con una carestia vicina che si sa, tutto costa di più
+  consiglio: 3,                                            // da Nona si cerca un tetto
+};
+/** Prezzo di una notte (q: letto, fienile, frati, casa) nel luogo `info` (luogoInfo). Nella Veglia restano quelli noti. */
+function prezzoNotte(q, info) {
+  if (Calendar.inVeglia && q === 'letto' && typeof VEGLIA_PREZZO_STANZA !== 'undefined') return VEGLIA_PREZZO_STANZA;
+  const P = NOTTE.prezzi[q];
+  const classe = info?.sito ? 'villaggio' : (carta?.luoghi ?? []).find((l) => 'l' + l.id === info?.id)?.classe ?? 'casata';
+  let p = typeof P === 'object' ? P[classe] ?? P.casata : P ?? 1;
+  if (info && typeof carestiaVicina === 'function' && carestiaVicina(info)) p = Math.ceil(p * NOTTE.carestia);
+  return p;
+}
+/** Dove si dorme nel luogo in cui si è: il posto migliore che c'è, per il consiglio della sera. → { testo } o null. */
+function consiglioNotte() {
+  if (!inStoria() || !knight || !nelMondo() || Calendar.indiceNelGiorno() < NOTTE.consiglio) return null;
+  const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z;
+  const info = luogoQui(x, z);
+  if (!info) return null;
+  const tipi = new Set();
+  for (const r of [...rocche, ...villaggi]) {
+    const qui = info.sito ? r.sito && 's' + r.sito.id === info.id : r.luogo && 'l' + r.luogo.id === info.id;
+    if (qui) for (const e of r.edifici ?? []) tipi.add(e.tipo);
+  }
+  const scelte = [['taverna', 'Un letto alla taverna'], ['foresteria', 'Ospitalità alla foresteria dei frati'], ['ospizio', 'Un pagliericcio all\'ospizio'],
+    ['dormitorio', 'Ospitalità dai frati'], ['stalla', 'Il fienile della stalla, per poco'], ['chiesa', info.sito ? 'Il prete della pieve trova un tetto a chi lo chiede' : null],
+    ['cappella', info.sito ? 'Il prete trova un tetto a chi lo chiede' : null]];
+  const s = scelte.find(([t, frase]) => frase && tipi.has(t));
+  return s ? { peso: 75, chi: 'Si fa sera', testo: `Si cerca un tetto per la notte. ${s[1]}: da Vespri.` } : null;
+}
+
 // ─── Racconto delle azioni e meridiana (richiesta dell'utente, novembre 2026) ─────
 // Quando una scelta fa passare almeno mezz'ora o cambia qualcosa (oro, Forza, Salute, Volontà, rango, zaino,
 // equipaggiamento, cavallo), la pergamena racconta prima dell'esito: frasi, ore che avanzano (la meridiana segue),
@@ -2001,14 +2034,14 @@ function aggiornaAvvisi(dt) {
   const pasto = Knight.zaino.some((n) => Items.catalog[n]?.pasto);
   const firma = [ora, oggi, Knight.oro, Knight.rango, Knight.addestramento, Knight.primaSangue, Knight.forza.cur < 25,
     Knight.salute.cur < Knight.salute.max * 0.3, Knight.ultimoPasto >= oggi, pasto, inStoria(), consigliIncarichi().map((c) => c.testo),
-    Knight.digiunoGiorni, Knight.contado.length, presenti ? [...presenti.keys()] : 0].join();
+    Knight.digiunoGiorni, Knight.contado.length, presenti ? [...presenti.keys()] : 0, consiglioNotte()?.testo ?? ''].join();
   if (firma !== _firmaConsigli) {
     _firmaConsigli = firma;
     const fame = inStoria() ? Knight.statoFame() : null;
     avvisi.consigli([...(fame ? [{ peso: 95, chi: 'Il tuo stomaco', testo: fame === 'stremato'
       ? 'Sei stremato dalla fame: la Forza è dimezzata e i lavori pesanti non li reggi. Mangia, subito.'
       : fame === 'affamato' ? 'Tre giorni senza un pasto: le forze calano. Domani sarà peggio.'
-      : 'Ieri non hai mangiato. Un giorno o due si reggono; il terzo no.' }] : []), ...consigliIncarichi(), ...(inStoria() && typeof vegliaConsigli === 'function'
+      : 'Ieri non hai mangiato. Un giorno o due si reggono; il terzo no.' }] : []), ...consigliIncarichi(), ...[consiglioNotte()].filter(Boolean), ...(inStoria() && typeof vegliaConsigli === 'function'
       ? vegliaConsigli({ knight: Knight, ora, mangiato: Knight.ultimoPasto >= oggi, pastoNelloZaino: pasto, presenti }) : [])]);
   }
   const loggia = presenti && typeof vegliaPresente === 'function' ? vegliaPresente(presenti, ['loggia', 'loggiaGrande']) : 'loggia';
@@ -2067,6 +2100,7 @@ const contestoEventi = () => ({ casata: nomeCasata(), luogo: luogoAperto, edific
   // Lotto 8: il corteo del signore (carri3d.js, carri.collegati / parti): i luoghi della casata e il loro nome.
   luoghiDi: luoghiDiCasata, nomeLuogo: nomeDiLuogoNotizie,
   corteoPossibile: (a, b) => !!(carri && typeof carri.collegati === 'function' && carri.collegati(a.id, b.id)),   // lotto 8: alleati (offerta.alleato) e approdi
+  prezzoNotte: (q) => prezzoNotte(q, luogoAperto),          // riposo notturno (events_veglia.js)
   traditore: _traditoreEvento, guerraDi: guerraDiCasata,
   raccontaNotizia: (chi) => (luogoAperto ? raccontaNotizia(luogoAperto.x, luogoAperto.z, chi) : null),   // il lavatoio, la caserma
   notizie: notizieDelLuogo, saNotizia: (id) => { const f = News.sappi?.(id); if (f) conosciNomiSentiti(News.testoVero(f)); } });
@@ -2103,9 +2137,16 @@ const testoDi = (v, ctx) => (typeof v === 'function' ? v(ctx) : v);
 function mostraEvento(ev, luogo) {
   const ctx = Events._ctx(contestoEventi());
   const titolo = testoDi(ev.title, ctx);
+  const opzioneEvento = (o) => ({
+    testo: testoDi(o.text, ctx), etichetta: typeof o.prereqLabel === 'function' ? o.prereqLabel(ctx) : o.prereqLabel,
+    disponibile: !o.prereq || !!o.prereq(ctx),
+    scegli: () => scegliOpzione(ev, o, luogo),
+  });
   if (ev.aperto && !ev.aperto(ctx)) {
-    // Anche a porta chiusa chi aspetta per un incarico c'è (la rissa in taverna dopo Vespri, per esempio).
-    cartaCronista.mostra({ titolo, testo: ev.chiuso ?? 'Chiuso.', opzioni: [...opzioniIncarichi(ruoloAperto), ESCI] });
+    // Anche a porta chiusa chi aspetta per un incarico c'è (la rissa in taverna dopo Vespri, per esempio), e il letto per
+    // la notte si trova (opzioni con anchiChiuso: l'oste apre la porta di servizio a chi dorme).
+    const notte = ev.options.filter((o) => o.anchiChiuso && (!o.mostra || o.mostra(ctx))).map(opzioneEvento);
+    cartaCronista.mostra({ titolo, testo: ev.chiuso ?? 'Chiuso.', opzioni: [...opzioniIncarichi(ruoloAperto), ...notte, ESCI] });
     return;
   }
   cartaCronista.mostra({
@@ -4154,6 +4195,10 @@ function opzioniCasata(tipo, luogo) {
       out.push({ testo: `Giurare fedeltà alla ${c.nome}`, disponibile: v.ok, etichetta: v.ok ? '' : `(${v.perche})`,
         scegli: () => confermaGiuramento(c) });
     }
+    if (!(diQui || corte === 'ospite')) {
+      // Visibile anche senza diritto: il giocatore impara che al castello si dorme con la stima o il giuramento.
+      out.push({ testo: 'Chiedere un letto al castello', disponibile: false, etichetta: '(solo per chi ha giurato alla casata o ne è ospite)' });
+    }
     if (diQui || corte === 'ospite') {
       const sera = Calendar.indiceNelGiorno() >= 4;
       out.push({ testo: 'Chiedere un letto al castello (gratis)', disponibile: sera, etichetta: '(da Vespri)', scegli: () => {
@@ -4792,6 +4837,7 @@ function applicaMondo(p, scambio = false) {
   if (!carri || carri.carta !== carta) {
     if (carri) { scene.remove(carri.object); libera(carri.object); }
     carri = creaCarri(carta);
+    carri.fazioni(() => casate, giornoDiGioco);   // cavalieri sulle strade: casate di oggi e giorno (mercati)
     scene.add(carri.object);
   }
   carri.object.visible = true;
@@ -4809,6 +4855,9 @@ function applicaMondo(p, scambio = false) {
     iniziale: !scambio,                    // al caricamento la Scena non si vede ancora: possono nascere anche vicino
   });
   ostacoli.push(carri);
+  // Prova dei cavalieri sulle strade: &cavalieri=pattuglia|messo|errante|nemici|signore fa nascere un gruppo di quel
+  // genere sulla strada più vicina al cavaliere (con &centro=x,z), coi colori di chi tiene le terre.
+  if (PARAMETRI.has('cavalieri') && !carri.cavalieri().length) carri.provaCavalieri(PARAMETRI.get('cavalieri'));
   // Prova del corteo di un incarico fuori dalla Storia: &corteo=A,B[,tipo] (id di carta.luoghi) fa partire un corteo da
   // A a B con la livrea della casata di A; nasce sul percorso nel punto più vicino al cavaliere (con &centro=x,z).
   if (PARAMETRI.has('corteo') && !carri.cortei.length) {

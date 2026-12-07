@@ -4428,6 +4428,47 @@ carrozza a 3 cavalli e scorta **+4 chiamate, +6506 triangoli**; nessuno quando n
 **Non fatto.** Persone dentro la carrozza, pungolo del bovaro, frusta, lanterne di notte. Le ruote
 anteriori non sterzano (la cassa segue la corda tra gli assi). I veicoli non entrano nei borghi né nei cortili.
 
+### Cavalieri sulle strade, prima parte (07/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente (dalla sessione cardinale): gruppi a cavallo con gli **stemmi veri** delle casate, coerenti con la
+cronaca. Solo aspetto e movimento: le interazioni verranno con `docs/MISSIONI.md`. Tutto in `js/3d/carri3d.js`
+(`CAVALIERI`, tabella facile da tarare); main.js passa `carri.fazioni(() => casate, giornoDiGioco)`.
+
+- **Tipi** (`CAVALIERI.tipi`, densità `per` = gruppi per 10 km di strada, di giorno, × fattori dove valgono):
+  pattuglia della casata delle terre (2–4, al passo; ×2,5 in guerra, ×2 entro 500 m da un confine, ×1,5 vicino ai borghi);
+  messo (1, al trotto, in guerra al galoppo; ×3 in guerra; anche di notte); cavaliere errante (1, a volte con lo scudiero;
+  stemma minore suo, `nuovoBlasone` diverso da quelli delle casate); squadra nemica (3–6, al trotto, solo nelle terre di
+  una casata in guerra, col blasone di chi le è contro; ×3 entro 2,5 km da una rocca assediata); il signore col seguito
+  (3–4: lui senza elmo, gli armati con elmo e lancia) nel giorno di mercato del suo borgo, entro 2,5 km.
+- **Mercato**: nel gioco non c'era un giorno di mercato. Provvisorio: un borgo ha mercato quando
+  (giorno di gioco + numero del luogo) % 7 = 0.
+- **Messi e notizie**: per ora non legati a `notizie.js` (vanno per la loro strada a caso, come gli altri). Legarli al
+  viaggio delle notizie è possibile in seguito: va deciso con G4.
+- **Nascita**: come i viandanti, nessun orario. Punti di strada ogni 120 m entro 1,1 km dal cavaliere (rifatti ogni 300 m
+  o al cambio del giorno) con il contesto: casata (`casataDi`), guerre (`inGuerra`), confine (4 punti a 500 m), borgo
+  vicino. Ogni 3 s nascono gruppi a un ritmo tale che in media ne siano vivi quanti la densità vuole; fuori vista
+  (oltre 600 m) durante il gioco, ovunque al caricamento. Al più 4 gruppi.
+- **Aspetto**: i cavalli e le persone in sella dei carri (istanze); sopravveste e gualdrappa nel colore del campo; scudo
+  con lo stemma al fianco sinistro (una `InstancedMesh`, stemmi in un atlante 512 × 320 dipinto al caricamento con
+  `dipingiStemma` di knight3d.js: una fonte sola con scudo, vessilli e Carta). Con G3: squadre nemiche col blasone del
+  capo del lato opposto, mai di casate estinte; erranti diversi da casate, città, ordini e stemma del giocatore; i
+  campioni si rifanno quando la vista delle casate cambia (nessun dato di una vista vecchia). Andature nel vertex shader degli animali: passo, trotto a bipedi
+  diagonali, galoppo; la persona sobbalza appena al trotto e al galoppo.
+- **Strada**: stessa CORSIA e stesso scarto all'incrocio dei veicoli. Un veicolo lento davanti nello stesso verso: il
+  gruppo si sposta di 2 m verso il centro, lo passa e torna (`CAVALIERI.sorpasso`). Si fermano davanti al cavaliere.
+- **Per MISSIONI**: `carri.cavalieri(x, z)` → `[{ id, genere, casata, stemma, n, x, z, fx, fz, distanza, velocita,
+  fermo, visto }]`; `id` stabile per la sessione. Esclusi da `vicini` (scorta) e da `personaVicina` (battute: dopo).
+- **Prova**: `&cavalieri=pattuglia|messo|errante|nemici|signore` fa nascere un gruppo sulla strada più vicina (con
+  `nemici` in Visita la guerra è finta: la casata più vicina nella lista).
+
+Misure. Headless, seme 570549, `&centro=60700,74300`, cavaliere a 15 m dal gruppo, prima/dopo nello stesso punto:
+squadra nemica di 6 +3 chiamate e +13 mila triangoli; messo +2 e +2,2 mila;
+errante +3 e +2,2 mila; signore con 3 armati +3 e +8,7 mila (le chiamate sono cavalli, persone e scudi, condivise da
+tutti i gruppi e dai carri). Node, 2 h di Scena col cavaliere a 300 m dalla rocca, cronaca vera (guerra al giorno 25):
+borgo in guerra 9 pattuglie e 5 messi, aggiornamento medio 0,084 → 0,104 ms (picco 4,2 → 4,4); borgo in pace
+6 pattuglie, 0,056 → 0,073 ms (picco 1,6 → 5,5: un fotogramma, nascita o campionamento). Lettura della densità:
+mediana 0,08 ms, al più 1,7 ms in Node, 2–6 ms la prima volta nel browser headless (al caricamento).
+
 ## Viaggio di notte: torcia, fuoco del campo, zaino (28/11/2026) — prima PR fatta, da provare
 
 Decisioni dell'utente (28/11, sessione «Piano di lavoro»): torcia comprata (una notte, `L`, in mano anche in sella),
@@ -6389,8 +6430,8 @@ Villaggi no.
 
 - **Cosa mostra**: cinte (borgo e rocca contigui insieme; rocca e cortile in grigio), torri (vertici della rocca,
   `torri` esportate da `borgo3d.js`), porte (varco e arco rosso verso fuori), vie principali e anello (niente vicoli né
-  case), piazza, rampa d'accesso tratteggiata; gli edifici nominati come segni (`SEGNI_EDIFICI` in `minimappa.js`:
-  stalla, taverna, fabbro, cappella/chiesa, sala d'armi, guaritore, palazzo, mercato, pozzo; gli altri un punto) solo
+  case), piazza, rampa d'accesso tratteggiata; gli edifici nominati come segni del vocabolario unico
+  (`SEGNI` e `segnoDiEdificio` di `interfaccia.js`, in un dischetto; «porta» per quelli senza segno proprio) solo
   se scoperti; la meta dell'incarico attivo (rombo dorato, anche non scoperta); cavaliere e cavallo. Allargata: nomi
   accanto ai segni e legenda dei segni scoperti in basso a sinistra. Titolo «Borgo/Rocca/Città/Monastero di …».
 - **Scoperta**: passando entro 25 m dalla porta dell'edificio. Si salva con la partita in `Conoscenza.edifici`

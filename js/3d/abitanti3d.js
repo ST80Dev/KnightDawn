@@ -268,14 +268,6 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
           meta: 0, sosta: tra([0, 4]), v: tra(ABITANTI.velocita) * 0.8, piazza: true, mezza: 1.2, mercato: 'giro' });
         p.meta = nuovaMeta(p);
       }
-      // Nei campi attorno: chi lavora con la zappa, e chi va avanti e indietro sul suo tratto (uno per tratto).
-      for (const c of r.gente.campi ?? []) {
-        if (c.lavora) { aggiungi('contadino', c.x, c.z, c.dir, { attrezzo: 'zappa' }); continue; }
-        const i = Math.floor(rnd() * (c.punti.length - 1));
-        const p = aggiungi('contadino', c.punti[i][0], c.punti[i][1], 0, { fisso: false, P: c.punti, i, verso: rnd() < 0.5 ? 1 : -1,
-          lato: 0, mezza: 0.4, meta: 0, sosta: 0, v: tra(ABITANTI.velocita) * 0.8, attrezzo: rnd() < 0.6 ? 'zappa' : null });
-        p.meta = nuovaMeta(p);
-      }
     }
     for (let k = 0; k < quanti; k++) {
       const P = scegli(percorsi), i = Math.floor(rnd() * (P.length - 1)), mezza = mezze.get(P);

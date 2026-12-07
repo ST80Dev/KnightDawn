@@ -826,6 +826,37 @@ function eventiCasuali() {
   return { righe, n: evs.length };
 }
 /** Il nome della casata nemica si legge solo se il cavaliere ne ha notizia (Conoscenza, G3). */
+// Riposo notturno (07/12/2026): in ogni tipo di luogo c'è dove dormire, in elenco anche di giorno con «(da Vespri)» e
+// anche a porta chiusa (anchiChiuso); di sera si dorme davvero (ctx.dormi) e si paga il prezzo scritto.
+function riposo() {
+  const E = G('VEGLIA_EDIFICI');
+  const posti = [['taverna', 'borgo', null], ['stalla', 'borgo', null], ['taverna', 'villaggio', 'villaggio'], ['chiesa', 'villaggio', 'villaggio'],
+    ['foresteria', 'monastero', null], ['dormitorio', 'monastero', null], ['ospizio', 'villaggio', 'ospizio']];
+  for (const [tipo, luogoTipo, sito] of posti) {
+    const ev = Events.getById(E[tipo]);
+    if (!ev) { err('riposo', `${tipo}: nessun evento alla porta`); continue; }
+    for (const ora of [1, 4, 6]) {
+      preparaFase('errante', 'cavaliere'); oraA(ora); Knight.oro = 10;
+      let dormito = null;
+      const ctx = Events._ctx({ luogo: { id: 'l1', tipo: luogoTipo, sito, partenza: false, x: 0, z: 0 }, edificio: tipo,
+        log: () => {}, dormi: (o) => { dormito = o; return 'dormi'; }, prezzoNotte: (q) => ({ letto: 3, fienile: 1, frati: 1, casa: 1 })[q] });
+      const notte = ev.options.filter(o => o.anchiChiuso && (!o.mostra || o.mostra(ctx)));
+      if (!notte.length) { err('riposo', `${tipo} (${luogoTipo}): nessuna scelta per la notte`); break; }
+      const o = notte[0], ok = !o.prereq || o.prereq(ctx), lab = typeof o.prereqLabel === 'function' ? o.prereqLabel(ctx) : o.prereqLabel;
+      if (ora < 4 && (ok || !/Vespri/.test(lab || ''))) err('riposo', `${tipo}: di giorno dovrebbe dire «(da Vespri)»`);
+      if (ora >= 4) {
+        if (!ok) { err('riposo', `${tipo}: di sera non si può dormire (${lab})`); continue; }
+        const oro = Knight.oro;
+        for (const e of o.effects) if (typeof e === 'function') e(ctx);
+        if (!dormito) err('riposo', `${tipo}: la scelta non fa dormire`);
+        const prezzo = parseInt((testo(o.text, ctx).match(/(\d+) oro/) || [0, 0])[1], 10);
+        if (oro - Knight.oro !== prezzo) err('riposo', `${tipo}: costa ${oro - Knight.oro}, la scritta dice ${prezzo}`);
+      }
+    }
+  }
+  console.log('Riposo: ' + posti.length + ' porte provate di giorno, a Vespri e di notte');
+}
+
 // Mercato vivo (js/data/mercato.js): merci esistenti, frasi per ogni banco, segnaposti noti, fattori sensati.
 function mercato() {
   const M = G('typeof MERCATO === "undefined" ? null : MERCATO'), Items = G('Items');
@@ -1103,6 +1134,7 @@ function corteoIncarichi() {
   righe.push(...approdiIncarichi());
   righe.push(...corteoIncarichi());
   const cas = eventiCasuali();
+  riposo();
   mercato();
   righe.push('', ...risalita());
   if (MONDI) righe.push(...await mondi(MONDI.split(',').map(Number)));
