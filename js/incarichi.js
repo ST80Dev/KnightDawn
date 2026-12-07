@@ -424,7 +424,24 @@ const Incarichi = {
       if (ctx.log) ctx.log('La ' + a.committente.nome + ' verrà a sapere per chi lavori.');
     }
     this.attivi.push(ist);
+    if (def.oggetto) this._oggetto(ist, def.oggetto);
     return ist;
+  },
+
+  // ─── Oggetti dell'incarico (fagotti, lettere, dispacci…): nello zaino mentre l'incarico è aperto ──────────────
+  // def.oggetto = 'Nome' entra all'accettazione; tappa.prende = 'Nome' (o null) arrivando alla tappa; una scelta (o un ramo di `caso`) con `oggetto: 'Altro'` lo sostituisce,
+  // con `oggetto: null` lo toglie (consegnato a metà strada). Esce sempre alla chiusura. Non è in Items.catalog: non si
+  // vende né si usa; il diario lo segna «per l'incarico …» (oggettoDi).
+  _oggetto(ist, nome) {
+    const K = typeof Knight !== 'undefined' ? Knight : null;
+    if (K && ist.oggetto) { const i = K.zaino.indexOf(ist.oggetto); if (i >= 0) K.zaino.splice(i, 1); }
+    ist.oggetto = nome || null;
+    if (K && ist.oggetto) K.zaino.push(ist.oggetto);
+  },
+  /** L'incarico aperto che fa portare l'oggetto `nome`, o null. */
+  oggettoDi(nome) {
+    const ist = this.attivi.find(a => a.oggetto === nome);
+    return ist ? this.def(ist.id) : null;
   },
 
   // ─── Tappe ─────────────────────────────────────────────────────────────────
@@ -574,6 +591,7 @@ const Incarichi = {
    */
   effettiDi(ist, tid, s) {
     const out = [...(s.effects || [])];
+    if ('oggetto' in s) out.push(() => this._oggetto(ist, s.oggetto));
     if (s.minuti) out.push({ type: 'tempo', minuti: s.minuti });
     if (s.fatto) out.push(() => this.impara(s.fatto));
     if (s.combat) {
@@ -586,6 +604,7 @@ const Incarichi = {
       out.push(ctx => {
         const c = s.caso[this._pescaCaso(s.caso)];
         if (c.reply) ctx.log(this.testo(c.reply, ist));
+        if ('oggetto' in c) this._oggetto(ist, c.oggetto);
         this._vai(ist, tid, c.vai, ctx, c.ricompensa);
       });
     } else if (s.vai) {
@@ -610,6 +629,8 @@ const Incarichi = {
       ist.fatte = ist.fatte.filter(x => x !== t);
       if (!ist.aperte.includes(t)) ist.aperte.push(t);
       ist.dentro[t] = true;            // ci si è già: un sito o «fuori» non si riapre finché non ci si allontana
+      const tp = this.tappa(ist, t);   // tappa.prende: l'oggetto che si ha in mano arrivando qui (null: consegnato)
+      if (tp && 'prende' in tp) this._oggetto(ist, tp.prende);
     }
   },
 
@@ -624,6 +645,7 @@ const Incarichi = {
     const def = this.def(ist.id);
     if (ist.corteo && ist.carro != null && esito !== 'riuscito') this.corteiPerduti.push(ist.carro);
     this.attivi = this.attivi.filter(a => a !== ist);
+    if (ist.oggetto) this._oggetto(ist, null);           // l'oggetto dell'incarico esce dallo zaino (consegnato o perso)
     this.chiusi.push({ id: ist.id, esito, luogo: ist.origine.id, quando: this.minutiOra(),
       ...(ist.committente ? { committente: ist.committente.id } : {}) });   // G6: per il Libro delle Cronache
     if (this.chiusi.length > 300) this.chiusi.splice(0, this.chiusi.length - 300);
@@ -681,6 +703,7 @@ const Incarichi = {
     if (!this.attivi.includes(ist)) return;
     if (ist.corteo && ist.carro != null) this.corteiPerduti.push(ist.carro);
     this.attivi = this.attivi.filter(a => a !== ist);
+    if (ist.oggetto) this._oggetto(ist, null);
     this.chiusi.push({ id: ist.id, esito: 'annullato', motivo: motivo || null, luogo: ist.origine.id, quando: this.minutiOra() });
   },
   /** Le mete delle tappe aperte: [{ tid, x, z, tipo, id }] (siti legati; la porta del luogo d'origine o di partenza). */
