@@ -718,7 +718,8 @@ function salvataggioMondoCambiato(carta, seme, p, raggiungibile) {
 // ─── 8. Eventi casuali ───────────────────────────────────────────────────────
 const LIMITI_CASUALI = { oro: 12, onore: 1, salute: -16, forza: -15 };
 function eventiCasuali() {
-  const ruoli = new Set(['ovile', ...Object.values(G('VEGLIA_EDIFICI')).map(x => x.slice('veglia.'.length)), ...G('PORTE_ROCCA')]);
+  const ruoli = new Set(['ovile', ...Object.values(G('VEGLIA_EDIFICI')).map(x => x.slice('veglia.'.length)), ...G('PORTE_ROCCA'),
+    'banco', ...['frutta', 'pane', 'sacchi', 'stoffe', 'vasi'].map((m) => 'banco.' + m)]);   // banchi del mercato (js/data/mercato.js)
   const usanze = new Set(G('GUIDA_VOCI').map(v => v.id));
   const evs = Events.registry.filter(e => ['porta', 'sonno', 'nemica', 'traditore', 'scena'].includes(e.kind));
   const stati = [];
@@ -825,6 +826,28 @@ function eventiCasuali() {
   return { righe, n: evs.length };
 }
 /** Il nome della casata nemica si legge solo se il cavaliere ne ha notizia (Conoscenza, G3). */
+// Mercato vivo (js/data/mercato.js): merci esistenti, frasi per ogni banco, segnaposti noti, fattori sensati.
+function mercato() {
+  const M = G('typeof MERCATO === "undefined" ? null : MERCATO'), Items = G('Items');
+  if (!M) { err('mercato', 'MERCATO non caricato (index.html)'); return; }
+  const merci = ['frutta', 'pane', 'sacchi', 'stoffe', 'vasi'];
+  for (const m of merci) {
+    if (!M.banchi[m]) err('mercato', `banco senza merce: ${m}`);
+    if (!(M.frasi.banco[m] || []).length) err('mercato', `banco ${m} senza frasi`);
+  }
+  for (const [m, b] of Object.entries(M.banchi)) for (const n of b.voci) if (!Items.catalog[n]) err('mercato', `banco ${m}: oggetto sconosciuto ${n}`);
+  for (const [m, l] of Object.entries(M.fiera.rare)) for (const n of l) if (!Items.catalog[n]) err('mercato', `fiera ${m}: oggetto sconosciuto ${n}`);
+  const segnaposti = new Set(['nemico', 'luogo', 'dove', 'quanto', 'giorni', 'merce', 'notizia', 'cosa', 'Dove']);
+  const tutte = [];
+  const raccogli = (o) => { if (typeof o === 'string') tutte.push(o); else if (o && typeof o === 'object') Object.values(o).forEach(raccogli); };
+  raccogli(M.frasi); raccogli(M.spunti);
+  for (const t of tutte) for (const k of (t.match(/\{(\w+)\}/g) || [])) if (!segnaposti.has(k.slice(1, -1))) err('mercato', `segnaposto sconosciuto ${k}: «${t}»`);
+  if (new Set(tutte).size !== tutte.length) err('mercato', 'frasi ripetute');
+  for (const f of [...Object.values(M.carestia.fattori), ...Object.values(M.guerra.fattori), M.fiera.sconto]) if (!(f > 0.5 && f < 2)) err('mercato', `fattore fuori misura ${f}`);
+  if (!(M.spunto > 0 && M.spunto <= 0.5)) err('mercato', 'spunto fra 0 e 0,5');
+  console.log(`Mercato: ${tutte.length} frasi, ${Object.keys(M.banchi).length} banchi`);
+}
+
 function conoscenzaNemica(evs) {
   const Con = G('Conoscenza'), salva = { attiva: Con.attiva, casate: Con.casate };
   const ctx = Events._ctx({ fazione: { casata: { id: 'casata.N', nome: 'Casata Nemica' }, signore: 'casata.S', committente: null,
@@ -1080,6 +1103,7 @@ function corteoIncarichi() {
   righe.push(...approdiIncarichi());
   righe.push(...corteoIncarichi());
   const cas = eventiCasuali();
+  mercato();
   righe.push('', ...risalita());
   if (MONDI) righe.push(...await mondi(MONDI.split(',').map(Number)));
   if (SEMI) righe.push(...await mondi(Array.from({ length: +SEMI || 30 }, (_, i) => 570549 + i * 7919)));

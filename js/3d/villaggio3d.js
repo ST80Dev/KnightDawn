@@ -35,9 +35,30 @@ export const VILLAGGI = {
   dislivello: 2.6,          // m: dislivello massimo sotto la stalla (lo zoccolo copre il resto)
   strada: { libero: 3.5 },  // m oltre il bordo della banchina della rete
   margine: 2.2,             // m tra due edifici
+  // Gente (abitanti3d.js; 07/12/2026): quanti camminano per le vie e il sentiero, e quante case rurali hanno qualcuno
+  // al lavoro nell'orto. Densità moderata: le persone del blocco sono tutte in una chiamata (persone3d.js).
+  gente: { villaggio: { cammina: 8, orti: 3, campi: 6 }, frazione: { cammina: 4, orti: 2, campi: 4 }, ovile: { cammina: 0, orti: 0, campi: 1 } },
+  // Contadini nei campi attorno (richiesta dell'utente, 07/12/2026): fra `campi.da` e `campi.a` m dal centro, lontano
+  // dalle strade, in piano e all'asciutto; metà al lavoro con la zappa, metà avanti e indietro su un tratto di `tratto` m.
+  campi: { da: 60, a: 300, strada: 6, pendenza: 0.16, tratto: 30, prove: 24 },
 };
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+
+/** Polilinea con un punto ogni `passo` m (i percorsi di chi cammina, abitanti3d.js). */
+function ricampiona(p, passo) {
+  const out = [p[0]];
+  let resto = 0;
+  for (let i = 0; i + 1 < p.length; i++) {
+    const [a, b] = [p[i], p[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    let t = passo - resto;
+    while (t <= l) { out.push([a[0] + (b[0] - a[0]) * t / l, a[1] + (b[1] - a[1]) * t / l]); t += passo; }
+    resto = l - (t - passo);
+  }
+  const ult = p[p.length - 1];
+  if (Math.hypot(ult[0] - out[out.length - 1][0], ult[1] - out[out.length - 1][1]) > passo * 0.3) out.push(ult);
+  return out;
+}
 
 /**
  * Piano rotondo per tenere fuori la vegetazione (formato dei piani di luoghi.js, distanzaPiano di scena.js). Dentro il
@@ -382,6 +403,7 @@ export function* createVillaggioAPezzi(suolo, sito, ox, oz, carta, cx, cz) {
   const forse = function* () { if (performance.now() - t0 > PEZZO_MS) { yield; t0 = performance.now(); } };
   const misure = { case: 0, scartate: 0 };
   const forme = [];                                       // per la terra battuta: lotti con l'aia
+  const rurali = [];                                      // case rurali (l'orto è nell'aia, dietro)
 
   /** Costruisce un edificio o una casa sul lotto e lo registra. */
   function costruisci(e, c, f, largo, fondo) {
@@ -390,6 +412,7 @@ export function* createVillaggioAPezzi(suolo, sito, ox, oz, carta, cx, cz) {
     else { kit.casa({ u: c[0], v: c[1], fu: f[0], fv: f[1], tipo: e.casa }); misure.case++; }
     const L = { c, s: [-f[1], f[0]], f, a: largo / 2, b: fondo / 2 };
     lotti.push(L);
+    if (e.casa === 'rurale') rurali.push(L);
     // Aia: dietro le case rurali (cortile), davanti agli altri edifici; la terra battuta la copre.
     const aia = e.casa === 'rurale' ? SUOLO.aia : 2;
     forme.push({ ...L, c: [c[0] - f[0] * aia / 2, c[1] - f[1] * aia / 2], b: fondo / 2 + aia / 2 });
@@ -446,9 +469,40 @@ export function* createVillaggioAPezzi(suolo, sito, ox, oz, carta, cx, cz) {
   const Rv = vie.reduce((m, w) => Math.max(m, ...w.punti.map((p) => Math.hypot(p[0], p[1]))), R) + 12;
   const coperto = copertoDa(ox, oz, Rv, coperturaTerra(distNucleo, seme),
     (u, v) => clamp(1 - fuoriVie(u, v) / 1.5, 0, 1));
+  // Gente del villaggio (richiesta dell'utente, 07/12/2026: «i villaggi sono quasi vuoti»; abitanti3d.js): chi cammina
+  // per le vie e il sentiero, in coordinate del blocco, e chi lavora nell'orto dietro le case rurali. Sulle strade della
+  // rete fuori dal paese passano già i viandanti di carri3d.js.
+  const G = VILLAGGI.gente[ovile ? 'ovile' : sito.dimensione === 'villaggio' ? 'villaggio' : 'frazione'];
+  const percorsi = vie.filter((w) => w.punti.length >= 2)
+    .map((w) => ({ punti: ricampiona(w.punti, 2).map(([u, v]) => [ox + u, oz + v]), largo: w.largo }))
+    .filter((w) => w.punti.length >= 6);
+  // Campi attorno: un punto buono (asciutto, in piano, fuori dalle strade e dalle case) per ciascun contadino.
+  const C = VILLAGGI.campi, campi = [], inPiano = (u, v) => Math.abs(quota(u + 2, v) - quota(u - 2, v)) < C.pendenza * 4
+    && Math.abs(quota(u, v + 2) - quota(u, v - 2)) < C.pendenza * 4;
+  const buono = (u, v) => Math.hypot(u, v) > R + 8 && fuoriStrada(u, v) > C.strada && fuoriVie(u, v) > C.strada && asciutto(u, v) && inPiano(u, v);
+  for (let k = 0; k < G.campi; k++) {
+    for (let t = 0; t < C.prove; t++) {
+      const a = rnd() * Math.PI * 2, d = C.da + rnd() * (C.a - C.da), u = Math.cos(a) * d, v = Math.sin(a) * d;
+      if (!buono(u, v)) continue;
+      if (k % 2 === 0) { campi.push({ x: ox + u, z: oz + v, dir: rnd() * Math.PI * 2, lavora: true }); break; }
+      // Chi cammina: un tratto dritto, avanti e indietro, tutto su terreno buono.
+      const b = rnd() * Math.PI, P = [];
+      for (let i = 0; i <= C.tratto / 2; i++) {
+        const pu = u + Math.cos(b) * (i * 2 - C.tratto / 2), pv = v + Math.sin(b) * (i * 2 - C.tratto / 2);
+        if (!buono(pu, pv)) break;
+        P.push([ox + pu, oz + pv]);
+      }
+      if (P.length >= 8) { campi.push({ punti: P, largo: 1.6 }); break; }
+    }
+  }
+  const orti = rurali.slice(0, G.orti).map((L) => {
+    const d = L.b + SUOLO.aia * 0.6, lat = (rnd() - 0.5) * L.a;
+    return { x: ox + L.c[0] - L.f[0] * d + L.s[0] * lat, z: oz + L.c[1] - L.f[1] * d + L.s[1] * lat, dir: rnd() * Math.PI * 2 };
+  });
   return { tipo: ovile ? 'ovile' : 'villaggio', sito, object: r.object, solidi: r.solidi,
     spingiFuori: spintaDaScatole(r.scatole, ox, oz, R + 20), quotaSuolo: () => null, coperto,
-    dentro: () => false, aggiornaLuci: r.aggiornaLuci, sorgenti: r.sorgenti, misure: r.misure, edifici: r.edifici, raggio: R };
+    dentro: () => false, aggiornaLuci: r.aggiornaLuci, sorgenti: r.sorgenti, misure: r.misure, edifici: r.edifici, raggio: R,
+    percorsi, gente: { cammina: percorsi.length ? G.cammina : 0, orti, campi } };
 }
 
 // ─── Monastero ed eremo (M8, passo 3) ──────────────────────────────────────
@@ -663,6 +717,7 @@ export function* createMonasteroAPezzi(suolo, luogo, ox, oz, carta) {
   function segnaLotto(c, f, largo, fondo, attorno = 2.5) {
     const L = { c, s: [-f[1], f[0]], f, a: largo / 2, b: fondo / 2 };
     lotti.push(L);
+    if (e.casa === 'rurale') rurali.push(L);
     forme.push({ ...L, a: largo / 2 + attorno, b: fondo / 2 + attorno });
     return L;
   }

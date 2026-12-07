@@ -315,6 +315,16 @@ export function stratiBlasone(b) {
   return out;
 }
 
+/**
+ * La figura che lo stemma mostra davvero (stratiBlasone): con fascia e scaglione le tre minori, con «tre» la figura tre
+ * volte, sui partiti divisa fra i due smalti. → { figura, quante, smalto, divisa } | null. Il soprannome la nomina.
+ */
+export function figuraMostrata(b) {
+  if (!b) return null;
+  const d = b.disposizione ?? 'sola';
+  if (d === 'fascia' || d === 'scaglione') return { figura: FIGURE[b.minore] ? b.minore : 'stella', quante: 3, smalto: b.pezza, divisa: false };
+  return { figura: b.figura, quante: d === 'tre' ? 3 : 1, smalto: b.pezza, divisa: !!REGIONI[d] };
+}
 /** Il blasone in SVG (stringa), per il diario. `px` è la larghezza. */
 export function blasoneSVG(b, px = 30) {
   if (!b) return '';
@@ -434,7 +444,6 @@ export const accorda = (agg, g, n) => AGGETTIVI[agg][(g === 'f' ? 1 : 0) + (n ==
 const AGG_SMALTO = { oro: ['dorato'], argento: ['bianco', 'argenteo'], rosso: ['vermiglio', 'rosso'], azzurro: ['azzurro'], verde: ['verde'],
   nero: ['nero'], porpora: ['purpureo'] };
 const DI_METALLO = { oro: "d'Oro", argento: "d'Argento" };
-const NUMERI = ['Due', 'Tre', 'Cinque', 'Sette'];
 /** La preposizione «di» articolata davanti a `parola` (genere g, numero n): del, dello, dell', della, dei, degli, delle. */
 export function preposizioneDi(parola, g, n) {
   const w = parola.toLowerCase();
@@ -446,34 +455,39 @@ export function preposizioneDi(parola, g, n) {
 // Territorio (dalla vocazione) e cielo (dalla figura e dalla posizione): frasi con genere e numero della prima parola
 // che regge l'articolo.
 const TERRE = {
-  mare: [['Mare Grigio', 'm', 's'], ['Sette Onde', 'f', 'p'], ['Costa del Vento', 'f', 's'], ['Scogliera Bianca', 'f', 's']],
-  forgia: [['Alta Valle', 'f', 's'], ['Monti Neri', 'm', 'p'], ['Pietra Rossa', 'f', 's'], ['Valle del Ferro', 'f', 's']],
+  // Niente cose contate né oggetti («Sette Porte», «Monti Neri»): si leggerebbero come figure che lo stemma non ha.
+  mare: [['Mare Grigio', 'm', 's'], ['Baia Quieta', 'f', 's'], ['Costa del Vento', 'f', 's'], ['Scogliera Bianca', 'f', 's']],
+  forgia: [['Alta Valle', 'f', 's'], ['Rupe Nera', 'f', 's'], ['Pietra Rossa', 'f', 's'], ['Valle del Ferro', 'f', 's']],
   bosco: [['Bosco Antico', 'm', 's'], ['Selva Scura', 'f', 's'], ['Foresta Nera', 'f', 's'], ['Valle dei Lupi', 'f', 's']],
-  campi: [['Piana Dorata', 'f', 's'], ['Spighe Alte', 'f', 'p'], ['Valle Verde', 'f', 's'], ['Sette Mulini', 'm', 'p']],
-  commercio: [['Strada Maestra', 'f', 's'], ['Sette Porte', 'f', 'p'], ['Ponte di Pietra', 'm', 's'], ["Fiera d'Autunno", 'f', 's']],
-  armi: [['Marca di Confine', 'f', 's'], ['Cento Lance', 'f', 'p'], ['Guardia del Passo', 'f', 's'], ['Valle delle Battaglie', 'f', 's']],
+  campi: [['Piana Dorata', 'f', 's'], ['Colline Dolci', 'f', 'p'], ['Valle Verde', 'f', 's'], ['Campi Lunghi', 'm', 'p']],
+  commercio: [['Strada Maestra', 'f', 's'], ['Via del Sale', 'f', 's'], ['Ponte di Pietra', 'm', 's'], ["Fiera d'Autunno", 'f', 's']],
+  armi: [['Marca di Confine', 'f', 's'], ['Terra Contesa', 'f', 's'], ['Guardia del Passo', 'f', 's'], ['Valle delle Battaglie', 'f', 's']],
 };
 const PUNTI = ['Nord', 'Sud', 'Levante', 'Ponente'];
 /** I soprannomi possibili di una casata, i preferiti prima. Ognuno: { testo, testa, g, n, agg, forma } (testa: senza preposizione). */
 function candidatiSoprannome(c, carta, seme) {
-  const b = c.blasone ?? {}, L = LESSICO[b.figura], k = `${seme}:${c.id}:sopr`, out = [];
+  // La figura che si vede (con fascia e scaglione sono le tre minori), quante volte e se è divisa fra due smalti.
+  const b = c.blasone ?? {}, mo = figuraMostrata(b), L = LESSICO[mo?.figura], k = `${seme}:${c.id}:sopr`, out = [];
   const metti = (parole, g, n, forma, agg = null) => out.push({ testo: preposizioneDi(parole, g, n) + parole, testa: parole, g, n, agg, forma });
   if (L) {
-    const n = L.plurale ? 'p' : 's', nome = n === 'p' ? L.p : L.s;
-    for (const a of AGG_SMALTO[b.pezza] ?? []) metti(`${nome} ${accorda(a, L.g, n)}`, L.g, n, 'colore', a);
-    if (DI_METALLO[b.pezza]) metti(`${nome} ${DI_METALLO[b.pezza]}`, L.g, n, 'metallo');
+    const n = L.plurale || mo.quante > 1 ? 'p' : 's', nome = n === 'p' ? L.p : L.s;
+    // Lo smalto solo se la figura ne ha uno (non «dell'uno nell'altro» su un partito).
+    if (!mo.divisa) {
+      for (const a of AGG_SMALTO[mo.smalto] ?? []) metti(`${nome} ${accorda(a, L.g, n)}`, L.g, n, 'colore', a);
+      if (DI_METALLO[mo.smalto]) metti(`${nome} ${DI_METALLO[mo.smalto]}`, L.g, n, 'metallo');
+    }
     for (const a of L.agg ?? []) metti(`${nome} ${accorda(a, L.g, n)}`, L.g, n, 'epiteto', a);
     for (const x of L.comp ?? []) metti(`${nome} ${x}`, L.g, n, 'epiteto');
-    if (L.conta) {
-      const num = b.disposizione === 'tre' ? 'Tre' : NUMERI[Math.floor(caso(`${k}:num`) * NUMERI.length)];
-      metti(`${num} ${L.p}`, L.g, 'p', 'numero');
-      for (const a of AGG_SMALTO[b.pezza] ?? []) metti(`${num} ${L.p} ${accorda(a, L.g, 'p')}`, L.g, 'p', 'riserva', a);
+    // Il numero solo quando lo stemma le mostra davvero: tre.
+    if (mo.quante === 3) {
+      metti(`Tre ${L.p}`, L.g, 'p', 'numero');
+      for (const a of AGG_SMALTO[mo.smalto] ?? []) metti(`Tre ${L.p} ${accorda(a, L.g, 'p')}`, L.g, 'p', 'riserva', a);
     }
-    // Cielo: le figure del cielo, verso il punto della Carta dove sta la sede.
-    if (b.figura === 'stella' || b.figura === 'sole' || b.figura === 'luna') {
+    // Cielo: le figure del cielo (una sola), verso il punto della Carta dove sta la sede.
+    if (mo.quante === 1 && (mo.figura === 'stella' || mo.figura === 'sole' || mo.figura === 'luna')) {
       const dx = c.x / ((carta.cols || 1) * (carta.cella || 1)) - 0.5, dz = c.z / ((carta.rows || 1) * (carta.cella || 1)) - 0.5;
       const punto = Math.abs(dz) >= Math.abs(dx) ? (dz < 0 ? 'Nord' : 'Sud') : (dx > 0 ? 'Levante' : 'Ponente');
-      metti(`${L.s} ${b.figura === 'sole' ? 'di' : 'del'} ${punto}`, L.g, 's', 'cielo');
+      metti(`${L.s} ${mo.figura === 'sole' ? 'di' : 'del'} ${punto}`, L.g, 's', 'cielo');
     }
   }
   for (const [parole, g, n] of TERRE[c.vocazione?.id] ?? TERRE.campi) metti(parole, g, n, 'terra');
@@ -943,6 +957,32 @@ export function grammaticaSoprannome(x) {
   }
   return null;
 }
+/**
+ * Controllo indipendente: lo stemma e il soprannome dicono la stessa cosa (segnalazione dell'utente, 07/12/2026: «detti
+ * della Mazza Nera» e la mazza non c'era). → null se va bene, altrimenti il problema. Lo stemma deve disegnare la figura
+ * (fra gli strati di stratiBlasone, quelli di diario, Carta, vessilli e cavaliere); il soprannome non nomina altre figure,
+ * conta solo le figure che ci sono e ne dice lo smalto giusto.
+ */
+export function coerenzaStemma(b, x) {
+  const mo = figuraMostrata(b), F = FIGURE[mo?.figura];
+  if (!F) return `figura «${mo?.figura}» sconosciuta`;
+  if (!stratiBlasone(b).some((st) => st.d === F.d)) return `lo stemma non disegna la figura «${mo.figura}»`;
+  if (!x?.testa) return null;
+  const L = LESSICO[mo.figura], parole = x.testa.split(' ');
+  const mie = new Set(L ? [L.s, L.p] : []);
+  const nomeFigura = new Set(Object.values(LESSICO).flatMap((l) => [l.s, l.p]));
+  const altra = parole.find((w) => nomeFigura.has(w) && !mie.has(w));
+  if (altra) return `nomina «${altra}», che lo stemma non ha (figura: ${mo.figura})`;
+  const nomina = parole.some((w) => mie.has(w));
+  if (x.forma !== 'terra' && x.forma !== 'ultima' && !nomina) return `forma «${x.forma}» senza la figura dello stemma`;
+  if (nomina && parole.includes(L.p) && !L.plurale && mo.quante === 1) return 'plurale, ma lo stemma ne ha una';
+  if (/^(Due|Tre|Quattro|Cinque|Sei|Sette|Otto|Nove|Dieci|Cento|Mille)$/.test(parole[0]) && (parole[0] !== 'Tre' || mo.quante !== 3))
+    return `«${parole[0]}», ma lo stemma ne ha ${mo.quante}`;
+  if ((x.forma === 'colore' || x.forma === 'riserva') && x.agg && !(AGG_SMALTO[mo.smalto] ?? []).includes(x.agg)) return `«${x.agg}», ma la figura è di ${mo.smalto}`;
+  if (x.forma === 'metallo' && !parole.includes((DI_METALLO[mo.smalto] ?? '-').split(' ').pop())) return `metallo diverso dallo smalto (${mo.smalto})`;
+  if ((x.forma === 'colore' || x.forma === 'metallo') && mo.divisa) return 'smalto su una figura divisa fra due smalti';
+  return null;
+}
 export function verificaCasate(carta, f = generaCasate(carta)) {
   const errori = [];
   const nomi = new Set(f.casate.map((c) => c.nome));
@@ -976,7 +1016,7 @@ export function verificaCasate(carta, f = generaCasate(carta)) {
   // Soprannomi: uno per casata, tutti diversi, con la grammatica giusta (controllo scritto a parte dalle regole che li fanno).
   if (new Set(f.casate.map((c) => c.soprannome?.testo)).size !== f.casate.length) errori.push('soprannomi ripetuti o mancanti');
   for (const c of f.casate) {
-    const e = grammaticaSoprannome(c.soprannome);
+    const e = grammaticaSoprannome(c.soprannome) ?? coerenzaStemma(c.blasone, c.soprannome);
     if (e) errori.push(`${c.nome}, soprannome «${c.soprannome?.testo}»: ${e}`);
   }
   const tutti = [...f.casate, ...f.citta, ...f.ordini];
