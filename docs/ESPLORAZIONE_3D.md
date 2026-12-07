@@ -4429,7 +4429,9 @@ cronaca. Solo aspetto e movimento: le interazioni verranno con `docs/MISSIONI.md
   (oltre 600 m) durante il gioco, ovunque al caricamento. Al più 4 gruppi.
 - **Aspetto**: i cavalli e le persone in sella dei carri (istanze); sopravveste e gualdrappa nel colore del campo; scudo
   con lo stemma al fianco sinistro (una `InstancedMesh`, stemmi in un atlante 512 × 320 dipinto al caricamento con
-  `stratiBlasone`, gli stessi strati del diario). Andature nel vertex shader degli animali: passo, trotto a bipedi
+  `dipingiStemma` di knight3d.js: una fonte sola con scudo, vessilli e Carta). Con G3: squadre nemiche col blasone del
+  capo del lato opposto, mai di casate estinte; erranti diversi da casate, città, ordini e stemma del giocatore; i
+  campioni si rifanno quando la vista delle casate cambia (nessun dato di una vista vecchia). Andature nel vertex shader degli animali: passo, trotto a bipedi
   diagonali, galoppo; la persona sobbalza appena al trotto e al galoppo.
 - **Strada**: stessa CORSIA e stesso scarto all'incrocio dei veicoli. Un veicolo lento davanti nello stesso verso: il
   gruppo si sposta di 2 m verso il centro, lo passa e torna (`CAVALIERI.sorpasso`). Si fermano davanti al cavaliere.

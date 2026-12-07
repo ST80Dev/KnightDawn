@@ -27,7 +27,8 @@ import * as THREE from 'three';
 import { FORME_CAVALLO as F } from './cavallo3d.js';
 import { creaPersone } from './persone3d.js';
 import { _trattiPerProve as trattiStrade } from '../mondo/strade.js';
-import { SMALTI, SCUDO_SVG, stratiBlasone, nuovoBlasone } from '../mondo/fazioni.js';
+import { SMALTI, nuovoBlasone } from '../mondo/fazioni.js';
+import { dipingiStemma } from './knight3d.js';
 
 export const CARRI = {
   vivi: 1100,          // m dal cavaliere entro cui un veicolo dell'orario esiste davvero
@@ -898,7 +899,7 @@ export function cavalliFermi(lista, stoffa = '#6a2a22') {
 }
 
 // ─── Scudi dei cavalieri sulle strade: una InstancedMesh, gli stemmi in un atlante dipinto al caricamento ───────
-// Stessi strati del diario e dello scudo del cavaliere (fazioni.js stratiBlasone, come knight3d.js dipingiStemma).
+// Dipinti con dipingiStemma di knight3d.js (gli strati di fazioni.js stratiBlasone, come il diario e lo scudo del cavaliere).
 const ATLANTE = { colonne: 8, righe: 4, w: 64, h: 80 };
 
 /** Sagoma dello scudo (SCUDO_SVG: 100 × 120, punta in basso), alta 0,62 m, nel piano XY con l'origine in alto al centro. */
@@ -949,20 +950,7 @@ function dipingiCella(tela, i, b) {
   const x0 = (i % colonne) * w, y0 = Math.floor(i / colonne) * h;
   g.save();
   g.translate(x0, y0);
-  g.clearRect(0, 0, w, h);
-  g.fillStyle = '#6a5034';                                     // il legno, sotto, se lo stemma non copre
-  g.fillRect(0, 0, w, h);
-  g.scale(w / 100, h / 120);
-  for (const st of stratiBlasone(b)) {
-    g.save();
-    if (st.clip) g.clip(new Path2D(st.clip));
-    if (st.t) { g.translate(st.t.x, st.t.y); g.scale(st.t.s, st.t.s); }
-    g.fillStyle = SMALTI[st.smalto];
-    g.fill(new Path2D(st.d), st.evenodd ? 'evenodd' : 'nonzero');
-    g.restore();
-  }
-  g.lineWidth = 7; g.strokeStyle = '#2a1c0c';
-  g.stroke(new Path2D(SCUDO_SVG));
+  dipingiStemma(g, w, h, b, true);                             // una fonte sola con scudo, vessilli e Carta (knight3d.js)
   g.restore();
 }
 
@@ -1541,11 +1529,16 @@ export function creaCarri(carta) {
     return celle.get(b.chiave);
   }
 
+  // Knight è un globale degli script classici (non sta su globalThis): si legge per nome, se c'è
+  const stemmaGiocatore = () => (typeof Knight !== 'undefined' ? Knight.stemma?.chiave ?? null : null);
+
   /** Al caricamento: gli stemmi delle casate e dei cavalieri erranti nell'atlante (nessuna tela dipinta durante il gioco). */
   function preparaStemmi() {
     const P = politica();
     if (!P) return;
-    const usati = new Set(P.casate.map((c) => c.blasone?.chiave).filter(Boolean));
+    // Diversi da casate, città, ordini e dallo stemma del giocatore (consiglio di G3)
+    const usati = new Set([...P.casate, ...(P.citta ?? []), ...(P.ordini ?? [])].map((x) => x.blasone?.chiave)
+      .concat(stemmaGiocatore()).filter(Boolean));
     if (!erranti) {
       erranti = [];
       for (let i = 0; i < CAVALIERI.stemmiErranti; i++) erranti.push(nuovoBlasone(`${seme}:errante:${i}`, { usati }));
@@ -1572,7 +1565,8 @@ export function creaCarri(carta) {
   function campionaCavalieri(kx, kz) {
     const P = politica();
     const giorno = giornoDi() | 0;
-    if (campiCav && campiCav.giorno === giorno && Math.hypot(campiCav.x - kx, campiCav.z - kz) < 300) return campiCav;
+    // La vista delle casate si rifà dopo ogni giro della cronaca: con una vista nuova si ricampiona (niente dati vecchi)
+    if (campiCav && campiCav.giorno === giorno && campiCav.vista === P && Math.hypot(campiCav.x - kx, campiCav.z - kz) < 300) return campiCav;
     const R = CAVALIERI.vivi, passo = CAVALIERI.passoCampioni, K = CAVALIERI.tipi, punti = [];
     const atteso = Object.fromEntries(Object.keys(K).map((g) => [g, 0]));
     const D = CAVALIERI.confine;
@@ -1583,7 +1577,7 @@ export function creaCarri(carta) {
         if (d > R) { s += Math.max(passo, (d - R) * 0.8); continue; }
         const km = passo / _p.k / 1000, x = _p.x, z = _p.z;
         const casata = P?.casataDi?.(x, z) ?? null;
-        const guerre = casata && P.inGuerra ? P.inGuerra(casata.id) : [];
+        const guerre = casata ? P.inGuerra?.(casata.id) ?? [] : [];
         const id = casata?.id ?? null;
         const confine = !!P && [[D, 0], [-D, 0], [0, D], [0, -D]].some(([dx, dz]) => (P.casataDi(x + dx, z + dz)?.id ?? null) !== id);
         const { dove } = densitaViandanti(centri, r.classe, x, z);
@@ -1609,7 +1603,7 @@ export function creaCarri(carta) {
         s += passo;
       }
     }
-    campiCav = { x: kx, z: kz, giorno, punti, atteso };
+    campiCav = { x: kx, z: kz, giorno, vista: P, punti, atteso };
     return campiCav;
   }
 
@@ -1619,13 +1613,16 @@ export function creaCarri(carta) {
     let casata = q.casata, nemica = null;
     if (genere === 'nemici') {
       const w = q.guerre[Math.floor(rndCav() * q.guerre.length)];
+      // Il nemico è il lato opposto; il blasone è quello del capo (w.a[0] o w.b[0]); niente casate estinte
       const contro = w ? (w.a.includes(casata.id) ? w.b : w.a) : [];
-      nemica = P?.perId?.get(contro[Math.floor(rndCav() * contro.length)]) ?? null;
-      if (!nemica) return null;
+      nemica = P?.perId?.get(contro[0]) ?? null;
+      if (!nemica || nemica.viva === false) return null;
       casata = nemica;
     }
     if (genere === 'signore' && q.borgo) casata = P?.perLuogo?.(q.borgo.id) ?? casata;
-    const blasone = genere === 'errante' ? erranti?.[Math.floor(rndCav() * erranti.length)] ?? null : casata?.blasone ?? null;
+    // Un errante non porta mai lo stemma che il giocatore ha scelto dopo il caricamento
+    const liberi = (erranti ?? []).filter((b) => b.chiave !== stemmaGiocatore());
+    const blasone = genere === 'errante' ? liberi[Math.floor(rndCav() * liberi.length)] ?? null : casata?.blasone ?? null;
     let n = T.n[0] + Math.floor(rndCav() * (T.n[1] - T.n[0] + 1));
     const scudiero = genere === 'errante' && rndCav() < T.scudiero;
     if (scudiero) n = 2;
