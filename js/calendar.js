@@ -235,6 +235,22 @@ const Calendar = {
                    Math.min(CALENDAR.SPEED_MAX, sec));
   },
 
+  /**
+   * Era, Luce, tempo (1–4: Ghiaccio, Fiore, Sole, Foglia) e giorno nel tempo di un calendario salvato (toJSON), senza
+   * toccare quello in corso: per il nome dei salvataggi scaricati. In Veglia: Era 1, Luce 1, tempo 1, giorno della Veglia.
+   */
+  codiceDi(data) {
+    if (!data) return null;
+    if (data.inVeglia !== false) return { era: 1, luce: 1, tempo: 1, giorno: data.giornoVeglia || 1 };
+    const tot = data.passiTotali || 0;
+    const inizio = data.versione === CALENDAR.VERSIONE && Number.isFinite(data.inizio) ? data.inizio
+      : Math.max(0, tot - (((data.era || 1) - 1) * 12000 + ((data.luce || 1) - 1) * 2400 + ((data.diario || 1) - 1) * 200 + ((data.passo || 1) - 1)));
+    const n = Math.max(0, tot - inizio);
+    return { era: 1 + Math.floor(n / CALENDAR.PASSI_PER_ERA), luce: 1 + Math.floor((n % CALENDAR.PASSI_PER_ERA) / CALENDAR.PASSI_PER_LUCE),
+      tempo: 1 + Math.floor((n % CALENDAR.PASSI_PER_LUCE) / CALENDAR.PASSI_PER_PARTE),
+      giorno: 1 + Math.floor((n % CALENDAR.PASSI_PER_PARTE) / CALENDAR.PASSI_PER_GIORNO) };
+  },
+
   // Serializzazione per save/load.
   toJSON() {
     return {

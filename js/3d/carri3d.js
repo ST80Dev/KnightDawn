@@ -41,12 +41,18 @@ export const CARRI = {
   // sul seme 570549: di giorno 1,5 veicoli per blocco con una strada maestra, 0,3 sulle carrarecce.
   intervallo: { maestra: 1800, carrareccia: 5500 },
   vicinoBorgo: 0.4,    // rami che toccano una rocca, un borgo o una città: intervallo × questo (0,5 fino al 29/11)
+  // Rami che toccano un villaggio o gli passano entro `raggio` m (richiesta dell'utente, 07/12/2026: «le strade attorno
+  // ai villaggi sono quasi vuote»): un secondo orario ogni `intervallo` s, carri da contadini (tabella `villaggio`), i cui
+  // veicoli nascono solo entro `raggio` m da un villaggio; poi vanno per la loro strada come gli altri
+  vicinoVillaggio: { raggio: 500, intervallo: 1200 },
   esiste: 0.85,        // parte di partenze che esistono
   tipi: {
     maestra: [['carrozza', 0.18], ['carro', 0.52], ['carretto', 0.30]],
     carrareccia: [['carretto', 0.85], ['carro', 0.15]],
     // Maestre che toccano una rocca, un borgo o una città: anche i carri a buoi (carichi pesanti, vicino ai borghi)
     maestraBorgo: [['buoi', 0.22], ['carrozza', 0.15], ['carro', 0.40], ['carretto', 0.23]],
+    // Vicino ai villaggi: carri e carretti di contadini, buoi
+    villaggio: [['carro', 0.35], ['carretto', 0.40], ['buoi', 0.25]],
   },
   notte: 0.06,         // presenza di notte (chi è in viaggio a notte fonda)
   accelerazione: 0.35, // m/s²
@@ -281,6 +287,28 @@ export function reteCarri(carta, tratti = trattiStrade(carta)) {
     rotte.set(ramo, rotta);
     lista.push(rotta);
   }
+  // Vicino a un villaggio: un capo nel villaggio o un punto del tracciato entro il raggio (griglia di 1 km dei villaggi)
+  const RV = CARRI.vicinoVillaggio.raggio, griglia = new Map();
+  for (const n of nodi) {
+    if (n.tipo !== 'villaggio') continue;
+    const x = n.x * C, z = n.y * C, k = `${Math.floor(x / 1000)},${Math.floor(z / 1000)}`;
+    if (!griglia.has(k)) griglia.set(k, []);
+    griglia.get(k).push({ x, z });
+  }
+  const villaggioVicino = (x, z) => {
+    const gx = Math.floor(x / 1000), gz = Math.floor(z / 1000);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      for (const v of griglia.get(`${gx + i},${gz + j}`) ?? []) if (Math.hypot(v.x - x, v.z - z) < RV) return true;
+    }
+    return false;
+  };
+  for (const r of lista) {
+    r.villaggio = r.meta.includes('villaggio');
+    for (const p of r.pezzi) {
+      if (r.villaggio) break;
+      for (let i = 0; i < p.x.length; i += 4) if (villaggioVicino(p.x[i], p.z[i])) { r.villaggio = true; break; }
+    }
+  }
   // Incroci: per ogni capo, i capi delle altre rotte che toccano lo stesso punto (per proseguire oltre l'incrocio).
   for (const a of lista) {
     for (let e = 0; e < 2; e++) {
@@ -314,7 +342,7 @@ export function reteCarri(carta, tratti = trattiStrade(carta)) {
       if (migliore) a.vicini[e].push({ rotta: migliore.rotta, fianco: true, s: migliore.s });
     }
   }
-  return { rotte, lista };
+  return { rotte, lista, villaggioVicino };
 }
 
 /**
@@ -340,14 +368,15 @@ export function puntoRotta(r, s, out = { x: 0, z: 0, h: 0, tx: 0, tz: 1, k: 1 })
 }
 
 /** Tabella dei tipi per una rotta: le maestre che toccano un borgo hanno anche i carri a buoi. */
-const tabellaTipi = (rotta) => CARRI.tipi[rotta.classe === 'maestra' && rotta.borgo ? 'maestraBorgo' : rotta.classe];
+const tabellaTipi = (rotta, flusso = 0) => CARRI.tipi[flusso ? 'villaggio'
+  : rotta.classe === 'maestra' && rotta.borgo ? 'maestraBorgo' : rotta.classe];
 
 /** Tipo, velocità e colori di una partenza dell'orario (dal seme): sempre gli stessi per lo stesso id. */
-function datiPartenza(seme, rotta, verso, n) {
-  const r = (i) => tiro(seme, rotta.id * 2 + verso, n, 101 + i);
+function datiPartenza(seme, rotta, verso, n, flusso = 0) {
+  const r = (i) => tiro(seme, rotta.id * 2 + verso, n, 101 + i + 50 * flusso);
   let tipo = null, acc = 0;
   const u = r(1);
-  const tabella = tabellaTipi(rotta);
+  const tabella = tabellaTipi(rotta, flusso);
   for (const [t, p] of tabella) { acc += p; if (u < acc) { tipo = t; break; } }
   tipo ??= tabella.at(-1)[0];
   const T = TIPI[tipo];
@@ -358,16 +387,17 @@ function datiPartenza(seme, rotta, verso, n) {
  * Veicoli dell'orario su una rotta all'istante t (s di Scena): [{ id, rotta, verso, s, ...datiPartenza }].
  * verso +1 parte dall'inizio della rotta, −1 dalla fine; s in m di rete dall'inizio. `ritardi`: id → s di ritardo.
  */
-export function orarioRotta(seme, rotta, t, ritardi = null, out = []) {
-  const H = CARRI.intervallo[rotta.classe] * (rotta.borgo ? CARRI.vicinoBorgo : 1);
-  const vMin = Math.min(...tabellaTipi(rotta).map(([tp]) => TIPI[tp].vel)) * 0.9;
+export function orarioRotta(seme, rotta, t, ritardi = null, out = [], flusso = 0) {
+  // Flusso 1: i carri dei villaggi, un orario in più sulle rotte che li toccano (si accettano solo vicino a un villaggio)
+  const H = flusso ? CARRI.vicinoVillaggio.intervallo : CARRI.intervallo[rotta.classe] * (rotta.borgo ? CARRI.vicinoBorgo : 1);
+  const vMin = Math.min(...tabellaTipi(rotta, flusso).map(([tp]) => TIPI[tp].vel)) * 0.9;
   for (const [verso, v] of [[1, 0], [-1, 1]]) {
-    const fase = tiro(seme, rotta.id, v, 7) * H;
+    const fase = tiro(seme, rotta.id, v, 7 + 50 * flusso) * H;
     const n0 = Math.floor((t - rotta.L / vMin - fase) / H), n1 = Math.floor((t - fase) / H);
     for (let n = Math.max(n0, -1e9); n <= n1; n++) {
-      const d = datiPartenza(seme, rotta, v, n);
+      const d = datiPartenza(seme, rotta, v, n, flusso);
       if (!d.esiste) continue;
-      const id = `${rotta.id}:${v}:${n}`;
+      const id = `${rotta.id}:${v}:${n}${flusso ? ':v' : ''}`;
       const ritardo = ritardi?.get(id) ?? 0;
       const tPartenza = fase + n * H;
       const percorso = (t - tPartenza - ritardo) * d.vel;
@@ -1240,7 +1270,14 @@ export function creaCarri(carta) {
     const giaVivi = new Set(vivi.map((v) => v.id));
     const candidati = [];
     for (const r of rotteVicine(kx, kz, CARRI.vivi)) {
-      for (const d of orarioRotta(seme, r, t, ritardi)) {
+      const orario = orarioRotta(seme, r, t, ritardi);
+      if (r.villaggio) {
+        for (const d of orarioRotta(seme, r, t, ritardi, [], 1)) {
+          puntoRotta(r, d.s, _p);
+          if (rete.villaggioVicino(_p.x, _p.z)) orario.push(d);
+        }
+      }
+      for (const d of orario) {
         if (giaVivi.has(d.id) || arrivati.has(d.id) || d.presenza >= presenza) continue;
         puntoRotta(r, d.s, _p);
         const dist = Math.hypot(_p.x - kx, _p.z - kz);

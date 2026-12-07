@@ -1,6 +1,7 @@
 // Knight Dawn — Diario del cavaliere, in alto a destra (G1, proposta approvata dall'utente, novembre 2026).
 // Compatto, sempre visibile: nome, rango, oro, giorno e ora canonica, Forza, Salute, Volontà e le linguette delle sezioni.
-// Aperto (clic, o I per lo Zaino): un libro al centro con il gioco fermo; a sinistra lo stato e l'indice, a destra la
+// Aperto (clic, o I per lo Zaino): un libro al centro con il gioco fermo; a sinistra lo stato, dove sei e gli incarichi
+// in corso in breve (opzioni.sinistra; l'indice sarebbe un doppione dei nastri), a destra la
 // sezione (Zaino ed equipaggiamento, Cavallo, Propositi, Cronaca, Luoghi conosciuti, Casate e alleanze), con i nastri
 // per cambiarla.
 // Il contenuto delle sezioni lo prepara main.js (dati del gioco); qui solo il DOM. Il compatto tocca il DOM solo quando
@@ -27,7 +28,7 @@ const pct = ([c, m]) => Math.max(0, Math.min(100, (c / m) * 100));
  * @param {{
  *   stato: () => { nome, titolo, oro, onore, data, sottotitolo, attr: { forza: [cur, max], salute, volonta },
  *     cavallo?: { vigore: [cur, max] } | null, andatura?: string },
- *   sezione: (id: string) => { titolo?, sottotitolo?, blocchi: object[] },
+ *   sezione: (id: string) => { titolo?, sottotitolo?, blocchi: object[] }, sinistra?: () => object[] (blocchi della pagina sinistra),
  *   onApri?: () => void, onChiudi?: () => void }} opzioni
  * Blocchi di una sezione: { titolo?, stemma?, testo? , vuota?, righe?: [{ nome, info?, destra?, stemma?, azione?, disponibile?, scegli? }],
  *   (stemma: SVG già pronto, generato dal gioco: fazioni.js blasoneSVG)
@@ -134,14 +135,13 @@ export function creaDiario(opzioni) {
           + `<span>${Math.ceil(s.attr[id][0])} / ${s.attr[id][1]}</span>`).join('')}
           <span>Oro</span><span></span><span>${s.oro}</span><span>Onore</span><span></span><span>${s.onore > 0 ? '+' : ''}${s.onore}</span></div>
         <div class="sott quando">${_esc(s.data)}</div>
-        <div class="indice">${SEZIONI_DIARIO.map(([x, , n]) => `<button type="button" data-s="${x}" class="${x === ultima ? 'su' : ''}">`
-          + `<span>❧ ${n}</span><span>${x === 'zaino' ? 'I' : ''}</span></button>`).join('')}</div>
+        <div class="riassunto">${(opzioni.sinistra?.() ?? []).map(blocco).join('')}</div>
         <div class="piede">Esc o I per chiudere · 1–9 e 0 le sezioni · il tempo è fermo</div></div>
       <div class="pag pag-d"><h2>${_esc(sez.titolo ?? nomeLungo)}</h2>${sez.sottotitolo ? `<div class="sott">${_esc(sez.sottotitolo)}</div>` : ''}<div class="fregio"></div>
         <div class="corpo">${destra}</div></div>
       <div class="nastri">${SEZIONI_DIARIO.map(([x, n, , c]) => `<button type="button" data-s="${x}" class="${x === ultima ? 'su' : ''}" style="background:${c}">${n}</button>`).join('')}</div>
     </div>`;
-    libro.querySelectorAll('.indice button, .nastri button').forEach((b) => b.addEventListener('click', () => apri(b.dataset.s)));
+    libro.querySelectorAll('.nastri button').forEach((b) => b.addEventListener('click', () => apri(b.dataset.s)));
     libro.querySelectorAll('.pag-d .voce-tab button').forEach((b, i) => b.addEventListener('click', () => { azioni[i].scegli?.(); }));
     el.classList.add('nascosto');
     if (nuovo) opzioni.onApri?.();
