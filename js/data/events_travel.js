@@ -525,12 +525,13 @@ Events.register({
       effects: [
         { type: 'tempo', minuti: 20 },
         { type: 'forza', delta: -5 },
+        { type: 'attraversa' },
       ],
       reply: 'L\'acqua ti arriva alle ginocchia e il fango tira gli stivali. Sull\'altra riva ti scrolli come un cane.',
     },
     {
       text: 'Cercare un passaggio più a monte',
-      effects: [{ type: 'tempo', minuti: 75 }],
+      effects: [{ type: 'tempo', minuti: 75 }, { type: 'attraversa' }],
       reply: 'Risali il fosso finché due massi non fanno da guado. Asciutto, ma più tardi.',
     },
   ],

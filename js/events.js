@@ -229,6 +229,8 @@ const Events = {
         }
         break;
       case 'log':     ctx.log(eff.text); break;
+      // Passare un corso d'acqua: nella Scena il cavaliere va sulla sponda opposta (js/3d/main.js); altrove nulla.
+      case 'attraversa': if (typeof ctx.attraversa === 'function') ctx.attraversa(eff); break;
       case 'reputazione':
         Knight.cambiaRep(eff.id, eff.delta, eff.nome);
         break;
