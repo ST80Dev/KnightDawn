@@ -59,6 +59,9 @@ export const CARRI = {
   accelerazione: 0.35, // m/s²
   frenata: 1.6,        // m/s²
   davanti: 4.5,        // m davanti al primo animale: se c'è il cavaliere, il cavallo o un altro veicolo, si ferma
+  // Il cavaliere vicino (richiesta dell'utente, 07/12/2026): entro `vicino` m da una sagoma, o sulla strada fino a
+  // `davanti` m avanti, il veicolo si ferma e aspetta; riparte quando è oltre di `margine` m in più.
+  attesa: { vicino: 5, davanti: 12, margine: 2.5 },
   margine: 0.35,       // m in più attorno alle sagome per decidere che la strada è sbarrata
 };
 
@@ -112,6 +115,7 @@ export const VIANDANTI = {
   centro: 0.3,         // m: il viandante sta questo dentro il limite della parte centrale (CORSIA), a sinistra come i carri
   scansa: 1.3,         // m di lato per scansarsi (sulla banchina)
   davanti: 2.6,        // m davanti: chi sbarra la strada
+  attesa: { vicino: 3.5, davanti: 7, margine: 2 },   // come CARRI.attesa: il cavaliere vicino, si ferma e lo guarda
   // Chi s'incontra: [tipo, peso] per luogo
   tipi: {
     borgo: [['contadino', 0.28], ['popolano', 0.17], ['popolana', 0.15], ['venditore', 0.15], ['pellegrino', 0.1], ['bambino', 0.15]],
@@ -1373,6 +1377,22 @@ export function creaCarri(carta) {
     return false;
   }
 
+  const _r = { x: 0, z: 0, h: 0, tx: 0, tz: 1, k: 1 };
+  /**
+   * Il cavaliere è accanto al veicolo (entro CARRI.attesa.vicino m da una sagoma) o sulla sua strada poco più avanti?
+   * Chi già aspetta riparte solo quando il cavaliere è oltre di `margine` m in più (niente avvia-e-ferma al limite).
+   */
+  function cavaliereAccanto(v, kx, kz) {
+    const A = CARRI.attesa, piu = v.attende ? A.margine : 0;
+    for (const c of v.cerchi) if (distanzaSagoma(c, kx, kz) < A.vicino + piu) return true;
+    const lato = v.T.mezza + 1 + piu * 0.5;
+    for (let d = -0.6; d >= -(A.davanti + piu); d -= 1.5) {
+      puntoDi(v, d, _r);
+      if (Math.hypot(_r.x - kx, _r.z - kz) < lato) return true;
+    }
+    return false;
+  }
+
   /** Legge l'orario: fa nascere i veicoli che entrano nel raggio della vita, nei limiti decisi. */
   function leggiOrario(t, ora, kx, kz) {
     const presenza = presenzaDelGiorno(ora);
@@ -1505,7 +1525,17 @@ export function creaCarri(carta) {
   function muoviViandante(w, dt, mobili) {
     const base = limiteCorsia(w.rotta) - VIANDANTI.centro;
     let voluta = w.vNom, latVoluto = w.lato;
-    if (!viaLibera(w, base + w.lato, mobili)) {
+    // Il cavaliere vicino o sul suo passo poco avanti: si ferma e lo guarda; riparte quando si è allontanato
+    const K = mobili[0], A = VIANDANTI.attesa, piu = w.attende ? A.margine : 0;
+    let attende = Math.hypot(K.x - w.x, K.z - w.z) < A.vicino + piu;
+    for (let d = 1; !attende && d <= A.davanti + piu; d += 1.5) {
+      puntoVia(w, d, base + w.lato, _w);
+      if (Math.hypot(_w.x - K.x, _w.z - K.z) < 1.2 + piu * 0.3) attende = true;
+    }
+    w.attende = attende;
+    w.guarda = attende ? K : null;
+    if (attende) voluta = 0;
+    else if (!viaLibera(w, base + w.lato, mobili)) {
       if (viaLibera(w, base + VIANDANTI.scansa, mobili)) latVoluto = VIANDANTI.scansa;
       else if (viaLibera(w, base - VIANDANTI.scansa, mobili)) latVoluto = -VIANDANTI.scansa;
       else latVoluto = w.lato;
@@ -1797,8 +1827,10 @@ export function creaCarri(carta) {
         const blocco = !lontano && !v.nascosto ? sbarrato(v, mobili) : false;
         // I cavalieri passano i veicoli lenti verso il centro della strada (CAVALIERI.sorpasso); fermi solo davanti al
         // cavaliere, o se anche spostati la strada resta chiusa
-        let ferma = !!blocco;
-        if (v.tipo === 'cavalcata' && blocco === 'veicolo') {
+        // (il veicolo di una scorta no: il cavaliere gli sta accanto apposta; lo ferma solo se gli sbarra la strada)
+        v.attende = !lontano && !v.nascosto && !v.trattenuto && cavaliereAccanto(v, kx, kz);
+        let ferma = !!blocco || v.attende;
+        if (v.tipo === 'cavalcata' && blocco === 'veicolo' && !v.attende) {
           if (!(v.sorpasso > 0)) v.sorpasso = 6;
           ferma = Math.abs((v.scarto ?? 0) - CAVALIERI.sorpasso.scarto) < 0.1;
         }
@@ -1998,7 +2030,7 @@ export function creaCarri(carta) {
       const o = w.persona.object;
       o.visible = true;
       o.position.set(lx, w.h, lz);
-      o.rotation.set(0, Math.atan2(w.fx, w.fz), 0);
+      o.rotation.set(0, w.guarda ? Math.atan2(w.guarda.x - w.x, w.guarda.z - w.z) : Math.atan2(w.fx, w.fz), 0);
       stat.viandantiVisti++;
     }
     mRuote.count = nr; mRuotePiene.count = np; mCorde.count = nc;
