@@ -961,8 +961,8 @@ let personaVicina = null;                  // abitante a portata di «E: parla»
 // sessioni aggiungono qui la loro voce invece di un proprio keydown (persona vicina in testa, cavallo in fondo).
 const AZIONI_TASTO = [
   { nome: 'parla', pronta: () => personaVicina,
-    esegui: () => apriCronista({ nome: personaVicina.nome,
-      riga: personaVicina.viaggio ? parlaPerStrada(personaVicina) : personaVicina.riga ?? abitanti.riga(personaVicina) }) },
+    esegui: () => (personaVicina.mercato && _haMercato() ? parlaAlMercato(personaVicina) : apriCronista({ nome: personaVicina.nome,
+      riga: personaVicina.viaggio ? parlaPerStrada(personaVicina) : personaVicina.riga ?? abitanti.riga(personaVicina) })) },
   { nome: 'porta', pronta: () => portaVicina, esegui: () => apriCronista(portaVicina, portaLuogo) },
   { nome: 'imbarca', pronta: () => approdoVicino, esegui: () => imbarcati(approdoVicino) },
   { nome: 'covo', pronta: () => covoVicino, esegui: () => seguito3d.apriCovo(covoVicino) },   // G5: rovine, abbandonati, grotte
@@ -1192,7 +1192,8 @@ function aggiornaCavallo3D() {
 
 /** Bottega di un edificio (Items.NEGOZI[tipo]): compra e vendi in tabella. `indietro`: torna all'evento. */
 function mostraMercato(tipo, indietro, righe = [], luogo = null) {
-  const N = Items.NEGOZI[tipo] ?? Items.NEGOZI.loggia;
+  const info = luogo && typeof luogo.id === 'string' ? luogo : luogoInfo(luogo);
+  const N = negozioDi(tipo, info);
   // G4: i prezzi secondo la stima della fazione del luogo (REPUTAZIONE.prezzi); a −4 e −5 non ti vendono nulla.
   const fz = inStoria() ? fazioneDelLuogo(luogo) : null, gr = fz ? gradoDi(Knight.repDi(fz.id)) : null;
   if (gr && gr.prezzi == null) {
@@ -1201,7 +1202,9 @@ function mostraMercato(tipo, indietro, righe = [], luogo = null) {
     return;
   }
   Knight.fattorePrezzi = gr?.prezzi ?? 1;
-  const P = (n) => Knight.prezzo(n);
+  Knight.fattoriSlot = fattoriMercato(info);               // carestia, guerra, fiera (js/data/mercato.js)
+  const P = (n, slot) => Knight.prezzo(n, slot);
+  if (!righe.length) righe = righeMercato(info);
   const affare = (r) => {
     if (r.ok) { Calendar.avanzaMinuti(MINUTI_AFFARE); aggiornaCavallo3D(); annotaCronaca(`${N.nome}: ${r.testo}`); salvaOra(); }
     mostraMercato(tipo, indietro, [r.testo], luogo);
@@ -1210,35 +1213,35 @@ function mostraMercato(tipo, indietro, righe = [], luogo = null) {
   if (N.vende.includes('cavalli')) {
     const permuta = Knight.cavallo ? Items.mountResale(Knight.cavallo.id) : 0;
     for (const m of Items.mountList()) {
-      const tuo = Knight.cavallo?.id === m.id, ok = !tuo && Knight.oro + permuta >= P(m.prezzo);
-      compra.push({ nome: m.nome, info: `viaggio ${m.vigoreMax} · battaglia ${m.possa}${tuo ? ' · è il tuo' : ''}`, prezzo: `${P(m.prezzo)} oro`,
-        azione: Knight.cavallo ? 'Permuta' : 'Compra', disponibile: ok, etichetta: tuo ? 'Lo hai già' : `Servono ${P(m.prezzo)} oro`,
+      const tuo = Knight.cavallo?.id === m.id, ok = !tuo && Knight.oro + permuta >= P(m.prezzo, 'cavalli');
+      compra.push({ nome: m.nome, info: `viaggio ${m.vigoreMax} · battaglia ${m.possa}${tuo ? ' · è il tuo' : ''}`, prezzo: `${P(m.prezzo, 'cavalli')} oro`,
+        azione: Knight.cavallo ? 'Permuta' : 'Compra', disponibile: ok, etichetta: tuo ? 'Lo hai già' : `Servono ${P(m.prezzo, 'cavalli')} oro`,
         scegli: () => affare(Knight.compraCavallo(m.id)) });
     }
-    if (Knight.cavallo) vendi.push({ nome: Knight.cavallo.nome, prezzo: `+${Knight.ricavo(Items.mountResale(Knight.cavallo.id))} oro`, azione: 'Vendi',
+    if (Knight.cavallo) vendi.push({ nome: Knight.cavallo.nome, prezzo: `+${Knight.ricavo(Items.mountResale(Knight.cavallo.id), 'cavalli')} oro`, azione: 'Vendi',
       scegli: () => affare(Knight.vendiCavallo()) });
   }
-  for (const it of Items.inVendita(N.vende)) {
+  for (const it of Items.inVendita(N.vende).filter((x) => !N.voci || N.voci.includes(x.nome))) {
     const zaino = it.slot === 'provviste', vecchio = zaino ? null : Knight.equip[it.slot];
     const permuta = vecchio ? Items.rivendita(vecchio) : 0;
     const pieno = zaino && Knight.zainoPieno(), tuo = vecchio === it.nome;
     const info = zaino ? (it.pasto ? `pasto${it.forza ? `, Forza +${it.forza}` : ''}` : it.salute ? `cura, Salute +${it.salute}`
       : it.luce ? 'luce per una notte (L)' : 'provvista')
       : `${it.fuoco ? 'alla cintura, per il fuoco' : it.slot}${vecchio && !tuo ? ` · al posto di ${vecchio}` : ''}${tuo ? ' · lo porti già' : ''}`;
-    compra.push({ nome: it.nome, info, prezzo: `${P(it.prezzo)} oro`, azione: vecchio && !tuo ? 'Permuta' : 'Compra',
-      disponibile: !tuo && !pieno && Knight.oro + permuta >= P(it.prezzo),
-      etichetta: tuo ? 'Lo porti già' : pieno ? 'Zaino pieno' : `Servono ${P(it.prezzo)} oro`,
+    compra.push({ nome: it.nome, info, prezzo: `${P(it.prezzo, it.slot)} oro`, azione: vecchio && !tuo ? 'Permuta' : 'Compra',
+      disponibile: !tuo && !pieno && Knight.oro + permuta >= P(it.prezzo, it.slot),
+      etichetta: tuo ? 'Lo porti già' : pieno ? 'Zaino pieno' : `Servono ${P(it.prezzo, it.slot)} oro`,
       scegli: () => affare(Knight.compra(it.nome)) });
   }
   for (const slot of Items.SLOT_ORDER) {
     const nome = Knight.equip[slot];
     if (nome && N.vende.includes(slot) && Items.catalog[nome]) {
-      vendi.push({ nome, info: slot, prezzo: `+${Knight.ricavo(Items.rivendita(nome))} oro`, azione: 'Vendi', scegli: () => affare(Knight.vendi(slot)) });
+      vendi.push({ nome, info: slot, prezzo: `+${Knight.ricavo(Items.rivendita(nome), slot)} oro`, azione: 'Vendi', scegli: () => affare(Knight.vendi(slot)) });
     }
   }
   if (N.vende.includes('provviste')) {
     Knight.zaino.forEach((nome, i) => {
-      if (Items.catalog[nome]) vendi.push({ nome, info: 'nello zaino', prezzo: `+${Knight.ricavo(Items.rivendita(nome))} oro`, azione: 'Vendi', scegli: () => affare(Knight.vendi('zaino', i)) });
+      if (Items.catalog[nome]) vendi.push({ nome, info: 'nello zaino', prezzo: `+${Knight.ricavo(Items.rivendita(nome), 'provviste')} oro`, azione: 'Vendi', scegli: () => affare(Knight.vendi('zaino', i)) });
     });
   }
   cartaCronista.mostra({
@@ -1248,6 +1251,155 @@ function mostraMercato(tipo, indietro, righe = [], luogo = null) {
     tabelle: [{ titolo: 'In vendita', righe: compra }, { titolo: 'Puoi vendere', vuota: 'Niente che qui si compri.', righe: vendi }],
     opzioni: [{ testo: 'Indietro', scegli: indietro }, ESCI],
   });
+}
+
+// ─── Mercato vivo (js/data/mercato.js): chi sta ai banchi, chi compra, spunti, prezzi del luogo, giorno di fiera ─────
+// Richiesta dell'utente, 07/12/2026: frasi varie e non inutili (mai la stessa due volte di fila nello stesso luogo), una
+// su quattro uno spunto vero, il mercante del banco con la sua merce e a volte una richiesta, un motivo per tornarci.
+const _frasiMercato = new Map();          // id del luogo → ultime frasi dette lì (MERCATO.memoria)
+const _richiesteBanco = new Set();        // banco|giorno: la richiesta del mercante si tira una volta al giorno
+const _haMercato = () => typeof MERCATO !== 'undefined';
+/** La bottega di un tipo: un edificio (Items.NEGOZI) o un banco del mercato ('banco.<merce>'), con le merci rare di fiera. */
+function negozioDi(tipo, info) {
+  if (_haMercato() && typeof tipo === 'string' && tipo.startsWith('banco.')) {
+    const merce = tipo.slice(6), B = MERCATO.banchi[merce] ?? MERCATO.banchi.frutta;
+    const voci = [...B.voci, ...(giornoDiFiera(info) ? MERCATO.fiera.rare[merce] ?? [] : [])];
+    return { nome: B.nome, vende: [...new Set(voci.map((n) => Items.slotOf(n)).filter(Boolean))], voci };
+  }
+  return Items.NEGOZI[tipo] ?? Items.NEGOZI.loggia;
+}
+/** Giorno di fiera del luogo (info: luogoInfo): uno ogni MERCATO.fiera.ogni, sfasato col nome del luogo. */
+function giornoDiFiera(info, giorno = giornoDiGioco()) {
+  if (!_haMercato() || !info || info.tipo !== 'borgo') return false;
+  const h = [...String(info.id)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+  return (giorno + h) % MERCATO.fiera.ogni === 0;
+}
+/** Una carestia vicina che si sa nel luogo (fatto 'carestia' della cronaca, certo o voce). */
+function carestiaVicina(info) {
+  if (!_haMercato() || !info) return false;
+  const C = MERCATO.carestia, ora = passoDiGioco(), PG = CALENDAR.PASSI_PER_GIORNO;
+  return notizieDelLuogo(info.id).some(({ fatto: f }) => f && f.tipo === 'carestia' && ora - f.passo <= C.giorni * PG
+    && Math.hypot(f.x - info.x, f.z - info.z) <= C.entro);
+}
+/** La guerra di oggi della casata del luogo → { id, contro } o null. */
+const guerraDelLuogo = (info) => { const fz = info && casate ? fazioneDelLuogo(info) : null; return fz ? guerraDiCasata(fz.id) : null; };
+/** Fattori dei prezzi per categoria nel luogo: carestia, guerra, fiera (Knight.fattoriSlot). */
+function fattoriMercato(info) {
+  const f = {};
+  if (!_haMercato() || !info || !inStoria()) return f;
+  const per = (o) => { for (const [k, v] of Object.entries(o)) f[k] = (f[k] ?? 1) * v; };
+  if (carestiaVicina(info)) per(MERCATO.carestia.fattori);
+  if (guerraDelLuogo(info)) per(MERCATO.guerra.fattori);
+  if (giornoDiFiera(info)) for (const k of ['arma', 'armatura', 'scudo', 'viaggio', 'cintura', 'provviste', 'cavalli']) f[k] = (f[k] ?? 1) * MERCATO.fiera.sconto;
+  return f;
+}
+/** Righe in cima alla bottega: perché i prezzi sono quelli che sono. */
+function righeMercato(info) {
+  if (!_haMercato() || !info || !inStoria()) return [];
+  const r = [];
+  if (giornoDiFiera(info)) r.push('Giorno di fiera: prezzi più bassi, e merce che di solito non si trova.');
+  if (carestiaVicina(info)) r.push('Con la carestia, le provviste costano care, e si vendono bene.');
+  if (guerraDelLuogo(info)) r.push('Con la guerra, armi, armature e cavalli costano di più.');
+  return r;
+}
+/** Una frase per chi sta al mercato, mai fra le ultime dette nello stesso luogo. */
+function fraseMercato(p, info) {
+  const F = MERCATO.frasi, ora = Calendar.indiceNelGiorno();
+  const lista = [...(p.mercato === 'banco' ? F.banco[p.merce] ?? F.banco.frutta : p.mercato === 'cliente' ? F.cliente
+    : p.mercato === 'loggia' ? [...F.loggia, ...F.giro] : F.giro)];
+  lista.push(...(ora <= 1 ? F.ora.mattina : ora <= 3 ? F.ora.mezzogiorno : F.ora.sera), ...(F.parte[Calendar.parte] ?? []));
+  const g = guerraDelLuogo(info);
+  if (g) { const nemico = casate?.perId.get(g.contro)?.nome ?? 'nemica'; lista.push(...F.guerra.map((t) => t.replace(/\{nemico\}/g, nemico))); }
+  if (carestiaVicina(info)) lista.push(...F.carestia, ...F.carestia);
+  if (giornoDiFiera(info)) lista.push(...F.fiera, ...F.fiera);
+  const dette = _frasiMercato.get(info?.id ?? '') ?? [];
+  const nuove = lista.filter((t) => !dette.includes(t));
+  const t = aCaso(nuove.length ? nuove : lista);
+  dette.push(t); if (dette.length > MERCATO.memoria) dette.shift();
+  _frasiMercato.set(info?.id ?? '', dette);
+  return t;
+}
+/** Uno spunto vero, se ce n'è uno da dare qui: notizia, incarico, luogo, covo, compagno, fiera o prezzi altrove. → testo o null. */
+function spuntoMercato(p, info) {
+  if (!inStoria() || !carta || !knight) return null;
+  const S = MERCATO.spunti, x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z;
+  const dirDa = (tx, tz) => DIREZIONI[Math.round(((Math.atan2(tx - x, -(tz - z)) / (Math.PI * 2)) * 8 + 8)) % 8];
+  const riempi = (t, v) => t.replace(/\{(\w+)\}/g, (_, k) => { const s = v[k.toLowerCase()] ?? ''; return k[0] === k[0].toUpperCase() ? s.charAt(0).toUpperCase() + s.slice(1) : s; });
+  const chi = `al mercato, ${p.nome.charAt(0).toLowerCase() + p.nome.slice(1)}`;
+  const borghi = (carta.luoghi ?? []).filter((l) => 'l' + l.id !== info?.id).map((l) => ({ l, info: luogoInfo(l), d: Math.hypot(l.x - x, l.z - z) }))
+    .filter((c) => c.d > 1500 && c.d < 15000).sort((a, b) => a.d - b.d);
+  const prove = [
+    () => { const t = raccontaNotizia(x, z, chi); return t ? riempi(aCaso(S.notizia), { notizia: t }) : null; },
+    () => { const v = Incarichi?.voceDiStrada?.({ x, z, chi: p.ruolo }); return v?.testo ?? null; },
+    () => {                                          // un luogo da visitare, non ancora noto
+      const ignoto = (s) => !(typeof Conoscenza !== 'undefined' && Conoscenza.attiva) || Conoscenza.livello(s.x, s.z) < 1;
+      const s = (carta.siti ?? []).filter((q) => BATTUTE.voci[q.tipo] && !_vociMondo.has(q) && ignoto(q))
+        .map((q) => ({ q, d: Math.hypot(q.x - x, q.z - z) })).filter((c) => c.d > 800 && c.d < 9000).sort((a, b) => a.d - b.d)[0]?.q;
+      if (!s) return null;
+      _vociMondo.add(s);
+      if (typeof Conoscenza !== 'undefined' && Conoscenza.attiva) Conoscenza.rivela(s.x, s.z, 250, 1);
+      return '«' + riempi(aCaso(BATTUTE.voci[s.tipo]), { dove: dirDa(s.x, s.z), quanto: cammino(Math.hypot(s.x - x, s.z - z)) }).replace(/^«|»$/g, '') + '»';
+    },
+    () => {                                          // un covo possibile (seguito, G5)
+      if (typeof Seguito === 'undefined' || !Seguito.limiti?.().covi) return null;
+      const s = (carta.siti ?? []).filter((q) => q.tipo === 'abbandonato' && !_vociMondo.has(q))
+        .map((q) => ({ q, d: Math.hypot(q.x - x, q.z - z) })).filter((c) => c.d < 12000).sort((a, b) => a.d - b.d)[0]?.q;
+      if (!s) return null;
+      _vociMondo.add(s);
+      if (typeof Conoscenza !== 'undefined' && Conoscenza.attiva) Conoscenza.rivela(s.x, s.z, 250, 1);
+      return riempi(aCaso(S.covo), { dove: dirDa(s.x, s.z), quanto: cammino(Math.hypot(s.x - x, s.z - z)) });
+    },
+    () => (typeof Seguito !== 'undefined' && Seguito.limiti?.().compagni && info?.tipo === 'borgo' ? aCaso(S.compagno) : null),
+    () => {                                          // la fiera di un altro borgo, nei prossimi giorni
+      for (const c of borghi) {
+        for (let g = 1; g < MERCATO.fiera.ogni; g++) if (giornoDiFiera(c.info, giornoDiGioco() + g)) {
+          return riempi(aCaso(S.fiera), { luogo: nomeCompleto(c.l) ?? 'un borgo vicino', dove: dirDa(c.l.x, c.l.z),
+            giorni: g === 1 ? 'un giorno' : `${g} giorni`, merce: aCaso(MERCATO.merciFiera) });
+        }
+      }
+      return null;
+    },
+    () => {                                          // prezzi migliori altrove, se qui c'è carestia o guerra
+      const qui = carestiaVicina(info) ? 'carestia' : guerraDelLuogo(info) ? 'guerra' : null;
+      if (!qui) return null;
+      const c = borghi.find((b) => (qui === 'carestia' ? !carestiaVicina(b.info) : !guerraDelLuogo(b.info)));
+      return c ? riempi(S.prezzo[qui === 'carestia' ? 0 : 1], { luogo: nomeCompleto(c.l) ?? 'un borgo vicino', dove: dirDa(c.l.x, c.l.z) }) : null;
+    },
+  ];
+  for (let i = prove.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [prove[i], prove[k]] = [prove[k], prove[i]]; }
+  for (const f of prove) {
+    const t = f();
+    if (t) { annotaCronaca(`Al mercato, ${p.nome.charAt(0).toLowerCase() + p.nome.slice(1)}: ${t}`); return t; }
+  }
+  return null;
+}
+/** «E: parla» con chi sta al mercato: una frase (o uno spunto); al banco anche la merce e, a volte, una richiesta. */
+function parlaAlMercato(p) {
+  const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z;
+  const info = luogoQui(x, z);
+  const fiera = giornoDiFiera(info);
+  const riga = (Math.random() < (fiera ? MERCATO.fiera.spunto : MERCATO.spunto) && spuntoMercato(p, info)) || fraseMercato(p, info);
+  if (p.mercato !== 'banco') { apriCronista({ nome: p.nome, riga }); return; }
+  const B = MERCATO.banchi[p.merce] ?? MERCATO.banchi.frutta;
+  luogoAperto = info; edificioAperto = null;
+  const k = `${info?.id ?? ''}|${p.banco}|${giornoDiGioco()}`;
+  let richiesta = null;
+  if (inStoria() && !Calendar.inVeglia && !_richiesteBanco.has(k)) {
+    _richiesteBanco.add(k);
+    if (Math.random() < MERCATO.richiesta) {
+      richiesta = Events._pick((e) => e.kind === 'porta' && e.where.porte.some((r) => r === 'banco' || r === 'banco.' + p.merce), contestoEventi());
+    }
+  }
+  const torna = () => parlaAlMercatoDiNuovo(p, info, B, null);
+  const opzioni = [{ testo: 'Guardare la merce', scegli: () => mostraMercato('banco.' + p.merce, torna, [], info) }];
+  if (richiesta) opzioni.push({ testo: 'Chiedere che cosa gli serve', scegli: () => mostraEventoCasuale(richiesta, torna) });
+  opzioni.push(ESCI);
+  cartaCronista.mostra({ titolo: B.nome, testo: riga, nota: `${Calendar.oraCanonica()} · ${Knight.oro} oro${fiera ? ' · giorno di fiera' : ''}`,
+    righe: righeMercato(info), opzioni });
+}
+function parlaAlMercatoDiNuovo(p, info, B) {
+  cartaCronista.mostra({ titolo: B.nome, testo: '«Altro, cavaliere?»', nota: `${Calendar.oraCanonica()} · ${Knight.oro} oro`,
+    opzioni: [{ testo: 'Guardare la merce', scegli: () => mostraMercato('banco.' + p.merce, () => parlaAlMercatoDiNuovo(p, info, B), [], info) }, ESCI] });
 }
 
 // ─── Diario del cavaliere (js/3d/diario.js): compatto in alto a destra, libro al centro (I, o clic) ──────
