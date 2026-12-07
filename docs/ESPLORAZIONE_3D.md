@@ -6599,3 +6599,19 @@ più vicina, poi la più stretta e la più vicina alla direzione del cavaliere; 
   asciutto e libero. Nessun errore.
 - Resta: la tappa del guado si apre ovunque fuori dai luoghi (`dove: { fuori: true }`), anche lontano dall'acqua; lì
   il passaggio resta solo racconto.
+
+## Villaggi con servizi e porte che rispondono; luoghi lungo le strade (07/12/2026) — fatto, da provare
+
+Richiesta dell'utente («il mondo è troppo spoglio»; il villaggio accanto alla rocca non aveva interazioni):
+- **Servizi** (`js/mondo/villaggi.js`, `SERVIZI`): osteria in ogni paese (nelle frazioni un'osteria più piccola; nelle
+  frazioni in forte pendio si scava fino a `terrazzo.ripiego` m), fabbro sempre nei villaggi e in circa una frazione su
+  due, guaritore e merciaio (bottega nuova del kit) per grandezza. Pozzo sempre. Almeno due case anche nelle frazioni strette.
+- **Porte**: ogni casa del paese risponde (`veglia.casa`: lavoro nei campi, un sorso d'acqua); fonte e lavatoio
+  (`veglia.fonte`); osteria, fabbro, guaritore e merciaio come nei borghi. Il fienile per la notte è di MISSIONI.
+- **Lotti prenotati** (`kit.prenota`): tettoie e pagliai di una casa non entrano nel lotto di un'altra né davanti
+  alla sua facciata.
+- **Luoghi lungo le strade** (`createSosteAPezzi`, un kit per blocco): casale, fienile, cappella, fonte, osteria di
+  crocevia, con le capanne. Compaiono quando entrano i siti di STRADE-rete (`luoghiLungoStrade`).
+- `VERSIONE_GENERATORE` +`paesi-servizi-2`. `tools/verifica_edifici.js --paesi` conta paesi senza osteria, con meno di
+  due porte oltre l'osteria, porte senza risposta, sovrapposizioni e porte murate: 0 sui semi provati (9 dei 30;
+  per scelta dell'utente niente giro completo).

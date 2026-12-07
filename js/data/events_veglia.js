@@ -108,12 +108,12 @@ const VEGLIA_EDIFICI = {
   stalla: 'veglia.stalla', scuderia: 'veglia.stalla',
   taverna: 'veglia.taverna',
   salaArmi: 'veglia.saladarmi',
-  armeria: 'veglia.mercato', fabbro: 'veglia.mercato', loggia: 'veglia.mercato', loggiaGrande: 'veglia.mercato',
+  armeria: 'veglia.mercato', fabbro: 'veglia.mercato', loggia: 'veglia.mercato', loggiaGrande: 'veglia.mercato', merciaio: 'veglia.mercato',
   pozzo: 'veglia.commissioni', cucina: 'veglia.commissioni', cantina: 'veglia.commissioni',
   cappella: 'veglia.cappella', chiesa: 'veglia.cappella',
   guaritore: 'veglia.guaritore', infermeria: 'veglia.guaritore',
   palazzetto: 'veglia.palazzo', palazzoMinore: 'veglia.palazzo', palazzo: 'veglia.palazzo', palazzoMaggiore: 'veglia.palazzo',
-  mulino: 'veglia.mulino',
+  mulino: 'veglia.mulino', casa: 'veglia.casa', lavatoio: 'veglia.fonte',
   foresteria: 'veglia.foresteria', dormitorio: 'veglia.foresteria', ospizio: 'veglia.foresteria',
 };
 
@@ -303,6 +303,47 @@ Events.register({
   ],
 });
 
+// ─── Fonte lungo la strada (il fienile, riparo per la notte, lo apre MISSIONI in apriCronista) ───
+Events.register({
+  id: 'veglia.fonte', kind: 'location', where: 'castle', condition: _allaPorta, cooldown: 0,
+  title: 'La fonte',
+  text: 'L\'acqua scende fredda da una cannella di pietra nella vasca; muschio sui bordi, un mestolo appeso a un chiodo.',
+  tone: 'contemplativo', portata: 'marginale',
+  options: [
+    { text: 'Bere e rinfrescarti', effects: [ { type: 'forza', delta: 3 }, { type: 'tempo', minuti: 10 } ],
+      reply: 'Bevi a lungo, ti bagni il viso e la nuca. La strada pesa un po\' meno.' },
+    { text: 'Andartene', effects: [] },
+  ],
+});
+
+// ─── Case dei paesi: chi apre, un sorso d'acqua, un lavoro nei campi ─────────
+// Segnalazione dell'utente (07/12/2026): nel villaggio nessuna porta rispondeva. Ogni casa ora apre.
+const _VEGLIA_CASE = [
+  'Una contadina socchiude l\'uscio e ti squadra: «Cercate qualcuno? Qui siamo gente da campi.»',
+  'Un vecchio seduto sulla soglia sbuccia castagne; alza gli occhi e aspetta che parli tu.',
+  'Odore di fumo e di zuppa. Un bambino scappa dentro a chiamare il padre.',
+  'Un uomo dalle mani nere di terra si asciuga la fronte: «Se cercate braccia, il campo non aspetta.»',
+  'Una donna stende i panni sul davanzale; risponde senza smettere: «Dite pure, che il sole non dura.»',
+];
+Events.register({
+  id: 'veglia.casa', kind: 'location', where: 'castle', condition: _allaPorta, cooldown: 0,
+  title: 'Una casa del paese',
+  text: ctx => _VEGLIA_CASE[Math.abs(Math.floor((ctx.luogo && ctx.luogo.x) || 0) + _giornoVg()) % _VEGLIA_CASE.length],
+  tone: 'neutro', portata: 'marginale',
+  options: [
+    vegliaLavoro('campi', {
+      text: 'Dare una mano nei campi', ore: 3, oro: 1, forza: 10,
+      extra: [ ctx => { if (ctx.mangia && Math.random() < 0.4) ctx.log('A mezzogiorno ti fanno sedere con loro: ' + ctx.mangia(0)); } ],
+      racconto: ['Zappi fra i filari finché la schiena non protesta.', 'Porti fascine e sacchi dal campo all\'aia.',
+        'Al ritorno la padrona di casa ti allunga una moneta e un tozzo di pane.'],
+      reply: 'Terra sotto le unghie e una moneta in tasca: il lavoro dei campi non ha bisogno di presentazioni.',
+    }),
+    { text: 'Chiedere un sorso d\'acqua', effects: [ { type: 'forza', delta: 2 }, { type: 'tempo', minuti: 5 } ],
+      reply: 'Ti porgono un mestolo d\'acqua fresca dal secchio. Nessuno chiede niente in cambio.' },
+    { text: 'Salutare e andartene', effects: [] },
+  ],
+});
+
 // ─── Mulino: sacchi ──────────────────────────────────────────────────────────
 Events.register({
   id: 'veglia.mulino', kind: 'location', where: 'castle', condition: _allaPorta, cooldown: 0,
@@ -423,10 +464,12 @@ Events.register({
 Events.register({
   id: 'veglia.mercato', kind: 'location', where: 'castle', condition: _allaPorta, cooldown: 0,
   aperto: () => _diGiorno(), chiuso: 'Banchi coperti e porte sbarrate: si vende di giorno.',
-  title: 'Il mercato',
+  title: ctx => (ctx.edificio === 'merciaio' ? 'La bottega' : 'Il mercato'),
   text: ctx => (ctx.edificio === 'fabbro'
     ? 'Il martello sull\'incudine, il fuoco della forgia, ferro da vendere e ferro da battere. Il fabbro ha sempre bisogno di qualcuno al mantice.'
-    : 'Ferro vecchio e nuovo, cuoio, qualche cavallo da vendere. Si compra e si vende — se hai di che pagare.'),
+    : ctx.edificio === 'merciaio'
+      ? 'Stoffe, corde, candele, sale e pane secco sugli scaffali: il merciaio del paese ha un po\' di tutto, e un prezzo per tutto.'
+      : 'Ferro vecchio e nuovo, cuoio, qualche cavallo da vendere. Si compra e si vende — se hai di che pagare.'),
   tone: 'neutro', portata: 'marginale',
   options: [
     { text: 'Sfogliare le mercanzie', apre: 'mercato' },

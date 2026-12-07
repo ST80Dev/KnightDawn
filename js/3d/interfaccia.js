@@ -545,7 +545,7 @@ const SEGNO_EDIFICIO = {
   stalla: 'ferro', scuderia: 'ferro', taverna: 'boccale', foresteria: 'boccale', ospizio: 'boccale', cucina: 'boccale', cantina: 'boccale',
   fabbro: 'incudine', cappella: 'croce', chiesa: 'croce', salaArmi: 'spade', armeria: 'spade', caserma: 'spade', sentinella: 'spade',
   corpoGuardia: 'spade', guaritore: 'ampolla', infermeria: 'ampolla', palazzetto: 'corona', palazzoMinore: 'corona', palazzo: 'corona',
-  palazzoMaggiore: 'corona', loggia: 'bilancia', loggiaGrande: 'bilancia', mercato: 'bilancia', pozzo: 'pozzo', cisterna: 'pozzo',
+  palazzoMaggiore: 'corona', loggia: 'bilancia', loggiaGrande: 'bilancia', mercato: 'bilancia', merciaio: 'bilancia', pozzo: 'pozzo', cisterna: 'pozzo',
   dormitorio: 'monastero', biblioteca: 'monastero', refettorio: 'monastero', monastero: 'monastero', mulino: 'mulino', canile: 'canile',
   falconiera: 'falconiera', colombaia: 'falconiera', segrete: 'segrete', capanna: 'capanna',
 };

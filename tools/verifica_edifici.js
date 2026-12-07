@@ -4,6 +4,7 @@
 //   node tools/verifica_edifici.js                 30 semi (gli stessi delle verifiche di rocche e borghi; ~2 min a seme)
 //   node tools/verifica_edifici.js 570549,12345    semi scelti
 //   node tools/verifica_edifici.js 570549 --luogo 1   un solo luogo (id), con l'elenco dei difetti
+//   --paesi: anche i villaggi (osteria presente, sovrapposizioni, porte murate; ~2 min in più a seme)
 // Per ogni rocca e ogni borgo murato:
 //   - sovrapposizioni fra i volumi del kit (misure.piante: corpi con lo sporto dei piani alti, tettoie, logge, torrette)
 //     di edifici diversi, oltre 0,15 m (le case a schiera si toccano di proposito);
@@ -21,6 +22,7 @@ const { pathToFileURL } = require('node:url');
 const RADICE = path.join(__dirname, '..');
 const args = process.argv.slice(2);
 const elenco = args.find((a) => /^\d/.test(a) && args[args.indexOf(a) - 1] !== '--luogo');
+const PAESI = args.includes('--paesi');
 const SOLO = args.includes('--luogo') ? Number(args[args.indexOf('--luogo') + 1]) : null;
 const SEMI = elenco ? elenco.split(',').map(Number) : [570549, 40595, 88109, 135623, 183137, 1000, 48514, 96028, 143542, 191056,
   8919, 56433, 103947, 151461, 198975, 16838, 64352, 111866, 159380, 206894, 24757, 72271, 119785, 167299, 214813,
@@ -63,9 +65,18 @@ const R = 0.4;
   const { createRocca, dentroPoligono, distanzaContorno } = await imp('js/3d', 'rocca3d.js');
   const { createBorgo } = await imp('js/3d', 'borgo3d.js');
   const { siToccano } = await imp('js/3d', 'edifici3d.js');
+  const { createVillaggio } = await imp('js/3d', 'villaggio3d.js');
+  // Le porte che rispondono (js/data/events_veglia.js, VEGLIA_EDIFICI: lavori a giornata e servizi in ogni luogo).
+  const RISPOSTE = (() => {
+    const vm = require('node:vm'), fs = require('node:fs'), c = { Events: { register() {}, getById() {} } };
+    vm.createContext(c);
+    vm.runInContext(fs.readFileSync(path.join(RADICE, 'js/data/events_veglia.js'), 'utf8') + '\n;this.V = VEGLIA_EDIFICI;', c);
+    return c.V;
+  })();
+  const { distanzaScatola } = await imp('js/3d', 'rocca3d.js');
 
   const sovrapposizioni = (P) => {
-    const V = P.filter((p) => p.cosa !== 'porta'), o = [];
+    const V = P.filter((p) => p.cosa !== 'porta' && p.cosa !== 'lotto'), o = [];
     for (let i = 0; i < V.length; i++) for (let j = i + 1; j < V.length; j++) {
       if (V[i].id !== V[j].id && siToccano(V[i], V[j], -0.15)) o.push(`${V[i].chi}.${V[i].cosa}+${V[j].chi}.${V[j].cosa} @${V[i].c.map(Math.round)}`);
     }
@@ -149,7 +160,7 @@ const R = 0.4;
   };
 
   const VEGLIA = ['stalla', 'taverna', 'fabbro', 'guaritore'];
-  const tot = { luoghi: 0, sovrR: 0, sovrB: 0, senza: 0, chiuse: 0, interrate: 0, edificiB: 0 }, mancano = {};
+  const tot = { luoghi: 0, sovrR: 0, sovrB: 0, senza: 0, chiuse: 0, interrate: 0, edificiB: 0, paesi: 0, senzaOste: 0, sovrP: 0, murate: 0, senzaPorte: 0, mute: 0 }, mancano = {};
   for (const seme of SEMI) {
     const t0 = performance.now();
     const carta = generaCarta(seme); S.fiumiFini(carta); aggiungiLuoghi(carta); S.terrenoBase(carta); aggiungiSiti(carta); aggiungiStrade(carta);
@@ -183,12 +194,32 @@ const R = 0.4;
       }
       if (SOLO !== null) console.log(JSON.stringify({ luogo: l.nome, classe: l.classe, rocca: er, borgo: eb }, null, 1));
     }
+    // Paesi (--paesi): l'osteria c'è, niente sovrapposizioni, nessuna porta murata (il punto 1 m davanti alla porta
+    // dentro la collisione di un altro edificio).
+    if (PAESI) for (const v of carta.siti) {
+      if (v.tipo !== 'villaggio' || !v.pianta) continue;
+      const suolo = { getHeight: (x, z) => S.quotaFinale(carta, x, z) };
+      const r = createVillaggio(suolo, v, v.x, v.z, carta, v.x, v.z), P = r.misure.piante;
+      tot.paesi++;
+      if (!r.edifici.some((e) => e.tipo === 'taverna')) { tot.senzaOste++; if (process.env.ELENCO) console.log(seme, 'senza osteria', v.id); }
+      // Oltre all'osteria almeno due porte che rispondono (case, pozzo, fabbro, servizi).
+      if (r.edifici.filter((e) => e.tipo !== 'taverna' && RISPOSTE[e.tipo]).length < 2) { tot.senzaPorte++; if (process.env.ELENCO) console.log(seme, 'poche porte', v.id, v.dimensione, r.edifici.map((e) => e.tipo).join(',')); }
+      for (const e of r.edifici) if (!RISPOSTE[e.tipo]) { tot.mute++; if (process.env.ELENCO) console.log(seme, 'porta senza risposta', v.id, e.tipo); }
+      const ov = sovrapposizioni(P);
+      tot.sovrP += ov.length;
+      for (const p of P) if (p.cosa === 'corpo' && p.porta) {
+        const u = p.porta[0] + p.fp[0], w = p.porta[1] + p.fp[1];
+        if (r.scatole.some((S) => distanzaScatola(u, w, S) < 0)) { tot.murate++; if (process.env.ELENCO) console.log(seme, 'porta murata', v.id, p.chi, p.porta.map(Math.round), r.scatole.filter((S) => distanzaScatola(u, w, S) < 0).map((S) => [S.hl.toFixed(1), S.hw.toFixed(1), S.cima !== undefined])); }
+      }
+      if (process.env.ELENCO && ov.length) console.log(seme, 'paese', v.id, ov);
+    }
     for (const k in riga) tot[k] += riga[k];
     console.log(`seme ${seme}: sovrapposizioni rocca ${riga.sovrR}, borgo ${riga.sovrB}; senza porta ${riga.senza}; porte chiuse ${riga.chiuse}; soglie sotto il suolo ${riga.interrate}` +
       ` (${((performance.now() - t0) / 1000).toFixed(0)} s)`);
   }
   console.log(`Totale: ${tot.luoghi} luoghi; sovrapposizioni rocca ${tot.sovrR}, borgo ${tot.sovrB}; senza porta ${tot.senza};` +
     ` porte chiuse ${tot.chiuse}; soglie sotto il suolo ${tot.interrate}; edifici nei borghi ${tot.edificiB}`);
+  if (PAESI) console.log(`Paesi: ${tot.paesi}; senza osteria ${tot.senzaOste}; con meno di 2 porte oltre l'osteria ${tot.senzaPorte}; porte senza risposta ${tot.mute}; sovrapposizioni ${tot.sovrP}; porte murate ${tot.murate}`);
   console.log('Veglia, mancanti (classe:edificio; stalla = né stalla né scuderia nel luogo):', JSON.stringify(mancano));
-  process.exit(tot.sovrR + tot.sovrB + tot.senza + tot.chiuse + Object.keys(mancano).length ? 1 : 0);
+  process.exit(tot.sovrR + tot.sovrB + tot.senza + tot.chiuse + tot.interrate + tot.senzaOste + tot.senzaPorte + tot.mute + tot.sovrP + tot.murate + Object.keys(mancano).length ? 1 : 0);
 })();
