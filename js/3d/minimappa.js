@@ -53,7 +53,7 @@ const COLORE_CAVALLO = '#6b4a2a';
 // mondo uscendo. Mura con torri e porte, vie principali e piazza (niente case), gli edifici con cui si parla come segni,
 // solo dopo averli scoperti; la meta dell'incarico; il cavaliere. La pianta (dati in m del mondo) la prepara main.js.
 // Disegno in cache su una tela a parte, rifatto solo a ogni cambio (scoperta, meta, zoom, misura): a ogni ridisegno
-// solo il blocco della tela, freccia, cavallo e legenda.
+// solo il blocco della tela, freccia e cavallo. Allargata: ogni segno con la sua etichetta, senza sovrapposizioni.
 export const PIANTA = {
   margine: 0.08,                 // dell'inquadratura, per parte
   zoom: [1, 2, 3],               // ingrandimenti sull'inquadratura intera (+ e −), attorno al cavaliere
@@ -63,13 +63,6 @@ export const PIANTA = {
     meta: '#d8a828', testo: '#3c2a18' },
 };
 // Segni degli edifici: il vocabolario unico del gioco (interfaccia.js, SEGNI e segnoDiEdificio; tracciati 24×24).
-// Nella legenda, il nome di ogni segno.
-const NOMI_SEGNI = {
-  ferro: 'Stalla', boccale: 'Taverna o foresteria', incudine: 'Fabbro', croce: 'Cappella o chiesa', spade: 'Armi e guardie',
-  ampolla: 'Guaritore', corona: 'Palazzo', bilancia: 'Mercato', pozzo: 'Pozzo', monastero: 'Vita del monastero',
-  mulino: 'Mulino', canile: 'Canile', falconiera: 'Falconiera', segrete: 'Segrete', capanna: 'Capanna', porta: 'Altre porte',
-};
-const segnoDi = (tipo) => { const g = segnoDiEdificio(tipo); return [g, NOMI_SEGNI[g] ?? 'Altre porte']; };
 const _tracciati = new Map();                 // nome → [Path2D del tratto, Path2D pieno] (fatti una volta)
 function tracciati(nome) {
   if (!_tracciati.has(nome)) {
@@ -90,6 +83,45 @@ export function segnoEdificio(g, glifo, x, y, m, dpr = 1) {
   g.lineWidth = Math.max(1.75, 1.1 * dpr / k);
   if (pieno) g.fill(pieno);
   if (tratto) g.stroke(tratto);
+  g.restore();
+}
+// Etichette della pianta: per ogni segno si prova una posizione attorno (destra, sinistra, sopra, sotto, diagonali),
+// poi più lontano con un filo verso il segno; vale la prima che non tocca segni, etichette già messe e bordo della tela.
+const ETICHETTE = { passi: 4, scarto: 3, filo: 2 };   // anelli di prova, px CSS di aria attorno al testo, da quale anello il filo
+/** Scrive le etichette di `voci` ({a, c, r, y0, y1, testo, meta}: segno in (a, c) di raggio r, ingombro da y0 a y1) in px della tela larga L × A, senza sovrapposizioni. */
+function etichette(g, voci, L, A, dpr) {
+  const aria = ETICHETTE.scarto * dpr, h = 14 * dpr;
+  g.save();
+  g.font = `${Math.round(11 * dpr)}px Georgia, serif`; g.textAlign = 'left'; g.textBaseline = 'middle';
+  const ostacoli = voci.map((v) => ({ x0: v.a - v.r, y0: v.y0, x1: v.a + v.r, y1: v.y1 }));
+  const tocca = (q) => q.x0 < 0 || q.y0 < 0 || q.x1 > L || q.y1 > A
+    || ostacoli.some((o) => q.x0 < o.x1 + aria && q.x1 > o.x0 - aria && q.y0 < o.y1 + aria && q.y1 > o.y0 - aria);
+  const ordine = voci.map((v, i) => i).sort((i, j) => (voci[j].meta ? 1 : 0) - (voci[i].meta ? 1 : 0));
+  for (const i of ordine) {
+    const v = voci[i], w = g.measureText(v.testo).width, d0 = v.r + 4 * dpr;
+    let preso = null;
+    for (let k = 1; k <= ETICHETTE.passi && !preso; k++) {
+      const d = d0 + (k - 1) * (h + aria);
+      // centro del riquadro rispetto al segno: destra, sinistra, sopra, sotto, poi le diagonali
+      const prove = [[d + w / 2, 0], [-d - w / 2, 0], [0, -d - h / 2], [0, d + h / 2],
+        [d + w / 2, -d * 0.8], [-d - w / 2, -d * 0.8], [d + w / 2, d * 0.8], [-d - w / 2, d * 0.8]];
+      for (const [dx, dy] of prove) {
+        const cx = v.a + dx, cy = v.c + dy, q = { x0: cx - w / 2, y0: cy - h / 2, x1: cx + w / 2, y1: cy + h / 2 };
+        if (!tocca(q)) { preso = { q, cx, cy, filo: k >= ETICHETTE.filo }; break; }
+      }
+    }
+    if (!preso) continue;                     // nessun posto libero: meglio senza etichetta che sovrapposta
+    ostacoli.push(preso.q);
+    const { q } = preso;
+    if (preso.filo) {
+      const fx = Math.max(q.x0, Math.min(q.x1, v.a)), fy = Math.max(q.y0, Math.min(q.y1, v.c));
+      const L2 = Math.hypot(fx - v.a, fy - v.c) || 1;
+      g.strokeStyle = PIANTA.colori.bordoSegno; g.lineWidth = 0.8 * dpr;
+      g.beginPath(); g.moveTo(v.a + (fx - v.a) / L2 * v.r, v.c + (fy - v.c) / L2 * v.r); g.lineTo(fx, fy); g.stroke();
+    }
+    g.lineWidth = 3 * dpr; g.strokeStyle = 'rgba(233, 220, 188, 0.85)'; g.strokeText(v.testo, q.x0, preso.cy);
+    g.fillStyle = PIANTA.colori.testo; g.fillText(v.testo, q.x0, preso.cy);
+  }
   g.restore();
 }
 /** Rombo dorato della meta dell'incarico, centrato in (x, y). */
@@ -607,22 +639,17 @@ export function creaMinimappa(contenitore, opzioni) {
       g.fill();
     }
     // Edifici scoperti e meta dell'incarico (questa anche se l'edificio non è ancora scoperto).
-    const m = (grande ? 7 : 5.5) * dpr;
-    g.font = `${Math.round(11 * dpr)}px Georgia, serif`; g.textAlign = 'left'; g.textBaseline = 'middle';
+    const m = (grande ? 7 : 5.5) * dpr, mm = 5 * dpr, voci = [];
     for (const e of pianta.edifici) {
-      if (!e.noto) continue;
+      if (!e.noto && !e.meta) continue;
       const [a, c] = P(e.x, e.z);
-      segnoEdificio(g, segnoDi(e.tipo)[0], a, c, m, dpr);
-      if (grande) {
-        g.lineWidth = 3 * dpr; g.strokeStyle = 'rgba(233, 220, 188, 0.85)'; g.strokeText(e.nome, a + m + 3 * dpr, c);
-        g.fillStyle = PIANTA.colori.testo; g.fillText(e.nome, a + m + 3 * dpr, c);
-      }
+      if (e.noto) segnoEdificio(g, segnoDiEdificio(e.tipo), a, c, m, dpr);
+      if (e.meta) segnoMeta(g, a, c - m - mm, mm, dpr);
+      const cm = c - m - mm;                  // centro del rombo della meta
+      voci.push(e.noto ? { a, c, r: m, testo: e.nome, meta: e.meta, y0: e.meta ? cm - mm : c - m, y1: c + m }
+        : { a, c: cm, r: mm, testo: 'Meta dell\'incarico', meta: true, y0: cm - mm, y1: cm + mm });
     }
-    for (const e of pianta.edifici) {
-      if (!e.meta) continue;
-      const [a, c] = P(e.x, e.z);
-      segnoMeta(g, a, c - m - 5 * dpr, 5 * dpr, dpr);
-    }
+    if (grande) etichette(g, voci, telaPianta.width, telaPianta.height, dpr);
     infoPianta = { s, x0, z0 };
     piantaFatta = pianta; versionePianta = pianta.versione;
     misure.fondi++;
@@ -646,7 +673,7 @@ export function creaMinimappa(contenitore, opzioni) {
     elScala.style.width = `${tondo / m}px`;
     elScalaTesto.textContent = tondo >= 1000 ? `${tondo / 1000} km` : `${tondo} m`;
   }
-  /** Pianta: la tela in cache (rifatta se cambia), poi cavallo, cavaliere, legenda (allargata) e scala. */
+  /** Pianta: la tela in cache (rifatta se cambia), poi cavallo, cavaliere e scala. */
   function ridisegnaPianta() {
     const t0 = performance.now();
     const W = canvas.width, s = scalaPianta();
@@ -667,30 +694,9 @@ export function creaMinimappa(contenitore, opzioni) {
     }
     const [kx, ky] = P(pos.x, pos.z);
     freccia(kx, ky, pos.direzione);
-    if (grande) legenda(W);
     scala(dpr / s);
     misure.msRidisegno = performance.now() - t0;
     misure.maxRidisegno = Math.max(misure.maxRidisegno, misure.msRidisegno);
-  }
-  /** Legenda dei segni scoperti, in basso a sinistra (allargata). */
-  function legenda(W) {
-    const voci = new Map();
-    for (const e of pianta.edifici) if (e.noto) { const [gl, nome] = segnoDi(e.tipo); if (!voci.has(nome)) voci.set(nome, gl); }
-    if (pianta.edifici.some((e) => e.meta)) voci.set('Meta dell\'incarico', 'meta');
-    if (!voci.size) return;
-    const r = 6 * dpr, h = 17 * dpr, pad = 6 * dpr;
-    ctx.font = `${Math.round(11 * dpr)}px Georgia, serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    const larg = Math.max(...[...voci.keys()].map((n) => ctx.measureText(n).width)) + 2 * r + 3 * pad;
-    const alt = voci.size * h + pad, x0 = pad, y0 = W - alt - 30 * dpr;
-    ctx.fillStyle = 'rgba(251, 244, 226, 0.9)'; ctx.strokeStyle = PIANTA.colori.bordoSegno; ctx.lineWidth = 1 * dpr;
-    ctx.fillRect(x0, y0, larg, alt); ctx.strokeRect(x0, y0, larg, alt);
-    let y = y0 + pad / 2 + h / 2;
-    for (const [nome, gl] of voci) {
-      if (gl === 'meta') segnoMeta(ctx, x0 + pad + r, y, r * 0.9, dpr);
-      else segnoEdificio(ctx, gl, x0 + pad + r, y, r, dpr);
-      ctx.fillStyle = PIANTA.colori.testo; ctx.fillText(nome, x0 + 2 * pad + 2 * r, y);
-      y += h;
-    }
   }
   /** Una linea in metri del mondo; i punti più vicini di `tol` m all'ultimo disegnato si saltano (non l'ultimo). */
   function linea(g, f, tol) {

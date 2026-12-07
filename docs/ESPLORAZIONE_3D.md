@@ -6446,15 +6446,19 @@ Villaggi no.
   `torri` esportate da `borgo3d.js`), porte (varco e arco rosso verso fuori), vie principali e anello (niente vicoli né
   case), piazza, rampa d'accesso tratteggiata; gli edifici nominati come segni del vocabolario unico
   (`SEGNI` e `segnoDiEdificio` di `interfaccia.js`, in un dischetto; «porta» per quelli senza segno proprio) solo
-  se scoperti; la meta dell'incarico attivo (rombo dorato, anche non scoperta); cavaliere e cavallo. Allargata: nomi
-  accanto ai segni e legenda dei segni scoperti in basso a sinistra. Titolo «Borgo/Rocca/Città/Monastero di …».
+  se scoperti; la meta dell'incarico attivo (rombo dorato, anche non scoperta); cavaliere e cavallo. Allargata: ogni
+  segno con la sua etichetta (nome dell'edificio, «Meta dell'incarico» se non è scoperto), niente legenda (decisione
+  dell'utente, 07/12/2026). Etichette senza sovrapposizioni (`etichette` in `minimappa.js`): attorno al segno si prova
+  destra, sinistra, sopra, sotto e le diagonali, poi su anelli più larghi con un filo verso il segno; vale il primo posto
+  che non tocca segni, etichette già messe e bordo; senza posto libero l'etichetta si salta. Prima le mete. Rocca di
+  Ashley (seme 570549) con 21 edifici scoperti: 21 etichette, nessuna sovrapposta. Titolo «Borgo/Rocca/Città/Monastero di …».
 - **Scoperta**: passando entro 25 m dalla porta dell'edificio. Si salva con la partita in `Conoscenza.edifici`
   (`{ id del luogo: ['tipo@x,z'] }`); in Libera vale per la sessione.
 - **Zoom**: nella pianta + e − ingrandiscono l'inquadratura intera (×1, ×2, ×3 attorno al cavaliere), senza toccare lo
   zoom del mondo. Il clic nella pianta allargata non porta in viaggio.
 - **Costo**: il controllo «dentro le mura» e le scoperte ogni 3 m di cammino (o dopo un salto); la pianta si disegna in
   una tela in cache solo all'ingresso, a una scoperta, al cambio di meta o di zoom (1–2 ms); a ogni ridisegno solo il
-  blocco della tela, la freccia e la legenda (3–7 ms headless, ~1 FPS).
+  blocco della tela e la freccia (3–7 ms headless, ~1 FPS).
 - Monasteri: cinta e porta dal piano della Carta (`villaggio3d.js` non espone il poligono).
 
 ## Edifici incastrati e porte murate nei borghi (07/12/2026) — fatto, misurato, da provare
@@ -6518,3 +6522,20 @@ Verifica (`node tools/verifica_edifici.js`, 30 semi, 838 luoghi): fabbro e taver
 sovrapposizioni 0, edifici senza porta 0, porte chiuse 0; edifici nei borghi 64 643 (prima 64 996, −0,5 %). Luoghi senza
 posto per i cavalli (né stalla nel borgo né scuderia nella rocca): 6 su 838 (prima 1: fabbro e taverna prendono il posto
 per primi). Headless: Wilfield parte senza errori (135 chiamate).
+
+## Viaggio sulla Carta lungo le strade vere (07/12/2026) — fatto, da provare
+
+Segnalato dall'utente: sulla Carta il cavaliere andava quasi in linea retta, lasciando le strade a maglia fine. Causa:
+il percorso (G2, `cercaPercorso`) è un A* sulle celle di 1 km e la linea passava per i centri delle celle. Ora, trovata
+la via sulle celle (costi invariati nel modello), ogni tratto su strada si ridisegna sul tracciato che la Carta mostra
+(`percorsiStrade`: fine dove c'è, altrimenti la rete): grafo dei tracciati una volta per Carta (un punto ogni ~20 m,
+vertici uniti entro 2 m), A* fra i vertici più vicini all'inizio e alla fine del tratto. Linea, animazione del cavaliere
+e metri (quindi tempo e Forza) seguono la strada. Il centro di cella da cui si sale sulla strada si salta. Se la via sulle
+strade non c'è o è oltre il doppio del tratto + 1 km, il tratto resta com'era. `opzioni.soloCelle` dà il percorso di
+prima (per confronto).
+
+- Node, seme 570549, 5 viaggi fra luoghi: scarto medio dei tratti «su strada» dalla strada disegnata 150–170 m → 0–30 m;
+  lunghezze −9 %…+8 %, tempo −6 %…+7 %; 3–20 ms a viaggio.
+- Browser, stesso seme, con le strade a maglia fine (789 tracciati): 0→3 108→130 km (passi 31,3→38,7), 0→8 26→31 km,
+  4→7 51→48 km. Le strade fini serpeggiano, quindi i viaggi lunghi si allungano fino a ~20 %. La prima ricerca costruisce
+  il grafo in ~210 ms; poi 3–8 ms a viaggio.

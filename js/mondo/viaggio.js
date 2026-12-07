@@ -183,13 +183,130 @@ function cellaDiTerra(carta, rete, x, z) {
   return best;
 }
 
+// ─── Tracciato sulle strade vere (richiesta dell'utente, 07/12/2026: il cavaliere sulla Carta tagliava fra le strade) ───
+// Il percorso si cerca sulle celle (costi in tempo); poi ogni tratto su strada si ridisegna sulla geometria delle strade
+// che la Carta mostra (percorsiStrade: il tracciato fine dove c'è, altrimenti la rete), così linea, animazione e metri
+// seguono la strada. Grafo dei tracciati una volta per Carta (rifatto se cambiano i tracciati fini).
+const GRAFO = { passo: 20, unisci: 2, cercaEntro: 2, nodiMax: 400000 };
+function grafoStrade(carta) {
+  const tr = percorsiStrade(carta, -Infinity, -Infinity, Infinity, Infinity);
+  const firma = tr.length + ':' + tr.reduce((t, f) => t + f.x.length, 0);
+  if (carta._grafoStrade?.firma === firma) return carta._grafoStrade;
+  const C = carta.cella, X = [], Z = [], adj = [], id = new Map(), griglia = new Map();
+  const U = GRAFO.unisci;
+  const vertice = (x, z) => {
+    const key = Math.round(x / U) + ',' + Math.round(z / U);
+    let i = id.get(key);
+    if (i === undefined) {
+      i = X.length; id.set(key, i); X.push(x); Z.push(z); adj.push([]);
+      const g = Math.floor(x / C) + ',' + Math.floor(z / C);
+      (griglia.get(g) || griglia.set(g, []).get(g)).push(i);
+    }
+    return i;
+  };
+  const arco = (p, q) => { if (p === q) return; const L = Math.hypot(X[q] - X[p], Z[q] - Z[p]); adj[p].push(q, L); adj[q].push(p, L); };
+  for (const f of tr) {
+    const n = f.x.length;
+    if (n < 2) continue;
+    let p = vertice(f.x[0], f.z[0]), ux = f.x[0], uz = f.z[0];
+    for (let i = 1; i < n; i++) {
+      const ultimo = i === n - 1;
+      if (!ultimo && Math.hypot(f.x[i] - ux, f.z[i] - uz) < GRAFO.passo) continue;   // un punto ogni ~20 m
+      const q = vertice(f.x[i], f.z[i]);
+      arco(p, q); p = q; ux = f.x[i]; uz = f.z[i];
+    }
+  }
+  carta._grafoStrade = { firma, X, Z, adj, griglia };
+  return carta._grafoStrade;
+}
+/** Il vertice del grafo più vicino a (x, z), entro GRAFO.cercaEntro celle; -1 se non c'è. */
+function verticeVicino(G, carta, x, z) {
+  const C = carta.cella, c0 = Math.floor(x / C), r0 = Math.floor(z / C);
+  let best = -1, bd = Infinity;
+  for (let r = 0; r <= GRAFO.cercaEntro && best < 0; r++) {
+    for (let dr = -r; dr <= r; dr++) for (let dc = -r; dc <= r; dc++) {
+      if (Math.max(Math.abs(dr), Math.abs(dc)) !== r) continue;
+      for (const i of G.griglia.get((c0 + dc) + ',' + (r0 + dr)) ?? []) {
+        const d = Math.hypot(G.X[i] - x, G.Z[i] - z);
+        if (d < bd) { bd = d; best = i; }
+      }
+    }
+  }
+  return best;
+}
+/** Vertici della via più corta sulle strade da a a b (A*), o null. */
+function viaSulleStrade(G, a, b) {
+  if (a === b) return [a];
+  const g = new Map([[a, 0]]), da = new Map(), chiuso = new Set();
+  const h = (i) => Math.hypot(G.X[i] - G.X[b], G.Z[i] - G.Z[b]);
+  const coda = creaCoda(1 << 16, true);
+  coda.metti(a, h(a));
+  let passi = 0;
+  while (!coda.vuota) {
+    const k = coda.togli();
+    if (chiuso.has(k)) continue;
+    if (k === b) break;
+    chiuso.add(k);
+    if (++passi > GRAFO.nodiMax) return null;
+    const A = G.adj[k], gk = g.get(k);
+    for (let t = 0; t < A.length; t += 2) {
+      const j = A[t], ng = gk + A[t + 1];
+      if (ng < (g.get(j) ?? Infinity)) { g.set(j, ng); da.set(j, k); coda.metti(j, ng + h(j)); }
+    }
+  }
+  if (!g.has(b)) return null;
+  const via = [];
+  for (let k = b; k !== undefined; k = da.get(k)) via.push(k);
+  return via.reverse();
+}
+/**
+ * I tratti su strada di `punti` (centri di cella) rifatti sul tracciato delle strade: da un punto a quello dove la strada
+ * finisce, la via sulle strade fra i vertici più vicini. Se la via non c'è, o è molto più lunga del tratto (oltre il
+ * doppio + 1 km: la strada fine non torna con la rete), resta il tratto com'è.
+ */
+function sulleStrade(carta, punti) {
+  if (!carta.strade) return punti;
+  const G = grafoStrade(carta);
+  const { cols, rows, cella } = carta;
+  const cellaDi = (x, z) => Math.min(rows - 1, Math.max(0, Math.floor(z / cella))) * cols + Math.min(cols - 1, Math.max(0, Math.floor(x / cella)));
+  const out = [punti[0]];
+  let i = 1;
+  while (i < punti.length) {
+    if (!punti[i].strada || punti[i].nave) { out.push(punti[i]); i++; continue; }
+    let j = i;
+    while (j + 1 < punti.length && punti[j + 1].strada && !punti[j + 1].nave) j++;
+    const p0 = punti[i - 1], p1 = punti[j];
+    let lungo = 0;
+    for (let s = i; s <= j; s++) lungo += Math.hypot(punti[s].x - punti[s - 1].x, punti[s].z - punti[s - 1].z);
+    const va = verticeVicino(G, carta, p0.x, p0.z), vb = verticeVicino(G, carta, p1.x, p1.z);
+    const via = va >= 0 && vb >= 0 ? viaSulleStrade(G, va, vb) : null;
+    let L = 0;
+    if (via) for (let s = 1; s < via.length; s++) L += Math.hypot(G.X[via[s]] - G.X[via[s - 1]], G.Z[via[s]] - G.Z[via[s - 1]]);
+    if (!via || L > 2 * lungo + 1000) { for (let s = i; s <= j; s++) out.push(punti[s]); i = j + 1; continue; }
+    // Il centro di cella da cui si sale sulla strada (non il punto di partenza né un molo) si salta: ci si va dritti al
+    // primo vertice, fuori strada come prima. Poi la strada; dall'ultimo vertice si prosegue verso il punto dopo
+    // (l'arrivo, se il tratto finisce lì).
+    const salta = out.length > 1 && !out[out.length - 1].nave && i - 1 > 0;
+    const prima = out[out.length - 1];
+    if (salta) out.pop();
+    via.forEach((v, s) => out.push({ x: G.X[v], z: G.Z[v], strada: s > 0 || !salta ? true : prima.strada, k: cellaDi(G.X[v], G.Z[v]) }));
+    if (j === punti.length - 1) out.push({ ...p1, strada: true });
+    i = j + 1;
+  }
+  return out;
+}
+
 /** Coda con priorità (heap binario) di indici di cella per costo. */
-function creaCoda(n) {
-  const h = new Int32Array(n * 4), pr = new Float64Array(n * 4);
+function creaCoda(n, cresce = false) {
+  let h = new Int32Array(n * 4), pr = new Float64Array(n * 4);
   let len = 0;
   return {
     get vuota() { return len === 0; },
     metti(k, p) {
+      if (cresce && len >= h.length) {
+        const h2 = new Int32Array(h.length * 2), p2 = new Float64Array(h.length * 2);
+        h2.set(h); p2.set(pr); h = h2; pr = p2;
+      }
       let i = len++;
       h[i] = k; pr[i] = p;
       while (i > 0) {
@@ -302,6 +419,10 @@ export function cercaPercorso(carta, da, a, opzioni = {}) {
       : { ...centro(k), strada: rete.passi.has(celle[s - 1] * n + k), k });
   }
   if (celle.length === 1) punti.push({ x: a.x, z: a.z, strada: false, k: k1 });
+  if (!opzioni.soloCelle) {
+    const fatti = sulleStrade(carta, punti);
+    punti.length = 0; punti.push(...fatti);
+  }
   // Costi sui tratti veri (il primo e l'ultimo partono e arrivano nei punti esatti, non nei centri delle celle).
   let metri = 0, metriStrada = 0, salita = 0, equivalenti = 0, equivalentiTerra = 0, metriNave = 0, passiNave = 0;
   // In barca: il tempo della tratta si distribuisce sui suoi tratti in proporzione alla lunghezza.
