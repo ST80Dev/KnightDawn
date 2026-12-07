@@ -269,6 +269,24 @@ html, body {
   font-weight: bold;
   pointer-events: none;
 }
+#minimappa .titolo {
+  position: absolute;
+  top: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 80%;
+  padding: 1px 6px;
+  background: rgba(251, 244, 226, 0.88);
+  border: 1px solid #5a4630;
+  border-radius: 2px;
+  color: #3c2a18;
+  font: small-caps 12px Georgia, serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+#minimappa .titolo[hidden] { display: none; }
 #minimappa .scala {
   position: absolute;
   left: 10px;

@@ -377,6 +377,10 @@ const Conoscenza = {
   casate: new Set(),
   politicaIniziata: false,
   versionePolitica: 0,
+  // Edifici scoperti nei luoghi murati (pianta del luogo nella minimappa): { [id del luogo]: [chiavi] }; la chiave è
+  // tipo@x,z della porta (m del mondo, arrotondati). Si scoprono passando vicino alla porta.
+  edifici: {},
+  versioneEdifici: 0,
 
   /** Griglia vuota per un mondo largo larghezzaM × altezzaM metri. */
   init(larghezzaM, altezzaM) {
@@ -388,6 +392,7 @@ const Conoscenza = {
     this.scorto = new Uint8Array(this.ws * this.hs);
     this.versioneScorto++;
     this._initPolitica(larghezzaM, altezzaM);
+    this.edifici = {}; this.versioneEdifici++;
     this.generazione++; this.versione++;
     this._sporco = { x0: 0, y0: 0, x1: this.w - 1, y1: this.h - 1 };
   },
@@ -445,6 +450,16 @@ const Conoscenza = {
     this.attiva = false; this.w = this.h = 0; this.dati = null; this.generazione++; this.versione++; this._sporco = null;
     this.ws = this.hs = 0; this.scorto = null; this.versioneScorto++;
     this.wp = this.hp = 0; this.politica = null; this.casate = new Set(); this.politicaIniziata = false; this.versionePolitica++;
+    this.edifici = {}; this.versioneEdifici++;
+  },
+  /** L'edificio `chiave` del luogo `id` è scoperto? */
+  edificioNoto(id, chiave) { return !!this.edifici[id]?.includes(chiave); },
+  /** Segna scoperto l'edificio; true se è nuovo. */
+  scopriEdificio(id, chiave) {
+    const l = this.edifici[id] ?? (this.edifici[id] = []);
+    if (l.includes(chiave)) return false;
+    l.push(chiave); this.versioneEdifici++;
+    return true;
   },
 
   /**
@@ -529,7 +544,8 @@ const Conoscenza = {
     return { cella: this.CELLA, w: this.w, h: this.h, corse: this._corse(this.dati),
       ...(this.scorto ? { scorto: { cella: this.CELLA_SCORTO, w: this.ws, h: this.hs, corse: this._corse(this.scorto) } } : {}),
       ...(this.politica && this.politicaIniziata ? { politica: { cella: this.CELLA_POLITICA, w: this.wp, h: this.hp,
-        corse: this._corse(this.politica), casate: [...this.casate] } } : {}) };
+        corse: this._corse(this.politica), casate: [...this.casate] } } : {}),
+      ...(Object.keys(this.edifici).length ? { edifici: this.edifici } : {}) };
   },
   /** Ripristina; false se i dati mancano o non tornano (allora la griglia resta da preparare). */
   fromJSON(d) {
@@ -569,6 +585,12 @@ const Conoscenza = {
       this.casate = new Set(Array.isArray(P.casate) ? P.casate : []);
       this.politicaIniziata = true;
     }
+    // Edifici scoperti (pianta del luogo): nei salvataggi di prima non ci sono.
+    this.edifici = {};
+    if (d.edifici && typeof d.edifici === 'object') {
+      for (const [id, l] of Object.entries(d.edifici)) if (Array.isArray(l)) this.edifici[id] = l.filter((c) => typeof c === 'string');
+    }
+    this.versioneEdifici++;
     this.generazione++; this.versione++;
     this._sporco = { x0: 0, y0: 0, x1: this.w - 1, y1: this.h - 1 };
     return true;

@@ -1251,6 +1251,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     inBlocco: (u, v) => [X(u, v), Z(u, v)],      // locale → blocco (abitanti3d.js)
     strade,                                       // polilinee locali (u, v): per gli edifici del passo 5
     poligono: BL,
+    torri: torriFatte,                            // centri delle torri (locali): per la pianta della minimappa
     porta: { u: gm[0], v: gm[1], nu: gn[0], nv: gn[1], rampa: rampaVera ? lungaPorta : 0 },
     accesso,                                      // rampa lungo il muro: punti locali dall'arrivo al pianerottolo ([] se non c'è)
     aggiornaLuci: edificiBorgo.aggiornaLuci,     // finestre e torce (t, buio, quota di finestre accese)
