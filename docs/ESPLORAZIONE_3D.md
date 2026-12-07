@@ -6446,15 +6446,19 @@ Villaggi no.
   `torri` esportate da `borgo3d.js`), porte (varco e arco rosso verso fuori), vie principali e anello (niente vicoli né
   case), piazza, rampa d'accesso tratteggiata; gli edifici nominati come segni del vocabolario unico
   (`SEGNI` e `segnoDiEdificio` di `interfaccia.js`, in un dischetto; «porta» per quelli senza segno proprio) solo
-  se scoperti; la meta dell'incarico attivo (rombo dorato, anche non scoperta); cavaliere e cavallo. Allargata: nomi
-  accanto ai segni e legenda dei segni scoperti in basso a sinistra. Titolo «Borgo/Rocca/Città/Monastero di …».
+  se scoperti; la meta dell'incarico attivo (rombo dorato, anche non scoperta); cavaliere e cavallo. Allargata: ogni
+  segno con la sua etichetta (nome dell'edificio, «Meta dell'incarico» se non è scoperto), niente legenda (decisione
+  dell'utente, 07/12/2026). Etichette senza sovrapposizioni (`etichette` in `minimappa.js`): attorno al segno si prova
+  destra, sinistra, sopra, sotto e le diagonali, poi su anelli più larghi con un filo verso il segno; vale il primo posto
+  che non tocca segni, etichette già messe e bordo; senza posto libero l'etichetta si salta. Prima le mete. Rocca di
+  Ashley (seme 570549) con 21 edifici scoperti: 21 etichette, nessuna sovrapposta. Titolo «Borgo/Rocca/Città/Monastero di …».
 - **Scoperta**: passando entro 25 m dalla porta dell'edificio. Si salva con la partita in `Conoscenza.edifici`
   (`{ id del luogo: ['tipo@x,z'] }`); in Libera vale per la sessione.
 - **Zoom**: nella pianta + e − ingrandiscono l'inquadratura intera (×1, ×2, ×3 attorno al cavaliere), senza toccare lo
   zoom del mondo. Il clic nella pianta allargata non porta in viaggio.
 - **Costo**: il controllo «dentro le mura» e le scoperte ogni 3 m di cammino (o dopo un salto); la pianta si disegna in
   una tela in cache solo all'ingresso, a una scoperta, al cambio di meta o di zoom (1–2 ms); a ogni ridisegno solo il
-  blocco della tela, la freccia e la legenda (3–7 ms headless, ~1 FPS).
+  blocco della tela e la freccia (3–7 ms headless, ~1 FPS).
 - Monasteri: cinta e porta dal piano della Carta (`villaggio3d.js` non espone il poligono).
 
 ## Edifici incastrati e porte murate nei borghi (07/12/2026) — fatto, misurato, da provare
