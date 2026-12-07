@@ -1066,16 +1066,20 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
   if (daFare.length) {
     let U0 = Infinity, U1 = -Infinity, V0 = Infinity, V1 = -Infinity;
     for (const [u, v] of BL) { U0 = Math.min(U0, u); U1 = Math.max(U1, u); V0 = Math.min(V0, v); V1 = Math.max(V1, v); }
-    const prima = (t) => (t === tipoChiesa ? 3 : t in RIDOTTI ? 2 : 0);   // la chiesa, poi quelli garantiti
+    // La chiesa, poi quelli garantiti: fabbro, taverna e la stalla dove il luogo non ha altro posto per i cavalli (la
+    // Veglia: richiesta del cardine, 07/12/2026).
+    const cavalliAltrove = (rocca.edifici ?? []).some((e) => e.tipo === 'stalla' || e.tipo === 'scuderia');
+    const prima = (t) => (t === tipoChiesa ? 3 : t in RIDOTTI || (t === 'stalla' && !cavalliAltrove) ? 2 : 0);
     for (const tipo of [...daFare].sort((x, y) => prima(y) - prima(x))) {
       const chiesa = tipo === tipoChiesa, E0 = chiesa ? misureDi(tipo) : null;
       const prove = chiesa ? CHIESETTA_RIDOTTA.map(([kl, kf]) => [E0.largo * kl, E0.fondo * kf])
         : [[ingombroDi(tipo).largo, ingombroDi(tipo).fondo]];
       // Stalla senza recinto (scelta del cardine, 07/12/2026): solo se il luogo non ha altrove dove lasciare il cavallo.
-      const senzaRecinto = tipo === 'stalla' && !(rocca.edifici ?? []).some((e) => e.tipo === 'stalla' || e.tipo === 'scuderia');
+      const senzaRecinto = tipo === 'stalla' && !cavalliAltrove;
       if (senzaRecinto) {
         prove.push([EDIFICI.stalla.largo, EDIFICI.stalla.fondo, { recinto: 0 }]);
         prove.push([10, 6, { largo: 10, fondo: 6, recinto: 0 }]);   // più piccola, per pochi cavalli
+        prove.push([8, 5, { largo: 8, fondo: 5, recinto: 0 }], [6, 4.5, { largo: 6, fondo: 4.5, recinto: 0 }]);   // un ricovero
       }
       // Fabbro e taverna ci sono sempre, in ogni borgo (decisione dell'utente, 07/12/2026): se non entrano, senza tettoia
       // e poi più piccoli (RIDOTTI).
@@ -1103,7 +1107,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
           }
         }
       }
-      if (daFare.includes(tipo)) console.warn('[borgo] edificio non collocato', tipo, luogo.classe, luogo.id);
+      if (daFare.includes(tipo) && prima(tipo)) console.warn('[borgo] edificio non collocato', tipo, luogo.classe, luogo.id);   // solo i garantiti
     }
   }
   // Case: via (botteghe e schiere), poi anello lungo le mura, poi vicoli.

@@ -6539,3 +6539,13 @@ prima (per confronto).
 - Browser, stesso seme, con le strade a maglia fine (789 tracciati): 0→3 108→130 km (passi 31,3→38,7), 0→8 26→31 km,
   4→7 51→48 km. Le strade fini serpeggiano, quindi i viaggi lunghi si allungano fino a ~20 %. La prima ricerca costruisce
   il grafo in ~210 ms; poi 3–8 ms a viaggio.
+
+## Un posto per i cavalli in ogni luogo (07/12/2026) — fatto, misurato, da provare
+
+Richiesta del cardine (la Veglia deve trovare dove lasciare il cavallo): dove il luogo non ha né stalla né scuderia nella
+rocca, la stalla del borgo si posa fra i garantiti (con fabbro e taverna, dopo la chiesa) e, se non entra, senza recinto,
+poi 10×6, 8×5 e infine un ricovero 6×4,5. `VERSIONE_GENERATORE` +`borghi-stalla-1`. `tools/verifica_edifici.js` esce con 1
+anche se manca un edificio della Veglia.
+
+Verifica (30 semi, 838 luoghi): luoghi senza posto per i cavalli 6 → 0; fabbro, taverna e guaritore mancanti 0;
+sovrapposizioni, edifici senza porta e porte chiuse 0; edifici nei borghi 64 637 (prima 64 643).
