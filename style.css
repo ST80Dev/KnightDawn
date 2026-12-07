@@ -576,34 +576,68 @@ html, body {
 #menu-avvio .racconto-pref { margin-left: 8px; }
 #menu-avvio .impostazioni .riga { margin-bottom: 0; }
 
-/* ── Avvisi in alto a sinistra (js/3d/avvisi.js): linguette e due strisce da piccione viaggiatore ── */
-.avvisi { position: fixed; top: 8px; left: 8px; width: 780px; z-index: 8; font-family: var(--kd-testo); }
+/* ── Avvisi a sinistra (js/3d/avvisi.js): pagina di libro con segnalibri; compattata in alto ── */
+.avvisi { position: fixed; top: 14px; left: 16px; z-index: 8; font-family: var(--kd-testo); color: #3a2612; }
 .avvisi[hidden] { display: none; }
-.avvisi .linguette { display: flex; gap: 4px; margin-left: 10px; align-items: flex-end; }
-.avvisi .linguette button { position: relative; cursor: pointer; font: 600 12px var(--kd-titolo); letter-spacing: .07em; color: #f3d98c;
-  padding: 4px 12px 3px; background: var(--kd-legno); border: 1px solid var(--kd-oro-scuro); border-bottom: 0; border-radius: 0;
-  box-shadow: inset 0 0 0 1px rgba(243, 217, 140, .15); }
-.avvisi .linguette button:hover, .avvisi .linguette button:focus-visible { color: #fff3cf; background: linear-gradient(180deg, #7a3418, #4a1c0c); outline: none; }
-.avvisi .linguette button.nuovo::after, .scrittoio .sezioni button.nuovo::after { content: ''; position: absolute; right: -3px; top: -3px;
+.avvisi .libro { display: none; align-items: flex-start; }
+.avvisi.aperto .libro { display: flex; }
+.avvisi.aperto .ridotto { display: none; }
+.avvisi .pagina { width: 420px; max-height: 75vh; box-sizing: border-box; display: flex; flex-direction: column;
+  background: linear-gradient(90deg, #d9c597 0%, #f1e3bf 8%, #f4e8c8 60%, #ead9b0 100%); border: 1px solid #7a5a2a;
+  border-left: 10px solid #4a1c0c; border-radius: 2px 6px 6px 2px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .55), inset 0 0 40px rgba(120, 80, 30, .25); }
+.avvisi .testa { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px 9px 22px;
+  border-bottom: 1px solid rgba(122, 90, 42, .45); }
+.avvisi .testa .sez { font: 700 13px var(--kd-titolo); letter-spacing: .14em; text-transform: uppercase; color: var(--kd-rubrica); }
+.avvisi .testa .quando { font: italic 14px var(--kd-testo); color: #6b4e2a; }
+.avvisi .compatta, .avvisi .riapri { flex: none; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; cursor: pointer;
+  border: 1px solid #7a5a2a; border-radius: 3px; background: #4a1c0c; color: #f3d98c; }
+.avvisi .compatta:hover, .avvisi .riapri:hover { background: #6a2a12; color: #fff3cf; }
+.avvisi .principale { padding: 14px 22px 12px 24px; border-bottom: 1px dashed rgba(122, 90, 42, .5); }
+.avvisi .principale p { margin: 0; font: 20px/1.35 Fondamento, var(--kd-testo); color: #2e1d0c; }
+.avvisi p b { font-weight: 600; color: var(--kd-rubrica); }
+.avvisi .principale p.vuota { font-style: italic; font-size: 17px; color: #6b4e2a; }
+.avvisi .titoletto { padding: 9px 22px 3px 24px; font: 600 12px var(--kd-titolo); letter-spacing: .12em; text-transform: uppercase; color: #7a5a2a; }
+.avvisi .titoletto[hidden] { display: none; }
+.avvisi .precedenti { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 22px 14px 24px; display: flex; flex-direction: column; gap: 11px;
+  scrollbar-width: thin; scrollbar-color: #9a7a4a transparent; }
+.avvisi .precedenti .chi { font: italic 13px var(--kd-testo); color: #8a6a3e; }
+.avvisi .precedenti p { margin: 1px 0 0; font: 16px/1.35 Fondamento, var(--kd-testo); color: #4a3420; }
+.avvisi .piede { display: flex; justify-content: space-between; align-items: center; padding: 6px 14px 7px 22px;
+  border-top: 1px solid rgba(122, 90, 42, .45); font: italic 14px var(--kd-testo); color: #6b4e2a; }
+.avvisi .scrittoio-link { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.avvisi .scrittoio-link:hover { color: var(--kd-rubrica); }
+/* Segnalibri: nastri di cuoio sul bordo destro, l'estremo frastagliato come un libro vecchio; quello aperto color pagina. */
+.avvisi .segnalibri { display: flex; flex-direction: column; gap: 6px; padding-top: 22px; margin-left: -1px; }
+.avvisi .segnalibri button { position: relative; width: 44px; height: 104px; padding: 0 0 0 4px; cursor: pointer; border: 0;
+  writing-mode: vertical-rl; font: 700 12px var(--kd-titolo); letter-spacing: .14em; text-transform: uppercase; color: #f3d98c;
+  background: linear-gradient(90deg, #5a2210, #8b3a1a 70%, #7a3216); border-radius: 0 9px 13px 0 / 0 14px 8px 0;
+  clip-path: polygon(0 0, 86% 0, 97% 6%, 93% 19%, 100% 33%, 95% 48%, 100% 63%, 94% 78%, 99% 92%, 88% 100%, 0 100%); }
+.avvisi .segnalibri button.su { width: 52px; color: var(--kd-rubrica); background: linear-gradient(90deg, #ead9b0, #f4e8c8 60%, #e6d2a2); }
+.avvisi .segnalibri button:hover:not(.su) { color: #fff3cf; background: linear-gradient(90deg, #6a2a12, #a24a22 70%, #8b3a1a); }
+.avvisi .segnalibri button.nuovo::after { content: ''; position: absolute; left: 7px; top: 8px; width: 9px; height: 9px; border-radius: 50%;
+  background: #e0702a; box-shadow: 0 0 0 2px #4a1c0c; }
+/* Compattato: una riga in alto, i segnalibri pendono sotto. */
+.avvisi .ridotto { width: 420px; }
+.avvisi .ridotto .riga { height: 46px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 0 5px 0 14px; cursor: pointer;
+  background: linear-gradient(180deg, #f1e3bf, #e2cf9f); border: 1px solid #7a5a2a; border-left: 10px solid #4a1c0c; border-radius: 2px 6px 6px 2px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .5); }
+.avvisi .ridotto .sez { flex: none; font: 700 12px var(--kd-titolo); letter-spacing: .14em; text-transform: uppercase; color: var(--kd-rubrica); }
+.avvisi .ridotto .testo { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 16px Fondamento, var(--kd-testo); color: #3a2612; }
+.avvisi .ridotto .riga.nuova .testo { color: #1e1206; font-weight: 600; }
+.avvisi .segnalibri-sotto { display: flex; gap: 4px; padding-left: 14px; align-items: flex-start; }
+.avvisi .segnalibri-sotto button { position: relative; height: 26px; padding: 0 11px 3px; cursor: pointer; border: 0;
+  font: 700 11px var(--kd-titolo); letter-spacing: .12em; text-transform: uppercase; color: #f3d98c;
+  background: linear-gradient(180deg, #6a2a12, #8b3a1a 70%, #7a3216); border-radius: 0 0 11px 8px / 0 0 7px 12px;
+  clip-path: polygon(0 0, 100% 0, 100% 78%, 93% 96%, 80% 88%, 64% 100%, 47% 90%, 30% 99%, 14% 89%, 4% 97%, 0 80%); }
+.avvisi .segnalibri-sotto button.su { height: 30px; color: var(--kd-rubrica); background: linear-gradient(180deg, #e2cf9f, #f4e8c8); }
+.avvisi .segnalibri-sotto button:hover:not(.su) { color: #fff3cf; background: linear-gradient(180deg, #7a3418, #a24a22); }
+.avvisi .segnalibri-sotto button.nuovo::after { content: ''; position: absolute; right: 5px; top: 4px; width: 8px; height: 8px; border-radius: 50%;
+  background: #e0702a; box-shadow: 0 0 0 2px #4a1c0c; }
+.scrittoio .sezioni button.nuovo::after { content: ''; position: absolute; right: -3px; top: -3px;
   width: 9px; height: 9px; border-radius: 50%; background: #c0301c; box-shadow: 0 0 0 1.5px #f3d98c; }
-.avvisi .linguette .tasto { margin-left: auto; padding-right: 4px; font: italic 14px var(--kd-testo); color: #ecdcb6; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
-.avvisi .striscia { position: relative; height: 40px; margin-top: 4px; display: flex; align-items: center; cursor: pointer;
-  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .5)); }
-.avvisi .striscia[hidden] { display: none; }
-.avvisi .striscia .fondo { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
-.avvisi .striscia .fondo svg { display: block; }
-.avvisi .striscia .chi { position: relative; z-index: 1; flex: none; width: 96px; margin-left: 42px; font: 600 11px var(--kd-titolo); letter-spacing: .1em;
-  color: var(--kd-rubrica); text-transform: uppercase; line-height: 1.15; }
-.avvisi .striscia .riga { position: relative; z-index: 1; flex: 1; min-width: 0; padding-right: 48px; font: 18px/1.2 Fondamento, var(--kd-testo);
-  color: #2e1c0c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.avvisi .striscia .sigillo { position: absolute; z-index: 2; right: 8px; top: 50%; margin-top: -16px; width: 32px; height: 32px; }
-.avvisi .striscia .piccione { position: absolute; z-index: 2; right: 12px; top: 50%; margin-top: -10px; }
-.avvisi .striscia.usanza { height: auto; min-height: 40px; margin-top: 8px; align-items: flex-start; padding: 8px 0 9px; }
-.avvisi .striscia.usanza .chi { padding-top: 3px; }
-.avvisi .striscia.usanza .riga { white-space: normal; padding-right: 52px; font-size: 16px; line-height: 1.3; }
-.avvisi .striscia.usanza .riga b { font-weight: 600; color: var(--kd-rubrica); }
-.avvisi .striscia.usanza .sigillo { top: 10px; margin-top: 0; }
-body.con-avvisi #fps { top: 132px; }   /* il pannello F3 sotto gli avvisi */
+body.con-avvisi #fps { top: 100px; }                     /* il pannello F3 sotto il libro compattato… */
+body.con-avvisi.avvisi-aperti #fps { top: 8px; left: 510px; }   /* …o accanto alla pagina aperta */
 
 /* Scrittoio diviso in sezioni (le stesse linguette degli avvisi) */
 .scrittoio .sezioni { grid-column: 1 / -1; display: flex; gap: 6px; }

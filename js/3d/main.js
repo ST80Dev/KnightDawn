@@ -1627,10 +1627,10 @@ function parlaPerStrada(p) {
   return parti.join(' ');
 }
 
-/** Una notizia diventa un foglio nello scrittoio (J) e compare, col sigillo, nella striscia «dal mondo» degli avvisi. */
+/** Una notizia diventa un foglio nello scrittoio (J) e compare negli avvisi (pallino sul suo segnalibro). */
 function annotaNotizia(doc) {
   const quando = `${Calendar.oraCanonica()} del ${Calendar.inVeglia ? `giorno ${Calendar.giornoVeglia}` : `Diario ${Calendar.diario}`}`;
-  const d = { ...doc, fonte: doc.fonte ? `${doc.fonte}, a ${quando}` : null, letto: false };
+  const d = { ...doc, fonte: doc.fonte ? `${doc.fonte}, a ${quando}` : null, quando, letto: false };
   News.emit({ tipo: d.tipo === 'voce' ? 'rumor' : 'evento', tag: d.tag || d.tipo, testo: d.testo, doc: d }, true);
   avvisi?.aggiorna();
 }
@@ -1761,13 +1761,13 @@ function diarioNotizie() {
       ...(vaghe.length ? [{ testo: vaghe.join(' ') }] : [])] };
 }
 
-// ─── Avvisi in alto a sinistra (js/3d/avvisi.js) ────────────────────────
-// Striscia «dal mondo»: i fogli delle notizie (News con `doc`). Striscia «consiglio»: vegliaConsigli dallo stato del
-// garzone, ricalcolati solo quando cambia qualcosa che conta (controllo ogni secondo reale, nessun lavoro per fotogramma).
+// ─── Avvisi a sinistra, pagina di libro (js/3d/avvisi.js) ────────────────
+// Notizie, voci e bandi: i fogli delle notizie (News con `doc`). Consigli: vegliaConsigli dallo stato del garzone,
+// ricalcolati solo quando cambia qualcosa che conta (controllo ogni secondo reale). Usanze: js/data/guida.js.
 let avvisi = null;
 const fogliNotizie = () => (typeof News === 'undefined' ? [] : News.ultime(200).filter((t) => t.doc).map((t) => { t.doc.id ??= t.id; return t.doc; }));
 function preparaAvvisi() {
-  avvisi ??= creaAvvisi({ notizie: fogliNotizie, usanza: () => Guida.primaNonLetta(),
+  avvisi ??= creaAvvisi({ notizie: fogliNotizie, usanze: () => Guida.lette(), usanzeLette: () => { Guida.segnaLette(); salvaOra(); },
     onApri: (s) => { if (!cronista) { if (s === 'usanze') diario.apri('usanze'); else scrittoio.apri(null, s); } } });
   Guida.onNuova = () => { avvisi?.aggiorna(); salvaOra(); };   // usanze del regno: la nota della prima volta
   _firmaConsigli = null;

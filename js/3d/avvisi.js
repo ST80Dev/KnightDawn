@@ -1,176 +1,159 @@
-// Knight Dawn — riquadro degli avvisi, in alto a sinistra (G1, proposta approvata dall'utente, novembre 2026).
-// Linguette Notizie · Voci · Bandi · Consigli (con un pallino se c'è qualcosa di non letto; il clic apre quella sezione
-// dello scrittoio) e due strisce di carta come i messaggi dei piccioni viaggiatori: «dal mondo» (l'ultima notizia, voce
-// o fatto) e «consiglio» (un suggerimento scritto dentro il mondo, calcolato dallo stato del gioco).
-// Ogni striscia cambia lentamente (CICLO_MS) e solo tra i messaggi recenti; un messaggio nuovo resta fermo con il
-// sigillo finché non viene letto (mouse sopra o clic). Nessun costo per fotogramma: il DOM cambia solo all'arrivo di un
-// messaggio o allo scatto del ciclo. Solo DOM, niente Three.js.
-// Sotto, quando c'è, la striscia delle «Usanze del regno» (js/data/guida.js): la nota della prima volta, intera, ferma
-// col sigillo finché non la si apre con un clic (diario, sezione Usanze).
-
-import { sfondoSvg, strappo, rng } from './interfaccia.js';
+// Knight Dawn — riquadro degli avvisi a sinistra: una pagina di libro (deciso dall'utente sul mockup del 07/12/2026).
+// Aperto: pagina di pergamena verticale con il dorso di cuoio; in alto sezione e data, poi il messaggio intero, sotto le
+// «pagine precedenti» della stessa sezione (si scorrono con la rotella). Sul bordo destro i segnalibri verticali
+// (Notizie · Voci · Bandi · Consigli · Usanze): quello aperto chiaro come la pagina, gli altri di cuoio, un pallino per le
+// novità. Compattato (all'avvio): una riga in alto con l'ultima voce troncata e i segnalibri sotto; la freccia, la riga o
+// un segnalibro riaprono. Una voce nuova non riapre il libro: accende il pallino. Aperto o compattato e la sezione
+// scelta restano fra le sessioni (localStorage). Le «Usanze del regno» (js/data/guida.js) sono il quinto segnalibro.
+// Nessun costo per fotogramma: il DOM cambia solo all'arrivo di un messaggio o a un clic. Solo DOM, niente Three.js.
 
 export const SEZIONI = [['notizie', 'Notizie'], ['voci', 'Voci'], ['bandi', 'Bandi'], ['consigli', 'Consigli']];
-const CICLO_MS = 25000;       // ogni striscia cambia ogni ~25 s (ruoli diversi: sfasate di metà ciclo)
-const RECENTI = 3;            // la striscia «dal mondo» gira tra gli ultimi messaggi
+const SEGNALIBRI = [...SEZIONI, ['usanze', 'Usanze']];
+const PRECEDENTI = 40;                     // pagine precedenti mostrate al massimo
+const CHIAVE_APERTO = 'kd.avvisi.aperto', CHIAVE_SEZIONE = 'kd.avvisi.sezione';
 
 /** Sezione dello scrittoio per un foglio (`doc.tipo`). */
 export const sezioneDi = (doc) => (doc.tipo === 'voce' ? 'voci' : doc.tipo === 'bando' ? 'bandi' : doc.tipo === 'consiglio' ? 'consigli' : 'notizie');
 
 const _esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-
-const SIGILLO = (l) => `<svg class="sigillo" viewBox="0 0 52 52" aria-hidden="true"><path d="M26 3 L33 6 L40 5 L45 12 L49 18 L48 26 L50 33 L45 40 L40 46 L32 47 L26 50 L19 47 L12 46 L7 40 L3 33 L5 26 L3 18 L8 12 L12 5 L19 6 Z" fill="#8a1a12" stroke="rgba(0,0,0,.35)"/>`
-  + `<circle cx="26" cy="26" r="15" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/><text x="26" y="33" text-anchor="middle" font-family="UnifrakturMaguntia" font-size="21" fill="rgba(0,0,0,.45)">${_esc(l)}</text></svg>`;
-const PICCIONE = '<svg class="piccione" width="26" height="20" viewBox="0 0 26 20" aria-hidden="true"><path d="M2 12 C6 6 10 6 13 9 C15 4 20 1 24 2 C20 4 18 7 17 10 C19 11 21 13 21 15 C17 15 13 15 9 14 C6 14 4 13 2 12 Z" fill="#6e5534"/><circle cx="20.5" cy="4" r=".9" fill="#efdfb4"/></svg>';
-
-/** Striscia di carta arrotolata a sinistra, con la cordicella; bordo appena irregolare (il testo resta leggibile). */
-function striscia(seme, w, h) {
-  const b = strappo(30, 4, w - 3, h - 4, rng(seme), 0.3), k = 'av' + seme;
-  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><defs>
-    <linearGradient id="${k}c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ecdcb0"/><stop offset=".5" stop-color="#e6d2a2"/><stop offset="1" stop-color="#cfb27a"/></linearGradient>
-    <linearGradient id="${k}r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b8945a"/><stop offset=".3" stop-color="#f0e2bc"/><stop offset=".7" stop-color="#d8bc84"/><stop offset="1" stop-color="#8a6a38"/></linearGradient>
-    <filter id="${k}g" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="${seme}"/><feColorMatrix values="0 0 0 0 .3  0 0 0 0 .2  0 0 0 0 .1  0 0 0 .22 0"/></filter>
-    <clipPath id="${k}k"><path d="${b}"/></clipPath></defs>
-    <path d="${b}" fill="url(#${k}c)"/><g clip-path="url(#${k}k)"><rect width="${w}" height="${h}" filter="url(#${k}g)"/>
-    <path d="${b}" fill="none" stroke="#7a5420" stroke-width="5" stroke-opacity=".25"/></g>
-    <path d="${b}" fill="none" stroke="#5a3512" stroke-width=".8" stroke-opacity=".5"/>
-    <rect x="8" y="1" width="26" height="${h - 2}" rx="11" fill="url(#${k}r)" stroke="#6a4a1c" stroke-width=".8"/>
-    <path d="M14 0 C 17 ${h * 0.4} 16 ${h * 0.6} 13 ${h} M24 0 C 21 ${h * 0.4} 22 ${h * 0.6} 25 ${h}" stroke="#7a5a30" stroke-width="1.8" fill="none"/></svg>`;
-}
+const leggi = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const scrivi = (k, v) => { try { localStorage.setItem(k, v); } catch { /* preferenza persa: pazienza */ } };
+const FRECCIA = (su) => `<svg width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="${su ? 'M4 11l5-5 5 5' : 'M4 7l5 5 5-5'}"/></svg>`;
 
 /**
  * Riquadro degli avvisi.
- * @param {{ onApri: (sezione: string) => void, notizie: () => object[], usanza?: () => ({ id, titolo, testo } | null) }} opzioni
- *   `notizie()`: i fogli ricevuti (doc con `id`, `tipo`, `testo`, `chi`, `letto`), dal più recente.
- *   `usanza()`: la prima nota delle usanze non ancora letta (il clic apre la sezione 'usanze').
- * @returns {{ aggiorna: () => void, consigli: (lista: object[]) => void, nascondi: (b: boolean) => void,
- *   consigliAttuali: () => object[], nonLetti: (sezione: string) => number, segnaLetti: (sezione: string) => void, distruggi: () => void }}
+ * @param {{ onApri: (sezione: string) => void, notizie: () => object[],
+ *   usanze?: () => { id, titolo, testo, nuova }[], usanzeLette?: () => void }} opzioni
+ *   `notizie()`: i fogli ricevuti (doc con `id`, `tipo`, `testo`, `chi`, `quando`?, `fonte`?, `letto`), dal più recente.
+ *   `usanze()`: le note delle usanze già uscite, dalla più recente (`nuova`: non letta); `usanzeLette()` le segna lette.
+ *   `onApri(sezione)`: lo scrittoio (J) su quella sezione (il piede della pagina).
+ * @returns {{ aggiorna, consigli, consigliAttuali, nonLetti, segnaLetti, nascondi, distruggi, apri, compatta }}
  */
 export function creaAvvisi(opzioni) {
   const el = document.createElement('div');
   el.className = 'avvisi';
-  el.innerHTML = `<div class="linguette">${SEZIONI.map(([id, n]) => `<button type="button" data-s="${id}">${n}</button>`).join('')}`
-    + '<span class="tasto">J: scrittoio</span></div>'
-    + '<div class="striscia mondo" hidden><div class="chi"></div><div class="riga"></div><span class="segno"></span></div>'
-    + '<div class="striscia consiglio" hidden><div class="chi"></div><div class="riga"></div><span class="segno"></span></div>'
-    + `<div class="striscia usanza" hidden><div class="chi">Usanze del regno</div><div class="riga"><b></b><span></span></div>${SIGILLO('U')}</div>`;
+  const bottoni = (cl) => `<div class="${cl}">${SEGNALIBRI.map(([id, n]) => `<button type="button" data-s="${id}"><span>${n}</span></button>`).join('')}</div>`;
+  el.innerHTML = `<div class="libro"><div class="pagina">
+      <div class="testa"><div><div class="sez"></div><div class="quando"></div></div>
+        <button type="button" class="compatta" aria-label="Compatta la pagina in alto" title="Compatta">${FRECCIA(true)}</button></div>
+      <div class="principale"></div>
+      <div class="titoletto">Pagine precedenti</div>
+      <div class="precedenti"></div>
+      <div class="piede"><span>rotella: pagine vecchie</span><button type="button" class="scrittoio-link">J: scrittoio</button></div>
+    </div>${bottoni('segnalibri')}</div>
+    <div class="ridotto"><div class="riga"><span class="sez"></span><span class="testo"></span>
+      <button type="button" class="riapri" aria-label="Riapri la pagina" title="Riapri">${FRECCIA(false)}</button></div>${bottoni('segnalibri-sotto')}</div>`;
   document.body.appendChild(el);
   document.body.classList.add('con-avvisi');
-  const linguette = Object.fromEntries([...el.querySelectorAll('.linguette button')].map((b) => [b.dataset.s, b]));
-  for (const [id, b] of Object.entries(linguette)) b.addEventListener('click', () => opzioni.onApri(id));
-  const strisce = [...el.querySelectorAll('.striscia.mondo, .striscia.consiglio')].map((s, i) => ({
-    el: s, chi: s.querySelector('.chi'), riga: s.querySelector('.riga'), segno: s.querySelector('.segno'),
-    i: 0, mostrato: null, timer: 0, stacca: sfondoSvg(s, (w, h) => striscia(11 + i * 7, w, h)),
-  }));
-  const [S1, S2] = strisce;
-  // Usanze del regno: la nota intera; il DOM cambia solo quando cambia la nota.
-  const U = { el: el.querySelector('.striscia.usanza'), id: null };
-  U.titolo = U.el.querySelector('.riga b'); U.testo = U.el.querySelector('.riga span');
-  U.stacca = sfondoSvg(U.el, (w, h) => striscia(29, w, h));
-  U.el.addEventListener('click', () => opzioni.onApri('usanze'));
-  function aggiornaUsanza() {
-    const v = opzioni.usanza?.() ?? null;
-    if ((v?.id ?? null) === U.id) return;
-    U.id = v?.id ?? null;
-    U.el.hidden = !v;
-    if (v) { U.titolo.textContent = v.titolo + '. '; U.testo.textContent = v.testo; }
-  }
+  const q = (s) => el.querySelector(s);
+  const P = { sez: q('.testa .sez'), quando: q('.testa .quando'), principale: q('.principale'), titoletto: q('.titoletto'), precedenti: q('.precedenti') };
+  const R = { riga: q('.ridotto .riga'), sez: q('.ridotto .sez'), testo: q('.ridotto .testo') };
+  const tutti = [...el.querySelectorAll('.segnalibri button, .segnalibri-sotto button')];
 
-  let sopra = false, nascosto = false, contati = {};
-  let consigli = [];                         // [{ chi, testo, peso }], il primo è il più urgente
+  let aperto = leggi(CHIAVE_APERTO) === '1';
+  let sezione = SEGNALIBRI.some(([s]) => s === leggi(CHIAVE_SEZIONE)) ? leggi(CHIAVE_SEZIONE) : 'notizie';
+  let nascosto = false, consigli = [], contati = {};
   const consigliVisti = new Set();           // testi dei consigli già letti (nella sessione)
 
-  // Messaggi candidati per ciascuna striscia; `nuovo`: non ancora letto (si ferma lì col sigillo).
-  const candidatiMondo = () => opzioni.notizie().filter((d) => sezioneDi(d) !== 'consigli').slice(0, RECENTI)
-    .map((d) => ({ chiave: d.id, chi: d.chi || etichetta(d), testo: d.testo, nuovo: !d.letto, sezione: sezioneDi(d), doc: d }));
-  const candidatiConsiglio = () => consigli.slice(0, RECENTI)
-    .map((c) => ({ chiave: c.testo, chi: c.chi, testo: c.testo, nuovo: !consigliVisti.has(c.testo), sezione: 'consigli', consiglio: c }));
+  // Le voci di una sezione, dalla più recente: { chi, quando, titolo?, testo, nuovo }.
+  function voci(s) {
+    if (s === 'usanze') return (opzioni.usanze?.() ?? []).map((v) => ({ chi: 'Usanze del regno', titolo: v.titolo, testo: v.testo, nuovo: !!v.nuova }));
+    if (s === 'consigli') return consigli.map((c) => ({ chi: c.chi, testo: c.testo, nuovo: !consigliVisti.has(c.testo) }));
+    return opzioni.notizie().filter((d) => sezioneDi(d) === s)
+      .map((d) => ({ chi: d.chi || etichetta(d), quando: d.quando ?? '', testo: d.testo, nuovo: !d.letto }));
+  }
+  function segnaLetti(s) {
+    if (s === 'usanze') { if ((opzioni.usanze?.() ?? []).some((v) => v.nuova)) opzioni.usanzeLette?.(); }
+    else if (s === 'consigli') for (const c of consigli) consigliVisti.add(c.testo);
+    else for (const d of opzioni.notizie()) if (sezioneDi(d) === s) d.letto = true;
+  }
+  const testoVoce = (v) => (v.titolo ? `<b>${_esc(v.titolo)}.</b> ` : '') + _esc(v.testo);
 
-  function mostra(s, m) {
-    s.el.hidden = !m;
-    if (!m) { s.mostrato = null; return; }
-    if (s.mostrato?.chiave !== m.chiave || s.mostrato?.nuovo !== m.nuovo) {
-      s.chi.textContent = m.chi;
-      s.riga.textContent = m.testo;
-      s.el.title = m.testo;
-      s.segno.innerHTML = m.nuovo ? SIGILLO(m.chi[0] || '') : PICCIONE;
-      s.el.classList.toggle('nuova', m.nuovo);
+  function disegnaPagina() {
+    // La sezione aperta si legge: le sue novità non hanno più il pallino.
+    segnaLetti(sezione);
+    const vv = voci(sezione), [prima, ...altre] = vv;
+    P.sez.textContent = SEGNALIBRI.find(([s]) => s === sezione)[1];
+    P.quando.textContent = prima ? [prima.chi, prima.quando].filter(Boolean).join(' · ') : '';
+    P.principale.innerHTML = prima ? `<p>${testoVoce(prima)}</p>`
+      : `<p class="vuota">${sezione === 'usanze' ? 'Il cronista non ha ancora avuto niente da spiegarti.' : 'Niente, per ora.'}</p>`;
+    P.titoletto.textContent = sezione === 'consigli' ? 'Altri consigli' : 'Pagine precedenti';
+    P.titoletto.hidden = !altre.length;
+    P.precedenti.innerHTML = altre.slice(0, PRECEDENTI).map((v) => `<div class="voce">`
+      + `${v.chi || v.quando ? `<div class="chi">${_esc([v.chi, v.quando].filter(Boolean).join(' · '))}</div>` : ''}<p>${testoVoce(v)}</p></div>`).join('');
+    P.precedenti.scrollTop = 0;
+  }
+  // La riga del libro compattato: l'ultima novità (prima le usanze), altrimenti l'ultimo foglio arrivato.
+  let sezRiga = sezione;
+  function disegnaRiga() {
+    let scelta = null;
+    const u = voci('usanze').find((v) => v.nuovo);
+    if (u) scelta = ['usanze', u];
+    if (!scelta) {
+      const docs = opzioni.notizie(), d = docs.find((x) => !x.letto) ?? docs[0];
+      if (d) scelta = [sezioneDi(d), { titolo: '', testo: d.testo, nuovo: !d.letto }];
     }
-    s.mostrato = m;
+    if (!scelta) { const c = voci('consigli')[0]; if (c) scelta = ['consigli', c]; }
+    sezRiga = scelta?.[0] ?? sezione;
+    R.sez.textContent = SEGNALIBRI.find(([s]) => s === sezRiga)[1];
+    R.testo.textContent = scelta ? (scelta[1].titolo ? `${scelta[1].titolo}. ` : '') + scelta[1].testo : 'Nessuna voce, per ora.';
+    R.riga.classList.toggle('nuova', !!scelta?.[1].nuovo);
   }
-  /** Sceglie il messaggio di una striscia: il primo non letto (fermo), altrimenti il ciclo. */
-  function scegli(s, candidati, avanza) {
-    const c = candidati();
-    if (!c.length) { mostra(s, null); return; }
-    const nuovo = c.findIndex((m) => m.nuovo);
-    if (nuovo >= 0) s.i = nuovo;
-    else if (avanza) s.i = (s.i + 1) % c.length;
-    else s.i = Math.min(s.i, c.length - 1);
-    mostra(s, c[s.i]);
+  function disegnaSegnalibri() {
+    const n = { notizie: 0, voci: 0, bandi: 0, consigli: 0, usanze: 0 };
+    for (const d of opzioni.notizie()) if (!d.letto) n[sezioneDi(d)]++;
+    for (const c of consigli) if (!consigliVisti.has(c.testo)) n.consigli++;
+    for (const v of opzioni.usanze?.() ?? []) if (v.nuova) n.usanze++;
+    contati = n;
+    for (const b of tutti) {
+      b.classList.toggle('su', b.dataset.s === sezione);
+      b.classList.toggle('nuovo', n[b.dataset.s] > 0 && !(aperto && b.dataset.s === sezione));
+    }
   }
-  function programma(s, candidati, ritardo = CICLO_MS) {
-    clearTimeout(s.timer);
-    s.timer = setTimeout(() => {
-      if (!sopra && !nascosto && !s.mostrato?.nuovo) scegli(s, candidati, true);
-      programma(s, candidati);
-    }, ritardo);
-  }
-
-  function aggiornaLinguette() {
-    const nonLetti = { notizie: 0, voci: 0, bandi: 0, consigli: 0 };
-    for (const d of opzioni.notizie()) if (!d.letto) nonLetti[sezioneDi(d)]++;
-    for (const c of consigli) if (!consigliVisti.has(c.testo)) nonLetti.consigli++;
-    for (const [id, b] of Object.entries(linguette)) b.classList.toggle('nuovo', nonLetti[id] > 0);
-    contati = nonLetti;
-  }
-  /** Ridisegna strisce e linguette (all'arrivo di un messaggio, dopo una lettura). */
+  /** Ridisegna (all'arrivo di un messaggio, a un clic): la pagina solo se aperta, la riga solo se compattata. */
   function aggiorna() {
-    scegli(S1, candidatiMondo, false);
-    scegli(S2, candidatiConsiglio, false);
-    aggiornaUsanza();
-    aggiornaLinguette();
+    if (nascosto) return;
+    el.classList.toggle('aperto', aperto);
+    document.body.classList.toggle('avvisi-aperti', aperto);
+    if (aperto) disegnaPagina(); else disegnaRiga();
+    disegnaSegnalibri();
   }
-  /** Il messaggio di una striscia è stato letto (mouse sopra o clic). */
-  function leggi(s) {
-    const m = s.mostrato;
-    if (!m?.nuovo) return;
-    if (m.doc) m.doc.letto = true;
-    if (m.consiglio) consigliVisti.add(m.consiglio.testo);
+  function apri(s = sezione) {
+    sezione = s; aperto = true;
+    scrivi(CHIAVE_APERTO, '1'); scrivi(CHIAVE_SEZIONE, s);
     aggiorna();
   }
-  for (const s of strisce) {
-    s.el.addEventListener('mouseenter', () => leggi(s));
-    s.el.addEventListener('click', () => { leggi(s); if (s.mostrato) opzioni.onApri(s.mostrato.sezione); });
-  }
-  el.addEventListener('mouseenter', () => { sopra = true; });
-  el.addEventListener('mouseleave', () => { sopra = false; });
-  programma(S1, candidatiMondo);
-  programma(S2, candidatiConsiglio, CICLO_MS * 1.5);   // sfasata: le due strisce non cambiano insieme
+  function compatta() { aperto = false; scrivi(CHIAVE_APERTO, '0'); aggiorna(); }
+
+  for (const b of tutti) b.addEventListener('click', () => (aperto && b.dataset.s === sezione ? compatta() : apri(b.dataset.s)));
+  q('.compatta').addEventListener('click', compatta);
+  q('.riapri').addEventListener('click', (e) => { e.stopPropagation(); apri(); });
+  R.riga.addEventListener('click', () => apri(sezRiga));
+  q('.scrittoio-link').addEventListener('click', () => opzioni.onApri(sezione));
+  aggiorna();
 
   return {
     aggiorna,
-    /** Nuova lista di consigli (calcolata dallo stato del gioco): cambia la striscia solo se cambia la lista. */
+    /** Nuova lista di consigli (calcolata dallo stato del gioco): ridisegna solo se cambia la lista. */
     consigli(lista) {
       const prima = consigli.map((c) => c.testo).join('\n');
       consigli = lista ?? [];
       if (consigli.map((c) => c.testo).join('\n') !== prima) aggiorna();
     },
     consigliAttuali: () => consigli,
-    /** Quanti messaggi non letti ci sono in una sezione (pallino della linguetta). */
-    nonLetti: (sezione) => contati[sezione] ?? 0,
+    /** Quanti messaggi non letti ci sono in una sezione (pallino del segnalibro). */
+    nonLetti: (s) => contati[s] ?? 0,
     /** Tutto ciò che è in una sezione si considera letto (lo scrittoio l'ha mostrata). */
-    segnaLetti(sezione) {
-      if (sezione === 'consigli') for (const c of consigli) consigliVisti.add(c.testo);
-      else for (const d of opzioni.notizie()) if (sezioneDi(d) === sezione) d.letto = true;
-      aggiorna();
-    },
+    segnaLetti(s) { segnaLetti(s); aggiorna(); },
+    apri, compatta,
     nascondi(b) {
       if (b === nascosto) return;
       nascosto = b;
       el.hidden = b;
       document.body.classList.toggle('con-avvisi', !b);
+      if (b) document.body.classList.remove('avvisi-aperti'); else aggiorna();
     },
-    distruggi() { strisce.forEach((s) => { clearTimeout(s.timer); s.stacca(); }); U.stacca(); el.remove(); document.body.classList.remove('con-avvisi'); },
+    distruggi() { el.remove(); document.body.classList.remove('con-avvisi', 'avvisi-aperti'); },
   };
 }
 
