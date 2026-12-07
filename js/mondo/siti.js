@@ -142,7 +142,7 @@ function campi(carta) {
 }
 
 /** Punteggio di una cella per un tipo (−Infinity = non ammessa). Coordinate della cella e campi. */
-function punteggio(tipo, carta, i, F) {
+function punteggio(tipo, carta, i, F, pozzo = false) {
   const { quota, bioma, asprezza, temperatura, umidita } = carta;
   const h = quota[i], b = bioma[i], a = asprezza ? asprezza[i] : 0, T = SITI.tipi[tipo];
   if (h < T.quota[0] || h > T.quota[1]) return -Infinity;
@@ -156,7 +156,7 @@ function punteggio(tipo, carta, i, F) {
       if ((!abitabile && !montano && !(b === B.SABBIA && F.acqua[i] < 1.5)) || a > 0.33) return -Infinity;
       // L'acqua si misura sulla mappa fine, al centro della cella, col limite che cresce con la quota.
       const cx = (i % carta.cols + 0.5) * carta.cella, cz = (Math.floor(i / carta.cols) + 0.5) * carta.cella;
-      if (carta.acquaVicina && distanzaAcqua(carta, cx, cz, true) > acquaDelVillaggio(h) + 400) return -Infinity;
+      if (!pozzo && carta.acquaVicina && distanzaAcqua(carta, cx, cz, true) > acquaDelVillaggio(h) + 400) return -Infinity;
       // Vicino all'acqua, in basso, su terreno dolce. L'utente: «villaggi e borghi stavano per necessità vicino a un
       // fiume». La cella è larga 1 km, quindi qui l'acqua pesa solo per scegliere la cella: il punto dentro la cella
       // lo sceglie affinaPunto col modo 'villaggio', sulla mappa fine dell'acqua dolce.
@@ -712,16 +712,16 @@ export function aggiungiSiti(carta) {
 function aggiungiContado(carta, insieme, F, seme, seed) {
   const K = SITI.contado, T = SITI.tipi, { cols, rows, cella } = carta, bordo = SITI.bordo;
   const corso = corsiDacqua(carta);
-  const conti = { villaggi: 0, largo: 0, senza: 0, casali: 0, mulini: 0 };
+  const conti = { villaggi: 0, largo: 0, pozzo: 0, senza: 0, casali: 0, mulini: 0 };
   // celle dell'anello [d0, d1] km, dalla migliore; i villaggi preferiscono una quota vicina a quella del luogo (una rocca
   // in cima a un monte con il villaggio 800 m più in basso: la strada fra i due faceva 6 km di tornanti)
-  const anello = (l, d0, d1, tipo, sale) => {
+  const anello = (l, d0, d1, tipo, sale, pozzo = false) => {
     const lx = l.x / cella, ly = l.z / cella, out = [], hl = quotaMondo(carta, l.x, l.z, seed);
     for (let r = Math.max(bordo, Math.floor(ly - d1)); r <= Math.min(rows - 1 - bordo, Math.floor(ly + d1)); r++) {
       for (let c = Math.max(bordo, Math.floor(lx - d1)); c <= Math.min(cols - 1 - bordo, Math.floor(lx + d1)); c++) {
         const dx = c + 0.5 - lx, dy = r + 0.5 - ly, d = Math.sqrt(dx * dx + dy * dy), i = r * cols + c;
         if (d < d0 || d > d1 || !F.terra(i) || F.rocca[i] < T[tipo].rocche) continue;
-        const p = punteggio(tipo, carta, i, F);
+        const p = punteggio(tipo, carta, i, F, pozzo);
         if (p === -Infinity) continue;
         const salto = tipo === 'villaggio' ? K.salto * rampa(Math.abs(carta.quota[i] - hl), 60, 400) : 0;
         out.push({ c, r, s: p - salto + SITI.rumore * 3 * hashU(c, r, sale) });
@@ -744,6 +744,10 @@ function aggiungiContado(carta, insieme, F, seme, seed) {
     const sale = derivaSeme(seme, 3301 + l.id);
     let v = prova(anello(l, K.villaggio[0], K.villaggio[1], 'villaggio', sale), 'villaggio', acquaOk, { contado: l.id });
     if (!v) { v = prova(anello(l, K.villaggio[1], K.largo, 'villaggio', sale), 'villaggio', acquaOk, { contado: l.id }); if (v) conti.largo++; }
+    // Ultimo ripiego: nessun villaggio con acqua dolce a portata (rocca fra rocce e mare: la partenza del seme 570549
+    // restava a 21 km di strada dal primo villaggio). Un villaggio del pozzo, senza la regola dell'acqua: giocabilità
+    // prima del realismo (scelta dell'utente).
+    if (!v) { v = prova(anello(l, K.villaggio[0], K.largo, 'villaggio', sale, true), 'villaggio', null, { contado: l.id, pozzo: true }); if (v) conti.pozzo++; }
     if (v) conti.villaggi++; else conti.senza++;
     const quanti = conta(K.casali, seme, 3400 + l.id);
     const celle = anello(l, K.entro[0], K.entro[1], 'casale', sale ^ 0x2c1b);
