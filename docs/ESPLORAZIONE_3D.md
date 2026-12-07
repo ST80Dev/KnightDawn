@@ -6482,3 +6482,12 @@ porta visibile. Nella rocca le piante non si sovrappongono (0 su 838 rocche, pri
   blocco (il raggio c'era già). ~8 µs a punto (villaggio grande, 9216 punti in ~75 ms).
 - **Borgo**: `liberoAlberi` conosce anche l'approccio alla rocca (dalla porta al pianerottolo, ±4 m, e la rampa, ±3 m):
   un albero stava davanti alla porta della rocca di Wilfield.
+
+**Villaggi (07/12/2026).** Richiesta dell'utente: alberi anche nei villaggi, fra le case, negli orti e accanto alle vie
+interne. Stessa regola del borgo, con lo spazio libero di villaggio3d.js (`liberoAlberi`, `centro`, #559): candidati entro il
+raggio del paese e **entro 11 m da un ingombro** (case, vie, recinti: senza questo limite ~250 alberi a villaggio, quasi
+tutti nel prato attorno), densità 0,3, al più uno ogni 60 m²; ovili al più 3. Il caricamento li calcola un luogo alla volta
+(~25 ms per un villaggio grande). Node, seme 570549: 360 villaggi e ovili, 9 760 alberi (villaggi grandi 59–66, mediana
+bassa: i piccoli 0–3). Headless nel villaggio 38344,11500 (main → ramo): latifoglie 28 → 91, chiamate 107,6 → 113,6,
+triangoli 467 → 500 mila: in un blocco quasi senza bosco le latifoglie erano poche e alcuni loro livelli vuoti; ora si
+disegnano (stesse mesh, nessuna nuova).
