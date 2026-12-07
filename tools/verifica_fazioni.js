@@ -20,6 +20,11 @@ const SEMI = elenco ? elenco.split(',').map(Number) : [570549, ...Array.from({ l
     { generaCasate, verificaCasate, blasonaturaDi, puoGiurare, giorniDiProva, rischioTerra, stemmiDiVentura, puoAffiliarsi, gradoDi, stimaNelTempo, roccheDelleCelle,
       datiCasate, costruisciCasate }, { iniziaCronaca, vistaCronaca }] =
     await Promise.all(['carta.js', 'luoghi.js', 'strade.js', 'scena.js', 'siti.js', 'nomi.js', 'fazioni.js', 'cronaca.js'].map(imp));
+  const { tipoDelNome } = await imp('nomi.js'), F = await imp('fazioni.js');
+  // Nomi di persona (signori ed eredi, cavalieri): mai una desinenza di luogo (07/12/2026, «chi è chi»).
+  const PERSONE = [...F.NOMI_SIGNORI, ...F.NOMI_SIGNORE];
+  { const luogoDi = PERSONE.filter((n) => tipoDelNome(n));
+    if (luogoDi.length) { console.log(`✗ nomi di persona che sembrano luoghi: ${luogoDi.join(', ')}`); falliti++; } }
   // Regole del giuramento e delle terre nemiche (G3 passo 3), su casi scritti a mano.
   let falliti = 0;
   const regole = [
@@ -88,6 +93,20 @@ const SEMI = elenco ? elenco.split(',').map(Number) : [570549, ...Array.from({ l
           if (x?.soprannome?.testo !== c.soprannome.testo) sbaglio(`${c.nome}, ${nome}: «${x?.soprannome?.testo}» invece di «${c.soprannome.testo}»`);
           for (const r of c.rocche) if (g.perLuogo(r)?.id !== c.id) sbaglio(`${nome}: i vessilli della rocca ${r} sono della ${g.perLuogo(r)?.nome}, non della ${c.nome}`);
         }
+      } }
+    // Nomi per tipo (richiesta dell'utente, 07/12/2026): ogni luogo con nome ha la desinenza del suo tipo, la casata si
+    // chiama dalla sua sede, nessun luogo si chiama come una persona.
+    { const sbaglio = (t) => { v.errori.push(t); v.ok = false; };
+      const nominati = [...carta.luoghi, ...(carta.siti ?? []).filter((x) => x.nome)].filter((x) => x.nome);
+      const sbagliati = nominati.filter((x) => tipoDelNome(x.nome) !== x.tipo);
+      if (sbagliati.length) sbaglio(`${sbagliati.length} nomi senza la desinenza del loro tipo: ${sbagliati.slice(0, 4).map((x) => `${x.nome} (${x.tipo})`).join(', ')}`);
+      const persone = new Set(PERSONE);
+      const comePersona = nominati.filter((x) => persone.has(x.nome));
+      if (comePersona.length) sbaglio(`luoghi col nome di una persona: ${comePersona.map((x) => x.nome).join(', ')}`);
+      for (const c of f.casate) {
+        const sede = carta.luoghi.find((l) => l.id === c.sede);
+        if (sede?.nome && c.nome !== `Casata di ${sede.nome}`) sbaglio(`${c.nome}: la sede è ${sede.nome}`);
+        if (sede?.nome && (c.cognome !== sede.nome || !c.detti.startsWith(`Quelli di ${sede.nome}, detti `))) sbaglio(`${c.nome}: cognome «${c.cognome}», detti «${c.detti}»`);
       } }
     for (const c of f.casate) { forme[formaDi(c.soprannome)] = (forme[formaDi(c.soprannome)] ?? 0) + 1; if (esempi.length < 12 && esempi.every((e) => formaDi(e) !== formaDi(c.soprannome) || esempi.length > 6)) esempi.push({ ...c.soprannome, detti: c.detti }); }
     for (const c of f.casate) { vocazioni[c.vocazione.id] = (vocazioni[c.vocazione.id] ?? 0) + 1; disposizioni[c.blasone.disposizione] = (disposizioni[c.blasone.disposizione] ?? 0) + 1; figure.add(c.blasone.figura); }

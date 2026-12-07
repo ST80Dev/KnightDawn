@@ -8,9 +8,9 @@
 // VERSIONE_GENERATORE): una per rocca di classe «maggiore» o «casata»; se sono meno di FAZIONI.minimoCasate, le rocche
 // minori più lontane dalle sedi diventano sedi anche loro. Ogni altra rocca minore è vassalla della sede più vicina.
 // Città e monasteri restano fuori (comuni e ordini: passo 4).
-// La casata della rocca di partenza ha il nome di `vegliaNomeCasata(seme)` (js/data/events_veglia.js): stessa lista,
-// stesso indice, così il nome visto nella Veglia non cambia. Gli id (`casata.<id della sede>`) restano quelli
-// dell'anticipo del 29/11: la reputazione salvata vale ancora.
+// Ogni casata si chiama dalla sua sede («Casata di Wintby», 07/12/2026); la Veglia legge il nome della casata di partenza
+// da qui (main.js nomeCasata; `vegliaNomeCasata` resta solo per i mondi senza casate). Gli id (`casata.<id della
+// sede>`) restano quelli dell'anticipo del 29/11: la reputazione salvata vale ancora.
 
 import { reteViaggio, VIAGGIO_CARTA } from './viaggio.js';
 
@@ -511,8 +511,11 @@ function assegnaSoprannomi(casate, carta, seme) {
       ?? { testo: `della Terra ${c.id}`, testa: 'Terra', g: 'f', n: 's', agg: null, forma: 'ultima' };
     usati.add(scelto.testo);
     c.soprannome = scelto;
-    c.cognome = c.nome.replace(/^Casata /, '');
-    c.detti = `${c.cognome}, detti ${scelto.testo}`;
+    // «Casata di Wintby»: cognome «Wintby» (i Wintby), detti «Quelli di Wintby, detti della…»; i mondi di prima tengono il
+    // nome di famiglia («Durenhall, detti della…»).
+    const diSede = /^Casata di /.test(c.nome);
+    c.cognome = c.nome.replace(/^Casata (di )?/, '');
+    c.detti = `${diSede ? `Quelli di ${c.cognome}` : c.cognome}, detti ${scelto.testo}`;
   }
 }
 
@@ -643,7 +646,10 @@ export function datiCasate(carta) {
     .sort((a, b) => caso(`${seme}:nome:${a}`) - caso(`${seme}:nome:${b}`));
   const casate = [...sedi, ...promosse].map((s) => ({
     id: `casata.${s.id}`,
-    nome: 'Casata ' + NOMI_CASATE[s === sedePartenza ? iPartenza : liberi.shift() ?? iPartenza],
+    // La casata prende il nome dalla sua sede (richiesta dell'utente, 07/12/2026): «Casata di Wintby». Il nome di famiglia
+    // della lista resta solo se la sede non ha nome.
+    nome: (() => { const fam = NOMI_CASATE[s === sedePartenza ? iPartenza : liberi.shift() ?? iPartenza];
+      return s.nome ? `Casata di ${s.nome}` : `Casata ${fam}`; })(),
     carattere: CARATTERI[Math.floor(caso(`${seme}:carattere:${s.id}`) * CARATTERI.length)],
     sede: s.id, nomeSede: s.nome ?? null, rocche: [s.id], x: s.x, z: s.z, classe: s.classe, partenza: s === sedePartenza,
     unione: null,
