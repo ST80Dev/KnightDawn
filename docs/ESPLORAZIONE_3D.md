@@ -6378,7 +6378,7 @@ porta visibile. Nella rocca le piante non si sovrappongono (0 su 838 rocche, pri
   raggiungibili.
 - **Oggetti e mura**: cataste, botti, panche, pagliai e forni delle case non si posano sui passaggi (`kit.riserva`); i
   passaggi non corrono rasenti alle mura. Indice a celle per lotti e volumi: la posa resta nei tempi di prima.
-- **Verifica** (Node, 30 semi, 838 luoghi; griglia 0,5 m, visita dalla porta della cinta, raggio del cavaliere 0,4 m):
+- **Verifica** (`node tools/verifica_edifici.js`, 30 semi, 838 luoghi; griglia 0,5 m, visita dalla porta della cinta, raggio del cavaliere 0,4 m):
   borghi: compenetrazioni fra edifici 3310 (in 667 borghi) → 0; porte non raggiungibili 3460 (652 borghi) → 1 (passaggio
   in diagonale: con griglia 0,25 m si raggiunge); edifici senza porta 0 → 0; case ed edifici 68 906 → 65 007 (−5,7 %).
   Rocche: 0 compenetrazioni e 0 porte chiuse, prima e dopo. Edifici della Veglia nei borghi di casata: mancanti 71 → 0;
