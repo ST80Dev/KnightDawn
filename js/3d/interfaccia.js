@@ -577,6 +577,93 @@ export function tipoScelta({ tipo, testo = '', effetti = null } = {}) {
   return null;
 }
 
+// ─── Nomi nei testi: chi è chi (richiesta dell'utente, 07/12/2026) ──────────────────────────────────────────────
+// Nei testi già scritti (carte, avvisi, diario, Libro) i nomi di casate e persone prendono il colore del legame col
+// cavaliere e un piccolo stemma; i luoghi una sottolineatura leggera. Passando il mouse, una scheda di una riga.
+// Il riconoscimento è generico: si cercano i nomi esatti dell'elenco che dà il gioco (impostaNomi), qualunque forma
+// abbiano, il più lungo prima; un nome che indica due cose diverse non si segna. Si lavora sul DOM appena scritto
+// (all'apertura, mai per fotogramma).
+let _fonteNomi = null, _vociNomi = new Map(), _schedaNome = null;
+/**
+ * `fonte()` → [{ chiave, nome, tipo: 'casata'|'persona'|'luogo', legame?: 'alleato'|'neutrale'|'ostile', stemma?: SVG,
+ *   scheda: () => string, sentito?: () => void }]. `sentito`: il nome è comparso in un testo letto (il cavaliere ne ha notizia).
+ */
+export function impostaNomi(fonte) { _fonteNomi = fonte; }
+const _reNome = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const NON_SEGNARE = 'svg, script, style, input, textarea, .nome-noto, .senza-nomi';
+/** Segna i nomi noti nei testi dentro `radice` (un elemento appena riempito). */
+export function annotaNomi(radice) {
+  if (!_fonteNomi || !radice) return;
+  const voci = _fonteNomi() ?? [];
+  const perNome = new Map();
+  for (const v of voci) {
+    if (!v?.nome || v.nome.length < 3) continue;
+    const g = perNome.get(v.nome);
+    perNome.set(v.nome, g === undefined ? v : g && g.chiave === v.chiave ? g : null);   // null: ambiguo
+  }
+  const nomi = [...perNome].filter(([, v]) => v).map(([n]) => n).sort((a, b) => b.length - a.length);
+  _vociNomi = new Map(voci.map((v) => [v.chiave, v]));
+  if (!nomi.length) return;
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])(?:${nomi.map(_reNome).join('|')})(?![\\p{L}\\p{N}])`, 'gu');
+  const testi = [];
+  const w = document.createTreeWalker(radice, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => (n.parentElement?.closest(NON_SEGNARE) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+  for (let n = w.nextNode(); n; n = w.nextNode()) if (n.nodeValue.trim().length >= 3) testi.push(n);
+  const sentiti = new Set();
+  for (const n of testi) {
+    const s = n.nodeValue;
+    re.lastIndex = 0;
+    if (!re.test(s)) continue;
+    re.lastIndex = 0;
+    const f = document.createDocumentFragment();
+    let da = 0;
+    for (const m of s.matchAll(re)) {
+      const v = perNome.get(m[0]);
+      if (m.index > da) f.append(s.slice(da, m.index));
+      const sp = document.createElement('span');
+      sp.className = `nome-noto ${v.tipo}${v.legame ? ` l-${v.legame}` : ''}`;
+      sp.dataset.chiave = v.chiave;
+      // Lo stemma accanto, se il testo non ne ha già uno subito prima (righe del diario con lo stemma).
+      const giaStemma = m.index === 0 && n.previousSibling?.nodeName?.toLowerCase() === 'svg';
+      sp.innerHTML = `${v.stemma && !giaStemma ? `<span class="stemmino">${v.stemma}</span>` : ''}${_esc(m[0])}`;
+      f.append(sp);
+      da = m.index + m[0].length;
+      sentiti.add(v);
+    }
+    if (da < s.length) f.append(s.slice(da));
+    n.replaceWith(f);
+  }
+  for (const v of sentiti) v.sentito?.();
+  _ascoltaSchede();
+}
+/** La scheda di una riga sotto il mouse (una sola, per tutta la pagina). */
+function _ascoltaSchede() {
+  if (_schedaNome) return;
+  _schedaNome = document.createElement('div');
+  _schedaNome.className = 'scheda-nome';
+  _schedaNome.hidden = true;
+  document.body.appendChild(_schedaNome);
+  const posa = (e) => {
+    const r = _schedaNome.getBoundingClientRect();
+    const x = Math.min(window.innerWidth - r.width - 8, e.clientX + 14), y = e.clientY + 18 + r.height > window.innerHeight ? e.clientY - r.height - 10 : e.clientY + 18;
+    _schedaNome.style.left = `${Math.max(8, x)}px`;
+    _schedaNome.style.top = `${Math.max(8, y)}px`;
+  };
+  document.addEventListener('mouseover', (e) => {
+    const t = e.target.closest?.('.nome-noto');
+    const v = t && _vociNomi.get(t.dataset.chiave);
+    if (!v) { _schedaNome.hidden = true; return; }
+    let riga = '';
+    try { riga = v.scheda?.() ?? ''; } catch { riga = ''; }
+    _schedaNome.innerHTML = `<b>${v.stemma ? `<span class="stemmino">${v.stemma}</span>` : ''}${_esc(t.textContent)}</b>${riga ? ` · ${_esc(riga)}` : ''}`;
+    _schedaNome.className = `scheda-nome${v.legame ? ` l-${v.legame}` : ''}`;
+    _schedaNome.hidden = false;
+    posa(e);
+  });
+  document.addEventListener('mousemove', (e) => { if (!_schedaNome.hidden) posa(e); });
+  document.addEventListener('mousedown', () => { _schedaNome.hidden = true; }, true);
+}
+
 /**
  * Carta del cronista (G1, passo 2): pergamena in una cornice intagliata, al centro dello schermo sopra la scena ferma.
  * Mostra un titolo, un testo (con iniziale miniata), righe di cronaca (esito) e una lista di pulsanti tematici; un
@@ -649,6 +736,7 @@ export function creaCartaCronista(opzioni = {}) {
           + (tipo ? segnoSvg(tipo) : '<span class="segno"></span>')
           + `${o.stemma ?? ''}<span>${_esc(o.testo)}${o.etichetta && !ok ? ` <span class="req">${_esc(o.etichetta)}</span>` : ''}</span></button>`;
       }).join('')}</div>`;
+    annotaNomi(contenuto);
     contenuto.querySelectorAll('.scelte button').forEach((b) => b.addEventListener('click', () => c.opzioni[+b.dataset.i].scegli()));
     contenuto.querySelectorAll('.tabella button').forEach((b) => b.addEventListener('click',
       () => c.tabelle[+b.dataset.t].righe[+b.dataset.r].scegli?.()));
@@ -698,11 +786,12 @@ export function creaCartaCronista(opzioni = {}) {
       scelte = [];
       const parole = r.frasi.join(' ').split(/\s+/).filter(Boolean);
       contenuto.innerHTML = `<div class="titolo">${_esc(r.titolo)}</div><div class="fregio"></div>`
-        + `<div class="racconto">${parole.map((p) => `<span>${_esc(p)}</span>`).join(' ')}</div>`
+        + `<div class="racconto senza-nomi">${parole.map((p) => `<span>${_esc(p)}</span>`).join(' ')}</div>`
         + (r.ore ? `<div class="ore-racconto"><span>${_esc(r.ore.da)}</span><i><b></b></i><span>${_esc(r.ore.a)}</span></div>` : '')
         + `<div class="registro">${r.registro.map((v) => `<div class="${v.segno ?? ''}">${_esc(v.testo)}</div>`).join('')}</div>`
         + (r.chiudeDaSolo ? '<div class="avanti">clic, Spazio o Invio per continuare</div>'
           : '<div class="avanti"><button type="button" class="continua">Continua</button><span>o Spazio, Invio</span></div>');
+      annotaNomi(contenuto);
       if (nuova) opzioni.onApri?.();
       const durata = Math.max(600, r.durata ?? 8000);
       // Tempi: parole nel primo 45 %, ore dal 35 al 70 %, registro dal 60 al 100 %; poi sosta.
@@ -892,6 +981,7 @@ function elementoFoglio(d, seme) {
   } else {
     s.innerHTML = `<div>${_esc(d.testo)}</div>${d.fonte ? `<div class="fonte">— ${_esc(d.fonte)}</div>` : ''}`;
   }
+  annotaNomi(s);
   el.appendChild(s);
   return { el, seme, s };
 }
