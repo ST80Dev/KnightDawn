@@ -1,14 +1,15 @@
 // Knight Dawn — riquadro degli avvisi a sinistra: una pagina di libro (deciso dall'utente sul mockup del 07/12/2026).
 // Aperto: pagina di pergamena verticale con il dorso di cuoio; in alto sezione e data, poi il messaggio intero, sotto le
 // «pagine precedenti» della stessa sezione (si scorrono con la rotella). Sul bordo destro i segnalibri verticali
-// (Notizie · Voci · Bandi · Consigli · Usanze): quello aperto chiaro come la pagina, gli altri di cuoio, un pallino per le
+// (Incarichi · Notizie · Voci · Bandi · Consigli · Usanze): quello aperto chiaro come la pagina, gli altri di cuoio, un pallino per le
 // novità. Compattato (all'avvio): una riga in alto con l'ultima voce troncata e i segnalibri sotto; la freccia, la riga o
 // un segnalibro riaprono. Una voce nuova non riapre il libro: accende il pallino. Aperto o compattato e la sezione
-// scelta restano fra le sessioni (localStorage). Le «Usanze del regno» (js/data/guida.js) sono il quinto segnalibro.
+// scelta restano fra le sessioni (localStorage). Le «Usanze del regno» (js/data/guida.js) sono un segnalibro; gli incarichi
+// in corso un altro (titolo, cosa fare, dove, quanto resta), con un richiamo breve sotto la riga del libro compattato.
 // Nessun costo per fotogramma: il DOM cambia solo all'arrivo di un messaggio o a un clic. Solo DOM, niente Three.js.
 
 export const SEZIONI = [['notizie', 'Notizie'], ['voci', 'Voci'], ['bandi', 'Bandi'], ['consigli', 'Consigli']];
-const SEGNALIBRI = [...SEZIONI, ['usanze', 'Usanze']];
+const SEGNALIBRI = [['incarichi', 'Incarichi'], ...SEZIONI, ['usanze', 'Usanze']];
 const PRECEDENTI = 40;                     // pagine precedenti mostrate al massimo
 const CHIAVE_APERTO = 'kd.avvisi.aperto', CHIAVE_SEZIONE = 'kd.avvisi.sezione';
 
@@ -27,7 +28,7 @@ const FRECCIA = (su) => `<svg width="16" height="16" viewBox="0 0 18 18" fill="n
  *   `notizie()`: i fogli ricevuti (doc con `id`, `tipo`, `testo`, `chi`, `quando`?, `fonte`?, `letto`), dal più recente.
  *   `usanze()`: le note delle usanze già uscite, dalla più recente (`nuova`: non letta); `usanzeLette()` le segna lette.
  *   `onApri(sezione)`: lo scrittoio (J) su quella sezione (il piede della pagina).
- * @returns {{ aggiorna, consigli, consigliAttuali, nonLetti, segnaLetti, nascondi, distruggi, apri, compatta }}
+ * @returns {{ aggiorna, consigli, consigliAttuali, incarichi, nonLetti, segnaLetti, nascondi, distruggi, apri, compatta }}
  */
 export function creaAvvisi(opzioni) {
   const el = document.createElement('div');
@@ -42,29 +43,32 @@ export function creaAvvisi(opzioni) {
       <div class="piede"><span>rotella: pagine vecchie</span><button type="button" class="scrittoio-link">J: scrittoio</button></div>
     </div>${bottoni('segnalibri')}</div>
     <div class="ridotto"><div class="riga"><span class="sez"></span><span class="testo"></span>
-      <button type="button" class="riapri" aria-label="Riapri la pagina" title="Riapri">${FRECCIA(false)}</button></div>${bottoni('segnalibri-sotto')}</div>`;
+      <button type="button" class="riapri" aria-label="Riapri la pagina" title="Riapri">${FRECCIA(false)}</button></div>
+      <button type="button" class="richiamo" hidden></button>${bottoni('segnalibri-sotto')}</div>`;
   document.body.appendChild(el);
   document.body.classList.add('con-avvisi');
   const q = (s) => el.querySelector(s);
   const P = { sez: q('.testa .sez'), quando: q('.testa .quando'), principale: q('.principale'), titoletto: q('.titoletto'), precedenti: q('.precedenti') };
-  const R = { riga: q('.ridotto .riga'), sez: q('.ridotto .sez'), testo: q('.ridotto .testo') };
+  const R = { riga: q('.ridotto .riga'), sez: q('.ridotto .sez'), testo: q('.ridotto .testo'), richiamo: q('.ridotto .richiamo') };
   const tutti = [...el.querySelectorAll('.segnalibri button, .segnalibri-sotto button')];
 
   let aperto = leggi(CHIAVE_APERTO) === '1';
   let sezione = SEGNALIBRI.some(([s]) => s === leggi(CHIAVE_SEZIONE)) ? leggi(CHIAVE_SEZIONE) : 'notizie';
-  let nascosto = false, consigli = [], contati = {};
+  let nascosto = false, consigli = [], incarichi = [], contati = {};
   const consigliVisti = new Set();           // testi dei consigli già letti (nella sessione)
 
   // Le voci di una sezione, dalla più recente: { chi, quando, titolo?, testo, nuovo }.
   function voci(s) {
     if (s === 'usanze') return (opzioni.usanze?.() ?? []).map((v) => ({ chi: 'Usanze del regno', titolo: v.titolo, testo: v.testo, nuovo: !!v.nuova }));
+    if (s === 'incarichi') return incarichi.map((r) => ({ chi: '', titolo: r.titolo, testo: r.cosa || '', nuovo: false,
+      quando: [r.dove, r.scadenza].filter(Boolean).join(' · ') }));
     if (s === 'consigli') return consigli.map((c) => ({ chi: c.chi, testo: c.testo, nuovo: !consigliVisti.has(c.testo) }));
     return opzioni.notizie().filter((d) => sezioneDi(d) === s)
       .map((d) => ({ chi: d.chi || etichetta(d), quando: d.quando ?? '', testo: d.testo, nuovo: !d.letto }));
   }
   function segnaLetti(s) {
     if (s === 'usanze') { if ((opzioni.usanze?.() ?? []).some((v) => v.nuova)) opzioni.usanzeLette?.(); }
-    else if (s === 'consigli') for (const c of consigli) consigliVisti.add(c.testo);
+    else if (s === 'incarichi') { /* niente da segnare */ } else if (s === 'consigli') for (const c of consigli) consigliVisti.add(c.testo);
     else for (const d of opzioni.notizie()) if (sezioneDi(d) === s) d.letto = true;
   }
   const testoVoce = (v) => (v.titolo ? `<b>${_esc(v.titolo)}.</b> ` : '') + _esc(v.testo);
@@ -76,8 +80,8 @@ export function creaAvvisi(opzioni) {
     P.sez.textContent = SEGNALIBRI.find(([s]) => s === sezione)[1];
     P.quando.textContent = prima ? [prima.chi, prima.quando].filter(Boolean).join(' · ') : '';
     P.principale.innerHTML = prima ? `<p>${testoVoce(prima)}</p>`
-      : `<p class="vuota">${sezione === 'usanze' ? 'Il cronista non ha ancora avuto niente da spiegarti.' : 'Niente, per ora.'}</p>`;
-    P.titoletto.textContent = sezione === 'consigli' ? 'Altri consigli' : 'Pagine precedenti';
+      : `<p class="vuota">${{ usanze: 'Il cronista non ha ancora avuto niente da spiegarti.', incarichi: 'Nessun incarico in corso.' }[sezione] ?? 'Niente, per ora.'}</p>`;
+    P.titoletto.textContent = { consigli: 'Altri consigli', incarichi: 'Altri incarichi' }[sezione] ?? 'Pagine precedenti';
     P.titoletto.hidden = !altre.length;
     P.precedenti.innerHTML = altre.slice(0, PRECEDENTI).map((v) => `<div class="voce">`
       + `${v.chi || v.quando ? `<div class="chi">${_esc([v.chi, v.quando].filter(Boolean).join(' · '))}</div>` : ''}<p>${testoVoce(v)}</p></div>`).join('');
@@ -98,9 +102,14 @@ export function creaAvvisi(opzioni) {
     R.sez.textContent = SEGNALIBRI.find(([s]) => s === sezRiga)[1];
     R.testo.textContent = scelta ? (scelta[1].titolo ? `${scelta[1].titolo}. ` : '') + scelta[1].testo : 'Nessuna voce, per ora.';
     R.riga.classList.toggle('nuova', !!scelta?.[1].nuovo);
+    // Il richiamo dell'incarico in corso (il primo): titolo, dove e quanto resta.
+    const r = incarichi[0];
+    R.richiamo.hidden = !r;
+    if (r) R.richiamo.textContent = [`Incarico: ${r.titolo}`, r.dove, r.scadenza].filter(Boolean).join(' · ')
+      + (incarichi.length > 1 ? ` (e altri ${incarichi.length - 1})` : '');
   }
   function disegnaSegnalibri() {
-    const n = { notizie: 0, voci: 0, bandi: 0, consigli: 0, usanze: 0 };
+    const n = { incarichi: 0, notizie: 0, voci: 0, bandi: 0, consigli: 0, usanze: 0 };
     for (const d of opzioni.notizie()) if (!d.letto) n[sezioneDi(d)]++;
     for (const c of consigli) if (!consigliVisti.has(c.testo)) n.consigli++;
     for (const v of opzioni.usanze?.() ?? []) if (v.nuova) n.usanze++;
@@ -129,6 +138,7 @@ export function creaAvvisi(opzioni) {
   q('.compatta').addEventListener('click', compatta);
   q('.riapri').addEventListener('click', (e) => { e.stopPropagation(); apri(); });
   R.riga.addEventListener('click', () => apri(sezRiga));
+  R.richiamo.addEventListener('click', () => apri('incarichi'));
   q('.scrittoio-link').addEventListener('click', () => opzioni.onApri(sezione));
   aggiorna();
 
@@ -141,6 +151,12 @@ export function creaAvvisi(opzioni) {
       if (consigli.map((c) => c.testo).join('\n') !== prima) aggiorna();
     },
     consigliAttuali: () => consigli,
+    /** Gli incarichi in corso in breve ([{ titolo, cosa, dove, scadenza }]): ridisegna solo se cambiano. */
+    incarichi(lista) {
+      const prima = JSON.stringify(incarichi);
+      incarichi = lista ?? [];
+      if (JSON.stringify(incarichi) !== prima) aggiorna();
+    },
     /** Quanti messaggi non letti ci sono in una sezione (pallino del segnalibro). */
     nonLetti: (s) => contati[s] ?? 0,
     /** Tutto ciò che è in una sezione si considera letto (lo scrittoio l'ha mostrata). */
