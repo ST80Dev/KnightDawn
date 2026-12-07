@@ -2810,7 +2810,7 @@ function quotaSenzaApprodi(carta, x, z, seedDettaglio, esito, pesi) {
  * sta sopra il pelo, l'acqua le scorre sopra in un velo di `velo` m: a valle un salto. In `esito.strada` lo spostamento
  * del pelo (per il nastro, tracciatiFiumi). `h0`: terreno senza fiume; `base`: l'alveo prima della strada; `r`: dopo.
  */
-export const ALVEO_STRADE = { velo: 0.05, guado: 0.01, passo: 1 };
+export const ALVEO_STRADE = { velo: 0.05, guado: 0.01, passo: 1, pozza: 1.5 };
 const _asciutto = { quota: 0, livello: NaN };
 function alveoStrade(carta, x, z, h0, base, r, esito) {
   _asciutto.livello = NaN;
@@ -3092,9 +3092,11 @@ export function tracciatiFiumi(carta, cx, cz, half, dentro, raggio = Infinity, v
       quotaFinale(carta, x, z, undefined, _esTracciati);
       return Number.isNaN(_esTracciati.livello) ? 0 : _esTracciati.strada;
     };
-    const metti = (x, z, pelo, w) => {
+    const tocca = [];
+    const metti = (x, z, pelo, w, s = 0) => {
       const lago = livelloLago(carta, x, z);   // dentro un lago in quota il nastro non serve (resterebbe sotto la superficie)
       punti.push(lago >= pelo ? null : [x - cx, z - cz, pelo, w]);
+      tocca.push(s !== 0);
     };
     let px = NaN, pz = NaN, pp = 0, pw = 0, ps = 0;
     lista.forEach((id, j) => {
@@ -3105,13 +3107,20 @@ export function tracciatiFiumi(carta, cx, cz, half, dentro, raggio = Infinity, v
           const n = Math.ceil(Math.hypot(x - px, z - pz) / ALVEO_STRADE.passo);
           for (let k = 1; k < n; k++) {
             const f = k / n, qx = px + (x - px) * f, qz = pz + (z - pz) * f;
-            metti(qx, qz, pp + (pelo - pp) * f + scarto(qx, qz), pw + (w - pw) * f);
+            const sq = scarto(qx, qz);
+            metti(qx, qz, pp + (pelo - pp) * f + sq, pw + (w - pw) * f, sq);
           }
         }
-        metti(x, z, pelo + s, w);
+        metti(x, z, pelo + s, w, s);
         px = x; pz = z; pp = pelo; pw = w; ps = s;
       }
     });
+    // Pozza davanti alla soglia (i punti vanno a valle): dove lo sterro porta il pelo sotto la soglia del guado che viene
+    // dopo, l'acqua non risale (una gobba) ma ristagna alla quota della soglia, al più `pozza` m sopra il suo pelo.
+    for (let i = punti.length - 2; i >= 0; i--) {
+      const a = punti[i], b = punti[i + 1];
+      if (a && b && (tocca[i] || tocca[i + 1]) && b[2] > a[2] && b[2] - a[2] <= ALVEO_STRADE.pozza) { a[2] = b[2]; tocca[i] = true; }
+    }
     // Nel blocco (`palude`): dove il fiume scorre al pelo di una palude lo copre l'acqua della palude (generaScena) e il
     // nastro si ferma (segnalato dall'utente: il nastro di un altro colore disegnava il fiume a scalini nella palude). Il
     // primo e l'ultimo punto coperti restano, appena sotto lo specchio, perché il nastro finisca sotto l'acqua della palude.

@@ -9,8 +9,8 @@ import * as THREE from 'three';
 
 const PASSO_LAGHI = 4;
 export const SOPRA_PELO = 0.03;        // m: il nastro appena sopra il pelo dell'acqua
-const SEZIONE_FIUME = [-1, 1];
-const FIUME_RIVA = { fuori: 1.25, sopra: 0.05 };   // tetto del nastro: riva campionata a `fuori` × la semilarghezza, + `sopra` m          // vertici attraverso il nastro (× semilarghezza), per l'orizzonte
+const SEZIONE_FIUME = [-1, 1];          // vertici attraverso il nastro (× semilarghezza), per l'orizzonte
+const FIUME_RIVA = { fuori: 1.25, sopra: 0.05 };   // tetto del nastro: riva campionata a `fuori` × la distanza del bordo, + `sopra` m
 // Fiumi nel blocco: la griglia del terreno (7,8 m) non scava un alveo largo pochi metri e il terreno disegnato tra due
 // vertici di sponda spuntava dall'acqua a morsi (segnalato dall'utente). Come per le strade, il nastro è fitto e,
 // dove il terreno disegnato sta sopra il pelo, gli si appoggia appena sopra: il bordo dell'acqua resta quello del nastro.
