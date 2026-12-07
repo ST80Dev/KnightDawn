@@ -6376,5 +6376,11 @@ porta visibile. Nella rocca le piante non si sovrappongono (0 su 838 rocche, pri
   692921; porta della stalla chiusa in 514002, 961168): gli edifici nominati che non entrano lungo le strade vanno
   dove c'è posto nel borgo, rivolti alla strada più vicina, come già la chiesa. Sui 5 semi: tutti presenti, porte
   raggiungibili.
+- **Oggetti e mura**: cataste, botti, panche, pagliai e forni delle case non si posano sui passaggi (`kit.riserva`); i
+  passaggi non corrono rasenti alle mura. Indice a celle per lotti e volumi: la posa resta nei tempi di prima.
 - **Verifica** (Node, 30 semi, 838 luoghi; griglia 0,5 m, visita dalla porta della cinta, raggio del cavaliere 0,4 m):
-  vedi la tabella nella PR.
+  borghi: compenetrazioni fra edifici 3310 (in 667 borghi) → 0; porte non raggiungibili 3460 (652 borghi) → 1 (passaggio
+  in diagonale: con griglia 0,25 m si raggiunge); edifici senza porta 0 → 0; case ed edifici 68 906 → 65 007 (−5,7 %).
+  Rocche: 0 compenetrazioni e 0 porte chiuse, prima e dopo. Edifici della Veglia nei borghi di casata: mancanti 71 → 0;
+  nei minori la stalla manca ancora in 289 su 369 (prima 350: il lotto con il recinto è largo 32 m; la rocca ha la sua).
+  Posa del borgo in Node: Wilfield ~1,1 s come prima, Wintholm (città) 1,3 → 1,5 s.
