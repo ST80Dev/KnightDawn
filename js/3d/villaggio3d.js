@@ -20,7 +20,8 @@
 import * as THREE from 'three';
 import { creaKit, creaPiedeMura, piedeDelMuro, completaPezzi, siToccano, PEZZO_MS } from './edifici3d.js';
 // Geometrie e utilità comuni di M7 (sola lettura: rocca3d.js non si tocca).
-import { localeDelLuogo, appoggiaSulTerreno, dentroPoligono, distanzaContorno, prisma, unisci, materialeMuro, tonoDelLuogo, areaPoligono, normaleLato, stendardiNelBlocco } from './rocca3d.js';
+import { localeDelLuogo, appoggiaSulTerreno, dentroPoligono, distanzaContorno, prisma, unisci, materialeMuro, tonoDelLuogo, areaPoligono, normaleLato, stendardiNelBlocco,
+  distanzaLotto, distanzaScatola } from './rocca3d.js';
 import { quotaFinale, livelloLago, tracciatiFiumi, SCENA } from '../mondo/scena.js';
 import { distanzaStrada } from '../mondo/strade.js';
 import { hash2 } from '../mondo/rumore.js';
@@ -415,7 +416,7 @@ export function* createVillaggioAPezzi(suolo, sito, ox, oz, carta, cx, cz) {
     if (e.casa === 'rurale') rurali.push(L);
     // Aia: dietro le case rurali (cortile), davanti agli altri edifici; la terra battuta la copre.
     const aia = e.casa === 'rurale' ? SUOLO.aia : 2;
-    forme.push({ ...L, c: [c[0] - f[0] * aia / 2, c[1] - f[1] * aia / 2], b: fondo / 2 + aia / 2 });
+    forme.push({ ...L, c: [c[0] - f[0] * aia / 2, c[1] - f[1] * aia / 2], b: fondo / 2 + aia / 2, orto: e.casa === 'rurale' });
   }
 
   if (ovile) {
@@ -499,8 +500,24 @@ export function* createVillaggioAPezzi(suolo, sito, ox, oz, carta, cx, cz) {
     const d = L.b + SUOLO.aia * 0.6, lat = (rnd() - 0.5) * L.a;
     return { x: ox + L.c[0] - L.f[0] * d + L.s[0] * lat, z: oz + L.c[1] - L.f[1] * d + L.s[1] * lat, dir: rnd() * Math.PI * 2 };
   });
+  /**
+   * Spazio per un albero (vegetazione3d.js), coordinate del blocco: metri dall'ingombro più vicino che non deve toccare
+   * (case ed edifici coi loro lotti, l'aia davanti agli edifici, collisioni di pozzo, recinti, pagliai e cataste,
+   * carreggiate delle vie, piazzetta). L'aia dietro le case rurali (l'orto) è permessa. Solo lettura.
+   */
+  function liberoAlberi(x, z) {
+    const u = x - ox, v = z - oz;
+    let d = Infinity;
+    for (const L of lotti) d = Math.min(d, distanzaLotto(u, v, L));
+    for (const L of forme) if (!L.orto) d = Math.min(d, distanzaLotto(u, v, L));
+    for (const S of r.scatole) d = Math.min(d, distanzaScatola(u, v, S));
+    for (const w of vie) d = Math.min(d, vicinoPolilinea(w.punti, u, v).d - w.largo / 2);
+    for (const p of piazze) d = Math.min(d, Math.hypot(u - p.c[0], v - p.c[1]) - p.r);
+    return d;
+  }
   return { tipo: ovile ? 'ovile' : 'villaggio', sito, object: r.object, solidi: r.solidi,
-    spingiFuori: spintaDaScatole(r.scatole, ox, oz, R + 20), quotaSuolo: () => null, coperto,
+    spingiFuori: spintaDaScatole(r.scatole, ox, oz, R + 20), quotaSuolo: () => null, coperto, liberoAlberi,
+    centro: { x: ox, z: oz },                     // centro del villaggio nel blocco (raggio: R)
     dentro: () => false, aggiornaLuci: r.aggiornaLuci, sorgenti: r.sorgenti, misure: r.misure, edifici: r.edifici, raggio: R,
     percorsi, gente: { cammina: percorsi.length ? G.cammina : 0, orti, campi } };
 }

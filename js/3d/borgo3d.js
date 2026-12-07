@@ -1327,6 +1327,10 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     }
     if (piazza) d = Math.min(d, Math.hypot(u - piazza.c[0], v - piazza.c[1]) - piazza.r);
     d = Math.min(d, distanzaSegmento(u, v, gm, loc(0, SPOR - prof - 6)) - pw / 2 - 1);   // passaggio della porta
+    // Approccio alla rocca (richiesta di VEGETAZIONE, 07/12/2026: un albero davanti alla porta della rocca): dal
+    // pianerottolo alla porta e lungo la rampa.
+    if (pianerottolo) d = Math.min(d, distanzaSegmento(u, v, [rp.u, rp.v], pianerottolo) - 4);
+    if (rr) d = Math.min(d, distanzaSegmento(u, v, rr.inizio, [rocca.piede[0], rocca.piede[1]]) - 3);
     return d;
   }
 
