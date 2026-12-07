@@ -4635,9 +4635,18 @@ function* preparaMondo(desc) {
       ...(carta.siti || []).filter((s) => s.tipo === 'grotta' || s.tipo === 'fantastico').map((s) => pianoDelSito(s, 0.4)),
       ...[...luoghiDiPasso(carta), ...accampamentiAssedio()].map((l) => pianoDelPasso(l))], mare: true,
   }, MS_PEZZO);
-  // Alberi dentro le mura di borghi e rocche (vegetazione.js, ALBERI_MURA): latifoglie in più, stesse mesh.
-  aggiungiAlberi(posVeg, alberiDentroMura([...roc, ...vil].map((o) => fonteAlberi(o, ter)).filter(Boolean), carta.seme,
-    roc.flatMap((o) => passaggiVietati(o))));
+  // Alberi dentro le mura di borghi e rocche e nei villaggi (vegetazione.js, ALBERI_MURA): latifoglie in più, stesse mesh.
+  // Un luogo alla volta (un villaggio grande costa ~25 ms): fra l'uno e l'altro si cede il fotogramma.
+  {
+    const vietati = roc.flatMap((o) => passaggiVietati(o)), alberi = [];
+    for (const o of [...roc, ...vil]) {
+      const f = fonteAlberi(o, ter);
+      if (!f) continue;
+      alberi.push(...alberiDentroMura([f], carta.seme, vietati));
+      yield;
+    }
+    aggiungiAlberi(posVeg, alberi);
+  }
   const legna = contaLegna(posVeg, meta.cellSize * (meta.cols - 1) / 2);   // per il fuoco del campo
   yield 'posizione vegetazione';
   const veg = yield* creaVegetazioneAPezzi(posVeg, ter, renderer, MS_PEZZO);   // il terreno nuovo, mai quello in scena

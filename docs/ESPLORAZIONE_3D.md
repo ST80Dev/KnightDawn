@@ -6432,3 +6432,12 @@ porta visibile. Nella rocca le piante non si sovrappongono (0 su 838 rocche, pri
   Rocche: 0 compenetrazioni e 0 porte chiuse, prima e dopo. Edifici della Veglia nei borghi di casata: mancanti 71 → 0;
   nei minori la stalla manca ancora in 289 su 369 (prima 350: il lotto con il recinto è largo 32 m; la rocca ha la sua).
   Posa del borgo in Node: Wilfield ~1,1 s come prima, Wintholm (città) 1,3 → 1,5 s.
+
+## Spazio per gli alberi nei villaggi e davanti alla rocca (07/12/2026) — fatto, per VEGETAZIONE
+
+- **Villaggi** (`villaggio3d.js`): `liberoAlberi(x, z)` in coordinate del blocco, come rocca e borgo: metri dall'ingombro
+  più vicino (lotti di case ed edifici, l'aia davanti agli edifici, collisioni di pozzo, recinti, pagliai e cataste,
+  carreggiate delle vie, piazzetta). L'aia dietro le case rurali, dove sta l'orto, è permessa. `centro: { x, z }` nel
+  blocco (il raggio c'era già). ~8 µs a punto (villaggio grande, 9216 punti in ~75 ms).
+- **Borgo**: `liberoAlberi` conosce anche l'approccio alla rocca (dalla porta al pianerottolo, ±4 m, e la rampa, ±3 m):
+  un albero stava davanti alla porta della rocca di Wilfield.
