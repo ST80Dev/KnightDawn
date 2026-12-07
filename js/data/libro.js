@@ -741,6 +741,29 @@ const LIBRO_DATI = {
     signore: [ 'Giurò fedeltà {A:a}, i signori di quelle terre.', 'Scelse di servire {A}, e di questo giuramento si dirà.' ],
     ventura: [ 'Non giurò a nessuno: scelse la ventura, e la strada.', 'Scelse la ventura: nessun signore, nessun padrone, solo la strada.' ],
   },
+  // ─── Proemio: la prima pagina del libro, solo nelle Storie nuove (chiesto dall'utente, 7/12/2026) ───
+  // Si apre da sola all'inizio della Storia; poi resta nel libro. A metà fra cronaca e invito al lettore. Nessuna
+  // istruzione esplicita: ciò che serve sapere detto come saggezza da cronista. Segnaposti: {NOME} {ETA} {BORGO}
+  // {A} (la casata del borgo, con il soprannome alla prima comparsa) {QUANDO} («al primo giorno del Tempo del Ghiaccio…»).
+  proemio: {
+    titolo: 'Proemio',
+    sottotitolo: 'Al lettore',
+    paragrafi: [
+      [ 'Questa è la cronaca di {NOME}, garzone di {ETA} anni, nato a {BORGO}, borgo murato ai piedi della rocca {A:di}. La storia comincia lì, {QUANDO}, con un ragazzo che vorrebbe gli speroni e non ha che poche monete in tasca.',
+        'Qui si narra di {NOME}, che a {ETA} anni era soltanto un garzone a {BORGO}, il borgo murato che sta all\'ombra della rocca {A:di}. Tutto cominciò {QUANDO}: un ragazzo, pochi soldi, e la voglia di cingere un giorno gli speroni.' ],
+      [ 'Il regno attorno è vasto, e non aspetta nessuno: borghi e città fra le mura, rocche di casate che oggi si alleano e domani si fanno guerra; e poi villaggi, mulini, monasteri, rovine, e luoghi di cui si parla a bassa voce. Lo si attraversa a piedi o a cavallo, oppure sulla Carta, quando la strada è lunga.',
+        'Il regno che lo circonda è grande, e non si ferma ad aspettare: borghi e città dietro le mura, casate che si stringono la mano e poi si fanno guerra; villaggi, mulini, monasteri, rovine, e certi luoghi che i vecchi nominano sottovoce. Lo si percorre a piedi, a cavallo, o sulla Carta, se il cammino è lungo.' ],
+      [ 'Sulla Carta la strada corre veloce. Ma chi la percorre di persona trova ciò che dalla Carta non si vede: incontri, imprevisti, e a volte la fortuna. Per questo i viaggiatori accorti, sulle lunghe distanze, fanno un tratto sulla Carta e uno di persona.',
+        'Sulla Carta i giorni di cammino passano in un soffio; ma la strada fatta di persona riserva incontri, imprevisti e qualche fortuna che dalla Carta non si vedono. Sulle lunghe distanze, chi ha esperienza alterna la Carta e la strada.' ],
+      [ 'In ogni luogo si può entrare. Alle porte e fra la gente c\'è sempre qualcuno con cui parlare: chi offre un lavoro, chi chiede aiuto, chi vende, chi sa qualcosa che gli altri ignorano.',
+        'Ogni porta può aprirsi. Sulle soglie e fra la gente c\'è sempre qualcuno con cui parlare: chi cerca braccia, chi cerca aiuto, chi ha qualcosa da vendere, chi conosce un segreto.' ],
+      [ 'Per andare avanti servono due cose. La forza, che cala con la fatica e torna mangiando e riposando; e per riposare davvero ci vuole un tetto amico: una locanda, un monastero, un fienile, un giaciglio al sicuro dalla notte. E l\'oro, che nel mondo si trova in molti modi: quali, sta a chi legge scoprirlo.',
+        'Due cose servono, a chi vuole andare lontano. La forza, che la fatica consuma e che il cibo e il sonno restituiscono; e il sonno buono si trova sotto un tetto amico, in una locanda, in un monastero, in un fienile. E l\'oro, che si guadagna in tanti modi; scoprire quali è parte del cammino.' ],
+      [ 'Il tempo scorre anche quando il cavaliere sta fermo. Le stagioni passano, i signori invecchiano, le guerre cominciano e finiscono senza chiedere permesso. Questo libro le annoterà, Tempo dopo Tempo, insieme a ciò che {NOME} farà, e a ciò che non farà.',
+        'E il tempo non si ferma, nemmeno quando il cavaliere riposa. Le stagioni girano, i signori invecchiano, le guerre si accendono e si spengono senza chiedere permesso. Queste pagine le seguiranno, Tempo dopo Tempo, accanto a ciò che {NOME} saprà fare, e a ciò che lascerà a metà.' ],
+    ],
+    chiusa: [ 'Che la cronaca cominci.', 'Si volti la pagina.' ],
+  },
   // Capitolo per i salvataggi di prima del Libro: ciò che si sapeva già.
   prima: {
     titolo: 'Prima di queste pagine',
