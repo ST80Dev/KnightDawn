@@ -4636,7 +4636,7 @@ function* preparaMondo(desc) {
       ...[...luoghiDiPasso(carta), ...accampamentiAssedio()].map((l) => pianoDelPasso(l))], mare: true,
   }, MS_PEZZO);
   // Alberi dentro le mura di borghi e rocche (vegetazione.js, ALBERI_MURA): latifoglie in più, stesse mesh.
-  aggiungiAlberi(posVeg, alberiDentroMura(roc.map((o) => fonteAlberi(o, ter)).filter(Boolean), carta.seme,
+  aggiungiAlberi(posVeg, alberiDentroMura([...roc, ...vil].map((o) => fonteAlberi(o, ter)).filter(Boolean), carta.seme,
     roc.flatMap((o) => passaggiVietati(o))));
   const legna = contaLegna(posVeg, meta.cellSize * (meta.cols - 1) / 2);   // per il fuoco del campo
   yield 'posizione vegetazione';

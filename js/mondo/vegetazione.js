@@ -2009,6 +2009,10 @@ export const ALBERI_MURA = {
     macchie: 22, soglia: [-0.2, 0.25], densita: 0.6, quota: 1 / 45,   // al più un albero ogni 45 m² di spazio libero
   },
   rocca: { libero: 4.5, vicino: 8, scala: [0.75, 1.05], spazio: 10, quanti: [1, 3] },
+  // Villaggi (richiesta dell'utente, 07/12/2026): come il borgo, fra le case, negli orti e accanto alle vie interne,
+  // un po' più fitti (paesi di campagna); ovili: al più `quanti` alberi.
+  villaggio: { quota: 1 / 35, densita: 0.7 },
+  ovile: { quota: 1 / 60, densita: 0.5, max: 3 },
 };
 
 /** Distanza del punto dalla capsula { a, b, r } (≤ 0 dentro). */
@@ -2060,7 +2064,8 @@ export function alberiDentroMura(fonti, seme, vietati = []) {
       }
       continue;
     }
-    const B = A.borgo;
+    // Borghi, villaggi e ovili: stessa regola, densità propria.
+    const B = { ...A.borgo, ...(A[f.tipo] || {}) };
     // Grandi alberi isolati dove lo spazio è ampio.
     const nG = B.grande.quanti[0] + Math.floor(rnd() * (B.grande.quanti[1] - B.grande.quanti[0] + 1));
     for (const c of cand) {
@@ -2068,7 +2073,7 @@ export function alberiDentroMura(fonti, seme, vietati = []) {
       if (c.L >= B.grande.libero && lontano(c.x, c.z, B.grande.spazio)) metti(c, B.grande.scala, B.grande.spazio);
     }
     // Alberi da frutto a gruppetti (macchie di rumore), al più uno ogni 1/quota m² di spazio libero.
-    const max = Math.round(cand.length * P * P * B.quota);
+    const max = Math.min(B.max ?? Infinity, Math.round(cand.length * P * P * B.quota));
     let frutti = 0;
     for (const c of cand) {
       if (frutti >= max) break;
