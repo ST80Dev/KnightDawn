@@ -41,6 +41,7 @@ export const CLASSI_BORGO = {
 // taverna e una corona di botteghe affacciate; più banchi (4–22) su tre giri.
 const RIEMPI = { passo: 2.6, orto: 0.12, maxVia: 26 };
 const MURA_ADDOSSA = 1.5;
+const FRONTE = { largo: 1.6, via: 26 };      // m: passaggio libero davanti alla porta, fino alla strada al più a `via` m (libero())
 // Luogo di culto garantito (richiesta dell'utente, 05/12/2026: «né chiesa nel borgo né cappella nella rocca per
 // l'investitura»): i borghi minori e di casata, senza la chiesa grande, hanno una chiesetta con le misure della pieve dei
 // villaggi (VILLAGGI.pieve, villaggio3d.js), sulla piazza o lungo la via; se non entra, più piccola dove c'è posto.
@@ -803,7 +804,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     if (piazza && Math.hypot(u - piazza.c[0], v - piazza.c[1]) < piazza.r) return false;
     return true;
   };
-  const libero = (L, { piazzaOk = false } = {}) => {
+  const libero = (L, { piazzaOk = false, porta = true, versoVia = FRONTE.via } = {}) => {
     const pz = piazza;
     if (piazzaOk) piazza = null;
     let ok = true;
@@ -818,8 +819,50 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
       if (!ok) break;
     }
     piazza = pz;
-    return ok && !lotti.some((A) => siToccano(A, L, -0.15));
+    // Anche contro i volumi già posati dal kit (sporti dei piani a graticcio, tettoie): i lotti hanno la sola pianta.
+    // E la facciata deve avere davanti la sua fascia libera (FRONTE), come quelle già posate (segnalazione dell'utente
+    // a Wilfield, 07/12/2026: case murate dal retro di un'altra, la porta a 30 cm da un muro).
+    if (!ok || lotti.some((A) => siToccano(A, L, -0.15)) || kit.piante.some((A) => siToccano(A, L, -0.15))) return false;
+    if (!porta) return true;
+    const libera = (F) => !lotti.some((A) => !A.fronte && siToccano(A, F, -0.05)) && !kit.piante.some((A) => siToccano(A, F, -0.05));
+    const via = passaggi(L, versoVia).find((Fs) => Fs.every(libera));
+    if (!via) return false;
+    L.passaggio = via;
+    return true;
   };
+  /**
+   * Passaggio davanti alla porta (al centro della facciata) fino a una strada, alla piazza o al passaggio di un'altra
+   * porta, largo FRONTE.largo: resta libero, così ogni porta si raggiunge (segnalazione dell'utente a Wilfield,
+   * 07/12/2026: case murate dal retro di un'altra, porte su cortili chiusi). Le prove: dritto; oppure un tratto davanti
+   * alla porta e poi di lato, lungo la facciata (la casa di seconda fila che guarda il retro di quella sulla strada).
+   * Ognuna è una lista di rettangoli; al più `versoVia` m.
+   */
+  const passaggi = (L, versoVia) => {
+    const W = FRONTE.largo / 2, fr = [L.c[0] + L.f[0] * L.b, L.c[1] + L.f[1] * L.b];
+    const arriva = (u, v, s, f) => suStrada(u, v, 0) || (piazza && Math.hypot(u - piazza.c[0], v - piazza.c[1]) < piazza.r)
+      || lotti.some((A) => A.fronte && siToccano(A, { c: [u, v], s, f, a: 0.3, b: 0.2 }, 0));
+    // Da `da` verso `d`: il rettangolo fino al primo punto che arriva (null se esce dal borgo o non arriva).
+    const tratto = (da, d, t0) => {
+      const n = [-d[1], d[0]];
+      for (let t = t0; t <= versoVia; t += 0.4) {
+        const u = da[0] + d[0] * t, v = da[1] + d[1] * t;
+        if (!dentroPoligono(BL, u, v)) return null;
+        if (arriva(u, v, n, d)) return { c: [da[0] + d[0] * t / 2, da[1] + d[1] * t / 2], s: n, f: d, a: W, b: t / 2, fronte: true };
+      }
+      return null;
+    };
+    const prove = [];
+    const dritto = tratto(fr, L.f, 0.6);
+    if (dritto) prove.push([dritto]);
+    const m = [fr[0] + L.f[0] * W, fr[1] + L.f[1] * W], S = { c: m, s: L.s, f: L.f, a: W, b: W, fronte: true };
+    for (const k of [1, -1]) {
+      const lato = tratto(m, [L.s[0] * k, L.s[1] * k], W + 0.4);
+      if (lato) prove.push([S, lato]);
+    }
+    return prove;
+  };
+  /** Prende il lotto (e il passaggio davanti alla porta che libero() gli ha trovato). */
+  const occupa = (L) => { lotti.push(L, ...(L.passaggio ?? [])); };
   const lotto = (c, f, largo, fondo) => ({ c, f, s: [-f[1], f[0]], a: largo / 2, b: fondo / 2 });
   /** Cammina lungo una strada su un lato e prova i lotti; `prossimo()` dà le misure (null: basta). */
   // Generatore: cede il passo (yield) quando il pezzo supera PEZZO_MS, senza cambiare l'ordine delle scelte casuali.
@@ -840,7 +883,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
         L = lotto([P[i][0] + t[0] * sp.largo / 2 + n[0] * off2, P[i][1] + t[1] * sp.largo / 2 + n[1] * off2], [-n[0], -n[1]], sp.largo, sp.fondo);
       }
       if (libero(L)) {
-        lotti.push(L);
+        occupa(L);
         posa(L, sp);
         i += Math.max(1, Math.ceil((sp.largo + (kit.rnd() < 0.12 ? 1.5 + kit.rnd() * 2.5 : 0)) / STRADE.passo));
         if (performance.now() - inizioPezzo > PEZZO_MS) { yield; inizioPezzo = performance.now(); }
@@ -924,7 +967,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
           const c = [piazza.c[0] + d[0] * (piazza.r + fo / 2 + dietro), piazza.c[1] + d[1] * (piazza.r + fo / 2 + dietro)];
           const L = lotto(c, [-d[0], -d[1]], la, fo);
           if (libero(L, { piazzaOk: true })) {
-            lotti.push(L);
+            occupa(L);
             if (casa) kit.casa({ u: c[0], v: c[1], fu: -d[0], fv: -d[1], tipo: casa, largo: la, fondo: fo });
             else posaEdificio(tipo, L);
             return true;
@@ -998,8 +1041,8 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
         const f = [(q[0] - u) / best, (q[1] - v) / best];
         for (const ff of [f, [-f[1], f[0]], [f[1], -f[0]]]) {
           const L = lotto([u, v], ff, largo, fondo);
-          if (!libero(L)) continue;
-          lotti.push(L);
+          if (!libero(L, { versoVia: 80 })) continue;
+          occupa(L);
           posaEdificio(tipoChiesa, L, { ...(tipoChiesa === 'chiesetta' ? CHIESETTA : {}), largo, fondo });
           daFare.splice(daFare.indexOf(tipoChiesa), 1);
           break fuori;
@@ -1068,8 +1111,8 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
         // Facciata verso la via; se non entra, di fianco (la casa d'angolo guarda il vicolo laterale).
         for (const ff of [f, [-f[1], f[0]], [f[1], -f[0]]]) {
           const L = lotto(c, ff, largo, fondo);
-          if (!libero(L)) continue;
-          lotti.push(L);
+          if (!libero(L, { porta: !orto })) continue;
+          occupa(L);
           if (orto) kit.orto(L.c, L.f, 2 * L.a, 2 * L.b);
           else posaCasa(L, tipo, { largo, fondo });
           fatto = true;
@@ -1260,7 +1303,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     stendardi: stendardiNelBlocco(stendardiL, X, Z, ux, uz),
     piazza: piazza ? { ...(([x, z]) => ({ x, z }))([X(...piazza.c), Z(...piazza.c)]), r: piazza.r } : null,
     misure: {
-      strade: strade.length, torri, merli: merli.length, oggetti: oggettiMura + edificiBorgo.misure.chiamate + piedeMura.chiamate,
+      piante: edificiBorgo.misure.piante, strade: strade.length, torri, merli: merli.length, oggetti: oggettiMura + edificiBorgo.misure.chiamate + piedeMura.chiamate,
       triangoli: triMura + edificiBorgo.misure.triangoli + piedeMura.triangoli, piede: piedeMura.piante, case: edificiBorgo.misure.case,
       edifici: edificiBorgo.edifici.length, zone: edificiBorgo.misure.zone,
       porteAlte: edificiBorgo.misure.porteAlte, distacco: edificiBorgo.misure.distacco,
