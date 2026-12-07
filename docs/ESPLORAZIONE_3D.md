@@ -4319,6 +4319,14 @@ lontano; false se non c'è più); `carri.esito(id)` → 'in viaggio' | 'arrivato
 L'arrivo a una rocca o a un villaggio lo toglie comunque: è la fine della scorta. Provato in Node: un carro trattenuto
 resta vivo con il cavaliere a 7 km e dopo un riposo, e arriva dopo 2 ore di Scena.
 
+**Carri dei villaggi** (07/12/2026, richiesta dell'utente: «le strade attorno ai villaggi sono quasi vuote»): sulle
+rotte che toccano un villaggio o gli passano entro 500 m c'è un secondo orario (`CARRI.vicinoVillaggio`: una partenza
+ogni 1200 s per verso; carro 35 %, carretto 40 %, buoi 25 %), i cui veicoli nascono solo entro 500 m da un villaggio e
+poi vanno per la loro strada come gli altri (stesse regole: `CORSIA`, scansa, fermate). Il resto della rete non cambia.
+Misure (seme 570549, Node, 8 villaggi più collegati, 20 minuti di giorno): veicoli entro 500 m in media da 0,9 a 3,8;
+aggiornamento medio da 0,08 a 0,16 ms, peggiore da 2,0 a 3,2 ms. Headless vicino a `95122,29500`: da 1 a 3 veicoli vivi;
+in vista uno in più = +5 chiamate, +3,2 mila triangoli.
+
 **Parte centrale della carreggiata** (05/12/2026, richiesta dell'utente: «sembrano nell'erba»): `CORSIA` = 0,35 in
 `carri3d.js`. La ruota esterna dei veicoli e i viandanti stanno entro il 35 % della larghezza dal centro, ciascuno sul suo
 lato: 2,45 m sulla maestra, 1,58 sulla carrareccia (dove i carri vanno quasi al centro). Misura in Node (seme 570549,
