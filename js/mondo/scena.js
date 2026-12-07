@@ -2788,13 +2788,40 @@ export function quotaFinale(carta, x, z, seedDettaglio = derivaSeme(carta.seme, 
 }
 
 function quotaSenzaApprodi(carta, x, z, seedDettaglio, esito, pesi) {
-  const h = scavaFiumi(carta, x, z, quotaMondo(carta, x, z, seedDettaglio, pesi), esito);
+  const h0 = quotaMondo(carta, x, z, seedDettaglio, pesi);
+  const h = scavaFiumi(carta, x, z, h0, esito);
+  esito.strada = 0;
   // Sui piani dei luoghi vince il terrapieno; fuori, la strada scava il suo ripiano anche nelle scarpate dei terrapieni
   // (prima la scarpata passava sopra la strada e verso la rocca restavano tratti a 30–45°, segnalato dall'utente). La
   // quota della strada tiene già conto dei terrapieni (js/mondo/strade.js, terrenoLuoghi).
   if (dentroPiano(carta, x, z)) return spianaLuoghi(carta, x, z, spianaStrade(carta, x, z, h, esito));
   // Terrazzi dei villaggi (js/mondo/villaggi.js) sotto le strade: la via principale è la strada col suo ripiano.
-  return spianaStrade(carta, x, z, spianaVillaggi(carta, x, z, spianaLuoghi(carta, x, z, h)), esito);
+  const base = spianaVillaggi(carta, x, z, spianaLuoghi(carta, x, z, h));
+  const r = spianaStrade(carta, x, z, base, esito);
+  return Number.isNaN(esito.livello) ? r : alveoStrade(carta, x, z, h0, base, r, esito);
+}
+
+/**
+ * Alveo e strade (segnalato dall'utente: su un pendio, dove una strada attraversa un ruscello, «l'acqua sborda e forma onde
+ * in rilievo, più alte del terreno a fianco»). Lo sterro della strada abbassava il pendio ai lati del torrente fino a 12 m,
+ * ma l'alveo restava al suo pelo: il torrente correva su un muretto sopra il terreno. Al guado il letto sale alla soglia
+ * della strada anche sopra il pelo: una diga, e il nastro d'acqua la scavalcava a gobba. Ora l'alveo scende con lo
+ * sterro (letto e pelo di quanto la strada abbassa il terreno senza il fiume in quel punto) e, dove la soglia del guado
+ * sta sopra il pelo, l'acqua le scorre sopra in un velo di `velo` m: a valle un salto. In `esito.strada` lo spostamento
+ * del pelo (per il nastro, tracciatiFiumi). `h0`: terreno senza fiume; `base`: l'alveo prima della strada; `r`: dopo.
+ */
+export const ALVEO_STRADE = { velo: 0.05, guado: 0.01, passo: 1 };
+const _asciutto = { quota: 0, livello: NaN };
+function alveoStrade(carta, x, z, h0, base, r, esito) {
+  _asciutto.livello = NaN;
+  const nat = spianaVillaggi(carta, x, z, spianaLuoghi(carta, x, z, h0));
+  const taglio = nat - spianaStrade(carta, x, z, nat, _asciutto);
+  const liv0 = esito.livello;
+  let letto = r, liv = liv0;
+  if (taglio > 0) { letto -= taglio; liv -= taglio; }
+  if (r > base + ALVEO_STRADE.guado && letto > liv - ALVEO_STRADE.velo) liv = letto + ALVEO_STRADE.velo;
+  esito.livello = liv; esito.strada = liv - liv0;
+  return letto;
 }
 
 /**
@@ -3043,6 +3070,7 @@ function indiceLaghetti(carta, L = carta.laghetti) {
  * (in quadrato) e, per ogni punto, entro `vista(w)` (i fiumi stretti si perdono prima). Sul bordo del quadrato
  * i pezzi finiscono esattamente nel punto d'incrocio, lo stesso per il blocco e per l'orizzonte.
  */
+const _esTracciati = { quota: 0, livello: NaN, strada: 0 };
 export function tracciatiFiumi(carta, cx, cz, half, dentro, raggio = Infinity, vista = null, palude = false) {
   const pronto = fiumiScena(carta);
   const pezzi = [];
@@ -3056,12 +3084,32 @@ export function tracciatiFiumi(carta, cx, cz, half, dentro, raggio = Infinity, v
     let prima = null;
     // Il fiume intero: i suoi tratti uno dopo l'altro (il punto fisso in comune una volta sola).
     const punti = [];
+    // Nel blocco il pelo segue lo sterro e i guadi delle strade (alveoStrade), come il terreno; dove cambia, punti in più
+    // ogni ALVEO_STRADE.passo m (fra due punti del corso lo sterro non è una retta: il nastro staccava fino a 5 m).
+    const strade = palude && carta.strade;
+    const scarto = (x, z) => {
+      if (!strade || Math.abs(x - cx) >= half + 20 || Math.abs(z - cz) >= half + 20) return 0;
+      quotaFinale(carta, x, z, undefined, _esTracciati);
+      return Number.isNaN(_esTracciati.livello) ? 0 : _esTracciati.strada;
+    };
+    const metti = (x, z, pelo, w) => {
+      const lago = livelloLago(carta, x, z);   // dentro un lago in quota il nastro non serve (resterebbe sotto la superficie)
+      punti.push(lago >= pelo ? null : [x - cx, z - cz, pelo, w]);
+    };
+    let px = NaN, pz = NaN, pp = 0, pw = 0, ps = 0;
     lista.forEach((id, j) => {
       const cv = polilinea(carta, pronto, id);
       for (let i = j === 0 ? (cv.inizio ?? 0) : 1; i < cv.x.length; i++) {
-        // Dentro un lago in quota il nastro non serve (resterebbe visibile sotto la superficie).
-        const pelo = cv.letto[i] + cv.prof[i], lago = livelloLago(carta, cv.x[i], cv.z[i]);
-        punti.push(lago >= pelo ? null : [cv.x[i] - cx, cv.z[i] - cz, pelo, cv.w[i]]);
+        const x = cv.x[i], z = cv.z[i], pelo = cv.letto[i] + cv.prof[i], w = cv.w[i], s = scarto(x, z);
+        if (!Number.isNaN(px) && (s || ps)) {
+          const n = Math.ceil(Math.hypot(x - px, z - pz) / ALVEO_STRADE.passo);
+          for (let k = 1; k < n; k++) {
+            const f = k / n, qx = px + (x - px) * f, qz = pz + (z - pz) * f;
+            metti(qx, qz, pp + (pelo - pp) * f + scarto(qx, qz), pw + (w - pw) * f);
+          }
+        }
+        metti(x, z, pelo + s, w);
+        px = x; pz = z; pp = pelo; pw = w; ps = s;
       }
     });
     // Nel blocco (`palude`): dove il fiume scorre al pelo di una palude lo copre l'acqua della palude (generaScena) e il

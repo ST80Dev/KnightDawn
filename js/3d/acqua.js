@@ -9,7 +9,8 @@ import * as THREE from 'three';
 
 const PASSO_LAGHI = 4;
 export const SOPRA_PELO = 0.03;        // m: il nastro appena sopra il pelo dell'acqua
-const SEZIONE_FIUME = [-1, 1];          // vertici attraverso il nastro (× semilarghezza), per l'orizzonte
+const SEZIONE_FIUME = [-1, 1];
+const FIUME_RIVA = { fuori: 1.25, sopra: 0.05 };   // tetto del nastro: riva campionata a `fuori` × la semilarghezza, + `sopra` m          // vertici attraverso il nastro (× semilarghezza), per l'orizzonte
 // Fiumi nel blocco: la griglia del terreno (7,8 m) non scava un alveo largo pochi metri e il terreno disegnato tra due
 // vertici di sponda spuntava dall'acqua a morsi (segnalato dall'utente). Come per le strade, il nastro è fitto e,
 // dove il terreno disegnato sta sopra il pelo, gli si appoggia appena sopra: il bordo dell'acqua resta quello del nastro.
@@ -89,6 +90,17 @@ export function creaNastro(t, mat, passo = Infinity, quota = null, sezione = SEZ
     sollevaSuTerreno(pos, q, k, terreno, margine);
     // I bordi tornano al pelo (sollevaSuTerreno alza tutti i vertici del quadrilatero): finiscono sotto la sponda.
     if (riva) for (let i = 0; i < q; i++) for (const j of [0, k - 1]) pos[(i * k + j) * 3 + 1] = Math.min(pos[(i * k + j) * 3 + 1], pt[i * 4 + 2] + SOPRA_PELO);
+    // Mai sopra la riva (segnalato dall'utente: su un torrente in pendenza «l'acqua sborda e forma onde in rilievo, più alte
+    // del terreno a fianco»): dove il terreno disegnato alza il nastro sopra il pelo (alveo stretto in una cella della
+    // maglia), i vertici interni non salgono oltre la più bassa delle due rive, appena fuori dai bordi (`fuori` × la
+    // distanza dalla mezzeria); meglio un sasso che spunta che l'acqua sospesa.
+    if (riva) for (let i = 0; i < q; i++) {
+      const c = (i * k + (k >> 1)) * 3, cx = pos[c], cz = pos[c + 2], R = FIUME_RIVA.fuori;
+      const riva0 = terreno(cx + (pos[i * k * 3] - cx) * R, cz + (pos[i * k * 3 + 2] - cz) * R);
+      const riva1 = terreno(cx + (pos[(i * k + k - 1) * 3] - cx) * R, cz + (pos[(i * k + k - 1) * 3 + 2] - cz) * R);
+      const tetto = Math.max(pt[i * 4 + 2] + SOPRA_PELO, Math.min(riva0, riva1) + FIUME_RIVA.sopra);
+      for (let j = 1; j < k - 1; j++) if (pos[(i * k + j) * 3 + 1] > tetto) pos[(i * k + j) * 3 + 1] = tetto;
+    }
   }
   const indici = [];
   for (let i = 0; i < q - 1; i++) {
