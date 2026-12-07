@@ -588,7 +588,7 @@ async function mondi(semi) {
     { generaCasate, verificaCasate }, { componenteViaggio, cercaPercorso }] =
     await Promise.all(['carta.js', 'luoghi.js', 'strade.js', 'scena.js', 'siti.js', 'fazioni.js', 'viaggio.js'].map(imp));
   const righe = [], nonOfferti = {};
-  let tot = { offerte: 0, mete: 0, irraggiungibili: 0, escluse: 0, campione: 0, campioneKo: 0, salvataggi: 0 };
+  let tot = { offerte: 0, mete: 0, irraggiungibili: 0, escluse: 0, campione: 0, campioneKo: 0, salvataggi: 0, primi: [], primiKm: 0 };
   for (const seme of semi) {
     const carta = completaSiti(aggiungiStrade(aggiungiSiti(aggiungiLuoghi(fiumiFini(generaCarta(seme))))));
     aggiungiTraghetti(carta);
@@ -664,6 +664,36 @@ async function mondi(semi) {
       if (!n) (nonOfferti[def.id] = nonOfferti[def.id] || []).push(seme);
       conti.push(`${def.id} ${n} luoghi${distMax ? `, siti fino a ${(distMax / 1000).toFixed(1)} km` : ''}`);
     }
+    // I primi incarichi (Incarichi.PRIMI): nel borgo di partenza, con la Storia appena cominciata, quanti si offrono e
+    // quanto lontano mandano. Nessuna meta oltre PRIMI.entro; almeno uno dopo l'investitura.
+    {
+      Incarichi.PRIMI.errante = primiErrante;
+      const lp = luoghi.find(l => l.partenza), quanti = { veglia: 0, errante: 0 };
+      let lontano = 0;
+      for (const def of Object.values(Incarichi.catalogo)) {
+        if (def.arco) continue;
+        preparaFase(def.fase, STATI_FASE[def.fase].at(-1));
+        defCorrente = def; oraOfferta();
+        const ctx = contesto(def, { luogo: lp, raggiungibile, partenza: p, casataDi: (x, z) => f.casataDi(x, z),
+          rivaleDi: (id) => { const r = f.rivali(id)[0]; return r ? f.perId.get(r) : null; },
+          trovaApprodo: (entro, da) => Incarichi.approdoVicino(carta.traghetti, entro, da, (q) => raggiungibile(da, q)),
+          trovaSito: (tipi, entro, da) => Incarichi.sitoVicino(carta.siti, tipi, entro, da, (s) => raggiungibile(da, s)) });
+        const fw = Incarichi._inFinestra; Incarichi._inFinestra = () => true;
+        const ok = Incarichi.offribile(def, ctx);
+        Incarichi._inFinestra = fw;
+        if (!ok) continue;
+        quanti[def.fase]++;
+        for (const t of Object.values(def.tappe)) if (t.dove.sito) {
+          const s = ctx.trovaSito(t.dove.sito, t.dove.entro, lp), d = Math.hypot(s.x - lp.x, s.z - lp.z);
+          lontano = Math.max(lontano, d);
+          if (d > Incarichi.PRIMI.entro) err(def.id, `seme ${seme}: primo incarico con una meta a ${(d / 1000).toFixed(1)} km`);
+        }
+      }
+      Incarichi.PRIMI.errante = 0;
+      tot.primi.push(`${quanti.veglia}+${quanti.errante}`); tot.primiKm = Math.max(tot.primiKm, lontano);
+      if (!quanti.errante) avvisi.push(`seme ${seme}: dopo l'investitura nessun incarico vicino nel borgo di partenza`);
+      if (quanti.veglia < 3) avvisi.push(`seme ${seme}: nella Veglia solo ${quanti.veglia} incarichi`);
+    }
     // Il percorso vero (cercaPercorso, con i traghetti) su un campione delle mete offerte: deve esistere.
     for (const [a, b] of campione) {
       tot.campione++;
@@ -680,6 +710,7 @@ async function mondi(semi) {
   righe.push(`mondi ${semi.length}: ${tot.offerte} offerte (luogo × incarico), ${tot.mete} mete, ${tot.irraggiungibili} irraggiungibili, ` +
     `${tot.escluse} offerte tolte perché la meta non si raggiunge; percorso vero su ${tot.campione} mete del campione, ${tot.campioneKo} senza; ` +
     `salvataggi con un posto mancante caricati: ${tot.salvataggi}/${semi.length}`);
+  righe.push(`primi incarichi nel borgo di partenza (Veglia+dopo l'investitura), per mondo: ${tot.primi.join(' ')}; meta più lontana ${(tot.primiKm / 1000).toFixed(1)} km`);
   return righe;
 }
 
@@ -1099,12 +1130,49 @@ function corteoIncarichi() {
   return [`Corteo: ${righe.join(', ')}${errori.length > n0 ? ' (ERRORI)' : ''}`];
 }
 
+// ─── I primi incarichi (Incarichi.PRIMI) ─────────────────────────────────────────────────────────────────────────
+// Veglia e primi incarichi dopo l'investitura: un sito oltre PRIMI.entro toglie l'offerta; dopo PRIMI.errante incarichi
+// chiusi le mete tornano libere; l'istanza segna «vicino» e un carro da seguire non va oltre PRIMI.entro di strada.
+let primiErrante = 3;
+function primi() {
+  const n0 = errori.length, fw = Incarichi._inFinestra, E = Incarichi.PRIMI.entro;
+  primiErrante = Incarichi.PRIMI.errante;
+  Incarichi._inFinestra = () => true;
+  let provati = 0;
+  try {
+    for (const def of Object.values(Incarichi.catalogo).filter(d => !d.arco && Object.values(d.tappe).some(t => t.dove.sito))) {
+      defCorrente = def;
+      preparaFase(def.fase, STATI_FASE[def.fase].at(-1));
+      const vicino = contesto(def, { trovaSito: (tipi) => ({ x: E - 500, z: 0, tipo: tipi[0] }) });
+      const lontano = contesto(def, { trovaSito: (tipi) => ({ x: E + 2000, z: 0, tipo: tipi[0] }) });
+      if (!Incarichi.offribile(def, vicino)) continue;          // non si offre qui per altre ragioni
+      provati++;
+      if (Incarichi.offribile(def, lontano)) err(def.id, 'primi incarichi: si offre con la meta oltre PRIMI.entro');
+      if (def.fase === 'errante') {
+        Incarichi.reset();
+        for (let i = 0; i < Incarichi.PRIMI.errante; i++) Incarichi.chiusi.push({ id: def.id, esito: 'riuscito', luogo: 'altro' + i });
+        const perLuogo = def.perLuogo; def.perLuogo = true;     // le chiusure finte non contano come «già fatto qui»
+        if (!Incarichi.offribile(def, lontano)) err(def.id, 'dopo i primi incarichi la meta lontana non torna libera');
+        def.perLuogo = perLuogo;
+        Incarichi.reset();
+      }
+      const ist = Incarichi.accetta(def.id, vicino);
+      if (!ist || !ist.vicino) err(def.id, 'primi incarichi: l\'istanza non segna «vicino»');
+      Incarichi.reset();
+    }
+  } finally { Incarichi._inFinestra = fw; Incarichi.reset(); }
+  return [`Primi incarichi: ${provati} con un sito provati entro ${E / 1000} km${errori.length > n0 ? ' (ERRORI)' : ''}`];
+}
+
 // ─── Esecuzione ──────────────────────────────────────────────────────────────
 (async () => {
   const { gradoDi } = await import(path.join(RADICE, 'js/mondo/fazioni.js'));
   contratti = (rep) => gradoDi(rep).contratti;
   const defs = Object.values(Incarichi.catalogo);
   const righe = [];
+  // I controlli generali guardano gli incarichi dopo i primi (mete anche lontane); i primi hanno la loro prova (primi()).
+  const PRIMI0 = Incarichi.PRIMI.errante;
+  Incarichi.PRIMI.errante = 0;
   for (const def of defs) {
     defCorrente = def;
     const n0 = errori.length;
@@ -1133,6 +1201,9 @@ function corteoIncarichi() {
   righe.push(...alleatiIncarichi());
   righe.push(...approdiIncarichi());
   righe.push(...corteoIncarichi());
+  Incarichi.PRIMI.errante = PRIMI0;
+  righe.push(...primi());
+  Incarichi.PRIMI.errante = 0;
   const cas = eventiCasuali();
   riposo();
   mercato();

@@ -94,6 +94,11 @@ const Incarichi = {
   RIPRESA_FUORI: 500,
   CARRO_VICINO: 80,       // m: un carro più vicino di così si lega a una tappa «carro» (salvo `entro`)     // m: una tappa «fuori» lasciata con «Non ora» si ripropone dopo questo cammino
   MINUTI_GIORNO: 24 * 60,
+  // I primi incarichi di una Storia (richiesta dell'utente, 07/12/2026: «il primo incarico mandava a 3 ore di cammino»):
+  // tutti quelli della Veglia e i primi `errante` dopo l'investitura mandano a mete entro `entro` m in linea d'aria dal
+  // luogo dell'offerta (main.js cammino(): 8000 m ≈ «2 ore di cammino»). Senza una meta così vicina l'incarico non si
+  // offre; un carro da seguire non va oltre `entro` m di strada.
+  PRIMI: { errante: 3, entro: 8000 },
 
   rng: Math.random,
 
@@ -297,6 +302,28 @@ const Incarichi = {
     const finestra = Math.floor(giorno / (def.offerta.durata || 3));
     return this._caso(`${def.id}@${luogoId}#${finestra}`) < p;
   },
+  /** Siamo ancora ai primi incarichi della Storia (Veglia, o i primi PRIMI.errante chiusi dopo l'investitura)? */
+  primi(ctx) {
+    if (this.fase(ctx) === 'veglia') return true;
+    const fatti = this.chiusi.filter(c => c.esito !== 'annullato' && (this.def(c.id) || {}).fase === 'errante').length;
+    return fatti + this.attivi.filter(a => a.vicino && (this.def(a.id) || {}).fase === 'errante').length < this.PRIMI.errante;
+  },
+  /** Per i primi incarichi: tutte le mete dell'incarico (siti, covi, approdi, sedi, notizie) entro PRIMI.entro dal luogo. */
+  _meteVicine(def, ctx, luogo) {
+    const E = this.PRIMI.entro, vicino = (p) => !!p && Math.hypot(p.x - luogo.x, p.z - luogo.z) <= E;
+    for (const t of Object.values(def.tappe)) {
+      const d = t.dove;
+      if (d.sito && !vicino(ctx.trovaSito && ctx.trovaSito(d.sito, d.entro, luogo))) return false;
+      if (d.covo && !vicino(this.covoVicino(ctx, d.entro, luogo))) return false;
+      if (d.approdo === true && !vicino(this._approdo(ctx, d.entro, luogo))) return false;
+      if (d.notizia && !vicino(this._notiziaPer(def, ctx))) return false;
+      if (d.porta && d.luogo === 'alleato') { const a = this.chiPer(def, ctx).alleato; if (!a || !vicino(a.sede)) return false; }
+      if (d.porta && d.luogo === 'corteo') { const c = this.chiPer(def, ctx).corteo; if (!c || !vicino(c.a)) return false; }
+      if (d.porta && d.luogo === 'partenza' && ctx.partenza && !vicino(ctx.partenza)) return false;
+      if (d.carro && (d.carro.min || 0) > E) return false;
+    }
+    return true;
+  },
   /** L'incarico si può offrire adesso in ctx.luogo? */
   offribile(def, ctx) {
     if (def.arco || !def.offerta) return false;          // i capitoli d'arco non si offrono alle porte (avvia)
@@ -338,6 +365,7 @@ const Incarichi = {
       if (!sito) return false;
       if (t.dove.max && Math.hypot(sito.x - luogo.x, sito.z - luogo.z) > t.dove.max) return false;
     }
+    if (this.primi(ctx) && !this._meteVicine(def, ctx, luogo)) return false;
     return true;
   },
   /** Offerte a questa porta (ruolo) del luogo in ctx.luogo: al più OFFERTE_PER_LUOGO, le stesse per tutta la finestra. */
@@ -399,6 +427,7 @@ const Incarichi = {
       notizia: chi.notizia && { id: chi.notizia.id, tipo: chi.notizia.tipo, x: chi.notizia.x, z: chi.notizia.z,
         nomeLuogo: chi.notizia.nomeLuogo || null },
       inizio: ora, scade: def.scadenza && !def.arco ? ora + def.scadenza : null, legami: {}, dentro: {} };
+    if (!def.arco && this.primi(ctx)) ist.vicino = true;     // uno dei primi: mete vicine, carri entro PRIMI.entro
     for (const [tid, t] of Object.entries(def.tappe)) {
       if (t.dove.sito) { const s = ctx.trovaSito(t.dove.sito, t.dove.entro, luogo); ist.legami[tid] = { x: s.x, z: s.z, tipo: s.tipo, id: s.id }; }
       if (t.dove.covo) ist.legami[tid] = this.covoVicino(ctx, t.dove.entro, luogo);
@@ -485,7 +514,8 @@ const Incarichi = {
         // Anche un carro diretto a un incrocio (meta null): lì può cambiare strada, e la scorta finisce dove arriva.
         const c = (pos.carri || []).find(v => !v.trattenuto && v.verso
           && (v.distanza == null || v.distanza <= (t.dove.carro.entro || this.CARRO_VICINO))
-          && v.verso.metri >= (t.dove.carro.min || 0) && v.verso.metri <= (t.dove.carro.max || Infinity));
+          && v.verso.metri >= (t.dove.carro.min || 0)
+          && v.verso.metri <= Math.min(t.dove.carro.max || Infinity, a.vicino ? this.PRIMI.entro : Infinity));
         if (a.dentro[tid] === true) a.dentro[tid] = { x: pos.x, z: pos.z };
         const qui = a.dentro[tid];
         if (qui && Math.hypot(qui.x - pos.x, qui.z - pos.z) > this.RIPRESA_FUORI) a.dentro[tid] = false;

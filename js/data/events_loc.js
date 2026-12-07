@@ -862,6 +862,144 @@ Events.register({
   ],
 });
 
+// ─── kind 'scena', terzo giro (07/12/2026, richiesta dell'utente: «il mondo è troppo spoglio»): incontri lungo il
+// cammino. Contadini nei campi (il lavoro cambia con la parte della Luce), pastori e greggi, viandanti che chiedono
+// qualcosa. ctx.raccontaNotizia(chi) → testo di una notizia vera (main.js), o null: allora una battuta di ripiego.
+const _esParte = () => (typeof Calendar !== 'undefined' && Calendar.parte >= 0 && Calendar.parte < 4 ? Calendar.parte : 1);
+const _esVoce = (chi, ripiego) => (ctx) => {
+  const t = ctx.raccontaNotizia ? ctx.raccontaNotizia(chi) : null;
+  ctx.log(t ? `«${t}»` : ripiego);
+};
+const _esLavoro = [
+  { chi: 'Tre contadini spaccano le zolle gelate con la zappa, il fiato che fuma.', aiuto: 'Spaccare zolle con loro' },
+  { chi: 'Un contadino e suo figlio arano il campo; il bue si è piantato nel solco e non vuole saperne di andare avanti.', aiuto: 'Tirare il bue con loro' },
+  { chi: 'Una fila di mietitori avanza nel grano con le falci; le donne dietro legano i covoni.', aiuto: 'Prendere una falce e mietere un\'ora' },
+  { chi: 'Nel campo si raccolgono le ultime fave e si brucia la stoppia; un vecchio carica sacchi su un carretto sfondato.', aiuto: 'Caricare i sacchi sul carretto' },
+];
+
+Events.register({
+  id: 'scena.campi', kind: 'scena', where: { biomes: [1, 3, 11, 12] }, cooldown: 24,
+  condition: (ctx) => _esMomento(ctx, 'giorno'),
+  title: 'Gente nei campi',
+  text: () => _esLavoro[_esParte()].chi + ' Quando ti vedono si fermano, appoggiati agli attrezzi, e ti guardano passare.',
+  options: [
+    { text: () => _esLavoro[_esParte()].aiuto, effects: [{ type: 'forza', delta: -10 }, { type: 'tempo', minuti: 60 }, _ecCaso(0.6,
+      { testo: 'A lavoro finito ti dividono il pane con te, seduti sul bordo del campo.', effects: [_esDai('Pane e formaggio', 'Una pagnotta e un pezzo di formaggio vanno nello zaino.')] },
+      { testo: 'Ti ringraziano con una pacca sulla spalla e una sorsata d\'acqua fresca. Non hanno altro.', effects: [{ type: 'volonta', delta: 6 }] })],
+      reply: 'Dopo un po\' le mani si ricordano di essere state di un contadino, una volta.' },
+    { text: 'Chiedere che cosa si dice da queste parti', effects: [{ type: 'tempo', minuti: 15 }, _esVoce('un contadino', 'Il più vecchio si gratta la testa. «Qui si parla di pioggia e di grano, cavaliere. Il resto lo sanno al borgo.»')],
+      reply: 'Si avvicinano in due, il cappello in mano.' },
+    { text: 'Salutare e tirare dritto', effects: [], reply: 'Qualcuno risponde al saluto. Gli altri sono già tornati al lavoro.' },
+  ],
+});
+
+Events.register({
+  id: 'scena.pastore', kind: 'scena', where: { biomes: [1, 3, 4, 11, 12] }, cooldown: 32,
+  condition: (ctx) => _esMomento(ctx, 'giorno', 'sera'),
+  title: 'Il pastore',
+  text: 'Un gregge si sparpaglia sul pendio, i campanacci che suonano tutti insieme. Il pastore, appoggiato al bastone, ti viene incontro col cane alle calcagna. «Cavaliere! Stanotte ho sentito il lupo. Mi manca un agnello, laggiù nel fosso: andrei io, ma non posso lasciare le bestie.»',
+  options: [
+    { text: 'Scendere nel fosso a cercare l\'agnello', effects: [{ type: 'tempo', minuti: 45 }, _ecCaso(0.6,
+      { testo: 'L\'agnello è incastrato fra i rovi, che bela. Lo riporti in braccio: il pastore ti dà una forma di cacio avvolta in una foglia.', effects: [{ type: 'onore', delta: 1 }, _esDai('Pane e formaggio', 'Il cacio va nello zaino.')] },
+      { testo: 'Nel fosso c\'è il lupo, chino sull\'agnello. Ringhia, poi davanti alla spada se ne va fra i rovi. Dell\'agnello resta poco; il pastore si fa il segno della croce e ti ringrazia lo stesso.', effects: [{ type: 'forza', delta: -6 }, { type: 'volonta', delta: -3 }] })],
+      reply: 'Il pastore ti indica il punto col bastone.' },
+    { text: 'Restare un poco a parlare con lui', effects: [{ type: 'tempo', minuti: 20 }, _esVoce('il pastore', '«Quassù non arriva niente, cavaliere: solo il vento e le pecore. E i lupi.»')],
+      reply: 'Ti offre un sorso di latte dalla borraccia.' },
+    { text: 'Dirgli che non hai tempo', effects: [], reply: 'Annuisce, come chi è abituato a cavarsela da solo.' },
+  ],
+});
+
+Events.register({
+  id: 'scena.gregge', kind: 'scena', cooldown: 40,
+  condition: (ctx) => _esStrada(ctx) && _esMomento(ctx, 'giorno'),
+  title: 'Il gregge sulla strada',
+  text: 'La strada è un mare di lana: centinaia di pecore scendono verso la pianura, spinte da due ragazzi e da tre cani che abbaiano a tutto. Per passare ci vorrà un bel pezzo.',
+  options: [
+    { text: 'Aspettare che passino', effects: [{ type: 'tempo', minuti: 30 }, { type: 'volonta', delta: 4 }], reply: 'Ti siedi sul muretto. Uno dei ragazzi ti saluta col bastone.' },
+    { text: 'Aiutare i ragazzi a tenerle insieme', effects: [{ type: 'tempo', minuti: 40 }, { type: 'forza', delta: -6 }, _esVoce('un ragazzo del gregge', 'Il più grande ride: «Lo dirò a mio padre, che un cavaliere ci ha fatto da cane!»')],
+      reply: 'Fischi, braccia larghe, una pecora testarda da riprendere per la lana.' },
+    { text: 'Farti largo in mezzo al gregge', prereq: _esSella, prereqLabel: '(serve essere in sella)', effects: [{ type: 'onore', delta: -1 }],
+      reply: 'Le pecore si scansano belando, i ragazzi ti urlano dietro qualcosa che è meglio non capire.' },
+  ],
+});
+
+Events.register({
+  id: 'scena.viandante.strada', kind: 'scena', cooldown: 24,
+  condition: (ctx) => _esStrada(ctx) && _esMomento(ctx, 'giorno', 'sera'),
+  title: 'Un viandante',
+  text: 'Un uomo con un fagotto in spalla e le scarpe in mano, per non consumarle, ti ferma con un gesto. «Perdonate, cavaliere. Vado a cercare lavoro al borgo: è questa la strada giusta? E che aria tira, da dove venite?»',
+  options: [
+    { text: 'Indicargli la strada e scambiare due parole', effects: [{ type: 'tempo', minuti: 15 }, _esVoce('il viandante', '«Da dove vengo io? Da nessuna parte, cavaliere. È per questo che cammino.»')],
+      reply: 'Ti ringrazia, poi ti racconta anche lui quello che ha sentito per strada.' },
+    { text: 'Dargli una moneta per il pane', prereq: (ctx) => ctx.knight.oro >= 1, prereqLabel: '(serve 1 oro)',
+      effects: [{ type: 'oro', delta: -1 }, { type: 'onore', delta: 1 }], reply: '«Che Dio ve ne renda il doppio.» Si rimette le scarpe, quasi per rispetto.' },
+    { text: 'Rispondere in fretta e proseguire', effects: [], reply: 'Annuisce e riprende il cammino, scalzo.' },
+  ],
+});
+
+Events.register({
+  id: 'scena.viandante.fame', kind: 'scena', cooldown: 32,
+  condition: (ctx) => _esMomento(ctx, 'giorno', 'sera'),
+  title: 'La donna col bambino',
+  text: 'Seduta su una pietra al margine del sentiero, una donna culla un bambino che piange piano. «Non chiedo per me, cavaliere. Il piccolo non mangia da ieri. Andiamo da mia sorella, oltre la collina.»',
+  options: [
+    { text: 'Darle il tuo pane', prereq: _ecHa('Pane e formaggio'), prereqLabel: '(serve del pane)',
+      effects: [_ecTogli('Pane e formaggio'), { type: 'onore', delta: 1 }, { type: 'volonta', delta: 6 }],
+      reply: 'Lo spezza in due e ne dà subito un pezzo al bambino, che smette di piangere.' },
+    { text: 'Darle qualche moneta', prereq: (ctx) => ctx.knight.oro >= 2, prereqLabel: '(servono 2 oro)',
+      effects: [{ type: 'oro', delta: -2 }, { type: 'onore', delta: 1 }], reply: 'Le stringe nel pugno senza dire niente. Gli occhi dicono abbastanza.' },
+    { text: 'Indicarle il villaggio più vicino', effects: [{ type: 'volonta', delta: -3 }], reply: '«Grazie lo stesso», dice. E non si muove dalla pietra.' },
+  ],
+});
+
+Events.register({
+  id: 'scena.viandante.compagnia', kind: 'scena', cooldown: 48,
+  condition: (ctx) => _esStrada(ctx) && _esMomento(ctx, 'sera'),
+  title: 'Compagnia per la sera',
+  text: 'Un uomo di mezza età, mantello buono e bastone ferrato, accelera per mettersi al tuo passo. «Si fa buio, e da solo questa strada non mi piace. Vi dispiace se faccio un pezzo con voi? Pago in chiacchiere, e in una moneta all\'osteria.»',
+  options: [
+    { text: 'Accettare la compagnia', effects: [{ type: 'tempo', minuti: 30 }, _ecCaso(0.75,
+      { testo: 'È un merciaio che torna da una fiera. Chiacchiera senza sosta e al bivio ti mette in mano due monete. «Per la scorta.»', effects: [{ type: 'oro', delta: 2 }, { type: 'volonta', delta: 4 }] },
+      { testo: 'Al bivio ti saluta in fretta e sparisce fra gli alberi. Solo più tardi ti accorgi che la borsa è più leggera.', effects: [_ecPerdi('Mani svelte')] })],
+      reply: 'Cammina al tuo fianco, guardandosi intorno a ogni fruscio.' },
+    { text: 'Accettare, ma con la mano sulla borsa', effects: [{ type: 'tempo', minuti: 30 }, _esVoce('il compagno di strada', 'Parla poco e guarda molto. Al bivio ti saluta con un cenno.')],
+      reply: 'Se ne accorge, e sorride appena.' },
+    { text: 'Dirgli di trovarsi un\'altra scorta', effects: [], reply: '«Come volete.» Rallenta, e lo lasci indietro nella sera.' },
+  ],
+});
+
+Events.register({
+  id: 'scena.ambulante', kind: 'scena', cooldown: 40,
+  condition: (ctx) => _esStrada(ctx) && _esMomento(ctx, 'giorno'),
+  title: 'Il merciaio ambulante',
+  text: 'Un merciaio con la gerla carica fino al cielo si ferma all\'ombra di un albero. «Aghi, spago, acciarini, bende pulite, cavaliere! Roba da strada, a prezzo di strada. Più o meno.»',
+  options: [
+    { text: 'Comprare delle bende (3 oro)', prereq: (ctx) => ctx.knight.oro >= 3 && !ctx.knight.zainoPieno(), prereqLabel: '(servono 3 oro e posto nello zaino)',
+      effects: [{ type: 'oro', delta: -3 }, _esDai('Bende di lino', 'Le bende vanno nello zaino.')], reply: 'Le avvolge in un panno, con cura da farmacista.' },
+    { text: 'Comprare un acciarino (3 oro)', prereq: (ctx) => ctx.knight.oro >= 3 && !ctx.knight.zainoPieno(), prereqLabel: '(servono 3 oro e posto nello zaino)',
+      effects: [{ type: 'oro', delta: -3 }, _esDai('Acciarino e pietra focaia', 'L\'acciarino va nello zaino.')], reply: '«Accende anche con la legna bagnata. Quasi sempre.»' },
+    { text: 'Chiedergli le notizie che porta in giro', effects: [{ type: 'tempo', minuti: 15 }, _esVoce('il merciaio', '«Notizie? Il sale è caro dappertutto e i ladri anche. Il resto non lo so.»')],
+      reply: 'Chi gira coi suoi aghi sente tutto: si siede sulla gerla e comincia.' },
+    { text: 'Non comprare niente', effects: [], reply: '«Alla prossima, cavaliere. Io passo sempre di qui. Quasi sempre.»' },
+  ],
+});
+
+Events.register({
+  id: 'scena.carretto', kind: 'scena', cooldown: 40,
+  condition: (ctx) => _esStrada(ctx) && _esMomento(ctx, 'giorno', 'sera'),
+  title: 'Il carretto nel fango',
+  text: 'Un carretto di rape è affondato fino ai mozzi in una pozza, e la contadina che lo guida tira il mulo per la cavezza, imprecando a mezza voce. Il mulo non ci pensa nemmeno.',
+  options: [
+    { text: 'Spingere il carretto fuori dal fango', effects: [{ type: 'forza', delta: -12 }, { type: 'tempo', minuti: 30 }, _ecCaso(0.8,
+      { testo: 'Con un risucchio la ruota esce. La donna ti riempie le mani di rape e ti benedice due volte.', effects: [{ type: 'onore', delta: 1 }] },
+      { testo: 'La ruota esce, e tu finisci nel fango fino alle ginocchia. La donna non riesce a non ridere.', effects: [{ type: 'volonta', delta: -3 }] })],
+      reply: 'Spalla contro la sponda. Uno, due, tre.' },
+    { text: 'Attaccare il tuo cavallo davanti al mulo', prereq: _esSella, prereqLabel: '(serve essere in sella)',
+      effects: [{ type: 'tempo', minuti: 20 }, { type: 'onore', delta: 1 }], reply: 'Il cavallo tira, il mulo si vergogna e tira anche lui: il carretto esce al primo strappo.' },
+    { text: 'Passare oltre', effects: [], reply: 'Le imprecazioni ti accompagnano per un tratto.' },
+  ],
+});
+
 // ─── Porte della rocca (dopo #530): caserma, canile, falconiera, segrete, lavatoio, granaio, magazzino, cisterna ───────
 // kind 'porta' come gli altri: where.porte = il tipo dell'edificio (main.js: ruolo della porta = tipo, per PORTE_ROCCA).
 // ev.guida: l'usanza da spiegare la prima volta che l'evento esce (main.js, eventoCasualeAllaPorta).

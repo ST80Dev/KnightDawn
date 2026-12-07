@@ -3739,7 +3739,8 @@ function cercaIncontro(d) {
 // pausaMetri di cammino e pausaPassi di tempo (1/3 di Passo = un'ora); tra evento e incontro dopoIncontro metri di quiete,
 // nei due sensi. Stesse condizioni degli incontri (Storia, o Libera con gli incontri della prova), mai a riquadro aperto.
 // ctx.scena = { bioma, momento, vicinoStrada, strada: { d, classe }, inSella, x, z } per prereq, mostra ed effetti.
-const EVENTI_SCENA = { ogni: 500, prob: { giorno: 0.12, sera: 0.15, notte: 0.08 }, pausaMetri: 1500, pausaPassi: 1 / 3, dopoIncontro: 400 };
+// 07/12/2026 («il mondo è troppo spoglio»): più incontri di giorno e di sera (prima 0,12 e 0,15), stesse pause.
+const EVENTI_SCENA = { ogni: 500, prob: { giorno: 0.2, sera: 0.2, notte: 0.08 }, pausaMetri: 1500, pausaPassi: 1 / 3, dopoIncontro: 400 };
 let _evMetri = 0, _evQuiete = 0, _evUltimo = -Infinity;
 const tempoInPassi = () => Calendar.passiTotali + Calendar.frazione;
 /** Da contaPercorso, dopo cercaIncontro: `d` metri appena fatti. */
@@ -3769,7 +3770,8 @@ function apriEventoScena(x, z, momento = Combat.momento(Calendar.indiceNelGiorno
   _evQuiete = EVENTI_SCENA.pausaMetri;
   _incQuiete = Math.max(_incQuiete, EVENTI_SCENA.dopoIncontro);
   tasti.clear();
-  mostraEventoViaggio(ev, bioma, { scena });
+  // Chi si incontra per strada racconta le notizie di qui (eventi 'scena' con ctx.raccontaNotizia: contadini, viandanti).
+  mostraEventoViaggio(ev, bioma, { scena, raccontaNotizia: (chi) => raccontaNotizia(x, z, chi) });
   return true;
 }
 
