@@ -3187,8 +3187,12 @@ function spianaSottoStrade(carta, cx, cz, heights, fiume, lago, n, cell, half, s
  * `lato`: per il pendio trasversale, quota della maglia a carreggiata + banchina + `lato` m da ciascuna parte.
  * `scarto`: la cella si divide solo se la cella grossa sbaglia di più (m) in qualche vertice fine.
  */
+// `acqua` (segnalato dall'utente: su un torrente in pendenza «l'acqua sborda e forma onde in rilievo, più alte del terreno a
+// fianco»): sui torrenti ripidi la maglia da 7,8 m sbagliava fino a 10 m rispetto al pelo; il nastro d'acqua, al pelo o
+// appoggiato al terreno disegnato, galleggiava sopra la riva o ne seguiva le gobbe. Celle fini anche lungo i corsi dove la
+// maglia grossa si scosta dal pelo più di `scarto` m, su `largo` × semilarghezza + `fascia` m per lato.
 export const MAGLIA_FINE = { rampa: 3, N: 3, pendenza: Math.tan(30 * Math.PI / 180), fascia: 6, lato: 15, bordo: 2, scarto: 0.3,
-  scarpata: Math.tan(35 * Math.PI / 180) };
+  scarpata: Math.tan(35 * Math.PI / 180), acqua: { scarto: 1, largo: 1.4, fascia: 4 } };
 
 /** Banchina (m) di una strada del blocco dalla sua semilarghezza (stradeBlocco dà solo quella). */
 function banchinaDi(semi) {
@@ -3202,7 +3206,7 @@ function banchinaDi(semi) {
  * loro vertici fini). Restituisce null o { N, celle: Int32Array (indice r·(n−1)+c), mappa: Int32Array per cella (posto
  * in `celle`, −1 = grossa), h: Float32Array ((N+1)² quote per cella fine, riga per riga da nord) }.
  */
-function* celleFini(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, seed, esito) {
+function* celleFini(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, seed, esito, fiumi = []) {
   const F = MAGLIA_FINE, N = F.N, m = n - 1;
   const segna = new Uint8Array(m * m);
   const hq = (x, z) => {                               // quota della maglia grossa (triangoli come getHeight)
@@ -3240,6 +3244,23 @@ function* celleFini(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, 
         const i = r * n + c;
         if (!Number.isNaN(fiume[i]) || !Number.isNaN(fiume[i + 1]) || !Number.isNaN(fiume[i + n]) || !Number.isNaN(fiume[i + n + 1])
           || !Number.isNaN(lago[i]) || !Number.isNaN(lago[i + 1]) || !Number.isNaN(lago[i + n]) || !Number.isNaN(lago[i + n + 1])) continue;
+        segna[r * m + c] = 1; quante++;
+      }
+    }
+  }
+  // Torrenti dove la maglia grossa si scosta dal pelo (MAGLIA_FINE.acqua): qui le celle con l'acqua si dividono.
+  const FA = F.acqua;
+  for (const t of fiumi) {
+    for (let j = 0; j < t.length / 4; j++) {
+      const x = t[j * 4], z = t[j * 4 + 1], pelo = t[j * 4 + 2];
+      if (Math.abs(hq(x, z) - pelo) <= FA.scarto) continue;
+      const W = t[j * 4 + 3] * FA.largo + FA.fascia;
+      const c0 = Math.max(F.bordo, Math.floor((x - W + half) / cell)), c1 = Math.min(m - 1 - F.bordo, Math.floor((x + W + half) / cell));
+      const r0 = Math.max(F.bordo, Math.floor((z - W + half) / cell)), r1 = Math.min(m - 1 - F.bordo, Math.floor((z + W + half) / cell));
+      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+        if (segna[r * m + c]) continue;
+        const i = r * n + c;
+        if (!Number.isNaN(lago[i]) || !Number.isNaN(lago[i + 1]) || !Number.isNaN(lago[i + n]) || !Number.isNaN(lago[i + n + 1])) continue;
         segna[r * m + c] = 1; quante++;
       }
     }
@@ -3396,7 +3417,9 @@ export function* generaScenaAPezzi(carta, cx, cz) {
   const strade = stradeBlocco(carta, cx, cz, half, 2, quoteStrade, capiStrade);
   const vicinoStrada = spianaSottoStrade(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, quoteStrade);
   // Maglia fitta lungo le strade sui pendii ripidi (dopo il ripiano: gli angoli delle celle fini prendono la quota vera).
-  const fine = yield* celleFini(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, seed, esito);
+  // Tracciati dei fiumi nel blocco (coordinate locali, tagliati sul bordo): per il nastro d'acqua e le celle fini.
+  const tracciati = tracciatiFiumi(carta, cx, cz, half, true, Infinity, null, true);
+  const fine = yield* celleFini(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, seed, esito, tracciati);
   // Acqua delle paludi (chiazze): il livello dove c'è palude, NaN fuori e vicino alle strade (niente strade allagate).
   const palude = new Float32Array(n * n).fill(NaN);
   if (carta.paludi?.length) {
@@ -3412,8 +3435,6 @@ export function* generaScenaAPezzi(carta, cx, cz) {
     }
   }
   yield;
-  // Tracciati dei fiumi nel blocco (coordinate locali, tagliati sul bordo): per il nastro d'acqua.
-  const tracciati = tracciatiFiumi(carta, cx, cz, half, true, Infinity, null, true);
   const meta = {
     name: `mondo-${carta.seme}`, cols: n, rows: n, cellSize: cell, sizeMeters: SCENA.lato,
     source: `${carta.reale ? `reale (${carta.reale.titolo}${carta.rilievoFine?.tessere ? ', dettaglio 31,25 m' : ''})` : 'generato'}`
