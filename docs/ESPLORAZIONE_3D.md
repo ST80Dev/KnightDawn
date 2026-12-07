@@ -6539,3 +6539,15 @@ prima (per confronto).
 - Browser, stesso seme, con le strade a maglia fine (789 tracciati): 0→3 108→130 km (passi 31,3→38,7), 0→8 26→31 km,
   4→7 51→48 km. Le strade fini serpeggiano, quindi i viaggi lunghi si allungano fino a ~20 %. La prima ricerca costruisce
   il grafo in ~210 ms; poi 3–8 ms a viaggio.
+
+## Passaggio del fiume negli eventi (07/12/2026) — fatto, da provare
+
+Segnalato dall'utente: accettato il passaggio più a monte (2 ore) il tempo passava, ma il cavaliere restava sulla stessa
+riva. Nuovo effetto `{ type: 'attraversa' }` (`js/events.js`, descritto in `docs/EVENTS.md`), messo alle scelte che
+passano l'acqua. In `js/3d/main.js`, `attraversaAcqua` cerca su 32 raggi fino a 80 m il primo tratto bagnato (fiume o
+palude, largo al più 120 m; mare e laghi no) e il primo punto asciutto e libero da 3 a 18 m oltre la riva. Vince l'acqua
+più vicina, poi la più stretta e la più vicina alla direzione del cavaliere; poi `posizionaCavaliere` (posa sicura, cavallo).
+- Browser, seme 570549, fiume a 53250,72750: 6 prove su 6 dall'altra parte (12–27 m, 3,5–16 m d'acqua in mezzo), arrivo
+  asciutto e libero. Nessun errore.
+- Resta: la tappa del guado si apre ovunque fuori dai luoghi (`dove: { fuori: true }`), anche lontano dall'acqua; lì
+  il passaggio resta solo racconto.

@@ -283,6 +283,12 @@ Esempio (riposo alla locanda):
 Le azioni "gratuite" (osservare, chiacchierare in modo informale, leggere
 un'iscrizione) NON dichiarano `tempo`. Cliccarle non muove il calendario.
 
+**Passare un corso d'acqua (07/12/2026):** le scelte che nel racconto passano un fiume o un fosso (guadare, risalirlo fino
+a un passaggio) dichiarano anche `{ type: 'attraversa' }`. Nella Scena il cavaliere (col cavallo) finisce sulla sponda
+opposta del fiume più vicino, di fronte a dove era, su terreno asciutto e libero (`attraversaAcqua` in `js/3d/main.js`);
+senza fiume entro ~80 m, sulla Carta o in Node non fa nulla. Oggi: `travel.ponte_rotto` e la tappa del guado di
+`veglia.lettera`.
+
 `where` supporta più forme:
 - `{ biomes:[int] }` — travel
 - `'castle' | 'village' | 'keep'` — legacy struttura intera (fallback)
