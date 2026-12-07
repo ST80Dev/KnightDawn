@@ -6561,3 +6561,29 @@ prima (per confronto).
 - Browser, stesso seme, con le strade a maglia fine (789 tracciati): 0→3 108→130 km (passi 31,3→38,7), 0→8 26→31 km,
   4→7 51→48 km. Le strade fini serpeggiano, quindi i viaggi lunghi si allungano fino a ~20 %. La prima ricerca costruisce
   il grafo in ~210 ms; poi 3–8 ms a viaggio.
+
+## Un posto per i cavalli in ogni luogo (07/12/2026) — fatto, misurato, da provare
+
+Richiesta del cardine (la Veglia deve trovare dove lasciare il cavallo): dove il luogo non ha né stalla né scuderia nella
+rocca, la stalla del borgo si posa fra i garantiti (con fabbro e taverna, dopo la chiesa) e, se non entra, senza recinto,
+poi 10×6, 8×5 e infine un ricovero 6×4,5. `VERSIONE_GENERATORE` +`borghi-stalla-1`. `tools/verifica_edifici.js` esce con 1
+anche se manca un edificio della Veglia.
+
+Verifica (30 semi, 838 luoghi): luoghi senza posto per i cavalli 6 → 0; fabbro, taverna e guaritore mancanti 0;
+sovrapposizioni, edifici senza porta e porte chiuse 0; edifici nei borghi 64 637 (prima 64 643).
+
+## Tre segnalazioni della Veglia: loggia, edifici affondati, stoffe (07/12/2026) — fatto, misurato, da provare
+
+- **Loggia calpestabile**: il pavimento rialzato della loggia (`loggia()` del kit) entra fra le `rampe` del kit e
+  `quotaSuolo` del borgo lo legge (come la scalinata del palazzo nella rocca): il cavaliere cammina sul pavimento. Sul
+  pendio il lato a valle resta un gradone (a Wilfield 2 m): si entra dal lato a monte.
+- **Edifici affondati nella rocca**: due cause. (1) Case del borgo dentro la cinta della rocca, sotto il piano del
+  cortile (il borgo escludeva solo i vertici della rocca, cioè le torri): ora `lontanoDa` esclude l'interno della rocca e
+  una fascia di spessore + 2 m oltre la sua cinta (anche per i passaggi e `liberoAlberi`). (2) Con la quota data (rocca)
+  la soglia della porta seguiva il terreno naturale davanti, sotto il terrapieno: ora sta sul piano.
+- **Verifica**: `tools/verifica_edifici.js` conta anche le soglie sotto il suolo calpestabile (rocca, borgo, terreno,
+  oltre 0,1 m): Wilfield 16 → 0; sui 30 semi 0. Con `ELENCO=1` stampa i casi.
+- **Stoffe**: un solo parametro, `VENTO_STOFFA` (0,5 rad/s, ~1 onda ogni 12 s), per vessilli, pennoni, gonfaloni, drappi
+  alle mura e drappi del borgo; la forza del vento cambia in minuti, raffiche più lente e deboli.
+- `VERSIONE_GENERATORE` +`veglia-pavimenti-1`. Edifici nei borghi 64 637 → 63 011 (−2,5 %: le case che stavano dentro
+  la rocca).

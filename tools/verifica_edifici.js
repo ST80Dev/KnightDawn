@@ -13,7 +13,7 @@
 //     una cella visitata sta entro 1 m. Se una porta risulta chiusa, il luogo si rifà con la griglia di 0,25 m (i
 //     passaggi in diagonale larghi poco più del cavaliere sfuggono alla griglia grossa).
 // Conta anche gli edifici della Veglia nei borghi (stalla, taverna, fabbro, guaritore). Esce con 1 se c'è una
-// sovrapposizione, un edificio senza porta o una porta chiusa.
+// sovrapposizione, un edificio senza porta, una porta chiusa o un edificio della Veglia mancante.
 'use strict';
 const path = require('path');
 const { register } = require('node:module');
@@ -136,6 +136,11 @@ const R = 0.4;
       return false;
     })).map((e) => `${e.chi}@${e.porte[0].map(Math.round)}`);
   }
+  /** Porte con la soglia sotto il suolo calpestabile davanti (oltre 0,1 m): l'edificio sembra affondato. */
+  const interrate = (P, aBlocco, suoloDi) => P.filter((p) => p.cosa === 'corpo' && p.porta && p.yPorta !== undefined).flatMap((p) => {
+    const [x, z] = aBlocco(p.porta[0] + p.fp[0] * 0.6, p.porta[1] + p.fp[1] * 0.6), g = suoloDi(x, z);
+    return p.yPorta < g - 0.1 ? [`${p.chi}@${p.porta.map(Math.round)} −${(g - p.yPorta).toFixed(2)} m`] : [];
+  });
   const esamina = (P, ...resto) => {
     const edifici = porteDi(P);
     let c = chiuse(edifici, ...resto, 0.5);
@@ -144,12 +149,12 @@ const R = 0.4;
   };
 
   const VEGLIA = ['stalla', 'taverna', 'fabbro', 'guaritore'];
-  const tot = { luoghi: 0, sovrR: 0, sovrB: 0, senza: 0, chiuse: 0, edificiB: 0 }, mancano = {};
+  const tot = { luoghi: 0, sovrR: 0, sovrB: 0, senza: 0, chiuse: 0, interrate: 0, edificiB: 0 }, mancano = {};
   for (const seme of SEMI) {
     const t0 = performance.now();
     const carta = generaCarta(seme); S.fiumiFini(carta); aggiungiLuoghi(carta); S.terrenoBase(carta); aggiungiSiti(carta); aggiungiStrade(carta);
     completaSiti(carta); aggiungiNomi(carta); aggiungiTraghetti(carta); precalcolaStrade(carta); pianteVillaggi(carta);
-    const riga = { sovrR: 0, sovrB: 0, senza: 0, chiuse: 0 };
+    const riga = { sovrR: 0, sovrB: 0, senza: 0, chiuse: 0, interrate: 0 };
     for (const l of carta.luoghi) {
       if (!l.piani?.[0]?.poligono || l.tipo === 'monastero' || (SOLO !== null && l.id !== SOLO)) continue;
       const suolo = { getHeight: (x, z) => S.quotaFinale(carta, x + l.x, z + l.z) };
@@ -158,10 +163,16 @@ const R = 0.4;
       const b = l.piani.length > 1 ? createBorgo(suolo, l, 0, 0, r, cl, amb) : null;
       const O = r.ostacoli, er = esamina(r.misure.piante, r.poligono, O.spessore, O.scatole, O.cerchi, r.porta, () => r.piano);
       const eb = b && esamina(b.misure.piante, b.poligono, 1.4, b.scatole, [], b.porta, (u, v) => suolo.getHeight(...b.inBlocco(u, v)));
+      // Suolo calpestabile come in gioco (componiSuolo): rocca, poi borgo, poi terreno.
+      const suoloDi = (x, z) => r.quotaSuolo(x, z) ?? b?.quotaSuolo(x, z) ?? suolo.getHeight(x, z);
+      er.interrate = interrate(r.misure.piante, r.inBlocco, suoloDi);
+      if (eb) eb.interrate = interrate(b.misure.piante, b.inBlocco, suoloDi);
       tot.luoghi++;
       riga.sovrR += er.sovr.length; riga.sovrB += eb?.sovr.length ?? 0;
       riga.senza += er.senza.length + (eb?.senza.length ?? 0);
       riga.chiuse += (er.chiuse?.length ?? 1) + (eb ? eb.chiuse?.length ?? 1 : 0);
+      riga.interrate += er.interrate.length + (eb?.interrate.length ?? 0);
+      if (process.env.ELENCO && (er.interrate.length || eb?.interrate.length)) console.log(seme, l.id, l.nome, 'rocca', er.interrate, 'borgo', eb?.interrate);
       if (b) {
         tot.edificiB += eb.edifici;
         const tipi = new Set(b.edifici.map((e) => e.tipo)), cavalli = tipi.has('stalla') || r.edifici.some((e) => e.tipo === 'stalla' || e.tipo === 'scuderia');
@@ -173,11 +184,11 @@ const R = 0.4;
       if (SOLO !== null) console.log(JSON.stringify({ luogo: l.nome, classe: l.classe, rocca: er, borgo: eb }, null, 1));
     }
     for (const k in riga) tot[k] += riga[k];
-    console.log(`seme ${seme}: sovrapposizioni rocca ${riga.sovrR}, borgo ${riga.sovrB}; senza porta ${riga.senza}; porte chiuse ${riga.chiuse}` +
+    console.log(`seme ${seme}: sovrapposizioni rocca ${riga.sovrR}, borgo ${riga.sovrB}; senza porta ${riga.senza}; porte chiuse ${riga.chiuse}; soglie sotto il suolo ${riga.interrate}` +
       ` (${((performance.now() - t0) / 1000).toFixed(0)} s)`);
   }
   console.log(`Totale: ${tot.luoghi} luoghi; sovrapposizioni rocca ${tot.sovrR}, borgo ${tot.sovrB}; senza porta ${tot.senza};` +
-    ` porte chiuse ${tot.chiuse}; edifici nei borghi ${tot.edificiB}`);
+    ` porte chiuse ${tot.chiuse}; soglie sotto il suolo ${tot.interrate}; edifici nei borghi ${tot.edificiB}`);
   console.log('Veglia, mancanti (classe:edificio; stalla = né stalla né scuderia nel luogo):', JSON.stringify(mancano));
-  process.exit(tot.sovrR + tot.sovrB + tot.senza + tot.chiuse ? 1 : 0);
+  process.exit(tot.sovrR + tot.sovrB + tot.senza + tot.chiuse + Object.keys(mancano).length ? 1 : 0);
 })();

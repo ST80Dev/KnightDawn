@@ -683,17 +683,18 @@ const _materialiStendardo = new Map();
 let _materialeAsta = null;
 // Tempo condiviso da tutte le stoffe: lo aggiorna onBeforeRender della prima che si disegna (niente main.js).
 const UNIFORMI_STOFFA = { uTempoStoffa: { value: 0 } };
-// Ritmo della stoffa, tutto qui (segnalazione dell'utente, 06/12/2026: «vibrano troppo velocemente al vento»).
-// Stoffa pesante: con vento teso un'onda ogni ~2,5 s, in bonaccia ~7 s; raffiche che cambiano in 20–30 s.
+// Ritmo della stoffa, tutto qui (segnalazioni dell'utente, 06 e 07/12/2026: «vibrano troppo velocemente al vento»;
+// «un solo vento lento, uguale per tutti: basta far capire che sono stoffe»). Un solo parametro, VENTO_STOFFA (rad/s):
+// le onde di vessilli, pennoni, gonfaloni, drappi alle mura e drappi del borgo corrono tutte con questo ritmo, ~1 onda
+// ogni 12 s; il vento cambia forza lentamente (minuti). Le altre voci sono forme (quante onde, quanto larghe).
+const VENTO_STOFFA = 0.5;
 const STOFFA = {
-  vento: { lento: [0.021, 0.057], raffica: 0.22, peso: 0.12 },  // rad/s delle due onde lente del vento e delle raffiche
-  onde: { bonaccia: 0.9, teso: 2.5 },        // rad/s delle onde sul vessillo (dalla bonaccia al vento teso)
-  numero: { bonaccia: 3.2, teso: 4.0 },      // onde lungo la stoffa (rad dall'asta alla coda)
-  ampiezza: { bonaccia: 0.03, teso: 0.09 },  // × lunghezza della stoffa, al lembo libero
-  gonfalone: { onde: [0.6, 1.6], numero: 3.0, ampiezza: [0.02, 0.045], dondolo: 0.45 },
-  drappo: 0.35,                              // rad/s del drappo alle mura
-  // Drappo staccato dal muro su un braccio (facciate con cornici, 07/12/2026): pende con pieghe verticali, dondola piano.
-  staccato: { vento: 0.1, dondolo: 0.3, dondoloAmpiezza: 0.03, onde: [0.5, 1.2], ampiezza: [0.008, 0.02], pieghe: 0.04 },
+  vento: { lento: [0.021, 0.057], raffica: 0.05, peso: 0.08 },  // rad/s della forza del vento (lentissima)
+  numero: { bonaccia: 2.6, teso: 3.2 },      // onde lungo la stoffa (rad dall'asta alla coda)
+  ampiezza: { bonaccia: 0.025, teso: 0.06 }, // × lunghezza della stoffa, al lembo libero
+  gonfalone: { numero: 2.6, ampiezza: [0.015, 0.035] },
+  // Drappo staccato dal muro su un braccio (facciate con cornici, 07/12/2026): pende con pieghe verticali.
+  staccato: { vento: 0.1, dondoloAmpiezza: 0.03, ampiezza: [0.008, 0.02], pieghe: 0.04 },
 };
 const g3 = (x) => x.toFixed(3);              // numero per il GLSL
 const aggiornaTempoStoffa = () => { UNIFORMI_STOFFA.uTempoStoffa.value = (performance.now() / 1000) % 3600; };
@@ -714,7 +715,7 @@ vec3 kdStoffa(float s, float b) {
     float a0 = mix(0.16, 1.45, k) + (forma > 1.5 ? 0.06 : 0.0), c = (1.0 - k) * 0.55 + 0.12 + 0.001;
     float x = L * (cos(a0 - c * s) - cos(a0)) / c;
     float y = -L * (sin(a0) - sin(a0 - c * s)) / c;
-    float ph = s * mix(${g3(STOFFA.numero.bonaccia)}, ${g3(STOFFA.numero.teso)}, k) - t * mix(${g3(STOFFA.onde.bonaccia)}, ${g3(STOFFA.onde.teso)}, k) + fase + b * 0.6;
+    float ph = s * mix(${g3(STOFFA.numero.bonaccia)}, ${g3(STOFFA.numero.teso)}, k) - t * ${g3(VENTO_STOFFA)} + fase + b * 0.6;
     float am = L * mix(${g3(STOFFA.ampiezza.bonaccia)}, ${g3(STOFFA.ampiezza.teso)}, k) * pow(s, 0.75) + (1.0 - k) * 0.09 * s;
     float z = am * sin(ph) + (1.0 - k) * 0.05 * sin(b * 9.0 + s * 3.0 + fase);
     y += am * 0.3 * k * cos(ph);
@@ -722,21 +723,21 @@ vec3 kdStoffa(float s, float b) {
   }
   if (forma < 2.5) {
     // Gonfalone: pende dalla traversa (s in giù); il vento lo spinge indietro e lo fa ondeggiare.
-    float be = k * 0.42 * s + 0.05 * sin(t * ${g3(STOFFA.gonfalone.dondolo)} + fase);
-    float ph = s * ${g3(STOFFA.gonfalone.numero)} - t * mix(${g3(STOFFA.gonfalone.onde[0])}, ${g3(STOFFA.gonfalone.onde[1])}, k) + b * 1.5 + fase;
+    float be = k * 0.42 * s + 0.05 * sin(t * ${g3(VENTO_STOFFA)} + fase);
+    float ph = s * ${g3(STOFFA.gonfalone.numero)} - t * ${g3(VENTO_STOFFA)} + b * 1.5 + fase;
     float z = s * L * sin(be) + L * mix(${g3(STOFFA.gonfalone.ampiezza[0])}, ${g3(STOFFA.gonfalone.ampiezza[1])}, k) * s * sin(ph);
     return vec3((b - 0.5) * A, -s * L * cos(be), 0.14 + z);
   }
   if (forma > 3.5) {
     // Drappo su un braccio, staccato dal muro: pieghe verticali fisse, il vento lo scosta appena e lo fa dondolare.
-    float be = k * ${g3(STOFFA.staccato.vento)} * s + ${g3(STOFFA.staccato.dondoloAmpiezza)} * sin(t * ${g3(STOFFA.staccato.dondolo)} + fase);
-    float ph = s * 2.5 - t * mix(${g3(STOFFA.staccato.onde[0])}, ${g3(STOFFA.staccato.onde[1])}, k) + b * 1.2 + fase;
+    float be = k * ${g3(STOFFA.staccato.vento)} * s + ${g3(STOFFA.staccato.dondoloAmpiezza)} * sin(t * ${g3(VENTO_STOFFA)} + fase);
+    float ph = s * 2.5 - t * ${g3(VENTO_STOFFA)} + b * 1.2 + fase;
     float z = s * L * sin(be) + L * mix(${g3(STOFFA.staccato.ampiezza[0])}, ${g3(STOFFA.staccato.ampiezza[1])}, k) * s * sin(ph)
       + A * ${g3(STOFFA.staccato.pieghe)} * sin(b * 9.42 + fase) * (0.5 + 0.5 * s);
     return vec3((b - 0.5) * A, -s * L * cos(be), z);
   }
   // Drappo alle mura: appeso, quasi fermo; il fondo si scosta appena dal muro (mai dentro).
-  float z = s * s * (0.03 + 0.06 * k) * (0.6 + 0.4 * sin(t * ${g3(STOFFA.drappo)} + fase + b * 2.5));
+  float z = s * s * (0.03 + 0.06 * k) * (0.6 + 0.4 * sin(t * ${g3(VENTO_STOFFA)} + fase + b * 2.5));
   return vec3((b - 0.5) * A, -s * L, z);
 }
 vec2 kdSB(vec3 p) {               // il piano di base è 1×1: x lungo, y attraverso (in alto 0) o, ruotato, il contrario
