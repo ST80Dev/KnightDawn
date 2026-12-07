@@ -2318,12 +2318,19 @@ export function* creaVegetazioneAPezzi(pos, terrain = null, renderer = null, bud
 
 // ─── Alberi dentro le mura: spazio libero di rocche e borghi (js/mondo/vegetazione.js, alberiDentroMura) ───
 /**
- * Fonte di spazio libero per alberiDentroMura da una rocca o un borgo costruiti (coordinate del blocco), o null se il
- * luogo non esporta `liberoAlberi` (rocca3d.js, borgo3d.js).
+ * Fonte di spazio libero per alberiDentroMura da una rocca, un borgo o un villaggio costruiti (coordinate del blocco), o
+ * null se il luogo non esporta `liberoAlberi` (rocca3d.js, borgo3d.js, villaggio3d.js).
  */
 export function fonteAlberi(o, terrain) {
-  if (!o?.liberoAlberi || !o.poligono || !o.inBlocco) return null;
+  if (!o?.liberoAlberi) return null;
   const quota = (x, z) => o.quotaSuolo?.(x, z) ?? terrain.getHeight(x, z);
+  // Villaggi e ovili (villaggio3d.js): niente poligono, il paese sta entro `raggio` dal centro.
+  if (!o.poligono && o.centro && o.raggio) {
+    const { x, z } = o.centro, R = o.raggio, dentro = (X, Z) => (X - x) ** 2 + (Z - z) ** 2 <= R * R;
+    return { tipo: o.tipo === 'ovile' ? 'ovile' : 'villaggio', id: o.sito?.id ?? 0, quota, x0: x - R, x1: x + R, z0: z - R, z1: z + R,
+      libero: (X, Z) => (dentro(X, Z) ? o.liberoAlberi(X, Z) : 0) };
+  }
+  if (!o.poligono || !o.inBlocco) return null;
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const [u, v] of o.poligono) {
     const [x, z] = o.inBlocco(u, v);
