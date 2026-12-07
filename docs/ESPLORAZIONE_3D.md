@@ -6353,3 +6353,9 @@ su tutto il mondo (enorme, e gli interni di rocche e borghi si costruiscono al m
   controllo. Ora `posizionaAccanto` vuole un posto libero e raggiungibile (linea libera fino al cavaliere); se i posti
   vicini non vanno, cerca a spirale con otto orientamenti. In sella il cavaliere si posa dove c'è posto per il cavallo.
 - **Controllo dopo la posa** (`controllaPosa`): se qualcosa resta incastrato, ricerca da capo; i conti in `kd.pose`.
+
+**Passaggi (07/12/2026).** Segnalato dall'utente a Wilfield (78793,72492): un albero del borgo davanti alla porta della
+rocca. Il borgo non conosce il passaggio della porta della rocca (lì il suo `liberoAlberi` dava 4,5 m liberi). Ora nessun
+albero entra nelle capsule attorno a porte (±16 m lungo la normale, raggio 6 m), rampe e accessi (raggio 5 m) di tutti i
+luoghi del blocco (vegetazione3d.js `passaggiVietati`). Verifica in Node su 30 semi (`tools/verifica_alberi_mura.mjs`, rocche
+e borghi costruiti con una tela finta, ~70 s a seme): alberi nei passaggi 244 → 0, alberi in tutto 9 127 → 8 737.
