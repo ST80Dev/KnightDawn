@@ -540,6 +540,9 @@ function riposa() {
     // Fuoco del campo: con l'acciarino, all'aperto e con legna vicino (o accanto a un fuoco che arde già).
     const k = knight.stato, f = fuocoCampo?.f.acceso ? fuocoCampo : null;
     const alFuoco = f && Math.hypot(f.lx - k.x, f.lz - k.z) < FUOCO.vicino;
+    // Vicino a un fienile o a una grotta: il riparo (gratis, al coperto) prima del fuoco all'aperto.
+    const o = _origine(), rip = !alFuoco && nelMondo() ? riparoQui(o.cx + k.x, o.cz + k.z) : null;
+    if (rip) { apriRiparo(rip); return; }
     if (alFuoco || puoAccendere().ok) { apriFuoco(!alFuoco); return; }
     dormiAllAperto(false, puoAccendere().perche);
     return;
@@ -590,7 +593,7 @@ function ambienteAttesa() {
   const covo = typeof Seguito !== 'undefined' && (Seguito.covi ?? []).some((c) => !c.ostile && c.sito && Math.hypot(c.sito.x - x, c.sito.z - z) < R);
   const fuoco = !!(fuocoCampo?.f.acceso && Math.hypot(fuocoCampo.lx - k.x, fuocoCampo.lz - k.z) < FUOCO.vicino);
   distanzaStrada(carta, x, z, _sullaStradaInc);
-  return { riparo: luogo || capanna || covo, sicuro: luogo || covo, fuoco, freddo: FUOCO.freddi.has(biomaQui()),
+  return { riparo: luogo || capanna || covo || !!riparoQui(x, z), sicuro: luogo || covo, fuoco, freddo: FUOCO.freddi.has(biomaQui()),
     strada: _sullaStradaInc.d < ATTESA_GIOCO.strada, incontri: incontriAttivi(), x, z };
 }
 /** T tenuto o premuto due volte: quanto attendere. */
@@ -813,6 +816,62 @@ function apriCapanna(e, righe = []) {
     nota: `${Calendar.oraCanonica()} · ${Knight.oro} oro · zaino ${Knight.zaino.length}/${Knight.postiZaino()}`,
     righe, opzioni,
   });
+}
+// ─── Ripari lungo le strade: fienile e grotta (logica e testi in js/data/events_poi.js: Riparo) ─────────────────
+// E alla porta del fienile (edificio di CASE) o R di sera vicino a un fienile o a una grotta: la carta del riparo, con
+// «Dormire qui fino a Prima» (da Vespri; di giorno in elenco con l'avviso, come le porte del borgo) e la sosta.
+const RIPARI_SONNO = ['fienile', 'grotta'];
+/** Il riparo (sito fienile o grotta) entro ATTESA_GIOCO.riparo m dal punto del mondo, o null. */
+function riparoQui(x, z) {
+  if (typeof Riparo === 'undefined' || !carta?.siti) return null;
+  let meglio = null, dm = ATTESA_GIOCO.riparo;
+  for (const s of carta.siti) if (RIPARI_SONNO.includes(s.tipo)) { const d = Math.hypot(s.x - x, s.z - z); if (d < dm) { dm = d; meglio = s; } }
+  return meglio;
+}
+function apriRiparo(sito, righe = []) {
+  const T = Riparo.TIPI[sito.tipo], sera = seraONotte();
+  cartaCronista.mostra({
+    titolo: nomeCompleto(sito) ? `${T.nome}, presso ${nomeCompleto(sito)}` : T.nome,
+    testo: T.testo,
+    nota: `${Calendar.oraCanonica()} · ${Knight.oro} oro · Forza ${Math.ceil(Knight.forza.cur)} · Salute ${Math.ceil(Knight.salute.cur)}`,
+    righe,
+    opzioni: [
+      { testo: 'Dormire qui fino a Prima', disponibile: sera, etichetta: '(da Vespri)', scegli: () => dormiNelRiparo(sito.tipo) },
+      { testo: 'Riposare un poco al riparo', disponibile: !sera && Knight.forza.cur < Knight.forza.max, etichetta: sera ? 'È sera: meglio dormire' : 'Sei riposato',
+        scegli: () => {
+          const stato = istantanea();
+          Calendar.avanza(VIAGGIO.PASSI_SOSTA); Knight.riposaPassi(VIAGGIO.PASSI_SOSTA); salvaOra();
+          raccontaAzione({ titolo: 'Una sosta al riparo', frasi: ['Ti siedi all\'asciutto, la schiena contro la parete.', 'Il tempo passa lento; il fiato torna.'],
+            prima: stato, dopo: istantanea() }).then(() => cartaCronista.chiudi());
+        } },
+      ESCI,
+    ],
+  });
+}
+/** Notte nel riparo fino a Prima: gratis, al coperto (niente gelo né incontri all'aperto), ristoro poco; di rado guai. */
+function dormiNelRiparo(tipo) {
+  const T = Riparo.TIPI[tipo], prima = Knight.forza.cur, primaSalute = Knight.salute.cur, stato = istantanea();
+  const passi = Calendar.avanzaFinoA(0);
+  Knight.riposaPassi(passi);
+  const p = controllaGiornata();
+  if (p.digiuno) Knight.forza.cur = prima;
+  Knight.forza.cur = Math.min(Knight.forza.max, Knight.forza.cur + T.ristoro.forza);
+  Knight.salute.cur = Math.min(Knight.salute.max, Knight.salute.cur + T.ristoro.salute);
+  const finita = Knight.controllaTorcia(adessoPassi());
+  if (finita) p.testi.push(finita);
+  seguito3d.dopoSonno(primaSalute);                       // G5: il seguito dorme con te
+  const guaio = Riparo.notte(tipo), frasi = [...T.sera, ...p.testi];
+  let bestia = null;
+  if (guaio === 'furto') frasi.push(Capanna.ruba(Knight));
+  else if (guaio === 'brigante' || guaio === 'animale') {
+    const b = Enemies.get(guaio === 'brigante' ? 'banditi.affamato' : Riparo.animale(tipo));
+    bestia = { ...b, incontro: guaio === 'brigante' ? b.incontro : `Nel cuore della notte un rumore ti sveglia: ${b.nome.toLowerCase()} ha trovato il tuo riparo.` };
+    frasi.push('Nel cuore della notte un rumore ti sveglia di colpo.');
+  } else frasi.push(T.bene);
+  messaggio(`Dormi ${T.dove} fino a Prima (${_ore(passi)})${_guadagno(prima)}`);
+  salvaOra();
+  raccontaAzione({ titolo: `Una notte ${T.dove}`, frasi, prima: stato, dopo: istantanea() })
+    .then(() => { if (bestia) combattiIncontro(bestia, -1); else cartaCronista.chiudi(); });
 }
 /** Notte nella capanna fino a Prima: al coperto (niente gelo), ristoro buono; da ospite anche un pasto. Di rado guai. */
 function dormiInCapanna(ospite) {
@@ -2597,6 +2656,11 @@ function apriCronista(e, luogo = null) {
   edificioAperto = e.tipo ?? null;
   if (!cartaCronista.aperta) cartaCronista.segna(segnoDiEdificio(e.tipo));   // il segno della porta nell'intestazione
   if (e.tipo === 'capanna' && typeof Capanna !== 'undefined') { apriCapanna(e); return; }
+  // La porta del fienile lungo la strada (edificio 'fienile' di un sito 'fienile'): la carta del riparo.
+  if (typeof Riparo !== 'undefined' && (e.sito?.tipo === 'fienile' || e.tipo === 'fienile' && !luogo)) {
+    const sito = e.sito ?? riparoQui(scenaAttuale.cx + knight.stato.x, scenaAttuale.cz + knight.stato.z);
+    if (sito && Riparo.TIPI[sito.tipo]) { apriRiparo(sito); return; }
+  }
   // Conoscenza politica: a ogni porta di villaggio, borgo o monastero si sa di chi sono le terre.
   if (politicaAttiva()) {
     sappiDaChiCiVive();

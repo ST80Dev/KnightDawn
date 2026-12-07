@@ -924,6 +924,19 @@ function riposo() {
     }
   }
   console.log('Riposo: ' + posti.length + ' porte provate di giorno, a Vespri e di notte');
+  // Ripari lungo le strade (Riparo, events_poi.js): gratis, ma meno della capanna (e della taverna); guai rari; nemici veri.
+  const Rp = G('Riparo'), Cp = G('Capanna');
+  for (const [tipo, T] of Object.entries(Rp.TIPI)) {
+    const n = T.notte.furto + T.notte.brigante + T.notte.animale;
+    if (!(n > 0 && n <= 0.15)) err('riparo.' + tipo, `guai nella notte ${Math.round(n * 100)} % (fra 1 e 15 %)`);
+    if (T.ristoro.forza > Cp.P.ristoro.forza || T.ristoro.salute > Cp.P.ristoro.salute) err('riparo.' + tipo, 'riposa più della capanna');
+    for (const a of T.animali) if (!Enemies.get(a)) err('riparo.' + tipo, `nemico sconosciuto: ${a}`);
+    const conti = { quieta: 0, furto: 0, brigante: 0, animale: 0 };
+    for (let i = 0; i < 4000; i++) conti[Rp.notte(tipo)]++;
+    if (Math.abs(conti.quieta / 4000 - (1 - n)) > 0.03) err('riparo.' + tipo, 'notte: frequenze sbagliate');
+    if (!T.nome || !T.dove || !T.testo || !T.bene || !(T.sera || []).length) err('riparo.' + tipo, 'testi mancanti');
+  }
+  console.log('Ripari: ' + Object.keys(Rp.TIPI).join(', '));
 }
 
 // Mercato vivo (js/data/mercato.js): merci esistenti, frasi per ogni banco, segnaposti noti, fattori sensati.
