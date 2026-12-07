@@ -669,3 +669,24 @@ guerra della casata e notizia.
 | `porta.granaio.gatti` | granaio | — | riposare (Forza +4); uscire |
 | `porta.magazzino.conti` | magazzino | — | contare (Volontà −4, 2 oro); no |
 | `porta.cisterna.acqua` | cisterna | — | bere (Forza +5, Volontà +2); proseguire |
+
+### Oggetti degli incarichi nello zaino (7/12/2026)
+
+`def.oggetto` entra nello zaino all'accettazione; `tappa.prende` (nome o null) arrivando alla tappa; `oggetto` su una
+scelta o un ramo di `caso` lo sostituisce. Esce sempre alla chiusura (riuscito, fallito, rinuncia, annullato). Non è nel
+catalogo: non si vende né si usa; il diario lo segna «per l'incarico …» (`Incarichi.oggettoDi`). Verifica: sezione 2.
+
+| Incarico | Oggetto |
+|---|---|
+| veglia.fagotto | Fagotto della vedova (all'accettazione) |
+| veglia.lettera | Lettera del cappellano → Risposta per il cappellano (tappa risposta) |
+| veglia.borsellino | Borsellino del mercante (tappa restituito) |
+| errante.dispaccio | Dispaccio sigillato; consegnato alla torre o venduto |
+| errante.lettera | Lettera sigillata; consegnata all'alleata |
+| errante.reliquia | Reliquiario d'argento (tappa scelta) |
+| errante.capitano | Cassetta del capitano (tappa cassa) |
+| errante.battaglia | Anello col giglio (tappa trovato) |
+| errante.carestia | Sacchi di grano dei frati (tappa strada) |
+| errante.debito | Dodici monete del mugnaio (tappa consegna) |
+| errante.tributo | Tributo del villaggio (tappe riscosso, meta) |
+| errante.erbe | Erbe per il guaritore (alla prima erba raccolta, non dopo uno scontro) |

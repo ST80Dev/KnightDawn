@@ -16,6 +16,7 @@ import { quotaFinale, livelloLago, percorsiFiumi } from '../mondo/scena.js';
 import { percorsiStrade, STRADE } from '../mondo/strade.js';
 import { derivaSeme } from '../mondo/rumore.js';
 import { ACQUA } from '../mondo/carta.js';
+import { SEGNI, segnoDiEdificio } from './interfaccia.js';
 import {
   disegnaRilievo, coloreNaturale, segnoSito, tinta, LUCE, LAGO, MARE_BASSO, MARE_FONDO, COLORE_FIUME,
   COLORE_STRADA, COLORE_SENTIERO, STILE_STRADE, STRADE_ZOOM, COLORE_CAVALIERE, CLASSI_ROCCA, TIPI_LUOGO,
@@ -61,63 +62,34 @@ export const PIANTA = {
     viaBordo: '#8a6a3a', piazza: '#efd9a4', rampa: '#7a6040', segno: '#fbf4e2', bordoSegno: '#5a4630', glifo: '#3c2a18',
     meta: '#d8a828', testo: '#3c2a18' },
 };
-/** Categoria del segno di un edificio (tipo di edifici3d.js): [glifo, nome nella legenda]. */
-export const SEGNI_EDIFICI = {
-  stalla: ['ferro', 'Stalla'], scuderia: ['ferro', 'Stalla'],
-  taverna: ['boccale', 'Taverna'], foresteria: ['boccale', 'Foresteria'],
-  fabbro: ['incudine', 'Fabbro'],
-  cappella: ['croce', 'Cappella o chiesa'], chiesa: ['croce', 'Cappella o chiesa'],
-  salaArmi: ['spade', 'Sala d\'armi'], armeria: ['spade', 'Sala d\'armi'], caserma: ['spade', 'Guarnigione'],
-  guaritore: ['ampolla', 'Guaritore'], infermeria: ['ampolla', 'Guaritore'],
-  palazzetto: ['corona', 'Palazzo'], palazzoMinore: ['corona', 'Palazzo'], palazzo: ['corona', 'Palazzo'], palazzoMaggiore: ['corona', 'Palazzo'],
-  loggia: ['bilancia', 'Mercato'], loggiaGrande: ['bilancia', 'Mercato'], mercato: ['bilancia', 'Mercato'],
-  pozzo: ['pozzo', 'Pozzo'], cisterna: ['pozzo', 'Pozzo'],
+// Segni degli edifici: il vocabolario unico del gioco (interfaccia.js, SEGNI e segnoDiEdificio; tracciati 24×24).
+// Nella legenda, il nome di ogni segno.
+const NOMI_SEGNI = {
+  ferro: 'Stalla', boccale: 'Taverna o foresteria', incudine: 'Fabbro', croce: 'Cappella o chiesa', spade: 'Armi e guardie',
+  ampolla: 'Guaritore', corona: 'Palazzo', bilancia: 'Mercato', pozzo: 'Pozzo', monastero: 'Vita del monastero',
+  mulino: 'Mulino', canile: 'Canile', falconiera: 'Falconiera', segrete: 'Segrete', capanna: 'Capanna', porta: 'Altre porte',
 };
-const segnoDi = (tipo) => SEGNI_EDIFICI[tipo] ?? ['punto', 'Altro'];
-/** Il segno di un edificio: dischetto chiaro bordato con il glifo (a vettori), raggio m px. */
+const segnoDi = (tipo) => { const g = segnoDiEdificio(tipo); return [g, NOMI_SEGNI[g] ?? 'Altre porte']; };
+const _tracciati = new Map();                 // nome → [Path2D del tratto, Path2D pieno] (fatti una volta)
+function tracciati(nome) {
+  if (!_tracciati.has(nome)) {
+    const [t, p] = SEGNI[nome] ?? SEGNI.porta;
+    _tracciati.set(nome, [t ? new Path2D(t) : null, p ? new Path2D(p) : null]);
+  }
+  return _tracciati.get(nome);
+}
+/** Il segno di un edificio: dischetto chiaro bordato con il segno del gioco (SEGNI), raggio m px. */
 export function segnoEdificio(g, glifo, x, y, m, dpr = 1) {
   const C = PIANTA.colori;
   g.save();
   g.fillStyle = C.segno; g.strokeStyle = C.bordoSegno; g.lineWidth = 1.2 * dpr;
   g.beginPath(); g.arc(x, y, m, 0, Math.PI * 2); g.fill(); g.stroke();
-  g.strokeStyle = g.fillStyle = C.glifo; g.lineWidth = Math.max(1, m * 0.16); g.lineCap = 'round'; g.lineJoin = 'round';
-  const k = m * 0.55;
-  g.beginPath();
-  switch (glifo) {
-    case 'ferro':                                   // ferro di cavallo: U aperta in basso
-      g.arc(x, y - k * 0.1, k * 0.75, Math.PI * 0.9, Math.PI * 2.1); g.moveTo(x - k * 0.7, y + 0.1 * k); g.lineTo(x - k * 0.7, y + k * 0.8);
-      g.moveTo(x + k * 0.7, y + 0.1 * k); g.lineTo(x + k * 0.7, y + k * 0.8); g.stroke(); break;
-    case 'boccale':                                 // boccale col manico
-      g.rect(x - k * 0.6, y - k * 0.7, k * 0.9, k * 1.5); g.moveTo(x + k * 0.3, y - k * 0.4);
-      g.quadraticCurveTo(x + k * 1.0, y - k * 0.4, x + k * 0.3, y + k * 0.4); g.stroke(); break;
-    case 'incudine':                                // incudine: piano col corno e il ceppo
-      g.moveTo(x - k, y - k * 0.4); g.lineTo(x + k * 0.6, y - k * 0.4); g.lineTo(x + k * 0.3, y); g.lineTo(x - k * 0.5, y);
-      g.closePath(); g.fill(); g.beginPath(); g.moveTo(x - k * 0.15, y); g.lineTo(x - k * 0.15, y + k * 0.7);
-      g.moveTo(x - k * 0.6, y + k * 0.75); g.lineTo(x + k * 0.3, y + k * 0.75); g.stroke(); break;
-    case 'croce':
-      g.moveTo(x, y - k); g.lineTo(x, y + k); g.moveTo(x - k * 0.6, y - k * 0.3); g.lineTo(x + k * 0.6, y - k * 0.3); g.stroke(); break;
-    case 'spade':                                   // spade incrociate
-      g.moveTo(x - k * 0.8, y + k * 0.8); g.lineTo(x + k * 0.8, y - k * 0.8); g.moveTo(x + k * 0.8, y + k * 0.8); g.lineTo(x - k * 0.8, y - k * 0.8);
-      g.moveTo(x - k * 0.75, y + k * 0.3); g.lineTo(x - k * 0.3, y + k * 0.75); g.moveTo(x + k * 0.75, y + k * 0.3); g.lineTo(x + k * 0.3, y + k * 0.75);
-      g.stroke(); break;
-    case 'ampolla':                                 // ampolla: collo e pancia
-      g.moveTo(x - k * 0.2, y - k); g.lineTo(x + k * 0.2, y - k); g.moveTo(x - k * 0.15, y - k); g.lineTo(x - k * 0.15, y - k * 0.3);
-      g.moveTo(x + k * 0.15, y - k); g.lineTo(x + k * 0.15, y - k * 0.3); g.stroke();
-      g.beginPath(); g.arc(x, y + k * 0.25, k * 0.6, 0, Math.PI * 2); g.fill(); break;
-    case 'corona':
-      g.moveTo(x - k * 0.8, y + k * 0.5); g.lineTo(x - k * 0.8, y - k * 0.5); g.lineTo(x - k * 0.4, y); g.lineTo(x, y - k * 0.7);
-      g.lineTo(x + k * 0.4, y); g.lineTo(x + k * 0.8, y - k * 0.5); g.lineTo(x + k * 0.8, y + k * 0.5); g.closePath(); g.fill(); break;
-    case 'bilancia':                                // bilancia: asta, giogo e due piatti
-      g.moveTo(x, y - k * 0.8); g.lineTo(x, y + k * 0.8); g.moveTo(x - k * 0.4, y + k * 0.8); g.lineTo(x + k * 0.4, y + k * 0.8);
-      g.moveTo(x - k * 0.85, y - k * 0.5); g.lineTo(x + k * 0.85, y - k * 0.5); g.stroke();
-      for (const sx of [-1, 1]) { g.beginPath(); g.arc(x + sx * k * 0.65, y - k * 0.05, k * 0.3, 0, Math.PI); g.fill(); }
-      break;
-    case 'pozzo':                                   // pozzo: anello e il secchio sopra
-      g.arc(x, y + k * 0.15, k * 0.6, 0, Math.PI * 2); g.moveTo(x - k * 0.8, y - k * 0.75); g.lineTo(x + k * 0.8, y - k * 0.75);
-      g.stroke(); g.beginPath(); g.rect(x - k * 0.2, y - k * 0.6, k * 0.4, k * 0.35); g.fill(); break;
-    default:
-      g.arc(x, y, k * 0.35, 0, Math.PI * 2); g.fill();
-  }
+  const [tratto, pieno] = tracciati(glifo), k = m * 1.45 / 24;   // il riquadro 24×24 dentro il dischetto
+  g.translate(x - 12 * k, y - 12 * k); g.scale(k, k);
+  g.strokeStyle = g.fillStyle = C.glifo; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.lineWidth = Math.max(1.75, 1.1 * dpr / k);
+  if (pieno) g.fill(pieno);
+  if (tratto) g.stroke(tratto);
   g.restore();
 }
 /** Rombo dorato della meta dell'incarico, centrato in (x, y). */

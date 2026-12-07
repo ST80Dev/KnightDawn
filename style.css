@@ -393,7 +393,7 @@ html, body {
 
 :root {
   --kd-oro: #d9b25a; --kd-oro-chiaro: #f3d98c; --kd-oro-scuro: #8a6424;
-  --kd-inchiostro: #2e1c0c; --kd-rubrica: #7a1f12; --kd-sbiadito: #6e5534;
+  --kd-inchiostro: #2e1c0c; --kd-rubrica: #7a1f12; --kd-sbiadito: #5a4226;
   --kd-legno: linear-gradient(180deg, rgba(58, 34, 14, .94), rgba(28, 15, 6, .94));
   --kd-testo: 'EB Garamond', Georgia, 'Times New Roman', serif;
   --kd-titolo: 'Cinzel', Georgia, serif;
@@ -442,6 +442,16 @@ html, body {
 .carta-cronista .righe div::before { content: '❧ '; color: var(--kd-rubrica); font-style: normal; }
 .carta-cronista .nota { clear: both; font: 400 13px var(--kd-titolo); letter-spacing: .08em; color: #4a2f14; text-align: center; margin: 4px 0 12px; }
 .carta-cronista .scelte { clear: both; display: block; border-top: 1px solid rgba(110, 70, 20, .55); }
+/* Segni del gioco (interfaccia.js SEGNI): a inchiostro, a vettori; il luogo o la persona accanto al titolo, il tipo accanto
+   a ogni scelta (spento se la scelta non c'è). */
+.segno { flex: none; width: 21px; height: 21px; align-self: center; }
+.segno .l { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.segno .p { fill: currentColor; }
+.segno.t-inchiostro { color: #3c2a18; } .segno.t-rubrica { color: #7a1f12; } .segno.t-oro { color: #8f6416; }
+.carta-cronista .scelte button:disabled .segno { opacity: .38; }
+.segno-luogo { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; margin-right: 12px; vertical-align: -9px;
+  border-radius: 50%; background: #fbf4e2; border: 1.5px solid #5a4630; box-shadow: inset 0 0 0 3px rgba(90, 70, 48, .12); }
+.segno.grande { width: 27px; height: 27px; }
 .carta-cronista .scelte button {
   display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 7px 8px; text-align: left; cursor: pointer;
   font: 18px var(--kd-testo); color: var(--kd-inchiostro); background: none; border: 0; border-bottom: 1px solid rgba(110, 70, 20, .55);
@@ -466,7 +476,7 @@ html, body {
 .foglio.lettera .scritto { padding: 28px 36px 96px; font: 19px/1.4 Fondamento, var(--kd-testo); }
 .foglio.lettera .a { font-size: 17px; margin-bottom: 8px; }
 .foglio.lettera .firma { text-align: right; margin-top: 8px; }
-.foglio .quando { font: italic 13.5px var(--kd-testo); color: #5a3c1c; margin-top: 10px; }
+.foglio .quando { font: italic 14.5px var(--kd-testo); color: #4a2f14; margin-top: 10px; }
 .foglio.bando { width: 460px; }
 .foglio.bando .scritto { padding: 34px 40px 92px; font: 17px/1.45 var(--kd-testo); text-align: justify; }
 .foglio.bando .t { font: 700 30px var(--kd-titolo); letter-spacing: .25em; color: var(--kd-rubrica); text-align: center; }
@@ -594,34 +604,72 @@ html, body {
 #menu-avvio .racconto-pref { margin-left: 8px; }
 #menu-avvio .impostazioni .riga { margin-bottom: 0; }
 
-/* ── Avvisi in alto a sinistra (js/3d/avvisi.js): linguette e due strisce da piccione viaggiatore ── */
-.avvisi { position: fixed; top: 8px; left: 8px; width: 780px; z-index: 8; font-family: var(--kd-testo); }
+/* ── Avvisi a sinistra (js/3d/avvisi.js): pagina di libro con segnalibri; compattata in alto ── */
+.avvisi { position: fixed; top: 14px; left: 16px; z-index: 8; font-family: var(--kd-testo); color: #3a2612; }
 .avvisi[hidden] { display: none; }
-.avvisi .linguette { display: flex; gap: 4px; margin-left: 10px; align-items: flex-end; }
-.avvisi .linguette button { position: relative; cursor: pointer; font: 600 12px var(--kd-titolo); letter-spacing: .07em; color: #f3d98c;
-  padding: 4px 12px 3px; background: var(--kd-legno); border: 1px solid var(--kd-oro-scuro); border-bottom: 0; border-radius: 0;
-  box-shadow: inset 0 0 0 1px rgba(243, 217, 140, .15); }
-.avvisi .linguette button:hover, .avvisi .linguette button:focus-visible { color: #fff3cf; background: linear-gradient(180deg, #7a3418, #4a1c0c); outline: none; }
-.avvisi .linguette button.nuovo::after, .scrittoio .sezioni button.nuovo::after { content: ''; position: absolute; right: -3px; top: -3px;
+.avvisi .libro { display: none; align-items: flex-start; }
+.avvisi.aperto .libro { display: flex; }
+.avvisi.aperto .ridotto { display: none; }
+.avvisi .pagina { width: 420px; max-height: 75vh; box-sizing: border-box; display: flex; flex-direction: column;
+  background: linear-gradient(90deg, #d9c597 0%, #f1e3bf 8%, #f4e8c8 60%, #ead9b0 100%); border: 1px solid #7a5a2a;
+  border-left: 10px solid #4a1c0c; border-radius: 2px 6px 6px 2px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .55), inset 0 0 40px rgba(120, 80, 30, .25); }
+.avvisi .testa { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px 9px 22px;
+  border-bottom: 1px solid rgba(122, 90, 42, .45); }
+.avvisi .testa .sez { font: 700 13px var(--kd-titolo); letter-spacing: .14em; text-transform: uppercase; color: var(--kd-rubrica); }
+.avvisi .testa .quando { font: italic 14px var(--kd-testo); color: #5a4226; }
+.avvisi .compatta, .avvisi .riapri { flex: none; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; cursor: pointer;
+  border: 1px solid #7a5a2a; border-radius: 3px; background: #4a1c0c; color: #f3d98c; }
+.avvisi .compatta:hover, .avvisi .riapri:hover { background: #6a2a12; color: #fff3cf; }
+.avvisi .principale { padding: 14px 22px 12px 24px; border-bottom: 1px dashed rgba(122, 90, 42, .5); }
+.avvisi .principale p { margin: 0; font: 20px/1.35 Fondamento, var(--kd-testo); color: #2e1d0c; }
+.avvisi p b { font-weight: 600; color: var(--kd-rubrica); }
+.avvisi .principale p.vuota { font-style: italic; font-size: 17px; color: #5a4226; }
+.avvisi .titoletto { padding: 9px 22px 3px 24px; font: 600 12px var(--kd-titolo); letter-spacing: .12em; text-transform: uppercase; color: #5a4226; }
+.avvisi .titoletto[hidden] { display: none; }
+.avvisi .precedenti { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 22px 14px 24px; display: flex; flex-direction: column; gap: 11px; }
+.avvisi .precedenti .chi { font: italic 13px var(--kd-testo); color: #5a4226; }
+.avvisi .precedenti p { margin: 1px 0 0; font: 16px/1.35 Fondamento, var(--kd-testo); color: #4a3420; }
+.avvisi .piede { display: flex; justify-content: space-between; align-items: center; padding: 6px 14px 7px 22px;
+  border-top: 1px solid rgba(122, 90, 42, .45); font: italic 14px var(--kd-testo); color: #5a4226; }
+.avvisi .scrittoio-link { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.avvisi .scrittoio-link:hover { color: var(--kd-rubrica); }
+/* Segnalibri: nastri di cuoio sul bordo destro, l'estremo frastagliato come un libro vecchio; quello aperto color pagina. */
+.avvisi .segnalibri { display: flex; flex-direction: column; gap: 6px; padding-top: 22px; margin-left: -1px; }
+.avvisi .segnalibri button { position: relative; width: 44px; height: 104px; padding: 0 0 0 4px; cursor: pointer; border: 0;
+  writing-mode: vertical-rl; font: 700 12px var(--kd-titolo); letter-spacing: .14em; text-transform: uppercase; color: #f3d98c;
+  background: linear-gradient(90deg, #5a2210, #8b3a1a 70%, #7a3216); border-radius: 0 9px 13px 0 / 0 14px 8px 0;
+  clip-path: polygon(0 0, 86% 0, 97% 6%, 93% 19%, 100% 33%, 95% 48%, 100% 63%, 94% 78%, 99% 92%, 88% 100%, 0 100%); }
+.avvisi .segnalibri button.su { width: 52px; color: var(--kd-rubrica); background: linear-gradient(90deg, #ead9b0, #f4e8c8 60%, #e6d2a2); }
+.avvisi .segnalibri button:hover:not(.su) { color: #fff3cf; background: linear-gradient(90deg, #6a2a12, #a24a22 70%, #8b3a1a); }
+.avvisi .segnalibri button.nuovo::after { content: ''; position: absolute; left: 7px; top: 8px; width: 9px; height: 9px; border-radius: 50%;
+  background: #e0702a; box-shadow: 0 0 0 2px #4a1c0c; }
+/* Compattato: una riga in alto, i segnalibri pendono sotto. */
+.avvisi .ridotto { width: 420px; }
+.avvisi .ridotto .riga { height: 46px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 0 5px 0 14px; cursor: pointer;
+  background: linear-gradient(180deg, #f1e3bf, #e2cf9f); border: 1px solid #7a5a2a; border-left: 10px solid #4a1c0c; border-radius: 2px 6px 6px 2px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .5); }
+.avvisi .ridotto .sez { flex: none; font: 700 12px var(--kd-titolo); letter-spacing: .14em; text-transform: uppercase; color: var(--kd-rubrica); }
+.avvisi .ridotto .testo { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 16px Fondamento, var(--kd-testo); color: #3a2612; }
+.avvisi .ridotto .riga.nuova .testo { color: #1e1206; font-weight: 600; }
+.avvisi .richiamo { display: block; width: 100%; box-sizing: border-box; margin: 0; padding: 4px 12px 5px 18px; cursor: pointer; text-align: left;
+  border: 1px solid #7a5a2a; border-top: 0; border-left: 10px solid #2f4a2a; background: #e6d2a2; color: #2e1d0c;
+  font: 600 13px var(--kd-titolo); letter-spacing: .03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.avvisi .richiamo[hidden] { display: none; }
+.avvisi .richiamo:hover { background: #f1e3bf; }
+.avvisi .segnalibri-sotto { display: flex; gap: 4px; padding-left: 14px; align-items: flex-start; }
+.avvisi .segnalibri-sotto button { position: relative; height: 26px; padding: 0 11px 3px; cursor: pointer; border: 0;
+  font: 700 11px var(--kd-titolo); letter-spacing: .12em; text-transform: uppercase; color: #f3d98c;
+  background: linear-gradient(180deg, #6a2a12, #8b3a1a 70%, #7a3216); border-radius: 0 0 11px 8px / 0 0 7px 12px;
+  clip-path: polygon(0 0, 100% 0, 100% 78%, 93% 96%, 80% 88%, 64% 100%, 47% 90%, 30% 99%, 14% 89%, 4% 97%, 0 80%); }
+.avvisi .segnalibri-sotto button.su { height: 30px; color: var(--kd-rubrica); background: linear-gradient(180deg, #e2cf9f, #f4e8c8); }
+.avvisi .segnalibri-sotto button:hover:not(.su) { color: #fff3cf; background: linear-gradient(180deg, #7a3418, #a24a22); }
+.avvisi .segnalibri-sotto button.nuovo::after { content: ''; position: absolute; right: 5px; top: 4px; width: 8px; height: 8px; border-radius: 50%;
+  background: #e0702a; box-shadow: 0 0 0 2px #4a1c0c; }
+.scrittoio .sezioni button.nuovo::after { content: ''; position: absolute; right: -3px; top: -3px;
   width: 9px; height: 9px; border-radius: 50%; background: #c0301c; box-shadow: 0 0 0 1.5px #f3d98c; }
-.avvisi .linguette .tasto { margin-left: auto; padding-right: 4px; font: italic 14px var(--kd-testo); color: #ecdcb6; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
-.avvisi .striscia { position: relative; height: 40px; margin-top: 4px; display: flex; align-items: center; cursor: pointer;
-  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .5)); }
-.avvisi .striscia[hidden] { display: none; }
-.avvisi .striscia .fondo { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
-.avvisi .striscia .fondo svg { display: block; }
-.avvisi .striscia .chi { position: relative; z-index: 1; flex: none; width: 96px; margin-left: 42px; font: 600 11px var(--kd-titolo); letter-spacing: .1em;
-  color: var(--kd-rubrica); text-transform: uppercase; line-height: 1.15; }
-.avvisi .striscia .riga { position: relative; z-index: 1; flex: 1; min-width: 0; padding-right: 48px; font: 18px/1.2 Fondamento, var(--kd-testo);
-  color: #2e1c0c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.avvisi .striscia .sigillo { position: absolute; z-index: 2; right: 8px; top: 50%; margin-top: -16px; width: 32px; height: 32px; }
-.avvisi .striscia .piccione { position: absolute; z-index: 2; right: 12px; top: 50%; margin-top: -10px; }
-.avvisi .striscia.usanza { height: auto; min-height: 40px; margin-top: 8px; align-items: flex-start; padding: 8px 0 9px; }
-.avvisi .striscia.usanza .chi { padding-top: 3px; }
-.avvisi .striscia.usanza .riga { white-space: normal; padding-right: 52px; font-size: 16px; line-height: 1.3; }
-.avvisi .striscia.usanza .riga b { font-weight: 600; color: var(--kd-rubrica); }
-.avvisi .striscia.usanza .sigillo { top: 10px; margin-top: 0; }
-body.con-avvisi #fps { top: 132px; }   /* il pannello F3 sotto gli avvisi */
+body.con-avvisi #fps { top: 128px; }                     /* il pannello F3 sotto il libro compattato… */
+body.con-avvisi.avvisi-aperti #fps { top: 8px; left: 510px; }   /* …o accanto alla pagina aperta */
 
 /* Scrittoio diviso in sezioni (le stesse linguette degli avvisi) */
 .scrittoio .sezioni { grid-column: 1 / -1; display: flex; gap: 6px; }
@@ -772,19 +820,17 @@ body.con-avvisi #fps { top: 132px; }   /* il pannello F3 sotto gli avvisi */
 .diario-aperto .pag-s { background: linear-gradient(90deg, #d4b47a, #ecdcb0 10%, #e6d2a2 88%, #b8945a); border-radius: 4px 0 0 4px; }
 .diario-aperto .pag-d { background: linear-gradient(90deg, #b8945a, #e6d2a2 12%, #ecdcb0 90%, #d4b47a); border-radius: 0 4px 4px 0; }
 .diario-aperto h2 { margin: 0; font: 600 26px var(--kd-titolo); letter-spacing: .09em; color: var(--kd-rubrica); text-align: center; }
-.diario-aperto .sott { text-align: center; font: italic 16px var(--kd-testo); color: #5a3c1c; margin-top: 2px; }
+.diario-aperto .sott { text-align: center; font: italic 17px var(--kd-testo); color: #4a2f14; margin-top: 2px; }
 .diario-aperto .sott.quando { margin: 0 0 10px; }
 .diario-aperto .fregio { flex: none; height: 16px; width: 240px; margin: 6px auto 14px; background: var(--kd-fregio) center / contain no-repeat; }
 .diario-aperto .stato { display: grid; grid-template-columns: 90px 1fr 80px; gap: 6px 12px; align-items: center; margin: 4px 10px 14px; }
 .diario-aperto .stato .b { height: 8px; }
-.diario-aperto .indice { margin: 4px 10px; border-top: 1px solid rgba(110, 70, 20, .5); }
-.diario-aperto .indice button { display: flex; justify-content: space-between; width: 100%; padding: 6px 4px; cursor: pointer; text-align: left;
-  font: 18px var(--kd-testo); color: var(--kd-inchiostro); background: none; border: 0; border-bottom: 1px dotted rgba(110, 70, 20, .5); }
-.diario-aperto .indice button:hover, .diario-aperto .indice button.su { background: rgba(122, 79, 34, .16); }
-.diario-aperto .indice button.su { font-weight: 600; }
-.diario-aperto .indice button span:last-child { font: 600 13px var(--kd-titolo); color: #6e5534; letter-spacing: .06em; }
-.diario-aperto .piede { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; font: italic 14px var(--kd-testo); color: #6e5534; }
-.diario-aperto .corpo { overflow-y: auto; min-height: 0; padding-right: 4px; }
+.diario-aperto .piede { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; font: italic 14px var(--kd-testo); color: #5a4226; }
+.diario-aperto .corpo { overflow-y: auto; overflow-x: hidden; min-height: 0; padding-right: 6px; }
+/* Pagina sinistra sotto la scheda: dove sei, incarichi in corso in breve */
+.diario-aperto .riassunto { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; margin: 4px 6px 26px 10px; padding-right: 6px; }
+.diario-aperto .riassunto .tt { margin-top: 10px; }
+.diario-aperto .riassunto .testo { margin: 4px 0 6px; text-align: left; }
 .diario-aperto .nastri { position: absolute; right: -104px; top: 60px; display: flex; flex-direction: column; gap: 6px; }
 .diario-aperto .nastri button { display: block; width: 104px; padding: 7px 0 7px 22px; cursor: pointer; text-align: left; border: 0;
   font: 600 12px var(--kd-titolo); letter-spacing: .06em; color: #fff3cf; clip-path: polygon(0 0, 100% 0, 86% 50%, 100% 100%, 0 100%); }
@@ -793,21 +839,21 @@ body.con-avvisi #fps { top: 132px; }   /* il pannello F3 sotto gli avvisi */
   padding-bottom: 3px; margin: 12px 0 2px; }
 .diario-aperto .testo { margin: 4px 0 10px; text-align: justify; font-style: italic; color: #3e2810; }
 .diario-aperto .testo.libro-p { font-style: normal; text-indent: 1.2em; margin: 0 0 6px; line-height: 1.45; }
-.diario-aperto .nota-libro { font-style: italic; font-size: .9em; color: #6a4a22; margin: 0 0 8px; }
+.diario-aperto .nota-libro { font-style: italic; font-size: .9em; color: #5a3a18; margin: 0 0 8px; }
 /* G6: il Libro delle Cronache, intero, dall'epilogo e dalla morte (sopra la schermata di fine). */
 .libro-cronache { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: rgba(6, 3, 1, .8); }
 .libro-cronache .foglio { width: min(860px, 92vw); max-height: 88vh; overflow-y: auto; padding: 36px 52px; box-sizing: border-box;
   background: #efe2c2; color: #2e1d0a; border: 1px solid #8a6a3a; box-shadow: 0 10px 40px rgba(0, 0, 0, .6); font-family: inherit; }
 .libro-cronache h1 { margin: 0; text-align: center; font-size: 30px; letter-spacing: .04em; }
-.libro-cronache .sotto { text-align: center; font-style: italic; margin: 4px 0 24px; color: #6a4a22; }
+.libro-cronache .sotto { text-align: center; font-style: italic; margin: 4px 0 24px; color: #5a3a18; }
 .libro-cronache h2 { margin: 26px 0 2px; font-size: 21px; }
-.libro-cronache .nota { font-size: 14px; color: #6a4a22; margin-bottom: 10px; }
+.libro-cronache .nota { font-size: 14px; color: #5a3a18; margin-bottom: 10px; }
 .libro-cronache p { margin: 0 0 8px; text-align: justify; text-indent: 1.2em; line-height: 1.5; font-size: 17px; }
 .libro-cronache button { display: block; margin: 28px auto 0; padding: 8px 22px; font: inherit; cursor: pointer; }
 .diario-aperto .vuota { font-style: italic; color: var(--kd-sbiadito); padding: 6px 4px; }
-.diario-aperto .voce-tab { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 5px 4px;
+.diario-aperto .voce-tab { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 5px 4px;
   border-bottom: 1px dotted rgba(110, 70, 20, .45); }
-.diario-aperto .voce-tab i, .diario-aperto .proposito i { display: block; font-size: 15px; color: #5a3c1c; }
+.diario-aperto .voce-tab i, .diario-aperto .proposito i { display: block; font-size: 16px; color: #4a2f14; }
 /* Stemma nelle scelte della Carta del cronista (G3 passo 2: lo stemma di ventura all'investitura). */
 .carta-cronista .scelte button .blasone { flex: none; align-self: center; }
 /* Blasoni delle casate (G3, js/mondo/fazioni.js blasoneSVG): a sinistra della riga, più grande accanto al titolo. */
@@ -817,11 +863,24 @@ body.con-avvisi #fps { top: 132px; }   /* il pannello F3 sotto gli avvisi */
 .diario-aperto .voce-tab button { font: 600 14px var(--kd-titolo); letter-spacing: .06em; padding: 4px 10px; cursor: pointer; color: #fff3cf;
   background: radial-gradient(circle at 35% 30%, #a3743a, #6e4a1c); border: 1px solid #4a2f10; }
 .diario-aperto .voce-tab button:disabled { background: #c9b48a; color: #efe2c2; border-color: #b09868; cursor: default; }
-.diario-aperto .proposito { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; align-items: baseline; padding: 8px 2px;
+.diario-aperto .proposito { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 2px 10px; align-items: baseline; padding: 8px 2px;
   border-bottom: 1px dotted rgba(110, 70, 20, .5); }
 .diario-aperto .proposito .s { font: 20px var(--kd-testo); color: var(--kd-rubrica); }
 .diario-aperto .proposito.fatto .s { color: #2f5a1e; }
-.diario-aperto .proposito.ignoto { opacity: .55; }
+.diario-aperto .proposito.ignoto { opacity: .75; }
+/* Dove e quanto resta: sotto il titolo, a tutta larghezza, va a capo (mai scorrimento orizzontale) */
+.diario-aperto .proposito .destra { grid-column: 2; white-space: normal; font: 600 13.5px/1.35 var(--kd-titolo); color: #4a2f14; }
+.diario-aperto .proposito .destra:empty { display: none; }
+.diario-aperto .voce-tab .destra { white-space: normal; max-width: 240px; text-align: right; }
 .diario-aperto .cron div { font: italic 16.5px/1.45 var(--kd-testo); color: #3e2810; padding: 2px 0; }
 .diario-aperto .cron div::before { content: '❧ '; color: var(--kd-rubrica); font-style: normal; }
-.diario-aperto .cron b { font: 600 12px var(--kd-titolo); font-style: normal; color: #6e5534; letter-spacing: .05em; margin-right: 6px; }
+.diario-aperto .cron b { font: 600 12px var(--kd-titolo); font-style: normal; color: #5a4226; letter-spacing: .05em; margin-right: 6px; }
+
+/* ── Barre di scorrimento dell'interfaccia: sottili, cuoio e oro, angoli smussati, senza frecce ── */
+*::-webkit-scrollbar { width: 9px; height: 9px; }
+*::-webkit-scrollbar-track { background: rgba(74, 28, 12, .12); border-radius: 6px; }
+*::-webkit-scrollbar-thumb { background: #7a4a1e; border: 2px solid transparent; border-radius: 6px; background-clip: padding-box; }
+*::-webkit-scrollbar-thumb:hover { background-color: #a0702e; }
+*::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+*::-webkit-scrollbar-corner { background: transparent; }
+@supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: #7a4a1e rgba(74, 28, 12, .12); } }

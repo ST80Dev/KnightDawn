@@ -2011,11 +2011,20 @@ export const ALBERI_MURA = {
   rocca: { libero: 4.5, vicino: 8, scala: [0.75, 1.05], spazio: 10, quanti: [1, 3] },
 };
 
+/** Distanza del punto dalla capsula { a, b, r } (≤ 0 dentro). */
+export function distanzaCapsula(x, z, c) {
+  const du = c.b[0] - c.a[0], dv = c.b[1] - c.a[1], l2 = du * du + dv * dv;
+  const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - c.a[0]) * du + (z - c.a[1]) * dv) / l2)) : 0;
+  return Math.hypot(x - c.a[0] - du * t, z - c.a[1] - dv * t) - c.r;
+}
+
 /**
- * Alberi dentro le mura. `fonti`: [{ tipo: 'borgo' | 'rocca', id, libero(x, z), quota(x, z), x0, x1, z0, z1 }]
- * (coordinate del blocco). Restituisce un elenco di { x, y, z, s, rot, v } (dati di una latifoglia, STRIDE).
+ * Alberi dentro le mura. `fonti`: [{ tipo: 'borgo' | 'rocca' | 'villaggio', id, libero(x, z), quota(x, z), x0, x1, z0, z1 }]
+ * (coordinate del blocco). `vietati`: capsule { a, b, r } dei passaggi di tutti i luoghi (porte, rampe, accessi), che
+ * nessun albero tocca (un luogo non conosce le porte dell'altro). Restituisce un elenco di { x, y, z, s, rot, v } (dati
+ * di una latifoglia, STRIDE).
  */
-export function alberiDentroMura(fonti, seme) {
+export function alberiDentroMura(fonti, seme, vietati = []) {
   const A = ALBERI_MURA, out = [];
   for (const f of fonti) {
     const s0 = derivaSeme(seme, 600 + (f.id ?? 0) * 7 + (f.tipo === 'rocca' ? 3 : 0));
@@ -2026,7 +2035,8 @@ export function alberiDentroMura(fonti, seme) {
       for (let x = Math.floor(f.x0 / P) * P; x <= f.x1; x += P) {
         const h = hash2(Math.round(x / P), Math.round(z / P), s0);
         const X = x + ((h & 0xffff) / 65536 - 0.5) * P * 0.8, Z = z + ((h >>> 16) / 65536 - 0.5) * P * 0.8;
-        const L = f.libero(X, Z);
+        let L = f.libero(X, Z);
+        for (const c of vietati) { if (L <= 0) break; L = Math.min(L, distanzaCapsula(X, Z, c)); }
         if (L >= (f.tipo === 'rocca' ? A.rocca.libero : A.borgo.libero)) cand.push({ x: X, z: Z, L, h: hash2(Math.round(x / P), Math.round(z / P), s0 ^ 0x2545f491) });
       }
     }

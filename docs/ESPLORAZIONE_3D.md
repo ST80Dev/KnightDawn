@@ -1503,6 +1503,19 @@ Carta. Tavullia resta la scena di prova con il castello di M4.
    cavaliere a meno di 2,2 m, o un passante davanti, si scosta verso il muro, fino a 0,4 m dal bordo della via (`ABITANTI.scosta`).
    Fra due passanti un ingorgo dura al più 1,2 s, poi si sfiorano scostandosi. Simulazione di una via di 120 m con 36 passanti, 20 semi, cavaliere a 2,5 m/s:
    prima bloccato (oltre 200 s), ora 48 s come a via vuota, passanti sovrapposti 0,7 %, update 0,05 ms.
+   *Villaggi* (7/12/2026, richiesta dell'utente: «i villaggi sono quasi vuoti»): `villaggio3d.js` dà ad `abitanti3d.js`
+   le vie e il sentiero del villaggio (`percorsi`) e qualche orto dietro le case rurali (`gente`, quantità in
+   `VILLAGGI.gente`).
+   - Villaggio: 8 persone che camminano, con le regole delle vie del borgo, e 3 contadini con la zappa negli orti.
+   - Frazione: 4 che camminano e 2 negli orti.
+   - Più chi sta alla porta degli edifici nominati.
+   - Sulle strade di campagna fuori dal paese restano i viandanti di `carri3d.js`.
+
+   Contadini nei campi attorno, fra 60 e 300 m dal centro (`VILLAGGI.campi`): lontano dalle strade, in piano e
+   all'asciutto. Metà lavora con la zappa, metà va avanti e indietro su un tratto di 30 m. Ce ne sono 6 attorno a un
+   villaggio, 4 attorno a una frazione, 1 attorno a un ovile.
+   Villaggio del seme 570549 a `52878,72122`: da 0 a 19 persone, +1 chiamata, update 0,03 ms; scelta dei posti nei campi
+   0,7 ms alla costruzione.
    Chi sta fermo si volta verso il cavaliere che arriva. Di notte restano fuori solo guardie e oste. Oltre 110 m non si
    disegnano né si muovono. Il cavaliere non le attraversa (ostacolo come mura e ponti). *«E: parla»*: entro 2,6 m e
    rivolti verso la persona (~45°) compare «E: parla — L'oste» e si apre una carta con una riga segnaposto; la
@@ -4319,6 +4332,14 @@ lontano; false se non c'è più); `carri.esito(id)` → 'in viaggio' | 'arrivato
 L'arrivo a una rocca o a un villaggio lo toglie comunque: è la fine della scorta. Provato in Node: un carro trattenuto
 resta vivo con il cavaliere a 7 km e dopo un riposo, e arriva dopo 2 ore di Scena.
 
+**Carri dei villaggi** (07/12/2026, richiesta dell'utente: «le strade attorno ai villaggi sono quasi vuote»): sulle
+rotte che toccano un villaggio o gli passano entro 500 m c'è un secondo orario (`CARRI.vicinoVillaggio`: una partenza
+ogni 1200 s per verso; carro 35 %, carretto 40 %, buoi 25 %), i cui veicoli nascono solo entro 500 m da un villaggio e
+poi vanno per la loro strada come gli altri (stesse regole: `CORSIA`, scansa, fermate). Il resto della rete non cambia.
+Misure (seme 570549, Node, 8 villaggi più collegati, 20 minuti di giorno): veicoli entro 500 m in media da 0,9 a 3,8;
+aggiornamento medio da 0,08 a 0,16 ms, peggiore da 2,0 a 3,2 ms. Headless vicino a `95122,29500`: da 1 a 3 veicoli vivi;
+in vista uno in più = +5 chiamate, +3,2 mila triangoli.
+
 **Parte centrale della carreggiata** (05/12/2026, richiesta dell'utente: «sembrano nell'erba»): `CORSIA` = 0,35 in
 `carri3d.js`. La ruota esterna dei veicoli e i viandanti stanno entro il 35 % della larghezza dal centro, ciascuno sul suo
 lato: 2,45 m sulla maestra, 1,58 sulla carrareccia (dove i carri vanno quasi al centro). Misura in Node (seme 570549,
@@ -6354,6 +6375,12 @@ su tutto il mondo (enorme, e gli interni di rocche e borghi si costruiscono al m
   vicini non vanno, cerca a spirale con otto orientamenti. In sella il cavaliere si posa dove c'è posto per il cavallo.
 - **Controllo dopo la posa** (`controllaPosa`): se qualcosa resta incastrato, ricerca da capo; i conti in `kd.pose`.
 
+**Passaggi (07/12/2026).** Segnalato dall'utente a Wilfield (78793,72492): un albero del borgo davanti alla porta della
+rocca. Il borgo non conosce il passaggio della porta della rocca (lì il suo `liberoAlberi` dava 4,5 m liberi). Ora nessun
+albero entra nelle capsule attorno a porte (±16 m lungo la normale, raggio 6 m), rampe e accessi (raggio 5 m) di tutti i
+luoghi del blocco (vegetazione3d.js `passaggiVietati`). Verifica in Node su 30 semi (`tools/verifica_alberi_mura.mjs`, rocche
+e borghi costruiti con una tela finta, ~70 s a seme): alberi nei passaggi 244 → 0, alberi in tutto 9 127 → 8 737.
+
 ## Pianta del luogo nella minimappa (07/12/2026) — fatto, da provare
 
 Deciso dall'utente (mockup approvato dal cardine): fra le mura di un borgo, di una rocca, di una città o di un
@@ -6362,8 +6389,8 @@ Villaggi no.
 
 - **Cosa mostra**: cinte (borgo e rocca contigui insieme; rocca e cortile in grigio), torri (vertici della rocca,
   `torri` esportate da `borgo3d.js`), porte (varco e arco rosso verso fuori), vie principali e anello (niente vicoli né
-  case), piazza, rampa d'accesso tratteggiata; gli edifici nominati come segni (`SEGNI_EDIFICI` in `minimappa.js`:
-  stalla, taverna, fabbro, cappella/chiesa, sala d'armi, guaritore, palazzo, mercato, pozzo; gli altri un punto) solo
+  case), piazza, rampa d'accesso tratteggiata; gli edifici nominati come segni del vocabolario unico (`SEGNI` e `segnoDiEdificio` di `interfaccia.js`, disegnati
+  con `Path2D` in un dischetto; «porta» per quelli senza segno proprio) solo
   se scoperti; la meta dell'incarico attivo (rombo dorato, anche non scoperta); cavaliere e cavallo. Allargata: nomi
   accanto ai segni e legenda dei segni scoperti in basso a sinistra. Titolo «Borgo/Rocca/Città/Monastero di …».
 - **Scoperta**: passando entro 25 m dalla porta dell'edificio. Si salva con la partita in `Conoscenza.edifici`

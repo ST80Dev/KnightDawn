@@ -105,6 +105,15 @@ const Libro = {
     return cap;
   },
 
+  /** Il proemio: la prima pagina, solo nelle Storie nuove (all'inizio della Veglia). Non apre il conto dei capitoli.
+   *  dati = { nome, eta, borgo, a: casata del borgo, tempo: 'Tempo del Ghiaccio', luce: 'Prima Luce', era: 'Prima', giorno }. */
+  proemio(dati, tempo = { giorno: 0, ti: 0, lu: 1, er: 1 }) {
+    if (this.capitoli.length) return null;
+    const cap = { n: 0, tipo: 'proemio', da: tempo.giorno, a: tempo.giorno, ti: tempo.ti, t0: tempo.ti, lu: tempo.lu, er: tempo.er, note: [], snap: dati };
+    cap.u = this._scrivi(cap).u;
+    this.capitoli.push(cap);
+    return cap;
+  },
   /** Fine di un Tempo: chiude il capitolo, o lo lascia aperto se il Tempo è stato povero (al più una Luce).
    *  tempo = { giorno, ti (indice assoluto del Tempo che finisce), lu, er, forza? } → il capitolo chiuso, o null. */
   fineTempo(tempo) {
@@ -248,13 +257,17 @@ const Libro = {
     const D = this.dati;
     if (c.tipo === 'apertura') return D?.apertura?.titolo ?? 'Come stavano le cose';
     if (c.tipo === 'prima') return D?.prima?.titolo ?? 'Prima di queste pagine';
-    const base = `Capitolo ${this._romano(c.n)}`;
+    if (c.tipo === 'proemio') return D?.proemio?.titolo ?? 'Proemio';
+    // I capitoli si contano dal primo racconto: proemio, apertura e «prima di queste pagine» non hanno numero.
+    const numero = 1 + this.capitoli.slice(0, c.n).filter((x) => !/^(proemio|apertura|prima)$/.test(x.tipo)).length;
+    const base = `Capitolo ${this._romano(numero)}`;
     if (c.tipo === 'quiete') return `${base} · ${D?.quiete?.titolo ?? 'Gli anni quieti'}`;
     if (c.tipo === 'fine' && c.ep?.titolo) return `${base} · ${c.ep.titolo}`;
     return base;
   },
   _sottotitolo(c) {
     const luce = `${this._ordinale(c.lu ?? 1)} Luce dell'Era ${this._ordinale(c.er ?? 1)}`;
+    if (c.tipo === 'proemio') return this.dati?.proemio?.sottotitolo ?? 'Al lettore';
     if (c.tipo === 'apertura' || c.tipo === 'prima') return luce;
     if (c.tipo === 'quiete' && c.lu0) return `Dalla ${this._ordinale(c.lu0)} Luce${c.er0 !== c.er ? ` dell'Era ${this._ordinale(c.er0)}` : ''} alla ${luce}`;
     if ((c.ti ?? 0) <= (c.t0 ?? 0)) return `Il ${this._nomeTempo(c.ti ?? 0)}, ${luce}`;
@@ -267,7 +280,9 @@ const Libro = {
     const S = this._stato(cap);
     let paragrafi = [], rubrica = null;
     if (!D) return { titolo: this._titolo(cap), sottotitolo: this._sottotitolo(cap), rubrica, paragrafi, u: [] };
-    if (cap.tipo === 'apertura' || cap.tipo === 'prima') {
+    if (cap.tipo === 'proemio') {
+      paragrafi = this._proemio(cap, S);
+    } else if (cap.tipo === 'apertura' || cap.tipo === 'prima') {
       paragrafi = this._apertura(cap, S);
       if (cap.tipo === 'prima') {
         paragrafi.unshift(this._scegliVar(S, 'prima.inizio', D.prima.inizio, {}));
@@ -301,6 +316,7 @@ const Libro = {
 
   /** Le casate nominate nel capitolo d'apertura (stesso ordine di _apertura). */
   _presentateIn(sn) {
+    if (sn.tipoProemio || (sn.borgo !== undefined && !sn.casate)) return sn.a ? [sn.a] : [];
     const cs = (sn.casate ?? []).slice().sort((a, b) => (b.r ?? 0) - (a.r ?? 0)).slice(0, 9).map((c) => c.id);
     for (const xs of [...(sn.guerre ?? []).slice(0, 3), ...(sn.alleanze ?? []).slice(0, 3), ...(sn.nemici ?? []).slice(0, 1)]) cs.push(...xs);
     if (sn.cav?.a) cs.push(sn.cav.a);
@@ -372,9 +388,9 @@ const Libro = {
         case 'K': return this._cavaliere(S);
         case 'ALL': return this._elencoCasate(v.ALL ?? [], S);
         case 'N': return typeof v.N === 'number' ? this._numero(v.N) : (v.N ?? '');
-        case 'ETA': return this._numero(v.ETA ?? 0);
         case 'GG': return this._giorni(v.GG ?? 1);
         case 'U': return this._unione(v.U, prep);
+        case 'ETA': return typeof v.ETA === 'number' ? this._numero(v.ETA) : (v.ETA ?? '');
         default: return v[k] ?? '';
       }
     });
@@ -858,6 +874,17 @@ const Libro = {
     return frasi;
   },
 
+  /** Il proemio: sei paragrafi, ciascuno in una delle sue varianti (col seme), più la chiusa. → paragrafi */
+  _proemio(cap, S) {
+    const D = this.dati.proemio, sn = cap.snap ?? {};
+    const quando = sn.giorno > 1
+      ? `al giorno ${this._numero(sn.giorno)} del ${sn.tempo ?? 'Tempo del Ghiaccio'}, ${sn.luce ?? 'Prima Luce'} dell'Era ${sn.era ?? 'Prima'}`
+      : `al primo giorno del ${sn.tempo ?? 'Tempo del Ghiaccio'}, ${sn.luce ?? 'Prima Luce'} dell'Era ${sn.era ?? 'Prima'}`;
+    const v = { NOME: sn.nome || 'un ragazzo senza nome', ETA: this._numero(sn.eta ?? 14), BORGO: sn.borgo ?? 'un borgo', A: sn.a, QUANDO: quando };
+    const P = D.paragrafi.map((varianti, i) => this._scegliVar(S, `proemio.${i}`, varianti, v));
+    P[P.length - 1] += ' ' + this._scegliVar(S, 'proemio.chiusa', D.chiusa, v);
+    return P;
+  },
   /** Il capitolo d'apertura: il regno, le contese, il cavaliere. → paragrafi */
   _apertura(cap, S) {
     const D = this.dati.apertura, sn = cap.snap ?? {};

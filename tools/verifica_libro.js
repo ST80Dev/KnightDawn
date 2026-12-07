@@ -2,6 +2,7 @@
 // Knight Dawn — verifica del Libro delle Cronache (js/libro.js, js/data/libro.js), in Node, senza browser.
 //   node tools/verifica_libro.js                       10 semi (570549 e 1…9), 3 Luci ciascuno: controlli e misure
 //   node tools/verifica_libro.js 570549 --stampa       stampa il libro intero di quel seme
+//   node tools/verifica_libro.js 570549,7 --proemio    stampa il proemio di quei semi
 //   node tools/verifica_libro.js 570549 --luci 10 --capitoli 0,1,5   più Luci; stampa solo quei capitoli
 //
 // Storia simulata: il mondo vero (carta, casate, cronaca del gioco), il cavaliere finto che gira fra i luoghi vicini,
@@ -23,6 +24,7 @@ const elenco = argv.find((a) => /^\d/.test(a) && !argv[argv.indexOf(a) - 1]?.sta
 const SEMI = elenco ? elenco.split(',').map(Number) : [570549, ...Array.from({ length: 9 }, (_, i) => i + 1)];
 const LUCI = argv.includes('--luci') ? Number(argv[argv.indexOf('--luci') + 1]) || 3 : 3;
 const STAMPA = argv.includes('--stampa');
+const PROEMIO = argv.includes('--proemio');
 const SOLO = argv.includes('--capitoli') ? argv[argv.indexOf('--capitoli') + 1].split(',').map(Number) : null;
 
 // Soglie [DA BILANCIARE]: il lettore che riprende la partita rilegge 1–3 capitoli di fila, quindi la ripetizione che conta
@@ -83,6 +85,15 @@ const scegli = (r, xs) => xs[Math.floor(r() * xs.length)];
       cav: { eta: 14, l: partenza.nomeSede, a: partenza.id, via, sig: via === 'giurata' ? partenza.id : null },
     };
     for (const a of f.casate) for (const b of f.casate) if (a.id < b.id && f.relazione(a.id, b.id) === -1 && snap.nemici.length < 2) snap.nemici.push([a.id, b.id]);
+    // Il proemio (Storie nuove): all'inizio della Veglia, prima dell'apertura.
+    Libro.proemio({ nome: nomeCav, eta: 14, borgo: partenza.nomeSede, a: partenza.id, tempo: 'Tempo del Ghiaccio', luce: 'Prima Luce', era: 'Seconda', giorno: 1 },
+      { giorno: 0, ti: 0, lu: 1, er: 2 });
+    {
+      const t = Libro.testo(0), parole = t.paragrafi.join(' ').split(/\s+/).length;
+      ok(t.titolo === 'Proemio' && parole >= 230 && parole <= 320, `seme ${seme}: proemio di ${parole} parole (250–300 attese)`);
+      ok(!/\{|\}|undefined|null|NaN|ricovero/.test(t.paragrafi.join(' ')), `seme ${seme}: proemio sporco`);
+      if (PROEMIO) console.log(`\n── ${t.titolo} (seme ${seme}, ${parole} parole) ──\n   ${t.sottotitolo}\n\n` + t.paragrafi.map((p) => p.replace(/(.{1,110})(\s|$)/g, '   $1\n')).join('\n'));
+    }
     Libro.apri(snap, { giorno: 0, ti: 0, lu: 1, er: 2 });
 
     // ── La storia, Tempo per Tempo ──

@@ -1018,9 +1018,9 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     caseFatte++;
     // Vessilli lungo la via principale: un drappo appeso sotto la gronda di una casa ogni tre, di lato alla porta.
     if (sullaVia && caseVia++ % 3 === 1 && r?.gronda - r?.pavimento >= 5.8) {
-      const s0 = [-L.f[1], L.f[0]], o = largo * 0.27, d = fondo / 2 + 0.1;
+      const s0 = [-L.f[1], L.f[0]], o = largo * 0.27, d = fondo / 2 + 0.02;   // su un braccio, oltre davanzali e cornici
       stendardiL.push({ tipo: 'drappo', u: L.c[0] + L.f[0] * d + s0[0] * o, v: L.c[1] + L.f[1] * d + s0[1] * o, y: r.gronda - 0.35,
-        nu: L.f[0], nv: L.f[1], alto: Math.min(4, r.gronda - r.pavimento - 2.8) });
+        nu: L.f[0], nv: L.f[1], alto: Math.min(4, r.gronda - r.pavimento - 2.8), stacco: 0.35 });
     }
   };
   for (const st of [via, ...strade.filter((x) => x.tipo === 'mura'), ...strade.filter((x) => x.tipo === 'vicolo')]) {
