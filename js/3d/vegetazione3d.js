@@ -2331,3 +2331,20 @@ export function fonteAlberi(o, terrain) {
   }
   return { tipo: o.tipo, id: o.luogo?.id ?? 0, quota, x0, x1, z0, z1, libero: o.liberoAlberi };
 }
+
+// Passaggi che nessun albero deve toccare, di qualunque luogo (segnalato dall'utente a Wilfield: un albero del borgo
+// davanti alla porta della rocca, che il borgo non conosce). Capsule { a: [x, z], b: [x, z], r } in coordinate del blocco.
+const PASSAGGI_ALBERI = { porta: 16, raggioPorta: 6, rampa: 5, accesso: 5 };
+export function passaggiVietati(o) {
+  if (!o?.inBlocco) return [];
+  const P = PASSAGGI_ALBERI, out = [], B = (p) => o.inBlocco(p[0], p[1]);
+  const p = o.porta;
+  if (p && Number.isFinite(p.u)) {
+    const nu = p.nu ?? 0, nv = p.nv ?? 0;
+    out.push({ a: B([p.u - nu * P.porta, p.v - nv * P.porta]), b: B([p.u + nu * P.porta, p.v + nv * P.porta]), r: P.raggioPorta });
+  }
+  if (o.rampa?.inizio && o.rampa?.fine) out.push({ a: B(o.rampa.inizio), b: B(o.rampa.fine), r: P.rampa });
+  const ac = o.accesso || [];
+  for (let i = 0; i + 1 < ac.length; i++) out.push({ a: B(ac[i]), b: B(ac[i + 1]), r: P.accesso });
+  return out;
+}
