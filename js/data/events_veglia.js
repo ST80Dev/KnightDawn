@@ -197,7 +197,7 @@ function vegliaBando(presenti) {
 // ─── Lavoro nel contado: i luoghi vicini dove si lavora davvero ───────────────────────────────────────────────────
 // Segnalazione dell'utente (07/12/2026): i consigli mandavano «nei villaggi qui intorno», e nelle frazioni non c'è
 // niente da fare. Porte con un lavoro a giornata (vegliaLavoro): stalla (ovile), mulino, locanda, fabbro, pieve.
-const VEGLIA_PORTE_LAVORO = ['stalla', 'mulino', 'taverna', 'mercato', 'cappella'];
+const VEGLIA_PORTE_LAVORO = ['stalla', 'mulino', 'taverna', 'mercato', 'cappella', 'casa'];   // casa: lavoro nei campi (veglia.casa, CASE)
 /**
  * I siti più vicini a `da` con una porta di lavoro (Incarichi.serviziSito), non ancora nel contado (`conosciuti`: id
  * 's<n>'), raggiungibili (`va`), entro `entro` m: al più `quanti`, dal più vicino. → [{ id, tipo, x, z, d, sito }].

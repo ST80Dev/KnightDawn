@@ -294,6 +294,8 @@ const Incarichi = {
     if (s.tipo !== 'villaggio') return null;
     const tipi = s.pianta ? (s.pianta.lotti || []).filter(l => l.tipo).map(l => l.tipo)
       : s.dimensione === 'villaggio' ? ['chiesa', 'taverna', 'fabbro'] : [];
+    // Le case dei paesi (lotti con `casa`) hanno la porta 'casa' quando c'è il suo evento (VEGLIA_EDIFICI.casa, CASE).
+    if (mappa.casa && s.pianta && (s.pianta.lotti || []).some(l => l.casa)) tipi.push('casa');
     return [...new Set(tipi.map(ruolo))];
   },
   /** Il luogo va bene per questa offerta? */
