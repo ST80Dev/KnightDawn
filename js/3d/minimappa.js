@@ -15,6 +15,7 @@
 import { quotaFinale, livelloLago, percorsiFiumi } from '../mondo/scena.js';
 import { percorsiStrade, STRADE } from '../mondo/strade.js';
 import { derivaSeme } from '../mondo/rumore.js';
+import { SITI_MINORI } from '../mondo/siti.js';
 import { ACQUA } from '../mondo/carta.js';
 import { SEGNI, segnoDiEdificio } from './interfaccia.js';
 import {
@@ -505,7 +506,7 @@ export function creaMinimappa(contenitore, opzioni) {
       g.lineWidth = 1.3 * dpr;
       for (const st of c.siti) {
         const [x, y] = P(st.x, st.z);
-        if (st.tipo === 'capanna' && det !== 'vicino') continue;        // capanne: solo da vicino (segno discreto)
+        if (SITI_MINORI.has(st.tipo) && det !== 'vicino') continue;     // capanne e luoghi minori: solo da vicino
         if (!fuori(x, y, m + 4) && noto(st.x, st.z)) segnoSito(g, st, x, y, m);
       }
     }

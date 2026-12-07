@@ -1034,7 +1034,10 @@ export const NOMI_SITI = {
   villaggio: 'villaggio', rovina: 'rovine', abbandonato: 'luogo abbandonato', grotta: 'grotta', eremo: 'eremo',
   fantastico: 'luogo del fantastico', ovile: 'ovile', accampamento: 'accampamento', sentinella: 'torre di sentinella',
   ospizio: 'ospizio', monastero: 'monastero', citta: 'città', rocca: 'rocca', mulino: 'mulino', capanna: 'capanna di pastori',
+  casale: 'casale', fienile: 'fienile', cappella: 'cappella', fonte: 'fonte', osteria: 'osteria',
 };
+/** Luoghi minori (contado e lungo le strade, ~2.000 per mondo): sulla Carta solo da vicino, come le capanne. */
+export const SITI_MINORI = new Set(['capanna', 'casale', 'fienile', 'cappella', 'fonte']);
 
 /**
  * Verifica dei siti (automatica, su più semi): quantità per tipo, nessun sito in acqua, vuoti. Per ogni cella di
