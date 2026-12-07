@@ -74,6 +74,9 @@ export const STRADE = {
     // (sentieri, poi mulattiere…; a parità i più lunghi). Mai l'unico collegamento: il giro deve esistere. Una maestra si
     // toglie solo per un giro di maestre, una carrareccia per un giro da carro (carri e cortei restano collegati).
     sfoltisci: { rapporto: 1.25 },
+    // Contado (siti.js, SITI.contado): il villaggio a un'ora dalla rocca deve esserlo anche per strada. Se sulla rete il
+    // giro supera `rapporto`× la linea d'aria (e `minimo` km), una carrareccia diretta dal villaggio alla porta.
+    contado: { rapporto: 1.15, minimo: 2 },
     // Rocche e città (richiesta dell'utente: «connessioni libere per far risparmiare tempo di viaggio»): fra due rocche
     // entro `entro` m in linea d'aria, collegamento diretto se il giro sulla rete costa più di `rapporto`× il diretto.
     // Gli anelli sopra si fermano a 25 000 m equivalenti (~13 km in piano): fra rocche, quasi sempre più lontane, la rete
@@ -534,6 +537,13 @@ export function aggiungiStrade(carta) {
     collegati++;
   }
   for (let k = origine.length; k < archi.length; k++) origine[k] = 'villaggio';
+  // senza lo sconto del riuso: la strada del contado deve accorciare, non ripercorrere le strade che fanno il giro
+  const tracciaNuova = (classe, sorgenti, bersaglio) => {
+    const { dist, da } = cammini(carta, sorgenti, costiCarta(carta, classe, null, permesse, ruvido), bersaglio);
+    return Number.isFinite(dist[bersaglio]) ? percorsoDa(da, bersaglio) : null;
+  };
+  const contado = collegaContado(carta, archi, nodi, registra, tracciaNuova, cellaDi);
+  for (let k = origine.length; k < archi.length; k++) origine[k] = 'contado';
   const traVillaggi = collegaVillaggiVicini(carta, archi, nodi, registra, traccia, cellaDi);
   for (let k = origine.length; k < archi.length; k++) origine[k] = 'traVillaggi';
   const raccordiCorti = collegaRaccordiCorti(carta, archi, registra, traccia, cellaDi);
@@ -565,7 +575,7 @@ export function aggiungiStrade(carta) {
     for (let s = 1; s < a.x.length; s++) l += Math.hypot(a.x[s] - a.x[s - 1], a.y[s] - a.y[s - 1]);
     km[a.classe] = (km[a.classe] ?? 0) + l * carta.cella / 1000;
   }
-  carta.strade = { nodi, archi, rami, ponti, info: { rami: rami.length, nodi: N, villaggiCollegati: collegati, traVillaggi, raccordiCorti, sfoltite: sfoltite.info, archi: archi.length, ponti: ponti.length, guadi, km, ms: performance.now() - t0 } };
+  carta.strade = { nodi, archi, rami, ponti, info: { rami: rami.length, nodi: N, villaggiCollegati: collegati, contado, traVillaggi, raccordiCorti, sfoltite: sfoltite.info, archi: archi.length, ponti: ponti.length, guadi, km, ms: performance.now() - t0 } };
   return carta;
 }
 
@@ -628,6 +638,53 @@ function collegaRaccordiCorti(carta, archi, registra, traccia, cellaDi) {
     if (dove.length < 8) dove.push([Math.round(((c.a % cols) + (c.b % cols) + 1) / 2 * cella), Math.round((((c.a / cols) | 0) + ((c.b / cols) | 0) + 1) / 2 * cella), +L.toFixed(1), +Math.min(sullaRete, 99).toFixed(1)]);
   }
   return { strade: fatti.length / 2, km: Math.round(km), dove };   // dove: [x, z, km del raccordo, km sulla rete prima]
+}
+
+/**
+ * Villaggi del contado (siti.js, sito.contado = id della rocca): se la rete li lega alla loro rocca con un giro lungo
+ * (STRADE.carta.contado), una strada diretta dal villaggio alla porta. Distanze sulla rete: Dijkstra sulle celle.
+ */
+function collegaContado(carta, archi, nodi, registra, traccia, cellaDi) {
+  const K = STRADE.carta.contado, C = STRADE.carta, { cols, cella, quota } = carta;
+  const vicini = new Map();
+  const lega = (i, j) => {
+    if (i === j) return;
+    const l = Math.hypot((i % cols) - (j % cols), ((i / cols) | 0) - ((j / cols) | 0)) * cella / 1000;
+    for (const [a, b] of [[i, j], [j, i]]) { if (!vicini.has(a)) vicini.set(a, new Map()); const m = vicini.get(a); m.set(b, Math.min(m.get(b) ?? Infinity, l)); }
+  };
+  const aggiungiArco = (a) => { for (let s = 1; s < a.x.length; s++) lega(cellaDi(a.x[s - 1], a.y[s - 1]), cellaDi(a.x[s], a.y[s])); };
+  archi.forEach(aggiungiArco);
+  const sullaRete = (da, a, limite) => {
+    if (da === a) return 0;
+    const D = new Map([[da, 0]]), coda = [[0, da]];
+    while (coda.length) {
+      let m = 0; for (let k = 1; k < coda.length; k++) if (coda[k][0] < coda[m][0]) m = k;
+      const [d, u] = coda.splice(m, 1)[0];
+      if (u === a) return d;
+      if (d > limite || d > (D.get(u) ?? Infinity)) continue;
+      for (const [v, l] of vicini.get(u) ?? []) if (d + l < (D.get(v) ?? Infinity)) { D.set(v, d + l); coda.push([d + l, v]); }
+    }
+    return Infinity;
+  };
+  let strade = 0, km = 0;
+  for (const s of carta.siti ?? []) {
+    if (s.tipo !== 'villaggio' || s.contado == null) continue;
+    const V = nodi.find((k) => k.tipo === 'villaggio' && k.sito === s.id), R = nodi.find((k) => k.tipo === 'rocca' && k.luogo === s.contado);
+    if (!V || !R) continue;
+    const sv = cellaDi(V.x, V.y), sr = cellaDi(R.x, R.y), e = Math.hypot(V.x - R.x, V.y - R.y) * cella / 1000;
+    const soglia = Math.max(K.rapporto * e, K.minimo);
+    if (sullaRete(sv, sr, soglia) <= soglia) continue;
+    let classe = 'carrareccia', celle = traccia(classe, [sv], sr);
+    if (!celle) continue;
+    const qMax = Math.max(...celle.map((k) => quota[k]));
+    if (qMax > C.quotaMulattiera) { classe = qMax > C.quotaSentiero ? 'sentiero' : 'mulattiera'; celle = traccia(classe, [sv], sr) ?? celle; }
+    const prima = archi.length;
+    registra(celle, classe, V.id, R.id, V, R);
+    for (let k = prima; k < archi.length; k++) aggiungiArco(archi[k]);
+    strade++;
+    for (let k = 1; k < celle.length; k++) km += Math.hypot((celle[k] % cols) - (celle[k - 1] % cols), ((celle[k] / cols) | 0) - ((celle[k - 1] / cols) | 0)) * cella / 1000;
+  }
+  return { strade, km: Math.round(km) };
 }
 
 function collegaVillaggiVicini(carta, archi, nodi, registra, traccia, cellaDi) {

@@ -20,6 +20,7 @@ import { quotaMondo, distanzaAcqua, scavaFiumi, livelloLago, spianaLuoghi, aggio
 import { derivaSeme, hash2 } from './rumore.js';
 import { distanzaDa } from './verifica.js';
 import { ripianificaLuogo, dentroPoligono } from './luoghi.js';
+import { trattiStrade, distanzaStrada, STRADE } from './strade.js';   // import circolare: usate solo dentro le funzioni
 
 const B = BIOMA;
 const ABITABILI = [B.PIANURA, B.PIANURA_N, B.PIANURA_S, B.FORESTA, B.COLLINA];
@@ -52,7 +53,25 @@ export const SITI = {
     ovile: { perRocca: [1, 2], entro: [2, 4], sparsi: [34, 48], proprio: 1.8, altri: 1, rocche: 1.2, quota: [0, 1900] },
     accampamento: { numero: [8, 12], proprio: 8, altri: 2, rocche: 6, quota: [0, 1600],
       varianti: ['briganti', 'mercanti', 'soldati'] },
+    casale: { proprio: 0.7, altri: 0.45, rocche: 0.7, quota: [0, 1600] },
   },
+  // Contado (richiesta dell'utente: «dalla rocca al primo villaggio 3 ore di cammino, e in mezzo nulla»): attorno a ogni
+  // rocca, città e monastero un villaggio fra `villaggio[0]` e `villaggio[1]` km in linea d'aria (circa un'ora di strada;
+  // se non c'è posto, fino a `largo` km), `casali` casali e un mulino entro `mulino` km se c'è un corso d'acqua. Prima di
+  // tutti gli altri siti: i villaggi del contado diventano nodi della rete come gli altri.
+  // Lungo le strade (richiesta dell'utente: «ogni 1–2 km un luogo minore»), dopo il tracciato fine: dove un punto di
+  // strada sta a più di `meta` km (di strada) dal luogo più vicino, un luogo minore accanto alla strada. Contano come
+  // luoghi le rocche e i siti entro `vicino` m dalla strada. Osterie ai crocevia delle strade da carro lontani `osteria.da`
+  // km da ogni luogo, a `osteria.fra` km l'una dall'altra. Il centro a `margine` m dal bordo della banchina più il raggio;
+  // pendenza al più `pendenza`; se il punto non va, si scorre lungo la strada fino a `scorri` m.
+  lungo: { meta: 0.8, vicino: 150, passo: 50, margine: 4, scorri: 300, scosta: [0, 12],
+    // la fonte (abbeveratoio scavato nel pendio, segnalato dalla strada) sta anche dove il versante è ripido
+    pendenza: { fonte: 0.5, cappella: 0.3, capanna: 0.3, altro: 0.2 }, ripiego: ['cappella', 'fonte'],
+    osteria: { da: 1.5, fra: 7 },
+    // tipi per fascia (probabilità cumulate); in alto e sui sentieri la capanna del pastore al posto di casale e fienile
+    basso: [['casale', 0.4], ['fienile', 0.65], ['cappella', 0.8], ['fonte', 1]],
+    alto: [['capanna', 0.55], ['fonte', 0.8], ['cappella', 1]], quotaAlta: 1400 },
+  contado: { salto: 3, villaggio: [1.6, 2.5], largo: 4, casali: [1, 3], entro: [0.8, 3], mulino: 3 },
   // Capanne dei pastori (decisione dell'utente: densità media, ~una ogni 2–3 km², ~1.500–2.000 per mondo; più fitte nei
   // pascoli, in collina e in montagna, rade in pianura coltivata e nel bosco fitto). Un riparo povero che si trova lungo
   // il cammino, non un luogo: niente strada, niente nodo della rete, nessun peso nelle distanze degli altri siti (si
@@ -66,7 +85,7 @@ export const SITI = {
   // il bacino è grande, cioè in basso: sopra i 600 m solo 29 celle su 1875 hanno acqua dolce entro 400 m, e con il
   // limite di pianura la montagna restava vuota (misurato sul seme 570549). Un paese di montagna vive di sorgenti e
   // di pozzi, che la Carta non disegna, quindi il limite cresce con la quota.
-  palude: { entro: 300, tipi: ['villaggio', 'ovile', 'mulino'] },   // m dalle paludi fini (scena.js, vicinoPalude)
+  palude: { entro: 300, tipi: ['villaggio', 'ovile', 'mulino', 'casale'] },   // m dalle paludi fini (scena.js, vicinoPalude)
   villaggioAcqua: 650,              // m in pianura
   villaggioAcquaMonte: 2200,        // m sopra `villaggioQuota`
   villaggioQuota: [250, 900],       // m: fra queste due quote il limite passa dall'uno all'altro
@@ -83,14 +102,16 @@ export const SITI = {
   // Copertura: punteggio in più alle celle lontane dai luoghi già scelti (fino a `entro` km), per non lasciare vuoti
   // larghi (piano: nessun vuoto oltre ~10 km). Peso per tipo: i villaggi riempiono le terre abitabili, rovine e
   // luoghi del fantastico anche deserti, paludi e alture.
-  copertura: { entro: 8, pesi: { villaggio: 1.5, rovina: 2.5, abbandonato: 1, grotta: 1.2, eremo: 1, fantastico: 2,
+  copertura: { entro: 8, pesi: { casale: 0, villaggio: 1.5, rovina: 2.5, abbandonato: 1, grotta: 1.2, eremo: 1, fantastico: 2,
     ovile: 0.6, accampamento: 1, mulino: 0.4 } },
   villaggio: { grande: 0.4 },       // frazione dei villaggi grandi (12–20 case, pieve e locanda)
   // Sito all'asciutto sul terreno delle Scene (fuoriAcqua): sotto `mare` m è mare; `prove` candidati al più per cella;
   // cerchi dell'ingombro per tipo come [raggio m, punti, punti bagnati ammessi]. Il villaggio può toccare l'acqua al
   // margine (le case lì si scartano da sole, villaggio3d.js), non nel nucleo; i raggi sono quelli di RAGGI_SITI.
   asciutto: { mare: 0.3, prove: 12, cerchi: {
-    villaggio: [[40, 8, 0], [85, 16, 3]], mulino: [], ovile: [[22, 8, 0]], capanna: [[10, 6, 0]], altro: [[30, 8, 0]] } },
+    villaggio: [[40, 8, 0], [85, 16, 3]], mulino: [], ovile: [[22, 8, 0]], capanna: [[10, 6, 0]], casale: [[18, 8, 0]],
+    fienile: [[10, 6, 0]], cappella: [[8, 6, 0]], fonte: [[6, 6, 0]], osteria: [[20, 8, 0]],
+    altro: [[30, 8, 0]] } },
 };
 
 const hashU = (a, b, seme) => hash2(a, b, seme) / 4294967296;
@@ -176,6 +197,10 @@ function punteggio(tipo, carta, i, F) {
       if (a > 0.3) return -Infinity;
       // pascoli: colline e alpeggi, terreno dolce
       return 0.8 * campana(h, 100, 300, 1400, 1900) + 0.5 * (1 - rampa(a, 0, 0.3)) + (b === B.COLLINA ? 0.3 : 0);
+    case 'casale':
+      // casolare di campagna: terreno dolce e coltivabile, meglio vicino all'acqua
+      if (!abitabile || a > 0.3) return -Infinity;
+      return 0.8 * (1 - rampa(a, 0, 0.3)) + 0.5 * (1 - rampa(F.acqua[i], 0.5, 3)) + (b === B.FORESTA ? -0.3 : 0.2);
     case 'accampamento':
       if (!abitabile) return -Infinity;
       return 1;                                                            // il punteggio lo danno strade e boschi
@@ -323,7 +348,8 @@ export function fuoriAcqua(carta, x, z, tipo, seed = derivaSeme(carta.seme, 101)
 }
 
 const MODO = { villaggio: 'villaggio', mulino: 'acqua', rovina: 'alto', abbandonato: 'alto', grotta: 'piede',
-  eremo: 'piano', fantastico: 'alto', ovile: 'piano', capanna: 'piano', accampamento: 'piano', sentinella: 'alto', ospizio: 'piano' };
+  eremo: 'piano', fantastico: 'alto', ovile: 'piano', capanna: 'piano', accampamento: 'piano', sentinella: 'alto', ospizio: 'piano',
+  casale: 'piano' };
 
 /** Stato della scelta: siti già presi e una griglia di secchi (5 km) per le distanze. */
 function nuovoInsieme(carta, dRocche) {
@@ -600,8 +626,9 @@ export function aggiungiSiti(carta) {
   const classi = classiRocche(carta, F, seme);
   const insieme = nuovoInsieme(carta, F.rocca);     // le rocche contano per la copertura, non sono siti
   const T = SITI.tipi;
-  // Ovili vicino ai castelli (la Veglia: «scacciare i lupi dall'ovile»), prima di tutto il resto.
   const seed = derivaSeme(carta.seme, 101);
+  const contado = aggiungiContado(carta, insieme, F, seme, seed);
+  // Ovili vicino ai castelli (la Veglia: «scacciare i lupi dall'ovile»), prima di tutto il resto.
   for (const l of carta.luoghi ?? []) {
     if (l.tipo !== 'rocca') continue;
     const quanti = conta(T.ovile.perRocca, seme, 100 + l.id);
@@ -641,7 +668,8 @@ export function aggiungiSiti(carta) {
   // Due controlli: la mappa a 125 m (grossolana, scarta subito) e poi il corso d'acqua vero, perché la ruota deve
   // stare sulla corrente e non sulla riva di un lago.
   const corso = corsiDacqua(carta);
-  scegliTipo(carta, insieme, F, 'mulino', conta(T.mulino.numero, seme, 23, carta.densita), seme, null, null,
+  // (i mulini del contado contano nel numero del mondo)
+  scegliTipo(carta, insieme, F, 'mulino', conta(T.mulino.numero, seme, 23, carta.densita) - contado.mulini, seme, null, null,
     (p) => distanzaAcqua(carta, p.x, p.z, true) <= SITI.mulinoAcqua && corso(p.x, p.z) <= SITI.mulinoCorso);
   // Valichi: sentinella dove c'è il presidio, a volte un ospizio sul passo.
   for (const v of carta.valichi ?? []) {
@@ -672,8 +700,58 @@ export function aggiungiSiti(carta) {
   carta._insiemeSiti = insieme;                      // per completaSiti (non va in cache: lo toglie completaSiti)
   carta._campiSiti = F;
   const ms = performance.now() - t0;
-  if (carta.statistiche) carta.statistiche.siti = { classi, ms };
+  if (carta.statistiche) carta.statistiche.siti = { classi, contado, ms };
   return carta;
+}
+
+/**
+ * Contado di rocche, città e monasteri (SITI.contado), prima di tutti gli altri siti: un villaggio a un'ora di strada, i
+ * casali attorno, un mulino se c'è un corso d'acqua vicino. Le celle di un anello attorno al luogo, dalla migliore per il
+ * tipo (punteggio + un poco di caso); il punto nella cella come in scegliTipo. Ritorna i conti.
+ */
+function aggiungiContado(carta, insieme, F, seme, seed) {
+  const K = SITI.contado, T = SITI.tipi, { cols, rows, cella } = carta, bordo = SITI.bordo;
+  const corso = corsiDacqua(carta);
+  const conti = { villaggi: 0, largo: 0, senza: 0, casali: 0, mulini: 0 };
+  // celle dell'anello [d0, d1] km, dalla migliore; i villaggi preferiscono una quota vicina a quella del luogo (una rocca
+  // in cima a un monte con il villaggio 800 m più in basso: la strada fra i due faceva 6 km di tornanti)
+  const anello = (l, d0, d1, tipo, sale) => {
+    const lx = l.x / cella, ly = l.z / cella, out = [], hl = quotaMondo(carta, l.x, l.z, seed);
+    for (let r = Math.max(bordo, Math.floor(ly - d1)); r <= Math.min(rows - 1 - bordo, Math.floor(ly + d1)); r++) {
+      for (let c = Math.max(bordo, Math.floor(lx - d1)); c <= Math.min(cols - 1 - bordo, Math.floor(lx + d1)); c++) {
+        const dx = c + 0.5 - lx, dy = r + 0.5 - ly, d = Math.sqrt(dx * dx + dy * dy), i = r * cols + c;
+        if (d < d0 || d > d1 || !F.terra(i) || F.rocca[i] < T[tipo].rocche) continue;
+        const p = punteggio(tipo, carta, i, F);
+        if (p === -Infinity) continue;
+        const salto = tipo === 'villaggio' ? K.salto * rampa(Math.abs(carta.quota[i] - hl), 60, 400) : 0;
+        out.push({ c, r, s: p - salto + SITI.rumore * 3 * hashU(c, r, sale) });
+      }
+    }
+    return out.sort((a, b) => b.s - a.s || a.r - b.r || a.c - b.c);
+  };
+  const prova = (celle, tipo, accetta, extra) => {
+    for (const st of celle) {
+      if (!insieme.libero(st.c + 0.5, st.r + 0.5, tipo, T[tipo].proprio, T[tipo].altri)) continue;
+      const p = affinaPunto(carta, st.c, st.r, MODO[tipo], seed, tipo);
+      if (!p || (accetta && !accetta(p))) continue;
+      if (!insieme.libero(p.x / cella, p.z / cella, tipo, T[tipo].proprio, T[tipo].altri)) continue;
+      return insieme.aggiungi({ tipo, ...p, ...extra });
+    }
+    return null;
+  };
+  const acquaOk = (p) => distanzaAcqua(carta, p.x, p.z, true) <= acquaDelVillaggio(p.quota);
+  for (const l of carta.luoghi ?? []) {
+    const sale = derivaSeme(seme, 3301 + l.id);
+    let v = prova(anello(l, K.villaggio[0], K.villaggio[1], 'villaggio', sale), 'villaggio', acquaOk, { contado: l.id });
+    if (!v) { v = prova(anello(l, K.villaggio[1], K.largo, 'villaggio', sale), 'villaggio', acquaOk, { contado: l.id }); if (v) conti.largo++; }
+    if (v) conti.villaggi++; else conti.senza++;
+    const quanti = conta(K.casali, seme, 3400 + l.id);
+    const celle = anello(l, K.entro[0], K.entro[1], 'casale', sale ^ 0x2c1b);
+    for (let k = 0; k < quanti; k++) if (prova(celle, 'casale', null, { contado: l.id })) conti.casali++;
+    if (prova(anello(l, 0.8, K.mulino, 'mulino', sale ^ 0x6a09), 'mulino',
+      (p) => distanzaAcqua(carta, p.x, p.z, true) <= SITI.mulinoAcqua && corso(p.x, p.z) <= SITI.mulinoCorso, { contado: l.id })) conti.mulini++;
+  }
+  return conti;
 }
 
 /** Dopo le strade: accampamenti (mercanti e soldati lungo le strade, briganti nei boschi lontani). */
@@ -699,6 +777,156 @@ export function completaSiti(carta) {
     carta.statistiche.siti.conti = conti;
     carta.statistiche.siti.ms += performance.now() - t0;
   }
+  return carta;
+}
+
+/**
+ * Luoghi minori lungo le strade (SITI.lungo), dopo il tracciato fine (precalcolaStrade): osterie ai crocevia lontani dai
+ * luoghi, poi casali, fienili, capanne, cappelle e fonti dove la strada resta più di `meta` km senza nulla. Grafo dei punti
+ * delle strade fini ogni `passo` m (gli estremi dei tratti che coincidono sono lo stesso punto); per ogni punto i km di
+ * strada dal luogo più vicino (Dijkstra da tutti i luoghi); il punto più lontano riceve un luogo, e si ripete. Il sito ha
+ * `strada: true`, `verso` (radianti, dal sito verso la strada) e `distanza` (m dal centro della strada).
+ */
+export function luoghiLungoStrade(carta) {
+  const t0 = performance.now(), K = SITI.lungo, seed = derivaSeme(carta.seme, 101), sale = derivaSeme(carta.seme, 5101);
+  const tratti = trattiStrade(carta).filter((t) => t.fine && t.fine.x.length >= 2);
+  if (!tratti.length) return carta;
+  // Punti del grafo: [x, z, tratto, indice nel tracciato fine]
+  const P = [], lati = [], unico = new Map();
+  const punto = (t, i, estremo) => {
+    const f = tratti[t].fine, x = f.x[i], z = f.z[i];
+    if (estremo) {
+      const k = Math.round(x / 5) + ',' + Math.round(z / 5);
+      if (unico.has(k)) return unico.get(k);
+      unico.set(k, P.length);
+    }
+    P.push([x, z, t, i]); lati.push([]);
+    return P.length - 1;
+  };
+  tratti.forEach((tr, t) => {
+    const f = tr.fine, m = f.x.length;
+    let prec = punto(t, 0, true), acc = 0;
+    for (let i = 1; i < m; i++) {
+      acc += Math.hypot(f.x[i] - f.x[i - 1], f.z[i] - f.z[i - 1]);
+      if (i < m - 1 && acc < K.passo) continue;
+      const q = punto(t, i, i === m - 1);
+      if (q !== prec) { lati[prec].push(q, acc / 1000); lati[q].push(prec, acc / 1000); }
+      prec = q; acc = 0;
+    }
+  });
+  // Griglia di 250 m dei punti
+  const G = new Map(), gk = (x, z) => Math.floor(x / 250) * 1e6 + Math.floor(z / 250);
+  P.forEach((p, k) => { const g = gk(p[0], p[1]); if (!G.has(g)) G.set(g, []); G.get(g).push(k); });
+  const vicini = (x, z, r, fn) => {
+    for (let a = Math.floor((x - r) / 250); a <= Math.floor((x + r) / 250); a++) {
+      for (let b = Math.floor((z - r) / 250); b <= Math.floor((z + r) / 250); b++) for (const k of G.get(a * 1e6 + b) ?? []) fn(k);
+    }
+  };
+  // Innesti a T: un estremo che non coincide con altri tratti si lega al punto più vicino di un altro tratto entro 60 m.
+  for (const k of unico.values()) {
+    if (lati[k].length > 2) continue;
+    let b = -1, db = 60;
+    vicini(P[k][0], P[k][1], 60, (q) => {
+      if (q === k || P[q][2] === P[k][2]) return;
+      const d = Math.hypot(P[q][0] - P[k][0], P[q][1] - P[k][1]);
+      if (d < db) { db = d; b = q; }
+    });
+    if (b >= 0) { lati[k].push(b, db / 1000); lati[b].push(k, db / 1000); }
+  }
+  const D = new Float64Array(P.length).fill(Infinity);
+  const coda = [];                                   // heap binario di [d, punto]
+  const metti = (d, k) => { coda.push([d, k]); let i = coda.length - 1; while (i) { const q = (i - 1) >> 1; if (coda[q][0] <= coda[i][0]) break; [coda[q], coda[i]] = [coda[i], coda[q]]; i = q; } };
+  const togli = () => {
+    const top = coda[0], u = coda.pop();
+    if (coda.length) { coda[0] = u; let i = 0; for (;;) { const a = 2 * i + 1, b = a + 1; let m = i; if (a < coda.length && coda[a][0] < coda[m][0]) m = a; if (b < coda.length && coda[b][0] < coda[m][0]) m = b; if (m === i) break; [coda[m], coda[i]] = [coda[i], coda[m]]; i = m; } }
+    return top;
+  };
+  const sorgente = (x, z) => {                       // un luogo in (x, z): i punti di strada entro `vicino` m partono da 0
+    let ok = false;
+    vicini(x, z, K.vicino, (k) => { if (Math.hypot(P[k][0] - x, P[k][1] - z) <= K.vicino && D[k] > 0) { D[k] = 0; metti(0, k); ok = true; } });
+    while (coda.length) {
+      const [d, u] = togli();
+      if (d > D[u]) continue;
+      const L = lati[u];
+      for (let j = 0; j < L.length; j += 2) { const v = L[j], nd = d + L[j + 1]; if (nd < D[v]) { D[v] = nd; metti(nd, v); } }
+    }
+    return ok;
+  };
+  for (const l of carta.luoghi ?? []) sorgente(l.porta?.x ?? l.x, l.porta?.z ?? l.z);
+  for (const s of carta.siti ?? []) sorgente(s.x, s.z);
+  // Ingombri già presi (siti e luoghi), per non sovrapporsi.
+  const presi = [];
+  for (const s of carta.siti ?? []) presi.push([s.x, s.z, raggioSito(s)]);
+  for (const l of carta.luoghi ?? []) presi.push([l.x, l.z, (l.raggioPiani ?? 300) + 30]);
+  const libero = (x, z, r) => presi.every(([a, b, q]) => (a - x) * (a - x) + (b - z) * (b - z) > (q + r + 10) * (q + r + 10));
+  const _o = { d: Infinity };
+  const lontanoDaStrade = (x, z, r) => {             // nessuna carreggiata (con banchina) entro r + margine dal centro né dai bordi
+    for (const [dx, dz] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) {
+      distanzaStrada(carta, x + dx, z + dz, _o);
+      if (_o.d !== Infinity && _o.d - _o.semi - (_o.banchina ?? 0) < (dx || dz ? K.margine / 2 : K.margine / 2 + r)) return false;
+    }
+    return true;
+  };
+  const prova = (k, tipo) => {                       // un posto per `tipo` accanto al punto k, scorrendo lungo la strada
+    const [, , t, i0] = P[k], f = tratti[t].fine, m = f.x.length, r = RAGGI_SITI[tipo] ?? RAGGI_SITI.altro;
+    const C = STRADE.classi[tratti[t].classe], off = r + C.semi + C.banchina + K.margine;
+    const lato0 = hash2(i0, t, sale) & 1 ? 1 : -1;
+    for (let s = 0; s <= K.scorri; s += 25) {
+      for (const verso of s ? [1, -1] : [1]) {
+        // indice a ~s m lungo il tracciato
+        let i = i0, acc = 0;
+        while (acc < s && i + verso >= 0 && i + verso < m) { acc += Math.hypot(f.x[i + verso] - f.x[i], f.z[i + verso] - f.z[i]); i += verso; }
+        const a = Math.max(0, i - 1), b = Math.min(m - 1, i + 1);
+        const tx = f.x[b] - f.x[a], tz = f.z[b] - f.z[a], tl = Math.hypot(tx, tz) || 1, nx = -tz / tl, nz = tx / tl;
+        for (const lato of [lato0, -lato0]) for (const piu of K.scosta) {
+          const x = f.x[i] + nx * lato * (off + piu), z = f.z[i] + nz * lato * (off + piu);
+          if (!libero(x, z, r) || !lontanoDaStrade(x, z, r)) continue;
+          const d = 8, h = quotaMondo(carta, x, z, seed);
+          const gx = (quotaMondo(carta, x + d, z, seed) - quotaMondo(carta, x - d, z, seed)) / (2 * d);
+          const gz = (quotaMondo(carta, x, z + d, seed) - quotaMondo(carta, x, z - d, seed)) / (2 * d);
+          const pend = Math.sqrt(gx * gx + gz * gz);
+          if (pend > (K.pendenza[tipo] ?? K.pendenza.altro) || !fuoriAcqua(carta, x, z, tipo, seed)) continue;
+          const sito = { tipo, x, z, quota: h, pendenza: pend, strada: true,
+            verso: Math.round(Math.atan2(f.z[i] - z, f.x[i] - x) * 1000) / 1000, distanza: Math.round((off + piu) * 10) / 10 };
+          sito.id = carta.siti.length; carta.siti.push(sito); presi.push([x, z, r]);
+          sorgente(x, z);
+          return sito;
+        }
+      }
+    }
+    return null;
+  };
+  const conti = {}, conta1 = (t) => { conti[t] = (conti[t] ?? 0) + 1; };
+  // Osterie ai crocevia delle strade da carro: punti con almeno tre lati, lontani dai luoghi.
+  const osterie = [];
+  const crocevia = [];
+  P.forEach((p, k) => { if (lati[k].length >= 6 && STRADE.classi[tratti[p[2]].classe] && (tratti[p[2]].classe === 'maestra' || tratti[p[2]].classe === 'carrareccia')) crocevia.push(k); });
+  crocevia.sort((a, b) => D[b] - D[a] || a - b);
+  for (const k of crocevia) {
+    if (D[k] < K.osteria.da) continue;
+    if (osterie.some((o) => Math.hypot(o.x - P[k][0], o.z - P[k][1]) < K.osteria.fra * 1000)) continue;
+    const o = prova(k, 'osteria');
+    if (o) { osterie.push(o); conta1('osteria'); }
+  }
+  // Riempimento: il punto di strada più lontano dai luoghi, finché supera `meta` km.
+  const falliti = new Uint8Array(P.length);
+  const ordine = () => { const o = []; for (let k = 0; k < P.length; k++) if (!falliti[k] && D[k] > K.meta && D[k] < Infinity) o.push(k); return o.sort((a, b) => D[b] - D[a] || a - b); };
+  let lista = ordine(), giri = 0;
+  while (lista.length && giri++ < 20) {
+    for (const k of lista) {
+      if (falliti[k] || D[k] <= K.meta) continue;
+      const [x, z, t] = P[k], h = quotaMondo(carta, x, z, seed);
+      const fascia = h > K.quotaAlta || tratti[t].classe === 'sentiero' ? K.alto : K.basso;
+      const u = hash2(Math.floor(x / 50), Math.floor(z / 50), sale) / 4294967296;
+      const tipo = fascia.find(([, c]) => u < c)[0];
+      let s = null;
+      for (const t of [tipo, ...K.ripiego.filter((q) => q !== tipo)]) if ((s = prova(k, t))) break;
+      if (s) conta1(s.tipo);
+      else vicini(x, z, 120, (q) => { if (Math.hypot(P[q][0] - x, P[q][1] - z) < 120) falliti[q] = 1; });
+    }
+    lista = ordine();
+  }
+  if (carta.statistiche?.siti) carta.statistiche.siti.lungo = { ...conti, ms: Math.round(performance.now() - t0) };
   return carta;
 }
 
@@ -754,7 +982,10 @@ function aggiungiCapanne(carta, insieme, F, seme) {
  * Raggio d'ingombro (m) di un sito attorno al suo centro: quanto spazio occupano le sue costruzioni (M8, passo 2). Serve
  * per decidere in quale blocco costruirlo (main.js) e per tenere fuori gli alberi (villaggio3d.js, pianoDelSito).
  */
-export const RAGGI_SITI = { frazione: 55, villaggio: 85, ovile: 22, capanna: 14, altro: 30 };
+export const RAGGI_SITI = { frazione: 55, villaggio: 85, ovile: 22, capanna: 14, casale: 18, fienile: 10, cappella: 8,
+  fonte: 6, osteria: 20, altro: 30 };
+/** Ripari per la notte (MISSIONI): chi dorme fuori dai villaggi trova un tetto qui. */
+export const RIPARI = new Set(['fienile', 'capanna', 'grotta']);
 export function raggioSito(s) {
   if (s.tipo === 'villaggio') return s.dimensione === 'villaggio' ? RAGGI_SITI.villaggio : RAGGI_SITI.frazione;
   return RAGGI_SITI[s.tipo] ?? RAGGI_SITI.altro;
