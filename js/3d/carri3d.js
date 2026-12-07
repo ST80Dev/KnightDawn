@@ -81,8 +81,6 @@ export const CAVALIERI = {
   confine: 500,        // m: un punto è «vicino al confine» se a questa distanza le terre sono di un altro (o di nessuno)
   fila: 2.7,           // m tra un cavallo e il successivo nella colonna
   sorpasso: { scarto: -2.0, rapido: 1.5 },   // m verso il centro per passare un veicolo lento; m/s di spostamento
-  // Mercato settimanale di ogni borgo (non c'è ancora nel gioco): il giorno (giorno della cronaca + numero del luogo) % 7 = 0
-  mercato: 7,
   tipi: {
     // Pattuglia della casata che tiene le terre: 2–4, al passo. Più fitta in guerra, ai confini, vicino a borghi e villaggi.
     pattuglia: { per: 0.8, n: [2, 4], vel: 1.7, notte: 0.15, guerra: 2.5, confine: 2, borgo: 1.5, villaggio: 1.3 },
@@ -92,8 +90,8 @@ export const CAVALIERI = {
     errante: { per: 0.2, n: [1, 1], scudiero: 0.4, vel: 1.6, notte: 0.05, borgo: 1.5, villaggio: 1 },
     // Squadra della casata nemica nelle terre di una casata in guerra: 3–6, al trotto, rara; di più ai confini.
     nemici: { per: 0.12, n: [3, 6], vel: 3.0, notte: 0.2, confine: 2, assedio: 3, borgo: 1, villaggio: 1 },
-    // Il signore col seguito (gualdrappa e 2–3 armati) nei giorni di mercato, entro 2,5 km dal suo borgo; raro.
-    signore: { per: 0.6, n: [3, 4], vel: 1.5, notte: 0, borgo: 1, villaggio: 0 },
+    // Il signore col seguito (gualdrappa e 2–3 armati) entro 2,5 km dal suo borgo; raro, a caso (deciso dall'utente)
+    signore: { per: 0.1, n: [3, 4], vel: 1.5, notte: 0, borgo: 1, villaggio: 0 },
   },
   stemmiErranti: 8,    // stemmi minori dei cavalieri erranti, fatti una volta per Carta
 };
@@ -1662,9 +1660,9 @@ export function creaCarri(carta) {
             const ra = assedio ? P.luogoRocca(assedio.assedio.rocca) : null;
             if (ra && Math.hypot(ra.x - x, ra.z - z) < 2500) f *= T.assedio;
           } else if (g === 'signore') {
-            // Giorno di mercato del borgo vicino, e il borgo è della casata che tiene queste terre
+            // Vicino al suo borgo: il borgo è della casata che tiene queste terre
             const sua = borgo && casata && (P.perLuogo?.(borgo.id)?.id ?? casata.id) === casata.id;
-            f *= sua && (giorno + Number(borgo.id)) % CAVALIERI.mercato === 0 ? 1 : 0;
+            f *= sua ? 1 : 0;
           }
           w[g] = f;
           atteso[g] += f;
