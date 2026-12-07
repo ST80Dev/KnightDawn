@@ -555,3 +555,19 @@ dal menu e conserva la sua partita a parte; il percorso di prova funziona come p
 - Orari, sonno, cure, nome del garzone, casata di partenza generata, interlocutori alle porte (passo 2), pasti e
   zaino (passo 3), incontri casuali con animali per bioma solo nel riquadro (passo 5); numeri proposti da Claude e
   tarati dopo la prova.
+
+### Riposo notturno (7/12/2026, richiesta dell'utente: «non ho mai trovato dove dormire»)
+
+In ogni luogo c'è dove dormire, e la scelta è in elenco anche di giorno con «(da Vespri)» e anche a porta chiusa (opzioni
+`anchiChiuso`, main.js `mostraEvento`). Da Nona un consiglio («Si fa sera») indica il posto migliore del luogo.
+
+| Dove | Scelta | Prezzo | Effetto oltre al sonno |
+|---|---|---|---|
+| Taverna (borgo, città, villaggio) | Un letto per la notte | villaggio 1, minore/casata 2, maggiore 3, città 4 (Veglia 2) | Forza +15, Salute +10 |
+| Foresteria, dormitorio, ospizio | Ospitalità dei frati | offerta di 1 | Forza +12, Salute +8 |
+| Pieve di un villaggio | Un tetto per la notte dal prete | 1 | Forza +8, Salute +5 |
+| Stalla | Il fienile | 1 (gratis nella partenza) | Salute +5 |
+| Palazzo della rocca | Un letto al castello | gratis, solo giurati o ospiti; altrimenti la scelta è spenta con la condizione | Forza +15, Salute +10 |
+| Fuori | R di notte: all'aperto (col fuoco meglio) | — | come prima |
+
+Con una carestia vicina i prezzi salgono di metà (arrotondati in su).

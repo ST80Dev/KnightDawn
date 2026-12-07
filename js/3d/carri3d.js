@@ -27,7 +27,8 @@ import * as THREE from 'three';
 import { FORME_CAVALLO as F } from './cavallo3d.js';
 import { creaPersone } from './persone3d.js';
 import { _trattiPerProve as trattiStrade } from '../mondo/strade.js';
-import { SMALTI } from '../mondo/fazioni.js';
+import { SMALTI, nuovoBlasone } from '../mondo/fazioni.js';
+import { dipingiStemma } from './knight3d.js';
 
 export const CARRI = {
   vivi: 1100,          // m dal cavaliere entro cui un veicolo dell'orario esiste davvero
@@ -59,6 +60,37 @@ export const CARRI = {
   frenata: 1.6,        // m/s²
   davanti: 4.5,        // m davanti al primo animale: se c'è il cavaliere, il cavallo o un altro veicolo, si ferma
   margine: 0.35,       // m in più attorno alle sagome per decidere che la strada è sbarrata
+};
+
+// ─── Cavalieri sulle strade (richiesta dell'utente, 07/12/2026; prima parte: solo aspetto e movimento) ──────────
+// Gruppi a cavallo con gli stemmi veri delle casate (fazioni.js, gli stessi del diario), coerenti con la cronaca: chi
+// tiene le terre, chi è in guerra, dove passano i confini. Niente orario: come i viandanti, una DENSITÀ per 10 km di
+// strada attorno al cavaliere, letta ogni `controllo` s; i gruppi nascono fuori vista e vanno per la loro strada.
+// Numeri [da tarare guardando]. `per`: gruppi per 10 km di strada, di giorno; i fattori moltiplicano dove valgono.
+export const CAVALIERI = {
+  massimo: 4,          // gruppi vivi al più (ognuno fino a 6 cavalli)
+  vivi: 1100,          // m dal cavaliere: oltre non esistono (come i veicoli)
+  comparsa: 600,       // m: durante il gioco nascono solo oltre
+  controllo: 3,        // s tra due letture della densità
+  passoCampioni: 120,  // m tra i punti di strada su cui si legge il contesto (rifatti ogni 300 m di cammino)
+  confine: 500,        // m: un punto è «vicino al confine» se a questa distanza le terre sono di un altro (o di nessuno)
+  fila: 2.7,           // m tra un cavallo e il successivo nella colonna
+  sorpasso: { scarto: -2.0, rapido: 1.5 },   // m verso il centro per passare un veicolo lento; m/s di spostamento
+  // Mercato settimanale di ogni borgo (non c'è ancora nel gioco): il giorno (giorno della cronaca + numero del luogo) % 7 = 0
+  mercato: 7,
+  tipi: {
+    // Pattuglia della casata che tiene le terre: 2–4, al passo. Più fitta in guerra, ai confini, vicino a borghi e villaggi.
+    pattuglia: { per: 0.8, n: [2, 4], vel: 1.7, notte: 0.15, guerra: 2.5, confine: 2, borgo: 1.5, villaggio: 1.3 },
+    // Messaggero a cavallo: uno, al trotto (in guerra al galoppo), fra rocche e borghi; anche di notte.
+    messo: { per: 0.2, n: [1, 1], vel: 3.4, velGuerra: 5.6, notte: 0.5, guerra: 3, borgo: 1.5, villaggio: 1 },
+    // Cavaliere errante: uno, a volte con lo scudiero; stemma minore suo (non di una casata). Ovunque, più vicino ai borghi.
+    errante: { per: 0.2, n: [1, 1], scudiero: 0.4, vel: 1.6, notte: 0.05, borgo: 1.5, villaggio: 1 },
+    // Squadra della casata nemica nelle terre di una casata in guerra: 3–6, al trotto, rara; di più ai confini.
+    nemici: { per: 0.12, n: [3, 6], vel: 3.0, notte: 0.2, confine: 2, assedio: 3, borgo: 1, villaggio: 1 },
+    // Il signore col seguito (gualdrappa e 2–3 armati) nei giorni di mercato, entro 2,5 km dal suo borgo; raro.
+    signore: { per: 0.6, n: [3, 4], vel: 1.5, notte: 0, borgo: 1, villaggio: 0 },
+  },
+  stemmiErranti: 8,    // stemmi minori dei cavalieri erranti, fatti una volta per Carta
 };
 
 // ─── Viandanti a piedi (terza PR dei veicoli, decisa con l'utente il 29/11/2026) ──────────────────────────────────
@@ -181,6 +213,8 @@ const TIPI = {
   carrozza: { vel: 1.35, mezza: 1.0, animali: [2, 4], ruota: 0.62, interasse: 3.0, carreggiata: 0.9, passo: 2.7, stacco: 2.7 },
   carro: { vel: 1.2, mezza: 0.8, animali: [1, 2], ruota: 0.5, interasse: 2.2, carreggiata: 0.74, passo: 2.6, stacco: 2.35 },
   carretto: { vel: 1.05, mezza: 0.75, animali: [1, 1], ruota: 0.6, interasse: 0, carreggiata: 0.7, passo: 0, stacco: 2.45 },
+  // cavalieri sulle strade: solo cavalli in fila (CAVALIERI), niente cassa né ruote
+  cavalcata: { vel: 1.7, mezza: 0.45, animali: [1, 6], ruota: 1, interasse: 0, carreggiata: 0, passo: 2.7, stacco: 0 },
 };
 
 // Mantelli: [mantello, crini e gambe]. Cavalli da tiro e da viaggio; muli e asini per i carretti.
@@ -414,7 +448,7 @@ export function orarioRotta(seme, rotta, t, ritardi = null, out = [], flusso = 0
  */
 export function centriViandanti(carta) {
   const V = VIANDANTI, out = [];
-  for (const l of carta.luoghi ?? []) out.push({ x: l.x, z: l.z, r: V.borgo.raggio, f: l.classe === 'citta' ? V.borgo.citta : V.borgo.fattore, tipo: 'borgo' });
+  for (const l of carta.luoghi ?? []) out.push({ x: l.x, z: l.z, r: V.borgo.raggio, f: l.classe === 'citta' ? V.borgo.citta : V.borgo.fattore, tipo: 'borgo', id: l.id });
   for (const s of carta.siti ?? []) {
     if (s.tipo === 'villaggio') out.push({ x: s.x, z: s.z, r: V.villaggio.raggio, f: V.villaggio.fattore, tipo: 'villaggio' });
   }
@@ -791,7 +825,7 @@ function innestoAnimali({ zA, zP, yC, zC, amp }) {
       attribute vec3 iMantello;
       attribute vec3 iCrini;
       attribute vec3 iStoffa;
-      attribute vec4 iMoto;     // fase del passo (cicli), moto 0–1, mulo 0/1, finimenti (0 tiro · 1 sella · 2 entrambi)
+      attribute vec4 iMoto;     // fase del passo (cicli), moto 0–1, mulo 0/1 + 2 × andatura (0 passo · 1 trotto · 2 galoppo), finimenti (0 tiro · 1 sella · 2 entrambi)
       void kdRuotaX(inout vec3 p, float y0, float z0, float a) {
         float c = cos(a), s = sin(a), dy = p.y - y0, dz = p.z - z0;
         p.y = y0 + dy * c - dz * s;
@@ -805,10 +839,14 @@ function innestoAnimali({ zA, zP, yC, zC, amp }) {
     .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
       float kdA1 = 0.0, kdA2 = 0.0, kdZ = 0.0, kdY = aSnodo.z;
       int kdG = int(aSnodo.x + 0.5);
+      float kdMulo = mod(iMoto.z, 2.0), kdAnd = floor(iMoto.z * 0.5 + 0.01);
       if (kdG >= 1 && kdG <= 4) {
-        float sf = kdG == 1 ? 0.25 : kdG == 2 ? 0.75 : kdG == 3 ? 0.0 : 0.5;
-        float p = fract(iMoto.x + sf), amp = ${amp.toFixed(3)} * iMoto.y;
-        const float APP = 0.62;
+        // Passo a quattro tempi; trotto a bipedi diagonali (AS con PD, AD con PS); galoppo: posteriori poi anteriori
+        float sf = kdAnd < 0.5 ? (kdG == 1 ? 0.25 : kdG == 2 ? 0.75 : kdG == 3 ? 0.0 : 0.5)
+          : kdAnd < 1.5 ? ((kdG == 1 || kdG == 4) ? 0.0 : 0.5)
+          : (kdG == 3 ? 0.0 : kdG == 4 ? 0.12 : kdG == 1 ? 0.42 : 0.54);
+        float p = fract(iMoto.x + sf), amp = ${amp.toFixed(3)} * iMoto.y * (1.0 + 0.3 * kdAnd);
+        float APP = kdAnd < 0.5 ? 0.62 : kdAnd < 1.5 ? 0.42 : 0.36;
         if (p < APP) kdA1 = mix(-amp, amp, p / APP);              // a terra: lo zoccolo va indietro
         else {
           float u = (p - APP) / (1.0 - APP), e = u * u * (3.0 - 2.0 * u);
@@ -830,8 +868,8 @@ function innestoAnimali({ zA, zP, yC, zC, amp }) {
       float kdVedi = 1.0;
       if (aParte > 0.5 && aParte < 1.5) kdVedi = (iMoto.w < 0.5 || iMoto.w > 1.5) ? 1.0 : 0.0;
       else if (aParte > 1.5 && aParte < 2.5) kdVedi = iMoto.w > 0.5 ? 1.0 : 0.0;
-      else if (aParte > 2.5 && aParte < 3.5) kdVedi = 1.0 - iMoto.z;
-      else if (aParte > 3.5) kdVedi = iMoto.z;
+      else if (aParte > 2.5 && aParte < 3.5) kdVedi = 1.0 - kdMulo;
+      else if (aParte > 3.5) kdVedi = kdMulo;
       transformed = mix(vec3(0.0, 1.0, 0.0), transformed, kdVedi);`);
   };
 }
@@ -890,6 +928,62 @@ export function cavalliFermi(lista, stoffa = '#6a2a22') {
   return mesh;
 }
 
+// ─── Scudi dei cavalieri sulle strade: una InstancedMesh, gli stemmi in un atlante dipinto al caricamento ───────
+// Dipinti con dipingiStemma di knight3d.js (gli strati di fazioni.js stratiBlasone, come il diario e lo scudo del cavaliere).
+const ATLANTE = { colonne: 8, righe: 4, w: 64, h: 80 };
+
+/** Sagoma dello scudo (SCUDO_SVG: 100 × 120, punta in basso), alta 0,62 m, nel piano XY con l'origine in alto al centro. */
+function geometriaScudo() {
+  const k = 0.0052, P = (x, y) => new THREE.Vector2((x - 50) * k, -y * k);
+  const forma = new THREE.Shape([P(4, 4), P(96, 4), P(96, 58)]);
+  // Le due curve di SCUDO_SVG verso la punta (50, 116), a tratti
+  const curva = (a, b, c, d, n = 6) => {
+    for (let i = 1; i <= n; i++) {
+      const t = i / n, u = 1 - t;
+      forma.lineTo(...P(u * u * u * a[0] + 3 * u * u * t * b[0] + 3 * u * t * t * c[0] + t * t * t * d[0],
+        u * u * u * a[1] + 3 * u * u * t * b[1] + 3 * u * t * t * c[1] + t * t * t * d[1]).toArray());
+    }
+  };
+  curva([96, 58], [96, 88], [74, 106], [50, 116]);
+  curva([50, 116], [26, 106], [4, 88], [4, 58]);
+  const geo = new THREE.ShapeGeometry(forma, 1);
+  // UV dalla sagoma: u = x/100, v = 1 − y/120 (la tela ha l'alto in alto)
+  const pos = geo.attributes.position, uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    uv.setXY(i, pos.getX(i) / (100 * k) + 0.5, 1 + pos.getY(i) / (120 * k));
+    pos.setZ(i, -0.04 * (pos.getX(i) / (50 * k)) ** 2);        // un poco bombato
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Tela dell'atlante (null fuori dal browser) e materiale con la cella per istanza (attributo iCella: colonna, riga). */
+function materialeScudi(tela) {
+  const tex = tela ? new THREE.CanvasTexture(tela) : null;
+  if (tex) tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.MeshLambertMaterial({ map: tex, color: tex ? 0xffffff : 0x8a6a40, side: THREE.DoubleSide });
+  if (tex) {
+    m.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec2 iCella;')
+        .replace('#include <uv_vertex>', `#include <uv_vertex>
+          vMapUv = (vMapUv + iCella) / vec2(${ATLANTE.colonne.toFixed(1)}, ${ATLANTE.righe.toFixed(1)});`);
+    };
+    m.customProgramCacheKey = () => 'carri-scudi';
+  }
+  return m;
+}
+
+/** Dipinge lo stemma `b` nella cella `i` dell'atlante: dentro la sagoma dello scudo, con l'orlo scuro. */
+function dipingiCella(tela, i, b) {
+  const g = tela.getContext('2d'), { colonne, w, h } = ATLANTE;
+  const x0 = (i % colonne) * w, y0 = Math.floor(i / colonne) * h;
+  g.save();
+  g.translate(x0, y0);
+  dipingiStemma(g, w, h, b, true);                             // una fonte sola con scudo, vessilli e Carta (knight3d.js)
+  g.restore();
+}
+
 /** InstancedMesh con capacità fissa, `count` rifatto a ogni fotogramma (solo le istanze visibili). */
 function istanze(geo, mat, n, nome) {
   const m = new THREE.InstancedMesh(geo, mat, n);
@@ -930,7 +1024,7 @@ export function creaCarri(carta) {
     return b;
   }
   const branchi = {
-    cavallo: branco(geometriaAnimale(), materialeAnimali('cavallo'), M * 5, 'carri-animali'),
+    cavallo: branco(geometriaAnimale(), materialeAnimali('cavallo'), M * 5 + CAVALIERI.massimo * 6, 'carri-animali'),
     bue: branco(geometriaBue(), materialeAnimali('bue'), M * 2, 'carri-buoi'),
   };
   const mRuote = istanze(geometriaRuota(), materialeLegno(), M * 4, 'carri-ruote');
@@ -942,7 +1036,15 @@ export function creaCarri(carta) {
     carretto: istanze(geometriaCarretto(), materialeLegno(), M, 'carri-carretti'),
     buoi: istanze(geometriaPlaustro(), materialeLegno(), M, 'carri-plaustri'),
   };
-  object.add(...Object.values(branchi).map((b) => b.mesh), mRuote, mRuotePiene, mCorde, ...Object.values(mCasse));
+  // Scudi dei cavalieri sulle strade: atlante degli stemmi (casate e cavalieri erranti), una chiamata di disegno
+  const tela = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+  if (tela) { tela.width = ATLANTE.colonne * ATLANTE.w; tela.height = ATLANTE.righe * ATLANTE.h; }
+  const nScudi = CAVALIERI.massimo * 6;
+  const mScudi = istanze(geometriaScudo(), materialeScudi(tela), nScudi, 'carri-scudi');
+  const iCella = new THREE.InstancedBufferAttribute(new Float32Array(nScudi * 2), 2);
+  iCella.setUsage(THREE.DynamicDrawUsage);
+  mScudi.geometry.setAttribute('iCella', iCella);
+  object.add(...Object.values(branchi).map((b) => b.mesh), mRuote, mRuotePiene, mCorde, ...Object.values(mCasse), mScudi);
   for (const m of Object.values(mCasse)) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(M * 3).fill(1), 3);
 
   // Persone: carrettieri a piedi, postiglioni e scorte in sella (persone3d.js, una InstancedMesh per tutte)
@@ -954,6 +1056,13 @@ export function creaCarri(carta) {
     libere.piedi.push(fabbrica.creaPersona({ ruolo: 'popolano', colori, seme: seme + i * 31 + 1 }));
     libere.sella.push(fabbrica.creaPersona({ ruolo: 'popolano', colori, seme: seme + i * 31 + 2, posa: [0.62, 0.42] }));
     libere.sella.push(fabbrica.creaPersona({ ruolo: 'guardia', colori: { ...colori, veste: LIVREE[i % LIVREE.length] }, seme: seme + i * 31 + 3, posa: [0.62, 0.42] }));
+  }
+  // Cavalieri sulle strade: armati in sella (elmo e lancia delle guardie), e senza elmo per il signore e lo scudiero
+  const libereCav = { armati: [], capo: [] };
+  for (let i = 0; i < CAVALIERI.massimo * 6; i++) {
+    const colori = { veste: LIVREE[0], pelle: PELLE[Math.floor(tiro(seme, i, 4, 5) * PELLE.length)] };
+    libereCav.armati.push(fabbrica.creaPersona({ ruolo: 'guardia', colori, seme: seme + 7000 + i * 13, posa: [0.62, 0.42] }));
+    if (i < CAVALIERI.massimo * 2) libereCav.capo.push(fabbrica.creaPersona({ ruolo: 'popolano', colori, seme: seme + 7500 + i * 13, posa: [0.62, 0.42] }));
   }
   // Viandanti: un gruppo di persone per tipo (ruolo, veste e attrezzo si fissano alla creazione, come gli abitanti)
   const liberiVia = [];
@@ -967,7 +1076,7 @@ export function creaCarri(carta) {
       liberiVia.push(persona);
     }
   }
-  const tutte = [...libere.piedi, ...libere.sella, ...liberiVia];
+  const tutte = [...libere.piedi, ...libere.sella, ...liberiVia, ...libereCav.armati, ...libereCav.capo];
   for (const p of tutte) { p.object.visible = false; object.add(p.object); }
   const gruppoPersone = fabbrica.finisci();
   if (gruppoPersone) object.add(gruppoPersone);
@@ -990,7 +1099,7 @@ export function creaCarri(carta) {
   function nasce(d) {
     const T = TIPI[d.tipo];
     const r = (i) => tiro(d.seme, i, 5);
-    const nAnimali = T.animali[0] + Math.floor(r(1) * (T.animali[1] - T.animali[0] + 1));
+    const nAnimali = d.n ?? T.animali[0] + Math.floor(r(1) * (T.animali[1] - T.animali[0] + 1));
     const specie = d.tipo === 'buoi' ? 'bue' : d.tipo === 'carretto' ? (r(2) < 0.6 ? 'mulo' : 'asino') : 'cavallo';
     const mant = MANTELLI[specie][Math.floor(r(3) * MANTELLI[specie].length)];
     const livrea = d.livrea ?? LIVREE[Math.floor(r(4) * LIVREE.length)];
@@ -1003,7 +1112,7 @@ export function creaCarri(carta) {
       const coppia = T.coppia ? (i === 0 ? T.coppia : -T.coppia) : 0;
       animali.push({ off: (T.coppia ? 1.4 : 1.25) + (T.coppia ? 0 : i * T.passo), lato: coppia, specie, scala: sc,
         mantello: new THREE.Color(m[0]), crini: new THREE.Color(m[1]),
-        finimenti: d.tipo === 'carrozza' && i === nAnimali - 1 ? 2 : 0, fase: r(40 + i) });
+        finimenti: d.tipo === 'carrozza' && i === nAnimali - 1 ? 2 : d.tipo === 'cavalcata' ? 1 : 0, fase: r(40 + i) });
     }
     const ultimo = animali[nAnimali - 1].off;
     const v = {
@@ -1018,7 +1127,7 @@ export function creaCarri(carta) {
         crini: new THREE.Color('#17110d'), finimenti: 1, fase: r(7) };
       v.persone.push({ p: libere.sella.find((q, i) => i % 2 === 0 && !q.usata), su: animali[nAnimali - 1] });
       v.persone.push({ p: libere.sella.find((q, i) => i % 2 === 1 && !q.usata), su: v.scorta });
-    } else {
+    } else if (d.tipo !== 'cavalcata') {
       // A piedi alla testa del primo animale; il bovaro un poco davanti alla coppia, dal lato sinistro
       const a = d.tipo === 'buoi' ? { avanti: 1.5, lato: 0.6 } : { avanti: 0.85, lato: d.tipo === 'carretto' ? 0.7 : 0.8 };
       v.persone.push({ p: libere.piedi.find((q) => !q.usata), a });
@@ -1252,15 +1361,15 @@ export function creaCarri(carta) {
     const P = _p;
     for (let d = -0.6; d >= -CARRI.davanti; d -= 1) {
       puntoDi(v, d, P);
-      for (const o of mobili) if (Math.hypot(o.x - P.x, o.z - P.z) < lato + o.r) return true;
+      for (const o of mobili) if (Math.hypot(o.x - P.x, o.z - P.z) < lato + o.r) return 'mobile';
       for (const w of vivi) {
         if (w === v || w.nascosto || !w.cerchi.length) continue;
         if (w.fx0 * v.fx0 + w.fz0 * v.fz0 < 0.3) continue;   // in senso opposto: corre sull'altra corsia
-        for (const c of w.cerchi) if (distanzaSagoma(c, P.x, P.z) < lato - 0.2) return true;
+        for (const c of w.cerchi) if (distanzaSagoma(c, P.x, P.z) < lato - 0.2) return 'veicolo';
       }
     }
     // Qualcuno a ridosso dei fianchi (girando in curva il carro lo toccherebbe)
-    for (const c of v.cerchi) for (const o of mobili) if (distanzaSagoma(c, o.x, o.z) < o.r + 0.15) return true;
+    for (const c of v.cerchi) for (const o of mobili) if (distanzaSagoma(c, o.x, o.z) < o.r + 0.15) return 'mobile';
     return false;
   }
 
@@ -1288,10 +1397,11 @@ export function creaCarri(carta) {
         candidati.push({ d, dist });
       }
     }
-    stat.orario = candidati.length + vivi.length;
+    stat.orario = candidati.length + vivi.filter((v) => v.tipo !== 'cavalcata').length;
     candidati.sort((a, b) => a.dist - b.dist);
+    let carri = vivi.filter((v) => v.tipo !== 'cavalcata').length;
     for (const { d } of candidati) {
-      if (vivi.length >= M) break;
+      if (carri++ >= M) break;
       nasce(d);
     }
     iniziale = false;
@@ -1436,6 +1546,182 @@ export function creaCarri(carta) {
     w.h = Number.isFinite(hh) ? hh : (Number.isFinite(_w.h) ? _w.h : 0);
   }
 
+  // ─── Cavalieri sulle strade ──────────────────────────────────────────────────────────────────────────────────
+  // Politica letta da main.js (le casate di oggi: vistaCronaca), solo quando si campionano le strade o nasce un gruppo.
+  let politica = () => null, giornoDi = () => 0;
+  const celle = new Map();               // chiave dello stemma → cella dell'atlante
+  let erranti = null;                    // stemmi minori dei cavalieri erranti (nuovoBlasone, diversi da quelli delle casate)
+  let campiCav = null, tCav = 0, inizialeCav = true, contaCav = 0, provaCav = null;
+  const rndCav = (() => { let x = (seme ^ 0x2c1b3c6d) >>> 0 || 1; return () => { x = (Math.imul(x, 1664525) + 1013904223) >>> 0; return x / 4294967296; }; })();
+
+  /** Cella dell'atlante per lo stemma `b` (dipinta la prima volta; al caricamento ci sono già tutte). */
+  function cellaDi(b) {
+    if (!b || !tela) return 0;
+    if (!celle.has(b.chiave)) {
+      const i = celle.size % (ATLANTE.colonne * ATLANTE.righe);
+      celle.set(b.chiave, i);
+      dipingiCella(tela, i, b);
+      mScudi.material.map.needsUpdate = true;
+    }
+    return celle.get(b.chiave);
+  }
+
+  // Knight è un globale degli script classici (non sta su globalThis): si legge per nome, se c'è
+  const stemmaGiocatore = () => (typeof Knight !== 'undefined' ? Knight.stemma?.chiave ?? null : null);
+
+  /** Al caricamento: gli stemmi delle casate e dei cavalieri erranti nell'atlante (nessuna tela dipinta durante il gioco). */
+  function preparaStemmi() {
+    const P = politica();
+    if (!P) return;
+    // Diversi da casate, città, ordini e dallo stemma del giocatore (consiglio di G3)
+    const usati = new Set([...P.casate, ...(P.citta ?? []), ...(P.ordini ?? [])].map((x) => x.blasone?.chiave)
+      .concat(stemmaGiocatore()).filter(Boolean));
+    if (!erranti) {
+      erranti = [];
+      for (let i = 0; i < CAVALIERI.stemmiErranti; i++) erranti.push(nuovoBlasone(`${seme}:errante:${i}`, { usati }));
+    }
+    for (const c of P.casate) if (c.blasone) cellaDi(c.blasone);
+    for (const b of erranti) cellaDi(b);
+  }
+
+  /** Il borgo (rocca, borgo o città) più vicino al punto entro 2,5 km, o null. */
+  const borgoVicino = (x, z) => {
+    let best = null, d0 = VIANDANTI.borgo.raggio;
+    for (const c of centri) {
+      if (c.tipo !== 'borgo' || Math.abs(c.x - x) > d0 || Math.abs(c.z - z) > d0) continue;
+      const d = Math.hypot(c.x - x, c.z - z);
+      if (d < d0) { d0 = d; best = c; }
+    }
+    return best;
+  };
+
+  /**
+   * Punti di strada entro `vivi` m dal cavaliere con i gruppi attesi lì per genere (CAVALIERI.tipi), rifatti ogni 300 m
+   * o quando cambia il giorno della cronaca. Il contesto di ogni punto: casata delle terre, guerre, confine, borgo vicino.
+   */
+  function campionaCavalieri(kx, kz) {
+    const P = politica();
+    const giorno = giornoDi() | 0;
+    // La vista delle casate si rifà dopo ogni giro della cronaca: con una vista nuova si ricampiona (niente dati vecchi)
+    if (campiCav && campiCav.giorno === giorno && campiCav.vista === P && Math.hypot(campiCav.x - kx, campiCav.z - kz) < 300) return campiCav;
+    const R = CAVALIERI.vivi, passo = CAVALIERI.passoCampioni, K = CAVALIERI.tipi, punti = [];
+    const atteso = Object.fromEntries(Object.keys(K).map((g) => [g, 0]));
+    const D = CAVALIERI.confine;
+    for (const r of rotteVicine(kx, kz, R)) {
+      for (let s = 0; s <= r.L;) {
+        puntoRotta(r, s, _p);
+        const d = Math.hypot(_p.x - kx, _p.z - kz);
+        if (d > R) { s += Math.max(passo, (d - R) * 0.8); continue; }
+        const km = passo / _p.k / 1000, x = _p.x, z = _p.z;
+        const casata = P?.casataDi?.(x, z) ?? null;
+        const guerre = casata ? P.inGuerra?.(casata.id) ?? [] : [];
+        const id = casata?.id ?? null;
+        const confine = !!P && [[D, 0], [-D, 0], [0, D], [0, -D]].some(([dx, dz]) => (P.casataDi(x + dx, z + dz)?.id ?? null) !== id);
+        const { dove } = densitaViandanti(centri, r.classe, x, z);
+        const borgo = dove === 'borgo' ? borgoVicino(x, z) : null;
+        const w = {};
+        for (const [g, T] of Object.entries(K)) {
+          let f = T.per / 10 * km * (T[dove] ?? 1);
+          if (g === 'pattuglia' || g === 'messo') f *= casata ? (guerre.length ? T.guerra : 1) * (confine ? T.confine ?? 1 : 1) : 0;
+          else if (g === 'nemici') {
+            f *= guerre.length ? (confine ? T.confine : 1) : 0;
+            const assedio = guerre.find((q) => q.assedio && P.luogoRocca?.(q.assedio.rocca));
+            const ra = assedio ? P.luogoRocca(assedio.assedio.rocca) : null;
+            if (ra && Math.hypot(ra.x - x, ra.z - z) < 2500) f *= T.assedio;
+          } else if (g === 'signore') {
+            // Giorno di mercato del borgo vicino, e il borgo è della casata che tiene queste terre
+            const sua = borgo && casata && (P.perLuogo?.(borgo.id)?.id ?? casata.id) === casata.id;
+            f *= sua && (giorno + Number(borgo.id)) % CAVALIERI.mercato === 0 ? 1 : 0;
+          }
+          w[g] = f;
+          atteso[g] += f;
+        }
+        punti.push({ rotta: r, s, x, z, d, w, casata, guerre, borgo });
+        s += passo;
+      }
+    }
+    campiCav = { x: kx, z: kz, giorno, vista: P, punti, atteso };
+    return campiCav;
+  }
+
+  /** Un gruppo nasce nel punto `q`: composizione, stemmi e colori dal genere e dalla politica del punto. */
+  function nasceCavalcata(q, genere, t) {
+    const T = CAVALIERI.tipi[genere], P = politica();
+    let casata = q.casata, nemica = null;
+    if (genere === 'nemici') {
+      const w = q.guerre[Math.floor(rndCav() * q.guerre.length)];
+      // Il nemico è il lato opposto; il blasone è quello del capo (w.a[0] o w.b[0]); niente casate estinte
+      const contro = w ? (w.a.includes(casata.id) ? w.b : w.a) : [];
+      nemica = P?.perId?.get(contro[0]) ?? null;
+      if (!nemica || nemica.viva === false) return null;
+      casata = nemica;
+    }
+    if (genere === 'signore' && q.borgo) casata = P?.perLuogo?.(q.borgo.id) ?? casata;
+    // Un errante non porta mai lo stemma che il giocatore ha scelto dopo il caricamento
+    const liberi = (erranti ?? []).filter((b) => b.chiave !== stemmaGiocatore());
+    const blasone = genere === 'errante' ? liberi[Math.floor(rndCav() * liberi.length)] ?? null : casata?.blasone ?? null;
+    let n = T.n[0] + Math.floor(rndCav() * (T.n[1] - T.n[0] + 1));
+    const scudiero = genere === 'errante' && rndCav() < T.scudiero;
+    if (scudiero) n = 2;
+    const inGuerra = genere === 'messo' && q.guerre.length > 0;
+    const vel = (inGuerra ? T.velGuerra : T.vel) * (0.94 + 0.12 * rndCav());
+    const v = nasce({ id: `k${++contaCav}`, tipo: 'cavalcata', rotta: q.rotta, s: q.s, verso: rndCav() < 0.5 ? 1 : -1, vel, n,
+      tPartenza: t, seme: (rndCav() * 2 ** 31) | 0, libero: true, livrea: blasone ? SMALTI[blasone.campo] : LIVREE[0] });
+    v.genere = genere; v.casata = genere === 'errante' ? null : casata?.id ?? null; v.blasone = blasone; v.v = vel;
+    v.andatura = vel > 4.3 ? 2 : vel > 2.4 ? 1 : 0;
+    const cella = cellaDi(blasone);
+    const campo = blasone ? SMALTI[blasone.campo] : '#6e5a40';
+    v.animali.forEach((a, i) => {
+      a.off = 1.25 + i * CAVALIERI.fila;
+      // Il signore, lo scudiero e il messo senza elmo né lancia; l'errante e gli armati con elmo, lancia e scudo
+      const capo = (genere === 'signore' && i === 0) || (scudiero && i === 1) || genere === 'messo';
+      const p = (capo ? libereCav.capo : libereCav.armati).find((x) => !x.usata);
+      if (!p) return;
+      p.usata = true; p.object.visible = false;
+      p.veste.set(scudiero && i === 1 ? VESTI[Math.floor(rndCav() * VESTI.length)] : campo);
+      if (scudiero && i === 1) a.stoffa = new THREE.Color(TELA);
+      v.persone.push({ p, su: a, scudo: genere !== 'messo' && !(scudiero && i === 1) ? cella : -1 });
+    });
+    v.asse = v.animali.at(-1).off;
+    return v;
+  }
+
+  /** Nascite dei gruppi secondo la densità attesa (ogni `controllo` s): in media, vivi quanti la densità vuole. */
+  function leggiCavalieri(t, ora, kx, kz) {
+    if (!politica()) return;
+    const C = campionaCavalieri(kx, kz);
+    const quanti = () => vivi.filter((v) => v.tipo === 'cavalcata').length;
+    const nasceGenere = (g) => {
+      let u = rndCav() * C.atteso[g], q = null;
+      for (const pt of C.punti) { u -= pt.w[g]; if (u <= 0) { q = pt; break; } }
+      if (!q || (!inizialeCav && q.d < CAVALIERI.comparsa)) return null;
+      return nasceCavalcata(q, g, t);
+    };
+    if (provaCav) {                        // prova dalla barra degli indirizzi: un gruppo di quel genere vicino al cavaliere
+      const g = provaCav; provaCav = null;
+      if (C.punti.length) {
+        const q = C.punti.filter((p) => p.d > 60).sort((a, b) => a.d - b.d)[0];
+        const P = politica();
+        if (q && g === 'nemici' && !q.guerre.length) q.guerre = (P?.casate ?? []).filter((c) => c.id !== q.casata?.id).slice(0, 1).map((c) => ({ a: [q.casata?.id], b: [c.id] }));
+        if (q && (q.casata || g === 'errante')) nasceCavalcata(q, g, t);
+      }
+    }
+    for (const [g, T] of Object.entries(CAVALIERI.tipi)) {
+      const presenza = presenzaDelGiorno(ora, T.notte);
+      const atteso = C.atteso[g] * presenza;
+      if (atteso <= 0 || quanti() >= CAVALIERI.massimo) continue;
+      if (inizialeCav) {                   // al caricamento: già per strada, quanti ne vuole la densità
+        let k = Math.floor(atteso) + (rndCav() < atteso % 1 ? 1 : 0);
+        while (k-- > 0 && quanti() < CAVALIERI.massimo) nasceGenere(g);
+        continue;
+      }
+      // Durante il gioco: nascite a ritmo tale che in media ne siano vivi `atteso` (vita ≈ 1,4 × raggio / velocità)
+      const vita = 1.4 * CAVALIERI.vivi / T.vel;
+      if (rndCav() < atteso * CAVALIERI.controllo / vita) nasceGenere(g);
+    }
+    inizialeCav = false;
+  }
+
   const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _m3 = new THREE.Matrix4(), _qt = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
   const _v = new THREE.Vector3(), _s = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
   const frustum = new THREE.Frustum(), _sfera = new THREE.Sphere(), _pm = new THREE.Matrix4();
@@ -1476,7 +1762,7 @@ export function creaCarri(carta) {
     if (tPrec != null && Math.abs(s.tempo - tPrec - dt) > CARRI.saltoTempo) {
       for (const v of [...vivi]) if (!v.trattenuto) muore(v);   // il veicolo scortato resta dov'è
       for (const w of [...viandanti]) muoreViandante(w);
-      iniziale = true; inizialeVia = true;
+      iniziale = true; inizialeVia = true; inizialeCav = true;
     }
     tPrec = s.tempo;
     ultimoK = { x: kx, z: kz };
@@ -1488,6 +1774,12 @@ export function creaCarri(carta) {
         if (!v.trattenuto && Math.hypot(_p.x - kx, _p.z - kz) > CARRI.vivi + 100) muore(v);
       }
       leggiOrario(s.tempo, s.ora, kx, kz);
+    }
+    if ((tCav -= dt) <= 0 || inizialeCav || provaCav) {
+      tCav = CAVALIERI.controllo;
+      const t0 = performance.now();
+      leggiCavalieri(s.tempo, s.ora, kx, kz);
+      stat.msCav = Math.max(stat.msCav ?? 0, performance.now() - t0);
     }
     const mobili = [{ x: kx, z: kz, r: 0.45 }];
     if (s.cavallo) mobili.push({ x: s.cavallo.x + c.x, z: s.cavallo.z + c.z, r: 1.05 });
@@ -1502,8 +1794,15 @@ export function creaCarri(carta) {
       if (dt > 0) {
         // Velocità: pendenza sotto il primo animale, fermata se la strada è sbarrata
         const h0 = _p.h, h1 = puntoDi(v, -3, _q).h, g = (h1 - h0) / 3;
-        const ferma = !lontano && !v.nascosto && sbarrato(v, mobili);
-        const voluta = ferma ? 0 : v.vNom * 1.08 * fattorePendenza(g);
+        const blocco = !lontano && !v.nascosto ? sbarrato(v, mobili) : false;
+        // I cavalieri passano i veicoli lenti verso il centro della strada (CAVALIERI.sorpasso); fermi solo davanti al
+        // cavaliere, o se anche spostati la strada resta chiusa
+        let ferma = !!blocco;
+        if (v.tipo === 'cavalcata' && blocco === 'veicolo') {
+          if (!(v.sorpasso > 0)) v.sorpasso = 6;
+          ferma = Math.abs((v.scarto ?? 0) - CAVALIERI.sorpasso.scarto) < 0.1;
+        }
+        const voluta = ferma ? 0 : v.vNom * 1.08 * fattorePendenza(g) * (v.sorpasso > 0 && blocco ? 0.5 : 1);
         const acc = voluta > v.v ? CARRI.accelerazione : CARRI.frenata;
         v.v += clamp(voluta - v.v, -acc * dt, acc * dt);
         if (v.v < 0.01 && voluta === 0) v.v = 0;
@@ -1516,7 +1815,10 @@ export function creaCarri(carta) {
         if (v.itinerario) { if (avanzaTappa(v)) continue; }
         else if (v.s < 0 || v.s > v.rotta.L) { capolinea(v); if (!vivi.includes(v)) continue; }
         v.ruote += ds / v.T.ruota;
-        for (const a of v.animali) a.fase += ds / ((a.specie === 'bue' ? 1.2 : 1.5) * a.scala);
+        // Andatura dei cavalieri dalla velocità (con un margine, per non cambiare a ogni passo): falcata del ciclo in m
+        if (v.tipo === 'cavalcata') v.andatura = v.v > (v.andatura === 2 ? 3.9 : 4.3) ? 2 : v.v > (v.andatura >= 1 ? 2.1 : 2.4) ? 1 : 0;
+        const falcata = v.tipo === 'cavalcata' ? [1.5, 2.6, 3.4][v.andatura] : 1.5;
+        for (const a of v.animali) a.fase += ds / ((a.specie === 'bue' ? 1.2 : falcata) * a.scala);
         if (v.scorta) v.scorta.fase += ds / 1.5;
         for (const q of v.persone) q.p.update(dt, { modo: q.a && v.v > 0.1 ? 'cammina' : 'fermo', velocita: v.v });
       }
@@ -1531,8 +1833,11 @@ export function creaCarri(carta) {
       // Incrocio su una carrareccia (stretta: i carri vanno quasi al centro): chi incrocia un veicolo in senso opposto
       // entro 25 m si sposta verso il bordo finché non è passato, poi torna. Sulla maestra c'è posto per tutti e due.
       if (dt > 0) {
-        let voluto = 0;
-        if (v.rotta.classe !== 'maestra') {
+        let voluto = 0, rapido = 0.6;
+        if (v.sorpasso > 0) {
+          v.sorpasso -= dt;
+          voluto = CAVALIERI.sorpasso.scarto; rapido = CAVALIERI.sorpasso.rapido;
+        } else if (v.rotta.classe !== 'maestra') {
           for (const w of vivi) {
             if (w === v || w.lontano || w.fx0 * v.fx0 + w.fz0 * v.fz0 > -0.3) continue;
             if (!(Math.hypot(w.animali[0].x - v.animali[0].x, w.animali[0].z - v.animali[0].z) <= 25)) continue;
@@ -1540,11 +1845,20 @@ export function creaCarri(carta) {
             break;
           }
         }
-        v.scarto = (v.scarto ?? 0) + clamp(voluto - (v.scarto ?? 0), -0.6 * dt, 0.6 * dt);
+        v.scarto = (v.scarto ?? 0) + clamp(voluto - (v.scarto ?? 0), -rapido * dt, rapido * dt);
       }
       // Pose (anche da fermi: il blocco cambia, la quota del suolo con lui)
       for (const a of v.animali) poniAnimale(v, a, a.off);
       if (v.scorta) poniAnimale(v, v.scorta, v.scorta.off);
+      if (v.tipo === 'cavalcata') {
+        // Nessuna cassa: il riferimento (inquadratura, vicini) è il cavallo a metà della colonna
+        const a = v.animali[v.animali.length >> 1];
+        v.cassa = { x: a.x, z: a.z, h: a.h, fx: a.fx, fz: a.fz, beccheggio: 0, dir: a.dir };
+        v.nascosto = !!ctx.coperto && ctx.coperto(a.x - c.x, a.z - c.z) > 0.5;
+        v.cerchi.length = 0;
+        for (const b of v.animali) v.cerchi.push({ x: b.x, z: b.z, r: 0.5 * b.scala, fx: b.fx, fz: b.fz, lungo: 0.6 * b.scala });
+        continue;
+      }
       const anteriore = puntoDi(v, v.asse, { x: 0, z: 0, h: 0 });
       if (v.tipo === 'buoi') {
         // Due ruote: il pianale poggia sull'asse, il timone va al giogo sui colli della coppia
@@ -1596,7 +1910,7 @@ export function creaCarri(carta) {
     const c = s.centro, cam = s.camera;
     _pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     frustum.setFromProjectionMatrix(_pm);
-    let nr = 0, np = 0, nc = 0;
+    let nr = 0, np = 0, nc = 0, ns = 0;
     for (const k in branchi) branchi[k].n = 0;
     const nCasse = { carrozza: 0, carro: 0, carretto: 0, buoi: 0 };
     stat.disegnati = 0; stat.persone = 0;
@@ -1614,13 +1928,14 @@ export function creaCarri(carta) {
         matriceAnimale(a, c).toArray(B.mesh.instanceMatrix.array, k * 16);
         a.mantello.toArray(B.iMant.array, k * 3);
         a.crini.toArray(B.iCrin.array, k * 3);
-        v.livrea.toArray(B.iStof.array, k * 3);
+        (a.stoffa ?? v.livrea).toArray(B.iStof.array, k * 3);
         B.iMoto.array[k * 4] = a.fase;
         B.iMoto.array[k * 4 + 1] = clamp(v.v / 0.5, 0, 1);
-        B.iMoto.array[k * 4 + 2] = a.specie === 'mulo' || a.specie === 'asino' ? 1 : 0;
+        B.iMoto.array[k * 4 + 2] = (a.specie === 'mulo' || a.specie === 'asino' ? 1 : 0) + 2 * (v.andatura ?? 0);
         B.iMoto.array[k * 4 + 3] = a.finimenti;
         B.n++;
       }
+      if (v.tipo === 'cavalcata') { ns = cavalieriInSella(v, c, ns); continue; }
       // Cassa
       const K = v.cassa, mC = mCasse[v.tipo];
       _e.set(-K.beccheggio, K.dir, 0);
@@ -1687,6 +2002,7 @@ export function creaCarri(carta) {
       stat.viandantiVisti++;
     }
     mRuote.count = nr; mRuotePiene.count = np; mCorde.count = nc;
+    mScudi.count = ns; mScudi.visible = ns > 0; mScudi.instanceMatrix.needsUpdate = true; iCella.needsUpdate = true;
     for (const t in mCasse) { mCasse[t].count = nCasse[t]; mCasse[t].instanceMatrix.needsUpdate = true; mCasse[t].instanceColor.needsUpdate = true; }
     for (const m of [mRuote, mRuotePiene, mCorde]) m.instanceMatrix.needsUpdate = true;
     stat.animali = 0;
@@ -1697,6 +2013,33 @@ export function creaCarri(carta) {
       for (const a of [B.iMant, B.iCrin, B.iStof, B.iMoto]) a.needsUpdate = true;
       stat.animali += B.n;
     }
+  }
+
+  /**
+   * Cavalieri di un gruppo in sella, con lo scudo sul fianco sinistro (lo stemma verso fuori). Al trotto e al galoppo la
+   * persona sobbalza appena. Restituisce il numero di scudi riempiti.
+   */
+  function cavalieriInSella(v, c, ns) {
+    for (const q of v.persone) {
+      const a = q.su, o = q.p.object;
+      o.visible = true;
+      stat.persone++;
+      const Ma = matriceAnimale(a, c);
+      _v.set(0, 1.44, 0.02).applyMatrix4(Ma);
+      const salto = v.andatura ? 0.035 * Math.abs(Math.sin(Math.PI * 2 * a.fase)) : 0;
+      o.position.set(_v.x, _v.y - 0.9 * q.p.altezza + salto, _v.z);
+      o.rotation.set(0, a.dir, 0);
+      if (q.scudo < 0 || ns >= nScudi) continue;
+      // Scudo: al braccio sinistro (+X del cavallo), un poco inclinato in avanti, punta in basso
+      _m.copy(Ma).multiply(_m3.makeTranslation(0.34, 1.86 + salto, 0.05));
+      _m.multiply(_m3.makeRotationY(Math.PI / 2 - 0.12)).multiply(_m2.makeRotationX(-0.1));
+      _m.toArray(mScudi.instanceMatrix.array, ns * 16);
+      const i = q.scudo, { colonne, righe } = ATLANTE;
+      iCella.array[ns * 2] = i % colonne;
+      iCella.array[ns * 2 + 1] = righe - 1 - Math.floor(i / colonne);
+      ns++;
+    }
+    return ns;
   }
 
   /** Attacco della tirella al collare di un animale, lato sx (in coordinate locali del blocco). */
@@ -1722,7 +2065,35 @@ export function creaCarri(carta) {
      */
     blocco({ altezza, coperto = null, iniziale: ini = false }) {
       ctx = { altezza, coperto };
-      if (ini) { iniziale = true; inizialeVia = true; }
+      if (ini) { iniziale = true; inizialeVia = true; inizialeCav = true; }
+      preparaStemmi();
+    },
+    /**
+     * Cavalieri sulle strade: `fn()` dà le casate di oggi (main.js: vistaCronaca, o quelle generate), `giorno()` il giorno
+     * di gioco (mercati); letti solo quando nasce un gruppo o si campionano le strade. Senza, non nasce nessun gruppo.
+     */
+    fazioni(fn, giorno = null) {
+      politica = typeof fn === 'function' ? fn : () => null;
+      giornoDi = typeof giorno === 'function' ? giorno : () => 0;
+      campiCav = null; preparaStemmi();
+    },
+    /** Prova: alla prossima lettura nasce un gruppo di quel genere (CAVALIERI.tipi) sulla strada più vicina al cavaliere. */
+    provaCavalieri(genere) { if (CAVALIERI.tipi[genere]) provaCav = genere; },
+    /**
+     * Gruppi di cavalieri vivi (per MISSIONI e le prove), coordinate LOCALI del blocco: [{ id, genere ('pattuglia' |
+     * 'messo' | 'errante' | 'nemici' | 'signore'), casata (id, null per l'errante), stemma (chiave del blasone), n,
+     * x, z, fx, fz (verso di marcia), distanza (dal punto dato, se c'è), velocita, fermo, visto (disegnato) }]. `id` è
+     * stabile per la sessione.
+     */
+    cavalieri(x = null, z = null) {
+      const c = ctx?.centro;
+      if (!c) return [];
+      return vivi.filter((v) => v.tipo === 'cavalcata' && v.cassa).map((v) => {
+        const lx = v.cassa.x - c.x, lz = v.cassa.z - c.z;
+        return { id: v.id, genere: v.genere, casata: v.casata, stemma: v.blasone?.chiave ?? null, n: v.animali.length,
+          x: lx, z: lz, fx: v.cassa.fx, fz: v.cassa.fz, distanza: x == null ? null : Math.hypot(lx - x, lz - z), velocita: v.v, fermo: v.fermo > 0,
+          visto: !v.lontano && !v.nascosto };
+      }).sort((a, b) => (a.distanza ?? 0) - (b.distanza ?? 0));
     },
     update,
     /** Collisioni semplici con il cavaliere e il cavallo (coordinate locali del blocco). */
@@ -1773,7 +2144,7 @@ export function creaCarri(carta) {
       };
       for (const w of viandanti) if (!w.nascosto) prova(w.x, w.z, { w, rotta: w.rotta, verso: w.verso, s: w.s, chi: w.tipo, nome: w.P.nome, riga: w.P.riga, id: 'v' + w.persona.object.id });
       for (const v of vivi) {
-        if (v.nascosto || v.lontano) continue;
+        if (v.nascosto || v.lontano || v.tipo === 'cavalcata') continue;   // i cavalieri: le battute verranno con MISSIONI
         for (const q of v.persone) {
           const a = q.a ? null : q.su;
           const chi = q.a ? (v.tipo === 'buoi' ? 'bovaro' : 'carrettiere') : a === v.scorta ? 'scorta' : 'postiglione';
@@ -1789,7 +2160,8 @@ export function creaCarri(carta) {
     },
     /** Numeri per il pannello F3 e le prove. */
     info: () => ({ ...stat, rotte: rete.lista.length, ritardi: ritardi.size, arrivati: arrivati.size,
-      tipi: vivi.map((v) => `${v.tipo}${v.animali.length}${v.fermo > 0 ? ' fermo' : ''}`) }),
+      tipi: vivi.map((v) => `${v.genere ?? v.tipo}${v.animali.length}${v.fermo > 0 ? ' fermo' : ''}`),
+      cavalieri: vivi.filter((v) => v.tipo === 'cavalcata').length, attesiCav: campiCav ? Object.fromEntries(Object.entries(campiCav.atteso).map(([g, a]) => [g, +a.toFixed(2)])) : null }),
     /** Veicoli vivi (per le prove: posizione nel mondo del primo animale, tipo, rotta). */
     get vivi() { return vivi; },
     // ─── Per gli incarichi (scorta su strada): lettura dei veicoli vicini e un veicolo tenuto in vita ─────────────
@@ -1805,7 +2177,7 @@ export function creaCarri(carta) {
       if (!c) return [];
       const out = [];
       for (const v of vivi) {
-        if (!v.cassa) continue;
+        if (!v.cassa || v.tipo === 'cavalcata') continue;      // i cavalieri: `cavalieri()`
         const lx = v.cassa.x - c.x, lz = v.cassa.z - c.z, d = Math.hypot(lx - x, lz - z);
         if (d > raggio) continue;
         const capo = v.verso > 0 ? 1 : 0, punto = v.meta ?? v.rotta.capi[capo];
