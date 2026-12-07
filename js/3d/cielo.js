@@ -37,6 +37,13 @@ export const CICLO = {
   // 14 a 23, cespugli da 19 a 30 (deciso con l'utente, 28/11/2026).
   soleMax: 3.4, lunaMax: 1.0,
   emisferaGiorno: 0.45, emisferaNotte: 0.16,
+  // Riempimento di pieno giorno (cardine, 07/12/2026, segnalato dall'utente nel cortile alle 13: facce in ombra di
+  // mura ed edifici quasi nere). Solo col sole oltre `da`° (pieno da `a`°): l'alba, il tramonto e la notte restano
+  // com'erano. Più luce dal cielo (`emisfera` in più), rimbalzo dal terreno più chiaro e caldo (`terra`: tocca le
+  // pareti, quasi niente il terreno, che guarda in alto), meno scurimento delle pietre girate dal sole
+  // (`ombra`, al posto di OMBRA_SOLE.minimo in rocca3d.js) e luce riflessa delle pietre × `riflessa` (main.js). Il sole
+  // non cambia.
+  riempimento: { emisfera: 0.2, terra: new THREE.Color('#c0a276'), ombra: 0.8, riflessa: 1.3, da: 14, a: 30 },
   // Di notte si vede bene solo vicino: la nebbia (color notte) si stringe attorno a ciò che si guarda.
   // Metri oltre la distanza camera–bersaglio: nitido fino a vicinoNotte, buio pieno a lontanoNotte.
   vicinoNotte: 15, lontanoNotte: 110,
@@ -282,7 +289,7 @@ function creaStelle() {
 /**
  * Crea luci, sfondo e nebbia della scena.
  * @returns {{ sole: THREE.DirectionalLight, luna: THREE.DirectionalLight, emisfera: THREE.HemisphereLight,
- *   readonly luceGiorno: number, aggiorna(ora: number): boolean, invalida(): void,
+ *   readonly luceGiorno: number, readonly pienoGiorno: number, aggiorna(ora: number): boolean, invalida(): void,
  *   aggiornaNebbia(camera: THREE.Camera, punto: THREE.Vector3, conOrizzonte: boolean, seme: number, giorni: number): void }}
  */
 export function creaCielo(scene, renderer = null) {
@@ -314,6 +321,7 @@ export function creaCielo(scene, renderer = null) {
   const _col = new THREE.Color();
   let _oraCielo = -1;
   let _luceGiorno = 1;                     // 0 notte → 1 giorno: la usa anche la nebbia
+  let _pienoGiorno = 1;                    // 0 → 1 col sole da riempimento.da a riempimento.a gradi
 
   /** Luci e colori per l'ora del giorno. Restituisce false se l'ora è quasi la stessa dell'ultima volta. */
   function aggiorna(ora) {
@@ -341,6 +349,10 @@ export function creaCielo(scene, renderer = null) {
     emisfera.intensity = THREE.MathUtils.lerp(CICLO.emisferaNotte, CICLO.emisferaGiorno, ambiente);
     emisfera.color.copy(C.emisferaCieloNotte).lerp(C.emisferaCieloGiorno, ambiente);
     emisfera.groundColor.copy(C.emisferaTerraNotte).lerp(C.emisferaTerraGiorno, ambiente);
+    const R = CICLO.riempimento, pieno = smoothstep(R.da, R.a, altezza);
+    _pienoGiorno = pieno;
+    emisfera.intensity += R.emisfera * pieno;
+    emisfera.groundColor.lerp(R.terra, pieno);
 
     _col.copy(C.cieloNotte).lerp(C.cieloGiorno, giorno).lerp(C.cieloCrepuscolo, crepuscolo * 0.75);
     scene.background.copy(_col);
@@ -380,6 +392,7 @@ export function creaCielo(scene, renderer = null) {
   return {
     sole, luna, emisfera, cupola, stelle,
     get luceGiorno() { return _luceGiorno; },
+    get pienoGiorno() { return _pienoGiorno; },
     aggiorna,
     /** Forza il ricalcolo al prossimo aggiorna (nuova Scena: luci proprie di castello e mura). */
     invalida() { _oraCielo = -1; },
