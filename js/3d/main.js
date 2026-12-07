@@ -927,6 +927,7 @@ const RIGHE_CRONISTA = {
   taverna: "Fumo, voci e boccali: chi ha sete, chi ha notizie, chi cerca guai.",
   fabbro: "Il martello batte sull'incudine; la forgia arrossa le pareti annerite.",
   guaritore: 'Erbe appese ad asciugare, ampolle e un odore amaro di decotti.',
+  merciaio: 'Stoffe, corde, candele e sale: il merciaio ha un po\' di tutto, e un prezzo per tutto.',
   loggia: 'Sotto la loggia i mercanti contrattano a voce alta.',
   loggiaGrande: 'Sotto la loggia grande si tratta, si giudica, si annunciano bandi.',
   chiesa: 'Penombra, cera e pietra fredda; un canto lontano dal coro.',

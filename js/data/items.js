@@ -31,6 +31,7 @@ const Items = {
     loggia:       { nome: 'Il mercato',         vende: ['provviste', 'viaggio', 'cintura'] },
     loggiaGrande: { nome: 'Il mercato',         vende: ['provviste', 'viaggio', 'cintura', 'armatura'] },
     taverna:      { nome: "L'oste",             vende: ['provviste'] },
+    merciaio:     { nome: 'Il merciaio',        vende: ['provviste', 'viaggio', 'cintura'] },
     stalla:       { nome: 'Lo stalliere',       vende: ['cavalli'] },
   },
 

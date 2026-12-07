@@ -108,7 +108,7 @@ const VEGLIA_EDIFICI = {
   stalla: 'veglia.stalla', scuderia: 'veglia.stalla',
   taverna: 'veglia.taverna',
   salaArmi: 'veglia.saladarmi',
-  armeria: 'veglia.mercato', fabbro: 'veglia.mercato', loggia: 'veglia.mercato', loggiaGrande: 'veglia.mercato',
+  armeria: 'veglia.mercato', fabbro: 'veglia.mercato', loggia: 'veglia.mercato', loggiaGrande: 'veglia.mercato', merciaio: 'veglia.mercato',
   pozzo: 'veglia.commissioni', cucina: 'veglia.commissioni', cantina: 'veglia.commissioni',
   cappella: 'veglia.cappella', chiesa: 'veglia.cappella',
   guaritore: 'veglia.guaritore', infermeria: 'veglia.guaritore',
@@ -423,10 +423,12 @@ Events.register({
 Events.register({
   id: 'veglia.mercato', kind: 'location', where: 'castle', condition: _allaPorta, cooldown: 0,
   aperto: () => _diGiorno(), chiuso: 'Banchi coperti e porte sbarrate: si vende di giorno.',
-  title: 'Il mercato',
+  title: ctx => (ctx.edificio === 'merciaio' ? 'La bottega' : 'Il mercato'),
   text: ctx => (ctx.edificio === 'fabbro'
     ? 'Il martello sull\'incudine, il fuoco della forgia, ferro da vendere e ferro da battere. Il fabbro ha sempre bisogno di qualcuno al mantice.'
-    : 'Ferro vecchio e nuovo, cuoio, qualche cavallo da vendere. Si compra e si vende — se hai di che pagare.'),
+    : ctx.edificio === 'merciaio'
+      ? 'Stoffe, corde, candele, sale e pane secco sugli scaffali: il merciaio del paese ha un po\' di tutto, e un prezzo per tutto.'
+      : 'Ferro vecchio e nuovo, cuoio, qualche cavallo da vendere. Si compra e si vende — se hai di che pagare.'),
   tone: 'neutro', portata: 'marginale',
   options: [
     { text: 'Sfogliare le mercanzie', apre: 'mercato' },

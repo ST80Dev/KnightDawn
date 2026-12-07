@@ -203,6 +203,9 @@ export const EDIFICI = {
     insegna: { tinta: 'ferro', simbolo: 'martello' } },
   guaritore: { nome: 'Guaritore', largo: 7, fondo: 7, piani: 2, intonaco: true, graticcio: true,
     insegna: { tinta: 'verde', simbolo: 'mortaio' } },
+  // Bottega del merciaio dei paesi (decisione dell'utente, 07/12/2026: servizi nei villaggi): vende come il mercato.
+  merciaio:  { nome: 'Bottega del merciaio', largo: 7, fondo: 8, piani: 2, intonaco: true, graticcio: true,
+    insegna: { tinta: 'ocra', simbolo: 'bilancia' } },
   loggia:    { nome: 'Loggia del mercato', largo: 10, fondo: 6, loggia: true },
   loggiaGrande: { nome: 'Loggia', largo: 16, fondo: 8, loggia: true },
   chiesa:    { nome: 'Chiesa', largo: 11, fondo: 22, piani: 3, intonaco: false, campanile: 4, copertura: 'lastre' },
@@ -1122,6 +1125,13 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       m.translate(0, -0.08, 0);
       g.push(m, box(0.26, 0.05, 0.05, 0, 0.03));
       const pe = box(0.05, 0.26, 0.05, 0.06, 0.12); pe.rotateZ(-0.5); g.push(pe);
+    } else if (nome === 'bilancia') {                   // bilancia a due piatti (merciaio)
+      g.push(box(0.04, 0.34, 0.04, 0, 0.0), box(0.34, 0.035, 0.035, 0, 0.15));          // colonna e giogo
+      for (const i of [-1, 1]) {
+        const p = new THREE.CylinderGeometry(0.08, 0.05, 0.03, 8);
+        p.rotateX(Math.PI / 2); p.translate(i * 0.15, -0.02, 0);
+        g.push(p, box(0.015, 0.15, 0.015, i * 0.15, 0.07));                          // piatto e cordicella
+      }
     } else {                                            // spada
       g.push(box(0.07, 0.42, 0.045, 0, 0.04), box(0.26, 0.055, 0.055, 0, -0.14), box(0.05, 0.12, 0.05, 0, -0.24));
     }

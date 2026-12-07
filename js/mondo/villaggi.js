@@ -27,7 +27,8 @@ export const PIANTA = {
   frazione: { case: [6, 10], piazza: 7, vicoli: [0, 1], attorno: [1, 3] },
   villaggio: { case: [12, 20], piazza: 11, vicoli: [1, 2], attorno: [2, 4] },
   // Misure [largo, fondo] (m) degli edifici del kit (edifici3d.js; la pieve è la chiesa più piccola, villaggio3d.js).
-  misure: { chiesa: [9, 16], taverna: [11, 9], fabbro: [17.8, 7], rurale: [15.5, 8], schiera: [7, 8.5], bassa: [6.5, 8.5] },
+  misure: { chiesa: [9, 16], taverna: [11, 9], fabbro: [17.8, 7], rurale: [15.5, 8], schiera: [7, 8.5], bassa: [6.5, 8.5],
+    guaritore: [7, 7], merciaio: [7, 8], osteria: [9, 7.5], osteriaPiccola: [7.5, 6.5], fabbroPiccolo: [9, 7] },
   tipi: { frazione: { rurale: 0.6, bassa: 0.4 }, villaggio: { rurale: 0.4, bassa: 0.35, schiera: 0.25 } },
   libero: 0.5,              // m tra la casa e il bordo della banchina della strada (la banchina è già piana)
   arretra: [1.5, 4],        // m tra il bordo della via e la facciata
@@ -41,6 +42,13 @@ export const PIANTA = {
   piazza: { bordo: 1 },     // m di ripiano oltre il cerchio della piazza
   scarpata: 0.6,            // pendenza delle scarpate fra terrazzi e terreno (come quelle delle strade)
   cella: 256,               // m: indice dei villaggi per spianaVillaggi
+};
+
+// Servizi dei paesi (decisione dell'utente, 07/12/2026): probabilità del fabbro e di ciascun servizio, e quanti
+// servizi almeno. L'osteria c'è sempre (nella frazione più piccola: PIANTA.misure.osteria).
+export const SERVIZI = {
+  frazione: { fabbro: 0.6, servizi: { guaritore: 0.25, merciaio: 0.25 }, minimo: 0 },   // fabbro: ~1 su 2 posati
+  villaggio: { fabbro: 1, servizi: { guaritore: 0.6, merciaio: 0.6 }, minimo: 1 },
 };
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -274,7 +282,7 @@ function piantaVillaggio(carta, s) {
     for (const h of qq) if (Math.abs(h - q) > T.scavo) return null;
     return q;
   }
-  const misura = (e) => PIANTA.misure[e.tipo ?? e.casa];
+  const misura = (e) => PIANTA.misure[e.variante ?? e.tipo ?? e.casa];
   function costruisci(e, c, f, q) {
     const [largo, fondo] = misura(e);
     const L = { ...e, c, s: [-f[1], f[0]], f, a: largo / 2, b: fondo / 2, largo, fondo, q };
@@ -313,22 +321,35 @@ function piantaVillaggio(carta, s) {
     for (let k = 0; k < 8; k++) { const s0 = rnd() * L, a = lungoA(w, s0); if (a && Math.hypot(a.p[0], a.p[1]) <= Rin * Math.sqrt(rnd())) return s0; }
     return rnd() * L;
   };
-  if (grande) {
-    // Pieve in fondo alla piazza, di fronte alla via; locanda sulla piazza di fianco o sulla via; fabbro all'ingresso.
-    let ok = false;
-    for (const a of [0, 0.5, -0.5, 1, -1]) if ((ok = sullaPiazza({ tipo: 'chiesa' }, ruota(lontano, a)))) break;
-    for (let k = 0; k < 30 && !ok && vieCase.length; k++) { const w = viaCaso(); ok = lungoVia({ tipo: 'chiesa' }, w, vicinoCentro(w), rnd() < 0.5 ? -1 : 1); }
-    ok = false;
-    for (const a of [1.4, -1.4, 2, -2]) if ((ok = sullaPiazza({ tipo: 'taverna' }, ruota(lontano, a)))) break;
-    for (let k = 0; k < 40 && !ok && vieCase.length; k++) { const w = viaCaso(); ok = lungoVia({ tipo: 'taverna' }, w, vicinoCentro(w), rnd() < 0.5 ? -1 : 1); }
-    ok = false;
-    for (let k = 0; k < 40 && !ok && strade.length; k++) {
+  // Edifici del paese (decisione dell'utente, 07/12/2026: «il mondo è troppo spoglio»): l'osteria sempre (nella
+  // frazione più piccola), il fabbro sempre nei villaggi e in una frazione su due, e qualche servizio secondo la
+  // grandezza (SERVIZI), diverso da paese a paese. Pieve solo nei villaggi.
+  /** Sulla piazza nelle direzioni `angoli` (attorno a `lontano`), poi lungo le vie; vero se posato. */
+  const posa = (e, angoli, prove = 40) => {
+    for (const a of angoli) if (sullaPiazza(e, ruota(lontano, a))) return true;
+    for (let k = 0; k < prove && vieCase.length; k++) { const w = viaCaso(); if (lungoVia(e, w, vicinoCentro(w), rnd() < 0.5 ? -1 : 1)) return true; }
+    return false;
+  };
+  /** All'ingresso del paese, lungo una strada della rete; poi dove c'è posto. */
+  const allIngresso = (e) => {
+    for (let k = 0; k < 40 && strade.length; k++) {
       const w = strade[Math.floor(rnd() * strade.length)], L = lungh(w.punti);
-      // all'ingresso: verso il capo della corsa che sta sul bordo
       const s0 = Math.hypot(w.punti[0][0], w.punti[0][1]) > Math.hypot(w.punti.at(-1)[0], w.punti.at(-1)[1]) ? rnd() * L * 0.4 : L * (0.6 + rnd() * 0.4);
-      ok = lungoVia({ tipo: 'fabbro' }, w, s0, rnd() < 0.5 ? -1 : 1);
+      if (lungoVia(e, w, s0, rnd() < 0.5 ? -1 : 1)) return true;
     }
-  }
+    return posa(e, [], 60);
+  };
+  const S = SERVIZI[grande ? 'villaggio' : 'frazione'];
+  // Pieve in fondo alla piazza, di fronte alla via; l'osteria sulla piazza di fianco o sulla via; il fabbro all'ingresso.
+  if (grande) posa({ tipo: 'chiesa' }, [0, 0.5, -0.5, 1, -1], 30);
+  const oste = grande ? { tipo: 'taverna' } : { tipo: 'taverna', variante: 'osteria' };
+  if (!posa(oste, [1.4, -1.4, 2, -2, 0.8, -0.8], 80)) posa({ tipo: 'taverna', variante: 'osteriaPiccola' }, [1.4, -1.4, 2, -2, 0.8, -0.8, 0, 2.6, -2.6], 120);
+  if (rnd() < S.fabbro && !allIngresso({ tipo: 'fabbro' }) && grande) posa({ tipo: 'fabbro', variante: 'fabbroPiccolo' }, [2.4, -2.4, 0.9, -0.9], 80);
+  // Servizi: ognuno con la sua probabilità, almeno `minimo` (a caso fra quelli non usciti).
+  const servizi = Object.keys(S.servizi).filter((t) => rnd() < S.servizi[t]);
+  const resto = Object.keys(S.servizi).filter((t) => !servizi.includes(t));
+  while (servizi.length < S.minimo && resto.length) servizi.push(resto.splice(Math.floor(rnd() * resto.length), 1)[0]);
+  for (const t of servizi) posa({ tipo: t }, [2.4, -2.4, 0.9, -0.9, 2.9, -2.9], 40);
   const nCase = V.case[0] + Math.floor(rnd() * (V.case[1] - V.case[0] + 1));
   const tipoCasa = () => { let x = rnd(), t = 'bassa'; for (const [k, p] of Object.entries(PIANTA.tipi[grande ? 'villaggio' : 'frazione'])) { t = k; if ((x -= p) < 0) break; } return t; };
   let nc = 0;
@@ -366,7 +387,7 @@ function piantaVillaggio(carta, s) {
     piazza: { c: pt(piazza.c), r: piazza.r, q: r2(piazza.q) },
     vie: vie.map((w) => ({ punti: w.punti.map(pt), largo: w.largo, ...(w.rete ? { rete: true } : {}), ...(w.sentiero ? { sentiero: true } : {}),
       ...(!w.rete && w.h ? { h: w.h.map(r2) } : {}) })),
-    lotti: lotti.map((L) => ({ ...(L.tipo ? { tipo: L.tipo } : { casa: L.casa }), c: pt(L.c), f: [Math.round(L.f[0] * 1e4) / 1e4, Math.round(L.f[1] * 1e4) / 1e4], largo: L.largo, fondo: L.fondo, q: r2(L.q) })),
+    lotti: lotti.map((L) => ({ ...(L.tipo ? { tipo: L.tipo } : { casa: L.casa }), ...(L.variante ? { variante: L.variante } : {}), c: pt(L.c), f: [Math.round(L.f[0] * 1e4) / 1e4, Math.round(L.f[1] * 1e4) / 1e4], largo: L.largo, fondo: L.fondo, q: r2(L.q) })),
   };
   // Raggio entro cui i terrazzi toccano il terreno (scarpate comprese).
   let raggio = R;

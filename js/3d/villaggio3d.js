@@ -61,6 +61,14 @@ function ricampiona(p, passo) {
   return out;
 }
 
+// Varianti degli edifici dei paesi (js/mondo/villaggi.js, PIANTA.misure): l'osteria della frazione è la taverna più
+// piccola, a un piano e mezzo; con le stesse porte e le stesse azioni della taverna (tipo 'taverna').
+const VARIANTI = {
+  osteria: { nome: 'Osteria', largo: 9, fondo: 7.5, piani: 2 },
+  osteriaPiccola: { nome: 'Osteria', largo: 7.5, fondo: 6.5, piani: 1, graticcio: false },
+  fabbroPiccolo: { tettoia: 0 },                // senza la tettoia accanto
+};
+
 /**
  * Piano rotondo per tenere fuori la vegetazione (formato dei piani di luoghi.js, distanzaPiano di scena.js). Dentro il
  * piano niente vegetazione; oltre, per VEGETAZIONE.spianata m, solo erba e sassi: con raggio 0,7 R gli alberi restano
@@ -409,7 +417,7 @@ export function* createVillaggioAPezzi(suolo, sito, ox, oz, carta, cx, cz) {
   /** Costruisce un edificio o una casa sul lotto e lo registra. */
   function costruisci(e, c, f, largo, fondo) {
     if (e.tipo === 'chiesa') kit.edificio('chiesa', { u: c[0], v: c[1], fu: f[0], fv: f[1], misure: VILLAGGI.pieve });
-    else if (e.tipo) kit.edificio(e.tipo, { u: c[0], v: c[1], fu: f[0], fv: f[1] });
+    else if (e.tipo) kit.edificio(e.tipo, { u: c[0], v: c[1], fu: f[0], fv: f[1], ...(e.variante ? { misure: VARIANTI[e.variante] } : {}) });
     else { kit.casa({ u: c[0], v: c[1], fu: f[0], fv: f[1], tipo: e.casa }); misure.case++; }
     const L = { c, s: [-f[1], f[0]], f, a: largo / 2, b: fondo / 2 };
     lotti.push(L);
@@ -441,7 +449,7 @@ export function* createVillaggioAPezzi(suolo, sito, ox, oz, carta, cx, cz) {
     const cP = P.piazza.c;
     if (rnd() < V.pozzo) kit.pozzo(cP[0] + (rnd() - 0.5) * 2, cP[1] + (rnd() - 0.5) * 2);
     for (const L of P.lotti) {
-      costruisci(L.tipo ? { tipo: L.tipo } : { casa: L.casa }, L.c, L.f, L.largo, L.fondo);
+      costruisci(L.tipo ? { tipo: L.tipo, variante: L.variante } : { casa: L.casa }, L.c, L.f, L.largo, L.fondo);
       yield* forse();
     }
   }
