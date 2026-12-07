@@ -2257,7 +2257,8 @@ const contestoEventi = () => ({ casata: nomeCasata(), luogo: luogoAperto, edific
   trovaSito, storia: inStoria(), casataPartenza: casataPartenza(), casataDi, rivaleDi, rivaliDi: (id) => casate?.rivali(id) ?? [],
   nomeCasata: (id) => casate?.perId.get(id)?.nome ?? id, fazione: _fazioneEvento ?? contestoFazione(),
   contratti: (id) => (inStoria() ? gradoDi(Knight.repDi(id)).contratti : 5),
-  aiutaInGuerra: (id, punti) => aiutaInGuerra(id, punti),   // G4: effetto 'guerra.aiuto' degli incarichi (Incarichi lo applica)
+  aiutaInGuerra: (id, punti) => aiutaInGuerra(id, punti),
+  attraversa: () => attraversaAcqua(),   // effetto 'attraversa': sulla sponda opposta del fiume vicino   // G4: effetto 'guerra.aiuto' degli incarichi (Incarichi lo applica)
   alleatiDi: (id) => casate?.alleati(id) ?? [], sedeDi: sedeDiCasata, trovaApprodo,
   // Lotto 8: il corteo del signore (carri3d.js, carri.collegati / parti): i luoghi della casata e il loro nome.
   luoghiDi: luoghiDiCasata, nomeLuogo: nomeDiLuogoNotizie,
@@ -5163,6 +5164,62 @@ function posaSicura(x, z, direzione, inSella) {
   return p ? { ...p, direzione: dir } : { x, z, direzione };
 }
 
+// Attraversare un corso d'acqua (difetto segnalato dall'utente, 07/12/2026: accettato il passaggio più a monte, il tempo
+// passava ma il cavaliere restava sulla stessa riva). L'effetto { type: 'attraversa' } di eventi e tappe (js/events.js)
+// porta il cavaliere sulla sponda opposta del fiume più vicino, di fronte a dove era: raggi in `direzioni` direzioni fino
+// a `cerca` m; su ognuno il primo tratto bagnato (fiume o palude, non mare né lago, largo al più `largoMax` m) e il primo
+// punto asciutto e libero oltre la riva (da `oltre` m, per `riva` m). Vince il raggio con l'acqua più vicina, a parità
+// quello più stretto e più nella direzione del cavaliere. Senza acqua vicina (o sulla Carta) non fa nulla.
+const ATTRAVERSA = { cerca: 80, largoMax: 120, direzioni: 32, oltre: 3, riva: 15, versoDove: 30 };
+/** Nel punto (coordinate del suolo): 0 asciutto, 1 fiume o palude, 2 mare o lago (da non attraversare). */
+function acquaDaGuadare(x, z) {
+  const h = _suolo.getHeight(x, z);
+  if (acqua && h < 0) return 2;
+  const L = livelliAcqua;
+  if (!L) return 0;
+  const c = Math.round((x + L.half) / L.cell), r = Math.round((z + L.half) / L.cell);
+  if (c < 0 || r < 0 || c >= L.cols || r >= L.cols) return 0;
+  const i = r * L.cols + c;
+  if (!Number.isNaN(L.lago[i]) && L.lago[i] - h > 0.05) return 2;
+  const l = livelloAcquaIn(x, z);
+  return !Number.isNaN(l) && l - h > 0.05 ? 1 : 0;
+}
+/** Il punto sulla sponda opposta (coordinate del suolo, con la direzione per proseguire), o null. */
+function sponda(x, z, direzione) {
+  const A = ATTRAVERSA;
+  let meglio = null;
+  for (let k = 0; k < A.direzioni; k++) {
+    const t = k / A.direzioni * 2 * Math.PI, dx = Math.sin(t), dz = Math.cos(t);
+    let inizio = -1, fine = -1, no = false;
+    for (let d = 0; d <= A.cerca + A.largoMax && !no; d++) {
+      const w = acquaDaGuadare(x + dx * d, z + dz * d);
+      if (w === 2) no = true;
+      else if (w === 1 && inizio < 0) { if (d > A.cerca) break; inizio = d; }
+      else if (w === 0 && inizio >= 0) { fine = d; break; }
+      if (inizio >= 0 && d - inizio > A.largoMax) no = true;
+    }
+    if (no || inizio < 0 || fine < 0) continue;
+    let arrivo = null;
+    for (let d = fine + A.oltre; d <= fine + A.oltre + A.riva; d++) {
+      const px = x + dx * d, pz = z + dz * d;
+      if (acquaDaGuadare(px, pz) === 0 && liberoPerCavaliere(px, pz)) { arrivo = { x: px, z: pz }; break; }
+    }
+    if (!arrivo) continue;
+    const costo = inizio + 0.5 * (fine - inizio) + A.versoDove * (1 - Math.cos(t - direzione)) / 2;
+    if (!meglio || costo < meglio.costo) meglio = { ...arrivo, direzione: t, costo };
+  }
+  return meglio;
+}
+/** Effetto 'attraversa': nella Scena, il cavaliere (e il cavallo) sulla sponda opposta. true se l'ha spostato. */
+function attraversaAcqua() {
+  if (!nelMondo() || camminoCarta?.attivo) return false;
+  const s = knight.stato, p = sponda(s.x, s.z, s.direzione);
+  if (!p) return false;
+  posizionaCavaliere(p.x - scostamento.x, p.z - scostamento.z, p.direzione);
+  scriviIndirizzo();
+  return true;
+}
+
 /** Mette il cavaliere in (x, z) locali della Scena attuale; lo crea la prima volta. */
 function posizionaCavaliere(x, z, direzione) {
   x += scostamento.x; z += scostamento.z;
@@ -5500,7 +5557,7 @@ async function init() {
     get vegetazione() { return vegetazione; }, get cavallo() { return cavallo; }, get ponti() { return ponti; },
     get legnaBlocco() { return legnaBlocco; }, get fuocoCampo() { return fuocoCampo; },
     compagni3d,                              // G5: il seguito nella Scena (misure dalla console)
-    caricaScena, posizionaCavaliere, minimappa, pose, liberoPerCavaliere,
+    caricaScena, posizionaCavaliere, minimappa, pose, liberoPerCavaliere, attraversaAcqua, acquaDaGuadare,
     /** Viaggio sulla Carta (G2): kd.viaggio.proponi(kd.mete()[i]) dalla console. */
     get viaggio() { return viaggio; }, get cammino() { return camminoCarta; }, eventiViaggio: EVENTI_VIAGGIO,
     /** Eventi a piedi o in sella (kind 'scena'): kd.eventoScena() ne pesca uno qui, kd.eventoScena('id') lo forza. */
