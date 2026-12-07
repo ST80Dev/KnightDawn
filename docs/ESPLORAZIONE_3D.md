@@ -6505,3 +6505,16 @@ tutti nel prato attorno), densità 0,3, al più uno ogni 60 m²; ovili al più 3
 bassa: i piccoli 0–3). Headless nel villaggio 38344,11500 (main → ramo): latifoglie 28 → 91, chiamate 107,6 → 113,6,
 triangoli 467 → 500 mila: in un blocco quasi senza bosco le latifoglie erano poche e alcuni loro livelli vuoti; ora si
 disegnano (stesse mesh, nessuna nuova).
+
+## Fabbro e taverna in ogni borgo (07/12/2026) — fatto, misurato, da provare
+
+Decisione dell'utente: fabbro e taverna ci devono essere sempre, anche nei borghi minori (prima mancavano il fabbro in
+192 borghi minori su 369 e la taverna in 41). Se non entrano lungo le strade né dove c'è posto con le misure intere,
+si provano misure ridotte (`RIDOTTI` in `borgo3d.js`): il fabbro senza tettoia, poi 7,5×6 e 6×5; la taverna 9×8,
+7,5×7, 6,5×6. Si posano subito dopo la chiesa, prima degli altri edifici nominati. Il passaggio davanti alle porte è
+ora largo 2,4 m (con 2 m due porte restavano chiuse fra lotti che si toccano). `VERSIONE_GENERATORE` +`borghi-veglia-1`.
+
+Verifica (`node tools/verifica_edifici.js`, 30 semi, 838 luoghi): fabbro e taverna mancanti 0 (prima 192 e 41);
+sovrapposizioni 0, edifici senza porta 0, porte chiuse 0; edifici nei borghi 64 643 (prima 64 996, −0,5 %). Luoghi senza
+posto per i cavalli (né stalla nel borgo né scuderia nella rocca): 6 su 838 (prima 1: fabbro e taverna prendono il posto
+per primi). Headless: Wilfield parte senza errori (135 chiamate).

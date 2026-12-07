@@ -41,7 +41,12 @@ export const CLASSI_BORGO = {
 // taverna e una corona di botteghe affacciate; più banchi (4–22) su tre giri.
 const RIEMPI = { passo: 2.6, orto: 0.12, maxVia: 26 };
 const MURA_ADDOSSA = 1.5;
-const FRONTE = { largo: 2, via: 26 };        // m: passaggio libero davanti alla porta, fino alla strada al più a `via` m (libero())
+const FRONTE = { largo: 2.4, via: 26 };        // m: passaggio libero davanti alla porta, fino alla strada al più a `via` m (libero())
+// Fabbro e taverna garantiti: misure ridotte da provare, in ordine, se le intere non entrano (borgo3d.js, dopo le strade).
+const RIDOTTI = {
+  fabbro: [{ tettoia: 0 }, { largo: 7.5, fondo: 6, tettoia: 0 }, { largo: 6, fondo: 5, tettoia: 0 }],
+  taverna: [{ largo: 9, fondo: 8 }, { largo: 7.5, fondo: 7 }, { largo: 6.5, fondo: 6 }],
+};
 // Luogo di culto garantito (richiesta dell'utente, 05/12/2026: «né chiesa nel borgo né cappella nella rocca per
 // l'investitura»): i borghi minori e di casata, senza la chiesa grande, hanno una chiesetta con le misure della pieve dei
 // villaggi (VILLAGGI.pieve, villaggio3d.js), sulla piazza o lungo la via; se non entra, più piccola dove c'è posto.
@@ -1056,7 +1061,8 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
   if (daFare.length) {
     let U0 = Infinity, U1 = -Infinity, V0 = Infinity, V1 = -Infinity;
     for (const [u, v] of BL) { U0 = Math.min(U0, u); U1 = Math.max(U1, u); V0 = Math.min(V0, v); V1 = Math.max(V1, v); }
-    for (const tipo of [...daFare].sort((x, y) => (y === tipoChiesa) - (x === tipoChiesa))) {
+    const prima = (t) => (t === tipoChiesa ? 3 : t in RIDOTTI ? 2 : 0);   // la chiesa, poi quelli garantiti
+    for (const tipo of [...daFare].sort((x, y) => prima(y) - prima(x))) {
       const chiesa = tipo === tipoChiesa, E0 = chiesa ? misureDi(tipo) : null;
       const prove = chiesa ? CHIESETTA_RIDOTTA.map(([kl, kf]) => [E0.largo * kl, E0.fondo * kf])
         : [[ingombroDi(tipo).largo, ingombroDi(tipo).fondo]];
@@ -1066,6 +1072,9 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
         prove.push([EDIFICI.stalla.largo, EDIFICI.stalla.fondo, { recinto: 0 }]);
         prove.push([10, 6, { largo: 10, fondo: 6, recinto: 0 }]);   // più piccola, per pochi cavalli
       }
+      // Fabbro e taverna ci sono sempre, in ogni borgo (decisione dell'utente, 07/12/2026): se non entrano, senza tettoia
+      // e poi più piccoli (RIDOTTI).
+      for (const m of RIDOTTI[tipo] ?? []) prove.push([m.largo ?? EDIFICI[tipo].largo, m.fondo ?? EDIFICI[tipo].fondo, m]);
       fuori: for (const [largo, fondo, misure = null] of prove) {
         for (let u = U0 + 4; u < U1 - 4; u += 2) for (let v = V0 + 4; v < V1 - 4; v += 2) {
           if (!dentroPoligono(BL, u, v)) continue;
