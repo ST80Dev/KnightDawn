@@ -123,10 +123,19 @@ Ogni casata tiene il nome di famiglia e riceve un soprannome italiano: «Mallist
 - **Forme**:
   - figura + colore dello smalto della figura («del Cervo Bianco», «del Grifone Vermiglio»);
   - figura + metallo («della Bilancia d'Oro»);
-  - figura + numero («delle Sette Querce»; «Tre» se lo stemma ha tre figure);
+  - figura + numero, solo «Tre» e solo se lo stemma ne mostra tre («delle Tre Querce»);
   - figura + epiteto («del Leone Rampante», «dell'Aquila dalle Ali Spiegate»);
   - cielo per stella, sole e luna, verso il punto della Carta dove sta la sede («della Stella del Nord»);
-  - terra, dalla vocazione («dell'Alta Valle», «delle Sette Onde»).
+  - terra, dalla vocazione («dell'Alta Valle», «della Via del Sale»): niente cose contate né oggetti, che si
+    leggerebbero come figure.
+- **La figura è quella che si vede** (segnalazione dell'utente, 07/12/2026; `figuraMostrata`): con fascia e scaglione
+  le tre figure minori (la figura principale lì non è disegnata), con «tre» la figura al plurale; sui partiti la figura
+  è divisa fra due smalti e il soprannome non ne dice il colore. Controllo indipendente `coerenzaStemma`: lo stemma
+  disegna la figura nominata, il soprannome non nomina figure che non ci sono, il numero e lo smalto tornano.
+- **Una sola fonte**: diario, legenda della Carta, vessilli e stendardi delle Scene, sopravveste, scudo e gualdrappa del
+  cavaliere, carrozze leggono il blasone delle casate in gioco (`stratiBlasone` per tutti i disegni). `verifica_fazioni.js`
+  controlla su 30 semi che casate generate, rilette da un mondo salvato (anche di prima dei soprannomi) e vista viva
+  della cronaca abbiano per ogni casata lo stesso blasone, la stessa chiave, lo stesso soprannome e le stesse rocche.
 - La forma si sceglie a caso, pesata, fra quelle che la casata può avere. Il soprannome è univoco nel mondo e
   deterministico dal seme: i salvataggi di prima lo ricalcolano uguale. Città e ordini restano come sono.
 - **Grammatica**: la preposizione articolata segue la prima parola (del, dello, dell', della, dei, degli, delle);
