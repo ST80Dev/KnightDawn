@@ -25,7 +25,8 @@
 // dove:  { porta: ruolo, luogo: 'origine' (predefinito) | 'partenza' }   porta del luogo dell'offerta (o di partenza)
 //        { sito: [tipi], entro, max } il sito più vicino al luogo dell'offerta fra i tipi (il primo che ne ha uno entro
 //                                   `entro` m), legato all'accettazione; oltre `max` m l'incarico lì non si offre
-//        { fuori: true, oltre }     ovunque fuori dai luoghi abitati, oltre `oltre` m dal luogo dell'offerta
+//        { fuori: true, oltre }     ovunque fuori dai luoghi abitati, oltre `oltre` m dal luogo dell'offerta;
+//                                   con `fiume: true` solo con un fiume da guadare a pochi passi (pos.fiume)
 //        { qui: true }              subito dopo la scelta che la apre, nello stesso posto
 //        { carro: { min, max, entro } } un carro sulla strada entro `entro` m dal cavaliere (predefinito CARRO_VICINO),
 //                                   con una meta fra min e max m di strada (carri3d.js, carri.vicini): la tappa lega
@@ -94,6 +95,11 @@ const Incarichi = {
   RIPRESA_FUORI: 500,
   CARRO_VICINO: 80,       // m: un carro più vicino di così si lega a una tappa «carro» (salvo `entro`)     // m: una tappa «fuori» lasciata con «Non ora» si ripropone dopo questo cammino
   MINUTI_GIORNO: 24 * 60,
+  // I primi incarichi di una Storia (richiesta dell'utente, 07/12/2026: «il primo incarico mandava a 3 ore di cammino»):
+  // tutti quelli della Veglia e i primi `errante` dopo l'investitura mandano a mete entro `entro` m in linea d'aria dal
+  // luogo dell'offerta (main.js cammino(): 8000 m ≈ «2 ore di cammino»). Senza una meta così vicina l'incarico non si
+  // offre; un carro da seguire non va oltre `entro` m di strada.
+  PRIMI: { errante: 3, entro: 8000 },
 
   rng: Math.random,
 
@@ -272,10 +278,33 @@ const Incarichi = {
   },
   /** L'apprendista c'è, vivo (con il cavaliere o al covo)? */
   _apprendista(ctx) { const S = this._seguito(ctx), a = S && S.apprendista; return !!(a && !(a.salute <= 0)); },
+  /**
+   * Le porte che un sito ha davvero (segnalazione dell'utente, 07/12/2026: «mi mandavano al villaggio vicino e lì non c'era
+   * nulla»): i ruoli delle porte (RUOLI_PORTA e gli altri di VEGLIA_EDIFICI) degli edifici nominati della sua pianta
+   * (js/mondo/villaggi.js, sito.pianta.lotti[].tipo: pieve, locanda, fabbro… e quelli che verranno), la stalla
+   * dell'ovile, il mulino. Senza pianta (Carte di prima): i villaggi grandi hanno pieve, locanda e fabbro, le frazioni
+   * niente. Altri siti: null (non si sa, nessun filtro).
+   */
+  serviziSito(s) {
+    if (!s) return null;
+    const mappa = typeof VEGLIA_EDIFICI !== 'undefined' ? VEGLIA_EDIFICI : {};
+    const ruolo = (t) => (mappa[t] ? mappa[t].replace(/^veglia\./, '') : t);
+    if (s.tipo === 'ovile') return ['stalla'];
+    if (s.tipo === 'mulino') return ['mulino'];
+    if (s.tipo !== 'villaggio') return null;
+    const tipi = s.pianta ? (s.pianta.lotti || []).filter(l => l.tipo).map(l => l.tipo)
+      : s.dimensione === 'villaggio' ? ['chiesa', 'taverna', 'fabbro'] : [];
+    // Le case dei paesi (lotti con `casa`) hanno la porta 'casa' quando c'è il suo evento (VEGLIA_EDIFICI.casa, CASE).
+    if (mappa.casa && s.pianta && (s.pianta.lotti || []).some(l => l.casa)) tipi.push('casa');
+    return [...new Set(tipi.map(ruolo))];
+  },
   /** Il luogo va bene per questa offerta? */
   _luogoVa(def, luogo) {
     const d = def.offerta.dove, quale = d.luogo || 'partenza';
     if (!luogo) return false;
+    // Le porte dell'offerta e delle tappe che si giocano nello stesso luogo devono esserci (luogo.servizi, dai siti).
+    if (luogo.servizi && [d, ...Object.values(def.tappe).map(t => t.dove)]
+      .some(x => x.porta && (x === d || !x.luogo || x.luogo === 'origine') && !luogo.servizi.includes(x.porta))) return false;
     if (quale === 'partenza' && !luogo.partenza) return false;
     if (quale === 'borgo' && (luogo.tipo !== 'borgo' || luogo.partenza)) return false;
     if (quale === 'villaggio' && luogo.tipo !== 'villaggio') return false;
@@ -296,6 +325,28 @@ const Incarichi = {
     const giorno = Math.floor(this.minutiOra() / this.MINUTI_GIORNO);
     const finestra = Math.floor(giorno / (def.offerta.durata || 3));
     return this._caso(`${def.id}@${luogoId}#${finestra}`) < p;
+  },
+  /** Siamo ancora ai primi incarichi della Storia (Veglia, o i primi PRIMI.errante chiusi dopo l'investitura)? */
+  primi(ctx) {
+    if (this.fase(ctx) === 'veglia') return true;
+    const fatti = this.chiusi.filter(c => c.esito !== 'annullato' && (this.def(c.id) || {}).fase === 'errante').length;
+    return fatti + this.attivi.filter(a => a.vicino && (this.def(a.id) || {}).fase === 'errante').length < this.PRIMI.errante;
+  },
+  /** Per i primi incarichi: tutte le mete dell'incarico (siti, covi, approdi, sedi, notizie) entro PRIMI.entro dal luogo. */
+  _meteVicine(def, ctx, luogo) {
+    const E = this.PRIMI.entro, vicino = (p) => !!p && Math.hypot(p.x - luogo.x, p.z - luogo.z) <= E;
+    for (const t of Object.values(def.tappe)) {
+      const d = t.dove;
+      if (d.sito && !vicino(ctx.trovaSito && ctx.trovaSito(d.sito, d.entro, luogo))) return false;
+      if (d.covo && !vicino(this.covoVicino(ctx, d.entro, luogo))) return false;
+      if (d.approdo === true && !vicino(this._approdo(ctx, d.entro, luogo))) return false;
+      if (d.notizia && !vicino(this._notiziaPer(def, ctx))) return false;
+      if (d.porta && d.luogo === 'alleato') { const a = this.chiPer(def, ctx).alleato; if (!a || !vicino(a.sede)) return false; }
+      if (d.porta && d.luogo === 'corteo') { const c = this.chiPer(def, ctx).corteo; if (!c || !vicino(c.a)) return false; }
+      if (d.porta && d.luogo === 'partenza' && ctx.partenza && !vicino(ctx.partenza)) return false;
+      if (d.carro && (d.carro.min || 0) > E) return false;
+    }
+    return true;
   },
   /** L'incarico si può offrire adesso in ctx.luogo? */
   offribile(def, ctx) {
@@ -338,6 +389,7 @@ const Incarichi = {
       if (!sito) return false;
       if (t.dove.max && Math.hypot(sito.x - luogo.x, sito.z - luogo.z) > t.dove.max) return false;
     }
+    if (this.primi(ctx) && !this._meteVicine(def, ctx, luogo)) return false;
     return true;
   },
   /** Offerte a questa porta (ruolo) del luogo in ctx.luogo: al più OFFERTE_PER_LUOGO, le stesse per tutta la finestra. */
@@ -399,6 +451,7 @@ const Incarichi = {
       notizia: chi.notizia && { id: chi.notizia.id, tipo: chi.notizia.tipo, x: chi.notizia.x, z: chi.notizia.z,
         nomeLuogo: chi.notizia.nomeLuogo || null },
       inizio: ora, scade: def.scadenza && !def.arco ? ora + def.scadenza : null, legami: {}, dentro: {} };
+    if (!def.arco && this.primi(ctx)) ist.vicino = true;     // uno dei primi: mete vicine, carri entro PRIMI.entro
     for (const [tid, t] of Object.entries(def.tappe)) {
       if (t.dove.sito) { const s = ctx.trovaSito(t.dove.sito, t.dove.entro, luogo); ist.legami[tid] = { x: s.x, z: s.z, tipo: s.tipo, id: s.id }; }
       if (t.dove.covo) ist.legami[tid] = this.covoVicino(ctx, t.dove.entro, luogo);
@@ -485,7 +538,8 @@ const Incarichi = {
         // Anche un carro diretto a un incrocio (meta null): lì può cambiare strada, e la scorta finisce dove arriva.
         const c = (pos.carri || []).find(v => !v.trattenuto && v.verso
           && (v.distanza == null || v.distanza <= (t.dove.carro.entro || this.CARRO_VICINO))
-          && v.verso.metri >= (t.dove.carro.min || 0) && v.verso.metri <= (t.dove.carro.max || Infinity));
+          && v.verso.metri >= (t.dove.carro.min || 0)
+          && v.verso.metri <= Math.min(t.dove.carro.max || Infinity, a.vicino ? this.PRIMI.entro : Infinity));
         if (a.dentro[tid] === true) a.dentro[tid] = { x: pos.x, z: pos.z };
         const qui = a.dentro[tid];
         if (qui && Math.hypot(qui.x - pos.x, qui.z - pos.z) > this.RIPRESA_FUORI) a.dentro[tid] = false;
@@ -502,7 +556,9 @@ const Incarichi = {
         dentro = d < ra;
       } else if (t.dove.fuori) {
         // Fuori dai luoghi: dopo una carta si riapre quando si è tornati in un luogo o fatti 300 m.
-        const ok = !pos.neiLuoghi && Math.hypot(a.origine.x - pos.x, a.origine.z - pos.z) > (t.dove.oltre || 400);
+        // dove.fiume: solo con un corso d'acqua da guadare vicino (pos.fiume(), dal motore 3D: entro qualche decina di m).
+        const ok = !pos.neiLuoghi && Math.hypot(a.origine.x - pos.x, a.origine.z - pos.z) > (t.dove.oltre || 400)
+          && (!t.dove.fiume || !!(typeof pos.fiume === 'function' ? pos.fiume() : pos.fiume));
         if (a.dentro[tid] === true) a.dentro[tid] = { x: pos.x, z: pos.z };
         const qui = a.dentro[tid];
         if (qui && (!ok || Math.hypot(qui.x - pos.x, qui.z - pos.z) > this.RIPRESA_FUORI)) a.dentro[tid] = false;
@@ -520,7 +576,7 @@ const Incarichi = {
    * Le tappe col carro e la scorta non si giocano sulla Carta.
    */
   eventoDiViaggio(pos) {
-    return this.tappaQui({ x: pos.x, z: pos.z, neiLuoghi: !!pos.neiLuoghi, raggio: pos.raggio, carri: [] });
+    return this.tappaQui({ x: pos.x, z: pos.z, neiLuoghi: !!pos.neiLuoghi, raggio: pos.raggio, carri: [], fiume: pos.fiume });
   },
   // Incarichi.mostra(ist, tid, alChiudere): registrata da js/3d/main.js (carta della tappa; alChiudere quando la carta
   // e gli scontri che ne seguono sono finiti).

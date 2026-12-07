@@ -108,12 +108,12 @@ const VEGLIA_EDIFICI = {
   stalla: 'veglia.stalla', scuderia: 'veglia.stalla',
   taverna: 'veglia.taverna',
   salaArmi: 'veglia.saladarmi',
-  armeria: 'veglia.mercato', fabbro: 'veglia.mercato', loggia: 'veglia.mercato', loggiaGrande: 'veglia.mercato',
+  armeria: 'veglia.mercato', fabbro: 'veglia.mercato', loggia: 'veglia.mercato', loggiaGrande: 'veglia.mercato', merciaio: 'veglia.mercato',
   pozzo: 'veglia.commissioni', cucina: 'veglia.commissioni', cantina: 'veglia.commissioni',
   cappella: 'veglia.cappella', chiesa: 'veglia.cappella',
   guaritore: 'veglia.guaritore', infermeria: 'veglia.guaritore',
   palazzetto: 'veglia.palazzo', palazzoMinore: 'veglia.palazzo', palazzo: 'veglia.palazzo', palazzoMaggiore: 'veglia.palazzo',
-  mulino: 'veglia.mulino',
+  mulino: 'veglia.mulino', casa: 'veglia.casa', lavatoio: 'veglia.fonte',
   foresteria: 'veglia.foresteria', dormitorio: 'veglia.foresteria', ospizio: 'veglia.foresteria',
 };
 
@@ -194,6 +194,32 @@ function vegliaBando(presenti) {
     : 'Il castellano fa sapere: nel borgo cercano braccia. Si paga a sera.';
   return { testo, edifici: lavori };
 }
+// ─── Lavoro nel contado: i luoghi vicini dove si lavora davvero ───────────────────────────────────────────────────
+// Segnalazione dell'utente (07/12/2026): i consigli mandavano «nei villaggi qui intorno», e nelle frazioni non c'è
+// niente da fare. Porte con un lavoro a giornata (vegliaLavoro): stalla (ovile), mulino, locanda, fabbro, pieve.
+const VEGLIA_PORTE_LAVORO = ['stalla', 'mulino', 'taverna', 'mercato', 'cappella', 'casa'];   // casa: lavoro nei campi (veglia.casa, CASE)
+/**
+ * I siti più vicini a `da` con una porta di lavoro (Incarichi.serviziSito), non ancora nel contado (`conosciuti`: id
+ * 's<n>'), raggiungibili (`va`), entro `entro` m: al più `quanti`, dal più vicino. → [{ id, tipo, x, z, d, sito }].
+ */
+function vegliaLavoriVicini(siti, da, conosciuti = [], va = null, quanti = 2, entro = 8000) {
+  if (!siti || !da || typeof Incarichi === 'undefined') return [];
+  const out = [];
+  for (const s of siti) {
+    if (s.tipo !== 'villaggio' && s.tipo !== 'ovile' && s.tipo !== 'mulino') continue;
+    const d = Math.hypot(s.x - da.x, s.z - da.z);
+    if (d > entro || d < 300 || conosciuti.includes('s' + s.id)) continue;
+    const serv = Incarichi.serviziSito(s) || [];
+    if (!serv.some((r) => VEGLIA_PORTE_LAVORO.includes(r)) || (va && !va(s))) continue;
+    out.push({ id: 's' + s.id, tipo: s.tipo, x: s.x, z: s.z, d, sito: s });
+  }
+  return out.sort((a, b) => a.d - b.d).slice(0, quanti);
+}
+/** «al mulino di Fontebassa, a nord-est, a un'ora di cammino»: l = { tipo, nome, dove }. */
+function vegliaLavoroDove(l) {
+  const cosa = l.tipo === 'mulino' ? 'al mulino' : l.tipo === 'ovile' ? 'all\'ovile' : 'al villaggio';
+  return cosa + (l.nome ? ' di ' + l.nome : '') + (l.dove ? ', ' + l.dove : '');
+}
 function vegliaConsigli(ctx) {
   if (!_inVeglia()) return [];
   const k = ctx.knight, out = [], P = ctx.presenti || null;
@@ -231,8 +257,11 @@ function vegliaConsigli(ctx) {
   } else {
     add(40, 'Il cappellano', `Le candele ${cappella === 'chiesa' ? 'della chiesa' : 'della cappella'} sono accese. Si aspetta qualcuno.`, cappella ? [cappella] : []);
   }
-  if (contado < VEGLIA_SOGLIA_CONTADO && (lezioni >= 1 || k.oro >= 6)) {
-    add(30, 'Voce di popolo', 'Al mulino e nei villaggi qui intorno cercano braccia a giornata, e pagano meglio del borgo.');
+  // Il contado: solo luoghi veri, vicini, dove c'è davvero un lavoro (ctx.lavoro, vegliaLavoriVicini); senza, niente consiglio.
+  const lavoro = ctx.lavoro || [];
+  if (contado < VEGLIA_SOGLIA_CONTADO && (lezioni >= 1 || k.oro >= 6) && lavoro.length) {
+    out.push({ peso: 30, chi: 'Voce di popolo', edifici: [], luoghi: lavoro.map((l) => l.id),
+      testo: `Cercano braccia a giornata ${lavoro.map(vegliaLavoroDove).join(' e ')}: pagano meglio del borgo.` });
   }
   if (k.rango === 'garzone' && k.oro >= VEGLIA_PREZZO_LEZIONE + 2 && lezioni < VEGLIA_SOGLIA_ADDESTRAMENTO && loggia) {
     add(20, 'Voce di cortile', `${vegliaDove(P, loggia).replace(/^alla/, 'Alla')} il pane costa una moneta, e dura più di una promessa.`, [loggia]);
@@ -300,6 +329,47 @@ Events.register({
     }),
     _fienile,
     { text: 'Andartene', effects: [] },
+  ],
+});
+
+// ─── Fonte lungo la strada (il fienile, riparo per la notte, lo apre MISSIONI in apriCronista) ───
+Events.register({
+  id: 'veglia.fonte', kind: 'location', where: 'castle', condition: _allaPorta, cooldown: 0,
+  title: 'La fonte',
+  text: 'L\'acqua scende fredda da una cannella di pietra nella vasca; muschio sui bordi, un mestolo appeso a un chiodo.',
+  tone: 'contemplativo', portata: 'marginale',
+  options: [
+    { text: 'Bere e rinfrescarti', effects: [ { type: 'forza', delta: 3 }, { type: 'tempo', minuti: 10 } ],
+      reply: 'Bevi a lungo, ti bagni il viso e la nuca. La strada pesa un po\' meno.' },
+    { text: 'Andartene', effects: [] },
+  ],
+});
+
+// ─── Case dei paesi: chi apre, un sorso d'acqua, un lavoro nei campi ─────────
+// Segnalazione dell'utente (07/12/2026): nel villaggio nessuna porta rispondeva. Ogni casa ora apre.
+const _VEGLIA_CASE = [
+  'Una contadina socchiude l\'uscio e ti squadra: «Cercate qualcuno? Qui siamo gente da campi.»',
+  'Un vecchio seduto sulla soglia sbuccia castagne; alza gli occhi e aspetta che parli tu.',
+  'Odore di fumo e di zuppa. Un bambino scappa dentro a chiamare il padre.',
+  'Un uomo dalle mani nere di terra si asciuga la fronte: «Se cercate braccia, il campo non aspetta.»',
+  'Una donna stende i panni sul davanzale; risponde senza smettere: «Dite pure, che il sole non dura.»',
+];
+Events.register({
+  id: 'veglia.casa', kind: 'location', where: 'castle', condition: _allaPorta, cooldown: 0,
+  title: 'Una casa del paese',
+  text: ctx => _VEGLIA_CASE[Math.abs(Math.floor((ctx.luogo && ctx.luogo.x) || 0) + _giornoVg()) % _VEGLIA_CASE.length],
+  tone: 'neutro', portata: 'marginale',
+  options: [
+    vegliaLavoro('campi', {
+      text: 'Dare una mano nei campi', ore: 3, oro: 1, forza: 10,
+      extra: [ ctx => { if (ctx.mangia && Math.random() < 0.4) ctx.log('A mezzogiorno ti fanno sedere con loro: ' + ctx.mangia(0)); } ],
+      racconto: ['Zappi fra i filari finché la schiena non protesta.', 'Porti fascine e sacchi dal campo all\'aia.',
+        'Al ritorno la padrona di casa ti allunga una moneta e un tozzo di pane.'],
+      reply: 'Terra sotto le unghie e una moneta in tasca: il lavoro dei campi non ha bisogno di presentazioni.',
+    }),
+    { text: 'Chiedere un sorso d\'acqua', effects: [ { type: 'forza', delta: 2 }, { type: 'tempo', minuti: 5 } ],
+      reply: 'Ti porgono un mestolo d\'acqua fresca dal secchio. Nessuno chiede niente in cambio.' },
+    { text: 'Salutare e andartene', effects: [] },
   ],
 });
 
@@ -423,10 +493,12 @@ Events.register({
 Events.register({
   id: 'veglia.mercato', kind: 'location', where: 'castle', condition: _allaPorta, cooldown: 0,
   aperto: () => _diGiorno(), chiuso: 'Banchi coperti e porte sbarrate: si vende di giorno.',
-  title: 'Il mercato',
+  title: ctx => (ctx.edificio === 'merciaio' ? 'La bottega' : 'Il mercato'),
   text: ctx => (ctx.edificio === 'fabbro'
     ? 'Il martello sull\'incudine, il fuoco della forgia, ferro da vendere e ferro da battere. Il fabbro ha sempre bisogno di qualcuno al mantice.'
-    : 'Ferro vecchio e nuovo, cuoio, qualche cavallo da vendere. Si compra e si vende — se hai di che pagare.'),
+    : ctx.edificio === 'merciaio'
+      ? 'Stoffe, corde, candele, sale e pane secco sugli scaffali: il merciaio del paese ha un po\' di tutto, e un prezzo per tutto.'
+      : 'Ferro vecchio e nuovo, cuoio, qualche cavallo da vendere. Si compra e si vende — se hai di che pagare.'),
   tone: 'neutro', portata: 'marginale',
   options: [
     { text: 'Sfogliare le mercanzie', apre: 'mercato' },

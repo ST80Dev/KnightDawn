@@ -2788,13 +2788,40 @@ export function quotaFinale(carta, x, z, seedDettaglio = derivaSeme(carta.seme, 
 }
 
 function quotaSenzaApprodi(carta, x, z, seedDettaglio, esito, pesi) {
-  const h = scavaFiumi(carta, x, z, quotaMondo(carta, x, z, seedDettaglio, pesi), esito);
+  const h0 = quotaMondo(carta, x, z, seedDettaglio, pesi);
+  const h = scavaFiumi(carta, x, z, h0, esito);
+  esito.strada = 0;
   // Sui piani dei luoghi vince il terrapieno; fuori, la strada scava il suo ripiano anche nelle scarpate dei terrapieni
   // (prima la scarpata passava sopra la strada e verso la rocca restavano tratti a 30–45°, segnalato dall'utente). La
   // quota della strada tiene già conto dei terrapieni (js/mondo/strade.js, terrenoLuoghi).
   if (dentroPiano(carta, x, z)) return spianaLuoghi(carta, x, z, spianaStrade(carta, x, z, h, esito));
   // Terrazzi dei villaggi (js/mondo/villaggi.js) sotto le strade: la via principale è la strada col suo ripiano.
-  return spianaStrade(carta, x, z, spianaVillaggi(carta, x, z, spianaLuoghi(carta, x, z, h)), esito);
+  const base = spianaVillaggi(carta, x, z, spianaLuoghi(carta, x, z, h));
+  const r = spianaStrade(carta, x, z, base, esito);
+  return Number.isNaN(esito.livello) ? r : alveoStrade(carta, x, z, h0, base, r, esito);
+}
+
+/**
+ * Alveo e strade (segnalato dall'utente: su un pendio, dove una strada attraversa un ruscello, «l'acqua sborda e forma onde
+ * in rilievo, più alte del terreno a fianco»). Lo sterro della strada abbassava il pendio ai lati del torrente fino a 12 m,
+ * ma l'alveo restava al suo pelo: il torrente correva su un muretto sopra il terreno. Al guado il letto sale alla soglia
+ * della strada anche sopra il pelo: una diga, e il nastro d'acqua la scavalcava a gobba. Ora l'alveo scende con lo
+ * sterro (letto e pelo di quanto la strada abbassa il terreno senza il fiume in quel punto) e, dove la soglia del guado
+ * sta sopra il pelo, l'acqua le scorre sopra in un velo di `velo` m: a valle un salto. In `esito.strada` lo spostamento
+ * del pelo (per il nastro, tracciatiFiumi). `h0`: terreno senza fiume; `base`: l'alveo prima della strada; `r`: dopo.
+ */
+export const ALVEO_STRADE = { velo: 0.05, guado: 0.01, passo: 1, pozza: 1.5 };
+const _asciutto = { quota: 0, livello: NaN };
+function alveoStrade(carta, x, z, h0, base, r, esito) {
+  _asciutto.livello = NaN;
+  const nat = spianaVillaggi(carta, x, z, spianaLuoghi(carta, x, z, h0));
+  const taglio = nat - spianaStrade(carta, x, z, nat, _asciutto);
+  const liv0 = esito.livello;
+  let letto = r, liv = liv0;
+  if (taglio > 0) { letto -= taglio; liv -= taglio; }
+  if (r > base + ALVEO_STRADE.guado && letto > liv - ALVEO_STRADE.velo) liv = letto + ALVEO_STRADE.velo;
+  esito.livello = liv; esito.strada = liv - liv0;
+  return letto;
 }
 
 /**
@@ -3043,6 +3070,7 @@ function indiceLaghetti(carta, L = carta.laghetti) {
  * (in quadrato) e, per ogni punto, entro `vista(w)` (i fiumi stretti si perdono prima). Sul bordo del quadrato
  * i pezzi finiscono esattamente nel punto d'incrocio, lo stesso per il blocco e per l'orizzonte.
  */
+const _esTracciati = { quota: 0, livello: NaN, strada: 0 };
 export function tracciatiFiumi(carta, cx, cz, half, dentro, raggio = Infinity, vista = null, palude = false) {
   const pronto = fiumiScena(carta);
   const pezzi = [];
@@ -3056,14 +3084,43 @@ export function tracciatiFiumi(carta, cx, cz, half, dentro, raggio = Infinity, v
     let prima = null;
     // Il fiume intero: i suoi tratti uno dopo l'altro (il punto fisso in comune una volta sola).
     const punti = [];
+    // Nel blocco il pelo segue lo sterro e i guadi delle strade (alveoStrade), come il terreno; dove cambia, punti in più
+    // ogni ALVEO_STRADE.passo m (fra due punti del corso lo sterro non è una retta: il nastro staccava fino a 5 m).
+    const strade = palude && carta.strade;
+    const scarto = (x, z) => {
+      if (!strade || Math.abs(x - cx) >= half + 20 || Math.abs(z - cz) >= half + 20) return 0;
+      quotaFinale(carta, x, z, undefined, _esTracciati);
+      return Number.isNaN(_esTracciati.livello) ? 0 : _esTracciati.strada;
+    };
+    const tocca = [];
+    const metti = (x, z, pelo, w, s = 0) => {
+      const lago = livelloLago(carta, x, z);   // dentro un lago in quota il nastro non serve (resterebbe sotto la superficie)
+      punti.push(lago >= pelo ? null : [x - cx, z - cz, pelo, w]);
+      tocca.push(s !== 0);
+    };
+    let px = NaN, pz = NaN, pp = 0, pw = 0, ps = 0;
     lista.forEach((id, j) => {
       const cv = polilinea(carta, pronto, id);
       for (let i = j === 0 ? (cv.inizio ?? 0) : 1; i < cv.x.length; i++) {
-        // Dentro un lago in quota il nastro non serve (resterebbe visibile sotto la superficie).
-        const pelo = cv.letto[i] + cv.prof[i], lago = livelloLago(carta, cv.x[i], cv.z[i]);
-        punti.push(lago >= pelo ? null : [cv.x[i] - cx, cv.z[i] - cz, pelo, cv.w[i]]);
+        const x = cv.x[i], z = cv.z[i], pelo = cv.letto[i] + cv.prof[i], w = cv.w[i], s = scarto(x, z);
+        if (!Number.isNaN(px) && (s || ps)) {
+          const n = Math.ceil(Math.hypot(x - px, z - pz) / ALVEO_STRADE.passo);
+          for (let k = 1; k < n; k++) {
+            const f = k / n, qx = px + (x - px) * f, qz = pz + (z - pz) * f;
+            const sq = scarto(qx, qz);
+            metti(qx, qz, pp + (pelo - pp) * f + sq, pw + (w - pw) * f, sq);
+          }
+        }
+        metti(x, z, pelo + s, w, s);
+        px = x; pz = z; pp = pelo; pw = w; ps = s;
       }
     });
+    // Pozza davanti alla soglia (i punti vanno a valle): dove lo sterro porta il pelo sotto la soglia del guado che viene
+    // dopo, l'acqua non risale (una gobba) ma ristagna alla quota della soglia, al più `pozza` m sopra il suo pelo.
+    for (let i = punti.length - 2; i >= 0; i--) {
+      const a = punti[i], b = punti[i + 1];
+      if (a && b && (tocca[i] || tocca[i + 1]) && b[2] > a[2] && b[2] - a[2] <= ALVEO_STRADE.pozza) { a[2] = b[2]; tocca[i] = true; }
+    }
     // Nel blocco (`palude`): dove il fiume scorre al pelo di una palude lo copre l'acqua della palude (generaScena) e il
     // nastro si ferma (segnalato dall'utente: il nastro di un altro colore disegnava il fiume a scalini nella palude). Il
     // primo e l'ultimo punto coperti restano, appena sotto lo specchio, perché il nastro finisca sotto l'acqua della palude.
@@ -3187,8 +3244,12 @@ function spianaSottoStrade(carta, cx, cz, heights, fiume, lago, n, cell, half, s
  * `lato`: per il pendio trasversale, quota della maglia a carreggiata + banchina + `lato` m da ciascuna parte.
  * `scarto`: la cella si divide solo se la cella grossa sbaglia di più (m) in qualche vertice fine.
  */
+// `acqua` (segnalato dall'utente: su un torrente in pendenza «l'acqua sborda e forma onde in rilievo, più alte del terreno a
+// fianco»): sui torrenti ripidi la maglia da 7,8 m sbagliava fino a 10 m rispetto al pelo; il nastro d'acqua, al pelo o
+// appoggiato al terreno disegnato, galleggiava sopra la riva o ne seguiva le gobbe. Celle fini anche lungo i corsi dove la
+// maglia grossa si scosta dal pelo più di `scarto` m, su `largo` × semilarghezza + `fascia` m per lato.
 export const MAGLIA_FINE = { rampa: 3, N: 3, pendenza: Math.tan(30 * Math.PI / 180), fascia: 6, lato: 15, bordo: 2, scarto: 0.3,
-  scarpata: Math.tan(35 * Math.PI / 180) };
+  scarpata: Math.tan(35 * Math.PI / 180), acqua: { scarto: 1, largo: 1.4, fascia: 4 } };
 
 /** Banchina (m) di una strada del blocco dalla sua semilarghezza (stradeBlocco dà solo quella). */
 function banchinaDi(semi) {
@@ -3202,7 +3263,7 @@ function banchinaDi(semi) {
  * loro vertici fini). Restituisce null o { N, celle: Int32Array (indice r·(n−1)+c), mappa: Int32Array per cella (posto
  * in `celle`, −1 = grossa), h: Float32Array ((N+1)² quote per cella fine, riga per riga da nord) }.
  */
-function* celleFini(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, seed, esito) {
+function* celleFini(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, seed, esito, fiumi = []) {
   const F = MAGLIA_FINE, N = F.N, m = n - 1;
   const segna = new Uint8Array(m * m);
   const hq = (x, z) => {                               // quota della maglia grossa (triangoli come getHeight)
@@ -3240,6 +3301,23 @@ function* celleFini(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, 
         const i = r * n + c;
         if (!Number.isNaN(fiume[i]) || !Number.isNaN(fiume[i + 1]) || !Number.isNaN(fiume[i + n]) || !Number.isNaN(fiume[i + n + 1])
           || !Number.isNaN(lago[i]) || !Number.isNaN(lago[i + 1]) || !Number.isNaN(lago[i + n]) || !Number.isNaN(lago[i + n + 1])) continue;
+        segna[r * m + c] = 1; quante++;
+      }
+    }
+  }
+  // Torrenti dove la maglia grossa si scosta dal pelo (MAGLIA_FINE.acqua): qui le celle con l'acqua si dividono.
+  const FA = F.acqua;
+  for (const t of fiumi) {
+    for (let j = 0; j < t.length / 4; j++) {
+      const x = t[j * 4], z = t[j * 4 + 1], pelo = t[j * 4 + 2];
+      if (Math.abs(hq(x, z) - pelo) <= FA.scarto) continue;
+      const W = t[j * 4 + 3] * FA.largo + FA.fascia;
+      const c0 = Math.max(F.bordo, Math.floor((x - W + half) / cell)), c1 = Math.min(m - 1 - F.bordo, Math.floor((x + W + half) / cell));
+      const r0 = Math.max(F.bordo, Math.floor((z - W + half) / cell)), r1 = Math.min(m - 1 - F.bordo, Math.floor((z + W + half) / cell));
+      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+        if (segna[r * m + c]) continue;
+        const i = r * n + c;
+        if (!Number.isNaN(lago[i]) || !Number.isNaN(lago[i + 1]) || !Number.isNaN(lago[i + n]) || !Number.isNaN(lago[i + n + 1])) continue;
         segna[r * m + c] = 1; quante++;
       }
     }
@@ -3396,7 +3474,9 @@ export function* generaScenaAPezzi(carta, cx, cz) {
   const strade = stradeBlocco(carta, cx, cz, half, 2, quoteStrade, capiStrade);
   const vicinoStrada = spianaSottoStrade(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, quoteStrade);
   // Maglia fitta lungo le strade sui pendii ripidi (dopo il ripiano: gli angoli delle celle fini prendono la quota vera).
-  const fine = yield* celleFini(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, seed, esito);
+  // Tracciati dei fiumi nel blocco (coordinate locali, tagliati sul bordo): per il nastro d'acqua e le celle fini.
+  const tracciati = tracciatiFiumi(carta, cx, cz, half, true, Infinity, null, true);
+  const fine = yield* celleFini(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, seed, esito, tracciati);
   // Acqua delle paludi (chiazze): il livello dove c'è palude, NaN fuori e vicino alle strade (niente strade allagate).
   const palude = new Float32Array(n * n).fill(NaN);
   if (carta.paludi?.length) {
@@ -3412,8 +3492,6 @@ export function* generaScenaAPezzi(carta, cx, cz) {
     }
   }
   yield;
-  // Tracciati dei fiumi nel blocco (coordinate locali, tagliati sul bordo): per il nastro d'acqua.
-  const tracciati = tracciatiFiumi(carta, cx, cz, half, true, Infinity, null, true);
   const meta = {
     name: `mondo-${carta.seme}`, cols: n, rows: n, cellSize: cell, sizeMeters: SCENA.lato,
     source: `${carta.reale ? `reale (${carta.reale.titolo}${carta.rilievoFine?.tessere ? ', dettaglio 31,25 m' : ''})` : 'generato'}`

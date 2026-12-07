@@ -18,7 +18,7 @@
 // passo ogni ~PEZZO_MS ms e restituisce lo stesso oggetto di createVillaggio.
 
 import * as THREE from 'three';
-import { creaKit, creaPiedeMura, piedeDelMuro, completaPezzi, siToccano, PEZZO_MS } from './edifici3d.js';
+import { creaKit, creaPiedeMura, piedeDelMuro, completaPezzi, siToccano, PEZZO_MS, EDIFICI } from './edifici3d.js';
 // Geometrie e utilità comuni di M7 (sola lettura: rocca3d.js non si tocca).
 import { localeDelLuogo, appoggiaSulTerreno, dentroPoligono, distanzaContorno, prisma, unisci, materialeMuro, tonoDelLuogo, areaPoligono, normaleLato, stendardiNelBlocco,
   distanzaLotto, distanzaScatola } from './rocca3d.js';
@@ -28,7 +28,7 @@ import { hash2 } from '../mondo/rumore.js';
 import { raggioSito, climaDelLuogo, ambienteDelLuogo } from '../mondo/siti.js';
 
 export const VILLAGGI = {
-  frazione: { pozzo: 0.6 },
+  frazione: { pozzo: 1 },   // il pozzo c'è sempre (segnalazione dell'utente, 07/12/2026: niente da usare in paese)
   villaggio: { pozzo: 1 },
   // Pieve: la chiesa del kit, più piccola (EDIFICI.chiesa è quella del borgo); stesse misure di PIANTA.misure.chiesa.
   pieve: { largo: 9, fondo: 16, piani: 2 },
@@ -60,6 +60,14 @@ function ricampiona(p, passo) {
   if (Math.hypot(ult[0] - out[out.length - 1][0], ult[1] - out[out.length - 1][1]) > passo * 0.3) out.push(ult);
   return out;
 }
+
+// Varianti degli edifici dei paesi (js/mondo/villaggi.js, PIANTA.misure): l'osteria della frazione è la taverna più
+// piccola, a un piano e mezzo; con le stesse porte e le stesse azioni della taverna (tipo 'taverna').
+const VARIANTI = {
+  osteria: { nome: 'Osteria', largo: 9, fondo: 7.5, piani: 2 },
+  osteriaPiccola: { nome: 'Osteria', largo: 7.5, fondo: 6.5, piani: 1, graticcio: false },
+  fabbroPiccolo: { tettoia: 0 },                // senza la tettoia accanto
+};
 
 /**
  * Piano rotondo per tenere fuori la vegetazione (formato dei piani di luoghi.js, distanzaPiano di scena.js). Dentro il
@@ -409,7 +417,7 @@ export function* createVillaggioAPezzi(suolo, sito, ox, oz, carta, cx, cz) {
   /** Costruisce un edificio o una casa sul lotto e lo registra. */
   function costruisci(e, c, f, largo, fondo) {
     if (e.tipo === 'chiesa') kit.edificio('chiesa', { u: c[0], v: c[1], fu: f[0], fv: f[1], misure: VILLAGGI.pieve });
-    else if (e.tipo) kit.edificio(e.tipo, { u: c[0], v: c[1], fu: f[0], fv: f[1] });
+    else if (e.tipo) kit.edificio(e.tipo, { u: c[0], v: c[1], fu: f[0], fv: f[1], ...(e.variante ? { misure: VARIANTI[e.variante] } : {}) });
     else { kit.casa({ u: c[0], v: c[1], fu: f[0], fv: f[1], tipo: e.casa }); misure.case++; }
     const L = { c, s: [-f[1], f[0]], f, a: largo / 2, b: fondo / 2 };
     lotti.push(L);
@@ -440,14 +448,17 @@ export function* createVillaggioAPezzi(suolo, sito, ox, oz, carta, cx, cz) {
     piazze.push(P.piazza);
     const cP = P.piazza.c;
     if (rnd() < V.pozzo) kit.pozzo(cP[0] + (rnd() - 0.5) * 2, cP[1] + (rnd() - 0.5) * 2);
+    // Lotti decisi dalla pianta: gli annessi delle altre case (tettoie, pagliai) non ci entrano, né davanti alla facciata.
+    for (const L of P.lotti) kit.prenota({ c: L.c, s: [-L.f[1], L.f[0]], f: L.f, a: L.largo / 2 + 0.4, b: L.fondo / 2 + 0.4 });   // + sporto dei piani alti
     for (const L of P.lotti) {
-      costruisci(L.tipo ? { tipo: L.tipo } : { casa: L.casa }, L.c, L.f, L.largo, L.fondo);
+      costruisci(L.tipo ? { tipo: L.tipo, variante: L.variante } : { casa: L.casa }, L.c, L.f, L.largo, L.fondo);
       yield* forse();
     }
   }
   yield;
   const r = yield* kit.chiudiAPezzi();
   Object.assign(r.misure, misure);
+  if (!ovile) r.edifici.push(...porteDelleCase(r.misure.piante, (u, v) => [ox + u, oz + v]));
   // ─── Suolo: terra battuta del nucleo, strade, piazzetta ───
   const distForme = (u, v) => {
     let m = Infinity;
@@ -518,6 +529,7 @@ export function* createVillaggioAPezzi(suolo, sito, ox, oz, carta, cx, cz) {
   return { tipo: ovile ? 'ovile' : 'villaggio', sito, object: r.object, solidi: r.solidi,
     spingiFuori: spintaDaScatole(r.scatole, ox, oz, R + 20), quotaSuolo: () => null, coperto, liberoAlberi,
     centro: { x: ox, z: oz },                     // centro del villaggio nel blocco (raggio: R)
+    scatole: r.scatole,                           // collisioni locali (attorno al centro; tools/verifica_edifici.js)
     dentro: () => false, aggiornaLuci: r.aggiornaLuci, sorgenti: r.sorgenti, misure: r.misure, edifici: r.edifici, raggio: R,
     percorsi, gente: { cammina: percorsi.length ? G.cammina : 0, orti, campi } };
 }
@@ -1262,6 +1274,100 @@ function triangoli(g) {
 // condivisi: poche chiamate anche con 2–3 capanne nel blocco). Pareti di pietra a secco; di tavole e frasche nella
 // campagna temperata bassa (`CAPANNE.legno`). La porta è un edificio nominato: «E: entra» apre l'evento della capanna
 // (main.js, AZIONI_TASTO), che riconosce il sito da `edificio.sito`.
+/**
+ * Porte delle case (segnalazione dell'utente, 07/12/2026: nel villaggio nessuna porta rispondeva): ogni casa del kit con
+ * la porta diventa un edificio 'casa' (events_veglia.js, veglia.casa: chi apre, un lavoro nei campi). `aBlocco(u, v)`:
+ * locale → blocco.
+ */
+function porteDelleCase(piante, aBlocco, sito = null) {
+  return piante.filter((p) => p.cosa === 'corpo' && p.porta && !EDIFICI[p.chi]).map((p) => {
+    const [x, z] = aBlocco(...p.porta);
+    return { tipo: 'casa', nome: 'Casa', porta: { x, z, nx: p.fp[0], nz: p.fp[1] }, ...(sito ? { sito } : {}) };
+  });
+}
+
+// Luoghi sparsi lungo le strade e nel contado (decisione dell'utente, 07/12/2026: «il mondo è troppo spoglio»; i siti
+// li mette STRADE-rete in carta.siti: casale, fienile, cappella, fonte, osteria, con `verso` = angolo dal sito alla
+// strada). Modelli poveri di pezzi, tutti quelli del blocco in un kit per clima (come le capanne): poche chiamate.
+export const TIPI_SOSTA = new Set(['casale', 'fienile', 'cappella', 'fonte', 'osteria']);
+// Le capanne dei pastori stanno nello stesso kit delle soste (createSosteAPezzi): i materiali non si ripetono.
+const SOSTE = {
+  cappella: { largo: 4.6, fondo: 6.4, piani: 1.5, campanile: 0 },    // cappelletta di campagna (EDIFICI.cappella più piccola)
+  fonte: { nome: 'Fonte', largo: 4.2, fondo: 3.2 },                  // fonte coperta (EDIFICI.lavatoio più piccolo)
+  osteria: { nome: 'Osteria', largo: 10, fondo: 8, piani: 2 },        // osteria di crocevia (tipo 'taverna': stesse azioni)
+  stallaOsteria: { nome: 'Stalla dell\'osteria', largo: 8, fondo: 5, recinto: 0 },
+  orto: 0.5,                                                          // quota di casali con l'orto dietro
+};
+/**
+ * Luoghi sparsi del blocco (TIPI_SOSTA), coordinate del blocco (centro cx, cz). Stessa interfaccia dei villaggi;
+ * `edifici` porta il suo `sito` (per le azioni della porta: osteria come la taverna, fienile riparo per la notte).
+ */
+export function* createSosteAPezzi(suolo, siti, cx, cz, carta) {
+  const perClima = new Map();
+  for (const s of siti) {
+    const clima = climaDelLuogo(carta, s.x, s.z);
+    if (!perClima.has(clima)) perClima.set(clima, []);
+    perClima.get(clima).push(s);
+  }
+  const object = new THREE.Group(), solidi = [], scatole = [], edifici = [], sorgenti = [], aggiorna = [];
+  const misure = { soste: 0, chiamate: 0, triangoli: 0 };
+  object.name = 'soste';
+  for (const [clima, gruppo] of perClima) {
+    const kit = creaKit({ X: (u) => u, Z: (u, v) => v, terreno: (u, v) => suolo.getHeight(u, v), seme: hash2(cx | 0, cz | 0, carta.seme ^ 0x50573e) || 1,
+      nome: `soste-${clima}`, contesto: 'campagna', zone: 1, clima });
+    for (const s of gruppo) {
+      const h = (k) => hash2(Math.floor(s.x), Math.floor(s.z), carta.seme ^ k) / 4294967296;
+      // Facciata verso la strada (verso: dal sito alla strada); senza strada, un verso a caso.
+      const a = Number.isFinite(s.verso) ? s.verso : h(0x1d) * Math.PI * 2, f = [Math.cos(a), Math.sin(a)], sv = [-f[1], f[0]];
+      const u = s.x - cx, v = s.z - cz, at = (i, j) => [u + sv[0] * i + f[0] * j, v + sv[1] * i + f[1] * j];
+      const ed = (tipo, [pu, pv], misureE) => kit.edificio(tipo, { u: pu, v: pv, fu: f[0], fv: f[1], ...(misureE ? { misure: misureE } : {}) });
+      if (s.tipo === 'capanna') {                        // capanna dei pastori (come createCapanneAPezzi), nello stesso kit
+        const legno = clima === 'temperato' && s.quota < CAPANNE.legno.quota && h(0x2b) < CAPANNE.legno.p;
+        const recinto = h(0x3f) < CAPANNE.recinto ? CAPANNE.largoRecinto[0] + h(0x47) * (CAPANNE.largoRecinto[1] - CAPANNE.largoRecinto[0]) : 0;
+        ed('capanna', [u, v], { recinto, ...(legno ? { muro: 'legno' } : {}) });
+      } else if (s.tipo === 'casale') {
+        kit.casa({ u, v, fu: f[0], fv: f[1], tipo: 'rurale' });           // con fienile, pagliaio e legna (casa rurale)
+        if (h(0x2b) < SOSTE.orto) kit.orto(at((h(0x31) - 0.5) * 4, -9.5), f, 7, 5);
+      } else if (s.tipo === 'fienile') {
+        ed('fienile', [u, v]);
+      } else if (s.tipo === 'cappella') {
+        ed('cappella', [u, v], SOSTE.cappella);
+      } else if (s.tipo === 'fonte') {
+        ed('lavatoio', [u, v], SOSTE.fonte);
+        kit.abbeveratoio(...at(SOSTE.fonte.largo / 2 + 1.4, 0.4), f[0], f[1]);
+      } else if (s.tipo === 'osteria') {
+        const lato = h(0x47) < 0.5 ? -1 : 1;
+        ed('taverna', [u, v], SOSTE.osteria);
+        ed('stalla', at(lato * (SOSTE.osteria.largo / 2 + SOSTE.stallaOsteria.largo / 2 + 2.5), -1), SOSTE.stallaOsteria);
+        kit.pozzo(...at(-lato * (SOSTE.osteria.largo / 2 + 2.2), SOSTE.osteria.fondo / 2 + 2));
+        kit.abbeveratoio(...at(lato * (SOSTE.osteria.largo / 2 + 2.5), SOSTE.osteria.fondo / 2 + 1.5), f[0], f[1]);
+      }
+      misure.soste++;
+      yield;
+    }
+    const r = yield* kit.chiudiAPezzi();
+    r.edifici.push(...porteDelleCase(r.misure.piante, (u, v) => [u, v]));            // le porte dei casali
+    // Ogni edificio al sito più vicino (kit.edificio non lo sa): per le azioni della porta (main.js, cercaPortaVicina).
+    for (const e of r.edifici) {
+      let best = null, d = Infinity;
+      for (const q of gruppo) { const dq = Math.hypot(e.porta.x - (q.x - cx), e.porta.z - (q.z - cz)); if (dq < d) { d = dq; best = q; } }
+      e.sito = best;
+    }
+    object.add(r.object);
+    solidi.push(...r.solidi); scatole.push(...r.scatole); edifici.push(...r.edifici); sorgenti.push(...(r.sorgenti ?? []));
+    if (r.aggiornaLuci) aggiorna.push(r.aggiornaLuci);
+    misure.chiamate += r.misure.chiamate; misure.triangoli += r.misure.triangoli;
+  }
+  // Spazio per gli alberi (vegetazione3d.js): lontano dalle collisioni dei modelli, coordinate del blocco.
+  function liberoAlberi(x, z) {
+    let d = Infinity;
+    for (const S of scatole) d = Math.min(d, distanzaScatola(x, z, S) - 1.5);
+    return d;
+  }
+  return { tipo: 'soste', luogo: null, object, solidi, spingiFuori: spintaDaScatole(scatole, 0, 0, Infinity), quotaSuolo: () => null,
+    dentro: () => false, aggiornaLuci: (...a) => { for (const f of aggiorna) f(...a); }, sorgenti, misure, edifici, liberoAlberi };
+}
+
 export const CAPANNE = { recinto: 0.45, largoRecinto: [6, 8], legno: { p: 0.6, quota: 700 } };
 
 /** Capanne `siti` (coordinate del mondo) nel blocco centrato in (cx, cz): un oggetto con l'interfaccia dei villaggi. */

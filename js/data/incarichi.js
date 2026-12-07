@@ -435,14 +435,14 @@ Incarichi.registra({
   inizio: 'guado',
   tappe: {
     guado: {
-      dove: { fuori: true, oltre: 900 }, proposito: 'Portare la lettera del cappellano e riportare la risposta.',
+      dove: { fuori: true, oltre: 900, fiume: true }, proposito: 'Portare la lettera del cappellano e riportare la risposta.',
       titolo: 'Il fosso in piena',
       testo: 'Il ponticello di tavole sul fosso è crollato nella notte. L\'acqua è torbida e corre veloce, alta fino alla vita.',
       opzioni: [
-        { text: 'Guadare tenendo la lettera sopra la testa', effects: [{ type: 'forza', delta: -10 }],
+        { text: 'Guadare tenendo la lettera sopra la testa', effects: [{ type: 'forza', delta: -10 }, { type: 'attraversa' }],
           caso: [{ p: 0.75, vai: 'destinatario', reply: 'L\'acqua gelida ti toglie il fiato, ma la lettera resta asciutta.' },
                  { p: 0.25, vai: 'destinatario', reply: 'Scivoli e finisci sotto. Ti rialzi tossendo: la cera ha retto.' }] },
-        { text: 'Risalire il fosso fino a un passaggio sicuro (2 ore)', minuti: 120, vai: 'destinatario', reply: 'Un tronco di traverso, più a monte. Lungo, ma asciutto.' },
+        { text: 'Risalire il fosso fino a un passaggio sicuro (2 ore)', minuti: 120, effects: [{ type: 'attraversa' }], vai: 'destinatario', reply: 'Un tronco di traverso, più a monte. Lungo, ma asciutto.' },
         NON_ORA,
       ],
     },

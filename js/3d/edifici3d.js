@@ -203,6 +203,9 @@ export const EDIFICI = {
     insegna: { tinta: 'ferro', simbolo: 'martello' } },
   guaritore: { nome: 'Guaritore', largo: 7, fondo: 7, piani: 2, intonaco: true, graticcio: true,
     insegna: { tinta: 'verde', simbolo: 'mortaio' } },
+  // Bottega del merciaio dei paesi (decisione dell'utente, 07/12/2026: servizi nei villaggi): vende come il mercato.
+  merciaio:  { nome: 'Bottega del merciaio', largo: 7, fondo: 8, piani: 2, intonaco: true, graticcio: true,
+    insegna: { tinta: 'ocra', simbolo: 'bilancia' } },
   loggia:    { nome: 'Loggia del mercato', largo: 10, fondo: 6, loggia: true },
   loggiaGrande: { nome: 'Loggia', largo: 16, fondo: 8, loggia: true },
   chiesa:    { nome: 'Chiesa', largo: 11, fondo: 22, piani: 3, intonaco: false, campanile: 4, copertura: 'lastre' },
@@ -226,6 +229,9 @@ export const EDIFICI = {
     senzaFinestre: true, senzaComignolo: true },
   magazzino:  { nome: 'Magazzino delle vettovaglie', largo: 10, fondo: 6, piani: 1, intonaco: false, copertura: 'coppi', senzaComignolo: true },
   lavatoio:   { nome: 'Lavatoio', largo: 7, fondo: 4.6, lavatoio: true },
+  // Fienile di campagna lungo le strade (STRADE-rete, 07/12/2026): tettoia su pali col fieno ammucchiato dentro; riparo
+  // per la notte (la porta è il lato aperto davanti).
+  fienile:    { nome: 'Fienile', largo: 8, fondo: 6, fienile: true },
   cisterna:   { nome: 'Cisterna', largo: 4.4, fondo: 4.4, cisterna: true },
   // Monastero ed eremo (M8, passo 3): le misure arrivano da chi li costruisce (`misure`), qui solo nome e materiali.
   foresteria: { nome: 'Foresteria', largo: 11, fondo: 7.5, piani: 2, intonaco: true, copertura: 'lastre' },
@@ -750,7 +756,9 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     const interro = Math.min(2.2, 0.5 + (piani - 1) * 1.1);
     const pavimento = quota ?? clamp(qFronte + 0.15, mx + 0.15 - interro, mx + 0.15);
     // Quel che resta del dislivello lo prende la soglia: la porta sta sempre sul terreno, non sopra lo zoccolo.
-    const sogliaPorta = Math.min(pavimento, qFronte + 0.1);
+    // Con la quota data (rocca: il piano del cortile, sopra il terreno naturale del terrapieno) la soglia sta sul piano:
+    // seguiva il terreno naturale davanti e la porta restava a metà sotto il cortile (segnalazione dell'utente, 07/12/2026).
+    const sogliaPorta = quota !== null ? pavimento + 0.15 : Math.min(pavimento, qFronte + 0.1);
     const R = rett(c, s, f, a, b);
     const umido = rnd() < 0.45 ? 1.2 + rnd() * 1.8 : 0;   // edera e muffa al piede (m)
     parti.pietra.push(segna(prisma(q4(R), q4(R), Math.min(mn, pavimento) - 0.6, pavimento + 0.5), { edera: umido, sporco: 1 }));   // zoccolo
@@ -768,7 +776,8 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     // Lo sporto dei piani alti solo dove c'è posto: non entra nei volumi già posati di altri edifici (segnalazione
     // dell'utente a Wilfield, 07/12/2026: il graticcio di una casa compenetrava la testata della vicina).
     const mio = idPianta;
-    const sporge = (aa, bb) => !piante.some((P) => P.id !== mio && siToccano(P, { c, s, f, a: aa, b: bb }, -0.05));
+    const sporge = (aa, bb) => !piante.some((P) => P.id !== mio && !(P.cosa === 'lotto' && Math.hypot(P.c[0] - c[0], P.c[1] - c[1]) < 0.01)
+      && siToccano(P, { c, s, f, a: aa, b: bb }, -0.05));
     let aT = a;
     if (aGraticcio) {
       // Piano terra in pietra, piani alti intonacati a graticcio che sporgono davanti e dietro.
@@ -847,7 +856,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     // spuntava sopra la paglia), e alta quanto la porta di questa casa.
     const cimaPorta = gronda - falda * (bT - b + SEGNI.cornice.sporto) - 0.1;
     piante.push({ id: pid(), chi: chiPianta, cosa: 'corpo', c, s, f, a: aT, b: Math.max(b, bT),
-      ...(ultimaPorta ? { porta: [ultimaPorta.u, ultimaPorta.v], fp: [ultimaPorta.fu, ultimaPorta.fv] } : {}) });
+      ...(ultimaPorta ? { porta: [ultimaPorta.u, ultimaPorta.v], fp: [ultimaPorta.fu, ultimaPorta.fv], yPorta: ultimaPorta.y } : {}) });
     return { pavimento, gronda, colmo, s, a, b, soglia: sogliaPorta, altaPorta: ultimaPorta ? 2.2 * ultimaPorta.sy : null, cimaPorta };
   }
 
@@ -982,9 +991,15 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     if (tipo === 'rurale') {
       const lato = rnd() < 0.5 ? -1 : 1;
       if (rnd() < 0.6) {                                 // fienile: tettoia su pali accanto alla casa
-        const w = 4.5, c2 = [u + r.s[0] * lato * (r.a + w / 2 + 0.2), v + r.s[1] * lato * (r.a + w / 2 + 0.2)];
-        tettoia(c2, [fu, fv], w, F * 0.9, r.pavimento + 3.2);
-        r.fianco = lato;
+        // Dal lato libero (o niente): non entra nei volumi di altri edifici (verifica dei paesi, 07/12/2026).
+        const w = 4.5, mio = idPianta, cT = (l) => [u + r.s[0] * l * (r.a + w / 2 + 0.2), v + r.s[1] * l * (r.a + w / 2 + 0.2)];
+        const proprio = (P) => P.cosa === 'lotto' && Math.hypot(P.c[0] - u, P.c[1] - v) < 0.01;   // il lotto di questa casa
+        const libero = (l) => !piante.some((P) => P.id !== mio && !proprio(P) && siToccano(P, { c: cT(l), s: r.s, f: [fu, fv], a: w / 2, b: F * 0.45 }, -0.05));
+        const l2 = libero(lato) ? lato : libero(-lato) ? -lato : 0;
+        if (l2) {
+          tettoia(cT(l2), [fu, fv], w, F * 0.9, r.pavimento + 3.2);
+          r.fianco = l2;
+        }
       }
       if (rnd() < 0.7) {                                  // pagliaio sull'aia, davanti di lato
         const d = r.a + 3 + rnd() * 3;
@@ -1122,6 +1137,13 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       m.translate(0, -0.08, 0);
       g.push(m, box(0.26, 0.05, 0.05, 0, 0.03));
       const pe = box(0.05, 0.26, 0.05, 0.06, 0.12); pe.rotateZ(-0.5); g.push(pe);
+    } else if (nome === 'bilancia') {                   // bilancia a due piatti (merciaio)
+      g.push(box(0.04, 0.34, 0.04, 0, 0.0), box(0.34, 0.035, 0.035, 0, 0.15));          // colonna e giogo
+      for (const i of [-1, 1]) {
+        const p = new THREE.CylinderGeometry(0.08, 0.05, 0.03, 8);
+        p.rotateX(Math.PI / 2); p.translate(i * 0.15, -0.02, 0);
+        g.push(p, box(0.015, 0.15, 0.015, i * 0.15, 0.07));                          // piatto e cordicella
+      }
     } else {                                            // spada
       g.push(box(0.07, 0.42, 0.045, 0, 0.04), box(0.26, 0.055, 0.055, 0, -0.14), box(0.05, 0.12, 0.05, 0, -0.24));
     }
@@ -1267,7 +1289,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
 
   /** Pagliaio: covone tondo di paglia attorno a un palo. */
   function pagliaio(u, v, quota = null) {
-    if (nelPassaggio(u, v, 2)) return;
+    if (nelPassaggio(u, v, 2) || suLotto(u, v, 2)) return;
     const h0 = quota ?? terreno(u, v), r0 = 1.4 + rnd() * 0.5, h = 1.2 + rnd() * 0.6;
     const c1 = new THREE.CylinderGeometry(r0, r0 * 0.92, h, 10, 1, false); c1.translate(X(u, v), h0 + h / 2 - 0.1, Z(u, v));
     const c2 = new THREE.ConeGeometry(r0 * 1.06, 1.8 + rnd() * 0.8, 10); c2.translate(X(u, v), h0 + h + 0.8, Z(u, v));
@@ -1551,6 +1573,9 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     const pav = (quota ?? mx) + 0.15, gronda = pav + 4.2;
     const R = rett(c, s, f, a, b);
     parti.pietra.push(prisma(q4(R), q4(R), Math.min(mn, pav) - 0.6, pav));                  // pavimento rialzato
+    // Ci si cammina sopra (segnalazione dell'utente, 07/12/2026: nella loggia del mercato il cavaliere affondava): il
+    // suolo è il pavimento, come sulla scalinata del palazzo (rampe, quotaSuolo di rocca e borgo).
+    rampe.push({ c, s, f, a, d0: -b, d1: b, d2: b + 0.01, y0: pav, y1: pav });
     const n = Math.max(2, Math.round(largo / 3.5));
     for (let i = 0; i <= n; i++) for (const j of [-1, 1]) {
       const t = -a + 0.4 + (2 * a - 0.8) * i / n, pu = c[0] + s[0] * t + f[0] * (b - 0.4) * j, pv = c[1] + s[1] * t + f[1] * (b - 0.4) * j;
@@ -1830,6 +1855,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     if (E.loggia) r = loggia(c, f, E.largo, E.fondo, quota);
     else if (E.lavatoio) r = lavatoio(c, f, E, quota);
     else if (E.cisterna) r = cisterna(c, f, E, quota);
+    else if (E.fienile) r = fienileAperto(c, f, E, quota);
     else if (E.palazzo) r = palazzo(c, f, E, quota);
     else if (E.torretta) r = torretta(c, f, E, quota);
     else {
@@ -2001,6 +2027,19 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     }
     const gronda = pav + 2.9;
     tettoia(c, f, E.largo, E.fondo, gronda, pav);
+    return { pavimento: pav, gronda, colmo: gronda + b * FALDA };
+  }
+
+  /** Fienile aperto: tettoia su pali, il fieno ammucchiato nella metà dietro, un pagliaio accanto. */
+  function fienileAperto(c, f, E, quota) {
+    const s = [-f[1], f[0]], a = E.largo / 2, b = E.fondo / 2, { mn, mx } = quote(c, s, f, a, b), pav = quota ?? mn;
+    const gronda = pav + 3.6;
+    tettoia(c, f, E.largo, E.fondo, gronda, quota);
+    const ch = [c[0] - f[0] * b * 0.35, c[1] - f[1] * b * 0.35], Rf = rett(ch, s, f, a - 0.35, b * 0.6);
+    const h = 1.6 + rnd() * 0.6;
+    parti.paglia.push(segna(prisma(q4(Rf), q4(Rf), Math.min(mn, pav) - 0.2, [pav + h, pav + h * 0.9, pav + h * 1.05, pav + h * 0.95]), { muschio: 0.25 }));
+    const lato = rnd() < 0.5 ? -1 : 1;
+    pagliaio(c[0] + s[0] * lato * (a + 2.4) - f[0] * b * 0.3, c[1] + s[1] * lato * (a + 2.4) - f[1] * b * 0.3);
     return { pavimento: pav, gronda, colmo: gronda + b * FALDA };
   }
 
@@ -2461,7 +2500,15 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   const ostacolo = (S) => scatole.push(S);
   const dettaglio = (d) => dettagli.push(d);
   const sagoma = (geo) => sagome.push(geo);
-  return { piante, riserva, casa, edificio, pozzo, banco, loggia, corpo, giardino, orto, chiudi, chiudiAPezzi, rnd, rett, pagliaio, catasta, botte, torcia,
+  /** Lotto già deciso da chi posa (villaggi): gli annessi delle altre case (tettoie, sporti) non ci entrano. */
+  const prenota = (L) => piante.push({ id: 'lotto', cosa: 'lotto', c: L.c, s: L.s, f: L.f, a: L.a, b: L.b });
+  /** Il punto (con raggio r) cade su un lotto prenotato o nei 2,5 m davanti alla sua facciata? */
+  const suLotto = (u, v, r) => piante.some((P) => {
+    if (P.cosa !== 'lotto') return false;
+    const du = u - P.c[0], dv = v - P.c[1], df = du * P.f[0] + dv * P.f[1];
+    return Math.abs(du * P.s[0] + dv * P.s[1]) < P.a + r && df > -P.b - r && df < P.b + 2.5 + r;
+  });
+  return { piante, rampe, riserva, prenota, casa, edificio, pozzo, banco, loggia, corpo, giardino, orto, chiudi, chiudiAPezzi, rnd, rett, pagliaio, catasta, botte, torcia,
     croce, vela, panca, tettoia, aggiungi, ostacolo, dettaglio, sagoma, P, q4, abbeveratoio, incudine, forno };
 }
 
