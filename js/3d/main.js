@@ -3106,13 +3106,28 @@ function libroOsserva() {
     scontri: Object.values(g.esiti ?? {}).reduce((x, y) => x + y, 0),
   };
 }
+/** Il proemio: la prima pagina del libro, solo nelle Storie nuove, all'inizio della Veglia; si apre da sola una volta. */
+function libroProemio() {
+  if (typeof Libro === 'undefined' || !inStoria() || !Calendar.inVeglia || Libro.capitoli.length || Libro.daConvertire
+    || !casateBase || !knight || morteAperta || cronista) return;
+  Libro.reset(carta?.seme ?? 0, Knight.nome);
+  for (const c of casateBase.casate) Libro.registraCasata(c.id, c.cognome, c.soprannome?.testo);
+  const ord = ['Prima', 'Seconda', 'Terza', 'Quarta', 'Quinta', 'Sesta', 'Settima', 'Ottava', 'Nona', 'Decima'];
+  Libro.proemio({ nome: Knight.nome, eta: Archi.anni(giornoDiGioco()), borgo: partenzaLuogo()?.nome ?? casataPartenzaSede(),
+    a: casataPartenza()?.id ?? null, tempo: Calendar.nomeParte(), luce: Calendar.nomeLuce(), era: ord[Calendar.era - 1] ?? `${Calendar.era}ª`,
+    giorno: Calendar.giornoVeglia }, { giorno: giornoDiGioco(), ti: 0, lu: Calendar.luce, er: Calendar.era });
+  salvaOra();
+  mostraLibro(0);
+}
 /** Ogni secondo (con gli archi): avvia il libro, annota i cambiamenti, chiude i capitoli a fine Tempo. */
 function libroControlla() {
+  libroProemio();
   if (!libroAttivo() || morteAperta) return;
   const T = tempoLibro();
-  if (!Libro.capitoli.length) {
+  if (!Libro.capitoli.some((c) => c.tipo === 'apertura' || c.tipo === 'prima')) {
     const prima = Libro.daConvertire && T.giorno - Math.floor(Calendar.inizio / CALENDAR.PASSI_PER_GIORNO) > 2;
-    Libro.reset(carta?.seme ?? 0, Knight.nome);
+    if (!Libro.capitoli.length) Libro.reset(carta?.seme ?? 0, Knight.nome);   // il proemio, se c'è, resta
+    Libro.nome = Knight.nome;
     for (const c of casateBase.casate) Libro.registraCasata(c.id, c.cognome, c.soprannome?.testo);
     if (prima) {                                         // salvataggio di prima del Libro: ciò che si sapeva già
       for (const x of News.notizieDelCavaliere?.().reverse() ?? []) libroNotizia({ fatto: x.fatto, certezza: x.certezza });
@@ -3198,17 +3213,24 @@ function libroSezione() {
   }
   return { titolo: fr.titolo, sottotitolo: `${fr.sotto} · dal capitolo più recente`, blocchi };
 }
-/** Il libro intero in una pagina (dall'epilogo e dalla morte). */
-function mostraLibro() {
+/** Il libro intero in una pagina (dall'epilogo e dalla morte), o un capitolo solo (`solo`: il proemio, a inizio Storia,
+ *  con il gioco fermo finché non si chiude). */
+function mostraLibro(solo = null) {
   if (typeof Libro === 'undefined' || !Libro.capitoli.length) return;
+  const capitoli = solo == null ? Libro.capitoli.map((c, i) => i) : [solo];
+  const fermo = solo != null && !cronista;
+  if (fermo) { cronista = true; tasti.clear(); }
   const fr = Libro.frontespizio(), esc = (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const el = document.createElement('div');
   el.className = 'libro-cronache';
   el.innerHTML = `<div class="foglio"><h1>${esc(fr.titolo)}</h1><div class="sotto">${esc(fr.sotto)}</div>`
-    + Libro.capitoli.map((c, i) => { const t = Libro.testo(i); return `<h2>${esc(t.titolo)}</h2><div class="nota">${esc(t.sottotitolo)}${t.rubrica ? `<br><i>${esc(t.rubrica)}</i>` : ''}</div>`
+    + capitoli.map((i) => { const t = Libro.testo(i); return `<h2>${esc(t.titolo)}</h2><div class="nota">${esc(t.sottotitolo)}${t.rubrica ? `<br><i>${esc(t.rubrica)}</i>` : ''}</div>`
       + t.paragrafi.map((p) => `<p>${esc(p)}</p>`).join(''); }).join('')
     + '<button type="button">Chiudi il libro</button></div>';
-  el.querySelector('button').addEventListener('click', () => el.remove());
+  const chiudi = () => { el.remove(); window.removeEventListener('keydown', tasto, true); if (fermo) { cronista = null; tasti.clear(); } };
+  const tasto = (e) => { if (e.code === 'Escape' || e.code === 'Enter') { e.preventDefault(); e.stopPropagation(); chiudi(); } };
+  el.querySelector('button').addEventListener('click', chiudi);
+  window.addEventListener('keydown', tasto, true);
   document.body.appendChild(el);
 }
 /** L'albo dei cavalieri (in questo browser): la fama finale di ogni Storia chiusa, confrontabile fra partite. */
