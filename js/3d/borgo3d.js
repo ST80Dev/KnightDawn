@@ -763,6 +763,33 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
   }
   yield;
   const lotti = [];
+  // Indice a celle di lotti e volumi del kit (kit.piante): libero() li interroga migliaia di volte, scorrerli tutti
+  // rendeva la posa del borgo di una città quattro volte più lenta.
+  const CI = 8, celle = new Map();
+  let giro = 0, nLotti = 0, nPiante = 0;
+  const metti = (R, cosa) => {
+    const r = Math.abs(R.a) + Math.abs(R.b);
+    for (let i = Math.floor((R.c[0] - r) / CI); i <= Math.floor((R.c[0] + r) / CI); i++)
+      for (let j = Math.floor((R.c[1] - r) / CI); j <= Math.floor((R.c[1] + r) / CI); j++) {
+        const k = i * 100003 + j;
+        let L = celle.get(k);
+        if (!L) celle.set(k, L = []);
+        L.push({ R, cosa });
+      }
+  };
+  /** Lotti (cosa 0) e volumi del kit (cosa 1) che possono toccare R entro m metri. */
+  const vicini = (R, m) => {
+    while (nLotti < lotti.length) metti(lotti[nLotti++], 0);
+    while (nPiante < kit.piante.length) metti(kit.piante[nPiante++], 1);
+    const r = Math.abs(R.a) + Math.abs(R.b) + Math.max(0, m), out = [];
+    giro++;
+    for (let i = Math.floor((R.c[0] - r) / CI); i <= Math.floor((R.c[0] + r) / CI); i++)
+      for (let j = Math.floor((R.c[1] - r) / CI); j <= Math.floor((R.c[1] + r) / CI); j++) {
+        for (const e of celle.get(i * 100003 + j) ?? []) if (e.giro !== giro) { e.giro = giro; out.push(e); }
+      }
+    return out;
+  };
+  const tocca = (R, m, filtro = () => true) => vicini(R, m).some((e) => filtro(e) && siToccano(e.R, R, m));
   const segmenti = [], CS = 8, gSeg = new Map();
   for (const st of strade) {
     const w = STRADE[st.tipo].larghezza / 2 + 0.3;
@@ -805,6 +832,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     return true;
   };
   const libero = (L, { piazzaOk = false, porta = true, versoVia = FRONTE.via } = {}) => {
+    if (tocca(L, -0.15)) return false;                  // prima il controllo che costa meno (indice a celle)
     const pz = piazza;
     if (piazzaOk) piazza = null;
     let ok = true;
@@ -822,9 +850,9 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     // Anche contro i volumi già posati dal kit (sporti dei piani a graticcio, tettoie): i lotti hanno la sola pianta.
     // E la facciata deve avere davanti la sua fascia libera (FRONTE), come quelle già posate (segnalazione dell'utente
     // a Wilfield, 07/12/2026: case murate dal retro di un'altra, la porta a 30 cm da un muro).
-    if (!ok || lotti.some((A) => siToccano(A, L, -0.15)) || kit.piante.some((A) => siToccano(A, L, -0.15))) return false;
+    if (!ok) return false;
     if (!porta) return true;
-    const libera = (F) => !lotti.some((A) => !A.fronte && siToccano(A, F, -0.05)) && !kit.piante.some((A) => siToccano(A, F, -0.05));
+    const libera = (F) => !tocca(F, -0.05, (e) => e.cosa === 1 || !e.R.fronte);
     const via = passaggi(L, versoVia).find((Fs) => Fs.every(libera));
     if (!via) return false;
     L.passaggio = via;
@@ -840,13 +868,14 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
   const passaggi = (L, versoVia) => {
     const W = FRONTE.largo / 2, fr = [L.c[0] + L.f[0] * L.b, L.c[1] + L.f[1] * L.b];
     const arriva = (u, v, s, f) => suStrada(u, v, 0) || (piazza && Math.hypot(u - piazza.c[0], v - piazza.c[1]) < piazza.r)
-      || lotti.some((A) => A.fronte && siToccano(A, { c: [u, v], s, f, a: 0.3, b: 0.2 }, 0));
+      || tocca({ c: [u, v], s, f, a: 0.3, b: 0.2 }, 0, (e) => e.cosa === 0 && e.R.fronte);
     // Da `da` verso `d`: il rettangolo fino al primo punto che arriva (null se esce dal borgo o non arriva).
     const tratto = (da, d, t0) => {
       const n = [-d[1], d[0]];
+      let k = 0;
       for (let t = t0; t <= versoVia; t += 0.4) {
         const u = da[0] + d[0] * t, v = da[1] + d[1] * t;
-        if (!dentroPoligono(BL, u, v) || distanzaContorno(BL, u, v) < SP + W) return null;   // non rasente le mura
+        if (!dentroPoligono(BL, u, v) || (k++ % 3 === 0 && distanzaContorno(BL, u, v) < SP + W)) return null;   // non rasente le mura (ogni 1,2 m)
         if (arriva(u, v, n, d)) return { c: [da[0] + d[0] * t / 2, da[1] + d[1] * t / 2], s: n, f: d, a: W, b: t / 2, fronte: true };
       }
       return null;
@@ -991,7 +1020,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
         const u = piazza.c[0] + d[0] * rr2, v = piazza.c[1] + d[1] * rr2;
         if (suStrada(u, v, 1.4) || !dentroPoligono(BL, u, v)) continue;
         const L = lotto([u, v], [-d[0], -d[1]], 4.4, 3.2);         // banco con casse, sacchi e il posto di chi vende
-        if (lotti.some((A) => siToccano(A, L, 0.4))) continue;
+        if (tocca(L, 0.4, (e) => e.cosa === 0)) continue;
         lotti.push(L);
         kit.banco(u, v, -d[0], -d[1]);
         fatti++;
@@ -1000,7 +1029,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
     // Vessilli attorno alla piazza: aste sul bordo, fuori dalle strade e dai lotti.
     for (let k = 0, messi = 0; k < 12 && messi < (K.chiesa ? 6 : 4); k++) {
       const ang = k / 12 * Math.PI * 2 + 0.13, u = piazza.c[0] + Math.cos(ang) * (piazza.r - 0.9), v = piazza.c[1] + Math.sin(ang) * (piazza.r - 0.9);
-      if (suStrada(u, v, 1.2) || !dentroPoligono(BL, u, v) || lotti.some((A) => siToccano(A, lotto([u, v], [1, 0], 0.6, 0.6), 0.3))) continue;
+      if (suStrada(u, v, 1.2) || !dentroPoligono(BL, u, v) || tocca(lotto([u, v], [1, 0], 0.6, 0.6), 0.3, (e) => e.cosa === 0)) continue;
       stendardiL.push({ tipo: 'asta', u, v, y: terreno(u, v) - 0.2 });
       messi++; k += 2;
     }
