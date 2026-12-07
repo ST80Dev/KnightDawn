@@ -1270,6 +1270,7 @@ const diario = creaDiario({
     andatura: rigaAndatura(),
   }),
   sezione: (id) => diarioSezione(id),
+  sinistra: () => diarioSinistra(),
   onApri: () => { cronista = true; tasti.clear(); if (_invitoPorta) _invitoPorta.hidden = true; },
   onChiudi: () => { cronista = null; tasti.clear(); _rigaZaino = null; },
 });
@@ -1639,10 +1640,10 @@ function parlaPerStrada(p) {
   return parti.join(' ');
 }
 
-/** Una notizia diventa un foglio nello scrittoio (J) e compare, col sigillo, nella striscia «dal mondo» degli avvisi. */
+/** Una notizia diventa un foglio nello scrittoio (J) e compare negli avvisi (pallino sul suo segnalibro). */
 function annotaNotizia(doc) {
   const quando = `${Calendar.oraCanonica()} del ${Calendar.inVeglia ? `giorno ${Calendar.giornoVeglia}` : `Diario ${Calendar.diario}`}`;
-  const d = { ...doc, fonte: doc.fonte ? `${doc.fonte}, a ${quando}` : null, letto: false };
+  const d = { ...doc, fonte: doc.fonte ? `${doc.fonte}, a ${quando}` : null, quando, letto: false };
   News.emit({ tipo: d.tipo === 'voce' ? 'rumor' : 'evento', tag: d.tag || d.tipo, testo: d.testo, doc: d }, true);
   avvisi?.aggiorna();
 }
@@ -1773,13 +1774,13 @@ function diarioNotizie() {
       ...(vaghe.length ? [{ testo: vaghe.join(' ') }] : [])] };
 }
 
-// ─── Avvisi in alto a sinistra (js/3d/avvisi.js) ────────────────────────
-// Striscia «dal mondo»: i fogli delle notizie (News con `doc`). Striscia «consiglio»: vegliaConsigli dallo stato del
-// garzone, ricalcolati solo quando cambia qualcosa che conta (controllo ogni secondo reale, nessun lavoro per fotogramma).
+// ─── Avvisi a sinistra, pagina di libro (js/3d/avvisi.js) ────────────────
+// Notizie, voci e bandi: i fogli delle notizie (News con `doc`). Consigli: vegliaConsigli dallo stato del garzone,
+// ricalcolati solo quando cambia qualcosa che conta (controllo ogni secondo reale). Usanze: js/data/guida.js.
 let avvisi = null;
 const fogliNotizie = () => (typeof News === 'undefined' ? [] : News.ultime(200).filter((t) => t.doc).map((t) => { t.doc.id ??= t.id; return t.doc; }));
 function preparaAvvisi() {
-  avvisi ??= creaAvvisi({ notizie: fogliNotizie, usanza: () => Guida.primaNonLetta(),
+  avvisi ??= creaAvvisi({ notizie: fogliNotizie, usanze: () => Guida.lette(), usanzeLette: () => { Guida.segnaLette(); salvaOra(); },
     onApri: (s) => { if (!cronista) { if (s === 'usanze') diario.apri('usanze'); else scrittoio.apri(null, s); } } });
   Guida.onNuova = () => { avvisi?.aggiorna(); salvaOra(); };   // usanze del regno: la nota della prima volta
   _firmaConsigli = null;
@@ -1825,6 +1826,7 @@ function aggiornaAvvisi(dt) {
   libroControlla();                              // G6: il Libro delle Cronache (js/libro.js)
   controllaBorghiNemici();                       // G3 passo 3: porte chiuse ai colori nemici, riconoscimento
   controllaIncarichi();
+  avvisi.incarichi(riassuntoIncarichi());          // il segnalibro «Incarichi» (ridisegna solo se cambia qualcosa)
   controllaNotizie();                            // G4: notizie che arrivano nei luoghi e fatti visti di persona
   controllaNemici();                             // lotto 6: incontri in terra nemica
   avvisaGuerra();                                // G4: terre in guerra (una volta per guerra e per casata)
@@ -2536,20 +2538,46 @@ function consigliIncarichi() {
 }
 let _rinunciaChiesta = null;               // incarico di cui si è chiesta la rinuncia (il secondo clic conferma)
 /** Blocchi dei Propositi del diario: gli incarichi aperti (con la rinuncia), gli ultimi chiusi, la stima delle casate. */
+/** Dove si trova il cavaliere nel mondo (metri), o null fuori dal mondo generato. */
+const posCavaliere = () => (nelMondo() ? { x: scenaAttuale.cx + knight.stato.x, z: scenaAttuale.cz + knight.stato.z } : null);
+/** Direzione e cammino da `pos` alla meta `m`: «qui» o «a nord-est, mezza giornata a piedi». */
+function versoMeta(pos, m) {
+  const d = Math.hypot(m.x - pos.x, m.z - pos.z);
+  return d < 300 ? 'qui' : `${DIREZIONI[Math.round(((Math.atan2(m.x - pos.x, -(m.z - pos.z)) / (Math.PI * 2)) * 8 + 8)) % 8]}, ${cammino(d)}`;
+}
+const quantoResta = (r) => (r.resta == null ? '' : r.resta < 60 ? 'il tempo stringe' : `restano ${_durata(r.resta)}`);
+/** Gli incarichi in corso in breve (avvisi e pagina sinistra del diario): titolo, la prima cosa da fare, dove, quanto resta. */
+function riassuntoIncarichi() {
+  if (!incarichiAttivi()) return [];
+  const pos = posCavaliere();
+  return Incarichi.propositi().map((r) => {
+    const m = r.mete.find((x) => x.meta) ?? r.mete[0] ?? {};
+    return { titolo: r.titolo, cosa: r.mete[0]?.proposito ?? '', dove: m.meta && pos ? versoMeta(pos, m.meta) : '', scadenza: quantoResta(r) };
+  });
+}
+/** La pagina sinistra del diario, sotto la scheda: dove sei e gli incarichi in corso in breve. */
+function diarioSinistra() {
+  const pos = posCavaliere(), blocchi = [];
+  if (pos) {
+    const qui = luogoQui(pos.x, pos.z), nome = qui ? nomeDiLuogoNotizie(qui.id) : null, bioma = NOMI_BIOMI[biomaQui()];
+    blocchi.push({ titolo: 'Dove sei', testo: nome ? `A ${nome}.` : bioma ? `Fuori dai luoghi abitati: ${bioma.toLowerCase()}.` : 'Fuori dai luoghi abitati.' });
+  }
+  const inc = riassuntoIncarichi();
+  blocchi.push({ titolo: 'Incarichi in corso', voci: inc.map((r) => ({ segno: 'mezzo', nome: r.titolo, info: r.cosa,
+    destra: [r.dove, r.scadenza].filter(Boolean).join(' · ') })), ...(inc.length ? {} : { testo: 'Nessuno, per ora.' }) });
+  return blocchi;
+}
 function blocchiIncarichi() {
   if (!incarichiAttivi()) return [];
-  const pos = nelMondo() ? { x: scenaAttuale.cx + knight.stato.x, z: scenaAttuale.cz + knight.stato.z } : null;
-  const verso = (m) => {
-    const d = Math.hypot(m.x - pos.x, m.z - pos.z);
-    return d < 300 ? 'qui' : `${DIREZIONI[Math.round(((Math.atan2(m.x - pos.x, -(m.z - pos.z)) / (Math.PI * 2)) * 8 + 8)) % 8]}, ${cammino(d)}`;
-  };
+  const pos = posCavaliere();
+  const verso = (m) => versoMeta(pos, m);
   const blocchi = [];
   const aperti = Incarichi.propositi();
   if (aperti.length) {
     blocchi.push({ titolo: 'Incarichi', voci: aperti.flatMap((r) => r.mete.map((m, k) => ({
       segno: 'mezzo', nome: k ? '' : r.titolo, info: m.proposito,
       destra: [m.meta && pos ? verso(m.meta) : null, m.ore === 'notte' ? 'di notte' : m.ore === 'giorno' ? 'di giorno' : null,
-        !k && r.resta != null ? (r.resta < 60 ? 'il tempo stringe' : `restano ${_durata(r.resta)}`) : null].filter(Boolean).join(' · '),
+        !k ? quantoResta(r) : null].filter(Boolean).join(' · '),
     }))) });
     blocchi.push({ righe: aperti.filter((r) => !Incarichi.def(r.id)?.arco).map((r) => ({   // i capitoli d'arco non si rinunciano
       nome: r.titolo, info: _rinunciaChiesta === r.ist ? `Sicuro? Rinunciare ${r.rinuncia}.` : `Rinunciare ${r.rinuncia}`,
