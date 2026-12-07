@@ -44,8 +44,9 @@ const GUIDA_VOCI = [
       + 'cittadini senza giurare a una casata, e chi è dei loro trova un letto e le cure. Ma il comune ha i suoi nemici, e '
       + 'chi ne serve uno non resta a lungo nei suoi registri.' },
   { id: 'luogo.villaggio', titolo: 'I villaggi',
-    testo: 'Nei villaggi non ci sono palazzi: c\'è gente che lavora la terra e sa quel che succede nei dintorni. Qui si '
-      + 'trova lavoro a giornata, qualche richiesta d\'aiuto e notizie di prima mano, a volte già vecchie, a volte sbagliate.' },
+    testo: 'Nei villaggi non ci sono palazzi: c\'è gente che lavora la terra e sa quel che succede nei dintorni. Dove ci '
+      + 'sono la pieve, la locanda o il fabbro si trova lavoro a giornata e qualche richiesta d\'aiuto; nelle frazioni solo '
+      + 'case e campi. Dappertutto, notizie di prima mano, a volte già vecchie, a volte sbagliate.' },
   { id: 'luogo.monastero', titolo: 'I monasteri',
     testo: 'Dietro queste mura vive un ordine, non una casata: ha la sua regola, la sua stima per te, i suoi amici e i suoi '
       + 'nemici. Si può entrare fra i confratelli laici senza lasciare il proprio signore, e chi è dei loro trova un letto '
