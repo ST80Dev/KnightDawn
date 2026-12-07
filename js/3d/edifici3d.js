@@ -1923,6 +1923,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       parti.legno.push(prisma(q4(R2), q4(R2), y + 0.1, y + 0.22));
     }
     const porta = { u: u + f[0] * (E.fondo / 2 + 0.6), v: v + f[1] * (E.fondo / 2 + 0.6), fu, fv };
+    if (E.lavatoio || E.cisterna) porta.tondo = { u, v, r: Math.max(E.largo, E.fondo) / 2 };   // aperti: da ogni lato
     edifici.push({ tipo, nome: E.nome, porta, largo: E.largo, fondo: E.fondo, piani: E.piani });
     // Il punto davanti alla porta (verifica, e niente sporti o lotti di altri che lo coprano).
     piante.push({ id: pid(), chi: chiPianta, cosa: 'porta', c: [porta.u, porta.v], s, f, a: 0, b: 0, porta: [porta.u, porta.v] });
@@ -2034,7 +2035,8 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     const Rt = rett([u, v], [1, 0], [0, 1], 1.15, 0.08);
     parti.legno.push(prisma(q4(Rt), q4(Rt), h0 + 2.4, h0 + 2.55));
     scatole.push({ cu: u, cv: v, au: 1, av: 0, hl: 1.25, hw: 1.25 });
-    edifici.push({ tipo: 'pozzo', nome: 'Pozzo', porta: { u: u, v: v + 1.6, fu: 0, fv: 1 } });
+    // tondo: si usa da ogni lato (main.js, cercaPortaVicina): centro e raggio della vera.
+    edifici.push({ tipo: 'pozzo', nome: 'Pozzo', porta: { u: u, v: v + 1.6, fu: 0, fv: 1, tondo: { u, v, r: 1.2 } } });
   }
 
   /**
@@ -2425,6 +2427,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     for (const e of edifici) {
       const p = e.porta;
       Object.assign(p, { x: X(p.u, p.v), z: Z(p.u, p.v), nx: ux * p.fu - uz * p.fv, nz: uz * p.fu + ux * p.fv });
+      if (p.tondo) Object.assign(p, { cx: X(p.tondo.u, p.tondo.v), cz: Z(p.tondo.u, p.tondo.v), raggio: p.tondo.r });
     }
     // Diagnostica (prove): porte la cui soglia sta più di 40 cm sopra il terreno davanti, e il distacco massimo.
     let porteAlte = 0, distaccoMax = 0, porteAlteV = 0, distaccoMaxV = 0;

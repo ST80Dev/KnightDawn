@@ -135,6 +135,11 @@ export function prisma(basso, alto, yb, yt, salta = null) {
 // Ombra secondo il sole (materialeMuro): luce del cielo e riflessa × `minimo` sulle facce girate dal sole; la luce
 // riflessa fissa della pietra ridotta (× `riflessa`), perché schiariva uguale tutte le facce in ombra.
 const OMBRA_SOLE = { minimo: 0.38, riflessa: 0.5 };
+// Minimo dell'ombra in uso, uno per tutte le pietre (uniform condivisa): di pieno giorno sale fino a
+// CICLO.riempimento.ombra (cielo.js), di notte e al tramonto resta OMBRA_SOLE.minimo. Lo imposta main.js.
+const OMBRA_MINIMO = { value: OMBRA_SOLE.minimo };
+/** Ombra delle pietre per l'ora: `pieno` 0 → OMBRA_SOLE.minimo, 1 → `giorno`. */
+export function impostaOmbraPietre(pieno, giorno) { OMBRA_MINIMO.value = OMBRA_SOLE.minimo + (giorno - OMBRA_SOLE.minimo) * pieno; }
 const GRADAZIONE = { cielo: [-0.6, -0.8], lati: 0.22, chiazze: 0.16, fini: 0.08, tessera: 6.4,
   // Piede più scuro (terra, umidità, ombra del terreno): da `piede` × al piede a 1 in `alto` m; galleria delle porte.
   piede: 0.68, alto: 4, galleria: [0.13, 0.4] };
@@ -295,6 +300,8 @@ export function materialeMuro(colore, riflessa, mappa = texturaMuro(), piede = n
   // calano sulle facce girate dalla parte opposta al sole (o alla luna, la luce direzionale più forte), fino a
   // OMBRA_SOLE.minimo. Nessun costo di disegno: due righe nello shader della pietra.
   m.onBeforeCompile = (sh) => {
+    sh.uniforms.uOmbraMinimo = OMBRA_MINIMO;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uOmbraMinimo;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', `#include <aomap_fragment>
       #if NUM_DIR_LIGHTS > 0
         vec3 dirSole = vec3(0.0);
@@ -303,7 +310,7 @@ export function materialeMuro(colore, riflessa, mappa = texturaMuro(), piede = n
         #pragma unroll_loop_end
         if (dot(dirSole, dirSole) > 1e-6) {
           float versoSole = dot(normal, normalize(dirSole));
-          float kOmbra = mix(${OMBRA_SOLE.minimo.toFixed(2)}, 1.0, smoothstep(-0.7, 0.5, versoSole));
+          float kOmbra = mix(uOmbraMinimo, 1.0, smoothstep(-0.7, 0.5, versoSole));
           reflectedLight.indirectDiffuse *= kOmbra;
           totalEmissiveRadiance *= kOmbra;
         }

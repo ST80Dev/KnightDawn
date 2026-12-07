@@ -310,6 +310,10 @@ function esplora(def, stato, fattiNoti) {
   const ist = prendi(def, ctx());
   Incarichi._inFinestra = salvaF;
   if (!ist) return null;
+  // Oggetti dell'incarico (fagotti, lettere…): nello zaino mentre è aperto, fuori alla fine; mai oggetti del catalogo.
+  const oggetti = new Set([def.oggetto, ...Object.values(def.tappe).flatMap(t => [t.prende, ...(t.opzioni || []).flatMap(o => [o.oggetto, ...(o.caso || []).map(c => c.oggetto)])])].filter(Boolean));
+  for (const n of oggetti) if (G('Items').catalog[n]) err(def.id, `oggetto dell'incarico «${n}» è anche nel catalogo (si venderebbe)`);
+  if (def.oggetto && !Knight.zaino.includes(def.oggetto)) err(def.id, `(${stato}) accettato, ma «${def.oggetto}» non è nello zaino`);
   Incarichi.fatti = fattiNoti.slice();
   const base = { oro: Knight.oro, onore: Knight.onore, esp: 0 };
   const visti = new Set(), giocate = new Set(), fini = { riuscito: 0, fallito: 0 };
@@ -326,6 +330,8 @@ function esplora(def, stato, fattiNoti) {
       visti.add(k);
       if (++stati > 20000) { err(def.id, 'più di 20000 stati: troppo ramificato?'); break; }
       const a = Incarichi.attivi[0];
+      if (a && a.oggetto && !Knight.zaino.includes(a.oggetto)) err(def.id, `(${stato}) incarico aperto, ma «${a.oggetto}» non è nello zaino`);
+      if (!a) for (const n of oggetti) if (Knight.zaino.includes(n)) err(def.id, `(${stato}) finito, ma «${n}» è ancora nello zaino`);
       if (!a) {   // fine
         const esito = Incarichi.chiusi.at(-1).esito;
         fini[esito === 'riuscito' ? 'riuscito' : 'fallito']++;
