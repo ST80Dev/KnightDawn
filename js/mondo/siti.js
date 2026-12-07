@@ -860,6 +860,13 @@ export function luoghiLungoStrade(carta) {
   for (const l of carta.luoghi ?? []) presi.push([l.x, l.z, (l.raggioPiani ?? 300) + 30]);
   const libero = (x, z, r) => presi.every(([a, b, q]) => (a - x) * (a - x) + (b - z) * (b - z) > (q + r + 10) * (q + r + 10));
   const _o = { d: Infinity };
+  // anche la cella della Carta dev'essere terra (verificaSiti, e la Carta che disegna laghi e mare a celle di 1 km)
+  const terraCarta = (x, z) => {
+    const c = Math.floor(x / carta.cella), r = Math.floor(z / carta.cella);
+    if (c < 0 || r < 0 || c >= carta.cols || r >= carta.rows) return false;
+    const i = r * carta.cols + c;
+    return !carta.mare[i] && (!carta.acque || carta.acque[i] === ACQUA.TERRA);
+  };
   const lontanoDaStrade = (x, z, r) => {             // nessuna carreggiata (con banchina) entro r + margine dal centro né dai bordi
     for (const [dx, dz] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) {
       distanzaStrada(carta, x + dx, z + dz, _o);
@@ -880,7 +887,7 @@ export function luoghiLungoStrade(carta) {
         const tx = f.x[b] - f.x[a], tz = f.z[b] - f.z[a], tl = Math.hypot(tx, tz) || 1, nx = -tz / tl, nz = tx / tl;
         for (const lato of [lato0, -lato0]) for (const piu of K.scosta) {
           const x = f.x[i] + nx * lato * (off + piu), z = f.z[i] + nz * lato * (off + piu);
-          if (!libero(x, z, r) || !lontanoDaStrade(x, z, r)) continue;
+          if (!terraCarta(x, z) || !libero(x, z, r) || !lontanoDaStrade(x, z, r)) continue;
           const d = 8, h = quotaMondo(carta, x, z, seed);
           const gx = (quotaMondo(carta, x + d, z, seed) - quotaMondo(carta, x - d, z, seed)) / (2 * d);
           const gz = (quotaMondo(carta, x, z + d, seed) - quotaMondo(carta, x, z - d, seed)) / (2 * d);
