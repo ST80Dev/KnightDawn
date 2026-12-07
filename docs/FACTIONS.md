@@ -118,7 +118,8 @@ affiliazione ai briganti per ora: restano a sé [deciso dall'utente].
 
 ### Soprannomi delle casate [richiesta dell'utente, 04/12/2026]
 
-Ogni casata tiene il nome di famiglia e riceve un soprannome italiano: «Mallistor, detti del Cervo Bianco»
+Ogni casata si chiama dalla sua sede (07/12/2026: «Casata di Elmkeep»; i mondi di prima tengono il nome di famiglia,
+«Mallistor») e riceve un soprannome italiano: «Quelli di Elmkeep, detti della Borsa Verde» («Mallistor, detti del Cervo Bianco»)
 (`assegnaSoprannomi` in `fazioni.js`, lessico `LESSICO` e `AGGETTIVI`).
 - **Forme**:
   - figura + colore dello smalto della figura («del Cervo Bianco», «del Grifone Vermiglio»);

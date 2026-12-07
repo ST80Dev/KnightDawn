@@ -1,9 +1,10 @@
 // Knight Dawn — riquadro degli avvisi a sinistra: una pagina di libro (deciso dall'utente sul mockup del 07/12/2026).
-// Aperto: pagina di pergamena verticale con il dorso di cuoio; in alto sezione e data, poi il messaggio intero, sotto le
-// «pagine precedenti» della stessa sezione (si scorrono con la rotella). Sul bordo destro i segnalibri verticali
-// (Incarichi · Notizie · Voci · Bandi · Consigli · Usanze): quello aperto chiaro come la pagina, gli altri di cuoio, un pallino per le
-// novità. Compattato (all'avvio): una riga in alto con l'ultima voce troncata e i segnalibri sotto; la freccia, la riga o
-// un segnalibro riaprono. Una voce nuova non riapre il libro: accende il pallino. Aperto o compattato e la sezione
+// I segnalibri (Incarichi · Notizie · Voci · Bandi · Consigli · Usanze) stanno sempre in alto, nello stesso posto da aperto e
+// da compattato (richiesta dell'utente, 07/12/2026): quello aperto chiaro come la pagina, gli altri di cuoio, un pallino
+// per le novità. Aperto: sotto i segnalibri la pagina di pergamena, larga quanto la fila dei segnalibri; in alto sezione
+// e data, poi il messaggio intero, sotto le «pagine precedenti» della stessa sezione (si scorrono con la rotella).
+// Compattato (all'avvio): sotto i segnalibri una riga con l'ultima voce troncata; la freccia, la riga o un segnalibro
+// riaprono. Una voce nuova non riapre il libro: accende il pallino. Aperto o compattato e la sezione
 // scelta restano fra le sessioni (localStorage). Le «Usanze del regno» (js/data/guida.js) sono un segnalibro; gli incarichi
 // in corso un altro (titolo, cosa fare, dove, quanto resta), con un richiamo breve sotto la riga del libro compattato.
 // Nessun costo per fotogramma: il DOM cambia solo all'arrivo di un messaggio o a un clic. Solo DOM, niente Three.js.
@@ -36,23 +37,23 @@ export function creaAvvisi(opzioni) {
   const el = document.createElement('div');
   el.className = 'avvisi';
   const bottoni = (cl) => `<div class="${cl}">${SEGNALIBRI.map(([id, n]) => `<button type="button" data-s="${id}"><span>${n}</span></button>`).join('')}</div>`;
-  el.innerHTML = `<div class="libro"><div class="pagina">
+  el.innerHTML = `${bottoni('segnalibri')}<div class="libro"><div class="pagina">
       <div class="testa"><div><div class="sez"></div><div class="quando"></div></div>
         <button type="button" class="compatta" aria-label="Compatta la pagina in alto" title="Compatta">${FRECCIA(true)}</button></div>
       <div class="principale"></div>
       <div class="titoletto">Pagine precedenti</div>
       <div class="precedenti"></div>
       <div class="piede"><span>rotella: pagine vecchie</span><button type="button" class="scrittoio-link">J: scrittoio</button></div>
-    </div>${bottoni('segnalibri')}</div>
+    </div></div>
     <div class="ridotto"><div class="riga"><span class="sez"></span><span class="testo"></span>
       <button type="button" class="riapri" aria-label="Riapri la pagina" title="Riapri">${FRECCIA(false)}</button></div>
-      <button type="button" class="richiamo" hidden></button>${bottoni('segnalibri-sotto')}</div>`;
+      <button type="button" class="richiamo" hidden></button></div>`;
   document.body.appendChild(el);
   document.body.classList.add('con-avvisi');
   const q = (s) => el.querySelector(s);
   const P = { sez: q('.testa .sez'), quando: q('.testa .quando'), principale: q('.principale'), titoletto: q('.titoletto'), precedenti: q('.precedenti') };
   const R = { riga: q('.ridotto .riga'), sez: q('.ridotto .sez'), testo: q('.ridotto .testo'), richiamo: q('.ridotto .richiamo') };
-  const tutti = [...el.querySelectorAll('.segnalibri button, .segnalibri-sotto button')];
+  const tutti = [...el.querySelectorAll('.segnalibri button')];
 
   let aperto = leggi(CHIAVE_APERTO) === '1';
   let sezione = SEGNALIBRI.some(([s]) => s === leggi(CHIAVE_SEZIONE)) ? leggi(CHIAVE_SEZIONE) : 'notizie';
