@@ -194,6 +194,32 @@ function vegliaBando(presenti) {
     : 'Il castellano fa sapere: nel borgo cercano braccia. Si paga a sera.';
   return { testo, edifici: lavori };
 }
+// ─── Lavoro nel contado: i luoghi vicini dove si lavora davvero ───────────────────────────────────────────────────
+// Segnalazione dell'utente (07/12/2026): i consigli mandavano «nei villaggi qui intorno», e nelle frazioni non c'è
+// niente da fare. Porte con un lavoro a giornata (vegliaLavoro): stalla (ovile), mulino, locanda, fabbro, pieve.
+const VEGLIA_PORTE_LAVORO = ['stalla', 'mulino', 'taverna', 'mercato', 'cappella'];
+/**
+ * I siti più vicini a `da` con una porta di lavoro (Incarichi.serviziSito), non ancora nel contado (`conosciuti`: id
+ * 's<n>'), raggiungibili (`va`), entro `entro` m: al più `quanti`, dal più vicino. → [{ id, tipo, x, z, d, sito }].
+ */
+function vegliaLavoriVicini(siti, da, conosciuti = [], va = null, quanti = 2, entro = 8000) {
+  if (!siti || !da || typeof Incarichi === 'undefined') return [];
+  const out = [];
+  for (const s of siti) {
+    if (s.tipo !== 'villaggio' && s.tipo !== 'ovile' && s.tipo !== 'mulino') continue;
+    const d = Math.hypot(s.x - da.x, s.z - da.z);
+    if (d > entro || d < 300 || conosciuti.includes('s' + s.id)) continue;
+    const serv = Incarichi.serviziSito(s) || [];
+    if (!serv.some((r) => VEGLIA_PORTE_LAVORO.includes(r)) || (va && !va(s))) continue;
+    out.push({ id: 's' + s.id, tipo: s.tipo, x: s.x, z: s.z, d, sito: s });
+  }
+  return out.sort((a, b) => a.d - b.d).slice(0, quanti);
+}
+/** «al mulino di Fontebassa, a nord-est, a un'ora di cammino»: l = { tipo, nome, dove }. */
+function vegliaLavoroDove(l) {
+  const cosa = l.tipo === 'mulino' ? 'al mulino' : l.tipo === 'ovile' ? 'all\'ovile' : 'al villaggio';
+  return cosa + (l.nome ? ' di ' + l.nome : '') + (l.dove ? ', ' + l.dove : '');
+}
 function vegliaConsigli(ctx) {
   if (!_inVeglia()) return [];
   const k = ctx.knight, out = [], P = ctx.presenti || null;
@@ -231,8 +257,11 @@ function vegliaConsigli(ctx) {
   } else {
     add(40, 'Il cappellano', `Le candele ${cappella === 'chiesa' ? 'della chiesa' : 'della cappella'} sono accese. Si aspetta qualcuno.`, cappella ? [cappella] : []);
   }
-  if (contado < VEGLIA_SOGLIA_CONTADO && (lezioni >= 1 || k.oro >= 6)) {
-    add(30, 'Voce di popolo', 'Al mulino e nei villaggi qui intorno cercano braccia a giornata, e pagano meglio del borgo.');
+  // Il contado: solo luoghi veri, vicini, dove c'è davvero un lavoro (ctx.lavoro, vegliaLavoriVicini); senza, niente consiglio.
+  const lavoro = ctx.lavoro || [];
+  if (contado < VEGLIA_SOGLIA_CONTADO && (lezioni >= 1 || k.oro >= 6) && lavoro.length) {
+    out.push({ peso: 30, chi: 'Voce di popolo', edifici: [], luoghi: lavoro.map((l) => l.id),
+      testo: `Cercano braccia a giornata ${lavoro.map(vegliaLavoroDove).join(' e ')}: pagano meglio del borgo.` });
   }
   if (k.rango === 'garzone' && k.oro >= VEGLIA_PREZZO_LEZIONE + 2 && lezioni < VEGLIA_SOGLIA_ADDESTRAMENTO && loggia) {
     add(20, 'Voce di cortile', `${vegliaDove(P, loggia).replace(/^alla/, 'Alla')} il pane costa una moneta, e dura più di una promessa.`, [loggia]);

@@ -1565,7 +1565,8 @@ function diarioSezione(id) {
         { segno: Knight.primaSangue ? 'fatto' : 'da fare', nome: 'Affrontare la prima battaglia',
           info: 'Fuori porta, dove le bestie non hanno padrone.', destra: Knight.primaSangue ? 'fatto' : 'da fare' },
         { segno: contado >= sogliaC ? 'fatto' : contado ? 'mezzo' : 'da fare', nome: 'Farti conoscere nel contado',
-          info: 'Lavora a giornata nei villaggi, negli ovili e ai mulini: un nome si fa fuori dalle mura.',
+          info: (() => { const l = contado < sogliaC && typeof vegliaLavoroDove === 'function' ? lavoroNelContado()[0] : null;   // solo un posto vero
+            return l ? `Lavora a giornata fuori dalle mura: ${vegliaLavoroDove(l)}, per esempio.` : 'Lavora a giornata fuori dalle mura, dove cercano braccia: un nome si fa fuori dalle mura.'; })(),
           destra: contado >= sogliaC ? 'fatto' : `${contado} luoghi su ${sogliaC}` },
         { segno: Knight.oro >= sogliaO ? 'fatto' : Knight.oro > 0 ? 'mezzo' : 'da fare', nome: 'Mettere da parte il prezzo dell\'investitura',
           info: 'La veglia d\'armi si paga in cera e in monete.', destra: `${Math.min(Knight.oro, sogliaO)} oro su ${sogliaO}` },
@@ -2184,7 +2185,8 @@ function aggiornaAvvisi(dt) {
       ? 'Sei stremato dalla fame: la Forza è dimezzata e i lavori pesanti non li reggi. Mangia, subito.'
       : fame === 'affamato' ? 'Tre giorni senza un pasto: le forze calano. Domani sarà peggio.'
       : 'Ieri non hai mangiato. Un giorno o due si reggono; il terzo no.' }] : []), ...consigliIncarichi(), ...[consiglioNotte()].filter(Boolean), ...(inStoria() && typeof vegliaConsigli === 'function'
-      ? vegliaConsigli({ knight: Knight, ora, mangiato: Knight.ultimoPasto >= oggi, pastoNelloZaino: pasto, presenti }) : [])]);
+      ? vegliaConsigli({ knight: Knight, ora, mangiato: Knight.ultimoPasto >= oggi, pastoNelloZaino: pasto, presenti,
+        lavoro: Calendar.inVeglia ? lavoroNelContado() : [] }) : [])]);
   }
   const loggia = presenti && typeof vegliaPresente === 'function' ? vegliaPresente(presenti, ['loggia', 'loggiaGrande']) : 'loggia';
   if (inStoria() && Calendar.inVeglia && ora <= 3 && loggia && !News.sa('veglia.mercato.' + oggi)) {
@@ -2192,6 +2194,24 @@ function aggiornaAvvisi(dt) {
     annotaNotizia({ tipo: 'notizia', tag: 'veglia.mercato.' + oggi, chi: 'Dal borgo', fonte: 'il banditore del mercato',
       testo: `Giorno di mercato alla loggia: pane e formaggio a ${prezzo('Pane e formaggio')} oro, bende di lino a ${prezzo('Bende di lino')}.` });
   }
+}
+/**
+ * Veglia, «farsi conoscere nel contado»: i due siti più vicini al borgo di partenza dove si lavora davvero (una porta di
+ * lavoro nella loro pianta: vegliaLavoriVicini, events_veglia.js), col nome e la strada. Rifatto quando cambia il contado.
+ */
+let _lavoroContado = null;
+function lavoroNelContado() {
+  const p = partenzaLuogo();
+  if (!carta || !p || typeof vegliaLavoriVicini !== 'function') return [];
+  const k = Knight.contado.join();
+  if (_lavoroContado?.k === k && _lavoroContado.carta === carta) return _lavoroContado.v;
+  // Prima entro 2 ore di cammino (Incarichi.PRIMI.entro); se lì non ce ne sono due, anche più lontano (la strada è detta).
+  const va = (s) => raggiungibile(p, s), vicini = vegliaLavoriVicini(carta.siti, p, Knight.contado, va, 2, Incarichi.PRIMI?.entro ?? 8000);
+  const v = (vicini.length >= 2 ? vicini : vegliaLavoriVicini(carta.siti, p, Knight.contado, va, 2, 20000))
+    .map((l) => ({ ...l, nome: nomeCompleto(l.sito) ?? null,
+      dove: `${DIREZIONI[Math.round(((Math.atan2(l.x - p.x, -(l.z - p.z)) / (Math.PI * 2)) * 8 + 8)) % 8]} del borgo, ${cammino(l.d)}` }));
+  _lavoroContado = { k, carta, v };
+  return v;
 }
 /** Usanze del regno (js/data/guida.js): il primo borgo, città, villaggio e monastero da cavaliere; la prima sera fuori. */
 function controllaUsanze() {
@@ -2656,7 +2676,9 @@ function luogoInfo(luogo) {
   if (!luogo) return null;
   // `sito`: tipo del sito (villaggio, ovile, mulino, eremo…) per gli eventi delle porte; `tipo` resta quello degli
   // incarichi (ogni sito conta come villaggio).
-  const l = luogo.sito ? { id: 's' + luogo.sito.id, x: luogo.sito.x, z: luogo.sito.z, tipo: 'villaggio', partenza: false, sito: luogo.sito.tipo }
+  // `servizi`: le porte che il sito ha davvero (Incarichi.serviziSito): offerte e voci solo per quelle.
+  const l = luogo.sito ? { id: 's' + luogo.sito.id, x: luogo.sito.x, z: luogo.sito.z, tipo: 'villaggio', partenza: false, sito: luogo.sito.tipo,
+    servizi: typeof Incarichi !== 'undefined' ? Incarichi.serviziSito(luogo.sito) : null }
     : { id: 'l' + luogo.id, x: luogo.x, z: luogo.z, tipo: luogo.tipo === 'monastero' ? 'monastero' : 'borgo', partenza: !!luogo.partenza, sito: null };
   const p = partenzaLuogo();
   l.dalPartenza = p ? Math.hypot(p.x - l.x, p.z - l.z) : 0;

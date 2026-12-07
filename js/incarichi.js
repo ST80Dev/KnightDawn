@@ -277,10 +277,31 @@ const Incarichi = {
   },
   /** L'apprendista c'è, vivo (con il cavaliere o al covo)? */
   _apprendista(ctx) { const S = this._seguito(ctx), a = S && S.apprendista; return !!(a && !(a.salute <= 0)); },
+  /**
+   * Le porte che un sito ha davvero (segnalazione dell'utente, 07/12/2026: «mi mandavano al villaggio vicino e lì non c'era
+   * nulla»): i ruoli delle porte (RUOLI_PORTA e gli altri di VEGLIA_EDIFICI) degli edifici nominati della sua pianta
+   * (js/mondo/villaggi.js, sito.pianta.lotti[].tipo: pieve, locanda, fabbro… e quelli che verranno), la stalla
+   * dell'ovile, il mulino. Senza pianta (Carte di prima): i villaggi grandi hanno pieve, locanda e fabbro, le frazioni
+   * niente. Altri siti: null (non si sa, nessun filtro).
+   */
+  serviziSito(s) {
+    if (!s) return null;
+    const mappa = typeof VEGLIA_EDIFICI !== 'undefined' ? VEGLIA_EDIFICI : {};
+    const ruolo = (t) => (mappa[t] ? mappa[t].replace(/^veglia\./, '') : t);
+    if (s.tipo === 'ovile') return ['stalla'];
+    if (s.tipo === 'mulino') return ['mulino'];
+    if (s.tipo !== 'villaggio') return null;
+    const tipi = s.pianta ? (s.pianta.lotti || []).filter(l => l.tipo).map(l => l.tipo)
+      : s.dimensione === 'villaggio' ? ['chiesa', 'taverna', 'fabbro'] : [];
+    return [...new Set(tipi.map(ruolo))];
+  },
   /** Il luogo va bene per questa offerta? */
   _luogoVa(def, luogo) {
     const d = def.offerta.dove, quale = d.luogo || 'partenza';
     if (!luogo) return false;
+    // Le porte dell'offerta e delle tappe che si giocano nello stesso luogo devono esserci (luogo.servizi, dai siti).
+    if (luogo.servizi && [d, ...Object.values(def.tappe).map(t => t.dove)]
+      .some(x => x.porta && (x === d || !x.luogo || x.luogo === 'origine') && !luogo.servizi.includes(x.porta))) return false;
     if (quale === 'partenza' && !luogo.partenza) return false;
     if (quale === 'borgo' && (luogo.tipo !== 'borgo' || luogo.partenza)) return false;
     if (quale === 'villaggio' && luogo.tipo !== 'villaggio') return false;
