@@ -103,6 +103,7 @@ const SEMI = elenco ? elenco.split(',').map(Number) : [570549, ...Array.from({ l
       const persone = new Set(PERSONE);
       const comePersona = nominati.filter((x) => persone.has(x.nome));
       if (comePersona.length) sbaglio(`luoghi col nome di una persona: ${comePersona.map((x) => x.nome).join(', ')}`);
+      if (new Set(f.casate.map((c) => c.signore.nome)).size !== f.casate.length) sbaglio(`signori con lo stesso nome: ${f.casate.map((c) => c.signore.nome).join(', ')}`);
       for (const c of f.casate) {
         const sede = carta.luoghi.find((l) => l.id === c.sede);
         if (sede?.nome && c.nome !== `Casata di ${sede.nome}`) sbaglio(`${c.nome}: la sede è ${sede.nome}`);

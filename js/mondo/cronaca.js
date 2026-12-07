@@ -15,7 +15,7 @@
 //     | 3 grande, esito, dati: { … }, testo }
 // Tutti i numeri sono [DA BILANCIARE].
 
-import { NOMI_SIGNORI, NOMI_SIGNORE, roccheDelleCelle } from './fazioni.js';
+import { NOMI_SIGNORI, NOMI_SIGNORE, nomeUnico, roccheDelleCelle } from './fazioni.js';
 
 export const CRONACA = {
   versione: 1,
@@ -66,10 +66,11 @@ export function iniziaCronaca(carta, f) {
   const s = { v: CRONACA.versione, seme, giorno: 0, giri: 0, n: 0, casate: {}, rel: {}, guerre: [], tregue: {},
     alleanze: f.alleanze.map((a) => [a.a, a.b]), unioni: f.unioni.map((u) => ({ id: u.id, capo: u.capo, membri: [...u.membri] })),
     proprietari: {}, presi: {}, iniziali: {} };
+  const usati = new Set(f.casate.map((c) => c.signore.nome));
   for (const c of f.casate) {
     const k = `${seme}:${c.id}`;
     const eta = 25 + Math.floor(caso(`${k}:eta`) * 35);
-    const erede = caso(`${k}:erede`) < CRONACA.famiglia.erede ? nuovaPersona(`${k}:erede0`, Math.max(0, eta - 22 - Math.floor(caso(`${k}:ee`) * 10))) : null;
+    const erede = caso(`${k}:erede`) < CRONACA.famiglia.erede ? nuovaPersona(`${k}:erede0`, Math.max(0, eta - 22 - Math.floor(caso(`${k}:ee`) * 10)), usati) : null;
     s.casate[c.id] = { viva: true, ricchezza: 3 + c.rocche.length + (c.vocazione?.id === 'commercio' ? 2 : 0), stanchezza: 0,
       signore: { nome: c.signore.nome, titolo: c.signore.titolo, donna: c.signore.donna, eta }, erede, sposato: caso(`${k}:sposo`) < 0.6,
       ambizione: CRONACA.ambizione[c.carattere] ?? 1, generazione: 1 };
@@ -84,10 +85,19 @@ export function iniziaCronaca(carta, f) {
   }
   return s;
 }
-function nuovaPersona(chiave, eta) {
+/** I nomi portati oggi dalle persone di rilievo vive (signori ed eredi delle casate vive): ognuno è unico nel mondo. */
+function nomiVivi(s) {
+  const out = new Set();
+  for (const c of Object.values(s.casate)) {
+    if (c.viva === false) continue;
+    if (c.signore?.nome) out.add(c.signore.nome);
+    if (c.erede?.nome) out.add(c.erede.nome);
+  }
+  return out;
+}
+function nuovaPersona(chiave, eta, usati) {
   const donna = caso(`${chiave}:d`) < 0.3;
-  const nomi = donna ? NOMI_SIGNORE : NOMI_SIGNORI;
-  return { nome: nomi[Math.floor(caso(`${chiave}:n`) * nomi.length)], donna, eta };
+  return { nome: nomeUnico(donna ? NOMI_SIGNORE : NOMI_SIGNORI, caso(`${chiave}:n`), usati), donna, eta };
 }
 /** La relazione «di natura» fra due casate (quella verso cui torna): da rivalità, unioni e alleanze di G3. */
 function naturaDi(f, a, b) {
@@ -305,7 +315,7 @@ function famiglia(ctx, id) {
     }
   }
   if (c.sposato && !c.erede && c.signore.eta < 55 && tira(ctx, `nascita:${id}`) < K.famiglia.nascita * passo) {
-    c.erede = nuovaPersona(`${ctx.stato.seme}:${ctx.g}:${id}:figlio`, 0);
+    c.erede = nuovaPersona(`${ctx.stato.seme}:${ctx.g}:${id}:figlio`, 0, nomiVivi(ctx.stato));
     fatto(ctx, 'erede', luogoRocca(ctx, sedeDi(ctx, id)), [id], 1,
       `Alla ${nomeDi(ctx, id)} è nat${c.erede.donna ? 'a una figlia' : 'o un figlio'}: ${c.erede.nome}.`, 'nascita', { erede: c.erede.nome });
   }
@@ -318,7 +328,7 @@ function morte(ctx, id, come) {
   if (!erede && c.erede) erede = { ...c.erede, reggenza: true };            // erede bambino: governa un reggente
   const vivi = vive(ctx).length, totale = Object.keys(s.casate).length;
   if (!erede && (tira(ctx, `cugino:${id}`) < K.famiglia.cugino || vivi <= totale * K.famiglia.estinzioneMinima)) {
-    erede = nuovaPersona(`${s.seme}:${ctx.g}:${id}:cugino`, 20 + Math.floor(tira(ctx, `etac:${id}`) * 25));
+    erede = nuovaPersona(`${s.seme}:${ctx.g}:${id}:cugino`, 20 + Math.floor(tira(ctx, `etac:${id}`) * 25), nomiVivi(s));
     erede.cugino = true;
   }
   fatto(ctx, 'morte', luogoRocca(ctx, sedeDi(ctx, id)), [id], 3,
