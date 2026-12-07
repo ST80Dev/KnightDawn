@@ -114,6 +114,7 @@ const VEGLIA_EDIFICI = {
   guaritore: 'veglia.guaritore', infermeria: 'veglia.guaritore',
   palazzetto: 'veglia.palazzo', palazzoMinore: 'veglia.palazzo', palazzo: 'veglia.palazzo', palazzoMaggiore: 'veglia.palazzo',
   mulino: 'veglia.mulino',
+  foresteria: 'veglia.foresteria', dormitorio: 'veglia.foresteria', ospizio: 'veglia.foresteria',
 };
 
 /** Id dell'evento della Veglia per un edificio, sapendo quali tipi ha il luogo di partenza (Set), o null. */
@@ -240,12 +241,19 @@ function vegliaConsigli(ctx) {
 }
 
 // ─── Fienile: gratis nel borgo di partenza (ti conoscono), una moneta altrove ─────
+// Riposo notturno (richiesta dell'utente, 07/12/2026: «non ho mai trovato dove dormire»): ogni scelta per la notte è in
+// elenco anche di giorno, con «(da Vespri)», e anche a porta chiusa (anchiChiuso: main.js, mostraEvento). Qualità:
+// letto in taverna > ospitalità dei frati > un tetto in un villaggio > fienile > all'aperto (R). Prezzi dal luogo
+// (ctx.prezzoNotte, main.js: classe del luogo e carestia); senza (prove in Node) quelli della Veglia.
+const _prezzoNotte = (ctx, q, base) => (ctx && ctx.prezzoNotte ? ctx.prezzoNotte(q) : base);
+const _fienileGratis = (ctx) => _partenza(ctx);
 const _fienile = {
-  text: ctx => (_partenza(ctx) ? 'Dormire nel fienile' : 'Dormire nel fienile (' + VEGLIA_PREZZO_FIENILE + ' oro)'),
-  prereq: ctx => _sera() && (_partenza(ctx) || ctx.knight.oro >= VEGLIA_PREZZO_FIENILE),
-  prereqLabel: ctx => (!_sera() ? '(da Vespri)' : '(servono ' + VEGLIA_PREZZO_FIENILE + ' oro)'),
+  anchiChiuso: true,
+  text: ctx => (_fienileGratis(ctx) ? 'Dormire nel fienile' : 'Dormire nel fienile (' + _prezzoNotte(ctx, 'fienile', VEGLIA_PREZZO_FIENILE) + ' oro)'),
+  prereq: ctx => _sera() && (_fienileGratis(ctx) || ctx.knight.oro >= _prezzoNotte(ctx, 'fienile', VEGLIA_PREZZO_FIENILE)),
+  prereqLabel: ctx => (!_sera() ? '(da Vespri)' : '(servono ' + _prezzoNotte(ctx, 'fienile', VEGLIA_PREZZO_FIENILE) + ' oro)'),
   effects: [ ctx => {
-    if (!_partenza(ctx)) ctx.knight.oro = Math.max(0, ctx.knight.oro - VEGLIA_PREZZO_FIENILE);
+    if (!_fienileGratis(ctx)) ctx.knight.oro = Math.max(0, ctx.knight.oro - _prezzoNotte(ctx, 'fienile', VEGLIA_PREZZO_FIENILE));
     if (ctx.dormi) ctx.log(ctx.dormi({ dove: 'nel fienile', salute: 5 }));
   } ],
   racconto: ['Ti scavi un giaciglio nel fieno, sopra le poste.', 'Le bestie sbuffano nel buio; da qualche parte un topo rosicchia.',
@@ -362,11 +370,12 @@ Events.register({
     },
     { text: 'Comprare provviste per lo zaino', apre: 'mercato' },
     {
-      text: 'Prendere un pagliericcio per la notte (' + VEGLIA_PREZZO_STANZA + ' oro)',
-      prereq: ctx => _sera() && ctx.knight.oro >= VEGLIA_PREZZO_STANZA,
-      prereqLabel: ctx => (!_sera() ? '(da Vespri)' : '(servono ' + VEGLIA_PREZZO_STANZA + ' oro)'),
+      anchiChiuso: true,                // l'oste apre la porta di servizio a chi ha preso un letto
+      text: ctx => 'Un letto per la notte (' + _prezzoNotte(ctx, 'letto', VEGLIA_PREZZO_STANZA) + ' oro)',
+      prereq: ctx => _sera() && ctx.knight.oro >= _prezzoNotte(ctx, 'letto', VEGLIA_PREZZO_STANZA),
+      prereqLabel: ctx => (!_sera() ? '(da Vespri)' : '(servono ' + _prezzoNotte(ctx, 'letto', VEGLIA_PREZZO_STANZA) + ' oro)'),
       effects: [
-        { type: 'oro', delta: -VEGLIA_PREZZO_STANZA },
+        ctx => { ctx.knight.oro = Math.max(0, ctx.knight.oro - _prezzoNotte(ctx, 'letto', VEGLIA_PREZZO_STANZA)); },
         ctx => { if (ctx.dormi) ctx.log(ctx.dormi({ dove: 'in taverna', forza: 15, salute: 10 })); },
       ],
       racconto: ['Sali la scala stretta fino al sottotetto.', 'Un pagliericcio vero, una coperta che sa di fumo.',
@@ -452,6 +461,32 @@ Events.register({
   ],
 });
 
+// ─── Foresteria (monasteri) e ospizi del passo: ospitalità per un'offerta ─────────────────────────────────
+Events.register({
+  id: 'veglia.foresteria', kind: 'location', where: 'castle', condition: _allaPorta, cooldown: 0,
+  title: ctx => (ctx.edificio === 'ospizio' ? 'L\'ospizio' : ctx.edificio === 'dormitorio' ? 'Il dormitorio' : 'La foresteria'),
+  text: ctx => (ctx.edificio === 'ospizio'
+    ? 'Un frate ti apre senza domande: pane, una zuppa calda e un pagliericcio per chi attraversa il passo. Si lascia un\'offerta, se si può.'
+    : 'Celle spoglie, un crocifisso, una brocca d\'acqua. Il frate portinaio annota i nomi degli ospiti su un registro: chi lascia un\'offerta dorme qui.'),
+  tone: 'contemplativo', portata: 'marginale',
+  options: [
+    {
+      anchiChiuso: true,
+      text: ctx => 'Chiedere ospitalità per la notte (offerta di ' + _prezzoNotte(ctx, 'frati', 1) + ' oro)',
+      prereq: ctx => _sera() && ctx.knight.oro >= _prezzoNotte(ctx, 'frati', 1),
+      prereqLabel: ctx => (!_sera() ? '(da Vespri)' : '(servono ' + _prezzoNotte(ctx, 'frati', 1) + ' oro)'),
+      effects: [
+        ctx => { ctx.knight.oro = Math.max(0, ctx.knight.oro - _prezzoNotte(ctx, 'frati', 1)); },
+        ctx => { if (ctx.dormi) ctx.log(ctx.dormi({ dove: ctx.edificio === 'ospizio' ? 'all\'ospizio' : 'in foresteria', forza: 12, salute: 8 })); },
+      ],
+      racconto: ['Il frate ti indica una cella e ti lascia una candela.', 'A Compieta si sentono i canti dalla chiesa, poi il silenzio.',
+        'All\'alba la campana ti sveglia prima della luce.'],
+      reply: 'Una cella pulita e il silenzio dei frati. Ti svegli riposato.',
+    },
+    { text: 'Andartene', effects: [] },
+  ],
+});
+
 // ─── Palazzo del signore (borgo di partenza, Veglia) ────────────────────────
 Events.register({
   id: 'veglia.palazzo', kind: 'location', where: 'castle', condition: _vegliaCond, cooldown: 0,
@@ -484,6 +519,19 @@ Events.register({
       prereq: ctx => vegliaMancaInvestitura(ctx.knight).length === 0,
       prereqLabel: ctx => '(manca: ' + vegliaMancaInvestitura(ctx.knight).join(' · ') + ')',
       apre: 'investitura',
+    },
+    {
+      anchiChiuso: true, mostra: ctx => _sito(ctx) === 'villaggio',
+      text: ctx => 'Chiedere al prete un tetto per la notte (' + _prezzoNotte(ctx, 'casa', 1) + ' oro)',
+      prereq: ctx => _sera() && ctx.knight.oro >= _prezzoNotte(ctx, 'casa', 1),
+      prereqLabel: ctx => (!_sera() ? '(da Vespri)' : '(servono ' + _prezzoNotte(ctx, 'casa', 1) + ' oro)'),
+      effects: [
+        ctx => { ctx.knight.oro = Math.max(0, ctx.knight.oro - _prezzoNotte(ctx, 'casa', 1)); },
+        ctx => { if (ctx.dormi) ctx.log(ctx.dormi({ dove: 'in una casa del villaggio', forza: 8, salute: 5 })); },
+      ],
+      racconto: ['Il prete ti accompagna da una vedova che ha una stanza vuota.', 'Una zuppa, una panca accanto al focolare, una coperta.',
+        'Fuori abbaia un cane, poi più niente.'],
+      reply: 'Non è un letto da locanda, ma è asciutto e caldo.',
     },
     vegliaLavoro('pieve', {
       text: 'Lavorare nei campi della pieve', ore: 4, oro: 2, forza: 15, pesante: true,
