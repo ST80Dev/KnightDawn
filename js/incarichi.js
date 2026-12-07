@@ -25,7 +25,8 @@
 // dove:  { porta: ruolo, luogo: 'origine' (predefinito) | 'partenza' }   porta del luogo dell'offerta (o di partenza)
 //        { sito: [tipi], entro, max } il sito più vicino al luogo dell'offerta fra i tipi (il primo che ne ha uno entro
 //                                   `entro` m), legato all'accettazione; oltre `max` m l'incarico lì non si offre
-//        { fuori: true, oltre }     ovunque fuori dai luoghi abitati, oltre `oltre` m dal luogo dell'offerta
+//        { fuori: true, oltre }     ovunque fuori dai luoghi abitati, oltre `oltre` m dal luogo dell'offerta;
+//                                   con `fiume: true` solo con un fiume da guadare a pochi passi (pos.fiume)
 //        { qui: true }              subito dopo la scelta che la apre, nello stesso posto
 //        { carro: { min, max, entro } } un carro sulla strada entro `entro` m dal cavaliere (predefinito CARRO_VICINO),
 //                                   con una meta fra min e max m di strada (carri3d.js, carri.vicini): la tappa lega
@@ -553,7 +554,9 @@ const Incarichi = {
         dentro = d < ra;
       } else if (t.dove.fuori) {
         // Fuori dai luoghi: dopo una carta si riapre quando si è tornati in un luogo o fatti 300 m.
-        const ok = !pos.neiLuoghi && Math.hypot(a.origine.x - pos.x, a.origine.z - pos.z) > (t.dove.oltre || 400);
+        // dove.fiume: solo con un corso d'acqua da guadare vicino (pos.fiume(), dal motore 3D: entro qualche decina di m).
+        const ok = !pos.neiLuoghi && Math.hypot(a.origine.x - pos.x, a.origine.z - pos.z) > (t.dove.oltre || 400)
+          && (!t.dove.fiume || !!(typeof pos.fiume === 'function' ? pos.fiume() : pos.fiume));
         if (a.dentro[tid] === true) a.dentro[tid] = { x: pos.x, z: pos.z };
         const qui = a.dentro[tid];
         if (qui && (!ok || Math.hypot(qui.x - pos.x, qui.z - pos.z) > this.RIPRESA_FUORI)) a.dentro[tid] = false;
@@ -571,7 +574,7 @@ const Incarichi = {
    * Le tappe col carro e la scorta non si giocano sulla Carta.
    */
   eventoDiViaggio(pos) {
-    return this.tappaQui({ x: pos.x, z: pos.z, neiLuoghi: !!pos.neiLuoghi, raggio: pos.raggio, carri: [] });
+    return this.tappaQui({ x: pos.x, z: pos.z, neiLuoghi: !!pos.neiLuoghi, raggio: pos.raggio, carri: [], fiume: pos.fiume });
   },
   // Incarichi.mostra(ist, tid, alChiudere): registrata da js/3d/main.js (carta della tappa; alChiudere quando la carta
   // e gli scontri che ne seguono sono finiti).

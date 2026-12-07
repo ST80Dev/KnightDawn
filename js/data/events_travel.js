@@ -516,6 +516,8 @@ Events.register({
   id: 'travel.ponte_rotto',
   kind: 'travel',
   where: { biomes: [2, 3, 5, 9] },
+  // Solo vicino a un fiume (ctx.fiumeVicino, main.js: la mappa dell'acqua sulla Carta, le sponde nella Scena).
+  condition: (ctx) => !ctx.fiumeVicino || !!ctx.fiumeVicino(),
   title: 'Il ponticello è crollato',
   text: 'Del ponticello di legno sul fosso restano due travi marce. L\'acqua non è profonda, ma corre fangosa e svelta.',
   weight: 1, tone: 'neutro', portata: 'marginale', cooldown: 40,

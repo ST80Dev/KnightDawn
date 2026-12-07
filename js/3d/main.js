@@ -42,7 +42,7 @@ import { creaAcqueScena, creaPonti, suoloStrade, ritagliaStradeNeiPaesi, materia
 import { vicinoAlBordo, trasla } from './blocchi.js';
 import { generaCartaAsincrona, verificaSemi, firmaMondo, tieniMondi, fileColMondo, eFileColMondo, leggiFileColMondo }
   from '../mondo/generatore.js';
-import { generaScenaAPezzi, centroBlocco, quotaFinale } from '../mondo/scena.js';
+import { generaScenaAPezzi, centroBlocco, quotaFinale, distanzaAcqua } from '../mondo/scena.js';
 import { attesaTessere } from '../mondo/reale.js';
 import { arriviNotizia, NOTIZIE } from '../mondo/notizie.js';
 import { creaCartelli, disegnaPannello } from './cartelli3d.js';
@@ -2833,7 +2833,7 @@ function controllaIncarichi() {
   controllaScorte(ctx);
   if (cronista || percorso || sella.passaggio) return;
   const carriQui = carri ? carri.vicini(knight.stato.x, knight.stato.z, SCORTA.cerca) : [];   // tappaQui sceglie per `entro`
-  const t = Incarichi.tappaQui({ x, z, neiLuoghi: vicinoAiLuoghi(x, z), carri: carriQui });
+  const t = Incarichi.tappaQui({ x, z, neiLuoghi: vicinoAiLuoghi(x, z), carri: carriQui, fiume: () => fiumeQui() });
   if (t) mostraTappa(t.ist, t.tid);
 }
 // Scorta ai carri (carri3d.js: vicini, trattieni, esito). Il carro legato a un incarico resta in vita finché dura la
@@ -3794,7 +3794,7 @@ function apriEventoScena(x, z, momento = Combat.momento(Calendar.indiceNelGiorno
   _incQuiete = Math.max(_incQuiete, EVENTI_SCENA.dopoIncontro);
   tasti.clear();
   // Chi si incontra per strada racconta le notizie di qui (eventi 'scena' con ctx.raccontaNotizia: contadini, viandanti).
-  mostraEventoViaggio(ev, bioma, { scena, raccontaNotizia: (chi) => raccontaNotizia(x, z, chi) });
+  mostraEventoViaggio(ev, bioma, { scena, raccontaNotizia: (chi) => raccontaNotizia(x, z, chi), fiumeVicino: fiumeQui });
   return true;
 }
 
@@ -5210,6 +5210,24 @@ function sponda(x, z, direzione) {
   }
   return meglio;
 }
+/**
+ * Un fiume (o palude) da guadare entro ATTRAVERSA.cerca m dal cavaliere, nella Scena (sponda: c'è l'altra riva)? Per le
+ * tappe e gli eventi che lo chiedono (dove.fiume, ctx.fiumeVicino): il guado si gioca solo dove l'acqua c'è. Rifatto
+ * solo dopo 10 m di cammino (32 raggi × 200 m di letture del suolo).
+ */
+let _fiumeQui = null;
+function fiumeQui() {
+  if (!nelMondo() || camminoCarta?.attivo || !knight) return false;
+  const s = knight.stato;
+  if (_fiumeQui && Math.hypot(_fiumeQui.x - s.x, _fiumeQui.z - s.z) < 10) return _fiumeQui.si;
+  _fiumeQui = { x: s.x, z: s.z, si: !!sponda(s.x, s.z, s.direzione) };
+  return _fiumeQui.si;
+}
+/** Sulla Carta: acqua dolce (fiumi, torrenti, laghi interni) entro 150 m dal punto del mondo (mappa a 125 m, carta.acquaVicina). */
+function fiumeSullaCarta(x, z) {
+  if (!carta?.acquaVicina) return true;              // Tavullia o Carte senza la mappa: non si sa, si lascia fare
+  return distanzaAcqua(carta, x, z, true) < 150;
+}
 /** Effetto 'attraversa': nella Scena, il cavaliere (e il cavallo) sulla sponda opposta. true se l'ha spostato. */
 function attraversaAcqua() {
   if (!nelMondo() || camminoCarta?.attivo) return false;
@@ -6009,7 +6027,7 @@ async function passoDiViaggio(p) {
   const esito = () => (morteAperta || scenaAttuale !== prima.scena || Math.hypot(knight.stato.x - prima.x, knight.stato.z - prima.z) > 1
     ? 'annulla' : undefined);
   if (typeof Incarichi !== 'undefined' && Incarichi.eventoDiViaggio) {
-    const r = Incarichi.eventoDiViaggio({ x: p.x, z: p.z, neiLuoghi, raggio: VIAGGIO.METRI_PER_PASSO / 2 + 300 });
+    const r = Incarichi.eventoDiViaggio({ x: p.x, z: p.z, neiLuoghi, raggio: VIAGGIO.METRI_PER_PASSO / 2 + 300, fiume: () => fiumeSullaCarta(p.x, p.z) });
     if (r) {
       await new Promise((risolvi) => Incarichi.mostra(r.ist, r.tid, risolvi));
       return esito();
@@ -6030,9 +6048,10 @@ async function passoDiViaggio(p) {
       veglia: Calendar.inVeglia, primaSangue: Knight.primaSangue, luce: torciaAccesa() });
     if (e) { await finoAllaChiusura(() => apriIncontro(e)); return esito(); }
   }
-  const ev = Events._pick((x) => x.kind === 'travel' && (!x.where?.biomes || x.where.biomes.includes(bioma)), contestoEventi());
+  const fiumeVicino = () => fiumeSullaCarta(p.x, p.z);   // il ponticello crollato, il guado: solo vicino a un fiume
+  const ev = Events._pick((x) => x.kind === 'travel' && (!x.where?.biomes || x.where.biomes.includes(bioma)), { ...contestoEventi(), fiumeVicino });
   if (!ev) return undefined;
-  await finoAllaChiusura(() => mostraEventoViaggio(ev, bioma));
+  await finoAllaChiusura(() => mostraEventoViaggio(ev, bioma, { fiumeVicino }));
   return esito();
 }
 /** Un evento di viaggio nella Carta del cronista, sopra la Carta: scelta, effetti (scontri nel riquadro), racconto. */

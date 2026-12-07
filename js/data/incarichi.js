@@ -435,7 +435,7 @@ Incarichi.registra({
   inizio: 'guado',
   tappe: {
     guado: {
-      dove: { fuori: true, oltre: 900 }, proposito: 'Portare la lettera del cappellano e riportare la risposta.',
+      dove: { fuori: true, oltre: 900, fiume: true }, proposito: 'Portare la lettera del cappellano e riportare la risposta.',
       titolo: 'Il fosso in piena',
       testo: 'Il ponticello di tavole sul fosso è crollato nella notte. L\'acqua è torbida e corre veloce, alta fino alla vita.',
       opzioni: [

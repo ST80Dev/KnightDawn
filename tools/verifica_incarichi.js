@@ -237,6 +237,21 @@ function struttura(def) {
     const dove = t.dove || {};
     const tipi = ['porta', 'sito', 'fuori', 'qui', 'carro', 'scorta', 'notizia', 'covo', 'approdo'].filter(k => dove[k]);
     if (tipi.length !== 1) err(id, `tappa ${tid}: «dove» deve avere uno solo fra porta, sito, fuori, qui, carro, scorta, notizia, covo, approdo`);
+    // Il guado (effetto 'attraversa', main.js): solo in una tappa «fuori» che chiede un fiume vicino (dove.fiume).
+    if (dove.fiume && !dove.fuori) err(id, `tappa ${tid}: «fiume» va con «fuori»`);
+    const guada = JSON.stringify(t.opzioni || [], (k, v) => (typeof v === 'function' ? undefined : v)).includes('"attraversa"');
+    if (guada && !dove.fiume) err(id, `tappa ${tid}: un guado («attraversa») senza dove.fiume: si aprirebbe lontano dall'acqua`);
+    if (dove.fiume) {
+      const ist = { id, aperte: [tid], fatte: [], origine: { x: 0, z: 0 }, legami: {}, dentro: {} };
+      const att = Incarichi.attivi; Incarichi.attivi = [ist];
+      const oraVa = Incarichi.oraVa; Incarichi.oraVa = () => true;
+      const senza = Incarichi.tappaQui({ x: 5000, z: 0, neiLuoghi: false, fiume: () => false });
+      ist.dentro = {};
+      const con = Incarichi.tappaQui({ x: 5000, z: 0, neiLuoghi: false, fiume: () => true });
+      Incarichi.attivi = att; Incarichi.oraVa = oraVa;
+      if (senza) err(id, `tappa ${tid}: si apre senza fiume vicino`);
+      if (!con) err(id, `tappa ${tid}: non si apre con il fiume vicino`);
+    }
     if (dove.approdo && dove.approdo !== true && dove.approdo !== 'altra') err(id, `tappa ${tid}: approdo è true o 'altra'`);
     if (dove.approdo === true && !(dove.entro > 0 && dove.entro <= 15000)) err(id, `tappa ${tid}: l'approdo vuole «entro» (m), al più 15 km`);
     if (dove.approdo === 'altra' && Object.values(tappe).filter(u => u.dove && u.dove.approdo === true).length !== 1) err(id, `tappa ${tid}: l'altra riva vuole una e una sola tappa all'approdo`);
