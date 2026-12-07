@@ -750,7 +750,9 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     const interro = Math.min(2.2, 0.5 + (piani - 1) * 1.1);
     const pavimento = quota ?? clamp(qFronte + 0.15, mx + 0.15 - interro, mx + 0.15);
     // Quel che resta del dislivello lo prende la soglia: la porta sta sempre sul terreno, non sopra lo zoccolo.
-    const sogliaPorta = Math.min(pavimento, qFronte + 0.1);
+    // Con la quota data (rocca: il piano del cortile, sopra il terreno naturale del terrapieno) la soglia sta sul piano:
+    // seguiva il terreno naturale davanti e la porta restava a metà sotto il cortile (segnalazione dell'utente, 07/12/2026).
+    const sogliaPorta = quota !== null ? pavimento + 0.15 : Math.min(pavimento, qFronte + 0.1);
     const R = rett(c, s, f, a, b);
     const umido = rnd() < 0.45 ? 1.2 + rnd() * 1.8 : 0;   // edera e muffa al piede (m)
     parti.pietra.push(segna(prisma(q4(R), q4(R), Math.min(mn, pavimento) - 0.6, pavimento + 0.5), { edera: umido, sporco: 1 }));   // zoccolo
@@ -847,7 +849,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     // spuntava sopra la paglia), e alta quanto la porta di questa casa.
     const cimaPorta = gronda - falda * (bT - b + SEGNI.cornice.sporto) - 0.1;
     piante.push({ id: pid(), chi: chiPianta, cosa: 'corpo', c, s, f, a: aT, b: Math.max(b, bT),
-      ...(ultimaPorta ? { porta: [ultimaPorta.u, ultimaPorta.v], fp: [ultimaPorta.fu, ultimaPorta.fv] } : {}) });
+      ...(ultimaPorta ? { porta: [ultimaPorta.u, ultimaPorta.v], fp: [ultimaPorta.fu, ultimaPorta.fv], yPorta: ultimaPorta.y } : {}) });
     return { pavimento, gronda, colmo, s, a, b, soglia: sogliaPorta, altaPorta: ultimaPorta ? 2.2 * ultimaPorta.sy : null, cimaPorta };
   }
 
@@ -1551,6 +1553,9 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     const pav = (quota ?? mx) + 0.15, gronda = pav + 4.2;
     const R = rett(c, s, f, a, b);
     parti.pietra.push(prisma(q4(R), q4(R), Math.min(mn, pav) - 0.6, pav));                  // pavimento rialzato
+    // Ci si cammina sopra (segnalazione dell'utente, 07/12/2026: nella loggia del mercato il cavaliere affondava): il
+    // suolo è il pavimento, come sulla scalinata del palazzo (rampe, quotaSuolo di rocca e borgo).
+    rampe.push({ c, s, f, a, d0: -b, d1: b, d2: b + 0.01, y0: pav, y1: pav });
     const n = Math.max(2, Math.round(largo / 3.5));
     for (let i = 0; i <= n; i++) for (const j of [-1, 1]) {
       const t = -a + 0.4 + (2 * a - 0.8) * i / n, pu = c[0] + s[0] * t + f[0] * (b - 0.4) * j, pv = c[1] + s[1] * t + f[1] * (b - 0.4) * j;
@@ -2461,7 +2466,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   const ostacolo = (S) => scatole.push(S);
   const dettaglio = (d) => dettagli.push(d);
   const sagoma = (geo) => sagome.push(geo);
-  return { piante, riserva, casa, edificio, pozzo, banco, loggia, corpo, giardino, orto, chiudi, chiudiAPezzi, rnd, rett, pagliaio, catasta, botte, torcia,
+  return { piante, rampe, riserva, casa, edificio, pozzo, banco, loggia, corpo, giardino, orto, chiudi, chiudiAPezzi, rnd, rett, pagliaio, catasta, botte, torcia,
     croce, vela, panca, tettoia, aggiungi, ostacolo, dettaglio, sagoma, P, q4, abbeveratoio, incudine, forno };
 }
 

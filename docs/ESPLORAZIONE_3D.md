@@ -4439,11 +4439,10 @@ cronaca. Solo aspetto e movimento: le interazioni verranno con `docs/MISSIONI.md
   messo (1, al trotto, in guerra al galoppo; ×3 in guerra; anche di notte); cavaliere errante (1, a volte con lo scudiero;
   stemma minore suo, `nuovoBlasone` diverso da quelli delle casate); squadra nemica (3–6, al trotto, solo nelle terre di
   una casata in guerra, col blasone di chi le è contro; ×3 entro 2,5 km da una rocca assediata); il signore col seguito
-  (3–4: lui senza elmo, gli armati con elmo e lancia) nel giorno di mercato del suo borgo, entro 2,5 km.
-- **Mercato**: nel gioco non c'era un giorno di mercato. Provvisorio: un borgo ha mercato quando
-  (giorno di gioco + numero del luogo) % 7 = 0.
-- **Messi e notizie**: per ora non legati a `notizie.js` (vanno per la loro strada a caso, come gli altri). Legarli al
-  viaggio delle notizie è possibile in seguito: va deciso con G4.
+  (3–4: lui senza elmo, gli armati con elmo e lancia) entro 2,5 km dal suo borgo, raro e a caso (deciso dall'utente il
+  07/12/2026: nessun giorno di mercato da calcolare).
+- **Messi e notizie**: non legati a `notizie.js`, vanno per la loro strada a caso come gli altri (deciso dall'utente il
+  07/12/2026: troppo complicato, non serve).
 - **Nascita**: come i viandanti, nessun orario. Punti di strada ogni 120 m entro 1,1 km dal cavaliere (rifatti ogni 300 m
   o al cambio del giorno) con il contesto: casata (`casataDi`), guerre (`inGuerra`), confine (4 punti a 500 m), borgo
   vicino. Ogni 3 s nascono gruppi a un ritmo tale che in media ne siano vivi quanti la densità vuole; fuori vista
@@ -6167,6 +6166,29 @@ versanti era lo stesso lungo tutto il corso. Ombreggiatura delle pareti (triango
   ok su 3 semi (79190: il KO dei crinali c'è già in main). Generazione di un blocco in gola +10–20 % (98–126 ms).
 - Non fatto: anse più strette nelle gole (il corso in gola segue la valle del rilievo fine; cambiarlo sposterebbe le valli).
 
+## ACQUE: acqua sopra le rive ai guadi in pendenza (07/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente (570549, Storia): su un pendio, dove una strada attraversa un ruscello, l'acqua «sborda e forma onde
+in rilievo, più alte del terreno a fianco». Misura in Node (353 attraversamenti; i 12 guadi sui torrenti più ripidi): in
+tutti l'acqua stava da 1,8 a 12,5 m sopra il terreno a fianco, in un terzo-metà dei vertici del nastro entro 80 m.
+Cause: (1) lo sterro della strada abbassava il pendio ai lati del torrente fino a 12 m, l'alveo restava al pelo (torrente
+su un muretto); (2) al guado la soglia della strada stava fino a 5 m sopra il pelo (diga scavalcata a gobba); (3) sui
+torrenti ripidi la maglia da 7,8 m sbagliava fino a 10 m e il nastro, alzato sul terreno disegnato, superava le rive.
+- `alveoStrade` (scena.js, `ALVEO_STRADE`): l'alveo scende con lo sterro della strada (letto e pelo di quanto la strada
+  abbassa il terreno senza fiume); dove la soglia del guado sta sopra il pelo l'acqua le scorre sopra (velo di 5 cm), a valle
+  un salto. Il riporto no (un fiume accanto a una strada in rilevato salirebbe sull'argine). `esito.strada` dà lo
+  spostamento del pelo; `tracciatiFiumi` lo applica al nastro con un punto ogni metro dove cambia, e davanti alla soglia una
+  pozza (fino a 1,5 m) invece della risalita.
+- `MAGLIA_FINE.acqua`: celle fini (3×3) lungo i corsi dove la maglia grossa si scosta dal pelo più di 1 m.
+- Nastro (acqua.js, `FIUME_RIVA`): i vertici alzati sul terreno non superano la più alta delle due rive (+5 cm); a monte
+  di una gobba fino a 1,5 m l'acqua ristagna e scende a gradino. Con la riva più bassa il nastro su un fondo inclinato di
+  traverso finiva sotto il terreno (~600 vertici per blocco di gola): scartato.
+- Misure (12 guadi più ripidi, main → branch): acqua sopra la riva più alta 1,8–12,5 m → 0,05–0,28 m in 11 guadi, nessun
+  vertice oltre 0,3 m; nel più ripido (42637,54323, pendenza del pelo 158 %) 12,5 → 3,7 m, 209/340 → 35/720 vertici, e
+  restano risalite fino a 6,6 m dove il torrente corre in una fessura sotto il riporto della strada (la maglia non la
+  disegna). Risalite oltre 0,2 m negli altri 11: 0–1 per guado, al più 0,38 m (main 0–2, al più 0,57 m). Strade e guadi invariati (ponti 51, guadi 95, 2707 km).
+  Blocco con un guado ripido: generazione +5–20 % (dove sono le celle fini e il pelo vicino alle strade).
+
 ## Pareti lisce nelle gole e roccia a strati (05/12/2026) — fatto, misurato, da provare
 
 Segnalato dall'utente (570549, 80505,68463, gola): sulle pareti ripide triangoli alternati chiaro/scuro, colonne
@@ -6539,6 +6561,32 @@ prima (per confronto).
 - Browser, stesso seme, con le strade a maglia fine (789 tracciati): 0→3 108→130 km (passi 31,3→38,7), 0→8 26→31 km,
   4→7 51→48 km. Le strade fini serpeggiano, quindi i viaggi lunghi si allungano fino a ~20 %. La prima ricerca costruisce
   il grafo in ~210 ms; poi 3–8 ms a viaggio.
+
+## Un posto per i cavalli in ogni luogo (07/12/2026) — fatto, misurato, da provare
+
+Richiesta del cardine (la Veglia deve trovare dove lasciare il cavallo): dove il luogo non ha né stalla né scuderia nella
+rocca, la stalla del borgo si posa fra i garantiti (con fabbro e taverna, dopo la chiesa) e, se non entra, senza recinto,
+poi 10×6, 8×5 e infine un ricovero 6×4,5. `VERSIONE_GENERATORE` +`borghi-stalla-1`. `tools/verifica_edifici.js` esce con 1
+anche se manca un edificio della Veglia.
+
+Verifica (30 semi, 838 luoghi): luoghi senza posto per i cavalli 6 → 0; fabbro, taverna e guaritore mancanti 0;
+sovrapposizioni, edifici senza porta e porte chiuse 0; edifici nei borghi 64 637 (prima 64 643).
+
+## Tre segnalazioni della Veglia: loggia, edifici affondati, stoffe (07/12/2026) — fatto, misurato, da provare
+
+- **Loggia calpestabile**: il pavimento rialzato della loggia (`loggia()` del kit) entra fra le `rampe` del kit e
+  `quotaSuolo` del borgo lo legge (come la scalinata del palazzo nella rocca): il cavaliere cammina sul pavimento. Sul
+  pendio il lato a valle resta un gradone (a Wilfield 2 m): si entra dal lato a monte.
+- **Edifici affondati nella rocca**: due cause. (1) Case del borgo dentro la cinta della rocca, sotto il piano del
+  cortile (il borgo escludeva solo i vertici della rocca, cioè le torri): ora `lontanoDa` esclude l'interno della rocca e
+  una fascia di spessore + 2 m oltre la sua cinta (anche per i passaggi e `liberoAlberi`). (2) Con la quota data (rocca)
+  la soglia della porta seguiva il terreno naturale davanti, sotto il terrapieno: ora sta sul piano.
+- **Verifica**: `tools/verifica_edifici.js` conta anche le soglie sotto il suolo calpestabile (rocca, borgo, terreno,
+  oltre 0,1 m): Wilfield 16 → 0; sui 30 semi 0. Con `ELENCO=1` stampa i casi.
+- **Stoffe**: un solo parametro, `VENTO_STOFFA` (0,5 rad/s, ~1 onda ogni 12 s), per vessilli, pennoni, gonfaloni, drappi
+  alle mura e drappi del borgo; la forza del vento cambia in minuti, raffiche più lente e deboli.
+- `VERSIONE_GENERATORE` +`veglia-pavimenti-1`. Edifici nei borghi 64 637 → 63 011 (−2,5 %: le case che stavano dentro
+  la rocca).
 
 ## Passaggio del fiume negli eventi (07/12/2026) — fatto, da provare
 
