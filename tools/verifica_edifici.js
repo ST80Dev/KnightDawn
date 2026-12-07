@@ -13,7 +13,7 @@
 //     una cella visitata sta entro 1 m. Se una porta risulta chiusa, il luogo si rifà con la griglia di 0,25 m (i
 //     passaggi in diagonale larghi poco più del cavaliere sfuggono alla griglia grossa).
 // Conta anche gli edifici della Veglia nei borghi (stalla, taverna, fabbro, guaritore). Esce con 1 se c'è una
-// sovrapposizione, un edificio senza porta o una porta chiusa.
+// sovrapposizione, un edificio senza porta, una porta chiusa o un edificio della Veglia mancante.
 'use strict';
 const path = require('path');
 const { register } = require('node:module');
@@ -179,5 +179,5 @@ const R = 0.4;
   console.log(`Totale: ${tot.luoghi} luoghi; sovrapposizioni rocca ${tot.sovrR}, borgo ${tot.sovrB}; senza porta ${tot.senza};` +
     ` porte chiuse ${tot.chiuse}; edifici nei borghi ${tot.edificiB}`);
   console.log('Veglia, mancanti (classe:edificio; stalla = né stalla né scuderia nel luogo):', JSON.stringify(mancano));
-  process.exit(tot.sovrR + tot.sovrB + tot.senza + tot.chiuse ? 1 : 0);
+  process.exit(tot.sovrR + tot.sovrB + tot.senza + tot.chiuse + Object.keys(mancano).length ? 1 : 0);
 })();
