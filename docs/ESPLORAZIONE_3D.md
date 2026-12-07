@@ -4469,6 +4469,19 @@ borgo in guerra 9 pattuglie e 5 messi, aggiornamento medio 0,084 → 0,104 ms (p
 6 pattuglie, 0,056 → 0,073 ms (picco 1,6 → 5,5: un fotogramma, nascita o campionamento). Lettura della densità:
 mediana 0,08 ms, al più 1,7 ms in Node, 2–6 ms la prima volta nel browser headless (al caricamento).
 
+### Si fermano quando il cavaliere è vicino (07/12/2026) — fatto, da provare
+
+Richiesta dell'utente: carri, viandanti e cavalieri si fermano quando il cavaliere va loro vicino (a pochi metri, o
+davanti sulla loro strada) e ripartono quando si allontana. Le soste brevi a bordo strada non servono (decisione
+dell'utente). `CARRI.attesa = { vicino: 5, davanti: 12, margine: 2.5 }`: un veicolo (anche un gruppo di cavalieri)
+aspetta se il cavaliere è entro 5 m da una sua sagoma o sulla sua strada fino a 12 m avanti; riparte quando è oltre di
+2,5 m in più (niente avvia-e-ferma al limite). Il veicolo di una scorta no: il cavaliere gli sta accanto apposta (resta
+la fermata di prima, se gli sbarra la strada). `VIANDANTI.attesa = { vicino: 3,5, davanti: 7, margine: 2 }`: il
+viandante si ferma e si volta verso il cavaliere. Prova in Node (seme 570549, cavaliere fermo in mezzo a una maestra per
+15 min): 6 fra veicoli e viandanti aspettano, chi si muove non gli passa mai a meno di 13,8 m; allontanato il
+cavaliere, ripartono tutti. Headless: la pattuglia di `&cavalieri=pattuglia` si ferma col cavaliere 16 m avanti e
+riparte quando lui si sposta.
+
 ## Viaggio di notte: torcia, fuoco del campo, zaino (28/11/2026) — prima PR fatta, da provare
 
 Decisioni dell'utente (28/11, sessione «Piano di lavoro»): torcia comprata (una notte, `L`, in mano anche in sella),
