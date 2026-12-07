@@ -619,6 +619,8 @@ export function creaPersone() {
       object,
       /** Statura (× 1,72 m): l'anca sta a 0,90 × questo sopra l'origine (per mettere a sedere). */
       altezza: alta,
+      /** Colore della veste (THREE.Color, letto a ogni disegno): si può ritingere, es. la sopravveste di una casata. */
+      veste,
       /** @param {{ modo:'fermo'|'cammina', velocita:number }} stato */
       update(dt, stato) {
         const cammina = stato.modo === 'cammina';

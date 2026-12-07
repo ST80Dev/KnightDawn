@@ -4574,6 +4574,7 @@ function applicaMondo(p, scambio = false) {
   if (!carri || carri.carta !== carta) {
     if (carri) { scene.remove(carri.object); libera(carri.object); }
     carri = creaCarri(carta);
+    carri.fazioni(() => casate, giornoDiGioco);   // cavalieri sulle strade: casate di oggi e giorno (mercati)
     scene.add(carri.object);
   }
   carri.object.visible = true;
@@ -4591,6 +4592,9 @@ function applicaMondo(p, scambio = false) {
     iniziale: !scambio,                    // al caricamento la Scena non si vede ancora: possono nascere anche vicino
   });
   ostacoli.push(carri);
+  // Prova dei cavalieri sulle strade: &cavalieri=pattuglia|messo|errante|nemici|signore fa nascere un gruppo di quel
+  // genere sulla strada più vicina al cavaliere (con &centro=x,z), coi colori di chi tiene le terre.
+  if (PARAMETRI.has('cavalieri') && !carri.cavalieri().length) carri.provaCavalieri(PARAMETRI.get('cavalieri'));
   // Prova del corteo di un incarico fuori dalla Storia: &corteo=A,B[,tipo] (id di carta.luoghi) fa partire un corteo da
   // A a B con la livrea della casata di A; nasce sul percorso nel punto più vicino al cavaliere (con &centro=x,z).
   if (PARAMETRI.has('corteo') && !carri.cortei.length) {
