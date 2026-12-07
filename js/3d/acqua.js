@@ -92,13 +92,14 @@ export function creaNastro(t, mat, passo = Infinity, quota = null, sezione = SEZ
     if (riva) for (let i = 0; i < q; i++) for (const j of [0, k - 1]) pos[(i * k + j) * 3 + 1] = Math.min(pos[(i * k + j) * 3 + 1], pt[i * 4 + 2] + SOPRA_PELO);
     // Mai sopra la riva (segnalato dall'utente: su un torrente in pendenza «l'acqua sborda e forma onde in rilievo, più alte
     // del terreno a fianco»): dove il terreno disegnato alza il nastro sopra il pelo (alveo stretto in una cella della
-    // maglia), i vertici interni non salgono oltre la più bassa delle due rive, appena fuori dai bordi (`fuori` × la
-    // distanza dalla mezzeria); meglio un sasso che spunta che l'acqua sospesa.
+    // maglia), i vertici interni non salgono oltre la più alta delle due rive, appena fuori dai bordi (`fuori` × la
+    // distanza dalla mezzeria). Con la più bassa il nastro steso su un fondo inclinato di traverso scendeva sotto il
+    // terreno (misurato: ~600 vertici per blocco di gola); con la più alta niente terreno che spunta.
     if (riva) for (let i = 0; i < q; i++) {
       const c = (i * k + (k >> 1)) * 3, cx = pos[c], cz = pos[c + 2], R = FIUME_RIVA.fuori;
       const riva0 = terreno(cx + (pos[i * k * 3] - cx) * R, cz + (pos[i * k * 3 + 2] - cz) * R);
       const riva1 = terreno(cx + (pos[(i * k + k - 1) * 3] - cx) * R, cz + (pos[(i * k + k - 1) * 3 + 2] - cz) * R);
-      const tetto = Math.max(pt[i * 4 + 2] + SOPRA_PELO, Math.min(riva0, riva1) + FIUME_RIVA.sopra);
+      const tetto = Math.max(pt[i * 4 + 2] + SOPRA_PELO, Math.max(riva0, riva1) + FIUME_RIVA.sopra);
       for (let j = 1; j < k - 1; j++) if (pos[(i * k + j) * 3 + 1] > tetto) pos[(i * k + j) * 3 + 1] = tetto;
     }
   }
