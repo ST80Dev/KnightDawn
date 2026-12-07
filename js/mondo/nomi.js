@@ -7,25 +7,34 @@
 import { derivaSeme } from './rumore.js';
 import { climaDelLuogo } from './siti.js';
 
-// Pezzi dei nomi per area: inizio + fine (dal registro del GDD: Tarlow, Karstane, Mormount, Holmgard…).
-const PEZZI = {
-  freddo: {
-    inizi: ['Karst', 'Holm', 'Wint', 'Frost', 'Grev', 'Torv', 'Hald', 'Skar', 'Ulf', 'Brann', 'Rhyg', 'Mor', 'Dun', 'Grim',
-      'Starh', 'Ice', 'Wolf', 'Thorn', 'Har', 'Ingel', 'Ravn', 'Kel', 'Bjar', 'Eld'],
-    fini: ['holm', 'gard', 'stead', 'mount', 'fell', 'wick', 'dale', 'hold', 'mere', 'by', 'stane', 'heim', 'vik', 'tor'],
-  },
-  temperato: {
-    inizi: ['Tar', 'Ash', 'Bel', 'Ald', 'Elm', 'Raven', 'Hart', 'Lan', 'Dar', 'Wel', 'Bright', 'Oak', 'Fair', 'Mal', 'Cor',
-      'Wil', 'Hol', 'Bren', 'Stan', 'Mere', 'Gold', 'Fen', 'Sel', 'Hal', 'Riv', 'Ced'],
-    fini: ['low', 'ford', 'bridge', 'ton', 'field', 'wood', 'brook', 'gate', 'haven', 'crest', 'ridge', 'well', 'mont',
-      'bury', 'ley', 'den', 'march', 'water'],
-  },
-  caldo: {
-    inizi: ['Sun', 'Dor', 'Ar', 'Myr', 'Sal', 'Ves', 'Zar', 'Tir', 'Cal', 'Ner', 'Sol', 'Am', 'Ost', 'Kar', 'Pel', 'Iss',
-      'Ser', 'Vel', 'Har', 'Ul'],
-    fini: ['spear', 'nor', 'ath', 'ira', 'ane', 'oss', 'mar', 'ell', 'ador', 'esh', 'ion', 'ara', 'un', 'eth'],
-  },
+// Inizi dei nomi per area (dal registro del GDD: Tarlow, Karstane, Mormount, Holmgard…): il clima dà il suono.
+const INIZI = {
+  freddo: ['Karst', 'Holm', 'Wint', 'Frost', 'Grev', 'Torv', 'Hald', 'Skar', 'Ulf', 'Brann', 'Rhyg', 'Mor', 'Dun', 'Grim',
+    'Starh', 'Ice', 'Wolf', 'Thorn', 'Har', 'Ingel', 'Ravn', 'Kel', 'Bjar', 'Eld'],
+  temperato: ['Tar', 'Ash', 'Bel', 'Ald', 'Elm', 'Raven', 'Hart', 'Lan', 'Dar', 'Wel', 'Bright', 'Oak', 'Fair', 'Mal', 'Cor',
+    'Wil', 'Hol', 'Bren', 'Stan', 'Mere', 'Gold', 'Fen', 'Sel', 'Hal', 'Riv', 'Ced'],
+  caldo: ['Sun', 'Dor', 'Ar', 'Myr', 'Sal', 'Ves', 'Zar', 'Tir', 'Cal', 'Ner', 'Sol', 'Am', 'Ost', 'Kar', 'Pel', 'Iss',
+    'Ser', 'Vel', 'Har', 'Ul'],
 };
+// Desinenze per tipo di luogo (richiesta dell'utente, 07/12/2026: «mi confondo tra borghi, casate e famiglie»): ogni
+// desinenza appartiene a un solo tipo, così il tipo si riconosce a colpo d'occhio. Rocche (e i loro borghi): fortezze;
+// città: mura e mercato; villaggi: case e campi; monasteri: chiese; rovine: ciò che è caduto.
+export const DESINENZE = {
+  rocca: ['hold', 'gard', 'keep', 'mont', 'tor', 'crag'],
+  citta: ['bury', 'burgh', 'chester'],
+  villaggio: ['by', 'wick', 'ley', 'thorpe', 'ham', 'stead', 'field', 'cote', 'ton', 'ford', 'brook', 'well', 'den', 'dale'],
+  monastero: ['minster', 'kirk', 'cross'],
+  rovina: ['fall', 'grave', 'barrow', 'wrack', 'mire'],
+};
+/** Il tipo di luogo che la desinenza di `nome` dice (rocca, citta, villaggio, monastero, rovina), o null. */
+export function tipoDelNome(nome) {
+  const n = String(nome ?? '').toLowerCase();
+  let meglio = null, lungo = 0;
+  for (const [tipo, fini] of Object.entries(DESINENZE)) {
+    for (const f of fini) if (n.endsWith(f) && f.length > lungo && n.length > f.length) { meglio = tipo; lungo = f.length; }
+  }
+  return meglio;
+}
 
 /** Numero in [0, 1) dal seme e da due interi (hash su interi: uguale in ogni motore JS). */
 function caso(seme, a, b) {
@@ -35,16 +44,16 @@ function caso(seme, a, b) {
   return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
 }
 
-/** Un nome nuovo per l'area `clima`, diverso da quelli già usati (`usati`). */
-function nomeNuovo(clima, seme, a, b, usati) {
-  const P = PEZZI[clima] ?? PEZZI.temperato;
-  for (let t = 0; t < 40; t++) {
-    const i = P.inizi[Math.floor(caso(seme, a + t * 7919, b) * P.inizi.length)];
-    let f = P.fini[Math.floor(caso(seme ^ 0x5bd1e995, a, b + t * 104729) * P.fini.length)];
-    // niente lettere doppie brutte all'attacco (Holm+mere → Holmere), niente nomi troppo lunghi
-    if (i.at(-1) === f[0]) f = f.slice(1);
+/** Un nome nuovo per un luogo di `tipo` nell'area `clima`, diverso da quelli già usati (`usati`). */
+function nomeNuovo(tipo, clima, seme, a, b, usati) {
+  const I = INIZI[clima] ?? INIZI.temperato, F = DESINENZE[tipo] ?? DESINENZE.villaggio;
+  for (let t = 0; t < 60; t++) {
+    const i = I[Math.floor(caso(seme, a + t * 7919, b) * I.length)];
+    const f = F[Math.floor(caso(seme ^ 0x5bd1e995, a, b + t * 104729) * F.length)];
+    // niente lettere doppie all'attacco (Holm+mont), niente nomi troppo lunghi; la desinenza resta intera
+    if (i.at(-1).toLowerCase() === f[0] || f.startsWith(i.slice(0, 3).toLowerCase())) continue;   // né Holhold
     const nome = i + f;
-    if (nome.length > 11 || usati.has(nome)) continue;
+    if (nome.length > 12 || usati.has(nome) || tipoDelNome(nome) !== tipo) continue;
     usati.add(nome);
     return nome;
   }
@@ -63,13 +72,13 @@ export function aggiungiNomi(carta) {
   for (const s of carta.siti ?? []) if (s.nome) usati.add(s.nome);
   for (const l of carta.luoghi ?? []) {
     if (l.nome) continue;
-    l.nome = nomeNuovo(climaDelLuogo(carta, l.x, l.z), seme, Math.floor(l.x), Math.floor(l.z), usati) ?? undefined;
+    l.nome = nomeNuovo(l.tipo, climaDelLuogo(carta, l.x, l.z), seme, Math.floor(l.x), Math.floor(l.z), usati) ?? undefined;
   }
   for (const s of carta.siti ?? []) {
     if (s.nome) continue;
     const nominato = (s.tipo === 'villaggio' && s.dimensione === 'villaggio') || s.tipo === 'rovina' || s.tipo === 'monastero';
     if (!nominato) continue;
-    s.nome = nomeNuovo(climaDelLuogo(carta, s.x, s.z), seme ^ 0x3c6ef372, Math.floor(s.x), Math.floor(s.z), usati) ?? undefined;
+    s.nome = nomeNuovo(s.tipo, climaDelLuogo(carta, s.x, s.z), seme ^ 0x3c6ef372, Math.floor(s.x), Math.floor(s.z), usati) ?? undefined;
   }
   return carta;
 }

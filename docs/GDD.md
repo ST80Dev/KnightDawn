@@ -339,6 +339,13 @@ fazioni generate per seme (G3) e, più avanti, il proprio stile di architettura.
 (`js/3d/interfaccia.js`), casata di partenza (`js/data/events_veglia.js`) e **nomi dei luoghi** (`js/mondo/nomi.js`,
 29/11/2026: rocche, città, monasteri, villaggi grandi e rovine, per area di clima; «Rocca di Karstane»). Nella modalità
 reale i luoghi veri hanno il nome vero e gli altri restano senza.
+**Nomi riconoscibili per tipo** [richiesta dell'utente, 07/12/2026: «mi confondo fra borghi, casate e famiglie»]: il clima
+dà l'inizio del nome, il tipo di luogo la desinenza, e ogni desinenza è di un solo tipo (`DESINENZE`, `tipoDelNome` in
+`nomi.js`): rocche e loro borghi -hold, -gard, -keep, -mont, -tor, -crag («Elmkeep»); città -bury, -burgh, -chester;
+villaggi -by, -wick, -ley, -thorpe, -ham, -stead, -field, -cote, -ton, -ford, -brook, -well, -den, -dale; monasteri
+-minster, -kirk, -cross; rovine -fall, -grave, -barrow, -wrack, -mire. Le casate si chiamano dalla sede («Casata di
+Elmkeep», «Quelli di Elmkeep, detti della Borsa Verde»), le persone nome e sede («Merek di Elmkeep»): i nomi propri non hanno
+desinenze di luogo. Vale per i mondi nuovi; le Storie salvate tengono i loro nomi.
 
 **Strutture:** castelli, villaggi, città, rovine, dungeon, porti, monasteri, accampamenti, torri,
 valichi, ponti, guadi
