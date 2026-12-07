@@ -1060,7 +1060,10 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
       const chiesa = tipo === tipoChiesa, E0 = chiesa ? misureDi(tipo) : null;
       const prove = chiesa ? CHIESETTA_RIDOTTA.map(([kl, kf]) => [E0.largo * kl, E0.fondo * kf])
         : [[ingombroDi(tipo).largo, ingombroDi(tipo).fondo]];
-      fuori: for (const [largo, fondo] of prove) {
+      // Stalla senza recinto (scelta del cardine, 07/12/2026): solo se il luogo non ha altrove dove lasciare il cavallo.
+      const senzaRecinto = tipo === 'stalla' && !(rocca.edifici ?? []).some((e) => e.tipo === 'stalla' || e.tipo === 'scuderia');
+      if (senzaRecinto) prove.push([EDIFICI.stalla.largo, EDIFICI.stalla.fondo, { recinto: 0 }]);
+      fuori: for (const [largo, fondo, misure = null] of prove) {
         for (let u = U0 + 4; u < U1 - 4; u += 2) for (let v = V0 + 4; v < V1 - 4; v += 2) {
           if (!dentroPoligono(BL, u, v)) continue;
           let best = Infinity, q = null;
@@ -1077,7 +1080,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
             if (!libero(L, { versoVia: 80 })) continue;
             occupa(L);
             if (chiesa) posaEdificio(tipo, L, { ...(tipo === 'chiesetta' ? CHIESETTA : {}), largo, fondo });
-            else posaEdificio(tipo, L);
+            else posaEdificio(tipo, L, misure);
             daFare.splice(daFare.indexOf(tipo), 1);
             break fuori;
           }
