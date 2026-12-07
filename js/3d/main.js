@@ -1790,11 +1790,21 @@ function preparaAvvisi() {
 // Gli edifici del luogo di partenza (rocca e borgo): Map tipo → 'borgo' | 'rocca'. Si leggono quando la Scena li ha
 // costruiti e si tengono (fuori dal blocco restano quelli visti): bando e consigli della Veglia nominano solo questi.
 let _presentiPartenza = null;
+/** Ci si arriva davanti, a piedi? (la porta di una stalla chiusa fra altri edifici non conta: non si nomina). */
+function portaRaggiungibile(e) {
+  const q = e.porta;
+  if (!q || q.x === undefined) return false;
+  if (q.cx !== undefined) {
+    for (let a = 0; a < 12; a++) { const t = a / 12 * Math.PI * 2; if (liberoPerCavaliere(q.cx + Math.cos(t) * (q.raggio + 0.8), q.cz + Math.sin(t) * (q.raggio + 0.8))) return true; }
+    return false;
+  }
+  return [0.6, 1, 1.5].some((d) => liberoPerCavaliere(q.x + q.nx * d, q.z + q.nz * d));
+}
 function presentiPartenza() {
   const m = new Map();
   for (const r of [...rocche, ...villaggi]) {
     if (!r.luogo?.partenza) continue;
-    for (const e of r.edifici ?? []) if (!m.has(e.tipo)) m.set(e.tipo, r.tipo === 'borgo' ? 'borgo' : 'rocca');
+    for (const e of r.edifici ?? []) if (!m.has(e.tipo) && portaRaggiungibile(e)) m.set(e.tipo, r.tipo === 'borgo' ? 'borgo' : 'rocca');
   }
   if (m.size) _presentiPartenza = m;
   return _presentiPartenza;
