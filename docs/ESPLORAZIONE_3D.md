@@ -4439,11 +4439,10 @@ cronaca. Solo aspetto e movimento: le interazioni verranno con `docs/MISSIONI.md
   messo (1, al trotto, in guerra al galoppo; ×3 in guerra; anche di notte); cavaliere errante (1, a volte con lo scudiero;
   stemma minore suo, `nuovoBlasone` diverso da quelli delle casate); squadra nemica (3–6, al trotto, solo nelle terre di
   una casata in guerra, col blasone di chi le è contro; ×3 entro 2,5 km da una rocca assediata); il signore col seguito
-  (3–4: lui senza elmo, gli armati con elmo e lancia) nel giorno di mercato del suo borgo, entro 2,5 km.
-- **Mercato**: nel gioco non c'era un giorno di mercato. Provvisorio: un borgo ha mercato quando
-  (giorno di gioco + numero del luogo) % 7 = 0.
-- **Messi e notizie**: per ora non legati a `notizie.js` (vanno per la loro strada a caso, come gli altri). Legarli al
-  viaggio delle notizie è possibile in seguito: va deciso con G4.
+  (3–4: lui senza elmo, gli armati con elmo e lancia) entro 2,5 km dal suo borgo, raro e a caso (deciso dall'utente il
+  07/12/2026: nessun giorno di mercato da calcolare).
+- **Messi e notizie**: non legati a `notizie.js`, vanno per la loro strada a caso come gli altri (deciso dall'utente il
+  07/12/2026: troppo complicato, non serve).
 - **Nascita**: come i viandanti, nessun orario. Punti di strada ogni 120 m entro 1,1 km dal cavaliere (rifatti ogni 300 m
   o al cambio del giorno) con il contesto: casata (`casataDi`), guerre (`inGuerra`), confine (4 punti a 500 m), borgo
   vicino. Ogni 3 s nascono gruppi a un ritmo tale che in media ne siano vivi quanti la densità vuole; fuori vista
