@@ -113,7 +113,7 @@ const VEGLIA_EDIFICI = {
   cappella: 'veglia.cappella', chiesa: 'veglia.cappella',
   guaritore: 'veglia.guaritore', infermeria: 'veglia.guaritore',
   palazzetto: 'veglia.palazzo', palazzoMinore: 'veglia.palazzo', palazzo: 'veglia.palazzo', palazzoMaggiore: 'veglia.palazzo',
-  mulino: 'veglia.mulino',
+  mulino: 'veglia.mulino', casa: 'veglia.casa', fienile: 'veglia.fienile', lavatoio: 'veglia.fonte',
   foresteria: 'veglia.foresteria', dormitorio: 'veglia.foresteria', ospizio: 'veglia.foresteria',
 };
 
@@ -300,6 +300,61 @@ Events.register({
     }),
     _fienile,
     { text: 'Andartene', effects: [] },
+  ],
+});
+
+// ─── Fienile lungo la strada (riparo per la notte) e fonte ───────────────────
+Events.register({
+  id: 'veglia.fienile', kind: 'location', where: 'castle', condition: _allaPorta, cooldown: 0,
+  title: 'Il fienile',
+  text: 'Una tettoia su quattro pali, il fieno ammucchiato fino alle travi. Nessuno di guardia: chi passa, di notte, ci dorme.',
+  tone: 'contemplativo', portata: 'marginale',
+  options: [
+    { anchiChiuso: true, text: 'Dormire nel fieno', prereq: () => _sera(), prereqLabel: '(da Vespri)',
+      effects: [ ctx => { if (ctx.dormi) ctx.log(ctx.dormi({ dove: 'nel fienile', salute: 4 })); } ],
+      racconto: ['Ti scavi un giaciglio nel fieno, al riparo dal vento.', 'Fuori la notte è nera; qualche cane abbaia lontano.',
+        'All\'alba hai fieno nei capelli e le ossa intere.'],
+      reply: 'Il fieno punge, ma il tetto tiene e il freddo resta fuori.' },
+    { text: 'Andartene', effects: [] },
+  ],
+});
+Events.register({
+  id: 'veglia.fonte', kind: 'location', where: 'castle', condition: _allaPorta, cooldown: 0,
+  title: 'La fonte',
+  text: 'L\'acqua scende fredda da una cannella di pietra nella vasca; muschio sui bordi, un mestolo appeso a un chiodo.',
+  tone: 'contemplativo', portata: 'marginale',
+  options: [
+    { text: 'Bere e rinfrescarti', effects: [ { type: 'forza', delta: 3 }, { type: 'tempo', minuti: 10 } ],
+      reply: 'Bevi a lungo, ti bagni il viso e la nuca. La strada pesa un po\' meno.' },
+    { text: 'Andartene', effects: [] },
+  ],
+});
+
+// ─── Case dei paesi: chi apre, un sorso d'acqua, un lavoro nei campi ─────────
+// Segnalazione dell'utente (07/12/2026): nel villaggio nessuna porta rispondeva. Ogni casa ora apre.
+const _VEGLIA_CASE = [
+  'Una contadina socchiude l\'uscio e ti squadra: «Cercate qualcuno? Qui siamo gente da campi.»',
+  'Un vecchio seduto sulla soglia sbuccia castagne; alza gli occhi e aspetta che parli tu.',
+  'Odore di fumo e di zuppa. Un bambino scappa dentro a chiamare il padre.',
+  'Un uomo dalle mani nere di terra si asciuga la fronte: «Se cercate braccia, il campo non aspetta.»',
+  'Una donna stende i panni sul davanzale; risponde senza smettere: «Dite pure, che il sole non dura.»',
+];
+Events.register({
+  id: 'veglia.casa', kind: 'location', where: 'castle', condition: _allaPorta, cooldown: 0,
+  title: 'Una casa del paese',
+  text: ctx => _VEGLIA_CASE[Math.abs(Math.floor((ctx.luogo && ctx.luogo.x) || 0) + _giornoVg()) % _VEGLIA_CASE.length],
+  tone: 'neutro', portata: 'marginale',
+  options: [
+    vegliaLavoro('campi', {
+      text: 'Dare una mano nei campi', ore: 3, oro: 1, forza: 10,
+      extra: [ ctx => { if (ctx.mangia && Math.random() < 0.4) ctx.log('A mezzogiorno ti fanno sedere con loro: ' + ctx.mangia(0)); } ],
+      racconto: ['Zappi fra i filari finché la schiena non protesta.', 'Porti fascine e sacchi dal campo all\'aia.',
+        'Al ritorno la padrona di casa ti allunga una moneta e un tozzo di pane.'],
+      reply: 'Terra sotto le unghie e una moneta in tasca: il lavoro dei campi non ha bisogno di presentazioni.',
+    }),
+    { text: 'Chiedere un sorso d\'acqua', effects: [ { type: 'forza', delta: 2 }, { type: 'tempo', minuti: 5 } ],
+      reply: 'Ti porgono un mestolo d\'acqua fresca dal secchio. Nessuno chiede niente in cambio.' },
+    { text: 'Salutare e andartene', effects: [] },
   ],
 });
 

@@ -18,7 +18,7 @@
 // passo ogni ~PEZZO_MS ms e restituisce lo stesso oggetto di createVillaggio.
 
 import * as THREE from 'three';
-import { creaKit, creaPiedeMura, piedeDelMuro, completaPezzi, siToccano, PEZZO_MS } from './edifici3d.js';
+import { creaKit, creaPiedeMura, piedeDelMuro, completaPezzi, siToccano, PEZZO_MS, EDIFICI } from './edifici3d.js';
 // Geometrie e utilità comuni di M7 (sola lettura: rocca3d.js non si tocca).
 import { localeDelLuogo, appoggiaSulTerreno, dentroPoligono, distanzaContorno, prisma, unisci, materialeMuro, tonoDelLuogo, areaPoligono, normaleLato, stendardiNelBlocco,
   distanzaLotto, distanzaScatola } from './rocca3d.js';
@@ -28,7 +28,7 @@ import { hash2 } from '../mondo/rumore.js';
 import { raggioSito, climaDelLuogo, ambienteDelLuogo } from '../mondo/siti.js';
 
 export const VILLAGGI = {
-  frazione: { pozzo: 0.6 },
+  frazione: { pozzo: 1 },   // il pozzo c'è sempre (segnalazione dell'utente, 07/12/2026: niente da usare in paese)
   villaggio: { pozzo: 1 },
   // Pieve: la chiesa del kit, più piccola (EDIFICI.chiesa è quella del borgo); stesse misure di PIANTA.misure.chiesa.
   pieve: { largo: 9, fondo: 16, piani: 2 },
@@ -456,6 +456,7 @@ export function* createVillaggioAPezzi(suolo, sito, ox, oz, carta, cx, cz) {
   yield;
   const r = yield* kit.chiudiAPezzi();
   Object.assign(r.misure, misure);
+  if (!ovile) r.edifici.push(...porteDelleCase(r.misure.piante, (u, v) => [ox + u, oz + v]));
   // ─── Suolo: terra battuta del nucleo, strade, piazzetta ───
   const distForme = (u, v) => {
     let m = Infinity;
@@ -1271,6 +1272,18 @@ function triangoli(g) {
 // condivisi: poche chiamate anche con 2–3 capanne nel blocco). Pareti di pietra a secco; di tavole e frasche nella
 // campagna temperata bassa (`CAPANNE.legno`). La porta è un edificio nominato: «E: entra» apre l'evento della capanna
 // (main.js, AZIONI_TASTO), che riconosce il sito da `edificio.sito`.
+/**
+ * Porte delle case (segnalazione dell'utente, 07/12/2026: nel villaggio nessuna porta rispondeva): ogni casa del kit con
+ * la porta diventa un edificio 'casa' (events_veglia.js, veglia.casa: chi apre, un lavoro nei campi). `aBlocco(u, v)`:
+ * locale → blocco.
+ */
+function porteDelleCase(piante, aBlocco, sito = null) {
+  return piante.filter((p) => p.cosa === 'corpo' && p.porta && !EDIFICI[p.chi]).map((p) => {
+    const [x, z] = aBlocco(...p.porta);
+    return { tipo: 'casa', nome: 'Casa', porta: { x, z, nx: p.fp[0], nz: p.fp[1] }, ...(sito ? { sito } : {}) };
+  });
+}
+
 // Luoghi sparsi lungo le strade e nel contado (decisione dell'utente, 07/12/2026: «il mondo è troppo spoglio»; i siti
 // li mette STRADE-rete in carta.siti: casale, fienile, cappella, fonte, osteria, con `verso` = angolo dal sito alla
 // strada). Modelli poveri di pezzi, tutti quelli del blocco in un kit per clima (come le capanne): poche chiamate.
@@ -1331,6 +1344,7 @@ export function* createSosteAPezzi(suolo, siti, cx, cz, carta) {
       yield;
     }
     const r = yield* kit.chiudiAPezzi();
+    r.edifici.push(...porteDelleCase(r.misure.piante, (u, v) => [u, v]));            // le porte dei casali
     // Ogni edificio al sito più vicino (kit.edificio non lo sa): per le azioni della porta (main.js, cercaPortaVicina).
     for (const e of r.edifici) {
       let best = null, d = Infinity;

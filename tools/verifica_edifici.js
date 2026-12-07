@@ -66,6 +66,13 @@ const R = 0.4;
   const { createBorgo } = await imp('js/3d', 'borgo3d.js');
   const { siToccano } = await imp('js/3d', 'edifici3d.js');
   const { createVillaggio } = await imp('js/3d', 'villaggio3d.js');
+  // Le porte che rispondono (js/data/events_veglia.js, VEGLIA_EDIFICI: lavori a giornata e servizi in ogni luogo).
+  const RISPOSTE = (() => {
+    const vm = require('node:vm'), fs = require('node:fs'), c = { Events: { register() {}, getById() {} } };
+    vm.createContext(c);
+    vm.runInContext(fs.readFileSync(path.join(RADICE, 'js/data/events_veglia.js'), 'utf8') + '\n;this.V = VEGLIA_EDIFICI;', c);
+    return c.V;
+  })();
   const { distanzaScatola } = await imp('js/3d', 'rocca3d.js');
 
   const sovrapposizioni = (P) => {
@@ -153,7 +160,7 @@ const R = 0.4;
   };
 
   const VEGLIA = ['stalla', 'taverna', 'fabbro', 'guaritore'];
-  const tot = { luoghi: 0, sovrR: 0, sovrB: 0, senza: 0, chiuse: 0, interrate: 0, edificiB: 0, paesi: 0, senzaOste: 0, sovrP: 0, murate: 0, senzaPorte: 0 }, mancano = {};
+  const tot = { luoghi: 0, sovrR: 0, sovrB: 0, senza: 0, chiuse: 0, interrate: 0, edificiB: 0, paesi: 0, senzaOste: 0, sovrP: 0, murate: 0, senzaPorte: 0, mute: 0 }, mancano = {};
   for (const seme of SEMI) {
     const t0 = performance.now();
     const carta = generaCarta(seme); S.fiumiFini(carta); aggiungiLuoghi(carta); S.terrenoBase(carta); aggiungiSiti(carta); aggiungiStrade(carta);
@@ -195,6 +202,9 @@ const R = 0.4;
       const r = createVillaggio(suolo, v, v.x, v.z, carta, v.x, v.z), P = r.misure.piante;
       tot.paesi++;
       if (!r.edifici.some((e) => e.tipo === 'taverna')) { tot.senzaOste++; if (process.env.ELENCO) console.log(seme, 'senza osteria', v.id); }
+      // Oltre all'osteria almeno due porte che rispondono (case, pozzo, fabbro, servizi).
+      if (r.edifici.filter((e) => e.tipo !== 'taverna' && RISPOSTE[e.tipo]).length < 2) { tot.senzaPorte++; if (process.env.ELENCO) console.log(seme, 'poche porte', v.id, v.dimensione, r.edifici.map((e) => e.tipo).join(',')); }
+      for (const e of r.edifici) if (!RISPOSTE[e.tipo]) { tot.mute++; if (process.env.ELENCO) console.log(seme, 'porta senza risposta', v.id, e.tipo); }
       const ov = sovrapposizioni(P);
       tot.sovrP += ov.length;
       for (const p of P) if (p.cosa === 'corpo' && p.porta) {
@@ -209,7 +219,7 @@ const R = 0.4;
   }
   console.log(`Totale: ${tot.luoghi} luoghi; sovrapposizioni rocca ${tot.sovrR}, borgo ${tot.sovrB}; senza porta ${tot.senza};` +
     ` porte chiuse ${tot.chiuse}; soglie sotto il suolo ${tot.interrate}; edifici nei borghi ${tot.edificiB}`);
-  if (PAESI) console.log(`Paesi: ${tot.paesi}; senza osteria ${tot.senzaOste}; senza porte di case ${tot.senzaPorte}; sovrapposizioni ${tot.sovrP}; porte murate ${tot.murate}`);
+  if (PAESI) console.log(`Paesi: ${tot.paesi}; senza osteria ${tot.senzaOste}; con meno di 2 porte oltre l'osteria ${tot.senzaPorte}; porte senza risposta ${tot.mute}; sovrapposizioni ${tot.sovrP}; porte murate ${tot.murate}`);
   console.log('Veglia, mancanti (classe:edificio; stalla = né stalla né scuderia nel luogo):', JSON.stringify(mancano));
-  process.exit(tot.sovrR + tot.sovrB + tot.senza + tot.chiuse + tot.interrate + tot.senzaOste + tot.senzaPorte + tot.sovrP + tot.murate + Object.keys(mancano).length ? 1 : 0);
+  process.exit(tot.sovrR + tot.sovrB + tot.senza + tot.chiuse + tot.interrate + tot.senzaOste + tot.senzaPorte + tot.mute + tot.sovrP + tot.murate + Object.keys(mancano).length ? 1 : 0);
 })();
