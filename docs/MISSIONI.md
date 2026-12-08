@@ -62,7 +62,7 @@ borgo di partenza, senza committenti di casata.
   partenza; l'investitura dà +1 a quella.
 - **Esperienza.** Le ricompense portano già i punti; finché `Knight.aggiungiEsperienza` non esiste vanno in
   `Incarichi.espInAttesa` (salvato), con la chiave `incarico.<id>` per il calo per ripetizione.
-- **Limiti per incarico intero** (`Incarichi.LIMITI`): Veglia oro +5, Onore ±1, Esperienza 10, stima ±1; dopo
+- **Limiti per incarico intero** (`Incarichi.LIMITI`): Veglia oro +8 (era +5; dall'08/12/2026 gli incarichi della Veglia pagano 4–8), Onore ±1, Esperienza 10, stima ±1; dopo
   l'investitura oro 8 × rischio, Onore ±2, Esperienza 6 × rischio, stima ±3. Solo Storia.
 
 - **Mete raggiungibili (1/12/2026, richiesta dell'utente).** Un incarico non blocca mai la partita. All'offerta i siti

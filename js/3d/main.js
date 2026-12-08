@@ -3130,7 +3130,7 @@ function combatti({ enemy, terrain = null, veglia = Calendar.inVeglia, slancio =
 async function dopoLoScontro(esito, nemico = null) {
   if (esito === 'svenuto') {
     const r = Combat.svieni(Knight);
-    annotaCronaca(`Ti risvegli nel borgo dopo ${Math.round(r.minuti / 60)} ore${r.oroPerso ? `, senza i ${r.oroPerso} oro che avevi` : ''}.`);
+    annotaCronaca(`Ti risvegli nel borgo dopo ${Math.round(r.minuti / 60)} ore${r.oroPerso ? `, con ${r.oroPerso} oro in meno` : ''}.`);
     await risvegliaNelBorgo();
     const p = controllaGiornata();
     salvaOra();
@@ -3138,7 +3138,7 @@ async function dopoLoScontro(esito, nemico = null) {
       titolo: 'Il risveglio',
       testo: 'Qualcuno ti ha trovato riverso a terra e ti ha riportato al borgo. Ti risvegli sulla paglia, con le ferite fasciate e la testa che pulsa.',
       righe: [`Sono passate circa ${Math.round(r.minuti / 60)} ore.`,
-        r.oroPerso ? `La borsa è vuota: ${r.oroPerso} oro perduti mentre giacevi.` : 'Non avevi oro addosso: almeno quello non l\'hai perso.',
+        r.oroPerso ? `La borsa è più leggera: ${r.oroPerso} oro perduti mentre giacevi.` : 'Non avevi oro addosso: almeno quello non l\'hai perso.',
         `Salute ${Math.round(Knight.salute.cur)}.`, ...p.testi],
       opzioni: [ESCI],
     });
