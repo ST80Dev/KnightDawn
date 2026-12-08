@@ -116,6 +116,19 @@ affiliazione ai briganti per ora: restano a sé [deciso dall'utente].
   arriva. (G4; in G3 la Carta politica è esatta.)
 - Nelle Scene: stendardi del colore della casata su rocca e porta del borgo.
 
+### Conoscenza progressiva delle casate [segnalazione dell'utente, 08/12/2026]
+
+All'inizio della Storia il garzone conosce solo la casata della rocca di partenza, il capo della sua unione (il sovrano)
+e le casate confinanti (territorio a non più di 2 celle: `casateIniziali`, `casateConfinanti` in `fazioni.js`); col
+giuramento anche il signore e il capo della sua unione. Le altre si vengono a sapere: terre visitate, persone incontrate,
+notizie e voci che le nominano, incarichi, il Libro (`Conoscenza.conosci`, salvata con la partita). Nel diario, nella
+pagina «Chi è chi» e nelle schede al passaggio del mouse compaiono solo le casate note; un legame verso una casata
+ignota si scrive senza nome («in guerra contro una casata d'oltre confine», «legata a un'unione di cui non sai nulla»,
+«e 2 casate di cui non sai nulla»: `legamiCasata`, `elencoNoti`). Le voci dei nomi (`vociNomi` in `main.js`) hanno
+`noto()`: un nome ignoto non ha scheda. Vale per le Storie nuove: in quelle già iniziate resta ciò che si sa.
+`verifica_fazioni.js` conta le casate note all'investitura (30 semi: mai tutte) e controlla che i legami scritti dopo
+300 giorni di cronaca non nominino casate ignote.
+
 ### Soprannomi delle casate [richiesta dell'utente, 04/12/2026]
 
 Ogni casata si chiama dalla sua sede (07/12/2026: «Casata di Elmkeep»; i mondi di prima tengono il nome di famiglia,

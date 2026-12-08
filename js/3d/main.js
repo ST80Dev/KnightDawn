@@ -25,6 +25,7 @@ import { createPassiAPezzi, luoghiDiPasso, pianoDelPasso, raggioPasso } from './
 import { createRovinaAPezzi, createMisteroAPezzi } from './rovine3d.js';
 import { approdiDelBlocco, creaApprodo } from './approdi3d.js';
 import { raggioSito, climaDelLuogo, ambienteDelLuogo } from '../mondo/siti.js';
+import { casateIniziali, legamiCasata, elencoNoti } from '../mondo/fazioni.js';
 import { generaCasate, costruisciCasate, blasoneSVG, blasonaturaDi, stemmiDiVentura, SMALTI, GIURAMENTO, puoGiurare, giorniDiProva, incostanza,
   rischioTerra, puoAffiliarsi, gradoDi, REPUTAZIONE, stimaNelTempo } from '../mondo/fazioni.js';
 import { iniziaCronaca, avanzaCronaca, vistaCronaca, CRONACA, preparaCronaca as preparaContestoCronaca, aiutaInGuerra as aiutoCronaca } from '../mondo/cronaca.js';
@@ -1731,7 +1732,7 @@ function diarioCasate() {
   // Città libere e ordini (passo 4): senza territorio, con stemma, stima e affiliazione.
   const rigaAltra = (x) => ({ stemma: blasoneSVG(x.blasone, 26), nome: x.nome,
     info: x.tipo === 'ordine' ? `${x.monasteri.length} monasteri${x.nomiMonasteri.length ? `: ${x.nomiMonasteri.join(', ')}` : ''}`
-      : x.casata ? `${x.rivale ? 'in lite con' : 'in pace con'} la ${casate.perId.get(x.casata)?.nome ?? ''}` : 'nelle terre di nessuno',
+      : x.casata ? `${x.rivale ? 'in lite con' : 'in pace con'} ${elencoNoti(casate, [x.casata], idNoto)}` : 'nelle terre di nessuno',
     destra: [Knight.affiliazioni.includes(x.id) ? (x.tipo === 'ordine' ? 'confratello' : 'cittadino') : '',
       Knight.via === 'giurata' && casate.cittaNemica(x.id, Knight.signore) ? 'nemica del tuo signore' : '', stimaDi(Knight.repDi(x.id))].filter(Boolean).join(' · ') });
   const citta = casate.citta.filter(casataNota), ordini = casate.ordini.filter(casataNota);
@@ -1749,10 +1750,8 @@ function diarioCasate() {
 }
 /** La scheda di una casata: blasone, signore, carattere, rocche, unione, alleati, rivali e la tua stima. */
 function schedaCasata(c) {
-  const u = casate.unioneDi(c.id);
   const nomiLuoghi = c.rocche.map((id) => carta?.luoghi?.find((l) => l.id === id)?.nome).filter(Boolean);
-  const nomi = (ids) => ids.map((id) => casate.perId.get(id)?.nome).filter(Boolean).join(', ');
-  const alleati = casate.alleati(c.id), rivali = casate.rivali(c.id);
+  const L = legamiCasata(casate, c.id, idNoto);      // solo i nomi noti (08/12/2026)
   const forza = c.forza >= 6 ? 'potente' : c.forza >= 4 ? 'forte' : c.forza >= 3 ? 'di media forza' : 'debole';
   if (c.viva === false) return { titolo: c.nome, stemma: blasoneSVG(c.blasone, 44),
     testo: `${c.detti ? `${c.detti}. ` : ''}Arme: ${blasonaturaDi(c.blasone)}. La casata non c'è più: le sue terre sono passate ad altri.`,
@@ -1762,9 +1761,9 @@ function schedaCasata(c) {
     testo: `${c.detti ? `${c.detti}. ` : ''}Arme: ${blasonaturaDi(c.blasone)}. Comanda ${c.signore.donna ? 'la' : 'il'} ${signoreDi(c)}; una casata ${c.carattere}, ${forza}${c.vocazione ? `, che vive di ${c.vocazione.testo}` : ''}.`,
     righe: [
       { nome: 'Rocche', info: nomiLuoghi.length ? nomiLuoghi.join(', ') : `${c.rocche.length}`, destra: `${c.rocche.length}` },
-      { nome: 'Unione', info: u ? `${u.nome}${u.capo === c.id ? ', ne è a capo' : ''}` : 'nessuna: indipendente' },
-      ...(alleati.length ? [{ nome: 'Alleate', info: nomi(alleati.filter((id) => !u?.membri.includes(id))) || '—' }] : []),
-      { nome: 'Rivali', info: rivali.length ? nomi(rivali) : 'nessuna' },
+      { nome: 'Unione', info: L.unione },
+      ...(L.alleate ? [{ nome: 'Alleate', info: L.alleate }] : []),
+      { nome: 'Rivali', info: L.rivali },
       ...guerreDi(c),
       { nome: 'La tua stima', info: `${gradoDi(Knight.repDi(c.id)).nome}: ${effettiStima(Knight.repDi(c.id))}`, destra: `${Knight.repDi(c.id) > 0 ? '+' : ''}${Knight.repDi(c.id)}` },
       { nome: 'Chiudi la scheda', azione: 'Chiudi', scegli: () => { _casataAperta = null; diario.apri('casate'); } },
@@ -1798,10 +1797,10 @@ function schedaFazione(x) {
   if (u) {
     const capo = casate.perId.get(u.capo);
     parti.push(`${u.tipo === 'lega' ? 'lega' : u.tipo === 'regno' ? 'regno' : 'ducato'} sotto la ${capo?.nome ?? '…'}`);
-    parti.push(`membri: ${u.membri.map((id) => casate.perId.get(id)).filter((c) => c && casataNota(c)).map((c) => c.nome).join(', ') || '—'}`);
+    parti.push(`membri: ${elencoNoti(casate, u.membri, idNoto) || '—'}`);
     return parti.join(' · ');
   }
-  if (x.tipo === 'citta') parti.push(`comune${x.casata ? `, ${x.rivale ? 'in lite con' : 'in pace con'} la ${casate.perId.get(x.casata)?.nome ?? ''}` : ''}`);
+  if (x.tipo === 'citta') parti.push(`comune${x.casata ? `, ${x.rivale ? 'in lite con' : 'in pace con'} ${elencoNoti(casate, [x.casata], idNoto, { ignota: 'una casata di cui non sai nulla' })}` : ''}`);
   else if (x.tipo === 'ordine') parti.push(`ordine religioso, ${x.monasteri.length} monasteri`);
   else if (x.viva === false) return 'la casata non c\'è più';
   else {
@@ -1831,17 +1830,20 @@ function vociNomi() {
   const out = [];
   if (casate) {
     for (const c of [...casate.casate, ...(casate.citta ?? []), ...(casate.ordini ?? [])]) {
-      out.push({ chiave: `f:${c.id}`, nome: c.nome, tipo: 'casata', legame: legameDi(c.id), stemma: stemmino(c.blasone),
-        scheda: () => schedaFazione(c), sentito: () => conosciFazione(c.id) });
+      // Un nome non ancora conosciuto non ha scheda (08/12/2026): `noto()` lo dice; sentirlo in un testo lo fa conoscere.
+      const noto = () => casataNota(c);
+      out.push({ chiave: `f:${c.id}`, nome: c.nome, tipo: 'casata', legame: legameDi(c.id), stemma: stemmino(c.blasone), noto,
+        scheda: () => (noto() ? schedaFazione(c) : null), sentito: () => conosciFazione(c.id) });
       if (c.signore?.nome && c.viva !== false) {
-        out.push({ chiave: `p:${c.id}`, nome: `${c.signore.titolo} ${c.signore.nome}`, tipo: 'persona', legame: legameDi(c.id), stemma: stemmino(c.blasone),
-          scheda: () => `${c.signore.titolo} della ${c.nome}`, sentito: () => conosciFazione(c.id) });
+        out.push({ chiave: `p:${c.id}`, nome: `${c.signore.titolo} ${c.signore.nome}`, tipo: 'persona', legame: legameDi(c.id), stemma: stemmino(c.blasone), noto,
+          scheda: () => (noto() ? `${c.signore.titolo} della ${c.nome}` : null), sentito: () => conosciFazione(c.id) });
       }
     }
     for (const u of casate.unioni ?? []) {
       const capo = casate.perId.get(u.capo);
-      out.push({ chiave: `f:${u.id}`, nome: u.nome, tipo: 'casata', legame: legameDi(u.capo), stemma: stemmino(capo?.blasone),
-        scheda: () => schedaFazione(u), sentito: () => conosciFazione(u.capo) });
+      const noto = () => idNoto(u.capo);
+      out.push({ chiave: `f:${u.id}`, nome: u.nome, tipo: 'casata', legame: legameDi(u.capo), stemma: stemmino(capo?.blasone), noto,
+        scheda: () => (noto() ? schedaFazione(u) : null), sentito: () => conosciFazione(u.capo) });
     }
   }
   if (typeof Seguito !== 'undefined') {
@@ -4140,22 +4142,24 @@ function committentiAperti() {
 // ─── Conoscenza politica (G3, deciso dall'utente dopo il collaudo di G3) ─────────────────────────────────────────────────
 // Di chi sono le terre non si vede da lontano (la nebbia fisica resta quella di G2): lo si sa della casata da cui si
 // parte (tutto il suo territorio), entrando in un borgo o in una rocca, da chi ci vive (passanti, pastori, porte di
-// villaggi e borghi) e da un assalto. Di una casata si ha notizia se è quella di terre note, il signore, una rivale o
-// alleata della casata di partenza o del signore, o se ti conosce (stima ≠ 0). Gli assalti in terra nemica arrivano
+// villaggi e borghi) e da un assalto. Di una casata si ha notizia se è quella di terre note, il signore, il capo della sua
+// unione, una confinante della casata di partenza, se ti conosce (stima ≠ 0) o se l'hai sentita nominare (notizie, voci,
+// incarichi, Libro). I testi del diario nominano solo casate note (fazioni.js legamiCasata, elencoNoti). Gli assalti in terra nemica arrivano
 // anche se non sai di esserci. In Libera si sa tutto (Conoscenza.attiva false).
 const POLITICA = { luogo: 4000, voce: 2500, assalto: 1500, inizio: 3000 };
 const politicaAttiva = () => typeof Conoscenza !== 'undefined' && Conoscenza.attiva && !!Conoscenza.politica && !!casate;
-/** Una casata e le sue rivali e alleate: chi viene dalle sue terre (o la serve) ne sa gli amici e i nemici. */
-function conosciAttorno(c) { if (c) Conoscenza.conosci(c.id, ...casate.rivali(c.id), ...casate.alleati(c.id)); }
+/** Si ha notizia della casata (comune, ordine) con questo id? */
+const idNoto = (id) => { const x = casate?.perId.get(id) ?? casate?.altra?.(id); return !!x && casataNota(x); };
 /** Ciò che il garzone sa all'inizio (e, per le partite di prima, ciò che il cavaliere sa già): una volta per partita. */
 function iniziaPolitica() {
   if (!politicaAttiva() || Conoscenza.politicaIniziata) return;
   Conoscenza.politicaIniziata = true;
   const T = casate.territorio, sito = carta.luoghi?.find((l) => l.partenza);
   const c = sito ? casate.perLuogo(sito.id) ?? casate.casataDi(sito.x, sito.z) : null;
-  if (c) { const i = casate.casate.indexOf(c); Conoscenza.notaCelle((k) => T[k] === i); conosciAttorno(c); }
+  if (c) { const i = casate.casate.indexOf(c); Conoscenza.notaCelle((k) => T[k] === i); }
   if (sito) Conoscenza.notaPolitica(sito.x, sito.z, POLITICA.inizio);
-  conosciAttorno(signoreAttuale());
+  // La propria casata, il capo della sua unione e le casate confinanti (08/12/2026); le altre si vengono a sapere.
+  Conoscenza.conosci(...casateIniziali(casate, carta, c?.id ?? null, signoreAttuale()?.id ?? null));
   for (const x of [...casate.casate, ...casate.citta, ...casate.ordini]) {
     if (Knight.repDi(x.id) !== 0 || Knight.affiliazioni.includes(x.id)) Conoscenza.conosci(x.id);
   }
@@ -4279,11 +4283,12 @@ function fazioneDelLuogo(l) {
 function guerreDi(c) {
   if (!casate.inGuerra) return [];
   return casate.inGuerra(c.id).map((w) => {
-    const contro = (w.a.includes(c.id) ? w.b : w.a).map((id) => casate.perId.get(id)?.nome).filter(Boolean).join(', ');
+    const contro = elencoNoti(casate, w.a.includes(c.id) ? w.b : w.a, idNoto,
+      { ignota: 'una casata d\'oltre confine', ignote: (n) => `${n} casate d'oltre confine` });
     const as = w.assedio, rocca = as ? casate.luogoRocca(as.rocca)?.nome : null;
     const aiuto = w.aiuto && casate.giorno - w.aiuto.giorno <= CRONACA.cavaliere.durata
       ? (w.aiuto.per === c.id || (w.a.includes(c.id) ? w.a : w.b).includes(w.aiuto.per) ? ' · hai combattuto per lei' : ' · hai combattuto contro di lei') : '';
-    return { nome: 'In guerra', info: `contro la ${contro}${as && rocca ? ` · ${as.da === c.id ? 'assedia' : 'è assediata a'} ${rocca}` : ''}${aiuto}`,
+    return { nome: 'In guerra', info: `contro ${contro}${as && rocca ? ` · ${as.da === c.id ? 'assedia' : 'è assediata a'} ${rocca}` : ''}${aiuto}`,
       destra: `da ${Math.max(1, casate.giorno - w.dal)} giorni` };
   });
 }
