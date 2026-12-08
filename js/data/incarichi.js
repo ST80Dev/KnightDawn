@@ -37,7 +37,7 @@ Incarichi.registra({
       testo: 'Una donna vestita di scuro ti aspetta sull\'uscio, le mani strette in grembo. Guarda il fagotto prima ancora di guardare te.',
       opzioni: [
         { text: 'Consegnare il fagotto', minuti: 15, vai: 'riuscito',
-          reply: 'La vedova lo stringe al petto senza aprirlo, e ti mette in mano tre monete.' },
+          reply: 'La vedova lo stringe al petto senza aprirlo, e ti mette in mano sei monete.' },
         { text: 'Sbirciare prima dentro il fagotto', vai: 'aperto' },
         NON_ORA,
       ],
@@ -49,12 +49,12 @@ Incarichi.registra({
       opzioni: [
         { text: 'Richiudere tutto e consegnarlo', minuti: 15, vai: 'riuscito',
           reply: 'La vedova non nota lo spago allentato, o fa finta. Ti paga.' },
-        { text: 'Tenere il borsellino e sparire', effects: [{ type: 'oro', delta: 4 }, { type: 'onore', delta: -1 }], vai: 'fallito',
+        { text: 'Tenere il borsellino e sparire', effects: [{ type: 'oro', delta: 8 }, { type: 'onore', delta: -1 }], vai: 'fallito',
           fatto: 'vedova.derubata', reply: 'Ti allontani in fretta. Alle tue spalle, nessuno chiama.' },
       ],
     },
   },
-  ricompensa: { oro: 3, esperienza: 4 },
+  ricompensa: { oro: 6, esperienza: 4 },
   fallimento: { testo: 'Il fagotto non arriverà alla vedova.', esperienza: 1 },
 });
 
@@ -102,7 +102,7 @@ Incarichi.registra({
       titolo: 'L\'alba',
       testo: 'Il cielo schiarisce sulle colline. Il pastore conta le pecore due volte, poi ti cerca con lo sguardo e fruga nella scarsella.',
       opzioni: [
-        { text: 'Accettare la paga', minuti: 180, vai: 'riuscito', reply: 'Tre monete calde di mano.' },
+        { text: 'Accettare la paga', minuti: 180, vai: 'riuscito', reply: 'Sei monete calde di mano.' },
         { text: 'Rifiutare la paga: è povera gente', minuti: 180, vai: 'riuscito', ricompensa: { onore: 1, esperienza: 5, fatto: 'pastore.amico' },
           reply: 'Il pastore ti guarda come si guarda un cavaliere.' },
       ],
@@ -112,14 +112,14 @@ Incarichi.registra({
       titolo: 'Un agnello in meno',
       testo: 'All\'alba il pastore conta il gregge. Ne manca uno. Ti guarda, aspetta.',
       opzioni: [
-        { text: 'Dire com\'è andata', minuti: 180, vai: 'riuscito', ricompensa: { oro: 1, esperienza: 3 },
-          reply: '«Almeno sei rimasto.» Una moneta sola.' },
+        { text: 'Dire com\'è andata', minuti: 180, vai: 'riuscito', ricompensa: { oro: 2, esperienza: 3 },
+          reply: '«Almeno sei rimasto.» Due monete sole.' },
         { text: 'Giurare che non è mancato nulla e chiedere la paga intera', minuti: 180, vai: 'riuscito',
-          ricompensa: { oro: 3, onore: -1, esperienza: 3 }, reply: 'Il pastore paga in silenzio. Non ti guarda più.' },
+          ricompensa: { oro: 6, onore: -1, esperienza: 3 }, reply: 'Il pastore paga in silenzio. Non ti guarda più.' },
       ],
     },
   },
-  ricompensa: { oro: 3, esperienza: 5 },
+  ricompensa: { oro: 6, esperienza: 5 },
   fallimento: { testo: 'Il gregge resta senza guardia.', esperienza: 1 },
 });
 
@@ -401,7 +401,7 @@ Incarichi.registra({
       titolo: 'La capra', testo: 'La capra ti segue legata a una cinghia, docile ora che ha mangiato.',
       opzioni: [
         { text: 'Riportarla al borgo', vai: 'ritorno' },
-        { text: 'Venderla al primo pastore che passa', effects: [{ type: 'oro', delta: 3 }, { type: 'onore', delta: -1 }], vai: 'fallito',
+        { text: 'Venderla al primo pastore che passa', effects: [{ type: 'oro', delta: 5 }, { type: 'onore', delta: -1 }], vai: 'fallito',
           fatto: 'capra.venduta', reply: 'Il pastore paga senza fare domande. La contadina non la rivedrà.' },
       ],
     },
@@ -409,14 +409,14 @@ Incarichi.registra({
       dove: { porta: 'mercato' }, ore: 'giorno', proposito: 'Riportare la capra alla contadina, al mercato.',
       titolo: 'La contadina', testo: 'La contadina abbraccia la capra prima di te.',
       opzioni: [
-        { text: 'Restituirla', minuti: 15, vai: 'riuscito', reply: 'Due monete e una forma di formaggio, avvolta in una foglia.' },
+        { text: 'Restituirla', minuti: 15, vai: 'riuscito', reply: 'Quattro monete e una forma di formaggio, avvolta in una foglia.' },
         { text: 'Restituirla senza volere niente', minuti: 15, vai: 'riuscito', ricompensa: { onore: 1, esperienza: 3, oggetto: 'Pane e formaggio' },
           reply: 'Insiste almeno col formaggio, e non puoi dirle di no.' },
         NON_ORA,
       ],
     },
   },
-  ricompensa: { oro: 2, oggetto: 'Pane e formaggio', esperienza: 3 },
+  ricompensa: { oro: 4, oggetto: 'Pane e formaggio', esperienza: 3 },
   fallimento: { testo: 'La capra non tornerà a casa.', esperienza: 1 },
 });
 
@@ -469,14 +469,14 @@ Incarichi.registra({
       dove: { porta: 'cappella' }, proposito: 'Riportare la risposta al cappellano.',
       titolo: 'Il cappellano', testo: 'Il cappellano prende il foglio e guarda il sigillo a lungo, prima di aprirlo.',
       opzioni: [
-        { text: 'Consegnare la risposta', minuti: 15, vai: 'riuscito', reply: 'Annuisce. Quattro monete dalla cassetta delle offerte.' },
+        { text: 'Consegnare la risposta', minuti: 15, vai: 'riuscito', reply: 'Annuisce. Otto monete dalla cassetta delle offerte.' },
         { text: 'Confessare di averla letta', serveFatto: 'lettera.letta', minuti: 30, vai: 'riuscito',
-          ricompensa: { oro: 2, onore: 1, esperienza: 5 }, reply: 'Il cappellano sospira. «Almeno sei onesto. Tieni la bocca chiusa, e due monete.»' },
+          ricompensa: { oro: 4, onore: 1, esperienza: 5 }, reply: 'Il cappellano sospira. «Almeno sei onesto. Tieni la bocca chiusa, e quattro monete.»' },
         NON_ORA,
       ],
     },
   },
-  ricompensa: { oro: 4, esperienza: 4 },
+  ricompensa: { oro: 8, esperienza: 4 },
   fallimento: { testo: 'La lettera non avrà risposta.', esperienza: 1 },
 });
 
@@ -513,14 +513,14 @@ Incarichi.registra({
       dove: { qui: true }, proposito: 'Tenere la pace in taverna, stasera.',
       titolo: 'La quiete', testo: 'I carrettieri dormono sul tavolo, la sala si svuota. L\'oste conta i boccali: non ne manca nessuno.',
       opzioni: [
-        { text: 'Prendere la paga', minuti: 120, vai: 'riuscito', reply: 'Tre monete e una scodella di zuppa avanzata.' },
-        { text: 'Chiedere invece un posto per la notte', minuti: 60, vai: 'riuscito', ricompensa: { oro: 1, esperienza: 3 },
+        { text: 'Prendere la paga', minuti: 120, vai: 'riuscito', reply: 'Sei monete e una scodella di zuppa avanzata.' },
+        { text: 'Chiedere invece un posto per la notte', minuti: 60, vai: 'riuscito', ricompensa: { oro: 2, esperienza: 3 },
           effects: [ctx => { if (ctx.dormi) ctx.log(ctx.dormi({ dove: 'in taverna', forza: 15, salute: 10 })); }],
           reply: 'L\'oste ti dà il pagliericcio buono, quello vicino al camino.' },
       ],
     },
   },
-  ricompensa: { oro: 3, esperienza: 3 },
+  ricompensa: { oro: 6, esperienza: 3 },
   fallimento: { testo: 'La taverna è a soqquadro, e l\'oste non è contento.', esperienza: 1 },
 });
 
@@ -591,14 +591,14 @@ Incarichi.registra({
       dove: { porta: 'mercato' }, proposito: 'Riportare il borsellino al mercante.',
       titolo: 'Il mercante', testo: 'Il mercante soppesa il borsellino e lo apre.',
       opzioni: [
-        { text: 'Consegnarlo', minuti: 15, vai: 'riuscito', reply: 'Conta, sorride, ti lancia tre monete.' },
+        { text: 'Consegnarlo', minuti: 15, vai: 'riuscito', reply: 'Conta, sorride, ti lancia sei monete.' },
         { text: 'Consegnarlo e chiedere clemenza per il pellegrino', serveFatto: 'pellegrino.aiutato', minuti: 15, vai: 'riuscito',
-          ricompensa: { oro: 1, onore: 1, esperienza: 5 }, reply: '«Manca qualcosa», borbotta. Poi guarda te, e lascia perdere.' },
+          ricompensa: { oro: 2, onore: 1, esperienza: 5 }, reply: '«Manca qualcosa», borbotta. Poi guarda te, e lascia perdere.' },
         NON_ORA,
       ],
     },
   },
-  ricompensa: { oro: 3, esperienza: 4 },
+  ricompensa: { oro: 6, esperienza: 4 },
   fallimento: { testo: 'Il borsellino non tornerà al mercante.', esperienza: 1 },
 });
 
@@ -663,11 +663,11 @@ Incarichi.registra({
     riferireVinto: {
       dove: { porta: 'saladarmi' }, ore: 'giorno', proposito: 'Riferire al maestro d\'armi.',
       titolo: "Il maestro d'armi", testo: 'Il maestro guarda le tue nocche sbucciate, poi te.',
-      opzioni: [{ text: 'Raccontare lo scontro', minuti: 20, vai: 'riuscito', ricompensa: { oro: 4, onore: 1, esperienza: 8 },
-        reply: '«Ti avevo detto di non fare l\'eroe.» Ma sorride, e ti mette in mano quattro monete.' }, NON_ORA],
+      opzioni: [{ text: 'Raccontare lo scontro', minuti: 20, vai: 'riuscito', ricompensa: { oro: 8, onore: 1, esperienza: 8 },
+        reply: '«Ti avevo detto di non fare l\'eroe.» Ma sorride, e ti mette in mano otto monete.' }, NON_ORA],
     },
   },
-  ricompensa: { oro: 2, esperienza: 5 },
+  ricompensa: { oro: 5, esperienza: 5 },
   fallimento: { testo: 'Dei fuochi sulla collina non saprai altro.', esperienza: 1 },
 });
 

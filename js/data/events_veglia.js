@@ -17,10 +17,11 @@
 // NEGOZI) invece di applicare effetti; un'opzione con `mostra(ctx)` falso non compare. `prereqLabel` può essere una
 // funzione(ctx): dice solo ciò che manca.
 
-// Soglie e prezzi [DA BILANCIARE] per una Veglia di ~2 ore reali e 10–12 giorni di gioco (docs/EARLY_GAME.md §7,
-// decisa con l'utente il 30/11/2026; prima ~60 minuti con 3 lezioni e 10 oro).
+// Soglie e prezzi [DA BILANCIARE] per una Veglia di 4–7 giorni di gioco giocando in modo misto (docs/EARLY_GAME.md §7,
+// decisione dell'utente dell'08/12/2026, misurata con tools/simula_economia.js: paghe dei lavori +1, 3 lezioni,
+// incarichi della Veglia a 4–8 oro, svenendo si perde metà dell'oro; prima 10–12 giorni, decisi il 30/11/2026).
 const VEGLIA_SOGLIA_INVESTITURA = 30;   // oro per farsi armare
-const VEGLIA_SOGLIA_ADDESTRAMENTO = 5;  // sessioni col maestro → scudiero
+const VEGLIA_SOGLIA_ADDESTRAMENTO = 3;  // sessioni col maestro → scudiero (erano 5; 08/12/2026)
 const VEGLIA_SOGLIA_CONTADO = 3;        // luoghi diversi fuori dal borgo di partenza dove si è lavorato
 const VEGLIA_PREZZO_LEZIONE = 2;        // oro per sessione col maestro d'armi
 const VEGLIA_PREZZO_STANZA = 2;         // oro per una notte in taverna
@@ -247,7 +248,7 @@ function vegliaConsigli(ctx) {
       if (stalla) add(40, 'Voce di cortile', `Il maestro d'armi non insegna gratis, ma ${vegliaDove(P, stalla)} cercano braccia.`, [stalla]);
       else add(40, 'Voce di cortile', 'Il maestro d\'armi non insegna gratis: prima si lavora, poi si impara.');
     } else if (lezioni === 0) add(40, 'Detto del maestro', '«Chi paga impara; chi non paga guarda.» Si comincia con la luce.');
-    else add(40, 'Voce di cortile', 'Il maestro conta le lezioni su una mano, e le vuole tutte e cinque.');
+    else add(40, 'Voce di cortile', 'Il maestro conta le lezioni su una mano, e le vuole tutte e tre.');
   } else if (!k.primaSangue) {
     add(40, 'Bando del signore', 'Il signore cerca scudieri che tengano testa alle bestie delle colline.');
   } else if (contado < VEGLIA_SOGLIA_CONTADO) {
@@ -298,10 +299,10 @@ Events.register({
   tone: 'contemplativo', portata: 'marginale',
   options: [
     vegliaLavoro('stalla', {
-      text: 'Strigliare e accudire i cavalli', ore: 3, oro: 2, forza: 12,
+      text: 'Strigliare e accudire i cavalli', ore: 3, oro: 3, forza: 12,
       racconto: ['Riempi le mangiatoie di biada e cambi la paglia nei box.', 'Strigli il baio, poi il grigio, poi la giumenta che morde.',
         'Spali il letame finché le braccia non bruciano; il sole intanto scavalca le mura.'],
-      reply: 'Passi ore tra criniere e zoccoli. Impari a leggere un cavallo con uno sguardo — ti servirà. Due monete nella scarsella.',
+      reply: 'Passi ore tra criniere e zoccoli. Impari a leggere un cavallo con uno sguardo — ti servirà. Tre monete nella scarsella.',
     }),
     {
       text: 'Comprare o vendere un cavallo',
@@ -321,7 +322,7 @@ Events.register({
   tone: 'contemplativo', portata: 'marginale',
   options: [
     vegliaLavoro('gregge', {
-      text: 'Badare al gregge al pascolo', ore: 4, oro: 2, forza: 8,
+      text: 'Badare al gregge al pascolo', ore: 4, oro: 3, forza: 8,
       extra: [ ctx => { if (ctx.mangia && Math.random() < 0.5) ctx.log('Il pastore divide con te pane e formaggio. ' + ctx.mangia(0)); } ],
       racconto: ['Porti il gregge sul pascolo alto, col cane che corre avanti.', 'Conti le pecore, le perdi, le riconti.',
         'Al tramonto le riporti giù, tutte, con la polvere fino alle ginocchia.'],
@@ -361,11 +362,11 @@ Events.register({
   tone: 'neutro', portata: 'marginale',
   options: [
     vegliaLavoro('campi', {
-      text: 'Dare una mano nei campi', ore: 3, oro: 1, forza: 10,
+      text: 'Dare una mano nei campi', ore: 3, oro: 2, forza: 10,
       extra: [ ctx => { if (ctx.mangia && Math.random() < 0.4) ctx.log('A mezzogiorno ti fanno sedere con loro: ' + ctx.mangia(0)); } ],
       racconto: ['Zappi fra i filari finché la schiena non protesta.', 'Porti fascine e sacchi dal campo all\'aia.',
-        'Al ritorno la padrona di casa ti allunga una moneta e un tozzo di pane.'],
-      reply: 'Terra sotto le unghie e una moneta in tasca: il lavoro dei campi non ha bisogno di presentazioni.',
+        'Al ritorno la padrona di casa ti allunga due monete e un tozzo di pane.'],
+      reply: 'Terra sotto le unghie e due monete in tasca: il lavoro dei campi non ha bisogno di presentazioni.',
     }),
     { text: 'Chiedere un sorso d\'acqua', effects: [ { type: 'forza', delta: 2 }, { type: 'tempo', minuti: 5 } ],
       reply: 'Ti porgono un mestolo d\'acqua fresca dal secchio. Nessuno chiede niente in cambio.' },
@@ -381,10 +382,10 @@ Events.register({
   tone: 'neutro', portata: 'marginale',
   options: [
     vegliaLavoro('sacchi', {
-      text: 'Portare sacchi di grano e di farina', ore: 3, oro: 3, forza: 18, pesante: true,
+      text: 'Portare sacchi di grano e di farina', ore: 3, oro: 4, forza: 18, pesante: true,
       racconto: ['Scarichi i carri dei contadini, un sacco di grano dopo l\'altro.', 'Su per la scala stretta, fino alla tramoggia.',
         'Poi giù, con la farina calda che ti scivola sulla schiena.'],
-      reply: 'Lavoro da mulo, e il mugnaio lo paga da mulo: tre monete, e la farina te la porti addosso gratis.',
+      reply: 'Lavoro da mulo, e il mugnaio lo paga da mulo: quattro monete, e la farina te la porti addosso gratis.',
     }),
     { text: 'Andartene', effects: [] },
   ],
@@ -399,10 +400,10 @@ Events.register({
   tone: 'neutro', portata: 'marginale',
   options: [
     vegliaLavoro('commissioni', {
-      text: 'Sbrigare commissioni', ore: 2, oro: 1, forza: 6,
+      text: 'Sbrigare commissioni', ore: 2, oro: 2, forza: 6,
       racconto: ['Porti secchi d\'acqua dal pozzo alla cucina, avanti e indietro.', 'Aiuti a scaricare un carro di sacchi di farina.',
         'Corri a portare un messaggio in fondo al borgo, e torni con un altro.'],
-      reply: 'Acqua, sacchi, messaggi. Lavoro umile, una moneta sicura.',
+      reply: 'Acqua, sacchi, messaggi. Lavoro umile, due monete sicure.',
     }),
     { text: 'Lasciar perdere', effects: [] },
   ],
@@ -417,7 +418,7 @@ Events.register({
   tone: 'ironico', portata: 'marginale',
   options: [
     vegliaLavoro('taverna', {
-      text: 'Servire ai tavoli e origliare', ore: 3, oro: 1, forza: 8,
+      text: 'Servire ai tavoli e origliare', ore: 3, oro: 2, forza: 8,
       extra: [
         ctx => {
           if (Math.random() < 0.5) { Knight.oro += 1; ctx.log('Un avventore generoso ti lascia una moneta in più.'); }
@@ -503,11 +504,11 @@ Events.register({
   options: [
     { text: 'Sfogliare le mercanzie', apre: 'mercato' },
     vegliaLavoro('mantice', {
-      text: 'Tirare il mantice e portare carbone', ore: 3, oro: 2, forza: 14,
+      text: 'Tirare il mantice e portare carbone', ore: 3, oro: 3, forza: 14,
       mostra: ctx => ctx.edificio === 'fabbro',
       racconto: ['Tiri la catena del mantice e la forgia ruggisce.', 'Porti ceste di carbone, poi tieni il ferro mentre il fabbro batte.',
         'Esci nero di fuliggine fino ai gomiti.'],
-      reply: 'Fuoco, fuliggine e il martello nelle orecchie. Il fabbro ti allunga due monete senza smettere di battere.',
+      reply: 'Fuoco, fuliggine e il martello nelle orecchie. Il fabbro ti allunga tre monete senza smettere di battere.',
     }),
     { text: 'Solo dare un\'occhiata', effects: [] },
   ],
@@ -606,7 +607,7 @@ Events.register({
       reply: 'Non è un letto da locanda, ma è asciutto e caldo.',
     },
     vegliaLavoro('pieve', {
-      text: 'Lavorare nei campi della pieve', ore: 4, oro: 2, forza: 15, pesante: true,
+      text: 'Lavorare nei campi della pieve', ore: 4, oro: 3, forza: 15, pesante: true,
       mostra: ctx => _sito(ctx) === 'villaggio',
       extra: [ ctx => { if (ctx.mangia) ctx.log('Il prete ti dà da mangiare con i braccianti. ' + ctx.mangia(0)); } ],
       racconto: ['Zappi fra i filari della vigna della pieve, con gli altri braccianti.', 'A mezzogiorno pane, cipolle e vino annacquato all\'ombra del noce.',

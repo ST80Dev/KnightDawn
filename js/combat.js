@@ -419,7 +419,8 @@ const Combat = {
   // nel borgo, curato, con qualche ora persa e senza l'oro che aveva addosso.
   // Dopo l'investitura la morte è vera (il motore 3D mostra la schermata di morte).
   // Valori [DA BILANCIARE].
-  SVENIMENTO: { minuti: 360, salute: 40 },
+  // `oroPerso`: quota dell'oro addosso che si perde (metà, decisione dell'utente dell'08/12/2026; prima tutto).
+  SVENIMENTO: { minuti: 360, salute: 40, oroPerso: 0.5 },
 
   /** Esito che conta per il gioco: 'morte' diventa 'svenuto' se `veglia`. */
   esitoFinale(esito, { veglia = false } = {}) {
@@ -428,14 +429,15 @@ const Combat = {
 
   /**
    * Svenimento della Veglia: passano SVENIMENTO.minuti (con il recupero di Forza
-   * da fermi), la Salute torna almeno a SVENIMENTO.salute, l'oro addosso è perso.
+   * da fermi), la Salute torna almeno a SVENIMENTO.salute, si perde la quota SVENIMENTO.oroPerso dell'oro addosso
+   * (arrotondata per eccesso).
    * Ritorna { oroPerso, minuti }. Non sposta il cavaliere (lo fa il motore 3D).
    */
   svieni(knight) {
     const k = knight || Knight;
     const S = this.SVENIMENTO;
-    const oroPerso = k.oro;
-    k.oro = 0;
+    const oroPerso = Math.ceil(k.oro * S.oroPerso);
+    k.oro -= oroPerso;
     if (typeof Calendar !== 'undefined' && Calendar.avanzaMinuti) {
       Calendar.avanzaMinuti(S.minuti);
       if (typeof Events !== 'undefined' && Events.tickDeadlines) Events.tickDeadlines();

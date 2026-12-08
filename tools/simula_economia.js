@@ -290,8 +290,9 @@ function giocaPartita(g, mondo, nomeProfilo, rng, log = null) {
   };
   const sviene = () => {
     svenimenti++;
-    const persi = K.oro;
-    Combat.svieni(K);                                   // combat.js:434: 6 ore, Salute almeno 40, oro azzerato
+    const prima = K.oro;
+    Combat.svieni(K);                                   // combat.js: 6 ore, Salute almeno 40, perso SVENIMENTO.oroPerso dell'oro
+    const persi = prima - K.oro;
     uscite.perdite += persi;
     K.controllaPasti(giorno());
     qui = P;                                            // risveglio fuori dalla porta del borgo di partenza (main.js:3152)

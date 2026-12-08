@@ -83,7 +83,7 @@ const Incarichi = {
   // Limiti per un incarico intero, su qualunque strada (verificati in Node). Dopo l'investitura oro ed Esperienza
   // crescono col rischio: più rischio, più paga.
   LIMITI: {
-    veglia: () => ({ oro: 5, onore: 1, esperienza: 10, rep: 1 }),
+    veglia: () => ({ oro: 8, onore: 1, esperienza: 10, rep: 1 }),   // oro 8: incarichi della Veglia a 4–8 (08/12/2026; era 5)
     errante: (rischio) => ({ oro: 8 * rischio, onore: 2, esperienza: 6 * rischio, rep: 3 }),
   },
   RINUNCIA: { rep: { committente: -1 } },
