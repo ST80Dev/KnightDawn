@@ -586,7 +586,8 @@ export function tipoScelta({ tipo, testo = '', effetti = null } = {}) {
 let _fonteNomi = null, _vociNomi = new Map(), _schedaNome = null;
 /**
  * `fonte()` → [{ chiave, nome, tipo: 'casata'|'persona'|'luogo', legame?: 'alleato'|'neutrale'|'ostile', stemma?: SVG,
- *   scheda: () => string, sentito?: () => void }]. `sentito`: il nome è comparso in un testo letto (il cavaliere ne ha notizia).
+ *   scheda: () => string|null, sentito?: () => void, noto?: () => boolean }]. `sentito`: il nome è comparso in un testo letto
+ *   (il cavaliere ne ha notizia). `noto()` falso: nome non ancora conosciuto, senza stemmino, colore neutro e senza scheda.
  */
 export function impostaNomi(fonte) { _fonteNomi = fonte; }
 const _reNome = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -620,12 +621,15 @@ export function annotaNomi(radice) {
     for (const m of s.matchAll(re)) {
       const v = perNome.get(m[0]);
       if (m.index > da) f.append(s.slice(da, m.index));
+      // Un nome che il cavaliere non conosceva ancora (v.noto() falso): colore neutro, niente stemmino (G3, 08/12/2026).
+      const ignoto = typeof v.noto === 'function' && !v.noto();
+      const legame = ignoto ? 'neutrale' : v.legame;
       const sp = document.createElement('span');
-      sp.className = `nome-noto ${v.tipo}${v.legame ? ` l-${v.legame}` : ''}`;
+      sp.className = `nome-noto ${v.tipo}${legame ? ` l-${legame}` : ''}`;
       sp.dataset.chiave = v.chiave;
       // Lo stemma accanto, se il testo non ne ha già uno subito prima (righe del diario con lo stemma).
       const giaStemma = m.index === 0 && n.previousSibling?.nodeName?.toLowerCase() === 'svg';
-      sp.innerHTML = `${v.stemma && !giaStemma ? `<span class="stemmino">${v.stemma}</span>` : ''}${_esc(m[0])}`;
+      sp.innerHTML = `${v.stemma && !giaStemma && !ignoto ? `<span class="stemmino">${v.stemma}</span>` : ''}${_esc(m[0])}`;
       f.append(sp);
       da = m.index + m[0].length;
       sentiti.add(v);
@@ -652,7 +656,7 @@ function _ascoltaSchede() {
   document.addEventListener('mouseover', (e) => {
     const t = e.target.closest?.('.nome-noto');
     const v = t && _vociNomi.get(t.dataset.chiave);
-    if (!v) { _schedaNome.hidden = true; return; }
+    if (!v || (typeof v.noto === 'function' && !v.noto())) { _schedaNome.hidden = true; return; }
     let riga = '';
     try { riga = v.scheda?.() ?? ''; } catch { riga = ''; }
     _schedaNome.innerHTML = `<b>${v.stemma ? `<span class="stemmino">${v.stemma}</span>` : ''}${_esc(t.textContent)}</b>${riga ? ` · ${_esc(riga)}` : ''}`;
