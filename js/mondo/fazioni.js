@@ -904,6 +904,68 @@ export function generaCasate(carta) {
   return costruisciCasate(carta, datiCasate(carta));
 }
 
+// ─── Conoscenza progressiva delle casate (segnalazione dell'utente, 08/12/2026: il diario rivelava tutto il mondo) ────
+// Il garzone conosce all'inizio solo la propria casata, il capo della sua unione e le casate che le confinano; le altre
+// si vengono a sapere (luoghi, persone, notizie, incarichi, Libro: main.js). I testi su una casata nominano solo quelle
+// conosciute: le altre restano senza nome. `nota(id)` → true se il cavaliere conosce la casata (o la città, l'ordine).
+
+/**
+ * Le casate il cui territorio tocca quello di `id` o gli sta a non più di `raggio` celle (al di là di una striscia di
+ * terra di nessuno: i vicini di casa).
+ */
+export function casateConfinanti(f, carta, id, raggio = 2) {
+  const T = f.territorio, cols = carta.cols, rows = carta.rows, i = f.casate.findIndex((c) => c.id === id);
+  const out = new Set();
+  if (i < 0 || !T || !cols || !rows) return [];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    if (T[r * cols + c] !== i) continue;
+    for (let dr = -raggio; dr <= raggio; dr++) for (let dc = -raggio; dc <= raggio; dc++) {
+      const cc = c + dc, rr = r + dr;
+      if (cc < 0 || rr < 0 || cc >= cols || rr >= rows) continue;
+      const j = T[rr * cols + cc];
+      if (j >= 0 && j !== i) out.add(f.casate[j].id);
+    }
+  }
+  return [...out];
+}
+/**
+ * Le casate che il garzone conosce all'inizio della Storia: quella della rocca di partenza, il capo della sua unione e
+ * le casate che le confinano; con `idSignore` anche il signore e il capo della sua unione.
+ */
+export function casateIniziali(f, carta, idPartenza, idSignore = null) {
+  const out = new Set();
+  const con = (id) => { if (!id || !f.perId.get(id)) return; out.add(id); const u = f.unioneDi(id); if (u) out.add(u.capo); };
+  con(idPartenza);
+  if (idPartenza) for (const id of casateConfinanti(f, carta, idPartenza)) out.add(id);
+  con(idSignore);
+  return out;
+}
+/** «la Casata di A, la Casata di B e una casata di cui non sai nulla»: solo i nomi noti, le altre contate. '' se vuoto. */
+export function elencoNoti(f, ids, nota, { ignota = 'una casata di cui non sai nulla', ignote = (n) => `${n} casate di cui non sai nulla` } = {}) {
+  const nomi = [], ign = [];
+  for (const id of ids) {
+    const x = f.perId.get(id) ?? f.altra?.(id);
+    if (!x) continue;
+    if (nota(id)) nomi.push(`la ${x.nome}`); else ign.push(id);
+  }
+  if (ign.length) nomi.push(ign.length === 1 ? ignota : ignote(ign.length));
+  return nomi.length > 1 ? `${nomi.slice(0, -1).join(', ')} e ${nomi.at(-1)}` : nomi[0] ?? '';
+}
+/**
+ * I legami della casata `id` scritti con i soli nomi noti: { unione, alleate, rivali, guerre: [{ w, contro }] }
+ * (alleate: null se non ne ha; contro: testo per «in guerra contro …»).
+ */
+export function legamiCasata(f, id, nota) {
+  const u = f.unioneDi(id);
+  const unione = !u ? 'nessuna: indipendente' : u.capo === id ? `${u.nome}, ne è a capo`
+    : nota(u.capo) ? u.nome : 'legata a un\'unione di cui non sai nulla';
+  const alleate = f.alleati(id).filter((x) => !u?.membri.includes(x));
+  const rivali = f.rivali(id);
+  const guerre = (f.inGuerra?.(id) ?? []).map((w) => ({ w, contro: elencoNoti(f, w.a.includes(id) ? w.b : w.a, nota,
+    { ignota: 'una casata d\'oltre confine', ignote: (n) => `${n} casate d'oltre confine` }) }));
+  return { unione, alleate: alleate.length ? elencoNoti(f, alleate, nota) : null, rivali: rivali.length ? elencoNoti(f, rivali, nota) : 'nessuna', guerre };
+}
+
 /**
  * La rocca che comanda ogni cella (G4, il mondo che si muove: le rocche cambiano casata, le celle seguono la loro
  * rocca). → { rocche: [luogo], cella: Int16Array cols*rows con l'indice della rocca, −1 = terra di nessuno }. Stessa
