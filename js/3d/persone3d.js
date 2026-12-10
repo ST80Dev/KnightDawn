@@ -224,16 +224,17 @@ function pezziDelCorpo() {
   const ANCA_GAMBA = (lato) => [lato * OSC_GAMBA, H.anca, 0, 0];
   const SNODO_BRACCIO = (lato) => [lato * OSC_BRACCIO, H.spalla, 0, 0];
   P.push({ geo: solido([
-    // tunica: orlo aperto e un poco svasato attorno alle cosce
-    { y: 0.765, rx: 0.162, rz: 0.124 }, { y: 0.84, rx: 0.152, rz: 0.114 }, { y: 0.95, rx: 0.152, rz: 0.114 },
-    { y: 1.07, rx: 0.136, rz: 0.104 }, { y: 1.20, rx: 0.15, rz: 0.112 }, { y: 1.32, rx: 0.17, rz: 0.116 },
+    // tunica larga (segnalazione dell'utente, 10/12/2026: il busto stretto in vita lasciava uscire le gambe): niente
+    // vita, un tronco di cono svasato fino a metà coscia che copre l'attacco delle gambe (fuori ~0,18 m dal centro)
+    { y: 0.68, rx: 0.218, rz: 0.158 }, { y: 0.75, rx: 0.212, rz: 0.152 }, { y: 0.84, rx: 0.202, rz: 0.144 },
+    { y: 0.95, rx: 0.188, rz: 0.134 }, { y: 1.07, rx: 0.172, rz: 0.124 }, { y: 1.20, rx: 0.166, rz: 0.118 }, { y: 1.32, rx: 0.172, rz: 0.116 },
     { y: 1.385, rx: 0.198, rz: 0.11 }, { y: 1.425, rx: 0.16, rz: 0.095 }, { y: 1.447, rx: 0.092, rz: 0.07 },
     // collo, mento, cranio (le misure della testa di prima: la capigliatura ci si appoggia uguale)
     { y: 1.47, rx: 0.05, rz: 0.052 }, { y: 1.50, rx: 0.047, rz: 0.049 },
   ].reverse(), 9, { sopra: 1.51, sotto: null }, (x, y, z) => {
     const lato = x >= 0 ? 1 : -1;
     if (y < 0.88) {                         // orlo: segue le cosce, davanti più che dietro
-      const k = ss(0.87, 0.76, y) * (0.25 + 0.4 * ss(-0.05, 0.06, z)) * Math.min(1, Math.abs(x) / 0.08);
+      const k = ss(0.88, 0.70, y) * (0.25 + 0.4 * ss(-0.05, 0.06, z)) * Math.min(1, Math.abs(x) / 0.08);
       return { snodo: ANCA_GAMBA(lato), peso: k, tinta: T_VESTE };
     }
     if (y > 1.28 && y < 1.44 && Math.abs(x) > 0.12) {   // spalla: un poco col braccio
@@ -367,7 +368,7 @@ function pezziDelCorpo() {
   insieme = ATTREZZI.gerla;
   {
     const g = new THREE.CylinderGeometry(0.23, 0.15, 0.56, 8);
-    metti(g.rotateX(-0.12).translate(0, 1.14, -0.27), FERMO, T_VIMINI);
+    metti(g.rotateX(-0.12).translate(0, 1.14, -0.29), FERMO, T_VIMINI);   // dietro la tunica larga
   }
   insieme = 0;
 
