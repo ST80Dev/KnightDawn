@@ -746,7 +746,6 @@ export function* createMonasteroAPezzi(suolo, luogo, ox, oz, carta) {
   function segnaLotto(c, f, largo, fondo, attorno = 2.5) {
     const L = { c, s: [-f[1], f[0]], f, a: largo / 2, b: fondo / 2 };
     lotti.push(L);
-    if (e.casa === 'rurale') rurali.push(L);
     forme.push({ ...L, a: largo / 2 + attorno, b: fondo / 2 + attorno });
     return L;
   }
