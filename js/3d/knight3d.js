@@ -110,8 +110,8 @@ const COL = {
  * Abiti per rango (docs/GRAFICA_3D.md, «Aspetto del cavaliere per livello»; teste decise con l'utente il 2/12/2026). Un
  * abito per ognuno dei sette ranghi (js/knight.js, RANGHI), stessi snodi e misure del corpo. Il corpo cresce di pezzi:
  * stoffa → giaco → maglia e sopravveste → gambe di piastra → braccia e spallacci → gorgiera. La testa dice il rango:
- * - garzone: testa nuda, capelli e barba; tunica di lana, niente armi;
- * - scudiero: cappello di ferro a tesa larga, viso scoperto; giaco imbottito, spada corta, scudo tondo;
+ * - garzone: testa nuda, capelli, niente barba (ha 14 anni); tunica di lana, niente armi;
+ * - scudiero (appena investito, niente barba): cappello di ferro a tesa larga, viso scoperto; giaco imbottito, spada corta, scudo tondo;
  * - errante: camaglio di maglia aperto sul viso e cervelliera; maglia e sopravveste, spada, scudo, mantello, speroni;
  * - esperto: bacinetto aperto a punta con nasale, camaglio; in più gambe di piastra;
  * - maestro: bacinetto con la visiera alzata, barba brizzolata; in più braccia di piastra e spallacci;
@@ -471,6 +471,7 @@ function testaConViso(m, { barba = m.capelli, capelli = true } = {}) {
   naso.position.set(0, 0.165, 0.103);
   g.add(naso);
   // barba: la metà davanti di una fascia di sfera attorno alla mascella, più il mento e i baffi
+  if (barba) {
   const b = new THREE.Mesh(new THREE.SphereGeometry(0.101, 12, 5, 0, Math.PI, Math.PI * 0.56, Math.PI * 0.3), barba);
   b.scale.set(0.95, 1.12, 1.02);
   b.position.set(0, 0.172, 0.01);
@@ -480,6 +481,7 @@ function testaConViso(m, { barba = m.capelli, capelli = true } = {}) {
   mento.position.set(0, 0.085, 0.08);
   g.add(mento);
   g.add(box(0.056, 0.012, 0.014, barba, 0, 0.143, 0.104));                         // baffi
+  }
   if (capelli) {
     // calotta dei capelli inclinata all'indietro (la fronte resta scoperta) e la nuca
     const c = cupola(0.104, 0.42, m.capelli, 14, 6);
@@ -558,7 +560,7 @@ function testaPerAbito(m, abito) {
   }
   g.scale.setScalar(TESTA_VISO);             // testa con viso un po' più grande: si legge da lontano
   const scoperto = abito === 'garzone';
-  g.add(testaConViso(m, { barba: abito === 'maestro' ? m.grigio : m.capelli, capelli: scoperto || abito === 'scudiero' }));
+  g.add(testaConViso(m, { barba: abito === 'maestro' ? m.grigio : abito === 'garzone' || abito === 'scudiero' ? null : m.capelli, capelli: scoperto || abito === 'scudiero' }));
   if (abito === 'scudiero') {
     // cappello di ferro a tesa larga (da fante)
     g.add(posa(cupola(0.112, 0.46, m.acciaio, 16, 5), 0, 0.188, 0));
@@ -1205,7 +1207,7 @@ function buildCorpoUnico(abito) {
     const coloreTesta = (x, y, z, f) => {
         const c = K.pelleOmbra.clone().lerp(K.pelle, ss(T + 0.03, T + 0.09, y));
       const barba = (1 - ss(T + 0.13, T + 0.165, y)) * ss(T + 0.055, T + 0.085, y) * ss(-0.45, 0.1, f);
-      c.lerp(K.barba, barba);
+      if (liv > 1) c.lerp(K.barba, barba);                // Garzone (14 anni) e Scudiero (appena investito): niente barba (richiesta dell'utente, 10/12/2026)
       const nuca = ss(0.0, 0.5, -f) * ss(T + 0.04, T + 0.13, y);               // dietro: fin sotto le orecchie, sfumati
       const lati = ss(T + 0.2, T + 0.235, y) * (1 - ss(0.35, 0.65, f));         // ai lati, sopra le orecchie
       const capo = ss(T + 0.245, T + 0.268, y);                                 // sopra l'attaccatura, anche davanti
@@ -1222,7 +1224,7 @@ function buildCorpoUnico(abito) {
       B.ellissoide([sx * 0.031, T + 0.198, 0.093 * PROFONDITA], [0.016, 0.01, 0.01], { seg: 8, anelli: 4, peso: pTesta, colore: () => K.occhi });
       B.ellissoide([sx * 0.032, T + 0.217, 0.097 * PROFONDITA], [0.022, 0.007, 0.009], { seg: 8, anelli: 3, peso: pTesta, colore: () => K.barba });
     }
-    B.ellissoide([0, T + 0.149, 0.101 * PROFONDITA], [0.034, 0.008, 0.012], { seg: 10, anelli: 3, peso: pTesta, colore: () => K.barba });   // baffi
+    if (liv > 1) B.ellissoide([0, T + 0.149, 0.101 * PROFONDITA], [0.034, 0.008, 0.012], { seg: 10, anelli: 3, peso: pTesta, colore: () => K.barba });   // baffi
     B.ellissoide([0, T + 0.127, 0.104 * PROFONDITA], [0.021, 0.0055, 0.009], { seg: 10, anelli: 3, peso: pTesta, colore: () => C('#8c4537') });   // bocca
     // Chioma media (collaudo dell'utente, 4/12/2026): un guscio sopra il cranio che copre orecchie e nuca fino alla
     // mascella, aperto sul viso. Il Garzone a capo scoperto la porta tutta; sotto il cappello di ferro (Scudiero) e
