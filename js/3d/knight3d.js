@@ -1228,15 +1228,30 @@ function buildCorpoUnico(abito) {
     // mascella, aperto sul viso. Il Garzone a capo scoperto la porta tutta; sotto il cappello di ferro (Scudiero) e
     // l'elmo col nasale (Errante) restano solo le ciocche alla nuca e sopra le orecchie, sotto il bordo.
     const sopra = liv === 0 ? Infinity : T + 0.222;
-    const chioma = testaAnelli.filter((a) => a.y >= T + 0.12 && a.y <= sopra)
-      .map((a) => ({ ...a, rx: a.rx + 0.014, zf: a.zf + 0.01, zb: a.zb + 0.018, cz: -0.004 }));
-    chioma.push({ y: T + 0.095, rx: 0.088, zf: 0.07, zb: 0.098, cz: -0.006 });   // punte, appena svasate, alla mascella
-    if (liv > 0) chioma.unshift({ y: sopra, rx: 0.09, zf: 0.08, zb: 0.1 });
+    let chioma;
+    if (liv === 0) {
+      // Garzone (collaudo dell'utente, 10/12/2026: «piatto sopra e dritto di lato»): cupola tonda sopra il cranio, più
+      // piena sulla nuca, lati che rientrano verso il basso seguendo la testa; le punte finiscono sopra la mascella.
+      chioma = [
+        { y: T + 0.304, rx: 0.022, zf: 0.024, zb: 0.032 }, { y: T + 0.297, rx: 0.058, zf: 0.064, zb: 0.074 },
+        { y: T + 0.284, rx: 0.083, zf: 0.09, zb: 0.1 }, { y: T + 0.264, rx: 0.098, zf: 0.105, zb: 0.114 },
+        { y: T + 0.238, rx: 0.102, zf: 0.108, zb: 0.12 }, { y: T + 0.208, rx: 0.1, zf: 0.108, zb: 0.118 },
+        { y: T + 0.178, rx: 0.095, zf: 0.1, zb: 0.112 }, { y: T + 0.148, rx: 0.088, zf: 0.09, zb: 0.104 },
+        { y: T + 0.124, rx: 0.081, zf: 0.08, zb: 0.096 },
+      ].map((a) => ({ ...a, zf: a.zf * PROFONDITA, zb: a.zb * PROFONDITA, cz: -0.004 }));
+    } else {
+      chioma = testaAnelli.filter((a) => a.y >= T + 0.12 && a.y <= sopra)
+        .map((a) => ({ ...a, rx: a.rx + 0.014, zf: a.zf + 0.01, zb: a.zb + 0.018, cz: -0.004 }));
+      chioma.push({ y: T + 0.095, rx: 0.088, zf: 0.07, zb: 0.098, cz: -0.006 });   // punte, appena svasate, alla mascella
+      chioma.unshift({ y: sopra, rx: 0.09, zf: 0.08, zb: 0.1 });
+    }
     // Ciocche (richiesta dell'utente, 10/12/2026: «un caschetto rigido, un tappo»): verso il basso cinque lobi che
     // sporgono e scendono sulla nuca e ai lati oltre le orecchie; toni appena diversi fra una ciocca e l'altra.
     const lobo = (t) => Math.max(0, Math.sin(t * 5 + 0.4)) ** 1.5;
     B.solido(chioma.sort((a, b) => b.y - a.y), { seg: 20, aperto: liv === 0 ? 'sotto' : true, peso: pTesta,
-      forma: (t, y, ultimo) => ({ k: 1 + 0.1 * lobo(t) * ss(T + 0.2, T + 0.1, y), dy: ultimo ? -0.035 * lobo(t) : 0 }),
+      // ciocche: sporgono di più verso il basso, le punte scendono in lobi irregolari; in cima un'onda leggera
+      forma: (t, y, ultimo) => ({ k: 1 + 0.13 * lobo(t) * ss(T + 0.24, T + 0.13, y) + 0.025 * Math.sin(t * 7 + 0.9) * ss(T + 0.2, T + 0.27, y),
+        dy: ultimo ? -0.04 * lobo(t) - 0.01 * Math.max(0, -Math.sin(t)) : 0 }),
       colore: (x, y, z) => K.capelli.clone().multiplyScalar((0.82 + 0.25 * ss(T + 0.1, T + 0.25, y))
         * (0.9 + 0.18 * (0.5 + 0.5 * Math.sin(Math.atan2(x, z) * 7 + 1.1)))),
       // il viso resta scoperto: sotto l'attaccatura davanti; coi copricapi solo nuca e lati dietro le orecchie
