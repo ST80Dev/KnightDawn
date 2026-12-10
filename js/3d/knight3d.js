@@ -900,7 +900,7 @@ function creaCostruttore() {
     return pos.length / 3 - 1;
   };
   /** Solido di anelli; chiude sopra e sotto con un vertice al centro (cappe). `aperto`: senza cappe (gonne). */
-  function solido(anelli, { seg = 16, peso, colore, aperto = false, pavimento = -Infinity, buco = null }) {
+  function solido(anelli, { seg = 16, peso, colore, aperto = false, pavimento = -Infinity, buco = null, forma = null }) {
     const righe = [];
     for (const a of anelli) {
       const riga = [];
@@ -911,7 +911,9 @@ function creaCostruttore() {
         const ex = Math.sign(c) * Math.abs(c) ** (2 / n), ez = Math.sign(s) * Math.abs(s) ** (2 / n);
         // zf/zb: profilo davanti e dietro separati (testa: mento avanti, nuca continua col collo)
         const rz = a.zf !== undefined ? (s >= 0 ? a.zf : a.zb) : a.rz;
-        const x = (a.cx ?? 0) + a.rx * ex, z = (a.cz ?? 0) + rz * ez, y = Math.max(pavimento, a.y);
+        // forma(angolo, y, ultimo anello): raggio × k e quota + dy (le ciocche dei capelli)
+        const fo = forma ? forma(t, a.y, a === anelli[anelli.length - 1]) : null;
+        const x = (a.cx ?? 0) + a.rx * ex * (fo?.k ?? 1), z = (a.cz ?? 0) + rz * ez * (fo?.k ?? 1), y = Math.max(pavimento, a.y + (fo?.dy ?? 0));
         riga.push(aggiungiVertice(x, y, z, peso(x, y, z), colore(x, y, z, s)));
       }
       righe.push(riga);
@@ -1230,10 +1232,21 @@ function buildCorpoUnico(abito) {
       .map((a) => ({ ...a, rx: a.rx + 0.014, zf: a.zf + 0.01, zb: a.zb + 0.018, cz: -0.004 }));
     chioma.push({ y: T + 0.095, rx: 0.088, zf: 0.07, zb: 0.098, cz: -0.006 });   // punte, appena svasate, alla mascella
     if (liv > 0) chioma.unshift({ y: sopra, rx: 0.09, zf: 0.08, zb: 0.1 });
+    // Ciocche (richiesta dell'utente, 10/12/2026: «un caschetto rigido, un tappo»): verso il basso cinque lobi che
+    // sporgono e scendono sulla nuca e ai lati oltre le orecchie; toni appena diversi fra una ciocca e l'altra.
+    const lobo = (t) => Math.max(0, Math.sin(t * 5 + 0.4)) ** 1.5;
     B.solido(chioma.sort((a, b) => b.y - a.y), { seg: 20, aperto: liv === 0 ? 'sotto' : true, peso: pTesta,
-      colore: (x, y) => K.capelli.clone().multiplyScalar(0.82 + 0.25 * ss(T + 0.1, T + 0.25, y)),
+      forma: (t, y, ultimo) => ({ k: 1 + 0.1 * lobo(t) * ss(T + 0.2, T + 0.1, y), dy: ultimo ? -0.035 * lobo(t) : 0 }),
+      colore: (x, y, z) => K.capelli.clone().multiplyScalar((0.82 + 0.25 * ss(T + 0.1, T + 0.25, y))
+        * (0.9 + 0.18 * (0.5 + 0.5 * Math.sin(Math.atan2(x, z) * 7 + 1.1)))),
       // il viso resta scoperto: sotto l'attaccatura davanti; coi copricapi solo nuca e lati dietro le orecchie
       buco: (y, f) => (liv === 0 ? f > 0.28 && y < T + 0.243 : f > -0.15) });
+    if (liv === 0) {                                      // ciuffo sulla fronte, un poco di lato
+      B.ellissoide([0.022, T + 0.252, 0.082 * PROFONDITA], [0.048, 0.02, 0.03], { seg: 10, anelli: 4, peso: pTesta,
+        colore: () => K.capelli.clone().multiplyScalar(1.05) });
+      B.ellissoide([-0.03, T + 0.247, 0.078 * PROFONDITA], [0.03, 0.016, 0.024], { seg: 8, anelli: 3, peso: pTesta,
+        colore: () => K.capelli.clone().multiplyScalar(0.92) });
+    }
   }
 
   // ── Camaglio di maglia (Esperto, Maestro): dalle spalle alla cima del capo, aperto sul viso; sulle spalle a filo

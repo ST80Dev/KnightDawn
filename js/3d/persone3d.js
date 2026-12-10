@@ -81,12 +81,19 @@ const T_BARBA = [0, 0, 0, 7];
 const COL_OCCHI = '#241a14';
 const T_BOCCA = [0, 0, 0, 8];
 const COL_BOCCA = '#7c3b30';
+// Quante portano la tunica lunga, per ruolo (il resto il farsetto corto): più lunghe fra contadini, chierici e donne,
+// più corte fra artigiani e armati; sempre a caso (richiesta dell'utente, 10/12/2026).
+const LUNGA = { contadino: 0.7, contadina: 0.8, popolana: 0.85, frate: 0.95, chierico: 0.95, monaco: 0.95, pellegrino: 0.8,
+  guaritore: 0.7, mercante: 0.6, notaio: 0.8, popolano: 0.5, bambino: 0.45, oste: 0.4, stalliere: 0.3, fabbro: 0.2,
+  armaiolo: 0.25, maestroArmi: 0.2, guardia: 0.2, soldato: 0.2, brigante: 0.35 };
 const COL_VIMINI = '#8a6a3c';
 const COL_FELTRO = '#4a3a2c';
 // Insiemi di pezzi che si chiudono in un punto per chi non li porta (aSetPeso): 1 elmo e lancia (guardia, iRuolo.z),
 // 2 zappa in spalla (contadino), 3 bordone e cappello a tesa larga (pellegrino), 4 gerla sulla schiena (venditore).
 // Gli insiemi 2–4 li sceglie iRuolo.w (uno solo per persona). Usati dai viandanti delle strade (js/3d/carri3d.js).
 export const ATTREZZI = { zappa: 2, pellegrino: 3, gerla: 4 };
+// 5: falda della tunica lunga (iRuolo.z, bit 4); chi porta la corta la chiude in un punto.
+const TUNICA = 5;
 const COL_ACCIAIO = '#8e949b';
 const COL_LEGNO = '#6b5236';
 
@@ -124,9 +131,14 @@ function capigliatura(R, SEG = 14, ANELLI = 5) {
       const s = Math.sin(fi), c = Math.cos(fi);
       // sotto l'equatore il guscio rientra verso la nuca e la mascella (aderente, non una scodella staccata dietro) e
       // le punte sono appena mosse (collaudo, 5/12/2026)
-      const k = (c < 0 ? 1 - 0.36 * -c : 1) * (1 + 0.035 * Math.max(0, -c) * Math.sin(th * 7));
-      pos.push(R * s * sx * k, R * c, R * s * cz * k);
-      nrm.push(s * sx, c, s * cz);             // normali della sfera: il guscio resta liscio
+      // Ciocche (richiesta dell'utente, 10/12/2026: «un caschetto rigido»): verso il bordo cinque lobi che sporgono e
+      // scendono di più (contorno irregolare, la nuca e i lati oltre le orecchie), più marcati sulla frangia.
+      const t = j / ANELLI, lobo = Math.max(0, Math.sin(th * 5 + 0.7)) ** 1.5;
+      const giu = t === 1 ? lobo * (0.16 + 0.1 * av) : 0;
+      const fj = fi + giu, sj = Math.sin(fj), cj = Math.cos(fj);
+      const k = (cj < 0 ? 1 - 0.36 * -cj : 1) * (1 + 0.035 * Math.max(0, -cj) * Math.sin(th * 7)) * (1 + 0.07 * lobo * t * t);
+      pos.push(R * sj * sx * k, R * cj, R * sj * cz * k);
+      nrm.push(sj * sx, cj, sj * cz);          // normali della sfera: il guscio resta liscio
     }
   }
   for (let i = 0; i < SEG; i++) {
@@ -223,15 +235,11 @@ function pezziDelCorpo() {
   const ss = (a0, a1, v) => { const t = Math.min(1, Math.max(0, (v - a0) / (a1 - a0))); return t * t * (3 - 2 * t); };
   const ANCA_GAMBA = (lato) => [lato * OSC_GAMBA, H.anca, 0, 0];
   const SNODO_BRACCIO = (lato) => [lato * OSC_BRACCIO, H.spalla, 0, 0];
-  P.push({ geo: solido([
-    // tunica larga (segnalazione dell'utente, 10/12/2026: il busto stretto in vita lasciava uscire le gambe): niente
-    // vita, un tronco di cono svasato fino a metà coscia che copre l'attacco delle gambe (fuori ~0,18 m dal centro)
-    { y: 0.68, rx: 0.218, rz: 0.158 }, { y: 0.75, rx: 0.212, rz: 0.152 }, { y: 0.84, rx: 0.202, rz: 0.144 },
-    { y: 0.95, rx: 0.188, rz: 0.134 }, { y: 1.07, rx: 0.172, rz: 0.124 }, { y: 1.20, rx: 0.166, rz: 0.118 }, { y: 1.32, rx: 0.172, rz: 0.116 },
-    { y: 1.385, rx: 0.198, rz: 0.11 }, { y: 1.425, rx: 0.16, rz: 0.095 }, { y: 1.447, rx: 0.092, rz: 0.07 },
-    // collo, mento, cranio (le misure della testa di prima: la capigliatura ci si appoggia uguale)
-    { y: 1.47, rx: 0.05, rz: 0.052 }, { y: 1.50, rx: 0.047, rz: 0.049 },
-  ].reverse(), 9, { sopra: 1.51, sotto: null }, (x, y, z) => {
+  // Veste (segnalazione dell'utente, 10/12/2026: il busto stretto in vita lasciava uscire le gambe): mai più stretta in
+  // vita delle gambe (fuori ~0,18 m dal centro). Due varianti nella stessa geometria: corta (farsetto svasato che
+  // finisce ai fianchi, a 0,84 m, largo in fondo) e lunga (tunica fino a metà coscia): la falda sotto i fianchi è
+  // l'insieme TUNICA, che lo shader chiude in un punto per chi porta la corta (iRuolo.z, bit 4).
+  const veste = (x, y, z) => {
     const lato = x >= 0 ? 1 : -1;
     if (y < 0.88) {                         // orlo: segue le cosce, davanti più che dietro
       const k = ss(0.88, 0.70, y) * (0.25 + 0.4 * ss(-0.05, 0.06, z)) * Math.min(1, Math.abs(x) / 0.08);
@@ -241,7 +249,17 @@ function pezziDelCorpo() {
       return { snodo: SNODO_BRACCIO(lato), peso: 0.4 * ss(0.12, 0.18, Math.abs(x)), tinta: T_VESTE };
     }
     return { snodo: FERMO, peso: 1, tinta: y > 1.452 ? T_PELLE : T_VESTE };
-  }) });
+  };
+  P.push({ geo: solido([
+    { y: 0.84, rx: 0.202, rz: 0.144 },
+    { y: 0.95, rx: 0.188, rz: 0.134 }, { y: 1.07, rx: 0.172, rz: 0.124 }, { y: 1.20, rx: 0.166, rz: 0.118 }, { y: 1.32, rx: 0.172, rz: 0.116 },
+    { y: 1.385, rx: 0.198, rz: 0.11 }, { y: 1.425, rx: 0.16, rz: 0.095 }, { y: 1.447, rx: 0.092, rz: 0.07 },
+    // collo, mento, cranio (le misure della testa di prima: la capigliatura ci si appoggia uguale)
+    { y: 1.47, rx: 0.05, rz: 0.052 }, { y: 1.50, rx: 0.047, rz: 0.049 },
+  ].reverse(), 9, { sopra: 1.51, sotto: null }, veste) });
+  P.push({ set: TUNICA, geo: solido([
+    { y: 0.68, rx: 0.218, rz: 0.158 }, { y: 0.75, rx: 0.212, rz: 0.152 }, { y: 0.84, rx: 0.202, rz: 0.144 },
+  ].reverse(), 9, { sopra: null, sotto: null }, veste) });
 
   // Testa: solido a 12 spicchi. Il volto (deciso dal cardine il 5/12/2026: i soli colori dei vertici non si leggevano)
   // ha pochi triangoli veri: occhi, arcata delle sopracciglia, naso sporgente, bocca; la barba resta nei colori dei
@@ -289,7 +307,8 @@ function pezziDelCorpo() {
   const capelli = capigliatura(0.113, 12, 6);
   capelli.scale(1.06, 1.07, 1.05);
   capelli.translate(0, H.testa, -0.002);
-  metti(capelli, FERMO, T_CAPELLI);
+  // toni delle ciocche: strisce appena più chiare e più scure attorno al capo (stesso colore della persona)
+  metti(capelli, FERMO, (x, y, z) => [0, 0, 0.86 + 0.2 * (0.5 + 0.5 * Math.sin(Math.atan2(x, z) * 7 + 1.3)), 0]);
 
   for (const lato of [-1, 1]) {
     // ── Gamba: dall'interno del bacino al collo del piede; anca e ginocchio sfumati ──
@@ -395,7 +414,8 @@ function geometriaPersona() {
         setPeso[i + k] = 2 * (p.set ?? 0) + a.aPeso.array[k];
       } else {
         snodo.set(p.snodo, (i + k) * 4);
-        tinta.set(p.tinta, (i + k) * 4);
+        // tinta fissa, o funzione del punto (le ciocche dei capelli: toni appena diversi)
+        tinta.set(typeof p.tinta === 'function' ? p.tinta(a.position.array[k * 3], a.position.array[k * 3 + 1], a.position.array[k * 3 + 2]) : p.tinta, (i + k) * 4);
         setPeso[i + k] = 2 * p.set + 1;
       }
     }
@@ -456,8 +476,8 @@ function innesta(shader) {
     // Le tinte: un peso sotto 1 sulla veste scurisce senza aggiungere un vestito a parte (calzoni, scarpe).
     .replace('#include <color_vertex>', `
       vec3 kdTinta = aTinta.x * iVeste + aTinta.y * iPelle + aTinta.z * iCapelli;
-      // iRuolo.z = guardia (0/1) + 2 × barba (0/1)
-      float kdBarba = step(1.5, iRuolo.z);
+      // iRuolo.z = guardia (0/1) + 2 × barba (0/1) + 4 × tunica lunga (0/1)
+      float kdBarba = step(1.5, iRuolo.z - 4.0 * step(3.5, iRuolo.z));
       if (aTinta.w > 0.5) kdTinta = aTinta.w < 1.5 ? vec3(${tinta(COL_ACCIAIO)}) : aTinta.w < 2.5 ? vec3(${tinta(COL_LEGNO)})
         : aTinta.w < 3.5 ? vec3(${tinta(COL_VIMINI)}) : aTinta.w < 4.5 ? vec3(${tinta(COL_FELTRO)})
         : aTinta.w < 5.5 ? vec3(${tinta(COL_OCCHI)}) : aTinta.w < 6.5 ? iCapelli * 0.8
@@ -523,7 +543,9 @@ function innesta(shader) {
         transformed = vec3(0.0, KD_TESTA_Y, 0.0) + d;
       }
       // Elmo e lancia: chi non è una guardia li chiude in un punto (triangoli degeneri, zero pixel); così gli attrezzi.
-      float kdVedi = kdSet < 1.5 ? iRuolo.z - 2.0 * step(1.5, iRuolo.z) : (abs(kdSet - iRuolo.w) < 0.5 ? 1.0 : 0.0);
+      float kdLunga = step(3.5, iRuolo.z), kdDota = iRuolo.z - 4.0 * kdLunga;
+      float kdVedi = kdSet < 1.5 ? kdDota - 2.0 * step(1.5, kdDota) : kdSet > ${TUNICA - 0.5} ? kdLunga
+        : (abs(kdSet - iRuolo.w) < 0.5 ? 1.0 : 0.0);
       if (kdSet > 0.5) transformed = mix(vec3(0.0, 1.0, 0.0), transformed, kdVedi);
       transformed.y -= kdCaduta * (1.0 - iRuolo.x);`);                          // il corpo scende a gambe aperte
 }
@@ -608,7 +630,7 @@ export function creaPersone() {
       lung,
       vol,
       // guardia (elmo e lancia) + 2 × barba: un adulto su due circa la porta; i calvi più spesso
-      dota: (guardia ? 1 : 0) + (!bambino && r() < (calvo ? 0.7 : 0.45) ? 2 : 0),
+      dota: (guardia ? 1 : 0) + (!bambino && r() < (calvo ? 0.7 : 0.45) ? 2 : 0) + (r() < (LUNGA[ruolo] ?? 0.5) ? 4 : 0),
       attrezzo: ATTREZZI[attrezzo] ?? 0,
       posa: posa ?? [0, 0],
       fase: r() * Math.PI * 2,
