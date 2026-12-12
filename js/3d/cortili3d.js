@@ -72,13 +72,50 @@ export function postiDaiLotti(lotti, rurali, rnd) {
 }
 
 /**
+ * Punti dentro i cortili recintati (villaggio3d.js, cortili di EDIFICI): { c, s, f, a, b, varco, casa } in locale, a, b
+ * già 0,4 m dentro il recinto; lati 0 −b, 1 +a, 2 +b, 3 −a; `varco` = lato aperto. Lungo i lati chiusi 'muro' (normale
+ * verso dentro), i 4 'cantone', e il mezzo 'cortile' (uno o due, se il cortile è lungo).
+ */
+export function postiDaiCortili(cortili, rnd) {
+  const M = CORTILI.muro, posti = [];
+  for (const K of cortili) {
+    const { c, s, f, a, b, casa } = K;
+    const lati = [[[f[0], f[1]], s, a, -b], [[-s[0], -s[1]], f, b, a], [[-f[0], -f[1]], s, a, b], [[s[0], s[1]], f, b, -a]];
+    lati.forEach(([n, t, lungo, d], i) => {
+      if (i === K.varco) return;
+      const base = [c[0] + (i % 2 ? s[0] : f[0]) * d, c[1] + (i % 2 ? s[1] : f[1]) * d];
+      const k = Math.max(1, Math.floor((2 * lungo - 1) / M.passo));
+      for (let j = 0; j < k; j++) {
+        const x = -lungo + 0.5 + (j + 0.5) * ((2 * lungo - 1) / k), dd = 0.3 + rnd() * 0.2;
+        posti.push({ u: base[0] + t[0] * x + n[0] * dd, v: base[1] + t[1] * x + n[1] * dd, fu: n[0], fv: n[1], tipo: 'muro', spazio: 0.8, casa });
+      }
+    });
+    for (const i of [-1, 1]) for (const j of [-1, 1]) {
+      const u = c[0] + s[0] * (a - 0.5) * i + f[0] * (b - 0.5) * j, v = c[1] + s[1] * (a - 0.5) * i + f[1] * (b - 0.5) * j;
+      const l = Math.hypot(c[0] - u, c[1] - v) || 1;
+      posti.push({ u, v, fu: (c[0] - u) / l, fv: (c[1] - v) / l, tipo: 'cantone', spazio: 0.9, casa });
+    }
+    const lungo = a > b ? s : f, L = Math.max(a, b);
+    const n = L > 3.5 ? 2 : 1;
+    for (let i = 0; i < n; i++) {
+      const x = n === 1 ? 0 : (i ? 1 : -1) * L * 0.45;
+      posti.push({ u: c[0] + lungo[0] * x, v: c[1] + lungo[1] * x, fu: f[0], fv: f[1], tipo: 'cortile', spazio: Math.min(a, b) - 0.6, casa, recintato: true });
+    }
+  }
+  return posti;
+}
+
+/**
  * Arreda il villaggio. `kit`: il kit degli edifici (prima di chiudi). `o`: { posti?, lotti, rurali, libero(u, v) → m
  * dall'ingombro più vicino (case, aie, vie, piazza), quota(u, v), ox, oz (centro nel blocco), ovile }. Restituisce
  * { animali: THREE.Object3D | null, conta }.
  */
 export function arredaVillaggio(kit, o) {
   const rnd = kit.rnd, { quota } = o;
-  const posti = o.posti ?? postiDaiLotti(o.lotti, o.rurali ?? [], rnd);
+  // Punti: dai cortili recintati dove ci sono, per le altre case da retro e fianchi.
+  const conCortile = new Set((o.cortili ?? []).map((K) => K.casa));
+  const posti = o.posti ?? [...postiDaiCortili(o.cortili ?? [], rnd),
+    ...postiDaiLotti(o.lotti, o.rurali ?? [], rnd).filter((p) => !conCortile.has(p.casa))];
   const presi = [];                                 // { u, v, r } già occupati da qui
   // Contro il muro basta non toccare altro (la casa è dietro); nel cortile serve lo spazio dell'oggetto.
   const liberoQui = (u, v, r, muro = false) => o.libero(u, v) >= (muro ? 0.35 : r * 0.6)
@@ -123,16 +160,20 @@ export function arredaVillaggio(kit, o) {
     const fatto = cortiliFatti.get(P.casa) || {};
     let k = scegli(CORTILI.nelCortile);
     if (k === 'pollaio' && fatto.pollaio) k = 'letamaio';
+    // Tettoie e pagliai restano fuori dai cortili recintati (il kit non li mette sui lotti prenotati).
+    if (P.recintato && (k === 'pagliaio' || k === 'tettoia')) k = fatto.pollaio ? 'carretto' : 'pollaio';
     if (!k) continue;
-    const r = k === 'carretto' ? 2 : k === 'pagliaio' ? 2.2 : k === 'tettoia' ? 2.6 : 1.4;
-    if (!liberoQui(u, v, r)) continue;
+    const r = Math.min(k === 'carretto' ? 2 : k === 'pagliaio' ? 2.2 : k === 'tettoia' ? 2.6 : 1.4, P.recintato ? P.spazio + 0.6 : Infinity);
+    if (!(P.recintato ? presi.every((p) => Math.hypot(p.u - u, p.v - v) >= p.r + r) : liberoQui(u, v, r))) continue;
     const h = quota(u, v);
     if (k === 'carretto') carretto(kit, u, v, h, rnd);
     else if (k === 'pagliaio') kit.pagliaio(u, v, h);
     else if (k === 'tettoia') kit.tettoia([u, v], [fu, fv], 3 + rnd(), 2.2, h + 2.1, h);
-    else if (k === 'pollaio') { pollaio(kit, u, v, h, fu, fv); fatto.pollaio = true; fatto.u = u; fatto.v = v; }
+    else if (k === 'pollaio') { pollaio(kit, u, v, h, fu, fv); fatto.pollaio = true; fatto.u = u; fatto.v = v; fatto.giro = P.recintato ? Math.max(1, P.spazio) : 4; }
     else if (k === 'letamaio') letamaio(kit, u, v, h, rnd);
     else if (k === 'abbeveratoio') kit.abbeveratoio(u, v, fu, fv, h);
+    // Fango attorno (suolo vivo dei villaggi, villaggio3d.js `pozzi`).
+    if ((k === 'abbeveratoio' || k === 'letamaio') && o.pozzi) o.pozzi.push([u, v]);
     cortiliFatti.set(P.casa, fatto);
     prendi(u, v, r);
     segna(k);
@@ -140,9 +181,9 @@ export function arredaVillaggio(kit, o) {
 
   // Animali: galline attorno ai pollai (o nei cortili), maiale e capre nell'aia, il cane vicino a una casa.
   const A = CORTILI.animali, cortili = posti.filter((p) => p.tipo === 'cortile');
-  const metti = (tipo, u, v, giro = 0) => {
-    for (let t = 0; t < 6; t++) {
-      const a = rnd() * Math.PI * 2, d = giro * rnd();
+  const metti = (tipo, u, v, giro = 0, da = 0) => {
+    for (let t = 0; t < 8; t++) {
+      const a = rnd() * Math.PI * 2, d = da + giro * rnd();
       const pu = u + Math.cos(a) * d, pv = v + Math.sin(a) * d;
       if (o.libero(pu, pv) < 0.4 || !presi.every((p) => Math.hypot(p.u - pu, p.v - pv) >= p.r)) continue;
       animaliQui.push({ tipo, x: o.ox + pu, z: o.oz + pv, y: quota(pu, pv), verso: rnd() * Math.PI * 2, fase: rnd() * 10 });
@@ -153,11 +194,12 @@ export function arredaVillaggio(kit, o) {
   for (const [casa, f] of cortiliFatti) {
     if (!f.pollaio) continue;
     const n = A.galline[0] + Math.floor(rnd() * (A.galline[1] - A.galline[0] + 1));
-    for (let i = 0; i < n; i++) metti('gallina', f.u, f.v, 4);
+    for (let i = 0; i < n; i++) metti('gallina', f.u, f.v, f.giro, 1.5);   // fuori dal pollaio (r 1,4)
   }
   for (const P of cortili) {
-    if (rnd() < A.maiale / 2) metti('maiale', P.u, P.v, 2.5);
-    if (rnd() < A.capre / 2) { const n = 1 + Math.floor(rnd() * 3); for (let i = 0; i < n; i++) metti('capra', P.u, P.v, 4); }
+    const giro = P.recintato ? Math.max(0.8, P.spazio) : 4;
+    if (rnd() < A.maiale / 2) metti('maiale', P.u, P.v, Math.min(2.5, giro));
+    if (rnd() < A.capre / 2) { const n = 1 + Math.floor(rnd() * 3); for (let i = 0; i < n; i++) metti('capra', P.u, P.v, giro); }
   }
   if (rnd() < A.cane * Math.min(3, o.lotti.length / 3)) {
     const P = posti[Math.floor(rnd() * posti.length)];

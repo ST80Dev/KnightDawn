@@ -512,6 +512,7 @@ export function* createVillaggioAPezzi(suolo, sito, ox, oz, carta, cx, cz) {
   const pozzi = [];                                       // per il fango attorno (suolo vivo)
   const rurali = [];                                      // case rurali (l'orto è nell'aia, dietro)
   const cortili = [];                                     // cortili recintati (blocco): spazio libero per VEGETAZIONE
+  const cortiliKit = [];                                  // gli stessi in locale, col lato del varco (cortili3d.js)
 
   /** Costruisce un edificio o una casa sul lotto e lo registra. */
   function costruisci(e, c, f, largo, fondo) {
@@ -564,12 +565,13 @@ export function* createVillaggioAPezzi(suolo, sito, ox, oz, carta, cx, cz) {
         const varco = K.lato === 0 ? (rnd() < 0.5 ? 1 : 3) : 2;
         kit.recintoCortile({ c: K.c, s, f: L.f, a: K.a, b: K.b }, K.recinto, casa, varco);
         cortili.push({ x: ox + K.c[0], z: oz + K.c[1], fx: L.f[0], fz: L.f[1], a: K.a - 0.4, b: K.b - 0.4, recinto: K.recinto });
+        cortiliKit.push({ c: K.c, s, f: L.f, a: K.a - 0.4, b: K.b - 0.4, varco, casa: lotti.length - 1 });   // per cortili3d.js
       }
       yield* forse();
     }
   }
   // Cortili (cortili3d.js, sessione VEGETAZIONE): oggetti attorno alle case, erba alta e ortiche, animali.
-  const cortili = arredaVillaggio(kit, { lotti, rurali, quota, ox, oz, ovile, libero: (u, v) => {
+  const arredi = arredaVillaggio(kit, { lotti, rurali, cortili: cortiliKit, pozzi, quota, ox, oz, ovile, libero: (u, v) => {
     let d = Infinity;
     for (const L of lotti) d = Math.min(d, distanzaLotto(u, v, L));
     for (const L of forme) if (!L.orto) d = Math.min(d, distanzaLotto(u, v, L));
@@ -579,8 +581,8 @@ export function* createVillaggioAPezzi(suolo, sito, ox, oz, carta, cx, cz) {
   } });
   yield;
   const r = yield* kit.chiudiAPezzi();
-  Object.assign(r.misure, misure, { cortili: cortili.conta });
-  if (cortili.animali) r.object.add(cortili.animali);
+  Object.assign(r.misure, misure, { cortili: arredi.conta });
+  if (arredi.animali) r.object.add(arredi.animali);
   if (!ovile) r.edifici.push(...porteDelleCase(r.misure.piante, (u, v) => [ox + u, oz + v]));
   // ─── Suolo: terra battuta del nucleo, strade, piazzetta ───
   const distForme = (u, v) => {
