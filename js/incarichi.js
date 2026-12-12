@@ -87,7 +87,7 @@ const Incarichi = {
   espInAttesa: 0,
 
   ESITI_SCONTRO: ['vittoria', 'sconfitta', 'fuga', 'resa', 'stallo', 'morte'],
-  RUOLI_PORTA: ['stalla', 'taverna', 'mercato', 'saladarmi', 'commissioni', 'cappella', 'guaritore', 'palazzo'],
+  RUOLI_PORTA: ['stalla', 'taverna', 'mercato', 'saladarmi', 'commissioni', 'cappella', 'guaritore', 'palazzo', 'mulino'],
   // Limiti per un incarico intero, su qualunque strada (verificati in Node). Dopo l'investitura oro ed Esperienza
   // crescono col rischio: più rischio, più paga.
   LIMITI: {

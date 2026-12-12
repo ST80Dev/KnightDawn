@@ -419,6 +419,14 @@ Events.register({
         'Poi giù, con la farina calda che ti scivola sulla schiena.'],
       reply: 'Lavoro da mulo, e il mugnaio lo paga da mulo: quattro monete, e la farina te la porti addosso gratis.',
     }),
+    // Un motivo per fermarsi (CASE, 13/12/2026): il pane del mugnaio per il viaggio, al prezzo del mercato (Knight.compra).
+    {
+      text: ctx => 'Comprare pane per il viaggio (' + ctx.knight.prezzo(Items.catalog['Pane e formaggio'].prezzo, 'provviste') + ' oro)',
+      prereq: ctx => !ctx.knight.zainoPieno() && ctx.knight.oro >= ctx.knight.prezzo(Items.catalog['Pane e formaggio'].prezzo, 'provviste'),
+      prereqLabel: ctx => (ctx.knight.zainoPieno() ? '(zaino pieno)' : '(servono ' + ctx.knight.prezzo(Items.catalog['Pane e formaggio'].prezzo, 'provviste') + ' oro)'),
+      effects: [ ctx => { const r = ctx.knight.compra('Pane e formaggio'); ctx.log(r.testo); }, { type: 'tempo', minuti: 10 } ],
+      reply: 'La moglie del mugnaio ti incarta una pagnotta ancora tiepida e un pezzo di formaggio. «Per la strada. Il pane di mulino non si sbriciola.»',
+    },
     { text: 'Andartene', effects: [] },
   ],
 });

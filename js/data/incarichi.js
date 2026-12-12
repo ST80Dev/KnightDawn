@@ -1269,6 +1269,38 @@ Incarichi.registra({
   fallimento: { testo: 'La ruota del mulino resta all\'asciutto.', esperienza: 2 },
 });
 
+// ─── La farina del mugnaio (alla porta del mulino; CASE, 13/12/2026: un motivo per fermarsi) ───────────────────
+Incarichi.registra({
+  id: 'errante.farina', fase: 'errante', titolo: 'La farina del mugnaio', rischio: 1, perLuogo: true,
+  requisiti: () => _giorno(),
+  offerta: {
+    dove: { porta: 'mulino', luogo: 'villaggio', sito: ['mulino'] }, chi: 'Il mugnaio', prob: 0.5, durata: 3,
+    testo: 'Il mugnaio batte le mani sul grembiule e alza una nuvola bianca. «Il mio garzone si è storto una caviglia, e al villaggio aspettano la farina da ieri. Due sacchi, non di più. Hai le spalle buone: te li pago io, e là ti danno il resto.»',
+    accetta: 'Caricarsi i sacchi',
+    voce: { chi: 'Voce di campagna', testo: 'Un mugnaio qui attorno cerca spalle buone per portare la farina al villaggio.',
+      varianti: ['{Il mugnaio|Al mulino} {cerca|cercano} qualcuno che porti {due sacchi|la farina} al villaggio: il garzone si è fatto male.'] },
+  },
+  scadenza: 24 * 60,
+  inizio: 'consegna',
+  tappe: {
+    consegna: {
+      dove: { sito: ['villaggio'], entro: 5000, max: 10000 }, ore: 'giorno', proposito: 'Portare i sacchi di farina al villaggio.',
+      titolo: 'La farina',
+      testo: 'Una donna con le maniche rimboccate ti viene incontro, il viso già sporco di crusca: è lei che fa il pane per tutti. Tasta i sacchi uno per uno, poi si ferma sull\'ultimo. «Questo è bagnato sul fondo. Il mugnaio lo sapeva?»',
+      opzioni: [
+        { text: 'Consegnare tutto e farsi pagare il dovuto', minuti: 20, effects: [{ type: 'forza', delta: -6 }], vai: 'riuscito',
+          reply: 'Brontola, ma paga. «Digli che la prossima volta il sacco bagnato se lo tiene lui.»' },
+        { text: 'Lasciarle il sacco bagnato a metà prezzo, e rimetterci del tuo', minuti: 20, effects: [{ type: 'forza', delta: -6 }], vai: 'riuscito',
+          ricompensa: { oro: 2, onore: 1, esperienza: 4 },
+          reply: 'Ti guarda sorpresa, poi ride. «Un cavaliere che fa i conti per la povera gente. Torna quando vuoi: per te il pane c\'è.»' },
+        NON_ORA,
+      ],
+    },
+  },
+  ricompensa: { oro: 4, esperienza: 4 },
+  fallimento: { testo: 'La farina non è arrivata al villaggio. Il mugnaio se ne ricorderà.', esperienza: 0 },
+});
+
 // ═══ Lotto 7 (2/12/2026): servizio del signore, due seguiti ═════════════════════════════════════════════════════════
 
 // ─── Il tributo del villaggio (servizio per il signore giurato) ──────────────

@@ -98,7 +98,7 @@ function luogoPer(def, id = 'L1') {
   const d = def.offerta ? def.offerta.dove : { luogo: 'borgo' }, q = d.luogo || 'partenza';
   const dp = d.oltre != null ? d.oltre + 1000 : 0;
   return { id, x: 0, z: 0, tipo: q === 'villaggio' ? 'villaggio' : q === 'monastero' ? 'monastero' : 'borgo',
-    partenza: q === 'partenza' || (q === 'ovunque' && dp === 0), dalPartenza: dp };
+    partenza: q === 'partenza' || (q === 'ovunque' && dp === 0), dalPartenza: dp, ...(d.sito ? { sito: d.sito[0] } : {}) };
 }
 // G4: per un'offerta legata a una notizia, il fatto giusto a 1,5 km, certo nel luogo, appena accaduto (casata A coinvolta).
 function notiziePer(def) {
@@ -646,7 +646,10 @@ async function mondi(semi) {
     const luoghi = [...carta.luoghi.filter(l => l.tipo === 'rocca' || l.tipo === 'citta').map(l => ({ id: 'l' + l.id, x: l.x, z: l.z, tipo: 'borgo', partenza: !!l.partenza })),
       ...carta.luoghi.filter(l => l.tipo === 'monastero').map(l => ({ id: 'l' + l.id, x: l.x, z: l.z, tipo: 'monastero', partenza: false })),
       ...carta.siti.filter(s => s.tipo === 'villaggio').map(s => ({ id: 's' + s.id, x: s.x, z: s.z, tipo: 'villaggio', partenza: false,
-        sito: 'villaggio', servizi: Incarichi.serviziSito(s) }))]
+        sito: 'villaggio', servizi: Incarichi.serviziSito(s) })),
+      // I mulini contano come villaggi (luogoInfo in main.js), con la sola porta del mugnaio.
+      ...carta.siti.filter(s => s.tipo === 'mulino').map(s => ({ id: 's' + s.id, x: s.x, z: s.z, tipo: 'villaggio', partenza: false,
+        sito: 'mulino', servizi: Incarichi.serviziSito(s) }))]
       .map(l => ({ ...l, dalPartenza: Math.hypot(l.x - p.x, l.z - p.z) }));
     const conti = [];
     for (const def of Object.values(Incarichi.catalogo)) {
@@ -786,7 +789,7 @@ async function mondi(semi) {
       const voce = G('vegliaConsigli')({ knight: { ...Knight, rango: 'garzone', addestramento: 1, contado: [], salute: { cur: 100, max: 100 }, forza: { cur: 100 } },
         ora: 1, mangiato: true, pastoNelloZaino: true, presenti: null, lavoro: lav.slice(0, 2).map(l => ({ ...l, nome: 'X', dove: 'qui' })) }).find(c => c.luoghi);
       if (voce && voce.luoghi.some(id => !lav.some(l => l.id === id))) err('veglia.contado', `seme ${seme}: il consiglio nomina un luogo senza lavoro`);
-      for (const l of luoghi.filter(q => q.tipo === 'villaggio')) { tot.villaggi++; if (!l.servizi.length) tot.villaggiVuoti++; }
+      for (const l of luoghi.filter(q => q.sito === 'villaggio')) { tot.villaggi++; if (!l.servizi.length) tot.villaggiVuoti++; }
       tot.lavoro.push(lav.length);
       if (lav.length < G('VEGLIA_SOGLIA_CONTADO')) avvisi.push(`seme ${seme}: nel contado (entro ${Incarichi.PRIMI.entro / 1000} km) solo ${lav.length} luoghi con un lavoro a giornata`);
       tot.primi.push(`${quanti.veglia}+${quanti.errante}`); tot.primiKm = Math.max(tot.primiKm, lontano);
