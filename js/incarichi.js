@@ -105,7 +105,7 @@ const Incarichi = {
 
   registra(def) { this.catalogo[def.id] = def; },
   def(id) { return this.catalogo[id] || null; },
-  reset() { this.attivi = []; this.chiusi = []; this.annunciati = []; this.fatti = []; this.espInAttesa = 0; },
+  reset() { this.attivi = []; this.chiusi = []; this.annunciati = []; this.fatti = []; this.espInAttesa = 0; this.spunti = []; },
   sa(fatto) { return this.fatti.includes(fatto); },
   impara(fatto) { if (fatto && !this.sa(fatto)) this.fatti.push(fatto); },
 
@@ -838,9 +838,31 @@ const Incarichi = {
     });
   },
 
+  // ─── Spunti legati a un posto (richiesta del cardine, 12/12/2026) ─────────────────────────────────────────────
+  // Una voce vera che promette qualcosa in un posto preciso lascia uno spunto su quel sito: arrivandoci, chi gestisce
+  // il posto (main.js: la grotta, apriGrotta) lo risolve una volta sola. { sito: id, chiave, giorno }.
+  spunti: [],
+  SPUNTI_CHIAVI: { 'grotta.voce': ['grotta'] },          // chiave → tipi di sito che la sanno risolvere
+  /** Lega uno spunto al sito `s` (uno per sito e chiave). Ritorna true se nuovo. */
+  spunto(s, chiave, giorno = 0) {
+    if (!s || s.id == null || !this.SPUNTI_CHIAVI[chiave] || !this.SPUNTI_CHIAVI[chiave].includes(s.tipo)) return false;
+    if (this.spunti.some(x => x.sito === s.id && x.chiave === chiave)) return false;
+    this.spunti.push({ sito: s.id, chiave, giorno });
+    return true;
+  },
+  /** Lo spunto `chiave` sul sito `id`, se c'è; con `risolvi` lo toglie. */
+  spuntoDi(id, chiave, risolvi = false) {
+    const i = this.spunti.findIndex(x => x.sito === id && x.chiave === chiave);
+    if (i < 0) return null;
+    const x = this.spunti[i];
+    if (risolvi) this.spunti.splice(i, 1);
+    return x;
+  },
+
   // ─── Salvataggio ───────────────────────────────────────────────────────────
   toJSON() {
-    return { attivi: this.attivi, chiusi: this.chiusi, annunciati: this.annunciati, fatti: this.fatti, espInAttesa: this.espInAttesa };
+    return { attivi: this.attivi, chiusi: this.chiusi, annunciati: this.annunciati, fatti: this.fatti, espInAttesa: this.espInAttesa,
+      spunti: this.spunti };
   },
   fromJSON(d) {
     d = d || {};
@@ -850,5 +872,6 @@ const Incarichi = {
     this.annunciati = Array.isArray(d.annunciati) ? d.annunciati : [];
     this.fatti = Array.isArray(d.fatti) ? d.fatti : [];
     this.espInAttesa = +d.espInAttesa || 0;
+    this.spunti = Array.isArray(d.spunti) ? d.spunti : [];
   },
 };

@@ -180,3 +180,46 @@ const Riparo = {
   /** L'animale che arriva di notte nel riparo `tipo`. */
   animale(tipo, rnd = Math.random) { const A = this.TIPI[tipo].animali; return A[Math.floor(rnd() * A.length)]; },
 };
+
+// ─── Grotte da esplorare (richiesta del cardine, 12/12/2026: «la grotta come un edificio») ────────────────────────────
+// All'imboccatura (E, o R di sera) la carta della grotta: Esplorare, Ripararsi per la notte, Andarsene. Esplorare costa
+// tempo e fiato e rende poco: il più delle volte niente, a volte qualche moneta o una cosa dimenticata, di rado un
+// animale nella tana o una brutta caduta. Una grotta frugata non rende più per `attesa` giorni (registro dei ristori,
+// Events.ristoroUsato). Uno spunto legato al
+// posto (Incarichi.spunto: una voce vera che parlava di questa grotta) rende una volta il ritrovamento migliore.
+// La carta la apre main.js (apriGrotta). [Valori decisi da Claude, DA TARARE.]
+const Grotta = {
+  P: { minuti: 120, forza: 8, attesa: 10, monete: [1, 3], resti: [2, 5], spunto: [4, 8], caduta: [4, 8] },
+  ESITI: [['vuota', 0.36], ['monete', 0.22], ['resti', 0.12], ['oggetto', 0.1], ['bestia', 0.12], ['caduta', 0.08]],
+  OGGETTI: ['Torcia', 'Bende di lino', 'Carne secca e mele'],
+  ANIMALI: ['bestie.lupo', 'bestie.orso', 'bestie.cinghiale'],
+  ENTRA: ['Ti chini sotto la volta e avanzi tastando la roccia; la luce dell\'imboccatura si fa piccola alle spalle.',
+    'Ti infili nella grotta. L\'aria è fredda e sa di terra bagnata; ogni passo rimbomba lontano.'],
+  TESTI: {
+    vuota: ['Cunicoli che si stringono, una pozza d\'acqua ferma, ossa di topo. Nient\'altro: la grotta non ha niente da darti.',
+      'Il cunicolo finisce contro una parete umida. Torni indietro a mani vuote, con le ginocchia sporche di fango.'],
+    monete: ['In una fessura, dietro un sasso messo lì apposta, qualche moneta annerita: il gruzzolo dimenticato di qualcuno.',
+      'Sul fondo, fra la cenere di un vecchio fuoco, luccica qualcosa: monete perse da chi ci ha dormito prima di te.'],
+    resti: ['In fondo, rannicchiato contro la roccia, quel che resta di un viandante. La borsa è ancora alla cintura.',
+      'Ossa, stracci, un bastone spezzato: qualcuno è entrato e non è più uscito. Nella bisaccia marcita, qualche moneta.'],
+    oggetto: ['Su una sporgenza, avvolto in una tela cerata, qualcosa che qualcuno contava di riprendere.'],
+    pieno: 'Lo lasci dov\'è: lo zaino è pieno.',
+    bestia: ['Un odore forte, di pelo e di carne. Dal buio, un ringhio basso: la grotta è la tana di qualcuno.'],
+    caduta: ['Il sasso su cui appoggi il piede cede. Scivoli lungo la roccia bagnata e sbatti forte.'],
+    spunto: ['Dietro una lastra smossa, dove nessuno guarderebbe, un sacchetto di cuoio marcito: monete, e non poche. Forse chi ne parlava non inventava tutto.'],
+  },
+  /** L'esito di un'esplorazione: { esito, oro, salute, oggetto, animale, testo }. Con `spunto` il ritrovamento migliore. */
+  esplora({ spunto = false, rnd = Math.random } = {}) {
+    const P = this.P, fra = ([a, b]) => a + Math.floor(rnd() * (b - a + 1)), una = (l) => l[Math.floor(rnd() * l.length)];
+    if (spunto) return { esito: 'spunto', oro: fra(P.spunto), testo: una(this.TESTI.spunto) };
+    let r = rnd(), esito = this.ESITI[0][0];
+    for (const [id, p] of this.ESITI) { if (r < p) { esito = id; break; } r -= p; }
+    const out = { esito, testo: una(this.TESTI[esito]) };
+    if (esito === 'monete') out.oro = fra(P.monete);
+    if (esito === 'resti') out.oro = fra(P.resti);
+    if (esito === 'oggetto') out.oggetto = una(this.OGGETTI);
+    if (esito === 'bestia') out.animale = una(this.ANIMALI);
+    if (esito === 'caduta') out.salute = -fra(P.caduta);
+    return out;
+  },
+};
