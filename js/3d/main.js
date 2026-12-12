@@ -2968,7 +2968,7 @@ function controllaIncarichi() {
     salvaOra();
   }
   if (ctx.luogo) for (const d of Incarichi.daAnnunciare(ctx)) {
-    annotaNotizia({ tipo: 'voce', tag: 'incarico.' + d.id, chi: d.offerta.voce.chi, fonte: 'sentito qui attorno', testo: d.offerta.voce.testo });
+    annotaNotizia({ tipo: 'voce', tag: 'incarico.' + d.id, chi: d.offerta.voce.chi, fonte: 'sentito qui attorno', testo: voceIncarico(d, valoriVoci(ctx.luogo.x, ctx.luogo.z)) });
   }
   controllaScorte(ctx);
   if (cronista || percorso || sella.passaggio) return;
@@ -3026,11 +3026,22 @@ if (typeof Incarichi !== 'undefined') Incarichi.voceDiStrada = ({ x, z }) => {
       Incarichi.annunciati.push(k);
       const dir = DIREZIONI[Math.round(((Math.atan2(l.x - x, -(l.z - z)) / (Math.PI * 2)) * 8 + 8)) % 8];
       const dove = nomeCompleto(l) ? `a ${nomeCompleto(l)}` : 'laggiù';
-      return { testo: `«${def.offerta.voce.testo.replace(/\.$/, '')}: ${dove}, ${dir}, ${cammino(d)}.»` };
+      return { testo: `«${voceIncarico(def, {}).replace(/\.$/, '')}: ${dove}, ${dir}, ${cammino(d)}.»` };   // senza nomi: il luogo lo dice la coda
     }
   }
   return null;
 };
+/**
+ * La voce di un incarico offerto (segnalazione di G5/G6, 12/12/2026: uguale in ogni seme e in ogni Storia): il testo o una
+ * delle sue varianti (offerta.voce.varianti, modelli di js/data/voci.js con {a|b} e i nomi dei dintorni), pescata dal
+ * seme della partita senza ripetere (Voci.pesca), fra quelle che si possono dire con i valori `v` (Voci.puo).
+ */
+function voceIncarico(def, v) {
+  const V = def.offerta.voce;
+  if (typeof Voci === 'undefined') return V.testo;
+  const modelli = [V.testo, ...(V.varianti ?? [])].filter((t) => Voci.puo(t, v));
+  return Voci.componi(Voci.pesca('voce.incarico.' + def.id, modelli) ?? V.testo, v);
+}
 /** Consigli negli avvisi: un incarico aperto il cui tempo sta per finire (meno di mezza giornata). */
 function consigliIncarichi() {
   if (!incarichiAttivi()) return [];
