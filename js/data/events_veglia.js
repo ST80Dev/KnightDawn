@@ -27,6 +27,9 @@ const VEGLIA_PREZZO_LEZIONE = 2;        // oro per sessione col maestro d'armi
 const VEGLIA_PREZZO_STANZA = 2;         // oro per una notte in taverna
 const VEGLIA_PREZZO_FIENILE = 1;        // oro per il fienile fuori dal borgo di partenza (lì è gratis: ti conoscono)
 const VEGLIA_PREZZO_CURA = 2;           // oro per farsi medicare
+// Forza del pasto (decisione dell'utente, 12/12/2026: «rendere il pasto più utile»; erano 5 e 0): pasto caldo in taverna, e
+// quello offerto da certi lavori (ovile, campi, pieve). Il pane dallo zaino: js/data/items.js.
+const VEGLIA_FORZA_PASTO = { taverna: 15, offerto: 8 };
 
 const _inVeglia = () => (typeof Calendar !== 'undefined' && Calendar.inVeglia);
 // Gli eventi delle porte si aprono solo da una porta (ctx.luogo): mai dal pescaggio casuale.
@@ -333,7 +336,7 @@ Events.register({
   options: [
     vegliaLavoro('gregge', {
       text: 'Badare al gregge al pascolo', ore: 4, oro: 3, forza: 8,
-      extra: [ ctx => { if (ctx.mangia && Math.random() < 0.5) ctx.log('Il pastore divide con te pane e formaggio. ' + ctx.mangia(0)); } ],
+      extra: [ ctx => { if (ctx.mangia && Math.random() < 0.5) ctx.log('Il pastore divide con te pane e formaggio. ' + ctx.mangia(VEGLIA_FORZA_PASTO.offerto)); } ],
       racconto: ['Porti il gregge sul pascolo alto, col cane che corre avanti.', 'Conti le pecore, le perdi, le riconti.',
         _alOra({ mattina: 'A metà mattina le riporti giù, tutte, con la polvere fino alle ginocchia.',
           mezzogiorno: 'Nel pomeriggio le riporti giù, tutte, con la polvere fino alle ginocchia.',
@@ -375,7 +378,7 @@ Events.register({
   options: [
     vegliaLavoro('campi', {
       text: 'Dare una mano nei campi', ore: 3, oro: 2, forza: 10,
-      extra: [ ctx => { if (ctx.mangia && Math.random() < 0.4) ctx.log(_alOra({ mattina: 'Prima di lasciarti andare ti fanno sedere con loro: ', mezzogiorno: 'A mezzogiorno ti fanno sedere con loro: ', altrimenti: 'A cena ti fanno sedere con loro: ' })() + ctx.mangia(0)); } ],
+      extra: [ ctx => { if (ctx.mangia && Math.random() < 0.4) ctx.log(_alOra({ mattina: 'Prima di lasciarti andare ti fanno sedere con loro: ', mezzogiorno: 'A mezzogiorno ti fanno sedere con loro: ', altrimenti: 'A cena ti fanno sedere con loro: ' })() + ctx.mangia(VEGLIA_FORZA_PASTO.offerto)); } ],
       racconto: ['Zappi fra i filari finché la schiena non protesta.', 'Porti fascine e sacchi dal campo all\'aia.',
         'Al ritorno la padrona di casa ti allunga due monete e un tozzo di pane.'],
       reply: 'Terra sotto le unghie e due monete in tasca: il lavoro dei campi non ha bisogno di presentazioni.',
@@ -449,9 +452,9 @@ Events.register({
     {
       text: 'Mangiare un pasto caldo (1 oro, mezz\'ora)',
       prereq: ctx => ctx.knight.oro >= 1, prereqLabel: '(servono 1 oro)',
-      effects: [ { type: 'oro', delta: -1 }, { type: 'tempo', minuti: 30 }, ctx => { if (ctx.mangia) ctx.log(ctx.mangia(5)); } ],
+      effects: [ { type: 'oro', delta: -1 }, { type: 'tempo', minuti: 30 }, ctx => { if (ctx.mangia) ctx.log(ctx.mangia(VEGLIA_FORZA_PASTO.taverna)); } ],
       racconto: ['Ti siedi in un angolo vicino al fuoco.', 'L\'oste ti mette davanti una scodella fumante e un tozzo di pane nero.'],
-      reply: 'Zuppa di fave, pane nero e un boccale di sidro. Il pasto del giorno è fatto.',
+      reply: 'Zuppa di fave, pane nero e un boccale di sidro. Ti senti rinascere.',
     },
     { text: 'Comprare provviste per lo zaino', apre: 'mercato' },
     {
@@ -623,7 +626,7 @@ Events.register({
     vegliaLavoro('pieve', {
       text: 'Lavorare nei campi della pieve', ore: 4, oro: 3, forza: 15, pesante: true,
       mostra: ctx => _sito(ctx) === 'villaggio',
-      extra: [ ctx => { if (ctx.mangia) ctx.log('Il prete ti dà da mangiare con i braccianti. ' + ctx.mangia(0)); } ],
+      extra: [ ctx => { if (ctx.mangia) ctx.log('Il prete ti dà da mangiare con i braccianti. ' + ctx.mangia(VEGLIA_FORZA_PASTO.offerto)); } ],
       racconto: ['Zappi fra i filari della vigna della pieve, con gli altri braccianti.', 'A metà lavoro pane, cipolle e vino annacquato all\'ombra del noce.',
         'Poi legna da spaccare e da accatastare.'],
       reply: 'Una giornata di terra e di legna. Il prete paga poco, ma a tavola nessuno resta a bocca asciutta.',
