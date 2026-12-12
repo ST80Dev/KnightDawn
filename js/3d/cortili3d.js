@@ -118,11 +118,19 @@ export function arredaVillaggio(kit, o) {
     ...postiDaiLotti(o.lotti, o.rurali ?? [], rnd).filter((p) => !conCortile.has(p.casa))];
   const presi = [];                                 // { u, v, r } già occupati da qui
   // Davanti alle porte niente (segnalato da tools/verifica_edifici.js --paesi: porte murate da sacchi, ceppi, letamai):
-  // segmento dalla porta a 2,8 m davanti, nella sua direzione (piante del kit: porta e fp), largo 1,1 m più l'oggetto.
+  // segmento dalla porta a 2,8 m davanti, nella sua direzione (piante del kit: porta e fp), e il varco dei cortili;
+  // libero per 1,5 m più l'oggetto (richiesta del cardine: almeno 1,5 m).
   const porte = (kit.piante ?? []).filter((p) => p.porta && (p.fp || p.f)).map((p) => {
     const n = p.fp ?? p.f, l = Math.hypot(n[0], n[1]) || 1;
     return { a: p.porta, b: [p.porta[0] + n[0] / l * 2.8, p.porta[1] + n[1] / l * 2.8] };
   });
+  // Varchi dei cortili recintati: il centro del lato aperto, da 1,5 m fuori a 1,5 m dentro.
+  for (const K of o.cortili ?? []) {
+    const n = [[K.f[0], K.f[1], -K.b], [-K.s[0], -K.s[1], K.a], [-K.f[0], -K.f[1], K.b], [K.s[0], K.s[1], -K.a]][K.varco];
+    if (!n) continue;
+    const ax = K.varco % 2 ? K.s : K.f, c = [K.c[0] + ax[0] * n[2], K.c[1] + ax[1] * n[2]];
+    porte.push({ a: [c[0] - n[0] * 1.5, c[1] - n[1] * 1.5], b: [c[0] + n[0] * 1.5, c[1] + n[1] * 1.5] });
+  }
   const daPorta = (u, v) => {
     let m = Infinity;
     for (const { a, b } of porte) {
@@ -133,7 +141,7 @@ export function arredaVillaggio(kit, o) {
     return m;
   };
   // Contro il muro basta non toccare altro (la casa è dietro); nel cortile serve lo spazio dell'oggetto.
-  const liberoQui = (u, v, r, muro = false) => o.libero(u, v) >= (muro ? 0.35 : r * 0.6) && daPorta(u, v) >= 1.1 + r
+  const liberoQui = (u, v, r, muro = false) => o.libero(u, v) >= (muro ? 0.35 : r * 0.6) && daPorta(u, v) >= 1.5 + r
     && presi.every((p) => Math.hypot(p.u - u, p.v - v) >= p.r + r);
   const prendi = (u, v, r) => presi.push({ u, v, r });
   const conta = {};
@@ -179,7 +187,7 @@ export function arredaVillaggio(kit, o) {
     if (P.recintato && (k === 'pagliaio' || k === 'tettoia')) k = fatto.pollaio ? 'carretto' : 'pollaio';
     if (!k) continue;
     const r = Math.min(k === 'carretto' ? 2 : k === 'pagliaio' ? 2.2 : k === 'tettoia' ? 2.6 : 1.4, P.recintato ? P.spazio + 0.6 : Infinity);
-    if (!(P.recintato ? daPorta(u, v) >= 1.1 + r && presi.every((p) => Math.hypot(p.u - u, p.v - v) >= p.r + r) : liberoQui(u, v, r))) continue;
+    if (!(P.recintato ? daPorta(u, v) >= 1.5 + r && presi.every((p) => Math.hypot(p.u - u, p.v - v) >= p.r + r) : liberoQui(u, v, r))) continue;
     const h = quota(u, v);
     if (k === 'carretto') carretto(kit, u, v, h, rnd);
     else if (k === 'pagliaio') kit.pagliaio(u, v, h);

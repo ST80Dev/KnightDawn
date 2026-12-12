@@ -6255,6 +6255,11 @@ per uno sterro e abbassava il pelo: nastro e livello dell'acqua del blocco non c
   porta il terreno 3 m sotto la strada, già così in main) e un guado sul confine fra due tratti di strada (seme 27,
   0,52 m).
 - Strade allineate ai due capi dei guadi: le ha fatte STRADE (#606, guadi dritti); le pietre seguono i punti della strada.
+- Seme 27 (STRADE, 12/12/2026): dove un tratto col ponte finisce sul primo punto di un guado il segmento più vicino era il
+  ponte e la soglia del guado non si applicava (0,52 m d'acqua). Ora nell'acqua vale il segmento di guado più vicino, se
+  il punto sta sulla sua carreggiata (`spianaStrade`). Il seme 23 lo ha chiuso ACQUE (#616: lo scavo dell'approdo non
+  taglia più le strade; la rampa fra le gambe non c'entrava). Con i due: verificaPonti 30 semi su 30.
+  `VERSIONE_GENERATORE` `+guado-confine-1`.
 
 ## ACQUE: acqua sopra le rive ai guadi in pendenza (07/12/2026) — fatto, misurato, da provare
 
@@ -6802,3 +6807,27 @@ con toni diversi, licheni a chiazze (grigio-verdi o gialli) sulle facce in alto 
 
 Headless (swiftshader, 8 direzioni), main → ramo: bosco 59500,44500 chiamate 82,6 → 80,6, triangoli 810,0 → 810,4 mila;
 partenza 147,1 → 144,1, 620,0 → 619,8 mila; pietraia 42660,65320 95,3 → 95,3, 801,2 → 803,5 mila.
+
+## Strade sospese sul terreno (12/12/2026) — fatto, misurato, da provare
+
+Richiesta del cardine (dopo il caso del seme 23): dove il terreno sta più di 0,5 m sotto la carreggiata la strada resta
+sospesa e si vede. Classificati in Node i casi del seme 570549 (campioni ogni 4 m su asse e bordi, fuori dall'acqua,
+approdi già corretti da ACQUE in #616): 319, di cui ~240 in un solo nodo (42991,54213), 5 sul piano di un luogo,
+3 a un approdo o alveo, il resto sparso. Due cause nel nodo, tutte e due di STRADE:
+- **Piazzale di un tornante sopra un'altra strada**: il mezzo disco piano alla quota della curva (mulattiera, 760,7 m)
+  copriva la carreggiata di una carrareccia 3,5 m più su e la tirava giù. Ora il piazzale cede alla carreggiata e alla
+  banchina di un'altra strada a quota diversa (oltre 0,5 m, `PIAZZALE_CEDE`, `stradeVicine`).
+- **Doppioni non fusi**: carrareccia e mulattiera con lo stesso capo correvano appaiate entro 1,3 m per ~1,5 km, a quote
+  diverse fino a ±4 m. `fondiConvergenti` le aveva viste ma scartate: nessun punto d'innesto valido dall'ultimo punto
+  affiancato. Ora, se l'innesto non riesce, si taglia all'ultimo punto (verso fuori) in cui le due strade si toccano già
+  (entro `FUSIONE.tocca` 3 m e `toccaQuota` 0,5 m di quota): un passo basta.
+- Seme 570549 (campionamento fitto): 319 → 80 casi; il peggiore fuori dai luoghi 3,4 → 0,97 m.
+- **Verifica del mondo** `verificaStrade` (scena.js, `VERIFICA_STRADE`, nelle verifiche del Worker e della pagina):
+  ogni 4 punti del tracciato fine (20 m), asse e bordi a 0,8 della semilarghezza, fuori da acqua, ponti e guadi; errore se i
+  punti col terreno oltre 0,5 m sotto la strada superano lo 0,05 % o se uno sta oltre 3 m sotto. ~1 s per mondo.
+- Misura sui 30 semi (570549 e 1–29, generazione come il gioco), main → ramo: punti sotto 643 → 604 su ~4 milioni;
+  semi con un caso oltre 2 m 9 → 6; 570549 36 → 19. Frazione massima 0,027 % (soglia 0,05 %).
+- Restano: seme 22, 38276,27551, una carrareccia e una maestra che si incrociano 7 m l'una sopra l'altra senza ponte
+  (difetto del tracciato, anche in main: la verifica lo segnala); seme 570549, 105315,20339, 2,5 m sul piano di un luogo
+  (la strada arriva più alta del terrapieno); il resto sotto i 3 m, sparso (incroci a quote diverse).
+  `VERSIONE_GENERATORE` `+piazzali-cedono-1+fusioni-tocca-1`.

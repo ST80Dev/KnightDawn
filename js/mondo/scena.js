@@ -3578,7 +3578,7 @@ export function* generaScenaAPezzi(carta, cx, cz) {
  * e dai ponti: il terreno finale (quotaFinale) non deve stare più di `sotto` m sotto la strada. Errore se i punti sotto
  * superano `quota` (frazione) o se uno sta più di `massimo` m sotto (soglie sui casi rimasti, 30 semi).
  */
-export const VERIFICA_STRADE = { passo: 4, bordo: 0.8, sotto: 0.5, quota: 0.0006, massimo: 3 };
+export const VERIFICA_STRADE = { passo: 4, bordo: 0.8, sotto: 0.5, quota: 0.0005, massimo: 3 };
 export function verificaStrade(carta) {
   if (!carta.strade) return { ok: true, testo: 'strade non calcolate', errori: [] };
   const V = VERIFICA_STRADE, es = { quota: 0, livello: NaN, strada: 0 };

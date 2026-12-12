@@ -2288,7 +2288,19 @@ export function spianaStrade(carta, x, z, h, esito) {
   if (inAcqua) {
     // Nell'alveo: sotto un ponte il fiume resta; al guado il letto sale alla soglia di ghiaia (mai si abbassa).
     distanzaStrada(carta, x, z, _d);
-    if (_d.d === Infinity || _d.tipo !== 2) return h;
+    if (_d.d === Infinity) return h;
+    if (_d.tipo !== 2) {
+      // Dove due tratti si toccano (capo di un tratto col ponte sul primo punto del guado, seme 27, 52814,67236) il più
+      // vicino può essere l'altro: vale il segmento di guado più vicino, se passa di qui (entro la sua carreggiata).
+      const n = stradeVicine(carta, x, z, _vic);
+      let g = null;
+      for (let k = 0; k < n; k++) {
+        const v = _vic[k], f = v.f;
+        if (f?.tipo && (f.tipo[v.i] === 2 || f.tipo[v.i + 1] === 2) && v.d <= v.semi && (!g || v.d < g.d)) g = v;
+      }
+      if (!g) return h;
+      _d.d = g.d; _d.semi = g.semi; _d.banchina = g.banchina; _d.h = g.h;
+    }
     const e = Math.max(0, _d.d - _d.semi - _d.banchina), f = 1 - smoothstep(S.raccordo, S.raccordo + S.ritorno, e);
     if (f <= 0) return h;
     const lo = _d.h - e * S.scarpata, hi = _d.h + e * S.scarpata, c = h < lo ? lo : h > hi ? hi : h;

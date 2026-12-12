@@ -344,7 +344,8 @@ export function misuraLuogo(l, z) {
 /** Triangolo: gruppo montuoso (pieno scuro col bordo chiaro) o punto panoramico. */
 /**
  * Segni del cavaliere sulla Carta (G5): i suoi covi (stendardo verde col bordo d'oro) e i cavalli lasciati agli osti
- * (ferro di cavallo). `segni`: [{ x, z (m), tipo: 'covo'|'stalla', nome }]; P(x, z) in metri → pixel.
+ * (ferro di cavallo), e le mete degli incarichi in corso (rombo dorato). `segni`: [{ x, z (m), tipo: 'covo'|'stalla'|'incarico',
+ * nome }]; P(x, z) in metri → pixel.
  */
 export function disegnaSegniCavaliere(ctx, segni, P, dpr) {
   if (!segni?.length) return;
@@ -353,7 +354,12 @@ export function disegnaSegniCavaliere(ctx, segni, P, dpr) {
   for (const g of segni) {
     const [px, py] = P(g.x, g.z), m = 6 * dpr;
     ctx.lineWidth = 1.4 * dpr;
-    if (g.tipo === 'covo') {
+    if (g.tipo === 'incarico') {                          // la meta di un incarico in corso: rombo dorato, più grande
+      const r = m * 1.4;
+      ctx.fillStyle = '#d8a828'; ctx.strokeStyle = '#3c2a18';
+      ctx.beginPath(); ctx.moveTo(px, py - r); ctx.lineTo(px + r * 0.7, py); ctx.lineTo(px, py + r); ctx.lineTo(px - r * 0.7, py); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    } else if (g.tipo === 'covo') {
       ctx.fillStyle = '#2f5a2a'; ctx.strokeStyle = '#e6c25a';
       ctx.beginPath(); ctx.moveTo(px - m, py - m); ctx.lineTo(px + m, py - m); ctx.lineTo(px + m, py + m * 0.4);
       ctx.lineTo(px, py + m * 1.2); ctx.lineTo(px - m, py + m * 0.4); ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -361,7 +367,7 @@ export function disegnaSegniCavaliere(ctx, segni, P, dpr) {
       ctx.strokeStyle = '#5a3a12'; ctx.lineWidth = 2.2 * dpr;
       ctx.beginPath(); ctx.arc(px, py, m * 0.8, Math.PI * 0.15, Math.PI * 0.85, true); ctx.stroke();
     }
-    if (g.nome) conAlone(ctx, () => { ctx.fillStyle = g.tipo === 'covo' ? '#2f5a2a' : '#5a3a12'; ctx.fillText(g.nome, px + m + 3 * dpr, py - m * 0.2); });
+    if (g.nome) conAlone(ctx, () => { ctx.fillStyle = g.tipo === 'covo' ? '#2f5a2a' : g.tipo === 'incarico' ? '#6a4a08' : '#5a3a12'; ctx.fillText(g.nome, px + m + 3 * dpr, py - m * 0.2); });
   }
   ctx.restore();
 }
