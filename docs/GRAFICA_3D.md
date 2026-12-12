@@ -425,3 +425,18 @@ la luminosità. Stile non fotorealistico: la parte in ombra deve restare leggibi
   - pietra: facce in ombra 0,141 → 0,231, facce al sole 0,327 → 0,355, rapporto 0,43 → 0,65;
   - legno (Lambert senza ritocchi): ombra 0,084 → 0,122, sole 0,259 → 0,273, rapporto 0,33 → 0,45.
 - Costo: nessuno (stesse chiamate e programmi; una uniform in più nello shader della pietra).
+
+## Suolo vivo dei villaggi (`villaggio3d.js`, `materialeSuoloVivo`) — 12/12/2026, da provare dall'utente
+
+Segnalato dall'utente: la terra battuta dei villaggi sembrava un tappeto (macchie regolari e ripetute, colore uniforme).
+Prima: texture di 4 m disegnata una volta e ripetuta. Ora, solo nei villaggi (frazioni, villaggi, ovili; rovine, eremi
+e monasteri come prima), il colore è calcolato nello shader in coordinate del blocco, senza texture:
+- macchie a cinque scale (16 m, 7 m, 3 m, 70 cm, 17 cm, ruotate fra loro: nessuno schema ripetuto), terre poco sature
+  (polvere chiara, terra grigia, ocra);
+- per vertice `aVivo` = (usura, fango, erba) dalla pianta: terra più scura e battuta entro 3 m da vie, piazza e dal
+  passaggio porta → via più vicina di ogni casa; fango e pozzanghere entro ~5 m dal pozzo;
+- dove non si passa (da 2,5 m a 9 m dai passaggi) l'erba si riprende il suolo a chiazze: la terra battuta si apre e si
+  vede il terreno sotto (che ha l'erba o la neve del luogo);
+- vie: due solchi di ruote a 0,75 m dal centro, gobba più asciutta in mezzo, pozzanghere nei solchi, bordo sfrangiato.
+- Misura headless (Merelow, `centro=52878,72122`, main → ramo): chiamate 132 → 132, triangoli uguali, programmi
+  54 → 55, nessun errore. I ms della GPU non si misurano qui (browser senza scheda video): da guardare con F3.
