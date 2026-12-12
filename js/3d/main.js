@@ -409,16 +409,27 @@ const suolo = {
   get maxElev() { return _suolo.maxElev; },
   get meta() { return _suolo.meta; },
 };
-/** Pelo dell'acqua di fiumi, laghi in quota e paludi nel punto (vertice più vicino del blocco), o NaN. */
+/**
+ * Pelo dell'acqua di fiumi, laghi in quota e paludi nel punto, o NaN: il più alto fra i quattro vertici della cella del
+ * blocco che hanno acqua. Prima era il vertice più vicino (segnalato dall'utente: cavaliere sommerso a pochi metri dal
+ * guado): con la maglia da 7,8 m, accanto a una soglia o a una riva il vertice più vicino era asciutto e il cavaliere
+ * entrava nell'acqua profonda fino a ~4 m dentro.
+ */
 function livelloAcquaIn(x, z) {
   const L = livelliAcqua;
   if (!L) return NaN;
-  const c = Math.round((x + L.half) / L.cell), r = Math.round((z + L.half) / L.cell);
-  if (c < 0 || r < 0 || c >= L.cols || r >= L.cols) return NaN;
-  const i = r * L.cols + c, a = L.fiume[i], b = L.lago[i];
-  // Paludi: nel canale del fiume coperto dalla palude (js/mondo/scena.js, FIUME_PALUDE) la camera restava sul fondo.
-  const p = L.palude ? L.palude[i] : NaN, ab = Number.isNaN(a) ? b : Number.isNaN(b) ? a : Math.max(a, b);
-  return Number.isNaN(p) ? ab : Number.isNaN(ab) ? p : Math.max(ab, p);
+  const fx = (x + L.half) / L.cell, fz = (z + L.half) / L.cell;
+  const c0 = Math.floor(fx), r0 = Math.floor(fz);
+  let l = NaN;
+  for (let dr = 0; dr <= 1; dr++) for (let dc = 0; dc <= 1; dc++) {
+    const c = c0 + dc, r = r0 + dr;
+    if (c < 0 || r < 0 || c >= L.cols || r >= L.cols) continue;
+    const i = r * L.cols + c, a = L.fiume[i], b = L.lago[i];
+    // Paludi: nel canale del fiume coperto dalla palude (js/mondo/scena.js, FIUME_PALUDE) la camera restava sul fondo.
+    const p = L.palude ? L.palude[i] : NaN;
+    for (const v of [a, b, p]) if (!Number.isNaN(v) && !(v <= l)) l = v;
+  }
+  return l;
 }
 // La camera non scende sotto il pelo dell'acqua (mare, fiumi, laghi).
 const suoloCamera = {
