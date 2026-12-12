@@ -471,9 +471,15 @@ function scadenzaERinuncia(def) {
     Calendar.avanzaMinuti(def.scadenza - 1);
     Incarichi.tick(contesto(def));
     if (!Incarichi.aperto(def.id)) err(def.id, 'scaduto prima del tempo');
+    const oro0 = Knight.oro, esp0 = Incarichi.espInAttesa + (Knight.esperienza || 0);
     Calendar.avanzaMinuti(2);
     Incarichi.tick(contesto(def));
     if (Incarichi.aperto(def.id)) err(def.id, 'non scade');
+    // Alla scadenza l'incarico fallisce: niente paga del successo (segnalazione dell'utente, 12/12/2026).
+    const f = def.fallimento || {};
+    if (Knight.oro - oro0 > (f.oro || 0)) err(def.id, `alla scadenza paga ${Knight.oro - oro0} oro (come una riuscita)`);
+    if ((def.ricompensa || {}).esperienza && Incarichi.espInAttesa + (Knight.esperienza || 0) - esp0 >= def.ricompensa.esperienza && !(f.esperienza >= def.ricompensa.esperienza))
+      err(def.id, 'alla scadenza dà l\'Esperienza della riuscita');
     else if (Incarichi.chiusi.at(-1).esito !== 'scaduto') err(def.id, 'la scadenza non chiude come «scaduto»');
   }
   const ist = accettaPerProva(def);
@@ -614,14 +620,16 @@ function salvataggio(def) {
 }
 
 // ─── 7. Mondi veri ───────────────────────────────────────────────────────────
+let raggioSitoG = () => null;        // siti.js raggioSito, letto in mondi()
 async function mondi(semi) {
   const imp = (f) => import(path.join(RADICE, 'js/mondo', f));
   globalThis.VIAGGIO ??= G('VIAGGIO');                // viaggio.js legge le costanti di config.js
-  const [{ generaCarta }, { aggiungiLuoghi }, { aggiungiStrade, aggiungiTraghetti, precalcolaStrade }, { fiumiFini }, { aggiungiSiti, completaSiti },
+  const [{ generaCarta }, { aggiungiLuoghi }, { aggiungiStrade, aggiungiTraghetti, precalcolaStrade, attraversamentiBlocco }, { fiumiFini }, { aggiungiSiti, completaSiti, raggioSito },
     { generaCasate, verificaCasate }, { componenteViaggio, cercaPercorso }, { pianteVillaggi }] =
     await Promise.all(['carta.js', 'luoghi.js', 'strade.js', 'scena.js', 'siti.js', 'fazioni.js', 'viaggio.js', 'villaggi.js'].map(imp));
+  raggioSitoG = raggioSito;
   const righe = [], nonOfferti = {};
-  let tot = { offerte: 0, mete: 0, irraggiungibili: 0, escluse: 0, campione: 0, campioneKo: 0, salvataggi: 0, primi: [], primiKm: 0, porteMancanti: 0, villaggi: 0, villaggiVuoti: 0, lavoro: [] };
+  let tot = { offerte: 0, mete: 0, irraggiungibili: 0, escluse: 0, campione: 0, campioneKo: 0, salvataggi: 0, primi: [], primiKm: 0, porteMancanti: 0, villaggi: 0, villaggiVuoti: 0, lavoro: [], arrivi: 0, arriviKo: 0, guadi: 0, guadiMancati: 0, guadiFuori: 0 };
   for (const seme of semi) {
     const carta = completaSiti(aggiungiStrade(aggiungiSiti(aggiungiLuoghi(fiumiFini(generaCarta(seme))))));
     aggiungiTraghetti(carta);
@@ -671,8 +679,8 @@ async function mondi(semi) {
         }
         // Come il motore 3D (main.js, trovaSito e ctxIncarichi): siti scelti fra quelli raggiungibili, porta di partenza raggiungibile.
         const ctx = contesto(def, { ...base, raggiungibile, partenza: p,
-          trovaSito: (tipi, entro, da) => Incarichi.sitoVicino(carta.siti, tipi, entro, da, (s) => raggiungibile(da, s)) });
-        const ctx0 = contesto(def, { ...base, trovaSito: (tipi, entro, da) => Incarichi.sitoVicino(carta.siti, tipi, entro, da) });
+          trovaSito: (tipi, entro, da, f) => { const q = Incarichi.sitoVicino(carta.siti, tipi, entro, da, (s) => raggiungibile(da, s) && (!f || f(s))); return q && { ...q, raggio: raggioSitoG(q) }; } });
+        const ctx0 = contesto(def, { ...base, trovaSito: (tipi, entro, da, f) => Incarichi.sitoVicino(carta.siti, tipi, entro, da, f) });
         if (def.giurata) Knight.signore = f.casataDi(luogo.x, luogo.z)?.id ?? null;   // giurato alla casata del luogo
         const fw = Incarichi._inFinestra; Incarichi._inFinestra = () => true;
         const ok = Incarichi.offribile(def, ctx), ok0 = Incarichi.offribile(def, ctx0);
@@ -688,7 +696,10 @@ async function mondi(semi) {
         n++; tot.offerte++;
         const mete = [];
         for (const t of Object.values(def.tappe)) {
-          if (t.dove.sito) mete.push(ctx.trovaSito(t.dove.sito, t.dove.entro, luogo));
+          if (t.dove.sito) {
+            const q = Incarichi._sito(ctx, t.dove, luogo), oltre = q && t.dove.max && Math.hypot(q.x - luogo.x, q.z - luogo.z) > t.dove.max;
+            if ((q && !oltre) || !t.dove.facoltativa) mete.push(q);
+          }
           if (t.dove.notizia) mete.push(Incarichi._notiziaPer(def, ctx));
           if (t.dove.covo) mete.push(Incarichi.covoVicino(ctx, t.dove.entro, luogo));
           if (t.dove.luogo === 'alleato') mete.push(Incarichi.chiPer(def, ctx).alleato.sede);
@@ -701,6 +712,42 @@ async function mondi(semi) {
           distMax = Math.max(distMax, Math.hypot(s.x - luogo.x, s.z - luogo.z));
           if (!raggiungibile(luogo, s)) { tot.irraggiungibili++; err(def.id, `seme ${seme}: meta irraggiungibile da ${luogo.id}`); }
           else if (s !== p && campione.length < 12 && Math.random() < 0.05) campione.push([luogo, s]);
+        }
+        // Arrivando alla meta la tappa si apre (segnalazione dell'utente, 12/12/2026): accettato (al primo luogo che lo
+        // offre), ogni tappa con un sito legato si apre in quel punto, a un'ora che le va e con le tappe attese fatte; la
+        // meta si raggiunge. Le mete alternative ci sono tutte e due, quando c'è anche la facoltativa.
+        if (n === 1 && !def.arco) {
+          const fw2 = Incarichi._inFinestra; Incarichi._inFinestra = () => true;
+          const ist = Incarichi.accetta(def.id, ctx);
+          Incarichi._inFinestra = fw2;
+          if (!ist) err(def.id, `seme ${seme}: offerto a ${luogo.id} ma non si accetta`);
+          else {
+            const oraVa = Incarichi.oraVa;
+            const alt = Object.entries(def.tappe).filter(([, t]) => t.dove.alternativa);
+            if (alt.length && !alt.some(([tid]) => ist.legami[tid] && ist.aperte.includes(tid))) err(def.id, `seme ${seme}: accettato senza nessuna delle mete alternative`);
+            for (const [tid, t] of Object.entries(def.tappe)) {
+              if (!t.dove.sito) continue;
+              const m = ist.legami[tid];
+              if (!m) { if (!t.dove.facoltativa) err(def.id, `seme ${seme}: tappa ${tid} senza meta`); continue; }
+              tot.arrivi++;
+              if (!raggiungibile(luogo, m)) { err(def.id, `seme ${seme}: tappa ${tid}, meta irraggiungibile`); continue; }
+              if (t.dove.servizio && !t.dove.preferito && !(Incarichi.serviziSito(carta.siti.find(q => q.id === m.id)) || []).includes(t.dove.servizio))
+                err(def.id, `seme ${seme}: tappa ${tid}, la meta non ha «${t.dove.servizio}»`);
+              // Si entra nel luogo dal bordo (raggio del sito), prima della scadenza. Le tappe aperte dall'inizio così come
+              // sono dopo l'accettazione; le altre aperte a mano, con le tappe attese fatte.
+              const salva = { aperte: ist.aperte, fatte: ist.fatte, dentro: ist.dentro };
+              const subito = ist.aperte.includes(tid);
+              if (!subito) { ist.aperte = [tid]; ist.fatte = [...(t.attende || [])]; }
+              ist.dentro = {};
+              Incarichi.oraVa = () => true;
+              if (ist.scade != null && Incarichi.minutiOra() >= ist.scade) err(def.id, `seme ${seme}: scaduto prima di arrivare`);
+              const q = Incarichi.tappaQui({ x: m.x + (m.raggio || 0) + 5, z: m.z, neiLuoghi: true, carri: [], fiume: () => null });
+              Incarichi.oraVa = oraVa;
+              Object.assign(ist, salva);
+              if (!q || q.tid !== tid) { tot.arriviKo++; err(def.id, `seme ${seme}: arrivati alla meta di ${tid}, la tappa non si apre`); }
+            }
+          }
+          Incarichi.reset();
         }
       }
       if (!n) (nonOfferti[def.id] = nonOfferti[def.id] || []).push(seme);
@@ -719,16 +766,16 @@ async function mondi(semi) {
         const ctx = contesto(def, { luogo: lp, raggiungibile, partenza: p, casataDi: (x, z) => f.casataDi(x, z),
           rivaleDi: (id) => { const r = f.rivali(id)[0]; return r ? f.perId.get(r) : null; },
           trovaApprodo: (entro, da) => Incarichi.approdoVicino(carta.traghetti, entro, da, (q) => raggiungibile(da, q)),
-          trovaSito: (tipi, entro, da) => Incarichi.sitoVicino(carta.siti, tipi, entro, da, (s) => raggiungibile(da, s)) });
+          trovaSito: (tipi, entro, da, f) => { const q = Incarichi.sitoVicino(carta.siti, tipi, entro, da, (s) => raggiungibile(da, s) && (!f || f(s))); return q && { ...q, raggio: raggioSitoG(q) }; } });
         const fw = Incarichi._inFinestra; Incarichi._inFinestra = () => true;
         const ok = Incarichi.offribile(def, ctx);
         Incarichi._inFinestra = fw;
         if (!ok) continue;
         quanti[def.fase]++;
         for (const t of Object.values(def.tappe)) if (t.dove.sito) {
-          const s = ctx.trovaSito(t.dove.sito, t.dove.entro, lp), d = Math.hypot(s.x - lp.x, s.z - lp.z);
+          const s = Incarichi._sito(ctx, t.dove, lp); if (!s) continue; const d = Math.hypot(s.x - lp.x, s.z - lp.z);
           lontano = Math.max(lontano, d);
-          if (d > Incarichi.PRIMI.entro) err(def.id, `seme ${seme}: primo incarico con una meta a ${(d / 1000).toFixed(1)} km`);
+          if (d > Incarichi.PRIMI.entro && !t.dove.facoltativa) err(def.id, `seme ${seme}: primo incarico con una meta a ${(d / 1000).toFixed(1)} km`);
         }
       }
       Incarichi.PRIMI.errante = 0;
@@ -745,6 +792,36 @@ async function mondi(semi) {
       tot.primi.push(`${quanti.veglia}+${quanti.errante}`); tot.primiKm = Math.max(tot.primiKm, lontano);
       if (!quanti.errante) avvisi.push(`seme ${seme}: dopo l'investitura nessun incarico vicino nel borgo di partenza`);
       if (quanti.veglia < 3) avvisi.push(`seme ${seme}: nella Veglia solo ${quanti.veglia} incarichi`);
+    }
+    // Il guado degli incarichi (Incarichi.guadoDavanti, segnalazione dell'utente, 12/12/2026): si apre solo davanti a un
+    // attraversamento della strada, andando verso la meta. Su ogni attraversamento: 15 m prima, verso la meta di là → sì;
+    // 80–150 m di fianco (lungo il corso d'acqua, lontano dalla strada) o voltati indietro → no. In più 2000 posizioni a caso:
+    // ogni volta che si apre, un attraversamento è entro GUADO.entro.
+    if (!SENZA_PIANTE) {
+      const R = Math.max(carta.cols, carta.rows) * carta.cella;
+      const tutti = attraversamentiBlocco(carta, R / 2, R / 2, R).map(a => ({ ...a, x0: a.x0 + R / 2, z0: a.z0 + R / 2, x1: a.x1 + R / 2, z1: a.z1 + R / 2 }));
+      const rel = (x, z) => tutti.filter(a => Math.hypot((a.x0 + a.x1) / 2 - x, (a.z0 + a.z1) / 2 - z) < 150)
+        .map(a => ({ ...a, x0: a.x0 - x, z0: a.z0 - z, x1: a.x1 - x, z1: a.z1 - z }));
+      const E = Incarichi.GUADO.entro;
+      for (const a of tutti.slice(0, 60)) {
+        const mx = (a.x0 + a.x1) / 2, mz = (a.z0 + a.z1) / 2, l = Math.hypot(a.x1 - a.x0, a.z1 - a.z0) || 1, ux = (a.x1 - a.x0) / l, uz = (a.z1 - a.z0) / l;
+        const verso = Math.atan2(ux, uz), px = mx - ux * 15, pz = mz - uz * 15, meta = [{ x: mx + ux * 2000, z: mz + uz * 2000 }];
+        tot.guadi++;
+        if (!Incarichi.guadoDavanti({ x: px, z: pz }, verso, 1.4, rel(px, pz), meta)) tot.guadiMancati++;
+        if (Incarichi.guadoDavanti({ x: px, z: pz }, verso + Math.PI, 1.4, rel(px, pz), meta)) { tot.guadiFuori++; err('guado', `seme ${seme}: si apre voltando le spalle all'acqua`); }
+        for (const k of [80, 150]) for (const sg of [-1, 1]) {
+          const qx = mx - uz * k * sg, qz = mz + ux * k * sg;   // di fianco alla strada, lungo il corso
+          // Lì accanto può passare un'altra strada (o la stessa, che torna sul corso): allora il guado è giusto.
+          const altro = tutti.some(b => b !== a && Math.hypot((b.x0 + b.x1) / 2 - qx, (b.z0 + b.z1) / 2 - qz) <= E + 1);
+          if (!altro && Incarichi.guadoDavanti({ x: qx, z: qz }, verso, 1.4, rel(qx, qz), meta)) { tot.guadiFuori++; err('guado', `seme ${seme}: si apre a ${k} m dalla strada`); }
+        }
+      }
+      for (let i = 0; i < 2000; i++) {
+        const x = Math.random() * R, z = Math.random() * R, verso = Math.random() * Math.PI * 2;
+        const meta = [{ x: x + Math.sin(verso) * 3000, z: z + Math.cos(verso) * 3000 }];
+        if (Incarichi.guadoDavanti({ x, z }, verso, 1.4, rel(x, z), meta)
+          && !tutti.some(a => Math.hypot((a.x0 + a.x1) / 2 - x, (a.z0 + a.z1) / 2 - z) <= E + 1)) { tot.guadiFuori++; err('guado', `seme ${seme}: aperto lontano da un attraversamento`); }
+      }
     }
     // Il percorso vero (cercaPercorso, con i traghetti) su un campione delle mete offerte: deve esistere.
     for (const [a, b] of campione) {
@@ -785,6 +862,8 @@ async function mondi(semi) {
   righe.push(`spunti delle voci: ${tot.grotte || 0} grotte, ognuna con lo spunto legato e risolto; ${tot.spuntiKo || 0} che non si risolvono`);
   righe.push(`servizi dei villaggi${SENZA_PIANTE ? ' (senza piante: dalla dimensione)' : ''}: ${tot.villaggi} villaggi, ${tot.villaggiVuoti} senza porte; ` +
     `offerte a porte mancanti ${tot.porteMancanti}; luoghi di lavoro nel contado (entro ${Incarichi.PRIMI.entro / 1000} km), per mondo: ${tot.lavoro.join(' ')}`);
+  if (!SENZA_PIANTE) righe.push(`guado degli incarichi: ${tot.guadi} attraversamenti provati, ${tot.guadiMancati} senza guado davanti, aperture lontano da un attraversamento ${tot.guadiFuori}`);
+  righe.push(`arrivi alle mete: ${tot.arrivi} tappe con un sito provate (un incarico accettato per mondo e incarico), ${tot.arriviKo} che non si aprono`);
   righe.push(`primi incarichi nel borgo di partenza (Veglia+dopo l'investitura), per mondo: ${tot.primi.join(' ')}; meta più lontana ${(tot.primiKm / 1000).toFixed(1)} km`);
   return righe;
 }
@@ -799,7 +878,7 @@ function salvataggioMondoCambiato(carta, seme, p, raggiungibile) {
     defCorrente = def; oraOfferta();
     const luogo = { id: 'l' + l.id, x: l.x, z: l.z, tipo: 'borgo', partenza: false, dalPartenza: 50000 };
     const ctx = contesto(def, { luogo, raggiungibile, partenza: p, casataDi: () => null, rivaleDi: () => null,
-      trovaSito: (tipi, entro, da) => Incarichi.sitoVicino(carta.siti, tipi, entro, da, (s) => raggiungibile(da, s)) });
+      trovaSito: (tipi, entro, da, f) => { const q = Incarichi.sitoVicino(carta.siti, tipi, entro, da, (s) => raggiungibile(da, s) && (!f || f(s))); return q && { ...q, raggio: raggioSitoG(q) }; } });
     if ((ist = Incarichi.accetta(def.id, ctx))) break;
   }
   if (ist) def = Incarichi.def(ist.id);
