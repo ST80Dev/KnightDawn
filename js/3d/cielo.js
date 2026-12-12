@@ -35,8 +35,11 @@ export const CICLO = {
   // 1,0 (prima del 18/11 era 1,1): lì era stata tagliata insieme all'emisfera e alla nebbia, ma «di notte si vede
   // bene solo vicino» lo fa la nebbia, che resta com'è. Misurato nel bosco fitto: suolo da 6 a 12 su 255, tronchi da
   // 14 a 23, cespugli da 19 a 30 (deciso con l'utente, 28/11/2026).
-  soleMax: 3.4, lunaMax: 1.0,
-  emisferaGiorno: 0.45, emisferaNotte: 0.16,
+  // Luci e contrasti più forti con il tone mapping ACES (deciso dall'utente, 12/12/2026; prima soleMax 3,4 ed emisfera
+  // 0,45 con colore '#dce8ec'): sole più forte e più caldo, cielo più freddo e appena più basso (le ombre le scurisce già
+  // la curva: misure in docs/GRAFICA_3D.md, «Luce e tone mapping»). Il sole basso resta forte fino a `soleBasso`°.
+  soleMax: 4.0, soleBasso: 10, lunaMax: 1.0,
+  emisferaGiorno: 0.42, emisferaNotte: 0.16,
   // Riempimento di pieno giorno (cardine, 07/12/2026, segnalato dall'utente nel cortile alle 13: facce in ombra di
   // mura ed edifici quasi nere). Solo col sole oltre `da`° (pieno da `a`°): l'alba, il tramonto e la notte restano
   // com'erano. Più luce dal cielo (`emisfera` in più), rimbalzo dal terreno più chiaro e caldo (`terra`: tocca le
@@ -49,14 +52,14 @@ export const CICLO = {
   vicinoNotte: 15, lontanoNotte: 110,
   colori: {
     cieloGiorno: new THREE.Color('#c4d4d6'), cieloNotte: new THREE.Color('#0b1019'),
-    cieloCrepuscolo: new THREE.Color('#d9a882'),
+    cieloCrepuscolo: new THREE.Color('#e09a6c'),   // prima '#d9a882': alba e tramonto più accesi
     // Cupola (passo 1): lo zenit è più scuro e saturo dell'orizzonte; l'orizzonte resta il colore della nebbia.
     zenitGiorno: new THREE.Color('#6f9cc0'), zenitNotte: new THREE.Color('#03060c'),
-    zenitCrepuscolo: new THREE.Color('#4a5f86'),
-    alonCrepuscolo: new THREE.Color('#f0a060'),   // fascia calda sopra l'orizzonte, dalla parte del sole
+    zenitCrepuscolo: new THREE.Color('#3f4c82'),   // prima '#4a5f86'
+    alonCrepuscolo: new THREE.Color('#ff8a40'),   // fascia calda sopra l'orizzonte, dalla parte del sole (prima '#f0a060')
     discoLuna: new THREE.Color('#e4e8ee'),
-    soleGiorno: new THREE.Color('#fff0d4'), soleBasso: new THREE.Color('#ffb070'),
-    emisferaCieloGiorno: new THREE.Color('#dce8ec'), emisferaCieloNotte: new THREE.Color('#5a6c94'),
+    soleGiorno: new THREE.Color('#ffe8c4'), soleBasso: new THREE.Color('#ff9a52'),   // prima '#fff0d4' e '#ffb070'
+    emisferaCieloGiorno: new THREE.Color('#cadcf0'),                                 // prima '#dce8ec' emisferaCieloNotte: new THREE.Color('#5a6c94'),
     emisferaTerraGiorno: new THREE.Color('#8a7550'), emisferaTerraNotte: new THREE.Color('#363330'),
   },
 };
@@ -396,7 +399,7 @@ export function creaCielo(scene, renderer = null) {
     const a = altezza * _gradi, z = azimut * _gradi;
     sole.position.set(Math.sin(z) * Math.cos(a), Math.max(Math.sin(a), 0.02), -Math.cos(z) * Math.cos(a))
       .multiplyScalar(1000);
-    sole.intensity = CICLO.soleMax * smoothstep(-2, 20, altezza);
+    sole.intensity = CICLO.soleMax * smoothstep(-2, CICLO.soleBasso, altezza);   // prima pieno a 20°
     sole.color.copy(C.soleGiorno).lerp(C.soleBasso, 1 - smoothstep(4, 26, altezza));
     luna.intensity = CICLO.lunaMax * (1 - giorno);
 

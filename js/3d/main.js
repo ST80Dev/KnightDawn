@@ -200,12 +200,12 @@ const renderer = new THREE.WebGLRenderer({
   logarithmicDepthBuffer: PROFONDITA === 'log', reversedDepthBuffer: PROFONDITA === 'invertita',
 });
 // Tone mapping (luci e contrasti più forti, deciso dall'utente il 12/12/2026; docs/GRAFICA_3D.md, «Luce e tone mapping»):
-// ACES con l'esposizione che lascia i toni medi come senza (0,18 → 0,18 sullo schermo): ombre più profonde e chiari che
-// non bruciano, così il sole può essere più forte. &tono=agx|neutro|no per il confronto (provato: AgX schiarisce le ombre
-// e appiattisce, l'opposto di quanto chiesto). Le sorgenti di luce (fiamme, aloni, chiarori, luci lontane) restano fuori
+// ACES (esposizione 1: toni medi appena più chiari di prima, ombre più profonde, chiari che non bruciano), così il
+// sole può essere più forte. &tono=agx|neutro|no per il confronto (provato: AgX schiarisce le ombre e appiattisce,
+// l'opposto di quanto chiesto; neutro scurisce le ombre senza dare contrasto ai toni medi). Le sorgenti di luce (fiamme, aloni, chiarori, luci lontane) restano fuori
 // (toneMapped: false); cielo e nebbia compensano la curva (cielo.js, coloreSchermo).
 const TONI = {
-  aces: [THREE.ACESFilmicToneMapping, 0.86], agx: [THREE.AgXToneMapping, 1.05],
+  aces: [THREE.ACESFilmicToneMapping, 1.0], agx: [THREE.AgXToneMapping, 1.05],
   neutro: [THREE.NeutralToneMapping, 1.0], no: [THREE.NoToneMapping, 1.0],
 };
 [renderer.toneMapping, renderer.toneMappingExposure] = TONI[PARAMETRI.get('tono')] || TONI.aces;
