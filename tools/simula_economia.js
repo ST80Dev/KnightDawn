@@ -237,7 +237,7 @@ function giocaPartita(g, mondo, nomeProfilo, rng, log = null) {
     if (pasti.digiuno) K.forza.cur = prima;            // a stomaco vuoto il sonno non ristora (main.js:1160)
     return '';
   };
-  // Il pasto del giorno sul posto: main.js:1260-1265 (mangiaSulPosto).
+  // Il pasto del giorno sul posto: main.js, mangiaSulPosto (la Forza la dà chi chiama: VEGLIA_FORZA_PASTO).
   const mangia = (forza = 0) => { K.ultimoPasto = Math.max(K.ultimoPasto, giorno()); K.digiunoGiorni = 0;
     K.forza.cur = Math.min(K.forza.max, K.forza.cur + forza); return ''; };
   const ctxPorta = (i, edificio) => Events._ctx({ luogo: luogoDi(i), edificio, casata: 'la casata', dormi, mangia, notizia: () => {} });

@@ -52,6 +52,9 @@ const RECOVERY = {
   chirurgo:     { salute: 60 },
 };
 
+// Il pasto del giorno: la regola del sonno detta in chiaro (decisione dell'utente, 12/12/2026; main.js e zaino).
+const TESTO_PASTO = 'Il pasto del giorno è fatto: stanotte il sonno ti ristorerà.';
+
 const Knight = {
   nome:   '',
   titolo: '',
@@ -279,7 +282,8 @@ const Knight = {
     if (it.pasto) { this.ultimoPasto = Math.max(this.ultimoPasto, giorno); this.digiunoGiorni = 0; }
     if (it.forza) this.forza.cur = Math.min(this.forza.max, this.forza.cur + it.forza);
     if (it.salute) this.salute.cur = Math.min(this.salute.max, this.salute.cur + it.salute);
-    return { ok: true, testo: it.pasto ? `Mangi: ${nome}.` : `Usi: ${nome}.` };
+    // Il pasto spiega la regola del sonno (decisione dell'utente, 12/12/2026).
+    return { ok: true, testo: it.pasto ? `Mangi: ${nome}${it.forza ? ` (Forza +${it.forza})` : ''}. ${TESTO_PASTO}` : `Usi: ${nome}.` };
   },
 
   // ─── Torcia (viaggio di notte, docs/GDD.md §2 «Pasti e zaino») ──────────────
@@ -374,7 +378,7 @@ const Knight = {
       const d = this.giornoControllato;
       if (this.ultimoPasto < d) {
         const i = this.zaino.findIndex((n) => Items.catalog[n] && Items.catalog[n].pasto);
-        if (i >= 0) testi.push(this.usa(i, d).testo.replace('Mangi', 'Mangi dallo zaino'));
+        if (i >= 0) { const nome = this.zaino[i]; this.usa(i, d); testi.push(`Mangi dallo zaino: ${nome}.`); }
         else {
           this.digiunoGiorni++;
           const danno = this.fameDanno(this.digiunoGiorni);

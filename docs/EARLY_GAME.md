@@ -381,7 +381,11 @@ poco). Più corta, il prologo diventa una formalità; più lunga, chi rigioca un
    addosso e fino a 8 provviste [ritarato il 28/11: 12 posti più 6 nelle bisacce del cavallo, torcia e acciarino; `docs/ESPLORAZIONE_3D.md` «Viaggio di notte»] (pane e formaggio 1 oro, carne secca e mele 2 oro e Forza +8, bende di lino 2 oro e
    Salute +15); «Mangia» e «Usa». **Pasti**: il giorno comincia a Prima; per ogni giorno finito senza pasto il cavaliere
    mangia da sé dallo zaino, altrimenti Salute −3 e il sonno di quella notte non ridà Forza (solo in Storia). In
-   taverna «Mangiare un pasto caldo» (1 oro, mezz'ora, Forza +5). Il garzone parte con un pane; in Libera con 4
+   taverna «Mangiare un pasto caldo» (1 oro, mezz'ora, Forza +15; il pane e il cibo dello zaino e il pasto offerto da
+   ovile, campi e pieve Forza +8: decisione dell'utente del 12/12/2026, «rendere il pasto più utile», erano +5 e 0). Il
+   testo del pasto dice la regola («Il pasto del giorno è fatto: stanotte il sonno ti ristorerà») e il risveglio dopo
+   un giorno senza pasto dice che il sonno non ha ristorato. Simulazione (`tools/simula_economia.js`): misto ancora al
+   6° giorno (92 % entro il 7°), prudente dal 7° al 6°, Forza della sera più alta di 10–15. Il garzone parte con un pane; in Libera con 4
    provviste. **Cavallo**: il ronzino comprato compare accanto (venduto, se ne va); `Knight.inSella` (falso finché la
    milestone Cavallo non fa montare) corregge `isMounted`, che dava lo sconto di Forza anche a piedi. Requisiti
    mancanti scritti senza ripetere il prezzo (`prereqLabel` funzione). Logica in `js/knight.js` (`compra`, `vendi`,

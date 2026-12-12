@@ -53,7 +53,7 @@ const Items = {
     // ── Alla cintura ── (non occupa posti nello zaino) fuoco: serve ad accendere il fuoco del campo.
     'Acciarino e pietra focaia': { slot: 'cintura', prezzo: 3, glyph: '✧', fuoco: true },
     // ── Provviste (nello zaino) ── pasto: vale il pasto del giorno; forza/salute: quanto rende usarlo.
-    'Pane e formaggio':      { slot: 'provviste', prezzo: 1, glyph: '❦', pasto: true },
+    'Pane e formaggio':      { slot: 'provviste', prezzo: 1, glyph: '❦', pasto: true, forza: 8 },   // forza 8: 12/12/2026
     'Carne secca e mele':    { slot: 'provviste', prezzo: 2, glyph: '❦', pasto: true, forza: 8 },
     'Bende di lino':         { slot: 'provviste', prezzo: 2, glyph: '✚', salute: 15 },
     // luce: si accende con L e illumina fino a Prima (una notte), poi è consumata (Knight.luceTorcia).

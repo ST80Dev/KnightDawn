@@ -855,7 +855,7 @@ function dormiNelRiparo(tipo) {
   const passi = Calendar.avanzaFinoA(0);
   Knight.riposaPassi(passi);
   const p = controllaGiornata();
-  if (p.digiuno) Knight.forza.cur = prima;
+  if (p.digiuno) { Knight.forza.cur = prima; p.testi.push(SONNO_DIGIUNO); }   // a stomaco vuoto il sonno non ristora
   Knight.forza.cur = Math.min(Knight.forza.max, Knight.forza.cur + T.ristoro.forza);
   Knight.salute.cur = Math.min(Knight.salute.max, Knight.salute.cur + T.ristoro.salute);
   const finita = Knight.controllaTorcia(adessoPassi());
@@ -881,7 +881,7 @@ function dormiInCapanna(ospite) {
   const passi = Calendar.avanzaFinoA(0);
   Knight.riposaPassi(passi);
   const p = controllaGiornata();
-  if (p.digiuno) Knight.forza.cur = prima;
+  if (p.digiuno) { Knight.forza.cur = prima; p.testi.push(SONNO_DIGIUNO); }   // a stomaco vuoto il sonno non ristora
   Knight.forza.cur = Math.min(Knight.forza.max, Knight.forza.cur + R.forza);
   Knight.salute.cur = Math.min(Knight.salute.max, Knight.salute.cur + R.salute);
   const finita = Knight.controllaTorcia(adessoPassi());
@@ -910,7 +910,7 @@ function dormiAllAperto(fuoco, perche = '') {
   const passi = Calendar.avanzaFinoA(0);
   Knight.riposaPassi(passi);
   const p = controllaGiornata();
-  if (p.digiuno) Knight.forza.cur = prima;               // a stomaco vuoto il sonno non ristora
+  if (p.digiuno) { Knight.forza.cur = prima; p.testi.push(SONNO_DIGIUNO); }   // a stomaco vuoto il sonno non ristora
   const notte = Knight.notteAllAperto({ fuoco, freddo });
   const finita = Knight.controllaTorcia(adessoPassi());   // a Prima la torcia è consumata
   if (finita) p.testi.push(finita);
@@ -1158,7 +1158,7 @@ function dormiNelBorgo({ dove, forza = 0, salute = 0, alloggio = false }) {
   Knight.salute.cur = Math.min(Knight.salute.max, Knight.salute.cur + salute);
   if (typeof Events !== 'undefined') Events.tickDeadlines();
   const p = controllaGiornata();
-  if (p.digiuno) Knight.forza.cur = prima;                 // a stomaco vuoto il sonno non ristora
+  if (p.digiuno) { Knight.forza.cur = prima; p.testi.push(SONNO_DIGIUNO); }   // a stomaco vuoto il sonno non ristora
   const finita = Knight.controllaTorcia(adessoPassi());
   if (finita) p.testi.push(finita);
   seguito3d.dopoSonno(primaSalute, { alloggio });       // G5: il seguito dorme con te
@@ -1251,18 +1251,20 @@ async function raccontaAzione({ titolo, frasi, prima, dopo }) {
 // Un pasto al giorno (docs/GDD.md §2 «Pasti e zaino»): il giorno comincia a Prima. Per ogni giorno finito senza
 // pasto il cavaliere mangia da sé dallo zaino; se non ha nulla salta il pasto (−3 Salute) e il sonno non ristora.
 // Solo in Storia. Logica in Knight (js/knight.js), prezzi e botteghe in Items (js/data/items.js).
+// Il risveglio dopo un giorno senza pasto lo dice in chiaro (decisione dell'utente, 12/12/2026).
+const SONNO_DIGIUNO = 'Senza il pasto del giorno il sonno non ti ha ristorato: la Forza è rimasta quella della sera.';
 const giornoDiGioco = () => Math.floor((Calendar.passiTotali + Calendar.frazione) / CALENDAR.PASSI_PER_GIORNO);
 function controllaGiornata() {
   const oggi = giornoDiGioco();
   if (!inStoria()) { Knight.giornoControllato = oggi; return { testi: [], digiuno: false }; }
   return Knight.controllaPasti(oggi);
 }
-/** Il pasto del giorno mangiato sul posto (taverna): `forza` in più. */
+/** Il pasto del giorno mangiato sul posto (taverna, lavori che danno da mangiare): `forza` in più. */
 function mangiaSulPosto(forza = 0) {
   Knight.ultimoPasto = Math.max(Knight.ultimoPasto, giornoDiGioco());
   Knight.digiunoGiorni = 0;
   Knight.forza.cur = Math.min(Knight.forza.max, Knight.forza.cur + forza);
-  return forza ? `Il pasto del giorno è fatto (Forza +${forza}).` : 'Il pasto del giorno è fatto.';
+  return `${TESTO_PASTO}${forza ? ` Forza +${forza}.` : ''}`;
 }
 const MINUTI_AFFARE = 15;                  // ogni acquisto o vendita: un po' di contrattazione (GDD §3)
 /** Il cavallo 3D segue Knight.cavallo in Storia (comprato: compare accanto; venduto: se ne va). */
@@ -6180,7 +6182,7 @@ async function accampaSullaCarta(p) {
   Knight.riposaPassi(passi);
   if (Knight.cavallo) Knight.riposaCavallo(passi, true);
   const g = controllaGiornata();
-  if (g.digiuno) Knight.forza.cur = forza0;               // a stomaco vuoto il sonno non ristora
+  if (g.digiuno) { Knight.forza.cur = forza0; g.testi.push(SONNO_DIGIUNO); }   // a stomaco vuoto il sonno non ristora
   const notte = Knight.notteAllAperto({ fuoco: false, freddo: FUOCO.freddi.has(biomaIn(p.x, p.z)) });
   salvaOra();
   const frasi = ['Lasci la strada per un riparo: un fosso, una macchia, un muretto a secco.', 'Ti avvolgi nel mantello e la notte passa lenta.',
