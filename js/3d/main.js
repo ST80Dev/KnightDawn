@@ -47,7 +47,7 @@ import { generaScenaAPezzi, centroBlocco, quotaFinale, distanzaAcqua } from '../
 import { attesaTessere } from '../mondo/reale.js';
 import { arriviNotizia, NOTIZIE } from '../mondo/notizie.js';
 import { creaCartelli, disegnaPannello } from './cartelli3d.js';
-import { distanzaStrada, percorsiStrade } from '../mondo/strade.js';
+import { distanzaStrada, percorsiStrade, attraversamentiBlocco } from '../mondo/strade.js';
 import { posizionaVegetazione, posizionaVegetazioneAPezzi, coperturaMondo, coperturaTavullia, contaLegna, legnaEntro, alberiDentroMura, aggiungiAlberi } from '../mondo/vegetazione.js';
 import { aggiornaCortili } from './cortili3d.js';
 import { creaVegetazione, creaVegetazioneAPezzi, fonteAlberi, passaggiVietati } from './vegetazione3d.js';
@@ -2937,9 +2937,10 @@ function opzioniOste(e, luogo) {
 const incarichiAttivi = () => inStoria() && typeof Incarichi !== 'undefined';
 const partenzaLuogo = () => carta?.luoghi?.find((l) => l.partenza) ?? null;
 /** Il sito più vicino a `da` (predefinito: il borgo di partenza) fra i tipi dati (Incarichi.sitoVicino). */
-function trovaSito(tipi, entro = null, da = null) {
+function trovaSito(tipi, entro = null, da = null, filtro = null) {
   const da_ = da ?? partenzaLuogo();
-  return typeof Incarichi === 'undefined' ? null : Incarichi.sitoVicino(carta?.siti, tipi, entro, da_, (s) => raggiungibile(da_, s));
+  const s = typeof Incarichi === 'undefined' ? null : Incarichi.sitoVicino(carta?.siti, tipi, entro, da_, (q) => raggiungibile(da_, q) && (!filtro || filtro(q)));
+  return s && { ...s, raggio: raggioSito(s) };           // il raggio del luogo: la tappa si apre entrando
 }
 /** Lotto 8: il capo d'approdo (carta.traghetti) più vicino e raggiungibile, per le tappe degli incarichi; o null. */
 function trovaApprodo(entro = null, da = null) {
@@ -3121,8 +3122,37 @@ function controllaIncarichi() {
   controllaScorte(ctx);
   if (cronista || percorso || sella.passaggio) return;
   const carriQui = carri ? carri.vicini(knight.stato.x, knight.stato.z, SCORTA.cerca) : [];   // tappaQui sceglie per `entro`
-  const t = Incarichi.tappaQui({ x, z, neiLuoghi: vicinoAiLuoghi(x, z), carri: carriQui, fiume: () => fiumeQui() });
-  if (t) mostraTappa(t.ist, t.tid);
+  const t = Incarichi.tappaQui({ x, z, neiLuoghi: vicinoAiLuoghi(x, z), carri: carriQui, fiume: (mete) => guadoQui(mete) });
+  if (t) { mostraTappa(t.ist, t.tid); return; }
+  avvisaArrivo(x, z);
+}
+// Arrivati alla meta di una tappa (segnalazione dell'utente, 12/12/2026: «arrivato in paese non compare nulla e non capisco
+// se è il villaggio giusto»): un avviso «Sei a X: …» con quel che resta da fare, una volta per tappa e per giorno, anche
+// quando la tappa non scatta subito (l'ora non è quella, un passo da fare prima, una porta in cui entrare).
+const ARRIVO = { sito: 350, porta: 400 };
+const _arrivi = new Set();
+const ORE_TAPPA = { giorno: 'di giorno, fra Prima e Nona', mezzogiorno: 'a mezzogiorno, fra Sesta e Nona', sera: 'di sera, da Vespri',
+  notte: 'di notte, da Compieta' };
+function avvisaArrivo(x, z) {
+  for (const r of Incarichi.propositi()) for (const m of r.mete) {
+    const t = Incarichi.tappa(r.ist, m.tid), mc = metaConNome(r.ist, m.tid);
+    if (!t || !mc || t.dove.fuori || t.dove.qui) continue;
+    if (Math.hypot(mc.x - x, mc.z - z) > (t.dove.porta ? ARRIVO.porta : ARRIVO.sito)) continue;
+    const k = `${r.id}|${m.tid}|${giornoDiGioco()}`;
+    if (_arrivi.has(k)) continue;
+    _arrivi.add(k);
+    const prima = (t.attende || []).find((a) => !r.ist.fatte.includes(a));
+    let cosa;
+    if (prima) cosa = `prima c'è un'altra cosa da fare: ${(Incarichi.tappa(r.ist, prima)?.proposito ?? '').replace(/\.$/, '').toLowerCase() || 'un altro passo'}.`;
+    else if (!Incarichi.oraVa(t.ore)) cosa = `${m.proposito.replace(/\.$/, '')}: torna qui ${ORE_TAPPA[t.ore] ?? 'più tardi'}.`;
+    else if (t.dove.porta) cosa = `${m.proposito.replace(/\.$/, '')}: entra ${PORTE_NOMI[t.dove.porta]?.replace(/^(la|il|le) /, (a) => ({ 'la ': 'nella ', 'il ': 'nel ', 'le ': 'nelle ' })[a]) ?? 'alla porta'} (E).`;
+    else cosa = `${m.proposito.replace(/\.$/, '')}: avvicinati, è qui.`;
+    const nome = mc.luogo ? nomeCompleto(mc.luogo) : null, altro = !nome && mc.luogo ? senzaNome(mc.luogo) : null;
+    const testo = `${nome ? `Sei a ${nome}` : altro ? `Sei arrivato (${altro})` : 'Sei arrivato'}: ${cosa.charAt(0).toLowerCase()}${cosa.slice(1)}`;
+    messaggio(`${r.titolo}. ${testo}`, 7000);
+    annotaCronaca(`${r.titolo}: ${testo}`);
+    return;
+  }
 }
 // Scorta ai carri (carri3d.js: vicini, trattieni, esito). Il carro legato a un incarico resta in vita finché dura la
 // scorta (trattieni); gli esiti (arrivato, sparito, cavaliere troppo lontano, agguato a metà strada) li decide
@@ -3206,13 +3236,74 @@ function versoMeta(pos, m) {
   return d < 300 ? 'qui' : `${DIREZIONI[Math.round(((Math.atan2(m.x - pos.x, -(m.z - pos.z)) / (Math.PI * 2)) * 8 + 8)) % 8]}, ${cammino(d)}`;
 }
 const quantoResta = (r) => (r.resta == null ? '' : r.resta < 60 ? 'il tempo stringe' : `restano ${_durata(r.resta)}`);
+// Segnalazione dell'utente (12/12/2026): arrivato al villaggio non capiva se era quello giusto. Ogni meta col suo nome.
+const PORTE_NOMI = { cappella: 'la cappella', taverna: 'la taverna', stalla: 'la stalla', mercato: 'il mercato', palazzo: 'il palazzo',
+  guaritore: 'il guaritore', saladarmi: 'la sala d\'armi', commissioni: 'il cortile', mulino: 'il mulino', casa: 'le case' };
+/** Il luogo (della Carta) di un id di luogoInfo: 'l<n>' un luogo, 's<n>' un sito; o null. */
+function luogoDaId(id) {
+  if (typeof id !== 'string' || !carta) return null;
+  const n = Number(id.slice(1));
+  return id[0] === 'l' ? (carta.luoghi ?? []).find((l) => l.id === n) ?? null : id[0] === 's' ? (carta.siti ?? []).find((q) => q.id === n) ?? null : null;
+}
+/**
+ * La meta di una tappa (ist, tid), col nome: { x, z, nome } («la pieve di Fontebassa», «Fontebassa», «la cappella di
+ * Roccalba»), o null. La porta del borgo di partenza (dove: { porta, luogo: 'partenza' }) è il borgo di partenza.
+ */
+function metaConNome(ist, tid) {
+  const t = Incarichi.tappa(ist, tid);
+  if (!t) return null;
+  let m = Incarichi.metaDi(ist, tid);
+  if (!m && t.dove.porta && t.dove.luogo === 'partenza') { const p = partenzaLuogo(); m = p && { x: p.x, z: p.z, tipo: 'porta', id: 'l' + p.id }; }
+  if (!m) return null;
+  const luogo = t.dove.porta ? luogoDaId(m.id) : typeof m.id === 'number' ? (carta?.siti ?? []).find((q) => q.id === m.id) ?? null : luogoDaId(m.id);
+  const nome = luogo ? nomeCompleto(luogo) ?? senzaNome(luogo) : null;
+  let testo;
+  if (t.dove.porta) testo = `${PORTE_NOMI[t.dove.porta] ?? t.dove.porta}${nome ? ' di ' + nome : ''}`;
+  else if (t.dove.servizio) testo = `${PORTE_NOMI[t.dove.servizio] === 'la cappella' ? 'la pieve' : PORTE_NOMI[t.dove.servizio] ?? ''}${nome ? ' di ' + nome : ''}`;
+  else testo = nome ?? (NOMI_SITI[m.tipo] ?? null);
+  return { x: m.x, z: m.z, nome: testo, luogo };
+}
+/** Le mete degli incarichi in corso per la minimappa ({ x, z, nome }), rifatte al più una volta al secondo. */
+let _meteMappa = { t: -Infinity, v: [] };
+function meteIncarichiMappa() {
+  if (!incarichiAttivi()) return [];
+  const ora = performance.now();
+  if (ora - _meteMappa.t < 1000) return _meteMappa.v;
+  const v = [];
+  for (const r of Incarichi.propositi()) for (const m of r.mete) { const mc = metaConNome(r.ist, m.tid); if (mc) v.push({ x: mc.x, z: mc.z, nome: mc.nome ?? r.titolo }); }
+  _meteMappa = { t: ora, v };
+  return v;
+}
+/**
+ * Un sito senza nome (frazioni, mulini, ovili…) detto rispetto al luogo con nome più vicino: «la frazione a nord-ovest di
+ * Goldtor». Così la meta di un incarico ha sempre un nome da leggere sulla Carta, sulla minimappa e nei Propositi.
+ */
+const SITI_SENZA_NOME = { villaggio: 'la frazione', ovile: 'l\'ovile', mulino: 'il mulino', eremo: 'l\'eremo', rovina: 'le rovine', grotta: 'la grotta',
+  ospizio: 'l\'ospizio', abbandonato: 'il villaggio abbandonato', sentinella: 'la torre', fantastico: 'il luogo strano', capanna: 'la capanna' };
+function senzaNome(s) {
+  if (!carta || s.x == null) return null;
+  let meglio = null, dm = Infinity;
+  for (const q of [...(carta.luoghi ?? []), ...(carta.siti ?? []).filter((v) => v.nome)]) {
+    const n = nomeCompleto(q), d = Math.hypot(q.x - s.x, q.z - s.z);
+    if (n && q !== s && d < dm) { dm = d; meglio = { n, q }; }
+  }
+  if (!meglio) return null;
+  const dir = DIREZIONI[Math.round(((Math.atan2(s.x - meglio.q.x, -(s.z - meglio.q.z)) / (Math.PI * 2)) * 8 + 8)) % 8];
+  return `${SITI_SENZA_NOME[s.tipo] ?? 'il posto'} ${dir} di ${meglio.n}`;
+}
+/** «la pieve di Fontebassa, a nord-est, a un'ora di cammino». */
+function doveMeta(pos, mc) {
+  if (!mc) return '';
+  const v = pos ? versoMeta(pos, mc) : '';
+  return [mc.nome, v].filter(Boolean).join(', ');
+}
 /** Gli incarichi in corso in breve (avvisi e pagina sinistra del diario): titolo, la prima cosa da fare, dove, quanto resta. */
 function riassuntoIncarichi() {
   if (!incarichiAttivi()) return [];
   const pos = posCavaliere();
   return Incarichi.propositi().map((r) => {
-    const m = r.mete.find((x) => x.meta) ?? r.mete[0] ?? {};
-    return { titolo: r.titolo, cosa: r.mete[0]?.proposito ?? '', dove: m.meta && pos ? versoMeta(pos, m.meta) : '', scadenza: quantoResta(r) };
+    const m = r.mete.find((x) => metaConNome(r.ist, x.tid)) ?? r.mete[0] ?? {};
+    return { titolo: r.titolo, cosa: m.proposito ?? '', dove: m.tid ? doveMeta(pos, metaConNome(r.ist, m.tid)) : '', scadenza: quantoResta(r) };
   });
 }
 /** La pagina sinistra del diario, sotto la scheda: dove sei e gli incarichi in corso in breve. */
@@ -3230,13 +3321,12 @@ function diarioSinistra() {
 function blocchiIncarichi() {
   if (!incarichiAttivi()) return [];
   const pos = posCavaliere();
-  const verso = (m) => versoMeta(pos, m);
   const blocchi = [];
   const aperti = Incarichi.propositi();
   if (aperti.length) {
     blocchi.push({ titolo: 'Incarichi', voci: aperti.flatMap((r) => r.mete.map((m, k) => ({
       segno: 'mezzo', nome: k ? '' : r.titolo, info: m.proposito,
-      destra: [m.meta && pos ? verso(m.meta) : null, m.ore === 'notte' ? 'di notte' : m.ore === 'giorno' ? 'di giorno' : m.ore === 'mezzogiorno' ? 'a mezzogiorno' : m.ore === 'sera' ? 'di sera' : null,
+      destra: [doveMeta(pos, metaConNome(r.ist, m.tid)) || null, m.ore === 'notte' ? 'di notte' : m.ore === 'giorno' ? 'di giorno' : m.ore === 'mezzogiorno' ? 'a mezzogiorno' : m.ore === 'sera' ? 'di sera' : null,
         !k ? quantoResta(r) : null].filter(Boolean).join(' · '),
     }))) });
     blocchi.push({ righe: aperti.filter((r) => !Incarichi.def(r.id)?.arco).map((r) => ({   // i capitoli d'arco non si rinunciano
@@ -5551,6 +5641,20 @@ function fiumeQui() {
   _fiumeQui = { x: s.x, z: s.z, si: !!sponda(s.x, s.z, s.direzione) };
   return _fiumeQui.si;
 }
+/**
+ * Il guado davanti al cavaliere sulla strada, verso una delle `mete` (Incarichi.guadoDavanti), o null. Gli attraversamenti
+ * delle strade vicine (strade.js attraversamentiBlocco, attorno al cavaliere) si rileggono ogni 20 m di cammino.
+ */
+let _guadiQui = null;
+function guadoQui(mete) {
+  if (!nelMondo() || camminoCarta?.attivo || !knight || !carta?.strade) return null;
+  const o = _origine(), s = knight.stato, x = o.cx + s.x, z = o.cz + s.z;
+  if (!_guadiQui || Math.hypot(_guadiQui.x - x, _guadiQui.z - z) > 20) _guadiQui = { x, z, lista: attraversamentiBlocco(carta, x, z, 120) };
+  const dx = _guadiQui.x - x, dz = _guadiQui.z - z;           // la lista è relativa al punto in cui è stata letta
+  const lista = _guadiQui.lista.map((a) => ({ ...a, x0: a.x0 + dx, z0: a.z0 + dz, x1: a.x1 + dx, z1: a.z1 + dz }));
+  const vel = Knight.inSella && cavallo ? cavallo.stato.velEffettiva : s.velEffettiva;
+  return Incarichi.guadoDavanti({ x, z }, s.direzione, vel, lista, mete);
+}
 /** Sulla Carta: acqua dolce (fiumi, torrenti, laghi interni) entro 150 m dal punto del mondo (mappa a 125 m, carta.acquaVicina). */
 function fiumeSullaCarta(x, z) {
   if (!carta?.acquaVicina) return true;              // Tavullia o Carte senza la mappa: non si sa, si lascia fare
@@ -5968,7 +6072,7 @@ const cartaVista = createCartaVista(document.body, {
   onCambio: (aperta) => { tasti.clear(); minimappa?.nascondi(!!aperta); },
   cartaAttuale: () => carta,
   fazioni: () => casate,                   // G3 passo 5: Carta politica (casate, unioni, città e ordini)
-  segni: () => seguito3d.segniCarta(),      // G5: covi e cavalli dagli osti
+  segni: () => [...seguito3d.segniCarta(), ...meteIncarichiMappa().map((m) => ({ ...m, tipo: 'incarico' }))],   // G5: covi e cavalli; le mete degli incarichi
   // Conoscenza politica (G3, dopo il collaudo): celle e casate di cui il cavaliere sa; in Libera tutto.
   politicaAttiva: () => politicaAttiva(),
   politicaNota: (k) => !politicaAttiva() || Conoscenza.politicaNotaCella(k),
@@ -6285,6 +6389,7 @@ const minimappa = creaMinimappa(document.body, {
   percorso: () => viaggio.percorso,
   percorsoAlt: () => viaggio.percorsoAlt,
   tappe: () => viaggio.tappe,
+  incarichi: () => meteIncarichiMappa(),
   pianta: () => piantaQui(),
   onVai: (x, z) => {
     if (!soloInLibera('Il clic sulla minimappa che porta lì')) return;

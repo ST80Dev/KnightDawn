@@ -427,36 +427,64 @@ Incarichi.registra({
 });
 
 // ─── La lettera del cappellano (messaggio, con un guado) ────────────────────
+/** Il corso d'acqua di un guado (ist.acqua.luce, m): fosso, torrente o fiume. */
+const _corsoDAcqua = (ist) => { const l = ist && ist.acqua ? ist.acqua.luce : 0; return l > 25 ? 'fiume' : l > 8 ? 'torrente' : 'fosso'; };
 Incarichi.registra({
   id: 'veglia.lettera', fase: 'veglia', titolo: 'La lettera del cappellano', rischio: 1,
   oggetto: 'Lettera del cappellano',                       // nello zaino finché l'incarico è aperto (js/incarichi.js, _oggetto)
   requisiti: () => _giorno(),
   offerta: {
     dove: { porta: 'cappella' }, chi: 'Il cappellano',
-    testo: 'Il cappellano ti porge una lettera chiusa con la cera. «Per i fratelli dell\'ospizio sul passo, o, se il passo è troppo lontano, per il prete della pieve qui vicino. Attendi la risposta e riportamela. Non aprirla: è roba di Dio, e di chi la scrive.»',
+    testo: 'Il cappellano ti porge una lettera chiusa con la cera. «Per il prete del villaggio più vicino, o per i fratelli dell\'ospizio sul passo, se ti viene più comodo. Attendi la risposta e riportamela. Non aprirla: è roba di Dio, e di chi la scrive.»',
     accetta: 'Prendere la lettera',
     voce: { chi: 'Voce di sagrestia', testo: 'Il cappellano cerca un ragazzo fidato per portare una lettera fuori dal borgo.',
       varianti: ['{In sagrestia|Alla cappella} {serve|cercano} qualcuno {di fiducia|che non chiacchieri} per una lettera da portare fuori {da {borgo}|dalle mura}.'] },
   },
   scadenza: 2 * 24 * 60,
-  inizio: 'guado',
+  // Segnalazione dell'utente (12/12/2026): andato alla pieve del villaggio, non succedeva nulla. Il guado era un passo
+  // obbligato e, dopo #576, solo vicino a un fiume (se la strada non ne passa nessuno la consegna non si apriva più); la
+  // meta era una sola (l'ospizio, se c'era entro 6 km, anche quando il testo lasciava scegliere la pieve). Ora: il guado
+  // è un ostacolo che può capitare per strada (nascosto nei Propositi); le mete sono due, a scelta, e una chiude l'altra:
+  // l'ospizio sul passo (se c'è e non è lontano) e la pieve del villaggio più vicino che ne ha una (servizio 'cappella').
+  inizio: ['guado', 'ospizio', 'pieve'],
+  // Salvataggi di prima: la vecchia tappa 'destinatario' (con la sua meta) diventa la pieve; dal vecchio guado si apre la
+  // consegna (alla pieve, e all'ospizio se c'è la sua meta).
+  rinominate: { destinatario: { tappa: 'pieve' }, guado: { tappa: 'guado', apre: ['pieve', 'ospizio'] } },
   tappe: {
     guado: {
-      dove: { fuori: true, oltre: 900, fiume: true }, proposito: 'Portare la lettera del cappellano e riportare la risposta.',
-      titolo: 'Il fosso in piena',
-      testo: 'Il ponticello di tavole sul fosso è crollato nella notte. L\'acqua è torbida e corre veloce, alta fino alla vita.',
+      dove: { fuori: true, oltre: 900, fiume: true }, nascosta: true, proposito: 'Portare la lettera del cappellano.',
+      // Si apre solo sulla strada, davanti all'acqua da attraversare verso la meta (Incarichi.guadoDavanti): ist.acqua dice
+      // se lì la strada ha un ponte o un guado e quanto è largo il corso (fosso, torrente, fiume).
+      titolo: (ist) => (ist && ist.acqua && ist.acqua.ponte ? 'Il ponte sul ' : 'Il guado sul ') + _corsoDAcqua(ist),
+      testo: (ist) => (ist && ist.acqua && ist.acqua.ponte
+        ? 'La piena della notte ha portato via le assi di mezzo del ponte sul ' + _corsoDAcqua(ist) + ': restano le travi, e sotto l\'acqua torbida corre veloce.'
+        : 'Il guado sul ' + _corsoDAcqua(ist) + ' è gonfio per la piena: l\'acqua è torbida e corre veloce, alta fino alla vita.'),
       opzioni: [
-        { text: 'Guadare tenendo la lettera sopra la testa', effects: [{ type: 'forza', delta: -10 }, { type: 'attraversa' }],
-          caso: [{ p: 0.75, vai: 'destinatario', reply: 'L\'acqua gelida ti toglie il fiato, ma la lettera resta asciutta.' },
-                 { p: 0.25, vai: 'destinatario', reply: 'Scivoli e finisci sotto. Ti rialzi tossendo: la cera ha retto.' }] },
-        { text: 'Risalire il fosso fino a un passaggio sicuro (2 ore)', minuti: 120, effects: [{ type: 'attraversa' }], vai: 'destinatario', reply: 'Un tronco di traverso, più a monte. Lungo, ma asciutto.' },
+        { text: 'Attraversare tenendo la lettera sopra la testa', effects: [{ type: 'forza', delta: -10 }, { type: 'attraversa' }],
+          caso: [{ p: 0.75, vai: 'chiusa', reply: 'L\'acqua gelida ti toglie il fiato, ma la lettera resta asciutta.' },
+                 { p: 0.25, vai: 'chiusa', reply: 'Scivoli e finisci sotto. Ti rialzi tossendo: la cera ha retto.' }] },
+        { text: 'Risalire la riva fino a un passaggio sicuro (2 ore)', minuti: 120, effects: [{ type: 'attraversa' }], vai: 'chiusa', reply: 'Un tronco di traverso, più a monte. Lungo, ma asciutto.' },
         NON_ORA,
       ],
     },
-    destinatario: {
-      dove: { sito: ['ospizio', 'villaggio'], entro: 6000, max: 8000 }, proposito: 'Consegnare la lettera e attendere la risposta.',
+    ospizio: {
+      dove: { sito: ['ospizio'], entro: 8000, max: 8000, facoltativa: true, alternativa: true }, chiude: ['pieve', 'guado'],
+      proposito: 'Consegnare la lettera ai fratelli dell\'ospizio sul passo, e attendere la risposta.',
       titolo: 'La lettera arriva',
-      testo: 'Un uomo di chiesa rompe il sigillo, legge due volte, si fa pensieroso. «Aspetta qui. Scrivo la risposta.»',
+      testo: 'Un frate dell\'ospizio rompe il sigillo, legge due volte, si fa pensieroso. «Aspetta qui. Scrivo la risposta.»',
+      opzioni: [
+        { text: 'Aspettare la risposta (1 ora)', minuti: 60, vai: 'risposta' },
+        NON_ORA,
+      ],
+    },
+    pieve: {
+      dove: { sito: ['villaggio'], servizio: 'cappella', preferito: true, entro: 8000, max: 8000, facoltativa: true, alternativa: true }, chiude: ['ospizio', 'guado'],
+      proposito: 'Consegnare la lettera al prete del villaggio, e attendere la risposta.',
+      titolo: 'La lettera arriva',
+      // Villaggio senza cappella (legame.senzaServizio): il prete c'è, ma gira le case; nessuna chiesa nominata.
+      testo: (ist) => (ist && ist.legami && ist.legami.pieve && ist.legami.pieve.senzaServizio
+        ? 'Il prete qui non ha una chiesa: dice messa nelle case e gira i casolari. Lo trovi seduto davanti alla casa più grande, il breviario sulle ginocchia. Rompe il sigillo, legge due volte. «Aspetta qui. Scrivo la risposta.»'
+        : 'Il prete della pieve rompe il sigillo, legge due volte, si fa pensieroso. «Aspetta qui. Scrivo la risposta.»'),
       opzioni: [
         { text: 'Aspettare la risposta (1 ora)', minuti: 60, vai: 'risposta' },
         NON_ORA,
