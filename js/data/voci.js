@@ -126,6 +126,28 @@ const VOCI = {
     '{Un pastore|Un vecchio carbonaio} giura che {nella|in fondo alla} {grotta}, qualcuno {ha nascosto qualche moneta|ha lasciato un sacchetto}{. Poca roba, dice|, e nessuno è andato a guardare|}.',
     '{I gabellieri|Le guardie della porta} {contano ogni sacco|vogliono una moneta in più|frugano i carri dei forestieri}{, per ordine del signore|, da quando c\'è stata quella rissa|}.',
   ],
+  // Chi ha battute sue nei luoghi curati (main.js, vocePersona; la persona porta `voce` da villaggio3d.js e simili):
+  // `battute` (modelli con i valori di valoriVoci), `notizie` (cornici per un fatto del mondo, {notizia}; facoltative).
+  persone: {
+    mugnaio: {
+      battute: ['«{La ruota gira|La mola gira} {ogni giorno, finché c\'è acqua|da quando c\'è acqua}, e io con lei. {Chi macina non dorme|Il grano non aspetta}.»',
+        '«Qui passano tutti{, prima o poi|}: {chi porta il grano, chi viene a prendere la farina|contadini, carrettieri, frati}. E tutti parlano{, mentre aspettano|}.»',
+        '«Mi dicono ladro, perché tengo la mia parte di farina. {Una manciata ogni sacco|La molenda}: {è la legge|lo dice anche il signore}{, cavaliere|}.»',
+        '«{La gente di {villaggio}|Quelli di {villaggio}} porta il grano qui {da sempre|da tre generazioni}. {Ogni sacco ha la sua storia|E io so di chi è ogni sacco}.»',
+        '«{Il signore {signore}|Il signore} vuole la sua parte anche sulla farina{, e la manda a prendere col carro|. Il mulino è suo, la fatica è mia}.»',
+        '«Se l\'acqua cala, la ruota si ferma, e {mezzo contado resta senza pane|a {borgo} il pane sale di prezzo}. {Pregate per la pioggia|Il fiume comanda più del signore}.»',
+        '«{Chi va per strada|Chi parte} fa bene a portarsi il pane. {Alla porta ne vendo, se ne volete|Ne ho di quello buono, alla porta}{: dura giorni|}.»',
+        '«{Il garzone|Mio nipote} è svelto coi sacchi, ma {ha la testa fra le nuvole|guarda più le ragazze che la mola}. {Come me alla sua età|Crescerà}.»',
+        '«{Una volta|L\'inverno di qualche anno fa} il fiume {si è portato via la paratoia|ha gelato fino alle pale}. {Abbiamo rifatto tutto a mano|Un mese senza macinare}.»',
+        '«{Farina bianca|Farina di grano} per chi può, {segale e orzo|crusca e orzo} per tutti gli altri. {Così va il mondo|La mola non fa differenze, la gente sì}.»',
+        '«{Ho sentito dire|Dicono, quelli che passano,} che a {luogo} {cercano grano|pagano bene la farina}. {Ma io il mio lo vendo qui|Chi ha voglia di portarlo fin là?}»',
+        '«{Il fabbro di {villaggio}|Il carradore} mi deve ancora {tre sacchi|una mola nuova}. {Se lo vedete, ricordateglielo|Ma è un brav\'uomo}.»',
+        '«{Cavaliere|Signore}, {un cavallo come il vostro non l\'ho mai visto|armi come le vostre non le ho mai viste} da queste parti. Da dove venite?»',
+        '«{Il grano buono|Il grano migliore} {viene dalle colline|arriva dopo la mietitura}: {asciutto e pesante|la mola lo canta}.»'],
+      notizie: ['«Chi porta il grano porta anche le chiacchiere. {notizia}»', '«{L\'ha detto un carrettiere|Me l\'hanno detto} mentre aspettava la farina. {notizia}»',
+        '«{Qui si sa tutto|Al mulino si sente di tutto}. {notizia}»'],
+    },
+  },
   // Come si chiama un luogo curioso nelle voci ({sito}): per tipo, con il nome se l'ha ({nome}).
   siti: {
     rovina: ['delle rovine antiche', 'le rovine di {nome}', 'quel che resta di un castello'], grotta: ['una grotta', 'una grotta profonda'],

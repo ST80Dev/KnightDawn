@@ -1372,7 +1372,7 @@ export function* createMulinoAPezzi(suolo, sito, ox, oz, carta) {
     kit.ostacolo({ cu: carro[0] + su[0] * 0.6, cv: carro[1] + su[1] * 0.6, au: su[0], av: su[1], hl: 1.9, hw: 0.75, cima: hc + 1.2 });
   }
   const persone = [
-    { ruolo: 'popolano', veste: '#d6cfc0', ...(() => { const q = A(-0.95, fr + 0.9); return { x: ox + q[0], z: oz + q[1] }; })(), dir: Math.atan2(f[0], f[1]) },
+    { ruolo: 'popolano', veste: '#d6cfc0', voce: 'mugnaio', nome: 'Il mugnaio', ...(() => { const q = A(-0.95, fr + 0.9); return { x: ox + q[0], z: oz + q[1] }; })(), dir: Math.atan2(f[0], f[1]) },
     { ruolo: 'contadino', ...(() => { const q = A(-1.2, fr + 3.7); return { x: ox + q[0], z: oz + q[1] }; })(), dir: Math.atan2(-f[0], -f[1]) },
   ];
   yield;
