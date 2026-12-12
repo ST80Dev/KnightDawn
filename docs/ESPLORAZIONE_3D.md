@@ -4027,6 +4027,13 @@ una donna in preghiera alla croce; il chierico alla porta (abitanti3d.js) ora c'
 parti del kit (`curaCappella`, villaggio3d.js). Seme 570549, 293 cappelle, misurate da sole: chiamate 9,3 → 11,3
 (intonaco e verde, che nei blocchi coi casali ci sono già), triangoli 872 → 1.508.
 
+**Cura dell'eremo (12/12/2026)**: la croce di pietra su un gradino davanti alla cappella (prima al suo posto c'era una
+catasta), la campanella su un telaio di pali; davanti alla cella una panca e il focolare di pietre col treppiede e il
+paiolo; di fianco le arnie di paglia su un'asse; la legna dietro. La cella ha ora una porta (edificio `eremo`, «Cella
+dell'eremita»: gli eventi li scrive MISSIONI) e l'eremita davanti (`persone`, ruolo `frate`, `voce: 'eremita'` per le
+battute di js/data/voci.js). Tutto nelle parti del kit (`curaEremo`, villaggio3d.js). Seme 570549, 7 eremi: chiamate
+13,6 → 13,6, triangoli 2.584 → 3.202.
+
 ## Luoghi all'asciutto, grotte, approdi e sentieri (novembre 2026) — fatto, misurato, da provare
 
 > Segnalato dall'utente (semi 825177, 327914, 825636): villaggi in acqua; approdi «un po' nell'entroterra rispetto alla
