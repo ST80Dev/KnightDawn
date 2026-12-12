@@ -2291,14 +2291,21 @@ export function spianaStrade(carta, x, z, h, esito) {
   let sw = 0, sv = 0;
   const M = SEZIONE.morbido, Km = SEZIONE.morbidezza;
   for (let k = 0; k < n; k++) {
-    const v = _vic[k], e = Math.max(0, v.d - v.semi - v.banchina);
+    const v = _vic[k];
+    // Campata di un ponte (segnalato dall'utente: acqua fino all'impalcato, ponte «appoggiato sull'acqua»): sotto il ponte
+    // il terreno resta il suo; le spalle le fanno le rampe dei segmenti asciutti che arrivano alle testate. Prima il piano
+    // della strada valeva anche qui e le sponde salivano alla quota dell'impalcato (60 ponti su 62 nel seme 570549).
+    if (v.ponte) continue;
+    const e = Math.max(0, v.d - v.semi - v.banchina);
     const f = 1 - smoothstep(S.raccordo, S.raccordo + S.ritorno, e);
     // Fianchi levigati (segnalato dall'utente: «fianchi del terreno segmentati» lungo le strade sul pendio). Lo spigolo
     // fra ripiano e scarpata e quello fra scarpata e pendio erano netti: il terreno disegnato (triangoli da 7,8 m) li
     // spezzava a denti di sega. Ora la scarpata parte dolce (rampa quadratica nei primi `morbido` m) e si raccorda al
     // pendio con un minimo/massimo morbido (`morbidezza` m di quota, pieno oltre `morbido` m): sul ripiano resta esatta.
     const es = e < M ? e * e / (2 * M) : e - M / 2, K = Km * Math.min(1, e / M);
-    const l = v.h - es * S.scarpata, u = v.h + es * S.scarpata;
+    // Oltre la testata di un ponte: sotto la campata il terreno scende alla spalla (PONTE_SPALLA), non resta al piano
+    // dell'impalcato fin dentro il fiume (segnalato dall'utente: «ponte appoggiato sull'acqua»).
+    const l = v.h - es * S.scarpata - v.oltre * PONTE_SPALLA.pendenza, u = v.h + es * S.scarpata;
     let cl;
     if (K > 0) {
       const a = (h + l + Math.sqrt((h - l) * (h - l) + K * K)) / 2;          // max morbido(h, l)
@@ -2308,6 +2315,7 @@ export function spianaStrade(carta, x, z, h, esito) {
     const r = e + SEZIONE.asse * v.d + SEZIONE.minimo, w = 1 / (r * r * r * r);
     sw += w; sv += w * c;
   }
+  if (!sw) return h;
   const h0 = sv / sw;
   // Fra due strade vicine a quote diverse (gambe di un tornante, strade affiancate): rampa continua fra i bordi delle due
   // carreggiate (segnalato dall'utente: pareti di 70–80° fra le gambe dei tornanti, strada di sopra a sbalzo). La media
@@ -2389,10 +2397,12 @@ function stradeVicine(carta, x, z, out) {
     t = t < 0 ? 0 : t > 1 ? 1 : t;
     const dx = x - ax - vx * t, dz = z - az - vz * t, d = Math.sqrt(dx * dx + dz * dz);   // come distSeg (minimo locale)
     if (d > s.raggio) continue;
-    if (!out[n]) out[n] = { d: 0, h: 0, semi: 0, banchina: 0, x: 0, z: 0, acqua: false, f: null, i: 0, e: 0 };
+    if (!out[n]) out[n] = { d: 0, h: 0, semi: 0, banchina: 0, x: 0, z: 0, acqua: false, ponte: false, oltre: 0, f: null, i: 0, e: 0 };
     const v = out[n++];
     v.d = d; v.h = f.h[i] + (f.h[i + 1] - f.h[i]) * t; v.semi = f.semi; v.banchina = STRADE.classi[tr.classe].banchina;
     v.x = x - dx; v.z = z - dz; v.acqua = !!(f.tipo && (f.tipo[i] || f.tipo[i + 1]));
+    v.ponte = !!(f.tipo && f.tipo[i] === 1 && f.tipo[i + 1] === 1);
+    v.oltre = v.ponte ? 0 : oltreTestata(f, i, x, z);
     v.f = f; v.i = i;
   }
   // Piazzali dei tornanti: mezzo disco piano alla quota dell'arco (l'interno della curva, dal centro verso l'apice), come
@@ -2412,12 +2422,42 @@ function stradeVicine(carta, x, z, out) {
     }
     if (d < 0) d = 0;
     if (d > s.raggio) continue;
-    if (!out[n]) out[n] = { d: 0, h: 0, semi: 0, banchina: 0, x: 0, z: 0, acqua: false, f: null, i: 0, e: 0 };
+    if (!out[n]) out[n] = { d: 0, h: 0, semi: 0, banchina: 0, x: 0, z: 0, acqua: false, ponte: false, oltre: 0, f: null, i: 0, e: 0 };
     const v = out[n++];
-    v.d = d; v.h = P.h; v.semi = 0; v.banchina = 0; v.x = px; v.z = pz; v.acqua = false; v.f = null;
+    v.d = d; v.h = P.h; v.semi = 0; v.banchina = 0; v.x = px; v.z = pz; v.acqua = false; v.ponte = false; v.oltre = 0; v.f = null;
   }
   return n;
 }
+/**
+ * Quanto (m) il punto sta oltre la testata di un ponte, verso la campata, per un segmento asciutto `i` della rampa d'accesso
+ * (0 se non c'è un ponte o se il punto sta dalla parte della strada). Serve a spianaStrade: oltre la testata la rampa non fa
+ * più ripiano ma una spalla che scende alle sponde (PONTE_SPALLA).
+ */
+function oltreTestata(f, i, x, z) {
+  if (!f.attraversamenti?.length) return 0;
+  // Solo il ponte più vicino lungo la strada da ciascuna parte (prima il ponte dopo una curva, con la testata voltata
+  // verso il punto, abbassava la rampa d'accesso di un altro ponte), e solo dentro la sua campata.
+  let avanti = null, dietro = null;
+  for (const at of f.attraversamenti) {
+    if (!at.ponte) continue;
+    if (i < at.a && (!avanti || at.a < avanti.a)) avanti = at;
+    if (i >= at.b && (!dietro || at.b > dietro.b)) dietro = at;
+  }
+  let o = 0;
+  for (const [at, h, k] of [[avanti, avanti?.a, (avanti?.a ?? 0) + 1], [dietro, dietro?.b, (dietro?.b ?? 0) - 1]]) {
+    if (!at || k < 0 || k >= f.x.length) continue;
+    const hx = f.x[h], hz = f.z[h], dx = f.x[k] - hx, dz = f.z[k] - hz, l = Math.hypot(dx, dz);
+    if (!l) continue;
+    const ox = x - hx, oz = z - hz, d = (ox * dx + oz * dz) / l, lato = Math.abs(-ox * dz + oz * dx) / l;
+    const L = Math.hypot(f.x[at.b] - f.x[at.a], f.z[at.b] - f.z[at.a]);
+    if (d > o && d < L + PONTE_SPALLA.oltre && lato < PONTE_SPALLA.lato) o = d;
+  }
+  return o;
+}
+/** Spalla dei ponti (spianaStrade): pendenza (tangente) della discesa oltre la testata; fin dove vale: `oltre` m oltre la
+ * luce, `lato` m dall'asse. */
+export const PONTE_SPALLA = { pendenza: 1, oltre: 10, lato: 30 };
+
 /** Distanza del punto dal segmento i del tracciato fine f. */
 function distSeg(f, i, x, z) {
   const ax = f.x[i], az = f.z[i], vx = f.x[i + 1] - ax, vz = f.z[i + 1] - az, l2 = vx * vx + vz * vz;
