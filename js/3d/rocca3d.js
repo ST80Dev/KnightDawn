@@ -1373,8 +1373,8 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
       merli.push({ u: gm[0] + ge[0] * o + gn[0] * (dentroT + 0.3), v: gm[1] + ge[1] * o + gn[1] * (dentroT + 0.3), y: top, nu: -gn[0], nv: -gn[1] });
     }
     // Torce ai lati dell'arco, sulla faccia esterna, e una luce sola tra le due.
-    const matFiamma = new THREE.MeshBasicMaterial({ color: '#ffcf70', fog: false });
-    const matAlone = new THREE.SpriteMaterial({ map: texturaAlone(), blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true });
+    const matFiamma = new THREE.MeshBasicMaterial({ toneMapped: false, color: '#ffcf70', fog: false });
+    const matAlone = new THREE.SpriteMaterial({ toneMapped: false, map: texturaAlone(), blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true });
     const nx = ux * gn[0] - uz * gn[1], nz = uz * gn[0] + ux * gn[1];
     for (const s of [-1, 1]) {
       const t = costruisciTorcia(mat, matFiamma, matAlone);

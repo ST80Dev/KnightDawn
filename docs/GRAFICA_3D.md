@@ -440,3 +440,41 @@ e monasteri come prima), il colore è calcolato nello shader in coordinate del b
 - vie: due solchi di ruote a 0,75 m dal centro, gobba più asciutta in mezzo, pozzanghere nei solchi, bordo sfrangiato.
 - Misura headless (Merelow, `centro=52878,72122`, main → ramo): chiamate 132 → 132, triangoli uguali, programmi
   54 → 55, nessun errore. I ms della GPU non si misurano qui (browser senza scheda video): da guardare con F3.
+
+## Luce e tone mapping (`main.js` `TONI`, `cielo.js` `CICLO` e `coloreSchermo`) — 12/12/2026, da provare dall'utente
+
+Richiesta dell'utente: luci e contrasti più forti, niente post-processing (bloom escluso).
+- **Tone mapping ACES**, esposizione 1. Provati anche AgX (schiarisce le ombre e appiattisce: l'opposto di quanto
+  chiesto) e Neutral (scurisce le ombre senza dare contrasto ai toni medi). `&tono=agx|neutro|no` e `&esposizione=x`
+  per il confronto (prove; `&tono` resta anche tornando al menu).
+- **Sole** 3,4 → 4,0, più caldo (`#ffe8c4`); pieno già a 10° (prima 20°): alba e tramonto con luce bassa forte e
+  arancio (`#ff9a52`). **Emisfera** 0,45 → 0,42, più fredda (`#cadcf0`): la luce di forma la scava già la curva.
+- **Crepuscolo** più acceso: cielo `#e09a6c`, zenit `#3f4c82`, fascia calda `#ff8a40`.
+- **Notte**: luna ed emisfera come prima; la curva la scurisce da sola (mediana dimezzata, sotto). Le sorgenti di luce
+  (fiamme di torce e lanterne, aloni, chiarori, fuochi, luci lontane dei borghi) non passano dalla curva
+  (`toneMapped: false`): restano come prima e spiccano sul buio.
+- **Cielo e nebbia** passano dalla curva come il terreno (altrimenti all'orizzonte resta una riga): i colori della
+  cupola e della nebbia sono corretti con l'inversa della curva (`coloreSchermo`), così sullo schermo restano quelli
+  decisi. Lo sfondo (`scene.background`) no: non passa dal tone mapping.
+- `&ora=H` (con `?visita` o `?prova`): luce ferma a quell'ora, per guardare mezzogiorno, tramonto e notte.
+
+Misura headless (borgo di partenza in piazza, `&punto=borgo`, 4 direzioni attorno al cavaliere; luminosità dei pixel
+0–255, percentili; main → ramo):
+
+| ora | p5 | p25 | mediana | p75 | p95 |
+|---|---|---|---|---|---|
+| 12 | 24 → 7 | 62 → 49 | 89 → 91 | 139 → 158 | 186 → 193 |
+| 18,6 (tramonto) | 13 → 3 | 29 → 13 | 49 → 33 | 81 → 103 | 141 → 136 |
+| 23 | 5 → 0 | 12 → 5 | 25 → 12 | 47 → 31 | 79 → 69 |
+
+Toni medi di giorno invariati, al sole più chiari, ombre più profonde; nessun pixel bruciato (≥ 250: 0 %). Da
+guardare: le facce in ombra di mezzogiorno (segnalate quasi nere il 07/12) e i muri di notte (segnalati il 12/12).
+
+## Terra nuda sui pendii (`terrain.js`, `PENDII_NUDI`) — 12/12/2026, da provare dall'utente
+
+Richiesta del cardine (seguito di #625, «meno erba, a macchie»): sul prato, dai 16° la terra si apre a chiazze, piena dai
+30° (oltre comincia la roccia, 30–40°). Bordo graduale con rumori di 32 e 8 m; terra bruna più scura o più chiara e sassi
+chiari a chiazze di 2 m; meno micro-rilievo d'erba dove è nuda; nel bosco quasi niente (la lettiera resta). Pendenza dalla
+normale del pixel. Nel blocco e negli anelli finisce nel colore cotto (`cuociSuolo`): nessun costo per fotogramma, solo un
+po' di cottura (F3: «suolo cotto in … ms»). Headless (570549, 60100,73600, main → ramo): chiamate 131 → 131, programmi
+60 → 60, nessun errore.
