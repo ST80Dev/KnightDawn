@@ -230,9 +230,42 @@ function applicaRilievo(acceso, radice = scene) {
     m.needsUpdate = true;
   });
 }
+// ─── Ombre vere del sole vicino al cavaliere (docs/PRESTAZIONI.md, «Ombre del sole») ───
+// Una shadow map del sole su un quadrato di `lato` m che segue il cavaliere, agganciata alla griglia dei suoi texel (niente
+// sfarfallio camminando). Proiettano: edifici, alberi e arbusti fino a `vegetazioneFino` m (livelli vicini), persone,
+// cavallo, cavaliere, carri, seguito; ricevono il terreno e gli edifici. Fuori dal quadrato restano le ombre finte di
+// prima (quelle della vegetazione sul terreno sfumano via dentro: uOmbraVera in terrain.js). Lato della mappa per
+// qualità (PRESET_QUALITA.ombre: alta 2048, media 1024, bassa spente). La mappa si ridisegna una volta per fotogramma
+// (non a ogni render del profilatore) e solo di giorno. &ombre=no le spegne per il confronto.
+const OMBRE_SOLE = { lato: 70, distanza: 300, vegetazioneFino: 40, bias: -0.0004, normalBias: 0.06 };
+const OMBRE_VIETATE = PARAMETRI.get('ombre') === 'no';
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.autoUpdate = false;
+{
+  const C = sole.shadow.camera, m = OMBRE_SOLE.lato / 2;
+  C.left = -m; C.right = m; C.top = m; C.bottom = -m;
+  C.near = 1; C.far = OMBRE_SOLE.distanza * 2;
+  sole.shadow.bias = OMBRE_SOLE.bias;
+  sole.shadow.normalBias = OMBRE_SOLE.normalBias;
+  scene.add(sole.target);
+}
+/** Lato (px) della mappa: 0 spegne. Cambiare acceso/spento ricompila i materiali (una volta). */
+function applicaOmbre(lato) {
+  const accese = lato > 0 && !OMBRE_VIETATE;
+  if (renderer.shadowMap.enabled !== accese) {
+    renderer.shadowMap.enabled = accese;
+    sole.castShadow = accese;
+    scene.traverse((o) => { const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; for (const m of ms) m.needsUpdate = true; });
+  }
+  if (accese && sole.shadow.mapSize.x !== lato) {
+    sole.shadow.mapSize.set(lato, lato);
+    sole.shadow.map?.dispose();
+    sole.shadow.map = null;
+  }
+}
 const qualita = creaQualita(renderer, profilatore, PARAMETRI.get('qualita') || (() => {
   try { return localStorage.getItem('kd-qualita'); } catch { return null; }
-})() || 'medio', applicaRilievo);
+})() || 'medio', applicaRilievo, applicaOmbre);
 qualita.imposta(qualita.chiave);
 
 const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.2, LONTANO);
@@ -5324,7 +5357,7 @@ function* preparaMondo(desc) {
   yield* veg.aggiungiLontanoAPezzi(carta, cx, cz, oriz.quota, Calendar.stagione, MS_PEZZO);
   yield 'bosco lontano';
   // Prima ombra del sole sulla vegetazione: senza, il primo aggiorna() dopo lo scambio la calcola tutta.
-  yield* veg.preparaOmbre(sole.position, MS_PEZZO);
+  yield* veg.preparaOmbre(cieloScena.direzioneSole, MS_PEZZO);
   yield 'ombre';
   // Shader e texture pronti prima dello scambio (note di M1): niente compilazioni né caricamenti nel suo fotogramma.
   yield* preparaScheda([ter.mesh, acque, pp.gruppo, ...roc.map((r) => r.object), ...vil.map((r) => r.object), veg.oggetto, camp?.object,
@@ -7003,6 +7036,62 @@ function applicaProva(n) {
  * (sagome lontane, sagome nel blocco, erba, resto) dal nome, ovunque sia appesa.
  */
 const _sguardoVeg = new THREE.Vector3();   // direzione dello sguardo per l'erba corta (vegetazione.aggiorna)
+// Ombre vere: chi proietta e chi riceve. Si guarda ogni secondo (le Scene e i blocchi arrivano a pezzi); ogni mesh una
+// volta sola. Niente ombre da materiali senza luce (fiamme, aloni) né trasparenti, né dalle ombre finte («ombra-…»).
+const _segnatiOmbra = new WeakSet();
+let _tSegnaOmbre = 0;
+function segnaOmbre(now) {
+  if (!renderer.shadowMap.enabled || now - _tSegnaOmbre < 1000) return;
+  _tSegnaOmbre = now;
+  const segna = (radice, riceve) => radice?.traverse((o) => {
+    if (!o.isMesh || _segnatiOmbra.has(o)) return;
+    _segnatiOmbra.add(o);
+    const ms = Array.isArray(o.material) ? o.material : [o.material];
+    if ((o.name || '').startsWith('ombra') || ms.some((m) => !m || m.isMeshBasicMaterial || m.transparent || m.toneMapped === false)) return;
+    o.castShadow = true;
+    if (riceve) o.receiveShadow = true;
+  });
+  for (const r of rocche) segna(r.object, true);
+  for (const v of villaggi) segna(v.object, true);
+  segna(campagna?.object, true); segna(castle?.object, true);
+  segna(abitanti?.object); segna(carri?.object); segna(cavallo?.object); segna(knight?.object); segna(compagni3d.object);
+  vegetazione?.oggetto?.traverse((o) => {
+    if (!o.isMesh || _segnatiOmbra.has(o)) return;
+    _segnatiOmbra.add(o);
+    const m = (o.name || '').match(/^vegetazione-(.+)-(\d+)-\d+$/);
+    if (m && +m[2] <= OMBRE_SOLE.vegetazioneFino && !/sagome|erba|felce|ciottolo/.test(m[1])) o.castShadow = true;
+  });
+  if (terrain?.mesh && !_segnatiOmbra.has(terrain.mesh)) { _segnatiOmbra.add(terrain.mesh); terrain.mesh.receiveShadow = true; }
+}
+const _ombraT = new THREE.Vector3(), _ombraX = new THREE.Vector3(), _ombraY = new THREE.Vector3(), _ombraZ = new THREE.Vector3();
+/** Prima del disegno: quadrato dell'ombra sul cavaliere (agganciato ai texel) e mappa da ridisegnare, solo di giorno. */
+function aggiornaOmbreSole(now) {
+  const uni = terrain?.mesh?.material?.userData?.uniformi?.uOmbraVera;
+  const d = cieloScena.direzioneSole, giorno = sole.intensity > 0.02 && d.y > 0.03;
+  if (!renderer.shadowMap.enabled || !knight || !giorno) {
+    if (uni) uni.value.z = 0;
+    for (const o of [knight?.object.getObjectByName('ombra-cavaliere'), cavallo?.object.getObjectByName('ombra-cavallo')]) if (o) o.visible = true;
+    return;
+  }
+  segnaOmbre(now);
+  const k = knight.stato, texel = OMBRE_SOLE.lato / sole.shadow.mapSize.x;
+  // Base della luce: Z verso il sole, X e Y sul piano della mappa; il centro si arrotonda ai texel su X e Y.
+  _ombraZ.copy(d);
+  _ombraX.set(0, 1, 0).cross(_ombraZ).normalize();
+  _ombraY.copy(_ombraZ).cross(_ombraX);
+  _ombraT.set(k.x, k.y, k.z);
+  const x = Math.round(_ombraT.dot(_ombraX) / texel) * texel, y = Math.round(_ombraT.dot(_ombraY) / texel) * texel, z = _ombraT.dot(_ombraZ);
+  _ombraT.copy(_ombraX).multiplyScalar(x).addScaledVector(_ombraY, y).addScaledVector(_ombraZ, z);
+  sole.target.position.copy(_ombraT);
+  sole.position.copy(_ombraT).addScaledVector(d, OMBRE_SOLE.distanza);
+  sole.target.updateMatrixWorld();
+  sole.updateMatrixWorld();
+  renderer.shadowMap.needsUpdate = true;
+  if (uni) uni.value.set(k.x, k.z, OMBRE_SOLE.lato * 0.45);
+  // Le ombre finte di cavaliere e cavallo: dentro il quadrato le fa il sole.
+  for (const o of [knight.object.getObjectByName('ombra-cavaliere'), cavallo?.object.getObjectByName('ombra-cavallo')]) if (o) o.visible = false;
+}
+
 function gruppoDi(o) {
   const nome = o.name || '';
   if (nome.startsWith('vegetazione')) {
@@ -7523,7 +7612,7 @@ function frame(now) {
   }
   aggiornaCortili(performance.now() / 1000, camera);   // animali dei villaggi: tempo del movimento, vista entro 150 m
   if (vegetazione && vegetazioneVisibile) {
-    vegetazione.aggiorna(camera.position.x, camera.position.z, sole.position, _luceGiorno, camera.getWorldDirection(_sguardoVeg));
+    vegetazione.aggiorna(camera.position.x, camera.position.z, cieloScena.direzioneSole, _luceGiorno, camera.getWorldDirection(_sguardoVeg));
     tt = segna('vegetazione: aggiorna', tt);
     // Visuale pulita: ciò che sta tra camera e cavaliere si dirada (solo con la camera alle spalle)
     if (knight && modoCamera === 'segui' && !percorso) vegetazione.visuale(knight.stato.x, knight.stato.y, knight.stato.z);
@@ -7536,6 +7625,7 @@ function frame(now) {
   infoFrame.msLogica = performance.now() - t0;
   const modoDisegno = percorso ? percorso.modo : provaPrestazioni === 1 ? 'gruppi' : 'normale';
   preparaGeometrie();
+  aggiornaOmbreSole(now);
   const r = profilatore.disegna(scene, camera, modoDisegno, gruppoDi);
   infoFrame.calls = r.calls;
   infoFrame.triangles = r.triangles;
