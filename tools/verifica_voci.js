@@ -113,10 +113,10 @@ function fonti(M) {
   return {
     bando: () => G('vegliaBando')(PRESENTI, { borgo: M.partenza.toponimo }).testo,
     pronto: () => Voci.fissaComposta(VOCI.pronto, { ...valori(), dove: G('vegliaDove')(PRESENTI, 'cappella') }, 'pronto'),
-    // Come main.js, avvisaPrezzi: il primo giorno, poi solo quando cambia qualcosa (qui la fiera, un giorno ogni 6).
+    // Come main.js, avvisaPrezzi: solo quando cambia qualcosa (qui la fiera, un giorno ogni 6).
     prezzi: (g) => {
       const fiera = (d) => (d + M.seme) % 6 === 0, v = { borgo: M.partenza.toponimo, bende: 3 };
-      if (g === 1) return Voci.fissaComposta(VOCI.prezzi[fiera(g) ? 'fiera' : 'primo'], { ...v, pane: fiera(g) ? 1 : 2 }, 'prezzi', 'l0');
+      if (g === 1) return null;                     // la prima volta si segna in silenzio
       if (fiera(g) !== fiera(g - 1)) return Voci.fissaComposta(VOCI.prezzi[fiera(g) ? 'fiera' : 'fieraFinita'], { ...v, pane: fiera(g) ? 1 : 2 }, 'prezzi', 'l0', g);
       return null;
     },

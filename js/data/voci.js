@@ -150,12 +150,9 @@ const VOCI = {
     'Il cappellano ha saputo{ dal maestro d\'armi|}: sei pronto. {Vai|Presentati} {dove}, per la veglia d\'armi e l\'investitura.',
     '{Ti mandano a dire|Arriva un messo} dal cappellano: le candele sono pronte {dove}. {Si aspetta solo te|Manca solo il cavaliere}.',
   ],
-  // I prezzi del mercato del borgo (main.js, avvisaPrezzi): il primo giorno che ci si è, poi solo quello che cambia.
+  // I prezzi del mercato del borgo (main.js, avvisaPrezzi): solo quello che cambia (i prezzi di base si leggono al mercato).
   // {pane} e {bende} i prezzi di oggi, {borgo} il nome.
   prezzi: {
-    primo: ['Mercato alla loggia{ di {borgo}|}: pane e formaggio a {pane} oro, bende di lino a {bende}.',
-      'Il banditore del mercato{ di {borgo}|}: {pane e formaggio|pane e formaggio di malga} a {pane} oro, bende di lino a {bende}.',
-      'Alla loggia{ di {borgo}|} si vende {pane e formaggio|il pane del forno e il formaggio} a {pane} oro, e bende di lino a {bende}.'],
     fiera: ['Giorno di fiera{ a {borgo}|}: i prezzi calano, e ai banchi c\'è merce che di solito non si trova. Pane e formaggio a {pane} oro.',
       '{È arrivata la fiera|Fiera}{ a {borgo}|}: mercanti di fuori, prezzi più bassi e merce rara. Il pane scende a {pane} oro.'],
     fieraFinita: ['La fiera{ di {borgo}|} è finita: i prezzi tornano quelli di sempre. Pane e formaggio a {pane} oro.',

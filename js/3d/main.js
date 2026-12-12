@@ -2317,8 +2317,9 @@ function aggiornaAvvisi(dt) {
 }
 /**
  * I prezzi del mercato del borgo in cui si è (segnalazione dell'utente, 12/12/2026: «ogni mattina lo stesso avviso dei
- * prezzi»): un avviso il primo giorno che ci si è, poi solo quando qualcosa cambia (fiera, carestia, guerra), dicendo
- * che cosa. L'ultimo avviso di ogni borgo si ritrova fra le notizie (tag «prezzi.<luogo>.<firma>»): niente stato in più.
+ * prezzi»): un avviso solo quando qualcosa cambia (fiera, carestia, guerra, stima), dicendo che cosa; i prezzi di base si
+ * leggono al mercato. La prima volta nel borgo si segna in silenzio da dove si parte (un token senza foglio). L'ultimo
+ * stato di ogni borgo si ritrova fra i token delle notizie (tag «prezzi.<luogo>.<firma>»): niente stato in più.
  */
 function avvisaPrezzi() {
   if (!knight || !nelMondo() || !_haMercato()) return;
@@ -2336,8 +2337,8 @@ function avvisaPrezzi() {
   const prima = ultimo ? ultimo.tag.slice(radice.length).split('-').filter((x) => /^[a-z]/.test(x)) : null;
   if (ultimo?.tag === radice + firma) return;
   let testo;
-  if (!prima) testo = Voci.fissaComposta(VOCI.prezzi.primo, v, 'prezzi', info.id);
-  else {
+  if (!prima) { News.emit({ tipo: 'evento', tag: radice + firma, testo: '' }, true); return; }   // si parte da qui, in silenzio
+  {
     const parti = [...motivi.filter((m) => !prima.includes(m)).map((m) => VOCI.prezzi[m]),
       ...prima.filter((m) => !motivi.includes(m)).map((m) => VOCI.prezzi[m + 'Finita'])].filter(Boolean);
     testo = parti.length ? parti.map((l) => Voci.fissaComposta(l, v, 'prezzi', info.id, giornoDiGioco())).join(' ')
