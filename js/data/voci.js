@@ -106,7 +106,7 @@ const VOCI = {
     '{Si dice|Dicono|Ha detto un frate} che {dove}, {quanto}, ci sia {sito}: {i vecchi ne raccontano di ogni colore|ognuno ne dice una diversa|nessuno ci va volentieri}.',
     'Al guado {verso {villaggio}|sotto il borgo|grande} chiedono un pedaggio nuovo, e nessuno sa {a nome di chi|chi lo abbia deciso|dove finiscano le monete}.',
     '{Si dice che|Pare che} il {signore|castellano} {voglia più lance|conti gli uomini d\'arme}{, e {signore} non dorme tranquillo|, chissà perché|}.',
-    '{Dicono|Le donne del lavatoio dicono} che l\'eremita {del bosco|della valle|che vive {dove}} sappia guarire le febbri con le erbe{, e che non chieda niente|, ma solo a chi crede|}.',
+    '{Dicono|Le donne del lavatoio dicono} che l\'eremita {del bosco|della valle|che vive {dove}} sappia guarire le febbri con le erbe{. Ma nessuno ci è mai andato|, ma sono chiacchiere|}.',
     'Il mugnaio {di {villaggio}|del fiume} ha {visto|sentito} {uomini armati passare di notte|carri senza lumi sulla strada|qualcuno rubare la farina}{, e non ha detto niente al signore|. Giura sulla mola|}.',
     '{La figlia|La nipote|La serva} del {fabbro|fornaio|castellano} {si sposa|ha promesso la mano} a {un soldato di passaggio|un mercante forestiero|un ragazzo di {villaggio}}. {Nessuno è contento|Il padre non lo sa ancora|Tutto il borgo ne parla}.',
     'A {luogo} {il grano costa il doppio|non vendono più ferro ai forestieri|hanno chiuso le porte di notte}{, dice chi ci è stato|, da una settimana|}.',
@@ -128,7 +128,7 @@ const VOCI = {
   siti: {
     rovina: ['delle rovine antiche', 'le rovine di {nome}', 'quel che resta di un castello'], grotta: ['una grotta', 'una grotta profonda'],
     eremo: ['un eremo', 'la cella di un eremita'], fantastico: ['un posto dove non va nessuno', 'un posto che la gente evita'],
-    accampamento: ['gente accampata nel bosco', 'un accampamento senza bandiere'], abbandonato: ['un villaggio vuoto', 'case abbandonate'],
+    accampamento: ['un posto dove si fermano i viandanti', 'un vecchio bivacco'], abbandonato: ['un villaggio vuoto', 'case abbandonate'],
     monastero: ['il monastero di {nome}', 'un monastero'], ospizio: ['un ospizio', 'l\'ospizio del valico'], mulino: ['un mulino', 'un vecchio mulino'],
     capanna: ['una capanna di pastori'], villaggio: ['il villaggio di {nome}', 'un villaggio'],
   },
