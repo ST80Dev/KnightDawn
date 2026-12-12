@@ -6820,7 +6820,7 @@ approdi già corretti da ACQUE in #616): 319, di cui ~240 in un solo nodo (42991
 - **Doppioni non fusi**: carrareccia e mulattiera con lo stesso capo correvano appaiate entro 1,3 m per ~1,5 km, a quote
   diverse fino a ±4 m. `fondiConvergenti` le aveva viste ma scartate: nessun punto d'innesto valido dall'ultimo punto
   affiancato. Ora, se l'innesto non riesce, si taglia all'ultimo punto (verso fuori) in cui le due strade si toccano già
-  (entro `FUSIONE.tocca` 3 m e `toccaQuota` 0,5 m di quota): un passo basta.
+  (entro `FUSIONE.tocca` 4 m e `toccaQuota` 0,5 m di quota): un passo basta.
 - Seme 570549 (campionamento fitto): 319 → 80 casi; il peggiore fuori dai luoghi 3,4 → 0,97 m.
 - **Verifica del mondo** `verificaStrade` (scena.js, `VERIFICA_STRADE`, nelle verifiche del Worker e della pagina):
   ogni 4 punti del tracciato fine (20 m), asse e bordi a 0,8 della semilarghezza, fuori da acqua, ponti e guadi; errore se i

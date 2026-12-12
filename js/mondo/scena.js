@@ -3586,7 +3586,9 @@ export function verificaStrade(carta) {
   for (const tr of trattiStrade(carta)) {
     const f = tr.fine;
     if (!f || f.x.length < 2) continue;
-    for (let i = 0; i + 1 < f.x.length; i += V.passo) {
+    // Non ai capi (porte, incroci): alla porta il bordo della carreggiata cade già sul muro e sul terrazzo accanto
+    // (monastero di Grevcross, 570549: 2,5 m sotto, solo lì).
+    for (let i = 2; i + 3 < f.x.length; i += V.passo) {
       if (f.tipo && (f.tipo[i] || f.tipo[i + 1])) continue;          // ponti e guadi: verificaPonti
       const dx = f.x[i + 1] - f.x[i], dz = f.z[i + 1] - f.z[i], l = Math.hypot(dx, dz) || 1;
       lato = -lato;
