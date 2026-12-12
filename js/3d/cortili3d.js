@@ -117,8 +117,23 @@ export function arredaVillaggio(kit, o) {
   const posti = o.posti ?? [...postiDaiCortili(o.cortili ?? [], rnd),
     ...postiDaiLotti(o.lotti, o.rurali ?? [], rnd).filter((p) => !conCortile.has(p.casa))];
   const presi = [];                                 // { u, v, r } già occupati da qui
+  // Davanti alle porte niente (segnalato da tools/verifica_edifici.js --paesi: porte murate da sacchi, ceppi, letamai):
+  // segmento dalla porta a 2,8 m davanti, nella sua direzione (piante del kit: porta e fp), largo 1,1 m più l'oggetto.
+  const porte = (kit.piante ?? []).filter((p) => p.porta && (p.fp || p.f)).map((p) => {
+    const n = p.fp ?? p.f, l = Math.hypot(n[0], n[1]) || 1;
+    return { a: p.porta, b: [p.porta[0] + n[0] / l * 2.8, p.porta[1] + n[1] / l * 2.8] };
+  });
+  const daPorta = (u, v) => {
+    let m = Infinity;
+    for (const { a, b } of porte) {
+      const du = b[0] - a[0], dv = b[1] - a[1], l2 = du * du + dv * dv || 1;
+      const t = Math.max(0, Math.min(1, ((u - a[0]) * du + (v - a[1]) * dv) / l2));
+      m = Math.min(m, Math.hypot(u - a[0] - du * t, v - a[1] - dv * t));
+    }
+    return m;
+  };
   // Contro il muro basta non toccare altro (la casa è dietro); nel cortile serve lo spazio dell'oggetto.
-  const liberoQui = (u, v, r, muro = false) => o.libero(u, v) >= (muro ? 0.35 : r * 0.6)
+  const liberoQui = (u, v, r, muro = false) => o.libero(u, v) >= (muro ? 0.35 : r * 0.6) && daPorta(u, v) >= 1.1 + r
     && presi.every((p) => Math.hypot(p.u - u, p.v - v) >= p.r + r);
   const prendi = (u, v, r) => presi.push({ u, v, r });
   const conta = {};
@@ -134,7 +149,7 @@ export function arredaVillaggio(kit, o) {
   for (const P of posti) {
     const { u, v, fu, fv } = P;
     // Erba alta o ortiche al piede del muro e nei cantoni (anche sotto gli oggetti: si vede attorno).
-    if (P.tipo !== 'cortile' && rnd() < CORTILI.erba[P.tipo === 'cantone' ? 'cantone' : 'muro'] && o.libero(u, v) >= 0.2) {
+    if (P.tipo !== 'cortile' && rnd() < CORTILI.erba[P.tipo === 'cantone' ? 'cantone' : 'muro'] && o.libero(u, v) >= 0.2 && daPorta(u, v) >= 1) {
       const ortiche = rnd() < 0.35;
       ciuffi(kit, u - fu * 0.25, v - fv * 0.25, quota(u, v), rnd, ortiche);
       segna(ortiche ? 'ortiche' : 'erba');
@@ -164,7 +179,7 @@ export function arredaVillaggio(kit, o) {
     if (P.recintato && (k === 'pagliaio' || k === 'tettoia')) k = fatto.pollaio ? 'carretto' : 'pollaio';
     if (!k) continue;
     const r = Math.min(k === 'carretto' ? 2 : k === 'pagliaio' ? 2.2 : k === 'tettoia' ? 2.6 : 1.4, P.recintato ? P.spazio + 0.6 : Infinity);
-    if (!(P.recintato ? presi.every((p) => Math.hypot(p.u - u, p.v - v) >= p.r + r) : liberoQui(u, v, r))) continue;
+    if (!(P.recintato ? daPorta(u, v) >= 1.1 + r && presi.every((p) => Math.hypot(p.u - u, p.v - v) >= p.r + r) : liberoQui(u, v, r))) continue;
     const h = quota(u, v);
     if (k === 'carretto') carretto(kit, u, v, h, rnd);
     else if (k === 'pagliaio') kit.pagliaio(u, v, h);
