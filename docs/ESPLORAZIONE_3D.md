@@ -6776,3 +6776,20 @@ li lasciava in nebbia. Cause e correzioni:
 - Misure: Node, seme 570549, vetta a 79500,52500 (4148 m, 3300 m sopra i dintorni, mare e laghi entro 20 km): scorti 500 →
   1980 km², acqua 57 → 301 km², pianura sotto i 500 m 346 → 1610 km²; 32 ms per vista, divisi in 16 fotogrammi. Browser:
   cavaliere fermo sulla vetta → la vista parte da sola, 1980 km², nessun errore.
+
+## Massi e sassi più ricchi (12/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente: i massi sparsi erano troppo semplici, con poche facce grandi e piatte. Ora `rocciaRicca`
+(vegetazione3d.js): icosaedro più suddiviso (massi vicini 320 facce, sassi vicini 80), rumore liscio sui vertici in due
+ottave (gobbe e scaglie), 4–7 piani di frattura che lasciano facce piane, base spianata sotto il suolo; colore per faccia
+con toni diversi, licheni a chiazze (grigio-verdi o gialli) sulle facce in alto e macchie scure d'umido.
+- **LOD senza chiamate in più**: masso 3 varianti ricche fino a 60 m e, oltre, le 3 forme semplici di prima (dettaglio 0,
+  stesse proporzioni); sasso 2 varianti ricche fino a 30 m e una semplice condivisa fino a 100 m (prima 3 varianti in un
+  livello: stesse 3 chiamate).
+- Le altre geometrie della vegetazione restano identiche al bit (verifica in Node: 56 su 56): le forme di prima si
+  costruiscono lo stesso perché il generatore casuale avanzi uguale.
+- Il primo tentativo dava ai massi lontani le forme medie di prima (80–100 triangoli): nella pietraia +180 mila triangoli
+  (+22 %). Con le forme lontane semplici:
+
+Headless (swiftshader, 8 direzioni), main → ramo: bosco 59500,44500 chiamate 82,6 → 80,6, triangoli 810,0 → 810,4 mila;
+partenza 147,1 → 144,1, 620,0 → 619,8 mila; pietraia 42660,65320 95,3 → 95,3, 801,2 → 803,5 mila.
