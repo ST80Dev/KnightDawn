@@ -1269,6 +1269,59 @@ Incarichi.registra({
   fallimento: { testo: 'La ruota del mulino resta all\'asciutto.', esperienza: 2 },
 });
 
+// ─── Il mulo del mercante (all'osteria di crocevia; CASE, #627: il mercante col carro fermo) ─────────────────────
+Incarichi.registra({
+  id: 'errante.mulo', fase: 'errante', titolo: 'Il mulo del mercante', rischio: 1, perLuogo: true,
+  requisiti: () => _giorno(),
+  offerta: {
+    dove: { porta: 'taverna', luogo: 'villaggio', sito: ['osteria'] }, chi: 'Un mercante', prob: 0.5, durata: 3,
+    testo: 'Un mercante dal naso rosso ti fa posto alla pergola. «Il mio mulo, stanotte. Un cane, un lampo, chissà: ha strappato la cavezza ed è sparito nei campi, e il carro resta qui a fare la muffa. Ha una campanella al collo, lo senti prima di vederlo. Riportamelo e non te ne pentirai.»',
+    accetta: 'Andare a cercarlo',
+    voce: { chi: 'Voce di strada', testo: 'All\'osteria del crocevia un mercante ha perso il mulo e non può ripartire.',
+      varianti: ['{All\'osteria del crocevia|Giù all\'osteria} c\'è un mercante {fermo col carro|che bestemmia}: gli è scappato il mulo{ nella notte|}.'] },
+  },
+  scadenza: 24 * 60,
+  inizio: 'mulo',
+  tappe: {
+    mulo: {
+      dove: { fuori: true, oltre: 600 }, ore: 'giorno', proposito: 'Ritrovare il mulo del mercante, nei campi attorno all\'osteria.',
+      titolo: 'La campanella',
+      testo: 'Un tintinnio fra le stoppie. Il mulo bruca tranquillo, la cavezza spezzata che gli pende dal muso. Alza un orecchio verso di te, poi l\'altro.',
+      opzioni: [
+        { text: 'Avvicinarti piano, parlandogli', minuti: 40,
+          caso: [{ p: 0.75, vai: 'ritorno', reply: 'Si lascia prendere la cavezza con un sospiro, come se ti aspettasse.' },
+                 { p: 0.25, vai: 'calcio', reply: 'All\'ultimo passo scarta di lato.' }] },
+        { text: 'Afferrare la cavezza di slancio', minuti: 10,
+          caso: [{ p: 0.5, vai: 'ritorno', reply: 'La stringi al primo colpo. Il mulo sbuffa, offeso.' },
+                 { p: 0.5, vai: 'calcio', reply: 'Il mulo è più svelto di te.' }] },
+        NON_ORA,
+      ],
+    },
+    calcio: {
+      dove: { qui: true }, proposito: 'Ritrovare il mulo del mercante.',
+      titolo: 'Il calcio',
+      testo: 'Uno zoccolo ti sfiora il fianco; il mulo trotta via di venti passi e si rimette a brucare, come se niente fosse.',
+      opzioni: [
+        { text: 'Riprovare con pazienza', minuti: 60, effects: [{ type: 'forza', delta: -5 }], vai: 'ritorno',
+          reply: 'Ci vuole un\'ora e tutto il fiato, ma alla fine la cavezza è tua.' },
+        { text: 'Lasciarlo ai campi', vai: 'fallito', reply: 'Il mulo resta a brucare. Il mercante dovrà comprarne un altro.' },
+      ],
+    },
+    ritorno: {
+      dove: { porta: 'taverna' }, proposito: 'Riportare il mulo al mercante, all\'osteria.',
+      titolo: 'Il mercante',
+      testo: 'Il mercante corre fuori dalla pergola e abbraccia il mulo per il collo, che non gradisce. «Benedetto! Il carro riparte domattina.»',
+      opzioni: [
+        { text: 'Accettare la paga', vai: 'riuscito', reply: 'Quattro monete, e un boccale offerto alla pergola.' },
+        { text: 'Lasciargli la paga: ha già perso un giorno', vai: 'riuscito', ricompensa: { onore: 1, esperienza: 5 },
+          reply: 'Il mercante ti guarda come si guarda un santo, o un matto. «Lungo la mia strada si saprà.»' },
+      ],
+    },
+  },
+  ricompensa: { oro: 4, esperienza: 4 },
+  fallimento: { testo: 'Il mulo non è tornato. Il carro del mercante resta all\'osteria.', esperienza: 0 },
+});
+
 // ─── La farina del mugnaio (alla porta del mulino; CASE, 13/12/2026: un motivo per fermarsi) ───────────────────
 Incarichi.registra({
   id: 'errante.farina', fase: 'errante', titolo: 'La farina del mugnaio', rischio: 1, perLuogo: true,

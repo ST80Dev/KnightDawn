@@ -264,6 +264,7 @@ incarico e luogo (`annunciati`: `strada:<id>@<luogo>`); nei villaggi solo gli in
 | `errante.confine` | 3 (3) | palazzo di un borgo oltre 3 km, 35 %, casata | fuori (2,5 km) di notte → palazzo | 3 giorni | stima +1, rancore −1 |
 | `errante.chiusa` | 2 (1) | cappella di un villaggio, 35 %, una volta per villaggio | mulino (max 6 km) di notte, anche due notti | 3 giorni | magra; fatto `mulino.valle` |
 | `errante.farina` | 1 (1) | porta del mulino, 50 %, una volta per mulino, di giorno | un villaggio (entro 5 km, max 10) | 1 giorno | 4 oro; sacco bagnato: 2 oro e Onore +1 (CASE, 13/12/2026: un motivo per fermarsi al mulino; lì anche il pane per il viaggio) |
+| `errante.mulo` | 1 (1) | taverna di un'osteria di crocevia, 50 %, una volta per osteria, di giorno | fuori (600 m) di giorno → taverna dell'osteria | 1 giorno | 4 oro; rinunciare alla paga: Onore +1 (CASE, #627: il mercante col carro fermo) |
 
 **Il carro rubato.** Inseguire un carro (motore: `dove.carro.entro` lega un carro fino a 500 m; `dove.insegui` con esito
 `raggiunto` entro 30 m, scappato se arriva, sparisce o è oltre 2,5 km). Raggiunto: ordinare (40 % scendono, 60 % uno

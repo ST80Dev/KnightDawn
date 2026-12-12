@@ -647,9 +647,9 @@ async function mondi(semi) {
       ...carta.luoghi.filter(l => l.tipo === 'monastero').map(l => ({ id: 'l' + l.id, x: l.x, z: l.z, tipo: 'monastero', partenza: false })),
       ...carta.siti.filter(s => s.tipo === 'villaggio').map(s => ({ id: 's' + s.id, x: s.x, z: s.z, tipo: 'villaggio', partenza: false,
         sito: 'villaggio', servizi: Incarichi.serviziSito(s) })),
-      // I mulini contano come villaggi (luogoInfo in main.js), con la sola porta del mugnaio.
-      ...carta.siti.filter(s => s.tipo === 'mulino').map(s => ({ id: 's' + s.id, x: s.x, z: s.z, tipo: 'villaggio', partenza: false,
-        sito: 'mulino', servizi: Incarichi.serviziSito(s) }))]
+      // Mulini e osterie contano come villaggi (luogoInfo in main.js), con le loro porte (Incarichi.serviziSito).
+      ...carta.siti.filter(s => s.tipo === 'mulino' || s.tipo === 'osteria').map(s => ({ id: 's' + s.id, x: s.x, z: s.z, tipo: 'villaggio', partenza: false,
+        sito: s.tipo, servizi: Incarichi.serviziSito(s) }))]
       .map(l => ({ ...l, dalPartenza: Math.hypot(l.x - p.x, l.z - p.z) }));
     const conti = [];
     for (const def of Object.values(Incarichi.catalogo)) {

@@ -301,6 +301,7 @@ const Incarichi = {
     const ruolo = (t) => (mappa[t] ? mappa[t].replace(/^veglia\./, '') : t);
     if (s.tipo === 'ovile') return ['stalla'];
     if (s.tipo === 'mulino') return ['mulino'];
+    if (s.tipo === 'osteria') return ['taverna', 'stalla'];   // osteria di crocevia (CASE, #627): senza pianta, due porte
     if (s.tipo !== 'villaggio') return null;
     const tipi = s.pianta ? (s.pianta.lotti || []).filter(l => l.tipo).map(l => l.tipo)
       : s.dimensione === 'villaggio' ? ['chiesa', 'taverna', 'fabbro'] : [];
