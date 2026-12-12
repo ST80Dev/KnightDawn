@@ -2998,8 +2998,8 @@ function avvisaArrivo(x, z) {
     else if (!Incarichi.oraVa(t.ore)) cosa = `${m.proposito.replace(/\.$/, '')}: torna qui ${ORE_TAPPA[t.ore] ?? 'più tardi'}.`;
     else if (t.dove.porta) cosa = `${m.proposito.replace(/\.$/, '')}: entra ${PORTE_NOMI[t.dove.porta]?.replace(/^(la|il|le) /, (a) => ({ 'la ': 'nella ', 'il ': 'nel ', 'le ': 'nelle ' })[a]) ?? 'alla porta'} (E).`;
     else cosa = `${m.proposito.replace(/\.$/, '')}: avvicinati, è qui.`;
-    const nome = mc.luogo ? nomeCompleto(mc.luogo) : null;
-    const testo = `${nome ? `Sei a ${nome}` : 'Sei arrivato'}: ${cosa.charAt(0).toLowerCase()}${cosa.slice(1)}`;
+    const nome = mc.luogo ? nomeCompleto(mc.luogo) : null, altro = !nome && mc.luogo ? senzaNome(mc.luogo) : null;
+    const testo = `${nome ? `Sei a ${nome}` : altro ? `Sei arrivato (${altro})` : 'Sei arrivato'}: ${cosa.charAt(0).toLowerCase()}${cosa.slice(1)}`;
     messaggio(`${r.titolo}. ${testo}`, 7000);
     annotaCronaca(`${r.titolo}: ${testo}`);
     return;
@@ -3096,7 +3096,7 @@ function metaConNome(ist, tid) {
   if (!m && t.dove.porta && t.dove.luogo === 'partenza') { const p = partenzaLuogo(); m = p && { x: p.x, z: p.z, tipo: 'porta', id: 'l' + p.id }; }
   if (!m) return null;
   const luogo = t.dove.porta ? luogoDaId(m.id) : typeof m.id === 'number' ? (carta?.siti ?? []).find((q) => q.id === m.id) ?? null : luogoDaId(m.id);
-  const nome = luogo ? nomeCompleto(luogo) : null;
+  const nome = luogo ? nomeCompleto(luogo) ?? senzaNome(luogo) : null;
   let testo;
   if (t.dove.porta) testo = `${PORTE_NOMI[t.dove.porta] ?? t.dove.porta}${nome ? ' di ' + nome : ''}`;
   else if (t.dove.servizio) testo = `${PORTE_NOMI[t.dove.servizio] === 'la cappella' ? 'la pieve' : PORTE_NOMI[t.dove.servizio] ?? ''}${nome ? ' di ' + nome : ''}`;
@@ -3113,6 +3113,23 @@ function meteIncarichiMappa() {
   for (const r of Incarichi.propositi()) for (const m of r.mete) { const mc = metaConNome(r.ist, m.tid); if (mc) v.push({ x: mc.x, z: mc.z, nome: mc.nome ?? r.titolo }); }
   _meteMappa = { t: ora, v };
   return v;
+}
+/**
+ * Un sito senza nome (frazioni, mulini, ovili…) detto rispetto al luogo con nome più vicino: «la frazione a nord-ovest di
+ * Goldtor». Così la meta di un incarico ha sempre un nome da leggere sulla Carta, sulla minimappa e nei Propositi.
+ */
+const SITI_SENZA_NOME = { villaggio: 'la frazione', ovile: 'l\'ovile', mulino: 'il mulino', eremo: 'l\'eremo', rovina: 'le rovine', grotta: 'la grotta',
+  ospizio: 'l\'ospizio', abbandonato: 'il villaggio abbandonato', sentinella: 'la torre', fantastico: 'il luogo strano', capanna: 'la capanna' };
+function senzaNome(s) {
+  if (!carta || s.x == null) return null;
+  let meglio = null, dm = Infinity;
+  for (const q of [...(carta.luoghi ?? []), ...(carta.siti ?? []).filter((v) => v.nome)]) {
+    const n = nomeCompleto(q), d = Math.hypot(q.x - s.x, q.z - s.z);
+    if (n && q !== s && d < dm) { dm = d; meglio = { n, q }; }
+  }
+  if (!meglio) return null;
+  const dir = DIREZIONI[Math.round(((Math.atan2(s.x - meglio.q.x, -(s.z - meglio.q.z)) / (Math.PI * 2)) * 8 + 8)) % 8];
+  return `${SITI_SENZA_NOME[s.tipo] ?? 'il posto'} ${dir} di ${meglio.n}`;
 }
 /** «la pieve di Fontebassa, a nord-est, a un'ora di cammino». */
 function doveMeta(pos, mc) {
@@ -5855,7 +5872,7 @@ const cartaVista = createCartaVista(document.body, {
   onCambio: (aperta) => { tasti.clear(); minimappa?.nascondi(!!aperta); },
   cartaAttuale: () => carta,
   fazioni: () => casate,                   // G3 passo 5: Carta politica (casate, unioni, città e ordini)
-  segni: () => seguito3d.segniCarta(),      // G5: covi e cavalli dagli osti
+  segni: () => [...seguito3d.segniCarta(), ...meteIncarichiMappa().map((m) => ({ ...m, tipo: 'incarico' }))],   // G5: covi e cavalli; le mete degli incarichi
   // Conoscenza politica (G3, dopo il collaudo): celle e casate di cui il cavaliere sa; in Libera tutto.
   politicaAttiva: () => politicaAttiva(),
   politicaNota: (k) => !politicaAttiva() || Conoscenza.politicaNotaCella(k),
