@@ -164,7 +164,7 @@ const R = 0.4;
   };
 
   const VEGLIA = ['stalla', 'taverna', 'fabbro', 'guaritore'];
-  const tot = { luoghi: 0, sovrR: 0, sovrB: 0, senza: 0, chiuse: 0, interrate: 0, edificiB: 0, paesi: 0, senzaOste: 0, sovrP: 0, murate: 0, senzaPorte: 0, mute: 0,
+  const tot = { luoghi: 0, sovrR: 0, sovrB: 0, senza: 0, chiuse: 0, interrate: 0, edificiB: 0, lanterne: 0, senzaGronda: 0, paesi: 0, senzaOste: 0, sovrP: 0, murate: 0, senzaPorte: 0, mute: 0,
     grotte: 0, grotteSenza: 0, grotteChiuse: 0 }, mancano = {};
   for (const seme of SEMI) {
     const t0 = performance.now();
@@ -184,6 +184,8 @@ const R = 0.4;
       er.interrate = interrate(r.misure.piante, r.inBlocco, suoloDi);
       if (eb) eb.interrate = interrate(b.misure.piante, b.inBlocco, suoloDi);
       tot.luoghi++;
+      // lanterne e torce alle porte sotto la gronda (meno 0,3 m) o su un paletto (collaudo, 12/12/2026)
+      for (const m of [r.misure, b?.misure]) { tot.lanterne += m?.lanterneAlte ?? 0; tot.senzaGronda += m?.lanterneSenzaGronda ?? 0; }
       riga.sovrR += er.sovr.length; riga.sovrB += eb?.sovr.length ?? 0;
       riga.senza += er.senza.length + (eb?.senza.length ?? 0);
       riga.chiuse += (er.chiuse?.length ?? 1) + (eb ? eb.chiuse?.length ?? 1 : 0);
@@ -206,6 +208,7 @@ const R = 0.4;
       const suolo = { getHeight: (x, z) => S.quotaFinale(carta, x, z) };
       const r = createVillaggio(suolo, v, v.x, v.z, carta, v.x, v.z), P = r.misure.piante;
       tot.paesi++;
+      tot.lanterne += r.misure.lanterneAlte ?? 0; tot.senzaGronda += r.misure.lanterneSenzaGronda ?? 0;
       if (!r.edifici.some((e) => e.tipo === 'taverna')) { tot.senzaOste++; if (process.env.ELENCO) console.log(seme, 'senza osteria', v.id); }
       // Oltre all'osteria almeno due porte che rispondono (case, pozzo, fabbro, servizi).
       if (r.edifici.filter((e) => e.tipo !== 'taverna' && RISPOSTE[e.tipo]).length < 2) { tot.senzaPorte++; if (process.env.ELENCO) console.log(seme, 'poche porte', v.id, v.dimensione, r.edifici.map((e) => e.tipo).join(',')); }
@@ -235,8 +238,9 @@ const R = 0.4;
   }
   console.log(`Totale: ${tot.luoghi} luoghi; sovrapposizioni rocca ${tot.sovrR}, borgo ${tot.sovrB}; senza porta ${tot.senza};` +
     ` porte chiuse ${tot.chiuse}; soglie sotto il suolo ${tot.interrate}; edifici nei borghi ${tot.edificiB}`);
+  console.log(`Lanterne sopra la gronda: ${tot.lanterne} (senza gronda nota: ${tot.senzaGronda})`);
   if (PAESI) console.log(`Paesi: ${tot.paesi}; senza osteria ${tot.senzaOste}; con meno di 2 porte oltre l'osteria ${tot.senzaPorte}; porte senza risposta ${tot.mute}; sovrapposizioni ${tot.sovrP}; porte murate ${tot.murate}`);
   if (GROTTE) console.log(`Grotte: ${tot.grotte}; senza imboccatura ${tot.grotteSenza}; imboccatura chiusa dai massi ${tot.grotteChiuse}`);
   console.log('Veglia, mancanti (classe:edificio; stalla = né stalla né scuderia nel luogo):', JSON.stringify(mancano));
-  process.exit(tot.sovrR + tot.sovrB + tot.senza + tot.chiuse + tot.interrate + tot.senzaOste + tot.senzaPorte + tot.mute + tot.sovrP + tot.murate + tot.grotteSenza + tot.grotteChiuse + Object.keys(mancano).length ? 1 : 0);
+  process.exit(tot.sovrR + tot.sovrB + tot.senza + tot.chiuse + tot.interrate + tot.senzaOste + tot.senzaPorte + tot.mute + tot.sovrP + tot.murate + tot.lanterne + tot.grotteSenza + tot.grotteChiuse + Object.keys(mancano).length ? 1 : 0);
 })();

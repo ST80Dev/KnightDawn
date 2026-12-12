@@ -101,34 +101,34 @@ const VOCI = {
   // Voci raccolte servendo in taverna (Veglia): sostituiscono le sei frasi fisse di prima. «sito»: un luogo curioso vicino
   // (rovine, grotte, eremi…) con nome o senza; «dove» e «quanto» sono i suoi.
   taverna: [
-    '{Un mercante di passaggio|Un carrettiere|Un venditore di sale} giura di aver visto {lupi grossi come vitelli|un branco di lupi|tracce di orso} {dove}, {quanto}.',
+    '{Un mercante di passaggio|Un carrettiere|Un venditore di sale} giura di aver visto {lupi grossi come vitelli|un branco di lupi|tracce di orso} {sulle colline|lungo la strada|vicino al bosco}{, la settimana scorsa| l\'inverno passato|}.',
     'I pastori {di {villaggio}|delle colline|dell\'altopiano} lamentano capi spariti; {nessuno ha trovato le carcasse|del sangue sì, delle carcasse niente|il cane non ha abbaiato}.',
-    '{Si dice|Dicono|Ha detto un frate} che {dove}, {quanto}, ci sia {sito}: {qualcuno ci è stato e non ne parla|di notte si vedono lumi|le bestie non ci vogliono passare}.',
+    '{Si dice|Dicono|Ha detto un frate} che {dove}, {quanto}, ci sia {sito}: {i vecchi ne raccontano di ogni colore|ognuno ne dice una diversa|nessuno ci va volentieri}.',
     'Al guado {verso {villaggio}|sotto il borgo|grande} chiedono un pedaggio nuovo, e nessuno sa {a nome di chi|chi lo abbia deciso|dove finiscano le monete}.',
-    'Il {signore|castellano} cerca braccia armate: {chi sa tenere una lancia avrà paga|paga in monete, non in promesse|si presentino al palazzo}{, dice {signore}|}.',
-    '{Dicono|Le donne del lavatoio dicono} che l\'eremita {del bosco|della valle|che vive {dove}} sappia guarire le febbri con le erbe{, e che non chieda niente|, ma solo a chi crede|}.',
+    '{Si dice che|Pare che} il {signore|castellano} {voglia più lance|conti gli uomini d\'arme}{, e {signore} non dorme tranquillo|, chissà perché|}.',
+    '{Dicono|Le donne del lavatoio dicono} che l\'eremita {del bosco|della valle|che vive {dove}} sappia guarire le febbri con le erbe{. Ma nessuno ci è mai andato|, ma sono chiacchiere|}.',
     'Il mugnaio {di {villaggio}|del fiume} ha {visto|sentito} {uomini armati passare di notte|carri senza lumi sulla strada|qualcuno rubare la farina}{, e non ha detto niente al signore|. Giura sulla mola|}.',
     '{La figlia|La nipote|La serva} del {fabbro|fornaio|castellano} {si sposa|ha promesso la mano} a {un soldato di passaggio|un mercante forestiero|un ragazzo di {villaggio}}. {Nessuno è contento|Il padre non lo sa ancora|Tutto il borgo ne parla}.',
     'A {luogo} {il grano costa il doppio|non vendono più ferro ai forestieri|hanno chiuso le porte di notte}{, dice chi ci è stato|, da una settimana|}.',
     '{Un soldato ubriaco|Un fante senza paga|Un vecchio arciere} racconta che {la {rivale}|il signore di {luogo}} {compra cavalli|conta le lance|manda spie} {da settimane|sui confini|più del solito}.',
     'Sulla strada per {luogo} {hanno trovato un carro rovesciato|è sparito un mercante con tutto il carico|i briganti fermano chi viaggia solo}{, {quanto} da qui|}.',
-    '{Si racconta|Si dice|Un pellegrino giura} che {nelle rovine|in una grotta|in una torre vuota} {dove} {sia sepolto un tesoro|abiti qualcuno che non vuole visite|si senta cantare di notte}.',
+    '{Si racconta|Si dice|Un pellegrino giura} che {nelle rovine|in una grotta|in una torre vuota} {di queste parti|dei dintorni} {un tempo fosse sepolto un tesoro, ma l\'hanno cercato in tanti e nessuno l\'ha trovato|si nascondessero i briganti del vecchio signore|abitasse una strega, al tempo dei nonni}.',
     'Il {signore|castellano} {di {borgo}|} vuole {rifare le mura|una torre nuova|il ponte di pietra}, e {cerca muratori|alza la gabella|manda a chiamare scalpellini da lontano}.',
-    '{I frati|Il priore} {di un monastero {dove}|del monastero vicino} {danno pane a chi lavora l\'orto|cercano chi porti lettere|curano anche i forestieri}{, si dice|, per carità|}.',
-    'Un {cacciatore|carbonaio|boscaiolo} {di {villaggio}|} giura che {dove}, nel bosco, {qualcosa ha spezzato i rami fino all\'altezza di un uomo a cavallo|le trappole si trovano vuote e aperte|si sentono corni che non sono di nessuno}.',
+    '{I frati|Il priore} {di un monastero {dove}|del monastero vicino} {hanno un orto che è una meraviglia|fanno un liquore d\'erbe che resuscita i morti|copiano libri tutto il giorno}{, si dice|, a sentire loro|}.',
+    'Un {cacciatore|carbonaio|boscaiolo} {di {villaggio}|} giura che {nei boschi di queste parti|una volta, nel bosco,} {qualcosa ha spezzato i rami fino all\'altezza di un uomo a cavallo|le trappole si trovavano vuote e aperte|si sentivano corni che non erano di nessuno}{. Ma beve|. Nessuno gli crede|}.',
     '{Hanno impiccato|Hanno messo alla gogna|Hanno frustato} {un ladro di cavalli|un falsario|un bracconiere} {a {luogo}|sulla piazza del borgo}{, e la folla rideva|, e lui giurava di essere innocente|}.',
     'Dicono che {la {casata}|il signore {signore}} {abbia debiti con i mercanti di {luogo}|cerchi moglie per il figlio|non dorma più tranquillo}{. Ma sono cose di palazzo|, e chi lo dice non lo ripete due volte|}.',
     '{Al mulino|Al pozzo|Al forno} {si dice|si giura} che {l\'acqua del fiume sia calata come mai|la neve tarderà|il raccolto sarà scarso}{, e i vecchi scuotono la testa|. Si vedrà|}.',
     'Un {menestrello|giullare|cantastorie} {passato di qui|arrivato da {luogo}} canta di {un cavaliere senza nome|una dama rapita|un drago che nessuno ha visto} {e si fa pagare in vino|, e la gente ci crede|, e la storia cambia ogni sera}.',
-    '{Una vedova|Un mercante di stoffe|Un contadino} {di {villaggio}|} cerca {qualcuno che sappia leggere|un uomo forte per qualche giorno|chi ritrovi una vacca scappata}{, e paga poco|, e paga bene|}.',
-    '{Si dice|Dicono} che {dove}, {quanto}, {ci sia una capanna di pastori dove danno latte a chi passa|ci sia un ponte che crolla|la strada sia allagata dopo la pioggia}.',
+    '{Una vedova|Un mercante di stoffe|Un contadino} {di {villaggio}|} {ha perso una vacca e l\'ha ritrovata nel campo del vicino|ha vinto una lite col fattore|si è fatto scrivere una lettera dal notaio}{. Mezzo borgo ne ride|. Che storia|}.',
+    '{Si dice|Dicono} che {quest\'anno|da qualche tempo} {i pastori scendano prima dai monti|i lupi si facciano vedere più spesso|le strade siano più sicure di un tempo}{, ma chi lo sa|}.',
     '{I gabellieri|Le guardie della porta} {contano ogni sacco|vogliono una moneta in più|frugano i carri dei forestieri}{, per ordine del signore|, da quando c\'è stata quella rissa|}.',
   ],
   // Come si chiama un luogo curioso nelle voci ({sito}): per tipo, con il nome se l'ha ({nome}).
   siti: {
     rovina: ['delle rovine antiche', 'le rovine di {nome}', 'quel che resta di un castello'], grotta: ['una grotta', 'una grotta profonda'],
-    eremo: ['un eremo', 'la cella di un eremita'], fantastico: ['un posto dove non va nessuno', 'un cerchio di pietre'],
-    accampamento: ['gente accampata nel bosco', 'un accampamento senza bandiere'], abbandonato: ['un villaggio vuoto', 'case abbandonate'],
+    eremo: ['un eremo', 'la cella di un eremita'], fantastico: ['un posto dove non va nessuno', 'un posto che la gente evita'],
+    accampamento: ['un posto dove si fermano i viandanti', 'un vecchio bivacco'], abbandonato: ['un villaggio vuoto', 'case abbandonate'],
     monastero: ['il monastero di {nome}', 'un monastero'], ospizio: ['un ospizio', 'l\'ospizio del valico'], mulino: ['un mulino', 'un vecchio mulino'],
     capanna: ['una capanna di pastori'], villaggio: ['il villaggio di {nome}', 'un villaggio'],
   },
@@ -150,14 +150,24 @@ const VOCI = {
     'Il cappellano ha saputo{ dal maestro d\'armi|}: sei pronto. {Vai|Presentati} {dove}, per la veglia d\'armi e l\'investitura.',
     '{Ti mandano a dire|Arriva un messo} dal cappellano: le candele sono pronte {dove}. {Si aspetta solo te|Manca solo il cavaliere}.',
   ],
-  // Il mercato del giorno (Veglia): {pane} e {bende} i prezzi, {borgo} il nome.
-  mercatoDelGiorno: [
-    'Giorno di mercato alla loggia{ di {borgo}|}: pane e formaggio a {pane} oro, bende di lino a {bende}.',
-    'Il banditore del mercato: {pane fresco e formaggio|pane e formaggio di malga} a {pane} oro, {bende di lino pulite|bende di lino} a {bende}{, finché ce n\'è|}.',
-    'Alla loggia{ di {borgo}|} si vende: {pane e formaggio|il pane del forno e il formaggio} a {pane} oro{, le bende di lino a {bende}|, e bende di lino a {bende} per chi si fa male}.',
-    '{Mercato|Banchi aperti} alla loggia: {sono arrivati i carri del contado|il fornaio ha cotto all\'alba|c\'è il formaggio nuovo}. Pane e formaggio a {pane} oro, bende a {bende}.',
-    '{Oggi alla loggia|Dal mercato del borgo}: pane e formaggio {a {pane} oro|per {pane} monete}, bende di lino a {bende}. {Chi arriva tardi trova i banchi vuoti|Il sale è finito|Le mele sono buone}.',
-  ],
+  // I prezzi del mercato del borgo (main.js, avvisaPrezzi): solo quello che cambia (i prezzi di base si leggono al mercato).
+  // {pane} e {bende} i prezzi di oggi, {borgo} il nome.
+  prezzi: {
+    fiera: ['Giorno di fiera{ a {borgo}|}: i prezzi calano, e ai banchi c\'è merce che di solito non si trova. Pane e formaggio a {pane} oro.',
+      '{È arrivata la fiera|Fiera}{ a {borgo}|}: mercanti di fuori, prezzi più bassi e merce rara. Il pane scende a {pane} oro.'],
+    fieraFinita: ['La fiera{ di {borgo}|} è finita: i prezzi tornano quelli di sempre. Pane e formaggio a {pane} oro.',
+      '{I mercanti di fuori se ne sono andati|Finita la fiera}: al mercato{ di {borgo}|} si torna ai prezzi soliti, il pane a {pane} oro.'],
+    carestia: ['Con la carestia{, a {borgo}|} le provviste costano care: pane e formaggio a {pane} oro.',
+      'Il grano manca{ a {borgo}|}: il pane sale a {pane} oro{, e chi ne ha lo tiene stretto|}.'],
+    carestiaFinita: ['La carestia è passata{: a {borgo}|:} il pane torna a {pane} oro.',
+      '{Il grano è tornato|Arriva di nuovo il grano}{ a {borgo}|}: pane e formaggio a {pane} oro.'],
+    guerra: ['Con la guerra{, a {borgo}|} armi, armature e cavalli costano di più{, e il pane sale a {pane} oro|}.',
+      '{La guerra si fa sentire|Tempo di guerra} al mercato{ di {borgo}|}: il ferro costa caro, il pane va a {pane} oro.'],
+    guerraFinita: ['Finita la guerra, al mercato{ di {borgo}|} armi e cavalli tornano ai prezzi di prima.',
+      'La pace si sente anche ai banchi{ di {borgo}|}: il ferro costa meno, il pane torna a {pane} oro.'],
+    cambiati: ['Al mercato{ di {borgo}|} i prezzi sono cambiati: pane e formaggio a {pane} oro, bende di lino a {bende}.'],
+  },
+
   // Si fa sera, fuori dalla Veglia: {posto} il posto migliore del luogo (main.js, consiglioNotte).
   // Per fascia (regola di MISSIONI, 12/12/2026: un momento detto come presente deve essere vero all'ora in cui si legge):
   // pomeriggio (Nona), sera (Vespri, Compieta), notte (Mattutino, Lodi).

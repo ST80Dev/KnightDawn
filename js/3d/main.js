@@ -37,7 +37,7 @@ import { creaAvvisi, SEZIONI, sezioneDi } from './avvisi.js';
 import { creaDiario } from './diario.js';
 import { creaMinimappa } from './minimappa.js';
 import { creaViaggio, creaCammino } from './viaggio.js';
-import { meteDellaCarta, nomeCapo, vistaDallAltura, raggioVista, componenteViaggio, VISTA } from '../mondo/viaggio.js';
+import { meteDellaCarta, nomeCapo, vistaDallAltura, raggioVista, componenteViaggio, VISTA, preparaVie } from '../mondo/viaggio.js';
 import { creaOrizzonteAPezzi } from './orizzonte.js';
 import { creaAcqueScena, creaPonti, suoloStrade, ritagliaStradeNeiPaesi, materialeAcqua, aggiornaAcqua } from './acqua.js';
 import { vicinoAlBordo, trasla } from './blocchi.js';
@@ -410,16 +410,27 @@ const suolo = {
   get maxElev() { return _suolo.maxElev; },
   get meta() { return _suolo.meta; },
 };
-/** Pelo dell'acqua di fiumi, laghi in quota e paludi nel punto (vertice più vicino del blocco), o NaN. */
+/**
+ * Pelo dell'acqua di fiumi, laghi in quota e paludi nel punto, o NaN: il più alto fra i quattro vertici della cella del
+ * blocco che hanno acqua. Prima era il vertice più vicino (segnalato dall'utente: cavaliere sommerso a pochi metri dal
+ * guado): con la maglia da 7,8 m, accanto a una soglia o a una riva il vertice più vicino era asciutto e il cavaliere
+ * entrava nell'acqua profonda fino a ~4 m dentro.
+ */
 function livelloAcquaIn(x, z) {
   const L = livelliAcqua;
   if (!L) return NaN;
-  const c = Math.round((x + L.half) / L.cell), r = Math.round((z + L.half) / L.cell);
-  if (c < 0 || r < 0 || c >= L.cols || r >= L.cols) return NaN;
-  const i = r * L.cols + c, a = L.fiume[i], b = L.lago[i];
-  // Paludi: nel canale del fiume coperto dalla palude (js/mondo/scena.js, FIUME_PALUDE) la camera restava sul fondo.
-  const p = L.palude ? L.palude[i] : NaN, ab = Number.isNaN(a) ? b : Number.isNaN(b) ? a : Math.max(a, b);
-  return Number.isNaN(p) ? ab : Number.isNaN(ab) ? p : Math.max(ab, p);
+  const fx = (x + L.half) / L.cell, fz = (z + L.half) / L.cell;
+  const c0 = Math.floor(fx), r0 = Math.floor(fz);
+  let l = NaN;
+  for (let dr = 0; dr <= 1; dr++) for (let dc = 0; dc <= 1; dc++) {
+    const c = c0 + dc, r = r0 + dr;
+    if (c < 0 || r < 0 || c >= L.cols || r >= L.cols) continue;
+    const i = r * L.cols + c, a = L.fiume[i], b = L.lago[i];
+    // Paludi: nel canale del fiume coperto dalla palude (js/mondo/scena.js, FIUME_PALUDE) la camera restava sul fondo.
+    const p = L.palude ? L.palude[i] : NaN;
+    for (const v of [a, b, p]) if (!Number.isNaN(v) && !(v <= l)) l = v;
+  }
+  return l;
 }
 // La camera non scende sotto il pelo dell'acqua (mare, fiumi, laghi).
 const suoloCamera = {
@@ -660,8 +671,7 @@ async function attendi(passi) {
     forza ? `Forza ${forza > 0 ? '+' : ''}${forza}.` : '', salute ? `Salute ${salute}.` : '', ...r.testi, MOTIVI[r.motivo] ?? '']
     .filter(Boolean).join(' ');
   if (r.fatti) {
-    annotaCronaca(riassunto);
-    annotaNotizia({ tipo: 'notizia', tag: `attesa.${Calendar.passiTotali}`, chi: 'L\'attesa', titolo: 'L\'attesa', testo: riassunto });
+    annotaCronaca(riassunto);                         // un fatto del cavaliere: nel diario, non fra le notizie (12/12/2026)
   }
   messaggio(riassunto, 7000);
   salvaOra();
@@ -2158,7 +2168,10 @@ function parlaPerStrada(p) {
       // Una voce vera su una grotta lascia lo spunto lì: frugandola, si trova quel che la voce prometteva (apriGrotta).
       if (!scelto.falsa && typeof Incarichi !== 'undefined') Incarichi.spunto(scelto, 'grotta.voce', giornoDiGioco());
       _tipiRaccontati.push(scelto.tipo); if (_tipiRaccontati.length > 3) _tipiRaccontati.shift();
-      voce = { tipo: scelto.tipo, luogo: scelto,
+      // Una voce falsa resta vaga: nessun posto preciso, niente segno sulla Carta (segnalazione dell'utente, 12/12/2026:
+      // una voce mandava in un posto dove non c'era niente da fare).
+      if (scelto.falsa) voce = { tipo: 'diceria', testo: '«' + riempi(pesca('vaga', BATTUTE.vociVaghe), {}) + '»' };
+      else voce = { tipo: scelto.tipo, luogo: scelto,
         testo: '«' + riempi(pesca('voce.' + scelto.tipo, BATTUTE.voci[scelto.tipo].filter((t) => scelto.nome || !/\{nome\}/i.test(t.replace(/\{[^{}]*\|[^{}]*\}/g, '')))),
           { dove: dirDa(scelto.x, scelto.z), quanto: cammino(Math.hypot(scelto.x - x, scelto.z - z)), nome: scelto.nome ?? '' }) + '»' };
     }
@@ -2396,12 +2409,38 @@ function aggiornaAvvisi(dt) {
       ? vegliaConsigli({ knight: Knight, ora, mangiato: Knight.ultimoPasto >= oggi, pastoNelloZaino: pasto, presenti, giorno: oggi, signore: intorno.signore,
         lavoro: Calendar.inVeglia ? lavoroNelContado() : [] }) : [])]);
   }
-  const loggia = presenti && typeof vegliaPresente === 'function' ? vegliaPresente(presenti, ['loggia', 'loggiaGrande']) : 'loggia';
-  if (inStoria() && Calendar.inVeglia && ora <= 3 && loggia && !News.sa('veglia.mercato.' + oggi)) {
-    const prezzo = (n) => Items.catalog[n]?.prezzo;
-    annotaNotizia({ tipo: 'notizia', tag: 'veglia.mercato.' + oggi, chi: 'Dal borgo', fonte: 'il banditore del mercato',
-      testo: Voci.fissaComposta(VOCI.mercatoDelGiorno, { borgo: partenzaLuogo()?.nome, pane: prezzo('Pane e formaggio'), bende: prezzo('Bende di lino') }, 'mercato', oggi) });
+  if (inStoria() && ora <= 3) avvisaPrezzi();
+}
+/**
+ * I prezzi del mercato del borgo in cui si è (segnalazione dell'utente, 12/12/2026: «ogni mattina lo stesso avviso dei
+ * prezzi»): un avviso solo quando qualcosa cambia (fiera, carestia, guerra, stima), dicendo che cosa; i prezzi di base si
+ * leggono al mercato. La prima volta nel borgo si segna in silenzio da dove si parte (un token senza foglio). L'ultimo
+ * stato di ogni borgo si ritrova fra i token delle notizie (tag «prezzi.<luogo>.<firma>»): niente stato in più.
+ */
+function avvisaPrezzi() {
+  if (!knight || !nelMondo() || !_haMercato()) return;
+  const info = luogoQui(scenaAttuale.cx + knight.stato.x, scenaAttuale.cz + knight.stato.z);
+  if (!info || info.tipo !== 'borgo') return;
+  const fz = fazioneDelLuogo(info), gr = fz ? gradoDi(Knight.repDi(fz.id)) : null;
+  if (gr && gr.prezzi == null) return;                     // qui non ti vendono niente: niente listino
+  const f = fattoriMercato(info), fp = gr?.prezzi ?? 1;
+  const prezzo = (n) => { const it = Items.catalog[n]; return it ? Math.max(1, Math.round(it.prezzo * fp * (f[it.slot] ?? 1))) : null; };
+  const motivi = [giornoDiFiera(info) && 'fiera', carestiaVicina(info) && 'carestia', guerraDelLuogo(info) && 'guerra'].filter(Boolean);
+  const v = { borgo: (carta.luoghi ?? []).find((l) => 'l' + l.id === info.id)?.nome, pane: prezzo('Pane e formaggio'), bende: prezzo('Bende di lino') };
+  const firma = [...motivi, v.pane, v.bende].join('-');
+  const radice = `prezzi.${info.id}.`;
+  const ultimo = [...News.tokens].reverse().find((t) => t.tag?.startsWith(radice) && News.noteAlCavaliere.has(t.id));
+  const prima = ultimo ? ultimo.tag.slice(radice.length).split('-').filter((x) => /^[a-z]/.test(x)) : null;
+  if (ultimo?.tag === radice + firma) return;
+  let testo;
+  if (!prima) { News.emit({ tipo: 'evento', tag: radice + firma, testo: '' }, true); return; }   // si parte da qui, in silenzio
+  {
+    const parti = [...motivi.filter((m) => !prima.includes(m)).map((m) => VOCI.prezzi[m]),
+      ...prima.filter((m) => !motivi.includes(m)).map((m) => VOCI.prezzi[m + 'Finita'])].filter(Boolean);
+    testo = parti.length ? parti.map((l) => Voci.fissaComposta(l, v, 'prezzi', info.id, giornoDiGioco())).join(' ')
+      : Voci.fissaComposta(VOCI.prezzi.cambiati, v, 'prezzi', info.id, giornoDiGioco());
   }
+  annotaNotizia({ tipo: 'notizia', tag: radice + firma, chi: 'Dal mercato', fonte: 'il banditore del mercato', testo });
 }
 /**
  * Veglia, «farsi conoscere nel contado»: i due siti più vicini al borgo di partenza dove si lavora davvero (una porta di
@@ -3065,8 +3104,7 @@ function controllaIncarichi() {
   const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z;
   const ctx = ctxIncarichi(luogoQui(x, z));
   for (const d of Incarichi.tick(ctx)) {
-    annotaCronaca(`Incarico fallito: ${d.titolo}, il tempo è passato.`);
-    annotaNotizia({ tipo: 'notizia', tag: 'incarico.scaduto', chi: 'Il tempo', testo: `${d.titolo}: il tempo è passato.` });
+    annotaCronaca(`Incarico fallito: ${d.titolo}, il tempo è passato.`);   // nel diario, non fra le notizie (12/12/2026)
     salvaOra();
   }
   if (ctx.luogo) for (const d of Incarichi.daAnnunciare(ctx)) {
@@ -5805,6 +5843,7 @@ async function init() {
   collegaNotizie();
   controllaIncarichiAlCaricamento();
   preparaConoscenza();
+  if (carta) preparaVie(carta);           // grafo delle strade per le due vie del viaggio (una volta, ≈1 s, al caricamento)
 
   // Cavallo a piedi: dove sta rispetto al cavaliere (in sella sta sotto di lui, lo dice Knight.inSella).
   const statoCavallo = () => (cavallo && !Knight.inSella && !sella.passaggio
@@ -5947,6 +5986,7 @@ const cartaVista = createCartaVista(document.body, {
     return true;
   },
   percorso: () => camminoCarta.restante ?? viaggio.percorso,
+  percorsoAlt: () => (camminoCarta.attivo ? null : viaggio.percorsoAlt),
   tappe: () => (camminoCarta.attivo ? null : viaggio.tappe),
   onScegli: (c, x, y) => {
     if (!soloInLibera('Il clic sulla Carta che porta lì')) return;
@@ -6035,34 +6075,45 @@ function aggiornaConoscenza(dt) {
   if (!knight || scenaAttuale?.tipo !== 'mondo' || inPausa || cronista) return;
   if ((_tConoscenza += dt) < CONOSCENZA.ogni) return;
   _tConoscenza = 0;
-  const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z;
-  if (Math.hypot(x - _ultimaRivelazione.x, z - _ultimaRivelazione.z) < CONOSCENZA.passo) return;
+  const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z, y = knight.stato.y;
+  // Vista dalle alture: ogni VISTA_OGNI m, salendo di VISTA_SALITA m, o fermandosi (VISTA_FERMO s) a VISTA_FERMO_METRI
+  // m dall'ultima. La prima subito (prima `_ultimaVista` era NaN e il confronto falso: nella Scena non partiva mai).
+  const fermo = Math.hypot(x - _ultimaRivelazione.x, z - _ultimaRivelazione.z) < CONOSCENZA.passo;
+  _tFermo = fermo ? _tFermo + CONOSCENZA.ogni : 0;
+  const dV = Number.isNaN(_ultimaVista.x) ? Infinity : Math.hypot(x - _ultimaVista.x, z - _ultimaVista.z);
+  if (dV >= VISTA_OGNI || Math.abs(y - _ultimaVista.y) >= VISTA_SALITA || (_tFermo >= VISTA_FERMO && dV >= VISTA_FERMO_METRI)) {
+    if (avviaVista(x, z)) { _ultimaVista.x = x; _ultimaVista.z = z; _ultimaVista.y = y; }   // di notte no: si riprova
+  }
+  if (fermo) return;
   _ultimaRivelazione.x = x; _ultimaRivelazione.z = z;
   const notte = Calendar.eNotte(), luce = notte && torciaAccesa();   // con la torcia di notte si vede più strada
   Conoscenza.rivela(x, z, luce ? TORCIA.percorsoNotte : notte ? CONOSCENZA.percorsoNotte : CONOSCENZA.percorso, 2);
   Conoscenza.rivela(x, z, luce ? TORCIA.intravistoNotte : notte ? CONOSCENZA.intravistoNotte : CONOSCENZA.intravisto, 1);
   annunciaLuoghi(x, z);
-  if (Math.hypot(x - _ultimaVista.x, z - _ultimaVista.z) >= VISTA_OGNI) { _ultimaVista.x = x; _ultimaVista.z = z; avviaVista(x, z); }
 }
 
 // ─── Vista dalle alture (G2, passo 5; js/mondo/viaggio.js, vistaDallAltura) ─────────────────────────────────────────
-// Ogni VISTA_OGNI m di persona (e ogni km in cammino sulla Carta), di giorno: la linea di vista sul rilievo fine fino a
-// 4 km + 1 km ogni 50 m sopra i dintorni (al più 15 km, non oltre la foschia del giorno; i rilievi alti anche oltre)
+// Ogni VISTA_OGNI m di persona, salendo, fermandosi (e ogni km in cammino sulla Carta), di giorno: la linea di vista sul
+// rilievo fine fino a 4 km + 1 km ogni 25 m sopra i dintorni (al più 30 km, non oltre la foschia; i rilievi alti anche oltre)
 // segna lo «scorto» nella Conoscenza. Un lavoro alla volta, a pezzi di 30 raggi per fotogramma (~1 ms); i punti in
 // attesa in una coda (al più VISTA_CODA, i più vecchi si lasciano), così in cammino sulla Carta nessuna vista si perde.
 // Storie già iniziate (12/12/2026): se la vista è cambiata (VISTA.VERSIONE), si rifà lo scorto dalle celle percorse,
 // un punto ogni VISTA_RIFAI m (al più VISTA_RIFAI_MAX), a fotogrammi.
 const VISTA_OGNI = 200, VISTA_CODA = 64, VISTA_VICINI = 300, VISTA_RIFAI = 1500, VISTA_RIFAI_MAX = 400;
-const _ultimaVista = { x: NaN, z: NaN };
+const VISTA_SALITA = 25, VISTA_FERMO = 1.5, VISTA_FERMO_METRI = 20;
+const _ultimaVista = { x: NaN, z: NaN, y: NaN };
+let _tFermo = 0;
 let _vista = null;                         // il lavoro in corso (generatore), o null
 const _codaVista = [];                     // punti { x, z } in attesa
+/** Mette in coda una vista da (x, z); false se non si può (fuori dalla Storia, di notte). */
 function avviaVista(x, z) {
-  if (typeof Conoscenza === 'undefined' || !Conoscenza.attiva || !Conoscenza.scorto || !carta?.griglia) return;
-  if (Calendar.eNotte()) return;           // di notte non si vede lontano
+  if (typeof Conoscenza === 'undefined' || !Conoscenza.attiva || !Conoscenza.scorto || !carta?.griglia) return false;
+  if (Calendar.eNotte()) return false;     // di notte non si vede lontano
   const u = _codaVista.at(-1);
-  if (u && Math.hypot(u.x - x, u.z - z) < VISTA_VICINI) return;
+  if (u && Math.hypot(u.x - x, u.z - z) < VISTA_VICINI) { u.x = x; u.z = z; return true; }   // in attesa lì vicino: il punto nuovo
   _codaVista.push({ x, z });
   if (_codaVista.length > VISTA_CODA) _codaVista.shift();
+  return true;
 }
 function iniziaVista({ x, z }) {
   const foschia = visibilitaDelGiorno(carta.seme, giorniDiGioco());
@@ -6224,6 +6275,7 @@ const minimappa = creaMinimappa(document.body, {
   onMeta: (meta, tappa) => viaggio.proponi(meta, tappa),
   onPunto: (x, z, tappa) => { if (!nelMondo()) return false; viaggio.proponi(puntoScelto(x, z), tappa); return true; },
   percorso: () => viaggio.percorso,
+  percorsoAlt: () => viaggio.percorsoAlt,
   tappe: () => viaggio.tappe,
   pianta: () => piantaQui(),
   onVai: (x, z) => {
