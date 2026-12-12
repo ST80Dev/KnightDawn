@@ -237,7 +237,10 @@ function applicaRilievo(acceso, radice = scene) {
 // prima (quelle della vegetazione sul terreno sfumano via dentro: uOmbraVera in terrain.js). Lato della mappa per
 // qualità (PRESET_QUALITA.ombre: alta 2048, media 1024, bassa spente). La mappa si ridisegna una volta per fotogramma
 // (non a ogni render del profilatore) e solo di giorno. &ombre=no le spegne per il confronto.
-const OMBRE_SOLE = { lato: 70, distanza: 300, vegetazioneFino: 40, bias: -0.0004, normalBias: 0.06 };
+// `ogni`: la mappa si ridisegna un fotogramma ogni `ogni` (a 60 FPS le ombre di chi si muove a 30 al secondo; il
+// quadrato si sposta solo insieme alla mappa, così ombra e oggetti restano allineati).
+const OMBRE_SOLE = { lato: 70, distanza: 300, vegetazioneFino: 40, bias: -0.0004, normalBias: 0.06, ogni: 2 };
+let _fotoOmbre = 0;
 const OMBRE_VIETATE = PARAMETRI.get('ombre') === 'no';
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;
@@ -7074,6 +7077,7 @@ function aggiornaOmbreSole(now) {
     return;
   }
   segnaOmbre(now);
+  if (++_fotoOmbre % OMBRE_SOLE.ogni !== 0) return;
   const k = knight.stato, texel = OMBRE_SOLE.lato / sole.shadow.mapSize.x;
   // Base della luce: Z verso il sole, X e Y sul piano della mappa; il centro si arrotonda ai texel su X e Y.
   _ombraZ.copy(d);
