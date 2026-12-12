@@ -555,16 +555,22 @@ export function* createVillaggioAPezzi(suolo, sito, ox, oz, carta, cx, cz) {
     // Lotti decisi dalla pianta: gli annessi delle altre case (tettoie, pagliai) non ci entrano, né davanti alla facciata.
     for (const L of P.lotti) kit.prenota({ c: L.c, s: [-L.f[1], L.f[0]], f: L.f, a: L.largo / 2 + 0.4, b: L.fondo / 2 + 0.4 });   // + sporto dei piani alti
     // anche i cortili: tettoie e pagliai delle case non ci entrano
-    for (const L of P.lotti) if (L.cortile) kit.prenota({ c: L.cortile.c, s: [-L.f[1], L.f[0]], f: L.f, a: L.cortile.a, b: L.cortile.b });
+    // Varco del cortile (lati: 0 −b, 1 +a, 2 +b, 3 −a): di fianco sul davanti (+b); dietro sul lato +a o −a secondo
+    // l'indice del lotto (pari +a), così VEGETAZIONE lo ritrova dalla sola pianta.
+    const varcoDi = (L) => (L.cortile.lato === 0 ? (P.lotti.indexOf(L) % 2 ? 3 : 1) : 2);
+    for (const L of P.lotti) if (L.cortile) {
+      const K = L.cortile, s = [-L.f[1], L.f[0]], f = L.f;
+      kit.prenota({ c: K.c, s, f, a: K.a, b: K.b });
+      // e 1,8 m davanti al varco, fuori: tettoie e pagliai delle case vicine non lo chiudono (VEGETAZIONE, 12/12/2026)
+      const k = varcoDi(L), dir = [[-f[0], -f[1]], s, f, [-s[0], -s[1]]][k], d = (k % 2 ? K.a : K.b) + 0.9;
+      kit.prenota({ c: [K.c[0] + dir[0] * d, K.c[1] + dir[1] * d], s, f, a: k % 2 ? 0.9 : 1.0, b: k % 2 ? 1.0 : 0.9 });
+    }
     for (const L of P.lotti) {
       costruisci(L.tipo ? { tipo: L.tipo, variante: L.variante } : { casa: L.casa }, L.c, L.f, L.largo, L.fondo);
       if (L.cortile) {
-        // Recinto del cortile (lati: 0 −b, 1 +a, 2 +b, 3 −a): dietro la casa la casa è il lato +b e il varco sta di
-        // fianco; di lato la casa è il fianco verso di lei e il varco sta sul davanti, verso la via.
+        // Recinto del cortile: dietro la casa la casa è il lato +b; di lato è il fianco verso di lei. Varco: varcoDi.
         const K = L.cortile, s = [-L.f[1], L.f[0]], casa = K.lato === 0 ? 2 : K.lato > 0 ? 3 : 1;
-        // varco al centro del lato, largo 1,3 m: di fianco sul davanti (+b); dietro sul lato +a o −a secondo l'indice del
-        // lotto (pari +a), così VEGETAZIONE lo ritrova dalla sola pianta
-        const varco = K.lato === 0 ? (P.lotti.indexOf(L) % 2 ? 3 : 1) : 2;
+        const varco = varcoDi(L);
         forme.push({ c: K.c, s, f: L.f, a: K.a, b: K.b, cortile: true });   // terra battuta piena nel cortile (spazio libero)
         kit.recintoCortile({ c: K.c, s, f: L.f, a: K.a, b: K.b }, K.recinto, casa, varco);
         cortili.push({ x: ox + K.c[0], z: oz + K.c[1], fx: L.f[0], fz: L.f[1], a: K.a - 0.4, b: K.b - 0.4, recinto: K.recinto, varco });

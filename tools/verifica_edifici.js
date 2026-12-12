@@ -164,7 +164,7 @@ const R = 0.4;
   };
 
   const VEGLIA = ['stalla', 'taverna', 'fabbro', 'guaritore'];
-  const tot = { luoghi: 0, sovrR: 0, sovrB: 0, senza: 0, chiuse: 0, interrate: 0, edificiB: 0, lanterne: 0, senzaGronda: 0, paesi: 0, senzaOste: 0, sovrP: 0, murate: 0, senzaPorte: 0, mute: 0,
+  const tot = { luoghi: 0, sovrR: 0, sovrB: 0, senza: 0, chiuse: 0, interrate: 0, edificiB: 0, lanterne: 0, senzaGronda: 0, paesi: 0, varchi: 0, senzaOste: 0, sovrP: 0, murate: 0, senzaPorte: 0, mute: 0,
     grotte: 0, grotteSenza: 0, grotteChiuse: 0 }, mancano = {};
   for (const seme of SEMI) {
     const t0 = performance.now();
@@ -220,6 +220,15 @@ const R = 0.4;
         if (r.scatole.some((S) => distanzaScatola(u, w, S) < 0)) { tot.murate++; if (process.env.ELENCO) console.log(seme, 'porta murata', v.id, p.chi, p.porta.map(Math.round), r.scatole.filter((S) => distanzaScatola(u, w, S) < 0).map((S) => [S.hl.toFixed(1), S.hw.toFixed(1), S.cima !== undefined])); }
       }
       if (process.env.ELENCO && ov.length) console.log(seme, 'paese', v.id, ov);
+      // Varchi dei cortili: libero 1 m dentro e 1 m fuori dal centro del lato aperto (lati 0 −b, 1 +a, 2 +b, 3 −a).
+      for (const k of r.cortili ?? []) {
+        const c = [k.x - v.x, k.z - v.z], f = [k.fx, k.fz], sv = [-f[1], f[0]], a = k.a + 0.4, b = k.b + 0.4;
+        const dir = [[-f[0], -f[1]], sv, f, [-sv[0], -sv[1]]][k.varco], d = k.varco % 2 ? a : b;
+        for (const e of [-1, 1]) {
+          const u = c[0] + dir[0] * (d + e), w = c[1] + dir[1] * (d + e);
+          if (r.scatole.some((S) => distanzaScatola(u, w, S) < 0)) { tot.varchi++; if (process.env.ELENCO) console.log(seme, 'varco chiuso', v.id, e > 0 ? 'fuori' : 'dentro', r.scatole.filter((S) => distanzaScatola(u, w, S) < 0).map((S) => [S.hl.toFixed(2), S.hw.toFixed(2), S.cima !== undefined])); break; }
+        }
+      }
     }
     if (GROTTE) for (const g of carta.siti) {
       if (g.tipo !== 'grotta') continue;
@@ -239,8 +248,8 @@ const R = 0.4;
   console.log(`Totale: ${tot.luoghi} luoghi; sovrapposizioni rocca ${tot.sovrR}, borgo ${tot.sovrB}; senza porta ${tot.senza};` +
     ` porte chiuse ${tot.chiuse}; soglie sotto il suolo ${tot.interrate}; edifici nei borghi ${tot.edificiB}`);
   console.log(`Lanterne sopra la gronda: ${tot.lanterne} (senza gronda nota: ${tot.senzaGronda})`);
-  if (PAESI) console.log(`Paesi: ${tot.paesi}; senza osteria ${tot.senzaOste}; con meno di 2 porte oltre l'osteria ${tot.senzaPorte}; porte senza risposta ${tot.mute}; sovrapposizioni ${tot.sovrP}; porte murate ${tot.murate}`);
+  if (PAESI) console.log(`Paesi: ${tot.paesi}; senza osteria ${tot.senzaOste}; con meno di 2 porte oltre l'osteria ${tot.senzaPorte}; porte senza risposta ${tot.mute}; sovrapposizioni ${tot.sovrP}; porte murate ${tot.murate}; varchi chiusi ${tot.varchi}`);
   if (GROTTE) console.log(`Grotte: ${tot.grotte}; senza imboccatura ${tot.grotteSenza}; imboccatura chiusa dai massi ${tot.grotteChiuse}`);
   console.log('Veglia, mancanti (classe:edificio; stalla = né stalla né scuderia nel luogo):', JSON.stringify(mancano));
-  process.exit(tot.sovrR + tot.sovrB + tot.senza + tot.chiuse + tot.interrate + tot.senzaOste + tot.senzaPorte + tot.mute + tot.sovrP + tot.murate + tot.lanterne + tot.grotteSenza + tot.grotteChiuse + Object.keys(mancano).length ? 1 : 0);
+  process.exit(tot.sovrR + tot.sovrB + tot.senza + tot.chiuse + tot.interrate + tot.senzaOste + tot.senzaPorte + tot.mute + tot.sovrP + tot.murate + tot.lanterne + tot.varchi + tot.grotteSenza + tot.grotteChiuse + Object.keys(mancano).length ? 1 : 0);
 })();
