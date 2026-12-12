@@ -6831,3 +6831,11 @@ approdi già corretti da ACQUE in #616): 319, di cui ~240 in un solo nodo (42991
   (difetto del tracciato, anche in main: la verifica lo segnala); seme 570549, 105315,20339, 2,5 m sul piano di un luogo
   (la strada arriva più alta del terrapieno); il resto sotto i 3 m, sparso (incroci a quote diverse).
   `VERSIONE_GENERATORE` `+piazzali-cedono-1+fusioni-tocca-1`.
+- Seguito (12/12/2026): il caso del monastero (570549, 105315,20339, 2,5 m) era un falso allarme della verifica: sull'asse,
+  alla porta e lungo la rampa, strada e terreno coincidono; il campione sul bordo della carreggiata cadeva sul muro, dove
+  comincia il terrazzo più basso accanto. `verificaStrade` ora salta i primi e gli ultimi punti di ogni tratto (porte,
+  incroci). L'incrocio del seme 22 (38276,27551) resta: una carrareccia attraversa la gamba bassa di un tornante della
+  maestra e, dopo oltre 300 m lontana, ne sfiora la gamba alta 6 m più su; nessuna quota soddisfa i due contatti. Provati
+  e scartati (30 semi, nessun guadagno netto o peggioramenti in altri semi, fino a +2 s per mondo): quota comune agli
+  incroci a X, raccordi delle fusioni che non passano sul tronco, ripiego della fusione a 4 m. Serve rifare il tracciato
+  (la fusione guarda solo il tratto affiancato dal capo).
