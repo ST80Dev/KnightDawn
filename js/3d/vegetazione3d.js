@@ -467,6 +467,64 @@ export function rocciaSpigolosa(r, rnd, { dettaglio = 1, tagli = 8, sx = 1, sy =
   });
 }
 
+/** Rumore a valori 3D liscio (reticolo con hash, interpolazione smoothstep), 0–1; deterministico per posizione. */
+function rumore3(x, y, z, seme) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), fx = x - xi, fy = y - yi, fz = z - zi;
+  const h = (a, b, c) => ((((a * 73856093) ^ (b * 19349663) ^ (c * 83492791) ^ seme) >>> 0) % 10007) / 10006;
+  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), w = fz * fz * (3 - 2 * fz);
+  const l = (a, b, t) => a + (b - a) * t;
+  return l(l(l(h(xi, yi, zi), h(xi + 1, yi, zi), u), l(h(xi, yi + 1, zi), h(xi + 1, yi + 1, zi), u), v),
+    l(l(h(xi, yi, zi + 1), h(xi + 1, yi, zi + 1), u), l(h(xi, yi + 1, zi + 1), h(xi + 1, yi + 1, zi + 1), u), v), w);
+}
+
+/**
+ * Roccia ricca (richiesta dell'utente, 12/12/2026: i massi avevano poche facce grandi e piatte): icosaedro più
+ * suddiviso, rumore sui vertici (due ottave: gobbe e scaglie), qualche faccia piana di frattura (piani che tagliano),
+ * base spianata sotto il suolo; colore per faccia con toni diversi, licheni a chiazze sulle facce in alto e macchie scure
+ * d'umido in basso. Stesse opzioni di rocciaSpigolosa, più `rumore` (ampiezza, quota del raggio).
+ */
+export function rocciaRicca(r, rnd, { dettaglio = 2, tagli = 6, sx = 1, sy = 0.7, sz = 1, x = 0, y = 0, z = 0, profondita = [0.6, 0.9], rumore = 0.13 } = {}) {
+  const geo = new THREE.IcosahedronGeometry(r, dettaglio);
+  const seme = Math.floor(rnd() * 1e6);
+  const piani = Array.from({ length: tagli }, () => {
+    let a, b, c, l;
+    do { a = rnd() * 2 - 1; b = rnd() * 2 - 1; c = rnd() * 2 - 1; l = Math.hypot(a, b, c); } while (l < 0.2 || l > 1);
+    return [a / l, b / l, c / l, r * (profondita[0] + (profondita[1] - profondita[0]) * rnd())];
+  });
+  const p = geo.attributes.position, k1 = 1.4 / r, k2 = 3.6 / r;
+  for (let i = 0; i < p.count; i++) {
+    let vx = p.getX(i), vy = p.getY(i), vz = p.getZ(i);
+    // Rumore radiale: liscio per posizione, quindi i vertici coincidenti restano insieme.
+    const n = (rumore3(vx * k1, vy * k1, vz * k1, seme) - 0.5) * 2 * rumore + (rumore3(vx * k2, vy * k2, vz * k2, seme ^ 0x5bd1) - 0.5) * rumore * 0.6;
+    vx *= 1 + n; vy *= 1 + n; vz *= 1 + n;
+    for (const [a, b, c, d] of piani) {                // facce di frattura
+      const e = vx * a + vy * b + vz * c - d;
+      if (e > 0) { vx -= a * e; vy -= b * e; vz -= c * e; }
+    }
+    vy = Math.max(vy, -0.42 * r);                      // base spianata (sotto il suolo)
+    p.setXYZ(i, vx * sx + x, vy * sy + y, vz * sz + z);
+  }
+  geo.computeVertexNormals();
+  const scuro = new THREE.Color(COL.roccia[0]), chiaro = new THREE.Color(COL.roccia[1]);
+  const lichene = new THREE.Color('#9a9a58'), licheneGiallo = new THREE.Color('#a8964a'), umido = new THREE.Color('#3e3f3a');
+  const nf = geo.attributes.normal;
+  let tono = 1, lic = 0, mac = 0;
+  return colora(geo, (c, px, py, pz, i) => {
+    if (i % 3 === 0) {                                // per faccia: centro del triangolo
+      const cx = (px + p.getX(i + 1) + p.getX(i + 2)) / 3, cy = (py + p.getY(i + 1) + p.getY(i + 2)) / 3, cz = (pz + p.getZ(i + 1) + p.getZ(i + 2)) / 3;
+      const k = 2.2 / r, su = Math.max(0, nf.getY(i));
+      tono = 0.5 * rnd() + 0.5 * rumore3(cx * k, cy * k, cz * k, seme ^ 0x2f1);
+      const nl = rumore3(cx * k * 1.5, cy * k * 1.5, cz * k * 1.5, seme ^ 0x77);
+      lic = nl > 0.62 && su > 0.25 ? Math.min(1, (nl - 0.62) * 4) * (0.5 + 0.5 * su) : 0;
+      mac = rumore3(cx * k, cy * k, cz * k, seme ^ 0x1234) > 0.7 ? 0.35 : 0;
+    }
+    c.copy(scuro).lerp(chiaro, 0.2 + 0.55 * tono + 0.25 * Math.max(0, nf.getY(i)));
+    if (mac) c.lerp(umido, mac);
+    if (lic) c.lerp((seme & 1) ? lichene : licheneGiallo, 0.65 * lic);
+    c.multiplyScalar(0.55 + 0.45 * Math.min(1, Math.max(0, (py - y + 0.15 * r) / (0.5 * r))));   // base scura (contatto)
+  });
+}
+
 // Colori (tarati sulla luce 3D, in tono con il terreno di terrain.js).
 // Corteccia (richiesta dell'utente: nel bosco a Prima «non distinguo i tronchi dal terreno»): era #4f3d2c, lo stesso
 // bruno della lettiera, e con poca luce i due valori coincidevano. Ora più chiara e più grigia, così il tronco stacca
@@ -780,23 +838,37 @@ function creaModelli() {
   // Rocce spigolose (richiesta dell'utente): più forme, proporzioni per istanza, grigi diversi. Sasso, masso (anche
   // enorme, nelle frane), affioramento largo e basso fatto di lastre.
   const R1 = (r, o) => rocciaSpigolosa(r, rnd, o);
-  M.sasso = [{ fino: 100, piatto: true, varianti: [
-    unisci([R1(0.32, { dettaglio: 0, tagli: 5, y: 0.06, sy: 0.6 })]),
-    unisci([R1(0.3, { dettaglio: 0, tagli: 6, y: 0.05, sx: 1.4, sy: 0.45 })]),
-    unisci([R1(0.3, { dettaglio: 0, tagli: 6, y: 0.1, sy: 0.9, sz: 0.7 })]),
-  ] }];
+  // Sassi e massi ricchi (richiesta dell'utente, 12/12/2026): vicino forma suddivisa con rumore, fratture e licheni;
+  // lontano la forma semplice. Stesse chiamate di prima: sasso 2 varianti vicine + 1 lontana condivisa (prima 3 in un
+  // livello), masso 3 + 3 (regola delle varianti: tante quante il livello vicino, o una sola).
+  // Le rocce ricche hanno un generatore loro; le forme di prima si costruiscono lo stesso (e si buttano) perché `rnd`
+  // avanzi come prima: le geometrie che seguono (affioramenti, rupi, guglie, tronchi…) restano identiche.
+  const rndR = casuale(4243), RR = (r, o) => rocciaRicca(r, rndR, o);
+  const prima = [R1(0.32, { dettaglio: 0, tagli: 5, y: 0.06, sy: 0.6 }), R1(0.3, { dettaglio: 0, tagli: 6, y: 0.05, sx: 1.4, sy: 0.45 }),
+    R1(0.3, { dettaglio: 0, tagli: 6, y: 0.1, sy: 0.9, sz: 0.7 }),
+    R1(1.2, { tagli: 9, y: 0.3, sy: 0.72 }), R1(1.1, { tagli: 8, y: 0.25, sx: 1.45, sy: 0.55 }),
+    R1(0.6, { dettaglio: 0, tagli: 5, x: 1.2, y: 0.15, z: 0.6, sy: 0.7 }),
+    R1(1.15, { tagli: 10, y: 0.45, sx: 0.85, sy: 1.05, sz: 0.9, profondita: [0.45, 0.75] }),
+    R1(1.2, { dettaglio: 0, tagli: 6, y: 0.3, sy: 0.72 }), R1(1.15, { dettaglio: 0, tagli: 6, y: 0.25, sx: 1.5, sy: 0.6 }),
+    R1(1.15, { dettaglio: 0, tagli: 6, y: 0.45, sx: 0.85, sy: 1.05, sz: 0.9 })];
+  const [, , , m1, m2, m2b, m3] = prima;      // masso lontano: le forme vicine di prima (dettaglio 1)
+  for (const g of [prima[0], prima[1], prima[2], ...prima.slice(7)]) g.dispose();
+  const rS = casuale(4244);
+  M.sasso = [
+    { fino: 35, piatto: true, varianti: [
+      unisci([RR(0.32, { dettaglio: 2, tagli: 4, y: 0.06, sy: 0.6, rumore: 0.16 })]),
+      unisci([RR(0.3, { dettaglio: 2, tagli: 5, y: 0.08, sx: 1.3, sy: 0.65, sz: 0.85, rumore: 0.16 })]),
+    ] },
+    { fino: 100, piatto: true, varianti: [unisci([rocciaSpigolosa(0.31, rS, { dettaglio: 0, tagli: 5, y: 0.07, sx: 1.15, sy: 0.62 })])] },
+  ];
   M.masso = [
-    { fino: 160, piatto: true, varianti: [
-      unisci([R1(1.2, { tagli: 9, y: 0.3, sy: 0.72 })]),
-      unisci([R1(1.1, { tagli: 8, y: 0.25, sx: 1.45, sy: 0.55 }), R1(0.6, { dettaglio: 0, tagli: 5, x: 1.2, y: 0.15, z: 0.6, sy: 0.7 })]),
-      unisci([R1(1.15, { tagli: 10, y: 0.45, sx: 0.85, sy: 1.05, sz: 0.9, profondita: [0.45, 0.75] })]),
+    { fino: 70, piatto: true, varianti: [
+      unisci([RR(1.2, { dettaglio: 3, tagli: 6, y: 0.3, sy: 0.72 })]),
+      unisci([RR(1.1, { dettaglio: 3, tagli: 6, y: 0.25, sx: 1.45, sy: 0.55 }), RR(0.6, { dettaglio: 2, tagli: 4, x: 1.2, y: 0.15, z: 0.6, sy: 0.7 })]),
+      unisci([RR(1.15, { dettaglio: 3, tagli: 7, y: 0.45, sx: 0.85, sy: 1.05, sz: 0.9, profondita: [0.5, 0.8] })]),
     ] },
-    // Una forma lontana per variante, con le proporzioni della vicina: un masso non cambia sagoma avvicinandosi.
-    { fino: Infinity, piatto: true, varianti: [
-      unisci([R1(1.2, { dettaglio: 0, tagli: 6, y: 0.3, sy: 0.72 })]),
-      unisci([R1(1.15, { dettaglio: 0, tagli: 6, y: 0.25, sx: 1.5, sy: 0.6 })]),
-      unisci([R1(1.15, { dettaglio: 0, tagli: 6, y: 0.45, sx: 0.85, sy: 1.05, sz: 0.9 })]),
-    ] },
+    // Lontano: la forma di prima a dettaglio 1, con le proporzioni della vicina (un masso non cambia sagoma).
+    { fino: Infinity, piatto: true, varianti: [unisci([m1]), unisci([m2, m2b]), unisci([m3])] },
   ];
   M.affioramento = [{ fino: Infinity, piatto: true, varianti: [
     unisci([R1(1.0, { tagli: 9, y: 0.1, sx: 3.6, sy: 0.8, sz: 2.2 }), R1(0.8, { tagli: 7, x: 2.0, y: 0.25, z: 0.6, sx: 1.6, sy: 1.1, sz: 1.3 }),
