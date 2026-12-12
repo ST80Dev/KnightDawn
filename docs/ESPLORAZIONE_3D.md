@@ -4020,6 +4020,13 @@ carrettiere al carro; l'oste e lo stalliere li mette abitanti3d.js alle porte. C
 entrava per metà nel muro. Tutto nelle parti del kit (`curaOsteria`, villaggio3d.js). Seme 570549, 48 osterie: chiamate
 13,0 → 13,8, triangoli 3.652 → 5.314 per blocco con un'osteria.
 
+**Cura della cappella di strada (12/12/2026)**: campaniletto a vela con la campana su un timpano e la croce di ferro
+sull'altro; sagrato chiuso da muretti a secco col varco in asse con la porta; croce di pietra su due gradini all'angolo
+del sagrato, coi fiori ai piedi; panca di pietra contro la facciata, vasi di fiori e lumini ai lati della porta. Persone:
+una donna in preghiera alla croce; il chierico alla porta (abitanti3d.js) ora c'è in ogni cappella di strada. Tutto nelle
+parti del kit (`curaCappella`, villaggio3d.js). Seme 570549, 293 cappelle, misurate da sole: chiamate 9,3 → 11,3
+(intonaco e verde, che nei blocchi coi casali ci sono già), triangoli 872 → 1.508.
+
 ## Luoghi all'asciutto, grotte, approdi e sentieri (novembre 2026) — fatto, misurato, da provare
 
 > Segnalato dall'utente (semi 825177, 327914, 825636): villaggi in acqua; approdi «un po' nell'entroterra rispetto alla
