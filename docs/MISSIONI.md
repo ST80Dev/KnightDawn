@@ -712,3 +712,19 @@ villaggio vicino e lì non c'era nulla».
   vere (`ctx.raccontaNotizia`). Probabilità per 500 m: giorno e sera 0,2 (prima 0,12 e 0,15).
 - **Ripari** (`Riparo`, events_poi.js): fienile (siti di STRADE-rete, porta di CASE) e grotta, gratis, ristoro sotto la
   capanna, guai ~11 % (furto, brigante, animale del riparo).
+
+### Mete chiare e la lettera del cappellano (12/12/2026)
+
+Segnalazione dell'utente: preso l'incarico della lettera, andato al villaggio, non succedeva nulla.
+- Cause: dopo #576 il guado (primo passo obbligato) si apriva solo vicino a un fiume, e senza fiumi sulla strada la
+  consegna non si apriva mai; la meta era una sola (l'ospizio entro 6 km, se c'era) anche se il testo lasciava la pieve.
+- Ora `veglia.lettera` apre insieme `guado` (nascosto nei Propositi, un ostacolo che può capitare), `ospizio`
+  (facoltativa: solo se c'è entro 8 km) e `pieve` (il villaggio più vicino con la pieve, `servizio: 'cappella'`);
+  consegnare a uno chiude l'altro e il guado (`tappa.chiude`).
+- Motore: `dove.servizio` (solo siti con quella porta), `dove.facoltativa` (la tappa si apre solo se la meta c'è),
+  `tappa.chiude`, `tappa.nascosta`.
+- Propositi: ogni meta col nome («la pieve di …», «la cappella di …»), direzione e cammino; rombo dorato sulla
+  minimappa del mondo (col nome sulla minimappa grande); all'arrivo (entro 350–400 m) un avviso «Sei a X: …» con
+  quel che resta da fare (l'ora giusta, un passo prima, la porta in cui entrare).
+- Verifica (`--semi`): per ogni incarico offerto, accettato al primo luogo, ogni tappa con un sito ha la meta,
+  raggiungibile, con la porta chiesta, e arrivandoci la tappa si apre.

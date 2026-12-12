@@ -25,6 +25,10 @@
 // dove:  { porta: ruolo, luogo: 'origine' (predefinito) | 'partenza' }   porta del luogo dell'offerta (o di partenza)
 //        { sito: [tipi], entro, max } il sito più vicino al luogo dell'offerta fra i tipi (il primo che ne ha uno entro
 //                                   `entro` m), legato all'accettazione; oltre `max` m l'incarico lì non si offre
+//        { sito, …, servizio: ruolo } solo i siti con quella porta (Incarichi.serviziSito); { sito, …, facoltativa: true }
+//                                   se non c'è (o è oltre max, o lontana per i primi incarichi) la tappa non si apre
+//                                   e l'incarico si offre lo stesso (una delle mete alternative)
+// tappa.chiude: [tid]: giocando questa tappa le altre elencate si chiudono; tappa.nascosta: non compare nei Propositi
 //        { fuori: true, oltre }     ovunque fuori dai luoghi abitati, oltre `oltre` m dal luogo dell'offerta;
 //                                   con `fiume: true` solo con un fiume da guadare a pochi passi (pos.fiume)
 //        { qui: true }              subito dopo la scelta che la apre, nello stesso posto
@@ -298,6 +302,15 @@ const Incarichi = {
     if (mappa.casa && s.pianta && (s.pianta.lotti || []).some(l => l.casa)) tipi.push('casa');
     return [...new Set(tipi.map(ruolo))];
   },
+  /**
+   * Il sito di una tappa `d` ({ sito, entro, servizio }) dal luogo `da` (ctx.trovaSito, con il filtro): con `servizio` solo i
+   * siti che hanno quella porta (serviziSito: la pieve di un villaggio vero, non una frazione).
+   */
+  _sito(ctx, d, da) {
+    if (!ctx || !ctx.trovaSito) return null;
+    const f = d.servizio ? (s) => { const sv = this.serviziSito(s); return !sv || sv.includes(d.servizio); } : null;
+    return ctx.trovaSito(d.sito, d.entro, da, f);
+  },
   /** Il luogo va bene per questa offerta? */
   _luogoVa(def, luogo) {
     const d = def.offerta.dove, quale = d.luogo || 'partenza';
@@ -337,7 +350,7 @@ const Incarichi = {
     const E = this.PRIMI.entro, vicino = (p) => !!p && Math.hypot(p.x - luogo.x, p.z - luogo.z) <= E;
     for (const t of Object.values(def.tappe)) {
       const d = t.dove;
-      if (d.sito && !vicino(ctx.trovaSito && ctx.trovaSito(d.sito, d.entro, luogo))) return false;
+      if (d.sito && !d.facoltativa && !vicino(this._sito(ctx, d, luogo))) return false;   // una facoltativa lontana si lascia
       if (d.covo && !vicino(this.covoVicino(ctx, d.entro, luogo))) return false;
       if (d.approdo === true && !vicino(this._approdo(ctx, d.entro, luogo))) return false;
       if (d.notizia && !vicino(this._notiziaPer(def, ctx))) return false;
@@ -385,7 +398,8 @@ const Incarichi = {
       && !ctx.raggiungibile(luogo, ctx.partenza)) return false;
     for (const t of Object.values(def.tappe)) {
       if (!t.dove.sito) continue;
-      const sito = ctx.trovaSito && ctx.trovaSito(t.dove.sito, t.dove.entro, luogo);
+      if (t.dove.facoltativa) continue;                    // c'è o non c'è: l'istanza la apre solo se c'è (_istanza)
+      const sito = this._sito(ctx, t.dove, luogo);
       if (!sito) return false;
       if (t.dove.max && Math.hypot(sito.x - luogo.x, sito.z - luogo.z) > t.dove.max) return false;
     }
@@ -436,7 +450,7 @@ const Incarichi = {
     const def = this.def(id);
     if (!def || !def.arco || !origine || this.aperto(id)) return null;
     ctx = Object.assign({}, ctx, { luogo: origine });
-    for (const t of Object.values(def.tappe)) if (t.dove.sito && !(ctx.trovaSito && ctx.trovaSito(t.dove.sito, t.dove.entro, origine))) return null;
+    for (const t of Object.values(def.tappe)) if (t.dove.sito && !t.dove.facoltativa && !this._sito(ctx, t.dove, origine)) return null;
     if (Object.values(def.tappe).some(t => t.dove.covo && !this.covoVicino(ctx, t.dove.entro, origine))) return null;
     if (Object.values(def.tappe).some(t => t.dove.approdo === true && !this._approdo(ctx, t.dove.entro, origine))) return null;
     return this._istanza(def, ctx, origine);
@@ -453,7 +467,12 @@ const Incarichi = {
       inizio: ora, scade: def.scadenza && !def.arco ? ora + def.scadenza : null, legami: {}, dentro: {} };
     if (!def.arco && this.primi(ctx)) ist.vicino = true;     // uno dei primi: mete vicine, carri entro PRIMI.entro
     for (const [tid, t] of Object.entries(def.tappe)) {
-      if (t.dove.sito) { const s = ctx.trovaSito(t.dove.sito, t.dove.entro, luogo); ist.legami[tid] = { x: s.x, z: s.z, tipo: s.tipo, id: s.id }; }
+      if (t.dove.sito) {
+        const s = this._sito(ctx, t.dove, luogo), d = s ? Math.hypot(s.x - luogo.x, s.z - luogo.z) : Infinity;
+        // Una meta facoltativa che non c'è, o troppo lontana (max, primi incarichi): la tappa non si apre.
+        if (!s || (t.dove.max && d > t.dove.max) || (ist.vicino && d > this.PRIMI.entro)) { ist.aperte = ist.aperte.filter(x => x !== tid); continue; }
+        ist.legami[tid] = { x: s.x, z: s.z, tipo: s.tipo, id: s.id, nome: s.nome || null };
+      }
       if (t.dove.covo) ist.legami[tid] = this.covoVicino(ctx, t.dove.entro, luogo);
       // Lotto 8: l'approdo (una riva sola per incarico) e l'altra riva della stessa tratta.
       if (t.dove.approdo === true) {
@@ -678,6 +697,9 @@ const Incarichi = {
     if (dest === 'riuscito' || dest === 'fallito') { this.chiudi(ist, dest, ctx, ricompensa); return; }
     ist.aperte = ist.aperte.filter(t => t !== da);
     if (!ist.fatte.includes(da)) ist.fatte.push(da);
+    // tappa.chiude: le altre strade che giocando questa tappa non servono più (due mete alternative, un ostacolo per via).
+    const tpDa = this.tappa(ist, da);
+    if (tpDa && tpDa.chiude) ist.aperte = ist.aperte.filter(t => !tpDa.chiude.includes(t));
     // 'chiusa': la tappa è fatta e non ne apre altre (un passo fra quelli in ordine libero). Una tappa già fatta si
     // può riaprire (la radice da cercare altrove).
     for (const t of [].concat(dest)) {
@@ -832,7 +854,7 @@ const Incarichi = {
     const ora = this.minutiOra();
     return this.attivi.map(a => {
       const d = this.def(a.id), attive = this.tappeAttive(a);
-      const mete = attive.map(t => ({ tid: t, proposito: this.testo(this.tappa(a, t).proposito || '', a), meta: this.metaDi(a, t), ore: this.tappa(a, t).ore }));
+      const mete = attive.filter(t => !this.tappa(a, t).nascosta).map(t => ({ tid: t, proposito: this.testo(this.tappa(a, t).proposito || '', a), meta: this.metaDi(a, t), ore: this.tappa(a, t).ore }));
       return { ist: a, id: a.id, titolo: d.titolo, committente: a.committente, mete,
         resta: a.scade != null ? Math.max(0, a.scade - ora) : null, rinuncia: this.costoRinunciaTesto(a) };
     });

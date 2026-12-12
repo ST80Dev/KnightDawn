@@ -605,7 +605,7 @@ async function mondi(semi) {
     { generaCasate, verificaCasate }, { componenteViaggio, cercaPercorso }, { pianteVillaggi }] =
     await Promise.all(['carta.js', 'luoghi.js', 'strade.js', 'scena.js', 'siti.js', 'fazioni.js', 'viaggio.js', 'villaggi.js'].map(imp));
   const righe = [], nonOfferti = {};
-  let tot = { offerte: 0, mete: 0, irraggiungibili: 0, escluse: 0, campione: 0, campioneKo: 0, salvataggi: 0, primi: [], primiKm: 0, porteMancanti: 0, villaggi: 0, villaggiVuoti: 0, lavoro: [] };
+  let tot = { offerte: 0, mete: 0, irraggiungibili: 0, escluse: 0, campione: 0, campioneKo: 0, salvataggi: 0, primi: [], primiKm: 0, porteMancanti: 0, villaggi: 0, villaggiVuoti: 0, lavoro: [], arrivi: 0, arriviKo: 0 };
   for (const seme of semi) {
     const carta = completaSiti(aggiungiStrade(aggiungiSiti(aggiungiLuoghi(fiumiFini(generaCarta(seme))))));
     aggiungiTraghetti(carta);
@@ -655,8 +655,8 @@ async function mondi(semi) {
         }
         // Come il motore 3D (main.js, trovaSito e ctxIncarichi): siti scelti fra quelli raggiungibili, porta di partenza raggiungibile.
         const ctx = contesto(def, { ...base, raggiungibile, partenza: p,
-          trovaSito: (tipi, entro, da) => Incarichi.sitoVicino(carta.siti, tipi, entro, da, (s) => raggiungibile(da, s)) });
-        const ctx0 = contesto(def, { ...base, trovaSito: (tipi, entro, da) => Incarichi.sitoVicino(carta.siti, tipi, entro, da) });
+          trovaSito: (tipi, entro, da, f) => Incarichi.sitoVicino(carta.siti, tipi, entro, da, (s) => raggiungibile(da, s) && (!f || f(s))) });
+        const ctx0 = contesto(def, { ...base, trovaSito: (tipi, entro, da, f) => Incarichi.sitoVicino(carta.siti, tipi, entro, da, f) });
         if (def.giurata) Knight.signore = f.casataDi(luogo.x, luogo.z)?.id ?? null;   // giurato alla casata del luogo
         const fw = Incarichi._inFinestra; Incarichi._inFinestra = () => true;
         const ok = Incarichi.offribile(def, ctx), ok0 = Incarichi.offribile(def, ctx0);
@@ -672,7 +672,7 @@ async function mondi(semi) {
         n++; tot.offerte++;
         const mete = [];
         for (const t of Object.values(def.tappe)) {
-          if (t.dove.sito) mete.push(ctx.trovaSito(t.dove.sito, t.dove.entro, luogo));
+          if (t.dove.sito) { const q = Incarichi._sito(ctx, t.dove, luogo); if (q || !t.dove.facoltativa) mete.push(q); }
           if (t.dove.notizia) mete.push(Incarichi._notiziaPer(def, ctx));
           if (t.dove.covo) mete.push(Incarichi.covoVicino(ctx, t.dove.entro, luogo));
           if (t.dove.luogo === 'alleato') mete.push(Incarichi.chiPer(def, ctx).alleato.sede);
@@ -685,6 +685,35 @@ async function mondi(semi) {
           distMax = Math.max(distMax, Math.hypot(s.x - luogo.x, s.z - luogo.z));
           if (!raggiungibile(luogo, s)) { tot.irraggiungibili++; err(def.id, `seme ${seme}: meta irraggiungibile da ${luogo.id}`); }
           else if (s !== p && campione.length < 12 && Math.random() < 0.05) campione.push([luogo, s]);
+        }
+        // Arrivando alla meta la tappa si apre (segnalazione dell'utente, 12/12/2026): accettato (al primo luogo che lo
+        // offre), ogni tappa con un sito legato si apre in quel punto, a un'ora che le va e con le tappe attese fatte; la
+        // meta si raggiunge. Le mete alternative ci sono tutte e due, quando c'è anche la facoltativa.
+        if (n === 1 && !def.arco) {
+          const fw2 = Incarichi._inFinestra; Incarichi._inFinestra = () => true;
+          const ist = Incarichi.accetta(def.id, ctx);
+          Incarichi._inFinestra = fw2;
+          if (!ist) err(def.id, `seme ${seme}: offerto a ${luogo.id} ma non si accetta`);
+          else {
+            const oraVa = Incarichi.oraVa;
+            for (const [tid, t] of Object.entries(def.tappe)) {
+              if (!t.dove.sito) continue;
+              const m = ist.legami[tid];
+              if (!m) { if (!t.dove.facoltativa) err(def.id, `seme ${seme}: tappa ${tid} senza meta`); continue; }
+              tot.arrivi++;
+              if (!raggiungibile(luogo, m)) { err(def.id, `seme ${seme}: tappa ${tid}, meta irraggiungibile`); continue; }
+              if (t.dove.servizio && !(Incarichi.serviziSito(carta.siti.find(q => q.id === m.id)) || []).includes(t.dove.servizio))
+                err(def.id, `seme ${seme}: tappa ${tid}, la meta non ha «${t.dove.servizio}»`);
+              const salva = { aperte: ist.aperte, fatte: ist.fatte, dentro: ist.dentro };
+              ist.aperte = [tid]; ist.fatte = [...(t.attende || [])]; ist.dentro = {};
+              Incarichi.oraVa = () => true;
+              const q = Incarichi.tappaQui({ x: m.x + 20, z: m.z, neiLuoghi: true, carri: [], fiume: () => true });
+              Incarichi.oraVa = oraVa;
+              Object.assign(ist, salva);
+              if (!q || q.tid !== tid) { tot.arriviKo++; err(def.id, `seme ${seme}: arrivati alla meta di ${tid}, la tappa non si apre`); }
+            }
+          }
+          Incarichi.reset();
         }
       }
       if (!n) (nonOfferti[def.id] = nonOfferti[def.id] || []).push(seme);
@@ -703,16 +732,16 @@ async function mondi(semi) {
         const ctx = contesto(def, { luogo: lp, raggiungibile, partenza: p, casataDi: (x, z) => f.casataDi(x, z),
           rivaleDi: (id) => { const r = f.rivali(id)[0]; return r ? f.perId.get(r) : null; },
           trovaApprodo: (entro, da) => Incarichi.approdoVicino(carta.traghetti, entro, da, (q) => raggiungibile(da, q)),
-          trovaSito: (tipi, entro, da) => Incarichi.sitoVicino(carta.siti, tipi, entro, da, (s) => raggiungibile(da, s)) });
+          trovaSito: (tipi, entro, da, f) => Incarichi.sitoVicino(carta.siti, tipi, entro, da, (s) => raggiungibile(da, s) && (!f || f(s))) });
         const fw = Incarichi._inFinestra; Incarichi._inFinestra = () => true;
         const ok = Incarichi.offribile(def, ctx);
         Incarichi._inFinestra = fw;
         if (!ok) continue;
         quanti[def.fase]++;
         for (const t of Object.values(def.tappe)) if (t.dove.sito) {
-          const s = ctx.trovaSito(t.dove.sito, t.dove.entro, lp), d = Math.hypot(s.x - lp.x, s.z - lp.z);
+          const s = Incarichi._sito(ctx, t.dove, lp); if (!s) continue; const d = Math.hypot(s.x - lp.x, s.z - lp.z);
           lontano = Math.max(lontano, d);
-          if (d > Incarichi.PRIMI.entro) err(def.id, `seme ${seme}: primo incarico con una meta a ${(d / 1000).toFixed(1)} km`);
+          if (d > Incarichi.PRIMI.entro && !t.dove.facoltativa) err(def.id, `seme ${seme}: primo incarico con una meta a ${(d / 1000).toFixed(1)} km`);
         }
       }
       Incarichi.PRIMI.errante = 0;
@@ -748,6 +777,7 @@ async function mondi(semi) {
     `salvataggi con un posto mancante caricati: ${tot.salvataggi}/${semi.length}`);
   righe.push(`servizi dei villaggi${SENZA_PIANTE ? ' (senza piante: dalla dimensione)' : ''}: ${tot.villaggi} villaggi, ${tot.villaggiVuoti} senza porte; ` +
     `offerte a porte mancanti ${tot.porteMancanti}; luoghi di lavoro nel contado (entro ${Incarichi.PRIMI.entro / 1000} km), per mondo: ${tot.lavoro.join(' ')}`);
+  righe.push(`arrivi alle mete: ${tot.arrivi} tappe con un sito provate (un incarico accettato per mondo e incarico), ${tot.arriviKo} che non si aprono`);
   righe.push(`primi incarichi nel borgo di partenza (Veglia+dopo l'investitura), per mondo: ${tot.primi.join(' ')}; meta più lontana ${(tot.primiKm / 1000).toFixed(1)} km`);
   return righe;
 }
@@ -762,7 +792,7 @@ function salvataggioMondoCambiato(carta, seme, p, raggiungibile) {
     defCorrente = def; oraOfferta();
     const luogo = { id: 'l' + l.id, x: l.x, z: l.z, tipo: 'borgo', partenza: false, dalPartenza: 50000 };
     const ctx = contesto(def, { luogo, raggiungibile, partenza: p, casataDi: () => null, rivaleDi: () => null,
-      trovaSito: (tipi, entro, da) => Incarichi.sitoVicino(carta.siti, tipi, entro, da, (s) => raggiungibile(da, s)) });
+      trovaSito: (tipi, entro, da, f) => Incarichi.sitoVicino(carta.siti, tipi, entro, da, (s) => raggiungibile(da, s) && (!f || f(s))) });
     if ((ist = Incarichi.accetta(def.id, ctx))) break;
   }
   if (ist) def = Incarichi.def(ist.id);

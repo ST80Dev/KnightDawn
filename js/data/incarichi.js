@@ -427,29 +427,45 @@ Incarichi.registra({
   requisiti: () => _giorno(),
   offerta: {
     dove: { porta: 'cappella' }, chi: 'Il cappellano',
-    testo: 'Il cappellano ti porge una lettera chiusa con la cera. «Per i fratelli dell\'ospizio sul passo, o, se il passo è troppo lontano, per il prete della pieve qui vicino. Attendi la risposta e riportamela. Non aprirla: è roba di Dio, e di chi la scrive.»',
+    testo: 'Il cappellano ti porge una lettera chiusa con la cera. «Per il prete della pieve del villaggio più vicino, o per i fratelli dell\'ospizio sul passo, se ti viene più comodo. Attendi la risposta e riportamela. Non aprirla: è roba di Dio, e di chi la scrive.»',
     accetta: 'Prendere la lettera',
     voce: { chi: 'Voce di sagrestia', testo: 'Il cappellano cerca un ragazzo fidato per portare una lettera fuori dal borgo.' },
   },
   scadenza: 2 * 24 * 60,
-  inizio: 'guado',
+  // Segnalazione dell'utente (12/12/2026): andato alla pieve del villaggio, non succedeva nulla. Il guado era un passo
+  // obbligato e, dopo #576, solo vicino a un fiume (se la strada non ne passa nessuno la consegna non si apriva più); la
+  // meta era una sola (l'ospizio, se c'era entro 6 km, anche quando il testo lasciava scegliere la pieve). Ora: il guado
+  // è un ostacolo che può capitare per strada (nascosto nei Propositi); le mete sono due, a scelta, e una chiude l'altra:
+  // l'ospizio sul passo (se c'è e non è lontano) e la pieve del villaggio più vicino che ne ha una (servizio 'cappella').
+  inizio: ['guado', 'ospizio', 'pieve'],
   tappe: {
     guado: {
-      dove: { fuori: true, oltre: 900, fiume: true }, proposito: 'Portare la lettera del cappellano e riportare la risposta.',
+      dove: { fuori: true, oltre: 900, fiume: true }, nascosta: true, proposito: 'Portare la lettera del cappellano.',
       titolo: 'Il fosso in piena',
       testo: 'Il ponticello di tavole sul fosso è crollato nella notte. L\'acqua è torbida e corre veloce, alta fino alla vita.',
       opzioni: [
         { text: 'Guadare tenendo la lettera sopra la testa', effects: [{ type: 'forza', delta: -10 }, { type: 'attraversa' }],
-          caso: [{ p: 0.75, vai: 'destinatario', reply: 'L\'acqua gelida ti toglie il fiato, ma la lettera resta asciutta.' },
-                 { p: 0.25, vai: 'destinatario', reply: 'Scivoli e finisci sotto. Ti rialzi tossendo: la cera ha retto.' }] },
-        { text: 'Risalire il fosso fino a un passaggio sicuro (2 ore)', minuti: 120, effects: [{ type: 'attraversa' }], vai: 'destinatario', reply: 'Un tronco di traverso, più a monte. Lungo, ma asciutto.' },
+          caso: [{ p: 0.75, vai: 'chiusa', reply: 'L\'acqua gelida ti toglie il fiato, ma la lettera resta asciutta.' },
+                 { p: 0.25, vai: 'chiusa', reply: 'Scivoli e finisci sotto. Ti rialzi tossendo: la cera ha retto.' }] },
+        { text: 'Risalire il fosso fino a un passaggio sicuro (2 ore)', minuti: 120, effects: [{ type: 'attraversa' }], vai: 'chiusa', reply: 'Un tronco di traverso, più a monte. Lungo, ma asciutto.' },
         NON_ORA,
       ],
     },
-    destinatario: {
-      dove: { sito: ['ospizio', 'villaggio'], entro: 6000, max: 8000 }, proposito: 'Consegnare la lettera e attendere la risposta.',
+    ospizio: {
+      dove: { sito: ['ospizio'], entro: 8000, max: 8000, facoltativa: true }, chiude: ['pieve', 'guado'],
+      proposito: 'Consegnare la lettera ai fratelli dell\'ospizio sul passo, e attendere la risposta.',
       titolo: 'La lettera arriva',
-      testo: 'Un uomo di chiesa rompe il sigillo, legge due volte, si fa pensieroso. «Aspetta qui. Scrivo la risposta.»',
+      testo: 'Un frate dell\'ospizio rompe il sigillo, legge due volte, si fa pensieroso. «Aspetta qui. Scrivo la risposta.»',
+      opzioni: [
+        { text: 'Aspettare la risposta (1 ora)', minuti: 60, vai: 'risposta' },
+        NON_ORA,
+      ],
+    },
+    pieve: {
+      dove: { sito: ['villaggio'], servizio: 'cappella', entro: 8000, max: 8000 }, chiude: ['ospizio', 'guado'],
+      proposito: 'Consegnare la lettera al prete della pieve, e attendere la risposta.',
+      titolo: 'La lettera arriva',
+      testo: 'Il prete della pieve rompe il sigillo, legge due volte, si fa pensieroso. «Aspetta qui. Scrivo la risposta.»',
       opzioni: [
         { text: 'Aspettare la risposta (1 ora)', minuti: 60, vai: 'risposta' },
         NON_ORA,

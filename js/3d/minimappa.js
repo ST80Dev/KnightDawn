@@ -149,6 +149,7 @@ function segnoMeta(g, x, y, m, dpr) {
  *   onMeta?: (meta: object) => void,   // clic su una meta agganciata (minimappa grande)
  *   percorso?: () => (object[]|null),   // il percorso proposto (punti in m del mondo), da disegnare
  *   tappe?: () => object[],             // le tappe scelte (l'ultima è la meta)
+ *   incarichi?: () => object[],         // le mete degli incarichi in corso: { x, z, nome } (rombo dorato)
  *   onPunto?: (x: number, z: number, tappa: boolean) => boolean,   // clic su un punto libero (true: gestito)
  * }} opzioni
  */
@@ -582,6 +583,15 @@ export function creaMinimappa(contenitore, opzioni) {
     percorsoVisto = opzioni.percorso?.() ?? null;
     disegnaPercorso(ctx, percorsoVisto, P, dpr);
     disegnaTappe(ctx, opzioni.tappe?.(), P, dpr);
+    // Le mete degli incarichi in corso (segnalazione dell'utente, 12/12/2026): il rombo dorato della pianta; fuori dalla
+    // vista sul bordo, verso la meta; allargata, col nome.
+    for (const m of opzioni.incarichi?.() ?? []) {
+      let [x, y] = P(m.x, m.z);
+      const bordo = 9 * dpr, fuori = x < bordo || y < bordo || x > W - bordo || y > W - bordo;
+      if (fuori) { const dx = x - W / 2, dy = y - W / 2, k = (W / 2 - bordo) / Math.max(Math.abs(dx), Math.abs(dy)); x = W / 2 + dx * k; y = W / 2 + dy * k; }
+      segnoMeta(ctx, x, y, (fuori ? 5 : 7) * dpr, dpr);
+      if (grande && !fuori && m.nome) disegnaAggancio(ctx, x, y, m.nome, dpr);
+    }
     if (aggancio && grande) { const [ax, ay] = P(aggancio.x, aggancio.z); disegnaAggancio(ctx, ax, ay, aggancio.nome, dpr); }
     // Il cavaliere al centro, con la direzione in cui guarda.
     freccia(W / 2, W / 2, pos.direzione);
