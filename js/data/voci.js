@@ -147,7 +147,7 @@ const VOCI = {
       notizie: ['«Chi porta il grano porta anche le chiacchiere. {notizia}»', '«{L\'ha detto un carrettiere|Me l\'hanno detto} mentre aspettava la farina. {notizia}»',
         '«{Qui si sa tutto|Al mulino si sente di tutto}. {notizia}»'],
     },
-    // L'eremita (eremo curato, #631): parla poco, di silenzio, del bosco e di chi sale fin lassù. Niente cure promesse
+    // L'eremita (eremo curato, #631): parla poco, di silenzio, del bosco, di chi sale fin lassù; consigli e presagi vaghi. Niente cure promesse
     // (l'eremo non ne ha: accordo con Missioni) e niente notizie: lassù il mondo arriva tardi.
     eremita: {
       battute: ['«{Pace a te|La pace sia con te}{, viandante|, cavaliere|}. {Qui non c\'è niente da prendere|Qui c\'è solo silenzio}, ma {siediti, se vuoi|il silenzio è di tutti}.»',
@@ -159,9 +159,16 @@ const VOCI = {
         '«{Le erbe|Le radici del bosco} le conosco {una per una|da anni}. {Ma il male vero non si cura con le erbe|Non tutto guarisce, però}.»',
         '«{Il signore {signore}|Il signore di queste terre} {non è mai salito fin qui|si ricorda di Dio solo quando c\'è guerra}. {Meglio così|Lo ricordo nelle preghiere lo stesso}.»',
         '«Mi chiedi {se sono solo|se non ho paura}? {Le bestie non fanno paura|Chi è in pace non è mai solo}. {Gli uomini, a volte|Le notti lunghe, a volte}.»',
-        '«{Tutti cercano qualcosa|Chi sale fin qui cerca qualcosa}, {cavaliere|figliolo}. {Tu che cosa cerchi?|Spesso è quello che ha lasciato a valle}»',
+        '«{Tutti cercano qualcosa|Chi sale fin qui cerca qualcosa}, {cavaliere|figliolo}. {Tu che cosa cerchi?|Spesso è quello che ha lasciato a valle.}»',
         '«{La fama|La gloria} {è fumo|passa come la neve di marzo}. {Quel che fai quando nessuno guarda|Quel che fai per chi non può ripagarti}, quello resta.»',
-        '«{Una volta|Anni fa} {salì fin qui un cavaliere ferito|venne un soldato in fuga}. {Non mi disse mai il suo nome|Ripartì all\'alba senza una parola}. {Ci penso ancora|Chissà che ne è stato}.»'],
+        '«{Una volta|Anni fa} {salì fin qui un cavaliere ferito|venne un soldato in fuga}. {Non mi disse mai il suo nome|Ripartì all\'alba senza una parola}. {Ci penso ancora|Chissà che ne è stato}.»',
+        // Consigli e presagi: vaghi, senza promettere niente di preciso.
+        '«{Un consiglio, se lo vuoi|Ascolta un vecchio}: {non fidarti di chi ti loda troppo|chi ti offre molto, vuole di più}. {Vale per i mercanti e per i signori|Vale anche per i re}.»',
+        '«{Ho visto un corvo|Ho sognato un lupo} {sulla tua strada|alle tue spalle}, {qualche notte fa|l\'altra notte}. {Non so cosa voglia dire|I sogni non mentono, ma non parlano chiaro}. {Sta\' attento|Guardati le spalle}.»',
+        '«{Il cielo era rosso|La luna aveva un cerchio} {qualche sera fa|l\'altra notte}. {I vecchi dicono che porta guerra|Porta mutamenti, dicevano i miei padri}. {Io prego e basta|Vedremo}.»',
+        '«{Prima di giurare a qualcuno|Prima di servire un signore}, guardagli {le mani|chi ha intorno}, non {la bandiera|le parole}.»',
+        '«{Bevi l\'acqua che corre|Dormi lontano dall\'acqua ferma}, mangia {il pane di chi te lo offre|quel che hai}, e {non litigare con chi ha più fame di te|non contare i soldi davanti agli altri}.»',
+        '«{Chi ha fretta|Chi corre} {arriva stanco|arriva per primo alla fossa}. {Va\' piano|Cammina col passo di chi deve tornare}{, cavaliere|, figliolo|}.»'],
     },
   },
   // Come si chiama un luogo curioso nelle voci ({sito}): per tipo, con il nome se l'ha ({nome}).
