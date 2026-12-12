@@ -454,8 +454,8 @@ export function createCastle(terrain, opzioni = {}) {
     }
 
     // Torce ai lati dell'arco, sulla faccia esterna (fra il passaggio e lo spigolo della torre-porta)
-    const matFiamma = new THREE.MeshBasicMaterial({ color: '#ffcf70', fog: false });
-    const matAlone = new THREE.SpriteMaterial({
+    const matFiamma = new THREE.MeshBasicMaterial({ toneMapped: false, color: '#ffcf70', fog: false });
+    const matAlone = new THREE.SpriteMaterial({ toneMapped: false,
       map: texturaAlone(), blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true,
     });
     for (const lato of [-1, 1]) {

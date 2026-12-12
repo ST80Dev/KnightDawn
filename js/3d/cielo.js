@@ -63,6 +63,60 @@ export const CICLO = {
 const _gradi = Math.PI / 180;
 const smoothstep = (a, b, x) => THREE.MathUtils.smoothstep(x, a, b);
 
+// ─── Compensazione del tone mapping (main.js, TONI) ───
+// Cielo, nebbia e cupola passano dal tone mapping come il resto della scena (la nebbia del terreno lontano e la cupola
+// devono restare uguali, o all'orizzonte resta una riga). Per non cambiare i colori decisi con l'utente, il colore che
+// si dà alla scena è quello che, dopo la curva, mostra sullo schermo il colore scritto qui (`coloreSchermo`). Stesse
+// formule degli shader di Three.js r187 (tonemapping_pars_fragment).
+const _m3 = (m, v) => [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2], m[6] * v[0] + m[7] * v[1] + m[8] * v[2]];
+const _sat = (v) => v.map((x) => Math.min(1, Math.max(0, x)));
+const ACES_IN = [0.59719, 0.35458, 0.04823, 0.07600, 0.90834, 0.01566, 0.02840, 0.13383, 0.83777];
+const ACES_OUT = [1.60475, -0.53108, -0.07367, -0.10208, 1.10813, -0.00605, -0.00327, -0.07276, 1.07602];
+function _aces(c, e) {
+  const v = _m3(ACES_IN, c.map((x) => x * e / 0.6))
+    .map((x) => (x * (x + 0.0245786) - 0.000090537) / (x * (0.983729 * x + 0.4329510) + 0.238081));
+  return _sat(_m3(ACES_OUT, v));
+}
+const AGX_S2R = [0.6274, 0.3293, 0.0433, 0.0691, 0.9195, 0.0113, 0.0164, 0.0880, 0.8956];
+const AGX_R2S = [1.6605, -0.5876, -0.0728, -0.1246, 1.1329, -0.0083, -0.0182, -0.1006, 1.1187];
+const AGX_IN = [0.856627153315983, 0.0951212405381588, 0.0482516061458583, 0.137318972929847, 0.761241990602591,
+  0.101439036467562, 0.11189821299995, 0.0767994186031903, 0.811302368396859];
+const AGX_OUT = [1.1271005818144368, -0.11060664309660323, -0.016493938717834573, -0.1413297634984383, 1.157823702216272,
+  -0.016493938717834257, -0.14132976349843826, -0.11060664309660294, 1.2519364065950405];
+function _agx(c, e) {
+  let v = _m3(AGX_IN, _m3(AGX_S2R, c.map((x) => x * e)));
+  v = v.map((x) => {
+    const t = Math.min(1, Math.max(0, (Math.log2(Math.max(x, 1e-10)) + 12.47393) / (4.026069 + 12.47393)));
+    const t2 = t * t, t4 = t2 * t2;
+    return 15.5 * t4 * t2 - 40.14 * t4 * t + 31.96 * t4 - 6.868 * t2 * t + 0.4298 * t2 + 0.1191 * t - 0.00232;
+  });
+  return _sat(_m3(AGX_R2S, _m3(AGX_OUT, v).map((x) => Math.max(0, x) ** 2.2)));
+}
+function _neutro(c, e) {
+  let v = c.map((x) => x * e);
+  const m = Math.min(...v), off = m < 0.08 ? m - 6.25 * m * m : 0.04;
+  v = v.map((x) => x - off);
+  const peak = Math.max(...v);
+  if (peak < 0.76) return v;
+  const d = 0.24, np = 1 - d * d / (peak + d - 0.76);
+  v = v.map((x) => x * np / peak);
+  const g = 1 - 1 / (0.15 * (peak - np) + 1);
+  return v.map((x) => x + (np - x) * g);
+}
+const _curve = { [THREE.ACESFilmicToneMapping]: _aces, [THREE.AgXToneMapping]: _agx, [THREE.NeutralToneMapping]: _neutro };
+/** In `c` (colore lineare voluto sullo schermo) il colore da dare alla scena perché il tone mapping lo mostri così. */
+function coloreSchermo(c, renderer) {
+  const f = renderer && _curve[renderer.toneMapping];
+  if (!f) return c;
+  const e = renderer.toneMappingExposure, t = [c.r, c.g, c.b].map((x) => Math.min(x, 0.92));
+  let x = t.slice();
+  for (let i = 0; i < 12; i++) {                         // punto fisso moltiplicativo: la curva cresce con l'ingresso
+    const y = f(x, e);
+    x = x.map((xi, k) => Math.max(1e-5, xi * (t[k] + 1e-4) / (y[k] + 1e-4)));
+  }
+  return c.setRGB(x[0], x[1], x[2]);
+}
+
 /** Posizione del sole (gradi) per un'ora del giorno 0–24: { altezza, azimut } (azimut da nord, orario). */
 export function posizioneSole(ora) {
   const { alba, tramonto, altezzaMax, profonditaNotte } = CICLO;
@@ -355,12 +409,13 @@ export function creaCielo(scene, renderer = null) {
     emisfera.groundColor.lerp(R.terra, pieno);
 
     _col.copy(C.cieloNotte).lerp(C.cieloGiorno, giorno).lerp(C.cieloCrepuscolo, crepuscolo * 0.75);
-    scene.background.copy(_col);
+    scene.background.copy(_col);                         // colore di fondo: non passa dal tone mapping
+    coloreSchermo(_col, renderer);
     scene.fog.color.copy(_col);
 
     U.uOrizzonte.value.copy(_col);
-    U.uZenit.value.copy(C.zenitNotte).lerp(C.zenitGiorno, giorno).lerp(C.zenitCrepuscolo, crepuscolo * 0.6);
-    U.uAlone.value.copy(C.alonCrepuscolo);
+    coloreSchermo(U.uZenit.value.copy(C.zenitNotte).lerp(C.zenitGiorno, giorno).lerp(C.zenitCrepuscolo, crepuscolo * 0.6), renderer);
+    coloreSchermo(U.uAlone.value.copy(C.alonCrepuscolo), renderer);
     U.uCrepuscolo.value = Math.max(crepuscolo, 1 - smoothstep(2, 14, Math.abs(altezza))) * smoothstep(-8, -1, altezza);
     // Direzione vera del sole (anche sotto l'orizzonte: il disco scende dietro i monti).
     U.uDirSole.value.set(Math.sin(z) * Math.cos(a), Math.sin(a), -Math.cos(z) * Math.cos(a));

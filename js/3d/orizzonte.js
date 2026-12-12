@@ -395,7 +395,7 @@ function sagomeLuoghi(carta, cx, cz, half, anelli) {
   if (luci.length) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(luci, 3));
-    const mat = new THREE.PointsMaterial({ color: L.luce.colore, size: L.luce.dimensione, sizeAttenuation: false,
+    const mat = new THREE.PointsMaterial({ toneMapped: false, color: L.luce.colore, size: L.luce.dimensione, sizeAttenuation: false,
       fog: false, transparent: true, opacity: 0, depthWrite: false });
     const punti = new THREE.Points(geo, mat);
     punti.visible = false;

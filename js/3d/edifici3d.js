@@ -2546,7 +2546,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     let fiamme = null, aloni = null, chiarore = null;
     if (torce.length) {
       const geoF = new THREE.ConeGeometry(0.1, 0.38, 6);
-      fiamme = new THREE.InstancedMesh(geoF, new THREE.MeshBasicMaterial({ color: '#ffcf70', fog: false }), torce.length);
+      fiamme = new THREE.InstancedMesh(geoF, new THREE.MeshBasicMaterial({ toneMapped: false, color: '#ffcf70', fog: false }), torce.length);
       fiamme.name = `${nome}-fiamme`;
       const pos = [];
       torce.forEach((t, i) => {
@@ -2557,7 +2557,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       fiamme.computeBoundingSphere();
       const ga = new THREE.BufferGeometry();
       ga.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      aloni = new THREE.Points(ga, new THREE.PointsMaterial({ map: texturaAlone(), size: LUCI.torcia.alone, sizeAttenuation: true,
+      aloni = new THREE.Points(ga, new THREE.PointsMaterial({ toneMapped: false, map: texturaAlone(), size: LUCI.torcia.alone, sizeAttenuation: true,
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
       aloni.name = `${nome}-aloni`;
       fiamme.visible = aloni.visible = false;
@@ -2578,7 +2578,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       gc.setAttribute('position', new THREE.Float32BufferAttribute(cp, 3));
       gc.setAttribute('uv', new THREE.Float32BufferAttribute(cuv, 2));
       gc.computeBoundingSphere();
-      chiarore = new THREE.Mesh(gc, new THREE.MeshBasicMaterial({ map: texturaAlone(), color: CH.colore, transparent: true, opacity: 0,
+      chiarore = new THREE.Mesh(gc, new THREE.MeshBasicMaterial({ toneMapped: false, map: texturaAlone(), color: CH.colore, transparent: true, opacity: 0,
         depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
       chiarore.name = `${nome}-chiarore`;
       chiarore.visible = false;
@@ -2798,7 +2798,7 @@ export function creaFuocoCampo(seme = 1) {
     g.translate(x, h / 2 + 0.04, z);
     return g;
   });
-  const fiamme = new THREE.Mesh(uniscePezzi(lingue), new THREE.MeshBasicMaterial({ color: '#ffa24a', transparent: true, opacity: 0.85,
+  const fiamme = new THREE.Mesh(uniscePezzi(lingue), new THREE.MeshBasicMaterial({ toneMapped: false, color: '#ffa24a', transparent: true, opacity: 0.85,
     blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false }));
   fiamme.name = 'fiamme-fuoco';
   // Fumo: pochi sbuffi grigi che salgono (punti, una chiamata).
