@@ -368,6 +368,7 @@ const Conoscenza = {
   ws: 0, hs: 0,
   scorto: null,         // Uint8Array ws*hs
   versioneScorto: 0,
+  vista: 0,             // versione della vista dalle alture con cui è fatto lo scorto (main.js la rifà se è vecchia)
   // Conoscenza politica (G3, deciso dall'utente dopo il collaudo di G3): di chi sono le terre non si vede da lontano, si viene a
   // sapere (entrando in un borgo, parlando con chi ci vive, da un assalto). Griglia a celle della Carta (CELLA_POLITICA
   // m), 1 = si sa di chi è; `casate`: gli id di casate, città e ordini di cui il cavaliere ha notizia (il nome).
@@ -377,6 +378,10 @@ const Conoscenza = {
   casate: new Set(),
   politicaIniziata: false,
   versionePolitica: 0,
+  // Regola di ciò che il garzone sa all'inizio (main.js iniziaPolitica): 2 = dal 12/12/2026, solo la propria casata.
+  // Le partite salvate con una regola più vecchia tornano a questa al caricamento.
+  REGOLA_CASATE: 2,
+  regolaCasate: 2,
   // Edifici scoperti nei luoghi murati (pianta del luogo nella minimappa): { [id del luogo]: [chiavi] }; la chiave è
   // tipo@x,z della porta (m del mondo, arrotondati). Si scoprono passando vicino alla porta.
   edifici: {},
@@ -390,7 +395,7 @@ const Conoscenza = {
     this.ws = Math.max(1, Math.ceil(larghezzaM / this.CELLA_SCORTO));
     this.hs = Math.max(1, Math.ceil(altezzaM / this.CELLA_SCORTO));
     this.scorto = new Uint8Array(this.ws * this.hs);
-    this.versioneScorto++;
+    this.versioneScorto++; this.vista = 0;
     this._initPolitica(larghezzaM, altezzaM);
     this.edifici = {}; this.versioneEdifici++;
     this.generazione++; this.versione++;
@@ -402,6 +407,7 @@ const Conoscenza = {
     this.politica = new Uint8Array(this.wp * this.hp);
     this.casate = new Set();
     this.politicaIniziata = false;
+    this.regolaCasate = this.REGOLA_CASATE;
     this.versionePolitica++;
   },
 
@@ -448,8 +454,8 @@ const Conoscenza = {
 
   reset() {
     this.attiva = false; this.w = this.h = 0; this.dati = null; this.generazione++; this.versione++; this._sporco = null;
-    this.ws = this.hs = 0; this.scorto = null; this.versioneScorto++;
-    this.wp = this.hp = 0; this.politica = null; this.casate = new Set(); this.politicaIniziata = false; this.versionePolitica++;
+    this.ws = this.hs = 0; this.scorto = null; this.versioneScorto++; this.vista = 0;
+    this.wp = this.hp = 0; this.politica = null; this.casate = new Set(); this.politicaIniziata = false; this.regolaCasate = this.REGOLA_CASATE; this.versionePolitica++;
     this.edifici = {}; this.versioneEdifici++;
   },
   /** L'edificio `chiave` del luogo `id` è scoperto? */
@@ -542,9 +548,9 @@ const Conoscenza = {
   toJSON() {
     if (!this.dati) return null;
     return { cella: this.CELLA, w: this.w, h: this.h, corse: this._corse(this.dati),
-      ...(this.scorto ? { scorto: { cella: this.CELLA_SCORTO, w: this.ws, h: this.hs, corse: this._corse(this.scorto) } } : {}),
+      ...(this.scorto ? { scorto: { cella: this.CELLA_SCORTO, w: this.ws, h: this.hs, corse: this._corse(this.scorto) }, vista: this.vista } : {}),
       ...(this.politica && this.politicaIniziata ? { politica: { cella: this.CELLA_POLITICA, w: this.wp, h: this.hp,
-        corse: this._corse(this.politica), casate: [...this.casate] } } : {}),
+        corse: this._corse(this.politica), casate: [...this.casate], regola: this.regolaCasate } } : {}),
       ...(Object.keys(this.edifici).length ? { edifici: this.edifici } : {}) };
   },
   /** Ripristina; false se i dati mancano o non tornano (allora la griglia resta da preparare). */
@@ -572,6 +578,7 @@ const Conoscenza = {
       }
     }
     this.versioneScorto++;
+    this.vista = d.vista | 0;              // salvataggi di prima: 0, lo scorto si rifà dal percorso
     // La conoscenza politica (G3): nei salvataggi di prima non c'è e si riparte da ciò che il garzone sa (main.js).
     this._initPolitica(d.w * this.CELLA, d.h * this.CELLA);
     const P = d.politica;
@@ -584,6 +591,7 @@ const Conoscenza = {
       }
       this.casate = new Set(Array.isArray(P.casate) ? P.casate : []);
       this.politicaIniziata = true;
+      this.regolaCasate = Number.isFinite(P.regola) ? P.regola : 1;
     }
     // Edifici scoperti (pianta del luogo): nei salvataggi di prima non ci sono.
     this.edifici = {};

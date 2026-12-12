@@ -5173,6 +5173,19 @@ Richiesta di STRADE-TERRENO (approvata dal cardine): fra le gambe dei tornanti r
   (più tratti ritracciati in un corridoio largo). Provato anche fattore 6: più ripido sulle mulattiere di 327914 (scartato).
   `VERSIONE_GENERATORE` `+svolta-parete-1`.
 
+## Guadi dritti (12/12/2026) — fatto, misurato, da provare
+
+Segnalazione (via ACQUE): al guado la strada di là era spostata di metri rispetto a quella di qua e la fila di pietre
+andava di sbieco. `guadiDritti` (strade.js, dopo `allargaTornanti`, prima del profilo): per ogni corsa di punti nell'acqua
+bassa (non un ponte) i punti da `STRADE.scena.guadoDritto` m prima a dopo l'acqua (25, poi 15, poi 10 m se la retta taglia
+acqua profonda; all'ultima comunque, e se l'acqua lì è troppo fonda il profilo ci mette un ponte) si rimettono su una retta,
+nello stesso numero (indici dei piazzali validi). Niente dove un tornante tocca il tratto.
+
+Misura su 30 semi (570549 e 1–29), tracciato fine completo: scarto del capo di là dalla retta della strada di qua (ultimi
+10 m prima dell'acqua, e dai due punti prima della rampa prolungati fino all'altro capo): oltre 2 m 3.082 → 131 guadi su
+~7.100–7.400 (42 % → 2 %), massimo 55,4 → 33,7 m. I rimasti sono tornanti che passano lo stesso ruscello dentro la curva
+(due attraversamenti in pochi metri: le strade ai capi non possono stare in retta) e strade fuse dopo (fondiConvergenti).
+
 ## Contado e luoghi lungo le strade (07/12/2026) — fatto, misurato, da provare
 
 Richiesta dell'utente: il mondo è troppo spoglio, dalla rocca al primo villaggio tre ore di cammino e in mezzo nulla.
@@ -6677,3 +6690,69 @@ Richiesta dell'utente («il mondo è troppo spoglio»; il villaggio accanto alla
 - `VERSIONE_GENERATORE` +`paesi-servizi-2`. `tools/verifica_edifici.js --paesi` conta paesi senza osteria, con meno di
   due porte oltre l'osteria, porte senza risposta, sovrapposizioni e porte murate: 0 sui semi provati (9 dei 30;
   per scelta dell'utente niente giro completo).
+
+## Vista da lontano rifatta (12/12/2026) — fatto, da provare
+
+Segnalato dall'utente: dopo qualche km di strada la Carta mostrava solo una striscia stretta, mentre di persona si
+vedevano la pianura e le montagne. Causa: nella linea di vista (`vistaDallAltura`, `js/mondo/viaggio.js`) ogni campione
+copriva col rilievo più 6 m di chiome, anche in pianura. Dall'occhio a 1,8 m l'orizzonte si chiudeva dopo poche centinaia di metri.
+- Due livelli, come chiesto: «scorto» (visto da lontano: solo il terreno, sfumato, senza luoghi né strade; disegno di
+  G2 passo 5, invariato) e «conosciuto» (entro 250 m dal percorso, notizie, incarichi; invariato).
+- Vista nuova: copre solo il rilievo; il punto guardato conta con 6 m di chiome o case; raggio 4 km + 1 km ogni 50 m
+  sopra i dintorni (al più 15 km e la foschia del giorno); oltre il raggio si vedono i rilievi che si alzano abbastanza
+  sopra l'occhio (1 km in più ogni 20 m), così le montagne alte da più lontano. Le creste coprono ciò che sta dietro.
+- Coda delle viste (al più 64 punti): in cammino sulla Carta nessuna vista si perde perché un'altra è in corso.
+- Storie già iniziate: `Conoscenza.vista` (salvata) dice con quale versione della vista è fatto lo scorto; se è vecchia
+  (`VISTA.VERSIONE`), lo scorto si rifà dalle celle percorse, un punto ogni 1,5 km (al più 400), a fotogrammi.
+- Misure. Node, seme 570549, rilievo fine, da cinque punti di pianura: 11–165 km² scorti per vista (prima 6–14). Dalla
+  partenza (altopiano a 1070 m) 48 km²: il bordo del pianoro copre il fondovalle, il resto si scopre affacciandosi.
+  Browser: un cammino di 12 km rifatto da una Storia vecchia → 9 viste, 306 km² scorti (6 km² percorsi), 19 s di
+  sottofondo headless; 3–9 ms per vista in Node, divisi in 6 fotogrammi.
+- Non fatto: grandi fiumi e laghi disegnati a sé nello scorto (oggi solo i colori del paesaggio per km).
+
+## Cortili dei villaggi: oggetti, erba alta, animali (12/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente (villaggi rustici): `js/3d/cortili3d.js`, chiamato da villaggio3d.js prima di chiudere il kit.
+- **Oggetti** nel kit degli edifici (fusi nelle sue mesh per materiale: nessuna chiamata, una in più per la stoffa):
+  lungo i muri cataste, botti, sacchi, ceppo con l'ascia e i ciocchi, panche, panni stesi; nei cortili pollaio (uno per
+  cortile), carretto, letamaio, abbeveratoio, e fuori dai cortili recintati anche pagliaio e tettoia degli attrezzi.
+  Abbeveratoi e letamai entrano nei `pozzi` del suolo vivo (fango attorno, #596).
+- **Erba alta e ortiche** (coni sottili nel materiale 'verde' del kit) al piede dei muri e nei cantoni.
+- **Animali**: galline attorno ai pollai (3–7), maiali e capre nei cortili, a volte un cane; una InstancedMesh per specie e
+  per villaggio (≤ 4 chiamate), mostrate entro 150 m; movimento minimo nello shader (testa che becca o si abbassa, coda
+  del cane), con il tempo da `aggiornaCortili` nel loop di main.js.
+- **Punti**: dentro i cortili recintati di EDIFICI (#597: lungo i lati chiusi, i 4 cantoni, il mezzo), per le case senza
+  cortile lungo retro e fianchi (`postiDaiLotti`). Ogni oggetto controlla lo spazio libero (case, aie, vie, piazza) e gli
+  altri oggetti già messi.
+- **Alberi da frutto nei cortili**: già da `alberiDentroMura` (i cortili sono spazio libero per `liberoAlberi`).
+
+Misure. Node (seme 570549, 4 villaggi): mesh per villaggio 20–21 → 23–26, triangoli +4–15 mila (13–36 mila → 18–51
+mila), animali 11–30. Headless (swiftshader, 8 direzioni), main → ramo: villaggio 99967,37811 chiamate 128,9 → 132,0,
+triangoli 744 → 758 mila; partenza 146,6 → 146,9 e 618 → 620 mila; programmi +1 (animali) +1 (stoffa nei villaggi).
+
+## Due vie a scelta nel viaggio sulla Carta (12/12/2026) — fatto, da provare
+
+Richiesta dell'utente: anche da una strada verso un punto vicino a una strada, il percorso a volte tagliava dritto.
+Ora, scelta la meta, si calcolano e si disegnano due vie (`cercaPercorso`, `opzioni.modo`; costanti in `VIE`):
+- **Per le strade**: sul grafo dei tracciati delle strade (`grafoStrade`) dal vertice più vicino alla partenza a quello
+  più vicino alla meta; i due tratti d'accesso per i campi. Se la via non c'è o supera 2× la distanza + 1 km, si ripiega
+  sul percorso misto di prima (A* sulle celle, con le tratte in barca).
+- **Per i campi**: A* su una griglia fine (125 m, più larga nei viaggi lunghi: al più 500.000 nodi) attorno a partenza
+  e meta. Costo = lunghezza × bioma (campi aperti e strade pari; paludi ×1,6, boschi ×1,3) × (1 + (pendenza/0,25)²) +
+  salita. Oltre pendenza 0,6 non si passa, né fra due nodi né nel posto (ripidità a ±25 m); sulle strade sì. Acqua
+  più profonda di 0,9 m solo dove passa una strada (ponti); i guadi costano 400 m in più; il mare no. Poi la linea si
+  raddrizza dove il tratto dritto non costa più del 3 % in più. Senza via (isole) ripiega sul misto.
+- Tempo, km e Forza di ognuna con le regole di prima (`costiDelPercorso`); la salita dalla griglia fine.
+- Riquadro: le due vie con ore, km e Forza; un clic sceglie (● / ○) e la linea segue quella scelta, l'altra resta
+  disegnata sottile, grigio-blu a tratti lunghi (Carta e minimappa). La scelta resta per i viaggi dopo
+  (`localStorage` `kd.viaViaggio`). Se le due vie quasi coincidono (in media a meno di 80 m l'una dall'altra e tempi entro
+  il 6 %) se ne mostra una sola, con la nota «La via più comoda è la strada».
+- Grafo delle strade corretto: i punti in comune fra più tracciati (incroci a T) si tengono sempre; prima cadevano fra
+  due punti tenuti (uno ogni 20 m) e le strade che ci arrivavano restavano staccate (vale anche per il tracciato del
+  percorso misto).
+- Verifica in Node (semi 570549, 12345, 777; 27 coppie: luoghi a 4–20 km e punti di strada a 2–8 km): «per le strade»
+  scarto medio dal tracciato delle strade 0,1–0,4 m (massimo per viaggio 1–9 m), 2 ripieghi su 27 (giro oltre 2× + 1 km);
+  «per i campi» pendenza massima 0,49 sulla griglia del percorso e 0,59 campionando ogni 25 m (soglia 0,6). Tempi: per le
+  strade 1–45 ms, per i campi 8–106 ms; il grafo delle strade ≈1 s una volta per Carta, fatto al caricamento
+  (`preparaVie`). Browser: riquadro con le due vie, clic sull'altra via → linea, dettagli e scelta salvata cambiano;
+  nessun errore.

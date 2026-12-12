@@ -929,15 +929,20 @@ export function casateConfinanti(f, carta, id, raggio = 2) {
   return [...out];
 }
 /**
- * Le casate che il garzone conosce all'inizio della Storia: quella della rocca di partenza, il capo della sua unione e
- * le casate che le confinano; con `idSignore` anche il signore e il capo della sua unione.
+ * Le casate che il garzone conosce all'inizio della Storia (12/12/2026): solo quella della rocca di partenza. Il nome
+ * del sovrano lo sa dall'unione (legamiCasata), ma non ne conosce la casata; alleate, rivali e confinanti si scoprono.
  */
-export function casateIniziali(f, carta, idPartenza, idSignore = null) {
+export function casateIniziali(f, carta, idPartenza) {
+  return new Set(idPartenza && f.perId.get(idPartenza) ? [idPartenza] : []);
+}
+/** Al giuramento (o all'investitura): il signore, il suo sovrano (capo dell'unione) e le sue alleate dirette. */
+export function casateDelGiuramento(f, idSignore) {
   const out = new Set();
-  const con = (id) => { if (!id || !f.perId.get(id)) return; out.add(id); const u = f.unioneDi(id); if (u) out.add(u.capo); };
-  con(idPartenza);
-  if (idPartenza) for (const id of casateConfinanti(f, carta, idPartenza)) out.add(id);
-  con(idSignore);
+  if (!idSignore || !f.perId.get(idSignore)) return out;
+  out.add(idSignore);
+  const u = f.unioneDi(idSignore);
+  if (u) out.add(u.capo);
+  for (const id of f.alleati(idSignore)) if (!u?.membri.includes(id)) out.add(id);
   return out;
 }
 /** «la Casata di A, la Casata di B e una casata di cui non sai nulla»: solo i nomi noti, le altre contate. '' se vuoto. */
@@ -953,16 +958,20 @@ export function elencoNoti(f, ids, nota, { ignota = 'una casata di cui non sai n
 }
 /**
  * I legami della casata `id` scritti con i soli nomi noti: { unione, alleate, rivali, guerre: [{ w, contro }] }
- * (alleate: null se non ne ha; contro: testo per «in guerra contro …»).
+ * (alleate: null se non ne ha; contro: testo per «in guerra contro …»). L'unione di una casata nota si sa sempre. Con
+ * `vago` (il garzone, prima dell'investitura) niente nomi né numeri: «si dice che abbia amici oltre i monti».
  */
-export function legamiCasata(f, id, nota) {
+export function legamiCasata(f, id, nota, { vago = false } = {}) {
   const u = f.unioneDi(id);
-  const unione = !u ? 'nessuna: indipendente' : u.capo === id ? `${u.nome}, ne è a capo`
-    : nota(u.capo) ? u.nome : 'legata a un\'unione di cui non sai nulla';
+  const unione = !u ? 'nessuna: indipendente' : u.capo === id ? `${u.nome}, ne è a capo` : u.nome;
   const alleate = f.alleati(id).filter((x) => !u?.membri.includes(x));
   const rivali = f.rivali(id);
-  const guerre = (f.inGuerra?.(id) ?? []).map((w) => ({ w, contro: elencoNoti(f, w.a.includes(id) ? w.b : w.a, nota,
-    { ignota: 'una casata d\'oltre confine', ignote: (n) => `${n} casate d'oltre confine` }) }));
+  const guerre = (f.inGuerra?.(id) ?? []).map((w) => ({ w, contro: vago ? 'una casata lontana, dicono'
+    : elencoNoti(f, w.a.includes(id) ? w.b : w.a, nota, { ignota: 'una casata d\'oltre confine', ignote: (n) => `${n} casate d'oltre confine` }) }));
+  if (vago) {
+    return { unione, alleate: alleate.length ? 'si dice che abbia amici oltre i monti' : null,
+      rivali: rivali.length ? 'si dice che abbia nemici, ma non sai chi' : 'nessuna, che tu sappia', guerre };
+  }
   return { unione, alleate: alleate.length ? elencoNoti(f, alleate, nota) : null, rivali: rivali.length ? elencoNoti(f, rivali, nota) : 'nessuna', guerre };
 }
 

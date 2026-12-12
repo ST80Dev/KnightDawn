@@ -121,7 +121,22 @@ const VAI_A = ['rocca', 'monastero', 'citta', 'villaggio', 'mulino', 'rovina', '
 // ─── Viaggio (G2): percorso proposto e meta agganciata, sulla Carta e sulla minimappa ───────────────────────────
 export const AGGANCIO_PX = 20;                 // px CSS: entro questa distanza dal puntatore un luogo si aggancia
 const COLORE_PERCORSO = '#8c1c13';
+const COLORE_PERCORSO_ALT = '#3d5a78';
 /** Il percorso proposto (punti in coordinate dello schermo): tratteggio rosso scuro su un alone chiaro. */
+/** L'altra via proposta (due vie a scelta, js/3d/viaggio.js): sotto quella scelta, sottile, grigio-blu a tratti lunghi. */
+export function disegnaPercorsoAlt(ctx, punti, P, dpr) {
+  if (!punti || punti.length < 2) return;
+  ctx.save();
+  ctx.lineJoin = ctx.lineCap = 'round';
+  const traccia = () => {
+    ctx.beginPath();
+    punti.forEach((p, i) => { const [x, y] = P(p.x, p.z); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+    ctx.stroke();
+  };
+  ctx.strokeStyle = 'rgba(255, 246, 224, 0.7)'; ctx.lineWidth = 4 * dpr; traccia();
+  ctx.strokeStyle = COLORE_PERCORSO_ALT; ctx.lineWidth = 2 * dpr; ctx.setLineDash([12 * dpr, 6 * dpr]); traccia();
+  ctx.restore();
+}
 export function disegnaPercorso(ctx, punti, P, dpr) {
   if (!punti || punti.length < 2) return;
   ctx.save();
@@ -1473,6 +1488,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
     // Viaggio (G2): il percorso proposto e la meta sotto il puntatore.
     if (diPartita()) {
       const C = carta.cella, Pm = (x, z) => P(x / C, z / C);
+      disegnaPercorsoAlt(ctx, opzioni.percorsoAlt?.(), Pm, dpr);   // l'altra via, sotto
       disegnaPercorso(ctx, opzioni.percorso?.(), Pm, dpr);
       disegnaTappe(ctx, opzioni.tappe?.(), Pm, dpr);
       disegnaSegniCavaliere(ctx, opzioni.segni?.(), Pm, dpr);   // G5: covi e cavalli dagli osti

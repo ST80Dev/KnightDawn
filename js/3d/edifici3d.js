@@ -77,7 +77,8 @@ const TETTI = {
 };
 const COPERTURE = {
   borgo:    { coppi: 0.25, scandole: 0.35, lastre: 0.25, paglia: 0.15 },
-  campagna: { coppi: 0.08, scandole: 0.25, lastre: 0.12, paglia: 0.55 },
+  // villaggi, frazioni e casali in paglia, qualche tetto di scandole; lastre solo in borghi e rocche (utente, 12/12/2026)
+  campagna: { coppi: 0, scandole: 0.12, lastre: 0, paglia: 0.88 },
   rocca:    { coppi: 0.3, scandole: 0.25, lastre: 0.45, paglia: 0 },
 };
 /**
@@ -1901,6 +1902,50 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   }
 
   /**
+   * Recinto del cortile di una casa dei villaggi (js/mondo/villaggi.js, lotti[].cortile): rettangolo { c, s, f, a, b }
+   * chiuso su tre lati (il quarto, `casa` 0–3, è il muro della casa) da staccionata, siepe o muretto a secco, con un varco
+   * di 1,3 m sul lato `varco`. Lati: 0 = −b, 1 = +a, 2 = +b, 3 = −a. Ogni tratto segue il terreno.
+   */
+  function recintoCortile({ c, s, f, a, b }, tipo, casa, varco) {
+    const giro = [[-a, -b], [a, -b], [a, b], [-a, b]], Q = (t, d) => [c[0] + s[0] * t + f[0] * d, c[1] + s[1] * t + f[1] * d];
+    const alto = { staccionata: 1.0, siepe: 1.1, muretto: 0.72 }[tipo] ?? 1;
+    for (let k = 0; k < 4; k++) {
+      if (k === casa) continue;
+      const [t0, d0] = giro[k], [t1, d1] = giro[(k + 1) % 4], L = Math.hypot(t1 - t0, d1 - d0);
+      // tratti del lato, saltando il varco al centro
+      const pezzi = k === varco && L > 2.4 ? [[0, (L - 1.3) / 2], [(L + 1.3) / 2, L]] : [[0, L]];
+      for (const [l0, l1] of pezzi) {
+        const A = Q(t0 + (t1 - t0) * l0 / L, d0 + (d1 - d0) * l0 / L), B = Q(t0 + (t1 - t0) * l1 / L, d0 + (d1 - d0) * l1 / L);
+        const du = (B[0] - A[0]) / (l1 - l0), dv = (B[1] - A[1]) / (l1 - l0), n = [-dv, du];
+        const passo = tipo === 'staccionata' ? 2 : tipo === 'siepe' ? 1.2 : 0.9, np = Math.max(1, Math.round((l1 - l0) / passo));
+        for (let i = 0; i < np; i++) {
+          const P0 = [A[0] + (B[0] - A[0]) * i / np, A[1] + (B[1] - A[1]) * i / np], P1 = [A[0] + (B[0] - A[0]) * (i + 1) / np, A[1] + (B[1] - A[1]) * (i + 1) / np];
+          const h0 = terreno(...P0), h1 = terreno(...P1), m = [(P0[0] + P1[0]) / 2, (P0[1] + P1[1]) / 2], l = Math.hypot(P1[0] - P0[0], P1[1] - P0[1]);
+          const top = (y) => [h0 + y, h1 + y, h1 + y, h0 + y];
+          if (tipo === 'staccionata') {
+            const Rp = rett(P0, [du, dv], n, 0.055, 0.055);
+            parti.legno.push(prisma(q4(Rp), q4(Rp), h0 - 0.3, h0 + alto * (0.92 + rnd() * 0.12)));
+            for (const y of [0.42, 0.82]) {
+              const Rt = rett(m, [du, dv], n, l / 2 + 0.05, 0.03);
+              parti.legno.push(segna(prisma(q4(Rt), q4(Rt), Math.min(h0, h1) + y - 0.04, top(y + 0.04)), { tinta: [1.25, 1.15, 1.0] }));
+            }
+            if (i === np - 1) { const Rq = rett(P1, [du, dv], n, 0.055, 0.055); parti.legno.push(prisma(q4(Rq), q4(Rq), h1 - 0.3, h1 + alto)); }
+          } else if (tipo === 'siepe') {
+            const hh = alto * (0.8 + rnd() * 0.35), Rs = rett([m[0] + n[0] * (rnd() - 0.5) * 0.12, m[1] + n[1] * (rnd() - 0.5) * 0.12], [du, dv], n, l / 2 + 0.12, 0.3 + rnd() * 0.12);
+            parti.verde.push(segna(prisma(q4(Rs), q4(Rs), Math.min(h0, h1) - 0.15, top(hh)), { tinta: [0.7 + rnd() * 0.2, 0.85 + rnd() * 0.2, 0.62 + rnd() * 0.15] }));
+          } else {
+            const hh = alto * (0.82 + rnd() * 0.3), Rm = rett(m, [du, dv], n, l / 2 + 0.03, 0.22 + rnd() * 0.04);
+            const Rj = Rm.map(([u, v]) => [u + (rnd() - 0.5) * 0.08, v + (rnd() - 0.5) * 0.08]);
+            parti.pietra.push(segna(prisma(q4(Rj), q4(Rj), Math.min(h0, h1) - 0.2, top(hh)), { tinta: [0.92 + rnd() * 0.1, 0.9 + rnd() * 0.1, 0.86 + rnd() * 0.1] }));
+          }
+        }
+        const mm = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], hm = Math.max(terreno(...A), terreno(...B), terreno(...mm));
+        scatole.push({ cu: mm[0], cv: mm[1], au: du, av: dv, hl: (l1 - l0) / 2, hw: tipo === 'staccionata' ? 0.1 : 0.32, cima: hm + alto });
+      }
+    }
+  }
+
+  /**
    * Edificio nominato (EDIFICI). Restituisce le misure occupate (largo, fondo con gli annessi) per i lotti.
    */
   const edificio = conId(edificioDentro);
@@ -2588,7 +2633,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     const du = u - P.c[0], dv = v - P.c[1], df = du * P.f[0] + dv * P.f[1];
     return Math.abs(du * P.s[0] + dv * P.s[1]) < P.a + r && df > -P.b - r && df < P.b + 2.5 + r;
   });
-  return { piante, rampe, riserva, prenota, casa, edificio, pozzo, banco, loggia, corpo, giardino, orto, chiudi, chiudiAPezzi, rnd, rett, pagliaio, catasta, botte, torcia,
+  return { piante, rampe, riserva, prenota, recintoCortile, casa, edificio, pozzo, banco, loggia, corpo, giardino, orto, chiudi, chiudiAPezzi, rnd, rett, pagliaio, catasta, botte, torcia,
     croce, vela, panca, tettoia, aggiungi, ostacolo, dettaglio, sagoma, P, q4, abbeveratoio, incudine, forno };
 }
 

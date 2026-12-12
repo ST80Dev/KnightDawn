@@ -24,19 +24,26 @@ import { hash2, mulberry32 } from './rumore.js';
 import { raggioSito } from './siti.js';
 
 export const PIANTA = {
-  frazione: { case: [6, 10], piazza: 7, vicoli: [0, 1], attorno: [1, 3] },
-  villaggio: { case: [12, 20], piazza: 11, vicoli: [1, 2], attorno: [2, 4] },
+  // Villaggi più fitti (richiesta dell'utente, 12/12/2026: «case a 15–20 m l'una dall'altra, terra battuta vuota»): più
+  // case, nel nucleo (× Rin), a 1,4 m di margine fra i lotti (cortili compresi), girate a caso fino a `torsione` rad.
+  frazione: { case: [9, 14], piazza: 7, vicoli: [0, 1], attorno: [1, 3] },
+  villaggio: { case: [16, 26], piazza: 11, vicoli: [1, 2], attorno: [2, 4] },
+  nucleo: 0.55,
+  torsione: 0.45,
+  // Cortile di ogni casa (quota `p`): dietro o di fianco, profondo `fondo` m, chiuso da staccionata, siepe o muretto a
+  // secco (pesi in `recinto`); dentro resta libero per gli oggetti e gli animali di VEGETAZIONE (lotti[].cortile).
+  cortile: { p: 0.9, fondo: [3.5, 6], dietro: 0.55, recinto: { staccionata: 0.45, siepe: 0.3, muretto: 0.25 } },
   // Misure [largo, fondo] (m) degli edifici del kit (edifici3d.js; la pieve è la chiesa più piccola, villaggio3d.js).
   misure: { chiesa: [9, 16], taverna: [11, 9], fabbro: [17.8, 7], rurale: [15.5, 8], schiera: [7, 8.5], bassa: [6.5, 8.5],
     guaritore: [7, 7], merciaio: [7, 8], osteria: [9, 7.5], osteriaPiccola: [7.5, 6.5], fabbroPiccolo: [9, 7] },
   tipi: { frazione: { rurale: 0.6, bassa: 0.4 }, villaggio: { rurale: 0.4, bassa: 0.35, schiera: 0.25 } },
   libero: 0.5,              // m tra la casa e il bordo della banchina della strada (la banchina è già piana)
-  arretra: [1.5, 4],        // m tra il bordo della via e la facciata
-  margine: 2.2,             // m tra due edifici
-  tentativi: 160,
+  arretra: [1, 3],          // m tra il bordo della via e la facciata
+  margine: 1.4,             // m tra due lotti (case coi loro cortili)
+  tentativi: 600,
   vuoto: 14,                // m: un vicolo senza centri di casa entro questa distanza dall'asse si toglie
   interno: 0.85,            // × R: vie e case stanno dentro
-  vicolo: { largo: 2.8, lungo: [22, 45], pendenza: 0.08, passo: 2, svolta: 0.15, ripiano: 1.5, minimo: 12 },
+  vicolo: { largo: 3.4, lungo: [22, 45], pendenza: 0.08, passo: 2, svolta: 0.15, ripiano: 1.5, minimo: 12 },
   sentiero: { largo: 1.2, lungo: [25, 40], campi: false },
   terrazzo: { scavo: 2.5, ripiego: 4, bordo: 1.5 },   // m al più tra terreno e terrazzo; m di terrazzo attorno alla casa
   piazza: { bordo: 1 },     // m di ripiano oltre il cerchio della piazza
@@ -266,10 +273,11 @@ function piantaVillaggio(carta, s) {
   const T = PIANTA.terrazzo;
   let scavo = T.scavo;   // frazioni in forte pendio: per l'osteria e le prime case si scava di più (T.ripiego)
   /** Il lotto (centro c, fronte f, mezze misure a lungo s, b lungo f) si può costruire? Restituisce la quota del terrazzo o null. */
-  function libero(c, f, a, b) {
+  function libero(c, f, a, b, est = null) {
     const sv = [-f[1], f[0]], L = { c, s: sv, f, a, b };
     if (Math.hypot(c[0], c[1]) + Math.max(a, b) > R) return null;
-    if (lotti.some((o) => siToccano(o, L, PIANTA.margine))) return null;
+    // ingombro col cortile (est): non tocca gli altri lotti né i loro cortili
+    if (lotti.some((o) => siToccano(o.est ?? o, est ?? L, PIANTA.margine))) return null;
     let somma = 0, n = 0;
     const qq = [];
     for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) {
@@ -284,10 +292,34 @@ function piantaVillaggio(carta, s) {
     return q;
   }
   const misura = (e) => PIANTA.misure[e.variante ?? e.tipo ?? e.casa];
-  function costruisci(e, c, f, q) {
+  function costruisci(e, c, f, q, k = null) {
     const [largo, fondo] = misura(e);
-    const L = { ...e, c, s: [-f[1], f[0]], f, a: largo / 2, b: fondo / 2, largo, fondo, q };
+    const L = { ...e, c, s: [-f[1], f[0]], f, a: largo / 2, b: fondo / 2, largo, fondo, q, ...(k ? { cortile: k.cortile, est: k.est } : {}) };
     lotti.push(L);
+  }
+  /** Cortile a caso per una casa in (c, f): { cortile, est } (est = ingombro casa + cortile), null se non c'è o non va. */
+  function cortileDi(e, c, f) {
+    const K = PIANTA.cortile;
+    if (!e.casa || rnd() >= K.p) return null;
+    const [largo, fondo] = misura(e), sv = [-f[1], f[0]], p = K.fondo[0] + rnd() * (K.fondo[1] - K.fondo[0]);
+    let x = rnd(), recinto = 'staccionata';
+    for (const [t, w] of Object.entries(K.recinto)) { recinto = t; if ((x -= w) < 0) break; }
+    let cortile, est;
+    if (rnd() < K.dietro) {
+      cortile = { c: [c[0] - f[0] * (fondo + p) / 2, c[1] - f[1] * (fondo + p) / 2], f, a: largo / 2, b: p / 2, lato: 0, recinto };
+      est = { c: [c[0] - f[0] * p / 2, c[1] - f[1] * p / 2], s: sv, f, a: largo / 2, b: fondo / 2 + p / 2 };
+    } else {
+      const l = rnd() < 0.5 ? -1 : 1;
+      cortile = { c: [c[0] + sv[0] * l * (largo + p) / 2, c[1] + sv[1] * l * (largo + p) / 2], f, a: p / 2, b: fondo / 2, lato: l, recinto };
+      est = { c: [c[0] + sv[0] * l * p / 2, c[1] + sv[1] * l * p / 2], s: sv, f, a: largo / 2 + p / 2, b: fondo / 2 };
+    }
+    // dentro il paese, fuori da strade e vie, all'asciutto
+    const cs = [-cortile.f[1], cortile.f[0]];
+    for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) {
+      const u = cortile.c[0] + cs[0] * cortile.a * i + f[0] * cortile.b * j, v = cortile.c[1] + cs[1] * cortile.a * i + f[1] * cortile.b * j;
+      if (Math.hypot(u, v) > R || fuoriStrada(u, v) < PIANTA.libero || fuoriVie(u, v) < 0.6 || !asciutto(u, v)) return null;
+    }
+    return { cortile, est };
   }
   /** `e` affacciato sulla via `w` al parametro s0, dal lato `lato`. */
   function lungoVia(e, w, s0, lato) {
@@ -297,8 +329,15 @@ function piantaVillaggio(carta, s) {
     const bordo = w.rete ? w.semi + w.banchina + PIANTA.libero : w.largo / 2 + VC.ripiano;
     const ar = PIANTA.arretra[0] + rnd() * (PIANTA.arretra[1] - PIANTA.arretra[0]);
     const d = bordo + ar + fondo / 2, c = [a.p[0] + n[0] * d, a.p[1] + n[1] * d];
-    const tw = (rnd() - 0.5) * 0.15, f0 = [-n[0], -n[1]], f = [f0[0] * Math.cos(tw) - f0[1] * Math.sin(tw), f0[0] * Math.sin(tw) + f0[1] * Math.cos(tw)];
-    const q = libero(c, f, misura(e)[0] / 2, fondo / 2);
+    const tw = (rnd() - 0.5) * (e.casa ? 2 * PIANTA.torsione : 0.15), f0 = [-n[0], -n[1]], f = [f0[0] * Math.cos(tw) - f0[1] * Math.sin(tw), f0[0] * Math.sin(tw) + f0[1] * Math.cos(tw)];
+    return posaCasa(e, c, f);
+  }
+  /** Posa `e` in (c, f) col suo cortile se c'è posto, altrimenti senza; vero se posato. */
+  function posaCasa(e, c, f) {
+    const [largo, fondo] = misura(e), k = cortileDi(e, c, f);
+    let q = k ? libero(c, f, largo / 2, fondo / 2, k.est) : null;
+    if (q !== null) { costruisci(e, c, f, q, k); return true; }
+    q = libero(c, f, largo / 2, fondo / 2);
     if (q === null) return false;
     costruisci(e, c, f, q);
     return true;
@@ -307,10 +346,7 @@ function piantaVillaggio(carta, s) {
   function sullaPiazza(e, dir) {
     const [largo, fondo] = misura(e), ar = e.tipo === 'chiesa' ? 1 : PIANTA.arretra[0] + rnd() * 1.5;
     const d = piazza.r + PIANTA.piazza.bordo + ar + fondo / 2, c = [piazza.c[0] + dir[0] * d, piazza.c[1] + dir[1] * d];
-    const f = [-dir[0], -dir[1]], q = libero(c, f, largo / 2, fondo / 2);
-    if (q === null) return false;
-    costruisci(e, c, f, q);
-    return true;
+    return posaCasa(e, c, [-dir[0], -dir[1]]);
   }
   const ruota = (v, a) => [v[0] * Math.cos(a) - v[1] * Math.sin(a), v[0] * Math.sin(a) + v[1] * Math.cos(a)];
   const lontano = piazza.verso;                         // dalla via verso la piazza: il lato opposto alla strada
@@ -319,7 +355,7 @@ function piantaVillaggio(carta, s) {
   /** Parametro lungo la via, più fitto vicino al centro. */
   const vicinoCentro = (w) => {
     const L = lungh(w.punti);
-    for (let k = 0; k < 8; k++) { const s0 = rnd() * L, a = lungoA(w, s0); if (a && Math.hypot(a.p[0], a.p[1]) <= Rin * Math.sqrt(rnd())) return s0; }
+    for (let k = 0; k < 8; k++) { const s0 = rnd() * L, a = lungoA(w, s0); if (a && Math.hypot(a.p[0], a.p[1]) <= Rin * PIANTA.nucleo * Math.sqrt(rnd())) return s0; }
     return rnd() * L;
   };
   // Edifici del paese (decisione dell'utente, 07/12/2026: «il mondo è troppo spoglio»): l'osteria sempre (nella
@@ -374,13 +410,13 @@ function piantaVillaggio(carta, s) {
       if (lungoVia(e, w, vicinoCentro(w), rnd() < 0.5 ? -1 : 1)) nc++;
     } else {
       // Seconda fila: punto a caso nel nucleo, fronte verso la via più vicina (l'aia dietro).
-      const a = rnd() * Math.PI * 2, d = R * 0.75 * Math.sqrt(rnd()), c = [Math.cos(a) * d, Math.sin(a) * d];
+      const a = rnd() * Math.PI * 2, d = R * PIANTA.nucleo * Math.sqrt(rnd()), c = [Math.cos(a) * d, Math.sin(a) * d];
       let best = null;
       for (const w of vieCase) { const b = vicino(w.punti, c[0], c[1]); if (!best || b.d < best.d) best = b; }
       if (!best || best.d > 35) continue;
-      const n = Math.hypot(best.q[0] - c[0], best.q[1] - c[1]) || 1, f = [(best.q[0] - c[0]) / n, (best.q[1] - c[1]) / n];
-      const [largo, fondo] = misura(e), q = libero(c, f, largo / 2, fondo / 2);
-      if (q !== null) { costruisci(e, c, f, q); nc++; }
+      const n = Math.hypot(best.q[0] - c[0], best.q[1] - c[1]) || 1, tw = (rnd() - 0.5) * 2 * PIANTA.torsione;
+      const f0 = [(best.q[0] - c[0]) / n, (best.q[1] - c[1]) / n], f = [f0[0] * Math.cos(tw) - f0[1] * Math.sin(tw), f0[0] * Math.sin(tw) + f0[1] * Math.cos(tw)];
+      if (posaCasa(e, c, f)) nc++;
     }
   }
 
@@ -401,7 +437,8 @@ function piantaVillaggio(carta, s) {
     piazza: { c: pt(piazza.c), r: piazza.r, q: r2(piazza.q) },
     vie: vie.map((w) => ({ punti: w.punti.map(pt), largo: w.largo, ...(w.rete ? { rete: true } : {}), ...(w.sentiero ? { sentiero: true } : {}),
       ...(!w.rete && w.h ? { h: w.h.map(r2) } : {}) })),
-    lotti: lotti.map((L) => ({ ...(L.tipo ? { tipo: L.tipo } : { casa: L.casa }), ...(L.variante ? { variante: L.variante } : {}), c: pt(L.c), f: [Math.round(L.f[0] * 1e4) / 1e4, Math.round(L.f[1] * 1e4) / 1e4], largo: L.largo, fondo: L.fondo, q: r2(L.q) })),
+    lotti: lotti.map((L) => ({ ...(L.tipo ? { tipo: L.tipo } : { casa: L.casa }), ...(L.variante ? { variante: L.variante } : {}), c: pt(L.c), f: [Math.round(L.f[0] * 1e4) / 1e4, Math.round(L.f[1] * 1e4) / 1e4], largo: L.largo, fondo: L.fondo, q: r2(L.q),
+      ...(L.cortile ? { cortile: { c: pt(L.cortile.c), a: r2(L.cortile.a), b: r2(L.cortile.b), lato: L.cortile.lato, recinto: L.cortile.recinto } } : {}) })),
   };
   // Raggio entro cui i terrazzi toccano il terreno (scarpate comprese).
   let raggio = R;

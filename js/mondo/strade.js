@@ -113,6 +113,7 @@ export const STRADE = {
     acqua: 40,                  // attraversare acqua non guadabile: × questo per metro (il ponte più corto)
     guado: 4,
     passo: 5,                   // m tra i punti del tracciato finale
+    guadoDritto: [25, 15, 10],  // m di strada dritta prima e dopo l'acqua di un guado (guadiDritti): il primo che va
     liscia: [3, 2],             // media mobile ±3 punti, 2 passate (toglie i gradini senza tagliare i tornanti)
     vicinoAcqua: 120,           // m: oltre questa distanza da un corso d'acqua il punto è asciutto (mappa dell'acqua)
     rampaMargine: 6,            // m: distanza minima del tracciato dai piani della rampa lungo le mura
@@ -1422,6 +1423,7 @@ function* tracciaTrattoBase(carta, tr, W = STRADE.scena.corridoio) {
   }
   const archi = allargaTornanti(fx, fz, tr.classe, tr.senzaTornanti);
   if (archi.length) { fx = archi.fx; fz = archi.fz; }
+  guadiDritti(carta, fx, fz, archi, esito);
   // Quota della strada: il terreno lungo il percorso, saltando l'acqua (lì passerà un ponte o un guado), lisciata.
   const m = fx.length, h = new Array(m), bagnato = new Uint8Array(m), pelo = new Float64Array(m), suolo = new Float64Array(m);
   for (let i = 0; i < m; i++) {
@@ -1565,6 +1567,48 @@ function* tracciaTrattoBase(carta, tr, W = STRADE.scena.corridoio) {
   }
   return { x: Float64Array.from(fx), z: Float64Array.from(fz), h: Float64Array.from(hh), tipo, attraversamenti, semi: K.semi, ok: !!cammino,
     ...(piazzali.length ? { piazzali } : {}) };
+}
+
+/**
+ * Guadi dritti (segnalato dall'utente: al guado la strada di là era spostata di ~10 m e la fila di pietre andava di
+ * sbieco): per ogni corsa di punti nell'acqua bassa (non un ponte) i punti da `S.guadoDritto` m prima a `S.guadoDritto`
+ * m dopo l'acqua si rimettono su una retta, nello stesso numero (gli indici dei piazzali dei tornanti restano validi);
+ * la strada entra ed esce dall'acqua in asse. Niente se un tornante (arco) tocca quel tratto; se la retta passa in acqua
+ * profonda prova una lunghezza più corta; all'ultima la prende comunque (se l'acqua lì è troppo fonda per guadare, il
+ * profilo ci mette un ponte, dritto anch'esso). Modifica fx, fz sul posto.
+ */
+function guadiDritti(carta, fx, fz, archi, esito) {
+  const S = STRADE.scena, AT = S.attraversa, m = fx.length;
+  const bagnato = new Uint8Array(m), prof = new Float64Array(m);
+  for (let i = 0; i < m; i++) {
+    const h = terrenoLuoghi(carta, fx[i], fz[i], esito);
+    if (!Number.isNaN(esito.livello)) { bagnato[i] = 1; prof[i] = esito.livello - h; }
+  }
+  const lungo = (a, b) => { let l = 0; for (let k = a; k < b; k++) l += Math.hypot(fx[k + 1] - fx[k], fz[k + 1] - fz[k]); return l; };
+  for (let i = 1; i < m - 1;) {
+    if (!bagnato[i]) { i++; continue; }
+    let j = i, p = 0;
+    while (j < m && bagnato[j]) { p = Math.max(p, prof[j]); j++; }
+    if (p > AT.guado || j >= m - 1) { i = j; continue; }      // ponte, o acqua fino al capo: com'è
+    // Retta dagli ultimi `guadoDritto` m asciutti di qua ai primi di là; se passa in acqua profonda (un'ansa), più corta.
+    for (const D of S.guadoDritto) {
+      let A = i - 1, B = j;                                   // ultimo asciutto di qua, primo di là
+      while (A > 0 && !bagnato[A - 1] && lungo(A, i) < D) A--;
+      while (B < m - 1 && !bagnato[B + 1] && lungo(j, B) < D) B++;
+      if (archi.some((q) => q.i1 >= A && q.i0 <= B) || B - A < 2) break;
+      const ax = fx[A], az = fz[A], bx = fx[B], bz = fz[B];
+      // all'ultima lunghezza la retta si prende comunque: se passa dove l'acqua è più fonda, lì nasce un ponte (dritto)
+      let ok = true;
+      for (let k = A + 1; k < B && ok && D !== S.guadoDritto.at(-1); k++) {
+        const t = (k - A) / (B - A), h = terrenoLuoghi(carta, ax + (bx - ax) * t, az + (bz - az) * t, esito);
+        if (!Number.isNaN(esito.livello) && esito.livello - h > AT.guado) ok = false;
+      }
+      if (!ok) continue;
+      for (let k = A + 1; k < B; k++) { const t = (k - A) / (B - A); fx[k] = ax + (bx - ax) * t; fz[k] = az + (bz - az) * t; }
+      break;
+    }
+    i = j;
+  }
 }
 
 /** Cerca il tracciato fine dei tratti di strada entro `raggio` m (in quadrato) da (cx, cz). Restituisce i ms. */

@@ -852,6 +852,10 @@ body.con-avvisi.avvisi-aperti #fps { top: 8px; left: 600px; }   /* …o accanto 
 .diario-aperto .stato .b { height: 8px; }
 .diario-aperto .piede { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; font: italic 14px var(--kd-testo); color: #5a4226; }
 .diario-aperto .corpo { overflow-y: auto; overflow-x: hidden; min-height: 0; padding-right: 6px; }
+/* Dettaglio aperto sotto la sua riga (fisarmonica): rientrato, con un filo a sinistra. */
+.diario-aperto .voce-tab.aperta { background: rgba(255, 246, 220, .45); }
+.diario-aperto .dettaglio { margin: 0 0 10px 18px; padding: 6px 4px 8px 14px; border-left: 3px solid rgba(110, 70, 20, .45);
+  background: rgba(255, 246, 220, .3); }
 /* Pagina sinistra sotto la scheda: dove sei, incarichi in corso in breve */
 .diario-aperto .riassunto { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; margin: 4px 6px 26px 10px; padding-right: 6px; }
 .diario-aperto .riassunto .tt { margin-top: 10px; }
