@@ -5964,34 +5964,45 @@ function aggiornaConoscenza(dt) {
   if (!knight || scenaAttuale?.tipo !== 'mondo' || inPausa || cronista) return;
   if ((_tConoscenza += dt) < CONOSCENZA.ogni) return;
   _tConoscenza = 0;
-  const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z;
-  if (Math.hypot(x - _ultimaRivelazione.x, z - _ultimaRivelazione.z) < CONOSCENZA.passo) return;
+  const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z, y = knight.stato.y;
+  // Vista dalle alture: ogni VISTA_OGNI m, salendo di VISTA_SALITA m, o fermandosi (VISTA_FERMO s) a VISTA_FERMO_METRI
+  // m dall'ultima. La prima subito (prima `_ultimaVista` era NaN e il confronto falso: nella Scena non partiva mai).
+  const fermo = Math.hypot(x - _ultimaRivelazione.x, z - _ultimaRivelazione.z) < CONOSCENZA.passo;
+  _tFermo = fermo ? _tFermo + CONOSCENZA.ogni : 0;
+  const dV = Number.isNaN(_ultimaVista.x) ? Infinity : Math.hypot(x - _ultimaVista.x, z - _ultimaVista.z);
+  if (dV >= VISTA_OGNI || Math.abs(y - _ultimaVista.y) >= VISTA_SALITA || (_tFermo >= VISTA_FERMO && dV >= VISTA_FERMO_METRI)) {
+    if (avviaVista(x, z)) { _ultimaVista.x = x; _ultimaVista.z = z; _ultimaVista.y = y; }   // di notte no: si riprova
+  }
+  if (fermo) return;
   _ultimaRivelazione.x = x; _ultimaRivelazione.z = z;
   const notte = Calendar.eNotte(), luce = notte && torciaAccesa();   // con la torcia di notte si vede più strada
   Conoscenza.rivela(x, z, luce ? TORCIA.percorsoNotte : notte ? CONOSCENZA.percorsoNotte : CONOSCENZA.percorso, 2);
   Conoscenza.rivela(x, z, luce ? TORCIA.intravistoNotte : notte ? CONOSCENZA.intravistoNotte : CONOSCENZA.intravisto, 1);
   annunciaLuoghi(x, z);
-  if (Math.hypot(x - _ultimaVista.x, z - _ultimaVista.z) >= VISTA_OGNI) { _ultimaVista.x = x; _ultimaVista.z = z; avviaVista(x, z); }
 }
 
 // ─── Vista dalle alture (G2, passo 5; js/mondo/viaggio.js, vistaDallAltura) ─────────────────────────────────────────
-// Ogni VISTA_OGNI m di persona (e ogni km in cammino sulla Carta), di giorno: la linea di vista sul rilievo fine fino a
-// 4 km + 1 km ogni 50 m sopra i dintorni (al più 15 km, non oltre la foschia del giorno; i rilievi alti anche oltre)
+// Ogni VISTA_OGNI m di persona, salendo, fermandosi (e ogni km in cammino sulla Carta), di giorno: la linea di vista sul
+// rilievo fine fino a 4 km + 1 km ogni 25 m sopra i dintorni (al più 30 km, non oltre la foschia; i rilievi alti anche oltre)
 // segna lo «scorto» nella Conoscenza. Un lavoro alla volta, a pezzi di 30 raggi per fotogramma (~1 ms); i punti in
 // attesa in una coda (al più VISTA_CODA, i più vecchi si lasciano), così in cammino sulla Carta nessuna vista si perde.
 // Storie già iniziate (12/12/2026): se la vista è cambiata (VISTA.VERSIONE), si rifà lo scorto dalle celle percorse,
 // un punto ogni VISTA_RIFAI m (al più VISTA_RIFAI_MAX), a fotogrammi.
 const VISTA_OGNI = 200, VISTA_CODA = 64, VISTA_VICINI = 300, VISTA_RIFAI = 1500, VISTA_RIFAI_MAX = 400;
-const _ultimaVista = { x: NaN, z: NaN };
+const VISTA_SALITA = 25, VISTA_FERMO = 1.5, VISTA_FERMO_METRI = 20;
+const _ultimaVista = { x: NaN, z: NaN, y: NaN };
+let _tFermo = 0;
 let _vista = null;                         // il lavoro in corso (generatore), o null
 const _codaVista = [];                     // punti { x, z } in attesa
+/** Mette in coda una vista da (x, z); false se non si può (fuori dalla Storia, di notte). */
 function avviaVista(x, z) {
-  if (typeof Conoscenza === 'undefined' || !Conoscenza.attiva || !Conoscenza.scorto || !carta?.griglia) return;
-  if (Calendar.eNotte()) return;           // di notte non si vede lontano
+  if (typeof Conoscenza === 'undefined' || !Conoscenza.attiva || !Conoscenza.scorto || !carta?.griglia) return false;
+  if (Calendar.eNotte()) return false;     // di notte non si vede lontano
   const u = _codaVista.at(-1);
-  if (u && Math.hypot(u.x - x, u.z - z) < VISTA_VICINI) return;
+  if (u && Math.hypot(u.x - x, u.z - z) < VISTA_VICINI) { u.x = x; u.z = z; return true; }   // in attesa lì vicino: il punto nuovo
   _codaVista.push({ x, z });
   if (_codaVista.length > VISTA_CODA) _codaVista.shift();
+  return true;
 }
 function iniziaVista({ x, z }) {
   const foschia = visibilitaDelGiorno(carta.seme, giorniDiGioco());

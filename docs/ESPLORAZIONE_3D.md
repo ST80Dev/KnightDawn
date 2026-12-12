@@ -6730,3 +6730,17 @@ Ora, scelta la meta, si calcolano e si disegnano due vie (`cercaPercorso`, `opzi
   strade 1–45 ms, per i campi 8–106 ms; il grafo delle strade ≈1 s una volta per Carta, fatto al caricamento
   (`preparaVie`). Browser: riquadro con le due vie, clic sull'altra via → linea, dettagli e scelta salvata cambiano;
   nessun errore.
+## Vista dalle vette (12/12/2026, seconda segnalazione) — fatto, da provare
+
+Segnalato dall'utente: in cima a una montagna innevata vedeva nella Scena pianura, fiumi e lago a molti km, ma la Carta
+li lasciava in nebbia. Cause e correzioni:
+- **La vista nella Scena non partiva mai**: la prima volta l'ultima vista valeva NaN e `hypot(NaN) >= 200` è falso; lo
+  scorto veniva solo dal cammino sulla Carta e dal ricalcolo dal percorso. Ora la prima vista parte subito, poi ogni
+  200 m, salendo di 25 m, o fermandosi 1,5 s a 20 m dall'ultima (`aggiornaConoscenza`); di notte si riprova dopo.
+- **Raggio**: al più 30 km (prima 15), 1 km ogni 25 m sopra i dintorni (prima 50), misurati su tre anelli (2, 5 e 10 km:
+  una vetta domina anche la pianura lontana, non solo i suoi pendii). La foschia del giorno (40–150 km) non limitava.
+- **Raggi più fitti** nelle viste lunghe (uno ogni 400 m al bordo: 472 raggi a 30 km), senza spicchi vuoti.
+- `VISTA.VERSIONE` 3: le Storie già iniziate rifanno lo scorto dal percorso salvato.
+- Misure: Node, seme 570549, vetta a 79500,52500 (4148 m, 3300 m sopra i dintorni, mare e laghi entro 20 km): scorti 500 →
+  1980 km², acqua 57 → 301 km², pianura sotto i 500 m 346 → 1610 km²; 32 ms per vista, divisi in 16 fotogrammi. Browser:
+  cavaliere fermo sulla vetta → la vista parte da sola, 1980 km², nessun errore.
