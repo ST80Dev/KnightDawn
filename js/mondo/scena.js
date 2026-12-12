@@ -3573,6 +3573,39 @@ export function* generaScenaAPezzi(carta, cx, cz) {
 }
 
 /**
+ * Strade sospese (cardine, 12/12/2026: «una strada sospesa di 0,5–2 m sul terreno si vede»). Ogni `passo` punti del
+ * tracciato fine, sull'asse e alternati sui due bordi della carreggiata (a `bordo` della semilarghezza), fuori dall'acqua
+ * e dai ponti: il terreno finale (quotaFinale) non deve stare più di `sotto` m sotto la strada. Errore se i punti sotto
+ * superano `quota` (frazione) o se uno sta più di `massimo` m sotto (soglie sui casi rimasti, 30 semi).
+ */
+export const VERIFICA_STRADE = { passo: 4, bordo: 0.8, sotto: 0.5, quota: 0.0005, massimo: 3 };
+export function verificaStrade(carta) {
+  if (!carta.strade) return { ok: true, testo: 'strade non calcolate', errori: [] };
+  const V = VERIFICA_STRADE, es = { quota: 0, livello: NaN, strada: 0 };
+  let n = 0, sotto = 0, peggio = 0, dove = '', lato = 1;
+  for (const tr of trattiStrade(carta)) {
+    const f = tr.fine;
+    if (!f || f.x.length < 2) continue;
+    for (let i = 0; i + 1 < f.x.length; i += V.passo) {
+      if (f.tipo && (f.tipo[i] || f.tipo[i + 1])) continue;          // ponti e guadi: verificaPonti
+      const dx = f.x[i + 1] - f.x[i], dz = f.z[i + 1] - f.z[i], l = Math.hypot(dx, dz) || 1;
+      lato = -lato;
+      const o = (n % 3 === 0 ? 0 : lato * V.bordo * f.semi) / l, x = f.x[i] - dz * o, z = f.z[i] + dx * o;
+      const h = quotaFinale(carta, x, z, undefined, es);
+      if (!Number.isNaN(es.livello)) continue;
+      n++;
+      const d = f.h[i] - h;
+      if (d > V.sotto) { sotto++; if (d > peggio) { peggio = d; dove = `${Math.round(x)},${Math.round(z)}`; } }
+    }
+  }
+  const errori = [];
+  if (sotto > V.quota * n) errori.push(`${sotto} punti su ${n} con il terreno oltre ${V.sotto} m sotto la strada`);
+  if (peggio > V.massimo) errori.push(`terreno ${peggio.toFixed(1)} m sotto la strada a ${dove}`);
+  return { ok: !errori.length, errori, n, sotto, peggio: +peggio.toFixed(2), dove,
+    testo: errori.length ? errori.join('; ') : `${n} punti delle strade: ${sotto} con il terreno oltre ${V.sotto} m sotto (peggio ${peggio.toFixed(1)} m)` };
+}
+
+/**
  * Verifica dei ponti (segnalato dall'utente: acqua fino all'impalcato, ponte «appoggiato sull'acqua», raccordo a gradino).
  * Per ogni ponte del tracciato fine: sotto la campata (fra `campata` della luce) il terreno e l'acqua stanno almeno `luce` m
  * sotto l'impalcato; a `fuori` m oltre ciascuna testata il terreno sta entro `raccordo` m dalla strada. Per ogni guado:

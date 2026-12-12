@@ -23,7 +23,7 @@ import { generaCarta, VERSIONE_GENERATORE } from './carta.js';
 import { verificaFiumi, verificaPanorami, verificaVarieta, verificaLuoghi, verificaAccessi } from './verifica.js';
 import { aggiungiLuoghi } from './luoghi.js';
 import { aggiungiStrade, precalcolaStrade, aggiungiTraghetti, trattiDaTracciare, tracciaTratti } from './strade.js';
-import { grigliaMondo, fiumiFini, terrenoBase, verificaPonti } from './scena.js';
+import { grigliaMondo, fiumiFini, terrenoBase, verificaPonti, verificaStrade } from './scena.js';
 import { aggiungiSiti, completaSiti, verificaSiti, luoghiLungoStrade } from './siti.js';
 import { pianteVillaggi } from './villaggi.js';
 import { caricaRegione, generaCartaReale, VERSIONE_REALE } from './reale.js';
@@ -309,7 +309,7 @@ self.onmessage = async (e) => {
       fase('verifiche');
       const t0 = performance.now();
       carta.verifiche = { fiumi: verificaFiumi(carta), panorami: verificaPanorami(carta), varieta: verificaVarieta(carta),
-        luoghi: verificaLuoghi(carta), siti: verificaSiti(carta), accessi: verificaAccessi(carta), ponti: verificaPonti(carta) };
+        luoghi: verificaLuoghi(carta), siti: verificaSiti(carta), accessi: verificaAccessi(carta), ponti: verificaPonti(carta), strade: verificaStrade(carta) };
       carta.statistiche.msVerifiche = performance.now() - t0;
       carta.daCache = false;
       await scriviCache(chiave, carta);                // prima di trasferire i buffer (la put li copia)

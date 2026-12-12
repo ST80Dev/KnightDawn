@@ -1672,7 +1672,8 @@ function innestaAllaPorta(carta, tratti, tr) {
  * diventavano un tronco comune; nel tracciato fine scendevano nello stesso fondovalle. `innestaAllaPorta` faceva già
  * questo, ma solo alle porte, entro 400 m e sotto ~8 m di distanza. Misurato su 30 semi (docs/ESPLORAZIONE_3D.md).
  */
-export const FUSIONE = { distanza: 60, buco: 150, bucoInnesto: 300, minimo: 120, estremo: 3, innesto: 12, raccordo: 15, cono: 0.34, salita: 0.9, prove: 4, giro: 1.4, giroExtra: 20, base: 3, svolta: -0.34 };
+export const FUSIONE = { distanza: 60, buco: 150, bucoInnesto: 300, minimo: 120, estremo: 3, innesto: 12, raccordo: 15, cono: 0.34, salita: 0.9, prove: 4, giro: 1.4, giroExtra: 20, base: 3, svolta: -0.34,
+  tocca: 3, toccaQuota: 0.5 };   // ripiego dell'innesto: le due strade entro `tocca` m e `toccaQuota` m di quota
 function fondiConvergenti(carta) {
   const s = stradeScena(carta), T = s.tratti, F = FUSIONE, passo = STRADE.scena.passo;
   const rango = (t) => RANGO[t.classe] ?? 0;
@@ -1730,7 +1731,7 @@ function fondiConvergenti(carta) {
     }
     return ultimo;
   };
-  let fusi = 0, metri = 0, monconi = 0, rifiutati = 0;
+  let fusi = 0, metri = 0, monconi = 0, rifiutati = 0, ripieghi = 0;
   const tagliati = new Set(), innesti = new Map();
   for (const coppia of coppie) {
     const [A, B] = coppia;
@@ -1754,7 +1755,8 @@ function fondiConvergenti(carta) {
     // Prima si prendeva il punto più vicino comunque: il raccordo tornava indietro accanto al tronco o saliva con un
     // tornante a ridosso, con inversioni a U di pochi metri (segnalato dall'utente, seme 570549, 61515,62398:
     // «completamente irreale e troppo ravvicinato, gobbe in strada impraticabili»).
-    const kc = C.fine ? f.x.length - 1 - n : n, g = tt.fine, kd = C.fine ? Math.max(0, kc - 4) : Math.min(f.x.length - 1, kc + 4);
+    let kc = C.fine ? f.x.length - 1 - n : n;
+    const g = tt.fine, kd = C.fine ? Math.max(0, kc - 4) : Math.min(f.x.length - 1, kc + 4);
     const pmaxC = STRADE.classi[tc.classe].pmax, ux = f.x[kc] - f.x[kd], uz = f.z[kc] - f.z[kd], ul = Math.hypot(ux, uz) || 1;
     const candidati = [];
     for (let j = 0; j < g.x.length; j++) {
@@ -1762,7 +1764,7 @@ function fondiConvergenti(carta) {
       if (d <= 2 * F.distanza && (d <= F.raccordo || (dx * ux + dz * uz >= F.cono * d * ul && Math.abs(g.h[j] - f.h[kc]) <= F.salita * pmaxC * d))) candidati.push([d, j]);
     }
     candidati.sort((p, q) => p[0] - q[0]);
-    const tieni = C.fine ? [0, kc + 1] : [kc, f.x.length];
+    let tieni = C.fine ? [0, kc + 1] : [kc, f.x.length];
     let rac = null, md = Infinity, jg = -1, provati = 0;
     const scelti = [];
     for (const [d, j] of candidati) {
@@ -1797,7 +1799,23 @@ function fondiConvergenti(carta) {
         .filter((q) => q.a >= 0 && q.b < pezzo[1] - pezzo[0]) };
       md = d; jg = j; break;
     }
-    if (!rac) { rifiutati++; continue; }
+    if (!rac) {
+      // Ripiego: l'ultimo punto (dal capo comune verso fuori) in cui le due strade si toccano già, alla stessa quota:
+      // lì un passo basta. Prima restavano separate e correvano appaiate per chilometri a quote diverse fino a ±4 m,
+      // carreggiate sovrapposte e terreno sospeso sotto l'una o l'altra (seme 570549, 42991,54213).
+      for (let i = n - 1; i * passo >= F.minimo && !rac; i--) {
+        const k = C.fine ? f.x.length - 1 - i : i;
+        for (let j = 0; j < g.x.length; j++) {
+          const d = Math.hypot(g.x[j] - f.x[k], g.z[j] - f.z[k]);
+          if (d <= F.tocca && Math.abs(g.h[j] - f.h[k]) <= F.toccaQuota) {
+            rac = { x: [g.x[j]], z: [g.z[j]], h: [g.h[j]], tipo: [0], at: [] }; jg = j; kc = k; break;
+          }
+        }
+      }
+      if (!rac) { rifiutati++; continue; }
+      tieni = C.fine ? [0, kc + 1] : [kc, f.x.length];
+      ripieghi++;
+    }
     const sl = (arr) => Array.from(arr.slice(tieni[0], tieni[1]));
     const x = sl(f.x), z = sl(f.z), h = sl(f.h), tipo = sl(f.tipo), nr = rac.x.length;
     const vecchi = (f.attraversamenti ?? []).filter((q) => q.a >= tieni[0] && q.b < tieni[1]);
@@ -1846,7 +1864,7 @@ function fondiConvergenti(carta) {
   // L'indice dei segmenti (distanzaStrada) si rifà da capo: i tratti tagliati hanno meno punti.
   s.indice = new Map(); s.piazzali = new Map();
   T.forEach((t, id) => { if (t.fine) indicizza(s, id); });
-  carta.strade.info.fusioni = { tratti: fusi, metri: Math.round(metri), monconi, rifiutati };
+  carta.strade.info.fusioni = { tratti: fusi, metri: Math.round(metri), monconi, rifiutati, ripieghi };
 }
 
 /**
@@ -2422,6 +2440,7 @@ function stradeVicine(carta, x, z, out) {
   // scendono già, il disco piano seppelliva il bordo della gamba in salita e lasciava sospeso quello della gamba in
   // discesa (±1–2 m); ora fra le gambe c'è la rampa (spianaStrade).
   const lp = s.piazzali?.get(Math.floor(x / Ci) * 1000003 + Math.floor(z / Ci));
+  const nSeg = n;
   if (lp) for (let k = 0; k < lp.length; k += 2) {
     const P = lp[k], ex = x - P.x, ez = z - P.z, t = ex * P.dx + ez * P.dz;
     let d, px, pz;
@@ -2434,6 +2453,14 @@ function stradeVicine(carta, x, z, out) {
     }
     if (d < 0) d = 0;
     if (d > s.raggio) continue;
+    // Il piazzale cede alla carreggiata di un'altra strada che passa a una quota diversa (seme 570549, 42991,54213: il
+    // piazzale di un tornante della mulattiera, a 760,7 m, stava sulla carrareccia 3,5 m più su e la lasciava sospesa).
+    let cede = false;
+    for (let j = 0; j < nSeg && !cede; j++) {
+      const w = out[j];
+      cede = w.d <= w.semi + w.banchina && Math.abs(w.h - P.h) > PIAZZALE_CEDE;
+    }
+    if (cede) continue;
     if (!out[n]) out[n] = { d: 0, h: 0, semi: 0, banchina: 0, x: 0, z: 0, acqua: false, ponte: false, oltre: 0, f: null, i: 0, e: 0 };
     const v = out[n++];
     v.d = d; v.h = P.h; v.semi = 0; v.banchina = 0; v.x = px; v.z = pz; v.acqua = false; v.ponte = false; v.oltre = 0; v.f = null;
@@ -2445,6 +2472,8 @@ function stradeVicine(carta, x, z, out) {
  * (0 se non c'è un ponte o se il punto sta dalla parte della strada). Serve a spianaStrade: oltre la testata la rampa non fa
  * più ripiano ma una spalla che scende alle sponde (PONTE_SPALLA).
  */
+/** Dislivello (m) oltre cui il piazzale di un tornante non conta sulla carreggiata (e banchina) di un'altra strada. */
+const PIAZZALE_CEDE = 0.5;
 function oltreTestata(f, i, x, z) {
   if (!f.attraversamenti?.length) return 0;
   // Solo il ponte più vicino lungo la strada da ciascuna parte (prima il ponte dopo una curva, con la testata voltata
