@@ -1663,6 +1663,79 @@ function curaOsteria(kit, at, f, sv, lato, terreno) {
   ];
 }
 
+// Cura della cappella di strada (12/12/2026, «luoghi molto curati»). Il campaniletto a vela con la campana su un
+// timpano e la croce di ferro sull'altro; davanti un sagrato chiuso da muretti a secco con il varco verso la strada; la
+// croce di pietra su gradini all'angolo del sagrato (si vede dalla strada), coi fiori ai piedi; panca di pietra contro la
+// facciata, lumini e vasi di fiori ai lati della porta. Persone: una donna in preghiera alla croce (il chierico alla
+// porta lo mette abitanti3d.js). Tutto nelle parti del kit.
+function curaCappella(kit, at, f, sv, lato, terreno, E, r) {
+  const P = (q, y) => [q[0], y, q[1]], rnd = kit.rnd, a = E.largo / 2, b = E.fondo / 2;
+  const pietra = (g, tinta) => kit.aggiungi('pietra', g, tinta ? { tinta } : {});
+  // Vela sul timpano dalla parte di +s: due spallette, l'architrave, il cappello, la campana.
+  {
+    const t = a - 0.18, y0 = r.colmo - 0.35, y1 = y0 + 1.55;
+    for (const j of [-0.48, 0.48]) pietra(trave(P(at(t, j), y0), P(at(t, j), y1), 0.24, 0.22));
+    pietra(trave(P(at(t, -0.62), y1 + 0.1), P(at(t, 0.62), y1 + 0.1), 0.3, 0.2));
+    const cap = new THREE.ConeGeometry(0.6, 0.45, 4); cap.rotateY(Math.PI / 4 + Math.atan2(sv[0], sv[1]));
+    cap.translate(...P(at(t, 0), y1 + 0.42)); pietra(cap, [0.95, 0.92, 0.88]);
+    const cam = new THREE.CylinderGeometry(0.13, 0.27, 0.42, 9); cam.translate(...P(at(t, 0), y1 - 0.32));
+    pietra(cam, [0.62, 0.45, 0.24]);
+    pietra(trave(P(at(t, 0), y1 - 0.1), P(at(t, 0), y1 + 0.02), 0.05, 0.05), [0.35, 0.35, 0.38]);
+    kit.croce(at(-a + 0.15, 0), r.colmo - 0.12, f, sv);
+  }
+  // Sagrato: muretti a secco sui fianchi e sul davanti, con il varco di 2,2 m in asse con la porta.
+  const muro = (i0, j0, i1, j1) => {
+    const L = Math.hypot(i1 - i0, j1 - j0), n = Math.max(1, Math.round(L / 1.1));
+    for (let k = 0; k < n; k++) {
+      const A = at(i0 + (i1 - i0) * k / n, j0 + (j1 - j0) * k / n), B = at(i0 + (i1 - i0) * (k + 1) / n, j0 + (j1 - j0) * (k + 1) / n);
+      const h = Math.min(terreno(...A), terreno(...B)) + 0.28 + rnd() * 0.06;
+      pietra(trave(P(A, h), P(B, h), 0.45, 0.72), [0.9 + rnd() * 0.15, 0.88 + rnd() * 0.12, 0.8]);
+    }
+    const m = at((i0 + i1) / 2, (j0 + j1) / 2), du = (i1 - i0) / (L || 1), dv = (j1 - j0) / (L || 1);
+    kit.ostacolo({ cu: m[0], cv: m[1], au: sv[0] * du + f[0] * dv, av: sv[1] * du + f[1] * dv, hl: L / 2, hw: 0.25,
+      cima: Math.max(terreno(...at(i0, j0)), terreno(...at(i1, j1))) + 0.65 });
+  };
+  const fs = b + 3.4, ms = a + 0.45;
+  for (const k of [-1, 1]) { muro(k * ms, b - 0.6, k * ms, fs); muro(k * ms, fs, k * 1.1, fs); }
+  // Croce di pietra su due gradini, fuori dall'angolo del sagrato verso la strada, coi fiori ai piedi.
+  const cq = at(lato * (ms + 1.5), fs + 0.9), hc = terreno(...cq);
+  {
+    for (const [l, y] of [[1.3, 0.2], [0.85, 0.5]]) {
+      const g = new THREE.BoxGeometry(l, 0.3 + (y === 0.2 ? 0.3 : 0), l); g.rotateY(Math.atan2(f[0], f[1]));
+      g.translate(...P(cq, hc + y - (y === 0.2 ? 0.15 : 0))); pietra(g, [1.0, 0.97, 0.9]);
+    }
+    pietra(trave(P(cq, hc + 0.6), P(cq, hc + 2.9), 0.2, 0.2), [1.05, 1.02, 0.95]);
+    const br = [cq[0] + sv[0] * 0.38, cq[1] + sv[1] * 0.38], bl = [cq[0] - sv[0] * 0.38, cq[1] - sv[1] * 0.38];
+    pietra(trave(P(bl, hc + 2.45), P(br, hc + 2.45), 0.17, 0.17), [1.05, 1.02, 0.95]);
+    for (let k = 0; k < 4; k++) {
+      const q = [cq[0] + f[0] * 0.48 + sv[0] * (k - 1.5) * 0.18, cq[1] + f[1] * 0.48 + sv[1] * (k - 1.5) * 0.18];
+      const g = new THREE.IcosahedronGeometry(0.07, 0); g.translate(...P(q, hc + 0.68));
+      kit.aggiungi('intonaco', g, { tinta: [[1.6, 0.5, 0.45], [1.6, 1.4, 0.5], [1.5, 1.5, 1.5], [1.1, 0.6, 1.3]][k] });
+    }
+    kit.ostacolo({ cu: cq[0], cv: cq[1], au: sv[0], av: sv[1], hl: 0.65, hw: 0.65, cima: hc + 0.65 });
+  }
+  // Davanti alla facciata: panca di pietra da una parte, lumini e vasi di fiori ai lati della porta.
+  {
+    const q = at(-lato * 1.55, b + 0.3), h0 = terreno(...q);
+    pietra(trave(P(at(-lato * 2.1, b + 0.3), h0 + 0.42), P(at(-lato * 1.0, b + 0.3), h0 + 0.42), 0.42, 0.1));
+    for (const t of [1.0, 2.1]) pietra(trave(P(at(-lato * t, b + 0.3), h0 - 0.1), P(at(-lato * t, b + 0.3), h0 + 0.38), 0.32, 0.16));
+    kit.ostacolo({ cu: q[0], cv: q[1], au: sv[0], av: sv[1], hl: 0.6, hw: 0.25, cima: h0 + 0.47 });
+    for (const k of [-1, 1]) {
+      const v0 = at(k * 0.95, b + 0.22), hv = terreno(...v0);
+      const vaso = new THREE.CylinderGeometry(0.14, 0.1, 0.26, 8); vaso.translate(...P(v0, hv + 0.13));
+      kit.aggiungi('intonaco', vaso, { tinta: [1.15, 0.62, 0.42] });
+      const e = new THREE.IcosahedronGeometry(0.17, 0); e.scale(1, 0.8, 1); e.translate(...P(v0, hv + 0.36)); kit.aggiungi('verde', e);
+      for (let n = 0; n < 3; n++) {
+        const l = at(k * (0.62 - n * 0.09), b + 0.28 + (n % 2) * 0.08), hl = terreno(...l);
+        const c = new THREE.CylinderGeometry(0.035, 0.035, 0.1 + rnd() * 0.08, 6); c.translate(...P(l, hl + 0.06));
+        kit.aggiungi('intonaco', c, { tinta: [1.5, 1.45, 1.3] });
+      }
+    }
+  }
+  const q = at(lato * (ms + 1.5), fs + 1.75);
+  return [{ ruolo: 'popolana', x: q[0], z: q[1], dir: Math.atan2(-f[0], -f[1]) }];
+}
+
 /**
  * Luoghi sparsi del blocco (TIPI_SOSTA), coordinate del blocco (centro cx, cz). Stessa interfaccia dei villaggi;
  * `edifici` porta il suo `sito` (per le azioni della porta: osteria come la taverna, fienile riparo per la notte).
@@ -1696,7 +1769,8 @@ export function* createSosteAPezzi(suolo, siti, cx, cz, carta) {
       } else if (s.tipo === 'fienile') {
         ed('fienile', [u, v]);
       } else if (s.tipo === 'cappella') {
-        ed('cappella', [u, v], SOSTE.cappella);
+        const r = ed('cappella', [u, v], SOSTE.cappella), lato = h(0x47) < 0.5 ? -1 : 1;
+        persone.push(...curaCappella(kit, at, f, sv, lato, (pu, pv) => suolo.getHeight(pu, pv), SOSTE.cappella, r));
       } else if (s.tipo === 'fonte') {
         ed('lavatoio', [u, v], SOSTE.fonte);
         kit.abbeveratoio(...at(SOSTE.fonte.largo / 2 + 1.4, 0.4), f[0], f[1]);
