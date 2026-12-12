@@ -171,7 +171,10 @@ function vegliaNomeCasata(seme) {
 function vegliaVoceTaverna(v = {}) {
   if (typeof VOCI === 'undefined' || typeof Voci === 'undefined') return 'Si dice che a oriente, tra le rovine, qualcosa si muova di notte.';
   const lista = VOCI.taverna.filter((t) => Voci.puo(t, v));
-  return Voci.di('taverna.' + lista.length, lista, v);
+  const t = Voci.pesca('taverna.' + lista.length, lista);
+  // La voce che promette qualcosa in una grotta vera lascia lo spunto lì (Incarichi.spunto, js/incarichi.js).
+  if (t && t.includes('{grotta}') && v._grotta && typeof Incarichi !== 'undefined' && Incarichi.spunto) Incarichi.spunto(v._grotta, 'grotta.voce', v._giorno ?? 0);
+  return Voci.componi(t, v);
 }
 
 // ─── Consigli per la striscia degli avvisi (js/3d/avvisi.js) ──────────────────

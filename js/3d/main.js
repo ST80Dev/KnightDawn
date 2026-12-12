@@ -1523,6 +1523,9 @@ function valoriVoci(x, z) {
   const villaggio = Voci.pesca('vicino.villaggio.' + zona, vicini((carta.siti ?? []).filter((q) => q.tipo === 'villaggio' && q.nome), 9000, 300).slice(0, 5));
   if (villaggio) v.villaggio = villaggio.q.nome;
   const sito = Voci.pesca('vicino.sito.' + zona, vicini((carta.siti ?? []).filter((q) => VOCI_SITI.includes(q.tipo)), 9000, 500).slice(0, 6));
+  // Una grotta vicina per le voci di taverna che promettono (VOCI.taverna, {grotta}; lo spunto lo registra vegliaVoceTaverna).
+  const grotta = Voci.pesca('vicino.grotta.' + zona, vicini((carta.siti ?? []).filter((q) => q.tipo === 'grotta'), 9000, 500).slice(0, 3));
+  if (grotta) { v.grotta = `grotta ${dirDa(grotta.q.x, grotta.q.z)}, ${cammino(grotta.d)}`; v._grotta = grotta.q; v._giorno = giornoDiGioco(); }
   if (sito) {
     const modi = VOCI.siti[sito.q.tipo] ?? ['un posto'];
     v.sito = Voci.componi(Voci.fissa(modi.filter((t) => sito.q.nome || !t.includes('{nome}')), 'sito', sito.q.id), { nome: sito.q.nome });
@@ -1574,7 +1577,9 @@ function spuntoMercato(p, info) {
       if (!s) return null;
       _vociMondo.add(s);
       if (typeof Conoscenza !== 'undefined' && Conoscenza.attiva) Conoscenza.rivela(s.x, s.z, 250, 1);
-      return '«' + riempi(aCaso(BATTUTE.voci[s.tipo]), { dove: dirDa(s.x, s.z), quanto: cammino(Math.hypot(s.x - x, s.z - z)), nome: s.nome }).replace(/^«|»$/g, '') + '»';
+      const promesse = BATTUTE.promesse[s.tipo] ?? [], t = aCaso([...BATTUTE.voci[s.tipo], ...promesse]);
+      if (promesse.includes(t) && typeof Incarichi !== 'undefined') Incarichi.spunto(s, 'grotta.voce', giornoDiGioco());   // la promessa: lo spunto
+      return '«' + riempi(t, { dove: dirDa(s.x, s.z), quanto: cammino(Math.hypot(s.x - x, s.z - z)), nome: s.nome }).replace(/^«|»$/g, '') + '»';
     },
     () => {                                          // un covo possibile (seguito, G5)
       if (typeof Seguito === 'undefined' || !Seguito.limiti?.().covi) return null;
@@ -2165,15 +2170,18 @@ function parlaPerStrada(p) {
     }
     if (scelto) {
       stato.dette.add(scelto); _vociMondo.add(scelto);
-      // Una voce vera su una grotta lascia lo spunto lì: frugandola, si trova quel che la voce prometteva (apriGrotta).
-      if (!scelto.falsa && typeof Incarichi !== 'undefined') Incarichi.spunto(scelto, 'grotta.voce', giornoDiGioco());
       _tipiRaccontati.push(scelto.tipo); if (_tipiRaccontati.length > 3) _tipiRaccontati.shift();
       // Una voce falsa resta vaga: nessun posto preciso, niente segno sulla Carta (segnalazione dell'utente, 12/12/2026:
       // una voce mandava in un posto dove non c'era niente da fare).
       if (scelto.falsa) voce = { tipo: 'diceria', testo: '«' + riempi(pesca('vaga', BATTUTE.vociVaghe), {}) + '»' };
-      else voce = { tipo: scelto.tipo, luogo: scelto,
-        testo: '«' + riempi(pesca('voce.' + scelto.tipo, BATTUTE.voci[scelto.tipo].filter((t) => scelto.nome || !/\{nome\}/i.test(t.replace(/\{[^{}]*\|[^{}]*\}/g, '')))),
-          { dove: dirDa(scelto.x, scelto.z), quanto: cammino(Math.hypot(scelto.x - x, scelto.z - z)), nome: scelto.nome ?? '' }) + '»' };
+      else {
+        const promesse = BATTUTE.promesse[scelto.tipo] ?? [];
+        const t = pesca('voce.' + scelto.tipo, [...BATTUTE.voci[scelto.tipo], ...promesse].filter((q) => scelto.nome || !/\{nome\}/i.test(q.replace(/\{[^{}]*\|[^{}]*\}/g, ''))));
+        // Una voce che promette qualcosa su un posto vero lascia lo spunto lì: frugandolo si trova quel che prometteva.
+        if (promesse.includes(t) && typeof Incarichi !== 'undefined') Incarichi.spunto(scelto, 'grotta.voce', giornoDiGioco());
+        voce = { tipo: scelto.tipo, luogo: scelto,
+          testo: '«' + riempi(t, { dove: dirDa(scelto.x, scelto.z), quanto: cammino(Math.hypot(scelto.x - x, scelto.z - z)), nome: scelto.nome ?? '' }) + '»' };
+      }
     }
   }
   if (voce) {
