@@ -157,7 +157,8 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
       aggiungi(ruolo, x, z, versoDi(p.nx, p.nz) + (rnd() - 0.5) * 0.8, { notturno: ruolo === 'oste' });
     }
     // Persone portate dal luogo stesso (passi3d.js: guardie dei valichi, chi vive negli accampamenti), nel blocco.
-    for (const p of r.persone ?? []) aggiungi(p.ruolo, p.x, p.z, p.dir, { veste: p.veste, notturno: !!p.notturno });
+    // `voce` (facoltativa, con `nome`): chi ha battute sue nei luoghi curati (js/data/voci.js, VOCI.persone: mugnaio, oste…).
+    for (const p of r.persone ?? []) aggiungi(p.ruolo, p.x, p.z, p.dir, { veste: p.veste, notturno: !!p.notturno, ...(p.voce ? { voce: p.voce } : {}), ...(p.nome ? { nome: p.nome } : {}) });
     // Villaggi (villaggio3d.js, 07/12/2026): contadini nell'orto con la zappa, e gente che cammina per le vie e il
     // sentiero con le regole delle vie del borgo (mai ferma in mezzo, si scosta davanti al cavaliere).
     if (r.gente) {

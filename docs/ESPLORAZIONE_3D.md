@@ -3573,6 +3573,22 @@ si resta sotto 1,5 ms e ≤ 10 chiamate (cupola 1, stelle 1, precipitazioni 1). 
 3. **Meteo a periodi senza nuvole disegnate:** scala, periodi, regione, foschia standard al posto di quella per giorno,
    luci, `?meteo=`, F3. Qui si provano con M7 le mura col cielo coperto e con Vegetazione le ombre finte.
 4. **Nuvole ferme** per stato, illuminate dall'ora, ricotte a strisce al cambio di periodo.
+   **Sostituito (richiesta dell'utente, 12/12/2026): nuvole nello shader, lente nel vento, senza texture. Stato: fatto,
+   da provare dall'utente.** Un solo oggetto, `cielo-nuvole` in `cielo.js` (`creaNuvole`, costanti `NUVOLE`): un piano a
+   quota 2200 m (almeno 1200 m sopra la camera), 60 × 60 km, che segue la camera in pianta; per ogni pixel di cielo un
+   rumore frattale a 4 ottave (forma) e 2 ottave spostate verso il sole (ombra propria), niente texture né cottura. Il
+   vento sposta il disegno (6 m/s di tempo vero × forza dello stato, direzione per periodo). Colore: la parte al sole
+   prende il colore del sole e l'arancio dell'alone al crepuscolo, la pancia lo zenit verso il grigio e il rosa al
+   crepuscolo, di notte appena più chiare del cielo; col coperto tutto va verso il grigio. Lontano (oltre 9 km) le nuvole
+   si perdono nel colore dell'orizzonte; col coperto lo strato arriva fino al bordo. Tone mapping e spazio colore come la
+   cupola (accordo con PRESTAZIONI). Stelle non ancora spente sotto le nuvole.
+   **Meteo minimo** (parte del passo 3): `meteoDelPeriodo(seme, giorni)` — periodi di 2 o 3 Passi (ogni blocco di 5 Passi
+   si divide 2 + 3 o 3 + 2 dal seme), stato 0–5 da un rumore liscio sul numero del periodo (fra periodi vicini quasi
+   sempre ±1). Distribuzione su 5 semi × 60 giorni: sereno 26 %, cumuli 23, velato 18, coperto 17, pioggia debole 11,
+   forte 5. Per ora cambia **solo le nuvole**: luce, foschia, regione e bioma, pioggia restano ai passi 3 e 5.
+   `?meteo=0…5` lo forza, F3 lo mostra. Per i link di prova `?visita&ora=H` fa cominciare la visita all'ora H.
+   Costo: +1 chiamata, 2 triangoli; GPU da misurare sulla scheda dell'utente (in headless non ci sono i tempi GPU). Il
+   riflesso delle nuvole nell'acqua non c'è: l'acqua riflette il colore della nebbia, che il meteo non cambia ancora.
 5. **Precipitazioni attorno alla camera** (pioggia, nevischio, neve secondo la temperatura del luogo) **e nebbia vera.**
 6. **Chiusura:** percorso di prova sereno e con `&meteo=5`, righe nella tabella di `docs/PRESTAZIONI.md`, documenti
    aggiornati (`docs/GRAFICA_3D.md` «Foschia e visibilità» rimanda qui).
@@ -3990,8 +4006,33 @@ con una griglia a 200 m costruita una volta; `verificaSiti` misura sulla stessa 
 **Costo**: 12 chiamate e ~1.400 triangoli per mulino (un villaggio ne usa 14). Mai due mulini nello stesso blocco di
 2 km. Provato nel browser sul seme 570549 (mulino a 86.033, 4.967): nessun errore in console.
 
-**Resta da fare**: gente al mulino (il mugnaio), e i sacchi di farina. Il forno e gli orti dei villaggi restano fuori
-dal passo, come già scritto.
+**Cura del mulino (12/12/2026, «luoghi molto curati»)**: canale di derivazione a monte della ruota (argine di pietre
+dentro l'alveo e paratoia di tavole), gocce che cadono dalle pale e schiuma sullo sbarramento (punti animati, 1 chiamata),
+macine ritte contro la facciata e una a terra, pila di sacchi di farina, carro coi sacchi, il mugnaio infarinato sulla
+porta e un garzone al carro (`persone`, abitanti3d.js). Seme 570549, 50 mulini: chiamate 13,1 → 15,0, triangoli 1.810 →
+3.185 a mulino. L'interazione alla porta resta `veglia.mulino` (MISSIONI).
+
+**Cura dell'osteria di crocevia (12/12/2026, «luoghi molto curati»)**: pergola di vite davanti alla taverna (pali,
+listelli, foglie a ciuffi, grappoli) con un secondo tavolo, brocche e boccali; il palo con la frasca vicino alla strada,
+segno che si riconosce da lontano; botti coricate su due correnti contro il fianco libero; il carro coperto di un mercante
+davanti alla stalla. Persone (`persone` di `createSosteAPezzi`): due avventori ai capi dei tavoli (restano di notte) e il
+carrettiere al carro; l'oste e lo stalliere li mette abitanti3d.js alle porte. Corretto il tavolo della taverna, che
+entrava per metà nel muro. Tutto nelle parti del kit (`curaOsteria`, villaggio3d.js). Seme 570549, 48 osterie: chiamate
+13,0 → 13,8, triangoli 3.652 → 5.314 per blocco con un'osteria.
+
+**Cura della cappella di strada (12/12/2026)**: campaniletto a vela con la campana su un timpano e la croce di ferro
+sull'altro; sagrato chiuso da muretti a secco col varco in asse con la porta; croce di pietra su due gradini all'angolo
+del sagrato, coi fiori ai piedi; panca di pietra contro la facciata, vasi di fiori e lumini ai lati della porta. Persone:
+una donna in preghiera alla croce; il chierico alla porta (abitanti3d.js) ora c'è in ogni cappella di strada. Tutto nelle
+parti del kit (`curaCappella`, villaggio3d.js). Seme 570549, 293 cappelle, misurate da sole: chiamate 9,3 → 11,3
+(intonaco e verde, che nei blocchi coi casali ci sono già), triangoli 872 → 1.508.
+
+**Cura dell'eremo (12/12/2026)**: la croce di pietra su un gradino davanti alla cappella (prima al suo posto c'era una
+catasta), la campanella su un telaio di pali; davanti alla cella una panca e il focolare di pietre col treppiede e il
+paiolo; di fianco le arnie di paglia su un'asse; la legna dietro. La cella ha ora una porta (edificio `eremo`, «Cella
+dell'eremita»: gli eventi li scrive MISSIONI) e l'eremita davanti (`persone`, ruolo `frate`, `voce: 'eremita'` per le
+battute di js/data/voci.js). Tutto nelle parti del kit (`curaEremo`, villaggio3d.js). Seme 570549, 7 eremi: chiamate
+13,6 → 13,6, triangoli 2.584 → 3.202.
 
 ## Luoghi all'asciutto, grotte, approdi e sentieri (novembre 2026) — fatto, misurato, da provare
 
@@ -6839,3 +6880,25 @@ approdi già corretti da ACQUE in #616): 319, di cui ~240 in un solo nodo (42991
   e scartati (30 semi, nessun guadagno netto o peggioramenti in altri semi, fino a +2 s per mondo): quota comune agli
   incroci a X, raccordi delle fusioni che non passano sul tronco, ripiego della fusione a 4 m. Serve rifare il tracciato
   (la fusione guarda solo il tratto affiancato dal capo).
+
+## Erba a macchie (12/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente (dal cardine): i ciuffi isolati sul terreno aperto erano pochi e non rendevano l'idea; meno erba
+sparsa, concentrata in macchie fitte dove ha senso, e terra nuda e sassi su pendii e sentieri. In `erbaAttorno`
+(`js/mondo/vegetazione.js`, costanti `VEGETAZIONE.macchie`), sopra la densità di prima (`D.erba`):
+- **prato aperto**: resta un decimo dei ciuffi (`sparsa`);
+- **macchie fitte**: 2,4 volte, dove un rumore su ~9 m supera la soglia (circa un quinto del prato);
+- **fasce fitte** (2,2 volte): bordo delle strade da 0,2 a 1,6 m oltre la carreggiata (niente oltre 3,2 m), piede dei
+  terrapieni di rocche, borghi e villaggi (0–1,5 m oltre la scarpata), rive (entro ~6–14 m dall'acqua), margini del bosco
+  e radure (bosco attorno 0,12–0,75), anello sotto gli alberi isolati (da 0,8 a 3,2 m dal tronco per la scala
+  dell'albero, dove il bosco attorno è sotto 0,3);
+- **pendii** 16–30°: erba fino a −75 %, ciottoli fino a +150 %; ciottoli +120 % sul bordo delle strade (0–1,6 m).
+Il conto si ferma appena il ciuffo è deciso; la distanza dalla strada si legge prima al vertice più vicino (una volta
+per vertice), gli alberi da una griglia di 8 m: in Node il cerchio intero di 70 m costa 1–11 ms (prima 5–8), diviso in
+32 fasce. Stessi ciuffi tornando nello stesso punto (hash e rumore del mondo).
+
+Misure. Node (seme 570549, cerchio di 70 m), ciuffi main → ramo: bosco 59500,44500 558 → 156, partenza 2986 → 1127,
+prato 42500,53500 4997 → 1472, villaggio 99967,37811 4792 → 2365; ciottoli in pietraia 42660,65320 1444 → 2816.
+Headless (swiftshader, 8 direzioni), main → ramo: bosco chiamate 80,6 → 80,6, triangoli 810 → 794 mila; partenza
+144,1 → 144,1, 619 → 572 mila; prato 93,6 → 93,6, 891 → 767 mila. Programmi uguali; nessun errore.
+Non fatto: piede dei muri dentro i luoghi (lo fanno i cortili e gli edifici); terra nuda sui pendii nello shader del suolo.

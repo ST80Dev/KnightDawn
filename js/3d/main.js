@@ -517,6 +517,11 @@ function nuovaPartitaDati(m, nome, usanze = m === 'storia', arco = 'sandbox') {
   Save.ripresaDiProva = false;
   Knight.init(nome || nomeCasuale());
   Calendar.init();
+  // ?visita&ora=H (prove): la visita comincia all'ora H del primo giorno invece che a Prima.
+  const oraVisita = VISITA ? Number(PARAMETRI.get('ora')) : NaN;
+  if (Number.isFinite(oraVisita)) {
+    Calendar.avanzaFrazione(((oraVisita - CALENDAR.ORA_INIZIO_GIORNO) % 24 + 24) % 24 * CALENDAR.PASSI_PER_GIORNO / 24);
+  }
   if (typeof Events !== 'undefined' && Events.reset) Events.reset();
   if (typeof News !== 'undefined' && News.reset) News.reset();
   if (typeof Incarichi !== 'undefined') Incarichi.reset();
@@ -1165,7 +1170,7 @@ let personaVicina = null;                  // abitante a portata di «E: parla»
 const AZIONI_TASTO = [
   { nome: 'parla', pronta: () => personaVicina,
     esegui: () => (personaVicina.mercato && _haMercato() ? parlaAlMercato(personaVicina) : apriCronista({ nome: personaVicina.nome,
-      riga: personaVicina.viaggio ? parlaPerStrada(personaVicina) : personaVicina.riga ?? abitanti.riga(personaVicina) })) },
+      riga: personaVicina.viaggio ? parlaPerStrada(personaVicina) : vocePersona(personaVicina) ?? personaVicina.riga ?? abitanti.riga(personaVicina) })) },
   { nome: 'porta', pronta: () => portaVicina, esegui: () => apriCronista(portaVicina, portaLuogo) },
   { nome: 'imbarca', pronta: () => approdoVicino, esegui: () => imbarcati(approdoVicino) },
   { nome: 'covo', pronta: () => covoVicino, esegui: () => seguito3d.apriCovo(covoVicino) },   // G5: rovine, abbandonati, grotte
@@ -1589,6 +1594,23 @@ function valoriVoci(x, z) {
     if (r != null) v.rivale = casate.perId.get(r)?.nome;
   }
   return v;
+}
+
+/**
+ * Chi ha battute sue nei luoghi curati (persona con `voce`: mugnaio, oste, eremita…; VOCI.persone in js/data/voci.js):
+ * una battuta pescata dal seme senza ripetere, con i nomi dei dintorni; chi «sente tutto» (`notizie` nel catalogo)
+ * una volta su tre racconta un fatto del mondo, se ce n'è uno. → testo o null (allora la riga generica).
+ */
+function vocePersona(p) {
+  const V = p?.voce && typeof VOCI !== 'undefined' ? VOCI.persone?.[p.voce] : null;
+  if (!V || !knight || !scenaAttuale) return null;
+  const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z;
+  if (V.notizie && Voci.caso() < 1 / 3) {
+    const t = raccontaNotizia(x, z, p.nome.charAt(0).toLowerCase() + p.nome.slice(1));
+    if (t) return Voci.componi(Voci.pesca(`persona.${p.voce}.notizia`, V.notizie), { notizia: t });
+  }
+  const v = valoriVoci(x, z), lista = V.battute.filter((t) => Voci.puo(t, v));
+  return Voci.componi(Voci.pesca(`persona.${p.voce}.${lista.length}`, lista), v);
 }
 
 /**
@@ -7420,7 +7442,9 @@ function aggiornaPannello(now) {
       + ` · ${Calendar.eNotte() ? 'notte 1:' + TEMPO_SCENA.RAPPORTO_NOTTE : 'giorno 1:' + TEMPO_SCENA.RAPPORTO_GIORNO}`
       + (inPausa ? ' · in pausa' : '')
       + ` · sole ${fmt(posizioneSole(ora).altezza)}° · Forza ${fmt(Knight.forza.cur, 2)}`
-      + (orizzonte ? ` · foschia fino a ${fmt(visibilitaDelGiorno(carta?.seme ?? 0, giorniDiGioco()) / 1000)} km` : '');
+      + (orizzonte ? ` · foschia fino a ${fmt(visibilitaDelGiorno(carta?.seme ?? 0, giorniDiGioco()) / 1000)} km` : '')
+      + ` · meteo ${['sereno', 'cumuli', 'velato', 'coperto', 'pioggia debole', 'pioggia forte'][cieloScena.meteo.stato]}`
+      + `${cieloScena.meteo.forzato ? ' (forzato)' : ''}`;
     const pelo = livelloAcquaIn(k.x, k.z);
     if (!Number.isNaN(pelo)) testo += `\nacqua: pelo a ${fmt(pelo, 1)} m · profondità ${fmt(Math.max(0, pelo - k.y), 1)} m`;
     testo += `\ncamera: ${modoCamera === 'segui' ? 'alle spalle' : 'libera (C per tornare)'}`;
