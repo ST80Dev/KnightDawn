@@ -469,3 +469,12 @@ Misura headless (borgo di partenza in piazza, `&punto=borgo`, 4 direzioni attorn
 
 Toni medi di giorno invariati, al sole più chiari, ombre più profonde; nessun pixel bruciato (≥ 250: 0 %). Da
 guardare: le facce in ombra di mezzogiorno (segnalate quasi nere il 07/12) e i muri di notte (segnalati il 12/12).
+
+## Terra nuda sui pendii (`terrain.js`, `PENDII_NUDI`) — 12/12/2026, da provare dall'utente
+
+Richiesta del cardine (seguito di #625, «meno erba, a macchie»): sul prato, dai 16° la terra si apre a chiazze, piena dai
+30° (oltre comincia la roccia, 30–40°). Bordo graduale con rumori di 32 e 8 m; terra bruna più scura o più chiara e sassi
+chiari a chiazze di 2 m; meno micro-rilievo d'erba dove è nuda; nel bosco quasi niente (la lettiera resta). Pendenza dalla
+normale del pixel. Nel blocco e negli anelli finisce nel colore cotto (`cuociSuolo`): nessun costo per fotogramma, solo un
+po' di cottura (F3: «suolo cotto in … ms»). Headless (570549, 60100,73600, main → ramo): chiamate 131 → 131, programmi
+60 → 60, nessun errore.
