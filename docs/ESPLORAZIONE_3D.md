@@ -3573,6 +3573,22 @@ si resta sotto 1,5 ms e ≤ 10 chiamate (cupola 1, stelle 1, precipitazioni 1). 
 3. **Meteo a periodi senza nuvole disegnate:** scala, periodi, regione, foschia standard al posto di quella per giorno,
    luci, `?meteo=`, F3. Qui si provano con M7 le mura col cielo coperto e con Vegetazione le ombre finte.
 4. **Nuvole ferme** per stato, illuminate dall'ora, ricotte a strisce al cambio di periodo.
+   **Sostituito (richiesta dell'utente, 12/12/2026): nuvole nello shader, lente nel vento, senza texture. Stato: fatto,
+   da provare dall'utente.** Un solo oggetto, `cielo-nuvole` in `cielo.js` (`creaNuvole`, costanti `NUVOLE`): un piano a
+   quota 2200 m (almeno 1200 m sopra la camera), 60 × 60 km, che segue la camera in pianta; per ogni pixel di cielo un
+   rumore frattale a 4 ottave (forma) e 2 ottave spostate verso il sole (ombra propria), niente texture né cottura. Il
+   vento sposta il disegno (6 m/s di tempo vero × forza dello stato, direzione per periodo). Colore: la parte al sole
+   prende il colore del sole e l'arancio dell'alone al crepuscolo, la pancia lo zenit verso il grigio e il rosa al
+   crepuscolo, di notte appena più chiare del cielo; col coperto tutto va verso il grigio. Lontano (oltre 9 km) le nuvole
+   si perdono nel colore dell'orizzonte; col coperto lo strato arriva fino al bordo. Tone mapping e spazio colore come la
+   cupola (accordo con PRESTAZIONI). Stelle non ancora spente sotto le nuvole.
+   **Meteo minimo** (parte del passo 3): `meteoDelPeriodo(seme, giorni)` — periodi di 2 o 3 Passi (ogni blocco di 5 Passi
+   si divide 2 + 3 o 3 + 2 dal seme), stato 0–5 da un rumore liscio sul numero del periodo (fra periodi vicini quasi
+   sempre ±1). Distribuzione su 5 semi × 60 giorni: sereno 26 %, cumuli 23, velato 18, coperto 17, pioggia debole 11,
+   forte 5. Per ora cambia **solo le nuvole**: luce, foschia, regione e bioma, pioggia restano ai passi 3 e 5.
+   `?meteo=0…5` lo forza, F3 lo mostra. Per i link di prova `?visita&ora=H` fa cominciare la visita all'ora H.
+   Costo: +1 chiamata, 2 triangoli; GPU da misurare sulla scheda dell'utente (in headless non ci sono i tempi GPU). Il
+   riflesso delle nuvole nell'acqua non c'è: l'acqua riflette il colore della nebbia, che il meteo non cambia ancora.
 5. **Precipitazioni attorno alla camera** (pioggia, nevischio, neve secondo la temperatura del luogo) **e nebbia vera.**
 6. **Chiusura:** percorso di prova sereno e con `&meteo=5`, righe nella tabella di `docs/PRESTAZIONI.md`, documenti
    aggiornati (`docs/GRAFICA_3D.md` «Foschia e visibilità» rimanda qui).
