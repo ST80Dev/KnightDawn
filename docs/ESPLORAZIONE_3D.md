@@ -6246,6 +6246,15 @@ per uno sterro e abbassava il pelo: nastro e livello dell'acqua del blocco non c
   porta il terreno 3 m sotto la strada, già così in main) e un guado sul confine fra due tratti di strada (seme 27,
   0,52 m).
 - Strade allineate ai due capi dei guadi: le ha fatte STRADE (#606, guadi dritti); le pietre seguono i punti della strada.
+- I due casi rimasti (STRADE, 12/12/2026): verificaPonti ora passa su 30 semi su 30.
+  - Seme 23: la causa non era la rampa fra le gambe (lì spianaStrade dava 4,81 m, giusto) ma lo scavo della discesa
+    all'approdo di un traghetto (`scavaApprodi`), che tagliava la maestra. Ora lo scavo non scende sotto le strade:
+    carreggiata e banchina alla loro quota, poi la scarpata. Terreno oltre 0,5 m sotto la carreggiata per colpa degli
+    approdi: 58 → 0 campioni (seme 23), 19 → 0 (570549); la strada che scende all'approdo ne seguiva già il profilo
+    (scarti sotto 1 m).
+  - Seme 27: dove un tratto col ponte finisce sul primo punto di un guado il segmento più vicino era il ponte e la
+    soglia del guado non si applicava (0,52 m d'acqua). Ora nell'acqua vale il segmento di guado più vicino, se il punto
+    sta sulla sua carreggiata. `VERSIONE_GENERATORE` `+scavo-strade-1`.
 
 ## ACQUE: acqua sopra le rive ai guadi in pendenza (07/12/2026) — fatto, misurato, da provare
 

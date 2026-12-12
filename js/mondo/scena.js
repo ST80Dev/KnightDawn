@@ -2951,6 +2951,7 @@ function quotaNaturale(carta, x, z, seme, esito) {
 
 /** Discesa scavata nella riva dietro ogni pontile: dall'impalcato verso terra a `pendenza`, pareti a `sponda`. */
 export function scavaApprodi(carta, x, z, h) {
+  const h0 = h;
   if (!carta.traghetti?.length) return h;
   approdiCarta(carta);
   const A = APPRODO_SCENA, l = carta._approdiIndice.get(Math.floor(x / A.cella) * 100003 + Math.floor(z / A.cella));
@@ -2967,8 +2968,19 @@ export function scavaApprodi(carta, x, z, h) {
     const s = asse + (Math.max(0, t - mezza) + Math.max(0, u - A.lungo)) * A.sponda;
     if (h > s) h = s;
   }
+  if (h < h0) {
+    // Lo scavo non scende sotto le strade: carreggiata e banchina restano alla loro quota, poi la scarpata della strada
+    // (segnalato da ACQUE, seme 23, 99369,23629: la discesa all'approdo tagliava la maestra 3 m sotto la carreggiata,
+    // sulla testata di un ponte). La strada che scende all'approdo ne segue già il profilo (scarti sotto 1 m).
+    distanzaStrada(carta, x, z, _dAp);
+    if (_dAp.d !== Infinity) {
+      const e = Math.max(0, _dAp.d - _dAp.semi - _dAp.banchina);
+      h = Math.min(h0, Math.max(h, _dAp.h - e * STRADE.scena.scarpata));
+    }
+  }
   return h;
 }
+const _dAp = { d: Infinity, lato: 0, semi: 0, h: 0, classe: '' };
 
 /** true se (x, z) sta su uno dei piani (terrapieni) di un luogo. */
 function dentroPiano(carta, x, z) {
