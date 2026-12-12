@@ -894,10 +894,11 @@ export function creaMeridiana(contenitore) {
     return `<g class="sole"><path d="${raggiSole}" stroke="${col}" stroke-width="${f(Math.max(1.2, rs * 0.32))}"/>`
       + `<circle cx="${f(x)}" cy="${f(y)}" r="${rs}" fill="${col}"/></g>`;
   }).join('');
-  // Notturnale (richiesta dell'utente): di notte il semicerchio si ribalta verso il basso, da Compieta (21, a sinistra)
-  // a Prima (6, a destra) passando per Mattutino (mezzanotte) in fondo; tacche ogni ora e mezza, lune al posto dei soli
-  // (falce a Compieta e a Lodi, piena a mezzanotte); l'indice indica l'ora.
-  const ncy = 26, angN = (h) => Math.PI * (1 + (h - 21) / 9);   // 21 → sinistra, 30 (= 6) → destra, passando in basso
+  // Notturnale (richiesta dell'utente): di notte il semicerchio si ribalta verso il basso, specchiato (12/12/2026): da
+  // Compieta (21, a destra, dove la meridiana del giorno finisce) a Prima (6, a sinistra, dove ricomincia) passando per
+  // Mattutino (mezzanotte) in fondo, così giorno e notte sono un solo giro in senso orario; tacche ogni ora e mezza, lune
+  // al posto dei soli (falce a Compieta e a Lodi, piena a mezzanotte); l'indice indica l'ora.
+  const ncy = 26, angN = (h) => -Math.PI * (h - 21) / 9;   // 21 → destra, 30 (= 6) → sinistra, passando in basso
   const ptN = (h, rr) => [cx + Math.cos(angN(h)) * rr, ncy - Math.sin(angN(h)) * rr];
   let raggiN = '';
   for (let h = 21; h <= 30; h += 1.5) {
