@@ -14,7 +14,8 @@
 // Misure: frasi viste e distinte per Storia, ripetizioni nella stessa Storia, frasi identiche fra due semi diversi nei
 // primi 5 giorni (quota delle frasi viste in un seme che compaiono identiche nell'altro, media su tutte le coppie),
 // e lo stesso a «scheletro» (nomi, numeri e direzioni tolti: quanto si somigliano i modelli). Per fonte e in tutto.
-// Soglie: identiche fra semi < 20 % nei primi 5 giorni; ripetute nella stessa Storia < 10 %. Esce con 1 se non va.
+// Soglie: identiche fra semi < 20 % nei primi 5 giorni; ripetute nella stessa Storia < 10 %; nessun avviso con lo stesso
+// contenuto (numeri e parole chiave) in due giorni di fila. Esce con 1 se non va.
 'use strict';
 const fs = require('fs');
 const os = require('os');
@@ -112,7 +113,13 @@ function fonti(M) {
   return {
     bando: () => G('vegliaBando')(PRESENTI, { borgo: M.partenza.toponimo }).testo,
     pronto: () => Voci.fissaComposta(VOCI.pronto, { ...valori(), dove: G('vegliaDove')(PRESENTI, 'cappella') }, 'pronto'),
-    mercatoDelGiorno: (g) => Voci.fissaComposta(VOCI.mercatoDelGiorno, { borgo: M.partenza.toponimo, pane: 2, bende: 3 }, 'mercato', g),
+    // Come main.js, avvisaPrezzi: solo quando cambia qualcosa (qui la fiera, un giorno ogni 6).
+    prezzi: (g) => {
+      const fiera = (d) => (d + M.seme) % 6 === 0, v = { borgo: M.partenza.toponimo, bende: 3 };
+      if (g === 1) return null;                     // la prima volta si segna in silenzio
+      if (fiera(g) !== fiera(g - 1)) return Voci.fissaComposta(VOCI.prezzi[fiera(g) ? 'fiera' : 'fieraFinita'], { ...v, pane: fiera(g) ? 1 : 2 }, 'prezzi', 'l0', g);
+      return null;
+    },
     consigli: (st, g) => G('vegliaConsigli')({ ...st, presenti: PRESENTI, giorno: g, signore: M.casata.signore,
       lavoro: M.siti.filter((s) => s.tipo === 'villaggio' || s.tipo === 'mulino').slice(0, 2).map((s) => ({ id: s.nome, tipo: s.tipo, nome: s.toponimo, dove: s.dove })) }).map((c) => c.testo),
     notte: (g, ora) => Voci.fissaComposta(VOCI.notte[ora <= 3 ? 'pomeriggio' : ora <= 5 ? 'sera' : 'notte'], { posto: 'Un letto alla taverna', borgo: M.partenza.toponimo }, 'notte', 'l0', g),
@@ -179,7 +186,7 @@ function storia(M) {
     Calendar.passiTotali = (g - 1) * 8;
     if (g === 1) add('bandi', S.bando());
     if (g === VEGLIA) add('bandi', S.pronto());
-    if (veglia) add('notizie', S.mercatoDelGiorno(g));
+    add('notizie', S.prezzi(g));
     const consigli = new Set();
     for (let ora = 0; ora < 8; ora++) {
       Calendar.passiTotali = (g - 1) * 8 + ora;
@@ -221,6 +228,16 @@ const scheletro = (t, M) => {
   // Frasi composte male: scelte o segnaposti rimasti, spazi doppi, maiuscola mancante in apertura.
   const male = storie.flatMap((s) => s.giorni.flat()).filter((x) => /[{}|\u0000]|  | [,.:;!?]/.test(x.t) || /^[«]?[a-zàèéìòù]/.test(x.t));
   for (const x of male.slice(0, 10)) console.log(`COMPOSTA MALE [${x.fonte}] ${x.t}`);
+  // Nessun avviso (notizie e bandi) con lo stesso contenuto in due giorni di fila: stessi numeri e stesse parole chiave.
+  const contenuto = (t) => [...(t.match(/\d+/g) ?? []), ...(t.match(/fiera|carestia|guerra|mercato|braccia/gi) ?? []).map((w) => w.toLowerCase())].sort().join(',');
+  let doppi = 0;
+  for (const s of storie) for (let g = 1; g < s.giorni.length; g++) {
+    const ieri = new Set(s.giorni[g - 1].filter((x) => x.fonte === 'notizie' || x.fonte === 'bandi').map((x) => contenuto(x.t)).filter(Boolean));
+    for (const x of s.giorni[g].filter((q) => q.fonte === 'notizie' || q.fonte === 'bandi')) {
+      if (ieri.has(contenuto(x.t)) && contenuto(x.t)) { if (doppi++ < 5) console.log(`AVVISO RIPETUTO seme ${s.M.seme}, giorno ${g + 1}: ${x.t}`); }
+    }
+  }
+  console.log(`Avvisi con lo stesso contenuto del giorno prima: ${doppi}`);
   const FONTI = ['notizie', 'bandi', 'consigli', 'voci di taverna', 'mercato', 'strada'];
   const righe = [];
   let esito = 0;
@@ -241,7 +258,7 @@ const scheletro = (t, M) => {
     righe.push(r);
     if (fonte === 'in tutto' && n > 1 && r.identiche >= SOGLIE.identicheFraSemi) esito = 1;
     if (fonte === 'in tutto' && r.ripetute >= SOGLIE.ripetuteNellaStoria) esito = 1;
-    if (male.length) esito = 1;
+    if (male.length || doppi) esito = 1;
   }
   if (COMUNI) {
     const conta = new Map();

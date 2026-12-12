@@ -150,14 +150,24 @@ const VOCI = {
     'Il cappellano ha saputo{ dal maestro d\'armi|}: sei pronto. {Vai|Presentati} {dove}, per la veglia d\'armi e l\'investitura.',
     '{Ti mandano a dire|Arriva un messo} dal cappellano: le candele sono pronte {dove}. {Si aspetta solo te|Manca solo il cavaliere}.',
   ],
-  // Il mercato del giorno (Veglia): {pane} e {bende} i prezzi, {borgo} il nome.
-  mercatoDelGiorno: [
-    'Giorno di mercato alla loggia{ di {borgo}|}: pane e formaggio a {pane} oro, bende di lino a {bende}.',
-    'Il banditore del mercato: {pane fresco e formaggio|pane e formaggio di malga} a {pane} oro, {bende di lino pulite|bende di lino} a {bende}{, finché ce n\'è|}.',
-    'Alla loggia{ di {borgo}|} si vende: {pane e formaggio|il pane del forno e il formaggio} a {pane} oro{, le bende di lino a {bende}|, e bende di lino a {bende} per chi si fa male}.',
-    '{Mercato|Banchi aperti} alla loggia: {sono arrivati i carri del contado|il fornaio ha cotto all\'alba|c\'è il formaggio nuovo}. Pane e formaggio a {pane} oro, bende a {bende}.',
-    '{Oggi alla loggia|Dal mercato del borgo}: pane e formaggio {a {pane} oro|per {pane} monete}, bende di lino a {bende}. {Chi arriva tardi trova i banchi vuoti|Il sale è finito|Le mele sono buone}.',
-  ],
+  // I prezzi del mercato del borgo (main.js, avvisaPrezzi): solo quello che cambia (i prezzi di base si leggono al mercato).
+  // {pane} e {bende} i prezzi di oggi, {borgo} il nome.
+  prezzi: {
+    fiera: ['Giorno di fiera{ a {borgo}|}: i prezzi calano, e ai banchi c\'è merce che di solito non si trova. Pane e formaggio a {pane} oro.',
+      '{È arrivata la fiera|Fiera}{ a {borgo}|}: mercanti di fuori, prezzi più bassi e merce rara. Il pane scende a {pane} oro.'],
+    fieraFinita: ['La fiera{ di {borgo}|} è finita: i prezzi tornano quelli di sempre. Pane e formaggio a {pane} oro.',
+      '{I mercanti di fuori se ne sono andati|Finita la fiera}: al mercato{ di {borgo}|} si torna ai prezzi soliti, il pane a {pane} oro.'],
+    carestia: ['Con la carestia{, a {borgo}|} le provviste costano care: pane e formaggio a {pane} oro.',
+      'Il grano manca{ a {borgo}|}: il pane sale a {pane} oro{, e chi ne ha lo tiene stretto|}.'],
+    carestiaFinita: ['La carestia è passata{: a {borgo}|:} il pane torna a {pane} oro.',
+      '{Il grano è tornato|Arriva di nuovo il grano}{ a {borgo}|}: pane e formaggio a {pane} oro.'],
+    guerra: ['Con la guerra{, a {borgo}|} armi, armature e cavalli costano di più{, e il pane sale a {pane} oro|}.',
+      '{La guerra si fa sentire|Tempo di guerra} al mercato{ di {borgo}|}: il ferro costa caro, il pane va a {pane} oro.'],
+    guerraFinita: ['Finita la guerra, al mercato{ di {borgo}|} armi e cavalli tornano ai prezzi di prima.',
+      'La pace si sente anche ai banchi{ di {borgo}|}: il ferro costa meno, il pane torna a {pane} oro.'],
+    cambiati: ['Al mercato{ di {borgo}|} i prezzi sono cambiati: pane e formaggio a {pane} oro, bende di lino a {bende}.'],
+  },
+
   // Si fa sera, fuori dalla Veglia: {posto} il posto migliore del luogo (main.js, consiglioNotte).
   // Per fascia (regola di MISSIONI, 12/12/2026: un momento detto come presente deve essere vero all'ora in cui si legge):
   // pomeriggio (Nona), sera (Vespri, Compieta), notte (Mattutino, Lodi).
