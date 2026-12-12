@@ -594,3 +594,28 @@ Nuovo riferimento del borgo (headless, media di 8 direzioni attorno al cavaliere
 
 In piazza gli edifici pesano circa il triplo: è il caso che il budget del borgo (edifici 2,5 ms) deve coprire. La
 misura GPU dell'utente con il nuovo punto diventa il riferimento.
+
+### Ombre del sole (12/12/2026)
+
+Richiesta dell'utente (dopo il tone mapping): ombre proiettate vere, solo vicino al cavaliere. `main.js`, `OMBRE_SOLE`:
+shadow map del sole (PCF) su un quadrato di 70 m che segue il cavaliere, agganciato alla griglia dei suoi texel;
+mappa da 1024 nella qualità media, 2048 nell'alta, spenta nella bassa (`PRESET_QUALITA.ombre`); si ridisegna una volta
+ogni 2 fotogrammi e solo di giorno. Proiettano edifici, alberi e arbusti ai livelli fino a 40 m, persone, cavallo,
+cavaliere, carri e seguito; ricevono terreno ed edifici. Dentro il quadrato le ombre finte della vegetazione sul terreno
+sfumano via (`uOmbraVera`, terrain.js) e le ombre a disco di cavaliere e cavallo si nascondono. `&ombre=no` le spegne
+per il confronto. Il profilatore per gruppi (F4, secondo giro del percorso) disegna la mappa solo con il primo gruppo:
+lì il costo delle ombre non si legge, si legge nel giro normale.
+
+Misura headless (`&visita&ora=12`, media di 8 direzioni, mappa ridisegnata a ogni disegno; ms di swiftshader, solo
+rapporti; prima = main dopo #624):
+
+| punto | chiamate | triangoli | ms prima → media (1024) → alta (2048) |
+|---|---|---|---|
+| bosco | 99 → 131 | 817 → 841 mila | 157 → 169 → 172 |
+| borgo (piazza) | 166 → 281 | 675 → 934 mila | 126 → 176 → 210 |
+| partenza | 152 → 238 | 695 → 880 mila | 132 → 150 → 155 |
+
+Nel borgo, con la mappa ferma (solo ricevere): 144. Quindi disegno della mappa ~32 e ricezione ~18 su 126: a
+fotogrammi alterni ~+27 %. La mappa costa per gli edifici (uniti per materiale su tutto il borgo: entrano interi anche
+fuori dal quadrato) e per le persone (istanze di tutto il borgo). Riduzioni possibili, da decidere con la misura GPU:
+persone senza ombra (−1/3 della mappa nel borgo), aggiornamento ogni 3 fotogrammi, mappa 1024 anche nell'alta.
