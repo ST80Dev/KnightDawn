@@ -6690,3 +6690,30 @@ Richiesta dell'utente (villaggi rustici): `js/3d/cortili3d.js`, chiamato da vill
 Misure. Node (seme 570549, 4 villaggi): mesh per villaggio 20–21 → 23–26, triangoli +4–15 mila (13–36 mila → 18–51
 mila), animali 11–30. Headless (swiftshader, 8 direzioni), main → ramo: villaggio 99967,37811 chiamate 128,9 → 132,0,
 triangoli 744 → 758 mila; partenza 146,6 → 146,9 e 618 → 620 mila; programmi +1 (animali) +1 (stoffa nei villaggi).
+
+## Due vie a scelta nel viaggio sulla Carta (12/12/2026) — fatto, da provare
+
+Richiesta dell'utente: anche da una strada verso un punto vicino a una strada, il percorso a volte tagliava dritto.
+Ora, scelta la meta, si calcolano e si disegnano due vie (`cercaPercorso`, `opzioni.modo`; costanti in `VIE`):
+- **Per le strade**: sul grafo dei tracciati delle strade (`grafoStrade`) dal vertice più vicino alla partenza a quello
+  più vicino alla meta; i due tratti d'accesso per i campi. Se la via non c'è o supera 2× la distanza + 1 km, si ripiega
+  sul percorso misto di prima (A* sulle celle, con le tratte in barca).
+- **Per i campi**: A* su una griglia fine (125 m, più larga nei viaggi lunghi: al più 500.000 nodi) attorno a partenza
+  e meta. Costo = lunghezza × bioma (campi aperti e strade pari; paludi ×1,6, boschi ×1,3) × (1 + (pendenza/0,25)²) +
+  salita. Oltre pendenza 0,6 non si passa, né fra due nodi né nel posto (ripidità a ±25 m); sulle strade sì. Acqua
+  più profonda di 0,9 m solo dove passa una strada (ponti); i guadi costano 400 m in più; il mare no. Poi la linea si
+  raddrizza dove il tratto dritto non costa più del 3 % in più. Senza via (isole) ripiega sul misto.
+- Tempo, km e Forza di ognuna con le regole di prima (`costiDelPercorso`); la salita dalla griglia fine.
+- Riquadro: le due vie con ore, km e Forza; un clic sceglie (● / ○) e la linea segue quella scelta, l'altra resta
+  disegnata sottile, grigio-blu a tratti lunghi (Carta e minimappa). La scelta resta per i viaggi dopo
+  (`localStorage` `kd.viaViaggio`). Se le due vie quasi coincidono (in media a meno di 80 m l'una dall'altra e tempi entro
+  il 6 %) se ne mostra una sola, con la nota «La via più comoda è la strada».
+- Grafo delle strade corretto: i punti in comune fra più tracciati (incroci a T) si tengono sempre; prima cadevano fra
+  due punti tenuti (uno ogni 20 m) e le strade che ci arrivavano restavano staccate (vale anche per il tracciato del
+  percorso misto).
+- Verifica in Node (semi 570549, 12345, 777; 27 coppie: luoghi a 4–20 km e punti di strada a 2–8 km): «per le strade»
+  scarto medio dal tracciato delle strade 0,1–0,4 m (massimo per viaggio 1–9 m), 2 ripieghi su 27 (giro oltre 2× + 1 km);
+  «per i campi» pendenza massima 0,49 sulla griglia del percorso e 0,59 campionando ogni 25 m (soglia 0,6). Tempi: per le
+  strade 1–45 ms, per i campi 8–106 ms; il grafo delle strade ≈1 s una volta per Carta, fatto al caricamento
+  (`preparaVie`). Browser: riquadro con le due vie, clic sull'altra via → linea, dettagli e scelta salvata cambiano;
+  nessun errore.

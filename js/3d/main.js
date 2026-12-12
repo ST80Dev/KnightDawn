@@ -37,7 +37,7 @@ import { creaAvvisi, SEZIONI, sezioneDi } from './avvisi.js';
 import { creaDiario } from './diario.js';
 import { creaMinimappa } from './minimappa.js';
 import { creaViaggio, creaCammino } from './viaggio.js';
-import { meteDellaCarta, nomeCapo, vistaDallAltura, raggioVista, componenteViaggio, VISTA } from '../mondo/viaggio.js';
+import { meteDellaCarta, nomeCapo, vistaDallAltura, raggioVista, componenteViaggio, VISTA, preparaVie } from '../mondo/viaggio.js';
 import { creaOrizzonteAPezzi } from './orizzonte.js';
 import { creaAcqueScena, creaPonti, suoloStrade, ritagliaStradeNeiPaesi, materialeAcqua, aggiornaAcqua } from './acqua.js';
 import { vicinoAlBordo, trasla } from './blocchi.js';
@@ -5732,6 +5732,7 @@ async function init() {
   collegaNotizie();
   controllaIncarichiAlCaricamento();
   preparaConoscenza();
+  if (carta) preparaVie(carta);           // grafo delle strade per le due vie del viaggio (una volta, ≈1 s, al caricamento)
 
   // Cavallo a piedi: dove sta rispetto al cavaliere (in sella sta sotto di lui, lo dice Knight.inSella).
   const statoCavallo = () => (cavallo && !Knight.inSella && !sella.passaggio
@@ -5874,6 +5875,7 @@ const cartaVista = createCartaVista(document.body, {
     return true;
   },
   percorso: () => camminoCarta.restante ?? viaggio.percorso,
+  percorsoAlt: () => (camminoCarta.attivo ? null : viaggio.percorsoAlt),
   tappe: () => (camminoCarta.attivo ? null : viaggio.tappe),
   onScegli: (c, x, y) => {
     if (!soloInLibera('Il clic sulla Carta che porta lì')) return;
@@ -6151,6 +6153,7 @@ const minimappa = creaMinimappa(document.body, {
   onMeta: (meta, tappa) => viaggio.proponi(meta, tappa),
   onPunto: (x, z, tappa) => { if (!nelMondo()) return false; viaggio.proponi(puntoScelto(x, z), tappa); return true; },
   percorso: () => viaggio.percorso,
+  percorsoAlt: () => viaggio.percorsoAlt,
   tappe: () => viaggio.tappe,
   pianta: () => piantaQui(),
   onVai: (x, z) => {
