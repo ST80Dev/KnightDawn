@@ -1,0 +1,265 @@
+// Knight Dawn — Varietà di voci, consigli e bandi (segnalazione dell'utente, 12/12/2026: «in quattro Storie di prova sempre
+// le stesse notizie, voci e consigli»). Due parti:
+//  1. Voci: il pescaggio dal seme del mondo, senza ripetere una frase finché la sua lista non è finita (borse), e la
+//     composizione dei modelli: {a|b|c} è una scelta fra pezzi, {nome} un valore del mondo (borgo, villaggio, signore,
+//     casata, direzione, cammino…). Un modello con un pezzo vuoto ({, di sera|}) può anche non dire nulla.
+//  2. VOCI: i testi. Voci di taverna fatte di pezzi (chi le dice, che cosa, dove, con i luoghi veri vicini), i bandi, il
+//     mercato del giorno, la sera e la fame, e le varianti dei consigli della Veglia (events_veglia.js, vegliaConsigli).
+// I consigli e i bandi cambiano parole fra un giorno e l'altro ma restano gli stessi per tutto il giorno (Voci.fissa).
+// Le battute del mercato stanno in js/data/mercato.js, quelle per strada in js/3d/carri3d.js (BATTUTE), le spiegazioni
+// della prima volta in js/data/guida.js: usano tutte questo pescaggio. Misura: tools/verifica_voci.js.
+// NIENTE contenuti degli incarichi qui (docs/MISSIONI.md è nascosto all'utente).
+// Script classico, senza grafica né DOM: main.js lo legge come globale (Voci).
+
+const Voci = {
+  seme: 0,
+  n: 0,                 // quante scelte libere si sono fatte (il filo del caso)
+  borse: {},            // chiave → { giro, i, len }: dove si è arrivati in ogni lista
+
+  /** Nuovo mondo (o partita caricata senza stato): il seme del mondo. */
+  reset(seme) { this.seme = (seme >>> 0) || 1; this.n = 0; this.borse = {}; this.chi = null; },
+
+  _h(...xs) {
+    let h = 2166136261 ^ this.seme;
+    for (const c of xs.join('\u0001')) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+    h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+    return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+  },
+  /** Il prossimo numero del filo (in [0, 1)). */
+  caso() { return this._h('caso', ++this.n); },
+  /** Un filo a parte, sempre uguale per la stessa chiave (per le frasi che restano tutto il giorno). */
+  filo(...chiave) { let i = 0; return () => this._h('filo', ...chiave, ++i); },
+
+  /**
+   * Una voce di `lista` per `chiave`: tutte una volta, in un ordine che dipende dal seme, poi da capo in un altro ordine
+   * (e mai la stessa due volte di fila). La lista può cambiare lunghezza: si ricomincia.
+   */
+  pesca(chiave, lista) {
+    if (!lista?.length) return null;
+    if (lista.length === 1) return lista[0];
+    let b = this.borse[chiave];
+    if (!b || b.len !== lista.length) b = this.borse[chiave] = { giro: 0, i: 0, len: lista.length };
+    if (b.i >= b.len) { b.giro++; b.i = 0; }
+    const ordine = this._ordine(chiave, b.giro, b.len);
+    if (b.i === 0 && b.giro > 0 && ordine[0] === this._ordine(chiave, b.giro - 1, b.len)[b.len - 1]) [ordine[0], ordine[1]] = [ordine[1], ordine[0]];
+    return lista[ordine[b.i++]];
+  },
+  _ordine(chiave, giro, n) {
+    const o = Array.from({ length: n }, (_, i) => i);
+    for (let i = n - 1; i > 0; i--) { const k = Math.floor(this._h('ordine', chiave, giro, i) * (i + 1)); [o[i], o[k]] = [o[k], o[i]]; }
+    return o;
+  },
+  /** Una voce di `lista` fissa per la chiave (stesso giorno, stessa frase). */
+  fissa(lista, ...chiave) { return lista?.length ? lista[Math.floor(this._h('fissa', ...chiave) * lista.length)] : null; },
+
+  /**
+   * Il modello `t` con i valori `v` ({nome}; con la maiuscola, {Nome}, il valore comincia maiuscolo) e le scelte {a|b}
+   * prese dal filo `r` (di solito quello libero). Un valore che manca toglie la scelta che lo contiene, se ce n'è un'altra.
+   */
+  componi(t, v = {}, r = () => this.caso()) {
+    if (!t) return t;
+    let s = t.replace(/\{(\w+)\}/g, (m, k) => {
+      const x = v[k.toLowerCase()];
+      if (x == null || x === '') return '\u0000';
+      return k[0] === k[0].toUpperCase() && k[0] !== k[0].toLowerCase() ? String(x).charAt(0).toUpperCase() + String(x).slice(1) : String(x);
+    });
+    for (let giri = 0; giri < 4 && /\{[^{}]*\|[^{}]*\}/.test(s); giri++) {
+      s = s.replace(/\{([^{}]*\|[^{}]*)\}/g, (m, alt) => {
+        const tutte = alt.split('|'), buone = tutte.filter((a) => !a.includes('\u0000'));
+        const l = buone.length ? buone : tutte;
+        return l[Math.floor(r() * l.length)];
+      });
+    }
+    return s.replace(/\u0000/g, '').replace(/ {2,}/g, ' ').replace(/ ([,.:;!?»])/g, '$1').replace(/«\s+/g, '«');
+  },
+  /** Il modello si può dire con questi valori? (ogni {nome} fuori dalle scelte {a|b} deve esserci). */
+  puo(t, v = {}) {
+    let s = t.replace(/\{(\w+)\}/g, '\u0001$1\u0002');
+    for (let i = 0; i < 4; i++) s = s.replace(/\{[^{}]*\}/g, '');
+    return [...s.matchAll(/\u0001(\w+)\u0002/g)].every((m) => { const x = v[m[1].toLowerCase()]; return x != null && x !== ''; });
+  },
+  /** pesca + componi. */
+  di(chiave, lista, v) { return this.componi(this.pesca(chiave, lista), v); },
+  /** fissa + componi con un filo fisso: la stessa frase per la stessa chiave. */
+  fissaComposta(lista, v, ...chiave) { return this.componi(this.fissa(lista, ...chiave), v, this.filo(...chiave)); },
+
+  chi: null,            // di quale mondo e partita è questo stato (main.js, assicuraVoci)
+  toJSON() { return { seme: this.seme, n: this.n, borse: this.borse, chi: this.chi }; },
+  /** Stato salvato; senza (salvataggi di prima) si ricomincia al primo uso (main.js, assicuraVoci). */
+  fromJSON(o) {
+    if (o && typeof o === 'object' && o.borse && typeof o.borse === 'object') {
+      this.seme = o.seme >>> 0 || 1; this.n = +o.n || 0; this.borse = o.borse; this.chi = typeof o.chi === 'string' ? o.chi : null;
+    } else { this.reset(1); this.chi = null; }
+  },
+};
+
+// ─── I testi ──────────────────────────────────────────────────────────────────────────────────────────────────────
+// Valori che main.js passa (quando ci sono): borgo (il nome del borgo di partenza o del luogo), villaggio (un villaggio
+// vicino col nome), luogo (un altro borgo), dove e quanto (direzione e cammino di quel luogo), casata, soprannome,
+// signore, rivale. Un modello che nomina un valore che non c'è non si usa (VOCI_TAVERNA) o perde quel pezzo.
+const VOCI = {
+  // Voci raccolte servendo in taverna (Veglia): sostituiscono le sei frasi fisse di prima. «sito»: un luogo curioso vicino
+  // (rovine, grotte, eremi…) con nome o senza; «dove» e «quanto» sono i suoi.
+  taverna: [
+    '{Un mercante di passaggio|Un carrettiere|Un venditore di sale} giura di aver visto {lupi grossi come vitelli|un branco di lupi|tracce di orso} {dove}, {quanto}.',
+    'I pastori {di {villaggio}|delle colline|dell\'altopiano} lamentano capi spariti; {nessuno ha trovato le carcasse|del sangue sì, delle carcasse niente|il cane non ha abbaiato}.',
+    '{Si dice|Dicono|Ha detto un frate} che {dove}, {quanto}, ci sia {sito}: {qualcuno ci è stato e non ne parla|di notte si vedono lumi|le bestie non ci vogliono passare}.',
+    'Al guado {verso {villaggio}|sotto il borgo|grande} chiedono un pedaggio nuovo, e nessuno sa {a nome di chi|chi lo abbia deciso|dove finiscano le monete}.',
+    'Il {signore|castellano} cerca braccia armate: {chi sa tenere una lancia avrà paga|paga in monete, non in promesse|si presentino al palazzo}{, dice {signore}|}.',
+    '{Dicono|Le donne del lavatoio dicono} che l\'eremita {del bosco|della valle|che vive {dove}} sappia guarire le febbri con le erbe{, e che non chieda niente|, ma solo a chi crede|}.',
+    'Il mugnaio {di {villaggio}|del fiume} ha {visto|sentito} {uomini armati passare di notte|carri senza lumi sulla strada|qualcuno rubare la farina}{, e non ha detto niente al signore|. Giura sulla mola|}.',
+    '{La figlia|La nipote|La serva} del {fabbro|fornaio|castellano} {si sposa|ha promesso la mano} a {un soldato di passaggio|un mercante forestiero|un ragazzo di {villaggio}}. {Nessuno è contento|Il padre non lo sa ancora|Tutto il borgo ne parla}.',
+    'A {luogo} {il grano costa il doppio|non vendono più ferro ai forestieri|hanno chiuso le porte di notte}{, dice chi ci è stato|, da una settimana|}.',
+    '{Un soldato ubriaco|Un fante senza paga|Un vecchio arciere} racconta che {la {rivale}|il signore di {luogo}} {compra cavalli|conta le lance|manda spie} {da settimane|sui confini|più del solito}.',
+    'Sulla strada per {luogo} {hanno trovato un carro rovesciato|è sparito un mercante con tutto il carico|i briganti fermano chi viaggia solo}{, {quanto} da qui|}.',
+    '{Si racconta|Si dice|Un pellegrino giura} che {nelle rovine|in una grotta|in una torre vuota} {dove} {sia sepolto un tesoro|abiti qualcuno che non vuole visite|si senta cantare di notte}.',
+    'Il {signore|castellano} {di {borgo}|} vuole {rifare le mura|una torre nuova|il ponte di pietra}, e {cerca muratori|alza la gabella|manda a chiamare scalpellini da lontano}.',
+    '{I frati|Il priore} {di un monastero {dove}|del monastero vicino} {danno pane a chi lavora l\'orto|cercano chi porti lettere|curano anche i forestieri}{, si dice|, per carità|}.',
+    'Un {cacciatore|carbonaio|boscaiolo} {di {villaggio}|} giura che {dove}, nel bosco, {qualcosa ha spezzato i rami fino all\'altezza di un uomo a cavallo|le trappole si trovano vuote e aperte|si sentono corni che non sono di nessuno}.',
+    '{Hanno impiccato|Hanno messo alla gogna|Hanno frustato} {un ladro di cavalli|un falsario|un bracconiere} {a {luogo}|sulla piazza del borgo}{, e la folla rideva|, e lui giurava di essere innocente|}.',
+    'Dicono che {la {casata}|il signore {signore}} {abbia debiti con i mercanti di {luogo}|cerchi moglie per il figlio|non dorma più tranquillo}{. Ma sono cose di palazzo|, e chi lo dice non lo ripete due volte|}.',
+    '{Al mulino|Al pozzo|Al forno} {si dice|si giura} che {l\'acqua del fiume sia calata come mai|la neve tarderà|il raccolto sarà scarso}{, e i vecchi scuotono la testa|. Si vedrà|}.',
+    'Un {menestrello|giullare|cantastorie} {passato di qui|arrivato da {luogo}} canta di {un cavaliere senza nome|una dama rapita|un drago che nessuno ha visto} {e si fa pagare in vino|, e la gente ci crede|, e la storia cambia ogni sera}.',
+    '{Una vedova|Un mercante di stoffe|Un contadino} {di {villaggio}|} cerca {qualcuno che sappia leggere|un uomo forte per qualche giorno|chi ritrovi una vacca scappata}{, e paga poco|, e paga bene|}.',
+    '{Si dice|Dicono} che {dove}, {quanto}, {ci sia una capanna di pastori dove danno latte a chi passa|ci sia un ponte che crolla|la strada sia allagata dopo la pioggia}.',
+    '{I gabellieri|Le guardie della porta} {contano ogni sacco|vogliono una moneta in più|frugano i carri dei forestieri}{, per ordine del signore|, da quando c\'è stata quella rissa|}.',
+  ],
+  // Come si chiama un luogo curioso nelle voci ({sito}): per tipo, con il nome se l'ha ({nome}).
+  siti: {
+    rovina: ['delle rovine antiche', 'le rovine di {nome}', 'quel che resta di un castello'], grotta: ['una grotta', 'una grotta profonda'],
+    eremo: ['un eremo', 'la cella di un eremita'], fantastico: ['un posto dove non va nessuno', 'un cerchio di pietre'],
+    accampamento: ['gente accampata nel bosco', 'un accampamento senza bandiere'], abbandonato: ['un villaggio vuoto', 'case abbandonate'],
+    monastero: ['il monastero di {nome}', 'un monastero'], ospizio: ['un ospizio', 'l\'ospizio del valico'], mulino: ['un mulino', 'un vecchio mulino'],
+    capanna: ['una capanna di pastori'], villaggio: ['il villaggio di {nome}', 'un villaggio'],
+  },
+  // Chi era seduto vicino quando la voce è girata (la fonte del foglio).
+  tavernaFonte: ['sentito in taverna', 'detto a un tavolo della taverna', 'sentito servendo ai tavoli', 'detto davanti al fuoco della taverna'],
+
+  // Il bando d'inizio della Veglia: {lavori} i luoghi che cercano braccia (vegliaBando), {borgo} il nome del borgo.
+  bando: [
+    'Il castellano fa sapere: {lavori} cercano braccia. Si paga a sera.',
+    'Bando del castellano{ di {borgo}|}: {lavori} cercano braccia{ giovani| buone|}. La paga è a sera, a lavoro finito.',
+    'Si fa sapere a chi cerca lavoro: {lavori} {hanno bisogno di braccia|cercano chi non ha paura di faticare}. Si paga a sera{, in monete sonanti|}.',
+    '{Per ordine del castellano|Dal castellano}: {lavori} cercano {garzoni|braccia}. {Paga a sera|Chi lavora mangia, e la sera si paga}.',
+    'Alla porta è appeso il bando{ del castellano| di {borgo}}: {lavori} cercano braccia. A sera, la paga.',
+  ],
+  // Il cappellano chiama all'investitura ({dove}: alla cappella del castello, alla chiesa del borgo…).
+  pronto: [
+    'Il cappellano ti manda a dire: hai tutto ciò che serve. Presentati {dove} per l\'investitura.',
+    'Un chierico ti cerca{ per il borgo|}: il cappellano ti aspetta {dove}. {È tempo della veglia d\'armi|Hai quanto serve per gli speroni}.',
+    'Il cappellano ha saputo{ dal maestro d\'armi|}: sei pronto. {Vai|Presentati} {dove}, per la veglia d\'armi e l\'investitura.',
+    '{Ti mandano a dire|Arriva un messo} dal cappellano: le candele sono pronte {dove}. {Si aspetta solo te|Manca solo il cavaliere}.',
+  ],
+  // Il mercato del giorno (Veglia): {pane} e {bende} i prezzi, {borgo} il nome.
+  mercatoDelGiorno: [
+    'Giorno di mercato alla loggia{ di {borgo}|}: pane e formaggio a {pane} oro, bende di lino a {bende}.',
+    'Il banditore del mercato: {pane fresco e formaggio|pane e formaggio di malga} a {pane} oro, {bende di lino pulite|bende di lino} a {bende}{, finché ce n\'è|}.',
+    'Alla loggia{ di {borgo}|} si vende: {pane e formaggio|il pane del forno e il formaggio} a {pane} oro{, le bende di lino a {bende}|, e bende di lino a {bende} per chi si fa male}.',
+    '{Mercato|Banchi aperti} alla loggia: {sono arrivati i carri del contado|il fornaio ha cotto all\'alba|c\'è il formaggio nuovo}. Pane e formaggio a {pane} oro, bende a {bende}.',
+    '{Oggi alla loggia|Dal mercato del borgo}: pane e formaggio {a {pane} oro|per {pane} monete}, bende di lino a {bende}. {Chi arriva tardi trova i banchi vuoti|Il sale è finito|Le mele sono buone}.',
+  ],
+  // Si fa sera, fuori dalla Veglia: {posto} il posto migliore del luogo (main.js, consiglioNotte).
+  // Per fascia (regola di MISSIONI, 12/12/2026: un momento detto come presente deve essere vero all'ora in cui si legge):
+  // pomeriggio (Nona), sera (Vespri, Compieta), notte (Mattutino, Lodi).
+  notte: {
+    pomeriggio: ['Si cerca un tetto per la notte. {posto}: da Vespri.', '{Meglio pensarci per tempo|Prima che sia tardi}: dove si dorme? {posto}, da Vespri.',
+      '{Per la notte|Per dormire}{, a {borgo}|}: {posto}. Da Vespri.'],
+    sera: ['Si cerca un tetto per la notte. {posto}: da Vespri.', 'Il sole cala{ su {borgo}|}. {posto}: da Vespri.',
+      '{Viene sera|Le ombre si allungano}: meglio pensare a dove dormire. {posto}, da Vespri.',
+      'Fra poco sarà buio{, cavaliere|}. {posto}: da Vespri{, e conviene non arrivare tardi|}.'],
+    notte: ['Si cerca un tetto per la notte. {posto}: da Vespri.', '{È notte fonda|È buio pesto}{ su {borgo}|}: {posto}, se c\'è ancora posto.',
+      '{A quest\'ora|Col buio} {si dorme|si cerca un giaciglio}. {posto}{, se bussi|}.'],
+  },
+
+  fame: {
+    stremato: ['Sei stremato dalla fame: la Forza è dimezzata e i lavori pesanti non li reggi. Mangia, subito.',
+      'La fame ti piega: la Forza è dimezzata e un lavoro pesante non lo reggi. {Mangia, subito|Prima di tutto, mangiare}.'],
+    affamato: ['Tre giorni senza un pasto: le forze calano. Domani sarà peggio.',
+      'Sono tre giorni che non mangi{ come si deve|}: le forze calano, e domani sarà peggio.'],
+    digiuno: ['Ieri non hai mangiato. Un giorno o due si reggono; il terzo no.',
+      'Ieri niente pasto. {Un giorno o due si reggono|Si regge, per un giorno o due}; il terzo no.'],
+  },
+
+  // Consigli della Veglia (events_veglia.js, vegliaConsigli): stesso senso, parole diverse; uno al giorno per chiave.
+  // Valori: dove (l'edificio con la preposizione: «alla stalla del borgo»), della (la stalla: «della stalla del borgo»),
+  // casa (cappella o chiesa), oro (la somma per l'investitura), lavori (i luoghi del contado).
+  consigli: {
+    feritoCura: ['Chi è ferito va {dove}: là si cuciono ferite fino a Nona.',
+      '{Con quelle ferite|Ferito così|Con quel sangue addosso} si va {dove}{, senza aspettare|}: si cuciono ferite fino a Nona.',
+      'Le ferite vanno {cucite|pulite e cucite}, e {dove} lo fanno fino a Nona. {Dopo, si aspetta domani|Non aspettare|Non fare il coraggioso}.',
+      '«Sanguini come {un vitello|un maiale al macello}{, ragazzo|, garzone|}.» {Dove}, fino a Nona, c\'è chi ti cuce.',
+      '{Una ferita aperta|Un taglio non curato} {fa più danni di una spada|si gonfia in una notte}: {dove} {si cuce fino a Nona|ti curano fino a Nona}.'],
+    feritoRiposo: ['Chi è ferito si riposa: una notte di sonno cura più del vino.',
+      'Ferito{ così| come sei|}, si dorme: {una notte di sonno|un buon sonno|il sonno} cura più {del vino|delle erbe|di ogni unguento}.',
+      '«Le ferite si chiudono dormendo{, non bevendo|, non lavorando|}.» {Stanotte, un tetto|Stanotte, riposo|Prima di tutto, dormire}.',
+      '{Con quelle ferite|Ferito}, {la cosa migliore è un giaciglio|serve un giaciglio} e {una notte intera|tante ore} di sonno.'],
+    fameOste: ['«Stomaco vuoto non regge la lancia. Una minestra, una moneta.»',
+      '«{Hai la faccia|Hai l\'aria|Hai gli occhi} di chi non ha mangiato. {Una minestra calda|Una scodella di zuppa}, una moneta{, e torni uomo|, e torni in piedi|}.»',
+      '«Una scodella di minestra costa una moneta{, ragazzo|, garzone|}. {La fame costa di più|Il digiuno costa di più|Svenire costa di più}.»',
+      '«{Siediti|Fermati|Entra}, garzone: {pane e minestra|minestra e pane|zuppa di fave}, una moneta. {A pancia vuota non si lavora|Chi non mangia non lavora|A pancia vuota non si regge}.»',
+      'L\'oste {ti chiama dalla porta|ti fa cenno|ti guarda passare}: «{Fumante|Calda|Appena fatta}, la minestra. Una moneta{, e ti siedi|}.»'],
+    fameLoggia: ['Stomaco vuoto non regge la lancia: {dove} il pane costa una moneta.',
+      '{Una pagnotta|Un pezzo di pane|Pane e cacio} {dove} costa una moneta, e {a pancia vuota non si lavora|riempie lo stomaco|toglie la fame}.',
+      '{Hai fame|Lo stomaco brontola|Non hai mangiato}: {dove} il pane costa una moneta{, e c\'è anche il formaggio|}.',
+      '{A pancia vuota|Senza mangiare} {le braccia non reggono|non si va lontano}: {dove} il pane costa una moneta.'],
+    seraTavernaStalla: ['La taverna chiude a Vespri; il fienile {della} non chiede moneta.',
+      'A Vespri la taverna chiude. Per dormire, il fienile {della}{ è caldo e| è asciutto e|} non chiede moneta.',
+      '{Per la notte|Per dormire|Quanto al dormire}: la taverna chiude a Vespri, e il fienile {della} non costa niente.',
+      '{Per la notte|Per dormire}: {un letto in taverna, finché è aperta, fino a Vespri|la taverna, che chiude a Vespri}, o {la paglia|il fieno} {della}, {gratis|che non costa niente}.',
+      '{La taverna sbarra la porta a Vespri|A Vespri l\'oste chiude}. {Il fienile {della}|La paglia {della}} {è sempre aperto|non si paga}{, per chi è del borgo|}.'],
+    seraStalla: ['Il fienile {della} non chiede moneta, per dormire.',
+      'Per la notte c\'è il fienile {della}: {paglia e niente moneta|caldo, e gratis|un tetto, e non si paga}.',
+      '{Per la notte|Per dormire|Quanto al dormire}: nel fienile {della} si dorme senza pagare.',
+      '{Un giaciglio di paglia|Un posto nel fieno} {della}: {non chiede moneta|chi è del borgo non paga}{, e le bestie scaldano|}.'],
+    seraTaverna: ['La taverna chiude a Vespri: chi dorme fuori, dorme al freddo.',
+      'A Vespri la taverna sbarra la porta: {chi resta fuori dorme al freddo|fuori, la notte è fredda|chi arriva tardi resta fuori}.',
+      'La taverna chiude a Vespri{, e fuori fa freddo|, e la notte è lunga|}: {meglio pensarci prima|chi resta fuori, resta fuori}.',
+      '{Un letto|Una stanza} in taverna, {finché è aperta|prima di Vespri}: {dopo, si dorme al freddo|chi tarda dorme fuori}.'],
+    stanco: ['«Braccio stanco, lama storta. Prima il fieno, poi la spada.»',
+      '«{Braccio stanco, lama storta|Con le braccia molli non si para niente|Chi è stanco sbaglia il colpo}. {Prima il fieno, poi la spada|Riposa, poi torna|Prima dormi, poi combatti}.»',
+      '«Stanco come sei, {la spada ti cade di mano|non pari nemmeno un bastone}. {Dormi|Riposati|Siediti un poco}, poi ne riparliamo.»',
+      'Il maestro ti guarda le braccia: «{Tremano|Non reggono più}. {Oggi basta|Basta fatica, per oggi}{, garzone|}.»'],
+    maestroLavoro: ['Il maestro d\'armi non insegna gratis, ma {dove} cercano braccia.',
+      'Le lezioni del maestro d\'armi si pagano{, e tu hai le tasche vuote|, e tu non hai un soldo|}. {Dove} cercano braccia.',
+      '{Per pagare il maestro|Senza monete il maestro non insegna|Il maestro vuole monete}: {dove} si lavora e si paga a sera.',
+      '«Prima le monete, poi la spada{, ragazzo|, garzone|}», dice il maestro. {Dove} cercano braccia.',
+      '{Tasche vuote|Niente monete}, niente lezioni. {Dove} {c\'è lavoro|cercano chi fatica}{, e si paga a sera|}.'],
+    maestroLavoroNessuno: ['Il maestro d\'armi non insegna gratis: prima si lavora, poi si impara.',
+      '{Prima si lavora, poi si impara|Prima la fatica, poi la scherma|Prima le monete, poi la spada}: il maestro d\'armi non insegna gratis.',
+      '«Le lezioni si pagano», dice il maestro. {Trova lavoro|Lavora|Va\' a guadagnarti qualcosa}, poi torna.',
+      'Il maestro d\'armi {non fa credito|non insegna per amore}: {nel borgo si trova lavoro|chi cerca lavoro lo trova}{, a giornata|}.'],
+    maestroPaga: ['«Chi paga impara; chi non paga guarda.» Si comincia con la luce.',
+      '«{Hai le monete? Allora si comincia|Chi paga impara|Monete in mano, spada in mano}», dice il maestro{ d\'armi|}. {Si comincia con la luce|Di mattina, in sala|All\'alba, in cortile}.',
+      'Il maestro d\'armi {ti ha visto le monete|sa che puoi pagare|ha sentito le tue monete}: {«Domattina, in sala.»|si comincia con la luce|ti aspetta in sala}.',
+      '{La sala d\'armi|Il cortile del maestro} {ti aspetta|è aperta}{ di mattina|}: {chi paga impara|una lezione, due monete}.'],
+    maestroLezioni: ['Il maestro conta le lezioni su una mano, e le vuole tutte e tre.',
+      'Il maestro {vuole tre lezioni|conta fino a tre|non ne fa grazia}{, non una di meno|, e non fa sconti|}{: tre, per uno scudiero|}.',
+      '«Tre lezioni{, garzone|, ragazzo|}. Poi vedremo se sei uno scudiero.» {Il maestro non ne fa grazia|Lo dice senza sorridere|E torna a lucidare la spada}.',
+      '{Una lezione non fa uno scudiero|Mezza scherma non serve a niente}: il maestro {le vuole tutte e tre|ne vuole tre}.'],
+    signoreBestie: ['Il signore cerca scudieri che tengano testa alle bestie delle colline.',
+      'Il signore{ {signore}|} vuole scudieri che {tengano testa alle bestie delle colline|sappiano battersi con lupi e cinghiali|abbiano già visto il sangue}.',
+      '{Bando del signore|Dal palazzo|Si dice al castello}: servono scudieri che abbiano già affrontato {le bestie delle colline|una bestia fuori dalle mura}.',
+      '«{Uno scudiero che non ha mai combattuto|Chi non ha mai visto una bestia da vicino} non {vale niente|serve al signore}.» {Fuori dalle mura|Sulle colline} non mancano.'],
+    cappellanoContado: ['«Chi chiede gli speroni deve avere un nome anche fuori dalle mura. Chi ti conosce, nei villaggi?»',
+      '«Gli speroni si danno a chi è conosciuto anche {nel contado|fuori dalle mura}{, ragazzo|, figliolo|}. {Nei villaggi, chi sa il tuo nome?|Chi ti conosce, nei villaggi?}»',
+      '«{Nel borgo ti conoscono|Qui sanno chi sei|Al borgo hai un nome}. Ma nei villaggi? {Un cavaliere ha un nome anche fuori dalle mura|Un cavaliere si conosce anche lontano}.»',
+      'Il cappellano {scuote la testa|ti trattiene}: «{Fatti conoscere nel contado|Lavora nei villaggi}{, prima|}. {Poi parleremo di speroni|Gli speroni aspettano}.»'],
+    cappellanoOro: ['«La veglia d\'armi si paga in cera e in monete: {oro}, non una di meno.»',
+      '«{Cera, olio e la benedizione|Candele e benedizione|L\'olio santo e la cera}{ non sono gratis| costano|}: {oro} monete, non una di meno.»',
+      '«Per la veglia d\'armi servono {oro} monete{, figliolo|, ragazzo|}. {La cera costa|Le candele non crescono sugli alberi}.»',
+      'Il cappellano {conta sulle dita|ti ricorda}: {«{oro} monete per la veglia.»|{oro} monete, per la cera e la benedizione}{ Non una di meno|}.'],
+    cappellanoCandele: ['Le candele {casa} sono accese. Si aspetta qualcuno.',
+      '{Nella|Dentro la} {casaNome} le candele sono accese{ da ieri| da ore|}. {Si aspetta qualcuno|Manca solo chi deve vegliare}.',
+      'Le candele {casa} {bruciano|sono accese|aspettano}: {il cappellano aspetta|tutto è pronto|manca il cavaliere}.',
+      '{Odore di cera|Luce di candele} {dalla porta {casa}|dalla {casaNome}}: {qualcuno deve vegliare stanotte|la veglia è pronta}.'],
+    contado: ['Cercano braccia a giornata {lavori}: pagano meglio del borgo.',
+      '{Fuori dalle mura|Nel contado} cercano braccia: {lavori}. {Pagano meglio del borgo|Si paga più che in borgo}{, e ti conosceranno|, e si fa un nome|}.',
+      '{Chi vuole un nome nel contado|Per farsi conoscere fuori} va {lavori}: {cercano braccia a giornata|c\'è lavoro a giornata}.',
+      '{Lavoro a giornata|Braccia cercate} {lavori}{: là ti vedranno lavorare|, e la gente si ricorderà di te|}{, e la paga è buona|}.'],
+    paneLoggia: ['{Dove} il pane costa una moneta, e dura più di una promessa.',
+      '{Dove} {una pagnotta|il pane|pane e formaggio} costa una moneta{, e riempie lo stomaco|, e dura più di una promessa|}.',
+      '{Una moneta|Poco}, {dove}, per {una pagnotta|il pane del giorno}: {la fame non aspetta|meglio averla nella bisaccia}.'],
+  },
+};
+
+if (typeof module !== 'undefined') module.exports = { Voci, VOCI };

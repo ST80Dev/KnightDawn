@@ -1196,7 +1196,8 @@ function consiglioNotte() {
     ['dormitorio', 'Ospitalità dai frati'], ['stalla', 'Il fienile della stalla, per poco'], ['chiesa', info.sito ? 'Il prete della pieve trova un tetto a chi lo chiede' : null],
     ['cappella', info.sito ? 'Il prete trova un tetto a chi lo chiede' : null]];
   const s = scelte.find(([t, frase]) => frase && tipi.has(t));
-  return s ? { peso: 75, chi: 'Si fa sera', testo: `Si cerca un tetto per la notte. ${s[1]}: da Vespri.` } : null;
+  return s ? { peso: 75, chi: 'Si fa sera', testo: Voci.fissaComposta(VOCI.notte[fasciaVoci()], { posto: s[1], borgo: info.sito ? null : valoriVoci(x, z).borgo },
+    'notte', info.id, giornoDiGioco()) } : null;
 }
 
 // ─── Racconto delle azioni e meridiana (richiesta dell'utente, novembre 2026) ─────
@@ -1398,29 +1399,77 @@ function righeMercato(info) {
   if (guerraDelLuogo(info)) r.push('Con la guerra, armi, armature e cavalli costano di più.');
   return r;
 }
-/** Una frase per chi sta al mercato, mai fra le ultime dette nello stesso luogo. */
+// ─── Varietà di voci, consigli e bandi (js/data/voci.js; segnalazione dell'utente, 12/12/2026) ────────────────────────
+// Il pescaggio dipende dal seme del mondo e dalla partita (due Storie sullo stesso mondo non sentono le stesse frasi) e
+// si salva con la partita (Save: voci). I valori dei modelli sono i nomi veri dei dintorni.
+function assicuraVoci() {
+  if (typeof Voci === 'undefined') return;
+  const chi = `${carta?.seme ?? 0}:${Save.partita ?? ''}`;
+  if (Voci.chi === chi) return;                        // già pronto, o lo stato caricato col salvataggio
+  Voci.reset([...chi].reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0);
+  Voci.chi = chi;
+}
+/** La fascia del giorno per le frasi che dicono un momento come presente (FASCE_ORA, js/data/events_veglia.js). */
+const fasciaVoci = () => { const i = Calendar.indiceNelGiorno(); return i <= 3 ? 'pomeriggio' : i <= 5 ? 'sera' : 'notte'; };
+const VOCI_SITI = ['rovina', 'grotta', 'eremo', 'fantastico', 'accampamento', 'abbandonato', 'monastero', 'ospizio', 'mulino'];
+/**
+ * I valori per i modelli intorno al punto (di solito il cavaliere): borgo (il luogo più vicino), luogo (un altro borgo,
+ * col nome intero), villaggio (un villaggio vicino col nome), sito, dove, quanto (un luogo curioso vicino), casata,
+ * signore e rivale (chi comanda qui e il suo primo rivale). Vicini e siti si pescano: non sempre gli stessi.
+ */
+function valoriVoci(x, z) {
+  assicuraVoci();
+  if (!carta) return {};
+  if (x == null || z == null) { if (!knight || !scenaAttuale) return {}; x = scenaAttuale.cx + knight.stato.x; z = scenaAttuale.cz + knight.stato.z; }
+  const dirDa = (tx, tz) => DIREZIONI[Math.round(((Math.atan2(tx - x, -(tz - z)) / (Math.PI * 2)) * 8 + 8)) % 8];
+  const vicini = (lista, entro, min = 0) => lista.map((q) => ({ q, d: Math.hypot(q.x - x, q.z - z) })).filter((c) => c.d < entro && c.d >= min).sort((a, b) => a.d - b.d);
+  const zona = `${Math.round(x / 4000)},${Math.round(z / 4000)}`;
+  const v = {};
+  const luoghi = vicini(carta.luoghi ?? [], Infinity);
+  if (luoghi[0]) v.borgo = luoghi[0].q.nome;
+  const altro = Voci.pesca('vicino.luogo.' + zona, luoghi.slice(1, 5));
+  if (altro) v.luogo = nomeCompleto(altro.q);
+  const villaggio = Voci.pesca('vicino.villaggio.' + zona, vicini((carta.siti ?? []).filter((q) => q.tipo === 'villaggio' && q.nome), 9000, 300).slice(0, 5));
+  if (villaggio) v.villaggio = villaggio.q.nome;
+  const sito = Voci.pesca('vicino.sito.' + zona, vicini((carta.siti ?? []).filter((q) => VOCI_SITI.includes(q.tipo)), 9000, 500).slice(0, 6));
+  if (sito) {
+    const modi = VOCI.siti[sito.q.tipo] ?? ['un posto'];
+    v.sito = Voci.componi(Voci.fissa(modi.filter((t) => sito.q.nome || !t.includes('{nome}')), 'sito', sito.q.id), { nome: sito.q.nome });
+    v.dove = dirDa(sito.q.x, sito.q.z); v.quanto = cammino(sito.d);
+  }
+  const c = casate?.casataDi?.(x, z);
+  if (c) {
+    v.casata = c.nome; v.signore = c.signore?.nome;
+    const r = casate.rivali?.(c.id)?.[0];
+    if (r != null) v.rivale = casate.perId.get(r)?.nome;
+  }
+  return v;
+}
+
+/**
+ * Una frase per chi sta al mercato (js/data/mercato.js): dal seme della partita, senza ripetere finché la lista non è
+ * finita (Voci.pesca, una borsa per luogo e ruolo), composta con i nomi veri del luogo (valoriVoci).
+ */
 function fraseMercato(p, info) {
-  const F = MERCATO.frasi, ora = Calendar.indiceNelGiorno();
+  const F = MERCATO.frasi, ora = Calendar.indiceNelGiorno(), v = valoriVoci(info?.x, info?.z);
   const lista = [...(p.mercato === 'banco' ? F.banco[p.merce] ?? F.banco.frutta : p.mercato === 'cliente' ? F.cliente
     : p.mercato === 'loggia' ? [...F.loggia, ...F.giro] : F.giro)];
   lista.push(...(ora <= 1 ? F.ora.mattina : ora <= 3 ? F.ora.mezzogiorno : F.ora.sera), ...(F.parte[Calendar.parte] ?? []));
   const g = guerraDelLuogo(info);
-  if (g) { const nemico = casate?.perId.get(g.contro)?.nome ?? 'nemica'; lista.push(...F.guerra.map((t) => t.replace(/\{nemico\}/g, nemico))); }
+  if (g) { v.nemico = casate?.perId.get(g.contro)?.nome ?? 'nemica'; lista.push(...F.guerra); }
   if (carestiaVicina(info)) lista.push(...F.carestia, ...F.carestia);
   if (giornoDiFiera(info)) lista.push(...F.fiera, ...F.fiera);
-  const dette = _frasiMercato.get(info?.id ?? '') ?? [];
-  const nuove = lista.filter((t) => !dette.includes(t));
-  const t = aCaso(nuove.length ? nuove : lista);
-  dette.push(t); if (dette.length > MERCATO.memoria) dette.shift();
-  _frasiMercato.set(info?.id ?? '', dette);
-  return t;
+  const buone = lista.filter((t) => Voci.puo(t, v));
+  const chiave = `mercato.${info?.id ?? ''}.${p.mercato}.${p.merce ?? ''}.${buone.length}`;
+  return Voci.di(chiave, buone, v);
 }
 /** Uno spunto vero, se ce n'è uno da dare qui: notizia, incarico, luogo, covo, compagno, fiera o prezzi altrove. → testo o null. */
 function spuntoMercato(p, info) {
   if (!inStoria() || !carta || !knight) return null;
   const S = MERCATO.spunti, x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z;
   const dirDa = (tx, tz) => DIREZIONI[Math.round(((Math.atan2(tx - x, -(tz - z)) / (Math.PI * 2)) * 8 + 8)) % 8];
-  const riempi = (t, v) => t.replace(/\{(\w+)\}/g, (_, k) => { const s = v[k.toLowerCase()] ?? ''; return k[0] === k[0].toUpperCase() ? s.charAt(0).toUpperCase() + s.slice(1) : s; });
+  const riempi = (t, v) => Voci.componi(t, v);
+  const aCaso = (a) => Voci.pesca('spunto.' + a.length + '.' + a[0].length, a);
   const chi = `al mercato, ${p.nome.charAt(0).toLowerCase() + p.nome.slice(1)}`;
   const borghi = (carta.luoghi ?? []).filter((l) => 'l' + l.id !== info?.id).map((l) => ({ l, info: luogoInfo(l), d: Math.hypot(l.x - x, l.z - z) }))
     .filter((c) => c.d > 1500 && c.d < 15000).sort((a, b) => a.d - b.d);
@@ -1434,7 +1483,7 @@ function spuntoMercato(p, info) {
       if (!s) return null;
       _vociMondo.add(s);
       if (typeof Conoscenza !== 'undefined' && Conoscenza.attiva) Conoscenza.rivela(s.x, s.z, 250, 1);
-      return '«' + riempi(aCaso(BATTUTE.voci[s.tipo]), { dove: dirDa(s.x, s.z), quanto: cammino(Math.hypot(s.x - x, s.z - z)) }).replace(/^«|»$/g, '') + '»';
+      return '«' + riempi(aCaso(BATTUTE.voci[s.tipo]), { dove: dirDa(s.x, s.z), quanto: cammino(Math.hypot(s.x - x, s.z - z)), nome: s.nome }).replace(/^«|»$/g, '') + '»';
     },
     () => {                                          // un covo possibile (seguito, G5)
       if (typeof Seguito === 'undefined' || !Seguito.limiti?.().covi) return null;
@@ -1938,10 +1987,11 @@ function parlaPerStrada(p) {
   if (!carta || !knight || scenaAttuale?.tipo !== 'mondo') return p.riga;
   const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z;
   const dirDa = (tx, tz) => DIREZIONI[Math.round(((Math.atan2(tx - x, -(tz - z)) / (Math.PI * 2)) * 8 + 8)) % 8];
-  const riempi = (t, v) => t.replace(/\{(\w+)\}/g, (_, k) => {
-    const s = v[k.toLowerCase()] ?? '';
-    return k[0] === k[0].toUpperCase() ? s.charAt(0).toUpperCase() + s.slice(1) : s;
-  });
+  // Varietà (js/data/voci.js): ogni lista si pesca dal seme della partita senza ripetere finché non è finita, e i modelli
+  // si compongono con i nomi veri dei dintorni (valoriVoci) e le loro scelte {a|b}.
+  const intorno = valoriVoci(x, z);
+  const riempi = (t, v) => Voci.componi(t, { ...intorno, ...v });
+  const pesca = (chiave, lista) => Voci.pesca(`strada.${chiave}.${lista.length}`, lista.filter((t) => Voci.puo(t, intorno) || /\{(dove|quanto|meta|nome)\}/i.test(t))) ?? lista[0];
   // Battute in ordine casuale (richieste dell'utente, 30/11: una per volta, non sempre nello stesso ordine, e non si deve
   // capire quando smettere): a ogni persona una scaletta mescolata di colore, meta, 1–2 voci e 2–5 chiacchiere senza
   // informazioni; a ogni «E: parla» la prossima. Finita la scaletta: una voce nuova se c'è, altrimenti «non so altro».
@@ -1962,13 +2012,15 @@ function parlaPerStrada(p) {
   const passo = stato.scaletta.shift() ?? 'voce';
   if (passo === 'colore') {
     const C = BATTUTE.colore[p.chi];
-    return aCaso([...C.tutte, ...(C[Calendar.stagione] ?? [])]);
+    return riempi(pesca('colore.' + p.chi, [...C.tutte, ...(C[Calendar.stagione] ?? [])]), {});
   }
   if (passo.startsWith('ch:')) {
-    const lista = BATTUTE.chiacchiere[passo.slice(3)].filter((t) => !stato.chiacchiere.has(t));
-    if (lista.length) {
-      const t = aCaso(lista); stato.chiacchiere.add(t);
-      return t;
+    const tutte = BATTUTE.chiacchiere[passo.slice(3)];
+    if (tutte.some((t) => !stato.chiacchiere.has(t))) {
+      let t = pesca('ch.' + passo.slice(3), tutte);
+      for (let i = 0; i < tutte.length && stato.chiacchiere.has(t); i++) t = pesca('ch.' + passo.slice(3), tutte);
+      stato.chiacchiere.add(t);
+      return riempi(t, {});
     }
   }
   if (passo === 'terre') {                               // di chi sono queste terre (conoscenza politica)
@@ -1985,13 +2037,16 @@ function parlaPerStrada(p) {
   }
   if (passo === 'meta') {
     const parti = [];
-    const V = p.viaggio, mete = [...(carta.luoghi ?? []).map((l) => ({ l, nome: l.partenza && inStoria() ? 'al borgo della Veglia' : META_ROCCA[l.classe] ?? 'alla rocca' })),
-      ...(carta.siti ?? []).filter((s) => s.tipo === 'villaggio').map((s) => ({ l: s, nome: s.dimensione === 'villaggio' ? 'al villaggio' : 'alla frazione' }))];
+    // Con il nome del posto una volta su due (chi viaggia non sempre lo dice): «a Fontebassa», «alla rocca di Karstane».
+    const aNome = (n) => (/^[AaÀà]/.test(n) ? 'ad ' : 'a ') + n, colNome = (generico, n) => (n && Voci.caso() < 0.5 ? n : generico);
+    const V = p.viaggio, mete = [...(carta.luoghi ?? []).map((l) => ({ l, nome: l.partenza && inStoria() ? 'al borgo della Veglia'
+        : colNome(META_ROCCA[l.classe] ?? 'alla rocca', l.nome && (l.classe === 'citta' ? aNome(l.nome) : `${META_ROCCA[l.classe] ?? 'alla rocca'} di ${l.nome}`)) })),
+      ...(carta.siti ?? []).filter((s) => s.tipo === 'villaggio').map((s) => ({ l: s, nome: s.dimensione === 'villaggio' ? colNome('al villaggio', s.nome && aNome(s.nome)) : 'alla frazione' }))];
     let meta = null, dm = 2500;
     for (const m of mete) { const d = Math.hypot(m.l.x - V.x, m.l.z - V.z); if (d < dm) { dm = d; meta = m; } }
     const valori = { meta: meta?.nome ?? '', dove: dirDa(meta?.l.x ?? V.x, meta?.l.z ?? V.z), quanto: cammino(V.metri) };
-    if (p.chi === 'bambino') parti.push(riempi(aCaso(BATTUTE.bambinoMeta), valori));
-    else parti.push(riempi(aCaso(meta ? BATTUTE.meta : BATTUTE.metaIncerta), valori));
+    if (p.chi === 'bambino') parti.push(riempi(pesca('bambinoMeta', BATTUTE.bambinoMeta), valori));
+    else parti.push(riempi(meta ? pesca('meta', BATTUTE.meta) : pesca('metaIncerta', BATTUTE.metaIncerta), valori));
     return parti.join(' ');
   }
   const parti = [];
@@ -2020,7 +2075,8 @@ function parlaPerStrada(p) {
       stato.dette.add(scelto); _vociMondo.add(scelto);
       _tipiRaccontati.push(scelto.tipo); if (_tipiRaccontati.length > 3) _tipiRaccontati.shift();
       voce = { tipo: scelto.tipo, luogo: scelto,
-        testo: '«' + riempi(aCaso(BATTUTE.voci[scelto.tipo]), { dove: dirDa(scelto.x, scelto.z), quanto: cammino(Math.hypot(scelto.x - x, scelto.z - z)) }) + '»' };
+        testo: '«' + riempi(pesca('voce.' + scelto.tipo, BATTUTE.voci[scelto.tipo].filter((t) => scelto.nome || !/\{nome\}/i.test(t.replace(/\{[^{}]*\|[^{}]*\}/g, '')))),
+          { dove: dirDa(scelto.x, scelto.z), quanto: cammino(Math.hypot(scelto.x - x, scelto.z - z)), nome: scelto.nome ?? '' }) + '»' };
     }
   }
   if (voce) {
@@ -2031,7 +2087,7 @@ function parlaPerStrada(p) {
       annotaNotizia({ tipo: 'voce', tag: 'strada.' + voce.tipo, chi: p.nome, fonte: 'per strada', testo: voce.testo });
     }
   } else if (stato.scaletta.length) return parlaPerStrada(p);   // nessuna voce nuova qui: la battuta dopo, non «finito»
-  else parti.push(aCaso(BATTUTE.finito));
+  else parti.push(riempi(pesca('finito', BATTUTE.finito), {}));
   return parti.join(' ');
 }
 
@@ -2039,6 +2095,7 @@ function parlaPerStrada(p) {
 function annotaNotizia(doc) {
   const quando = `${Calendar.oraCanonica()} del ${Calendar.inVeglia ? `giorno ${Calendar.giornoVeglia}` : `Diario ${Calendar.diario}`}`;
   const d = { ...doc, fonte: doc.fonte ? `${doc.fonte}, a ${quando}` : null, quando, letto: false };
+  if (d.tipo === 'voce') conosciNomiSentiti(d.testo);  // una voce che nomina una casata: ora se ne ha notizia
   News.emit({ tipo: d.tipo === 'voce' ? 'rumor' : 'evento', tag: d.tag || d.tipo, testo: d.testo, doc: d }, true);
   avvisi?.aggiorna();
 }
@@ -2230,15 +2287,15 @@ function aggiornaAvvisi(dt) {
   controllaUsanze();                             // usanze del regno: luoghi nuovi da cavaliere, la prima notte fuori
   if (inStoria() && Calendar.inVeglia && typeof vegliaMancaInvestitura === 'function' && !vegliaMancaInvestitura(Knight).length
     && !News.sa('veglia.pronto')) {
+    const dove = typeof vegliaDove === 'function' ? vegliaDove(presentiPartenza(), vegliaPresente(presentiPartenza(), ['cappella', 'chiesa'])) : 'alla cappella';
     annotaNotizia({ tipo: 'bando', tag: 'veglia.pronto', chi: 'Il cappellano', titolo: 'Sei pronto', sottotitolo: 'dalla cappella',
-      testo: `Il cappellano ti manda a dire: hai tutto ciò che serve. Presentati ${typeof vegliaDove === 'function'
-        ? vegliaDove(presentiPartenza(), vegliaPresente(presentiPartenza(), ['cappella', 'chiesa'])) : 'alla cappella'} per l'investitura.` });
+      testo: Voci.fissaComposta(VOCI.pronto, { ...valoriVoci(), dove }, 'pronto') });
   }
   // Il bando d'inizio della Veglia, appena si sa che cosa c'è nel luogo di partenza (vegliaBando, events_veglia.js).
   const presenti = inStoria() && Calendar.inVeglia ? presentiPartenza() : null;
   if (presenti && !News.sa('veglia.bando.inizio') && typeof vegliaBando === 'function') {
     annotaNotizia({ tipo: 'bando', tag: 'veglia.bando.inizio', chi: 'Bando alla porta', titolo: 'Bando',
-      sottotitolo: 'del castellano', testo: vegliaBando(presenti).testo });
+      sottotitolo: 'del castellano', testo: vegliaBando(presenti, { borgo: partenzaLuogo()?.nome }).testo });
   }
   const oggi = giornoDiGioco(), ora = Calendar.indiceNelGiorno();
   const pasto = Knight.zaino.some((n) => Items.catalog[n]?.pasto);
@@ -2248,18 +2305,17 @@ function aggiornaAvvisi(dt) {
   if (firma !== _firmaConsigli) {
     _firmaConsigli = firma;
     const fame = inStoria() ? Knight.statoFame() : null;
-    avvisi.consigli([...(fame ? [{ peso: 95, chi: 'Il tuo stomaco', testo: fame === 'stremato'
-      ? 'Sei stremato dalla fame: la Forza è dimezzata e i lavori pesanti non li reggi. Mangia, subito.'
-      : fame === 'affamato' ? 'Tre giorni senza un pasto: le forze calano. Domani sarà peggio.'
-      : 'Ieri non hai mangiato. Un giorno o due si reggono; il terzo no.' }] : []), ...consigliIncarichi(), ...[consiglioNotte()].filter(Boolean), ...(inStoria() && typeof vegliaConsigli === 'function'
-      ? vegliaConsigli({ knight: Knight, ora, mangiato: Knight.ultimoPasto >= oggi, pastoNelloZaino: pasto, presenti,
+    const intorno = valoriVoci();
+    avvisi.consigli([...(fame ? [{ peso: 95, chi: 'Il tuo stomaco', testo: Voci.fissaComposta(VOCI.fame[fame === 'stremato' ? 'stremato'
+      : fame === 'affamato' ? 'affamato' : 'digiuno'], intorno, 'fame', fame, oggi) }] : []), ...consigliIncarichi(), ...[consiglioNotte()].filter(Boolean), ...(inStoria() && typeof vegliaConsigli === 'function'
+      ? vegliaConsigli({ knight: Knight, ora, mangiato: Knight.ultimoPasto >= oggi, pastoNelloZaino: pasto, presenti, giorno: oggi, signore: intorno.signore,
         lavoro: Calendar.inVeglia ? lavoroNelContado() : [] }) : [])]);
   }
   const loggia = presenti && typeof vegliaPresente === 'function' ? vegliaPresente(presenti, ['loggia', 'loggiaGrande']) : 'loggia';
   if (inStoria() && Calendar.inVeglia && ora <= 3 && loggia && !News.sa('veglia.mercato.' + oggi)) {
     const prezzo = (n) => Items.catalog[n]?.prezzo;
     annotaNotizia({ tipo: 'notizia', tag: 'veglia.mercato.' + oggi, chi: 'Dal borgo', fonte: 'il banditore del mercato',
-      testo: `Giorno di mercato alla loggia: pane e formaggio a ${prezzo('Pane e formaggio')} oro, bende di lino a ${prezzo('Bende di lino')}.` });
+      testo: Voci.fissaComposta(VOCI.mercatoDelGiorno, { borgo: partenzaLuogo()?.nome, pane: prezzo('Pane e formaggio'), bende: prezzo('Bende di lino') }, 'mercato', oggi) });
   }
 }
 /**
@@ -2321,6 +2377,7 @@ function sedeDiCasata(id) {
   return l ? { id: 'l' + l.id, x: l.x, z: l.z } : null;
 }
 const contestoEventi = () => ({ casata: nomeCasata(), luogo: luogoAperto, edificio: edificioAperto, dormi: dormiNelBorgo, notizia: annotaNotizia, mangia: mangiaSulPosto,
+  valoriVoci: () => valoriVoci(),                       // voci di taverna con i luoghi veri (js/data/voci.js)
   trovaSito, storia: inStoria(), casataPartenza: casataPartenza(), casataDi, rivaleDi, rivaliDi: (id) => casate?.rivali(id) ?? [],
   nomeCasata: (id) => casate?.perId.get(id)?.nome ?? id, fazione: _fazioneEvento ?? contestoFazione(),
   contratti: (id) => (inStoria() ? gradoDi(Knight.repDi(id)).contratti : 5),

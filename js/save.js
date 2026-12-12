@@ -101,6 +101,7 @@ const Save = {
       incarichi: (typeof Incarichi !== 'undefined') ? Incarichi.toJSON() : null,
       conoscenza: (typeof Conoscenza !== 'undefined') ? Conoscenza.toJSON() : null,
       guida: (typeof Guida !== 'undefined') ? Guida.toJSON() : null,        // usanze del regno: note già spiegate
+      voci: (typeof Voci !== 'undefined') ? Voci.toJSON() : null,           // varietà: dove si è arrivati nelle liste di frasi
       scena: (typeof this.statoScena === 'function') ? this.statoScena() : null,
       cronaca: (typeof this.statoCronaca === 'function') ? this.statoCronaca() : null,
       generatore: this._firmaDaScrivere(),
@@ -203,6 +204,7 @@ const Save = {
     if (typeof Incarichi !== 'undefined') Incarichi.fromJSON(blob.incarichi);
     if (typeof Conoscenza !== 'undefined') Conoscenza.fromJSON(blob.conoscenza);
     if (typeof Guida !== 'undefined') Guida.fromJSON(blob.guida, blob.modalita === 'storia');
+    if (typeof Voci !== 'undefined') Voci.fromJSON(blob.voci);         // i salvataggi di prima: da capo al primo uso
 
     this.modalita = blob.modalita || 'libera';
     this.mondo = blob.mondo || 'generato';
