@@ -3990,8 +3990,11 @@ con una griglia a 200 m costruita una volta; `verificaSiti` misura sulla stessa 
 **Costo**: 12 chiamate e ~1.400 triangoli per mulino (un villaggio ne usa 14). Mai due mulini nello stesso blocco di
 2 km. Provato nel browser sul seme 570549 (mulino a 86.033, 4.967): nessun errore in console.
 
-**Resta da fare**: gente al mulino (il mugnaio), e i sacchi di farina. Il forno e gli orti dei villaggi restano fuori
-dal passo, come già scritto.
+**Cura del mulino (12/12/2026, «luoghi molto curati»)**: canale di derivazione a monte della ruota (argine di pietre
+dentro l'alveo e paratoia di tavole), gocce che cadono dalle pale e schiuma sullo sbarramento (punti animati, 1 chiamata),
+macine ritte contro la facciata e una a terra, pila di sacchi di farina, carro coi sacchi, il mugnaio infarinato sulla
+porta e un garzone al carro (`persone`, abitanti3d.js). Seme 570549, 50 mulini: chiamate 13,1 → 15,0, triangoli 1.810 →
+3.185 a mulino. L'interazione alla porta resta `veglia.mulino` (MISSIONI).
 
 ## Luoghi all'asciutto, grotte, approdi e sentieri (novembre 2026) — fatto, misurato, da provare
 
