@@ -35,6 +35,9 @@ const COL = {
 // Soglie di pendenza (gradi) per il passaggio prato → bosco → roccia
 const PENDENZA_BOSCO = [13, 24];
 const PENDENZA_ROCCIA = [30, 40];
+// Terra nuda e sassosa sui pendii del prato (materialeSuolo): da `da`° a chiazze, piena da `a`°; colori lineari della terra
+// (scura, chiara) e dei sassi.
+const PENDII_NUDI = { da: 16, a: 30, terra: [['0.160', '0.120', '0.085'], ['0.260', '0.210', '0.150']], sassi: ['0.360', '0.340', '0.300'] };
 const VARIAZIONE_FACCIA = 0.05;   // ± luminosità casuale per faccia (look low-poly)
 const RIGHE_PEZZO = 8;            // righe di vertici per pezzo di createTerrainAPezzi (M7, passo 9)
 const PROFONDITA_BORDO = 25;      // m sotto la quota minima a cui scendono i lati del blocco
@@ -877,7 +880,29 @@ ${ottaveGLSL(SUOLO.venature, 'venature')}
 
       }
     }
-    kdPrato = smoothstep(0.3, 0.6, (vBase.g - vBase.b) / max(vBase.g, 0.001)) * (1.0 - roccia);
+    // Terra nuda e sassosa sui pendii (cardine, seguito di #625 «meno erba, a macchie»): sul prato dai ${PENDII_NUDI.da}° la
+    // terra si apre a chiazze, piena dai ${PENDII_NUDI.a}° (oltre comincia la roccia, PENDENZA_ROCCIA); bordo graduale con
+    // rumori di 32 e 8 m, sassi chiari a 2 m. Pendenza dalla normale del pixel. Nel blocco finisce nel colore cotto
+    // (cuociSuolo): nessun costo per fotogramma; negli anelli lontani solo il rumore largo.
+    float nudaP = 0.0;
+    {
+      float nYp = normalize((vec4(normalize(vNormal), 0.0) * viewMatrix).xyz).y;
+      float pendP = smoothstep(${Math.cos(PENDII_NUDI.da * Math.PI / 180).toFixed(4)}, ${Math.cos(PENDII_NUDI.a * Math.PI / 180).toFixed(4)}, nYp);
+      float pratoP = smoothstep(0.3, 0.6, (vBase.g - vBase.b) / max(vBase.g, 0.001)) * (1.0 - vSuolo.x * 0.8);
+      if (pendP > 0.0 && pratoP > 0.01) {
+        float s1 = rumoreSuolo(p + 211.0, 32.0);
+#ifdef SUOLO_LONTANO
+        float s2 = 0.5, s3 = 0.5;
+#else
+        float s2 = rumoreSuolo(p + 223.0, 8.0), s3 = dist < 400.0 ? rumoreSuolo(p + 229.0, 2.0) : 0.5;
+#endif
+        nudaP = smoothstep(0.3, 0.7, pendP + 0.45 * (s1 - 0.5) + 0.3 * (s2 - 0.5)) * pratoP;
+        vec3 terraP = mix(vec3(${PENDII_NUDI.terra[0].join(', ')}), vec3(${PENDII_NUDI.terra[1].join(', ')}), s2) * (0.85 + 0.3 * s3);
+        terraP = mix(terraP, vec3(${PENDII_NUDI.sassi.join(', ')}) * (0.85 + 0.3 * s2), smoothstep(0.62, 0.78, s3) * 0.7);
+        cPrato = mix(cPrato, terraP * vStrati.z, nudaP);
+      }
+    }
+    kdPrato = smoothstep(0.3, 0.6, (vBase.g - vBase.b) / max(vBase.g, 0.001)) * (1.0 - roccia) * (1.0 - nudaP);
     vec3 c = mix(cPrato, cRoccia * (1.0 + 0.5 * dettaglio), roccia);
     // Le strade sono un nastro a parte (js/3d/acqua.js, creaNastroStrada): il suolo non le disegna.
     // La neve ha un bordo suo (rumore spostato), non quello della roccia.
