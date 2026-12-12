@@ -41,6 +41,14 @@ const _giornoVg = () => (typeof Calendar !== 'undefined'
 const _diGiorno = () => _ora() <= 3;            // Prima–Nona: lavori, mercato, maestro, guaritore
 const _taverna = () => _ora() <= 4;             // fino a Vespri compreso
 const _sera = () => _ora() >= 4;                // da Vespri: si va a dormire
+// Fasce del giorno per i testi che dicono l'ora (segnalazione dell'utente, 12/12/2026: «stamattina», «al tramonto», «la
+// sera» detti a qualunque ora). Indice canonico → fascia: Prima e Terza mattina, Sesta e Nona mezzogiorno e pomeriggio,
+// Vespri e Compieta sera, Mattutino e Lodi notte. _alOra({ mattina, mezzogiorno, sera, notte }) è un testo che si legge
+// quando serve (main.js frasiDi: racconti e reply dopo gli effetti, cioè all'ora in cui il lavoro finisce); una fascia
+// assente prende `altrimenti`. tools/verifica_incarichi.js (oreNeiTesti) controlla che nessun testo dica un'ora fuori posto.
+const FASCE_ORA = ['mattina', 'mattina', 'mezzogiorno', 'mezzogiorno', 'sera', 'sera', 'notte', 'notte'];
+const _fascia = () => FASCE_ORA[_ora()] || 'mattina';
+const _alOra = (v) => () => (v[_fascia()] != null ? v[_fascia()] : v.altrimenti);
 const _casata = (ctx) => (ctx && ctx.casata) || 'la casata';
 
 /**
@@ -301,7 +309,9 @@ Events.register({
     vegliaLavoro('stalla', {
       text: 'Strigliare e accudire i cavalli', ore: 3, oro: 3, forza: 12,
       racconto: ['Riempi le mangiatoie di biada e cambi la paglia nei box.', 'Strigli il baio, poi il grigio, poi la giumenta che morde.',
-        'Spali il letame finché le braccia non bruciano; il sole intanto scavalca le mura.'],
+        _alOra({ mattina: 'Spali il letame finché le braccia non bruciano; il sole intanto scavalca le mura.',
+          mezzogiorno: 'Spali il letame finché le braccia non bruciano; il sole picchia sul cortile.',
+          altrimenti: 'Spali il letame finché le braccia non bruciano; il sole intanto cala dietro le mura.' })],
       reply: 'Passi ore tra criniere e zoccoli. Impari a leggere un cavallo con uno sguardo — ti servirà. Tre monete nella scarsella.',
     }),
     {
@@ -325,7 +335,9 @@ Events.register({
       text: 'Badare al gregge al pascolo', ore: 4, oro: 3, forza: 8,
       extra: [ ctx => { if (ctx.mangia && Math.random() < 0.5) ctx.log('Il pastore divide con te pane e formaggio. ' + ctx.mangia(0)); } ],
       racconto: ['Porti il gregge sul pascolo alto, col cane che corre avanti.', 'Conti le pecore, le perdi, le riconti.',
-        'Al tramonto le riporti giù, tutte, con la polvere fino alle ginocchia.'],
+        _alOra({ mattina: 'A metà mattina le riporti giù, tutte, con la polvere fino alle ginocchia.',
+          mezzogiorno: 'Nel pomeriggio le riporti giù, tutte, con la polvere fino alle ginocchia.',
+          altrimenti: 'Al tramonto le riporti giù, tutte, con la polvere fino alle ginocchia.' })],
       reply: 'Una giornata di fischi e di sassi lanciati al momento giusto. Il pastore ti paga senza contare due volte.',
     }),
     _fienile,
@@ -363,7 +375,7 @@ Events.register({
   options: [
     vegliaLavoro('campi', {
       text: 'Dare una mano nei campi', ore: 3, oro: 2, forza: 10,
-      extra: [ ctx => { if (ctx.mangia && Math.random() < 0.4) ctx.log('A mezzogiorno ti fanno sedere con loro: ' + ctx.mangia(0)); } ],
+      extra: [ ctx => { if (ctx.mangia && Math.random() < 0.4) ctx.log(_alOra({ mattina: 'Prima di lasciarti andare ti fanno sedere con loro: ', mezzogiorno: 'A mezzogiorno ti fanno sedere con loro: ', altrimenti: 'A cena ti fanno sedere con loro: ' })() + ctx.mangia(0)); } ],
       racconto: ['Zappi fra i filari finché la schiena non protesta.', 'Porti fascine e sacchi dal campo all\'aia.',
         'Al ritorno la padrona di casa ti allunga due monete e un tozzo di pane.'],
       reply: 'Terra sotto le unghie e due monete in tasca: il lavoro dei campi non ha bisogno di presentazioni.',
@@ -429,7 +441,9 @@ Events.register({
         },
       ],
       racconto: ['Porti boccali e scodelle fra i tavoli affollati.', 'Le voci si fanno alte col vino; tu ascolti senza parere.',
-        'A sera hai le mani appiccicose di sidro e qualche moneta in tasca.'],
+        _alOra({ mattina: 'A fine mattina hai le mani appiccicose di sidro e qualche moneta in tasca.',
+          mezzogiorno: 'Nel pomeriggio hai le mani appiccicose di sidro e qualche moneta in tasca.',
+          altrimenti: 'A sera hai le mani appiccicose di sidro e qualche moneta in tasca.' })],
       reply: 'Tra un boccale e l\'altro raccogli mance e dicerie.',
     }),
     {
@@ -460,7 +474,7 @@ Events.register({
 // ─── Sala d'armi (maestro → scudiero): solo nella Veglia, nel borgo di partenza ─────
 Events.register({
   id: 'veglia.saladarmi', kind: 'location', where: 'castle', condition: _vegliaCond, cooldown: 0,
-  aperto: () => _diGiorno(), chiuso: 'Il maestro d\'armi non c\'è: allena solo con la luce. Torna all\'alba.',
+  aperto: () => _diGiorno(), chiuso: 'Il maestro d\'armi non c\'è: allena solo con la luce. Torna con la luce.',
   title: "Il maestro d'armi",
   text: 'Il vecchio maestro d\'armi squadra i garzoni con disprezzo paziente. Chi paga e ha fegato impara a reggere una lama di legno — e forse, un giorno, una vera.',
   tone: 'drammatico', portata: 'notevole',
@@ -610,8 +624,8 @@ Events.register({
       text: 'Lavorare nei campi della pieve', ore: 4, oro: 3, forza: 15, pesante: true,
       mostra: ctx => _sito(ctx) === 'villaggio',
       extra: [ ctx => { if (ctx.mangia) ctx.log('Il prete ti dà da mangiare con i braccianti. ' + ctx.mangia(0)); } ],
-      racconto: ['Zappi fra i filari della vigna della pieve, con gli altri braccianti.', 'A mezzogiorno pane, cipolle e vino annacquato all\'ombra del noce.',
-        'Il pomeriggio è legna da spaccare e da accatastare.'],
+      racconto: ['Zappi fra i filari della vigna della pieve, con gli altri braccianti.', 'A metà lavoro pane, cipolle e vino annacquato all\'ombra del noce.',
+        'Poi legna da spaccare e da accatastare.'],
       reply: 'Una giornata di terra e di legna. Il prete paga poco, ma a tavola nessuno resta a bocca asciutta.',
     }),
     { text: 'Inginocchiarti soltanto a pregare (mezz\'ora)', effects: [ { type: 'volonta', delta: 3 }, { type: 'tempo', minuti: 30 } ],

@@ -50,7 +50,7 @@ const err = (id, m) => errori.push(`${id}: ${m}`);
 const testo = (t, ctx) => (typeof t === 'function' ? t(ctx) : t);
 const TIPI_SITO = ['villaggio', 'ovile', 'mulino', 'eremo', 'rovina', 'grotta', 'ospizio', 'sentinella', 'abbandonato', 'fantastico',
   'accampamento', 'capanna'];
-const ORE = [undefined, 'giorno', 'sera', 'notte'];
+const ORE = [undefined, 'giorno', 'mezzogiorno', 'sera', 'notte'];
 const FINI = new Set(['riuscito', 'fallito']);
 // Tipi dei fatti del mondo che si muove (docs/NEWS_SYSTEM.md).
 const TIPI_FATTO = ['guerra.dichiarata', 'guerra.finita', 'scaramuccia', 'razzia', 'assedio.iniziato', 'assedio.finito', 'borgo.preso',
@@ -1215,6 +1215,102 @@ function primi() {
   return [`Primi incarichi: ${provati} con un sito provati entro ${E / 1000} km${errori.length > n0 ? ' (ERRORI)' : ''}`];
 }
 
+// ─── Riferimenti all'ora nei testi (segnalazione dell'utente, 12/12/2026) ─────────────────────────────────────────
+// «Stamattina», «al tramonto», «a sera» detti a qualunque ora. Per ogni testo si sa a che ore si vede (condizioni,
+// prereq, porte aperte, `ore` delle tappe) e, per racconti e risposte, l'intervallo di tempo della scelta (minuti degli
+// effetti 'tempo' e delle scelte; una notte di sonno arriva a Prima). Fasce (FASCE_ORA, events_veglia.js): mattina
+// (Prima, Terza), mezzogiorno (Sesta, Nona), sera (Vespri, Compieta), notte (Mattutino, Lodi). Un'ora fissa (mezzogiorno,
+// pomeriggio, a sera, al tramonto, all'alba) deve cadere nell'intervallo; un deittico (stamattina, stasera, fino a sera)
+// va bene solo nelle fasce in cui ha senso, all'ora in cui si legge. Le funzioni si leggono a ogni ora.
+const ORE_FISSE = [
+  { re: /(?<!spegnerà a )\bmezzogiorno\b/, fasce: ['mezzogiorno'] },   // la profezia dell'eclisse: un'ora futura
+  { re: /\bpomeriggio\b/, fasce: ['mezzogiorno'] },
+  { re: /\bal tramonto\b|(?<!fino )\ba sera\b|\bverso sera\b|\bin serata\b/, fasce: ['sera'] },
+  { re: /(?<!fino |domani |prima dell')\ball'alba\b/, fasce: ['mattina', 'notte'] },
+];
+const ORE_DEITTICHE = [
+  { re: /\bstamattina\b|\bquesta mattina\b|\bstamani\b/, fasce: ['mattina', 'mezzogiorno', 'sera'] },
+  { re: /\bstasera\b|\bprima di sera\b|\bquesta sera\b/, fasce: ['mattina', 'mezzogiorno', 'sera'] },
+  { re: /\bfino a sera\b/, fasce: ['mattina', 'mezzogiorno'] },
+];
+function oreNeiTesti() {
+  const FASCE = G('FASCE_ORA'), n0 = errori.length;
+  const fasceDa = (h, minuti, sonno) => {
+    const out = new Set([FASCE[h]]);
+    let passi = sonno ? (8 - h) % 8 : Math.ceil((minuti || 0) / 180);
+    for (let k = 1; k <= passi; k++) out.add(FASCE[(h + k) % 8]);
+    return out;
+  };
+  const minutiDi = (o) => (o.minuti || 0) + (o.effects || []).reduce((t, e) => t + (e && e.type === 'tempo' ? e.minuti || 0 : 0), 0);
+  const dorme = (o) => (o.effects || []).some(e => typeof e === 'function' && /\.dormi\(/.test(e.toString()));
+  let provati = 0;
+  /** Il testo `t` (stringa o funzione) letto all'ora h: ore fisse dentro `intervallo`, deittici nella fascia dell'ora. */
+  const prova = (id, dove, t, h, intervallo) => {
+    oraA(h);
+    let v;
+    try { v = typeof t === 'function' ? t(Events._ctx({ log: () => {} })) : t; } catch (e) { return; }
+    if (typeof v !== 'string' || !v) return;
+    provati++;
+    const x = v.toLowerCase().replace(/’/g, "'");
+    for (const r of ORE_FISSE) if (r.re.test(x) && !r.fasce.some(f => intervallo.has(f)))
+      err(id, `${dove}: «${v.slice(0, 70)}…» dice ${x.match(r.re)[0]} a ${Calendar.oraCanonica()}`);
+    for (const r of ORE_DEITTICHE) if (r.re.test(x) && !r.fasce.includes(FASCE[h]))
+      err(id, `${dove}: «${v.slice(0, 70)}…» dice ${x.match(r.re)[0]} a ${Calendar.oraCanonica()}`);
+  };
+  const base = istantanea();
+  try {
+    preparaFase('veglia', 'garzone');
+    for (const ev of Events.registry.filter(e => ['location', 'porta', 'sonno', 'scena', 'travel'].includes(e.kind))) {
+      for (let h = 0; h < 8; h++) {
+        if (ev.kind === 'sonno' && h !== 0) continue;            // al risveglio
+        oraA(h);
+        const ctx = Events._ctx({ log: () => {} });
+        let vale = true, aperto = true;
+        try { vale = !ev.condition || ev.condition(ctx) || ev.kind === 'location'; } catch (e) { vale = true; }
+        try { aperto = !ev.aperto || ev.aperto(ctx); } catch (e) { aperto = true; }
+        if (!vale) continue;
+        const qui = new Set([G('FASCE_ORA')[h]]);
+        if (aperto) { prova(ev.id, 'testo', ev.text, h, qui); prova(ev.id, 'titolo', ev.title, h, qui); }
+        else prova(ev.id, 'chiuso', ev.chiuso, h, qui);
+        for (const o of ev.options || []) {
+          if (!aperto && !o.anchiChiuso) continue;
+          oraA(h);
+          let ok = true;
+          try { ok = !o.prereq || o.prereq(Events._ctx({ log: () => {} })); } catch (e) { ok = true; }
+          prova(ev.id, 'scelta', o.text, h, qui);
+          if (!ok) continue;
+          const dentro = fasceDa(h, minutiDi(o), dorme(o));
+          const fine = dorme(o) ? 0 : (h + Math.ceil(minutiDi(o) / 180)) % 8;
+          prova(ev.id, 'risposta', o.reply, fine, dentro);
+          const r = typeof o.racconto === 'function' ? null : o.racconto;
+          for (const f of r || []) prova(ev.id, 'racconto', f, fine, dentro);
+        }
+      }
+    }
+    // Incarichi: offerta (porte aperte: Prima–Compieta), tappe alle loro ore, risposte nell'intervallo della scelta.
+    for (const def of Object.values(Incarichi.catalogo)) {
+      preparaFase(def.fase, STATI_FASE[def.fase][0]);
+      for (let h = 0; h < 8; h++) {
+        const qui = new Set([G('FASCE_ORA')[h]]);
+        if (def.offerta && h <= 5) prova(def.id, 'offerta', def.offerta.testo, h, qui);
+        for (const [tid, t] of Object.entries(def.tappe)) {
+          oraA(h);
+          if (!Incarichi.oraVa(t.ore)) continue;
+          prova(def.id, `${tid}.testo`, t.testo, h, qui);
+          prova(def.id, `${tid}.titolo`, t.titolo, h, qui);
+          for (const sc of t.opzioni || []) {
+            prova(def.id, `${tid}.scelta`, sc.text, h, qui);
+            const m = minutiDi(sc), dentro = fasceDa(h, m, false), fine = (h + Math.ceil(m / 180)) % 8;
+            prova(def.id, `${tid}.risposta`, sc.reply, fine, dentro);
+            for (const c of sc.caso || []) prova(def.id, `${tid}.caso`, c.reply, fine, dentro);
+          }
+        }
+      }
+    }
+  } finally { ripristina(base); }
+  return [`Ore nei testi: ${provati} letture${errori.length > n0 ? ` (ERRORI: ${errori.length - n0})` : ''}`];
+}
+
 // ─── Esecuzione ──────────────────────────────────────────────────────────────
 (async () => {
   const { gradoDi } = await import(path.join(RADICE, 'js/mondo/fazioni.js'));
@@ -1254,6 +1350,7 @@ function primi() {
   righe.push(...corteoIncarichi());
   Incarichi.PRIMI.errante = PRIMI0;
   righe.push(...primi());
+  righe.push(...oreNeiTesti());
   Incarichi.PRIMI.errante = 0;
   const cas = eventiCasuali();
   riposo();
