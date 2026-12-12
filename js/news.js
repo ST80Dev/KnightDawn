@@ -377,6 +377,10 @@ const Conoscenza = {
   casate: new Set(),
   politicaIniziata: false,
   versionePolitica: 0,
+  // Regola di ciò che il garzone sa all'inizio (main.js iniziaPolitica): 2 = dal 12/12/2026, solo la propria casata.
+  // Le partite salvate con una regola più vecchia tornano a questa al caricamento.
+  REGOLA_CASATE: 2,
+  regolaCasate: 2,
   // Edifici scoperti nei luoghi murati (pianta del luogo nella minimappa): { [id del luogo]: [chiavi] }; la chiave è
   // tipo@x,z della porta (m del mondo, arrotondati). Si scoprono passando vicino alla porta.
   edifici: {},
@@ -402,6 +406,7 @@ const Conoscenza = {
     this.politica = new Uint8Array(this.wp * this.hp);
     this.casate = new Set();
     this.politicaIniziata = false;
+    this.regolaCasate = this.REGOLA_CASATE;
     this.versionePolitica++;
   },
 
@@ -449,7 +454,7 @@ const Conoscenza = {
   reset() {
     this.attiva = false; this.w = this.h = 0; this.dati = null; this.generazione++; this.versione++; this._sporco = null;
     this.ws = this.hs = 0; this.scorto = null; this.versioneScorto++;
-    this.wp = this.hp = 0; this.politica = null; this.casate = new Set(); this.politicaIniziata = false; this.versionePolitica++;
+    this.wp = this.hp = 0; this.politica = null; this.casate = new Set(); this.politicaIniziata = false; this.regolaCasate = this.REGOLA_CASATE; this.versionePolitica++;
     this.edifici = {}; this.versioneEdifici++;
   },
   /** L'edificio `chiave` del luogo `id` è scoperto? */
@@ -544,7 +549,7 @@ const Conoscenza = {
     return { cella: this.CELLA, w: this.w, h: this.h, corse: this._corse(this.dati),
       ...(this.scorto ? { scorto: { cella: this.CELLA_SCORTO, w: this.ws, h: this.hs, corse: this._corse(this.scorto) } } : {}),
       ...(this.politica && this.politicaIniziata ? { politica: { cella: this.CELLA_POLITICA, w: this.wp, h: this.hp,
-        corse: this._corse(this.politica), casate: [...this.casate] } } : {}),
+        corse: this._corse(this.politica), casate: [...this.casate], regola: this.regolaCasate } } : {}),
       ...(Object.keys(this.edifici).length ? { edifici: this.edifici } : {}) };
   },
   /** Ripristina; false se i dati mancano o non tornano (allora la griglia resta da preparare). */
@@ -584,6 +589,7 @@ const Conoscenza = {
       }
       this.casate = new Set(Array.isArray(P.casate) ? P.casate : []);
       this.politicaIniziata = true;
+      this.regolaCasate = Number.isFinite(P.regola) ? P.regola : 1;
     }
     // Edifici scoperti (pianta del luogo): nei salvataggi di prima non ci sono.
     this.edifici = {};

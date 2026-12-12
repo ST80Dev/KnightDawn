@@ -118,16 +118,18 @@ affiliazione ai briganti per ora: restano a sé [deciso dall'utente].
 
 ### Conoscenza progressiva delle casate [segnalazione dell'utente, 08/12/2026]
 
-All'inizio della Storia il garzone conosce solo la casata della rocca di partenza, il capo della sua unione (il sovrano)
-e le casate confinanti (territorio a non più di 2 celle: `casateIniziali`, `casateConfinanti` in `fazioni.js`); col
-giuramento anche il signore e il capo della sua unione. Le altre si vengono a sapere: terre visitate, persone incontrate,
+All'inizio della Storia il garzone conosce solo la casata della rocca di partenza (ristretto il 12/12/2026): del
+sovrano sa il nome dall'unione («Regno di …», «sotto un sovrano che conosci solo di nome»), dei legami solo voci senza
+nomi né numeri («si dice che abbia amici oltre i monti»). All'investitura, e a ogni giuramento, si aggiungono il signore,
+il suo sovrano e le sue alleate dirette (`casateIniziali`, `casateDelGiuramento` in `fazioni.js`). Le altre si vengono a sapere: terre visitate, persone incontrate,
 notizie e voci che le nominano, incarichi, il Libro (`Conoscenza.conosci`, salvata con la partita). Nel diario, nella
 pagina «Chi è chi» e nelle schede al passaggio del mouse compaiono solo le casate note; un legame verso una casata
 ignota si scrive senza nome («in guerra contro una casata d'oltre confine», «legata a un'unione di cui non sai nulla»,
 «e 2 casate di cui non sai nulla»: `legamiCasata`, `elencoNoti`). Le voci dei nomi (`vociNomi` in `main.js`) hanno
-`noto()`: un nome ignoto non ha scheda. Vale per le Storie nuove: in quelle già iniziate resta ciò che si sa.
-`verifica_fazioni.js` conta le casate note all'investitura (30 semi: mai tutte) e controlla che i legami scritti dopo
-300 giorni di cronaca non nominino casate ignote.
+`noto()`: un nome ignoto non ha scheda. Le Storie salvate con la regola di prima (`Conoscenza.regolaCasate` < 2) tornano a questa al caricamento: restano stime
+e affiliazioni e le terre viste, tranne per il garzone ancora nella Veglia, che riparte da ciò che sa il primo giorno.
+`verifica_fazioni.js` (30 semi): all'inizio 1 casata nota e nessun legame; dopo l'investitura mai tutte; i legami
+scritti dopo 300 giorni di cronaca non nominano casate ignote.
 
 ### Soprannomi delle casate [richiesta dell'utente, 04/12/2026]
 
