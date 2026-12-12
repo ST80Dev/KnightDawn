@@ -13,7 +13,7 @@
 import { gradienteD, derivaSeme, smoothstep, ridged, completa, fbm, hash2 } from './rumore.js';
 import { ACQUA, BIOMA, profiloMassicci } from './carta.js';
 import { tracciaPercorso, lettoMonotono, PERCORSO } from './fiumi.js';
-import { spianaStrade, raffinaStrade, raffinaStradeAPezzi, stradeBlocco, attraversamentiBlocco, STRADE } from './strade.js';   // import circolare: usate solo dentro le funzioni
+import { spianaStrade, raffinaStrade, raffinaStradeAPezzi, stradeBlocco, attraversamentiBlocco, trattiStrade, distanzaStrada, STRADE } from './strade.js';   // import circolare: usate solo dentro le funzioni
 import { spianaVillaggi } from './villaggi.js';   // import circolare: usata solo dentro le funzioni
 
 export const SCENA = { lato: 2000, celle: 256 };   // 2×2 km, 257×257 vertici (come Tavullia)
@@ -2784,13 +2784,14 @@ export function leggiGriglia(G, x, z, out = { quota: 0, acqua: NaN }) {
  */
 export function quotaFinale(carta, x, z, seedDettaglio = derivaSeme(carta.seme, 101), esito = _esito, pesi = null) {
   const q = quotaSenzaApprodi(carta, x, z, seedDettaglio, esito, pesi);
-  return carta.traghetti?.length ? scavaApprodi(carta, x, z, q) : q;
+  // Sulla soglia di un guado lo scavo della discesa a un approdo non scende (seme 11: 1,8 m d'acqua sulla strada).
+  return carta.traghetti?.length && !esito.guado ? scavaApprodi(carta, x, z, q) : q;
 }
 
 function quotaSenzaApprodi(carta, x, z, seedDettaglio, esito, pesi) {
   const h0 = quotaMondo(carta, x, z, seedDettaglio, pesi);
   const h = scavaFiumi(carta, x, z, h0, esito);
-  esito.strada = 0;
+  esito.strada = 0; esito.guado = false;
   // Sui piani dei luoghi vince il terrapieno; fuori, la strada scava il suo ripiano anche nelle scarpate dei terrapieni
   // (prima la scarpata passava sopra la strada e verso la rocca restavano tratti a 30–45°, segnalato dall'utente). La
   // quota della strada tiene già conto dei terrapieni (js/mondo/strade.js, terrenoLuoghi).
@@ -2810,19 +2811,30 @@ function quotaSenzaApprodi(carta, x, z, seedDettaglio, esito, pesi) {
  * sta sopra il pelo, l'acqua le scorre sopra in un velo di `velo` m: a valle un salto. In `esito.strada` lo spostamento
  * del pelo (per il nastro, tracciatiFiumi). `h0`: terreno senza fiume; `base`: l'alveo prima della strada; `r`: dopo.
  */
-export const ALVEO_STRADE = { velo: 0.05, guado: 0.01, passo: 1, pozza: 1.5 };
+export const ALVEO_STRADE = { velo: 0.05, guado: 0.01, passo: 1, pozza: 1.5, sotto: 0.6, sfuma: 1, acquaGuado: 0.35, fasciaGuado: 1 };
 const _asciutto = { quota: 0, livello: NaN };
 function alveoStrade(carta, x, z, h0, base, r, esito) {
   _asciutto.livello = NaN;
   const nat = spianaVillaggi(carta, x, z, spianaLuoghi(carta, x, z, h0));
-  const taglio = nat - spianaStrade(carta, x, z, nat, _asciutto);
-  const liv0 = esito.livello;
+  const asciutto = spianaStrade(carta, x, z, nat, _asciutto), liv0 = esito.livello;
+  // Solo dove lo sterro porta la riva sotto il pelo (oltre `sotto` m, pieno da `sotto` + `sfuma`): ai guadi in pianura la
+  // strada scende nel letto apposta (soglia 0,35 m sotto il pelo) e lì il pelo non va abbassato (segnalato dall'utente:
+  // cavaliere sommerso al guado).
+  const taglio = (nat - asciutto) * smoothstep(ALVEO_STRADE.sotto, ALVEO_STRADE.sotto + ALVEO_STRADE.sfuma, liv0 - asciutto);
   let letto = r, liv = liv0;
-  if (taglio > 0) { letto -= taglio; liv -= taglio; }
+  // Sulla carreggiata di un guado (segnalato dall'utente: cavaliere sommerso): il fondo resta alla soglia della strada e
+  // l'acqua le sta al più `acquaGuado` m sopra; dove la strada passa più in basso del pelo il pelo scende lì (uno
+  // scalino d'acqua sulla soglia), invece di abbassare fondo e acqua insieme con lo sterro.
+  distanzaStrada(carta, x, z, _dGuado);
+  if (_dGuado.tipo === 2 && _dGuado.d <= _dGuado.semi + (_dGuado.banchina ?? 0) + ALVEO_STRADE.fasciaGuado) {
+    liv = Math.min(liv, letto + ALVEO_STRADE.acquaGuado);
+    esito.guado = true;
+  } else if (taglio > 0) { letto -= taglio; liv -= taglio; }
   if (r > base + ALVEO_STRADE.guado && letto > liv - ALVEO_STRADE.velo) liv = letto + ALVEO_STRADE.velo;
   esito.livello = liv; esito.strada = liv - liv0;
   return letto;
 }
+const _dGuado = { d: Infinity, lato: 0, semi: 0, h: 0, classe: '' };
 
 /**
  * Approdi con il pontile (traghetti di lago e rotte per mare; il barcaiolo ha la barca in secca): punto di partenza del
@@ -3249,7 +3261,7 @@ function spianaSottoStrade(carta, cx, cz, heights, fiume, lago, n, cell, half, s
 // appoggiato al terreno disegnato, galleggiava sopra la riva o ne seguiva le gobbe. Celle fini anche lungo i corsi dove la
 // maglia grossa si scosta dal pelo più di `scarto` m, su `largo` × semilarghezza + `fascia` m per lato.
 export const MAGLIA_FINE = { rampa: 3, N: 3, pendenza: Math.tan(30 * Math.PI / 180), fascia: 6, lato: 15, bordo: 2, scarto: 0.3,
-  scarpata: Math.tan(35 * Math.PI / 180), acqua: { scarto: 1, largo: 1.4, fascia: 4 } };
+  scarpata: Math.tan(35 * Math.PI / 180), acqua: { scarto: 1, largo: 1.4, fascia: 4 }, ponte: 4 };
 
 /** Banchina (m) di una strada del blocco dalla sua semilarghezza (stradeBlocco dà solo quella). */
 function banchinaDi(semi) {
@@ -3263,7 +3275,7 @@ function banchinaDi(semi) {
  * loro vertici fini). Restituisce null o { N, celle: Int32Array (indice r·(n−1)+c), mappa: Int32Array per cella (posto
  * in `celle`, −1 = grossa), h: Float32Array ((N+1)² quote per cella fine, riga per riga da nord) }.
  */
-function* celleFini(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, seed, esito, fiumi = []) {
+function* celleFini(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, seed, esito, fiumi = [], ponti = []) {
   const F = MAGLIA_FINE, N = F.N, m = n - 1;
   const segna = new Uint8Array(m * m);
   const hq = (x, z) => {                               // quota della maglia grossa (triangoli come getHeight)
@@ -3320,6 +3332,22 @@ function* celleFini(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, 
         if (!Number.isNaN(lago[i]) || !Number.isNaN(lago[i + 1]) || !Number.isNaN(lago[i + n]) || !Number.isNaN(lago[i + n + 1])) continue;
         segna[r * m + c] = 1; quante++;
       }
+    }
+  }
+  // Sotto i ponti (segnalato dall'utente: acqua fino all'impalcato): la maglia da 7,8 m portava il terrapieno della testata
+  // fin dentro la campata e il nastro d'acqua ci saliva sopra. Celle fini sempre su campata e testate (`ponte` m oltre).
+  for (const at of ponti) {
+    if (!at.ponte) continue;
+    const L = Math.hypot(at.x1 - at.x0, at.z1 - at.z0);
+    if (L < 1) continue;
+    const ux = (at.x1 - at.x0) / L, uz = (at.z1 - at.z0) / L, W = at.semi + F.ponte, passo = cell / 2;
+    for (let u = -F.ponte; u <= L + F.ponte; u += passo) for (let v = -W; v <= W; v += passo) {
+      const x = at.x0 + ux * u - uz * v, z = at.z0 + uz * u + ux * v;
+      const c = Math.floor((x + half) / cell), r = Math.floor((z + half) / cell);
+      if (c < F.bordo || r < F.bordo || c > m - 1 - F.bordo || r > m - 1 - F.bordo) continue;
+      const i = r * n + c;
+      if (!Number.isNaN(lago[i]) || !Number.isNaN(lago[i + 1]) || !Number.isNaN(lago[i + n]) || !Number.isNaN(lago[i + n + 1])) continue;
+      if (segna[r * m + c] !== 2) { if (!segna[r * m + c]) quante++; segna[r * m + c] = 2; }
     }
   }
   // Rampe d'accesso lungo le mura (luoghi.js, piani 'rampa'; segnalato dall'utente a Wilfield: «terreno che spunta in
@@ -3476,7 +3504,8 @@ export function* generaScenaAPezzi(carta, cx, cz) {
   // Maglia fitta lungo le strade sui pendii ripidi (dopo il ripiano: gli angoli delle celle fini prendono la quota vera).
   // Tracciati dei fiumi nel blocco (coordinate locali, tagliati sul bordo): per il nastro d'acqua e le celle fini.
   const tracciati = tracciatiFiumi(carta, cx, cz, half, true, Infinity, null, true);
-  const fine = yield* celleFini(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, seed, esito, tracciati);
+  const attraversamenti = attraversamentiBlocco(carta, cx, cz, half);
+  const fine = yield* celleFini(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, seed, esito, tracciati, attraversamenti);
   // Acqua delle paludi (chiazze): il livello dove c'è palude, NaN fuori e vicino alle strade (niente strade allagate).
   const palude = new Float32Array(n * n).fill(NaN);
   if (carta.paludi?.length) {
@@ -3503,8 +3532,60 @@ export function* generaScenaAPezzi(carta, cx, cz) {
   const maglia = { heights, n, cell, half, fine };
   const altezza = (x, z) => quotaMaglia(maglia, x, z);
   if (fine) meta.fine = fine;
-  const attraversamenti = attraversamentiBlocco(carta, cx, cz, half);
   const lanche = lancheBlocco(carta, cx, cz, half);
   const sorgenti = sorgentiBlocco(carta, cx, cz, half);
   return { meta, heights, acqua: { fiume, lago, palude, lanche, tracciati, sorgenti, strade, quoteStrade, capiStrade, altezza, attraversamenti } };
+}
+
+/**
+ * Verifica dei ponti (segnalato dall'utente: acqua fino all'impalcato, ponte «appoggiato sull'acqua», raccordo a gradino).
+ * Per ogni ponte del tracciato fine: sotto la campata (fra `campata` della luce) il terreno e l'acqua stanno almeno `luce` m
+ * sotto l'impalcato; a `fuori` m oltre ciascuna testata il terreno sta entro `raccordo` m dalla strada. Per ogni guado:
+ * al più `guado` m d'acqua sopra il fondo lungo la strada (cavaliere sommerso, segnalato dall'utente). Con le quote vere
+ * (quotaFinale), una dozzina per ponte: nessun blocco da generare.
+ */
+export const VERIFICA_PONTI = { luce: 1.5, campata: [0.3, 0.7], passi: 5, fuori: 3, raccordo: 0.5, guado: 0.5 };
+const _dPonte = { d: Infinity, lato: 0, semi: 0, h: 0, classe: '' };
+export function verificaPonti(carta) {
+  if (!carta.strade) return { ok: true, testo: 'strade non calcolate', errori: [] };
+  const V = VERIFICA_PONTI, es = { quota: 0, livello: NaN, strada: 0 }, errori = [];
+  let n = 0, ng = 0;
+  for (const tr of trattiStrade(carta)) {
+    const f = tr.fine;
+    if (!f?.attraversamenti) continue;
+    for (const at of f.attraversamenti) {
+      if (!at.ponte) {
+        // Guado: acqua al più `guado` m sopra il fondo dove passa la strada.
+        ng++;
+        let prof = 0, dove = '';
+        for (let k = at.a; k <= at.b; k++) {
+          const h = quotaFinale(carta, f.x[k], f.z[k], undefined, es);
+          if (!Number.isNaN(es.livello) && es.livello - h > prof) { prof = es.livello - h; dove = `${Math.round(f.x[k])},${Math.round(f.z[k])}`; }
+        }
+        if (prof > V.guado) errori.push(`guado a ${dove}: ${prof.toFixed(2)} m d'acqua sulla strada`);
+        continue;
+      }
+      n++;
+      const x0 = f.x[at.a], z0 = f.z[at.a], x1 = f.x[at.b], z1 = f.z[at.b], L = Math.hypot(x1 - x0, z1 - z0);
+      if (L < 2) continue;
+      const ux = (x1 - x0) / L, uz = (z1 - z0) / L, dove = `${Math.round((x0 + x1) / 2)},${Math.round((z0 + z1) / 2)}`;
+      let alto = -Infinity;
+      for (let k = 0; k <= V.passi; k++) {
+        const u = L * (V.campata[0] + (V.campata[1] - V.campata[0]) * k / V.passi);
+        const h = quotaFinale(carta, x0 + ux * u, z0 + uz * u, undefined, es);
+        alto = Math.max(alto, h, Number.isNaN(es.livello) ? -Infinity : es.livello);
+      }
+      if (at.quota - alto < V.luce) errori.push(`ponte a ${dove}: terreno o acqua a ${(at.quota - alto).toFixed(1)} m sotto l'impalcato`);
+      // Fuori da ciascuna testata lungo la strada (direzione dell'ultimo segmento: i ponti lunghi possono curvare).
+      const fuori = (h, k) => { const dx = f.x[h] - f.x[k], dz = f.z[h] - f.z[k], l = Math.hypot(dx, dz) || 1; return [f.x[h] + dx / l * V.fuori, f.z[h] + dz / l * V.fuori]; };
+      for (const [x, z] of [fuori(at.a, Math.min(at.a + 1, at.b)), fuori(at.b, Math.max(at.b - 1, at.a))]) {
+        distanzaStrada(carta, x, z, _dPonte);       // la rampa d'accesso: il terreno deve stare alla quota della strada
+        const q = quotaFinale(carta, x, z, undefined, es);
+        if (_dPonte.tipo === 1 || !Number.isNaN(es.livello)) continue;   // campate in fila: la testata finisce in acqua
+        const d = q - _dPonte.h;
+        if (Math.abs(d) > V.raccordo) errori.push(`ponte a ${dove}: testata a ${d.toFixed(1)} m dalla strada (${Math.round(x)},${Math.round(z)})`);
+      }
+    }
+  }
+  return { ok: !errori.length, errori, testo: errori.length ? `${errori.length} difetti: ${errori[0]}` : `${n} ponti con luce libera e testate raccordate, ${ng} guadi al più ${V.guado} m d'acqua` };
 }
