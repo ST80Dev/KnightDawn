@@ -88,6 +88,10 @@ const rangoDaVedere = () => (RANGO_URL && !inStoria() ? RANGO_URL : Knight.rango
 // menu, niente salvataggi letti né scritti; &centro=x,z); con ?storia o ?libera usa invece le partite del mondo reale.
 const REGIONE_URL = PARAMETRI.get('mondo') === 'reale' ? 'nordmarche' : null;
 const SENZA_SALVATAGGI = PROVA_PRESTAZIONI || VISITA || (!!REGIONE_URL && !PARAMETRI.has('storia') && !PARAMETRI.has('libera'));
+// &ora=H (0–24, con ?visita o ?prova): luce del cielo e finestre ferme a quell'ora, per guardare e misurare mezzogiorno,
+// tramonto e notte (il tempo del gioco scorre lo stesso).
+const ORA_LUCE = (() => { const h = Number(PARAMETRI.get('ora')); return SENZA_SALVATAGGI && PARAMETRI.has('ora') && h >= 0 && h <= 24 ? h % 24 : null; })();
+const oraDellaLuce = () => ORA_LUCE ?? Calendar.oraDelGiorno();
 let regione = REGIONE_URL;                // regione della partita in corso (null: mondo generato), da init
 // ?persone=capsule: torna al segnaposto a capsula di abitanti3d.js, per confrontarlo coi modelli (persone3d.js).
 const PERSONE_CAPSULE = PARAMETRI.get('persone') === 'capsule';
@@ -195,6 +199,17 @@ const renderer = new THREE.WebGLRenderer({
   canvas, antialias: PARAMETRI.get('msaa') !== '0',
   logarithmicDepthBuffer: PROFONDITA === 'log', reversedDepthBuffer: PROFONDITA === 'invertita',
 });
+// Tone mapping (luci e contrasti più forti, deciso dall'utente il 12/12/2026; docs/GRAFICA_3D.md, «Luce e tone mapping»):
+// ACES (esposizione 1: toni medi appena più chiari di prima, ombre più profonde, chiari che non bruciano), così il
+// sole può essere più forte. &tono=agx|neutro|no per il confronto (provato: AgX schiarisce le ombre e appiattisce,
+// l'opposto di quanto chiesto; neutro scurisce le ombre senza dare contrasto ai toni medi). Le sorgenti di luce (fiamme, aloni, chiarori, luci lontane) restano fuori
+// (toneMapped: false); cielo e nebbia compensano la curva (cielo.js, coloreSchermo).
+const TONI = {
+  aces: [THREE.ACESFilmicToneMapping, 1.0], agx: [THREE.AgXToneMapping, 1.05],
+  neutro: [THREE.NeutralToneMapping, 1.0], no: [THREE.NoToneMapping, 1.0],
+};
+[renderer.toneMapping, renderer.toneMappingExposure] = TONI[PARAMETRI.get('tono')] || TONI.aces;
+if (Number(PARAMETRI.get('esposizione')) > 0) renderer.toneMappingExposure = Number(PARAMETRI.get('esposizione'));   // prove
 const profilatore = creaProfilatore(renderer);   // tempi GPU/CPU (docs/PRESTAZIONI.md, passo 1)
 renderer.setSize(window.innerWidth, window.innerHeight);
 
@@ -240,7 +255,7 @@ function raccogliEmissivi(radice) {
 let _luceGiorno = 1;
 const musica = creaMusica();             // musica di sottofondo (musica.js, assets/audio/)
 function aggiornaCielo() {
-  const cambiato = cieloScena.aggiorna(Calendar.oraDelGiorno());
+  const cambiato = cieloScena.aggiorna(oraDellaLuce());
   _luceGiorno = cieloScena.luceGiorno;
   if (!cambiato) return;
   const giorno = _luceGiorno;
@@ -493,7 +508,7 @@ function salvaOra() {
 /** F8: salva e torna al menu d'avvio (lì si continua, si cambia modalità o si comincia una partita nuova). */
 // F8: al menu dall'indirizzo base. Restano solo le preferenze di disegno (elenco esplicito); ogni parametro di avvio o di
 // prova (seme, storia, visita, prova, punto, centro, corteo, rango…) si toglie, altrimenti la pagina ripartirebbe uguale.
-const PARAMETRI_DA_TENERE = ['qualita', 'msaa', 'profondita'];
+const PARAMETRI_DA_TENERE = ['qualita', 'msaa', 'profondita', 'tono'];
 function indirizzoDelMenu() {
   const url = new URL(window.location.href), tenuti = new URLSearchParams();
   for (const k of PARAMETRI_DA_TENERE) if (url.searchParams.has(k)) tenuti.set(k, url.searchParams.get(k));
@@ -7458,7 +7473,7 @@ function frame(now) {
     aggiornaCielo();
     castle?.aggiornaLuci(now / 1000, 1 - _luceGiorno);
     {
-      const quota = quotaFinestre(Calendar.oraDelGiorno());
+      const quota = quotaFinestre(oraDellaLuce());
       for (const r of rocche) r.aggiornaLuci(now / 1000, 1 - _luceGiorno, quota);
       campagna?.aggiornaLuci(now / 1000, 1 - _luceGiorno, quota);
       for (const r of villaggi) r.aggiornaLuci(now / 1000, 1 - _luceGiorno, quota);
