@@ -1,0 +1,116 @@
+#!/usr/bin/env node
+// Knight Dawn — verifica in Node delle due vie del viaggio sulla Carta (js/mondo/viaggio.js, cercaPercorso con
+// opzioni.modo 'strade' e 'campi'; docs/ESPLORAZIONE_3D.md, «Due vie a scelta»). Per ogni seme genera il mondo come il
+// Worker (strade fini e griglia fine compresi, ~1 minuto) e prova coppie di punti: luoghi a 4–20 km e punti di strada a
+// 2–8 km. Controlla:
+//   - per le strade: lo scarto medio dei tratti su strada dal tracciato delle strade (atteso quasi 0; errore oltre SOGLIE.scarto m);
+//   - per i campi: la pendenza massima dei tratti fuori strada, campionata ogni 25 m sulla griglia fine (errore oltre la
+//     soglia VIE.campi.pendenzaMax).
+// I ripieghi sul percorso misto (giro oltre 2× la distanza + 1 km, o nessuna via) si contano, non sono errori.
+//
+//   node tools/verifica_vie.js                     semi 570549, 12345, 777
+//   node tools/verifica_vie.js --semi 570549,42    altri semi
+//   node tools/verifica_vie.js --coppie 20         coppie per seme (predefinite 9: 5 fra luoghi e 4 fra punti di strada)
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const RADICE = path.join(__dirname, '..');
+const argv = process.argv.slice(2);
+const opz = (nome, pred) => { const i = argv.indexOf(nome); return i >= 0 ? argv[i + 1] : pred; };
+const SEMI = String(opz('--semi', '570549,12345,777')).split(',').map(Number);
+const COPPIE = Number(opz('--coppie', 9));
+const SOGLIE = { scarto: 2 };                 // m: scarto medio dal tracciato, per le strade
+
+(async () => {
+  const ctx = {}; vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(RADICE, 'js/config.js'), 'utf8') + ';this.V=VIAGGIO;', ctx);
+  const V = ctx.V;
+  const imp = (f) => import(path.join(RADICE, 'js/mondo', f));
+  const [{ generaCarta }, { aggiungiLuoghi }, ST, S, SI, { aggiungiNomi }, VG] =
+    await Promise.all(['carta.js', 'luoghi.js', 'strade.js', 'scena.js', 'siti.js', 'nomi.js', 'viaggio.js'].map(imp));
+  let errori = 0, prove = 0, ripieghi = 0;
+  let rnd = 12345;
+  const casuale = () => ((rnd = (rnd * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  for (const seme of SEMI) {
+    const t0 = Date.now();
+    const c = S.fiumiFini(generaCarta(seme)); aggiungiLuoghi(c); S.terrenoBase(c);
+    aggiungiNomi(SI.completaSiti(ST.aggiungiStrade(SI.aggiungiSiti(c)))); ST.aggiungiTraghetti(c); ST.precalcolaStrade(c);
+    c.griglia = S.grigliaMondo(c); c.terrenoBase = null;
+    console.log(`seme ${seme}: mondo in ${Math.round((Date.now() - t0) / 1000)} s`);
+    // I tracciati delle strade, in una griglia di 500 m per la distanza di un punto dalla strada più vicina.
+    const G = 500, grid = new Map(), vertici = [];
+    for (const f of ST.percorsiStrade(c, -Infinity, -Infinity, Infinity, Infinity)) {
+      for (let i = 1; i < f.x.length; i++) {
+        const s = [f.x[i - 1], f.z[i - 1], f.x[i], f.z[i]]; vertici.push([f.x[i], f.z[i]]);
+        for (let a = Math.floor(Math.min(s[0], s[2]) / G); a <= Math.floor(Math.max(s[0], s[2]) / G); a++) {
+          for (let b = Math.floor(Math.min(s[1], s[3]) / G); b <= Math.floor(Math.max(s[1], s[3]) / G); b++) {
+            const k = a + ',' + b; (grid.get(k) || grid.set(k, []).get(k)).push(s);
+          }
+        }
+      }
+    }
+    const dSeg = (x, z, [ax, az, bx, bz]) => {
+      const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l));
+      return Math.hypot(ax + dx * u - x, az + dz * u - z);
+    };
+    const dStrada = (x, z) => {
+      let b = Infinity;
+      for (let a = -1; a <= 1; a++) for (let e = -1; e <= 1; e++) for (const s of grid.get((Math.floor(x / G) + a) + ',' + (Math.floor(z / G) + e)) ?? []) b = Math.min(b, dSeg(x, z, s));
+      return b;
+    };
+    const scarto = (p) => {
+      let s = 0, n = 0, mx = 0;
+      for (let i = 1; i < p.punti.length; i++) {
+        const q = p.punti[i], o = p.punti[i - 1];
+        if (!q.strada) continue;
+        for (const u of [0.25, 0.5, 0.75]) { const d = dStrada(o.x + (q.x - o.x) * u, o.z + (q.z - o.z) * u); s += d; n++; mx = Math.max(mx, d); }
+      }
+      return [n ? s / n : 0, mx];
+    };
+    const lg = { quota: 0, acqua: NaN }, quota = (x, z) => { S.leggiGriglia(c.griglia, x, z, lg); return lg.quota; };
+    const pendenza = (p) => {
+      let mx = 0;
+      for (let i = 1; i < p.punti.length; i++) {
+        const a = p.punti[i - 1], b = p.punti[i];
+        if (b.strada || b.nave) continue;
+        const k = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 25));
+        for (let u = 1; u <= k; u++) {
+          const x0 = a.x + (b.x - a.x) * (u - 1) / k, z0 = a.z + (b.z - a.z) * (u - 1) / k, x1 = a.x + (b.x - a.x) * u / k, z1 = a.z + (b.z - a.z) * u / k;
+          mx = Math.max(mx, Math.abs(quota(x1, z1) - quota(x0, z0)) / (Math.hypot(x1 - x0, z1 - z0) || 1));
+        }
+      }
+      return mx;
+    };
+    const coppie = [], L = c.luoghi, nLuoghi = Math.ceil(COPPIE * 5 / 9);
+    for (let t = 0; coppie.length < nLuoghi && t < 5000; t++) {
+      const a = L[Math.floor(casuale() * L.length)], b = L[Math.floor(casuale() * L.length)], d = Math.hypot(a.x - b.x, a.z - b.z);
+      if (d > 4000 && d < 20000) coppie.push(['luoghi', { x: a.x, z: a.z }, { x: b.x, z: b.z }]);
+    }
+    for (let t = 0; coppie.length < COPPIE && t < 5000; t++) {
+      const [ax, az] = vertici[Math.floor(casuale() * vertici.length)], [bx, bz] = vertici[Math.floor(casuale() * vertici.length)];
+      const d = Math.hypot(ax - bx, az - bz);
+      if (d > 2000 && d < 8000) coppie.push(['strade', { x: ax, z: az }, { x: bx, z: bz }]);
+    }
+    for (const [tipo, da, a] of coppie) {
+      const t1 = Date.now(), ps = VG.cercaPercorso(c, da, a, { viaggio: V, modo: 'strade' });
+      const t2 = Date.now(), pc = VG.cercaPercorso(c, da, a, { viaggio: V, modo: 'campi' }), t3 = Date.now();
+      const nome = `${tipo} ${Math.round(da.x)},${Math.round(da.z)} → ${Math.round(a.x)},${Math.round(a.z)}`;
+      if (!ps || !pc) { console.log(`  ${nome}: nessuna via per terra`); continue; }
+      prove++;
+      const [sm, sx] = scarto(ps), pm = pendenza(pc);
+      const f = (p) => `${(p.metri / 1000).toFixed(1)} km (${(p.metriStrada / 1000).toFixed(1)} su strada), ${(p.passi * 3).toFixed(1)} h, Forza ${Math.ceil(p.forza)}`;
+      const male = [];
+      if (ps.ripiego) ripieghi++;
+      else if (sm > SOGLIE.scarto) male.push(`scarto medio ${sm.toFixed(1)} m`);
+      if (!pc.ripiego && pm > VG.VIE.campi.pendenzaMax) male.push(`pendenza ${pm.toFixed(2)}`);
+      errori += male.length ? 1 : 0;
+      console.log(`  ${male.length ? '✗' : '✓'} ${nome} (dritto ${(Math.hypot(a.x - da.x, a.z - da.z) / 1000).toFixed(1)} km)`
+        + `\n      strade: ${f(ps)}${ps.ripiego ? ', ripiego sul misto' : `, scarto ${sm.toFixed(1)} m (max ${Math.round(sx)})`}, ${t2 - t1} ms`
+        + `\n      campi:  ${f(pc)}${pc.ripiego ? ', ripiego sul misto' : `, pendenza max ${pm.toFixed(2)}`}, ${t3 - t2} ms${male.length ? `\n      ✗ ${male.join(', ')}` : ''}`);
+    }
+  }
+  console.log(`\n${prove} prove, ${ripieghi} ripieghi per le strade, ${errori ? `${errori} con errori` : 'nessun errore'}.`);
+  process.exit(errori ? 1 : 0);
+})();
