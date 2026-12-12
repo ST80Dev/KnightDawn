@@ -468,7 +468,7 @@ Incarichi.registra({
       ],
     },
     ospizio: {
-      dove: { sito: ['ospizio'], entro: 8000, max: 8000, facoltativa: true }, chiude: ['pieve', 'guado'],
+      dove: { sito: ['ospizio'], entro: 8000, max: 8000, facoltativa: true, alternativa: true }, chiude: ['pieve', 'guado'],
       proposito: 'Consegnare la lettera ai fratelli dell\'ospizio sul passo, e attendere la risposta.',
       titolo: 'La lettera arriva',
       testo: 'Un frate dell\'ospizio rompe il sigillo, legge due volte, si fa pensieroso. «Aspetta qui. Scrivo la risposta.»',
@@ -478,7 +478,7 @@ Incarichi.registra({
       ],
     },
     pieve: {
-      dove: { sito: ['villaggio'], servizio: 'cappella', preferito: true, entro: 8000, max: 8000 }, chiude: ['ospizio', 'guado'],
+      dove: { sito: ['villaggio'], servizio: 'cappella', preferito: true, entro: 8000, max: 8000, facoltativa: true, alternativa: true }, chiude: ['ospizio', 'guado'],
       proposito: 'Consegnare la lettera al prete del villaggio, e attendere la risposta.',
       titolo: 'La lettera arriva',
       // Villaggio senza cappella (legame.senzaServizio): il prete c'è, ma gira le case; nessuna chiesa nominata.

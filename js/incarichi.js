@@ -27,6 +27,8 @@
 //                                   `entro` m), legato all'accettazione; oltre `max` m l'incarico lì non si offre
 //        { sito, …, servizio: ruolo } solo i siti con quella porta (Incarichi.serviziSito); con `preferito: true` se
 //                                   non ce n'è va bene un sito qualsiasi (legame.senzaServizio: i testi lo dicono)
+//        { sito, …, facoltativa: true, alternativa: true }: una di più mete alternative; l'incarico si offre se ce n'è
+//                                   almeno una (offribile)
 //        { sito, …, facoltativa: true }
 //                                   se non c'è (o è oltre max, o lontana per i primi incarichi) la tappa non si apre
 //                                   e l'incarico si offre lo stesso (una delle mete alternative)
@@ -408,6 +410,10 @@ const Incarichi = {
       if (!sito) return false;
       if (t.dove.max && Math.hypot(sito.x - luogo.x, sito.z - luogo.z) > t.dove.max) return false;
     }
+    // Mete alternative (dove.alternativa, tutte facoltative): basta che ce ne sia una, entro il suo max.
+    const alt = Object.values(def.tappe).filter(t => t.dove.alternativa);
+    if (alt.length && !alt.some(t => { const s = this._sito(ctx, t.dove, luogo);
+      return s && !(t.dove.max && Math.hypot(s.x - luogo.x, s.z - luogo.z) > t.dove.max); })) return false;
     if (this.primi(ctx) && !this._meteVicine(def, ctx, luogo)) return false;
     return true;
   },

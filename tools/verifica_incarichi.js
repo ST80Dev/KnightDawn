@@ -696,7 +696,10 @@ async function mondi(semi) {
         n++; tot.offerte++;
         const mete = [];
         for (const t of Object.values(def.tappe)) {
-          if (t.dove.sito) { const q = Incarichi._sito(ctx, t.dove, luogo); if (q || !t.dove.facoltativa) mete.push(q); }
+          if (t.dove.sito) {
+            const q = Incarichi._sito(ctx, t.dove, luogo), oltre = q && t.dove.max && Math.hypot(q.x - luogo.x, q.z - luogo.z) > t.dove.max;
+            if ((q && !oltre) || !t.dove.facoltativa) mete.push(q);
+          }
           if (t.dove.notizia) mete.push(Incarichi._notiziaPer(def, ctx));
           if (t.dove.covo) mete.push(Incarichi.covoVicino(ctx, t.dove.entro, luogo));
           if (t.dove.luogo === 'alleato') mete.push(Incarichi.chiPer(def, ctx).alleato.sede);
@@ -720,6 +723,8 @@ async function mondi(semi) {
           if (!ist) err(def.id, `seme ${seme}: offerto a ${luogo.id} ma non si accetta`);
           else {
             const oraVa = Incarichi.oraVa;
+            const alt = Object.entries(def.tappe).filter(([, t]) => t.dove.alternativa);
+            if (alt.length && !alt.some(([tid]) => ist.legami[tid] && ist.aperte.includes(tid))) err(def.id, `seme ${seme}: accettato senza nessuna delle mete alternative`);
             for (const [tid, t] of Object.entries(def.tappe)) {
               if (!t.dove.sito) continue;
               const m = ist.legami[tid];
