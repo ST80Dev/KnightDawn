@@ -6651,3 +6651,23 @@ Richiesta dell'utente («il mondo è troppo spoglio»; il villaggio accanto alla
 - `VERSIONE_GENERATORE` +`paesi-servizi-2`. `tools/verifica_edifici.js --paesi` conta paesi senza osteria, con meno di
   due porte oltre l'osteria, porte senza risposta, sovrapposizioni e porte murate: 0 sui semi provati (9 dei 30;
   per scelta dell'utente niente giro completo).
+
+## Cortili dei villaggi: oggetti, erba alta, animali (12/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente (villaggi rustici): `js/3d/cortili3d.js`, chiamato da villaggio3d.js prima di chiudere il kit.
+- **Oggetti** nel kit degli edifici (fusi nelle sue mesh per materiale: nessuna chiamata, una in più per la stoffa):
+  lungo i muri cataste, botti, sacchi, ceppo con l'ascia e i ciocchi, panche, panni stesi; nei cortili pollaio (uno per
+  cortile), carretto, letamaio, abbeveratoio, e fuori dai cortili recintati anche pagliaio e tettoia degli attrezzi.
+  Abbeveratoi e letamai entrano nei `pozzi` del suolo vivo (fango attorno, #596).
+- **Erba alta e ortiche** (coni sottili nel materiale 'verde' del kit) al piede dei muri e nei cantoni.
+- **Animali**: galline attorno ai pollai (3–7), maiali e capre nei cortili, a volte un cane; una InstancedMesh per specie e
+  per villaggio (≤ 4 chiamate), mostrate entro 150 m; movimento minimo nello shader (testa che becca o si abbassa, coda
+  del cane), con il tempo da `aggiornaCortili` nel loop di main.js.
+- **Punti**: dentro i cortili recintati di EDIFICI (#597: lungo i lati chiusi, i 4 cantoni, il mezzo), per le case senza
+  cortile lungo retro e fianchi (`postiDaiLotti`). Ogni oggetto controlla lo spazio libero (case, aie, vie, piazza) e gli
+  altri oggetti già messi.
+- **Alberi da frutto nei cortili**: già da `alberiDentroMura` (i cortili sono spazio libero per `liberoAlberi`).
+
+Misure. Node (seme 570549, 4 villaggi): mesh per villaggio 20–21 → 23–26, triangoli +4–15 mila (13–36 mila → 18–51
+mila), animali 11–30. Headless (swiftshader, 8 direzioni), main → ramo: villaggio 99967,37811 chiamate 128,9 → 132,0,
+triangoli 744 → 758 mila; partenza 146,6 → 146,9 e 618 → 620 mila; programmi +1 (animali) +1 (stoffa nei villaggi).
