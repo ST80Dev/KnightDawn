@@ -855,9 +855,9 @@ function creaModelli() {
   for (const g of [prima[0], prima[1], prima[2], ...prima.slice(7)]) g.dispose();
   const rS = casuale(4244);
   M.sasso = [
-    { fino: 35, piatto: true, varianti: [
-      unisci([RR(0.32, { dettaglio: 2, tagli: 4, y: 0.06, sy: 0.6, rumore: 0.16 })]),
-      unisci([RR(0.3, { dettaglio: 2, tagli: 5, y: 0.08, sx: 1.3, sy: 0.65, sz: 0.85, rumore: 0.16 })]),
+    { fino: 30, piatto: true, varianti: [
+      unisci([RR(0.32, { dettaglio: 1, tagli: 4, y: 0.06, sy: 0.6, rumore: 0.16 })]),
+      unisci([RR(0.3, { dettaglio: 1, tagli: 5, y: 0.08, sx: 1.3, sy: 0.65, sz: 0.85, rumore: 0.16 })]),
     ] },
     { fino: 100, piatto: true, varianti: [unisci([rocciaSpigolosa(0.31, rS, { dettaglio: 0, tagli: 5, y: 0.07, sx: 1.15, sy: 0.62 })])] },
   ];
