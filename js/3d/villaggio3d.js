@@ -560,9 +560,12 @@ export function* createVillaggioAPezzi(suolo, sito, ox, oz, carta, cx, cz) {
         // Recinto del cortile (lati: 0 −b, 1 +a, 2 +b, 3 −a): dietro la casa la casa è il lato +b e il varco sta di
         // fianco; di lato la casa è il fianco verso di lei e il varco sta sul davanti, verso la via.
         const K = L.cortile, s = [-L.f[1], L.f[0]], casa = K.lato === 0 ? 2 : K.lato > 0 ? 3 : 1;
-        const varco = K.lato === 0 ? (rnd() < 0.5 ? 1 : 3) : 2;
+        // varco al centro del lato, largo 1,3 m: di fianco sul davanti (+b); dietro sul lato +a o −a secondo l'indice del
+        // lotto (pari +a), così VEGETAZIONE lo ritrova dalla sola pianta
+        const varco = K.lato === 0 ? (P.lotti.indexOf(L) % 2 ? 3 : 1) : 2;
+        forme.push({ c: K.c, s, f: L.f, a: K.a, b: K.b });   // terra battuta piena nel cortile
         kit.recintoCortile({ c: K.c, s, f: L.f, a: K.a, b: K.b }, K.recinto, casa, varco);
-        cortili.push({ x: ox + K.c[0], z: oz + K.c[1], fx: L.f[0], fz: L.f[1], a: K.a - 0.4, b: K.b - 0.4, recinto: K.recinto });
+        cortili.push({ x: ox + K.c[0], z: oz + K.c[1], fx: L.f[0], fz: L.f[1], a: K.a - 0.4, b: K.b - 0.4, recinto: K.recinto, varco });
       }
       yield* forse();
     }
