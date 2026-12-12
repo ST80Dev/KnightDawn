@@ -122,6 +122,8 @@ const VOCI = {
     'Un {menestrello|giullare|cantastorie} {passato di qui|arrivato da {luogo}} canta di {un cavaliere senza nome|una dama rapita|un drago che nessuno ha visto} {e si fa pagare in vino|, e la gente ci crede|, e la storia cambia ogni sera}.',
     '{Una vedova|Un mercante di stoffe|Un contadino} {di {villaggio}|} {ha perso una vacca e l\'ha ritrovata nel campo del vicino|ha vinto una lite col fattore|si è fatto scrivere una lettera dal notaio}{. Mezzo borgo ne ride|. Che storia|}.',
     '{Si dice|Dicono} che {quest\'anno|da qualche tempo} {i pastori scendano prima dai monti|i lupi si facciano vedere più spesso|le strade siano più sicure di un tempo}{, ma chi lo sa|}.',
+    // Con la promessa (una grotta vera vicina, {grotta}): chi la fruga trova qualche moneta (Incarichi.spunto, 'grotta.voce').
+    '{Un pastore|Un vecchio carbonaio} giura che {nella|in fondo alla} {grotta}, qualcuno {ha nascosto qualche moneta|ha lasciato un sacchetto}{. Poca roba, dice|, e nessuno è andato a guardare|}.',
     '{I gabellieri|Le guardie della porta} {contano ogni sacco|vogliono una moneta in più|frugano i carri dei forestieri}{, per ordine del signore|, da quando c\'è stata quella rissa|}.',
   ],
   // Come si chiama un luogo curioso nelle voci ({sito}): per tipo, con il nome se l'ha ({nome}).

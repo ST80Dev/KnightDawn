@@ -65,8 +65,48 @@ const Events = {
     this.lastSeenAtPasso = {};
     this.seenInLuceKey = {};
     this.deadlines = [];
+    this.ristori = {};
     if (typeof News !== 'undefined' && News.reset) News.reset();
   },
+
+  // ─── Ristori gratuiti (decisione dell'utente, 12/12/2026: niente Forza o Salute gratis a raffica) ─────────────────
+  // Una scelta gratuita che ridà Forza o Salute (bere alla fonte, un sorso d'acqua alle case…) si usa al massimo una
+  // volta per ora canonica in tutto il luogo (non per porta: non si gira di porta in porta); l'ospitalità con un pasto o
+  // un letto in una casa (opzione con `ristoro: 'giorno'`) una volta al giorno per casa; altri limiti a giorni (la
+  // grotta frugata) con un numero di giorni. Registro unico: chiave → istante (Passi assoluti) dell'ultimo uso; si salva.
+  // Le scelte: `ristoro: 'ora' | 'giorno' | false` le dichiara; senza, è 'ora' ogni scelta con effetti scritti che danno
+  // Forza o Salute senza costare oro e senza essere un lavoro (`ore`). Lo applica main.js alle porte (mostraEvento).
+  ristori: {},
+  tipoRistoro(o) {
+    if (!o) return null;
+    if (o.ristoro !== undefined) return o.ristoro || null;
+    if (o.ore || !Array.isArray(o.effects)) return null;
+    const dati = o.effects.filter(e => e && typeof e === 'object');
+    const da = dati.some(e => (e.type === 'forza' || e.type === 'salute') && e.delta > 0);
+    const costa = dati.some(e => e.type === 'oro' && e.delta < 0);
+    return da && !costa ? 'ora' : null;
+  },
+  _finestra(periodo, t) {
+    const n = (typeof CALENDAR !== 'undefined' && CALENDAR.PASSI_PER_GIORNO) || 8;
+    return periodo === 'ora' ? Math.floor(t + 1e-9) : Math.floor((t + 1e-9) / n);
+  },
+  /** Il ristoro `chiave` è già stato usato nel `periodo` ('ora', 'giorno', o un numero di giorni) che contiene `adesso`? */
+  ristoroUsato(chiave, periodo, adesso) {
+    const t = this.ristori[chiave];
+    if (t == null) return false;
+    if (typeof periodo === 'number') {
+      const n = (typeof CALENDAR !== 'undefined' && CALENDAR.PASSI_PER_GIORNO) || 8;
+      return adesso - t < periodo * n;
+    }
+    return this._finestra(periodo, t) === this._finestra(periodo, adesso);
+  },
+  /** Segna l'uso del ristoro `chiave` adesso; toglie le voci vecchie di oltre 30 giorni. */
+  segnaRistoro(chiave, adesso) {
+    const n = (typeof CALENDAR !== 'undefined' && CALENDAR.PASSI_PER_GIORNO) || 8;
+    for (const k of Object.keys(this.ristori)) if (adesso - this.ristori[k] > 30 * n) delete this.ristori[k];
+    this.ristori[chiave] = adesso;
+  },
+  ETICHETTE_RISTORO: { ora: '(già fatto in quest\'ora)', giorno: '(già fatto oggi)' },
 
   _ctx(extra) {
     return Object.assign({
@@ -364,6 +404,7 @@ const Events = {
       lastSeen: this.lastSeenAtPasso,
       seenInLuce: this.seenInLuceKey,
       deadlines: this.deadlines,
+      ristori: this.ristori,
     };
   },
   fromJSON(data) {
@@ -372,6 +413,7 @@ const Events = {
     this.lastSeenAtPasso = data.lastSeen || {};
     this.seenInLuceKey   = data.seenInLuce || {};
     this.deadlines       = Array.isArray(data.deadlines) ? data.deadlines : [];
+    this.ristori         = data.ristori && typeof data.ristori === 'object' ? data.ristori : {};
   },
 };
 

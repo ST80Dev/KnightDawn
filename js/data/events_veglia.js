@@ -171,7 +171,10 @@ function vegliaNomeCasata(seme) {
 function vegliaVoceTaverna(v = {}) {
   if (typeof VOCI === 'undefined' || typeof Voci === 'undefined') return 'Si dice che a oriente, tra le rovine, qualcosa si muova di notte.';
   const lista = VOCI.taverna.filter((t) => Voci.puo(t, v));
-  return Voci.di('taverna.' + lista.length, lista, v);
+  const t = Voci.pesca('taverna.' + lista.length, lista);
+  // La voce che promette qualcosa in una grotta vera lascia lo spunto lì (Incarichi.spunto, js/incarichi.js).
+  if (t && t.includes('{grotta}') && v._grotta && typeof Incarichi !== 'undefined' && Incarichi.spunto) Incarichi.spunto(v._grotta, 'grotta.voce', v._giorno ?? 0);
+  return Voci.componi(t, v);
 }
 
 // ─── Consigli per la striscia degli avvisi (js/3d/avvisi.js) ──────────────────
@@ -299,9 +302,12 @@ function vegliaConsigli(ctx) {
 // (ctx.prezzoNotte, main.js: classe del luogo e carestia); senza (prove in Node) quelli della Veglia.
 const _prezzoNotte = (ctx, q, base) => (ctx && ctx.prezzoNotte ? ctx.prezzoNotte(q) : base);
 const _fienileGratis = (ctx) => _partenza(ctx);
+// Quanto ristora la notte (ctx.stimaSonno: main.js, testoSonno), solo da Vespri: «+34 Forza, +5 Salute». Senza (Node): ''.
+const _sonno = (ctx, o, prima = ' (') => (ctx && ctx.stimaSonno && _sera() ? prima + ctx.stimaSonno(o) + (prima === ' (' ? ')' : '') : '');
 const _fienile = {
   anchiChiuso: true,
-  text: ctx => (_fienileGratis(ctx) ? 'Dormire nel fienile' : 'Dormire nel fienile (' + _prezzoNotte(ctx, 'fienile', VEGLIA_PREZZO_FIENILE) + ' oro)'),
+  text: ctx => (_fienileGratis(ctx) ? 'Dormire nel fienile' + _sonno(ctx, { salute: 5 })
+    : 'Dormire nel fienile (' + _prezzoNotte(ctx, 'fienile', VEGLIA_PREZZO_FIENILE) + ' oro' + _sonno(ctx, { salute: 5 }, '; ') + ')'),
   prereq: ctx => _sera() && (_fienileGratis(ctx) || ctx.knight.oro >= _prezzoNotte(ctx, 'fienile', VEGLIA_PREZZO_FIENILE)),
   prereqLabel: ctx => (!_sera() ? '(da Vespri)' : '(servono ' + _prezzoNotte(ctx, 'fienile', VEGLIA_PREZZO_FIENILE) + ' oro)'),
   effects: [ ctx => {
@@ -471,7 +477,7 @@ Events.register({
     { text: 'Comprare provviste per lo zaino', apre: 'mercato' },
     {
       anchiChiuso: true,                // l'oste apre la porta di servizio a chi ha preso un letto
-      text: ctx => 'Un letto per la notte (' + _prezzoNotte(ctx, 'letto', VEGLIA_PREZZO_STANZA) + ' oro)',
+      text: ctx => 'Un letto per la notte (' + _prezzoNotte(ctx, 'letto', VEGLIA_PREZZO_STANZA) + ' oro' + _sonno(ctx, { forza: 15, salute: 10 }, '; ') + ')',
       prereq: ctx => _sera() && ctx.knight.oro >= _prezzoNotte(ctx, 'letto', VEGLIA_PREZZO_STANZA),
       prereqLabel: ctx => (!_sera() ? '(da Vespri)' : '(servono ' + _prezzoNotte(ctx, 'letto', VEGLIA_PREZZO_STANZA) + ' oro)'),
       effects: [
@@ -574,7 +580,7 @@ Events.register({
   options: [
     {
       anchiChiuso: true,
-      text: ctx => 'Chiedere ospitalità per la notte (offerta di ' + _prezzoNotte(ctx, 'frati', 1) + ' oro)',
+      text: ctx => 'Chiedere ospitalità per la notte (offerta di ' + _prezzoNotte(ctx, 'frati', 1) + ' oro' + _sonno(ctx, { forza: 12, salute: 8 }, '; ') + ')',
       prereq: ctx => _sera() && ctx.knight.oro >= _prezzoNotte(ctx, 'frati', 1),
       prereqLabel: ctx => (!_sera() ? '(da Vespri)' : '(servono ' + _prezzoNotte(ctx, 'frati', 1) + ' oro)'),
       effects: [
@@ -624,7 +630,7 @@ Events.register({
     },
     {
       anchiChiuso: true, mostra: ctx => _sito(ctx) === 'villaggio',
-      text: ctx => 'Chiedere al prete un tetto per la notte (' + _prezzoNotte(ctx, 'casa', 1) + ' oro)',
+      text: ctx => 'Chiedere al prete un tetto per la notte (' + _prezzoNotte(ctx, 'casa', 1) + ' oro' + _sonno(ctx, { forza: 8, salute: 5 }, '; ') + ')',
       prereq: ctx => _sera() && ctx.knight.oro >= _prezzoNotte(ctx, 'casa', 1),
       prereqLabel: ctx => (!_sera() ? '(da Vespri)' : '(servono ' + _prezzoNotte(ctx, 'casa', 1) + ' oro)'),
       effects: [

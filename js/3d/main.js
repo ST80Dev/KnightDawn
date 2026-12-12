@@ -555,7 +555,7 @@ function riposa() {
     const alFuoco = f && Math.hypot(f.lx - k.x, f.lz - k.z) < FUOCO.vicino;
     // Vicino a un fienile o a una grotta: il riparo (gratis, al coperto) prima del fuoco all'aperto.
     const o = _origine(), rip = !alFuoco && nelMondo() ? riparoQui(o.cx + k.x, o.cz + k.z) : null;
-    if (rip) { apriRiparo(rip); return; }
+    if (rip) { if (rip.tipo === 'grotta') apriGrotta(rip); else apriRiparo(rip); return; }
     if (alFuoco || puoAccendere().ok) { apriFuoco(!alFuoco); return; }
     dormiAllAperto(false, puoAccendere().perche);
     return;
@@ -756,7 +756,7 @@ function apriFuoco(accendere) {
       : 'Il fuoco arde ancora. Ti siedi accanto e tendi le mani alle fiamme.',
     nota: `${Calendar.oraCanonica()} · ${NOMI_BIOMI[biomaQui()] ?? ''} · Forza ${Math.ceil(Knight.forza.cur)} · Salute ${Math.ceil(Knight.salute.cur)}`,
     opzioni: [
-      { testo: 'Dormire accanto al fuoco fino a Prima', scegli: () => dormiAllAperto(true) },
+      { testo: `Dormire accanto al fuoco fino a Prima (${testoSonno({ dopo: true, fuoco: true })})`, scegli: () => dormiAllAperto(true) },
       { testo: 'Prendere un tizzone e rimetterti in cammino', disponibile: !conLuce, etichetta: 'Hai già una luce in mano',
         scegli: () => {
           const r = Knight.prendiTizzone(adessoPassi(), fuocoCampo.finoA);
@@ -804,14 +804,17 @@ function apriCapanna(e, righe = []) {
         annotaCronaca(t); salvaOra(); apriCapanna(e, [t]);
       } });
     if (sera && c.ospite !== false) {
-      opzioni.push({ testo: c.ospite ? 'Dormire qui, ospite del pastore, fino a Prima' : 'Chiedere ospitalità per la notte', scegli: () => {
+      const R = Capanna.P.ristoro;
+      opzioni.push({ testo: c.ospite ? `Dormire qui, ospite del pastore, fino a Prima (${testoSonno({ forza: R.forza, salute: R.salute, dopo: true, pasto: true })})`
+        : 'Chiedere ospitalità per la notte', scegli: () => {
         if (c.ospite === null) c.ospite = Math.random() < Capanna.P.ospitalita;
         if (c.ospite) dormiInCapanna(true);
         else { annotaCronaca('Il pastore non ti tiene per la notte.'); apriCapanna(e, ['Il pastore scuote la testa: «Qui c\'è posto appena per me e per il cane.»']); }
       } });
     }
   } else if (sera) {
-    opzioni.push({ testo: 'Dormire qui al coperto fino a Prima', scegli: () => dormiInCapanna(false) });
+    const R = Capanna.P.ristoro;
+    opzioni.push({ testo: `Dormire qui al coperto fino a Prima (${testoSonno({ forza: R.forza, salute: R.salute, dopo: true })})`, scegli: () => dormiInCapanna(false) });
   } else {
     opzioni.push({ testo: 'Riposare un poco al riparo', disponibile: Knight.forza.cur < Knight.forza.max, etichetta: 'Sei riposato',
       scegli: () => {
@@ -848,17 +851,94 @@ function apriRiparo(sito, righe = []) {
     nota: `${Calendar.oraCanonica()} · ${Knight.oro} oro · Forza ${Math.ceil(Knight.forza.cur)} · Salute ${Math.ceil(Knight.salute.cur)}`,
     righe,
     opzioni: [
-      { testo: 'Dormire qui fino a Prima', disponibile: sera, etichetta: '(da Vespri)', scegli: () => dormiNelRiparo(sito.tipo) },
-      { testo: 'Riposare un poco al riparo', disponibile: !sera && Knight.forza.cur < Knight.forza.max, etichetta: sera ? 'È sera: meglio dormire' : 'Sei riposato',
-        scegli: () => {
-          const stato = istantanea();
-          Calendar.avanza(VIAGGIO.PASSI_SOSTA); Knight.riposaPassi(VIAGGIO.PASSI_SOSTA); salvaOra();
-          raccontaAzione({ titolo: 'Una sosta al riparo', frasi: ['Ti siedi all\'asciutto, la schiena contro la parete.', 'Il tempo passa lento; il fiato torna.'],
-            prima: stato, dopo: istantanea() }).then(() => cartaCronista.chiudi());
-        } },
+      opzioneDormireRiparo(sito.tipo, sera),
+      opzioneSostaRiparo(sera),
       ESCI,
     ],
   });
+}
+/** «Dormire qui fino a Prima (+N Forza, +M Salute)» in un riparo (fienile, grotta): da Vespri. */
+function opzioneDormireRiparo(tipo, sera, testo = 'Dormire qui fino a Prima') {
+  const R = Riparo.TIPI[tipo].ristoro;
+  return { testo: sera ? `${testo} (${testoSonno({ forza: R.forza, salute: R.salute, dopo: true })})` : testo,
+    disponibile: sera, etichetta: '(da Vespri)', scegli: () => dormiNelRiparo(tipo) };
+}
+/** Di giorno, una sosta di un Passo al riparo. */
+function opzioneSostaRiparo(sera) {
+  return { testo: 'Riposare un poco al riparo', disponibile: !sera && Knight.forza.cur < Knight.forza.max, etichetta: sera ? 'È sera: meglio dormire' : 'Sei riposato',
+    scegli: () => {
+      const stato = istantanea();
+      Calendar.avanza(VIAGGIO.PASSI_SOSTA); Knight.riposaPassi(VIAGGIO.PASSI_SOSTA); salvaOra();
+      raccontaAzione({ titolo: 'Una sosta al riparo', frasi: ['Ti siedi all\'asciutto, la schiena contro la parete.', 'Il tempo passa lento; il fiato torna.'],
+        prima: stato, dopo: istantanea() }).then(() => cartaCronista.chiudi());
+    } };
+}
+
+// ─── Grotte (logica e testi in js/data/events_poi.js: Grotta) ───────────────────────────────────────────────────────
+// All'imboccatura (E: la grotta è un edificio di rovine3d.js; o R di sera vicino) la carta: Esplorare, Ripararsi per la
+// notte, Andarsene. Le grotte frugate nel registro dei ristori (Events.ristori), gli spunti in Incarichi: si salvano.
+function apriGrotta(sito, righe = []) {
+  const sera = seraONotte(), G = Grotta.P;
+  const frugata = Events.ristoroUsato(`grotta|${sito.id}`, G.attesa, adessoPassi());
+  const nome = nomeCompleto(sito);
+  cartaCronista.mostra({
+    titolo: nome ? `La grotta, presso ${nome}` : 'La grotta',
+    testo: frugata ? 'L\'imboccatura della grotta che hai già frugato: dentro non c\'è più niente per te, per ora. Resta un riparo asciutto.'
+      : Riparo.TIPI.grotta.testo,
+    nota: `${Calendar.oraCanonica()} · ${Knight.oro} oro · Forza ${Math.ceil(Knight.forza.cur)} · Salute ${Math.ceil(Knight.salute.cur)}`,
+    righe,
+    opzioni: [
+      { testo: `Esplorare la grotta (circa ${G.minuti / 60} ore, −${G.forza} Forza)`, disponibile: !frugata && Knight.forza.cur >= G.forza,
+        etichetta: frugata ? 'L\'hai già frugata' : 'Sei troppo stanco', scegli: () => esploraGrotta(sito) },
+      opzioneDormireRiparo('grotta', sera, 'Ripararsi per la notte, fino a Prima'),
+      opzioneSostaRiparo(sera),
+      { ...ESCI, testo: 'Andarsene' },
+    ],
+  });
+}
+/** Esplorare la grotta: tempo e fiato; il racconto, poi l'esito (monete, una cosa, un animale, una caduta). */
+function esploraGrotta(sito) {
+  const G = Grotta.P, stato = istantanea();
+  const spunto = Incarichi.spuntoDi(sito.id, 'grotta.voce', true);
+  const r = Grotta.esplora({ spunto: !!spunto });
+  Events.segnaRistoro(`grotta|${sito.id}`, adessoPassi());
+  Calendar.avanzaMinuti(G.minuti);
+  Knight.forza.cur = Math.max(0, Knight.forza.cur - G.forza);
+  const frasi = [Grotta.ENTRA[Math.floor(Math.random() * Grotta.ENTRA.length)], r.testo];
+  if (r.oro) Knight.oro += r.oro;
+  if (r.salute) Knight.salute.cur = Math.max(1, Knight.salute.cur + r.salute);
+  if (r.oggetto) { if (Knight.zainoPieno()) frasi.push(Grotta.TESTI.pieno); else { Knight.zaino.push(r.oggetto); frasi.push(`Metti nello zaino: ${r.oggetto}.`); } }
+  salvaOra();
+  const bestia = r.animale ? Enemies.get(r.animale) : null;
+  raccontaAzione({ titolo: 'Nella grotta', frasi, prima: stato, dopo: istantanea() }).then(() => {
+    if (bestia) combattiIncontro({ ...bestia, incontro: `Dal buio della grotta ti viene addosso ${bestia.nome.toLowerCase()}.` }, -1);
+    else apriGrotta(sito, frasi.slice(1));
+  });
+}
+// ─── Quanto ristora una notte (richiesta del cardine, 12/12/2026: ogni scelta per dormire dice il recupero) ─────────
+// Stima di una notte fino a Prima da adesso, con gli stessi conti di chi fa dormire: il riposo dei Passi, il bonus del
+// posto (`forza`, `salute`), il digiuno se oggi non si è mangiato e nello zaino non c'è un pasto (a stomaco vuoto il
+// sonno non ristora), il fuoco o il gelo all'aperto. `dopo`: il bonus arriva dopo il controllo dei pasti (ripari,
+// capanna, all'aperto: resta anche digiuni); senza, prima (letti del borgo: il digiuno lo cancella). `pasto`: si cena lì.
+function stimaSonno({ forza = 0, salute = 0, dopo = false, pasto = false, fuoco = false, freddo = false } = {}) {
+  const K = Knight, f0 = K.forza.cur, s0 = K.salute.cur;
+  const passi = Attesa.passiFinoA(0) - Calendar.frazione;
+  let f = Math.min(K.limiteForza(), f0 + VIAGGIO.FORZA_RIPOSO_PER_PASSO * passi), s = s0;
+  const bonus = () => { f = Math.min(K.forza.max, f + forza); s = Math.min(K.salute.max, s + salute); };
+  if (!dopo) bonus();
+  const oggi = giornoDiGioco();
+  const digiuno = inStoria() && !pasto && K.ultimoPasto < oggi && !K.zaino.some((n) => Items.catalog[n]?.pasto);
+  if (digiuno) { f = f0; s = Math.max(0, s - K.fameDanno(K.digiunoGiorni + 1)); }
+  if (dopo) bonus();
+  if (fuoco) { f = Math.min(K.forza.max, f + K.NOTTE_APERTO.fuocoForza); s = Math.min(K.salute.max, s + K.NOTTE_APERTO.fuocoSalute); }
+  else if (freddo) s = Math.max(1, s - K.NOTTE_APERTO.gelo);
+  return { forza: Math.round(f) - Math.round(f0), salute: Math.round(s) - Math.round(s0), digiuno };
+}
+/** «+34 Forza, +5 Salute» (con «a stomaco vuoto» se il digiuno toglie il riposo). */
+function testoSonno(o = {}) {
+  const st = stimaSonno(o), segno = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '+0');
+  const parti = [`${segno(st.forza)} Forza`, ...(st.salute ? [`${segno(st.salute)} Salute`] : [])];
+  return `${st.digiuno ? 'a stomaco vuoto: ' : ''}${parti.join(', ')}`;
 }
 /** Notte nel riparo fino a Prima: gratis, al coperto (niente gelo né incontri all'aperto), ristoro poco; di rado guai. */
 function dormiNelRiparo(tipo) {
@@ -1150,7 +1230,7 @@ const seguito3d = creaSeguito3d({ carta: () => carta, casate: () => casate, cart
   inStoria: () => inStoria(), signoreAttuale: () => signoreAttuale(), diCasa: (c) => diCasa(c), provaFinita: () => provaFinita(),
   messaggio: (t) => messaggio(t), cartaAperta: () => !!cronista || cartaCronista.aperta,
   posizione: () => (nelMondo() ? { x: scenaAttuale.cx + knight.stato.x, z: scenaAttuale.cz + knight.stato.z } : null),
-  bioma: () => (nelMondo() ? biomaQui() : null), dormiNelBorgo: (o) => dormiNelBorgo(o), riapriDiario: () => diario.apri('seguito') });
+  bioma: () => (nelMondo() ? biomaQui() : null), dormiNelBorgo: (o) => dormiNelBorgo(o), stimaSonno: (o) => testoSonno(o), riapriDiario: () => diario.apri('seguito') });
 const membriInScena = () => (typeof Seguito === 'undefined' ? [] : Seguito.conTe().map(({ chi, ref }) => ({ id: ref.id, ruolo: chi })));
 // G5: il seguito che cammina dietro il cavaliere (compagni3d.js; una chiamata di disegno, solo a piedi).
 const compagni3d = creaCompagni3d({ creaPersone, quota: (x, z) => suolo.getHeight(x, z), contiene: (x, z) => !!_suolo && suolo.contains(x, z) });
@@ -1443,6 +1523,9 @@ function valoriVoci(x, z) {
   const villaggio = Voci.pesca('vicino.villaggio.' + zona, vicini((carta.siti ?? []).filter((q) => q.tipo === 'villaggio' && q.nome), 9000, 300).slice(0, 5));
   if (villaggio) v.villaggio = villaggio.q.nome;
   const sito = Voci.pesca('vicino.sito.' + zona, vicini((carta.siti ?? []).filter((q) => VOCI_SITI.includes(q.tipo)), 9000, 500).slice(0, 6));
+  // Una grotta vicina per le voci di taverna che promettono (VOCI.taverna, {grotta}; lo spunto lo registra vegliaVoceTaverna).
+  const grotta = Voci.pesca('vicino.grotta.' + zona, vicini((carta.siti ?? []).filter((q) => q.tipo === 'grotta'), 9000, 500).slice(0, 3));
+  if (grotta) { v.grotta = `grotta ${dirDa(grotta.q.x, grotta.q.z)}, ${cammino(grotta.d)}`; v._grotta = grotta.q; v._giorno = giornoDiGioco(); }
   if (sito) {
     const modi = VOCI.siti[sito.q.tipo] ?? ['un posto'];
     v.sito = Voci.componi(Voci.fissa(modi.filter((t) => sito.q.nome || !t.includes('{nome}')), 'sito', sito.q.id), { nome: sito.q.nome });
@@ -1494,7 +1577,9 @@ function spuntoMercato(p, info) {
       if (!s) return null;
       _vociMondo.add(s);
       if (typeof Conoscenza !== 'undefined' && Conoscenza.attiva) Conoscenza.rivela(s.x, s.z, 250, 1);
-      return '«' + riempi(aCaso(BATTUTE.voci[s.tipo]), { dove: dirDa(s.x, s.z), quanto: cammino(Math.hypot(s.x - x, s.z - z)), nome: s.nome }).replace(/^«|»$/g, '') + '»';
+      const promesse = BATTUTE.promesse[s.tipo] ?? [], t = aCaso([...BATTUTE.voci[s.tipo], ...promesse]);
+      if (promesse.includes(t) && typeof Incarichi !== 'undefined') Incarichi.spunto(s, 'grotta.voce', giornoDiGioco());   // la promessa: lo spunto
+      return '«' + riempi(t, { dove: dirDa(s.x, s.z), quanto: cammino(Math.hypot(s.x - x, s.z - z)), nome: s.nome }).replace(/^«|»$/g, '') + '»';
     },
     () => {                                          // un covo possibile (seguito, G5)
       if (typeof Seguito === 'undefined' || !Seguito.limiti?.().covi) return null;
@@ -2089,9 +2174,14 @@ function parlaPerStrada(p) {
       // Una voce falsa resta vaga: nessun posto preciso, niente segno sulla Carta (segnalazione dell'utente, 12/12/2026:
       // una voce mandava in un posto dove non c'era niente da fare).
       if (scelto.falsa) voce = { tipo: 'diceria', testo: '«' + riempi(pesca('vaga', BATTUTE.vociVaghe), {}) + '»' };
-      else voce = { tipo: scelto.tipo, luogo: scelto,
-        testo: '«' + riempi(pesca('voce.' + scelto.tipo, BATTUTE.voci[scelto.tipo].filter((t) => scelto.nome || !/\{nome\}/i.test(t.replace(/\{[^{}]*\|[^{}]*\}/g, '')))),
-          { dove: dirDa(scelto.x, scelto.z), quanto: cammino(Math.hypot(scelto.x - x, scelto.z - z)), nome: scelto.nome ?? '' }) + '»' };
+      else {
+        const promesse = BATTUTE.promesse[scelto.tipo] ?? [];
+        const t = pesca('voce.' + scelto.tipo, [...BATTUTE.voci[scelto.tipo], ...promesse].filter((q) => scelto.nome || !/\{nome\}/i.test(q.replace(/\{[^{}]*\|[^{}]*\}/g, ''))));
+        // Una voce che promette qualcosa su un posto vero lascia lo spunto lì: frugandolo si trova quel che prometteva.
+        if (promesse.includes(t) && typeof Incarichi !== 'undefined') Incarichi.spunto(scelto, 'grotta.voce', giornoDiGioco());
+        voce = { tipo: scelto.tipo, luogo: scelto,
+          testo: '«' + riempi(t, { dove: dirDa(scelto.x, scelto.z), quanto: cammino(Math.hypot(scelto.x - x, scelto.z - z)), nome: scelto.nome ?? '' }) + '»' };
+      }
     }
   }
   if (voce) {
@@ -2418,7 +2508,7 @@ function sedeDiCasata(id) {
   const l = sede != null ? (carta?.luoghi ?? []).find((q) => q.id === sede) : null;
   return l ? { id: 'l' + l.id, x: l.x, z: l.z } : null;
 }
-const contestoEventi = () => ({ casata: nomeCasata(), luogo: luogoAperto, edificio: edificioAperto, dormi: dormiNelBorgo, notizia: annotaNotizia, mangia: mangiaSulPosto,
+const contestoEventi = () => ({ casata: nomeCasata(), luogo: luogoAperto, edificio: edificioAperto, dormi: dormiNelBorgo, stimaSonno: testoSonno, notizia: annotaNotizia, mangia: mangiaSulPosto,
   valoriVoci: () => valoriVoci(),                       // voci di taverna con i luoghi veri (js/data/voci.js)
   trovaSito, storia: inStoria(), casataPartenza: casataPartenza(), casataDi, rivaleDi, rivaliDi: (id) => casate?.rivali(id) ?? [],
   nomeCasata: (id) => casate?.perId.get(id)?.nome ?? id, fazione: _fazioneEvento ?? contestoFazione(),
@@ -2473,14 +2563,31 @@ function frasiDi(o, ctx) {
   return rep ? rep.split(/(?<=[.!?…»])\s+/) : [testoDi(o.text, ctx)];
 }
 
+/**
+ * Ristori gratuiti (Events.tipoRistoro, decisione dell'utente del 12/12/2026): una volta per ora canonica in tutto il
+ * luogo, l'ospitalità una volta al giorno per casa. → { chiave, periodo, usato } o null.
+ */
+function limiteRistoro(o) {
+  const periodo = Events.tipoRistoro(o);
+  if (!periodo) return null;
+  const qui = luogoAperto?.id ?? 'fuori';
+  const chiave = periodo === 'giorno' ? `ospitalita|${qui}|${portaAperta ?? edificioAperto}` : `ristoro|${qui}`;
+  return { chiave, periodo, usato: Events.ristoroUsato(chiave, periodo, adessoPassi()) };
+}
+/** La scelta di un evento alla porta, col limite dei ristori gratuiti. */
+function opzioneDiPorta(ev, o, luogo, ctx) {
+  const lim = limiteRistoro(o);
+  return {
+    testo: testoDi(o.text, ctx),
+    etichetta: lim?.usato ? Events.ETICHETTE_RISTORO[lim.periodo] : typeof o.prereqLabel === 'function' ? o.prereqLabel(ctx) : o.prereqLabel,
+    disponibile: (!o.prereq || !!o.prereq(ctx)) && !lim?.usato, tipo: o.tipo, effetti: o.effects,
+    scegli: () => { if (lim) Events.segnaRistoro(lim.chiave, adessoPassi()); scegliOpzione(ev, o, luogo); },
+  };
+}
 function mostraEvento(ev, luogo) {
   const ctx = Events._ctx(contestoEventi());
   const titolo = testoDi(ev.title, ctx);
-  const opzioneEvento = (o) => ({
-    testo: testoDi(o.text, ctx), etichetta: typeof o.prereqLabel === 'function' ? o.prereqLabel(ctx) : o.prereqLabel,
-    disponibile: !o.prereq || !!o.prereq(ctx),
-    scegli: () => scegliOpzione(ev, o, luogo),
-  });
+  const opzioneEvento = (o) => opzioneDiPorta(ev, o, luogo, ctx);
   if (ev.aperto && !ev.aperto(ctx)) {
     // Anche a porta chiusa chi aspetta per un incarico c'è (la rissa in taverna dopo Vespri, per esempio), e il letto per
     // la notte si trova (opzioni con anchiChiuso: l'oste apre la porta di servizio a chi dorme).
@@ -2492,11 +2599,8 @@ function mostraEvento(ev, luogo) {
     titolo,
     testo: testoDi(ev.text, ctx),
     nota: `${Calendar.oraCanonica()} · ${Knight.oro} oro · Forza ${Math.ceil(Knight.forza.cur)}`,
-    opzioni: [...opzioniIncarichi(ruoloAperto), ...opzioniCasata(edificioAperto, luogo), ...seguito3d.opzioniPorta(edificioAperto, luogo), ...ev.options.filter((o) => !o.mostra || o.mostra(ctx)).map((o) => ({
-      testo: testoDi(o.text, ctx), etichetta: typeof o.prereqLabel === 'function' ? o.prereqLabel(ctx) : o.prereqLabel,
-      disponibile: !o.prereq || !!o.prereq(ctx), tipo: o.tipo, effetti: o.effects,
-      scegli: () => scegliOpzione(ev, o, luogo),
-    }))],
+    opzioni: [...opzioniIncarichi(ruoloAperto), ...opzioniCasata(edificioAperto, luogo), ...seguito3d.opzioniPorta(edificioAperto, luogo),
+      ...ev.options.filter((o) => !o.mostra || o.mostra(ctx)).map(opzioneEvento)],
   });
 }
 
@@ -2768,12 +2872,15 @@ async function controllaFame() {
 }
 
 let edificioAperto = null;                 // tipo dell'edificio della carta aperta (per la bottega)
+let portaAperta = null;                    // la porta aperta, «x,z» in m del mondo (ospitalità una volta al giorno per casa)
 let ruoloAperto = null;                    // ruolo della porta aperta per gli incarichi (stalla, taverna, mercato…), o null
 let luogoAperto = null;                    // il luogo della porta aperta, per gli incarichi (luogoInfo), o null
 function apriCronista(e, luogo = null) {
   edificioAperto = e.tipo ?? null;
+  portaAperta = e.porta?.x !== undefined && scenaAttuale ? `${Math.round(scenaAttuale.cx + e.porta.x)},${Math.round(scenaAttuale.cz + e.porta.z)}` : null;
   if (!cartaCronista.aperta) cartaCronista.segna(segnoDiEdificio(e.tipo));   // il segno della porta nell'intestazione
   if (e.tipo === 'capanna' && typeof Capanna !== 'undefined') { apriCapanna(e); return; }
+  if (e.tipo === 'grotta' && e.sito) { apriGrotta(e.sito); return; }   // l'imboccatura della grotta (rovine3d.js)
   // La porta del fienile lungo la strada (edificio 'fienile' di un sito 'fienile'): la carta del riparo.
   if (typeof Riparo !== 'undefined' && (e.sito?.tipo === 'fienile' || e.tipo === 'fienile' && !luogo)) {
     const sito = e.sito ?? riparoQui(scenaAttuale.cx + knight.stato.x, scenaAttuale.cz + knight.stato.z);
@@ -4676,7 +4783,7 @@ function opzioniCasata(tipo, luogo) {
     }
     if (diQui || corte === 'ospite') {
       const sera = Calendar.indiceNelGiorno() >= 4;
-      out.push({ testo: 'Chiedere un letto al castello (gratis)', disponibile: sera, etichetta: '(da Vespri)', scegli: () => {
+      out.push({ testo: `Chiedere un letto al castello (gratis${sera ? `; ${testoSonno({ forza: 15, salute: 10 })}` : ''})`, disponibile: sera, etichetta: '(da Vespri)', scegli: () => {
         const testo = dormiNelBorgo({ dove: 'al castello', forza: 15, salute: 10 });
         annotaCronaca(testo); salvaOra();
         cartaCronista.mostra({ titolo: 'Al castello', testo: 'Un servo ti accompagna a un letto nella torre: sei uno di casa.', righe: [testo], opzioni: [ESCI] });
@@ -4730,7 +4837,8 @@ function opzioniAltre(tipo, luogo) {
   }
   if (dentro && LETTO_AFFILIATI[x.tipo]?.has(tipo)) {
     const sera = Calendar.indiceNelGiorno() >= 4;
-    out.push({ testo: x.tipo === 'ordine' ? 'Chiedere un letto ai frati (gratis)' : 'Chiedere un letto al palazzo del comune (gratis)',
+    const st = sera ? `; ${testoSonno({ forza: 15, salute: 10 })}` : '';
+    out.push({ testo: x.tipo === 'ordine' ? `Chiedere un letto ai frati (gratis${st})` : `Chiedere un letto al palazzo del comune (gratis${st})`,
       disponibile: sera, etichetta: '(da Vespri)', scegli: () => {
         const testo = dormiNelBorgo({ dove: x.tipo === 'ordine' ? 'in foresteria' : 'al palazzo del comune', forza: 15, salute: 10 });
         annotaCronaca(testo); salvaOra();

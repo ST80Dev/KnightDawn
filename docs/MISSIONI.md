@@ -76,6 +76,27 @@ borgo di partenza, senza committenti di casata.
   (id fuori dall'elenco, tipo diverso, spostato di oltre 60 m) annulla l'incarico senza costi (motivo `cambiato`). Un
   incarico annullato si può offrire di nuovo.
 
+- **Grotte, recupero della notte, spunti (12/12/2026, richiesta del cardine).** La grotta si apre come un edificio:
+  l'imboccatura (rovine3d.js, edificio `grotta` rivolto a valle; E, o R di sera vicino) apre la carta con Esplorare
+  (2 ore, −8 Forza: vuota 36 %, monete 1–3 22 %, resti di un viandante 2–5 oro 12 %, un oggetto modesto 10 %, la tana di
+  un animale 12 % → scontro, caduta −4…−8 Salute 8 %), Ripararsi per la notte (come il riparo: Riparo.TIPI.grotta) e
+  Andarsene. Una grotta frugata non rende per 10 giorni (registro dei ristori, `Events.ristori`). Valori in `Grotta` (events_poi.js), DA
+  TARARE. Ogni scelta per dormire dice il recupero calcolato con gli stessi conti del sonno (main.js `stimaSonno`,
+  `testoSonno`; negli eventi `ctx.stimaSonno`): «Dormire qui fino a Prima (+34 Forza, +5 Salute)», «a stomaco vuoto»
+  se il digiuno toglie il riposo. **Spunti**: `Incarichi.spunto(sito, chiave, giorno)` lega una promessa di una voce a un
+  sito (uno per sito e chiave; `SPUNTI_CHIAVI` dice quali tipi di sito la risolvono), `spuntoDi(id, chiave, risolvi)` la
+  trova e la toglie; si salvano con gli incarichi. Oggi: `grotta.voce`, lasciato da una voce di strada vera su una grotta
+  (parlaPerStrada); frugando quella grotta il ritrovamento è quello promesso (4–8 oro), una volta sola. Le voci false
+  (15 %) non lasciano spunti: lì non c'è niente. Le altre promesse delle voci (sessione G5/G6) sono state riscritte come
+  dicerie senza promessa, tranne quelle che il posto mantiene già (mulino, capanna dei pastori, case abbandonate).
+- **Ristori gratuiti limitati (12/12/2026, decisione dell'utente).** Registro unico `Events.ristori` (si salva): una
+  scelta gratuita che ridà Forza o Salute (fonte, sorso d'acqua alle case…) si usa una volta per ora canonica in tutto il
+  luogo; l'ospitalità con pasto o letto in casa (`ristoro: 'giorno'`) una volta al giorno per casa; la grotta frugata
+  aspetta 10 giorni. Usata: la scelta resta, disattivata, con «(già fatto in quest'ora)» / «(già fatto oggi)». Le scelte
+  si riconoscono da sole (`Events.tipoRistoro`: effetti scritti con Forza o Salute in più, senza oro speso né `ore`);
+  `ristoro: 'ora' | 'giorno' | false` le dichiara. La verifica gioca ogni scelta delle porte e segnala quelle gratuite che
+  ridanno Forza o Salute senza limite (anche con effetti-funzione).
+
 ## 2. Verifica automatica (la prova principale)
 
 `node tools/verifica_incarichi.js` (`--dettagli`: scontri; `--mondi 570549,777`: mondi generati, ~6 s a seme). Esce con 1
@@ -95,7 +116,10 @@ se qualcosa non va.
 5. **Offerte**: la finestra a caso rispetta `prob` (±12 %); lavorare per la rivale viene notato e costa stima.
 6. **Salvataggio**: un incarico aperto sopravvive a `toJSON`/`fromJSON`.
 7. **Mondi veri** (`--mondi`): casate coerenti (nomi unici, la partenza ha la sua casata e ci sta dentro); ogni incarico si
-   offre in almeno un luogo, con i siti alla distanza riportata.
+   offre in almeno un luogo, con i siti alla distanza riportata. Ogni grotta prende lo spunto della voce, che dopo il
+   salvataggio si risolve una volta sola col ritrovamento promesso. Le grotte (esiti, frequenze, oggetti e nemici veri,
+   attesa fra due esplorazioni) e il recupero scritto nelle scelte per dormire (uguale a quello del letto) si provano
+   sempre. L'imboccatura di ogni grotta (c'è, vicino al centro, libera dai massi): `node tools/verifica_edifici.js --grotte`.
 
 ## 3. Catalogo
 

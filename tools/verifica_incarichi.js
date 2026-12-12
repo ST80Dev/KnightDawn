@@ -829,6 +829,26 @@ async function mondi(semi) {
       if (!cercaPercorso(carta, a, b)) { tot.campioneKo++; err('mete', `seme ${seme}: nessun percorso da ${a.id} a un sito ${b.tipo}`); }
     }
     // Salvataggio con un posto che non c'è più: si carica, e l'incarico si annulla senza costi.
+    // Spunti delle voci (Incarichi.spunto): ogni grotta del mondo ne prende uno, che si risolve una volta sola frugandola
+    // e rende il ritrovamento promesso; gli altri siti non ne prendono; si salvano con la partita.
+    {
+      const Gr = G('Grotta'), grotte = carta.siti.filter(s => s.tipo === 'grotta');
+      Incarichi.reset();
+      for (const g of grotte) {
+        tot.grotte = (tot.grotte || 0) + 1;
+        if (!Incarichi.spunto(g, 'grotta.voce', 1) || Incarichi.spunto(g, 'grotta.voce', 2)) err('spunti', `seme ${seme}: grotta ${g.id}, spunto non legato (o legato due volte)`);
+      }
+      const altro = carta.siti.find(s => s.tipo !== 'grotta');
+      if (altro && Incarichi.spunto(altro, 'grotta.voce', 1)) err('spunti', `seme ${seme}: spunto della grotta legato a un ${altro.tipo}`);
+      const salvati = JSON.parse(JSON.stringify(Incarichi.toJSON()));
+      Incarichi.reset(); Incarichi.fromJSON(salvati);
+      for (const g of grotte) {
+        const x = Incarichi.spuntoDi(g.id, 'grotta.voce', true), r = Gr.esplora({ spunto: !!x });
+        if (!x || r.esito !== 'spunto' || !(r.oro >= Gr.P.spunto[0])) { tot.spuntiKo = (tot.spuntiKo || 0) + 1; err('spunti', `seme ${seme}: grotta ${g.id}, lo spunto non si risolve`); }
+        if (Incarichi.spuntoDi(g.id, 'grotta.voce')) err('spunti', `seme ${seme}: grotta ${g.id}, lo spunto resta dopo averlo risolto`);
+      }
+      Incarichi.reset();
+    }
     salvataggioMondoCambiato(carta, seme, p, raggiungibile) && tot.salvataggi++;
     if (!SEMI || semi.length <= 3) righe.push(`seme ${seme}: ${f.casate.length} casate, ${v.rivalita} rivalità; ${conti.join('; ')}`);
   }
@@ -839,6 +859,7 @@ async function mondi(semi) {
   righe.push(`mondi ${semi.length}: ${tot.offerte} offerte (luogo × incarico), ${tot.mete} mete, ${tot.irraggiungibili} irraggiungibili, ` +
     `${tot.escluse} offerte tolte perché la meta non si raggiunge; percorso vero su ${tot.campione} mete del campione, ${tot.campioneKo} senza; ` +
     `salvataggi con un posto mancante caricati: ${tot.salvataggi}/${semi.length}`);
+  righe.push(`spunti delle voci: ${tot.grotte || 0} grotte, ognuna con lo spunto legato e risolto; ${tot.spuntiKo || 0} che non si risolvono`);
   righe.push(`servizi dei villaggi${SENZA_PIANTE ? ' (senza piante: dalla dimensione)' : ''}: ${tot.villaggi} villaggi, ${tot.villaggiVuoti} senza porte; ` +
     `offerte a porte mancanti ${tot.porteMancanti}; luoghi di lavoro nel contado (entro ${Incarichi.PRIMI.entro / 1000} km), per mondo: ${tot.lavoro.join(' ')}`);
   if (!SENZA_PIANTE) righe.push(`guado degli incarichi: ${tot.guadi} attraversamenti provati, ${tot.guadiMancati} senza guado davanti, aperture lontano da un attraversamento ${tot.guadiFuori}`);
@@ -1003,11 +1024,14 @@ function riposo() {
       preparaFase('errante', 'cavaliere'); oraA(ora); Knight.oro = 10;
       let dormito = null;
       const ctx = Events._ctx({ luogo: { id: 'l1', tipo: luogoTipo, sito, partenza: false, x: 0, z: 0 }, edificio: tipo,
-        log: () => {}, dormi: (o) => { dormito = o; return 'dormi'; }, prezzoNotte: (q) => ({ letto: 3, fienile: 1, frati: 1, casa: 1 })[q] });
+        log: () => {}, dormi: (o) => { dormito = o; return 'dormi'; }, prezzoNotte: (q) => ({ letto: 3, fienile: 1, frati: 1, casa: 1 })[q],
+        stimaSonno: (q) => `+${(q.forza || 0) + 9} Forza` });
       const notte = ev.options.filter(o => o.anchiChiuso && (!o.mostra || o.mostra(ctx)));
       if (!notte.length) { err('riposo', `${tipo} (${luogoTipo}): nessuna scelta per la notte`); break; }
       const o = notte[0], ok = !o.prereq || o.prereq(ctx), lab = typeof o.prereqLabel === 'function' ? o.prereqLabel(ctx) : o.prereqLabel;
       if (ora < 4 && (ok || !/Vespri/.test(lab || ''))) err('riposo', `${tipo}: di giorno dovrebbe dire «(da Vespri)»`);
+      // Il recupero della notte nella scritta (main.js, testoSonno), solo da Vespri: lo stesso bonus che dà dormendo.
+      if ((ora >= 4) !== /\+\d+ Forza/.test(testo(o.text, ctx))) err('riposo', `${tipo}: il recupero ${ora >= 4 ? 'manca' : 'compare di giorno'} nella scritta`);
       if (ora >= 4) {
         if (!ok) { err('riposo', `${tipo}: di sera non si può dormire (${lab})`); continue; }
         const oro = Knight.oro;
@@ -1015,6 +1039,8 @@ function riposo() {
         if (!dormito) err('riposo', `${tipo}: la scelta non fa dormire`);
         const prezzo = parseInt((testo(o.text, ctx).match(/(\d+) oro/) || [0, 0])[1], 10);
         if (oro - Knight.oro !== prezzo) err('riposo', `${tipo}: costa ${oro - Knight.oro}, la scritta dice ${prezzo}`);
+        const scritto = +(testo(o.text, ctx).match(/\+(\d+) Forza/) || [0, -1])[1];
+        if (scritto !== (dormito.forza || 0) + 9) err('riposo', `${tipo}: la scritta dice un recupero diverso dal letto`);
       }
     }
   }
@@ -1032,6 +1058,62 @@ function riposo() {
     if (!T.nome || !T.dove || !T.testo || !T.bene || !(T.sera || []).length) err('riparo.' + tipo, 'testi mancanti');
   }
   console.log('Ripari: ' + Object.keys(Rp.TIPI).join(', '));
+  // Grotte da esplorare (Grotta, events_poi.js): esiti con le frequenze dette, oggetti e nemici veri, ritrovamenti modesti;
+  // lo spunto rende di più del caso migliore; una grotta frugata aspetta `attesa` giorni.
+  const Gr = G('Grotta'), Pg = Gr.P, contiG = {};
+  if (Math.abs(Gr.ESITI.reduce((a, [, p]) => a + p, 0) - 1) > 1e-9) err('grotta', 'le probabilità degli esiti non fanno 1');
+  for (const n of Gr.OGGETTI) if (!G('Items').catalog[n]) err('grotta', `oggetto sconosciuto: ${n}`);
+  for (const a of Gr.ANIMALI) if (!Enemies.get(a)) err('grotta', `nemico sconosciuto: ${a}`);
+  for (let i = 0; i < 20000; i++) {
+    const r = Gr.esplora();
+    contiG[r.esito] = (contiG[r.esito] || 0) + 1;
+    if (!r.testo) err('grotta', `${r.esito}: senza testo`);
+    if (r.oro != null && !(r.oro >= 1 && r.oro <= Pg.resti[1])) err('grotta', `${r.esito}: ${r.oro} oro`);
+    if (r.salute != null && !(r.salute < 0 && -r.salute <= Pg.caduta[1])) err('grotta', `caduta: Salute ${r.salute}`);
+  }
+  for (const [id, p] of Gr.ESITI) if (Math.abs((contiG[id] || 0) / 20000 - p) > 0.02) err('grotta', `${id}: frequenza ${((contiG[id] || 0) / 200).toFixed(1)} %`);
+  const sp = Gr.esplora({ spunto: true });
+  if (sp.esito !== 'spunto' || !(sp.oro > Pg.resti[1] - 2 && sp.oro >= Pg.spunto[0])) err('grotta', 'lo spunto non rende più del caso');
+  // Registro dei ristori (Events.ristori): ora canonica, giorno, giorni; la grotta frugata aspetta `attesa` giorni.
+  {
+    let N = 8; try { N = G('CALENDAR').PASSI_PER_GIORNO; } catch (e) { /* il calendario predefinito */ }
+    const salvo = Events.ristori;
+    Events.ristori = {};
+    Events.segnaRistoro('r', 10.2);
+    if (!Events.ristoroUsato('r', 'ora', 10.9) || Events.ristoroUsato('r', 'ora', 11)) err('ristori', 'ora canonica sbagliata');
+    const g0 = Math.floor(10.2 / N) * N;
+    if (!Events.ristoroUsato('r', 'giorno', g0 + N - 0.1) || Events.ristoroUsato('r', 'giorno', g0 + N)) err('ristori', 'giorno sbagliato');
+    Events.segnaRistoro('g', 3 * N);
+    if (!Events.ristoroUsato('g', Pg.attesa, (3 + Pg.attesa) * N - 0.5) || Events.ristoroUsato('g', Pg.attesa, (3 + Pg.attesa) * N)) err('grotta', 'attesa fra due esplorazioni sbagliata');
+    const salvati = JSON.parse(JSON.stringify(Events.toJSON())); Events.ristori = {}; Events.fromJSON(salvati);
+    if (Events.ristori.g !== 3 * N) err('ristori', 'il registro non si salva');
+    Events.ristori = salvo;
+  }
+  // Nessuna scelta gratuita che ridà Forza o Salute senza limite (decisione dell'utente, 12/12/2026): ogni scelta degli
+  // eventi alle porte (kind location, si ripetono) si gioca su un cavaliere stanco; se Forza o Salute salgono senza
+  // spendere oro, senza dormire (la notte è già una per notte) e senza lavorare (`ore`), deve avere un limite.
+  {
+    let provate = 0, limitate = 0;
+    for (const ev of Events.registry.filter(e => e.kind === 'location')) for (const o of ev.options || []) {
+      if (!o.effects || !o.effects.length || o.ore) continue;
+      const k0 = { forza: Knight.forza.cur, salute: Knight.salute.cur, oro: Knight.oro, zaino: Knight.zaino.slice() };
+      Knight.forza.cur = 40; Knight.salute.cur = 40; Knight.oro = 50;
+      let dormito = false;
+      try {
+        Events.applyEffects(o.effects.filter(e => typeof e === 'function' || (e.type !== 'combat' && e.type !== 'tempo')),
+          { luogo: { id: 'l1', tipo: 'borgo', partenza: false, x: 0, z: 0 }, dormi: () => { dormito = true; return ''; }, mangia: (f) => { Knight.forza.cur += f || 0; return ''; },
+            notizia: () => {}, prezzoNotte: () => 1, stimaSonno: () => '' });
+      } catch (e) { /* scelte che vogliono il motore 3D: si guardano solo gli effetti scritti (Events.tipoRistoro) */ }
+      const su = Knight.forza.cur > 40 || Knight.salute.cur > 40, gratis = Knight.oro >= 50;
+      Object.assign(Knight, { oro: k0.oro, zaino: k0.zaino }); Knight.forza.cur = k0.forza; Knight.salute.cur = k0.salute;
+      provate++;
+      if (!su || !gratis || dormito) continue;
+      if (Events.tipoRistoro(o)) limitate++;
+      else err('ristori', `${ev.id}: «${typeof o.text === 'function' ? 'scelta' : o.text}» ridà Forza o Salute gratis senza limite`);
+    }
+    console.log(`Ristori gratuiti: ${provate} scelte alle porte provate, ${limitate} limitate (una per ora canonica nel luogo, o al giorno)`);
+  }
+  console.log(`Grotte: ${Object.entries(contiG).map(([k, n]) => `${k} ${(n / 200).toFixed(0)} %`).join(', ')}; spunto ${sp.oro} oro`);
 }
 
 // Mercato vivo (js/data/mercato.js): merci esistenti, frasi per ogni banco, segnaposti noti, fattori sensati.
