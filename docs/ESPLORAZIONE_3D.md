@@ -3996,6 +3996,14 @@ macine ritte contro la facciata e una a terra, pila di sacchi di farina, carro c
 porta e un garzone al carro (`persone`, abitanti3d.js). Seme 570549, 50 mulini: chiamate 13,1 → 15,0, triangoli 1.810 →
 3.185 a mulino. L'interazione alla porta resta `veglia.mulino` (MISSIONI).
 
+**Cura dell'osteria di crocevia (12/12/2026, «luoghi molto curati»)**: pergola di vite davanti alla taverna (pali,
+listelli, foglie a ciuffi, grappoli) con un secondo tavolo, brocche e boccali; il palo con la frasca vicino alla strada,
+segno che si riconosce da lontano; botti coricate su due correnti contro il fianco libero; il carro coperto di un mercante
+davanti alla stalla. Persone (`persone` di `createSosteAPezzi`): due avventori ai capi dei tavoli (restano di notte) e il
+carrettiere al carro; l'oste e lo stalliere li mette abitanti3d.js alle porte. Corretto il tavolo della taverna, che
+entrava per metà nel muro. Tutto nelle parti del kit (`curaOsteria`, villaggio3d.js). Seme 570549, 48 osterie: chiamate
+13,0 → 13,8, triangoli 3.652 → 5.314 per blocco con un'osteria.
+
 ## Luoghi all'asciutto, grotte, approdi e sentieri (novembre 2026) — fatto, misurato, da provare
 
 > Segnalato dall'utente (semi 825177, 327914, 825636): villaggi in acqua; approdi «un po' nell'entroterra rispetto alla
