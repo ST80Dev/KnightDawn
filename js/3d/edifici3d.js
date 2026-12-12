@@ -1983,7 +1983,8 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     if (tipo === 'taverna') {
       botte(u + s[0] * (E.largo / 2 - 1.5) + f[0] * (E.fondo / 2 + 0.55), v + s[1] * (E.largo / 2 - 1.5) + f[1] * (E.fondo / 2 + 0.55));
       pensilina(c, f, E.fondo / 2, r.pavimento, largoPorta);
-      panca(u - s[0] * (E.largo / 2 - 1.6) + f[0] * (E.fondo / 2 + 0.75), v - s[1] * (E.largo / 2 - 1.6) + f[1] * (E.fondo / 2 + 0.75), -f[0], -f[1], true);
+      // Panca contro il muro e tavolo davanti (prima il tavolo entrava per metà nel muro).
+      panca(u - s[0] * (E.largo / 2 - 1.6) + f[0] * (E.fondo / 2 + 0.3), v - s[1] * (E.largo / 2 - 1.6) + f[1] * (E.fondo / 2 + 0.3), f[0], f[1], true);
     }
     if (tipo === 'stalla') {
       fienile(c, f, E.fondo / 2, r.pavimento, E.piani);
