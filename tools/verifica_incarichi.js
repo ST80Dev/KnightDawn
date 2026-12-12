@@ -620,12 +620,14 @@ function salvataggio(def) {
 }
 
 // ─── 7. Mondi veri ───────────────────────────────────────────────────────────
+let raggioSitoG = () => null;        // siti.js raggioSito, letto in mondi()
 async function mondi(semi) {
   const imp = (f) => import(path.join(RADICE, 'js/mondo', f));
   globalThis.VIAGGIO ??= G('VIAGGIO');                // viaggio.js legge le costanti di config.js
   const [{ generaCarta }, { aggiungiLuoghi }, { aggiungiStrade, aggiungiTraghetti, precalcolaStrade, attraversamentiBlocco }, { fiumiFini }, { aggiungiSiti, completaSiti, raggioSito },
     { generaCasate, verificaCasate }, { componenteViaggio, cercaPercorso }, { pianteVillaggi }] =
     await Promise.all(['carta.js', 'luoghi.js', 'strade.js', 'scena.js', 'siti.js', 'fazioni.js', 'viaggio.js', 'villaggi.js'].map(imp));
+  raggioSitoG = raggioSito;
   const righe = [], nonOfferti = {};
   let tot = { offerte: 0, mete: 0, irraggiungibili: 0, escluse: 0, campione: 0, campioneKo: 0, salvataggi: 0, primi: [], primiKm: 0, porteMancanti: 0, villaggi: 0, villaggiVuoti: 0, lavoro: [], arrivi: 0, arriviKo: 0, guadi: 0, guadiMancati: 0, guadiFuori: 0 };
   for (const seme of semi) {
@@ -677,7 +679,7 @@ async function mondi(semi) {
         }
         // Come il motore 3D (main.js, trovaSito e ctxIncarichi): siti scelti fra quelli raggiungibili, porta di partenza raggiungibile.
         const ctx = contesto(def, { ...base, raggiungibile, partenza: p,
-          trovaSito: (tipi, entro, da, f) => { const q = Incarichi.sitoVicino(carta.siti, tipi, entro, da, (s) => raggiungibile(da, s) && (!f || f(s))); return q && { ...q, raggio: raggioSito(q) }; } });
+          trovaSito: (tipi, entro, da, f) => { const q = Incarichi.sitoVicino(carta.siti, tipi, entro, da, (s) => raggiungibile(da, s) && (!f || f(s))); return q && { ...q, raggio: raggioSitoG(q) }; } });
         const ctx0 = contesto(def, { ...base, trovaSito: (tipi, entro, da, f) => Incarichi.sitoVicino(carta.siti, tipi, entro, da, f) });
         if (def.giurata) Knight.signore = f.casataDi(luogo.x, luogo.z)?.id ?? null;   // giurato alla casata del luogo
         const fw = Incarichi._inFinestra; Incarichi._inFinestra = () => true;
@@ -759,7 +761,7 @@ async function mondi(semi) {
         const ctx = contesto(def, { luogo: lp, raggiungibile, partenza: p, casataDi: (x, z) => f.casataDi(x, z),
           rivaleDi: (id) => { const r = f.rivali(id)[0]; return r ? f.perId.get(r) : null; },
           trovaApprodo: (entro, da) => Incarichi.approdoVicino(carta.traghetti, entro, da, (q) => raggiungibile(da, q)),
-          trovaSito: (tipi, entro, da, f) => { const q = Incarichi.sitoVicino(carta.siti, tipi, entro, da, (s) => raggiungibile(da, s) && (!f || f(s))); return q && { ...q, raggio: raggioSito(q) }; } });
+          trovaSito: (tipi, entro, da, f) => { const q = Incarichi.sitoVicino(carta.siti, tipi, entro, da, (s) => raggiungibile(da, s) && (!f || f(s))); return q && { ...q, raggio: raggioSitoG(q) }; } });
         const fw = Incarichi._inFinestra; Incarichi._inFinestra = () => true;
         const ok = Incarichi.offribile(def, ctx);
         Incarichi._inFinestra = fw;
@@ -848,7 +850,7 @@ function salvataggioMondoCambiato(carta, seme, p, raggiungibile) {
     defCorrente = def; oraOfferta();
     const luogo = { id: 'l' + l.id, x: l.x, z: l.z, tipo: 'borgo', partenza: false, dalPartenza: 50000 };
     const ctx = contesto(def, { luogo, raggiungibile, partenza: p, casataDi: () => null, rivaleDi: () => null,
-      trovaSito: (tipi, entro, da, f) => { const q = Incarichi.sitoVicino(carta.siti, tipi, entro, da, (s) => raggiungibile(da, s) && (!f || f(s))); return q && { ...q, raggio: raggioSito(q) }; } });
+      trovaSito: (tipi, entro, da, f) => { const q = Incarichi.sitoVicino(carta.siti, tipi, entro, da, (s) => raggiungibile(da, s) && (!f || f(s))); return q && { ...q, raggio: raggioSitoG(q) }; } });
     if ((ist = Incarichi.accetta(def.id, ctx))) break;
   }
   if (ist) def = Incarichi.def(ist.id);
