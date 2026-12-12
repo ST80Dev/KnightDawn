@@ -147,6 +147,22 @@ const VOCI = {
       notizie: ['«Chi porta il grano porta anche le chiacchiere. {notizia}»', '«{L\'ha detto un carrettiere|Me l\'hanno detto} mentre aspettava la farina. {notizia}»',
         '«{Qui si sa tutto|Al mulino si sente di tutto}. {notizia}»'],
     },
+    // L'eremita (eremo curato, #631): parla poco, di silenzio, del bosco e di chi sale fin lassù. Niente cure promesse
+    // (l'eremo non ne ha: accordo con Missioni) e niente notizie: lassù il mondo arriva tardi.
+    eremita: {
+      battute: ['«{Pace a te|La pace sia con te}{, viandante|, cavaliere|}. {Qui non c\'è niente da prendere|Qui c\'è solo silenzio}, ma {siediti, se vuoi|il silenzio è di tutti}.»',
+        '«{Sono salito quassù|Sono venuto qui} {tanti inverni fa|da giovane} per dimenticare. {Non ho dimenticato niente|Non ci sono ancora riuscito}.»',
+        '«{Il bosco parla|Il vento parla}, se uno sta zitto abbastanza. {Giù al borgo|Giù a valle} {non stanno mai zitti|parlano tutti insieme}.»',
+        '«{Chi fossi prima|Il mio nome di prima} {non conta più|l\'ho lasciato a valle}. {Qui sono solo uno che prega|Dio lo sa, e basta}.»',
+        '«{Le spade|Le armi} {pesano più all\'anima che alla mano|si portano facilmente, si posano a fatica}, {cavaliere|figliolo}. {Ricordatelo|Ma questo lo scoprirai da solo}.»',
+        '«{Quelli di {villaggio}|I pastori} {mi lasciano un pane, ogni tanto|salgono a chiedere una preghiera}. {Io prego per loro|Io do quel che ho: parole}.»',
+        '«{Le erbe|Le radici del bosco} le conosco {una per una|da anni}. {Ma il male vero non si cura con le erbe|Non tutto guarisce, però}.»',
+        '«{Il signore {signore}|Il signore di queste terre} {non è mai salito fin qui|si ricorda di Dio solo quando c\'è guerra}. {Meglio così|Lo ricordo nelle preghiere lo stesso}.»',
+        '«Mi chiedi {se sono solo|se non ho paura}? {Le bestie non fanno paura|Chi è in pace non è mai solo}. {Gli uomini, a volte|Le notti lunghe, a volte}.»',
+        '«{Tutti cercano qualcosa|Chi sale fin qui cerca qualcosa}, {cavaliere|figliolo}. {Tu che cosa cerchi?|Spesso è quello che ha lasciato a valle}»',
+        '«{La fama|La gloria} {è fumo|passa come la neve di marzo}. {Quel che fai quando nessuno guarda|Quel che fai per chi non può ripagarti}, quello resta.»',
+        '«{Una volta|Anni fa} {salì fin qui un cavaliere ferito|venne un soldato in fuga}. {Non mi disse mai il suo nome|Ripartì all\'alba senza una parola}. {Ci penso ancora|Chissà che ne è stato}.»'],
+    },
   },
   // Come si chiama un luogo curioso nelle voci ({sito}): per tipo, con il nome se l'ha ({nome}).
   siti: {
