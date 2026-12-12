@@ -36,7 +36,12 @@ const GIARDINO = {
   vasca: { raggio: 1.5, alto: 0.55, acqua: 0.12, minimo: 11 },      // minimo: lato del giardino per avere la vasca
   pergolato: { largo: 2.2, alto: 2.35, palo: 0.16, passo: 2.2, minimo: 9 },
   albero: { tronco: 0.19, alto: [2.2, 3.2], chioma: [1.1, 1.7] },
-  orto: { filare: 0.9, palo: 0.07, alto: 0.75 },
+  // Orto (collaudo dell'utente, 12/12/2026: «parallelepipedi verdi, non sembrano orti»): solchi bassi di terra scura
+  // che seguono il terreno (alto, m), larghi e lunghi a caso fra la terra nuda (passo), file di piantine diverse per fila
+  // con dei vuoti (pianta: passo m e quota di vuoti), qualche fila spoglia; recinto basso di paletti con una traversa, o
+  // niente (senzaRecinto).
+  orto: { passo: [0.75, 1.15], solco: [0.28, 0.48], alto: [0.06, 0.14], spoglia: 0.22, pianta: [0.28, 0.42], vuoto: 0.18,
+    palo: 0.045, alto_palo: 0.55, traversa: 0.38, senzaRecinto: 0.3 },
 };
 /**
  * Mercato (richiesta dell'utente, 29/11/2026: banchi e loggia «più affollati di elementi distintivi»). Tinte delle tende
@@ -1844,23 +1849,54 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   function orto(c, f, largo, fondo, quota = null) {
     const O = GIARDINO.orto, s = [-f[1], f[0]], a = largo / 2, b = fondo / 2;
     const { mx } = quote(c, s, f, a, b), pav = (quota ?? mx) + 0.05;
-    const n = Math.max(2, Math.floor((2 * b - 0.6) / O.filare));
-    for (let k = 0; k < n; k++) {
-      const d = -b + 0.3 + O.filare * (k + 0.5);
-      const R = rett([c[0] + f[0] * d, c[1] + f[1] * d], s, f, a - 0.3, O.filare * 0.34);
-      parti.verde.push(segna(prisma(q4(R), q4(R), pav - 0.1, pav + 0.26 + rnd() * 0.12), { tinta: [0.8 + rnd() * 0.35, 0.9 + rnd() * 0.25, 0.7 + rnd() * 0.3] }));
+    const hT = (u, v) => quota ?? terreno(u, v);
+    const Q = (t, d) => [c[0] + s[0] * t + f[0] * d, c[1] + s[1] * t + f[1] * d];
+    // Piantine: cavoli (tondi, verde azzurro), porri (fusti dritti, verde chiaro), fave (cespi scuri); una specie per fila.
+    const SPECIE = [
+      { g: () => new THREE.OctahedronGeometry(0.16, 0).scale(1, 0.62, 1), y: 0.07, tinta: [0.62, 0.95, 0.9] },
+      { g: () => new THREE.ConeGeometry(0.045, 0.36, 4), y: 0.18, tinta: [1.05, 1.25, 0.7] },
+      { g: () => new THREE.OctahedronGeometry(0.13, 0).scale(1, 1.5, 1), y: 0.16, tinta: [0.6, 0.72, 0.55] },
+    ];
+    for (let d = -b + 0.35; d < b - 0.3;) {
+      const w = O.solco[0] + rnd() * (O.solco[1] - O.solco[0]);
+      const t0 = -a + 0.3 + rnd() * 0.5, t1 = a - 0.3 - rnd() * 0.5, hS = O.alto[0] + rnd() * (O.alto[1] - O.alto[0]);
+      const dc = d + w / 2;
+      // solco a tratti di ~1 m che seguono il terreno (quota agli estremi di ogni tratto)
+      const nt = Math.max(1, Math.round((t1 - t0) / 1.0));
+      for (let k = 0; k < nt; k++) {
+        const ta = t0 + (t1 - t0) * k / nt, tb = t0 + (t1 - t0) * (k + 1) / nt;
+        const A = Q(ta, dc), B = Q(tb, dc), ha = hT(...A), hb = hT(...B);
+        const R = rett(Q((ta + tb) / 2, dc), s, f, (tb - ta) / 2 + 0.01, w / 2);
+        parti.legno.push(segna(prisma(q4(R), q4(R), Math.min(ha, hb) - 0.12, [ha + hS, hb + hS, hb + hS, ha + hS]),
+          { tinta: [1.25 + rnd() * 0.15, 1.12, 0.95] }));
+      }
+      if (rnd() >= O.spoglia) {
+        const sp = SPECIE[Math.floor(rnd() * SPECIE.length)], tn = 0.85 + rnd() * 0.3;
+        const passo = O.pianta[0] + rnd() * (O.pianta[1] - O.pianta[0]);
+        for (let t = t0 + 0.15; t < t1 - 0.1; t += passo * (0.85 + rnd() * 0.3)) {
+          if (rnd() < O.vuoto) continue;
+          const q = Q(t, dc + (rnd() - 0.5) * w * 0.3), k = 0.7 + rnd() * 0.5;
+          const g = sp.g(); g.scale(k, k * (0.8 + rnd() * 0.4), k); g.rotateY(rnd() * Math.PI);
+          g.translate(...P(q[0], q[1], hT(...q) + hS + sp.y * k));
+          parti.verde.push(segna(g, { tinta: sp.tinta.map((x) => x * tn) }));
+        }
+      }
+      d += Math.max(w + 0.22, O.passo[0] + rnd() * (O.passo[1] - O.passo[0]));   // fra un solco e l'altro terra nuda
     }
-    const giro = [[-a, -b], [a, -b], [a, b], [-a, b]];
-    for (let k = 0; k < 4; k++) {
-      const [t0, d0] = giro[k], [t1, d1] = giro[(k + 1) % 4], L = Math.hypot(t1 - t0, d1 - d0);
-      for (let i = 0, np = Math.max(2, Math.round(L / 1.6)); i <= np; i++) {
-        const t = t0 + (t1 - t0) * i / np, d = d0 + (d1 - d0) * i / np;
-        const pu = c[0] + s[0] * t + f[0] * d, pv = c[1] + s[1] * t + f[1] * d;
-        const Rp = rett([pu, pv], s, f, O.palo, O.palo);
-        parti.legno.push(prisma(q4(Rp), q4(Rp), terreno(pu, pv) - 0.25, terreno(pu, pv) + O.alto));
+    if (rnd() >= O.senzaRecinto) {                       // paletti bassi e una traversa sottile che segue il terreno
+      const giro = [[-a, -b], [a, -b], [a, b], [-a, b]];
+      for (let k = 0; k < 4; k++) {
+        const [ta, da] = giro[k], [tb, db] = giro[(k + 1) % 4], L = Math.hypot(tb - ta, db - da), np = Math.max(1, Math.round(L / 2.4));
+        for (let i = 0; i < np; i++) {
+          const A = Q(ta + (tb - ta) * i / np, da + (db - da) * i / np), B = Q(ta + (tb - ta) * (i + 1) / np, da + (db - da) * (i + 1) / np);
+          const ha = hT(...A), hb = hT(...B), Rp = rett(A, s, f, O.palo, O.palo);
+          parti.legno.push(prisma(q4(Rp), q4(Rp), ha - 0.2, ha + O.alto_palo * (0.85 + rnd() * 0.3)));
+          const du = B[0] - A[0], dv = B[1] - A[1], l = Math.hypot(du, dv), Rt = rett([(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], [du / l, dv / l], [-dv / l, du / l], l / 2, 0.02);
+          parti.legno.push(prisma(q4(Rt), q4(Rt), Math.min(ha, hb) + O.traversa - 0.025, [ha + O.traversa + 0.025, hb + O.traversa + 0.025, hb + O.traversa + 0.025, ha + O.traversa + 0.025]));
+        }
       }
     }
-    scatole.push({ cu: c[0], cv: c[1], au: s[0], av: s[1], hl: a, hw: b, cima: pav + O.alto });
+    scatole.push({ cu: c[0], cv: c[1], au: s[0], av: s[1], hl: a, hw: b, cima: pav + O.alto_palo });
     return { pavimento: pav };
   }
 
