@@ -1748,10 +1748,10 @@ function diarioCasate() {
     destra: [Knight.via === 'giurata' && Knight.signore === c.id ? 'il tuo signore' : '',
       Knight.via === 'giurata' && Knight.signore && Knight.signore !== c.id ? casate.rapporto(Knight.signore, c.id) ?? '' : '',
       stimaDi(Knight.repDi(c.id))].filter(Boolean).join(' · '),
-    azione: 'Leggi', scegli: () => { _casataAperta = _casataAperta === c.id ? null : c.id; diario.apri('casate'); } });
+    // La scheda si apre sul posto, sotto la sua riga, come una fisarmonica (richiesta dell'utente, 12/12/2026); il secondo clic chiude.
+    azione: _casataAperta === c.id ? 'Chiudi' : 'Leggi', dettaglio: _casataAperta === c.id ? schedaCasata(c) : null,
+    scegli: () => { _casataAperta = _casataAperta === c.id ? null : c.id; diario.apri('casate'); } });
   const blocchi = [];
-  const sc = _casataAperta && casate.perId.get(_casataAperta);
-  if (sc) blocchi.push(schedaCasata(sc));
   let qui = null, quiNoto = true;
   if (scenaAttuale?.tipo === 'mondo' && knight) {
     const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z;
