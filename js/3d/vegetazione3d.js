@@ -851,8 +851,9 @@ function creaModelli() {
     R1(1.15, { tagli: 10, y: 0.45, sx: 0.85, sy: 1.05, sz: 0.9, profondita: [0.45, 0.75] }),
     R1(1.2, { dettaglio: 0, tagli: 6, y: 0.3, sy: 0.72 }), R1(1.15, { dettaglio: 0, tagli: 6, y: 0.25, sx: 1.5, sy: 0.6 }),
     R1(1.15, { dettaglio: 0, tagli: 6, y: 0.45, sx: 0.85, sy: 1.05, sz: 0.9 })];
-  const [, , , m1, m2, m2b, m3] = prima;      // masso lontano: le forme vicine di prima (dettaglio 1)
-  for (const g of [prima[0], prima[1], prima[2], ...prima.slice(7)]) g.dispose();
+  // Masso lontano: le forme lontane di prima (dettaglio 0, ~20 triangoli: nella pietraia ce ne sono migliaia).
+  const [, , , , , , , m1, m2, m3] = prima;
+  for (const g of prima.slice(0, 7)) g.dispose();
   const rS = casuale(4244);
   M.sasso = [
     { fino: 30, piatto: true, varianti: [
@@ -862,13 +863,13 @@ function creaModelli() {
     { fino: 100, piatto: true, varianti: [unisci([rocciaSpigolosa(0.31, rS, { dettaglio: 0, tagli: 5, y: 0.07, sx: 1.15, sy: 0.62 })])] },
   ];
   M.masso = [
-    { fino: 70, piatto: true, varianti: [
+    { fino: 60, piatto: true, varianti: [
       unisci([RR(1.2, { dettaglio: 3, tagli: 6, y: 0.3, sy: 0.72 })]),
       unisci([RR(1.1, { dettaglio: 3, tagli: 6, y: 0.25, sx: 1.45, sy: 0.55 }), RR(0.6, { dettaglio: 2, tagli: 4, x: 1.2, y: 0.15, z: 0.6, sy: 0.7 })]),
       unisci([RR(1.15, { dettaglio: 3, tagli: 7, y: 0.45, sx: 0.85, sy: 1.05, sz: 0.9, profondita: [0.5, 0.8] })]),
     ] },
-    // Lontano: la forma di prima a dettaglio 1, con le proporzioni della vicina (un masso non cambia sagoma).
-    { fino: Infinity, piatto: true, varianti: [unisci([m1]), unisci([m2, m2b]), unisci([m3])] },
+    // Lontano: la forma lontana di prima, con le proporzioni della vicina (un masso non cambia sagoma).
+    { fino: Infinity, piatto: true, varianti: [unisci([m1]), unisci([m2]), unisci([m3])] },
   ];
   M.affioramento = [{ fino: Infinity, piatto: true, varianti: [
     unisci([R1(1.0, { tagli: 9, y: 0.1, sx: 3.6, sy: 0.8, sz: 2.2 }), R1(0.8, { tagli: 7, x: 2.0, y: 0.25, z: 0.6, sx: 1.6, sy: 1.1, sz: 1.3 }),
