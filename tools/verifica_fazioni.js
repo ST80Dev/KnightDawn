@@ -18,7 +18,7 @@ const SEMI = elenco ? elenco.split(',').map(Number) : [570549, ...Array.from({ l
   const imp = (f) => import(path.join(RADICE, 'js/mondo', f));
   const [{ generaCarta }, { aggiungiLuoghi }, { aggiungiStrade }, { fiumiFini }, { aggiungiSiti, completaSiti }, { aggiungiNomi },
     { generaCasate, verificaCasate, blasonaturaDi, puoGiurare, giorniDiProva, rischioTerra, stemmiDiVentura, puoAffiliarsi, gradoDi, stimaNelTempo, roccheDelleCelle,
-      datiCasate, costruisciCasate, casateIniziali, legamiCasata, elencoNoti }, { iniziaCronaca, vistaCronaca, avanzaCronaca, CRONACA }] =
+      datiCasate, costruisciCasate, casateIniziali, casateDelGiuramento, legamiCasata, elencoNoti }, { iniziaCronaca, vistaCronaca, avanzaCronaca, CRONACA }] =
     await Promise.all(['carta.js', 'luoghi.js', 'strade.js', 'scena.js', 'siti.js', 'nomi.js', 'fazioni.js', 'cronaca.js'].map(imp));
   const { tipoDelNome } = await imp('nomi.js'), F = await imp('fazioni.js');
   // Nomi di persona (signori ed eredi, cavalieri): mai una desinenza di luogo (07/12/2026, «chi è chi»).
@@ -109,28 +109,36 @@ const SEMI = elenco ? elenco.split(',').map(Number) : [570549, ...Array.from({ l
         if (sede?.nome && c.nome !== `Casata di ${sede.nome}`) sbaglio(`${c.nome}: la sede è ${sede.nome}`);
         if (sede?.nome && (c.cognome !== sede.nome || !c.detti.startsWith(`Quelli di ${sede.nome}, detti `))) sbaglio(`${c.nome}: cognome «${c.cognome}», detti «${c.detti}»`);
       } }
-    // Conoscenza progressiva (08/12/2026): dopo l'investitura (giurato alla casata di partenza) si conoscono la propria
-    // casata, il capo della sua unione e le confinanti, non tutte; i legami scritti nel diario (dopo 300 giorni di
-    // cronaca, con le guerre) non nominano mai una casata sconosciuta.
+    // Conoscenza progressiva (08/12/2026, ristretta il 12/12/2026). All'inizio della Storia il garzone conosce una sola
+    // casata (la sua) e nessun legame: i legami della sua scheda sono voci senza nomi né numeri. Dopo l'investitura
+    // (giurato alla casata di partenza) si aggiungono il sovrano e le alleate dirette, mai tutte; i legami scritti (dopo
+    // 300 giorni di cronaca, con le guerre) non nominano mai una casata sconosciuta.
     { const sbaglio = (t) => { v.errori.push(t); v.ok = false; };
       const partenza = f.casate.find((c) => c.partenza);
-      const iniz = casateIniziali(f, carta, partenza?.id, partenza?.id);
-      conoscenza.push([iniz.size, f.casate.length]);
-      if (!partenza || !iniz.has(partenza.id)) sbaglio('la casata di partenza non è conosciuta');
-      if (iniz.size >= f.casate.length) sbaglio(`all'inizio si conoscono tutte le ${f.casate.length} casate`);
+      const iniz = casateIniziali(f, carta, partenza?.id);
+      if (!partenza || iniz.size !== 1 || !iniz.has(partenza.id)) sbaglio(`all'inizio si conoscono ${iniz.size} casate (deve essere 1: la propria)`);
       const st = iniziaCronaca(carta, f);
       for (let g = CRONACA.giroMinore; g <= 300; g += CRONACA.giroMinore) avanzaCronaca(st, carta, f, g);
-      const vv = vistaCronaca(f, st, carta), nota = (id) => iniz.has(id);
-      const ignoti = f.casate.filter((c) => !iniz.has(c.id)).map((c) => c.nome);
-      const nomina = (t) => ignoti.find((n) => new RegExp(`${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'u').test(t));
-      for (const id of iniz) {
-        const L = legamiCasata(vv, id, nota);
-        for (const t of [L.unione, L.alleate ?? '', L.rivali, ...L.guerre.map((x) => x.contro)]) {
+      const vv = vistaCronaca(f, st, carta);
+      const nomiCasate = f.casate.map((c) => c.nome);
+      const re = (n) => new RegExp(`${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'u');
+      const testi = (L) => [L.alleate ?? '', L.rivali, ...L.guerre.map((x) => x.contro)];
+      // Garzone: nessun legame noto (né nomi di casate né numeri, tranne l'unione, che porta il nome del sovrano).
+      const G = legamiCasata(vv, partenza.id, (id) => iniz.has(id), { vago: true });
+      for (const t of testi(G)) if (nomiCasate.some((n) => re(n).test(t)) || /\d|\b(due|tre|quattro|cinque)\b/i.test(t)) sbaglio(`il garzone sa troppo: «${t}»`);
+      // Dopo l'investitura.
+      const dopo = new Set([...iniz, ...casateDelGiuramento(f, partenza.id)]), nota = (id) => dopo.has(id);
+      conoscenza.push([dopo.size, f.casate.length]);
+      if (dopo.size >= f.casate.length) sbaglio(`dopo l'investitura si conoscono tutte le ${f.casate.length} casate`);
+      const ignoti = f.casate.filter((c) => !dopo.has(c.id)).map((c) => c.nome);
+      const nomina = (t) => ignoti.find((n) => re(n).test(t));
+      for (const id of dopo) {
+        for (const t of testi(legamiCasata(vv, id, nota))) {
           const n = nomina(t);
           if (n) { sbaglio(`la scheda della ${f.perId.get(id).nome} nomina la ${n}, che non si conosce: «${t}»`); break; }
         }
       }
-      for (const u of vv.unioni) if (nota(u.capo) && nomina(elencoNoti(vv, u.membri, nota))) sbaglio(`l'unione ${u.nome} elenca membri sconosciuti`); }
+      for (const u of vv.unioni) if (u.membri.some(nota) && nomina(elencoNoti(vv, u.membri, nota))) sbaglio(`l'unione ${u.nome} elenca membri sconosciuti`); }
     for (const c of f.casate) { forme[formaDi(c.soprannome)] = (forme[formaDi(c.soprannome)] ?? 0) + 1; if (esempi.length < 12 && esempi.every((e) => formaDi(e) !== formaDi(c.soprannome) || esempi.length > 6)) esempi.push({ ...c.soprannome, detti: c.detti }); }
     for (const c of f.casate) { vocazioni[c.vocazione.id] = (vocazioni[c.vocazione.id] ?? 0) + 1; disposizioni[c.blasone.disposizione] = (disposizioni[c.blasone.disposizione] ?? 0) + 1; figure.add(c.blasone.figura); }
     somma.casate.push(v.casate); somma.unioni.push(v.unioni); somma.alleanze.push(v.alleanze);
@@ -153,7 +161,7 @@ const SEMI = elenco ? elenco.split(',').map(Number) : [570549, ...Array.from({ l
     + `calcolo ${forbice(somma.ms)} ms.`);
   const elenca = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ');
   console.log(`Stemmi: ${figure.size} figure diverse; vocazioni: ${elenca(vocazioni)}; disposizioni: ${elenca(disposizioni)}.`);
-  console.log(`Conoscenza all'investitura: ${conoscenza.map(([a, b]) => `${a}/${b}`).join(' ')} casate note.`);
+  console.log(`All'inizio 1 casata nota, nessun legame; dopo l'investitura: ${conoscenza.map(([a, b]) => `${a}/${b}`).join(' ')} casate note.`);
   console.log(`Soprannomi (unici e con la grammatica controllata in ogni seme): ${elenca(forme)}. Per esempio: ${esempi.map((e) => e.detti).join('; ')}.`);
   process.exit(falliti ? 1 : 0);
 })();

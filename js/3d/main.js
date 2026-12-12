@@ -25,7 +25,7 @@ import { createPassiAPezzi, luoghiDiPasso, pianoDelPasso, raggioPasso } from './
 import { createRovinaAPezzi, createMisteroAPezzi } from './rovine3d.js';
 import { approdiDelBlocco, creaApprodo } from './approdi3d.js';
 import { raggioSito, climaDelLuogo, ambienteDelLuogo } from '../mondo/siti.js';
-import { casateIniziali, legamiCasata, elencoNoti } from '../mondo/fazioni.js';
+import { casateIniziali, casateDelGiuramento, legamiCasata, elencoNoti } from '../mondo/fazioni.js';
 import { generaCasate, costruisciCasate, blasoneSVG, blasonaturaDi, stemmiDiVentura, SMALTI, GIURAMENTO, puoGiurare, giorniDiProva, incostanza,
   rischioTerra, puoAffiliarsi, gradoDi, REPUTAZIONE, stimaNelTempo } from '../mondo/fazioni.js';
 import { iniziaCronaca, avanzaCronaca, vistaCronaca, CRONACA, preparaCronaca as preparaContestoCronaca, aiutaInGuerra as aiutoCronaca } from '../mondo/cronaca.js';
@@ -1773,13 +1773,13 @@ function diarioCasate() {
   else if (fq?.terraNemica && quiNoto) parti.push(fq.insegne ? 'Queste sono terre nemiche, e porti i colori: le porte dei borghi restano chiuse.' : 'Queste sono terre nemiche: senza insegne, ma qualcuno potrebbe riconoscerti.');
   else if (Knight.via === 'ventura') parti.push('Sei di ventura: nessun signore, nessun obbligo.');
   if (parti.length) blocchi.push({ testo: parti.join(' ') });
-  // Conoscenza politica: solo le casate (città, ordini) di cui il cavaliere ha notizia; un'unione se ne conosce il capo.
+  // Conoscenza politica: solo le casate (città, ordini) di cui il cavaliere ha notizia; un'unione se ne conosce un membro.
   const note = casate.casate.filter(casataNota);
-  const unioniNote = casate.unioni.filter((u) => casataNota(casate.perId.get(u.capo)));
+  const unioniNote = casate.unioni.filter(unioneNota);
   for (const u of unioniNote) {
     const capo = casate.perId.get(u.capo);
     blocchi.push({ titolo: u.nome, stemma: blasoneSVG(capo.blasone, 22),
-      testo: `${u.tipo === 'lega' ? 'Una lega di casate' : u.tipo === 'regno' ? 'Un regno' : 'Un ducato'} sotto la ${capo.nome}: chi tocca un membro, li chiama tutti alle armi.`,
+      testo: `${u.tipo === 'lega' ? 'Una lega di casate' : u.tipo === 'regno' ? 'Un regno' : 'Un ducato'} sotto ${idNoto(u.capo) ? `la ${capo.nome}` : 'un sovrano che conosci solo di nome'}: chi tocca un membro, li chiama tutti alle armi.`,
       righe: u.membri.map((id) => casate.perId.get(id)).filter(casataNota).map(riga) });
   }
   const indip = note.filter((c) => !c.unione || !unioniNote.some((u) => u.id === c.unione));
@@ -1806,7 +1806,8 @@ function diarioCasate() {
 /** La scheda di una casata: blasone, signore, carattere, rocche, unione, alleati, rivali e la tua stima. */
 function schedaCasata(c) {
   const nomiLuoghi = c.rocche.map((id) => carta?.luoghi?.find((l) => l.id === id)?.nome).filter(Boolean);
-  const L = legamiCasata(casate, c.id, idNoto);      // solo i nomi noti (08/12/2026)
+  // Solo i nomi noti (08/12/2026); il garzone, prima dell'investitura, ne sa solo voci (12/12/2026).
+  const L = legamiCasata(casate, c.id, idNoto, { vago: inStoria() && Calendar.inVeglia });
   const forza = c.forza >= 6 ? 'potente' : c.forza >= 4 ? 'forte' : c.forza >= 3 ? 'di media forza' : 'debole';
   if (c.viva === false) return { titolo: c.nome, stemma: blasoneSVG(c.blasone, 44),
     testo: `${c.detti ? `${c.detti}. ` : ''}Arme: ${blasonaturaDi(c.blasone)}. La casata non c'è più: le sue terre sono passate ad altri.`,
@@ -1851,7 +1852,7 @@ function schedaFazione(x) {
   const u = casate.unione?.(x.id);
   if (u) {
     const capo = casate.perId.get(u.capo);
-    parti.push(`${u.tipo === 'lega' ? 'lega' : u.tipo === 'regno' ? 'regno' : 'ducato'} sotto la ${capo?.nome ?? '…'}`);
+    parti.push(`${u.tipo === 'lega' ? 'lega' : u.tipo === 'regno' ? 'regno' : 'ducato'} sotto ${idNoto(u.capo) ? `la ${capo?.nome}` : 'un sovrano che conosci solo di nome'}`);
     parti.push(`membri: ${elencoNoti(casate, u.membri, idNoto) || '—'}`);
     return parti.join(' · ');
   }
@@ -1896,7 +1897,7 @@ function vociNomi() {
     }
     for (const u of casate.unioni ?? []) {
       const capo = casate.perId.get(u.capo);
-      const noto = () => idNoto(u.capo);
+      const noto = () => unioneNota(u);
       out.push({ chiave: `f:${u.id}`, nome: u.nome, tipo: 'casata', legame: legameDi(u.capo), stemma: stemmino(capo?.blasone), noto,
         scheda: () => (noto() ? schedaFazione(u) : null), sentito: () => conosciFazione(u.capo) });
     }
@@ -2650,6 +2651,7 @@ function mostraGiuramento(passi, testi) {
   const sceglie = (via) => () => (via === 'ventura' && !Knight.stemma ? scegliStemma(() => giura(via)) : giura(via));
   const giura = (via) => {
     vegliaInvestitura(Events._ctx(contestoEventi()), via);
+    conosciAlGiuramento(casataDiPartenza()?.id);   // cavaliere: ora sai chi sono gli amici della tua casata (12/12/2026)
     // Al signore che ti ha cresciuto non serve la prova (G3 passo 3).
     if (Knight.via === 'giurata') { const oggi = giornoDiGioco(); Knight.servizio = { dal: oggi, prova: oggi, paga: oggi }; }
     aggiornaLivrea();
@@ -4227,24 +4229,47 @@ function committentiAperti() {
 // ─── Conoscenza politica (G3, deciso dall'utente dopo il collaudo di G3) ─────────────────────────────────────────────────
 // Di chi sono le terre non si vede da lontano (la nebbia fisica resta quella di G2): lo si sa della casata da cui si
 // parte (tutto il suo territorio), entrando in un borgo o in una rocca, da chi ci vive (passanti, pastori, porte di
-// villaggi e borghi) e da un assalto. Di una casata si ha notizia se è quella di terre note, il signore, il capo della sua
-// unione, una confinante della casata di partenza, se ti conosce (stima ≠ 0) o se l'hai sentita nominare (notizie, voci,
-// incarichi, Libro). I testi del diario nominano solo casate note (fazioni.js legamiCasata, elencoNoti). Gli assalti in terra nemica arrivano
+// villaggi e borghi) e da un assalto. Di una casata si ha notizia se è quella di terre note, la propria (il garzone non
+// sa altro: 12/12/2026), il signore, il suo sovrano e le sue alleate dal giuramento, se ti conosce (stima ≠ 0) o se l'hai
+// sentita nominare (notizie, voci, incarichi, Libro). I testi del diario nominano solo casate note (fazioni.js legamiCasata, elencoNoti). Gli assalti in terra nemica arrivano
 // anche se non sai di esserci. In Libera si sa tutto (Conoscenza.attiva false).
 const POLITICA = { luogo: 4000, voce: 2500, assalto: 1500, inizio: 3000 };
 const politicaAttiva = () => typeof Conoscenza !== 'undefined' && Conoscenza.attiva && !!Conoscenza.politica && !!casate;
 /** Si ha notizia della casata (comune, ordine) con questo id? */
 const idNoto = (id) => { const x = casate?.perId.get(id) ?? casate?.altra?.(id); return !!x && casataNota(x); };
+/** Un'unione si conosce (di nome) se se ne conosce un membro. */
+const unioneNota = (u) => !!u && u.membri.some(idNoto);
+/** La casata della rocca di partenza (quella che ha cresciuto il garzone). */
+function casataDiPartenza() {
+  const sito = carta?.luoghi?.find((l) => l.partenza);
+  return sito && casate ? casate.perLuogo(sito.id) ?? casate.casataDi(sito.x, sito.z) : null;
+}
+/** Al giuramento (o all'investitura) si sanno il signore, il suo sovrano e le sue alleate dirette (12/12/2026). */
+function conosciAlGiuramento(id) { if (politicaAttiva() && id) Conoscenza.conosci(...casateDelGiuramento(casate, id)); }
 /** Ciò che il garzone sa all'inizio (e, per le partite di prima, ciò che il cavaliere sa già): una volta per partita. */
 function iniziaPolitica() {
-  if (!politicaAttiva() || Conoscenza.politicaIniziata) return;
+  if (!politicaAttiva()) return;
+  // Storie di prima della regola del 12/12/2026: sapevano più di quanto avessero guadagnato. Si torna alla regola nuova
+  // (le stime e le affiliazioni restano; le terre viste si tengono, tranne per il garzone ancora nella Veglia).
+  if (Conoscenza.politicaIniziata && (Conoscenza.regolaCasate ?? 1) < Conoscenza.REGOLA_CASATE) {
+    Conoscenza.casate = new Set();
+    if (Calendar.inVeglia) Conoscenza.politica.fill(0);
+    Conoscenza.politicaIniziata = false;
+    Conoscenza.versionePolitica++;
+  }
+  Conoscenza.regolaCasate = Conoscenza.REGOLA_CASATE;
+  if (Conoscenza.politicaIniziata) return;
   Conoscenza.politicaIniziata = true;
   const T = casate.territorio, sito = carta.luoghi?.find((l) => l.partenza);
-  const c = sito ? casate.perLuogo(sito.id) ?? casate.casataDi(sito.x, sito.z) : null;
-  if (c) { const i = casate.casate.indexOf(c); Conoscenza.notaCelle((k) => T[k] === i); }
-  if (sito) Conoscenza.notaPolitica(sito.x, sito.z, POLITICA.inizio);
-  // La propria casata, il capo della sua unione e le casate confinanti (08/12/2026); le altre si vengono a sapere.
-  Conoscenza.conosci(...casateIniziali(casate, carta, c?.id ?? null, signoreAttuale()?.id ?? null));
+  const c = casataDiPartenza();
+  const i = c ? casate.casate.indexOf(c) : -1;
+  // Il garzone sa le terre della sua casata (anche attorno al borgo, ma non quelle dei vicini) e il suo nome; il nome del
+  // sovrano dall'unione. Alleate, rivali e confinanti si scoprono (voci, viaggi, incarichi). 12/12/2026.
+  if (c) Conoscenza.notaCelle((k) => T[k] === i);
+  if (sito) Conoscenza.notaPolitica(sito.x, sito.z, POLITICA.inizio, (k) => T[k] === i || T[k] < 0);
+  Conoscenza.conosci(...casateIniziali(casate, carta, c?.id ?? null));
+  // Dopo l'investitura (partite di prima): le alleate della propria casata e il signore.
+  if (!Calendar.inVeglia) { conosciAlGiuramento(c?.id); conosciAlGiuramento(signoreAttuale()?.id); }
   for (const x of [...casate.casate, ...casate.citta, ...casate.ordini]) {
     if (Knight.repDi(x.id) !== 0 || Knight.affiliazioni.includes(x.id)) Conoscenza.conosci(x.id);
   }
@@ -4368,7 +4393,7 @@ function fazioneDelLuogo(l) {
 function guerreDi(c) {
   if (!casate.inGuerra) return [];
   return casate.inGuerra(c.id).map((w) => {
-    const contro = elencoNoti(casate, w.a.includes(c.id) ? w.b : w.a, idNoto,
+    const contro = inStoria() && Calendar.inVeglia ? 'una casata lontana, dicono' : elencoNoti(casate, w.a.includes(c.id) ? w.b : w.a, idNoto,
       { ignota: 'una casata d\'oltre confine', ignote: (n) => `${n} casate d'oltre confine` });
     const as = w.assedio, rocca = as ? casate.luogoRocca(as.rocca)?.nome : null;
     const aiuto = w.aiuto && casate.giorno - w.aiuto.giorno <= CRONACA.cavaliere.durata
@@ -4624,6 +4649,7 @@ function giuraA(c, tradimento) {
   if (s) sciogli(s, tradimento);
   Knight.via = 'giurata';
   Knight.signore = c.id;
+  conosciAlGiuramento(c.id);
   Knight.servizio = { dal: oggi, prova: oggi + prova, paga: oggi + prova };
   Knight.cambiaRep(c.id, 1, c.nome);
   // Le città nemiche del nuovo signore non ti tengono fra i loro (G3 passo 4).
