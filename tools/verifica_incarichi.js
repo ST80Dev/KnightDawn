@@ -624,7 +624,7 @@ let raggioSitoG = () => null;        // siti.js raggioSito, letto in mondi()
 async function mondi(semi) {
   const imp = (f) => import(path.join(RADICE, 'js/mondo', f));
   globalThis.VIAGGIO ??= G('VIAGGIO');                // viaggio.js legge le costanti di config.js
-  const [{ generaCarta }, { aggiungiLuoghi }, { aggiungiStrade, aggiungiTraghetti, precalcolaStrade, attraversamentiBlocco }, { fiumiFini }, { aggiungiSiti, completaSiti, raggioSito },
+  const [{ generaCarta }, { aggiungiLuoghi }, { aggiungiStrade, aggiungiTraghetti, precalcolaStrade, attraversamentiBlocco }, { fiumiFini }, { aggiungiSiti, completaSiti, raggioSito, luoghiLungoStrade },
     { generaCasate, verificaCasate }, { componenteViaggio, cercaPercorso }, { pianteVillaggi }] =
     await Promise.all(['carta.js', 'luoghi.js', 'strade.js', 'scena.js', 'siti.js', 'fazioni.js', 'viaggio.js', 'villaggi.js'].map(imp));
   raggioSitoG = raggioSito;
@@ -634,7 +634,7 @@ async function mondi(semi) {
     const carta = completaSiti(aggiungiStrade(aggiungiSiti(aggiungiLuoghi(fiumiFini(generaCarta(seme))))));
     aggiungiTraghetti(carta);
     // Le piante dei villaggi, come nel Worker (lavoratore.js): dicono quali porte ci sono (Incarichi.serviziSito).
-    if (!SENZA_PIANTE) { precalcolaStrade(carta); pianteVillaggi(carta); }
+    if (!SENZA_PIANTE) { precalcolaStrade(carta); luoghiLungoStrade(carta); pianteVillaggi(carta); }
     const comp = (q) => componenteViaggio(carta, q.x, q.z);
     const raggiungibile = (a, b) => { const ca = comp(a); return ca >= 0 && ca === comp(b); };
     const campione = [];
@@ -648,7 +648,7 @@ async function mondi(semi) {
       ...carta.siti.filter(s => s.tipo === 'villaggio').map(s => ({ id: 's' + s.id, x: s.x, z: s.z, tipo: 'villaggio', partenza: false,
         sito: 'villaggio', servizi: Incarichi.serviziSito(s) })),
       // Mulini e osterie contano come villaggi (luogoInfo in main.js), con le loro porte (Incarichi.serviziSito).
-      ...carta.siti.filter(s => s.tipo === 'mulino' || s.tipo === 'osteria').map(s => ({ id: 's' + s.id, x: s.x, z: s.z, tipo: 'villaggio', partenza: false,
+      ...carta.siti.filter(s => ['mulino', 'osteria', 'cappella'].includes(s.tipo)).map(s => ({ id: 's' + s.id, x: s.x, z: s.z, tipo: 'villaggio', partenza: false,
         sito: s.tipo, servizi: Incarichi.serviziSito(s) }))]
       .map(l => ({ ...l, dalPartenza: Math.hypot(l.x - p.x, l.z - p.z) }));
     const conti = [];

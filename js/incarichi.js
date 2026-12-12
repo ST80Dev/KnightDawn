@@ -302,6 +302,7 @@ const Incarichi = {
     if (s.tipo === 'ovile') return ['stalla'];
     if (s.tipo === 'mulino') return ['mulino'];
     if (s.tipo === 'osteria') return ['taverna', 'stalla'];   // osteria di crocevia (CASE, #627): senza pianta, due porte
+    if (s.tipo === 'cappella') return ['cappella'];            // cappella di strada (CASE, #630): il chierico alla porta
     if (s.tipo !== 'villaggio') return null;
     const tipi = s.pianta ? (s.pianta.lotti || []).filter(l => l.tipo).map(l => l.tipo)
       : s.dimensione === 'villaggio' ? ['chiesa', 'taverna', 'fabbro'] : [];
@@ -335,6 +336,9 @@ const Incarichi = {
     if (quale === 'partenza' && !luogo.partenza) return false;
     if (quale === 'borgo' && (luogo.tipo !== 'borgo' || luogo.partenza)) return false;
     if (quale === 'villaggio' && luogo.tipo !== 'villaggio') return false;
+    // Mulini, osterie, cappelle di strada contano come villaggi (luogoInfo), ma vi si offre solo ciò che li nomina (d.sito):
+    // il «prete del villaggio» non sta alla cappella di strada.
+    if (quale === 'villaggio' && !d.sito && luogo.sito && luogo.sito !== 'villaggio') return false;
     if (quale === 'monastero' && luogo.tipo !== 'monastero') return false;
     if (quale === 'abitato' && luogo.partenza) return false;          // borghi, villaggi e monasteri, fuori dal borgo di partenza
     if (d.sito && !d.sito.includes(luogo.sito || luogo.tipo)) return false;   // villaggio, ovile, mulino… (luogoInfo.sito)
