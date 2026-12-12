@@ -316,7 +316,13 @@ const Incarichi = {
     if (!ctx || !ctx.trovaSito) return null;
     const f = d.servizio ? (s) => { const sv = this.serviziSito(s); return !sv || sv.includes(d.servizio); } : null;
     // servizio + preferito: meglio un sito con quella porta; se non ce n'è, uno qualsiasi (legame.senzaServizio).
-    return ctx.trovaSito(d.sito, d.entro, da, f) || (d.preferito ? ctx.trovaSito(d.sito, d.entro, da, null) : null);
+    const s = ctx.trovaSito(d.sito, d.entro, da, f);
+    if (!d.preferito) return s;
+    // trovaSito dà anche un sito oltre `entro` (il più vicino, di riserva): uno senza la porta ma entro va meglio.
+    const dentro = (q) => q && (d.entro == null || Math.hypot(q.x - da.x, q.z - da.z) <= d.entro);
+    if (dentro(s)) return s;
+    const q = ctx.trovaSito(d.sito, d.entro, da, null);
+    return dentro(q) ? q : s || q;
   },
   /** Il luogo va bene per questa offerta? */
   _luogoVa(def, luogo) {
