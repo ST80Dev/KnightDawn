@@ -435,7 +435,7 @@ Incarichi.registra({
   requisiti: () => _giorno(),
   offerta: {
     dove: { porta: 'cappella' }, chi: 'Il cappellano',
-    testo: 'Il cappellano ti porge una lettera chiusa con la cera. «Per il prete della pieve del villaggio più vicino, o per i fratelli dell\'ospizio sul passo, se ti viene più comodo. Attendi la risposta e riportamela. Non aprirla: è roba di Dio, e di chi la scrive.»',
+    testo: 'Il cappellano ti porge una lettera chiusa con la cera. «Per il prete del villaggio più vicino, o per i fratelli dell\'ospizio sul passo, se ti viene più comodo. Attendi la risposta e riportamela. Non aprirla: è roba di Dio, e di chi la scrive.»',
     accetta: 'Prendere la lettera',
     voce: { chi: 'Voce di sagrestia', testo: 'Il cappellano cerca un ragazzo fidato per portare una lettera fuori dal borgo.',
       varianti: ['{In sagrestia|Alla cappella} {serve|cercano} qualcuno {di fiducia|che non chiacchieri} per una lettera da portare fuori {da {borgo}|dalle mura}.'] },
@@ -478,10 +478,13 @@ Incarichi.registra({
       ],
     },
     pieve: {
-      dove: { sito: ['villaggio'], servizio: 'cappella', entro: 8000, max: 8000 }, chiude: ['ospizio', 'guado'],
-      proposito: 'Consegnare la lettera al prete della pieve, e attendere la risposta.',
+      dove: { sito: ['villaggio'], servizio: 'cappella', preferito: true, entro: 8000, max: 8000 }, chiude: ['ospizio', 'guado'],
+      proposito: 'Consegnare la lettera al prete del villaggio, e attendere la risposta.',
       titolo: 'La lettera arriva',
-      testo: 'Il prete della pieve rompe il sigillo, legge due volte, si fa pensieroso. «Aspetta qui. Scrivo la risposta.»',
+      // Villaggio senza cappella (legame.senzaServizio): il prete c'è, ma gira le case; nessuna chiesa nominata.
+      testo: (ist) => (ist && ist.legami && ist.legami.pieve && ist.legami.pieve.senzaServizio
+        ? 'Il prete qui non ha una chiesa: dice messa nelle case e gira i casolari. Lo trovi seduto davanti alla casa più grande, il breviario sulle ginocchia. Rompe il sigillo, legge due volte. «Aspetta qui. Scrivo la risposta.»'
+        : 'Il prete della pieve rompe il sigillo, legge due volte, si fa pensieroso. «Aspetta qui. Scrivo la risposta.»'),
       opzioni: [
         { text: 'Aspettare la risposta (1 ora)', minuti: 60, vai: 'risposta' },
         NON_ORA,

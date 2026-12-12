@@ -25,7 +25,9 @@
 // dove:  { porta: ruolo, luogo: 'origine' (predefinito) | 'partenza' }   porta del luogo dell'offerta (o di partenza)
 //        { sito: [tipi], entro, max } il sito più vicino al luogo dell'offerta fra i tipi (il primo che ne ha uno entro
 //                                   `entro` m), legato all'accettazione; oltre `max` m l'incarico lì non si offre
-//        { sito, …, servizio: ruolo } solo i siti con quella porta (Incarichi.serviziSito); { sito, …, facoltativa: true }
+//        { sito, …, servizio: ruolo } solo i siti con quella porta (Incarichi.serviziSito); con `preferito: true` se
+//                                   non ce n'è va bene un sito qualsiasi (legame.senzaServizio: i testi lo dicono)
+//        { sito, …, facoltativa: true }
 //                                   se non c'è (o è oltre max, o lontana per i primi incarichi) la tappa non si apre
 //                                   e l'incarico si offre lo stesso (una delle mete alternative)
 // tappa.chiude: [tid]: giocando questa tappa le altre elencate si chiudono; tappa.nascosta: non compare nei Propositi
@@ -311,7 +313,8 @@ const Incarichi = {
   _sito(ctx, d, da) {
     if (!ctx || !ctx.trovaSito) return null;
     const f = d.servizio ? (s) => { const sv = this.serviziSito(s); return !sv || sv.includes(d.servizio); } : null;
-    return ctx.trovaSito(d.sito, d.entro, da, f);
+    // servizio + preferito: meglio un sito con quella porta; se non ce n'è, uno qualsiasi (legame.senzaServizio).
+    return ctx.trovaSito(d.sito, d.entro, da, f) || (d.preferito ? ctx.trovaSito(d.sito, d.entro, da, null) : null);
   },
   /** Il luogo va bene per questa offerta? */
   _luogoVa(def, luogo) {
@@ -474,6 +477,8 @@ const Incarichi = {
         // Una meta facoltativa che non c'è, o troppo lontana (max, primi incarichi): la tappa non si apre.
         if (!s || (t.dove.max && d > t.dove.max) || (ist.vicino && d > this.PRIMI.entro)) { ist.aperte = ist.aperte.filter(x => x !== tid); continue; }
         ist.legami[tid] = { x: s.x, z: s.z, tipo: s.tipo, id: s.id, nome: s.nome || null, raggio: s.raggio || null };
+        const sv = t.dove.servizio && this.serviziSito(s);
+        if (sv && !sv.includes(t.dove.servizio)) ist.legami[tid].senzaServizio = true;
       }
       if (t.dove.covo) ist.legami[tid] = this.covoVicino(ctx, t.dove.entro, luogo);
       // Lotto 8: l'approdo (una riva sola per incarico) e l'altra riva della stessa tratta.

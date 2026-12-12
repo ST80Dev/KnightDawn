@@ -726,7 +726,7 @@ async function mondi(semi) {
               if (!m) { if (!t.dove.facoltativa) err(def.id, `seme ${seme}: tappa ${tid} senza meta`); continue; }
               tot.arrivi++;
               if (!raggiungibile(luogo, m)) { err(def.id, `seme ${seme}: tappa ${tid}, meta irraggiungibile`); continue; }
-              if (t.dove.servizio && !(Incarichi.serviziSito(carta.siti.find(q => q.id === m.id)) || []).includes(t.dove.servizio))
+              if (t.dove.servizio && !t.dove.preferito && !(Incarichi.serviziSito(carta.siti.find(q => q.id === m.id)) || []).includes(t.dove.servizio))
                 err(def.id, `seme ${seme}: tappa ${tid}, la meta non ha «${t.dove.servizio}»`);
               // Si entra nel luogo dal bordo (raggio del sito), prima della scadenza. Le tappe aperte dall'inizio così come
               // sono dopo l'accettazione; le altre aperte a mano, con le tappe attese fatte.
@@ -806,7 +806,9 @@ async function mondi(semi) {
         if (Incarichi.guadoDavanti({ x: px, z: pz }, verso + Math.PI, 1.4, rel(px, pz), meta)) { tot.guadiFuori++; err('guado', `seme ${seme}: si apre voltando le spalle all'acqua`); }
         for (const k of [80, 150]) for (const sg of [-1, 1]) {
           const qx = mx - uz * k * sg, qz = mz + ux * k * sg;   // di fianco alla strada, lungo il corso
-          if (Incarichi.guadoDavanti({ x: qx, z: qz }, verso, 1.4, rel(qx, qz), meta)) { tot.guadiFuori++; err('guado', `seme ${seme}: si apre a ${k} m dalla strada`); }
+          // Lì accanto può passare un'altra strada (o la stessa, che torna sul corso): allora il guado è giusto.
+          const altro = tutti.some(b => b !== a && Math.hypot((b.x0 + b.x1) / 2 - qx, (b.z0 + b.z1) / 2 - qz) <= E + 1);
+          if (!altro && Incarichi.guadoDavanti({ x: qx, z: qz }, verso, 1.4, rel(qx, qz), meta)) { tot.guadiFuori++; err('guado', `seme ${seme}: si apre a ${k} m dalla strada`); }
         }
       }
       for (let i = 0; i < 2000; i++) {
