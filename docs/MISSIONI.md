@@ -89,6 +89,13 @@ borgo di partenza, senza committenti di casata.
   (parlaPerStrada); frugando quella grotta il ritrovamento è quello promesso (4–8 oro), una volta sola. Le voci false
   (15 %) non lasciano spunti: lì non c'è niente. Le altre promesse delle voci (sessione G5/G6) sono state riscritte come
   dicerie senza promessa, tranne quelle che il posto mantiene già (mulino, capanna dei pastori, case abbandonate).
+- **Luoghi curati da CASE (13/12/2026).** Mulino: alla porta il pane per il viaggio (prezzo del mercato) e `errante.farina`.
+  Osteria di crocevia (#627, porte taverna e stalla, `serviziSito`): `errante.mulo`. Cappella di strada (#630): porta
+  'cappella'. Ai siti lungo le strade (mulino, osteria, cappella, eremo) si offrono solo gli incarichi che li nominano
+  (`offerta.dove.sito`). Eremo (#631): la cella dell'eremita (`veglia.eremo`, VEGLIA_EDIFICI.eremo) cura +20 Salute in
+  1 ora e mezza, gratis, una volta al giorno (`ristoro: 'giorno'`); si può sedere a parlare (Volontà +3). La cappella
+  dell'eremo è senza chierico (`veglia.eremo.cappella`: pregare, un'offerta per il lume). Ora la voce «un eremita che
+  cura» è vera.
 - **Ristori gratuiti limitati (12/12/2026, decisione dell'utente).** Registro unico `Events.ristori` (si salva): una
   scelta gratuita che ridà Forza o Salute (fonte, sorso d'acqua alle case…) si usa una volta per ora canonica in tutto il
   luogo; l'ospitalità con pasto o letto in casa (`ristoro: 'giorno'`) una volta al giorno per casa; la grotta frugata

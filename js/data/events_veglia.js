@@ -127,6 +127,7 @@ const VEGLIA_EDIFICI = {
   palazzetto: 'veglia.palazzo', palazzoMinore: 'veglia.palazzo', palazzo: 'veglia.palazzo', palazzoMaggiore: 'veglia.palazzo',
   mulino: 'veglia.mulino', casa: 'veglia.casa', lavatoio: 'veglia.fonte',
   foresteria: 'veglia.foresteria', dormitorio: 'veglia.foresteria', ospizio: 'veglia.foresteria',
+  eremo: 'veglia.eremo',                 // la cella dell'eremita (CASE, #631)
 };
 
 /** Id dell'evento della Veglia per un edificio, sapendo quali tipi ha il luogo di partenza (Set), o null. */
@@ -145,6 +146,7 @@ function vegliaEventoPer(tipo, presenti) {
  */
 function vegliaEventoDaMostrare(id, tipo, ctx) {
   if (tipo === 'stalla' && _sito(ctx) === 'ovile') id = 'veglia.ovile';
+  if (tipo === 'cappella' && _sito(ctx) === 'eremo') id = 'veglia.eremo.cappella';   // all'eremo la cappella è senza chierico
   const vale = (ev) => ev && (!ev.condition || ev.condition(ctx));
   const ev = id ? Events.getById(id) : null;
   if (vale(ev)) return ev;
@@ -318,6 +320,44 @@ const _fienile = {
     'Il sonno arriva pesante.', 'Il gallo ti sveglia prima dell\'alba.'],
   reply: 'La paglia punge, le bestie sbuffano nel buio. Ma è caldo.',
 };
+
+// ─── Eremo (CASE, #631): la cella dell'eremita e la sua cappella ─────────────────────────────────────────────
+// L'eremita cura chi arriva ferito, una volta al giorno (ristoro 'giorno': Events.tipoRistoro), e non chiede nulla;
+// un'offerta si lascia nella cappella. [Valori decisi da Claude, DA TARARE.]
+const VEGLIA_EREMO = { cura: 20, minuti: 90 };
+Events.register({
+  id: 'veglia.eremo', kind: 'location', where: 'castle', condition: _allaPorta, cooldown: 0,
+  title: 'La cella dell\'eremita',
+  text: ctx => (ctx.knight.salute.cur < ctx.knight.salute.max
+    ? 'L\'eremita alza gli occhi dal libro e guarda come ti muovi, prima ancora di guardarti in faccia. «Siediti. Il sangue si vede anche sotto la polvere.»'
+    : 'Una stanza di pietra, un pagliericcio, erbe appese a seccare. L\'eremita alza gli occhi dal libro. «Pace a te. Qui non c\'è niente da prendere, ma c\'è da sedersi.»'),
+  tone: 'neutro', portata: 'marginale',
+  options: [
+    { text: 'Farti medicare le ferite', ristoro: 'giorno',
+      prereq: ctx => ctx.knight.salute.cur < ctx.knight.salute.max, prereqLabel: '(non sei ferito)',
+      effects: [ { type: 'salute', delta: VEGLIA_EREMO.cura }, { type: 'tempo', minuti: VEGLIA_EREMO.minuti } ],
+      racconto: ['L\'eremita lava le ferite con acqua e aceto, senza fretta.', 'Un impiastro di erbe amare, una fascia di lino pulito.',
+        '«Non ringraziare me. Ringrazia chi ha fatto crescere le erbe.»'],
+      reply: 'Le ferite tirano meno. L\'eremita torna al suo libro come se tu non ci fossi più.' },
+    { text: 'Sederti a parlare con lui', effects: [ { type: 'volonta', delta: 3 }, { type: 'tempo', minuti: 40 } ],
+      reply: 'Parla poco, e di cose lontane: le stagioni, i lupi, la gente che passa e quella che non torna. Quando ti alzi, la strada sembra più corta.' },
+    { text: 'Andartene', effects: [] },
+  ],
+});
+Events.register({
+  id: 'veglia.eremo.cappella', kind: 'location', where: 'castle', condition: _allaPorta, cooldown: 0,
+  title: 'La cappella dell\'eremo',
+  text: 'Una cappella piccola come una stalla, imbiancata a calce. Un lume acceso davanti a un\'immagine consumata dai baci; nessuno a guardia.',
+  tone: 'neutro', portata: 'marginale',
+  options: [
+    { text: 'Pregare un poco', effects: [ { type: 'volonta', delta: 2 }, { type: 'tempo', minuti: 20 } ],
+      reply: 'Il silenzio qui pesa meno che altrove.' },
+    { text: 'Lasciare un\'offerta per il lume (1 oro)', prereq: ctx => ctx.knight.oro >= 1, prereqLabel: '(serve 1 oro)',
+      effects: [ { type: 'oro', delta: -1 }, { type: 'tempo', minuti: 10 } ],
+      reply: 'La moneta tintinna nella cassetta di legno. Fuori, l\'eremita fa un cenno col capo.' },
+    { text: 'Andartene', effects: [] },
+  ],
+});
 
 // ─── Stalla: lavoro e letto ──────────────────────────────────────────────────
 Events.register({

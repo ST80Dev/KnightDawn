@@ -303,6 +303,7 @@ const Incarichi = {
     if (s.tipo === 'mulino') return ['mulino'];
     if (s.tipo === 'osteria') return ['taverna', 'stalla'];   // osteria di crocevia (CASE, #627): senza pianta, due porte
     if (s.tipo === 'cappella') return ['cappella'];            // cappella di strada (CASE, #630): il chierico alla porta
+    if (s.tipo === 'eremo') return ['cappella', 'eremo'];      // eremo (CASE, #631): cappella e cella dell'eremita
     if (s.tipo !== 'villaggio') return null;
     const tipi = s.pianta ? (s.pianta.lotti || []).filter(l => l.tipo).map(l => l.tipo)
       : s.dimensione === 'villaggio' ? ['chiesa', 'taverna', 'fabbro'] : [];
