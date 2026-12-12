@@ -151,8 +151,96 @@ function texturaSuolo(tipo) {
   return (_tex[tipo] = t);
 }
 
+// ─── Suolo vivo dei villaggi (cardine, 12/12/2026, richiesta dell'utente: «la terra battuta sembra un tappeto») ───
+// Al posto della texture da 4 m che si ripeteva, colore calcolato nello shader in coordinate del blocco: macchie a cinque
+// scale (16 m, 7 m, 3 m, 70 cm, 17 cm, ruotate fra loro: nessuno schema che si ripete), colori di terra poco saturi.
+// Per vertice `aVivo` = (usura, fango, erba) dalla pianta del villaggio: terra più scura e battuta lungo vie, porte e
+// piazza; fango e pozzanghere attorno al pozzo; dove non si passa l'erba (il terreno sotto) si riprende il suolo a
+// chiazze, con passaggio graduale. Sulle vie (define STRADA) i due solchi delle ruote, pozzanghere nei solchi e bordo
+// frastagliato. Stesse chiamate e geometrie di prima; nessuna texture.
+const SUOLO_VIVO = {
+  // sRGB 0–1: polvere chiara, terra grigia, ocra, battuta, fango, pozza
+  polvere: [0.69, 0.63, 0.53], grigia: [0.57, 0.53, 0.47], ocra: [0.66, 0.56, 0.43],
+  battuta: [0.47, 0.41, 0.34], fango: [0.33, 0.28, 0.22], pozza: [0.25, 0.27, 0.28],
+  solchi: 0.75,               // m dal centro della via ai solchi (carreggiata di ~1,5 m)
+};
+const vec3s = (c) => `pow(vec3(${c.map((x) => x.toFixed(3)).join(', ')}), vec3(2.2))`;
+function materialeSuoloVivo(strada) {
+  const k = strada ? 'strada' : 'terra', V = SUOLO_VIVO;
+  const m = new THREE.MeshLambertMaterial({ vertexColors: !strada, alphaTest: 0.5 });
+  if (strada) m.defines = { STRADA: '' };
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>
+attribute vec3 aVivo;
+varying vec3 vVivo;
+varying vec2 vXZ;
+#ifdef STRADA
+attribute vec2 aVia;
+varying vec2 vVia;
+#endif`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+vVivo = aVivo;
+vXZ = (modelMatrix * vec4(position, 1.0)).xz;
+#ifdef STRADA
+vVia = aVia;
+#endif`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vVivo;
+varying vec2 vXZ;
+#ifdef STRADA
+varying vec2 vVia;
+#endif
+float kdH(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float kdN(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(kdH(i), kdH(i + vec2(1.0, 0.0)), f.x), mix(kdH(i + vec2(0.0, 1.0)), kdH(i + vec2(1.0, 1.0)), f.x), f.y);
+}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{
+  vec2 p = vXZ;
+  float n1 = kdN(p * 0.062 + 3.1);
+  float n5 = kdN(mat2(0.6, 0.8, -0.8, 0.6) * p * 0.14 + 11.7);
+  float n2 = kdN(mat2(0.8, -0.6, 0.6, 0.8) * p * 0.33 + 7.7);
+  float n3 = kdN(mat2(0.6, -0.8, 0.8, 0.6) * p * 1.4 + 1.3);
+  float n4 = kdN(p * 5.9 + 5.3);
+  vec3 c = mix(${vec3s(V.polvere)}, ${vec3s(V.grigia)}, smoothstep(0.3, 0.75, n1));
+  c = mix(c, ${vec3s(V.ocra)}, smoothstep(0.55, 0.85, n5) * 0.5);
+  c *= 0.84 + 0.16 * n2 + 0.12 * n3 + 0.1 * n4;
+  float usura = vVivo.x;
+  float fango = vVivo.y;
+#ifdef STRADA
+  float t = abs(vVia.x);
+  // Bordo frastagliato: la via si sfrangia nella terra attorno.
+  if (t > vVia.y - 0.55 * n3 - 0.25 * n2) discard;
+  float w = ${V.solchi.toFixed(2)} + 0.1 * (kdN(vec2(vVia.y * 7.0 + 3.0, p.x * 0.11 + p.y * 0.13)) - 0.5);
+  float solco = exp(-pow((t - w) / 0.2, 2.0)) * (0.7 + 0.3 * n3);
+  c = mix(c, ${vec3s(V.battuta)} * (0.9 + 0.12 * n4), 0.55 * smoothstep(0.0, 1.0, 1.0 - t / max(vVia.y, 0.1)));
+  c = mix(c, ${vec3s(V.battuta)} * 0.72, solco * 0.75);
+  c *= 1.0 + 0.07 * (1.0 - smoothstep(0.0, 0.35, t));        // la gobba fra i solchi, più asciutta
+  fango = max(fango, solco * smoothstep(0.66, 0.8, n2 * 0.7 + n5 * 0.3));
+#else
+  c = mix(c, ${vec3s(V.battuta)} * (0.9 + 0.14 * n3), clamp(usura * (0.55 + 0.5 * n2), 0.0, 0.85));
+#endif
+  float fm = smoothstep(0.38, 0.62, fango + 0.3 * (n2 - 0.5) + 0.15 * (n3 - 0.5));
+  c = mix(c, ${vec3s(V.fango)} * (0.9 + 0.2 * n4), fm);
+  float pz = smoothstep(0.7, 0.76, fango + 0.35 * (n2 - 0.5) + 0.1 * (n3 - 0.5));
+  c = mix(c, ${vec3s(V.pozza)}, pz);
+  diffuseColor.rgb = c;
+#ifndef STRADA
+  // Erba che si riprende il suolo: chiazze a più scale, sempre più fitte dove non si passa; si vede il terreno sotto.
+  float e = vVivo.z * 1.2 - (n3 * 0.45 + n2 * 0.35 + n4 * 0.2);
+  if (e > 0.32) diffuseColor.a = 0.0;
+#endif
+}`);
+  };
+  m.customProgramCacheKey = () => 'suolo-vivo-' + k;          // un programma per tipo, per tutti i villaggi
+  return m;
+}
+
 /** Finisce una geometria del suolo: triangoli verso l'alto, normali, sfera. */
-function chiudiGeo(pos, uv, idx, col = null, ox = 0, oz = 0, quota = null) {
+function chiudiGeo(pos, uv, idx, col = null, ox = 0, oz = 0, quota = null, extra = null) {
   if (!idx.length) return null;
   // Appena sopra il terreno, alzato solo dove il terreno spunterebbe (rocca3d.js, appoggiaSulTerreno).
   if (quota) appoggiaSulTerreno(pos, idx, (x, z) => quota(x - ox, z - oz));
@@ -165,6 +253,7 @@ function chiudiGeo(pos, uv, idx, col = null, ox = 0, oz = 0, quota = null) {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   if (col) geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  if (extra) for (const [nome, dati, n] of extra) geo.setAttribute(nome, new THREE.Float32BufferAttribute(dati, n));
   geo.setIndex(idx);
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
@@ -172,8 +261,8 @@ function chiudiGeo(pos, uv, idx, col = null, ox = 0, oz = 0, quota = null) {
 }
 
 /** Nastri (polilinee locali con larghezza) appoggiati su quota(u, v): uv lungo la strada (solchi lungo v). */
-function geoNastri(nastri, ox, oz, quota, sopra) {
-  const pos = [], uv = [], idx = [], T = SUOLO.tessera;
+function geoNastri(nastri, ox, oz, quota, sopra, vivo = null) {
+  const pos = [], uv = [], idx = [], T = SUOLO.tessera, aVivo = [], aVia = [];
   for (const { punti: P, largo, sentiero } of nastri) {
     if (P.length < 2) continue;
     const base = pos.length / 3;
@@ -188,6 +277,8 @@ function geoNastri(nastri, ox, oz, quota, sopra) {
       for (const t of [-0.5, 0, 0.5]) {
         const u = P[i][0] + nu * t * L, v = P[i][1] + nv * t * L;
         pos.push(ox + u, quota(u, v) + sopra, oz + v); uv.push((t + 0.5) * L / T * 0.8, lung / T);
+        // Suolo vivo: (usura, fango, —) e (metri dal centro, mezza larghezza); il bordo si sfrangia nello shader.
+        if (vivo) { aVivo.push(1, vivo(u, v)[1], 0); aVia.push(t * L, L / 2); }
       }
     }
     for (let i = 0; i + 1 < P.length; i++) for (let j = 0; j < 2; j++) {
@@ -195,7 +286,7 @@ function geoNastri(nastri, ox, oz, quota, sopra) {
       idx.push(a, c, b, b, c, d);
     }
   }
-  return chiudiGeo(pos, uv, idx, null, ox, oz, quota);
+  return chiudiGeo(pos, uv, idx, null, ox, oz, quota, vivo ? [['aVivo', aVivo, 3], ['aVia', aVia, 2]] : null);
 }
 
 /** Chiazza tonda (centro, raggio) col bordo che ondeggia. */
@@ -245,20 +336,21 @@ function copertoDa(ox, oz, raggio, ...coperture) {
   };
 }
 
-export function geoTerra(L, dist, ox, oz, quota, seme, M = SUOLO.margine) {
+export function geoTerra(L, dist, ox, oz, quota, seme, M = SUOLO.margine, vivo = null) {
   // Vertici sulla sotto-griglia del terreno del blocco (x = −lato/2 + i·passo, coordinate del blocco).
   const P = SUOLO.passo, T = SUOLO.tessera, h = SCENA.lato / 2;
   const u0 = -h + P * Math.floor((ox - L + h) / P) - ox, v0 = -h + P * Math.floor((oz - L + h) / P) - oz;
   const nu = Math.ceil((L - u0) / P) + 1, nv = Math.ceil((L - v0) / P) + 1;
   const alfa = new Float32Array(nu * nv), id = new Int32Array(nu * nv).fill(-1), copertura = coperturaTerra(dist, seme, M);
   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) alfa[j * nu + i] = copertura(u0 + i * P, v0 + j * P);
-  const pos = [], uv = [], col = [], idx = [];
+  const pos = [], uv = [], col = [], idx = [], aVivo = [];
   const vert = (i, j) => {
     const k = j * nu + i;
     if (id[k] < 0) {
       const u = u0 + i * P, v = v0 + j * P;
       id[k] = pos.length / 3;
       pos.push(ox + u, quota(u, v) + SUOLO.sopra, oz + v); uv.push(u / T, v / T); col.push(1, 1, 1, alfa[k]);
+      if (vivo) aVivo.push(...vivo(u, v));
     }
     return id[k];
   };
@@ -269,7 +361,7 @@ export function geoTerra(L, dist, ox, oz, quota, seme, M = SUOLO.margine) {
     const a = vert(i, j), b = vert(i + 1, j), c = vert(i, j + 1), d = vert(i + 1, j + 1);
     idx.push(a, c, b, b, c, d);
   }
-  return chiudiGeo(pos, uv, idx, col, ox, oz, quota);
+  return chiudiGeo(pos, uv, idx, col, ox, oz, quota, vivo ? [['aVivo', aVivo, 3]] : null);
 }
 
 /**
@@ -281,7 +373,11 @@ export function attaccaSuolo(r, pezzi) {
     if (!geo) return;
     // Solo i pezzi con l'alpha per vertice (la griglia di geoTerra) hanno il bordo frastagliato: alphaTest.
     const sfumato = !!geo.getAttribute('color');
-    const m = new THREE.MeshLambertMaterial({ map: texturaSuolo(tipo), vertexColors: sfumato, alphaTest: sfumato ? 0.5 : 0 });
+    let m;
+    if (geo.getAttribute('aVivo')) {
+      // Suolo vivo (villaggi): colore nello shader; l'ordine fra i pezzi lo danno renderOrder e l'offset.
+      m = materialeSuoloVivo(!!geo.getAttribute('aVia'));
+    } else m = new THREE.MeshLambertMaterial({ map: texturaSuolo(tipo), vertexColors: sfumato, alphaTest: sfumato ? 0.5 : 0 });
     m.polygonOffset = true; m.polygonOffsetFactor = -2 - k; m.polygonOffsetUnits = -2 - k;
     const mesh = new THREE.Mesh(geo, m);
     mesh.name = `${r.object.name}-suolo-${nome}`;
@@ -413,7 +509,9 @@ export function* createVillaggioAPezzi(suolo, sito, ox, oz, carta, cx, cz) {
   const forse = function* () { if (performance.now() - t0 > PEZZO_MS) { yield; t0 = performance.now(); } };
   const misure = { case: 0, scartate: 0 };
   const forme = [];                                       // per la terra battuta: lotti con l'aia
+  const pozzi = [];                                       // per il fango attorno (suolo vivo)
   const rurali = [];                                      // case rurali (l'orto è nell'aia, dietro)
+  const cortili = [];                                     // cortili recintati (blocco): spazio libero per VEGETAZIONE
 
   /** Costruisce un edificio o una casa sul lotto e lo registra. */
   function costruisci(e, c, f, largo, fondo) {
@@ -448,11 +546,25 @@ export function* createVillaggioAPezzi(suolo, sito, ox, oz, carta, cx, cz) {
     for (const w of P.vie) vie.push(w);
     piazze.push(P.piazza);
     const cP = P.piazza.c;
-    if (rnd() < V.pozzo) kit.pozzo(cP[0] + (rnd() - 0.5) * 2, cP[1] + (rnd() - 0.5) * 2);
+    if (rnd() < V.pozzo) {
+      const pu = cP[0] + (rnd() - 0.5) * 2, pv = cP[1] + (rnd() - 0.5) * 2;
+      kit.pozzo(pu, pv);
+      pozzi.push([pu, pv]);
+    }
     // Lotti decisi dalla pianta: gli annessi delle altre case (tettoie, pagliai) non ci entrano, né davanti alla facciata.
     for (const L of P.lotti) kit.prenota({ c: L.c, s: [-L.f[1], L.f[0]], f: L.f, a: L.largo / 2 + 0.4, b: L.fondo / 2 + 0.4 });   // + sporto dei piani alti
+    // anche i cortili: tettoie e pagliai delle case non ci entrano
+    for (const L of P.lotti) if (L.cortile) kit.prenota({ c: L.cortile.c, s: [-L.f[1], L.f[0]], f: L.f, a: L.cortile.a, b: L.cortile.b });
     for (const L of P.lotti) {
       costruisci(L.tipo ? { tipo: L.tipo, variante: L.variante } : { casa: L.casa }, L.c, L.f, L.largo, L.fondo);
+      if (L.cortile) {
+        // Recinto del cortile (lati: 0 −b, 1 +a, 2 +b, 3 −a): dietro la casa la casa è il lato +b e il varco sta di
+        // fianco; di lato la casa è il fianco verso di lei e il varco sta sul davanti, verso la via.
+        const K = L.cortile, s = [-L.f[1], L.f[0]], casa = K.lato === 0 ? 2 : K.lato > 0 ? 3 : 1;
+        const varco = K.lato === 0 ? (rnd() < 0.5 ? 1 : 3) : 2;
+        kit.recintoCortile({ c: K.c, s, f: L.f, a: K.a, b: K.b }, K.recinto, casa, varco);
+        cortili.push({ x: ox + K.c[0], z: oz + K.c[1], fx: L.f[0], fz: L.f[1], a: K.a - 0.4, b: K.b - 0.4, recinto: K.recinto });
+      }
       yield* forse();
     }
   }
@@ -481,9 +593,28 @@ export function* createVillaggioAPezzi(suolo, sito, ox, oz, carta, cx, cz) {
   };
   // Le vie fuori dal nucleo restano solo carreggiata: la terra battuta le segue fino a R.
   const distNucleo = (u, v) => (Math.hypot(u, v) > R + 4 ? Infinity : distForme(u, v));
+  // Suolo vivo: dove si passa (vie, piazza, dalla porta di ogni casa alla via più vicina) e dove c'è acqua (pozzo).
+  const passaggi = [];
+  if (vie.length) for (const L of lotti) {
+    const porta = [L.c[0] + L.f[0] * (L.b + 0.3), L.c[1] + L.f[1] * (L.b + 0.3)];
+    let best = null;
+    for (const w of vie) { const q = vicinoPolilinea(w.punti, porta[0], porta[1]); if (!best || q.d < best.d) best = q; }
+    if (best && best.d < 40) passaggi.push([porta, best.q]);
+  }
+  const distSegmento = (a, b, u, v) => vicinoPolilinea([a, b], u, v).d;
+  const vivo = (u, v) => {
+    let d = Infinity;
+    for (const w of vie) d = Math.min(d, vicinoPolilinea(w.punti, u, v).d - w.largo / 2);
+    for (const [a, b] of passaggi) d = Math.min(d, distSegmento(a, b, u, v) - 0.7);
+    for (const pz of piazze) d = Math.min(d, Math.hypot(u - pz.c[0], v - pz.c[1]) - pz.r);
+    d = Math.min(d, distForme(u, v) + 3);                 // attorno a case e aie si passa comunque un poco
+    let fango = 0;
+    for (const [pu, pv] of pozzi) fango = Math.max(fango, 1 - clamp((Math.hypot(u - pu, v - pv) - 1.6) / 4, 0, 1));
+    return [1 - clamp(d / 3, 0, 1), fango, clamp((d - 2.5) / 6.5, 0, 1)];
+  };
   const pezzi = [
-    ['terra', geoTerra(R + 8, distNucleo, ox, oz, quota, seme), 0],
-    ['strade', geoNastri(vie, ox, oz, quota, SUOLO.sopra + 0.005), 2],
+    ['terra', geoTerra(R + 8, distNucleo, ox, oz, quota, seme, SUOLO.margine, vivo), 0],
+    ['strade', geoNastri(vie, ox, oz, quota, SUOLO.sopra + 0.005, vivo), 2],
     ['piazza', sito.dimensione === 'villaggio' && piazze[0] ? geoChiazza(piazze[0].c, piazze[0].r, ox, oz, quota, SUOLO.sopra + 0.01, rnd) : null, 1],
   ];
   attaccaSuolo(r, pezzi);
@@ -538,7 +669,7 @@ export function* createVillaggioAPezzi(suolo, sito, ox, oz, carta, cx, cz) {
     return d;
   }
   return { tipo: ovile ? 'ovile' : 'villaggio', sito, object: r.object, solidi: r.solidi,
-    spingiFuori: spintaDaScatole(r.scatole, ox, oz, R + 20), quotaSuolo: () => null, coperto, liberoAlberi,
+    spingiFuori: spintaDaScatole(r.scatole, ox, oz, R + 20), quotaSuolo: () => null, coperto, liberoAlberi, cortili,
     centro: { x: ox, z: oz },                     // centro del villaggio nel blocco (raggio: R)
     scatole: r.scatole,                           // collisioni locali (attorno al centro; tools/verifica_edifici.js)
     dentro: () => false, aggiornaLuci: r.aggiornaLuci, sorgenti: r.sorgenti, misure: r.misure, edifici: r.edifici, raggio: R,

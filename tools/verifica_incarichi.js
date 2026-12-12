@@ -200,6 +200,22 @@ function struttura(def) {
     if (def.fase === 'veglia') err(id, 'notizia: nella Veglia il mondo non si muove ancora');
     if (/\{luogoNotizia\}/.test(def.offerta.voce?.testo ?? '')) err(id, 'notizia: la voce negli avvisi non riempie {luogoNotizia}');
   } else if (JSON.stringify(def, (k, v) => (typeof v === 'function' ? undefined : v)).includes('{luogoNotizia}')) err(id, '{luogoNotizia} senza notizia');
+  // Varianti della voce (main.js voceIncarico): solo i nomi dei dintorni di valoriVoci; composte con tutti i nomi e senza
+  // nessuno, nessuna graffa rimasta; senza nomi resta sempre almeno un modello (il testo).
+  if (def.offerta && def.offerta.voce) {
+    const Vc = G('Voci'), V = def.offerta.voce, NOMI = ['borgo', 'villaggio', 'signore', 'casata', 'luogo'];
+    if (V.varianti && !Array.isArray(V.varianti)) err(id, 'voce.varianti: una lista di modelli');
+    const pieni = { borgo: 'Borgo', villaggio: 'Villa', signore: 'Aldo', casata: 'Casata Prova', luogo: 'Altrove' };
+    for (const t of [V.testo, ...(V.varianti || [])]) {
+      for (const m of t.matchAll(/\{(\w+)\}/g)) if (!NOMI.includes(m[1].toLowerCase())) err(id, `voce: segnaposto sconosciuto {${m[1]}}`);
+      for (const v of [pieni, {}]) for (let k = 0; k < 6; k++) {
+        if (!Vc.puo(t, v)) continue;
+        const x = Vc.componi(t, v);
+        if (/[{}|\u0000]/.test(x) || !/[.!?»]$/.test(x)) err(id, `voce: «${x}» composta male`);
+      }
+    }
+    if (!Vc.puo(V.testo, {})) err(id, 'voce: il testo chiede nomi dei dintorni (serve un modello che vada sempre)');
+  }
   // G6: ricompense per il seguito. insegna solo con serveApprendista; covo solo con una tappa al covo.
   const ricompense = [def.ricompensa, def.fallimento, ...Object.values(tappe).flatMap(t => (t.opzioni || []).flatMap(s => [s.ricompensa, ...(s.caso || []).map(c => c.ricompensa)]))].filter(Boolean);
   if (ricompense.some(r => r.insegna) && !def.serveApprendista) err(id, 'ricompensa.insegna senza serveApprendista');
