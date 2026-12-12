@@ -2784,13 +2784,14 @@ export function leggiGriglia(G, x, z, out = { quota: 0, acqua: NaN }) {
  */
 export function quotaFinale(carta, x, z, seedDettaglio = derivaSeme(carta.seme, 101), esito = _esito, pesi = null) {
   const q = quotaSenzaApprodi(carta, x, z, seedDettaglio, esito, pesi);
-  return carta.traghetti?.length ? scavaApprodi(carta, x, z, q) : q;
+  // Sulla soglia di un guado lo scavo della discesa a un approdo non scende (seme 11: 1,8 m d'acqua sulla strada).
+  return carta.traghetti?.length && !esito.guado ? scavaApprodi(carta, x, z, q) : q;
 }
 
 function quotaSenzaApprodi(carta, x, z, seedDettaglio, esito, pesi) {
   const h0 = quotaMondo(carta, x, z, seedDettaglio, pesi);
   const h = scavaFiumi(carta, x, z, h0, esito);
-  esito.strada = 0;
+  esito.strada = 0; esito.guado = false;
   // Sui piani dei luoghi vince il terrapieno; fuori, la strada scava il suo ripiano anche nelle scarpate dei terrapieni
   // (prima la scarpata passava sopra la strada e verso la rocca restavano tratti a 30–45°, segnalato dall'utente). La
   // quota della strada tiene già conto dei terrapieni (js/mondo/strade.js, terrenoLuoghi).
@@ -2810,7 +2811,7 @@ function quotaSenzaApprodi(carta, x, z, seedDettaglio, esito, pesi) {
  * sta sopra il pelo, l'acqua le scorre sopra in un velo di `velo` m: a valle un salto. In `esito.strada` lo spostamento
  * del pelo (per il nastro, tracciatiFiumi). `h0`: terreno senza fiume; `base`: l'alveo prima della strada; `r`: dopo.
  */
-export const ALVEO_STRADE = { velo: 0.05, guado: 0.01, passo: 1, pozza: 1.5, sotto: 0.6, sfuma: 1 };
+export const ALVEO_STRADE = { velo: 0.05, guado: 0.01, passo: 1, pozza: 1.5, sotto: 0.6, sfuma: 1, acquaGuado: 0.35, fasciaGuado: 1 };
 const _asciutto = { quota: 0, livello: NaN };
 function alveoStrade(carta, x, z, h0, base, r, esito) {
   _asciutto.livello = NaN;
@@ -2821,11 +2822,19 @@ function alveoStrade(carta, x, z, h0, base, r, esito) {
   // cavaliere sommerso al guado).
   const taglio = (nat - asciutto) * smoothstep(ALVEO_STRADE.sotto, ALVEO_STRADE.sotto + ALVEO_STRADE.sfuma, liv0 - asciutto);
   let letto = r, liv = liv0;
-  if (taglio > 0) { letto -= taglio; liv -= taglio; }
+  // Sulla carreggiata di un guado (segnalato dall'utente: cavaliere sommerso): il fondo resta alla soglia della strada e
+  // l'acqua le sta al più `acquaGuado` m sopra; dove la strada passa più in basso del pelo il pelo scende lì (uno
+  // scalino d'acqua sulla soglia), invece di abbassare fondo e acqua insieme con lo sterro.
+  distanzaStrada(carta, x, z, _dGuado);
+  if (_dGuado.tipo === 2 && _dGuado.d <= _dGuado.semi + (_dGuado.banchina ?? 0) + ALVEO_STRADE.fasciaGuado) {
+    liv = Math.min(liv, letto + ALVEO_STRADE.acquaGuado);
+    esito.guado = true;
+  } else if (taglio > 0) { letto -= taglio; liv -= taglio; }
   if (r > base + ALVEO_STRADE.guado && letto > liv - ALVEO_STRADE.velo) liv = letto + ALVEO_STRADE.velo;
   esito.livello = liv; esito.strada = liv - liv0;
   return letto;
 }
+const _dGuado = { d: Infinity, lato: 0, semi: 0, h: 0, classe: '' };
 
 /**
  * Approdi con il pontile (traghetti di lago e rotte per mare; il barcaiolo ha la barca in secca): punto di partenza del
@@ -3569,7 +3578,9 @@ export function verificaPonti(carta) {
       if (at.quota - alto < V.luce) errori.push(`ponte a ${dove}: terreno o acqua a ${(at.quota - alto).toFixed(1)} m sotto l'impalcato`);
       for (const [x, z] of [[x0 - ux * V.fuori, z0 - uz * V.fuori], [x1 + ux * V.fuori, z1 + uz * V.fuori]]) {
         distanzaStrada(carta, x, z, _dPonte);       // la rampa d'accesso: il terreno deve stare alla quota della strada
-        const d = quotaFinale(carta, x, z, undefined, es) - _dPonte.h;
+        const q = quotaFinale(carta, x, z, undefined, es);
+        if (_dPonte.tipo === 1 || !Number.isNaN(es.livello)) continue;   // campate in fila: la testata finisce in acqua
+        const d = q - _dPonte.h;
         if (Math.abs(d) > V.raccordo) errori.push(`ponte a ${dove}: testata a ${d.toFixed(1)} m dalla strada`);
       }
     }
