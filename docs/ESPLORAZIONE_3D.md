@@ -6839,3 +6839,25 @@ approdi già corretti da ACQUE in #616): 319, di cui ~240 in un solo nodo (42991
   e scartati (30 semi, nessun guadagno netto o peggioramenti in altri semi, fino a +2 s per mondo): quota comune agli
   incroci a X, raccordi delle fusioni che non passano sul tronco, ripiego della fusione a 4 m. Serve rifare il tracciato
   (la fusione guarda solo il tratto affiancato dal capo).
+
+## Erba a macchie (12/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente (dal cardine): i ciuffi isolati sul terreno aperto erano pochi e non rendevano l'idea; meno erba
+sparsa, concentrata in macchie fitte dove ha senso, e terra nuda e sassi su pendii e sentieri. In `erbaAttorno`
+(`js/mondo/vegetazione.js`, costanti `VEGETAZIONE.macchie`), sopra la densità di prima (`D.erba`):
+- **prato aperto**: resta un decimo dei ciuffi (`sparsa`);
+- **macchie fitte**: 2,4 volte, dove un rumore su ~9 m supera la soglia (circa un quinto del prato);
+- **fasce fitte** (2,2 volte): bordo delle strade da 0,2 a 1,6 m oltre la carreggiata (niente oltre 3,2 m), piede dei
+  terrapieni di rocche, borghi e villaggi (0–1,5 m oltre la scarpata), rive (entro ~6–14 m dall'acqua), margini del bosco
+  e radure (bosco attorno 0,12–0,75), anello sotto gli alberi isolati (da 0,8 a 3,2 m dal tronco per la scala
+  dell'albero, dove il bosco attorno è sotto 0,3);
+- **pendii** 16–30°: erba fino a −75 %, ciottoli fino a +150 %; ciottoli +120 % sul bordo delle strade (0–1,6 m).
+Il conto si ferma appena il ciuffo è deciso; la distanza dalla strada si legge prima al vertice più vicino (una volta
+per vertice), gli alberi da una griglia di 8 m: in Node il cerchio intero di 70 m costa 1–11 ms (prima 5–8), diviso in
+32 fasce. Stessi ciuffi tornando nello stesso punto (hash e rumore del mondo).
+
+Misure. Node (seme 570549, cerchio di 70 m), ciuffi main → ramo: bosco 59500,44500 558 → 156, partenza 2986 → 1127,
+prato 42500,53500 4997 → 1472, villaggio 99967,37811 4792 → 2365; ciottoli in pietraia 42660,65320 1444 → 2816.
+Headless (swiftshader, 8 direzioni), main → ramo: bosco chiamate 80,6 → 80,6, triangoli 810 → 794 mila; partenza
+144,1 → 144,1, 619 → 572 mila; prato 93,6 → 93,6, 891 → 767 mila. Programmi uguali; nessun errore.
+Non fatto: piede dei muri dentro i luoghi (lo fanno i cortili e gli edifici); terra nuda sui pendii nello shader del suolo.
