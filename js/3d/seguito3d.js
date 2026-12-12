@@ -288,7 +288,7 @@ export function creaSeguito3d(d) {
     if (covo.strutture.deposito) opzioni.push({ testo: `Il deposito (${covo.deposito.length}/${Seguito.postiDeposito(covo)})`, scegli: () => cartaDeposito(s) });
     if (covo.strutture.alloggio) {
       const sera = Calendar.indiceNelGiorno() >= 4;
-      opzioni.push({ testo: 'Dormire qui', disponibile: sera, etichetta: '(da Vespri)', scegli: () => {
+      opzioni.push({ testo: sera && d.stimaSonno ? `Dormire qui (${d.stimaSonno({ forza: 15, salute: 10 })})` : 'Dormire qui', disponibile: sera, etichetta: '(da Vespri)', scegli: () => {
         const t = d.dormiNelBorgo({ dove: 'al covo', forza: 15, salute: 10, alloggio: true });
         d.annotaCronaca(t); d.salvaOra();
         C().mostra({ titolo: nomeSito(s), testo: 'Un fuoco nel camino, una porta che si chiude da dentro: si dorme come a casa.', righe: [t], opzioni: [d.ESCI] });

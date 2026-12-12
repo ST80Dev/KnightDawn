@@ -5,6 +5,8 @@
 //   node tools/verifica_edifici.js 570549,12345    semi scelti
 //   node tools/verifica_edifici.js 570549 --luogo 1   un solo luogo (id), con l'elenco dei difetti
 //   --paesi: anche i villaggi (osteria presente, sovrapposizioni, porte murate; ~2 min in più a seme)
+//   --grotte: solo le grotte (pochi secondi a seme): ognuna ha l'imboccatura che si apre (edificio 'grotta', main.js
+//             apriGrotta), vicino al centro, e il posto davanti dove si ferma il cavaliere è libero dai massi
 // Per ogni rocca e ogni borgo murato:
 //   - sovrapposizioni fra i volumi del kit (misure.piante: corpi con lo sporto dei piani alti, tettoie, logge, torrette)
 //     di edifici diversi, oltre 0,15 m (le case a schiera si toccano di proposito);
@@ -23,6 +25,7 @@ const RADICE = path.join(__dirname, '..');
 const args = process.argv.slice(2);
 const elenco = args.find((a) => /^\d/.test(a) && args[args.indexOf(a) - 1] !== '--luogo');
 const PAESI = args.includes('--paesi');
+const GROTTE = args.includes('--grotte');
 const SOLO = args.includes('--luogo') ? Number(args[args.indexOf('--luogo') + 1]) : null;
 const SEMI = elenco ? elenco.split(',').map(Number) : [570549, 40595, 88109, 135623, 183137, 1000, 48514, 96028, 143542, 191056,
   8919, 56433, 103947, 151461, 198975, 16838, 64352, 111866, 159380, 206894, 24757, 72271, 119785, 167299, 214813,
@@ -66,6 +69,7 @@ const R = 0.4;
   const { createBorgo } = await imp('js/3d', 'borgo3d.js');
   const { siToccano } = await imp('js/3d', 'edifici3d.js');
   const { createVillaggio } = await imp('js/3d', 'villaggio3d.js');
+  const { createMistero } = await imp('js/3d', 'rovine3d.js');
   // Le porte che rispondono (js/data/events_veglia.js, VEGLIA_EDIFICI: lavori a giornata e servizi in ogni luogo).
   const RISPOSTE = (() => {
     const vm = require('node:vm'), fs = require('node:fs'), c = { Events: { register() {}, getById() {} } };
@@ -160,13 +164,14 @@ const R = 0.4;
   };
 
   const VEGLIA = ['stalla', 'taverna', 'fabbro', 'guaritore'];
-  const tot = { luoghi: 0, sovrR: 0, sovrB: 0, senza: 0, chiuse: 0, interrate: 0, edificiB: 0, lanterne: 0, senzaGronda: 0, paesi: 0, senzaOste: 0, sovrP: 0, murate: 0, senzaPorte: 0, mute: 0 }, mancano = {};
+  const tot = { luoghi: 0, sovrR: 0, sovrB: 0, senza: 0, chiuse: 0, interrate: 0, edificiB: 0, lanterne: 0, senzaGronda: 0, paesi: 0, senzaOste: 0, sovrP: 0, murate: 0, senzaPorte: 0, mute: 0,
+    grotte: 0, grotteSenza: 0, grotteChiuse: 0 }, mancano = {};
   for (const seme of SEMI) {
     const t0 = performance.now();
     const carta = generaCarta(seme); S.fiumiFini(carta); aggiungiLuoghi(carta); S.terrenoBase(carta); aggiungiSiti(carta); aggiungiStrade(carta);
     completaSiti(carta); aggiungiNomi(carta); aggiungiTraghetti(carta); precalcolaStrade(carta); pianteVillaggi(carta);
     const riga = { sovrR: 0, sovrB: 0, senza: 0, chiuse: 0, interrate: 0 };
-    for (const l of carta.luoghi) {
+    for (const l of GROTTE ? [] : carta.luoghi) {
       if (!l.piani?.[0]?.poligono || l.tipo === 'monastero' || (SOLO !== null && l.id !== SOLO)) continue;
       const suolo = { getHeight: (x, z) => S.quotaFinale(carta, x + l.x, z + l.z) };
       const amb = ambienteDelLuogo(carta, l.x, l.z, l.piani[0].q), cl = climaDelLuogo(carta, l.x, l.z);
@@ -216,6 +221,17 @@ const R = 0.4;
       }
       if (process.env.ELENCO && ov.length) console.log(seme, 'paese', v.id, ov);
     }
+    if (GROTTE) for (const g of carta.siti) {
+      if (g.tipo !== 'grotta') continue;
+      const suolo = { getHeight: (x, z) => S.quotaFinale(carta, x, z) };
+      const r = createMistero(suolo, g, g.x, g.z, carta), e = (r.edifici ?? []).find((x) => x.tipo === 'grotta' && x.sito === g);
+      tot.grotte++;
+      if (!e) { tot.grotteSenza++; if (process.env.ELENCO) console.log(seme, 'grotta senza imboccatura', g.id); continue; }
+      const p = e.porta, fx = p.x + p.nx * 1.2, fz = p.z + p.nz * 1.2, q = r.spingiFuori(fx, fz, R);
+      if (Math.hypot(p.x - g.x, p.z - g.z) > 2 || (q && Math.hypot(q.x - fx, q.z - fz) > 0.05)) {
+        tot.grotteChiuse++; if (process.env.ELENCO) console.log(seme, 'imboccatura chiusa', g.id);
+      }
+    }
     for (const k in riga) tot[k] += riga[k];
     console.log(`seme ${seme}: sovrapposizioni rocca ${riga.sovrR}, borgo ${riga.sovrB}; senza porta ${riga.senza}; porte chiuse ${riga.chiuse}; soglie sotto il suolo ${riga.interrate}` +
       ` (${((performance.now() - t0) / 1000).toFixed(0)} s)`);
@@ -224,6 +240,7 @@ const R = 0.4;
     ` porte chiuse ${tot.chiuse}; soglie sotto il suolo ${tot.interrate}; edifici nei borghi ${tot.edificiB}`);
   console.log(`Lanterne sopra la gronda: ${tot.lanterne} (senza gronda nota: ${tot.senzaGronda})`);
   if (PAESI) console.log(`Paesi: ${tot.paesi}; senza osteria ${tot.senzaOste}; con meno di 2 porte oltre l'osteria ${tot.senzaPorte}; porte senza risposta ${tot.mute}; sovrapposizioni ${tot.sovrP}; porte murate ${tot.murate}`);
+  if (GROTTE) console.log(`Grotte: ${tot.grotte}; senza imboccatura ${tot.grotteSenza}; imboccatura chiusa dai massi ${tot.grotteChiuse}`);
   console.log('Veglia, mancanti (classe:edificio; stalla = né stalla né scuderia nel luogo):', JSON.stringify(mancano));
-  process.exit(tot.sovrR + tot.sovrB + tot.senza + tot.chiuse + tot.interrate + tot.senzaOste + tot.senzaPorte + tot.mute + tot.sovrP + tot.murate + tot.lanterne + Object.keys(mancano).length ? 1 : 0);
+  process.exit(tot.sovrR + tot.sovrB + tot.senza + tot.chiuse + tot.interrate + tot.senzaOste + tot.senzaPorte + tot.mute + tot.sovrP + tot.murate + tot.lanterne + tot.grotteSenza + tot.grotteChiuse + Object.keys(mancano).length ? 1 : 0);
 })();

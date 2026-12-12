@@ -799,5 +799,8 @@ export function* createMisteroAPezzi(suolo, sito, ox, oz, carta) {
   yield;
   return { tipo: sito.tipo, sito, object, solidi,
     spingiFuori: spintaDaScatole(scatole, ox, oz, M.raggio + 20), quotaSuolo: () => null,
-    dentro: () => false, aggiornaLuci: () => {}, sorgenti: [], misure, edifici: [], raggio: M.raggio };
+    dentro: () => false, aggiornaLuci: () => {}, sorgenti: [], misure, raggio: M.raggio,
+    // La grotta si apre come un edificio (main.js, apriGrotta): la «porta» è l'imboccatura, rivolta a valle.
+    edifici: sito.tipo === 'grotta'
+      ? [{ tipo: 'grotta', nome: 'La grotta', sito, porta: { x: ox + giu[0] * 0.5, z: oz + giu[1] * 0.5, nx: giu[0], nz: giu[1] } }] : [] };
 }

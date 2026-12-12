@@ -231,6 +231,12 @@ export const BATTUTE = {
       '{{Nome}|Un villaggio}, {dove}, {quanto}: {lì il pozzo ha l\'acqua più buona della valle|lì fanno il pane più buono}, {dicono loro|a sentir loro}.',
       '{A {nome}|Al villaggio}, {dove}, {quanto}, {la gente è chiusa ma onesta|si litiga da sempre coi vicini}{, dicono|}.'],
   },
+  // Voci con una promessa piccola su un posto vero (main.js: lo spunto si registra solo quando si dice una di queste;
+  // Incarichi.spunto, chiave 'grotta.voce': frugando la grotta si trova qualche moneta, una volta sola).
+  promesse: {
+    grotta: ['C\'è una grotta {dove}, {quanto}: {c\'è chi ci ha trovato qualche moneta|qualcuno ci ha nascosto qualcosa, dicono}{, ma non è roba da far ricco nessuno|. Poca cosa, credo|}.',
+      '{Mio cugino|Un pastore} giura che nella grotta {dove}, {quanto}, {qualcuno ha lasciato un sacchetto|c\'è un buco nella roccia con dentro qualche moneta}. {Poca roba, ma è vero|Io non ci sono andato}.'],
+  },
   // Voci vaghe, senza un posto (le voci «false» di main.js, VOCI_STRADA.falsa): dicerie che non promettono nulla di preciso.
   vociVaghe: ['Dicono che da queste parti ci siano {grotte|rovine|torri vuote} piene di storie. {Io non ci sono mai stato|Chi ci crede, chi no}.',
     '{Mio nonno|Un vecchio del villaggio} raccontava di {un tesoro sepolto|un castello sparito|una strega} {da qualche parte, qui intorno|nei boschi di queste parti}. {Dove, non l\'ha mai detto|Storie da veglia}.',

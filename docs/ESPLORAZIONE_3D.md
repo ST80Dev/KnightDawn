@@ -6215,6 +6215,15 @@ versanti era lo stesso lungo tutto il corso. Ombreggiatura delle pareti (triango
   ok su 3 semi (79190: il KO dei crinali c'è già in main). Generazione di un blocco in gola +10–20 % (98–126 ms).
 - Non fatto: anse più strette nelle gole (il corso in gola segue la valle del rilievo fine; cambiarlo sposterebbe le valli).
 
+## ACQUE: lo scavo degli approdi non taglia le strade (12/12/2026) — fatto, misurato
+
+Segnalato da STRADE-TERRENO (dalla verifica dei ponti): seme 23, 99369,23629, terreno 3 m sotto la maestra sulla testata
+di un ponte. Causa: il piazzale di un pontile (12×12 m alla quota dell'impalcato, `scavaApprodi`) cadeva sul rilevato
+della strada. Ora lo scavo (discesa, piazzale e pareti) non scende sotto la carreggiata delle strade che passano, al
+più la loro scarpata; la strada d'accesso al pontile (una strada fine che finisce entro 30 m dal pontile,
+`ACCESSO_APPRODO`) scende con lo scavo come prima. Misura (strade entro 80 m dai pontili, campioni ogni 2 m, terreno oltre
+0,5 m sotto la carreggiata): seme 23 da 22 (peggio 3,3 m) a 0; seme 570549 da 6 (0,84 m) a 1 (0,76 m).
+
 ## ACQUE: ponti con luce libera, guadi bassi (12/12/2026) — fatto, misurato, da provare
 
 Segnalato dall'utente (Storia, altro seme, screenshot): ponte ad arco in pianura con l'acqua sopra le sponde fino
@@ -6246,15 +6255,11 @@ per uno sterro e abbassava il pelo: nastro e livello dell'acqua del blocco non c
   porta il terreno 3 m sotto la strada, già così in main) e un guado sul confine fra due tratti di strada (seme 27,
   0,52 m).
 - Strade allineate ai due capi dei guadi: le ha fatte STRADE (#606, guadi dritti); le pietre seguono i punti della strada.
-- I due casi rimasti (STRADE, 12/12/2026): verificaPonti ora passa su 30 semi su 30.
-  - Seme 23: la causa non era la rampa fra le gambe (lì spianaStrade dava 4,81 m, giusto) ma lo scavo della discesa
-    all'approdo di un traghetto (`scavaApprodi`), che tagliava la maestra. Ora lo scavo non scende sotto le strade:
-    carreggiata e banchina alla loro quota, poi la scarpata. Terreno oltre 0,5 m sotto la carreggiata per colpa degli
-    approdi: 58 → 0 campioni (seme 23), 19 → 0 (570549); la strada che scende all'approdo ne seguiva già il profilo
-    (scarti sotto 1 m).
-  - Seme 27: dove un tratto col ponte finisce sul primo punto di un guado il segmento più vicino era il ponte e la
-    soglia del guado non si applicava (0,52 m d'acqua). Ora nell'acqua vale il segmento di guado più vicino, se il punto
-    sta sulla sua carreggiata. `VERSIONE_GENERATORE` `+scavo-strade-1`.
+- Seme 27 (STRADE, 12/12/2026): dove un tratto col ponte finisce sul primo punto di un guado il segmento più vicino era il
+  ponte e la soglia del guado non si applicava (0,52 m d'acqua). Ora nell'acqua vale il segmento di guado più vicino, se
+  il punto sta sulla sua carreggiata (`spianaStrade`). Il seme 23 lo ha chiuso ACQUE (#616: lo scavo dell'approdo non
+  taglia più le strade; la rampa fra le gambe non c'entrava). Con i due: verificaPonti 30 semi su 30.
+  `VERSIONE_GENERATORE` `+guado-confine-1`.
 
 ## ACQUE: acqua sopra le rive ai guadi in pendenza (07/12/2026) — fatto, misurato, da provare
 
