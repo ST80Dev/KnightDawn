@@ -813,6 +813,20 @@ body.con-avvisi.avvisi-aperti #fps { top: 8px; left: 600px; }   /* …o accanto 
 .diario .attr[hidden] { display: none; }
 .diario .cavallo .b i { background: #6e4a22; }
 .diario .andatura-riga { font: italic 14px/1.35 var(--kd-testo); color: #3e2810; margin-top: 3px; }
+/* Il pasto di oggi: ciotola accanto alla Forza (piena o vuota) e una riga d'avviso da Sesta, più forte da Vespri. */
+.diario .ciotola { display: inline-block; vertical-align: -4px; margin-left: 3px; line-height: 0; color: #3c2a18; }
+.diario .ciotola[hidden] { display: none; }
+.diario .ciotola .l { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+.diario .ciotola .cibo { fill: #8f6416; }
+.diario .ciotola.calmo { opacity: .6; }
+.diario .ciotola.avviso, .diario .ciotola.urgente { color: #a3301c; }
+.diario .ciotola.urgente { animation: kd-ciotola 1.2s ease-in-out 1; }
+@keyframes kd-ciotola { 50% { transform: scale(1.35); filter: drop-shadow(0 0 4px rgba(200, 60, 20, .8)); } }
+.diario .pasto-riga { font: italic 14px/1.3 var(--kd-testo); color: #3e2810; margin-top: 3px; }
+.diario .pasto-riga[hidden] { display: none; }
+.diario .pasto-riga.avviso { color: #8a2a14; }
+.diario .pasto-riga.urgente { color: #a3301c; font-weight: 600; font-style: normal; animation: kd-pasto 1.2s ease-in-out 1; }
+@keyframes kd-pasto { 30% { background: rgba(200, 60, 20, .22); } }
 .diario .andatura-riga[hidden] { display: none; }
 .diario .linguette { display: flex; flex-wrap: wrap; gap: 3px; margin: 7px -2px 0; }
 .diario .linguette button { flex: 1 1 30%; white-space: nowrap; cursor: pointer; padding: 4px 0 3px; font: 600 11.5px var(--kd-titolo); letter-spacing: .05em;

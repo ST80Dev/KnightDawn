@@ -1514,6 +1514,9 @@ const diario = creaDiario({
       volonta: [Knight.volonta.cur, Knight.volonta.max] },
     cavallo: Knight.cavallo ? { vigore: [Knight.cavallo.vigore, Knight.cavallo.vigoreMax] } : null,
     andatura: rigaAndatura(),
+    // Il pasto di oggi (gli stessi dati di controllaPasti e mangiaSulPosto): solo in Storia.
+    pasto: inStoria() ? { mangiato: Knight.ultimoPasto >= giornoDiGioco(), zaino: Knight.zaino.some((n) => Items.catalog[n]?.pasto),
+      indice: Calendar.indiceNelGiorno(), fame: Knight.statoFame() } : null,
   }),
   sezione: (id) => diarioSezione(id),
   sinistra: () => diarioSinistra(),

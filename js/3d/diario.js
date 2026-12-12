@@ -23,6 +23,29 @@ export const SEZIONI_DIARIO = [
   ['chi', 'Chi è chi', 'Chi è chi', '#2a3a4a'],
 ];
 const ATTRIBUTI = [['forza', 'Forza'], ['salute', 'Salute'], ['volonta', 'Volontà']];
+// Ciotola del pasto (piena o vuota), inchiostro come i segni delle carte.
+const CIOTOLA = (piena) => '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">'
+  + (piena ? '<path class="cibo" d="M5.5 11.5c1.2-2.6 3.8-4 6.5-4s5.3 1.4 6.5 4z"/>' : '')
+  + '<path class="l" d="M3 11.5h18c0 4.6-3.8 7.5-9 7.5s-9-2.9-9-7.5z"/><path class="l" d="M9 19.5l-.8 1.8h7.6l-.8-1.8"/></svg>';
+const FAME = { digiuno: 'A digiuno: hai saltato un pasto.', affamato: 'Affamato: tre giorni senza un pasto, meno Forza.',
+  stremato: 'Stremato dalla fame: Forza dimezzata, niente lavori pesanti.' };
+/**
+ * Lo stato del pasto di oggi per il compatto. `p`: { mangiato, zaino (un pasto nello zaino), indice (ora canonica, 0 = Prima),
+ * fame (Knight.statoFame) } o null (fuori dalla Storia). Livelli: mangiato, calmo, avviso (da Sesta), urgente (da Vespri).
+ */
+function statoPasto(p) {
+  if (!p) return { chiave: '', livello: null, riga: '', titolo: '' };
+  const fame = p.fame ? FAME[p.fame] : '';
+  let livello, riga = '';
+  if (p.mangiato) livello = 'mangiato';
+  else if (p.indice < 2) livello = 'calmo';
+  else if (p.zaino) { livello = 'calmo'; riga = 'Non hai mangiato: a fine giornata mangerai dallo zaino.'; }
+  else { livello = p.indice >= 4 ? 'urgente' : 'avviso'; riga = 'Non hai mangiato: senza un pasto stanotte non recuperi Forza.'; }
+  if (fame) riga = riga ? `${fame} ${riga}` : fame;
+  if (p.fame && livello === 'calmo') livello = 'avviso';
+  const titolo = p.mangiato ? 'Oggi hai mangiato' : p.zaino ? 'Oggi non hai ancora mangiato (un pasto nello zaino)' : 'Oggi non hai ancora mangiato';
+  return { chiave: `${livello}|${riga}`, livello, riga, titolo };
+}
 
 const _esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pct = ([c, m]) => Math.max(0, Math.min(100, (c / m) * 100));
@@ -30,7 +53,7 @@ const pct = ([c, m]) => Math.max(0, Math.min(100, (c / m) * 100));
 /**
  * @param {{
  *   stato: () => { nome, titolo, oro, onore, data, sottotitolo, attr: { forza: [cur, max], salute, volonta },
- *     cavallo?: { vigore: [cur, max] } | null, andatura?: string },
+ *     cavallo?: { vigore: [cur, max] } | null, andatura?: string, pasto?: { mangiato, zaino, indice, fame } | null },
  *   sezione: (id: string) => { titolo?, sottotitolo?, blocchi: object[] }, sinistra?: () => object[] (blocchi della pagina sinistra),
  *   onApri?: () => void, onChiudi?: () => void }} opzioni
  * Blocchi di una sezione: { titolo?, stemma?, testo? , vuota?, righe?: [{ nome, info?, destra?, stemma?, azione?, disponibile?, scegli? }],
@@ -46,6 +69,7 @@ export function creaDiario(opzioni) {
     + '<div class="data"></div>'
     + ATTRIBUTI.map(([id, n]) => `<div class="attr ${id}"><span>${n}</span><span class="b"><i></i></span><span class="v"></span></div>`).join('')
     + '<div class="attr cavallo" hidden><span>Cavallo</span><span class="b"><i></i></span><span class="v"></span></div>'
+    + '<div class="pasto-riga" hidden></div>'
     + '<div class="andatura-riga"></div>'
     + `<div class="linguette">${SEZIONI_DIARIO.map(([id, n]) => `<button type="button" data-s="${id}">${id === 'zaino' ? '<b>I</b>' : ''}${n}</button>`).join('')}</div>`
     + '</div><div class="nastro"></div>';
@@ -57,6 +81,11 @@ export function creaDiario(opzioni) {
     return [id, { r, b: r.querySelector('i'), v: r.querySelector('.v') }];
   }));
   const rigaAndatura = q('.andatura-riga');
+  // Il pasto di oggi (richiesta dell'utente, 12/12/2026): una ciotola accanto alla Forza, piena se hai mangiato.
+  const ciotola = document.createElement('span');
+  ciotola.className = 'ciotola';
+  attr.forza.r.firstElementChild.appendChild(ciotola);
+  const rigaPasto = q('.pasto-riga');
   el.querySelectorAll('.linguette button').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); apri(b.dataset.s); }));
   el.querySelector('.pagina').addEventListener('click', () => apri(ultima));
   const cache = new Map();
@@ -86,6 +115,16 @@ export function creaDiario(opzioni) {
       imposta('cav.basso', p < 25, (v) => { x.r.classList.toggle('basso', v); });
     }
     imposta('andatura', s.andatura ?? '', (v) => { rigaAndatura.textContent = v; rigaAndatura.hidden = !v; });
+    const p = statoPasto(s.pasto);
+    imposta('pasto', p.chiave, () => {
+      ciotola.hidden = !p.livello;
+      ciotola.className = `ciotola ${p.livello ?? ''}`;
+      ciotola.innerHTML = p.livello ? CIOTOLA(p.livello === 'mangiato') : '';
+      ciotola.title = p.titolo;
+      rigaPasto.textContent = p.riga;
+      rigaPasto.hidden = !p.riga;
+      rigaPasto.className = `pasto-riga ${p.livello ?? ''}`;
+    });
   }
 
   // ─── Aperto: il libro ───
