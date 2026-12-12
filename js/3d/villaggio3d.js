@@ -17,6 +17,7 @@
 // Costruzione a pezzi (blocco che segue il cavaliere, M7 passo 9): createVillaggioAPezzi è un generatore che cede il
 // passo ogni ~PEZZO_MS ms e restituisce lo stesso oggetto di createVillaggio.
 
+import { arredaVillaggio } from './cortili3d.js';
 import * as THREE from 'three';
 import { creaKit, creaPiedeMura, piedeDelMuro, completaPezzi, siToccano, PEZZO_MS, EDIFICI } from './edifici3d.js';
 // Geometrie e utilità comuni di M7 (sola lettura: rocca3d.js non si tocca).
@@ -455,9 +456,19 @@ export function* createVillaggioAPezzi(suolo, sito, ox, oz, carta, cx, cz) {
       yield* forse();
     }
   }
+  // Cortili (cortili3d.js, sessione VEGETAZIONE): oggetti attorno alle case, erba alta e ortiche, animali.
+  const cortili = arredaVillaggio(kit, { lotti, rurali, quota, ox, oz, ovile, libero: (u, v) => {
+    let d = Infinity;
+    for (const L of lotti) d = Math.min(d, distanzaLotto(u, v, L));
+    for (const L of forme) if (!L.orto) d = Math.min(d, distanzaLotto(u, v, L));
+    for (const w of vie) d = Math.min(d, vicinoPolilinea(w.punti, u, v).d - w.largo / 2);
+    for (const p of piazze) d = Math.min(d, Math.hypot(u - p.c[0], v - p.c[1]) - p.r);
+    return d;
+  } });
   yield;
   const r = yield* kit.chiudiAPezzi();
-  Object.assign(r.misure, misure);
+  Object.assign(r.misure, misure, { cortili: cortili.conta });
+  if (cortili.animali) r.object.add(cortili.animali);
   if (!ovile) r.edifici.push(...porteDelleCase(r.misure.piante, (u, v) => [ox + u, oz + v]));
   // ─── Suolo: terra battuta del nucleo, strade, piazzetta ───
   const distForme = (u, v) => {
