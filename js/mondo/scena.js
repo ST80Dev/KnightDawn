@@ -2810,13 +2810,16 @@ function quotaSenzaApprodi(carta, x, z, seedDettaglio, esito, pesi) {
  * sta sopra il pelo, l'acqua le scorre sopra in un velo di `velo` m: a valle un salto. In `esito.strada` lo spostamento
  * del pelo (per il nastro, tracciatiFiumi). `h0`: terreno senza fiume; `base`: l'alveo prima della strada; `r`: dopo.
  */
-export const ALVEO_STRADE = { velo: 0.05, guado: 0.01, passo: 1, pozza: 1.5 };
+export const ALVEO_STRADE = { velo: 0.05, guado: 0.01, passo: 1, pozza: 1.5, sotto: 0.6, sfuma: 1 };
 const _asciutto = { quota: 0, livello: NaN };
 function alveoStrade(carta, x, z, h0, base, r, esito) {
   _asciutto.livello = NaN;
   const nat = spianaVillaggi(carta, x, z, spianaLuoghi(carta, x, z, h0));
-  const taglio = nat - spianaStrade(carta, x, z, nat, _asciutto);
-  const liv0 = esito.livello;
+  const asciutto = spianaStrade(carta, x, z, nat, _asciutto), liv0 = esito.livello;
+  // Solo dove lo sterro porta la riva sotto il pelo (oltre `sotto` m, pieno da `sotto` + `sfuma`): ai guadi in pianura la
+  // strada scende nel letto apposta (soglia 0,35 m sotto il pelo) e lì il pelo non va abbassato (segnalato dall'utente:
+  // cavaliere sommerso al guado).
+  const taglio = (nat - asciutto) * smoothstep(ALVEO_STRADE.sotto, ALVEO_STRADE.sotto + ALVEO_STRADE.sfuma, liv0 - asciutto);
   let letto = r, liv = liv0;
   if (taglio > 0) { letto -= taglio; liv -= taglio; }
   if (r > base + ALVEO_STRADE.guado && letto > liv - ALVEO_STRADE.velo) liv = letto + ALVEO_STRADE.velo;
