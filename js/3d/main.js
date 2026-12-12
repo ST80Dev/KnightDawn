@@ -2076,7 +2076,10 @@ function parlaPerStrada(p) {
     if (scelto) {
       stato.dette.add(scelto); _vociMondo.add(scelto);
       _tipiRaccontati.push(scelto.tipo); if (_tipiRaccontati.length > 3) _tipiRaccontati.shift();
-      voce = { tipo: scelto.tipo, luogo: scelto,
+      // Una voce falsa resta vaga: nessun posto preciso, niente segno sulla Carta (segnalazione dell'utente, 12/12/2026:
+      // una voce mandava in un posto dove non c'era niente da fare).
+      if (scelto.falsa) voce = { tipo: 'diceria', testo: '«' + riempi(pesca('vaga', BATTUTE.vociVaghe), {}) + '»' };
+      else voce = { tipo: scelto.tipo, luogo: scelto,
         testo: '«' + riempi(pesca('voce.' + scelto.tipo, BATTUTE.voci[scelto.tipo].filter((t) => scelto.nome || !/\{nome\}/i.test(t.replace(/\{[^{}]*\|[^{}]*\}/g, '')))),
           { dove: dirDa(scelto.x, scelto.z), quanto: cammino(Math.hypot(scelto.x - x, scelto.z - z)), nome: scelto.nome ?? '' }) + '»' };
     }
