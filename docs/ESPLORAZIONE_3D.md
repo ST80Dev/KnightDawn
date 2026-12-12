@@ -5173,6 +5173,19 @@ Richiesta di STRADE-TERRENO (approvata dal cardine): fra le gambe dei tornanti r
   (più tratti ritracciati in un corridoio largo). Provato anche fattore 6: più ripido sulle mulattiere di 327914 (scartato).
   `VERSIONE_GENERATORE` `+svolta-parete-1`.
 
+## Guadi dritti (12/12/2026) — fatto, misurato, da provare
+
+Segnalazione (via ACQUE): al guado la strada di là era spostata di metri rispetto a quella di qua e la fila di pietre
+andava di sbieco. `guadiDritti` (strade.js, dopo `allargaTornanti`, prima del profilo): per ogni corsa di punti nell'acqua
+bassa (non un ponte) i punti da `STRADE.scena.guadoDritto` m prima a dopo l'acqua (25, poi 15, poi 10 m se la retta taglia
+acqua profonda; all'ultima comunque, e se l'acqua lì è troppo fonda il profilo ci mette un ponte) si rimettono su una retta,
+nello stesso numero (indici dei piazzali validi). Niente dove un tornante tocca il tratto.
+
+Misura su 30 semi (570549 e 1–29), tracciato fine completo: scarto del capo di là dalla retta della strada di qua (ultimi
+10 m prima dell'acqua, e dai due punti prima della rampa prolungati fino all'altro capo): oltre 2 m 3.082 → 131 guadi su
+~7.100–7.400 (42 % → 2 %), massimo 55,4 → 33,7 m. I rimasti sono tornanti che passano lo stesso ruscello dentro la curva
+(due attraversamenti in pochi metri: le strade ai capi non possono stare in retta) e strade fuse dopo (fondiConvergenti).
+
 ## Contado e luoghi lungo le strade (07/12/2026) — fatto, misurato, da provare
 
 Richiesta dell'utente: il mondo è troppo spoglio, dalla rocca al primo villaggio tre ore di cammino e in mezzo nulla.
