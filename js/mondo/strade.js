@@ -1892,7 +1892,7 @@ function fondiConvergenti(carta) {
  * raccorda in modo lineare su almeno `NODI.raccordo` m, di più se serve a non superare `NODI.pendenza`·pmax della classe;
  * il raccordo non entra in ponti e guadi. I capi alle porte e agli approdi restano alla loro quota (soglia, impalcato).
  */
-export const NODI = { capo: 3, innesto: 3, raccordo: 30, pendenza: 0.8, soglia: 0.02 };   // anche gli incroci a X (3)
+export const NODI = { capo: 3, innesto: 3, raccordo: 30, pendenza: 0.8, soglia: 0.02 };
 function quoteNodi(carta) {
   const t0 = performance.now(), s = stradeScena(carta), T = s.tratti, N = NODI, esito = { quota: 0, livello: NaN };
   const capi = [];
@@ -1960,54 +1960,7 @@ function quoteNodi(carta) {
     for (const q of G) if (raccorda(q, best.h) > 0) mosso = true;
     if (mosso && !giro) innesti++;
   }
-  // (3) Incroci a X: due tratti che si attraversano a metà (né capo né innesto) a quote diverse: una delle due restava
-  // sospesa o sepolta. La minore (rango; a pari rango la più corta) prende nel punto d'incrocio la quota della maggiore,
-  // raccordata dalle due parti lungo la strada come i capi.
-  let incroci = 0;
-  const lunghezza = (f) => { let l = 0; for (let k = 1; k < f.x.length; k++) l += Math.hypot(f.x[k] - f.x[k - 1], f.z[k] - f.z[k - 1]); return l; };
-  const lung = new Map(), Ci = STRADE.scena.cellaIndice;
-  for (const [cella, lista] of s.indice) {
-    for (let a = 0; a < lista.length; a += 2) for (let b = a + 2; b < lista.length; b += 2) {
-      const ia = lista[a], ib = lista[b];
-      if (ia === ib) continue;
-      const A = T[ia].fine, B = T[ib].fine, i = lista[a + 1], j = lista[b + 1];
-      if (Math.max(A.x[i], A.x[i + 1]) < Math.min(B.x[j], B.x[j + 1]) || Math.max(B.x[j], B.x[j + 1]) < Math.min(A.x[i], A.x[i + 1])
-        || Math.max(A.z[i], A.z[i + 1]) < Math.min(B.z[j], B.z[j + 1]) || Math.max(B.z[j], B.z[j + 1]) < Math.min(A.z[i], A.z[i + 1])) continue;
-      if ((A.tipo && (A.tipo[i] || A.tipo[i + 1])) || (B.tipo && (B.tipo[j] || B.tipo[j + 1]))) continue;
-      const ax = A.x[i], az = A.z[i], adx = A.x[i + 1] - ax, adz = A.z[i + 1] - az;
-      const bx = B.x[j], bz = B.z[j], bdx = B.x[j + 1] - bx, bdz = B.z[j + 1] - bz;
-      const den = adx * bdz - adz * bdx;
-      if (Math.abs(den) < 1e-9) continue;
-      const u = ((bx - ax) * bdz - (bz - az) * bdx) / den, v = ((bx - ax) * adz - (bz - az) * adx) / den;
-      if (u < 0 || u > 1 || v < 0 || v > 1) continue;
-      const x = (ax + adx * u + bx + bdx * v) / 2, z = (az + adz * u + bz + bdz * v) / 2;
-      if (Math.floor(x / Ci) * 1000003 + Math.floor(z / Ci) !== cella) continue;   // ogni incrocio una volta sola
-      // Vicino ai capi ci pensano nodi e innesti.
-      const vicinoCapo = (F) => Math.hypot(F.x[0] - x, F.z[0] - z) < 20 || Math.hypot(F.x[F.x.length - 1] - x, F.z[F.z.length - 1] - z) < 20;
-      if (vicinoCapo(A) || vicinoCapo(B)) continue;
-      const ha = A.h[i] + (A.h[i + 1] - A.h[i]) * u, hb = B.h[j] + (B.h[j + 1] - B.h[j]) * v;
-      if (Math.abs(ha - hb) < N.soglia) continue;
-      for (const id of [ia, ib]) if (!lung.has(id)) lung.set(id, lunghezza(T[id].fine));
-      const ra = RANGO[T[ia].classe] ?? 0, rb = RANGO[T[ib].classe] ?? 0;
-      const minoreA = ra < rb || (ra === rb && lung.get(ia) <= lung.get(ib));
-      const [id, k0, H, h0] = minoreA ? [ia, i, hb, ha] : [ib, j, ha, hb];
-      const t = T[id], f = t.fine, n = f.x.length, d = H - h0, cx = minoreA ? ax + adx * u : bx + bdx * v, cz = minoreA ? az + adz * u : bz + bdz * v;
-      const pmax = STRADE.classi[t.classe]?.pmax ?? 0.14;
-      const L = Math.min(0.45 * lung.get(id), Math.max(N.raccordo, Math.abs(d) / (N.pendenza * pmax)));
-      const h = Float64Array.from(f.h);
-      for (const passo of [-1, 1]) {
-        let s0 = 0;
-        for (let k = passo < 0 ? k0 : k0 + 1, q = -1; k >= 0 && k < n; q = k, k += passo) {
-          s0 = q < 0 ? Math.hypot(f.x[k] - cx, f.z[k] - cz) : s0 + Math.hypot(f.x[k] - f.x[q], f.z[k] - f.z[q]);   // lungo la strada
-          if (s0 >= L || (f.tipo && f.tipo[k])) break;
-          h[k] += d * (1 - s0 / L);
-        }
-      }
-      f.h = h;
-      incroci++;
-    }
-  }
-  carta.strade.info.nodi = { nodi, innesti, incroci, ms: Math.round(performance.now() - t0) };
+  carta.strade.info.nodi = { nodi, innesti, ms: Math.round(performance.now() - t0) };
 }
 
 /**
