@@ -239,7 +239,7 @@ Events.register({
   id: 'porta.affare', kind: 'porta', where: { porte: ['mercato'] }, cooldown: 32,
   condition: (ctx) => ctx.knight.oro >= 1 && !ctx.knight.zainoPieno(),
   title: 'A metà prezzo',
-  text: 'Un ambulante ti tira per la manica. «Carne secca e mele, signore, a metà prezzo. Devo vuotare la cesta prima di sera.»',
+  text: 'Un ambulante ti tira per la manica. «Carne secca e mele, signore, a metà prezzo. Devo vuotare la cesta prima di rimettermi in strada.»',
   options: [
     { text: 'Comprare (1 oro)', prereq: (ctx) => ctx.knight.oro >= 1 && !ctx.knight.zainoPieno(), prereqLabel: '(serve 1 oro e posto nello zaino)',
       effects: [{ type: 'oro', delta: -1 }, _ecCaso(0.7, { testo: 'La merce è buona.', effects: [() => Knight.zaino.push('Carne secca e mele')] },
@@ -273,8 +273,8 @@ Events.register({
   title: 'Il pellegrino con la febbre',
   text: 'Accanto alla porta un pellegrino trema sotto il mantello. Ha le labbra secche e gli occhi lucidi. «Un sorso d\'acqua…»',
   options: [
-    { text: 'Assisterlo fino a sera', effects: [{ type: 'tempo', minuti: 120 }, { type: 'volonta', delta: 10 }, { type: 'onore', delta: 1 },
-      _ecCaso(0.25, { testo: 'La notte dopo tocca a te tremare: la febbre ti ha preso.', effects: [{ type: 'salute', delta: -10 }] }, { testo: 'Verso sera la febbre cala.' })],
+    { text: 'Restare ad assisterlo (2 ore)', effects: [{ type: 'tempo', minuti: 120 }, { type: 'volonta', delta: 10 }, { type: 'onore', delta: 1 },
+      _ecCaso(0.25, { testo: 'La notte dopo tocca a te tremare: la febbre ti ha preso.', effects: [{ type: 'salute', delta: -10 }] }, { testo: 'Dopo un paio d\'ore la febbre cala.' })],
       reply: 'Gli bagni la fronte e gli dai da bere, un sorso alla volta.' },
     { text: 'Lasciargli le bende', prereq: _ecHa('Bende di lino'), prereqLabel: '(servono bende nello zaino)',
       effects: [_ecTogli('Bende di lino'), { type: 'onore', delta: 1 }], reply: 'Le stringe come una reliquia.' },
@@ -538,7 +538,7 @@ Events.register({
     { text: 'Lasciare un dono per il castello (6 oro)', prereq: (ctx) => ctx.knight.oro >= 6, prereqLabel: '(servono 6 oro)',
       effects: [{ type: 'oro', delta: -6 }, _ecRepQui(1)], reply: 'Il cappellano annota il dono su un registro.' },
     { text: 'Lavorare un giorno al muro del borgo', effects: [{ type: 'forza', delta: -14 }, { type: 'tempo', minuti: 360 }, _ecRepQui(1)],
-      reply: 'Pietre su pietre, sotto gli occhi di tutti. A sera qualcuno ti porta un\'acqua.' },
+      reply: 'Pietre su pietre, sotto gli occhi di tutti. Alla fine qualcuno ti porta un\'acqua.' },
     { text: 'Rifiutare: non hai niente da farti perdonare', effects: [], reply: 'Il cappellano allarga le braccia.' },
   ],
 });
@@ -767,7 +767,7 @@ Events.register({
   id: 'scena.croce', kind: 'scena', cooldown: 32,
   condition: (ctx) => _esStrada(ctx),
   title: 'La croce di confine',
-  text: 'Al bivio, una croce di pietra segna il confine fra due terre. Ai piedi, un cesto di uova e pane: un\'offerta fresca di stamattina.',
+  text: 'Al bivio, una croce di pietra segna il confine fra due terre. Ai piedi, un cesto di uova e pane: un\'offerta fresca, lasciata da poco.',
   options: [
     { text: 'Fermarti a pregare', effects: [{ type: 'tempo', minuti: 20 }, { type: 'volonta', delta: 8 }], reply: 'Il vento muove l\'erba. Per un poco, niente fretta.' },
     { text: 'Prendere il pane dell\'offerta', prereq: (ctx) => !ctx.knight.zainoPieno(), prereqLabel: '(zaino pieno)',
@@ -1035,7 +1035,7 @@ Events.register({
   text: 'Nel recinto un cucciolo di levriero rifiuta il richiamo e morde la corda. Il canattiere sbuffa. «Ha la testa dura. Se mi date una mano a tenerlo, finché impara, vi pago la giornata.»',
   options: [
     { text: 'Aiutare ad addestrarlo', effects: [{ type: 'tempo', minuti: 240 }, { type: 'forza', delta: -10 }, { type: 'oro', delta: 2 }],
-      reply: 'Corde, richiami, pazienza. A sera il cucciolo torna al fischio, almeno una volta su due.' },
+      reply: 'Corde, richiami, pazienza. Alla fine il cucciolo torna al fischio, almeno una volta su due.' },
     { text: 'Grattargli le orecchie e andare', effects: [{ type: 'volonta', delta: 4 }], reply: 'Il cucciolo ti segue fino al cancello.' },
   ],
 });
@@ -1086,8 +1086,8 @@ Events.register({
   title: 'Le reclute',
   text: (ctx) => `Nel cortile della caserma un sergente ${_erNome(ctx)} urla contro una fila di ragazzi con le lance storte. Ti vede e si ferma. «Un cavaliere. Mi fate vedere a questi come si tiene uno scudo? Il castellano paga la giornata.»`,
   options: [
-    { text: 'Addestrare le reclute fino a sera', effects: [{ type: 'tempo', minuti: 360 }, { type: 'forza', delta: -14 }, { type: 'oro', delta: 4 }, _ecRepQui(1)],
-      reply: 'A sera le lance sono un po\' meno storte. Il sergente ti batte una mano sulla spalla.' },
+    { text: 'Addestrare le reclute (6 ore)', effects: [{ type: 'tempo', minuti: 360 }, { type: 'forza', delta: -14 }, { type: 'oro', delta: 4 }, _ecRepQui(1)],
+      reply: 'Alla fine le lance sono un po\' meno storte. Il sergente ti batte una mano sulla spalla.' },
     { text: 'Un\'ora soltanto', effects: [{ type: 'tempo', minuti: 60 }, { type: 'forza', delta: -5 }, { type: 'oro', delta: 1 }],
       reply: 'Quanto basta perché due o tre capiscano dove si mettono i piedi.' },
     { text: 'Non oggi', effects: [], reply: 'Il sergente torna a urlare.' },
@@ -1220,7 +1220,7 @@ Events.register({
 Events.register({
   id: 'porta.magazzino.conti', kind: 'porta', where: { porte: ['magazzino'] }, cooldown: 32,
   title: 'I conti del dispensiere',
-  text: 'Il dispensiere conta le botti per la terza volta e ogni volta gliene esce una diversa. «Sapete far di conto, cavaliere? Il castellano vuole il registro stasera, e io ho gli occhi stanchi.»',
+  text: 'Il dispensiere conta le botti per la terza volta e ogni volta gliene esce una diversa. «Sapete far di conto, cavaliere? Il castellano vuole il registro entro domani, e io ho gli occhi stanchi.»',
   options: [
     { text: 'Contare con lui', effects: [{ type: 'tempo', minuti: 90 }, { type: 'volonta', delta: -4 }, { type: 'oro', delta: 2 }],
       reply: 'Botti, sacchi, forme di formaggio, corde. Alla fine il conto torna, e il dispensiere ti dà due monete e una mela.' },

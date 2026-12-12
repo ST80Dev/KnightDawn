@@ -110,7 +110,7 @@ Incarichi.registra({
     perso: {
       dove: { qui: true }, proposito: 'Vegliare sul gregge dell\'ovile.',
       titolo: 'Un agnello in meno',
-      testo: 'All\'alba il pastore conta il gregge. Ne manca uno. Ti guarda, aspetta.',
+      testo: 'Il pastore conta il gregge. Ne manca uno. Ti guarda, aspetta.',
       opzioni: [
         { text: 'Dire com\'è andata', minuti: 180, vai: 'riuscito', ricompensa: { oro: 2, esperienza: 3 },
           reply: '«Almeno sei rimasto.» Due monete sole.' },
@@ -501,7 +501,7 @@ Incarichi.registra({
           caso: [{ p: 0.5, vai: 'calma', reply: 'Una battuta al momento giusto, e la sala ride. I pugni si aprono.' },
                  { p: 0.5, vai: 'scontro', reply: 'Uno dei due ti spinge: «E tu chi sei?»' }] },
         { text: 'Offrire un giro a tutti (2 oro)', prereq: ctx => ctx.knight.oro >= 2, prereqLabel: '(servono 2 oro)',
-          effects: [{ type: 'oro', delta: -2 }], vai: 'calma', reply: 'Il vino nuovo mette d\'accordo tutti, almeno per stasera.' },
+          effects: [{ type: 'oro', delta: -2 }], vai: 'calma', reply: 'Il vino nuovo mette d\'accordo tutti, almeno per ora.' },
       ],
     },
     scontro: {
@@ -538,12 +538,12 @@ Incarichi.registra({
   tappe: {
     stalla: {
       dove: { porta: 'stalla' }, ore: 'giorno', proposito: 'Chiedere alla stalla.',
-      titolo: 'Lo stalliere', testo: 'Lo stalliere si gratta la testa. «Stamattina un uomo col mantello grigio da pellegrino è uscito di corsa dal mercato. Non aveva l\'aria di uno che prega.»',
+      titolo: 'Lo stalliere', testo: 'Lo stalliere si gratta la testa. «Poco fa un uomo col mantello grigio da pellegrino è uscito di corsa dal mercato. Non aveva l\'aria di uno che prega.»',
       opzioni: [{ text: 'Ringraziare e andare', minuti: 15, vai: 'chiusa' }, NON_ORA],
     },
     taverna: {
       dove: { porta: 'taverna' }, proposito: 'Chiedere alla taverna.',
-      titolo: "L'oste", testo: 'L\'oste ride. «Il garzone di stalla ha pagato in monete, stamattina? Sì: gliele ho date io ieri sera, per il fieno. Non è lui il tuo uomo.»',
+      titolo: "L'oste", testo: 'L\'oste ride. «Il garzone di stalla ha pagato in monete? Sì: gliele ho date io ieri sera, per il fieno. Non è lui il tuo uomo.»',
       opzioni: [{ text: 'Ringraziare e andare', minuti: 15, vai: 'chiusa' }, NON_ORA],
     },
     cappella: {
@@ -1097,7 +1097,7 @@ Incarichi.registra({
           effects: [{ type: 'oro', delta: -3 }], minuti: 30, vai: 'grotta', fatto: 'capitano.grotta',
           reply: '«Allora ascolta. C\'è una grotta, non lontano. Il capitano ci teneva il suo cane, e il cane è ancora lì: il figlio di quel cane, almeno.»' },
         { text: 'Aiutarlo a vangare l\'orto (2 ore)', minuti: 120, effects: [{ type: 'forza', delta: -10 }], vai: 'grotta', fatto: 'capitano.grotta',
-          reply: 'Al tramonto si asciuga la fronte. «La grotta, non lontano. Fai attenzione a ciò che ci vive.»' },
+          reply: 'Alla fine si asciuga la fronte. «La grotta, non lontano. Fai attenzione a ciò che ci vive.»' },
         { text: 'Dire che la reliquia delle rovine è stata venduta, e da chi', serveFatto: 'reliquia.venduta', minuti: 15, vai: 'grotta', fatto: 'capitano.grotta',
           effects: [{ type: 'onore', delta: -1 }], reply: 'L\'eremita ti guarda a lungo. «Allora sei uno che sa tacere poco. Va\' alla grotta, e non tornare.»' },
         NON_ORA,
@@ -1407,7 +1407,7 @@ Incarichi.registra({
       opzioni: [
         { text: 'Darle il pane e promettere che il fratello saprà', minuti: 20, vai: 'ritorno', reply: 'Spezza il pane per i bambini prima ancora di ringraziarti.' },
         { text: 'Aiutarla a rimettere un tetto sul fienile (3 ore)', minuti: 180, effects: [{ type: 'forza', delta: -15 }], vai: 'ritorno',
-          ricompensa: { oro: 4, onore: 2, esperienza: 12 }, reply: 'A sera il fienile ha di nuovo un tetto, storto ma asciutto.' },
+          ricompensa: { oro: 4, onore: 2, esperienza: 12 }, reply: 'Alla fine il fienile ha di nuovo un tetto, storto ma asciutto.' },
       ],
     },
     ritorno: {
@@ -1503,7 +1503,7 @@ Incarichi.registra({
       titolo: 'La sentinella', testo: 'La sentinella urla. Altri si svegliano.',
       opzioni: [
         { text: 'Combattere', combat: { enemy: 'casata.soldato', vittoria: 'capitano', stallo: 'fallito', fuga: 'fallito', altrimenti: 'fallito' } },
-        { text: 'Mangiare la lettera e arrenderti', vai: 'fallito', reply: 'All\'alba ti lasciano andare senza armi né lettera.' },
+        { text: 'Mangiare la lettera e arrenderti', vai: 'fallito', reply: 'Dopo una notte in catene ti lasciano andare senza armi né lettera.' },
       ],
     },
     capitano: {
@@ -1728,7 +1728,7 @@ Incarichi.registra({
       opzioni: [
         { text: 'Turni: mattina agli uni, sera agli altri', minuti: 60, vai: 'riuscito', reply: 'Brontolano, ma si stringono la mano.' },
         { text: 'Scavare insieme un secondo pozzo (un giorno di lavoro)', minuti: 480, effects: [{ type: 'forza', delta: -25 }], vai: 'riuscito',
-          ricompensa: { oro: 3, onore: 2, esperienza: 6 }, reply: 'A sera c\'è acqua nel secondo pozzo, e i figli delle due famiglie ci giocano attorno.' },
+          ricompensa: { oro: 3, onore: 2, esperienza: 6 }, reply: 'Dopo ore di lavoro c\'è acqua nel secondo pozzo, e i figli delle due famiglie ci giocano attorno.' },
         { text: 'Dare ragione a chi ha scavato il pozzo', minuti: 30, vai: 'fallito', reply: 'La vedova esce sbattendo la porta. La lite non è finita.' },
         NON_ORA,
       ],
@@ -1798,7 +1798,7 @@ Incarichi.registra({
       titolo: 'Nel cortile', testo: 'Il maestro mette in mano al ragazzo una spada di legno, e a te una vera. «Tu attacchi piano. Lui para. Poi si cambia.»',
       opzioni: [
         { text: 'Fare la lezione fino a sera (8 ore)', minuti: 480, effects: [{ type: 'forza', delta: -15 }], vai: 'riuscito',
-          reply: 'A sera il ragazzo ha le mani piene di vesciche, ma para dritto.' },
+          reply: 'Alla fine il ragazzo ha le mani piene di vesciche, ma para dritto.' },
         { text: 'Lasciarlo al maestro e pagare la giornata (4 oro)', prereq: ctx => ctx.knight.oro >= 4, prereqLabel: '(servono 4 oro)', minuti: 60,
           effects: [{ type: 'oro', delta: -4 }], vai: 'riuscito', ricompensa: { esperienza: 2, insegna: 6 }, reply: 'Il maestro intasca e si rimbocca le maniche.' },
         NON_ORA,
@@ -1874,7 +1874,7 @@ Incarichi.registra({
       titolo: 'Il recinto', testo: 'I lupi girano intorno ai fuochi fino all\'alba, poi se ne vanno. Torneranno, ma il recinto adesso tiene.',
       opzioni: [{ text: 'Lasciare al custode di che comprare legna (5 oro)', prereq: ctx => ctx.knight.oro >= 5, prereqLabel: '(servono 5 oro)',
         effects: [{ type: 'oro', delta: -5 }], vai: 'riuscito', ricompensa: { esperienza: 6, covo: { struttura: 'stalla', cassa: 5 } } },
-        { text: 'Andartene all\'alba', vai: 'riuscito', ricompensa: { esperienza: 4 } }],
+        { text: 'Andartene quando i lupi si allontanano', vai: 'riuscito', ricompensa: { esperienza: 4 } }],
     },
   },
   ricompensa: { esperienza: 10, onore: 1, covo: { struttura: 'stalla' } },
@@ -2030,7 +2030,7 @@ Incarichi.registra({
     },
     meta: {
       dove: { porta: 'palazzo', luogo: 'corteo' }, proposito: 'Annunciare la signora al palazzo di {metaCorteo} e aspettare la carrozza.',
-      titolo: 'A {metaCorteo}', testo: 'Al palazzo ti fanno aspettare in cortile. Al tramonto entra la carrozza, impolverata. La signora scende, ti guarda un momento. «Mio marito saprà che non mi avete lasciata quando contava.»',
+      titolo: 'A {metaCorteo}', testo: 'Al palazzo ti fanno aspettare in cortile. Dopo una lunga attesa entra la carrozza, impolverata. La signora scende, ti guarda un momento. «Mio marito saprà che non mi avete lasciata quando contava.»',
       opzioni: [
         { text: 'Inchinarti', vai: 'riuscito' },
         { text: 'Rifiutare la borsa che ti porge: «Era un dovere»', vai: 'riuscito', ricompensa: { onore: 1, esperienza: 14, rep: { committente: 1 } },
@@ -2149,7 +2149,7 @@ Incarichi.registra({
     },
     tracce: {
       dove: { qui: true }, proposito: 'Le tracce.',
-      titolo: 'Il ruscello', testo: 'Risali il ruscello fino a sera. Al buio, un fuoco tra gli alberi.',
+      titolo: 'Il ruscello', testo: 'Risali il ruscello per ore. Quando fa buio, un fuoco tra gli alberi.',
       opzioni: [{ text: 'Avvicinarti al fuoco', effects: [{ type: 'forza', delta: -10 }], vai: 'ladri' }],
     },
     ladri: {
@@ -2248,7 +2248,7 @@ Incarichi.registra({
   tappe: {
     strada: {
       dove: { fuori: true, oltre: 2000 }, ore: 'sera', proposito: 'Aspettare sulla strada il cavaliere che cerca l\'anello.',
-      titolo: 'Sulla strada', testo: 'Al tramonto un cavaliere con lo scudo coperto da un telo ti sbarra la strada. «Hai qualcosa che è mio. Il sigillo di mio nonno.»',
+      titolo: 'Sulla strada', testo: 'All\'improvviso un cavaliere con lo scudo coperto da un telo ti sbarra la strada. «Hai qualcosa che è mio. Il sigillo di mio nonno.»',
       opzioni: [
         { text: 'Rispondere con la spada', combat: { enemy: 'casata.cavaliere', vittoria: 'vinto', stallo: 'pari', fuga: 'fallito', altrimenti: 'fallito' } },
         { text: 'Chiedergli chi è', minuti: 20, vai: 'parole' },
@@ -2400,7 +2400,7 @@ Incarichi.registra({
       titolo: 'La corona', testo: 'Il signore è a terra. La corona aspetta.',
       opzioni: [
         { text: 'Lasciarla sull\'altare: nessuno la porterà', vai: 'riuscito', ricompensa: { oro: 20, onore: 2, esperienza: 30, fatto: 'profezia.compiuta' },
-          reply: 'La corona si spegne lentamente. All\'alba è solo cenere.' },
+          reply: 'La corona si spegne lentamente. Dopo qualche ora è solo cenere.' },
         { text: 'Prenderla', vai: 'riuscito', ricompensa: { oro: 40, onore: -2, esperienza: 30, fatto: 'profezia.compiuta' },
           reply: 'È leggera come la cenere. Qualcuno, un giorno, verrà a chiedertela.' },
       ],
@@ -2496,7 +2496,7 @@ Incarichi.registra({
   tappe: {
     strada: {
       dove: { fuori: true, oltre: 1500 }, ore: 'sera', proposito: 'Aspettare il capitano dei Lupi, che ha chiesto di parlarti.',
-      titolo: 'Il capitano', testo: 'Al tramonto un uomo smonta da cavallo a dieci passi da te. Mantello logoro, armatura buona. «Sono il capitano dei Lupi. Hai qualcosa di mio, o hai ammazzato qualcuno dei miei. In tutti e due i casi, parliamo.»',
+      titolo: 'Il capitano', testo: 'Sulla strada un uomo smonta da cavallo a dieci passi da te. Mantello logoro, armatura buona. «Sono il capitano dei Lupi. Hai qualcosa di mio, o hai ammazzato qualcuno dei miei. In tutti e due i casi, parliamo.»',
       opzioni: [
         { text: 'Mostrargli la lettera di congedo', serveFatto: 'lupi.lettera', minuti: 40, vai: 'patto' },
         { text: 'Ascoltarlo', minuti: 30, vai: 'parole' },
@@ -2607,7 +2607,7 @@ Incarichi.registra({
       opzioni: [
         { text: 'Difendere il cerchio', combat: { enemy: 'bestie.branco', vittoria: 'ascolto', stallo: 'ascolto', fuga: 'fallito', altrimenti: 'fallito' } },
         { text: 'Restare immobile al centro del cerchio', effects: [{ type: 'volonta', delta: -15 }],
-          caso: [{ p: 0.6, vai: 'ascolto', reply: 'I lupi girano, annusano, non entrano. All\'alba spariscono.' },
+          caso: [{ p: 0.6, vai: 'ascolto', reply: 'I lupi girano, annusano, non entrano. Poi spariscono nel buio.' },
                  { p: 0.4, vai: 'fallito', reply: 'Un lupo salta dentro il cerchio. Te la cavi, ma il colle non ti parla più.' }] },
       ],
     },
@@ -2679,7 +2679,7 @@ Incarichi.registra({
       titolo: 'La campana', testo: 'Il suono è piccolo, ma lo sentono tutti. Il re vacilla, si siede sulla pietra, chiude gli occhi. «Non ancora», dice. Le ombre si sciolgono nella nebbia.',
       opzioni: [
         { text: 'Seppellire la campana nella fenditura', minuti: 120, vai: 'riuscito', ricompensa: { oro: 10, onore: 2, esperienza: 30, fatto: 'collina.compiuta' },
-          reply: 'All\'alba la collina è chiusa. Nessuno potrà più svegliarlo.' },
+          reply: 'Quando ti svegli, la collina è chiusa. Nessuno potrà più svegliarlo.' },
         { text: 'Tenere la campana', minuti: 60, vai: 'riuscito', reply: 'La collina si richiude. La campana, nella tua bisaccia, è tiepida.' },
       ],
     },
@@ -2715,7 +2715,7 @@ Incarichi.registra({
       titolo: 'Il villaggio', testo: 'I contadini si guardano fra loro. Alla fine una donna parla: «Viene uno a comprare il grano, e paga più del giusto. Sempre di sera, sempre con un sacco di monete nuove.»',
       opzioni: [
         { text: 'Aspettarlo stasera (3 ore)', minuti: 180,
-          caso: [{ p: 0.5, vai: 'compratore', reply: 'Al tramonto arriva un carretto. L\'uomo scende con un sacco che tintinna.' },
+          caso: [{ p: 0.5, vai: 'compratore', reply: 'Dopo ore di attesa arriva un carretto. L\'uomo scende con un sacco che tintinna.' },
                  { p: 0.5, vai: 'tracce', reply: 'Non viene nessuno. Ma qualcuno ha visto un carretto prendere la strada del mulino.' }] },
         NON_ORA,
       ],
@@ -2799,7 +2799,7 @@ Incarichi.registra({
     prova: {
       dove: { qui: true }, proposito: 'La prova.',
       titolo: 'La prova', testo: 'Adesso sai: il siniscalco vende le monete, e il maestro che le batte lavora in una rocca che nessuno usa più.',
-      opzioni: [{ text: 'Tornare al palazzo all\'alba e parlare al signore', minuti: 120, vai: 'riuscito', reply: 'Il signore ascolta in silenzio. Il siniscalco, la sera stessa, non c\'è più.' }],
+      opzioni: [{ text: 'Tornare al palazzo e parlare al signore', minuti: 120, vai: 'riuscito', reply: 'Il signore ascolta in silenzio. Il siniscalco, la sera stessa, non c\'è più.' }],
     },
   },
   ricompensa: { oro: 8, onore: 1, esperienza: 16, fatto: 'moneta.siniscalco' },
@@ -2853,7 +2853,7 @@ Incarichi.registra({
       titolo: 'Il villaggio malato', testo: 'Gente sdraiata davanti alle case, al sole. Il pozzo ha un odore dolciastro. Un bambino ti guarda senza forza di parlare.',
       opzioni: [
         { text: 'Far bollire l\'acqua e dare le radici, casa per casa (Forza −20)', minuti: 240, effects: [{ type: 'forza', delta: -20 }], vai: 'riuscito',
-          ricompensa: { onore: 1, esperienza: 6, fatto: 'febbre.pozzo' }, reply: 'A sera il bambino beve da solo.' },
+          ricompensa: { onore: 1, esperienza: 6, fatto: 'febbre.pozzo' }, reply: 'Qualche ora dopo il bambino beve da solo.' },
         { text: 'Lasciare le radici al capovilla', minuti: 30, vai: 'riuscito' },
         { text: 'Andartene prima che la febbre prenda anche te', vai: 'fallito', effects: [{ type: 'onore', delta: -1 }], reply: 'Il capovilla ti guarda andare senza dire niente.' },
       ],
@@ -2887,7 +2887,7 @@ Incarichi.registra({
       dove: { qui: true }, proposito: 'La carcassa.',
       titolo: 'La carcassa', testo: 'Tiri fuori la carcassa dall\'acqua. Ma sotto, sulle pietre, c\'è altro: sacchi di calce rotti, gettati lì di proposito. Qualcuno voleva i pozzi avvelenati.',
       opzioni: [{ text: 'Pulire la sorgente e prendere un sacco come prova (Forza −15)', minuti: 120, effects: [{ type: 'forza', delta: -15 }],
-        caso: [{ p: 0.75, vai: 'riuscito', reply: 'A sera l\'acqua corre chiara.' },
+        caso: [{ p: 0.75, vai: 'riuscito', reply: 'Dopo qualche ora l\'acqua corre chiara.' },
                { p: 0.25, vai: 'fallito', reply: 'La calce ti brucia le mani e gli occhi. Devi lasciare tutto e scendere a valle.' }] }],
     },
   },
@@ -2953,7 +2953,7 @@ Incarichi.registra({
     },
     cura: {
       dove: { qui: true }, proposito: 'I malati.',
-      titolo: 'L\'erba lupina', testo: 'Il guaritore arriva al tramonto con una pentola grande. Tutta la notte si bolle e si porta. All\'alba, la prima donna si alza in piedi.',
+      titolo: 'L\'erba lupina', testo: 'Il guaritore arriva con una pentola grande. Per una notte intera si bolle e si porta. Il mattino dopo, la prima donna si alza in piedi.',
       opzioni: [{ text: 'Restare fino al mattino', minuti: 240, vai: 'riuscito' }],
     },
   },
@@ -3040,12 +3040,12 @@ Incarichi.registra({
       opzioni: [
         { text: 'Combattere', combat: { enemy: 'mitici.mannaro', vittoria: 'vinto', stallo: 'alba', fuga: 'fallito', altrimenti: 'fallito' } },
         { text: 'Sbarrare l\'uscita e resistere fino all\'alba', effects: [{ type: 'salute', delta: -25 }],
-          caso: [{ p: 0.5, vai: 'alba', reply: 'Ti graffia, ti morde, ma all\'alba si accascia, uomo.' }, { p: 0.5, vai: 'fallito', reply: 'Ti travolge. Quando ti rialzi, la grotta è vuota.' }] },
+          caso: [{ p: 0.5, vai: 'alba', reply: 'Ti graffia, ti morde, ma alla fine si accascia, uomo.' }, { p: 0.5, vai: 'fallito', reply: 'Ti travolge. Quando ti rialzi, la grotta è vuota.' }] },
       ],
     },
     alba: {
       dove: { qui: true }, proposito: 'L\'alba.',
-      titolo: 'L\'alba', testo: 'All\'alba il giovane dorme, uomo. La maledizione non è passata, ma ha resistito una notte: la vecchia del bosco dice che ne basta una, la prima, per spezzarla.',
+      titolo: 'L\'alba', testo: 'Quando la luna cala, il giovane dorme, uomo. La maledizione non è passata, ma ha resistito una notte: la vecchia del bosco dice che ne basta una, la prima, per spezzarla.',
       opzioni: [{ text: 'Riportarlo al castello', minuti: 180, vai: 'riuscito', ricompensa: { oro: 20, onore: 2, esperienza: 30, fatto: 'lupobianco.compiuta' },
         reply: 'Il signore abbraccia il figlio senza dire niente. Poi ti guarda, e annuisce.' }],
     },
@@ -3113,8 +3113,8 @@ Incarichi.registra({
   id: 'eclisse.3', fase: 'errante', titolo: 'Il giorno senza sole', rischio: 5, arco: 'profezia', inizio: 'altare',
   tappe: {
     altare: {
-      dove: { sito: ['fantastico', 'rovina', 'abbandonato'], entro: 20000 }, ore: 'giorno', proposito: 'Arrivare all\'altare grande prima di mezzogiorno: il sole si spegnerà.',
-      titolo: 'Mezzogiorno', testo: 'Il sole si mangia da un lato. Sull\'altare, il capo degli uomini in nero, in armatura antica, ti aspetta. «Sei venuto da solo. Meglio.» Il buio arriva come un\'ondata.',
+      dove: { sito: ['fantastico', 'rovina', 'abbandonato'], entro: 20000 }, ore: 'mezzogiorno', proposito: 'Arrivare all\'altare grande a mezzogiorno, quando il sole si spegnerà.',
+      titolo: 'Il sole nero', testo: 'Il sole si mangia da un lato. Sull\'altare, il capo degli uomini in nero, in armatura antica, ti aspetta. «Sei venuto da solo. Meglio.» Il buio arriva come un\'ondata.',
       opzioni: [
         { text: 'Combatterlo nel buio', combat: { enemy: 'mitici.cavaliere_nero', vittoria: 'luce', stallo: 'buio', fuga: 'fallito', altrimenti: 'fallito' } },
         { text: 'Tenere la posizione e aspettare la luce (Volontà −20)', effects: [{ type: 'volonta', delta: -20 }],

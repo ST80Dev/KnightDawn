@@ -2358,6 +2358,16 @@ function eventoDellaPorta(e, luogo) {
   return vegliaEventoDaMostrare(idDellaPorta(e, luogo), e.tipo, Events._ctx(contestoEventi()));
 }
 const testoDi = (v, ctx) => (typeof v === 'function' ? v(ctx) : v);
+/**
+ * Le frasi del racconto di una scelta, lette dopo gli effetti (il tempo è già passato): racconto e reply possono essere
+ * funzioni del contesto, e così le singole frasi (testi che dicono l'ora: le fasce di _alOra, events_veglia.js).
+ */
+function frasiDi(o, ctx) {
+  const r = testoDi(o.racconto, ctx);
+  if (r) return r.map((f) => testoDi(f, ctx));
+  const rep = testoDi(o.reply, ctx);
+  return rep ? rep.split(/(?<=[.!?…»])\s+/) : [testoDi(o.text, ctx)];
+}
 
 function mostraEvento(ev, luogo) {
   const ctx = Events._ctx(contestoEventi());
@@ -2403,7 +2413,7 @@ async function scegliOpzione(ev, o, luogo) {
   // Racconto tra la scelta e l'esito: le frasi dell'opzione (o il suo esito spezzato in frasi), le ore, il registro.
   // Dopo uno scontro no: il riquadro ha già raccontato i Round.
   const ctx = Events._ctx(contestoEventi()), titolo = testoDi(ev.title, ctx);
-  const frasi = o.racconto ?? (o.reply ? o.reply.split(/(?<=[.!?…»])\s+/) : [testoDi(o.text, ctx)]);
+  const frasi = frasiDi(o, ctx);
   if (!combattuto) {
     await raccontaAzione({ titolo, frasi, prima, dopo: istantanea() });
     if (!cartaCronista.aperta) { _sonnoCasuale = null; return; }
@@ -2411,7 +2421,7 @@ async function scegliOpzione(ev, o, luogo) {
   // «Indietro» torna alla carta della porta (lavori e servizi restano anche dopo l'investitura).
   // Dopo una notte nel borgo può esserci un evento del risveglio (sonnoCasuale).
   const sonno = _sonnoCasuale; _sonnoCasuale = null;
-  cartaCronista.mostra({ titolo, testo: o.reply ?? '', righe, opzioni: sonno
+  cartaCronista.mostra({ titolo, testo: testoDi(o.reply, ctx) ?? '', righe, opzioni: sonno
     ? [{ testo: 'Continua', scegli: () => mostraEventoCasuale(sonno, () => mostraEvento(ev, luogo)) }]
     : [{ testo: 'Indietro', scegli: () => mostraEvento(ev, luogo) }, ESCI] });
 }
@@ -2468,12 +2478,12 @@ async function _scegliEventoCasuale(ev, o, titolo, dopo) {
   salvaOra();
   if (finita) return;
   const ctx = Events._ctx(contestoEventi());
-  const frasi = o.racconto ?? (o.reply ? o.reply.split(/(?<=[.!?…»])\s+/) : [testoDi(o.text, ctx)]);
+  const frasi = frasiDi(o, ctx);
   if (!combattuto) {
     await raccontaAzione({ titolo, frasi, prima, dopo: istantanea() });
     if (!cartaCronista.aperta) return;
   }
-  cartaCronista.mostra({ titolo, testo: o.reply ?? '', righe, opzioni: [{ testo: 'Continua', scegli: dopo }] });
+  cartaCronista.mostra({ titolo, testo: testoDi(o.reply, ctx) ?? '', righe, opzioni: [{ testo: 'Continua', scegli: dopo }] });
 }
 
 // ─── Incontri in terra nemica (lotto 6; contesto di G3 passo 3: ctx.fazione, rischioTerra) ────────────────────────────
@@ -3004,7 +3014,7 @@ function blocchiIncarichi() {
   if (aperti.length) {
     blocchi.push({ titolo: 'Incarichi', voci: aperti.flatMap((r) => r.mete.map((m, k) => ({
       segno: 'mezzo', nome: k ? '' : r.titolo, info: m.proposito,
-      destra: [m.meta && pos ? verso(m.meta) : null, m.ore === 'notte' ? 'di notte' : m.ore === 'giorno' ? 'di giorno' : null,
+      destra: [m.meta && pos ? verso(m.meta) : null, m.ore === 'notte' ? 'di notte' : m.ore === 'giorno' ? 'di giorno' : m.ore === 'mezzogiorno' ? 'a mezzogiorno' : m.ore === 'sera' ? 'di sera' : null,
         !k ? quantoResta(r) : null].filter(Boolean).join(' · '),
     }))) });
     blocchi.push({ righe: aperti.filter((r) => !Incarichi.def(r.id)?.arco).map((r) => ({   // i capitoli d'arco non si rinunciano
@@ -6149,9 +6159,9 @@ async function scegliEventoViaggio(ev, o, titolo, extra = null) {
     salvaOra();
     if (finita) return;
     const ctx = Events._ctx({ ...contestoEventi(), ...extra });
-    const frasi = o.racconto ?? (o.reply ? o.reply.split(/(?<=[.!?…»])\s+/) : [testoDi(o.text, ctx)]);
+    const frasi = frasiDi(o, ctx);
     if (!combattuto) await raccontaAzione({ titolo, frasi, prima, dopo: istantanea() });
-    cartaCronista.mostra({ titolo, testo: o.reply ?? '', righe, opzioni: [{ testo: 'Riprendi il cammino', scegli: () => cartaCronista.chiudi() }] });
+    cartaCronista.mostra({ titolo, testo: testoDi(o.reply, ctx) ?? '', righe, opzioni: [{ testo: 'Riprendi il cammino', scegli: () => cartaCronista.chiudi() }] });
   } finally {
     _sceltaViaggio--;
     setTimeout(controllaChiusuraViaggio, 0);

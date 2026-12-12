@@ -46,7 +46,7 @@
 //                                   cercare, il motore 3D lo fa partire (carri.parti, chiave ist.carro); esiti come la
 //                                   scorta, senza «ricomincia» (il corteo rinasce da sé dopo un caricamento); con
 //                                   `tratto` (m) sulla tappa: esito 'tratto' dopo quei metri, l'agguato a metà
-// ore:   'giorno' (Prima–Nona) | 'sera' (da Vespri) | 'notte' (da Compieta): la tappa si apre solo allora
+// ore:   'giorno' (Prima–Nona) | 'mezzogiorno' (Sesta e Nona) | 'sera' (da Vespri) | 'notte' (da Compieta): la tappa si apre solo allora
 // attende: la tappa è aperta ma si gioca solo quando le tappe elencate sono fatte (passi in ordine libero)
 // Scelta = { text, prereq(ctx), prereqLabel, serveFatto, minuti, effects, racconto, reply, fatto,
 //            vai: 'tappa' | ['tappa', …] | 'chiusa' (tappa fatta, nessuna nuova) | 'riuscito' | 'fallito',
@@ -121,7 +121,7 @@ const Incarichi = {
   oraVa(ore) {
     if (!ore || typeof Calendar === 'undefined') return true;
     const i = Calendar.indiceNelGiorno();
-    return ore === 'giorno' ? i <= 3 : ore === 'sera' ? i >= 4 : ore === 'notte' ? i >= 5 : true;
+    return ore === 'giorno' ? i <= 3 : ore === 'mezzogiorno' ? i === 2 || i === 3 : ore === 'sera' ? i >= 4 : ore === 'notte' ? i >= 5 : true;
   },
   _caso(chiave) {
     let h = 2166136261;
