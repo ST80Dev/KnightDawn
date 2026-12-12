@@ -13,7 +13,7 @@
 import { gradienteD, derivaSeme, smoothstep, ridged, completa, fbm, hash2 } from './rumore.js';
 import { ACQUA, BIOMA, profiloMassicci } from './carta.js';
 import { tracciaPercorso, lettoMonotono, PERCORSO } from './fiumi.js';
-import { spianaStrade, raffinaStrade, raffinaStradeAPezzi, stradeBlocco, attraversamentiBlocco, STRADE } from './strade.js';   // import circolare: usate solo dentro le funzioni
+import { spianaStrade, raffinaStrade, raffinaStradeAPezzi, stradeBlocco, attraversamentiBlocco, trattiStrade, STRADE } from './strade.js';   // import circolare: usate solo dentro le funzioni
 import { spianaVillaggi } from './villaggi.js';   // import circolare: usata solo dentro le funzioni
 
 export const SCENA = { lato: 2000, celle: 256 };   // 2×2 km, 257×257 vertici (come Tavullia)
@@ -3507,4 +3507,40 @@ export function* generaScenaAPezzi(carta, cx, cz) {
   const lanche = lancheBlocco(carta, cx, cz, half);
   const sorgenti = sorgentiBlocco(carta, cx, cz, half);
   return { meta, heights, acqua: { fiume, lago, palude, lanche, tracciati, sorgenti, strade, quoteStrade, capiStrade, altezza, attraversamenti } };
+}
+
+/**
+ * Verifica dei ponti (segnalato dall'utente: acqua fino all'impalcato, ponte «appoggiato sull'acqua», raccordo a gradino).
+ * Per ogni ponte del tracciato fine: sotto la campata (fra `campata` della luce) il terreno e l'acqua stanno almeno `luce` m
+ * sotto l'impalcato; a `fuori` m oltre ciascuna testata il terreno sta entro `raccordo` m dall'impalcato. Con le quote vere
+ * (quotaFinale), una dozzina per ponte: nessun blocco da generare.
+ */
+export const VERIFICA_PONTI = { luce: 1.5, campata: [0.3, 0.7], passi: 5, fuori: 3, raccordo: 0.5 };
+export function verificaPonti(carta) {
+  if (!carta.strade) return { ok: true, testo: 'strade non calcolate', errori: [] };
+  const V = VERIFICA_PONTI, es = { quota: 0, livello: NaN, strada: 0 }, errori = [];
+  let n = 0;
+  for (const tr of trattiStrade(carta)) {
+    const f = tr.fine;
+    if (!f?.attraversamenti) continue;
+    for (const at of f.attraversamenti) {
+      if (!at.ponte) continue;
+      n++;
+      const x0 = f.x[at.a], z0 = f.z[at.a], x1 = f.x[at.b], z1 = f.z[at.b], L = Math.hypot(x1 - x0, z1 - z0);
+      if (L < 2) continue;
+      const ux = (x1 - x0) / L, uz = (z1 - z0) / L, dove = `${Math.round((x0 + x1) / 2)},${Math.round((z0 + z1) / 2)}`;
+      let alto = -Infinity;
+      for (let k = 0; k <= V.passi; k++) {
+        const u = L * (V.campata[0] + (V.campata[1] - V.campata[0]) * k / V.passi);
+        const h = quotaFinale(carta, x0 + ux * u, z0 + uz * u, undefined, es);
+        alto = Math.max(alto, h, Number.isNaN(es.livello) ? -Infinity : es.livello);
+      }
+      if (at.quota - alto < V.luce) errori.push(`ponte a ${dove}: terreno o acqua a ${(at.quota - alto).toFixed(1)} m sotto l'impalcato`);
+      for (const [x, z] of [[x0 - ux * V.fuori, z0 - uz * V.fuori], [x1 + ux * V.fuori, z1 + uz * V.fuori]]) {
+        const d = quotaFinale(carta, x, z, undefined, es) - at.quota;
+        if (Math.abs(d) > V.raccordo) errori.push(`ponte a ${dove}: testata a ${d.toFixed(1)} m dall'impalcato`);
+      }
+    }
+  }
+  return { ok: !errori.length, errori, testo: errori.length ? `${errori.length} difetti: ${errori[0]}` : `${n} ponti con luce libera e testate raccordate` };
 }
