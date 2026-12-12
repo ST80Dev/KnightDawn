@@ -56,7 +56,8 @@ const pct = ([c, m]) => Math.max(0, Math.min(100, (c / m) * 100));
  *     cavallo?: { vigore: [cur, max] } | null, andatura?: string, pasto?: { mangiato, zaino, indice, fame } | null },
  *   sezione: (id: string) => { titolo?, sottotitolo?, blocchi: object[] }, sinistra?: () => object[] (blocchi della pagina sinistra),
  *   onApri?: () => void, onChiudi?: () => void }} opzioni
- * Blocchi di una sezione: { titolo?, stemma?, testo? , vuota?, righe?: [{ nome, info?, destra?, stemma?, azione?, disponibile?, scegli? }],
+ * Blocchi di una sezione: { titolo?, stemma?, testo? , vuota?, righe?: [{ nome, info?, destra?, stemma?, azione?, disponibile?, scegli?,
+ *   dettaglio? (un blocco, mostrato aperto sotto la riga) }],
  *   (stemma: SVG già pronto, generato dal gioco: fazioni.js blasoneSVG)
  *   voci?: [{ segno: 'fatto'|'mezzo'|'da fare'|'ignoto', nome, info?, destra? }], cronaca?: [{ quando, testo }] }.
  */
@@ -128,7 +129,7 @@ export function creaDiario(opzioni) {
   }
 
   // ─── Aperto: il libro ───
-  let libro = null, ultima = 'zaino';
+  let libro = null, ultima = 'zaino', ultimaDisegnata = null;
   function chiudi() {
     if (!libro) return;
     libro.remove();
@@ -138,7 +139,9 @@ export function creaDiario(opzioni) {
   }
   function riga(r) {
     const b = r.azione ? `<button type="button" ${r.disponibile === false ? 'disabled' : ''} title="${_esc(r.disponibile === false ? r.etichetta ?? '' : '')}">${_esc(r.azione)}</button>` : '<span></span>';
-    return `<div class="voce-tab"><span>${r.stemma ?? ''}${_esc(r.nome)}${r.info ? `<i>${_esc(r.info)}</i>` : ''}</span><span class="destra">${_esc(r.destra ?? '')}</span>${b}</div>`;
+    // Il dettaglio di una riga (una scheda) si apre sotto di lei, come una fisarmonica.
+    return `<div class="voce-tab${r.dettaglio ? ' aperta' : ''}"><span>${r.stemma ?? ''}${_esc(r.nome)}${r.info ? `<i>${_esc(r.info)}</i>` : ''}</span><span class="destra">${_esc(r.destra ?? '')}</span>${b}</div>`
+      + (r.dettaglio ? `<div class="dettaglio">${blocco(r.dettaglio)}</div>` : '');
   }
   const SEGNI = { fatto: '●', mezzo: '◐', 'da fare': '○', ignoto: '○' };
   function blocco(b) {
@@ -167,10 +170,12 @@ export function creaDiario(opzioni) {
     const s = opzioni.stato(), sez = opzioni.sezione(ultima);
     const [, , nomeLungo] = SEZIONI_DIARIO.find(([x]) => x === ultima);
     const azioni = [];
-    const destra = (sez.blocchi ?? []).map((b) => {
-      (b.righe ?? []).forEach((r) => { if (r.azione) azioni.push(r); });
-      return blocco(b);
-    }).join('');
+    // Le azioni nell'ordine in cui i pulsanti stanno nella pagina (anche quelle dei dettagli aperti, sotto la loro riga).
+    const raccogli = (b) => (b?.righe ?? []).forEach((r) => { if (r.azione) azioni.push(r); raccogli(r.dettaglio); });
+    const destra = (sez.blocchi ?? []).map((b) => { raccogli(b); return blocco(b); }).join('');
+    // Ridisegnando la stessa sezione (un dettaglio che si apre, un'azione) la pagina non salta: si tiene lo scorrimento.
+    const corpoPrima = !nuovo && ultimaDisegnata === ultima ? libro.querySelector('.pag-d .corpo') : null;
+    const scorrimento = corpoPrima ? corpoPrima.scrollTop : 0;
     libro.innerHTML = `<div class="libro">
       <div class="pag pag-s"><h2>Diario di ${_esc(s.nome)}</h2><div class="sott">${_esc(s.sottotitolo)}</div><div class="fregio"></div>
         <div class="stato">${ATTRIBUTI.map(([id, n]) => `<span>${n}</span><span class="b ${id}"><i style="width:${pct(s.attr[id]).toFixed(1)}%"></i></span>`
@@ -184,6 +189,8 @@ export function creaDiario(opzioni) {
       <div class="nastri">${SEZIONI_DIARIO.map(([x, n, , c]) => `<button type="button" data-s="${x}" class="${x === ultima ? 'su' : ''}" style="background:${c}">${n}</button>`).join('')}</div>
     </div>`;
     libro.querySelectorAll('.pag-s .riassunto, .pag-d .corpo').forEach(annotaNomi);
+    if (scorrimento) libro.querySelector('.pag-d .corpo').scrollTop = scorrimento;
+    ultimaDisegnata = ultima;
     libro.querySelectorAll('.nastri button').forEach((b) => b.addEventListener('click', () => apri(b.dataset.s)));
     libro.querySelectorAll('.pag-d .voce-tab button').forEach((b, i) => b.addEventListener('click', () => { azioni[i].scegli?.(); }));
     el.classList.add('nascosto');

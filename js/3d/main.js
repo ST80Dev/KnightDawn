@@ -37,7 +37,7 @@ import { creaAvvisi, SEZIONI, sezioneDi } from './avvisi.js';
 import { creaDiario } from './diario.js';
 import { creaMinimappa } from './minimappa.js';
 import { creaViaggio, creaCammino } from './viaggio.js';
-import { meteDellaCarta, nomeCapo, vistaDallAltura, raggioVista, componenteViaggio } from '../mondo/viaggio.js';
+import { meteDellaCarta, nomeCapo, vistaDallAltura, raggioVista, componenteViaggio, VISTA } from '../mondo/viaggio.js';
 import { creaOrizzonteAPezzi } from './orizzonte.js';
 import { creaAcqueScena, creaPonti, suoloStrade, ritagliaStradeNeiPaesi, materialeAcqua, aggiornaAcqua } from './acqua.js';
 import { vicinoAlBordo, trasla } from './blocchi.js';
@@ -1749,10 +1749,10 @@ function diarioCasate() {
     destra: [Knight.via === 'giurata' && Knight.signore === c.id ? 'il tuo signore' : '',
       Knight.via === 'giurata' && Knight.signore && Knight.signore !== c.id ? casate.rapporto(Knight.signore, c.id) ?? '' : '',
       stimaDi(Knight.repDi(c.id))].filter(Boolean).join(' · '),
-    azione: 'Leggi', scegli: () => { _casataAperta = _casataAperta === c.id ? null : c.id; diario.apri('casate'); } });
+    // La scheda si apre sul posto, sotto la sua riga, come una fisarmonica (richiesta dell'utente, 12/12/2026); il secondo clic chiude.
+    azione: _casataAperta === c.id ? 'Chiudi' : 'Leggi', dettaglio: _casataAperta === c.id ? schedaCasata(c) : null,
+    scegli: () => { _casataAperta = _casataAperta === c.id ? null : c.id; diario.apri('casate'); } });
   const blocchi = [];
-  const sc = _casataAperta && casate.perId.get(_casataAperta);
-  if (sc) blocchi.push(schedaCasata(sc));
   let qui = null, quiNoto = true;
   if (scenaAttuale?.tipo === 'mondo' && knight) {
     const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z;
@@ -5731,12 +5731,12 @@ async function init() {
     get vegetazione() { return vegetazione; }, get cavallo() { return cavallo; }, get ponti() { return ponti; },
     get legnaBlocco() { return legnaBlocco; }, get fuocoCampo() { return fuocoCampo; },
     compagni3d,                              // G5: il seguito nella Scena (misure dalla console)
-    caricaScena, posizionaCavaliere, minimappa, pose, liberoPerCavaliere, attraversaAcqua, acquaDaGuadare,
+    caricaScena, posizionaCavaliere, minimappa, pose, liberoPerCavaliere, attraversaAcqua, acquaDaGuadare, rifaiVistaDalPercorso,
     /** Viaggio sulla Carta (G2): kd.viaggio.proponi(kd.mete()[i]) dalla console. */
     get viaggio() { return viaggio; }, get cammino() { return camminoCarta; }, eventiViaggio: EVENTI_VIAGGIO,
     /** Eventi a piedi o in sella (kind 'scena'): kd.eventoScena() ne pesca uno qui, kd.eventoScena('id') lo forza. */
     eventoScena: (id) => apriEventoScena(scenaAttuale.cx + knight.stato.x, scenaAttuale.cz + knight.stato.z, undefined,
-      id ? Events.getById(id) : null), eventiScena: EVENTI_SCENA, vista: (x, z) => avviaVista(x, z), get vistaInCorso() { return !!_vista; }, mete: () => meteNote(),
+      id ? Events.getById(id) : null), eventiScena: EVENTI_SCENA, vista: (x, z) => avviaVista(x, z), get vistaInCorso() { return !!_vista || _codaVista.length > 0; }, vistaRifatta, mete: () => meteNote(),
     /** M7, passo 9: ricentra il blocco (su { x, z } del mondo, o sul cavaliere) — per il percorso di prova. */
     cambiaBlocco: (x, z) => cambiaBlocco(Number.isFinite(x) && Number.isFinite(z) ? { x, z } : null),
     get cambiBlocco() { return { quanti: cambiBlocco, ms: msCambioBlocco, totale: msTotaleBlocco, inCorso: !!preparazione, ultimo: ultimoCambio }; },
@@ -5847,9 +5847,11 @@ function preparaConoscenza() {
   Conoscenza.attiva = inStoria() && !!carta;
   if (!Conoscenza.attiva) return;
   const W = carta.cols * carta.cella, H = carta.rows * carta.cella;
-  if (Conoscenza.dati && Conoscenza.w === Math.ceil(W / Conoscenza.CELLA) && Conoscenza.h === Math.ceil(H / Conoscenza.CELLA)) return;
-  Conoscenza.init(W, H);
-  rivelaInizio();
+  if (!(Conoscenza.dati && Conoscenza.w === Math.ceil(W / Conoscenza.CELLA) && Conoscenza.h === Math.ceil(H / Conoscenza.CELLA))) {
+    Conoscenza.init(W, H);
+    rivelaInizio();
+  }
+  rifaiVistaDalPercorso();                 // vista nuova (o Storia nuova): lo scorto dalle celle percorse
 }
 
 /** Ciò che il garzone sa all'inizio della Storia: la sua valle e la strada fino al villaggio più vicino. */
@@ -5919,20 +5921,51 @@ function aggiornaConoscenza(dt) {
 
 // ─── Vista dalle alture (G2, passo 5; js/mondo/viaggio.js, vistaDallAltura) ─────────────────────────────────────────
 // Ogni VISTA_OGNI m di persona (e ogni km in cammino sulla Carta), di giorno: la linea di vista sul rilievo fine fino a
-// 3 km + 1 km ogni 50 m sopra i dintorni (al più 15 km, non oltre la foschia del giorno) segna lo «scorto» nella
-// Conoscenza. Un lavoro alla volta, a pezzi di 30 raggi per fotogramma (~1 ms; tutta la vista 3–5 ms in Node).
-const VISTA_OGNI = 200;
+// 4 km + 1 km ogni 50 m sopra i dintorni (al più 15 km, non oltre la foschia del giorno; i rilievi alti anche oltre)
+// segna lo «scorto» nella Conoscenza. Un lavoro alla volta, a pezzi di 30 raggi per fotogramma (~1 ms); i punti in
+// attesa in una coda (al più VISTA_CODA, i più vecchi si lasciano), così in cammino sulla Carta nessuna vista si perde.
+// Storie già iniziate (12/12/2026): se la vista è cambiata (VISTA.VERSIONE), si rifà lo scorto dalle celle percorse,
+// un punto ogni VISTA_RIFAI m (al più VISTA_RIFAI_MAX), a fotogrammi.
+const VISTA_OGNI = 200, VISTA_CODA = 64, VISTA_VICINI = 300, VISTA_RIFAI = 1500, VISTA_RIFAI_MAX = 400;
 const _ultimaVista = { x: NaN, z: NaN };
 let _vista = null;                         // il lavoro in corso (generatore), o null
+const _codaVista = [];                     // punti { x, z } in attesa
 function avviaVista(x, z) {
-  if (_vista || typeof Conoscenza === 'undefined' || !Conoscenza.attiva || !Conoscenza.scorto || !carta?.griglia) return;
+  if (typeof Conoscenza === 'undefined' || !Conoscenza.attiva || !Conoscenza.scorto || !carta?.griglia) return;
   if (Calendar.eNotte()) return;           // di notte non si vede lontano
-  const r = raggioVista(carta, x, z, visibilitaDelGiorno(carta.seme, giorniDiGioco()));
-  _vista = vistaDallAltura(carta, x, z, r, (px, pz) => Conoscenza.scorgi(px, pz));
+  const u = _codaVista.at(-1);
+  if (u && Math.hypot(u.x - x, u.z - z) < VISTA_VICINI) return;
+  _codaVista.push({ x, z });
+  if (_codaVista.length > VISTA_CODA) _codaVista.shift();
+}
+function iniziaVista({ x, z }) {
+  const foschia = visibilitaDelGiorno(carta.seme, giorniDiGioco());
+  const r = raggioVista(carta, x, z, foschia);
+  _vista = vistaDallAltura(carta, x, z, r, (px, pz) => Conoscenza.scorgi(px, pz), 30, Math.min(VISTA.massimo, foschia));
 }
 function avanzaVista() {
+  if (!_vista && _codaVista.length && Conoscenza.scorto && carta?.griglia) iniziaVista(_codaVista.shift());
   if (_vista && _vista.next().done) { _vista = null; Conoscenza.chiudiScorto(); }
 }
+/** Storie già iniziate: se la vista è cambiata, lo scorto si rifà dalle celle percorse (in coda, a fotogrammi). */
+function rifaiVistaDalPercorso() {
+  const k = Conoscenza;
+  if (!k.attiva || !k.dati || k.vista === VISTA.VERSIONE) return;
+  k.vista = VISTA.VERSIONE;
+  const n = Math.max(1, Math.round(VISTA_RIFAI / k.CELLA)), punti = [];
+  for (let bj = 0; bj < k.h; bj += n) for (let bi = 0; bi < k.w; bi += n) {
+    let trovato = null;
+    for (let j = bj; j < Math.min(k.h, bj + n) && !trovato; j++) for (let i = bi; i < Math.min(k.w, bi + n); i++) {
+      if (k.dati[j * k.w + i] === 2) { trovato = { x: (i + 0.5) * k.CELLA, z: (j + 0.5) * k.CELLA }; break; }
+    }
+    if (trovato) punti.push(trovato);
+  }
+  if (punti.length > VISTA_RIFAI_MAX) punti.splice(0, punti.length, ...punti.filter((_, i) => i % Math.ceil(punti.length / VISTA_RIFAI_MAX) === 0));
+  _codaVista.length = 0;
+  _codaVista.push(...punti);
+  vistaRifatta.punti = punti.length;
+}
+const vistaRifatta = { punti: 0 };
 
 // Pianta del luogo nella minimappa (deciso dall'utente, 07/12/2026; disegno in minimappa.js): fra le mura di un borgo,
 // di una rocca o di un monastero la minimappa mostra la pianta del luogo (borgo e rocca insieme). Gli edifici con cui

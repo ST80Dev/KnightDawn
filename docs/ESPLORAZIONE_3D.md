@@ -6652,6 +6652,25 @@ Richiesta dell'utente («il mondo è troppo spoglio»; il villaggio accanto alla
   due porte oltre l'osteria, porte senza risposta, sovrapposizioni e porte murate: 0 sui semi provati (9 dei 30;
   per scelta dell'utente niente giro completo).
 
+## Vista da lontano rifatta (12/12/2026) — fatto, da provare
+
+Segnalato dall'utente: dopo qualche km di strada la Carta mostrava solo una striscia stretta, mentre di persona si
+vedevano la pianura e le montagne. Causa: nella linea di vista (`vistaDallAltura`, `js/mondo/viaggio.js`) ogni campione
+copriva col rilievo più 6 m di chiome, anche in pianura. Dall'occhio a 1,8 m l'orizzonte si chiudeva dopo poche centinaia di metri.
+- Due livelli, come chiesto: «scorto» (visto da lontano: solo il terreno, sfumato, senza luoghi né strade; disegno di
+  G2 passo 5, invariato) e «conosciuto» (entro 250 m dal percorso, notizie, incarichi; invariato).
+- Vista nuova: copre solo il rilievo; il punto guardato conta con 6 m di chiome o case; raggio 4 km + 1 km ogni 50 m
+  sopra i dintorni (al più 15 km e la foschia del giorno); oltre il raggio si vedono i rilievi che si alzano abbastanza
+  sopra l'occhio (1 km in più ogni 20 m), così le montagne alte da più lontano. Le creste coprono ciò che sta dietro.
+- Coda delle viste (al più 64 punti): in cammino sulla Carta nessuna vista si perde perché un'altra è in corso.
+- Storie già iniziate: `Conoscenza.vista` (salvata) dice con quale versione della vista è fatto lo scorto; se è vecchia
+  (`VISTA.VERSIONE`), lo scorto si rifà dalle celle percorse, un punto ogni 1,5 km (al più 400), a fotogrammi.
+- Misure. Node, seme 570549, rilievo fine, da cinque punti di pianura: 11–165 km² scorti per vista (prima 6–14). Dalla
+  partenza (altopiano a 1070 m) 48 km²: il bordo del pianoro copre il fondovalle, il resto si scopre affacciandosi.
+  Browser: un cammino di 12 km rifatto da una Storia vecchia → 9 viste, 306 km² scorti (6 km² percorsi), 19 s di
+  sottofondo headless; 3–9 ms per vista in Node, divisi in 6 fotogrammi.
+- Non fatto: grandi fiumi e laghi disegnati a sé nello scorto (oggi solo i colori del paesaggio per km).
+
 ## Cortili dei villaggi: oggetti, erba alta, animali (12/12/2026) — fatto, misurato, da provare
 
 Richiesta dell'utente (villaggi rustici): `js/3d/cortili3d.js`, chiamato da villaggio3d.js prima di chiudere il kit.
