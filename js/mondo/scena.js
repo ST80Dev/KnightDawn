@@ -2964,10 +2964,45 @@ export function scavaApprodi(carta, x, z, h) {
     const asse = S.profilo[i] + (S.profilo[i + 1] - S.profilo[i]) * k;
     // Piazzale (largo × lungo) dietro l'impalcato, dove arriva la strada e un carro gira; poi la discesa.
     const mezza = u <= S.u0 + A.piazzale[1] ? A.piazzale[0] / 2 : A.largo / 2;
-    const s = asse + (Math.max(0, t - mezza) + Math.max(0, u - A.lungo)) * A.sponda;
+    let s = asse + (Math.max(0, t - mezza) + Math.max(0, u - A.lungo)) * A.sponda;
+    // Fuori dalla discesa e dal piazzale le pareti dello scavo non tagliano le strade che passano (segnalato da
+    // STRADE-TERRENO: seme 23, terreno 3 m sotto la maestra sulla testata di un ponte): al più la scarpata della strada.
+    if (h > s && !suAccesso(carta, S, x, z)) {
+      distanzaStrada(carta, x, z, _dApprodo);
+      if (_dApprodo.d !== Infinity && _dApprodo.tipo !== 1) {
+        const e = Math.max(0, _dApprodo.d - _dApprodo.semi - (_dApprodo.banchina ?? 0));
+        s = Math.max(s, Math.min(h, _dApprodo.h - e * STRADE.scena.scarpata));
+      }
+    }
     if (h > s) h = s;
   }
   return h;
+}
+const _dApprodo = { d: Infinity, lato: 0, semi: 0, h: 0, classe: '' };
+/**
+ * Il punto sta sulla strada d'accesso del pontile (una strada fine che finisce entro `ACCESSO_APPRODO.capo` m dal pontile,
+ * più `fascia` m oltre la carreggiata)? Quella scende con lo scavo; le altre strade no.
+ */
+export const ACCESSO_APPRODO = { capo: 30, fascia: 3 };
+function suAccesso(carta, S, x, z) {
+  if (!S.accessi) {
+    S.accessi = [];
+    for (const tr of trattiStrade(carta)) {
+      const f = tr.fine, n = f?.x?.length ?? 0;
+      if (n < 2) continue;
+      if (Math.hypot(f.x[0] - S.x, f.z[0] - S.z) < ACCESSO_APPRODO.capo || Math.hypot(f.x[n - 1] - S.x, f.z[n - 1] - S.z) < ACCESSO_APPRODO.capo) S.accessi.push(f);
+    }
+  }
+  for (const f of S.accessi) {
+    const m = ACCESSO_APPRODO.fascia + f.semi + 2;
+    for (let i = 0; i + 1 < f.x.length; i++) {
+      const ax = f.x[i], az = f.z[i], vx = f.x[i + 1] - ax, vz = f.z[i + 1] - az, l2 = vx * vx + vz * vz;
+      if (Math.abs(x - ax) > 40 || Math.abs(z - az) > 40) continue;
+      const t = l2 ? Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / l2)) : 0;
+      if (Math.hypot(x - ax - vx * t, z - az - vz * t) < m) return true;
+    }
+  }
+  return false;
 }
 
 /** true se (x, z) sta su uno dei piani (terrapieni) di un luogo. */

@@ -6215,6 +6215,15 @@ versanti era lo stesso lungo tutto il corso. Ombreggiatura delle pareti (triango
   ok su 3 semi (79190: il KO dei crinali c'è già in main). Generazione di un blocco in gola +10–20 % (98–126 ms).
 - Non fatto: anse più strette nelle gole (il corso in gola segue la valle del rilievo fine; cambiarlo sposterebbe le valli).
 
+## ACQUE: lo scavo degli approdi non taglia le strade (12/12/2026) — fatto, misurato
+
+Segnalato da STRADE-TERRENO (dalla verifica dei ponti): seme 23, 99369,23629, terreno 3 m sotto la maestra sulla testata
+di un ponte. Causa: il piazzale di un pontile (12×12 m alla quota dell'impalcato, `scavaApprodi`) cadeva sul rilevato
+della strada. Ora lo scavo (discesa, piazzale e pareti) non scende sotto la carreggiata delle strade che passano, al
+più la loro scarpata; la strada d'accesso al pontile (una strada fine che finisce entro 30 m dal pontile,
+`ACCESSO_APPRODO`) scende con lo scavo come prima. Misura (strade entro 80 m dai pontili, campioni ogni 2 m, terreno oltre
+0,5 m sotto la carreggiata): seme 23 da 22 (peggio 3,3 m) a 0; seme 570549 da 6 (0,84 m) a 1 (0,76 m).
+
 ## ACQUE: ponti con luce libera, guadi bassi (12/12/2026) — fatto, misurato, da provare
 
 Segnalato dall'utente (Storia, altro seme, screenshot): ponte ad arco in pianura con l'acqua sopra le sponde fino
