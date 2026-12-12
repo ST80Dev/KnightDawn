@@ -2391,22 +2391,28 @@ function stradeVicine(carta, x, z, out) {
  */
 function oltreTestata(f, i, x, z) {
   if (!f.attraversamenti?.length) return 0;
-  let o = 0;
+  // Solo il ponte più vicino lungo la strada da ciascuna parte (prima il ponte dopo una curva, con la testata voltata
+  // verso il punto, abbassava la rampa d'accesso di un altro ponte), e solo dentro la sua campata.
+  let avanti = null, dietro = null;
   for (const at of f.attraversamenti) {
     if (!at.ponte) continue;
-    let h, k;
-    if (i < at.a && at.a + 1 < f.x.length) { h = at.a; k = at.a + 1; }
-    else if (i >= at.b && at.b > 0) { h = at.b; k = at.b - 1; }
-    else continue;
+    if (i < at.a && (!avanti || at.a < avanti.a)) avanti = at;
+    if (i >= at.b && (!dietro || at.b > dietro.b)) dietro = at;
+  }
+  let o = 0;
+  for (const [at, h, k] of [[avanti, avanti?.a, (avanti?.a ?? 0) + 1], [dietro, dietro?.b, (dietro?.b ?? 0) - 1]]) {
+    if (!at || k < 0 || k >= f.x.length) continue;
     const hx = f.x[h], hz = f.z[h], dx = f.x[k] - hx, dz = f.z[k] - hz, l = Math.hypot(dx, dz);
-    if (!l || Math.abs(x - hx) > PONTE_SPALLA.raggio || Math.abs(z - hz) > PONTE_SPALLA.raggio) continue;
-    const d = ((x - hx) * dx + (z - hz) * dz) / l;
-    if (d > o) o = d;
+    if (!l) continue;
+    const ox = x - hx, oz = z - hz, d = (ox * dx + oz * dz) / l, lato = Math.abs(-ox * dz + oz * dx) / l;
+    const L = Math.hypot(f.x[at.b] - f.x[at.a], f.z[at.b] - f.z[at.a]);
+    if (d > o && d < L + PONTE_SPALLA.oltre && lato < PONTE_SPALLA.lato) o = d;
   }
   return o;
 }
-/** Spalla dei ponti (spianaStrade): pendenza (tangente) della discesa oltre la testata; raggio (m) in cui si cerca la testata. */
-export const PONTE_SPALLA = { pendenza: 1, raggio: 60 };
+/** Spalla dei ponti (spianaStrade): pendenza (tangente) della discesa oltre la testata; fin dove vale: `oltre` m oltre la
+ * luce, `lato` m dall'asse. */
+export const PONTE_SPALLA = { pendenza: 1, oltre: 10, lato: 30 };
 
 /** Distanza del punto dal segmento i del tracciato fine f. */
 function distSeg(f, i, x, z) {
