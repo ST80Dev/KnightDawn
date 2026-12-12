@@ -866,10 +866,10 @@ function opzioneSostaRiparo(sera) {
 
 // ─── Grotte (logica e testi in js/data/events_poi.js: Grotta) ───────────────────────────────────────────────────────
 // All'imboccatura (E: la grotta è un edificio di rovine3d.js; o R di sera vicino) la carta: Esplorare, Ripararsi per la
-// notte, Andarsene. Le grotte frugate e gli spunti stanno in Incarichi (si salvano con la partita).
+// notte, Andarsene. Le grotte frugate nel registro dei ristori (Events.ristori), gli spunti in Incarichi: si salvano.
 function apriGrotta(sito, righe = []) {
-  const sera = seraONotte(), G = Grotta.P, oggi = giornoDiGioco();
-  const frugata = !Grotta.puo(Incarichi.frugate, sito.id, oggi);
+  const sera = seraONotte(), G = Grotta.P;
+  const frugata = Events.ristoroUsato(`grotta|${sito.id}`, G.attesa, adessoPassi());
   const nome = nomeCompleto(sito);
   cartaCronista.mostra({
     titolo: nome ? `La grotta, presso ${nome}` : 'La grotta',
@@ -891,7 +891,7 @@ function esploraGrotta(sito) {
   const G = Grotta.P, stato = istantanea();
   const spunto = Incarichi.spuntoDi(sito.id, 'grotta.voce', true);
   const r = Grotta.esplora({ spunto: !!spunto });
-  Incarichi.frugate[sito.id] = giornoDiGioco();
+  Events.segnaRistoro(`grotta|${sito.id}`, adessoPassi());
   Calendar.avanzaMinuti(G.minuti);
   Knight.forza.cur = Math.max(0, Knight.forza.cur - G.forza);
   const frasi = [Grotta.ENTRA[Math.floor(Math.random() * Grotta.ENTRA.length)], r.testo];
@@ -2516,14 +2516,31 @@ function frasiDi(o, ctx) {
   return rep ? rep.split(/(?<=[.!?…»])\s+/) : [testoDi(o.text, ctx)];
 }
 
+/**
+ * Ristori gratuiti (Events.tipoRistoro, decisione dell'utente del 12/12/2026): una volta per ora canonica in tutto il
+ * luogo, l'ospitalità una volta al giorno per casa. → { chiave, periodo, usato } o null.
+ */
+function limiteRistoro(o) {
+  const periodo = Events.tipoRistoro(o);
+  if (!periodo) return null;
+  const qui = luogoAperto?.id ?? 'fuori';
+  const chiave = periodo === 'giorno' ? `ospitalita|${qui}|${portaAperta ?? edificioAperto}` : `ristoro|${qui}`;
+  return { chiave, periodo, usato: Events.ristoroUsato(chiave, periodo, adessoPassi()) };
+}
+/** La scelta di un evento alla porta, col limite dei ristori gratuiti. */
+function opzioneDiPorta(ev, o, luogo, ctx) {
+  const lim = limiteRistoro(o);
+  return {
+    testo: testoDi(o.text, ctx),
+    etichetta: lim?.usato ? Events.ETICHETTE_RISTORO[lim.periodo] : typeof o.prereqLabel === 'function' ? o.prereqLabel(ctx) : o.prereqLabel,
+    disponibile: (!o.prereq || !!o.prereq(ctx)) && !lim?.usato, tipo: o.tipo, effetti: o.effects,
+    scegli: () => { if (lim) Events.segnaRistoro(lim.chiave, adessoPassi()); scegliOpzione(ev, o, luogo); },
+  };
+}
 function mostraEvento(ev, luogo) {
   const ctx = Events._ctx(contestoEventi());
   const titolo = testoDi(ev.title, ctx);
-  const opzioneEvento = (o) => ({
-    testo: testoDi(o.text, ctx), etichetta: typeof o.prereqLabel === 'function' ? o.prereqLabel(ctx) : o.prereqLabel,
-    disponibile: !o.prereq || !!o.prereq(ctx),
-    scegli: () => scegliOpzione(ev, o, luogo),
-  });
+  const opzioneEvento = (o) => opzioneDiPorta(ev, o, luogo, ctx);
   if (ev.aperto && !ev.aperto(ctx)) {
     // Anche a porta chiusa chi aspetta per un incarico c'è (la rissa in taverna dopo Vespri, per esempio), e il letto per
     // la notte si trova (opzioni con anchiChiuso: l'oste apre la porta di servizio a chi dorme).
@@ -2535,11 +2552,8 @@ function mostraEvento(ev, luogo) {
     titolo,
     testo: testoDi(ev.text, ctx),
     nota: `${Calendar.oraCanonica()} · ${Knight.oro} oro · Forza ${Math.ceil(Knight.forza.cur)}`,
-    opzioni: [...opzioniIncarichi(ruoloAperto), ...opzioniCasata(edificioAperto, luogo), ...seguito3d.opzioniPorta(edificioAperto, luogo), ...ev.options.filter((o) => !o.mostra || o.mostra(ctx)).map((o) => ({
-      testo: testoDi(o.text, ctx), etichetta: typeof o.prereqLabel === 'function' ? o.prereqLabel(ctx) : o.prereqLabel,
-      disponibile: !o.prereq || !!o.prereq(ctx), tipo: o.tipo, effetti: o.effects,
-      scegli: () => scegliOpzione(ev, o, luogo),
-    }))],
+    opzioni: [...opzioniIncarichi(ruoloAperto), ...opzioniCasata(edificioAperto, luogo), ...seguito3d.opzioniPorta(edificioAperto, luogo),
+      ...ev.options.filter((o) => !o.mostra || o.mostra(ctx)).map(opzioneEvento)],
   });
 }
 
@@ -2811,10 +2825,12 @@ async function controllaFame() {
 }
 
 let edificioAperto = null;                 // tipo dell'edificio della carta aperta (per la bottega)
+let portaAperta = null;                    // la porta aperta, «x,z» in m del mondo (ospitalità una volta al giorno per casa)
 let ruoloAperto = null;                    // ruolo della porta aperta per gli incarichi (stalla, taverna, mercato…), o null
 let luogoAperto = null;                    // il luogo della porta aperta, per gli incarichi (luogoInfo), o null
 function apriCronista(e, luogo = null) {
   edificioAperto = e.tipo ?? null;
+  portaAperta = e.porta?.x !== undefined && scenaAttuale ? `${Math.round(scenaAttuale.cx + e.porta.x)},${Math.round(scenaAttuale.cz + e.porta.z)}` : null;
   if (!cartaCronista.aperta) cartaCronista.segna(segnoDiEdificio(e.tipo));   // il segno della porta nell'intestazione
   if (e.tipo === 'capanna' && typeof Capanna !== 'undefined') { apriCapanna(e); return; }
   if (e.tipo === 'grotta' && e.sito) { apriGrotta(e.sito); return; }   // l'imboccatura della grotta (rovine3d.js)

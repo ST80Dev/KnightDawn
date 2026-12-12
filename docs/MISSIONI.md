@@ -80,7 +80,7 @@ borgo di partenza, senza committenti di casata.
   l'imboccatura (rovine3d.js, edificio `grotta` rivolto a valle; E, o R di sera vicino) apre la carta con Esplorare
   (2 ore, −8 Forza: vuota 36 %, monete 1–3 22 %, resti di un viandante 2–5 oro 12 %, un oggetto modesto 10 %, la tana di
   un animale 12 % → scontro, caduta −4…−8 Salute 8 %), Ripararsi per la notte (come il riparo: Riparo.TIPI.grotta) e
-  Andarsene. Una grotta frugata non rende per 10 giorni (`Incarichi.frugate`). Valori in `Grotta` (events_poi.js), DA
+  Andarsene. Una grotta frugata non rende per 10 giorni (registro dei ristori, `Events.ristori`). Valori in `Grotta` (events_poi.js), DA
   TARARE. Ogni scelta per dormire dice il recupero calcolato con gli stessi conti del sonno (main.js `stimaSonno`,
   `testoSonno`; negli eventi `ctx.stimaSonno`): «Dormire qui fino a Prima (+34 Forza, +5 Salute)», «a stomaco vuoto»
   se il digiuno toglie il riposo. **Spunti**: `Incarichi.spunto(sito, chiave, giorno)` lega una promessa di una voce a un
@@ -89,6 +89,13 @@ borgo di partenza, senza committenti di casata.
   (parlaPerStrada); frugando quella grotta il ritrovamento è quello promesso (4–8 oro), una volta sola. Le voci false
   (15 %) non lasciano spunti: lì non c'è niente. Le altre promesse delle voci (sessione G5/G6) sono state riscritte come
   dicerie senza promessa, tranne quelle che il posto mantiene già (mulino, capanna dei pastori, case abbandonate).
+- **Ristori gratuiti limitati (12/12/2026, decisione dell'utente).** Registro unico `Events.ristori` (si salva): una
+  scelta gratuita che ridà Forza o Salute (fonte, sorso d'acqua alle case…) si usa una volta per ora canonica in tutto il
+  luogo; l'ospitalità con pasto o letto in casa (`ristoro: 'giorno'`) una volta al giorno per casa; la grotta frugata
+  aspetta 10 giorni. Usata: la scelta resta, disattivata, con «(già fatto in quest'ora)» / «(già fatto oggi)». Le scelte
+  si riconoscono da sole (`Events.tipoRistoro`: effetti scritti con Forza o Salute in più, senza oro speso né `ore`);
+  `ristoro: 'ora' | 'giorno' | false` le dichiara. La verifica gioca ogni scelta delle porte e segnala quelle gratuite che
+  ridanno Forza o Salute senza limite (anche con effetti-funzione).
 
 ## 2. Verifica automatica (la prova principale)
 

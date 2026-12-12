@@ -184,7 +184,8 @@ const Riparo = {
 // ─── Grotte da esplorare (richiesta del cardine, 12/12/2026: «la grotta come un edificio») ────────────────────────────
 // All'imboccatura (E, o R di sera) la carta della grotta: Esplorare, Ripararsi per la notte, Andarsene. Esplorare costa
 // tempo e fiato e rende poco: il più delle volte niente, a volte qualche moneta o una cosa dimenticata, di rado un
-// animale nella tana o una brutta caduta. Una grotta frugata non rende più per `attesa` giorni. Uno spunto legato al
+// animale nella tana o una brutta caduta. Una grotta frugata non rende più per `attesa` giorni (registro dei ristori,
+// Events.ristoroUsato). Uno spunto legato al
 // posto (Incarichi.spunto: una voce vera che parlava di questa grotta) rende una volta il ritrovamento migliore.
 // La carta la apre main.js (apriGrotta). [Valori decisi da Claude, DA TARARE.]
 const Grotta = {
@@ -207,8 +208,6 @@ const Grotta = {
     caduta: ['Il sasso su cui appoggi il piede cede. Scivoli lungo la roccia bagnata e sbatti forte.'],
     spunto: ['Dietro una lastra smossa, dove nessuno guarderebbe, un sacchetto di cuoio marcito: monete, e non poche. Forse chi ne parlava non inventava tutto.'],
   },
-  /** Si può frugare la grotta `id` il giorno `giorno`? (frugate: { id: giorno }) */
-  puo(frugate, id, giorno) { const g = frugate && frugate[id]; return g == null || giorno - g >= this.P.attesa; },
   /** L'esito di un'esplorazione: { esito, oro, salute, oggetto, animale, testo }. Con `spunto` il ritrovamento migliore. */
   esplora({ spunto = false, rnd = Math.random } = {}) {
     const P = this.P, fra = ([a, b]) => a + Math.floor(rnd() * (b - a + 1)), una = (l) => l[Math.floor(rnd() * l.length)];

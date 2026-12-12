@@ -76,7 +76,6 @@ const Incarichi = {
   chiusi: [],      // [{ id, esito: 'riuscito'|'fallito'|'scaduto'|'rinunciato', luogo, quando }]
   annunciati: [],  // chiavi «id@luogo» delle offerte già annunciate negli avvisi
   fatti: [],       // fatti del mondo lasciati dagli incarichi
-  frugate: {},     // grotte frugate: id del sito → giorno di gioco (Grotta.puo, events_poi.js)
   espInAttesa: 0,
 
   ESITI_SCONTRO: ['vittoria', 'sconfitta', 'fuga', 'resa', 'stallo', 'morte'],
@@ -106,7 +105,7 @@ const Incarichi = {
 
   registra(def) { this.catalogo[def.id] = def; },
   def(id) { return this.catalogo[id] || null; },
-  reset() { this.attivi = []; this.chiusi = []; this.annunciati = []; this.fatti = []; this.espInAttesa = 0; this.spunti = []; this.frugate = {}; },
+  reset() { this.attivi = []; this.chiusi = []; this.annunciati = []; this.fatti = []; this.espInAttesa = 0; this.spunti = []; },
   sa(fatto) { return this.fatti.includes(fatto); },
   impara(fatto) { if (fatto && !this.sa(fatto)) this.fatti.push(fatto); },
 
@@ -863,7 +862,7 @@ const Incarichi = {
   // ─── Salvataggio ───────────────────────────────────────────────────────────
   toJSON() {
     return { attivi: this.attivi, chiusi: this.chiusi, annunciati: this.annunciati, fatti: this.fatti, espInAttesa: this.espInAttesa,
-      spunti: this.spunti, frugate: this.frugate };
+      spunti: this.spunti };
   },
   fromJSON(d) {
     d = d || {};
@@ -874,6 +873,5 @@ const Incarichi = {
     this.fatti = Array.isArray(d.fatti) ? d.fatti : [];
     this.espInAttesa = +d.espInAttesa || 0;
     this.spunti = Array.isArray(d.spunti) ? d.spunti : [];
-    this.frugate = d.frugate && typeof d.frugate === 'object' ? d.frugate : {};
   },
 };

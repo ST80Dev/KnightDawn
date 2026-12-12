@@ -995,7 +995,45 @@ function riposo() {
   for (const [id, p] of Gr.ESITI) if (Math.abs((contiG[id] || 0) / 20000 - p) > 0.02) err('grotta', `${id}: frequenza ${((contiG[id] || 0) / 200).toFixed(1)} %`);
   const sp = Gr.esplora({ spunto: true });
   if (sp.esito !== 'spunto' || !(sp.oro > Pg.resti[1] - 2 && sp.oro >= Pg.spunto[0])) err('grotta', 'lo spunto non rende più del caso');
-  if (Gr.puo({ 7: 3 }, 7, 3 + Pg.attesa - 1) || !Gr.puo({ 7: 3 }, 7, 3 + Pg.attesa) || !Gr.puo({}, 7, 0)) err('grotta', 'attesa fra due esplorazioni sbagliata');
+  // Registro dei ristori (Events.ristori): ora canonica, giorno, giorni; la grotta frugata aspetta `attesa` giorni.
+  {
+    let N = 8; try { N = G('CALENDAR').PASSI_PER_GIORNO; } catch (e) { /* il calendario predefinito */ }
+    const salvo = Events.ristori;
+    Events.ristori = {};
+    Events.segnaRistoro('r', 10.2);
+    if (!Events.ristoroUsato('r', 'ora', 10.9) || Events.ristoroUsato('r', 'ora', 11)) err('ristori', 'ora canonica sbagliata');
+    const g0 = Math.floor(10.2 / N) * N;
+    if (!Events.ristoroUsato('r', 'giorno', g0 + N - 0.1) || Events.ristoroUsato('r', 'giorno', g0 + N)) err('ristori', 'giorno sbagliato');
+    Events.segnaRistoro('g', 3 * N);
+    if (!Events.ristoroUsato('g', Pg.attesa, (3 + Pg.attesa) * N - 0.5) || Events.ristoroUsato('g', Pg.attesa, (3 + Pg.attesa) * N)) err('grotta', 'attesa fra due esplorazioni sbagliata');
+    const salvati = JSON.parse(JSON.stringify(Events.toJSON())); Events.ristori = {}; Events.fromJSON(salvati);
+    if (Events.ristori.g !== 3 * N) err('ristori', 'il registro non si salva');
+    Events.ristori = salvo;
+  }
+  // Nessuna scelta gratuita che ridà Forza o Salute senza limite (decisione dell'utente, 12/12/2026): ogni scelta degli
+  // eventi alle porte (kind location, si ripetono) si gioca su un cavaliere stanco; se Forza o Salute salgono senza
+  // spendere oro, senza dormire (la notte è già una per notte) e senza lavorare (`ore`), deve avere un limite.
+  {
+    let provate = 0, limitate = 0;
+    for (const ev of Events.registry.filter(e => e.kind === 'location')) for (const o of ev.options || []) {
+      if (!o.effects || !o.effects.length || o.ore) continue;
+      const k0 = { forza: Knight.forza.cur, salute: Knight.salute.cur, oro: Knight.oro, zaino: Knight.zaino.slice() };
+      Knight.forza.cur = 40; Knight.salute.cur = 40; Knight.oro = 50;
+      let dormito = false;
+      try {
+        Events.applyEffects(o.effects.filter(e => typeof e === 'function' || (e.type !== 'combat' && e.type !== 'tempo')),
+          { luogo: { id: 'l1', tipo: 'borgo', partenza: false, x: 0, z: 0 }, dormi: () => { dormito = true; return ''; }, mangia: (f) => { Knight.forza.cur += f || 0; return ''; },
+            notizia: () => {}, prezzoNotte: () => 1, stimaSonno: () => '' });
+      } catch (e) { /* scelte che vogliono il motore 3D: si guardano solo gli effetti scritti (Events.tipoRistoro) */ }
+      const su = Knight.forza.cur > 40 || Knight.salute.cur > 40, gratis = Knight.oro >= 50;
+      Object.assign(Knight, { oro: k0.oro, zaino: k0.zaino }); Knight.forza.cur = k0.forza; Knight.salute.cur = k0.salute;
+      provate++;
+      if (!su || !gratis || dormito) continue;
+      if (Events.tipoRistoro(o)) limitate++;
+      else err('ristori', `${ev.id}: «${typeof o.text === 'function' ? 'scelta' : o.text}» ridà Forza o Salute gratis senza limite`);
+    }
+    console.log(`Ristori gratuiti: ${provate} scelte alle porte provate, ${limitate} limitate (una per ora canonica nel luogo, o al giorno)`);
+  }
   console.log(`Grotte: ${Object.entries(contiG).map(([k, n]) => `${k} ${(n / 200).toFixed(0)} %`).join(', ')}; spunto ${sp.oro} oro`);
 }
 
