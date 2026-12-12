@@ -5173,6 +5173,19 @@ Richiesta di STRADE-TERRENO (approvata dal cardine): fra le gambe dei tornanti r
   (più tratti ritracciati in un corridoio largo). Provato anche fattore 6: più ripido sulle mulattiere di 327914 (scartato).
   `VERSIONE_GENERATORE` `+svolta-parete-1`.
 
+## Guadi dritti (12/12/2026) — fatto, misurato, da provare
+
+Segnalazione (via ACQUE): al guado la strada di là era spostata di metri rispetto a quella di qua e la fila di pietre
+andava di sbieco. `guadiDritti` (strade.js, dopo `allargaTornanti`, prima del profilo): per ogni corsa di punti nell'acqua
+bassa (non un ponte) i punti da `STRADE.scena.guadoDritto` m prima a dopo l'acqua (25, poi 15, poi 10 m se la retta taglia
+acqua profonda; all'ultima comunque, e se l'acqua lì è troppo fonda il profilo ci mette un ponte) si rimettono su una retta,
+nello stesso numero (indici dei piazzali validi). Niente dove un tornante tocca il tratto.
+
+Misura su 30 semi (570549 e 1–29), tracciato fine completo: scarto del capo di là dalla retta della strada di qua (ultimi
+10 m prima dell'acqua, e dai due punti prima della rampa prolungati fino all'altro capo): oltre 2 m 3.082 → 131 guadi su
+~7.100–7.400 (42 % → 2 %), massimo 55,4 → 33,7 m. I rimasti sono tornanti che passano lo stesso ruscello dentro la curva
+(due attraversamenti in pochi metri: le strade ai capi non possono stare in retta) e strade fuse dopo (fondiConvergenti).
+
 ## Contado e luoghi lungo le strade (07/12/2026) — fatto, misurato, da provare
 
 Richiesta dell'utente: il mondo è troppo spoglio, dalla rocca al primo villaggio tre ore di cammino e in mezzo nulla.
@@ -6690,3 +6703,44 @@ Richiesta dell'utente (villaggi rustici): `js/3d/cortili3d.js`, chiamato da vill
 Misure. Node (seme 570549, 4 villaggi): mesh per villaggio 20–21 → 23–26, triangoli +4–15 mila (13–36 mila → 18–51
 mila), animali 11–30. Headless (swiftshader, 8 direzioni), main → ramo: villaggio 99967,37811 chiamate 128,9 → 132,0,
 triangoli 744 → 758 mila; partenza 146,6 → 146,9 e 618 → 620 mila; programmi +1 (animali) +1 (stoffa nei villaggi).
+
+## Due vie a scelta nel viaggio sulla Carta (12/12/2026) — fatto, da provare
+
+Richiesta dell'utente: anche da una strada verso un punto vicino a una strada, il percorso a volte tagliava dritto.
+Ora, scelta la meta, si calcolano e si disegnano due vie (`cercaPercorso`, `opzioni.modo`; costanti in `VIE`):
+- **Per le strade**: sul grafo dei tracciati delle strade (`grafoStrade`) dal vertice più vicino alla partenza a quello
+  più vicino alla meta; i due tratti d'accesso per i campi. Se la via non c'è o supera 2× la distanza + 1 km, si ripiega
+  sul percorso misto di prima (A* sulle celle, con le tratte in barca).
+- **Per i campi**: A* su una griglia fine (125 m, più larga nei viaggi lunghi: al più 500.000 nodi) attorno a partenza
+  e meta. Costo = lunghezza × bioma (campi aperti e strade pari; paludi ×1,6, boschi ×1,3) × (1 + (pendenza/0,25)²) +
+  salita. Oltre pendenza 0,6 non si passa, né fra due nodi né nel posto (ripidità a ±25 m); sulle strade sì. Acqua
+  più profonda di 0,9 m solo dove passa una strada (ponti); i guadi costano 400 m in più; il mare no. Poi la linea si
+  raddrizza dove il tratto dritto non costa più del 3 % in più. Senza via (isole) ripiega sul misto.
+- Tempo, km e Forza di ognuna con le regole di prima (`costiDelPercorso`); la salita dalla griglia fine.
+- Riquadro: le due vie con ore, km e Forza; un clic sceglie (● / ○) e la linea segue quella scelta, l'altra resta
+  disegnata sottile, grigio-blu a tratti lunghi (Carta e minimappa). La scelta resta per i viaggi dopo
+  (`localStorage` `kd.viaViaggio`). Se le due vie quasi coincidono (in media a meno di 80 m l'una dall'altra e tempi entro
+  il 6 %) se ne mostra una sola, con la nota «La via più comoda è la strada».
+- Grafo delle strade corretto: i punti in comune fra più tracciati (incroci a T) si tengono sempre; prima cadevano fra
+  due punti tenuti (uno ogni 20 m) e le strade che ci arrivavano restavano staccate (vale anche per il tracciato del
+  percorso misto).
+- Verifica in Node (semi 570549, 12345, 777; 27 coppie: luoghi a 4–20 km e punti di strada a 2–8 km): «per le strade»
+  scarto medio dal tracciato delle strade 0,1–0,4 m (massimo per viaggio 1–9 m), 2 ripieghi su 27 (giro oltre 2× + 1 km);
+  «per i campi» pendenza massima 0,49 sulla griglia del percorso e 0,59 campionando ogni 25 m (soglia 0,6). Tempi: per le
+  strade 1–45 ms, per i campi 8–106 ms; il grafo delle strade ≈1 s una volta per Carta, fatto al caricamento
+  (`preparaVie`). Browser: riquadro con le due vie, clic sull'altra via → linea, dettagli e scelta salvata cambiano;
+  nessun errore.
+## Vista dalle vette (12/12/2026, seconda segnalazione) — fatto, da provare
+
+Segnalato dall'utente: in cima a una montagna innevata vedeva nella Scena pianura, fiumi e lago a molti km, ma la Carta
+li lasciava in nebbia. Cause e correzioni:
+- **La vista nella Scena non partiva mai**: la prima volta l'ultima vista valeva NaN e `hypot(NaN) >= 200` è falso; lo
+  scorto veniva solo dal cammino sulla Carta e dal ricalcolo dal percorso. Ora la prima vista parte subito, poi ogni
+  200 m, salendo di 25 m, o fermandosi 1,5 s a 20 m dall'ultima (`aggiornaConoscenza`); di notte si riprova dopo.
+- **Raggio**: al più 30 km (prima 15), 1 km ogni 25 m sopra i dintorni (prima 50), misurati su tre anelli (2, 5 e 10 km:
+  una vetta domina anche la pianura lontana, non solo i suoi pendii). La foschia del giorno (40–150 km) non limitava.
+- **Raggi più fitti** nelle viste lunghe (uno ogni 400 m al bordo: 472 raggi a 30 km), senza spicchi vuoti.
+- `VISTA.VERSIONE` 3: le Storie già iniziate rifanno lo scorto dal percorso salvato.
+- Misure: Node, seme 570549, vetta a 79500,52500 (4148 m, 3300 m sopra i dintorni, mare e laghi entro 20 km): scorti 500 →
+  1980 km², acqua 57 → 301 km², pianura sotto i 500 m 346 → 1610 km²; 32 ms per vista, divisi in 16 fotogrammi. Browser:
+  cavaliere fermo sulla vetta → la vista parte da sola, 1980 km², nessun errore.
