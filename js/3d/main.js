@@ -2269,6 +2269,7 @@ const DIREZIONI = ['a nord', 'a nord-est', 'a est', 'a sud-est', 'a sud', 'a sud
 function aggiornaAvvisi(dt) {
   if (!avvisi || (_tAvvisi += dt) < 1) return;
   _tAvvisi = 0;
+  assicuraVoci();                                // varietà: il pescaggio col seme di questa partita (prima di bandi e consigli)
   knight?.abito(abitoPerRango(rangoDaVedere()));   // l'abito cambia solo quando cambia il livello
   aggiornaLivrea();                              // colori e stemma: solo quando cambiano signore, insegne o Onore
   iniziaPolitica();                              // G3: ciò che il garzone sa di chi comanda dove (una volta)
