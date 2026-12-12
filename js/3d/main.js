@@ -209,6 +209,7 @@ const TONI = {
   neutro: [THREE.NeutralToneMapping, 1.0], no: [THREE.NoToneMapping, 1.0],
 };
 [renderer.toneMapping, renderer.toneMappingExposure] = TONI[PARAMETRI.get('tono')] || TONI.aces;
+if (Number(PARAMETRI.get('esposizione')) > 0) renderer.toneMappingExposure = Number(PARAMETRI.get('esposizione'));   // prove
 const profilatore = creaProfilatore(renderer);   // tempi GPU/CPU (docs/PRESTAZIONI.md, passo 1)
 renderer.setSize(window.innerWidth, window.innerHeight);
 
