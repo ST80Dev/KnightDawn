@@ -6651,3 +6651,42 @@ Richiesta dell'utente («il mondo è troppo spoglio»; il villaggio accanto alla
 - `VERSIONE_GENERATORE` +`paesi-servizi-2`. `tools/verifica_edifici.js --paesi` conta paesi senza osteria, con meno di
   due porte oltre l'osteria, porte senza risposta, sovrapposizioni e porte murate: 0 sui semi provati (9 dei 30;
   per scelta dell'utente niente giro completo).
+
+## Vista da lontano rifatta (12/12/2026) — fatto, da provare
+
+Segnalato dall'utente: dopo qualche km di strada la Carta mostrava solo una striscia stretta, mentre di persona si
+vedevano la pianura e le montagne. Causa: nella linea di vista (`vistaDallAltura`, `js/mondo/viaggio.js`) ogni campione
+copriva col rilievo più 6 m di chiome, anche in pianura. Dall'occhio a 1,8 m l'orizzonte si chiudeva dopo poche centinaia di metri.
+- Due livelli, come chiesto: «scorto» (visto da lontano: solo il terreno, sfumato, senza luoghi né strade; disegno di
+  G2 passo 5, invariato) e «conosciuto» (entro 250 m dal percorso, notizie, incarichi; invariato).
+- Vista nuova: copre solo il rilievo; il punto guardato conta con 6 m di chiome o case; raggio 4 km + 1 km ogni 50 m
+  sopra i dintorni (al più 15 km e la foschia del giorno); oltre il raggio si vedono i rilievi che si alzano abbastanza
+  sopra l'occhio (1 km in più ogni 20 m), così le montagne alte da più lontano. Le creste coprono ciò che sta dietro.
+- Coda delle viste (al più 64 punti): in cammino sulla Carta nessuna vista si perde perché un'altra è in corso.
+- Storie già iniziate: `Conoscenza.vista` (salvata) dice con quale versione della vista è fatto lo scorto; se è vecchia
+  (`VISTA.VERSIONE`), lo scorto si rifà dalle celle percorse, un punto ogni 1,5 km (al più 400), a fotogrammi.
+- Misure. Node, seme 570549, rilievo fine, da cinque punti di pianura: 11–165 km² scorti per vista (prima 6–14). Dalla
+  partenza (altopiano a 1070 m) 48 km²: il bordo del pianoro copre il fondovalle, il resto si scopre affacciandosi.
+  Browser: un cammino di 12 km rifatto da una Storia vecchia → 9 viste, 306 km² scorti (6 km² percorsi), 19 s di
+  sottofondo headless; 3–9 ms per vista in Node, divisi in 6 fotogrammi.
+- Non fatto: grandi fiumi e laghi disegnati a sé nello scorto (oggi solo i colori del paesaggio per km).
+
+## Cortili dei villaggi: oggetti, erba alta, animali (12/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente (villaggi rustici): `js/3d/cortili3d.js`, chiamato da villaggio3d.js prima di chiudere il kit.
+- **Oggetti** nel kit degli edifici (fusi nelle sue mesh per materiale: nessuna chiamata, una in più per la stoffa):
+  lungo i muri cataste, botti, sacchi, ceppo con l'ascia e i ciocchi, panche, panni stesi; nei cortili pollaio (uno per
+  cortile), carretto, letamaio, abbeveratoio, e fuori dai cortili recintati anche pagliaio e tettoia degli attrezzi.
+  Abbeveratoi e letamai entrano nei `pozzi` del suolo vivo (fango attorno, #596).
+- **Erba alta e ortiche** (coni sottili nel materiale 'verde' del kit) al piede dei muri e nei cantoni.
+- **Animali**: galline attorno ai pollai (3–7), maiali e capre nei cortili, a volte un cane; una InstancedMesh per specie e
+  per villaggio (≤ 4 chiamate), mostrate entro 150 m; movimento minimo nello shader (testa che becca o si abbassa, coda
+  del cane), con il tempo da `aggiornaCortili` nel loop di main.js.
+- **Punti**: dentro i cortili recintati di EDIFICI (#597: lungo i lati chiusi, i 4 cantoni, il mezzo), per le case senza
+  cortile lungo retro e fianchi (`postiDaiLotti`). Ogni oggetto controlla lo spazio libero (case, aie, vie, piazza) e gli
+  altri oggetti già messi.
+- **Alberi da frutto nei cortili**: già da `alberiDentroMura` (i cortili sono spazio libero per `liberoAlberi`).
+
+Misure. Node (seme 570549, 4 villaggi): mesh per villaggio 20–21 → 23–26, triangoli +4–15 mila (13–36 mila → 18–51
+mila), animali 11–30. Headless (swiftshader, 8 direzioni), main → ramo: villaggio 99967,37811 chiamate 128,9 → 132,0,
+triangoli 744 → 758 mila; partenza 146,6 → 146,9 e 618 → 620 mila; programmi +1 (animali) +1 (stoffa nei villaggi).
