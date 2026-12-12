@@ -59,7 +59,8 @@ export const CICLO = {
     alonCrepuscolo: new THREE.Color('#ff8a40'),   // fascia calda sopra l'orizzonte, dalla parte del sole (prima '#f0a060')
     discoLuna: new THREE.Color('#e4e8ee'),
     soleGiorno: new THREE.Color('#ffe8c4'), soleBasso: new THREE.Color('#ff9a52'),   // prima '#fff0d4' e '#ffb070'
-    emisferaCieloGiorno: new THREE.Color('#cadcf0'),                                 // prima '#dce8ec' emisferaCieloNotte: new THREE.Color('#5a6c94'),
+    emisferaCieloGiorno: new THREE.Color('#cadcf0'),                                 // prima '#dce8ec'
+    emisferaCieloNotte: new THREE.Color('#5a6c94'),
     emisferaTerraGiorno: new THREE.Color('#8a7550'), emisferaTerraNotte: new THREE.Color('#363330'),
   },
 };
