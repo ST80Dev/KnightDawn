@@ -2577,7 +2577,7 @@ export function* createRoccaAPezzi(suolo, luogo, ox, oz, clima = 'temperato', am
         nx: ux * giardinoFatto.varco.fu - uz * giardinoFatto.varco.fv, nz: uz * giardinoFatto.varco.fu + ux * giardinoFatto.varco.fv } },
     sorgenti: edificiRocca.sorgenti,
     stendardi: stendardiNelBlocco(stendardiL, X, Z, ux, uz),   // G3 passo 2 (creaStendardi)
-    misure: {
+    misure: { lanterneAlte: edificiRocca.misure.lanterneAlte, lanterneSenzaGronda: edificiRocca.misure.lanterneSenzaGronda,
       ingombri, piante: edificiRocca.misure.piante, oggetti: oggettiMura + edificiRocca.misure.chiamate + piedeMura.chiamate + (cavalliCortile.length ? 1 : 0), cortile: misureCortile, merli: merli.length, edifici: edificiRocca.edifici.length,
       triangoli: triMura + edificiRocca.misure.triangoli + piedeMura.triangoli, piede: piedeMura.piante, corte: [...corteFatta].sort().join(','),
     },

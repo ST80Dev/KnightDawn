@@ -21,7 +21,7 @@ import { SEGNI, segnoDiEdificio } from './interfaccia.js';
 import {
   disegnaRilievo, coloreNaturale, segnoSito, tinta, LUCE, LAGO, MARE_BASSO, MARE_FONDO, COLORE_FIUME,
   COLORE_STRADA, COLORE_SENTIERO, STILE_STRADE, STRADE_ZOOM, COLORE_CAVALIERE, CLASSI_ROCCA, TIPI_LUOGO,
-  mascheraNebbia, disegnaNebbia, disegnaScorto, piantaLuogo, disegnaPercorso, disegnaAggancio, disegnaTappe, metaVicina, AGGANCIO_PX, acquaNelPunto,
+  mascheraNebbia, disegnaNebbia, disegnaScorto, piantaLuogo, disegnaPercorso, disegnaPercorsoAlt, disegnaAggancio, disegnaTappe, metaVicina, AGGANCIO_PX, acquaNelPunto,
 } from './cartaVista.js';
 
 export const MINIMAPPA = {
@@ -581,6 +581,7 @@ export function creaMinimappa(contenitore, opzioni) {
     }
     // Viaggio (G2): il percorso proposto e la meta agganciata.
     percorsoVisto = opzioni.percorso?.() ?? null;
+    disegnaPercorsoAlt(ctx, opzioni.percorsoAlt?.(), P, dpr);   // l'altra via, sotto
     disegnaPercorso(ctx, percorsoVisto, P, dpr);
     disegnaTappe(ctx, opzioni.tappe?.(), P, dpr);
     // Le mete degli incarichi in corso (segnalazione dell'utente, 12/12/2026): il rombo dorato della pianta; fuori dalla

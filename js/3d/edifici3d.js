@@ -77,7 +77,8 @@ const TETTI = {
 };
 const COPERTURE = {
   borgo:    { coppi: 0.25, scandole: 0.35, lastre: 0.25, paglia: 0.15 },
-  campagna: { coppi: 0.08, scandole: 0.25, lastre: 0.12, paglia: 0.55 },
+  // villaggi, frazioni e casali in paglia, qualche tetto di scandole; lastre solo in borghi e rocche (utente, 12/12/2026)
+  campagna: { coppi: 0, scandole: 0.12, lastre: 0, paglia: 0.88 },
   rocca:    { coppi: 0.3, scandole: 0.25, lastre: 0.45, paglia: 0 },
 };
 /**
@@ -126,14 +127,17 @@ export const LUCI = {
   // arancio cupo e un ambra calda secondo la finestra, più chiare in basso al centro (il fuoco, la candela) e scure ai
   // bordi, con un tremolio lento; forza più bassa.
   finestra: [1.0, 0.52, 0.18], finestraCupa: [0.78, 0.3, 0.08], forzaFinestra: 0.55,
-  torcia: { colore: '#ff9a40', intensita: 14, distanza: 14, alone: 2.2, altezza: 2.4 },
+  torcia: { colore: '#ff9a40', intensita: 18, distanza: 19, alone: 3.0, altezza: 2.4 },
   forgia: { colore: '#ff6a20', intensita: 22, distanza: 12 },
   // Lanterna alla porta di ogni casa (richiesta dell'utente, 12/12/2026: di notte i muri non si vedevano): fiamma e
   // alone come le torce, un chiarore caldo sul muro e a terra (`chiarore`, m), e una sorgente per le luci vicine.
-  lanterna: { colore: '#ffb060', intensita: 9, distanza: 11, altezza: 2.25 },
-  chiarore: { largo: 5.2, sotto: 2.4, sopra: 1.4, terra: 4.2, forza: 0.55, colore: '#ffa24a' },
+  // fiamma a `fiamma` m dal suolo davanti alla porta, a `scosta` m dallo stipite; tutta (fino a `cima` m sopra la staffa)
+  // sotto la gronda di quell'edificio meno `gronda` m, altrimenti su un paletto accanto alla porta (collaudo, 12/12/2026)
+  lanterna: { colore: '#ffb060', intensita: 14, distanza: 17, fiamma: 2.0, scosta: 0.6, cima: 0.95, gronda: 0.3 },
+  // borgo buio con pozze di luce calda (collaudo, 12/12/2026): chiarore ~1,7× più largo e più forte, muri appena schiariti
+  chiarore: { largo: 8.5, sotto: 2.4, sopra: 2.6, terra: 7, forza: 0.8, colore: '#ffa24a' },
   // Di notte nei luoghi abitati i muri prendono un poco di luce propria (× emissiva di giorno, a buio pieno).
-  muriNotte: 2.2,
+  muriNotte: 1.4,
 };
 /** Quota di finestre accese secondo l'ora (0–24): sera la metà, notte fonda poche, all'alba qualcuna. */
 export function quotaFinestre(ora) {
@@ -1037,7 +1041,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     vitaAllaPorta(r, [u, v], [fu, fv], tipo);
     if (r.altaPorta && abitato) {                       // lanterna accanto alla porta, dal lato senza botti e cataste
       const lt = (r.occupato ? -r.occupato : 1) * 0.95;
-      torcia(u + r.s[0] * lt + fu * (r.b + 0.02), v + r.s[1] * lt + fv * (r.b + 0.02), (r.soglia ?? r.pavimento) + LUCI.lanterna.altezza, fu, fv, LUCI.lanterna);
+      lanternaPorta([u, v], r.s, [fu, fv], r.b, r.soglia ?? r.pavimento, r.gronda, (tipo === 'bottega' ? 1.1 : 0.55) * Math.sign(lt), LUCI.lanterna, r.a);
     }
     case_++;
     return r;
@@ -1901,6 +1905,50 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   }
 
   /**
+   * Recinto del cortile di una casa dei villaggi (js/mondo/villaggi.js, lotti[].cortile): rettangolo { c, s, f, a, b }
+   * chiuso su tre lati (il quarto, `casa` 0–3, è il muro della casa) da staccionata, siepe o muretto a secco, con un varco
+   * di 1,3 m sul lato `varco`. Lati: 0 = −b, 1 = +a, 2 = +b, 3 = −a. Ogni tratto segue il terreno.
+   */
+  function recintoCortile({ c, s, f, a, b }, tipo, casa, varco) {
+    const giro = [[-a, -b], [a, -b], [a, b], [-a, b]], Q = (t, d) => [c[0] + s[0] * t + f[0] * d, c[1] + s[1] * t + f[1] * d];
+    const alto = { staccionata: 1.0, siepe: 1.1, muretto: 0.72 }[tipo] ?? 1;
+    for (let k = 0; k < 4; k++) {
+      if (k === casa) continue;
+      const [t0, d0] = giro[k], [t1, d1] = giro[(k + 1) % 4], L = Math.hypot(t1 - t0, d1 - d0);
+      // tratti del lato, saltando il varco al centro
+      const pezzi = k === varco && L > 2.4 ? [[0, (L - 1.3) / 2], [(L + 1.3) / 2, L]] : [[0, L]];
+      for (const [l0, l1] of pezzi) {
+        const A = Q(t0 + (t1 - t0) * l0 / L, d0 + (d1 - d0) * l0 / L), B = Q(t0 + (t1 - t0) * l1 / L, d0 + (d1 - d0) * l1 / L);
+        const du = (B[0] - A[0]) / (l1 - l0), dv = (B[1] - A[1]) / (l1 - l0), n = [-dv, du];
+        const passo = tipo === 'staccionata' ? 2 : tipo === 'siepe' ? 1.2 : 0.9, np = Math.max(1, Math.round((l1 - l0) / passo));
+        for (let i = 0; i < np; i++) {
+          const P0 = [A[0] + (B[0] - A[0]) * i / np, A[1] + (B[1] - A[1]) * i / np], P1 = [A[0] + (B[0] - A[0]) * (i + 1) / np, A[1] + (B[1] - A[1]) * (i + 1) / np];
+          const h0 = terreno(...P0), h1 = terreno(...P1), m = [(P0[0] + P1[0]) / 2, (P0[1] + P1[1]) / 2], l = Math.hypot(P1[0] - P0[0], P1[1] - P0[1]);
+          const top = (y) => [h0 + y, h1 + y, h1 + y, h0 + y];
+          if (tipo === 'staccionata') {
+            const Rp = rett(P0, [du, dv], n, 0.055, 0.055);
+            parti.legno.push(prisma(q4(Rp), q4(Rp), h0 - 0.3, h0 + alto * (0.92 + rnd() * 0.12)));
+            for (const y of [0.42, 0.82]) {
+              const Rt = rett(m, [du, dv], n, l / 2 + 0.05, 0.03);
+              parti.legno.push(segna(prisma(q4(Rt), q4(Rt), Math.min(h0, h1) + y - 0.04, top(y + 0.04)), { tinta: [1.25, 1.15, 1.0] }));
+            }
+            if (i === np - 1) { const Rq = rett(P1, [du, dv], n, 0.055, 0.055); parti.legno.push(prisma(q4(Rq), q4(Rq), h1 - 0.3, h1 + alto)); }
+          } else if (tipo === 'siepe') {
+            const hh = alto * (0.8 + rnd() * 0.35), Rs = rett([m[0] + n[0] * (rnd() - 0.5) * 0.12, m[1] + n[1] * (rnd() - 0.5) * 0.12], [du, dv], n, l / 2 + 0.12, 0.3 + rnd() * 0.12);
+            parti.verde.push(segna(prisma(q4(Rs), q4(Rs), Math.min(h0, h1) - 0.15, top(hh)), { tinta: [0.7 + rnd() * 0.2, 0.85 + rnd() * 0.2, 0.62 + rnd() * 0.15] }));
+          } else {
+            const hh = alto * (0.82 + rnd() * 0.3), Rm = rett(m, [du, dv], n, l / 2 + 0.03, 0.22 + rnd() * 0.04);
+            const Rj = Rm.map(([u, v]) => [u + (rnd() - 0.5) * 0.08, v + (rnd() - 0.5) * 0.08]);
+            parti.pietra.push(segna(prisma(q4(Rj), q4(Rj), Math.min(h0, h1) - 0.2, top(hh)), { tinta: [0.92 + rnd() * 0.1, 0.9 + rnd() * 0.1, 0.86 + rnd() * 0.1] }));
+          }
+        }
+        const mm = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], hm = Math.max(terreno(...A), terreno(...B), terreno(...mm));
+        scatole.push({ cu: mm[0], cv: mm[1], au: du, av: dv, hl: (l1 - l0) / 2, hw: tipo === 'staccionata' ? 0.1 : 0.32, cima: hm + alto });
+      }
+    }
+  }
+
+  /**
    * Edificio nominato (EDIFICI). Restituisce le misure occupate (largo, fondo con gli annessi) per i lotti.
    */
   const edificio = conId(edificioDentro);
@@ -2006,9 +2054,8 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     }
     // Torce alla porta di taverna e stalla; il fabbro ha la forgia (luce bassa e rossa dalla porta).
     if (tipo === 'taverna' || tipo === 'stalla' || tipo === 'cappella' || tipo === 'salaArmi' || tipo === 'caserma') {
-      const t = (tipo === 'stalla' ? 1.8 : 1.1);
-      torcia(u + s[0] * t + f[0] * (E.fondo / 2 + 0.02), v + s[1] * t + f[1] * (E.fondo / 2 + 0.02), (r.pavimento ?? terreno(u, v)) + LUCI.torcia.altezza, fu, fv,
-        tipo === 'cappella' || tipo === 'salaArmi' || tipo === 'caserma' ? null : LUCI.torcia);
+      lanternaPorta(c, s, f, E.fondo / 2, r.soglia ?? r.pavimento ?? terreno(u, v), r.gronda, tipo === 'stalla' ? 1.2 : 0.55,
+        tipo === 'cappella' || tipo === 'salaArmi' || tipo === 'caserma' ? null : LUCI.torcia, E.largo / 2);
     }
     if (tipo === 'fabbro') sorgenti.push({ u: u + f[0] * (E.fondo / 2 + 0.8), v: v + f[1] * (E.fondo / 2 + 0.8), y: (r.pavimento ?? terreno(u, v)) + 1.2, ...LUCI.forgia });
     if (tipo === 'taverna') {                           // insegna a bandiera sulla facciata
@@ -2119,15 +2166,40 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     return { pavimento: pav, gronda: pav + 1, colmo: pav + 2.7 };
   }
 
+  /**
+   * Lanterna (o torcia) accanto alla porta al centro della facciata (c centro dell'edificio, s, f, b mezza profondità):
+   * `mezza` = mezza luce della porta (con segno: il lato), a LUCI.lanterna.scosta m dallo stipite; fiamma a
+   * LUCI.lanterna.fiamma m sopra `base` (la soglia). Se non sta sotto la gronda meno LUCI.lanterna.gronda, su un paletto.
+   */
+  let lanterneAlte = 0, lanterneSenzaGronda = 0;
+  function lanternaPorta(c, s, f, b, base, gronda, mezza, luce, a = null) {
+    const LT = LUCI.lanterna, t = Math.sign(mezza || 1) * (Math.abs(mezza) + LT.scosta), y = base + LT.fiamma - 0.75;
+    const mu = c[0] + s[0] * t + f[0] * (b + 0.02), mv = c[1] + s[1] * t + f[1] * (b + 0.02);
+    // il chiarore sul muro resta dentro la facciata (lungo s, rispetto alla lanterna; s del chiarore = [-fv, fu])
+    const sg = s[0] * -f[1] + s[1] * f[0] >= 0 ? 1 : -1, lim = a == null ? null : [sg > 0 ? -a - t : -(a - t), sg > 0 ? a - t : a + t];
+    if (gronda == null) lanterneSenzaGronda++;
+    if (gronda == null || y + LT.cima <= gronda - LT.gronda) { torcia(mu, mv, y, f[0], f[1], luce, gronda, lim); return; }
+    // gronda troppo bassa (tettoie, capanne): paletto davanti alla facciata, accanto alla porta
+    const pu = mu + f[0] * 0.75 + s[0] * Math.sign(t) * 0.2, pv = mv + f[1] * 0.75 + s[1] * Math.sign(t) * 0.2, h0 = terreno(pu, pv);
+    const Rp = rett([pu, pv], s, f, 0.06, 0.06), cima = base + LT.fiamma - 0.22;
+    parti.legno.push(prisma(q4(Rp), q4(Rp), h0 - 0.25, cima));
+    const Rb = rett([pu + f[0] * 0.12, pv + f[1] * 0.12], s, f, 0.04, 0.16);
+    parti.legno.push(prisma(q4(Rb), q4(Rb), cima - 0.06, cima));
+    torce.push({ u: pu + f[0] * 0.25, v: pv + f[1] * 0.25, y: cima + 0.2, mu, mv, fu: f[0], fv: f[1], lim });
+    if (luce) sorgenti.push({ u: pu + f[0] * 0.8, v: pv + f[1] * 0.8, y: cima + 0.4, ...luce });
+    scatole.push({ cu: pu, cv: pv, au: s[0], av: s[1], hl: 0.12, hw: 0.12 });
+  }
+
   /** Torcia a muro (staffa e manico uniti nel legno; fiamma e alone in chiudi()), rivolta verso f; con `luce` una sorgente. */
-  function torcia(u, v, y, fu, fv, luce = LUCI.torcia) {
+  function torcia(u, v, y, fu, fv, luce = LUCI.torcia, gronda = null, lim = null) {
+    if (gronda != null && y + LUCI.lanterna.cima > gronda - LUCI.lanterna.gronda) lanterneAlte++;
     const f = [fu, fv], s = [-fv, fu];
     const Rs = rett([u + fu * 0.2, v + fv * 0.2], s, f, 0.05, 0.2);
     parti.legno.push(prisma(q4(Rs), q4(Rs), y - 0.05, y + 0.05));
     const Rm = rett([u + fu * 0.35, v + fv * 0.35], s, f, 0.04, 0.04);
     parti.legno.push(prisma(q4(Rm), q4(Rm), y, y + 0.6));
     const fx = u + fu * 0.38, fz = v + fv * 0.38;
-    torce.push({ u: fx, v: fz, y: y + 0.75, mu: u, mv: v, fu, fv });
+    torce.push({ u: fx, v: fz, y: y + 0.75, mu: u, mv: v, fu, fv, lim });
     if (luce) sorgenti.push({ u: u + fu * 1.2, v: v + fv * 1.2, y: y + 0.9, ...luce });
   }
 
@@ -2492,11 +2564,12 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       object.add(fiamme, aloni);
       // Chiarore: un riquadro additivo sul muro attorno a ogni torcia e uno a terra davanti, una chiamata per il kit.
       const CH = LUCI.chiarore, cp = [], cuv = [];
-      const quad = (a, b, c, d) => { cp.push(...a, ...b, ...c, ...a, ...c, ...d); cuv.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1); };
+      const quad = (a, b, c, d, u0 = 0, u1 = 1) => { cp.push(...a, ...b, ...c, ...a, ...c, ...d); cuv.push(u0, 0, u1, 0, u1, 1, u0, 0, u1, 1, u0, 1); };
       for (const t of torce) {
         const s2 = [-t.fv, t.fu], w = CH.largo / 2, y0 = t.y - 0.75 - CH.sotto, y1 = t.y - 0.75 + CH.sopra;
         const pt = (i, j, y) => [X(t.mu + s2[0] * i + t.fu * j, t.mv + s2[1] * i + t.fv * j), y, Z(t.mu + s2[0] * i + t.fu * j, t.mv + s2[1] * i + t.fv * j)];
-        quad(pt(-w, 0.07, y0), pt(w, 0.07, y0), pt(w, 0.07, y1), pt(-w, 0.07, y1));
+        const w0 = Math.max(-w, t.lim?.[0] ?? -w), w1 = Math.min(w, t.lim?.[1] ?? w);   // dentro la facciata
+        if (w1 - w0 > 0.5) quad(pt(w0, 0.07, y0), pt(w1, 0.07, y0), pt(w1, 0.07, y1), pt(w0, 0.07, y1), (w0 + w) / (2 * w), (w1 + w) / (2 * w));
         const gy = (i, j) => terreno(t.mu + s2[0] * i + t.fu * j, t.mv + s2[1] * i + t.fv * j) + 0.06;
         const T = CH.terra;
         quad(pt(-w, 0.1, gy(-w, 0.1)), pt(w, 0.1, gy(w, 0.1)), pt(w, T, gy(w, T)), pt(-w, T, gy(-w, T)));
@@ -2570,7 +2643,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       if (dist > distaccoMax) distaccoMax = dist;
       if (d.yV) { const dv = d.yV - q; if (dv > 0.4) porteAlteV++; if (dv > distaccoMaxV) distaccoMaxV = dv; }
     }
-    return { object, solidi, scatole, rampe, edifici, posti, sorgenti, aggiornaLuci, misure: { piante, case: case_, edifici: edifici.length, istanze, zone: zone.size, chiamate, triangoli, porteAlte, distacco: +distaccoMax.toFixed(2), porteAlteV, distaccoV: +distaccoMaxV.toFixed(2), fianchiMura } };
+    return { object, solidi, scatole, rampe, edifici, posti, sorgenti, aggiornaLuci, misure: { piante, case: case_, edifici: edifici.length, istanze, zone: zone.size, chiamate, triangoli, porteAlte, lanterneAlte, lanterneSenzaGronda, distacco: +distaccoMax.toFixed(2), porteAlteV, distaccoV: +distaccoMaxV.toFixed(2), fianchiMura } };
   }
 
   const chiudi = () => completaPezzi(chiudiAPezzi());
@@ -2588,7 +2661,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     const du = u - P.c[0], dv = v - P.c[1], df = du * P.f[0] + dv * P.f[1];
     return Math.abs(du * P.s[0] + dv * P.s[1]) < P.a + r && df > -P.b - r && df < P.b + 2.5 + r;
   });
-  return { piante, rampe, riserva, prenota, casa, edificio, pozzo, banco, loggia, corpo, giardino, orto, chiudi, chiudiAPezzi, rnd, rett, pagliaio, catasta, botte, torcia,
+  return { piante, rampe, riserva, prenota, recintoCortile, casa, edificio, pozzo, banco, loggia, corpo, giardino, orto, chiudi, chiudiAPezzi, rnd, rett, pagliaio, catasta, botte, torcia,
     croce, vela, panca, tettoia, aggiungi, ostacolo, dettaglio, sagoma, P, q4, abbeveratoio, incudine, forno };
 }
 

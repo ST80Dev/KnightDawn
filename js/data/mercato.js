@@ -127,7 +127,7 @@ const MERCATO = {
       '«{Sotto questa loggia|Qui sotto} si è giudicato {un ladro di pecore|un mercante che pesava male} {il mese scorso|l\'altro ieri}. {Multa salata|Gogna per tre giorni}.»',
       '«{Il notaio|Lo scrivano} scrive anche lettere, per chi non sa{, a una moneta la pagina|. Costa meno di un corriere}.»',
       '«{Il signore {signore}|Il castellano} viene qui a sentire le liti {una volta al mese|il giorno di festa}. {Porta pazienza, non sentenze|Dà ragione a chi ha più amici}.»',
-      '«Un mercante di {luogo} vuole {grano|lana|cavalli} {per la prossima luna|entro l\'estate}. {Chi ne ha, si faccia avanti|Paga bene, dice}.»'],
+      '«Un mercante di {luogo} {ha comprato tutta la lana|si è preso il grano migliore} {della stagione|del contado}. {I nostri sono furiosi|Bravo lui}.»'],
     // Per ora del giorno (indice canonico: 0–1 mattina, 2–3 mezzogiorno, 4 sera).
     ora: {
       mattina: ['«Presto, {cavaliere|signore}: la roba buona va via {con la prima luce|prima che il sole scaldi}.»', '«A quest\'ora i prezzi sono alti: {la gente ha ancora i soldi|si vende prima di contrattare}.»',

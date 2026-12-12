@@ -6,7 +6,7 @@ import { generaCarta, VERSIONE_GENERATORE } from './carta.js';
 import { verificaFiumi, verificaPanorami, verificaVarieta, verificaLuoghi, verificaAccessi } from './verifica.js';
 import { aggiungiLuoghi } from './luoghi.js';
 import { aggiungiStrade, precalcolaStrade, aggiungiTraghetti } from './strade.js';
-import { grigliaMondo, fiumiFini, terrenoBase } from './scena.js';
+import { grigliaMondo, fiumiFini, terrenoBase, verificaPonti } from './scena.js';
 import { aggiungiSiti, completaSiti, verificaSiti, luoghiLungoStrade } from './siti.js';
 import { pianteVillaggi } from './villaggi.js';
 import { caricaRegione, generaCartaReale, VERSIONE_REALE } from './reale.js';
@@ -62,7 +62,7 @@ async function generaQui(seme, avanzamento, regione = null) {
   carta.statistiche.msTerrenoBase = carta.terrenoBase.ms;   // prima di liberarlo: serve al conto delle fasi
   carta.terrenoBase = null;                         // servito a strade e griglia: 25 MB da liberare
   carta.verifiche = { fiumi: verificaFiumi(carta), panorami: verificaPanorami(carta), varieta: verificaVarieta(carta),
-    luoghi: verificaLuoghi(carta), siti: verificaSiti(carta), accessi: verificaAccessi(carta) };
+    luoghi: verificaLuoghi(carta), siti: verificaSiti(carta), accessi: verificaAccessi(carta), ponti: verificaPonti(carta) };
   carta.daCache = false;
   return carta;
 }

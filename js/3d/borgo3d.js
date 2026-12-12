@@ -1378,7 +1378,7 @@ export function* createBorgoAPezzi(suolo, luogo, ox, oz, rocca, clima = 'tempera
       piante: edificiBorgo.misure.piante, strade: strade.length, torri, merli: merli.length, oggetti: oggettiMura + edificiBorgo.misure.chiamate + piedeMura.chiamate,
       triangoli: triMura + edificiBorgo.misure.triangoli + piedeMura.triangoli, piede: piedeMura.piante, case: edificiBorgo.misure.case,
       edifici: edificiBorgo.edifici.length, zone: edificiBorgo.misure.zone,
-      porteAlte: edificiBorgo.misure.porteAlte, distacco: edificiBorgo.misure.distacco,
+      porteAlte: edificiBorgo.misure.porteAlte, lanterneAlte: edificiBorgo.misure.lanterneAlte, lanterneSenzaGronda: edificiBorgo.misure.lanterneSenzaGronda, distacco: edificiBorgo.misure.distacco,
       porteAlteV: edificiBorgo.misure.porteAlteV, distaccoV: edificiBorgo.misure.distaccoV,
       caseMura, fianchiMura: edificiBorgo.misure.fianchiMura,   // case col retro (addossate, a una falda) o un fianco entro MURA_ADDOSSA m dal muro
     },
