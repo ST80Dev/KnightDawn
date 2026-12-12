@@ -117,9 +117,18 @@ export const DETTAGLIO = { lontano: 160, zona: 60 };
 // Luci notturne (M7, passo 7): finestre accese (emissive, quota secondo l'ora), torce a muro (fiamme a istanze e
 // aloni in un solo oggetto per kit) e sorgenti per le PointLight più vicine al cavaliere (main.js).
 export const LUCI = {
-  finestra: [1.0, 0.52, 0.18], forzaFinestra: 0.9,
+  // Finestre accese (collaudo dell'utente, 12/12/2026: «troppo uniformi e chiare, sembrano luci elettriche»): fra un
+  // arancio cupo e un ambra calda secondo la finestra, più chiare in basso al centro (il fuoco, la candela) e scure ai
+  // bordi, con un tremolio lento; forza più bassa.
+  finestra: [1.0, 0.52, 0.18], finestraCupa: [0.78, 0.3, 0.08], forzaFinestra: 0.55,
   torcia: { colore: '#ff9a40', intensita: 14, distanza: 14, alone: 2.2, altezza: 2.4 },
   forgia: { colore: '#ff6a20', intensita: 22, distanza: 12 },
+  // Lanterna alla porta di ogni casa (richiesta dell'utente, 12/12/2026: di notte i muri non si vedevano): fiamma e
+  // alone come le torce, un chiarore caldo sul muro e a terra (`chiarore`, m), e una sorgente per le luci vicine.
+  lanterna: { colore: '#ffb060', intensita: 9, distanza: 11, altezza: 2.25 },
+  chiarore: { largo: 5.2, sotto: 2.4, sopra: 1.4, terra: 4.2, forza: 0.55, colore: '#ffa24a' },
+  // Di notte nei luoghi abitati i muri prendono un poco di luce propria (× emissiva di giorno, a buio pieno).
+  muriNotte: 2.2,
 };
 /** Quota di finestre accese secondo l'ora (0–24): sera la metà, notte fonda poche, all'alba qualcuna. */
 export function quotaFinestre(ora) {
@@ -502,18 +511,26 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   };
   // Finestre accese: colore per istanza r = soglia (0–1); accesa se r < uQuota, quando è buio (uAccese).
   // Il colore per istanza non tinge la finestra (via color_fragment); nel frammento r187 lo segnala USE_COLOR.
-  const uLuci = { uAccese: { value: 0 }, uQuota: { value: 0 } };
+  const uLuci = { uAccese: { value: 0 }, uQuota: { value: 0 }, uTempo: { value: 0 } };
   mat.finestra.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uLuci);
-    sh.fragmentShader = 'uniform float uAccese;\nuniform float uQuota;\n' + sh.fragmentShader.replace('#include <color_fragment>', '').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+    sh.vertexShader = 'varying vec2 vKdP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vKdP = position.xy;');
+    const v3 = (a) => `vec3(${a.map((x) => x.toFixed(2)).join(', ')})`;
+    sh.fragmentShader = 'uniform float uAccese;\nuniform float uQuota;\nuniform float uTempo;\nvarying vec2 vKdP;\n' + sh.fragmentShader.replace('#include <color_fragment>', '').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       #ifdef USE_COLOR
-        totalEmissiveRadiance += uAccese * step(vColor.r, uQuota) * vec3(${LUCI.finestra.map((x) => x.toFixed(2)).join(', ')}) * ${LUCI.forzaFinestra.toFixed(2)};
+        // vColor: r soglia di accensione · g tono della finestra · b fase del tremolio
+        float kdFuoco = 1.0 - smoothstep(0.08, 0.95, length(vKdP * vec2(2.9, 2.0) + vec2(0.0, 0.3)));
+        float kdTrem = 0.88 + 0.08 * sin(uTempo * (2.3 + 2.0 * vColor.b) + vColor.b * 40.0) + 0.04 * sin(uTempo * 7.1 + vColor.b * 13.0);
+        vec3 kdTono = mix(${v3(LUCI.finestraCupa)}, ${v3(LUCI.finestra)}, vColor.g * 0.7 + kdFuoco * 0.3);
+        totalEmissiveRadiance += uAccese * step(vColor.r, uQuota) * kdTono * (0.35 + 0.65 * kdFuoco) * (0.7 + 0.3 * vColor.g) * kdTrem
+          * ${LUCI.forzaFinestra.toFixed(2)};
       #endif`);
   };
-  mat.finestra.customProgramCacheKey = () => 'finestra-accesa';
+  mat.finestra.customProgramCacheKey = () => 'finestra-accesa-2';
   const torce = [];                                    // { u, v, y, fu, fv }
   const sorgenti = [];                                 // { x, y, z, colore, intensita, distanza } nel blocco
   mat.legno.emissive.set(col.legno).multiplyScalar(LUCE_RIFLESSA * 0.5);
+  const emissivaGiorno = { pietra: mat.pietra.emissive.clone(), intonaco: mat.intonaco.emissive.clone() };
   const parti = { pietra: [], intonaco: [], tetto: [], paglia: [], legno: [], verde: [], stoffa: [] };
   const scegli = (tabella) => { let x = rnd(); for (const [k, p] of Object.entries(tabella)) { if ((x -= p) < 0) return k; } return Object.keys(tabella)[0]; };
   /** Segna una geometria con tinta (moltiplica il colore), muschio (verde verso il basso) ed edera (verde al piede). */
@@ -1013,6 +1030,10 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       else catasta(u + r.s[0] * lato * t + fu * (r.b + 0.45), v + r.s[1] * lato * t + fv * (r.b + 0.45), fu, fv, 0.7);
     }
     vitaAllaPorta(r, [u, v], [fu, fv], tipo);
+    if (r.altaPorta && abitato) {                       // lanterna accanto alla porta, dal lato senza botti e cataste
+      const lt = (r.occupato ? -r.occupato : 1) * 0.95;
+      torcia(u + r.s[0] * lt + fu * (r.b + 0.02), v + r.s[1] * lt + fv * (r.b + 0.02), (r.soglia ?? r.pavimento) + LUCI.lanterna.altezza, fu, fv, LUCI.lanterna);
+    }
     case_++;
     return r;
   }
@@ -2070,7 +2091,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     const Rm = rett([u + fu * 0.35, v + fv * 0.35], s, f, 0.04, 0.04);
     parti.legno.push(prisma(q4(Rm), q4(Rm), y, y + 0.6));
     const fx = u + fu * 0.38, fz = v + fv * 0.38;
-    torce.push({ u: fx, v: fz, y: y + 0.75 });
+    torce.push({ u: fx, v: fz, y: y + 0.75, mu: u, mv: v, fu, fv });
     if (luce) sorgenti.push({ u: u + fu * 1.2, v: v + fv * 1.2, y: y + 0.9, ...luce });
   }
 
@@ -2375,7 +2396,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
         const im = new THREE.InstancedMesh(geoD[tipo], matD[tipo], L.length);
         if (tipo === 'finestra') {                        // soglia di accensione per finestra (le celle mai)
           const cc = new THREE.Color();
-          L.forEach((d, i) => im.setColorAt(i, cc.setRGB(d.sy > 1.5 ? 1 : rnd() * 0.999, 1, 1)));
+          L.forEach((d, i) => im.setColorAt(i, cc.setRGB(d.sy > 1.5 ? 1 : rnd() * 0.999, rnd(), rnd())));   // soglia, tono, tremolio
           im.instanceColor.needsUpdate = true;
         }
         L.forEach((d, i) => {
@@ -2414,7 +2435,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       object.add(fumo);
     }
     // Fiamme (coni a istanze) e aloni (punti) delle torce: due oggetti per tutto il kit.
-    let fiamme = null, aloni = null;
+    let fiamme = null, aloni = null, chiarore = null;
     if (torce.length) {
       const geoF = new THREE.ConeGeometry(0.1, 0.38, 6);
       fiamme = new THREE.InstancedMesh(geoF, new THREE.MeshBasicMaterial({ color: '#ffcf70', fog: false }), torce.length);
@@ -2433,6 +2454,26 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       aloni.name = `${nome}-aloni`;
       fiamme.visible = aloni.visible = false;
       object.add(fiamme, aloni);
+      // Chiarore: un riquadro additivo sul muro attorno a ogni torcia e uno a terra davanti, una chiamata per il kit.
+      const CH = LUCI.chiarore, cp = [], cuv = [];
+      const quad = (a, b, c, d) => { cp.push(...a, ...b, ...c, ...a, ...c, ...d); cuv.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1); };
+      for (const t of torce) {
+        const s2 = [-t.fv, t.fu], w = CH.largo / 2, y0 = t.y - 0.75 - CH.sotto, y1 = t.y - 0.75 + CH.sopra;
+        const pt = (i, j, y) => [X(t.mu + s2[0] * i + t.fu * j, t.mv + s2[1] * i + t.fv * j), y, Z(t.mu + s2[0] * i + t.fu * j, t.mv + s2[1] * i + t.fv * j)];
+        quad(pt(-w, 0.07, y0), pt(w, 0.07, y0), pt(w, 0.07, y1), pt(-w, 0.07, y1));
+        const gy = (i, j) => terreno(t.mu + s2[0] * i + t.fu * j, t.mv + s2[1] * i + t.fv * j) + 0.06;
+        const T = CH.terra;
+        quad(pt(-w, 0.1, gy(-w, 0.1)), pt(w, 0.1, gy(w, 0.1)), pt(w, T, gy(w, T)), pt(-w, T, gy(-w, T)));
+      }
+      const gc = new THREE.BufferGeometry();
+      gc.setAttribute('position', new THREE.Float32BufferAttribute(cp, 3));
+      gc.setAttribute('uv', new THREE.Float32BufferAttribute(cuv, 2));
+      gc.computeBoundingSphere();
+      chiarore = new THREE.Mesh(gc, new THREE.MeshBasicMaterial({ map: texturaAlone(), color: CH.colore, transparent: true, opacity: 0,
+        depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      chiarore.name = `${nome}-chiarore`;
+      chiarore.visible = false;
+      object.add(chiarore);
     }
     for (const sg of sorgenti) { sg.x = X(sg.u, sg.v); sg.z = Z(sg.u, sg.v); }
     /** Luci della notte: buio 0–1, quota di finestre accese (quotaFinestre), t in s per il tremolio. */
@@ -2451,10 +2492,13 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       const f = Math.min(1, Math.max(0, (buio - 0.15) / 0.5));
       uLuci.uAccese.value = f;
       uLuci.uQuota.value = quota;
+      uLuci.uTempo.value = t % 1000;
+      if (abitato) for (const k of ['pietra', 'intonaco']) mat[k].emissive.copy(emissivaGiorno[k]).multiplyScalar(1 + (LUCI.muriNotte - 1) * f);
       if (!fiamme) return;
       const accese = f > 0;
-      fiamme.visible = aloni.visible = accese;
+      fiamme.visible = aloni.visible = chiarore.visible = accese;
       if (!accese) return;
+      chiarore.material.opacity = f * LUCI.chiarore.forza;
       torce.forEach((tc, i) => {
         const k = 0.85 + 0.12 * Math.sin(t * 13.1 + i * 2.1) + 0.06 * Math.sin(t * 23.7 + i);
         fiamme.setMatrixAt(i, m4.compose(p3.set(X(tc.u, tc.v), tc.y, Z(tc.u, tc.v)), q.identity(), sc.set(1, k, 1)));
