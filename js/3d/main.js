@@ -49,6 +49,7 @@ import { arriviNotizia, NOTIZIE } from '../mondo/notizie.js';
 import { creaCartelli, disegnaPannello } from './cartelli3d.js';
 import { distanzaStrada, percorsiStrade } from '../mondo/strade.js';
 import { posizionaVegetazione, posizionaVegetazioneAPezzi, coperturaMondo, coperturaTavullia, contaLegna, legnaEntro, alberiDentroMura, aggiungiAlberi } from '../mondo/vegetazione.js';
+import { aggiornaCortili } from './cortili3d.js';
 import { creaVegetazione, creaVegetazioneAPezzi, fonteAlberi, passaggiVietati } from './vegetazione3d.js';
 import { creaAbitanti } from './abitanti3d.js';
 import { creaCarri, BATTUTE } from './carri3d.js';
@@ -7214,6 +7215,7 @@ function frame(now) {
     }
     tt = segna('camera', tt);
   }
+  aggiornaCortili(performance.now() / 1000, camera);   // animali dei villaggi: tempo del movimento, vista entro 150 m
   if (vegetazione && vegetazioneVisibile) {
     vegetazione.aggiorna(camera.position.x, camera.position.z, sole.position, _luceGiorno, camera.getWorldDirection(_sguardoVeg));
     tt = segna('vegetazione: aggiorna', tt);
