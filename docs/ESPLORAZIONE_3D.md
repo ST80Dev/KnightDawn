@@ -6202,6 +6202,32 @@ versanti era lo stesso lungo tutto il corso. Ombreggiatura delle pareti (triango
   ok su 3 semi (79190: il KO dei crinali c'è già in main). Generazione di un blocco in gola +10–20 % (98–126 ms).
 - Non fatto: anse più strette nelle gole (il corso in gola segue la valle del rilievo fine; cambiarlo sposterebbe le valli).
 
+## ACQUE: ponti con luce libera, guadi bassi (12/12/2026) — fatto, misurato, da provare
+
+Segnalato dall'utente (Storia, altro seme, screenshot): ponte ad arco in pianura con l'acqua sopra le sponde fino
+all'impalcato, ponte «appoggiato sull'acqua», raccordo a gradino; guado dove il cavaliere finisce sott'acqua.
+Misura in Node (570549, 31337, 79190): sotto 60–64 ponti su 62–72 per seme il nastro d'acqua arrivava a meno di 1,5 m
+dall'impalcato; il terreno sotto la campata stava alla quota dell'impalcato in 20–29.
+Cause: (1) `spianaStrade` faceva il piano della strada anche sotto la campata (segmenti di ponte, tipo 1); (2) le rampe
+d'accesso asciutte spianavano fino a 6–7 m dentro la campata e la maglia da 7,8 m portava il terrapieno della testata
+ancora più in là; (3) ai guadi in pianura la regola «alveo e sterro» (#573) scambiava la discesa della strada nel letto
+per uno sterro e abbassava il pelo: nastro e livello dell'acqua del blocco non coincidevano più (profondità vista fino a
+1,6 m, 258 punti sommersi oltre 0,9 m ma percorribili attorno a un guado).
+- `spianaStrade` (strade.js, d'accordo con STRADE e STRADE-TERRENO): i segmenti di ponte non spianano; oltre la testata la
+  rampa scende a 45° (`PONTE_SPALLA`): sotto la campata il terreno naturale, alle testate la spalla.
+- `MAGLIA_FINE.ponte`: celle fini sempre su campata e testate (+4 m).
+- `alveoStrade`: lo sterro sposta letto e pelo solo dove porta la riva sotto il pelo (`ALVEO_STRADE.sotto` 0,6 m, sfuma
+  in 1 m); i guadi in pianura tornano come prima della #573.
+- Acqua profonda (main.js, `livelloAcquaIn`): il cavaliere resta bloccato oltre 0,9 m come in mare e nei laghi (la scelta
+  più semplice e coerente); il livello si legge dal più alto dei quattro vertici con acqua della cella, non dal più vicino
+  (accanto a soglie e rive il vertice più vicino era asciutto e il cavaliere entrava fino a ~4 m nell'acqua profonda).
+- `verificaPonti` (scena.js, nelle verifiche del mondo): luce di 1,5 m sotto la campata, testate a ±0,5 m dalla strada,
+  al più 0,5 m d'acqua lungo la strada dei guadi.
+- Misure (main → branch): nastro a meno di 1,5 m dall'impalcato 60/62, 61/65, 64/72 → 0 in tutti e tre i semi; terreno
+  sotto la campata 22, 29, 20 → 0; profondità vista ai guadi fino a 1,57 → 0,43 m.
+- Non fatto qui: allineare le strade ai due capi dei guadi (scarto oltre 2 m in 132 guadi su 285 nel seme 570549, fino a
+  19 m): è il tracciato fine (strade.js), chiesto a STRADE.
+
 ## ACQUE: acqua sopra le rive ai guadi in pendenza (07/12/2026) — fatto, misurato, da provare
 
 Segnalato dall'utente (570549, Storia): su un pendio, dove una strada attraversa un ruscello, l'acqua «sborda e forma onde
