@@ -565,14 +565,10 @@ export function* createVillaggioAPezzi(suolo, sito, ox, oz, carta, cx, cz) {
         // varco al centro del lato, largo 1,3 m: di fianco sul davanti (+b); dietro sul lato +a o −a secondo l'indice del
         // lotto (pari +a), così VEGETAZIONE lo ritrova dalla sola pianta
         const varco = K.lato === 0 ? (P.lotti.indexOf(L) % 2 ? 3 : 1) : 2;
-        forme.push({ c: K.c, s, f: L.f, a: K.a, b: K.b });   // terra battuta piena nel cortile
+        forme.push({ c: K.c, s, f: L.f, a: K.a, b: K.b, cortile: true });   // terra battuta piena nel cortile (spazio libero)
         kit.recintoCortile({ c: K.c, s, f: L.f, a: K.a, b: K.b }, K.recinto, casa, varco);
-<<<<<<< HEAD
-        cortili.push({ x: ox + K.c[0], z: oz + K.c[1], fx: L.f[0], fz: L.f[1], a: K.a - 0.4, b: K.b - 0.4, recinto: K.recinto });
-        cortiliKit.push({ c: K.c, s, f: L.f, a: K.a - 0.4, b: K.b - 0.4, varco, casa: lotti.length - 1 });   // per cortili3d.js
-=======
         cortili.push({ x: ox + K.c[0], z: oz + K.c[1], fx: L.f[0], fz: L.f[1], a: K.a - 0.4, b: K.b - 0.4, recinto: K.recinto, varco });
->>>>>>> origin/main
+        cortiliKit.push({ c: K.c, s, f: L.f, a: K.a - 0.4, b: K.b - 0.4, varco, casa: lotti.length - 1 });   // per cortili3d.js
       }
       yield* forse();
     }
@@ -581,7 +577,7 @@ export function* createVillaggioAPezzi(suolo, sito, ox, oz, carta, cx, cz) {
   const arredi = arredaVillaggio(kit, { lotti, rurali, cortili: cortiliKit, pozzi, quota, ox, oz, ovile, libero: (u, v) => {
     let d = Infinity;
     for (const L of lotti) d = Math.min(d, distanzaLotto(u, v, L));
-    for (const L of forme) if (!L.orto) d = Math.min(d, distanzaLotto(u, v, L));
+    for (const L of forme) if (!L.orto && !L.cortile) d = Math.min(d, distanzaLotto(u, v, L));
     for (const w of vie) d = Math.min(d, vicinoPolilinea(w.punti, u, v).d - w.largo / 2);
     for (const p of piazze) d = Math.min(d, Math.hypot(u - p.c[0], v - p.c[1]) - p.r);
     return d;
@@ -671,7 +667,7 @@ export function* createVillaggioAPezzi(suolo, sito, ox, oz, carta, cx, cz) {
     const u = x - ox, v = z - oz;
     let d = Infinity;
     for (const L of lotti) d = Math.min(d, distanzaLotto(u, v, L));
-    for (const L of forme) if (!L.orto) d = Math.min(d, distanzaLotto(u, v, L));
+    for (const L of forme) if (!L.orto && !L.cortile) d = Math.min(d, distanzaLotto(u, v, L));
     for (const S of r.scatole) d = Math.min(d, distanzaScatola(u, v, S));
     for (const w of vie) d = Math.min(d, vicinoPolilinea(w.punti, u, v).d - w.largo / 2);
     for (const p of piazze) d = Math.min(d, Math.hypot(u - p.c[0], v - p.c[1]) - p.r);
