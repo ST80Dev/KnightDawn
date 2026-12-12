@@ -11,6 +11,28 @@ import { cercaPercorsoTappe, arrivoPressoSito, puntoAlProgresso, nomeCapo } from
 const NOMI_NAVI = { traghetto: 'Traghetto', mare: 'Nave', barcaiolo: 'Barcaiolo' };
 
 const VICINO = 150;                   // m: una meta più vicina di così è «già qui»
+// Due vie a scelta (richiesta dell'utente, 12/12/2026; js/mondo/viaggio.js, VIE): «per le strade» e «per i campi»,
+// disegnate insieme; si sceglie con un clic e resta scelta quella dell'ultima volta (localStorage). Se le due vie quasi
+// coincidono (in media a meno di SIMILI.metri m l'una dall'altra e tempi entro SIMILI.tempo) se ne mostra una sola.
+const VIE_NOMI = { strade: 'Per le strade', campi: 'Per i campi' };
+const SIMILI = { metri: 80, tempo: 0.06 };
+let _via = 'strade';
+try { const v = localStorage.getItem('kd.viaViaggio'); if (v === 'strade' || v === 'campi') _via = v; } catch { /* predefinita */ }
+/** Distanza media dei punti di `a` (uno ogni ~100 m) dalla linea `b`. */
+function scostamento(a, b) {
+  let s = 0, n = 0;
+  const dSeg = (x, z, p, q) => { const dx = q.x - p.x, dz = q.z - p.z, l = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - p.x) * dx + (z - p.z) * dz) / l)); return Math.hypot(p.x + dx * u - x, p.z + dz * u - z); };
+  for (let i = 1; i < a.length; i++) {
+    const L = Math.hypot(a[i].x - a[i - 1].x, a[i].z - a[i - 1].z), k = Math.max(1, Math.ceil(L / 100));
+    for (let t = 1; t <= k; t++) {
+      const x = a[i - 1].x + (a[i].x - a[i - 1].x) * t / k, z = a[i - 1].z + (a[i].z - a[i - 1].z) * t / k;
+      let d = Infinity;
+      for (let j = 1; j < b.length; j++) d = Math.min(d, dSeg(x, z, b[j - 1], b[j]));
+      s += d; n++;
+    }
+  }
+  return n ? s / n : 0;
+}
 
 const fmt = (x, d = 0) => x.toLocaleString('it-IT', { maximumFractionDigits: d, minimumFractionDigits: 0 });
 /** Durata in ore di gioco, leggibile: «40 minuti», «circa 11 ore», «circa 2 giorni e 3 ore». */
@@ -67,13 +89,18 @@ export function creaViaggio(o) {
       tappe.push(meta);
     } else if (tappe.length > 1) tappe[tappe.length - 1] = meta;   // con le tappe: cambia solo la meta
     else tappe = [meta];
-    const ultima = tappe[tappe.length - 1];
     if (tappe.length === 1 && Math.hypot(meta.x - pos.x, meta.z - pos.z) < VICINO) {
       tappe = []; o.messaggio(meta.punto ? 'Sei già lì.' : `Sei già a ${meta.nome}.`, 2500); return;
     }
     calcola(pos);
     if (!proposta) return;
-    const { percorso } = proposta, storia = o.inStoria(), sella = o.inSella();
+    mostraRiquadro();
+  }
+
+  /** Il riquadro della proposta: le due vie (una sola se coincidono), i dettagli di quella scelta, Parti / Annulla. */
+  function mostraRiquadro() {
+    const ultima = tappe[tappe.length - 1];
+    const { vie, simili } = proposta, scelta = proposta.scelta, percorso = vie[scelta], storia = o.inStoria(), sella = o.inSella();
     // In barca contano i km della tratta (la rotta disegnata segue le celle e viene un po' più lunga).
     const kmNave = percorso.navi.reduce((t, n) => t + n.t.km, 0), km = (percorso.metri - (percorso.metriNave ?? 0)) / 1000, kmStrada = percorso.metriStrada / 1000;
     const forza = Math.ceil(percorso.forza), basta = !storia || Knight.forza.cur >= forza;
@@ -91,6 +118,7 @@ export function creaViaggio(o) {
       `Forza −${forza} (ora ${Math.round(Knight.forza.cur)})${sella ? ` · vigore del cavallo −${Math.ceil(percorso.vigore)}` : ''}`,
     );
     const note = [];
+    if (simili) note.push('La via più comoda è la strada.');
     if (!storia) note.push('Modalità Libera: arrivi subito, senza spendere tempo né Forza.');
     if (percorso.navi.some((n) => n.t.tipo === 'barcaiolo')) note.push('Il barcaiolo porta solo di giorno.');
     else {
@@ -99,12 +127,18 @@ export function creaViaggio(o) {
       else if (diNotte(percorso.passi)) note.push('Arriverai di notte.');
     }
     note.push('Shift+clic su un altro luogo o punto: una tappa in più.');
+    const breve = (p) => `${durata(p.passi)}, ${fmt(p.metri / 1000, p.metri < 10000 ? 1 : 0)} km, Forza −${Math.ceil(p.forza)}`;
+    const scelteVia = simili ? [] : ['strade', 'campi'].map((m) => ({
+      testo: `${m === scelta ? '● ' : '○ '}${VIE_NOMI[m]}: ${breve(vie[m])}`,
+      scegli: () => { if (proposta && proposta.scelta !== m) { proposta.scelta = _via = m; try { localStorage.setItem('kd.viaViaggio', m); } catch { /* resta per la sessione */ } o.onCambio?.(); mostraRiquadro(); } },
+    }));
     o.cronista.mostra({
       titolo: ultima.punto ? (tappe.length > 1 ? 'Viaggiare per queste tappe?' : 'Viaggiare fin là?') : `Viaggiare fino a ${ultima.nome}?`,
       righe,
       nota: note.join(' '),
       opzioni: [
-        { testo: 'Parti', scegli: () => parti() },
+        { testo: simili ? 'Parti' : `Parti ${VIE_NOMI[scelta].toLowerCase()}`, scegli: () => parti() },
+        ...scelteVia,
         ...(tappe.length > 1 ? [{ testo: 'Togli l\'ultima tappa', scegli: () => { tappe.pop(); proponi(tappe.pop(), true); } }] : []),
         { testo: 'Annulla', scegli: () => { o.cronista.chiudi(); } },
       ],
@@ -113,17 +147,19 @@ export function creaViaggio(o) {
 
   /** Percorso attraverso le tappe; l'arrivo all'ultima dal lato da cui si viene. Senza via: il riquadro lo dice. */
   function calcola(pos) {
-    const carta = o.carta(), opzioni = { cavallo: o.inSella(), forzaMax: Knight.forza.max, oro: o.inStoria() ? Knight.oro : Infinity };
+    const carta = o.carta(), base = { cavallo: o.inSella(), forzaMax: Knight.forza.max, oro: o.inStoria() ? Knight.oro : Infinity };
     const ultima = tappe[tappe.length - 1];
-    // Tappe di mezzo: rocche fuori dalla porta, gli altri al loro punto; l'ultima: prima fino al sito, poi l'arrivo vero.
+    // Tappe di mezzo: rocche fuori dalla porta, gli altri al loro punto; l'ultima: prima fino al sito, poi l'arrivo vero
+    // (dal lato da cui arriva la via per le strade).
     const punti = [pos, ...tappe.slice(0, -1).map((t) => (t.luogo ? o.arrivoLuogo(t.luogo) : { x: t.x, z: t.z })), { x: ultima.x, z: ultima.z }];
     if (ultima.luogo) punti[punti.length - 1] = o.arrivoLuogo(ultima.luogo);
-    let p = cercaPercorsoTappe(carta, punti, opzioni), arrivo = punti[punti.length - 1];
+    const opzS = { ...base, modo: 'strade' }, opzC = { ...base, modo: 'campi' };
+    let p = cercaPercorsoTappe(carta, punti, opzS), arrivo = punti[punti.length - 1];
     if (!p.rotto && !ultima.luogo) {
       const P = p.punti, prima = P.length > 2 ? P[P.length - 2] : punti[punti.length - 2];
       arrivo = arrivoA(ultima, Math.hypot(prima.x - ultima.x, prima.z - ultima.z) > 1 ? prima : punti[punti.length - 2], carta);
       punti[punti.length - 1] = arrivo;
-      p = cercaPercorsoTappe(carta, punti, opzioni);
+      p = cercaPercorsoTappe(carta, punti, opzS);
     } else if (ultima.luogo) arrivo = punti[punti.length - 1];
     if (p.rotto) {
       const dove = tappe[p.rotto - 1]?.nome ?? 'là';
@@ -134,13 +170,17 @@ export function creaViaggio(o) {
         opzioni: [{ testo: 'Chiudi', scegli: () => o.cronista.chiudi() }] });
       return;
     }
-    proposta = { meta: ultima, arrivo, percorso: p };
+    let c = cercaPercorsoTappe(carta, punti, opzC);
+    if (c.rotto) c = p;
+    const simili = c === p || (Math.abs(c.passi - p.passi) <= SIMILI.tempo * Math.max(p.passi, c.passi)
+      && scostamento(c.punti, p.punti) < SIMILI.metri && scostamento(p.punti, c.punti) < SIMILI.metri);
+    proposta = { meta: ultima, arrivo, vie: { strade: p, campi: c }, scelta: simili ? 'strade' : _via, simili };
     o.onCambio?.();
   }
 
   async function parti() {
     if (!proposta) return;
-    const v = { ...proposta, gratis: !o.inStoria() };
+    const v = { meta: proposta.meta, arrivo: proposta.arrivo, percorso: proposta.vie[proposta.scelta], via: proposta.scelta, gratis: !o.inStoria() };
     o.cronista.chiudi();                 // onChiudi chiama annulla(): la proposta è già copiata
     tappe = []; proposta = null;
     o.onCambio?.();
@@ -150,7 +190,9 @@ export function creaViaggio(o) {
   return {
     proponi,
     /** Il percorso proposto (punti in m del mondo) da disegnare, o null. */
-    get percorso() { return proposta?.percorso.punti ?? null; },
+    get percorso() { return proposta?.vie[proposta.scelta].punti ?? null; },
+    /** L'altra via (da disegnare più leggera), o null se ce n'è una sola. */
+    get percorsoAlt() { return proposta && !proposta.simili ? proposta.vie[proposta.scelta === 'strade' ? 'campi' : 'strade'].punti : null; },
     /** Le tappe scelte (per i segni sulla Carta). */
     get tappe() { return tappe; },
     /** Il riquadro è stato chiuso senza partire. */

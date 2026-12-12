@@ -37,7 +37,7 @@ import { creaAvvisi, SEZIONI, sezioneDi } from './avvisi.js';
 import { creaDiario } from './diario.js';
 import { creaMinimappa } from './minimappa.js';
 import { creaViaggio, creaCammino } from './viaggio.js';
-import { meteDellaCarta, nomeCapo, vistaDallAltura, raggioVista, componenteViaggio, VISTA } from '../mondo/viaggio.js';
+import { meteDellaCarta, nomeCapo, vistaDallAltura, raggioVista, componenteViaggio, VISTA, preparaVie } from '../mondo/viaggio.js';
 import { creaOrizzonteAPezzi } from './orizzonte.js';
 import { creaAcqueScena, creaPonti, suoloStrade, ritagliaStradeNeiPaesi, materialeAcqua, aggiornaAcqua } from './acqua.js';
 import { vicinoAlBordo, trasla } from './blocchi.js';
@@ -660,8 +660,7 @@ async function attendi(passi) {
     forza ? `Forza ${forza > 0 ? '+' : ''}${forza}.` : '', salute ? `Salute ${salute}.` : '', ...r.testi, MOTIVI[r.motivo] ?? '']
     .filter(Boolean).join(' ');
   if (r.fatti) {
-    annotaCronaca(riassunto);
-    annotaNotizia({ tipo: 'notizia', tag: `attesa.${Calendar.passiTotali}`, chi: 'L\'attesa', titolo: 'L\'attesa', testo: riassunto });
+    annotaCronaca(riassunto);                         // un fatto del cavaliere: nel diario, non fra le notizie (12/12/2026)
   }
   messaggio(riassunto, 7000);
   salvaOra();
@@ -2076,7 +2075,10 @@ function parlaPerStrada(p) {
     if (scelto) {
       stato.dette.add(scelto); _vociMondo.add(scelto);
       _tipiRaccontati.push(scelto.tipo); if (_tipiRaccontati.length > 3) _tipiRaccontati.shift();
-      voce = { tipo: scelto.tipo, luogo: scelto,
+      // Una voce falsa resta vaga: nessun posto preciso, niente segno sulla Carta (segnalazione dell'utente, 12/12/2026:
+      // una voce mandava in un posto dove non c'era niente da fare).
+      if (scelto.falsa) voce = { tipo: 'diceria', testo: '«' + riempi(pesca('vaga', BATTUTE.vociVaghe), {}) + '»' };
+      else voce = { tipo: scelto.tipo, luogo: scelto,
         testo: '«' + riempi(pesca('voce.' + scelto.tipo, BATTUTE.voci[scelto.tipo].filter((t) => scelto.nome || !/\{nome\}/i.test(t.replace(/\{[^{}]*\|[^{}]*\}/g, '')))),
           { dove: dirDa(scelto.x, scelto.z), quanto: cammino(Math.hypot(scelto.x - x, scelto.z - z)), nome: scelto.nome ?? '' }) + '»' };
     }
@@ -2314,12 +2316,38 @@ function aggiornaAvvisi(dt) {
       ? vegliaConsigli({ knight: Knight, ora, mangiato: Knight.ultimoPasto >= oggi, pastoNelloZaino: pasto, presenti, giorno: oggi, signore: intorno.signore,
         lavoro: Calendar.inVeglia ? lavoroNelContado() : [] }) : [])]);
   }
-  const loggia = presenti && typeof vegliaPresente === 'function' ? vegliaPresente(presenti, ['loggia', 'loggiaGrande']) : 'loggia';
-  if (inStoria() && Calendar.inVeglia && ora <= 3 && loggia && !News.sa('veglia.mercato.' + oggi)) {
-    const prezzo = (n) => Items.catalog[n]?.prezzo;
-    annotaNotizia({ tipo: 'notizia', tag: 'veglia.mercato.' + oggi, chi: 'Dal borgo', fonte: 'il banditore del mercato',
-      testo: Voci.fissaComposta(VOCI.mercatoDelGiorno, { borgo: partenzaLuogo()?.nome, pane: prezzo('Pane e formaggio'), bende: prezzo('Bende di lino') }, 'mercato', oggi) });
+  if (inStoria() && ora <= 3) avvisaPrezzi();
+}
+/**
+ * I prezzi del mercato del borgo in cui si è (segnalazione dell'utente, 12/12/2026: «ogni mattina lo stesso avviso dei
+ * prezzi»): un avviso solo quando qualcosa cambia (fiera, carestia, guerra, stima), dicendo che cosa; i prezzi di base si
+ * leggono al mercato. La prima volta nel borgo si segna in silenzio da dove si parte (un token senza foglio). L'ultimo
+ * stato di ogni borgo si ritrova fra i token delle notizie (tag «prezzi.<luogo>.<firma>»): niente stato in più.
+ */
+function avvisaPrezzi() {
+  if (!knight || !nelMondo() || !_haMercato()) return;
+  const info = luogoQui(scenaAttuale.cx + knight.stato.x, scenaAttuale.cz + knight.stato.z);
+  if (!info || info.tipo !== 'borgo') return;
+  const fz = fazioneDelLuogo(info), gr = fz ? gradoDi(Knight.repDi(fz.id)) : null;
+  if (gr && gr.prezzi == null) return;                     // qui non ti vendono niente: niente listino
+  const f = fattoriMercato(info), fp = gr?.prezzi ?? 1;
+  const prezzo = (n) => { const it = Items.catalog[n]; return it ? Math.max(1, Math.round(it.prezzo * fp * (f[it.slot] ?? 1))) : null; };
+  const motivi = [giornoDiFiera(info) && 'fiera', carestiaVicina(info) && 'carestia', guerraDelLuogo(info) && 'guerra'].filter(Boolean);
+  const v = { borgo: (carta.luoghi ?? []).find((l) => 'l' + l.id === info.id)?.nome, pane: prezzo('Pane e formaggio'), bende: prezzo('Bende di lino') };
+  const firma = [...motivi, v.pane, v.bende].join('-');
+  const radice = `prezzi.${info.id}.`;
+  const ultimo = [...News.tokens].reverse().find((t) => t.tag?.startsWith(radice) && News.noteAlCavaliere.has(t.id));
+  const prima = ultimo ? ultimo.tag.slice(radice.length).split('-').filter((x) => /^[a-z]/.test(x)) : null;
+  if (ultimo?.tag === radice + firma) return;
+  let testo;
+  if (!prima) { News.emit({ tipo: 'evento', tag: radice + firma, testo: '' }, true); return; }   // si parte da qui, in silenzio
+  {
+    const parti = [...motivi.filter((m) => !prima.includes(m)).map((m) => VOCI.prezzi[m]),
+      ...prima.filter((m) => !motivi.includes(m)).map((m) => VOCI.prezzi[m + 'Finita'])].filter(Boolean);
+    testo = parti.length ? parti.map((l) => Voci.fissaComposta(l, v, 'prezzi', info.id, giornoDiGioco())).join(' ')
+      : Voci.fissaComposta(VOCI.prezzi.cambiati, v, 'prezzi', info.id, giornoDiGioco());
   }
+  annotaNotizia({ tipo: 'notizia', tag: radice + firma, chi: 'Dal mercato', fonte: 'il banditore del mercato', testo });
 }
 /**
  * Veglia, «farsi conoscere nel contado»: i due siti più vicini al borgo di partenza dove si lavora davvero (una porta di
@@ -2966,8 +2994,7 @@ function controllaIncarichi() {
   const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z;
   const ctx = ctxIncarichi(luogoQui(x, z));
   for (const d of Incarichi.tick(ctx)) {
-    annotaCronaca(`Incarico fallito: ${d.titolo}, il tempo è passato.`);
-    annotaNotizia({ tipo: 'notizia', tag: 'incarico.scaduto', chi: 'Il tempo', testo: `${d.titolo}: il tempo è passato.` });
+    annotaCronaca(`Incarico fallito: ${d.titolo}, il tempo è passato.`);   // nel diario, non fra le notizie (12/12/2026)
     salvaOra();
   }
   if (ctx.luogo) for (const d of Incarichi.daAnnunciare(ctx)) {
@@ -5705,6 +5732,7 @@ async function init() {
   collegaNotizie();
   controllaIncarichiAlCaricamento();
   preparaConoscenza();
+  if (carta) preparaVie(carta);           // grafo delle strade per le due vie del viaggio (una volta, ≈1 s, al caricamento)
 
   // Cavallo a piedi: dove sta rispetto al cavaliere (in sella sta sotto di lui, lo dice Knight.inSella).
   const statoCavallo = () => (cavallo && !Knight.inSella && !sella.passaggio
@@ -5847,6 +5875,7 @@ const cartaVista = createCartaVista(document.body, {
     return true;
   },
   percorso: () => camminoCarta.restante ?? viaggio.percorso,
+  percorsoAlt: () => (camminoCarta.attivo ? null : viaggio.percorsoAlt),
   tappe: () => (camminoCarta.attivo ? null : viaggio.tappe),
   onScegli: (c, x, y) => {
     if (!soloInLibera('Il clic sulla Carta che porta lì')) return;
@@ -6135,6 +6164,7 @@ const minimappa = creaMinimappa(document.body, {
   onMeta: (meta, tappa) => viaggio.proponi(meta, tappa),
   onPunto: (x, z, tappa) => { if (!nelMondo()) return false; viaggio.proponi(puntoScelto(x, z), tappa); return true; },
   percorso: () => viaggio.percorso,
+  percorsoAlt: () => viaggio.percorsoAlt,
   tappe: () => viaggio.tappe,
   pianta: () => piantaQui(),
   onVai: (x, z) => {
