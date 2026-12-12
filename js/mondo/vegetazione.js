@@ -456,6 +456,16 @@ export const VEGETAZIONE = {
   // Solo vicino al cavaliere (erbaAttorno): probabilità per cella di 1,1 m (erba), 2,2 m (felci), 1,6 m (ciottoli).
   // Erba e felci più rade (richiesta dell'utente): il prato lo fa soprattutto lo shader del terreno (colori, chiaroscuri).
   vicino: { erba: 0.4, felce: 0.12, ciottolo: 1, passoErba: 1.1, passoFelci: 2.2, passoCiottoli: 1.6 },
+  // Erba a macchie (richiesta dell'utente, 12/12/2026: «i ciuffi isolati sul terreno aperto sono pochi e non rendono
+  // l'idea»): nel prato aperto resta `sparsa` della densità di prima; macchie fitte (`fitta` volte, rumore su `scala` m
+  // oltre `soglia`) e fasce fitte dove l'erba ha senso: bordo delle strade (`strada`: m oltre la carreggiata, piena fino
+  // a [1], niente oltre [2]), piede dei terrapieni e delle mura (`piede`, stessi m oltre la scarpata), rive (`riva`:
+  // celle di 7,8 m dall'acqua), margini del bosco e radure (`margine`: bosco attorno), anello sotto gli alberi isolati
+  // (`albero`: m dal tronco per scala dell'albero, con bosco attorno sotto `isolato`). Sui pendii (`pendio`, gradi)
+  // meno erba e più ciottoli (terra nuda e sassi), ciottoli anche sul bordo delle strade (`sentiero`, m).
+  macchie: { sparsa: 0.1, scala: 9, soglia: [0.25, 0.5], fitta: 2.4, strada: [0.2, 1.6, 3.2], piede: [0, 1.5, 3],
+    riva: [0.8, 1.8], margine: [0.12, 0.3, 0.5, 0.75], albero: [0.8, 3.2, 4.5], isolato: 0.3, fascia: 2.2,
+    pendio: [16, 30], pendioErba: 0.75, ciottoliPendio: 1.5, sentiero: [0.6, 1.6], ciottoliSentiero: 1.2 },
   // Oggetti minuti a terra (prova del suolo, `&suolo=prova`, vegetazione3d.js): una cella ogni `passo` m, forma scelta
   // dal posto: sassolini ovunque (di più sui sassosi e sulle strade), zolle nei prati e soprattutto nei campi, rametti e
   // foglie secche nel bosco. Probabilità per cella; tutte moltiplicate per macchie di `macchia` m (0,2–1,8), così la
@@ -1677,6 +1687,84 @@ export function* posizionaVegetazioneAPezzi(o, budget = 2.5) {
   const sE = derivaSeme(seme, 450), sF = derivaSeme(seme, 451), sC = derivaSeme(seme, 452), sM = derivaSeme(seme, 453), sK = derivaSeme(seme, 454);
   // `fascia` (facoltativa) [k, n]: solo la k-esima di n fasce di righe del cerchio (lavoro diviso tra fotogrammi;
   // le fasce insieme danno esattamente il cerchio intero).
+  // Alberi isolati (per l'anello d'erba sotto la chioma): griglia di 8 m costruita alla prima richiesta.
+  let alberiGriglia = null;
+  const griglia8 = (X, Z) => (Math.floor(X / 8) & 0xffff) * 65536 + (Math.floor(Z / 8) & 0xffff);
+  const vicinoAlbero = (X, Z) => {
+    if (!alberiGriglia) {
+      alberiGriglia = new Map();
+      for (const nome of ['latifoglia', 'pino', 'riva', 'secco', 'conifera']) {
+        const t = tipi[nome];
+        if (!t) continue;
+        for (let k = 0; k < t.n; k++) {
+          const X1 = cx + t.dati[k * STRIDE], Z1 = cz + t.dati[k * STRIDE + 2], key = griglia8(X1, Z1);
+          let l = alberiGriglia.get(key);
+          if (!l) alberiGriglia.set(key, l = []);
+          l.push(X1, Z1, t.dati[k * STRIDE + 3]);
+        }
+      }
+    }
+    const MA = V.macchie.albero;
+    let f = 0;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      const l = alberiGriglia.get(griglia8(X + a * 8, Z + b * 8));
+      if (!l) continue;
+      for (let k = 0; k < l.length; k += 3) {
+        const dx = X - l[k], dz = Z - l[k + 1], s = Math.max(0.5, l[k + 2]), d2 = dx * dx + dz * dz;
+        if (d2 >= MA[2] * MA[2] * s * s) continue;
+        const d = Math.sqrt(d2) / s;
+        f = Math.max(f, smoothstep(MA[0] * 0.5, MA[0], d) * (1 - smoothstep(MA[1], MA[2], d)));
+      }
+    }
+    return f;
+  };
+  // Strada lontana? Distanza dal bordo al vertice più vicino (una volta per vertice): se è oltre la fascia più mezza
+  // diagonale di cella, il punto non è nella fascia e `oltreStrada` (caro) non serve.
+  const stradaVertice = new Float32Array(n).fill(NaN);
+  const stradaVicina = (lim) => {
+    const i = (_r + (_v > 0.5 ? 1 : 0)) * cols + _c + (_u > 0.5 ? 1 : 0);
+    if (Number.isNaN(stradaVertice[i])) {
+      const r = (i / cols) | 0, c = i - r * cols;
+      stradaVertice[i] = oltreStrada(cx - half + c * cell, cz - half + r * cell);
+    }
+    return stradaVertice[i] < lim + cell * 0.71;
+  };
+  // Quanto erba qui rispetto a D.erba (V.macchie): rada nel prato aperto, fitta a macchie e nelle fasce.
+  // `t`: il fattore che basta qui (hash / densità): vero se il fattore lo raggiunge; il conto si ferma appena è
+  // raggiunto (stesso esito, meno lavoro).
+  const erbaQui = (X, Z, t) => {
+    const M = V.macchie, MG = M.margine;
+    const T = t / (1 - M.pendioErba * smoothstep(M.pendio[0], M.pendio[1], pendenzaFine()));
+    let f = M.sparsa;
+    if (f >= T) return true;
+    f = Math.max(f, M.fascia * (1 - smoothstep(M.riva[0], M.riva[1], campo(dist))));
+    const fo = campo(D.foresta);
+    f = Math.max(f, M.fascia * smoothstep(MG[0], MG[1], fo) * (1 - smoothstep(MG[2], MG[3], fo)));
+    if (f >= T) return true;
+    f = Math.max(f, M.fitta * smoothstep(M.soglia[0], M.soglia[1], fbm(X, Z, sE ^ 0x51ed27, M.scala, 2)));
+    if (f >= T) return true;
+    if (stradaVicina(M.strada[2])) {
+      const os = oltreStrada(X, Z);
+      if (os < M.strada[2]) f = Math.max(f, M.fascia * smoothstep(0, M.strada[0], os) * (1 - smoothstep(M.strada[1], M.strada[2], os)));
+      if (f >= T) return true;
+    }
+    if (piani.length) {
+      const op = oltreScarpata(X, Z);
+      if (op < M.piede[2]) f = Math.max(f, M.fascia * (1 - smoothstep(M.piede[1], M.piede[2], op)));
+      if (f >= T) return true;
+    }
+    if (fo < M.isolato && campo(D.alberi) > 0) f = Math.max(f, M.fascia * vicinoAlbero(X, Z));
+    return f >= T;
+  };
+  // Ciottoli: di più sui pendii e sul bordo delle strade (terra nuda e sassi).
+  const fattoreCiottoli = (X, Z) => {
+    const M = V.macchie, pf = pendenzaFine();
+    let f = 1 + M.ciottoliPendio * smoothstep(M.pendio[0], M.pendio[1], pf) * (1 - smoothstep(40, 46, pf));
+    const os = stradaVicina(M.sentiero[1]) ? oltreStrada(X, Z) : Infinity;
+    if (os < M.sentiero[1]) f += M.ciottoliSentiero * (1 - smoothstep(M.sentiero[0], M.sentiero[1], os));
+    return f;
+  };
+  const MAX_ERBA = Math.max(V.macchie.fitta, V.macchie.fascia), MAX_CIOTTOLI = 1 + V.macchie.ciottoliPendio + V.macchie.ciottoliSentiero;
   function erbaAttorno(lx0, lz0, raggi, fascia = null) {
     const esito = {};
     for (const [nome, P, sm, A] of [['erba', V.vicino.passoErba, sE, D.erba], ['felce', V.vicino.passoFelci, sF, D.felce],
@@ -1697,7 +1785,10 @@ export function* posizionaVegetazioneAPezzi(o, budget = 2.5) {
           const lx = X - cx, lz = Z - cz, dx = lx - lx0, dz = lz - lz0;
           if (dx * dx + dz * dz > r * r || lx < -half || lx > half || lz < -half || lz > half) continue;
           trova(lx, lz);
-          if (hash2(ix, iz, sm) / 4294967296 >= campo(A) || !asciutta()) continue;
+          const u = hash2(ix, iz, sm) / 4294967296, p = campo(A);
+          if (nome === 'erba' ? u >= p * MAX_ERBA || !erbaQui(X, Z, u / p)
+            : nome === 'ciottolo' ? u >= p * MAX_CIOTTOLI || u >= p * fattoreCiottoli(X, Z) : u >= p) continue;
+          if (!asciutta()) continue;
           const oltre = oltreScarpata(X, Z);
           if (oltre < 0 || (nome === 'felce' && oltre < V.spianata)) continue;
           if (oltreStrada(X, Z) < (nome === 'felce' ? V.strada.libero : 0)) continue;
