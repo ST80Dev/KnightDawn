@@ -414,6 +414,27 @@ export function* createVillaggioAPezzi(suolo, sito, ox, oz, carta, cx, cz) {
   const forme = [];                                       // per la terra battuta: lotti con l'aia
   const rurali = [];                                      // case rurali (l'orto è nell'aia, dietro)
   const cortili = [];                                     // cortili recintati (blocco): spazio libero per VEGETAZIONE
+  // Punti liberi per gli oggetti e gli animali di VEGETAZIONE (coordinate del kit): { u, v, fu, fv, tipo, spazio, casa }.
+  // tipo 'cortile' (centro del cortile), 'muro' (piede di un muro o del recinto, f verso il libero), 'cantone' (angolo
+  // interno del cortile); casa = indice del lotto.
+  const posti = [];
+  function postiDelLotto(L, casa) {
+    if (!L.casa) return;
+    const f = L.f, s = [-f[1], f[0]], Q = (c, t, d) => [c[0] + s[0] * t + f[0] * d, c[1] + s[1] * t + f[1] * d];
+    const metti = (q, fu, fv, tipo, spazio) => posti.push({ u: q[0], v: q[1], fu, fv, tipo, spazio: +spazio.toFixed(2), casa });
+    const K = L.cortile;
+    if (K) {
+      const a = K.a - 0.6, b = K.b - 0.6;
+      metti(K.c, f[0], f[1], 'cortile', Math.min(a, b));
+      for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) metti(Q(K.c, i * a, j * b), -(s[0] * i + f[0] * j) / Math.SQRT2, -(s[1] * i + f[1] * j) / Math.SQRT2, 'cantone', 0.9);
+      // lungo i lati, al piede del recinto o del muro della casa, rivolti verso il centro del cortile
+      for (const [i, j] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) metti(Q(K.c, i * a, j * b), -(s[0] * i + f[0] * j), -(s[1] * i + f[1] * j), 'muro', 0.8);
+    } else {
+      // senza cortile: il piede dei fianchi e del retro della casa, rivolti verso fuori
+      const a = L.largo / 2 + 0.5, b = L.fondo / 2 + 0.5;
+      for (const [i, j] of [[1, 0], [-1, 0], [0, -1]]) metti(Q(L.c, i * a, j * b), s[0] * i + f[0] * j, s[1] * i + f[1] * j, 'muro', 0.7);
+    }
+  }
 
   /** Costruisce un edificio o una casa sul lotto e lo registra. */
   function costruisci(e, c, f, largo, fondo) {
@@ -463,6 +484,7 @@ export function* createVillaggioAPezzi(suolo, sito, ox, oz, carta, cx, cz) {
         kit.recintoCortile({ c: K.c, s, f: L.f, a: K.a, b: K.b }, K.recinto, casa, varco);
         cortili.push({ x: ox + K.c[0], z: oz + K.c[1], fx: L.f[0], fz: L.f[1], a: K.a - 0.4, b: K.b - 0.4, recinto: K.recinto });
       }
+      postiDelLotto(L, P.lotti.indexOf(L));
       yield* forse();
     }
   }
@@ -538,7 +560,7 @@ export function* createVillaggioAPezzi(suolo, sito, ox, oz, carta, cx, cz) {
     return d;
   }
   return { tipo: ovile ? 'ovile' : 'villaggio', sito, object: r.object, solidi: r.solidi,
-    spingiFuori: spintaDaScatole(r.scatole, ox, oz, R + 20), quotaSuolo: () => null, coperto, liberoAlberi, cortili,
+    spingiFuori: spintaDaScatole(r.scatole, ox, oz, R + 20), quotaSuolo: () => null, coperto, liberoAlberi, cortili, posti,
     centro: { x: ox, z: oz },                     // centro del villaggio nel blocco (raggio: R)
     scatole: r.scatole,                           // collisioni locali (attorno al centro; tools/verifica_edifici.js)
     dentro: () => false, aggiornaLuci: r.aggiornaLuci, sorgenti: r.sorgenti, misure: r.misure, edifici: r.edifici, raggio: R,
