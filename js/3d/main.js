@@ -2790,7 +2790,8 @@ const partenzaLuogo = () => carta?.luoghi?.find((l) => l.partenza) ?? null;
 /** Il sito più vicino a `da` (predefinito: il borgo di partenza) fra i tipi dati (Incarichi.sitoVicino). */
 function trovaSito(tipi, entro = null, da = null, filtro = null) {
   const da_ = da ?? partenzaLuogo();
-  return typeof Incarichi === 'undefined' ? null : Incarichi.sitoVicino(carta?.siti, tipi, entro, da_, (s) => raggiungibile(da_, s) && (!filtro || filtro(s)));
+  const s = typeof Incarichi === 'undefined' ? null : Incarichi.sitoVicino(carta?.siti, tipi, entro, da_, (q) => raggiungibile(da_, q) && (!filtro || filtro(q)));
+  return s && { ...s, raggio: raggioSito(s) };           // il raggio del luogo: la tappa si apre entrando
 }
 /** Lotto 8: il capo d'approdo (carta.traghetti) più vicino e raggiungibile, per le tappe degli incarichi; o null. */
 function trovaApprodo(entro = null, da = null) {

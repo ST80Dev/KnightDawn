@@ -447,6 +447,9 @@ Incarichi.registra({
   // è un ostacolo che può capitare per strada (nascosto nei Propositi); le mete sono due, a scelta, e una chiude l'altra:
   // l'ospizio sul passo (se c'è e non è lontano) e la pieve del villaggio più vicino che ne ha una (servizio 'cappella').
   inizio: ['guado', 'ospizio', 'pieve'],
+  // Salvataggi di prima: la vecchia tappa 'destinatario' (con la sua meta) diventa la pieve; dal vecchio guado si apre la
+  // consegna (alla pieve, e all'ospizio se c'è la sua meta).
+  rinominate: { destinatario: { tappa: 'pieve' }, guado: { tappa: 'guado', apre: ['pieve', 'ospizio'] } },
   tappe: {
     guado: {
       dove: { fuori: true, oltre: 900, fiume: true }, nascosta: true, proposito: 'Portare la lettera del cappellano.',

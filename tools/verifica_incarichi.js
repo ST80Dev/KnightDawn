@@ -471,9 +471,15 @@ function scadenzaERinuncia(def) {
     Calendar.avanzaMinuti(def.scadenza - 1);
     Incarichi.tick(contesto(def));
     if (!Incarichi.aperto(def.id)) err(def.id, 'scaduto prima del tempo');
+    const oro0 = Knight.oro, esp0 = Incarichi.espInAttesa + (Knight.esperienza || 0);
     Calendar.avanzaMinuti(2);
     Incarichi.tick(contesto(def));
     if (Incarichi.aperto(def.id)) err(def.id, 'non scade');
+    // Alla scadenza l'incarico fallisce: niente paga del successo (segnalazione dell'utente, 12/12/2026).
+    const f = def.fallimento || {};
+    if (Knight.oro - oro0 > (f.oro || 0)) err(def.id, `alla scadenza paga ${Knight.oro - oro0} oro (come una riuscita)`);
+    if ((def.ricompensa || {}).esperienza && Incarichi.espInAttesa + (Knight.esperienza || 0) - esp0 >= def.ricompensa.esperienza && !(f.esperienza >= def.ricompensa.esperienza))
+      err(def.id, 'alla scadenza dà l\'Esperienza della riuscita');
     else if (Incarichi.chiusi.at(-1).esito !== 'scaduto') err(def.id, 'la scadenza non chiude come «scaduto»');
   }
   const ist = accettaPerProva(def);
@@ -617,7 +623,7 @@ function salvataggio(def) {
 async function mondi(semi) {
   const imp = (f) => import(path.join(RADICE, 'js/mondo', f));
   globalThis.VIAGGIO ??= G('VIAGGIO');                // viaggio.js legge le costanti di config.js
-  const [{ generaCarta }, { aggiungiLuoghi }, { aggiungiStrade, aggiungiTraghetti, precalcolaStrade, attraversamentiBlocco }, { fiumiFini }, { aggiungiSiti, completaSiti },
+  const [{ generaCarta }, { aggiungiLuoghi }, { aggiungiStrade, aggiungiTraghetti, precalcolaStrade, attraversamentiBlocco }, { fiumiFini }, { aggiungiSiti, completaSiti, raggioSito },
     { generaCasate, verificaCasate }, { componenteViaggio, cercaPercorso }, { pianteVillaggi }] =
     await Promise.all(['carta.js', 'luoghi.js', 'strade.js', 'scena.js', 'siti.js', 'fazioni.js', 'viaggio.js', 'villaggi.js'].map(imp));
   const righe = [], nonOfferti = {};
@@ -671,7 +677,7 @@ async function mondi(semi) {
         }
         // Come il motore 3D (main.js, trovaSito e ctxIncarichi): siti scelti fra quelli raggiungibili, porta di partenza raggiungibile.
         const ctx = contesto(def, { ...base, raggiungibile, partenza: p,
-          trovaSito: (tipi, entro, da, f) => Incarichi.sitoVicino(carta.siti, tipi, entro, da, (s) => raggiungibile(da, s) && (!f || f(s))) });
+          trovaSito: (tipi, entro, da, f) => { const q = Incarichi.sitoVicino(carta.siti, tipi, entro, da, (s) => raggiungibile(da, s) && (!f || f(s))); return q && { ...q, raggio: raggioSito(q) }; } });
         const ctx0 = contesto(def, { ...base, trovaSito: (tipi, entro, da, f) => Incarichi.sitoVicino(carta.siti, tipi, entro, da, f) });
         if (def.giurata) Knight.signore = f.casataDi(luogo.x, luogo.z)?.id ?? null;   // giurato alla casata del luogo
         const fw = Incarichi._inFinestra; Incarichi._inFinestra = () => true;
@@ -720,10 +726,15 @@ async function mondi(semi) {
               if (!raggiungibile(luogo, m)) { err(def.id, `seme ${seme}: tappa ${tid}, meta irraggiungibile`); continue; }
               if (t.dove.servizio && !(Incarichi.serviziSito(carta.siti.find(q => q.id === m.id)) || []).includes(t.dove.servizio))
                 err(def.id, `seme ${seme}: tappa ${tid}, la meta non ha «${t.dove.servizio}»`);
+              // Si entra nel luogo dal bordo (raggio del sito), prima della scadenza. Le tappe aperte dall'inizio così come
+              // sono dopo l'accettazione; le altre aperte a mano, con le tappe attese fatte.
               const salva = { aperte: ist.aperte, fatte: ist.fatte, dentro: ist.dentro };
-              ist.aperte = [tid]; ist.fatte = [...(t.attende || [])]; ist.dentro = {};
+              const subito = ist.aperte.includes(tid);
+              if (!subito) { ist.aperte = [tid]; ist.fatte = [...(t.attende || [])]; }
+              ist.dentro = {};
               Incarichi.oraVa = () => true;
-              const q = Incarichi.tappaQui({ x: m.x + 20, z: m.z, neiLuoghi: true, carri: [], fiume: () => true });
+              if (ist.scade != null && Incarichi.minutiOra() >= ist.scade) err(def.id, `seme ${seme}: scaduto prima di arrivare`);
+              const q = Incarichi.tappaQui({ x: m.x + (m.raggio || 0) + 5, z: m.z, neiLuoghi: true, carri: [], fiume: () => null });
               Incarichi.oraVa = oraVa;
               Object.assign(ist, salva);
               if (!q || q.tid !== tid) { tot.arriviKo++; err(def.id, `seme ${seme}: arrivati alla meta di ${tid}, la tappa non si apre`); }
@@ -748,7 +759,7 @@ async function mondi(semi) {
         const ctx = contesto(def, { luogo: lp, raggiungibile, partenza: p, casataDi: (x, z) => f.casataDi(x, z),
           rivaleDi: (id) => { const r = f.rivali(id)[0]; return r ? f.perId.get(r) : null; },
           trovaApprodo: (entro, da) => Incarichi.approdoVicino(carta.traghetti, entro, da, (q) => raggiungibile(da, q)),
-          trovaSito: (tipi, entro, da, f) => Incarichi.sitoVicino(carta.siti, tipi, entro, da, (s) => raggiungibile(da, s) && (!f || f(s))) });
+          trovaSito: (tipi, entro, da, f) => { const q = Incarichi.sitoVicino(carta.siti, tipi, entro, da, (s) => raggiungibile(da, s) && (!f || f(s))); return q && { ...q, raggio: raggioSito(q) }; } });
         const fw = Incarichi._inFinestra; Incarichi._inFinestra = () => true;
         const ok = Incarichi.offribile(def, ctx);
         Incarichi._inFinestra = fw;
@@ -837,7 +848,7 @@ function salvataggioMondoCambiato(carta, seme, p, raggiungibile) {
     defCorrente = def; oraOfferta();
     const luogo = { id: 'l' + l.id, x: l.x, z: l.z, tipo: 'borgo', partenza: false, dalPartenza: 50000 };
     const ctx = contesto(def, { luogo, raggiungibile, partenza: p, casataDi: () => null, rivaleDi: () => null,
-      trovaSito: (tipi, entro, da, f) => Incarichi.sitoVicino(carta.siti, tipi, entro, da, (s) => raggiungibile(da, s) && (!f || f(s))) });
+      trovaSito: (tipi, entro, da, f) => { const q = Incarichi.sitoVicino(carta.siti, tipi, entro, da, (s) => raggiungibile(da, s) && (!f || f(s))); return q && { ...q, raggio: raggioSito(q) }; } });
     if ((ist = Incarichi.accetta(def.id, ctx))) break;
   }
   if (ist) def = Incarichi.def(ist.id);

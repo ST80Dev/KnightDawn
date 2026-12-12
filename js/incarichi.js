@@ -95,6 +95,7 @@ const Incarichi = {
   STIMA_GUERRA: 2,        // REPUTAZIONE.azioni.difesa (fazioni.js): combattere per una casata nella sua guerra  // costo predefinito della rinuncia (in più: Onore −1 dal rischio 3)
   OFFERTE_PER_LUOGO: 3,
   RAGGIO_ARRIVO: 70,
+  MARGINE_ARRIVO: 30,     // m oltre il raggio del sito (legame.raggio): entrando nel luogo la tappa si apre
   RAGGIO_USCITA: 140,
   RIPRESA_FUORI: 500,
   CARRO_VICINO: 80,       // m: un carro più vicino di così si lega a una tappa «carro» (salvo `entro`)     // m: una tappa «fuori» lasciata con «Non ora» si ripropone dopo questo cammino
@@ -472,7 +473,7 @@ const Incarichi = {
         const s = this._sito(ctx, t.dove, luogo), d = s ? Math.hypot(s.x - luogo.x, s.z - luogo.z) : Infinity;
         // Una meta facoltativa che non c'è, o troppo lontana (max, primi incarichi): la tappa non si apre.
         if (!s || (t.dove.max && d > t.dove.max) || (ist.vicino && d > this.PRIMI.entro)) { ist.aperte = ist.aperte.filter(x => x !== tid); continue; }
-        ist.legami[tid] = { x: s.x, z: s.z, tipo: s.tipo, id: s.id, nome: s.nome || null };
+        ist.legami[tid] = { x: s.x, z: s.z, tipo: s.tipo, id: s.id, nome: s.nome || null, raggio: s.raggio || null };
       }
       if (t.dove.covo) ist.legami[tid] = this.covoVicino(ctx, t.dove.entro, luogo);
       // Lotto 8: l'approdo (una riva sola per incarico) e l'altra riva della stessa tratta.
@@ -571,7 +572,9 @@ const Incarichi = {
         continue;
       } else if (t.dove.sito || t.dove.notizia || t.dove.covo || t.dove.approdo) {
         const m = a.legami[tid], d = m ? Math.hypot(m.x - pos.x, m.z - pos.z) : Infinity;
-        const ra = pos.raggio || this.RAGGIO_ARRIVO;      // sulla Carta (eventoDiViaggio) il passo è più lungo
+        // Il raggio d'arrivo: RAGGIO_ARRIVO, o il luogo intero (raggio del sito + un margine: si arriva entrando in paese,
+        // anche dal bordo, segnalazione dell'utente 12/12/2026); sulla Carta (eventoDiViaggio) il passo è più lungo.
+        const ra = Math.max(pos.raggio || this.RAGGIO_ARRIVO, m && m.raggio ? m.raggio + this.MARGINE_ARRIVO : 0);
         if (a.dentro[tid] && d > Math.max(this.RAGGIO_USCITA, 2 * ra)) a.dentro[tid] = false;
         dentro = d < ra;
       } else if (t.dove.fuori) {
@@ -899,7 +902,27 @@ const Incarichi = {
   fromJSON(d) {
     d = d || {};
     this.attivi = (Array.isArray(d.attivi) ? d.attivi : []).filter(a => this.def(a.id) && Array.isArray(a.aperte));
-    for (const a of this.attivi) { a.fatte = a.fatte || []; a.dentro = a.dentro || {}; a.legami = a.legami || {}; }
+    for (const a of this.attivi) {
+      a.fatte = a.fatte || []; a.dentro = a.dentro || {}; a.legami = a.legami || {};
+      const def = this.def(a.id);
+      // Tappe rinominate nel catalogo (12/12/2026, la lettera: 'destinatario' → 'pieve' o 'ospizio', il guado non più
+      // obbligatorio): il salvataggio riprende con le tappe nuove, sulla meta che aveva già.
+      for (const [vecchia, nuova] of Object.entries(def.rinominate || {})) {
+        if (!def.tappe[vecchia]) {                        // la tappa non c'è più: la sua meta e il suo posto alla nuova
+          if (a.legami[vecchia] && !a.legami[nuova.tappa]) a.legami[nuova.tappa] = a.legami[vecchia];
+          delete a.legami[vecchia];
+          const k = a.aperte.indexOf(vecchia);
+          if (k >= 0) a.aperte.splice(k, 1, ...(a.aperte.includes(nuova.tappa) ? [] : [nuova.tappa]));
+        }
+        // Tappe che nel salvataggio di prima non si erano ancora aperte (nessuna di `apre` aperta o fatta): si aprono
+        // quelle con la loro meta.
+        const apre = nuova.apre || [];
+        if (apre.length && a.aperte.includes(vecchia) && !apre.some(t => a.aperte.includes(t) || a.fatte.includes(t)))
+          for (const t of apre) if (def.tappe[t] && (!def.tappe[t].dove.sito || a.legami[t])) a.aperte.push(t);
+      }
+      // Tappe che il catalogo non ha più: via (un incarico senza tappe aperte resta per la scadenza o la rinuncia).
+      a.aperte = a.aperte.filter(t => def.tappe[t]);
+    }
     this.chiusi = Array.isArray(d.chiusi) ? d.chiusi : [];
     this.annunciati = Array.isArray(d.annunciati) ? d.annunciati : [];
     this.fatti = Array.isArray(d.fatti) ? d.fatti : [];
