@@ -3576,12 +3576,14 @@ export function verificaPonti(carta) {
         alto = Math.max(alto, h, Number.isNaN(es.livello) ? -Infinity : es.livello);
       }
       if (at.quota - alto < V.luce) errori.push(`ponte a ${dove}: terreno o acqua a ${(at.quota - alto).toFixed(1)} m sotto l'impalcato`);
-      for (const [x, z] of [[x0 - ux * V.fuori, z0 - uz * V.fuori], [x1 + ux * V.fuori, z1 + uz * V.fuori]]) {
+      // Fuori da ciascuna testata lungo la strada (direzione dell'ultimo segmento: i ponti lunghi possono curvare).
+      const fuori = (h, k) => { const dx = f.x[h] - f.x[k], dz = f.z[h] - f.z[k], l = Math.hypot(dx, dz) || 1; return [f.x[h] + dx / l * V.fuori, f.z[h] + dz / l * V.fuori]; };
+      for (const [x, z] of [fuori(at.a, Math.min(at.a + 1, at.b)), fuori(at.b, Math.max(at.b - 1, at.a))]) {
         distanzaStrada(carta, x, z, _dPonte);       // la rampa d'accesso: il terreno deve stare alla quota della strada
         const q = quotaFinale(carta, x, z, undefined, es);
         if (_dPonte.tipo === 1 || !Number.isNaN(es.livello)) continue;   // campate in fila: la testata finisce in acqua
         const d = q - _dPonte.h;
-        if (Math.abs(d) > V.raccordo) errori.push(`ponte a ${dove}: testata a ${d.toFixed(1)} m dalla strada`);
+        if (Math.abs(d) > V.raccordo) errori.push(`ponte a ${dove}: testata a ${d.toFixed(1)} m dalla strada (${Math.round(x)},${Math.round(z)})`);
       }
     }
   }
