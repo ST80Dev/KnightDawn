@@ -166,15 +166,13 @@ function vegliaNomeCasata(seme) {
   return 'Casata ' + VEGLIA_CASATE[n];
 }
 
-// Voci raccolte servendo in taverna (aggancio col sistema News, S6/G4: per ora solo cronaca).
-const VEGLIA_VOCI = [
-  'Si dice che a oriente, tra le rovine, qualcosa si muova di notte.',
-  'Un mercante giura di aver visto lupi grossi come vitelli sulle colline.',
-  'I pastori lamentano capi spariti; nessuno ha trovato le carcasse.',
-  'Al valico chiedono un pedaggio nuovo, e nessuno sa a nome di chi.',
-  'Il signore cerca braccia armate: chi sa tenere una lancia avrà paga.',
-  'Dicono che l\'eremita del bosco sappia guarire le febbri con le erbe.',
-];
+// Voci raccolte servendo in taverna: i modelli stanno in js/data/voci.js (VOCI.taverna), composti con i luoghi veri vicini
+// (ctx.valoriVoci, main.js) e pescati dal seme senza ripetere. Senza (prove in Node) i modelli che non nominano luoghi.
+function vegliaVoceTaverna(v = {}) {
+  if (typeof VOCI === 'undefined' || typeof Voci === 'undefined') return 'Si dice che a oriente, tra le rovine, qualcosa si muova di notte.';
+  const lista = VOCI.taverna.filter((t) => Voci.puo(t, v));
+  return Voci.di('taverna.' + lista.length, lista, v);
+}
 
 // ─── Consigli per la striscia degli avvisi (js/3d/avvisi.js) ──────────────────
 // Suggerimenti non espliciti, scritti dentro il mondo, calcolati dallo stato del garzone. Dal più urgente; la striscia ne
@@ -199,12 +197,13 @@ function vegliaDove(presenti, tipo) {
   return nome + (dove === 'borgo' ? ' del borgo' : dove === 'rocca' ? ' del castello' : '');
 }
 /** Il bando d'inizio della Veglia: dove cercano braccia, solo fra gli edifici che ci sono. → { testo, edifici }. */
-function vegliaBando(presenti) {
+function vegliaBando(presenti, v = {}) {
   const lavori = [vegliaPresente(presenti, VEGLIA_STALLE), vegliaPresente(presenti, VEGLIA_COMMISSIONI)].filter(Boolean);
   const dove = lavori.map((t) => vegliaDove(presenti, t));
-  const testo = dove.length ? `Il castellano fa sapere: ${dove.join(' e ')} cercano braccia. Si paga a sera.`
-    : 'Il castellano fa sapere: nel borgo cercano braccia. Si paga a sera.';
-  return { testo, edifici: lavori };
+  const elenco = dove.length ? dove.join(' e ') : 'nel borgo';
+  const lista = typeof VOCI !== 'undefined' ? VOCI.bando : ['Il castellano fa sapere: {lavori} cercano braccia. Si paga a sera.'];
+  const t = typeof Voci === 'undefined' ? lista[0].replace('{lavori}', elenco) : Voci.fissaComposta(lista, { ...v, lavori: elenco }, 'bando');
+  return { testo: t.charAt(0).toUpperCase() + t.slice(1), edifici: lavori };
 }
 // ─── Lavoro nel contado: i luoghi vicini dove si lavora davvero ───────────────────────────────────────────────────
 // Segnalazione dell'utente (07/12/2026): i consigli mandavano «nei villaggi qui intorno», e nelle frazioni non c'è
@@ -232,51 +231,63 @@ function vegliaLavoroDove(l) {
   const cosa = l.tipo === 'mulino' ? 'al mulino' : l.tipo === 'ovile' ? 'all\'ovile' : 'al villaggio';
   return cosa + (l.nome ? ' di ' + l.nome : '') + (l.dove ? ', ' + l.dove : '');
 }
+/**
+ * Un consiglio con le sue parole del giorno (js/data/voci.js, VOCI.consigli): stesso senso, frase diversa fra un giorno e
+ * l'altro e fra un mondo e l'altro, ma la stessa per tutto il giorno. Senza Voci (prove vecchie) la prima variante.
+ */
+function vegliaFrase(chiave, v = {}, giorno = null) {
+  const lista = typeof VOCI !== 'undefined' ? VOCI.consigli[chiave] : null;
+  if (!lista) return '';
+  const g = giorno ?? (typeof Calendar !== 'undefined' ? Calendar.giornoVeglia : 0);
+  return typeof Voci === 'undefined' ? lista[0] : Voci.fissaComposta(lista, v, 'consiglio', chiave, g);
+}
 function vegliaConsigli(ctx) {
   if (!_inVeglia()) return [];
-  const k = ctx.knight, out = [], P = ctx.presenti || null;
-  const add = (peso, chi, testo, edifici = []) => out.push({ peso, chi, testo, edifici });
+  const k = ctx.knight, out = [], P = ctx.presenti || null, g = ctx.giorno ?? null;
+  const add = (peso, chi, chiave, v = {}, edifici = []) => out.push({ peso, chi, testo: vegliaFrase(chiave, { signore: ctx.signore, ...v }, g), edifici });
   const lezioni = k.addestramento || 0, contado = (k.contado || []).length;
   const stalla = vegliaPresente(P, VEGLIA_STALLE), taverna = vegliaPresente(P, ['taverna']);
   const guaritore = vegliaPresente(P, ['guaritore', 'infermeria']), loggia = vegliaPresente(P, ['loggia', 'loggiaGrande']);
   const cappella = vegliaPresente(P, ['cappella', 'chiesa']);
+  const della = (t) => vegliaDove(P, t).replace(/^alla /, 'della ').replace(/^al /, 'del ');
   if (k.salute.cur < k.salute.max * 0.3) {
-    if (guaritore) add(90, 'Voce di popolo', `Chi è ferito va ${vegliaDove(P, guaritore)}: là si cuciono ferite fino a Nona.`, [guaritore]);
-    else add(90, 'Voce di popolo', 'Chi è ferito si riposa: una notte di sonno cura più del vino.');
+    if (guaritore) add(90, 'Voce di popolo', 'feritoCura', { dove: vegliaDove(P, guaritore) }, [guaritore]);
+    else add(90, 'Voce di popolo', 'feritoRiposo');
   }
   if (!ctx.mangiato && !ctx.pastoNelloZaino && ctx.ora >= 2 && ctx.ora <= 4) {
-    if (taverna) add(80, "L'oste", '«Stomaco vuoto non regge la lancia. Una minestra, una moneta.»', [taverna]);
-    else if (loggia) add(80, 'Voce di popolo', `Stomaco vuoto non regge la lancia: ${vegliaDove(P, loggia)} il pane costa una moneta.`, [loggia]);
+    if (taverna) add(80, "L'oste", 'fameOste', {}, [taverna]);
+    else if (loggia) add(80, 'Voce di popolo', 'fameLoggia', { dove: vegliaDove(P, loggia) }, [loggia]);
   }
   if (ctx.ora >= 4) {
-    if (taverna && stalla) add(70, 'Voce di popolo', `La taverna chiude a Vespri; il fienile ${vegliaDove(P, stalla).replace(/^alla /, 'della ')} non chiede moneta.`, [taverna, stalla]);
-    else if (stalla) add(70, 'Voce di popolo', `Il fienile ${vegliaDove(P, stalla).replace(/^alla /, 'della ')} non chiede moneta, per dormire.`, [stalla]);
-    else if (taverna) add(70, 'Voce di popolo', 'La taverna chiude a Vespri: chi dorme fuori, dorme al freddo.', [taverna]);
+    if (taverna && stalla) add(70, 'Voce di popolo', 'seraTavernaStalla', { della: della(stalla) }, [taverna, stalla]);
+    else if (stalla) add(70, 'Voce di popolo', 'seraStalla', { della: della(stalla) }, [stalla]);
+    else if (taverna) add(70, 'Voce di popolo', 'seraTaverna', {}, [taverna]);
   }
-  if (k.forza.cur < 25) add(60, 'Detto del maestro', '«Braccio stanco, lama storta. Prima il fieno, poi la spada.»');
+  if (k.forza.cur < 25) add(60, 'Detto del maestro', 'stanco');
   if (k.rango === 'garzone') {
     if (lezioni === 0 && k.oro < VEGLIA_PREZZO_LEZIONE) {
-      if (stalla) add(40, 'Voce di cortile', `Il maestro d'armi non insegna gratis, ma ${vegliaDove(P, stalla)} cercano braccia.`, [stalla]);
-      else add(40, 'Voce di cortile', 'Il maestro d\'armi non insegna gratis: prima si lavora, poi si impara.');
-    } else if (lezioni === 0) add(40, 'Detto del maestro', '«Chi paga impara; chi non paga guarda.» Si comincia con la luce.');
-    else add(40, 'Voce di cortile', 'Il maestro conta le lezioni su una mano, e le vuole tutte e tre.');
+      if (stalla) add(40, 'Voce di cortile', 'maestroLavoro', { dove: vegliaDove(P, stalla) }, [stalla]);
+      else add(40, 'Voce di cortile', 'maestroLavoroNessuno');
+    } else if (lezioni === 0) add(40, 'Detto del maestro', 'maestroPaga');
+    else add(40, 'Voce di cortile', 'maestroLezioni');
   } else if (!k.primaSangue) {
-    add(40, 'Bando del signore', 'Il signore cerca scudieri che tengano testa alle bestie delle colline.');
+    add(40, 'Bando del signore', 'signoreBestie');
   } else if (contado < VEGLIA_SOGLIA_CONTADO) {
-    add(40, 'Il cappellano', '«Chi chiede gli speroni deve avere un nome anche fuori dalle mura. Chi ti conosce, nei villaggi?»');
+    add(40, 'Il cappellano', 'cappellanoContado');
   } else if (k.oro < VEGLIA_SOGLIA_INVESTITURA) {
-    add(40, 'Il cappellano', '«La veglia d\'armi si paga in cera e in monete: ' + VEGLIA_SOGLIA_INVESTITURA + ', non una di meno.»');
+    add(40, 'Il cappellano', 'cappellanoOro', { oro: VEGLIA_SOGLIA_INVESTITURA });
   } else {
-    add(40, 'Il cappellano', `Le candele ${cappella === 'chiesa' ? 'della chiesa' : 'della cappella'} sono accese. Si aspetta qualcuno.`, cappella ? [cappella] : []);
+    const casa = cappella === 'chiesa' ? 'chiesa' : 'cappella';
+    add(40, 'Il cappellano', 'cappellanoCandele', { casa: 'della ' + casa, casanome: casa }, cappella ? [cappella] : []);
   }
   // Il contado: solo luoghi veri, vicini, dove c'è davvero un lavoro (ctx.lavoro, vegliaLavoriVicini); senza, niente consiglio.
   const lavoro = ctx.lavoro || [];
   if (contado < VEGLIA_SOGLIA_CONTADO && (lezioni >= 1 || k.oro >= 6) && lavoro.length) {
     out.push({ peso: 30, chi: 'Voce di popolo', edifici: [], luoghi: lavoro.map((l) => l.id),
-      testo: `Cercano braccia a giornata ${lavoro.map(vegliaLavoroDove).join(' e ')}: pagano meglio del borgo.` });
+      testo: vegliaFrase('contado', { lavori: lavoro.map(vegliaLavoroDove).join(' e ') }, g) });
   }
   if (k.rango === 'garzone' && k.oro >= VEGLIA_PREZZO_LEZIONE + 2 && lezioni < VEGLIA_SOGLIA_ADDESTRAMENTO && loggia) {
-    add(20, 'Voce di cortile', `${vegliaDove(P, loggia).replace(/^alla/, 'Alla')} il pane costa una moneta, e dura più di una promessa.`, [loggia]);
+    add(20, 'Voce di cortile', 'paneLoggia', { dove: vegliaDove(P, loggia) }, [loggia]);
   }
   return out.sort((a, b) => b.peso - a.peso);
 }
@@ -437,9 +448,10 @@ Events.register({
       extra: [
         ctx => {
           if (Math.random() < 0.5) { Knight.oro += 1; ctx.log('Un avventore generoso ti lascia una moneta in più.'); }
-          const voce = VEGLIA_VOCI[(Math.random() * VEGLIA_VOCI.length) | 0];
+          const voce = vegliaVoceTaverna(ctx.valoriVoci ? ctx.valoriVoci() : {});
           // Con il motore 3D la voce diventa un ritaglio nello scrittoio (J); senza, resta una riga di cronaca.
-          if (ctx.notizia) ctx.notizia({ tipo: 'voce', testo: voce, fonte: 'sentito in taverna' });
+          const fonte = typeof Voci !== 'undefined' && typeof VOCI !== 'undefined' ? Voci.pesca('taverna.fonte', VOCI.tavernaFonte) : 'sentito in taverna';
+          if (ctx.notizia) ctx.notizia({ tipo: 'voce', testo: voce, fonte });
           ctx.log('«' + voce + '»');
         },
       ],

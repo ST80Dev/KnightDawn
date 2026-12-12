@@ -950,7 +950,7 @@ function mercato() {
   }
   for (const [m, b] of Object.entries(M.banchi)) for (const n of b.voci) if (!Items.catalog[n]) err('mercato', `banco ${m}: oggetto sconosciuto ${n}`);
   for (const [m, l] of Object.entries(M.fiera.rare)) for (const n of l) if (!Items.catalog[n]) err('mercato', `fiera ${m}: oggetto sconosciuto ${n}`);
-  const segnaposti = new Set(['nemico', 'luogo', 'dove', 'quanto', 'giorni', 'merce', 'notizia', 'cosa', 'Dove']);
+  const segnaposti = new Set(['nemico', 'luogo', 'dove', 'quanto', 'giorni', 'merce', 'notizia', 'cosa', 'Dove', 'borgo', 'villaggio', 'signore', 'casata']);   // js/data/voci.js, valoriVoci
   const tutte = [];
   const raccogli = (o) => { if (typeof o === 'string') tutte.push(o); else if (o && typeof o === 'object') Object.values(o).forEach(raccogli); };
   raccogli(M.frasi); raccogli(M.spunti);
