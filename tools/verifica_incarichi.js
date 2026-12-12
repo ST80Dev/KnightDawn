@@ -617,11 +617,11 @@ function salvataggio(def) {
 async function mondi(semi) {
   const imp = (f) => import(path.join(RADICE, 'js/mondo', f));
   globalThis.VIAGGIO ??= G('VIAGGIO');                // viaggio.js legge le costanti di config.js
-  const [{ generaCarta }, { aggiungiLuoghi }, { aggiungiStrade, aggiungiTraghetti, precalcolaStrade }, { fiumiFini }, { aggiungiSiti, completaSiti },
+  const [{ generaCarta }, { aggiungiLuoghi }, { aggiungiStrade, aggiungiTraghetti, precalcolaStrade, attraversamentiBlocco }, { fiumiFini }, { aggiungiSiti, completaSiti },
     { generaCasate, verificaCasate }, { componenteViaggio, cercaPercorso }, { pianteVillaggi }] =
     await Promise.all(['carta.js', 'luoghi.js', 'strade.js', 'scena.js', 'siti.js', 'fazioni.js', 'viaggio.js', 'villaggi.js'].map(imp));
   const righe = [], nonOfferti = {};
-  let tot = { offerte: 0, mete: 0, irraggiungibili: 0, escluse: 0, campione: 0, campioneKo: 0, salvataggi: 0, primi: [], primiKm: 0, porteMancanti: 0, villaggi: 0, villaggiVuoti: 0, lavoro: [], arrivi: 0, arriviKo: 0 };
+  let tot = { offerte: 0, mete: 0, irraggiungibili: 0, escluse: 0, campione: 0, campioneKo: 0, salvataggi: 0, primi: [], primiKm: 0, porteMancanti: 0, villaggi: 0, villaggiVuoti: 0, lavoro: [], arrivi: 0, arriviKo: 0, guadi: 0, guadiMancati: 0, guadiFuori: 0 };
   for (const seme of semi) {
     const carta = completaSiti(aggiungiStrade(aggiungiSiti(aggiungiLuoghi(fiumiFini(generaCarta(seme))))));
     aggiungiTraghetti(carta);
@@ -775,6 +775,34 @@ async function mondi(semi) {
       if (!quanti.errante) avvisi.push(`seme ${seme}: dopo l'investitura nessun incarico vicino nel borgo di partenza`);
       if (quanti.veglia < 3) avvisi.push(`seme ${seme}: nella Veglia solo ${quanti.veglia} incarichi`);
     }
+    // Il guado degli incarichi (Incarichi.guadoDavanti, segnalazione dell'utente, 12/12/2026): si apre solo davanti a un
+    // attraversamento della strada, andando verso la meta. Su ogni attraversamento: 15 m prima, verso la meta di là → sì;
+    // 80–150 m di fianco (lungo il corso d'acqua, lontano dalla strada) o voltati indietro → no. In più 2000 posizioni a caso:
+    // ogni volta che si apre, un attraversamento è entro GUADO.entro.
+    if (!SENZA_PIANTE) {
+      const R = Math.max(carta.cols, carta.rows) * carta.cella;
+      const tutti = attraversamentiBlocco(carta, R / 2, R / 2, R).map(a => ({ ...a, x0: a.x0 + R / 2, z0: a.z0 + R / 2, x1: a.x1 + R / 2, z1: a.z1 + R / 2 }));
+      const rel = (x, z) => tutti.filter(a => Math.hypot((a.x0 + a.x1) / 2 - x, (a.z0 + a.z1) / 2 - z) < 150)
+        .map(a => ({ ...a, x0: a.x0 - x, z0: a.z0 - z, x1: a.x1 - x, z1: a.z1 - z }));
+      const E = Incarichi.GUADO.entro;
+      for (const a of tutti.slice(0, 60)) {
+        const mx = (a.x0 + a.x1) / 2, mz = (a.z0 + a.z1) / 2, l = Math.hypot(a.x1 - a.x0, a.z1 - a.z0) || 1, ux = (a.x1 - a.x0) / l, uz = (a.z1 - a.z0) / l;
+        const verso = Math.atan2(ux, uz), px = mx - ux * 15, pz = mz - uz * 15, meta = [{ x: mx + ux * 2000, z: mz + uz * 2000 }];
+        tot.guadi++;
+        if (!Incarichi.guadoDavanti({ x: px, z: pz }, verso, 1.4, rel(px, pz), meta)) tot.guadiMancati++;
+        if (Incarichi.guadoDavanti({ x: px, z: pz }, verso + Math.PI, 1.4, rel(px, pz), meta)) { tot.guadiFuori++; err('guado', `seme ${seme}: si apre voltando le spalle all'acqua`); }
+        for (const k of [80, 150]) for (const sg of [-1, 1]) {
+          const qx = mx - uz * k * sg, qz = mz + ux * k * sg;   // di fianco alla strada, lungo il corso
+          if (Incarichi.guadoDavanti({ x: qx, z: qz }, verso, 1.4, rel(qx, qz), meta)) { tot.guadiFuori++; err('guado', `seme ${seme}: si apre a ${k} m dalla strada`); }
+        }
+      }
+      for (let i = 0; i < 2000; i++) {
+        const x = Math.random() * R, z = Math.random() * R, verso = Math.random() * Math.PI * 2;
+        const meta = [{ x: x + Math.sin(verso) * 3000, z: z + Math.cos(verso) * 3000 }];
+        if (Incarichi.guadoDavanti({ x, z }, verso, 1.4, rel(x, z), meta)
+          && !tutti.some(a => Math.hypot((a.x0 + a.x1) / 2 - x, (a.z0 + a.z1) / 2 - z) <= E + 1)) { tot.guadiFuori++; err('guado', `seme ${seme}: aperto lontano da un attraversamento`); }
+      }
+    }
     // Il percorso vero (cercaPercorso, con i traghetti) su un campione delle mete offerte: deve esistere.
     for (const [a, b] of campione) {
       tot.campione++;
@@ -793,6 +821,7 @@ async function mondi(semi) {
     `salvataggi con un posto mancante caricati: ${tot.salvataggi}/${semi.length}`);
   righe.push(`servizi dei villaggi${SENZA_PIANTE ? ' (senza piante: dalla dimensione)' : ''}: ${tot.villaggi} villaggi, ${tot.villaggiVuoti} senza porte; ` +
     `offerte a porte mancanti ${tot.porteMancanti}; luoghi di lavoro nel contado (entro ${Incarichi.PRIMI.entro / 1000} km), per mondo: ${tot.lavoro.join(' ')}`);
+  if (!SENZA_PIANTE) righe.push(`guado degli incarichi: ${tot.guadi} attraversamenti provati, ${tot.guadiMancati} senza guado davanti, aperture lontano da un attraversamento ${tot.guadiFuori}`);
   righe.push(`arrivi alle mete: ${tot.arrivi} tappe con un sito provate (un incarico accettato per mondo e incarico), ${tot.arriviKo} che non si aprono`);
   righe.push(`primi incarichi nel borgo di partenza (Veglia+dopo l'investitura), per mondo: ${tot.primi.join(' ')}; meta più lontana ${(tot.primiKm / 1000).toFixed(1)} km`);
   return righe;

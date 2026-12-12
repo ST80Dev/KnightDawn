@@ -136,6 +136,7 @@ const Incarichi = {
   // ─── Testi ─────────────────────────────────────────────────────────────────
   /** Sostituisce {casata} e {rivale}. `chi` = { committente, rivale } (istanza o offerta). */
   testo(s, chi) {
+    if (typeof s === 'function') s = s(chi);             // un testo che segue il posto (ist.acqua: il guado davanti)
     if (typeof s !== 'string') return s;
     const n = chi && chi.notizia;
     return s.replace(/\{casata\}/g, (chi && chi.committente && chi.committente.nome) || 'il signore')
@@ -576,14 +577,45 @@ const Incarichi = {
       } else if (t.dove.fuori) {
         // Fuori dai luoghi: dopo una carta si riapre quando si è tornati in un luogo o fatti 300 m.
         // dove.fiume: solo con un corso d'acqua da guadare vicino (pos.fiume(), dal motore 3D: entro qualche decina di m).
-        const ok = !pos.neiLuoghi && Math.hypot(a.origine.x - pos.x, a.origine.z - pos.z) > (t.dove.oltre || 400)
-          && (!t.dove.fiume || !!(typeof pos.fiume === 'function' ? pos.fiume() : pos.fiume));
+        const lontano = !pos.neiLuoghi && Math.hypot(a.origine.x - pos.x, a.origine.z - pos.z) > (t.dove.oltre || 400);
+        // dove.fiume: solo mentre si sta per attraversare davvero l'acqua sulla strada, verso una meta oltre l'acqua
+        // (pos.fiume(mete) → { ponte, luce, classe } o null: Incarichi.guadoDavanti dal motore 3D).
+        const acqua = lontano && t.dove.fiume ? (typeof pos.fiume === 'function' ? pos.fiume(this.mete(a)) : pos.fiume) : null;
+        const ok = lontano && (!t.dove.fiume || !!acqua);
+        if (ok && t.dove.fiume) a.acqua = typeof acqua === 'object' ? acqua : null;
         if (a.dentro[tid] === true) a.dentro[tid] = { x: pos.x, z: pos.z };
         const qui = a.dentro[tid];
         if (qui && (!ok || Math.hypot(qui.x - pos.x, qui.z - pos.z) > this.RIPRESA_FUORI)) a.dentro[tid] = false;
         dentro = ok;
       } else continue;
       if (dentro && !a.dentro[tid] && this.oraVa(t.ore)) { a.dentro[tid] = t.dove.fuori ? { x: pos.x, z: pos.z } : true; return { ist: a, tid }; }
+    }
+    return null;
+  },
+  /**
+   * Il guado davanti al cavaliere (segnalazione dell'utente, 12/12/2026: «il fosso in piena» compariva vicino a un fiume
+   * senza attraversarlo). `pos` { x, z } e `verso` (radianti: direzione del moto, x = sin, z = cos) nel mondo; `lista`
+   * gli attraversamenti delle strade vicine (strade.js attraversamentiBlocco attorno a pos: punti relativi a pos, `ponte`,
+   * `luce` in m, `classe`); `mete` [{ x, z }]: almeno una oltre l'acqua, nella direzione del moto. → l'attraversamento
+   * ({ ponte, luce, classe }) o null. Condizioni (GUADO): in cammino (`vel` m/s), l'acqua della strada entro `entro` m
+   * davanti, il cavaliere lungo la strada (si muove come il tratto bagnato), la meta di là.
+   */
+  GUADO: { entro: 25, davanti: 0.6, lungo: 0.6, meta: 0.3, vel: 0.3 },
+  guadoDavanti(pos, verso, vel, lista, mete) {
+    const G = this.GUADO;
+    if (!(vel >= G.vel) || !lista || !lista.length || !mete || !mete.length) return null;
+    const hx = Math.sin(verso), hz = Math.cos(verso);
+    for (const at of lista) {
+      const mx = (at.x0 + at.x1) / 2, mz = (at.z0 + at.z1) / 2, d = Math.hypot(mx, mz);
+      if (d > G.entro || d < 0.5) continue;
+      if ((mx * hx + mz * hz) / d < G.davanti) continue;                       // l'acqua è davanti
+      const sx = at.x1 - at.x0, sz = at.z1 - at.z0, sl = Math.hypot(sx, sz) || 1;
+      if (Math.abs((sx * hx + sz * hz) / sl) < G.lungo) continue;               // si va lungo la strada che la attraversa
+      const oltre = mete.some(m => {
+        const vx = m.x - pos.x, vz = m.z - pos.z, dm = Math.hypot(vx, vz);
+        return dm > d + 5 && (vx * hx + vz * hz) / dm > G.meta;
+      });
+      if (oltre) return { ponte: !!at.ponte, luce: at.luce || 0, classe: at.classe || null };
     }
     return null;
   },

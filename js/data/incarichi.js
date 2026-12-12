@@ -427,6 +427,8 @@ Incarichi.registra({
 });
 
 // ─── La lettera del cappellano (messaggio, con un guado) ────────────────────
+/** Il corso d'acqua di un guado (ist.acqua.luce, m): fosso, torrente o fiume. */
+const _corsoDAcqua = (ist) => { const l = ist && ist.acqua ? ist.acqua.luce : 0; return l > 25 ? 'fiume' : l > 8 ? 'torrente' : 'fosso'; };
 Incarichi.registra({
   id: 'veglia.lettera', fase: 'veglia', titolo: 'La lettera del cappellano', rischio: 1,
   oggetto: 'Lettera del cappellano',                       // nello zaino finché l'incarico è aperto (js/incarichi.js, _oggetto)
@@ -448,13 +450,17 @@ Incarichi.registra({
   tappe: {
     guado: {
       dove: { fuori: true, oltre: 900, fiume: true }, nascosta: true, proposito: 'Portare la lettera del cappellano.',
-      titolo: 'Il fosso in piena',
-      testo: 'Il ponticello di tavole sul fosso è crollato nella notte. L\'acqua è torbida e corre veloce, alta fino alla vita.',
+      // Si apre solo sulla strada, davanti all'acqua da attraversare verso la meta (Incarichi.guadoDavanti): ist.acqua dice
+      // se lì la strada ha un ponte o un guado e quanto è largo il corso (fosso, torrente, fiume).
+      titolo: (ist) => (ist && ist.acqua && ist.acqua.ponte ? 'Il ponte sul ' : 'Il guado sul ') + _corsoDAcqua(ist),
+      testo: (ist) => (ist && ist.acqua && ist.acqua.ponte
+        ? 'La piena della notte ha portato via le assi di mezzo del ponte sul ' + _corsoDAcqua(ist) + ': restano le travi, e sotto l\'acqua torbida corre veloce.'
+        : 'Il guado sul ' + _corsoDAcqua(ist) + ' è gonfio per la piena: l\'acqua è torbida e corre veloce, alta fino alla vita.'),
       opzioni: [
-        { text: 'Guadare tenendo la lettera sopra la testa', effects: [{ type: 'forza', delta: -10 }, { type: 'attraversa' }],
+        { text: 'Attraversare tenendo la lettera sopra la testa', effects: [{ type: 'forza', delta: -10 }, { type: 'attraversa' }],
           caso: [{ p: 0.75, vai: 'chiusa', reply: 'L\'acqua gelida ti toglie il fiato, ma la lettera resta asciutta.' },
                  { p: 0.25, vai: 'chiusa', reply: 'Scivoli e finisci sotto. Ti rialzi tossendo: la cera ha retto.' }] },
-        { text: 'Risalire il fosso fino a un passaggio sicuro (2 ore)', minuti: 120, effects: [{ type: 'attraversa' }], vai: 'chiusa', reply: 'Un tronco di traverso, più a monte. Lungo, ma asciutto.' },
+        { text: 'Risalire la riva fino a un passaggio sicuro (2 ore)', minuti: 120, effects: [{ type: 'attraversa' }], vai: 'chiusa', reply: 'Un tronco di traverso, più a monte. Lungo, ma asciutto.' },
         NON_ORA,
       ],
     },

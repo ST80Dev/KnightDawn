@@ -47,7 +47,7 @@ import { generaScenaAPezzi, centroBlocco, quotaFinale, distanzaAcqua } from '../
 import { attesaTessere } from '../mondo/reale.js';
 import { arriviNotizia, NOTIZIE } from '../mondo/notizie.js';
 import { creaCartelli, disegnaPannello } from './cartelli3d.js';
-import { distanzaStrada, percorsiStrade } from '../mondo/strade.js';
+import { distanzaStrada, percorsiStrade, attraversamentiBlocco } from '../mondo/strade.js';
 import { posizionaVegetazione, posizionaVegetazioneAPezzi, coperturaMondo, coperturaTavullia, contaLegna, legnaEntro, alberiDentroMura, aggiungiAlberi } from '../mondo/vegetazione.js';
 import { creaVegetazione, creaVegetazioneAPezzi, fonteAlberi, passaggiVietati } from './vegetazione3d.js';
 import { creaAbitanti } from './abitanti3d.js';
@@ -2973,7 +2973,7 @@ function controllaIncarichi() {
   controllaScorte(ctx);
   if (cronista || percorso || sella.passaggio) return;
   const carriQui = carri ? carri.vicini(knight.stato.x, knight.stato.z, SCORTA.cerca) : [];   // tappaQui sceglie per `entro`
-  const t = Incarichi.tappaQui({ x, z, neiLuoghi: vicinoAiLuoghi(x, z), carri: carriQui, fiume: () => fiumeQui() });
+  const t = Incarichi.tappaQui({ x, z, neiLuoghi: vicinoAiLuoghi(x, z), carri: carriQui, fiume: (mete) => guadoQui(mete) });
   if (t) { mostraTappa(t.ist, t.tid); return; }
   avvisaArrivo(x, z);
 }
@@ -5466,6 +5466,20 @@ function fiumeQui() {
   if (_fiumeQui && Math.hypot(_fiumeQui.x - s.x, _fiumeQui.z - s.z) < 10) return _fiumeQui.si;
   _fiumeQui = { x: s.x, z: s.z, si: !!sponda(s.x, s.z, s.direzione) };
   return _fiumeQui.si;
+}
+/**
+ * Il guado davanti al cavaliere sulla strada, verso una delle `mete` (Incarichi.guadoDavanti), o null. Gli attraversamenti
+ * delle strade vicine (strade.js attraversamentiBlocco, attorno al cavaliere) si rileggono ogni 20 m di cammino.
+ */
+let _guadiQui = null;
+function guadoQui(mete) {
+  if (!nelMondo() || camminoCarta?.attivo || !knight || !carta?.strade) return null;
+  const o = _origine(), s = knight.stato, x = o.cx + s.x, z = o.cz + s.z;
+  if (!_guadiQui || Math.hypot(_guadiQui.x - x, _guadiQui.z - z) > 20) _guadiQui = { x, z, lista: attraversamentiBlocco(carta, x, z, 120) };
+  const dx = _guadiQui.x - x, dz = _guadiQui.z - z;           // la lista è relativa al punto in cui è stata letta
+  const lista = _guadiQui.lista.map((a) => ({ ...a, x0: a.x0 + dx, z0: a.z0 + dz, x1: a.x1 + dx, z1: a.z1 + dz }));
+  const vel = Knight.inSella && cavallo ? cavallo.stato.velEffettiva : s.velEffettiva;
+  return Incarichi.guadoDavanti({ x, z }, s.direzione, vel, lista, mete);
 }
 /** Sulla Carta: acqua dolce (fiumi, torrenti, laghi interni) entro 150 m dal punto del mondo (mappa a 125 m, carta.acquaVicina). */
 function fiumeSullaCarta(x, z) {
