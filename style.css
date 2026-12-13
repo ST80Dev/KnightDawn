@@ -473,6 +473,14 @@ html, body {
 }
 .carta-cronista .scelte button:hover, .carta-cronista .scelte button:focus-visible { background: rgba(122, 79, 34, .14); outline: none; }
 .carta-cronista .scelte button:disabled { color: var(--kd-sbiadito); cursor: default; background: none; }
+/* Scelta principale (riquadro del viaggio: «Parti»): pulsante pieno, rosso di rubrica; Invio lo sceglie. */
+.carta-cronista .scelte button.primaria {
+  margin: 10px 0 6px; justify-content: center; align-items: center; border: 0; border-radius: 5px; padding: 10px 12px;
+  font: 600 20px var(--kd-titolo); letter-spacing: .05em; color: #fff3cf; background: linear-gradient(#a3301c, #7a1a0e);
+  box-shadow: 0 2px 4px rgba(60, 20, 5, .45);
+}
+.carta-cronista .scelte button.primaria:hover, .carta-cronista .scelte button.primaria:focus-visible { background: linear-gradient(#b83a22, #8c1c13); }
+.carta-cronista .scelte button.primaria .segno { display: none; }
 .carta-cronista .scelte .n {
   flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; align-self: center;
   font: 700 13px var(--kd-titolo); color: #fff3cf; background: radial-gradient(circle at 35% 30%, #e7c56c, #8a6424);

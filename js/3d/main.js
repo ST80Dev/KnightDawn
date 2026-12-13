@@ -2566,8 +2566,7 @@ function annunciaLuoghi(x, z) {
     if (_luoghiVisti.has(l) || Math.abs(l.x - x) > CONOSCENZA.intravisto || Math.abs(l.z - z) > CONOSCENZA.intravisto || !noto(l)) continue;
     _luoghiVisti.add(l);
     const dir = DIREZIONI[Math.round(((Math.atan2(l.x - x, -(l.z - z)) / (Math.PI * 2)) * 8 + 8)) % 8];
-    annotaNotizia({ tipo: 'notizia', tag: 'scoperto', chi: 'Scoperto', fonte: 'visto con i tuoi occhi',
-      testo: `Più avanti, ${dir}, si scorge ${nome}.` });
+    annotaCronaca(`Più avanti, ${dir}, si scorge ${nome}.`);   // un fatto del cavaliere: nel diario, non fra le notizie (13/12/2026)
   }
 }
 /** I luoghi (rocche) di una casata come luoghi degli incarichi: [{ id: 'l<n>', x, z }]. */
@@ -4310,7 +4309,11 @@ async function combattiIncontro(e, slancio, raggiunto = false) {
 // Le sorgenti di borghi, rocche e campagna (torce, forge) sono molte; PointLight vere solo per le LUCI_VICINE più
 // vicine al cavaliere, sempre le stesse (un numero fisso di luci: niente ricompilazione degli shader). Le altre
 // restano fiamme e aloni. Con la luce della torre-porta di ogni rocca si resta nelle 4–6 previste.
-const LUCI_VICINE = { quante: 4, raggio: 70 };
+// Dissolvenza (segnalazione dell'utente, 13/12/2026: «lampioni che si accendono quando passo»): ogni luce vera è piena
+// entro `piena` m e scende a zero, con curva morbida, al limite del gruppo (la prima sorgente rimasta fuori); una luce
+// resta nel gruppo finché una candidata non è più vicina di `tiene` (fattore e metri); l'intensità segue l'obiettivo con
+// la costante `segui` (1/s). `forza`: quanto la luce vera aggiunge al chiarore finto di lanterne e torce (edifici3d.js).
+const LUCI_VICINE = { quante: 4, raggio: 70, piena: 8, tiene: [0.8, 3], segui: 5, forza: 0.7 };
 const _luciVicine = [];
 const _sgFuoco = { x: 0, y: 0, z: 0, colore: FUOCO_CAMPO.colore, intensita: FUOCO_CAMPO.intensita, distanza: FUOCO_CAMPO.distanza };
 const _vTorcia = new THREE.Vector3(), _sgTorcia = { x: 0, y: 0, z: 0, colore: TORCIA.colore, intensita: TORCIA.intensita, distanza: TORCIA.distanza };
@@ -4416,38 +4419,60 @@ function preparaGeometrie(budget = PREPARA.byte) {
   for (const { o, culled, visibile } of lotto) { o.layers.disable(PREPARA.strato); o.frustumCulled = culled; o.visible = visibile; }
 }
 
+let _tLuci = null;
 function luciVicine(t, buio) {
   const f = Math.min(1, Math.max(0, (buio - 0.15) / 0.5));
-  const st = knight?.stato;
+  const st = knight?.stato, L = LUCI_VICINE;
   const tutte = [];
   if (f > 0 && st) {
-    // La torcia in mano prende sempre una delle luci vicine (la prima): è quella che illumina dove si va.
+    // La torcia in mano prende sempre una delle luci vicine: è quella che illumina dove si va.
     if (torciaAccesa()) {
       knight.puntoTorcia(_vTorcia);
       Object.assign(_sgTorcia, { x: _vTorcia.x, y: _vTorcia.y + 0.15, z: _vTorcia.z });
-      tutte.push({ sg: _sgTorcia, d: -1 });
+      tutte.push({ sg: _sgTorcia, d: -1, k: 1 });
     }
     if (fuocoCampo?.f.acceso && fuocoCampo.f.object.visible) {
       const F = fuocoCampo, d = Math.hypot(F.lx - st.x, F.lz - st.z);
-      if (d < LUCI_VICINE.raggio) {
+      if (d < L.raggio) {
         Object.assign(_sgFuoco, { x: F.lx, y: F.f.object.position.y + 0.6, z: F.lz });
-        tutte.push({ sg: _sgFuoco, d });
+        tutte.push({ sg: _sgFuoco, d, k: 1 });
       }
     }
     for (const r of [...rocche, ...villaggi, campagna]) for (const sg of r?.sorgenti ?? []) {
       const d = Math.hypot(sg.x - st.x, sg.z - st.z);
-      if (d < LUCI_VICINE.raggio) tutte.push({ sg, d });
+      if (d < L.raggio) tutte.push({ sg, d, k: L.forza });
     }
-    tutte.sort((a, b) => a.d - b.d);
   }
+  // Scelta con isteresi: chi è già nel gruppo vale come se fosse più vicino.
+  const nel = new Set(_luciVicine.map((l) => l.userData.sg).filter(Boolean));
+  for (const v of tutte) v.chiave = nel.has(v.sg) ? v.d * L.tiene[0] - L.tiene[1] : v.d;
+  tutte.sort((a, b) => a.chiave - b.chiave);
+  const scelte = tutte.slice(0, L.quante), fuori = tutte.slice(L.quante);
+  const limite = Math.max(L.piena + 2, fuori.length ? Math.min(...fuori.map((v) => v.d)) : L.raggio);
+  // Le scelte che erano già in una luce restano lì; le nuove prendono le luci libere, partendo da spente.
+  const posto = new Map();
+  _luciVicine.forEach((l, i) => { const v = scelte.find((q) => q.sg === l.userData.sg); if (v) posto.set(v, i); });
+  const libere = _luciVicine.map((_, i) => i).filter((i) => ![...posto.values()].includes(i));
+  for (const v of scelte) if (!posto.has(v)) { const i = libere.shift(); posto.set(v, i); _luciVicine[i].userData.livello = 0; }
+  const dt = _tLuci === null ? 0 : Math.min(0.2, Math.max(0, t - _tLuci)); _tLuci = t;
+  const a = 1 - Math.exp(-dt * L.segui);
   _luciVicine.forEach((l, i) => {
-    const v = tutte[i];
-    if (!v) { l.intensity = 0; return; }
+    let v = null;
+    for (const [q, k] of posto) if (k === i) v = q;
+    let obiettivo = 0;
+    if (v) {
+      if (l.userData.sg !== v.sg) {
+        l.userData.sg = v.sg;
+        l.position.set(v.sg.x, v.sg.y, v.sg.z);
+        l.color.set(v.sg.colore);
+        l.distance = v.sg.distanza;
+      } else l.position.set(v.sg.x, v.sg.y, v.sg.z);
+      const x = v.d < 0 ? 0 : Math.min(1, Math.max(0, (v.d - L.piena) / (limite - L.piena)));
+      obiettivo = v.sg.intensita * v.k * f * (1 - x * x * (3 - 2 * x));
+    } else l.userData.sg = null;
+    l.userData.livello = (l.userData.livello ?? 0) + (obiettivo - (l.userData.livello ?? 0)) * (dt ? a : 1);
     const tremolio = 0.85 + 0.1 * Math.sin(t * 13.1 + i * 1.7) + 0.05 * Math.sin(t * 23.7 + i);
-    l.position.set(v.sg.x, v.sg.y, v.sg.z);
-    l.color.set(v.sg.colore);
-    l.distance = v.sg.distanza;
-    l.intensity = v.sg.intensita * f * tremolio;
+    l.intensity = l.userData.livello * tremolio;
   });
 }
 
@@ -4820,8 +4845,7 @@ function controllaServizio() {
   if (!sv.provaAnnunciata && oggi >= sv.prova) {
     sv.provaAnnunciata = true;
     if (sv.prova > sv.dal) {
-      annotaCronaca(`La ${s.nome} ti riconosce come suo: finita la prova, i suoi castelli ti aprono le porte.`);
-      annotaNotizia({ tipo: 'notizia', tag: 'servizio.prova', chi: s.nome, testo: 'La prova è finita: alloggio e cure gratis nei castelli della casata e della sua unione, e la paga a ogni Diario.' });
+      annotaCronaca(`La ${s.nome} ti riconosce come suo: finita la prova, alloggio e cure gratis nei castelli della casata e della sua unione, e la paga a ogni Diario.`);
     }
   }
   if (oggi >= sv.prova && oggi - sv.paga >= GIURAMENTO.pagaOgni) {
@@ -4967,8 +4991,7 @@ function giuraA(c, tradimento) {
     Knight.affiliazioni = Knight.affiliazioni.filter((x) => x !== id);
     annotaCronaca(`Il ${casate.altra(id)?.nome ?? 'comune'} ti cancella dai suoi registri: servi un suo nemico.`);
   }
-  annotaCronaca(`Giuri fedeltà alla ${c.nome}${tradimento && s ? `, tradendo la ${s.nome}` : ''}.`);
-  annotaNotizia({ tipo: 'notizia', tag: 'giuramento', chi: c.nome, testo: `Servi la ${c.nome}: ${prova} giorni di prova.` });
+  annotaCronaca(`Giuri fedeltà alla ${c.nome}${tradimento && s ? `, tradendo la ${s.nome}` : ''}: ${prova} giorni di prova.`);   // nel diario, non fra le notizie
   aggiornaLivrea(); salvaOra();
   cartaCronista.mostra({ titolo: 'Al servizio', testo: `Ora porti i colori della ${c.nome}.`, opzioni: [ESCI] });
 }
@@ -4982,7 +5005,7 @@ function sciogli(s, tradimento) {
     const amici = new Set([...casate.alleati(s.id), ...(casate.unioneDi(s.id)?.membri ?? [])]);
     amici.delete(s.id);
     for (const id of amici) Knight.cambiaRep(id, T.repAlleati, casate.perId.get(id)?.nome);
-    annotaNotizia({ tipo: 'notizia', tag: 'tradimento', chi: s.nome, testo: `Hai tradito la ${s.nome}: la voce corre, e i suoi alleati non lo dimenticano.` });
+    annotaCronaca(`Hai tradito la ${s.nome}: la voce corre, e i suoi alleati non lo dimenticano.`);   // nel diario, non fra le notizie
   } else Knight.cambiaRep(s.id, GIURAMENTO.congedo.rep, s.nome);
   Knight.via = 'ventura';
   Knight.signore = null;

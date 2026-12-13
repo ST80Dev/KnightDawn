@@ -478,3 +478,28 @@ chiari a chiazze di 2 m; meno micro-rilievo d'erba dove è nuda; nel bosco quasi
 normale del pixel. Nel blocco e negli anelli finisce nel colore cotto (`cuociSuolo`): nessun costo per fotogramma, solo un
 po' di cottura (F3: «suolo cotto in … ms»). Headless (570549, 60100,73600, main → ramo): chiamate 131 → 131, programmi
 60 → 60, nessun errore.
+
+## Da fare più avanti: spigoli smussati e irregolarità (deciso con l'utente il 13/12/2026, rinviato)
+
+Richiesta dell'utente: togliere lo spigolo vivo «da scatola» ai pezzi del kit (`edifici3d.js` e luoghi curati).
+- **Smusso** di legni, assi, travi e pietre squadrate (banchi del mercato, pale del mulino, travature): una fascia
+  sottile che sotto la luce fa una linea chiara.
+- **Irregolarità a caso**: assi un po' storte, travi non perfettamente dritte, bordi di pietra frastagliati, ogni
+  pezzo un poco diverso dall'altro.
+- **Stoffe che cadono**: tende dei banchi e teloni leggermente cadenti al centro, bordi mossi.
+- Vincoli: stesse chiamate (pezzi già fusi per materiale); triangoli dei pezzi smussati ×3–4, stima +10–20 % in un
+  borgo [ipotesi]; solo da vicino (~40 m, LOD), lontano i pezzi semplici di oggi. Misura prima/dopo
+  (`?seme=570549&prova&punto=borgo`). Partire da legni (banchi, travi, pale) e tende.
+
+## Ombre del rilievo (`terrain.js`, `OMBRE_RILIEVO`) — 13/12/2026, da provare dall'utente
+
+Riscontro dell'utente: «nei dirupi non esistono ombre», a mezzogiorno pareti e prati chiari uguali. Senza ombre portate,
+nel colore del blocco (per vertice, al caricamento, poi nel colore cotto: nessun costo per fotogramma):
+- occlusione finta: quanto il punto sta sotto o sopra la media dei dintorni a 16 e 40 m. Fondi di valle, gole e piedi
+  delle pareti fino al 32 % più scuri (da 1 a 10 m sotto la media), creste fino al 10 % più chiare;
+- pareti più scure con la pendenza fine, fino al 35 % fra 25° e 55°;
+- sfuma verso il bordo del blocco (gli anelli lontani non lo hanno: niente riquadro). Prende il posto dello scurimento dei
+  fondovalle che c'era solo in `&suolo=prova`.
+- Misura (Node, blocco del dirupo 570549, 60960,74140; fattore sul colore): piano 0,99, pendii 0,98, pareti 0,81 (fino
+  a 0,45), fondi 0,74, creste 0,97. Headless main → ramo: chiamate 93 → 93, programmi 58 → 58, nessun errore.
+- Si somma all'esposizione di mezzogiorno (PRESTAZIONI) e alla prospettiva aerea (ACQUE).

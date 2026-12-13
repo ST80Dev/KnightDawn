@@ -462,10 +462,11 @@ export const VEGETAZIONE = {
   // a [1], niente oltre [2]), piede dei terrapieni e delle mura (`piede`, stessi m oltre la scarpata), rive (`riva`:
   // celle di 7,8 m dall'acqua), margini del bosco e radure (`margine`: bosco attorno), anello sotto gli alberi isolati
   // (`albero`: m dal tronco per scala dell'albero, con bosco attorno sotto `isolato`). Sui pendii (`pendio`, gradi)
-  // meno erba e più ciottoli (terra nuda e sassi), ciottoli anche sul bordo delle strade (`sentiero`, m).
+  // meno erba, niente dai 30° (stessa soglia di PENDII_NUDI in terrain.js: lì il suolo è terra nuda e sassosa), e più
+  // ciottoli; ciottoli anche sul bordo delle strade (`sentiero`, m).
   macchie: { sparsa: 0.1, scala: 9, soglia: [0.25, 0.5], fitta: 2.4, strada: [0.2, 1.6, 3.2], piede: [0, 1.5, 3],
     riva: [0.8, 1.8], margine: [0.12, 0.3, 0.5, 0.75], albero: [0.8, 3.2, 4.5], isolato: 0.3, fascia: 2.2,
-    pendio: [16, 30], pendioErba: 0.75, ciottoliPendio: 1.5, sentiero: [0.6, 1.6], ciottoliSentiero: 1.2 },
+    pendio: [16, 30], pendioErba: 1, ciottoliPendio: 1.5, sentiero: [0.6, 1.6], ciottoliSentiero: 1.2 },
   // Oggetti minuti a terra (prova del suolo, `&suolo=prova`, vegetazione3d.js): una cella ogni `passo` m, forma scelta
   // dal posto: sassolini ovunque (di più sui sassosi e sulle strade), zolle nei prati e soprattutto nei campi, rametti e
   // foglie secche nel bosco. Probabilità per cella; tutte moltiplicate per macchie di `macchia` m (0,2–1,8), così la
@@ -2105,6 +2106,10 @@ export const ALBERI_MURA = {
   // `entro`: solo dove c'è un ingombro (case, vie, recinti) entro tanti metri: fra le case, non nel prato attorno.
   villaggio: { quota: 1 / 60, densita: 0.3, entro: 11 },
   ovile: { quota: 1 / 60, densita: 0.5, max: 3, entro: 11 },
+  // Rovine (richiesta dell'utente, 13/12/2026: «vegetazione che la invade»): alberi giovani fra i muri, anche dentro
+  // le case senza tetto, a `libero` m dai muri e non oltre `entro`; a volte un albero grande.
+  rovina: { libero: 1.6, entro: 7, quota: 1 / 35, densita: 0.8, max: 7, macchie: 10,
+    frutto: { scala: [0.35, 0.75], spazio: 3.5 }, grande: { scala: [0.85, 1.15], libero: 4, spazio: 9, quanti: [0, 1] } },
 };
 
 /** Distanza del punto dalla capsula { a, b, r } (≤ 0 dentro). */
@@ -2134,7 +2139,7 @@ export function alberiDentroMura(fonti, seme, vietati = []) {
         let L = f.libero(X, Z);
         for (const c of vietati) { if (L <= 0) break; L = Math.min(L, distanzaCapsula(X, Z, c)); }
         if (L > (A[f.tipo]?.entro ?? Infinity)) continue;
-        if (L >= (f.tipo === 'rocca' ? A.rocca.libero : A.borgo.libero)) cand.push({ x: X, z: Z, L, h: hash2(Math.round(x / P), Math.round(z / P), s0 ^ 0x2545f491) });
+        if (L >= (A[f.tipo]?.libero ?? A.borgo.libero)) cand.push({ x: X, z: Z, L, h: hash2(Math.round(x / P), Math.round(z / P), s0 ^ 0x2545f491) });
       }
     }
     if (!cand.length) continue;

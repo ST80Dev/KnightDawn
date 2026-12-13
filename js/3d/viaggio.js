@@ -126,7 +126,7 @@ export function creaViaggio(o) {
       if (notti > 0) note.push(`Ti coglierà la sera: ${notti === 1 ? 'una notte' : `${notti} notti`} da passare per strada, se non cammini al buio.`);
       else if (diNotte(percorso.passi)) note.push('Arriverai di notte.');
     }
-    note.push('Shift+clic su un altro luogo o punto: una tappa in più.');
+    note.push('Invio: parti. Shift+clic su un altro luogo o punto: una tappa in più.');
     const breve = (p) => `${durata(p.passi)}, ${fmt(p.metri / 1000, p.metri < 10000 ? 1 : 0)} km, Forza −${Math.ceil(p.forza)}`;
     const scelteVia = simili ? [] : ['strade', 'campi'].map((m) => ({
       testo: `${m === scelta ? '● ' : '○ '}${VIE_NOMI[m]}: ${breve(vie[m])}`,
@@ -136,9 +136,10 @@ export function creaViaggio(o) {
       titolo: ultima.punto ? (tappe.length > 1 ? 'Viaggiare per queste tappe?' : 'Viaggiare fin là?') : `Viaggiare fino a ${ultima.nome}?`,
       righe,
       nota: note.join(' '),
+      // Prima le due vie (un clic sceglie e basta), poi il pulsante «Parti» pieno (Invio), poi il resto.
       opzioni: [
-        { testo: simili ? 'Parti' : `Parti ${VIE_NOMI[scelta].toLowerCase()}`, scegli: () => parti() },
         ...scelteVia,
+        { testo: simili ? 'Parti' : `Parti ${VIE_NOMI[scelta].toLowerCase()}`, primaria: true, scegli: () => parti() },
         ...(tappe.length > 1 ? [{ testo: 'Togli l\'ultima tappa', scegli: () => { tappe.pop(); proponi(tappe.pop(), true); } }] : []),
         { testo: 'Annulla', scegli: () => { o.cronista.chiudi(); } },
       ],

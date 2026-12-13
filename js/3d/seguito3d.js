@@ -48,7 +48,6 @@ export function creaSeguito3d(d) {
       else if (typeof Guida !== 'undefined') Guida.spiegaUnaVolta(PRIMA_VOLTA[k]);
     } catch (e) { console.error('[seguito] prima volta', e); }
   };
-  const avvisa = (testo) => d.annotaNotizia({ tipo: 'notizia', tag: 'seguito', chi: 'Il seguito', testo });
   const fatto = (r, poi) => { if (r.ok) d.annotaCronaca(r.testo); else d.messaggio(r.testo); d.salvaOra(); poi?.(r); };
 
   // ─── Luoghi ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -86,7 +85,7 @@ export function creaSeguito3d(d) {
       return !!c && !d.diCasa(c) && Knight.repDi(c.id) <= -2;
     } });
     for (const t of r.cronaca) d.annotaCronaca(t);
-    for (const t of r.avvisi) { d.annotaCronaca(t); avvisa(t); }
+    for (const t of r.avvisi) { d.annotaCronaca(t); d.messaggio(t); }   // nel diario e a schermo, non fra le notizie (13/12/2026)
     for (const e of r.eventi) {
       if (e.tipo === 'confronto') coda.push(e.id);
       if (e.tipo === 'tradimento.voce') {
