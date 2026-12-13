@@ -693,7 +693,8 @@ export function creaCartaCronista(opzioni = {}) {
    *   tabelle?: { titolo: string, vuota?: string, righe: { nome: string, info?: string, prezzo?: string,
    *     azione?: string, disponibile?: boolean, etichetta?: string, scegli?: () => void }[] }[],
    *   opzioni: { testo: string, etichetta?: string, disponibile?: boolean, stemma?: string, tipo?: string, effetti?: object[],
-   *     scegli: () => void }[], segno?: string|null }} c
+   *     primaria?: boolean, scegli: () => void }[], segno?: string|null }} c
+   *   primaria: il pulsante principale (pieno, ben visibile; Invio lo sceglie).
    *   segno: il segno del luogo o della persona (SEGNI), che resta per le carte successive finché la carta non si chiude;
    *   tipo della scelta (SEGNI): se manca lo si deduce (tipoScelta).
    *   stemma: SVG già pronto, generato dal gioco (fazioni.js blasoneSVG), davanti al testo della scelta.
@@ -736,7 +737,7 @@ export function creaCartaCronista(opzioni = {}) {
       + `<div class="scelte">${c.opzioni.map((o, i) => {
         const ok = o.disponibile !== false;
         const tipo = tipoScelta(o);
-        return `<button type="button" data-i="${i}"${ok ? '' : ' disabled'}><span class="n">${ok ? ++n : '·'}</span>`
+        return `<button type="button" data-i="${i}"${o.primaria ? ' class="primaria"' : ''}${ok ? '' : ' disabled'}><span class="n">${ok ? ++n : '·'}</span>`
           + (tipo ? segnoSvg(tipo) : '<span class="segno"></span>')
           + `${o.stemma ?? ''}<span>${_esc(o.testo)}${o.etichetta && !ok ? ` <span class="req">${_esc(o.etichetta)}</span>` : ''}</span></button>`;
       }).join('')}</div>`;
@@ -756,6 +757,8 @@ export function creaCartaCronista(opzioni = {}) {
     if (e.code === 'Escape' && !obbligata) { chiudi(); return true; }
     const m = /^(Digit|Numpad)([1-9])$/.exec(e.code);
     if (m) { scelte[+m[2] - 1]?.scegli(); return true; }
+    // Invio: la scelta principale (primaria), se la carta ne ha una (riquadro del viaggio: «Parti»).
+    if (e.code === 'Enter' || e.code === 'NumpadEnter') { const p = scelte.find((o) => o.primaria); if (p) { e.preventDefault?.(); p.scegli(); return true; } }
     return obbligata;
   }
 

@@ -6955,3 +6955,6 @@ Misure. Node (seme 570549), triangoli medi per variante, prima → vicino / lont
 rovina non era al suo posto, quindi non si vedeva): chiesa 75900,59900 chiamate 52,1 → 59,4, triangoli 1467 → 1498 mila
 (la maggior parte: gli 8 alberi, che accendono le latifoglie dove prima non ce n'erano); castello 70700,47100
 68,4 → 72,1, 631 → 655 mila; partenza invariata. Programmi +1 (pezzi colorati). Nessun errore.
+- 13/12/2026 (segnalato dall'utente: «Parti» non si riconosceva fra le scelte): le due vie in cima (un clic sceglie e
+  basta), sotto un pulsante pieno rosso «Parti per le strade» / «Parti per i campi» (o «Parti» con una sola via);
+  Invio lo sceglie (`primaria` nelle scelte della Carta del cronista, `interfaccia.js`).
