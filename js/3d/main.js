@@ -7594,7 +7594,8 @@ let _ultimoScatto = null;
 function registraScatto(now, dtReale, t0) {
   const cpu = performance.now() - t0, intervallo = dtReale * 1000;
   const soglia = Math.max(SCATTI.minimo, SCATTI.volte * _dtSolito);
-  if (intervallo < soglia) _dtSolito += (intervallo - _dtSolito) * SCATTI.media;   // la media non impara dagli scatti
+  // La media impara poco dagli scatti (così un ritmo stabile più lento, es. 30 FPS, diventa «il solito» in qualche secondo)
+  _dtSolito += (Math.min(intervallo, 200) - _dtSolito) * (intervallo < soglia ? SCATTI.media : SCATTI.media / 10);
   if (intervallo < soglia && cpu < SCATTI.cpu) return;
   if (!knight || caricamento && !caricamento.hidden) return;   // il caricamento non conta
   const parti = Object.entries(partiCPU).filter(([, ms]) => ms >= 1).sort((a, b) => b[1] - a[1]).slice(0, 4)
