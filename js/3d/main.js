@@ -2530,8 +2530,7 @@ function annunciaLuoghi(x, z) {
     if (_luoghiVisti.has(l) || Math.abs(l.x - x) > CONOSCENZA.intravisto || Math.abs(l.z - z) > CONOSCENZA.intravisto || !noto(l)) continue;
     _luoghiVisti.add(l);
     const dir = DIREZIONI[Math.round(((Math.atan2(l.x - x, -(l.z - z)) / (Math.PI * 2)) * 8 + 8)) % 8];
-    annotaNotizia({ tipo: 'notizia', tag: 'scoperto', chi: 'Scoperto', fonte: 'visto con i tuoi occhi',
-      testo: `Più avanti, ${dir}, si scorge ${nome}.` });
+    annotaCronaca(`Più avanti, ${dir}, si scorge ${nome}.`);   // un fatto del cavaliere: nel diario, non fra le notizie (13/12/2026)
   }
 }
 /** I luoghi (rocche) di una casata come luoghi degli incarichi: [{ id: 'l<n>', x, z }]. */
@@ -4784,8 +4783,7 @@ function controllaServizio() {
   if (!sv.provaAnnunciata && oggi >= sv.prova) {
     sv.provaAnnunciata = true;
     if (sv.prova > sv.dal) {
-      annotaCronaca(`La ${s.nome} ti riconosce come suo: finita la prova, i suoi castelli ti aprono le porte.`);
-      annotaNotizia({ tipo: 'notizia', tag: 'servizio.prova', chi: s.nome, testo: 'La prova è finita: alloggio e cure gratis nei castelli della casata e della sua unione, e la paga a ogni Diario.' });
+      annotaCronaca(`La ${s.nome} ti riconosce come suo: finita la prova, alloggio e cure gratis nei castelli della casata e della sua unione, e la paga a ogni Diario.`);
     }
   }
   if (oggi >= sv.prova && oggi - sv.paga >= GIURAMENTO.pagaOgni) {
@@ -4931,8 +4929,7 @@ function giuraA(c, tradimento) {
     Knight.affiliazioni = Knight.affiliazioni.filter((x) => x !== id);
     annotaCronaca(`Il ${casate.altra(id)?.nome ?? 'comune'} ti cancella dai suoi registri: servi un suo nemico.`);
   }
-  annotaCronaca(`Giuri fedeltà alla ${c.nome}${tradimento && s ? `, tradendo la ${s.nome}` : ''}.`);
-  annotaNotizia({ tipo: 'notizia', tag: 'giuramento', chi: c.nome, testo: `Servi la ${c.nome}: ${prova} giorni di prova.` });
+  annotaCronaca(`Giuri fedeltà alla ${c.nome}${tradimento && s ? `, tradendo la ${s.nome}` : ''}: ${prova} giorni di prova.`);   // nel diario, non fra le notizie
   aggiornaLivrea(); salvaOra();
   cartaCronista.mostra({ titolo: 'Al servizio', testo: `Ora porti i colori della ${c.nome}.`, opzioni: [ESCI] });
 }
@@ -4946,7 +4943,7 @@ function sciogli(s, tradimento) {
     const amici = new Set([...casate.alleati(s.id), ...(casate.unioneDi(s.id)?.membri ?? [])]);
     amici.delete(s.id);
     for (const id of amici) Knight.cambiaRep(id, T.repAlleati, casate.perId.get(id)?.nome);
-    annotaNotizia({ tipo: 'notizia', tag: 'tradimento', chi: s.nome, testo: `Hai tradito la ${s.nome}: la voce corre, e i suoi alleati non lo dimenticano.` });
+    annotaCronaca(`Hai tradito la ${s.nome}: la voce corre, e i suoi alleati non lo dimenticano.`);   // nel diario, non fra le notizie
   } else Knight.cambiaRep(s.id, GIURAMENTO.congedo.rep, s.nome);
   Knight.via = 'ventura';
   Knight.signore = null;
