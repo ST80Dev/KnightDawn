@@ -7586,12 +7586,17 @@ const partiCPU = {};
 // oltre SCATTI.intervallo ms dal precedente, o con più di SCATTI.cpu ms di processore, con le parti più pesanti di
 // questo fotogramma (partiCPU). Gli ultimi SCATTI.quanti nel pannello F3 e in kd.scatti. Se il processore è basso, lo
 // scatto è fuori dal codice del gioco (raccolta della memoria, scheda video, il browser).
-const SCATTI = { intervallo: 45, cpu: 25, quanti: 8 };
+// Soglia relativa: un fotogramma lungo almeno «volte» il solito (media mobile) e oltre «minimo» ms, o processore oltre «cpu».
+const SCATTI = { volte: 1.7, minimo: 25, cpu: 12, quanti: 12, media: 0.05 };
+let _dtSolito = 16.7;
 const scatti = [];
 let _ultimoScatto = null;
 function registraScatto(now, dtReale, t0) {
   const cpu = performance.now() - t0, intervallo = dtReale * 1000;
-  if (intervallo < SCATTI.intervallo && cpu < SCATTI.cpu) return;
+  const soglia = Math.max(SCATTI.minimo, SCATTI.volte * _dtSolito);
+  // La media impara poco dagli scatti (così un ritmo stabile più lento, es. 30 FPS, diventa «il solito» in qualche secondo)
+  _dtSolito += (Math.min(intervallo, 200) - _dtSolito) * (intervallo < soglia ? SCATTI.media : SCATTI.media / 10);
+  if (intervallo < soglia && cpu < SCATTI.cpu) return;
   if (!knight || caricamento && !caricamento.hidden) return;   // il caricamento non conta
   const parti = Object.entries(partiCPU).filter(([, ms]) => ms >= 1).sort((a, b) => b[1] - a[1]).slice(0, 4)
     .map(([k, ms]) => `${k} ${ms.toFixed(0)}`);
@@ -7604,12 +7609,14 @@ function registraScatto(now, dtReale, t0) {
     if (geometrie !== u.geometrie) parti.push(`geometrie ${geometrie - u.geometrie > 0 ? '+' : ''}${geometrie - u.geometrie}`);
   }
   _ultimoScatto = { programmi, texture, geometrie };
-  scatti.push({ t: now / 1000, intervallo, cpu, parti });
+  scatti.push({ t: now / 1000, intervallo, cpu, parti, solito: _dtSolito });
   if (scatti.length > SCATTI.quanti) scatti.shift();
 }
 function righeScatti() {
-  if (!scatti.length) return '\nscatti: nessuno';
-  return `\nscatti (fotogramma oltre ${SCATTI.intervallo} ms o processore oltre ${SCATTI.cpu} ms), secondo · intervallo · processore · parti:`
+  const adesso = (performance.now() / 1000).toFixed(0), soglia = Math.max(SCATTI.minimo, SCATTI.volte * _dtSolito).toFixed(0);
+  if (!scatti.length) return `\nscatti: nessuno (adesso ${adesso} s, soglia ${soglia} ms)`;
+  return `\nscatti (adesso ${adesso} s; fotogramma oltre ${soglia} ms, il solito ${_dtSolito.toFixed(0)}, o processore oltre ${SCATTI.cpu} ms),`
+    + ' secondo · intervallo · processore · parti:'
     + scatti.map((s, i) => `\n  ${s.t.toFixed(1)} s${i ? ` (+${(s.t - scatti[i - 1].t).toFixed(1)})` : ''} · ${s.intervallo.toFixed(0)} ms`
       + ` · ${s.cpu.toFixed(0)} ms · ${s.parti.join(', ') || '—'}`).join('');
 }
@@ -7726,6 +7733,7 @@ function frame(now) {
     tt = segna('camera', tt);
   }
   aggiornaCortili(performance.now() / 1000, camera);   // animali dei villaggi: tempo del movimento, vista entro 150 m
+  tt = segna('cortili', tt);
   if (vegetazione && vegetazioneVisibile) {
     vegetazione.aggiorna(camera.position.x, camera.position.z, cieloScena.direzioneSole, _luceGiorno, camera.getWorldDirection(_sguardoVeg));
     tt = segna('vegetazione: aggiorna', tt);
@@ -7739,8 +7747,11 @@ function frame(now) {
   qualita.aggiorna(dtReale, !!percorso || provaPrestazioni !== 0);
   infoFrame.msLogica = performance.now() - t0;
   const modoDisegno = percorso ? percorso.modo : provaPrestazioni === 1 ? 'gruppi' : 'normale';
+  tt = segna('qualità', tt);
   preparaGeometrie();
+  tt = segna('geometrie sulla scheda', tt);
   aggiornaOmbreSole(now);
+  tt = segna('ombre del sole', tt);
   const r = profilatore.disegna(scene, camera, modoDisegno, gruppoDi);
   infoFrame.calls = r.calls;
   infoFrame.triangles = r.triangles;

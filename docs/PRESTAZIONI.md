@@ -647,3 +647,9 @@ lei sfumano al contrario le ombre finte della vegetazione (`uOmbraVera.w`) e i d
 (borgo, differenza media per pixel tra due ore vicine, 0–255): al passaggio, alle 18,62–18,625, 3,4 → 0,6 (pixel
 cambiati di oltre 12: 13 % → 0,3 %); il passo normale vale 0,4–0,8. Prova: `?visita&dalle=H` comincia all'ora H con il
 tempo che scorre.
+
+Prima prova dell'utente (Brave, 64 FPS): gli 8 scatti registrati cadevano tutti fra 7 e 10 s dall'apertura, con
+«geometrie +2…+20» e processore fino a 67 ms non attribuito: è `preparaGeometrie` all'avvio, non lo scatto periodico,
+che quindi resta sotto i 45 ms. Soglia ora relativa: fotogramma oltre 1,7 volte il solito (media mobile, almeno 25 ms) o
+processore oltre 12 ms; 12 righe; l'intestazione dice il secondo attuale (per capire se gli scatti sono vecchi). Nuove
+parti misurate: «cortili», «qualità», «geometrie sulla scheda», «ombre del sole».
