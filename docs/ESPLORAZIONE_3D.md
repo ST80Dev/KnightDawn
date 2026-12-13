@@ -4034,6 +4034,12 @@ dell'eremita»: gli eventi li scrive MISSIONI) e l'eremita davanti (`persone`, r
 battute di js/data/voci.js). Tutto nelle parti del kit (`curaEremo`, villaggio3d.js). Seme 570549, 7 eremi: chiamate
 13,6 → 13,6, triangoli 2.584 → 3.202.
 
+**Cura della torre del valico (13/12/2026)**: in cima alla torre della sentinella un ballatoio di legno sui quattro
+lati (tavolato su mensole, parapetto di pali e corrente) con una guardia che sorveglia la strada (`persone` con `y`:
+abitanti3d.js la posa a quella quota); sulla punta del tetto l'asta con la banderuola rossa, che si vede da lontano;
+la rastrelliera con le lance contro il corpo di guardia e la legna del braciere contro la torre (`curaTorre`,
+passi3d.js). Seme 570549, 4 torri: chiamate 10,8 → 11,5 (la stoffa della banderuola), triangoli 2.079 → 2.735.
+
 ## Luoghi all'asciutto, grotte, approdi e sentieri (novembre 2026) — fatto, misurato, da provare
 
 > Segnalato dall'utente (semi 825177, 327914, 825636): villaggi in acqua; approdi «un po' nell'entroterra rispetto alla
