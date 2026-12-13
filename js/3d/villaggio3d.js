@@ -1098,6 +1098,71 @@ export function* createMonasteroAPezzi(suolo, luogo, ox, oz, carta) {
     dentro: () => false, aggiornaLuci: r.aggiornaLuci, sorgenti: r.sorgenti, misure: r.misure, edifici: r.edifici, raggio };
 }
 
+// Cura dell'eremo (12/12/2026, «luoghi molto curati»). La croce di pietra davanti alla cappella (prima c'era una
+// catasta al suo posto), con la campanella su un telaio di pali; davanti alla cella una panca, il focolare di pietre col
+// treppiede e il paiolo; di fianco le arnie di paglia su un'asse; la legna dietro la cella. L'eremita (`voce: 'eremita'`,
+// js/data/voci.js) davanti alla sua porta. Tutto nelle parti del kit; coordinate locali (u, v), persone nel blocco.
+function curaEremo(kit, quota, co, f, s, cella, lotti, ox, oz) {
+  const rnd = kit.rnd, P = (q, y) => kit.P(q[0], q[1], y);
+  const pt = (c, i, j) => [c[0] + s[0] * i + f[0] * j, c[1] + s[1] * i + f[1] * j];
+  const pietra = (g, tinta) => kit.aggiungi('pietra', g, tinta ? { tinta } : {});
+  const legno = (g, tinta) => kit.aggiungi('legno', g, tinta ? { tinta } : {});
+  // Croce di pietra su un gradino.
+  {
+    const h = quota(...co), g = new THREE.BoxGeometry(1.1, 0.4, 1.1); g.rotateY(Math.atan2(f[0], f[1]));
+    g.translate(...P(co, h + 0.05)); pietra(g, [0.95, 0.93, 0.88]);
+    pietra(trave(P(co, h + 0.25), P(co, h + 2.6), 0.19, 0.19), [1.0, 0.97, 0.92]);
+    pietra(trave(P(pt(co, -0.36, 0), h + 2.15), P(pt(co, 0.36, 0), h + 2.15), 0.16, 0.16), [1.0, 0.97, 0.92]);
+    kit.ostacolo({ cu: co[0], cv: co[1], au: s[0], av: s[1], hl: 0.55, hw: 0.55, cima: h + 0.25 });
+  }
+  // La campanella dell'eremo: due pali, la trave, la campana con la corda.
+  {
+    const c = pt(co, -2.6, -0.4), h = quota(...c);
+    for (const i of [-0.55, 0.55]) legno(trave(P(pt(c, i, 0), h - 0.3), P(pt(c, i, 0), h + 2.5), 0.13, 0.13), [0.8, 0.72, 0.62]);
+    legno(trave(P(pt(c, -0.7, 0), h + 2.45), P(pt(c, 0.7, 0), h + 2.45), 0.12, 0.14));
+    const cam = new THREE.CylinderGeometry(0.1, 0.21, 0.32, 9); cam.translate(...P(c, h + 2.2)); pietra(cam, [0.62, 0.45, 0.24]);
+    legno(trave(P(c, h + 1.05), P(c, h + 2.05), 0.025, 0.025), [1.2, 1.1, 0.9]);
+    kit.ostacolo({ cu: c[0], cv: c[1], au: s[0], av: s[1], hl: 0.65, hw: 0.15, cima: h + 2.5 });
+  }
+  if (!cella) return [];
+  const cc = cella.c, a = cella.a, b = cella.b;
+  // Panca di tavole contro la facciata della cella, dalla parte della cappella.
+  kit.panca(...pt(cc, -a + 0.9, b + 0.3), f[0], f[1]);
+  // Focolare: un anello di pietre, il treppiede di rami e il paiolo.
+  {
+    const c = pt(cc, 1.4, b + 2.6), h = quota(...c);
+    for (let k = 0; k < 8; k++) {
+      const an = k / 8 * Math.PI * 2, q = [c[0] + Math.cos(an) * 0.55, c[1] + Math.sin(an) * 0.55];
+      const g = new THREE.IcosahedronGeometry(0.16 + rnd() * 0.05, 0); g.scale(1, 0.7, 1); g.translate(...P(q, h + 0.06)); pietra(g, [0.8, 0.78, 0.74]);
+    }
+    const g = new THREE.CircleGeometry(0.45, 8); g.rotateX(-Math.PI / 2); g.translate(...P(c, h + 0.03)); legno(g, [0.25, 0.22, 0.2]);
+    for (let k = 0; k < 3; k++) {
+      const an = k / 3 * Math.PI * 2 + 0.4, q = [c[0] + Math.cos(an) * 0.75, c[1] + Math.sin(an) * 0.75];
+      legno(trave(P(q, h - 0.05), P(c, h + 1.45), 0.05, 0.05), [0.7, 0.6, 0.5]);
+    }
+    legno(trave(P(c, h + 0.75), P(c, h + 1.4), 0.015, 0.015), [0.35, 0.35, 0.38]);
+    const pai = new THREE.CylinderGeometry(0.22, 0.17, 0.3, 9); pai.translate(...P(c, h + 0.6)); pietra(pai, [0.3, 0.3, 0.32]);
+    kit.ostacolo({ cu: c[0], cv: c[1], au: s[0], av: s[1], hl: 0.7, hw: 0.7, cima: h + 0.3 });
+  }
+  // Arnie di paglia su un'asse, di fianco alla cella dalla parte opposta alla cappella.
+  {
+    const c = pt(cc, a + 1.4, 0.2), h = quota(...c);
+    legno(trave(P(pt(c, 0, -1.3), h + 0.38), P(pt(c, 0, 1.3), h + 0.38), 0.45, 0.07), [1.1, 0.98, 0.85]);
+    for (const j of [-1.3, 1.3]) legno(trave(P(pt(c, 0, j * 0.85), h - 0.1), P(pt(c, 0, j * 0.85), h + 0.36), 0.32, 0.08));
+    for (const j of [-0.8, 0, 0.8]) {
+      const g = new THREE.SphereGeometry(0.3, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2); g.scale(1, 1.45, 1);
+      g.translate(...P(pt(c, 0, j), h + 0.42)); kit.aggiungi('paglia', g);
+    }
+    kit.ostacolo({ cu: c[0], cv: c[1], au: f[0], av: f[1], hl: 1.35, hw: 0.3, cima: h + 0.9 });
+  }
+  // La legna dietro la cella.
+  const ql = pt(cc, 0, -b - 0.7);
+  if (!lotti.some((L) => L !== cella && distRett(L, ...ql) < 1)) kit.catasta(ql[0], ql[1], s[0], s[1], 0.8);
+  const qe = pt(cc, 0.9, b + 1.0);
+  return [{ ruolo: 'frate', veste: '#6e6151', x: ox + qe[0], z: oz + qe[1], dir: Math.atan2(f[0], f[1]), notturno: true,
+    voce: 'eremita', nome: "L'eremita" }];
+}
+
 /** Eremo: cappella, cella, croce di pietra e orticello, su un sito di `carta.siti`. */
 export function createEremo(suolo, sito, ox, oz, carta) {
   return completaPezzi(createEremoAPezzi(suolo, sito, ox, oz, carta));
@@ -1110,7 +1175,7 @@ export function* createEremoAPezzi(suolo, sito, ox, oz, carta) {
     seme, nome: `eremo-${sito.id}`, contesto: 'campagna', zone: 1, clima: climaDelLuogo(carta, sito.x, sito.z) });
   const rnd = kit.rnd;
   const quota = (u, v) => suolo.getHeight(ox + u, oz + v);
-  const lotti = [], forme = [], orti = [];
+  const lotti = [], forme = [], orti = [], persone = [];
   const dislivello = (c, f, a, b) => {
     const s = [-f[1], f[0]];
     let mn = Infinity, mx = -Infinity;
@@ -1140,6 +1205,7 @@ export function* createEremoAPezzi(suolo, sito, ox, oz, carta) {
   if (cap) {
     // Cella dell'eremita, di fianco alla cappella; croce di pietra davanti; orticello dietro.
     const lato = rnd() < 0.5 ? 1 : -1, s = [-f0[1] * lato, f0[0] * lato];
+    let cella = null;
     for (let k = 0; k < 8; k++) {
       const c = [cap.c[0] + s[0] * (E.cappella.largo / 2 + 2 + E.cella.largo / 2 + k * 0.8) - f0[0] * 2,
         cap.c[1] + s[1] * (E.cappella.largo / 2 + 2 + E.cella.largo / 2 + k * 0.8) - f0[1] * 2];
@@ -1148,11 +1214,12 @@ export function* createEremoAPezzi(suolo, sito, ox, oz, carta) {
         comignolo: true, legno: false, retro: false });
       const L = { c, s: [-f0[1], f0[0]], f: f0, a: E.cella.largo / 2, b: E.cella.fondo / 2 };
       lotti.push(L);
+      cella = L;
       forme.push({ ...L, a: L.a + 1, b: L.b + 1 });
       break;
     }
     const co = [cap.c[0] + f0[0] * (E.cappella.fondo / 2 + 3.5), cap.c[1] + f0[1] * (E.cappella.fondo / 2 + 3.5)];
-    kit.catasta(co[0], co[1], f0[0], f0[1], 0.8);
+    persone.push(...curaEremo(kit, quota, co, f0, s, cella, lotti, ox, oz));
     const cOrto = [cap.c[0] - f0[0] * (E.cappella.fondo / 2 + E.orto), cap.c[1] - f0[1] * (E.cappella.fondo / 2 + E.orto)];
     if (dislivello(cOrto, f0, E.orto / 2, E.orto / 2) < 2.2) {
       orti.push({ c: cOrto, s: [-f0[1], f0[0]], f: f0, a: E.orto / 2, b: E.orto / 2 * 0.8 });
@@ -1170,7 +1237,14 @@ export function* createEremoAPezzi(suolo, sito, ox, oz, carta) {
     ['orti', geoRettangoli(orti, ox, oz, quota, SUOLO.sopra + 0.0075), 3],
   ]);
   yield;
-  return { tipo: 'eremo', sito, object: r.object, solidi: r.solidi,
+  // La porta della cella: tipo 'eremo' (gli eventi li scrive MISSIONI), con l'eremita davanti (persone).
+  const cellaE = lotti[1];
+  if (cellaE) {
+    const pu = cellaE.c[0] + cellaE.f[0] * (cellaE.b + 0.6), pv = cellaE.c[1] + cellaE.f[1] * (cellaE.b + 0.6);
+    r.edifici.push({ tipo: 'eremo', nome: "Cella dell'eremita", porta: { u: pu, v: pv, fu: cellaE.f[0], fv: cellaE.f[1],
+      x: ox + pu, z: oz + pv, nx: cellaE.f[0], nz: cellaE.f[1], sx: -cellaE.f[1], sz: cellaE.f[0] }, largo: E.cella.largo, fondo: E.cella.fondo, piani: 1 });
+  }
+  return { tipo: 'eremo', sito, object: r.object, solidi: r.solidi, persone,
     spingiFuori: spintaDaScatole(r.scatole, ox, oz, E.raggio + 20), quotaSuolo: () => null,
     coperto: copertoDa(ox, oz, E.raggio + 12, coperturaTerra(distForme, seme, EREMI.margine)),
     dentro: () => false, aggiornaLuci: r.aggiornaLuci, sorgenti: r.sorgenti, misure: r.misure, edifici: r.edifici,
@@ -1288,7 +1362,7 @@ export function* createMulinoAPezzi(suolo, sito, ox, oz, carta) {
   const quota = (u, v) => suolo.getHeight(ox + u, oz + v);
   const corso = corsoVicino(carta, sito, M.cerca);
   const forme = [], travi = [], sassi = [];
-  let ruota = null;
+  let ruota = null, gocce = null;
 
   // Dove va il corpo: accostato alla riva più asciutta del corso, con la facciata (e la porta) verso terra e il muro
   // di dietro verso l'acqua, dove sta la ruota. Senza corso d'acqua — non deve capitare, perché il sito ne garantisce
@@ -1317,6 +1391,64 @@ export function* createMulinoAPezzi(suolo, sito, ox, oz, carta) {
   kit.catasta(c[0] + lat[0] * (C.largo / 2 + 1.2), c[1] + lat[1] * (C.largo / 2 + 1.2), f[0], f[1], 0.85);
   kit.botte(c[0] + lat[0] * (C.largo / 2 - 1) + f[0] * (C.fondo / 2 + 1.1),
     c[1] + lat[1] * (C.largo / 2 - 1) + f[1] * (C.fondo / 2 + 1.1));
+  // ─── Cura del mulino (richiesta dell'utente, 12/12/2026: «luoghi molto curati») ───
+  // Davanti: macine appoggiate al muro e una a terra, la pila dei sacchi di farina, il carro coi sacchi; il mugnaio
+  // infarinato sulla porta e un garzone al carro (persone: abitanti3d.js). Tutto nelle parti del kit: niente chiamate.
+  const A = (t, d) => [c[0] + lat[0] * t + f[0] * d, c[1] + lat[1] * t + f[1] * d];
+  const giraVerso = (g, du, dv) => g.rotateY(Math.atan2(du, dv));
+  const fr = C.fondo / 2;
+  for (const [t, inc] of [[-2.0, 0.22], [-2.75, 0.3]]) {        // macine ritte contro la facciata
+    const q = A(t, fr + 0.32), h0 = quota(...q);
+    const g = new THREE.CylinderGeometry(0.62, 0.62, 0.24, 14);
+    g.rotateX(Math.PI / 2); g.rotateX(-inc); giraVerso(g, f[0], f[1]);
+    g.translate(...kit.P(q[0], q[1], h0 + 0.58));
+    kit.aggiungi('pietra', g, { tinta: [1.12, 1.1, 1.05] });
+    const foro = new THREE.CylinderGeometry(0.11, 0.11, 0.26, 8);   // l'occhio della macina, scuro
+    foro.rotateX(Math.PI / 2); foro.rotateX(-inc); giraVerso(foro, f[0], f[1]);
+    foro.translate(...kit.P(q[0], q[1], h0 + 0.58));
+    kit.aggiungi('legno', foro, { tinta: [0.4, 0.38, 0.36] });
+  }
+  kit.ostacolo({ cu: A(-2.4, fr + 0.35)[0], cv: A(-2.4, fr + 0.35)[1], au: lat[0], av: lat[1], hl: 1.1, hw: 0.3, cima: quota(...A(-2.4, fr)) + 1.2 });
+  {                                                              // macina consumata, a terra
+    const q = A(-3.1, fr + 2.3), h0 = quota(...q);
+    const g = new THREE.CylinderGeometry(0.7, 0.72, 0.28, 14); g.translate(...kit.P(q[0], q[1], h0 + 0.1));
+    kit.aggiungi('pietra', g, { tinta: [1.0, 0.98, 0.94] });
+    kit.ostacolo({ cu: q[0], cv: q[1], au: 1, av: 0, hl: 0.72, hw: 0.72, cima: h0 + 0.25 });
+  }
+  const sacco = (u, v, y, k, giro) => {                         // sacco di farina: tela chiara, legato in cima
+    const g = new THREE.IcosahedronGeometry(0.3, 1); g.scale(1, 1.15 * k, 0.8); g.rotateY(giro);
+    g.translate(...kit.P(u, v, y));
+    kit.aggiungi('stoffa', g, { tinta: [0.93 + rnd() * 0.05, 0.89 + rnd() * 0.05, 0.8] });
+  };
+  {                                                              // pila dei sacchi accanto alla porta
+    const q0 = A(1.55, fr + 0.55), h0 = quota(...q0);
+    const pos = [[0, 0, 0], [0.55, 0.05, 0], [0.27, 0.02, 0.55], [0.82, 0.08, 0.5], [0.27, 0.62, 0.15], [0.62, 0.62, 0.2]];
+    for (const [t, y, d] of pos) { const q = A(1.55 + t, fr + 0.55 + d); sacco(q[0], q[1], h0 + 0.3 + y * 1.05, 0.95 + rnd() * 0.15, rnd() * 3); }
+    kit.ostacolo({ cu: A(1.95, fr + 0.8)[0], cv: A(1.95, fr + 0.8)[1], au: lat[0], av: lat[1], hl: 0.75, hw: 0.6, cima: h0 + 1.25 });
+  }
+  const carro = A(-1.2, fr + 5.2), hc = quota(...carro);
+  {                                                              // carro a due ruote coi sacchi, stanghe a terra
+    const su = lat, cassa = new THREE.BoxGeometry(1.25, 0.32, 1.9);
+    cassa.rotateX(-0.1); giraVerso(cassa, su[0], su[1]); cassa.translate(...kit.P(carro[0], carro[1], hc + 0.78));
+    kit.aggiungi('legno', cassa, { tinta: [1.15, 1.02, 0.86] });
+    for (const i of [-1, 1]) {
+      const q = [carro[0] + f[0] * 0.7 * i, carro[1] + f[1] * 0.7 * i];
+      const r = new THREE.CylinderGeometry(0.55, 0.55, 0.09, 12); r.rotateZ(Math.PI / 2); giraVerso(r, su[0], su[1]);
+      r.translate(...kit.P(q[0], q[1], hc + 0.55)); kit.aggiungi('legno', r, { tinta: [0.85, 0.75, 0.65] });
+      const st = new THREE.BoxGeometry(0.07, 0.07, 2.1); st.rotateX(0.3); giraVerso(st, su[0], su[1]);
+      const qs = [carro[0] + f[0] * 0.45 * i + su[0] * 1.6, carro[1] + f[1] * 0.45 * i + su[1] * 1.6];
+      st.translate(...kit.P(qs[0], qs[1], hc + 0.38)); kit.aggiungi('legno', st);
+    }
+    for (let k = 0; k < 4; k++) {
+      const q = [carro[0] + su[0] * (k % 2 ? 0.35 : -0.4) + f[0] * (k < 2 ? -0.3 : 0.3), carro[1] + su[1] * (k % 2 ? 0.35 : -0.4) + f[1] * (k < 2 ? -0.3 : 0.3)];
+      sacco(q[0], q[1], hc + 1.15, 0.85, rnd() * 3);
+    }
+    kit.ostacolo({ cu: carro[0] + su[0] * 0.6, cv: carro[1] + su[1] * 0.6, au: su[0], av: su[1], hl: 1.9, hw: 0.75, cima: hc + 1.2 });
+  }
+  const persone = [
+    { ruolo: 'popolano', veste: '#d6cfc0', voce: 'mugnaio', nome: 'Il mugnaio', ...(() => { const q = A(-0.95, fr + 0.9); return { x: ox + q[0], z: oz + q[1] }; })(), dir: Math.atan2(f[0], f[1]) },
+    { ruolo: 'contadino', ...(() => { const q = A(-1.2, fr + 3.7); return { x: ox + q[0], z: oz + q[1] }; })(), dir: Math.atan2(-f[0], -f[1]) },
+  ];
   yield;
 
   if (corso) {
@@ -1357,10 +1489,59 @@ export function* createMulinoAPezzi(suolo, sito, ox, oz, carta) {
       // `geoSasso` lavora in coordinate della Scena, quindi qui si passa già spostato.
       sassi.push({ u: ox + su, v: oz + sv, r: r0, y: Math.min(pelo + 0.25, quota(su, sv) + r0 * 0.5) });
     }
+    // Canale di derivazione: a monte della ruota un argine di pietre dentro l'alveo, parallelo alla riva, chiude una
+    // gora larga quanto la ruota; all'imbocco la paratoia di tavole fra due pali. La corrente resta quella del fiume.
+    const lg = R.largo / 2 + 0.55, monte = [-tu, -tv];
+    for (let k = 0; k < 11; k++) {
+      const l = 1.2 + k * 0.85;
+      const su = ru + monte[0] * l - f[0] * lg, sv = rv + monte[1] * l - f[1] * lg, r0 = 0.32 + rnd() * 0.18;
+      sassi.push({ u: ox + su, v: oz + sv, r: r0, y: Math.min(pelo + 0.12, quota(su, sv) + r0 * 0.5) });
+    }
+    const im = [ru + monte[0] * 10.8, rv + monte[1] * 10.8];
+    for (const k of [-1, 1]) {
+      const p = [im[0] - f[0] * (lg * (k < 0 ? 1 : 0.05)), im[1] - f[1] * (lg * (k < 0 ? 1 : 0.05))];
+      travi.push(trave([ox + p[0], pelo - 0.7, oz + p[1]], [ox + p[0], pelo + 1.3, oz + p[1]], 0.16, 0.16));
+    }
+    const p0 = [im[0] - f[0] * lg, im[1] - f[1] * lg], p1 = [im[0] - f[0] * lg * 0.05, im[1] - f[1] * lg * 0.05];
+    travi.push(trave([ox + p0[0], pelo + 0.35, oz + p0[1]], [ox + p1[0], pelo + 0.35, oz + p1[1]], 0.06, 0.55));   // tavola alzata
+    travi.push(trave([ox + p0[0], pelo + 1.2, oz + p0[1]], [ox + p1[0], pelo + 1.2, oz + p1[1]], 0.14, 0.14));     // traversa
+    // Acqua che cade: gocce che si staccano dalle pale che escono dall'acqua e schiuma sullo sbarramento (punti
+    // animati in aggiornaLuci, una chiamata).
+    gocce = { ru, rv, yr, r: R.raggio, f, tu, tv, bu, bv, w: corso.w, pelo };
   }
   yield;
   const r = yield* kit.chiudiAPezzi();
   if (ruota) { r.object.add(ruota); r.misure.chiamate++; r.misure.triangoli += triangoli(ruota.geometry); }
+  let spruzzi = null, semi = null;
+  if (gocce) {
+    const N = 90, G = gocce;
+    semi = Float32Array.from({ length: N * 3 }, () => rnd());
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(ox + G.ru, G.pelo + 1, oz + G.rv), 12);
+    spruzzi = new THREE.Points(g, new THREE.PointsMaterial({ color: '#dfeef2', size: 0.11, sizeAttenuation: true, transparent: true, opacity: 0.75, depthWrite: false }));
+    spruzzi.name = `mulino-${sito.id}-acqua`;
+    r.object.add(spruzzi);
+    r.misure.chiamate++;
+  }
+  /** Gocce: 2/3 cadono dal bordo della ruota dalla parte che sale (a valle), 1/3 schiumano sullo sbarramento. */
+  const aggiornaAcqua = (t) => {
+    if (!spruzzi) return;
+    const G = gocce, p = spruzzi.geometry.attributes.position, N = p.count;
+    for (let i = 0; i < N; i++) {
+      const a = semi[i * 3], b = semi[i * 3 + 1], c2 = semi[i * 3 + 2], e = (t * (0.9 + a * 0.6) + b) % 1;
+      if (i % 3) {
+        const ang = 0.35 + c2 * 0.9, x0 = Math.cos(ang) * G.r, y0 = Math.sin(ang) * G.r;       // sul cerchio, lato valle
+        const lt = (a - 0.5) * 1.0;
+        const u = G.ru + G.tu * (x0 + e * 0.5) + G.f[0] * lt, v = G.rv + G.tv * (x0 + e * 0.5) + G.f[1] * lt;
+        p.setXYZ(i, ox + u, Math.max(G.pelo, G.yr + y0 - 9.8 * 0.5 * (e * 0.9) ** 2), oz + v);
+      } else {
+        const l = (a * 2 - 1) * (G.w + 0.3);
+        p.setXYZ(i, ox + G.bu + G.f[0] * l + G.tu * (e * 1.2), G.pelo + 0.18 + Math.sin(e * Math.PI) * 0.35 * c2, oz + G.bv + G.f[1] * l + G.tv * (e * 1.2));
+      }
+    }
+    p.needsUpdate = true;
+  };
   for (const [parti, colore, nome] of [[travi, LEGNO_MULINO, 'castello'], [sassi.map(geoSasso), PIETRA_MULINO, 'sbarra']]) {
     if (!parti.length) continue;
     const g = unisciSemplice(parti);
@@ -1386,7 +1567,8 @@ export function* createMulinoAPezzi(suolo, sito, ox, oz, carta) {
     coperto: copertoDa(ox, oz, M.raggio + 12, coperturaTerra(distForme, seme, M.margine)),
     dentro: () => false, sorgenti: r.sorgenti, misure: r.misure, edifici: r.edifici, raggio: M.raggio,
     // La ruota gira qui: `aggiornaLuci` è l'unico aggancio per fotogramma che i villaggi hanno già.
-    aggiornaLuci: (t, buio, q) => { r.aggiornaLuci(t, buio, q); if (ruota) ruota.rotation.z = -t * girata; },
+    aggiornaLuci: (t, buio, q) => { r.aggiornaLuci(t, buio, q); if (ruota) ruota.rotation.z = -t * girata; aggiornaAcqua(t); },
+    persone,
   };
 }
 
@@ -1450,6 +1632,184 @@ const SOSTE = {
   stallaOsteria: { nome: 'Stalla dell\'osteria', largo: 8, fondo: 5, recinto: 0 },
   orto: 0.5,                                                          // quota di casali con l'orto dietro
 };
+// Cura dell'osteria di crocevia (richiesta dell'utente, 12/12/2026: «luoghi molto curati»). Davanti, dal lato della
+// panca col tavolo, una pergola di vite con un secondo tavolo, brocche e boccali; vicino alla strada il palo con la frasca
+// (il ramo verde che dice «qui si vende vino», si vede da lontano); botti coricate su un fianco; il carro coperto di un
+// mercante davanti alla stalla. Tutto nelle parti del kit: niente chiamate in più. Persone: due avventori alla pergola
+// e il carrettiere al carro (l'oste e lo stalliere li mette abitanti3d.js alle porte).
+const OSTERIA = { pergola: { s: [-1.5, -5.4], f: [4.05, 7.9], alta: 2.5, foglie: 11 }, frasca: { s: -6.3, f: 9.6, alto: 4.6 } };
+function curaOsteria(kit, at, f, sv, lato, terreno) {
+  const giraVerso = (g, du, dv) => g.rotateY(Math.atan2(du, dv));
+  const rnd = kit.rnd, P = (q, y) => [q[0], y, q[1]];
+  const legno = (g, tinta) => kit.aggiungi('legno', g, tinta ? { tinta } : {});
+  const G = OSTERIA.pergola, [s0, s1] = G.s, [f0, f1] = G.f;
+  const yT = terreno(...at((s0 + s1) / 2, (f0 + f1) / 2)) + G.alta;
+  // Pergola: tre pali sul davanti, travi dal muro ai pali, un corrente sui pali e i listelli; sopra le foglie a ciuffi.
+  for (const t of [s0, (s0 + s1) / 2, s1]) {
+    const q = at(t, f1), h0 = terreno(...q);
+    legno(trave(P(q, h0 - 0.2), P(q, yT), 0.15, 0.15), [0.9, 0.82, 0.72]);
+    legno(trave(P(at(t, f0), yT + 0.08), P(at(t, f1 + 0.25), yT + 0.08), 0.12, 0.14));
+    kit.ostacolo({ cu: q[0], cv: q[1], au: sv[0], av: sv[1], hl: 0.12, hw: 0.12, cima: yT });
+  }
+  legno(trave(P(at(s0 + 0.2, f1), yT - 0.05), P(at(s1 - 0.2, f1), yT - 0.05), 0.14, 0.16));
+  for (let j = f0 + 0.7; j < f1; j += 0.75) legno(trave(P(at(s0 + 0.1, j), yT + 0.19), P(at(s1 - 0.1, j), yT + 0.19), 0.06, 0.05), [1.2, 1.08, 0.92]);
+  for (const t of [s0, s1]) {                                    // i ceppi della vite, attorcigliati ai pali d'angolo
+    const q = at(t + (t === s0 ? -0.18 : 0.18), f1 + 0.05), h0 = terreno(...q);
+    legno(trave(P(q, h0 - 0.1), P(at(t, f1 - 0.1), yT + 0.1), 0.09, 0.09), [0.55, 0.45, 0.38]);
+  }
+  for (let k = 0; k < G.foglie; k++) {
+    const q = at(s0 + (s1 - s0) * (k + 0.5) / G.foglie + (rnd() - 0.5) * 0.4, f0 + 0.5 + rnd() * (f1 - f0 - 0.4));
+    const g = new THREE.IcosahedronGeometry(0.62 + rnd() * 0.25, 0); g.scale(1.25, 0.32, 1.05); g.rotateY(rnd() * 3);
+    g.translate(...P(q, yT + 0.3 + rnd() * 0.12));
+    kit.aggiungi('verde', g, { tinta: [0.85 + rnd() * 0.25, 0.95 + rnd() * 0.2, 0.7] });
+  }
+  for (let k = 0; k < 5; k++) {                                   // grappoli che pendono dai listelli
+    const q = at(s0 + (s1 - s0) * (0.15 + 0.7 * rnd()), f0 + 0.8 + rnd() * (f1 - f0 - 1.2));
+    const g = new THREE.ConeGeometry(0.1, 0.24, 5); g.rotateX(Math.PI); g.translate(...P(q, yT + 0.02));
+    kit.aggiungi('intonaco', g, { tinta: [0.42, 0.22, 0.4] });
+  }
+  // Secondo tavolo sotto la pergola (il primo, con la panca al muro, è della taverna) e sopra brocche e boccali.
+  const tm = (s0 + s1) / 2 + 0.1;
+  kit.panca(...at(tm, f1 - 0.6), -f[0], -f[1], true);
+  for (const [t, j] of [[tm, f1 - 1.45], [tm, 5.15]]) {
+    const q = at(t, j), h0 = terreno(...q) + 0.76;
+    const b = new THREE.CylinderGeometry(0.09, 0.12, 0.3, 8); b.translate(...P(at(t - 0.25, j), h0 + 0.15));
+    kit.aggiungi('intonaco', b, { tinta: [1.15, 0.62, 0.42] });
+    for (let n = 0; n < 2 + Math.floor(rnd() * 2); n++) {
+      const c = new THREE.CylinderGeometry(0.05, 0.045, 0.13, 7); c.translate(...P(at(t + 0.15 + n * 0.28, j + (rnd() - 0.5) * 0.4), h0 + 0.065));
+      legno(c, [1.3, 1.15, 0.95]);
+    }
+  }
+  // La frasca: palo con un braccio e il ramo verde appeso, accanto alla strada.
+  {
+    const F = OSTERIA.frasca, q = at(F.s, F.f), h0 = terreno(...q), yA = h0 + F.alto;
+    legno(trave(P(q, h0 - 0.3), P(q, yA + 0.2), 0.16, 0.16), [0.85, 0.78, 0.7]);
+    const braccio = at(F.s + 1.1, F.f);
+    legno(trave(P(q, yA), P(braccio, yA), 0.1, 0.1));
+    legno(trave(P(at(F.s, F.f), yA - 0.7), P(at(F.s + 0.6, F.f), yA - 0.02), 0.07, 0.07));
+    const r = new THREE.IcosahedronGeometry(0.42, 1); r.scale(1, 1.35, 1); r.translate(...P(braccio, yA - 0.75));
+    kit.aggiungi('verde', r, { tinta: [0.8, 0.95, 0.6] });
+    const g = new THREE.CylinderGeometry(0.02, 0.02, 0.3, 4); g.translate(...P(braccio, yA - 0.15)); legno(g);
+    kit.ostacolo({ cu: q[0], cv: q[1], au: sv[0], av: sv[1], hl: 0.15, hw: 0.15, cima: yA });
+  }
+  // Botti coricate su due correnti contro il fianco libero (dalla parte opposta alla stalla): tre sotto e due sopra.
+  {
+    const t = -lato * 5.65, h0 = Math.min(terreno(...at(t, -2.2)), terreno(...at(t, 0)));
+    for (const d of [-0.45, 0.45]) legno(trave(P(at(t + d, -2.6), h0 + 0.08), P(at(t + d, 0.4), h0 + 0.08), 0.12, 0.16), [0.7, 0.62, 0.55]);
+    const botte = (j, y) => {
+      const g = new THREE.CylinderGeometry(0.4, 0.4, 0.95, 10); g.rotateX(Math.PI / 2); giraVerso(g, sv[0], sv[1]);
+      g.translate(...P(at(t, j), y)); legno(g, [1.3, 1.12, 0.95]);
+      for (const e of [-0.32, 0.32]) {
+        const c = new THREE.CylinderGeometry(0.415, 0.415, 0.05, 10); c.rotateX(Math.PI / 2); giraVerso(c, sv[0], sv[1]);
+        c.translate(...P(at(t + e, j), y)); kit.aggiungi('pietra', c, { tinta: [0.4, 0.4, 0.42] });
+      }
+    };
+    for (const j of [-2.1, -1.2, -0.3]) botte(j, h0 + 0.56);
+    for (const j of [-1.65, -0.75]) botte(j, h0 + 1.3);
+    const q = at(t, -1.2);
+    kit.ostacolo({ cu: q[0], cv: q[1], au: f[0], av: f[1], hl: 1.45, hw: 0.55, cima: h0 + 1.7 });
+  }
+  // Il carro coperto del mercante davanti alla stalla: cassa, quattro ruote, il telone, le stanghe a terra.
+  const cq = at(lato * 11.5, 6.6), hc = terreno(...cq);
+  {
+    const cassa = new THREE.BoxGeometry(1.35, 0.35, 3.0); giraVerso(cassa, sv[0], sv[1]); cassa.translate(...P(cq, hc + 0.85));
+    legno(cassa, [1.1, 0.98, 0.84]);
+    for (const i of [-1, 1]) for (const j of [-1, 1]) {
+      const q = [cq[0] + sv[0] * i * 1.0 + f[0] * j * 0.75, cq[1] + sv[1] * i * 1.0 + f[1] * j * 0.75];
+      const r = new THREE.CylinderGeometry(0.5, 0.5, 0.09, 12); r.rotateX(Math.PI / 2); giraVerso(r, f[0], f[1]);
+      r.translate(...P(q, hc + 0.5)); legno(r, [0.8, 0.7, 0.6]);
+    }
+    const tel = new THREE.CylinderGeometry(0.72, 0.72, 2.7, 10, 1, true, Math.PI / 2, Math.PI);
+    tel.rotateX(Math.PI / 2); tel.scale(1, 1.15, 1); giraVerso(tel, sv[0], sv[1]); tel.translate(...P(cq, hc + 1.02));
+    kit.aggiungi('intonaco', tel, { tinta: [0.95, 0.9, 0.78] });       // tela grezza (intonaco: niente chiamata in più)
+    for (const i of [-1, 1]) {
+      const a = [cq[0] + sv[0] * lato * 1.5 + f[0] * i * 0.45, cq[1] + sv[1] * lato * 1.5 + f[1] * i * 0.45];
+      const b = [a[0] + sv[0] * lato * 2.0, a[1] + sv[1] * lato * 2.0];
+      legno(trave(P(a, hc + 0.75), P(b, terreno(...b) + 0.05), 0.07, 0.07));
+    }
+    kit.ostacolo({ cu: cq[0], cv: cq[1], au: sv[0], av: sv[1], hl: 1.6, hw: 0.8, cima: hc + 1.9 });
+  }
+  const dove = (t, j) => { const q = at(t, j); return { x: q[0], z: q[1] }; };
+  return [
+    { ruolo: 'mercante', ...dove(tm - 1.3, 5.8), dir: Math.atan2(sv[0], sv[1]), notturno: true },          // ai capi dei tavoli
+    { ruolo: 'popolano', ...dove(tm + 1.35, 5.8), dir: Math.atan2(-sv[0], -sv[1]), notturno: true },
+    { ruolo: 'contadino', ...dove(lato * 11.5, 5.0), dir: Math.atan2(-f[0], -f[1]) },
+  ];
+}
+
+// Cura della cappella di strada (12/12/2026, «luoghi molto curati»). Il campaniletto a vela con la campana su un
+// timpano e la croce di ferro sull'altro; davanti un sagrato chiuso da muretti a secco con il varco verso la strada; la
+// croce di pietra su gradini all'angolo del sagrato (si vede dalla strada), coi fiori ai piedi; panca di pietra contro la
+// facciata, lumini e vasi di fiori ai lati della porta. Persone: una donna in preghiera alla croce (il chierico alla
+// porta lo mette abitanti3d.js). Tutto nelle parti del kit.
+function curaCappella(kit, at, f, sv, lato, terreno, E, r) {
+  const P = (q, y) => [q[0], y, q[1]], rnd = kit.rnd, a = E.largo / 2, b = E.fondo / 2;
+  const pietra = (g, tinta) => kit.aggiungi('pietra', g, tinta ? { tinta } : {});
+  // Vela sul timpano dalla parte di +s: due spallette, l'architrave, il cappello, la campana.
+  {
+    const t = a - 0.18, y0 = r.colmo - 0.35, y1 = y0 + 1.55;
+    for (const j of [-0.48, 0.48]) pietra(trave(P(at(t, j), y0), P(at(t, j), y1), 0.24, 0.22));
+    pietra(trave(P(at(t, -0.62), y1 + 0.1), P(at(t, 0.62), y1 + 0.1), 0.3, 0.2));
+    const cap = new THREE.ConeGeometry(0.6, 0.45, 4); cap.rotateY(Math.PI / 4 + Math.atan2(sv[0], sv[1]));
+    cap.translate(...P(at(t, 0), y1 + 0.42)); pietra(cap, [0.95, 0.92, 0.88]);
+    const cam = new THREE.CylinderGeometry(0.13, 0.27, 0.42, 9); cam.translate(...P(at(t, 0), y1 - 0.32));
+    pietra(cam, [0.62, 0.45, 0.24]);
+    pietra(trave(P(at(t, 0), y1 - 0.1), P(at(t, 0), y1 + 0.02), 0.05, 0.05), [0.35, 0.35, 0.38]);
+    kit.croce(at(-a + 0.15, 0), r.colmo - 0.12, f, sv);
+  }
+  // Sagrato: muretti a secco sui fianchi e sul davanti, con il varco di 2,2 m in asse con la porta.
+  const muro = (i0, j0, i1, j1) => {
+    const L = Math.hypot(i1 - i0, j1 - j0), n = Math.max(1, Math.round(L / 1.1));
+    for (let k = 0; k < n; k++) {
+      const A = at(i0 + (i1 - i0) * k / n, j0 + (j1 - j0) * k / n), B = at(i0 + (i1 - i0) * (k + 1) / n, j0 + (j1 - j0) * (k + 1) / n);
+      const h = Math.min(terreno(...A), terreno(...B)) + 0.28 + rnd() * 0.06;
+      pietra(trave(P(A, h), P(B, h), 0.45, 0.72), [0.9 + rnd() * 0.15, 0.88 + rnd() * 0.12, 0.8]);
+    }
+    const m = at((i0 + i1) / 2, (j0 + j1) / 2), du = (i1 - i0) / (L || 1), dv = (j1 - j0) / (L || 1);
+    kit.ostacolo({ cu: m[0], cv: m[1], au: sv[0] * du + f[0] * dv, av: sv[1] * du + f[1] * dv, hl: L / 2, hw: 0.25,
+      cima: Math.max(terreno(...at(i0, j0)), terreno(...at(i1, j1))) + 0.65 });
+  };
+  const fs = b + 3.4, ms = a + 0.45;
+  for (const k of [-1, 1]) { muro(k * ms, b - 0.6, k * ms, fs); muro(k * ms, fs, k * 1.1, fs); }
+  // Croce di pietra su due gradini, fuori dall'angolo del sagrato verso la strada, coi fiori ai piedi.
+  const cq = at(lato * (ms + 1.5), fs + 0.9), hc = terreno(...cq);
+  {
+    for (const [l, y] of [[1.3, 0.2], [0.85, 0.5]]) {
+      const g = new THREE.BoxGeometry(l, 0.3 + (y === 0.2 ? 0.3 : 0), l); g.rotateY(Math.atan2(f[0], f[1]));
+      g.translate(...P(cq, hc + y - (y === 0.2 ? 0.15 : 0))); pietra(g, [1.0, 0.97, 0.9]);
+    }
+    pietra(trave(P(cq, hc + 0.6), P(cq, hc + 2.9), 0.2, 0.2), [1.05, 1.02, 0.95]);
+    const br = [cq[0] + sv[0] * 0.38, cq[1] + sv[1] * 0.38], bl = [cq[0] - sv[0] * 0.38, cq[1] - sv[1] * 0.38];
+    pietra(trave(P(bl, hc + 2.45), P(br, hc + 2.45), 0.17, 0.17), [1.05, 1.02, 0.95]);
+    for (let k = 0; k < 4; k++) {
+      const q = [cq[0] + f[0] * 0.48 + sv[0] * (k - 1.5) * 0.18, cq[1] + f[1] * 0.48 + sv[1] * (k - 1.5) * 0.18];
+      const g = new THREE.IcosahedronGeometry(0.07, 0); g.translate(...P(q, hc + 0.68));
+      kit.aggiungi('intonaco', g, { tinta: [[1.6, 0.5, 0.45], [1.6, 1.4, 0.5], [1.5, 1.5, 1.5], [1.1, 0.6, 1.3]][k] });
+    }
+    kit.ostacolo({ cu: cq[0], cv: cq[1], au: sv[0], av: sv[1], hl: 0.65, hw: 0.65, cima: hc + 0.65 });
+  }
+  // Davanti alla facciata: panca di pietra da una parte, lumini e vasi di fiori ai lati della porta.
+  {
+    const q = at(-lato * 1.55, b + 0.3), h0 = terreno(...q);
+    pietra(trave(P(at(-lato * 2.1, b + 0.3), h0 + 0.42), P(at(-lato * 1.0, b + 0.3), h0 + 0.42), 0.42, 0.1));
+    for (const t of [1.0, 2.1]) pietra(trave(P(at(-lato * t, b + 0.3), h0 - 0.1), P(at(-lato * t, b + 0.3), h0 + 0.38), 0.32, 0.16));
+    kit.ostacolo({ cu: q[0], cv: q[1], au: sv[0], av: sv[1], hl: 0.6, hw: 0.25, cima: h0 + 0.47 });
+    for (const k of [-1, 1]) {
+      const v0 = at(k * 0.95, b + 0.22), hv = terreno(...v0);
+      const vaso = new THREE.CylinderGeometry(0.14, 0.1, 0.26, 8); vaso.translate(...P(v0, hv + 0.13));
+      kit.aggiungi('intonaco', vaso, { tinta: [1.15, 0.62, 0.42] });
+      const e = new THREE.IcosahedronGeometry(0.17, 0); e.scale(1, 0.8, 1); e.translate(...P(v0, hv + 0.36)); kit.aggiungi('verde', e);
+      for (let n = 0; n < 3; n++) {
+        const l = at(k * (0.62 - n * 0.09), b + 0.28 + (n % 2) * 0.08), hl = terreno(...l);
+        const c = new THREE.CylinderGeometry(0.035, 0.035, 0.1 + rnd() * 0.08, 6); c.translate(...P(l, hl + 0.06));
+        kit.aggiungi('intonaco', c, { tinta: [1.5, 1.45, 1.3] });
+      }
+    }
+  }
+  const q = at(lato * (ms + 1.5), fs + 1.75);
+  return [{ ruolo: 'popolana', x: q[0], z: q[1], dir: Math.atan2(-f[0], -f[1]) }];
+}
+
 /**
  * Luoghi sparsi del blocco (TIPI_SOSTA), coordinate del blocco (centro cx, cz). Stessa interfaccia dei villaggi;
  * `edifici` porta il suo `sito` (per le azioni della porta: osteria come la taverna, fienile riparo per la notte).
@@ -1462,7 +1822,7 @@ export function* createSosteAPezzi(suolo, siti, cx, cz, carta) {
     perClima.get(clima).push(s);
   }
   const object = new THREE.Group(), solidi = [], scatole = [], edifici = [], sorgenti = [], aggiorna = [];
-  const misure = { soste: 0, chiamate: 0, triangoli: 0 };
+  const misure = { soste: 0, chiamate: 0, triangoli: 0 }, persone = [];
   object.name = 'soste';
   for (const [clima, gruppo] of perClima) {
     const kit = creaKit({ X: (u) => u, Z: (u, v) => v, terreno: (u, v) => suolo.getHeight(u, v), seme: hash2(cx | 0, cz | 0, carta.seme ^ 0x50573e) || 1,
@@ -1483,7 +1843,8 @@ export function* createSosteAPezzi(suolo, siti, cx, cz, carta) {
       } else if (s.tipo === 'fienile') {
         ed('fienile', [u, v]);
       } else if (s.tipo === 'cappella') {
-        ed('cappella', [u, v], SOSTE.cappella);
+        const r = ed('cappella', [u, v], SOSTE.cappella), lato = h(0x47) < 0.5 ? -1 : 1;
+        persone.push(...curaCappella(kit, at, f, sv, lato, (pu, pv) => suolo.getHeight(pu, pv), SOSTE.cappella, r));
       } else if (s.tipo === 'fonte') {
         ed('lavatoio', [u, v], SOSTE.fonte);
         kit.abbeveratoio(...at(SOSTE.fonte.largo / 2 + 1.4, 0.4), f[0], f[1]);
@@ -1493,6 +1854,7 @@ export function* createSosteAPezzi(suolo, siti, cx, cz, carta) {
         ed('stalla', at(lato * (SOSTE.osteria.largo / 2 + SOSTE.stallaOsteria.largo / 2 + 2.5), -1), SOSTE.stallaOsteria);
         kit.pozzo(...at(-lato * (SOSTE.osteria.largo / 2 + 2.2), SOSTE.osteria.fondo / 2 + 2));
         kit.abbeveratoio(...at(lato * (SOSTE.osteria.largo / 2 + 2.5), SOSTE.osteria.fondo / 2 + 1.5), f[0], f[1]);
+        persone.push(...curaOsteria(kit, at, f, sv, lato, (pu, pv) => suolo.getHeight(pu, pv)));
       }
       misure.soste++;
       yield;
@@ -1517,7 +1879,7 @@ export function* createSosteAPezzi(suolo, siti, cx, cz, carta) {
     return d;
   }
   return { tipo: 'soste', luogo: null, object, solidi, spingiFuori: spintaDaScatole(scatole, 0, 0, Infinity), quotaSuolo: () => null,
-    dentro: () => false, aggiornaLuci: (...a) => { for (const f of aggiorna) f(...a); }, sorgenti, misure, edifici, liberoAlberi };
+    dentro: () => false, aggiornaLuci: (...a) => { for (const f of aggiorna) f(...a); }, sorgenti, misure, edifici, liberoAlberi, persone };
 }
 
 export const CAPANNE = { recinto: 0.45, largoRecinto: [6, 8], legno: { p: 0.6, quota: 700 } };

@@ -35,8 +35,11 @@ export const CICLO = {
   // 1,0 (prima del 18/11 era 1,1): lì era stata tagliata insieme all'emisfera e alla nebbia, ma «di notte si vede
   // bene solo vicino» lo fa la nebbia, che resta com'è. Misurato nel bosco fitto: suolo da 6 a 12 su 255, tronchi da
   // 14 a 23, cespugli da 19 a 30 (deciso con l'utente, 28/11/2026).
-  soleMax: 3.4, lunaMax: 1.0,
-  emisferaGiorno: 0.45, emisferaNotte: 0.16,
+  // Luci e contrasti più forti con il tone mapping ACES (deciso dall'utente, 12/12/2026; prima soleMax 3,4 ed emisfera
+  // 0,45 con colore '#dce8ec'): sole più forte e più caldo, cielo più freddo e appena più basso (le ombre le scurisce già
+  // la curva: misure in docs/GRAFICA_3D.md, «Luce e tone mapping»). Il sole basso resta forte fino a `soleBasso`°.
+  soleMax: 4.0, soleBasso: 10, lunaMax: 1.0,
+  emisferaGiorno: 0.42, emisferaNotte: 0.16,
   // Riempimento di pieno giorno (cardine, 07/12/2026, segnalato dall'utente nel cortile alle 13: facce in ombra di
   // mura ed edifici quasi nere). Solo col sole oltre `da`° (pieno da `a`°): l'alba, il tramonto e la notte restano
   // com'erano. Più luce dal cielo (`emisfera` in più), rimbalzo dal terreno più chiaro e caldo (`terra`: tocca le
@@ -47,21 +50,80 @@ export const CICLO = {
   // Di notte si vede bene solo vicino: la nebbia (color notte) si stringe attorno a ciò che si guarda.
   // Metri oltre la distanza camera–bersaglio: nitido fino a vicinoNotte, buio pieno a lontanoNotte.
   vicinoNotte: 15, lontanoNotte: 110,
+  // Nuvole (12/12/2026): parte al sole di giorno e di notte, pancia (verso cui va lo zenit), grigio del coperto, pancia rosa
+  // al crepuscolo (la parte al sole prende l'arancio dell'alone).
+  nuvole: { giorno: new THREE.Color('#f4f2ee'), notte: new THREE.Color('#222a3a'), ombra: new THREE.Color('#8f979f'),
+    coperto: new THREE.Color('#9aa0a6'), rosa: new THREE.Color('#c98a96') },
   colori: {
     cieloGiorno: new THREE.Color('#c4d4d6'), cieloNotte: new THREE.Color('#0b1019'),
-    cieloCrepuscolo: new THREE.Color('#d9a882'),
+    cieloCrepuscolo: new THREE.Color('#e09a6c'),   // prima '#d9a882': alba e tramonto più accesi
     // Cupola (passo 1): lo zenit è più scuro e saturo dell'orizzonte; l'orizzonte resta il colore della nebbia.
     zenitGiorno: new THREE.Color('#6f9cc0'), zenitNotte: new THREE.Color('#03060c'),
-    zenitCrepuscolo: new THREE.Color('#4a5f86'),
-    alonCrepuscolo: new THREE.Color('#f0a060'),   // fascia calda sopra l'orizzonte, dalla parte del sole
+    zenitCrepuscolo: new THREE.Color('#3f4c82'),   // prima '#4a5f86'
+    alonCrepuscolo: new THREE.Color('#ff8a40'),   // fascia calda sopra l'orizzonte, dalla parte del sole (prima '#f0a060')
     discoLuna: new THREE.Color('#e4e8ee'),
-    soleGiorno: new THREE.Color('#fff0d4'), soleBasso: new THREE.Color('#ffb070'),
-    emisferaCieloGiorno: new THREE.Color('#dce8ec'), emisferaCieloNotte: new THREE.Color('#5a6c94'),
+    soleGiorno: new THREE.Color('#ffe8c4'), soleBasso: new THREE.Color('#ff9a52'),   // prima '#fff0d4' e '#ffb070'
+    emisferaCieloGiorno: new THREE.Color('#cadcf0'),                                 // prima '#dce8ec'
+    emisferaCieloNotte: new THREE.Color('#5a6c94'),
     emisferaTerraGiorno: new THREE.Color('#8a7550'), emisferaTerraNotte: new THREE.Color('#363330'),
   },
 };
 const _gradi = Math.PI / 180;
 const smoothstep = (a, b, x) => THREE.MathUtils.smoothstep(x, a, b);
+
+// ─── Compensazione del tone mapping (main.js, TONI) ───
+// Cielo, nebbia e cupola passano dal tone mapping come il resto della scena (la nebbia del terreno lontano e la cupola
+// devono restare uguali, o all'orizzonte resta una riga). Per non cambiare i colori decisi con l'utente, il colore che
+// si dà alla scena è quello che, dopo la curva, mostra sullo schermo il colore scritto qui (`coloreSchermo`). Stesse
+// formule degli shader di Three.js r187 (tonemapping_pars_fragment).
+const _m3 = (m, v) => [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2], m[6] * v[0] + m[7] * v[1] + m[8] * v[2]];
+const _sat = (v) => v.map((x) => Math.min(1, Math.max(0, x)));
+const ACES_IN = [0.59719, 0.35458, 0.04823, 0.07600, 0.90834, 0.01566, 0.02840, 0.13383, 0.83777];
+const ACES_OUT = [1.60475, -0.53108, -0.07367, -0.10208, 1.10813, -0.00605, -0.00327, -0.07276, 1.07602];
+function _aces(c, e) {
+  const v = _m3(ACES_IN, c.map((x) => x * e / 0.6))
+    .map((x) => (x * (x + 0.0245786) - 0.000090537) / (x * (0.983729 * x + 0.4329510) + 0.238081));
+  return _sat(_m3(ACES_OUT, v));
+}
+const AGX_S2R = [0.6274, 0.3293, 0.0433, 0.0691, 0.9195, 0.0113, 0.0164, 0.0880, 0.8956];
+const AGX_R2S = [1.6605, -0.5876, -0.0728, -0.1246, 1.1329, -0.0083, -0.0182, -0.1006, 1.1187];
+const AGX_IN = [0.856627153315983, 0.0951212405381588, 0.0482516061458583, 0.137318972929847, 0.761241990602591,
+  0.101439036467562, 0.11189821299995, 0.0767994186031903, 0.811302368396859];
+const AGX_OUT = [1.1271005818144368, -0.11060664309660323, -0.016493938717834573, -0.1413297634984383, 1.157823702216272,
+  -0.016493938717834257, -0.14132976349843826, -0.11060664309660294, 1.2519364065950405];
+function _agx(c, e) {
+  let v = _m3(AGX_IN, _m3(AGX_S2R, c.map((x) => x * e)));
+  v = v.map((x) => {
+    const t = Math.min(1, Math.max(0, (Math.log2(Math.max(x, 1e-10)) + 12.47393) / (4.026069 + 12.47393)));
+    const t2 = t * t, t4 = t2 * t2;
+    return 15.5 * t4 * t2 - 40.14 * t4 * t + 31.96 * t4 - 6.868 * t2 * t + 0.4298 * t2 + 0.1191 * t - 0.00232;
+  });
+  return _sat(_m3(AGX_R2S, _m3(AGX_OUT, v).map((x) => Math.max(0, x) ** 2.2)));
+}
+function _neutro(c, e) {
+  let v = c.map((x) => x * e);
+  const m = Math.min(...v), off = m < 0.08 ? m - 6.25 * m * m : 0.04;
+  v = v.map((x) => x - off);
+  const peak = Math.max(...v);
+  if (peak < 0.76) return v;
+  const d = 0.24, np = 1 - d * d / (peak + d - 0.76);
+  v = v.map((x) => x * np / peak);
+  const g = 1 - 1 / (0.15 * (peak - np) + 1);
+  return v.map((x) => x + (np - x) * g);
+}
+const _curve = { [THREE.ACESFilmicToneMapping]: _aces, [THREE.AgXToneMapping]: _agx, [THREE.NeutralToneMapping]: _neutro };
+/** In `c` (colore lineare voluto sullo schermo) il colore da dare alla scena perché il tone mapping lo mostri così. */
+function coloreSchermo(c, renderer) {
+  const f = renderer && _curve[renderer.toneMapping];
+  if (!f) return c;
+  const e = renderer.toneMappingExposure, t = [c.r, c.g, c.b].map((x) => Math.min(x, 0.92));
+  let x = t.slice();
+  for (let i = 0; i < 12; i++) {                         // punto fisso moltiplicativo: la curva cresce con l'ingresso
+    const y = f(x, e);
+    x = x.map((xi, k) => Math.max(1e-5, xi * (t[k] + 1e-4) / (y[k] + 1e-4)));
+  }
+  return c.setRGB(x[0], x[1], x[2]);
+}
 
 /** Posizione del sole (gradi) per un'ora del giorno 0–24: { altezza, azimut } (azimut da nord, orario). */
 export function posizioneSole(ora) {
@@ -173,6 +235,142 @@ function creaCupola() {
   // Segue la camera (qualunque camera la disegni: anche quella del percorso di prova).
   cupola.onBeforeRender = (_r, _s, cam) => { cupola.position.copy(cam.position); cupola.updateMatrixWorld(); };
   return cupola;
+}
+
+// ─── Meteo a periodi (passo 3 del piano, ridotto alle nuvole) e nuvole ───
+// Richiesta dell'utente (12/12/2026): nuvole nel cielo, cumuli col bel tempo, velature, coperto col maltempo, colorate dal
+// sole e lente nel vento. Il meteo è fisso per periodi di 2 o 3 Passi (6–9 ore di gioco, decisioni 3 e 7 del piano) e si
+// calcola direttamente da seme e tempo (stesso periodo = stesso cielo, anche ricaricando); di periodo in periodo lo stato
+// cambia poco (rumore liscio sul numero del periodo). Per ora tocca solo le nuvole: luce, foschia e pioggia sono i passi
+// seguenti del piano. `?meteo=0…5` lo forza (prove). Stati come nella tabella del piano: 0 sereno, 1 cumuli, 2 velato,
+// 3 coperto, 4 pioggia debole, 5 pioggia forte.
+export const NUVOLE = {
+  quota: 2200,            // m: quota minima dello strato
+  sopra: 1200,            // m: almeno così sopra la camera (in montagna lo strato sale con lei)
+  raggio: 30000,          // m: mezzo lato del piano; oltre `sfuma` × raggio le nuvole si perdono nel colore dell'orizzonte
+  sfuma: 0.3,
+  scala: 1700,            // m: grandezza tipica di un cumulo
+  vento: 6,               // m/s (tempo vero): lente
+  // copertura (parte di cielo coperta), morbido (bordo: basso = cumuli netti, alto = velo), scuro (pancia grigia)
+  stati: [
+    { copertura: 0.06, morbido: 0.10, scuro: 0.10 },
+    { copertura: 0.36, morbido: 0.16, scuro: 0.25 },
+    { copertura: 0.62, morbido: 0.55, scuro: 0.15 },
+    { copertura: 0.93, morbido: 0.35, scuro: 0.50 },
+    { copertura: 1.00, morbido: 0.30, scuro: 0.68 },
+    { copertura: 1.00, morbido: 0.25, scuro: 0.80 },
+  ],
+};
+const _hash = (a, b) => {
+  let h = (Math.imul(a | 0, 0x9e3779b1) ^ Math.imul(b | 0, 0x85ebca6b)) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x7feb352d) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 0x846ca68b) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
+const _forzato = (() => {
+  try { const v = new URLSearchParams(globalThis.location?.search ?? '').get('meteo'); return v != null && /^[0-5]$/.test(v) ? Number(v) : null; } catch { return null; }
+})();
+/**
+ * Meteo del momento: { stato (0–5), periodo, inizio, fine } (inizio e fine in Passi). Periodi di 2 o 3 Passi: ogni blocco di
+ * 5 Passi si divide in 2 + 3 o 3 + 2 (tiro del seme); lo stato è un rumore liscio sul numero del periodo.
+ * @param {number} seme   seme della Carta
+ * @param {number} giorni giorni di gioco trascorsi, con la frazione
+ * @param {number} passiGiorno Passi in un giorno (8)
+ */
+export function meteoDelPeriodo(seme, giorni, passiGiorno = 8) {
+  const passi = giorni * passiGiorno, b = Math.floor(passi / 5), primo = _hash(seme, b) < 0.5 ? 2 : 3;
+  const dentro = passi - 5 * b, secondo = dentro >= primo;
+  const periodo = 2 * b + (secondo ? 1 : 0), inizio = 5 * b + (secondo ? primo : 0), fine = secondo ? 5 * b + 5 : 5 * b + primo;
+  if (_forzato != null) return { stato: _forzato, periodo, inizio, fine, forzato: true };
+  // Rumore liscio (valori a ogni 3 periodi, interpolati): passi di 0–1 stato fra periodi vicini.
+  const t = periodo / 3, k = Math.floor(t), f = t - k, u = f * f * (3 - 2 * f);
+  const v = _hash(seme ^ 0x51a7, k) * (1 - u) + _hash(seme ^ 0x51a7, k + 1) * u;
+  const stato = Math.min(5, Math.floor(Math.pow(v, 1.35) * 6));
+  return { stato, periodo, inizio, fine, forzato: false };
+}
+
+const VERTICI_NUVOLE = /* glsl */ `
+  #include <common>
+  #include <logdepthbuf_pars_vertex>
+  varying vec3 vMondo;
+  void main() {
+    vec4 w = modelMatrix * vec4(position, 1.0);
+    vMondo = w.xyz;
+    gl_Position = projectionMatrix * viewMatrix * w;
+    #include <logdepthbuf_vertex>
+  }`;
+// Rumore a valori (niente texture), 4 ottave per la forma e 2 verso il sole per l'ombra propria. Gira solo sui pixel di
+// cielo non coperti dal terreno (test di profondità) e scarta quelli senza nuvola.
+const FRAMMENTI_NUVOLE = /* glsl */ `
+  uniform vec3 uCamera, uLuce, uOmbra, uOrizzonte, uDirSole;
+  uniform vec2 uVento;
+  uniform float uCopertura, uMorbido, uScuro, uRaggio, uSfuma, uScala;
+  varying vec3 vMondo;
+  #include <logdepthbuf_pars_fragment>
+  float hashN(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+  float rumoreN(vec2 p) {
+    vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hashN(i), hashN(i + vec2(1.0, 0.0)), f.x), mix(hashN(i + vec2(0.0, 1.0)), hashN(i + vec2(1.0, 1.0)), f.x), f.y);
+  }
+  float fbmN(vec2 p, int n) {
+    float v = 0.0, a = 0.5;
+    mat2 r = mat2(1.6, 1.2, -1.2, 1.6);
+    for (int i = 0; i < 4; i++) { if (i >= n) break; v += a * rumoreN(p); p = r * p; a *= 0.5; }
+    return v / (1.0 - pow(0.5, float(n)));
+  }
+  void main() {
+    #include <logdepthbuf_fragment>
+    float dist = length(vMondo.xz - uCamera.xz);
+    float lontano = 1.0 - smoothstep(uSfuma * uRaggio, uRaggio, dist);
+    vec2 p = (vMondo.xz + uVento) / uScala;
+    float d = fbmN(p, 4);
+    float soglia = 1.0 - uCopertura;
+    float a = smoothstep(soglia - 0.02, soglia + uMorbido, d);
+    // Col cielo coperto lo strato arriva fino all'orizzonte; col bel tempo le nuvole lontane si perdono nella foschia.
+    a *= mix(lontano, 1.0, smoothstep(0.75, 0.95, uCopertura));
+    if (a < 0.004) discard;
+    // Spessore: il cuore del cumulo, visto da sotto, è più scuro dei bordi; ombra propria verso il sole.
+    float spessore = smoothstep(soglia, soglia + 0.35, d);
+    float versoSole = fbmN(p + normalize(uDirSole.xz + 1e-4) * 0.12, 2);
+    float ombra = clamp(spessore * uScuro + max(versoSole - d, 0.0) * 1.5, 0.0, 1.0);
+    vec3 col = mix(uLuce, uOmbra, ombra);
+    col = mix(uOrizzonte, col, lontano);
+    gl_FragColor = vec4(col, a);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`;
+
+function creaNuvole() {
+  const N = NUVOLE;
+  const materiale = new THREE.ShaderMaterial({
+    uniforms: {
+      uCamera: { value: new THREE.Vector3() }, uVento: { value: new THREE.Vector2() },
+      uLuce: { value: new THREE.Color(1, 1, 1) }, uOmbra: { value: new THREE.Color(0.6, 0.65, 0.7) },
+      uOrizzonte: { value: new THREE.Color() }, uDirSole: { value: new THREE.Vector3(0, 1, 0) },
+      uCopertura: { value: 0 }, uMorbido: { value: 0.1 }, uScuro: { value: 0.2 },
+      uRaggio: { value: N.raggio }, uSfuma: { value: N.sfuma }, uScala: { value: N.scala },
+    },
+    vertexShader: VERTICI_NUVOLE, fragmentShader: FRAMMENTI_NUVOLE,
+    transparent: true, depthWrite: false, depthTest: true, fog: false, side: THREE.DoubleSide,
+  });
+  const geo = new THREE.PlaneGeometry(2 * N.raggio, 2 * N.raggio);
+  geo.rotateX(Math.PI / 2);                // faccia verso il basso
+  const nuvole = new THREE.Mesh(geo, materiale);
+  nuvole.name = 'cielo-nuvole';
+  nuvole.frustumCulled = false;
+  nuvole.renderOrder = 1001;               // dopo la cupola e le stelle
+  const U = materiale.uniforms, t0 = performance.now();
+  // Segue la camera in pianta (e sale con lei in montagna); il vento sposta il disegno, non il piano.
+  nuvole.onBeforeRender = (_r, _s, cam) => {
+    nuvole.position.set(cam.position.x, Math.max(N.quota, cam.position.y + N.sopra), cam.position.z);
+    nuvole.updateMatrixWorld();
+    U.uCamera.value.copy(cam.position);
+    const t = (performance.now() - t0) / 1000 * N.vento;
+    U.uVento.value.set(-nuvole.userData.ventoX * t, -nuvole.userData.ventoZ * t);
+  };
+  nuvole.userData.ventoX = 0.8; nuvole.userData.ventoZ = 0.6;
+  nuvole.visible = false;
+  return nuvole;
 }
 
 // ─── Stelle ───
@@ -317,6 +515,11 @@ export function creaCielo(scene, renderer = null) {
   const stelle = creaStelle();
   scene.add(stelle);
   const S = stelle.material.uniforms;
+  const nuvole = creaNuvole();
+  scene.add(nuvole);
+  const N = nuvole.material.uniforms;
+  let _meteo = { stato: 0, periodo: -1 };
+  const _luce = new THREE.Color(), _grigio = new THREE.Color();
 
   const _col = new THREE.Color();
   let _oraCielo = -1;
@@ -342,7 +545,7 @@ export function creaCielo(scene, renderer = null) {
     const a = altezza * _gradi, z = azimut * _gradi;
     sole.position.set(Math.sin(z) * Math.cos(a), Math.max(Math.sin(a), 0.02), -Math.cos(z) * Math.cos(a))
       .multiplyScalar(1000);
-    sole.intensity = CICLO.soleMax * smoothstep(-2, 20, altezza);
+    sole.intensity = CICLO.soleMax * smoothstep(-2, CICLO.soleBasso, altezza);   // prima pieno a 20°
     sole.color.copy(C.soleGiorno).lerp(C.soleBasso, 1 - smoothstep(4, 26, altezza));
     luna.intensity = CICLO.lunaMax * (1 - giorno);
 
@@ -355,12 +558,13 @@ export function creaCielo(scene, renderer = null) {
     emisfera.groundColor.lerp(R.terra, pieno);
 
     _col.copy(C.cieloNotte).lerp(C.cieloGiorno, giorno).lerp(C.cieloCrepuscolo, crepuscolo * 0.75);
-    scene.background.copy(_col);
+    scene.background.copy(_col);                         // colore di fondo: non passa dal tone mapping
+    coloreSchermo(_col, renderer);
     scene.fog.color.copy(_col);
 
     U.uOrizzonte.value.copy(_col);
-    U.uZenit.value.copy(C.zenitNotte).lerp(C.zenitGiorno, giorno).lerp(C.zenitCrepuscolo, crepuscolo * 0.6);
-    U.uAlone.value.copy(C.alonCrepuscolo);
+    coloreSchermo(U.uZenit.value.copy(C.zenitNotte).lerp(C.zenitGiorno, giorno).lerp(C.zenitCrepuscolo, crepuscolo * 0.6), renderer);
+    coloreSchermo(U.uAlone.value.copy(C.alonCrepuscolo), renderer);
     U.uCrepuscolo.value = Math.max(crepuscolo, 1 - smoothstep(2, 14, Math.abs(altezza))) * smoothstep(-8, -1, altezza);
     // Direzione vera del sole (anche sotto l'orizzonte: il disco scende dietro i monti).
     U.uDirSole.value.set(Math.sin(z) * Math.cos(a), Math.sin(a), -Math.cos(z) * Math.cos(a));
@@ -373,13 +577,41 @@ export function creaCielo(scene, renderer = null) {
     S.uScala.value = STELLE.dimensione * (renderer ? renderer.getPixelRatio() : 1);
     // Un giro completo in 24 ore, verso ovest (orario visto da sotto la polare).
     stelle.rotation.y = -ora / 24 * Math.PI * 2;
+
+    // Nuvole: la parte al sole prende il colore del sole (rosa e arancio al crepuscolo, sull'alone), la pancia quello del
+    // cielo verso il grigio; di notte restano appena più chiare del cielo (luna). Col coperto la luce si spegne nel grigio.
+    const NC = CICLO.nuvole, coperto = smoothstep(2.5, 4, _meteo.stato);
+    _luce.copy(NC.notte).lerp(NC.giorno, giorno).lerp(sole.color, 0.35 * (1 - giorno * 0.6) * smoothstep(-5, 2, altezza))
+      .lerp(C.alonCrepuscolo, crepuscolo * 0.55);
+    _grigio.copy(NC.coperto).multiplyScalar(0.15 + 0.85 * ambiente);
+    N.uLuce.value.copy(_luce).lerp(_grigio, coperto * 0.8);
+    N.uOmbra.value.copy(U.uZenit.value).lerp(NC.ombra, 0.6).multiplyScalar(0.12 + 0.88 * ambiente)
+      .lerp(NC.rosa, crepuscolo * 0.45 * (1 - coperto));
+    N.uOrizzonte.value.copy(_col);
+    N.uDirSole.value.copy(U.uDirSole.value);
     return true;
+  }
+
+  /** Meteo del momento: cambia le nuvole a ogni nuovo periodo (o con `?meteo=`). */
+  function aggiornaMeteo(seme, giorni) {
+    const m = meteoDelPeriodo(seme, giorni);
+    if (m.periodo === _meteo.periodo && m.stato === _meteo.stato) return;
+    const cambiaStato = m.stato !== _meteo.stato;
+    _meteo = m;
+    const st = NUVOLE.stati[m.stato];
+    N.uCopertura.value = st.copertura; N.uMorbido.value = st.morbido; N.uScuro.value = st.scuro;
+    nuvole.visible = st.copertura > 0.01;
+    // Vento: direzione per periodo (di solito da ovest), più forte col maltempo.
+    const dir = (_hash(seme ^ 0x7e17, m.periodo) - 0.5) * 1.6 + Math.PI * 0.1, forza = 0.7 + 0.25 * m.stato;
+    nuvole.userData.ventoX = Math.cos(dir) * forza; nuvole.userData.ventoZ = Math.sin(dir) * forza;
+    if (cambiaStato) _oraCielo = -1;      // ricolora le nuvole al prossimo aggiorna
   }
 
   // Nebbia: da vicino nasconde il bordo del mondo; allontanandosi si ritira per la vista d'insieme.
   // Di notte la nebbia, del colore del cielo notturno, si stringe: si vede bene solo attorno al punto
   // osservato. Le luci di case, castello e fuochi (future) dovranno ignorarla per restare visibili da lontano.
   function aggiornaNebbia(camera, puntoOsservato, conOrizzonte, seme, giorni) {
+    aggiornaMeteo(seme, giorni);
     const dist = camera.position.distanceTo(puntoOsservato);
     const nebbia = conOrizzonte ? [NEBBIA_ORIZZONTE_INIZIO, visibilitaDelGiorno(seme, giorni)] : NEBBIA;
     const nearGiorno = Math.max(nebbia[0], dist * 0.9);
@@ -390,7 +622,8 @@ export function creaCielo(scene, renderer = null) {
   }
 
   return {
-    sole, luna, emisfera, cupola, stelle,
+    sole, luna, emisfera, cupola, stelle, nuvole,
+    get meteo() { return _meteo; },
     get luceGiorno() { return _luceGiorno; },
     get pienoGiorno() { return _pienoGiorno; },
     aggiorna,

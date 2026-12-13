@@ -131,6 +131,14 @@ export function* createPassiAPezzi(suolo, luoghi, cx, cz, carta) {
       g.copy(solido(tri, c));
       return kit.aggiungi(mat, g, segni);
     };
+    const asta = (a, b, largo, alto) => {                 // trave fra due punti (una scatola orientata)
+      const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], L = Math.hypot(dx, dy, dz) || 0.01;
+      const g = new THREE.BoxGeometry(L, alto, largo);
+      g.applyMatrix4(new THREE.Matrix4().makeRotationY(Math.atan2(dx, dz) - Math.PI / 2)
+        .multiply(new THREE.Matrix4().makeRotationZ(Math.asin(Math.max(-1, Math.min(1, dy / L))))));
+      g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+      return g;
+    };
     const cilindro = (mat, u, v, y, r0, r1, h, n = 8, segni = {}) => {
       const g = new THREE.CylinderGeometry(r0, r1, h, n); g.translate(...P(u, v, y + h / 2));
       return kit.aggiungi(mat, g, segni);
@@ -223,9 +231,10 @@ export function* createPassiAPezzi(suolo, luoghi, cx, cz, carta) {
         if (str.d < d0) c = [str.asse[0] + str.n[0] * d0, str.asse[1] + str.n[1] * d0];
       }
       const s = [-f[1], f[0]], lato = h(9) < 0.5 ? 1 : -1;
-      kit.edificio('sentinella', { u: c[0], v: c[1], fu: f[0], fv: f[1] });
+      const T = kit.edificio('sentinella', { u: c[0], v: c[1], fu: f[0], fv: f[1] });
       const cg = [c[0] + s[0] * lato * 6.2 + f[0] * 0.6, c[1] + s[1] * lato * 6.2 + f[1] * 0.6];
       kit.edificio('corpoGuardia', { u: cg[0], v: cg[1], fu: f[0], fv: f[1] });
+      curaTorre(c, f, s, lato, T, cg);
       // Braciere davanti al corpo di guardia: tre gambe di ferro e la conca.
       const br = [cg[0] + f[0] * 3.2 - s[0] * lato * 1.4, cg[1] + f[1] * 3.2 - s[1] * lato * 1.4], hb = H(...br), ferro = { tinta: [0.3, 0.3, 0.33] };
       for (let k = 0; k < 3; k++) {
@@ -242,6 +251,58 @@ export function* createPassiAPezzi(suolo, luoghi, cx, cz, carta) {
       else guardie.push({ x: c[0] + f[0] * 3 + s[0] * 1.6, z: c[1] + f[1] * 3 + s[1] * 1.6, dir: Math.atan2(f[0], f[1]) });
       guardie.push({ x: br[0] + s[0] * lato * 0.9 + f[0] * 0.5, z: br[1] + s[1] * lato * 0.9 + f[1] * 0.5, dir: Math.atan2(-s[0] * lato, -s[1] * lato) });
       for (const g of guardie) persone.push({ ruolo: 'guardia', ...g, notturno: true, veste: '#4a3a2a' });
+    }
+
+    // ─── Cura della torre (12/12/2026, «luoghi molto curati») ───
+    // In cima un ballatoio di legno sui quattro lati (tavolato su mensole, parapetto di pali e corrente) con una guardia
+    // che sorveglia la strada; sulla punta del tetto l'asta con la banderuola rossa (si vede da lontano). Contro il corpo
+    // di guardia la rastrelliera con le lance; la legna del braciere contro la torre. Tutto nelle parti del kit.
+    function curaTorre(c, f, s, lato, T, cg) {
+      const a = 2.2, y = T.gronda - 2.0, sp = 0.95, legno = { tinta: [0.95, 0.85, 0.72] };
+      const pt = (q, i, j) => [q[0] + s[0] * i + f[0] * j, q[1] + s[1] * i + f[1] * j];
+      for (const [nu, nv] of [f, [-f[0], -f[1]], s, [-s[0], -s[1]]]) {
+        const n = [nu, nv], t = [-nv, nu], m = [c[0] + n[0] * (a + sp / 2), c[1] + n[1] * (a + sp / 2)];
+        prismaIn('legno', rett(m, t, n, a + sp, sp / 2), y - 0.12, y, legno);                          // tavolato
+        for (const k of [-1, 0, 1]) {                                                               // mensole
+          const q0 = [c[0] + n[0] * a + t[0] * k * 1.5, c[1] + n[1] * a + t[1] * k * 1.5];
+          const q1 = [q0[0] + n[0] * (sp - 0.1), q0[1] + n[1] * (sp - 0.1)];
+          kit.aggiungi('legno', asta(P(...q0, y - 1.0), P(...q1, y - 0.1), 0.12, 0.12));
+        }
+        const e = [m[0] + n[0] * (sp / 2 - 0.06), m[1] + n[1] * (sp / 2 - 0.06)];
+        for (const k of [-1, 0, 1]) {                                                               // parapetto
+          const q = [e[0] + t[0] * k * (a + sp - 0.08), e[1] + t[1] * k * (a + sp - 0.08)];
+          cilindro('legno', q[0], q[1], y, 0.05, 0.05, 1.05, 5);
+        }
+        kit.aggiungi('legno', asta(P(e[0] - t[0] * (a + sp), e[1] - t[1] * (a + sp), y + 1.02), P(e[0] + t[0] * (a + sp), e[1] + t[1] * (a + sp), y + 1.02), 0.07, 0.08));
+        kit.aggiungi('legno', asta(P(e[0] - t[0] * (a + sp), e[1] - t[1] * (a + sp), y + 0.5), P(e[0] + t[0] * (a + sp), e[1] + t[1] * (a + sp), y + 0.5), 0.05, 0.05));
+      }
+      const gq = pt(c, 0.6, a + 0.5);
+      persone.push({ ruolo: 'guardia', x: gq[0], z: gq[1], y, dir: Math.atan2(f[0], f[1]), notturno: true, veste: '#4a3a2a',
+        voce: 'guardiano', nome: 'Il guardiano della torre' });
+      // Asta e banderuola sulla punta del tetto.
+      cilindro('legno', c[0], c[1], T.colmo - 0.4, 0.05, 0.06, 2.6, 5);
+      {
+        const y0 = T.colmo + 1.65, A = P(c[0], c[1], y0 + 0.5), B = P(c[0], c[1], y0), C = P(c[0] + s[0] * 1.3, c[1] + s[1] * 1.3, y0 + 0.3);
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute([...A, ...B, ...C, ...A, ...C, ...B], 3)); g.computeVertexNormals();
+        kit.aggiungi('stoffa', g, { tinta: [0.62, 0.14, 0.11] });
+      }
+      // Rastrelliera con le lance contro il corpo di guardia, dalla parte opposta al braciere.
+      {
+        const r0 = pt(cg, lato * 1.65, 2.35), hr = H(...r0);
+        for (const k of [-0.6, 0.6]) cilindro('legno', ...pt(r0, k, 0), hr - 0.1, 0.05, 0.05, 1.6, 5);
+        kit.aggiungi('legno', asta(P(...pt(r0, -0.7, 0), hr + 1.35), P(...pt(r0, 0.7, 0), hr + 1.35), 0.07, 0.08));
+        kit.aggiungi('legno', asta(P(...pt(r0, -0.7, 0.05), hr + 0.3), P(...pt(r0, 0.7, 0.05), hr + 0.3), 0.07, 0.08));
+        for (let k = 0; k < 5; k++) {
+          const i = -0.5 + k * 0.25, piede = pt(r0, i, 0.2), cima = pt(r0, i + 0.05, -0.12);
+          kit.aggiungi('legno', asta(P(...piede, hr), P(...cima, hr + 2.5), 0.04, 0.04), { tinta: [1.1, 1.0, 0.85] });
+          const g = new THREE.ConeGeometry(0.045, 0.3, 4); g.translate(...P(...cima, hr + 2.65)); kit.aggiungi('pietra', g, { tinta: [0.4, 0.4, 0.44] });
+        }
+        kit.ostacolo({ cu: r0[0], cv: r0[1], au: s[0], av: s[1], hl: 0.75, hw: 0.3, cima: hr + 1.4 });
+      }
+      // Legna per il braciere contro la torre, dalla parte opposta al corpo di guardia.
+      const lq = pt(c, -lato * (a + 0.6), -0.3);
+      kit.catasta(lq[0], lq[1], f[0], f[1], 0.85);
     }
 
     // ─── Ospizio: casa robusta del kit, campanella a vela con la croce, legnaia, recinto ───

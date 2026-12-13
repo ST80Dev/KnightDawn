@@ -373,7 +373,7 @@ function torciaInMano(m) {
   g.add(cyl(0.017, 0.014, 0.56, 6, m.legno, 0, 0.12, 0));                       // manico
   g.add(cyl(0.036, 0.028, 0.11, 7, m.fessura, 0, 0.42, 0));                     // stoppa e pece
   const fiamma = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.26, 7, 1, true),
-    new THREE.MeshBasicMaterial({ color: '#ffb35a', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending,
+    new THREE.MeshBasicMaterial({ toneMapped: false, color: '#ffb35a', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending,
       depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false }));
   fiamma.geometry.translate(0, 0.13, 0);                                          // la base sulla stoppa
   fiamma.position.set(0, 0.46, 0);
