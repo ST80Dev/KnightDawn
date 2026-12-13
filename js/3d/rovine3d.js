@@ -43,6 +43,16 @@ export const ROVINE = {
   },
   colore: 0x8e897e,                // pietra grigia, più fredda di quella dei luoghi vivi
   verde: { piede: 2.2, forza: 0.38 },   // oltre, la pietra sembra dipinta di verde
+  // Rovine curate (richiesta dell'utente, 13/12/2026: muri crollati a strati, archi, conci caduti, vegetazione che
+  // invade, un dettaglio riconoscibile). Muri: la cima va a gradini di corsi (`corso` m) su pezzi di `pezzo` m;
+  // conci caduti al piede dove il muro è crollato (`conci`: lato, alto, probabilità per pezzo crollato); edera a
+  // colonne sulle facce (`edera`); archi a conci (`arco`); entro `vicino` m i dettagli piccoli (THREE.LOD).
+  strati: { corso: 0.36, pezzo: 0.6, sbecca: 0.06 },
+  conci: { lato: [0.42, 0.7], alto: [0.26, 0.38], crollo: 0.55, gradino: 0.3, fuori: [0.4, 2.2] },
+  edera: { prob: 0.3, colonne: [3, 6], alta: [0.35, 0.9], colori: [[0.2, 0.3, 0.12], [0.3, 0.4, 0.16]] },
+  arco: { conci: 11, spessore: 0.55, pilastro: 0.35 },
+  dettagli: { bronzo: [0.36, 0.42, 0.3], buio: [0.05, 0.045, 0.04], legno: [0.3, 0.24, 0.17] },
+  vicino: 80,
 };
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -68,13 +78,42 @@ function invecchia(geo, terreno, ox, oz) {
   col.needsUpdate = true;
 }
 
+/** Solido da 8 vertici [x, y, z] (0–3 sotto, 4–7 sopra, nello stesso giro): come `prisma`, ma i vertici possono stare dove
+ * si vuole (conci dell'arco, conci caduti inclinati). Facce verso fuori dal centro. */
+function solido(V) {
+  const C = [0, 1, 2].map((k) => V.reduce((s, v) => s + v[k], 0) / 8);
+  const pos = [];
+  for (const f of [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]) {
+    const [a, b, c, d] = f.map((i) => V[i]);
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+    const fc = [0, 1, 2].map((k) => (a[k] + b[k] + c[k] + d[k]) / 4 - C[k]);
+    for (const q of (n[0] * fc[0] + n[1] * fc[1] + n[2] * fc[2] >= 0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c])) pos.push(...q);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Concio squadrato caduto in (u, v): ruotato, inclinato, mezzo affondato. In `pezzi` (pietra). */
+function concio(u, v, terreno, rnd, pezzi, scala = 1) {
+  const K = ROVINE.conci, lx = (K.lato[0] + rnd() * (K.lato[1] - K.lato[0])) * scala, lz = lx * (0.55 + rnd() * 0.25);
+  const ly = (K.alto[0] + rnd() * (K.alto[1] - K.alto[0])) * scala, r = rnd() * Math.PI, cs = Math.cos(r), sn = Math.sin(r);
+  const R = [[-lx, -lz], [lx, -lz], [lx, lz], [-lx, lz]].map(([i, j]) => [u + (i * cs - j * sn) / 2, v + (i * sn + j * cs) / 2]);
+  const h = terreno(u, v), inc = (rnd() - 0.5) * 0.35 * ly, inc2 = (rnd() - 0.5) * 0.25 * ly;
+  pezzi.push(prisma(R, R, h - ly * 0.35, [h + ly * 0.65 + inc, h + ly * 0.65 - inc + inc2, h + ly * 0.65 - inc, h + ly * 0.65 + inc - inc2]));
+}
+
 /**
  * Muro spezzato lungo la polilinea P (locale), appoggiato al terreno: tratti di ~passo m, altezza da un profilo che
- * ondeggia lungo il muro, con i tratti crollati dove il profilo scende sotto la soglia. Le due estremità di ogni
- * tratto hanno quote diverse: la cima non è mai dritta.
+ * ondeggia lungo il muro, con i tratti crollati dove il profilo scende sotto la soglia. Ogni tratto è fatto di pezzi
+ * di `strati.pezzo` m con la cima a un numero intero di corsi (gradini, come un muro a conci che si sgretola); i pezzi
+ * vicini con la stessa cima diventano uno solo. `varchi`: tratti [da, a] in m lungo la polilinea lasciati aperti (porte,
+ * archi). Con `pezzi.fini` (dettagli da vicino) i conci caduti al piede dei crolli; con `pezzi.edera` l'edera.
  */
-function muroRotto(P, chiuso, { alto, spessore = ROVINE.muro.spessore, fase = 0 }, terreno, rnd, pezzi, scatole) {
-  const M = ROVINE.muro;
+function muroRotto(P, chiuso, { alto, spessore = ROVINE.muro.spessore, fase = 0, varchi = [] }, terreno, rnd, pezzi, scatole) {
+  const M = ROVINE.muro, S = ROVINE.strati, K = ROVINE.conci, E = ROVINE.edera;
   const punti = chiuso ? [...P, P[0]] : P;
   if (pezzi.linee) {
     // Fascia al piede (?suolo=prova): sui due lati, la faccia sulla linea P e quella a `spessore` verso la normale.
@@ -88,34 +127,125 @@ function muroRotto(P, chiuso, { alto, spessore = ROVINE.muro.spessore, fase = 0 
   }
   let s = 0;
   const profilo = (t) => clamp(0.55 + 0.45 * Math.sin(t * 0.23 + fase) + 0.3 * Math.sin(t * 0.61 + fase * 2.3), 0, 1);
+  const aperto = (x) => varchi.some(([x0, x1]) => x > x0 && x < x1);
+  const corsi = (p) => Math.max(1, Math.round(alto * Math.max(p, M.soglia) / S.corso));
   for (let i = 0; i + 1 < punti.length; i++) {
     const a = punti[i], b = punti[i + 1];
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (l < 0.3) continue;
     const t = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], n = [-t[1], t[0]];
     const nSeg = Math.max(1, Math.round(l / M.passo));
+    const P0 = (d) => [a[0] + t[0] * d, a[1] + t[1] * d];
+    // Pezzi del lato: [da, a, corsi] (0 = crollato), poi uniti quando hanno la stessa cima.
+    const pz = [];
     for (let k = 0; k < nSeg; k++) {
       const d0 = l * k / nSeg, d1 = l * (k + 1) / nSeg;
       const p0 = profilo(s + d0), p1 = profilo(s + d1);
-      if (p0 < M.soglia && p1 < M.soglia) continue;              // tratto crollato del tutto
-      const q0 = [a[0] + t[0] * d0, a[1] + t[1] * d0], q1 = [a[0] + t[0] * d1, a[1] + t[1] * d1];
-      const R = [q0, q1, [q1[0] + n[0] * spessore, q1[1] + n[1] * spessore], [q0[0] + n[0] * spessore, q0[1] + n[1] * spessore]];
-      const h0 = terreno(q0[0], q0[1]), h1 = terreno(q1[0], q1[1]);
-      const base = Math.min(h0, h1) - M.affondo;
+      const m = Math.max(1, Math.round((d1 - d0) / S.pezzo));
+      for (let j = 0; j < m; j++) {
+        const e0 = d0 + (d1 - d0) * j / m, e1 = d0 + (d1 - d0) * (j + 1) / m, pm = profilo(s + (e0 + e1) / 2);
+        const giu = (p0 < M.soglia && p1 < M.soglia) || pm < M.soglia * 0.8;
+        pz.push([e0, e1, giu || aperto(s + (e0 + e1) / 2) ? 0 : corsi(pm), aperto(s + (e0 + e1) / 2)]);
+      }
+      const q0 = P0(d0), q1 = P0(d1), h0 = terreno(q0[0], q0[1]), h1 = terreno(q1[0], q1[1]);
       const y = [h0 + alto * Math.max(p0, M.soglia), h1 + alto * Math.max(p1, M.soglia)];
-      const sbec = () => (rnd() - 0.5) * 0.35;                   // cima sbeccata
-      pezzi.push(prisma(R, R, base, [y[0] + sbec(), y[1] + sbec(), y[1] + sbec(), y[0] + sbec()]));
-      if (Math.max(y[0], y[1]) - Math.max(h0, h1) > 0.6) {
+      if (!(p0 < M.soglia && p1 < M.soglia) && !aperto(s + (d0 + d1) / 2) && Math.max(y[0], y[1]) - Math.max(h0, h1) > 0.6) {
         scatole.push({ cu: (q0[0] + q1[0]) / 2 + n[0] * spessore / 2, cv: (q0[1] + q1[1]) / 2 + n[1] * spessore / 2,
           au: t[0], av: t[1], hl: (d1 - d0) / 2, hw: spessore / 2 });
       }
+    }
+    for (let j = 0; j < pz.length;) {
+      let k = j + 1;
+      while (k < pz.length && pz[k][2] === pz[j][2] && pz[k][2] > 0) k++;
+      const e0 = pz[j][0], e1 = pz[k - 1][1], c = pz[j][2];
+      const q0 = P0(e0), q1 = P0(e1), h0 = terreno(q0[0], q0[1]), h1 = terreno(q1[0], q1[1]);
+      const prima = j > 0 ? pz[j - 1][2] : c, dopo = k < pz.length ? pz[k][2] : c;
+      if (c > 0) {
+        const R = [q0, q1, [q1[0] + n[0] * spessore, q1[1] + n[1] * spessore], [q0[0] + n[0] * spessore, q0[1] + n[1] * spessore]];
+        const hm = Math.min(h0, h1), base = hm - M.affondo, top = Math.max(h0, h1) + c * S.corso;
+        const sb = () => (rnd() - 0.5) * 2 * S.sbecca;
+        pezzi.push(prisma(R, R, base, [top + sb(), top + sb(), top + sb(), top + sb()]));
+        // Edera a colonne su una faccia, dal piede fin sotto la cima.
+        if (pezzi.edera && c * S.corso > 1 && rnd() < E.prob) {
+          const lato = rnd() < 0.5 ? -0.05 : spessore + 0.05, nc = Math.round(E.colonne[0] + rnd() * (E.colonne[1] - E.colonne[0]));
+          const L = e1 - e0, col = E.colori[rnd() < 0.5 ? 0 : 1];
+          for (let q = 0; q < nc; q++) {
+            const f0 = e0 + L * (q / nc), f1 = e0 + L * ((q + 1) / nc) + 0.05, hq = (E.alta[0] + rnd() * (E.alta[1] - E.alta[0])) * c * S.corso;
+            const A0 = P0(f0), A1 = P0(f1), w = lato < 0 ? -0.07 : 0.07;
+            const Rr = [[A0[0] + n[0] * lato, A0[1] + n[1] * lato], [A1[0] + n[0] * lato, A1[1] + n[1] * lato],
+              [A1[0] + n[0] * (lato + w), A1[1] + n[1] * (lato + w)], [A0[0] + n[0] * (lato + w), A0[1] + n[1] * (lato + w)]];
+            pezzi.edera.push({ g: prisma(Rr, Rr, hm - 0.1, hm + hq), c: col.map((v) => v * (0.8 + rnd() * 0.4)) });
+          }
+        }
+      }
+      // Conci caduti: dove il muro è crollato o scende di più corsi, al piede, dalle due parti.
+      if (pezzi.fini && !pz[j][3] && (c === 0 ? rnd() < K.crollo : (prima - c) * S.corso > 0.7 || (dopo - c) * S.corso > 0.7 ? rnd() < K.crollo : rnd() < K.gradino * 0.3)) {
+        for (let q = 0, nq = 1 + Math.floor(rnd() * 3); q < nq; q++) {
+          const e = e0 + rnd() * (e1 - e0), lato = rnd() < 0.5 ? -1 : 1, f = K.fuori[0] + rnd() * (K.fuori[1] - K.fuori[0]);
+          const o = lato < 0 ? -f : spessore + f, Q = P0(e);
+          concio(Q[0] + n[0] * o, Q[1] + n[1] * o, terreno, rnd, pezzi.fini);
+        }
+      }
+      j = k;
     }
     s += l;
   }
 }
 
-/** Moncone di torre: quattro muri con le cime a quote diverse, uno spigolo più alto degli altri. */
-function monconeTorre(c, lato, alti, spessore, terreno, rnd, pezzi, scatole) {
+/**
+ * Arco a conci su due pilastri, centrato in c (locale) sulla linea di un muro: `t` lungo il muro, `n` attraverso (il
+ * muro sta da c a c + n · spessore), luce `largo`, chiave a `alto` m dal suolo. `rotto`: quanti conci mancano da una
+ * parte (cadono a terra). In `pezzi` (pietra); i pilastri sono ostacoli.
+ */
+function arco(c, t, n, { largo, alto, spessore, rotto = 0, base = null }, terreno, rnd, pezzi, scatole, fini = pezzi) {
+  const A = ROVINE.arco, ri = largo / 2, ro = ri + A.spessore, pl = A.pilastro;
+  const m = [c[0] + n[0] * spessore / 2, c[1] + n[1] * spessore / 2];
+  const hb = base ?? Math.min(terreno(m[0] - t[0] * ro, m[1] - t[1] * ro), terreno(m[0] + t[0] * ro, m[1] + t[1] * ro));
+  const hs = hb + alto - ri, sp = spessore / 2 + 0.04;
+  // Il passaggio sotto l'arco, 4 m di qua e di là: niente alberi (liberoAlberi della rovina).
+  if (pezzi.passaggi) pezzi.passaggi.push({ a: [m[0] - n[0] * 4, m[1] - n[1] * 4], b: [m[0] + n[0] * 4, m[1] + n[1] * 4], r: ri + 0.6 });
+  for (const lato of [-1, 1]) {
+    const pc = [m[0] + t[0] * lato * (ri + pl), m[1] + t[1] * lato * (ri + pl)];
+    const R = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [pc[0] + t[0] * i * pl + n[0] * j * sp, pc[1] + t[1] * i * pl + n[1] * j * sp]);
+    pezzi.push(prisma(R, R, hb - 0.6, hs));
+    scatole.push({ cu: pc[0], cv: pc[1], au: t[0], av: t[1], hl: pl, hw: sp });
+  }
+  const N = A.conci, lato = rnd() < 0.5 ? -1 : 1;
+  for (let k = 0; k < N; k++) {
+    // `rotto` conci mancanti da una parte: l'arco si interrompe, e quei conci stanno a terra lì sotto.
+    if (rotto && (lato < 0 ? k < rotto : k >= N - rotto)) {
+      const a = Math.PI * (k + 0.5) / N, x = Math.cos(a) * ri * 1.3;
+      concio(m[0] + t[0] * x + n[0] * (rnd() - 0.5) * 2.4, m[1] + t[1] * x + n[1] * (rnd() - 0.5) * 2.4, terreno, rnd, fini, 1.2);
+      continue;
+    }
+    const a0 = Math.PI * k / N, a1 = Math.PI * (k + 1) / N, V = [];
+    for (const j of [-1, 1]) {
+      for (const [r, a] of [[ri, a0], [ri, a1], [ro, a1], [ro, a0]]) {
+        V.push([m[0] + t[0] * Math.cos(a) * r + n[0] * j * sp, hs + Math.sin(a) * r, m[1] + t[1] * Math.cos(a) * r + n[1] * j * sp]);
+      }
+    }
+    pezzi.push(solido([V[0], V[1], V[2], V[3], V[4], V[5], V[6], V[7]]));
+  }
+}
+
+/** Pozzo in rovina: anello di pietre a 10 lati, la bocca nera, un concio caduto accanto. */
+function pozzo(c, terreno, rnd, pezzi, colorati, scatole) {
+  const h = terreno(c[0], c[1]), N = 10, r0 = 0.62, r1 = 0.98, alto = 0.55 + rnd() * 0.35;
+  for (let k = 0; k < N; k++) {
+    if (rnd() < 0.15) continue;                                     // una pietra che manca
+    const a0 = k / N * Math.PI * 2, a1 = (k + 1) / N * Math.PI * 2;
+    const R = [[r0, a0], [r1, a0], [r1, a1], [r0, a1]].map(([r, a]) => [c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r]);
+    pezzi.push(prisma(R, R, h - 0.5, h + alto * (0.8 + rnd() * 0.3)));
+  }
+  const g = new THREE.CircleGeometry(r0 + 0.02, 10);
+  g.rotateX(-Math.PI / 2); g.translate(c[0], h + 0.05, c[1]);
+  colorati.push({ g, c: ROVINE.dettagli.buio });
+  scatole.push({ cu: c[0], cv: c[1], au: 1, av: 0, hl: r1, hw: r1 });
+}
+
+/** Moncone di torre: quattro muri con le cime a quote diverse, uno spigolo più alto degli altri. `porta`: indice del
+ * muro con la porta ad arco (luce 1,3 m, chiave a 2,5 m), o -1. */
+function monconeTorre(c, lato, alti, spessore, terreno, rnd, pezzi, scatole, porta = -1) {
   const a = lato / 2;
   const ang = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([i, j]) => [c[0] + i * a, c[1] + j * a]);
   if (pezzi.linee) {                                     // fascia al piede (?suolo=prova): fuori e dentro il moncone
@@ -130,9 +260,33 @@ function monconeTorre(c, lato, alti, spessore, terreno, rnd, pezzi, scatole) {
     const R = [p0, p1, [p1[0] + n[0] * spessore, p1[1] + n[1] * spessore], [p0[0] + n[0] * spessore, p0[1] + n[1] * spessore]];
     const h = terreno(p0[0], p0[1]);
     const y0 = h + alti[i], y1 = h + alti[(i + 1) % 4];
-    pezzi.push(prisma(R, R, h - 1.2, [y0, y1, y1 - 0.2, y0 - 0.2]));
-    scatole.push({ cu: (p0[0] + p1[0]) / 2 + n[0] * spessore / 2, cv: (p0[1] + p1[1]) / 2 + n[1] * spessore / 2,
-      au: t[0], av: t[1], hl: l / 2, hw: spessore / 2 });
+    if (i !== porta) {
+      pezzi.push(prisma(R, R, h - 1.2, [y0, y1, y1 - 0.2, y0 - 0.2]));
+      scatole.push({ cu: (p0[0] + p1[0]) / 2 + n[0] * spessore / 2, cv: (p0[1] + p1[1]) / 2 + n[1] * spessore / 2,
+        au: t[0], av: t[1], hl: l / 2, hw: spessore / 2 });
+      continue;
+    }
+    // Muro con la porta: due spalle, l'arco (con i suoi pilastri) e sopra il muro che lo chiude, a tre fasce che
+    // seguono la curva dell'estradosso (niente fessure fra arco e muro).
+    const ri = 0.65, pl = ROVINE.arco.pilastro, ro = ri + ROVINE.arco.spessore, hs = h + 2.5 - ri, mz = l / 2;
+    const yA = (x) => y0 + (y1 - y0) * x / l;                       // cima del muro a x m da p0
+    const Q = (x) => [p0[0] + t[0] * x, p0[1] + t[1] * x];
+    const fetta = (x0, x1, yb) => {
+      const A0 = Q(x0), A1 = Q(x1), Rr = [A0, A1, [A1[0] + n[0] * spessore, A1[1] + n[1] * spessore], [A0[0] + n[0] * spessore, A0[1] + n[1] * spessore]];
+      pezzi.push(prisma(Rr, Rr, yb, [yA(x0), yA(x1), yA(x1) - 0.2, yA(x0) - 0.2]));
+    };
+    fetta(0, mz - ri - 2 * pl, h - 1.2);
+    fetta(mz + ri + 2 * pl, l, h - 1.2);
+    for (const sg of [-1, 1]) {
+      fetta(...(sg < 0 ? [mz - ri - 2 * pl, mz - 0.8 * ro] : [mz + 0.8 * ro, mz + ri + 2 * pl]), hs);
+      fetta(...(sg < 0 ? [mz - 0.8 * ro, mz - 0.45 * ro] : [mz + 0.45 * ro, mz + 0.8 * ro]), hs + 0.6 * ro);
+    }
+    fetta(mz - 0.45 * ro, mz + 0.45 * ro, hs + 0.88 * ro);
+    arco(Q(mz), t, n, { largo: 2 * ri, alto: 2.5, spessore, base: h }, terreno, rnd, pezzi, scatole);
+    for (const [x0, x1] of [[0, mz - ri], [mz + ri, l]]) {
+      const A0 = Q(x0), A1 = Q(x1);
+      scatole.push({ cu: (A0[0] + A1[0]) / 2 + n[0] * spessore / 2, cv: (A0[1] + A1[1]) / 2 + n[1] * spessore / 2, au: t[0], av: t[1], hl: (x1 - x0) / 2, hw: spessore / 2 });
+    }
   }
 }
 
@@ -179,6 +333,10 @@ export function* createRovinaAPezzi(suolo, sito, ox, oz, carta) {
   const A = ROVINE.abbandonato;
   const pezzi = [], scatole = [], forme = [];
   if (SUOLO_PROVA) pezzi.linee = [];                    // linee dei muri per la fascia al piede (creaPiedeMura)
+  // Dettagli da vicino (ROVINE.vicino, THREE.LOD): conci caduti e pietre piccole (`fini`, pietra) ed edera, bronzo,
+  // bocche nere dei pozzi (`edera`: colore per vertice, una chiamata in più solo da vicino).
+  pezzi.fini = []; pezzi.edera = []; pezzi.passaggi = [];
+  const fini = pezzi.fini, colorati = pezzi.edera, DT = ROVINE.dettagli;
   let t0 = performance.now();
   const forse = function* () { if (performance.now() - t0 > PEZZO_MS) { yield; t0 = performance.now(); } };
   const fra = ([a, b]) => a + rnd() * (b - a);
@@ -194,7 +352,13 @@ export function* createRovinaAPezzi(suolo, sito, ox, oz, carta) {
     if (V === 'castello') {
       const R = fra(ROVINE.castello.raggio), n = Math.round(fra(ROVINE.castello.lati));
       const P = poligono(n, R, rnd);
-      muroRotto(P, true, { alto: fra(ROVINE.castello.alto) + 1.4, fase: rnd() * 6 }, terreno, rnd, pezzi, scatole);
+      // Porta ad arco sul primo lato (il muro lascia il varco), a volte con qualche concio caduto.
+      const L0 = Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]), tP = [(P[1][0] - P[0][0]) / L0, (P[1][1] - P[0][1]) / L0];
+      muroRotto(P, true, { alto: fra(ROVINE.castello.alto) + 1.4, fase: rnd() * 6, varchi: [[L0 / 2 - 1.75, L0 / 2 + 1.75]] }, terreno, rnd, pezzi, scatole);
+      arco([P[0][0] + tP[0] * L0 / 2, P[0][1] + tP[1] * L0 / 2], tP, [-tP[1], tP[0]],
+        { largo: 2.6, alto: 3.9, spessore: ROVINE.muro.spessore, rotto: rnd() < 0.4 ? 2 : 0 }, terreno, rnd, pezzi, scatole, fini);
+      // Il pozzo nel cortile.
+      { const a = rnd() * 6.283, d = R * (0.15 + rnd() * 0.25); pozzo([Math.cos(a) * d, Math.sin(a) * d], terreno, rnd, pezzi, colorati, scatole); }
       yield* forse();
       const nT = Math.round(fra(ROVINE.castello.torri));
       for (let k = 0; k < nT; k++) {
@@ -207,9 +371,18 @@ export function* createRovinaAPezzi(suolo, sito, ox, oz, carta) {
       macerie([0, 0], R * 0.9, quante() + 10, terreno, rnd, pezzi);
       forme.push({ c: [0, 0], s: [1, 0], f: [0, 1], a: R, b: R });
     } else if (V === 'torre') {
-      const alto = fra(ROVINE.torre.alto);
-      monconeTorre([0, 0], ROVINE.torre.lato, [alto, alto * 0.55, alto * 0.35, alto * 0.8],
-        ROVINE.torre.spessore, terreno, rnd, pezzi, scatole);
+      const alto = fra(ROVINE.torre.alto), T = ROVINE.torre;
+      // Porta ad arco nel muro più alto (il primo: fra gli spigoli 0 e 1), scala a gradini dentro, lungo il muro opposto.
+      monconeTorre([0, 0], T.lato, [alto, alto * 0.8, alto * 0.35, alto * 0.55], T.spessore, terreno, rnd, pezzi, scatole, 0);
+      {
+        // I muri stanno fuori dal quadrato di lato T.lato: dentro, da −a a +a; la porta è sul lato z = +a.
+        const a = T.lato / 2, h = terreno(0, 0), nG = 6 + Math.floor(rnd() * 4);
+        for (let k = 0; k < nG; k++) {
+          const x = -a + 0.3 + k * 0.5, R = [[x, -a], [x + 0.5, -a], [x + 0.5, -a + 0.95], [x, -a + 0.95]];
+          pezzi.push(prisma(R, R, h - 0.4, h + 0.32 * (k + 1) + (k === nG - 1 ? -0.1 : 0)));
+        }
+        for (let k = 0; k < 3; k++) concio(-a + 0.6 + nG * 0.5 + rnd(), -a + 1.6 + rnd(), terreno, rnd, fini);
+      }
       // Un pezzo di muro che se ne va, dove c'era il recinto.
       const a = rnd() * Math.PI * 2, l = 6 + rnd() * 10;
       muroRotto([[Math.cos(a) * 4, Math.sin(a) * 4], [Math.cos(a) * (4 + l), Math.sin(a) * (4 + l)]], false,
@@ -224,7 +397,29 @@ export function* createRovinaAPezzi(suolo, sito, ox, oz, carta) {
       // Navata: i due muri lunghi e la facciata; l'abside in fondo, a semicerchio.
       muroRotto([pt(-fo, -la), pt(fo * 0.7, -la)], false, { alto: fra(C.alto) + 1, fase: rnd() * 6 }, terreno, rnd, pezzi, scatole);
       muroRotto([pt(-fo, la), pt(fo * 0.7, la)], false, { alto: fra(C.alto) + 1, fase: rnd() * 6 }, terreno, rnd, pezzi, scatole);
-      muroRotto([pt(-fo, -la), pt(-fo, la)], false, { alto: fra(C.alto) + 2.4, fase: rnd() * 6 }, terreno, rnd, pezzi, scatole);
+      // Facciata con il portale ad arco al centro.
+      muroRotto([pt(-fo, -la), pt(-fo, la)], false, { alto: fra(C.alto) + 2.4, fase: rnd() * 6, varchi: [[la - 1.45, la + 1.45]] }, terreno, rnd, pezzi, scatole);
+      arco(pt(-fo, 0), nrm, [-nrm[1], nrm[0]], { largo: 2.2, alto: 3.9, spessore: ROVINE.muro.spessore, rotto: rnd() < 0.3 ? 2 : 0 }, terreno, rnd, pezzi, scatole, fini);
+      // Arco trionfale davanti all'abside (a volte), l'altare in fondo, la campana caduta fuori dalla facciata.
+      if (rnd() < 0.65) {
+        const c = pt(fo * 0.7 - 0.45, 0);
+        arco(c, nrm, [-nrm[1], nrm[0]], { largo: 4.2, alto: 5.6, spessore: 0.9, rotto: rnd() < 0.5 ? 3 : 0 }, terreno, rnd, pezzi, scatole, fini);
+      }
+      {
+        const c = pt(fo * 0.7 + C.abside * 0.55, 0), h = terreno(...c);
+        const R = (a, b) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [c[0] + dir[0] * i * a + nrm[0] * j * b, c[1] + dir[1] * i * a + nrm[1] * j * b]);
+        pezzi.push(prisma(R(0.45, 0.85), R(0.45, 0.85), h - 0.3, h + 0.92));
+        pezzi.push(prisma(R(0.58, 1.05), R(0.58, 1.05), h + 0.92, h + 1.08 + (rnd() - 0.5) * 0.06));     // la mensa
+        scatole.push({ cu: c[0], cv: c[1], au: dir[0], av: dir[1], hl: 0.58, hw: 1.05 });
+      }
+      {
+        const c = pt(-fo - 2.5 - rnd() * 2, (rnd() - 0.5) * la), h = terreno(...c), pr = [];
+        for (const [r, y] of [[0.02, 1.05], [0.28, 1.02], [0.36, 0.85], [0.4, 0.45], [0.5, 0.12], [0.6, 0], [0.55, 0]]) pr.push(new THREE.Vector2(r, y));
+        const g = new THREE.LatheGeometry(pr, 12);
+        g.rotateZ(Math.PI / 2 - 0.25); g.rotateY(rnd() * 6.283); g.translate(c[0], h + 0.42, c[1]);
+        colorati.push({ g, c: DT.bronzo });
+        scatole.push({ cu: c[0], cv: c[1], au: 1, av: 0, hl: 0.6, hw: 0.6 });
+      }
       yield* forse();
       const abside = [];
       for (let k = 0; k <= 8; k++) {
@@ -244,10 +439,23 @@ export function* createRovinaAPezzi(suolo, sito, ox, oz, carta) {
         const la = fra(ROVINE.villaggio.largo) / 2, fo = fra(ROVINE.villaggio.fondo) / 2;
         const P = [[-la, -fo], [la, -fo], [la, fo], [-la, fo]]
           .map(([i, j]) => [c[0] + dir[0] * i + nrm[0] * j, c[1] + dir[1] * i + nrm[1] * j]);
-        muroRotto(P, true, { alto: fra(ROVINE.villaggio.alto) + 0.8, spessore: 0.6, fase: rnd() * 6 }, terreno, rnd, pezzi, scatole);
+        // La prima casa ha ancora la porta ad arco (lato 0, lungo 2·la).
+        muroRotto(P, true, { alto: fra(ROVINE.villaggio.alto) + 0.8, spessore: 0.6, fase: rnd() * 6, varchi: k ? [] : [[la - 0.95, la + 0.95]] }, terreno, rnd, pezzi, scatole);
+        if (!k) arco([c[0] + nrm[0] * -fo, c[1] + nrm[1] * -fo], dir, nrm, { largo: 1.2, alto: 2.3, spessore: 0.6 }, terreno, rnd, pezzi, scatole, fini);
+        // Una macina appoggiata a un muro, in una casa su tre.
+        if (rnd() < 0.35) {
+          const g = new THREE.CylinderGeometry(0.5, 0.5, 0.18, 12), q = [c[0] + dir[0] * (la - 0.6) + nrm[0] * (fo - 0.9), c[1] + dir[1] * (la - 0.6) + nrm[1] * (fo - 0.9)];
+          g.rotateX(Math.PI / 2 - 0.35); g.rotateY(Math.atan2(nrm[0], nrm[1])); g.translate(q[0], terreno(...q) + 0.45, q[1]);
+          fini.push(g);
+        }
         macerie(c, Math.max(la, fo), 6 + Math.floor(rnd() * 8), terreno, rnd, pezzi);
         forme.push({ c, s: dir, f: nrm, a: la, b: fo });
         yield* forse();
+      }
+      // Il pozzo del villaggio, fuori dalle case.
+      for (let k = 0; k < 12; k++) {
+        const a = rnd() * 6.283, d = 2 + rnd() * 9, c = [Math.cos(a) * d, Math.sin(a) * d];
+        if (forme.every((L) => distRett(L, c[0], c[1]) > 1.8)) { pozzo(c, terreno, rnd, pezzi, colorati, scatole); break; }
       }
     }
   } else {
@@ -289,15 +497,48 @@ export function* createRovinaAPezzi(suolo, sito, ox, oz, carta) {
     : { object: new THREE.Group(), solidi: [], scatole: [], edifici: [], sorgenti: [],
       aggiornaLuci: () => {}, misure: { case: 0, edifici: 0, chiamate: 0, triangoli: 0 } };
   if (!kit) r.object.name = `rovina-${sito.id}`;
-  const geo = unisci(pezzi);
+  // I pezzi sono in coordinate del sito (attorno a 0, 0; terreno(u, v) legge a ox + u, oz + v), il gruppo no (il kit
+  // dei luoghi abbandonati scrive in coordinate del blocco): si portano sul sito. Prima restavano attorno all'origine
+  // del blocco, cioè la rovina si disegnava al centro del blocco, lontano dal suo posto (le collisioni erano giuste).
+  // Da vicino (entro ROVINE.vicino m, THREE.LOD alla quota del sito) anche conci caduti e pietre piccole (`fini`) e i
+  // pezzi colorati (edera, bronzo, bocche dei pozzi); da lontano la sola pietra dei muri e degli archi.
+  const pietra = (parti) => {
+    const g = unisci(parti);
+    if (!g) return null;
+    g.translate(ox, 0, oz);
+    invecchia(g, terreno, ox, oz);
+    return g;
+  };
+  const geoV = fini.length ? pietra([...pezzi, ...fini]) : null;
+  const geo = pietra(pezzi);
   if (geo) {
-    invecchia(geo, terreno, ox, oz);
-    const mesh = new THREE.Mesh(geo, materialeMuro(new THREE.Color(ROVINE.colore), 0.16));
+    const mat = materialeMuro(new THREE.Color(ROVINE.colore), 0.16);
+    const mesh = new THREE.Mesh(geo, mat);
     mesh.name = `${r.object.name}-pietra`;
-    r.object.add(mesh);
+    const geoC = colorati.length ? unisciTinte(colorati) : null;
+    if (geoV || geoC) {
+      const hC = terreno(0, 0), lod = new THREE.LOD(), vicino = new THREE.Group();
+      lod.name = `${r.object.name}-lod`;
+      lod.position.set(ox, hC, oz);
+      geo.translate(-ox, -hC, -oz);
+      if (geoV) { geoV.translate(-ox, -hC, -oz); vicino.add(new THREE.Mesh(geoV, mat)); }
+      else vicino.add(new THREE.Mesh(geo, mat));
+      if (geoC) {
+        geoC.translate(-ox, -hC, -oz);
+        vicino.add(new THREE.Mesh(geoC, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
+        r.misure.chiamateVicino = 1;
+      }
+      lod.addLevel(vicino, 0);
+      lod.addLevel(mesh, ROVINE.vicino);
+      r.object.add(lod);
+      r.misure.triangoliLontano = (r.misure.triangoli ?? 0) + geo.attributes.position.count / 3;
+      r.misure.triangoli += ((geoV ?? geo).attributes.position.count + (geoC ? geoC.attributes.position.count : 0)) / 3;
+    } else {
+      r.object.add(mesh);
+      r.misure.triangoli += geo.attributes.position.count / 3;
+    }
     r.solidi.push(mesh);
     r.misure.chiamate++;
-    r.misure.triangoli += geo.attributes.position.count / 3;
   }
   yield;
   if (pezzi.linee?.length) {
@@ -319,10 +560,28 @@ export function* createRovinaAPezzi(suolo, sito, ox, oz, carta) {
     attaccaSuolo(r, [['terra', geoTerra(ROVINE.raggio, distForme, ox, oz, terreno, seme, [1, 3]), 0]]);
   }
   const tutte = [...(r.scatole ?? []), ...scatole];
+  // Il bosco se la riprende (vegetazione.js, ALBERI_MURA.rovina): alberi giovani fra i muri. `liberoAlberi` in
+  // coordinate del blocco: m dalla scatola più vicina (muri, pilastri, pozzo, altare); 0 fuori dal raggio.
+  const liberoAlberi = abbandonato ? undefined : (X, Z) => {
+    const u = X - ox, v = Z - oz;
+    if (u * u + v * v > (ROVINE.raggio * 0.9) ** 2) return 0;
+    let m = Infinity;
+    for (const S of scatole) {
+      const du = u - S.cu, dv = v - S.cv, l = Math.hypot(S.au, S.av) || 1, au = S.au / l, av = S.av / l;
+      const x = Math.abs(du * au + dv * av) - S.hl, y = Math.abs(-du * av + dv * au) - S.hw;
+      m = Math.min(m, Math.hypot(Math.max(x, 0), Math.max(y, 0)) + Math.min(0, Math.max(x, y)));
+    }
+    for (const c of pezzi.passaggi) {
+      const du = c.b[0] - c.a[0], dv = c.b[1] - c.a[1], l2 = du * du + dv * dv || 1;
+      const t = Math.max(0, Math.min(1, ((u - c.a[0]) * du + (v - c.a[1]) * dv) / l2));
+      m = Math.min(m, Math.hypot(u - c.a[0] - du * t, v - c.a[1] - dv * t) - c.r);
+    }
+    return m;
+  };
   return { tipo: sito.tipo, sito, object: r.object, solidi: r.solidi,
     spingiFuori: spintaDaScatole(tutte, ox, oz, ROVINE.raggio + 20), quotaSuolo: () => null,
     dentro: () => false, aggiornaLuci: r.aggiornaLuci, sorgenti: r.sorgenti, misure: r.misure, edifici: r.edifici,
-    raggio: ROVINE.raggio };
+    raggio: ROVINE.raggio, centro: { x: ox, z: oz }, liberoAlberi };
 }
 
 // ─── Grotte e luoghi del fantastico (M8, passo 5) ──────────────────────────

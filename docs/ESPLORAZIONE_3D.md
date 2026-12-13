@@ -6928,3 +6928,30 @@ Seguito di #629 (STRADE-TERRENO, terra nuda sui pendii): niente ciuffi d'erba da
 Misure. Node (seme 570549, 11 grotte): triangoli medi 1750 → vicino 3600, lontano 1730; 16 → 23 ms a grotta.
 `verifica_edifici.js --grotte` su 3 semi: 37 grotte, imboccature tutte aperte. Headless (8 direzioni), main → ramo:
 grotta 102079,81050 chiamate 77,75 → 78,25, triangoli 551 → 552 mila; partenza invariata (145,1; 572 mila). Nessun errore.
+
+## Rovina curata (13/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente (dal cardine, luoghi curati, il secondo). In `createRovinaAPezzi` (rovine3d.js, costanti in `ROVINE`):
+- **Muri crollati a strati**: ogni tratto di `muroRotto` è fatto di pezzi di 0,6 m con la cima a un numero intero di corsi
+  (0,36 m), uniti quando hanno la stessa cima: il muro si sgretola a gradini, non con una cima obliqua.
+- **Archi a conci** su pilastri (`arco`): portale nella facciata della chiesa e, a volte, l'arco trionfale davanti
+  all'abside; porta del castello sul primo lato della cinta; porta ad arco nel muro più alto della torre, chiusa sopra
+  dal muro; porta di una casa nel villaggio. A volte mancano 2–3 conci da una parte, caduti lì sotto.
+- **Conci caduti** al piede dove il muro è crollato o scende di più corsi, dalle due parti.
+- **Edera** a colonne sulle facce dei muri più alti di 1 m (il 30 % dei pezzi).
+- **Il bosco se la riprende**: 7–8 alberi giovani fra i muri e nelle case senza tetto (`ALBERI_MURA.rovina`, a ≥ 1,6 m
+  dai muri, entro 7 m; mai sotto gli archi), con le latifoglie della vegetazione (nessuna chiamata in più per gli alberi).
+- **Un dettaglio per tipo**: chiesa, altare con la mensa nell'abside e campana di bronzo a terra fuori dalla facciata;
+  castello, pozzo nel cortile; torre, scala a gradini contro il muro di fronte alla porta; villaggio, pozzo fuori dalle
+  case e macina appoggiata a un muro (una casa su tre).
+- **LOD** (`THREE.LOD` alla quota del sito): entro 80 m pietra con i conci caduti e i pezzi colorati (edera, bronzo,
+  bocche dei pozzi: una chiamata in più solo da vicino); oltre, la sola pietra dei muri e degli archi.
+- **Difetto corretto**: i pezzi in pietra delle rovine (e dei muri rotti dei luoghi abbandonati) restavano attorno
+  all'origine del blocco, cioè si disegnavano al centro del blocco e non sul sito (le collisioni erano giuste); ora sono
+  sul sito, come era stato corretto per grotte e luoghi del fantastico.
+
+Misure. Node (seme 570549), triangoli medi per variante, prima → vicino / lontano: chiesa 639 → 2676 / 1182, villaggio
+1650 → 4036 / 2085, castello 1026 → 3496 / 1704, torre 420 → 879 / 747. Headless (8 direzioni), main → ramo (in main la
+rovina non era al suo posto, quindi non si vedeva): chiesa 75900,59900 chiamate 52,1 → 59,4, triangoli 1467 → 1498 mila
+(la maggior parte: gli 8 alberi, che accendono le latifoglie dove prima non ce n'erano); castello 70700,47100
+68,4 → 72,1, 631 → 655 mila; partenza invariata. Programmi +1 (pezzi colorati). Nessun errore.

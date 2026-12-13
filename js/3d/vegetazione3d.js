@@ -2397,10 +2397,10 @@ export function* creaVegetazioneAPezzi(pos, terrain = null, renderer = null, bud
 export function fonteAlberi(o, terrain) {
   if (!o?.liberoAlberi) return null;
   const quota = (x, z) => o.quotaSuolo?.(x, z) ?? terrain.getHeight(x, z);
-  // Villaggi e ovili (villaggio3d.js): niente poligono, il paese sta entro `raggio` dal centro.
+  // Villaggi, ovili (villaggio3d.js) e rovine (rovine3d.js): niente poligono, il luogo sta entro `raggio` dal centro.
   if (!o.poligono && o.centro && o.raggio) {
     const { x, z } = o.centro, R = o.raggio, dentro = (X, Z) => (X - x) ** 2 + (Z - z) ** 2 <= R * R;
-    return { tipo: o.tipo === 'ovile' ? 'ovile' : 'villaggio', id: o.sito?.id ?? 0, quota, x0: x - R, x1: x + R, z0: z - R, z1: z + R,
+    return { tipo: o.tipo === 'ovile' || o.tipo === 'rovina' ? o.tipo : 'villaggio', id: o.sito?.id ?? 0, quota, x0: x - R, x1: x + R, z0: z - R, z1: z + R,
       libero: (X, Z) => (dentro(X, Z) ? o.liberoAlberi(X, Z) : 0) };
   }
   if (!o.poligono || !o.inBlocco) return null;

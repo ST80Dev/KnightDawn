@@ -2106,6 +2106,10 @@ export const ALBERI_MURA = {
   // `entro`: solo dove c'è un ingombro (case, vie, recinti) entro tanti metri: fra le case, non nel prato attorno.
   villaggio: { quota: 1 / 60, densita: 0.3, entro: 11 },
   ovile: { quota: 1 / 60, densita: 0.5, max: 3, entro: 11 },
+  // Rovine (richiesta dell'utente, 13/12/2026: «vegetazione che la invade»): alberi giovani fra i muri, anche dentro
+  // le case senza tetto, a `libero` m dai muri e non oltre `entro`; a volte un albero grande.
+  rovina: { libero: 1.6, entro: 7, quota: 1 / 35, densita: 0.8, max: 7, macchie: 10,
+    frutto: { scala: [0.35, 0.75], spazio: 3.5 }, grande: { scala: [0.85, 1.15], libero: 4, spazio: 9, quanti: [0, 1] } },
 };
 
 /** Distanza del punto dalla capsula { a, b, r } (≤ 0 dentro). */
@@ -2135,7 +2139,7 @@ export function alberiDentroMura(fonti, seme, vietati = []) {
         let L = f.libero(X, Z);
         for (const c of vietati) { if (L <= 0) break; L = Math.min(L, distanzaCapsula(X, Z, c)); }
         if (L > (A[f.tipo]?.entro ?? Infinity)) continue;
-        if (L >= (f.tipo === 'rocca' ? A.rocca.libero : A.borgo.libero)) cand.push({ x: X, z: Z, L, h: hash2(Math.round(x / P), Math.round(z / P), s0 ^ 0x2545f491) });
+        if (L >= (A[f.tipo]?.libero ?? A.borgo.libero)) cand.push({ x: X, z: Z, L, h: hash2(Math.round(x / P), Math.round(z / P), s0 ^ 0x2545f491) });
       }
     }
     if (!cand.length) continue;
