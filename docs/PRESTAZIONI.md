@@ -627,3 +627,14 @@ Con la luce di #649 (13/12/2026), borgo alle 12, metà bassa dello schermo: con 
 83 → 80, p75 123 → 119. I pixel che cadono nell'ombra vera (~9 % dello schermo, quasi tutti all'ombra degli edifici)
 hanno mediana 49 e p25 22; con `shadow.intensity` 0,75 il p25 sale solo a 25: i più scuri sono superfici già scure
 anche senza l'ombra vera (legno, sottogronde). Alla partenza l'ombra vera tocca lo 0,1 % dello schermo.
+
+**Alba e tramonto senza scatti (13/12/2026).** Segnalazione dell'utente: all'alba e a Vespri muri e piani degli edifici
+«si rigenerano» con uno scatto. Non erano programmi nuovi (headless, da 5,5 a 7 e da 18 a 19,5: 0 programmi, 0
+geometrie nuove). Era la direzione del sole: per le ombre la luce guarda un bersaglio vicino al cavaliere, ma quando le
+ombre si fermavano (sole sotto ~1,7°) la posizione della luce tornava quella di cielo.js, a 1000 m dall'origine, e la
+direzione cambiava di colpo su tutti i muri. Ora la posizione si rimette dietro al bersaglio a ogni fotogramma. In più
+le ombre vere non si accendono e spengono di colpo: la loro forza sale tra 1,7° e 8° di sole (`OMBRE_SOLE.sfuma`) e con
+lei sfumano al contrario le ombre finte della vegetazione (`uOmbraVera.w`) e i dischi di cavaliere e cavallo. Misura
+(borgo, differenza media per pixel tra due ore vicine, 0–255): al passaggio, alle 18,62–18,625, 3,4 → 0,6 (pixel
+cambiati di oltre 12: 13 % → 0,3 %); il passo normale vale 0,4–0,8. Prova: `?visita&dalle=H` comincia all'ora H con il
+tempo che scorre.
