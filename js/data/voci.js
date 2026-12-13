@@ -106,7 +106,7 @@ const VOCI = {
     '{Si dice|Dicono|Ha detto un frate} che {dove}, {quanto}, ci sia {sito}: {i vecchi ne raccontano di ogni colore|ognuno ne dice una diversa|nessuno ci va volentieri}.',
     'Al guado {verso {villaggio}|sotto il borgo|grande} chiedono un pedaggio nuovo, e nessuno sa {a nome di chi|chi lo abbia deciso|dove finiscano le monete}.',
     '{Si dice che|Pare che} il {signore|castellano} {voglia più lance|conti gli uomini d\'arme}{, e {signore} non dorme tranquillo|, chissà perché|}.',
-    '{Dicono|Le donne del lavatoio dicono} che l\'eremita {del bosco|della valle|che vive {dove}} sappia guarire le febbri con le erbe{. Ma nessuno ci è mai andato|, ma sono chiacchiere|}.',
+    '{Dicono|Le donne del lavatoio dicono} che l\'eremita {del bosco|della valle|che vive {dove}} sappia curare le ferite con le erbe{, e che non chieda niente|, a chi bussa alla sua cella|}.',
     'Il mugnaio {di {villaggio}|del fiume} ha {visto|sentito} {uomini armati passare di notte|carri senza lumi sulla strada|qualcuno rubare la farina}{, e non ha detto niente al signore|. Giura sulla mola|}.',
     '{La figlia|La nipote|La serva} del {fabbro|fornaio|castellano} {si sposa|ha promesso la mano} a {un soldato di passaggio|un mercante forestiero|un ragazzo di {villaggio}}. {Nessuno è contento|Il padre non lo sa ancora|Tutto il borgo ne parla}.',
     'A {luogo} {il grano costa il doppio|non vendono più ferro ai forestieri|hanno chiuso le porte di notte}{, dice chi ci è stato|, da una settimana|}.',
@@ -147,8 +147,8 @@ const VOCI = {
       notizie: ['«Chi porta il grano porta anche le chiacchiere. {notizia}»', '«{L\'ha detto un carrettiere|Me l\'hanno detto} mentre aspettava la farina. {notizia}»',
         '«{Qui si sa tutto|Al mulino si sente di tutto}. {notizia}»'],
     },
-    // L'eremita (eremo curato, #631): parla poco, di silenzio, del bosco, di chi sale fin lassù; consigli e presagi vaghi. Niente cure promesse
-    // (l'eremo non ne ha: accordo con Missioni) e niente notizie: lassù il mondo arriva tardi.
+    // L'eremita (eremo curato, #631): parla poco, di silenzio, del bosco, di chi sale fin lassù; consigli e presagi vaghi; cura
+    // chi è ferito (alla porta della cella, #640). Niente notizie: lassù il mondo arriva tardi.
     eremita: {
       battute: ['«{Pace a te|La pace sia con te}{, viandante|, cavaliere|}. {Qui non c\'è niente da prendere|Qui c\'è solo silenzio}, ma {siediti, se vuoi|il silenzio è di tutti}.»',
         '«{Sono salito quassù|Sono venuto qui} {tanti inverni fa|da giovane} per dimenticare. {Non ho dimenticato niente|Non ci sono ancora riuscito}.»',
@@ -157,6 +157,8 @@ const VOCI = {
         '«{Le spade|Le armi} {pesano più all\'anima che alla mano|si portano facilmente, si posano a fatica}, {cavaliere|figliolo}. {Ricordatelo|Ma questo lo scoprirai da solo}.»',
         '«{Quelli di {villaggio}|I pastori} {mi lasciano un pane, ogni tanto|salgono a chiedere una preghiera}. {Io prego per loro|Io do quel che ho: parole}.»',
         '«{Le erbe|Le radici del bosco} le conosco {una per una|da anni}. {Ma il male vero non si cura con le erbe|Non tutto guarisce, però}.»',
+        '«{Se sei ferito|Se porti una ferita}, {bussa alla cella|vieni alla porta}: {le erbe e un po\' di pazienza|un impiastro e una preghiera} {fanno il resto|aiutano più di quanto credi}.»',
+        '«{Chi sale ferito|Chi arriva con una ferita} {riparte medicato|riparte un po\' meglio}. {Non chiedo niente|È tutto quel che so fare}{, figliolo|}.»',
         '«{Il signore {signore}|Il signore di queste terre} {non è mai salito fin qui|si ricorda di Dio solo quando c\'è guerra}. {Meglio così|Lo ricordo nelle preghiere lo stesso}.»',
         '«Mi chiedi {se sono solo|se non ho paura}? {Le bestie non fanno paura|Chi è in pace non è mai solo}. {Gli uomini, a volte|Le notti lunghe, a volte}.»',
         '«{Tutti cercano qualcosa|Chi sale fin qui cerca qualcosa}, {cavaliere|figliolo}. {Tu che cosa cerchi?|Spesso è quello che ha lasciato a valle.}»',

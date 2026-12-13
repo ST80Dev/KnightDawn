@@ -213,7 +213,9 @@ export const BATTUTE = {
       'C\'è una grotta {dove}, {quanto}. {Mia nonna diceva che ci stavano i draghi|Da bambini ci raccontavano che ci abitasse un orco}{, ma mia nonna ne diceva tante|. Storie da bambini}.',
       '{Una grotta|Un buco nella roccia}, {dove}, {quanto}. {Chi ci si è riparato dice che è asciutta|Un tetto di pietra, per chi non trova di meglio}.'],
     eremo: ['{Dove}, {quanto}, vive un eremita, lassù da solo. {Parla poco|Non scende mai al villaggio}, dicono.',
-      'L\'eremita {dove}, {quanto}: {c\'è chi dice che sia un santo e chi un matto|chi fosse prima, nessuno lo sa}. {Storie|Io non l\'ho mai visto}.'],
+      'L\'eremita {dove}, {quanto}: {c\'è chi dice che sia un santo e chi un matto|chi fosse prima, nessuno lo sa}. {Storie|Io non l\'ho mai visto}.',
+      // L'eremo cura davvero (#640, alla porta della cella): la promessa si può dire.
+      '{Dove}, {quanto}, c\'è un eremita che {cura chi è ferito|medica le ferite con le erbe}{, e non chiede niente|, a chi bussa alla cella|}.'],
     fantastico: ['{Dove}, {quanto}, c\'è un posto di cui i vecchi raccontano storie strane. {Io non ci credo|Chi ci crede, chi no}.',
       '{Dove}, {quanto}, c\'è un posto che la gente evita. {Perché, nessuno lo sa dire|Dicono che porti male}.',
       '{Mia nonna|Il vecchio pastore} diceva che {dove}, {quanto}, {ci ballavano le fate|ci si perde anche di giorno}. {Storie da veglia|Ma ne diceva tante}.'],
