@@ -7103,6 +7103,13 @@ const _sguardoVeg = new THREE.Vector3();   // direzione dello sguardo per l'erba
 // volta sola. Niente ombre da materiali senza luce (fiamme, aloni) né trasparenti, né dalle ombre finte («ombra-…»).
 const _segnatiOmbra = new WeakSet();
 let _tSegnaOmbre = 0;
+// Mappa d'ombra: three.js disegna tutti gli oggetti con un solo materiale di profondità; passando da una mesh normale a
+// una InstancedMesh (con o senza colore per istanza) ne ricalcola il programma a ogni passaggio, con memoria da
+// liberare. Le InstancedMesh hanno il loro (docs/PRESTAZIONI.md, «Programmi ricalcolati»).
+const _profIstanze = [new THREE.MeshDepthMaterial(), new THREE.MeshDepthMaterial()];
+function profonditaIstanze(o) {
+  if (o.isInstancedMesh && !o.customDepthMaterial) o.customDepthMaterial = _profIstanze[o.instanceColor ? 1 : 0];
+}
 function segnaOmbre(now) {
   if (!renderer.shadowMap.enabled || now - _tSegnaOmbre < 1000) return;
   _tSegnaOmbre = now;
@@ -7112,6 +7119,7 @@ function segnaOmbre(now) {
     const ms = Array.isArray(o.material) ? o.material : [o.material];
     if ((o.name || '').startsWith('ombra') || ms.some((m) => !m || m.isMeshBasicMaterial || m.transparent || m.toneMapped === false)) return;
     o.castShadow = true;
+    profonditaIstanze(o);
     if (riceve) o.receiveShadow = true;
   });
   for (const r of rocche) segna(r.object, true);
@@ -7123,7 +7131,7 @@ function segnaOmbre(now) {
     if (!o.isMesh || _segnatiOmbra.has(o)) return;
     _segnatiOmbra.add(o);
     const m = (o.name || '').match(/^vegetazione-(.+)-(\d+)-\d+$/);
-    if (m && +m[2] <= OMBRE_SOLE.vegetazioneFino && !/sagome|erba|felce|ciottolo/.test(m[1])) o.castShadow = true;
+    if (m && +m[2] <= OMBRE_SOLE.vegetazioneFino && !/sagome|erba|felce|ciottolo/.test(m[1])) { o.castShadow = true; profonditaIstanze(o); }
   });
   if (terrain?.mesh && !_segnatiOmbra.has(terrain.mesh)) { _segnatiOmbra.add(terrain.mesh); terrain.mesh.receiveShadow = true; }
 }
