@@ -33,6 +33,7 @@ const RUOLO_EDIFICIO = {
   chiesa: 'chierico', salaArmi: 'maestroArmi', armeria: 'armaiolo', loggia: 'mercante', loggiaGrande: 'mercante',
   ospizio: 'frate',
 };
+const VOCE_SOSTA = { 'osteria:taverna': 'oste', 'cappella:cappella': 'chierico' };
 export const NOMI_RUOLI = {
   oste: "L'oste", fabbro: 'Il fabbro', stalliere: 'Lo stalliere', guaritore: 'Il guaritore', chierico: 'Il chierico',
   maestroArmi: "Il maestro d'armi", armaiolo: "L'armaiolo", mercante: 'Un mercante', guardia: 'Una guardia',
@@ -154,7 +155,10 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
       if (!ruolo || p?.x === undefined) continue;
       const lato = (rnd() < 0.5 ? -1 : 1) * tra(ABITANTI.porta.lato), fuori = ABITANTI.porta.fuori;
       const x = p.x + p.nx * fuori - p.nz * lato, z = p.z + p.nz * fuori + p.nx * lato;
-      aggiungi(ruolo, x, z, versoDi(p.nx, p.nz) + (rnd() - 0.5) * 0.8, { notturno: ruolo === 'oste' });
+      // Nei luoghi curati lungo le strade (villaggio3d.js, createSosteAPezzi: `e.sito`) l'oste dell'osteria di crocevia e
+      // il chierico della cappella di strada hanno battute loro (js/data/voci.js, VOCI.persone).
+      const voce = VOCE_SOSTA[`${e.sito?.tipo}:${e.tipo}`];
+      aggiungi(ruolo, x, z, versoDi(p.nx, p.nz) + (rnd() - 0.5) * 0.8, { notturno: ruolo === 'oste', ...(voce ? { voce } : {}) });
     }
     // Persone portate dal luogo stesso (passi3d.js: guardie dei valichi, chi vive negli accampamenti), nel blocco.
     // `voce` (facoltativa, con `nome`): chi ha battute sue nei luoghi curati (js/data/voci.js, VOCI.persone: mugnaio, oste…).
