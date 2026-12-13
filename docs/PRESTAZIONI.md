@@ -627,3 +627,12 @@ Con la luce di #649 (13/12/2026), borgo alle 12, metà bassa dello schermo: con 
 83 → 80, p75 123 → 119. I pixel che cadono nell'ombra vera (~9 % dello schermo, quasi tutti all'ombra degli edifici)
 hanno mediana 49 e p25 22; con `shadow.intensity` 0,75 il p25 sale solo a 25: i più scuri sono superfici già scure
 anche senza l'ombra vera (legno, sottogronde). Alla partenza l'ombra vera tocca lo 0,1 % dello schermo.
+
+## Registro degli scatti nel pannello F3 (13/12/2026)
+
+Segnalato dall'utente: uno scatto ogni 3–4 s, nel borgo e fuori, a ogni ora, anche da fermo. Per trovarne la causa sulla
+macchina vera, il pannello F3 mostra gli ultimi 8 fotogrammi oltre 45 ms (o con più di 25 ms di processore), con il
+secondo, la distanza dal precedente, il tempo di processore e le parti più pesanti di quel fotogramma (`partiCPU`, ora
+divise anche in «acqua e Carta», «cronaca», «vista lontana», «conoscenza»), più programmi, texture e geometrie nati dallo
+scatto prima (programmi nuovi = compilazione della scheda, per esempio al cambio del numero di luci). Processore basso in
+uno scatto = causa fuori dal codice del gioco (raccolta della memoria, scheda video). Anche in `kd.scatti`.
