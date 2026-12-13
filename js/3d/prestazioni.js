@@ -276,10 +276,11 @@ export function creaPercorso(centro, { maxFotogramma = MAX_FOTOGRAMMA, sella = f
 // margine; usa i tempi GPU se ci sono, altrimenti la durata dei fotogrammi. Ferma durante il percorso di prova.
 
 export const PRESET_QUALITA = {
-  // ombre: lato (px) della shadow map del sole vicino al cavaliere (main.js, OMBRE_SOLE); 0 = spente.
-  basso: { nome: 'bassa', maxDpr: 1, scala: 0.75, rilievo: false, ombre: 0 },
-  medio: { nome: 'media', maxDpr: 1.5, scala: 1, rilievo: true, ombre: 1024 },
-  alto: { nome: 'alta', maxDpr: 2, scala: 1, rilievo: true, ombre: 2048 },
+  // ombre: lato (px) della shadow map del sole vicino al cavaliere (main.js, OMBRE_SOLE); 0 = spente. morbide: bordo
+  // sfumato (PCF, 5 letture per pixel); senza, una lettura sola (bordo netto; deciso dall'utente il 13/12/2026).
+  basso: { nome: 'bassa', maxDpr: 1, scala: 0.75, rilievo: false, ombre: 0, morbide: false },
+  medio: { nome: 'media', maxDpr: 1.5, scala: 1, rilievo: true, ombre: 1024, morbide: false },
+  alto: { nome: 'alta', maxDpr: 2, scala: 1, rilievo: true, ombre: 2048, morbide: true },
 };
 const ORDINE_QUALITA = ['basso', 'medio', 'alto'];
 const ADATTIVA = { min: 0.6, giu: 0.9, su: 1.05, finestra: 1000, msSfora: 15, msMargine: 10.5, fotoSfora: 18,
@@ -290,7 +291,7 @@ const ADATTIVA = { min: 0.6, giu: 0.9, su: 1.05, finestra: 1000, msSfora: 15, ms
  * @param {ReturnType<typeof creaProfilatore>} profilatore
  * @param {string} iniziale  chiave di PRESET_QUALITA
  * @param {(rilievo: boolean) => void} applicaRilievo  accende o spegne il micro-rilievo del suolo
- * @param {(lato: number) => void} [applicaOmbre]  lato della shadow map del sole (0: spente)
+ * @param {(lato: number, morbide: boolean) => void} [applicaOmbre]  lato della shadow map del sole (0: spente), bordo sfumato
  */
 export function creaQualita(renderer, profilatore, iniziale, applicaRilievo, applicaOmbre = () => {}) {
   let chiave = PRESET_QUALITA[iniziale] ? iniziale : 'medio';
@@ -303,7 +304,7 @@ export function creaQualita(renderer, profilatore, iniziale, applicaRilievo, app
     adatta = 1; t = somma = n = buone = 0;
     applica();
     applicaRilievo(PRESET_QUALITA[chiave].rilievo);
-    applicaOmbre(PRESET_QUALITA[chiave].ombre);
+    applicaOmbre(PRESET_QUALITA[chiave].ombre, PRESET_QUALITA[chiave].morbide);
     try { localStorage.setItem('kd-qualita', chiave); } catch { /* niente memoria: va bene lo stesso */ }
   }
   return {
