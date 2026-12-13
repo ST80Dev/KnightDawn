@@ -4020,6 +4020,26 @@ carrettiere al carro; l'oste e lo stalliere li mette abitanti3d.js alle porte. C
 entrava per metà nel muro. Tutto nelle parti del kit (`curaOsteria`, villaggio3d.js). Seme 570549, 48 osterie: chiamate
 13,0 → 13,8, triangoli 3.652 → 5.314 per blocco con un'osteria.
 
+**Cura della cappella di strada (12/12/2026)**: campaniletto a vela con la campana su un timpano e la croce di ferro
+sull'altro; sagrato chiuso da muretti a secco col varco in asse con la porta; croce di pietra su due gradini all'angolo
+del sagrato, coi fiori ai piedi; panca di pietra contro la facciata, vasi di fiori e lumini ai lati della porta. Persone:
+una donna in preghiera alla croce; il chierico alla porta (abitanti3d.js) ora c'è in ogni cappella di strada. Tutto nelle
+parti del kit (`curaCappella`, villaggio3d.js). Seme 570549, 293 cappelle, misurate da sole: chiamate 9,3 → 11,3
+(intonaco e verde, che nei blocchi coi casali ci sono già), triangoli 872 → 1.508.
+
+**Cura dell'eremo (12/12/2026)**: la croce di pietra su un gradino davanti alla cappella (prima al suo posto c'era una
+catasta), la campanella su un telaio di pali; davanti alla cella una panca e il focolare di pietre col treppiede e il
+paiolo; di fianco le arnie di paglia su un'asse; la legna dietro. La cella ha ora una porta (edificio `eremo`, «Cella
+dell'eremita»: gli eventi li scrive MISSIONI) e l'eremita davanti (`persone`, ruolo `frate`, `voce: 'eremita'` per le
+battute di js/data/voci.js). Tutto nelle parti del kit (`curaEremo`, villaggio3d.js). Seme 570549, 7 eremi: chiamate
+13,6 → 13,6, triangoli 2.584 → 3.202.
+
+**Cura della torre del valico (13/12/2026)**: in cima alla torre della sentinella un ballatoio di legno sui quattro
+lati (tavolato su mensole, parapetto di pali e corrente) con una guardia che sorveglia la strada (`persone` con `y`:
+abitanti3d.js la posa a quella quota); sulla punta del tetto l'asta con la banderuola rossa, che si vede da lontano;
+la rastrelliera con le lance contro il corpo di guardia e la legna del braciere contro la torre (`curaTorre`,
+passi3d.js). Seme 570549, 4 torri: chiamate 10,8 → 11,5 (la stoffa della banderuola), triangoli 2.079 → 2.735.
+
 ## Luoghi all'asciutto, grotte, approdi e sentieri (novembre 2026) — fatto, misurato, da provare
 
 > Segnalato dall'utente (semi 825177, 327914, 825636): villaggi in acqua; approdi «un po' nell'entroterra rispetto alla
@@ -6888,3 +6908,23 @@ prato 42500,53500 4997 → 1472, villaggio 99967,37811 4792 → 2365; ciottoli i
 Headless (swiftshader, 8 direzioni), main → ramo: bosco chiamate 80,6 → 80,6, triangoli 810 → 794 mila; partenza
 144,1 → 144,1, 619 → 572 mila; prato 93,6 → 93,6, 891 → 767 mila. Programmi uguali; nessun errore.
 Non fatto: piede dei muri dentro i luoghi (lo fanno i cortili e gli edifici); terra nuda sui pendii nello shader del suolo.
+
+## Grotta curata (13/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente (dal cardine, luoghi curati, il primo dei tre: grotta, rovina, tumulo). In `createMisteroAPezzi`
+(rovine3d.js, `MISTERI.grotta`):
+- **Antro più fondo**: fasce fino a 9,8 m (prima 6,4), buio graduale (nero pieno da ~6 m, prima da 2,7 m): l'ingresso
+  ha profondità invece di un fondo nero subito dietro l'arco.
+- **Roccia a strati** sul fronte: corsi di lastre orizzontali (spessore 0,32–0,55 m) ai lati dell'arco e sopra, ogni
+  corso con il suo tono e un'uscita diversa (cengie), che seguono la curva dell'arco senza chiuderlo.
+- **Muschio** sulle facce in alto delle rocce (stipiti, massi del mucchio, cengie, detriti della soglia).
+- **Detriti** sulla soglia e nel primo tratto dell'antro, **radici** che pendono dal ciglio, **ciuffi** sulle cengie.
+- **Una traccia**: fuoco spento sotto la volta (cenere, cerchio di sassi, tizzoni; 60 %) o ossa con un giaciglio di
+  terra raspata.
+- **LOD**: `THREE.LOD` alla quota del luogo; entro 70 m (`vicino`) la forma intera, oltre quella di prima (senza strati,
+  detriti, radici, ciuffi, traccia). Stessa chiamata e stesso materiale; per la camera (occlusori) la forma semplice.
+Seguito di #629 (STRADE-TERRENO, terra nuda sui pendii): niente ciuffi d'erba dai 30° (`macchie.pendioErba` 1).
+
+Misure. Node (seme 570549, 11 grotte): triangoli medi 1750 → vicino 3600, lontano 1730; 16 → 23 ms a grotta.
+`verifica_edifici.js --grotte` su 3 semi: 37 grotte, imboccature tutte aperte. Headless (8 direzioni), main → ramo:
+grotta 102079,81050 chiamate 77,75 → 78,25, triangoli 551 → 552 mila; partenza invariata (145,1; 572 mila). Nessun errore.

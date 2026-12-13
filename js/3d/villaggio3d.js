@@ -1098,6 +1098,71 @@ export function* createMonasteroAPezzi(suolo, luogo, ox, oz, carta) {
     dentro: () => false, aggiornaLuci: r.aggiornaLuci, sorgenti: r.sorgenti, misure: r.misure, edifici: r.edifici, raggio };
 }
 
+// Cura dell'eremo (12/12/2026, «luoghi molto curati»). La croce di pietra davanti alla cappella (prima c'era una
+// catasta al suo posto), con la campanella su un telaio di pali; davanti alla cella una panca, il focolare di pietre col
+// treppiede e il paiolo; di fianco le arnie di paglia su un'asse; la legna dietro la cella. L'eremita (`voce: 'eremita'`,
+// js/data/voci.js) davanti alla sua porta. Tutto nelle parti del kit; coordinate locali (u, v), persone nel blocco.
+function curaEremo(kit, quota, co, f, s, cella, lotti, ox, oz) {
+  const rnd = kit.rnd, P = (q, y) => kit.P(q[0], q[1], y);
+  const pt = (c, i, j) => [c[0] + s[0] * i + f[0] * j, c[1] + s[1] * i + f[1] * j];
+  const pietra = (g, tinta) => kit.aggiungi('pietra', g, tinta ? { tinta } : {});
+  const legno = (g, tinta) => kit.aggiungi('legno', g, tinta ? { tinta } : {});
+  // Croce di pietra su un gradino.
+  {
+    const h = quota(...co), g = new THREE.BoxGeometry(1.1, 0.4, 1.1); g.rotateY(Math.atan2(f[0], f[1]));
+    g.translate(...P(co, h + 0.05)); pietra(g, [0.95, 0.93, 0.88]);
+    pietra(trave(P(co, h + 0.25), P(co, h + 2.6), 0.19, 0.19), [1.0, 0.97, 0.92]);
+    pietra(trave(P(pt(co, -0.36, 0), h + 2.15), P(pt(co, 0.36, 0), h + 2.15), 0.16, 0.16), [1.0, 0.97, 0.92]);
+    kit.ostacolo({ cu: co[0], cv: co[1], au: s[0], av: s[1], hl: 0.55, hw: 0.55, cima: h + 0.25 });
+  }
+  // La campanella dell'eremo: due pali, la trave, la campana con la corda.
+  {
+    const c = pt(co, -2.6, -0.4), h = quota(...c);
+    for (const i of [-0.55, 0.55]) legno(trave(P(pt(c, i, 0), h - 0.3), P(pt(c, i, 0), h + 2.5), 0.13, 0.13), [0.8, 0.72, 0.62]);
+    legno(trave(P(pt(c, -0.7, 0), h + 2.45), P(pt(c, 0.7, 0), h + 2.45), 0.12, 0.14));
+    const cam = new THREE.CylinderGeometry(0.1, 0.21, 0.32, 9); cam.translate(...P(c, h + 2.2)); pietra(cam, [0.62, 0.45, 0.24]);
+    legno(trave(P(c, h + 1.05), P(c, h + 2.05), 0.025, 0.025), [1.2, 1.1, 0.9]);
+    kit.ostacolo({ cu: c[0], cv: c[1], au: s[0], av: s[1], hl: 0.65, hw: 0.15, cima: h + 2.5 });
+  }
+  if (!cella) return [];
+  const cc = cella.c, a = cella.a, b = cella.b;
+  // Panca di tavole contro la facciata della cella, dalla parte della cappella.
+  kit.panca(...pt(cc, -a + 0.9, b + 0.3), f[0], f[1]);
+  // Focolare: un anello di pietre, il treppiede di rami e il paiolo.
+  {
+    const c = pt(cc, 1.4, b + 2.6), h = quota(...c);
+    for (let k = 0; k < 8; k++) {
+      const an = k / 8 * Math.PI * 2, q = [c[0] + Math.cos(an) * 0.55, c[1] + Math.sin(an) * 0.55];
+      const g = new THREE.IcosahedronGeometry(0.16 + rnd() * 0.05, 0); g.scale(1, 0.7, 1); g.translate(...P(q, h + 0.06)); pietra(g, [0.8, 0.78, 0.74]);
+    }
+    const g = new THREE.CircleGeometry(0.45, 8); g.rotateX(-Math.PI / 2); g.translate(...P(c, h + 0.03)); legno(g, [0.25, 0.22, 0.2]);
+    for (let k = 0; k < 3; k++) {
+      const an = k / 3 * Math.PI * 2 + 0.4, q = [c[0] + Math.cos(an) * 0.75, c[1] + Math.sin(an) * 0.75];
+      legno(trave(P(q, h - 0.05), P(c, h + 1.45), 0.05, 0.05), [0.7, 0.6, 0.5]);
+    }
+    legno(trave(P(c, h + 0.75), P(c, h + 1.4), 0.015, 0.015), [0.35, 0.35, 0.38]);
+    const pai = new THREE.CylinderGeometry(0.22, 0.17, 0.3, 9); pai.translate(...P(c, h + 0.6)); pietra(pai, [0.3, 0.3, 0.32]);
+    kit.ostacolo({ cu: c[0], cv: c[1], au: s[0], av: s[1], hl: 0.7, hw: 0.7, cima: h + 0.3 });
+  }
+  // Arnie di paglia su un'asse, di fianco alla cella dalla parte opposta alla cappella.
+  {
+    const c = pt(cc, a + 1.4, 0.2), h = quota(...c);
+    legno(trave(P(pt(c, 0, -1.3), h + 0.38), P(pt(c, 0, 1.3), h + 0.38), 0.45, 0.07), [1.1, 0.98, 0.85]);
+    for (const j of [-1.3, 1.3]) legno(trave(P(pt(c, 0, j * 0.85), h - 0.1), P(pt(c, 0, j * 0.85), h + 0.36), 0.32, 0.08));
+    for (const j of [-0.8, 0, 0.8]) {
+      const g = new THREE.SphereGeometry(0.3, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2); g.scale(1, 1.45, 1);
+      g.translate(...P(pt(c, 0, j), h + 0.42)); kit.aggiungi('paglia', g);
+    }
+    kit.ostacolo({ cu: c[0], cv: c[1], au: f[0], av: f[1], hl: 1.35, hw: 0.3, cima: h + 0.9 });
+  }
+  // La legna dietro la cella.
+  const ql = pt(cc, 0, -b - 0.7);
+  if (!lotti.some((L) => L !== cella && distRett(L, ...ql) < 1)) kit.catasta(ql[0], ql[1], s[0], s[1], 0.8);
+  const qe = pt(cc, 0.9, b + 1.0);
+  return [{ ruolo: 'frate', veste: '#6e6151', x: ox + qe[0], z: oz + qe[1], dir: Math.atan2(f[0], f[1]), notturno: true,
+    voce: 'eremita', nome: "L'eremita" }];
+}
+
 /** Eremo: cappella, cella, croce di pietra e orticello, su un sito di `carta.siti`. */
 export function createEremo(suolo, sito, ox, oz, carta) {
   return completaPezzi(createEremoAPezzi(suolo, sito, ox, oz, carta));
@@ -1110,7 +1175,7 @@ export function* createEremoAPezzi(suolo, sito, ox, oz, carta) {
     seme, nome: `eremo-${sito.id}`, contesto: 'campagna', zone: 1, clima: climaDelLuogo(carta, sito.x, sito.z) });
   const rnd = kit.rnd;
   const quota = (u, v) => suolo.getHeight(ox + u, oz + v);
-  const lotti = [], forme = [], orti = [];
+  const lotti = [], forme = [], orti = [], persone = [];
   const dislivello = (c, f, a, b) => {
     const s = [-f[1], f[0]];
     let mn = Infinity, mx = -Infinity;
@@ -1140,6 +1205,7 @@ export function* createEremoAPezzi(suolo, sito, ox, oz, carta) {
   if (cap) {
     // Cella dell'eremita, di fianco alla cappella; croce di pietra davanti; orticello dietro.
     const lato = rnd() < 0.5 ? 1 : -1, s = [-f0[1] * lato, f0[0] * lato];
+    let cella = null;
     for (let k = 0; k < 8; k++) {
       const c = [cap.c[0] + s[0] * (E.cappella.largo / 2 + 2 + E.cella.largo / 2 + k * 0.8) - f0[0] * 2,
         cap.c[1] + s[1] * (E.cappella.largo / 2 + 2 + E.cella.largo / 2 + k * 0.8) - f0[1] * 2];
@@ -1148,11 +1214,12 @@ export function* createEremoAPezzi(suolo, sito, ox, oz, carta) {
         comignolo: true, legno: false, retro: false });
       const L = { c, s: [-f0[1], f0[0]], f: f0, a: E.cella.largo / 2, b: E.cella.fondo / 2 };
       lotti.push(L);
+      cella = L;
       forme.push({ ...L, a: L.a + 1, b: L.b + 1 });
       break;
     }
     const co = [cap.c[0] + f0[0] * (E.cappella.fondo / 2 + 3.5), cap.c[1] + f0[1] * (E.cappella.fondo / 2 + 3.5)];
-    kit.catasta(co[0], co[1], f0[0], f0[1], 0.8);
+    persone.push(...curaEremo(kit, quota, co, f0, s, cella, lotti, ox, oz));
     const cOrto = [cap.c[0] - f0[0] * (E.cappella.fondo / 2 + E.orto), cap.c[1] - f0[1] * (E.cappella.fondo / 2 + E.orto)];
     if (dislivello(cOrto, f0, E.orto / 2, E.orto / 2) < 2.2) {
       orti.push({ c: cOrto, s: [-f0[1], f0[0]], f: f0, a: E.orto / 2, b: E.orto / 2 * 0.8 });
@@ -1170,7 +1237,14 @@ export function* createEremoAPezzi(suolo, sito, ox, oz, carta) {
     ['orti', geoRettangoli(orti, ox, oz, quota, SUOLO.sopra + 0.0075), 3],
   ]);
   yield;
-  return { tipo: 'eremo', sito, object: r.object, solidi: r.solidi,
+  // La porta della cella: tipo 'eremo' (gli eventi li scrive MISSIONI), con l'eremita davanti (persone).
+  const cellaE = lotti[1];
+  if (cellaE) {
+    const pu = cellaE.c[0] + cellaE.f[0] * (cellaE.b + 0.6), pv = cellaE.c[1] + cellaE.f[1] * (cellaE.b + 0.6);
+    r.edifici.push({ tipo: 'eremo', nome: "Cella dell'eremita", porta: { u: pu, v: pv, fu: cellaE.f[0], fv: cellaE.f[1],
+      x: ox + pu, z: oz + pv, nx: cellaE.f[0], nz: cellaE.f[1], sx: -cellaE.f[1], sz: cellaE.f[0] }, largo: E.cella.largo, fondo: E.cella.fondo, piani: 1 });
+  }
+  return { tipo: 'eremo', sito, object: r.object, solidi: r.solidi, persone,
     spingiFuori: spintaDaScatole(r.scatole, ox, oz, E.raggio + 20), quotaSuolo: () => null,
     coperto: copertoDa(ox, oz, E.raggio + 12, coperturaTerra(distForme, seme, EREMI.margine)),
     dentro: () => false, aggiornaLuci: r.aggiornaLuci, sorgenti: r.sorgenti, misure: r.misure, edifici: r.edifici,
@@ -1663,6 +1737,79 @@ function curaOsteria(kit, at, f, sv, lato, terreno) {
   ];
 }
 
+// Cura della cappella di strada (12/12/2026, «luoghi molto curati»). Il campaniletto a vela con la campana su un
+// timpano e la croce di ferro sull'altro; davanti un sagrato chiuso da muretti a secco con il varco verso la strada; la
+// croce di pietra su gradini all'angolo del sagrato (si vede dalla strada), coi fiori ai piedi; panca di pietra contro la
+// facciata, lumini e vasi di fiori ai lati della porta. Persone: una donna in preghiera alla croce (il chierico alla
+// porta lo mette abitanti3d.js). Tutto nelle parti del kit.
+function curaCappella(kit, at, f, sv, lato, terreno, E, r) {
+  const P = (q, y) => [q[0], y, q[1]], rnd = kit.rnd, a = E.largo / 2, b = E.fondo / 2;
+  const pietra = (g, tinta) => kit.aggiungi('pietra', g, tinta ? { tinta } : {});
+  // Vela sul timpano dalla parte di +s: due spallette, l'architrave, il cappello, la campana.
+  {
+    const t = a - 0.18, y0 = r.colmo - 0.35, y1 = y0 + 1.55;
+    for (const j of [-0.48, 0.48]) pietra(trave(P(at(t, j), y0), P(at(t, j), y1), 0.24, 0.22));
+    pietra(trave(P(at(t, -0.62), y1 + 0.1), P(at(t, 0.62), y1 + 0.1), 0.3, 0.2));
+    const cap = new THREE.ConeGeometry(0.6, 0.45, 4); cap.rotateY(Math.PI / 4 + Math.atan2(sv[0], sv[1]));
+    cap.translate(...P(at(t, 0), y1 + 0.42)); pietra(cap, [0.95, 0.92, 0.88]);
+    const cam = new THREE.CylinderGeometry(0.13, 0.27, 0.42, 9); cam.translate(...P(at(t, 0), y1 - 0.32));
+    pietra(cam, [0.62, 0.45, 0.24]);
+    pietra(trave(P(at(t, 0), y1 - 0.1), P(at(t, 0), y1 + 0.02), 0.05, 0.05), [0.35, 0.35, 0.38]);
+    kit.croce(at(-a + 0.15, 0), r.colmo - 0.12, f, sv);
+  }
+  // Sagrato: muretti a secco sui fianchi e sul davanti, con il varco di 2,2 m in asse con la porta.
+  const muro = (i0, j0, i1, j1) => {
+    const L = Math.hypot(i1 - i0, j1 - j0), n = Math.max(1, Math.round(L / 1.1));
+    for (let k = 0; k < n; k++) {
+      const A = at(i0 + (i1 - i0) * k / n, j0 + (j1 - j0) * k / n), B = at(i0 + (i1 - i0) * (k + 1) / n, j0 + (j1 - j0) * (k + 1) / n);
+      const h = Math.min(terreno(...A), terreno(...B)) + 0.28 + rnd() * 0.06;
+      pietra(trave(P(A, h), P(B, h), 0.45, 0.72), [0.9 + rnd() * 0.15, 0.88 + rnd() * 0.12, 0.8]);
+    }
+    const m = at((i0 + i1) / 2, (j0 + j1) / 2), du = (i1 - i0) / (L || 1), dv = (j1 - j0) / (L || 1);
+    kit.ostacolo({ cu: m[0], cv: m[1], au: sv[0] * du + f[0] * dv, av: sv[1] * du + f[1] * dv, hl: L / 2, hw: 0.25,
+      cima: Math.max(terreno(...at(i0, j0)), terreno(...at(i1, j1))) + 0.65 });
+  };
+  const fs = b + 3.4, ms = a + 0.45;
+  for (const k of [-1, 1]) { muro(k * ms, b - 0.6, k * ms, fs); muro(k * ms, fs, k * 1.1, fs); }
+  // Croce di pietra su due gradini, fuori dall'angolo del sagrato verso la strada, coi fiori ai piedi.
+  const cq = at(lato * (ms + 1.5), fs + 0.9), hc = terreno(...cq);
+  {
+    for (const [l, y] of [[1.3, 0.2], [0.85, 0.5]]) {
+      const g = new THREE.BoxGeometry(l, 0.3 + (y === 0.2 ? 0.3 : 0), l); g.rotateY(Math.atan2(f[0], f[1]));
+      g.translate(...P(cq, hc + y - (y === 0.2 ? 0.15 : 0))); pietra(g, [1.0, 0.97, 0.9]);
+    }
+    pietra(trave(P(cq, hc + 0.6), P(cq, hc + 2.9), 0.2, 0.2), [1.05, 1.02, 0.95]);
+    const br = [cq[0] + sv[0] * 0.38, cq[1] + sv[1] * 0.38], bl = [cq[0] - sv[0] * 0.38, cq[1] - sv[1] * 0.38];
+    pietra(trave(P(bl, hc + 2.45), P(br, hc + 2.45), 0.17, 0.17), [1.05, 1.02, 0.95]);
+    for (let k = 0; k < 4; k++) {
+      const q = [cq[0] + f[0] * 0.48 + sv[0] * (k - 1.5) * 0.18, cq[1] + f[1] * 0.48 + sv[1] * (k - 1.5) * 0.18];
+      const g = new THREE.IcosahedronGeometry(0.07, 0); g.translate(...P(q, hc + 0.68));
+      kit.aggiungi('intonaco', g, { tinta: [[1.6, 0.5, 0.45], [1.6, 1.4, 0.5], [1.5, 1.5, 1.5], [1.1, 0.6, 1.3]][k] });
+    }
+    kit.ostacolo({ cu: cq[0], cv: cq[1], au: sv[0], av: sv[1], hl: 0.65, hw: 0.65, cima: hc + 0.65 });
+  }
+  // Davanti alla facciata: panca di pietra da una parte, lumini e vasi di fiori ai lati della porta.
+  {
+    const q = at(-lato * 1.55, b + 0.3), h0 = terreno(...q);
+    pietra(trave(P(at(-lato * 2.1, b + 0.3), h0 + 0.42), P(at(-lato * 1.0, b + 0.3), h0 + 0.42), 0.42, 0.1));
+    for (const t of [1.0, 2.1]) pietra(trave(P(at(-lato * t, b + 0.3), h0 - 0.1), P(at(-lato * t, b + 0.3), h0 + 0.38), 0.32, 0.16));
+    kit.ostacolo({ cu: q[0], cv: q[1], au: sv[0], av: sv[1], hl: 0.6, hw: 0.25, cima: h0 + 0.47 });
+    for (const k of [-1, 1]) {
+      const v0 = at(k * 0.95, b + 0.22), hv = terreno(...v0);
+      const vaso = new THREE.CylinderGeometry(0.14, 0.1, 0.26, 8); vaso.translate(...P(v0, hv + 0.13));
+      kit.aggiungi('intonaco', vaso, { tinta: [1.15, 0.62, 0.42] });
+      const e = new THREE.IcosahedronGeometry(0.17, 0); e.scale(1, 0.8, 1); e.translate(...P(v0, hv + 0.36)); kit.aggiungi('verde', e);
+      for (let n = 0; n < 3; n++) {
+        const l = at(k * (0.62 - n * 0.09), b + 0.28 + (n % 2) * 0.08), hl = terreno(...l);
+        const c = new THREE.CylinderGeometry(0.035, 0.035, 0.1 + rnd() * 0.08, 6); c.translate(...P(l, hl + 0.06));
+        kit.aggiungi('intonaco', c, { tinta: [1.5, 1.45, 1.3] });
+      }
+    }
+  }
+  const q = at(lato * (ms + 1.5), fs + 1.75);
+  return [{ ruolo: 'popolana', x: q[0], z: q[1], dir: Math.atan2(-f[0], -f[1]) }];
+}
+
 /**
  * Luoghi sparsi del blocco (TIPI_SOSTA), coordinate del blocco (centro cx, cz). Stessa interfaccia dei villaggi;
  * `edifici` porta il suo `sito` (per le azioni della porta: osteria come la taverna, fienile riparo per la notte).
@@ -1696,7 +1843,8 @@ export function* createSosteAPezzi(suolo, siti, cx, cz, carta) {
       } else if (s.tipo === 'fienile') {
         ed('fienile', [u, v]);
       } else if (s.tipo === 'cappella') {
-        ed('cappella', [u, v], SOSTE.cappella);
+        const r = ed('cappella', [u, v], SOSTE.cappella), lato = h(0x47) < 0.5 ? -1 : 1;
+        persone.push(...curaCappella(kit, at, f, sv, lato, (pu, pv) => suolo.getHeight(pu, pv), SOSTE.cappella, r));
       } else if (s.tipo === 'fonte') {
         ed('lavatoio', [u, v], SOSTE.fonte);
         kit.abbeveratoio(...at(SOSTE.fonte.largo / 2 + 1.4, 0.4), f[0], f[1]);

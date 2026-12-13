@@ -599,12 +599,21 @@ export const MISTERI = {
   // entra nel pendio e sfuma nel buio (fasce a `fasce` m, ciascuna più stretta di `stringe`), imboccatura di massi e
   // terra smossa: `stipiti` grandi ai lati, `architrave` sopra l'arco, `mucchio` di massi e `zolle` di terra sopra e
   // ai lati verso monte, `sfasciume` di sassi a ventaglio verso valle. Misure in m.
-  grotta: { imbocco: [3.4, 4.6], alto: [2.6, 3.4], arco: 9, fasce: [0, 0.8, 1.7, 2.7, 3.8, 5, 6.4], stringe: 0.94,
-    buio: [0, 0.55, 0.85, 0.96, 1, 1, 1], stipite: [1.3, 1.8], architrave: 0.5, mucchio: [6, 10], masso: [0.6, 1.4],
+  // Antro più fondo e buio più graduale (12/12/2026): prima era nero già a 2,7 m e non dava profondità.
+  grotta: { imbocco: [3.4, 4.6], alto: [2.6, 3.4], arco: 9, fasce: [0, 0.8, 1.7, 2.7, 3.8, 5, 6.4, 8, 9.8], stringe: 0.94,
+    buio: [0, 0.35, 0.6, 0.78, 0.9, 0.96, 1, 1, 1], stipite: [1.3, 1.8], architrave: 0.5, mucchio: [6, 10], masso: [0.6, 1.4],
     zolle: [5, 8], zolla: [0.8, 1.5], sfasciume: [12, 18],
     // Cumulo di terra sulla volta: `sopra` m sopra il guscio, scende di `scarpa` m per m, ± `rumore`; griglia a `passo`
     // m fino a `oltre` m dall'antro.
-    cumulo: { sopra: 0.6, scarpa: 0.85, rumore: 0.25, passo: 0.8, oltre: 5, fuori: 2.6, cala: 0.75 } },
+    cumulo: { sopra: 0.6, scarpa: 0.85, rumore: 0.25, passo: 0.8, oltre: 5, fuori: 2.6, cala: 0.75 },
+    // Da vicino (richiesta dell'utente, 12/12/2026: luoghi curati; entro `vicino` m, oltre resta la forma di prima):
+    // roccia a strati attorno all'imboccatura (`strati`: spessore, lastre per lato e quanto escono), detriti nel
+    // primo tratto dell'antro, radici che pendono dal ciglio, muschio sulle facce in alto delle rocce (`muschio`:
+    // quota della normale e parte delle facce), una traccia: fuoco spento (`fuoco`, probabilità) o ossa d'animale.
+    vicino: 70,
+    strati: { spesso: [0.32, 0.55], sopra: 1.7, lastra: [1.1, 2], lastre: [2, 3], esce: [0, 0.4], toni: [0.86, 1.08] },
+    detriti: [7, 12], radici: [5, 9], radice: [0.5, 1.5], ciuffi: [4, 8],
+    muschio: { su: 0.55, parte: 0.6, colore: [0.3, 0.36, 0.17] }, fuoco: 0.6 },
   cerchio: { raggio: [5, 9], pietre: [7, 12], alta: [1.8, 3.2], larga: [0.7, 1.3], spessa: [0.4, 0.7], cadute: [1, 2] },
   tumulo: { raggio: [7, 11], alto: [2, 3.2], anelli: 5, cordolo: [10, 16], porta: { largo: 1.5, alto: 1.6 } },
   albero: { tronco: { base: 1.5, cima: 1, alto: 5.5 }, chiome: [7, 10], chioma: [1.7, 2.7], pali: [2, 4], sassi: [8, 14] },
@@ -709,6 +718,7 @@ export function* createMisteroAPezzi(suolo, sito, ox, oz, carta) {
   const fra = ([a, b]) => a + rnd() * (b - a);
   const quanti = (r) => Math.round(fra(r));
   const tinte = [], muratura = [], scatole = [];
+  const fini = [];                                   // solo da vicino (THREE.LOD): dettagli piccoli
   let t0 = performance.now();
   const forse = function* () { if (performance.now() - t0 > PEZZO_MS) { yield; t0 = performance.now(); } };
   /** Colore con una variazione per pezzo, così la roccia non è tutta uguale. */
@@ -883,16 +893,35 @@ export function* createMisteroAPezzi(suolo, sito, ox, oz, carta) {
     }
     yield* forse();
     // Rocce spigolose: posate col centro a quota y, ruotate di `ang`, colore del terreno di roccia.
-    const rocciaIn = (c, y, r, o, ang, tinta = pietra) => {
+    // `dove`: tinte (sempre) o fini (solo da vicino); `muschio`: parte delle facce in alto verdi di muschio.
+    const MU = G.muschio;
+    const rocciaIn = (c, y, r, o, ang, tinta = pietra, dove = tinte, muschio = 0) => {
       const g = rocciaSpigolosa(r, rnd, { dettaglio: r > 1 ? 1 : 0, tagli: 8, ...o });
       g.rotateY(ang); g.translate(c[0], y, c[1]);
-      tinte.push({ g, c: varia(tinta.map((v) => v / tonoSpig), 0.08) });    // le rocce spigolose hanno già il loro grigio
+      const k = varia(tinta.map((v) => v / tonoSpig), 0.08);           // le rocce spigolose hanno già il loro grigio
+      if (muschio > 0) muschia(g, k, muschio);
+      dove.push({ g, c: k });
+    };
+    // Muschio: sulle facce rivolte in su (normale oltre MU.su), a caso per `parte`; il colore del vertice si divide per
+    // la tinta del pezzo, così dopo la moltiplicazione di unisciTinte resta il verde del muschio con un po' di scuro.
+    const muschia = (g, k, parte) => {
+      const p = g.attributes.position, col = g.attributes.color;
+      if (!col || g.index) return;
+      for (let i = 0; i + 2 < p.count; i += 3) {
+        const ax = p.getX(i + 1) - p.getX(i), ay = p.getY(i + 1) - p.getY(i), az = p.getZ(i + 1) - p.getZ(i);
+        const bx = p.getX(i + 2) - p.getX(i), by = p.getY(i + 2) - p.getY(i), bz = p.getZ(i + 2) - p.getZ(i);
+        const nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx, l = Math.hypot(nx, ny, nz) || 1;
+        if (Math.abs(ny) / l < MU.su || rnd() > parte) continue;
+        const s = 0.75 + rnd() * 0.4;
+        for (let j = i; j < i + 3; j++) col.setXYZ(j, MU.colore[0] * s / k[0], MU.colore[1] * s / k[1], MU.colore[2] * s / k[2]);
+      }
+      col.needsUpdate = true;
     };
     const angLat = Math.atan2(-lat[1], lat[0]);
     const d0 = 0.35;
     for (const lato of [1, -1]) {                                   // stipiti: massi grandi ai lati dell'arco
       const r = fra(G.stipite), t = lato * (largo / 2 + r * 0.55), c = [su[0] * d0 + lat[0] * t, su[1] * d0 + lat[1] * t];
-      rocciaIn(c, h0 + r * 0.45, r, { sx: 0.75, sy: 1.15, sz: 0.9 }, angLat + (rnd() - 0.5) * 0.6);
+      rocciaIn(c, h0 + r * 0.45, r, { sx: 0.75, sy: 1.15, sz: 0.9 }, angLat + (rnd() - 0.5) * 0.6, pietra, tinte, MU.parte * 0.6);
       scatole.push({ cu: c[0], cv: c[1], au: lat[0], av: lat[1], hl: r * 0.7, hw: r * 0.8 });
     }
     {                                                              // architrave: un masso lungo sull'arco, e a volte un secondo
@@ -905,21 +934,128 @@ export function* createMisteroAPezzi(suolo, sito, ox, oz, carta) {
     }
     yield* forse();
     // Mucchio di massi sopra e ai lati, verso monte; zolle di terra smossa fra i massi.
-    const mucchio = (n, rr, tinta, sy) => {
+    const mucchio = (n, rr, tinta, sy, muschio = 0) => {
       for (let k = 0; k < n; k++) {
         const t = (rnd() - 0.5) * 2 * (largo / 2 + 3), d = d0 + 0.6 + rnd() * 3.6, c = [su[0] * d + lat[0] * t, su[1] * d + lat[1] * t];
         const r = fra(rr), sopraArco = Math.abs(t) < largo / 2 + 0.5 ? h0 + alto + 0.3 + r * sy * 0.8 : -Infinity;   // non dentro la volta
         // Posati sul cumulo (o sul terreno), affondati per un terzo: niente massi sospesi.
-        rocciaIn(c, Math.max(suoloG(...c) + r * sy * 0.3, sopraArco), r, { sx: 1, sy, sz: 0.9 }, rnd() * 6.28, tinta);
+        rocciaIn(c, Math.max(suoloG(...c) + r * sy * 0.3, sopraArco), r, { sx: 1, sy, sz: 0.9 }, rnd() * 6.28, tinta, tinte, muschio);
       }
     };
-    mucchio(quanti(G.mucchio), G.masso, pietra, 0.7);
+    mucchio(quanti(G.mucchio), G.masso, pietra, 0.7, MU.parte);
     mucchio(quanti(G.zolle), G.zolla, pietra.map((v, k) => v * 0.45 + C.terraSmossa[k] * 0.55), 0.32);   // terra smossa: bruna, del colore del posto
     // Ghiaione: sassi davanti, a ventaglio verso valle.
     for (let k = 0, n = quanti(G.sfasciume); k < n; k++) {
       const a = (rnd() - 0.5) * 2.2, d = 1.5 + rnd() * 7, dir = [giu[0] * Math.cos(a) - giu[1] * Math.sin(a), giu[1] * Math.cos(a) + giu[0] * Math.sin(a)];
       const c = [dir[0] * d + lat[0] * (rnd() - 0.5) * 2, dir[1] * d + lat[1] * (rnd() - 0.5) * 2], l = 0.18 + rnd() * 0.5 * (1 - d / 10);
       rocciaIn(c, terreno(...c) + l * 0.15, l, { sx: 1, sy: 0.55, sz: 0.85 }, rnd() * 6.28);
+    }
+    yield* forse();
+    // ─── Da vicino (MISTERI.grotta.vicino): roccia a strati, detriti, radici, ciuffi, muschio, una traccia ───
+    {
+      const S = G.strati, MG = [...C.legno].map((v) => v * 0.55);
+      // Pavimento dell'antro a d m dentro (le fasce), per posare detriti e traccia.
+      const pavA = (d) => {
+        for (let r = 0; r + 1 < fasce.length; r++) {
+          const a = G.fasce[r], b = G.fasce[r + 1];
+          if (d <= b) return fasce[r].pav + (fasce[r + 1].pav - fasce[r].pav) * Math.max(0, (d - a) / (b - a));
+        }
+        return fasce[fasce.length - 1].pav;
+      };
+      // Mezza larghezza dell'arco alla quota y (stessa curva delle fasce: y = h0 + sin(th)^0.75 · alto).
+      const aperto = (y) => {
+        const q = (y - h0) / alto;
+        if (q >= 1) return 0;
+        const sn = Math.pow(Math.max(0, q), 4 / 3);
+        return largo / 2 * Math.sqrt(1 - sn * sn) * 1.12 + 0.12;           // con il rumore dell'arco e un margine
+      };
+      // Roccia a strati: corsi di lastre orizzontali sul fronte, ai lati dell'arco e sopra; ogni corso esce un po' di
+      // più o di meno (cengie) e ha il suo tono, così si leggono gli strati della montagna.
+      let y = h0 - 0.25, corso = 0;
+      while (y < h0 + alto + S.sopra) {
+        const sp = fra(S.spesso), ym = y + sp / 2, tono = corso % 2 ? S.toni[0] : S.toni[1];
+        const tinta = pietra.map((v, k) => v * tono * (k === 0 ? 1.02 : 1));
+        const w = y > h0 + alto + 0.25 ? 0 : aperto(y);
+        const esce = fra(S.esce), lati = w > 0 ? [1, -1] : [0];
+        for (const lato of lati) {
+          let t = lato ? w : -(largo / 2 + 1.2 + rnd());
+          const fine = lato ? w + 1.6 + rnd() * 1.4 - corso * 0.08 : -t;
+          for (let k = 0, n = lato ? quanti(S.lastre) : 9; k < n && t < fine; k++) {
+            const L = fra(S.lastra), tc = t + L / 2, d = d0 - 0.05 + esce + (rnd() - 0.5) * 0.2;
+            const c = [su[0] * d + lat[0] * (lato || 1) * tc, su[1] * d + lat[1] * (lato || 1) * tc];
+            rocciaIn(c, ym, L / 2, { sx: 1, sy: sp / L * 1.1, sz: 0.7 + rnd() * 0.3, profondita: [0.7, 0.92] },
+              angLat + (rnd() - 0.5) * 0.12, tinta, fini, corso > 0 ? G.muschio.parte * 0.5 : 0);
+            t += L * (0.82 + rnd() * 0.12);
+          }
+        }
+        y += sp * 0.92;
+        corso++;
+        yield* forse();
+      }
+      // Detriti: sassi e scaglie nel primo tratto dell'antro e sulla soglia.
+      for (let k = 0, n = quanti(G.detriti); k < n; k++) {
+        const d = -1 + rnd() * 4, t = (rnd() - 0.5) * largo * 0.75, c = [su[0] * d + lat[0] * t, su[1] * d + lat[1] * t];
+        const l = 0.1 + rnd() * 0.28, base = d > 0.2 ? pavA(d) : terreno(...c);
+        rocciaIn(c, base + l * 0.2, l, { sx: 1, sy: 0.5, sz: 0.8 }, rnd() * 6.28, pietra, fini, d < 0.5 ? 0.4 : 0);
+      }
+      // Radici che pendono dal ciglio sopra l'arco: tubi sottili storti, scuri.
+      const ciglio = h0 + alto + 0.35;
+      for (let k = 0, n = quanti(G.radici); k < n; k++) {
+        const t = (rnd() - 0.5) * (largo + 1.4), L = fra(G.radice), g = new THREE.CylinderGeometry(0.035, 0.008, L, 4, 3, true);
+        const p = g.attributes.position, fase = rnd() * 6.28, curva = 0.08 + rnd() * 0.12;
+        for (let i = 0; i < p.count; i++) {
+          const q = 0.5 - p.getY(i) / L;                                          // 0 in cima, 1 in fondo
+          p.setX(i, p.getX(i) + Math.sin(q * 3 + fase) * curva * q);
+          p.setZ(i, p.getZ(i) - q * q * 0.15);
+        }
+        g.rotateY(Math.atan2(su[0], su[1]));
+        const yc = Math.max(ciglio, aperto(ciglio) > Math.abs(t) ? ciglio : h0 + alto * 0.85);
+        g.translate(su[0] * (d0 - 0.2) + lat[0] * t, yc - L / 2 + 0.1, su[1] * (d0 - 0.2) + lat[1] * t);
+        fini.push({ g, c: varia(MG, 0.2) });
+      }
+      // Ciuffi d'erba e felci sulle cengie in alto e sul ciglio.
+      for (let k = 0, n = quanti(G.ciuffi); k < n; k++) {
+        const t = (rnd() - 0.5) * (largo + 3), d = d0 + 0.2 + rnd() * 0.5, c = [su[0] * d + lat[0] * t, su[1] * d + lat[1] * t];
+        const yc = Math.max(suoloG(...c), Math.abs(t) < largo / 2 + 0.3 ? ciglio + 0.25 : h0) ;
+        for (let f = 0; f < 4; f++) {
+          const g = new THREE.ConeGeometry(0.05, 0.35 + rnd() * 0.3, 3, 1, true), a = f * 1.6 + rnd();
+          g.translate(0, 0.2, 0); g.rotateZ(0.35 + rnd() * 0.3); g.rotateY(a);
+          g.translate(c[0], yc, c[1]);
+          fini.push({ g, c: varia(C.erba, 0.15) });
+        }
+      }
+      // Una traccia: fuoco spento sotto la volta (cerchio di sassi, cenere, tizzoni) o ossa d'animale.
+      const dT = 0.8 + rnd() * 0.6, tT = (rnd() - 0.5) * largo * 0.25, cT0 = [su[0] * dT + lat[0] * tT, su[1] * dT + lat[1] * tT], hT = pavA(dT);
+      if (rnd() < G.fuoco) {
+        const cen = new THREE.CylinderGeometry(0.38, 0.42, 0.04, 9);
+        cen.translate(cT0[0], hT + 0.01, cT0[1]);
+        fini.push({ g: cen, c: [0.16, 0.15, 0.14] });
+        for (let k = 0; k < 9; k++) {
+          const a = k / 9 * 6.283 + rnd() * 0.3, c = [cT0[0] + Math.cos(a) * 0.5, cT0[1] + Math.sin(a) * 0.5];
+          rocciaIn(c, hT + 0.05, 0.11 + rnd() * 0.05, { sx: 1, sy: 0.7, sz: 0.9 }, rnd() * 6.28, pietra.map((v) => v * 0.7), fini);
+        }
+        for (let k = 0; k < 3; k++) {
+          const g = new THREE.BoxGeometry(0.07, 0.07, 0.6 + rnd() * 0.25);
+          g.rotateX((rnd() - 0.5) * 0.3); g.rotateY(k * 2.1 + rnd() * 0.5);
+          g.translate(cT0[0], hT + 0.06 + k * 0.03, cT0[1]);
+          fini.push({ g, c: [0.07, 0.06, 0.05] });
+        }
+      } else {
+        const osso = [0.74, 0.7, 0.6];
+        for (let k = 0; k < 5; k++) {
+          const L = 0.18 + rnd() * 0.25, g = new THREE.CylinderGeometry(0.018, 0.022, L, 4);
+          g.rotateZ(Math.PI / 2); g.rotateY(rnd() * 6.28);
+          g.translate(cT0[0] + (rnd() - 0.5) * 0.9, hT + 0.03, cT0[1] + (rnd() - 0.5) * 0.9);
+          fini.push({ g, c: varia(osso, 0.08) });
+        }
+        const cr = new THREE.IcosahedronGeometry(0.09, 0);
+        cr.scale(1, 0.75, 1.35); cr.rotateY(rnd() * 6.28);
+        cr.translate(cT0[0] + (rnd() - 0.5) * 0.5, hT + 0.06, cT0[1] + (rnd() - 0.5) * 0.5);
+        fini.push({ g: cr, c: osso });
+        const tana = new THREE.CylinderGeometry(0.55, 0.65, 0.03, 8);          // terra raspata, un giaciglio
+        tana.scale(1, 1, 0.75); tana.translate(cT0[0], hT + 0.005, cT0[1]);
+        fini.push({ g: tana, c: C.terraSmossa.map((v) => v * 0.9) });
+      }
     }
     // Ostacoli: il mucchio e i fianchi; nell'antro si entra di un metro.
     { // il mucchio e il cumulo sopra la volta, fino al fondo dell'antro
@@ -1035,15 +1171,32 @@ export function* createMisteroAPezzi(suolo, sito, ox, oz, carta) {
   object.updateMatrixWorld(true);
   const solidi = [];
   const misure = { case: 0, edifici: 0, chiamate: 0, triangoli: 0 };
+  // Con i dettagli da vicino (grotta): THREE.LOD con la forma intera entro MISTERI.grotta.vicino m e quella di prima
+  // oltre; stessa chiamata, un solo livello visibile. Il LOD sta alla quota del luogo (la distanza è dal suo punto).
+  const geoV = fini.length ? unisciTinte([...tinte, ...fini]) : null;
   const geoT = unisciTinte(tinte);
   if (geoT) {
     const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     const mesh = new THREE.Mesh(geoT, m);
     mesh.name = `${object.name}-roccia`;
-    object.add(mesh);
-    solidi.push(mesh);
+    if (geoV) {
+      const hC = terreno(0, 0), lod = new THREE.LOD();
+      lod.name = `${object.name}-lod`;
+      lod.position.y = hC;
+      geoV.translate(0, -hC, 0); geoT.translate(0, -hC, 0);
+      const vicina = new THREE.Mesh(geoV, m);
+      vicina.name = `${object.name}-roccia-vicina`;
+      lod.addLevel(vicina, 0);
+      lod.addLevel(mesh, M.grotta.vicino);
+      object.add(lod);
+      misure.triangoliLontano = geoT.attributes.position.count / 3;
+      misure.triangoli += geoV.attributes.position.count / 3;
+    } else {
+      object.add(mesh);
+      misure.triangoli += geoT.attributes.position.count / 3;
+    }
+    solidi.push(mesh);                               // per la camera basta la forma semplice
     misure.chiamate++;
-    misure.triangoli += geoT.attributes.position.count / 3;
   }
   const geoM = unisci(muratura);
   if (geoM) {

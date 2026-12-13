@@ -462,10 +462,11 @@ export const VEGETAZIONE = {
   // a [1], niente oltre [2]), piede dei terrapieni e delle mura (`piede`, stessi m oltre la scarpata), rive (`riva`:
   // celle di 7,8 m dall'acqua), margini del bosco e radure (`margine`: bosco attorno), anello sotto gli alberi isolati
   // (`albero`: m dal tronco per scala dell'albero, con bosco attorno sotto `isolato`). Sui pendii (`pendio`, gradi)
-  // meno erba e più ciottoli (terra nuda e sassi), ciottoli anche sul bordo delle strade (`sentiero`, m).
+  // meno erba, niente dai 30° (stessa soglia di PENDII_NUDI in terrain.js: lì il suolo è terra nuda e sassosa), e più
+  // ciottoli; ciottoli anche sul bordo delle strade (`sentiero`, m).
   macchie: { sparsa: 0.1, scala: 9, soglia: [0.25, 0.5], fitta: 2.4, strada: [0.2, 1.6, 3.2], piede: [0, 1.5, 3],
     riva: [0.8, 1.8], margine: [0.12, 0.3, 0.5, 0.75], albero: [0.8, 3.2, 4.5], isolato: 0.3, fascia: 2.2,
-    pendio: [16, 30], pendioErba: 0.75, ciottoliPendio: 1.5, sentiero: [0.6, 1.6], ciottoliSentiero: 1.2 },
+    pendio: [16, 30], pendioErba: 1, ciottoliPendio: 1.5, sentiero: [0.6, 1.6], ciottoliSentiero: 1.2 },
   // Oggetti minuti a terra (prova del suolo, `&suolo=prova`, vegetazione3d.js): una cella ogni `passo` m, forma scelta
   // dal posto: sassolini ovunque (di più sui sassosi e sulle strade), zolle nei prati e soprattutto nei campi, rametti e
   // foglie secche nel bosco. Probabilità per cella; tutte moltiplicate per macchie di `macchia` m (0,2–1,8), così la
