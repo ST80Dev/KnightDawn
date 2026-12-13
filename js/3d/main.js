@@ -239,7 +239,8 @@ function applicaRilievo(acceso, radice = scene) {
 // (non a ogni render del profilatore) e solo di giorno. &ombre=no le spegne per il confronto.
 // `ogni`: la mappa si ridisegna un fotogramma ogni `ogni` (a 60 FPS le ombre di chi si muove a 30 al secondo; il
 // quadrato si sposta solo insieme alla mappa, così ombra e oggetti restano allineati).
-const OMBRE_SOLE = { lato: 70, distanza: 300, vegetazioneFino: 40, bias: -0.0004, normalBias: 0.06, ogni: 3 };
+const OMBRE_SOLE = { lato: 70, distanza: 300, vegetazioneFino: 40, bias: -0.0004, normalBias: 0.06, ogni: 3,
+  sfuma: [0.03, 0.14] };   // y del sole (≈ 1,7° → 8°): le ombre vere da 0 a piene (dissolvenza all'alba e al tramonto)
 let _fotoOmbre = 0;
 const OMBRE_VIETATE = PARAMETRI.get('ombre') === 'no';
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -298,10 +299,7 @@ function aggiornaCielo() {
   const luceRiflessa = (0.2 + 0.8 * giorno) * (1 + (CICLO.riempimento.riflessa - 1) * cieloScena.pienoGiorno);
   impostaOmbraPietre(cieloScena.pienoGiorno, CICLO.riempimento.ombra);
   for (const e of emissivi) e.m.emissive.copy(e.base).multiplyScalar(luceRiflessa);
-  const ombra = knight && knight.object.getObjectByName('ombra-cavaliere');
-  if (ombra) ombra.material.opacity = 0.35 + 0.65 * giorno;
-  const ombraCavallo = cavallo && cavallo.object.getObjectByName('ombra-cavallo');
-  if (ombraCavallo) ombraCavallo.material.opacity = 0.35 + 0.65 * giorno;
+  // Opacità delle ombre a disco di cavaliere e cavallo: aggiornaOmbreSole, a ogni fotogramma.
 }
 
 // ─── HUD ────────────────────────────────────────────────────────────────
@@ -517,8 +515,9 @@ function nuovaPartitaDati(m, nome, usanze = m === 'storia', arco = 'sandbox') {
   Save.ripresaDiProva = false;
   Knight.init(nome || nomeCasuale());
   Calendar.init();
-  // ?visita&ora=H (prove): la visita comincia all'ora H del primo giorno invece che a Prima.
-  const oraVisita = VISITA ? Number(PARAMETRI.get('ora')) : NaN;
+  // ?visita&ora=H (prove): la visita comincia all'ora H del primo giorno invece che a Prima (e la luce resta ferma lì).
+  // ?visita&dalle=H: comincia all'ora H e il tempo scorre (per guardare l'alba e il tramonto che passano).
+  const oraVisita = VISITA ? Number(PARAMETRI.get('ora') ?? PARAMETRI.get('dalle')) : NaN;
   if (Number.isFinite(oraVisita)) {
     Calendar.avanzaFrazione(((oraVisita - CALENDAR.ORA_INIZIO_GIORNO) % 24 + 24) % 24 * CALENDAR.PASSI_PER_GIORNO / 24);
   }
@@ -7139,12 +7138,25 @@ const _ombraT = new THREE.Vector3(), _ombraX = new THREE.Vector3(), _ombraY = ne
 /** Prima del disegno: quadrato dell'ombra sul cavaliere (agganciato ai texel) e mappa da ridisegnare, solo di giorno. */
 function aggiornaOmbreSole(now) {
   const uni = terrain?.mesh?.material?.userData?.uniformi?.uOmbraVera;
-  const d = cieloScena.direzioneSole, giorno = sole.intensity > 0.02 && d.y > 0.03;
-  if (!renderer.shadowMap.enabled || !knight || !giorno) {
-    if (uni) uni.value.z = 0;
-    for (const o of [knight?.object.getObjectByName('ombra-cavaliere'), cavallo?.object.getObjectByName('ombra-cavallo')]) if (o) o.visible = true;
-    return;
+  const d = cieloScena.direzioneSole, giorno = sole.intensity > 0.02 && d.y > OMBRE_SOLE.sfuma[0];
+  // Forza delle ombre vere: sale e scende col sole basso (OMBRE_SOLE.sfuma), così all'alba e al tramonto non scattano
+  // tutte insieme; con lei sfumano al contrario le ombre finte della vegetazione e quelle a disco di cavaliere e cavallo.
+  const forza = renderer.shadowMap.enabled && knight && giorno ? smoothstepOmbre(d.y) : 0;
+  sole.shadow.intensity = forza;
+  if (uni) uni.value.w = forza;
+  // La luce guarda il suo bersaglio (vicino al cavaliere, spostato qui sotto): la sua posizione va rimessa dietro al
+  // bersaglio a ogni fotogramma, anche quando la mappa non si ridisegna. cielo.js la mette a 1000 m dall'origine: con il
+  // bersaglio lontano dall'origine la direzione del sole cambiava di colpo quando le ombre si fermavano al crepuscolo
+  // (segnalato dall'utente il 13/12/2026: muri e piani degli edifici che «si rigenerano» all'alba e a Vespri).
+  sole.position.copy(sole.target.position).addScaledVector(d, OMBRE_SOLE.distanza);
+  sole.updateMatrixWorld();
+  const disco = (0.35 + 0.65 * _luceGiorno) * (1 - forza);
+  for (const o of [knight?.object.getObjectByName('ombra-cavaliere'), cavallo?.object.getObjectByName('ombra-cavallo')]) {
+    if (!o) continue;
+    o.material.opacity = disco;
+    o.visible = disco > 0.005;
   }
+  if (forza <= 0) return;
   segnaOmbre(now);
   if (++_fotoOmbre % OMBRE_SOLE.ogni !== 0) return;
   const k = knight.stato, texel = OMBRE_SOLE.lato / sole.shadow.mapSize.x;
@@ -7160,10 +7172,10 @@ function aggiornaOmbreSole(now) {
   sole.target.updateMatrixWorld();
   sole.updateMatrixWorld();
   renderer.shadowMap.needsUpdate = true;
-  if (uni) uni.value.set(k.x, k.z, OMBRE_SOLE.lato * 0.45);
-  // Le ombre finte di cavaliere e cavallo: dentro il quadrato le fa il sole.
-  for (const o of [knight.object.getObjectByName('ombra-cavaliere'), cavallo?.object.getObjectByName('ombra-cavallo')]) if (o) o.visible = false;
+  if (uni) uni.value.set(k.x, k.z, OMBRE_SOLE.lato * 0.45, forza);
 }
+/** 0 → 1 con l'altezza del sole (componente y della direzione) tra OMBRE_SOLE.sfuma[0] e [1]. */
+function smoothstepOmbre(y) { return THREE.MathUtils.smoothstep(y, OMBRE_SOLE.sfuma[0], OMBRE_SOLE.sfuma[1]); }
 
 function gruppoDi(o) {
   const nome = o.name || '';
@@ -7582,12 +7594,17 @@ const partiCPU = {};
 // oltre SCATTI.intervallo ms dal precedente, o con più di SCATTI.cpu ms di processore, con le parti più pesanti di
 // questo fotogramma (partiCPU). Gli ultimi SCATTI.quanti nel pannello F3 e in kd.scatti. Se il processore è basso, lo
 // scatto è fuori dal codice del gioco (raccolta della memoria, scheda video, il browser).
-const SCATTI = { intervallo: 45, cpu: 25, quanti: 8 };
+// Soglia relativa: un fotogramma lungo almeno «volte» il solito (media mobile) e oltre «minimo» ms, o processore oltre «cpu».
+const SCATTI = { volte: 1.7, minimo: 25, cpu: 12, quanti: 12, media: 0.05 };
+let _dtSolito = 16.7;
 const scatti = [];
 let _ultimoScatto = null;
 function registraScatto(now, dtReale, t0) {
   const cpu = performance.now() - t0, intervallo = dtReale * 1000;
-  if (intervallo < SCATTI.intervallo && cpu < SCATTI.cpu) return;
+  const soglia = Math.max(SCATTI.minimo, SCATTI.volte * _dtSolito);
+  // La media impara poco dagli scatti (così un ritmo stabile più lento, es. 30 FPS, diventa «il solito» in qualche secondo)
+  _dtSolito += (Math.min(intervallo, 200) - _dtSolito) * (intervallo < soglia ? SCATTI.media : SCATTI.media / 10);
+  if (intervallo < soglia && cpu < SCATTI.cpu) return;
   if (!knight || caricamento && !caricamento.hidden) return;   // il caricamento non conta
   const parti = Object.entries(partiCPU).filter(([, ms]) => ms >= 1).sort((a, b) => b[1] - a[1]).slice(0, 4)
     .map(([k, ms]) => `${k} ${ms.toFixed(0)}`);
@@ -7600,12 +7617,14 @@ function registraScatto(now, dtReale, t0) {
     if (geometrie !== u.geometrie) parti.push(`geometrie ${geometrie - u.geometrie > 0 ? '+' : ''}${geometrie - u.geometrie}`);
   }
   _ultimoScatto = { programmi, texture, geometrie };
-  scatti.push({ t: now / 1000, intervallo, cpu, parti });
+  scatti.push({ t: now / 1000, intervallo, cpu, parti, solito: _dtSolito });
   if (scatti.length > SCATTI.quanti) scatti.shift();
 }
 function righeScatti() {
-  if (!scatti.length) return '\nscatti: nessuno';
-  return `\nscatti (fotogramma oltre ${SCATTI.intervallo} ms o processore oltre ${SCATTI.cpu} ms), secondo · intervallo · processore · parti:`
+  const adesso = (performance.now() / 1000).toFixed(0), soglia = Math.max(SCATTI.minimo, SCATTI.volte * _dtSolito).toFixed(0);
+  if (!scatti.length) return `\nscatti: nessuno (adesso ${adesso} s, soglia ${soglia} ms)`;
+  return `\nscatti (adesso ${adesso} s; fotogramma oltre ${soglia} ms, il solito ${_dtSolito.toFixed(0)}, o processore oltre ${SCATTI.cpu} ms),`
+    + ' secondo · intervallo · processore · parti:'
     + scatti.map((s, i) => `\n  ${s.t.toFixed(1)} s${i ? ` (+${(s.t - scatti[i - 1].t).toFixed(1)})` : ''} · ${s.intervallo.toFixed(0)} ms`
       + ` · ${s.cpu.toFixed(0)} ms · ${s.parti.join(', ') || '—'}`).join('');
 }
@@ -7722,6 +7741,7 @@ function frame(now) {
     tt = segna('camera', tt);
   }
   aggiornaCortili(performance.now() / 1000, camera);   // animali dei villaggi: tempo del movimento, vista entro 150 m
+  tt = segna('cortili', tt);
   if (vegetazione && vegetazioneVisibile) {
     vegetazione.aggiorna(camera.position.x, camera.position.z, cieloScena.direzioneSole, _luceGiorno, camera.getWorldDirection(_sguardoVeg));
     tt = segna('vegetazione: aggiorna', tt);
@@ -7735,8 +7755,11 @@ function frame(now) {
   qualita.aggiorna(dtReale, !!percorso || provaPrestazioni !== 0);
   infoFrame.msLogica = performance.now() - t0;
   const modoDisegno = percorso ? percorso.modo : provaPrestazioni === 1 ? 'gruppi' : 'normale';
+  tt = segna('qualità', tt);
   preparaGeometrie();
+  tt = segna('geometrie sulla scheda', tt);
   aggiornaOmbreSole(now);
+  tt = segna('ombre del sole', tt);
   const r = profilatore.disegna(scene, camera, modoDisegno, gruppoDi);
   infoFrame.calls = r.calls;
   infoFrame.triangles = r.triangles;
