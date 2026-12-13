@@ -239,7 +239,7 @@ function applicaRilievo(acceso, radice = scene) {
 // (non a ogni render del profilatore) e solo di giorno. &ombre=no le spegne per il confronto.
 // `ogni`: la mappa si ridisegna un fotogramma ogni `ogni` (a 60 FPS le ombre di chi si muove a 30 al secondo; il
 // quadrato si sposta solo insieme alla mappa, così ombra e oggetti restano allineati).
-const OMBRE_SOLE = { lato: 70, distanza: 300, vegetazioneFino: 40, bias: -0.0004, normalBias: 0.06, ogni: 2 };
+const OMBRE_SOLE = { lato: 70, distanza: 300, vegetazioneFino: 40, bias: -0.0004, normalBias: 0.06, ogni: 3 };
 let _fotoOmbre = 0;
 const OMBRE_VIETATE = PARAMETRI.get('ombre') === 'no';
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -7079,7 +7079,8 @@ function segnaOmbre(now) {
   for (const r of rocche) segna(r.object, true);
   for (const v of villaggi) segna(v.object, true);
   segna(campagna?.object, true); segna(castle?.object, true);
-  segna(abitanti?.object); segna(carri?.object); segna(cavallo?.object); segna(knight?.object); segna(compagni3d.object);
+  // Le persone di rocche e borghi non proiettano (13/12/2026: un terzo della mappa nel borgo); il seguito sì.
+  segna(carri?.object); segna(cavallo?.object); segna(knight?.object); segna(compagni3d.object);
   vegetazione?.oggetto?.traverse((o) => {
     if (!o.isMesh || _segnatiOmbra.has(o)) return;
     _segnatiOmbra.add(o);

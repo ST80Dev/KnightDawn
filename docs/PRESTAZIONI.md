@@ -600,8 +600,8 @@ misura GPU dell'utente con il nuovo punto diventa il riferimento.
 Richiesta dell'utente (dopo il tone mapping): ombre proiettate vere, solo vicino al cavaliere. `main.js`, `OMBRE_SOLE`:
 shadow map del sole (PCF) su un quadrato di 70 m che segue il cavaliere, agganciato alla griglia dei suoi texel;
 mappa da 1024 nella qualità media, 2048 nell'alta, spenta nella bassa (`PRESET_QUALITA.ombre`); si ridisegna una volta
-ogni 2 fotogrammi e solo di giorno. Proiettano edifici, alberi e arbusti ai livelli fino a 40 m, persone, cavallo,
-cavaliere, carri e seguito; ricevono terreno ed edifici. Dentro il quadrato le ombre finte della vegetazione sul terreno
+ogni 3 fotogrammi e solo di giorno. Proiettano edifici, alberi e arbusti ai livelli fino a 40 m, cavallo,
+cavaliere, carri e seguito (le persone di rocche e borghi no); ricevono terreno ed edifici. Dentro il quadrato le ombre finte della vegetazione sul terreno
 sfumano via (`uOmbraVera`, terrain.js) e le ombre a disco di cavaliere e cavallo si nascondono. `&ombre=no` le spegne
 per il confronto. Il profilatore per gruppi (F4, secondo giro del percorso) disegna la mappa solo con il primo gruppo:
 lì il costo delle ombre non si legge, si legge nel giro normale.
@@ -619,3 +619,6 @@ Nel borgo, con la mappa ferma (solo ricevere): 144. Quindi disegno della mappa ~
 fotogrammi alterni ~+27 %. La mappa costa per gli edifici (uniti per materiale su tutto il borgo: entrano interi anche
 fuori dal quadrato) e per le persone (istanze di tutto il borgo). Riduzioni possibili, da decidere con la misura GPU:
 persone senza ombra (−1/3 della mappa nel borgo), aggiornamento ogni 3 fotogrammi, mappa 1024 anche nell'alta.
+Applicate il 13/12/2026 (cardine) le prime due: persone senza ombra e mappa ogni 3 fotogrammi. Nel borgo i triangoli
+della mappa scendono da ~259 a ~182 mila (−30 %); con un disegno ogni 3 invece di 2 la mappa costa in media circa la
+metà di prima per fotogramma (stima: i ms di swiftshader di questa misura oscillavano troppo). La ricezione non cambia.
