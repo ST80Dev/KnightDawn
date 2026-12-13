@@ -6400,7 +6400,7 @@ function dentroPoligonoMondo(P, x, z) {
 /** La pianta di un luogo (m del mondo) dai suoi pezzi 3D: cinte, torri, porte, vie, rampe, piazza, edifici nominati. */
 function costruisciPianta(id, pezzi) {
   const cx = scenaAttuale.cx, cz = scenaAttuale.cz, luogo = pezzi[0].luogo;
-  const out = { chiave: `${carta.seme}:${id}`, id, luogo, cinte: [], torri: [], porte: [], vie: [], rampe: [], piazza: null, edifici: [] };
+  const out = { chiave: `${carta.seme}:${id}`, id, luogo, cinte: [], torri: [], porte: [], vie: [], vicoli: [], rampe: [], piazza: null, edifici: [] };
   for (const r of pezzi) {
     if (r.tipo === 'monastero') {                 // muro di cinta basso, senza torri; dentro, gli edifici
       const P = r.luogo.piani[0].poligono, Pt = r.luogo.porta;
@@ -6416,13 +6416,27 @@ function costruisciPianta(id, pezzi) {
       const [x, z] = L(r.porta.u, r.porta.v), [x2, z2] = L(r.porta.u + r.porta.nu, r.porta.v + r.porta.nv);
       out.porte.push({ x, z, nx: x2 - x, nz: z2 - z, rocca });
     }
-    for (const st of r.strade ?? []) if (st.tipo !== 'vicolo' && st.punti?.length > 1) out.vie.push(st.punti.map(([u, v]) => L(u, v)));
+    // Tutte le strade del borgo (segnalato dall'utente, 13/12/2026: se ne vedevano solo alcune): via, anello e vicoli
+    // (questi più sottili).
+    for (const st of r.strade ?? []) if (st.punti?.length > 1) (st.tipo === 'vicolo' ? out.vicoli : out.vie).push(st.punti.map(([u, v]) => L(u, v)));
     if (r.accesso?.length > 1) out.rampe.push(r.accesso.map(([u, v]) => L(u, v)));
     if (r.piazza) out.piazza = { x: cx + r.piazza.x, z: cz + r.piazza.z, r: r.piazza.r };
     aggiungiEdifici(out, r, cx, cz);
   }
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
   for (const c of out.cinte) for (const [x, z] of c.punti) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  // Le strade del mondo che passano dentro le mura (fino alla porta e oltre): i tratti dentro una cinta, come vie.
+  if (carta.strade && Number.isFinite(x0)) {
+    const dentro = (x, z) => out.cinte.some((c) => dentroPoligonoMondo(c.punti, x, z));
+    for (const f of percorsiStrade(carta, x0, z0, x1, z1)) {
+      let tratto = null;
+      for (let i = 0; i < f.x.length; i++) {
+        if (dentro(f.x[i], f.z[i])) { (tratto ??= i > 0 ? [[f.x[i - 1], f.z[i - 1]]] : []).push([f.x[i], f.z[i]]); continue; }
+        if (tratto) { tratto.push([f.x[i], f.z[i]]); if (tratto.length > 1) out.vie.push(tratto); tratto = null; }
+      }
+      if (tratto?.length > 1) out.vie.push(tratto);
+    }
+  }
   for (const r of out.rampe) for (const [x, z] of r) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
   out.bbox = { x0, z0, x1, z1 };
   return out;
