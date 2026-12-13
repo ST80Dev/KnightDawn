@@ -469,7 +469,7 @@ export function materialeSuolo(cx, cz, mezzo = 1e9) {
     uOmbreForza: { value: new THREE.Vector2(0, 0) },
     // Ombre vere del sole (main.js, OMBRE_SOLE): centro (x, z locali del blocco) e raggio (m) dell'area con la shadow
     // map; lì le ombre finte della vegetazione sfumano via (le fanno gli alberi veri). Raggio 0: ombre vere spente.
-    uOmbraVera: { value: new THREE.Vector3(0, 0, 0) },
+    uOmbraVera: { value: new THREE.Vector4(0, 0, 0, 0) },   // centro x, z e raggio delle ombre vere; w = loro forza (main.js)
     // Prestazioni (docs/PRESTAZIONI.md, passo 3): colore del blocco «cotto» in una texture al caricamento (cuociSuolo).
     uCotto: { value: TEXTURE_NERA },
     // Campi coltivati (vegetazione.js, PARCELLE): permutazione condivisa. La maschera è la terza componente di aSuolo,
@@ -524,7 +524,7 @@ uniform sampler2D uOmbre;
 uniform sampler2D uPiede;
 uniform sampler2D uContatto;
 uniform vec2 uOmbreForza;
-uniform vec3 uOmbraVera;
+uniform vec4 uOmbraVera;
 uniform sampler2D uCotto;
 varying vec3 vBase;
 varying vec4 vStrati;
@@ -662,7 +662,7 @@ float sogliaSuolo(float x) {
       vec2 uvO = dB / (2.0 * uMezzo) + 0.5;
       if (uvO.x > 0.0 && uvO.y > 0.0 && uvO.x < 1.0 && uvO.y < 1.0) {
         float om = texture2D(uOmbre, uvO).r * uOmbreForza.x;
-        if (uOmbraVera.z > 0.0) om *= smoothstep(0.8 * uOmbraVera.z, uOmbraVera.z, length(dB - uOmbraVera.xy));
+        if (uOmbraVera.w > 0.0) om *= mix(1.0, smoothstep(0.8 * uOmbraVera.z, uOmbraVera.z, length(dB - uOmbraVera.xy)), uOmbraVera.w);
         float pi = texture2D(uPiede, uvO).r * uOmbreForza.y;
         c *= 1.0 - max(om, pi);
       }
@@ -942,7 +942,7 @@ ${ottaveGLSL(SUOLO.venature, 'venature')}
       vec2 uvO = dB / (2.0 * uMezzo) + 0.5;
       if (uvO.x > 0.0 && uvO.y > 0.0 && uvO.x < 1.0 && uvO.y < 1.0) {
         float om = texture2D(uOmbre, uvO).r * uOmbreForza.x;
-        if (uOmbraVera.z > 0.0) om *= smoothstep(0.8 * uOmbraVera.z, uOmbraVera.z, length(dB - uOmbraVera.xy));
+        if (uOmbraVera.w > 0.0) om *= mix(1.0, smoothstep(0.8 * uOmbraVera.z, uOmbraVera.z, length(dB - uOmbraVera.xy)), uOmbraVera.w);
         float pi = texture2D(uPiede, uvO).r * uOmbreForza.y;
         c *= 1.0 - max(om, pi);
       }
