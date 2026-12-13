@@ -6987,3 +6987,13 @@ e la bocca nera del pozzo «altrove, a 1 m da terra».
 - 13/12/2026 (segnalato dall'utente: «Parti» non si riconosceva fra le scelte): le due vie in cima (un clic sceglie e
   basta), sotto un pulsante pieno rosso «Parti per le strade» / «Parti per i campi» (o «Parti» con una sola via);
   Invio lo sceglie (`primaria` nelle scelte della Carta del cronista, `interfaccia.js`).
+
+## Fiumi nel terreno visto da lontano (13/12/2026) — fatto, da provare
+
+Richiesta dell'utente: da un'altura, ciò che si vede oltre i 15 km (laghi, mare, fiumi, montagne) deve uscire dalla nebbia
+della Carta, anche non preciso. Mare, laghi e rilievo c'erano già nei colori dello scorto (celle da 1 km) e la vista arriva
+a 30 km (#608). Mancavano i fiumi: ora quelli con bacino da 150 km² in su (`SCORTO.fiume` × soglia) si disegnano nelle
+celle scorte e non ancora conosciute (500 m, azzurro `SCORTO.coloreFiume`), poi la sfumatura li ammorbidisce. Vale per Carta
+e minimappa (stessa immagine, `immagineScorto`).
+- Browser, seme 570549, vetta a 79500,52500 (di giorno): 7916 celle scorte (1979 km²), 221 celle di fiume (55 km²); immagine
+  rifatta in 15 ms, una volta per vista. Nessun errore.

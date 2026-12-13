@@ -169,7 +169,9 @@ export function disegnaPercorso(ctx, punti, P, dpr) {
 // Sopra la nebbia, dove la Conoscenza segna «scorto» (celle di 500 m) e il punto non è già conosciuto: i colori del
 // paesaggio a grandi linee (una cella della Carta, 1 km, per colore), velati di pergamena; ingranditi sfumati, così non
 // si leggono strade, rilievo fine né luoghi. Un'immagine di ws × hs pixel, rifatta quando cambia la Conoscenza.
-const SCORTO = { velo: [176, 144, 80], mescola: 0.35, alfa: 150 };
+// Fiumi (richiesta dell'utente, 13/12/2026: da un'altura i fiumi visti lontano devono apparire, anche non precisi): quelli
+// con bacino da `fiume` volte la soglia in su, a celle da 500 m nel colore `coloreFiume`; poi la sfumatura li ammorbidisce.
+const SCORTO = { velo: [176, 144, 80], mescola: 0.35, alfa: 150, fiume: 1, coloreFiume: [62, 104, 148], alfaFiume: 200 };
 export function immagineScorto(carta, k) {
   if (!k?.scorto || !carta) return null;
   const c = carta._scorto;
@@ -191,6 +193,26 @@ export function immagineScorto(carta, k) {
       for (let t = 0; t < 3; t++) d[p + t] = P[o + t] * (1 - S.mescola) + S.velo[t] * S.mescola;
       d[p + 3] = S.alfa;
       alcuno = true;
+    }
+  }
+  // I fiumi grandi sopra lo scorto: un punto ogni ~250 m lungo il tracciato, nelle celle scorte e non ancora conosciute.
+  const soglia = S.fiume * (carta.sogliaFiume ?? Infinity), passoCelle = 250 / carta.cella;
+  for (const f of carta.fiumi ?? []) {
+    for (let i = 4; i < f.length; i += 4) {
+      if (f[i + 2] < soglia) continue;
+      const x0 = f[i - 4], y0 = f[i - 3], x1 = f[i], y1 = f[i + 1];
+      const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / passoCelle));
+      for (let t = 0; t <= n; t++) {
+        const x = (x0 + (x1 - x0) * t / n) * carta.cella, z = (y0 + (y1 - y0) * t / n) * carta.cella;
+        const i_ = Math.floor(x / C), j_ = Math.floor(z / C);
+        if (i_ < 0 || j_ < 0 || i_ >= ws || j_ >= hs) continue;
+        const q = j_ * ws + i_;
+        if (!k.scorto[q] || k.livello(x, z) >= 1) continue;
+        const p = q * 4;
+        for (let u = 0; u < 3; u++) d[p + u] = S.coloreFiume[u];
+        d[p + 3] = S.alfaFiume;
+        alcuno = true;
+      }
     }
   }
   g.putImageData(img, 0, 0);
