@@ -277,7 +277,8 @@ export function* createPassiAPezzi(suolo, luoghi, cx, cz, carta) {
         kit.aggiungi('legno', asta(P(e[0] - t[0] * (a + sp), e[1] - t[1] * (a + sp), y + 0.5), P(e[0] + t[0] * (a + sp), e[1] + t[1] * (a + sp), y + 0.5), 0.05, 0.05));
       }
       const gq = pt(c, 0.6, a + 0.5);
-      persone.push({ ruolo: 'guardia', x: gq[0], z: gq[1], y, dir: Math.atan2(f[0], f[1]), notturno: true, veste: '#4a3a2a' });
+      persone.push({ ruolo: 'guardia', x: gq[0], z: gq[1], y, dir: Math.atan2(f[0], f[1]), notturno: true, veste: '#4a3a2a',
+        voce: 'guardiano', nome: 'Il guardiano della torre' });
       // Asta e banderuola sulla punta del tetto.
       cilindro('legno', c[0], c[1], T.colmo - 0.4, 0.05, 0.06, 2.6, 5);
       {
