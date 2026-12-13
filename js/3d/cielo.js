@@ -560,6 +560,7 @@ export function creaCielo(scene, renderer = null) {
   const _luce = new THREE.Color(), _grigio = new THREE.Color(), _colAria = new THREE.Color();
 
   const _col = new THREE.Color();
+  const _dirSole = new THREE.Vector3(0, 1, 0);
   let _oraCielo = -1;
   let _luceGiorno = 1;                     // 0 notte → 1 giorno: la usa anche la nebbia
   let _pienoGiorno = 1;                    // 0 → 1 col sole da riempimento.da a riempimento.a gradi
@@ -581,8 +582,9 @@ export function creaCielo(scene, renderer = null) {
     const crepuscolo = Math.max(0, 1 - Math.abs(altezza - 1) / 9) * smoothstep(-8, -2, altezza);
 
     const a = altezza * _gradi, z = azimut * _gradi;
-    sole.position.set(Math.sin(z) * Math.cos(a), Math.max(Math.sin(a), 0.02), -Math.cos(z) * Math.cos(a))
-      .multiplyScalar(1000);
+    // Direzione verso il sole (unitaria): la posizione della luce la sposta main.js per l'ombra vera (OMBRE_SOLE).
+    _dirSole.set(Math.sin(z) * Math.cos(a), Math.max(Math.sin(a), 0.02), -Math.cos(z) * Math.cos(a)).normalize();
+    sole.position.copy(_dirSole).multiplyScalar(1000);
     sole.intensity = CICLO.soleMax * smoothstep(-2, CICLO.soleBasso, altezza)   // prima pieno a 20°
       * THREE.MathUtils.lerp(1, CICLO.alto.fattore, smoothstep(CICLO.alto.da, CICLO.alto.a, altezza));
     sole.color.copy(C.soleGiorno).lerp(C.soleBasso, 1 - smoothstep(4, 26, altezza));
@@ -670,6 +672,8 @@ export function creaCielo(scene, renderer = null) {
     get meteo() { return _meteo; },
     get luceGiorno() { return _luceGiorno; },
     get pienoGiorno() { return _pienoGiorno; },
+    /** Direzione (unitaria) verso il sole: usarla al posto di sole.position, che segue il cavaliere con l'ombra vera. */
+    get direzioneSole() { return _dirSole; },
     aggiorna,
     /** Forza il ricalcolo al prossimo aggiorna (nuova Scena: luci proprie di castello e mura). */
     invalida() { _oraCielo = -1; },

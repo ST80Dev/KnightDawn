@@ -594,3 +594,36 @@ Nuovo riferimento del borgo (headless, media di 8 direzioni attorno al cavaliere
 
 In piazza gli edifici pesano circa il triplo: è il caso che il budget del borgo (edifici 2,5 ms) deve coprire. La
 misura GPU dell'utente con il nuovo punto diventa il riferimento.
+
+### Ombre del sole (12/12/2026)
+
+Richiesta dell'utente (dopo il tone mapping): ombre proiettate vere, solo vicino al cavaliere. `main.js`, `OMBRE_SOLE`:
+shadow map del sole (PCF) su un quadrato di 70 m che segue il cavaliere, agganciato alla griglia dei suoi texel;
+mappa da 1024 nella qualità media, 2048 nell'alta, spenta nella bassa (`PRESET_QUALITA.ombre`); si ridisegna una volta
+ogni 3 fotogrammi e solo di giorno. Proiettano edifici, alberi e arbusti ai livelli fino a 40 m, cavallo,
+cavaliere, carri e seguito (le persone di rocche e borghi no); ricevono terreno ed edifici. Dentro il quadrato le ombre finte della vegetazione sul terreno
+sfumano via (`uOmbraVera`, terrain.js) e le ombre a disco di cavaliere e cavallo si nascondono. `&ombre=no` le spegne
+per il confronto. Il profilatore per gruppi (F4, secondo giro del percorso) disegna la mappa solo con il primo gruppo:
+lì il costo delle ombre non si legge, si legge nel giro normale.
+
+Misura headless (`&visita&ora=12`, media di 8 direzioni, mappa ridisegnata a ogni disegno; ms di swiftshader, solo
+rapporti; prima = main dopo #624):
+
+| punto | chiamate | triangoli | ms prima → media (1024) → alta (2048) |
+|---|---|---|---|
+| bosco | 99 → 131 | 817 → 841 mila | 157 → 169 → 172 |
+| borgo (piazza) | 166 → 281 | 675 → 934 mila | 126 → 176 → 210 |
+| partenza | 152 → 238 | 695 → 880 mila | 132 → 150 → 155 |
+
+Nel borgo, con la mappa ferma (solo ricevere): 144. Quindi disegno della mappa ~32 e ricezione ~18 su 126: a
+fotogrammi alterni ~+27 %. La mappa costa per gli edifici (uniti per materiale su tutto il borgo: entrano interi anche
+fuori dal quadrato) e per le persone (istanze di tutto il borgo). Riduzioni possibili, da decidere con la misura GPU:
+persone senza ombra (−1/3 della mappa nel borgo), aggiornamento ogni 3 fotogrammi, mappa 1024 anche nell'alta.
+Applicate il 13/12/2026 (cardine) le prime due: persone senza ombra e mappa ogni 3 fotogrammi. Nel borgo i triangoli
+della mappa scendono da ~259 a ~182 mila (−30 %); con un disegno ogni 3 invece di 2 la mappa costa in media circa la
+metà di prima per fotogramma (stima: i ms di swiftshader di questa misura oscillavano troppo). La ricezione non cambia.
+
+Con la luce di #649 (13/12/2026), borgo alle 12, metà bassa dello schermo: con le ombre vere p25 50 → 47, mediana
+83 → 80, p75 123 → 119. I pixel che cadono nell'ombra vera (~9 % dello schermo, quasi tutti all'ombra degli edifici)
+hanno mediana 49 e p25 22; con `shadow.intensity` 0,75 il p25 sale solo a 25: i più scuri sono superfici già scure
+anche senza l'ombra vera (legno, sottogronde). Alla partenza l'ombra vera tocca lo 0,1 % dello schermo.
