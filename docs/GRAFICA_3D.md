@@ -478,3 +478,15 @@ chiari a chiazze di 2 m; meno micro-rilievo d'erba dove è nuda; nel bosco quasi
 normale del pixel. Nel blocco e negli anelli finisce nel colore cotto (`cuociSuolo`): nessun costo per fotogramma, solo un
 po' di cottura (F3: «suolo cotto in … ms»). Headless (570549, 60100,73600, main → ramo): chiamate 131 → 131, programmi
 60 → 60, nessun errore.
+
+## Da fare più avanti: spigoli smussati e irregolarità (deciso con l'utente il 13/12/2026, rinviato)
+
+Richiesta dell'utente: togliere lo spigolo vivo «da scatola» ai pezzi del kit (`edifici3d.js` e luoghi curati).
+- **Smusso** di legni, assi, travi e pietre squadrate (banchi del mercato, pale del mulino, travature): una fascia
+  sottile che sotto la luce fa una linea chiara.
+- **Irregolarità a caso**: assi un po' storte, travi non perfettamente dritte, bordi di pietra frastagliati, ogni
+  pezzo un poco diverso dall'altro.
+- **Stoffe che cadono**: tende dei banchi e teloni leggermente cadenti al centro, bordi mossi.
+- Vincoli: stesse chiamate (pezzi già fusi per materiale); triangoli dei pezzi smussati ×3–4, stima +10–20 % in un
+  borgo [ipotesi]; solo da vicino (~40 m, LOD), lontano i pezzi semplici di oggi. Misura prima/dopo
+  (`?seme=570549&prova&punto=borgo`). Partire da legni (banchi, travi, pale) e tende.
