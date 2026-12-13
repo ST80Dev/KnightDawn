@@ -801,12 +801,14 @@ ${ottaveGLSL(SUOLO.venature, 'venature')}
             float vial = min(min(au, pu - au), min(av, pv - av));
             cC = mix(vec3(0.26, 0.20, 0.12) * (0.9 + 0.2 * r3), cC, smoothstep(${(PARCELLE.orti.vialetto - 0.2).toFixed(2)}, ${(PARCELLE.orti.vialetto + 0.2).toFixed(2)}, vial));
           } else {
+            // Grano, seminato e fieno meno chiari e meno saturi il 13/12/2026 (a mezzogiorno «lucidi»): prima grano
+            // (0,42, 0,32, 0,11), seminato (0,10, 0,20, 0,03)–(0,15, 0,26, 0,05), fieno (0,24, 0,27, 0,09).
             float h = hashC(i, j + 17.0) / 255.0;
             float solchi = 0.5 + 0.5 * sin(fv * 6.2832 / 2.4);
             if (h < 0.24) cC = vec3(0.15, 0.095, 0.05) * (0.78 + 0.32 * solchi);                    // arato
-            else if (h < 0.46) cC = mix(vec3(0.10, 0.20, 0.03), vec3(0.15, 0.26, 0.05), solchi * 0.6);  // seminato
-            else if (h < 0.7) cC = vec3(0.42, 0.32, 0.11) * (0.9 + 0.15 * solchi);                    // grano
-            else if (h < 0.88) cC = vec3(0.24, 0.27, 0.09) * (0.9 + 0.12 * solchi);                  // fieno, prato da sfalcio
+            else if (h < 0.46) cC = mix(vec3(0.11, 0.19, 0.045), vec3(0.16, 0.24, 0.07), solchi * 0.6);  // seminato
+            else if (h < 0.7) cC = vec3(0.34, 0.27, 0.11) * (0.9 + 0.15 * solchi);                    // grano
+            else if (h < 0.88) cC = vec3(0.23, 0.25, 0.10) * (0.9 + 0.12 * solchi);                  // fieno, prato da sfalcio
             else cC = mix(cPrato, vec3(0.2, 0.14, 0.07), 0.45);                                          // maggese
             cC *= 0.9 + 0.2 * r2;
             // Solco tra le strisce (non sui bordi di banda): niente erba, solo una riga più scura.
