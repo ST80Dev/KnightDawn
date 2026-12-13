@@ -27,6 +27,7 @@ import {
 export const MINIMAPPA = {
   lato: 210,                                   // px (CSS) della minimappa piccola
   grande: { altezza: 0.7, larghezza: 0.45 },   // allargata: lato = min(70 % dell'altezza, 45 % della larghezza)
+  nastro: 26,                                  // px: il nastro del diario sporge sotto il riquadro
   // Metri per pixel (CSS): un livello di zoom per valore. Piccola a 4 m/px = ~840 m di lato.
   zoom: [0.5, 1, 2, 4, 8, 16, 32, 64, 128, 256],
   zoomIniziale: 3,
@@ -51,7 +52,7 @@ const COLORE_CAVALLO = '#6b4a2a';
 
 // ─── Pianta del luogo (deciso dall'utente, 07/12/2026) ───
 // Fra le mura di un borgo, di una rocca o di un monastero la minimappa passa da sola alla pianta del luogo e torna al
-// mondo uscendo. Mura con torri e porte, vie principali e piazza (niente case), gli edifici con cui si parla come segni,
+// mondo uscendo. Mura con torri e porte, tutte le vie (vicoli più sottili, e le strade del mondo dentro le mura) e piazza (niente case), gli edifici con cui si parla come segni,
 // solo dopo averli scoperti; la meta dell'incarico; il cavaliere. La pianta (dati in m del mondo) la prepara main.js.
 // Disegno in cache su una tela a parte, rifatto solo a ogni cambio (scoperta, meta, zoom, misura): a ogni ridisegno
 // solo il blocco della tela, freccia e cavallo. Allargata: ogni segno con la sua etichetta, senza sovrapposizioni.
@@ -177,13 +178,12 @@ export function creaMinimappa(contenitore, opzioni) {
   const elPiede = el.querySelector('.piede');
   const elTitolo = el.querySelector('.titolo');
 
-  // Preferenze di chi gioca (zoom, allargata): comodità del browser, si può perdere senza danno.
+  // Preferenze di chi gioca (lo zoom): comodità del browser, si può perdere senza danno.
   let livello = MINIMAPPA.zoomIniziale, stato = 'piccola';
   try {
     const p = JSON.parse(localStorage.getItem('kd.minimappa') || 'null');
     if (p && Number.isInteger(p.livello) && p.livello >= 0 && p.livello < MINIMAPPA.zoom.length) livello = p.livello;
-    if (p && STATI.includes(p.stato)) stato = p.stato;
-    else if (p) stato = p.grande ? 'grande' : 'piccola';    // preferenze di prima (solo piccola / allargata)
+    // Lo stato non si riprende (deciso dall'utente, 13/12/2026): all'avvio la minimappa è sempre aperta, piccola.
   } catch { /* niente preferenze */ }
   let grande = stato === 'grande';
   const ricorda = () => {
@@ -377,11 +377,17 @@ export function creaMinimappa(contenitore, opzioni) {
   }
 
   // ─── Dimensioni ───
-  // Allargata: non sale oltre il diario in alto a destra (coprirebbe ⤢ e ▾); spazio per bordo, margini e piede.
+  // Allargata: non sale oltre il diario in alto a destra (coprirebbe ⤢ e ▾), nastro compreso (sporge sotto di
+  // MINIMAPPA.nastro px); spazio per bordo, margini e piede. Il diario cambia altezza giocando: aggiorna() lo ricontrolla.
+  const bassoDiario = () => {
+    const d = document.querySelector('.diario:not([hidden]):not(.nascosto)');
+    return d ? Math.round(d.getBoundingClientRect().bottom) + MINIMAPPA.nastro : 0;
+  };
+  let diarioVisto = 0, tDiario = 0;
   function latoGrande() {
     const voluto = Math.min(window.innerHeight * MINIMAPPA.grande.altezza, window.innerWidth * MINIMAPPA.grande.larghezza);
-    const d = document.querySelector('.diario:not([hidden]):not(.nascosto)');
-    const sopra = d ? d.getBoundingClientRect().bottom + 8 : 8;
+    diarioVisto = bassoDiario();
+    const sopra = diarioVisto + 8;
     const libero = window.innerHeight - sopra - 8 - 34;
     return Math.round(Math.max(MINIMAPPA.lato, Math.min(voluto, libero)));
   }
@@ -626,9 +632,16 @@ export function creaMinimappa(contenitore, opzioni) {
       g.beginPath(); g.arc(a, c, Math.max(3 * dpr, pianta.piazza.r * s), 0, Math.PI * 2); g.fill(); g.stroke();
     }
     const larga = Math.max(1.6 * dpr, Math.min(4 * dpr, 4 * s));         // ~4 m di carreggiata, tra 1,6 e 4 px
-    g.strokeStyle = C.viaBordo; g.lineWidth = larga + 1.4 * dpr;
+    const stretta = Math.max(1.2 * dpr, larga * 0.6);                    // vicoli: più sottili
+    g.strokeStyle = C.viaBordo;
+    g.lineWidth = stretta + 1.2 * dpr;
+    for (const v of pianta.vicoli ?? []) { tracciato(v, false); g.stroke(); }
+    g.lineWidth = larga + 1.4 * dpr;
     for (const v of pianta.vie) { tracciato(v, false); g.stroke(); }
-    g.strokeStyle = C.via; g.lineWidth = larga;
+    g.strokeStyle = C.via;
+    g.lineWidth = stretta;
+    for (const v of pianta.vicoli ?? []) { tracciato(v, false); g.stroke(); }
+    g.lineWidth = larga;
     for (const v of pianta.vie) { tracciato(v, false); g.stroke(); }
     g.strokeStyle = C.rampa; g.lineWidth = 1.6 * dpr; g.setLineDash([4 * dpr, 3 * dpr]);
     for (const r of pianta.rampe) { tracciato(r, false); g.stroke(); }
@@ -812,7 +825,7 @@ export function creaMinimappa(contenitore, opzioni) {
       const d = (r) => r && { det: r.det, passo: r.passo, n: r.n, righe: r.righe, ms: Math.round(r.ms), x0: r.x0, z0: r.z0, w: r.w, fiumi: r.fiumi.length, strade: r.strade.length };
       return { stato, livello, mpp: mpp(), lato, dettaglio: dettaglio(), corrente: d(corrente), lavoro: d(lavoro),
         fondi: misure.fondi, msFondo: +misure.msFondo.toFixed(2), msRidisegno: +misure.msRidisegno.toFixed(2),
-        maxRidisegno: +misure.maxRidisegno.toFixed(2), pianta: pianta && { titolo: pianta.titolo, zoom: PIANTA.zoom[zoomPianta],
+        maxRidisegno: +misure.maxRidisegno.toFixed(2), pianta: pianta && { titolo: pianta.titolo, zoom: PIANTA.zoom[zoomPianta], vie: pianta.vie.length, vicoli: pianta.vicoli?.length ?? 0,
           edifici: pianta.edifici.length, noti: pianta.edifici.filter((e) => e.noto).length, mete: pianta.edifici.filter((e) => e.meta).length } };
     },
     get stato() { return stato; },
@@ -831,6 +844,10 @@ export function creaMinimappa(contenitore, opzioni) {
       }
       if (el.hidden) { el.hidden = false; adatta(); }
       if (stato === 'icona') return;           // ridotta a icona: nessun lavoro
+      if (grande && now - tDiario > 500) {     // allargata: se il diario è cresciuto (o calato), si riadatta
+        tDiario = now;
+        if (bassoDiario() !== diarioVisto) adatta();
+      }
       // Pianta del luogo: fra le mura sostituisce il mondo; uscendo si torna al mondo con lo zoom di prima.
       const pt = opzioni.pianta?.() ?? null;
       if (pt !== pianta) {
