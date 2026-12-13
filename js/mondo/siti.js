@@ -264,7 +264,19 @@ function affinaPunto(carta, c, r, modo, seed, tipo = '') {
       const gz = (quotaMondo(carta, x, z + d, seed) - quotaMondo(carta, x, z - d, seed)) / (2 * d);
       p = Math.sqrt(gx * gx + gz * gz);
       if (modo === 'piano') v = -p;
-      else if (modo === 'alto') v = h - (p > 0.4 ? 1e4 : 0);
+      else if (modo === 'alto' && PENDIO_ROVINE.tipi.includes(tipo)) {
+        // Rovine e luoghi abbandonati (segnalato dall'utente, 13/12/2026: una chiesa in rovina su un pendio del 166 %,
+        // «non percorribile e non raggiungibile»): la pendenza a 25 m non vede il rilievo fine delle Scene. Si guarda
+        // anche il dislivello nell'ingombro (`raggio` m attorno, 8 direzioni) e si scarta il punto oltre `massima`; fra
+        // quelli buoni vince ancora il più alto, con un poco di preferenza per il più piano.
+        let pf = 0;
+        for (let q = 0; q < 8; q++) {
+          const a = q / 8 * Math.PI * 2, R = PENDIO_ROVINE.raggio;
+          pf = Math.max(pf, Math.abs(quotaMondo(carta, x + Math.cos(a) * R, z + Math.sin(a) * R, seed) - h) / R);
+        }
+        v = h - PENDIO_ROVINE.peso * pf - (p > 0.4 ? 1e4 : 0);
+        if (pf > PENDIO_ROVINE.massima) continue;
+      } else if (modo === 'alto') v = h - (p > 0.4 ? 1e4 : 0);
       else if (modo === 'villaggio') {
         const dA = distanzaAcqua(carta, x, z, true);
         v = -3 * p - 1.2 * rampa(dA, 120, 900) - (p > 0.3 || dA < 40 ? 1e4 : 0);   // sulla riva, non nel fiume
@@ -289,6 +301,8 @@ function affinaPunto(carta, c, r, modo, seed, tipo = '') {
  * Grotte (modo 'piede' di affinaPunto): pendenze come tangenti, distanze in m. `ripido`: pendenza (a 25 m) da cui si
  * parte a cercare il piede; `passo` e `passi`: discesa lungo la massima pendenza.
  */
+/** Rovine e abbandonati: dislivello massimo nell'ingombro (m per m, a `raggio` m dal centro) e peso della pendenza. */
+export const PENDIO_ROVINE = { tipi: ['rovina', 'abbandonato'], raggio: 12, massima: 0.22, peso: 300 };
 export const GROTTE = { davanti: 0.45, monte: 0.55, distanza: 14, ripido: 0.5, passo: 4, passi: 20 };
 
 /** Gradiente locale (differenze a ±e m) di quotaMondo. */
