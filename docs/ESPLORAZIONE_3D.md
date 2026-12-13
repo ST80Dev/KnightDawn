@@ -6902,3 +6902,23 @@ prato 42500,53500 4997 → 1472, villaggio 99967,37811 4792 → 2365; ciottoli i
 Headless (swiftshader, 8 direzioni), main → ramo: bosco chiamate 80,6 → 80,6, triangoli 810 → 794 mila; partenza
 144,1 → 144,1, 619 → 572 mila; prato 93,6 → 93,6, 891 → 767 mila. Programmi uguali; nessun errore.
 Non fatto: piede dei muri dentro i luoghi (lo fanno i cortili e gli edifici); terra nuda sui pendii nello shader del suolo.
+
+## Grotta curata (13/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente (dal cardine, luoghi curati, il primo dei tre: grotta, rovina, tumulo). In `createMisteroAPezzi`
+(rovine3d.js, `MISTERI.grotta`):
+- **Antro più fondo**: fasce fino a 9,8 m (prima 6,4), buio graduale (nero pieno da ~6 m, prima da 2,7 m): l'ingresso
+  ha profondità invece di un fondo nero subito dietro l'arco.
+- **Roccia a strati** sul fronte: corsi di lastre orizzontali (spessore 0,32–0,55 m) ai lati dell'arco e sopra, ogni
+  corso con il suo tono e un'uscita diversa (cengie), che seguono la curva dell'arco senza chiuderlo.
+- **Muschio** sulle facce in alto delle rocce (stipiti, massi del mucchio, cengie, detriti della soglia).
+- **Detriti** sulla soglia e nel primo tratto dell'antro, **radici** che pendono dal ciglio, **ciuffi** sulle cengie.
+- **Una traccia**: fuoco spento sotto la volta (cenere, cerchio di sassi, tizzoni; 60 %) o ossa con un giaciglio di
+  terra raspata.
+- **LOD**: `THREE.LOD` alla quota del luogo; entro 70 m (`vicino`) la forma intera, oltre quella di prima (senza strati,
+  detriti, radici, ciuffi, traccia). Stessa chiamata e stesso materiale; per la camera (occlusori) la forma semplice.
+Seguito di #629 (STRADE-TERRENO, terra nuda sui pendii): niente ciuffi d'erba dai 30° (`macchie.pendioErba` 1).
+
+Misure. Node (seme 570549, 11 grotte): triangoli medi 1750 → vicino 3600, lontano 1730; 16 → 23 ms a grotta.
+`verifica_edifici.js --grotte` su 3 semi: 37 grotte, imboccature tutte aperte. Headless (8 direzioni), main → ramo:
+grotta 102079,81050 chiamate 77,75 → 78,25, triangoli 551 → 552 mila; partenza invariata (145,1; 572 mila). Nessun errore.
