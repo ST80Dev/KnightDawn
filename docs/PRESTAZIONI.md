@@ -622,3 +622,8 @@ persone senza ombra (−1/3 della mappa nel borgo), aggiornamento ogni 3 fotogra
 Applicate il 13/12/2026 (cardine) le prime due: persone senza ombra e mappa ogni 3 fotogrammi. Nel borgo i triangoli
 della mappa scendono da ~259 a ~182 mila (−30 %); con un disegno ogni 3 invece di 2 la mappa costa in media circa la
 metà di prima per fotogramma (stima: i ms di swiftshader di questa misura oscillavano troppo). La ricezione non cambia.
+
+Con la luce di #649 (13/12/2026), borgo alle 12, metà bassa dello schermo: con le ombre vere p25 50 → 47, mediana
+83 → 80, p75 123 → 119. I pixel che cadono nell'ombra vera (~9 % dello schermo, quasi tutti all'ombra degli edifici)
+hanno mediana 49 e p25 22; con `shadow.intensity` 0,75 il p25 sale solo a 25: i più scuri sono superfici già scure
+anche senza l'ombra vera (legno, sottogronde). Alla partenza l'ombra vera tocca lo 0,1 % dello schermo.
