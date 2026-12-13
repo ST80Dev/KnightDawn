@@ -6967,3 +6967,7 @@ e la bocca nera del pozzo «altrove, a 1 m da terra».
 - **Pezzi colorati** (edera, campana, bocche dei pozzi): erano spostati di quanto il sito dista dal centro del blocco
   (la traslazione per il LOD toglieva ox, oz a pezzi che non li avevano). Ora al loro posto.
 - **Edera** più scura (colori lineari 0,035–0,09): prima sembrava lastre verde chiaro.
+
+- 13/12/2026 (segnalato dall'utente: «Parti» non si riconosceva fra le scelte): le due vie in cima (un clic sceglie e
+  basta), sotto un pulsante pieno rosso «Parti per le strade» / «Parti per i campi» (o «Parti» con una sola via);
+  Invio lo sceglie (`primaria` nelle scelte della Carta del cronista, `interfaccia.js`).
