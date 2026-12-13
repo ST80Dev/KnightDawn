@@ -92,14 +92,19 @@ export const CICLO = {
   // 0,45 con colore '#dce8ec'): sole più forte e più caldo, cielo più freddo e appena più basso (le ombre le scurisce già
   // la curva: misure in docs/GRAFICA_3D.md, «Luce e tone mapping»). Il sole basso resta forte fino a `soleBasso`°.
   soleMax: 4.0, soleBasso: 10, lunaMax: 1.0,
+  // Sole alto più tenue (riscontro dell'utente dopo il tone mapping, 13/12/2026: a mezzogiorno terra e campi «lucidi»,
+  // troppo luminosi): da `alto.da`° a `alto.a`° il sole scende a ×`alto.fattore`, mentre il riempimento sale (sotto).
+  // Mattino e sera restano forti.
+  alto: { da: 25, a: 50, fattore: 0.6 },
   emisferaGiorno: 0.42, emisferaNotte: 0.16,
   // Riempimento di pieno giorno (cardine, 07/12/2026, segnalato dall'utente nel cortile alle 13: facce in ombra di
   // mura ed edifici quasi nere). Solo col sole oltre `da`° (pieno da `a`°): l'alba, il tramonto e la notte restano
   // com'erano. Più luce dal cielo (`emisfera` in più), rimbalzo dal terreno più chiaro e caldo (`terra`: tocca le
   // pareti, quasi niente il terreno, che guarda in alto), meno scurimento delle pietre girate dal sole
   // (`ombra`, al posto di OMBRA_SOLE.minimo in rocca3d.js) e luce riflessa delle pietre × `riflessa` (main.js). Il sole
-  // non cambia.
-  riempimento: { emisfera: 0.2, terra: new THREE.Color('#c0a276'), ombra: 0.8, riflessa: 1.3, da: 14, a: 30 },
+  // non cambia. Il 13/12/2026 (riscontri dell'utente: prati in piano «bruciati», ombre quasi nere) `emisfera` da 0,2 a
+  // 0,8 e `ombra` da 0,8 a 0,95, col sole alto a ×0,6 (`alto`): meno distacco tra luce e ombra a mezzogiorno.
+  riempimento: { emisfera: 0.8, terra: new THREE.Color('#c0a276'), ombra: 0.95, riflessa: 1.3, da: 14, a: 30 },
   // Di notte si vede bene solo vicino: la nebbia (color notte) si stringe attorno a ciò che si guarda.
   // Metri oltre la distanza camera–bersaglio: nitido fino a vicinoNotte, buio pieno a lontanoNotte.
   vicinoNotte: 15, lontanoNotte: 110,
@@ -580,7 +585,8 @@ export function creaCielo(scene, renderer = null) {
     // Direzione verso il sole (unitaria): la posizione della luce la sposta main.js per l'ombra vera (OMBRE_SOLE).
     _dirSole.set(Math.sin(z) * Math.cos(a), Math.max(Math.sin(a), 0.02), -Math.cos(z) * Math.cos(a)).normalize();
     sole.position.copy(_dirSole).multiplyScalar(1000);
-    sole.intensity = CICLO.soleMax * smoothstep(-2, CICLO.soleBasso, altezza);   // prima pieno a 20°
+    sole.intensity = CICLO.soleMax * smoothstep(-2, CICLO.soleBasso, altezza)   // prima pieno a 20°
+      * THREE.MathUtils.lerp(1, CICLO.alto.fattore, smoothstep(CICLO.alto.da, CICLO.alto.a, altezza));
     sole.color.copy(C.soleGiorno).lerp(C.soleBasso, 1 - smoothstep(4, 26, altezza));
     luna.intensity = CICLO.lunaMax * (1 - giorno);
 
