@@ -628,6 +628,15 @@ Con la luce di #649 (13/12/2026), borgo alle 12, metà bassa dello schermo: con 
 hanno mediana 49 e p25 22; con `shadow.intensity` 0,75 il p25 sale solo a 25: i più scuri sono superfici già scure
 anche senza l'ombra vera (legno, sottogronde). Alla partenza l'ombra vera tocca lo 0,1 % dello schermo.
 
+**Mappa solo quando serve e ombre nette in qualità media (13/12/2026).** Misura dell'utente nel borgo (UHD 730, media):
+GPU 18,1 ms su 15,5. Deciso dall'utente: (a) la mappa si ridisegna solo quando il cavaliere si allontana di 8 m dal suo
+centro, quando il sole gira di 0,5° o quando compaiono cose nuove che proiettano (`OMBRE_SOLE.passo`, `gradi`); proiettano
+solo edifici e alberi vicini, mentre cavaliere, cavallo, carri e seguito tornano all'ombra a disco; (b) nella qualità media
+`BasicShadowMap` (una lettura per pixel, bordo netto), nell'alta resta il PCF (5 letture). Headless, borgo alle 12 (main →
+ramo): ridisegni della mappa in 20 s da fermo 42 → 0, camminando 11 m 44 → 1; ricezione (fotogramma con mappa ferma) ~188
+→ ~158 ms di swiftshader, contro 155 senza ombre; mappa 117 → 87 chiamate. Pixel nell'ombra vera 9,7 → 7,9 % (mancano
+cavaliere, cavallo e carri). Il MSAA non si tocca.
+
 **Alba e tramonto senza scatti (13/12/2026).** Segnalazione dell'utente: all'alba e a Vespri muri e piani degli edifici
 «si rigenerano» con uno scatto. Non erano programmi nuovi (headless, da 5,5 a 7 e da 18 a 19,5: 0 programmi, 0
 geometrie nuove). Era la direzione del sole: per le ombre la luce guarda un bersaglio vicino al cavaliere, ma quando le

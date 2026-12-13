@@ -239,9 +239,14 @@ function applicaRilievo(acceso, radice = scene) {
 // (non a ogni render del profilatore) e solo di giorno. &ombre=no le spegne per il confronto.
 // `ogni`: la mappa si ridisegna un fotogramma ogni `ogni` (a 60 FPS le ombre di chi si muove a 30 al secondo; il
 // quadrato si sposta solo insieme alla mappa, così ombra e oggetti restano allineati).
-const OMBRE_SOLE = { lato: 70, distanza: 300, vegetazioneFino: 40, bias: -0.0004, normalBias: 0.06, ogni: 3,
+// Mappa ridisegnata solo quando serve (deciso dall'utente il 13/12/2026, misura nel borgo GPU 18,1 su 15,5): proiettano
+// solo cose ferme (edifici e alberi vicini); cavaliere, cavallo, carri e seguito hanno l'ombra a disco. La mappa si
+// ridisegna quando il cavaliere si allontana di `passo` m dal centro della mappa, quando il sole gira di `gradi`° o
+// quando compaiono cose nuove che proiettano (cambio di blocco, qualità).
+const OMBRE_SOLE = { lato: 70, distanza: 300, vegetazioneFino: 40, bias: -0.0004, normalBias: 0.06, passo: 8, gradi: 0.5,
   sfuma: [0.03, 0.14] };   // y del sole (≈ 1,7° → 8°): le ombre vere da 0 a piene (dissolvenza all'alba e al tramonto)
-let _fotoOmbre = 0;
+const _ombraCentro = new THREE.Vector3(), _ombraDir = new THREE.Vector3();
+let _ombraDaRifare = true;
 const OMBRE_VIETATE = PARAMETRI.get('ombre') === 'no';
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;
@@ -254,13 +259,15 @@ renderer.shadowMap.autoUpdate = false;
   scene.add(sole.target);
 }
 /** Lato (px) della mappa: 0 spegne. Cambiare acceso/spento ricompila i materiali (una volta). */
-function applicaOmbre(lato) {
-  const accese = lato > 0 && !OMBRE_VIETATE;
-  if (renderer.shadowMap.enabled !== accese) {
+function applicaOmbre(lato, morbide = true) {
+  const accese = lato > 0 && !OMBRE_VIETATE, tipo = morbide ? THREE.PCFShadowMap : THREE.BasicShadowMap;
+  if (renderer.shadowMap.enabled !== accese || (accese && renderer.shadowMap.type !== tipo)) {
     renderer.shadowMap.enabled = accese;
+    renderer.shadowMap.type = tipo;
     sole.castShadow = accese;
     scene.traverse((o) => { const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; for (const m of ms) m.needsUpdate = true; });
   }
+  _ombraDaRifare = true;
   if (accese && sole.shadow.mapSize.x !== lato) {
     sole.shadow.mapSize.set(lato, lato);
     sole.shadow.map?.dispose();
@@ -299,7 +306,10 @@ function aggiornaCielo() {
   const luceRiflessa = (0.2 + 0.8 * giorno) * (1 + (CICLO.riempimento.riflessa - 1) * cieloScena.pienoGiorno);
   impostaOmbraPietre(cieloScena.pienoGiorno, CICLO.riempimento.ombra);
   for (const e of emissivi) e.m.emissive.copy(e.base).multiplyScalar(luceRiflessa);
-  // Opacità delle ombre a disco di cavaliere e cavallo: aggiornaOmbreSole, a ogni fotogramma.
+  const ombra = knight && knight.object.getObjectByName('ombra-cavaliere');
+  if (ombra) ombra.material.opacity = 0.35 + 0.65 * giorno;
+  const ombraCavallo = cavallo && cavallo.object.getObjectByName('ombra-cavallo');
+  if (ombraCavallo) ombraCavallo.material.opacity = 0.35 + 0.65 * giorno;
 }
 
 // ─── HUD ────────────────────────────────────────────────────────────────
@@ -7097,47 +7107,48 @@ function segnaOmbre(now) {
     const ms = Array.isArray(o.material) ? o.material : [o.material];
     if ((o.name || '').startsWith('ombra') || ms.some((m) => !m || m.isMeshBasicMaterial || m.transparent || m.toneMapped === false)) return;
     o.castShadow = true;
+    _ombraDaRifare = true;
     if (riceve) o.receiveShadow = true;
   });
   for (const r of rocche) segna(r.object, true);
   for (const v of villaggi) segna(v.object, true);
   segna(campagna?.object, true); segna(castle?.object, true);
-  // Le persone di rocche e borghi non proiettano (13/12/2026: un terzo della mappa nel borgo); il seguito sì.
-  segna(carri?.object); segna(cavallo?.object); segna(knight?.object); segna(compagni3d.object);
+  // Le cose che si muovono non proiettano (persone dal 13/12/2026, poi cavaliere, cavallo, carri e seguito, che hanno
+  // l'ombra a disco): la mappa si ridisegna solo quando serve (OMBRE_SOLE).
   vegetazione?.oggetto?.traverse((o) => {
     if (!o.isMesh || _segnatiOmbra.has(o)) return;
     _segnatiOmbra.add(o);
     const m = (o.name || '').match(/^vegetazione-(.+)-(\d+)-\d+$/);
-    if (m && +m[2] <= OMBRE_SOLE.vegetazioneFino && !/sagome|erba|felce|ciottolo/.test(m[1])) o.castShadow = true;
+    if (m && +m[2] <= OMBRE_SOLE.vegetazioneFino && !/sagome|erba|felce|ciottolo/.test(m[1])) { o.castShadow = true; _ombraDaRifare = true; }
   });
   if (terrain?.mesh && !_segnatiOmbra.has(terrain.mesh)) { _segnatiOmbra.add(terrain.mesh); terrain.mesh.receiveShadow = true; }
 }
 const _ombraT = new THREE.Vector3(), _ombraX = new THREE.Vector3(), _ombraY = new THREE.Vector3(), _ombraZ = new THREE.Vector3();
-/** Prima del disegno: quadrato dell'ombra sul cavaliere (agganciato ai texel) e mappa da ridisegnare, solo di giorno. */
+/** Prima del disegno: forza delle ombre per l'ora e, se serve, quadrato dell'ombra sul cavaliere e mappa da ridisegnare. */
 function aggiornaOmbreSole(now) {
   const uni = terrain?.mesh?.material?.userData?.uniformi?.uOmbraVera;
   const d = cieloScena.direzioneSole, giorno = sole.intensity > 0.02 && d.y > OMBRE_SOLE.sfuma[0];
   // Forza delle ombre vere: sale e scende col sole basso (OMBRE_SOLE.sfuma), così all'alba e al tramonto non scattano
-  // tutte insieme; con lei sfumano al contrario le ombre finte della vegetazione e quelle a disco di cavaliere e cavallo.
+  // tutte insieme; con lei sfumano al contrario le ombre finte della vegetazione.
   const forza = renderer.shadowMap.enabled && knight && giorno ? smoothstepOmbre(d.y) : 0;
   sole.shadow.intensity = forza;
   if (uni) uni.value.w = forza;
-  // La luce guarda il suo bersaglio (vicino al cavaliere, spostato qui sotto): la sua posizione va rimessa dietro al
-  // bersaglio a ogni fotogramma, anche quando la mappa non si ridisegna. cielo.js la mette a 1000 m dall'origine: con il
-  // bersaglio lontano dall'origine la direzione del sole cambiava di colpo quando le ombre si fermavano al crepuscolo
-  // (segnalato dall'utente il 13/12/2026: muri e piani degli edifici che «si rigenerano» all'alba e a Vespri).
+  // La luce guarda il suo bersaglio (il centro della mappa): la sua posizione va rimessa dietro al bersaglio a ogni
+  // fotogramma. cielo.js la mette a 1000 m dall'origine: con il bersaglio lontano dall'origine la direzione del sole
+  // cambiava di colpo quando le ombre si fermavano (segnalato dall'utente il 13/12/2026: muri e piani degli edifici che
+  // «si rigenerano» all'alba e a Vespri).
   sole.position.copy(sole.target.position).addScaledVector(d, OMBRE_SOLE.distanza);
   sole.updateMatrixWorld();
-  const disco = (0.35 + 0.65 * _luceGiorno) * (1 - forza);
-  for (const o of [knight?.object.getObjectByName('ombra-cavaliere'), cavallo?.object.getObjectByName('ombra-cavallo')]) {
-    if (!o) continue;
-    o.material.opacity = disco;
-    o.visible = disco > 0.005;
-  }
-  if (forza <= 0) return;
+  if (forza <= 0) { _ombraDaRifare = true; return; }
   segnaOmbre(now);
-  if (++_fotoOmbre % OMBRE_SOLE.ogni !== 0) return;
-  const k = knight.stato, texel = OMBRE_SOLE.lato / sole.shadow.mapSize.x;
+  const k = knight.stato;
+  const lontano = Math.hypot(k.x - _ombraCentro.x, k.z - _ombraCentro.z) > OMBRE_SOLE.passo;
+  const girato = _ombraDir.angleTo(d) > OMBRE_SOLE.gradi * Math.PI / 180;
+  if (!_ombraDaRifare && !lontano && !girato) return;
+  _ombraDaRifare = false;
+  _ombraDir.copy(d);
+  _ombraCentro.set(k.x, k.y, k.z);
+  const texel = OMBRE_SOLE.lato / sole.shadow.mapSize.x;
   // Base della luce: Z verso il sole, X e Y sul piano della mappa; il centro si arrotonda ai texel su X e Y.
   _ombraZ.copy(d);
   _ombraX.set(0, 1, 0).cross(_ombraZ).normalize();
