@@ -49,7 +49,8 @@ export const ROVINE = {
   // colonne sulle facce (`edera`); archi a conci (`arco`); entro `vicino` m i dettagli piccoli (THREE.LOD).
   strati: { corso: 0.36, pezzo: 0.6, sbecca: 0.06 },
   conci: { lato: [0.42, 0.7], alto: [0.26, 0.38], crollo: 0.55, gradino: 0.3, fuori: [0.4, 2.2] },
-  edera: { prob: 0.3, colonne: [3, 6], alta: [0.35, 0.9], colori: [[0.2, 0.3, 0.12], [0.3, 0.4, 0.16]] },
+  // Colori dell'edera lineari (quelli del vertice): più scuri della pietra, altrimenti sembrano lastre verde chiaro.
+  edera: { prob: 0.3, colonne: [3, 6], alta: [0.35, 0.9], colori: [[0.035, 0.065, 0.02], [0.055, 0.09, 0.028]] },
   arco: { conci: 11, spessore: 0.55, pilastro: 0.35 },
   dettagli: { bronzo: [0.36, 0.42, 0.3], buio: [0.05, 0.045, 0.04], legno: [0.3, 0.24, 0.17] },
   vicino: 80,
@@ -524,7 +525,7 @@ export function* createRovinaAPezzi(suolo, sito, ox, oz, carta) {
       if (geoV) { geoV.translate(-ox, -hC, -oz); vicino.add(new THREE.Mesh(geoV, mat)); }
       else vicino.add(new THREE.Mesh(geo, mat));
       if (geoC) {
-        geoC.translate(-ox, -hC, -oz);
+        geoC.translate(0, -hC, 0);                   // i pezzi colorati sono in coordinate del sito (non passano da `pietra`)
         vicino.add(new THREE.Mesh(geoC, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
         r.misure.chiamateVicino = 1;
       }

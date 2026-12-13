@@ -6955,6 +6955,19 @@ Misure. Node (seme 570549), triangoli medi per variante, prima → vicino / lont
 rovina non era al suo posto, quindi non si vedeva): chiesa 75900,59900 chiamate 52,1 → 59,4, triangoli 1467 → 1498 mila
 (la maggior parte: gli 8 alberi, che accendono le latifoglie dove prima non ce n'erano); castello 70700,47100
 68,4 → 72,1, 631 → 655 mila; partenza invariata. Programmi +1 (pezzi colorati). Nessun errore.
+
+## Rovine: su terreno percorribile, pezzi colorati al loro posto (13/12/2026) — fatto, da provare
+
+Segnalato dall'utente dopo #639: rovine su pendii non percorribili (una chiesa sul 166 %); «pezzi verde chiaro sospesi»
+e la bocca nera del pozzo «altrove, a 1 m da terra».
+- **Posto** (`js/mondo/siti.js`, `PENDIO_ROVINE`): per rovine e luoghi abbandonati il modo 'alto' guarda anche il
+  dislivello nell'ingombro (8 direzioni a 12 m) e scarta il punto oltre 0,22; fra i buoni vince il più alto, con un poco
+  di preferenza per il più piano. Su 5 semi (171 siti, stesso numero): pendenza nell'ingombro oltre 0,25 da 86 a 0.
+  `VERSIONE_GENERATORE` +`rovine-piane-1` (vale per i mondi nuovi).
+- **Pezzi colorati** (edera, campana, bocche dei pozzi): erano spostati di quanto il sito dista dal centro del blocco
+  (la traslazione per il LOD toglieva ox, oz a pezzi che non li avevano). Ora al loro posto.
+- **Edera** più scura (colori lineari 0,035–0,09): prima sembrava lastre verde chiaro.
+
 - 13/12/2026 (segnalato dall'utente: «Parti» non si riconosceva fra le scelte): le due vie in cima (un clic sceglie e
   basta), sotto un pulsante pieno rosso «Parti per le strade» / «Parti per i campi» (o «Parti» con una sola via);
   Invio lo sceglie (`primaria` nelle scelte della Carta del cronista, `interfaccia.js`).

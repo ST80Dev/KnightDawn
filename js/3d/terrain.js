@@ -429,9 +429,13 @@ const GRANA = { sfuma: 16, fine: 30, rilievo: [5, 14] };
 // Stessa prova, da lontano (richiesta dell'utente: «troppe macchie più scure nel chiaro e nel verde; meglio ombreggiature
 // coerenti col terreno, più nette»): `macchie` scala le variazioni di colore cotte (ottave del dettaglio, terra nuda,
 // chiazze ocra e cupe, luminosità a 4 m); `esposizione`: quanto la luce del sole sul pendio rispetto al piano scurisce o
-// schiarisce il colore (in più dell'illuminazione normale); `valle`: scurimento massimo nei fondovalle, da `conca` m
-// sotto la media dei dintorni (raggio `raggio` m).
-const MACCHIE = { macchie: 0.4, esposizione: 0.55, valle: 0.16, conca: [1.5, 9], raggio: 40 };
+// schiarisce il colore (in più dell'illuminazione normale). Lo scurimento dei fondovalle, prima solo in prova, è ora per
+// tutti in OMBRE_RILIEVO.
+const MACCHIE = { macchie: 0.4, esposizione: 0.55 };
+// Ombre del rilievo nel colore del blocco (buildSurfaceMondo): occlusione finta dalla quota rispetto alla media dei dintorni
+// a due raggi (m, peso), scurimento `conca` da `sotto` m sotto la media, schiarimento `cresta` da `sopra` m sopra; pareti più
+// scure di `parete` fra `pareti` gradi di pendenza fine.
+const OMBRE_RILIEVO = { raggi: [[16, 0.5], [40, 0.5]], conca: 0.32, sotto: [1, 10], cresta: 0.1, sopra: [1, 10], parete: 0.35, pareti: [25, 55] };
 
 export function materialeSuolo(cx, cz, mezzo = 1e9) {
   const P = SUOLO.periodo;
@@ -1149,7 +1153,7 @@ function* buildSurfaceMondo(heights, cols, rows, cell, half, colore, centro, mag
   // Il colore usa la pendenza su ~60 m (come l'orizzonte vicino): con quella fine il blocco veniva più roccioso
   // dei dintorni e si vedeva il riquadro. La luce usa le normali fini.
   const k = Math.max(1, Math.round(COLORI_MONDO.scalaPendenza / (2 * cell)));
-  const kValle = Math.max(1, Math.round(MACCHIE.raggio / cell));
+  const kOmbre = OMBRE_RILIEVO.raggi.map(([m, peso]) => [Math.max(1, Math.round(m / cell)), peso]);
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const i = r * cols + c;
@@ -1172,13 +1176,24 @@ function* buildSurfaceMondo(heights, cols, rows, cell, half, colore, centro, mag
       col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b;
       bas[i * 3] = S.base.r; bas[i * 3 + 1] = S.base.g; bas[i * 3 + 2] = S.base.b;
       str[i * 4] = S.roccia; str[i * 4 + 1] = S.neve; str[i * 4 + 2] = S.variazione; str[i * 4 + 3] = S.tono;
-      if (SUOLO_PROVA) {
-        // Prova (MACCHIE.valle): fondovalle un po' più scuri, da quanto il punto sta sotto la media dei dintorni. Sfuma
-        // verso il bordo del blocco (gli anelli non lo hanno).
-        const kv = kValle, h0 = heights[i];
-        const media = (H(c + kv, r) + H(c - kv, r) + H(c, r + kv) + H(c, r - kv)
-          + H(c + kv, r + kv) + H(c - kv, r - kv) + H(c + kv, r - kv) + H(c - kv, r + kv)) / 8;
-        const f = 1 - MACCHIE.valle * smoothstep(MACCHIE.conca[0], MACCHIE.conca[1], media - h0) * (1 - bordo);
+      {
+        // Ombre del rilievo (riscontro dell'utente: «nei dirupi non esistono ombre», a mezzogiorno pareti e prati chiari
+        // uguali). Senza ombre portate, nel colore (quindi cotto: nessun costo per fotogramma):
+        // - occlusione finta: quanto il punto sta sotto (fondi di valle, gole, piedi delle pareti: più scuri) o sopra
+        //   (creste: più chiare) la media dei dintorni, a due scale (OMBRE_RILIEVO.raggi);
+        // - pareti: più scure con la pendenza fine, da `pareti[0]` a `pareti[1]` gradi.
+        // Sfuma verso il bordo del blocco (gli anelli non lo hanno: niente riquadro).
+        const O = OMBRE_RILIEVO, h0 = heights[i];
+        let dz = 0;
+        for (const [kv, peso] of kOmbre) {
+          const media = (H(c + kv, r) + H(c - kv, r) + H(c, r + kv) + H(c, r - kv)
+            + H(c + kv, r + kv) + H(c - kv, r - kv) + H(c + kv, r - kv) + H(c - kv, r + kv)) / 8;
+          dz += peso * (media - h0);
+        }
+        const pFine = Math.atan(Math.hypot(fx, fz)) * 180 / Math.PI;
+        let f = 1 - O.conca * smoothstep(O.sotto[0], O.sotto[1], dz) + O.cresta * smoothstep(O.sopra[0], O.sopra[1], -dz);
+        f *= 1 - O.parete * smoothstep(O.pareti[0], O.pareti[1], pFine);
+        f = 1 + (f - 1) * (1 - bordo);
         for (let q = 0; q < 3; q++) { col[i * 3 + q] *= f; bas[i * 3 + q] *= f; }
         str[i * 4 + 2] *= f;
       }
