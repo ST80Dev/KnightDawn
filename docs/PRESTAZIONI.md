@@ -653,3 +653,17 @@ Prima prova dell'utente (Brave, 64 FPS): gli 8 scatti registrati cadevano tutti 
 che quindi resta sotto i 45 ms. Soglia ora relativa: fotogramma oltre 1,7 volte il solito (media mobile, almeno 25 ms) o
 processore oltre 12 ms; 12 righe; l'intestazione dice il secondo attuale (per capire se gli scatti sono vecchi). Nuove
 parti misurate: «cortili», «qualità», «geometrie sulla scheda», «ombre del sole».
+
+### Programmi ricalcolati a ogni fotogramma (13/12/2026)
+
+Segnalazione dell'utente: uno scatto ogni 3–4 s, anche da fermo. Headless da fermo nel borgo (alle 12, 30 s): nessun
+programma, geometria o texture nuova, numero di luci costante; ma three.js ricalcolava parametri e chiave del programma
+(`getProgram`, senza compilare) centinaia di volte, perché uno stesso materiale passava tra mesh normali e InstancedMesh
+(legno degli edifici: porte, travi e imposte a istanze; legno dei carri: casse con colore per istanza, ruote senza) e,
+nella mappa d'ombra, tra caster normali e a istanze. Ogni ricalcolo alloca memoria che poi il raccoglitore deve
+liberare. Rimedio: copia del legno per le istanze (`mat.legnoIstanze`, edifici3d.js), legno dei carri con e senza
+tinta (`materialeLegno(tinta)`, carri3d.js), materiale di profondità proprio per le InstancedMesh che proiettano
+(`profonditaIstanze`, main.js). Ricalcoli in 12 s: da 648 + 4 × 160 a 2 × 54; memoria allocata in 30 s da 92 a
+74 MB (`getParameters` da 14 a 4,3 MB). Restano le allocazioni minute di persone e carri (`ingombro` in abitanti3d.js,
+`viaLibera` in carri3d.js, ~10 MB in 30 s).
+

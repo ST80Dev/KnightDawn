@@ -539,6 +539,10 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   const torce = [];                                    // { u, v, y, fu, fv }
   const sorgenti = [];                                 // { x, y, z, colore, intensita, distanza } nel blocco
   mat.legno.emissive.set(col.legno).multiplyScalar(LUCE_RIFLESSA * 0.5);
+  // Un materiale usato sia da una mesh normale sia da una InstancedMesh fa ricalcolare a three.js il programma a ogni
+  // disegno (instancing sì/no): a ogni fotogramma parametri e chiave del programma per ciascun passaggio, con memoria
+  // da liberare. Per porte, travi e imposte (istanze) una copia del legno (docs/PRESTAZIONI.md, «Programmi ricalcolati»).
+  mat.legnoIstanze = mat.legno.clone();
   const emissivaGiorno = { pietra: mat.pietra.emissive.clone(), intonaco: mat.intonaco.emissive.clone() };
   const parti = { pietra: [], intonaco: [], tetto: [], paglia: [], legno: [], verde: [], stoffa: [] };
   const scegli = (tabella) => { let x = rnd(); for (const [k, p] of Object.entries(tabella)) { if ((x -= p) < 0) return k; } return Object.keys(tabella)[0]; };
@@ -2478,8 +2482,8 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       sasso: rifinisci(new THREE.IcosahedronGeometry(0.5, 0).toNonIndexed(), false),
       masso: geoMasso(),
     };
-    const matD = { finestra: mat.finestra, porta: mat.legno, comignolo: mat.pietra, cantonale: mat.pietra,
-      trave: mat.legno, imposta: mat.legno, sasso: mat.pietra, masso: mat.pietra };
+    const matD = { finestra: mat.finestra, porta: mat.legnoIstanze, comignolo: mat.pietra, cantonale: mat.pietra,
+      trave: mat.legnoIstanze, imposta: mat.legnoIstanze, sasso: mat.pietra, masso: mat.pietra };
     // Zone: al più 2 × 2 qualunque sia la grandezza (le chiamate restano ≤ 4 × tipi di dettaglio), di lato almeno
     // DETTAGLIO.zona m. Con zone = 1 (luoghi piccoli) una zona sola: le chiamate scendono a 1 × tipi di dettaglio.
     let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
