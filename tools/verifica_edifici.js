@@ -4,6 +4,7 @@
 //   node tools/verifica_edifici.js                 30 semi (gli stessi delle verifiche di rocche e borghi; ~2 min a seme)
 //   node tools/verifica_edifici.js 570549,12345    semi scelti
 //   node tools/verifica_edifici.js 570549 --luogo 1   un solo luogo (id), con l'elenco dei difetti
+//   Controlla anche le strade del borgo dentro la rocca (o a meno di 1 m dal suo muro).
 //   --paesi: anche i villaggi (osteria presente, sovrapposizioni, porte murate; ~2 min in più a seme)
 //   --grotte: solo le grotte (pochi secondi a seme): ognuna ha l'imboccatura che si apre (edificio 'grotta', main.js
 //             apriGrotta), vicino al centro, e il posto davanti dove si ferma il cavaliere è libero dai massi
@@ -184,6 +185,16 @@ const R = 0.4;
       er.interrate = interrate(r.misure.piante, r.inBlocco, suoloDi);
       if (eb) eb.interrate = interrate(b.misure.piante, b.inBlocco, suoloDi);
       tot.luoghi++;
+      // Strade del borgo dentro la rocca (segnalazione dell'utente, seme 344860: l'anello lungo le mura entrava nella
+      // cinta della rocca): la linea di mezzo a meno di 1 m dal muro, o oltre.
+      if (b) {
+        let peggio = null;
+        for (const st of b.strade) for (const [u, v] of st.punti) {
+          const d = dentroPoligono(r.poligono, u, v) ? distanzaContorno(r.poligono, u, v) : -distanzaContorno(r.poligono, u, v);
+          if (d > -1 && (!peggio || d > peggio.d)) peggio = { d, tipo: st.tipo };
+        }
+        if (peggio) { tot.stradeRocca = (tot.stradeRocca ?? 0) + 1; if (process.env.ELENCO) console.log(seme, l.id, l.nome, 'strada nella rocca', peggio.tipo, peggio.d.toFixed(2)); }
+      }
       // lanterne e torce alle porte sotto la gronda (meno 0,3 m) o su un paletto (collaudo, 12/12/2026)
       for (const m of [r.misure, b?.misure]) { tot.lanterne += m?.lanterneAlte ?? 0; tot.senzaGronda += m?.lanterneSenzaGronda ?? 0; }
       riga.sovrR += er.sovr.length; riga.sovrB += eb?.sovr.length ?? 0;
@@ -248,8 +259,9 @@ const R = 0.4;
   console.log(`Totale: ${tot.luoghi} luoghi; sovrapposizioni rocca ${tot.sovrR}, borgo ${tot.sovrB}; senza porta ${tot.senza};` +
     ` porte chiuse ${tot.chiuse}; soglie sotto il suolo ${tot.interrate}; edifici nei borghi ${tot.edificiB}`);
   console.log(`Lanterne sopra la gronda: ${tot.lanterne} (senza gronda nota: ${tot.senzaGronda})`);
+  console.log(`Strade del borgo a meno di 1 m dal muro della rocca o dentro: ${tot.stradeRocca ?? 0} luoghi`);
   if (PAESI) console.log(`Paesi: ${tot.paesi}; senza osteria ${tot.senzaOste}; con meno di 2 porte oltre l'osteria ${tot.senzaPorte}; porte senza risposta ${tot.mute}; sovrapposizioni ${tot.sovrP}; porte murate ${tot.murate}; varchi chiusi ${tot.varchi}`);
   if (GROTTE) console.log(`Grotte: ${tot.grotte}; senza imboccatura ${tot.grotteSenza}; imboccatura chiusa dai massi ${tot.grotteChiuse}`);
   console.log('Veglia, mancanti (classe:edificio; stalla = né stalla né scuderia nel luogo):', JSON.stringify(mancano));
-  process.exit(tot.sovrR + tot.sovrB + tot.senza + tot.chiuse + tot.interrate + tot.senzaOste + tot.senzaPorte + tot.mute + tot.sovrP + tot.murate + tot.lanterne + tot.varchi + tot.grotteSenza + tot.grotteChiuse + Object.keys(mancano).length ? 1 : 0);
+  process.exit(tot.sovrR + tot.sovrB + tot.senza + tot.chiuse + tot.interrate + tot.senzaOste + tot.senzaPorte + tot.mute + tot.sovrP + tot.murate + tot.lanterne + tot.varchi + tot.grotteSenza + tot.grotteChiuse + (tot.stradeRocca ?? 0) + Object.keys(mancano).length ? 1 : 0);
 })();

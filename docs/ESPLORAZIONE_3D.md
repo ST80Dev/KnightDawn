@@ -6997,3 +6997,15 @@ celle scorte e non ancora conosciute (500 m, azzurro `SCORTO.coloreFiume`), poi 
 e minimappa (stessa immagine, `immagineScorto`).
 - Browser, seme 570549, vetta a 79500,52500 (di giorno): 7916 celle scorte (1979 km²), 221 celle di fiume (55 km²); immagine
   rifatta in 15 ms, una volta per vista. Nessun errore.
+
+## Minimappa aperta all'avvio, tutte le strade nella pianta del borgo (13/12/2026) — fatto, da provare
+
+Decisioni e segnalazioni dell'utente:
+- **All'avvio la minimappa è sempre aperta, piccola** (lo stato salvato non si riprende più; lo zoom sì). Allargata, non
+  sale oltre il diario in alto a destra, nastro compreso (`MINIMAPPA.nastro`, 26 px), e si riadatta quando il diario
+  cambia altezza (controllo ogni 0,5 s in `aggiorna`).
+- **Pianta del borgo con tutte le strade** («se ne vedono solo alcune»): prima i vicoli erano esclusi. Ora via, anello e
+  vicoli (più sottili), più i tratti delle strade del mondo dentro le cinte (fino alla porta e oltre).
+- Browser, seme 570549, Borgo di Ashtor: minimappa piccola all'avvio con lo stato salvato «icona»; pianta con 3 vie
+  (via, anello, strada del mondo) e 2 vicoli = tutte le strade del borgo; allargata a 1920×1080, bordo alto a 375 px
+  sotto il diario (337 px + nastro). Nessun errore.

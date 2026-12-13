@@ -6104,7 +6104,7 @@ async function init() {
     get vegetazione() { return vegetazione; }, get cavallo() { return cavallo; }, get ponti() { return ponti; },
     get legnaBlocco() { return legnaBlocco; }, get fuocoCampo() { return fuocoCampo; },
     compagni3d,                              // G5: il seguito nella Scena (misure dalla console)
-    caricaScena, posizionaCavaliere, minimappa, pose, liberoPerCavaliere, attraversaAcqua, acquaDaGuadare, rifaiVistaDalPercorso,
+    caricaScena, posizionaCavaliere, minimappa, pose, liberoPerCavaliere, scatti, attraversaAcqua, acquaDaGuadare, rifaiVistaDalPercorso,
     /** Viaggio sulla Carta (G2): kd.viaggio.proponi(kd.mete()[i]) dalla console. */
     get viaggio() { return viaggio; }, get cammino() { return camminoCarta; }, eventiViaggio: EVENTI_VIAGGIO,
     /** Eventi a piedi o in sella (kind 'scena'): kd.eventoScena() ne pesca uno qui, kd.eventoScena('id') lo forza. */
@@ -6399,7 +6399,7 @@ function dentroPoligonoMondo(P, x, z) {
 /** La pianta di un luogo (m del mondo) dai suoi pezzi 3D: cinte, torri, porte, vie, rampe, piazza, edifici nominati. */
 function costruisciPianta(id, pezzi) {
   const cx = scenaAttuale.cx, cz = scenaAttuale.cz, luogo = pezzi[0].luogo;
-  const out = { chiave: `${carta.seme}:${id}`, id, luogo, cinte: [], torri: [], porte: [], vie: [], rampe: [], piazza: null, edifici: [] };
+  const out = { chiave: `${carta.seme}:${id}`, id, luogo, cinte: [], torri: [], porte: [], vie: [], vicoli: [], rampe: [], piazza: null, edifici: [] };
   for (const r of pezzi) {
     if (r.tipo === 'monastero') {                 // muro di cinta basso, senza torri; dentro, gli edifici
       const P = r.luogo.piani[0].poligono, Pt = r.luogo.porta;
@@ -6415,13 +6415,27 @@ function costruisciPianta(id, pezzi) {
       const [x, z] = L(r.porta.u, r.porta.v), [x2, z2] = L(r.porta.u + r.porta.nu, r.porta.v + r.porta.nv);
       out.porte.push({ x, z, nx: x2 - x, nz: z2 - z, rocca });
     }
-    for (const st of r.strade ?? []) if (st.tipo !== 'vicolo' && st.punti?.length > 1) out.vie.push(st.punti.map(([u, v]) => L(u, v)));
+    // Tutte le strade del borgo (segnalato dall'utente, 13/12/2026: se ne vedevano solo alcune): via, anello e vicoli
+    // (questi più sottili).
+    for (const st of r.strade ?? []) if (st.punti?.length > 1) (st.tipo === 'vicolo' ? out.vicoli : out.vie).push(st.punti.map(([u, v]) => L(u, v)));
     if (r.accesso?.length > 1) out.rampe.push(r.accesso.map(([u, v]) => L(u, v)));
     if (r.piazza) out.piazza = { x: cx + r.piazza.x, z: cz + r.piazza.z, r: r.piazza.r };
     aggiungiEdifici(out, r, cx, cz);
   }
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
   for (const c of out.cinte) for (const [x, z] of c.punti) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  // Le strade del mondo che passano dentro le mura (fino alla porta e oltre): i tratti dentro una cinta, come vie.
+  if (carta.strade && Number.isFinite(x0)) {
+    const dentro = (x, z) => out.cinte.some((c) => dentroPoligonoMondo(c.punti, x, z));
+    for (const f of percorsiStrade(carta, x0, z0, x1, z1)) {
+      let tratto = null;
+      for (let i = 0; i < f.x.length; i++) {
+        if (dentro(f.x[i], f.z[i])) { (tratto ??= i > 0 ? [[f.x[i - 1], f.z[i - 1]]] : []).push([f.x[i], f.z[i]]); continue; }
+        if (tratto) { tratto.push([f.x[i], f.z[i]]); if (tratto.length > 1) out.vie.push(tratto); tratto = null; }
+      }
+      if (tratto?.length > 1) out.vie.push(tratto);
+    }
+  }
   for (const r of out.rampe) for (const [x, z] of r) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
   out.bbox = { x0, z0, x1, z1 };
   return out;
@@ -7449,6 +7463,7 @@ function aggiornaPannello(now) {
   if (msCambioBlocco != null) testo += ` · cambi di blocco ${cambiBlocco} (l'ultimo: fotogramma più lungo ${fmt(msCambioBlocco)} ms`
     + (ultimoCambio?.disegno != null ? `, disegno dopo lo scambio ${fmt(ultimoCambio.disegno)} ms` : '')
     + (msTotaleBlocco != null ? `, in tutto ${fmt(msTotaleBlocco / 1000, 1)} s)` : ')');
+  testo += righeScatti();
   if (!P.timerGPU) testo += '\nGPU: timer non disponibili su questa scheda o browser (usare F4)';
   else if ((percorso ? percorso.modo : provaPrestazioni === 1 ? 'gruppi' : 'normale') === 'gruppi') {
     testo += '\nGPU per gruppo: ' + GRUPPI.map((g) => {
@@ -7567,6 +7582,37 @@ const DT_MAX = 0.1;                        // s: dopo una pausa (scheda in backg
 let tPrec = performance.now();
 // Tempo di processore per parte del fotogramma (percorso di prova: per trovare gli scatti).
 const partiCPU = {};
+// Registro degli scatti (segnalato dall'utente, 13/12/2026: uno scatto ogni 3–4 s, anche da fermo): ogni fotogramma
+// oltre SCATTI.intervallo ms dal precedente, o con più di SCATTI.cpu ms di processore, con le parti più pesanti di
+// questo fotogramma (partiCPU). Gli ultimi SCATTI.quanti nel pannello F3 e in kd.scatti. Se il processore è basso, lo
+// scatto è fuori dal codice del gioco (raccolta della memoria, scheda video, il browser).
+const SCATTI = { intervallo: 45, cpu: 25, quanti: 8 };
+const scatti = [];
+let _ultimoScatto = null;
+function registraScatto(now, dtReale, t0) {
+  const cpu = performance.now() - t0, intervallo = dtReale * 1000;
+  if (intervallo < SCATTI.intervallo && cpu < SCATTI.cpu) return;
+  if (!knight || caricamento && !caricamento.hidden) return;   // il caricamento non conta
+  const parti = Object.entries(partiCPU).filter(([, ms]) => ms >= 1).sort((a, b) => b[1] - a[1]).slice(0, 4)
+    .map(([k, ms]) => `${k} ${ms.toFixed(0)}`);
+  const programmi = renderer.info.programs?.length ?? 0, texture = renderer.info.memory.textures, geometrie = renderer.info.memory.geometries;
+  // Che cosa è cresciuto dall'ultimo scatto: programmi nuovi = compilazione (es. cambia il numero di luci accese).
+  const u = _ultimoScatto;
+  if (u) {
+    if (programmi !== u.programmi) parti.push(`programmi ${programmi - u.programmi > 0 ? '+' : ''}${programmi - u.programmi}`);
+    if (texture !== u.texture) parti.push(`texture ${texture - u.texture > 0 ? '+' : ''}${texture - u.texture}`);
+    if (geometrie !== u.geometrie) parti.push(`geometrie ${geometrie - u.geometrie > 0 ? '+' : ''}${geometrie - u.geometrie}`);
+  }
+  _ultimoScatto = { programmi, texture, geometrie };
+  scatti.push({ t: now / 1000, intervallo, cpu, parti });
+  if (scatti.length > SCATTI.quanti) scatti.shift();
+}
+function righeScatti() {
+  if (!scatti.length) return '\nscatti: nessuno';
+  return `\nscatti (fotogramma oltre ${SCATTI.intervallo} ms o processore oltre ${SCATTI.cpu} ms), secondo · intervallo · processore · parti:`
+    + scatti.map((s, i) => `\n  ${s.t.toFixed(1)} s${i ? ` (+${(s.t - scatti[i - 1].t).toFixed(1)})` : ''} · ${s.intervallo.toFixed(0)} ms`
+      + ` · ${s.cpu.toFixed(0)} ms · ${s.parti.join(', ') || '—'}`).join('');
+}
 function segna(nome, t) {
   const n = performance.now();
   partiCPU[nome] = (partiCPU[nome] || 0) + (n - t);
@@ -7588,9 +7634,12 @@ function frame(now) {
     tScambio = null;
   }
   if (camminoCarta.attivo && !cartaViaggio.aperta && !cartaCronista.aperta) camminoCarta.aggiorna(dtReale);   // viaggio sulla Carta (G2)
+  tt = segna('acqua e Carta', tt);
   aggiornaCronaca();                       // G4: il mondo che si muove (un giro al più per fotogramma)
+  tt = segna('cronaca', tt);
   avanzaVista();                           // vista dalle alture (G2, passo 5): un pezzo per fotogramma
-  if (cartaVista.aperta) return;           // la Carta copre tutto: niente tempo di gioco, niente disegno
+  tt = segna('vista lontana', tt);
+  if (cartaVista.aperta) { registraScatto(now, dtReale, t0); return; }           // la Carta copre tutto: niente tempo di gioco, niente disegno
   if (provaAutomatica && knight && caricamento.hidden && (attesaProva += dt) > 3) { provaAutomatica = false; avviaPercorso(); }
   if (knight) {
     if (percorso) {
@@ -7647,6 +7696,7 @@ function frame(now) {
     tt = segna('interfaccia', tt);
     minimappa.nascondi(!!percorso);        // percorso di prova: misure confrontabili con quelle di prima
     aggiornaConoscenza(dtReale);
+    tt = segna('conoscenza', tt);
     meridiana.nascondi(!!percorso);
     avvisi?.nascondi(!!percorso);
     aggiornaAvvisi(dtReale);
@@ -7696,6 +7746,7 @@ function frame(now) {
   infoFrame.triangles = r.triangles;
   infoFrame.msInvio = r.msInvio;
   partiCPU['invio comandi'] = r.msInvio;
+  registraScatto(now, dtReale, t0);
   if (percorso) {
     const inf = renderer.info;
     percorso.registraCPU(infoFrame.msLogica + r.msInvio,
