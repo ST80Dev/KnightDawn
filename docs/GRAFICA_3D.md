@@ -470,6 +470,14 @@ Misura headless (borgo di partenza in piazza, `&punto=borgo`, 4 direzioni attorn
 Toni medi di giorno invariati, al sole più chiari, ombre più profonde; nessun pixel bruciato (≥ 250: 0 %). Da
 guardare: le facce in ombra di mezzogiorno (segnalate quasi nere il 07/12) e i muri di notte (segnalati il 12/12).
 
+**Mezzogiorno meno abbagliante (13/12/2026).** Riscontro dell'utente: col sole terra e campi «lucidi», troppo luminosi.
+Era sovraesposizione, non riflesso. Il sole alto scende a ×0,78 tra 25° e 50° (`CICLO.alto`; mattino e sera restano
+forti), il riempimento di pieno giorno da 0,2 a 0,08 (le facce girate dal sole si scuriscono di più), grano, seminato e
+fieno meno chiari e meno saturi (`terrain.js`). L'esposizione resta 1: abbassarla scuriva anche le ombre, già profonde.
+Misura alle 12, metà bassa dello schermo verso il suolo (main → ramo): partenza mediana 145 → 125, p75 171 → 158; borgo
+mediana 85 → 71, p75 137 → 119. La saturazione media dei pixel sale di 2 punti (58 → 60): la curva ACES satura di più i
+toni meno chiari. Prospettiva aerea e occlusione dei dirupi sono di altre sessioni.
+
 ## Terra nuda sui pendii (`terrain.js`, `PENDII_NUDI`) — 12/12/2026, da provare dall'utente
 
 Richiesta del cardine (seguito di #625, «meno erba, a macchie»): sul prato, dai 16° la terra si apre a chiazze, piena dai
