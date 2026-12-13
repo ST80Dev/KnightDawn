@@ -637,6 +637,17 @@ divise anche in «acqua e Carta», «cronaca», «vista lontana», «conoscenza�
 scatto prima (programmi nuovi = compilazione della scheda, per esempio al cambio del numero di luci). Processore basso in
 uno scatto = causa fuori dal codice del gioco (raccolta della memoria, scheda video). Anche in `kd.scatti`.
 
+**Alba e tramonto senza scatti (13/12/2026).** Segnalazione dell'utente: all'alba e a Vespri muri e piani degli edifici
+«si rigenerano» con uno scatto. Non erano programmi nuovi (headless, da 5,5 a 7 e da 18 a 19,5: 0 programmi, 0
+geometrie nuove). Era la direzione del sole: per le ombre la luce guarda un bersaglio vicino al cavaliere, ma quando le
+ombre si fermavano (sole sotto ~1,7°) la posizione della luce tornava quella di cielo.js, a 1000 m dall'origine, e la
+direzione cambiava di colpo su tutti i muri. Ora la posizione si rimette dietro al bersaglio a ogni fotogramma. In più
+le ombre vere non si accendono e spengono di colpo: la loro forza sale tra 1,7° e 8° di sole (`OMBRE_SOLE.sfuma`) e con
+lei sfumano al contrario le ombre finte della vegetazione (`uOmbraVera.w`) e i dischi di cavaliere e cavallo. Misura
+(borgo, differenza media per pixel tra due ore vicine, 0–255): al passaggio, alle 18,62–18,625, 3,4 → 0,6 (pixel
+cambiati di oltre 12: 13 % → 0,3 %); il passo normale vale 0,4–0,8. Prova: `?visita&dalle=H` comincia all'ora H con il
+tempo che scorre.
+
 Prima prova dell'utente (Brave, 64 FPS): gli 8 scatti registrati cadevano tutti fra 7 e 10 s dall'apertura, con
 «geometrie +2…+20» e processore fino a 67 ms non attribuito: è `preparaGeometrie` all'avvio, non lo scatto periodico,
 che quindi resta sotto i 45 ms. Soglia ora relativa: fotogramma oltre 1,7 volte il solito (media mobile, almeno 25 ms) o
