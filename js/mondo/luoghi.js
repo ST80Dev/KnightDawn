@@ -615,7 +615,10 @@ function pianiInDirezione(carta, sito, classe, dir, seed, L) {
   });
   lontani.sort((a, b) => b.ps - a.ps);                       // da A (sinistra) a B (destra)
   const catena = [A, ...lontani.map((l) => l.p), B];
-  const borgoL = [...catena, ...fronte.slice(1, -1).reverse()];
+  // Dopo B i vertici anteriori nell'ordine di `fronte` (da B verso A). Prima erano rovesciati: con due o più vertici
+  // anteriori il contorno si tagliava da solo e l'anello delle mura e le case del borgo entravano nella rocca
+  // (segnalazione dell'utente, seme 344860, borgo di Lancrag, 13/12/2026).
+  const borgoL = [...catena, ...fronte.slice(1, -1)];
   if (catena.length < 4) return null;
 
   // Ingombri rettangolari (frame u, v) che contengono i poligoni.

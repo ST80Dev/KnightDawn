@@ -989,11 +989,14 @@ const INNESTI = {
 };
 
 // Materiali: uno per tutta la partita (userData.condivisa: libera() di main.js non li cancella, niente ricompilazioni).
-let _matLegno = null;
+const _matLegno = [null, null];
 const _matAnimali = {};
-function materialeLegno() {
-  if (!_matLegno) { _matLegno = new THREE.MeshLambertMaterial({ vertexColors: true }); _matLegno.userData.condivisa = true; }
-  return _matLegno;
+// `tinta`: per le istanze con instanceColor (casse dei carri). Le stesse istanze con e senza colore sullo stesso materiale
+// fanno ricalcolare a three.js il programma a ogni disegno (docs/PRESTAZIONI.md, «Programmi ricalcolati»).
+function materialeLegno(tinta = false) {
+  const k = tinta ? 1 : 0;
+  if (!_matLegno[k]) { _matLegno[k] = new THREE.MeshLambertMaterial({ vertexColors: true }); _matLegno[k].userData.condivisa = true; }
+  return _matLegno[k];
 }
 function materialeAnimali(specie = 'cavallo') {
   if (!_matAnimali[specie]) {
@@ -1140,10 +1143,10 @@ export function creaCarri(carta) {
   const mRuotePiene = istanze(geometriaRuotaPiena(), materialeLegno(), M * 2, 'carri-ruote-piene');
   const mCorde = istanze(geometriaCorda(), materialeLegno(), M * 8, 'carri-corde');
   const mCasse = {
-    carrozza: istanze(geometriaCarrozza(), materialeLegno(), M, 'carri-carrozze'),
-    carro: istanze(geometriaCarro(), materialeLegno(), M, 'carri-carri'),
-    carretto: istanze(geometriaCarretto(), materialeLegno(), M, 'carri-carretti'),
-    buoi: istanze(geometriaPlaustro(), materialeLegno(), M, 'carri-plaustri'),
+    carrozza: istanze(geometriaCarrozza(), materialeLegno(true), M, 'carri-carrozze'),
+    carro: istanze(geometriaCarro(), materialeLegno(true), M, 'carri-carri'),
+    carretto: istanze(geometriaCarretto(), materialeLegno(true), M, 'carri-carretti'),
+    buoi: istanze(geometriaPlaustro(), materialeLegno(true), M, 'carri-plaustri'),
   };
   // Scudi dei cavalieri sulle strade: atlante degli stemmi (casate e cavalieri erranti), una chiamata di disegno
   const tela = typeof document !== 'undefined' ? document.createElement('canvas') : null;

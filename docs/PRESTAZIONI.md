@@ -637,6 +637,15 @@ ramo): ridisegni della mappa in 20 s da fermo 42 → 0, camminando 11 m 44 → 1
 → ~158 ms di swiftshader, contro 155 senza ombre; mappa 117 → 87 chiamate. Pixel nell'ombra vera 9,7 → 7,9 % (mancano
 cavaliere, cavallo e carri). Il MSAA non si tocca.
 
+## Registro degli scatti nel pannello F3 (13/12/2026)
+
+Segnalato dall'utente: uno scatto ogni 3–4 s, nel borgo e fuori, a ogni ora, anche da fermo. Per trovarne la causa sulla
+macchina vera, il pannello F3 mostra gli ultimi 8 fotogrammi oltre 45 ms (o con più di 25 ms di processore), con il
+secondo, la distanza dal precedente, il tempo di processore e le parti più pesanti di quel fotogramma (`partiCPU`, ora
+divise anche in «acqua e Carta», «cronaca», «vista lontana», «conoscenza»), più programmi, texture e geometrie nati dallo
+scatto prima (programmi nuovi = compilazione della scheda, per esempio al cambio del numero di luci). Processore basso in
+uno scatto = causa fuori dal codice del gioco (raccolta della memoria, scheda video). Anche in `kd.scatti`.
+
 **Alba e tramonto senza scatti (13/12/2026).** Segnalazione dell'utente: all'alba e a Vespri muri e piani degli edifici
 «si rigenerano» con uno scatto. Non erano programmi nuovi (headless, da 5,5 a 7 e da 18 a 19,5: 0 programmi, 0
 geometrie nuove). Era la direzione del sole: per le ombre la luce guarda un bersaglio vicino al cavaliere, ma quando le
@@ -647,3 +656,23 @@ lei sfumano al contrario le ombre finte della vegetazione (`uOmbraVera.w`) e i d
 (borgo, differenza media per pixel tra due ore vicine, 0–255): al passaggio, alle 18,62–18,625, 3,4 → 0,6 (pixel
 cambiati di oltre 12: 13 % → 0,3 %); il passo normale vale 0,4–0,8. Prova: `?visita&dalle=H` comincia all'ora H con il
 tempo che scorre.
+
+Prima prova dell'utente (Brave, 64 FPS): gli 8 scatti registrati cadevano tutti fra 7 e 10 s dall'apertura, con
+«geometrie +2…+20» e processore fino a 67 ms non attribuito: è `preparaGeometrie` all'avvio, non lo scatto periodico,
+che quindi resta sotto i 45 ms. Soglia ora relativa: fotogramma oltre 1,7 volte il solito (media mobile, almeno 25 ms) o
+processore oltre 12 ms; 12 righe; l'intestazione dice il secondo attuale (per capire se gli scatti sono vecchi). Nuove
+parti misurate: «cortili», «qualità», «geometrie sulla scheda», «ombre del sole».
+
+### Programmi ricalcolati a ogni fotogramma (13/12/2026)
+
+Segnalazione dell'utente: uno scatto ogni 3–4 s, anche da fermo. Headless da fermo nel borgo (alle 12, 30 s): nessun
+programma, geometria o texture nuova, numero di luci costante; ma three.js ricalcolava parametri e chiave del programma
+(`getProgram`, senza compilare) centinaia di volte, perché uno stesso materiale passava tra mesh normali e InstancedMesh
+(legno degli edifici: porte, travi e imposte a istanze; legno dei carri: casse con colore per istanza, ruote senza) e,
+nella mappa d'ombra, tra caster normali e a istanze. Ogni ricalcolo alloca memoria che poi il raccoglitore deve
+liberare. Rimedio: copia del legno per le istanze (`mat.legnoIstanze`, edifici3d.js), legno dei carri con e senza
+tinta (`materialeLegno(tinta)`, carri3d.js), materiale di profondità proprio per le InstancedMesh che proiettano
+(`profonditaIstanze`, main.js). Ricalcoli in 12 s: da 648 + 4 × 160 a 2 × 54; memoria allocata in 30 s da 92 a
+74 MB (`getParameters` da 14 a 4,3 MB). Restano le allocazioni minute di persone e carri (`ingombro` in abitanti3d.js,
+`viaLibera` in carri3d.js, ~10 MB in 30 s).
+
