@@ -8,7 +8,60 @@ import * as THREE from 'three';
 
 // Nebbia sulla distanza vera dalla camera, non sulla profondità lungo l'asse di vista (come fa Three.js):
 // con la profondità, un monte al bordo dello schermo riceveva meno nebbia e spariva girandosi verso di lui.
-THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\n\tvFogDepth = length( mvPosition.xyz );\n#endif';
+// L'aria (sotto) si calcola per vertice: è liscia con la distanza e il terreno, già al limite del budget, non paga nulla
+// per pixel oltre a due miscele.
+THREE.ShaderChunk.fog_vertex = `#ifdef USE_FOG
+	vFogDepth = length( mvPosition.xyz );
+	vAria = 0.0;
+	if ( ariaColore.w > 0.0 ) {
+		float ariaY = cameraPosition.y + ( vec4( mvPosition.xyz, 0.0 ) * viewMatrix ).y;
+		float ah0 = ( cameraPosition.y - ariaStrato.z ) * ariaStrato.y, ah1 = ( ariaY - ariaStrato.z ) * ariaStrato.y;
+		float adh = ah1 - ah0;
+		float astrato = abs( adh ) > 1e-3 ? ( exp( - ah0 ) - exp( - ah1 ) ) / adh : exp( - ah0 );
+		vAria = min( 1.0 - exp( - ariaStrato.x * ariaColore.w * vFogDepth * min( astrato, 4.0 ) ), ariaStrato.w );
+	}
+#endif`;
+THREE.ShaderChunk.fog_pars_vertex = `#ifdef USE_FOG
+	varying float vFogDepth;
+	varying float vAria;
+	uniform vec4 ariaColore;
+	uniform vec4 ariaStrato;
+#endif`;
+
+// ─── Aria (prospettiva aerea di giorno), separata dalla nebbia ───
+// Segnalato dall'utente il 13/12/2026: «anche in lontananza hanno la stessa luce». La nebbia lineare comincia a 1,5 km e
+// finisce a 40–150 km, quindi a 3–8 km il terreno aveva lo stesso contrasto e colore che da vicino. L'aria è uno strato
+// esponenziale con la quota (più spesso in basso: le valli si velano prima delle creste) integrato lungo la vista, che
+// schiarisce e desatura verso l'azzurro chiaro del cielo, con un tetto (`massimo`) perché il terreno resti leggibile;
+// oltre, la nebbia fa il resto. Più densa nei giorni di foschia (tiro del giorno) e col tempo coperto o piovoso, quasi
+// assente di notte. Costo: poche operazioni per pixel nel blocco della nebbia di ogni materiale, nessuna chiamata.
+// Uniformi condivise per riferimento da tutti i materiali di Three.js (oggetti semplici: cloneUniforms non li copia).
+export const ARIA = {
+  densita: 7.5e-5,        // 1/m a quota `base`: ~15 % a 3 km e ~35 % a 8 km nel fondovalle
+  scala: 650,             // m: spessore dello strato (densità / e ogni `scala` metri di salita)
+  base: 150,              // m: quota di riferimento della densità
+  massimo: 0.55,          // velo massimo dell'aria
+  desatura: 0.5,          // parte del velo che toglie colore (il resto schiarisce verso il colore dell'aria)
+  farNorma: 65000,        // far della foschia di un giorno normale: più corta = giorno più velato
+  meteo: [0.9, 1.0, 1.2, 1.45, 1.7, 1.9],   // fattore per stato del meteo
+};
+const _aria = { x: 0, y: 0, z: 0, w: 0 };            // colore (lineare) e forza 0–1 (0 = spenta)
+// `?aria=0` la spegne, per confrontare.
+const _senzaAria = (() => { try { return new URLSearchParams(globalThis.location?.search ?? '').get('aria') === '0'; } catch { return false; } })();
+const _ariaStrato = { x: ARIA.densita, y: 1 / ARIA.scala, z: ARIA.base, w: ARIA.massimo };
+for (const k of Object.keys(THREE.ShaderLib)) {
+  const u = THREE.ShaderLib[k].uniforms;
+  if (u?.fogColor) { u.ariaColore = { value: _aria }; u.ariaStrato = { value: _ariaStrato }; }
+}
+THREE.ShaderChunk.fog_pars_fragment = THREE.ShaderChunk.fog_pars_fragment.replace('\tvarying float vFogDepth;',
+  '\tvarying float vFogDepth;\n\tvarying float vAria;\n\tuniform vec4 ariaColore;');
+THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
+	if ( ariaColore.w > 0.0 ) {
+		float aluma = dot( gl_FragColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
+		gl_FragColor.rgb = mix( gl_FragColor.rgb, vec3( aluma ), vAria * ${ARIA.desatura.toFixed(3)} );
+		gl_FragColor.rgb = mix( gl_FragColor.rgb, ariaColore.rgb, vAria );
+	}
+` + THREE.ShaderChunk.fog_fragment.replace('#ifdef USE_FOG', '');
 
 const COLORE_CIELO = '#c4d4d6';           // azzurro-pergamena, uguale alla nebbia
 const NEBBIA = [900, 4000];               // m: inizio e fine della nebbia lineare (foschia leggera)
@@ -187,8 +240,17 @@ const FRAMMENTI_CUPOLA = /* glsl */ `
   uniform vec3 uOrizzonte, uZenit, uAlone, uColoreSole, uColoreLuna;
   uniform vec3 uDirSole, uDirLuna;
   uniform float uCrepuscolo, uSole, uLuna, uCosSole, uCosLuna;
+  // Nuvole (strato a quota uAltezza sopra la camera, vedi NUVOLE)
+  uniform sampler2D uRumore;
+  uniform vec3 uLuce, uOmbra;
+  uniform vec2 uPosNuvole;
+  uniform float uCopertura, uMorbido, uScuro, uRaggio, uSfuma, uAltezza, uScalaRumore;
   varying vec3 vDir;
   #include <logdepthbuf_pars_fragment>
+  float fbmN(vec2 p) {
+    return (texture2D(uRumore, p).r * 0.5714 + texture2D(uRumore, p * mat2(1.6, 1.2, -1.2, 1.6) + 0.37).r * 0.2857
+      + texture2D(uRumore, p * mat2(-0.56, 3.92, -3.92, -0.56) + 0.71).r * 0.1429);
+  }
   void main() {
     #include <logdepthbuf_fragment>
     vec3 d = normalize(vDir);
@@ -210,6 +272,24 @@ const FRAMMENTI_CUPOLA = /* glsl */ `
     float l = dot(d, uDirLuna);
     col += uColoreLuna * uLuna * sopra * (0.03 * pow(max(l, 0.0), 40.0) + 0.10 * pow(max(l, 0.0), 2000.0));
     col = mix(col, uColoreLuna, uLuna * sopra * smoothstep(uCosLuna - 0.00004, uCosLuna + 0.00004, l));
+    // Nuvole: punto dello strato visto in questa direzione; il rumore si legge lì (posizione + vento, in celle del rumore).
+    if (uCopertura > 0.01 && h > 0.002) {
+      float k = uAltezza / h;
+      float dist = k * length(d.xz);
+      vec2 p = uPosNuvole + d.xz * (k / uScalaRumore);
+      float n = fbmN(p);
+      float soglia = 1.0 - uCopertura;
+      float a = smoothstep(soglia - 0.02, soglia + uMorbido, n);
+      float lontano = 1.0 - smoothstep(uSfuma * uRaggio, uRaggio, dist);
+      a *= mix(lontano, 1.0, smoothstep(0.75, 0.95, uCopertura));
+      if (a > 0.004) {
+        float spessore = smoothstep(soglia, soglia + 0.35, n);
+        float versoSole = texture2D(uRumore, p + normalize(uDirSole.xz + 1e-4) * 0.008).r;
+        float ombra = clamp(spessore * uScuro + max(versoSole - n, 0.0) * 1.5, 0.0, 1.0);
+        vec3 nc = mix(mix(uLuce, uOmbra, ombra), uOrizzonte, 1.0 - lontano);
+        col = mix(col, nc, a);
+      }
+    }
     gl_FragColor = vec4(col, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -224,6 +304,9 @@ function creaCupola() {
       uDirSole: { value: new THREE.Vector3(0, 1, 0) }, uDirLuna: { value: new THREE.Vector3(0, 1, 0) },
       uCrepuscolo: { value: 0 }, uSole: { value: 0 }, uLuna: { value: 0 },
       uCosSole: { value: Math.cos(RAGGIO_SOLE) }, uCosLuna: { value: Math.cos(RAGGIO_LUNA) },
+      uRumore: { value: null }, uLuce: { value: new THREE.Color(1, 1, 1) }, uOmbra: { value: new THREE.Color() },
+      uPosNuvole: { value: new THREE.Vector2() }, uCopertura: { value: 0 }, uMorbido: { value: 0.1 }, uScuro: { value: 0.2 },
+      uRaggio: { value: 1 }, uSfuma: { value: 0.3 }, uAltezza: { value: 1000 }, uScalaRumore: { value: 1 },
     },
     vertexShader: VERTICI_CUPOLA, fragmentShader: FRAMMENTI_CUPOLA,
     side: THREE.BackSide, depthWrite: false, depthTest: true, fog: false,
@@ -233,7 +316,10 @@ function creaCupola() {
   cupola.renderOrder = 1000;               // ultima tra gli opachi (i trasparenti vengono comunque dopo)
   cupola.frustumCulled = false;
   // Segue la camera (qualunque camera la disegni: anche quella del percorso di prova).
-  cupola.onBeforeRender = (_r, _s, cam) => { cupola.position.copy(cam.position); cupola.updateMatrixWorld(); };
+  cupola.onBeforeRender = (_r, _s, cam) => {
+    cupola.position.copy(cam.position); cupola.updateMatrixWorld();
+    cupola.userData.nuvole?.(cam);
+  };
   return cupola;
 }
 
@@ -247,7 +333,7 @@ function creaCupola() {
 export const NUVOLE = {
   quota: 2200,            // m: quota minima dello strato
   sopra: 1200,            // m: almeno così sopra la camera (in montagna lo strato sale con lei)
-  raggio: 30000,          // m: mezzo lato del piano; oltre `sfuma` × raggio le nuvole si perdono nel colore dell'orizzonte
+  raggio: 30000,          // m: distanza sullo strato oltre la quale le nuvole sono perse (da `sfuma` × raggio sfumano nell'orizzonte)
   sfuma: 0.3,
   scala: 1700,            // m: grandezza tipica di un cumulo
   vento: 6,               // m/s (tempo vero): lente
@@ -289,88 +375,28 @@ export function meteoDelPeriodo(seme, giorni, passiGiorno = 8) {
   return { stato, periodo, inizio, fine, forzato: false };
 }
 
-const VERTICI_NUVOLE = /* glsl */ `
-  #include <common>
-  #include <logdepthbuf_pars_vertex>
-  varying vec3 vMondo;
-  void main() {
-    vec4 w = modelMatrix * vec4(position, 1.0);
-    vMondo = w.xyz;
-    gl_Position = projectionMatrix * viewMatrix * w;
-    #include <logdepthbuf_vertex>
-  }`;
-// Rumore a valori (niente texture), 4 ottave per la forma e 2 verso il sole per l'ombra propria. Gira solo sui pixel di
-// cielo non coperti dal terreno (test di profondità) e scarta quelli senza nuvola.
-const FRAMMENTI_NUVOLE = /* glsl */ `
-  uniform vec3 uCamera, uLuce, uOmbra, uOrizzonte, uDirSole;
-  uniform vec2 uVento;
-  uniform float uCopertura, uMorbido, uScuro, uRaggio, uSfuma, uScala;
-  varying vec3 vMondo;
-  #include <logdepthbuf_pars_fragment>
-  float hashN(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-  float rumoreN(vec2 p) {
-    vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hashN(i), hashN(i + vec2(1.0, 0.0)), f.x), mix(hashN(i + vec2(0.0, 1.0)), hashN(i + vec2(1.0, 1.0)), f.x), f.y);
+// Rumore delle nuvole: una texture 256² generata da codice all'avvio (rumore a valori liscio, ripetibile, 16 celle per
+// lato), letta 4 volte per pixel (3 ottave per la forma, 1 verso il sole per l'ombra). Prima (#628) il rumore si calcolava
+// tutto nello shader su un piano a parte: misura dell'utente col coperto, cielo 1,4 ms contro ~0,4 (13/12/2026).
+function texturaRumore() {
+  const L = 256, C = 16, P = L / C, v = new Float32Array(C * C), dati = new Uint8Array(L * L * 4);
+  let h = 0x2545f491;
+  for (let i = 0; i < v.length; i++) { h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) + 0x9e3779b9 | 0; v[i] = ((h >>> 8) & 0xffff) / 65535; }
+  const val = (x, y) => v[((y % C + C) % C) * C + ((x % C + C) % C)];
+  for (let y = 0; y < L; y++) for (let x = 0; x < L; x++) {
+    const gx = Math.floor(x / P), gy = Math.floor(y / P);
+    let fx = x / P - gx, fy = y / P - gy;
+    fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+    const a = val(gx, gy) * (1 - fx) + val(gx + 1, gy) * fx, b = val(gx, gy + 1) * (1 - fx) + val(gx + 1, gy + 1) * fx;
+    const k = (y * L + x) * 4, n = Math.round((a * (1 - fy) + b * fy) * 255);
+    dati[k] = dati[k + 1] = dati[k + 2] = n; dati[k + 3] = 255;
   }
-  float fbmN(vec2 p, int n) {
-    float v = 0.0, a = 0.5;
-    mat2 r = mat2(1.6, 1.2, -1.2, 1.6);
-    for (int i = 0; i < 4; i++) { if (i >= n) break; v += a * rumoreN(p); p = r * p; a *= 0.5; }
-    return v / (1.0 - pow(0.5, float(n)));
-  }
-  void main() {
-    #include <logdepthbuf_fragment>
-    float dist = length(vMondo.xz - uCamera.xz);
-    float lontano = 1.0 - smoothstep(uSfuma * uRaggio, uRaggio, dist);
-    vec2 p = (vMondo.xz + uVento) / uScala;
-    float d = fbmN(p, 4);
-    float soglia = 1.0 - uCopertura;
-    float a = smoothstep(soglia - 0.02, soglia + uMorbido, d);
-    // Col cielo coperto lo strato arriva fino all'orizzonte; col bel tempo le nuvole lontane si perdono nella foschia.
-    a *= mix(lontano, 1.0, smoothstep(0.75, 0.95, uCopertura));
-    if (a < 0.004) discard;
-    // Spessore: il cuore del cumulo, visto da sotto, è più scuro dei bordi; ombra propria verso il sole.
-    float spessore = smoothstep(soglia, soglia + 0.35, d);
-    float versoSole = fbmN(p + normalize(uDirSole.xz + 1e-4) * 0.12, 2);
-    float ombra = clamp(spessore * uScuro + max(versoSole - d, 0.0) * 1.5, 0.0, 1.0);
-    vec3 col = mix(uLuce, uOmbra, ombra);
-    col = mix(uOrizzonte, col, lontano);
-    gl_FragColor = vec4(col, a);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
-  }`;
-
-function creaNuvole() {
-  const N = NUVOLE;
-  const materiale = new THREE.ShaderMaterial({
-    uniforms: {
-      uCamera: { value: new THREE.Vector3() }, uVento: { value: new THREE.Vector2() },
-      uLuce: { value: new THREE.Color(1, 1, 1) }, uOmbra: { value: new THREE.Color(0.6, 0.65, 0.7) },
-      uOrizzonte: { value: new THREE.Color() }, uDirSole: { value: new THREE.Vector3(0, 1, 0) },
-      uCopertura: { value: 0 }, uMorbido: { value: 0.1 }, uScuro: { value: 0.2 },
-      uRaggio: { value: N.raggio }, uSfuma: { value: N.sfuma }, uScala: { value: N.scala },
-    },
-    vertexShader: VERTICI_NUVOLE, fragmentShader: FRAMMENTI_NUVOLE,
-    transparent: true, depthWrite: false, depthTest: true, fog: false, side: THREE.DoubleSide,
-  });
-  const geo = new THREE.PlaneGeometry(2 * N.raggio, 2 * N.raggio);
-  geo.rotateX(Math.PI / 2);                // faccia verso il basso
-  const nuvole = new THREE.Mesh(geo, materiale);
-  nuvole.name = 'cielo-nuvole';
-  nuvole.frustumCulled = false;
-  nuvole.renderOrder = 1001;               // dopo la cupola e le stelle
-  const U = materiale.uniforms, t0 = performance.now();
-  // Segue la camera in pianta (e sale con lei in montagna); il vento sposta il disegno, non il piano.
-  nuvole.onBeforeRender = (_r, _s, cam) => {
-    nuvole.position.set(cam.position.x, Math.max(N.quota, cam.position.y + N.sopra), cam.position.z);
-    nuvole.updateMatrixWorld();
-    U.uCamera.value.copy(cam.position);
-    const t = (performance.now() - t0) / 1000 * N.vento;
-    U.uVento.value.set(-nuvole.userData.ventoX * t, -nuvole.userData.ventoZ * t);
-  };
-  nuvole.userData.ventoX = 0.8; nuvole.userData.ventoZ = 0.6;
-  nuvole.visible = false;
-  return nuvole;
+  const t = new THREE.DataTexture(dati, L, L, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
+  t.colorSpace = THREE.NoColorSpace;
+  t.needsUpdate = true;
+  return t;
 }
 
 // ─── Stelle ───
@@ -515,11 +541,18 @@ export function creaCielo(scene, renderer = null) {
   const stelle = creaStelle();
   scene.add(stelle);
   const S = stelle.material.uniforms;
-  const nuvole = creaNuvole();
-  scene.add(nuvole);
-  const N = nuvole.material.uniforms;
-  let _meteo = { stato: 0, periodo: -1 };
-  const _luce = new THREE.Color(), _grigio = new THREE.Color();
+  // Nuvole dentro la cupola (un solo oggetto): strato a quota NUVOLE.quota, almeno NUVOLE.sopra sopra la camera.
+  const N = U, NV = NUVOLE, scalaRumore = NV.scala * 16, t0 = performance.now(), _vento = { x: 0.8, z: 0.6 };
+  U.uRumore.value = texturaRumore();
+  U.uRaggio.value = NV.raggio; U.uSfuma.value = NV.sfuma; U.uScalaRumore.value = scalaRumore;
+  cupola.userData.nuvole = (cam) => {
+    if (U.uCopertura.value <= 0.01) return;
+    U.uAltezza.value = Math.max(NV.quota - cam.position.y, NV.sopra);
+    const t = (performance.now() - t0) / 1000 * NV.vento;
+    U.uPosNuvole.value.set((cam.position.x - _vento.x * t) / scalaRumore, (cam.position.z - _vento.z * t) / scalaRumore);
+  };
+  let _meteo = { stato: 0, periodo: -1 }, _stelleCoperte = 1;
+  const _luce = new THREE.Color(), _grigio = new THREE.Color(), _colAria = new THREE.Color();
 
   const _col = new THREE.Color();
   let _oraCielo = -1;
@@ -573,7 +606,7 @@ export function creaCielo(scene, renderer = null) {
     U.uLuna.value = 1 - giorno;
 
     // Stelle: si accendono col buio (prima le più luminose: la scala non è lineare) e girano con l'ora.
-    S.uNotte.value = Math.pow(1 - smoothstep(-12, 2, altezza), 1.4);
+    S.uNotte.value = Math.pow(1 - smoothstep(-12, 2, altezza), 1.4) * _stelleCoperte;
     S.uScala.value = STELLE.dimensione * (renderer ? renderer.getPixelRatio() : 1);
     // Un giro completo in 24 ore, verso ovest (orario visto da sotto la polare).
     stelle.rotation.y = -ora / 24 * Math.PI * 2;
@@ -587,8 +620,9 @@ export function creaCielo(scene, renderer = null) {
     N.uLuce.value.copy(_luce).lerp(_grigio, coperto * 0.8);
     N.uOmbra.value.copy(U.uZenit.value).lerp(NC.ombra, 0.6).multiplyScalar(0.12 + 0.88 * ambiente)
       .lerp(NC.rosa, crepuscolo * 0.45 * (1 - coperto));
-    N.uOrizzonte.value.copy(_col);
-    N.uDirSole.value.copy(U.uDirSole.value);
+    // Aria: il colore dell'orizzonte, appena verso lo zenit (azzurro chiaro); al crepuscolo prende il caldo dell'orizzonte.
+    _colAria.copy(_col).lerp(U.uZenit.value, 0.15);
+    _aria.x = _colAria.r; _aria.y = _colAria.g; _aria.z = _colAria.b;
     return true;
   }
 
@@ -600,10 +634,11 @@ export function creaCielo(scene, renderer = null) {
     _meteo = m;
     const st = NUVOLE.stati[m.stato];
     N.uCopertura.value = st.copertura; N.uMorbido.value = st.morbido; N.uScuro.value = st.scuro;
-    nuvole.visible = st.copertura > 0.01;
+    // Le stelle si spengono con le nuvole (non si sa dove: tutte, in proporzione alla copertura).
+    _stelleCoperte = 1 - 0.95 * st.copertura;
     // Vento: direzione per periodo (di solito da ovest), più forte col maltempo.
     const dir = (_hash(seme ^ 0x7e17, m.periodo) - 0.5) * 1.6 + Math.PI * 0.1, forza = 0.7 + 0.25 * m.stato;
-    nuvole.userData.ventoX = Math.cos(dir) * forza; nuvole.userData.ventoZ = Math.sin(dir) * forza;
+    _vento.x = Math.cos(dir) * forza; _vento.z = Math.sin(dir) * forza;
     if (cambiaStato) _oraCielo = -1;      // ricolora le nuvole al prossimo aggiorna
   }
 
@@ -614,6 +649,9 @@ export function creaCielo(scene, renderer = null) {
     aggiornaMeteo(seme, giorni);
     const dist = camera.position.distanceTo(puntoOsservato);
     const nebbia = conOrizzonte ? [NEBBIA_ORIZZONTE_INIZIO, visibilitaDelGiorno(seme, giorni)] : NEBBIA;
+    // Aria: forza per luce (solo di giorno), meteo e foschia del giorno (giorno più velato = aria più densa).
+    const velato = conOrizzonte ? THREE.MathUtils.clamp(Math.sqrt(ARIA.farNorma / nebbia[1]), 0.7, 1.4) : 1;
+    _aria.w = _senzaAria ? 0 : _luceGiorno * _luceGiorno * ARIA.meteo[_meteo.stato] * velato;
     const nearGiorno = Math.max(nebbia[0], dist * 0.9);
     const farGiorno = Math.max(nebbia[1], nearGiorno + 3000);
     const g = _luceGiorno * _luceGiorno;   // la vista si allunga solo quando la luce è davvero tornata
@@ -622,7 +660,7 @@ export function creaCielo(scene, renderer = null) {
   }
 
   return {
-    sole, luna, emisfera, cupola, stelle, nuvole,
+    sole, luna, emisfera, cupola, stelle,
     get meteo() { return _meteo; },
     get luceGiorno() { return _luceGiorno; },
     get pienoGiorno() { return _pienoGiorno; },

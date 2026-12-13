@@ -3589,6 +3589,22 @@ si resta sotto 1,5 ms e ≤ 10 chiamate (cupola 1, stelle 1, precipitazioni 1). 
    `?meteo=0…5` lo forza, F3 lo mostra. Per i link di prova `?visita&ora=H` fa cominciare la visita all'ora H.
    Costo: +1 chiamata, 2 triangoli; GPU da misurare sulla scheda dell'utente (in headless non ci sono i tempi GPU). Il
    riflesso delle nuvole nell'acqua non c'è: l'acqua riflette il colore della nebbia, che il meteo non cambia ancora.
+   **Misura dell'utente (13/12/2026, partenza, `&meteo=3`, 1884×917, MSAA 4×): cielo 1,4 ms (prima ~0,4), acqua, cielo
+   ed effetti 1,8 su 1,5.** Rimedio: le nuvole stanno **dentro la cupola** (nessun oggetto né passata in più: ogni pixel di
+   cielo si calcola una volta) e il rumore si legge da una texture 256² **generata da codice** all'avvio (`texturaRumore`,
+   nessun file): 3 letture per la forma e 1 verso il sole al posto di ~24 calcoli di rumore. Lo strato è un piano
+   «infinito» (raggio sulla vista per pixel), quindi col coperto arriva fino all'orizzonte. Le stelle si spengono in
+   proporzione alla copertura. Da rimisurare.
+7. **Aria (prospettiva aerea di giorno)** — assegnata dal cardine il 13/12/2026 dopo la segnalazione dell'utente («anche in
+   lontananza hanno la stessa luce»). **Stato: fatto, da provare dall'utente.** In `cielo.js` (`ARIA`), dentro i blocchi
+   della nebbia di Three.js (`fog_vertex`, `fog_fragment`): uno strato esponenziale con la quota (densità 7,5·10⁻⁵/m a
+   150 m, spessore 650 m) integrato lungo la vista, quindi più spesso nelle valli e più sottile sulle creste; il punto
+   schiarisce verso l'azzurro chiaro dell'orizzonte e perde metà della saturazione del velo, con un tetto del 55 %.
+   Circa 15 % a 3 km e 35 % a 8 km in fondovalle. Più forte col meteo (×0,9 sereno → ×1,9 pioggia forte) e nei giorni di
+   foschia (×√(65 km / far del giorno), 0,7–1,4); spenta di notte (luce del giorno²). Calcolata **per vertice** (liscia
+   con la distanza): per pixel restano due miscele. Uniformi condivise da tutti i materiali di Three.js (aggiunte a
+   `ShaderLib` prima della compilazione); uno ShaderMaterial con `fog: true` senza quelle uniformi la vede spenta.
+   `?aria=0` la spegne per confrontare.
 5. **Precipitazioni attorno alla camera** (pioggia, nevischio, neve secondo la temperatura del luogo) **e nebbia vera.**
 6. **Chiusura:** percorso di prova sereno e con `&meteo=5`, righe nella tabella di `docs/PRESTAZIONI.md`, documenti
    aggiornati (`docs/GRAFICA_3D.md` «Foschia e visibilità» rimanda qui).
