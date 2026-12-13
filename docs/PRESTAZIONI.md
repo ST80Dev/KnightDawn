@@ -636,3 +636,9 @@ secondo, la distanza dal precedente, il tempo di processore e le parti più pesa
 divise anche in «acqua e Carta», «cronaca», «vista lontana», «conoscenza»), più programmi, texture e geometrie nati dallo
 scatto prima (programmi nuovi = compilazione della scheda, per esempio al cambio del numero di luci). Processore basso in
 uno scatto = causa fuori dal codice del gioco (raccolta della memoria, scheda video). Anche in `kd.scatti`.
+
+Prima prova dell'utente (Brave, 64 FPS): gli 8 scatti registrati cadevano tutti fra 7 e 10 s dall'apertura, con
+«geometrie +2…+20» e processore fino a 67 ms non attribuito: è `preparaGeometrie` all'avvio, non lo scatto periodico,
+che quindi resta sotto i 45 ms. Soglia ora relativa: fotogramma oltre 1,7 volte il solito (media mobile, almeno 25 ms) o
+processore oltre 12 ms; 12 righe; l'intestazione dice il secondo attuale (per capire se gli scatti sono vecchi). Nuove
+parti misurate: «cortili», «qualità», «geometrie sulla scheda», «ombre del sole».
