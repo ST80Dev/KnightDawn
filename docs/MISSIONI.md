@@ -95,7 +95,8 @@ borgo di partenza, senza committenti di casata.
   (`offerta.dove.sito`). Eremo (#631): la cella dell'eremita (`veglia.eremo`, VEGLIA_EDIFICI.eremo) cura +20 Salute in
   1 ora e mezza, gratis, una volta al giorno (`ristoro: 'giorno'`); si può sedere a parlare (Volontà +3). La cappella
   dell'eremo è senza chierico (`veglia.eremo.cappella`: pregare, un'offerta per il lume). Ora la voce «un eremita che
-  cura» è vera.
+  cura» è vera. Torre del valico (#634, porte 'sentinella' e 'corpoGuardia' → `veglia.valico`): notizie della strada e, da
+  Vespri, una branda per 1 oro (Forza +6, Salute +3 oltre al riposo).
 - **Ristori gratuiti limitati (12/12/2026, decisione dell'utente).** Registro unico `Events.ristori` (si salva): una
   scelta gratuita che ridà Forza o Salute (fonte, sorso d'acqua alle case…) si usa una volta per ora canonica in tutto il
   luogo; l'ospitalità con pasto o letto in casa (`ristoro: 'giorno'`) una volta al giorno per casa; la grotta frugata

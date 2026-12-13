@@ -128,6 +128,7 @@ const VEGLIA_EDIFICI = {
   mulino: 'veglia.mulino', casa: 'veglia.casa', lavatoio: 'veglia.fonte',
   foresteria: 'veglia.foresteria', dormitorio: 'veglia.foresteria', ospizio: 'veglia.foresteria',
   eremo: 'veglia.eremo',                 // la cella dell'eremita (CASE, #631)
+  sentinella: 'veglia.valico', corpoGuardia: 'veglia.valico',   // la torre del valico (CASE, #634)
 };
 
 /** Id dell'evento della Veglia per un edificio, sapendo quali tipi ha il luogo di partenza (Set), o null. */
@@ -355,6 +356,34 @@ Events.register({
     { text: 'Lasciare un\'offerta per il lume (1 oro)', prereq: ctx => ctx.knight.oro >= 1, prereqLabel: '(serve 1 oro)',
       effects: [ { type: 'oro', delta: -1 }, { type: 'tempo', minuti: 10 } ],
       reply: 'La moneta tintinna nella cassetta di legno. Fuori, l\'eremita fa un cenno col capo.' },
+    { text: 'Andartene', effects: [] },
+  ],
+});
+
+// ─── Torre del valico (CASE, #634): le guardie del passo ─────────────────────────────────────────────────────────
+// Notizie della strada e, da Vespri, una branda nel corpo di guardia per poco (meno della taverna). [DA TARARE]
+Events.register({
+  id: 'veglia.valico', kind: 'location', where: 'castle', condition: _allaPorta, cooldown: 0,
+  title: 'La torre del valico',
+  text: 'Un fuoco basso, lance appoggiate al muro, un registro aperto sul tavolo. La guardia di turno ti squadra dalla testa ai piedi, poi torna a guardare la strada.',
+  tone: 'neutro', portata: 'marginale',
+  options: [
+    { text: 'Chiedere com\'è la strada oltre il passo', effects: [ { type: 'tempo', minuti: 15 } ],
+      reply: ctx => _alOra({ mattina: '«Stamattina è salito solo un carro di sale. ', mezzogiorno: '«A quest\'ora passa poca gente. ', altrimenti: '«Col buio non sale nessuno, se ha giudizio. ' })()
+        + '«Di là la strada scende per boschi fitti: chi viaggia solo, viaggi di giorno. E se vedi fumo fra gli alberi, giraci largo.»' },
+    {
+      anchiChiuso: true,
+      text: ctx => 'Una branda nel corpo di guardia (1 oro' + _sonno(ctx, { forza: 6, salute: 3 }, '; ') + ')',
+      prereq: ctx => _sera() && ctx.knight.oro >= 1,
+      prereqLabel: ctx => (!_sera() ? '(da Vespri)' : '(serve 1 oro)'),
+      effects: [
+        ctx => { ctx.knight.oro = Math.max(0, ctx.knight.oro - 1); },
+        ctx => { if (ctx.dormi) ctx.log(ctx.dormi({ dove: 'nel corpo di guardia', forza: 6, salute: 3 })); },
+      ],
+      racconto: ['Una branda dura sotto la finestra, una coperta che sa di fumo.', 'A ogni cambio della guardia, passi pesanti sulla scala.',
+        'All\'alba qualcuno ti scuote: «In piedi, viandante. La strada è libera.»'],
+      reply: 'Hai dormito poco, ma al coperto e con le lance a fare la guardia.',
+    },
     { text: 'Andartene', effects: [] },
   ],
 });

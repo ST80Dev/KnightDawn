@@ -1019,7 +1019,7 @@ function eventiCasuali() {
 function riposo() {
   const E = G('VEGLIA_EDIFICI');
   const posti = [['taverna', 'borgo', null], ['stalla', 'borgo', null], ['taverna', 'villaggio', 'villaggio'], ['chiesa', 'villaggio', 'villaggio'],
-    ['foresteria', 'monastero', null], ['dormitorio', 'monastero', null], ['ospizio', 'villaggio', 'ospizio']];
+    ['foresteria', 'monastero', null], ['dormitorio', 'monastero', null], ['ospizio', 'villaggio', 'ospizio'], ['corpoGuardia', 'villaggio', 'sentinella']];
   for (const [tipo, luogoTipo, sito] of posti) {
     const ev = Events.getById(E[tipo]);
     if (!ev) { err('riposo', `${tipo}: nessun evento alla porta`); continue; }
