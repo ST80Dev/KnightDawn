@@ -841,6 +841,9 @@ body.con-avvisi.avvisi-aperti #fps { top: 8px; left: 600px; }   /* …o accanto 
   color: #f3d98c; background: linear-gradient(180deg, rgba(122, 31, 18, .9), rgba(80, 20, 10, .9)); border: 1px solid rgba(243, 217, 140, .35); border-radius: 0; }
 .diario .linguette button:hover { color: #fff3cf; background: linear-gradient(180deg, #9a2a18, #6a1a0c); }
 .diario .linguette button b { color: #fff3cf; font-size: 10px; margin-right: 4px; padding: 0 3px; border: 1px solid rgba(243, 217, 140, .5); }
+.diario .linguette .conta { margin-left: 5px; font: 600 10.5px var(--kd-titolo); letter-spacing: 0; color: #f3d98c; font-variant-numeric: lining-nums tabular-nums; }
+.diario .linguette .conta[hidden] { display: none; }
+.diario .linguette .conta.pieno { color: #ffb08a; }
 
 .diario-aperto { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(12, 6, 2, .55); }
 .diario-aperto .libro { position: relative; width: min(1240px, calc(100vw - 150px)); height: min(760px, calc(100vh - 40px)); box-sizing: border-box;

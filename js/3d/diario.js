@@ -53,7 +53,7 @@ const pct = ([c, m]) => Math.max(0, Math.min(100, (c / m) * 100));
 /**
  * @param {{
  *   stato: () => { nome, titolo, oro, onore, data, sottotitolo, attr: { forza: [cur, max], salute, volonta },
- *     cavallo?: { vigore: [cur, max] } | null, andatura?: string, pasto?: { mangiato, zaino, indice, fame } | null },
+ *     cavallo?: { vigore: [cur, max] } | null, andatura?: string, zaino?: [occupati, posti], pasto?: { mangiato, zaino, indice, fame } | null },
  *   sezione: (id: string) => { titolo?, sottotitolo?, blocchi: object[] }, sinistra?: () => object[] (blocchi della pagina sinistra),
  *   onApri?: () => void, onChiudi?: () => void }} opzioni
  * Blocchi di una sezione: { titolo?, stemma?, testo? , vuota?, righe?: [{ nome, info?, destra?, stemma?, azione?, disponibile?, scegli?,
@@ -72,7 +72,7 @@ export function creaDiario(opzioni) {
     + '<div class="attr cavallo" hidden><span>Cavallo</span><span class="b"><i></i></span><span class="v"></span></div>'
     + '<div class="pasto-riga" hidden></div>'
     + '<div class="andatura-riga"></div>'
-    + `<div class="linguette">${SEZIONI_DIARIO.map(([id, n]) => `<button type="button" data-s="${id}">${id === 'zaino' ? '<b>I</b>' : ''}${n}</button>`).join('')}</div>`
+    + `<div class="linguette">${SEZIONI_DIARIO.map(([id, n]) => `<button type="button" data-s="${id}">${id === 'zaino' ? '<b>I</b>' : ''}${n}${id === 'zaino' ? '<span class="conta" hidden></span>' : ''}</button>`).join('')}</div>`
     + '</div><div class="nastro"></div>';
   document.body.appendChild(el);
   const q = (s) => el.querySelector(s);
@@ -87,6 +87,7 @@ export function creaDiario(opzioni) {
   ciotola.className = 'ciotola';
   attr.forza.r.firstElementChild.appendChild(ciotola);
   const rigaPasto = q('.pasto-riga');
+  const contaZaino = q('.linguette .conta');   // quanti oggetti nello zaino, sulla linguetta (richiesta dell'utente, 13/12/2026)
   el.querySelectorAll('.linguette button').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); apri(b.dataset.s); }));
   el.querySelector('.pagina').addEventListener('click', () => apri(ultima));
   const cache = new Map();
@@ -116,6 +117,9 @@ export function creaDiario(opzioni) {
       imposta('cav.basso', p < 25, (v) => { x.r.classList.toggle('basso', v); });
     }
     imposta('andatura', s.andatura ?? '', (v) => { rigaAndatura.textContent = v; rigaAndatura.hidden = !v; });
+    const z = s.zaino;
+    imposta('zaino', z && z[0] ? `${z[0]}/${z[1]}` : '', (v) => { contaZaino.textContent = v; contaZaino.hidden = !v;
+      contaZaino.classList.toggle('pieno', !!z && z[0] >= z[1]); });
     const p = statoPasto(s.pasto);
     imposta('pasto', p.chiave, () => {
       ciotola.hidden = !p.livello;
