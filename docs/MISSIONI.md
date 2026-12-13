@@ -89,6 +89,14 @@ borgo di partenza, senza committenti di casata.
   (parlaPerStrada); frugando quella grotta il ritrovamento è quello promesso (4–8 oro), una volta sola. Le voci false
   (15 %) non lasciano spunti: lì non c'è niente. Le altre promesse delle voci (sessione G5/G6) sono state riscritte come
   dicerie senza promessa, tranne quelle che il posto mantiene già (mulino, capanna dei pastori, case abbandonate).
+- **Luoghi curati da CASE (13/12/2026).** Mulino: alla porta il pane per il viaggio (prezzo del mercato) e `errante.farina`.
+  Osteria di crocevia (#627, porte taverna e stalla, `serviziSito`): `errante.mulo`. Cappella di strada (#630): porta
+  'cappella'. Ai siti lungo le strade (mulino, osteria, cappella, eremo) si offrono solo gli incarichi che li nominano
+  (`offerta.dove.sito`). Eremo (#631): la cella dell'eremita (`veglia.eremo`, VEGLIA_EDIFICI.eremo) cura +20 Salute in
+  1 ora e mezza, gratis, una volta al giorno (`ristoro: 'giorno'`); si può sedere a parlare (Volontà +3). La cappella
+  dell'eremo è senza chierico (`veglia.eremo.cappella`: pregare, un'offerta per il lume). Ora la voce «un eremita che
+  cura» è vera. Torre del valico (#634, porte 'sentinella' e 'corpoGuardia' → `veglia.valico`): notizie della strada e, da
+  Vespri, una branda per 1 oro (Forza +6, Salute +3 oltre al riposo).
 - **Ristori gratuiti limitati (12/12/2026, decisione dell'utente).** Registro unico `Events.ristori` (si salva): una
   scelta gratuita che ridà Forza o Salute (fonte, sorso d'acqua alle case…) si usa una volta per ora canonica in tutto il
   luogo; l'ospitalità con pasto o letto in casa (`ristoro: 'giorno'`) una volta al giorno per casa; la grotta frugata
@@ -263,6 +271,8 @@ incarico e luogo (`annunciati`: `strada:<id>@<luogo>`); nei villaggi solo gli in
 | `errante.capitano` | 3 (2) | taverna di un borgo oltre 2 km, 35 % | eremo o ospizio (max 15 km), di giorno → grotta, rovina o casa abbandonata (max 14 km) → taverna | 4 giorni | onesta, onore; tenere tutto: Onore −1 |
 | `errante.confine` | 3 (3) | palazzo di un borgo oltre 3 km, 35 %, casata | fuori (2,5 km) di notte → palazzo | 3 giorni | stima +1, rancore −1 |
 | `errante.chiusa` | 2 (1) | cappella di un villaggio, 35 %, una volta per villaggio | mulino (max 6 km) di notte, anche due notti | 3 giorni | magra; fatto `mulino.valle` |
+| `errante.farina` | 1 (1) | porta del mulino, 50 %, una volta per mulino, di giorno | un villaggio (entro 5 km, max 10) | 1 giorno | 4 oro; sacco bagnato: 2 oro e Onore +1 (CASE, 13/12/2026: un motivo per fermarsi al mulino; lì anche il pane per il viaggio) |
+| `errante.mulo` | 1 (1) | taverna di un'osteria di crocevia, 50 %, una volta per osteria, di giorno | fuori (600 m) di giorno → taverna dell'osteria | 1 giorno | 4 oro; rinunciare alla paga: Onore +1 (CASE, #627: il mercante col carro fermo) |
 
 **Il carro rubato.** Inseguire un carro (motore: `dove.carro.entro` lega un carro fino a 500 m; `dove.insegui` con esito
 `raggiunto` entro 30 m, scappato se arriva, sparisce o è oltre 2,5 km). Raggiunto: ordinare (40 % scendono, 60 % uno

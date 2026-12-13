@@ -98,7 +98,7 @@ function luogoPer(def, id = 'L1') {
   const d = def.offerta ? def.offerta.dove : { luogo: 'borgo' }, q = d.luogo || 'partenza';
   const dp = d.oltre != null ? d.oltre + 1000 : 0;
   return { id, x: 0, z: 0, tipo: q === 'villaggio' ? 'villaggio' : q === 'monastero' ? 'monastero' : 'borgo',
-    partenza: q === 'partenza' || (q === 'ovunque' && dp === 0), dalPartenza: dp };
+    partenza: q === 'partenza' || (q === 'ovunque' && dp === 0), dalPartenza: dp, ...(d.sito ? { sito: d.sito[0] } : {}) };
 }
 // G4: per un'offerta legata a una notizia, il fatto giusto a 1,5 km, certo nel luogo, appena accaduto (casata A coinvolta).
 function notiziePer(def) {
@@ -624,7 +624,7 @@ let raggioSitoG = () => null;        // siti.js raggioSito, letto in mondi()
 async function mondi(semi) {
   const imp = (f) => import(path.join(RADICE, 'js/mondo', f));
   globalThis.VIAGGIO ??= G('VIAGGIO');                // viaggio.js legge le costanti di config.js
-  const [{ generaCarta }, { aggiungiLuoghi }, { aggiungiStrade, aggiungiTraghetti, precalcolaStrade, attraversamentiBlocco }, { fiumiFini }, { aggiungiSiti, completaSiti, raggioSito },
+  const [{ generaCarta }, { aggiungiLuoghi }, { aggiungiStrade, aggiungiTraghetti, precalcolaStrade, attraversamentiBlocco }, { fiumiFini }, { aggiungiSiti, completaSiti, raggioSito, luoghiLungoStrade },
     { generaCasate, verificaCasate }, { componenteViaggio, cercaPercorso }, { pianteVillaggi }] =
     await Promise.all(['carta.js', 'luoghi.js', 'strade.js', 'scena.js', 'siti.js', 'fazioni.js', 'viaggio.js', 'villaggi.js'].map(imp));
   raggioSitoG = raggioSito;
@@ -634,7 +634,7 @@ async function mondi(semi) {
     const carta = completaSiti(aggiungiStrade(aggiungiSiti(aggiungiLuoghi(fiumiFini(generaCarta(seme))))));
     aggiungiTraghetti(carta);
     // Le piante dei villaggi, come nel Worker (lavoratore.js): dicono quali porte ci sono (Incarichi.serviziSito).
-    if (!SENZA_PIANTE) { precalcolaStrade(carta); pianteVillaggi(carta); }
+    if (!SENZA_PIANTE) { precalcolaStrade(carta); luoghiLungoStrade(carta); pianteVillaggi(carta); }
     const comp = (q) => componenteViaggio(carta, q.x, q.z);
     const raggiungibile = (a, b) => { const ca = comp(a); return ca >= 0 && ca === comp(b); };
     const campione = [];
@@ -646,7 +646,10 @@ async function mondi(semi) {
     const luoghi = [...carta.luoghi.filter(l => l.tipo === 'rocca' || l.tipo === 'citta').map(l => ({ id: 'l' + l.id, x: l.x, z: l.z, tipo: 'borgo', partenza: !!l.partenza })),
       ...carta.luoghi.filter(l => l.tipo === 'monastero').map(l => ({ id: 'l' + l.id, x: l.x, z: l.z, tipo: 'monastero', partenza: false })),
       ...carta.siti.filter(s => s.tipo === 'villaggio').map(s => ({ id: 's' + s.id, x: s.x, z: s.z, tipo: 'villaggio', partenza: false,
-        sito: 'villaggio', servizi: Incarichi.serviziSito(s) }))]
+        sito: 'villaggio', servizi: Incarichi.serviziSito(s) })),
+      // Mulini e osterie contano come villaggi (luogoInfo in main.js), con le loro porte (Incarichi.serviziSito).
+      ...carta.siti.filter(s => ['mulino', 'osteria', 'cappella'].includes(s.tipo)).map(s => ({ id: 's' + s.id, x: s.x, z: s.z, tipo: 'villaggio', partenza: false,
+        sito: s.tipo, servizi: Incarichi.serviziSito(s) }))]
       .map(l => ({ ...l, dalPartenza: Math.hypot(l.x - p.x, l.z - p.z) }));
     const conti = [];
     for (const def of Object.values(Incarichi.catalogo)) {
@@ -786,7 +789,7 @@ async function mondi(semi) {
       const voce = G('vegliaConsigli')({ knight: { ...Knight, rango: 'garzone', addestramento: 1, contado: [], salute: { cur: 100, max: 100 }, forza: { cur: 100 } },
         ora: 1, mangiato: true, pastoNelloZaino: true, presenti: null, lavoro: lav.slice(0, 2).map(l => ({ ...l, nome: 'X', dove: 'qui' })) }).find(c => c.luoghi);
       if (voce && voce.luoghi.some(id => !lav.some(l => l.id === id))) err('veglia.contado', `seme ${seme}: il consiglio nomina un luogo senza lavoro`);
-      for (const l of luoghi.filter(q => q.tipo === 'villaggio')) { tot.villaggi++; if (!l.servizi.length) tot.villaggiVuoti++; }
+      for (const l of luoghi.filter(q => q.sito === 'villaggio')) { tot.villaggi++; if (!l.servizi.length) tot.villaggiVuoti++; }
       tot.lavoro.push(lav.length);
       if (lav.length < G('VEGLIA_SOGLIA_CONTADO')) avvisi.push(`seme ${seme}: nel contado (entro ${Incarichi.PRIMI.entro / 1000} km) solo ${lav.length} luoghi con un lavoro a giornata`);
       tot.primi.push(`${quanti.veglia}+${quanti.errante}`); tot.primiKm = Math.max(tot.primiKm, lontano);
@@ -1016,7 +1019,7 @@ function eventiCasuali() {
 function riposo() {
   const E = G('VEGLIA_EDIFICI');
   const posti = [['taverna', 'borgo', null], ['stalla', 'borgo', null], ['taverna', 'villaggio', 'villaggio'], ['chiesa', 'villaggio', 'villaggio'],
-    ['foresteria', 'monastero', null], ['dormitorio', 'monastero', null], ['ospizio', 'villaggio', 'ospizio']];
+    ['foresteria', 'monastero', null], ['dormitorio', 'monastero', null], ['ospizio', 'villaggio', 'ospizio'], ['corpoGuardia', 'villaggio', 'sentinella']];
   for (const [tipo, luogoTipo, sito] of posti) {
     const ev = Events.getById(E[tipo]);
     if (!ev) { err('riposo', `${tipo}: nessun evento alla porta`); continue; }
