@@ -16,7 +16,7 @@
 // Leve (cambiano i valori solo nel contesto della simulazione, mai i file del gioco):
 //   --paga N (oro in più per ogni lavoro a giornata)  --fatica F (moltiplica la Forza dei lavori)  --pasto N (pasto caldo
 //   e pane)  --letto N (letto in taverna)  --letto-forza N  --riposo N (Forza per Passo da fermi e dormendo)  --lezioni N
-//   --prezzo-lezione N  --soglia-oro N  --contado N  --oro-iniziale N
+//   --prezzo-lezione N  --soglia-oro N  --contado N  --oro-iniziale N  --vagare N (oro trovato vagando, al giorno)
 // Il mondo (rotte e porte dei luoghi vicini) si calcola una volta per seme (~1 minuto con le piante dei villaggi) e si
 // tiene in una cache (--cache <cartella>, predefinita nella cartella temporanea del sistema; --senza-cache per rifarlo).
 'use strict';
@@ -44,7 +44,7 @@ function leveDaOpzioni() {
   const L = {};
   for (const [k, n] of [['paga', '--paga'], ['fatica', '--fatica'], ['pasto', '--pasto'], ['letto', '--letto'], ['lettoForza', '--letto-forza'],
     ['riposo', '--riposo'], ['lezioni', '--lezioni'], ['prezzoLezione', '--prezzo-lezione'], ['sogliaOro', '--soglia-oro'],
-    ['contado', '--contado'], ['oroIniziale', '--oro-iniziale']]) { const v = num(n); if (v !== undefined) L[k] = v; }
+    ['contado', '--contado'], ['oroIniziale', '--oro-iniziale'], ['vagare', '--vagare']]) { const v = num(n); if (v !== undefined) L[k] = v; }
   return L;
 }
 function sostituisci(src, da, a, file) {
@@ -187,6 +187,10 @@ const PROFILI = {
     caccia: 'sera', coraggio: true, bonusContado: 5, carne: true },
   misto: { sonno: 'misto', raggio: 150, costoOra: 0.7, incarichi: 'vicini', maxAperti: 2, riserva: 1, cura: 40, coltello: true,
     caccia: 'giorno', coraggio: false, bonusContado: 6, carne: false },
+  // Vagare (cardine, 14/12/2026): come «misto», ma ogni giorno trova per strada tutto l'oro che il tetto permette
+  // (Events.TETTO_VAGARE.veglia: piccoli luoghi e imprevisti), senza contare il tempo perso a cercarlo: il caso peggiore.
+  vagabondo: { sonno: 'misto', raggio: 150, costoOra: 0.7, incarichi: 'vicini', maxAperti: 2, riserva: 1, cura: 40, coltello: true,
+    caccia: 'giorno', coraggio: false, bonusContado: 6, carne: false, vagare: 'tetto' },
 };
 
 // ─── RNG con seme (mulberry32, come config.js:110) ──────────────────────────────────────────────────────────────────
@@ -544,6 +548,9 @@ function giocaPartita(g, mondo, nomeProfilo, rng, log = null) {
     while (giornoReg < d) {                            // registro dei giorni finiti (all'alba del giorno dopo)
       perGiorno.push({ oro: K.oro, forzaMattino, forzaSera, saluteSera: salSera, contado: K.contado.length, lezioni: K.addestramento, prima: K.primaSangue });
       giornoReg++;
+      // L'oro trovato vagando nel giorno finito (profilo vagabondo, o --vagare N per tutti): al più il tetto della Veglia.
+      const vg = prof.vagare === 'tetto' ? Events.TETTO_VAGARE.veglia : (g.leve.vagare ?? 0);
+      if (vg > 0) { K.oro += vg; entrate.bottino += vg; }
       forzaMattino = K.forza.cur; cacceOggi = 0;
     }
     if (d >= GIORNI || investitura) break;

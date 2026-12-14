@@ -909,7 +909,8 @@ function eventiCasuali() {
   const ruoli = new Set(['ovile', ...Object.values(G('VEGLIA_EDIFICI')).map(x => x.slice('veglia.'.length)), ...G('PORTE_ROCCA'),
     'banco', ...['frutta', 'pane', 'sacchi', 'stoffe', 'vasi'].map((m) => 'banco.' + m)]);   // banchi del mercato (js/data/mercato.js)
   const usanze = new Set(G('GUIDA_VOCI').map(v => v.id));
-  const evs = Events.registry.filter(e => ['porta', 'sonno', 'nemica', 'traditore', 'scena'].includes(e.kind));
+  const evs = Events.registry.filter(e => ['porta', 'sonno', 'nemica', 'traditore', 'scena', 'sosta'].includes(e.kind));
+  const MINORI = ['casale', 'fienile', 'cappella', 'fonte', 'capanna', 'osteria'];   // main.js, SITI_MINORI
   const stati = [];
   for (const oro of [0, 2, 3, 6, 12, 40]) for (const cav of [false, true]) for (const zaino of [[], ['Pane e formaggio', 'Bende di lino'], 'pieno'])
     stati.push({ oro, cav, zaino });
@@ -932,11 +933,24 @@ function eventiCasuali() {
     else if (ev.kind === 'traditore') { if (ev.where) err(id, 'traditore: niente filtri where'); }
     // Secondo giro: eventi nella Scena fuori dai luoghi (aggancio di G2 in main.js); where.biomes, codici World.BIOME.
     else if (ev.kind === 'scena') {
-      for (const k of Object.keys(ev.where || {})) if (k !== 'biomes') err(id, `scena: filtro sconosciuto ${k}`);
+      for (const k of Object.keys(ev.where || {})) if (!['biomes', 'vicino'].includes(k)) err(id, `scena: filtro sconosciuto ${k}`);
       for (const b of ev.where?.biomes || []) if (![1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12].includes(b)) err(id, `scena: bioma sconosciuto ${b}`);
+      for (const v of ev.where?.vicino || []) if (!MINORI.includes(v)) err(id, `scena: vicino a un sito sconosciuto ${v}`);
+    }
+    // Vagare: lo stato del giorno dei piccoli luoghi (main.js, situazioneDelGiorno), where.siti fra i piccoli luoghi.
+    else if (ev.kind === 'sosta') {
+      if (!ev.where?.siti?.length) err(id, 'sosta: nessun sito');
+      for (const x of ev.where?.siti || []) if (!MINORI.includes(x)) err(id, `sosta: sito sconosciuto ${x}`);
     }
     else for (const k of Object.keys(ev.where || {})) if (!['riconosciuto', 'insegne'].includes(k)) err(id, `terra nemica: filtro sconosciuto ${k}`);
     if (!ev.cooldown) avvisi.push(`${id}: senza cooldown`);
+    // Tetto dell'oro trovato vagando (Events.TETTO_VAGARE): un evento che dà più del tetto non si pescherebbe mai; lo
+    // stato del giorno deve stare nel tetto della Veglia (anche lì c'è chi vaga).
+    if (ev.kind === 'scena' || ev.kind === 'sosta') {
+      const m = Events.oroMassimo(ev), T = Events.TETTO_VAGARE;
+      if (m > T.dopo) err(id, `dà fino a ${m} oro, oltre il tetto del giorno (${T.dopo})`);
+      if (ev.kind === 'sosta' && m > T.veglia) err(id, `stato del giorno con ${m} oro, oltre il tetto della Veglia (${T.veglia})`);
+    }
     const nemici = [];
     const cerca = (effs) => { for (const e of effs || []) if (e && e.type === 'combat') { nemici.push(e.enemy); for (const k of ['onWin', 'onFlee', 'onSurrender', 'onDefeat', 'onDeath', 'onStallo']) cerca(e[k]); } };
     ev.options.forEach(o => cerca(o.effects));
@@ -1440,7 +1454,7 @@ function oreNeiTesti() {
   const base = istantanea();
   try {
     preparaFase('veglia', 'garzone');
-    for (const ev of Events.registry.filter(e => ['location', 'porta', 'sonno', 'scena', 'travel'].includes(e.kind))) {
+    for (const ev of Events.registry.filter(e => ['location', 'porta', 'sonno', 'scena', 'sosta', 'travel'].includes(e.kind))) {
       for (let h = 0; h < 8; h++) {
         if (ev.kind === 'sonno' && h !== 0) continue;            // al risveglio
         oraA(h);

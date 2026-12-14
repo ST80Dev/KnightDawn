@@ -2986,6 +2986,9 @@ function apriCronista(e, luogo = null) {
   edificioAperto = e.tipo ?? null;
   portaAperta = e.porta?.x !== undefined && scenaAttuale ? `${Math.round(scenaAttuale.cx + e.porta.x)},${Math.round(scenaAttuale.cz + e.porta.z)}` : null;
   if (!cartaCronista.aperta) cartaCronista.segna(segnoDiEdificio(e.tipo));   // il segno della porta nell'intestazione
+  // Lo stato del giorno dei piccoli luoghi (kind 'sosta'): chi c'è oggi, una volta al giorno per sito, prima della porta.
+  const sit = situazioneDelGiorno(e.sito ?? luogo?.sito ?? null);
+  if (sit) { mostraEventoCasuale(sit, () => apriCronista(e, luogo)); return; }
   if (e.tipo === 'capanna' && typeof Capanna !== 'undefined') { apriCapanna(e); return; }
   if (e.tipo === 'grotta' && e.sito) { apriGrotta(e.sito); return; }   // l'imboccatura della grotta (rovine3d.js)
   // La porta del fienile lungo la strada (edificio 'fienile' di un sito 'fienile'): la carta del riparo.
@@ -4276,15 +4279,51 @@ function cercaEventoScena(d) {
   if (Math.random() >= EVENTI_SCENA.prob[momento]) return;
   apriEventoScena(x, z, momento);
 }
+// Piccoli luoghi lungo le strade (js/mondo/siti.js, luoghiLungoStrade) e capanne: gli imprevisti `where.vicino` li
+// guardano entro VICINO_MINORE m; lo stato del giorno (kind 'sosta') si apre alle loro porte.
+const SITI_MINORI = new Set(['casale', 'fienile', 'cappella', 'fonte', 'capanna', 'osteria']);
+const VICINO_MINORE = 150;
+/** Il piccolo luogo più vicino a (x, z) entro VICINO_MINORE m, o null. */
+function sitoMinoreVicino(x, z) {
+  let meglio = null, dm = VICINO_MINORE;
+  for (const s of carta?.siti ?? []) if (SITI_MINORI.has(s.tipo)) { const d = Math.hypot(s.x - x, s.z - z); if (d < dm) { dm = d; meglio = s; } }
+  return meglio;
+}
+// Stato del giorno (cardine, 14/12/2026): un giorno su tre circa (SOSTA.prob, dal seme, dal sito e dal giorno: lo
+// stesso per tutto il giorno, anche ricaricando) alla porta di un piccolo luogo c'è qualcuno o qualcosa: un evento
+// 'sosta' per il suo tipo, entro il tetto dell'oro di oggi. Visto (o quieto), il sito non ritira fino a domani.
+const SOSTA = { prob: 0.35 };
+function hashGiorno(a, b, c) {
+  let h = Math.imul(a | 0, 73856093) ^ Math.imul(b | 0, 19349663) ^ Math.imul(c | 0, 83492791);
+  h = Math.imul(h ^ (h >>> 13), 0x5bd1e995);
+  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+}
+function situazioneDelGiorno(s) {
+  if (!s || !SITI_MINORI.has(s.tipo) || typeof Events === 'undefined') return null;
+  const oggi = giornoDiGioco(), chiave = `sosta|${s.id}`, adesso = adessoPassi();
+  if (Events.ristoroUsato(chiave, 'giorno', adesso)) return null;
+  Events.segnaRistoro(chiave, adesso);
+  if (hashGiorno(carta?.seme ?? 1, s.id, oggi) >= SOSTA.prob) return null;
+  const tetto = tettoVagare();
+  const ev = Events._pick((x) => x.kind === 'sosta' && x.where?.siti?.includes(s.tipo) && Events.puoTrovare(x, oggi, tetto), contestoEventi());
+  if (ev) Events.segnaBottino(ev, oggi);
+  return ev;
+}
+/** Tetto dell'oro trovato vagando, oggi (Events.TETTO_VAGARE): più basso nella Veglia. */
+const tettoVagare = () => (Calendar.inVeglia ? Events.TETTO_VAGARE.veglia : Events.TETTO_VAGARE.dopo);
 /** Pesca e mostra un evento 'scena' nel punto (x, z) del mondo; `ev` forza un evento (prove dalla console). */
 function apriEventoScena(x, z, momento = Combat.momento(Calendar.indiceNelGiorno()), ev = null) {
   const bioma = biomaIn(x, z);
   distanzaStrada(carta, x, z, _sullaStradaInc);
+  const vicino = sitoMinoreVicino(x, z);
   const scena = { bioma, momento, vicinoStrada: _sullaStradaInc.d < 40, strada: { d: _sullaStradaInc.d, classe: _sullaStradaInc.classe },
-    inSella: !!Knight.inSella, x, z };
-  ev ??= Events._pick((e) => e.kind === 'scena' && (!e.where?.biomes || e.where.biomes.includes(bioma)) && !(scena.inSella && e.inSella === false),
+    inSella: !!Knight.inSella, x, z, vicino: vicino?.tipo ?? null };
+  const oggi = giornoDiGioco(), tetto = tettoVagare();
+  ev ??= Events._pick((e) => e.kind === 'scena' && (!e.where?.biomes || e.where.biomes.includes(bioma)) && !(scena.inSella && e.inSella === false)
+    && (!e.where?.vicino || e.where.vicino.includes(scena.vicino)) && Events.puoTrovare(e, oggi, tetto),
     { ...contestoEventi(), scena });
   if (!ev) return false;
+  Events.segnaBottino(ev, oggi);
   _evUltimo = tempoInPassi();
   _evQuiete = EVENTI_SCENA.pausaMetri;
   _incQuiete = Math.max(_incQuiete, EVENTI_SCENA.dopoIncontro);

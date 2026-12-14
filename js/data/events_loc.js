@@ -151,11 +151,13 @@ Events.register({
 const _ecHa = (nome) => (ctx) => ctx.knight.zaino.includes(nome);
 const _ecTogli = (nome) => () => { const i = Knight.zaino.indexOf(nome); if (i >= 0) Knight.zaino.splice(i, 1); };
 function _ecCaso(p, si, no) {
-  return (ctx) => {
+  const f = (ctx) => {
     const r = Math.random() < p ? si : no;
     if (r.testo) ctx.log(typeof r.testo === 'function' ? r.testo(ctx) : r.testo);
     Events.applyEffects(r.effects || []).forEach((m) => ctx.log(m));
   };
+  f.rami = [si, no];                      // per Events.oroMassimo (tetto dell'oro trovato vagando)
+  return f;
 }
 const _ecSera = () => typeof Calendar !== 'undefined' && Calendar.indiceNelGiorno() >= 4;
 const _ecGiorno = () => typeof Calendar !== 'undefined' && Calendar.indiceNelGiorno() < 4;
@@ -1299,5 +1301,360 @@ Events.register({
     { text: 'Portarla al guaritore', effects: [{ type: 'tempo', minuti: 40 }, _ecDai('Bende di lino', 'Il guaritore la taglia in strisce e te ne lascia un rotolo.')],
       reply: 'Ti metti la pezza sotto il braccio.' },
     { text: 'Non avete tempo', effects: [], reply: 'Il mercante ripiega la pezza con un sospiro.' },
+  ],
+});
+
+// ═══ Vagare (cardine, 14/12/2026: «essere incentivati a vagare, trovare imprevisti positivi e negativi») ═══════════════
+// Due famiglie. (1) Imprevisti di Scena accanto ai piccoli luoghi lungo le strade: where.vicino = tipi di sito entro
+// 150 m (ctx.scena.vicino, main.js sitoMinoreVicino). (2) Lo stato del giorno dei piccoli luoghi (kind 'sosta',
+// where.siti): alla porta di un casale, fienile, cappella, fonte, capanna o osteria, un giorno su tre circa c'è qualcuno
+// o qualcosa (main.js, situazioneDelGiorno); si vede una volta al giorno per sito. L'oro che si trova vagando ha un tetto
+// al giorno (Events.TETTO_VAGARE): ogni evento qui ne dà al più 2, così vale anche nella Veglia. [DA TARARE]
+const _vgCompra = (nome) => (ctx) => { const r = ctx.knight.compra(nome); ctx.log(r.testo); };
+const _vgPrezzo = (ctx, nome) => ctx.knight.prezzo(Items.catalog[nome].prezzo, Items.catalog[nome].slot);
+const _vgPuoComprare = (nome) => (ctx) => !ctx.knight.zainoPieno() && ctx.knight.oro >= _vgPrezzo(ctx, nome);
+const _vgNonPuo = (nome) => (ctx) => (ctx.knight.zainoPieno() ? '(zaino pieno)' : '(servono ' + _vgPrezzo(ctx, nome) + ' oro)');
+const _vgHa = (nome) => (ctx) => ctx.knight.zaino.includes(nome);
+
+// ─── (1) Imprevisti accanto ai piccoli luoghi, e qualcuno in più per la campagna ─────────────────────────────────────
+Events.register({
+  id: 'scena.carroRovesciato', kind: 'scena', cooldown: 40,
+  condition: (ctx) => _esStrada(ctx) && _esMomento(ctx, 'giorno', 'sera'),
+  title: 'Il carro nel fosso',
+  text: 'Un carro di fieno è finito con una ruota nel fosso. Il contadino tira il mulo per la cavezza, il mulo punta gli zoccoli, il fieno scivola.',
+  options: [
+    { text: 'Dare una spalla alla ruota', effects: [{ type: 'forza', delta: -10 }, { type: 'tempo', minuti: 40 }, _ecCaso(0.5,
+      { testo: 'La ruota esce dal fosso con uno schiocco. Il contadino ti mette in mano una moneta, l\'unica che ha.', effects: [{ type: 'oro', delta: 1 }] },
+      { testo: 'Il carro torna in strada. Il contadino non ha niente da darti, ma ti stringe la mano due volte.', effects: [{ type: 'volonta', delta: 4 }] })],
+      reply: 'Fango fino alle ginocchia.' },
+    { text: 'Tirare dritto', effects: [], reply: 'Alle tue spalle il mulo raglia, offeso.' },
+  ],
+});
+
+Events.register({
+  id: 'scena.borsaFonte', kind: 'scena', where: { vicino: ['fonte'] }, cooldown: 64,
+  condition: (ctx) => _esMomento(ctx, 'giorno', 'sera'),
+  title: 'La borsa sulla vasca',
+  text: 'Sul bordo della vasca della fonte qualcuno ha dimenticato una borsa di cuoio. Dentro tintinna qualcosa. Sulla strada, lontano, un uomo cammina in fretta.',
+  options: [
+    { text: 'Corrergli dietro e restituirla', effects: [{ type: 'forza', delta: -5 }, { type: 'tempo', minuti: 20 }, { type: 'onore', delta: 1 }, _ecCaso(0.5,
+      { testo: 'Era un fattore. Ti guarda come se avessi fatto un miracolo, e ti lascia una moneta.', effects: [{ type: 'oro', delta: 1 }] },
+      { testo: 'Era un frate cercatore: la borsa è delle elemosine. Ti benedice, e basta.', effects: [{ type: 'volonta', delta: 4 }] })],
+      reply: 'Lo raggiungi col fiato corto.' },
+    { text: 'Tenerla', effects: [{ type: 'onore', delta: -1 }, { type: 'oro', delta: 2 }], reply: 'Due monete e un pettine d\'osso. Il pettine lo butti.' },
+    { text: 'Lasciarla dov\'è', effects: [], reply: 'Tornerà a cercarla. Forse.' },
+  ],
+});
+
+Events.register({
+  id: 'scena.mendicanteCappella', kind: 'scena', where: { vicino: ['cappella'] }, cooldown: 48,
+  title: 'Sui gradini della cappella',
+  text: 'Sui gradini della cappella di strada siede un vecchio con una ciotola di legno. Non chiede niente: aspetta.',
+  options: [
+    { text: 'Lasciargli una moneta', prereq: (ctx) => ctx.knight.oro >= 1, prereqLabel: '(serve 1 oro)',
+      effects: [{ type: 'oro', delta: -1 }, { type: 'volonta', delta: 6 }], reply: '«Che la strada ti sia corta.»' },
+    { text: 'Dividere con lui il pane', prereq: _vgHa('Pane e formaggio'), prereqLabel: '(non hai pane)',
+      effects: [_ecTogli('Pane e formaggio'), { type: 'onore', delta: 1 }, { type: 'volonta', delta: 4 }], reply: 'Mangia piano, e ti racconta di quando anche lui aveva un cavallo.' },
+    { text: 'Passare', effects: [], reply: 'Il vecchio non alza gli occhi.' },
+  ],
+});
+
+Events.register({
+  id: 'scena.lupiCapanna', kind: 'scena', where: { vicino: ['capanna'] }, cooldown: 64,
+  condition: (ctx) => _esMomento(ctx, 'sera', 'notte'),
+  title: 'Grida alla capanna',
+  text: 'Dalla capanna del pastore, latrati e grida. Un\'ombra bassa scivola fra le pecore; il pastore agita un bastone e chiama aiuto.',
+  options: [
+    { text: 'Correre in aiuto', effects: [{ type: 'combat', enemy: 'bestie.lupo', onWin: [{ type: 'oro', delta: 1 }, { type: 'onore', delta: 1 }], onFlee: [{ type: 'volonta', delta: -4 }] }],
+      reply: 'Il pastore ti ringrazia con quel che ha.' },
+    { text: 'Gridare anche tu, da lontano', effects: [{ type: 'tempo', minuti: 10 }, _ecCaso(0.5,
+      { testo: 'Il lupo si spaventa e sparisce nel buio.', effects: [{ type: 'volonta', delta: 3 }] },
+      { testo: 'Il lupo se ne va con un agnello in bocca.', effects: [{ type: 'volonta', delta: -3 }] })], reply: 'Le grida si perdono nel vento.' },
+  ],
+});
+
+Events.register({
+  id: 'scena.fumoCasale', kind: 'scena', where: { vicino: ['casale', 'fienile'] }, cooldown: 72,
+  condition: (ctx) => _esMomento(ctx, 'giorno', 'sera'),
+  title: 'Fumo dal fienile',
+  text: 'Dal tetto di paglia esce un filo di fumo che diventa una colonna. Una donna corre al pozzo con due secchi, un bambino strilla.',
+  options: [
+    { text: 'Fare catena coi secchi', effects: [{ type: 'forza', delta: -12 }, { type: 'tempo', minuti: 60 }, { type: 'onore', delta: 1 }, _ecCaso(0.6,
+      { testo: 'Il fuoco muore prima del tetto. Ti fanno sedere e ti danno pane e formaggio per la strada.', effects: [_esDai('Pane e formaggio', 'Il pane va nello zaino.')] },
+      { testo: 'Il fienile brucia lo stesso, ma la casa è salva. Ti tossisci il fumo per un\'ora.', effects: [{ type: 'salute', delta: -3 }] })],
+      reply: 'Acqua, fumo, grida.' },
+    { text: 'Non è affar tuo', effects: [{ type: 'volonta', delta: -4 }], reply: 'Il fumo ti segue a lungo, alle spalle.' },
+  ],
+});
+
+Events.register({
+  id: 'scena.bambinoSmarrito', kind: 'scena', where: { vicino: ['casale', 'capanna', 'fonte'] }, cooldown: 64,
+  condition: (ctx) => _esMomento(ctx, 'giorno', 'sera'),
+  title: 'Il bambino nel campo',
+  text: 'In mezzo al campo, un bambino piange seduto per terra. Si è perso inseguendo un cane; indica una direzione, poi un\'altra.',
+  options: [
+    { text: 'Riportarlo a casa', effects: [{ type: 'tempo', minuti: 40 }, { type: 'onore', delta: 1 }, _ecCaso(0.5,
+      { testo: 'La madre lo stringe da togliergli il fiato. A te tocca una scodella di zuppa e un pezzo di pane.', effects: [{ type: 'forza', delta: 6 }] },
+      { testo: 'Il padre lo prende per un orecchio e ti ringrazia con un cenno.', effects: [{ type: 'volonta', delta: 3 }] })],
+      reply: 'Il bambino ti dà la mano senza chiedere.' },
+    { text: 'Indicargli la strada e proseguire', effects: [], reply: 'Corre via. Speri che sia la direzione giusta.' },
+  ],
+});
+
+Events.register({
+  id: 'scena.funghi', kind: 'scena', where: { biomes: [2, 3] }, cooldown: 48, inSella: false,
+  condition: (ctx) => !_esStrada(ctx) && _esMomento(ctx, 'giorno'),
+  title: 'I funghi',
+  text: 'Ai piedi di un castagno, un cerchio di funghi carnosi, ancora umidi di rugiada. Alcuni hanno il cappello rosso, altri bruno.',
+  options: [
+    { text: 'Raccogliere i bruni', effects: [{ type: 'tempo', minuti: 30 }, _ecCaso(0.7,
+      { testo: 'Arrostiti su un sasso caldo, sanno di bosco.', effects: [{ type: 'forza', delta: 8 }] },
+      { testo: 'Qualcuno non era bruno abbastanza. Passi un\'ora piegato in due dietro un cespuglio.', effects: [{ type: 'salute', delta: -6 }, { type: 'tempo', minuti: 60 }] })],
+      reply: 'Ne riempi il cappello.' },
+    { text: 'Lasciarli stare', effects: [], reply: 'Meglio un pasto in meno che un viaggio in meno.' },
+  ],
+});
+
+Events.register({
+  id: 'scena.vipera', kind: 'scena', where: { biomes: [1, 3, 10] }, cooldown: 48, inSella: false,
+  condition: (ctx) => _esMomento(ctx, 'giorno'),
+  title: 'Sul sasso caldo',
+  text: 'Sul sasso dove stai per poggiare il piede, una vipera si scalda al sole. Alza la testa.',
+  options: [
+    { text: 'Scacciarla col bastone', effects: [_ecCaso(0.75,
+      { testo: 'Scivola via fra l\'erba, offesa.', effects: [] },
+      { testo: 'È più svelta del bastone: il morso brucia come fuoco.', effects: [{ type: 'salute', delta: -8 }] })], reply: 'Il cuore batte forte.' },
+    { text: 'Girarle largo', effects: [{ type: 'tempo', minuti: 10 }], reply: 'Un giro lungo fra i rovi, ma intero.' },
+  ],
+});
+
+Events.register({
+  id: 'scena.asseRotta', kind: 'scena', cooldown: 48,
+  condition: (ctx) => _esStrada(ctx) && !_esMomento(ctx, 'notte'),
+  title: 'Il ponticello',
+  text: 'Sul fosso, il ponticello di assi ha un buco nel mezzo: un\'asse è marcita e caduta in acqua. Chi passa col carro ci lascia una ruota.',
+  options: [
+    { text: 'Rimediare con un tronco del bosco', effects: [{ type: 'forza', delta: -8 }, { type: 'tempo', minuti: 40 }, { type: 'volonta', delta: 5 }],
+      reply: 'Non è un lavoro da maestro, ma regge. Il prossimo carro passerà.' },
+    { text: 'Saltare il buco', prereq: (ctx) => !_esSella(ctx), prereqLabel: '(non in sella)', effects: [_ecCaso(0.8,
+      { testo: 'Atterri dall\'altra parte con un mezzo inchino a nessuno.', effects: [] },
+      { testo: 'L\'asse dall\'altra parte cede: un piede nel fosso, una caviglia storta.', effects: [{ type: 'salute', delta: -4 }] })], reply: 'Un passo, un salto.' },
+    { text: 'Cercare un guado più in là', effects: [{ type: 'tempo', minuti: 30 }], reply: 'Mezz\'ora di sponda, ma i piedi asciutti.' },
+  ],
+});
+
+Events.register({
+  id: 'scena.ubriaco', kind: 'scena', where: { vicino: ['osteria'] }, cooldown: 48,
+  condition: (ctx) => _esMomento(ctx, 'sera', 'notte'),
+  title: 'Fuori dall\'osteria',
+  text: 'Un omone esce barcollando dall\'osteria, ti vede e decide che sei tu il motivo di tutti i suoi guai. «Tu! Sì, tu, col ferro addosso!»',
+  options: [
+    { text: 'Calmarlo con le buone', effects: [{ type: 'tempo', minuti: 20 }, _ecCaso(0.6,
+      { testo: 'Finisce a piangere sulla tua spalla per una donna di un altro villaggio.', effects: [{ type: 'volonta', delta: -2 }] },
+      { testo: 'Ti molla un pugno prima di crollare a dormire nel fango.', effects: [{ type: 'salute', delta: -4 }] })], reply: 'Puzza di vino fino alle stelle.' },
+    { text: 'Fargli passare la voglia', effects: [{ type: 'combat', enemy: 'banditi.affamato', onWin: [{ type: 'volonta', delta: 3 }], onFlee: [{ type: 'volonta', delta: -3 }] }],
+      reply: 'L\'oste guarda dalla porta, e non interviene.' },
+    { text: 'Andartene', effects: [], reply: 'Le sue grida ti seguono fino alla curva.' },
+  ],
+});
+
+// ─── (2) Lo stato del giorno dei piccoli luoghi (kind 'sosta', where.siti: tipi di sito) ─────────────────────────────
+Events.register({
+  id: 'sosta.lavandaie', kind: 'sosta', where: { siti: ['fonte'] }, cooldown: 24,
+  title: 'Alla fonte',
+  text: 'Tre donne sbattono i panni sulla pietra della vasca e si raccontano il paese. Quando arrivi tacciono; poi una ride.',
+  options: [
+    { text: 'Aiutarle a strizzare le lenzuola', effects: [{ type: 'forza', delta: -3 }, { type: 'tempo', minuti: 30 }, { type: 'volonta', delta: 4 }, _ecCaso(0.4,
+      { testo: 'Ti regalano una pagnotta, «per le braccia».', effects: [_esDai('Pane e formaggio', 'La pagnotta va nello zaino.')] },
+      { testo: 'Ti mandano via ridendo, con le maniche fradice.', effects: [] })],
+      reply: 'Le loro chiacchiere ti tengono compagnia per mezz\'ora.' },
+    { text: 'Bere e salutare', effects: [{ type: 'tempo', minuti: 5 }], reply: 'Riprendono a parlare appena volti le spalle.' },
+  ],
+});
+
+Events.register({
+  id: 'sosta.mulattiere', kind: 'sosta', where: { siti: ['fonte', 'osteria'] }, cooldown: 24,
+  title: 'Il mulattiere',
+  text: 'Un mulattiere abbevera tre muli carichi di sacchi. Porta in giro sale e carne secca, e ne vende a chi passa.',
+  options: [
+    { text: ctx => 'Comprare carne secca e mele (' + _vgPrezzo(ctx, 'Carne secca e mele') + ' oro)', prereq: _vgPuoComprare('Carne secca e mele'),
+      prereqLabel: _vgNonPuo('Carne secca e mele'), effects: [_vgCompra('Carne secca e mele')], reply: '«Dura tre giorni, e non ti tradisce.»' },
+    { text: 'Chiedergli della strada', effects: [{ type: 'tempo', minuti: 15 }],
+      reply: '«Più avanti la strada è buona fino al ponte. Dopo, se vedi un carro fermo, non fermarti: aspettano proprio quelli come te.»' },
+    { text: 'Salutare', effects: [], reply: 'I muli non ti degnano di uno sguardo.' },
+  ],
+});
+
+Events.register({
+  id: 'sosta.vascaSporca', kind: 'sosta', where: { siti: ['fonte'] }, cooldown: 48,
+  title: 'L\'acqua torbida',
+  text: 'Nella vasca della fonte galleggia una volpe morta. L\'acqua è torbida; più in là, una donna con le brocche guarda e scuote la testa.',
+  options: [
+    { text: 'Tirarla fuori e pulire la vasca', effects: [{ type: 'forza', delta: -6 }, { type: 'tempo', minuti: 40 }, { type: 'volonta', delta: 5 }],
+      reply: 'Lavoro sporco. Quando l\'acqua torna chiara, la donna ti fa un cenno e riempie le brocche.' },
+    { text: 'Lasciar perdere', effects: [], reply: 'Qualcun altro ci penserà. Forse.' },
+  ],
+});
+
+Events.register({
+  id: 'sosta.pellegrino', kind: 'sosta', where: { siti: ['cappella', 'fonte'] }, cooldown: 24,
+  title: 'Il pellegrino',
+  text: 'Un pellegrino col bastone e la conchiglia al cappello riposa all\'ombra. Ha i piedi fasciati di stracci e la bisaccia vuota.',
+  options: [
+    { text: 'Dargli il tuo pane', prereq: _vgHa('Pane e formaggio'), prereqLabel: '(non hai pane)',
+      effects: [_ecTogli('Pane e formaggio'), { type: 'onore', delta: 1 }, { type: 'volonta', delta: 4 }],
+      reply: '«Pregherò per te a ogni santuario fino al mare.» Lo dice come una promessa.' },
+    { text: 'Fasciargli i piedi con le tue bende', prereq: _vgHa('Bende di lino'), prereqLabel: '(non hai bende)',
+      effects: [_ecTogli('Bende di lino'), { type: 'onore', delta: 1 }, { type: 'volonta', delta: 6 }], reply: 'Ti racconta di città che non hai mai sentito nominare.' },
+    { text: 'Augurargli buon cammino', effects: [], reply: '«Anche a te, cavaliere.»' },
+  ],
+});
+
+Events.register({
+  id: 'sosta.candela', kind: 'sosta', where: { siti: ['cappella'] }, cooldown: 24,
+  title: 'Le candele',
+  text: 'Davanti all\'immagine della cappella brucia una fila di candele. Una vecchia ne accende un\'altra e ti guarda: c\'è posto anche per la tua.',
+  options: [
+    { text: 'Accenderne una (1 oro)', prereq: (ctx) => ctx.knight.oro >= 1, prereqLabel: '(serve 1 oro)',
+      effects: [{ type: 'oro', delta: -1 }, { type: 'volonta', delta: 6 }, { type: 'tempo', minuti: 10 }], reply: 'La fiamma trema, poi si fa dritta.' },
+    { text: 'Pregare un momento', effects: [{ type: 'tempo', minuti: 10 }, { type: 'volonta', delta: 2 }], reply: 'La vecchia ti fa posto sulla panca.' },
+  ],
+});
+
+Events.register({
+  id: 'sosta.cassetta', kind: 'sosta', where: { siti: ['cappella'] }, cooldown: 72,
+  title: 'La cassetta forzata',
+  text: 'La cassetta delle offerte è aperta, il lucchetto per terra. Un ragazzo scalzo esce di corsa dalla porta laterale con qualcosa stretto al petto.',
+  options: [
+    { text: 'Inseguirlo', effects: [{ type: 'forza', delta: -6 }, _ecCaso(0.6,
+      { testo: 'Lo prendi dopo cento passi. Restituisce le monete, piangendo; le rimetti nella cassetta.', effects: [{ type: 'onore', delta: 1 }] },
+      { testo: 'Conosce i campi meglio di te. Sparisce dietro una siepe.', effects: [{ type: 'volonta', delta: -2 }] })],
+      reply: 'Corri.' },
+    { text: 'Lasciarlo andare: avrà fame', effects: [{ type: 'volonta', delta: 2 }], reply: 'Raccogli il lucchetto e lo rimetti com\'era, per quel che serve.' },
+  ],
+});
+
+Events.register({
+  id: 'sosta.raccolto', kind: 'sosta', where: { siti: ['casale'] }, cooldown: 24,
+  condition: () => _ecGiorno(),
+  title: 'Il raccolto',
+  text: 'Al casale stanno caricando il raccolto prima della pioggia. Il padrone ti vede passare e ti chiama: «Un paio di braccia, per un\'ora! Pago.»',
+  options: [
+    { text: 'Dare una mano per un\'ora', effects: [{ type: 'forza', delta: -8 }, { type: 'tempo', minuti: 60 }, { type: 'oro', delta: 1 }, _ecCaso(0.4,
+      { testo: 'Alla fine ti fanno sedere al tavolo con gli altri.', effects: [{ type: 'forza', delta: 6 }] },
+      { testo: 'La pioggia arriva lo stesso, ma il grano è al coperto.', effects: [] })],
+      reply: 'Una moneta e la schiena rotta.' },
+    { text: 'Hai fretta', effects: [], reply: '«Allora fila!» Ma ride.' },
+  ],
+});
+
+Events.register({
+  id: 'sosta.gallina', kind: 'sosta', where: { siti: ['casale', 'capanna'] }, cooldown: 48,
+  title: 'La gallina',
+  text: 'Una vecchia scalza corre intorno all\'aia agitando il grembiule. «La rossa! È scappata la rossa! Si è infilata nei rovi.»',
+  options: [
+    { text: 'Infilarti nei rovi a prenderla', effects: [{ type: 'tempo', minuti: 30 }, _ecCaso(0.65,
+      { testo: 'La rossa è tua, e te ne vengono due uova calde in regalo. Le mangi crude, al modo dei soldati.', effects: [{ type: 'forza', delta: 5 }] },
+      { testo: 'La gallina esce dall\'altra parte. Tu esci coi graffi.', effects: [{ type: 'salute', delta: -2 }] })], reply: 'Spine dappertutto.' },
+    { text: 'Augurarle buona caccia', effects: [], reply: 'La vecchia non ti sente nemmeno.' },
+  ],
+});
+
+Events.register({
+  id: 'sosta.confine', kind: 'sosta', where: { siti: ['casale'] }, cooldown: 72,
+  title: 'La pietra di confine',
+  text: 'Due fratelli si spingono davanti al casale, rossi in faccia. Fra loro, per terra, una pietra di confine che uno dei due ha spostato di notte.',
+  options: [
+    { text: 'Fare da paciere', effects: [{ type: 'tempo', minuti: 30 }, _ecCaso(0.55,
+      { testo: 'Rimettete insieme la pietra dov\'era. Si stringono la mano, e ti offrono da bere.', effects: [{ type: 'onore', delta: 1 }, { type: 'volonta', delta: 3 }] },
+      { testo: 'Finiscono per prendersela con te, tutti e due.', effects: [{ type: 'volonta', delta: -4 }] })], reply: 'Alzi le mani fra loro.' },
+    { text: 'Non immischiarti', effects: [], reply: 'Le grida ti seguono per un pezzo.' },
+  ],
+});
+
+Events.register({
+  id: 'sosta.dormiente', kind: 'sosta', where: { siti: ['fienile'] }, cooldown: 48,
+  title: 'Qualcuno nel fieno',
+  text: 'Nel fieno russa un uomo coi piedi nudi, un bastone accanto e una bisaccia sotto la testa. Un vagabondo, o uno che non vuole farsi trovare.',
+  options: [
+    { text: 'Svegliarlo e chiedergli chi è', effects: [{ type: 'tempo', minuti: 15 }, _ecCaso(0.6,
+      { testo: 'È un calderaio senza lavoro. Ti racconta dove ha dormito le ultime notti, e chi lo ha cacciato.', effects: [{ type: 'volonta', delta: 2 }] },
+      { testo: 'Salta su col bastone in mano, ti guarda, e scappa nei campi senza una parola.', effects: [] })], reply: 'Si stropiccia gli occhi.' },
+    { text: 'Lasciarlo dormire', effects: [], reply: 'Esci piano, come da una chiesa.' },
+  ],
+});
+
+Events.register({
+  id: 'sosta.covoni', kind: 'sosta', where: { siti: ['fienile'] }, cooldown: 24,
+  condition: () => _ecGiorno(),
+  title: 'I covoni',
+  text: 'Un ragazzo carica da solo i covoni su un carro, e non ce la fa. Il padrone gli ha detto che se non finisce entro sera non mangia.',
+  options: [
+    { text: 'Aiutarlo', effects: [{ type: 'forza', delta: -8 }, { type: 'tempo', minuti: 45 }, { type: 'volonta', delta: 4 }, _ecCaso(0.3,
+      { testo: 'Il padrone arriva a lavoro finito e, per la vergogna, paga anche te.', effects: [{ type: 'oro', delta: 1 }] },
+      { testo: 'Il ragazzo divide con te il suo pezzo di pane nero.', effects: [] })], reply: 'Il carro è pieno prima del tramonto.' },
+    { text: 'Passare', effects: [], reply: 'Il ragazzo non ti chiede niente: non osa.' },
+  ],
+});
+
+Events.register({
+  id: 'sosta.pecora', kind: 'sosta', where: { siti: ['capanna'] }, cooldown: 48,
+  title: 'La pecora nei rovi',
+  text: 'Belati disperati dietro la capanna: una pecora è rimasta impigliata nei rovi per la lana, e più tira più si stringe.',
+  options: [
+    { text: 'Liberarla col coltello', effects: [{ type: 'tempo', minuti: 20 }, _ecCaso(0.7,
+      { testo: 'La pecora corre via zoppicando. Il pastore arriva e ti lascia un pezzo di formaggio.', effects: [_esDai('Pane e formaggio', 'Il formaggio va nello zaino.')] },
+      { testo: 'La pecora si libera e ti rifila una cornata.', effects: [{ type: 'salute', delta: -3 }] })], reply: 'Lana dappertutto.' },
+    { text: 'Lasciarla al pastore', effects: [], reply: 'I belati ti seguono fino alla strada.' },
+  ],
+});
+
+Events.register({
+  id: 'sosta.dadi', kind: 'sosta', where: { siti: ['osteria'] }, cooldown: 24,
+  title: 'I dadi sotto la pergola',
+  text: 'Sotto la pergola, tre carrettieri giocano a dadi su una botte rovesciata. Uno ti fa posto con il gomito: «Una moneta, cavaliere. Chi fa più punti prende tutto.»',
+  options: [
+    { text: 'Puntare una moneta', prereq: (ctx) => ctx.knight.oro >= 1, prereqLabel: '(serve 1 oro)', effects: [{ type: 'oro', delta: -1 }, { type: 'tempo', minuti: 20 }, _ecCaso(0.4,
+      { testo: 'Due sei. Ridono, bestemmiano, pagano.', effects: [{ type: 'oro', delta: 2 }] },
+      { testo: 'Un due e un uno. «La prossima volta, cavaliere.»', effects: [] })], reply: 'I dadi rotolano sulla botte.' },
+    { text: 'Guardare e basta', effects: [{ type: 'tempo', minuti: 10 }], reply: 'Uno bara, e nemmeno bene.' },
+  ],
+});
+
+Events.register({
+  id: 'sosta.cantastorie', kind: 'sosta', where: { siti: ['osteria'] }, cooldown: 24,
+  title: 'Il cantastorie',
+  text: 'Un cantastorie con un liuto scordato canta di un cavaliere che sconfisse un drago con un cucchiaio. La gente ride, e qualcuno gli getta una moneta.',
+  options: [
+    { text: 'Gettargli una moneta', prereq: (ctx) => ctx.knight.oro >= 1, prereqLabel: '(serve 1 oro)',
+      effects: [{ type: 'oro', delta: -1 }, { type: 'volonta', delta: 8 }, { type: 'tempo', minuti: 30 }], reply: 'Ti dedica la strofa dopo. Non è più bella, ma è tua.' },
+    { text: 'Ascoltare un poco', effects: [{ type: 'tempo', minuti: 20 }, { type: 'volonta', delta: 3 }], reply: 'Il drago, alla fine, sposa la figlia del re.' },
+  ],
+});
+
+Events.register({
+  id: 'sosta.merciaio', kind: 'sosta', where: { siti: ['fonte', 'cappella', 'casale', 'osteria'] }, cooldown: 24,
+  title: 'Il merciaio',
+  text: 'Un merciaio ambulante ha steso una coperta per terra: aghi, nastri, una torcia, un rotolo di bende, qualche coltello da poco.',
+  options: [
+    { text: ctx => 'Comprare una torcia (' + _vgPrezzo(ctx, 'Torcia') + ' oro)', prereq: _vgPuoComprare('Torcia'), prereqLabel: _vgNonPuo('Torcia'),
+      effects: [_vgCompra('Torcia')], reply: '«Brucia fino all\'alba, parola mia.»' },
+    { text: ctx => 'Comprare bende di lino (' + _vgPrezzo(ctx, 'Bende di lino') + ' oro)', prereq: _vgPuoComprare('Bende di lino'), prereqLabel: _vgNonPuo('Bende di lino'),
+      effects: [_vgCompra('Bende di lino')], reply: '«Lino buono, di monastero.»' },
+    { text: 'Guardare e proseguire', effects: [], reply: 'Il merciaio ricomincia a fischiettare.' },
+  ],
+});
+
+Events.register({
+  id: 'sosta.ferito', kind: 'sosta', where: { siti: ['fonte', 'cappella', 'fienile', 'capanna'] }, cooldown: 48,
+  title: 'Il viandante ferito',
+  text: 'Un viandante siede a terra con la schiena al muro, una gamba fasciata male e il sangue che passa la fascia. «Briganti, sulla strada di sopra. Mi hanno preso tutto.»',
+  options: [
+    { text: 'Rifargli la fasciatura con le tue bende', prereq: _vgHa('Bende di lino'), prereqLabel: '(non hai bende)',
+      effects: [_ecTogli('Bende di lino'), { type: 'tempo', minuti: 20 }, { type: 'onore', delta: 1 }, { type: 'volonta', delta: 5 }],
+      reply: '«Dio te ne renda merito. E sta\' attento, lassù.»' },
+    { text: 'Ascoltare cosa è successo', effects: [{ type: 'tempo', minuti: 15 }],
+      reply: '«Erano tre, uno col cappuccio verde. Aspettano dove la strada entra nel bosco.» Per oggi, meglio un\'altra strada.' },
+    { text: 'Non puoi fare niente per lui', effects: [{ type: 'volonta', delta: -3 }], reply: 'Ti guarda andare via.' },
   ],
 });
