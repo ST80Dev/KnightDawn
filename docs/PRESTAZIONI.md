@@ -646,6 +646,15 @@ divise anche in «acqua e Carta», «cronaca», «vista lontana», «conoscenza�
 scatto prima (programmi nuovi = compilazione della scheda, per esempio al cambio del numero di luci). Processore basso in
 uno scatto = causa fuori dal codice del gioco (raccolta della memoria, scheda video). Anche in `kd.scatti`.
 
+**Sole a passi sfumati (14/12/2026).** Dopo #661 l'utente vedeva l'ombra dei merli spostarsi a scatto ogni ~20 s (la
+mappa si ridisegnava a ogni 0,5° di sole). Ora sole, cielo, riempimento e finestre seguono l'ora a passi di 15 minuti di
+gioco (3 minuti col sole sotto 8°), e ogni passo sfuma in 4 s reali; durante la sfumatura la mappa si ridisegna a
+fotogrammi alterni, poi resta ferma (`LUCE_PASSI` e `oraDellaLuce` in main.js; `&ora=H` resta fissa, `&dalle=H` scorre).
+Headless, borgo da fermo, 1 ora di gioco ogni 60 s reali dalle 10 alle 12: main 21 ridisegni l'ora, ognuno un salto di
+0,5°; ramo 4 passi l'ora, ciascuno una sfumatura di ~4° in ~7 ridisegni (29 l'ora). Al tramonto (18,3–18,8) passi di 3
+minuti quasi continui: 108 ridisegni l'ora, con ombre già deboli. Differenza per pixel fra fotogrammi successivi: massimo
+0,58 → 0,71 a mezza giornata, 0,58 → 0,80 al tramonto (scala 0–255; nessun salto).
+
 **Alba e tramonto senza scatti (13/12/2026).** Segnalazione dell'utente: all'alba e a Vespri muri e piani degli edifici
 «si rigenerano» con uno scatto. Non erano programmi nuovi (headless, da 5,5 a 7 e da 18 a 19,5: 0 programmi, 0
 geometrie nuove). Era la direzione del sole: per le ombre la luce guarda un bersaglio vicino al cavaliere, ma quando le
