@@ -91,7 +91,32 @@ const SENZA_SALVATAGGI = PROVA_PRESTAZIONI || VISITA || (!!REGIONE_URL && !PARAM
 // &ora=H (0–24, con ?visita o ?prova): luce del cielo e finestre ferme a quell'ora, per guardare e misurare mezzogiorno,
 // tramonto e notte (il tempo del gioco scorre lo stesso).
 const ORA_LUCE = (() => { const h = Number(PARAMETRI.get('ora')); return SENZA_SALVATAGGI && PARAMETRI.has('ora') && h >= 0 && h <= 24 ? h % 24 : null; })();
-const oraDellaLuce = () => ORA_LUCE ?? Calendar.oraDelGiorno();
+// Luce a passi (richiesta dell'utente, 14/12/2026: l'ombra dei merli si spostava a scatti ogni ~20 s; vuole la luce
+// tipica dell'ora, non un sole che segue i minuti): sole, cielo e luci seguono l'ora del gioco a passi di `passo` ore
+// (15 minuti), e ogni passo sfuma in `sfuma` s reali. Col sole entro `basso`° dall'orizzonte i passi sono di
+// `passoBasso` ore (3 minuti): alba e tramonto restano graduali, a passi di colore piccoli (sotto 8° le ombre vere
+// sfumano già, #657). Un salto di oltre `salto` ore (sonno, attesa lunga) arriva subito. Durante la sfumatura la mappa
+// d'ombra si ridisegna a fotogrammi alterni (luceInMoto), poi resta ferma fino al passo dopo.
+const LUCE_PASSI = { passo: 0.25, passoBasso: 1 / 20, basso: 8, sfuma: 4, salto: 1 };
+const _luce = { da: null, a: null, t0: 0, mostrata: null };
+/** Differenza fra due ore sul quadrante di 24, in (−12, 12]. */
+const _dOra = (b, a) => { let d = (b - a) % 24; if (d > 12) d -= 24; if (d <= -12) d += 24; return d; };
+function oraDellaLuce() {
+  if (ORA_LUCE !== null) return ORA_LUCE;
+  const h = Calendar.oraDelGiorno(), now = performance.now(), L = LUCE_PASSI;
+  const passo = Math.abs(posizioneSole(h).altezza) < L.basso ? L.passoBasso : L.passo;
+  const q = Math.floor(h / passo + 1e-6) * passo;
+  if (_luce.a === null || Math.abs(_dOra(q, _luce.a)) > L.salto) {          // primo fotogramma o salto lungo: subito
+    _luce.da = _luce.a = _luce.mostrata = q; _luce.t0 = -Infinity;
+  } else if (_dOra(q, _luce.a) > 1e-6) {                                     // passo nuovo (mai indietro)
+    _luce.da = _luce.mostrata; _luce.a = q; _luce.t0 = now;
+  }
+  const t = Math.min(1, (now - _luce.t0) / (L.sfuma * 1000));
+  _luce.mostrata = ((_luce.da + _dOra(_luce.a, _luce.da) * THREE.MathUtils.smoothstep(t, 0, 1)) % 24 + 24) % 24;
+  return _luce.mostrata;
+}
+/** La luce sta sfumando verso il passo nuovo (le ombre vere si ridisegnano più spesso). */
+const luceInMoto = () => ORA_LUCE === null && performance.now() - _luce.t0 < LUCE_PASSI.sfuma * 1000 + 100;
 let regione = REGIONE_URL;                // regione della partita in corso (null: mondo generato), da init
 // ?persone=capsule: torna al segnaposto a capsula di abitanti3d.js, per confrontarlo coi modelli (persone3d.js).
 const PERSONE_CAPSULE = PARAMETRI.get('persone') === 'capsule';
@@ -246,7 +271,7 @@ function applicaRilievo(acceso, radice = scene) {
 const OMBRE_SOLE = { lato: 70, distanza: 300, vegetazioneFino: 40, bias: -0.0004, normalBias: 0.06, passo: 8, gradi: 0.5,
   sfuma: [0.03, 0.14] };   // y del sole (≈ 1,7° → 8°): le ombre vere da 0 a piene (dissolvenza all'alba e al tramonto)
 const _ombraCentro = new THREE.Vector3(), _ombraDir = new THREE.Vector3();
-let _ombraDaRifare = true;
+let _ombraDaRifare = true, _fotoLuce = 0, _luceMuoveva = false;
 const OMBRE_VIETATE = PARAMETRI.get('ombre') === 'no';
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;
@@ -7166,6 +7191,10 @@ function aggiornaOmbreSole(now) {
   const k = knight.stato;
   const lontano = Math.hypot(k.x - _ombraCentro.x, k.z - _ombraCentro.z) > OMBRE_SOLE.passo;
   const girato = _ombraDir.angleTo(d) > OMBRE_SOLE.gradi * Math.PI / 180;
+  // Mentre la luce sfuma al passo nuovo (oraDellaLuce) la mappa segue il sole a fotogrammi alterni, poi una volta alla fine.
+  const muove = luceInMoto() && (++_fotoLuce & 1) === 0;
+  if (muove || _luceMuoveva) _ombraDaRifare = _ombraDaRifare || muove || !luceInMoto();
+  _luceMuoveva = luceInMoto();
   if (!_ombraDaRifare && !lontano && !girato) return;
   _ombraDaRifare = false;
   _ombraDir.copy(d);
