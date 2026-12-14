@@ -66,6 +66,7 @@ const Events = {
     this.seenInLuceKey = {};
     this.deadlines = [];
     this.ristori = {};
+    this.bottino = { giorno: -1, oro: 0 };
     if (typeof News !== 'undefined' && News.reset) News.reset();
   },
 
@@ -105,6 +106,36 @@ const Events = {
     const n = (typeof CALENDAR !== 'undefined' && CALENDAR.PASSI_PER_GIORNO) || 8;
     for (const k of Object.keys(this.ristori)) if (adesso - this.ristori[k] > 30 * n) delete this.ristori[k];
     this.ristori[chiave] = adesso;
+  },
+  // ─── Oro trovato vagando (cardine, 14/12/2026): tetto per giorno, 2 nella Veglia e 6 dopo l'investitura ──────────
+  // Gli eventi fuori dai luoghi (scena) e lo stato del giorno dei piccoli luoghi (sosta) si pescano solo se l'oro che
+  // possono dare (oroMassimo: effetti scritti, rami di _ecCaso, esiti degli scontri) sta nel tetto di oggi; mostrato
+  // un evento, il suo massimo si segna nel bottino del giorno. Così i testi restano veri e l'investitura non accelera.
+  TETTO_VAGARE: { veglia: 2, dopo: 6 },
+  bottino: { giorno: -1, oro: 0 },
+  oroMassimo(ev) {
+    let m = 0;
+    const effetti = (lista) => {
+      let t = 0, rami = 0;
+      for (const e of lista || []) {
+        if (!e) continue;
+        if (typeof e === 'function') { if (e.rami) rami = Math.max(rami, ...e.rami.map(r => effetti(r && r.effects))); continue; }
+        if (e.type === 'oro' && e.delta > 0) t += e.delta;
+        if (e.type === 'combat') rami = Math.max(rami, ...['onWin', 'onFlee', 'onSurrender', 'onDefeat', 'onStallo'].map(k => effetti(e[k])));
+      }
+      return t + rami;
+    };
+    for (const o of (ev && ev.options) || []) m = Math.max(m, effetti(o.effects));
+    return m;
+  },
+  /** Si può mostrare `ev` oggi (giorno di gioco) col tetto `tetto`? */
+  puoTrovare(ev, giorno, tetto) {
+    const usato = this.bottino.giorno === giorno ? this.bottino.oro : 0;
+    return usato + this.oroMassimo(ev) <= tetto;
+  },
+  segnaBottino(ev, giorno) {
+    if (this.bottino.giorno !== giorno) this.bottino = { giorno, oro: 0 };
+    this.bottino.oro += this.oroMassimo(ev);
   },
   ETICHETTE_RISTORO: { ora: '(già fatto in quest\'ora)', giorno: '(già fatto oggi)' },
 
@@ -405,6 +436,7 @@ const Events = {
       seenInLuce: this.seenInLuceKey,
       deadlines: this.deadlines,
       ristori: this.ristori,
+      bottino: this.bottino,
     };
   },
   fromJSON(data) {
@@ -414,6 +446,7 @@ const Events = {
     this.seenInLuceKey   = data.seenInLuce || {};
     this.deadlines       = Array.isArray(data.deadlines) ? data.deadlines : [];
     this.ristori         = data.ristori && typeof data.ristori === 'object' ? data.ristori : {};
+    this.bottino         = data.bottino && typeof data.bottino === 'object' ? data.bottino : { giorno: -1, oro: 0 };
   },
 };
 

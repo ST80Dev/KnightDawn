@@ -97,6 +97,14 @@ borgo di partenza, senza committenti di casata.
   dell'eremo è senza chierico (`veglia.eremo.cappella`: pregare, un'offerta per il lume). Ora la voce «un eremita che
   cura» è vera. Torre del valico (#634, porte 'sentinella' e 'corpoGuardia' → `veglia.valico`): notizie della strada e, da
   Vespri, una branda per 1 oro (Forza +6, Salute +3 oltre al riposo).
+- **Vagare, PR 4 (14/12/2026, cardine).** (1) Imprevisti di Scena nuovi (10), alcuni accanto ai piccoli luoghi:
+  `where.vicino` = tipi di sito entro 150 m (main.js `sitoMinoreVicino`; casale, fienile, cappella, fonte, capanna,
+  osteria). (2) Stato del giorno dei piccoli luoghi: kind `sosta`, `where.siti` (16 eventi). Alla porta del sito, un
+  giorno su tre (SOSTA.prob 0,35, dal seme, dall'id e dal giorno), una volta al giorno per sito (registro dei ristori
+  `sosta|id`). (3) Tetto dell'oro trovato vagando (`Events.TETTO_VAGARE`: 2 nella Veglia, 6 dopo): scena e sosta si
+  pescano solo se `Events.oroMassimo(ev)` sta nel bottino di oggi (`Events.bottino`, si salva). Lo stato del giorno dà al
+  più 2 oro. simula_economia, profilo `vagabondo` (misto + il tetto pieno ogni giorno, senza il tempo perso): investitura
+  al giorno mediano 6 (p10–p90 5–7), come «misto» (6, 5–8).
 - **Ristori gratuiti limitati (12/12/2026, decisione dell'utente).** Registro unico `Events.ristori` (si salva): una
   scelta gratuita che ridà Forza o Salute (fonte, sorso d'acqua alle case…) si usa una volta per ora canonica in tutto il
   luogo; l'ospitalità con pasto o letto in casa (`ristoro: 'giorno'`) una volta al giorno per casa; la grotta frugata
