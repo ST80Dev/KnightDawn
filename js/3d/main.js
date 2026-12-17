@@ -23,7 +23,7 @@ import { createBorgoAPezzi } from './borgo3d.js';
 import { createVillaggioAPezzi, createMonasteroAPezzi, createEremoAPezzi, createMulinoAPezzi, createSosteAPezzi, TIPI_SOSTA, pianoDelSito } from './villaggio3d.js';
 import { createPassiAPezzi, luoghiDiPasso, pianoDelPasso, raggioPasso } from './passi3d.js';
 import { createRovinaAPezzi, createMisteroAPezzi } from './rovine3d.js';
-import { createNaturaleAPezzi, sitiDiProva, PIANO_NATURALI } from './naturali3d.js';
+import { createNaturaleAPezzi, sitiDiProva, PIANO_NATURALI, aggiornaNaturali } from './naturali3d.js';
 import { approdiDelBlocco, creaApprodo } from './approdi3d.js';
 import { raggioSito, climaDelLuogo, ambienteDelLuogo } from '../mondo/siti.js';
 import { casateIniziali, casateDelGiuramento, legamiCasata, elencoNoti } from '../mondo/fazioni.js';
@@ -7914,6 +7914,7 @@ function frame(now) {
     tt = segna('camera', tt);
   }
   aggiornaCortili(performance.now() / 1000, camera);   // animali dei villaggi: tempo del movimento, vista entro 150 m
+  aggiornaNaturali(performance.now() / 1000);          // corrente delle cascate dei posti naturali
   tt = segna('cortili', tt);
   if (vegetazione && vegetazioneVisibile) {
     vegetazione.aggiorna(camera.position.x, camera.position.z, cieloScena.direzioneSole, _luceGiorno, camera.getWorldDirection(_sguardoVeg));

@@ -45,22 +45,100 @@ export const NATURALI = {
   // Tana: un albero caduto con la ceppaia rivoltata in piedi (si vede da lontano), sotto la tana; terra smossa, ossa.
   // Tana (testi di MISSIONI: ci vive un lupo): una buca sola, larga, sotto le radici; terra smossa e ossa.
   tana: { lungo: [9, 12], fusto: [0.42, 0.6], ceppaia: [1.7, 2.3], buca: [0.5, 0.6], ossa: [6, 9] },
+  // Acque (polla, cascata, stagno): una seconda mesh per posto, trasparente, colore e trasparenza per vertice; la
+  // corrente della cascata (schiuma che scorre) nello shader con il tempo di aggiornaNaturali (main.js).
+  polla: { raggio: [1.3, 1.7], sassi: [10, 13], rivolo: [3.5, 5], felci: [6, 9] },
+  cascata: { largo: [2, 2.6], salto: 2.6, pozza: [3, 3.6], massi: [9, 13], lato: 18 },
+  stagno: { raggio: [5, 6.5], canneti: [6, 9], canne: [9, 15], ninfee: [6, 10] },
   colori: {
     corteccia: lin('#4a3f33'), cortecciaScura: lin('#2e261f'), chioma: [lin('#2f4b1e'), lin('#3d5a24'), lin('#294419')],
     granito: lin('#a49c90'), menhir: lin('#8d887d'), lichene: lin('#a59a5a'), muschio: lin('#4f5f2a'),
     segno: lin('#2a2622'), buio: [0.012, 0.01, 0.009], terra: lin('#5a4630'), terraScura: lin('#3b2c1e'),
     osso: lin('#cfc6b0'), pino: [lin('#2b4024'), lin('#33492a')], radice: lin('#4b3a2a'),
+    // acque: [r, g, b, alfa] lineari
+    polla: [...lin('#5f9c9a'), 0.5], rivolo: [...lin('#6ea7a4'), 0.62], ciottoli: lin('#8c8676'), sabbia: lin('#a69a7c'),
+    pozza: [...lin('#2e6a52'), 0.86], getto: [...lin('#cfe3e6'), 0.82], schiuma: [...lin('#e8f0f0'), 0.9],
+    stagno: [...lin('#1d2a20'), 0.95], fango: lin('#3e3324'), canna: [lin('#6f7a3a'), lin('#8a8a48'), lin('#5d6a30')],
+    pannocchia: lin('#4a3020'), ninfea: lin('#3f6a2a'), felce: lin('#4e7d2c'), crescione: lin('#6a9a32'),
   },
 };
-export const VARIANTI_NATURALI = ['albero', 'masso', 'sperone', 'pietraIncisa', 'tana'];
+export const VARIANTI_NATURALI = ['albero', 'masso', 'sperone', 'pietraIncisa', 'tana', 'polla', 'cascata', 'stagno'];
 /**
  * Cerchio senza vegetazione attorno al sito, in frazioni di raggioSito (12 m; main.js, pianoDelSito): la quercia è
  * isolata (largo), la pietra sola nell'erba; gli altri quanto basta a non avere alberi dentro la forma.
  */
-export const PIANO_NATURALI = { albero: 2, masso: 1.1, sperone: 1.2, pietraIncisa: 0.9, tana: 1.1, altro: 1 };
+export const PIANO_NATURALI = { albero: 2, masso: 1.1, sperone: 1.2, pietraIncisa: 0.9, tana: 1.1, polla: 0.8, cascata: 0.9, stagno: 1.2, altro: 1 };
 
 let MATERIALE = null;
 const materiale = () => (MATERIALE ??= new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+
+// Acqua: Phong (luccichio del sole), trasparente, colore e alfa per vertice; `aFlusso` (0 ferma, 1 corrente) e `aScorre`
+// (m di traverso e lungo la corrente) fanno scorrere la schiuma. Un materiale per tutte le acque dei posti.
+const uTempo = { value: 0 };
+let ACQUA = null;
+function materialeAcqua() {
+  if (ACQUA) return ACQUA;
+  ACQUA = new THREE.MeshPhongMaterial({ vertexColors: true, transparent: true, depthWrite: false, shininess: 70,
+    specular: new THREE.Color(0x4a4a4a), side: THREE.DoubleSide });
+  ACQUA.onBeforeCompile = (sh) => {
+    sh.uniforms.uTempo = uTempo;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aFlusso;\nattribute vec2 aScorre;\nvarying float vFlusso;\nvarying vec2 vScorre;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFlusso = aFlusso; vScorre = aScorre;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTempo;\nvarying float vFlusso;\nvarying vec2 vScorre;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      if (vFlusso > 0.0) {
+        float s = 0.5 + 0.5 * sin(vScorre.y * 7.0 - uTempo * 6.0 * vFlusso + sin(vScorre.x * 11.0 + vScorre.y) * 1.6);
+        float s2 = 0.5 + 0.5 * sin(vScorre.y * 15.0 - uTempo * 9.0 * vFlusso + vScorre.x * 23.0);
+        float sch = smoothstep(0.55, 0.95, s * 0.7 + s2 * 0.4) * vFlusso;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.9, 0.9), sch * 0.85);
+        diffuseColor.a = mix(diffuseColor.a, 1.0, sch * 0.8);
+      }`);
+  };
+  return ACQUA;
+}
+/** Tempo della corrente delle cascate (main.js, nel giro di ogni fotogramma). */
+export function aggiornaNaturali(t) { uTempo.value = t; }
+
+/** Pezzo d'acqua: geometria (resa non indicizzata), colore [r, g, b, a], corrente 0–1, `scorre(x, y, z)` → [u, v]. */
+function pezzoAcqua(g0, colore, flusso = 0, scorre = null) {
+  const g = g0.index ? g0.toNonIndexed() : g0;
+  if (g !== g0) g0.dispose();
+  const p = g.attributes.position, n = p.count, col = new Float32Array(n * 4), fl = new Float32Array(n), sc = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) {
+    col.set(colore, i * 4); fl[i] = flusso;
+    if (scorre) sc.set(scorre(p.getX(i), p.getY(i), p.getZ(i), i), i * 2);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 4));
+  g.setAttribute('aFlusso', new THREE.BufferAttribute(fl, 1));
+  g.setAttribute('aScorre', new THREE.BufferAttribute(sc, 2));
+  return g;
+}
+/** Unisce i pezzi d'acqua (pezzoAcqua) in una geometria. */
+function unisciAcqua(parti) {
+  if (!parti.length) return null;
+  const n = parti.reduce((a, g) => a + g.attributes.position.count, 0), out = new THREE.BufferGeometry();
+  for (const [nome, k] of [['position', 3], ['color', 4], ['aFlusso', 1], ['aScorre', 2]]) {
+    const a = new Float32Array(n * k);
+    let o = 0;
+    for (const g of parti) { a.set(g.attributes[nome].array, o); o += g.attributes[nome].array.length; }
+    out.setAttribute(nome, new THREE.BufferAttribute(a, k));
+  }
+  out.computeVertexNormals();
+  out.computeBoundingSphere();
+  return out;
+}
+
+/** Disco irregolare piano (n lati, raggi `raggi[k]`) alla quota y, centro c: per specchi d'acqua. */
+function discoPiano(c, raggi, y) {
+  const n = raggi.length, pos = [];
+  for (let k = 0; k < n; k++) {
+    const a0 = k / n * Math.PI * 2, a1 = (k + 1) / n * Math.PI * 2, r0 = raggi[k], r1 = raggi[(k + 1) % n];
+    pos.push(c[0], y, c[1], c[0] + Math.cos(a1) * r1, y, c[1] + Math.sin(a1) * r1, c[0] + Math.cos(a0) * r0, y, c[1] + Math.sin(a0) * r0);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  return g;
+}
 
 /**
  * Siti di prova (`?visita&centro=x,z&naturali=prova`, main.js): tutte le varianti fatte, in fila attorno al punto,
@@ -195,7 +273,7 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
   const forse = function* () { if (performance.now() - t0 > PEZZO_MS) { yield; t0 = performance.now(); } };
   // Pezzi: `sempre` in tutte e due le forme, `vicino` solo da vicino, `lontano` solo da lontano. { g, c } come in
   // unisciTinte: c moltiplica il colore per vertice della geometria (se c'è).
-  const sempre = [], vicino = [], lontano = [], scatole = [];
+  const sempre = [], vicino = [], lontano = [], scatole = [], acque = [];   // acque: pezzoAcqua, in tutte e due le forme
   let quotaSuolo = () => null;
   const varia = (c, f = 0.08) => { const k = 1 + (rnd() - 0.5) * 2 * f; return c.map((v) => v * k); };
   // Quota più bassa attorno a un punto (raggio r): i pezzi non restano sospesi sui pendii.
@@ -605,8 +683,216 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
       g.rotateZ(Math.PI / 2 - 0.1); g.rotateY(rnd() * 6.28); g.translate(c[0], terreno(...c) + 0.03, c[1]);
       vicino.push({ g, c: varia(C.osso, 0.08) });
     }
+  } else if (V === 'polla') {
+    // ─── Polla (testi di MISSIONI: acqua limpida e fredda in una piccola conca fra i sassi; niente vapore): fondo di
+    // ciottoli visto attraverso l'acqua chiara, corona di sassi muschiosi, un masso a monte da cui sgorga, un rivolo
+    // che scende a valle fra crescione e felci (il verde vivo la fa notare) ───
+    const P = N.polla, R = fra(P.raggio);
+    sposta(R + 1.2);
+    const raggi = Array.from({ length: 14 }, () => R * (0.85 + rnd() * 0.3));
+    let hMax = -Infinity;
+    for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2; hMax = Math.max(hMax, terreno(Math.cos(a) * raggi[k], Math.sin(a) * raggi[k])); }
+    const livello = Math.max(hMax - 0.08, terreno(0, 0) + 0.12);
+    // Fondo: dischi di ciottoli e sabbia che seguono il terreno, sotto l'acqua.
+    {
+      const g = new THREE.CircleGeometry(R * 1.02, 16, 0, Math.PI * 2);
+      g.rotateX(-Math.PI / 2);
+      const pp = g.attributes.position;
+      for (let i = 0; i < pp.count; i++) pp.setY(i, Math.min(livello - 0.05, terreno(pp.getX(i), pp.getZ(i)) + 0.03) - 0.12 * (1 - Math.hypot(pp.getX(i), pp.getZ(i)) / R));
+      vicino.push({ g: coloraFacce(g, (x, y, z) => (onda(x * 4, 0, z * 4, 1) > 0.3 ? C.ciottoli : C.sabbia).map((v) => v * (0.75 + 0.25 * onda(x * 9, 1, z * 9, 1)))), c: null });
+    }
+    acque.push(pezzoAcqua(discoPiano([0, 0], raggi, livello), C.polla));
+    // Corona di sassi, più grossi a valle (tengono l'acqua), un varco verso valle per il rivolo.
+    const varco = Math.atan2(giu[1], giu[0]);
+    for (let k = 0, n = quanti(P.sassi); k < n; k++) {
+      const a = k / n * Math.PI * 2 + rnd() * 0.2, dA = Math.abs(Math.atan2(Math.sin(a - varco), Math.cos(a - varco)));
+      if (dA < 0.28) continue;
+      const r0 = raggi[Math.floor(((a / (Math.PI * 2)) % 1) * 14)], c = [Math.cos(a) * (r0 + 0.15), Math.sin(a) * (r0 + 0.15)];
+      const valle = Math.max(0, Math.cos(a - varco)), l = 0.32 + rnd() * 0.3 + valle * 0.25;
+      roccia(c, Math.max(terreno(...c), livello - 0.2) + l * 0.15, l, { sx: 1, sy: 0.65, sz: 0.9 }, rnd() * 6.28, C.ciottoli, l > 0.5 ? sempre : vicino, 0.55);
+    }
+    // Il masso della sorgente, a monte, muschioso.
+    {
+      const c = [su[0] * (R + 0.9), su[1] * (R + 0.9)];
+      roccia(c, terreno(...c) + 0.35, 1.05, { sx: 1.2, sy: 0.8, sz: 1 }, rnd() * 6.28, pietraLocale, sempre, 0.6);
+      scatole.push({ cu: c[0], cv: c[1], au: su[0], av: su[1], hl: 0.9, hw: 1.1 });
+      // un filo d'acqua che scende dal masso nella polla
+      const a = [su[0] * (R + 0.25), livello + 0.45, su[1] * (R + 0.25)], b = [su[0] * (R - 0.1), livello + 0.01, su[1] * (R - 0.1)];
+      const g = tubo([a, [(a[0] + b[0]) / 2, livello + 0.2, (a[2] + b[2]) / 2], b], [0.06, 0.05, 0.08], 5);
+      acque.push(pezzoAcqua(g, C.rivolo, 0.9, (x, y, z) => [x + z, -y * 2]));
+    }
+    // Rivolo a valle: nastro d'acqua sottile che segue il terreno, con l'erba bagnata e il crescione ai lati.
+    {
+      const L = fra(P.rivolo), pts = [];
+      for (let i = 0; i <= 8; i++) {
+        const t = R + 0.1 + L * i / 8, w = Math.sin(i * 1.3 + rnd()) * 0.25, c = [giu[0] * t + lat[0] * w, giu[1] * t + lat[1] * w];
+        pts.push([c[0], Math.min(livello, terreno(...c) + 0.04), c[1]]);
+      }
+      const pos = [], fango = [];
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const [a, b] = [pts[i], pts[i + 1]], w0 = 0.18 + 0.05 * Math.sin(i), w1 = 0.18 + 0.05 * Math.sin(i + 1);
+        const A0 = [a[0] - lat[0] * w0, a[1], a[2] - lat[1] * w0], A1 = [a[0] + lat[0] * w0, a[1], a[2] + lat[1] * w0];
+        const B0 = [b[0] - lat[0] * w1, b[1], b[2] - lat[1] * w1], B1 = [b[0] + lat[0] * w1, b[1], b[2] + lat[1] * w1];
+        pos.push(...A0, ...B0, ...B1, ...A0, ...B1, ...A1);
+        const F = (q, k) => [q[0] - lat[0] * k, terreno(q[0] - lat[0] * k, q[2] - lat[1] * k) + 0.015, q[2] - lat[1] * k];
+        fango.push(...F(a, 0.55), ...F(b, 0.55), ...F(b, -0.55), ...F(a, 0.55), ...F(b, -0.55), ...F(a, -0.55));
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      acque.push(pezzoAcqua(g, C.rivolo, 0.45, (x, y, z) => [x * lat[0] + z * lat[1], x * giu[0] + z * giu[1]]));
+      const gf = new THREE.BufferGeometry();
+      gf.setAttribute('position', new THREE.Float32BufferAttribute(fango, 3));
+      vicino.push({ g: gf, c: C.fango });
+      for (let i = 1; i < pts.length; i += 2) {           // crescione: cuscinetti verde vivo ai lati
+        for (const sgn of [-1, 1]) {
+          if (rnd() < 0.35) continue;
+          const q = [pts[i][0] + lat[0] * sgn * (0.35 + rnd() * 0.2), pts[i][2] + lat[1] * sgn * (0.35 + rnd() * 0.2)];
+          const g2 = new THREE.SphereGeometry(0.28 + rnd() * 0.15, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2);
+          g2.scale(1, 0.45, 1); g2.translate(q[0], terreno(...q) - 0.02, q[1]);
+          vicino.push({ g: g2, c: varia(C.crescione, 0.12) });
+        }
+      }
+    }
+    // Felci attorno alla corona (verde vivo, si nota).
+    for (let k = 0, n = quanti(P.felci); k < n; k++) {
+      const a = rnd() * 6.28, d = R + 0.8 + rnd() * 1.4, c = [Math.cos(a) * d, Math.sin(a) * d], h = terreno(...c);
+      if (Math.cos(a - varco) > 0.8) continue;
+      for (let f = 0; f < 6; f++) {
+        const g = new THREE.ConeGeometry(0.11, 0.75 + rnd() * 0.35, 3, 1, true), b = f / 6 * 6.28 + rnd() * 0.4;
+        g.translate(0, 0.38, 0); g.rotateZ(0.75 + rnd() * 0.25); g.rotateY(b); g.scale(1, 1, 0.45); g.translate(c[0], h, c[1]);
+        (f < 3 ? sempre : vicino).push({ g, c: varia(C.felce, 0.12) });
+      }
+    }
+  } else if (V === 'cascata') {
+    // ─── Cascata (testi: «l'acqua salta da una lastra di roccia in una pozza verde»): dal ciglio del torrente
+    // (sito.ciglio, sito.dir, generatore di MONDO) un getto largo 2–2,6 m da una lastra sporgente, pareti di massi
+    // muschiosi ai lati, la pozza verde sotto con la schiuma che scorre (shader). Il centro del sito sta sulla riva, a
+    // 16–24 m: lì niente. Se il terreno non scende abbastanza (prova), la lastra si alza su un gradino di massi ───
+    const K = N.cascata, W = fra(K.largo);
+    const dir = Array.isArray(sito.dir) && Math.hypot(...sito.dir) > 0 ? sito.dir.map((v) => v / Math.hypot(...sito.dir)) : giu;
+    const cg = Array.isArray(sito.ciglio) ? [sito.ciglio[0] - sito.x, sito.ciglio[1] - sito.z] : [lat[0] * K.lato, lat[1] * K.lato];
+    const tr = [-dir[1], dir[0]], Q = (d, t) => [cg[0] + dir[0] * d + tr[0] * t, cg[1] + dir[1] * d + tr[1] * t];
+    const Rp = fra(K.pozza), cP = Q(Rp * 0.75 + 0.6, 0);
+    const yPozza = Math.min(terreno(...cP), terreno(...Q(0.8, 0))) + 0.06;
+    const yLabbro = Math.max(terreno(...Q(-0.8, 0)), yPozza + K.salto), H = yLabbro - yPozza;
+    const angTr = Math.atan2(-tr[1], tr[0]);
+    // Lastra del ciglio: roccia piatta e larga che sporge sopra la pozza.
+    roccia(Q(-0.55, 0), yLabbro - 0.28, W * 0.75 + 0.5, { sx: 1, sy: 0.22, sz: 0.62, profondita: [0.8, 0.95] }, angTr, pietraLocale, sempre, 0.45);
+    // Sotto la lastra, il gradino: massi impilati da yPozza al labbro (si vedono dietro il getto).
+    for (let y = yPozza - 0.3, k = 0; y < yLabbro - 0.4; y += 0.9, k++) {
+      for (const t of [-W * 0.4, W * 0.4]) roccia(Q(-1.1 - rnd() * 0.3, t + (rnd() - 0.5) * 0.4), y + 0.45, 0.8 + rnd() * 0.3, { sx: 1, sy: 0.7, sz: 0.9 }, rnd() * 6.28, pietraLocale.map((v) => v * 0.8), sempre, 0.4);
+    }
+    // Pareti ai lati: massi grandi a gradoni, muschiosi.
+    for (const sgn of [-1, 1]) {
+      for (let k = 0; k < 4; k++) {
+        const d = -1.6 + k * 1.3, c = Q(d, sgn * (W / 2 + 1.1 + rnd() * 0.4)), r = 1.2 + rnd() * 0.5;
+        const y = Math.max(terreno(...c), yPozza) + r * 0.4 + (k < 2 ? H * 0.45 : 0);
+        roccia(c, y, r, { sx: 1, sy: 0.85, sz: 1 }, rnd() * 6.28, pietraLocale, sempre, 0.5);
+        if (k < 2) roccia(c, y - r * 0.9, r * 0.9, { sx: 1, sy: 0.8, sz: 1 }, rnd() * 6.28, pietraLocale, sempre, 0.3);
+        scatole.push({ cu: c[0], cv: c[1], au: dir[0], av: dir[1], hl: r * 0.8, hw: r * 0.8 });
+      }
+    }
+    yield* forse();
+    // Il getto: nastro che si stacca dal labbro e cade a parabola, si allarga in basso; un poco bombato al centro.
+    {
+      const nx = 7, ny = 10, pos = [], uv = [];
+      const P3 = (i, j) => {
+        const s = i / (nx - 1) - 0.5, t = j / (ny - 1), w = W * (1 + 0.15 * t);
+        const d = -0.15 + 0.25 + 0.9 * Math.sqrt(t) * (1 + 0.25 * (1 - 4 * s * s)), y = yLabbro + 0.04 - H * t * t * 0.35 - H * t * 0.65;
+        const q = Q(d, s * w);
+        return [q[0], y, q[1], s * w, (1 - t) * H];
+      };
+      for (let j = 0; j + 1 < ny; j++) for (let i = 0; i + 1 < nx; i++) {
+        const a = P3(i, j), b = P3(i + 1, j), c = P3(i + 1, j + 1), d = P3(i, j + 1);
+        for (const v of [a, b, c, a, c, d]) { pos.push(v[0], v[1], v[2]); uv.push(v[3], v[4]); }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      acque.push(pezzoAcqua(g, C.getto, 1, (x, y, z, i) => [uv[i * 2], uv[i * 2 + 1]]));
+      // Un velo sopra il labbro: l'acqua che arriva, corta, verso il ciglio.
+      const v = [], vu = [];
+      for (let i = 0; i + 1 < nx; i++) {
+        const s0 = (i / (nx - 1) - 0.5) * W, s1 = ((i + 1) / (nx - 1) - 0.5) * W, a = Q(-1.6, s0), b = Q(-1.6, s1), c = Q(0.1, s1), d = Q(0.1, s0);
+        for (const [q, u, w] of [[a, s0, 1.7], [b, s1, 1.7], [c, s1, 0], [a, s0, 1.7], [c, s1, 0], [d, s0, 0]]) { v.push(q[0], yLabbro + 0.05, q[1]); vu.push(u, w + H); }
+      }
+      const gv = new THREE.BufferGeometry();
+      gv.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+      acque.push(pezzoAcqua(gv, C.rivolo, 0.6, (x, y, z, i) => [vu[i * 2], vu[i * 2 + 1]]));
+    }
+    // La pozza verde e la schiuma dove il getto la tocca.
+    const raggi = Array.from({ length: 14 }, () => Rp * (0.85 + rnd() * 0.3));
+    acque.push(pezzoAcqua(discoPiano(cP, raggi, yPozza), C.pozza));
+    {
+      const c = Q(1.1, 0), g = discoPiano(c, Array.from({ length: 10 }, () => W * 0.55 + rnd() * 0.3), yPozza + 0.02);
+      acque.push(pezzoAcqua(g, C.schiuma, 0.7, (x, y, z) => [x * 0.7, Math.hypot(x - c[0], z - c[1]) * 2.5]));
+    }
+    // Massi muschiosi attorno alla pozza, felci.
+    for (let k = 0, n = quanti(K.massi); k < n; k++) {
+      const a = k / n * Math.PI * 2 + rnd() * 0.3, r0 = Rp * 1.05, c = [cP[0] + Math.cos(a) * r0, cP[1] + Math.sin(a) * r0], l = 0.35 + rnd() * 0.55;
+      if ((c[0] - cg[0]) * dir[0] + (c[1] - cg[1]) * dir[1] < 0.2) continue;   // non sotto il getto
+      roccia(c, Math.max(terreno(...c), yPozza) + l * 0.2, l, { sx: 1, sy: 0.6, sz: 0.9 }, rnd() * 6.28, pietraLocale, l > 0.6 ? sempre : vicino, 0.6);
+    }
+    for (let k = 0; k < 5; k++) {
+      const sgn = k % 2 ? 1 : -1, c = Q(-0.5 + rnd() * 4, sgn * (W / 2 + 2.5 + rnd())), h = terreno(...c);
+      for (let f = 0; f < 5; f++) {
+        const g = new THREE.ConeGeometry(0.11, 0.8 + rnd() * 0.4, 3, 1, true), b = f / 5 * 6.28 + rnd() * 0.4;
+        g.translate(0, 0.4, 0); g.rotateZ(0.75 + rnd() * 0.25); g.rotateY(b); g.scale(1, 1, 0.45); g.translate(c[0], h, c[1]);
+        vicino.push({ g, c: varia(C.felce, 0.12) });
+      }
+    }
+  } else if (V === 'stagno') {
+    // ─── Stagno (testi: «acqua scura e ferma, orlata di canne»): specchio scuro irregolare, a livello del terreno al
+    // centro dello stagno (dove il terreno è più alto, l'acqua resta sotto: riva naturale; dove è più basso, un argine
+    // di fango); canneti a ciuffi sul bordo, alti 1,4–2,3 m (si vedono da lontano), ninfee sull'acqua ───
+    const S = N.stagno, R = fra(S.raggio);
+    sposta(R + 1.4);
+    const n = 18, raggi = Array.from({ length: n }, (_, k) => R * (0.8 + 0.25 * Math.sin(k * 0.9 + rnd() * 2) + rnd() * 0.15));
+    const livello = terreno(0, 0) - 0.05;
+    acque.push(pezzoAcqua(discoPiano([0, 0], raggi, livello), C.stagno));
+    // Argine di fango dove il terreno sta sotto il livello (lato a valle): dal bordo verso fuori, fino al terreno.
+    {
+      const pos = [];
+      for (let k = 0; k < n; k++) {
+        const a0 = k / n * Math.PI * 2, a1 = (k + 1) / n * Math.PI * 2;
+        const B = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r];
+        const r0 = raggi[k], r1 = raggi[(k + 1) % n];
+        const t0 = terreno(Math.cos(a0) * (r0 + 1.4), Math.sin(a0) * (r0 + 1.4)), t1 = terreno(Math.cos(a1) * (r1 + 1.4), Math.sin(a1) * (r1 + 1.4));
+        if (Math.min(terreno(Math.cos(a0) * r0, Math.sin(a0) * r0), terreno(Math.cos(a1) * r1, Math.sin(a1) * r1)) > livello + 0.05) continue;
+        const A = B(a0, r0 - 0.1, livello + 0.07), Bq = B(a1, r1 - 0.1, livello + 0.07), Cq = B(a1, r1 + 1.4, Math.min(livello, t1) - 0.08), D = B(a0, r0 + 1.4, Math.min(livello, t0) - 0.08);
+        pos.push(...A, ...Bq, ...Cq, ...A, ...Cq, ...D);
+      }
+      if (pos.length) {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        sempre.push({ g, c: C.fango });
+      }
+    }
+    // Canneti: ciuffi sul bordo, canne sottili a tre lati, a volte con la pannocchia scura.
+    for (let k = 0, nc = quanti(S.canneti); k < nc; k++) {
+      const a = (k + rnd() * 0.6) / nc * Math.PI * 2, r0 = raggi[Math.floor(a / (Math.PI * 2) * n) % n];
+      const cc = [Math.cos(a) * (r0 - 0.3), Math.sin(a) * (r0 - 0.3)], h = Math.min(livello, terreno(...cc));
+      if (Math.hypot(cc[0] + o[0], cc[1] + o[1]) < N.libero + 0.5) continue;   // non sul centro del sito
+      for (let j = 0, m = quanti(S.canne); j < m; j++) {
+        const q = [cc[0] + (rnd() - 0.5) * 1.6, cc[1] + (rnd() - 0.5) * 1.6], alt = 1.4 + rnd() * 0.9;
+        const g = new THREE.ConeGeometry(0.025, alt, 3, 1, true);
+        g.translate(0, alt / 2, 0); g.rotateX((rnd() - 0.5) * 0.25); g.rotateZ((rnd() - 0.5) * 0.25); g.translate(q[0], h - 0.1, q[1]);
+        sempre.push({ g, c: varia(C.canna[j % 3], 0.1) });
+        if (rnd() < 0.3) {
+          const p = new THREE.CylinderGeometry(0.045, 0.045, 0.22, 5);
+          p.translate(q[0], h - 0.1 + alt * 0.8, q[1]);
+          vicino.push({ g: p, c: C.pannocchia });
+        }
+      }
+    }
+    // Ninfee: dischi verdi con lo spicchio tagliato, appena sopra l'acqua.
+    for (let k = 0, nn = quanti(S.ninfee); k < nn; k++) {
+      const a = rnd() * 6.28, d = rnd() * R * 0.65, r = 0.22 + rnd() * 0.15;
+      const g = new THREE.CircleGeometry(r, 9, 0.3, Math.PI * 2 - 0.6);
+      g.rotateX(-Math.PI / 2); g.rotateY(rnd() * 6.28); g.translate(Math.cos(a) * d, livello + 0.015, Math.sin(a) * d);
+      vicino.push({ g, c: varia(C.ninfea, 0.15) });
+    }
   }
-  // Le varianti non ancora fatte (polla, cascata, stagno, radura, alveare): nessuna forma, oggetto vuoto.
+  // Le varianti non ancora fatte (radura, alveare): nessuna forma, oggetto vuoto.
   yield;
   // La forma costruita attorno a `o` si porta al suo posto rispetto al centro del sito.
   if (o[0] || o[1]) {
@@ -642,6 +928,21 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
     } else solidi.push(mV);
     object.add(lod);
     misure.chiamate = 1;
+  }
+  // Acque: una mesh sola, uguale da vicino e da lontano (fuori dal LOD), alla quota del sito come il resto.
+  if (acque.length) {
+    if (o[0] || o[1]) for (const g of acque) g.translate(o[0], 0, o[1]);
+    const hC = terreno(0, 0), geoA = unisciAcqua(acque);
+    geoA.translate(0, -hC, 0);
+    const mA = new THREE.Mesh(geoA, materialeAcqua());
+    mA.name = `${object.name}-acqua`;
+    mA.position.set(ox, hC, oz);
+    mA.renderOrder = 1;                              // dopo i solidi (trasparente)
+    object.add(mA);
+    misure.chiamate++;
+    misure.triangoli += geoA.attributes.position.count / 3;
+    misure.triangoliLontano += geoA.attributes.position.count / 3;
+    for (const g of acque) g.dispose();
   }
   // Niente «porte»: il punto dove si preme E è il centro del sito (MISSIONI, js/data/naturali.js).
   return { tipo: 'naturale', sito, object, solidi,
