@@ -25,7 +25,13 @@ export const ABITANTI = {
   // m: chi lavora in un edificio sta accanto alla porta, non davanti. `dislivello` = scarto di quota che una
   // guardia tollera rispetto alla soglia e a ciò che le sta intorno: oltre, è sopra o sotto un parapetto.
   porta: { fuori: 1.2, lato: [1.8, 2.4], dislivello: 0.45 },
+  // Persone importanti (MISSIONI, decisione dell'utente del 17/12/2026): chi ha a che fare con un incarico si fa notare
+  // quando il cavaliere passa entro `vicino` m, solo nella Scena. main.js segna `p.importante` (abitanti.segnaImportanti);
+  // qui il comportamento, uno per persona dal suo seme: si ferma a guardare, viene incontro, segue, si mette davanti.
+  // Chi lavora a una porta non si allontana dal suo posto più di `guinzaglio` m, e ci torna quando il cavaliere va via.
+  importante: { vicino: 15, guinzaglio: 7, distanza: 2.4, dietro: 3.2, davanti: 3, velocita: 1.15 },
 };
+const COMPORTAMENTI = ['guarda', 'incontro', 'segue', 'davanti', 'cenno'];
 
 /** Chi sta davanti a quale edificio. */
 const RUOLO_EDIFICIO = {
@@ -137,7 +143,7 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
     const colori = { veste: extra.veste ?? scegli(COLORI[ruolo] ?? COLORI.popolano), pelle: scegli(PELLE) };
     const modello = creaPersona({ ruolo, colori, seme: s, attrezzo: extra.attrezzo ?? null });
     const p = { ruolo, nome: NOMI_RUOLI[ruolo] ?? 'Qualcuno', x, z, dir, modello, fisso: true, notturno: false,
-      stato: { modo: 'fermo', velocita: 0 }, ...extra };
+      stato: { modo: 'fermo', velocita: 0 }, comportamento: COMPORTAMENTI[s % COMPORTAMENTI.length], ...extra };
     modello.object.position.set(x, extra.quotaFissa ?? quota(x, z), z);
     modello.object.rotation.y = dir;
     object.add(modello.object);
@@ -374,6 +380,8 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
         }
         o.position.set(p.x, quota(p.x, p.z), p.z);
         o.rotation.y = p.dir;
+      } else if (p.importante && cav && Math.hypot(cav.x - p.x, cav.z - p.z) < ABITANTI.importante.vicino || p.casa && p.via) {
+        notaCavaliere(p, cav, dt);                                            // persone importanti (e il ritorno al posto)
       } else if (cav && Math.hypot(cav.x - p.x, cav.z - p.z) < 6) {       // chi sta fermo si volta verso chi arriva
         const voluto = Math.atan2(cav.x - p.x, cav.z - p.z);
         let dd = voluto - p.dir; dd = Math.atan2(Math.sin(dd), Math.cos(dd));
@@ -382,6 +390,59 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
       }
       p.modello.update(dt, p.stato);
     }
+  }
+
+  /**
+   * Una persona importante col cavaliere vicino (ABITANTI.importante): secondo `p.comportamento` resta e lo guarda
+   * (guarda, cenno), gli va incontro, lo segue a qualche passo, o gli si mette davanti; senza allontanarsi più di
+   * `guinzaglio` m dal suo posto (p.casa), dove torna quando il cavaliere se ne va (p.via).
+   */
+  function notaCavaliere(p, cav, dt) {
+    const I = ABITANTI.importante, o = p.modello.object;
+    p.casa ??= { x: p.x, z: p.z, dir: p.dir };
+    const vicino = p.importante && cav && Math.hypot(cav.x - p.x, cav.z - p.z) < I.vicino;
+    let tx = p.x, tz = p.z;
+    if (vicino) {
+      const dx = cav.x - p.x, dz = cav.z - p.z, d = Math.hypot(dx, dz) || 1;
+      if (p.comportamento === 'incontro' && d > I.distanza) { tx = cav.x - dx / d * I.distanza; tz = cav.z - dz / d * I.distanza; }
+      else if (p.comportamento === 'segue' && d > I.dietro + 0.8) { tx = cav.x - dx / d * I.dietro; tz = cav.z - dz / d * I.dietro; }
+      else if (p.comportamento === 'davanti') {
+        const a = cav.direzione ?? 0;
+        tx = cav.x + Math.sin(a) * I.davanti; tz = cav.z + Math.cos(a) * I.davanti;
+      }
+      // Al guinzaglio: non oltre `guinzaglio` m dal posto.
+      const gx = tx - p.casa.x, gz = tz - p.casa.z, g = Math.hypot(gx, gz);
+      if (g > I.guinzaglio) { tx = p.casa.x + gx / g * I.guinzaglio; tz = p.casa.z + gz / g * I.guinzaglio; }
+    } else { tx = p.casa.x; tz = p.casa.z; }
+    const mx = tx - p.x, mz = tz - p.z, m = Math.hypot(mx, mz);
+    p.stato.modo = 'fermo'; p.stato.velocita = 0;
+    let voluto = vicino ? Math.atan2(cav.x - p.x, cav.z - p.z) : p.casa.dir;
+    if (m > 0.25) {
+      const passo = Math.min(m, I.velocita * dt), nx = p.x + mx / m * passo, nz = p.z + mz / m * passo;
+      if (!ingombro(p, nx + mx / m * 0.3, nz + mz / m * 0.3, cav)) {
+        p.x = nx; p.z = nz; p.stato.modo = 'cammina'; p.stato.velocita = I.velocita; voluto = Math.atan2(mx, mz);
+        o.position.set(p.x, quota(p.x, p.z), p.z);
+      }
+    }
+    p.via = !vicino && Math.hypot(p.x - p.casa.x, p.z - p.casa.z) > 0.25;
+    let dd = voluto - p.dir; dd = Math.atan2(Math.sin(dd), Math.cos(dd));
+    p.dir += dd * Math.min(1, dt * (p.comportamento === 'cenno' && vicino ? 4 : 2.5));
+    o.rotation.y = p.dir;
+  }
+
+  /**
+   * main.js: segna chi è importante adesso (`vale(p)` → true/false), al più una volta al secondo. → le persone importanti
+   * entrate ora entro ABITANTI.importante.vicino dal cavaliere (per la riga «Qualcuno ti osserva»).
+   */
+  function segnaImportanti(vale, cav) {
+    const nuove = [];
+    for (const p of persone) {
+      p.importante = p.fisso && p.modello.object.visible && !!vale(p);
+      const dentro = p.importante && cav && Math.hypot(cav.x - p.x, cav.z - p.z) < ABITANTI.importante.vicino;
+      if (dentro && !p.notato) nuove.push(p);
+      p.notato = !!dentro;
+    }
+    return nuove;
   }
 
   /** Ostacolo per il cavaliere (stessa interfaccia di rocche e ponti). */
@@ -420,11 +481,12 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
     const percorsi = new Set();
     for (const p of persone) {
       p.x += dx; p.z += dz;
+      if (p.casa) { p.casa.x += dx; p.casa.z += dz; }
       if (p.P) percorsi.add(p.P);
       p.modello.object.position.x += dx; p.modello.object.position.z += dz;
     }
     for (const P of percorsi) for (const q of P) { q[0] += dx; q[1] += dz; }
   }
 
-  return { object, persone, update, spingiFuori, personaVicina, riga, sposta };
+  return { object, persone, update, spingiFuori, personaVicina, riga, sposta, segnaImportanti };
 }
