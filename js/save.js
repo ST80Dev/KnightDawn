@@ -6,7 +6,8 @@
 //   0       → autosave della modalità Libera (ogni AUTOSAVE_INTERVAL e quando si lascia la pagina);
 //             i salvataggi di prima del menu d'avvio (G1) stanno qui e diventano partite Libere
 //   6       → autosave della modalità Storia (G1, docs/EARLY_GAME.md §7)
-//   7, 8    → autosave di Libera e Storia sul mondo reale (modalità reale, docs/ESPLORAZIONE_3D.md): partite a parte
+//   7, 8    → autosave di Libera e Storia sul mondo reale delle Marche (modalità reale, docs/ESPLORAZIONE_3D.md)
+//   9, 10   → autosave di Libera e Storia sulle Dolomiti (seconda regione reale, 17/12/2026); AUTOSAVE_REALE
 //   1..5    → slot manuali del giocatore
 //
 // Il "save blob" è un oggetto JSON con tutto lo stato di gioco. La posizione nella Scena 3D la
@@ -14,9 +15,11 @@
 
 const AUTOSAVE_SLOT = 0;
 const AUTOSAVE_STORIA = 6;
-const AUTOSAVE_REALE = { libera: 7, storia: 8 };
+// Modalità reale: due slot per regione (js/mondo/reale.js, REGIONI). Una regione nuova prende i suoi: le partite di una
+// regione non sostituiscono mai quelle di un'altra.
+const AUTOSAVE_REALE = { nordmarche: { libera: 7, storia: 8 }, dolomiti: { libera: 9, storia: 10 } };
 const MANUAL_SLOTS = [1, 2, 3, 4, 5];
-const ALL_SLOTS = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+const ALL_SLOTS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 const AUTOSAVE_INTERVAL = 60_000; // 1 minuto
 const SAVE_PREFIX = 'knightdawn.slot.';
 const SAVE_VERSION = 2;
@@ -42,7 +45,11 @@ const Save = {
 
   /** Slot dell'autosave di una modalità, nel mondo dato (di default quello della partita in corso). */
   slotAutosave(modalita, mondo = this.mondo) {
-    if (mondo && mondo !== 'generato') return AUTOSAVE_REALE[modalita === 'storia' ? 'storia' : 'libera'];
+    if (mondo && mondo !== 'generato') {
+      let S = AUTOSAVE_REALE[mondo];
+      if (!S) { console.warn(`Salvataggi: nessuno slot per la regione «${mondo}», uso quelli di nordmarche`); S = AUTOSAVE_REALE.nordmarche; }
+      return S[modalita === 'storia' ? 'storia' : 'libera'];
+    }
     return modalita === 'storia' ? AUTOSAVE_STORIA : AUTOSAVE_SLOT;
   },
 

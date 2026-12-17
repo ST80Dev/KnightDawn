@@ -45,7 +45,7 @@ import { vicinoAlBordo, trasla } from './blocchi.js';
 import { generaCartaAsincrona, verificaSemi, firmaMondo, tieniMondi, fileColMondo, eFileColMondo, leggiFileColMondo }
   from '../mondo/generatore.js';
 import { generaScenaAPezzi, centroBlocco, quotaFinale, distanzaAcqua } from '../mondo/scena.js';
-import { attesaTessere } from '../mondo/reale.js';
+import { attesaTessere, regioneDaUrl, REGIONI } from '../mondo/reale.js';
 import { arriviNotizia, NOTIZIE } from '../mondo/notizie.js';
 import { creaCartelli, disegnaPannello } from './cartelli3d.js';
 import { distanzaStrada, percorsiStrade, attraversamentiBlocco } from '../mondo/strade.js';
@@ -87,7 +87,7 @@ const rangoDaVedere = () => (RANGO_URL && !inStoria() ? RANGO_URL : Knight.rango
 // Modalità reale: la Carta e le Scene sul rilievo vero di Nord Marche e Romagna. Si sceglie nel menu d'avvio («Mondo»), con
 // partite a parte (Save.mondo). ?mondo=reale da solo è la scorciatoia di sviluppo: parte come il percorso di prova (niente
 // menu, niente salvataggi letti né scritti; &centro=x,z); con ?storia o ?libera usa invece le partite del mondo reale.
-const REGIONE_URL = PARAMETRI.get('mondo') === 'reale' ? 'nordmarche' : null;
+const REGIONE_URL = regioneDaUrl(PARAMETRI.get('mondo'));   // ?mondo=reale: Nord Marche (js/mondo/reale.js, REGIONI)
 const SENZA_SALVATAGGI = PROVA_PRESTAZIONI || VISITA || (!!REGIONE_URL && !PARAMETRI.has('storia') && !PARAMETRI.has('libera'));
 // &ora=H (0–24, con ?visita o ?prova): luce del cielo e finestre ferme a quell'ora, per guardare e misurare mezzogiorno,
 // tramonto e notte (il tempo del gioco scorre lo stesso).
@@ -6072,7 +6072,7 @@ async function entraTavullia() {
  */
 async function sceltaDiAvvio() {
   const partite = {};
-  for (const mo of ['generato', 'nordmarche']) {
+  for (const mo of ['generato', ...Object.keys(REGIONI)]) {
     for (const m of ['storia', 'libera']) partite[chiavePartita(m, mo)] = Save.infoPartita(m, mo);
   }
   const diretta = PARAMETRI.has('storia') ? 'storia' : PARAMETRI.has('libera') ? 'libera' : null;
@@ -6084,7 +6084,7 @@ async function sceltaDiAvvio() {
   return mostraMenuAvvio({
     partite,
     esporta: (m, mondo) => Save.esporta(m, mondo),
-    riserve: Object.fromEntries(['generato', 'nordmarche'].map((mo) => [mo, Save.infoRiserva(mo)]).filter(([, v]) => v)),
+    riserve: Object.fromEntries(['generato', ...Object.keys(REGIONI)].map((mo) => [mo, Save.infoRiserva(mo)]).filter(([, v]) => v)),
     leggiFile: (testo) => Save.leggiFile(testo),
     archi: typeof Archi !== 'undefined' ? Archi.scelte() : null,
     albo: (() => { try { return Archi.convertiAlbo(JSON.parse(localStorage.getItem('knightdawn.albo') || '[]')); } catch { return []; } })(),

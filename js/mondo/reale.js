@@ -12,9 +12,22 @@ import { codiceControllo } from './rumore.js';
 // Carte (js/mondo/lavoratore.js), con VERSIONE_GENERATORE.
 export const VERSIONE_REALE = 'reale-9';
 
+// Regioni della modalità reale: l'unico elenco (menu, indirizzo, salvataggi, clima, valichi). cartella e luoghi: i file di
+// tools/dem/make_regione.py (luoghi veri da Wikidata, --luoghi); url: valore di ?mondo= che la apre senza menu (scorciatoia
+// di sviluppo); clima: temperatura media annua al livello del mare (°C, carta.js climaEBiomi); valichi: quote (m) entro cui
+// si cercano i valichi fra le selle vere (luoghi.js). Gli slot dei salvataggi stanno in js/save.js (AUTOSAVE_REALE).
 export const REGIONI = {
-  nordmarche: { cartella: 'assets/terrain/nordmarche/', luoghi: 'luoghi.json' },   // luoghi veri (Wikidata, make_regione.py --luoghi)
+  nordmarche: { cartella: 'assets/terrain/nordmarche/', luoghi: 'luoghi.json', url: 'reale',
+    nome: 'Nord Marche e Romagna', riga: 'rilievo vero, 148×82 km fino ad Ancona; luoghi e nomi dal seme',
+    clima: { temperaturaMare: 14 }, valichi: [0, 1500] },
 };
+
+/** Regione dal valore di ?mondo= (la chiave dell'elenco o il suo `url`), o null. */
+export function regioneDaUrl(valore) {
+  if (!valore) return null;
+  for (const [k, R] of Object.entries(REGIONI)) if (k === valore || R.url === valore) return k;
+  return null;
+}
 
 /** true se i byte cominciano come un file gzip (1f 8b). */
 const eGzip = (b) => b.length > 2 && b[0] === 0x1f && b[1] === 0x8b;
@@ -78,7 +91,6 @@ export async function caricaRegione(nome = 'nordmarche', opzioni = {}) {
 // Terra del mondo generato (km²): 120×90 km con il 5–11 % di mare. I conteggi di luoghi e siti sono tarati su questa.
 export const TERRA_RIFERIMENTO = 10000;
 
-export const CLIMA_REALE = { nordmarche: { temperaturaMare: 14 } };
 
 /** Laghi fini da regione.json (tools/dem/make_regione.py): distanza dalla riva in punti, livello, riquadro. */
 function laghiFini(meta) {
@@ -125,7 +137,7 @@ export function generaCartaReale(dati, seme, opzioni = {}) {
   const RF = { passo: G.passo, nx: G.nx, nz: G.nz, h: dati.griglia, laghi: laghiFini(meta) ?? [] };
   laghettiSullaCarta(cols, rows, C.cella, mare, dren, RF.laghi);
   opzioni.avanzamento?.('Clima e biomi', 0.7);
-  const clima = climaEBiomi(seme, cols, rows, quota, mare, dren.acque, CLIMA_REALE[meta.nome]);
+  const clima = climaEBiomi(seme, cols, rows, quota, mare, dren.acque, REGIONI[meta.nome]?.clima);
   const correzioni = correggiVarieta(seme, cols, rows, quota, mare, dren, clima);
 
   const contaBiomi = new Array(NOMI_BIOMI.length).fill(0), fasce = [0, 0, 0, 0];
@@ -151,7 +163,8 @@ export function generaCartaReale(dati, seme, opzioni = {}) {
     massicci: [], asprezza: new Float32Array(n), valico: new Uint8Array(n),
     rilievoFine: RF,
     reale: { nome: meta.nome, titolo: meta.titolo, fonte: meta.fonte, attribuzione: meta.attribuzione,
-      centro: meta.centro, proiezione: meta.proiezione, tessere: meta.tessere, luoghiVeri: dati.luoghi },
+      centro: meta.centro, proiezione: meta.proiezione, tessere: meta.tessere, luoghiVeri: dati.luoghi,
+      valichi: REGIONI[meta.nome]?.valichi },
     statistiche: {
       frazioneMare: celleMare / n, cima: Math.round(cima), laghi: dren.laghi + RF.laghi.length,
       biomi: Object.fromEntries(NOMI_BIOMI.map((nome, b) => [nome, contaBiomi[b] / (terraB || 1)])),
