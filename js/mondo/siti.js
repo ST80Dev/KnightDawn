@@ -80,7 +80,7 @@ export const SITI = {
   // un dosso (più alto di tutto entro `sperone` m), in collina o montagna. Pendenza massima nell'ingombro: `pendenza`,
   // polla e stagno `pendenzaPiana` (forme di VEGETAZIONE, js/3d/naturali3d.js).
   naturali: { perKmq: 3, strada: [120, 1500], fra: 400, villaggio: 2000, prove: 4, pendenza: 0.22, pendenzaPiana: 0.15,
-    pendenzaCascata: 0.45, salto: 2.5, saltoDentro: 10, sperone: 150, altri: 25, mirati: 0.04,
+    pendenzaCascata: 0.35, salto: 2.5, saltoDentro: 10, pozza: 6, riva: [6, 11], sperone: 150, altri: 25, mirati: 0.04,
     varianti: ['albero', 'masso', 'polla', 'cascata', 'sperone', 'radura', 'alveare', 'stagno', 'tana', 'pietraIncisa'],
     pesi: { albero: { F: 3, P: 2, C: 1 }, masso: { C: 3, M: 2, P: 1, R: 1 }, polla: { C: 2, M: 2, F: 1 },
       radura: { F: 3, C: 1 }, alveare: { F: 2, C: 2, P: 1 }, stagno: { Pal: 3, P: 2 }, tana: { F: 2, C: 2, M: 1 },
@@ -972,7 +972,7 @@ export function luoghiLungoStrade(carta) {
 /**
  * Luoghi naturali (SITI.naturali), dopo i luoghi lungo le strade: `tipo: 'naturale'` con `variante` fra le dieci di
  * SITI.naturali.varianti, scelta coi pesi del bioma (contratto con MISSIONI); cascata solo accanto a un salto del torrente
- * (`ciglio` [x, z] e `dir` [dx, dz] della corrente), sperone solo in cima a un dosso (`vista` [dx, dz] verso valle). Prima un luogo entro
+ * (`ciglio` [x, z] e `dir` [dx, dz] della corrente; il sito sulla riva della pozza sotto il salto), sperone solo in cima a un dosso (`vista` [dx, dz] verso valle). Prima un luogo entro
  * `villaggio` m da ogni villaggio, poi gli altri fino a uno ogni `perKmq` km² di terra, in ordine dal caso (hash), ognuno
  * fra `strada[0]` e `strada[1]` m dalla strada fine più vicina e a `fra` m dagli altri. Campi in più: `bioma`, `strada`
  * (m dalla strada fine), `villaggio` (id del villaggio più vicino entro `villaggio` m, o assente).
@@ -1108,9 +1108,14 @@ export function aggiungiNaturali(carta) {
       const ux = tx / l, uz = tz / l, D = K.saltoDentro;
       const a = alveo(x - ux * D / 2, z - uz * D / 2), b2 = alveo(x + ux * D / 2, z + uz * D / 2);
       if (Math.abs(a - b2) < K.salto) continue;
-      const s0 = a > b2 ? 1 : -1, lato = hashU(q, k, sale) < 0.5 ? 1 : -1, d = 16 + 8 * hashU(q, k, sale ^ 0x51ed27);
-      cand.cascata.push({ x: x - uz * d * lato, z: z + ux * d * lato, o: hashU(q, k, sale ^ 0x2545f491),
-        extra: { ciglio: [Math.round(x - ux * s0 * D / 2), Math.round(z - uz * s0 * D / 2)], dir: [Math.round(ux * s0 * 1000) / 1000, Math.round(uz * s0 * 1000) / 1000] } });
+      // il sito sulla riva della pozza sotto il salto (lì il cavaliere arriva a piedi e preme E, richiesta di MISSIONI):
+      // `pozza` m a valle del piede del salto, `riva` m a lato del torrente
+      const s0 = a > b2 ? 1 : -1, lato = hashU(q, k, sale) < 0.5 ? 1 : -1, d = K.riva[0] + (K.riva[1] - K.riva[0]) * hashU(q, k, sale ^ 0x51ed27);
+      const vx = x + ux * s0 * (D / 2 + K.pozza), vz = z + uz * s0 * (D / 2 + K.pozza);
+      const extra = { ciglio: [Math.round(x - ux * s0 * D / 2), Math.round(z - uz * s0 * D / 2)], dir: [Math.round(ux * s0 * 1000) / 1000, Math.round(uz * s0 * 1000) / 1000] };
+      const o = hashU(q, k, sale ^ 0x2545f491), riva = [];                 // le due rive: prima quella scelta dal caso
+      for (const l2 of [lato, -lato]) riva.push({ x: vx - uz * d * l2, z: vz + ux * d * l2 });
+      cand.cascata.push({ x: riva[0].x, z: riva[0].z, o, extra, altra: riva[1] });
     }
   });
   for (let r = bordo; r < rows - bordo; r++) for (let c = bordo; c < cols - bordo; c++) {
@@ -1135,7 +1140,7 @@ export function aggiungiNaturali(carta) {
           x = bx; z = bz; h = bh;
         }
       }
-      if (prova(x, z, p.o, v, p.extra ?? null)) n++;
+      if (prova(x, z, p.o, v, p.extra ?? null) || (p.altra && prova(p.altra.x, p.altra.z, p.o, v, p.extra))) n++;
     }
   }
   // 3. Gli altri: punti a caso nelle celle di terra, in ordine dal caso, fino al numero.
