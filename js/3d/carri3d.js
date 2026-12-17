@@ -239,6 +239,28 @@ export const BATTUTE = {
     grotta: ['C\'è una grotta {dove}, {quanto}: {c\'è chi ci ha trovato qualche moneta|qualcuno ci ha nascosto qualcosa, dicono}{, ma non è roba da far ricco nessuno|. Poca cosa, credo|}.',
       '{Mio cugino|Un pastore} giura che nella grotta {dove}, {quanto}, {qualcuno ha lasciato un sacchetto|c\'è un buco nella roccia con dentro qualche moneta}. {Poca roba, ma è vero|Io non ci sono andato}.'],
   },
+  // Posti naturali (MISSIONI, Vagare PR 5): voci per variante (Naturali.chiave: il masso erratico ha le sue). «La polla» si
+  // dice «sorgente» (decisione dell'utente, 17/12/2026).
+  vociNaturali: {
+    albero: ['C\'è una quercia {dove}, {quanto}, {così vecchia che c\'era prima del castello|che non l\'abbracciano tre uomini}{, dicono|}.'],
+    masso: ['{Dove}, {quanto}, c\'è un masso col buco: {chi ci passa attraverso, dicono, ha fortuna|i ragazzi ci passano in mezzo per scommessa}.'],
+    erratico: ['C\'è un masso grande come una casa {dove}, {quanto}, {solo in mezzo all\'erba|che nessuno sa chi ce l\'abbia messo}{. Il diavolo, dice mia nonna|}.'],
+    polla: ['{Dove}, {quanto}, c\'è una sorgente {che non gela mai|con l\'acqua più fredda della valle}{: i pastori ci portano le bestie|}.'],
+    cascata: ['{Dove}, {quanto}, il torrente fa un salto {alto come una torre|con una pozza verde sotto}{. D\'estate ci si bagna|}.'],
+    sperone: ['C\'è uno sperone di roccia {dove}, {quanto}: {da lassù si vede mezza valle|ci salgono i cacciatori a guardare}.'],
+    radura: ['{Dove}, {quanto}, nel bosco c\'è una radura {piena di more, a stagione|dove crescono i funghi buoni}{, ma non dite che ve l\'ho detto io|}.'],
+    alveare: ['C\'è un albero cavo {dove}, {quanto}, {pieno di api|con dentro il miele selvatico}{. Chi ci mette le mani, però, se le ricorda|}.'],
+    stagno: ['{Dove}, {quanto}, c\'è uno stagno {nero come l\'inchiostro|pieno di canne}{: di notte ci gracidano le rane come dannate|}.'],
+    tana: ['{Dove}, {quanto}, sotto un albero caduto, c\'è una tana di lupo{. Io lì non ci passo|. State attento al cavallo}.'],
+    pietraIncisa: ['C\'è una pietra ritta {dove}, {quanto}, con una mano scolpita sopra{. Dicono che indichi qualcosa|. Roba dei vecchi}.'],
+  },
+  // Con la promessa (Incarichi.spunto, chiave 'naturale.voce'): lì si trova quel che la voce dice (Naturali.PROMESSE).
+  promesseNaturali: {
+    albero: ['{Mio nonno|Un vecchio del villaggio} diceva che fra le radici della quercia {dove}, {quanto}, {qualcuno ha sepolto un borsellino|c\'è un sacchetto nascosto}{. Poca cosa, ma vera|}.'],
+    masso: ['Sotto il masso col buco, {dove}, {quanto}, {un mulattiere ha nascosto qualche moneta|c\'è una fessura con dentro qualcosa}{, giura chi l\'ha visto|}.'],
+    erratico: ['Sotto il grande masso {dove}, {quanto}, {un ladro ha nascosto la sua parte|qualcuno ha lasciato un sacchetto}{, e non è più tornato a prenderla|}.'],
+    pietraIncisa: ['Ai piedi della pietra con la mano, {dove}, {quanto}, {c\'è una buca coperta da una lastra|qualcuno ha seppellito qualcosa}{. Dicono|}.'],
+  },
   // Voci vaghe, senza un posto (le voci «false» di main.js, VOCI_STRADA.falsa): dicerie che non promettono nulla di preciso.
   vociVaghe: ['Dicono che da queste parti ci siano {grotte|rovine|torri vuote} piene di storie. {Io non ci sono mai stato|Chi ci crede, chi no}.',
     '{Mio nonno|Un vecchio del villaggio} raccontava di {un tesoro sepolto|un castello sparito|una strega} {da qualche parte, qui intorno|nei boschi di queste parti}. {Dove, non l\'ha mai detto|Storie da veglia}.',

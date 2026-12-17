@@ -317,14 +317,17 @@ const Incarichi = {
    */
   _sito(ctx, d, da) {
     if (!ctx || !ctx.trovaSito) return null;
-    const f = d.servizio ? (s) => { const sv = this.serviziSito(s); return !sv || sv.includes(d.servizio); } : null;
+    // variante: un posto naturale preciso (la sorgente, la tana…), con la forma del masso (Naturali.chiave).
+    const fv = d.variante ? (s) => d.variante.includes(typeof Naturali !== 'undefined' ? Naturali.chiave(s) : s.variante) : null;
+    const fs = d.servizio ? (s) => { const sv = this.serviziSito(s); return !sv || sv.includes(d.servizio); } : null;
+    const f = fs && fv ? (s) => fs(s) && fv(s) : fs || fv;
     // servizio + preferito: meglio un sito con quella porta; se non ce n'è, uno qualsiasi (legame.senzaServizio).
     const s = ctx.trovaSito(d.sito, d.entro, da, f);
     if (!d.preferito) return s;
     // trovaSito dà anche un sito oltre `entro` (il più vicino, di riserva): uno senza la porta ma entro va meglio.
     const dentro = (q) => q && (d.entro == null || Math.hypot(q.x - da.x, q.z - da.z) <= d.entro);
     if (dentro(s)) return s;
-    const q = ctx.trovaSito(d.sito, d.entro, da, null);
+    const q = ctx.trovaSito(d.sito, d.entro, da, fv);
     return dentro(q) ? q : s || q;
   },
   /** Il luogo va bene per questa offerta? */
@@ -922,7 +925,7 @@ const Incarichi = {
   // Una voce vera che promette qualcosa in un posto preciso lascia uno spunto su quel sito: arrivandoci, chi gestisce
   // il posto (main.js: la grotta, apriGrotta) lo risolve una volta sola. { sito: id, chiave, giorno }.
   spunti: [],
-  SPUNTI_CHIAVI: { 'grotta.voce': ['grotta'] },          // chiave → tipi di sito che la sanno risolvere
+  SPUNTI_CHIAVI: { 'grotta.voce': ['grotta'], 'naturale.voce': ['naturale'] },          // chiave → tipi di sito che la sanno risolvere
   /** Lega uno spunto al sito `s` (uno per sito e chiave). Ritorna true se nuovo. */
   spunto(s, chiave, giorno = 0) {
     if (!s || s.id == null || !this.SPUNTI_CHIAVI[chiave] || !this.SPUNTI_CHIAVI[chiave].includes(s.tipo)) return false;
