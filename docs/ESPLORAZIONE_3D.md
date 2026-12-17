@@ -7160,8 +7160,8 @@ Le forme di prova sono 11, su due file di sei a 40 m: il masso nelle due forme.
 - **Masso**: `sito.forma`. 'erratico': un blocco unico di granito chiaro largo 7–8,6 m, alto ~5,5 m, sfera deformata e
   spaccata da 3–5 piani di frattura, sotto piatto e affondato, la faccia lunga verso il centro. 'forato': quello di prima.
   Il generatore (siti.js, `SITI.naturali.forati` 0,25, VERSIONE_GENERATORE `masso-forme-1`) ne fa forato 1 su 4: sul
-  seme 570549 sono 60 su 274. I mondi salvati prima non hanno `forma` e restano forati, come i testi di allora; il testo
-  dell'erratico spetta a MISSIONI. `indicazioni.js`: «il grande masso» per l'erratico. L'«ometto» di sassi della prova
+  seme 570549 sono 60 su 274. I mondi salvati prima non hanno `forma` e restano forati. Testo dell'erratico e
+  indicazioni («il grande masso»): MISSIONI, #675. L'«ometto» di sassi della prova
   è quello in punta allo sperone.
 - **Cascata** (pezzi disallineati, la schiuma saliva, niente spruzzi): un blocco unico di roccia (`blocco`), piano in
   cima, col labbro 25 cm sopra la pozza e almeno 2,6 m più in alto della pozza, che risale a monte finché incontra il
