@@ -1862,7 +1862,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
     for (const st of carta.siti ?? []) {
       const dx = st.x / carta.cella - x, dy = st.z / carta.cella - y;
       if (dx * dx + dy * dy > vicino * vicino) continue;
-      return `${st.nome ? `${st.nome} — ` : ''}${NOMI_SITI[st.tipo]} ${st.id + 1}${st.variante ? ` (${st.variante})` : ''}`
+      return `${st.nome ? `${st.nome} — ` : ''}${NOMI_SITI[st.tipo]} ${st.id + 1}${st.variante ? ` (${st.variante === 'polla' ? 'sorgente' : st.variante})` : ''}`
         + `${st.dimensione ? ` (${st.dimensione === 'villaggio' ? 'villaggio con pieve e locanda' : 'frazione'})` : ''}`
         + `, ${fmt(st.quota)} m, pendenza ${fmt(st.pendenza * 100)} % · `;
     }

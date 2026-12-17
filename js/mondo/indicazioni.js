@@ -35,7 +35,7 @@ const COSE = {
   ovile: 'l\'ovile', abbandonato: 'il villaggio abbandonato', fantastico: 'il luogo strano', accampamento: 'l\'accampamento',
   ospizio: 'l\'ospizio', sentinella: 'la torre del valico',
 };
-const NATURALI = { albero: 'il grande albero', masso: 'il masso forato', polla: 'la polla', cascata: 'la cascata', sperone: 'lo sperone di roccia',
+const NATURALI = { albero: 'il grande albero', masso: 'il masso forato', polla: 'la sorgente', cascata: 'la cascata', sperone: 'lo sperone di roccia',
   radura: 'la radura', alveare: 'l\'alveare nel tronco', stagno: 'lo stagno', tana: 'la tana', pietraIncisa: 'la pietra incisa' };
 
 /** Come si chiama la cosa cercata. */
