@@ -798,6 +798,15 @@ estensione massima delle aree uniformi.
 
 Seconda modalità di gioco (design in `docs/GDD.md` §2 *Il mondo*): **rilievo reale** di una regione,
 con copertura, fiumi mostrati, clima, luoghi, nomi e fazioni generati dalle stesse fasi 5–9.
+- **Più regioni** (deciso con l'utente il 17/12/2026; seconda: Dolomiti): un solo elenco, `REGIONI` in `js/mondo/reale.js`
+  (nome e riga del menu, `?mondo=`, clima, quote dei valichi), lo stesso in `tools/dem/make_regione.py` (`--regione`);
+  ogni regione ha i suoi slot di salvataggio (`AUTOSAVE_REALE` in `js/save.js`: Marche 7/8, Dolomiti 9/10).
+  Verifica: `node tools/verifica_mondi.js --regioni`.
+- **Oltre il bordo della regione** (richiesta dell'utente, 17/12/2026: niente rilievo a specchio all'orizzonte): nei primi
+  2 km resta lo specchio (le quote che il generatore legge appena fuori non cambiano), poi in 4 km si passa a un rilievo
+  generico coerente (`OLTRE`, `js/mondo/scena.js`): quota media e dislivello dei dintorni del confine (8 km), mossi da
+  creste; il mare al confine continua piatto, la terra resta sopra lo zero. Solo orizzonte. Misura (Marche, seme 570549):
+  Carta identica; salto massimo ogni 25 m 4–19 m (Dolomiti 28–47 m); 0,30 µs a quota contro 0,26 dentro.
 - **Dati scaricati quando servono** (eccezione alla regola 5 di `CLAUDE.md`, solo per questa modalità):
   tile **Terrarium** su AWS (`elevation-tiles-prod`, PNG decodificati dal browser senza librerie).
   Verificato (novembre 2026): leggibili da qualsiasi sito (`Access-Control-Allow-Origin: *`); in Italia

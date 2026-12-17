@@ -110,9 +110,65 @@ export function specchio(i, n) {
  * Catmull-Rom (passa per i punti: le cime restano alla loro quota). Oltre il bordo, a specchio come la Carta.
  */
 function quotaFine(R, x, z) {
+  const L = (R.nx - 1) * R.passo, A = (R.nz - 1) * R.passo;
+  if (x < -OLTRE.specchio || z < -OLTRE.specchio || x > L + OLTRE.specchio || z > A + OLTRE.specchio) return quotaOltre(R, x, z, L, A);
   let h = R.tessere ? quotaTessere(R.tessere, x, z) : NaN;
   if (h !== h) h = quotaGriglia(R, x, z);
   return R.laghi ? fondoLaghi(R.laghi, x, z, h) : h;
+}
+
+/**
+ * Oltre il bordo della regione reale (richiesta dell'utente, 17/12/2026: niente rilievo a specchio all'orizzonte): un rilievo
+ * generico coerente con quello vicino al confine. Nei primi `specchio` m resta lo specchio (le quote che il generatore
+ * legge appena fuori non cambiano); poi, fino a `specchio + raccordo`, si passa a quota media ± dislivello dei dintorni
+ * del punto di confine più vicino (media e scarto della griglia su `raggio` m), mosso da creste (ridged) lunghe
+ * `lunghezza` m. Al mare il dislivello è nullo e il fondale continua; in montagna continuano le creste. Solo orizzonte:
+ * il cavaliere non ci arriva.
+ */
+export const OLTRE = { specchio: 2000, raccordo: 4000, raggio: 8000, cella: 1000, lunghezza: 7000, ottave: 4, ampiezza: 1.3,
+  creste: { media: 0.527, scarto: 0.192 }, seme: 0x51a7e, terra: 2 };
+const _oltre = new WeakMap();
+/** Media e scarto delle quote della griglia attorno a ogni cella da OLTRE.cella m (somma su finestra quadrata). */
+function statisticheOltre(R) {
+  let S = _oltre.get(R);
+  if (S) return S;
+  const k = Math.max(1, Math.round(OLTRE.cella / R.passo)), nx = Math.ceil(R.nx / k), nz = Math.ceil(R.nz / k);
+  const somma = new Float64Array(nx * nz), quad = new Float64Array(nx * nz), conta = new Float64Array(nx * nz);
+  for (let r = 0; r < R.nz; r++) for (let c = 0; c < R.nx; c++) {
+    const h = R.h[r * R.nx + c], i = Math.floor(r / k) * nx + Math.floor(c / k);
+    somma[i] += h; quad[i] += h * h; conta[i]++;
+  }
+  const w = Math.round(OLTRE.raggio / OLTRE.cella), media = new Float32Array(nx * nz), scarto = new Float32Array(nx * nz);
+  for (let r = 0; r < nz; r++) for (let c = 0; c < nx; c++) {
+    let a = 0, b = 0, n = 0;
+    for (let j = Math.max(0, r - w); j <= Math.min(nz - 1, r + w); j++) for (let i = Math.max(0, c - w); i <= Math.min(nx - 1, c + w); i++) {
+      const o = j * nx + i; a += somma[o]; b += quad[o]; n += conta[o];
+    }
+    const m = a / n;
+    media[r * nx + c] = m; scarto[r * nx + c] = Math.sqrt(Math.max(0, b / n - m * m));
+  }
+  S = { nx, nz, passo: k * R.passo, media, scarto };
+  _oltre.set(R, S);
+  return S;
+}
+function quotaOltre(R, x, z, L, A) {
+  const cx = Math.min(L, Math.max(0, x)), cz = Math.min(A, Math.max(0, z));
+  const d = Math.hypot(x - cx, z - cz);
+  // Lo specchio al bordo del tratto di raccordo (come prima): continuo con quello che il generatore vede appena fuori.
+  const t = smoothstep(OLTRE.specchio, OLTRE.specchio + OLTRE.raccordo, d);
+  const sx = cx + (x - cx) * Math.min(1, OLTRE.specchio / (d || 1)), sz = cz + (z - cz) * Math.min(1, OLTRE.specchio / (d || 1));
+  const hs = t < 1 ? quotaGriglia(R, sx, sz) : 0;
+  if (t <= 0) return hs;
+  const S = statisticheOltre(R);
+  const u = Math.min(S.nx - 1.001, Math.max(0, cx / S.passo - 0.5)), v = Math.min(S.nz - 1.001, Math.max(0, cz / S.passo - 0.5));
+  const i0 = Math.floor(u), j0 = Math.floor(v), fu = u - i0, fv = v - j0, o = j0 * S.nx + i0;
+  const bil = (G) => (G[o] * (1 - fu) + G[o + 1] * fu) * (1 - fv) + (G[o + S.nx] * (1 - fu) + G[o + S.nx + 1] * fu) * fv;
+  const C = OLTRE.creste, n = (ridged(x, z, OLTRE.seme, OLTRE.lunghezza, OLTRE.ottave) - C.media) / C.scarto;
+  // Mare al confine: il fondale continua piatto (le creste darebbero isole davanti alla costa).
+  const h0 = quotaGriglia(R, cx, cz);
+  // Terra al confine: resta terra (sotto lo zero si leggerebbe mare in mezzo alla pianura).
+  const hg = h0 < 0 ? Math.min(h0, bil(S.media)) : Math.max(OLTRE.terra, bil(S.media) + OLTRE.ampiezza * bil(S.scarto) * n);
+  return hs * (1 - t) + hg * t;
 }
 
 // Laghi fini della modalità reale (Montedoglio, Ridracoli, Mercatale…: più piccoli di una cella della Carta). Il modello
