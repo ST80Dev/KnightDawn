@@ -1208,6 +1208,7 @@ const AZIONI_TASTO = [
   { nome: 'porta', pronta: () => portaVicina, esegui: () => apriCronista(portaVicina, portaLuogo) },
   { nome: 'imbarca', pronta: () => approdoVicino, esegui: () => imbarcati(approdoVicino) },
   { nome: 'covo', pronta: () => covoVicino, esegui: () => seguito3d.apriCovo(covoVicino) },   // G5: rovine, abbandonati, grotte
+  { nome: 'naturale', pronta: () => naturaleVicino, esegui: () => apriNaturale(naturaleVicino) },
   { nome: 'sella', pronta: () => cavallo && !sella.passaggio && (Knight.inSella || cavalloVicino()), esegui: () => montaOSmonta() },
 ];
 // ─── «Imbarcati» al molo (G2, passo 4) ────────────────────────────────────────────────────────────────────────────
@@ -1237,6 +1238,7 @@ function imbarcati(lista) {
 }
 let portaVicina = null;                    // { nome, tipo, porta } dell'edificio vicino, o null
 let covoVicino = null;                     // G5: il luogo da covo vicino (seguito3d.js), o null
+let naturaleVicino = null;                 // il posto naturale singolare a portata di E (js/data/naturali.js), o null
 let portaLuogo = null;                     // il luogo (carta.luoghi, o { sito } per un villaggio) dell'edificio vicino
 let _invitoPorta = null;
 function cercaPortaVicina() {
@@ -1284,12 +1286,15 @@ function cercaPortaVicina() {
   approdoVicino = !personaVicina && !portaVicina ? cercaApprodo() : null;
   covoVicino = !personaVicina && !portaVicina && !approdoVicino && nelMondo()
     ? seguito3d.sitoVicino(scenaAttuale.cx + st.x, scenaAttuale.cz + st.z) : null;
-  _invitoPorta.hidden = !portaVicina && !personaVicina && !monta && !approdoVicino && !covoVicino;
+  naturaleVicino = !personaVicina && !portaVicina && !approdoVicino && !covoVicino && nelMondo()
+    ? naturaleQui(scenaAttuale.cx + st.x, scenaAttuale.cz + st.z) : null;
+  _invitoPorta.hidden = !portaVicina && !personaVicina && !monta && !approdoVicino && !covoVicino && !naturaleVicino;
   if (personaVicina) _invitoPorta.textContent = `${PORTA.nomeTasto}: parla — ${personaVicina.nome}`;
   else if (portaVicina) _invitoPorta.textContent = `${PORTA.nomeTasto}: entra — ${portaVicina.nome}`;
   else if (approdoVicino) _invitoPorta.textContent = `${PORTA.nomeTasto}: imbarcati — ${approdoVicino.length === 1
     ? `${NOMI_PASSAGGIO[approdoVicino[0].t.tipo]} per ${metaNave(approdoVicino[0]).nome}` : 'scegli la barca'}`;
   else if (covoVicino) _invitoPorta.textContent = `${PORTA.nomeTasto}: ${seguito3d.invito(covoVicino)}`;
+  else if (naturaleVicino) _invitoPorta.textContent = `${PORTA.nomeTasto}: esamina — ${Naturali.di(naturaleVicino.variante).nome}`;
   else if (monta) _invitoPorta.textContent = `${PORTA.nomeTasto}: monta in sella`;
 }
 
@@ -4309,6 +4314,84 @@ function situazioneDelGiorno(s) {
   if (ev) Events.segnaBottino(ev, oggi);
   return ev;
 }
+// ─── Posti naturali singolari (js/data/naturali.js; siti 'naturale' del generatore, forme in naturali3d.js) ──────────
+// E entro Naturali.P.vicino m dal centro: la carta del posto con le sue scelte; un posto si sfrutta una volta ogni
+// P.attesa giorni (registro dei ristori), l'oro nel tetto di oggi. Sulla minimappa un segno entro P.mappa m.
+let _naturali = { carta: null, v: [] };
+/** I siti naturali della Carta (in cache per Carta). */
+function sitiNaturali() {
+  if (_naturali.carta !== carta) _naturali = { carta, v: (carta?.siti ?? []).filter((s) => s.tipo === 'naturale' && typeof Naturali !== 'undefined' && Naturali.di(s.variante)) };
+  return _naturali.v;
+}
+/** Il posto naturale entro P.vicino m da (x, z), o null. */
+function naturaleQui(x, z) {
+  if (typeof Naturali === 'undefined') return null;
+  let meglio = null, dm = Naturali.P.vicino;
+  for (const s of sitiNaturali()) { const d = Math.hypot(s.x - x, s.z - z); if (d < dm) { dm = d; meglio = s; } }
+  return meglio;
+}
+/** I posti naturali da segnare sulla minimappa (entro P.mappa m dal cavaliere), rifatti al più una volta al secondo. */
+let _naturaliMappa = { t: -Infinity, v: [] };
+function naturaliMappa() {
+  if (!nelMondo() || typeof Naturali === 'undefined' || !knight) return [];
+  const ora = performance.now();
+  if (ora - _naturaliMappa.t < 1000) return _naturaliMappa.v;
+  const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z, R = Naturali.P.mappa;
+  _naturaliMappa = { t: ora, v: sitiNaturali().filter((s) => Math.abs(s.x - x) < R && Math.abs(s.z - z) < R && Math.hypot(s.x - x, s.z - z) < R) };
+  return _naturaliMappa.v;
+}
+function apriNaturale(sito, righe = []) {
+  const V = Naturali.di(sito.variante), chiave = `naturale|${sito.id}`;
+  const visto = Events.ristoroUsato(chiave, Naturali.P.attesa, adessoPassi());
+  cartaCronista.mostra({
+    titolo: V.nome,
+    testo: visto ? `${V.testo} Ci sei stato da poco: per ora non c'è altro da cercare.` : V.testo,
+    nota: `${Calendar.oraCanonica()} · ${Knight.oro} oro · Forza ${Math.ceil(Knight.forza.cur)} · Salute ${Math.ceil(Knight.salute.cur)}`,
+    righe,
+    opzioni: [
+      ...V.scelte.map((s) => {
+        const no = visto ? '(ci sei stato da poco)' : Naturali.perche(s, Knight, Knight.inSella);
+        return { testo: `${s.testo} (${s.minuti >= 60 ? `${s.minuti / 60} ${s.minuti === 60 ? 'ora' : 'ore'}` : `${s.minuti} minuti`})`,
+          disponibile: !no, etichetta: no, scegli: () => sceltaNaturale(sito, s) };
+      }),
+      { ...ESCI, testo: 'Andarsene' },
+    ],
+  });
+}
+/** Una scelta al posto naturale: tempo e fatica, poi l'esito (entro il tetto dell'oro di oggi). */
+function sceltaNaturale(sito, s) {
+  const oggi = giornoDiGioco(), stato = istantanea();
+  const usato = Events.bottino.giorno === oggi ? Events.bottino.oro : 0;
+  const e = Naturali.esito(sito.variante, s.id, { oroMax: Math.max(0, tettoVagare() - usato) });
+  Events.segnaRistoro(`naturale|${sito.id}`, adessoPassi());
+  Calendar.avanzaMinuti(s.minuti);
+  const K = Knight, frasi = [e.testo];
+  if (s.forza) K.forza.cur = Math.max(0, K.forza.cur + s.forza);
+  if (e.forza) K.forza.cur = Math.max(0, Math.min(K.forza.max, K.forza.cur + e.forza));
+  if (e.salute) K.salute.cur = Math.max(1, Math.min(K.salute.max, K.salute.cur + e.salute));
+  if (e.volonta) K.volonta.cur = Math.max(0, Math.min(K.volonta.max, K.volonta.cur + e.volonta));
+  if (e.oro) { K.oro += e.oro; if (Events.bottino.giorno !== oggi) Events.bottino = { giorno: oggi, oro: 0 }; Events.bottino.oro += e.oro; }
+  if (e.pasto) { K.ultimoPasto = Math.max(K.ultimoPasto, oggi); K.digiunoGiorni = 0; }
+  if (e.rivela && typeof Conoscenza !== 'undefined' && Conoscenza.attiva) Conoscenza.rivela(sito.x, sito.z, e.rivela, 2);
+  if (e.traccia) frasi.push(tracciaDaPietra(sito));
+  salvaOra();
+  const bestia = e.nemico ? Enemies.get(e.nemico) : null;
+  raccontaAzione({ titolo: Naturali.di(sito.variante).nome, frasi, prima: stato, dopo: istantanea() }).then(() => {
+    if (bestia) combattiIncontro({ ...bestia, incontro: `${e.testo}` }, -1);
+    else apriNaturale(sito, frasi);
+  });
+}
+/** La pietra incisa indica il posto nascosto più vicino (grotta, rovina, luogo strano) entro P.traccia m: direzione e
+ * distanza, e la Carta lo segna come «sentito dire». */
+function tracciaDaPietra(sito) {
+  let meglio = null, dm = Naturali.P.traccia;
+  for (const s of carta?.siti ?? []) if (['grotta', 'rovina', 'fantastico'].includes(s.tipo)) { const d = Math.hypot(s.x - sito.x, s.z - sito.z); if (d < dm) { dm = d; meglio = s; } }
+  if (!meglio) return 'Ma qualunque cosa indicassero, il tempo l\'ha cancellata.';
+  const dir = DIREZIONI[Math.round(((Math.atan2(meglio.x - sito.x, -(meglio.z - sito.z)) / (Math.PI * 2)) * 8 + 8)) % 8];
+  if (typeof Conoscenza !== 'undefined' && Conoscenza.attiva) Conoscenza.rivela(meglio.x, meglio.z, 250, 1);
+  const cosa = { grotta: 'una grotta', rovina: 'delle rovine', fantastico: 'un luogo strano' }[meglio.tipo];
+  return `La mano indica ${dir}: laggiù, a ${cammino(dm)}, dev'esserci ${cosa}. Lo segni sulla Carta.`;
+}
 /** Tetto dell'oro trovato vagando, oggi (Events.TETTO_VAGARE): più basso nella Veglia. */
 const tettoVagare = () => (Calendar.inVeglia ? Events.TETTO_VAGARE.veglia : Events.TETTO_VAGARE.dopo);
 /** Pesca e mostra un evento 'scena' nel punto (x, z) del mondo; `ev` forza un evento (prove dalla console). */
@@ -6183,7 +6266,9 @@ async function init() {
     get viaggio() { return viaggio; }, get cammino() { return camminoCarta; }, eventiViaggio: EVENTI_VIAGGIO,
     /** Eventi a piedi o in sella (kind 'scena'): kd.eventoScena() ne pesca uno qui, kd.eventoScena('id') lo forza. */
     eventoScena: (id) => apriEventoScena(scenaAttuale.cx + knight.stato.x, scenaAttuale.cz + knight.stato.z, undefined,
-      id ? Events.getById(id) : null), eventiScena: EVENTI_SCENA, vista: (x, z) => avviaVista(x, z), get vistaInCorso() { return !!_vista || _codaVista.length > 0; }, vistaRifatta, mete: () => meteNote(),
+      id ? Events.getById(id) : null), eventiScena: EVENTI_SCENA,
+    /** Posti naturali (js/data/naturali.js): kd.naturale('albero') apre la carta di un posto finto dove sta il cavaliere. */
+    naturale: (variante = 'albero') => apriNaturale({ id: -1, tipo: 'naturale', variante, x: scenaAttuale.cx + knight.stato.x, z: scenaAttuale.cz + knight.stato.z }), vista: (x, z) => avviaVista(x, z), get vistaInCorso() { return !!_vista || _codaVista.length > 0; }, vistaRifatta, mete: () => meteNote(),
     /** M7, passo 9: ricentra il blocco (su { x, z } del mondo, o sul cavaliere) — per il percorso di prova. */
     cambiaBlocco: (x, z) => cambiaBlocco(Number.isFinite(x) && Number.isFinite(z) ? { x, z } : null),
     get cambiBlocco() { return { quanti: cambiBlocco, ms: msCambioBlocco, totale: msTotaleBlocco, inCorso: !!preparazione, ultimo: ultimoCambio }; },
@@ -6574,6 +6659,7 @@ const minimappa = creaMinimappa(document.body, {
   percorsoAlt: () => viaggio.percorsoAlt,
   tappe: () => viaggio.tappe,
   incarichi: () => meteIncarichiMappa(),
+  naturali: () => naturaliMappa(),                     // i posti naturali singolari vicini (js/data/naturali.js)
   pianta: () => piantaQui(),
   onVai: (x, z) => {
     if (!soloInLibera('Il clic sulla minimappa che porta lì')) return;
