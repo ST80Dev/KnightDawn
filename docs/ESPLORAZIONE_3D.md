@@ -2426,8 +2426,8 @@ negli ultimi ~150 m; colore del terreno sotto il bosco già scuro. Se non basta,
      lontano: in headless da 38 900 a 30 800.
    - *Campi coltivati* (dopo la milestone Prestazioni; decisioni dell'utente: niente stagioni, estensione come
      proposta più «qualcosa intorno a case isolate e villaggi»): `CAMPAGNA.raggi` per tipo di luogo (rocca secondo la
-     classe 0,5–2 km; `villaggio` 0,3–0,7 km e `casa` 70–200 m già pronti per quando la milestone dei luoghi li
-     aggiungerà a `carta.luoghi`). `CAMPI_COLTIVATI`: campi dove la campagna è piena, pendenza fine sotto 9–16°,
+     classe 0,5–2 km; dal 17/12/2026 anche villaggi 250–400 m, frazioni 180–300 m e casali 120–180 m dei siti: vedi
+     «Campi del contado»). `CAMPI_COLTIVATI`: campi dove la campagna è piena, pendenza fine sotto 9–16°,
      all'asciutto, senza roccia, neve, sabbia né palude; terza componente di `aSuolo`. Lo shader del suolo (ramo che
      finisce nella cottura: nel gioco non costa) disegna strisce lungo il verso del borgo (20–55 × 70–190 m, piegate
      da un rumore su 128 m): arato con solchi, seminato, grano, fieno, maggese; orti più piccoli entro ~0,2 del raggio
@@ -5249,6 +5249,21 @@ Richiesta di STRADE-TERRENO (approvata dal cardine): fra le gambe dei tornanti r
   mulattiera oltre pmax più lunghe di 30 m un po' in più su due semi (10 → 15, 23 → 34). Tempo delle strade in Node +7–15 %
   (più tratti ritracciati in un corridoio largo). Provato anche fattore 6: più ripido sulle mulattiere di 327914 (scartato).
   `VERSIONE_GENERATORE` `+svolta-parete-1`.
+
+## Campi del contado (17/12/2026) — fatto, misurato, da provare
+
+Seguito dei dettagli della campagna (cardine): attorno a villaggi e casali del contado non c'erano campi, quindi
+nemmeno muretti, siepi e pagliai. `CAMPAGNA.raggi` (vegetazione.js) ha ora `villaggio` [250, 400], `frazione` [180, 300]
+e `casale` [120, 180] m (pieni fino al primo, nulli oltre il secondo, stesso bordo irregolare); i centri (luoghi e siti)
+stanno in una griglia di 1 km (`centriCampagna`, in cache per Carta) e `coltivatoIn` guarda una cella sola.
+L'orientamento dei campi del blocco segue il centro più vicino (i siti: il loro `verso`). Muretti, siepi, orti e i
+pagliai di `campagna3d.js` seguono da soli. Le case di campagna (`caseCampagna`) restano legate ai soli luoghi. Niente
+Carta e niente `VERSIONE_GENERATORE`. Pozzo al casale: lo fa CASE nel suo kit.
+Misure (Node, griglia di 50 m su tutto il mondo, semi 570549/1/2), main → ramo: campi (campagna > 0,45) 92/104/78 →
+214/217/201 km²; villaggi e casali con i campi a 60 m dal centro 20/21/25 → tutti (985/912/1008); `campagnaMondo` per
+punto 1,0–1,4 µs → 0,03 µs.
+Percorso di prova (`&prova&lento`, headless), main → ramo: partenza 188 → 189 chiamate, 625 mila triangoli; bosco
+98 → 99 chiamate, 805 → 812 mila; CPU per fotogramma invariata (i campi li dipinge lo shader, finiscono nella cottura).
 
 ## Dettagli della campagna (17/12/2026) — fatto, misurato, da provare
 
