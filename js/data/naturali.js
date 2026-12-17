@@ -55,7 +55,7 @@ const Naturali = {
       ],
     },
     polla: {
-      nome: 'La polla',
+      nome: 'La sorgente',
       testo: 'Fra i sassi sgorga un\'acqua limpida e fredda che fa una piccola conca prima di perdersi nell\'erba. Sul fondo, la sabbia si muove come se respirasse.',
       scelte: [
         { id: 'bere', testo: 'Bere e lavarti le ferite', minuti: 30, esiti: [

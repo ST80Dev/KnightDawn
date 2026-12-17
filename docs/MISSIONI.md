@@ -106,7 +106,7 @@ borgo di partenza, senza committenti di casata.
   più 2 oro. simula_economia, profilo `vagabondo` (misto + il tetto pieno ogni giorno, senza il tempo perso): investitura
   al giorno mediano 6 (p10–p90 5–7), come «misto» (6, 5–8).
 - **Vagare, PR 2: posti naturali singolari (17/12/2026, approvati dall'utente).** `js/data/naturali.js` (Naturali): 10
-  varianti (albero, masso, polla, cascata, sperone, radura, alveare, stagno, tana, pietraIncisa), 2 scelte ciascuna,
+  varianti (albero, masso, polla — nei testi «la sorgente», decisione dell'utente del 17/12 —, cascata, sperone, radura, alveare, stagno, tana, pietraIncisa), 2 scelte ciascuna,
   esiti con bonus e malus (malus nel ~21 % degli esiti), oro al più 2 per esito e solo dentro il tetto del giorno
   (Naturali.esito con oroMax). Siti `{ tipo: 'naturale', variante }` dal generatore (MONDO: uno ogni ~3 km², 120–1500 m
   dalle strade, ≥400 m fra loro, almeno uno entro 2 km da ogni villaggio, '+naturali-1'); forme in js/3d/naturali3d.js
