@@ -5236,6 +5236,26 @@ Richiesta di STRADE-TERRENO (approvata dal cardine): fra le gambe dei tornanti r
   (più tratti ritracciati in un corridoio largo). Provato anche fattore 6: più ripido sulle mulattiere di 327914 (scartato).
   `VERSIONE_GENERATORE` `+svolta-parete-1`.
 
+## Luoghi naturali (17/12/2026) — fatto, misurato, da provare
+
+Piano di MISSIONI approvato dall'utente: qualcosa da trovare fuori dalle strade. `aggiungiNaturali` (siti.js,
+`SITI.naturali`; dopo `luoghiLungoStrade`, nel Worker e in `generatore.js`): `tipo: 'naturale'` con `variante` fra
+`albero`, `masso`, `polla`, `cascata`, `sperone`, `radura`, `alveare`, `stagno`, `tana`, `pietraIncisa` (id del contratto
+con MISSIONI, js/data/naturali.js), uno ogni 3 km² di terra, a 120–1500 m dalla strada fine più vicina, a ≥ 400 m l'uno
+dall'altro, almeno uno entro 2 km da ogni villaggio (prima quelli; se nessun posto va, ripiego su albero, masso o pietra
+incisa anche fuori bioma), poi gli altri da punti a caso in ordine dal caso. Variante dai pesi per bioma (contratto). La
+cascata solo dove l'alveo delle Scene scende di ≥ 2,5 m in 10 m (candidati sui corsi d'acqua; `ciglio` e `dir` della
+corrente; il sito sulla riva della pozza sotto il salto, dove si arriva a piedi); lo sperone solo in cima a un dosso più
+alto di tutto a 75 e 150 m, in collina o montagna (candidati portati in salita; `vista` verso valle). Pendenza al centro
+≤ 0,22 (polla e stagno 0,15, cascata 0,35); all'asciutto; lontano dall'ingombro degli altri siti. Campi in più: `bioma`,
+`strada` (m), `villaggio` (id entro 2 km). Raggio 12 m (cascata 18). Forme 3D: VEGETAZIONE (js/3d/naturali3d.js); lo
+stato (esplorato, raccolto) lo tiene MISSIONI per id. Carta e minimappa: segno a stella, solo da vicino.
+
+Misure su 10 semi (570549 e 1–9): 3.189–3.397 per mondo (3,0 km² di terra ciascuno); strada più vicina 120–1500 m
+(mediana 617–686); distanza minima fra due 400 m; villaggi senza un naturale entro 2 km 0–1 su 266–295; verificaSiti ok;
+0,6–1,0 s di generazione. Varianti (seme 570549): albero ~690, alveare ~490, radura ~440, tana ~400, pietra incisa ~380,
+masso ~270, stagno ~245, polla ~185, sperone ~133, cascata ~38 (solo i salti veri).
+
 ## Guadi dritti (12/12/2026) — fatto, misurato, da provare
 
 Segnalazione (via ACQUE): al guado la strada di là era spostata di metri rispetto a quella di qua e la fila di pietre
