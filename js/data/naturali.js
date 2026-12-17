@@ -38,6 +38,22 @@ const Naturali = {
           { p: 1, testo: 'Dicono che porti fortuna, a chi ci passa una volta e non si volta. Non ti volti.', volonta: 6 }] },
       ],
     },
+    // Il masso senza foro (cardine, 17/12/2026: sito.forma 'erratico', il 75% dei massi; senza forma = 'forato', il masso
+    // qui sopra). Non è una variante del generatore: ci si arriva da Naturali.chiave(sito).
+    erratico: {
+      nome: 'Il grande masso',
+      testo: 'Un masso grande come una casa, tondo e chiaro, solo in mezzo all\'erba: una pietra che non somiglia a nessun\'altra di questi posti, come se l\'avesse lasciata cadere un gigante.',
+      scelte: [
+        { id: 'sotto', testo: 'Frugare sotto il masso', minuti: 20, esiti: [
+          { p: 0.35, testo: 'In una fessura, dietro un sasso messo lì apposta, qualche moneta annerita: un gruzzolo dimenticato.', oro: 2 },
+          { p: 0.35, testo: 'Terra, radici, una lumaca. Niente.' },
+          { p: 0.3, testo: 'Una vipera dormiva al fresco, e non le è piaciuto essere svegliata.', salute: -5 }] },
+        { id: 'cima', testo: 'Salire in cima al masso', minuti: 20, forza: -3, serve: 'aPiedi', esiti: [
+          { p: 0.55, testo: 'Dalla cima liscia il prato si allarga tutto attorno: sentieri, un tetto lontano, il fumo di un focolare.', rivela: 800, volonta: 2 },
+          { p: 0.3, testo: 'In cima qualcuno ha scavato una piccola conca, piena d\'acqua piovana. Ti siedi lì, col vento in faccia.', volonta: 4 },
+          { p: 0.15, testo: 'La pietra è liscia come il vetro. Scivoli giù e ti sbucci le mani.', salute: -4 }] },
+      ],
+    },
     polla: {
       nome: 'La polla',
       testo: 'Fra i sassi sgorga un\'acqua limpida e fredda che fa una piccola conca prima di perdersi nell\'erba. Sul fondo, la sabbia si muove come se respirasse.',
@@ -136,7 +152,10 @@ const Naturali = {
   },
 
   /** Il posto di questa variante, o null. */
-  di(variante) { return this.VARIANTI[variante] || null; },
+  /** La chiave del posto per un sito: il masso senza foro (forma 'erratico') ha la sua; senza forma è il masso forato. */
+  chiave(sito) { return sito && sito.variante === 'masso' && sito.forma === 'erratico' ? 'erratico' : sito && sito.variante; },
+  /** Il posto di una variante (o di un sito, con la sua forma). */
+  di(v) { return this.VARIANTI[typeof v === 'object' ? this.chiave(v) : v] || null; },
   /** Si può fare la scelta `s` adesso? → '' se sì, altrimenti l'etichetta del perché no. k = Knight, inSella. */
   perche(s, k, inSella) {
     if (s.serve === 'acciarino' && !(k && k.haAcciarino && k.haAcciarino())) return '(serve l\'acciarino)';

@@ -1296,7 +1296,7 @@ function cercaPortaVicina() {
   else if (approdoVicino) _invitoPorta.textContent = `${PORTA.nomeTasto}: imbarcati — ${approdoVicino.length === 1
     ? `${NOMI_PASSAGGIO[approdoVicino[0].t.tipo]} per ${metaNave(approdoVicino[0]).nome}` : 'scegli la barca'}`;
   else if (covoVicino) _invitoPorta.textContent = `${PORTA.nomeTasto}: ${seguito3d.invito(covoVicino)}`;
-  else if (naturaleVicino) _invitoPorta.textContent = `${PORTA.nomeTasto}: esamina — ${Naturali.di(naturaleVicino.variante).nome}`;
+  else if (naturaleVicino) _invitoPorta.textContent = `${PORTA.nomeTasto}: esamina — ${Naturali.di(naturaleVicino).nome}`;
   else if (monta) _invitoPorta.textContent = `${PORTA.nomeTasto}: monta in sella`;
 }
 
@@ -4322,7 +4322,7 @@ function situazioneDelGiorno(s) {
 let _naturali = { carta: null, v: [] };
 /** I siti naturali della Carta (in cache per Carta). */
 function sitiNaturali() {
-  if (_naturali.carta !== carta) _naturali = { carta, v: (carta?.siti ?? []).filter((s) => s.tipo === 'naturale' && typeof Naturali !== 'undefined' && Naturali.di(s.variante)) };
+  if (_naturali.carta !== carta) _naturali = { carta, v: (carta?.siti ?? []).filter((s) => s.tipo === 'naturale' && typeof Naturali !== 'undefined' && Naturali.di(s)) };
   return _naturali.v;
 }
 /** Il posto naturale entro P.vicino m da (x, z), o null. */
@@ -4343,7 +4343,7 @@ function naturaliMappa() {
   return _naturaliMappa.v;
 }
 function apriNaturale(sito, righe = []) {
-  const V = Naturali.di(sito.variante), chiave = `naturale|${sito.id}`;
+  const V = Naturali.di(sito), chiave = `naturale|${sito.id}`;
   const visto = Events.ristoroUsato(chiave, Naturali.P.attesa, adessoPassi());
   cartaCronista.mostra({
     titolo: V.nome,
@@ -4364,7 +4364,7 @@ function apriNaturale(sito, righe = []) {
 function sceltaNaturale(sito, s) {
   const oggi = giornoDiGioco(), stato = istantanea();
   const usato = Events.bottino.giorno === oggi ? Events.bottino.oro : 0;
-  const e = Naturali.esito(sito.variante, s.id, { oroMax: Math.max(0, tettoVagare() - usato) });
+  const e = Naturali.esito(Naturali.chiave(sito), s.id, { oroMax: Math.max(0, tettoVagare() - usato) });
   Events.segnaRistoro(`naturale|${sito.id}`, adessoPassi());
   Calendar.avanzaMinuti(s.minuti);
   const K = Knight, frasi = [e.testo];
@@ -4378,7 +4378,7 @@ function sceltaNaturale(sito, s) {
   if (e.traccia) frasi.push(tracciaDaPietra(sito));
   salvaOra();
   const bestia = e.nemico ? Enemies.get(e.nemico) : null;
-  raccontaAzione({ titolo: Naturali.di(sito.variante).nome, frasi, prima: stato, dopo: istantanea() }).then(() => {
+  raccontaAzione({ titolo: Naturali.di(sito).nome, frasi, prima: stato, dopo: istantanea() }).then(() => {
     if (bestia) combattiIncontro({ ...bestia, incontro: `${e.testo}` }, -1);
     else apriNaturale(sito, frasi);
   });

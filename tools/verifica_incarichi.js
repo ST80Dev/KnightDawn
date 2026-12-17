@@ -1172,8 +1172,12 @@ function riposo() {
     const CAMPI = new Set(['p', 'testo', 'forza', 'salute', 'volonta', 'oro', 'pasto', 'rivela', 'traccia', 'nemico']);
     let esiti = 0, malus = 0;
     for (const v of VARIANTI) if (!N.di(v)) err('naturali', `variante mancante: ${v}`);
+    // Il masso: forma 'erratico' (senza foro) o 'forato'; un mondo vecchio senza forma è il forato. L'erratico non si passa.
+    if (N.chiave({ variante: 'masso', forma: 'erratico' }) !== 'erratico' || N.chiave({ variante: 'masso' }) !== 'masso'
+      || N.chiave({ variante: 'masso', forma: 'forato' }) !== 'masso') err('naturali', 'chiave del masso sbagliata');
+    if (/foro|forat|attraverso/i.test(JSON.stringify(N.di({ variante: 'masso', forma: 'erratico' })))) err('naturali', 'il masso erratico parla di un foro');
     for (const [id, V] of Object.entries(N.VARIANTI)) {
-      if (!VARIANTI.includes(id)) err('naturali', `variante fuori dal contratto col generatore: ${id}`);
+      if (!VARIANTI.includes(id) && id !== 'erratico') err('naturali', `variante fuori dal contratto col generatore: ${id}`);
       if (!V.nome || !V.testo || !(V.scelte || []).length || V.scelte.length < 2) err('naturali', `${id}: nome, testo o scelte mancanti`);
       for (const sc of V.scelte || []) {
         if (!sc.id || !sc.testo || !(sc.minuti > 0)) err('naturali', `${id}.${sc.id}: id, testo o minuti mancanti`);

@@ -110,7 +110,10 @@ borgo di partenza, senza committenti di casata.
   esiti con bonus e malus (malus nel ~21 % degli esiti), oro al più 2 per esito e solo dentro il tetto del giorno
   (Naturali.esito con oroMax). Siti `{ tipo: 'naturale', variante }` dal generatore (MONDO: uno ogni ~3 km², 120–1500 m
   dalle strade, ≥400 m fra loro, almeno uno entro 2 km da ogni villaggio, '+naturali-1'); forme in js/3d/naturali3d.js
-  (VEGETAZIONE). main.js: «E: esamina» entro 6 m (naturaleQui), carta apriNaturale, una volta ogni 7 giorni per posto
+  (VEGETAZIONE). Il masso ha due forme (cardine, 17/12): `sito.forma` 'forato' (25 %: il foro, «passare attraverso») o
+  'erratico' (75 %: senza foro; testo e scelte propri, chiave 'erratico' con Naturali.chiave(sito), «salire in cima»
+  rivela 800 m); senza forma (mondi vecchi) è il forato. Nelle indicazioni: «il masso forato» / «il grande masso».
+  main.js: «E: esamina» entro 6 m (naturaleQui), carta apriNaturale, una volta ogni 7 giorni per posto
   (registro dei ristori `naturale|id`), cerchietto verde sulla minimappa entro 300 m. Sperone: Carta rivelata per 2,5 km;
   albero (in cima): 1,2 km; pietra incisa: indica la grotta, rovina o luogo strano più vicino entro 8 km e lo segna come
   sentito dire; radura e alveare contano come pasto; tana: un lupo. Console: `kd.naturale('variante')`.
