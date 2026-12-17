@@ -1265,6 +1265,9 @@ export const LUOGHI_VERI = {
   sempre: 2,                    // i primi castelli del file sono sempre rocche abitate
   monasteri: 8,                 // monasteri e abbazie principali come luoghi
   inCitta: 2.5,                 // km: un castello così vicino a una città è la sua rocca (non un luogo a parte)
+  // m: una città vera senza pianta sul suo punto (fondovalle piatto: Trento, Merano) la cerca più lontano, sulle alture
+  // vicine (richiesta dell'utente, 17/12/2026: le 4 città vere delle Dolomiti tutte presenti)
+  cittaPiu: [800, 1500, 2500],
 };
 
 function scegliLuoghiVeri(carta, L) {
@@ -1288,7 +1291,7 @@ function scegliLuoghiVeri(carta, L) {
     const lontano = scelti.every((s) => km(s, o) >= K.distanza);
     const inRovina = o.destinazione === 'rocca' && o.ordine >= K.sempre && hashUnita(Math.floor(o.x), Math.floor(o.z), semeStato) < K.rovina;
     if (!lontano || inRovina) { if (o.destinazione === 'rocca') rovine.push(o); continue; }
-    const sito = affina(carta, Math.floor(o.x / C), Math.floor(o.z / C), seed, vicino, valichi, L, { x: o.x, z: o.z, raggio: K.raggio });
+    const sito = affina(carta, Math.floor(o.x / C), Math.floor(o.z / C), seed, vicino, valichi, L, { x: o.x, z: o.z, raggio: carta.reale.raggioLuoghi ?? K.raggio });
     // Assestato sul poggio il sito si sposta fino a `raggio` m: la distanza si ricontrolla sul punto assestato.
     if (!sito || !scelti.every((t) => km(t, sito) >= K.distanza)) { if (o.destinazione === 'rocca') rovine.push(o); continue; }
     scelti.push({ ...sito, nome: o.nome, destinazione: o.destinazione, vero: o.id || o.nome, pesoVero: o.peso ?? 0 });
@@ -1305,7 +1308,21 @@ function scegliLuoghiVeri(carta, L) {
   const luoghi = [];
   for (const s of ordinati) {
     const classe = classeDi(s);
-    const piani = pianifica(carta, s, classe, L);
+    let piani = pianifica(carta, s, classe, L);
+    if (!piani && s.destinazione === 'citta') {
+      for (const raggio of K.cittaPiu) {
+        const t = affina(carta, Math.floor(s.x / C), Math.floor(s.z / C), seed, vicino, valichi, L, { x: s.x, z: s.z, raggio });
+        if (!t || !ordinati.every((u) => u === s || km(u, t) >= K.distanza)) continue;
+        piani = pianifica(carta, t, classe, L);
+        if (piani) { Object.assign(s, t, { nome: s.nome, destinazione: s.destinazione, vero: s.vero, pesoVero: s.pesoVero }); break; }
+      }
+    }
+    // Come verificaLuoghi: il piano più basso almeno 6 m sopra l'acqua vicina (fra le valli strette delle Dolomiti il punto
+    // vero può stare sul fiume); se no, il castello resta una rovina.
+    if (piani?.terrapieno.pelo != null) {
+      const basso = Math.min(...piani.piani.map((p) => (p.griglia ? Math.min(...p.griglia.h) : p.nastro ? Math.min(...p.nastro.map((n) => n[2])) : p.q)));
+      if (basso < piani.terrapieno.pelo + 6 - 0.01) piani = null;
+    }
     if (!piani) { if (s.destinazione === 'rocca') rovine.push({ nome: s.nome, x: s.x, z: s.z }); continue; }
     luoghi.push({ id: luoghi.length, tipo: 'rocca', partenza: luoghi.length === 0, classe, ...s, ...piani });
   }

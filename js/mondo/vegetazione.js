@@ -224,6 +224,7 @@ export function coperturaMondo(carta, stagione = 0) {
     }
     return s;
   }
+  const quotaNeve = carta.reale?.neve ?? null;
   // `scala`: metri per campione di chi chiede (0 = punto: blocco, bosco lontano). Oltre MOSAICO.medio, quote medie.
   return (out, x, z, h, pendenza, scala = 0) => {
     // Confini irregolari: si legge la Carta in un punto spostato da un rumore.
@@ -262,6 +263,10 @@ export function coperturaMondo(carta, stagione = 0) {
       if (bi === BIOMA.SABBIA) sabbia += w; else if (bi === BIOMA.PALUDE) palude += w;
     }
     const T = t0 - CLIMA.gradiente * h;
+    // Regione con la quota della neve perenne (Dolomiti, js/mondo/reale.js): sulla quota del punto, non sulla cella di
+    // 1 km (in montagna una cella va dal fondovalle alla cima), con lo stesso bordo ondeggiante della neve di stagione.
+    if (quotaNeve != null) neveFissa = smoothstep(quotaNeve - K.neve.fascia, quotaNeve + K.neve.fascia,
+      h + K.neve.ondeggia * fbm(x, z, s5 ^ 0x3d1, K.neve.lunghezza, 2));
     out.t0 = t0; out.T = T; out.umidita = umid; out.bosco = bosco; out.neveFissa = neveFissa; out.monte = monte;
     // Paludi fini della Scena (carta.paludi, punto per punto; pesoPalude arriva con le paludi della sessione ACQUE):
     // contano come il bioma palude, niente mosaico di bosco.

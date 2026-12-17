@@ -1,0 +1,3505 @@
+{
+ "fonte": "Wikidata (CC0), interrogata il 2026-12-17",
+ "formato": "x, z in metri del mondo (da ovest, da nord); peso = voci di Wikipedia collegate (rocche, abbazie), abitanti (comuni)",
+ "rocche": [
+  {
+   "nome": "Castel Colz di Badia",
+   "comune": "Badia",
+   "x": 84396.6,
+   "z": 29853.1,
+   "peso": 1004,
+   "id": "Q3662086"
+  },
+  {
+   "nome": "Castel Tirolo di Tirolo",
+   "comune": "Tirolo",
+   "x": 26796.5,
+   "z": 17016.9,
+   "peso": 17,
+   "id": "Q1654198"
+  },
+  {
+   "nome": "Castello del Buonconsiglio",
+   "comune": "Trento",
+   "x": 24871.4,
+   "z": 86249.1,
+   "peso": 15,
+   "id": "Q247451"
+  },
+  {
+   "nome": "Castello di Bruck",
+   "x": 149321.3,
+   "z": 1431.9,
+   "peso": 10,
+   "id": "Q875733"
+  },
+  {
+   "nome": "Castel Roncolo di Bolzano",
+   "comune": "Bolzano",
+   "x": 43076.6,
+   "z": 36802.7,
+   "peso": 9,
+   "id": "Q376571"
+  },
+  {
+   "nome": "Castel Fragsburg di Avelengo",
+   "comune": "Avelengo",
+   "x": 30380.1,
+   "z": 23256.4,
+   "peso": 8,
+   "id": "Q3662153"
+  },
+  {
+   "nome": "Castel Trauttmansdorff di Merano",
+   "comune": "Merano",
+   "x": 29877.7,
+   "z": 20802.6,
+   "peso": 8,
+   "id": "Q374840"
+  },
+  {
+   "nome": "Castel Belfort di Spormaggiore",
+   "comune": "Spormaggiore",
+   "x": 18272.0,
+   "z": 71387.4,
+   "peso": 7,
+   "id": "Q17624001"
+  },
+  {
+   "nome": "Castel Firmiano di Bolzano",
+   "comune": "Bolzano",
+   "x": 38933.0,
+   "z": 40909.5,
+   "peso": 7,
+   "id": "Q2243533"
+  },
+  {
+   "nome": "Castel Juval di Naturno",
+   "comune": "Naturno",
+   "x": 13212.4,
+   "z": 21644.7,
+   "peso": 7,
+   "id": "Q1646891"
+  },
+  {
+   "nome": "Castel Festenstein di Andriano",
+   "comune": "Andriano",
+   "x": 32311.7,
+   "z": 37346.8,
+   "peso": 6,
+   "id": "Q1011701"
+  },
+  {
+   "nome": "Castel Gardena di Santa Cristina Valgardena",
+   "comune": "Santa Cristina Valgardena",
+   "x": 71829.2,
+   "z": 32642.1,
+   "peso": 6,
+   "id": "Q1116869"
+  },
+  {
+   "nome": "Castel Belasi di Campodenno",
+   "comune": "Campodenno",
+   "x": 18294.7,
+   "z": 66479.1,
+   "peso": 5,
+   "id": "Q3662080"
+  },
+  {
+   "nome": "Castel Cles di Cles",
+   "comune": "Cles",
+   "x": 18575.0,
+   "z": 52953.1,
+   "peso": 5,
+   "id": "Q3662085"
+  },
+  {
+   "nome": "Castel Thun di Ton",
+   "comune": "Ton",
+   "x": 22228.2,
+   "z": 63790.8,
+   "peso": 5,
+   "id": "Q1048623"
+  },
+  {
+   "nome": "Castel Trostburg di Ponte Gardena",
+   "comune": "Ponte Gardena",
+   "x": 56549.2,
+   "z": 28216.8,
+   "peso": 5,
+   "id": "Q2455740"
+  },
+  {
+   "nome": "Castel d'Appiano di Andriano",
+   "comune": "Andriano",
+   "x": 34096.6,
+   "z": 39509.0,
+   "peso": 5,
+   "id": "Q1012369"
+  },
+  {
+   "nome": "Castello Principesco di Merano",
+   "comune": "Merano",
+   "x": 28078.3,
+   "z": 19472.1,
+   "peso": 5,
+   "id": "Q1802191"
+  },
+  {
+   "nome": "Castello di Presule",
+   "comune": "Fiè allo Sciliar",
+   "x": 53557.5,
+   "z": 38188.4,
+   "peso": 5,
+   "id": "Q738951"
+  },
+  {
+   "nome": "Castello di Rodengo",
+   "comune": "Rodengo",
+   "x": 68305.2,
+   "z": 8438.9,
+   "peso": 5,
+   "id": "Q739282"
+  },
+  {
+   "nome": "Chiusa di Rio Pusteria",
+   "comune": "Rio di Pusteria",
+   "x": 68112.2,
+   "z": 4150.5,
+   "peso": 5,
+   "id": "Q1958353"
+  },
+  {
+   "nome": "Castel Wolkenstein di Selva di Val Gardena",
+   "comune": "Selva di Val Gardena",
+   "x": 74615.4,
+   "z": 31698.6,
+   "peso": 5,
+   "id": "Q632249"
+  },
+  {
+   "nome": "castello di Botestagno",
+   "x": 100882.7,
+   "z": 28029.3,
+   "peso": 5,
+   "id": "Q3662504"
+  },
+  {
+   "nome": "castello di Stetteneck",
+   "comune": "Ortisei",
+   "x": 68442.1,
+   "z": 30026.5,
+   "peso": 5,
+   "id": "Q1014132"
+  },
+  {
+   "nome": "Castel Annenberg di Laces",
+   "comune": "Laces",
+   "x": 3349.4,
+   "z": 23915.8,
+   "peso": 4,
+   "id": "Q1299677"
+  },
+  {
+   "nome": "Castel Auer (Tirolo)",
+   "comune": "Caines",
+   "x": 28051.8,
+   "z": 16483.1,
+   "peso": 4,
+   "id": "Q3662159"
+  },
+  {
+   "nome": "Castel Badia di San Lorenzo di Sebato",
+   "comune": "San Lorenzo di Sebato",
+   "x": 83815.5,
+   "z": 7071.0,
+   "peso": 4,
+   "id": "Q1720579"
+  },
+  {
+   "nome": "Castel Casanova di Gais",
+   "comune": "Gais",
+   "x": 87673.4,
+   "z": 475.5,
+   "peso": 4,
+   "id": "Q1013283"
+  },
+  {
+   "nome": "Castel Cornedo di Cornedo all’Isarco",
+   "comune": "Cornedo all’Isarco",
+   "x": 46042.1,
+   "z": 39933.0,
+   "peso": 4,
+   "id": "Q1012618"
+  },
+  {
+   "nome": "Castel Dornsberg di Naturno",
+   "comune": "Naturno",
+   "x": 17664.3,
+   "z": 22740.4,
+   "peso": 4,
+   "id": "Q14545052"
+  },
+  {
+   "nome": "Castel Enn di Montagna sulla Strada del Vino",
+   "comune": "Montagna sulla Strada del Vino",
+   "x": 39027.5,
+   "z": 57424.3,
+   "peso": 4,
+   "id": "Q1393565"
+  },
+  {
+   "nome": "Castel Foresta di Lagundo",
+   "comune": "Lagundo",
+   "x": 24851.9,
+   "z": 18784.7,
+   "peso": 4,
+   "id": "Q966737"
+  },
+  {
+   "nome": "Castel Jaufenburg di San Leonardo in Passiria",
+   "comune": "San Leonardo in Passiria",
+   "x": 35122.3,
+   "z": 3661.3,
+   "peso": 4,
+   "id": "Q1684108"
+  },
+  {
+   "nome": "Castel Morenberg di Sarnonico",
+   "comune": "Sarnonico",
+   "x": 26411.8,
+   "z": 47654.8,
+   "peso": 4,
+   "id": "Q21196216"
+  },
+  {
+   "nome": "Castel Naturno di Naturno",
+   "comune": "Naturno",
+   "x": 15924.9,
+   "z": 21478.7,
+   "peso": 4,
+   "id": "Q16537909"
+  },
+  {
+   "nome": "Castel Neuhaus di Terlano",
+   "comune": "Terlano",
+   "x": 35066.0,
+   "z": 35903.9,
+   "peso": 4,
+   "id": "Q1015440"
+  },
+  {
+   "nome": "Castel Payrsberg di Nalles",
+   "comune": "Nalles",
+   "x": 30762.3,
+   "z": 34731.8,
+   "peso": 4,
+   "id": "Q1013461"
+  },
+  {
+   "nome": "Castel Pergine di Pergine Valsugana",
+   "comune": "Pergine Valsugana",
+   "x": 34324.3,
+   "z": 87728.8,
+   "peso": 4,
+   "id": "Q1048609"
+  },
+  {
+   "nome": "Castel Planta di Merano",
+   "comune": "Merano",
+   "x": 29486.0,
+   "z": 19443.8,
+   "peso": 4,
+   "id": "Q16537914"
+  },
+  {
+   "nome": "Castel Rafenstein di San Genesio Atesino",
+   "comune": "San Genesio Atesino",
+   "x": 42941.6,
+   "z": 35855.3,
+   "peso": 4,
+   "id": "Q1015469"
+  },
+  {
+   "nome": "Castel Schöneck di Chienes",
+   "comune": "Chienes",
+   "x": 80564.3,
+   "z": 3229.9,
+   "peso": 4,
+   "id": "Q1013962"
+  },
+  {
+   "nome": "Castel Thurnstein di Lagundo",
+   "comune": "Lagundo",
+   "x": 26003.8,
+   "z": 17314.4,
+   "peso": 4,
+   "id": "Q1498681"
+  },
+  {
+   "nome": "Castel Welsperg di Monguelfo-Tesido",
+   "comune": "Monguelfo-Tesido",
+   "x": 100885.9,
+   "z": 9899.1,
+   "peso": 4,
+   "id": "Q781427"
+  },
+  {
+   "nome": "Castello di Brunico",
+   "comune": "Brunico",
+   "x": 87552.1,
+   "z": 6090.1,
+   "peso": 4,
+   "id": "Q664605"
+  },
+  {
+   "nome": "Castello di Andraz",
+   "comune": "Livinallongo del Col di Lana",
+   "x": 91432.9,
+   "z": 38317.3,
+   "peso": 4,
+   "id": "Q1010815"
+  },
+  {
+   "nome": "Torre Druso di Bolzano",
+   "comune": "Bolzano",
+   "x": 42123.4,
+   "z": 37469.2,
+   "peso": 4,
+   "id": "Q1015552"
+  },
+  {
+   "nome": "Torre del Capitano",
+   "comune": "Chiusa",
+   "x": 58959.6,
+   "z": 23235.2,
+   "peso": 4,
+   "id": "Q3995405"
+  },
+  {
+   "nome": "Castel Kehlburg di Gais",
+   "comune": "Gais",
+   "x": 89154.8,
+   "z": 2874.3,
+   "peso": 4,
+   "id": "Q3662564"
+  },
+  {
+   "nome": "Castel Aichach di Castelrotto",
+   "comune": "Castelrotto",
+   "x": 55995.7,
+   "z": 33767.4,
+   "peso": 3,
+   "id": "Q3662120"
+  },
+  {
+   "nome": "Castel Altrasen di Valdaora",
+   "comune": "Valdaora",
+   "x": 96385.8,
+   "z": 7994.1,
+   "peso": 3,
+   "id": "Q16538220"
+  },
+  {
+   "nome": "Castel Anger di Chiusa",
+   "comune": "Chiusa",
+   "x": 60323.5,
+   "z": 22732.2,
+   "peso": 3,
+   "id": "Q3662218"
+  },
+  {
+   "nome": "Castel Auer di Ora",
+   "comune": "Ora",
+   "x": 38552.9,
+   "z": 55812.2,
+   "peso": 3,
+   "id": "Q17623999"
+  },
+  {
+   "nome": "Castel Bragher di Sfruz",
+   "comune": "Sfruz",
+   "x": 21581.8,
+   "z": 57473.3,
+   "peso": 3,
+   "id": "Q17624004"
+  },
+  {
+   "nome": "Castel Brandis di Lana",
+   "comune": "Lana",
+   "x": 27958.0,
+   "z": 28148.6,
+   "peso": 3,
+   "id": "Q16537863"
+  },
+  {
+   "nome": "Castel Braunsberg di Lana",
+   "comune": "Lana",
+   "x": 26300.6,
+   "z": 25837.5,
+   "peso": 3,
+   "id": "Q16537902"
+  },
+  {
+   "nome": "Castel Caldivo di Egna",
+   "comune": "Egna",
+   "x": 37304.1,
+   "z": 59343.3,
+   "peso": 3,
+   "id": "Q3662099"
+  },
+  {
+   "nome": "Castel Casez di Sanzeno",
+   "comune": "Sanzeno",
+   "x": 21238.8,
+   "z": 52413.3,
+   "peso": 3,
+   "id": "Q21196181"
+  },
+  {
+   "nome": "Castel Ehrenburg di Chienes",
+   "comune": "Chienes",
+   "x": 79659.3,
+   "z": 5860.7,
+   "peso": 3,
+   "id": "Q2799813"
+  },
+  {
+   "nome": "Castel Fahlburg di Tesimo",
+   "comune": "Tesimo",
+   "x": 29401.3,
+   "z": 32688.0,
+   "peso": 3,
+   "id": "Q1392075"
+  },
+  {
+   "nome": "Castel Flavon di Bolzano",
+   "comune": "Bolzano",
+   "x": 41870.4,
+   "z": 41317.2,
+   "peso": 3,
+   "id": "Q1588255"
+  },
+  {
+   "nome": "Castel Freudenstein di Appiano sulla Strada del Vino",
+   "comune": "Appiano sulla Strada del Vino",
+   "x": 34464.6,
+   "z": 42811.2,
+   "peso": 3,
+   "id": "Q2241058"
+  },
+  {
+   "nome": "Castel Gandegg di Appiano sulla Strada del Vino",
+   "comune": "Appiano sulla Strada del Vino",
+   "x": 34897.3,
+   "z": 44286.9,
+   "peso": 3,
+   "id": "Q16537888"
+  },
+  {
+   "nome": "Castel Goyen di Scena",
+   "comune": "Scena",
+   "x": 30700.6,
+   "z": 19297.0,
+   "peso": 3,
+   "id": "Q15138922"
+  },
+  {
+   "nome": "Castel Greifenstein di Terlano",
+   "comune": "Terlano",
+   "x": 37922.5,
+   "z": 37412.4,
+   "peso": 3,
+   "id": "Q1012037"
+  },
+  {
+   "nome": "Castel Hauenstein di Castelrotto",
+   "comune": "Castelrotto",
+   "x": 59165.0,
+   "z": 34779.1,
+   "peso": 3,
+   "id": "Q1012220"
+  },
+  {
+   "nome": "Castel Ivano di Castel Ivano",
+   "comune": "Castel Ivano",
+   "x": 55976.0,
+   "z": 88145.8,
+   "peso": 3,
+   "id": "Q3662097"
+  },
+  {
+   "nome": "Castel Koburg di Velturno",
+   "comune": "Velturno",
+   "x": 61606.7,
+   "z": 22278.9,
+   "peso": 3,
+   "id": "Q97837044"
+  },
+  {
+   "nome": "Castel Labers di Scena",
+   "comune": "Scena",
+   "x": 30322.8,
+   "z": 19914.2,
+   "peso": 3,
+   "id": "Q16537894"
+  },
+  {
+   "nome": "Castel Laimburg di Bronzolo",
+   "comune": "Bronzolo",
+   "x": 37293.3,
+   "z": 51635.3,
+   "peso": 3,
+   "id": "Q3662151"
+  },
+  {
+   "nome": "Castel Lamberto di Perca",
+   "comune": "Perca",
+   "x": 89470.9,
+   "z": 7298.5,
+   "peso": 3,
+   "id": "Q1801711"
+  },
+  {
+   "nome": "Castel Leonburg di Tesimo",
+   "comune": "Tesimo",
+   "x": 28115.3,
+   "z": 29238.8,
+   "peso": 3,
+   "id": "Q3662102"
+  },
+  {
+   "nome": "Castel Malosco di Borgo d'Anaunia",
+   "comune": "Borgo d'Anaunia",
+   "x": 26230.5,
+   "z": 45604.4,
+   "peso": 3,
+   "id": "Q18005237"
+  },
+  {
+   "nome": "Castel Mayenburg di Lana",
+   "comune": "Lana",
+   "x": 26998.9,
+   "z": 28412.1,
+   "peso": 3,
+   "id": "Q15617230"
+  },
+  {
+   "nome": "Castel Michelsburg di San Lorenzo di Sebato",
+   "comune": "San Lorenzo di Sebato",
+   "x": 83970.5,
+   "z": 8558.7,
+   "peso": 3,
+   "id": "Q3662197"
+  },
+  {
+   "nome": "Castel Monreale di San Michele all'Adige",
+   "comune": "San Michele all'Adige",
+   "x": 26990.2,
+   "z": 71543.6,
+   "peso": 3,
+   "id": "Q3662709"
+  },
+  {
+   "nome": "Castel Montani di Sopra",
+   "comune": "Laces",
+   "x": 2403.7,
+   "z": 27157.7,
+   "peso": 3,
+   "id": "Q1013374"
+  },
+  {
+   "nome": "Castel Nanno di Ville d'Anaunia",
+   "comune": "Ville d'Anaunia",
+   "x": 18636.7,
+   "z": 59047.4,
+   "peso": 3,
+   "id": "Q18005239"
+  },
+  {
+   "nome": "Castel Neurasen di Valdaora",
+   "comune": "Valdaora",
+   "x": 95265.0,
+   "z": 6449.6,
+   "peso": 3,
+   "id": "Q16538204"
+  },
+  {
+   "nome": "Castel Reinegg di Sarentino",
+   "comune": "Sarentino",
+   "x": 43513.3,
+   "z": 23088.3,
+   "peso": 3,
+   "id": "Q3662116"
+  },
+  {
+   "nome": "Castel Rubein di Merano",
+   "comune": "Merano",
+   "x": 29381.0,
+   "z": 20249.2,
+   "peso": 3,
+   "id": "Q3662121"
+  },
+  {
+   "nome": "Castel Salegg di Castelrotto",
+   "comune": "Castelrotto",
+   "x": 58380.2,
+   "z": 34785.2,
+   "peso": 3,
+   "id": "Q1013806"
+  },
+  {
+   "nome": "Castel Salern di Varna",
+   "comune": "Varna",
+   "x": 63846.3,
+   "z": 11785.4,
+   "peso": 3,
+   "id": "Q3662123"
+  },
+  {
+   "nome": "Castel San Gottardo",
+   "comune": "Mezzocorona",
+   "x": 23598.5,
+   "z": 69707.0,
+   "peso": 3,
+   "id": "Q3662129"
+  },
+  {
+   "nome": "Castel San Pietro",
+   "comune": "Ton",
+   "x": 23911.4,
+   "z": 64270.9,
+   "peso": 3,
+   "id": "Q1014255"
+  },
+  {
+   "nome": "Castel Stachlburg di Parcines",
+   "comune": "Parcines",
+   "x": 21308.5,
+   "z": 18166.4,
+   "peso": 3,
+   "id": "Q1688272"
+  },
+  {
+   "nome": "Castel Stein di Renon",
+   "comune": "Renon",
+   "x": 51529.4,
+   "z": 36316.6,
+   "peso": 3,
+   "id": "Q1014100"
+  },
+  {
+   "nome": "Castel Telvana di Telve di Sopra",
+   "comune": "Telve di Sopra",
+   "x": 50578.5,
+   "z": 87932.2,
+   "peso": 3,
+   "id": "Q606822"
+  },
+  {
+   "nome": "Castel Toblino di Vallelaghi",
+   "comune": "Vallelaghi",
+   "x": 12495.5,
+   "z": 88008.6,
+   "peso": 3,
+   "id": "Q1048619"
+  },
+  {
+   "nome": "Castel Valer di Ville d'Anaunia",
+   "comune": "Ville d'Anaunia",
+   "x": 18972.1,
+   "z": 57409.4,
+   "peso": 3,
+   "id": "Q17624071"
+  },
+  {
+   "nome": "Castel Vanga di San Genesio Atesino",
+   "comune": "San Genesio Atesino",
+   "x": 43731.2,
+   "z": 35107.6,
+   "peso": 3,
+   "id": "Q1014477"
+  },
+  {
+   "nome": "Castel Warth di Appiano sulla Strada del Vino",
+   "comune": "Appiano sulla Strada del Vino",
+   "x": 36137.2,
+   "z": 41974.1,
+   "peso": 3,
+   "id": "Q16537891"
+  },
+  {
+   "nome": "Castel Weinegg di Bolzano",
+   "comune": "Bolzano",
+   "x": 42358.9,
+   "z": 39811.7,
+   "peso": 3,
+   "id": "Q1014519"
+  },
+  {
+   "nome": "Castel Zwingenstein di Cornedo all’Isarco",
+   "comune": "Cornedo all’Isarco",
+   "x": 48710.7,
+   "z": 38341.1,
+   "peso": 3,
+   "id": "Q3662155"
+  },
+  {
+   "nome": "Castellalto di Telve di Sopra",
+   "comune": "Telve di Sopra",
+   "x": 51755.8,
+   "z": 85396.7,
+   "peso": 3,
+   "id": "Q2970763"
+  },
+  {
+   "nome": "Castello Eschenlohe di San Pancrazio",
+   "comune": "San Pancrazio",
+   "x": 23156.1,
+   "z": 27799.6,
+   "peso": 3,
+   "id": "Q3662160"
+  },
+  {
+   "nome": "Castello di Altaguardia",
+   "comune": "Bresimo",
+   "x": 13997.3,
+   "z": 47495.1,
+   "peso": 3,
+   "id": "Q17624081"
+  },
+  {
+   "nome": "Castello di Salorno",
+   "comune": "Salorno sulla Strada del Vino",
+   "x": 31130.5,
+   "z": 68043.0,
+   "peso": 3,
+   "id": "Q1567424"
+  },
+  {
+   "nome": "Chiusa di Lienz",
+   "x": 147337.0,
+   "z": 5512.1,
+   "peso": 3,
+   "id": "Q1824245"
+  },
+  {
+   "nome": "Torre di Visione",
+   "comune": "Spormaggiore",
+   "x": 20355.3,
+   "z": 67986.6,
+   "peso": 3,
+   "id": "Q67772039"
+  },
+  {
+   "nome": "Castel Herbstenburg di Dobbiaco",
+   "comune": "Dobbiaco",
+   "x": 109364.5,
+   "z": 12503.3,
+   "peso": 3,
+   "id": "Q762792"
+  },
+  {
+   "nome": "castello de Zanna",
+   "comune": "Cortina d'Ampezzo",
+   "x": 102441.6,
+   "z": 33573.0,
+   "peso": 3,
+   "id": "Q3662407"
+  },
+  {
+   "nome": "castello di Laces",
+   "comune": "Laces",
+   "x": 4898.5,
+   "z": 25294.8,
+   "peso": 3,
+   "id": "Q1012850"
+  },
+  {
+   "nome": "castello di Maniago",
+   "comune": "Maniago",
+   "x": 146510.5,
+   "z": 74786.7,
+   "peso": 3,
+   "id": "Q3662672"
+  },
+  {
+   "nome": "castello di Sant'Anna",
+   "comune": "Dambel",
+   "x": 22869.4,
+   "z": 47737.8,
+   "peso": 3,
+   "id": "Q21196226"
+  },
+  {
+   "nome": "castello di Sichelburg",
+   "comune": "Falzes",
+   "x": 83218.4,
+   "z": 3853.8,
+   "peso": 3,
+   "id": "Q3662897"
+  },
+  {
+   "nome": "castello di Steineck",
+   "comune": "Cornedo all’Isarco",
+   "x": 50303.3,
+   "z": 39953.5,
+   "peso": 3,
+   "id": "Q16538074"
+  },
+  {
+   "nome": "castello di Vasio",
+   "comune": "Sarnonico",
+   "x": 24129.9,
+   "z": 46821.2,
+   "peso": 3,
+   "id": "Q18289464"
+  },
+  {
+   "nome": "castello di Zumelle",
+   "comune": "Borgo Valbelluna",
+   "x": 98741.1,
+   "z": 90309.0,
+   "peso": 3,
+   "id": "Q3662971"
+  },
+  {
+   "nome": "complesso fortificato di Civezzano",
+   "comune": "Civezzano",
+   "x": 28583.1,
+   "z": 84797.8,
+   "peso": 3,
+   "id": "Q3685233"
+  },
+  {
+   "nome": "sito archeologico del Castello di Saquidic",
+   "comune": "Forni di Sopra",
+   "x": 138409.7,
+   "z": 49160.8,
+   "peso": 3,
+   "id": "Q56258854"
+  },
+  {
+   "nome": "Castel Avigna di San Genesio Atesino",
+   "comune": "San Genesio Atesino",
+   "x": 43713.4,
+   "z": 34038.6,
+   "peso": 2,
+   "id": "Q2497846"
+  },
+  {
+   "nome": "Castel Caldes di Caldes",
+   "comune": "Caldes",
+   "x": 11197.9,
+   "z": 53414.9,
+   "peso": 2,
+   "id": "Q18785402"
+  },
+  {
+   "nome": "Castel Casatsch di Nalles",
+   "comune": "Nalles",
+   "x": 30747.9,
+   "z": 33383.1,
+   "peso": 2,
+   "id": "Q16537873"
+  },
+  {
+   "nome": "Castel Coredo di Sfruz",
+   "comune": "Sfruz",
+   "x": 22557.7,
+   "z": 55516.5,
+   "peso": 2,
+   "id": "Q24933903"
+  },
+  {
+   "nome": "Castel Corona di Denno",
+   "comune": "Denno",
+   "x": 16683.2,
+   "z": 63578.8,
+   "peso": 2,
+   "id": "Q18416878"
+  },
+  {
+   "nome": "Castel Flavon di Contà",
+   "comune": "Contà",
+   "x": 18356.5,
+   "z": 60254.7,
+   "peso": 2,
+   "id": "Q124972065"
+  },
+  {
+   "nome": "Castel Fornace di Fornace",
+   "comune": "Fornace",
+   "x": 31050.5,
+   "z": 81210.4,
+   "peso": 2,
+   "id": "Q21192781"
+  },
+  {
+   "nome": "Castel Freienthurn di Rio di Pusteria",
+   "comune": "Rio di Pusteria",
+   "x": 66792.8,
+   "z": 6000.5,
+   "peso": 2,
+   "id": "Q16537885"
+  },
+  {
+   "nome": "Castel Giovo di Giovo",
+   "comune": "Giovo",
+   "x": 27339.5,
+   "z": 75732.7,
+   "peso": 2,
+   "id": "Q57736537"
+  },
+  {
+   "nome": "Castel Holz di Tesimo",
+   "comune": "Tesimo",
+   "x": 28556.9,
+   "z": 34071.8,
+   "peso": 2,
+   "id": "Q67772218"
+  },
+  {
+   "nome": "Castel Madruzzo di Madruzzo",
+   "comune": "Madruzzo",
+   "x": 14033.6,
+   "z": 89917.5,
+   "peso": 2,
+   "id": "Q18005236"
+  },
+  {
+   "nome": "Castel Malgolo di Dambel",
+   "comune": "Dambel",
+   "x": 22216.1,
+   "z": 51837.4,
+   "peso": 2,
+   "id": "Q3662107"
+  },
+  {
+   "nome": "Castel Mani di San Lorenzo Dorsino",
+   "comune": "San Lorenzo Dorsino",
+   "x": 8318.3,
+   "z": 85890.9,
+   "peso": 2,
+   "id": "Q18785403"
+  },
+  {
+   "nome": "Castel Pietra di Primiero San Martino di Castrozza",
+   "comune": "Primiero San Martino di Castrozza",
+   "x": 81535.7,
+   "z": 73308.2,
+   "peso": 2,
+   "id": "Q3662115"
+  },
+  {
+   "nome": "Castel Restor di Stenico",
+   "comune": "Stenico",
+   "x": 2372.7,
+   "z": 90099.5,
+   "peso": 2,
+   "id": "Q17624068"
+  },
+  {
+   "nome": "Castel Sporo di Sporminore",
+   "comune": "Sporminore",
+   "x": 17389.3,
+   "z": 68790.5,
+   "peso": 2,
+   "id": "Q17624070"
+  },
+  {
+   "nome": "Castel Stenico di Stenico",
+   "comune": "Stenico",
+   "x": 3581.5,
+   "z": 88366.9,
+   "peso": 2,
+   "id": "Q3662912"
+  },
+  {
+   "nome": "Castel Terlago di Vallelaghi",
+   "comune": "Vallelaghi",
+   "x": 18514.1,
+   "z": 83049.8,
+   "peso": 2,
+   "id": "Q19819555"
+  },
+  {
+   "nome": "Castel Zwingenberg di Tesimo",
+   "comune": "Tesimo",
+   "x": 28448.4,
+   "z": 33270.0,
+   "peso": 2,
+   "id": "Q67772693"
+  },
+  {
+   "nome": "Castelfeder di Ora",
+   "comune": "Ora",
+   "x": 37637.2,
+   "z": 56676.3,
+   "peso": 2,
+   "id": "Q117861398"
+  },
+  {
+   "nome": "Castello Aschburg di Terento",
+   "comune": "Terento",
+   "x": 75055.2,
+   "z": 3347.5,
+   "peso": 2,
+   "id": "Q106617154"
+  },
+  {
+   "nome": "Castello della Torre",
+   "comune": "Mezzolombardo",
+   "x": 21908.4,
+   "z": 70340.5,
+   "peso": 2,
+   "id": "Q21196201"
+  },
+  {
+   "nome": "Castello di Colsano Alta",
+   "comune": "Castelbello-Ciardes",
+   "x": 8964.0,
+   "z": 23431.6,
+   "peso": 2,
+   "id": "Q67772713"
+  },
+  {
+   "nome": "Castello di Segonzano",
+   "comune": "Segonzano",
+   "x": 34573.3,
+   "z": 73537.4,
+   "peso": 2,
+   "id": "Q17254848"
+  },
+  {
+   "nome": "Castello di Seregnano",
+   "comune": "Civezzano",
+   "x": 30523.1,
+   "z": 83693.4,
+   "peso": 2,
+   "id": "Q18289101"
+  },
+  {
+   "nome": "Gravetsch di Villandro",
+   "comune": "Villandro",
+   "x": 57545.3,
+   "z": 23205.3,
+   "peso": 2,
+   "id": "Q126537755"
+  },
+  {
+   "nome": "Rocca di Samoclevo",
+   "comune": "Caldes",
+   "x": 10699.1,
+   "z": 52526.2,
+   "peso": 2,
+   "id": "Q18289022"
+  },
+  {
+   "nome": "Castel Ulmburg di Magrè sulla Strada del Vino",
+   "comune": "Magrè sulla Strada del Vino",
+   "x": 28718.6,
+   "z": 63094.5,
+   "peso": 2,
+   "id": "Q15141933"
+  },
+  {
+   "nome": "castello di Pieve di Cadore",
+   "comune": "Pieve di Cadore",
+   "x": 120473.3,
+   "z": 46070.9,
+   "peso": 2,
+   "id": "Q3662799"
+  },
+  {
+   "nome": "castello di Postal",
+   "comune": "Postal",
+   "x": 30399.0,
+   "z": 26221.7,
+   "peso": 2,
+   "id": "Q55261480"
+  },
+  {
+   "nome": "Castel Belvedere di Baselga di Piné",
+   "comune": "Baselga di Piné",
+   "x": 33500.3,
+   "z": 81818.1,
+   "peso": 1,
+   "id": "Q17992210"
+  },
+  {
+   "nome": "Castel Lusa di Cesiomaggiore",
+   "comune": "Cesiomaggiore",
+   "x": 86758.2,
+   "z": 86937.4,
+   "peso": 1,
+   "id": "Q3662105"
+  },
+  {
+   "nome": "Castel Placeri di Rumo",
+   "comune": "Rumo",
+   "x": 17008.1,
+   "z": 45360.4,
+   "peso": 1,
+   "id": "Q18649408"
+  },
+  {
+   "nome": "Castel San Pietro",
+   "comune": "Telve di Sopra",
+   "x": 50840.5,
+   "z": 86913.4,
+   "peso": 1,
+   "id": "Q113457527"
+  },
+  {
+   "nome": "Castello di Castelfondo",
+   "comune": "Borgo d'Anaunia",
+   "x": 24985.7,
+   "z": 44440.4,
+   "peso": 1,
+   "id": "Q17624072"
+  },
+  {
+   "nome": "Castello di Monticolo",
+   "comune": "Vadena",
+   "x": 37487.7,
+   "z": 47545.9,
+   "peso": 1,
+   "id": "Q107149327"
+  },
+  {
+   "nome": "Castello di Pietrapiana",
+   "comune": "Trento",
+   "x": 26280.4,
+   "z": 87779.3,
+   "peso": 1,
+   "id": "Q59197444"
+  },
+  {
+   "nome": "Castelrotto di Castelrotto",
+   "comune": "Castelrotto",
+   "x": 58517.2,
+   "z": 31026.6,
+   "peso": 1,
+   "id": "Q16538211"
+  },
+  {
+   "nome": "Kröllturm di Gargazzone",
+   "comune": "Gargazzone",
+   "x": 31574.7,
+   "z": 28970.4,
+   "peso": 1,
+   "id": "Q107077150"
+  },
+  {
+   "nome": "Villa Sandi di San Gregorio nelle Alpi",
+   "comune": "San Gregorio nelle Alpi",
+   "x": 96815.8,
+   "z": 81444.9,
+   "peso": 1,
+   "id": "Q113386430"
+  },
+  {
+   "nome": "Castel Liechtenstein di Laives",
+   "comune": "Laives",
+   "x": 41873.9,
+   "z": 47605.1,
+   "peso": 1,
+   "id": "Q107077186"
+  },
+  {
+   "nome": "Castel Werrenberg di Lana",
+   "comune": "Lana",
+   "x": 26271.0,
+   "z": 27227.4,
+   "peso": 1,
+   "id": "Q126915905"
+  },
+  {
+   "nome": "castello della Gardona",
+   "comune": "Longarone",
+   "x": 116188.5,
+   "z": 61459.5,
+   "peso": 1,
+   "id": "Q3662435"
+  },
+  {
+   "nome": "castello di Gardolo",
+   "comune": "Lavis",
+   "x": 24327.4,
+   "z": 81453.5,
+   "peso": 1,
+   "id": "Q27670162"
+  },
+  {
+   "nome": "castello di Mostizzolo",
+   "comune": "Livo",
+   "x": 16482.8,
+   "z": 50348.7,
+   "peso": 1,
+   "id": "Q18397486"
+  },
+  {
+   "nome": "castello di Vadena",
+   "comune": "Vadena",
+   "x": 38873.5,
+   "z": 48225.2,
+   "peso": 1,
+   "id": "Q107077318"
+  },
+  {
+   "nome": "torre di Ravina",
+   "comune": "Trento",
+   "x": 23422.6,
+   "z": 90303.5,
+   "peso": 1,
+   "id": "Q115376865"
+  },
+  {
+   "nome": "Castel Bosco di Civezzano",
+   "comune": "Civezzano",
+   "x": 28206.3,
+   "z": 82158.0,
+   "peso": 0,
+   "id": "Q113454322"
+  },
+  {
+   "nome": "Castel Cagnò di Novella",
+   "comune": "Novella",
+   "x": 18228.0,
+   "z": 50916.1,
+   "peso": 0,
+   "id": "Q59197313"
+  },
+  {
+   "nome": "Castel Holdersberg di Cermes",
+   "comune": "Cermes",
+   "x": 25274.1,
+   "z": 23186.2,
+   "peso": 0,
+   "id": "Q126825080"
+  },
+  {
+   "nome": "Castel Tesobo di Roncegno Terme",
+   "comune": "Roncegno Terme",
+   "x": 45689.6,
+   "z": 88714.6,
+   "peso": 0,
+   "id": "Q113457420"
+  },
+  {
+   "nome": "Castel Vigna di Borgo d'Anaunia",
+   "comune": "Borgo d'Anaunia",
+   "x": 24456.7,
+   "z": 44954.7,
+   "peso": 0,
+   "id": "Q67772188"
+  },
+  {
+   "nome": "Castel Zoccolo di Livo",
+   "comune": "Livo",
+   "x": 16239.1,
+   "z": 49190.4,
+   "peso": 0,
+   "id": "Q141875920"
+  },
+  {
+   "nome": "Castello di Belluno",
+   "comune": "Belluno",
+   "x": 109078.4,
+   "z": 78931.8,
+   "peso": 0,
+   "id": "Q113386118"
+  },
+  {
+   "nome": "Castello di Forni di Sopra",
+   "comune": "Forni di Sopra",
+   "x": 137492.8,
+   "z": 48059.3,
+   "peso": 0,
+   "id": "Q113383514"
+  },
+  {
+   "nome": "Castello di Forni di Sotto",
+   "comune": "Forni di Sotto",
+   "x": 143166.2,
+   "z": 49797.8,
+   "peso": 0,
+   "id": "Q113383515"
+  },
+  {
+   "nome": "Castello San Pietro in Tuba",
+   "comune": "Limana",
+   "x": 108499.5,
+   "z": 85195.3,
+   "peso": 0,
+   "id": "Q113386427"
+  },
+  {
+   "nome": "Castello di Bivai",
+   "comune": "Cesiomaggiore",
+   "x": 92914.6,
+   "z": 86465.5,
+   "peso": 0,
+   "id": "Q113386121"
+  },
+  {
+   "nome": "Castello di Cortesano",
+   "comune": "Lavis",
+   "x": 25343.9,
+   "z": 80325.5,
+   "peso": 0,
+   "id": "Q113457544"
+  },
+  {
+   "nome": "Castello di Mechel",
+   "comune": "Cles",
+   "x": 16700.5,
+   "z": 55196.7,
+   "peso": 0,
+   "id": "Q141875951"
+  },
+  {
+   "nome": "Castello di Mollaro",
+   "comune": "Predaia",
+   "x": 21047.7,
+   "z": 61643.2,
+   "peso": 0,
+   "id": "Q67772539"
+  },
+  {
+   "nome": "Castello di Montereale",
+   "comune": "Montereale Valcellina",
+   "x": 143179.1,
+   "z": 75298.5,
+   "peso": 0,
+   "id": "Q113381367"
+  },
+  {
+   "nome": "Castello di Montevaccino",
+   "comune": "Civezzano",
+   "x": 25954.1,
+   "z": 82212.2,
+   "peso": 0,
+   "id": "Q67772470"
+  },
+  {
+   "nome": "Castello di Roccabruna",
+   "comune": "Fornace",
+   "x": 31822.7,
+   "z": 83714.3,
+   "peso": 0,
+   "id": "Q113454505"
+  },
+  {
+   "nome": "Castello di Schener",
+   "comune": "Sovramonte",
+   "x": 74519.7,
+   "z": 85744.9,
+   "peso": 0,
+   "id": "Q113386433"
+  },
+  {
+   "nome": "Castello di Strigno",
+   "comune": "Castel Ivano",
+   "x": 55821.5,
+   "z": 86828.7,
+   "peso": 0,
+   "id": "Q113454303"
+  },
+  {
+   "nome": "Castello medioevale di Aviano",
+   "comune": "Budoia",
+   "x": 135934.7,
+   "z": 88677.8,
+   "peso": 0,
+   "id": "Q71827006"
+  },
+  {
+   "nome": "Doss del Guardian",
+   "comune": "Vignola-Falesina",
+   "x": 35041.2,
+   "z": 90234.1,
+   "peso": 0,
+   "id": "Q113454413"
+  }
+ ],
+ "citta": [
+  {
+   "nome": "Trento",
+   "x": 24064.6,
+   "z": 86787.6,
+   "abitanti": 119820.0,
+   "id": "Q3376"
+  },
+  {
+   "nome": "Bolzano",
+   "x": 42741.7,
+   "z": 38954.3,
+   "abitanti": 107189.0,
+   "id": "Q6526"
+  },
+  {
+   "nome": "Merano",
+   "x": 27893.6,
+   "z": 19798.1,
+   "abitanti": 41833.0,
+   "id": "Q131605"
+  },
+  {
+   "nome": "Belluno",
+   "x": 109040.6,
+   "z": 78660.4,
+   "abitanti": 35456.0,
+   "id": "Q6558"
+  }
+ ],
+ "villaggi": [
+  {
+   "nome": "Bressanone",
+   "x": 66043.1,
+   "z": 14751.4,
+   "abitanti": 23506.0,
+   "id": "Q185541"
+  },
+  {
+   "nome": "Pergine Valsugana",
+   "x": 33091.2,
+   "z": 86855.7,
+   "abitanti": 21627.0,
+   "id": "Q298424"
+  },
+  {
+   "nome": "Laives",
+   "x": 41159.1,
+   "z": 47315.7,
+   "abitanti": 18834.0,
+   "id": "Q244607"
+  },
+  {
+   "nome": "Brunico",
+   "x": 87448.4,
+   "z": 5869.7,
+   "abitanti": 17258.0,
+   "id": "Q256765"
+  },
+  {
+   "nome": "Appiano sulla Strada del Vino",
+   "x": 35361.9,
+   "z": 43666.2,
+   "abitanti": 15087.0,
+   "id": "Q252343"
+  },
+  {
+   "nome": "Borgo Valbelluna",
+   "x": 98569.8,
+   "z": 87471.9,
+   "abitanti": 13636.0,
+   "id": "Q61162252"
+  },
+  {
+   "nome": "Lana",
+   "x": 26731.8,
+   "z": 25740.5,
+   "abitanti": 12734.0,
+   "id": "Q420235"
+  },
+  {
+   "nome": "Maniago",
+   "x": 147725.2,
+   "z": 75451.9,
+   "abitanti": 11472.0,
+   "id": "Q53174"
+  },
+  {
+   "nome": "Sedico",
+   "x": 100122.6,
+   "z": 81389.3,
+   "abitanti": 10145.0,
+   "id": "Q40316"
+  },
+  {
+   "nome": "Lavis",
+   "x": 23790.7,
+   "z": 78743.6,
+   "abitanti": 9212.0,
+   "id": "Q291902"
+  },
+  {
+   "nome": "Aviano",
+   "x": 137540.8,
+   "z": 86680.6,
+   "abitanti": 8925.0,
+   "id": "Q53151"
+  },
+  {
+   "nome": "Renon",
+   "x": 50609.7,
+   "z": 34291.4,
+   "abitanti": 8392.0,
+   "id": "Q474441"
+  },
+  {
+   "nome": "Caldaro sulla Strada del Vino",
+   "x": 34343.7,
+   "z": 48336.6,
+   "abitanti": 8319.0,
+   "id": "Q278942"
+  },
+  {
+   "nome": "Ponte nelle Alpi",
+   "x": 113920.3,
+   "z": 73943.9,
+   "abitanti": 7864.0,
+   "id": "Q41013"
+  },
+  {
+   "nome": "Mezzolombardo",
+   "x": 22738.7,
+   "z": 70874.2,
+   "abitanti": 7841.0,
+   "id": "Q295602"
+  },
+  {
+   "nome": "Cles",
+   "x": 17928.8,
+   "z": 53384.3,
+   "abitanti": 7518.0,
+   "id": "Q268459"
+  },
+  {
+   "nome": "Borgo Valsugana",
+   "x": 49847.1,
+   "z": 88799.5,
+   "abitanti": 7282.0,
+   "id": "Q246524"
+  },
+  {
+   "nome": "Sarentino",
+   "x": 42968.5,
+   "z": 22850.3,
+   "abitanti": 7282.0,
+   "id": "Q256173"
+  },
+  {
+   "nome": "Castelrotto",
+   "x": 58492.4,
+   "z": 31266.3,
+   "abitanti": 7105.0,
+   "id": "Q377319"
+  },
+  {
+   "nome": "Predaia",
+   "x": 21493.6,
+   "z": 60612.1,
+   "abitanti": 7073.0,
+   "id": "Q18483407"
+  },
+  {
+   "nome": "Santa Giustina",
+   "x": 95747.2,
+   "z": 85049.6,
+   "abitanti": 6625.0,
+   "id": "Q41023"
+  },
+  {
+   "nome": "Alpago",
+   "x": 119633.1,
+   "z": 80207.8,
+   "abitanti": 6562.0,
+   "id": "Q23018530"
+  },
+  {
+   "nome": "Naturno",
+   "x": 15993.9,
+   "z": 21880.0,
+   "abitanti": 6139.0,
+   "id": "Q263900"
+  },
+  {
+   "nome": "Egna",
+   "x": 36365.2,
+   "z": 58964.6,
+   "abitanti": 5508.0,
+   "id": "Q380287"
+  },
+  {
+   "nome": "Mezzocorona",
+   "x": 24202.8,
+   "z": 70114.5,
+   "abitanti": 5462.0,
+   "id": "Q295562"
+  },
+  {
+   "nome": "Limana",
+   "x": 106573.8,
+   "z": 83212.2,
+   "abitanti": 5445.0,
+   "id": "Q40323"
+  },
+  {
+   "nome": "Cortina d'Ampezzo",
+   "x": 102795.4,
+   "z": 34505.4,
+   "abitanti": 5370.0,
+   "id": "Q41158"
+  },
+  {
+   "nome": "Baselga di Piné",
+   "x": 34012.2,
+   "z": 79848.1,
+   "abitanti": 5347.0,
+   "id": "Q244005"
+  },
+  {
+   "nome": "Laces",
+   "x": 4878.3,
+   "z": 25379.0,
+   "abitanti": 5297.0,
+   "id": "Q419816"
+  },
+  {
+   "nome": "Vallelaghi",
+   "x": 13748.7,
+   "z": 86693.6,
+   "abitanti": 5243.0,
+   "id": "Q21970602"
+  },
+  {
+   "nome": "Chiusa",
+   "x": 59024.6,
+   "z": 23254.9,
+   "abitanti": 5222.0,
+   "id": "Q378095"
+  },
+  {
+   "nome": "Varna",
+   "x": 64267.8,
+   "z": 12098.7,
+   "abitanti": 5120.0,
+   "id": "Q504684"
+  },
+  {
+   "nome": "Lagundo",
+   "x": 25123.9,
+   "z": 18334.6,
+   "abitanti": 5057.0,
+   "id": "Q419942"
+  },
+  {
+   "nome": "Terlano",
+   "x": 34619.9,
+   "z": 35438.6,
+   "abitanti": 5048.0,
+   "id": "Q494814"
+  },
+  {
+   "nome": "Primiero San Martino di Castrozza",
+   "x": 79231.4,
+   "z": 74721.8,
+   "abitanti": 4954.0,
+   "id": "Q21913138"
+  },
+  {
+   "nome": "Longarone",
+   "x": 115472.4,
+   "z": 64633.4,
+   "abitanti": 4951.0,
+   "id": "Q40161"
+  },
+  {
+   "nome": "Ortisei",
+   "x": 67114.9,
+   "z": 30465.0,
+   "abitanti": 4712.0,
+   "id": "Q255568"
+  },
+  {
+   "nome": "Ville d'Anaunia",
+   "x": 19160.4,
+   "z": 58954.1,
+   "abitanti": 4646.0,
+   "id": "Q21970604"
+  },
+  {
+   "nome": "Predazzo",
+   "x": 61521.5,
+   "z": 59194.7,
+   "abitanti": 4479.0,
+   "id": "Q300010"
+  },
+  {
+   "nome": "San Quirino",
+   "x": 144941.9,
+   "z": 90220.2,
+   "abitanti": 4347.0,
+   "id": "Q53193"
+  },
+  {
+   "nome": "Pedavena",
+   "x": 83386.8,
+   "z": 90697.7,
+   "abitanti": 4316.0,
+   "id": "Q40806"
+  },
+  {
+   "nome": "Civezzano",
+   "x": 29119.0,
+   "z": 83105.7,
+   "abitanti": 4185.0,
+   "id": "Q268345"
+  },
+  {
+   "nome": "Montereale Valcellina",
+   "x": 143863.7,
+   "z": 75496.4,
+   "abitanti": 4167.0,
+   "id": "Q53177"
+  },
+  {
+   "nome": "Nova Ponente",
+   "x": 48104.7,
+   "z": 48331.5,
+   "abitanti": 4159.0,
+   "id": "Q433365"
+  },
+  {
+   "nome": "Agordo",
+   "x": 94995.0,
+   "z": 63005.6,
+   "abitanti": 4060.0,
+   "id": "Q39899"
+  },
+  {
+   "nome": "Cavalese",
+   "x": 50770.2,
+   "z": 62002.2,
+   "abitanti": 4053.0,
+   "id": "Q265227"
+  },
+  {
+   "nome": "San Michele all'Adige",
+   "x": 25566.0,
+   "z": 72667.6,
+   "abitanti": 4037.0,
+   "id": "Q301866"
+  },
+  {
+   "nome": "Parcines",
+   "x": 21334.4,
+   "z": 18154.3,
+   "abitanti": 3999.0,
+   "id": "Q266982"
+  },
+  {
+   "nome": "San Lorenzo di Sebato",
+   "x": 84779.9,
+   "z": 7312.6,
+   "abitanti": 3989.0,
+   "id": "Q504178"
+  },
+  {
+   "nome": "Cesiomaggiore",
+   "x": 91113.9,
+   "z": 85124.7,
+   "abitanti": 3934.0,
+   "id": "Q40033"
+  },
+  {
+   "nome": "Ora",
+   "x": 38240.8,
+   "z": 55741.4,
+   "abitanti": 3916.0,
+   "id": "Q433413"
+  },
+  {
+   "nome": "Salorno sulla Strada del Vino",
+   "x": 31593.6,
+   "z": 67670.3,
+   "abitanti": 3851.0,
+   "id": "Q258810"
+  },
+  {
+   "nome": "Fiè allo Sciliar",
+   "x": 54110.2,
+   "z": 36819.0,
+   "abitanti": 3759.0,
+   "id": "Q381366"
+  },
+  {
+   "nome": "San Leonardo in Passiria",
+   "x": 34712.1,
+   "z": 4023.7,
+   "abitanti": 3695.0,
+   "id": "Q504149"
+  },
+  {
+   "nome": "San Giovanni di Fassa",
+   "x": 68220.5,
+   "z": 46578.7,
+   "abitanti": 3634.0,
+   "id": "Q44834809"
+  },
+  {
+   "nome": "Pieve di Cadore",
+   "x": 121140.5,
+   "z": 46580.0,
+   "abitanti": 3606.0,
+   "id": "Q41065"
+  },
+  {
+   "nome": "Badia",
+   "x": 84077.0,
+   "z": 26581.9,
+   "abitanti": 3589.0,
+   "id": "Q333816"
+  },
+  {
+   "nome": "Novella",
+   "x": 19884.7,
+   "z": 50672.8,
+   "abitanti": 3585.0,
+   "id": "Q80522975"
+  },
+  {
+   "nome": "Naz-Sciaves",
+   "x": 66668.0,
+   "z": 8863.6,
+   "abitanti": 3526.0,
+   "id": "Q259455"
+  },
+  {
+   "nome": "Dobbiaco",
+   "x": 109338.7,
+   "z": 12561.7,
+   "abitanti": 3488.0,
+   "id": "Q380189"
+  },
+  {
+   "nome": "Cornedo all’Isarco",
+   "x": 46852.7,
+   "z": 39886.3,
+   "abitanti": 3465.0,
+   "id": "Q377980"
+  },
+  {
+   "nome": "Vandoies",
+   "x": 70862.2,
+   "z": 3792.2,
+   "abitanti": 3387.0,
+   "id": "Q282382"
+  },
+  {
+   "nome": "Termeno sulla Strada del Vino",
+   "x": 33988.4,
+   "z": 56310.1,
+   "abitanti": 3366.0,
+   "id": "Q499114"
+  },
+  {
+   "nome": "Castel Ivano",
+   "x": 55546.7,
+   "z": 87001.7,
+   "abitanti": 3328.0,
+   "id": "Q21970572"
+  },
+  {
+   "nome": "San Martino in Passiria",
+   "x": 33138.3,
+   "z": 7120.7,
+   "abitanti": 3327.0,
+   "id": "Q504216"
+  },
+  {
+   "nome": "San Candido",
+   "x": 113535.6,
+   "z": 12820.1,
+   "abitanti": 3322.0,
+   "id": "Q474782"
+  },
+  {
+   "nome": "Vandoies",
+   "x": 70862.2,
+   "z": 3792.2,
+   "abitanti": 3317.0,
+   "id": "Q282382"
+  },
+  {
+   "nome": "Valdaora",
+   "x": 94511.9,
+   "z": 9764.6,
+   "abitanti": 3316.0,
+   "id": "Q493802"
+  },
+  {
+   "nome": "Rio di Pusteria",
+   "x": 66741.5,
+   "z": 5926.2,
+   "abitanti": 3313.0,
+   "id": "Q474670"
+  },
+  {
+   "nome": "Gais",
+   "x": 88159.2,
+   "z": 1780.7,
+   "abitanti": 3305.0,
+   "id": "Q419157"
+  },
+  {
+   "nome": "Marebbe",
+   "x": 86949.0,
+   "z": 16808.2,
+   "abitanti": 3238.0,
+   "id": "Q427253"
+  },
+  {
+   "nome": "Falzes",
+   "x": 83319.6,
+   "z": 4143.6,
+   "abitanti": 3204.0,
+   "id": "Q380334"
+  },
+  {
+   "nome": "Sospirolo",
+   "x": 98827.1,
+   "z": 79541.9,
+   "abitanti": 3122.0,
+   "id": "Q40798"
+  },
+  {
+   "nome": "Velturno",
+   "x": 61461.1,
+   "z": 20146.4,
+   "abitanti": 3105.0,
+   "id": "Q499695"
+  },
+  {
+   "nome": "Chienes",
+   "x": 80027.8,
+   "z": 4436.2,
+   "abitanti": 3089.0,
+   "id": "Q377751"
+  },
+  {
+   "nome": "Polcenigo",
+   "x": 131127.1,
+   "z": 90447.8,
+   "abitanti": 3088.0,
+   "id": "Q53181"
+  },
+  {
+   "nome": "Terre d'Adige",
+   "x": 22640.6,
+   "z": 77333.2,
+   "abitanti": 3088.0,
+   "id": "Q59417360"
+  },
+  {
+   "nome": "Scena",
+   "x": 29987.7,
+   "z": 17536.1,
+   "abitanti": 3086.0,
+   "id": "Q504293"
+  },
+  {
+   "nome": "Comano Terme",
+   "x": 4596.3,
+   "z": 87743.2,
+   "abitanti": 3083.0,
+   "id": "Q268913"
+  },
+  {
+   "nome": "San Genesio Atesino",
+   "x": 40968.8,
+   "z": 34840.2,
+   "abitanti": 3046.0,
+   "id": "Q474811"
+  },
+  {
+   "nome": "San Genesio Atesino",
+   "x": 40968.8,
+   "z": 34840.2,
+   "abitanti": 3045.0,
+   "id": "Q474811"
+  },
+  {
+   "nome": "Madruzzo",
+   "x": 13613.3,
+   "z": 89581.8,
+   "abitanti": 3033.0,
+   "id": "Q21970583"
+  },
+  {
+   "nome": "San Genesio Atesino",
+   "x": 40968.8,
+   "z": 34840.2,
+   "abitanti": 3027.0,
+   "id": "Q474811"
+  },
+  {
+   "nome": "Roncegno Terme",
+   "x": 46751.8,
+   "z": 88693.5,
+   "abitanti": 3017.0,
+   "id": "Q300962"
+  },
+  {
+   "nome": "Tesero",
+   "x": 54682.7,
+   "z": 62213.6,
+   "abitanti": 2994.0,
+   "id": "Q327161"
+  },
+  {
+   "nome": "Auronzo di Cadore",
+   "x": 126232.2,
+   "z": 32927.0,
+   "abitanti": 2968.0,
+   "id": "Q40153"
+  },
+  {
+   "nome": "Ultimo",
+   "x": 15884.8,
+   "z": 33140.9,
+   "abitanti": 2926.0,
+   "id": "Q494050"
+  },
+  {
+   "nome": "Marlengo",
+   "x": 26435.9,
+   "z": 21334.4,
+   "abitanti": 2911.0,
+   "id": "Q427354"
+  },
+  {
+   "nome": "Monguelfo-Tesido",
+   "x": 100162.7,
+   "z": 10220.0,
+   "abitanti": 2894.0,
+   "id": "Q431389"
+  },
+  {
+   "nome": "Laion",
+   "x": 58855.7,
+   "z": 26666.7,
+   "abitanti": 2889.0,
+   "id": "Q420006"
+  },
+  {
+   "nome": "Bronzolo",
+   "x": 39974.2,
+   "z": 49349.8,
+   "abitanti": 2820.0,
+   "id": "Q376275"
+  },
+  {
+   "nome": "Val di Zoldo",
+   "x": 106405.9,
+   "z": 55567.9,
+   "abitanti": 2681.0,
+   "id": "Q23018535"
+  },
+  {
+   "nome": "Ville di Fiemme",
+   "x": 49791.7,
+   "z": 60932.3,
+   "abitanti": 2639.0,
+   "id": "Q80523200"
+  },
+  {
+   "nome": "Borgo d'Anaunia",
+   "x": 25996.1,
+   "z": 45429.9,
+   "abitanti": 2622.0,
+   "id": "Q80522716"
+  },
+  {
+   "nome": "Selva di Val Gardena",
+   "x": 73893.0,
+   "z": 32632.9,
+   "abitanti": 2618.0,
+   "id": "Q499129"
+  },
+  {
+   "nome": "Lamon",
+   "x": 73065.2,
+   "z": 88850.6,
+   "abitanti": 2579.0,
+   "id": "Q40941"
+  },
+  {
+   "nome": "Budoia",
+   "x": 133690.0,
+   "z": 88571.3,
+   "abitanti": 2569.0,
+   "id": "Q53155"
+  },
+  {
+   "nome": "Funes",
+   "x": 67831.9,
+   "z": 22945.1,
+   "abitanti": 2557.0,
+   "id": "Q261187"
+  },
+  {
+   "nome": "Moena",
+   "x": 66102.5,
+   "z": 52515.9,
+   "abitanti": 2539.0,
+   "id": "Q60050"
+  },
+  {
+   "nome": "Giovo",
+   "x": 26936.1,
+   "z": 76898.9,
+   "abitanti": 2527.0,
+   "id": "Q288775"
+  },
+  {
+   "nome": "Tirolo",
+   "x": 27514.8,
+   "z": 17399.8,
+   "abitanti": 2509.0,
+   "id": "Q504179"
+  },
+  {
+   "nome": "Castelbello-Ciardes",
+   "x": 8125.8,
+   "z": 24197.1,
+   "abitanti": 2418.0,
+   "id": "Q377177"
+  },
+  {
+   "nome": "Cembra Lisignago",
+   "x": 31892.8,
+   "z": 73878.8,
+   "abitanti": 2368.0,
+   "id": "Q21994006"
+  },
+  {
+   "nome": "Valle di Casies",
+   "x": 109623.6,
+   "z": 4044.9,
+   "abitanti": 2358.0,
+   "id": "Q504650"
+  },
+  {
+   "nome": "Castello-Molina di Fiemme",
+   "x": 47419.8,
+   "z": 64103.5,
+   "abitanti": 2344.0,
+   "id": "Q177170"
+  },
+  {
+   "nome": "Malé",
+   "x": 8614.9,
+   "z": 54741.3,
+   "abitanti": 2289.0,
+   "id": "Q295126"
+  },
+  {
+   "nome": "Cortaccia sulla Strada del Vino",
+   "x": 32550.6,
+   "z": 59357.2,
+   "abitanti": 2267.0,
+   "id": "Q264549"
+  },
+  {
+   "nome": "Santo Stefano di Cadore",
+   "x": 134361.9,
+   "z": 32098.7,
+   "abitanti": 2266.0,
+   "id": "Q40790"
+  },
+  {
+   "nome": "Domegge di Cadore",
+   "x": 124227.1,
+   "z": 43035.4,
+   "abitanti": 2224.0,
+   "id": "Q40145"
+  },
+  {
+   "nome": "Tesimo",
+   "x": 28574.5,
+   "z": 31549.2,
+   "abitanti": 2137.0,
+   "id": "Q504459"
+  },
+  {
+   "nome": "Nalles",
+   "x": 31251.6,
+   "z": 33838.2,
+   "abitanti": 2121.0,
+   "id": "Q433114"
+  },
+  {
+   "nome": "Nova Levante",
+   "x": 56857.1,
+   "z": 46558.5,
+   "abitanti": 2112.0,
+   "id": "Q433287"
+  },
+  {
+   "nome": "Dimaro Folgarida",
+   "x": 5645.8,
+   "z": 57784.7,
+   "abitanti": 2110.0,
+   "id": "Q21965022"
+  },
+  {
+   "nome": "Postal",
+   "x": 30437.2,
+   "z": 26706.8,
+   "abitanti": 2070.0,
+   "id": "Q474165"
+  },
+  {
+   "nome": "Santa Cristina Valgardena",
+   "x": 70436.9,
+   "z": 32262.3,
+   "abitanti": 2054.0,
+   "id": "Q504253"
+  },
+  {
+   "nome": "Comelico Superiore",
+   "x": 131853.7,
+   "z": 28688.5,
+   "abitanti": 2039.0,
+   "id": "Q40141"
+  },
+  {
+   "nome": "Moso in Passiria",
+   "x": 28635.5,
+   "z": 1763.2,
+   "abitanti": 2031.0,
+   "id": "Q433066"
+  },
+  {
+   "nome": "Telve",
+   "x": 52433.7,
+   "z": 86957.0,
+   "abitanti": 1946.0,
+   "id": "Q326883"
+  },
+  {
+   "nome": "San Vito di Cadore",
+   "x": 108089.7,
+   "z": 43301.6,
+   "abitanti": 1921.0,
+   "id": "Q41024"
+  },
+  {
+   "nome": "Canazei",
+   "x": 74698.6,
+   "z": 41400.3,
+   "abitanti": 1890.0,
+   "id": "Q258031"
+  },
+  {
+   "nome": "Villandro",
+   "x": 56950.9,
+   "z": 24214.1,
+   "abitanti": 1869.0,
+   "id": "Q504736"
+  },
+  {
+   "nome": "Terento",
+   "x": 75077.5,
+   "z": 2279.6,
+   "abitanti": 1847.0,
+   "id": "Q499667"
+  },
+  {
+   "nome": "Valle di Cadore",
+   "x": 117820.2,
+   "z": 47866.3,
+   "abitanti": 1826.0,
+   "id": "Q39717"
+  },
+  {
+   "nome": "Calalzo di Cadore",
+   "x": 121516.3,
+   "z": 44575.5,
+   "abitanti": 1810.0,
+   "id": "Q41021"
+  },
+  {
+   "nome": "Barbiano",
+   "x": 55428.7,
+   "z": 27383.4,
+   "abitanti": 1809.0,
+   "id": "Q375322"
+  },
+  {
+   "nome": "San Martino in Badia",
+   "x": 84436.8,
+   "z": 18592.9,
+   "abitanti": 1802.0,
+   "id": "Q494793"
+  },
+  {
+   "nome": "Gargazzone",
+   "x": 31139.4,
+   "z": 29246.8,
+   "abitanti": 1794.0,
+   "id": "Q419249"
+  },
+  {
+   "nome": "Montagna sulla Strada del Vino",
+   "x": 38445.3,
+   "z": 57581.2,
+   "abitanti": 1790.0,
+   "id": "Q432997"
+  },
+  {
+   "nome": "Perca",
+   "x": 90833.1,
+   "z": 6093.2,
+   "abitanti": 1786.0,
+   "id": "Q427475"
+  },
+  {
+   "nome": "Sesto",
+   "x": 119015.7,
+   "z": 16131.9,
+   "abitanti": 1784.0,
+   "id": "Q256337"
+  },
+  {
+   "nome": "Ziano di Fiemme",
+   "x": 58530.0,
+   "z": 62546.7,
+   "abitanti": 1744.0,
+   "id": "Q198320"
+  },
+  {
+   "nome": "Falcade",
+   "x": 82494.6,
+   "z": 54561.7,
+   "abitanti": 1739.0,
+   "id": "Q39784"
+  },
+  {
+   "nome": "Meltina",
+   "x": 35235.3,
+   "z": 29096.1,
+   "abitanti": 1723.0,
+   "id": "Q428018"
+  },
+  {
+   "nome": "Taibon Agordino",
+   "x": 93618.9,
+   "z": 61033.8,
+   "abitanti": 1691.0,
+   "id": "Q41017"
+  },
+  {
+   "nome": "Meltina",
+   "x": 35235.3,
+   "z": 29096.1,
+   "abitanti": 1679.0,
+   "id": "Q428018"
+  },
+  {
+   "nome": "Meltina",
+   "x": 35235.3,
+   "z": 29096.1,
+   "abitanti": 1676.0,
+   "id": "Q428018"
+  },
+  {
+   "nome": "Meltina",
+   "x": 35235.3,
+   "z": 29096.1,
+   "abitanti": 1661.0,
+   "id": "Q428018"
+  },
+  {
+   "nome": "Roveré della Luna",
+   "x": 28089.2,
+   "z": 66440.1,
+   "abitanti": 1660.0,
+   "id": "Q301246"
+  },
+  {
+   "nome": "Cermes",
+   "x": 26878.9,
+   "z": 23673.9,
+   "abitanti": 1654.0,
+   "id": "Q377608"
+  },
+  {
+   "nome": "Altavalle",
+   "x": 33179.5,
+   "z": 73887.8,
+   "abitanti": 1649.0,
+   "id": "Q21993934"
+  },
+  {
+   "nome": "Villabassa",
+   "x": 105126.4,
+   "z": 12309.0,
+   "abitanti": 1614.0,
+   "id": "Q504724"
+  },
+  {
+   "nome": "Aldino",
+   "x": 42296.3,
+   "z": 53563.9,
+   "abitanti": 1605.0,
+   "id": "Q373680"
+  },
+  {
+   "nome": "Vajont",
+   "x": 146169.7,
+   "z": 77645.3,
+   "abitanti": 1592.0,
+   "id": "Q53202"
+  },
+  {
+   "nome": "Mezzano",
+   "x": 77607.9,
+   "z": 77298.2,
+   "abitanti": 1583.0,
+   "id": "Q295486"
+  },
+  {
+   "nome": "San Gregorio nelle Alpi",
+   "x": 94975.3,
+   "z": 83260.8,
+   "abitanti": 1579.0,
+   "id": "Q40408"
+  },
+  {
+   "nome": "Luson",
+   "x": 73936.6,
+   "z": 11432.3,
+   "abitanti": 1577.0,
+   "id": "Q420503"
+  },
+  {
+   "nome": "San Lorenzo Dorsino",
+   "x": 8049.3,
+   "z": 85429.9,
+   "abitanti": 1569.0,
+   "id": "Q18601851"
+  },
+  {
+   "nome": "San Pancrazio",
+   "x": 22222.3,
+   "z": 28982.9,
+   "abitanti": 1555.0,
+   "id": "Q504234"
+  },
+  {
+   "nome": "Albiano",
+   "x": 30579.1,
+   "z": 77574.8,
+   "abitanti": 1548.0,
+   "id": "Q243678"
+  },
+  {
+   "nome": "Romeno",
+   "x": 24372.1,
+   "z": 49735.7,
+   "abitanti": 1548.0,
+   "id": "Q300957"
+  },
+  {
+   "nome": "Campodenno",
+   "x": 17807.4,
+   "z": 66352.6,
+   "abitanti": 1516.0,
+   "id": "Q257880"
+  },
+  {
+   "nome": "Bedollo",
+   "x": 38315.6,
+   "z": 75773.3,
+   "abitanti": 1511.0,
+   "id": "Q244037"
+  },
+  {
+   "nome": "Canal San Bovo",
+   "x": 71802.9,
+   "z": 77024.6,
+   "abitanti": 1463.0,
+   "id": "Q257947"
+  },
+  {
+   "nome": "Corvara in Badia",
+   "x": 82595.2,
+   "z": 33314.9,
+   "abitanti": 1442.0,
+   "id": "Q380043"
+  },
+  {
+   "nome": "La Valle",
+   "x": 86429.5,
+   "z": 21287.1,
+   "abitanti": 1438.0,
+   "id": "Q419733"
+  },
+  {
+   "nome": "Segonzano",
+   "x": 35753.1,
+   "z": 73904.8,
+   "abitanti": 1412.0,
+   "id": "Q304120"
+  },
+  {
+   "nome": "Contà",
+   "x": 17347.2,
+   "z": 60996.8,
+   "abitanti": 1412.0,
+   "id": "Q21994003"
+  },
+  {
+   "nome": "San Pietro di Cadore",
+   "x": 137173.7,
+   "z": 30649.4,
+   "abitanti": 1408.0,
+   "id": "Q41018"
+  },
+  {
+   "nome": "Rifiano",
+   "x": 29607.5,
+   "z": 16022.0,
+   "abitanti": 1406.0,
+   "id": "Q474654"
+  },
+  {
+   "nome": "Scurelle",
+   "x": 54227.8,
+   "z": 87136.3,
+   "abitanti": 1404.0,
+   "id": "Q303941"
+  },
+  {
+   "nome": "Rabbi",
+   "x": 3864.7,
+   "z": 49530.5,
+   "abitanti": 1376.0,
+   "id": "Q300313"
+  },
+  {
+   "nome": "Fornace",
+   "x": 31134.0,
+   "z": 81130.3,
+   "abitanti": 1367.0,
+   "id": "Q288151"
+  },
+  {
+   "nome": "Ton",
+   "x": 21679.2,
+   "z": 64534.9,
+   "abitanti": 1331.0,
+   "id": "Q327236"
+  },
+  {
+   "nome": "Magrè sulla Strada del Vino",
+   "x": 31513.2,
+   "z": 62251.3,
+   "abitanti": 1315.0,
+   "id": "Q420734"
+  },
+  {
+   "nome": "Vigo di Cadore",
+   "x": 128550.7,
+   "z": 38544.4,
+   "abitanti": 1302.0,
+   "id": "Q39744"
+  },
+  {
+   "nome": "Sappada",
+   "x": 144406.3,
+   "z": 31146.8,
+   "abitanti": 1299.0,
+   "id": "Q40216"
+  },
+  {
+   "nome": "Sovramonte",
+   "x": 75644.8,
+   "z": 86998.3,
+   "abitanti": 1293.0,
+   "id": "Q40192"
+  },
+  {
+   "nome": "Rodengo",
+   "x": 68554.0,
+   "z": 7987.2,
+   "abitanti": 1290.0,
+   "id": "Q474724"
+  },
+  {
+   "nome": "Denno",
+   "x": 19126.5,
+   "z": 62659.3,
+   "abitanti": 1285.0,
+   "id": "Q270602"
+  },
+  {
+   "nome": "Spormaggiore",
+   "x": 19058.8,
+   "z": 70069.7,
+   "abitanti": 1277.0,
+   "id": "Q306731"
+  },
+  {
+   "nome": "Denno",
+   "x": 19126.5,
+   "z": 62659.3,
+   "abitanti": 1264.0,
+   "id": "Q270602"
+  },
+  {
+   "nome": "Chies d'Alpago",
+   "x": 122688.7,
+   "z": 75846.4,
+   "abitanti": 1253.0,
+   "id": "Q40859"
+  },
+  {
+   "nome": "Tambre",
+   "x": 124586.1,
+   "z": 79387.9,
+   "abitanti": 1247.0,
+   "id": "Q40149"
+  },
+  {
+   "nome": "Senales",
+   "x": 8897.2,
+   "z": 15730.7,
+   "abitanti": 1244.0,
+   "id": "Q499688"
+  },
+  {
+   "nome": "Denno",
+   "x": 19126.5,
+   "z": 62659.3,
+   "abitanti": 1243.0,
+   "id": "Q270602"
+  },
+  {
+   "nome": "Andalo",
+   "x": 15489.8,
+   "z": 75594.3,
+   "abitanti": 1237.0,
+   "id": "Q243857"
+  },
+  {
+   "nome": "Lozzo di Cadore",
+   "x": 126318.0,
+   "z": 40328.3,
+   "abitanti": 1218.0,
+   "id": "Q39780"
+  },
+  {
+   "nome": "Livinallongo del Col di Lana",
+   "x": 88765.5,
+   "z": 40862.7,
+   "abitanti": 1218.0,
+   "id": "Q40155"
+  },
+  {
+   "nome": "Cencenighe Agordino",
+   "x": 90353.6,
+   "z": 56151.9,
+   "abitanti": 1202.0,
+   "id": "Q40914"
+  },
+  {
+   "nome": "Stenico",
+   "x": 3411.1,
+   "z": 88434.8,
+   "abitanti": 1183.0,
+   "id": "Q323892"
+  },
+  {
+   "nome": "Castello Tesino",
+   "x": 64036.8,
+   "z": 87348.3,
+   "abitanti": 1181.0,
+   "id": "Q264885"
+  },
+  {
+   "nome": "Sant'Orsola Terme",
+   "x": 38282.4,
+   "z": 81331.0,
+   "abitanti": 1166.0,
+   "id": "Q301950"
+  },
+  {
+   "nome": "Fortezza",
+   "x": 62588.0,
+   "z": 6930.5,
+   "abitanti": 1159.0,
+   "id": "Q381499"
+  },
+  {
+   "nome": "Cavareno",
+   "x": 26025.8,
+   "z": 48814.2,
+   "abitanti": 1150.0,
+   "id": "Q265097"
+  },
+  {
+   "nome": "Imer",
+   "x": 76725.7,
+   "z": 77508.7,
+   "abitanti": 1129.0,
+   "id": "Q290510"
+  },
+  {
+   "nome": "Caldes",
+   "x": 11516.3,
+   "z": 53320.9,
+   "abitanti": 1123.0,
+   "id": "Q257221"
+  },
+  {
+   "nome": "Rocca Pietore",
+   "x": 90537.3,
+   "z": 46161.8,
+   "abitanti": 1110.0,
+   "id": "Q40985"
+  },
+  {
+   "nome": "Molveno",
+   "x": 12395.2,
+   "z": 78188.2,
+   "abitanti": 1105.0,
+   "id": "Q295782"
+  },
+  {
+   "nome": "Castelnuovo",
+   "x": 53269.4,
+   "z": 88599.1,
+   "abitanti": 1097.0,
+   "id": "Q265003"
+  },
+  {
+   "nome": "Vadena",
+   "x": 38870.7,
+   "z": 48283.4,
+   "abitanti": 1095.0,
+   "id": "Q499700"
+  },
+  {
+   "nome": "Trodena nel parco naturale",
+   "x": 42255.6,
+   "z": 58550.0,
+   "abitanti": 1070.0,
+   "id": "Q504524"
+  },
+  {
+   "nome": "Andriano",
+   "x": 33286.4,
+   "z": 36695.9,
+   "abitanti": 1058.0,
+   "id": "Q373802"
+  },
+  {
+   "nome": "Alleghe",
+   "x": 93951.6,
+   "z": 49179.1,
+   "abitanti": 1057.0,
+   "id": "Q39854"
+  },
+  {
+   "nome": "La Valle Agordina",
+   "x": 97427.3,
+   "z": 63099.7,
+   "abitanti": 1045.0,
+   "id": "Q40211"
+  },
+  {
+   "nome": "Tires",
+   "x": 55832.9,
+   "z": 42289.4,
+   "abitanti": 1042.0,
+   "id": "Q504491"
+  },
+  {
+   "nome": "Canale d'Agordo",
+   "x": 85731.4,
+   "z": 54321.5,
+   "abitanti": 1037.0,
+   "id": "Q40219"
+  },
+  {
+   "nome": "Commezzadura",
+   "x": 2472.8,
+   "z": 58778.5,
+   "abitanti": 1007.0,
+   "id": "Q269023"
+  },
+  {
+   "nome": "Verano",
+   "x": 32959.6,
+   "z": 26971.4,
+   "abitanti": 1005.0,
+   "id": "Q374771"
+  },
+  {
+   "nome": "Commezzadura",
+   "x": 2472.8,
+   "z": 58778.5,
+   "abitanti": 1004.0,
+   "id": "Q269023"
+  },
+  {
+   "nome": "Fai della Paganella",
+   "x": 20311.7,
+   "z": 73786.5,
+   "abitanti": 960.0,
+   "id": "Q286597"
+  },
+  {
+   "nome": "Lona-Lases",
+   "x": 31866.7,
+   "z": 77584.0,
+   "abitanti": 909.0,
+   "id": "Q200925"
+  },
+  {
+   "nome": "Sanzeno",
+   "x": 20493.8,
+   "z": 53407.8,
+   "abitanti": 904.0,
+   "id": "Q303226"
+  },
+  {
+   "nome": "Forni di Sopra",
+   "x": 137314.3,
+   "z": 47378.6,
+   "abitanti": 879.0,
+   "id": "Q53263"
+  },
+  {
+   "nome": "Claut",
+   "x": 132175.3,
+   "z": 64500.0,
+   "abitanti": 845.0,
+   "id": "Q53163"
+  },
+  {
+   "nome": "Avelengo",
+   "x": 32845.5,
+   "z": 22607.3,
+   "abitanti": 833.0,
+   "id": "Q374659"
+  },
+  {
+   "nome": "Panchià",
+   "x": 57042.1,
+   "z": 62604.3,
+   "abitanti": 829.0,
+   "id": "Q297577"
+  },
+  {
+   "nome": "Vodo di Cadore",
+   "x": 111123.8,
+   "z": 47657.9,
+   "abitanti": 816.0,
+   "id": "Q40180"
+  },
+  {
+   "nome": "Senale-San Felice",
+   "x": 25497.1,
+   "z": 39483.4,
+   "abitanti": 812.0,
+   "id": "Q493810"
+  },
+  {
+   "nome": "Sover",
+   "x": 39634.8,
+   "z": 70223.1,
+   "abitanti": 806.0,
+   "id": "Q305780"
+  },
+  {
+   "nome": "Ospedaletto",
+   "x": 57809.7,
+   "z": 89550.5,
+   "abitanti": 803.0,
+   "id": "Q296995"
+  },
+  {
+   "nome": "Ospedaletto",
+   "x": 57809.7,
+   "z": 89550.5,
+   "abitanti": 796.0,
+   "id": "Q296995"
+  },
+  {
+   "nome": "Rumo",
+   "x": 16718.8,
+   "z": 44925.9,
+   "abitanti": 793.0,
+   "id": "Q301492"
+  },
+  {
+   "nome": "Voltago Agordino",
+   "x": 90661.3,
+   "z": 65522.1,
+   "abitanti": 788.0,
+   "id": "Q39690"
+  },
+  {
+   "nome": "Borca di Cadore",
+   "x": 109168.2,
+   "z": 45801.6,
+   "abitanti": 788.0,
+   "id": "Q40801"
+  },
+  {
+   "nome": "Livo",
+   "x": 16681.8,
+   "z": 49666.9,
+   "abitanti": 776.0,
+   "id": "Q294810"
+  },
+  {
+   "nome": "Sarnonico",
+   "x": 26244.1,
+   "z": 47669.1,
+   "abitanti": 771.0,
+   "id": "Q303743"
+  },
+  {
+   "nome": "Plaus",
+   "x": 18856.4,
+   "z": 21163.7,
+   "abitanti": 770.0,
+   "id": "Q474118"
+  },
+  {
+   "nome": "Sporminore",
+   "x": 17790.1,
+   "z": 68205.2,
+   "abitanti": 735.0,
+   "id": "Q323857"
+  },
+  {
+   "nome": "Soraga di Fassa",
+   "x": 66787.7,
+   "z": 50393.3,
+   "abitanti": 716.0,
+   "id": "Q305698"
+  },
+  {
+   "nome": "Torcegno",
+   "x": 49854.7,
+   "z": 86947.0,
+   "abitanti": 702.0,
+   "id": "Q327341"
+  },
+  {
+   "nome": "Braies",
+   "x": 102360.9,
+   "z": 14273.1,
+   "abitanti": 699.0,
+   "id": "Q375618"
+  },
+  {
+   "nome": "Cortina sulla Strada del Vino",
+   "x": 32362.0,
+   "z": 64313.8,
+   "abitanti": 694.0,
+   "id": "Q380020"
+  },
+  {
+   "nome": "Croviana",
+   "x": 7983.3,
+   "z": 55723.2,
+   "abitanti": 678.0,
+   "id": "Q269923"
+  },
+  {
+   "nome": "Campitello di Fassa",
+   "x": 72429.2,
+   "z": 41479.0,
+   "abitanti": 666.0,
+   "id": "Q257783"
+  },
+  {
+   "nome": "Pieve Tesino",
+   "x": 62163.3,
+   "z": 86718.9,
+   "abitanti": 658.0,
+   "id": "Q298712"
+  },
+  {
+   "nome": "Terzolas",
+   "x": 9671.5,
+   "z": 53897.0,
+   "abitanti": 632.0,
+   "id": "Q327111"
+  },
+  {
+   "nome": "Telve di Sopra",
+   "x": 51144.2,
+   "z": 86952.1,
+   "abitanti": 623.0,
+   "id": "Q326913"
+  },
+  {
+   "nome": "Cavedago",
+   "x": 17738.2,
+   "z": 73763.0,
+   "abitanti": 619.0,
+   "id": "Q265159"
+  },
+  {
+   "nome": "Mazzin",
+   "x": 71519.8,
+   "z": 42151.4,
+   "abitanti": 615.0,
+   "id": "Q295297"
+  },
+  {
+   "nome": "Frisanco",
+   "x": 148945.2,
+   "z": 69878.7,
+   "abitanti": 605.0,
+   "id": "Q53173"
+  },
+  {
+   "nome": "Capriana",
+   "x": 40951.8,
+   "z": 64672.6,
+   "abitanti": 603.0,
+   "id": "Q258135"
+  },
+  {
+   "nome": "Rivamonte Agordino",
+   "x": 94191.4,
+   "z": 66157.6,
+   "abitanti": 591.0,
+   "id": "Q39876"
+  },
+  {
+   "nome": "San Tomaso Agordino",
+   "x": 91026.4,
+   "z": 51777.9,
+   "abitanti": 587.0,
+   "id": "Q39727"
+  },
+  {
+   "nome": "Amblar-Don",
+   "x": 26935.5,
+   "z": 49756.5,
+   "abitanti": 551.0,
+   "id": "Q21970561"
+  },
+  {
+   "nome": "Samone",
+   "x": 55490.9,
+   "z": 85310.9,
+   "abitanti": 535.0,
+   "id": "Q301724"
+  },
+  {
+   "nome": "Forni di Sotto",
+   "x": 143571.9,
+   "z": 49560.0,
+   "abitanti": 523.0,
+   "id": "Q53264"
+  },
+  {
+   "nome": "Lorenzago di Cadore",
+   "x": 127556.1,
+   "z": 40867.5,
+   "abitanti": 522.0,
+   "id": "Q40420"
+  },
+  {
+   "nome": "Carzano",
+   "x": 53244.4,
+   "z": 86488.2,
+   "abitanti": 520.0,
+   "id": "Q264716"
+  },
+  {
+   "nome": "Ronzone",
+   "x": 26871.2,
+   "z": 47191.1,
+   "abitanti": 518.0,
+   "id": "Q301067"
+  },
+  {
+   "nome": "Gosaldo",
+   "x": 89016.1,
+   "z": 69691.7,
+   "abitanti": 510.0,
+   "id": "Q40922"
+  },
+  {
+   "nome": "Selva di Cadore",
+   "x": 94939.6,
+   "z": 44201.6,
+   "abitanti": 498.0,
+   "id": "Q40793"
+  },
+  {
+   "nome": "Bieno",
+   "x": 57902.3,
+   "z": 85447.0,
+   "abitanti": 492.0,
+   "id": "Q244141"
+  },
+  {
+   "nome": "Valfloriana",
+   "x": 42226.7,
+   "z": 66532.2,
+   "abitanti": 473.0,
+   "id": "Q327609"
+  },
+  {
+   "nome": "Vallada Agordina",
+   "x": 86891.9,
+   "z": 52888.3,
+   "abitanti": 458.0,
+   "id": "Q39724"
+  },
+  {
+   "nome": "Fierozzo",
+   "x": 39691.7,
+   "z": 81959.9,
+   "abitanti": 451.0,
+   "id": "Q286931"
+  },
+  {
+   "nome": "Ronchi Valsugana",
+   "x": 48565.2,
+   "z": 86941.6,
+   "abitanti": 451.0,
+   "id": "Q300979"
+  },
+  {
+   "nome": "Danta di Cadore",
+   "x": 131911.9,
+   "z": 31222.8,
+   "abitanti": 424.0,
+   "id": "Q40919"
+  },
+  {
+   "nome": "Ruffré-Mendola",
+   "x": 29083.9,
+   "z": 48126.4,
+   "abitanti": 397.0,
+   "id": "Q301386"
+  },
+  {
+   "nome": "Dambel",
+   "x": 23090.4,
+   "z": 49724.9,
+   "abitanti": 386.0,
+   "id": "Q124417"
+  },
+  {
+   "nome": "Anterivo",
+   "x": 43526.7,
+   "z": 63415.5,
+   "abitanti": 386.0,
+   "id": "Q374108"
+  },
+  {
+   "nome": "Sfruz",
+   "x": 24310.5,
+   "z": 57146.3,
+   "abitanti": 380.0,
+   "id": "Q304382"
+  },
+  {
+   "nome": "Caines",
+   "x": 28689.6,
+   "z": 16477.5,
+   "abitanti": 378.0,
+   "id": "Q376618"
+  },
+  {
+   "nome": "Sauris",
+   "x": 146719.9,
+   "z": 42256.6,
+   "abitanti": 371.0,
+   "id": "Q53363"
+  },
+  {
+   "nome": "Soverzene",
+   "x": 115754.2,
+   "z": 71579.1,
+   "abitanti": 364.0,
+   "id": "Q40189"
+  },
+  {
+   "nome": "Erto e Casso",
+   "x": 121023.2,
+   "z": 63731.6,
+   "abitanti": 361.0,
+   "id": "Q53167"
+  },
+  {
+   "nome": "Perarolo di Cadore",
+   "x": 119714.3,
+   "z": 50276.1,
+   "abitanti": 359.0,
+   "id": "Q39516"
+  },
+  {
+   "nome": "San Nicolò di Comelico",
+   "x": 132661.1,
+   "z": 29381.3,
+   "abitanti": 359.0,
+   "id": "Q40463"
+  },
+  {
+   "nome": "Cinte Tesino",
+   "x": 62654.8,
+   "z": 88159.4,
+   "abitanti": 353.0,
+   "id": "Q268071"
+  },
+  {
+   "nome": "Colle Santa Lucia",
+   "x": 93366.0,
+   "z": 44688.9,
+   "abitanti": 341.0,
+   "id": "Q40860"
+  },
+  {
+   "nome": "Frassilongo",
+   "x": 38260.2,
+   "z": 85036.1,
+   "abitanti": 338.0,
+   "id": "Q288314"
+  },
+  {
+   "nome": "Cimolais",
+   "x": 125735.7,
+   "z": 62704.1,
+   "abitanti": 338.0,
+   "id": "Q53162"
+  },
+  {
+   "nome": "Cibiana di Cadore",
+   "x": 114672.7,
+   "z": 50749.3,
+   "abitanti": 324.0,
+   "id": "Q40947"
+  },
+  {
+   "nome": "Lauregno",
+   "x": 20223.8,
+   "z": 43650.7,
+   "abitanti": 308.0,
+   "id": "Q420432"
+  },
+  {
+   "nome": "Cis",
+   "x": 15521.8,
+   "z": 49689.8,
+   "abitanti": 302.0,
+   "id": "Q268240"
+  },
+  {
+   "nome": "Ponte Gardena",
+   "x": 56419.4,
+   "z": 27883.9,
+   "abitanti": 277.0,
+   "id": "Q474145"
+  },
+  {
+   "nome": "Ospitale di Cadore",
+   "x": 117287.3,
+   "z": 57673.5,
+   "abitanti": 262.0,
+   "id": "Q39530"
+  },
+  {
+   "nome": "Andreis",
+   "x": 139962.9,
+   "z": 71833.4,
+   "abitanti": 246.0,
+   "id": "Q53148"
+  },
+  {
+   "nome": "Proves",
+   "x": 17207.5,
+   "z": 41064.5,
+   "abitanti": 243.0,
+   "id": "Q474309"
+  },
+  {
+   "nome": "Bresimo",
+   "x": 13175.5,
+   "z": 48318.8,
+   "abitanti": 236.0,
+   "id": "Q246777"
+  },
+  {
+   "nome": "Cavizzana",
+   "x": 12127.0,
+   "z": 53234.4,
+   "abitanti": 229.0,
+   "id": "Q266420"
+  },
+  {
+   "nome": "Barcis",
+   "x": 135590.6,
+   "z": 72800.9,
+   "abitanti": 224.0,
+   "id": "Q53153"
+  },
+  {
+   "nome": "Vignola-Falesina",
+   "x": 36483.5,
+   "z": 89357.4,
+   "abitanti": 214.0,
+   "id": "Q3501"
+  },
+  {
+   "nome": "Zoppè di Cadore",
+   "x": 105597.8,
+   "z": 51351.6,
+   "abitanti": 175.0,
+   "id": "Q40783"
+  },
+  {
+   "nome": "Palù del Fersina",
+   "x": 42157.3,
+   "z": 79500.3,
+   "abitanti": 172.0,
+   "id": "Q297290"
+  },
+  {
+   "nome": "Sagron Mis",
+   "x": 88060.5,
+   "z": 72653.0,
+   "abitanti": 171.0,
+   "id": "Q3505"
+  }
+ ],
+ "monasteri": [
+  {
+   "nome": "Monastero di Sabiona",
+   "x": 59076.3,
+   "z": 22818.6,
+   "peso": 13,
+   "id": "Q1227395"
+  },
+  {
+   "nome": "abbazia di Novacella",
+   "x": 65321.6,
+   "z": 11715.4,
+   "peso": 8,
+   "id": "Q385925"
+  },
+  {
+   "nome": "Monastero di San Candido",
+   "x": 113813.7,
+   "z": 12821.7,
+   "peso": 6,
+   "id": "Q956981"
+  },
+  {
+   "nome": "abbazia di Muri-Gries",
+   "x": 41228.5,
+   "z": 38378.1,
+   "peso": 4,
+   "id": "Q334056"
+  },
+  {
+   "nome": "convento dei Cappuccini di Merano",
+   "x": 27860.2,
+   "z": 19326.9,
+   "peso": 4,
+   "id": "Q1418198"
+  },
+  {
+   "nome": "convento di San Bernardino",
+   "x": 25483.7,
+   "z": 86921.1,
+   "peso": 3,
+   "id": "Q45742849"
+  },
+  {
+   "nome": "monastero dei Santi Gervasio e Protasio",
+   "x": 107800.5,
+   "z": 79125.2,
+   "peso": 3,
+   "id": "Q3860419"
+  },
+  {
+   "nome": "monastero delle clarisse",
+   "x": 66069.7,
+   "z": 15286.5,
+   "peso": 3,
+   "id": "Q1744458"
+  },
+  {
+   "nome": "monastero francescano",
+   "x": 34175.0,
+   "z": 48383.9,
+   "peso": 3,
+   "id": "Q1450338"
+  },
+  {
+   "nome": "Abbazia Giardino di Maria",
+   "x": 35832.4,
+   "z": 41965.4,
+   "peso": 2,
+   "id": "Q334033"
+  },
+  {
+   "nome": "Convento dei Cappuccini",
+   "x": 42579.1,
+   "z": 39110.5,
+   "peso": 2,
+   "id": "Q97645449"
+  },
+  {
+   "nome": "Convento di Pietralba",
+   "x": 47151.7,
+   "z": 50805.6,
+   "peso": 2,
+   "id": "Q97650740"
+  },
+  {
+   "nome": "convento di Maria Steinach",
+   "x": 24920.2,
+   "z": 18456.4,
+   "peso": 2,
+   "id": "Q1273696"
+  },
+  {
+   "nome": "convento di Sant'Antonio",
+   "x": 17730.9,
+   "z": 53862.3,
+   "peso": 2,
+   "id": "Q55077699"
+  },
+  {
+   "nome": "convento dei Padri Cappuccini",
+   "x": 36356.3,
+   "z": 59349.3,
+   "peso": 1,
+   "id": "Q55139812"
+  },
+  {
+   "nome": "convento dei Padri Francescani",
+   "x": 22356.1,
+   "z": 70301.2,
+   "peso": 1,
+   "id": "Q56779962"
+  },
+  {
+   "nome": "convento delle benedettine",
+   "x": 83829.3,
+   "z": 7069.9,
+   "peso": 0,
+   "id": "Q107760022"
+  }
+ ]
+}

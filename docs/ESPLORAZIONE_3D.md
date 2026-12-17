@@ -802,6 +802,18 @@ con copertura, fiumi mostrati, clima, luoghi, nomi e fazioni generati dalle stes
   (nome e riga del menu, `?mondo=`, clima, quote dei valichi), lo stesso in `tools/dem/make_regione.py` (`--regione`);
   ogni regione ha i suoi slot di salvataggio (`AUTOSAVE_REALE` in `js/save.js`: Marche 7/8, Dolomiti 9/10).
   Verifica: `node tools/verifica_mondi.js --regioni`.
+- **Dolomiti** (decise con l'utente il 17/12/2026): 10,80–12,75 E × 46,03–46,85 N, 150×91 km, da Trento, Feltre e dal
+  Brenta a Sappada e al Comelico, Merano e la Pusteria a nord. Dati 24 MB (228 tessere, 18,3 MB). Scelte per la regione:
+  cime oltre 3000 m compresse sotto 3270 m (limite del formato a 3276,7 m; niente cime piatte); neve perenne sopra
+  2100 m, sulla quota del punto nelle Scene (`neve`, carta.js e vegetazione.js); valichi fino a 2500 m; un luogo vero
+  sale al più alto entro 200 m (`raggioLuoghi`: con 350 m le rocche finivano in cima alle pareti, fino a 450 m sopra il
+  castello vero); fra i castelli niente forti dell'Ottocento e della Grande Guerra; laghetti solo nelle conche con acqua
+  vera nella WBM (22 su 301: le altre erano avvallamenti del modello di superficie nei paesi di fondovalle e sugli
+  altipiani carsici). Città vere: Trento, Bolzano, Merano, Belluno; senza pianta sul punto vero (fondovalle piatto) la
+  cercano sulle alture fino a 2,5 km (`cittaPiu`: Trento e Merano a ~1,1 km). Un castello vero col borgo a meno di 6 m
+  sull'acqua resta rovina (la regola della verifica dei luoghi, anticipata). Partenza: Castel Colz (Alta Badia).
+  Misura (Node, seme 570549): 47 rocche, 4 città, 33 valichi (937–2310 m), 2924 siti, 1205 tratti fini tutti riusciti,
+  verifiche tutte superate; ~100 s di generazione (Marche ~60 s), 770 MB di memoria.
 - **Oltre il bordo della regione** (richiesta dell'utente, 17/12/2026: niente rilievo a specchio all'orizzonte): nei primi
   2 km resta lo specchio (le quote che il generatore legge appena fuori non cambiano), poi in 4 km si passa a un rilievo
   generico coerente (`OLTRE`, `js/mondo/scena.js`): quota media e dislivello dei dintorni del confine (8 km), mossi da
