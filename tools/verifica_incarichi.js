@@ -19,6 +19,7 @@
 // 7. (--mondi, --semi) Sui mondi veri: ogni incarico si offre in qualche luogo, con i suoi siti; casate coerenti; nessuna
 //    meta offerta fuori dalla rete di viaggio (strade, fuori strada, traghetti: componenteViaggio, e un campione col
 //    percorso vero, cercaPercorso); un salvataggio con un posto che non c'è più si carica e l'incarico si annulla.
+//    Indicazioni descrittive (js/mondo/indicazioni.js): ogni descrizione, riletta da sola, indica un solo posto, il suo.
 // 8. Eventi casuali alle porte e al risveglio (js/data/events_loc.js, kind 'porta' e 'sonno'): struttura, porte
 //    esistenti, nemici; in molti stati del cavaliere e a ogni ora: si presentano da qualche parte, c'è sempre una scelta
 //    disponibile, ogni scelta si applica senza errori (scontri risolti in automatico) e resta nei limiti. In terra
@@ -624,9 +625,9 @@ let raggioSitoG = () => null;        // siti.js raggioSito, letto in mondi()
 async function mondi(semi) {
   const imp = (f) => import(path.join(RADICE, 'js/mondo', f));
   globalThis.VIAGGIO ??= G('VIAGGIO');                // viaggio.js legge le costanti di config.js
-  const [{ generaCarta }, { aggiungiLuoghi }, { aggiungiStrade, aggiungiTraghetti, precalcolaStrade, attraversamentiBlocco }, { fiumiFini }, { aggiungiSiti, completaSiti, raggioSito, luoghiLungoStrade },
-    { generaCasate, verificaCasate }, { componenteViaggio, cercaPercorso }, { pianteVillaggi }] =
-    await Promise.all(['carta.js', 'luoghi.js', 'strade.js', 'scena.js', 'siti.js', 'fazioni.js', 'viaggio.js', 'villaggi.js'].map(imp));
+  const [{ generaCarta }, { aggiungiLuoghi }, { aggiungiStrade, aggiungiTraghetti, precalcolaStrade, attraversamentiBlocco }, { fiumiFini }, { aggiungiSiti, completaSiti, raggioSito, luoghiLungoStrade, aggiungiNaturali },
+    { generaCasate, verificaCasate }, { componenteViaggio, cercaPercorso }, { pianteVillaggi }, { aggiungiNomi }, Ind] =
+    await Promise.all(['carta.js', 'luoghi.js', 'strade.js', 'scena.js', 'siti.js', 'fazioni.js', 'viaggio.js', 'villaggi.js', 'nomi.js', 'indicazioni.js'].map(imp));
   raggioSitoG = raggioSito;
   const righe = [], nonOfferti = {};
   let tot = { offerte: 0, mete: 0, irraggiungibili: 0, escluse: 0, campione: 0, campioneKo: 0, salvataggi: 0, primi: [], primiKm: 0, porteMancanti: 0, villaggi: 0, villaggiVuoti: 0, lavoro: [], arrivi: 0, arriviKo: 0, guadi: 0, guadiMancati: 0, guadiFuori: 0 };
@@ -634,7 +635,7 @@ async function mondi(semi) {
     const carta = completaSiti(aggiungiStrade(aggiungiSiti(aggiungiLuoghi(fiumiFini(generaCarta(seme))))));
     aggiungiTraghetti(carta);
     // Le piante dei villaggi, come nel Worker (lavoratore.js): dicono quali porte ci sono (Incarichi.serviziSito).
-    if (!SENZA_PIANTE) { precalcolaStrade(carta); luoghiLungoStrade(carta); pianteVillaggi(carta); }
+    if (!SENZA_PIANTE) { precalcolaStrade(carta); luoghiLungoStrade(carta); aggiungiNaturali(carta); pianteVillaggi(carta); }
     const comp = (q) => componenteViaggio(carta, q.x, q.z);
     const raggiungibile = (a, b) => { const ca = comp(a); return ca >= 0 && ca === comp(b); };
     const campione = [];
@@ -853,6 +854,7 @@ async function mondi(semi) {
       Incarichi.reset();
     }
     salvataggioMondoCambiato(carta, seme, p, raggiungibile) && tot.salvataggi++;
+    indicazioni(carta, Ind, aggiungiNomi, seme, tot);
     if (!SEMI || semi.length <= 3) righe.push(`seme ${seme}: ${f.casate.length} casate, ${v.rivalita} rivalità; ${conti.join('; ')}`);
   }
   for (const [id, ss] of Object.entries(nonOfferti)) {
@@ -866,9 +868,39 @@ async function mondi(semi) {
   righe.push(`servizi dei villaggi${SENZA_PIANTE ? ' (senza piante: dalla dimensione)' : ''}: ${tot.villaggi} villaggi, ${tot.villaggiVuoti} senza porte; ` +
     `offerte a porte mancanti ${tot.porteMancanti}; luoghi di lavoro nel contado (entro ${Incarichi.PRIMI.entro / 1000} km), per mondo: ${tot.lavoro.join(' ')}`);
   if (!SENZA_PIANTE) righe.push(`guado degli incarichi: ${tot.guadi} attraversamenti provati, ${tot.guadiMancati} senza guado davanti, aperture lontano da un attraversamento ${tot.guadiFuori}`);
+  const ind = tot.indicazioni;
+  righe.push(`indicazioni descrittive: ${ind.siti} siti descritti, ${ind.unici} indicano un solo posto (${(ind.unici / ind.siti * 100).toFixed(1)}%), ` +
+    `${ind.sbagli} sbagliate (la prova indipendente trova un altro posto o nessuno); peggior tipo: ${ind.peggiore}; ` +
+    `remoti (oltre ${Ind.INDICAZIONI.luogo / 1000} km da un luogo con nome) ${ind.remoti}, unici ${ind.remotiUnici}`);
   righe.push(`arrivi alle mete: ${tot.arrivi} tappe con un sito provate (un incarico accettato per mondo e incarico), ${tot.arriviKo} che non si aprono`);
   righe.push(`primi incarichi nel borgo di partenza (Veglia+dopo l'investitura), per mondo: ${tot.primi.join(' ')}; meta più lontana ${(tot.primiKm / 1000).toFixed(1)} km`);
   return righe;
+}
+
+/**
+ * Indicazioni descrittive (js/mondo/indicazioni.js) su tutti i siti del mondo: la descrizione precisa, riletta da sola
+ * (risolvi: tipo, settore, fascia, elementi, ordine), deve indicare quel sito e nessun altro; l'elemento detto c'è davvero.
+ * Le non uniche (ripiego sul rombo) sono ammesse ma devono restare poche: errore sotto il 95% di un tipo comune, contando
+ * i posti entro INDICAZIONI.luogo da un luogo con nome; quelli più remoti (pascoli d'alta quota a centinaia) a parte.
+ */
+function indicazioni(carta, Ind, aggiungiNomi, seme, tot) {
+  if (!carta.luoghi.some(l => l.nome)) aggiungiNomi(carta);
+  const t = tot.indicazioni ??= { siti: 0, unici: 0, sbagli: 0, peggiore: '', minimo: 1, remoti: 0, remotiUnici: 0 }, tipi = {};
+  for (const s of carta.siti) {
+    const d = Ind.descriviMeta(carta, s), remoto = !Ind.ancoraVicina(carta, s.x, s.z), q = tipi[s.tipo] ??= { n: 0, u: 0 };
+    t.siti++; if (remoto) t.remoti++; else q.n++;
+    if (!d.unico) continue;
+    t.unici++; if (remoto) t.remotiUnici++; else q.u++;
+    if (!d.chiave) continue;                           // un posto col suo nome
+    const r = Ind.risolvi(carta, d.chiave);
+    if (r.length !== 1 || r[0] !== s) { t.sbagli++; err('indicazioni', `seme ${seme}: «${d.testo}» indica ${r.length} posti`); }
+  }
+  for (const [tipo, q] of Object.entries(tipi)) {
+    if (q.n < 30) continue;                            // tipi rari: pochi casi, la percentuale non dice nulla
+    const f = q.u / q.n, testo = `${tipo} ${(f * 100).toFixed(1)}% (seme ${seme})`;
+    if (f < t.minimo) { t.minimo = f; t.peggiore = testo; }
+    if (f < 0.95) err('indicazioni', `${testo} di descrizioni uniche, sotto il 95%`);
+  }
 }
 
 /** Un incarico con un sito accettato, poi il sito «sparisce» (id fuori dall'elenco): toJSON → fromJSON → controllaMondo. */
