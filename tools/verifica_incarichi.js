@@ -1131,6 +1131,41 @@ function riposo() {
     console.log(`Ristori gratuiti: ${provate} scelte alle porte provate, ${limitate} limitate (una per ora canonica nel luogo, o al giorno)`);
   }
   console.log(`Grotte: ${Object.entries(contiG).map(([k, n]) => `${k} ${(n / 200).toFixed(0)} %`).join(', ')}; spunto ${sp.oro} oro`);
+  // Posti naturali singolari (Naturali, js/data/naturali.js): le 10 varianti del contratto col generatore, testi, scelte
+  // con le probabilità che fanno 1, nemici veri, oro nel tetto della Veglia (si trova vagando), malus né troppo rari né
+  // troppo spessi; un esito con più oro del rimasto oggi non si pesca; i requisiti delle scelte.
+  {
+    const N = G('Naturali'), T = Events.TETTO_VAGARE;
+    const VARIANTI = ['albero', 'masso', 'polla', 'cascata', 'sperone', 'radura', 'alveare', 'stagno', 'tana', 'pietraIncisa'];
+    const CAMPI = new Set(['p', 'testo', 'forza', 'salute', 'volonta', 'oro', 'pasto', 'rivela', 'traccia', 'nemico']);
+    let esiti = 0, malus = 0;
+    for (const v of VARIANTI) if (!N.di(v)) err('naturali', `variante mancante: ${v}`);
+    for (const [id, V] of Object.entries(N.VARIANTI)) {
+      if (!VARIANTI.includes(id)) err('naturali', `variante fuori dal contratto col generatore: ${id}`);
+      if (!V.nome || !V.testo || !(V.scelte || []).length || V.scelte.length < 2) err('naturali', `${id}: nome, testo o scelte mancanti`);
+      for (const sc of V.scelte || []) {
+        if (!sc.id || !sc.testo || !(sc.minuti > 0)) err('naturali', `${id}.${sc.id}: id, testo o minuti mancanti`);
+        if (sc.serve && !['acciarino', 'aPiedi'].includes(sc.serve)) err('naturali', `${id}.${sc.id}: requisito sconosciuto ${sc.serve}`);
+        const somma = sc.esiti.reduce((a, e) => a + e.p, 0);
+        if (Math.abs(somma - 1) > 1e-9) err('naturali', `${id}.${sc.id}: probabilità ${somma}`);
+        for (const e of sc.esiti) {
+          for (const k of Object.keys(e)) if (!CAMPI.has(k)) err('naturali', `${id}.${sc.id}: campo sconosciuto ${k}`);
+          if (!e.testo) err('naturali', `${id}.${sc.id}: esito senza testo`);
+          if (e.nemico && !Enemies.get(e.nemico)) err('naturali', `${id}.${sc.id}: nemico sconosciuto ${e.nemico}`);
+          if (e.oro > T.veglia) err('naturali', `${id}.${sc.id}: ${e.oro} oro, oltre il tetto della Veglia`);
+          if ((e.salute || 0) < -10 || (e.forza || 0) > 12 || (e.salute || 0) > 8) err('naturali', `${id}.${sc.id}: esito fuori misura`);
+          esiti += e.p; if ((e.salute || 0) < 0 || e.nemico || (e.volonta || 0) < 0) malus += e.p;
+        }
+        for (let i = 0; i < 200; i++) { const r = N.esito(id, sc.id, { oroMax: 0 }); if (!r || r.oro) err('naturali', `${id}.${sc.id}: con il tetto pieno esce oro (o niente)`); }
+      }
+    }
+    const quota = malus / esiti;
+    if (quota < 0.15 || quota > 0.4) err('naturali', `malus nel ${Math.round(quota * 100)} % degli esiti (fra 15 e 40)`);
+    const finto = { forza: { cur: 3 }, haAcciarino: () => false };
+    if (!N.perche({ serve: 'acciarino' }, finto, false) || !N.perche({ serve: 'aPiedi' }, finto, true) || !N.perche({ forza: -6 }, finto, false)
+      || N.perche({}, finto, false)) err('naturali', 'requisiti delle scelte sbagliati');
+    console.log(`Posti naturali: ${Object.keys(N.VARIANTI).length} varianti, malus nel ${Math.round(quota * 100)} % degli esiti`);
+  }
 }
 
 // Mercato vivo (js/data/mercato.js): merci esistenti, frasi per ogni banco, segnaposti noti, fattori sensati.

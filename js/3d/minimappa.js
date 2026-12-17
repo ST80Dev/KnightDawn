@@ -151,6 +151,7 @@ function segnoMeta(g, x, y, m, dpr) {
  *   percorso?: () => (object[]|null),   // il percorso proposto (punti in m del mondo), da disegnare
  *   tappe?: () => object[],             // le tappe scelte (l'ultima è la meta)
  *   incarichi?: () => object[],         // le mete degli incarichi in corso: { x, z, nome } (rombo dorato)
+ *   naturali?: () => object[],          // i posti naturali singolari vicini: { x, z } (cerchietto verde)
  *   onPunto?: (x: number, z: number, tappa: boolean) => boolean,   // clic su un punto libero (true: gestito)
  * }} opzioni
  */
@@ -590,6 +591,14 @@ export function creaMinimappa(contenitore, opzioni) {
     disegnaPercorsoAlt(ctx, opzioni.percorsoAlt?.(), P, dpr);   // l'altra via, sotto
     disegnaPercorso(ctx, percorsoVisto, P, dpr);
     disegnaTappe(ctx, opzioni.tappe?.(), P, dpr);
+    // I posti naturali singolari vicini (js/data/naturali.js, main.js naturaliMappa): un cerchietto verde chiaro, solo
+    // dentro la vista (si notano passando, non si cercano dalla mappa).
+    for (const n of opzioni.naturali?.() ?? []) {
+      const [x, y] = P(n.x, n.z);
+      if (x < 4 * dpr || y < 4 * dpr || x > W - 4 * dpr || y > W - 4 * dpr) continue;
+      ctx.fillStyle = '#cfe3a0'; ctx.strokeStyle = '#3d4a22'; ctx.lineWidth = 1.2 * dpr;
+      ctx.beginPath(); ctx.arc(x, y, 3.2 * dpr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
     // Le mete degli incarichi in corso (segnalazione dell'utente, 12/12/2026): il rombo dorato della pianta; fuori dalla
     // vista sul bordo, verso la meta; allargata, col nome.
     for (const m of opzioni.incarichi?.() ?? []) {
