@@ -111,10 +111,10 @@ export const TIPI_LUOGO = { rocca: [COLORE_ROCCA, 'R'], monastero: ['#4b2f7a', '
 export const COLORI_SITI = { villaggio: '#5a3416', ovile: '#6f8f3a', rovina: '#6b6359', abbandonato: '#3c3833', grotta: '#1d1a17',
   eremo: '#4b2f7a', fantastico: '#1f7a6a', accampamento: '#b0451c', sentinella: '#d9822b', ospizio: '#d9822b',
   mulino: '#2f6ea8', capanna: '#7a5a3a', casale: '#7a4a24', fienile: '#9a7a3a', cappella: '#4b2f7a', fonte: '#2f6ea8',
-  osteria: '#8c3a1c' };
+  osteria: '#8c3a1c', naturale: '#3f6b2a' };
 // Ordine del menu «Vai a» (M8): luoghi maggiori, poi i siti.
 const VAI_A = ['rocca', 'monastero', 'citta', 'villaggio', 'mulino', 'rovina', 'abbandonato', 'grotta', 'eremo',
-  'fantastico', 'accampamento', 'sentinella', 'ospizio', 'ovile', 'capanna', 'osteria', 'casale', 'fienile', 'cappella', 'fonte'];
+  'fantastico', 'accampamento', 'sentinella', 'ospizio', 'ovile', 'capanna', 'osteria', 'casale', 'fienile', 'cappella', 'fonte', 'naturale'];
 
 // Segni della Carta in pixel dello schermo. Un alone chiaro dietro al tratto li stacca dal rilievo (segnalato
 // dall'utente: ponti e valichi si perdevano nel disegno di altimetria e terreno).
@@ -450,6 +450,10 @@ export function segnoSito(ctx, s, px, py, m) {
       ctx.moveTo(px, py - m * 0.8); ctx.lineTo(px, py + m * 0.8); ctx.moveTo(px - m * 0.45, py - m * 0.3); ctx.lineTo(px + m * 0.45, py - m * 0.3);
       ctx.stroke(); break;
     case 'fonte': ctx.arc(px, py, m * 0.4, 0, Math.PI * 2); ctx.fill(); break;
+    case 'naturale':                                   // luogo naturale: stella piccola a quattro punte, solo a tratto
+      ctx.moveTo(px, py - m * 0.75); ctx.lineTo(px, py + m * 0.75); ctx.moveTo(px - m * 0.75, py); ctx.lineTo(px + m * 0.75, py);
+      ctx.moveTo(px - m * 0.4, py - m * 0.4); ctx.lineTo(px + m * 0.4, py + m * 0.4); ctx.moveTo(px - m * 0.4, py + m * 0.4); ctx.lineTo(px + m * 0.4, py - m * 0.4);
+      ctx.stroke(); break;
     case 'mulino': {                                   // ruota: cerchio con quattro raggi
       ctx.arc(px, py, m * 0.85, 0, Math.PI * 2);
       for (let k = 0; k < 4; k++) {

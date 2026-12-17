@@ -71,6 +71,12 @@ export const SITI = {
     // tipi per fascia (probabilità cumulate); in alto e sui sentieri la capanna del pastore al posto di casale e fienile
     basso: [['casale', 0.4], ['fienile', 0.65], ['cappella', 0.8], ['fonte', 1]],
     alto: [['capanna', 0.55], ['fonte', 0.8], ['cappella', 1]], quotaAlta: 1400 },
+  // Luoghi naturali (piano di MISSIONI, approvato dall'utente il 17/12/2026): qualcosa da trovare fuori dalle strade, uno
+  // ogni `perKmq` km² di terra, fra `strada[0]` e `strada[1]` m dalla strada fine più vicina, a `fra` m l'uno dall'altro,
+  // almeno uno entro `villaggio` m da ogni villaggio; `prove` punti a caso per cella di 1 km; `pendenza` massima (la
+  // cascata sul ripido per natura: `pendenzaCascata`); `altri` m dall'ingombro degli altri siti.
+  naturali: { perKmq: 3, strada: [120, 1500], fra: 400, villaggio: 2000, prove: 4, pendenza: 0.45, pendenzaCascata: 0.9,
+    altri: 25, mirati: 0.04, varianti: ['albero', 'masso', 'polla', 'cascata', 'sperone', 'radura', 'alveare', 'stagno', 'tana', 'pietra'] },
   contado: { salto: 3, villaggio: [1.6, 2.5], largo: 4, casali: [1, 3], entro: [0.8, 3], mulino: 3 },
   // Capanne dei pastori (decisione dell'utente: densità media, ~una ogni 2–3 km², ~1.500–2.000 per mondo; più fitte nei
   // pascoli, in collina e in montagna, rade in pianura coltivata e nel bosco fitto). Un riparo povero che si trova lungo
@@ -110,7 +116,7 @@ export const SITI = {
   // margine (le case lì si scartano da sole, villaggio3d.js), non nel nucleo; i raggi sono quelli di RAGGI_SITI.
   asciutto: { mare: 0.3, prove: 12, cerchi: {
     villaggio: [[40, 8, 0], [85, 16, 3]], mulino: [], ovile: [[22, 8, 0]], capanna: [[10, 6, 0]], casale: [[18, 8, 0]],
-    fienile: [[10, 6, 0]], cappella: [[8, 6, 0]], fonte: [[6, 6, 0]], osteria: [[20, 8, 0]],
+    fienile: [[10, 6, 0]], cappella: [[8, 6, 0]], fonte: [[6, 6, 0]], osteria: [[20, 8, 0]], naturale: [[8, 6, 0]],
     altro: [[30, 8, 0]] } },
 };
 
@@ -956,6 +962,183 @@ export function luoghiLungoStrade(carta) {
 }
 
 /**
+ * Luoghi naturali (SITI.naturali), dopo i luoghi lungo le strade: `tipo: 'naturale'` con `variante` fra le dieci di
+ * SITI.naturali.varianti, scelta dal bioma e dal terreno del punto (cascata su un corso d'acqua in pendio, polla e stagno
+ * vicino all'acqua, sperone in alto sopra i dintorni, radura, alveare e tana nel bosco…). Prima un luogo entro
+ * `villaggio` m da ogni villaggio, poi gli altri fino a uno ogni `perKmq` km² di terra, in ordine dal caso (hash), ognuno
+ * fra `strada[0]` e `strada[1]` m dalla strada fine più vicina e a `fra` m dagli altri. Campi in più: `bioma`, `strada`
+ * (m dalla strada fine), `villaggio` (id del villaggio più vicino entro `villaggio` m, o assente).
+ */
+export function aggiungiNaturali(carta) {
+  const t0 = performance.now(), K = SITI.naturali, { cols, rows, cella, quota, bioma, mare, acque } = carta;
+  const seed = derivaSeme(carta.seme, 101), sale = derivaSeme(carta.seme, 6203), bordo = SITI.bordo;
+  // Punti delle strade fini ogni ~25 m, in secchi di 250 m: distanza dalla strada più vicina (fino a strada[1]).
+  const S = 250, G = new Map();
+  for (const t of trattiStrade(carta)) {
+    const f = t.fine;
+    if (!f) continue;
+    for (let i = 0; i < f.x.length; i += 5) {
+      const k = Math.floor(f.x[i] / S) * 100003 + Math.floor(f.z[i] / S);
+      let a = G.get(k); if (!a) G.set(k, (a = [])); a.push(f.x[i], f.z[i]);
+    }
+  }
+  const dStrada = (x, z) => {
+    const R = Math.ceil(K.strada[1] / S) + 1, cx = Math.floor(x / S), cz = Math.floor(z / S);
+    let m = Infinity;
+    for (let r = 0; r <= R; r++) {                   // anelli di secchi: ci si ferma quando il prossimo anello è più lontano
+      if (m < (r - 1) * S) break;
+      for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) {
+        if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
+        const a = G.get((cx + i) * 100003 + (cz + j));
+        if (!a) continue;
+        for (let k = 0; k < a.length; k += 2) { const d = Math.hypot(a[k] - x, a[k + 1] - z); if (d < m) m = d; }
+      }
+    }
+    return m;
+  };
+  const corso = corsiDacqua(carta);
+  const terra = (i) => !mare[i] && (!acque || acque[i] === ACQUA.TERRA);
+  // Ingombri presi: altri siti e luoghi; i naturali fra loro a `fra` m (secchi di 500 m).
+  const presi = [];
+  for (const s of carta.siti ?? []) presi.push([s.x, s.z, raggioSito(s)]);
+  for (const l of carta.luoghi ?? []) presi.push([l.x, l.z, (l.raggioPiani ?? 300) + 50]);
+  const PG = new Map(), pk = (x, z) => Math.floor(x / 500) * 100003 + Math.floor(z / 500);
+  for (const p of presi) { const k = pk(p[0], p[1]); let a = PG.get(k); if (!a) PG.set(k, (a = [])); a.push(p); }
+  const liberoDa = (x, z) => {
+    const cx = Math.floor(x / 500), cz = Math.floor(z / 500);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      for (const [a, b, r] of PG.get((cx + i) * 100003 + (cz + j)) ?? []) if (Math.hypot(a - x, b - z) < r + RAGGI_SITI.naturale + K.altri) return false;
+    }
+    return true;
+  };
+  const NG = new Map(), nk = (x, z) => Math.floor(x / K.fra) * 100003 + Math.floor(z / K.fra);
+  const lontanoDaNaturali = (x, z) => {
+    const cx = Math.floor(x / K.fra), cz = Math.floor(z / K.fra);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      for (const n of NG.get((cx + i) * 100003 + (cz + j)) ?? []) if (Math.hypot(n.x - x, n.z - z) < K.fra) return false;
+    }
+    return true;
+  };
+  // Variante del punto: pesi dal bioma e dal terreno; null se il punto non va per nessuna.
+  const variante = (x, z, u, forza = null) => {
+    const i = Math.min(rows - 1, Math.floor(z / cella)) * cols + Math.min(cols - 1, Math.floor(x / cella));
+    const b = bioma[i], h = quotaMondo(carta, x, z, seed), d = 10;
+    const gx = (quotaMondo(carta, x + d, z, seed) - quotaMondo(carta, x - d, z, seed)) / (2 * d);
+    const gz = (quotaMondo(carta, x, z + d, seed) - quotaMondo(carta, x, z - d, seed)) / (2 * d);
+    const pend = Math.sqrt(gx * gx + gz * gz);
+    if (h < SITI.asciutto.mare || b === B.NEVE || b === B.GHIACCIO) return null;
+    let sopra = Infinity;                              // quanto il punto sta sopra i dintorni a 150 m (sperone)
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; sopra = Math.min(sopra, h - quotaMondo(carta, x + 150 * Math.cos(a), z + 150 * Math.sin(a), seed)); }
+    const acqua = distanzaAcqua(carta, x, z, true), fiume = corso(x, z);
+    const bosco = b === B.FORESTA, monte = b === B.MONTAGNA || b === B.ROCCIA, piano = b === B.PIANURA || b === B.PIANURA_N || b === B.PIANURA_S;
+    const coll = b === B.COLLINA;
+    const w = {
+      albero: (piano || coll ? 1 : bosco ? 0.6 : 0) * (h < 1300 ? 1 : 0) * (pend < 0.3 ? 1 : 0),
+      masso: (monte ? 1.2 : coll ? 0.8 : piano ? 0.25 : bosco ? 0.4 : b === B.SABBIA ? 0.5 : 0) * (pend < 0.6 ? 1 : 0),
+      polla: acqua < 350 && pend < 0.3 ? 0.8 : 0,
+      cascata: fiume < 60 && pend > 0.2 ? 2.5 : 0,
+      sperone: sopra > 15 && h > 250 && pend < 0.35 ? 1.6 : 0,
+      radura: bosco && pend < 0.2 ? 1.2 : 0,
+      alveare: (bosco ? 0.8 : coll ? 0.4 : 0) * (h < 1400 ? 1 : 0),
+      stagno: (piano || b === B.PALUDE || bosco) && pend < 0.06 && acqua < 700 ? 1 : 0,
+      tana: (bosco ? 0.8 : monte || coll ? 0.4 : 0) * (pend < 0.5 ? 1 : 0),
+      pietra: (coll || monte || piano) && pend < 0.4 ? 0.35 : 0,
+    };
+    if (forza && !(w[forza] > 0)) return null;
+    if (forza) for (const v of K.varianti) if (v !== forza) w[v] = 0;
+    let tot = 0;
+    for (const v of K.varianti) tot += w[v];
+    if (tot <= 0) return null;
+    let c = u * tot, scelta = K.varianti[0];
+    for (const v of K.varianti) { if (w[v] > 0 && (c -= w[v]) <= 0) { scelta = v; break; } }
+    if (pend > (scelta === 'cascata' ? K.pendenzaCascata : K.pendenza)) return null;
+    return { variante: scelta, quota: h, pendenza: Math.round(pend * 1000) / 1000, bioma: b };
+  };
+  const villaggi = (carta.siti ?? []).filter((s) => s.tipo === 'villaggio');
+  const fatti = [];
+  const prova = (x, z, u, forza = null) => {
+    const c = Math.floor(x / cella), r = Math.floor(z / cella);
+    if (c < bordo || r < bordo || c >= cols - bordo || r >= rows - bordo || !terra(r * cols + c)) return null;
+    if (!lontanoDaNaturali(x, z) || !liberoDa(x, z)) return null;
+    const ds = dStrada(x, z);
+    if (ds < K.strada[0] || ds > K.strada[1]) return null;
+    const v = variante(x, z, u, forza);
+    if (!v || !fuoriAcqua(carta, x, z, 'naturale', seed)) return null;
+    let vic = null, dv = K.villaggio;
+    for (const q of villaggi) { const d = Math.hypot(q.x - x, q.z - z); if (d < dv) { dv = d; vic = q; } }
+    const sito = { tipo: 'naturale', x, z, ...v, strada: Math.round(ds), ...(vic ? { villaggio: vic.id } : {}) };
+    sito.id = carta.siti.length; carta.siti.push(sito); fatti.push(sito);
+    const k = nk(x, z); let a = NG.get(k); if (!a) NG.set(k, (a = [])); a.push(sito);
+    return sito;
+  };
+  // 1. Uno vicino a ogni villaggio (se non c'è già), a 0,4–2 km.
+  let vicini = 0;
+  for (const q of villaggi) {
+    if (fatti.some((n) => Math.hypot(n.x - q.x, n.z - q.z) <= K.villaggio)) continue;
+    for (let k = 0; k < 40; k++) {
+      const a = hashU(q.id, k, sale) * Math.PI * 2, d = 400 + hashU(q.id, k, sale ^ 0x9e3779b9) * (K.villaggio - 450);
+      if (prova(q.x + d * Math.cos(a), q.z + d * Math.sin(a), hashU(q.id, k, sale ^ 0x85ebca6b))) { vicini++; break; }
+    }
+  }
+  // 2. Cascate e speroni: a caso non capitano quasi mai (un punto a caso sta di rado sul torrente in pendio o in cima a
+  //    un dosso). Candidati mirati, al più `mirati` del numero ciascuno: punti dei corsi d'acqua, spostati di 15–25 m a lato;
+  //    per gli speroni un punto a caso per cella sopra i 250 m, portato in salita fino al dosso più vicino.
+  let kmq = 0;
+  for (let i = 0; i < cols * rows; i++) if (terra(i)) kmq++;
+  const numero = Math.round(kmq * (cella / 1000) ** 2 / K.perKmq), mirati = Math.round(numero * K.mirati);
+  const cand = { cascata: [], sperone: [] };
+  (carta.fiumi ?? []).forEach((f, q) => {
+    for (let k = 1; k < f.length / 4 - 1; k += 3) {
+      if (f[k * 4 + 2] < (carta.bacinoCorsi ?? 0)) continue;
+      const x = f[k * 4] * cella, z = f[k * 4 + 1] * cella, tx = f[k * 4 + 4] - f[k * 4 - 4], tz = f[k * 4 + 5] - f[k * 4 - 3], l = Math.hypot(tx, tz) || 1;
+      const lato = hashU(q, k, sale) < 0.5 ? 1 : -1, d = 15 + 10 * hashU(q, k, sale ^ 0x51ed27);
+      cand.cascata.push({ x: x - tz / l * d * lato, z: z + tx / l * d * lato, o: hashU(q, k, sale ^ 0x2545f491) });
+    }
+  });
+  for (let r = bordo; r < rows - bordo; r++) for (let c = bordo; c < cols - bordo; c++) {
+    if (!terra(r * cols + c) || quota[r * cols + c] < 250) continue;
+    cand.sperone.push({ x: (c + hashU(c, r, sale ^ 0x7f4a7c15)) * cella, z: (r + hashU(c, r, sale ^ 0x94d049bb)) * cella, o: hashU(c, r, sale ^ 0x68e31da4), sali: true });
+  }
+  for (const [v, lista] of Object.entries(cand)) {
+    lista.sort((a, b) => a.o - b.o);
+    let n = 0;
+    for (const p of lista) {
+      if (n >= mirati) break;
+      let x = p.x, z = p.z;
+      if (p.sali) {                                   // in salita fino al dosso più vicino (passi di 40 m, al più 25)
+        let h = quotaMondo(carta, x, z, seed);
+        for (let k = 0; k < 25; k++) {
+          let bx = x, bz = z, bh = h;
+          for (let a = 0; a < 8; a++) {
+            const px = x + 40 * Math.cos(a * Math.PI / 4), pz = z + 40 * Math.sin(a * Math.PI / 4), ph = quotaMondo(carta, px, pz, seed);
+            if (ph > bh) { bh = ph; bx = px; bz = pz; }
+          }
+          if (bh === h) break;
+          x = bx; z = bz; h = bh;
+        }
+      }
+      if (prova(x, z, p.o, v)) n++;
+    }
+  }
+  // 3. Gli altri: punti a caso nelle celle di terra, in ordine dal caso, fino al numero.
+  const punti = [];
+  for (let r = bordo; r < rows - bordo; r++) for (let c = bordo; c < cols - bordo; c++) {
+    if (!terra(r * cols + c)) continue;
+    for (let k = 0; k < K.prove; k++) punti.push({ c, r, k, o: hashU(c * 8 + k, r, sale ^ 0x27d4eb2f) });
+  }
+  punti.sort((a, b) => a.o - b.o || a.r - b.r || a.c - b.c || a.k - b.k);
+  for (const p of punti) {
+    if (fatti.length >= numero) break;
+    prova((p.c + hashU(p.c * 8 + p.k, p.r, sale ^ 0x165667b1)) * cella, (p.r + hashU(p.c * 8 + p.k, p.r, sale ^ 0xd3a2646c)) * cella,
+      hashU(p.c * 8 + p.k, p.r, sale ^ 0xfd7046c5));
+  }
+  const conti = {};
+  for (const n of fatti) conti[n.variante] = (conti[n.variante] ?? 0) + 1;
+  if (carta.statistiche?.siti) carta.statistiche.siti.naturali = { numero: fatti.length, obiettivo: numero, vicini, conti, ms: Math.round(performance.now() - t0) };
+  return carta;
+}
+
+/**
  * Capanne dei pastori (SITI.capanne), dopo tutti gli altri siti: le celle in un ordine dal caso (hash), ognuna presa
  * con la probabilità del suo bioma se nessuna capanna sta entro `proprio` km e nessun altro sito entro `altri`; il punto
  * nella cella è il più piano all'asciutto (affinaPunto). Lineare nelle celle: niente ricerca del massimo a ogni passo
@@ -1008,7 +1191,7 @@ function aggiungiCapanne(carta, insieme, F, seme) {
  * per decidere in quale blocco costruirlo (main.js) e per tenere fuori gli alberi (villaggio3d.js, pianoDelSito).
  */
 export const RAGGI_SITI = { frazione: 55, villaggio: 85, ovile: 22, capanna: 14, casale: 18, fienile: 10, cappella: 8,
-  fonte: 6, osteria: 20, altro: 30 };
+  fonte: 6, osteria: 20, naturale: 12, altro: 30 };
 /** Ripari per la notte (MISSIONI): chi dorme fuori dai villaggi trova un tetto qui. */
 export const RIPARI = new Set(['fienile', 'capanna', 'grotta']);
 export function raggioSito(s) {
@@ -1059,10 +1242,10 @@ export const NOMI_SITI = {
   villaggio: 'villaggio', rovina: 'rovine', abbandonato: 'luogo abbandonato', grotta: 'grotta', eremo: 'eremo',
   fantastico: 'luogo del fantastico', ovile: 'ovile', accampamento: 'accampamento', sentinella: 'torre di sentinella',
   ospizio: 'ospizio', monastero: 'monastero', citta: 'città', rocca: 'rocca', mulino: 'mulino', capanna: 'capanna di pastori',
-  casale: 'casale', fienile: 'fienile', cappella: 'cappella', fonte: 'fonte', osteria: 'osteria',
+  casale: 'casale', fienile: 'fienile', cappella: 'cappella', fonte: 'fonte', osteria: 'osteria', naturale: 'luogo naturale',
 };
 /** Luoghi minori (contado e lungo le strade, ~2.000 per mondo): sulla Carta solo da vicino, come le capanne. */
-export const SITI_MINORI = new Set(['capanna', 'casale', 'fienile', 'cappella', 'fonte']);
+export const SITI_MINORI = new Set(['capanna', 'casale', 'fienile', 'cappella', 'fonte', 'naturale']);
 
 /**
  * Verifica dei siti (automatica, su più semi): quantità per tipo, nessun sito in acqua, vuoti. Per ogni cella di
