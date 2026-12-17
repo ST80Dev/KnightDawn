@@ -6,9 +6,12 @@
 // rovine3d.js), con un THREE.LOD alla quota del sito: entro NATURALI.vicino m la forma intera, oltre una più semplice
 // (chiome meno suddivise, niente pezzi piccoli). Un materiale solo per tutti i posti, creato al primo uso.
 //
-// Varianti (`sito.variante`; `sito.forma` facoltativa, altrimenti dal seme):
-//   'albero monumentale', 'masso erratico' (forma 'erratico' | 'forato'), 'sperone', 'pietra incisa',
-//   'tana' ('volpe' | 'tasso' | 'orso'); in arrivo: 'polla calda', 'cascata', 'stagno', 'radura', 'alveare'.
+// Contratto con MISSIONI e MONDO (17/12/2026): sito { id, tipo: 'naturale', variante, x, z }; varianti 'albero',
+// 'masso', 'polla', 'cascata', 'sperone', 'radura', 'alveare', 'stagno', 'tana', 'pietraIncisa'. Il centro del sito è
+// il punto dove si preme E: nessuna collisione entro 3 m (la forma sta a monte, `NATURALI.spostamento`). Ogni forma si
+// deve notare da 100–200 m (alta, o di un colore che stacca). `sito.forma` facoltativa, altrimenti dal seme: masso
+// 'erratico' | 'forato', tana 'volpe' | 'tasso' | 'orso'. Fatte: albero, masso, sperone, pietraIncisa, tana; in arrivo
+// polla, cascata, stagno, radura, alveare.
 //
 // Le geometrie stanno in coordinate del sito (attorno a 0, 0; terreno(u, v) legge a ox + u, oz + v); il LOD sta in
 // (ox, quota del sito, oz) e le geometrie scendono della sola quota.
@@ -27,6 +30,7 @@ const lin = (hex) => new THREE.Color(hex).toArray();
 
 export const NATURALI = {
   raggio: 16,                      // m: ingombro (collisioni cercate entro raggio + 20)
+  libero: 3,                       // m attorno al centro del sito senza collisioni (lì si preme E)
   vicino: 90,                      // m: oltre, la forma semplice
   // Albero monumentale: tronco enorme a solco, contrafforti delle radici, pochi rami grossi, chioma a lobi larga ~22 m.
   albero: { tronco: [1.35, 1.75], fusto: [5.5, 7], radici: [6, 8], rami: [4, 6], ramo: [6, 9], lobi: [3, 4], lobo: [2.4, 3.8] },
@@ -46,7 +50,7 @@ export const NATURALI = {
     osso: lin('#cfc6b0'), pino: [lin('#2b4024'), lin('#33492a')], radice: lin('#4b3a2a'),
   },
 };
-export const VARIANTI_NATURALI = ['albero monumentale', 'masso erratico', 'sperone', 'pietra incisa', 'tana'];
+export const VARIANTI_NATURALI = ['albero', 'masso', 'sperone', 'pietraIncisa', 'tana'];
 
 let MATERIALE = null;
 const materiale = () => (MATERIALE ??= new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
@@ -56,8 +60,8 @@ const materiale = () => (MATERIALE ??= new THREE.MeshLambertMaterial({ vertexCol
  * a 40 m l'una dall'altra, su due file a nord e a sud del cavaliere.
  */
 export function sitiDiProva(cx, cz) {
-  const elenco = [['albero monumentale'], ['masso erratico', 'erratico'], ['masso erratico', 'forato'], ['sperone'],
-    ['pietra incisa'], ['tana', 'volpe'], ['tana', 'tasso'], ['tana', 'orso']];
+  const elenco = [['albero'], ['masso', 'erratico'], ['masso', 'forato'], ['sperone'],
+    ['pietraIncisa'], ['tana', 'volpe'], ['tana', 'tasso'], ['tana', 'orso']];
   return elenco.map(([variante, forma], k) => ({
     tipo: 'naturale', id: 990000 + k, variante, forma, prova: true,
     x: cx + (k % 4 - 1.5) * 42, z: cz + (k < 4 ? -32 : 32),
@@ -144,7 +148,9 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
   const seme = hash2(Math.floor(sito.x), Math.floor(sito.z), (carta?.seme ?? 1) ^ 0x4e417475) || 1;
   let s0 = seme >>> 0 || 1;
   const rnd = () => ((s0 = (s0 * 1103515245 + 12345) >>> 0) / 4294967296);
-  const terreno = (u, v) => suolo.getHeight(ox + u, oz + v);
+  const terrenoSito = (u, v) => suolo.getHeight(ox + u, oz + v);
+  // La forma si costruisce attorno al suo punto `o` (a monte del centro, vedi sotto): `terreno` legge già spostato.
+  let o = [0, 0], terreno = terrenoSito;
   const fra = ([a, b]) => a + rnd() * (b - a);
   const quanti = (r) => Math.round(fra(r));
   let t0 = performance.now();
@@ -191,11 +197,15 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
   const pietraLocale = [cT.r, cT.g, cT.b];
   const V = sito.variante;
   const forma = (elenco) => (elenco.includes(sito.forma) ? sito.forma : elenco[Math.floor(rnd() * elenco.length)]);
-  const edifici = [];
+  // Centro libero (NATURALI.libero): albero, masso, pietra e tana stanno a monte del centro, di quanto basta perché la
+  // loro collisione resti oltre 3 m; lo sperone parte dal centro (ci si sale, niente collisioni sul ripiano).
+  const sposta = (d) => { o = [su[0] * d, su[1] * d]; terreno = (u, v) => terrenoSito(u + o[0], v + o[1]); };
 
-  if (V === 'albero monumentale') {
+  if (V === 'albero') {
     // ─── Albero monumentale ───
-    const A = N.albero, R = fra(A.tronco), H = fra(A.fusto), h0 = basso(0, 0, R * 1.3) + 0.1;
+    const A = N.albero, R = fra(A.tronco), H = fra(A.fusto);
+    sposta(R * 1.15 + N.libero + 0.6);
+    const h0 = basso(0, 0, R * 1.3) + 0.1;
     // Tronco: profilo che si allarga al piede, solchi verticali della corteccia che girano piano.
     const prof = [[R * 1.4, -0.8], [R * 1.32, 0], [R * 1.05, 0.7], [R * 0.95, 2], [R * 0.86, H * 0.6], [R * 0.8, H], [R * 0.55, H + 0.8]]
       .map(([r, y]) => new THREE.Vector2(r, y));
@@ -209,7 +219,7 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
       }
     }
     sempre.push({ g: coloraFacce(tr, (x, y, z) => varia(y - h0 < 1.2 ? C.cortecciaScura : C.corteccia, 0.1)), c: null });
-    scatole.push({ cu: 0, cv: 0, au: 1, av: 0, hl: R * 1.15, hw: R * 1.15 });
+    scatole.push({ cu: 0, cv: 0, au: su[0], av: su[1], hl: R * 1.15, hw: R * 1.15 });   // un lato verso il centro
     // Cavità alla base, verso valle: un ovale buio sul tronco.
     {
       const g = new THREE.SphereGeometry(1, 10, 6);
@@ -267,11 +277,13 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
       }
       yield* forse();
     }
-  } else if (V === 'masso erratico') {
+  } else if (V === 'masso') {
     const M = N.masso;
     if (forma(['erratico', 'forato']) === 'erratico') {
       // ─── Masso erratico: granito chiaro, tondo, affondato per un terzo; sassi più piccoli attorno ───
-      const r = fra(M.raggio), h0 = basso(0, 0, r);
+      const r = fra(M.raggio);
+      sposta(r * 1.15 + N.libero + 0.5);
+      const h0 = basso(0, 0, r);
       // Da vicino più suddiviso (dettaglio 3), da lontano dettaglio 2; stessi tagli e stesso posto (seme ripetuto).
       const sm = s0, ang = rnd() * 6.28;
       for (const [det, dove] of [[5, vicino], [2, lontano]]) {
@@ -282,14 +294,16 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
         muschia(g, k, 0.3);
         dove.push({ g, c: k });
       }
-      scatole.push({ cu: 0, cv: 0, au: 1, av: 0, hl: r * 1.1, hw: r * 0.95 });
+      scatole.push({ cu: 0, cv: 0, au: su[0], av: su[1], hl: r * 1.1, hw: r * 1.1 });
       for (let k = 0, n = quanti(M.satelliti); k < n; k++) {
         const a = rnd() * 6.28, d = r * 1.4 + rnd() * 3, l = 0.35 + rnd() * 0.7, c = [Math.cos(a) * d, Math.sin(a) * d];
         roccia(c, terreno(...c) + l * 0.25, l, { sx: 1, sy: 0.6, sz: 0.9 }, rnd() * 6.28, C.granito, l > 0.6 ? sempre : vicino, 0.3);
       }
     } else {
       // ─── Pietra forata: lastra in piedi con un buco tondo, bordi frastagliati ───
-      const F = M.forato, H = fra(F.alto), W = fra(F.largo), S = fra(F.spesso), bR = fra(F.buco), h0 = basso(0, 0, W / 2);
+      const F = M.forato, H = fra(F.alto), W = fra(F.largo), S = fra(F.spesso), bR = fra(F.buco);
+      sposta(S / 2 + 0.2 + N.libero + 0.6);
+      const h0 = basso(0, 0, W / 2);
       const sh = new THREE.Shape();
       for (let k = 0; k < 14; k++) {
         const a = k / 14 * Math.PI * 2, rr = 1 + (rnd() - 0.5) * 0.16;
@@ -406,7 +420,7 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
     }
     // Pino piegato dal vento alla radice dello sperone, verso valle.
     {
-      const c = P(-1.5, (rnd() < 0.5 ? -1 : 1) * W * 0.45), h = terreno(...c), Hp = 6 + rnd() * 2;
+      const c = P(-3.6, (rnd() < 0.5 ? -1 : 1) * W * 0.4), h = terreno(...c), Hp = 6 + rnd() * 2;
       const fusto = curva([c[0], h - 0.3, c[1]], [c[0] + dir[0] * 0.6, h + Hp * 0.5, c[1] + dir[1] * 0.6], [c[0] + dir[0] * 2.4, h + Hp, c[1] + dir[1] * 2.4], 5);
       sempre.push({ g: tubo(fusto, [0.3, 0.24, 0.18, 0.12, 0.06], 6), c: C.corteccia });
       for (let k = 0; k < 4; k++) {
@@ -417,9 +431,11 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
       }
       scatole.push({ cu: c[0], cv: c[1], au: 1, av: 0, hl: 0.35, hw: 0.35 });
     }
-  } else if (V === 'pietra incisa') {
-    // ─── Pietra incisa: menhir un po' storto, segni sulla faccia verso valle, cerchio di sassi ───
-    const I = N.incisa, H = fra(I.alta), W = fra(I.larga), S = fra(I.spessa), h0 = basso(0, 0, W);
+  } else if (V === 'pietraIncisa') {
+    // ─── Pietra incisa: menhir un po' storto, segni sulla faccia verso valle (verso il centro), cerchio di sassi ───
+    const I = N.incisa, H = fra(I.alta), W = fra(I.larga), S = fra(I.spessa);
+    sposta(S / 2 + 0.15 + N.libero + 0.8);
+    const h0 = basso(0, 0, W);
     const sh = new THREE.Shape();
     sh.moveTo(-W / 2, -0.6);
     sh.lineTo(W / 2 * (0.95 + rnd() * 0.1), -0.6);
@@ -480,6 +496,7 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
   } else {
     // ─── Tana: albero caduto con la ceppaia rivoltata in piedi; la tana sotto, terra smossa, ossa ───
     const T = N.tana, tipo = forma(T.forme), L = fra(T.lungo), Rf = fra(T.fusto), Rc = fra(T.ceppaia);
+    sposta(4.8);
     // Il fusto giace di traverso al pendio; la ceppaia a monte, la tana scavata sotto di lei, verso valle.
     const dir = lat, cC = [su[0] * 1.2, su[1] * 1.2], hC = basso(cC[0], cC[1], Rc * 0.6);
     const ceppaiaG = new THREE.CylinderGeometry(Rc, Rc * 0.92, 0.65, 12, 1);
@@ -558,9 +575,15 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
       g.rotateZ(Math.PI / 2 - 0.1); g.rotateY(rnd() * 6.28); g.translate(c[0], terreno(...c) + 0.03, c[1]);
       vicino.push({ g, c: varia(C.osso, 0.08) });
     }
-    edifici.push({ tipo: 'naturale', nome: 'La tana', sito, porta: { x: ox + cC[0] + giu[0] * 1.5, z: oz + cC[1] + giu[1] * 1.5, nx: giu[0], nz: giu[1] } });
   }
   yield;
+  // La forma costruita attorno a `o` si porta al suo posto rispetto al centro del sito.
+  if (o[0] || o[1]) {
+    const fatte = new Set();
+    for (const q of [...sempre, ...vicino, ...lontano]) if (!fatte.has(q.g)) { q.g.translate(o[0], 0, o[1]); fatte.add(q.g); }
+    for (const b of scatole) { b.cu += o[0]; b.cv += o[1]; }
+    terreno = terrenoSito;
+  }
 
   // ─── Una mesh: forma intera entro NATURALI.vicino m, semplice oltre (THREE.LOD alla quota del sito) ───
   const object = new THREE.Group();
@@ -589,12 +612,8 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
     object.add(lod);
     misure.chiamate = 1;
   }
-  // Un punto d'interazione per tutti (MISSIONI, js/data/naturali.js): davanti al posto, verso valle, se la variante
-  // non ne ha dato uno suo.
-  if (!edifici.length) {
-    edifici.push({ tipo: 'naturale', nome: V, sito, porta: { x: ox + giu[0] * 3, z: oz + giu[1] * 3, nx: giu[0], nz: giu[1] } });
-  }
+  // Niente «porte»: il punto dove si preme E è il centro del sito (MISSIONI, js/data/naturali.js).
   return { tipo: 'naturale', sito, object, solidi,
     spingiFuori: spintaDaScatole(scatole, ox, oz, N.raggio + 20), quotaSuolo,
-    dentro: () => false, aggiornaLuci: () => {}, sorgenti: [], misure, raggio: N.raggio, edifici };
+    dentro: () => false, aggiornaLuci: () => {}, sorgenti: [], misure, raggio: N.raggio, edifici: [] };
 }

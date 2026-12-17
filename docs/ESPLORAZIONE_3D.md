@@ -7009,3 +7009,33 @@ Decisioni e segnalazioni dell'utente:
 - Browser, seme 570549, Borgo di Ashtor: minimappa piccola all'avvio con lo stato salvato «icona»; pianta con 3 vie
   (via, anello, strada del mondo) e 2 vicoli = tutte le strade del borgo; allargata a 1920×1080, bordo alto a 375 px
   sotto il diario (337 px + nastro). Nessun errore.
+
+## Posti naturali singolari, forme 3D (17/12/2026) — prima parte fatta, da provare
+
+Lavoro approvato dall'utente (dal cardine): le forme del sito `naturale` (generatore di MONDO, logica in
+`js/data/naturali.js` di MISSIONI), nel modulo nuovo `js/3d/naturali3d.js`. Contratto: sito `{ id, tipo: 'naturale',
+variante, x, z }`; varianti `albero`, `masso`, `polla`, `cascata`, `sperone`, `radura`, `alveare`, `stagno`, `tana`,
+`pietraIncisa`; il centro è il punto dove si preme E, senza collisioni entro 3 m (la forma sta a monte, a 4–8 m);
+ogni forma si nota da 100–200 m. `sito.forma` facoltativa (masso `erratico` | `forato`, tana `volpe` | `tasso` |
+`orso`), altrimenti dal seme.
+- **Una chiamata per posto**: facce piatte e colore per vertice, un materiale solo per tutti i posti (creato al primo
+  uso). `THREE.LOD` alla quota del sito: entro 90 m la forma intera, oltre una semplice (chiome meno suddivise, niente
+  pezzi piccoli). Main: nel giro dei siti come le grotte; la vegetazione resta fuori da un cerchio di 0,4 × raggio.
+- **Albero monumentale**: tronco di 2,7–3,5 m di diametro a solchi, contrafforti delle radici, cavità buia verso il
+  centro, 4–6 rami grossi e una chioma a lobi larga ~29 m, alta ~18 m.
+- **Masso**: erratico, un blocco di granito chiaro di 3–4 m (la roccia ricca dei massi, dettaglio 5 da vicino) con
+  sassi attorno; o pietra forata, una lastra in piedi alta 3,4–4,2 m con un buco tondo.
+- **Sperone**: ripiano di roccia piano in cima che sporge verso valle per 7–10 m (`sito.vista` o la discesa), ci si
+  sale (`quotaSuolo`, passato a `componiSuolo`); rocce sotto, ometto di sassi in punta, pino piegato alla radice.
+- **Pietra incisa**: menhir storto alto 2,9–3,7 m, spirali, coppelle e tratti sulla faccia verso il centro, licheni,
+  cerchio di sassi.
+- **Tana**: albero caduto con la ceppaia rivoltata in piedi (si vede da lontano), sotto una buca (volpe), tre (tasso) o
+  una grande sotto un masso con i graffi sul fusto (orso); cumuli e ventagli di terra smossa, ossa.
+- **Prova**: `?seme=570549&visita&centro=x,z&naturali=prova` mette le otto forme in due file attorno al punto (a 32 m a
+  nord e a sud, 42 m l'una dall'altra).
+
+Misure. Node (seme 570549, due punti): triangoli vicino / lontano: albero 5954 / 1990, masso erratico 820 / 240, forato
+416 / 336, sperone 770 / 662, pietra 504 / 176, tane 515–823 / 269–557; 3–47 ms a posto (a pezzi). Centro libero: 0
+urti entro 3 m in 16 direzioni × 7 raggi. Headless (60014,73868, con e senza `&naturali=prova`): chiamate 153,4 → 153,6,
+triangoli 599 → 599 mila (la vegetazione tolta dai cerchi compensa le forme), programmi uguali, nessun errore.
+Da fare: polla, cascata, stagno (seconda parte), radura, alveare (terza).
