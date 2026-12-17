@@ -128,6 +128,13 @@ borgo di partenza, senza committenti di casata.
   (`BATTUTE.promesseNaturali`: albero, masso forato, masso erratico, pietra incisa) che lasciano lo spunto
   `naturale.voce`; al posto, «…come diceva la voce» trova 3–5 oro una volta sola (Naturali.PROMESSE, fuori dal tetto
   del vagare come la grotta). Le voci si possono arricchire (sessione G5/G6).
+- **Persone importanti (17/12/2026, decisione dell'utente).** Chi sta alla porta di una tappa di un incarico in corso o
+  ha un lavoro da offrire (oste, guaritore, chierico, stalliere, mercante, maestro d'armi, mugnaio: main.js `importanza`,
+  Incarichi.tappeAllaPorta e offerteAllaPorta) si fa notare entro 15 m, solo nella Scena: un comportamento per persona
+  dal seme (abitanti3d.js, ABITANTI.importante: guarda, cenno, viene incontro a 2,4 m, segue a ~3 m, si mette 3 m
+  davanti), al guinzaglio di 7 m dal suo posto, dove torna. Nessuna differenza fra indispensabili e interessanti. Riga
+  negli avvisi («Qualcuno ti osserva» e varianti) al più una volta al minuto. Console: `kd.provaImportanti(true)`.
+  Non ancora: i popolani che camminano (nessuno di loro ha oggi un incarico o una voce di valore legata a sé).
 - **Ristori gratuiti limitati (12/12/2026, decisione dell'utente).** Registro unico `Events.ristori` (si salva): una
   scelta gratuita che ridà Forza o Salute (fonte, sorso d'acqua alle case…) si usa una volta per ora canonica in tutto il
   luogo; l'ospitalità con pasto o letto in casa (`ristoro: 'giorno'`) una volta al giorno per casa; la grotta frugata

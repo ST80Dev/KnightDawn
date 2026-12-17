@@ -3087,6 +3087,40 @@ function opzioniOste(e, luogo) {
 // (controllo ogni secondo reale, controllaIncarichi). Le scelte passano dagli effetti degli eventi, scontri compresi.
 const incarichiAttivi = () => inStoria() && typeof Incarichi !== 'undefined';
 const partenzaLuogo = () => carta?.luoghi?.find((l) => l.partenza) ?? null;
+// Persone importanti (decisione dell'utente, 17/12/2026): chi sta alla porta di una tappa di un incarico in corso, o ha
+// un lavoro da offrire, si fa notare quando il cavaliere passa entro ~15 m (abitanti3d.js, ABITANTI.importante): si
+// ferma a guardarlo, gli viene incontro, lo segue, gli si mette davanti. Solo nella Scena e solo da vicino, mai sulla
+// mappa; nessuna differenza fra chi è indispensabile e chi è solo interessante. Una riga sobria negli avvisi.
+const PORTA_DI_RUOLO = { oste: 'taverna', guaritore: 'guaritore', chierico: 'cappella', stalliere: 'stalla', mercante: 'mercato',
+  maestroArmi: 'saladarmi' };
+const RIGHE_OSSERVA = ['Qualcuno ti osserva.', 'Ti senti addosso uno sguardo.', 'Qualcuno ha alzato gli occhi al tuo passaggio.',
+  'Una persona ti guarda con attenzione.'];
+const IMPORTANTI = { ogni: 1000, riga: 60000 };
+let _importanti = { t: -Infinity, riga: -Infinity, luoghi: new Map() };
+/** La persona `p` (abitanti3d) ha a che fare con un incarico: una tappa alla sua porta, o un lavoro da offrire. */
+function importanza(p) {
+  const porta = p.voce === 'mugnaio' ? 'mulino' : PORTA_DI_RUOLO[p.ruolo];
+  if (!porta || !scenaAttuale) return false;
+  const luogo = luogoQui(scenaAttuale.cx + p.x, scenaAttuale.cz + p.z);
+  if (!luogo) return false;
+  const k = `${luogo.id}|${porta}`;
+  if (!_importanti.luoghi.has(k)) _importanti.luoghi.set(k, Incarichi.tappeAllaPorta(porta, luogo).length > 0
+    || Incarichi.offerteAllaPorta(porta, ctxIncarichi(luogo)).length > 0);
+  return _importanti.luoghi.get(k);
+}
+/** Una volta al secondo: chi è importante adesso; la riga quando qualcuno di loro si accorge del cavaliere. */
+function personeImportanti() {
+  const ora = performance.now();
+  if (ora - _importanti.t < IMPORTANTI.ogni) return;
+  _importanti.t = ora; _importanti.luoghi = new Map();
+  // kd.provaImportanti(true): per le prove dalla console, tutti quelli che stanno a una porta.
+  const vale = _importanti.prova ? (p) => !!PORTA_DI_RUOLO[p.ruolo] : incarichiAttivi() ? importanza : () => false;
+  const nuove = abitanti.segnaImportanti(vale, knight.stato);
+  if (nuove.length && ora - _importanti.riga > IMPORTANTI.riga) {
+    _importanti.riga = ora;
+    messaggio(RIGHE_OSSERVA[Math.floor(Math.random() * RIGHE_OSSERVA.length)], 4000);
+  }
+}
 /** Il sito più vicino a `da` (predefinito: il borgo di partenza) fra i tipi dati (Incarichi.sitoVicino). */
 function trovaSito(tipi, entro = null, da = null, filtro = null) {
   const da_ = da ?? partenzaLuogo();
@@ -6398,6 +6432,8 @@ async function init() {
     /** Indicazioni descrittive (prove): kd.descrivi(sito) a parole; kd.indicazioni() le mete da cercare e quelle segnate. */
     descrivi: (s, precisione) => descriviMeta(carta, s, { precisione }),
     indicazioni: () => ({ cercare: meteDaCercare().map(({ mc }) => mc.nome), segnate: meteIncarichiMappa() }),
+    /** Persone importanti (prove): kd.provaImportanti(true) le fa tutte importanti, chi sta a una porta. */
+    provaImportanti: (si = true) => { _importanti.prova = si; _importanti.t = -Infinity; },
   };
 
   creaLegenda();
@@ -7968,7 +8004,7 @@ function frame(now) {
     }
     if (cavallo && !inPausa && !cronista && !Knight.inSella && !sella.passaggio) cavallo.update(dt, percorso ? null : knight.stato);
     avvisoCavallo();
-    if (abitanti && !inPausa && !cronista && !percorso) abitanti.update(dt, knight.stato, 1 - _luceGiorno);
+    if (abitanti && !inPausa && !cronista && !percorso) { abitanti.update(dt, knight.stato, 1 - _luceGiorno); personeImportanti(); }
     if (!inPausa && !cronista) compagni3d.aggiorna(dt, { cavaliere: knight?.stato ?? null, membri: membriInScena(),   // G5
       visibile: inStoria() && !Calendar.inVeglia && !Knight.inSella && !sella.passaggio && scenaAttuale?.tipo === 'mondo' });
     if (carri && scenaAttuale?.tipo === 'mondo') {
