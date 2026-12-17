@@ -35,17 +35,19 @@ const COSE = {
   ovile: 'l\'ovile', abbandonato: 'il villaggio abbandonato', fantastico: 'il luogo strano', accampamento: 'l\'accampamento',
   ospizio: 'l\'ospizio', sentinella: 'la torre del valico',
 };
-const NATURALI = { albero: 'il grande albero', masso: 'il masso forato', polla: 'la sorgente', cascata: 'la cascata', sperone: 'lo sperone di roccia',
+const NATURALI = { albero: 'il grande albero', masso: 'il masso forato', erratico: 'il grande masso', polla: 'la sorgente', cascata: 'la cascata', sperone: 'lo sperone di roccia',
   radura: 'la radura', alveare: 'l\'alveare nel tronco', stagno: 'lo stagno', tana: 'la tana', pietraIncisa: 'la pietra incisa' };
 
 /** Come si chiama la cosa cercata. */
-export function cosaDi(s) { return s.tipo === 'naturale' ? (NATURALI[s.variante] ?? 'il posto') : (COSE[s.tipo] ?? 'il posto'); }
+export function cosaDi(s) { return s.tipo === 'naturale' ? (NATURALI[varianteDi(s)] ?? 'il posto') : (COSE[s.tipo] ?? 'il posto'); }
+/** La variante come si vede: il masso senza foro (forma 'erratico') è un'altra cosa dal masso forato (senza forma: forato). */
+function varianteDi(s) { return s.variante === 'masso' && s.forma === 'erratico' ? 'erratico' : s.variante; }
 // «di»/«da» con l'articolo: «delle rovine di X», «dalle rovine di X»; senza articolo «di Ashford».
 const ART = [[/^il /, 'l '], [/^lo /, 'llo '], [/^la /, 'lla '], [/^l'/, "ll'"], [/^i /, 'i '], [/^gli /, 'gli '], [/^le /, 'lle ']];
 const con = (p, n) => { for (const [re, a] of ART) if (re.test(n)) return `${p === 'di' ? 'de' : 'da'}${a}${n.replace(re, '')}`; return `${p} ${n}`; };
 const settore = (dx, dz) => Math.round(((Math.atan2(dx, -dz) / (Math.PI * 2)) * 8 + 8)) % 8;
 const fascia = (d) => INDICAZIONI.fasce.findIndex(([m]) => d < m);
-const stesso = (a, b) => a.tipo === b.tipo && (a.tipo !== 'naturale' || a.variante === b.variante);
+const stesso = (a, b) => a.tipo === b.tipo && (a.tipo !== 'naturale' || varianteDi(a) === varianteDi(b));
 
 /** I luoghi con un nome (ancore delle indicazioni): rocche, città, monasteri e siti con nome. In cache per Carta. */
 const _ancore = new WeakMap();
@@ -129,7 +131,7 @@ export function descriviMeta(carta, s, { precisione = 'precisa' } = {}) {
     const simili = nelVerso.filter(q => fascia(Math.hypot(q.x - a.x, q.z - a.z)) === fa);
     const nelSettore = nelVerso.filter(q => Math.hypot(q.x - a.x, q.z - a.z) < INDICAZIONI.luogo);
     const fatto = (testo, elemento, ordine = null, conFascia = true) => ({ testo, ancora: a, direzione: dir, distanza: dist, elemento, ordine, unico: true, candidati: 1,
-      chiave: { tipo: s.tipo, variante: s.variante ?? null, ancora: a.id, settore: set, fascia: conFascia ? fa : null,
+      chiave: { tipo: s.tipo, variante: s.tipo === 'naturale' ? varianteDi(s) : null, ancora: a.id, settore: set, fascia: conFascia ? fa : null,
         elementi: elemento ? elemento.split('+') : [], ordine } });
     if (precisione === 'vaga') {
       const r = { testo: `${cosa}, ${base}`, ancora: a, direzione: dir, distanza: dist, elemento: null, unico: simili.length === 0, candidati: simili.length + 1 };
@@ -177,7 +179,7 @@ export function risolvi(carta, k) {
   if (!a) return [];
   const E = k.elementi.map(id => ELEMENTI.find(e => e.id === id));
   const da = q => Math.hypot(q.x - a.x, q.z - a.z);
-  const lista = (carta.siti ?? []).filter(q => q.tipo === k.tipo && (k.tipo !== 'naturale' || q.variante === k.variante)
+  const lista = (carta.siti ?? []).filter(q => q.tipo === k.tipo && (k.tipo !== 'naturale' || varianteDi(q) === k.variante)
     && settore(q.x - a.x, q.z - a.z) === k.settore && (k.fascia == null ? da(q) < INDICAZIONI.luogo : fascia(da(q)) === k.fascia)
     && E.every(e => e.vale(carta, q)));
   if (k.ordine == null) return lista;
