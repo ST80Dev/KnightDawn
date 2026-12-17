@@ -18,13 +18,14 @@ import { raffinaStrade, percorsiStrade, STRADE } from '../mondo/strade.js';
 import * as THREE from 'three';
 import { coloreMondo } from './terrain.js';
 import { boscoMondo } from '../mondo/vegetazione.js';
+import { regioneDaUrl } from '../mondo/reale.js';
 import { SMALTI, METALLI } from '../mondo/fazioni.js';
 import { dipingiStemma } from './knight3d.js';
 
 // Modalità reale: la vista genera le anteprime nel mondo della partita (opzioni.regione(): null = mondo generato, o il
 // nome della regione), così un clic non porta una partita del mondo reale in un mondo generato né il contrario. Senza
 // partita vale ?mondo=reale. Nel mondo reale il seme cambia luoghi, boschi, nomi e laghi, non il rilievo.
-const REALE_URL = new URL(window.location.href).searchParams.get('mondo') === 'reale' ? 'nordmarche' : null;
+const REALE_URL = regioneDaUrl(new URL(window.location.href).searchParams.get('mondo'));
 
 // Colori del rilievo: SOLO quota (metri), a un solo tono, più alto = più scuro. Niente verdi, ocra o
 // bianchi: si leggerebbero come biomi (prati, deserti, neve), che arrivano al passo 7 come livello a sé.

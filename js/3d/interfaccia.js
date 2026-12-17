@@ -2,6 +2,8 @@
 // Passo 1: menu d'avvio, mostrato PRIMA della generazione del mondo. Poi qui: Carta del cronista vera (passo 2) e
 // riquadro di combattimento (passo 4). Nessuna dipendenza da Three.js: solo DOM.
 
+import { REGIONI } from '../mondo/reale.js';
+
 const MODALITA = {
   storia: { nome: 'Storia', riga: 'Dalla Veglia: garzone di stalla fuori dalla porta del borgo, a piedi, pochi spiccioli.' },
   libera: { nome: 'Libera', riga: 'Senza storia: cavaliere già armato, a cavallo, con gli strumenti di sviluppo (Carta con il clic, T).' },
@@ -10,7 +12,7 @@ const MODALITA = {
 // villaggi, boschi, nomi e laghi, non il rilievo.
 const MONDI = {
   generato: { nome: 'Mondo generato', riga: 'inventato dal seme' },
-  nordmarche: { nome: 'Nord Marche e Romagna', riga: 'rilievo vero, 148×82 km fino ad Ancona; luoghi e nomi dal seme' },
+  ...Object.fromEntries(Object.entries(REGIONI).map(([k, R]) => [k, { nome: R.nome, riga: R.riga }])),
 };
 /** Chiave di una partita salvata nel menu: modalità e mondo. */
 export const chiavePartita = (modalita, mondo = 'generato') => `${modalita}|${mondo}`;
@@ -141,7 +143,7 @@ export function mostraMenuAvvio(opzioni) {
         MacLeod (incompetech.com), licenza Creative Commons By Attribution 4.0 (creativecommons.org/licenses/by/4.0);
         «The Bard's Tale», «Exploration», «The Old Tower Inn», «Market Day» di RandomMind (opengameart.org), CC0. U in gioco:
         musica sì/no.</div>
-      <div class="nota crediti">Rilievo di Nord Marche e Romagna: Copernicus GLO-30, © DLR e.V. 2010–2014 e © Airbus Defence and
+      <div class="nota crediti">Rilievo delle regioni reali (${Object.values(REGIONI).map((R) => R.nome).join(', ')}): Copernicus GLO-30, © DLR e.V. 2010–2014 e © Airbus Defence and
         Space GmbH 2014–2018, forniti nell'ambito di COPERNICUS dall'Unione Europea e dall'ESA; tutti i diritti riservati.
         Castelli, città, comuni e abbazie: Wikidata (CC0).</div>
     </div>`;

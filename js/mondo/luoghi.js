@@ -1242,7 +1242,7 @@ export function aggiungiLuoghi(carta) {
   // Modalità reale (deciso con l'utente): i valichi stanno dove sono le selle vere, a qualunque quota fino a 1500 m (le
   // altre condizioni restano: due valli diverse, 300 m sopra i fondovalle, crinale ai lati); i luoghi maggiori scalano
   // con la terra della regione (stessa densità del mondo generato).
-  carta.valichi = valichiDaCarta(carta, carta.reale ? { ...VALICHI, quota: [0, 1500] } : VALICHI);
+  carta.valichi = valichiDaCarta(carta, carta.reale ? { ...VALICHI, quota: carta.reale.valichi ?? [0, 1500] } : VALICHI);
   const k = carta.densita ?? 1;
   const L = carta.reale ? { ...LUOGHI, numero: Math.round(LUOGHI.numero * k), caso: 0.5 }
     : k === 1 ? LUOGHI : { ...LUOGHI, numero: Math.round(LUOGHI.numero * k) };

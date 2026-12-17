@@ -21,8 +21,10 @@ Le quote di terra sotto lo zero si portano a 0,5 m (resta terra).
 Con --luoghi scrive invece luoghi.json: castelli, città, comuni e abbazie veri da Wikidata (CC0), nelle coordinate del
 mondo, per mettere rocche, città, villaggi e monasteri nei posti veri (deciso con l'utente, 29/11/2026).
 
-Uso (da tools/dem):  python make_regione.py            (rilievo)
-                     python make_regione.py --luoghi   (luoghi veri)
+Uso (da tools/dem):  python make_regione.py [--regione nordmarche]            (rilievo)
+                     python make_regione.py [--regione nordmarche] --luoghi   (luoghi veri)
+Regioni: la tabella REGIONI qui sotto; nel gioco la stessa regione va in js/mondo/reale.js (REGIONI) e in js/save.js
+(AUTOSAVE_REALE, i suoi slot).
 Dipendenze: numpy, rasterio, scipy (pip install numpy rasterio scipy)
 """
 
@@ -51,7 +53,22 @@ WBM = 'AUXFILES/Copernicus_DSM_COG_10_{n}_00_{e}_00_WBM.tif'
 # Allungata a est fino ad Ancona e al Conero (13,62 E, deciso con l'utente il 29/11/2026): 148×82 km. Bordi in metri sul
 # piano locale (x verso est, y verso nord) attorno al centro della proiezione, che resta quello del quadrato di prima:
 # così bordo ovest, bordo nord e coordinate del mondo non cambiano.
-REGIONE = {'nome': 'nordmarche', 'lat': 43.795, 'lon': 12.29, 'ovest': -41000.0, 'est': 107000.0, 'nord': 41000.0, 'sud': -41000.0}
+# Regioni (una voce per regione, deciso con l'utente il 17/12/2026: più regioni reali): bordi, titolo e le scelte sui luoghi
+# veri (città aggiunte a mano, rocche sempre in testa, città storiche e moderne). Si sceglie con --regione.
+REGIONI = {
+    'nordmarche': {
+        'nome': 'nordmarche', 'titolo': 'Nord Marche e Romagna',
+        'lat': 43.795, 'lon': 12.29, 'ovest': -41000.0, 'est': 107000.0, 'nord': 41000.0, 'sud': -41000.0,
+        # Aggiunti a mano: mancano dalle classi interrogate (i castelli di San Marino non sono comuni italiani).
+        'aggiunti': [{'tipo': 'citta', 'nome': 'San Marino', 'lat': 43.9356, 'lon': 12.4473, 'peso': 1000}],
+        # Sempre in testa fra le rocche (deciso con l'utente: «Gradara e San Marino assolutamente»).
+        'primi': ('Gradara', 'San Marino'),
+        # Città storiche (oltre ai comuni di almeno CITTA['abitanti'], tolti i centri moderni).
+        'citta': {'abitanti': 30000, 'storiche': {'Urbino', 'Sansepolcro', 'Fossombrone', 'Cagli', 'Città di Castello'},
+                  'moderne': {'Riccione', 'Bellaria-Igea Marina', 'Falconara Marittima', 'Vallefoglia', 'Chiaravalle',
+                              'Castelfidardo', 'Misano Adriatico'}},
+    },
+}
 CELLA = 1000.0
 PASSO = 62.5
 TESSERA = {'passo': 31.25, 'lato': 8000.0}
@@ -215,14 +232,6 @@ def differenze(q):
 WIKIDATA = 'https://query.wikidata.org/sparql'
 # Castelli e fortificazioni; comuni; abbazie e monasteri. Tipi di fortificazione tenuti (le mura e le porte no).
 FORTI = {'castello', 'rocca', 'forte', 'fortezza', 'castello in rovina', 'fortificazione'}
-# Città storiche (oltre ai comuni di almeno CITTA['abitanti'], tolti i centri moderni).
-CITTA = {'abitanti': 30000, 'storiche': {'Urbino', 'Sansepolcro', 'Fossombrone', 'Cagli', 'Città di Castello'},
-         'moderne': {'Riccione', 'Bellaria-Igea Marina', 'Falconara Marittima', 'Vallefoglia', 'Chiaravalle',
-                     'Castelfidardo', 'Misano Adriatico'}}
-# Aggiunti a mano: mancano dalle classi interrogate (i castelli di San Marino non sono comuni italiani).
-AGGIUNTI = [{'tipo': 'citta', 'nome': 'San Marino', 'lat': 43.9356, 'lon': 12.4473, 'peso': 1000}]
-# Sempre in testa fra le rocche (deciso con l'utente: «Gradara e San Marino assolutamente»).
-PRIMI = ('Gradara', 'San Marino')
 MONASTERI = r'abbazia|monastero|eremo|santuario|badia|camaldoli|avellana|verna|convento'
 
 
@@ -292,12 +301,13 @@ def luoghiVeri(R, crs, dove):
                 and not re.match(r'^(mura|porta|torre civica|lunetta|bastione|camminament)', c['nome'], re.I)]
     comuni = leggi_('comuni')
     abbazie = [a for a in leggi_('abbazie') if re.search(MONASTERI, a['nome'], re.I)]
-    for a_ in AGGIUNTI:
+    CITTA = R['citta']
+    for a_ in R['aggiunti']:
         comuni.append({'id': '', 'nome': a_['nome'], 'lon': a_['lon'], 'lat': a_['lat'], 'peso': a_['peso'], 'tipi': set(),
                        'abitanti': 0.0, 'citta': True})
     castelli, comuni, abbazie = proietta(castelli), proietta(comuni), proietta(abbazie)
     for c in castelli:
-        if any(p in c['nome'] for p in PRIMI):
+        if any(p in c['nome'] for p in R['primi']):
             c['peso'] += 1000
     castelli, abbazie = unici(castelli, 700), unici(abbazie, 1500)
     # Nomi generici («Rocca Malatestiana», «castello malatestiano»): si aggiunge il comune più vicino.
@@ -329,8 +339,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--out', type=Path, default=OUT)
     ap.add_argument('--luoghi', action='store_true', help='scrive solo luoghi.json (Wikidata)')
+    ap.add_argument('--regione', choices=sorted(REGIONI), default='nordmarche', help='regione da preparare (REGIONI)')
     a = ap.parse_args()
-    R = REGIONE
+    R = REGIONI[a.regione]
     crs = CRS.from_proj4(f'+proj=tmerc +lat_0={R["lat"]} +lon_0={R["lon"]} +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs')
     if a.luoghi:
         dove = a.out / R['nome']
@@ -401,7 +412,7 @@ def main():
     print(f'tessere: {len(presenti)} su {ntr * ntc}, {peso / 1024 / 1024:.1f} MB')
     terra = hG[~mareG]
     meta = {
-        'nome': R['nome'], 'titolo': 'Nord Marche e Romagna',
+        'nome': R['nome'], 'titolo': R['titolo'],
         'centro': {'lat': R['lat'], 'lon': R['lon']},
         'bordi': {k: R[k] for k in ('ovest', 'est', 'nord', 'sud')},
         'larghezza': dimensioni(R)[0], 'altezza': dimensioni(R)[1],
