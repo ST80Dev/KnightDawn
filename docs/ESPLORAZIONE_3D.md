@@ -5236,6 +5236,31 @@ Richiesta di STRADE-TERRENO (approvata dal cardine): fra le gambe dei tornanti r
   (più tratti ritracciati in un corridoio largo). Provato anche fattore 6: più ripido sulle mulattiere di 327914 (scartato).
   `VERSIONE_GENERATORE` `+svolta-parete-1`.
 
+## Dettagli della campagna (17/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente (via cardine, punto b dell'analisi delle densità): fra un luogo e l'altro il mondo è spoglio.
+`js/3d/campagna3d.js` (file approvato il 17/12), `createDettagliAPezzi` chiamato da `costruisciVillaggi` dopo le soste;
+stessa interfaccia dei villaggi (`tipo: 'dettagli'`, collisioni a scatole con `cima` dove si scavalca). Niente nella
+Carta e niente `VERSIONE_GENERATORE`: tutto da hash su celle fisse del mondo (`carta.seme`), ogni oggetto nel blocco del
+suo centro. Parametri in `DETTAGLI`:
+- **pagliai** (col palo) e **covoni**: celle di 45 m, p 0,1, dove `campagnaMondo` > 0,55 e pendenza < 0,12;
+- **croci** (70 %) ed **edicole** (30 %): ai bivi di tre o più tratti dove non si incontrano due strade da carro (quelli
+  hanno già cartelli e maestà, `cartelli3d.js`), nel settore più largo fra le strade; e lungo le strade, una candidata
+  per cella di 400 m (p 0,3), sul ciglio, rivolte alla strada; mai su ponti e guadi;
+- **carbonaie** con la catasta: celle di 260 m, p 0,35, in FORESTA, 20–260 m da una strada;
+- **fornaci** di mattoni: celle di 650 m, p 0,4, pianura e collina, 35–220 m dall'acqua, a meno di 450 m da una strada;
+- **recinti** di pascolo (pali e traverse che seguono il terreno, un varco): celle di 300 m, p 0,04, 0,55 entro 450 m da
+  capanne e ovili; fuori dai campi.
+Tutti lontani da strade (4 m oltre la banchina), acqua, siti, piani dei luoghi (12 m) e case di campagna (22 m).
+Disegno: un modello per tipo (tornio e calotte, colori per vertice, un solo `MeshLambertMaterial`), una `InstancedMesh`
+per tipo: al più 9 chiamate per blocco, misurate 0–5 (≤ ~11 mila triangoli). Alberi, arbusti, sassi e tronchi si tolgono
+solo nel cerchio di ogni oggetto (`liberaVegetazione`, dopo `posizionaVegetazioneAPezzi`): i piani dei luoghi avrebbero
+spento anche la tinta dei campi per 20 m. Limite noto: un oggetto a cavallo del bordo libera gli alberi solo nel suo
+blocco. Ponticelli sui torrenti rinviati (da accordare con ACQUE, che ha le pietre dei guadi).
+Misure (Node, 570549): 1–10 ms per blocco (il primo ~0,6 s: case di campagna e tracciati, poi in cache).
+Percorso di prova (`&prova&lento`, browser headless, GPU non misurabile), main → ramo: borgo 196 → 204 chiamate,
+634 → 613 mila triangoli; bosco 101 → 100 chiamate, 798 → 806 mila. CPU per fotogramma invariata.
+
 ## Guadi dritti (12/12/2026) — fatto, misurato, da provare
 
 Segnalazione (via ACQUE): al guado la strada di là era spostata di metri rispetto a quella di qua e la fila di pietre
