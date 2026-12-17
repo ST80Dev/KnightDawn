@@ -50,6 +50,12 @@ export const NATURALI = {
   polla: { raggio: [1.3, 1.7], sassi: [10, 13], rivolo: [3.5, 5], felci: [6, 9] },
   cascata: { largo: [2, 2.6], salto: 2.6, pozza: [3, 3.6], massi: [9, 13], lato: 8 },
   stagno: { raggio: [5, 6.5], canneti: [6, 9], canne: [9, 15], ninfee: [6, 10] },
+  // Radura (testi: in mezzo al bosco, rovi carichi di more E funghi, insieme): macchie di rovi attorno al centro, un
+  // ceppo con i funghi, un cerchio di funghi chiari nell'erba, fiori.
+  radura: { rovi: [4, 6], lobi: [4, 7], more: [18, 28], funghi: [8, 12], cerchio: [9, 14], fiori: [14, 22] },
+  // Alveare (testi: un tronco cavo con una spaccatura e le api; un filo di miele sulla corteccia): un vecchio tronco
+  // morto e chiaro (si nota), spezzato in cima, la fessura scura con i favi, le api che volano (shader), il miele.
+  alveare: { alto: [6, 8.5], raggio: [0.85, 1.15], api: 26 },
   colori: {
     corteccia: lin('#4a3f33'), cortecciaScura: lin('#2e261f'), chioma: [lin('#2f4b1e'), lin('#3d5a24'), lin('#294419')],
     granito: lin('#a49c90'), menhir: lin('#8d887d'), lichene: lin('#a59a5a'), muschio: lin('#4f5f2a'),
@@ -60,14 +66,18 @@ export const NATURALI = {
     pozza: [...lin('#2e6a52'), 0.86], getto: [...lin('#cfe3e6'), 0.82], schiuma: [...lin('#e8f0f0'), 0.9],
     stagno: [...lin('#1d2a20'), 0.95], fango: lin('#3e3324'), canna: [lin('#6f7a3a'), lin('#8a8a48'), lin('#5d6a30')],
     pannocchia: lin('#4a3020'), ninfea: lin('#3f6a2a'), felce: lin('#4e7d2c'), crescione: lin('#6a9a32'),
+    rovo: [lin('#2c4220'), lin('#34502a'), lin('#273b1c')], mora: lin('#1e0f1c'), moraAcerba: lin('#a3302a'),
+    gambo: lin('#e6dcc4'), cappello: [lin('#7a4a26'), lin('#8e5a2e'), lin('#6a3e20')], funghetto: lin('#e8e0cc'),
+    fiori: [lin('#e8d860'), lin('#f2f2ec'), lin('#b88ad8')], morto: lin('#9c948a'), mortoScuro: lin('#6a635a'),
+    favo: lin('#c99a3a'), miele: lin('#d08a18'),
   },
 };
-export const VARIANTI_NATURALI = ['albero', 'masso', 'sperone', 'pietraIncisa', 'tana', 'polla', 'cascata', 'stagno'];
+export const VARIANTI_NATURALI = ['albero', 'masso', 'sperone', 'pietraIncisa', 'tana', 'polla', 'cascata', 'stagno', 'radura', 'alveare'];
 /**
  * Cerchio senza vegetazione attorno al sito, in frazioni di raggioSito (12 m; main.js, pianoDelSito): la quercia è
  * isolata (largo), la pietra sola nell'erba; gli altri quanto basta a non avere alberi dentro la forma.
  */
-export const PIANO_NATURALI = { albero: 2, masso: 1.1, sperone: 1.2, pietraIncisa: 0.9, tana: 1.1, polla: 0.8, cascata: 0.9, stagno: 1.2, altro: 1 };
+export const PIANO_NATURALI = { albero: 2, masso: 1.1, sperone: 1.2, pietraIncisa: 0.9, tana: 1.1, polla: 0.8, cascata: 0.9, stagno: 1.2, radura: 1.7, alveare: 1, altro: 1 };
 
 let MATERIALE = null;
 const materiale = () => (MATERIALE ??= new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
@@ -95,6 +105,20 @@ function materialeAcqua() {
       }`);
   };
   return ACQUA;
+}
+// Api: tetraedri scuri che girano attorno al loro punto (aFase: fase e raggio), una mesh per alveare, solo da vicino.
+let API = null;
+function materialeApi() {
+  if (API) return API;
+  API = new THREE.MeshBasicMaterial({ color: 0x2a2008 });
+  API.onBeforeCompile = (sh) => {
+    sh.uniforms.uTempo = uTempo;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTempo;\nattribute vec3 aFase;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+      float tt = uTempo * (1.4 + aFase.z * 0.6) + aFase.x;
+      transformed += vec3(sin(tt) * aFase.y, sin(tt * 1.7 + aFase.x) * aFase.y * 0.5, cos(tt * 1.13) * aFase.y);`);
+  };
+  return API;
 }
 /** Tempo della corrente delle cascate (main.js, nel giro di ogni fotogramma). */
 export function aggiornaNaturali(t) { uTempo.value = t; }
@@ -273,7 +297,7 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
   const forse = function* () { if (performance.now() - t0 > PEZZO_MS) { yield; t0 = performance.now(); } };
   // Pezzi: `sempre` in tutte e due le forme, `vicino` solo da vicino, `lontano` solo da lontano. { g, c } come in
   // unisciTinte: c moltiplica il colore per vertice della geometria (se c'è).
-  const sempre = [], vicino = [], lontano = [], scatole = [], acque = [];   // acque: pezzoAcqua, in tutte e due le forme
+  const sempre = [], vicino = [], lontano = [], scatole = [], acque = [], api = [];   // api: [x, y, z] centri dei voli   // acque: pezzoAcqua, in tutte e due le forme
   let quotaSuolo = () => null;
   const varia = (c, f = 0.08) => { const k = 1 + (rnd() - 0.5) * 2 * f; return c.map((v) => v * k); };
   // Quota più bassa attorno a un punto (raggio r): i pezzi non restano sospesi sui pendii.
@@ -893,8 +917,128 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
       g.rotateX(-Math.PI / 2); g.rotateY(rnd() * 6.28); g.translate(Math.cos(a) * d, livello + 0.015, Math.sin(a) * d);
       vicino.push({ g, c: varia(C.ninfea, 0.15) });
     }
+  } else if (V === 'radura') {
+    // ─── Radura: rovi carichi di more a macchie attorno, un ceppo con i funghi, un cerchio di funghi chiari, fiori ───
+    const D = N.radura;
+    const fase = rnd() * 6.28, nR = quanti(D.rovi);
+    for (let k = 0; k < nR; k++) {
+      // Macchia di rovi: lobi schiacciati scuri, more nere (e qualcuna rossa, acerba) sulla superficie.
+      const a = fase + (k + rnd() * 0.5) / nR * Math.PI * 2, d = 5 + rnd() * 3.5, c = [Math.cos(a) * d, Math.sin(a) * d];
+      const h = basso(c[0], c[1], 1.2), lobi = [];
+      for (let j = 0, nl = quanti(D.lobi); j < nl; j++) {
+        const q = [c[0] + (rnd() - 0.5) * 2.6, c[1] + (rnd() - 0.5) * 2.6], r = 0.75 + rnd() * 0.5, y = h + r * 0.35;
+        lobi.push([q[0], y, q[1], r]);
+        const g = new THREE.IcosahedronGeometry(r, 1), tinta = C.rovo[j % 3];
+        const pp = g.attributes.position;
+        for (let i = 0; i < pp.count; i++) { const x = pp.getX(i), yy = pp.getY(i), z = pp.getZ(i), f = 1 + 0.18 * onda(x * 2, yy * 2, z * 2, 1.3); pp.setXYZ(i, x * f, yy * f * 0.7, z * f); }
+        g.translate(q[0], y, q[1]);
+        sempre.push({ g: coloraFacce(g, (x, yy, z, ny) => tinta.map((v) => v * (0.7 + 0.3 * (ny * 0.5 + 0.5)) * (0.9 + rnd() * 0.2))), c: null });
+      }
+      scatole.push({ cu: c[0], cv: c[1], au: Math.cos(a), av: Math.sin(a), hl: 1.6, hw: 1.6 });
+      // More: grappoli di sfere piccole appena fuori dai lobi, dal lato in luce.
+      for (let m = 0, nm = quanti(D.more); m < nm; m++) {
+        const L = lobi[Math.floor(rnd() * lobi.length)], th = rnd() * 6.28, ph = 0.15 + rnd() * 1.1;
+        const pt = [L[0] + Math.cos(th) * Math.sin(ph) * L[3] * 1.02, L[1] + Math.cos(ph) * L[3] * 0.72, L[2] + Math.sin(th) * Math.sin(ph) * L[3] * 1.02];
+        for (let b = 0; b < 2; b++) {
+          const g = new THREE.OctahedronGeometry(0.05 + rnd() * 0.015, 0);
+          g.translate(pt[0] + (rnd() - 0.5) * 0.1, pt[1] + (rnd() - 0.5) * 0.08, pt[2] + (rnd() - 0.5) * 0.1);
+          vicino.push({ g, c: rnd() < 0.8 ? C.mora : C.moraAcerba });
+        }
+      }
+      yield* forse();
+    }
+    // Ceppo con i funghi (porcini bruni) sul fianco e ai piedi.
+    const fungo = (x, y, z, s, colCap, dove = vicino) => {
+      const st = new THREE.CylinderGeometry(0.05 * s, 0.07 * s, 0.14 * s, 6);
+      st.translate(x, y + 0.07 * s, z);
+      dove.push({ g: st, c: C.gambo });
+      const cap = new THREE.SphereGeometry(0.11 * s, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2);
+      cap.scale(1, 0.6, 1); cap.translate(x, y + 0.13 * s, z);
+      dove.push({ g: cap, c: varia(colCap, 0.1) });
+    };
+    {
+      const a = fase + Math.PI / nR, c = [Math.cos(a) * 3.8, Math.sin(a) * 3.8], h = terreno(...c), R = 0.45 + rnd() * 0.15;
+      const prof = [[R * 1.25, -0.2], [R * 1.1, 0.1], [R, 0.45], [R * 0.95, 0.62]].map(([r, y]) => new THREE.Vector2(r, y));
+      const g = new THREE.LatheGeometry(prof, 10);
+      g.translate(c[0], h, c[1]);
+      sempre.push({ g: coloraFacce(g, (x, y, z, ny) => varia(C.corteccia, 0.12)), c: null });
+      const top = new THREE.CircleGeometry(R * 0.95, 10); top.rotateX(-Math.PI / 2); top.translate(c[0], h + 0.62, c[1]);
+      sempre.push({ g: top, c: lin('#8a6a44') });
+      for (let k = 0, n = quanti(D.funghi); k < n; k++) {
+        const b = rnd() * 6.28, rr = R * 1.15 + rnd() * 0.5, s2 = 1.1 + rnd() * 0.9;
+        fungo(c[0] + Math.cos(b) * rr, terreno(c[0] + Math.cos(b) * rr, c[1] + Math.sin(b) * rr), c[1] + Math.sin(b) * rr, s2, C.cappello[k % 3]);
+      }
+    }
+    // Cerchio di funghi chiari nell'erba, verso il centro (si vede bene: chiari sul verde).
+    {
+      const a = fase + Math.PI + 0.4, cc = [Math.cos(a) * 3.6, Math.sin(a) * 3.6], r = 1.1 + rnd() * 0.5;
+      for (let k = 0, n = quanti(D.cerchio); k < n; k++) {
+        const b = k / n * 6.28 + rnd() * 0.2, x = cc[0] + Math.cos(b) * r, z = cc[1] + Math.sin(b) * r;
+        fungo(x, terreno(x, z), z, 0.8 + rnd() * 0.4, C.funghetto);
+      }
+    }
+    // Fiori sparsi nella radura (punti di colore).
+    for (let k = 0, n = quanti(D.fiori); k < n; k++) {
+      const a = rnd() * 6.28, d = 1 + rnd() * 7, x = Math.cos(a) * d, z = Math.sin(a) * d, g = new THREE.IcosahedronGeometry(0.06, 0);
+      g.scale(1, 0.5, 1); g.translate(x, terreno(x, z) + 0.28 + rnd() * 0.12, z);
+      vicino.push({ g, c: C.fiori[k % 3] });
+    }
+  } else if (V === 'alveare') {
+    // ─── Alveare: tronco morto chiaro e cavo, spezzato in cima, la spaccatura scura con i favi, le api, il miele ───
+    const A = N.alveare, H = fra(A.alto), R = fra(A.raggio);
+    sposta(R * 1.3 + N.libero + 0.6);
+    const h0 = basso(0, 0, R) + 0.05;
+    // Tronco: profilo che si stringe poco; la cima spezzata a punte (vertici dell'ultimo anello a quote diverse).
+    const prof = [[R * 1.3, -0.6], [R * 1.15, 0.2], [R, 1.2], [R * 0.93, H * 0.6], [R * 0.86, H]].map(([r, y]) => new THREE.Vector2(r, y));
+    const tr = new THREE.LatheGeometry(prof, 14);
+    {
+      const p = tr.attributes.position, f = rnd() * 6;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x);
+        const k = 1 + 0.07 * Math.sin(a * 6 + y * 0.5 + f);
+        const punta = y > H - 0.01 ? (Math.sin(a * 3 + f) * 0.5 + 0.5) * 1.6 - 0.8 + (rnd() - 0.5) * 0.4 : 0;
+        p.setXYZ(i, x * k, y + h0 + punta, z * k);
+      }
+    }
+    const fess = Math.atan2(giu[1], giu[0]);                    // la spaccatura guarda il centro del sito
+    sempre.push({ g: coloraFacce(tr, (x, y, z) => {
+      const a = Math.atan2(z, x), vic = Math.abs(Math.atan2(Math.sin(a - fess), Math.cos(a - fess)));
+      return varia(y - h0 < 0.8 ? C.mortoScuro : vic < 0.5 && y - h0 > 1.2 && y - h0 < 3.6 ? C.mortoScuro : C.morto, 0.08);
+    }), c: null });
+    // Dentro cavo: un disco nero sotto la cima spezzata.
+    { const g = new THREE.CircleGeometry(R * 0.78, 12); g.rotateX(-Math.PI / 2); g.translate(0, h0 + H - 0.5, 0); sempre.push({ g, c: C.buio }); }
+    scatole.push({ cu: 0, cv: 0, au: su[0], av: su[1], hl: R * 1.25, hw: R * 1.25 });
+    // La spaccatura: fessura scura alta ~2,2 m verso il centro, con i favi dorati dentro e il miele che cola sotto.
+    {
+      const y0 = h0 + 1.3, y1 = h0 + 3.5, d = [Math.cos(fess), Math.sin(fess)], t = [-d[1], d[0]], rr = R * 0.97 + 0.02;
+      const P = (s, y, w) => [d[0] * rr + t[0] * s * w, y, d[1] * rr + t[1] * s * w];
+      const pos = [];
+      for (let i = 0; i < 6; i++) {
+        const ya = y0 + (y1 - y0) * i / 6, yb = y0 + (y1 - y0) * (i + 1) / 6, wa = 0.22 * Math.sin(Math.PI * i / 6) + 0.03, wb = 0.22 * Math.sin(Math.PI * (i + 1) / 6) + 0.03;
+        pos.push(...P(-1, ya, wa), ...P(1, ya, wa), ...P(1, yb, wb), ...P(-1, ya, wa), ...P(1, yb, wb), ...P(-1, yb, wb));
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      sempre.push({ g, c: C.buio });
+      for (let k = 0; k < 4; k++) {                    // favi: lastre ovali dorate appena dentro la fessura
+        const fv = new THREE.CircleGeometry(0.09, 7); fv.scale(1, 1.6, 1);
+        fv.rotateY(Math.atan2(d[0], d[1])); fv.translate(d[0] * (rr - 0.015) + t[0] * (k % 2 ? 0.05 : -0.05), y0 + 0.5 + k * 0.38, d[1] * (rr - 0.015) + t[1] * (k % 2 ? 0.05 : -0.05));
+        vicino.push({ g: fv, c: C.favo });
+      }
+      const mi = tubo([[d[0] * (rr + 0.01), y0 + 0.05, d[1] * (rr + 0.01)], [d[0] * (rr + 0.025), y0 - 0.45, d[1] * (rr + 0.025)], [d[0] * (rr + 0.03), y0 - 0.85, d[1] * (rr + 0.03)]], [0.03, 0.022, 0.012], 4);
+      vicino.push({ g: mi, c: C.miele });
+      api.push([d[0] * (rr + 0.4), y0 + 1.1, d[1] * (rr + 0.4)]);
+    }
+    // Un ramo morto spezzato e funghi a mensola sul tronco.
+    {
+      const a = fess + Math.PI * 0.7, b = [Math.cos(a), Math.sin(a)], y = h0 + H * 0.6;
+      sempre.push({ g: tubo([[b[0] * R * 0.8, y, b[1] * R * 0.8], [b[0] * (R + 1.6), y + 1.1, b[1] * (R + 1.6)]], [0.22, 0.08], 5), c: C.morto });
+      for (let k = 0; k < 4; k++) {
+        const aa = fess + 1.4 + k * 0.35, g = new THREE.CylinderGeometry(0.22, 0.2, 0.06, 8, 1, false, 0, Math.PI);
+        g.rotateY(-aa + Math.PI / 2); g.translate(Math.cos(aa) * R * 0.95, h0 + 0.7 + k * 0.32, Math.sin(aa) * R * 0.95);
+        vicino.push({ g, c: lin('#b89a6a') });
+      }
+    }
   }
-  // Le varianti non ancora fatte (radura, alveare): nessuna forma, oggetto vuoto.
   yield;
   // La forma costruita attorno a `o` si porta al suo posto rispetto al centro del sito.
   if (o[0] || o[1]) {
@@ -918,7 +1062,25 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
     geoV.translate(0, -hC, 0);
     const mV = new THREE.Mesh(geoV, mat);
     mV.name = `${object.name}-vicino`;
-    lod.addLevel(mV, 0);
+    if (api.length) {
+      // Api: NATURALI.alveare.api tetraedri per sciame, ognuno col suo volo (aFase: fase, raggio, velocità).
+      const pos = [], fase = [], n = N.alveare.api;
+      for (const c of api) for (let k = 0; k < n; k++) {
+        const g = new THREE.TetrahedronGeometry(0.035), p = g.attributes.position;
+        const cx = c[0] + o[0] + (rnd() - 0.5) * 0.8, cy = c[1] - hC + (rnd() - 0.5) * 1.2, cz = c[2] + o[1] + (rnd() - 0.5) * 0.8;
+        const f = [rnd() * 6.28, 0.25 + rnd() * 0.6, rnd()];
+        for (let i = 0; i < p.count; i++) { pos.push(p.getX(i) + cx, p.getY(i) + cy, p.getZ(i) + cz); fase.push(...f); }
+        g.dispose();
+      }
+      const ga = new THREE.BufferGeometry();
+      ga.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      ga.setAttribute('aFase', new THREE.Float32BufferAttribute(fase, 3));
+      ga.boundingSphere = new THREE.Sphere(new THREE.Vector3(api[0][0] + o[0], api[0][1] - hC, api[0][2] + o[1]), 3);
+      const gruppo = new THREE.Group();
+      gruppo.add(mV, new THREE.Mesh(ga, materialeApi()));
+      lod.addLevel(gruppo, 0);
+      misure.chiamateVicino = 1;
+    } else lod.addLevel(mV, 0);
     misure.triangoli = geoV.attributes.position.count / 3;
     if (geoL) {
       geoL.translate(0, -hC, 0);
