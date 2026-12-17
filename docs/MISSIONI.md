@@ -110,10 +110,31 @@ borgo di partenza, senza committenti di casata.
   esiti con bonus e malus (malus nel ~21 % degli esiti), oro al più 2 per esito e solo dentro il tetto del giorno
   (Naturali.esito con oroMax). Siti `{ tipo: 'naturale', variante }` dal generatore (MONDO: uno ogni ~3 km², 120–1500 m
   dalle strade, ≥400 m fra loro, almeno uno entro 2 km da ogni villaggio, '+naturali-1'); forme in js/3d/naturali3d.js
-  (VEGETAZIONE). main.js: «E: esamina» entro 6 m (naturaleQui), carta apriNaturale, una volta ogni 7 giorni per posto
+  (VEGETAZIONE). Il masso ha due forme (cardine, 17/12): `sito.forma` 'forato' (25 %: il foro, «passare attraverso») o
+  'erratico' (75 %: senza foro; testo e scelte propri, chiave 'erratico' con Naturali.chiave(sito), «salire in cima»
+  rivela 800 m); senza forma (mondi vecchi) è il forato. Nelle indicazioni: «il masso forato» / «il grande masso».
+  main.js: «E: esamina» entro 6 m (naturaleQui), carta apriNaturale, una volta ogni 7 giorni per posto
   (registro dei ristori `naturale|id`), cerchietto verde sulla minimappa entro 300 m. Sperone: Carta rivelata per 2,5 km;
   albero (in cima): 1,2 km; pietra incisa: indica la grotta, rovina o luogo strano più vicino entro 8 km e lo segna come
   sentito dire; radura e alveare contano come pasto; tana: un lupo. Console: `kd.naturale('variante')`.
+- **Vagare, PR 5: i posti naturali come mete e come promesse (17/12/2026).** Tappe con `dove: { sito: ['naturale'],
+  variante: [...] }` (Incarichi._sito filtra con Naturali.chiave: il masso erratico è 'erratico'). `errante.sorgente`
+  «L'acqua della sorgente» (guaritore, ovunque, rischio 1): fiasca alla sorgente entro 9 km, un pastore col gregge nella
+  conca (aspettare 90 min; chiedere: 70 % si sposta, 30 % lite → 1 oro o 150 min e Forza −4), ritorno al guaritore;
+  3 oro, Esp. 4, scade in 2 giorni. `errante.tana` «La tana del lupo» (taverna di villaggio, un pastore, rischio 2): alla
+  tana entro 9 km, aspettare sottovento (60 % esce) o il fumo (75 %), sennò la seconda bocca e le orme (60 %); lo scontro
+  col lupo; ritorno in taverna (lasciare la paga: Onore +1, `pastore.amico`); 4 oro, Esp. 6. Voci di strada sui posti
+  naturali per variante (js/3d/carri3d.js, `BATTUTE.vociNaturali`, peso 1,5 come i mulini) e promesse
+  (`BATTUTE.promesseNaturali`: albero, masso forato, masso erratico, pietra incisa) che lasciano lo spunto
+  `naturale.voce`; al posto, «…come diceva la voce» trova 3–5 oro una volta sola (Naturali.PROMESSE, fuori dal tetto
+  del vagare come la grotta). Le voci si possono arricchire (sessione G5/G6).
+- **Persone importanti (17/12/2026, decisione dell'utente).** Chi sta alla porta di una tappa di un incarico in corso o
+  ha un lavoro da offrire (oste, guaritore, chierico, stalliere, mercante, maestro d'armi, mugnaio: main.js `importanza`,
+  Incarichi.tappeAllaPorta e offerteAllaPorta) si fa notare entro 15 m, solo nella Scena: un comportamento per persona
+  dal seme (abitanti3d.js, ABITANTI.importante: guarda, cenno, viene incontro a 2,4 m, segue a ~3 m, si mette 3 m
+  davanti), al guinzaglio di 7 m dal suo posto, dove torna. Nessuna differenza fra indispensabili e interessanti. Riga
+  negli avvisi («Qualcuno ti osserva» e varianti) al più una volta al minuto. Console: `kd.provaImportanti(true)`.
+  Non ancora: i popolani che camminano (nessuno di loro ha oggi un incarico o una voce di valore legata a sé).
 - **Ristori gratuiti limitati (12/12/2026, decisione dell'utente).** Registro unico `Events.ristori` (si salva): una
   scelta gratuita che ridà Forza o Salute (fonte, sorso d'acqua alle case…) si usa una volta per ora canonica in tutto il
   luogo; l'ospitalità con pasto o letto in casa (`ristoro: 'giorno'`) una volta al giorno per casa; la grotta frugata

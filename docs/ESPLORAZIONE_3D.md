@@ -2438,8 +2438,8 @@ negli ultimi ~150 m; colore del terreno sotto il bosco già scuro. Se non basta,
      lontano: in headless da 38 900 a 30 800.
    - *Campi coltivati* (dopo la milestone Prestazioni; decisioni dell'utente: niente stagioni, estensione come
      proposta più «qualcosa intorno a case isolate e villaggi»): `CAMPAGNA.raggi` per tipo di luogo (rocca secondo la
-     classe 0,5–2 km; `villaggio` 0,3–0,7 km e `casa` 70–200 m già pronti per quando la milestone dei luoghi li
-     aggiungerà a `carta.luoghi`). `CAMPI_COLTIVATI`: campi dove la campagna è piena, pendenza fine sotto 9–16°,
+     classe 0,5–2 km; dal 17/12/2026 anche villaggi 250–400 m, frazioni 180–300 m e casali 120–180 m dei siti: vedi
+     «Campi del contado»). `CAMPI_COLTIVATI`: campi dove la campagna è piena, pendenza fine sotto 9–16°,
      all'asciutto, senza roccia, neve, sabbia né palude; terza componente di `aSuolo`. Lo shader del suolo (ramo che
      finisce nella cottura: nel gioco non costa) disegna strisce lungo il verso del borgo (20–55 × 70–190 m, piegate
      da un rumore su 128 m): arato con solchi, seminato, grano, fieno, maggese; orti più piccoli entro ~0,2 del raggio
@@ -5262,6 +5262,21 @@ Richiesta di STRADE-TERRENO (approvata dal cardine): fra le gambe dei tornanti r
   (più tratti ritracciati in un corridoio largo). Provato anche fattore 6: più ripido sulle mulattiere di 327914 (scartato).
   `VERSIONE_GENERATORE` `+svolta-parete-1`.
 
+## Campi del contado (17/12/2026) — fatto, misurato, da provare
+
+Seguito dei dettagli della campagna (cardine): attorno a villaggi e casali del contado non c'erano campi, quindi
+nemmeno muretti, siepi e pagliai. `CAMPAGNA.raggi` (vegetazione.js) ha ora `villaggio` [250, 400], `frazione` [180, 300]
+e `casale` [120, 180] m (pieni fino al primo, nulli oltre il secondo, stesso bordo irregolare); i centri (luoghi e siti)
+stanno in una griglia di 1 km (`centriCampagna`, in cache per Carta) e `coltivatoIn` guarda una cella sola.
+L'orientamento dei campi del blocco segue il centro più vicino (i siti: il loro `verso`). Muretti, siepi, orti e i
+pagliai di `campagna3d.js` seguono da soli. Le case di campagna (`caseCampagna`) restano legate ai soli luoghi. Niente
+Carta e niente `VERSIONE_GENERATORE`. Pozzo al casale: lo fa CASE nel suo kit.
+Misure (Node, griglia di 50 m su tutto il mondo, semi 570549/1/2), main → ramo: campi (campagna > 0,45) 92/104/78 →
+214/217/201 km²; villaggi e casali con i campi a 60 m dal centro 20/21/25 → tutti (985/912/1008); `campagnaMondo` per
+punto 1,0–1,4 µs → 0,03 µs.
+Percorso di prova (`&prova&lento`, headless), main → ramo: partenza 188 → 189 chiamate, 625 mila triangoli; bosco
+98 → 99 chiamate, 805 → 812 mila; CPU per fotogramma invariata (i campi li dipinge lo shader, finiscono nella cottura).
+
 ## Dettagli della campagna (17/12/2026) — fatto, misurato, da provare
 
 Richiesta dell'utente (via cardine, punto b dell'analisi delle densità): fra un luogo e l'altro il mondo è spoglio.
@@ -7140,3 +7155,39 @@ vegetazione tolta dai cerchi compensa), triangoli 599 → 569 mila, programmi 60
 Misure. Node: triangoli vicino / lontano: radura 5122 / 1670, alveare 327 / 151 (+ 104 delle api). Centro libero: 0
 urti su 2 punti × 10 varianti. Headless (60014,73868, senza → con le 10 forme di prova): chiamate 153,6 → 155,5,
 triangoli 599 → 594 mila, programmi 60 → 63 (acqua, api), nessun errore.
+
+**Quarta parte: correzioni dopo la prova dell'utente (17/12/2026).** Punto di prova nuovo, aperto e un po' mosso
+(collina senza bosco, pendenza media 5°, 19 m di dislivello su 280 × 160 m, a 650 m dai siti):
+`?seme=570549&visita&centro=85564,11765&naturali=prova` (il vecchio 60014,73868 stava a ridosso delle mura di una rocca).
+Le forme di prova sono 11, su due file di sei a 40 m: il masso nelle due forme.
+- **Stagno** (l'acqua spariva nel pendio, le canne spuntavano dal prato asciutto, l'argine era una vasca marrone):
+  `specchio` in naturali3d.js, usato anche da pozza e polla. Il livello sta 12 cm sopra il terreno al centro; raggio per
+  raggio l'acqua arriva fin dove il terreno sale sopra il livello (la riva segue il terreno) o al raggio nominale. Attorno
+  c'è una striscia di fango bagnato di 0,5 m; dove il terreno sta sotto il livello, un argine col colore dell'erba del
+  posto (`coloreMondo` a 4°), largo 1,5 m o 3,5 volte il dislivello, che scende al prato. Le canne stanno nell'acqua bassa
+  (60–95% del raggio dell'acqua) o al più 40 cm sulla riva bagnata; le ninfee stanno dentro la riva.
+- **Albero monumentale** (tre chiome staccate e sospese): la chioma è una massa sola, un ellissoide deformato che passa
+  per le punte dei rami grossi (raggio 0,92 volte il ramo più lungo, alto 3,4–4,2 m, sotto più piatto). I lobi sopra la
+  gonfiano, i rami minori escono appena fuori; 4–6 nodi scuri sul tronco.
+- **Masso**: `sito.forma`. 'erratico': un blocco unico di granito chiaro largo 7–8,6 m, alto ~5,5 m, sfera deformata e
+  spaccata da 3–5 piani di frattura, sotto piatto e affondato, la faccia lunga verso il centro. 'forato': quello di prima.
+  Il generatore (siti.js, `SITI.naturali.forati` 0,25, VERSIONE_GENERATORE `masso-forme-1`) ne fa forato 1 su 4: sul
+  seme 570549 sono 60 su 274. I mondi salvati prima non hanno `forma` e restano forati. Testo dell'erratico e
+  indicazioni («il grande masso»): MISSIONI, #675. L'«ometto» di sassi della prova
+  è quello in punta allo sperone.
+- **Cascata** (pezzi disallineati, la schiuma saliva, niente spruzzi): un blocco unico di roccia (`blocco`), piano in
+  cima, col labbro 25 cm sopra la pozza e almeno 2,6 m più in alto della pozza, che risale a monte finché incontra il
+  terreno (2,6–7 m). L'acqua ci scorre sopra e il getto parte esattamente dal labbro; le pareti di massi toccano il
+  blocco; la faccia sotto il labbro è più scura (bagnata). `v` (aScorre) cresce sempre verso valle, prima decresceva: la
+  schiuma ora scende. Al piede, 8 bolle di nebbia quasi trasparenti (alfa 0,13) e la schiuma. Misura sulle cascate vere
+  (Node, seme 570549, 6 su 40): al ciglio il terreno non ha un salto, è un pendio di 1–3 m su 8 m (in un caso il gradino
+  sta 6 m più a valle); il centro sta a 17–19 m dal ciglio; in 5 su 6 la Scena non ha acqua del torrente lì attorno.
+  Segnalato a MONDO (cardine).
+- **Polla** («intendevi pozza?»): resa da sorgente. Due rocce muschiose a monte con la fessura fra loro, da cui esce a
+  0,5 m un getto schiumoso che cade nella conca. Dal fondo l'acqua ribolle: anelli chiari che si allargano (schiuma
+  radiale dello shader). La conca ha la corona di sassi e se ne va in un rivolo lungo 6–9 m che corre verso valle, con
+  sassolini sui bordi, fango, crescione e felci.
+Misure della quarta parte. Node, punto di prova, triangoli vicino / lontano prima → dopo: albero 4442 / 1606 → 5440 /
+2100, masso forato invariato (4184), erratico nuovo 1320 / 540, polla 709 → 974, cascata 1459 → 1947, stagno 844 → 864.
+Sui siti veri del seme (6 per variante) 0 urti entro 3 m. Headless (85564,11765, con le forme di prova, main → ramo):
+chiamate 109,1 → 108,9, triangoli 468 → 471 mila, programmi 55 → 55, nessun errore; senza le forme di prova invariato.

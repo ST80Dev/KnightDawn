@@ -50,7 +50,7 @@ const errori = [], avvisi = [];
 const err = (id, m) => errori.push(`${id}: ${m}`);
 const testo = (t, ctx) => (typeof t === 'function' ? t(ctx) : t);
 const TIPI_SITO = ['villaggio', 'ovile', 'mulino', 'eremo', 'rovina', 'grotta', 'ospizio', 'sentinella', 'abbandonato', 'fantastico',
-  'accampamento', 'capanna'];
+  'accampamento', 'capanna', 'naturale'];
 const ORE = [undefined, 'giorno', 'mezzogiorno', 'sera', 'notte'];
 const FINI = new Set(['riuscito', 'fallito']);
 // Tipi dei fatti del mondo che si muove (docs/NEWS_SYSTEM.md).
@@ -288,6 +288,8 @@ function struttura(def) {
     }
     if (dove.porta && !Incarichi.RUOLI_PORTA.includes(dove.porta)) err(id, `tappa ${tid}: porta sconosciuta «${dove.porta}»`);
     if (dove.sito && (!Array.isArray(dove.sito) || dove.sito.some(x => !TIPI_SITO.includes(x)))) err(id, `tappa ${tid}: tipo di sito sconosciuto`);
+    // variante: solo coi posti naturali, e fra le varianti di Naturali (compreso il masso erratico).
+    if (dove.variante && (!dove.sito?.includes('naturale') || dove.variante.some(v => !G('Naturali').di(v)))) err(id, `tappa ${tid}: variante sconosciuta`);
     if (dove.sito && !(dove.max || dove.entro)) err(id, `tappa ${tid}: un sito senza «entro» né «max» può finire lontanissimo`);
     if (dove.max > 15000) err(id, `tappa ${tid}: «max» oltre 15 km (a piedi è più di un'ora reale)`);
     if (!ORE.includes(t.ore)) err(id, `tappa ${tid}: ore sconosciute «${t.ore}»`);
@@ -754,7 +756,9 @@ async function mondi(semi) {
           Incarichi.reset();
         }
       }
-      if (!n) (nonOfferti[def.id] = nonOfferti[def.id] || []).push(seme);
+      // Senza piante (--senza-piante) non ci sono i posti naturali (aggiungiNaturali vuole il tracciato fine delle strade).
+      const naturale = Object.values(def.tappe).some((t) => t.dove.sito?.includes('naturale'));
+      if (!n && !(SENZA_PIANTE && naturale)) (nonOfferti[def.id] = nonOfferti[def.id] || []).push(seme);
       conti.push(`${def.id} ${n} luoghi${distMax ? `, siti fino a ${(distMax / 1000).toFixed(1)} km` : ''}`);
     }
     // I primi incarichi (Incarichi.PRIMI): nel borgo di partenza, con la Storia appena cominciata, quanti si offrono e
@@ -1172,8 +1176,18 @@ function riposo() {
     const CAMPI = new Set(['p', 'testo', 'forza', 'salute', 'volonta', 'oro', 'pasto', 'rivela', 'traccia', 'nemico']);
     let esiti = 0, malus = 0;
     for (const v of VARIANTI) if (!N.di(v)) err('naturali', `variante mancante: ${v}`);
+    // Il masso: forma 'erratico' (senza foro) o 'forato'; un mondo vecchio senza forma è il forato. L'erratico non si passa.
+    if (N.chiave({ variante: 'masso', forma: 'erratico' }) !== 'erratico' || N.chiave({ variante: 'masso' }) !== 'masso'
+      || N.chiave({ variante: 'masso', forma: 'forato' }) !== 'masso') err('naturali', 'chiave del masso sbagliata');
+    if (/foro|forat|attraverso/i.test(JSON.stringify(N.di({ variante: 'masso', forma: 'erratico' })))) err('naturali', 'il masso erratico parla di un foro');
+    // Le promesse delle voci (spunto 'naturale.voce'): su varianti vere, oro in [min, max] piccolo, solo sui posti naturali.
+    for (const [k, P] of Object.entries(N.PROMESSE)) {
+      if (!N.di(k)) err('naturali', `promessa su una variante che non c'è: ${k}`);
+      if (!P.scelta || !P.testo || !(P.minuti > 0) || !(P.oro[0] >= 1 && P.oro[1] >= P.oro[0] && P.oro[1] <= 6)) err('naturali', `promessa ${k} malformata`);
+    }
+    if (!Incarichi.SPUNTI_CHIAVI['naturale.voce']?.includes('naturale')) err('naturali', 'lo spunto naturale.voce non si lega ai posti naturali');
     for (const [id, V] of Object.entries(N.VARIANTI)) {
-      if (!VARIANTI.includes(id)) err('naturali', `variante fuori dal contratto col generatore: ${id}`);
+      if (!VARIANTI.includes(id) && id !== 'erratico') err('naturali', `variante fuori dal contratto col generatore: ${id}`);
       if (!V.nome || !V.testo || !(V.scelte || []).length || V.scelte.length < 2) err('naturali', `${id}: nome, testo o scelte mancanti`);
       for (const sc of V.scelte || []) {
         if (!sc.id || !sc.testo || !(sc.minuti > 0)) err('naturali', `${id}.${sc.id}: id, testo o minuti mancanti`);

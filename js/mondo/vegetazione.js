@@ -504,8 +504,11 @@ const _cop = nuovaCopertura();
 export const CAMPAGNA = {
   raggi: {
     rocca: { minore: [500, 1150], casata: [700, 1600], maggiore: [900, 2000] },
-    villaggio: [300, 700],
-    casa: [70, 200],
+    // Contado (richiesta dell'utente via cardine, 17/12/2026: fuori dai borghi il mondo è spoglio): i campi anche attorno
+    // ai villaggi e ai casali dei siti, più piccoli. Pieni fino al primo raggio, nulli oltre il secondo (m).
+    villaggio: [250, 400],
+    frazione: [180, 300],
+    casale: [120, 180],
   },
   bordo: { lunghezza: 600, ampiezza: 0.19 },
 };
@@ -514,25 +517,56 @@ function raggiCampagna(l) {
   if (!R) return null;
   return Array.isArray(R) ? R : (R[l.classe] || R.casata);
 }
-function coltivatoIn(luoghi, x, z, seme) {
-  if (!luoghi || !luoghi.length) return 0;
+/** Raggi dei campi di un sito (villaggio, frazione, casale), o null. */
+function raggiSitoCampagna(s) {
+  if (s.tipo === 'villaggio') return s.dimensione === 'villaggio' ? CAMPAGNA.raggi.villaggio : CAMPAGNA.raggi.frazione;
+  return s.tipo === 'casale' ? CAMPAGNA.raggi.casale : null;
+}
+/**
+ * Centri della campagna della Carta (luoghi, villaggi, casali) in una griglia di `G` m: per ciascuno x, z, raggi, ampiezza
+ * del bordo e il luogo o sito (per l'orientamento dei campi). Un centro sta in ogni cella che il suo bordo tocca, così
+ * `coltivatoIn` guarda una cella sola. In cache per Carta.
+ */
+const _centri = new WeakMap();
+function centriCampagna(carta) {
+  let I = _centri.get(carta);
+  if (I) return I;
+  const G = 1000, griglia = new Map(), lista = [];
+  const aggiungi = (o, R) => {
+    if (!R) return;
+    const amp = CAMPAGNA.bordo.ampiezza * R[1], e = R[1] + amp;
+    const c = { x: o.x, z: o.z, R, amp, e, lung: Math.min(CAMPAGNA.bordo.lunghezza, 3 * R[1]), o };
+    lista.push(c);
+    for (let i = Math.floor((o.x - e) / G); i <= Math.floor((o.x + e) / G); i++) {
+      for (let j = Math.floor((o.z - e) / G); j <= Math.floor((o.z + e) / G); j++) {
+        const k = i * 100003 + j; let a = griglia.get(k); if (!a) griglia.set(k, (a = [])); a.push(c);
+      }
+    }
+  };
+  for (const l of carta?.luoghi || []) aggiungi(l, raggiCampagna(l));
+  for (const s of carta?.siti || []) aggiungi(s, raggiSitoCampagna(s));
+  I = { G, griglia, lista };
+  _centri.set(carta, I);
+  return I;
+}
+function coltivatoIn(I, x, z, seme) {
+  const L = I?.griglia.get(Math.floor(x / I.G) * 100003 + Math.floor(z / I.G));
+  if (!L) return 0;
   let v = 0;
-  for (const l of luoghi) {
-    const R = raggiCampagna(l);
-    if (!R) continue;
-    const amp = CAMPAGNA.bordo.ampiezza * R[1];
-    let d = Math.hypot(x - l.x, z - l.z);
-    if (d > R[1] + amp) continue;
-    d += amp * fbm(x, z, seme, Math.min(CAMPAGNA.bordo.lunghezza, 3 * R[1]), 2);
-    const c = 1 - smoothstep(R[0], R[1], d);
-    if (c > v) v = c;
+  for (const c of L) {
+    let d = Math.hypot(x - c.x, z - c.z);
+    if (d > c.e) continue;
+    d += c.amp * fbm(x, z, seme, c.lung, 2);
+    const k = 1 - smoothstep(c.R[0], c.R[1], d);
+    if (k > v) { v = k; if (v >= 1) break; }
   }
   return v;
 }
 /** La campagna della Carta come funzione (x, z) → 0–1: la usa anche il colore del terreno (coloreMondo). */
 export function campagnaMondo(carta) {
   const seme = derivaSeme(carta.seme, 402);
-  return (x, z) => coltivatoIn(carta.luoghi, x, z, seme);
+  const I = centriCampagna(carta);
+  return (x, z) => coltivatoIn(I, x, z, seme);
 }
 
 /**
@@ -650,8 +684,9 @@ function aperturaSiepe(i, jb, lato, lungo) {
 const varco = (i, jb, lato, lunghezza) => lunghezza * (0.15 + 0.7 * hashCampi(i, jb + 127 + 4 * lato) / 255);
 /** Orientamento dei campi attorno al luogo `l` (verso del suo primo piano) e raggio degli orti. */
 function campiDelLuogo(l, R) {
-  const pr = l.piani?.[0];
-  const ux = pr?.ux ?? 1, uz = pr?.uz ?? 0, k = Math.hypot(ux, uz) || 1;
+  // Luoghi: il verso del piano del borgo; siti: il loro verso (casali: verso la strada), se c'è.
+  const pr = l.piani?.[0], a = Number.isFinite(l.verso) ? l.verso : 0;
+  const ux = pr?.ux ?? Math.cos(a), uz = pr?.uz ?? Math.sin(a), k = Math.hypot(ux, uz) || 1;
   return { x: l.x, z: l.z, ux: ux / k, uz: uz / k, orti: R[0] * 0.2 };
 }
 /** Mondo → q dei campi (con la piega). */
@@ -1080,7 +1115,7 @@ export function* posizionaVegetazioneAPezzi(o, budget = 2.5) {
   for (const k of CAMPI) D[k] = new Float32Array(n);
   const kz = Math.max(1, Math.round(COPERTURA.scalaPendenza / (2 * cell)));   // pendenza di zona, come il colore
   const semeBordo = derivaSeme(seme, 401), semeCampagna = derivaSeme(seme, 402);
-  const luoghi = o.carta?.luoghi || null;
+  const luoghi = o.carta ? centriCampagna(o.carta) : null;
   for (let r = 0; r < cols; r++) {
     for (let c = 0; c < cols; c++) {
       const i = r * cols + c;
@@ -1210,11 +1245,11 @@ export function* posizionaVegetazioneAPezzi(o, budget = 2.5) {
   if (stanco()) yield* pausa();
   // Orientamento dei campi: lungo il verso del luogo più vicino con campagna (i solchi seguono il borgo).
   let campi = null, dMin = Infinity;
-  for (const l of luoghi || []) {
-    const R = raggiCampagna(l), d = Math.hypot(l.x - cx, l.z - cz);
-    if (!R || d > R[1] * (1 + CAMPAGNA.bordo.ampiezza) + half * 1.5 || d >= dMin) continue;
+  for (const c of luoghi?.lista || []) {
+    const d = Math.hypot(c.x - cx, c.z - cz);
+    if (d > c.e + half * 1.5 || d >= dMin) continue;
     dMin = d;
-    campi = campiDelLuogo(l, R);
+    campi = campiDelLuogo(c.o, c.R);
   }
   // Coordinate dei campi per vertice (PARCELLE): q lungo e di traverso al verso del borgo, piegate; terza
   // componente: vicinanza della casa isolata (CASE_CAMPAGNA.vicino − distanza, ≥ 0); quarta: metri oltre il margine
@@ -1956,7 +1991,7 @@ export function* boscoLontanoAPezzi(carta, cx, cz, half, quota, stagione = 0, bu
       const pend = Math.atan(g) * 180 / Math.PI;
       copertura(_cop, cx + x, cz + z, h, pend);
       densitaVertice(_cop, pend, pend, VEGETAZIONE.acquaCelle, cx + x, cz + z, semeBordo, D, 0,
-        coltivatoIn(carta.luoghi, cx + x, cz + z, semeCampagna));
+        coltivatoIn(centriCampagna(carta), cx + x, cz + z, semeCampagna));
       alb[i] = D.alberi[0]; con[i] = D.conifera[0]; pin[i] = D.pino[0]; sec[i] = D.secco[0]; lim[i] = D.limite[0];
     }
     if (stanco()) yield* pausa();

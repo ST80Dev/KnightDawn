@@ -80,7 +80,7 @@ export const SITI = {
   // un dosso (più alto di tutto entro `sperone` m), in collina o montagna. Pendenza massima nell'ingombro: `pendenza`,
   // polla e stagno `pendenzaPiana` (forme di VEGETAZIONE, js/3d/naturali3d.js).
   naturali: { perKmq: 3, strada: [120, 1500], fra: 400, villaggio: 2000, prove: 4, pendenza: 0.22, pendenzaPiana: 0.15,
-    pendenzaCascata: 0.35, salto: 2.5, saltoDentro: 10, pozza: 6, riva: [6, 11], sperone: 150, altri: 25, mirati: 0.04,
+    pendenzaCascata: 0.35, forati: 0.25, salto: 2.5, saltoDentro: 10, pozza: 6, riva: [6, 11], sperone: 150, altri: 25, mirati: 0.04,
     varianti: ['albero', 'masso', 'polla', 'cascata', 'sperone', 'radura', 'alveare', 'stagno', 'tana', 'pietraIncisa'],
     pesi: { albero: { F: 3, P: 2, C: 1 }, masso: { C: 3, M: 2, P: 1, R: 1 }, polla: { C: 2, M: 2, F: 1 },
       radura: { F: 3, C: 1 }, alveare: { F: 2, C: 2, P: 1 }, stagno: { Pal: 3, P: 2 }, tana: { F: 2, C: 2, M: 1 },
@@ -1060,6 +1060,8 @@ export function aggiungiNaturali(carta) {
     for (const v of K.varianti) { if (w[v] > 0 && (c -= w[v]) <= 0) { scelta = v; break; } }
     if (pend > (scelta === 'cascata' ? K.pendenzaCascata : scelta === 'polla' || scelta === 'stagno' ? K.pendenzaPiana : K.pendenza)) return null;
     const out = { variante: scelta, quota: h, pendenza: Math.round(pend * 1000) / 1000, bioma: b };
+    // masso: 1 su 4 forato (testi di MISSIONI per le due forme), gli altri erratici (richiesta dell'utente, 17/12/2026)
+    if (scelta === 'masso') out.forma = hashU(Math.floor(x), Math.floor(z), sale ^ 0x6d617373) < K.forati ? 'forato' : 'erratico';
     if (scelta === 'sperone') out.vista = [Math.round(Math.cos(giu) * 1000) / 1000, Math.round(Math.sin(giu) * 1000) / 1000];
     return out;
   };
