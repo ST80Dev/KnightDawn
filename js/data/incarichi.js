@@ -1322,6 +1322,119 @@ Incarichi.registra({
   fallimento: { testo: 'Il mulo non è tornato. Il carro del mercante resta all\'osteria.', esperienza: 0 },
 });
 
+// ─── L'acqua della sorgente (Vagare, PR 5: i posti naturali come mete; dove.variante, Naturali.chiave) ──────────
+Incarichi.registra({
+  id: 'errante.sorgente', fase: 'errante', titolo: 'L\'acqua della sorgente', rischio: 1, perLuogo: true,
+  requisiti: () => _giorno(),
+  offerta: {
+    dove: { porta: 'guaritore', luogo: 'ovunque' }, chi: 'Il guaritore', prob: 0.35, durata: 4,
+    testo: 'Il guaritore pesta qualcosa nel mortaio senza alzare gli occhi. «Ho un bambino con la febbre che non scende. Mi serve acqua viva, fredda, presa dove esce dalla roccia: quella dei pozzi qui è buona per le bestie. C\'è una sorgente, fuori. Riempimi questa fiasca e portamela entro domani.»',
+    accetta: 'Prendere la fiasca',
+    voce: { chi: 'Voce di strada', testo: 'Il guaritore cerca qualcuno che gli porti acqua di sorgente per un bambino malato.',
+      varianti: ['{Il guaritore|Quello delle erbe} {cerca|vuole} {qualcuno con le gambe buone|un uomo a cavallo}: gli serve acqua di sorgente{ per un bambino|, e in fretta}.'] },
+  },
+  scadenza: 2 * 24 * 60,
+  inizio: 'sorgente',
+  tappe: {
+    sorgente: {
+      dove: { sito: ['naturale'], variante: ['polla'], entro: 9000 }, ore: 'giorno', proposito: 'Riempire la fiasca alla sorgente.',
+      titolo: 'La sorgente',
+      testo: 'L\'acqua esce fredda fra i sassi. Ma un pastore ci ha portato le pecore a bere, e le bestie pestano la conca: l\'acqua è torbida di fango.',
+      opzioni: [
+        { text: 'Aspettare che il gregge se ne vada', minuti: 90, vai: 'ritorno',
+          reply: 'Le pecore si allontanano belando. Il fango si posa piano; riempi la fiasca dove l\'acqua esce dal sasso.' },
+        { text: 'Chiedere al pastore di spostare le bestie', minuti: 20,
+          caso: [{ p: 0.7, vai: 'ritorno', reply: 'Il pastore fischia al cane e il gregge si sposta. «Per un bambino, sì.»' },
+                 { p: 0.3, vai: 'pastore', reply: 'Il pastore sputa per terra. «L\'acqua è di tutti, cavaliere. Anche delle mie pecore.»' }] },
+        NON_ORA,
+      ],
+    },
+    pastore: {
+      dove: { qui: true }, proposito: 'Riempire la fiasca alla sorgente.',
+      titolo: 'Il pastore',
+      testo: 'Il pastore si appoggia al bastone e non si muove. Il cane ti guarda, il gregge continua a bere.',
+      opzioni: [
+        { text: 'Dargli una moneta perché sposti le pecore (1 oro)', minuti: 15,
+          prereq: ctx => ctx.knight.oro >= 1, prereqLabel: '(serve 1 oro)',
+          effects: [{ type: 'oro', delta: -1 }], vai: 'ritorno', reply: 'La moneta sparisce nella bisaccia. Un fischio, e il gregge se ne va.' },
+        { text: 'Aspettare, testardo quanto lui', minuti: 150, effects: [{ type: 'forza', delta: -4 }], vai: 'ritorno',
+          reply: 'Alla fine è lui a stancarsi. L\'acqua torna chiara, e la fiasca si riempie.' },
+      ],
+    },
+    ritorno: {
+      dove: { porta: 'guaritore' }, proposito: 'Portare l\'acqua della sorgente al guaritore.',
+      titolo: 'Il guaritore',
+      testo: 'Il guaritore stappa la fiasca, annusa, ne versa un dito in una tazza. Annuisce. «Fredda come deve essere.»',
+      opzioni: [
+        { text: 'Consegnare la fiasca', vai: 'riuscito', reply: 'Il guaritore ti paga e torna al mortaio. «Domani il bambino starà meglio. Forse.»' },
+      ],
+    },
+  },
+  ricompensa: { oro: 3, esperienza: 4 },
+  fallimento: { testo: 'L\'acqua della sorgente non è arrivata. Il guaritore si è arrangiato con quella del pozzo.', esperienza: 0 },
+});
+
+// ─── La tana del lupo (Vagare, PR 5: i posti naturali come mete) ─────────────────────────────────────────────────
+Incarichi.registra({
+  id: 'errante.tana', fase: 'errante', titolo: 'La tana del lupo', rischio: 2, perLuogo: true,
+  requisiti: () => _giorno(),
+  offerta: {
+    dove: { porta: 'taverna', luogo: 'villaggio' }, chi: 'Un pastore', prob: 0.3, durata: 4,
+    testo: 'Un pastore con la barba bruciata dal sole beve da solo. «Un lupo. Uno solo, vecchio e furbo: tre agnelli in un mese. So dov\'è la tana, sotto un albero caduto, ma io ho un bastone e lui ha i denti. Voi avete una spada.»',
+    accetta: 'Andare alla tana',
+    voce: { chi: 'Voce di strada', testo: 'Un pastore del villaggio cerca qualcuno che lo liberi di un lupo.',
+      varianti: ['{Un lupo|Un lupo vecchio} {si porta via gli agnelli|fa strage di agnelli}{ da un mese|}, e {il pastore|i pastori} {sa dov\'è la tana|cercano un uomo armato}.'] },
+  },
+  scadenza: 3 * 24 * 60,
+  inizio: 'tana',
+  tappe: {
+    tana: {
+      dove: { sito: ['naturale'], variante: ['tana'], entro: 9000 }, ore: 'giorno', proposito: 'Trovare il lupo, alla tana sotto l\'albero caduto.',
+      titolo: 'La tana',
+      testo: 'Sotto la ceppaia rivoltata la terra è smossa, e fuori dalla buca ci sono ossa piccole, ancora con la lana. Dall\'ombra arriva un odore forte, selvatico.',
+      opzioni: [
+        { text: 'Aspettare che esca, nascosto sottovento', minuti: 120, effects: [{ type: 'forza', delta: -3 }],
+          caso: [{ p: 0.6, vai: 'lupo', reply: 'Dopo due ore un muso grigio annusa l\'aria all\'imbocco. Esce.' },
+                 { p: 0.4, vai: 'vuota', reply: 'Le ore passano. Il lupo non esce.' }] },
+        { text: 'Fare fumo con le frasche all\'imbocco', minuti: 40,
+          caso: [{ p: 0.75, vai: 'lupo', reply: 'Il fumo entra nella buca. Un ringhio, poi il lupo salta fuori dritto verso di te.' },
+                 { p: 0.25, vai: 'vuota', reply: 'Il fumo esce da un\'altra parte, fra le radici: la tana ha due bocche.' }] },
+        NON_ORA,
+      ],
+    },
+    vuota: {
+      dove: { qui: true }, proposito: 'Trovare il lupo.',
+      titolo: 'La tana vuota',
+      testo: 'Le orme fresche se ne vanno dalla seconda bocca, verso il bosco. Il lupo sa che sei qui.',
+      opzioni: [
+        { text: 'Seguire le orme', minuti: 60, effects: [{ type: 'forza', delta: -4 }],
+          caso: [{ p: 0.6, vai: 'lupo', reply: 'Lo trovi in una forra, a muso basso. Non scappa più.' },
+                 { p: 0.4, vai: 'fallito', reply: 'Le orme si perdono sui sassi. Il lupo tornerà, e lo sai.' }] },
+        { text: 'Lasciar perdere', vai: 'fallito', reply: 'Torni indietro. Il pastore dovrà badare da sé ai suoi agnelli.' },
+      ],
+    },
+    lupo: {
+      dove: { qui: true }, proposito: 'Il lupo.',
+      titolo: 'Il lupo', testo: 'Un lupo grigio, magro, col muso segnato di cicatrici. Ti gira attorno a distanza, poi si ferma.',
+      opzioni: [
+        { text: 'Affrontarlo', combat: { enemy: 'bestie.lupo', vittoria: 'ritorno', stallo: 'ritorno', fuga: 'fallito', resa: 'fallito', altrimenti: 'fallito' } },
+      ],
+    },
+    ritorno: {
+      dove: { porta: 'taverna' }, proposito: 'Dire al pastore che il lupo non tornerà.',
+      titolo: 'Il pastore',
+      testo: 'Il pastore ti ascolta, poi beve d\'un fiato. «Tre agnelli. Ma da domani le pecore dormono tranquille.»',
+      opzioni: [
+        { text: 'Accettare la paga', vai: 'riuscito', reply: 'Quattro monete, contate due volte, e un formaggio avvolto in una foglia.' },
+        { text: 'Lasciargli la paga: tre agnelli bastano', vai: 'riuscito', ricompensa: { onore: 1, esperienza: 5, fatto: 'pastore.amico' },
+          reply: 'Il pastore ti stringe la mano con tutte e due le sue. «Se passate dai pascoli, c\'è sempre latte per voi.»' },
+      ],
+    },
+  },
+  ricompensa: { oro: 4, esperienza: 6 },
+  fallimento: { testo: 'Il lupo è ancora vivo, e gli agnelli continuano a sparire.', esperienza: 1 },
+});
+
 // ─── La farina del mugnaio (alla porta del mulino; CASE, 13/12/2026: un motivo per fermarsi) ───────────────────
 Incarichi.registra({
   id: 'errante.farina', fase: 'errante', titolo: 'La farina del mugnaio', rischio: 1, perLuogo: true,

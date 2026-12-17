@@ -117,6 +117,17 @@ borgo di partenza, senza committenti di casata.
   (registro dei ristori `naturale|id`), cerchietto verde sulla minimappa entro 300 m. Sperone: Carta rivelata per 2,5 km;
   albero (in cima): 1,2 km; pietra incisa: indica la grotta, rovina o luogo strano più vicino entro 8 km e lo segna come
   sentito dire; radura e alveare contano come pasto; tana: un lupo. Console: `kd.naturale('variante')`.
+- **Vagare, PR 5: i posti naturali come mete e come promesse (17/12/2026).** Tappe con `dove: { sito: ['naturale'],
+  variante: [...] }` (Incarichi._sito filtra con Naturali.chiave: il masso erratico è 'erratico'). `errante.sorgente`
+  «L'acqua della sorgente» (guaritore, ovunque, rischio 1): fiasca alla sorgente entro 9 km, un pastore col gregge nella
+  conca (aspettare 90 min; chiedere: 70 % si sposta, 30 % lite → 1 oro o 150 min e Forza −4), ritorno al guaritore;
+  3 oro, Esp. 4, scade in 2 giorni. `errante.tana` «La tana del lupo» (taverna di villaggio, un pastore, rischio 2): alla
+  tana entro 9 km, aspettare sottovento (60 % esce) o il fumo (75 %), sennò la seconda bocca e le orme (60 %); lo scontro
+  col lupo; ritorno in taverna (lasciare la paga: Onore +1, `pastore.amico`); 4 oro, Esp. 6. Voci di strada sui posti
+  naturali per variante (js/3d/carri3d.js, `BATTUTE.vociNaturali`, peso 1,5 come i mulini) e promesse
+  (`BATTUTE.promesseNaturali`: albero, masso forato, masso erratico, pietra incisa) che lasciano lo spunto
+  `naturale.voce`; al posto, «…come diceva la voce» trova 3–5 oro una volta sola (Naturali.PROMESSE, fuori dal tetto
+  del vagare come la grotta). Le voci si possono arricchire (sessione G5/G6).
 - **Ristori gratuiti limitati (12/12/2026, decisione dell'utente).** Registro unico `Events.ristori` (si salva): una
   scelta gratuita che ridà Forza o Salute (fonte, sorso d'acqua alle case…) si usa una volta per ora canonica in tutto il
   luogo; l'ospitalità con pasto o letto in casa (`ristoro: 'giorno'`) una volta al giorno per casa; la grotta frugata
