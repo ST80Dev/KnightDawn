@@ -152,6 +152,16 @@ const Naturali = {
   },
 
   /** Il posto di questa variante, o null. */
+  // Le promesse delle voci (Incarichi.spunto, chiave 'naturale.voce'): chi ci va trova quel che la voce diceva, una volta
+  // sola (le voci in js/3d/carri3d.js, BATTUTE.promesseNaturali). oro: [min, max], fuori dal tetto del vagare come la grotta.
+  PROMESSE: {
+    albero: { scelta: 'Scavare fra le radici, come diceva la voce', minuti: 30, testo: 'Fra le radici, sotto il muschio, un borsellino di cuoio marcio. Dentro, monete verdi di muffa: la voce era vera.', oro: [3, 5] },
+    masso: { scelta: 'Cercare la fessura sotto il masso, come diceva la voce', minuti: 20, testo: 'Nella fessura, dietro un sasso, un sacchetto annodato. Il mulattiere non è più tornato a prenderlo.', oro: [3, 5] },
+    erratico: { scelta: 'Cercare sotto il masso, come diceva la voce', minuti: 20, testo: 'Dove la pietra tocca terra, una buca coperta di zolle. Dentro, un sacchetto: la parte del ladro.', oro: [3, 5] },
+    pietraIncisa: { scelta: 'Sollevare la lastra ai piedi della pietra', minuti: 30, forza: -3, testo: 'Sotto la lastra, una buca asciutta e un coccio con dentro monete antiche, col volto di un re che nessuno ricorda.', oro: [3, 5] },
+  },
+  /** La promessa che si può trovare in un sito (o null). */
+  promessa(sito) { return this.PROMESSE[this.chiave(sito)] || null; },
   /** La chiave del posto per un sito: il masso senza foro (forma 'erratico') ha la sua; senza forma è il masso forato. */
   chiave(sito) { return sito && sito.variante === 'masso' && sito.forma === 'erratico' ? 'erratico' : sito && sito.variante; },
   /** Il posto di una variante (o di un sito, con la sua forma). */

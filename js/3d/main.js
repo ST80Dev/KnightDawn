@@ -1623,11 +1623,13 @@ function valoriVoci(x, z) {
   const sito = Voci.pesca('vicino.sito.' + zona, vicini((carta.siti ?? []).filter((q) => VOCI_SITI.includes(q.tipo)), 9000, 500).slice(0, 6));
   // Una grotta vicina per le voci di taverna che promettono (VOCI.taverna, {grotta}; lo spunto lo registra vegliaVoceTaverna).
   const grotta = Voci.pesca('vicino.grotta.' + zona, vicini((carta.siti ?? []).filter((q) => q.tipo === 'grotta'), 9000, 500).slice(0, 3));
-  if (grotta) { v.grotta = `grotta ${dirDa(grotta.q.x, grotta.q.z)}, ${cammino(grotta.d)}`; v._grotta = grotta.q; v._giorno = giornoDiGioco(); }
+  // Dopo l'investitura le voci di taverna non sono sempre giuste (voceSulPosto: vaghe o sbagliate).
+  if (grotta) { const w = voceSulPosto(x, z, grotta.q); v.grotta = `grotta ${w.dove}, ${w.quanto}`; v._grotta = grotta.q; v._giorno = giornoDiGioco(); }
   if (sito) {
     const modi = VOCI.siti[sito.q.tipo] ?? ['un posto'];
     v.sito = Voci.componi(Voci.fissa(modi.filter((t) => sito.q.nome || !t.includes('{nome}')), 'sito', sito.q.id), { nome: sito.q.nome });
-    v.dove = dirDa(sito.q.x, sito.q.z); v.quanto = cammino(sito.d);
+    const w = voceSulPosto(x, z, sito.q);
+    v.dove = w.dove; v.quanto = w.quanto;
   }
   const c = casate?.casataDi?.(x, z);
   if (c) {
@@ -1687,14 +1689,16 @@ function spuntoMercato(p, info) {
     () => { const v = Incarichi?.voceDiStrada?.({ x, z, chi: p.ruolo }); return v?.testo ?? null; },
     () => {                                          // un luogo da visitare, non ancora noto
       const ignoto = (s) => !(typeof Conoscenza !== 'undefined' && Conoscenza.attiva) || Conoscenza.livello(s.x, s.z) < 1;
-      const s = (carta.siti ?? []).filter((q) => BATTUTE.voci[q.tipo] && !_vociMondo.has(q) && ignoto(q))
-        .map((q) => ({ q, d: Math.hypot(q.x - x, q.z - z) })).filter((c) => c.d > 800 && c.d < 9000).sort((a, b) => a.d - b.d)[0]?.q;
+      const s = (carta.siti ?? []).filter((q) => vociDelSito(q).voci.length && !_vociMondo.has(q) && ignoto(q))
+        .map((q) => ({ q, d: Math.hypot(q.x - x, q.z - z) })).filter((c) => c.d > 800 && c.d < 9000)
+        .sort((a, b) => a.d * (VOCI_STRADA.peso[a.q.tipo] ?? 1) - b.d * (VOCI_STRADA.peso[b.q.tipo] ?? 1))[0]?.q;
       if (!s) return null;
       _vociMondo.add(s);
-      if (typeof Conoscenza !== 'undefined' && Conoscenza.attiva) Conoscenza.rivela(s.x, s.z, 250, 1);
-      const promesse = BATTUTE.promesse[s.tipo] ?? [], t = aCaso([...BATTUTE.voci[s.tipo], ...promesse]);
-      if (promesse.includes(t) && typeof Incarichi !== 'undefined') Incarichi.spunto(s, 'grotta.voce', giornoDiGioco());   // la promessa: lo spunto
-      return '«' + riempi(t, { dove: dirDa(s.x, s.z), quanto: cammino(Math.hypot(s.x - x, s.z - z)), nome: s.nome }).replace(/^«|»$/g, '') + '»';
+      const w = voceSulPosto(x, z, s);
+      if (typeof Conoscenza !== 'undefined' && Conoscenza.attiva) Conoscenza.rivela(w.segno.x, w.segno.z, w.segno.r, 1);
+      const V = vociDelSito(s), promesse = V.promesse, t = aCaso([...V.voci, ...promesse]);
+      if (promesse.includes(t) && typeof Incarichi !== 'undefined') Incarichi.spunto(s, V.spunto, giornoDiGioco());   // la promessa: lo spunto
+      return '«' + riempi(t, { dove: w.dove, quanto: w.quanto, nome: s.nome }).replace(/^«|»$/g, '') + '»';
     },
     () => {                                          // un covo possibile (seguito, G5)
       if (typeof Seguito === 'undefined' || !Seguito.limiti?.().covi) return null;
@@ -1802,6 +1806,26 @@ function rigaAndatura() {
 }
 const DUE = (n, uno, molti) => `${n} ${n === 1 ? uno : molti}`;
 /** Tempo di cammino a piedi (~4,5 km/h), detto come lo direbbe un viandante. */
+// Precisione delle voci (decisione dell'utente, 17/12/2026; cardine: con la PR 5): dopo l'investitura chi racconta di un
+// posto non sempre lo sa bene. Precisa: verso e cammino giusti, la Carta segna il posto. Vaga: il cammino a spanne e la
+// Carta segna una zona larga attorno. Sbagliata: il verso è quello accanto e il cammino sballato; la Carta segna il
+// posto detto, dove non c'è niente. Nella Veglia le voci sono sempre precise.
+const PRECISIONE_VOCI = { vaga: 0.35, sbagliata: 0.15, zonaVaga: 700, scartoVago: 400 };
+/** Come una voce dice il posto `s` visto da (x, z): { dove, quanto, segno: { x, z, r } }. */
+function voceSulPosto(x, z, s) {
+  const d = Math.hypot(s.x - x, s.z - z), k = Math.round(((Math.atan2(s.x - x, -(s.z - z)) / (Math.PI * 2)) * 8 + 8)) % 8;
+  const r = Calendar.inVeglia || !inStoria() ? 1 : Math.random(), P = PRECISIONE_VOCI;
+  if (r < P.sbagliata) {                             // sbagliata: il verso accanto, il cammino di un terzo in più o in meno
+    const k2 = (k + (Math.random() < 0.5 ? 1 : 7)) % 8, d2 = d * (Math.random() < 0.5 ? 0.65 : 1.4), a = (k2 / 8) * Math.PI * 2;
+    return { dove: DIREZIONI[k2], quanto: cammino(d2), segno: { x: x + Math.sin(a) * d2, z: z - Math.cos(a) * d2, r: 250 } };
+  }
+  if (r < P.sbagliata + P.vaga) {                    // vaga: il verso, il cammino a spanne, una zona larga sulla Carta
+    const quanto = d < 2500 ? 'non lontano da qui' : d < 6000 ? 'a qualche ora di cammino' : 'lontano da qui, chissà quanto';
+    const a = Math.random() * Math.PI * 2, o = Math.random() * P.scartoVago;
+    return { dove: DIREZIONI[k], quanto, segno: { x: s.x + Math.sin(a) * o, z: s.z + Math.cos(a) * o, r: P.zonaVaga } };
+  }
+  return { dove: DIREZIONI[k], quanto: cammino(d), segno: { x: s.x, z: s.z, r: 250 } };
+}
 function cammino(m) {
   const min = m / 75;
   if (min < 20) return 'a due passi';
@@ -2190,7 +2214,15 @@ function diarioChiEChi() {
 const VOCI_STRADA = { raggio: 7000, minimo: 400, falsa: 0.15, importanti: ['grotta', 'rovina', 'fantastico', 'accampamento', 'abbandonato'],
   // Peso della distanza per tipo: i luoghi curiosi si raccontano da più lontano (capanne e villaggi sono dappertutto)
   peso: { grotta: 0.4, fantastico: 0.4, rovina: 0.5, abbandonato: 0.5, accampamento: 0.6, eremo: 0.6, monastero: 0.7, ospizio: 0.8,
-    mulino: 1.5, villaggio: 3, capanna: 4 } };
+    mulino: 1.5, villaggio: 3, capanna: 4, naturale: 1.5 } };
+/** Le voci su un sito: { voci, promesse, spunto } (i posti naturali per variante, BATTUTE.vociNaturali; MISSIONI, PR 5). */
+function vociDelSito(s) {
+  if (s.tipo === 'naturale') {
+    const k = typeof Naturali !== 'undefined' ? Naturali.chiave(s) : s.variante;
+    return { voci: BATTUTE.vociNaturali?.[k] ?? [], promesse: BATTUTE.promesseNaturali?.[k] ?? [], spunto: 'naturale.voce' };
+  }
+  return { voci: BATTUTE.voci[s.tipo] ?? [], promesse: BATTUTE.promesse[s.tipo] ?? [], spunto: 'grotta.voce' };
+}
 const _tipiRaccontati = [];              // gli ultimi tipi raccontati: meglio non ripeterli subito
 const _vociPersona = new Map();          // id della persona → { volte, dette: Set }
 const _vociMondo = new Set();            // luoghi già raccontati da qualcuno
@@ -2273,7 +2305,7 @@ function parlaPerStrada(p) {
     const ignoto = (l) => !(typeof Conoscenza !== 'undefined' && Conoscenza.attiva) || Conoscenza.livello(l.x, l.z) < 1;
     let scelto = null, migliore = Infinity;
     for (const s of carta.siti ?? []) {
-      if (!BATTUTE.voci[s.tipo] || stato.dette.has(s)) continue;
+      if (!vociDelSito(s).voci.length || stato.dette.has(s)) continue;
       const d = Math.hypot(s.x - x, s.z - z);
       if (d < VOCI_STRADA.minimo || d > VOCI_STRADA.raggio || !ignoto(s)) continue;
       const peso = d * (VOCI_STRADA.peso[s.tipo] ?? 1) + (_vociMondo.has(s) ? 5000 : 0)
@@ -2291,18 +2323,19 @@ function parlaPerStrada(p) {
       // una voce mandava in un posto dove non c'era niente da fare).
       if (scelto.falsa) voce = { tipo: 'diceria', testo: '«' + riempi(pesca('vaga', BATTUTE.vociVaghe), {}) + '»' };
       else {
-        const promesse = BATTUTE.promesse[scelto.tipo] ?? [];
-        const t = pesca('voce.' + scelto.tipo, [...BATTUTE.voci[scelto.tipo], ...promesse].filter((q) => scelto.nome || !/\{nome\}/i.test(q.replace(/\{[^{}]*\|[^{}]*\}/g, ''))));
+        const V = vociDelSito(scelto), promesse = V.promesse;
+        const t = pesca('voce.' + scelto.tipo, [...V.voci, ...promesse].filter((q) => scelto.nome || !/\{nome\}/i.test(q.replace(/\{[^{}]*\|[^{}]*\}/g, ''))));
         // Una voce che promette qualcosa su un posto vero lascia lo spunto lì: frugandolo si trova quel che prometteva.
-        if (promesse.includes(t) && typeof Incarichi !== 'undefined') Incarichi.spunto(scelto, 'grotta.voce', giornoDiGioco());
-        voce = { tipo: scelto.tipo, luogo: scelto,
-          testo: '«' + riempi(t, { dove: dirDa(scelto.x, scelto.z), quanto: cammino(Math.hypot(scelto.x - x, scelto.z - z)), nome: scelto.nome ?? '' }) + '»' };
+        if (promesse.includes(t) && typeof Incarichi !== 'undefined') Incarichi.spunto(scelto, V.spunto, giornoDiGioco());
+        const w = voceSulPosto(x, z, scelto);
+        voce = { tipo: scelto.tipo, luogo: w.segno,
+          testo: '«' + riempi(t, { dove: w.dove, quanto: w.quanto, nome: scelto.nome ?? '' }) + '»' };
       }
     }
   }
   if (voce) {
     parti.push(voce.testo);
-    if (voce.luogo && typeof Conoscenza !== 'undefined' && Conoscenza.attiva) Conoscenza.rivela(voce.luogo.x, voce.luogo.z, 250, 1);
+    if (voce.luogo && typeof Conoscenza !== 'undefined' && Conoscenza.attiva) Conoscenza.rivela(voce.luogo.x, voce.luogo.z, voce.luogo.r ?? 250, 1);
     annotaCronaca(`Per strada, ${p.nome.charAt(0).toLowerCase() + p.nome.slice(1)}: ${voce.testo}`);
     if (VOCI_STRADA.importanti.includes(voce.tipo)) {
       annotaNotizia({ tipo: 'voce', tag: 'strada.' + voce.tipo, chi: p.nome, fonte: 'per strada', testo: voce.testo });
@@ -4409,6 +4442,7 @@ function apriNaturale(sito, righe = []) {
     nota: `${Calendar.oraCanonica()} · ${Knight.oro} oro · Forza ${Math.ceil(Knight.forza.cur)} · Salute ${Math.ceil(Knight.salute.cur)}`,
     righe,
     opzioni: [
+      ...opzionePromessa(sito),
       ...V.scelte.map((s) => {
         const no = visto ? '(ci sei stato da poco)' : Naturali.perche(s, Knight, Knight.inSella);
         return { testo: `${s.testo} (${s.minuti >= 60 ? `${s.minuti / 60} ${s.minuti === 60 ? 'ora' : 'ore'}` : `${s.minuti} minuti`})`,
@@ -4417,6 +4451,22 @@ function apriNaturale(sito, righe = []) {
       { ...ESCI, testo: 'Andarsene' },
     ],
   });
+}
+/** La promessa di una voce su questo posto (Incarichi.spunto 'naturale.voce', Naturali.PROMESSE): una volta sola. */
+function opzionePromessa(sito) {
+  const P = typeof Incarichi !== 'undefined' && Incarichi.spuntoDi(sito.id, 'naturale.voce') ? Naturali.promessa(sito) : null;
+  if (!P) return [];
+  const no = P.forza && Knight.forza.cur < -P.forza ? '(sei troppo stanco)' : '';
+  return [{ testo: `${P.scelta} (${P.minuti} minuti)`, disponibile: !no, etichetta: no, scegli: () => {
+    const stato = istantanea();
+    Incarichi.spuntoDi(sito.id, 'naturale.voce', true);
+    Calendar.avanzaMinuti(P.minuti);
+    if (P.forza) Knight.forza.cur = Math.max(0, Knight.forza.cur + P.forza);
+    const oro = P.oro[0] + Math.floor(Math.random() * (P.oro[1] - P.oro[0] + 1));
+    Knight.oro += oro;
+    salvaOra();
+    raccontaAzione({ titolo: Naturali.di(sito).nome, frasi: [P.testo], prima: stato, dopo: istantanea() }).then(() => apriNaturale(sito, [P.testo]));
+  } }];
 }
 /** Una scelta al posto naturale: tempo e fatica, poi l'esito (entro il tetto dell'oro di oggi). */
 function sceltaNaturale(sito, s) {

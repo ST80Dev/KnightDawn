@@ -76,11 +76,15 @@ export const SITI = {
   // almeno uno entro `villaggio` m da ogni villaggio; `prove` punti a caso per cella di 1 km; `pendenza` massima (la
   // cascata sul ripido per natura: `pendenzaCascata`); `altri` m dall'ingombro degli altri siti.
   // Pesi per bioma (contratto con MISSIONI, 17/12): P pianura, F foresta, C collina, M montagna, Pal palude, R roccia.
-  // Cascata solo dove il torrente salta (`salto` m in `saltoDentro` m, sul terreno delle Scene); sperone solo in cima a
+  // Cascata solo su un tratto ripido del torrente (`cascata`, sul pelo dell'acqua delle Scene); sperone solo in cima a
   // un dosso (più alto di tutto entro `sperone` m), in collina o montagna. Pendenza massima nell'ingombro: `pendenza`,
   // polla e stagno `pendenzaPiana` (forme di VEGETAZIONE, js/3d/naturali3d.js).
   naturali: { perKmq: 3, strada: [120, 1500], fra: 400, villaggio: 2000, prove: 4, pendenza: 0.22, pendenzaPiana: 0.15,
-    pendenzaCascata: 0.35, salto: 2.5, saltoDentro: 10, stradaCascata: 40, pozza: 6, riva: [6, 11], sperone: 150, altri: 25, mirati: 0.04,
+    pendenzaCascata: 0.35, forati: 0.25, stradaCascata: 40, pozza: 6, riva: [6, 11], sperone: 150, altri: 25, mirati: 0.04,
+    // Cascate (strada B, scelta dell'utente 17/12/2026): tratti del torrente dove il pelo dell'acqua delle Scene scende di
+    // almeno `ripido` (rapporto) su `tratto` m; la Scena (ACQUE) vi scava un gradino vero di `salto` m al ciglio.
+    // `passo`: m fra i campioni del pelo; `fra`: m lungo lo stesso corso fra due candidati.
+    cascata: { ripido: 0.15, tratto: 30, passo: 5, fra: 150 },
     varianti: ['albero', 'masso', 'polla', 'cascata', 'sperone', 'radura', 'alveare', 'stagno', 'tana', 'pietraIncisa'],
     pesi: { albero: { F: 3, P: 2, C: 1 }, masso: { C: 3, M: 2, P: 1, R: 1 }, polla: { C: 2, M: 2, F: 1 },
       radura: { F: 3, C: 1 }, alveare: { F: 2, C: 2, P: 1 }, stagno: { Pal: 3, P: 2 }, tana: { F: 2, C: 2, M: 1 },
@@ -1060,6 +1064,8 @@ export function aggiungiNaturali(carta) {
     for (const v of K.varianti) { if (w[v] > 0 && (c -= w[v]) <= 0) { scelta = v; break; } }
     if (pend > (scelta === 'cascata' ? K.pendenzaCascata : scelta === 'polla' || scelta === 'stagno' ? K.pendenzaPiana : K.pendenza)) return null;
     const out = { variante: scelta, quota: h, pendenza: Math.round(pend * 1000) / 1000, bioma: b };
+    // masso: 1 su 4 forato (testi di MISSIONI per le due forme), gli altri erratici (richiesta dell'utente, 17/12/2026)
+    if (scelta === 'masso') out.forma = hashU(Math.floor(x), Math.floor(z), sale ^ 0x6d617373) < K.forati ? 'forato' : 'erratico';
     if (scelta === 'sperone') out.vista = [Math.round(Math.cos(giu) * 1000) / 1000, Math.round(Math.sin(giu) * 1000) / 1000];
     return out;
   };
@@ -1098,48 +1104,45 @@ export function aggiungiNaturali(carta) {
   for (let i = 0; i < cols * rows; i++) if (terra(i)) kmq++;
   const numero = Math.round(kmq * (cella / 1000) ** 2 / K.perKmq), mirati = Math.round(numero * K.mirati);
   const cand = { cascata: [], sperone: [] };
-  // Cascate sul pelo dell'acqua delle Scene (quotaFinale, come il terreno disegnato): prima si cercava il salto nell'alveo
-  // di scavaFiumi sulla quota della Carta e il ciglio cadeva sul pendio asciutto accanto al torrente (VEGETAZIONE,
-  // seme 570549: 0 cascate su 38 con l'acqua al ciglio). Per ogni tratto del corso (16 m in mediana) il pelo ai due capi;
-  // dove scende abbastanza, ogni metro: il ciglio è il primo metro da monte da cui il pelo cade di `salto` m entro
-  // `saltoDentro` m (acqua a monte e a valle), il piede dove la caduta finisce; la pozza `pozza` m sotto il piede.
-  const _e = { quota: 0, livello: NaN };
+  // Cascate sul pelo dell'acqua delle Scene (quotaFinale, come il terreno disegnato). Prima si cercava un salto
+  // nell'alveo di scavaFiumi sulla quota della Carta e il ciglio cadeva sul pendio asciutto accanto al torrente (seme
+  // 570549: 0 cascate su 38 con l'acqua al ciglio); il pelo delle Scene è invece quasi sempre una rampa liscia (caduta
+  // ≥ 2,5 m in 10 m nell'1,5 % dei punti). Strada B (scelta dell'utente): qui i tratti ripidi con l'acqua, la Scena
+  // (ACQUE, scavaFiumi) vi scava il gradino. Ogni corso campionato ogni `passo` m; una finestra di `tratto` m con acqua
+  // a tutti i campioni e caduta ≥ `ripido`·`tratto` è un candidato; il ciglio al suo centro. Dati nel sito:
+  // ciglio [x, z], dir [dx, dz] (a valle), tratto (m, centrato sul ciglio), peloMonte e peloValle (pelo ai capi della
+  // finestra, m), salto (peloMonte − peloValle), pozza [x, z] (`pozza` m a valle del ciglio). Il sito sulla riva della
+  // pozza, `riva` m di lato, all'asciutto.
+  const KC = K.cascata, _e = { quota: 0, livello: NaN };
   const pelo = (x, z) => { quotaFinale(carta, x, z, undefined, _e); return _e.livello; };
+  const nFin = Math.round(KC.tratto / KC.passo);
   (carta.fiumi ?? []).forEach((f, q) => {
     const m = f.length / 4;
-    let l0 = NaN;
+    // campioni ogni `passo` m lungo il corso (solo dove il bacino fa un torrente vero)
+    const X = [], Z = [], Lv = [];
+    let resto = 0;
     for (let k = 0; k < m - 1; k++) {
+      if (f[k * 4 + 2] < (carta.bacinoCorsi ?? 0)) { resto = 0; X.push(NaN); Z.push(NaN); Lv.push(NaN); continue; }
       const x0 = f[k * 4] * cella, z0 = f[k * 4 + 1] * cella, x1 = f[k * 4 + 4] * cella, z1 = f[k * 4 + 5] * cella;
-      if (k === 0) l0 = pelo(x0, z0);
-      const l1 = pelo(x1, z1), lPrima = l0;
-      l0 = l1;
-      if (f[k * 4 + 2] < (carta.bacinoCorsi ?? 0) || !Number.isFinite(lPrima) || !Number.isFinite(l1)) continue;
       const L = Math.hypot(x1 - x0, z1 - z0);
-      if (L < 1 || (lPrima - l1) < K.salto * Math.min(1, L / K.saltoDentro) * 0.5) continue;
-      const ux = (x1 - x0) / L, uz = (z1 - z0) / L;
-      // ogni metro, da `saltoDentro` m prima del tratto a `saltoDentro` m dopo
-      const P = [], T0 = -K.saltoDentro, T1 = L + K.saltoDentro;
-      for (let t = T0; t <= T1; t++) P.push(pelo(x0 + ux * t, z0 + uz * t));
-      let ciglio = -1, piede = -1;
-      for (let i = 0; i + K.saltoDentro < P.length; i++) {
-        if (!Number.isFinite(P[i]) || !Number.isFinite(P[i + K.saltoDentro]) || P[i] - P[i + K.saltoDentro] < K.salto) continue;
-        // il ciglio: dove la caduta di un metro diventa ripida (oltre metà della media del salto)
-        const ripido = 0.5 * K.salto / K.saltoDentro;
-        let c = i;
-        while (c < i + K.saltoDentro && !(P[c] - P[c + 1] > ripido)) c++;
-        let e = c;
-        while (e + 1 < P.length && Number.isFinite(P[e + 1]) && P[e] - P[e + 1] > ripido) e++;
-        ciglio = c; piede = e;
-        break;
+      for (let t = resto; t < L; t += KC.passo) {
+        const x = x0 + (x1 - x0) * t / L, z = z0 + (z1 - z0) * t / L;
+        X.push(x); Z.push(z); Lv.push(pelo(x, z));
       }
-      if (ciglio < 0 || piede + K.pozza >= P.length || !Number.isFinite(P[piede + K.pozza])) continue;
-      const tc = T0 + ciglio, tp = T0 + piede + K.pozza;
-      // un solo candidato per salto: il ciglio deve cadere in questo tratto (i vicini lo ritroverebbero)
-      if (tc < 0 || tc >= L) continue;
-      const cx = x0 + ux * tc, cz = z0 + uz * tc, px = x0 + ux * tp, pz = z0 + uz * tp;
-      const lato = hashU(q, k, sale) < 0.5 ? 1 : -1, d = K.riva[0] + (K.riva[1] - K.riva[0]) * hashU(q, k, sale ^ 0x51ed27);
-      const extra = { ciglio: [Math.round(cx), Math.round(cz)], dir: [Math.round(ux * 1000) / 1000, Math.round(uz * 1000) / 1000],
-        salto: Math.round((P[ciglio] - P[piede]) * 10) / 10 };
+      resto = (resto - L) % KC.passo; if (resto < 0) resto += KC.passo;
+    }
+    let ultimo = -Infinity;
+    for (let a = 0; a + nFin < Lv.length; a++) {
+      if ((a - ultimo) * KC.passo < KC.fra) continue;
+      const b = a + nFin, caduta = Lv[a] - Lv[b];
+      if (!(caduta >= KC.ripido * KC.tratto)) continue;
+      let asciutto = false;
+      for (let i = a; i <= b && !asciutto; i++) asciutto = !Number.isFinite(Lv[i]);
+      if (asciutto) continue;
+      // centro della finestra: il ciglio; dir dalla corda della finestra (i meandri fitti non la storcono)
+      const c = (a + b) >> 1, dx = X[b] - X[a], dz = Z[b] - Z[a], dl = Math.hypot(dx, dz) || 1, ux = dx / dl, uz = dz / dl;
+      const px = X[c] + ux * K.pozza, pz = Z[c] + uz * K.pozza;
+      const lato = hashU(q, a, sale) < 0.5 ? 1 : -1, d = K.riva[0] + (K.riva[1] - K.riva[0]) * hashU(q, a, sale ^ 0x51ed27);
       const riva = [];                                   // le due rive della pozza, all'asciutto: prima quella scelta dal caso
       for (const l2 of [lato, -lato]) {
         for (const dd of [d, d + 4]) {
@@ -1148,7 +1151,11 @@ export function aggiungiNaturali(carta) {
         }
       }
       if (!riva.length) continue;
-      cand.cascata.push({ x: riva[0].x, z: riva[0].z, o: hashU(q, k, sale ^ 0x2545f491), extra, altra: riva[1] });
+      ultimo = a;
+      const r1 = (v) => Math.round(v * 10) / 10, r3 = (v) => Math.round(v * 1000) / 1000;
+      const extra = { ciglio: [r1(X[c]), r1(Z[c])], dir: [r3(ux), r3(uz)], tratto: KC.tratto, peloMonte: r1(Lv[a]), peloValle: r1(Lv[b]),
+        salto: r1(caduta), pozza: [r1(px), r1(pz)] };
+      cand.cascata.push({ x: riva[0].x, z: riva[0].z, o: hashU(q, a, sale ^ 0x2545f491), extra, altra: riva[1] });
     }
   });
   for (let r = bordo; r < rows - bordo; r++) for (let c = bordo; c < cols - bordo; c++) {
