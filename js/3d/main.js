@@ -23,6 +23,7 @@ import { createBorgoAPezzi } from './borgo3d.js';
 import { createVillaggioAPezzi, createMonasteroAPezzi, createEremoAPezzi, createMulinoAPezzi, createSosteAPezzi, TIPI_SOSTA, pianoDelSito } from './villaggio3d.js';
 import { createPassiAPezzi, luoghiDiPasso, pianoDelPasso, raggioPasso } from './passi3d.js';
 import { createRovinaAPezzi, createMisteroAPezzi } from './rovine3d.js';
+import { createNaturaleAPezzi, sitiDiProva } from './naturali3d.js';
 import { approdiDelBlocco, creaApprodo } from './approdi3d.js';
 import { raggioSito, climaDelLuogo, ambienteDelLuogo } from '../mondo/siti.js';
 import { casateIniziali, casateDelGiuramento, legamiCasata, elencoNoti } from '../mondo/fazioni.js';
@@ -5414,11 +5415,12 @@ function* costruisciVillaggi(cx, cz, ter, quotaOrizzonte = null) {
       continue;
     }
     const eremo = s.tipo === 'eremo', rovina = s.tipo === 'rovina' || s.tipo === 'abbandonato';
-    const mistero = s.tipo === 'grotta' || s.tipo === 'fantastico', mulino = s.tipo === 'mulino';
-    if (s.tipo !== 'villaggio' && s.tipo !== 'ovile' && !eremo && !rovina && !mistero && !mulino) continue;
+    const mistero = s.tipo === 'grotta' || s.tipo === 'fantastico', mulino = s.tipo === 'mulino', naturale = s.tipo === 'naturale';
+    if (s.tipo !== 'villaggio' && s.tipo !== 'ovile' && !eremo && !rovina && !mistero && !mulino && !naturale) continue;
     const x = s.x - cx, z = s.z - cz, m = raggioSito(s) + 50;
     if (Math.abs(x) > half + m || Math.abs(z) > half + m) continue;
-    if (mistero) out.push(yield* createMisteroAPezzi(suoloSiti, s, x, z, carta));        // M8, passo 5
+    if (naturale) out.push(yield* createNaturaleAPezzi(suoloSiti, s, x, z, carta));     // posti naturali singolari (naturali3d.js)
+    else if (mistero) out.push(yield* createMisteroAPezzi(suoloSiti, s, x, z, carta));   // M8, passo 5
     else if (rovina) out.push(yield* createRovinaAPezzi(suoloSiti, s, x, z, carta));     // M8, passo 4
     else if (mulino) out.push(yield* createMulinoAPezzi(suoloSiti, s, x, z, carta));     // M8: mulino ad acqua
     else out.push(eremo ? yield* createEremoAPezzi(suoloSiti, s, x, z, carta)
@@ -5516,6 +5518,8 @@ function* preparaMondo(desc) {
       ...(carta.siti || []).filter((s) => s.tipo === 'rovina' || s.tipo === 'abbandonato').map((s) => pianoDelSito(s, 0.45)),
       // Grotte e luoghi del fantastico: cerchio ancora più stretto, stanno dentro il paesaggio che li circonda.
       ...(carta.siti || []).filter((s) => s.tipo === 'grotta' || s.tipo === 'fantastico').map((s) => pianoDelSito(s, 0.4)),
+      // Posti naturali singolari: un cerchio stretto, il posto si deve vedere ma resta nel paesaggio.
+      ...(carta.siti || []).filter((s) => s.tipo === 'naturale').map((s) => pianoDelSito(s, 0.4)),
       ...[...luoghiDiPasso(carta), ...accampamentiAssedio()].map((l) => pianoDelPasso(l))], mare: true,
   }, MS_PEZZO);
   // Alberi dentro le mura di borghi e rocche e nei villaggi (vegetazione.js, ALBERI_MURA): latifoglie in più, stesse mesh.
@@ -5652,7 +5656,7 @@ function applicaMondo(p, scambio = false) {
   if (acqua) scene.add(acqua);
   // Le strade per ultime: sotto un ponte la carreggiata nell'alveo non deve vincere sull'impalcato.
   // Le rocce basse (fino a 40 cm) fanno suolo: ci si sale sopra come su un gradino (knight3d.js).
-  _suolo = componiSuolo(terrain, [...rocche, ...ponti, ...villaggi.filter((v) => v.tipo === 'approdo'),
+  _suolo = componiSuolo(terrain, [...rocche, ...ponti, ...villaggi.filter((v) => v.tipo === 'approdo' || v.tipo === 'naturale'),
     p.strade ?? suoloStrade(acqueScena, (x, z) => terrain.getHeight(x, z))],
     vegetazione?.quotaOstacoli ? [vegetazione] : []);
   // Persone ai loro posti e per le strade (passo 7), sul suolo composto. Al cambio di blocco (scambiaBlocco) si rifanno
@@ -6145,6 +6149,10 @@ async function init() {
     scriviIndirizzo();
   } else {
     carta = await cartaDelMondo(seme);
+    // Prova dei posti naturali singolari (`?visita&centro=x,z&naturali=prova`): tutte le varianti attorno al punto.
+    if (VISITA && CENTRO_PROVA && PARAMETRI.get('naturali') === 'prova') {
+      carta.siti = [...(carta.siti || []).filter((s) => !s.prova), ...sitiDiProva(CENTRO_PROVA[0], CENTRO_PROVA[1])];
+    }
     // Le casate prima della prima Scena: senza, il primo blocco nasceva senza stendardi (si vedevano solo dal blocco dopo).
     preparaCronaca(ripresa ? Save.cronacaSalvata : null);
     // Un salvataggio del mondo di prima (600×450 km) può stare fuori dalla regione di oggi: si riparte.
