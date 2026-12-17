@@ -32,6 +32,7 @@ import { generaCasate, costruisciCasate, blasoneSVG, blasonaturaDi, stemmiDiVent
   rischioTerra, puoAffiliarsi, gradoDi, REPUTAZIONE, stimaNelTempo } from '../mondo/fazioni.js';
 import { iniziaCronaca, avanzaCronaca, vistaCronaca, CRONACA, preparaCronaca as preparaContestoCronaca, aiutaInGuerra as aiutoCronaca } from '../mondo/cronaca.js';
 import { nomeCompleto } from '../mondo/nomi.js';
+import { descriviMeta } from '../mondo/indicazioni.js';
 import { NOMI_BIOMI, BIOMA } from '../mondo/carta.js';
 import { createCartaVista, CLASSI_ROCCA } from './cartaVista.js';
 import { mostraMenuAvvio, chiavePartita, creaCartaCronista, creaScrittoio, nomeCasuale, creaMeridiana, creaCombattimento, mostraMorte, segnoDiEdificio, impostaNomi } from './interfaccia.js';
@@ -2714,7 +2715,7 @@ function mostraEvento(ev, luogo) {
     testo: testoDi(ev.text, ctx),
     nota: `${Calendar.oraCanonica()} · ${Knight.oro} oro · Forza ${Math.ceil(Knight.forza.cur)}`,
     opzioni: [...opzioniIncarichi(ruoloAperto), ...opzioniCasata(edificioAperto, luogo), ...seguito3d.opzioniPorta(edificioAperto, luogo),
-      ...ev.options.filter((o) => !o.mostra || o.mostra(ctx)).map(opzioneEvento)],
+      ...opzioniStrada(edificioAperto, luogo), ...ev.options.filter((o) => !o.mostra || o.mostra(ctx)).map(opzioneEvento)],
   });
 }
 
@@ -3020,7 +3021,7 @@ function apriCronista(e, luogo = null) {
   const caso = chiusa ? null : eventoCasualeAllaPorta(ruoloAperto, luogoAperto);
   if (caso) { mostraEventoCasuale(caso, () => apriCronista(e, luogo)); return; }
   if (ev) { mostraEvento(ev, luogo); return; }
-  const inc = [...opzioniIncarichi(ruoloAperto), ...opzioniCasata(e.tipo, luogo), ...opzioniOste(e, luogo), ...seguito3d.opzioniPorta(e.tipo, luogo), ...opzioniRitiro(e.tipo, luogo)];
+  const inc = [...opzioniIncarichi(ruoloAperto), ...opzioniCasata(e.tipo, luogo), ...opzioniOste(e, luogo), ...opzioniStrada(e.tipo, luogo), ...seguito3d.opzioniPorta(e.tipo, luogo), ...opzioniRitiro(e.tipo, luogo)];
   const nota = inc.length ? null : Calendar.inVeglia && e.porta
     ? 'Qui nessuno ha lavoro per un garzone che non conosce.'
     : e.nota ?? (e.porta ? 'Le azioni di questo luogo arriveranno con le missioni.' : null);
@@ -3169,7 +3170,10 @@ function mostraOfferta(d) {
         annotaCronaca(`Incarico accettato: ${d.titolo}.`);
         Guida.spiegaUnaVolta('incarichi');
         salvaOra();
-        cartaCronista.mostra({ titolo: d.titolo, testo: 'Lo segni nel diario, fra i propositi.', righe, opzioni: [ESCI] });
+        // Le mete senza nome (indicazioni descrittive): chi ti dà l'incarico ti dice dove, a parole.
+        const dove = meteDaCercare().filter(({ r }) => r.ist === ist).map(({ mc }) => mc.nome);
+        const comeArrivare = dove.length ? `\n\nTi spiegano dove: ${dove.join('; ')}.` : '';
+        cartaCronista.mostra({ titolo: d.titolo, testo: `Lo segni nel diario, fra i propositi.${comeArrivare}`, righe, opzioni: [ESCI] });
       } },
       { testo: d.offerta.rifiuta || 'Non ora', scegli: () => cartaCronista.chiudi() },
     ],
@@ -3377,8 +3381,55 @@ function metaConNome(ist, tid) {
   let testo;
   if (t.dove.porta) testo = `${PORTE_NOMI[t.dove.porta] ?? t.dove.porta}${nome ? ' di ' + nome : ''}`;
   else if (t.dove.servizio) testo = `${PORTE_NOMI[t.dove.servizio] === 'la cappella' ? 'la pieve' : PORTE_NOMI[t.dove.servizio] ?? ''}${nome ? ' di ' + nome : ''}`;
-  else testo = nome ?? (NOMI_SITI[m.tipo] ?? null);
+  else {
+    const d = luogo && !t.dove.porta && !t.dove.servizio ? metaDescritta(ist, tid, luogo) : null;
+    if (d) return { x: m.x, z: m.z, nome: d.testo, luogo, descritta: true };
+    testo = nome ?? (NOMI_SITI[m.tipo] ?? null);
+  }
   return { x: m.x, z: m.z, nome: testo, luogo };
+}
+// Indicazioni descrittive (decisione dell'utente, 17/12/2026): dopo l'investitura una meta senza nome (un fienile, una
+// capanna, un posto naturale…) si dice a parole come la direbbe chi la conosce (js/mondo/indicazioni.js) e non si segna
+// sulla minimappa né sulla Carta finché non ci si arriva vicino (INDIC.vicino) o non si chiede la strada (all'oste, a
+// pagamento). Nella Veglia resta il segno. Se la descrizione non basta a dire un solo posto, il segno resta.
+const INDIC = { vicino: 300, chiedi: 20000, prezzo: 1 };
+const _descrizioni = new WeakMap();
+/** La descrizione della meta `sito` se si dice a parole e non si segna (ist, tid: la tappa), o null. */
+function metaDescritta(ist, tid, sito) {
+  if (Calendar.inVeglia || !carta || !sito || sito.x == null || nomeCompleto(sito) || ist.indicate?.includes(tid)) return null;
+  let d = _descrizioni.get(sito);
+  if (!d) { d = descriviMeta(carta, sito); _descrizioni.set(sito, d); }
+  return d.unico ? d : null;
+}
+/** La meta (ist, tid) ora si sa dov'è: si segna sulla minimappa e sulla Carta (salvato con l'incarico). */
+function segnaIndicata(ist, tid) { if (!(ist.indicate ??= []).includes(tid)) ist.indicate.push(tid); }
+/** Le mete descritte e non ancora segnate degli incarichi in corso: [{ r, m, mc }]. */
+function meteDaCercare() {
+  if (!incarichiAttivi()) return [];
+  const v = [];
+  for (const r of Incarichi.propositi()) for (const m of r.mete) { const mc = metaConNome(r.ist, m.tid); if (mc?.descritta) v.push({ r, m, mc }); }
+  return v;
+}
+/** All'oste (taverna dei borghi e osteria di crocevia), dopo l'investitura: chiedere la strada per le mete descritte. */
+function opzioniStrada(tipo, luogo) {
+  if (tipo !== 'taverna' || Calendar.inVeglia || !inStoria()) return [];
+  const qui = luogo ? luogoInfo(luogo) : posCavaliere();
+  const cerca = meteDaCercare();
+  if (!cerca.length || !qui) return [];
+  return [{ testo: `Chiedere la strada all'oste`, etichetta: `${INDIC.prezzo} oro`, disponibile: Knight.oro >= INDIC.prezzo, scegli: () => {
+    const note = cerca.filter(({ mc }) => Math.hypot(mc.x - qui.x, mc.z - qui.z) < INDIC.chiedi);
+    let testo;
+    if (!note.length) testo = "L'oste ci pensa, poi scuote la testa: «Quel posto non lo conosco, cavaliere. Troppo lontano da qui.» Non vuole la moneta.";
+    else {
+      Knight.oro -= INDIC.prezzo;
+      for (const { r, m } of note) segnaIndicata(r.ist, m.tid);
+      _meteMappa.t = -Infinity;
+      testo = `L'oste intasca la moneta e ti spiega la strada, con le mani sul banco: ${note.map(({ mc }) => mc.nome).join('; ')}. Ora la segni sulla tua mappa.`;
+      annotaCronaca(`L'oste ti ha spiegato la strada: ${note.map(({ mc }) => mc.nome).join('; ')}.`);
+      salvaOra();
+    }
+    cartaCronista.mostra({ titolo: "Chiedere la strada", testo, opzioni: [ESCI] });
+  } }];
 }
 /** Le mete degli incarichi in corso per la minimappa ({ x, z, nome }), rifatte al più una volta al secondo. */
 let _meteMappa = { t: -Infinity, v: [] };
@@ -3387,7 +3438,13 @@ function meteIncarichiMappa() {
   const ora = performance.now();
   if (ora - _meteMappa.t < 1000) return _meteMappa.v;
   const v = [];
-  for (const r of Incarichi.propositi()) for (const m of r.mete) { const mc = metaConNome(r.ist, m.tid); if (mc) v.push({ x: mc.x, z: mc.z, nome: mc.nome ?? r.titolo }); }
+  const pos = posCavaliere();
+  for (const r of Incarichi.propositi()) for (const m of r.mete) {
+    let mc = metaConNome(r.ist, m.tid);
+    // Una meta descritta si segna quando ci si arriva vicino (e da allora resta segnata).
+    if (mc?.descritta && pos && Math.hypot(mc.x - pos.x, mc.z - pos.z) < INDIC.vicino) { segnaIndicata(r.ist, m.tid); mc = metaConNome(r.ist, m.tid); }
+    if (mc && !mc.descritta) v.push({ x: mc.x, z: mc.z, nome: mc.nome ?? r.titolo });
+  }
   _meteMappa = { t: ora, v };
   return v;
 }
@@ -3411,6 +3468,7 @@ function senzaNome(s) {
 /** «la pieve di Fontebassa, a nord-est, a un'ora di cammino». */
 function doveMeta(pos, mc) {
   if (!mc) return '';
+  if (mc.descritta) return mc.nome;                  // a parole: niente verso dal cavaliere (lo direbbe il segno)
   const v = pos ? versoMeta(pos, mc) : '';
   return [mc.nome, v].filter(Boolean).join(', ');
 }
@@ -6287,6 +6345,9 @@ async function init() {
     /** G4: il mondo che si muove (prove dalla console): vista viva, stato, accampamenti, e il punto d'aggancio delle notizie. */
     get casate() { return casate; }, get cronaca() { return cronacaStato; }, accampamenti: () => accampamentiAssedio(), sappiFatto: (f) => sappiFatto(f),
     aiutaInGuerra: (id, punti) => aiutaInGuerra(id, punti),
+    /** Indicazioni descrittive (prove): kd.descrivi(sito) a parole; kd.indicazioni() le mete da cercare e quelle segnate. */
+    descrivi: (s, precisione) => descriviMeta(carta, s, { precisione }),
+    indicazioni: () => ({ cercare: meteDaCercare().map(({ mc }) => mc.nome), segnate: meteIncarichiMappa() }),
   };
 
   creaLegenda();
