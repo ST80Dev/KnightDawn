@@ -105,6 +105,15 @@ borgo di partenza, senza committenti di casata.
   pescano solo se `Events.oroMassimo(ev)` sta nel bottino di oggi (`Events.bottino`, si salva). Lo stato del giorno dà al
   più 2 oro. simula_economia, profilo `vagabondo` (misto + il tetto pieno ogni giorno, senza il tempo perso): investitura
   al giorno mediano 6 (p10–p90 5–7), come «misto» (6, 5–8).
+- **Vagare, PR 2: posti naturali singolari (17/12/2026, approvati dall'utente).** `js/data/naturali.js` (Naturali): 10
+  varianti (albero, masso, polla, cascata, sperone, radura, alveare, stagno, tana, pietraIncisa), 2 scelte ciascuna,
+  esiti con bonus e malus (malus nel ~21 % degli esiti), oro al più 2 per esito e solo dentro il tetto del giorno
+  (Naturali.esito con oroMax). Siti `{ tipo: 'naturale', variante }` dal generatore (MONDO: uno ogni ~3 km², 120–1500 m
+  dalle strade, ≥400 m fra loro, almeno uno entro 2 km da ogni villaggio, '+naturali-1'); forme in js/3d/naturali3d.js
+  (VEGETAZIONE). main.js: «E: esamina» entro 6 m (naturaleQui), carta apriNaturale, una volta ogni 7 giorni per posto
+  (registro dei ristori `naturale|id`), cerchietto verde sulla minimappa entro 300 m. Sperone: Carta rivelata per 2,5 km;
+  albero (in cima): 1,2 km; pietra incisa: indica la grotta, rovina o luogo strano più vicino entro 8 km e lo segna come
+  sentito dire; radura e alveare contano come pasto; tana: un lupo. Console: `kd.naturale('variante')`.
 - **Ristori gratuiti limitati (12/12/2026, decisione dell'utente).** Registro unico `Events.ristori` (si salva): una
   scelta gratuita che ridà Forza o Salute (fonte, sorso d'acqua alle case…) si usa una volta per ora canonica in tutto il
   luogo; l'ospitalità con pasto o letto in casa (`ristoro: 'giorno'`) una volta al giorno per casa; la grotta frugata
