@@ -7032,30 +7032,48 @@ Decisioni e segnalazioni dell'utente:
 
 ## Posti naturali singolari, forme 3D (17/12/2026) — prima parte fatta, da provare
 
-Lavoro approvato dall'utente (dal cardine): le forme del sito `naturale` (generatore di MONDO, logica in
+Lavoro approvato dall'utente (dal cardine): le forme del sito `naturale` (generatore di MONDO, testi e logica in
 `js/data/naturali.js` di MISSIONI), nel modulo nuovo `js/3d/naturali3d.js`. Contratto: sito `{ id, tipo: 'naturale',
-variante, x, z }`; varianti `albero`, `masso`, `polla`, `cascata`, `sperone`, `radura`, `alveare`, `stagno`, `tana`,
-`pietraIncisa`; il centro è il punto dove si preme E, senza collisioni entro 3 m (la forma sta a monte, a 4–8 m);
-ogni forma si nota da 100–200 m. `sito.forma` facoltativa (masso `erratico` | `forato`, tana `volpe` | `tasso` |
-`orso`), altrimenti dal seme.
+variante, x, z, ... }`; varianti `albero`, `masso`, `polla`, `cascata`, `sperone`, `radura`, `alveare`, `stagno`,
+`tana`, `pietraIncisa`; il centro è il punto dove si preme E (MISSIONI: entro 6 m), senza collisioni entro 3 m (la forma
+sta a monte, a 4–8 m); ogni forma si nota da 100–200 m. Le forme seguono i testi già scritti (MISSIONI, #664).
 - **Una chiamata per posto**: facce piatte e colore per vertice, un materiale solo per tutti i posti (creato al primo
-  uso). `THREE.LOD` alla quota del sito: entro 90 m la forma intera, oltre una semplice (chiome meno suddivise, niente
-  pezzi piccoli). Main: nel giro dei siti come le grotte; la vegetazione resta fuori da un cerchio di 0,4 × raggio.
-- **Albero monumentale**: tronco di 2,7–3,5 m di diametro a solchi, contrafforti delle radici, cavità buia verso il
-  centro, 4–6 rami grossi e una chioma a lobi larga ~29 m, alta ~18 m.
-- **Masso**: erratico, un blocco di granito chiaro di 3–4 m (la roccia ricca dei massi, dettaglio 5 da vicino) con
-  sassi attorno; o pietra forata, una lastra in piedi alta 3,4–4,2 m con un buco tondo.
-- **Sperone**: ripiano di roccia piano in cima che sporge verso valle per 7–10 m (`sito.vista` o la discesa), ci si
-  sale (`quotaSuolo`, passato a `componiSuolo`); rocce sotto, ometto di sassi in punta, pino piegato alla radice.
-- **Pietra incisa**: menhir storto alto 2,9–3,7 m, spirali, coppelle e tratti sulla faccia verso il centro, licheni,
-  cerchio di sassi.
-- **Tana**: albero caduto con la ceppaia rivoltata in piedi (si vede da lontano), sotto una buca (volpe), tre (tasso) o
-  una grande sotto un masso con i graffi sul fusto (orso); cumuli e ventagli di terra smossa, ossa.
-- **Prova**: `?seme=570549&visita&centro=x,z&naturali=prova` mette le otto forme in due file attorno al punto (a 32 m a
-  nord e a sud, 42 m l'una dall'altra).
+  uso). `THREE.LOD` alla quota del sito: entro 90 m la forma intera, oltre una semplice. Main: nel giro dei siti come le
+  grotte; vegetazione fuori da un cerchio per variante (`PIANO_NATURALI`: la quercia isolata, 24 m).
+- **Albero**: quercia enorme e isolata; tronco di 2,7–3,5 m di diametro a solchi, piede scuro con chiazze di muschio,
+  radici a contrafforte muschiose, cavità buia verso il centro, 4–6 rami grossi, chioma a lobi larga ~25 m, alta ~18 m.
+- **Masso**: grande come una casa (largo 6–7 m, alto ~5), granito chiaro a cuscino con muschio e licheni, un foro
+  passante al piede (luce ~0,7–0,9 m) girato verso il centro; sassi caduti attorno. La forma estrusa è suddivisa
+  (`suddividi`: lati ≤ 0,8 m da vicino, 1,7 da lontano) perché la rugosità abbia vertici su cui lavorare.
+- **Sperone**: ripiano di roccia piano in cima che sporge verso valle a prua per 7–10 m (`sito.vista` o la discesa),
+  ci si sale (`quotaSuolo`, passato a `componiSuolo`); rocce sotto, ometto di sassi in punta, pino piegato alla radice.
+- **Pietra incisa**: lastra ritta alta quanto un uomo (1,85–2,1 m), sola nell'erba, un poco storta; sulla faccia verso
+  il centro una mano aperta incisa (~0,45 m) e segni generici (un cerchio, coppelle, tratti).
+- **Tana** (di lupo): albero caduto con la ceppaia rivoltata in piedi (si vede da lontano), sotto una buca larga
+  ~1 m sotto il cumulo di terra, ventaglio di terra smossa, ossa.
+- **Prova**: `?seme=570549&visita&centro=x,z&naturali=prova` mette le varianti fatte in due file attorno al punto (a
+  32 m a nord e a sud, 42 m l'una dall'altra).
 
-Misure. Node (seme 570549, due punti): triangoli vicino / lontano: albero 5954 / 1990, masso erratico 820 / 240, forato
-416 / 336, sperone 770 / 662, pietra 504 / 176, tane 515–823 / 269–557; 3–47 ms a posto (a pezzi). Centro libero: 0
-urti entro 3 m in 16 direzioni × 7 raggi. Headless (60014,73868, con e senza `&naturali=prova`): chiamate 153,4 → 153,6,
-triangoli 599 → 599 mila (la vegetazione tolta dai cerchi compensa le forme), programmi uguali, nessun errore.
-Da fare: polla, cascata, stagno (seconda parte), radura, alveare (terza).
+Misure. Node (seme 570549, due punti): triangoli vicino / lontano: albero 4442 / 1606, masso 4546 / 1300, sperone
+690 / 582, pietra 296 / 176, tana 563 / 269; 4–54 ms a posto (a pezzi). Centro libero: 0 urti entro 3 m in 16
+direzioni × 7 raggi. Headless (60014,73868, con e senza `&naturali=prova`, prima versione): chiamate 153,4 → 153,6,
+triangoli invariati (la vegetazione tolta dai cerchi compensa), programmi uguali, nessun errore.
+Da fare: radura, alveare (terza parte).
+
+**Seconda parte: le acque (17/12/2026).** Polla, cascata e stagno: una seconda mesh per posto, d'acqua
+(`MeshPhongMaterial` trasparente, colore e alfa per vertice, un materiale per tutti i posti); la corrente della cascata è
+schiuma che scorre nello shader (`aFlusso`, `aScorre`, tempo da `aggiornaNaturali` in main.js). Le varianti non ancora
+fatte restano vuote (con la sola #665 finivano nel ramo della tana).
+- **Polla** (testi: acqua limpida e fredda in una conca fra i sassi, niente vapore): fondo di ciottoli e sabbia visto
+  attraverso l'acqua chiara, corona di sassi muschiosi più grossi a valle, masso della sorgente a monte con il filo
+  d'acqua, rivolo a valle fra fango e crescione verde vivo, felci.
+- **Cascata** (testi: l'acqua salta da una lastra di roccia in una pozza verde): dal `ciglio` e `dir` del generatore
+  (#666), lastra sporgente, gradino di massi sotto, pareti di massi muschiosi ai lati, getto a parabola largo 2–2,6 m,
+  velo d'acqua sopra il labbro, pozza verde con la schiuma dove il getto la tocca. Il centro sta sulla riva della pozza
+  (6 m a valle del piede, 6–11 m di fianco). Se il terreno non scende di 2,6 m la lastra si alza (pagina di prova).
+- **Stagno** (testi: acqua scura e ferma, orlata di canne): specchio irregolare di 5–6,5 m a livello del terreno al
+  centro (dove il terreno sale la riva è naturale, dove scende un argine di fango), canneti alti 1,4–2,3 m a ciuffi con
+  le pannocchie scure, ninfee.
+Misure. Node: triangoli vicino / lontano (acqua compresa): polla 709 / 249, cascata 1459 / 1304, stagno 844 / 272; 2
+chiamate per posto d'acqua. Headless (60014,73868, senza → con le 8 forme di prova): chiamate 153,4 → 152,5 (la
+vegetazione tolta dai cerchi compensa), triangoli 599 → 569 mila, programmi 60 → 62 (acqua), nessun errore.
