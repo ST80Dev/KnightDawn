@@ -7038,4 +7038,22 @@ Misure. Node (seme 570549, due punti): triangoli vicino / lontano: albero 4442 /
 690 / 582, pietra 296 / 176, tana 563 / 269; 4–54 ms a posto (a pezzi). Centro libero: 0 urti entro 3 m in 16
 direzioni × 7 raggi. Headless (60014,73868, con e senza `&naturali=prova`, prima versione): chiamate 153,4 → 153,6,
 triangoli invariati (la vegetazione tolta dai cerchi compensa), programmi uguali, nessun errore.
-Da fare: polla, cascata, stagno (seconda parte), radura, alveare (terza).
+Da fare: radura, alveare (terza parte).
+
+**Seconda parte: le acque (17/12/2026).** Polla, cascata e stagno: una seconda mesh per posto, d'acqua
+(`MeshPhongMaterial` trasparente, colore e alfa per vertice, un materiale per tutti i posti); la corrente della cascata è
+schiuma che scorre nello shader (`aFlusso`, `aScorre`, tempo da `aggiornaNaturali` in main.js). Le varianti non ancora
+fatte restano vuote (con la sola #665 finivano nel ramo della tana).
+- **Polla** (testi: acqua limpida e fredda in una conca fra i sassi, niente vapore): fondo di ciottoli e sabbia visto
+  attraverso l'acqua chiara, corona di sassi muschiosi più grossi a valle, masso della sorgente a monte con il filo
+  d'acqua, rivolo a valle fra fango e crescione verde vivo, felci.
+- **Cascata** (testi: l'acqua salta da una lastra di roccia in una pozza verde): dal `ciglio` e `dir` del generatore
+  (#666), lastra sporgente, gradino di massi sotto, pareti di massi muschiosi ai lati, getto a parabola largo 2–2,6 m,
+  velo d'acqua sopra il labbro, pozza verde con la schiuma dove il getto la tocca. Il centro sta sulla riva della pozza
+  (6 m a valle del piede, 6–11 m di fianco). Se il terreno non scende di 2,6 m la lastra si alza (pagina di prova).
+- **Stagno** (testi: acqua scura e ferma, orlata di canne): specchio irregolare di 5–6,5 m a livello del terreno al
+  centro (dove il terreno sale la riva è naturale, dove scende un argine di fango), canneti alti 1,4–2,3 m a ciuffi con
+  le pannocchie scure, ninfee.
+Misure. Node: triangoli vicino / lontano (acqua compresa): polla 709 / 249, cascata 1459 / 1304, stagno 844 / 272; 2
+chiamate per posto d'acqua. Headless (60014,73868, senza → con le 8 forme di prova): chiamate 153,4 → 152,5 (la
+vegetazione tolta dai cerchi compensa), triangoli 599 → 569 mila, programmi 60 → 62 (acqua), nessun errore.

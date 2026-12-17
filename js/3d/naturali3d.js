@@ -48,7 +48,7 @@ export const NATURALI = {
   // Acque (polla, cascata, stagno): una seconda mesh per posto, trasparente, colore e trasparenza per vertice; la
   // corrente della cascata (schiuma che scorre) nello shader con il tempo di aggiornaNaturali (main.js).
   polla: { raggio: [1.3, 1.7], sassi: [10, 13], rivolo: [3.5, 5], felci: [6, 9] },
-  cascata: { largo: [2, 2.6], salto: 2.6, pozza: [3, 3.6], massi: [9, 13], lato: 18 },
+  cascata: { largo: [2, 2.6], salto: 2.6, pozza: [3, 3.6], massi: [9, 13], lato: 8 },
   stagno: { raggio: [5, 6.5], canneti: [6, 9], canne: [9, 15], ninfee: [6, 10] },
   colori: {
     corteccia: lin('#4a3f33'), cortecciaScura: lin('#2e261f'), chioma: [lin('#2f4b1e'), lin('#3d5a24'), lin('#294419')],
@@ -766,11 +766,13 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
   } else if (V === 'cascata') {
     // ─── Cascata (testi: «l'acqua salta da una lastra di roccia in una pozza verde»): dal ciglio del torrente
     // (sito.ciglio, sito.dir, generatore di MONDO) un getto largo 2–2,6 m da una lastra sporgente, pareti di massi
-    // muschiosi ai lati, la pozza verde sotto con la schiuma che scorre (shader). Il centro del sito sta sulla riva, a
-    // 16–24 m: lì niente. Se il terreno non scende abbastanza (prova), la lastra si alza su un gradino di massi ───
+    // muschiosi ai lati, la pozza verde sotto con la schiuma che scorre (shader). Il centro del sito sta sulla riva della
+    // pozza (MONDO, #666: 6 m a valle del piede del salto, 6–11 m di fianco al torrente): lì niente collisioni. Se il terreno non scende abbastanza (prova), la lastra si alza su un gradino di massi ───
     const K = N.cascata, W = fra(K.largo);
     const dir = Array.isArray(sito.dir) && Math.hypot(...sito.dir) > 0 ? sito.dir.map((v) => v / Math.hypot(...sito.dir)) : giu;
-    const cg = Array.isArray(sito.ciglio) ? [sito.ciglio[0] - sito.x, sito.ciglio[1] - sito.z] : [lat[0] * K.lato, lat[1] * K.lato];
+    // Senza ciglio (pagina di prova) come il generatore: il centro 7 m a valle del ciglio e `lato` m di fianco.
+    const cg = Array.isArray(sito.ciglio) ? [sito.ciglio[0] - sito.x, sito.ciglio[1] - sito.z]
+      : [lat[0] * K.lato - dir[0] * 7, lat[1] * K.lato - dir[1] * 7];
     const tr = [-dir[1], dir[0]], Q = (d, t) => [cg[0] + dir[0] * d + tr[0] * t, cg[1] + dir[1] * d + tr[1] * t];
     const Rp = fra(K.pozza), cP = Q(Rp * 0.75 + 0.6, 0);
     const yPozza = Math.min(terreno(...cP), terreno(...Q(0.8, 0))) + 0.06;
