@@ -7058,7 +7058,7 @@ Misure. Node (seme 570549, due punti): triangoli vicino / lontano: albero 4442 /
 690 / 582, pietra 296 / 176, tana 563 / 269; 4–54 ms a posto (a pezzi). Centro libero: 0 urti entro 3 m in 16
 direzioni × 7 raggi. Headless (60014,73868, con e senza `&naturali=prova`, prima versione): chiamate 153,4 → 153,6,
 triangoli invariati (la vegetazione tolta dai cerchi compensa), programmi uguali, nessun errore.
-Da fare: radura, alveare (terza parte).
+Terza parte: radura e alveare (sotto).
 
 **Seconda parte: le acque (17/12/2026).** Polla, cascata e stagno: una seconda mesh per posto, d'acqua
 (`MeshPhongMaterial` trasparente, colore e alfa per vertice, un materiale per tutti i posti); la corrente della cascata è
@@ -7077,3 +7077,15 @@ fatte restano vuote (con la sola #665 finivano nel ramo della tana).
 Misure. Node: triangoli vicino / lontano (acqua compresa): polla 709 / 249, cascata 1459 / 1304, stagno 844 / 272; 2
 chiamate per posto d'acqua. Headless (60014,73868, senza → con le 8 forme di prova): chiamate 153,4 → 152,5 (la
 vegetazione tolta dai cerchi compensa), triangoli 599 → 569 mila, programmi 60 → 62 (acqua), nessun errore.
+
+**Terza parte: radura e alveare (17/12/2026).** Con queste le dieci varianti hanno tutte una forma.
+- **Radura** (testi: in mezzo al bosco, rovi carichi di more e funghi, insieme): 4–6 macchie di rovi a 5–8,5 m dal
+  centro (lobi schiacciati scuri, more nere e qualcuna rossa), un ceppo con i porcini attorno, un cerchio di funghi
+  chiari nell'erba, fiori sparsi; il bosco resta fuori per ~20 m (`PIANO_NATURALI.radura` 1,7).
+- **Alveare** (testi: tronco cavo con una spaccatura e le api, un filo di miele): vecchio tronco morto grigio chiaro
+  (si nota fra il verde) alto 6–8,5 m, spezzato in cima a punte, cavo; la spaccatura scura verso il centro con i favi
+  dorati, il miele che cola, funghi a mensola, un ramo spezzato; 26 api che volano attorno alla fessura (tetraedri,
+  volo nello shader con il tempo di `aggiornaNaturali`; una chiamata in più, solo entro 90 m).
+Misure. Node: triangoli vicino / lontano: radura 5122 / 1670, alveare 327 / 151 (+ 104 delle api). Centro libero: 0
+urti su 2 punti × 10 varianti. Headless (60014,73868, senza → con le 10 forme di prova): chiamate 153,6 → 155,5,
+triangoli 599 → 594 mila, programmi 60 → 63 (acqua, api), nessun errore.
