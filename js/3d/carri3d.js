@@ -2320,6 +2320,14 @@ export function creaCarri(carta) {
       return { nome: trovato.nome, riga: trovato.riga, chi: trovato.chi, id: trovato.id, viandante: true,
         viaggio: { x: r.capi[capo].x, z: r.capi[capo].z, meta: r.meta[capo], metri: trovato.verso > 0 ? r.L - trovato.s : trovato.s } };
     },
+    /**
+     * Un gesto del viandante `id` (l'id di `personaVicina`, 'v…'): 'cenno' (saluto col braccio) o 'capo' (persone3d.js,
+     * persona.gesto). false se non c'è o ne sta già facendo uno.
+     */
+    gesto(id, tipo = 'cenno') {
+      const w = viandanti.find((x) => 'v' + x.persona.object.id === id);
+      return w ? w.persona.gesto(tipo) : false;
+    },
     /** Numeri per il pannello F3 e le prove. */
     info: () => ({ ...stat, rotte: rete.lista.length, ritardi: ritardi.size, arrivati: arrivati.size,
       tipi: vivi.map((v) => `${v.genere ?? v.tipo}${v.animali.length}${v.fermo > 0 ? ' fermo' : ''}`),
