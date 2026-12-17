@@ -535,7 +535,7 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
     sempre.push({ g, c: null });
     vicino.push({ g: gs, c: C.segno });
     scatole.push({ cu: 0, cv: 0, au: Math.cos(ang), av: -Math.sin(ang), hl: W / 2 + 0.1, hw: S / 2 + 0.15 });
-  } else {
+  } else if (V === 'tana') {
     // ─── Tana: albero caduto con la ceppaia rivoltata in piedi; la tana sotto, terra smossa, ossa ───
     const T = N.tana, L = fra(T.lungo), Rf = fra(T.fusto), Rc = fra(T.ceppaia);
     sposta(4.8);
@@ -606,6 +606,7 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
       vicino.push({ g, c: varia(C.osso, 0.08) });
     }
   }
+  // Le varianti non ancora fatte (polla, cascata, stagno, radura, alveare): nessuna forma, oggetto vuoto.
   yield;
   // La forma costruita attorno a `o` si porta al suo posto rispetto al centro del sito.
   if (o[0] || o[1]) {
