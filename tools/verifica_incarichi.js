@@ -870,7 +870,8 @@ async function mondi(semi) {
   if (!SENZA_PIANTE) righe.push(`guado degli incarichi: ${tot.guadi} attraversamenti provati, ${tot.guadiMancati} senza guado davanti, aperture lontano da un attraversamento ${tot.guadiFuori}`);
   const ind = tot.indicazioni;
   righe.push(`indicazioni descrittive: ${ind.siti} siti descritti, ${ind.unici} indicano un solo posto (${(ind.unici / ind.siti * 100).toFixed(1)}%), ` +
-    `${ind.sbagli} sbagliate (la prova indipendente trova un altro posto o nessuno); peggior tipo: ${ind.peggiore}`);
+    `${ind.sbagli} sbagliate (la prova indipendente trova un altro posto o nessuno); peggior tipo: ${ind.peggiore}; ` +
+    `remoti (oltre ${Ind.INDICAZIONI.luogo / 1000} km da un luogo con nome) ${ind.remoti}, unici ${ind.remotiUnici}`);
   righe.push(`arrivi alle mete: ${tot.arrivi} tappe con un sito provate (un incarico accettato per mondo e incarico), ${tot.arriviKo} che non si aprono`);
   righe.push(`primi incarichi nel borgo di partenza (Veglia+dopo l'investitura), per mondo: ${tot.primi.join(' ')}; meta più lontana ${(tot.primiKm / 1000).toFixed(1)} km`);
   return righe;
@@ -879,16 +880,17 @@ async function mondi(semi) {
 /**
  * Indicazioni descrittive (js/mondo/indicazioni.js) su tutti i siti del mondo: la descrizione precisa, riletta da sola
  * (risolvi: tipo, settore, fascia, elementi, ordine), deve indicare quel sito e nessun altro; l'elemento detto c'è davvero.
- * Le non uniche (ripiego sul rombo) sono ammesse ma devono restare poche: errore sotto il 95% di un tipo comune.
+ * Le non uniche (ripiego sul rombo) sono ammesse ma devono restare poche: errore sotto il 95% di un tipo comune, contando
+ * i posti entro INDICAZIONI.luogo da un luogo con nome; quelli più remoti (pascoli d'alta quota a centinaia) a parte.
  */
 function indicazioni(carta, Ind, aggiungiNomi, seme, tot) {
   if (!carta.luoghi.some(l => l.nome)) aggiungiNomi(carta);
-  const t = tot.indicazioni ??= { siti: 0, unici: 0, sbagli: 0, peggiore: '', minimo: 1 }, tipi = {};
+  const t = tot.indicazioni ??= { siti: 0, unici: 0, sbagli: 0, peggiore: '', minimo: 1, remoti: 0, remotiUnici: 0 }, tipi = {};
   for (const s of carta.siti) {
-    const d = Ind.descriviMeta(carta, s), q = tipi[s.tipo] ??= { n: 0, u: 0 };
-    t.siti++; q.n++;
+    const d = Ind.descriviMeta(carta, s), remoto = !Ind.ancoraVicina(carta, s.x, s.z), q = tipi[s.tipo] ??= { n: 0, u: 0 };
+    t.siti++; if (remoto) t.remoti++; else q.n++;
     if (!d.unico) continue;
-    t.unici++; q.u++;
+    t.unici++; if (remoto) t.remotiUnici++; else q.u++;
     if (!d.chiave) continue;                           // un posto col suo nome
     const r = Ind.risolvi(carta, d.chiave);
     if (r.length !== 1 || r[0] !== s) { t.sbagli++; err('indicazioni', `seme ${seme}: «${d.testo}» indica ${r.length} posti`); }
