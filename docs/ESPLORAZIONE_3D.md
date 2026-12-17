@@ -5236,6 +5236,31 @@ Richiesta di STRADE-TERRENO (approvata dal cardine): fra le gambe dei tornanti r
   (più tratti ritracciati in un corridoio largo). Provato anche fattore 6: più ripido sulle mulattiere di 327914 (scartato).
   `VERSIONE_GENERATORE` `+svolta-parete-1`.
 
+## Dettagli della campagna (17/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente (via cardine, punto b dell'analisi delle densità): fra un luogo e l'altro il mondo è spoglio.
+`js/3d/campagna3d.js` (file approvato il 17/12), `createDettagliAPezzi` chiamato da `costruisciVillaggi` dopo le soste;
+stessa interfaccia dei villaggi (`tipo: 'dettagli'`, collisioni a scatole con `cima` dove si scavalca). Niente nella
+Carta e niente `VERSIONE_GENERATORE`: tutto da hash su celle fisse del mondo (`carta.seme`), ogni oggetto nel blocco del
+suo centro. Parametri in `DETTAGLI`:
+- **pagliai** (col palo) e **covoni**: celle di 45 m, p 0,1, dove `campagnaMondo` > 0,55 e pendenza < 0,12;
+- **croci** (70 %) ed **edicole** (30 %): ai bivi di tre o più tratti dove non si incontrano due strade da carro (quelli
+  hanno già cartelli e maestà, `cartelli3d.js`), nel settore più largo fra le strade; e lungo le strade, una candidata
+  per cella di 400 m (p 0,3), sul ciglio, rivolte alla strada; mai su ponti e guadi;
+- **carbonaie** con la catasta: celle di 260 m, p 0,35, in FORESTA, 20–260 m da una strada;
+- **fornaci** di mattoni: celle di 650 m, p 0,4, pianura e collina, 35–220 m dall'acqua, a meno di 450 m da una strada;
+- **recinti** di pascolo (pali e traverse che seguono il terreno, un varco): celle di 300 m, p 0,04, 0,55 entro 450 m da
+  capanne e ovili; fuori dai campi.
+Tutti lontani da strade (4 m oltre la banchina), acqua, siti, piani dei luoghi (12 m) e case di campagna (22 m).
+Disegno: un modello per tipo (tornio e calotte, colori per vertice, un solo `MeshLambertMaterial`), una `InstancedMesh`
+per tipo: al più 9 chiamate per blocco, misurate 0–5 (≤ ~11 mila triangoli). Alberi, arbusti, sassi e tronchi si tolgono
+solo nel cerchio di ogni oggetto (`liberaVegetazione`, dopo `posizionaVegetazioneAPezzi`): i piani dei luoghi avrebbero
+spento anche la tinta dei campi per 20 m. Limite noto: un oggetto a cavallo del bordo libera gli alberi solo nel suo
+blocco. Ponticelli sui torrenti rinviati (da accordare con ACQUE, che ha le pietre dei guadi).
+Misure (Node, 570549): 1–10 ms per blocco (il primo ~0,6 s: case di campagna e tracciati, poi in cache).
+Percorso di prova (`&prova&lento`, browser headless, GPU non misurabile), main → ramo: borgo 196 → 204 chiamate,
+634 → 613 mila triangoli; bosco 101 → 100 chiamate, 798 → 806 mila. CPU per fotogramma invariata.
+
 ## Luoghi naturali (17/12/2026) — fatto, misurato, da provare
 
 Piano di MISSIONI approvato dall'utente: qualcosa da trovare fuori dalle strade. `aggiungiNaturali` (siti.js,
@@ -7058,7 +7083,7 @@ Misure. Node (seme 570549, due punti): triangoli vicino / lontano: albero 4442 /
 690 / 582, pietra 296 / 176, tana 563 / 269; 4–54 ms a posto (a pezzi). Centro libero: 0 urti entro 3 m in 16
 direzioni × 7 raggi. Headless (60014,73868, con e senza `&naturali=prova`, prima versione): chiamate 153,4 → 153,6,
 triangoli invariati (la vegetazione tolta dai cerchi compensa), programmi uguali, nessun errore.
-Da fare: radura, alveare (terza parte).
+Terza parte: radura e alveare (sotto).
 
 **Seconda parte: le acque (17/12/2026).** Polla, cascata e stagno: una seconda mesh per posto, d'acqua
 (`MeshPhongMaterial` trasparente, colore e alfa per vertice, un materiale per tutti i posti); la corrente della cascata è
@@ -7077,3 +7102,15 @@ fatte restano vuote (con la sola #665 finivano nel ramo della tana).
 Misure. Node: triangoli vicino / lontano (acqua compresa): polla 709 / 249, cascata 1459 / 1304, stagno 844 / 272; 2
 chiamate per posto d'acqua. Headless (60014,73868, senza → con le 8 forme di prova): chiamate 153,4 → 152,5 (la
 vegetazione tolta dai cerchi compensa), triangoli 599 → 569 mila, programmi 60 → 62 (acqua), nessun errore.
+
+**Terza parte: radura e alveare (17/12/2026).** Con queste le dieci varianti hanno tutte una forma.
+- **Radura** (testi: in mezzo al bosco, rovi carichi di more e funghi, insieme): 4–6 macchie di rovi a 5–8,5 m dal
+  centro (lobi schiacciati scuri, more nere e qualcuna rossa), un ceppo con i porcini attorno, un cerchio di funghi
+  chiari nell'erba, fiori sparsi; il bosco resta fuori per ~20 m (`PIANO_NATURALI.radura` 1,7).
+- **Alveare** (testi: tronco cavo con una spaccatura e le api, un filo di miele): vecchio tronco morto grigio chiaro
+  (si nota fra il verde) alto 6–8,5 m, spezzato in cima a punte, cavo; la spaccatura scura verso il centro con i favi
+  dorati, il miele che cola, funghi a mensola, un ramo spezzato; 26 api che volano attorno alla fessura (tetraedri,
+  volo nello shader con il tempo di `aggiornaNaturali`; una chiamata in più, solo entro 90 m).
+Misure. Node: triangoli vicino / lontano: radura 5122 / 1670, alveare 327 / 151 (+ 104 delle api). Centro libero: 0
+urti su 2 punti × 10 varianti. Headless (60014,73868, senza → con le 10 forme di prova): chiamate 153,6 → 155,5,
+triangoli 599 → 594 mila, programmi 60 → 63 (acqua, api), nessun errore.
