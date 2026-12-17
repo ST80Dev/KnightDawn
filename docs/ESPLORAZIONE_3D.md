@@ -5280,6 +5280,8 @@ stanno in una griglia di 1 km (`centriCampagna`, in cache per Carta) e `coltivat
 L'orientamento dei campi del blocco segue il centro più vicino (i siti: il loro `verso`). Muretti, siepi, orti e i
 pagliai di `campagna3d.js` seguono da soli. Le case di campagna (`caseCampagna`) restano legate ai soli luoghi. Niente
 Carta e niente `VERSIONE_GENERATORE`. Pozzo al casale: lo fa CASE nel suo kit.
+Niente campi sopra posti naturali e rovine (`CAMPAGNA.buchi`: nulla entro 22 m, risale in 25 m; richiesta di
+VEGETAZIONE): sul seme 570549 ne cadevano in un campo 47 su 3.314 in main, 97 col contado, 0 coi buchi.
 Misure (Node, griglia di 50 m su tutto il mondo, semi 570549/1/2), main → ramo: campi (campagna > 0,45) 92/104/78 →
 214/217/201 km²; villaggi e casali con i campi a 60 m dal centro 20/21/25 → tutti (985/912/1008); `campagnaMondo` per
 punto 1,0–1,4 µs → 0,03 µs.
