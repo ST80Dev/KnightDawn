@@ -1631,6 +1631,9 @@ const SOSTE = {
   osteria: { nome: 'Osteria', largo: 10, fondo: 8, piani: 2 },        // osteria di crocevia (tipo 'taverna': stesse azioni)
   stallaOsteria: { nome: 'Stalla dell\'osteria', largo: 8, fondo: 5, recinto: 0 },
   orto: 0.5,                                                          // quota di casali con l'orto dietro
+  // Pozzo del casale: se non c'è acqua (fonte, villaggio, borgo) entro `senza` m; posti provati attorno alla casa
+  // (di traverso, verso la strada), a `largo` m almeno dai pezzi della casa.
+  pozzo: { senza: 300, largo: 2.4, posti: [[7.5, 2.5], [-7.5, 2.5], [8.5, -1.5], [-8.5, -1.5], [6, 5], [-6, 5], [10, 1], [-10, 1], [9, -5], [-9, -5]] },
 };
 // Cura dell'osteria di crocevia (richiesta dell'utente, 12/12/2026: «luoghi molto curati»). Davanti, dal lato della
 // panca col tavolo, una pergola di vite con un secondo tavolo, brocche e boccali; vicino alla strada il palo con la frasca
@@ -1822,8 +1825,10 @@ export function* createSosteAPezzi(suolo, siti, cx, cz, carta) {
     perClima.get(clima).push(s);
   }
   const object = new THREE.Group(), solidi = [], scatole = [], edifici = [], sorgenti = [], aggiorna = [];
-  const misure = { soste: 0, chiamate: 0, triangoli: 0 }, persone = [];
+  const misure = { soste: 0, pozzi: 0, chiamate: 0, triangoli: 0 }, persone = [];
   object.name = 'soste';
+  const acque = [...(carta.siti ?? []).filter((o) => o.tipo === 'fonte' || o.tipo === 'villaggio'), ...(carta.luoghi ?? [])];
+  const acquaVicina = (s) => acque.some((o) => Math.hypot(o.x - s.x, o.z - s.z) < SOSTE.pozzo.senza);
   for (const [clima, gruppo] of perClima) {
     const kit = creaKit({ X: (u) => u, Z: (u, v) => v, terreno: (u, v) => suolo.getHeight(u, v), seme: hash2(cx | 0, cz | 0, carta.seme ^ 0x50573e) || 1,
       nome: `soste-${clima}`, contesto: 'campagna', zone: 1, clima });
@@ -1839,7 +1844,21 @@ export function* createSosteAPezzi(suolo, siti, cx, cz, carta) {
         ed('capanna', [u, v], { recinto, ...(legno ? { muro: 'legno' } : {}) });
       } else if (s.tipo === 'casale') {
         kit.casa({ u, v, fu: f[0], fv: f[1], tipo: 'rurale' });           // con fienile, pagliaio e legna (casa rurale)
-        if (h(0x2b) < SOSTE.orto) kit.orto(at((h(0x31) - 0.5) * 4, -9.5), f, 7, 5);
+        const orto = h(0x2b) < SOSTE.orto;
+        if (orto) kit.orto(at((h(0x31) - 0.5) * 4, -9.5), f, 7, 5);
+        // Pozzo del casale isolato (campagna abitata, 17/12/2026): se entro `pozzo.senza` m non c'è una fonte, un
+        // villaggio o un borgo. Di fianco o davanti alla casa, lontano dai suoi pezzi (fienile, pagliaio, legna).
+        if (!acquaVicina(s)) {
+          const giro = Math.floor(h(0x53) * SOSTE.pozzo.posti.length);
+          for (let k = 0; k < SOSTE.pozzo.posti.length; k++) {
+            const [i, j] = SOSTE.pozzo.posti[(giro + k) % SOSTE.pozzo.posti.length], q = at(i, j);
+            if (orto && j < -4) continue;
+            if (kit.piante.some((P) => distRett(P, q[0], q[1]) < SOSTE.pozzo.largo)) continue;
+            kit.pozzo(q[0], q[1]);
+            misure.pozzi++;
+            break;
+          }
+        }
       } else if (s.tipo === 'fienile') {
         ed('fienile', [u, v]);
       } else if (s.tipo === 'cappella') {
@@ -1882,7 +1901,8 @@ export function* createSosteAPezzi(suolo, siti, cx, cz, carta) {
     dentro: () => false, aggiornaLuci: (...a) => { for (const f of aggiorna) f(...a); }, sorgenti, misure, edifici, liberoAlberi, persone };
 }
 
-export const CAPANNE = { recinto: 0.45, largoRecinto: [6, 8], legno: { p: 0.6, quota: 700 } };
+// recinto: quota di capanne col recinto (0,45 → 0,7 il 17/12/2026, «campagna abitata»).
+export const CAPANNE = { recinto: 0.7, largoRecinto: [6, 8], legno: { p: 0.6, quota: 700 } };
 
 /** Capanne `siti` (coordinate del mondo) nel blocco centrato in (cx, cz): un oggetto con l'interfaccia dei villaggi. */
 export function* createCapanneAPezzi(suolo, siti, cx, cz, carta) {

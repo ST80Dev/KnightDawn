@@ -4050,6 +4050,11 @@ dell'eremita»: gli eventi li scrive MISSIONI) e l'eremita davanti (`persone`, r
 battute di js/data/voci.js). Tutto nelle parti del kit (`curaEremo`, villaggio3d.js). Seme 570549, 7 eremi: chiamate
 13,6 → 13,6, triangoli 2.584 → 3.202.
 
+**Campagna abitata (17/12/2026)**: il casale senza acqua vicina (nessuna fonte, villaggio o borgo entro 300 m) ha il
+suo pozzo, di fianco o davanti alla casa e ad almeno 2,4 m dai suoi pezzi (`SOSTE.pozzo`, createSosteAPezzi), con le
+azioni del pozzo; le capanne col recinto passano dal 45 al 70 % (`CAPANNE.recinto`). Seme 570549: 680 pozzi su 690
+casali; casale da solo 1.796 → 1.875 triangoli, capanna 849 → 918, chiamate invariate.
+
 **Cura della torre del valico (13/12/2026)**: in cima alla torre della sentinella un ballatoio di legno sui quattro
 lati (tavolato su mensole, parapetto di pali e corrente) con una guardia che sorveglia la strada (`persone` con `y`:
 abitanti3d.js la posa a quella quota); sulla punta del tetto l'asta con la banderuola rossa, che si vede da lontano;
