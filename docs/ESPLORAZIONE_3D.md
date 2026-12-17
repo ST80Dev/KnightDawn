@@ -5261,6 +5261,26 @@ Misure (Node, 570549): 1–10 ms per blocco (il primo ~0,6 s: case di campagna e
 Percorso di prova (`&prova&lento`, browser headless, GPU non misurabile), main → ramo: borgo 196 → 204 chiamate,
 634 → 613 mila triangoli; bosco 101 → 100 chiamate, 798 → 806 mila. CPU per fotogramma invariata.
 
+## Luoghi naturali (17/12/2026) — fatto, misurato, da provare
+
+Piano di MISSIONI approvato dall'utente: qualcosa da trovare fuori dalle strade. `aggiungiNaturali` (siti.js,
+`SITI.naturali`; dopo `luoghiLungoStrade`, nel Worker e in `generatore.js`): `tipo: 'naturale'` con `variante` fra
+`albero`, `masso`, `polla`, `cascata`, `sperone`, `radura`, `alveare`, `stagno`, `tana`, `pietraIncisa` (id del contratto
+con MISSIONI, js/data/naturali.js), uno ogni 3 km² di terra, a 120–1500 m dalla strada fine più vicina, a ≥ 400 m l'uno
+dall'altro, almeno uno entro 2 km da ogni villaggio (prima quelli; se nessun posto va, ripiego su albero, masso o pietra
+incisa anche fuori bioma), poi gli altri da punti a caso in ordine dal caso. Variante dai pesi per bioma (contratto). La
+cascata solo dove l'alveo delle Scene scende di ≥ 2,5 m in 10 m (candidati sui corsi d'acqua; `ciglio` e `dir` della
+corrente; il sito sulla riva della pozza sotto il salto, dove si arriva a piedi); lo sperone solo in cima a un dosso più
+alto di tutto a 75 e 150 m, in collina o montagna (candidati portati in salita; `vista` verso valle). Pendenza al centro
+≤ 0,22 (polla e stagno 0,15, cascata 0,35); all'asciutto; lontano dall'ingombro degli altri siti. Campi in più: `bioma`,
+`strada` (m), `villaggio` (id entro 2 km). Raggio 12 m (cascata 18). Forme 3D: VEGETAZIONE (js/3d/naturali3d.js); lo
+stato (esplorato, raccolto) lo tiene MISSIONI per id. Carta e minimappa: segno a stella, solo da vicino.
+
+Misure su 10 semi (570549 e 1–9): 3.189–3.397 per mondo (3,0 km² di terra ciascuno); strada più vicina 120–1500 m
+(mediana 617–686); distanza minima fra due 400 m; villaggi senza un naturale entro 2 km 0–1 su 266–295; verificaSiti ok;
+0,6–1,0 s di generazione. Varianti (seme 570549): albero ~690, alveare ~490, radura ~440, tana ~400, pietra incisa ~380,
+masso ~270, stagno ~245, polla ~185, sperone ~133, cascata ~38 (solo i salti veri).
+
 ## Guadi dritti (12/12/2026) — fatto, misurato, da provare
 
 Segnalazione (via ACQUE): al guado la strada di là era spostata di metri rispetto a quella di qua e la fila di pietre
@@ -7037,30 +7057,60 @@ Decisioni e segnalazioni dell'utente:
 
 ## Posti naturali singolari, forme 3D (17/12/2026) — prima parte fatta, da provare
 
-Lavoro approvato dall'utente (dal cardine): le forme del sito `naturale` (generatore di MONDO, logica in
+Lavoro approvato dall'utente (dal cardine): le forme del sito `naturale` (generatore di MONDO, testi e logica in
 `js/data/naturali.js` di MISSIONI), nel modulo nuovo `js/3d/naturali3d.js`. Contratto: sito `{ id, tipo: 'naturale',
-variante, x, z }`; varianti `albero`, `masso`, `polla`, `cascata`, `sperone`, `radura`, `alveare`, `stagno`, `tana`,
-`pietraIncisa`; il centro è il punto dove si preme E, senza collisioni entro 3 m (la forma sta a monte, a 4–8 m);
-ogni forma si nota da 100–200 m. `sito.forma` facoltativa (masso `erratico` | `forato`, tana `volpe` | `tasso` |
-`orso`), altrimenti dal seme.
+variante, x, z, ... }`; varianti `albero`, `masso`, `polla`, `cascata`, `sperone`, `radura`, `alveare`, `stagno`,
+`tana`, `pietraIncisa`; il centro è il punto dove si preme E (MISSIONI: entro 6 m), senza collisioni entro 3 m (la forma
+sta a monte, a 4–8 m); ogni forma si nota da 100–200 m. Le forme seguono i testi già scritti (MISSIONI, #664).
 - **Una chiamata per posto**: facce piatte e colore per vertice, un materiale solo per tutti i posti (creato al primo
-  uso). `THREE.LOD` alla quota del sito: entro 90 m la forma intera, oltre una semplice (chiome meno suddivise, niente
-  pezzi piccoli). Main: nel giro dei siti come le grotte; la vegetazione resta fuori da un cerchio di 0,4 × raggio.
-- **Albero monumentale**: tronco di 2,7–3,5 m di diametro a solchi, contrafforti delle radici, cavità buia verso il
-  centro, 4–6 rami grossi e una chioma a lobi larga ~29 m, alta ~18 m.
-- **Masso**: erratico, un blocco di granito chiaro di 3–4 m (la roccia ricca dei massi, dettaglio 5 da vicino) con
-  sassi attorno; o pietra forata, una lastra in piedi alta 3,4–4,2 m con un buco tondo.
-- **Sperone**: ripiano di roccia piano in cima che sporge verso valle per 7–10 m (`sito.vista` o la discesa), ci si
-  sale (`quotaSuolo`, passato a `componiSuolo`); rocce sotto, ometto di sassi in punta, pino piegato alla radice.
-- **Pietra incisa**: menhir storto alto 2,9–3,7 m, spirali, coppelle e tratti sulla faccia verso il centro, licheni,
-  cerchio di sassi.
-- **Tana**: albero caduto con la ceppaia rivoltata in piedi (si vede da lontano), sotto una buca (volpe), tre (tasso) o
-  una grande sotto un masso con i graffi sul fusto (orso); cumuli e ventagli di terra smossa, ossa.
-- **Prova**: `?seme=570549&visita&centro=x,z&naturali=prova` mette le otto forme in due file attorno al punto (a 32 m a
-  nord e a sud, 42 m l'una dall'altra).
+  uso). `THREE.LOD` alla quota del sito: entro 90 m la forma intera, oltre una semplice. Main: nel giro dei siti come le
+  grotte; vegetazione fuori da un cerchio per variante (`PIANO_NATURALI`: la quercia isolata, 24 m).
+- **Albero**: quercia enorme e isolata; tronco di 2,7–3,5 m di diametro a solchi, piede scuro con chiazze di muschio,
+  radici a contrafforte muschiose, cavità buia verso il centro, 4–6 rami grossi, chioma a lobi larga ~25 m, alta ~18 m.
+- **Masso**: grande come una casa (largo 6–7 m, alto ~5), granito chiaro a cuscino con muschio e licheni, un foro
+  passante al piede (luce ~0,7–0,9 m) girato verso il centro; sassi caduti attorno. La forma estrusa è suddivisa
+  (`suddividi`: lati ≤ 0,8 m da vicino, 1,7 da lontano) perché la rugosità abbia vertici su cui lavorare.
+- **Sperone**: ripiano di roccia piano in cima che sporge verso valle a prua per 7–10 m (`sito.vista` o la discesa),
+  ci si sale (`quotaSuolo`, passato a `componiSuolo`); rocce sotto, ometto di sassi in punta, pino piegato alla radice.
+- **Pietra incisa**: lastra ritta alta quanto un uomo (1,85–2,1 m), sola nell'erba, un poco storta; sulla faccia verso
+  il centro una mano aperta incisa (~0,45 m) e segni generici (un cerchio, coppelle, tratti).
+- **Tana** (di lupo): albero caduto con la ceppaia rivoltata in piedi (si vede da lontano), sotto una buca larga
+  ~1 m sotto il cumulo di terra, ventaglio di terra smossa, ossa.
+- **Prova**: `?seme=570549&visita&centro=x,z&naturali=prova` mette le varianti fatte in due file attorno al punto (a
+  32 m a nord e a sud, 42 m l'una dall'altra).
 
-Misure. Node (seme 570549, due punti): triangoli vicino / lontano: albero 5954 / 1990, masso erratico 820 / 240, forato
-416 / 336, sperone 770 / 662, pietra 504 / 176, tane 515–823 / 269–557; 3–47 ms a posto (a pezzi). Centro libero: 0
-urti entro 3 m in 16 direzioni × 7 raggi. Headless (60014,73868, con e senza `&naturali=prova`): chiamate 153,4 → 153,6,
-triangoli 599 → 599 mila (la vegetazione tolta dai cerchi compensa le forme), programmi uguali, nessun errore.
-Da fare: polla, cascata, stagno (seconda parte), radura, alveare (terza).
+Misure. Node (seme 570549, due punti): triangoli vicino / lontano: albero 4442 / 1606, masso 4546 / 1300, sperone
+690 / 582, pietra 296 / 176, tana 563 / 269; 4–54 ms a posto (a pezzi). Centro libero: 0 urti entro 3 m in 16
+direzioni × 7 raggi. Headless (60014,73868, con e senza `&naturali=prova`, prima versione): chiamate 153,4 → 153,6,
+triangoli invariati (la vegetazione tolta dai cerchi compensa), programmi uguali, nessun errore.
+Terza parte: radura e alveare (sotto).
+
+**Seconda parte: le acque (17/12/2026).** Polla, cascata e stagno: una seconda mesh per posto, d'acqua
+(`MeshPhongMaterial` trasparente, colore e alfa per vertice, un materiale per tutti i posti); la corrente della cascata è
+schiuma che scorre nello shader (`aFlusso`, `aScorre`, tempo da `aggiornaNaturali` in main.js). Le varianti non ancora
+fatte restano vuote (con la sola #665 finivano nel ramo della tana).
+- **Polla** (testi: acqua limpida e fredda in una conca fra i sassi, niente vapore): fondo di ciottoli e sabbia visto
+  attraverso l'acqua chiara, corona di sassi muschiosi più grossi a valle, masso della sorgente a monte con il filo
+  d'acqua, rivolo a valle fra fango e crescione verde vivo, felci.
+- **Cascata** (testi: l'acqua salta da una lastra di roccia in una pozza verde): dal `ciglio` e `dir` del generatore
+  (#666), lastra sporgente, gradino di massi sotto, pareti di massi muschiosi ai lati, getto a parabola largo 2–2,6 m,
+  velo d'acqua sopra il labbro, pozza verde con la schiuma dove il getto la tocca. Il centro sta sulla riva della pozza
+  (6 m a valle del piede, 6–11 m di fianco). Se il terreno non scende di 2,6 m la lastra si alza (pagina di prova).
+- **Stagno** (testi: acqua scura e ferma, orlata di canne): specchio irregolare di 5–6,5 m a livello del terreno al
+  centro (dove il terreno sale la riva è naturale, dove scende un argine di fango), canneti alti 1,4–2,3 m a ciuffi con
+  le pannocchie scure, ninfee.
+Misure. Node: triangoli vicino / lontano (acqua compresa): polla 709 / 249, cascata 1459 / 1304, stagno 844 / 272; 2
+chiamate per posto d'acqua. Headless (60014,73868, senza → con le 8 forme di prova): chiamate 153,4 → 152,5 (la
+vegetazione tolta dai cerchi compensa), triangoli 599 → 569 mila, programmi 60 → 62 (acqua), nessun errore.
+
+**Terza parte: radura e alveare (17/12/2026).** Con queste le dieci varianti hanno tutte una forma.
+- **Radura** (testi: in mezzo al bosco, rovi carichi di more e funghi, insieme): 4–6 macchie di rovi a 5–8,5 m dal
+  centro (lobi schiacciati scuri, more nere e qualcuna rossa), un ceppo con i porcini attorno, un cerchio di funghi
+  chiari nell'erba, fiori sparsi; il bosco resta fuori per ~20 m (`PIANO_NATURALI.radura` 1,7).
+- **Alveare** (testi: tronco cavo con una spaccatura e le api, un filo di miele): vecchio tronco morto grigio chiaro
+  (si nota fra il verde) alto 6–8,5 m, spezzato in cima a punte, cavo; la spaccatura scura verso il centro con i favi
+  dorati, il miele che cola, funghi a mensola, un ramo spezzato; 26 api che volano attorno alla fessura (tetraedri,
+  volo nello shader con il tempo di `aggiornaNaturali`; una chiamata in più, solo entro 90 m).
+Misure. Node: triangoli vicino / lontano: radura 5122 / 1670, alveare 327 / 151 (+ 104 delle api). Centro libero: 0
+urti su 2 punti × 10 varianti. Headless (60014,73868, senza → con le 10 forme di prova): chiamate 153,6 → 155,5,
+triangoli 599 → 594 mila, programmi 60 → 63 (acqua, api), nessun errore.

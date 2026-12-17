@@ -24,7 +24,7 @@ import { verificaFiumi, verificaPanorami, verificaVarieta, verificaLuoghi, verif
 import { aggiungiLuoghi } from './luoghi.js';
 import { aggiungiStrade, precalcolaStrade, aggiungiTraghetti, trattiDaTracciare, tracciaTratti } from './strade.js';
 import { grigliaMondo, fiumiFini, terrenoBase, verificaPonti, verificaStrade } from './scena.js';
-import { aggiungiSiti, completaSiti, verificaSiti, luoghiLungoStrade } from './siti.js';
+import { aggiungiSiti, completaSiti, verificaSiti, luoghiLungoStrade, aggiungiNaturali } from './siti.js';
 import { pianteVillaggi } from './villaggi.js';
 import { caricaRegione, generaCartaReale, VERSIONE_REALE } from './reale.js';
 import { aggiungiNomi } from './nomi.js';
@@ -301,6 +301,7 @@ self.onmessage = async (e) => {
       // Tracciato fine di tutte le strade (passo G6), prima della griglia (che ne contiene i ripiani).
       await tracciatoInParallelo(carta, fase('tracciato'));
       luoghiLungoStrade(carta);        // casali, fienili, cappelle, fonti, osterie accanto alle strade fini
+      aggiungiNaturali(carta);    // luoghi naturali fuori dalle strade (MISSIONI)
       pianteVillaggi(carta, fase('villaggi'));   // vie, piazza e case dei villaggi, coi loro terrazzi (dopo le strade, prima della griglia)
       // Griglia del rilievo fine su tutta la mappa (piano «Mondo generato in anticipo», passo G1).
       carta.griglia = grigliaMondo(carta, fase('griglia'));
