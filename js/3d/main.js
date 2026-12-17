@@ -20,6 +20,7 @@ import { createCastle } from './castle3d.js';
 import { createRoccaAPezzi, creaStendardi, vessilliStrada, impostaOmbraPietre } from './rocca3d.js';
 import { creaCaseCampagna, quotaFinestre, creaFuocoCampo, FUOCO_CAMPO } from './edifici3d.js';
 import { createBorgoAPezzi } from './borgo3d.js';
+import { createDettagliAPezzi, liberaVegetazione } from './campagna3d.js';
 import { createVillaggioAPezzi, createMonasteroAPezzi, createEremoAPezzi, createMulinoAPezzi, createSosteAPezzi, TIPI_SOSTA, pianoDelSito } from './villaggio3d.js';
 import { createPassiAPezzi, luoghiDiPasso, pianoDelPasso, raggioPasso } from './passi3d.js';
 import { createRovinaAPezzi, createMisteroAPezzi } from './rovine3d.js';
@@ -5427,6 +5428,8 @@ function* costruisciVillaggi(cx, cz, ter, quotaOrizzonte = null) {
       : yield* createVillaggioAPezzi(suoloSiti, s, x, z, carta, cx, cz));
   }
   if (soste.length) out.push(yield* createSosteAPezzi(suoloSiti, soste, cx, cz, carta));
+  // Dettagli della campagna fra un luogo e l'altro (campagna3d.js): pagliai, croci, carbonaie, fornaci, recinti.
+  if (carta?.strade) out.push(yield* createDettagliAPezzi(suoloSiti, carta, cx, cz, half));
   // Luoghi di passo (passi3d.js): segno dei valichi, posti di guardia, ospizi, accampamenti; un oggetto solo per blocco.
   const passi = [...luoghiDiPasso(carta), ...accampamentiAssedio()].filter((l) => Math.abs(l.x - cx) <= half + raggioPasso(l) + 50 && Math.abs(l.z - cz) <= half + raggioPasso(l) + 50);
   if (passi.length) out.push(yield* createPassiAPezzi(suoloMondo, passi, cx, cz, carta));
@@ -5534,6 +5537,7 @@ function* preparaMondo(desc) {
     }
     aggiungiAlberi(posVeg, alberi);
   }
+  liberaVegetazione(posVeg, vil.flatMap((v) => v.liberi ?? []));     // niente alberi addosso ai dettagli (campagna3d.js)
   const legna = contaLegna(posVeg, meta.cellSize * (meta.cols - 1) / 2);   // per il fuoco del campo
   yield 'posizione vegetazione';
   const veg = yield* creaVegetazioneAPezzi(posVeg, ter, renderer, MS_PEZZO);   // il terreno nuovo, mai quello in scena
@@ -7714,6 +7718,10 @@ function aggiornaPannello(now) {
       for (const r of villaggi) {
         if (r.tipo === 'soste') {
           testo += `\ncapanne e luoghi lungo le strade: ${r.misure.soste}, ${r.misure.chiamate} chiamate, ${fmt(r.misure.triangoli)} triangoli`;
+          continue;
+        }
+        if (r.tipo === 'dettagli') {
+          testo += `\ndettagli della campagna: ${r.misure.oggetti} oggetti, ${r.misure.chiamate} chiamate, ${fmt(r.misure.triangoli)} triangoli`;
           continue;
         }
         const o = r.sito ?? r.luogo;
