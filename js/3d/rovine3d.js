@@ -626,7 +626,7 @@ export const MISTERI = {
 };
 
 /** Unisce geometrie dando a ciascuna un colore per vertice: una sola chiamata per roccia, terra e legno. */
-function unisciTinte(parti) {
+export function unisciTinte(parti) {
   if (!parti.length) return null;
   const geos = parti.map(({ g }) => (g.index ? g.toNonIndexed() : g));
   const n = geos.reduce((s, g) => s + g.attributes.position.count, 0);
