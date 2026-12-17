@@ -975,8 +975,8 @@ export function luoghiLungoStrade(carta) {
 
 /**
  * Luoghi naturali (SITI.naturali), dopo i luoghi lungo le strade: `tipo: 'naturale'` con `variante` fra le dieci di
- * SITI.naturali.varianti, scelta coi pesi del bioma (contratto con MISSIONI); cascata solo accanto a un salto del torrente
- * (`ciglio` [x, z] e `dir` [dx, dz] della corrente; il sito sulla riva della pozza sotto il salto), sperone solo in cima a un dosso (`vista` [dx, dz] verso valle). Prima un luogo entro
+ * SITI.naturali.varianti, scelta coi pesi del bioma (contratto con MISSIONI); cascata solo su un tratto ripido del torrente
+ * (`ciglio`, `dir`, `tratto`, `peloMonte`, `peloValle`, `salto`, `pozza`: vedi i candidati; il sito sulla riva della pozza), sperone solo in cima a un dosso (`vista` [dx, dz] verso valle). Prima un luogo entro
  * `villaggio` m da ogni villaggio, poi gli altri fino a uno ogni `perKmq` km² di terra, in ordine dal caso (hash), ognuno
  * fra `strada[0]` e `strada[1]` m dalla strada fine più vicina e a `fra` m dagli altri. Campi in più: `bioma`, `strada`
  * (m dalla strada fine), `villaggio` (id del villaggio più vicino entro `villaggio` m, o assente).
