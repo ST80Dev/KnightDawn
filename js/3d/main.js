@@ -23,7 +23,7 @@ import { createBorgoAPezzi } from './borgo3d.js';
 import { createVillaggioAPezzi, createMonasteroAPezzi, createEremoAPezzi, createMulinoAPezzi, createSosteAPezzi, TIPI_SOSTA, pianoDelSito } from './villaggio3d.js';
 import { createPassiAPezzi, luoghiDiPasso, pianoDelPasso, raggioPasso } from './passi3d.js';
 import { createRovinaAPezzi, createMisteroAPezzi } from './rovine3d.js';
-import { createNaturaleAPezzi, sitiDiProva } from './naturali3d.js';
+import { createNaturaleAPezzi, sitiDiProva, PIANO_NATURALI } from './naturali3d.js';
 import { approdiDelBlocco, creaApprodo } from './approdi3d.js';
 import { raggioSito, climaDelLuogo, ambienteDelLuogo } from '../mondo/siti.js';
 import { casateIniziali, casateDelGiuramento, legamiCasata, elencoNoti } from '../mondo/fazioni.js';
@@ -5518,8 +5518,8 @@ function* preparaMondo(desc) {
       ...(carta.siti || []).filter((s) => s.tipo === 'rovina' || s.tipo === 'abbandonato').map((s) => pianoDelSito(s, 0.45)),
       // Grotte e luoghi del fantastico: cerchio ancora più stretto, stanno dentro il paesaggio che li circonda.
       ...(carta.siti || []).filter((s) => s.tipo === 'grotta' || s.tipo === 'fantastico').map((s) => pianoDelSito(s, 0.4)),
-      // Posti naturali singolari: un cerchio stretto, il posto si deve vedere ma resta nel paesaggio.
-      ...(carta.siti || []).filter((s) => s.tipo === 'naturale').map((s) => pianoDelSito(s, 0.4)),
+      // Posti naturali singolari: il cerchio della variante (naturali3d.js, PIANO_NATURALI).
+      ...(carta.siti || []).filter((s) => s.tipo === 'naturale').map((s) => pianoDelSito(s, PIANO_NATURALI[s.variante] ?? PIANO_NATURALI.altro)),
       ...[...luoghiDiPasso(carta), ...accampamentiAssedio()].map((l) => pianoDelPasso(l))], mare: true,
   }, MS_PEZZO);
   // Alberi dentro le mura di borghi e rocche e nei villaggi (vegetazione.js, ALBERI_MURA): latifoglie in più, stesse mesh.

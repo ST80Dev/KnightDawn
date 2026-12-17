@@ -21,7 +21,7 @@ import { completaPezzi, PEZZO_MS } from './edifici3d.js';
 import { prisma, dentroPoligono } from './rocca3d.js';
 import { hash2 } from '../mondo/rumore.js';
 import { spintaDaScatole } from './villaggio3d.js';
-import { rocciaSpigolosa, rocciaRicca } from './vegetazione3d.js';
+import { rocciaSpigolosa } from './vegetazione3d.js';
 import { coloreMondo } from './terrain.js';
 import { unisciTinte } from './rovine3d.js';
 
@@ -35,14 +35,16 @@ export const NATURALI = {
   // Albero monumentale: tronco enorme a solco, contrafforti delle radici, pochi rami grossi, chioma a lobi larga ~22 m.
   albero: { tronco: [1.35, 1.75], fusto: [5.5, 7], radici: [6, 8], rami: [4, 6], ramo: [6, 9], lobi: [3, 4], lobo: [2.4, 3.8] },
   // Masso erratico: un blocco di granito chiaro, tondeggiante, estraneo al posto; o una pietra forata in piedi.
-  masso: { raggio: [3.2, 4.1], satelliti: [3, 5], forato: { alto: [3.4, 4.2], largo: [2.6, 3.2], buco: [0.55, 0.8], spesso: [1, 1.3] } },
+  masso: { alto: [4.4, 5.4], largo: [6, 7.4], spesso: [3.4, 4.4], foro: [1.25, 1.45], satelliti: [3, 5] },
   // Sperone: un ripiano di roccia che sporge verso valle (ci si sale: quotaSuolo), rocce sotto, un ometto di sassi in
   // punta, un pino piegato dal vento alla radice.
   sperone: { lungo: [7, 10], largo: [3.6, 4.8], china: 0.03, sotto: [3, 5] },
-  // Pietra incisa: un menhir un po' storto con spirali, coppelle e segni sulla faccia, un cerchio di sassi attorno.
-  incisa: { alta: [2.9, 3.7], larga: [1.2, 1.6], spessa: [0.55, 0.75], inclina: [0.04, 0.12], sassi: [7, 10], cerchio: 2.4 },
+  // Pietra incisa (testi di MISSIONI): lastra ritta alta quanto un uomo, sola nell'erba; segni generici (cerchi, linee,
+  // coppelle) e una mano aperta incisa ben visibile (`mano`: altezza in m, al centro della faccia).
+  incisa: { alta: [1.85, 2.1], larga: [0.85, 1.05], spessa: [0.3, 0.4], inclina: [0.03, 0.09], mano: 0.44 },
   // Tana: un albero caduto con la ceppaia rivoltata in piedi (si vede da lontano), sotto la tana; terra smossa, ossa.
-  tana: { lungo: [9, 12], fusto: [0.42, 0.6], ceppaia: [1.6, 2.2], forme: ['volpe', 'tasso', 'orso'] },
+  // Tana (testi di MISSIONI: ci vive un lupo): una buca sola, larga, sotto le radici; terra smossa e ossa.
+  tana: { lungo: [9, 12], fusto: [0.42, 0.6], ceppaia: [1.7, 2.3], buca: [0.5, 0.6], ossa: [6, 9] },
   colori: {
     corteccia: lin('#4a3f33'), cortecciaScura: lin('#2e261f'), chioma: [lin('#2f4b1e'), lin('#3d5a24'), lin('#294419')],
     granito: lin('#a49c90'), menhir: lin('#8d887d'), lichene: lin('#a59a5a'), muschio: lin('#4f5f2a'),
@@ -51,20 +53,24 @@ export const NATURALI = {
   },
 };
 export const VARIANTI_NATURALI = ['albero', 'masso', 'sperone', 'pietraIncisa', 'tana'];
+/**
+ * Cerchio senza vegetazione attorno al sito, in frazioni di raggioSito (12 m; main.js, pianoDelSito): la quercia è
+ * isolata (largo), la pietra sola nell'erba; gli altri quanto basta a non avere alberi dentro la forma.
+ */
+export const PIANO_NATURALI = { albero: 2, masso: 1.1, sperone: 1.2, pietraIncisa: 0.9, tana: 1.1, altro: 1 };
 
 let MATERIALE = null;
 const materiale = () => (MATERIALE ??= new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
 
 /**
- * Siti di prova (`?visita&centro=x,z&naturali=prova`, main.js): tutte le varianti e le forme in fila attorno al punto,
- * a 40 m l'una dall'altra, su due file a nord e a sud del cavaliere.
+ * Siti di prova (`?visita&centro=x,z&naturali=prova`, main.js): tutte le varianti fatte, in fila attorno al punto,
+ * a 42 m l'una dall'altra, su due file di cinque a nord e a sud del cavaliere.
  */
 export function sitiDiProva(cx, cz) {
-  const elenco = [['albero'], ['masso', 'erratico'], ['masso', 'forato'], ['sperone'],
-    ['pietraIncisa'], ['tana', 'volpe'], ['tana', 'tasso'], ['tana', 'orso']];
+  const elenco = VARIANTI_NATURALI.map((v) => [v]);
   return elenco.map(([variante, forma], k) => ({
     tipo: 'naturale', id: 990000 + k, variante, forma, prova: true,
-    x: cx + (k % 4 - 1.5) * 42, z: cz + (k < 4 ? -32 : 32),
+    x: cx + (k % 5 - 2) * 42, z: cz + (k < 5 ? -32 : 32),
   }));
 }
 
@@ -129,6 +135,38 @@ function coloraFacce(g0, fn) {
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return g;
+}
+
+/**
+ * Suddivide una geometria (resa non indicizzata) finché nessun lato supera `L` m: ogni lato più lungo si spezza a metà,
+ * dalle due facce che lo condividono allo stesso modo (niente vertici a T), così uno spostamento che dipende solo dalla
+ * posizione non apre fessure. Serve dove le facce grandi di una ExtrudeGeometry non hanno vertici dentro.
+ */
+function suddividi(g0, L) {
+  const g = g0.index ? g0.toNonIndexed() : g0, p = g.attributes.position, out = [], L2 = L * L;
+  const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+  const mezzo = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+  const pila = [];
+  for (let i = 0; i + 2 < p.count; i += 3) pila.push([[p.getX(i), p.getY(i), p.getZ(i)], [p.getX(i + 1), p.getY(i + 1), p.getZ(i + 1)], [p.getX(i + 2), p.getY(i + 2), p.getZ(i + 2)]]);
+  while (pila.length) {
+    const [a, b, c] = pila.pop(), sAB = d2(a, b) > L2, sBC = d2(b, c) > L2, sCA = d2(c, a) > L2;
+    const n = sAB + sBC + sCA;
+    if (!n) { out.push(...a, ...b, ...c); continue; }
+    const ab = mezzo(a, b), bc = mezzo(b, c), ca = mezzo(c, a);
+    if (n === 3) pila.push([a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]);
+    else if (n === 1) {
+      if (sAB) pila.push([a, ab, c], [ab, b, c]);
+      else if (sBC) pila.push([a, b, bc], [a, bc, c]);
+      else pila.push([a, b, ca], [ca, b, c]);
+    } else if (!sAB) pila.push([a, b, bc], [a, bc, ca], [ca, bc, c]);
+    else if (!sBC) pila.push([a, ab, ca], [ab, b, c], [ab, c, ca]);
+    else pila.push([a, ab, bc], [a, bc, c], [ab, b, bc]);
+  }
+  if (g !== g0) g.dispose();
+  g0.dispose();
+  const r = new THREE.BufferGeometry();
+  r.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+  return r;
 }
 
 /** Rumore liscio e deterministico nello spazio (somme di seni): per spostare vertici senza aprire fessure. */
@@ -218,7 +256,8 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
         p.setXYZ(i, x * k, y + h0, z * k);
       }
     }
-    sempre.push({ g: coloraFacce(tr, (x, y, z) => varia(y - h0 < 1.2 ? C.cortecciaScura : C.corteccia, 0.1)), c: null });
+    // Piede del tronco più scuro, con chiazze di muschio fin verso 1,5 m sul lato in ombra (nord).
+    sempre.push({ g: coloraFacce(tr, (x, y, z) => varia(y - h0 < 1.5 && z < -R * 0.2 && rnd() < 0.7 ? C.muschio : y - h0 < 1.2 ? C.cortecciaScura : C.corteccia, 0.1)), c: null });
     scatole.push({ cu: 0, cv: 0, au: su[0], av: su[1], hl: R * 1.15, hw: R * 1.15 });   // un lato verso il centro
     // Cavità alla base, verso valle: un ovale buio sul tronco.
     {
@@ -235,7 +274,8 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
       const q = (t) => [d[0] * t, d[1] * t];
       const P = [[...q(R * 0.55), h0 + 1.3], [...q(R * 1.3), h0 + 0.35], [...q(L * 0.7), terreno(...q(L * 0.7)) + 0.05], [...q(L), terreno(...q(L)) - 0.15]]
         .map(([x, z, y]) => [x, y, z]);
-      sempre.push({ g: tubo(P, [R * 0.42, R * 0.3, R * 0.16, 0.06], 5), c: varia(C.corteccia, 0.1) });
+      // Radici muschiose (testi di MISSIONI): il muschio sulle facce in alto.
+      sempre.push({ g: coloraFacce(tubo(P, [R * 0.42, R * 0.3, R * 0.16, 0.06], 6), (x, y, z, ny) => varia(ny > 0.35 ? C.muschio : C.corteccia, 0.12)), c: null });
     }
     yield* forse();
     // Rami grossi e chioma a lobi attorno alle punte; al centro in alto altri lobi.
@@ -278,65 +318,54 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
       yield* forse();
     }
   } else if (V === 'masso') {
-    const M = N.masso;
-    if (forma(['erratico', 'forato']) === 'erratico') {
-      // ─── Masso erratico: granito chiaro, tondo, affondato per un terzo; sassi più piccoli attorno ───
-      const r = fra(M.raggio);
-      sposta(r * 1.15 + N.libero + 0.5);
-      const h0 = basso(0, 0, r);
-      // Da vicino più suddiviso (dettaglio 3), da lontano dettaglio 2; stessi tagli e stesso posto (seme ripetuto).
-      const sm = s0, ang = rnd() * 6.28;
-      for (const [det, dove] of [[5, vicino], [2, lontano]]) {
-        s0 = sm;
-        const g = rocciaRicca(r, rnd, { dettaglio: det, tagli: 5, sx: 1.2, sy: 0.85, sz: 1, profondita: [0.8, 0.96], rumore: 0.1 });
-        g.rotateY(ang); g.translate(0, h0 + r * 0.4, 0);
-        const k = C.granito.map((v) => v / 0.27);
-        muschia(g, k, 0.3);
-        dove.push({ g, c: k });
+    // ─── Masso forato (testi di MISSIONI: «grande come una casa, con un foro passante in basso»): un blocco di granito
+    // chiaro largo 6–7 m, alto ~5, a cuscino (gli spigoli si arrotondano verso i bordi), con una galleria tonda al piede
+    // che lo attraversa da parte a parte, girata verso il centro del sito; sassi caduti attorno ───
+    const M = N.masso, H = fra(M.alto), W = fra(M.largo), D = fra(M.spesso), rh = fra(M.foro);
+    sposta(D / 2 + 0.6 + N.libero + 0.8);
+    const h0 = basso(0, 0, W / 2);
+    const sh = new THREE.Shape();
+    for (let k = 0; k < 18; k++) {
+      const a = k / 18 * Math.PI * 2, rr = 1 + (rnd() - 0.5) * 0.14, sn = Math.sin(a);
+      // Sotto quasi piatto (poggia), sopra a cupola un po' sbilenca.
+      const x = Math.cos(a) * W / 2 * rr, y = sn < 0 ? Math.max(-0.35, H * 0.5 + sn * H * 0.62) : H * 0.5 + sn * H * 0.5 * rr;
+      k ? sh.lineTo(x, y) : sh.moveTo(x, y);
+    }
+    const foro = new THREE.Path(), xf = (rnd() - 0.5) * W * 0.25, yf = rh + 0.1;
+    for (let k = 0; k < 16; k++) {
+      const a = -k / 16 * Math.PI * 2, rr = rh * (1 + (rnd() - 0.5) * 0.1);
+      const x = xf + Math.cos(a) * rr * 1.1, y = Math.max(-0.05, yf + Math.sin(a) * rr);
+      k ? foro.lineTo(x, y) : foro.moveTo(x, y);
+    }
+    sh.holes.push(foro);
+    // Da vicino lati di 0,8 m al più, da lontano 1,7 m: stessa forma (lo spostamento dipende solo dalla posizione).
+    const base = new THREE.ExtrudeGeometry(sh, { depth: D, bevelEnabled: true, bevelThickness: 0.7, bevelSize: 0.55, bevelSegments: 3, curveSegments: 4 });
+    for (const [Lmax, dove] of [[0.8, vicino], [1.7, lontano]]) {
+      let g = suddividi(base.clone(), Lmax);
+      // A cuscino: lo spessore cala verso il contorno (e), non attorno al foro; poi rugosità della roccia.
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        let x = p.getX(i), y = p.getY(i), z = p.getZ(i) - D / 2;
+        const e = Math.min(1, (x / (W / 2)) ** 2 + ((y - H * 0.5) / (H * 0.55)) ** 2), vicinoForo = Math.hypot(x - xf, y - yf) < rh * 1.6;
+        z *= vicinoForo ? 1 : 1 - 0.42 * e * e;
+        const k = 0.16 * onda(x, y, z, 0.9) + 0.05 * onda(x * 2.7, y * 2.3, z * 2.5, 1.7);
+        p.setXYZ(i, x + k * 0.7, y + (y > 0.3 ? k * 0.5 : 0), z + k);
       }
-      scatole.push({ cu: 0, cv: 0, au: su[0], av: su[1], hl: r * 1.1, hw: r * 1.1 });
-      for (let k = 0, n = quanti(M.satelliti); k < n; k++) {
-        const a = rnd() * 6.28, d = r * 1.4 + rnd() * 3, l = 0.35 + rnd() * 0.7, c = [Math.cos(a) * d, Math.sin(a) * d];
-        roccia(c, terreno(...c) + l * 0.25, l, { sx: 1, sy: 0.6, sz: 0.9 }, rnd() * 6.28, C.granito, l > 0.6 ? sempre : vicino, 0.3);
-      }
-    } else {
-      // ─── Pietra forata: lastra in piedi con un buco tondo, bordi frastagliati ───
-      const F = M.forato, H = fra(F.alto), W = fra(F.largo), S = fra(F.spesso), bR = fra(F.buco);
-      sposta(S / 2 + 0.2 + N.libero + 0.6);
-      const h0 = basso(0, 0, W / 2);
-      const sh = new THREE.Shape();
-      for (let k = 0; k < 14; k++) {
-        const a = k / 14 * Math.PI * 2, rr = 1 + (rnd() - 0.5) * 0.16;
-        const x = Math.cos(a) * W / 2 * rr, y = H / 2 + Math.sin(a) * H / 2 * rr * (Math.sin(a) < 0 ? 1.05 : 1);
-        k ? sh.lineTo(x, y) : sh.moveTo(x, y);
-      }
-      const buco = new THREE.Path(), yb = H * (0.55 + rnd() * 0.08), xb = (rnd() - 0.5) * W * 0.15;
-      for (let k = 0; k < 14; k++) {
-        const a = -k / 14 * Math.PI * 2, rr = bR * (1 + (rnd() - 0.5) * 0.12);
-        k ? buco.lineTo(xb + Math.cos(a) * rr, yb + Math.sin(a) * rr) : buco.moveTo(xb + Math.cos(a) * rr, yb + Math.sin(a) * rr);
-      }
-      sh.holes.push(buco);
-      let g = new THREE.ExtrudeGeometry(sh, { depth: S, bevelEnabled: true, bevelThickness: 0.22, bevelSize: 0.2, bevelSegments: 2, curveSegments: 4 });
-      g.translate(0, 0, -S / 2);
-      {
-        const p = g.attributes.position;
-        for (let i = 0; i < p.count; i++) {
-          const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 0.12 * onda(x, y, z, 1.4);
-          p.setXYZ(i, x + k * 0.6, y, z * (1 + k * 0.8));
-        }
-      }
-      const ang = Math.atan2(lat[1], lat[0]);
-      g.rotateZ((rnd() - 0.5) * 0.08); g.rotateY(-ang); g.translate(0, h0 - 0.45, 0);
+      g.rotateY(Math.atan2(giu[0], giu[1]));          // galleria girata verso il centro del sito
+      g.translate(0, h0 - 0.35, 0);
       g = coloraFacce(g, (x, y, z, ny) => {
-        const m = ny > 0.5 && rnd() < 0.6 ? C.muschio : onda(x, y, z, 0.9) > 0.7 ? C.lichene : C.menhir;
-        return m.map((v) => v * (0.88 + rnd() * 0.2));
+        const m = ny > 0.55 && onda(x * 3, y, z * 3, 1.3) > 0.2 ? C.muschio : onda(x, y, z, 0.7) > 0.75 ? C.lichene : C.granito;
+        return m.map((v) => v * (0.9 + 0.1 * onda(x * 5, y * 5, z * 5, 1)) * (y - h0 < 0.4 ? 0.8 : 1));
       });
-      sempre.push({ g, c: null });
-      scatole.push({ cu: 0, cv: 0, au: lat[0], av: lat[1], hl: W / 2, hw: S / 2 + 0.2 });
-      for (let k = 0; k < 4; k++) {
-        const a = rnd() * 6.28, d = W * 0.7 + rnd() * 2.5, l = 0.25 + rnd() * 0.4, c = [Math.cos(a) * d, Math.sin(a) * d];
-        roccia(c, terreno(...c) + l * 0.25, l, { sx: 1, sy: 0.6, sz: 0.9 }, rnd() * 6.28, C.menhir, vicino);
-      }
+      dove.push({ g, c: null });
+      yield* forse();
+    }
+    base.dispose();
+    scatole.push({ cu: 0, cv: 0, au: lat[0], av: lat[1], hl: W / 2 + 0.3, hw: D / 2 + 0.6 });
+    for (let k = 0, n = quanti(M.satelliti); k < n; k++) {
+      const a = rnd() * 6.28, d = W * 0.6 + rnd() * 2.5, l = 0.35 + rnd() * 0.6, c = [Math.cos(a) * d, Math.sin(a) * d];
+      if (Math.hypot(c[0] + o[0], c[1] + o[1]) < N.libero + l) continue;   // non sul centro del sito
+      roccia(c, terreno(...c) + l * 0.25, l, { sx: 1, sy: 0.6, sz: 0.9 }, rnd() * 6.28, C.granito, l > 0.6 ? sempre : vicino, 0.3);
     }
   } else if (V === 'sperone') {
     // ─── Sperone: ripiano di roccia che sporge verso valle, piano in cima (ci si sale), rocce sotto ───
@@ -432,7 +461,7 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
       scatole.push({ cu: c[0], cv: c[1], au: 1, av: 0, hl: 0.35, hw: 0.35 });
     }
   } else if (V === 'pietraIncisa') {
-    // ─── Pietra incisa: menhir un po' storto, segni sulla faccia verso valle (verso il centro), cerchio di sassi ───
+    // ─── Pietra incisa: lastra ritta alta quanto un uomo, sola nell'erba; mano aperta e segni sulla faccia verso il centro ───
     const I = N.incisa, H = fra(I.alta), W = fra(I.larga), S = fra(I.spessa);
     sposta(S / 2 + 0.15 + N.libero + 0.8);
     const h0 = basso(0, 0, W);
@@ -454,29 +483,46 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
         p.setXYZ(i, x * (1 + k), y, z + k * 0.8 - 0.05);
       }
     }
-    // Segni: spirali (nastri sottili), coppelle (dischi), tratti; scuri, 1 cm sopra la faccia.
+    // Segni scuri, 1 cm sopra la faccia.
     const segni = [], zS = S + 0.1 + 0.012;
-    const nastro = (P, w) => {
-      for (let i = 0; i + 1 < P.length; i++) {
-        const [x0, y0] = P[i], [x1, y1] = P[i + 1], l = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / l * w, ny = (x1 - x0) / l * w;
-        segni.push(x0 - nx, y0 - ny, zS, x1 - nx, y1 - ny, zS, x1 + nx, y1 + ny, zS, x0 - nx, y0 - ny, zS, x1 + nx, y1 + ny, zS, x0 + nx, y0 + ny, zS);
+    // Triangolo pieno sulla faccia (verso +z: ordine antiorario visto da davanti).
+    const tri = (a, b, c) => segni.push(a[0], a[1], zS, b[0], b[1], zS, c[0], c[1], zS);
+    const disco = (cx, cy, r, n = 10) => { for (let j = 0; j < n; j++) tri([cx, cy], [cx + Math.cos(j / n * 6.283) * r, cy + Math.sin(j / n * 6.283) * r], [cx + Math.cos((j + 1) / n * 6.283) * r, cy + Math.sin((j + 1) / n * 6.283) * r]); };
+    // Mano aperta, piena, al centro della faccia: palmo a ventaglio, quattro dita e il pollice di lato (capsule).
+    {
+      const m = I.mano, cx = (rnd() - 0.5) * W * 0.08, cy = H * 0.52, pw = m * 0.42, ph = m * 0.42;
+      const palmo = [];
+      for (let j = 0; j <= 12; j++) {                 // palmo: ovale un po' squadrato, base stretta (polso)
+        const a = j / 12 * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
+        palmo.push([cx + c * pw / 2 * (sn < 0 ? 0.82 : 1), cy + sn * ph / 2]);
       }
-    };
-    for (let k = 0, n = 1 + (rnd() < 0.6 ? 1 : 0); k < n; k++) {
-      const cx = (k ? 0.18 : -0.15) * W, cy = H * (k ? 0.38 : 0.62), giri = 2.5 + rnd(), P = [];
-      for (let t = 0; t <= giri * Math.PI * 2; t += 0.35) P.push([cx + Math.cos(t) * t * 0.028 * W, cy + Math.sin(t) * t * 0.028 * W]);
-      nastro(P, 0.022);
+      for (let j = 0; j < 12; j++) tri([cx, cy], palmo[j], palmo[j + 1]);
+      const capsula = (x0, y0, ang, L, r) => {        // dito: rettangolo + punta tonda
+        const d = [Math.cos(ang), Math.sin(ang)], n = [-d[1] * r, d[0] * r], x1 = x0 + d[0] * L, y1 = y0 + d[1] * L;
+        tri([x0 - n[0], y0 - n[1]], [x1 - n[0], y1 - n[1]], [x1 + n[0], y1 + n[1]]);
+        tri([x0 - n[0], y0 - n[1]], [x1 + n[0], y1 + n[1]], [x0 + n[0], y0 + n[1]]);
+        disco(x1, y1, r, 6);
+      };
+      const dita = [[-0.36, 0.78, 1.78], [-0.12, 0.95, 1.66], [0.12, 0.9, 1.52], [0.35, 0.68, 1.4]];
+      for (const [fx, fl, a] of dita) capsula(cx + fx * pw, cy + ph * 0.42, a, fl * m * 0.42, m * 0.042);
+      capsula(cx - pw * 0.48, cy - ph * 0.05, 2.55, m * 0.3, m * 0.045);   // pollice, aperto di lato
+      tri([cx - pw * 0.25, cy - ph * 0.5], [cx + pw * 0.22, cy - ph * 0.5], [cx + pw * 0.18, cy - ph * 0.72]);   // polso
+      tri([cx - pw * 0.25, cy - ph * 0.5], [cx + pw * 0.18, cy - ph * 0.72], [cx - pw * 0.2, cy - ph * 0.72]);
     }
-    for (let k = 0; k < 5; k++) {                     // coppelle in fila
-      const cx = -W * 0.3 + k * W * 0.14, cy = H * 0.18 + (rnd() - 0.5) * 0.1, r = 0.045 + rnd() * 0.02;
-      for (let j = 0; j < 8; j++) {
-        const a0 = j / 8 * Math.PI * 2, a1 = (j + 1) / 8 * Math.PI * 2;
-        segni.push(cx, cy, zS, cx + Math.cos(a0) * r, cy + Math.sin(a0) * r, zS, cx + Math.cos(a1) * r, cy + Math.sin(a1) * r, zS);
+    // Segni generici: un cerchio (anello) in alto, coppelle in fila sotto la mano, tratti verticali di lato.
+    {
+      const cx = W * (rnd() < 0.5 ? -0.24 : 0.24), cy = H * 0.84, r = W * 0.1;
+      for (let j = 0; j < 14; j++) {
+        const a0 = j / 14 * 6.283, a1 = (j + 1) / 14 * 6.283, w = 0.016;
+        const P = (a, rr) => [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr];
+        tri(P(a0, r - w), P(a1, r - w), P(a1, r + w)); tri(P(a0, r - w), P(a1, r + w), P(a0, r + w));
       }
     }
-    for (let k = 0; k < 4; k++) {                     // tratti a pettine
-      const x = W * (0.15 + k * 0.06), y = H * 0.75;
-      nastro([[x, y], [x + 0.02, y - 0.32]], 0.016);
+    for (let k = 0; k < 4; k++) disco(-W * 0.2 + k * W * 0.13, H * 0.22 + (rnd() - 0.5) * 0.05, 0.03 + rnd() * 0.012, 8);
+    for (let k = 0; k < 3; k++) {
+      const x = W * (rnd() < 0.5 ? -0.36 : 0.32) + k * 0.05, y = H * 0.66;
+      const w = 0.012;
+      tri([x - w, y], [x + w, y], [x + w + 0.01, y - 0.24]); tri([x - w, y], [x + w + 0.01, y - 0.24], [x - w + 0.01, y - 0.24]);
     }
     let gs = new THREE.BufferGeometry();
     gs.setAttribute('position', new THREE.Float32BufferAttribute(segni, 3));
@@ -489,13 +535,9 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
     sempre.push({ g, c: null });
     vicino.push({ g: gs, c: C.segno });
     scatole.push({ cu: 0, cv: 0, au: Math.cos(ang), av: -Math.sin(ang), hl: W / 2 + 0.1, hw: S / 2 + 0.15 });
-    for (let k = 0, n = quanti(I.sassi); k < n; k++) {
-      const a = k / n * Math.PI * 2 + rnd() * 0.3, c = [Math.cos(a) * I.cerchio, Math.sin(a) * I.cerchio], l = 0.22 + rnd() * 0.18;
-      roccia(c, terreno(...c) + l * 0.2, l, { sx: 1, sy: 0.55, sz: 0.85 }, rnd() * 6.28, C.menhir, vicino, 0.4);
-    }
   } else {
     // ─── Tana: albero caduto con la ceppaia rivoltata in piedi; la tana sotto, terra smossa, ossa ───
-    const T = N.tana, tipo = forma(T.forme), L = fra(T.lungo), Rf = fra(T.fusto), Rc = fra(T.ceppaia);
+    const T = N.tana, L = fra(T.lungo), Rf = fra(T.fusto), Rc = fra(T.ceppaia);
     sposta(4.8);
     // Il fusto giace di traverso al pendio; la ceppaia a monte, la tana scavata sotto di lei, verso valle.
     const dir = lat, cC = [su[0] * 1.2, su[1] * 1.2], hC = basso(cC[0], cC[1], Rc * 0.6);
@@ -537,7 +579,7 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
     }
     yield* forse();
     // Tana: buche scure sotto la ceppaia, verso valle; terra smossa a ventaglio davanti.
-    const buche = tipo === 'tasso' ? 3 : 1, rB = tipo === 'orso' ? 0.75 : tipo === 'tasso' ? 0.32 : 0.26;
+    const buche = 1, rB = fra(T.buca);
     for (let b = 0; b < buche; b++) {
       const t = (b - (buche - 1) / 2) * 1.2, c = [cC[0] + giu[0] * 0.4 + dir[0] * t, cC[1] + giu[1] * 0.4 + dir[1] * t];
       // Cumulo di terra (mezza ellisse orientata verso valle) e la bocca nera sul suo fronte; terra smossa a ventaglio.
@@ -556,20 +598,8 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
       { const p = ventaglio.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, terreno(p.getX(i), p.getZ(i)) + 0.025); }
       vicino.push({ g: ventaglio, c: C.terraScura });
     }
-    // Orso: un masso grande sopra la tana, graffi sul fusto. Ossa e penne attorno per tutte.
-    if (tipo === 'orso') {
-      const c = [cC[0] + giu[0] * 0.2 - dir[0] * 1.6, cC[1] + giu[1] * 0.2 - dir[1] * 1.6];
-      roccia(c, terreno(...c) + 0.8, 1.9, { sx: 1.2, sy: 0.75, sz: 1 }, rnd() * 6.28, pietraLocale, sempre, 0.3);
-      scatole.push({ cu: c[0], cv: c[1], au: 1, av: 0, hl: 1.9, hw: 1.7 });
-      const q = [cC[0] + dir[0] * 2.5, cC[1] + dir[1] * 2.5], y = hC + Rc * 0.75 - 0.1;
-      const graffi = [];
-      for (let k = 0; k < 4; k++) {
-        const o = (k - 1.5) * 0.09, a = [q[0] + dir[0] * o + giu[0] * (Rf + 0.01), y + 0.25, q[1] + dir[1] * o + giu[1] * (Rf + 0.01)];
-        graffi.push(tubo([a, [a[0] + dir[0] * 0.05, a[1] - 0.4, a[2] + dir[1] * 0.05]], [0.012, 0.008], 3));
-      }
-      for (const g of graffi) vicino.push({ g, c: lin('#c8a878') });
-    }
-    for (let k = 0; k < 5; k++) {
+    // Ossa attorno alla bocca (verso il centro del sito, ma non sul suo cerchio libero: non hanno collisione).
+    for (let k = 0, n = quanti(T.ossa); k < n; k++) {
       const a = rnd() * 6.28, d = 1.4 + rnd() * 2.2, c = [cC[0] + giu[0] * 2 + Math.cos(a) * d, cC[1] + giu[1] * 2 + Math.sin(a) * d];
       const l = 0.16 + rnd() * 0.22, g = new THREE.CylinderGeometry(0.018, 0.024, l, 4);
       g.rotateZ(Math.PI / 2 - 0.1); g.rotateY(rnd() * 6.28); g.translate(c[0], terreno(...c) + 0.03, c[1]);
