@@ -148,6 +148,10 @@ export function* createDettagliAPezzi(suolo, carta, cx, cz, half) {
   // Ingombri da evitare: siti, piani dei luoghi, case di campagna (con un margine), e le cose già messe qui.
   const M = 400;
   const siti = (carta.siti ?? []).filter((s) => Math.abs(s.x - cx) < half + M && Math.abs(s.z - cz) < half + M);
+  // i poderi (siti.js, aggiungiPoderi) contano come casali: la casa rurale col suo ingombro
+  for (let P = carta.poderi ?? [], k = 0; k < P.length; k += 4) {
+    if (Math.abs(P[k] - cx) < half + M && Math.abs(P[k + 1] - cz) < half + M) siti.push({ tipo: 'casale', x: P[k], z: P[k + 1] });
+  }
   const piani = (carta.luoghi ?? []).filter((l) => Math.abs(l.x - cx) < half + 1500 && Math.abs(l.z - cz) < half + 1500).flatMap((l) => l.piani ?? []);
   const caseVicine = caseCampagna(carta).filter((c) => Math.abs(c.x - cx) < half + M && Math.abs(c.z - cz) < half + M);
   const messi = [];                                  // [x, z, r]

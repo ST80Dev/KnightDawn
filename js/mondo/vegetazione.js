@@ -533,7 +533,7 @@ function raggiSitoCampagna(s) {
 const _centri = new WeakMap();
 function centriCampagna(carta) {
   let I = _centri.get(carta);
-  if (I) return I;
+  if (I && I.poderi === carta?.poderi) return I;           // i poderi arrivano dopo le case di campagna (aggiungiPoderi)
   const G = 1000, griglia = new Map(), lista = [];
   const aggiungi = (o, R) => {
     if (!R) return;
@@ -548,6 +548,9 @@ function centriCampagna(carta) {
   };
   for (const l of carta?.luoghi || []) aggiungi(l, raggiCampagna(l));
   for (const s of carta?.siti || []) aggiungi(s, raggiSitoCampagna(s));
+  // Poderi (siti.js, aggiungiPoderi: Float32Array [x, z, verso, quota]): i campi del casale, orientati verso la strada.
+  const P = carta?.poderi;
+  if (P) for (let k = 0; k < P.length; k += 4) aggiungi({ x: P[k], z: P[k + 1], verso: P[k + 2] }, CAMPAGNA.raggi.casale);
   const B = CAMPAGNA.buchi, buchi = new Map(), eB = B.buco + B.sfuma;
   for (const s of carta?.siti || []) {
     if (!B.tipi.includes(s.tipo)) continue;
@@ -557,7 +560,7 @@ function centriCampagna(carta) {
       }
     }
   }
-  I = { G, griglia, lista, buchi };
+  I = { G, griglia, lista, buchi, poderi: P };
   _centri.set(carta, I);
   return I;
 }

@@ -5628,6 +5628,17 @@ function* costruisciRocche(cx, cz, ter) {
  * (`quotaOrizzonte`, coordinate del blocco): segnalato dall'utente, una rovina a cavallo del bordo restava sospesa, perché
  * l'anello vicino (un vertice ogni 62,5 m) sulle creste sta fino a ~17 m sotto il rilievo vero (misura in Node, reale).
  */
+/** Poderi della Carta (Float32Array [x, z, verso, quota]) entro `r` m (per lato) dal centro del blocco, come siti finti. */
+function poderiVicini(carta, cx, cz, r) {
+  const P = carta?.poderi, out = [];
+  if (!P) return out;
+  for (let k = 0; k < P.length; k += 4) {
+    if (Math.abs(P[k] - cx) > r || Math.abs(P[k + 1] - cz) > r) continue;
+    out.push({ tipo: 'casale', podere: true, x: P[k], z: P[k + 1], verso: P[k + 2], quota: P[k + 3] });
+  }
+  return out;
+}
+
 function* costruisciVillaggi(cx, cz, ter, quotaOrizzonte = null) {
   const half = ter.size / 2, out = [];
   const dentro = (x, z) => Math.abs(x) <= half && Math.abs(z) <= half;
@@ -5660,7 +5671,15 @@ function* costruisciVillaggi(cx, cz, ter, quotaOrizzonte = null) {
     else out.push(eremo ? yield* createEremoAPezzi(suoloSiti, s, x, z, carta)
       : yield* createVillaggioAPezzi(suoloSiti, s, x, z, carta, cx, cz));
   }
-  if (soste.length) out.push(yield* createSosteAPezzi(suoloSiti, soste, cx, cz, carta));
+  // Poderi (siti.js, aggiungiPoderi): case sparse salvate con il mondo, disegnate come il casale nello stesso oggetto
+  // delle soste. Non sono siti: niente porta da aprire (le loro porte si tolgono), il pozzo resta.
+  const nSoste = soste.length;
+  for (const p of poderiVicini(carta, cx, cz, half + raggioSito({ tipo: 'casale' }) + 50)) soste.push(p);
+  if (soste.length) {
+    const o = yield* createSosteAPezzi(suoloSiti, soste, cx, cz, carta);
+    if (soste.length > nSoste) o.edifici = o.edifici.filter((e) => !e.sito?.podere || e.tipo === 'pozzo');
+    out.push(o);
+  }
   // Dettagli della campagna fra un luogo e l'altro (campagna3d.js): pagliai, croci, carbonaie, fornaci, recinti.
   if (carta?.strade) out.push(yield* createDettagliAPezzi(suoloSiti, carta, cx, cz, half));
   // Luoghi di passo (passi3d.js): segno dei valichi, posti di guardia, ospizi, accampamenti; un oggetto solo per blocco.
@@ -5750,6 +5769,7 @@ function* preparaMondo(desc) {
       ...(carta.siti || []).filter((s) => s.tipo === 'villaggio' || s.tipo === 'ovile' || s.tipo === 'eremo').map((s) => pianoDelSito(s)),
       ...(carta.siti || []).filter((s) => s.tipo === 'mulino').map((s) => pianoDelSito(s, 0.5)),
       ...(carta.siti || []).filter((s) => s.tipo === 'capanna').map((s) => pianoDelSito(s, 0.9)),
+      ...poderiVicini(carta, cx, cz, ter.size / 2 + 60).map((s) => pianoDelSito(s, 0.9)),
       // Rovine e abbandonati: cerchio più stretto, gli alberi stanno fuori dai muri ma il bosco se li riprende.
       ...(carta.siti || []).filter((s) => s.tipo === 'rovina' || s.tipo === 'abbandonato').map((s) => pianoDelSito(s, 0.45)),
       // Grotte e luoghi del fantastico: cerchio ancora più stretto, stanno dentro il paesaggio che li circonda.
