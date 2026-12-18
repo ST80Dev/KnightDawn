@@ -7179,3 +7179,46 @@ Misure della quarta parte. Node, punto di prova, triangoli vicino / lontano prim
 2100, masso forato invariato (4184), erratico nuovo 1320 / 540, polla 709 → 974, cascata 1459 → 1947, stagno 844 → 864.
 Sui siti veri del seme (6 per variante) 0 urti entro 3 m. Headless (85564,11765, con le forme di prova, main → ramo):
 chiamate 109,1 → 108,9, triangoli 468 → 471 mila, programmi 55 → 55, nessun errore; senza le forme di prova invariato.
+
+**Quinta parte: seconda prova dell'utente (17/12/2026).** Regola dell'utente per tutte le acque dei posti: gli stessi
+materiali ed effetti di fiumi e torrenti, niente acqua nuova.
+- **Acque** (stagno, pozza della cascata, sorgente):
+  - il materiale dei fiumi del blocco (`materialeAcqua(FIUME_SCENA.tinta, true)` di acqua.js, creato una volta: stesso
+    programma 'acqua-fiume'), con riflesso del cielo, luccichii, trasparenza per vertice;
+  - l'alfa come la sezione dei fiumi (`FIUME_SCENA.alfa`: 0,76 al centro, 0,45 alla riva), l'attributo `flusso` (corrente)
+    e i colori per vertice di creaNastro: verso `torrente.colore` per l'acqua che corre, verso `CASCATE.schiuma` per la
+    schiuma;
+  - acqua ferma: flusso 0. Il getto della cascata e della sorgente e la schiuma ai piedi: corrente veloce e schiuma; dove
+    l'acqua sale dal fondo, corrente radiale;
+  - la nebbia al piede della cascata (e un poco alla sorgente) sono gli sbuffi dei salti dei fiumi: `creaSbuffi`, staccato
+    da `creaSpruzzi` in acqua.js ed esportato, stesso aspetto e stessa animazione. Il vecchio shader dell'acqua dei posti è
+    tolto (le api restano col loro).
+- **Stagno**: la riva bagnata è l'erba del posto più scura (non fango marrone), larga 35 cm; il livello è 8 cm sopra il
+  terreno al centro (prima 12): argine più basso.
+- **Cascata**: la pozza parte dal labbro (centro a 0,75 del raggio dal labbro) e il livello sta sopra il terreno anche al
+  piede del getto: l'acqua copre il punto di caduta. Colore dei fiumi (prima verde).
+- **«Albero»** (tronco sottile con tre dischi piatti): era il pino piegato dello sperone, con la chioma a cilindri piatti.
+  Ora la chioma sono quattro masse schiacciate e irregolari che si toccano, piegate verso valle, coi rami.
+- **Tana**:
+  - una scarpata di terra erbosa (5–6,5 × 4,5–5,5 m, alta ~2 m) con la faccia ripida verso il centro;
+  - nella faccia l'imbocco scuro ad arco (raggio 0,5–0,6 m), l'orlo di terra, le radici che pendono, l'ombra sul suolo;
+  - davanti la terra smossa a ventaglio, le impronte e le ossa;
+  - di fianco un tronco caduto, con la corteccia e i capi chiari del legno.
+- **Alveare**: niente più il pannello scuro di 2 m. Una fessura stretta (60 cm) e sotto, fuori dal tronco, un grappolo di
+  sei favi a lente appesi in parallelo (~50 cm), il miele che cola e le api attorno.
+- **Radura**:
+  - un anello di 11–14 alberi a 12–14,5 m (il margine, anche fuori dal bosco), con un varco verso valle;
+  - i rovi carichi di more davanti agli alberi;
+  - erba alta a ciuffi (60–80) fra il centro e il margine;
+  - al centro il cerchio di funghi chiari, il ceppo coi porcini a 5 m, fiori;
+  - la vegetazione del mondo resta fuori da 13 m (`PIANO_NATURALI.radura` 1,1).
+- **Cascata col gradino vero** (scelta dell'utente: MONDO salva il gradino, ACQUE lo scava nella Scena): la forma legge già
+  `sito.salto`, `sito.peloPozza` (il pelo della pozza scavata) e `sito.piede`. Con `peloPozza` la pozza non la disegna
+  il posto (è l'acqua del torrente): restano la schiuma e la nebbia. Senza, come prima.
+Misure della quinta parte:
+- Node, punto di prova, triangoli vicino / lontano: radura 8114 / 2810 (prima 5058 / 1830), tana 830 / 544 (563 / 269),
+  alveare 775 / 147 (327 / 151, con i favi), sperone 918 / 570 (650 / 542, il pino), cascata 1287 / 1172, polla 974,
+  stagno 923.
+- Siti veri del seme, 6 per variante: 0 urti entro 3 m.
+- Headless (85564,11765, forme di prova, main → ramo): chiamate 109,6 → 110,4 (gli sbuffi), triangoli 470 → 478 mila,
+  programmi 55 → 56 (gli sbuffi: lo stesso programma dei fiumi, qui prima non in vista), nessun errore.
