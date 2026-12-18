@@ -118,7 +118,12 @@ export const VIANDANTI = {
   attesa: { vicino: 3.5, davanti: 7, margine: 2 },
   // Viandante «importante» (MISSIONI, carri.importante): entro `raggio` m dal cavaliere si ferma, si volta verso di
   // lui e gli va incontro lungo la strada fino a `vicino` m, senza allontanarsi più di `passi` m da dove l'ha notato.
-  importante: { raggio: 15, vicino: 2.5, passi: 8, vel: 1.1 },   // il cavaliere vicino: si ferma e lo guarda (vale anche per i carri)
+  importante: { raggio: 15, vicino: 2.5, passi: 8, vel: 1.1 },
+  // Messaggero (MISSIONI, carri.messaggero): nasce sulla strada da `da` a `a` m di cammino dal punto di strada più
+  // vicino al cavaliere (cercato entro `cerca` m), la percorre, poi va dritto al cavaliere e si ferma a `fermo` m
+  // (`fermoCavallo` in sella); se il cavaliere si allontana oltre `segue` m gli va di nuovo vicino. Velocità in m/s.
+  messaggero: { da: 150, a: 300, cerca: 400, vel: 1.45, velCavallo: 3.2, campo: 1.2, campoCavallo: 1.6, fermo: 2.5,
+    fermoCavallo: 3.6, segue: 6, rallenta: 25 },   // il cavaliere vicino: si ferma e lo guarda (vale anche per i carri)
   // Chi s'incontra: [tipo, peso] per luogo
   tipi: {
     borgo: [['contadino', 0.28], ['popolano', 0.17], ['popolana', 0.15], ['venditore', 0.15], ['pellegrino', 0.1], ['bambino', 0.15]],
@@ -1607,11 +1612,12 @@ export function creaCarri(carta) {
     if (i >= 0) viandanti.splice(i, 1);
     w.persona.usata = false;
     w.persona.object.visible = false;
+    if (w.vesteDiPrima) w.persona.veste.copy(w.vesteDiPrima);   // il messaggero aveva la sua veste
   }
 
   /** Nascite e morti secondo la densità attesa attorno al cavaliere (ogni `controllo` s). */
   function leggiDensita(ora, kx, kz) {
-    for (const w of [...viandanti]) if (Math.hypot(w.x - kx, w.z - kz) > VIANDANTI.vivi + 100) muoreViandante(w);
+    for (const w of [...viandanti]) if (!w.messaggero && Math.hypot(w.x - kx, w.z - kz) > VIANDANTI.vivi + 100) muoreViandante(w);
     const C = campionaStrade(kx, kz);
     const obiettivo = Math.min(VIANDANTI.massimo, C.atteso * presenzaDelGiorno(ora));
     stat.attesi = obiettivo;
@@ -1677,6 +1683,7 @@ export function creaCarri(carta) {
 
   /** Un viandante: si scansa sulla banchina se qualcuno è sul suo passo, se non può aspetta; poi torna sul ciglio. */
   function muoviViandante(w, dt, mobili) {
+    if (w.messaggero) { muoviMessaggero(w, dt, mobili[0]); return; }
     if (w.importante && muoviImportante(w, dt, mobili[0])) return;
     const base = limiteCorsia(w.rotta) - VIANDANTI.centro;
     let voluta = w.vNom, latVoluto = w.lato;
@@ -1725,10 +1732,134 @@ export function creaCarri(carta) {
 
   /** Posa del viandante: posizione sul ciglio (o sulla banchina), quota del suolo, verso di marcia. */
   function poniViandante(w) {
-    puntoVia(w, 0, limiteCorsia(w.rotta) - VIANDANTI.centro + w.lato, _w);
-    w.x = _w.x; w.z = _w.z; w.fx = _w.fx; w.fz = _w.fz;
+    const x0 = w.x, z0 = w.z;
+    if (!w.fuori) {                                      // fuori strada (il messaggero): x, z li dà il suo moto
+      puntoVia(w, 0, limiteCorsia(w.rotta) - VIANDANTI.centro + w.lato, _w);
+      w.x = _w.x; w.z = _w.z; w.fx = _w.fx; w.fz = _w.fz;
+    }
     const hh = ctx.altezza(w.x, w.z);
-    w.h = Number.isFinite(hh) ? hh : (Number.isFinite(_w.h) ? _w.h : 0);
+    w.h = Number.isFinite(hh) ? hh : (Number.isFinite(_w.h) ? _w.h : w.h ?? 0);
+    const a = w.cavallo;                                 // il cavallo del messaggero: posa e passo dal cammino fatto
+    if (a) {
+      const passo = Math.hypot(w.x - x0, w.z - z0);
+      if (passo < 20) a.fase += passo / (1.5 * a.scala);
+      a.x = w.x; a.z = w.z; a.h = w.h; a.beccheggio = 0;
+      a.dir = w.guarda ? Math.atan2(w.guarda.x - w.x, w.guarda.z - w.z) : Math.atan2(w.fx, w.fz);
+    }
+  }
+
+  /**
+   * Strada che porta al punto T ({ rotta, s }) lunga ~`lung` m: tappe [{ rotta, s0, s1 }] che finiscono in T, risalendo
+   * per gli incroci (al più 5 rotte); null se in nessun verso c'è abbastanza strada.
+   */
+  function stradaVerso(T, lung) {
+    const capo = (r, e) => (e ? r.L : 0);
+    for (const e0 of rndVia() < 0.5 ? [0, 1] : [1, 0]) {
+      let r = T.rotta, fine = T.s, e = e0, manca = lung;
+      const tappe = [];
+      for (let passi = 0; passi < 5; passi++) {
+        puntoRotta(r, fine, _q);
+        const metri = Math.abs(fine - capo(r, e)) / _q.k;
+        if (metri >= manca) {
+          tappe.unshift({ rotta: r, s0: fine + (e ? 1 : -1) * manca * _q.k, s1: fine });
+          return tappe;
+        }
+        tappe.unshift({ rotta: r, s0: capo(r, e), s1: fine });
+        manca -= metri;
+        const scelte = r.vicini[e].filter((c) => !c.fianco);
+        if (!scelte.length) break;
+        const c = scelte[Math.floor(rndVia() * scelte.length)];
+        r = c.rotta; fine = capo(r, c.capo); e = 1 - c.capo;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Il messaggero: percorre le sue tappe sulla strada; vicino al cavaliere (o alla fine) va dritto da lui e si ferma
+   * a VIANDANTI.messaggero.fermo m, voltato verso di lui; se il cavaliere si allontana lo raggiunge. Congedato, torna
+   * al punto di strada da cui è sceso e da lì è un viandante come gli altri.
+   */
+  function muoviMessaggero(w, dt, K) {
+    const M = w.messaggero, Vm = VIANDANTI.messaggero, sella = !!w.cavallo;
+    const dK = Math.hypot(K.x - w.x, K.z - w.z), fermo = sella ? Vm.fermoCavallo : Vm.fermo;
+    let v = 0;
+    if (M.fase === 'strada') {
+      const t = M.tappe[M.i], verso = t.s1 > t.s0 ? 1 : -1;
+      w.rotta = t.rotta; w.verso = verso;
+      v = sella && dK > Vm.rallenta ? Vm.velCavallo : Vm.vel;
+      puntoRotta(t.rotta, w.s, _q);
+      w.s += verso * v * dt * _q.k;
+      if ((w.s - t.s1) * verso >= 0) {
+        if (M.i < M.tappe.length - 1) { const n = M.tappe[++M.i]; w.s = n.s0; }
+        else { w.s = t.s1; M.fase = 'campo'; }
+      }
+      if (dK < 15) M.fase = 'campo';                      // il cavaliere è già lì: gli va incontro dritto
+      if (M.fase === 'campo') { M.discesa = { x: w.x, z: w.z, rotta: w.rotta, s: w.s }; w.fuori = true; }
+    } else if (M.fase === 'campo' || M.fase === 'attesa') {
+      w.guarda = K;
+      if (dK > (M.fase === 'attesa' ? Vm.segue : fermo + 0.1)) {
+        M.fase = 'campo';
+        v = sella ? Vm.campoCavallo : Vm.campo;
+        const k = Math.min(v * dt, dK - fermo) / dK;
+        w.x += (K.x - w.x) * k; w.z += (K.z - w.z) * k;
+      } else M.fase = 'attesa';
+    } else if (M.fase === 'ritorno') {
+      w.guarda = null;
+      const D = M.discesa, dx = D.x - w.x, dz = D.z - w.z, d = Math.hypot(dx, dz);
+      v = sella ? Vm.campoCavallo : Vm.campo;
+      if (d < 0.5) {                                     // di nuovo sulla strada: un viandante come gli altri
+        w.fuori = false; w.messaggero = null; w.rotta = D.rotta; w.s = D.s; w.verso = rndVia() < 0.5 ? 1 : -1;
+        w.lato = 0; w.importante = false;
+      } else {
+        const k = Math.min(1, v * dt / d);
+        w.x += dx * k; w.z += dz * k; w.fx = dx / d; w.fz = dz / d;
+      }
+    }
+    w.v = v; w.attende = M?.fase === 'attesa';
+    w.fermo = v < 0.05 ? w.fermo + dt : 0;
+    w.persona.update(dt, { modo: !sella && v > 0.1 ? 'cammina' : 'fermo', velocita: v });
+  }
+
+  /** Il messaggero: nasce sulla strada a 150–300 m di cammino dal cavaliere (vedi carri.messaggero). */
+  function nasceMessaggero({ x, z, aCavallo = false, nome = 'Un messaggero', veste = null }) {
+    if (!ctx?.centro) return null;
+    const c = ctx.centro, Vm = VIANDANTI.messaggero, kx = x + c.x, kz = z + c.z;
+    // Il punto di strada più vicino al cavaliere
+    let T = null;
+    for (const r of rotteVicine(kx, kz, Vm.cerca)) {
+      for (let s = 0; s <= r.L; s += 10) {
+        puntoRotta(r, s, _p);
+        const d = Math.hypot(_p.x - kx, _p.z - kz);
+        if (d < Vm.cerca && (!T || d < T.d)) T = { rotta: r, s, d };
+      }
+    }
+    if (!T) return null;
+    const tappe = stradaVerso(T, Vm.da + rndVia() * (Vm.a - Vm.da));
+    if (!tappe) return null;
+    // Una persona libera (in sella: una di quelle sedute dei cavalieri); se non ce n'è, il viandante più lontano lascia
+    const pool = aCavallo ? libereCav.capo : liberiVia;
+    let persona = pool.find((p) => !p.usata);
+    if (!persona && !aCavallo) {
+      const via = viandanti.filter((q) => !q.messaggero && !q.importante)
+        .sort((a, b) => Math.hypot(b.x - kx, b.z - kz) - Math.hypot(a.x - kx, a.z - kz))[0];
+      if (via) { muoreViandante(via); persona = via.persona; }
+    }
+    if (!persona) return null;
+    persona.usata = true;
+    const t0 = tappe[0];
+    puntoRotta(t0.rotta, t0.s0, _p);
+    const w = { tipo: 'messaggero', P: { nome, riga: '…', vel: Vm.vel }, persona, rotta: t0.rotta, s: t0.s0,
+      verso: t0.s1 > t0.s0 ? 1 : -1, vNom: Vm.vel, v: 0, lato: 0, fermo: 0, x: _p.x, z: _p.z, h: 0, fx: 0, fz: 1,
+      nascosto: false, importante: true, messaggero: { fase: 'strada', tappe, i: 0, aCavallo: !!aCavallo } };
+    if (veste) { w.vesteDiPrima = persona.veste.clone(); persona.veste.set(veste); }
+    if (aCavallo) {
+      const m = MANTELLI.cavallo[Math.floor(rndVia() * MANTELLI.cavallo.length)];
+      w.cavallo = { specie: 'cavallo', scala: 1.05, mantello: new THREE.Color(m[0]), crini: new THREE.Color(m[1]),
+        stoffa: new THREE.Color(veste ?? '#6a2a22'), finimenti: 1, fase: 0, x: _p.x, z: _p.z, h: 0, dir: 0, beccheggio: 0 };
+    }
+    viandanti.push(w);
+    return 'v' + persona.object.id;
   }
 
   // ─── Cavalieri sulle strade ──────────────────────────────────────────────────────────────────────────────────
@@ -1946,7 +2077,7 @@ export function creaCarri(carta) {
     // (parlare, contrattare: pochi minuti di gioco) no: i veicoli restano dove sono, con un po' di ritardo in più.
     if (tPrec != null && Math.abs(s.tempo - tPrec - dt) > CARRI.saltoTempo) {
       for (const v of [...vivi]) if (!v.trattenuto) muore(v);   // il veicolo scortato resta dov'è
-      for (const w of [...viandanti]) muoreViandante(w);
+      for (const w of [...viandanti]) if (!w.messaggero) muoreViandante(w);   // il messaggero aspetta il cavaliere
       iniziale = true; inizialeVia = true; inizialeCav = true;
     }
     tPrec = s.tempo;
@@ -2186,6 +2317,20 @@ export function creaCarri(carta) {
       o.visible = true;
       o.position.set(lx, w.h, lz);
       o.rotation.set(0, w.guarda ? Math.atan2(w.guarda.x - w.x, w.guarda.z - w.z) : Math.atan2(w.fx, w.fz), 0);
+      const a = w.cavallo;
+      if (a) {                                           // il messaggero a cavallo: cavallo e persona in sella
+        const B = branchi.cavallo, k = B.n;
+        if (k < B.mesh.instanceMatrix.count) {
+          const Ma = matriceAnimale(a, c);
+          Ma.toArray(B.mesh.instanceMatrix.array, k * 16);
+          _v.set(0, 1.44, 0.02).applyMatrix4(Ma);
+          o.position.set(_v.x, _v.y - 0.9 * w.persona.altezza, _v.z);
+          o.rotation.set(0, a.dir, 0);
+          a.mantello.toArray(B.iMant.array, k * 3); a.crini.toArray(B.iCrin.array, k * 3); a.stoffa.toArray(B.iStof.array, k * 3);
+          B.iMoto.array.set([a.fase, clamp(w.v / 0.5, 0, 1), 2 * (w.v > 2.4 ? 1 : 0), 1], k * 4);
+          B.n++;
+        }
+      }
       stat.viandantiVisti++;
     }
     mRuote.count = nr; mRuotePiene.count = np; mCorde.count = nc;
@@ -2308,7 +2453,7 @@ export function creaCarri(carta) {
       }
       for (const w of viandanti) {                       // viandanti: un cerchio a persona
         if (w.nascosto) continue;
-        const lx = w.x - c.x, lz = w.z - c.z, dx = x - lx, dz = z - lz, d = Math.hypot(dx, dz), min = raggio + 0.3;
+        const lx = w.x - c.x, lz = w.z - c.z, dx = x - lx, dz = z - lz, d = Math.hypot(dx, dz), min = raggio + (w.cavallo ? 1.0 : 0.3);
         if (d >= min) continue;
         const k = d > 1e-6 ? min / d : 0;
         x = d > 1e-6 ? lx + dx * k : lx + min; z = d > 1e-6 ? lz + dz * k : z;
@@ -2359,6 +2504,21 @@ export function creaCarri(carta) {
       if (!w) return false;
       w.importante = !!si;
       if (!si) w.notato = null;
+      return true;
+    },
+    /**
+     * Un messaggero per il cavaliere (MISSIONI): nasce sulla strada a 150–300 m di cammino dal punto di strada più vicino
+     * a (x, z) LOCALI, la percorre, poi va dritto dal cavaliere e si ferma a ~2,5 m (3,6 in sella) voltato verso di lui;
+     * se il cavaliere si allontana lo raggiunge. `aCavallo`: in sella; `nome`: per personaVicina; `veste`: colore.
+     * Restituisce l'id ('v…', come personaVicina, gesto, importante) o null (nessuna strada entro 400 m).
+     */
+    messaggero(opz) { return nasceMessaggero(opz ?? {}); },
+    /** Congeda il messaggero `id`: torna alla strada e da lì è un viandante come gli altri. false se non c'è. */
+    congeda(id) {
+      const w = viandanti.find((x) => 'v' + x.persona.object.id === id && x.messaggero);
+      if (!w) return false;
+      if (w.messaggero.fase === 'strada') { w.messaggero = null; w.importante = false; return true; }
+      w.messaggero.fase = 'ritorno';
       return true;
     },
     gesto(id, tipo = 'cenno') {

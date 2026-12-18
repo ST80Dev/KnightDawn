@@ -141,6 +141,21 @@ borgo di partenza, senza committenti di casata.
   4 km e giorno, il primo viandante «giusto» (dall'id e dal giorno, uno su tre) entro 15 m sa di un lavoro vicino come i
   passanti: si ferma e viene incontro sulla strada (carri.importante, VEICOLI #688), saluta col braccio (carri.gesto) e
   lo racconta parlandoci; poi torna normale. `carri.viandantiVicini(x, z, raggio)` (sola lettura) per trovarli. Non ancora: messaggeri e persona di una tappa.
+- **Persona della tappa (18/12/2026, decisione dell'utente).** `tappa.persona: { ruolo, nome, veste? }` (solo con
+  dove.sito): nella Scena la tappa non si apre più arrivando (tappaQui con `pos.persone` la salta); entro
+  `Incarichi.PERSONA_VICINO` (220 m) dalla meta compare la persona (main.js `aggiornaFigureTappe`: un gruppo di abitanti a
+  parte, 6 m dal centro del sito verso il cavaliere), importante come le altre (si volta, saluta, viene incontro; mai
+  «segue») e la tappa si apre parlandole (E). Sulla Carta (viaggio) si apre arrivando, come prima. Tappe con persona:
+  errante.sorgente/sorgente (un pastore), errante.farina/consegna (una donna infarinata), errante.tributo/villaggio (il
+  capovilla), campagna.3/villaggio (un vecchio), lupi.1/villaggio (un vecchio), moneta.1/villaggio (una contadina),
+  febbre.1/villaggio (un bambino), febbre.4/cordone (il sergente), lupobianco.1/capanna (la vecchia), profezia.1/grotta
+  (una donna cieca). Console: `kd.provaIncarico(id)`.
+- **Messaggero (18/12/2026, decisione dell'utente).** Le lettere per il cavaliere (annotaNotizia tipo 'lettera': oggi gli
+  annunci dei capitoli d'arco) nella Scena, fuori dai luoghi, le porta un messo a cavallo (main.js `mandaMessaggero`,
+  `carri.messaggero` di VEICOLI #693): arriva dalla strada, si ferma accanto, saluta; con E (fino a 5 m) la carta con la
+  lettera, poi negli avvisi come sempre e il messo congedato. Più lettere insieme: le porta lo stesso messo. Altrimenti
+  (Carta, luoghi, nessuna strada entro 400 m) la lettera arriva subito come prima; se il messo non è letto in 8 minuti
+  reali o la Scena cambia, la lettera si consegna d'ufficio. Console: `kd.provaMessaggero()`, `kd.messo`.
 - **Ristori gratuiti limitati (12/12/2026, decisione dell'utente).** Registro unico `Events.ristori` (si salva): una
   scelta gratuita che ridà Forza o Salute (fonte, sorso d'acqua alle case…) si usa una volta per ora canonica in tutto il
   luogo; l'ospitalità con pasto o letto in casa (`ristoro: 'giorno'`) una volta al giorno per casa; la grotta frugata

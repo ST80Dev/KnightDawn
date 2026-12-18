@@ -1337,6 +1337,7 @@ Incarichi.registra({
   inizio: 'sorgente',
   tappe: {
     sorgente: {
+      persona: { ruolo: 'contadino', nome: 'Un pastore' },
       dove: { sito: ['naturale'], variante: ['polla'], entro: 9000 }, ore: 'giorno', proposito: 'Riempire la fiasca alla sorgente.',
       titolo: 'La sorgente',
       testo: 'L\'acqua esce fredda fra i sassi. Ma un pastore ci ha portato le pecore a bere, e le bestie pestano la conca: l\'acqua è torbida di fango.',
@@ -1450,6 +1451,7 @@ Incarichi.registra({
   inizio: 'consegna',
   tappe: {
     consegna: {
+      persona: { ruolo: 'popolana', nome: 'Una donna infarinata' },
       dove: { sito: ['villaggio'], entro: 5000, max: 10000 }, ore: 'giorno', proposito: 'Portare i sacchi di farina al villaggio.',
       titolo: 'La farina',
       testo: 'Una donna con le maniche rimboccate ti viene incontro, il viso già sporco di crusca: è lei che fa il pane per tutti. Tasta i sacchi uno per uno, poi si ferma sull\'ultimo. «Questo è bagnato sul fondo. Il mugnaio lo sapeva?»',
@@ -1486,6 +1488,7 @@ Incarichi.registra({
   inizio: 'villaggio',
   tappe: {
     villaggio: {
+      persona: { ruolo: 'popolano', nome: 'Il capovilla' },
       dove: { sito: ['villaggio'], max: 12000 }, ore: 'giorno', proposito: 'Riscuotere il tributo al villaggio.',
       titolo: 'Il villaggio', testo: 'Il capovilla ti riceve sulla soglia, il cappello in mano. Dietro di lui granai mezzi vuoti. «La grandine, signore. Non abbiamo niente. Se prendete il grano, la fame ci ammazza.»',
       opzioni: [
@@ -2467,6 +2470,7 @@ Incarichi.registra({
   id: 'campagna.3', fase: 'errante', titolo: 'Il nome sulla pietra', rischio: 3, arco: 'campagna', inizio: 'villaggio',
   tappe: {
     villaggio: {
+      persona: { ruolo: 'popolano', nome: 'Un vecchio' },
       dove: { sito: ['villaggio'], entro: 10000 }, ore: 'giorno', proposito: 'Trovare nei villaggi i discendenti del nome inciso sulla pietra.',
       titolo: 'Il vecchio', testo: 'Un vecchio porta lo stesso nome della pietra. «Mio nonno giurò per quella casata. Da allora la mia famiglia ha solo guai.» Abbassa la voce. «Sono venuti anche qui. Volevano il suo anello.»',
       opzioni: [
@@ -2586,6 +2590,7 @@ Incarichi.registra({
   id: 'profezia.1', fase: 'errante', titolo: 'La veggente della grotta', rischio: 3, arco: 'profezia', inizio: 'grotta',
   tappe: {
     grotta: {
+      persona: { ruolo: 'popolana', nome: 'Una donna cieca' },
       dove: { sito: ['grotta', 'eremo'], entro: 15000 }, proposito: 'Trovare la veggente di cui parlano tutti.',
       titolo: 'La veggente', testo: 'Una donna cieca siede davanti a un fuoco di ossa. «Ti aspettavo. Una stella è caduta di notte, e dove cade la cenere, cade una corona. Prima che passino tre Luci, qualcuno la raccoglierà. Meglio che sia tu.»',
       opzioni: [
@@ -2676,6 +2681,7 @@ Incarichi.registra({
   id: 'lupi.1', fase: 'errante', titolo: 'Il villaggio taglieggiato', rischio: 2, arco: 'campagna', inizio: 'villaggio',
   tappe: {
     villaggio: {
+      persona: { ruolo: 'popolano', nome: 'Un vecchio' },
       dove: { sito: ['villaggio', 'ovile', 'mulino'], entro: 12000 }, ore: 'giorno', proposito: 'Sentire che cosa è successo al villaggio che ha mandato a chiamare un cavaliere.',
       titolo: 'Il villaggio', testo: 'Il granaio è vuoto, le porte sfondate. Il più vecchio ti parla sottovoce: «Si fanno chiamare i Lupi. Scendono dal passo ogni luna nuova, e stanotte tornano per il resto.»',
       opzioni: [
@@ -2967,6 +2973,7 @@ Incarichi.registra({
       opzioni: [{ text: 'Farsi dire quale villaggio', minuti: 20, vai: 'villaggio' }, NON_ORA],
     },
     villaggio: {
+      persona: { ruolo: 'popolana', nome: 'Una contadina' },
       dove: { sito: ['villaggio', 'ovile', 'mulino'], entro: 12000 }, ore: 'giorno', proposito: 'Chiedere al villaggio chi paga con monete leggere.',
       titolo: 'Il villaggio', testo: 'I contadini si guardano fra loro. Alla fine una donna parla: «Viene uno a comprare il grano, e paga più del giusto. Sempre di sera, sempre con un sacco di monete nuove.»',
       opzioni: [
@@ -3105,6 +3112,7 @@ Incarichi.registra({
       opzioni: [{ text: 'Prendere le radici', minuti: 20, vai: 'villaggio' }, NON_ORA],
     },
     villaggio: {
+      persona: { ruolo: 'bambino', nome: 'Un bambino' },
       dove: { sito: ['villaggio', 'ovile', 'mulino'], entro: 12000 }, ore: 'giorno', proposito: 'Portare le radici del guaritore al villaggio malato.',
       titolo: 'Il villaggio malato', testo: 'Gente sdraiata davanti alle case, al sole. Il pozzo ha un odore dolciastro. Un bambino ti guarda senza forza di parlare.',
       opzioni: [
@@ -3194,6 +3202,7 @@ Incarichi.registra({
       ],
     },
     cordone: {
+      persona: { ruolo: 'soldato', nome: 'Il sergente' },
       dove: { sito: ['villaggio', 'ovile', 'mulino'], entro: 12000 }, proposito: 'Passare il cordone dei soldati e portare l\'erba ai malati.',
       titolo: 'Il cordone', testo: 'Soldati con le torce intorno al villaggio. Il sergente ti sbarra la strada. «Nessuno entra. Domani brucia.»',
       opzioni: [
@@ -3222,6 +3231,7 @@ Incarichi.registra({
   id: 'lupobianco.1', fase: 'errante', titolo: 'La vecchia del bosco', rischio: 3, arco: 'profezia', inizio: 'capanna',
   tappe: {
     capanna: {
+      persona: { ruolo: 'popolana', nome: 'La vecchia' },
       dove: { sito: ['eremo', 'capanna', 'rovina'], entro: 12000 }, ore: 'sera', proposito: 'Andare dalla vecchia del bosco che ha visto il lupo bianco.',
       titolo: 'La vecchia', testo: 'La vecchia rimesta una pentola senza guardarti. «Il lupo bianco è sceso dai monti. Quando il lupo bianco ulula tre notti, muore un signore. Due notti sono già passate.» Fuori, un ululato lungo.',
       opzioni: [

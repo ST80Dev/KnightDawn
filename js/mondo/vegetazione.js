@@ -1955,7 +1955,9 @@ export const SAGOME_CONIFERA = [SAGOME.conifera, SAGOME.coniferaSlanciata];
 /** Parametri del bosco lontano ([Ipotesi] da tarare guardando e misurando). */
 export const BOSCO_LONTANO = {
   // Fascia lungo i fiumi: [metri oltre la sponda, probabilità] per fila; passo di base lungo il fiume (m).
-  fiumi: { passo: 12, fasce: [[4, 0.85], [12, 0.6], [22, 0.3]] },
+  // `stretto`: semilarghezza (m) sotto cui una fila sola per lato, con la probabilità × `radoStretto`; `sposta`: spostamento
+  // a caso lungo (× passo) e di traverso (m, più mezza distanza della fila); `vuoti`: parte delle celle di `vuoto` m senza alberi.
+  fiumi: { passo: 12, fasce: [[4, 0.8], [12, 0.55], [22, 0.3]], stretto: 3, radoStretto: 0.6, sposta: [0.8, 4], vuoto: 70, vuoti: 0.25 },
   griglia: 50,          // m: passo della griglia grossolana su cui si valutano copertura e quota
   raggio: 3000,         // m (in quadrato, dal centro del blocco): oltre, il bosco resta un colore
   // Prestazioni (misura della sessione M1: 137 000 sagome con alpha test raddoppiavano il fotogramma): oltre `da` m
@@ -2063,10 +2065,16 @@ export function* boscoLontanoAPezzi(carta, cx, cz, half, quota, stagione = 0, bu
   // lungo i tracciati dei fiumi fuori dal blocco, sui due lati, file di sagome di riva a `fasce` m oltre la sponda,
   // con passo che cresce con la distanza come il resto del bosco lontano. Posizioni su un reticolo del mondo (`passo`)
   // per non cambiare a ogni spostamento del blocco.
+  // Correzione (segnalazione dell'utente, 18/12/2026: «filari di alberi irreali tutti uguali attaccati e in linea»): il
+  // passo si contava da capo a ogni tratto del tracciato (lunghi 1–3 m), così c'era un albero per tratto, attaccato al
+  // precedente. Ora il cammino lungo il fiume è continuo (`resto` da un tratto all'altro); un albero al più per cella del
+  // reticolo e fascia (`visti`); spostamenti a caso lungo e di traverso (`sposta`), tratti vuoti (`vuoti`: parte delle
+  // celle di `vuoto` m) e sui corsi stretti (semilarghezza sotto `stretto` m) una fila sola per lato e più rada.
   const RF = B.fiumi;
   if (RF) {
-    const sF = derivaSeme(carta.seme, 471);
+    const sF = derivaSeme(carta.seme, 471), visti = new Set();
     for (const pz of tracciatiFiumi(carta, cx, cz, half, false, R)) {
+      let resto = 0;
       for (let k = 0; k + 7 < pz.length; k += 4) {
         if (stanco()) yield* pausa();
         const ax = pz[k], az = pz[k + 1], bx = pz[k + 4], bz = pz[k + 5], w = pz[k + 3];
@@ -2077,23 +2085,31 @@ export function* boscoLontanoAPezzi(carta, cx, cz, half, quota, stagione = 0, bu
         const passo = Math.max(RF.passo, B.cella * d / half);
         const t = Math.min(1, Math.max(0, (d - B.dirada.da) / (B.dirada.a - B.dirada.da)));
         const dirada = 1 - (1 - B.dirada.fino) * t;
-        for (let u = 0; u < lun; u += passo) {
+        const fasce = w < RF.stretto ? RF.fasce.slice(0, 1) : RF.fasce, rado = w < RF.stretto ? RF.radoStretto : 1;
+        let u = resto;
+        for (; u < lun; u += passo) {
           const px = ax + tx * u, pzz = az + tz * u;
-          RF.fasce.forEach(([dist, prob], fi) => {
+          fasce.forEach(([dist, prob], fi) => {
             for (const lato of [-1, 1]) {
-              const x = px - tz * lato * (w / 2 + dist), z = pzz + tx * lato * (w / 2 + dist);
-              const ix = Math.round((cx + x) / RF.passo), iz = Math.round((cz + z) / RF.passo);
+              const x0 = px - tz * lato * (w / 2 + dist), z0 = pzz + tx * lato * (w / 2 + dist);
+              const ix = Math.round((cx + x0) / RF.passo), iz = Math.round((cz + z0) / RF.passo), chiave = `${ix},${iz},${fi},${lato}`;
+              if (visti.has(chiave)) continue;
+              visti.add(chiave);
               const h = hash2(ix, iz, sF ^ (fi * 0x9e3779b9));
-              if (h / 4294967296 >= prob * dirada) continue;
+              if (h / 4294967296 >= prob * dirada * rado) continue;
+              if (hash2(Math.round((cx + x0) / RF.vuoto), Math.round((cz + z0) / RF.vuoto), sF ^ 0x5bd1e995) / 4294967296 < RF.vuoti) continue;
+              const h2 = hash2(ix, iz, sF ^ 0x27d4eb2f), lungo = ((h2 & 0xffff) / 65536 - 0.5) * passo * RF.sposta[0];
+              const trav = ((h2 >>> 16) / 65536 - 0.5) * (RF.sposta[1] + dist * 0.5);
+              const x = x0 + tx * lungo - tz * lato * trav, z = z0 + tz * lungo + tx * lato * trav;
               if (Math.max(Math.abs(x), Math.abs(z)) < half || campo(lim, x, z) < 0.3) continue;
               const y = quota(x, z);
               if (Number.isNaN(y) || y < 0.5 || !fuoriLago(carta, cx + x, cz + z, y)) continue;
-              const eta = 0.6 + 0.9 * (((h >>> 8) & 0xff) / 256) ** 1.4;
-              out.push(x + ((h >>> 16) & 0xff) / 255 * 4 - 2, y, z, eta * (0.55 + 0.45 * campo(lim, x, z)),
-                h & 1 ? SAGOME.riva : SAGOME_LATIFOGLIA[h % 3]);
+              const eta = 0.5 + 1.0 * (((h >>> 8) & 0xff) / 256) ** 1.4;
+              out.push(x, y, z, eta * (0.55 + 0.45 * campo(lim, x, z)), h & 1 ? SAGOME.riva : SAGOME_LATIFOGLIA[(h >>> 1) % 3]);
             }
           });
         }
+        resto = u - lun;
       }
     }
   }

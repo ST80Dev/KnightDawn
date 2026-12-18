@@ -4580,6 +4580,18 @@ lui e gli va incontro lungo la strada fino a 2,5 m, al più 8 m da dove l'ha not
 vive. Prova in Node: col cavaliere 12 m avanti e 3 m di lato il viandante si ferma a 15 m, avanza di 8 m e lo guarda;
 allontanato il cavaliere riparte. Prova: `&importanti` rende importanti tutti i viandanti.
 
+### Il messaggero (18/12/2026) — fatto, da provare
+
+Richiesta di MISSIONI (l'utente ha dato il via): `carri.messaggero({ x, z, aCavallo, nome, veste })` (x, z locali del
+cavaliere) fa nascere un messaggero sulla strada, a 150–300 m di cammino dal punto di strada più vicino al cavaliere
+(cercato entro 400 m, altrimenti null); restituisce l'id 'v…' (come `personaVicina`, `gesto`, `importante`). Percorre la
+strada (a cavallo al trotto finché è a più di 25 m), poi va dritto dal cavaliere per i campi e si ferma a 2,5 m (3,6 in
+sella) voltato verso di lui; se il cavaliere si allontana di oltre 6 m lo raggiunge. Non sparisce per distanza né per i
+salti di tempo. `carri.congeda(id)`: torna al punto di strada da cui era sceso e da lì è un viandante come gli altri
+(riprende la sua veste quando sparisce). Valori in `VIANDANTI.messaggero`. Prova in Node (seme 570549): a piedi arriva a
+2,5 m dopo 274 s, a cavallo a 3,6 m dopo 162 s; segue il cavaliere spostato di 20 m; resta 3 min; congedato torna
+viandante. Prova: `&messaggero[=cavallo]` ne manda uno 2 s dopo il caricamento.
+
 ## Viaggio di notte: torcia, fuoco del campo, zaino (28/11/2026) — prima PR fatta, da provare
 
 Decisioni dell'utente (28/11, sessione «Piano di lavoro»): torcia comprata (una notte, `L`, in mano anche in sella),
@@ -7304,3 +7316,34 @@ Misure della quinta parte:
 - Siti veri del seme, 6 per variante: 0 urti entro 3 m.
 - Headless (85564,11765, forme di prova, main → ramo): chiamate 109,6 → 110,4 (gli sbuffi), triangoli 470 → 478 mila,
   programmi 55 → 56 (gli sbuffi: lo stesso programma dei fiumi, qui prima non in vista), nessun errore.
+
+## Fascia alberata dei fiumi da lontano: niente filari attaccati (18/12/2026) — fatto, misurato, da provare
+
+Segnalazione dell'utente (seme 570549, a valle di 71040,69489): «filari di alberi irreali tutti uguali attaccati e in
+linea geometricamente» lungo un ruscello in un prato. Causa: la fascia alberata dei fiumi oltre il blocco
+(`boscoLontano`, `BOSCO_LONTANO.fiumi`). Il passo lungo il fiume si contava da capo a ogni tratto del tracciato (tratti
+lunghi 1–3 m), quindi c'era una sagoma per tratto, su due–tre file per lato a distanza fissa dalla sponda, senza
+spostamenti di traverso: muri di sagome identiche.
+Correzione:
+- il cammino lungo il fiume è continuo da un tratto all'altro;
+- al più un albero per cella del reticolo (12 m), fila e lato;
+- spostamento a caso lungo (±0,4 passo) e di traverso (±2 m più un quarto della distanza della fila);
+- un quarto delle celle di 70 m senza alberi;
+- sui corsi stretti (semilarghezza < 3 m) una fila sola per lato, più rada;
+- taglie un poco più varie.
+Vale anche per le partite già salvate: la vegetazione si calcola a ogni Scena, dalla Carta, e non è nel mondo salvato.
+Misure, Node, blocco di 71040,69489:
+- sagome della fascia: 1018 → 95;
+- distanza alla più vicina: prima < 1 m (sagome sovrapposte); dopo minimo 5,7 m, mediana 14 m;
+- sagome lontane in tutto: 29 964 → 29 041; con una vicina sotto i 2 m entro 2 km: 615 → 146;
+- tempo di boscoLontano: 332 → 242 ms.
+
+## Pietra incisa più visibile da lontano (18/12/2026) — fatto, da provare
+
+Decisione dell'utente. La lastra resta alta quanto un uomo e sola nell'erba (testi di MISSIONI). Cambiano due cose:
+- il colore: calcare pallido (`menhir` #cbc3b0) con chiazze di lichene giallo-arancio, poco muschio solo in cima;
+  prima era un grigio scuro che si confondeva col prato;
+- attorno al piede un cerchio irregolare di erba calpestata, più chiara del prato (raggio 1,9–2,4 m, `incisa.calpesto`),
+  che si vede anche nella forma lontana; da vicino quattro sassi piatti affondati.
+Misure: Node, triangoli 296 → 392 da vicino, 176 → 192 da lontano; 0 urti entro 3 m sui siti veri. Headless sul punto di
+prova: parte, nessun errore, chiamate 110,4 e triangoli 478 mila, come prima.
