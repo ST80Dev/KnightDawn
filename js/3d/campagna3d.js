@@ -453,13 +453,12 @@ export function* createPoderiAPezzi(suolo, poderi, cx, cz, carta) {
     if (!piatto) metti('tetto', at(0, 0), y0 + S.alto, S.largo + 2 * S.sporto, S.colmo - S.alto, S.fondo + 2 * S.sporto, S.tetto);
     if (S.fienile) {
       const F = S.fienile;
-      metti('tetto', at(F.du, F.dv ?? 0), y0 + F.alto - 0.7, F.largo, 0.9, F.fondo, S.copertura === 'paglia' ? S.tetto : '#7a6248');
+      metti('tetto', at(F.s ?? F.du, F.f ?? F.dv ?? 0), y0 + F.alto - 0.7, F.largo, 0.9, F.fondo, S.copertura === 'paglia' ? S.tetto : '#7a6248');
     }
     if (S.comignolo && !piatto) metti('comignolo', at(S.largo * 0.22, 0), y0 + S.colmo - 0.6, 0.6, 1.5, 0.6, '#8f8574');
-    if (S.pagliaio) {
-      const lato = S.fienile ? -Math.sign(S.fienile.du) || 1 : 1;
-      const [u, w] = at(lato * (S.largo / 2 + 4), S.fondo / 2 + 6);
-      metti('pagliaio', [u, w], suolo.getHeight(u, w), 1, 1, 1, null);
+    if (S.pagliaio) {                                   // il pagliaio del modello è alto 3,35 m, largo 1,95 di raggio
+      const G = S.pagliaio, [u, w] = at(G.s, G.f), k2 = (G.r ?? 1.95) / 1.95;
+      metti('pagliaio', [u, w], suolo.getHeight(u, w), k2, (G.h ?? 3.35) / 3.35, k2, null);
     }
   });
   for (const [nome, m] of Object.entries(parti)) {

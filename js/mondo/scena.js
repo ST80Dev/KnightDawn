@@ -1035,12 +1035,15 @@ export const SBARRAMENTI = {
   // `bassa` m di profondità insieme. Breccia: come un fiume vero, l'emissario incide la soglia di al più `breccia` m e il
   // lago sta così più in basso; ciò che resta sotto deve essere profondo almeno `minima` m. Senza breccia le conche basse e
   // larghe delle pianure (micro-rilievo di pochi m) diventavano laghi di decine di km² (500–600 laghi, ~4 % della terra).
-  area: 1, piccola: 3, bassa: 5, breccia: 6, minima: 3,
+  // Lago fino alla sella (scelta dell'utente, 18/12/2026: «un lago più grande, che sale fino alla sella più bassa e da lì
+  // esce con un emissario»): breccia da 6 a 0,5 m; le soglie di profondità (`bassa`, `minima`, `lago`) salgono degli
+  // stessi 5,5 m (anche `palude`), così le conche che diventano laghi o paludi restano le stesse e cambia solo quanto si riempiono.
+  area: 1, piccola: 3, bassa: 10.5, breccia: 0.5, minima: 8.5,
   // Paludi (decisione dell'utente con la sessione cardine: nel medioevo paludi e laghi erano molti più di oggi, ma i viaggi
   // non vanno spezzati): sotto `lago` m d'acqua (dopo la breccia) la conca non è un lago ma una palude, fondo colmato
   // quasi piano al livello dello sfioro meno la breccia (h' = max(h, livello)); almeno `palude` m e `area` ha. Sulla
   // Carta la cella coperta per almeno `cella` diventa BIOMA.PALUDE (viaggio lento, non acqua).
-  lago: 9, palude: 0.5, cella: 0.35,
+  lago: 14.5, palude: 6, cella: 0.35,
   massima: 20,                  // km²: tetto di un lago o di una palude (oltre, solo la parte più bassa)
 };
 function laghiSbarramento(g, fill, bacino, foce, nx, nz, P, inLago) {
@@ -1090,6 +1093,7 @@ function laghiSbarramento(g, fill, bacino, foce, nx, nz, P, inLago) {
 }
 
 /** Celle della Carta coperte da paludi per almeno SBARRAMENTI.cella: BIOMA.PALUDE (costo di viaggio, colori, eventi). */
+const VARIETA_PALUDE = 300;   // m: come VARIETA.paludeQuota (js/mondo/verifica.js)
 function paludiSullaCarta(carta, paludi) {
   if (!carta.bioma || !paludi.length) return;
   const { cols, rows, cella } = carta, copre = new Float32Array(cols * rows);
@@ -1105,6 +1109,9 @@ function paludiSullaCarta(carta, paludi) {
   for (let i = 0; i < copre.length; i++) {
     const b = carta.bioma[i];
     if (copre[i] < SBARRAMENTI.cella || b === BIOMA.NEVE || b === BIOMA.GHIACCIO || carta.mare[i] || carta.acque[i] !== ACQUA.TERRA) continue;
+    // Niente palude in quota sulla Carta (VARIETA.paludeQuota): col lago fino alla sella le paludi di sbarramento salgono di
+    // qualche metro e toccavano celle sopra il limite (seme 5: 6 celle). Nella Scena la palude resta.
+    if (carta.quota && carta.quota[i] > VARIETA_PALUDE) continue;
     carta.bioma[i] = BIOMA.PALUDE; celle++;
   }
   carta.statistiche = { ...(carta.statistiche || {}), celleDiPalude: celle };
@@ -1900,6 +1907,9 @@ function puntiFissi(carta, curve) {
       // Sorgente: sul terreno vero della Scena (appena sotto). Prima valeva anche il letto della Carta, che può stare
       // decine di metri sotto il terreno: il torrente nasceva in fondo a una conca chiusa (segnalato dall'utente).
       if (k === 0) L = quota(x, z) - cv.prof[k] - F.sponda.altezza;
+      // Emissario di un lago (segnalato dall'utente: laghi chiusi, il fiume ricompare oltre un dosso): parte dal pelo del
+      // lago, non dal fondo vicino alla riva; il letto non risale, quindi incide la soglia (emissarioDaLago).
+      if (k === 0) { const lv = lagoAlCapo(carta, x, z); if (Number.isFinite(lv)) L = Math.max(L, lv - cv.prof[k] - F.sponda.altezza); }
       if (k === m - 1 && foce[ci]) {
         const f = fissi[foce[ci][0]].get(foce[ci][1]);
         if (f) { x = f.x; z = f.z; L = f.L; }
@@ -1967,10 +1977,30 @@ function polilinea(carta, pronto, id) {
       y[j] = conRiva(carta, p.x[j], p.z[j], quotaMondo(carta, p.x[j], p.z[j], seme), false) - p.prof[j] - FIUMI_SCENA.sponda.altezza;
     }
     alPeloPalude(carta, p, y);
+    emissarioDaLago(carta, p, y, tr);
     p.letto = lettoMonotono(y, tr.A.L, tr.B.L);
-    tr.grezzo = conRiquadro(rastrema(carta, inizioSorgente(p, y, tr), tr), carta);
+    tr.grezzo = conRiquadro(rastrema(carta, inizioSorgente(carta, p, y, tr), tr), carta);
   }
   return tr.grezzo;
+}
+
+/**
+ * Emissario di un lago (segnalato dall'utente, 18/12/2026: «la cascata finisce in un lago chiuso; il fiume ricompare più
+ * in basso, oltre un dosso»). Il primo tratto di un corso che parte da un lago: dentro il lago il letto grezzo sta al pelo
+ * del lago (non sul fondo vicino alla riva, che lo portava metri sotto lo specchio), quindi lettoMonotono, che non risale,
+ * tiene il letto a quella quota attraverso la soglia della conca: il fiume la incide e l'acqua esce dal lago.
+ */
+function emissarioDaLago(carta, p, y, tr) {
+  if (tr.ka !== 0) return;
+  const capo = lagoAlCapo(carta, p.x[0], p.z[0]);
+  if (!Number.isFinite(capo)) return;
+  // Il capo (anche appena fuori dalla riva) e i punti dentro il lago: al pelo del lago.
+  y[0] = Math.max(y[0], capo - p.prof[0] - FIUMI_SCENA.sponda.altezza);
+  for (let j = 1; j < y.length; j++) {
+    const lv = livelloLago(carta, p.x[j], p.z[j]);
+    if (!Number.isFinite(lv)) break;
+    y[j] = Math.max(y[j], lv - p.prof[j] - FIUMI_SCENA.sponda.altezza);
+  }
 }
 
 /** Fiume coperto dalla palude: pelo del fiume entro `pelo` m sotto quello della palude; il nastro finisce `sotto` m sotto lo specchio. */
@@ -2006,6 +2036,17 @@ function alPeloPalude(carta, p, y) {
  * sale di quanto cala la profondità (pelo invariato, sempre in discesa). `p.sorgente`: il tratto nasce qui (rocce, acqua.js).
  */
 export const SORGENTI = { lunghezza: 300, minimo: 0.35, profondita: 0.5, lago: 40 };   // con le teste (FIUMI_FINI.testa) il corso nasce già stretto
+/** Livello del lago nel punto o entro SORGENTI.lago m (8 direzioni), NaN se nessuno: il capo di un emissario sta sulla riva. */
+function lagoAlCapo(carta, x, z) {
+  const lv = livelloLago(carta, x, z);
+  if (Number.isFinite(lv)) return lv;
+  const S = SORGENTI;
+  for (let a = 0; a < 8; a++) {
+    const v = livelloLago(carta, x + S.lago * Math.cos(a * Math.PI / 4), z + S.lago * Math.sin(a * Math.PI / 4));
+    if (Number.isFinite(v)) return v;
+  }
+  return NaN;
+}
 function rastrema(carta, p, tr) {
   if (tr.ka !== 0) return p;
   const S = SORGENTI, i0 = p.inizio ?? 0, x0 = p.x[i0], z0 = p.z[i0];
@@ -2040,10 +2081,12 @@ export function sorgentiBlocco(carta, cx, cz, half) {
   return out;
 }
 
-/** Primo punto bagnato di un tratto che parte da una sorgente (FIUMI_SCENA.secco): `p.inizio`. */
-function inizioSorgente(p, y, tr) {
+/** Primo punto bagnato di un tratto che parte da una sorgente (FIUMI_SCENA.secco): `p.inizio`. L'emissario di un lago
+ *  non è una sorgente: bagnato da subito (prima il primo tratto, sulla soglia della conca, restava asciutto fino a 1,5 km). */
+function inizioSorgente(carta, p, y, tr) {
   p.inizio = 0;
   if (tr.ka !== 0) return p;
+  if (Number.isFinite(lagoAlCapo(carta, p.x[0], p.z[0]))) return p;
   const F = FIUMI_SCENA;
   let d = 0, ultimo = -1;
   for (let i = 0; i < p.x.length; i++) {
@@ -2126,8 +2169,9 @@ function raffina(carta, pronto, id) {
     y[i] = via.h[i] - p.prof[i] - F.sponda.altezza;
   }
   alPeloPalude(carta, p, y);
+  emissarioDaLago(carta, p, y, tr);
   p.letto = lettoMonotono(y, tr.A.L, tr.B.L);
-  pronto.raffinati.set(id, conRiquadro(rastrema(carta, inizioSorgente(p, y, tr), tr), carta));
+  pronto.raffinati.set(id, conRiquadro(rastrema(carta, inizioSorgente(carta, p, y, tr), tr), carta));
 }
 
 /**

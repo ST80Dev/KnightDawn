@@ -3397,6 +3397,22 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
   invece che di colpo. Trotto più lento a parità di velocità: ciclo 2,6–3,7 m (a 8 m/s 2,3 passi al secondo, prima
   ~3). Galoppo a falcate più lunghe: ciclo 4,6–7,2 m (a 18 m/s 2,5 al secondo, prima ~3,5), zoccolo più alto,
   escursione a terra fino a 1,4 m (gomito e grassella scorrono fino a ±0,28 m).
+- **Passo e trotto in sella rivisti (18/12, richiesta dell'utente)**: passo 2,4 → 2,8 m/s, trotto 8 → 9 (galoppo
+  invariato, anche nell'animazione). Falcata = appoggio × ciclo alla velocità di sella, così lo zoccolo a terra resta
+  fermo: passo ciclo fino a 2,0 m, appoggio 0,6, falcata 1,2; trotto ciclo 2,6–4,0 m, appoggio 0,3 (sospensione: tutti
+  e quattro staccati due volte per ciclo), zoccoli che si staccano di scatto, corpo più basso a metà appoggio e più alto
+  nella sospensione (±3,5 cm). Al passo e al trotto i posteriori appoggiano 10 cm più sotto il ventre e il corpo si
+  abbassa più in fretta dove la gamba non arriva. Galoppo → trotto sotto 9,6 m/s. Misura in Node (terreno piano):
+  velocità dello zoccolo a terra prima 0,46 (passo) e 1,46 m/s (trotto), ora ~0 (90° percentile 0,04 e 0,07);
+  trotto con tutti gli zoccoli staccati il 40 % del tempo (prima 11 %). Il galoppo scivola ancora (~6 m/s): non toccato.
+- **Il cavallo segue sui pendii ripidi (18/12, decisione dell'utente)**: senza cavaliere in sella sale e scende quanto
+  lui (`pendenzaSegue` 40°, prima 28° in salita e 30° in discesa), oltre quei limiti solo al passo e piano (×0,5 →
+  ×0,3 della velocità al passo); resta indietro e recupera in piano lungo le tracce (tenute per ~200 m invece di 80).
+  Dopo un pendio che lo ha rallentato segue fino a 160 m di distacco invece di fermarsi a 60. In sella i limiti
+  restano 28° e 30°; acqua profonda e pareti (oltre 40° nella marcia, 48° di terreno) restano vietate; la ricomparsa
+  resta solo col fischio. Prova in Node (rampa di 100 m, cavaliere alla corsetta con la sua curva di pendenza, poi 60 m
+  in piano): pendii di 29–40° in salita e in discesa, il cavallo raggiunge il cavaliere da solo in 10 casi su 10 (prima
+  0 su 10: restava fermo e serviva il fischio), da 6 s a ~2 min dopo che il cavaliere si è fermato; a 44° non sale.
   Testa (stessa richiesta): muso più tozzo (largo ~0,16 m invece di 0,13, più corto in punta e arrotondato) e raccordo
   con il collo più tondo: il collo non si assottiglia più in cima ma finisce largo dentro la testa, cranio e ganasce
   partono più indietro e si sovrappongono al collo, e un'ellissoide di «gola» riempie l'angolo sotto la nuca. Narici,
@@ -6419,6 +6435,29 @@ versanti era lo stesso lungo tutto il corso. Ombreggiatura delle pareti (triango
   2,64 → 2,32 (deviazione 0,91 → 1,46); 104583,29348 (già stretta) fondo invariato, pendenza 1,48 → 1,79. Verifiche del mondo
   ok su 3 semi (79190: il KO dei crinali c'è già in main). Generazione di un blocco in gola +10–20 % (98–126 ms).
 - Non fatto: anse più strette nelle gole (il corso in gola segue la valle del rilievo fine; cambiarlo sposterebbe le valli).
+
+## ACQUE: laghi fino alla sella, emissari che escono dal lago (18/12/2026) — fatto, da provare
+
+Segnalato dall'utente (seme 570549, 71040,69489): «la cascata finisce in un lago chiuso su tutti i lati; il fiume ricompare
+più in basso, oltre un dosso» e «il lago è innaturalmente piccolo rispetto alla conca se non trova un emissario». Scelta
+dell'utente: il lago sale fino alla sella (B) e l'emissario incide la soglia (A); solo per i mondi nuovi.
+- **Causa.** I laghi di sbarramento stavano fino a `breccia` (6 m) sotto lo sfioro. Nella Scena l'emissario parte dalla riva
+  come una sorgente: `inizioSorgente` taglia asciutto il primo tratto (fino a 1,5 km) finché il terreno sta oltre `secco`
+  (4 m) sopra il letto, e sulla soglia di un lago è sempre così; `puntiFissi` e `lettoMonotono` facevano partire il letto dal
+  fondo vicino alla riva, metri sotto lo specchio. Il lago verificato (71344,69719, livello 599,5): nessuna acqua per 230 m,
+  dosso fino a 14 m sopra il lago.
+- **A — emissario dal lago** (`scena.js`): `lagoAlCapo` (lago nel punto o entro `SORGENTI.lago` m) riconosce il capo di un
+  emissario; `inizioSorgente` non lo taglia, il punto fisso di partenza sta al pelo del lago e `emissarioDaLago` porta al pelo
+  del lago il letto grezzo dei punti dentro il lago: `lettoMonotono` (che non risale) tiene il letto a quella quota
+  attraverso la soglia, che il fiume incide (forma delle GOLE).
+- **B — lago fino alla sella** (`SBARRAMENTI`): `breccia` 6 → 0,5 m; le soglie di profondità salgono degli stessi 5,5 m
+  (`bassa` 10,5, `minima` 8,5, `lago` 14,5, `palude` 6), così le conche che diventano laghi o paludi restano le stesse e cambia
+  quanto si riempiono. Sulla Carta niente palude sopra 300 m (`paludiSullaCarta`, come `VARIETA.paludeQuota`).
+- **Misure** (Node, laghi di sbarramento; «emissario che non parte dal lago»: nessun nastro entro 60 m dalla riva al pelo del
+  lago): semi 570549/1/2/3 prima 77/107/84/164 su 96/134/115/196 laghi, dopo 2/16/12/27 su 110/147/124/206 (i rimasti sono in
+  buona parte laghi grandi con l'emissario oltre i 60 m). Area dei laghi +35–50 %, laghi +10–15 %, paludi come prima
+  (99–108 → 102–129). Verifiche del mondo su 570549, 1, 5: tutte ok (il KO «paludi sopra 300 m» del seme 1, già in `main`,
+  sparisce). `verifica_vie`: 27 prove, nessun errore. `VERSIONE_GENERATORE`: `+laghi-sella-1`.
 
 ## ACQUE: gradino vero delle cascate (18/12/2026) — fatto, da provare
 

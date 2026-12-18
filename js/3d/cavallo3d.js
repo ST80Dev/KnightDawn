@@ -27,7 +27,7 @@ export const CAVALLO_CFG = {
   cono: 0.5,          // rad: non sta nel cono alle spalle del cavaliere, dove guarda la camera
   diretto: 45,        // m: entro questa distanza, se la linea è libera, taglia dritto invece di seguire le tracce
   passoTraccia: 1,    // m tra due punti delle tracce
-  tracce: 80,         // punti tenuti (gli ultimi ~80 m)
+  tracce: 200,        // punti tenuti (gli ultimi ~200 m: sui pendii ripidi resta molto indietro)
   velPasso: 1.8,      // m/s
   velTrotto: 8,       // m/s: trotto più veloce (oltre, galoppo)
   velSegue: 13,       // m/s: al massimo, quando recupera
@@ -35,6 +35,11 @@ export const CAVALLO_CFG = {
   frenata: 5,         // m/s²
   salitaMax: 28,      // gradi nella direzione di marcia (il cavaliere: 40)
   discesaMax: 30,
+  // Quando segue a piedi (decisione dell'utente, 18/12/2026): sale e scende quanto il cavaliere, oltre salitaMax e
+  // discesaMax solo al passo e piano (×0,5 → ×0,3 al limite), così resta indietro e recupera in piano. In sella no.
+  pendenzaSegue: 40,  // gradi nella direzione di marcia, in salita e in discesa
+  lentoRipido: [0.5, 0.3],
+  indietroRipido: 160,// m: dopo un pendio ripido continua a seguire fin qui (le tracce), invece di fermarsi a `indietro`
   pendenzaParete: 48, // gradi del terreno naturale: lì non entra, come il cavaliere
   gradino: 0.3,       // m: ostacoli più bassi non lo fermano (non scavalca come il cavaliere)
   attesa: 2.5,        // s bloccato prima di smettere di seguire
@@ -46,7 +51,7 @@ export const CAVALLO_CFG = {
   incontro: 8,        // m: se il cavaliere gli viene incontro entro questa distanza, si ferma e lo aspetta
   // Passo 3: in sella (andature riviste con l'utente il 28/11/2026: a cavallo le distanze devono sembrare più corte)
   sella: {
-    vel: { passo: 2.4, trotto: 8, galoppo: 18 },   // m/s: Ctrl, normale, Shift (passo 1,8 → 2,4 il 29/11: più svelto che a piedi)
+    vel: { passo: 2.8, trotto: 9, galoppo: 18 },   // m/s: Ctrl, normale, Shift (passo 1,8 → 2,4 il 29/11, → 2,8 e trotto 8 → 9 il 18/12)
     indietro: 1,                                    // m/s
     accelerazione: 4, frenata: 7,                   // m/s²
     giro: { passo: 1.6, trotto: 1.3, galoppo: 0.8 },// rad/s con A/D: curve più larghe al galoppo
@@ -574,36 +579,45 @@ const GRADI = Math.PI / 180;
 // Le falcate sono più corte del vero (gambe rigide dal gomito): la frequenza compensa.
 // Rivisti con l'utente (29/11): trotto più lento a parità di velocità (cicli più lunghi), galoppo a falcate più lunghe
 // (meno appoggi a terra). falcata = escursione massima dello zoccolo a terra (oltre, lo zoccolo scivola un poco).
+// Rivisti il 18/12 (in sella passo 2,8 e trotto 9 m/s): falcata = appoggio × ciclo alla velocità di sella, così lo
+// zoccolo a terra resta fermo; trotto con appoggio corto (sospensione: tutti e quattro staccati due volte per ciclo),
+// zoccoli che si staccano di scatto (`scatto` < 1: esponente della curva di volo) e corpo che sale nella sospensione.
 export const ANDATURE = {
-  passo:   { ciclo: (v) => lerp(1.5, 1.9, clamp((v - 1.2) / 1.2, 0, 1)), appoggio: 0.62, sfasa: [0.25, 0.75, 0, 0.5], alza: 0.1, falcata: 0.95 },
-  trotto:  { ciclo: (v) => lerp(2.6, 3.7, clamp((v - 3) / 6, 0, 1)), appoggio: 0.4, sfasa: [0, 0.5, 0.5, 0], alza: 0.2, falcata: 1.15 },
-  galoppo: { ciclo: (v) => lerp(4.6, 7.2, clamp((v - 10) / 8, 0, 1)), appoggio: 0.3, sfasa: [0.6, 0.33, 0.33, 0], alza: 0.28, falcata: 1.4 },
+  passo:   { ciclo: (v) => lerp(1.5, 2.0, clamp((v - 1.2) / 1.6, 0, 1)), appoggio: 0.6, sfasa: [0.25, 0.75, 0, 0.5], alza: 0.12, falcata: 1.2, scatto: 1 },
+  trotto:  { ciclo: (v) => lerp(2.6, 4.0, clamp((v - 3) / 6, 0, 1)), appoggio: 0.3, sfasa: [0, 0.5, 0.5, 0], alza: 0.22, falcata: 1.2, scatto: 0.55 },
+  galoppo: { ciclo: (v) => lerp(4.6, 7.2, clamp((v - 10) / 8, 0, 1)), appoggio: 0.3, sfasa: [0.6, 0.33, 0.33, 0], alza: 0.28, falcata: 1.4, scatto: 1 },
 };
+const SOTTO_VENTRE = 0.1;         // m: al passo e al trotto gli zoccoli posteriori appoggiano un poco più avanti
 const METRI_PER_RADIANTE = 0.7;   // m di passi per radiante girando sul posto (gli zoccoli a ~0,7 m dal centro)
 
 /** Andatura per la velocità v (m/s), con isteresi rispetto a quella attuale (niente sfarfallio al limite). */
 export function sceltaAndatura(v, attuale = 'passo') {
   if (attuale === 'passo') return v > 10 ? 'galoppo' : v > 3.2 ? 'trotto' : 'passo';
   if (attuale === 'trotto') return v < 2.9 ? 'passo' : v > 10 ? 'galoppo' : 'trotto';
-  return v < 2.9 ? 'passo' : v < 9 ? 'trotto' : 'galoppo';
+  return v < 2.9 ? 'passo' : v < 9.6 ? 'trotto' : 'galoppo';
 }
 
 /**
  * Pendenza per il cavallo: g = tangente nella direzione di marcia (+ = salita). Curva propria, più prudente del
  * cavaliere: sale bene fino a ~15°, rifiuta oltre salitaMax; in discesa oltre 12° al massimo il trotto, oltre 20° il
  * passo e la velocità cala fino a ×0,25, oltre discesaMax non scende. Su strada la salita pesa meno.
+ * `segue` (il cavallo che segue a piedi): oltre i limiti, fino a pendenzaSegue, al passo e piano (`ripido`).
  * @returns {{fattore:number, massima:'passo'|'trotto'|'galoppo'}|null} null = lì non ci va
  */
-export function pendenzaCavallo(g, strada = false, cfg = CAVALLO_CFG) {
+export function pendenzaCavallo(g, strada = false, cfg = CAVALLO_CFG, segue = false) {
   const ang = Math.atan(g) / GRADI;
+  const ripido = (oltre, max) => (segue && Math.abs(ang) <= cfg.pendenzaSegue + 0.5   // come il cavaliere, al limite compreso
+    ? { fattore: lerp(cfg.lentoRipido[0], cfg.lentoRipido[1], (Math.abs(ang) - max) / (cfg.pendenzaSegue - max)),
+      massima: 'passo', ripido: true }
+    : null);
   if (ang >= 0) {
-    if (ang > cfg.salitaMax) return null;
+    if (ang > cfg.salitaMax) return ripido(ang, cfg.salitaMax);
     const a = strada ? ang * 0.6 : ang;
     const f = a <= 15 ? 1 - 0.1 * a / 15 : lerp(0.9, 0.45, (a - 15) / (cfg.salitaMax - 15));
     return { fattore: Math.max(f, strada ? 0.6 : 0.45), massima: 'galoppo' };
   }
   const d = -ang;
-  if (d > cfg.discesaMax) return null;
+  if (d > cfg.discesaMax) return ripido(d, cfg.discesaMax);
   if (d <= 12) return { fattore: 1, massima: 'galoppo' };
   if (d <= 20) return { fattore: lerp(1, 0.6, (d - 12) / 8), massima: 'trotto' };
   return { fattore: lerp(0.6, 0.25, (d - 20) / (cfg.discesaMax - 20)), massima: 'passo' };
@@ -638,6 +652,7 @@ export function createCavallo(terrain, ostacoli = []) {
 
   const stato = {
     x: 0, z: 0, y: 0, direzione: 0, beccheggio: 0, tempo: 0, riposo: 1,   // riposo: 1 = fermo
+    ripidoA: -Infinity,     // tempo dell'ultimo passo su un pendio ripido (oltre salitaMax o discesaMax) seguendo
     velocita: 0,            // m/s voluta (con accelerazione), sempre in avanti
     velEffettiva: 0,        // m/s percorsa davvero
     andatura: 'passo',      // 'passo' | 'trotto' | 'galoppo'
@@ -657,7 +672,7 @@ export function createCavallo(terrain, ostacoli = []) {
   const tracce = [];        // { x, z } del cavaliere, un punto ogni cfg.passoTraccia m, dal più vecchio
   const pesi = { passo: 1, trotto: 0, galoppo: 0 };          // andature mescolate nel cambio
   const anda = { sfasa: [...ANDATURE.passo.sfasa], appoggio: ANDATURE.passo.appoggio, alza: ANDATURE.passo.alza, ciclo: 1.5,
-    falcata: ANDATURE.passo.falcata };
+    falcata: ANDATURE.passo.falcata, scatto: 1 };
   let self = null;
   let tLinea = 0, lineaDiretta = false;                       // linea libera verso il cavaliere (ricontrollata ~3 volte al s)
   let inBruca = false, tBruca = 0, saltato = 0;
@@ -821,7 +836,7 @@ export function createCavallo(terrain, ostacoli = []) {
       const x = ax + ux * passo * i, z = az + uz * passo * i;
       if (!dentro(x, z) || (terrain.percorribile && !terrain.percorribile(x, z))) return false;
       const h = terrain.getHeight(x, z);
-      if (!pendenzaCavallo((h - hPrima) / passo, false, cfg)) return false;
+      if (!pendenzaCavallo((h - hPrima) / passo, false, cfg, true)) return false;
       hPrima = h;
       if (i === n) break;                               // l'ultimo punto è il cavaliere stesso
       for (const o of ostacoli) {
@@ -891,7 +906,9 @@ export function createCavallo(terrain, ostacoli = []) {
       else return frena(dt);
     }
     if (stato.richiamato && d < 12) stato.richiamato = false;
-    if (d > cfg.indietro && !stato.richiamato) { stato.modo = 'aspetta'; return frena(dt); }
+    // Oltre `indietro` smette di seguire e aspetta; ma se è rimasto indietro per un pendio ripido continua sulle tracce
+    const ripidoDiRecente = stato.tempo - stato.ripidoA < 60 && puntoTracce();
+    if (d > (ripidoDiRecente ? cfg.indietroRipido : cfg.indietro) && !stato.richiamato) { stato.modo = 'aspetta'; return frena(dt); }
     // Zona morta: arrivato, resta fermo (bruca, si guarda attorno) finché il cavaliere non va oltre cfg.riparte.
     if (stato.fermo && !stato.richiamato) {
       if (d <= cfg.riparte) return frena(dt);
@@ -927,9 +944,11 @@ export function createCavallo(terrain, ostacoli = []) {
       if (Math.abs(manca) > 1.2) v = Math.min(Math.max(v, 0.7), cfg.velPasso);
     }
     // Pendenza davanti: rallenta, limita l'andatura o rifiuta
-    const r = pendenzaCavallo(pendenzaAvanti(), terrain.suStrada?.(stato.x, stato.z), cfg);
+    const r = pendenzaCavallo(pendenzaAvanti(), terrain.suStrada?.(stato.x, stato.z), cfg, true);
     if (!r) v = 0;
+    else if (r.ripido) v = Math.min(v, VEL.passo * r.fattore);
     else v = Math.min(v * r.fattore, VEL[r.massima]);
+    if (r && r.massima !== 'galoppo') stato.ripidoA = stato.tempo;   // pendio che lo tiene indietro (anche in discesa)
 
     stato.velocita += clamp(v - stato.velocita, -cfg.frenata * dt, cfg.accelerazione * dt);
     if (stato.velocita < 0.02 && v === 0) stato.velocita = 0;
@@ -1005,9 +1024,11 @@ export function createCavallo(terrain, ostacoli = []) {
     }
     anda.appoggio += (A.appoggio - anda.appoggio) * r;
     anda.alza += (A.alza - anda.alza) * r;
+    anda.scatto += (A.scatto - anda.scatto) * r;
     anda.ciclo += (A.ciclo(v) - anda.ciclo) * r;
     stato.fase = ((stato.fase + percorso / anda.ciclo) % 1 + 1) % 1;   // all'indietro il ciclo va a ritroso
     const moto = clamp(v / 0.6, 0, 1);       // 0 fermo → 1 in marcia
+    stato.moto = moto;
     anda.falcata += (A.falcata - anda.falcata) * r;
     const S = Math.min(anda.appoggio * anda.ciclo, anda.falcata) * moto;
     mod.gambe.forEach((g, i) => {
@@ -1018,11 +1039,13 @@ export function createCavallo(terrain, ostacoli = []) {
       } else {                               // in volo: torna avanti, sollevato
         const u = (p - anda.appoggio) / (1 - anda.appoggio), e = u * u * (3 - 2 * u);
         g.f = S * (e - 0.5);
-        g.volo = anda.alza * moto * Math.sin(Math.PI * u);
+        g.volo = anda.alza * moto * Math.sin(Math.PI * u) ** anda.scatto;
       }
     });
     const f = stato.fase * Math.PI * 2;
-    stato.sobbalzo = moto * ((pesi.passo * 0.008 + pesi.trotto * 0.02) * Math.cos(2 * f) + pesi.galoppo * 0.035 * Math.sin(f));
+    // Trotto: il corpo è più basso a metà appoggio di una diagonale e più alto a metà della sospensione che segue
+    const trotto = -0.035 * Math.cos(2 * (f - Math.PI * anda.appoggio));
+    stato.sobbalzo = moto * (pesi.passo * 0.008 * Math.cos(2 * f) + pesi.trotto * trotto + pesi.galoppo * 0.035 * Math.sin(f));
     stato.dondolo = moto * pesi.galoppo * 0.05 * Math.sin(f + 0.8);
     stato.riposo += ((v < 0.05 && stato.fermoDa > 1 ? 1 : 0) - stato.riposo) * avvicina(v < 0.05 ? 2 : 6, dt);
   }
@@ -1051,7 +1074,9 @@ export function createCavallo(terrain, ostacoli = []) {
       const py = CENTRO_Y + ry * cp + rz * sp, pz = -ry * sp + rz * cp;
       // Da fermo: posteriore destro in riposo sulla punta dello zoccolo, anteriore sinistro un poco avanti
       const riposa = g.posteriore && g.lato < 0, avanza = !g.posteriore && g.lato > 0;
-      const zT = G.z + G.piede + g.f + (riposa ? 0.1 * stato.riposo : 0) + (avanza ? 0.05 * stato.riposo : 0);
+      // In marcia lo zoccolo posteriore appoggia più sotto il ventre (l'escursione resta alla portata della gamba)
+      const zT = G.z + G.piede + g.f + (riposa ? 0.1 * stato.riposo : 0) + (avanza ? 0.05 * stato.riposo : 0)
+        + (g.posteriore ? SOTTO_VENTRE * stato.moto * (1 - pesi.galoppo) : 0);
       const suolo = suoloA(G.x * g.lato, zT) - y + g.volo + (riposa ? 0.05 * stato.riposo : 0);
       return { g, py, pz, zT, suolo, scorre };
     });
@@ -1062,7 +1087,7 @@ export function createCavallo(terrain, ostacoli = []) {
       if (D > reach) abbassa = Math.max(abbassa, D - reach);
     }
     abbassa = Math.min(abbassa, 0.12);
-    stato.abbassa = subito ? abbassa : stato.abbassa + (abbassa - stato.abbassa) * avvicina(25, dt);
+    stato.abbassa = subito ? abbassa : stato.abbassa + (abbassa - stato.abbassa) * avvicina(lerp(25, 60, 1 - pesi.galoppo), dt);
     y -= stato.abbassa;
     stato.y = y;
     for (const c of calcoli) {

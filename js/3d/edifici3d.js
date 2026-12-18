@@ -128,7 +128,7 @@ export function formaCasale(seme, clima = 'temperato') {
   let copertura = pesca(C.coperture ?? COPERTURE.campagna);
   if (C.sostituisci && copertura in C.sostituisci) copertura = C.sostituisci[copertura] ?? pesca(C.coperture);
   const fienile = r() < 0.6 ? (r() < 0.5 ? -1 : 1) : 0;         // lato (s) della tettoia del fienile, 0 = niente
-  const pagliaio = r() < 0.7, comignolo = r() < (C.comignolo?.p ?? 0.7);
+  const pagliaio = r() < 0.7, comignolo = r() < (C.comignolo?.p ?? 0.7), pagliaioD = r() * 3;   // pagliaio: distanza in più
   // Colori e altezze per la sagoma (dal pavimento, ~0,15 m sopra il terreno davanti).
   const col = { ...COL, ...C.colori }, Tt = { ...TETTI[copertura], ...C.tetti?.[copertura] };
   const hex = (c, t) => { const k = new THREE.Color(c); if (t) k.setRGB(Math.min(1, k.r * t[0]), Math.min(1, k.g * t[1]), Math.min(1, k.b * t[2])); return '#' + k.getHexString(); };
@@ -137,9 +137,9 @@ export function formaCasale(seme, clima = 'temperato') {
   const terrazza = copertura === 'terrazza';
   const falda = terrazza ? 0 : (Tt.falda[0] + Tt.falda[1]) / 2;
   return {
-    largo, fondo, piani, intonaco, tinta, copertura, fienile, pagliaio, comignolo,
-    gronda, colmo: terrazza ? gronda + 0.65 : gronda + fondo / 2 * falda + (Tt.paglia ? 0.2 : 0.07),
-    sporto: terrazza ? TERRAZZA.sporto : Tt.sporto, muro,
+    largo, fondo, piani, intonaco, tinta, copertura, fienile, pagliaio, pagliaioD, comignolo,
+    gronda, colmo: terrazza ? gronda + 0.65 : gronda + fondo / 2 * falda + (Tt.paglia ? 0.2 : 0.07), falda,
+    sporto: terrazza ? TERRAZZA.sporto : Tt.sporto, spessore: terrazza ? TERRAZZA.solaio : Tt.spessore, muro,
     tetto: terrazza ? muro : copertura === 'paglia' ? hex(col.paglia) : hex(COL.tetto, Tt.tinta),
   };
 }
@@ -1067,7 +1067,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
         }
       }
       if (M ? M.pagliaio : rnd() < 0.7) {                 // pagliaio sull'aia, davanti di lato
-        const d = r.a + 3 + rnd() * 3;
+        const d = r.a + 3 + (M ? M.pagliaioD : rnd() * 3);
         pagliaio(u - r.s[0] * lato * d + fu * (r.b + 4), v - r.s[1] * lato * d + fv * (r.b + 4));
       }
       if (rnd() < 0.5) catasta(u - fu * (r.b + 0.65), v - fv * (r.b + 0.65), -fu, -fv);   // legna contro il retro
