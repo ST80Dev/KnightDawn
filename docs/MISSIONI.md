@@ -132,12 +132,15 @@ borgo di partenza, senza committenti di casata.
   ha un lavoro da offrire (oste, guaritore, chierico, stalliere, mercante, maestro d'armi, mugnaio: main.js `importanza`,
   Incarichi.tappeAllaPorta e offerteAllaPorta) si fa notare entro 15 m, solo nella Scena: un comportamento per persona
   dal seme (abitanti3d.js, ABITANTI.importante: guarda, cenno, viene incontro a 2,4 m, segue a ~3 m, si mette 3 m
-  davanti), al guinzaglio di 7 m dal suo posto, dove torna. Nessuna differenza fra indispensabili e interessanti. Riga
+  davanti), al guinzaglio di 7 m dal suo posto, dove torna. Voltato verso il cavaliere, una volta per incontro, il gesto (persone3d.js, VEICOLI #684): saluto col braccio per «cenno» e «incontro», cenno del capo per gli altri. Nessuna differenza fra indispensabili e interessanti. Riga
   negli avvisi («Qualcuno ti osserva» e varianti) al più una volta al minuto. Console: `kd.provaImportanti(true)`.
   Passanti (cardine, 17/12): in un borgo o villaggio uno dei popolani che camminano (popolano, popolana, contadino; scelto
   dal luogo e dal giorno) sa di un lavoro offerto in un luogo vicino (entro 8 km, i 6 più vicini) non ancora sentito: si
   fa notare come gli altri e, parlandoci, racconta la voce dell'incarico («Vengo da X. …», poi annunciata: non si ripete
-  arrivando là). Uno per luogo e giorno; di notte i passanti non ci sono. Non ancora: i viandanti sulle strade (carri3d.js).
+  arrivando là). Uno per luogo e giorno; di notte i passanti non ci sono. Viandanti (18/12): fuori dai luoghi, per zona di
+  4 km e giorno, il primo viandante «giusto» (dall'id e dal giorno, uno su tre) entro 15 m sa di un lavoro vicino come i
+  passanti: saluta col braccio (carri.gesto) e lo racconta parlandoci; non si ferma né segue (carri3d non ha ancora il
+  modo). `carri.viandantiVicini(x, z, raggio)` (sola lettura) per trovarli. Non ancora: messaggeri e persona di una tappa.
 - **Ristori gratuiti limitati (12/12/2026, decisione dell'utente).** Registro unico `Events.ristori` (si salva): una
   scelta gratuita che ridà Forza o Salute (fonte, sorso d'acqua alle case…) si usa una volta per ora canonica in tutto il
   luogo; l'ospitalità con pasto o letto in casa (`ristoro: 'giorno'`) una volta al giorno per casa; la grotta frugata

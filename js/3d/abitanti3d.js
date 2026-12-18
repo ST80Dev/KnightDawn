@@ -406,6 +406,15 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
     // Il posto: per chi sta fermo il suo; per chi cammina il punto dove ha lasciato il giro (lo riprende da lì).
     if (!p.casa || (!p.fisso && !p.via && !p.notando)) p.casa = { x: p.x, z: p.z, dir: p.dir };
     p.notando = true;
+    // Il gesto (persone3d.js, VEICOLI #684: modello.gesto('cenno' | 'capo'); il segnaposto a capsula non ce l'ha), una
+    // volta per incontro, quando la persona ha finito di voltarsi verso il cavaliere: il saluto col braccio o un cenno del capo.
+    if (cav && p.importante && !p.salutato) {
+      let dd = Math.atan2(cav.x - p.x, cav.z - p.z) - p.dir; dd = Math.atan2(Math.sin(dd), Math.cos(dd));
+      if (Math.abs(dd) < 0.35 && Math.hypot(cav.x - p.x, cav.z - p.z) < ABITANTI.importante.vicino) {
+        p.salutato = true;
+        p.modello.gesto?.(p.comportamento === 'cenno' || p.comportamento === 'incontro' ? 'cenno' : 'capo');
+      }
+    }
     const vicino = p.importante && cav && Math.hypot(cav.x - p.x, cav.z - p.z) < I.vicino;
     let tx = p.x, tz = p.z;
     if (vicino) {
@@ -431,7 +440,7 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
       }
     }
     p.via = !vicino && Math.hypot(p.x - p.casa.x, p.z - p.casa.z) > 0.25;
-    if (!vicino && !p.via) p.notando = false;
+    if (!vicino && !p.via) { p.notando = false; p.salutato = false; }
     let dd = voluto - p.dir; dd = Math.atan2(Math.sin(dd), Math.cos(dd));
     p.dir += dd * Math.min(1, dt * (p.comportamento === 'cenno' && vicino ? 4 : 2.5));
     o.rotation.y = p.dir;

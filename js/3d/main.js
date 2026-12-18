@@ -54,7 +54,7 @@ import { distanzaStrada, percorsiStrade, attraversamentiBlocco } from '../mondo/
 import { posizionaVegetazione, posizionaVegetazioneAPezzi, coperturaMondo, coperturaTavullia, contaLegna, legnaEntro, alberiDentroMura, aggiungiAlberi } from '../mondo/vegetazione.js';
 import { aggiornaCortili } from './cortili3d.js';
 import { creaVegetazione, creaVegetazioneAPezzi, fonteAlberi, passaggiVietati } from './vegetazione3d.js';
-import { creaAbitanti } from './abitanti3d.js';
+import { creaAbitanti, ABITANTI } from './abitanti3d.js';
 import { creaCarri, BATTUTE } from './carri3d.js';
 import { creaPersone } from './persone3d.js';
 import { semeDaTesto, completa } from '../mondo/rumore.js';
@@ -1207,7 +1207,7 @@ let personaVicina = null;                  // abitante a portata di «E: parla»
 const AZIONI_TASTO = [
   { nome: 'parla', pronta: () => personaVicina,
     esegui: () => (personaVicina.mercato && _haMercato() ? parlaAlMercato(personaVicina) : apriCronista({ nome: personaVicina.nome,
-      riga: personaVicina.viaggio ? parlaPerStrada(personaVicina)
+      riga: personaVicina.viaggio ? rigaDelViandante(personaVicina) ?? parlaPerStrada(personaVicina)
         : rigaDelPassante(personaVicina) ?? vocePersona(personaVicina) ?? personaVicina.riga ?? abitanti.riga(personaVicina) })) },
   { nome: 'porta', pronta: () => portaVicina, esegui: () => apriCronista(portaVicina, portaLuogo) },
   { nome: 'imbarca', pronta: () => approdoVicino, esegui: () => imbarcati(approdoVicino) },
@@ -3149,6 +3149,39 @@ function rigaDelPassante(p) {
   _importanti.t = -Infinity;
   return `«${nome ? `Vengo da ${nome}. ` : ''}${testo.replace(/^«|»$/g, '')}»`;
 }
+// Viandanti importanti (cardine, 18/12/2026): sulle strade, fuori dai luoghi, uno dei viandanti che passano sa di un lavoro
+// offerto in un luogo vicino (come i passanti, voceDaPassante): entro ~15 m saluta col braccio (carri.gesto, VEICOLI
+// #684) e, parlandoci, lo racconta. Uno ogni tanto: per zona di 4 km e giorno, il primo viandante «giusto» che passa.
+const _viandante = { id: null, voce: null, zona: null, salutato: false };
+const _viandantiSentiti = new Set();
+function viandantiImportanti() {
+  if (!carri?.viandantiVicini || !scenaAttuale || !knight || !incarichiAttivi()) return [];
+  const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z;
+  if (luogoQui(x, z)) { _viandante.id = null; return []; }           // nei luoghi ci sono i passanti
+  const zona = `strada.${Math.round(x / 4000)},${Math.round(z / 4000)}`, oggi = `${zona}|${giornoDiGioco()}`;
+  const vicini = carri.viandantiVicini(knight.stato.x, knight.stato.z, ABITANTI.importante.vicino);
+  if (_viandante.id && _viandante.zona === zona) return vicini.filter((v) => v.id === _viandante.id);
+  if (_viandantiSentiti.has(oggi)) return [];
+  const voce = voceDaPassante({ id: zona, x, z });
+  if (!voce) return [];
+  let h = 0; for (const c of oggi) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const w = vicini.find((v) => { let k = h; for (const c of v.id) k = (k * 31 + c.charCodeAt(0)) >>> 0; return k % 3 === 0; });
+  if (!w) return [];
+  Object.assign(_viandante, { id: w.id, voce, zona, salutato: false });
+  return [w];
+}
+/** Parlando al viandante che sa: la voce del lavoro (come rigaDelPassante). → testo o null. */
+function rigaDelViandante(pv) {
+  if (!incarichiAttivi() || !pv?.id || pv.id !== _viandante.id || !_viandante.voce) return null;
+  const { d, l } = _viandante.voce, nome = nomeDiLuogoNotizie(l.id);
+  const testo = voceIncarico(d, valoriVoci(l.x, l.z));
+  if (!Incarichi.annunciati.includes(`${d.id}@${l.id}`)) Incarichi.annunciati.push(`${d.id}@${l.id}`);
+  annotaNotizia({ tipo: 'voce', tag: 'incarico.' + d.id, chi: pv.nome, fonte: 'per strada', testo: nome ? `A ${nome}: ${testo}` : testo });
+  _viandantiSentiti.add(`${_viandante.zona}|${giornoDiGioco()}`);
+  Object.assign(_viandante, { id: null, voce: null });
+  _passante.chiave = null;
+  return `«${nome ? `Vengo da ${nome}. ` : ''}${testo.replace(/^«|»$/g, '')}»`;
+}
 /** La persona `p` (abitanti3d) ha a che fare con un incarico: una tappa alla sua porta, o un lavoro da offrire. */
 function importanza(p) {
   if (!p.fisso) return p === _passante.p && !!_passante.voce;
@@ -3169,7 +3202,9 @@ function personeImportanti() {
   // kd.provaImportanti(true): per le prove dalla console, tutti quelli che stanno a una porta.
   if (incarichiAttivi() || _importanti.prova) passanteCheSa();
   const vale = _importanti.prova ? (p) => !!PORTA_DI_RUOLO[p.ruolo] || p === _passante.p : incarichiAttivi() ? importanza : () => false;
-  const nuove = abitanti.segnaImportanti(vale, knight.stato);
+  const nuove = abitanti ? abitanti.segnaImportanti(vale, knight.stato) : [];
+  // I viandanti sulle strade: il saluto una volta, quando il viandante che sa è vicino.
+  for (const v of viandantiImportanti()) if (!_viandante.salutato && carri.gesto(v.id, 'cenno')) { _viandante.salutato = true; nuove.push(v); }
   if (nuove.length && ora - _importanti.riga > IMPORTANTI.riga) {
     _importanti.riga = ora;
     messaggio(RIGHE_OSSERVA[Math.floor(Math.random() * RIGHE_OSSERVA.length)], 4000);
@@ -6508,6 +6543,8 @@ async function init() {
       return { qui: qui?.id ?? null, p: _passante.p, d: _passante.voce?.d?.id ?? null, l: _passante.voce?.l?.id ?? null };
     },
     rigaDelPassante: (p) => rigaDelPassante(p),
+    get viandante() { return { ..._viandante, voce: _viandante.voce ? `${_viandante.voce.d.id}@${_viandante.voce.l.id}` : null }; },
+    rigaDelViandante: (pv) => rigaDelViandante(pv),
   };
 
   creaLegenda();
@@ -8078,7 +8115,8 @@ function frame(now) {
     }
     if (cavallo && !inPausa && !cronista && !Knight.inSella && !sella.passaggio) cavallo.update(dt, percorso ? null : knight.stato);
     avvisoCavallo();
-    if (abitanti && !inPausa && !cronista && !percorso) { abitanti.update(dt, knight.stato, 1 - _luceGiorno); personeImportanti(); }
+    if (abitanti && !inPausa && !cronista && !percorso) abitanti.update(dt, knight.stato, 1 - _luceGiorno);
+    if ((abitanti || carri) && !inPausa && !cronista && !percorso) personeImportanti();
     if (!inPausa && !cronista) compagni3d.aggiorna(dt, { cavaliere: knight?.stato ?? null, membri: membriInScena(),   // G5
       visibile: inStoria() && !Calendar.inVeglia && !Knight.inSella && !sella.passaggio && scenaAttuale?.tipo === 'mondo' });
     if (carri && scenaAttuale?.tipo === 'mondo') {
