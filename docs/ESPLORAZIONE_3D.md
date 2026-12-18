@@ -5304,19 +5304,22 @@ Percorso di prova (`&prova&lento`, headless), main → ramo: partenza 188 → 18
 
 Via libera dell'utente (via cardine): case sparse vere, salvate con il mondo, 2–4 per km², solo per i mondi nuovi.
 `aggiungiPoderi` (siti.js, dopo `aggiungiNaturali`; `PODERI`): per cella di 1 km la media del bioma (pianura 4, collina 3,
-foresta 1,5, montagna 1 sotto 1.400 m; il resto nessuno), fino a 4 prove per podere; fuori da strade (20 m oltre la
+foresta 0,5, montagna 0,3 sotto 1.400 m (prima 1,5 e 1: troppo cari nel bosco, scelta dell'utente); il resto nessuno), fino a 4 prove per podere; fuori da strade (20 m oltre la
 carreggiata), acqua, piani dei luoghi (150 m), ingombro dei siti (+80 m), case di campagna (120 m) e altri poderi (220 m);
 pendenza ≤ 0,15. Facciata verso la strada più vicina entro 300 m. Non sono siti: `carta.poderi`, Float32Array
 [x, z, verso, quota] (i ~60 punti del gioco che scorrono `carta.siti` non li vedono; niente nome, porta, incarichi né
-segno sulla Carta). In Scena: `poderiVicini` (main.js) li passa a `createSosteAPezzi` come casali (casa rurale con fienile,
-pagliaio, legna, orto, pozzo di CASE) nello stesso oggetto delle soste; le loro porte si tolgono (il pozzo resta).
-Campi del casale attorno (`centriCampagna`), alberi fuori (`pianoDelSito` 0,9), dettagli di campagna3d.js lontani.
-Rimessi i `CAMPAGNA.buchi` attorno a posti naturali e rovine (il commit era rimasto fuori dalla #676).
+segno sulla Carta). In Scena (campagna3d.js, `createPoderiAPezzi`, scelta dell'utente): oltre 250 m dal cavaliere una casa
+semplice in istanze per tutti i poderi del blocco (corpo, tetto e tettoia del fienile, comignolo, pagliaio: ≤ 4
+chiamate), con la sagoma del casale vero (`sagomaCasale` di villaggio3d.js, CASE #697: stesso seme del sito); entro 250 m
+(isteresi 20) il casale completo di `createSosteAPezzi`, uno per podere, costruito col blocco e nascosto finché serve
+(`aggiornaVicino` a ogni fotogramma, main.js). Le porte si tolgono (il pozzo resta). Campi del casale attorno
+(`centriCampagna`), alberi fuori (`pianoDelSito` 0,9), dettagli di campagna3d.js lontani. Rimessi i `CAMPAGNA.buchi`
+attorno a posti naturali e rovine (il commit era rimasto fuori dalla #676).
 `VERSIONE_GENERATORE` `+poderi-1`.
-Misure (seme 570549): 14.263 poderi (pianura 3,5/km², collina 2,4, foresta 1,1; 1,45 sulla terra intera), `carta.poderi`
-228 kB, generazione +2,6 s in Node. Percorso di prova (`&prova&lento`, headless, GPU non misurabile), main → ramo: fra i
-poderi (`centro=58000,87000`) 104 → 115 chiamate, CPU media 6,6 → 7,4 ms; bosco 102 → 119 chiamate, CPU 6,2 → 8,4 ms;
-borgo invariato. **Oltre 1 ms nel bosco: fermo, in attesa di una scelta** (densità nel bosco, poderi lontani in istanze).
+Prima versione (densità 1,5 nel bosco, tutti i poderi nel kit delle soste): bosco 102 → 119 chiamate, CPU media 6,2 →
+8,4 ms, 1 % peggiori 10,7 → 71,3: oltre 1 ms, fermata. Seconda versione (seme 570549): 11.228 poderi (pianura 3,5–3,8/km²,
+collina 2,4, foresta 0,36), `carta.poderi` 180 kB, generazione +1,4 s in Node.
+MISURE_PODERI_2
 
 ## Dettagli della campagna (17/12/2026) — fatto, misurato, da provare
 
