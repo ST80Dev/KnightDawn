@@ -56,6 +56,9 @@
 //                                   `tratto` (m) sulla tappa: esito 'tratto' dopo quei metri, l'agguato a metà
 // ore:   'giorno' (Prima–Nona) | 'mezzogiorno' (Sesta e Nona) | 'sera' (da Vespri) | 'notte' (da Compieta): la tappa si apre solo allora
 // attende: la tappa è aperta ma si gioca solo quando le tappe elencate sono fatte (passi in ordine libero)
+// persona: { ruolo, nome, veste? } (solo con dove.sito): alla meta c'è qualcuno che aspetta (decisione dell'utente, 18/12/2026).
+//          Nella Scena la tappa non si apre da sola arrivando: compare la persona (main.js, personeTappe) e si apre
+//          parlandole. Sulla Carta (viaggio, eventoDiViaggio: pos senza `persone`) si apre arrivando, come le altre.
 // Scelta = { text, prereq(ctx), prereqLabel, serveFatto, minuti, effects, racconto, reply, fatto,
 //            vai: 'tappa' | ['tappa', …] | 'chiusa' (tappa fatta, nessuna nuova) | 'riuscito' | 'fallito',
 //            ricompensa (per questa fine; oltre a oro, onore, esperienza, fatto, rep, oggetto: insegna = punti di
@@ -101,6 +104,7 @@ const Incarichi = {
   RAGGIO_ARRIVO: 70,
   MARGINE_ARRIVO: 30,     // m oltre il raggio del sito (legame.raggio): entrando nel luogo la tappa si apre
   RAGGIO_USCITA: 140,
+  PERSONA_VICINO: 220,    // m: entro questa distanza dalla meta la persona della tappa compare nella Scena
   RIPRESA_FUORI: 500,
   CARRO_VICINO: 80,       // m: un carro più vicino di così si lega a una tappa «carro» (salvo `entro`)     // m: una tappa «fuori» lasciata con «Non ora» si ripropone dopo questo cammino
   MINUTI_GIORNO: 24 * 60,
@@ -574,6 +578,21 @@ const Incarichi = {
     return out;
   },
   /** Tappa da aprire per posizione (ogni secondo reale): pos { x, z, neiLuoghi }. Ritorna { ist, tid } o null. */
+  /**
+   * Le persone delle tappe da far comparire nella Scena: tappe attive con `persona`, giocabili adesso (ore, attese), con
+   * la meta entro PERSONA_VICINO m da pos. → [{ ist, tid, persona, x, z, raggio, chiave }].
+   */
+  personeTappe(pos) {
+    const out = [];
+    for (const a of this.attivi) for (const tid of this.tappeAttive(a)) {
+      const t = this.tappa(a, tid), m = a.legami[tid];
+      if (!t.persona || !t.dove.sito || !m || !this.oraVa(t.ore)) continue;
+      if ((t.attende || []).some(x => !a.fatte.includes(x))) continue;
+      if (Math.hypot(m.x - pos.x, m.z - pos.z) > this.PERSONA_VICINO) continue;
+      out.push({ ist: a, tid, persona: t.persona, x: m.x, z: m.z, raggio: m.raggio || 0, chiave: `${a.id}@${a.origine.id}|${tid}` });
+    }
+    return out;
+  },
   tappaQui(pos) {
     // Una tappa «qui» rimasta aperta (carta chiusa con Esc) si ripropone subito, ovunque.
     for (const a of this.attivi) { const q = this.segueSubito(a); if (q) return { ist: a, tid: q }; }
@@ -597,6 +616,7 @@ const Incarichi = {
         }
         continue;
       } else if (t.dove.sito || t.dove.notizia || t.dove.covo || t.dove.approdo) {
+        if (t.persona && pos.persone) continue;          // nella Scena: si apre parlando alla persona (personeTappe)
         const m = a.legami[tid], d = m ? Math.hypot(m.x - pos.x, m.z - pos.z) : Infinity;
         // Il raggio d'arrivo: RAGGIO_ARRIVO, o il luogo intero (raggio del sito + un margine: si arriva entrando in paese,
         // anche dal bordo, segnalazione dell'utente 12/12/2026); sulla Carta (eventoDiViaggio) il passo è più lungo.
