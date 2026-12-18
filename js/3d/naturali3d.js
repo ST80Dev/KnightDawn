@@ -1019,7 +1019,7 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
     // A monte il blocco arriva fin dove il terreno raggiunge la sua cima (fra K.monte m); col gradino vero solo la lastra.
     let Lb = vero ? 1.2 : K.monte[0];
     while (!vero && Lb < K.monte[1] && terreno(...Q(-Lb, 0)) < yLabbro - 0.2) Lb += 0.5;
-    const cima = (d) => (vero ? yLabbro - 0.03 : yLabbro + 0.05 * Math.max(0, -d)), larga = W / 2 + 0.8;
+    const cima = (d) => (vero ? yLabbro + 0.02 : yLabbro + 0.05 * Math.max(0, -d)), larga = W / 2 + 0.8;
     {
       const pianta = [];
       for (let i = 0; i <= 6; i++) pianta.push(Q(-Lb + (Lb + fronte) * i / 6, larga * (i < 6 ? 0.9 + rnd() * 0.2 : 1)));
