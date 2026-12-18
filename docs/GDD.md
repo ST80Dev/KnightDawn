@@ -233,6 +233,8 @@ quando servono (tecnica e rischi in `docs/ESPLORAZIONE_3D.md`, «Modalità reale
   modalità reale rocche, città, monasteri, villaggi e rovine stanno nei posti veri e hanno i nomi veri (Wikidata);
   il seme decide lo stato (castelli in rovina) e le casate; la rovina di un castello che cadrebbe sul villaggio vero
   della stessa cella non si mette (06/12/2026: le strade del villaggio le passavano dentro). Dettagli in `docs/ESPLORAZIONE_3D.md`.
+- **Regioni reali** [deciso con l'utente, 17/12/2026]: Nord Marche e Romagna e Dolomiti, scelte nel menu, ognuna con le sue
+  partite. Nelle Dolomiti neve perenne sopra 2100 m (i fondovalle senza, alcuni passi dentro) e valichi veri fino a 2500 m.
 - [TBD] Regione fissa o scelta dal giocatore.
 
 #### Regole di generazione: varietà ravvicinata, coerenza di massima

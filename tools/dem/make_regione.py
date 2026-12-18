@@ -68,6 +68,23 @@ REGIONI = {
                   'moderne': {'Riccione', 'Bellaria-Igea Marina', 'Falconara Marittima', 'Vallefoglia', 'Chiaravalle',
                               'Castelfidardo', 'Misano Adriatico'}},
     },
+    # Dolomiti (deciso con l'utente il 17/12/2026): da Madonna di Campiglio e dal Brenta a Sappada e al Comelico, da Trento,
+    # Feltre e Belluno alla Pusteria; 150×91 km. Le cime oltre 3000 m si comprimono sotto 3270 m (`cime`): il formato
+    # (decimetri su 16 bit) arriva a 3276,7 m e un taglio netto farebbe le cime piatte. Fra i castelli niente forti
+    # dell'Ottocento e della Grande Guerra (`escludi`).
+    'dolomiti': {
+        'nome': 'dolomiti', 'titolo': 'Dolomiti',
+        'lat': 46.44, 'lon': 11.775, 'ovest': -75000.0, 'est': 75000.0, 'nord': 45500.0, 'sud': -45500.0,
+        # Partenza nel cuore delle Dolomiti: Castel Colz in Alta Badia, sotto il Sella (Castel Wolkenstein, in Val
+        # Gardena, è addossato alla parete: lì la rocca col borgo non ci sta).
+        'aggiunti': [], 'primi': ('Colz',),
+        'citta': {'abitanti': 30000, 'storiche': set(), 'moderne': set()},
+        'cime': {'da': 3000.0, 'tetto': 3270.0},
+        'escludi': r'^(forte|batteria|opera|tagliata|sbarramento|punta|caserma|blockhaus|werk|sperre)\b',
+        # Laghetti solo dove la conca ha acqua vera nella WBM (almeno questa parte): in montagna il modello di superficie
+        # ha conche fra case e alberi dei fondovalle e sugli altipiani carsici (Pale, Sella), senz'acqua (misura: 279 su 301).
+        'laghiAcqua': 0.3,
+    },
 }
 CELLA = 1000.0
 PASSO = 62.5
@@ -188,6 +205,14 @@ def celle(sorgenti, crs, R, cella, metodo, nodata):
     return out
 
 
+def comprimiCime(h, R):
+    """Quote oltre R['cime']['da'] compresse verso R['cime']['tetto'] (tanh): stessa forma e stesso ordine, mai piatte."""
+    if 'cime' not in R:
+        return h
+    a, b = R['cime']['da'], R['cime']['tetto']
+    return np.where(h > a, a + (b - a) * np.tanh((h - a) / (b - a)), h).astype(h.dtype)
+
+
 def fondale(h, mare, passo):
     """Quote con il mare a fondale stilizzato: −(costa + perKm × distanza dalla costa in km)."""
     d = ndimage.distance_transform_edt(mare) * passo / 1000.0
@@ -298,7 +323,8 @@ def luoghiVeri(R, crs, dove):
         return out
 
     castelli = [c for c in leggi_('castelli') if c['tipi'] & FORTI
-                and not re.match(r'^(mura|porta|torre civica|lunetta|bastione|camminament)', c['nome'], re.I)]
+                and not re.match(r'^(mura|porta|torre civica|lunetta|bastione|camminament)', c['nome'], re.I)
+                and not (R.get('escludi') and re.match(R['escludi'], c['nome'], re.I))]
     comuni = leggi_('comuni')
     abbazie = [a for a in leggi_('abbazie') if re.search(MONASTERI, a['nome'], re.I)]
     CITTA = R['citta']
@@ -358,14 +384,14 @@ def main():
     # Griglia fine: media dei campioni a 30 m attorno a ogni punto (un campione ogni 62,5 m con il cubico
     # prenderebbe a caso un tetto o una cima d'albero del modello di superficie).
     print('griglia fine…')
-    h = leggi(dem, crs, R, PASSO, Resampling.average, -32767)
+    h = comprimiCime(leggi(dem, crs, R, PASSO, Resampling.average, -32767), R)
     w = leggi(wbm, crs, R, PASSO, Resampling.nearest, None)
     assert not np.isnan(h).any(), 'buchi nel DEM'
     mareG = mareAperto(np.nan_to_num(w).astype(np.uint8))
     hG = fondale(h, mareG, PASSO)
 
     print('carta…')
-    hc = celle(dem, crs, R, CELLA, Resampling.average, -32767)
+    hc = comprimiCime(celle(dem, crs, R, CELLA, Resampling.average, -32767), R)
     # Mare della Carta: più di metà della cella è mare nella griglia fine (punti dentro la cella).
     rows, cols = hc.shape
     k = int(round(CELLA / PASSO))
@@ -375,6 +401,16 @@ def main():
 
     print('conche…')
     laghi = conche(hG, PASSO)
+    if 'laghiAcqua' in R:
+        acqua = np.nan_to_num(w).astype(np.uint8) >= 2          # WBM: 2 lago, 3 fiume
+        tenuti = []
+        for l in laghi:
+            d = np.frombuffer(base64.b64decode(l['distanza']), np.uint8).reshape(l['nz'], l['nx']) > 0
+            r0, c0 = int(round(l['z0'] / PASSO)), int(round(l['x0'] / PASSO))
+            if (acqua[r0:r0 + l['nz'], c0:c0 + l['nx']] & d).sum() >= R['laghiAcqua'] * d.sum():
+                tenuti.append(l)
+        print(f"laghetti con acqua vera: {len(tenuti)} su {len(laghi)}")
+        laghi = tenuti
     print(f"laghetti: {len(laghi)}, {sum(l['area'] for l in laghi):.1f} km²")
 
     dove = a.out / R['nome']
@@ -385,7 +421,7 @@ def main():
     (dove / 'griglia.bin.gz').write_bytes(gzip.compress(differenze(qG).tobytes(), compresslevel=9, mtime=0))
     print('tessere…')
     P, L = TESSERA['passo'], TESSERA['lato']
-    hT = leggi(dem, crs, R, P, Resampling.average, -32767)
+    hT = comprimiCime(leggi(dem, crs, R, P, Resampling.average, -32767), R)
     wT = leggi(wbm, crs, R, P, Resampling.nearest, None)
     assert not np.isnan(hT).any(), 'buchi nel DEM (tessere)'
     mareT = mareAperto(np.nan_to_num(wT).astype(np.uint8))
@@ -431,6 +467,8 @@ def main():
         'quote': {'min': float(terra.min()), 'max': float(terra.max()), 'mare': float(mareG.mean())},
         'fonte': 'Copernicus GLO-30 (DEM e WBM)', 'attribuzione': ATTRIBUZIONE,
     }
+    if 'cime' in R:
+        meta['cime'] = {**R['cime'], 'nota': 'quote oltre «da» compresse verso «tetto» (tanh), limite del formato 3276,7 m'}
     (dove / 'regione.json').write_text(json.dumps(meta, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     for f in sorted(dove.iterdir()):
         print(f'{f.name:16s} {f.stat().st_size / 1024:8.1f} KB')

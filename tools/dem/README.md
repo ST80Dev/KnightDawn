@@ -72,19 +72,24 @@ Esempio: spostare il centro sul punto copiato da Google Maps (tasto destro sul l
 python make_heightmap.py --copernicus --lat 43.8990 --lon 12.7550
 ```
 
-## 4. Regione della modalità reale
+## 4. Regioni della modalità reale
 
-`make_regione.py` prepara il rilievo di una regione intera (oggi Nord Marche e Romagna, 148×82 km fino ad Ancona) da Copernicus
+`make_regione.py` prepara il rilievo di una regione intera (`--regione nordmarche`, il default: 148×82 km fino ad Ancona;
+`--regione dolomiti`: 150×91 km da Trento a Sappada) da Copernicus
 GLO-30, con la maschera delle acque: Carta a 1 km, griglia fine a 62,5 m, tessere da 31,25 m per le Scene (con i
 rialzi di case e alberi spianati in pianura) e laghi fini, in `assets/terrain/nordmarche/` (formati in testa allo
 script e in `regione.json`). Serve anche `scipy`:
 
 ```
 pip install numpy rasterio scipy
-python make_regione.py
+python make_regione.py --regione dolomiti
+python make_regione.py --regione dolomiti --luoghi
 ```
 
-Si gioca con `?mondo=reale` nell'indirizzo (con `&carta` si apre la vista della Carta).
+Le regioni stanno nella tabella `REGIONI` in testa allo script; nel gioco la stessa regione va in `js/mondo/reale.js`
+(`REGIONI`) e in `js/save.js` (`AUTOSAVE_REALE`).
+
+Si gioca dal menu (riga «Mondo»), o con `?mondo=reale` (Marche) o `?mondo=dolomiti` nell'indirizzo (con `&carta` si apre la vista della Carta).
 
 ## 5. Verificare nel gioco
 

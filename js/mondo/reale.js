@@ -20,6 +20,14 @@ export const REGIONI = {
   nordmarche: { cartella: 'assets/terrain/nordmarche/', luoghi: 'luoghi.json', url: 'reale',
     nome: 'Nord Marche e Romagna', riga: 'rilievo vero, 148×82 km fino ad Ancona; luoghi e nomi dal seme',
     clima: { temperaturaMare: 14 }, valichi: [0, 1500] },
+  // Dolomiti (deciso con l'utente il 17/12/2026): neve perenne sopra 2100 m (i fondovalle senza, alcuni passi dentro),
+  // valichi veri fino a 2500 m; le cime oltre 3000 m compresse sotto 3270 m (tools/dem/make_regione.py).
+  dolomiti: { cartella: 'assets/terrain/dolomiti/', luoghi: 'luoghi.json', url: 'dolomiti',
+    nome: 'Dolomiti', riga: 'rilievo vero, 150×91 km da Trento e dal Brenta a Sappada; luoghi e nomi dal seme',
+    clima: { temperaturaMare: 14, neve: 2100 }, valichi: [0, 2500],
+    // m entro cui un luogo vero sale sul punto più alto (Marche: 350, LUOGHI_VERI.raggio): fra le pareti 350 m portavano
+    // le rocche in cima alle rupi, fino a 450 m sopra il castello vero (Castel Wolkenstein a 2107 m invece di ~1600).
+    raggioLuoghi: 200 },
 };
 
 /** Regione dal valore di ?mondo= (la chiave dell'elenco o il suo `url`), o null. */
@@ -164,7 +172,7 @@ export function generaCartaReale(dati, seme, opzioni = {}) {
     rilievoFine: RF,
     reale: { nome: meta.nome, titolo: meta.titolo, fonte: meta.fonte, attribuzione: meta.attribuzione,
       centro: meta.centro, proiezione: meta.proiezione, tessere: meta.tessere, luoghiVeri: dati.luoghi,
-      valichi: REGIONI[meta.nome]?.valichi },
+      valichi: REGIONI[meta.nome]?.valichi, neve: REGIONI[meta.nome]?.clima?.neve, raggioLuoghi: REGIONI[meta.nome]?.raggioLuoghi },
     statistiche: {
       frazioneMare: celleMare / n, cima: Math.round(cima), laghi: dren.laghi + RF.laghi.length,
       biomi: Object.fromEntries(NOMI_BIOMI.map((nome, b) => [nome, contaBiomi[b] / (terraB || 1)])),

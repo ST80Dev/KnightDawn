@@ -417,6 +417,8 @@ export function climaEBiomi(seme, cols, rows, quota, mare, acque, reale = null) 
   const C = CLIMA, B = C.biomi, n = cols * rows;
   // Modalità reale (js/mondo/reale.js): temperatura vera al livello del mare, niente fascia arida a sud.
   const temperaturaMare = reale ? new Float32Array(n).fill(reale.temperaturaMare) : temperatureBase(seme, cols, rows);
+  // Regione con la quota della neve perenne (Dolomiti, `neve` m): la soglia di temperatura che la mette lì.
+  const sogliaNeve = reale?.neve != null ? reale.temperaturaMare - C.gradiente * reale.neve : C.neve;
   const temperatura = new Float32Array(n);
   for (let i = 0; i < n; i++) temperatura[i] = temperaturaMare[i] - C.gradiente * Math.max(0, quota[i]);
 
@@ -449,7 +451,7 @@ export function climaEBiomi(seme, cols, rows, quota, mare, acque, reale = null) 
       const T = temperatura[i], T0 = temperaturaMare[i], u = umidita[i], q = quota[i];
       if (mare[i]) { bioma[i] = T0 < C.mareGhiacciato ? BIOMA.GHIACCIO : BIOMA.ACQUA; continue; }
       if (acque[i] === ACQUA.LAGO || acque[i] === ACQUA.LAGO_COSTIERO) {
-        bioma[i] = T < C.neve ? BIOMA.GHIACCIO : BIOMA.ACQUA; continue;
+        bioma[i] = T < sogliaNeve ? BIOMA.GHIACCIO : BIOMA.ACQUA; continue;
       }
       // Bordo frastagliato: un rumore fine sposta le soglie di temperatura (transizioni brevi e irregolari).
       const j = B.bordo.ampiezza * fbm(x, y, sJ, B.bordo.lunghezza, 3);
@@ -459,7 +461,7 @@ export function climaEBiomi(seme, cols, rows, quota, mare, acque, reale = null) 
       const gx = (Q(x + 1, y) - Q(x - 1, y)) / 2000, gy = (Q(x, y + 1) - Q(x, y - 1)) / 2000;
       const pend = Math.sqrt(gx * gx + gy * gy);
       let b;
-      if (T + j < C.neve) b = BIOMA.NEVE;
+      if (T + j < sogliaNeve) b = BIOMA.NEVE;
       else if (pend > B.ripido || (T + j < C.bosco && pend > B.ripidoAlto)) b = BIOMA.ROCCIA;
       else if (q >= 1500) b = BIOMA.MONTAGNA;
       else if (q < B.palude.quota && u > B.palude.umida && T > B.palude.caldo && mosso < B.palude.piatto
