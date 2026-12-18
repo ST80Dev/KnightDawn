@@ -1206,7 +1206,7 @@ let personaVicina = null;                  // abitante a portata di «E: parla»
 // sessioni aggiungono qui la loro voce invece di un proprio keydown (persona vicina in testa, cavallo in fondo).
 const AZIONI_TASTO = [
   { nome: 'parla', pronta: () => personaVicina,
-    esegui: () => (personaVicina.tappa ? parlaAllaTappa(personaVicina) : personaVicina.mercato && _haMercato() ? parlaAlMercato(personaVicina) : apriCronista({ nome: personaVicina.nome,
+    esegui: () => (personaVicina.tappa ? parlaAllaTappa(personaVicina) : parlaAlMesso(personaVicina) ? null : personaVicina.mercato && _haMercato() ? parlaAlMercato(personaVicina) : apriCronista({ nome: personaVicina.nome,
       riga: personaVicina.viaggio ? rigaDelViandante(personaVicina) ?? parlaPerStrada(personaVicina)
         : rigaDelPassante(personaVicina) ?? vocePersona(personaVicina) ?? personaVicina.riga ?? abitanti.riga(personaVicina) })) },
   { nome: 'porta', pronta: () => portaVicina, esegui: () => apriCronista(portaVicina, portaLuogo) },
@@ -1259,6 +1259,11 @@ function cercaPortaVicina() {
   personaVicina = figureTappe?.personaVicina(st.x, st.z, st.direzione) ?? abitanti?.personaVicina(st.x, st.z, st.direzione) ?? null;
   // Viandanti sulle strade (carri3d.js): portano già il nome e la riga
   if (!personaVicina && carri && scenaAttuale?.tipo === 'mondo') personaVicina = carri.personaVicina(st.x, st.z, st.direzione);
+  // Il messo a cavallo si ferma a 3,6 m (oltre i 3 m della persona vicina): con la lettera in mano si parla fino a 5 m.
+  if (!personaVicina && _messo?.salutato) {
+    const v = carri?.viandantiVicini?.(st.x, st.z, MESSO.arrivato)?.find((q) => q.id === _messo.id);
+    if (v) personaVicina = { id: _messo.id, nome: 'Il messo', viandante: true };
+  }
   let migliore = PORTA.distanza;
   // In sella le porte non si aprono (negli interni non si entra a cavallo: si smonta); la persona vicina sì
   for (const r of Knight.inSella ? [] : [...rocche, ...villaggi]) {
@@ -2348,6 +2353,7 @@ function parlaPerStrada(p) {
 
 /** Una notizia diventa un foglio nello scrittoio (J) e compare negli avvisi (pallino sul suo segnalibro). */
 function annotaNotizia(doc) {
+  if (doc.tipo === 'lettera' && !doc.consegnata && mandaMessaggero(doc)) return;   // la porta un messo (consegnaLettere)
   const quando = `${Calendar.oraCanonica()} del ${Calendar.inVeglia ? `giorno ${Calendar.giornoVeglia}` : `Diario ${Calendar.diario}`}`;
   const d = { ...doc, fonte: doc.fonte ? `${doc.fonte}, a ${quando}` : null, quando, letto: false };
   if (d.tipo === 'voce') conosciNomiSentiti(d.testo);  // una voce che nomina una casata: ora se ne ha notizia
@@ -3206,6 +3212,7 @@ function personeImportanti() {
   const vale = _importanti.prova ? (p) => !!PORTA_DI_RUOLO[p.ruolo] || p === _passante.p : incarichiAttivi() ? importanza : () => false;
   const nuove = abitanti ? abitanti.segnaImportanti(vale, knight.stato) : [];
   aggiornaFigureTappe();
+  controllaMesso();
   if (figureTappe) nuove.push(...figureTappe.segnaImportanti(() => true, knight.stato));
   // I viandanti sulle strade: il saluto una volta, quando il viandante che sa è vicino.
   for (const v of viandantiImportanti()) if (!_viandante.salutato && carri.gesto(v.id, 'cenno')) { _viandante.salutato = true; nuove.push(v); }
@@ -3250,6 +3257,54 @@ function parlaAllaTappa(p) {
   ist.dentro[tid] = true;
   mostraTappa(ist, tid);
   _figureChiave = '#';                                // dopo la carta si rifà l'elenco (la tappa può essere fatta)
+}
+// Il messaggero (decisione dell'utente, 18/12/2026): una lettera per il cavaliere (tipo 'lettera' di annotaNotizia) non
+// compare più da sola negli avvisi quando il cavaliere è nella Scena fuori dai luoghi: un messo a cavallo arriva dalla
+// strada più vicina (carri.messaggero, VEICOLI #693), si ferma accanto a lui e saluta; parlandogli (E) si legge la
+// lettera. Altrimenti (sulla Carta, nei luoghi, nessuna strada vicina) arriva come prima. Se il messo non arriva in
+// MESSO.attesa ms, o il cavaliere lascia la Scena, la lettera si consegna comunque (nessuna lettera persa).
+const MESSO = { attesa: 8 * 60 * 1000, arrivato: 5, nome: 'Un messo' };
+let _messo = null;                                  // { id, docs: [doc], t0, salutato }
+/** Manda un messo con la lettera `doc`: true se è partito (o ne porta già una), false se la lettera va consegnata subito. */
+function mandaMessaggero(doc) {
+  if (_messo) { _messo.docs.push(doc); return true; }
+  if (!inStoria() || !knight || !carri?.messaggero || scenaAttuale?.tipo !== 'mondo' || cronista || percorso) return false;
+  const pos = posCavaliere();
+  if (!pos || luogoQui(pos.x, pos.z)) return false;
+  const id = carri.messaggero({ x: knight.stato.x, z: knight.stato.z, aCavallo: true, nome: MESSO.nome });
+  if (!id) return false;
+  _messo = { id, docs: [doc], t0: performance.now(), salutato: false };
+  messaggio('Un messo a cavallo ti cerca sulla strada.', 5000);
+  return true;
+}
+/** Le lettere del messo negli avvisi (consegnate), e il messo congedato. */
+function consegnaLettere() {
+  if (!_messo) return;
+  const { id, docs } = _messo;
+  _messo = null;
+  carri?.congeda?.(id);
+  for (const d of docs) annotaNotizia({ ...d, consegnata: true });
+}
+/** Una volta al secondo: il saluto quando il messo è arrivato; la consegna d'ufficio se tarda o la Scena cambia. */
+function controllaMesso() {
+  if (!_messo) return;
+  if (!carri || scenaAttuale?.tipo !== 'mondo' || performance.now() - _messo.t0 > MESSO.attesa) { consegnaLettere(); return; }
+  const v = carri.viandantiVicini?.(knight.stato.x, knight.stato.z, 30)?.find((q) => q.id === _messo.id);
+  if (v && v.distanza < MESSO.arrivato && !_messo.salutato && carri.gesto(_messo.id, 'cenno')) {
+    _messo.salutato = true;
+    messaggio('Il messo ti tende una lettera sigillata.', 4000);
+  }
+}
+/** Parlando al messo: le lettere, una carta per tutte, poi negli avvisi come sempre. → true se era il messo. */
+function parlaAlMesso(pv) {
+  if (!_messo || pv?.id !== _messo.id) return false;
+  const docs = _messo.docs;
+  consegnaLettere();
+  cartaCronista.mostra({ titolo: docs.length > 1 ? 'Lettere' : (docs[0].titolo ?? 'Una lettera'),
+    testo: `Il messo ti porge ${docs.length > 1 ? 'le lettere' : 'la lettera'} e aspetta che tu rompa il sigillo.\n\n`
+      + docs.map((d) => (docs.length > 1 && d.titolo ? `${d.titolo}. ` : '') + (d.testo ?? '')).join('\n\n'),
+    opzioni: [ESCI] });
+  return true;
 }
 /** Il sito più vicino a `da` (predefinito: il borgo di partenza) fra i tipi dati (Incarichi.sitoVicino). */
 function trovaSito(tipi, entro = null, da = null, filtro = null) {
@@ -6592,6 +6647,9 @@ async function init() {
       return ist && { ist, mete: Incarichi.tappeAttive(ist).map((tid) => ({ tid, ...Incarichi.metaDi(ist, tid) })) };
     },
     get figureTappe() { return figureTappe; },
+    /** Il messaggero (prove): una lettera finta; kd.messo dice chi la porta. */
+    provaMessaggero: () => annotaNotizia({ tipo: 'lettera', tag: 'prova', chi: 'Prova', titolo: 'Lettera di prova', testo: 'Una lettera di prova.' }),
+    get messo() { return _messo && { id: _messo.id, lettere: _messo.docs.length, salutato: _messo.salutato }; },
     get viandante() { return { ..._viandante, voce: _viandante.voce ? `${_viandante.voce.d.id}@${_viandante.voce.l.id}` : null }; },
     rigaDelViandante: (pv) => rigaDelViandante(pv),
   };
