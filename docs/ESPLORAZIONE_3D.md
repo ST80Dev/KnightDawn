@@ -5307,8 +5307,8 @@ Piano di MISSIONI approvato dall'utente: qualcosa da trovare fuori dalle strade.
 con MISSIONI, js/data/naturali.js), uno ogni 3 km² di terra, a 120–1500 m dalla strada fine più vicina, a ≥ 400 m l'uno
 dall'altro, almeno uno entro 2 km da ogni villaggio (prima quelli; se nessun posto va, ripiego su albero, masso o pietra
 incisa anche fuori bioma), poi gli altri da punti a caso in ordine dal caso. Variante dai pesi per bioma (contratto). La
-cascata solo dove l'alveo delle Scene scende di ≥ 2,5 m in 10 m (candidati sui corsi d'acqua; `ciglio` e `dir` della
-corrente; il sito sulla riva della pozza sotto il salto, dove si arriva a piedi); lo sperone solo in cima a un dosso più
+cascata solo su un tratto ripido del torrente (vedi «Cascate sul pelo della Scena» sotto; il sito sulla riva della
+pozza, dove si arriva a piedi); lo sperone solo in cima a un dosso più
 alto di tutto a 75 e 150 m, in collina o montagna (candidati portati in salita; `vista` verso valle). Pendenza al centro
 ≤ 0,22 (polla e stagno 0,15, cascata 0,35); all'asciutto; lontano dall'ingombro degli altri siti. Campi in più: `bioma`,
 `strada` (m), `villaggio` (id entro 2 km). Raggio 12 m (cascata 18). Forme 3D: VEGETAZIONE (js/3d/naturali3d.js); lo
@@ -5318,6 +5318,18 @@ Misure su 10 semi (570549 e 1–9): 3.189–3.397 per mondo (3,0 km² di terra c
 (mediana 617–686); distanza minima fra due 400 m; villaggi senza un naturale entro 2 km 0–1 su 266–295; verificaSiti ok;
 0,6–1,0 s di generazione. Varianti (seme 570549): albero ~690, alveare ~490, radura ~440, tana ~400, pietra incisa ~380,
 masso ~270, stagno ~245, polla ~185, sperone ~133, cascata ~38 (solo i salti veri).
+
+**Cascate sul pelo della Scena (17/12/2026, strada B scelta dell'utente).** Difetto misurato da VEGETAZIONE: le 38
+cascate del seme 570549 non avevano acqua al ciglio (il salto si cercava nell'alveo di `scavaFiumi` sulla quota della
+Carta, e i «salti» erano il pendio asciutto accanto al torrente). Il pelo dell'acqua delle Scene (`quotaFinale`,
+`esito.livello`) è quasi sempre una rampa liscia: in 10 m cade meno di 0,5 m nell'89 % dei campioni, 2,5 m o più solo
+nell'1,5 %. Ora il generatore campiona ogni corso ogni 5 m (`SITI.naturali.cascata`) e prende le finestre di 30 m con
+acqua a ogni campione e caduta ≥ 15 % (a ≥ 150 m l'una dall'altra sullo stesso corso); dati nel sito: `ciglio` (centro
+della finestra), `dir`, `tratto`, `peloMonte`, `peloValle`, `salto`, `pozza` (6 m a valle). Il gradino vero lo scava la
+Scena (ACQUE, `scavaFiumi`/`fiumiScena`), la forma è di VEGETAZIONE. Distanza minima dalle strade per la cascata 40 m
+(`stradaCascata`). Misure (semi 570549/1/2/3): 25/48/33/30 cascate, tutte con acqua al ciglio e nella pozza, sito
+all'asciutto, centro a 9–13 m dal ciglio, salto 4,5–12,6 m (mediana ~4,9); `verificaSiti` ok; `aggiungiNaturali`
+~1,3 s. `VERSIONE_GENERATORE` `+cascate-scena-1`.
 
 ## Guadi dritti (12/12/2026) — fatto, misurato, da provare
 
