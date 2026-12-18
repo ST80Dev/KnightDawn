@@ -6374,8 +6374,10 @@ VEGETAZIONE disegna lastra, getto e spruzzi sopra (`quoteCascata(carta, sito)` l
   scende ancora di `GRADINO.fondo` (1,2 m, raggio 4 m). Abbassare non fa traboccare l'acqua.
 - **A monte**: pelo alzato verso `peloMonte` col letto (la soglia di roccia), ma al più `sponda` (0,5 m) sotto la riva più
   bassa misurata ai lati nel mezzo tratto a monte (una volta per cascata). Dove le sponde sono basse resta la rapida.
-- **Al ciglio** il pelo cade in `GRADINO.salto` (0,4 m); il nastro ha un punto ogni 0,4 m nel tratto (`peloCascata` in
-  `tracciatiFiumi`), quindi nastro e pelo della Scena coincidono. Il terreno disegnato ha celle fini di 2,6 m: lì il salto del
+- **Al ciglio** il pelo cade in `GRADINO.salto` (0,4 m); il nastro ha un punto ogni 0,4 m nel tratto e segue il pelo col
+  gradino, ma **si interrompe sul salto** (richiesta di VEGETAZIONE: l'acqua che cade la disegna la cascata, dal labbro della
+  lastra alla pozza). Per VEGETAZIONE: il pelo della pozza è `sito.peloValle`, il piede è il ciglio, il salto vero è
+  `quoteCascata(...).salto` (non `sito.salto`, che è il dislivello dei 30 m). Il terreno disegnato ha celle fini di 2,6 m: lì il salto del
   letto è una parete ripida di una cella, coperta dalla lastra e dal getto di VEGETAZIONE.
 - Indice delle cascate per celle di 512 m, rifatto se cambia il numero dei siti (in generazione la quota si chiede anche
   prima dei luoghi naturali). Mondi salvati senza `peloValle`: nessun gradino.

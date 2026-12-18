@@ -3317,7 +3317,11 @@ export function tracciatiFiumi(carta, cx, cz, half, dentro, raggio = Infinity, v
     };
     const tocca = [];
     const metti = (x, z, pelo, w, s = 0) => {
-      pelo = peloCascata(carta, x, z, pelo);   // gradino delle cascate
+      // Gradino delle cascate: il nastro si interrompe sul salto (l'acqua che cade la disegna la cascata di VEGETAZIONE,
+      // dal labbro della lastra alla pozza); a monte e a valle segue il pelo col gradino.
+      const g = carta.siti ? cascataIn(carta, x, z) : null;
+      if (g && g.s > -GRADINO.salto && g.s < 0) { punti.push(null); tocca.push(false); return; }
+      if (g) pelo = peloGradino(carta, g.c, g.s, pelo);
       const lago = livelloLago(carta, x, z);   // dentro un lago in quota il nastro non serve (resterebbe sotto la superficie)
       punti.push(lago >= pelo ? null : [x - cx, z - cz, pelo, w]);
       tocca.push(s !== 0);
