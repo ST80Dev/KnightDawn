@@ -5915,6 +5915,10 @@ function* preparaMondo(desc) {
   // Prima ombra del sole sulla vegetazione: senza, il primo aggiorna() dopo lo scambio la calcola tutta.
   yield* veg.preparaOmbre(cieloScena.direzioneSole, MS_PEZZO);
   yield 'ombre';
+  // Erba vicina e livelli degli alberi dove arriva il cavaliere (desc: il suo punto nel mondo), a pezzi: il primo
+  // aggiorna() dopo lo scambio non li rifà tutti in un fotogramma (scatti di «vegetazione: aggiorna», 18/12/2026).
+  yield* veg.prepara(desc.cx - cx, desc.cz - cz, MS_PEZZO);
+  yield 'vegetazione vicina';
   // Shader e texture pronti prima dello scambio (note di M1): niente compilazioni né caricamenti nel suo fotogramma.
   yield* preparaScheda([ter.mesh, acque, pp.gruppo, ...roc.map((r) => r.object), ...vil.map((r) => r.object), veg.oggetto, camp?.object,
     cart.oggetto, oriz.oggetto, oriz.acqua]);

@@ -1773,7 +1773,9 @@ const CERCHI_CONTATTO = {
   affioramento: { r: 1.08, forza: 0.8, terra: true }, rupe: { r: 1.15, forza: 0.85, terra: true },
   guglia: { r: 1.2, forza: 0.85, terra: true }, muretto: { r: 1.1, forza: 0.6, terra: true },
 };
-const OMBRE = { lato: 1024, latoPiede: 2048, rifaiGradi: 5, perFotogramma: 8000, forza: 0.5, piede: 0.42 };
+// `ms`: tempo per fotogramma del ricalcolo delle ombre del sole (misura, 18/12/2026: 8000 oggetti per fotogramma costavano
+// ~10 ms, e la prima volta tutti insieme 46 ms nel bosco: scatti di «vegetazione: aggiorna»).
+const OMBRE = { lato: 1024, latoPiede: 2048, rifaiGradi: 5, ms: 2, forza: 0.5, piede: 0.42 };
 
 // Le ombre si calcolano in JavaScript su un array di byte (texture a un canale), NON con una tela 2D: con la tela e
 // il modo «lighten» il browser lavora sulla GPU e copia l'immagine intera per ogni oggetto; con ~78 000 oggetti un
@@ -1846,7 +1848,7 @@ function* creaOmbre(oggetti, forme, half, stanco = () => false, pausa = null) {
   const buf = [new Uint8Array(L * L), new Uint8Array(L * L)];
   const sole = texturaCanale(buf[0], L);
   let mostrato = 0, lavoro = null, disegnato = null;
-  // `quanti`: oggetti da stampare in questa chiamata (prepara a pezzi); senza, la prima volta tutto e poi perFotogramma.
+  // `quanti`: oggetti da stampare in questa chiamata (preparaOmbre a pezzi); senza, fino a OMBRE.ms ms.
   // Restituisce true se il lavoro è ancora in corso.
   function passo(dir, quanti = 0) {
     if (!lavoro) {
@@ -1858,10 +1860,11 @@ function* creaOmbre(oggetti, forme, half, stanco = () => false, pausa = null) {
       const cot = Math.min(4, Math.sqrt(1 - dir.y * dir.y) / Math.max(dir.y, 0.05));
       lavoro = { b, i: 0, ux: dx / l, uz: dz / l, cot, dir: dir.clone() };
     }
-    // La prima volta tutto subito (si è appena caricata la Scena); poi a pezzi, per non dare scatti.
-    const { b, ux, uz, cot } = lavoro;
-    const fine = quanti ? Math.min(n, lavoro.i + quanti) : disegnato ? Math.min(n, lavoro.i + OMBRE.perFotogramma) : n;
+    // A pezzi, sempre: `quanti` oggetti (preparaOmbre, nel caricamento), altrimenti fino a OMBRE.ms ms per fotogramma.
+    const { b, ux, uz, cot } = lavoro, t0 = performance.now();
+    let fine = quanti ? Math.min(n, lavoro.i + quanti) : n;
     for (let i = lavoro.i; i < fine; i++) {
+      if (!quanti && (i & 63) === 63 && performance.now() - t0 > OMBRE.ms) { fine = i + 1; }
       const f = forme[oggetti[i * 4 + 3]], s = oggetti[i * 4 + 2];
       const sposta = f.h * s * cot, a = (f.r * s + f.v * s * cot) * ko, r = f.r * s * ko;
       const cx = (oggetti[i * 4] + ux * sposta + half) * ko, cz = (oggetti[i * 4 + 1] + uz * sposta + half) * ko;
@@ -2105,7 +2108,7 @@ export function* creaVegetazioneAPezzi(pos, terrain = null, renderer = null, bud
   // Generatore: per ogni tipo, il cerchio a fasce di righe (`VICINO_FASCE`, misura: l'erba di un colpo fino a 21 ms
   // sulla CPU attorno alla rocca), poi le istanze in un buffer a parte, a pezzi; alla fine si copiano nella mesh
   // tutte insieme (niente fotogrammi con mezza erba).
-  const VICINO_FASCE = { erba: 32, felce: 6, ciottolo: 10 }, VICINO_PEZZO = 1000;
+  const VICINO_FASCE = { erba: 48, felce: 10, ciottolo: 16 }, VICINO_PEZZO = 1000;   // fasce più strette: nel borgo una fascia arrivava a 8–9 ms (18/12/2026)
   const tempVicini = Object.fromEntries(Object.entries(vicini).map(([k, V]) => [k, { m: new Float32Array(V.max * 16), c: new Float32Array(V.max * 3) }]));
   function* generaVicini(cx, cz, ax = cx, az = cz) {
     for (const nome of Object.keys(vicini)) {
@@ -2357,8 +2360,22 @@ export function* creaVegetazioneAPezzi(pos, terrain = null, renderer = null, bud
   const collisioni = yield* creaCollisioni(pos, stanco, pausa);
   if (stanco()) yield* pausa();
   const conteggi = Object.fromEntries(Object.entries(pos.tipi).map(([k, t]) => [k, t.n]));
+  /**
+   * Erba vicina e livelli degli alberi pronti per la posizione (cx, cz) locale, a pezzi (generatore, `yield` ogni ~`budget`
+   * ms), da chiamare nel caricamento: altrimenti il primo aggiorna() dopo lo scambio fa tutto in un fotogramma (misura,
+   * 18/12/2026: 30–60 ms). Dopo, aggiorna() rifà solo se la camera si è spostata.
+   */
+  function* prepara(cx, cz, budget = 2.5) {
+    ultimoVicino = { x: cx, z: cz, ax: cx, az: cz };
+    ultimo = { x: cx, z: cz };
+    let t = performance.now();
+    for (const g of [pos.erbaAttorno ? generaVicini(cx, cz) : null, ridistribuisci(cx, cz)]) {
+      if (!g) continue;
+      while (!g.next().done) if (performance.now() - t > budget) { yield; t = performance.now(); }
+    }
+  }
   return {
-    oggetto, aggiorna, statistiche, conteggi, aggiungiLontano, aggiungiLontanoAPezzi,
+    oggetto, aggiorna, prepara, statistiche, conteggi, aggiungiLontano, aggiungiLontanoAPezzi,
     /**
      * Prima ombra del sole a pezzi (generatore, `yield` ogni ~`budget` ms), da chiamare prima di mostrare il blocco:
      * altrimenti il primo aggiorna() la calcola tutta in un fotogramma. `dir`: direzione verso il sole (Vector3).

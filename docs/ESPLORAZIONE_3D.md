@@ -7403,3 +7403,33 @@ Decisione dell'utente. La lastra resta alta quanto un uomo e sola nell'erba (tes
   che si vede anche nella forma lontana; da vicino quattro sassi piatti affondati.
 Misure: Node, triangoli 296 → 392 da vicino, 176 → 192 da lontano; 0 urti entro 3 m sui siti veri. Headless sul punto di
 prova: parte, nessun errore, chiamate 110,4 e triangoli 478 mila, come prima.
+
+## Scatti di «vegetazione: aggiorna» (18/12/2026) — fatto, misurato, da provare
+
+Segnalazione di MONDO (`&prova`, seme 570549): «vegetazione: aggiorna» 52–71 ms nell'1% peggiore, nel borgo e a
+58000,87000. Timer per passo dentro `aggiorna` (browser headless). Sopra gli 8 ms per fotogramma solo tre cose:
+- **Ombre finte del sole** (`creaOmbre`, `passo`): a ogni giro di 5° del sole si ristampavano 8000 oggetti per
+  fotogramma, 10–19 ms nel bosco; la prima volta tutti insieme, 35–46 ms. Ora sempre a tempo: `OMBRE.ms` 2 ms per
+  fotogramma (controllo ogni 64 oggetti). Nel caricamento restano `preparaOmbre` a pezzi.
+- **Griglia degli alberi per l'erba sotto le chiome** (`vicinoAlbero`, vegetazione.js): si costruiva alla prima
+  richiesta d'erba, tutta in un fotogramma (62 ms a 58000,87000). Ora si costruisce in `posizionaVegetazioneAPezzi`, a
+  pezzi, nel caricamento.
+- **Primo `aggiorna` dopo lo scambio di blocco**: tutto subito, erba vicina e livelli degli alberi (30–60 ms più le
+  ombre). Ora `veg.prepara(x, z, budget)` nel caricamento (main.js, dopo `preparaOmbre`), a pezzi, nel punto dove
+  arriva il cavaliere (`desc`); dopo lo scambio `aggiorna` rifà solo se la camera si è spostata, a pezzi.
+- Inoltre: fasce dell'erba vicina più strette (`VICINO_FASCE` erba 48, felci 10, ciottoli 16): nel borgo una fascia
+  arrivava a 8–9 ms.
+Misure: sotto, «Misure degli scatti».
+Misure degli scatti. Browser headless, un giro di `&prova` per punto prima e dopo (~40–60 fotogrammi a ~2–3 FPS:
+l'«1% peggiore» qui è il massimo del giro). Timer per passo su tutti i fotogrammi, caricamento compreso.
+- Riquadro del giro, «vegetazione: aggiorna» (1% peggiore):
+  - bosco: 19,0 → 3,8 ms;
+  - borgo: 4,4 → 5,1 ms (dentro il rumore);
+  - 58000,87000: 2,1 → 2,0 ms.
+- Fotogrammi sopra 8 ms per la vegetazione, caricamento compreso:
+  - bosco: 8 → 0 (prima: il primo aggiorna 75 ms, ombre 17–19 ms);
+  - borgo: 1 → 0 (prima: il primo aggiorna 55 ms);
+  - 58000,87000: 1 → 2 (prima: il primo aggiorna 93 ms; dopo: un passo d'erba di 53 ms fuori dal giro e un'ombra di 8,2 ms).
+- Il passo da 53 ms in Node non si ripete: lì ogni fascia d'erba costa al più 3 ms. Ipotesi: raccolta della memoria o
+  compilazione del browser, da tenere d'occhio.
+- «cielo e luci» non passa dalla vegetazione: nel borgo prima 34,7 ms e dopo 37,7 ms, in un fotogramma solo.
