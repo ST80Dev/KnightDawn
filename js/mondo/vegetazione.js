@@ -1829,6 +1829,9 @@ export function* posizionaVegetazioneAPezzi(o, budget = 2.5) {
     return f;
   };
   const MAX_ERBA = Math.max(V.macchie.fitta, V.macchie.fascia), MAX_CIOTTOLI = 1 + V.macchie.ciottoliPendio + V.macchie.ciottoliSentiero;
+  // Cerchi [x, z, r] locali senza erba, felci né ciottoli (l'acqua dei posti naturali: liberaVegetazione).
+  const senzaErba = [];
+  const fuoriErba = (lx, lz) => { for (const c of senzaErba) if ((lx - c[0]) ** 2 + (lz - c[1]) ** 2 < c[2] * c[2]) return false; return true; };
   function erbaAttorno(lx0, lz0, raggi, fascia = null) {
     const esito = {};
     for (const [nome, P, sm, A] of [['erba', V.vicino.passoErba, sE, D.erba], ['felce', V.vicino.passoFelci, sF, D.felce],
@@ -1848,6 +1851,7 @@ export function* posizionaVegetazioneAPezzi(o, budget = 2.5) {
           const X = (ix + (hj & 0xffff) / 65536) * P, Z = (iz + (hj >>> 16) / 65536) * P;
           const lx = X - cx, lz = Z - cz, dx = lx - lx0, dz = lz - lz0;
           if (dx * dx + dz * dz > r * r || lx < -half || lx > half || lz < -half || lz > half) continue;
+          if (senzaErba.length && !fuoriErba(lx, lz)) continue;
           trova(lx, lz);
           const u = hash2(ix, iz, sm) / 4294967296, p = campo(A);
           if (nome === 'erba' ? u >= p * MAX_ERBA || !erbaQui(X, Z, u / p)
@@ -1937,7 +1941,8 @@ export function* posizionaVegetazioneAPezzi(o, budget = 2.5) {
     return { dati: Float32Array.from(b), n: b.length / STRIDE, forma: Uint8Array.from(forme) };
   }
 
-  return { tipi, ms: performance.now() - t0 - attesa, msCampi, suolo, campi, aCampi, fondi, case: caseQui, erbaAttorno };
+  return { tipi, ms: performance.now() - t0 - attesa, msCampi, suolo, campi, aCampi, fondi, case: caseQui, erbaAttorno,
+    liberaErba: (c) => { senzaErba.push(...c); } };
 }
 
 // ─── Bosco lontano (sagome negli anelli dell'orizzonte) ──────────────────

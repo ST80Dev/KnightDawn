@@ -368,6 +368,8 @@ export function liberaVegetazione(pos, liberi) {
       }
     }
   }
+  // Quarto valore facoltativo (posti naturali, naturali3d.js): 'tutto' = anche niente erba (pos.liberaErba).
+  pos.liberaErba?.(liberi.filter((c) => c[3] === 'tutto'));
   for (const [nome, t] of Object.entries(pos.tipi)) {
     if (!VIA.has(t.gruppo) || nome === 'rupe' || nome === 'guglia' || !t.n) continue;
     const d = t.dati;
