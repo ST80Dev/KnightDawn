@@ -139,8 +139,8 @@ borgo di partenza, senza committenti di casata.
   fa notare come gli altri e, parlandoci, racconta la voce dell'incarico («Vengo da X. …», poi annunciata: non si ripete
   arrivando là). Uno per luogo e giorno; di notte i passanti non ci sono. Viandanti (18/12): fuori dai luoghi, per zona di
   4 km e giorno, il primo viandante «giusto» (dall'id e dal giorno, uno su tre) entro 15 m sa di un lavoro vicino come i
-  passanti: saluta col braccio (carri.gesto) e lo racconta parlandoci; non si ferma né segue (carri3d non ha ancora il
-  modo). `carri.viandantiVicini(x, z, raggio)` (sola lettura) per trovarli. Non ancora: messaggeri e persona di una tappa.
+  passanti: si ferma e viene incontro sulla strada (carri.importante, VEICOLI #688), saluta col braccio (carri.gesto) e
+  lo racconta parlandoci; poi torna normale. `carri.viandantiVicini(x, z, raggio)` (sola lettura) per trovarli. Non ancora: messaggeri e persona di una tappa.
 - **Ristori gratuiti limitati (12/12/2026, decisione dell'utente).** Registro unico `Events.ristori` (si salva): una
   scelta gratuita che ridà Forza o Salute (fonte, sorso d'acqua alle case…) si usa una volta per ora canonica in tutto il
   luogo; l'ospitalità con pasto o letto in casa (`ristoro: 'giorno'`) una volta al giorno per casa; la grotta frugata

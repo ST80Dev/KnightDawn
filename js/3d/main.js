@@ -3157,7 +3157,7 @@ const _viandantiSentiti = new Set();
 function viandantiImportanti() {
   if (!carri?.viandantiVicini || !scenaAttuale || !knight || !incarichiAttivi()) return [];
   const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z;
-  if (luogoQui(x, z)) { _viandante.id = null; return []; }           // nei luoghi ci sono i passanti
+  if (luogoQui(x, z)) { if (_viandante.id) carri.importante?.(_viandante.id, false); _viandante.id = null; return []; }   // nei luoghi ci sono i passanti
   const zona = `strada.${Math.round(x / 4000)},${Math.round(z / 4000)}`, oggi = `${zona}|${giornoDiGioco()}`;
   const vicini = carri.viandantiVicini(knight.stato.x, knight.stato.z, ABITANTI.importante.vicino);
   if (_viandante.id && _viandante.zona === zona) return vicini.filter((v) => v.id === _viandante.id);
@@ -3168,6 +3168,7 @@ function viandantiImportanti() {
   const w = vicini.find((v) => { let k = h; for (const c of v.id) k = (k * 31 + c.charCodeAt(0)) >>> 0; return k % 3 === 0; });
   if (!w) return [];
   Object.assign(_viandante, { id: w.id, voce, zona, salutato: false });
+  carri.importante?.(w.id, true);                    // si ferma, si volta e viene incontro sulla strada (VEICOLI #688)
   return [w];
 }
 /** Parlando al viandante che sa: la voce del lavoro (come rigaDelPassante). → testo o null. */
@@ -3178,6 +3179,7 @@ function rigaDelViandante(pv) {
   if (!Incarichi.annunciati.includes(`${d.id}@${l.id}`)) Incarichi.annunciati.push(`${d.id}@${l.id}`);
   annotaNotizia({ tipo: 'voce', tag: 'incarico.' + d.id, chi: pv.nome, fonte: 'per strada', testo: nome ? `A ${nome}: ${testo}` : testo });
   _viandantiSentiti.add(`${_viandante.zona}|${giornoDiGioco()}`);
+  carri.importante?.(_viandante.id, false);
   Object.assign(_viandante, { id: null, voce: null });
   _passante.chiave = null;
   return `«${nome ? `Vengo da ${nome}. ` : ''}${testo.replace(/^«|»$/g, '')}»`;
