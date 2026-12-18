@@ -1821,16 +1821,19 @@ function formaDelCasale(s, carta, clima = climaDelLuogo(carta, s.x, s.z)) {
  * Sagoma del casale per la casa lontana dei poderi (campagna3d.js, MONDO, 18/12/2026): la stessa casa che il kit
  * costruisce da vicino (createSosteAPezzi). Misure in m nel sistema del casale: `verso` = angolo della facciata (f =
  * [cos, sin]), s = [−f.z, f.x] di traverso; altezze dal pavimento (~0,15 m sopra il terreno davanti alla facciata).
- * fienile: tettoia su pali di fianco (centro a du lungo s), largo lungo s, fondo lungo f, alto alla gronda.
+ * fienile: tettoia su pali di fianco (centro a `s` m lungo s), largo lungo s, fondo lungo f, alto alla gronda;
+ * pagliaio: centro (s, f), raggio r, altezza h con la punta. pendenza = tangente delle falde (0 sulla terrazza).
  */
 export function sagomaCasale(s, carta) {
   const h = (k) => hash2(Math.floor(s.x), Math.floor(s.z), carta.seme ^ k) / 4294967296;
   const verso = Number.isFinite(s.verso) ? s.verso : h(0x1d) * Math.PI * 2;
-  const F = formaDelCasale(s, carta);
+  const F = formaDelCasale(s, carta), a = F.largo / 2, b = F.fondo / 2, lato = F.fienile || 1;
   return {
-    largo: F.largo, fondo: F.fondo, alto: F.gronda, colmo: F.colmo, sporto: F.sporto, verso, piani: F.piani,
-    copertura: F.copertura, muro: F.muro, tetto: F.tetto, comignolo: F.comignolo, pagliaio: F.pagliaio,
-    fienile: F.fienile ? { du: F.fienile * (F.largo / 2 + 2.45), dv: 0, largo: 4.5, fondo: F.fondo * 0.9, alto: 3.2 } : null,
+    largo: F.largo, fondo: F.fondo, piani: F.piani, altoPiano: 3.0, alto: F.gronda, colmo: F.colmo, verso,
+    muro: F.muro, copertura: F.copertura, tetto: F.tetto, pendenza: F.falda, sporto: F.sporto, spessore: F.spessore,
+    comignolo: F.comignolo,
+    fienile: F.fienile ? { s: F.fienile * (a + 2.45), f: 0, largo: 4.5, fondo: F.fondo * 0.9, alto: 3.2 } : null,
+    pagliaio: F.pagliaio ? { s: -lato * (a + 3 + F.pagliaioD), f: b + 4, r: 1.65, h: 3.7 } : null,
   };
 }
 
