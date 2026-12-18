@@ -109,6 +109,40 @@ const CLIMA = {
 };
 // Tetto piatto a terrazza (clima caldo): solaio e parapetto basso nel materiale delle pareti.
 const TERRAZZA = { sporto: 0.12, solaio: 0.25, parapetto: [0.5, 0.8], spessore: 0.22 };
+
+/**
+ * Forma del casale (casa rurale) da un seme, senza il generatore del kit: misure, piani, intonaco, copertura, fienile e
+ * pagliaio, colori. La usano il kit (createSosteAPezzi passa `forma` a kit.casa) e la sagoma lontana dei poderi
+ * (campagna3d.js, MONDO, 18/12/2026): vicino e lontano restano la stessa casa. Misure in m, colori '#rrggbb'.
+ */
+export function formaCasale(seme, clima = 'temperato') {
+  let s1 = (seme >>> 0) || 1;
+  const r = () => ((s1 = (s1 * 1103515245 + 12345) >>> 0) / 4294967296);
+  for (let k = 0; k < 4; k++) r();
+  const C = CLIMA[clima] ?? CLIMA.temperato, T = TIPI_CASA.rurale;
+  const pesca = (tab) => { let x = r(); for (const [k, p] of Object.entries(tab)) if ((x -= p) < 0) return k; return Object.keys(tab)[0]; };
+  const largo = T.largo[0] + r() * (T.largo[1] - T.largo[0]), fondo = T.fondo[0] + r() * (T.fondo[1] - T.fondo[0]);
+  const piani = T.piani[0] + Math.floor(r() * (T.piani[1] - T.piani[0] + 1));
+  const tinta = C.tinte ? C.tinte[Math.floor(r() * C.tinte.length)] : null;
+  const intonaco = r() < (C.intonaco ?? T.intonaco);
+  let copertura = pesca(C.coperture ?? COPERTURE.campagna);
+  if (C.sostituisci && copertura in C.sostituisci) copertura = C.sostituisci[copertura] ?? pesca(C.coperture);
+  const fienile = r() < 0.6 ? (r() < 0.5 ? -1 : 1) : 0;         // lato (s) della tettoia del fienile, 0 = niente
+  const pagliaio = r() < 0.7, comignolo = r() < (C.comignolo?.p ?? 0.7);
+  // Colori e altezze per la sagoma (dal pavimento, ~0,15 m sopra il terreno davanti).
+  const col = { ...COL, ...C.colori }, Tt = { ...TETTI[copertura], ...C.tetti?.[copertura] };
+  const hex = (c, t) => { const k = new THREE.Color(c); if (t) k.setRGB(Math.min(1, k.r * t[0]), Math.min(1, k.g * t[1]), Math.min(1, k.b * t[2])); return '#' + k.getHexString(); };
+  const muro = intonaco ? hex(col.intonaco, tinta) : hex(col.pietra);
+  const gronda = piani * PIANO;
+  const terrazza = copertura === 'terrazza';
+  const falda = terrazza ? 0 : (Tt.falda[0] + Tt.falda[1]) / 2;
+  return {
+    largo, fondo, piani, intonaco, tinta, copertura, fienile, pagliaio, comignolo,
+    gronda, colmo: terrazza ? gronda + 0.65 : gronda + fondo / 2 * falda + (Tt.paglia ? 0.2 : 0.07),
+    sporto: terrazza ? TERRAZZA.sporto : Tt.sporto, muro,
+    tetto: terrazza ? muro : copertura === 'paglia' ? hex(col.paglia) : hex(COL.tetto, Tt.tinta),
+  };
+}
 const GRATICCIO = { borgo: 0.5, campagna: 0.2, rocca: 0.15, sporto: 0.45, passo: 1.4 };   // probabilità, m
 const LUCE_RIFLESSA = 0.2;
 const PIANO = 3.0;                         // m: altezza di un piano
@@ -857,7 +891,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       { forma: formaTetto, colmoMax, fianco });
     const T0 = tettoFatto;
     const { colmo, falda } = tettoFatto;
-    if (comignolo && rnd() < (CL.comignolo?.p ?? 0.7)) {
+    if (comignolo === 'sì' || (comignolo && rnd() < (CL.comignolo?.p ?? 0.7))) {
       const t = (rnd() - 0.5) * a, dq = -bT * (0.2 + rnd() * 0.4), k = CL.comignolo?.scala ?? 1;
       const d = { tipo: 'comignolo', u: c[0] + s[0] * t + f[0] * dq, v: c[1] + s[1] * t + f[1] * dq,
         y: gronda + (T0.unaFalda ? bT - dq : bT + dq) * falda - 0.3, fu: f[0], fv: f[1], sx: (0.8 + rnd() * 0.5) * k, sy: (0.7 + rnd() * 0.8) * k, sz: (0.8 + rnd() * 0.4) * k };
@@ -1000,14 +1034,15 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
 
   /** Casa di un tipo (TIPI_CASA), misure a caso nel tipo salvo quelle date. */
   const casa = conId(casaDentro);
-  function casaDentro({ u, v, fu, fv, tipo = 'schiera', largo, fondo, quota = null, addossato = false, colmoMax = Infinity, fianco = null }) {
-    const T = TIPI_CASA[tipo] ?? TIPI_CASA.schiera;
-    const L = largo ?? T.largo[0] + rnd() * (T.largo[1] - T.largo[0]);
-    const F = fondo ?? T.fondo[0] + rnd() * (T.fondo[1] - T.fondo[0]);
-    const piani = T.piani[0] + Math.floor(rnd() * (T.piani[1] - T.piani[0] + 1));
-    const tinte = CL.tinte, tinta = tinte ? tinte[Math.floor(rnd() * tinte.length)] : null;
-    const r = corpo({ c: [u, v], f: [fu, fv], largo: L, fondo: F, piani, intonaco: rnd() < (CL.intonaco ?? T.intonaco), quota, bottega: tipo === 'bottega', tinta,
-      formaTetto: addossato ? 'falda' : 'due', colmoMax, fianco });   // retro contro la cinta del borgo: una falda
+  function casaDentro({ u, v, fu, fv, tipo = 'schiera', largo, fondo, quota = null, addossato = false, colmoMax = Infinity, fianco = null, forma = null }) {
+    // `forma` (formaCasale): misure, piani, intonaco, copertura, fienile e pagliaio dati, non dal generatore del kit.
+    const T = TIPI_CASA[tipo] ?? TIPI_CASA.schiera, M = forma;
+    const L = M?.largo ?? largo ?? T.largo[0] + rnd() * (T.largo[1] - T.largo[0]);
+    const F = M?.fondo ?? fondo ?? T.fondo[0] + rnd() * (T.fondo[1] - T.fondo[0]);
+    const piani = M?.piani ?? T.piani[0] + Math.floor(rnd() * (T.piani[1] - T.piani[0] + 1));
+    const tinte = CL.tinte, tinta = M ? M.tinta : tinte ? tinte[Math.floor(rnd() * tinte.length)] : null;
+    const r = corpo({ c: [u, v], f: [fu, fv], largo: L, fondo: F, piani, intonaco: M ? M.intonaco : rnd() < (CL.intonaco ?? T.intonaco), quota, bottega: tipo === 'bottega', tinta,
+      formaTetto: addossato ? 'falda' : 'due', colmoMax, fianco, ...(M ? { copertura: M.copertura, comignolo: M.comignolo ? 'sì' : false } : {}) });   // retro contro la cinta del borgo: una falda
     if ((tipo === 'rurale' || tipo === 'bassa') && rnd() < (CL.forno ?? 0)) {   // caldo: forno a cupola accanto alla casa
       const lato = rnd() < 0.5 ? -1 : 1, d = r.a + 1.5;
       r.fianco = lato;
@@ -1019,8 +1054,8 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       catasta(u + r.s[0] * lato * t + fu * (r.b + 0.45), v + r.s[1] * lato * t + fv * (r.b + 0.45), fu, fv, 0.85);
     }
     if (tipo === 'rurale') {
-      const lato = rnd() < 0.5 ? -1 : 1;
-      if (rnd() < 0.6) {                                 // fienile: tettoia su pali accanto alla casa
+      const lato = M ? (M.fienile || 1) : rnd() < 0.5 ? -1 : 1;
+      if (M ? M.fienile : rnd() < 0.6) {                 // fienile: tettoia su pali accanto alla casa
         // Dal lato libero (o niente): non entra nei volumi di altri edifici (verifica dei paesi, 07/12/2026).
         const w = 4.5, mio = idPianta, cT = (l) => [u + r.s[0] * l * (r.a + w / 2 + 0.2), v + r.s[1] * l * (r.a + w / 2 + 0.2)];
         const proprio = (P) => P.cosa === 'lotto' && Math.hypot(P.c[0] - u, P.c[1] - v) < 0.01;   // il lotto di questa casa
@@ -1031,7 +1066,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
           r.fianco = l2;
         }
       }
-      if (rnd() < 0.7) {                                  // pagliaio sull'aia, davanti di lato
+      if (M ? M.pagliaio : rnd() < 0.7) {                 // pagliaio sull'aia, davanti di lato
         const d = r.a + 3 + rnd() * 3;
         pagliaio(u - r.s[0] * lato * d + fu * (r.b + 4), v - r.s[1] * lato * d + fv * (r.b + 4));
       }
