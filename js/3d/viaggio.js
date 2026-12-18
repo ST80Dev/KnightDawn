@@ -119,7 +119,7 @@ export function creaViaggio(o) {
     );
     const note = [];
     if (simili) note.push('La via più comoda è la strada.');
-    if (proposta.senzaStrade) note.push('Nessuna strada porta fin là senza un giro troppo lungo: si va per i campi.');
+    if (proposta.senzaStrade) note.push('Non ci sono strade qui attorno: si va per i campi.');
     if (!storia) note.push('Modalità Libera: arrivi subito, senza spendere tempo né Forza.');
     if (percorso.navi.some((n) => n.t.tipo === 'barcaiolo')) note.push('Il barcaiolo porta solo di giorno.');
     else {
@@ -130,7 +130,7 @@ export function creaViaggio(o) {
     note.push('Invio: parti. Shift+clic su un altro luogo o punto: una tappa in più.');
     const breve = (p) => `${durata(p.passi)}, ${fmt(p.metri / 1000, p.metri < 10000 ? 1 : 0)} km, Forza −${Math.ceil(p.forza)}`;
     const scelteVia = simili ? [] : proposta.senzaStrade ? [
-      { testo: `○ ${VIE_NOMI.strade}: nessuna strada utile`, disponibile: false, etichetta: 'strade lontane o giro troppo lungo', scegli: () => {} },
+      { testo: `○ ${VIE_NOMI.strade}: nessuna strada utile`, disponibile: false, etichetta: 'nessuna strada qui attorno', scegli: () => {} },
       { testo: `● ${VIE_NOMI.campi}: ${breve(vie.campi)}`, scegli: () => {} },
     ] : ['strade', 'campi'].map((m) => ({
       testo: `${m === scelta ? '● ' : '○ '}${VIE_NOMI[m]}: ${breve(vie[m])}`,
@@ -159,7 +159,7 @@ export function creaViaggio(o) {
     const punti = [pos, ...tappe.slice(0, -1).map((t) => (t.luogo ? o.arrivoLuogo(t.luogo) : { x: t.x, z: t.z })), { x: ultima.x, z: ultima.z }];
     if (ultima.luogo) punti[punti.length - 1] = o.arrivoLuogo(ultima.luogo);
     const opzS = { ...base, modo: 'strade' }, opzC = { ...base, modo: 'campi' };
-    // Senza una via per le strade (lontano da ogni strada, o il giro sarebbe troppo lungo) resta solo quella per i campi.
+    // Senza una via per le strade (nessuna strada attorno a partenza o meta) resta solo quella per i campi.
     let p = cercaPercorsoTappe(carta, punti, opzS), arrivo = punti[punti.length - 1];
     const senzaStrade = !!p.rotto, opzP = senzaStrade ? opzC : opzS;
     if (senzaStrade) p = cercaPercorsoTappe(carta, punti, opzC);

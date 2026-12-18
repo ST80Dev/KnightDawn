@@ -6,8 +6,10 @@
 //   - per le strade: lo scarto medio dei tratti su strada dal tracciato delle strade (atteso quasi 0; errore oltre SOGLIE.scarto m);
 //   - per i campi: la pendenza massima dei tratti fuori strada, campionata ogni 25 m sulla griglia fine (errore oltre la
 //     soglia VIE.campi.pendenzaMax).
-//   - per le strade, fuori strada (accessi): la stessa pendenza massima. Senza una via per le strade (giro oltre 2× la
-//     distanza + 1 km, o nessuna strada vicina) cercaPercorso dà null: si conta, non è un errore (il gioco propone i campi).
+//   - per le strade, fuori strada (accessi): la stessa pendenza massima. Senza strade attorno a partenza o meta
+//     cercaPercorso dà null: si conta, non è un errore (il gioco spegne la riga e propone i campi).
+//   - quante volte le due vie sono diverse (come nel riquadro: scostamento medio da 80 m o tempi oltre il 6 %) e il giro
+//     massimo per le strade rispetto alla distanza.
 // I ripieghi dei campi sul percorso misto (acqua, barche) si contano, non sono errori.
 // Oltre alle coppie fra luoghi e fra punti di strada, coppie di punti qualsiasi a 1–3,5 km (anche lontano dalle strade:
 // il caso segnalato il 18/12/2026, nelle Dolomiti, di una retta «per le strade» su per una parete).
@@ -30,7 +32,9 @@ const SEMI = String(opz('--semi', '570549,12345,777')).split(',').map(Number);
 const COPPIE = Number(opz('--coppie', 9));
 const FUORI = Number(opz('--fuori', 8));
 const REALE = opz('--reale', null);
-const SOGLIE = { scarto: 2 };                 // m: scarto medio dal tracciato, per le strade
+// scarto: m, scarto medio dal tracciato dei tratti sul grafo delle strade (punti `grafo`). pendenza: in più della soglia
+// del percorso (VIE.campi.pendenzaMax), perché qui si campiona ogni 25 m su punti diversi da quelli del percorso.
+const SOGLIE = { scarto: 2, pendenza: 0.1 };
 
 (async () => {
   const ctx = {}; vm.createContext(ctx);
@@ -40,7 +44,20 @@ const SOGLIE = { scarto: 2 };                 // m: scarto medio dal tracciato, 
   const [{ generaCarta }, { aggiungiLuoghi }, ST, S, SI, { aggiungiNomi }, VG, RE] =
     await Promise.all(['carta.js', 'luoghi.js', 'strade.js', 'scena.js', 'siti.js', 'nomi.js', 'viaggio.js', 'reale.js'].map(imp));
   const datiReale = REALE && await RE.caricaRegione(REALE, { base: pathToFileURL(RADICE + '/'), leggi: async (u) => new Uint8Array(fs.readFileSync(u)) });
-  let errori = 0, prove = 0, senzaStrade = 0, ripieghiCampi = 0;
+  let errori = 0, prove = 0, senzaStrade = 0, ripieghiCampi = 0, diverse = 0, pendStrade = 0, pendCampi = 0, giroMax = 0;
+  // Le due vie diverse come nel riquadro (js/3d/viaggio.js, SIMILI): scostamento medio oltre 80 m o tempi oltre il 6 %.
+  const dSegP = (x, z, p, q) => { const dx = q.x - p.x, dz = q.z - p.z, l = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - p.x) * dx + (z - p.z) * dz) / l)); return Math.hypot(p.x + dx * u - x, p.z + dz * u - z); };
+  const scostamento = (A, B) => {
+    let s = 0, n = 0;
+    for (let i = 1; i < A.length; i++) {
+      const k = Math.max(1, Math.ceil(Math.hypot(A[i].x - A[i - 1].x, A[i].z - A[i - 1].z) / 100));
+      for (let t = 1; t <= k; t++) {
+        const x = A[i - 1].x + (A[i].x - A[i - 1].x) * t / k, z = A[i - 1].z + (A[i].z - A[i - 1].z) * t / k;
+        let d = Infinity; for (let j = 1; j < B.length; j++) d = Math.min(d, dSegP(x, z, B[j - 1], B[j])); s += d; n++;
+      }
+    }
+    return n ? s / n : 0;
+  };
   let rnd = 12345;
   const casuale = () => ((rnd = (rnd * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
   for (const seme of SEMI) {
@@ -74,7 +91,7 @@ const SOGLIE = { scarto: 2 };                 // m: scarto medio dal tracciato, 
       let s = 0, n = 0, mx = 0;
       for (let i = 1; i < p.punti.length; i++) {
         const q = p.punti[i], o = p.punti[i - 1];
-        if (!q.strada) continue;
+        if (!q.strada || (p.punti.some((u) => u.grafo) && !(q.grafo && o.grafo))) continue;
         for (const u of [0.25, 0.5, 0.75]) { const d = dStrada(o.x + (q.x - o.x) * u, o.z + (q.z - o.z) * u); s += d; n++; mx = Math.max(mx, d); }
       }
       return [n ? s / n : 0, mx];
@@ -121,18 +138,23 @@ const SOGLIE = { scarto: 2 };                 // m: scarto medio dal tracciato, 
       const male = [];
       if (!ps) senzaStrade++;
       else {
+        pendStrade = Math.max(pendStrade, ps_);
+        giroMax = Math.max(giroMax, ps.metri / Math.max(1, Math.hypot(a.x - da.x, a.z - da.z)));
+        if (Math.abs(ps.passi - pc.passi) > 0.06 * Math.max(ps.passi, pc.passi) || scostamento(ps.punti, pc.punti) >= 80 || scostamento(pc.punti, ps.punti) >= 80) diverse++;
         if (ps.ripiego) male.push('ripiego sul misto per le strade');
         if (sm > SOGLIE.scarto) male.push(`scarto medio ${sm.toFixed(1)} m`);
-        if (ps_ > VG.VIE.campi.pendenzaMax) male.push(`per le strade, fuori strada: pendenza ${ps_.toFixed(2)}`);
+        if (ps_ > VG.VIE.campi.pendenzaMax + SOGLIE.pendenza) male.push(`per le strade, fuori strada: pendenza ${ps_.toFixed(2)}`);
       }
+      if (!pc.ripiego) pendCampi = Math.max(pendCampi, pm);
       if (pc.ripiego) ripieghiCampi++;
-      else if (pm > VG.VIE.campi.pendenzaMax) male.push(`pendenza ${pm.toFixed(2)}`);
+      else if (pm > VG.VIE.campi.pendenzaMax + SOGLIE.pendenza) male.push(`pendenza ${pm.toFixed(2)}`);
       errori += male.length ? 1 : 0;
       console.log(`  ${male.length ? '✗' : '✓'} ${nome} (dritto ${(Math.hypot(a.x - da.x, a.z - da.z) / 1000).toFixed(1)} km)`
         + `\n      strade: ${ps ? `${f(ps)}, scarto ${sm.toFixed(1)} m (max ${Math.round(sx)}), pendenza fuori strada ${ps_.toFixed(2)}` : 'nessuna via (si propongono i campi)'}, ${t2 - t1} ms`
         + `\n      campi:  ${f(pc)}${pc.ripiego ? ', ripiego sul misto' : `, pendenza max ${pm.toFixed(2)}`}, ${t3 - t2} ms${male.length ? `\n      ✗ ${male.join(', ')}` : ''}`);
     }
   }
-  console.log(`\n${prove} prove, ${senzaStrade} senza via per le strade, ${ripieghiCampi} ripieghi dei campi sul misto, ${errori ? `${errori} con errori` : 'nessun errore'}.`);
+  console.log(`\nvie diverse ${diverse} su ${prove - senzaStrade} con entrambe; pendenza massima fuori strada: per le strade ${pendStrade.toFixed(2)}, per i campi ${pendCampi.toFixed(2)}; giro massimo per le strade ${giroMax.toFixed(1)}× la distanza`);
+  console.log(`${prove} prove, ${senzaStrade} senza via per le strade, ${ripieghiCampi} ripieghi dei campi sul misto, ${errori ? `${errori} con errori` : 'nessun errore'}.`);
   process.exit(errori ? 1 : 0);
 })();
