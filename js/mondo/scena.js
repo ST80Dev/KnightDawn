@@ -3741,7 +3741,7 @@ export function* generaScenaAPezzi(carta, cx, cz) {
   yield;
   const meta = {
     name: `mondo-${carta.seme}`, cols: n, rows: n, cellSize: cell, sizeMeters: SCENA.lato,
-    source: `${carta.reale ? `reale (${carta.reale.titolo}${carta.rilievoFine?.tessere ? ', dettaglio 31,25 m' : ''})` : 'generato'}`
+    source: `${carta.reale ? `reale (${carta.reale.titolo}${carta.rilievoFine?.tessere ? `, dettaglio ${String(carta.rilievoFine.tessere.passo).replace('.', ',')} m` : ''})` : 'generato'}`
       + ` · seme ${carta.seme} · centro ${(cx / 1000).toFixed(2)}, ${(cz / 1000).toFixed(2)} km`,
     seme: carta.seme, centroMondo: { x: cx, z: cz },
     ms: performance.now() - t0, msFiumi, msStrade,
