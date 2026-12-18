@@ -1308,20 +1308,21 @@ function scegliLuoghiVeri(carta, L) {
   const luoghi = [];
   for (const s of ordinati) {
     const classe = classeDi(s);
-    let piani = pianifica(carta, s, classe, L);
+    // Come verificaLuoghi: il piano più basso almeno 6 m sopra l'acqua vicina (fra le valli strette delle Dolomiti il punto
+    // vero può stare sul fiume); se no, il castello resta una rovina e la città cerca più in là.
+    const sopraAcqua = (P) => {
+      if (P?.terrapieno.pelo == null) return P;
+      const basso = Math.min(...P.piani.map((p) => (p.griglia ? Math.min(...p.griglia.h) : p.nastro ? Math.min(...p.nastro.map((n) => n[2])) : p.q)));
+      return basso < P.terrapieno.pelo + 6 - 0.01 ? null : P;
+    };
+    let piani = sopraAcqua(pianifica(carta, s, classe, L));
     if (!piani && s.destinazione === 'citta') {
       for (const raggio of K.cittaPiu) {
         const t = affina(carta, Math.floor(s.x / C), Math.floor(s.z / C), seed, vicino, valichi, L, { x: s.x, z: s.z, raggio });
         if (!t || !ordinati.every((u) => u === s || km(u, t) >= K.distanza)) continue;
-        piani = pianifica(carta, t, classe, L);
+        piani = sopraAcqua(pianifica(carta, t, classe, L));
         if (piani) { Object.assign(s, t, { nome: s.nome, destinazione: s.destinazione, vero: s.vero, pesoVero: s.pesoVero }); break; }
       }
-    }
-    // Come verificaLuoghi: il piano più basso almeno 6 m sopra l'acqua vicina (fra le valli strette delle Dolomiti il punto
-    // vero può stare sul fiume); se no, il castello resta una rovina.
-    if (piani?.terrapieno.pelo != null) {
-      const basso = Math.min(...piani.piani.map((p) => (p.griglia ? Math.min(...p.griglia.h) : p.nastro ? Math.min(...p.nastro.map((n) => n[2])) : p.q)));
-      if (basso < piani.terrapieno.pelo + 6 - 0.01) piani = null;
     }
     if (!piani) { if (s.destinazione === 'rocca') rovine.push({ nome: s.nome, x: s.x, z: s.z }); continue; }
     luoghi.push({ id: luoghi.length, tipo: 'rocca', partenza: luoghi.length === 0, classe, ...s, ...piani });

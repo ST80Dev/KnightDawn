@@ -10,7 +10,7 @@ import { codiceControllo } from './rumore.js';
 
 // Da cambiare quando cambiano i dati di una regione o il modo di farne la Carta: entra nella chiave della cache delle
 // Carte (js/mondo/lavoratore.js), con VERSIONE_GENERATORE.
-export const VERSIONE_REALE = 'reale-9';
+export const VERSIONE_REALE = 'reale-10';   // reale-10: Dolomiti sul rilievo TINITALY a 10 m
 
 // Regioni della modalità reale: l'unico elenco (menu, indirizzo, salvataggi, clima, valichi). cartella e luoghi: i file di
 // tools/dem/make_regione.py (luoghi veri da Wikidata, --luoghi); url: valore di ?mondo= che la apre senza menu (scorciatoia
@@ -27,7 +27,8 @@ export const REGIONI = {
     clima: { temperaturaMare: 14, neve: 2100 }, valichi: [0, 2500],
     // m entro cui un luogo vero sale sul punto più alto (Marche: 350, LUOGHI_VERI.raggio): fra le pareti 350 m portavano
     // le rocche in cima alle rupi, fino a 450 m sopra il castello vero (Castel Wolkenstein a 2107 m invece di ~1600).
-    raggioLuoghi: 200 },
+    raggioLuoghi: 200,
+    credito: 'Dolomiti: TINITALY 1.1, Tarquini S. et al. (2023), INGV, doi 10.13127/tinitaly/1.1, CC BY 4.0' },
 };
 
 /** Regione dal valore di ?mondo= (la chiave dell'elenco o il suo `url`), o null. */
@@ -260,5 +261,17 @@ export function attesaTessere(carta, x, z, raggio = 2500, opzioni = {}) {
         .finally(() => T.inCorso.delete(i)));
     }
     return T.inCorso.get(i);
-  })).then(() => undefined);
+  })).then(() => { liberaLontane(T, x, z); });
+}
+
+// Tessere tenute in memoria al più (Dolomiti a 15,625 m: ~1 MB l'una; senza tetto un lungo viaggio le accumulava tutte).
+// Oltre il tetto si liberano le più lontane dal punto chiesto: tornano a scaricarsi se servono (cache del browser).
+export const TESSERE_MAX = 24;
+function liberaLontane(T, x, z) {
+  const L = T.k * T.passo, caricate = [];
+  for (let i = 0; i < T.griglie.length; i++) if (T.griglie[i]) caricate.push(i);
+  if (caricate.length <= TESSERE_MAX) return;
+  const d = (i) => Math.hypot((i % T.colonne + 0.5) * L - x, (Math.floor(i / T.colonne) + 0.5) * L - z);
+  caricate.sort((a, b) => d(a) - d(b));
+  for (const i of caricate.slice(TESSERE_MAX)) T.griglie[i] = undefined;
 }

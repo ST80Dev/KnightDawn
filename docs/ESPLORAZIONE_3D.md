@@ -814,6 +814,14 @@ con copertura, fiumi mostrati, clima, luoghi, nomi e fazioni generati dalle stes
   sull'acqua resta rovina (la regola della verifica dei luoghi, anticipata). Partenza: Castel Colz (Alta Badia).
   Misura (Node, seme 570549): 47 rocche, 4 città, 33 valichi (937–2310 m), 2924 siti, 1205 tratti fini tutti riusciti,
   verifiche tutte superate; ~100 s di generazione (Marche ~60 s), 770 MB di memoria.
+- **Dolomiti a 10 m** (deciso con l'utente il 18/12/2026, senza voce di prova): rilievo TINITALY 1.1 (INGV, 10 m, suolo
+  nudo, CC BY 4.0, servizio WCS) dove c'è (94 % dei punti), Copernicus fuori dall'Italia con raccordo di 500 m e i rialzi
+  spianati solo lì; tessere a 15,625 m (513×513 punti), 61,9 MB in tutto (prima 18,3), ~270 KB l'una. Tutta la regione,
+  Carta e griglia comprese: sul Sella i due rilievi differivano di oltre 10 m in un punto su quattro, e strade e
+  terrapieni calcolati sul vecchio non avrebbero combaciato. Tessere in memoria al più `TESSERE_MAX` (24, le più vicine:
+  ~1 MB l'una, prima si accumulavano tutte). Città: il controllo «borgo almeno 6 m sopra l'acqua» si fa a ogni tentativo
+  sulle alture (Bolzano, sul fiume, sale a ~1,6 km). Misura (seme 570549): 51 rocche, 4 città, 31 valichi (920–2348 m),
+  2844 siti, verifiche tutte superate; Marche: luoghi e siti identici. `VERSIONE_REALE` reale-10.
 - **Oltre il bordo della regione** (richiesta dell'utente, 17/12/2026: niente rilievo a specchio all'orizzonte): nei primi
   2 km resta lo specchio (le quote che il generatore legge appena fuori non cambiano), poi in 4 km si passa a un rilievo
   generico coerente (`OLTRE`, `js/mondo/scena.js`): quota media e dislivello dei dintorni del confine (8 km), mossi da
