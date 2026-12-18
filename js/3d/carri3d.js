@@ -115,7 +115,10 @@ export const VIANDANTI = {
   centro: 0.3,         // m: il viandante sta questo dentro il limite della parte centrale (CORSIA), a sinistra come i carri
   scansa: 1.3,         // m di lato per scansarsi (sulla banchina)
   davanti: 2.6,        // m davanti: chi sbarra la strada
-  attesa: { vicino: 3.5, davanti: 7, margine: 2 },   // il cavaliere vicino: si ferma e lo guarda (vale anche per i carri)
+  attesa: { vicino: 3.5, davanti: 7, margine: 2 },
+  // Viandante «importante» (MISSIONI, carri.importante): entro `raggio` m dal cavaliere si ferma, si volta verso di
+  // lui e gli va incontro lungo la strada fino a `vicino` m, senza allontanarsi più di `passi` m da dove l'ha notato.
+  importante: { raggio: 15, vicino: 2.5, passi: 8, vel: 1.1 },   // il cavaliere vicino: si ferma e lo guarda (vale anche per i carri)
   // Chi s'incontra: [tipo, peso] per luogo
   tipi: {
     borgo: [['contadino', 0.28], ['popolano', 0.17], ['popolana', 0.15], ['venditore', 0.15], ['pellegrino', 0.1], ['bambino', 0.15]],
@@ -1651,8 +1654,30 @@ export function creaCarri(carta) {
     return true;
   }
 
+  /**
+   * Un viandante importante col cavaliere entro VIANDANTI.importante.raggio m: lo guarda e gli va incontro lungo la
+   * strada (al più `passi` m da dove l'ha notato). Restituisce false se il cavaliere è lontano (cammino normale).
+   */
+  function muoviImportante(w, dt, K) {
+    const I = VIANDANTI.importante, d = Math.hypot(K.x - w.x, K.z - w.z);
+    if (d > I.raggio + (w.notato ? 2 : 0)) { w.notato = null; return false; }
+    if (!w.notato) w.notato = { s: w.s };
+    w.attende = true; w.guarda = K;
+    puntoRotta(w.rotta, w.s, _q);
+    const avanti = (K.x - w.x) * _q.tx + (K.z - w.z) * _q.tz;          // m verso s crescente
+    const v = d > I.vicino && Math.abs(avanti) > 1 ? I.vel : 0;
+    const ns = clamp(w.s + Math.sign(avanti) * v * dt * _q.k, 0, w.rotta.L);
+    const dentro = Math.abs(ns - w.notato.s) / _q.k <= I.passi;
+    if (dentro) w.s = ns;
+    w.v = dentro ? v : 0;
+    w.fermo = w.v < 0.05 ? w.fermo + dt : 0;
+    w.persona.update(dt, { modo: w.v > 0.1 ? 'cammina' : 'fermo', velocita: w.v });
+    return true;
+  }
+
   /** Un viandante: si scansa sulla banchina se qualcuno è sul suo passo, se non può aspetta; poi torna sul ciglio. */
   function muoviViandante(w, dt, mobili) {
+    if (w.importante && muoviImportante(w, dt, mobili[0])) return;
     const base = limiteCorsia(w.rotta) - VIANDANTI.centro;
     let voluta = w.vNom, latVoluto = w.lato;
     // Il cavaliere vicino o sul suo passo poco avanti: si ferma e lo guarda; riparte quando si è allontanato
@@ -2324,6 +2349,18 @@ export function creaCarri(carta) {
      * Un gesto del viandante `id` (l'id di `personaVicina`, 'v…'): 'cenno' (saluto col braccio) o 'capo' (persone3d.js,
      * persona.gesto). false se non c'è o ne sta già facendo uno.
      */
+    /**
+     * Viandante `id` (l'id di `personaVicina`, 'v…') importante per un incarico (sì = true): col cavaliere entro 15 m si
+     * ferma, si volta verso di lui e gli va incontro lungo la strada per qualche metro (VIANDANTI.importante); con false
+     * torna normale. Il gesto si chiama a parte (`gesto`). false se il viandante non c'è più.
+     */
+    importante(id, si = true) {
+      const w = viandanti.find((x) => 'v' + x.persona.object.id === id);
+      if (!w) return false;
+      w.importante = !!si;
+      if (!si) w.notato = null;
+      return true;
+    },
     gesto(id, tipo = 'cenno') {
       const w = viandanti.find((x) => 'v' + x.persona.object.id === id);
       return w ? w.persona.gesto(tipo) : false;

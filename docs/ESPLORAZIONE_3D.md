@@ -4559,6 +4559,15 @@ viandante si ferma e si volta verso il cavaliere. Prova in Node (seme 570549, ca
 cavaliere, ripartono tutti. Headless: la pattuglia e il messo di `&cavalieri=` si fermano col cavaliere 16 m avanti e
 ripartono quando lui si sposta.
 
+### Viandanti importanti (18/12/2026) — fatto, da provare
+
+Richiesta di MISSIONI (persone importanti che si fanno notare, #680): `carri.importante(id, true)` (id di
+`personaVicina`, 'v…') rende importante un viandante delle strade: col cavaliere entro 15 m si ferma, si volta verso di
+lui e gli va incontro lungo la strada fino a 2,5 m, al più 8 m da dove l'ha notato (`VIANDANTI.importante`); oltre
+17 m riprende il cammino. Il gesto lo chiama MISSIONI con `carri.gesto(id, tipo)`. Il segno vale finché il viandante
+vive. Prova in Node: col cavaliere 12 m avanti e 3 m di lato il viandante si ferma a 15 m, avanza di 8 m e lo guarda;
+allontanato il cavaliere riparte. Prova: `&importanti` rende importanti tutti i viandanti.
+
 ## Viaggio di notte: torcia, fuoco del campo, zaino (28/11/2026) — prima PR fatta, da provare
 
 Decisioni dell'utente (28/11, sessione «Piano di lavoro»): torcia comprata (una notte, `L`, in mano anche in sella),
