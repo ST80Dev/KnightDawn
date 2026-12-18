@@ -3432,6 +3432,8 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
   resta solo col fischio. Prova in Node (rampa di 100 m, cavaliere alla corsetta con la sua curva di pendenza, poi 60 m
   in piano): pendii di 29–40° in salita e in discesa, il cavallo raggiunge il cavaliere da solo in 10 casi su 10 (prima
   0 su 10: restava fermo e serviva il fischio), da 6 s a ~2 min dopo che il cavaliere si è fermato; a 44° non sale.
+  Più svelto (18/12, richiesta dell'utente): oltre i limiti ×1 → ×0,8 della velocità al passo (era ×0,5 → ×0,3),
+  sempre al passo; nella stessa prova arriva da 1 a 24 s dopo che il cavaliere si è fermato (prima fino a ~2 min).
 - **Sentieri di traverso su pendii ripidi (18/12, segnalazione dell'utente nelle Dolomiti: «se passo io deve passare
   anche lui»)**: col cavaliere vicino il cavallo puntava a un posto 4,5 m di lato a lui, sul pendio fuori dal sentiero;
   arrivato al bordo le pareti (oltre 48°) lo fermavano e dopo 2,5 s smetteva di seguire. Ora: il posto accanto e la

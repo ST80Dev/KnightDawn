@@ -36,9 +36,9 @@ export const CAVALLO_CFG = {
   salitaMax: 28,      // gradi nella direzione di marcia (il cavaliere: 40)
   discesaMax: 30,
   // Quando segue a piedi (decisione dell'utente, 18/12/2026): sale e scende quanto il cavaliere, oltre salitaMax e
-  // discesaMax solo al passo e piano (×0,5 → ×0,3 al limite), così resta indietro e recupera in piano. In sella no.
+  // discesaMax solo al passo (×1 → ×0,8 al limite; più svelto il 18/12, era ×0,5 → ×0,3) e recupera in piano. In sella no.
   pendenzaSegue: 40,  // gradi nella direzione di marcia, in salita e in discesa
-  lentoRipido: [0.5, 0.3],
+  lentoRipido: [1.0, 0.8],
   vicinoTraccia: 1.2, // m: entro questa distanza dalle tracce del cavaliere una parete non lo ferma
   indietroRipido: 160,// m: dopo un pendio ripido continua a seguire fin qui (le tracce), invece di fermarsi a `indietro`
   pendenzaParete: 48, // gradi del terreno naturale: lì non entra, come il cavaliere
