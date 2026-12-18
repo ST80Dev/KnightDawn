@@ -5900,6 +5900,14 @@ function applicaMondo(p, scambio = false) {
   // Prova dei cavalieri sulle strade: &cavalieri=pattuglia|messo|errante|nemici|signore fa nascere un gruppo di quel
   // genere sulla strada più vicina al cavaliere (con &centro=x,z), coi colori di chi tiene le terre.
   if (PARAMETRI.has('cavalieri') && !carri.cavalieri().length) carri.provaCavalieri(PARAMETRI.get('cavalieri'));
+  // Prova dei gesti (persone3d.js, persona.gesto): &cenni[=capo] fa salutare ogni 3 s abitanti e viandanti in vista.
+  if (PARAMETRI.has('cenni') && !window._provaCenni) {
+    const tipo = PARAMETRI.get('cenni') || 'cenno';
+    window._provaCenni = setInterval(() => {
+      for (const p of abitanti?.persone ?? []) p.modello.gesto?.(tipo);
+      for (const w of carri?.viandanti ?? []) w.persona.gesto(tipo);
+    }, 3000);
+  }
   // Prova del corteo di un incarico fuori dalla Storia: &corteo=A,B[,tipo] (id di carta.luoghi) fa partire un corteo da
   // A a B con la livrea della casata di A; nasce sul percorso nel punto più vicino al cavaliere (con &centro=x,z).
   if (PARAMETRI.has('corteo') && !carri.cortei.length) {

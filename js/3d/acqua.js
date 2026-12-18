@@ -23,7 +23,7 @@ const FIUME_RIVA = { fuori: 1.25, sopra: 0.05, pozza: 1.5 };   // tetto del nast
 // un rumore (`riva`: ±quota, su `lunghezza` m) per piccole ondulazioni dove la sponda è bassa.
 // Trasparenza (segnalato dall'utente: «sembra un fiume a densità di materiale pieno, non acqua»): alfa per vertice guardando
 // dall'alto, più bassa verso la riva dove l'acqua è bassa; di taglio torna piena (ACQUA_TRASPARENTE nello shader).
-const FIUME_SCENA = { sezione: [-1, -0.6, -0.3, 0, 0.3, 0.6, 1], alfa: [0.45, 0.62, 0.72, 0.76, 0.72, 0.62, 0.45], largo: 1.4, passo: 2.5,
+export const FIUME_SCENA = { sezione: [-1, -0.6, -0.3, 0, 0.3, 0.6, 1], alfa: [0.45, 0.62, 0.72, 0.76, 0.72, 0.62, 0.45], largo: 1.4, passo: 2.5,
   tinta: '#3d5752',   // colore dei fiumi al posto di COLORE_ACQUA (più scuro e verde, meno azzurro)
   // Riva irregolare (segnalato dall'utente: «un nastro azzurro sul terreno»; vuole bordi irregolari tra acqua e riva): oltre
   // alla variazione relativa, `metri` di scostamento assoluto su ~`lunghezza[2]` m (al più 0,35 della semilarghezza), così anche
@@ -293,7 +293,16 @@ function creaSpruzzi(tracciati) {
       if (!ripido) caduta = 0;
     }
   }
-  if (!base.length) return null;
+  return base.length ? creaSbuffi(base, fase, dir, scala) : null;
+}
+
+/**
+ * Sbuffi d'acqua nebulizzata (Points animati nello shader col tempo dell'acqua): per ogni punto la base [x, y, z], la fase
+ * 0–1, la direzione [dx, dy, dz] in cui si allarga e la scala. Usata dai salti dei fiumi e dai posti naturali
+ * (naturali3d.js: cascata e sorgente), con lo stesso aspetto.
+ */
+export function creaSbuffi(base, fase, dir, scala) {
+  const C = CASCATE;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(base, 3));
   g.setAttribute('aFase', new THREE.Float32BufferAttribute(fase, 1));

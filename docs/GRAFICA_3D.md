@@ -231,6 +231,18 @@ riflessi, vestiti definiti e altri particolari che hai fatto sul cavaliere».
   Le guardie prendono già il tono della casata da `abitanti3d.js`.
 - **Costo**: vedi `docs/PRESTAZIONI.md`. Una sola chiamata di disegno per tutte le persone del blocco.
 
+### Gesto di saluto (17/12/2026) — fatto, da provare
+
+Richiesta dell'utente per MISSIONI (persone importanti che si fanno notare entro 15 m): `persona.gesto('cenno')` alza il
+braccio destro di lato e saluta agitandolo (~1,4 s: sale in 0,3 s, oscilla ~2,5 volte al secondo, scende negli ultimi
+0,3 s) con un piccolo cenno del capo; `persona.gesto('capo')` solo il cenno del capo (~0,8 s). Restituisce false se un
+gesto è già in corso; `persona.gesticola` dice se ce n'è uno. Serve che la persona riceva `update(dt)` (abitanti e
+viandanti lo fanno). Abitanti: `p.modello.gesto?.('cenno')`; viandanti: `carri.gesto(id)` con l'id di `personaVicina`.
+Costo: nessun attributo nuovo (il valore del gesto sta nella quarta componente di `iCapelli`, prima rgb), nessuna
+chiamata né triangolo in più (misura headless nel borgo di prova: 131 chiamate e 635 mila triangoli prima e durante); il
+braccio gira tutto d'un pezzo attorno alla spalla (nessun gomito: la mano aperta non si distingue a questa scala).
+Prova: `&cenni` (o `&cenni=capo`) fa salutare ogni 3 s abitanti e viandanti.
+
 ## Terreno
 
 Piano generale (superficie sfumata + dettaglio nello shader, poi oggetti sparsi): `docs/ESPLORAZIONE_3D.md`,
