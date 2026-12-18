@@ -39,9 +39,16 @@ export const COPERTURA = {
   // bilineari delle 4 celle si accentuano con la potenza `nitidezza` (8: passaggio largo ~140 m). Il clima
   // (temperatura, umidità) resta continuo. Lontano la griglia degli anelli ammorbidisce da sola.
   bordo: { spostamento: 350, lunghezza: 1600, ottave: 4, nitidezza: 8 },
-  roccia: [35, 41],                               // gradi: dal prato (o bosco) alla roccia (prima 32–44: sfumato)
-  rocciaBosco: [41, 47],
-  rocciaAlta: [21, 27],                           // gradi, sopra il limite degli alberi e nei biomi di montagna
+  // Roccia per pendenza (gradi, su `scalaPendenza`). Richiesta dell'utente (18/12/2026): sotto i ~2000 m i pendii ripidi
+  // ma non a strapiombo restano verdi, con alberi e arbusti; roccia piena solo sulle pareti quasi verticali e in alta quota,
+  // con un passaggio graduale. `roccia`/`rocciaBosco`: sotto il limite degli alberi (prima 35–41 e 41–47); `rocciaMonte`:
+  // nei biomi di roccia e montagna della Carta sotto il limite (prima 21–27 a ogni quota); `rocciaAlta`: in alta quota,
+  // raggiunta sopra il limite degli alberi lungo `quotaAlta` (°C attorno a CLIMA.bosco: dalle Dolomiti, ~1800 → ~2400 m).
+  roccia: [42, 50],
+  rocciaBosco: [46, 54],
+  rocciaMonte: [37, 45],
+  rocciaAlta: [21, 27],
+  quotaAlta: [1, -3],
   affioramenti: { lunghezza: 90, soglia: [0.27, 0.35], pendenza: [15, 26] },   // chiazze di roccia sui pendii medi
   ghiaioni: { sotto: [3, 6], quanto: 0.25 },      // °C sotto il limite degli alberi: detriti anche sui pendii dolci
   scalaPendenza: 62.5,                            // m: pendenza per il colore su questa scala (come l'orizzonte vicino)
@@ -319,9 +326,12 @@ export function coperturaMondo(carta, stagione = 0) {
     out.macchia = smoothstep(K.macchia[0], K.macchia[1], pendenza);
     // Roccia: pareti e pendii ripidi (nel bosco un po' più tardi); sopra il limite degli alberi e nei biomi di
     // montagna già dai pendii medi, con affioramenti a chiazze e, più in alto, ghiaioni anche sul dolce.
-    const alto = Math.max(smoothstep(CLIMA.bosco + 2, CLIMA.bosco - 2, T), monte);
-    const R = bosco > 0.5 ? K.rocciaBosco : K.roccia;
-    const r0 = R[0] + (K.rocciaAlta[0] - R[0]) * alto, r1 = R[1] + (K.rocciaAlta[1] - R[1]) * alto;
+    // Sotto il limite degli alberi i biomi di montagna anticipano un po' la roccia (`rocciaMonte`); l'alta quota la porta
+    // ai pendii medi (`rocciaAlta`), qualunque sia il bioma.
+    const alto = smoothstep(CLIMA.bosco + K.quotaAlta[0], CLIMA.bosco + K.quotaAlta[1], T);
+    const Rb = bosco > 0.5 ? K.rocciaBosco : K.roccia, RM = K.rocciaMonte, m = Math.min(1, monte);
+    const b0 = Rb[0] + (RM[0] - Rb[0]) * m, b1 = Rb[1] + (RM[1] - Rb[1]) * m;
+    const r0 = b0 + (K.rocciaAlta[0] - b0) * alto, r1 = b1 + (K.rocciaAlta[1] - b1) * alto;
     let roccia = smoothstep(r0, r1, pendenza);
     const A = K.affioramenti;
     const chiazze = smoothstep(A.soglia[0], A.soglia[1], fbm(x, z, s1 ^ 0x2c1b, A.lunghezza, 3))
@@ -445,7 +455,7 @@ export const VEGETAZIONE = {
   // di media annua). Senza, le pianure settentrionali restavano nude per chilometri (richiesta dell'utente: «guarda se
   // è voluto dal bioma; nel deserto o nella tundra andrebbe bene, altrove aumentiamo un po'»).
   limiteSparsi: [-5.5, -1.5],            // °C attorno a CLIMA.bosco (nudo sotto ~−4 °C, vicino alla neve perenne)
-  pendenza: { alberi: [30, 40], arbusti: [36, 46], pareti: 48 },   // gradi (pendenza fine della mesh)
+  pendenza: { alberi: [38, 50], arbusti: [42, 54], pareti: 48 },   // gradi (pendenza fine della mesh; prima 30–40, 36–46)
   riva: { celle: [1, 3], densita: 0.22, canne: 0.35 },             // celle di 7,8 m dall'acqua
   // Paludi: alberi per cella sui margini (`margine`) e nei gruppi (`gruppi`: rumore su `lunghezza` m oltre `soglia`),
   // specie di riva (`riva`: peso di salici e ontani) e poco legno morto (`secco`); niente conifere né pini.
@@ -467,11 +477,11 @@ export const VEGETAZIONE = {
   // a [1], niente oltre [2]), piede dei terrapieni e delle mura (`piede`, stessi m oltre la scarpata), rive (`riva`:
   // celle di 7,8 m dall'acqua), margini del bosco e radure (`margine`: bosco attorno), anello sotto gli alberi isolati
   // (`albero`: m dal tronco per scala dell'albero, con bosco attorno sotto `isolato`). Sui pendii (`pendio`, gradi)
-  // meno erba, niente dai 30° (stessa soglia di PENDII_NUDI in terrain.js: lì il suolo è terra nuda e sassosa), e più
+  // meno erba, niente dai 40° (stessa soglia di PENDII_NUDI in terrain.js: lì il suolo è terra nuda e sassosa), e più
   // ciottoli; ciottoli anche sul bordo delle strade (`sentiero`, m).
   macchie: { sparsa: 0.1, scala: 9, soglia: [0.25, 0.5], fitta: 2.4, strada: [0.2, 1.6, 3.2], piede: [0, 1.5, 3],
     riva: [0.8, 1.8], margine: [0.12, 0.3, 0.5, 0.75], albero: [0.8, 3.2, 4.5], isolato: 0.3, fascia: 2.2,
-    pendio: [16, 30], pendioErba: 1, ciottoliPendio: 1.5, sentiero: [0.6, 1.6], ciottoliSentiero: 1.2 },
+    pendio: [20, 40], pendioErba: 1, ciottoliPendio: 1.5, sentiero: [0.6, 1.6], ciottoliSentiero: 1.2 },
   // Oggetti minuti a terra (prova del suolo, `&suolo=prova`, vegetazione3d.js): una cella ogni `passo` m, forma scelta
   // dal posto: sassolini ovunque (di più sui sassosi e sulle strade), zolle nei prati e soprattutto nei campi, rametti e
   // foglie secche nel bosco. Probabilità per cella; tutte moltiplicate per macchie di `macchia` m (0,2–1,8), così la
