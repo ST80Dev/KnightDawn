@@ -12,7 +12,7 @@
 // tetto dell'oro trovato vagando (Events.TETTO_VAGARE): gli esiti con più oro del rimasto oggi non si pescano.
 // [Valori decisi da Claude, DA TARARE.]
 const Naturali = {
-  P: { attesa: 7, vicino: 6, mappa: 300, traccia: 8000 },
+  P: { attesa: 7, vicino: 6, traccia: 8000 },
   VARIANTI: {
     albero: {
       nome: 'Il grande albero',
