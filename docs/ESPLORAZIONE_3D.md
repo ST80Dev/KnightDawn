@@ -7077,6 +7077,26 @@ Ora, scelta la meta, si calcolano e si disegnano due vie (`cercaPercorso`, `opzi
   strade 1–45 ms, per i campi 8–106 ms; il grafo delle strade ≈1 s una volta per Carta, fatto al caricamento
   (`preparaVie`). Browser: riquadro con le due vie, clic sull'altra via → linea, dettagli e scelta salvata cambiano;
   nessun errore.
+### Per le strade, senza strade (18/12/2026) — fatto, da provare
+Segnalato dall'utente (Dolomiti, meta a ~2 km fuori dalle strade): «per le strade» era una retta su una parete di ~500 m.
+Causa: senza una via sul grafo (o con il giro troppo lungo) `cercaPercorso` ripiegava sul percorso misto, che va per le
+celle della Carta (1 km nella modalità reale) e non guarda la griglia fine: 2–4 punti in retta, pendenze fino a 0,94
+(Node, Dolomiti, 53 coppie su 60 a 1–3,5 km). Ora:
+- «per le strade» senza via dà null: nel riquadro la riga resta, spenta («nessuna strada utile», `disponibile: false`),
+  con i campi già scelti e la nota «Nessuna strada porta fin là senza un giro troppo lungo: si va per i campi»;
+- il giro massimo per le strade passa da 2× + 1 km a 3× + 2 km (nelle valli le strade girano: 8,5 km contro 2,9);
+- l'accesso dritto alla strada (≤ 150 m) solo se non è ripido, altrimenti per i campi;
+- per i campi: la partenza e il nodo d'arrivo possono stare su un pendio; ogni passo fra due nodi e ogni retta del
+  raddrizzamento si campionano ogni 25 m (prima solo i capi: le diagonali di 177 m scavalcavano pareti); senza via si
+  ripiega sul misto solo se prende una barca, altrimenti «Non c'è una via praticabile fin là: l'acqua o le pareti
+  sbarrano il passo».
+- Verifica (`tools/verifica_vie.js`, ora con `--reale` e coppie di punti qualsiasi a 1–3,5 km, `--fuori`): mondo
+  generato, 3 semi, 49 coppie: nessun errore, 8 senza via per le strade (6 fra punti fuori strada), pendenza fuori strada
+  per le strade ≤ 0,46, per i campi ≤ 0,60. Dolomiti, semi 570549 e 12345, 40 coppie: per le strade ≤ 0,58 fuori strada,
+  nessuna retta; 16 senza via per le strade (13 fra punti fuori strada). Restano da guardare: per i campi due tratti fino
+  a 0,66 e 0,87 lungo i tornanti (la griglia di 125 m segue la strada da nodo a nodo e taglia la curva) e, per le strade,
+  due scarti medi dal tracciato di 2–3 m (soglia 2) nelle Dolomiti.
+
 ## Vista dalle vette (12/12/2026, seconda segnalazione) — fatto, da provare
 
 Segnalato dall'utente: in cima a una montagna innevata vedeva nella Scena pianura, fiumi e lago a molti km, ma la Carta

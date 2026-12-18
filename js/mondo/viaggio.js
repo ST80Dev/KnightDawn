@@ -312,17 +312,20 @@ function sulleStrade(carta, punti) {
 
 // ─── Due vie a scelta (richiesta dell'utente, 12/12/2026) ─────────────────────────────────────────────────────────
 // «Per le strade» (opzioni.modo 'strade'): sul grafo dei tracciati delle strade, dal vertice più vicino alla partenza a
-// quello più vicino alla meta; i due tratti d'accesso per i campi. Se la via non c'è o il giro supera `giro`× la
-// distanza + `giroPiu` m, si ripiega sul percorso misto (A* sulle celle, quello di prima).
+// quello più vicino alla meta; i due tratti d'accesso per i campi (dritti fino a `accessoDritto` m, se non ripidi). Se la
+// via non c'è o il giro supera `giro`× la distanza + `giroPiu` m, null: il riquadro lo dice e propone i campi (fino al
+// 18/12/2026 si ripiegava sul percorso misto, che nella modalità reale tirava rette su per le pareti).
 // «Per i campi» (opzioni.modo 'campi'): A* su una griglia fine (`passo` m, più larga nei viaggi lunghi per restare sotto
 // `nodiMax`) attorno a partenza e meta. Costo = lunghezza × bioma (diviso per `pianura`: campi aperti e strade pari;
 // paludi e boschi pesano di più) × (1 + (pendenza /
 // `pendenzaScala`)²) + salita; oltre `pendenzaMax` non si passa (sulle strade sì), né fra un nodo e l'altro né nel
 // posto (ripidità a ±`ripido` m), così anche il rilievo più fine della griglia resta sotto la soglia. Acqua più profonda di `guado` m solo
 // dove passa una strada (ponti); i guadi costano `guadoCosto` m in più; il mare no. Poi la linea si raddrizza dove il
-// tratto dritto non costa più del giro (`raddrizza`). Senza via (isole: traghetti) si ripiega sul percorso misto.
+// tratto dritto non costa più del giro (`raddrizza`) e la retta vera resta sotto `pendenzaMax` (campionata ogni `ripido` m,
+// come ogni passo fra due nodi). La partenza e il nodo d'arrivo possono stare su un pendio. Senza via si ripiega sul
+// percorso misto solo se prende una barca (isole, laghi); altrimenti null.
 export const VIE = {
-  giro: 2, giroPiu: 1000, accessoDritto: 150,
+  giro: 3, giroPiu: 2000, accessoDritto: 150,
   campi: { passo: 125, nodiMax: 500000, margine: 3000, margineFrazione: 0.3, pendenzaMax: 0.6, pendenzaScala: 0.25,
     guado: 0.9, guadoCosto: 400, raddrizza: 1.03, pianura: 1.3, ripido: 25,
     piu: { [BIOMA.PALUDE]: 1.6, [BIOMA.FORESTA]: 1.3, [BIOMA.SABBIA]: 1.2 } },
@@ -388,7 +391,19 @@ function viaPerICampi(carta, da, a, V) {
   const passo = (i, j, L) => {
     if (!passa(j)) return Infinity;
     const su = H[j] - H[i], pend = Math.abs(su) / L;
-    if ((pend > C.pendenzaMax || R_[j] > C.pendenzaMax) && !(strada[i] && strada[j])) return Infinity;
+    // La partenza e il nodo d'arrivo possono stare su un pendio (il cavaliere è lì; una meta cliccata su un versante): conta
+    // solo la pendenza del passo.
+    if (!(strada[i] && strada[j])) {
+      if (pend > C.pendenzaMax || (R_[j] > C.pendenzaMax && j !== i1 && i !== i0)) return Infinity;
+      // Lungo il passo, ogni ~C.ripido m (177 m in diagonale nella modalità reale): una parete fra due nodi non si vede dai capi.
+      const k = Math.ceil(L / C.ripido), xi = X0 + (i % nx) * s, zi = Z0 + ((i / nx) | 0) * s, dx = (j % nx) - (i % nx), dz = ((j / nx) | 0) - ((i / nx) | 0);
+      let h0 = H[i];
+      for (let u = 1; u <= k; u++) {
+        const h1 = u === k ? H[j] : terrenoIn(carta, rete, xi + dx * s * u / k, zi + dz * s * u / k, t).h;
+        if (Math.abs(h1 - h0) * k / L > C.pendenzaMax) return Infinity;
+        h0 = h1;
+      }
+    }
     const f = strada[j] ? 1 : F[j];
     return L * f * (1 + (pend / C.pendenzaScala) ** 2) + Math.max(0, su) * sal + (P[j] > 0 && !strada[j] ? C.guadoCosto : 0);
   };
@@ -429,7 +444,16 @@ function viaPerICampi(carta, da, a, V) {
       costo += passo(prima, j, l); prima = j;
       if (!Number.isFinite(costo)) return false;
     }
-    return costo <= (g[nodi[b_]] - g[nodi[a_]]) * C.raddrizza;
+    if (costo > (g[nodi[b_]] - g[nodi[a_]]) * C.raddrizza) return false;
+    // La retta vera passa fra i nodi: la sua pendenza, ogni ~C.ripido m (fuori dalle strade).
+    const kr = Math.ceil(L / C.ripido);
+    let h0 = H[nodi[a_]];
+    for (let u = 1; u <= kr; u++) {
+      const x = ax + (bx - ax) * u / kr, z = az + (bz - az) * u / kr, h1 = u === kr ? H[nodi[b_]] : terrenoIn(carta, rete, x, z, t).h;
+      if (Math.abs(h1 - h0) * kr / L > C.pendenzaMax && !strada[nodo(x, z)]) return false;
+      h0 = h1;
+    }
+    return true;
   };
   const tenuti = [0];
   let ia = 0;
@@ -453,7 +477,18 @@ function viaPerLeStrade(carta, da, a, V) {
   if (va < 0 || vb < 0) return null;
   const via = viaSulleStrade(G, va, vb);
   if (!via) return null;
-  const accesso = (p, q) => (Math.hypot(q.x - p.x, q.z - p.z) <= VIE.accessoDritto
+  // Accesso dritto solo se corto e non ripido (campionato ogni VIE.campi.ripido m), altrimenti per i campi.
+  const ripida = (p, q) => {
+    const L = Math.hypot(q.x - p.x, q.z - p.z), k = Math.max(1, Math.ceil(L / VIE.campi.ripido));
+    let h0 = terrenoIn(carta, rete, p.x, p.z, t).h;
+    for (let u = 1; u <= k; u++) {
+      const h1 = terrenoIn(carta, rete, p.x + (q.x - p.x) * u / k, p.z + (q.z - p.z) * u / k, t).h;
+      if (Math.abs(h1 - h0) / (L / k || 1) > VIE.campi.pendenzaMax) return true;
+      h0 = h1;
+    }
+    return false;
+  };
+  const accesso = (p, q) => (Math.hypot(q.x - p.x, q.z - p.z) <= VIE.accessoDritto && !ripida(p, q)
     ? [{ ...p }, { ...q }] : viaPerICampi(carta, p, q, V));
   const vA = { x: G.X[va], z: G.Z[va] }, vB = { x: G.X[vb], z: G.Z[vb] };
   const primo = accesso(da, vA), ultimo = accesso(vB, a);
@@ -527,12 +562,16 @@ function creaCoda(n, cresce = false) {
 export function cercaPercorso(carta, da, a, opzioni = {}) {
   const V = costanti(opzioni);
   const rete = reteViaggio(carta);
-  // Due vie a scelta (VIE): 'strade' o 'campi'; senza via, il percorso misto qui sotto (ripiego).
+  // Due vie a scelta (VIE): 'strade' o 'campi'. Per le strade, senza via: null (nessun ripiego: il misto qui sotto va
+  // per le celle della Carta, 1 km nel reale, e tirava rette su per le pareti; segnalato dall'utente il 18/12/2026).
+  // Per i campi, senza via: il percorso misto qui sotto (ripiego) se attraversa l'acqua in barca, altrimenti null.
   if (opzioni.modo === 'strade' || opzioni.modo === 'campi') {
     const vp = opzioni.modo === 'strade' ? viaPerLeStrade(carta, da, a, V) : viaPerICampi(carta, da, a, V);
     if (vp) return { ...costiDelPercorso(carta, vp, [], V, opzioni), modo: opzioni.modo };
+    if (opzioni.modo === 'strade') return null;
+    // Per i campi il misto serve solo se prende una barca (l'acqua): senza, sarebbe la stessa retta su per le pareti.
     const misto = cercaPercorso(carta, da, a, { ...opzioni, modo: null });
-    return misto && { ...misto, modo: opzioni.modo, ripiego: true };
+    return misto?.navi.length ? { ...misto, modo: opzioni.modo, ripiego: true } : null;
   }
   const { cols, rows, cella, quota } = carta, n = cols * rows;
   const k0 = cellaDiTerra(carta, rete, da.x, da.z), k1 = cellaDiTerra(carta, rete, a.x, a.z);
