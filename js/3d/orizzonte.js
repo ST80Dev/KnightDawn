@@ -33,6 +33,17 @@ export const ORIZZONTE = {
     { passo: 750, raggio: 48000 },
     { passo: 2000, raggio: 110000 },       // sola Carta: grandi catene e gruppi montuosi fino a ~110 km
   ],
+  // Modalità reale (richiesta dell'utente, 18/12/2026: «nel mondo reale conta di più il realismo»): passo di 62,5 m fino a
+  // 12 km, così le montagne vicine (Sassolungo e Sella da Seceda, 9–12 km) non sono a spigoli. Due anelli allo stesso passo
+  // perché il colore cotto del primo resta fitto (cuociOrizzonteAPezzi). Misura (Dolomiti, Seceda): 187k → 384k triangoli,
+  // costruzione 0,6 → 1,1 s. `?orizzonte=corto` torna agli anelli del mondo generato (per il confronto con F3).
+  anelliReale: [
+    { passo: 62.5, raggio: 6000 },
+    { passo: 62.5, raggio: 12000 },
+    { passo: 187.5, raggio: 18000 },
+    { passo: 750, raggio: 48000 },
+    { passo: 2000, raggio: 110000 },
+  ],
   // Distanza (m, dal centro, in quadrato come gli anelli) a cui si spegne ciascuna ottava del dettaglio,
   // dalla più ampia (1400 m) alla più fine (~44 m). Tutte piene al bordo del blocco (1 km).
   spegnimento: [[15000, 18000], [12000, 17000], [6000, 9000], [4000, 6000], [1500, 3500], [1200, 2500]],
@@ -52,6 +63,11 @@ export const ORIZZONTE = {
   // del blocco alla superficie è nei primi `raccordo` m.
   fiumi: { raggio: 18000, vista: 1800, sopra: [0.3, 0.0003], raccordo: 250 },
 };
+
+const CORTO = typeof location !== 'undefined' && new URLSearchParams(location.search).get('orizzonte') === 'corto';
+/** Anelli dell'orizzonte per la Carta: più fitti nella modalità reale (ORIZZONTE.anelliReale). */
+export const anelliDi = (carta) => (carta?.reale && !CORTO ? ORIZZONTE.anelliReale : ORIZZONTE.anelli);
+let _anelli = ORIZZONTE.anelli;            // quelli dell'orizzonte in costruzione (passo dei vertici per il colore)
 
 /** Quota h esagerata a distanza r (m): solo la parte oltre ORIZZONTE.esagera.soglia. */
 function esagerata(h, r) {
@@ -166,7 +182,7 @@ function* anello(celle, colore, cx, cz) {   // a pezzi: yield a ogni riga di cel
     nor[i * 3] = a; nor[i * 3 + 1] = b; nor[i * 3 + 2] = c;
     const pendenza = Math.acos(Math.min(1, b)) * 180 / Math.PI;
     // Passo dell'anello del vertice: sugli anelli larghi il mosaico di boschi e prati è medio (vegetazione.js).
-    const dv = Math.max(Math.abs(px[i]), Math.abs(pz[i])), scala = (ORIZZONTE.anelli.find((a) => dv <= a.raggio) ?? ORIZZONTE.anelli[ORIZZONTE.anelli.length - 1]).passo;
+    const dv = Math.max(Math.abs(px[i]), Math.abs(pz[i])), scala = (_anelli.find((a) => dv <= a.raggio) ?? _anelli[_anelli.length - 1]).passo;
     colore(tmp, cx + px[i], cz + pz[i], py[i] + abbassamento(Math.hypot(px[i], pz[i])), pendenza, S, scala);
     col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b;
     bas[i * 3] = S.base.r; bas[i * 3 + 1] = S.base.g; bas[i * 3 + 2] = S.base.b;
@@ -457,7 +473,8 @@ export function* creaOrizzonteAPezzi(carta, cx, cz, terrain, coloreAcqua, stagio
   };
   const anelli = [];
   let interno = half, passoDentro = SCENA.lato / SCENA.celle;
-  for (const { passo, raggio } of O.anelli) {
+  _anelli = anelliDi(carta);
+  for (const { passo, raggio } of _anelli) {
     anelli.push(celleAnello(interno, passo, raggio, Math.round(passo / passoDentro), P));
     interno = raggio;
     passoDentro = passo;
@@ -483,7 +500,7 @@ export function* creaOrizzonteAPezzi(carta, cx, cz, terrain, coloreAcqua, stagio
   // Mare: una griglia larga che scende con la curvatura (un piano dritto spunterebbe sopra le coste lontane).
   let acqua = null;
   if (minimo < 0 || terrain.minElev < 0) {
-    const R = O.anelli[O.anelli.length - 1].raggio, n = Math.round(2 * R / O.passoAcqua);
+    const R = _anelli[_anelli.length - 1].raggio, n = Math.round(2 * R / O.passoAcqua);
     const geo = new THREE.PlaneGeometry(2 * R, 2 * R, n, n).rotateX(-Math.PI / 2);
     const p = geo.attributes.position;
     for (let i = 0; i < p.count; i++) p.setY(i, -abbassamento(Math.hypot(p.getX(i), p.getZ(i))));
