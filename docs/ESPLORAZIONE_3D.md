@@ -3413,6 +3413,13 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
   abbassa più in fretta dove la gamba non arriva. Galoppo → trotto sotto 9,6 m/s. Misura in Node (terreno piano):
   velocità dello zoccolo a terra prima 0,46 (passo) e 1,46 m/s (trotto), ora ~0 (90° percentile 0,04 e 0,07);
   trotto con tutti gli zoccoli staccati il 40 % del tempo (prima 11 %).
+- **Camera in sella (18/12, richiesta dell'utente)**: vista centrale dritta alle spalle del cavallo, oltre alle due di tre
+  quarti; Q passa centro → destra → sinistra (`VISTA_SELLA` in main.js, si parte dal centro, la scelta resta in
+  `kd.vistaSella`), il cambio è morbido (~0,5 s). Nella centrale la camera sta 0,6 m più in alto (`cam.cfg.sopra`):
+  misura in Node con la testa del cavaliere a ~2,55 m, strada coperta fino a 6,5 m davanti invece di 8,6, testa al 38 %
+  dell'altezza dello schermo e orizzonte al 70 %. Tolta la zona in cui girava solo lo sguardo del cavaliere (29/11):
+  il giro di mouse e tasti va subito al cavallo a ogni andatura; da fermo e al passo il cavallo si gira di 0,3 rad in
+  0,15 s invece di 1,4 s, al più 2° per fotogramma (niente scatti). A piedi non cambia nulla.
 - **Galoppo (18/12, via dell'utente)**: stessa regola, velocità invariata (18 m/s): appoggio 0,3 → 0,18 e falcata
   1,4 → 1,3 (= appoggio × ciclo a 18 m/s, ciclo 7,2 m), zoccoli che si staccano di scatto; anche al galoppo i posteriori
   appoggiano più sotto il ventre e il corpo si abbassa in fretta dove la gamba non arriva. In Node: zoccolo a terra

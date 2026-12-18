@@ -7460,16 +7460,24 @@ function guidaInSella(dt) {
 }
 const _mani = [new THREE.Vector3(), new THREE.Vector3()];
 /** Camera: perno più alto e distanza più lunga in sella; la rotella resta libera (si scala la sua distanza). */
-// Camera che segue l'andatura (approvato dall'utente il 28/11): in sella gira attorno al perno verso un lato (Q lo
-// cambia), più al trotto e al galoppo, e al galoppo si allontana e allarga un poco il campo visivo. Valori per
+// Camera che segue l'andatura (approvato dall'utente il 28/11): in sella gira attorno al perno verso un lato (o resta
+// dritta alle spalle, vista centrale; Q la cambia), più al trotto e al galoppo, e al galoppo si allontana e allarga un poco il campo visivo. Valori per
 // [fermo e passo, trotto, galoppo]; si passa dall'uno all'altro con la velocità del cavallo, smorzata.
 const CAMERA_ANDATURA = { angolo: [10, 15, 19], aggiunta: [0, 1, 2], fov: [0, 3, 6] };   // gradi, m, gradi
-const latoSalvato = () => { try { return localStorage.getItem('kd.latoCamera') === 'sinistra' ? -1 : 1; } catch { return 1; } };
-const camAnda = { lato: latoSalvato(), sella: 0, k: 0, fov: null, spalla: null };
+// Vista centrale (richiesta dell'utente, 18/12/2026): dritta alle spalle del cavallo, la camera più alta di `sopra` m
+// perché il cavaliere non copra la strada davanti. Q: centro → destra → sinistra; si parte dal centro (VISTA_SELLA.prima).
+const VISTA_SELLA = { prima: 'centro', sopra: 0.6, giro: ['centro', 'destra', 'sinistra'],
+  lato: { centro: 0, destra: 1, sinistra: -1 }, nome: { centro: 'centrale', destra: 'a destra', sinistra: 'a sinistra' } };
+const vistaSalvata = () => {
+  try { const v = localStorage.getItem('kd.vistaSella'); return VISTA_SELLA.giro.includes(v) ? v : VISTA_SELLA.prima; }
+  catch { return VISTA_SELLA.prima; }
+};
+const camAnda = { vista: vistaSalvata(), latoS: null, centroS: null, sella: 0, k: 0, fov: null, spalla: null };
 function cambiaLatoCamera() {
-  camAnda.lato = -camAnda.lato;
-  try { localStorage.setItem('kd.latoCamera', camAnda.lato > 0 ? 'destra' : 'sinistra'); } catch { /* resta per questa partita */ }
-  messaggio(`Camera in sella: lato ${camAnda.lato > 0 ? 'destro' : 'sinistro'} (Q per cambiarlo).`, 2500);
+  const g = VISTA_SELLA.giro;
+  camAnda.vista = g[(g.indexOf(camAnda.vista) + 1) % g.length];
+  try { localStorage.setItem('kd.vistaSella', camAnda.vista); } catch { /* resta per questa partita */ }
+  messaggio(`Camera in sella: ${VISTA_SELLA.nome[camAnda.vista]} (Q per cambiarla).`, 2500);
 }
 function cameraAndatura(dt, su) {
   if (camAnda.fov === null) { camAnda.fov = camera.fov; camAnda.spalla = cam.cfg.spalla; }
@@ -7481,7 +7489,12 @@ function cameraAndatura(dt, su) {
   camAnda.k += (obiettivo - camAnda.k) * (1 - Math.exp(-1.2 * dt));   // ~2 s per cambiare inquadratura
   const val = (a) => (camAnda.k < 1 ? a[0] + (a[1] - a[0]) * camAnda.k : a[1] + (a[2] - a[1]) * (camAnda.k - 1));
   const s = camAnda.sella;
-  cam.cfg.angolo = s * camAnda.lato * val(CAMERA_ANDATURA.angolo) * Math.PI / 180;
+  // Cambio di vista morbido (~0,5 s): lato da −1 a 1, quanto è centrale da 0 a 1
+  const lato = VISTA_SELLA.lato[camAnda.vista], centro = lato === 0 ? 1 : 0, rv = 1 - Math.exp(-6 * dt);
+  camAnda.latoS = camAnda.latoS === null ? lato : camAnda.latoS + (lato - camAnda.latoS) * rv;
+  camAnda.centroS = camAnda.centroS === null ? centro : camAnda.centroS + (centro - camAnda.centroS) * rv;
+  cam.cfg.angolo = s * camAnda.latoS * val(CAMERA_ANDATURA.angolo) * Math.PI / 180;
+  cam.cfg.sopra = s * camAnda.centroS * VISTA_SELLA.sopra;
   cam.cfg.spalla = camAnda.spalla * (1 - s);           // in sella il lato lo dà l'angolo, non la spalla
   cam.cfg.aggiunta = s * val(CAMERA_ANDATURA.aggiunta);
   const fov = camAnda.fov + s * val(CAMERA_ANDATURA.fov);
