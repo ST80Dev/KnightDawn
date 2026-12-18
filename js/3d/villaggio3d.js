@@ -19,7 +19,7 @@
 
 import { arredaVillaggio } from './cortili3d.js';
 import * as THREE from 'three';
-import { creaKit, creaPiedeMura, piedeDelMuro, completaPezzi, siToccano, PEZZO_MS, EDIFICI } from './edifici3d.js';
+import { creaKit, creaPiedeMura, piedeDelMuro, completaPezzi, siToccano, PEZZO_MS, EDIFICI, formaCasale } from './edifici3d.js';
 // Geometrie e utilità comuni di M7 (sola lettura: rocca3d.js non si tocca).
 import { localeDelLuogo, appoggiaSulTerreno, dentroPoligono, distanzaContorno, prisma, unisci, materialeMuro, tonoDelLuogo, areaPoligono, normaleLato, stendardiNelBlocco,
   distanzaLotto, distanzaScatola } from './rocca3d.js';
@@ -1813,6 +1813,27 @@ function curaCappella(kit, at, f, sv, lato, terreno, E, r) {
   return [{ ruolo: 'popolana', x: q[0], z: q[1], dir: Math.atan2(-f[0], -f[1]) }];
 }
 
+/** Seme e forma del casale di un sito (formaCasale, edifici3d.js): dalla posizione, come vicino così lontano. */
+function formaDelCasale(s, carta, clima = climaDelLuogo(carta, s.x, s.z)) {
+  return formaCasale(hash2(Math.floor(s.x), Math.floor(s.z), carta.seme ^ 0xca5a1e) || 1, clima);
+}
+/**
+ * Sagoma del casale per la casa lontana dei poderi (campagna3d.js, MONDO, 18/12/2026): la stessa casa che il kit
+ * costruisce da vicino (createSosteAPezzi). Misure in m nel sistema del casale: `verso` = angolo della facciata (f =
+ * [cos, sin]), s = [−f.z, f.x] di traverso; altezze dal pavimento (~0,15 m sopra il terreno davanti alla facciata).
+ * fienile: tettoia su pali di fianco (centro a du lungo s), largo lungo s, fondo lungo f, alto alla gronda.
+ */
+export function sagomaCasale(s, carta) {
+  const h = (k) => hash2(Math.floor(s.x), Math.floor(s.z), carta.seme ^ k) / 4294967296;
+  const verso = Number.isFinite(s.verso) ? s.verso : h(0x1d) * Math.PI * 2;
+  const F = formaDelCasale(s, carta);
+  return {
+    largo: F.largo, fondo: F.fondo, alto: F.gronda, colmo: F.colmo, sporto: F.sporto, verso, piani: F.piani,
+    copertura: F.copertura, muro: F.muro, tetto: F.tetto, comignolo: F.comignolo, pagliaio: F.pagliaio,
+    fienile: F.fienile ? { du: F.fienile * (F.largo / 2 + 2.45), dv: 0, largo: 4.5, fondo: F.fondo * 0.9, alto: 3.2 } : null,
+  };
+}
+
 /**
  * Luoghi sparsi del blocco (TIPI_SOSTA), coordinate del blocco (centro cx, cz). Stessa interfaccia dei villaggi;
  * `edifici` porta il suo `sito` (per le azioni della porta: osteria come la taverna, fienile riparo per la notte).
@@ -1843,7 +1864,7 @@ export function* createSosteAPezzi(suolo, siti, cx, cz, carta) {
         const recinto = h(0x3f) < CAPANNE.recinto ? CAPANNE.largoRecinto[0] + h(0x47) * (CAPANNE.largoRecinto[1] - CAPANNE.largoRecinto[0]) : 0;
         ed('capanna', [u, v], { recinto, ...(legno ? { muro: 'legno' } : {}) });
       } else if (s.tipo === 'casale') {
-        kit.casa({ u, v, fu: f[0], fv: f[1], tipo: 'rurale' });           // con fienile, pagliaio e legna (casa rurale)
+        kit.casa({ u, v, fu: f[0], fv: f[1], tipo: 'rurale', forma: formaDelCasale(s, carta, clima) });   // con fienile, pagliaio e legna
         const orto = h(0x2b) < SOSTE.orto;
         if (orto) kit.orto(at((h(0x31) - 0.5) * 4, -9.5), f, 7, 5);
         // Pozzo del casale isolato (campagna abitata, 17/12/2026): se entro `pozzo.senza` m non c'è una fonte, un
