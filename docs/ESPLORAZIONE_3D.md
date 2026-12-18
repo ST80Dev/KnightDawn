@@ -6373,6 +6373,29 @@ versanti era lo stesso lungo tutto il corso. Ombreggiatura delle pareti (triango
   ok su 3 semi (79190: il KO dei crinali c'è già in main). Generazione di un blocco in gola +10–20 % (98–126 ms).
 - Non fatto: anse più strette nelle gole (il corso in gola segue la valle del rilievo fine; cambiarlo sposterebbe le valli).
 
+## ACQUE: gradino vero delle cascate (18/12/2026) — fatto, da provare
+
+Scelta dell'utente (via cardine): nei torrenti la cascata è un salto vero, non una rampa. MONDO salva nel sito
+`naturale/cascata` (#682) `ciglio`, `dir`, `tratto` (30 m centrati sul ciglio), `peloMonte`, `peloValle`, `salto`, `pozza`;
+ACQUE scava il gradino in Scena (`gradinoCascate` in `scena.js`, subito dopo `scavaFiumi`, solo dove c'è acqua);
+VEGETAZIONE disegna lastra, getto e spruzzi sopra (`quoteCascata(carta, sito)` le dà `labbro`, `pozza`, `salto`, `fondo`).
+- **A valle** del ciglio, per mezzo tratto: pelo piano a `peloValle`, letto abbassato con lui; attorno alla pozza il fondo
+  scende ancora di `GRADINO.fondo` (1,2 m, raggio 4 m). Abbassare non fa traboccare l'acqua.
+- **A monte**: pelo alzato verso `peloMonte` col letto (la soglia di roccia), ma al più `sponda` (0,5 m) sotto la riva più
+  bassa misurata ai lati nel mezzo tratto a monte (una volta per cascata). Dove le sponde sono basse resta la rapida.
+- **Al ciglio** il pelo cade in `GRADINO.salto` (0,4 m); il nastro ha un punto ogni 0,4 m nel tratto e segue il pelo col
+  gradino, ma **si interrompe sul salto** (richiesta di VEGETAZIONE: l'acqua che cade la disegna la cascata, dal labbro della
+  lastra alla pozza). Per VEGETAZIONE: il pelo della pozza è `sito.peloValle`, il piede è il ciglio, il salto vero è
+  `quoteCascata(...).salto` (non `sito.salto`, che è il dislivello dei 30 m). Il terreno disegnato ha celle fini di 2,6 m: lì il salto del
+  letto è una parete ripida di una cella, coperta dalla lastra e dal getto di VEGETAZIONE.
+- Indice delle cascate per celle di 512 m, rifatto se cambia il numero dei siti (in generazione la quota si chiede anche
+  prima dei luoghi naturali). Mondi salvati senza `peloValle`: nessun gradino.
+- **Misure** (Node, `gradino_misura.mjs`; salto del pelo fra 0,5 m prima e 0,5 m dopo il ciglio): semi 570549/1/2/3,
+  24/47/34/31 cascate: prima mediana 0,16–0,20 m; dopo minimo 1,5–2,4, mediana 2,9–3,1, massimo 4,8–9,2 m, circa il 60 % del
+  dislivello dei 30 m (il resto è la rapida a monte, dove le sponde non tengono di più). Pozza profonda 1,45–1,85 m. Acqua
+  sopra la riva vicina: al più 0,07 m (come prima). Verifiche del mondo su 570549 e 5: tutte ok.
+- `VERSIONE_GENERATORE`: `+cascate-gradino-1` (la griglia della Carta legge la quota col gradino).
+
 ## ACQUE: lo scavo degli approdi non taglia le strade (12/12/2026) — fatto, misurato
 
 Segnalato da STRADE-TERRENO (dalla verifica dei ponti): seme 23, 99369,23629, terreno 3 m sotto la maestra sulla testata
