@@ -7212,9 +7212,15 @@ materiali ed effetti di fiumi e torrenti, niente acqua nuova.
   - erba alta a ciuffi (60–80) fra il centro e il margine;
   - al centro il cerchio di funghi chiari, il ceppo coi porcini a 5 m, fiori;
   - la vegetazione del mondo resta fuori da 13 m (`PIANO_NATURALI.radura` 1,1).
-- **Cascata col gradino vero** (scelta dell'utente: MONDO salva il gradino, ACQUE lo scava nella Scena): la forma legge già
-  `sito.salto`, `sito.peloPozza` (il pelo della pozza scavata) e `sito.piede`. Con `peloPozza` la pozza non la disegna
-  il posto (è l'acqua del torrente): restano la schiuma e la nebbia. Senza, come prima.
+- **Cascata col gradino vero** (scelta dell'utente: MONDO salva il gradino, ACQUE lo scava nella Scena, #687): la forma
+  legge `quoteCascata(carta, sito)` di scena.js ({ labbro, pozza, salto, fondo }, quote assolute; import a spazio di nomi:
+  senza la funzione, o con null nei mondi vecchi e nella prova, vale il comportamento di prima). Il labbro è il pelo sopra
+  il ciglio, la pozza è l'acqua del torrente (il posto non la disegna: solo schiuma e sbuffi); la lastra sporge 2 m oltre
+  il ciglio (`NATURALI.cascata.sporge`: copre la parete del letto, larga una cella del terreno), il blocco è corto (1,2 m
+  a monte: il torrente arriva da sé), le pareti di massi scendono fino al pelo della pozza (salti fino a 9 m). I campi
+  provvisori `sito.salto` / `peloPozza` / `piede` non si leggono più (`sito.salto` di MONDO è il dislivello su 30 m).
+  Node sul ramo di #687 con questa forma, 8 cascate: salto 2,7–5 m, la forma va da 0,6 m sotto il terreno al ciglio a
+  ~1 m sopra il labbro; 0 urti entro 3 m.
 Misure della quinta parte:
 - Node, punto di prova, triangoli vicino / lontano: radura 8114 / 2810 (prima 5058 / 1830), tana 830 / 544 (563 / 269),
   alveare 775 / 147 (327 / 151, con i favi), sperone 918 / 570 (650 / 542, il pino), cascata 1287 / 1172, polla 974,
