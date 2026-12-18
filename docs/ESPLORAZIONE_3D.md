@@ -6450,6 +6450,22 @@ versanti era lo stesso lungo tutto il corso. Ombreggiatura delle pareti (triango
   ok su 3 semi (79190: il KO dei crinali c'è già in main). Generazione di un blocco in gola +10–20 % (98–126 ms).
 - Non fatto: anse più strette nelle gole (il corso in gola segue la valle del rilievo fine; cambiarlo sposterebbe le valli).
 
+## ACQUE: pozza larga e gola d'uscita sotto le cascate (18/12/2026) — fatto, da provare
+
+Difetto del gradino (#687), trovato con la segnalazione dei laghi chiusi: il torrente è largo 1–4 m e la pozza scavata nel
+solo alveo era più stretta delle celle fini (2,6 m); il terreno disegnato la copriva fino a 4,4 m (13 cascate su 24, seme
+570549) e il nastro ci si stendeva sopra a pozze. Scelta dell'utente: pozza tonda, gola d'uscita, celle fini forzate.
+- `POZZA_CASCATA` (`scena.js`): pozza di `raggio` 4,5 m attorno a `sito.pozza` e gola larga 2·`gola` (3,2 m) dal ciglio a
+  fine tratto, anche fuori dall'alveo: acqua al pelo della pozza, fondo `fondo` (0,6 m) sotto, più `GRADINO.fondo` al centro;
+  fuori, pareti che salgono di `parete` (1,4) m per metro fino al terreno entro `fascia` (8 m). `gradinoCascate` ora vale
+  anche all'asciutto nel tratto (solo per pozza e pareti). Celle fini sempre su gola e pozza (`celleFini`), nastro largo
+  quanto la gola e la pozza (`tracciatiFiumi`).
+- **Misure** (seme 570549, mondo dopo #701, 25 cascate): terreno disegnato sopra il pelo nei 15 m a valle del ciglio, sul
+  blocco vero: prima mediana 1,1 m, max 4,4, oltre 1 m in 13; dopo, dalla prima cella fine dopo il ciglio (2,6 m) in poi,
+  0 su 25 (max 0,0 m). Resta la parete del salto entro la prima cella, coperta dalla lastra di VEGETAZIONE (sporge 2 m).
+  Salto al ciglio mediana 3,2 m (2,1–5,1), pozza profonda 1,8 m, acqua sopra la riva: nessuna.
+- `VERSIONE_GENERATORE`: `+pozze-cascate-1`.
+
 ## ACQUE: laghi fino alla sella, emissari che escono dal lago (18/12/2026) — fatto, da provare
 
 Segnalato dall'utente (seme 570549, 71040,69489): «la cascata finisce in un lago chiuso su tutti i lati; il fiume ricompare
