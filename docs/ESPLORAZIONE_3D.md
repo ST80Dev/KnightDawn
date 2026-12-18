@@ -3425,6 +3425,14 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
   resta solo col fischio. Prova in Node (rampa di 100 m, cavaliere alla corsetta con la sua curva di pendenza, poi 60 m
   in piano): pendii di 29–40° in salita e in discesa, il cavallo raggiunge il cavaliere da solo in 10 casi su 10 (prima
   0 su 10: restava fermo e serviva il fischio), da 6 s a ~2 min dopo che il cavaliere si è fermato; a 44° non sale.
+- **Sentieri di traverso su pendii ripidi (18/12, segnalazione dell'utente nelle Dolomiti: «se passo io deve passare
+  anche lui»)**: col cavaliere vicino il cavallo puntava a un posto 4,5 m di lato a lui, sul pendio fuori dal sentiero;
+  arrivato al bordo le pareti (oltre 48°) lo fermavano e dopo 2,5 s smetteva di seguire. Ora: il posto accanto e la
+  linea dritta devono essere liberi anche da pareti, altrimenti resta dietro sulle tracce; se si blocca andando dritto
+  segue le tracce per 6 s; dove sono passati i piedi del cavaliere (entro 1,2 m dalle tracce) una parete non lo ferma;
+  sul posto si può voltare anche se testa e groppa sporgono sul ripido. Prova in Node (sentiero curvo largo 1,2–1,8 m
+  su pendii di 50–60°, cavaliere al passo e alla corsetta): bloccato prima 10 casi su 10, ora 0; fuori dall'asse del
+  sentiero al più 0,34 m. Le prove dei pendii (29–40°: 0 fischi; 44°: non sale) restano uguali.
   Testa (stessa richiesta): muso più tozzo (largo ~0,16 m invece di 0,13, più corto in punta e arrotondato) e raccordo
   con il collo più tondo: il collo non si assottiglia più in cima ma finisce largo dentro la testa, cranio e ganasce
   partono più indietro e si sovrappongono al collo, e un'ellissoide di «gola» riempie l'angolo sotto la nuca. Narici,

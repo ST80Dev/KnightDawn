@@ -39,6 +39,7 @@ export const CAVALLO_CFG = {
   // discesaMax solo al passo e piano (×0,5 → ×0,3 al limite), così resta indietro e recupera in piano. In sella no.
   pendenzaSegue: 40,  // gradi nella direzione di marcia, in salita e in discesa
   lentoRipido: [0.5, 0.3],
+  vicinoTraccia: 1.2, // m: entro questa distanza dalle tracce del cavaliere una parete non lo ferma
   indietroRipido: 160,// m: dopo un pendio ripido continua a seguire fin qui (le tracce), invece di fermarsi a `indietro`
   pendenzaParete: 48, // gradi del terreno naturale: lì non entra, come il cavaliere
   gradino: 0.3,       // m: ostacoli più bassi non lo fermano (non scavalca come il cavaliere)
@@ -653,7 +654,8 @@ export function createCavallo(terrain, ostacoli = []) {
 
   const stato = {
     x: 0, z: 0, y: 0, direzione: 0, beccheggio: 0, tempo: 0, riposo: 1,   // riposo: 1 = fermo
-    ripidoA: -Infinity,     // tempo dell'ultimo passo su un pendio ripido (oltre salitaMax o discesaMax) seguendo
+    ripidoA: -Infinity,
+    soloTracce: -Infinity,  // fino a questo tempo segue le tracce anche con la linea libera (era bloccato andando dritto)     // tempo dell'ultimo passo su un pendio ripido (oltre salitaMax o discesaMax) seguendo
     velocita: 0,            // m/s voluta (con accelerazione), sempre in avanti
     velEffettiva: 0,        // m/s percorsa davvero
     andatura: 'passo',      // 'passo' | 'trotto' | 'galoppo'
@@ -800,9 +802,21 @@ export function createCavallo(terrain, ostacoli = []) {
     let n = 0;
     for (const k of [1, -1]) {
       const cx = x + sd * cfg.semiAsse * k, cz = z + cd * cfg.semiAsse * k;
-      if ((terrain.percorribile && !terrain.percorribile(cx, cz)) || pendenzaNaturale(cx, cz) > cfg.pendenzaParete) n++;
+      if ((terrain.percorribile && !terrain.percorribile(cx, cz)) || parete(cx, cz)) n++;
     }
     return n;
+  }
+
+  /**
+   * Parete (terreno naturale oltre pendenzaParete) dove il cavaliere non è passato: dove sono passati i suoi piedi
+   * (le tracce, entro `vicinoTraccia` m) passa anche il cavallo, per esempio su un sentiero che taglia un pendio ripido
+   * (decisione dell'utente, 18/12/2026: «se passo io deve passare anche lui»).
+   */
+  function parete(x, z) {
+    if (pendenzaNaturale(x, z) <= cfg.pendenzaParete) return false;
+    const r2 = cfg.vicinoTraccia * cfg.vicinoTraccia;
+    for (let i = tracce.length - 1; i >= 0; i--) if ((tracce[i].x - x) ** 2 + (tracce[i].z - z) ** 2 < r2) return false;
+    return true;
   }
 
   /** Pendenza (tangente) lungo la direzione del corpo, dal centro a 1 m più avanti (verso -1: più indietro). */
@@ -835,7 +849,7 @@ export function createCavallo(terrain, ostacoli = []) {
     let hPrima = terrain.getHeight(ax, az);
     for (let i = 1; i <= n; i++) {
       const x = ax + ux * passo * i, z = az + uz * passo * i;
-      if (!dentro(x, z) || (terrain.percorribile && !terrain.percorribile(x, z))) return false;
+      if (!dentro(x, z) || (terrain.percorribile && !terrain.percorribile(x, z)) || parete(x, z)) return false;
       const h = terrain.getHeight(x, z);
       if (!pendenzaCavallo((h - hPrima) / passo, false, cfg, true)) return false;
       hPrima = h;
@@ -900,7 +914,8 @@ export function createCavallo(terrain, ostacoli = []) {
     stato.distanza = d;
     if ((tLinea -= dt) <= 0) {
       tLinea = 0.3;
-      lineaDiretta = d < cfg.diretto && lineaLibera(stato.x, stato.z, k.x, k.z);
+      // Dritto solo se la linea è libera (anche da pareti) e non è appena rimasto bloccato andando dritto
+      lineaDiretta = d < cfg.diretto && stato.tempo >= stato.soloTracce && lineaLibera(stato.x, stato.z, k.x, k.z);
     }
     if (stato.modo === 'aspetta') {
       if (d < 20 && lineaDiretta) { stato.modo = 'segue'; stato.bloccatoDa = 0; }
@@ -923,8 +938,11 @@ export function createCavallo(terrain, ostacoli = []) {
 
     // Meta: il posto vicino se la linea è libera, altrimenti le tracce (o dritto, se fischiato)
     let mx = k.x, mz = k.z, gap;
-    if (lineaDiretta) {
-      [mx, mz] = postoVicino(k);
+    let posto = lineaDiretta && postoVicino(k);
+    // Il posto accanto al cavaliere su terreno inadatto (un sentiero stretto su un pendio ripido): resta dietro di lui
+    if (posto && (parete(posto[0], posto[1]) || !lineaLibera(stato.x, stato.z, posto[0], posto[1]))) posto = null;
+    if (posto) {
+      [mx, mz] = posto;
       gap = Math.hypot(mx - stato.x, mz - stato.z);
     } else {
       const p = stato.richiamato ? null : puntoTracce();
@@ -938,7 +956,9 @@ export function createCavallo(terrain, ostacoli = []) {
     if (v > 0 || Math.abs(manca) > 0.3 && gap > 0.6) {
       const velRot = { passo: 1.6, trotto: 1.2, galoppo: 0.8 }[stato.andatura];
       const dir = angolo(stato.direzione + clamp(manca, -velRot * dt, velRot * dt));
-      if (inadatto(stato.x, stato.z, dir) <= inadatto(stato.x, stato.z, stato.direzione)) {
+      // Gira se non mette più del corpo su terreno inadatto; o sul posto, se lui ci sta (voltarsi su un sentiero stretto)
+      if (inadatto(stato.x, stato.z, dir) <= inadatto(stato.x, stato.z, stato.direzione)
+        || (!parete(stato.x, stato.z) && (!terrain.percorribile || terrain.percorribile(stato.x, stato.z)))) {
         stato.giroFatto += Math.abs(angolo(dir - stato.direzione));
         stato.direzione = dir;
       }
@@ -959,6 +979,8 @@ export function createCavallo(terrain, ostacoli = []) {
     // Bloccato (bosco fitto, acqua, pendio, muro): dopo un poco smette di seguire e aspetta
     const vuole = (!r && gap > 1) || (voluto > 0 && fatto < voluto * 0.3 && stato.velocita > 0.4);
     stato.bloccatoDa = vuole ? stato.bloccatoDa + dt : Math.max(0, stato.bloccatoDa - 2 * dt);
+    // Bloccato andando dritto: per qualche secondo segue le tracce (dove il cavaliere è passato davvero)
+    if (posto && stato.bloccatoDa > 0.8 && tracce.length) { stato.soloTracce = stato.tempo + 6; stato.bloccatoDa = 0; }
     if (stato.bloccatoDa > cfg.attesa) {
       stato.modo = 'aspetta';
       stato.richiamato = false;
