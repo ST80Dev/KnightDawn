@@ -2328,6 +2328,17 @@ export function creaCarri(carta) {
       const w = viandanti.find((x) => 'v' + x.persona.object.id === id);
       return w ? w.persona.gesto(tipo) : false;
     },
+    /**
+     * MISSIONI (persone importanti): i viandanti entro `raggio` m dal punto (x, z) LOCALE, dal più vicino:
+     * [{ id, x, z, distanza }] (id come in personaVicina, 'v…'; x, z locali). Solo lettura.
+     */
+    viandantiVicini(x, z, raggio) {
+      if (!ctx?.centro) return [];
+      const c = ctx.centro;
+      return viandanti.filter((w) => !w.nascosto).map((w) => ({ id: 'v' + w.persona.object.id, x: w.x - c.x, z: w.z - c.z,
+        distanza: Math.hypot(w.x - c.x - x, w.z - c.z - z) }))
+        .filter((o) => o.distanza < raggio).sort((a, b) => a.distanza - b.distanza);
+    },
     /** Numeri per il pannello F3 e le prove. */
     info: () => ({ ...stat, rotte: rete.lista.length, ritardi: ritardi.size, arrivati: arrivati.size,
       tipi: vivi.map((v) => `${v.genere ?? v.tipo}${v.animali.length}${v.fermo > 0 ? ' fermo' : ''}`),
