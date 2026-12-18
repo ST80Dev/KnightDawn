@@ -7317,3 +7317,13 @@ Misure, Node, blocco di 71040,69489:
 - distanza alla più vicina: prima < 1 m (sagome sovrapposte); dopo minimo 5,7 m, mediana 14 m;
 - sagome lontane in tutto: 29 964 → 29 041; con una vicina sotto i 2 m entro 2 km: 615 → 146;
 - tempo di boscoLontano: 332 → 242 ms.
+
+## Pietra incisa più visibile da lontano (18/12/2026) — fatto, da provare
+
+Decisione dell'utente. La lastra resta alta quanto un uomo e sola nell'erba (testi di MISSIONI). Cambiano due cose:
+- il colore: calcare pallido (`menhir` #cbc3b0) con chiazze di lichene giallo-arancio, poco muschio solo in cima;
+  prima era un grigio scuro che si confondeva col prato;
+- attorno al piede un cerchio irregolare di erba calpestata, più chiara del prato (raggio 1,9–2,4 m, `incisa.calpesto`),
+  che si vede anche nella forma lontana; da vicino quattro sassi piatti affondati.
+Misure: Node, triangoli 296 → 392 da vicino, 176 → 192 da lontano; 0 urti entro 3 m sui siti veri. Headless sul punto di
+prova: parte, nessun errore, chiamate 110,4 e triangoli 478 mila, come prima.
