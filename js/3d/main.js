@@ -5982,6 +5982,14 @@ function applicaMondo(p, scambio = false) {
       for (const w of carri?.viandanti ?? []) if (!w.importante) carri.importante('v' + w.persona.object.id, true);
     }, 3000);
   }
+  // Prova del messaggero (carri.messaggero): &messaggero[=cavallo] ne manda uno al cavaliere 2 s dopo il caricamento.
+  if (PARAMETRI.has('messaggero') && !window._provaMessaggero) {
+    window._provaMessaggero = setTimeout(() => {
+      window._provaMessaggero = carri.messaggero({ x: knight.stato.x, z: knight.stato.z,
+        aCavallo: PARAMETRI.get('messaggero') === 'cavallo', nome: 'Un messaggero', veste: '#7a1c1c' }) ?? 'nessuna strada';
+      console.log('Messaggero:', window._provaMessaggero);
+    }, 2000);
+  }
   // Prova dei gesti (persone3d.js, persona.gesto): &cenni[=capo] fa salutare ogni 3 s abitanti e viandanti in vista.
   if (PARAMETRI.has('cenni') && !window._provaCenni) {
     const tipo = PARAMETRI.get('cenni') || 'cenno';
