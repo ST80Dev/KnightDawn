@@ -7092,6 +7092,35 @@ Ora, scelta la meta, si calcolano e si disegnano due vie (`cercaPercorso`, `opzi
   strade 1–45 ms, per i campi 8–106 ms; il grafo delle strade ≈1 s una volta per Carta, fatto al caricamento
   (`preparaVie`). Browser: riquadro con le due vie, clic sull'altra via → linea, dettagli e scelta salvata cambiano;
   nessun errore.
+### Le due vie ridefinite: il giro per le strade e la scorciatoia per i campi (18/12/2026) — fatto, da provare
+Segnalato dall'utente (Dolomiti, meta a ~2 km fuori dalle strade): «per le strade» era una retta su una parete di ~500 m.
+Causa: senza una via sul grafo (o con il giro oltre 2× + 1 km) `cercaPercorso` ripiegava sul percorso misto, che va per
+le celle della Carta (1 km nella modalità reale) e non guarda la griglia fine: 2–4 punti in retta, pendenze fino a 0,94
+(Node, Dolomiti: 53 coppie su 60 a 1–3,5 km). Con l'utente le due vie sono state ridefinite:
+- **Per le strade**, il giro largo che si tiene alle strade il più possibile (anche per un passo): un solo A* sul grafo,
+  dove salire sulla strada dalla partenza e scenderne verso la meta costano `VIE.fuori` (3)× la distanza, fra i vertici
+  entro max(2 km, 40 % della distanza) da partenza e meta: si sale sulla strada più vicina verso la meta e la si lascia
+  dove conviene. Nessun limite al giro. I tratti fuori strada per i campi (dritti fino a 150 m se non ripidi); un accesso
+  impraticabile esclude quel vertice e si riprova (fino a 4 volte). Senza strade attorno: la riga resta nel riquadro,
+  spenta («nessuna strada utile», `disponibile: false`, deciso con l'utente), con i campi già scelti e la nota «Non ci
+  sono strade qui attorno: si va per i campi». Mai più il ripiego sul misto.
+- **Per i campi**, la scorciatoia che azzarda salite e forcelle: penalità della pendenza più leggera (`pendenzaScala`
+  0,25 → 0,4), limite 0,6 invariato, strade usabili. La partenza e il nodo d'arrivo possono stare su un pendio; ogni
+  passo fra due nodi e ogni retta del raddrizzamento si campionano ogni 25 m (prima solo i capi: le diagonali di 177 m
+  scavalcavano pareti). Senza via ripiega sul misto solo se prende una barca, altrimenti «Non c'è una via praticabile
+  fin là: l'acqua o le pareti sbarrano il passo».
+- Verifica (`tools/verifica_vie.js`, ora con `--reale`, coppie di punti qualsiasi a 1–3,5 km `--fuori`, vie diverse,
+  pendenze fuori strada di entrambe; tolleranza +0,1 sulla soglia perché campiona su punti diversi dal percorso):
+  - mondo generato (570549, 12345, 777; 49 coppie): nessun errore; vie diverse 38 su 43; per le strade spenta 6 volte
+    (tutte fra punti fuori strada); pendenza fuori strada 0,52 per le strade, 0,59 per i campi; giro fino a 5,2×.
+  - Dolomiti (570549, 12345; 40 coppie): vie diverse 29 su 34; spenta 6 volte (punti fuori strada); pendenza fuori strada
+    0,69 per le strade, 0,66 per i campi; giro fino a 6,7×. Un errore vecchio: un tratto di strada del grafo di ~100 m a
+    38 m dal tracciato (da guardare a parte).
+  - Valichi delle Dolomiti (le due valli di ognuno, seme 570549): per esempio da 17500,50500 a 20500,31500 per le strade
+    54,7 km per le valli (al più 1669 m), per i campi 23,6 km per la forcella a 1790 m.
+  - Tempi: per le strade 15–100 ms (la prima volta per Carta ~1–2 s: il grafo, fatto al caricamento con `preparaVie`),
+    per i campi 8–240 ms.
+
 ## Vista dalle vette (12/12/2026, seconda segnalazione) — fatto, da provare
 
 Segnalato dall'utente: in cima a una montagna innevata vedeva nella Scena pianura, fiumi e lago a molti km, ma la Carta
