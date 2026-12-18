@@ -22,6 +22,7 @@ import { hash2 } from '../mondo/rumore.js';
 import { spintaDaScatole } from './villaggio3d.js';
 import { rocciaSpigolosa } from './vegetazione3d.js';
 import { coloreMondo } from './terrain.js';
+import * as SCENA_MONDO from '../mondo/scena.js';   // quoteCascata (ACQUE, #687), se c'è
 import { unisciTinte } from './rovine3d.js';
 import { materialeAcqua as materialeFiumi, FIUME_SCENA, CASCATE, creaSbuffi } from './acqua.js';
 
@@ -58,7 +59,7 @@ export const NATURALI = {
   polla: { raggio: [1.1, 1.4], sassi: [9, 12], rivolo: [6, 9], felci: [6, 9] },
   // Cascata: la lastra del ciglio sta almeno `salto` m sopra la pozza; il blocco di roccia sotto la lastra risale a monte
   // finché incontra il terreno (`monte`: m, al più), l'acqua ci scorre sopra e cade; nebbia di spruzzi al piede.
-  cascata: { largo: [2, 2.6], salto: 2.6, monte: [2.6, 7], pozza: [3, 3.6], massi: [9, 13], lato: 8, nebbia: 8 },
+  cascata: { largo: [2, 2.6], salto: 2.6, sporge: 2, monte: [2.6, 7], pozza: [3, 3.6], massi: [9, 13], lato: 8, nebbia: 8 },
   // Stagno: il livello poco sopra il terreno al centro; l'acqua arriva fin dove il terreno sale (riva), a valle un argine
   // d'erba (specchio, sotto); le canne solo nell'acqua bassa e sulla riva bagnata.
   stagno: { raggio: [5, 6.5], sopra: 0.08, canneti: [6, 9], canne: [9, 15], ninfee: [6, 10] },
@@ -1004,16 +1005,21 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
     const dDi = (u, v) => (u - cg[0]) * dir[0] + (v - cg[1]) * dir[1];
     // La pozza tocca il piede del salto (segnalazione dell'utente: «scollegata dal punto di caduta»): il centro a Rp·0,75
     // dal labbro e il livello sopra il terreno sia lì sia al piede del getto, così l'acqua copre il punto di caduta.
-    // Gradino vero nel torrente (MONDO e ACQUE, in arrivo): `sito.salto` (m), `sito.peloPozza` (quota del pelo della
-    // pozza scavata nella Scena), `sito.piede` [x, z]; senza, il salto fisso e il pelo poco sopra il terreno.
-    const Rp = fra(K.pozza), cP = Array.isArray(sito.piede) ? [sito.piede[0] - sito.x + dir[0] * Rp * 0.5, sito.piede[1] - sito.z + dir[1] * Rp * 0.5]
-      : Q(0.25 + Rp * 0.75, 0);
-    const yPozza = Number.isFinite(sito.peloPozza) ? sito.peloPozza : Math.max(terreno(...cP), terreno(...Q(0.8, 0))) + 0.08;
-    const yLabbro = Math.max(terreno(...Q(-0.8, 0)) + 0.1, yPozza + (sito.salto ?? K.salto)), H = yLabbro - yPozza;
-    // A monte il blocco arriva fin dove il terreno raggiunge la sua cima (fra K.monte m).
-    let Lb = K.monte[0];
-    while (Lb < K.monte[1] && terreno(...Q(-Lb, 0)) < yLabbro - 0.2) Lb += 0.5;
-    const cima = (d) => yLabbro + 0.05 * Math.max(0, -d), larga = W / 2 + 0.8, fronte = 0.25;
+    // Gradino vero nel torrente (scelta dell'utente; ACQUE #687, scena.js): `quoteCascata(carta, sito)` → { labbro,
+    // pozza, salto, fondo } in quote assolute: il pelo cade tutto al ciglio, la pozza è l'acqua del torrente (qui non si
+    // disegna), la lastra sporge `K.sporge` m oltre il ciglio e copre la parete del letto (larga una cella del terreno);
+    // il blocco è corto (il torrente arriva da sé, il velo d'acqua sulla lastra fa da ponte). Senza (mondi vecchi, pagina
+    // di prova): il salto fisso, il pelo poco sopra il terreno, il blocco che risale a monte.
+    let q = null;
+    try { q = carta && typeof SCENA_MONDO.quoteCascata === 'function' ? SCENA_MONDO.quoteCascata(carta, sito) : null; } catch { q = null; }
+    const vero = !!q && Number.isFinite(q.labbro) && Number.isFinite(q.pozza) && q.labbro > q.pozza;
+    const fronte = vero ? K.sporge : 0.25, Rp = fra(K.pozza), cP = Q(fronte + Rp * 0.75, 0);
+    const yPozza = vero ? q.pozza : Math.max(terreno(...cP), terreno(...Q(0.8, 0))) + 0.08;
+    const yLabbro = vero ? q.labbro : Math.max(terreno(...Q(-0.8, 0)) + 0.1, yPozza + K.salto), H = yLabbro - yPozza;
+    // A monte il blocco arriva fin dove il terreno raggiunge la sua cima (fra K.monte m); col gradino vero solo la lastra.
+    let Lb = vero ? 1.2 : K.monte[0];
+    while (!vero && Lb < K.monte[1] && terreno(...Q(-Lb, 0)) < yLabbro - 0.2) Lb += 0.5;
+    const cima = (d) => (vero ? yLabbro + 0.02 : yLabbro + 0.05 * Math.max(0, -d)), larga = W / 2 + 0.8;
     {
       const pianta = [];
       for (let i = 0; i <= 6; i++) pianta.push(Q(-Lb + (Lb + fronte) * i / 6, larga * (i < 6 ? 0.9 + rnd() * 0.2 : 1)));
@@ -1041,7 +1047,10 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
         const d = -Lb * 0.8 + k * (Lb * 0.8 + 1.4) / 3, c = Q(d, sgn * (larga + 0.35 + rnd() * 0.3)), r = 1.1 + rnd() * 0.4;
         const y = k < 3 ? cima(d) + 0.35 - r * 0.45 : Math.max(terreno(...c), yPozza) + r * 0.35;
         roccia(c, y, r, { sx: 1, sy: 0.85, sz: 1 }, rnd() * 6.28, pietraLocale, sempre, 0.5);
-        if (y - r * 0.8 > terreno(...c) + 0.2) roccia(c, y - r * 0.95, r * 0.95, { sx: 1, sy: 0.85, sz: 1 }, rnd() * 6.28, pietraLocale, sempre, 0.3);
+        // Sotto, altri massi fino al suolo o al pelo della pozza (il salto vero arriva a 9 m).
+        for (let yy = y - r * 0.95, j = 0; j < 8 && yy + r * 0.2 > Math.max(terreno(...c), yPozza - 0.6); yy -= r * 0.95, j++) {
+          roccia(c, yy, r * (0.9 + rnd() * 0.15), { sx: 1, sy: 0.85, sz: 1 }, rnd() * 6.28, pietraLocale, sempre, 0.3);
+        }
         scatole.push({ cu: c[0], cv: c[1], au: dir[0], av: dir[1], hl: r * 0.8, hw: r * 0.8 });
       }
     }
@@ -1075,8 +1084,8 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
     }
     // La pozza verde (specchio: segue il terreno), la schiuma dove il getto la tocca, la nebbia di spruzzi al piede.
     const nomP = Array.from({ length: 14 }, () => Rp * (0.85 + rnd() * 0.3)), sp = specchio(cP, nomP, yPozza);
-    // Con la pozza vera scavata nella Scena (sito.peloPozza) l'acqua della pozza è quella del torrente: qui solo la schiuma.
-    if (!Number.isFinite(sito.peloPozza)) {
+    // Col gradino vero la pozza è l'acqua del torrente (ACQUE): qui solo la schiuma e gli sbuffi.
+    if (!vero) {
       acque.push(pezzoAcqua(geo(sp.acqua), { alfa: (x, y, z, i) => sp.alfa[i], chiaro: 0.6 }));
       sempre.push({ g: geo(sp.fango), c: C.erbaBagnata(erbaLocale) }, { g: geo(sp.erba), c: erbaLocale });
     }
