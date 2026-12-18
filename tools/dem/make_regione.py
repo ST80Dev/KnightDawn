@@ -84,6 +84,10 @@ REGIONI = {
         # Laghetti solo dove la conca ha acqua vera nella WBM (almeno questa parte): in montagna il modello di superficie
         # ha conche fra case e alberi dei fondovalle e sugli altipiani carsici (Pale, Sella), senz'acqua (misura: 279 su 301).
         'laghiAcqua': 0.3,
+        # Rilievo a 10 m (TINITALY, suolo nudo) dove c'è, cioè in Italia; fuori (Austria) Copernicus. Tessere a 15,625 m
+        # (deciso con l'utente il 18/12/2026: più definizione; Copernicus e TINITALY differiscono di oltre 10 m in un punto
+        # su quattro, quindi tutta la regione sul rilievo nuovo, Carta e griglia comprese).
+        'fonte': 'tinitaly', 'tessera': 15.625,
     },
 }
 CELLA = 1000.0
@@ -159,6 +163,12 @@ def conche(h, passo):
 RIALZI = {'mediana': 280.0, 'liscia': 250.0, 'piano': (0.04, 0.08), 'tetto': 1.5,
           'dintorni': 1000.0, 'dislivello': (30.0, 60.0), 'massimo': 30.0}
 FONDALE = {'costa': 40.0, 'perKm': 3.0}
+# TINITALY 1.1 (INGV, CC BY 4.0): servizio WCS in UTM 32N a 10 m; si scarica a blocchi di `blocco` m (cache locale).
+# Al confine della copertura (Italia) il rilievo passa a Copernicus in `raccordo` m.
+TINITALY = {'wcs': 'https://tinitaly.pi.ingv.it/TINItaly_1_1/wcs', 'copertura': 'TINItaly_1_1__tinitaly_dem',
+            'blocco': 20000, 'raccordo': 500,
+            'citazione': 'TINITALY 1.1: Tarquini S., Isola I., Favalli M., Battistini A., Dotta G. (2023), INGV, '
+                         'https://doi.org/10.13127/tinitaly/1.1, CC BY 4.0'}
 ATTRIBUZIONE = ('© DLR e.V. 2010–2014 e © Airbus Defence and Space GmbH 2014–2018, forniti nell\'ambito di '
                 'COPERNICUS dall\'Unione Europea e dall\'ESA; tutti i diritti riservati')
 
@@ -169,6 +179,51 @@ def tessere(lat0, lat1, lon0, lon1):
             n = f'N{la:02d}' if la >= 0 else f'S{-la:02d}'
             e = f'E{lo:03d}' if lo >= 0 else f'W{-lo:03d}'
             yield URL.format(n=n, e=e), DEM.format(n=n, e=e), WBM.format(n=n, e=e)
+
+
+def scaricaTinitaly(R, crs, cache):
+    """Blocchi TINITALY (GeoTIFF UTM 32N, 10 m) che coprono la regione con 1 km di margine; scaricati una volta sola."""
+    import urllib.request
+    from rasterio.warp import transform
+    xs = np.linspace(R['ovest'], R['est'], 60)
+    ys = np.linspace(R['sud'], R['nord'], 60)
+    X, Y = np.meshgrid(xs, ys)
+    e, n = transform(crs, CRS.from_epsg(32632), X.ravel(), Y.ravel())
+    B = TINITALY['blocco']
+    e0, e1 = math.floor((min(e) - 1000) / B) * B, math.ceil((max(e) + 1000) / B) * B
+    n0, n1 = math.floor((min(n) - 1000) / B) * B, math.ceil((max(n) + 1000) / B) * B
+    cache.mkdir(parents=True, exist_ok=True)
+    file = []
+    for x in range(int(e0), int(e1), B):
+        for y in range(int(n0), int(n1), B):
+            f = cache / f'tinitaly_{x}_{y}.tif'
+            if not f.exists():
+                url = (f"{TINITALY['wcs']}?service=WCS&version=2.0.1&request=GetCoverage&CoverageId={TINITALY['copertura']}"
+                       f"&format=image/tiff&subset=E({x},{x + B})&subset=N({y},{y + B})")
+                with urllib.request.urlopen(url, timeout=300) as r:
+                    f.write_bytes(r.read())
+            file.append(str(f))
+    print(f'TINITALY: {len(file)} blocchi in {cache}')
+    return file
+
+
+def misto(cop, tin, passo, piana=None):
+    """Quote TINITALY dove ci sono, Copernicus fuori; raccordo lineare di TINITALY['raccordo'] m dal bordo della
+    copertura. `piana(h)`: correzione del solo Copernicus (rialzi del modello di superficie), sul riquadro dove serve."""
+    fuori = np.isnan(tin)
+    if not fuori.any():
+        return tin
+    d = ndimage.distance_transform_edt(~fuori) * passo
+    peso = np.clip(d / TINITALY['raccordo'], 0, 1)
+    if piana is not None:
+        ys, xs = np.where(peso < 1)
+        m = int(np.ceil(2000 / passo))
+        r0, r1, c0, c1 = max(0, ys.min() - m), ys.max() + m + 1, max(0, xs.min() - m), xs.max() + m + 1
+        cop = cop.copy()
+        cop[r0:r1, c0:c1] = piana(cop[r0:r1, c0:c1])
+    out = np.where(fuori, cop, peso * np.nan_to_num(tin) + (1 - peso) * cop).astype(np.float32)
+    print(f'  TINITALY sul {(~fuori).mean() * 100:.1f} % dei punti')
+    return out
 
 
 def dimensioni(R):
@@ -366,6 +421,7 @@ def main():
     ap.add_argument('--out', type=Path, default=OUT)
     ap.add_argument('--luoghi', action='store_true', help='scrive solo luoghi.json (Wikidata)')
     ap.add_argument('--regione', choices=sorted(REGIONI), default='nordmarche', help='regione da preparare (REGIONI)')
+    ap.add_argument('--cache', type=Path, default=Path.home() / '.cache' / 'knightdawn', help='blocchi TINITALY scaricati')
     a = ap.parse_args()
     R = REGIONI[a.regione]
     crs = CRS.from_proj4(f'+proj=tmerc +lat_0={R["lat"]} +lon_0={R["lon"]} +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs')
@@ -380,18 +436,25 @@ def main():
     dem = [u + d for u, d, _ in T]
     wbm = [u + w for u, _, w in T]
     print('tessere:', ', '.join(d.split('/')[-1] for d in dem))
+    tin = scaricaTinitaly(R, crs, a.cache / 'tinitaly') if R.get('fonte') == 'tinitaly' else None
+    def rilievo(passo, piana=None, carta=False):
+        leggi_ = celle if carta else leggi
+        cop = leggi_(dem, crs, R, passo, Resampling.average, -32767)
+        if not tin:
+            return cop
+        return misto(cop, leggi_(tin, crs, R, passo, Resampling.average, -9999), passo, piana)
 
     # Griglia fine: media dei campioni a 30 m attorno a ogni punto (un campione ogni 62,5 m con il cubico
     # prenderebbe a caso un tetto o una cima d'albero del modello di superficie).
     print('griglia fine…')
-    h = comprimiCime(leggi(dem, crs, R, PASSO, Resampling.average, -32767), R)
+    h = comprimiCime(rilievo(PASSO), R)
     w = leggi(wbm, crs, R, PASSO, Resampling.nearest, None)
     assert not np.isnan(h).any(), 'buchi nel DEM'
     mareG = mareAperto(np.nan_to_num(w).astype(np.uint8))
     hG = fondale(h, mareG, PASSO)
 
     print('carta…')
-    hc = comprimiCime(celle(dem, crs, R, CELLA, Resampling.average, -32767), R)
+    hc = comprimiCime(rilievo(CELLA, carta=True), R)
     # Mare della Carta: più di metà della cella è mare nella griglia fine (punti dentro la cella).
     rows, cols = hc.shape
     k = int(round(CELLA / PASSO))
@@ -420,13 +483,20 @@ def main():
     qG = np.round(hG * 10)
     (dove / 'griglia.bin.gz').write_bytes(gzip.compress(differenze(qG).tobytes(), compresslevel=9, mtime=0))
     print('tessere…')
-    P, L = TESSERA['passo'], TESSERA['lato']
-    hT = comprimiCime(leggi(dem, crs, R, P, Resampling.average, -32767), R)
+    P, L = R.get('tessera', TESSERA['passo']), TESSERA['lato']
+    if tin:
+        # TINITALY è il suolo nudo: i rialzi si spianano solo dove resta Copernicus (riquadro fuori dalla copertura).
+        hT0 = rilievo(P)
+        hT = comprimiCime(rilievo(P, piana=lambda q: spianaRialzi(q, P)), R)
+        hT0 = comprimiCime(hT0, R)
+    else:
+        hT = comprimiCime(leggi(dem, crs, R, P, Resampling.average, -32767), R)
     wT = leggi(wbm, crs, R, P, Resampling.nearest, None)
     assert not np.isnan(hT).any(), 'buchi nel DEM (tessere)'
     mareT = mareAperto(np.nan_to_num(wT).astype(np.uint8))
-    hT0 = hT
-    hT = spianaRialzi(hT, P)
+    if not tin:
+        hT0 = hT
+        hT = spianaRialzi(hT, P)
     print(f'rialzi spianati: {(hT0 - hT > 0.5).mean() * 100:.1f} % dei punti, al più {(hT0 - hT).max():.1f} m')
     qT = np.round(fondale(hT, mareT, P) * 10)
     k = int(round(L / P))                          # punti per lato di tessera, meno quello in comune
@@ -465,7 +535,8 @@ def main():
                   'formato': 'x0, z0 (m), nx × nz punti; distanza: base64 di Uint8, punti dalla riva (0 = terra)'},
         'fondale': FONDALE,
         'quote': {'min': float(terra.min()), 'max': float(terra.max()), 'mare': float(mareG.mean())},
-        'fonte': 'Copernicus GLO-30 (DEM e WBM)', 'attribuzione': ATTRIBUZIONE,
+        'fonte': 'TINITALY 1.1 (10 m) e Copernicus GLO-30 (fuori dall\'Italia; WBM)' if tin else 'Copernicus GLO-30 (DEM e WBM)',
+        'attribuzione': (TINITALY['citazione'] + '. Copernicus: ' + ATTRIBUZIONE) if tin else ATTRIBUZIONE,
     }
     if 'cime' in R:
         meta['cime'] = {**R['cime'], 'nota': 'quote oltre «da» compresse verso «tetto» (tanh), limite del formato 3276,7 m'}
