@@ -511,6 +511,9 @@ export const CAMPAGNA = {
     casale: [120, 180],
   },
   bordo: { lunghezza: 600, ampiezza: 0.19 },
+  // Niente campi sopra posti naturali e rovine (VEGETAZIONE, 17/12/2026): fino a `buco` m dal centro nulla, poi
+  // risale in `sfuma` m. In main ne cadevano 47 su 3.314 in un campo (seme 570549), con il contado 97.
+  buchi: { tipi: ['naturale', 'rovina', 'abbandonato'], buco: 22, sfuma: 25 },
 };
 function raggiCampagna(l) {
   const R = CAMPAGNA.raggi[l.tipo];
@@ -530,7 +533,7 @@ function raggiSitoCampagna(s) {
 const _centri = new WeakMap();
 function centriCampagna(carta) {
   let I = _centri.get(carta);
-  if (I) return I;
+  if (I && I.poderi === carta?.poderi) return I;           // i poderi arrivano dopo le case di campagna (aggiungiPoderi)
   const G = 1000, griglia = new Map(), lista = [];
   const aggiungi = (o, R) => {
     if (!R) return;
@@ -545,7 +548,19 @@ function centriCampagna(carta) {
   };
   for (const l of carta?.luoghi || []) aggiungi(l, raggiCampagna(l));
   for (const s of carta?.siti || []) aggiungi(s, raggiSitoCampagna(s));
-  I = { G, griglia, lista };
+  // Poderi (siti.js, aggiungiPoderi: Float32Array [x, z, verso, quota]): i campi del casale, orientati verso la strada.
+  const P = carta?.poderi;
+  if (P) for (let k = 0; k < P.length; k += 4) aggiungi({ x: P[k], z: P[k + 1], verso: P[k + 2] }, CAMPAGNA.raggi.casale);
+  const B = CAMPAGNA.buchi, buchi = new Map(), eB = B.buco + B.sfuma;
+  for (const s of carta?.siti || []) {
+    if (!B.tipi.includes(s.tipo)) continue;
+    for (let i = Math.floor((s.x - eB) / G); i <= Math.floor((s.x + eB) / G); i++) {
+      for (let j = Math.floor((s.z - eB) / G); j <= Math.floor((s.z + eB) / G); j++) {
+        const k = i * 100003 + j; let a = buchi.get(k); if (!a) buchi.set(k, (a = [])); a.push(s.x, s.z);
+      }
+    }
+  }
+  I = { G, griglia, lista, buchi, poderi: P };
   _centri.set(carta, I);
   return I;
 }
@@ -559,6 +574,14 @@ function coltivatoIn(I, x, z, seme) {
     d += c.amp * fbm(x, z, seme, c.lung, 2);
     const k = 1 - smoothstep(c.R[0], c.R[1], d);
     if (k > v) { v = k; if (v >= 1) break; }
+  }
+  const H = v > 0 && I.buchi.get(Math.floor(x / I.G) * 100003 + Math.floor(z / I.G));
+  if (H) {
+    const B = CAMPAGNA.buchi;
+    for (let k = 0; k < H.length; k += 2) {
+      const d = Math.hypot(x - H[k], z - H[k + 1]);
+      if (d < B.buco + B.sfuma) v *= smoothstep(B.buco, B.buco + B.sfuma, d);
+    }
   }
   return v;
 }

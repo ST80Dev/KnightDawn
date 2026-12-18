@@ -5316,11 +5316,40 @@ stanno in una griglia di 1 km (`centriCampagna`, in cache per Carta) e `coltivat
 L'orientamento dei campi del blocco segue il centro più vicino (i siti: il loro `verso`). Muretti, siepi, orti e i
 pagliai di `campagna3d.js` seguono da soli. Le case di campagna (`caseCampagna`) restano legate ai soli luoghi. Niente
 Carta e niente `VERSIONE_GENERATORE`. Pozzo al casale: lo fa CASE nel suo kit.
+Niente campi sopra posti naturali e rovine (`CAMPAGNA.buchi`: nulla entro 22 m, risale in 25 m; richiesta di
+VEGETAZIONE): sul seme 570549 ne cadevano in un campo 47 su 3.314 in main, 97 col contado, 0 coi buchi.
 Misure (Node, griglia di 50 m su tutto il mondo, semi 570549/1/2), main → ramo: campi (campagna > 0,45) 92/104/78 →
 214/217/201 km²; villaggi e casali con i campi a 60 m dal centro 20/21/25 → tutti (985/912/1008); `campagnaMondo` per
 punto 1,0–1,4 µs → 0,03 µs.
 Percorso di prova (`&prova&lento`, headless), main → ramo: partenza 188 → 189 chiamate, 625 mila triangoli; bosco
 98 → 99 chiamate, 805 → 812 mila; CPU per fotogramma invariata (i campi li dipinge lo shader, finiscono nella cottura).
+
+## Poderi (18/12/2026) — fatto, misurato, da provare
+
+Via libera dell'utente (via cardine): case sparse vere, salvate con il mondo, 2–4 per km², solo per i mondi nuovi.
+`aggiungiPoderi` (siti.js, dopo `aggiungiNaturali`; `PODERI`): per cella di 1 km la media del bioma (pianura 4, collina 3,
+foresta 0,5, montagna 0,3 sotto 1.400 m (prima 1,5 e 1: troppo cari nel bosco, scelta dell'utente); il resto nessuno), fino a 4 prove per podere; fuori da strade (20 m oltre la
+carreggiata), acqua, piani dei luoghi (150 m), ingombro dei siti (+80 m), case di campagna (120 m) e altri poderi (220 m);
+pendenza ≤ 0,15. Facciata verso la strada più vicina entro 300 m. Non sono siti: `carta.poderi`, Float32Array
+[x, z, verso, quota] (i ~60 punti del gioco che scorrono `carta.siti` non li vedono; niente nome, porta, incarichi né
+segno sulla Carta). In Scena (campagna3d.js, `createPoderiAPezzi`, scelta dell'utente): oltre 250 m dal cavaliere una casa
+semplice in istanze per tutti i poderi del blocco (corpo, tetto e tettoia del fienile, comignolo, pagliaio: ≤ 4
+chiamate), con la sagoma del casale vero (`sagomaCasale` di villaggio3d.js, CASE #697: stesso seme del sito); entro 250 m
+(isteresi 20) il casale completo di `createSosteAPezzi`, uno per podere, costruito col blocco e nascosto finché serve
+(`aggiornaVicino` a ogni fotogramma, main.js). Le porte si tolgono (il pozzo resta). Campi del casale attorno
+(`centriCampagna`), alberi fuori (`pianoDelSito` 0,9), dettagli di campagna3d.js lontani. Rimessi i `CAMPAGNA.buchi`
+attorno a posti naturali e rovine (il commit era rimasto fuori dalla #676).
+`VERSIONE_GENERATORE` `+poderi-1`.
+Prima versione (densità 1,5 nel bosco, tutti i poderi nel kit delle soste): bosco 102 → 119 chiamate, CPU media 6,2 →
+8,4 ms, 1 % peggiori 10,7 → 71,3: oltre 1 ms, fermata. Seconda versione (seme 570549, dopo #701): 10.931 poderi (pianura
+3,5–3,8/km², collina 2,4, foresta 0,35), `carta.poderi` 175 kB, generazione +1,2–2 s in Node. Percorso di prova main →
+ramo: bosco 106 → 106 chiamate, CPU media in pari (1 % 110 → 16 ms, scatto del main); borgo 207 → 205, in pari; fra i
+poderi (`centro=58000,87000`) 102 → 116 chiamate (i casali completi vicini), CPU media 6,0 → 8,6 ms, 1 % 10,8 → 79,2
+(uno scatto). Lo scatto, dalla ripartizione F3 «CPU per parte», era «vegetazione: aggiorna» 70,7 ms (la comparsa del
+casale: «cavaliere e tempo» 1,1 ms); è lo stesso scatto intermittente della vegetazione vicina che c'è in main (borgo
+main 51,6 ms). Comunque i casali vicini si preparano col blocco (visibili nel primo fotogramma in scena, poi nascosti).
+Rimisura fra i poderi, due giri: 1 % peggiore 15,3 ms e 60,6 ms (questo di nuovo «vegetazione: aggiorna» 54,3 ms;
+«cavaliere e tempo» 0,5 ms); bosco 1 % 11,7 ms, 106 chiamate. Lo scatto della vegetazione passa a VEGETAZIONE (cardine).
 
 ## Dettagli della campagna (17/12/2026) — fatto, misurato, da provare
 

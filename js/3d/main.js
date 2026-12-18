@@ -20,7 +20,7 @@ import { createCastle } from './castle3d.js';
 import { createRoccaAPezzi, creaStendardi, vessilliStrada, impostaOmbraPietre } from './rocca3d.js';
 import { creaCaseCampagna, quotaFinestre, creaFuocoCampo, FUOCO_CAMPO } from './edifici3d.js';
 import { createBorgoAPezzi } from './borgo3d.js';
-import { createDettagliAPezzi, liberaVegetazione } from './campagna3d.js';
+import { createDettagliAPezzi, liberaVegetazione, createPoderiAPezzi } from './campagna3d.js';
 import { createVillaggioAPezzi, createMonasteroAPezzi, createEremoAPezzi, createMulinoAPezzi, createSosteAPezzi, TIPI_SOSTA, pianoDelSito } from './villaggio3d.js';
 import { createPassiAPezzi, luoghiDiPasso, pianoDelPasso, raggioPasso } from './passi3d.js';
 import { createRovinaAPezzi, createMisteroAPezzi } from './rovine3d.js';
@@ -5722,6 +5722,17 @@ function* costruisciRocche(cx, cz, ter) {
  * (`quotaOrizzonte`, coordinate del blocco): segnalato dall'utente, una rovina a cavallo del bordo restava sospesa, perché
  * l'anello vicino (un vertice ogni 62,5 m) sulle creste sta fino a ~17 m sotto il rilievo vero (misura in Node, reale).
  */
+/** Poderi della Carta (Float32Array [x, z, verso, quota]) entro `r` m (per lato) dal centro del blocco, come siti finti. */
+function poderiVicini(carta, cx, cz, r) {
+  const P = carta?.poderi, out = [];
+  if (!P) return out;
+  for (let k = 0; k < P.length; k += 4) {
+    if (Math.abs(P[k] - cx) > r || Math.abs(P[k + 1] - cz) > r) continue;
+    out.push({ tipo: 'casale', podere: true, x: P[k], z: P[k + 1], verso: P[k + 2], quota: P[k + 3] });
+  }
+  return out;
+}
+
 function* costruisciVillaggi(cx, cz, ter, quotaOrizzonte = null) {
   const half = ter.size / 2, out = [];
   const dentro = (x, z) => Math.abs(x) <= half && Math.abs(z) <= half;
@@ -5755,6 +5766,10 @@ function* costruisciVillaggi(cx, cz, ter, quotaOrizzonte = null) {
       : yield* createVillaggioAPezzi(suoloSiti, s, x, z, carta, cx, cz));
   }
   if (soste.length) out.push(yield* createSosteAPezzi(suoloSiti, soste, cx, cz, carta));
+  // Poderi (siti.js, aggiungiPoderi): case sparse salvate con il mondo. Da lontano una casa semplice in istanze, da vicino
+  // il casale completo (campagna3d.js, createPoderiAPezzi; aggiornaVicino a ogni fotogramma). Non sono siti: niente porta.
+  const poderi = poderiVicini(carta, cx, cz, half + raggioSito({ tipo: 'casale' }) + 50);
+  if (poderi.length) out.push(yield* createPoderiAPezzi(suoloSiti, poderi, cx, cz, carta));
   // Dettagli della campagna fra un luogo e l'altro (campagna3d.js): pagliai, croci, carbonaie, fornaci, recinti.
   if (carta?.strade) out.push(yield* createDettagliAPezzi(suoloSiti, carta, cx, cz, half));
   // Luoghi di passo (passi3d.js): segno dei valichi, posti di guardia, ospizi, accampamenti; un oggetto solo per blocco.
@@ -5844,6 +5859,7 @@ function* preparaMondo(desc) {
       ...(carta.siti || []).filter((s) => s.tipo === 'villaggio' || s.tipo === 'ovile' || s.tipo === 'eremo').map((s) => pianoDelSito(s)),
       ...(carta.siti || []).filter((s) => s.tipo === 'mulino').map((s) => pianoDelSito(s, 0.5)),
       ...(carta.siti || []).filter((s) => s.tipo === 'capanna').map((s) => pianoDelSito(s, 0.9)),
+      ...poderiVicini(carta, cx, cz, ter.size / 2 + 60).map((s) => pianoDelSito(s, 0.9)),
       // Rovine e abbandonati: cerchio più stretto, gli alberi stanno fuori dai muri ma il bosco se li riprende.
       ...(carta.siti || []).filter((s) => s.tipo === 'rovina' || s.tipo === 'abbandonato').map((s) => pianoDelSito(s, 0.45)),
       // Grotte e luoghi del fantastico: cerchio ancora più stretto, stanno dentro il paesaggio che li circonda.
@@ -8093,6 +8109,10 @@ function aggiornaPannello(now) {
           testo += `\ncapanne e luoghi lungo le strade: ${r.misure.soste}, ${r.misure.chiamate} chiamate, ${fmt(r.misure.triangoli)} triangoli`;
           continue;
         }
+        if (r.tipo === 'poderi') {
+          testo += `\npoderi: ${r.misure.poderi} (lontani ${r.misure.chiamateLontane} chiamate; tutti vicini ${r.misure.chiamate}), ${fmt(r.misure.triangoli)} triangoli`;
+          continue;
+        }
         if (r.tipo === 'dettagli') {
           testo += `\ndettagli della campagna: ${r.misure.oggetti} oggetti, ${r.misure.chiamate} chiamate, ${fmt(r.misure.triangoli)} triangoli`;
           continue;
@@ -8251,6 +8271,7 @@ function frame(now) {
       for (const r of rocche) r.aggiornaLuci(now / 1000, 1 - _luceGiorno, quota);
       campagna?.aggiornaLuci(now / 1000, 1 - _luceGiorno, quota);
       for (const r of villaggi) r.aggiornaLuci(now / 1000, 1 - _luceGiorno, quota);
+      if (knight) for (const r of villaggi) r.aggiornaVicino?.(knight.stato.x, knight.stato.z);   // poderi: casale completo da vicino
       aggiornaTorcia();
       aggiornaFuocoCampo(now / 1000);
       luciVicine(now / 1000, 1 - _luceGiorno);

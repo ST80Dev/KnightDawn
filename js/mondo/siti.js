@@ -16,11 +16,12 @@
 // Solo operazioni dal risultato esatto (+ − × ÷, sqrt, floor) e hash su interi: uguale in ogni browser.
 
 import { ACQUA, BIOMA } from './carta.js';
-import { quotaMondo, quotaFinale, distanzaAcqua, scavaFiumi, livelloLago, spianaLuoghi, aggiornaTerrenoBase, vicinoPalude } from './scena.js';
+import { quotaMondo, quotaFinale, distanzaPiano, distanzaAcqua, scavaFiumi, livelloLago, spianaLuoghi, aggiornaTerrenoBase, vicinoPalude } from './scena.js';
 import { derivaSeme, hash2 } from './rumore.js';
 import { distanzaDa } from './verifica.js';
 import { ripianificaLuogo, dentroPoligono } from './luoghi.js';
 import { trattiStrade, distanzaStrada, STRADE } from './strade.js';   // import circolare: usate solo dentro le funzioni
+import { caseCampagna } from './vegetazione.js';                     // import circolare: usata solo dentro aggiungiPoderi
 
 const B = BIOMA;
 const ABITABILI = [B.PIANURA, B.PIANURA_N, B.PIANURA_S, B.FORESTA, B.COLLINA];
@@ -1247,6 +1248,92 @@ function aggiungiCapanne(carta, insieme, F, seme) {
     if (!insieme.libero(p.x / carta.cella, p.z / carta.cella, 'capanna', K.proprio, K.altri)) continue;
     insieme.aggiungi({ tipo: 'capanna', ...p });
   }
+}
+
+/**
+ * Poderi (richiesta dell'utente, via cardine, 18/12/2026): case sparse vere, salvate con il mondo, `perKmq` per km² di
+ * terra secondo il bioma (P pianura, C collina, F foresta, M montagna; il resto nessuna). Non sono siti (niente nome,
+ * porta, incarichi, Carta): `carta.poderi`, Float32Array [x, z, verso, quota] per podere, così i molti punti del gioco
+ * che scorrono `carta.siti` non li vedono. In Scena una casa rurale come il casale (createSosteAPezzi) con i suoi campi
+ * (vegetazione.js, CAMPAGNA.raggi.casale). Fuori da strade (`strada` m oltre la carreggiata), acqua, piani dei luoghi
+ * (`piani` m), ingombro dei siti (`siti` m in più), case di campagna (`case` m) e altri poderi (`fra` m); pendenza ≤
+ * `pendenza`, quota ≤ `quota`. Facciata verso la strada più vicina entro `verso` m, altrimenti a caso.
+ */
+export const PODERI = { perKmq: { P: 4, C: 3, F: 0.5, M: 0.3 }, prove: 4, fra: 220, strada: 20, piani: 150, siti: 80, case: 120,
+  pendenza: 0.15, quota: 1400, verso: 300 };
+export function aggiungiPoderi(carta) {
+  const K = PODERI, B = BIOMA, { cols, rows, cella, bioma, quota } = carta, sale = derivaSeme(carta.seme, 0x50de);
+  const seed = derivaSeme(carta.seme, 101), es = { quota: 0, livello: NaN }, st = { d: Infinity };
+  const lettera = (b) => b === B.PIANURA || b === B.PIANURA_N || b === B.PIANURA_S ? 'P' : b === B.COLLINA ? 'C'
+    : b === B.FORESTA ? 'F' : b === B.MONTAGNA ? 'M' : '';
+  // griglie da 500 m: siti, case di campagna, piani dei luoghi, poderi già messi
+  const G = 500, chiave = (x, z) => Math.floor(x / G) * 100003 + Math.floor(z / G);
+  const griglia = () => new Map();
+  const metti = (m, x, z, o) => { const k = chiave(x, z); let a = m.get(k); if (!a) m.set(k, (a = [])); a.push(o); };
+  const vicini = function* (m, x, z) {
+    const i = Math.floor(x / G), j = Math.floor(z / G);
+    for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) { const l = m.get(a * 100003 + b); if (l) yield* l; }
+  };
+  const S = griglia(), C = griglia(), P = griglia(), PIANI = griglia();
+  for (const s of carta.siti ?? []) metti(S, s.x, s.z, s);
+  for (const c of caseCampagna(carta)) metti(C, c.x, c.z, c);
+  for (const l of carta.luoghi ?? []) for (const p of l.piani ?? []) metti(PIANI, l.x, l.z, p);
+  const pianiVicini = (x, z) => { const out = [];
+    const i = Math.floor(x / G), j = Math.floor(z / G);
+    for (let a = i - 4; a <= i + 4; a++) for (let b = j - 4; b <= j + 4; b++) { const l = PIANI.get(a * 100003 + b); if (l) out.push(...l); }
+    return out; };
+  const out = [];
+  const t0 = Date.now();
+  let prove = 0;
+  for (let r = 1; r < rows - 1; r++) for (let c = 1; c < cols - 1; c++) {
+    const i = r * cols + c, L = lettera(bioma[i]);
+    if (!L || quota[i] > K.quota) continue;
+    // quanti in questa cella: la media del bioma, con la parte frazionaria a caso
+    const media = K.perKmq[L] * (cella / 1000) ** 2, voluti = Math.floor(media + hashU(c, r, sale));
+    let messi = 0;
+    for (let k = 0; k < voluti * K.prove && messi < voluti; k++) {
+      prove++;
+      const x = (c + hashU(c * 31 + k, r, sale ^ 0x9e3779b9)) * cella, z = (r + hashU(c, r * 31 + k, sale ^ 0x85ebca6b)) * cella;
+      let ok = true;
+      for (const q of vicini(P, x, z)) if ((q[0] - x) ** 2 + (q[1] - z) ** 2 < K.fra * K.fra) { ok = false; break; }
+      if (!ok) continue;
+      for (const s of vicini(S, x, z)) { const R = raggioSito(s) + K.siti; if ((s.x - x) ** 2 + (s.z - z) ** 2 < R * R) { ok = false; break; } }
+      if (!ok) continue;
+      for (const h of vicini(C, x, z)) if ((h.x - x) ** 2 + (h.z - z) ** 2 < K.case * K.case) { ok = false; break; }
+      if (!ok) continue;
+      for (const p of pianiVicini(x, z)) if (distanzaPiano(p, x, z) - (p.s ?? 0) < K.piani) { ok = false; break; }
+      if (!ok) continue;
+      distanzaStrada(carta, x, z, st);
+      if (st.d !== Infinity && st.d - st.semi - (st.banchina ?? 0) < K.strada) continue;
+      const h = quotaFinale(carta, x, z, seed, es);
+      if (!Number.isNaN(es.livello) || h < SITI.asciutto.mare || livelloLago(carta, x, z) > h) continue;
+      const d = 8, gx = (quotaFinale(carta, x + d, z, seed, es) - quotaFinale(carta, x - d, z, seed, es)) / (2 * d);
+      const gz = (quotaFinale(carta, x, z + d, seed, es) - quotaFinale(carta, x, z - d, seed, es)) / (2 * d);
+      if (Math.hypot(gx, gz) > K.pendenza || !fuoriAcqua(carta, x, z, 'casale', seed)) continue;
+      out.push([x, z, h]); metti(P, x, z, out[out.length - 1]); messi++;
+    }
+  }
+  // facciata: verso il punto più vicino delle strade fini entro `verso` m (campioni ogni ~4 punti), altrimenti a caso
+  const T = new Map(), GT = 250;
+  for (const t of trattiStrade(carta)) {
+    const f = t.fine; if (!f) continue;
+    for (let k = 0; k < f.x.length; k += 4) { const g = Math.floor(f.x[k] / GT) * 100003 + Math.floor(f.z[k] / GT); let a = T.get(g); if (!a) T.set(g, (a = [])); a.push(f.x[k], f.z[k]); }
+  }
+  const arr = new Float32Array(out.length * 4);
+  out.forEach(([x, z, h], n) => {
+    let best = K.verso * K.verso, vx = NaN, vz = NaN;
+    const gi = Math.floor(x / GT), gj = Math.floor(z / GT);
+    for (let a = gi - 2; a <= gi + 2; a++) for (let b = gj - 2; b <= gj + 2; b++) {
+      const l = T.get(a * 100003 + b); if (!l) continue;
+      for (let k = 0; k < l.length; k += 2) { const d2 = (l[k] - x) ** 2 + (l[k + 1] - z) ** 2; if (d2 < best) { best = d2; vx = l[k]; vz = l[k + 1]; } }
+    }
+    const verso = Number.isFinite(vx) ? Math.atan2(vz - z, vx - x) : hashU(Math.floor(x), Math.floor(z), sale ^ 0x51ed27) * Math.PI * 2;
+    arr.set([x, z, verso, h], n * 4);
+  });
+  carta.poderi = arr;
+  carta.statistiche = carta.statistiche ?? {};
+  carta.statistiche.poderi = { numero: out.length, prove, ms: Date.now() - t0 };
+  return carta;
 }
 
 /**

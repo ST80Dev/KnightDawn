@@ -20,7 +20,8 @@ import { trattiStrade, distanzaStrada } from '../mondo/strade.js';
 import { sottAcqua, raggioSito } from '../mondo/siti.js';
 import { campagnaMondo, caseCampagna } from '../mondo/vegetazione.js';
 import { STRIDE } from '../mondo/vegetazione.js';
-import { spintaDaScatole } from './villaggio3d.js';
+import { spintaDaScatole, createSosteAPezzi } from './villaggio3d.js';
+import * as VILLAGGIO from './villaggio3d.js';   // sagomaCasale (CASE), se c'è
 
 /** Parametri ([Ipotesi] da tarare guardando). Celle in m, probabilità per cella, pendenze come rapporto. */
 export const DETTAGLI = {
@@ -148,6 +149,10 @@ export function* createDettagliAPezzi(suolo, carta, cx, cz, half) {
   // Ingombri da evitare: siti, piani dei luoghi, case di campagna (con un margine), e le cose già messe qui.
   const M = 400;
   const siti = (carta.siti ?? []).filter((s) => Math.abs(s.x - cx) < half + M && Math.abs(s.z - cz) < half + M);
+  // i poderi (siti.js, aggiungiPoderi) contano come casali: la casa rurale col suo ingombro
+  for (let P = carta.poderi ?? [], k = 0; k < P.length; k += 4) {
+    if (Math.abs(P[k] - cx) < half + M && Math.abs(P[k + 1] - cz) < half + M) siti.push({ tipo: 'casale', x: P[k], z: P[k + 1] });
+  }
   const piani = (carta.luoghi ?? []).filter((l) => Math.abs(l.x - cx) < half + 1500 && Math.abs(l.z - cz) < half + 1500).flatMap((l) => l.piani ?? []);
   const caseVicine = caseCampagna(carta).filter((c) => Math.abs(c.x - cx) < half + M && Math.abs(c.z - cz) < half + M);
   const messi = [];                                  // [x, z, r]
@@ -376,4 +381,118 @@ export function liberaVegetazione(pos, liberi) {
     t.n = w;
   }
   return pos;
+}
+
+// ─── Poderi (siti.js, aggiungiPoderi) ──────────────────────────────────────
+// Scelta dell'utente (18/12/2026): oltre `PODERI_3D.vicino` m dal cavaliere una casa semplice in istanze (corpo, tetto e
+// tettoia del fienile, comignolo, pagliaio: ≤ 4 chiamate per tutti i poderi del blocco), il casale completo
+// (createSosteAPezzi, uno per podere, costruito col blocco) solo da vicino, con isteresi. La casa lontana ricalca quella
+// vera: sagomaCasale di villaggio3d.js (CASE), dallo stesso seme del sito; senza, una stima.
+export const PODERI_3D = { vicino: 250, isteresi: 20 };
+const SAGOMA_STIMATA = { largo: 9, fondo: 7, alto: 6, colmo: 8.5, sporto: 0.6, piani: 2, copertura: 'paglia', muro: '#aa9d87',
+  tetto: '#a8946a', comignolo: true, pagliaio: true, fienile: null };
+let _lontani = null;
+function modelliLontani() {
+  if (_lontani) return _lontani;
+  // corpo e comignolo: scatola unitaria con la base a 0; tetto: prisma a capanna unitario, colmo lungo x
+  const corpo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+  const t = new THREE.BufferGeometry();
+  t.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, -0.5, 0.5, 0, -0.5, 0.5, 1, 0, -0.5, 1, 0, -0.5, 0, 0.5, 0.5, 0, 0.5], 3));
+  t.setIndex([0, 2, 1, 0, 3, 2, 4, 5, 2, 4, 2, 3, 0, 4, 3, 1, 2, 5]);
+  const tetto = t.toNonIndexed(); tetto.computeVertexNormals();
+  _lontani = { corpo, tetto };
+  return _lontani;
+}
+let _matLontano = null;
+const materialeLontano = () => (_matLontano ??= new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
+
+/**
+ * Poderi del blocco (lista di siti finti { tipo: 'casale', podere: true, x, z, verso, quota }, coordinate del mondo).
+ * Interfaccia dei villaggi più `aggiornaVicino(kx, kz)` (coordinate del blocco), da chiamare a ogni fotogramma.
+ */
+export function* createPoderiAPezzi(suolo, poderi, cx, cz, carta) {
+  const object = new THREE.Group();
+  object.name = 'poderi';
+  const vicini = [], solidi = [], edifici = [], sorgenti = [], spinte = [];
+  const misure = { poderi: poderi.length, chiamate: 0, triangoli: 0 };
+  for (const p of poderi) {
+    const o = yield* createSosteAPezzi(suolo, [p], cx, cz, carta);
+    // Visibile finché il blocco non è in scena: preparaScheda (main.js) compila solo ciò che si vede e la scheda riceve le
+    // geometrie al primo disegno. Nascosti dal secondo fotogramma (aggiornaVicino): altrimenti la prima comparsa a
+    // 250 m caricava tutto il casale in un fotogramma (scatto di ~80 ms nel percorso di prova).
+    object.add(o.object);
+    vicini.push({ o, x: p.x - cx, z: p.z - cz, vicino: false });
+    solidi.push(...o.solidi); edifici.push(...o.edifici.filter((e) => e.tipo === 'pozzo')); sorgenti.push(...(o.sorgenti ?? []));
+    spinte.push(o.spingiFuori);
+    misure.chiamate += o.misure.chiamate; misure.triangoli += o.misure.triangoli;
+    yield;
+  }
+  // la casa lontana: ogni parte una InstancedMesh
+  const M = modelliLontani(), mat = materialeLontano(), n = poderi.length;
+  const parti = {
+    corpo: new THREE.InstancedMesh(M.corpo, mat, n), tetto: new THREE.InstancedMesh(M.tetto, mat, 2 * n),
+    comignolo: new THREE.InstancedMesh(M.corpo, mat, n), pagliaio: new THREE.InstancedMesh(modelli().pagliaio, materiale(), n),
+  };
+  const usati = { corpo: 0, tetto: 0, comignolo: 0, pagliaio: 0 }, diPodere = poderi.map(() => []);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), sc = new THREE.Vector3(), asse = new THREE.Vector3(0, 1, 0);
+  const col = new THREE.Color();
+  poderi.forEach((p, k) => {
+    const S = VILLAGGIO.sagomaCasale?.(p, carta) ?? { ...SAGOMA_STIMATA, verso: p.verso };
+    const a = Number.isFinite(S.verso) ? S.verso : 0, f = [Math.cos(a), Math.sin(a)], sv = [-f[1], f[0]];
+    const u0 = p.x - cx, w0 = p.z - cz, at = (i, j) => [u0 + sv[0] * i + f[0] * j, w0 + sv[1] * i + f[1] * j];
+    const y0 = suolo.getHeight(...at(0, S.fondo / 2 + 1)) + 0.15;        // pavimento: sopra il terreno davanti alla facciata
+    // x del modello lungo s, z lungo f: rotazione attorno a y che porta (0, 0, 1) su f
+    q.setFromAxisAngle(asse, Math.atan2(f[0], f[1]));
+    const metti = (parte, [u, w], y, lx, ly, lz, tinta) => {
+      pos.set(u, y, w); sc.set(lx, ly, lz);
+      const i = usati[parte]++, m = m4.compose(pos, q, sc).clone();
+      parti[parte].setMatrixAt(i, m);
+      if (tinta) parti[parte].setColorAt(i, col.set(tinta).convertSRGBToLinear());
+      diPodere[k].push([parte, i, m]);
+    };
+    const piatto = S.copertura === 'terrazza';
+    metti('corpo', at(0, 0), y0 - 0.8, S.largo, (piatto ? S.colmo : S.alto) + 0.8, S.fondo, S.muro);
+    if (!piatto) metti('tetto', at(0, 0), y0 + S.alto, S.largo + 2 * S.sporto, S.colmo - S.alto, S.fondo + 2 * S.sporto, S.tetto);
+    if (S.fienile) {
+      const F = S.fienile;
+      metti('tetto', at(F.s ?? F.du, F.f ?? F.dv ?? 0), y0 + F.alto - 0.7, F.largo, 0.9, F.fondo, S.copertura === 'paglia' ? S.tetto : '#7a6248');
+    }
+    if (S.comignolo && !piatto) metti('comignolo', at(S.largo * 0.22, 0), y0 + S.colmo - 0.6, 0.6, 1.5, 0.6, '#8f8574');
+    if (S.pagliaio) {                                   // il pagliaio del modello è alto 3,35 m, largo 1,95 di raggio
+      const G = S.pagliaio, [u, w] = at(G.s, G.f), k2 = (G.r ?? 1.95) / 1.95;
+      metti('pagliaio', [u, w], suolo.getHeight(u, w), k2, (G.h ?? 3.35) / 3.35, k2, null);
+    }
+  });
+  for (const [nome, m] of Object.entries(parti)) {
+    m.count = usati[nome];
+    m.name = `poderi-lontani-${nome}`;
+    if (!m.count) continue;
+    m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    m.computeBoundingSphere();
+    object.add(m);
+  }
+  const zero = new THREE.Matrix4().makeScale(0, 0, 0), P = PODERI_3D;
+  let primi = 1;                                         // il primo fotogramma in scena li disegna tutti (vedi sopra)
+  for (const v of vicini) v.vicino = null;
+  function aggiornaVicino(kx, kz) {
+    if (primi-- > 0) return;
+    const toccate = new Set();
+    vicini.forEach((v, k) => {
+      const d = Math.hypot(v.x - kx, v.z - kz), ora = v.vicino ? d < P.vicino + P.isteresi : d < P.vicino;
+      if (ora === v.vicino) return;
+      v.vicino = ora; v.o.object.visible = ora;
+      for (const [parte, i, m] of diPodere[k]) { parti[parte].setMatrixAt(i, ora ? zero : m); toccate.add(parte); }
+    });
+    for (const parte of toccate) parti[parte].instanceMatrix.needsUpdate = true;
+  }
+  misure.chiamateLontane = Object.values(usati).filter((c) => c > 0).length;
+  const spingiFuori = (x, z, r, y, sup) => {
+    let px = x, pz = z, mosso = null;
+    for (const fn of spinte) { const q2 = fn(px, pz, r, y, sup); if (q2) { px = q2.x; pz = q2.z; mosso = q2; } }
+    return mosso;
+  };
+  return { tipo: 'poderi', luogo: null, object, solidi, spingiFuori, quotaSuolo: () => null, dentro: () => false,
+    aggiornaLuci: (t, nn, qf) => { for (const v of vicini) if (v.vicino) v.o.aggiornaLuci?.(t, nn, qf); },
+    aggiornaVicino, sorgenti, misure, edifici, persone: [] };
 }
