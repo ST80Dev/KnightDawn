@@ -4580,6 +4580,18 @@ lui e gli va incontro lungo la strada fino a 2,5 m, al più 8 m da dove l'ha not
 vive. Prova in Node: col cavaliere 12 m avanti e 3 m di lato il viandante si ferma a 15 m, avanza di 8 m e lo guarda;
 allontanato il cavaliere riparte. Prova: `&importanti` rende importanti tutti i viandanti.
 
+### Il messaggero (18/12/2026) — fatto, da provare
+
+Richiesta di MISSIONI (l'utente ha dato il via): `carri.messaggero({ x, z, aCavallo, nome, veste })` (x, z locali del
+cavaliere) fa nascere un messaggero sulla strada, a 150–300 m di cammino dal punto di strada più vicino al cavaliere
+(cercato entro 400 m, altrimenti null); restituisce l'id 'v…' (come `personaVicina`, `gesto`, `importante`). Percorre la
+strada (a cavallo al trotto finché è a più di 25 m), poi va dritto dal cavaliere per i campi e si ferma a 2,5 m (3,6 in
+sella) voltato verso di lui; se il cavaliere si allontana di oltre 6 m lo raggiunge. Non sparisce per distanza né per i
+salti di tempo. `carri.congeda(id)`: torna al punto di strada da cui era sceso e da lì è un viandante come gli altri
+(riprende la sua veste quando sparisce). Valori in `VIANDANTI.messaggero`. Prova in Node (seme 570549): a piedi arriva a
+2,5 m dopo 274 s, a cavallo a 3,6 m dopo 162 s; segue il cavaliere spostato di 20 m; resta 3 min; congedato torna
+viandante. Prova: `&messaggero[=cavallo]` ne manda uno 2 s dopo il caricamento.
+
 ## Viaggio di notte: torcia, fuoco del campo, zaino (28/11/2026) — prima PR fatta, da provare
 
 Decisioni dell'utente (28/11, sessione «Piano di lavoro»): torcia comprata (una notte, `L`, in mano anche in sella),
