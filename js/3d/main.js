@@ -5900,6 +5900,12 @@ function applicaMondo(p, scambio = false) {
   // Prova dei cavalieri sulle strade: &cavalieri=pattuglia|messo|errante|nemici|signore fa nascere un gruppo di quel
   // genere sulla strada più vicina al cavaliere (con &centro=x,z), coi colori di chi tiene le terre.
   if (PARAMETRI.has('cavalieri') && !carri.cavalieri().length) carri.provaCavalieri(PARAMETRI.get('cavalieri'));
+  // Prova dei viandanti importanti (carri.importante): &importanti li rende tutti importanti (ogni 3 s, chi nasce dopo)
+  if (PARAMETRI.has('importanti') && !window._provaImportanti) {
+    window._provaImportanti = setInterval(() => {
+      for (const w of carri?.viandanti ?? []) if (!w.importante) carri.importante('v' + w.persona.object.id, true);
+    }, 3000);
+  }
   // Prova dei gesti (persone3d.js, persona.gesto): &cenni[=capo] fa salutare ogni 3 s abitanti e viandanti in vista.
   if (PARAMETRI.has('cenni') && !window._provaCenni) {
     const tipo = PARAMETRI.get('cenni') || 'cenno';
