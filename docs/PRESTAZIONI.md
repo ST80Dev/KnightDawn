@@ -39,6 +39,8 @@ Nel codice di oggi [Probabile, da confermare con le misure del passo 1]:
    centinaia se costruiti allo stesso modo.
 6. Triangoli: vegetazione ~0,5–1,2 milioni nel bosco, orizzonte ~0,2 milioni (modalità reale ~0,4: passo di 62,5 m fino
    a 12 km, `ORIZZONTE.anelliReale`, richiesta dell'utente del 18/12/2026; `?orizzonte=corto` per il confronto).
+   Nell'anello vicino (fino a 6 km) della modalità reale le pareti di roccia hanno bande di 24 e 60 m calcolate per pixel
+   (`PARETI_LONTANE`, terrain.js; `?venature=no` per il confronto): costo da misurare sulla scheda vera.
 
 ## Obiettivi e budget
 
