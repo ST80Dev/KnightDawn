@@ -37,7 +37,17 @@ export const ORIZZONTE = {
   // 12 km, così le montagne vicine (Sassolungo e Sella da Seceda, 9–12 km) non sono a spigoli. Due anelli allo stesso passo
   // perché il colore cotto del primo resta fitto (cuociOrizzonteAPezzi). Misura (Dolomiti, Seceda): 187k → 384k triangoli,
   // costruzione 0,6 → 1,1 s. `?orizzonte=corto` torna agli anelli del mondo generato (per il confronto con F3).
+  // Poi 31,25 m fino a 12 km (richiesta dell'utente, 18/12/2026, misurati 75–80 FPS e 12–13 ms fra le montagne): servono le
+  // tessere del rilievo fine fino a 12,5 km (raggioTessere). Misura (Seceda): 384k → 1,26 M triangoli, costruzione
+  // 1,2 → 3,5 s, 4–7 MB al primo avvio. `?orizzonte=medio` torna a 62,5 m fino a 12 km.
   anelliReale: [
+    { passo: 31.25, raggio: 6000 },
+    { passo: 31.25, raggio: 12000 },
+    { passo: 187.5, raggio: 18000 },
+    { passo: 750, raggio: 48000 },
+    { passo: 2000, raggio: 110000 },
+  ],
+  anelliMedio: [
     { passo: 62.5, raggio: 6000 },
     { passo: 62.5, raggio: 12000 },
     { passo: 187.5, raggio: 18000 },
@@ -64,12 +74,19 @@ export const ORIZZONTE = {
   fiumi: { raggio: 18000, vista: 1800, sopra: [0.3, 0.0003], raccordo: 250 },
 };
 
-const CORTO = typeof location !== 'undefined' && new URLSearchParams(location.search).get('orizzonte') === 'corto';
+const SCELTA = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('orizzonte') : null;
+const CORTO = SCELTA === 'corto';
 // Bande di roccia sulle pareti dell'anello vicino (terrain.js, PARETI_LONTANE), solo nella modalità reale; ?venature=no le
 // spegne per il confronto con F3.
 const PARETI = !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('venature') === 'no');
 /** Anelli dell'orizzonte per la Carta: più fitti nella modalità reale (ORIZZONTE.anelliReale). */
-export const anelliDi = (carta) => (carta?.reale && !CORTO ? ORIZZONTE.anelliReale : ORIZZONTE.anelli);
+export const anelliDi = (carta) => (!carta?.reale || CORTO ? ORIZZONTE.anelli : SCELTA === 'medio' ? ORIZZONTE.anelliMedio : ORIZZONTE.anelliReale);
+/** m attorno al centro del blocco entro cui servono le tessere del rilievo fine (anelli a meno di 62,5 m), con margine. */
+export function raggioTessere(carta) {
+  let r = 2500;
+  for (const a of anelliDi(carta)) if (a.passo < 62.5) r = Math.max(r, a.raggio + 500);
+  return r;
+}
 let _anelli = ORIZZONTE.anelli;            // quelli dell'orizzonte in costruzione (passo dei vertici per il colore)
 
 /** Quota h esagerata a distanza r (m): solo la parte oltre ORIZZONTE.esagera.soglia. */
