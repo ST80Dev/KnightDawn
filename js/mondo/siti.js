@@ -1259,7 +1259,7 @@ function aggiungiCapanne(carta, insieme, F, seme) {
  * (`piani` m), ingombro dei siti (`siti` m in più), case di campagna (`case` m) e altri poderi (`fra` m); pendenza ≤
  * `pendenza`, quota ≤ `quota`. Facciata verso la strada più vicina entro `verso` m, altrimenti a caso.
  */
-export const PODERI = { perKmq: { P: 4, C: 3, F: 1.5, M: 1 }, prove: 4, fra: 220, strada: 20, piani: 150, siti: 80, case: 120,
+export const PODERI = { perKmq: { P: 4, C: 3, F: 0.5, M: 0.3 }, prove: 4, fra: 220, strada: 20, piani: 150, siti: 80, case: 120,
   pendenza: 0.15, quota: 1400, verso: 300 };
 export function aggiungiPoderi(carta) {
   const K = PODERI, B = BIOMA, { cols, rows, cella, bioma, quota } = carta, sale = derivaSeme(carta.seme, 0x50de);

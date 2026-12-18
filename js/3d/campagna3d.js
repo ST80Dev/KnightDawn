@@ -20,7 +20,8 @@ import { trattiStrade, distanzaStrada } from '../mondo/strade.js';
 import { sottAcqua, raggioSito } from '../mondo/siti.js';
 import { campagnaMondo, caseCampagna } from '../mondo/vegetazione.js';
 import { STRIDE } from '../mondo/vegetazione.js';
-import { spintaDaScatole } from './villaggio3d.js';
+import { spintaDaScatole, createSosteAPezzi } from './villaggio3d.js';
+import * as VILLAGGIO from './villaggio3d.js';   // sagomaCasale (CASE), se c'è
 
 /** Parametri ([Ipotesi] da tarare guardando). Celle in m, probabilità per cella, pendenze come rapporto. */
 export const DETTAGLI = {
@@ -381,3 +382,90 @@ export function liberaVegetazione(pos, liberi) {
   }
   return pos;
 }
+
+// ─── Poderi (siti.js, aggiungiPoderi) ──────────────────────────────────────
+// Scelta dell'utente (18/12/2026): oltre `PODERI_3D.vicino` m dal cavaliere una casa semplice in istanze (corpo e tetto a
+// capanna: 2 chiamate per tutti i poderi del blocco), il casale completo (createSosteAPezzi, uno per podere, costruito col
+// blocco) solo da vicino, con isteresi. La sagoma lontana ricalca quella del casale (sagomaCasale di villaggio3d.js, CASE);
+// senza, una stima.
+export const PODERI_3D = { vicino: 250, isteresi: 20 };
+const SAGOMA_STIMATA = { largo: 9, fondo: 7, alto: 5, colmo: 2.4, muro: '#b9a98e', tetto: '#8a5a42' };
+let _lontani = null;
+function modelliLontani() {
+  if (_lontani) return _lontani;
+  // corpo: scatola unitaria con la base a 0 (−0,5 m sotto, per i pendii); tetto: prisma a capanna unitario, colmo lungo x
+  const corpo = new THREE.BoxGeometry(1, 1.5, 1).translate(0, 0.25, 0);
+  const t = new THREE.BufferGeometry();
+  const v = [-0.5, 0, -0.5, 0.5, 0, -0.5, 0.5, 1, 0, -0.5, 1, 0, -0.5, 0, 0.5, 0.5, 0, 0.5];
+  // falde: (0,1,2,3) e (5,4,3,2) con le gronde che sporgono di poco; testate: (0,3,4) e (1,5,2)
+  const idx = [0, 2, 1, 0, 3, 2, 4, 5, 2, 4, 2, 3, 0, 4, 3, 1, 2, 5];
+  t.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); t.setIndex(idx);
+  const tetto = t.toNonIndexed(); tetto.computeVertexNormals();
+  _lontani = { corpo, tetto };
+  return _lontani;
+}
+
+/**
+ * Poderi del blocco (lista di siti finti { tipo: 'casale', podere: true, x, z, verso, quota }, coordinate del mondo).
+ * Interfaccia dei villaggi più `aggiornaVicino(kx, kz)` (coordinate del blocco), da chiamare a ogni fotogramma.
+ */
+export function* createPoderiAPezzi(suolo, poderi, cx, cz, carta) {
+  const object = new THREE.Group();
+  object.name = 'poderi';
+  const vicini = [], solidi = [], edifici = [], sorgenti = [], spinte = [];
+  const misure = { poderi: poderi.length, chiamate: 0, triangoli: 0 };
+  for (const p of poderi) {
+    const o = yield* createSosteAPezzi(suolo, [p], cx, cz, carta);
+    o.object.visible = false;
+    object.add(o.object);
+    vicini.push({ o, x: p.x - cx, z: p.z - cz, vicino: false });
+    solidi.push(...o.solidi); edifici.push(...o.edifici.filter((e) => e.tipo === 'pozzo')); sorgenti.push(...(o.sorgenti ?? []));
+    spinte.push(o.spingiFuori);
+    yield;
+  }
+  // la casa lontana: una istanza per podere, alla quota del terreno sotto il centro
+  const M = modelliLontani();
+  const mat = materialeLontano();
+  const corpo = new THREE.InstancedMesh(M.corpo, mat, poderi.length), tetto = new THREE.InstancedMesh(M.tetto, mat, poderi.length);
+  corpo.name = 'poderi-lontani-corpo'; tetto.name = 'poderi-lontani-tetto';
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), sc = new THREE.Vector3(), asse = new THREE.Vector3(0, 1, 0);
+  const matrici = [];
+  poderi.forEach((p, k) => {
+    const S = VILLAGGIO.sagomaCasale?.(p, carta) ?? SAGOMA_STIMATA;
+    const a = Number.isFinite(p.verso) ? p.verso : 0, u = p.x - cx, w = p.z - cz, y = suolo.getHeight(u, w);
+    // facciata (lato lungo) verso la strada: l'asse x del modello lungo la facciata
+    q.setFromAxisAngle(asse, -(a + Math.PI / 2));
+    pos.set(u, y, w); sc.set(S.largo, S.alto, S.fondo);
+    const mc = m4.compose(pos, q, sc).clone();
+    pos.set(u, y + S.alto, w); sc.set(S.largo + 0.6, S.colmo, S.fondo + 0.8);
+    const mt = m4.compose(pos, q, sc).clone();
+    corpo.setMatrixAt(k, mc); tetto.setMatrixAt(k, mt);
+    corpo.setColorAt(k, new THREE.Color(S.muro).convertSRGBToLinear()); tetto.setColorAt(k, new THREE.Color(S.tetto).convertSRGBToLinear());
+    matrici.push([mc, mt]);
+  });
+  for (const m of [corpo, tetto]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; m.computeBoundingSphere(); object.add(m); }
+  const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  const P = PODERI_3D;
+  function aggiornaVicino(kx, kz) {
+    let cambiato = false;
+    vicini.forEach((v, k) => {
+      const d = Math.hypot(v.x - kx, v.z - kz), ora = v.vicino ? d < P.vicino + P.isteresi : d < P.vicino;
+      if (ora === v.vicino) return;
+      v.vicino = ora; v.o.object.visible = ora; cambiato = true;
+      corpo.setMatrixAt(k, ora ? zero : matrici[k][0]); tetto.setMatrixAt(k, ora ? zero : matrici[k][1]);
+    });
+    if (cambiato) { corpo.instanceMatrix.needsUpdate = true; tetto.instanceMatrix.needsUpdate = true; }
+  }
+  for (const v of vicini) { misure.chiamate += v.o.misure.chiamate; misure.triangoli += v.o.misure.triangoli; }
+  misure.chiamateLontane = 2;
+  const spingiFuori = (x, z, r, y, sup) => {
+    let px = x, pz = z, mosso = null;
+    for (const f of spinte) { const q2 = f(px, pz, r, y, sup); if (q2) { px = q2.x; pz = q2.z; mosso = q2; } }
+    return mosso;
+  };
+  return { tipo: 'poderi', luogo: null, object, solidi, spingiFuori, quotaSuolo: () => null, dentro: () => false,
+    aggiornaLuci: (t, n, qf) => { for (const v of vicini) if (v.vicino) v.o.aggiornaLuci?.(t, n, qf); },
+    aggiornaVicino, sorgenti, misure, edifici, persone: [] };
+}
+let _matLontano = null;
+const materialeLontano = () => (_matLontano ??= new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }));

@@ -20,7 +20,7 @@ import { createCastle } from './castle3d.js';
 import { createRoccaAPezzi, creaStendardi, vessilliStrada, impostaOmbraPietre } from './rocca3d.js';
 import { creaCaseCampagna, quotaFinestre, creaFuocoCampo, FUOCO_CAMPO } from './edifici3d.js';
 import { createBorgoAPezzi } from './borgo3d.js';
-import { createDettagliAPezzi, liberaVegetazione } from './campagna3d.js';
+import { createDettagliAPezzi, liberaVegetazione, createPoderiAPezzi } from './campagna3d.js';
 import { createVillaggioAPezzi, createMonasteroAPezzi, createEremoAPezzi, createMulinoAPezzi, createSosteAPezzi, TIPI_SOSTA, pianoDelSito } from './villaggio3d.js';
 import { createPassiAPezzi, luoghiDiPasso, pianoDelPasso, raggioPasso } from './passi3d.js';
 import { createRovinaAPezzi, createMisteroAPezzi } from './rovine3d.js';
@@ -5671,15 +5671,11 @@ function* costruisciVillaggi(cx, cz, ter, quotaOrizzonte = null) {
     else out.push(eremo ? yield* createEremoAPezzi(suoloSiti, s, x, z, carta)
       : yield* createVillaggioAPezzi(suoloSiti, s, x, z, carta, cx, cz));
   }
-  // Poderi (siti.js, aggiungiPoderi): case sparse salvate con il mondo, disegnate come il casale nello stesso oggetto
-  // delle soste. Non sono siti: niente porta da aprire (le loro porte si tolgono), il pozzo resta.
-  const nSoste = soste.length;
-  for (const p of poderiVicini(carta, cx, cz, half + raggioSito({ tipo: 'casale' }) + 50)) soste.push(p);
-  if (soste.length) {
-    const o = yield* createSosteAPezzi(suoloSiti, soste, cx, cz, carta);
-    if (soste.length > nSoste) o.edifici = o.edifici.filter((e) => !e.sito?.podere || e.tipo === 'pozzo');
-    out.push(o);
-  }
+  if (soste.length) out.push(yield* createSosteAPezzi(suoloSiti, soste, cx, cz, carta));
+  // Poderi (siti.js, aggiungiPoderi): case sparse salvate con il mondo. Da lontano una casa semplice in istanze, da vicino
+  // il casale completo (campagna3d.js, createPoderiAPezzi; aggiornaVicino a ogni fotogramma). Non sono siti: niente porta.
+  const poderi = poderiVicini(carta, cx, cz, half + raggioSito({ tipo: 'casale' }) + 50);
+  if (poderi.length) out.push(yield* createPoderiAPezzi(suoloSiti, poderi, cx, cz, carta));
   // Dettagli della campagna fra un luogo e l'altro (campagna3d.js): pagliai, croci, carbonaie, fornaci, recinti.
   if (carta?.strade) out.push(yield* createDettagliAPezzi(suoloSiti, carta, cx, cz, half));
   // Luoghi di passo (passi3d.js): segno dei valichi, posti di guardia, ospizi, accampamenti; un oggetto solo per blocco.
@@ -8000,6 +7996,10 @@ function aggiornaPannello(now) {
           testo += `\ncapanne e luoghi lungo le strade: ${r.misure.soste}, ${r.misure.chiamate} chiamate, ${fmt(r.misure.triangoli)} triangoli`;
           continue;
         }
+        if (r.tipo === 'poderi') {
+          testo += `\npoderi: ${r.misure.poderi} (vicini col casale: ${r.misure.chiamate} chiamate se tutti vicini; lontani 2), ${fmt(r.misure.triangoli)} triangoli`;
+          continue;
+        }
         if (r.tipo === 'dettagli') {
           testo += `\ndettagli della campagna: ${r.misure.oggetti} oggetti, ${r.misure.chiamate} chiamate, ${fmt(r.misure.triangoli)} triangoli`;
           continue;
@@ -8157,6 +8157,7 @@ function frame(now) {
       for (const r of rocche) r.aggiornaLuci(now / 1000, 1 - _luceGiorno, quota);
       campagna?.aggiornaLuci(now / 1000, 1 - _luceGiorno, quota);
       for (const r of villaggi) r.aggiornaLuci(now / 1000, 1 - _luceGiorno, quota);
+      if (knight) for (const r of villaggi) r.aggiornaVicino?.(knight.stato.x, knight.stato.z);   // poderi: casale completo da vicino
       aggiornaTorcia();
       aggiornaFuocoCampo(now / 1000);
       luciVicine(now / 1000, 1 - _luceGiorno);
