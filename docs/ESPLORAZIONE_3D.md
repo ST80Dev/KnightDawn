@@ -5301,7 +5301,10 @@ pagliaio, legna, orto, pozzo di CASE) nello stesso oggetto delle soste; le loro 
 Campi del casale attorno (`centriCampagna`), alberi fuori (`pianoDelSito` 0,9), dettagli di campagna3d.js lontani.
 Rimessi i `CAMPAGNA.buchi` attorno a posti naturali e rovine (il commit era rimasto fuori dalla #676).
 `VERSIONE_GENERATORE` `+poderi-1`.
-MISURE_PODERI
+Misure (seme 570549): 14.263 poderi (pianura 3,5/km², collina 2,4, foresta 1,1; 1,45 sulla terra intera), `carta.poderi`
+228 kB, generazione +2,6 s in Node. Percorso di prova (`&prova&lento`, headless, GPU non misurabile), main → ramo: fra i
+poderi (`centro=58000,87000`) 104 → 115 chiamate, CPU media 6,6 → 7,4 ms; bosco 102 → 119 chiamate, CPU 6,2 → 8,4 ms;
+borgo invariato. **Oltre 1 ms nel bosco: fermo, in attesa di una scelta** (densità nel bosco, poderi lontani in istanze).
 
 ## Dettagli della campagna (17/12/2026) — fatto, misurato, da provare
 
