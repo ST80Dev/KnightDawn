@@ -8110,7 +8110,7 @@ function aggiornaPannello(now) {
           continue;
         }
         if (r.tipo === 'poderi') {
-          testo += `\npoderi: ${r.misure.poderi} (vicini col casale: ${r.misure.chiamate} chiamate se tutti vicini; lontani 2), ${fmt(r.misure.triangoli)} triangoli`;
+          testo += `\npoderi: ${r.misure.poderi} (lontani ${r.misure.chiamateLontane} chiamate; tutti vicini ${r.misure.chiamate}), ${fmt(r.misure.triangoli)} triangoli`;
           continue;
         }
         if (r.tipo === 'dettagli') {
