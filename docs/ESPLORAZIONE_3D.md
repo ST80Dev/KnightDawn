@@ -5337,7 +5337,11 @@ Prima versione (densità 1,5 nel bosco, tutti i poderi nel kit delle soste): bos
 3,5–3,8/km², collina 2,4, foresta 0,35), `carta.poderi` 175 kB, generazione +1,2–2 s in Node. Percorso di prova main →
 ramo: bosco 106 → 106 chiamate, CPU media in pari (1 % 110 → 16 ms, scatto del main); borgo 207 → 205, in pari; fra i
 poderi (`centro=58000,87000`) 102 → 116 chiamate (i casali completi vicini), CPU media 6,0 → 8,6 ms, 1 % 10,8 → 79,2
-(uno scatto). In attesa di una scelta prima della PR.
+(uno scatto). Lo scatto, dalla ripartizione F3 «CPU per parte», era «vegetazione: aggiorna» 70,7 ms (la comparsa del
+casale: «cavaliere e tempo» 1,1 ms); è lo stesso scatto intermittente della vegetazione vicina che c'è in main (borgo
+main 51,6 ms). Comunque i casali vicini si preparano col blocco (visibili nel primo fotogramma in scena, poi nascosti).
+Rimisura fra i poderi, due giri: 1 % peggiore 15,3 ms e 60,6 ms (questo di nuovo «vegetazione: aggiorna» 54,3 ms;
+«cavaliere e tempo» 0,5 ms); bosco 1 % 11,7 ms, 106 chiamate. Lo scatto della vegetazione passa a VEGETAZIONE (cardine).
 
 ## Dettagli della campagna (17/12/2026) — fatto, misurato, da provare
 
