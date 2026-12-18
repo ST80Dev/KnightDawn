@@ -5288,6 +5288,21 @@ punto 1,0–1,4 µs → 0,03 µs.
 Percorso di prova (`&prova&lento`, headless), main → ramo: partenza 188 → 189 chiamate, 625 mila triangoli; bosco
 98 → 99 chiamate, 805 → 812 mila; CPU per fotogramma invariata (i campi li dipinge lo shader, finiscono nella cottura).
 
+## Poderi (18/12/2026) — fatto, misurato, da provare
+
+Via libera dell'utente (via cardine): case sparse vere, salvate con il mondo, 2–4 per km², solo per i mondi nuovi.
+`aggiungiPoderi` (siti.js, dopo `aggiungiNaturali`; `PODERI`): per cella di 1 km la media del bioma (pianura 4, collina 3,
+foresta 1,5, montagna 1 sotto 1.400 m; il resto nessuno), fino a 4 prove per podere; fuori da strade (20 m oltre la
+carreggiata), acqua, piani dei luoghi (150 m), ingombro dei siti (+80 m), case di campagna (120 m) e altri poderi (220 m);
+pendenza ≤ 0,15. Facciata verso la strada più vicina entro 300 m. Non sono siti: `carta.poderi`, Float32Array
+[x, z, verso, quota] (i ~60 punti del gioco che scorrono `carta.siti` non li vedono; niente nome, porta, incarichi né
+segno sulla Carta). In Scena: `poderiVicini` (main.js) li passa a `createSosteAPezzi` come casali (casa rurale con fienile,
+pagliaio, legna, orto, pozzo di CASE) nello stesso oggetto delle soste; le loro porte si tolgono (il pozzo resta).
+Campi del casale attorno (`centriCampagna`), alberi fuori (`pianoDelSito` 0,9), dettagli di campagna3d.js lontani.
+Rimessi i `CAMPAGNA.buchi` attorno a posti naturali e rovine (il commit era rimasto fuori dalla #676).
+`VERSIONE_GENERATORE` `+poderi-1`.
+MISURE_PODERI
+
 ## Dettagli della campagna (17/12/2026) — fatto, misurato, da provare
 
 Richiesta dell'utente (via cardine, punto b dell'analisi delle densità): fra un luogo e l'altro il mondo è spoglio.
