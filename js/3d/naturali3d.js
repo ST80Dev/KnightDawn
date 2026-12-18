@@ -89,10 +89,14 @@ export const NATURALI = {
 };
 export const VARIANTI_NATURALI = ['albero', 'masso', 'sperone', 'pietraIncisa', 'tana', 'polla', 'cascata', 'stagno', 'radura', 'alveare'];
 /**
- * Cerchio senza vegetazione attorno al sito, in frazioni di raggioSito (12 m; main.js, pianoDelSito): la quercia è
- * isolata (largo), la pietra sola nell'erba; gli altri quanto basta a non avere alberi dentro la forma.
+ * Ingombro del posto per la vegetazione del mondo (richiesta dell'utente, 18/12/2026: radure troppo grandi, i posti
+ * vanno integrati nella natura e un po' nascosti): niente più cerchio largo (il piano dei terrapieni aggiungeva 20 m
+ * di spianata: fino a 48 m senza alberi). Il posto restituisce `liberi` [x, z, r, cosa] del blocco, l'ingombro della
+ * sua forma: le scatole delle collisioni (cerchio che le contiene + `margine`) e, per variante, la chioma della quercia,
+ * l'acqua, lo spiazzo della radura. `cosa`: assente = niente alberi, arbusti, rocce e legna (l'erba sì, fino al posto);
+ * 'tutto' = anche niente erba (l'acqua); liberaVegetazione in campagna3d.js.
  */
-export const PIANO_NATURALI = { albero: 2, masso: 1.1, sperone: 1.2, pietraIncisa: 0.9, tana: 1.1, polla: 0.8, cascata: 0.9, stagno: 1.2, radura: 1.1, alveare: 1, altro: 1 };
+export const INGOMBRO_NATURALI = { margine: 0.6, chioma: 1.5, acqua: 0.8, radura: [8.5, 10] };
 
 let MATERIALE = null;
 const materiale = () => (MATERIALE ??= new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
@@ -310,7 +314,7 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
   const forse = function* () { if (performance.now() - t0 > PEZZO_MS) { yield; t0 = performance.now(); } };
   // Pezzi: `sempre` in tutte e due le forme, `vicino` solo da vicino, `lontano` solo da lontano. { g, c } come in
   // unisciTinte: c moltiplica il colore per vertice della geometria (se c'è).
-  const sempre = [], vicino = [], lontano = [], scatole = [], acque = [], api = [], sbuffi = [];   // sbuffi: [base, punti, scala]   // api: [x, y, z] centri dei voli   // acque: pezzoAcqua, in tutte e due le forme
+  const sempre = [], vicino = [], lontano = [], scatole = [], acque = [], api = [], sbuffi = [], ingombri = [];   // ingombri: [u, v, r, cosa] in più delle scatole   // sbuffi: [base, punti, scala]   // api: [x, y, z] centri dei voli   // acque: pezzoAcqua, in tutte e due le forme
   let quotaSuolo = () => null;
   const varia = (c, f = 0.08) => { const k = 1 + (rnd() - 0.5) * 2 * f; return c.map((v) => v * k); };
   // Quota più bassa attorno a un punto (raggio r): i pezzi non restano sospesi sui pendii.
@@ -494,6 +498,7 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
     }
     // La massa: un ellissoide deformato che passa per le punte dei rami (raggio ~ il ramo più lungo), sotto più piatto.
     const Lmax = Math.max(...rami.map((q) => q[1])), yM = rami.reduce((t, q) => t + q[2][1], 0) / nR + 0.4, hM = fra(A.massa);
+    ingombri.push([0, 0, Lmax * 0.92 + INGOMBRO_NATURALI.chioma]);   // la chioma: nessun albero la attraversa
     const tintaM = C.chioma[Math.floor(rnd() * C.chioma.length)], fM = rnd() * 9;
     const chioma = (g, tinta) => coloraFacce(g, (x, y, z, ny) => tinta.map((v) => v * (0.62 + 0.38 * (ny * 0.5 + 0.5)) * (0.9 + rnd() * 0.2)));
     for (const [det, dove] of [[5, vicino], [2, lontano]]) {
@@ -680,6 +685,7 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
       }
       sempre.push({ g, c: null });
     }
+    { const m = P(L / 2, 0); ingombri.push([m[0], m[1], (L + 1) / 2 + 1.2]); }   // il ripiano
     // Ci si sale: dentro la pianta il suolo è la cima del ripiano (componiSuolo, main.js).
     const piantaB = pianta.map(([u, v]) => [ox + u, oz + v]);
     quotaSuolo = (x, z) => (dentroPoligono(piantaB, x, z) ? cima((x - ox) * dir[0] + (z - oz) * dir[1]) : null);
@@ -808,6 +814,7 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
       const n = 16, pos = [], c0 = [0, terreno(0, 0) + 0.03, 0], rr = Array.from({ length: n }, () => fra(I.calpesto) * (0.85 + rnd() * 0.3));
       const P = (k) => { const a = (k % n) / n * Math.PI * 2, x = Math.cos(a) * rr[k % n], z = Math.sin(a) * rr[k % n]; return [x, terreno(x, z) + 0.03, z]; };
       for (let k = 0; k < n; k++) suTri(pos, [0, c0[1], 0], P(k), P(k + 1));
+      ingombri.push([0, 0, Math.max(...rr)]);
       sempre.push({ g: coloraFacce(geo(pos), (x, y, z) => C.calpesto.map((v) => v * (0.88 + 0.12 * onda(x * 3, 0, z * 3, 1)))), c: null });
       for (let k = 0; k < 4; k++) {
         const a = rnd() * 6.28, d = 0.7 + rnd() * 0.9, q = [Math.cos(a) * d, Math.sin(a) * d], l = 0.18 + rnd() * 0.12;
@@ -909,6 +916,7 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
     const livello = terreno(0, 0) + 0.1, sp = specchio([0, 0], nom, livello, false), rk = sp.rk;
     const rDi = (a) => rk[Math.round(((a / (Math.PI * 2)) % 1 + 1) % 1 * 14) % 14];
     acque.push(pezzoAcqua(geo(sp.acqua), { alfa: (x, y, z, i) => sp.alfa[i], chiaro: 1 }));
+    ingombri.push([0, 0, Math.max(...rk) + INGOMBRO_NATURALI.acqua, 'tutto']);
     vicino.push({ g: geo(sp.fango), c: C.fango });
     // Fondo di ciottoli e sabbia sotto l'acqua chiara.
     {
@@ -1101,6 +1109,7 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
     // Col gradino vero la pozza è l'acqua del torrente (ACQUE): qui solo la schiuma e gli sbuffi.
     if (!vero) {
       acque.push(pezzoAcqua(geo(sp.acqua), { alfa: (x, y, z, i) => sp.alfa[i], chiaro: 0.6 }));
+      ingombri.push([cP[0], cP[1], Math.max(...sp.rk) + INGOMBRO_NATURALI.acqua, 'tutto']);
       sempre.push({ g: geo(sp.fango), c: C.erbaBagnata(erbaLocale) }, { g: geo(sp.erba), c: erbaLocale });
     }
     {
@@ -1133,6 +1142,7 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
     const n = 20, nom = Array.from({ length: n }, (_, k) => R * (0.8 + 0.25 * Math.sin(k * 0.9 + rnd() * 2) + rnd() * 0.15));
     const livello = terreno(0, 0) + S.sopra, sp = specchio([0, 0], nom, livello);
     acque.push(pezzoAcqua(geo(sp.acqua), { alfa: (x, y, z, i) => sp.alfa[i] }));
+    ingombri.push([0, 0, Math.max(...sp.rk) + INGOMBRO_NATURALI.acqua, 'tutto'], [0, 0, R * 1.05 + 3]);   // acqua e argine
     sempre.push({ g: geo(sp.fango), c: C.erbaBagnata(erbaLocale) }, { g: geo(sp.erba), c: erbaLocale });
     // Dove sta l'acqua (per canne e ninfee): raggio dell'acqua nella direzione dell'angolo a.
     const rDi = (a) => sp.rk[Math.round(((a / (Math.PI * 2)) % 1 + 1) % 1 * n) % n];
@@ -1169,6 +1179,9 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
     // e verso il bordo, rovi carichi di more lungo il margine, al centro un cerchio di funghi chiari e un ceppo coi porcini,
     // fiori. Si legge da dentro come una stanza nel bosco ───
     const D = N.radura, fase = rnd() * 6.28;
+    // Lo spiazzo: un cerchio e tre lobi a caso (bordo irregolare); oltre, il bosco del mondo si mescola all'anello.
+    ingombri.push([0, 0, fra(INGOMBRO_NATURALI.radura)]);
+    for (let k = 0; k < 3; k++) { const a = fase + k * 2.1 + rnd(), d = 4 + rnd() * 2; ingombri.push([Math.cos(a) * d, Math.sin(a) * d, 4.5 + rnd() * 2]); }
     // Anello di alberi: tronco e chioma a tre masse che si toccano; un varco verso valle (da lì si entra).
     const varco = Math.atan2(giu[1], giu[0]), nA = quanti(D.alberi);
     for (let k = 0; k < nA; k++) {
@@ -1331,6 +1344,7 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
     const fatte = new Set();
     for (const q of [...sempre, ...vicino, ...lontano]) if (!fatte.has(q.g)) { q.g.translate(o[0], 0, o[1]); fatte.add(q.g); }
     for (const b of scatole) { b.cu += o[0]; b.cv += o[1]; }
+    for (const q of ingombri) { q[0] += o[0]; q[1] += o[1]; }
     terreno = terrenoSito;
   }
 
@@ -1411,7 +1425,10 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
     }
   }
   // Niente «porte»: il punto dove si preme E è il centro del sito (MISSIONI, js/data/naturali.js).
+  // Ingombro per la vegetazione del mondo (liberaVegetazione): le scatole e gli ingombri della variante, nel blocco.
+  const liberi = [...scatole.map((b) => [ox + b.cu, oz + b.cv, Math.hypot(b.hl, b.hw) + INGOMBRO_NATURALI.margine]),
+    ...ingombri.map(([u, v, r, cosa]) => (cosa ? [ox + u, oz + v, r, cosa] : [ox + u, oz + v, r]))];
   return { tipo: 'naturale', sito, object, solidi,
-    spingiFuori: spintaDaScatole(scatole, ox, oz, N.raggio + 20), quotaSuolo,
+    spingiFuori: spintaDaScatole(scatole, ox, oz, N.raggio + 20), quotaSuolo, liberi,
     dentro: () => false, aggiornaLuci: () => {}, sorgenti: [], misure, raggio: N.raggio, edifici: [] };
 }

@@ -7449,3 +7449,28 @@ l'«1% peggiore» qui è il massimo del giro). Timer per passo su tutti i fotogr
 - Il passo da 53 ms in Node non si ripete: lì ogni fascia d'erba costa al più 3 ms. Ipotesi: raccolta della memoria o
   compilazione del browser, da tenere d'occhio.
 - «cielo e luci» non passa dalla vegetazione: nel borgo prima 34,7 ms e dopo 37,7 ms, in un fotogramma solo.
+
+## Posti naturali integrati nella natura: niente radure larghe (18/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente: le radure attorno ai posti naturali erano troppo grandi e spesso non servono; i posti vanno
+integrati nella natura e un po' difficili da trovare.
+- Causa: il cerchio di `PIANO_NATURALI` passato come piano (pianoDelSito: raggio più 4 m di scarpata), più la spianata
+  dei terrapieni (`VEGETAZIONE.spianata`, 20 m senza alberi né arbusti). Per la quercia fino a ~48 m, per gli altri
+  30–40 m. `CAMPAGNA.buchi` non c'entra: toglie i campi, e lì torna il bosco.
+- Ora i posti naturali non passano piani. La forma espone `liberi` (`[x, z, r, cosa]` del blocco), che
+  `liberaVegetazione` (campagna3d.js) applica:
+  - le scatole delle collisioni, con 0,6 m di margine;
+  - la chioma della quercia (raggio dei rami + 1,5 m);
+  - l'acqua di stagno, sorgente e pozza della cascata ('tutto': anche niente erba, felci e ciottoli, tramite
+    `pos.liberaErba`), con l'argine dello stagno;
+  - il ripiano dello sperone e il cerchio d'erba calpestata della pietra incisa;
+  - lo spiazzo della radura: un cerchio di 8,5–10 m e tre lobi, che col suo anello di alberi a 12–14,5 m dà un bordo
+    irregolare.
+  Fuori dai `liberi` il sottobosco, l'erba e il bosco arrivano fino alla forma. `CAMPAGNA.buchi` resta: tiene i campi
+  lontani dalle forme.
+- Vale anche per le partite già salvate: la vegetazione si calcola a ogni Scena.
+Misure (Node, seme 570549, 157 posti di tutte le varianti, un blocco ciascuno, vegetazione del blocco):
+- tronchi dentro la sagoma di un posto (scatole delle collisioni): 0 prima e 0 dopo;
+- alberi entro 30 m dal centro, in media: 0,0 → 0,6 (molti posti stanno nei prati);
+- cascata (dentro il bosco del torrente): 23 alberi entro 30 m.
+Headless (85564,11765, forme di prova): parte, nessun errore; chiamate 115, triangoli 486 mila.

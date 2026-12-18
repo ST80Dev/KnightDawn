@@ -24,7 +24,7 @@ import { createDettagliAPezzi, liberaVegetazione, createPoderiAPezzi } from './c
 import { createVillaggioAPezzi, createMonasteroAPezzi, createEremoAPezzi, createMulinoAPezzi, createSosteAPezzi, TIPI_SOSTA, pianoDelSito } from './villaggio3d.js';
 import { createPassiAPezzi, luoghiDiPasso, pianoDelPasso, raggioPasso } from './passi3d.js';
 import { createRovinaAPezzi, createMisteroAPezzi } from './rovine3d.js';
-import { createNaturaleAPezzi, sitiDiProva, PIANO_NATURALI, aggiornaNaturali } from './naturali3d.js';
+import { createNaturaleAPezzi, sitiDiProva, aggiornaNaturali } from './naturali3d.js';
 import { approdiDelBlocco, creaApprodo } from './approdi3d.js';
 import { raggioSito, climaDelLuogo, ambienteDelLuogo } from '../mondo/siti.js';
 import { casateIniziali, casateDelGiuramento, legamiCasata, elencoNoti } from '../mondo/fazioni.js';
@@ -5864,8 +5864,8 @@ function* preparaMondo(desc) {
       ...(carta.siti || []).filter((s) => s.tipo === 'rovina' || s.tipo === 'abbandonato').map((s) => pianoDelSito(s, 0.45)),
       // Grotte e luoghi del fantastico: cerchio ancora più stretto, stanno dentro il paesaggio che li circonda.
       ...(carta.siti || []).filter((s) => s.tipo === 'grotta' || s.tipo === 'fantastico').map((s) => pianoDelSito(s, 0.4)),
-      // Posti naturali singolari: il cerchio della variante (naturali3d.js, PIANO_NATURALI).
-      ...(carta.siti || []).filter((s) => s.tipo === 'naturale').map((s) => pianoDelSito(s, PIANO_NATURALI[s.variante] ?? PIANO_NATURALI.altro)),
+      // Posti naturali singolari: nessun piano (la spianata dei terrapieni apriva radure di 30–48 m); il loro ingombro
+      // lo toglie dopo liberaVegetazione con i `liberi` della forma (naturali3d.js, INGOMBRO_NATURALI).
       ...[...luoghiDiPasso(carta), ...accampamentiAssedio()].map((l) => pianoDelPasso(l))], mare: true,
   }, MS_PEZZO);
   // Alberi dentro le mura di borghi e rocche e nei villaggi (vegetazione.js, ALBERI_MURA): latifoglie in più, stesse mesh.
