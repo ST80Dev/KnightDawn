@@ -2167,6 +2167,125 @@ export function percorsiFiumi(carta, x0, z0, x1, z1) {
 
 const _esito = { quota: 0, livello: NaN };
 
+// ─── Gradino delle cascate (scelta dell'utente, 17/12/2026: «gradino vero» nei torrenti) ───
+// I dati vengono da MONDO (siti.js): per ogni sito `naturale/cascata` il ciglio sull'asse del torrente, `dir` a valle, una
+// finestra di `tratto` m centrata sul ciglio con il pelo ai capi (`peloMonte`, `peloValle`) e la `pozza` a valle. Oggi
+// quella caduta (4,5–12,6 m su 30 m) è una rampa; qui si concentra in un salto al ciglio, solo dove c'è acqua:
+// - a valle (0 ≤ s ≤ tratto/2): il pelo scende piano a `peloValle` e il letto con lui (scavare non fa traboccare); attorno
+//   alla pozza il fondo scende ancora di `fondo` m (raggio `pozza`);
+// - a monte: il pelo sale verso `peloMonte`, e il letto con lui (la soglia di roccia), ma solo fin dove le sponde lo
+//   tengono (`sponda` m sotto la riva più bassa misurata a monte del ciglio); dove le sponde sono basse resta la rapida;
+// - al ciglio il pelo cade in `salto` m di strada.
+// Fuori dall'acqua il terreno non cambia. Mondi salvati senza `peloValle` (prima di questi dati): nessun gradino.
+export const GRADINO = { pozza: 4, fondo: 1.2, sponda: 0.5, salto: 0.4, lati: 30, cella: 512 };
+const _cascate = new WeakMap();
+const _esGradino = { quota: 0, livello: NaN };
+
+/** Cascate col gradino, indicizzate per celle di GRADINO.cella m (di nuovo se cambia il numero dei siti: durante la
+ *  generazione la quota si chiede anche prima che i luoghi naturali esistano). */
+function cascateDi(carta) {
+  const n = carta.siti?.length ?? 0, prima = _cascate.get(carta);
+  if (prima && prima.n === n) return prima.ind;
+  const ind = new Map();
+  const G = GRADINO;
+  for (const s of carta.siti ?? []) {
+    if (s.tipo !== 'naturale' || s.variante !== 'cascata' || !Array.isArray(s.ciglio) || !Array.isArray(s.dir)) continue;
+    if (!Number.isFinite(s.peloMonte) || !Number.isFinite(s.peloValle) || !(s.peloMonte > s.peloValle)) continue;
+    const l = Math.hypot(s.dir[0], s.dir[1]);
+    if (!(l > 0)) continue;
+    const c = { x: s.ciglio[0], z: s.ciglio[1], ux: s.dir[0] / l, uz: s.dir[1] / l, meta: (s.tratto ?? 30) / 2,
+      pm: s.peloMonte, pv: s.peloValle, px: s.pozza?.[0] ?? NaN, pz: s.pozza?.[1] ?? NaN, monte: NaN };
+    const r = c.meta + G.lati;
+    for (let gz = Math.floor((c.z - r) / G.cella); gz <= Math.floor((c.z + r) / G.cella); gz++) {
+      for (let gx = Math.floor((c.x - r) / G.cella); gx <= Math.floor((c.x + r) / G.cella); gx++) {
+        const k = gx * 100003 + gz;
+        if (!ind.has(k)) ind.set(k, []);
+        ind.get(k).push(c);
+      }
+    }
+  }
+  _cascate.set(carta, { n, ind });
+  return ind;
+}
+
+/** La cascata il cui tratto contiene il punto, con le coordinate s (lungo dir dal ciglio) e t (di lato), o null. */
+function cascataIn(carta, x, z) {
+  const ind = cascateDi(carta);
+  if (!ind.size) return null;
+  const lista = ind.get(Math.floor(x / GRADINO.cella) * 100003 + Math.floor(z / GRADINO.cella));
+  if (!lista) return null;
+  for (const c of lista) {
+    const dx = x - c.x, dz = z - c.z, s = dx * c.ux + dz * c.uz, t = -dx * c.uz + dz * c.ux;
+    if (s >= -c.meta && s <= c.meta && Math.abs(t) <= GRADINO.lati) return { c, s, t };
+  }
+  return null;
+}
+
+/** Pelo massimo a monte del ciglio: la riva più bassa (terreno all'asciutto ai lati del torrente) meno `sponda`. */
+function peloMonteTenuto(carta, c) {
+  if (!Number.isNaN(c.monte)) return c.monte;
+  const seme = derivaSeme(carta.seme, 101), e = _esGradino;
+  let riva = Infinity;
+  for (let s = -c.meta + 1; s <= 0; s += 2) {
+    const ax = c.x + c.ux * s, az = c.z + c.uz * s;
+    for (const lato of [-1, 1]) {
+      for (let t = 1; t <= GRADINO.lati; t += 1) {
+        const x = ax - c.uz * t * lato, z = az + c.ux * t * lato;
+        const h = scavaFiumi(carta, x, z, quotaMondo(carta, x, z, seme), e);
+        if (Number.isNaN(e.livello)) { riva = Math.min(riva, h); break; }
+      }
+    }
+  }
+  c.monte = Math.min(c.pm, riva - GRADINO.sponda);
+  return c.monte;
+}
+
+/** Pelo col gradino nel punto (s dal ciglio) dato il pelo di prima. */
+function peloGradino(carta, c, s, pelo) {
+  if (s >= 0) return Math.min(pelo, c.pv);
+  const su = Math.max(pelo, peloMonteTenuto(carta, c));
+  const f = Math.min(1, -s / GRADINO.salto);          // negli ultimi `salto` m prima del ciglio il pelo cade
+  return c.pv + (su - c.pv) * f;
+}
+
+/** Il pelo del nastro col gradino (tracciatiFiumi): uguale fuori dai tratti delle cascate. */
+export function peloCascata(carta, x, z, pelo) {
+  if (!carta.siti) return pelo;
+  const q = cascataIn(carta, x, z);
+  return q ? peloGradino(carta, q.c, q.s, pelo) : pelo;
+}
+
+/**
+ * Quote della cascata del sito per la sua forma (naturali3d.js, VEGETAZIONE): `labbro` (pelo al ciglio, sopra il salto),
+ * `pozza` (pelo della pozza), `salto` (m) e `fondo` (letto al centro della pozza). Null se il sito non ha il gradino
+ * (mondo salvato prima dei dati, pagina di prova).
+ */
+export function quoteCascata(carta, sito) {
+  if (!carta?.siti || !Array.isArray(sito?.ciglio)) return null;
+  const q = cascataIn(carta, sito.ciglio[0], sito.ciglio[1]);
+  if (!q) return null;
+  const c = q.c, e = _esGradino, x = c.x - c.ux * GRADINO.salto, z = c.z - c.uz * GRADINO.salto;
+  scavaFiumi(carta, x, z, quotaMondo(carta, x, z, derivaSeme(carta.seme, 101)), e);
+  const labbro = Number.isFinite(e.livello) ? peloGradino(carta, c, -GRADINO.salto, e.livello) : peloMonteTenuto(carta, c);
+  let fondo = NaN;
+  if (Number.isFinite(c.px)) { const ef = { quota: 0, livello: NaN }; fondo = quotaFinale(carta, c.px, c.pz, undefined, ef); }
+  return { labbro, pozza: c.pv, salto: labbro - c.pv, fondo };
+}
+
+/** Quota col gradino (solo in acqua, `esito.livello` finito): pelo e letto si spostano insieme; la pozza scende ancora. */
+function gradinoCascate(carta, x, z, h, esito) {
+  const q = cascataIn(carta, x, z);
+  if (!q) return h;
+  const { c, s } = q, prima = esito.livello, dopo = peloGradino(carta, c, s, prima);
+  esito.livello = dopo;
+  let letto = h + (dopo - prima);
+  if (s >= 0 && Number.isFinite(c.px)) {
+    const d = Math.hypot(x - c.px, z - c.pz) / GRADINO.pozza;
+    if (d < 1) letto -= GRADINO.fondo * (1 - d * d);
+  }
+  return letto;
+}
+
 /**
  * Quota (m) nel punto (x, z) del mondo con fiumi scavati, a partire dalla quota senza fiumi h0. Scrive in
  * `esito.livello` il pelo dell'acqua del fiume se il punto è nell'alveo (altrimenti NaN).
@@ -2846,7 +2965,8 @@ export function quotaFinale(carta, x, z, seedDettaglio = derivaSeme(carta.seme, 
 
 function quotaSenzaApprodi(carta, x, z, seedDettaglio, esito, pesi) {
   const h0 = quotaMondo(carta, x, z, seedDettaglio, pesi);
-  const h = scavaFiumi(carta, x, z, h0, esito);
+  const h1 = scavaFiumi(carta, x, z, h0, esito);
+  const h = Number.isNaN(esito.livello) || !carta.siti ? h1 : gradinoCascate(carta, x, z, h1, esito);
   esito.strada = 0; esito.guado = false;
   // Sui piani dei luoghi vince il terrapieno; fuori, la strada scava il suo ripiano anche nelle scarpate dei terrapieni
   // (prima la scarpata passava sopra la strada e verso la rocca restavano tratti a 30–45°, segnalato dall'utente). La
@@ -3197,6 +3317,7 @@ export function tracciatiFiumi(carta, cx, cz, half, dentro, raggio = Infinity, v
     };
     const tocca = [];
     const metti = (x, z, pelo, w, s = 0) => {
+      pelo = peloCascata(carta, x, z, pelo);   // gradino delle cascate
       const lago = livelloLago(carta, x, z);   // dentro un lago in quota il nastro non serve (resterebbe sotto la superficie)
       punti.push(lago >= pelo ? null : [x - cx, z - cz, pelo, w]);
       tocca.push(s !== 0);
@@ -3206,8 +3327,10 @@ export function tracciatiFiumi(carta, cx, cz, half, dentro, raggio = Infinity, v
       const cv = polilinea(carta, pronto, id);
       for (let i = j === 0 ? (cv.inizio ?? 0) : 1; i < cv.x.length; i++) {
         const x = cv.x[i], z = cv.z[i], pelo = cv.letto[i] + cv.prof[i], w = cv.w[i], s = scarto(x, z);
-        if (!Number.isNaN(px) && (s || ps)) {
-          const n = Math.ceil(Math.hypot(x - px, z - pz) / ALVEO_STRADE.passo);
+        // Nel tratto di una cascata punti ogni GRADINO.salto m: il salto al ciglio resta netto.
+        const cascata = carta.siti && !Number.isNaN(px) && (cascataIn(carta, x, z) || cascataIn(carta, px, pz));
+        if (!Number.isNaN(px) && (s || ps || cascata)) {
+          const n = Math.ceil(Math.hypot(x - px, z - pz) / (cascata ? GRADINO.salto : ALVEO_STRADE.passo));
           for (let k = 1; k < n; k++) {
             const f = k / n, qx = px + (x - px) * f, qz = pz + (z - pz) * f;
             const sq = scarto(qx, qz);
