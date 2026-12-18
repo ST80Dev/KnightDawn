@@ -5333,9 +5333,11 @@ chiamate), con la sagoma del casale vero (`sagomaCasale` di villaggio3d.js, CASE
 attorno a posti naturali e rovine (il commit era rimasto fuori dalla #676).
 `VERSIONE_GENERATORE` `+poderi-1`.
 Prima versione (densità 1,5 nel bosco, tutti i poderi nel kit delle soste): bosco 102 → 119 chiamate, CPU media 6,2 →
-8,4 ms, 1 % peggiori 10,7 → 71,3: oltre 1 ms, fermata. Seconda versione (seme 570549): 11.228 poderi (pianura 3,5–3,8/km²,
-collina 2,4, foresta 0,36), `carta.poderi` 180 kB, generazione +1,4 s in Node.
-MISURE_PODERI_2
+8,4 ms, 1 % peggiori 10,7 → 71,3: oltre 1 ms, fermata. Seconda versione (seme 570549, dopo #701): 10.931 poderi (pianura
+3,5–3,8/km², collina 2,4, foresta 0,35), `carta.poderi` 175 kB, generazione +1,2–2 s in Node. Percorso di prova main →
+ramo: bosco 106 → 106 chiamate, CPU media in pari (1 % 110 → 16 ms, scatto del main); borgo 207 → 205, in pari; fra i
+poderi (`centro=58000,87000`) 102 → 116 chiamate (i casali completi vicini), CPU media 6,0 → 8,6 ms, 1 % 10,8 → 79,2
+(uno scatto). In attesa di una scelta prima della PR.
 
 ## Dettagli della campagna (17/12/2026) — fatto, misurato, da provare
 
