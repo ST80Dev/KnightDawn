@@ -1206,7 +1206,7 @@ let personaVicina = null;                  // abitante a portata di «E: parla»
 // sessioni aggiungono qui la loro voce invece di un proprio keydown (persona vicina in testa, cavallo in fondo).
 const AZIONI_TASTO = [
   { nome: 'parla', pronta: () => personaVicina,
-    esegui: () => (personaVicina.mercato && _haMercato() ? parlaAlMercato(personaVicina) : apriCronista({ nome: personaVicina.nome,
+    esegui: () => (personaVicina.tappa ? parlaAllaTappa(personaVicina) : personaVicina.mercato && _haMercato() ? parlaAlMercato(personaVicina) : apriCronista({ nome: personaVicina.nome,
       riga: personaVicina.viaggio ? rigaDelViandante(personaVicina) ?? parlaPerStrada(personaVicina)
         : rigaDelPassante(personaVicina) ?? vocePersona(personaVicina) ?? personaVicina.riga ?? abitanti.riga(personaVicina) })) },
   { nome: 'porta', pronta: () => portaVicina, esegui: () => apriCronista(portaVicina, portaLuogo) },
@@ -1256,7 +1256,7 @@ function cercaPortaVicina() {
     return;
   }
   const st = knight.stato, dx0 = Math.sin(st.direzione), dz0 = Math.cos(st.direzione);
-  personaVicina = abitanti?.personaVicina(st.x, st.z, st.direzione) ?? null;
+  personaVicina = figureTappe?.personaVicina(st.x, st.z, st.direzione) ?? abitanti?.personaVicina(st.x, st.z, st.direzione) ?? null;
   // Viandanti sulle strade (carri3d.js): portano già il nome e la riga
   if (!personaVicina && carri && scenaAttuale?.tipo === 'mondo') personaVicina = carri.personaVicina(st.x, st.z, st.direzione);
   let migliore = PORTA.distanza;
@@ -3205,12 +3205,51 @@ function personeImportanti() {
   if (incarichiAttivi() || _importanti.prova) passanteCheSa();
   const vale = _importanti.prova ? (p) => !!PORTA_DI_RUOLO[p.ruolo] || p === _passante.p : incarichiAttivi() ? importanza : () => false;
   const nuove = abitanti ? abitanti.segnaImportanti(vale, knight.stato) : [];
+  aggiornaFigureTappe();
+  if (figureTappe) nuove.push(...figureTappe.segnaImportanti(() => true, knight.stato));
   // I viandanti sulle strade: il saluto una volta, quando il viandante che sa è vicino.
   for (const v of viandantiImportanti()) if (!_viandante.salutato && carri.gesto(v.id, 'cenno')) { _viandante.salutato = true; nuove.push(v); }
   if (nuove.length && ora - _importanti.riga > IMPORTANTI.riga) {
     _importanti.riga = ora;
     messaggio(RIGHE_OSSERVA[Math.floor(Math.random() * RIGHE_OSSERVA.length)], 4000);
   }
+}
+// La persona della tappa (decisione dell'utente, 18/12/2026): alla meta di alcune tappe c'è qualcuno che aspetta
+// (Incarichi, tappa.persona). Nella Scena, entro Incarichi.PERSONA_VICINO m dalla meta, la persona compare vicino al
+// centro del sito, si fa notare come le altre persone importanti (abitanti3d.js: si volta, saluta, viene incontro) e
+// la tappa si apre parlandole (E). Un gruppo di abitanti a parte (creaAbitanti), rifatto quando cambia chi c'è.
+const FIGURE_TAPPE = { scarto: 6, raggio: 0.4 };   // m dal centro del sito verso il cavaliere, al più `raggio` del sito
+let figureTappe = null, _figureChiave = '';
+/** Una volta al secondo: le persone delle tappe vicine (le crea o le toglie quando cambiano). */
+function aggiornaFigureTappe() {
+  const pos = posCavaliere();
+  const lista = incarichiAttivi() && pos && scenaAttuale?.tipo === 'mondo' ? Incarichi.personeTappe(pos) : [];
+  const chiave = lista.length ? `${scenaAttuale.cx},${scenaAttuale.cz}|${lista.map((f) => f.chiave).join(';')}` : '';
+  if (chiave === _figureChiave) return;
+  _figureChiave = chiave;
+  if (figureTappe) { scene.remove(figureTappe.object); libera(figureTappe.object); figureTappe = null; }
+  if (!lista.length) return;
+  const persone = lista.map((f) => {
+    // Il posto: dal centro del sito verso il cavaliere, qualche metro (non dentro la casa, non nell'acqua della fonte).
+    const dx = pos.x - f.x, dz = pos.z - f.z, d = Math.hypot(dx, dz) || 1;
+    const scarto = Math.min(FIGURE_TAPPE.scarto + (f.raggio || 0) * FIGURE_TAPPE.raggio, d);
+    const lx = f.x + dx / d * scarto - scenaAttuale.cx, lz = f.z + dz / d * scarto - scenaAttuale.cz;
+    return { ruolo: f.persona.ruolo, nome: f.persona.nome, veste: f.persona.veste, x: lx, z: lz, dir: Math.atan2(dx, dz), notturno: true };
+  });
+  const P = PERSONE_CAPSULE ? null : creaPersone();
+  figureTappe = creaAbitanti({ rocche: [{ persone }], quota: (x, z) => suolo.getHeight(x, z), seme: carta.seme, creaPersona: P?.creaPersona });
+  const comune = P?.finisci();
+  if (comune) figureTappe.object.add(comune);
+  figureTappe.persone.forEach((p, i) => { p.tappa = lista[i]; p.comportamento = p.comportamento === 'segue' ? 'incontro' : p.comportamento; });
+  scene.add(figureTappe.object);
+}
+/** Parlando alla persona della tappa: la tappa si apre (come arrivando, per le tappe senza persona). */
+function parlaAllaTappa(p) {
+  const { ist, tid } = p.tappa;
+  if (!Incarichi.attivi.includes(ist) || !Incarichi.tappeAttive(ist).includes(tid)) { _figureChiave = '#'; return; }
+  ist.dentro[tid] = true;
+  mostraTappa(ist, tid);
+  _figureChiave = '#';                                // dopo la carta si rifà l'elenco (la tappa può essere fatta)
 }
 /** Il sito più vicino a `da` (predefinito: il borgo di partenza) fra i tipi dati (Incarichi.sitoVicino). */
 function trovaSito(tipi, entro = null, da = null, filtro = null) {
@@ -3401,7 +3440,7 @@ function controllaIncarichi() {
   controllaScorte(ctx);
   if (cronista || percorso || sella.passaggio) return;
   const carriQui = carri ? carri.vicini(knight.stato.x, knight.stato.z, SCORTA.cerca) : [];   // tappaQui sceglie per `entro`
-  const t = Incarichi.tappaQui({ x, z, neiLuoghi: vicinoAiLuoghi(x, z), carri: carriQui, fiume: (mete) => guadoQui(mete) });
+  const t = Incarichi.tappaQui({ x, z, neiLuoghi: vicinoAiLuoghi(x, z), carri: carriQui, fiume: (mete) => guadoQui(mete), persone: true });
   if (t) { mostraTappa(t.ist, t.tid); return; }
   avvisaArrivo(x, z);
 }
@@ -6545,6 +6584,14 @@ async function init() {
       return { qui: qui?.id ?? null, p: _passante.p, d: _passante.voce?.d?.id ?? null, l: _passante.voce?.l?.id ?? null };
     },
     rigaDelPassante: (p) => rigaDelPassante(p),
+    /** Persona della tappa (prove): accetta l'incarico `id` qui, senza offerta. → { ist, mete: [{ tid, x, z }] } (mondo). */
+    provaIncarico: (id) => {
+      const pos = posCavaliere(), luogo = (pos && luogoQui(pos.x, pos.z)) ?? luogoInfo(partenzaLuogo());
+      const ist = Incarichi._istanza(Incarichi.def(id), ctxIncarichi(luogo), luogo);
+      if (ist) _figureChiave = '#';
+      return ist && { ist, mete: Incarichi.tappeAttive(ist).map((tid) => ({ tid, ...Incarichi.metaDi(ist, tid) })) };
+    },
+    get figureTappe() { return figureTappe; },
     get viandante() { return { ..._viandante, voce: _viandante.voce ? `${_viandante.voce.d.id}@${_viandante.voce.l.id}` : null }; },
     rigaDelViandante: (pv) => rigaDelViandante(pv),
   };
@@ -8118,7 +8165,8 @@ function frame(now) {
     if (cavallo && !inPausa && !cronista && !Knight.inSella && !sella.passaggio) cavallo.update(dt, percorso ? null : knight.stato);
     avvisoCavallo();
     if (abitanti && !inPausa && !cronista && !percorso) abitanti.update(dt, knight.stato, 1 - _luceGiorno);
-    if ((abitanti || carri) && !inPausa && !cronista && !percorso) personeImportanti();
+    if (figureTappe && !inPausa && !cronista && !percorso) figureTappe.update(dt, knight.stato, 1 - _luceGiorno);
+    if (!inPausa && !cronista && !percorso && knight) personeImportanti();
     if (!inPausa && !cronista) compagni3d.aggiorna(dt, { cavaliere: knight?.stato ?? null, membri: membriInScena(),   // G5
       visibile: inStoria() && !Calendar.inVeglia && !Knight.inSella && !sella.passaggio && scenaAttuale?.tipo === 'mondo' });
     if (carri && scenaAttuale?.tipo === 'mondo') {

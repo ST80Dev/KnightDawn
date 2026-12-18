@@ -52,6 +52,8 @@ const testo = (t, ctx) => (typeof t === 'function' ? t(ctx) : t);
 const TIPI_SITO = ['villaggio', 'ovile', 'mulino', 'eremo', 'rovina', 'grotta', 'ospizio', 'sentinella', 'abbandonato', 'fantastico',
   'accampamento', 'capanna', 'naturale'];
 const ORE = [undefined, 'giorno', 'mezzogiorno', 'sera', 'notte'];
+const RUOLI_PERSONA = ['oste', 'fabbro', 'stalliere', 'guaritore', 'chierico', 'maestroArmi', 'armaiolo', 'mercante', 'guardia',
+  'popolano', 'popolana', 'bambino', 'contadino', 'frate', 'soldato', 'brigante'];
 const FINI = new Set(['riuscito', 'fallito']);
 // Tipi dei fatti del mondo che si muove (docs/NEWS_SYSTEM.md).
 const TIPI_FATTO = ['guerra.dichiarata', 'guerra.finita', 'scaramuccia', 'razzia', 'assedio.iniziato', 'assedio.finito', 'borgo.preso',
@@ -288,6 +290,9 @@ function struttura(def) {
     }
     if (dove.porta && !Incarichi.RUOLI_PORTA.includes(dove.porta)) err(id, `tappa ${tid}: porta sconosciuta «${dove.porta}»`);
     if (dove.sito && (!Array.isArray(dove.sito) || dove.sito.some(x => !TIPI_SITO.includes(x)))) err(id, `tappa ${tid}: tipo di sito sconosciuto`);
+    // persona: chi aspetta alla meta (main.js la fa comparire; ruoli dei modelli di persone3d / abitanti3d NOMI_RUOLI).
+    if (t.persona && (!dove.sito || !RUOLI_PERSONA.includes(t.persona.ruolo) || typeof t.persona.nome !== 'string' || !t.persona.nome))
+      err(id, `tappa ${tid}: persona malformata (serve dove.sito, un ruolo noto e un nome)`);
     // variante: solo coi posti naturali, e fra le varianti di Naturali (compreso il masso erratico).
     if (dove.variante && (!dove.sito?.includes('naturale') || dove.variante.some(v => !G('Naturali').di(v)))) err(id, `tappa ${tid}: variante sconosciuta`);
     if (dove.sito && !(dove.max || dove.entro)) err(id, `tappa ${tid}: un sito senza «entro» né «max» può finire lontanissimo`);
