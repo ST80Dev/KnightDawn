@@ -41,7 +41,7 @@ import { creaDiario } from './diario.js';
 import { creaMinimappa } from './minimappa.js';
 import { creaViaggio, creaCammino } from './viaggio.js';
 import { meteDellaCarta, nomeCapo, vistaDallAltura, raggioVista, componenteViaggio, VISTA, preparaVie } from '../mondo/viaggio.js';
-import { creaOrizzonteAPezzi } from './orizzonte.js';
+import { creaOrizzonteAPezzi, raggioTessere } from './orizzonte.js';
 import { creaAcqueScena, creaPonti, suoloStrade, ritagliaStradeNeiPaesi, materialeAcqua, aggiornaAcqua } from './acqua.js';
 import { vicinoAlBordo, trasla } from './blocchi.js';
 import { generaCartaAsincrona, verificaSemi, firmaMondo, tieniMondi, fileColMondo, eFileColMondo, leggiFileColMondo }
@@ -5815,7 +5815,7 @@ const daLiberare = [];                    // oggetti del blocco vecchio da liber
 function* preparaMondo(desc) {
   const cx = centroBlocco(desc.cx), cz = centroBlocco(desc.cz);
   // Modalità reale: prima le tessere del dettaglio attorno al blocco (caricaScena le ha già aspettate).
-  const tessere = attesaTessere(carta, cx, cz);
+  const tessere = attesaTessere(carta, cx, cz, raggioTessere(carta));
   if (tessere) yield tessere;
   const { meta, heights, acqua: dati } = yield* generaScenaAPezzi(carta, cx, cz);
   const ter = yield* createTerrainAPezzi(meta, heights, false, coloreMondo(carta, Calendar.stagione));
@@ -6099,7 +6099,7 @@ async function caricaScena(desc) {
   togliScenaAttuale(true);
   scostamento = { x: 0, z: 0 };
   if (desc.tipo === 'mondo') {
-    await attesaTessere(carta, centroBlocco(desc.cx), centroBlocco(desc.cz));
+    await attesaTessere(carta, centroBlocco(desc.cx), centroBlocco(desc.cz), raggioTessere(carta));
     applicaMondo(completa(preparaMondo(desc)));
     return;
   }

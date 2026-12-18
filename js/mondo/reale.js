@@ -266,7 +266,7 @@ export function attesaTessere(carta, x, z, raggio = 2500, opzioni = {}) {
 
 // Tessere tenute in memoria al più (Dolomiti a 15,625 m: ~1 MB l'una; senza tetto un lungo viaggio le accumulava tutte).
 // Oltre il tetto si liberano le più lontane dal punto chiesto: tornano a scaricarsi se servono (cache del browser).
-export const TESSERE_MAX = 24;
+export const TESSERE_MAX = 48;   // 25 servono all'orizzonte fine fino a 12,5 km (js/3d/orizzonte.js), il resto per viaggiare
 function liberaLontane(T, x, z) {
   const L = T.k * T.passo, caricate = [];
   for (let i = 0; i < T.griglie.length; i++) if (T.griglie[i]) caricate.push(i);
