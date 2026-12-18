@@ -6405,6 +6405,29 @@ versanti era lo stesso lungo tutto il corso. Ombreggiatura delle pareti (triango
   ok su 3 semi (79190: il KO dei crinali c'è già in main). Generazione di un blocco in gola +10–20 % (98–126 ms).
 - Non fatto: anse più strette nelle gole (il corso in gola segue la valle del rilievo fine; cambiarlo sposterebbe le valli).
 
+## ACQUE: laghi fino alla sella, emissari che escono dal lago (18/12/2026) — fatto, da provare
+
+Segnalato dall'utente (seme 570549, 71040,69489): «la cascata finisce in un lago chiuso su tutti i lati; il fiume ricompare
+più in basso, oltre un dosso» e «il lago è innaturalmente piccolo rispetto alla conca se non trova un emissario». Scelta
+dell'utente: il lago sale fino alla sella (B) e l'emissario incide la soglia (A); solo per i mondi nuovi.
+- **Causa.** I laghi di sbarramento stavano fino a `breccia` (6 m) sotto lo sfioro. Nella Scena l'emissario parte dalla riva
+  come una sorgente: `inizioSorgente` taglia asciutto il primo tratto (fino a 1,5 km) finché il terreno sta oltre `secco`
+  (4 m) sopra il letto, e sulla soglia di un lago è sempre così; `puntiFissi` e `lettoMonotono` facevano partire il letto dal
+  fondo vicino alla riva, metri sotto lo specchio. Il lago verificato (71344,69719, livello 599,5): nessuna acqua per 230 m,
+  dosso fino a 14 m sopra il lago.
+- **A — emissario dal lago** (`scena.js`): `lagoAlCapo` (lago nel punto o entro `SORGENTI.lago` m) riconosce il capo di un
+  emissario; `inizioSorgente` non lo taglia, il punto fisso di partenza sta al pelo del lago e `emissarioDaLago` porta al pelo
+  del lago il letto grezzo dei punti dentro il lago: `lettoMonotono` (che non risale) tiene il letto a quella quota
+  attraverso la soglia, che il fiume incide (forma delle GOLE).
+- **B — lago fino alla sella** (`SBARRAMENTI`): `breccia` 6 → 0,5 m; le soglie di profondità salgono degli stessi 5,5 m
+  (`bassa` 10,5, `minima` 8,5, `lago` 14,5, `palude` 6), così le conche che diventano laghi o paludi restano le stesse e cambia
+  quanto si riempiono. Sulla Carta niente palude sopra 300 m (`paludiSullaCarta`, come `VARIETA.paludeQuota`).
+- **Misure** (Node, laghi di sbarramento; «emissario che non parte dal lago»: nessun nastro entro 60 m dalla riva al pelo del
+  lago): semi 570549/1/2/3 prima 77/107/84/164 su 96/134/115/196 laghi, dopo 2/16/12/27 su 110/147/124/206 (i rimasti sono in
+  buona parte laghi grandi con l'emissario oltre i 60 m). Area dei laghi +35–50 %, laghi +10–15 %, paludi come prima
+  (99–108 → 102–129). Verifiche del mondo su 570549, 1, 5: tutte ok (il KO «paludi sopra 300 m» del seme 1, già in `main`,
+  sparisce). `verifica_vie`: 27 prove, nessun errore. `VERSIONE_GENERATORE`: `+laghi-sella-1`.
+
 ## ACQUE: gradino vero delle cascate (18/12/2026) — fatto, da provare
 
 Scelta dell'utente (via cardine): nei torrenti la cascata è un salto vero, non una rampa. MONDO salva nel sito
