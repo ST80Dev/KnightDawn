@@ -1207,7 +1207,8 @@ let personaVicina = null;                  // abitante a portata di «E: parla»
 const AZIONI_TASTO = [
   { nome: 'parla', pronta: () => personaVicina,
     esegui: () => (personaVicina.mercato && _haMercato() ? parlaAlMercato(personaVicina) : apriCronista({ nome: personaVicina.nome,
-      riga: personaVicina.viaggio ? parlaPerStrada(personaVicina) : vocePersona(personaVicina) ?? personaVicina.riga ?? abitanti.riga(personaVicina) })) },
+      riga: personaVicina.viaggio ? parlaPerStrada(personaVicina)
+        : rigaDelPassante(personaVicina) ?? vocePersona(personaVicina) ?? personaVicina.riga ?? abitanti.riga(personaVicina) })) },
   { nome: 'porta', pronta: () => portaVicina, esegui: () => apriCronista(portaVicina, portaLuogo) },
   { nome: 'imbarca', pronta: () => approdoVicino, esegui: () => imbarcati(approdoVicino) },
   { nome: 'covo', pronta: () => covoVicino, esegui: () => seguito3d.apriCovo(covoVicino) },   // G5: rovine, abbandonati, grotte
@@ -3097,8 +3098,60 @@ const RIGHE_OSSERVA = ['Qualcuno ti osserva.', 'Ti senti addosso uno sguardo.', 
   'Una persona ti guarda con attenzione.'];
 const IMPORTANTI = { ogni: 1000, riga: 60000 };
 let _importanti = { t: -Infinity, riga: -Infinity, luoghi: new Map() };
+// Passanti importanti (cardine, 17/12/2026): in un borgo o villaggio uno dei passanti che camminano sa di un lavoro offerto
+// in un luogo vicino (entro VOCI_PASSANTI.entro m) che il cavaliere non ha ancora sentito: si fa notare come gli altri e,
+// parlandoci, lo racconta (la voce dell'incarico, poi annunciata: non si ripete arrivando là). Uno per luogo e giorno.
+const VOCI_PASSANTI = { entro: 8000, luoghi: 6, ruoli: ['popolano', 'popolana', 'contadino'] };
+let _passante = { chiave: null, voce: null, p: null };
+const _passantiSentiti = new Set();                // «luogo|giorno»: in quel luogo il passante ha già parlato oggi
+/** Il lavoro offerto vicino a `qui` di cui un passante può sapere: { d, l } o null (una volta per luogo e giorno). */
+function voceDaPassante(qui) {
+  // Le offerte cambiano con l'ora, la fase (investitura) e gli incarichi presi: si rifà quando cambia una di queste.
+  const k = `${qui.id}|${giornoDiGioco()}|${Calendar.indiceNelGiorno()}|${Calendar.inVeglia}|${Incarichi.attivi.length}`;
+  if (_passante.chiave === k) return _passante.voce;
+  const vicini = [...(carta.luoghi ?? []).map((l) => luogoInfo(l)),
+    ...(carta.siti ?? []).filter((s) => s.tipo === 'villaggio').map((s) => luogoInfo({ sito: s }))]
+    .filter((l) => l && l.id !== qui.id && Math.hypot(l.x - qui.x, l.z - qui.z) < VOCI_PASSANTI.entro)
+    .sort((a, b) => Math.hypot(a.x - qui.x, a.z - qui.z) - Math.hypot(b.x - qui.x, b.z - qui.z)).slice(0, VOCI_PASSANTI.luoghi);
+  let voce = null;
+  for (const l of vicini) {
+    const ctx = ctxIncarichi(l);
+    const d = Object.values(Incarichi.catalogo).find((d) => !d.arco && d.offerta?.voce && !Incarichi.annunciati.includes(`${d.id}@${l.id}`)
+      && Incarichi.offribile(d, ctx));
+    if (d) { voce = { d, l }; break; }
+  }
+  _passante = { chiave: k, voce, p: voce && _passante.voce?.d === voce.d && _passante.voce?.l?.id === voce.l.id ? _passante.p : null };
+  return voce;
+}
+/** Chi, fra i passanti di questo luogo, sa del lavoro (scelto dal giorno e dal luogo); o null. */
+function passanteCheSa() {
+  if (!abitanti || !scenaAttuale || !knight) return null;
+  const qui = luogoQui(scenaAttuale.cx + knight.stato.x, scenaAttuale.cz + knight.stato.z);
+  if (!qui || _passantiSentiti.has(`${qui.id}|${giornoDiGioco()}`) || !voceDaPassante(qui)) { if (qui) _passante.p = null; return null; }
+  if (_passante.p && abitanti.persone.includes(_passante.p)) return _passante.p;
+  const cand = abitanti.persone.filter((p) => !p.fisso && VOCI_PASSANTI.ruoli.includes(p.ruolo)
+    && Math.hypot(scenaAttuale.cx + p.x - qui.x, scenaAttuale.cz + p.z - qui.z) < Combat.INCONTRI.borgo);
+  if (!cand.length) return null;
+  let h = 0; for (const c of `${qui.id}|${giornoDiGioco()}`) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  _passante.p = cand[h % cand.length];
+  return _passante.p;
+}
+/** Parlando al passante che sa: la voce del lavoro, poi annunciata (non si ripete). → testo o null. */
+function rigaDelPassante(p) {
+  if (!incarichiAttivi() || !p || p !== _passante.p || !_passante.voce) return null;
+  const { d, l } = _passante.voce, nome = nomeDiLuogoNotizie(l.id);
+  const testo = voceIncarico(d, valoriVoci(l.x, l.z));
+  if (!Incarichi.annunciati.includes(`${d.id}@${l.id}`)) Incarichi.annunciati.push(`${d.id}@${l.id}`);
+  annotaNotizia({ tipo: 'voce', tag: 'incarico.' + d.id, chi: p.nome, fonte: 'per strada', testo: nome ? `A ${nome}: ${testo}` : testo });
+  const qui = luogoQui(scenaAttuale.cx + p.x, scenaAttuale.cz + p.z);
+  if (qui) _passantiSentiti.add(`${qui.id}|${giornoDiGioco()}`);
+  _passante = { chiave: null, voce: null, p: null };
+  _importanti.t = -Infinity;
+  return `«${nome ? `Vengo da ${nome}. ` : ''}${testo.replace(/^«|»$/g, '')}»`;
+}
 /** La persona `p` (abitanti3d) ha a che fare con un incarico: una tappa alla sua porta, o un lavoro da offrire. */
 function importanza(p) {
+  if (!p.fisso) return p === _passante.p && !!_passante.voce;
   const porta = p.voce === 'mugnaio' ? 'mulino' : PORTA_DI_RUOLO[p.ruolo];
   if (!porta || !scenaAttuale) return false;
   const luogo = luogoQui(scenaAttuale.cx + p.x, scenaAttuale.cz + p.z);
@@ -3114,7 +3167,8 @@ function personeImportanti() {
   if (ora - _importanti.t < IMPORTANTI.ogni) return;
   _importanti.t = ora; _importanti.luoghi = new Map();
   // kd.provaImportanti(true): per le prove dalla console, tutti quelli che stanno a una porta.
-  const vale = _importanti.prova ? (p) => !!PORTA_DI_RUOLO[p.ruolo] : incarichiAttivi() ? importanza : () => false;
+  if (incarichiAttivi() || _importanti.prova) passanteCheSa();
+  const vale = _importanti.prova ? (p) => !!PORTA_DI_RUOLO[p.ruolo] || p === _passante.p : incarichiAttivi() ? importanza : () => false;
   const nuove = abitanti.segnaImportanti(vale, knight.stato);
   if (nuove.length && ora - _importanti.riga > IMPORTANTI.riga) {
     _importanti.riga = ora;
@@ -6442,6 +6496,12 @@ async function init() {
     indicazioni: () => ({ cercare: meteDaCercare().map(({ mc }) => mc.nome), segnate: meteIncarichiMappa() }),
     /** Persone importanti (prove): kd.provaImportanti(true) le fa tutte importanti, chi sta a una porta. */
     provaImportanti: (si = true) => { _importanti.prova = si; _importanti.t = -Infinity; },
+    /** Il passante che sa di un lavoro vicino, e il lavoro: { p, d, l } (o null). */
+    get passante() {
+      const qui = scenaAttuale && knight ? luogoQui(scenaAttuale.cx + knight.stato.x, scenaAttuale.cz + knight.stato.z) : null;
+      return { qui: qui?.id ?? null, p: _passante.p, d: _passante.voce?.d?.id ?? null, l: _passante.voce?.l?.id ?? null };
+    },
+    rigaDelPassante: (p) => rigaDelPassante(p),
   };
 
   creaLegenda();

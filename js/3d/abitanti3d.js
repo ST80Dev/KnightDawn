@@ -339,6 +339,12 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
       const vicino = !cav || Math.hypot(cav.x - p.x, cav.z - p.z) < ABITANTI.lontano;
       o.visible = vicino && (!notte || p.notturno);
       if (!o.visible) continue;
+      // Persone importanti (anche chi cammina per le vie: lascia il suo giro e ci torna dopo).
+      if (p.importante && cav && Math.hypot(cav.x - p.x, cav.z - p.z) < ABITANTI.importante.vicino || p.casa && p.via) {
+        notaCavaliere(p, cav, dt);
+        p.modello.update(dt, p.stato);
+        continue;
+      }
       if (!p.fisso) {
         p.stato.modo = 'fermo'; p.stato.velocita = 0;
         if (p.sosta > 0) p.sosta -= dt;
@@ -380,8 +386,6 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
         }
         o.position.set(p.x, quota(p.x, p.z), p.z);
         o.rotation.y = p.dir;
-      } else if (p.importante && cav && Math.hypot(cav.x - p.x, cav.z - p.z) < ABITANTI.importante.vicino || p.casa && p.via) {
-        notaCavaliere(p, cav, dt);                                            // persone importanti (e il ritorno al posto)
       } else if (cav && Math.hypot(cav.x - p.x, cav.z - p.z) < 6) {       // chi sta fermo si volta verso chi arriva
         const voluto = Math.atan2(cav.x - p.x, cav.z - p.z);
         let dd = voluto - p.dir; dd = Math.atan2(Math.sin(dd), Math.cos(dd));
@@ -399,7 +403,9 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
    */
   function notaCavaliere(p, cav, dt) {
     const I = ABITANTI.importante, o = p.modello.object;
-    p.casa ??= { x: p.x, z: p.z, dir: p.dir };
+    // Il posto: per chi sta fermo il suo; per chi cammina il punto dove ha lasciato il giro (lo riprende da lì).
+    if (!p.casa || (!p.fisso && !p.via && !p.notando)) p.casa = { x: p.x, z: p.z, dir: p.dir };
+    p.notando = true;
     const vicino = p.importante && cav && Math.hypot(cav.x - p.x, cav.z - p.z) < I.vicino;
     let tx = p.x, tz = p.z;
     if (vicino) {
@@ -425,6 +431,7 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
       }
     }
     p.via = !vicino && Math.hypot(p.x - p.casa.x, p.z - p.casa.z) > 0.25;
+    if (!vicino && !p.via) p.notando = false;
     let dd = voluto - p.dir; dd = Math.atan2(Math.sin(dd), Math.cos(dd));
     p.dir += dd * Math.min(1, dt * (p.comportamento === 'cenno' && vicino ? 4 : 2.5));
     o.rotation.y = p.dir;
@@ -437,7 +444,7 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
   function segnaImportanti(vale, cav) {
     const nuove = [];
     for (const p of persone) {
-      p.importante = p.fisso && p.modello.object.visible && !!vale(p);
+      p.importante = p.modello.object.visible && !!vale(p);
       const dentro = p.importante && cav && Math.hypot(cav.x - p.x, cav.z - p.z) < ABITANTI.importante.vicino;
       if (dentro && !p.notato) nuove.push(p);
       p.notato = !!dentro;
