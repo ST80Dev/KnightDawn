@@ -36,8 +36,8 @@ const COL = {
 const PENDENZA_BOSCO = [13, 24];
 const PENDENZA_ROCCIA = [30, 40];
 // Terra nuda e sassosa sui pendii del prato (materialeSuolo): da `da`° a chiazze, piena da `a`°; colori lineari della terra
-// (scura, chiara) e dei sassi.
-const PENDII_NUDI = { da: 16, a: 30, terra: [['0.160', '0.120', '0.085'], ['0.260', '0.210', '0.150']], sassi: ['0.360', '0.340', '0.300'] };
+// (scura, chiara) e dei sassi. Prima 16–30: i pendii ripidi sotto i 2000 m sembravano tutti di pietra (utente, 18/12/2026).
+const PENDII_NUDI = { da: 20, a: 40, terra: [['0.160', '0.120', '0.085'], ['0.260', '0.210', '0.150']], sassi: ['0.360', '0.340', '0.300'] };
 const VARIAZIONE_FACCIA = 0.05;   // ± luminosità casuale per faccia (look low-poly)
 const RIGHE_PEZZO = 8;            // righe di vertici per pezzo di createTerrainAPezzi (M7, passo 9)
 const PROFONDITA_BORDO = 25;      // m sotto la quota minima a cui scendono i lati del blocco
