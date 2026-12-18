@@ -3397,6 +3397,14 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
   invece che di colpo. Trotto più lento a parità di velocità: ciclo 2,6–3,7 m (a 8 m/s 2,3 passi al secondo, prima
   ~3). Galoppo a falcate più lunghe: ciclo 4,6–7,2 m (a 18 m/s 2,5 al secondo, prima ~3,5), zoccolo più alto,
   escursione a terra fino a 1,4 m (gomito e grassella scorrono fino a ±0,28 m).
+- **Passo e trotto in sella rivisti (18/12, richiesta dell'utente)**: passo 2,4 → 2,8 m/s, trotto 8 → 9 (galoppo
+  invariato, anche nell'animazione). Falcata = appoggio × ciclo alla velocità di sella, così lo zoccolo a terra resta
+  fermo: passo ciclo fino a 2,0 m, appoggio 0,6, falcata 1,2; trotto ciclo 2,6–4,0 m, appoggio 0,3 (sospensione: tutti
+  e quattro staccati due volte per ciclo), zoccoli che si staccano di scatto, corpo più basso a metà appoggio e più alto
+  nella sospensione (±3,5 cm). Al passo e al trotto i posteriori appoggiano 10 cm più sotto il ventre e il corpo si
+  abbassa più in fretta dove la gamba non arriva. Galoppo → trotto sotto 9,6 m/s. Misura in Node (terreno piano):
+  velocità dello zoccolo a terra prima 0,46 (passo) e 1,46 m/s (trotto), ora ~0 (90° percentile 0,04 e 0,07);
+  trotto con tutti gli zoccoli staccati il 40 % del tempo (prima 11 %). Il galoppo scivola ancora (~6 m/s): non toccato.
   Testa (stessa richiesta): muso più tozzo (largo ~0,16 m invece di 0,13, più corto in punta e arrotondato) e raccordo
   con il collo più tondo: il collo non si assottiglia più in cima ma finisce largo dentro la testa, cranio e ganasce
   partono più indietro e si sovrappongono al collo, e un'ellissoide di «gola» riempie l'angolo sotto la nuca. Narici,
