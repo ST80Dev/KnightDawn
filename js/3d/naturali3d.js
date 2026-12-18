@@ -48,7 +48,7 @@ export const NATURALI = {
   sperone: { lungo: [7, 10], largo: [3.6, 4.8], china: 0.03, sotto: [3, 5] },
   // Pietra incisa (testi di MISSIONI): lastra ritta alta quanto un uomo, sola nell'erba; segni generici (cerchi, linee,
   // coppelle) e una mano aperta incisa ben visibile (`mano`: altezza in m, al centro della faccia).
-  incisa: { alta: [1.85, 2.1], larga: [0.85, 1.05], spessa: [0.3, 0.4], inclina: [0.03, 0.09], mano: 0.44 },
+  incisa: { alta: [1.85, 2.1], larga: [0.85, 1.05], spessa: [0.3, 0.4], inclina: [0.03, 0.09], mano: 0.44, calpesto: [1.9, 2.4] },
   // Tana (testi di MISSIONI: ci vive un lupo): una scarpata di terra erbosa (`largo`, `alto`, `fondo` m) con l'imbocco
   // scuro sotto le radici (`buca`: raggio), terra smossa con impronte e ossa davanti, un tronco caduto di fianco.
   tana: { largo: [5, 6.5], alto: [1.7, 2.2], fondo: [4.5, 5.5], buca: [0.5, 0.6], lungo: [4.5, 6], fusto: [0.32, 0.42], ossa: [6, 9] },
@@ -72,7 +72,7 @@ export const NATURALI = {
   alveare: { alto: [6, 8.5], raggio: [0.85, 1.15], api: 26 },
   colori: {
     corteccia: lin('#4a3f33'), cortecciaScura: lin('#2e261f'), chioma: [lin('#2f4b1e'), lin('#3d5a24'), lin('#294419')],
-    granito: lin('#a49c90'), menhir: lin('#8d887d'), lichene: lin('#a59a5a'), muschio: lin('#4f5f2a'),
+    granito: lin('#a49c90'), menhir: lin('#cbc3b0'), licheneChiaro: lin('#d2a64a'), calpesto: lin('#a08d62'), lichene: lin('#a59a5a'), muschio: lin('#4f5f2a'),
     segno: lin('#2a2622'), buio: [0.012, 0.01, 0.009], terra: lin('#5a4630'), terraScura: lin('#3b2c1e'),
     osso: lin('#cfc6b0'), pino: [lin('#2b4024'), lin('#33492a')], radice: lin('#4b3a2a'),
     // acque: [r, g, b, alfa] lineari
@@ -792,7 +792,9 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
     let gs = new THREE.BufferGeometry();
     gs.setAttribute('position', new THREE.Float32BufferAttribute(segni, 3));
     g = coloraFacce(g, (x, y, z, ny) => {
-      const m = ny > 0.45 ? C.muschio : onda(x * 1.3, y, z, 1.1) > 0.85 ? C.lichene : C.menhir;
+      // Pietra chiara (richiesta dell'utente, 18/12/2026: «più visibile da lontano»): calcare pallido che stacca sul verde,
+      // chiazze di lichene giallo-arancio, poco muschio solo in cima.
+      const m = ny > 0.7 && onda(x * 2, y, z * 2, 1.2) > 0.5 ? C.muschio : onda(x * 1.3, y, z, 1.1) > 0.6 ? C.licheneChiaro : C.menhir;
       return m.map((v) => v * (0.9 + rnd() * 0.16) * (y < 0.3 ? 0.85 : 1));
     });
     const ang = Math.atan2(giu[0], giu[1]), inc = fra(I.inclina) * (rnd() < 0.5 ? -1 : 1);
@@ -800,6 +802,18 @@ export function* createNaturaleAPezzi(suolo, sito, ox, oz, carta) {
     sempre.push({ g, c: null });
     vicino.push({ g: gs, c: C.segno });
     scatole.push({ cu: 0, cv: 0, au: Math.cos(ang), av: -Math.sin(ang), hl: W / 2 + 0.1, hw: S / 2 + 0.15 });
+    // Attorno al piede l'erba calpestata e rada, più chiara del prato (chi passa ci gira attorno): un cerchio irregolare
+    // di ~2 m che si vede da lontano; qualche sasso piatto affondato.
+    {
+      const n = 16, pos = [], c0 = [0, terreno(0, 0) + 0.03, 0], rr = Array.from({ length: n }, () => fra(I.calpesto) * (0.85 + rnd() * 0.3));
+      const P = (k) => { const a = (k % n) / n * Math.PI * 2, x = Math.cos(a) * rr[k % n], z = Math.sin(a) * rr[k % n]; return [x, terreno(x, z) + 0.03, z]; };
+      for (let k = 0; k < n; k++) suTri(pos, [0, c0[1], 0], P(k), P(k + 1));
+      sempre.push({ g: coloraFacce(geo(pos), (x, y, z) => C.calpesto.map((v) => v * (0.88 + 0.12 * onda(x * 3, 0, z * 3, 1)))), c: null });
+      for (let k = 0; k < 4; k++) {
+        const a = rnd() * 6.28, d = 0.7 + rnd() * 0.9, q = [Math.cos(a) * d, Math.sin(a) * d], l = 0.18 + rnd() * 0.12;
+        roccia(q, terreno(...q) - l * 0.15, l, { sx: 1, sy: 0.4, sz: 0.9 }, rnd() * 6.28, C.menhir, vicino, 0);
+      }
+    }
   } else if (V === 'tana') {
     // ─── Tana di lupo (segnalazione dell'utente, 17/12: «un triangolo scuro alla base di un albero caduto», non si
     // capiva): una scarpata di terra con l'erba sopra, la faccia ripida verso il centro del sito; nella faccia l'imbocco
