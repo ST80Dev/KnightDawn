@@ -500,6 +500,9 @@ normale del pixel. Nel blocco e negli anelli finisce nel colore cotto (`cuociSuo
 po' di cottura (F3: «suolo cotto in … ms»). Headless (570549, 60100,73600, main → ramo): chiamate 131 → 131, programmi
 60 → 60, nessun errore.
 
+**18/12/2026** (pendii verdi sotto i 2000 m, richiesta dell'utente): chiazze dai 20°, piena dai 40° (prima 16–30°);
+l'erba vicina (`VEGETAZIONE.macchie.pendio`) segue la stessa soglia. Vedi ESPLORAZIONE_3D.md, «Pendii verdi».
+
 ## Da fare più avanti: spigoli smussati e irregolarità (deciso con l'utente il 13/12/2026, rinviato)
 
 Richiesta dell'utente: togliere lo spigolo vivo «da scatola» ai pezzi del kit (`edifici3d.js` e luoghi curati).

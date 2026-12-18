@@ -7478,3 +7478,24 @@ Misure (Node, seme 570549, 157 posti di tutte le varianti, un blocco ciascuno, v
 - alberi entro 30 m dal centro, in media: 0,0 → 0,6 (molti posti stanno nei prati);
 - cascata (dentro il bosco del torrente): 23 alberi entro 30 m.
 Headless (85564,11765, forme di prova): parte, nessun errore; chiamate 115, triangoli 486 mila.
+
+## Pendii verdi sotto i 2000 m, roccia in alta quota (18/12/2026) — fatto, misurato, da provare
+
+Segnalazione dell'utente: in montagna, con una certa pendenza, il suolo diventava tutto roccia e la vegetazione quasi
+spariva anche sotto i 2000 m. Regola nuova (`COPERTURA` in `js/mondo/vegetazione.js`, condivisa col colore del terreno):
+- roccia per pendenza (scala 62,5 m) sotto il limite degli alberi: 42–50° (bosco 46–54°; prima 35–41 e 41–47);
+- biomi di roccia e montagna della Carta, sotto il limite: 37–45° (prima 21–27° a ogni quota: era la causa principale);
+- alta quota: 21–27°, raggiunta lungo `quotaAlta` (+1 → −3 °C attorno al limite degli alberi: nelle Dolomiti ~1800 → ~2400 m);
+- alberi fino a 38–50° di pendenza fine (prima 30–40), arbusti 42–54° (prima 36–46);
+- terra nuda sul prato (`PENDII_NUDI`, terrain.js) e meno erba: 20–40° (prima 16–30).
+Le bande di roccia (#710) restano dove c'è roccia. La Carta non cambia (niente `VERSIONE_GENERATORE`): vale anche per i
+mondi salvati.
+
+Misure (Node, seme 570549; % di pendii con roccia piena, sotto i 1900 m):
+- Dolomiti, pendii 35–40°: 27–44 % → 0 %; 40–45°: 68–86 % → 12–17 %; 45–55°: 100 → 55–85 %; oltre 55°: 100 %.
+  Sopra i 2200 m invariato (100 % dai 25°); 1900–2200 m graduale.
+- Mondo generato, pendii 30–35°: 91–100 % → 0–20 %; oltre 45°: 100 % (invariato).
+- Passo Staulanza (98500,47500), blocco: roccia piena sotto i 1900 m 5,3 → 0,4 % dei pendii oltre 15°.
+Costo (alberi del blocco): bosco di prova 58197 → 58300; montagna generata a 958 m 19307 → 31549, a 1561 m 1545 → 3408;
+Staulanza 31319 → 34299; Val di Zoldo 10080 → 10845. Tutti sotto il bosco di prova (caso peggiore); chiamate invariate
+(alberi istanziati per specie).
