@@ -36,6 +36,8 @@ const H = {
 };
 const ANCA_X = 0.088;   // distanza laterale delle anche dal centro
 const SPALLA_X = 0.180; // distanza laterale delle spalle dal centro
+// Gesti (persona.gesto): durata in s
+const GESTI = { cenno: 1.4, capo: 0.8 };
 const APERTURA = 0.21;  // rad: quanto le braccia si staccano dal corpo a riposo (~12°)
 
 // Ampiezze dell'andatura (rad): gambe ±OSC, braccia meno (il verso sta nell'attributo del vertice)
@@ -442,7 +444,8 @@ function innesta(shader) {
       attribute vec4 aTinta;     // pesi di veste, pelle, capelli; w: 0 corpo · 1 acciaio · 2 legno
       attribute vec3 iVeste;
       attribute vec3 iPelle;
-      attribute vec3 iCapelli;
+      // rgb: capelli · w: gesto (≥ 0: braccio destro alzato di lato, rad, col cenno del capo; < 0: solo il capo, −rad)
+      attribute vec4 iCapelli;
       attribute vec4 iMoto;      // fase del passo, ampiezza, lunghezza e volume della capigliatura
       // 2 × insieme del pezzo (0 corpo · 1 guardia · 2–4 attrezzi da viandante, ATTREZZI) + peso dell'oscillazione
       // (0–1: alle giunture del corpo unico l'arto ruota solo in parte)
@@ -475,13 +478,14 @@ function innesta(shader) {
       }`)
     // Le tinte: un peso sotto 1 sulla veste scurisce senza aggiungere un vestito a parte (calzoni, scarpe).
     .replace('#include <color_vertex>', `
-      vec3 kdTinta = aTinta.x * iVeste + aTinta.y * iPelle + aTinta.z * iCapelli;
+      vec3 kdCap = iCapelli.rgb;
+      vec3 kdTinta = aTinta.x * iVeste + aTinta.y * iPelle + aTinta.z * kdCap;
       // iRuolo.z = guardia (0/1) + 2 × barba (0/1) + 4 × tunica lunga (0/1)
       float kdBarba = step(1.5, iRuolo.z - 4.0 * step(3.5, iRuolo.z));
       if (aTinta.w > 0.5) kdTinta = aTinta.w < 1.5 ? vec3(${tinta(COL_ACCIAIO)}) : aTinta.w < 2.5 ? vec3(${tinta(COL_LEGNO)})
         : aTinta.w < 3.5 ? vec3(${tinta(COL_VIMINI)}) : aTinta.w < 4.5 ? vec3(${tinta(COL_FELTRO)})
-        : aTinta.w < 5.5 ? vec3(${tinta(COL_OCCHI)}) : aTinta.w < 6.5 ? iCapelli * 0.8
-        : aTinta.w < 7.5 ? mix(iPelle, iCapelli * 0.85, kdBarba) : mix(vec3(${tinta(COL_BOCCA)}), iCapelli * 0.7, kdBarba * 0.6);
+        : aTinta.w < 5.5 ? vec3(${tinta(COL_OCCHI)}) : aTinta.w < 6.5 ? kdCap * 0.8
+        : aTinta.w < 7.5 ? mix(iPelle, kdCap * 0.85, kdBarba) : mix(vec3(${tinta(COL_BOCCA)}), kdCap * 0.7, kdBarba * 0.6);
       vColor = vec4(kdTinta, 1.0);`)
     // Gli angoli si calcolano una volta sola qui e servono anche a `begin_vertex`, più sotto nello stesso main().
     .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
@@ -505,12 +509,21 @@ function innesta(shader) {
       kdA2 += iRuolo.x * 1.45 * aSnodo.z;
       float kdSet = floor(aSetPeso * 0.5 + 0.001);
       float kdPeso = aSetPeso - 2.0 * kdSet;
+      // Gesto (persona.gesto): il braccio destro (verso +) smette di oscillare e si alza di lato attorno alla spalla
+      float kdDestro = kdBraccio * step(0.0, aSnodo.x);
+      float kdGesto = max(iCapelli.w, 0.0);
+      kdA1 *= 1.0 - kdDestro * min(1.0, kdGesto);
       kdA1 *= kdPeso;
+      float kdAlza = -kdDestro * kdPeso * kdGesto;
+      float kdCz = cos(kdAlza), kdSz = sin(kdAlza);
+      // Cenno del capo: col saluto un poco, da solo quanto chiesto; sfumato sul collo, solo corpo ed elmo
+      float kdCapo = iCapelli.w < 0.0 ? -iCapelli.w : 0.2 * clamp(kdGesto / 2.0, 0.0, 1.0);
       float kdApri = sign(aSnodo.x) * iRuolo.y * kdGamba * kdPeso;
       float kdCa = cos(kdApri), kdSa = sin(kdApri);
       kdRuota(objectNormal, 0.0, kdA2);
       kdRuota(objectNormal, 0.0, kdA1);
       objectNormal.xy = vec2(objectNormal.x * kdCa - objectNormal.y * kdSa, objectNormal.x * kdSa + objectNormal.y * kdCa);
+      objectNormal.xy = vec2(objectNormal.x * kdCz - objectNormal.y * kdSz, objectNormal.x * kdSz + objectNormal.y * kdCz);
       // La capigliatura gira attorno alla testa (il segno di iMoto.z): sposta la scriminatura senza specchiare
       // la geometria, che rovescerebbe il verso delle facce.
       float kdGiro = (iMoto.z < 0.0 ? -0.26 : 0.16);
@@ -523,6 +536,10 @@ function innesta(shader) {
     .replace('#include <begin_vertex>', `#include <begin_vertex>
       kdRuota(transformed, aSnodo.w, kdA2);
       kdRuota(transformed, aSnodo.y, kdA1);
+      if (kdDestro > 0.5 && kdAlza != 0.0) {                                    // braccio alzato per il saluto
+        vec2 kdS = vec2(-${SPALLA_X.toFixed(3)}, ${H.spalla.toFixed(3)}), kdQ = transformed.xy - kdS;
+        transformed.xy = kdS + vec2(kdQ.x * kdCz - kdQ.y * kdSz, kdQ.x * kdSz + kdQ.y * kdCz);
+      }
       if (kdGamba > 0.5) {                                                      // gambe aperte attorno all'anca
         vec2 kdD = transformed.xy - vec2(sign(aSnodo.x) * ${ANCA_X.toFixed(3)}, ${H.anca.toFixed(3)});
         transformed.xy = vec2(sign(aSnodo.x) * ${ANCA_X.toFixed(3)}, ${H.anca.toFixed(3)})
@@ -547,6 +564,8 @@ function innesta(shader) {
       float kdVedi = kdSet < 1.5 ? kdDota - 2.0 * step(1.5, kdDota) : kdSet > ${TUNICA - 0.5} ? kdLunga
         : (abs(kdSet - iRuolo.w) < 0.5 ? 1.0 : 0.0);
       if (kdSet > 0.5) transformed = mix(vec3(0.0, 1.0, 0.0), transformed, kdVedi);
+      if (kdCapo > 0.0 && kdBraccio + kdGamba < 0.5 && (kdSet < 0.5 || (kdSet < 1.5 && abs(transformed.x) < 0.2 && transformed.y < 1.95)))
+        kdRuota(transformed, 1.47, kdCapo * smoothstep(1.43, 1.52, transformed.y));
       transformed.y -= kdCaduta * (1.0 - iRuolo.x);`);                          // il corpo scende a gambe aperte
 }
 
@@ -635,6 +654,8 @@ export function creaPersone() {
       posa: posa ?? [0, 0],
       fase: r() * Math.PI * 2,
       amp: 0,
+      gesto: null,         // { tipo, t, durata } mentre dura un gesto (persona.gesto)
+      alza: 0,             // valore del gesto per lo shader (iCapelli.w)
     };
     gente.push(dato);
 
@@ -644,6 +665,19 @@ export function creaPersone() {
       altezza: alta,
       /** Colore della veste (THREE.Color, letto a ogni disegno): si può ritingere, es. la sopravveste di una casata. */
       veste,
+      /**
+       * Un gesto per farsi notare (MISSIONI, persone importanti). 'cenno': il braccio destro si alza di lato e saluta
+       * agitando la mano, col capo che s'inchina un poco (~1,4 s); 'capo': solo un cenno del capo (~0,8 s). Si ripete
+       * solo quando il precedente è finito: restituisce false se ce n'è già uno in corso o il tipo è sconosciuto.
+       */
+      gesto(tipo = 'cenno') {
+        const durata = GESTI[tipo];
+        if (!durata || dato.gesto) return false;
+        dato.gesto = { tipo, t: 0, durata };
+        return true;
+      },
+      /** C'è un gesto in corso? */
+      get gesticola() { return !!dato.gesto; },
       /** @param {{ modo:'fermo'|'cammina', velocita:number }} stato */
       update(dt, stato) {
         const cammina = stato.modo === 'cammina';
@@ -655,6 +689,18 @@ export function creaPersone() {
         dato.amp += (voluta - dato.amp) * Math.min(1, dt * 7);
         dato.fase += dt * (cammina ? (Math.PI * 2 * v) / (CICLO * Math.max(0.3, dato.amp) * scala.z) : 0.9);
         if (dato.fase > Math.PI * 4) dato.fase -= Math.PI * 4;
+        dato.alza = 0;
+        const G = dato.gesto;
+        if (G) {
+          G.t += dt;
+          if (G.t >= G.durata) dato.gesto = null;
+          else {
+            // Sale in 0,3 s, resta e saluta (il braccio oscilla ~2,5 volte al secondo), scende negli ultimi 0,3 s
+            const u = Math.min(1, G.t / 0.3, (G.durata - G.t) / 0.3), e = u * u * (3 - 2 * u);
+            dato.alza = G.tipo === 'capo' ? -0.32 * Math.sin(Math.PI * G.t / G.durata)
+              : e * (2.5 + 0.22 * Math.sin(Math.PI * 2 * 2.5 * G.t));
+          }
+        }
       },
     };
   }
@@ -666,7 +712,7 @@ export function creaPersone() {
     const n = gente.length;
     const veste = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
     const pelle = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
-    const cap = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+    const cap = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);   // w: gesto
     const moto = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
     const ruolo = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
     geo.setAttribute('iVeste', veste);
@@ -691,7 +737,8 @@ export function creaPersone() {
         m.toArray(mesh.instanceMatrix.array, k * 16);
         d.veste.toArray(veste.array, k * 3);
         d.pelle.toArray(pelle.array, k * 3);
-        d.capelli.toArray(cap.array, k * 3);
+        d.capelli.toArray(cap.array, k * 4);
+        cap.array[k * 4 + 3] = d.alza;
         moto.array[k * 4] = d.fase;
         moto.array[k * 4 + 1] = d.amp;
         moto.array[k * 4 + 2] = d.lung;
