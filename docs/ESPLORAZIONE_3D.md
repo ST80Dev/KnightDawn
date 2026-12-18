@@ -3412,7 +3412,11 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
   nella sospensione (±3,5 cm). Al passo e al trotto i posteriori appoggiano 10 cm più sotto il ventre e il corpo si
   abbassa più in fretta dove la gamba non arriva. Galoppo → trotto sotto 9,6 m/s. Misura in Node (terreno piano):
   velocità dello zoccolo a terra prima 0,46 (passo) e 1,46 m/s (trotto), ora ~0 (90° percentile 0,04 e 0,07);
-  trotto con tutti gli zoccoli staccati il 40 % del tempo (prima 11 %). Il galoppo scivola ancora (~6 m/s): non toccato.
+  trotto con tutti gli zoccoli staccati il 40 % del tempo (prima 11 %).
+- **Galoppo (18/12, via dell'utente)**: stessa regola, velocità invariata (18 m/s): appoggio 0,3 → 0,18 e falcata
+  1,4 → 1,3 (= appoggio × ciclo a 18 m/s, ciclo 7,2 m), zoccoli che si staccano di scatto; anche al galoppo i posteriori
+  appoggiano più sotto il ventre e il corpo si abbassa in fretta dove la gamba non arriva. In Node: zoccolo a terra
+  6,33 → ~0 m/s (90° percentile 0,05), tutti e quattro staccati il 48 % del tempo (prima 22 %).
 - **Il cavallo segue sui pendii ripidi (18/12, decisione dell'utente)**: senza cavaliere in sella sale e scende quanto
   lui (`pendenzaSegue` 40°, prima 28° in salita e 30° in discesa), oltre quei limiti solo al passo e piano (×0,5 →
   ×0,3 della velocità al passo); resta indietro e recupera in piano lungo le tracce (tenute per ~200 m invece di 80).
