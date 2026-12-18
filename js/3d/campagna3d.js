@@ -417,7 +417,9 @@ export function* createPoderiAPezzi(suolo, poderi, cx, cz, carta) {
   const misure = { poderi: poderi.length, chiamate: 0, triangoli: 0 };
   for (const p of poderi) {
     const o = yield* createSosteAPezzi(suolo, [p], cx, cz, carta);
-    o.object.visible = false;
+    // Visibile finché il blocco non è in scena: preparaScheda (main.js) compila solo ciò che si vede e la scheda riceve le
+    // geometrie al primo disegno. Nascosti dal secondo fotogramma (aggiornaVicino): altrimenti la prima comparsa a
+    // 250 m caricava tutto il casale in un fotogramma (scatto di ~80 ms nel percorso di prova).
     object.add(o.object);
     vicini.push({ o, x: p.x - cx, z: p.z - cz, vicino: false });
     solidi.push(...o.solidi); edifici.push(...o.edifici.filter((e) => e.tipo === 'pozzo')); sorgenti.push(...(o.sorgenti ?? []));
@@ -471,7 +473,10 @@ export function* createPoderiAPezzi(suolo, poderi, cx, cz, carta) {
     object.add(m);
   }
   const zero = new THREE.Matrix4().makeScale(0, 0, 0), P = PODERI_3D;
+  let primi = 1;                                         // il primo fotogramma in scena li disegna tutti (vedi sopra)
+  for (const v of vicini) v.vicino = null;
   function aggiornaVicino(kx, kz) {
+    if (primi-- > 0) return;
     const toccate = new Set();
     vicini.forEach((v, k) => {
       const d = Math.hypot(v.x - kx, v.z - kz), ora = v.vicino ? d < P.vicino + P.isteresi : d < P.vicino;
