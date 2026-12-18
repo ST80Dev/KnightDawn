@@ -1744,6 +1744,21 @@ export function* posizionaVegetazioneAPezzi(o, budget = 2.5) {
     tipi[t.nome] = { dati: Float32Array.from(b), n: b.length / STRIDE, gruppo: t.gruppo };
     if (stanco()) yield* pausa();
   }
+  // Alberi su una griglia di 8 m (per l'anello d'erba sotto le chiome, erbaAttorno): costruita qui a pezzi. Prima si
+  // costruiva alla prima richiesta d'erba, tutta in un fotogramma (misura, 18/12/2026: 62 ms fra i poderi).
+  const alberiGriglia = new Map();
+  const griglia8 = (X, Z) => (Math.floor(X / 8) & 0xffff) * 65536 + (Math.floor(Z / 8) & 0xffff);
+  for (const nome of ['latifoglia', 'pino', 'riva', 'secco', 'conifera']) {
+    const t = tipi[nome];
+    if (!t) continue;
+    for (let k = 0; k < t.n; k++) {
+      const X1 = cx + t.dati[k * STRIDE], Z1 = cz + t.dati[k * STRIDE + 2], key = griglia8(X1, Z1);
+      let l = alberiGriglia.get(key);
+      if (!l) alberiGriglia.set(key, l = []);
+      l.push(X1, Z1, t.dati[k * STRIDE + 3]);
+      if ((k & 4095) === 4095 && stanco()) yield* pausa();
+    }
+  }
   /**
    * Erba, felci e ciottoli in un cerchio attorno a (lx, lz) locali, raggio per tipo ({erba, felce, ciottolo}) o unico: stesse regole (griglie del mondo, hash) del resto,
    * quindi tornando in un punto si ritrovano gli stessi ciuffi. Formato come `tipi` (STRIDE per oggetto).
@@ -1751,23 +1766,8 @@ export function* posizionaVegetazioneAPezzi(o, budget = 2.5) {
   const sE = derivaSeme(seme, 450), sF = derivaSeme(seme, 451), sC = derivaSeme(seme, 452), sM = derivaSeme(seme, 453), sK = derivaSeme(seme, 454);
   // `fascia` (facoltativa) [k, n]: solo la k-esima di n fasce di righe del cerchio (lavoro diviso tra fotogrammi;
   // le fasce insieme danno esattamente il cerchio intero).
-  // Alberi isolati (per l'anello d'erba sotto la chioma): griglia di 8 m costruita alla prima richiesta.
-  let alberiGriglia = null;
-  const griglia8 = (X, Z) => (Math.floor(X / 8) & 0xffff) * 65536 + (Math.floor(Z / 8) & 0xffff);
+  // Alberi isolati (per l'anello d'erba sotto la chioma): la griglia di 8 m costruita sopra.
   const vicinoAlbero = (X, Z) => {
-    if (!alberiGriglia) {
-      alberiGriglia = new Map();
-      for (const nome of ['latifoglia', 'pino', 'riva', 'secco', 'conifera']) {
-        const t = tipi[nome];
-        if (!t) continue;
-        for (let k = 0; k < t.n; k++) {
-          const X1 = cx + t.dati[k * STRIDE], Z1 = cz + t.dati[k * STRIDE + 2], key = griglia8(X1, Z1);
-          let l = alberiGriglia.get(key);
-          if (!l) alberiGriglia.set(key, l = []);
-          l.push(X1, Z1, t.dati[k * STRIDE + 3]);
-        }
-      }
-    }
     const MA = V.macchie.albero;
     let f = 0;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
