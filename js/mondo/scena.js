@@ -2222,6 +2222,13 @@ const _esito = { quota: 0, livello: NaN };
 // - al ciglio il pelo cade in `salto` m di strada.
 // Fuori dall'acqua il terreno non cambia. Mondi salvati senza `peloValle` (prima di questi dati): nessun gradino.
 export const GRADINO = { pozza: 4, fondo: 1.2, sponda: 0.5, salto: 0.4, lati: 30, cella: 512 };
+// Pozza e gola d'uscita (segnalato dall'utente: «lago chiuso» sotto le cascate; scelta dell'utente, 18/12/2026): il torrente
+// è largo 1–4 m e la pozza scavata nel solo alveo restava più stretta delle celle fini (2,6 m), quindi il terreno disegnato la
+// copriva fino a 4,4 m (13 cascate su 24). Ora sotto il salto una pozza tonda di `raggio` m attorno a `sito.pozza` e una gola
+// larga almeno 2·`gola` m dal ciglio a fine tratto, anche fuori dall'alveo: dentro, acqua al pelo della pozza e fondo `fondo`
+// m sotto (più `GRADINO.fondo` al centro della pozza); fuori, pareti che salgono di `parete` m per metro fino al terreno,
+// entro `fascia` m. Celle fini forzate sulla pozza e sulla gola (celleFini), nastro largo quanto la gola e la pozza.
+export const POZZA_CASCATA = { raggio: 4.5, gola: 1.6, fondo: 0.6, parete: 1.4, fascia: 8 };
 const _cascate = new WeakMap();
 const _esGradino = { quota: 0, livello: NaN };
 
@@ -2263,6 +2270,14 @@ function cascataIn(carta, x, z) {
     if (s >= -c.meta && s <= c.meta && Math.abs(t) <= GRADINO.lati) return { c, s, t };
   }
   return null;
+}
+
+/** Cascate col gradino entro il quadrato di mezzo lato `half` attorno a (cx, cz), coordinate del mondo. */
+function cascateNelRiquadro(carta, cx, cz, half) {
+  if (!carta.siti) return [];
+  const out = new Set();
+  for (const lista of cascateDi(carta).values()) for (const c of lista) if (Math.abs(c.x - cx) <= half && Math.abs(c.z - cz) <= half) out.add(c);
+  return [...out];
 }
 
 /** Pelo massimo a monte del ciglio: la riva più bassa (terreno all'asciutto ai lati del torrente) meno `sponda`. */
@@ -2316,18 +2331,36 @@ export function quoteCascata(carta, sito) {
   return { labbro, pozza: c.pv, salto: labbro - c.pv, fondo };
 }
 
-/** Quota col gradino (solo in acqua, `esito.livello` finito): pelo e letto si spostano insieme; la pozza scende ancora. */
+/** Pozza e gola della cascata nel punto: { dentro, fuori (m oltre il bordo), fondo (m sotto il pelo) }. */
+function formaPozza(c, s, t, x, z) {
+  const P = POZZA_CASCATA;
+  const dp = Number.isFinite(c.px) ? Math.hypot(x - c.px, z - c.pz) : Infinity;
+  const inGola = s >= 0 && s <= c.meta;
+  const fuoriGola = inGola ? Math.abs(t) - P.gola : Infinity, fuoriPozza = dp - P.raggio;
+  const fuori = Math.min(fuoriGola, fuoriPozza);
+  const u = dp / P.raggio;
+  return { dentro: fuori <= 0, fuori: Math.max(0, fuori), fondo: P.fondo + (u < 1 ? GRADINO.fondo * (1 - u * u) : 0) };
+}
+
+/** Quota col gradino: in acqua pelo e letto si spostano insieme; sotto il salto la pozza e la gola (POZZA_CASCATA). */
 function gradinoCascate(carta, x, z, h, esito) {
   const q = cascataIn(carta, x, z);
   if (!q) return h;
-  const { c, s } = q, prima = esito.livello, dopo = peloGradino(carta, c, s, prima);
-  esito.livello = dopo;
-  let letto = h + (dopo - prima);
-  if (s >= 0 && Number.isFinite(c.px)) {
-    const d = Math.hypot(x - c.px, z - c.pz) / GRADINO.pozza;
-    if (d < 1) letto -= GRADINO.fondo * (1 - d * d);
+  const { c, s, t } = q, bagnato = Number.isFinite(esito.livello);
+  let out = h;
+  if (bagnato) {
+    const prima = esito.livello, dopo = peloGradino(carta, c, s, prima);
+    esito.livello = dopo;
+    out = h + (dopo - prima);
   }
-  return letto;
+  if (s < 0) return out;
+  const f = formaPozza(c, s, t, x, z);
+  if (f.dentro) {                                  // pozza e gola: acqua al pelo della pozza
+    esito.livello = bagnato ? Math.min(esito.livello, c.pv) : c.pv;
+    return Math.min(out, c.pv - f.fondo);
+  }
+  if (bagnato || f.fuori > POZZA_CASCATA.fascia) return out;
+  return Math.min(out, c.pv + GRADINO.sponda + f.fuori * POZZA_CASCATA.parete);   // pareti della gola
 }
 
 /**
@@ -3010,7 +3043,7 @@ export function quotaFinale(carta, x, z, seedDettaglio = derivaSeme(carta.seme, 
 function quotaSenzaApprodi(carta, x, z, seedDettaglio, esito, pesi) {
   const h0 = quotaMondo(carta, x, z, seedDettaglio, pesi);
   const h1 = scavaFiumi(carta, x, z, h0, esito);
-  const h = Number.isNaN(esito.livello) || !carta.siti ? h1 : gradinoCascate(carta, x, z, h1, esito);
+  const h = carta.siti ? gradinoCascate(carta, x, z, h1, esito) : h1;
   esito.strada = 0; esito.guado = false;
   // Sui piani dei luoghi vince il terrapieno; fuori, la strada scava il suo ripiano anche nelle scarpate dei terrapieni
   // (prima la scarpata passava sopra la strada e verso la rocca restavano tratti a 30–45°, segnalato dall'utente). La
@@ -3366,6 +3399,10 @@ export function tracciatiFiumi(carta, cx, cz, half, dentro, raggio = Infinity, v
       const g = carta.siti ? cascataIn(carta, x, z) : null;
       if (g && g.s > -GRADINO.salto && g.s < 0) { punti.push(null); tocca.push(false); return; }
       if (g) pelo = peloGradino(carta, g.c, g.s, pelo);
+      if (g && g.s >= 0) {                        // nella gola e nella pozza il nastro si allarga (POZZA_CASCATA)
+        const dp = Number.isFinite(g.c.px) ? Math.hypot(x - g.c.px, z - g.c.pz) : Infinity;
+        w = Math.max(w, POZZA_CASCATA.gola, POZZA_CASCATA.raggio - dp);
+      }
       const lago = livelloLago(carta, x, z);   // dentro un lago in quota il nastro non serve (resterebbe sotto la superficie)
       punti.push(lago >= pelo ? null : [x - cx, z - cz, pelo, w]);
       tocca.push(s !== 0);
@@ -3611,6 +3648,19 @@ function* celleFini(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, 
       if (!Number.isNaN(lago[i]) || !Number.isNaN(lago[i + 1]) || !Number.isNaN(lago[i + n]) || !Number.isNaN(lago[i + n + 1])) continue;
       if (segna[r * m + c] !== 2) { if (!segna[r * m + c]) quante++; segna[r * m + c] = 2; }
     }
+  }
+  // Pozze e gole delle cascate (POZZA_CASCATA): celle fini sempre, dal ciglio a fine tratto e attorno alla pozza.
+  for (const c of cascateNelRiquadro(carta, cx, cz, half + 40)) {
+    const P = POZZA_CASCATA, W = P.gola + P.fascia, passo = cell / 2;
+    const segnaPunto = (x, z) => {
+      const cc = Math.floor((x - cx + half) / cell), r = Math.floor((z - cz + half) / cell);
+      if (cc < F.bordo || r < F.bordo || cc > m - 1 - F.bordo || r > m - 1 - F.bordo) return;
+      const i = r * n + cc;
+      if (!Number.isNaN(lago[i]) || !Number.isNaN(lago[i + 1]) || !Number.isNaN(lago[i + n]) || !Number.isNaN(lago[i + n + 1])) return;
+      if (segna[r * m + cc] !== 2) { if (!segna[r * m + cc]) quante++; segna[r * m + cc] = 2; }
+    };
+    for (let u = -3; u <= c.meta + 2; u += passo) for (let v = -W; v <= W; v += passo) segnaPunto(c.x + c.ux * u - c.uz * v, c.z + c.uz * u + c.ux * v);
+    if (Number.isFinite(c.px)) { const Rp = P.raggio + P.fascia; for (let u = -Rp; u <= Rp; u += passo) for (let v = -Rp; v <= Rp; v += passo) segnaPunto(c.px + u, c.pz + v); }
   }
   // Rampe d'accesso lungo le mura (luoghi.js, piani 'rampa'; segnalato dall'utente a Wilfield: «terreno che spunta in
   // mezzo alla rampa»): il terreno vero è la rampa, ma la maglia da 7,8 m la tagliava fino a 0,8 m sopra il lastricato.
