@@ -114,7 +114,7 @@ borgo di partenza, senza committenti di casata.
   'erratico' (75 %: senza foro; testo e scelte propri, chiave 'erratico' con Naturali.chiave(sito), «salire in cima»
   rivela 800 m); senza forma (mondi vecchi) è il forato. Nelle indicazioni: «il masso forato» / «il grande masso».
   main.js: «E: esamina» entro 6 m (naturaleQui), carta apriNaturale, una volta ogni 7 giorni per posto
-  (registro dei ristori `naturale|id`), cerchietto verde sulla minimappa entro 300 m. Sperone: Carta rivelata per 2,5 km;
+  (registro dei ristori `naturale|id`); nessun segno sulla minimappa (tolto il 18/12, decisione dell'utente: si trovano guardando). Sperone: Carta rivelata per 2,5 km;
   albero (in cima): 1,2 km; pietra incisa: indica la grotta, rovina o luogo strano più vicino entro 8 km e lo segna come
   sentito dire; radura e alveare contano come pasto; tana: un lupo. Console: `kd.naturale('variante')`.
 - **Vagare, PR 5: i posti naturali come mete e come promesse (17/12/2026).** Tappe con `dove: { sito: ['naturale'],

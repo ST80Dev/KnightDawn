@@ -4628,7 +4628,8 @@ function situazioneDelGiorno(s) {
 }
 // ─── Posti naturali singolari (js/data/naturali.js; siti 'naturale' del generatore, forme in naturali3d.js) ──────────
 // E entro Naturali.P.vicino m dal centro: la carta del posto con le sue scelte; un posto si sfrutta una volta ogni
-// P.attesa giorni (registro dei ristori), l'oro nel tetto di oggi. Sulla minimappa un segno entro P.mappa m.
+// P.attesa giorni (registro dei ristori), l'oro nel tetto di oggi. Nessun segno sulla minimappa (decisione dell'utente,
+// 18/12/2026): si trovano guardando.
 let _naturali = { carta: null, v: [] };
 /** I siti naturali della Carta (in cache per Carta). */
 function sitiNaturali() {
@@ -4641,16 +4642,6 @@ function naturaleQui(x, z) {
   let meglio = null, dm = Naturali.P.vicino;
   for (const s of sitiNaturali()) { const d = Math.hypot(s.x - x, s.z - z); if (d < dm) { dm = d; meglio = s; } }
   return meglio;
-}
-/** I posti naturali da segnare sulla minimappa (entro P.mappa m dal cavaliere), rifatti al più una volta al secondo. */
-let _naturaliMappa = { t: -Infinity, v: [] };
-function naturaliMappa() {
-  if (!nelMondo() || typeof Naturali === 'undefined' || !knight) return [];
-  const ora = performance.now();
-  if (ora - _naturaliMappa.t < 1000) return _naturaliMappa.v;
-  const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z, R = Naturali.P.mappa;
-  _naturaliMappa = { t: ora, v: sitiNaturali().filter((s) => Math.abs(s.x - x) < R && Math.abs(s.z - z) < R && Math.hypot(s.x - x, s.z - z) < R) };
-  return _naturaliMappa.v;
 }
 function apriNaturale(sito, righe = []) {
   const V = Naturali.di(sito), chiave = `naturale|${sito.id}`;
@@ -7064,7 +7055,6 @@ const minimappa = creaMinimappa(document.body, {
   percorsoAlt: () => viaggio.percorsoAlt,
   tappe: () => viaggio.tappe,
   incarichi: () => meteIncarichiMappa(),
-  naturali: () => naturaliMappa(),                     // i posti naturali singolari vicini (js/data/naturali.js)
   pianta: () => piantaQui(),
   onVai: (x, z) => {
     if (!soloInLibera('Il clic sulla minimappa che porta lì')) return;
