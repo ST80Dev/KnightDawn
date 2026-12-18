@@ -19,6 +19,7 @@ export const CAMERA_CFG = {
   // allontana di `aggiunta` m oltre la distanza scelta con la rotella. A piedi restano 0 (main.js, aggiornaCameraSella).
   angolo: 0,
   aggiunta: 0,
+  sopra: 0,               // m: in sella, vista centrale, la camera sta più alta (il cavaliere non copre la strada)
   inclinazione: 0.28,     // rad: 0 = camera all'altezza del perno; positivo = più alta, sguardo verso il basso
   inclinazioneMin: -0.3,
   inclinazioneMax: 0.9,
@@ -155,6 +156,7 @@ export function createFollowCamera(camera, terrain, knight, dom, occlusori = [])
     }
     stato.distanzaLibera = frena(stato.distanzaLibera, Math.max(DISTANZA_MIN, limite), dt, immediato);
     pos.copy(perno).addScaledVector(_d, stato.distanzaLibera);
+    pos.y += cfg.sopra * stato.distanzaLibera / Math.max(distanza, 1e-3);   // accostata a un muro, si alza meno
 
     // Linea di vista perno → camera sopra il terreno: se un punto intermedio è sotto,
     // alza la camera quanto basta (scavalca il dosso alle spalle invece di entrarci).

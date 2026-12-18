@@ -57,10 +57,9 @@ export const CAVALLO_CFG = {
     accelerazione: 4, frenata: 7,                   // m/s²
     giro: { passo: 1.6, trotto: 1.3, galoppo: 0.8 },// rad/s con A/D: curve più larghe al galoppo
     accelGiro: 4, arrestoGiro: 14,
-    // Sguardo (chiesto dall'utente il 29/11): da fermo e al passo il giro va prima alla testa del cavaliere (e alla
-    // camera) fino a `max`, il cavallo tiene la rotta; solo oltre gira il cavallo. Camminando senza girare la testa
-    // torna avanti da sola dopo `attesa`; al trotto e al galoppo torna subito e il giro va tutto al cavallo.
-    sguardo: { max: 0.6, velTesta: 1.8, attesa: 1.5, rientroPasso: 0.35, rientroVeloce: 1.5 },   // rad, rad/s, s
+    // Sguardo: la zona in cui girava solo la testa del cavaliere (29/11) è tolta il 18/12 su richiesta dell'utente
+    // (per una curva secca prima girava la vista e solo dopo il cavallo): il giro va subito al cavallo.
+    sguardo: { rientro: 1.5 },                      // rad/s: uno sguardo rimasto (cambio di modo) torna avanti
   },
 };
 
@@ -1200,23 +1199,10 @@ export function createCavallo(terrain, ostacoli = []) {
     // Rotazione: i tasti con accelerazione (come il cavaliere), il mouse diretto
     const v0 = Math.abs(stato.velocita);
     const velRot = v0 > 9 ? S.giro.galoppo : v0 > 3 ? S.giro.trotto : S.giro.passo;
-    // Sguardo: da fermo e al passo il giro riempie prima la testa del cavaliere; al cavallo arriva solo l'eccesso
-    const G = S.sguardo;
-    const lento = v0 <= 3 && (input.avanti === 0 || voluta === 'passo');
-    let mouse = input.giroMouse || 0, tasti = input.gira;
-    if (lento) {
-      const s = stato.sguardo + mouse, sc = clamp(s, -G.max, G.max);
-      mouse = s - sc;
-      stato.sguardo = sc;
-      if (tasti !== 0 && stato.sguardo * tasti < G.max - 1e-3) {   // la testa non è ancora girata del tutto
-        stato.sguardo = clamp(stato.sguardo + tasti * G.velTesta * dt, -G.max, G.max);
-        tasti = 0;
-      }
-      stato.quietoSguardo = mouse !== 0 || input.gira !== 0 || input.giroMouse ? 0 : (stato.quietoSguardo || 0) + dt;
-      if (input.avanti !== 0 && stato.quietoSguardo > G.attesa) stato.sguardo -= clamp(stato.sguardo, -G.rientroPasso * dt, G.rientroPasso * dt);
-    } else {
-      stato.sguardo -= clamp(stato.sguardo, -G.rientroVeloce * dt, G.rientroVeloce * dt);
-    }
+    // Il giro (mouse e tasti) va tutto al cavallo, a ogni andatura (richiesta dell'utente, 18/12/2026: prima, da fermo e
+    // al passo, girava prima la testa del cavaliere fino a ~34° e solo dopo il cavallo). Uno sguardo rimasto torna avanti.
+    const mouse = input.giroMouse || 0, tasti = input.gira;
+    stato.sguardo -= clamp(stato.sguardo, -S.sguardo.rientro * dt, S.sguardo.rientro * dt);
     if (tasti !== 0) {
       const obiettivo = tasti * velRot, manca = obiettivo - velAngolare;
       const inverte = velAngolare !== 0 && Math.sign(velAngolare) !== Math.sign(obiettivo);
