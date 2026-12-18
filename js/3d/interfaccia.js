@@ -145,7 +145,7 @@ export function mostraMenuAvvio(opzioni) {
         musica sì/no.</div>
       <div class="nota crediti">Rilievo delle regioni reali (${Object.values(REGIONI).map((R) => R.nome).join(', ')}): Copernicus GLO-30, © DLR e.V. 2010–2014 e © Airbus Defence and
         Space GmbH 2014–2018, forniti nell'ambito di COPERNICUS dall'Unione Europea e dall'ESA; tutti i diritti riservati.
-        Castelli, città, comuni e abbazie: Wikidata (CC0).</div>
+        ${Object.values(REGIONI).filter((R) => R.credito).map((R) => R.credito + '. ').join('')}Castelli, città, comuni e abbazie: Wikidata (CC0).</div>
     </div>`;
     document.body.appendChild(el);
 
