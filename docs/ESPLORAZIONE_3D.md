@@ -7284,3 +7284,24 @@ Misure della quinta parte:
 - Siti veri del seme, 6 per variante: 0 urti entro 3 m.
 - Headless (85564,11765, forme di prova, main → ramo): chiamate 109,6 → 110,4 (gli sbuffi), triangoli 470 → 478 mila,
   programmi 55 → 56 (gli sbuffi: lo stesso programma dei fiumi, qui prima non in vista), nessun errore.
+
+## Fascia alberata dei fiumi da lontano: niente filari attaccati (18/12/2026) — fatto, misurato, da provare
+
+Segnalazione dell'utente (seme 570549, a valle di 71040,69489): «filari di alberi irreali tutti uguali attaccati e in
+linea geometricamente» lungo un ruscello in un prato. Causa: la fascia alberata dei fiumi oltre il blocco
+(`boscoLontano`, `BOSCO_LONTANO.fiumi`). Il passo lungo il fiume si contava da capo a ogni tratto del tracciato (tratti
+lunghi 1–3 m), quindi c'era una sagoma per tratto, su due–tre file per lato a distanza fissa dalla sponda, senza
+spostamenti di traverso: muri di sagome identiche.
+Correzione:
+- il cammino lungo il fiume è continuo da un tratto all'altro;
+- al più un albero per cella del reticolo (12 m), fila e lato;
+- spostamento a caso lungo (±0,4 passo) e di traverso (±2 m più un quarto della distanza della fila);
+- un quarto delle celle di 70 m senza alberi;
+- sui corsi stretti (semilarghezza < 3 m) una fila sola per lato, più rada;
+- taglie un poco più varie.
+Vale anche per le partite già salvate: la vegetazione si calcola a ogni Scena, dalla Carta, e non è nel mondo salvato.
+Misure, Node, blocco di 71040,69489:
+- sagome della fascia: 1018 → 95;
+- distanza alla più vicina: prima < 1 m (sagome sovrapposte); dopo minimo 5,7 m, mediana 14 m;
+- sagome lontane in tutto: 29 964 → 29 041; con una vicina sotto i 2 m entro 2 km: 615 → 146;
+- tempo di boscoLontano: 332 → 242 ms.
