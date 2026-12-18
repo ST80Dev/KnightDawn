@@ -3405,6 +3405,14 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
   abbassa più in fretta dove la gamba non arriva. Galoppo → trotto sotto 9,6 m/s. Misura in Node (terreno piano):
   velocità dello zoccolo a terra prima 0,46 (passo) e 1,46 m/s (trotto), ora ~0 (90° percentile 0,04 e 0,07);
   trotto con tutti gli zoccoli staccati il 40 % del tempo (prima 11 %). Il galoppo scivola ancora (~6 m/s): non toccato.
+- **Il cavallo segue sui pendii ripidi (18/12, decisione dell'utente)**: senza cavaliere in sella sale e scende quanto
+  lui (`pendenzaSegue` 40°, prima 28° in salita e 30° in discesa), oltre quei limiti solo al passo e piano (×0,5 →
+  ×0,3 della velocità al passo); resta indietro e recupera in piano lungo le tracce (tenute per ~200 m invece di 80).
+  Dopo un pendio che lo ha rallentato segue fino a 160 m di distacco invece di fermarsi a 60. In sella i limiti
+  restano 28° e 30°; acqua profonda e pareti (oltre 40° nella marcia, 48° di terreno) restano vietate; la ricomparsa
+  resta solo col fischio. Prova in Node (rampa di 100 m, cavaliere alla corsetta con la sua curva di pendenza, poi 60 m
+  in piano): pendii di 29–40° in salita e in discesa, il cavallo raggiunge il cavaliere da solo in 10 casi su 10 (prima
+  0 su 10: restava fermo e serviva il fischio), da 6 s a ~2 min dopo che il cavaliere si è fermato; a 44° non sale.
   Testa (stessa richiesta): muso più tozzo (largo ~0,16 m invece di 0,13, più corto in punta e arrotondato) e raccordo
   con il collo più tondo: il collo non si assottiglia più in cima ma finisce largo dentro la testa, cranio e ganasce
   partono più indietro e si sovrappongono al collo, e un'ellissoide di «gola» riempie l'angolo sotto la nuca. Narici,
