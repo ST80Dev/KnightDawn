@@ -65,6 +65,9 @@ export const ORIZZONTE = {
 };
 
 const CORTO = typeof location !== 'undefined' && new URLSearchParams(location.search).get('orizzonte') === 'corto';
+// Bande di roccia sulle pareti dell'anello vicino (terrain.js, PARETI_LONTANE), solo nella modalità reale; ?venature=no le
+// spegne per il confronto con F3.
+const PARETI = !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('venature') === 'no');
 /** Anelli dell'orizzonte per la Carta: più fitti nella modalità reale (ORIZZONTE.anelliReale). */
 export const anelliDi = (carta) => (carta?.reale && !CORTO ? ORIZZONTE.anelliReale : ORIZZONTE.anelli);
 let _anelli = ORIZZONTE.anelli;            // quelli dell'orizzonte in costruzione (passo dei vertici per il colore)
@@ -491,6 +494,7 @@ export function* creaOrizzonteAPezzi(carta, cx, cz, terrain, coloreAcqua, stagio
   // L'anello intero resta (nascosto) per la cottura del colore; si disegnano i suoi spicchi, con lo stesso materiale.
   geometrie.forEach((g, i) => {
     const m = new THREE.Mesh(g, materialeSuolo(cx, cz));
+    if (PARETI && carta.reale && anelli[i].raggio <= 6000) m.material.defines = { ...m.material.defines, PARETI_LONTANE: '' };
     m.userData.raggio = anelli[i].raggio;
     m.renderOrder = 1;
     m.visible = false;

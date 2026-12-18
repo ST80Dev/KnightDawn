@@ -356,6 +356,10 @@ const PARETI = { coseno: [0.643, 0.766] };
 // tangenti della pendenza fine fra cui si passa da ±1 a ±2 celle). Roccia a strati con la quota: spessori `strati` m
 // (due rumori), piegati di ±`piega` m dal rumore largo, contrasto `contrasto`; solo dove la normale scende sotto `dove`.
 const PARETI_LISCE = { dentro: [0.766, 0.866], larga: [0.84, 1.43], strati: [2.5, 9], piega: 6, contrasto: 0.32, dove: [0.82, 0.6] };
+// Le stesse bande sulle pareti dell'orizzonte vicino della modalità reale (define PARETI_LONTANE, js/3d/orizzonte.js;
+// richiesta dell'utente, 18/12/2026: la Tofana a 5 km era uniforme accanto all'Averau a strati). Bande più spesse (i grandi
+// strati delle Dolomiti), piegate su scala larga; ogni banda si spegne quando sullo schermo è più sottile di ~3 pixel.
+const PARETI_LONTANE = { strati: [24, 60], piega: 40, contrasto: 0.3, pixel: [3, 6] };
 
 export const SUOLO = {
   periodo: 8192,
@@ -613,6 +617,22 @@ float sogliaSuolo(float x) {
         float q = vQuota + (rumoreSuolo(vMondo + 71.0, 32.0) - 0.5) * ${(2 * PARETI_LISCE.piega).toFixed(1)};
         float st = rumoreSuolo(vec2(q, 13.7 + dot(vMondo, vec2(0.013, 0.009))), ${PARETI_LISCE.strati[0].toFixed(1)}) * 0.6 + rumoreSuolo(vec2(q, 41.3 + dot(vMondo, vec2(-0.007, 0.011))), ${PARETI_LISCE.strati[1].toFixed(1)}) * 0.4;
         c *= 1.0 + ${PARETI_LISCE.contrasto.toFixed(2)} * (st - 0.5) * 2.0 * wS;
+      }
+    }
+#endif
+#if defined(SUOLO_LONTANO) && defined(PARETI_LONTANE)
+    {
+      float nY = (vec4(normalize(vNormal), 0.0) * viewMatrix).y;
+      float wS = smoothstep(${PARETI_LISCE.dove[0].toFixed(2)}, ${PARETI_LISCE.dove[1].toFixed(2)}, nY) * smoothstep(0.3, 0.6, vStrati.x) * (1.0 - kdNeve);
+      if (wS > 0.01) {
+        float q = vQuota + (rumoreSuolo(vMondo + 71.0, 256.0) - 0.5) * ${(2 * PARETI_LONTANE.piega).toFixed(1)};
+        float fq = max(fwidth(q), 0.001);                     // metri di quota per pixel
+        float a1 = 1.0 - smoothstep(${(PARETI_LONTANE.strati[0] / PARETI_LONTANE.pixel[1]).toFixed(2)}, ${(PARETI_LONTANE.strati[0] / PARETI_LONTANE.pixel[0]).toFixed(2)}, fq);
+        float a2 = 1.0 - smoothstep(${(PARETI_LONTANE.strati[1] / PARETI_LONTANE.pixel[1]).toFixed(2)}, ${(PARETI_LONTANE.strati[1] / PARETI_LONTANE.pixel[0]).toFixed(2)}, fq);
+        float st = 0.5;
+        if (a2 > 0.0) st = 0.5 + (rumoreSuolo(vec2(q, 13.7 + dot(vMondo, vec2(0.0013, 0.0009))), ${PARETI_LONTANE.strati[0].toFixed(1)}) - 0.5) * 0.6 * a1
+          + (rumoreSuolo(vec2(q, 41.3 + dot(vMondo, vec2(-0.0007, 0.0011))), ${PARETI_LONTANE.strati[1].toFixed(1)}) - 0.5) * 0.4 * a2;
+        c *= 1.0 + ${PARETI_LONTANE.contrasto.toFixed(2)} * (st - 0.5) * 2.0 * wS;
       }
     }
 #endif
