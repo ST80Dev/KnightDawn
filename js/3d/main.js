@@ -7238,8 +7238,7 @@ const biomaIn = (x, z) => carta?.bioma?.[Math.min(carta.rows - 1, Math.max(0, Ma
 async function accampaSullaCarta(p) {
   const prima = istantanea(), forza0 = Knight.forza.cur;
   const passi = Calendar.avanzaFinoA(0);
-  Knight.riposaPassi(passi);
-  if (Knight.cavallo) Knight.riposaCavallo(passi, true);
+  Knight.riposaPassi(passi);                    // il cavallo riposa con il salto di tempo (Calendar._riposoCavallo)
   const g = controllaGiornata();
   if (g.digiuno) { Knight.forza.cur = forza0; g.testi.push(SONNO_DIGIUNO); }   // a stomaco vuoto il sonno non ristora
   const notte = Knight.notteAllAperto({ fuoco: false, freddo: FUOCO.freddi.has(biomaIn(p.x, p.z)) });
@@ -8253,7 +8252,13 @@ function frame(now) {
       const aPiedi = !Knight.inSella && !sella.passaggio;
       if (k.velEffettiva < FERMO) Knight.riposaPassi(passi);
       else if (aPiedi && (k.velocita < 0 || k.andatura === 'camminata')) Knight.riposaPassi(passi * VIAGGIO.RECUPERO_CAMMINATA);
-      if (cavallo) Knight.riposaCavallo(passi, cavallo.stato.velEffettiva < FERMO);
+      // Il cavallo: da fermo riposa; senza nessuno in sella, mentre segue al passo, un terzo (come il cavaliere che cammina,
+      // richiesta dell'utente 19/12/2026); al trotto e al galoppo, per recuperare la distanza, niente.
+      if (cavallo) {
+        const c = cavallo.stato;
+        if (c.velEffettiva < FERMO) Knight.riposaCavallo(passi, true);
+        else if (aPiedi && c.andatura === 'passo') Knight.riposaCavallo(passi * VIAGGIO.RECUPERO_CAMMINATA, true);
+      }
     } else {
       cam.prendiGiroMouse();               // in pausa il mouse non gira il cavaliere
     }

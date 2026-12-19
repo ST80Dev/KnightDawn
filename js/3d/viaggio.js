@@ -402,7 +402,6 @@ export function creaCammino(o) {
         { testo: 'Riposa un poco (circa 3 ore)', scegli: () => {
           Calendar.avanza(VIAGGIO.PASSI_SOSTA);
           Knight.riposaPassi(VIAGGIO.PASSI_SOSTA);
-          if (Knight.cavallo) Knight.riposaCavallo(VIAGGIO.PASSI_SOSTA, true);
           v.stancoOk = Knight.forza.cur >= CAMMINO.forzaSosta;
         } },
         ...(sfinito ? [] : [{ testo: 'Stringi i denti e prosegui', scegli: () => { v.stancoOk = true; } }]),

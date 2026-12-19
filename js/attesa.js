@@ -44,7 +44,7 @@ const Attesa = {
     const P = this.P, testi = [];
     Calendar.avanza(1);
     Knight.forza.cur = Math.min(Knight.limiteForza(), Knight.forza.cur + (amb.riparo ? P.forzaRiparo : P.forzaAperto));
-    Knight.riposaCavallo(1, true);
+    // il cavallo riposa con il salto di tempo (Calendar._riposoCavallo)
     const g = ganci.giornata ? ganci.giornata() : { testi: [] };
     testi.push(...g.testi);
     const notte = Calendar.eNotte();

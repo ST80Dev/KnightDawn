@@ -3466,6 +3466,17 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
   0 su 10: restava fermo e serviva il fischio), da 6 s a ~2 min dopo che il cavaliere si è fermato; a 44° non sale.
   Più svelto (18/12, richiesta dell'utente): oltre i limiti ×1 → ×0,8 della velocità al passo (era ×0,5 → ×0,3),
   sempre al passo; nella stessa prova arriva da 1 a 24 s dopo che il cavaliere si è fermato (prima fino a ~2 min).
+- **Il cavallo riposa nei salti di tempo (19/12, segnalazione dell'utente)**: un solo punto, `Calendar._riposoCavallo`,
+  chiamato da `avanza`, `avanzaMinuti`, `avanzaFinoA` e `avanzaAllaProssimaOra` (pasti, lavori, soste, notti, attese,
+  Avanza); il cammino e il viaggio sulla Carta (`avanzaFrazione`, `avanzaTempoReale`, `avanzaMetri`) non riposano. Tolte
+  le tre chiamate a mano (notte sulla Carta, sosta del viaggio, T) per non contare due volte. Il combattimento riposa il
+  cavallo solo a piedi: in sella combatte (`Calendar.cavalloInMoto`). In Node da vigore 10: pasto in taverna → 12,2
+  (prima 10), 6 ore di lavoro → 50 (prima 10), sosta R → 30 (prima 10), notte 67,8 e T 70 invariati, viaggio in sella
+  3 km al passo 8,5 invariato. Insieme: a piedi al passo col cavallo in Scena si recupera il terzo del riposo come senza
+  cavallo (prima niente), e da fermi con la camminata inserita il riposo non si conta più due volte.
+  Il cavallo senza nessuno in sella che segue al passo recupera un terzo del riposo da fermo (`RECUPERO_CAMMINATA`, come
+  il cavaliere); al trotto e al galoppo, per recuperare la distanza, niente. In 1 Passo da vigore 10: fermo → 30, al
+  passo → 16,7, al trotto → 10, in sella al passo → 10.
 - **Sentieri di traverso su pendii ripidi (18/12, segnalazione dell'utente nelle Dolomiti: «se passo io deve passare
   anche lui»)**: col cavaliere vicino il cavallo puntava a un posto 4,5 m di lato a lui, sul pendio fuori dal sentiero;
   arrivato al bordo le pareti (oltre 48°) lo fermavano e dopo 2,5 s smetteva di seguire. Ora: il posto accanto e la
