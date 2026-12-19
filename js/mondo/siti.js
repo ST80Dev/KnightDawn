@@ -74,7 +74,8 @@ export const SITI = {
     alto: [['capanna', 0.55], ['fonte', 0.8], ['cappella', 1]], quotaAlta: 1400,
     // Fonte solo dove l'acqua c'è (difetto segnalato dall'utente, 18/12/2026: fonti a 2.800 m sulle creste delle Dolomiti):
     // entro `acqua` m da un corso d'acqua o da un lago, sotto `quota` m e sotto la neve perenne della regione.
-    fonte: { acqua: 150, quota: 2000 } },
+    fonte: { acqua: 400, quota: 2000 },
+    alpeggio: 0.5 },                                   // pendenza ammessa per la capanna in cima alle vie verso le cime
   // Luoghi naturali (piano di MISSIONI, approvato dall'utente il 17/12/2026): qualcosa da trovare fuori dalle strade, uno
   // ogni `perKmq` km² di terra, fra `strada[0]` e `strada[1]` m dalla strada fine più vicina, a `fra` m l'uno dall'altro,
   // almeno uno entro `villaggio` m da ogni villaggio; `prove` punti a caso per cella di 1 km; `pendenza` massima (la
@@ -946,6 +947,20 @@ export function luoghiLungoStrade(carta) {
     return null;
   };
   const conti = {}, conta1 = (t) => { conti[t] = (conti[t] ?? 0) + 1; };
+  // Alpeggi: in cima alle vie verso le cime (strade.js, nodi 'alpeggio', tagliate a STRADE.carta.quotaCime) una capanna
+  // dei pastori, così la via finisce in un posto e non nel nulla; se non c'è posto, una cappella.
+  for (const nd of carta.strade?.nodi ?? []) {
+    if (nd.tipo !== 'alpeggio') continue;
+    const ax = nd.x * carta.cella, az = nd.z !== undefined ? nd.z : nd.y * carta.cella;
+    let kb = -1, db = 400 * 400;
+    for (let k = 0; k < P.length; k++) { const d2 = (P[k][0] - ax) ** 2 + (P[k][1] - az) ** 2; if (d2 < db) { db = d2; kb = k; } }
+    if (kb < 0) continue;
+    const pc = K.pendenza.capanna;
+    K.pendenza.capanna = K.alpeggio;                // in quota il pascolo è più ripido: la capanna d'alpeggio ci sta
+    const s2 = prova(kb, 'capanna') ?? prova(kb, 'cappella');
+    K.pendenza.capanna = pc;
+    if (s2) { s2.alpeggio = true; conta1('alpeggio'); }
+  }
   // Osterie ai crocevia delle strade da carro: punti con almeno tre lati, lontani dai luoghi.
   const osterie = [];
   const crocevia = [];
