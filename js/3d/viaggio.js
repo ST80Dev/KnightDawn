@@ -119,7 +119,9 @@ export function creaViaggio(o) {
     );
     const note = [];
     if (simili) note.push('La via più comoda è la strada.');
-    if (proposta.senzaStrade) note.push('Non ci sono strade qui attorno: si va per i campi.');
+    if (proposta.senzaStrade) note.push(proposta.giroStrade
+      ? `Per le strade si farebbero ${fmt(proposta.giroStrade / 1000, 0)} km: troppo giro per la distanza, si va per i campi.`
+      : 'Non ci sono strade qui attorno: si va per i campi.');
     if (!storia) note.push('Modalità Libera: arrivi subito, senza spendere tempo né Forza.');
     if (percorso.navi.some((n) => n.t.tipo === 'barcaiolo')) note.push('Il barcaiolo porta solo di giorno.');
     else {
@@ -130,7 +132,9 @@ export function creaViaggio(o) {
     note.push('Invio: parti. Shift+clic su un altro luogo o punto: una tappa in più.');
     const breve = (p) => `${durata(p.passi)}, ${fmt(p.metri / 1000, p.metri < 10000 ? 1 : 0)} km, Forza −${Math.ceil(p.forza)}`;
     const scelteVia = simili ? [] : proposta.senzaStrade ? [
-      { testo: `○ ${VIE_NOMI.strade}: nessuna strada utile`, disponibile: false, etichetta: 'nessuna strada qui attorno', scegli: () => {} },
+      proposta.giroStrade
+        ? { testo: `○ ${VIE_NOMI.strade}: troppo lunga (${fmt(proposta.giroStrade / 1000, 0)} km)`, disponibile: false, etichetta: 'la strada c\'è, ma gira troppo', scegli: () => {} }
+        : { testo: `○ ${VIE_NOMI.strade}: nessuna strada utile`, disponibile: false, etichetta: 'nessuna strada qui attorno', scegli: () => {} },
       { testo: `● ${VIE_NOMI.campi}: ${breve(vie.campi)}`, scegli: () => {} },
     ] : ['strade', 'campi'].map((m) => ({
       testo: `${m === scelta ? '● ' : '○ '}${VIE_NOMI[m]}: ${breve(vie[m])}`,
@@ -161,7 +165,7 @@ export function creaViaggio(o) {
     const opzS = { ...base, modo: 'strade' }, opzC = { ...base, modo: 'campi' };
     // Senza una via per le strade (nessuna strada attorno a partenza o meta) resta solo quella per i campi.
     let p = cercaPercorsoTappe(carta, punti, opzS), arrivo = punti[punti.length - 1];
-    const senzaStrade = !!p.rotto, opzP = senzaStrade ? opzC : opzS;
+    const senzaStrade = !!p.rotto, opzP = senzaStrade ? opzC : opzS, giroStrade = p.perche === 'giro' ? p.metri : 0;
     if (senzaStrade) p = cercaPercorsoTappe(carta, punti, opzC);
     if (!p.rotto && !ultima.luogo) {
       const P = p.punti, prima = P.length > 2 ? P[P.length - 2] : punti[punti.length - 2];
@@ -179,7 +183,7 @@ export function creaViaggio(o) {
       return;
     }
     if (senzaStrade) {
-      proposta = { meta: ultima, arrivo, vie: { strade: null, campi: p }, scelta: 'campi', simili: false, senzaStrade: true };
+      proposta = { meta: ultima, arrivo, vie: { strade: null, campi: p }, scelta: 'campi', simili: false, senzaStrade: true, giroStrade };
       o.onCambio?.();
       return;
     }

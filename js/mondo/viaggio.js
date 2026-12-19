@@ -315,8 +315,9 @@ function sulleStrade(carta, punti) {
 // il più possibile, anche per un passo. Un A* sul grafo dei tracciati delle strade (viaPerLeStrade): salire sulla strada
 // dalla partenza e scenderne verso la meta costano `fuori`× la distanza, fra i vertici entro max(`attorno` m,
 // `attornoFrazione` × distanza) da partenza e meta. I tratti fuori strada per i campi (dritti fino a `accessoDritto` m,
-// se non ripidi); un accesso impraticabile esclude quel vertice e si riprova (`tentativi`). Senza strade attorno: null,
-// e il riquadro mostra la riga spenta (fino al 18/12/2026 si ripiegava sul percorso misto, che nella modalità reale
+// se non ripidi); un accesso impraticabile esclude quel vertice e si riprova (`tentativi`). Oltre `giro`× la distanza +
+// `giroPiu` m (tetto chiesto dall'utente): «troppo lunga». Senza strade attorno: null. In entrambi i casi il riquadro
+// mostra la riga spenta (fino al 18/12/2026 si ripiegava sul percorso misto, che nella modalità reale
 // tirava rette su per le pareti).
 // «Per i campi» (opzioni.modo 'campi'): la scorciatoia, che azzarda salite e forcelle (pendenza meno pesante dal
 // 18/12/2026: `pendenzaScala` 0,25 → 0,4). A* su una griglia fine (`passo` m, più larga nei viaggi lunghi per restare sotto
@@ -329,7 +330,7 @@ function sulleStrade(carta, punti) {
 // come ogni passo fra due nodi). La partenza e il nodo d'arrivo possono stare su un pendio. Senza via si ripiega sul
 // percorso misto solo se prende una barca (isole, laghi); altrimenti null.
 export const VIE = {
-  fuori: 3, attorno: 2000, attornoFrazione: 0.4, tentativi: 4, accessoDritto: 150,
+  fuori: 3, attorno: 2000, attornoFrazione: 0.4, tentativi: 4, giro: 3, giroPiu: 2000, accessoDritto: 150,
   campi: { passo: 125, nodiMax: 500000, margine: 3000, margineFrazione: 0.3, pendenzaMax: 0.6, pendenzaScala: 0.4,
     guado: 0.9, guadoCosto: 400, raddrizza: 1.03, pianura: 1.3, ripido: 25,
     piu: { [BIOMA.PALUDE]: 1.6, [BIOMA.FORESTA]: 1.3, [BIOMA.SABBIA]: 1.2 } },
@@ -535,6 +536,10 @@ function viaPerLeStrade(carta, da, a, V) {
       punti.push({ x, z, strada: true, grafo: true, k: cellaDiCarta(carta, x, z) });   // grafo: sul tracciato vero
     }
     for (let i = 1; i < ultimo.length; i++) punti.push({ x: ultimo[i].x, z: ultimo[i].z, strada: !!ultimo[i].strada, k: cellaDiCarta(carta, ultimo[i].x, ultimo[i].z) });
+    // Tetto al giro [deciso con l'utente, 18/12/2026]: oltre `giro`× la distanza + `giroPiu` m la strada c'è ma è troppo lunga.
+    let L = 0;
+    for (let s = 1; s < punti.length; s++) L += Math.hypot(punti[s].x - punti[s - 1].x, punti[s].z - punti[s - 1].z);
+    if (L > VIE.giro * dist + VIE.giroPiu) return { giro: L };
     for (const p of punti) p.h = terrenoIn(carta, rete, p.x, p.z, t).h;
     return punti;
   }
@@ -608,7 +613,8 @@ function creaCoda(n, cresce = false) {
  *   punti: la linea del percorso (m), `strada` dice se il tratto che arriva al punto è su strada, `c` e `m` i metri
  *   equivalenti e orizzontali fatti fin lì; passi: tempo di gioco
  *   (Passi, con la frazione); forza: Forza consumata (per forzaMax, 100 se non dato); vigore: vigore del cavallo.
- *   null se non c'è un percorso per terra.
+ *   null se non c'è un percorso per terra. Per le strade, `{ rotto: 'giro', metri }` se la via c'è ma è oltre il tetto
+ *   (VIE.giro, VIE.giroPiu).
  */
 export function cercaPercorso(carta, da, a, opzioni = {}) {
   const V = costanti(opzioni);
@@ -618,6 +624,7 @@ export function cercaPercorso(carta, da, a, opzioni = {}) {
   // Per i campi, senza via: il percorso misto qui sotto (ripiego) se attraversa l'acqua in barca, altrimenti null.
   if (opzioni.modo === 'strade' || opzioni.modo === 'campi') {
     const vp = opzioni.modo === 'strade' ? viaPerLeStrade(carta, da, a, V) : viaPerICampi(carta, da, a, V);
+    if (vp?.giro) return { rotto: 'giro', metri: vp.giro };   // per le strade: la via c'è ma supera il tetto
     if (vp) return { ...costiDelPercorso(carta, vp, [], V, opzioni), modo: opzioni.modo };
     if (opzioni.modo === 'strade') return null;
     // Per i campi il misto serve solo se prende una barca (l'acqua): senza, sarebbe la stessa retta su per le pareti.
@@ -746,7 +753,7 @@ export function cercaPercorsoTappe(carta, punti, opzioni = {}) {
     navi: [], oroNavi: 0, metriNave: 0, passiNave: 0, equivalentiTerra: 0 };
   for (let s = 1; s < punti.length; s++) {
     const p = cercaPercorso(carta, punti[s - 1], punti[s], opzioni);
-    if (!p) return { rotto: s };
+    if (!p || p.rotto) return { rotto: s, perche: p?.rotto ?? null, metri: p?.metri ?? 0 };
     const c0 = tot.equivalenti, m0 = tot.metri;    // i progressivi continuano da un tratto all'altro
     tot.punti.push(...(s > 1 ? p.punti.slice(1) : p.punti).map((q) => ({ ...q, c: q.c + c0, m: q.m + m0 })));
     for (const k of ['metri', 'metriStrada', 'salita', 'equivalenti', 'passi', 'forza', 'vigore', 'oroNavi', 'metriNave', 'passiNave', 'equivalentiTerra']) tot[k] += p[k];

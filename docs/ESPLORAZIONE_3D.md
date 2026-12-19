@@ -7102,7 +7102,8 @@ le celle della Carta (1 km nella modalità reale) e non guarda la griglia fine: 
 - **Per le strade**, il giro largo che si tiene alle strade il più possibile (anche per un passo): un solo A* sul grafo,
   dove salire sulla strada dalla partenza e scenderne verso la meta costano `VIE.fuori` (3)× la distanza, fra i vertici
   entro max(2 km, 40 % della distanza) da partenza e meta: si sale sulla strada più vicina verso la meta e la si lascia
-  dove conviene. Nessun limite al giro. I tratti fuori strada per i campi (dritti fino a 150 m se non ripidi); un accesso
+  dove conviene. Tetto al giro (chiesto dall'utente dopo la prima versione, senza): 3× la distanza + 2 km (`VIE.giro`,
+  `giroPiu`); oltre, la riga resta spenta con «troppo lunga (N km)» e «la strada c'è, ma gira troppo». I tratti fuori strada per i campi (dritti fino a 150 m se non ripidi); un accesso
   impraticabile esclude quel vertice e si riprova (fino a 4 volte). Senza strade attorno: la riga resta nel riquadro,
   spenta («nessuna strada utile», `disponibile: false`, deciso con l'utente), con i campi già scelti e la nota «Non ci
   sono strade qui attorno: si va per i campi». Mai più il ripiego sul misto.
@@ -7122,6 +7123,10 @@ le celle della Carta (1 km nella modalità reale) e non guarda la griglia fine: 
     54,7 km per le valli (al più 1669 m), per i campi 23,6 km per la forcella a 1790 m.
   - Tempi: per le strade 15–100 ms (la prima volta per Carta ~1–2 s: il grafo, fatto al caricamento con `preparaVie`),
     per i campi 8–240 ms.
+  - Con il tetto (`verifica_vie.js`, stesse coppie): generato, 1 spenta per il tetto su 49 (25,9 km per 4,9 km in linea
+    d'aria), giro massimo rimasto 2,9×; Dolomiti, 2 su 40 (13,5 km per 2,0; 34,6 per 7,8), giro massimo 3,4×; valichi
+    delle Dolomiti, 2 su 27 (32,0 km per 9,8; 67,4 per 17,0). La catena montuosa (19,2 km in linea d'aria, 54,7 per le
+    strade) resta sotto il tetto (59,6 km).
 
 ## Vista dalle vette (12/12/2026, seconda segnalazione) — fatto, da provare
 
