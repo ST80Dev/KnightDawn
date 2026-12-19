@@ -8249,9 +8249,11 @@ function frame(now) {
       const passi = Calendar.avanzaTempoReale(dt);
       // Da fermi si recupera; al passo (o all'indietro) un terzo del riposo, mentre la salita costa (contaPercorso).
       const k = knight.stato;
+      // Il recupero del cavaliere e quello del cavallo sono separati: a piedi al passo si recupera anche col cavallo in Scena.
+      const aPiedi = !Knight.inSella && !sella.passaggio;
       if (k.velEffettiva < FERMO) Knight.riposaPassi(passi);
+      else if (aPiedi && (k.velocita < 0 || k.andatura === 'camminata')) Knight.riposaPassi(passi * VIAGGIO.RECUPERO_CAMMINATA);
       if (cavallo) Knight.riposaCavallo(passi, cavallo.stato.velEffettiva < FERMO);
-      else if (!Knight.isMounted() && (k.velocita < 0 || k.andatura === 'camminata')) Knight.riposaPassi(passi * VIAGGIO.RECUPERO_CAMMINATA);
     } else {
       cam.prendiGiroMouse();               // in pausa il mouse non gira il cavaliere
     }
