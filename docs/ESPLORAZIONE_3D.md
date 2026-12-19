@@ -832,6 +832,21 @@ con copertura, fiumi mostrati, clima, luoghi, nomi e fazioni generati dalle stes
   copriva le pareti di neve. Ora da 12 a 18 km passo 93,75 m (`ORIZZONTE.anelliReale`), e sugli anelli oltre 31,25 m neve e
   roccia usano la pendenza del rilievo fine su 62,5 m se più ripida. Misura (Averau, parte del Cristallo oltre 12 km): 125 →
   528 vertici, neve 45 → 25 %, roccia 75 → 83 %; triangoli 1,26 → 1,39 M, costruzione 3,6 → 3,9–4,2 s, tessere invariate.
+- **Laghi veri delle Dolomiti** (decisi con l'utente il 19/12/2026: «togli i bacini di fondovalle, nomi veri, includi anche i
+  piccoli»): nomi e posizioni da Wikidata (CC0, nomi in italiano, se no in tedesco o in ladino); la riva dal rilievo TINITALY,
+  che dà l'acqua come superficie piana (stessa quota, pendenza quasi nulla), con tolleranze più larghe dove la superficie è
+  interpolata (Misurina, Antorno) ma al più 2,2 volte più grande del passo prima e 3 volte l'area di Wikidata (`LAGHI_VERI`,
+  `tools/dem/make_regione.py`). La mappa delle acque di Copernicus non ha Braies, Misurina né Alleghe; OpenStreetMap non
+  rispondeva. Laghi a 15,625 m con passo e nome propri in `laghi.elenco`; il fondo lo scava il gioco come per i laghetti.
+  I bacini artificiali (`BACINI`: per nome, più i laghi artificiali di Wikidata sopra 0,05 km²) si tolgono: al posto
+  dell'acqua una valle dal fiume sotto la diga (+2 m) alla quota del lago in fondo, fianchi al 45 %, diga tagliata da un cono;
+  la stessa differenza sulla griglia e sulla Carta. Quelli con la riva non piana del tutto restano come prima (fondovalle
+  piano): Mollaro, Coredo, Ghirlo, Fortezza, Pedesalto, Ravedis, Rio di Pusteria; Ponte Pià e Soraga non si trovano. Fedaia
+  resta, con la diga al posto di uno sbarramento naturale (scarpata di detriti al 50 %). Nomi sulla Carta da zoom ×2 (i laghi
+  sotto 0,05 km² da ×4). Misura (seme 570549): 98 laghi veri (17,4 km²: Santa Croce 6,6, Molveno 3,0, Braies 0,28, Misurina
+  0,17 contro ~0,13 veri, Antorno 0,02), 23 bacini tolti (Santa Giustina 3,35 km²: fondo da 529 a 479 m nei dintorni),
+  nessun luogo né sito in un lago, verifiche superate; 52 luoghi, 31 valichi, 2708 siti; quota 0,124 → 0,129 µs (indice dei
+  laghi per quadrati di 2 km); Marche identiche. `VERSIONE_REALE` reale-12.
 - **Oltre il bordo della regione** (richiesta dell'utente, 17/12/2026: niente rilievo a specchio all'orizzonte): nei primi
   2 km resta lo specchio (le quote che il generatore legge appena fuori non cambiano), poi in 4 km si passa a un rilievo
   generico coerente (`OLTRE`, `js/mondo/scena.js`): quota media e dislivello dei dintorni del confine (8 km), mossi da

@@ -33,6 +33,7 @@ import base64
 import gzip
 import json
 import math
+from collections import deque
 from pathlib import Path
 
 import numpy as np
@@ -88,6 +89,8 @@ REGIONI = {
         # (deciso con l'utente il 18/12/2026: più definizione; Copernicus e TINITALY differiscono di oltre 10 m in un punto
         # su quattro, quindi tutta la regione sul rilievo nuovo, Carta e griglia comprese).
         'fonte': 'tinitaly', 'tessera': 15.625,
+        # Laghi veri (deciso con l'utente il 19/12/2026): Braies, Misurina, Antorno, Fedaia…; i bacini di fondovalle tolti.
+        'laghiVeri': True,
     },
 }
 CELLA = 1000.0
@@ -160,6 +163,216 @@ def conche(h, passo):
                       'livello': round(float(F[m].max()), 1), 'area': round(float(area[k]), 3),
                       'distanza': base64.b64encode(dist.tobytes()).decode('ascii')})
     return laghi
+# Laghi veri (deciso con l'utente il 19/12/2026): i laghi con nome di Wikidata, la riva dal rilievo a 10 m (TINITALY dà
+# l'acqua come superficie piana: punti alla stessa quota, pendenza quasi nulla); dove non è piana del tutto (Misurina,
+# Antorno: superficie interpolata) si allarga la tolleranza. I bacini artificiali (`bacini`, per nome) si tolgono: al
+# posto dell'acqua una valle scavata dalla quota del lago a quella del fiume sotto la diga, diga compresa. Con
+# `sbarramento` (Fedaia) il lago resta e la diga diventa uno sbarramento naturale (scarpata di detriti).
+LAGHI_VERI = {
+    'raggio': 250.0,          # m attorno al punto di Wikidata in cui cercare l'acqua
+    'prove': ((0.3, 0.015), (2.0, 0.05), (3.0, 0.065), (4.0, 0.08)),   # (tolleranza di quota m, pendenza massima) dalla più stretta
+    'minimo': 0.002,          # km²: sotto, non è un lago (o il rilievo non lo vede)
+    'larga': 0.004,           # km²: sotto, si prova la tolleranza successiva
+    'tettoLargo': 0.5,        # km²: con le tolleranze larghe al più così (oltre, l'acqua è «uscita» nei prati)
+    'oltreArea': 3.0,         # con le tolleranze larghe al più tante volte l'area di Wikidata, se c'è
+    'cresce': 2.2,            # con la tolleranza successiva il lago può crescere al più di tante volte
+    'finestra': (1500.0, 9000.0),   # m: metà lato della finestra di ricerca (minima, massima)
+    'margine': 2,             # punti attorno alla riva nel riquadro del lago
+    # Valle dei bacini tolti: fondo dalla quota del fiume sotto la diga (al punto di uscita) a quella del lago (in fondo),
+    # fianchi a `fianco` (pendenza), raccordo a cono attraverso la diga (`cono`, pendenza, fino a `diga` m).
+    'fianco': 0.45, 'cono': 0.35, 'diga': 400.0, 'sotto': (150.0, 700.0),
+    'scarpata': 0.5,          # sbarramento naturale: pendenza della scarpata di detriti a valle, per `diga` m
+}
+
+
+def _componente(a, g, r, c, tol, gmax):
+    v = a[r, c]
+    m = (np.abs(a - v) < tol) & (g < gmax)
+    lab, _ = ndimage.label(m)
+    k = lab[r, c]
+    if not k:
+        return None
+    comp = ndimage.binary_fill_holes(lab == k)
+    if comp[0].any() or comp[-1].any() or comp[:, 0].any() or comp[:, -1].any():
+        return 'bordo'
+    return comp
+
+
+def cercaLago(h, P, x, z, area=None):
+    """Maschera del lago attorno al punto (x, z) del mondo, su h (passo P): (r0, c0, maschera, livello, prova) o None.
+    Se l'acqua tocca il bordo della finestra, la finestra raddoppia (fino a `finestra`[1])."""
+    K = LAGHI_VERI
+    W = K['finestra'][0]
+    if area:
+        W = min(K['finestra'][1], max(W, 2.5 * math.sqrt(area) * 1000))
+    while True:
+        r = _cercaLago(h, P, x, z, W, area)
+        if r != 'bordo' or W >= K['finestra'][1]:
+            return None if r == 'bordo' else r
+        W = min(K['finestra'][1], 2 * W)
+
+
+def _cercaLago(h, P, x, z, W, area=None):
+    K = LAGHI_VERI
+    nz, nx = h.shape
+    rc, cc = int(round(z / P)), int(round(x / P))
+    w = int(W / P)
+    r0, r1, c0, c1 = max(0, rc - w), min(nz, rc + w + 1), max(0, cc - w), min(nx, cc + w + 1)
+    a = h[r0:r1, c0:c1]
+    if np.isnan(a).any():
+        a = np.where(np.isnan(a), -1e4, a)
+    gy, gx = np.gradient(a, P)
+    g = np.hypot(gx, gy)
+    rr, cr = rc - r0, cc - c0
+    s = int(K['raggio'] / P)
+    ys, xs = np.mgrid[-s:s + 1, -s:s + 1]
+    dentro = (ys ** 2 + xs ** 2 <= s * s)
+    trovato = None
+    for i, (tol, gmax) in enumerate(K['prove']):
+        # Seme: il punto più piano vicino al punto di Wikidata (che può stare sulla riva).
+        sub = g[max(0, rr - s):rr + s + 1, max(0, cr - s):cr + s + 1]
+        msk = dentro[:sub.shape[0], :sub.shape[1]] if rr - s >= 0 and cr - s >= 0 else np.ones_like(sub, bool)
+        cand = np.argwhere((sub < gmax) & msk)
+        if not len(cand):
+            continue
+        # i semi candidati più vicini al punto, al più 12 (componenti diverse)
+        d = np.hypot(cand[:, 0] + max(0, rr - s) - rr, cand[:, 1] + max(0, cr - s) - cr)
+        migliore = None
+        for j in np.argsort(d)[:200:16]:
+            sr, sc = cand[j][0] + max(0, rr - s), cand[j][1] + max(0, cr - s)
+            comp = _componente(a, g, sr, sc, tol, gmax)
+            if isinstance(comp, str):
+                if i == 0:
+                    return 'bordo'
+                continue
+            if comp is not None and (migliore is None or comp.sum() > migliore.sum()):
+                migliore = comp
+        if migliore is None:
+            continue
+        km2 = migliore.sum() * P * P / 1e6
+        if i > 0 and km2 > K['tettoLargo']:
+            break
+        # Superficie interpolata (non piana): la tolleranza più larga se il lago cresce al più di `cresce` volte.
+        if trovato is not None and km2 > K['cresce'] * trovato[0].sum() * P * P / 1e6:
+            break
+        # Con l'area nota (Wikidata) la tolleranza larga non può farlo molto più grande (prati piani attorno).
+        if i > 0 and area and km2 > max(K['oltreArea'] * area, K['minimo'] * 4):
+            break
+        if trovato is not None or km2 >= K['minimo']:
+            trovato = (migliore, i)
+        if km2 >= K['larga'] and i == 0:
+            break
+    if trovato is None:
+        return None
+    comp, i = trovato
+    return r0, c0, comp, float(np.median(a[comp])), i
+
+
+def lagoInElenco(r0, c0, comp, livello, P, nome):
+    """Voce di regione.json (laghi.elenco) con passo proprio, nome e punto più lontano dalle rive."""
+    g = LAGHI_VERI['margine']
+    ys, xs = np.where(comp)
+    a0, a1, b0, b1 = max(0, ys.min() - g), ys.max() + g + 1, max(0, xs.min() - g), xs.max() + g + 1
+    sub = np.zeros((a1 - a0, b1 - b0), bool)
+    m = comp[a0:a1, b0:b1]
+    sub[:m.shape[0], :m.shape[1]] = m
+    edt = ndimage.distance_transform_edt(sub)
+    dist = np.clip(np.ceil(edt), 0, 255).astype(np.uint8)
+    k = np.unravel_index(np.argmax(edt), edt.shape)
+    return {'nome': nome, 'x0': (c0 + b0) * P, 'z0': (r0 + a0) * P, 'nx': int(sub.shape[1]), 'nz': int(sub.shape[0]),
+            'passo': P, 'livello': round(livello, 1), 'area': round(float(comp.sum() * P * P / 1e6), 3),
+            'cx': round((c0 + b0 + k[1]) * P, 1), 'cz': round((r0 + a0 + k[0]) * P, 1),
+            'distanza': base64.b64encode(dist.tobytes()).decode('ascii')}
+
+
+def togliBacino(h, P, r0, c0, comp, livello):
+    """Valle al posto del bacino (in place su h): restituisce (riga, colonna) dell'uscita e la quota del fiume sotto."""
+    K = LAGHI_VERI
+    ys, xs = np.where(comp)
+    m = int(K['sotto'][1] / P) + 2
+    a0, a1 = max(0, ys.min() + r0 - m), min(h.shape[0], ys.max() + r0 + m + 1)
+    b0, b1 = max(0, xs.min() + c0 - m), min(h.shape[1], xs.max() + c0 + m + 1)
+    A = h[a0:a1, b0:b1]
+    M = np.zeros(A.shape, bool)
+    M[ys + r0 - a0, xs + c0 - b0] = True
+    # Uscita: il punto fuori dal lago, a 150–700 m dalla riva, più basso (il fiume sotto la diga); la riva più vicina.
+    dFuori = ndimage.distance_transform_edt(~M) * P
+    anello = (dFuori >= K['sotto'][0]) & (dFuori <= K['sotto'][1])
+    q = np.where(anello, A, np.inf)
+    ub = np.unravel_index(np.argmin(q), q.shape)
+    hb = float(A[ub])
+    rive = np.argwhere(M)
+    j = np.argmin(np.hypot(rive[:, 0] - ub[0], rive[:, 1] - ub[1]))
+    uscita = tuple(rive[j])
+    # Fondo: dalla quota del fiume (+2 m) all'uscita fino alla quota del lago nel punto più lontano dall'uscita
+    # (distanza dentro il lago), con i fianchi dalla riva.
+    dist = np.full(A.shape, np.inf)
+    dist[uscita] = 0
+    # distanza geodetica dentro il lago (8 vicini, a ondate)
+    coda = deque([uscita])
+    while coda:
+        r, c = coda.popleft()
+        for dr, dc, w in ((-1, 0, 1), (1, 0, 1), (0, -1, 1), (0, 1, 1), (-1, -1, 1.414), (-1, 1, 1.414), (1, -1, 1.414), (1, 1, 1.414)):
+            rr, cc = r + dr, c + dc
+            if 0 <= rr < A.shape[0] and 0 <= cc < A.shape[1] and M[rr, cc] and dist[rr, cc] > dist[r, c] + w:
+                dist[rr, cc] = dist[r, c] + w
+                coda.append((rr, cc))
+    dmax = dist[M & np.isfinite(dist)].max()
+    t = np.where(M & np.isfinite(dist), dist / max(dmax, 1), 1)
+    fondo = hb + 2 + (livello - hb - 2) * np.sqrt(t)
+    dRiva = ndimage.distance_transform_edt(M) * P
+    nuovo = np.maximum(fondo, livello - K['fianco'] * dRiva)
+    A[M] = np.minimum(A[M], nuovo[M])
+    # Diga e gola: cono dall'uscita (scava attraverso la diga) fino a `diga` m.
+    yy, xx = np.mgrid[0:A.shape[0], 0:A.shape[1]]
+    dU = np.hypot(yy - uscita[0], xx - uscita[1]) * P
+    cono = hb + 2 + K['cono'] * dU
+    vicino = (dU < K['diga']) & ~M
+    A[vicino] = np.minimum(A[vicino], cono[vicino])
+    return (a0 + uscita[0], b0 + uscita[1]), hb
+
+
+def sbarramento(h, P, r0, c0, comp, livello):
+    """Sbarramento naturale al posto della diga (in place): scarpata di detriti dal ciglio del lago verso valle."""
+    K = LAGHI_VERI
+    ys, xs = np.where(comp)
+    m = int(K['diga'] / P) + 2
+    a0, a1 = max(0, ys.min() + r0 - m), min(h.shape[0], ys.max() + r0 + m + 1)
+    b0, b1 = max(0, xs.min() + c0 - m), min(h.shape[1], xs.max() + c0 + m + 1)
+    A = h[a0:a1, b0:b1]
+    M = np.zeros(A.shape, bool)
+    M[ys + r0 - a0, xs + c0 - b0] = True
+    dFuori = ndimage.distance_transform_edt(~M) * P
+    rampa = livello + 2 - K['scarpata'] * dFuori
+    fuori = (~M) & (dFuori < K['diga'])
+    A[fuori] = np.maximum(A[fuori], rampa[fuori])
+
+
+# Bacini artificiali da togliere (Dolomiti): Wikidata li segna come laghi artificiali solo in parte; questi per nome.
+# I bacini artificiali piccoli (sotto `piccolo` km²) fuori dall'elenco restano come laghetti (pozze di malga e di
+# impianti, che sembrano naturali); Fedaia resta con lo sbarramento naturale.
+BACINI = {
+    'togli': ('Santa Giustina', 'Vernago', 'Centro Cadore', 'Auronzo', 'Valdaora', 'Cavia', 'Valle di Cadore', 'Val Noana',
+              'Vajont', 'Cà Zul', 'Zoccolo', 'Cà Selva', 'Sauris', 'Ravedis', 'Piazze', 'Tramonti', 'Fortezza', 'Pontesei',
+              'Val Gallina', 'Stua', 'Ghirlo', 'Vodo di Cadore', 'Rio di Pusteria'),
+    'sbarramento': ('Fedaia',),
+    'artificiali': ('Q131681', 'Q3215290'),
+    'piccolo': 0.05,
+}
+
+
+def destino(nome, tipi, area):
+    """'lago', 'togli' o 'sbarramento' per un lago di Wikidata."""
+    B = BACINI
+    if any(n in nome for n in B['sbarramento']):
+        return 'sbarramento'
+    if any(n in nome for n in B['togli']):
+        return 'togli'
+    if tipi & set(B['artificiali']) and area >= B['piccolo']:
+        return 'togli'
+    return 'lago'
+
+
 RIALZI = {'mediana': 280.0, 'liscia': 250.0, 'piano': (0.04, 0.08), 'tetto': 1.5,
           'dintorni': 1000.0, 'dislivello': (30.0, 60.0), 'massimo': 30.0}
 FONDALE = {'costa': 40.0, 'perKm': 3.0}
@@ -324,6 +537,77 @@ def interroga(q):
         return json.load(r)['results']['bindings']
 
 
+def laghiWikidata(R, crs):
+    """Laghi con nome di Wikidata nella regione: [{nome, tipi, area (km² o None), x, z (m del mondo)}]."""
+    import re
+    from rasterio.warp import transform
+    km = 111000 * math.cos(math.radians(R['lat']))
+    sw = (R['lon'] + R['ovest'] / km, R['lat'] + R['sud'] / 111000)
+    ne = (R['lon'] + R['est'] / km, R['lat'] + R['nord'] / 111000)
+    q = (f'SELECT ?i ?l ?de ?lld ?t ?c ?a WHERE {{ SERVICE wikibase:box {{ ?i wdt:P625 ?c . '
+         f'bd:serviceParam wikibase:cornerSouthWest "Point({sw[0]} {sw[1]})"^^geo:wktLiteral . '
+         f'bd:serviceParam wikibase:cornerNorthEast "Point({ne[0]} {ne[1]})"^^geo:wktLiteral . }} '
+         '?i wdt:P31 ?t . VALUES ?t { wd:Q23397 wd:Q131681 wd:Q3215290 } OPTIONAL { ?i wdt:P2046 ?a } '
+         'OPTIONAL { ?i rdfs:label ?l FILTER(lang(?l)="it") } OPTIONAL { ?i rdfs:label ?de FILTER(lang(?de)="de") } '
+         'OPTIONAL { ?i rdfs:label ?lld FILTER(lang(?lld)="lld") } }')
+    voci = {}
+    for b in interroga(q):
+        m = re.match(r'Point\(([-\d.]+) ([-\d.]+)\)', b['c']['value'])
+        nome = next((b[k]['value'] for k in ('l', 'de', 'lld') if k in b), '')
+        if not m or not nome:
+            continue
+        v = voci.setdefault(b['i']['value'], {'nome': nome[0].upper() + nome[1:], 'tipi': set(), 'lon': float(m[1]),
+                                              'lat': float(m[2]), 'area': None})
+        v['tipi'].add(b['t']['value'].rsplit('/', 1)[-1])
+        if 'a' in b:
+            a = float(b['a']['value'])
+            v['area'] = a / 1e6 if a > 50 else a           # qualche voce in m² invece che in km²
+    voci = sorted(voci.values(), key=lambda v: (-(v['area'] or 0), v['nome']))
+    xs, ys = transform(CRS.from_epsg(4326), crs, [v['lon'] for v in voci], [v['lat'] for v in voci])
+    L, A = dimensioni(R)
+    out = []
+    for v, x, y in zip(voci, xs, ys):
+        v['x'], v['z'] = x - R['ovest'], R['nord'] - y
+        if 0 <= v['x'] <= L and 0 <= v['z'] <= A:
+            out.append(v)
+    return out
+
+
+def laghiVeri(R, crs, h, P):
+    """Laghi veri su h (quote dei punti a passo P, modificate qui: bacini tolti, sbarramenti): voci di laghi.elenco e
+    maschera dei punti di lago."""
+    h0 = h.copy()
+    occupato = np.zeros(h.shape, bool)
+    elenco, tolti, persi = [], [], []
+    for v in laghiWikidata(R, crs):
+        r = cercaLago(h0, P, v['x'], v['z'], v['area'])
+        if r is None:
+            persi.append(v['nome'])
+            continue
+        r0, c0, comp, livello, prova = r
+        ys, xs = np.where(comp)
+        if occupato[ys + r0, xs + c0].mean() > 0.3:       # lo stesso lago con due voci
+            continue
+        occupato[ys + r0, xs + c0] = True
+        km2 = comp.sum() * P * P / 1e6
+        d = destino(v['nome'], v['tipi'], km2)
+        if d == 'togli' and prova > 0:
+            # Riva non piana del tutto: il bacino potrebbe comprendere i prati attorno, e scavarli farebbe danni.
+            persi.append(v['nome'] + ' (bacino, riva incerta)')
+            continue
+        if d == 'togli':
+            togliBacino(h, P, r0, c0, comp, livello)
+            occupato[ys + r0, xs + c0] = False
+            tolti.append(f"{v['nome']} ({km2:.2f} km²)")
+            continue
+        if d == 'sbarramento':
+            sbarramento(h, P, r0, c0, comp, livello)
+        elenco.append(lagoInElenco(r0, c0, comp, livello, P, v['nome']))
+    print(f"laghi veri: {len(elenco)} ({sum(l['area'] for l in elenco):.1f} km²); bacini tolti {len(tolti)}: {', '.join(tolti)}")
+    print(f"  non trovati nel rilievo ({len(persi)}): {', '.join(persi)}")
+    return elenco, occupato
+
+
 def luoghiVeri(R, crs, dove):
     import re
     from rasterio.warp import transform
@@ -462,27 +746,7 @@ def main():
     mareC = frazione > 0.5
     hC = fondale(hc, mareC, CELLA)
 
-    print('conche…')
-    laghi = conche(hG, PASSO)
-    if 'laghiAcqua' in R:
-        acqua = np.nan_to_num(w).astype(np.uint8) >= 2          # WBM: 2 lago, 3 fiume
-        tenuti = []
-        for l in laghi:
-            d = np.frombuffer(base64.b64decode(l['distanza']), np.uint8).reshape(l['nz'], l['nx']) > 0
-            r0, c0 = int(round(l['z0'] / PASSO)), int(round(l['x0'] / PASSO))
-            if (acqua[r0:r0 + l['nz'], c0:c0 + l['nx']] & d).sum() >= R['laghiAcqua'] * d.sum():
-                tenuti.append(l)
-        print(f"laghetti con acqua vera: {len(tenuti)} su {len(laghi)}")
-        laghi = tenuti
-    print(f"laghetti: {len(laghi)}, {sum(l['area'] for l in laghi):.1f} km²")
-
-    dove = a.out / R['nome']
-    dove.mkdir(parents=True, exist_ok=True)
-    np.round(hC * 10).astype('<i2').tofile(dove / 'carta.bin')
-    mareC.astype(np.uint8).tofile(dove / 'mare.bin')
-    qG = np.round(hG * 10)
-    (dove / 'griglia.bin.gz').write_bytes(gzip.compress(differenze(qG).tobytes(), compresslevel=9, mtime=0))
-    print('tessere…')
+    print('rilievo delle tessere…')
     P, L = R.get('tessera', TESSERA['passo']), TESSERA['lato']
     if tin:
         # TINITALY è il suolo nudo: i rialzi si spianano solo dove resta Copernicus (riquadro fuori dalla copertura).
@@ -498,6 +762,51 @@ def main():
         hT0 = hT
         hT = spianaRialzi(hT, P)
     print(f'rialzi spianati: {(hT0 - hT > 0.5).mean() * 100:.1f} % dei punti, al più {(hT0 - hT).max():.1f} m')
+    veri, inLago = [], None
+    if R.get('laghiVeri'):
+        # Laghi veri sul rilievo delle tessere; i bacini tolti e gli sbarramenti cambiano le quote: la stessa differenza
+        # va sulla griglia (punto ogni 62,5 m = ogni k punti) e sulla Carta (media sulla cella).
+        prima = hT.copy()
+        veri, inLago = laghiVeri(R, crs, hT, P)
+        delta = hT - prima
+        k = int(round(PASSO / P))
+        hG = hG + ndimage.uniform_filter(delta, k + 1)[::k, ::k][:hG.shape[0], :hG.shape[1]]
+        kc = int(round(CELLA / P))
+        hC = hC + delta[:rows * kc, :cols * kc].reshape(rows, kc, cols, kc).mean(axis=(1, 3))
+        print(f'  quote cambiate: {(delta != 0).mean() * 100:.2f} % dei punti, scavo fino a {-delta.min():.0f} m')
+
+    print('conche…')
+    laghi = conche(hG, PASSO)
+    if 'laghiAcqua' in R:
+        acqua = np.nan_to_num(w).astype(np.uint8) >= 2          # WBM: 2 lago, 3 fiume
+        tenuti = []
+        for l in laghi:
+            d = np.frombuffer(base64.b64decode(l['distanza']), np.uint8).reshape(l['nz'], l['nx']) > 0
+            r0, c0 = int(round(l['z0'] / PASSO)), int(round(l['x0'] / PASSO))
+            if (acqua[r0:r0 + l['nz'], c0:c0 + l['nx']] & d).sum() >= R['laghiAcqua'] * d.sum():
+                tenuti.append(l)
+        print(f"laghetti con acqua vera: {len(tenuti)} su {len(laghi)}")
+        laghi = tenuti
+    if inLago is not None:
+        # Le conche dentro un lago vero (lo stesso lago visto dalla griglia) lasciano il posto al lago vero.
+        tenuti = []
+        for l in laghi:
+            d = np.frombuffer(base64.b64decode(l['distanza']), np.uint8).reshape(l['nz'], l['nx']) > 0
+            r0, c0 = int(round(l['z0'] / P)), int(round(l['x0'] / P))
+            k = int(round(PASSO / P))
+            sotto = inLago[r0:r0 + l['nz'] * k:k, c0:c0 + l['nx'] * k:k][:l['nz'], :l['nx']]
+            if not (sotto[:d.shape[0], :d.shape[1]] & d[:sotto.shape[0], :sotto.shape[1]]).any():
+                tenuti.append(l)
+        print(f"laghetti dentro i laghi veri: {len(laghi) - len(tenuti)}")
+        laghi = tenuti + veri
+    print(f"laghetti: {len(laghi)}, {sum(l['area'] for l in laghi):.1f} km²")
+
+    dove = a.out / R['nome']
+    dove.mkdir(parents=True, exist_ok=True)
+    np.round(hC * 10).astype('<i2').tofile(dove / 'carta.bin')
+    mareC.astype(np.uint8).tofile(dove / 'mare.bin')
+    qG = np.round(hG * 10)
+    (dove / 'griglia.bin.gz').write_bytes(gzip.compress(differenze(qG).tobytes(), compresslevel=9, mtime=0))
     qT = np.round(fondale(hT, mareT, P) * 10)
     k = int(round(L / P))                          # punti per lato di tessera, meno quello in comune
     ntr, ntc = int(math.ceil((qT.shape[0] - 1) / k)), int(math.ceil((qT.shape[1] - 1) / k))
@@ -531,8 +840,11 @@ def main():
                     'presenti': presenti, 'rialzi': RIALZI,
                     'formato': 'come la griglia; [c, r, nx, nz] per tessera, file c_r.bin.gz, origine (c·lato, r·lato)'},
         'luoghi': 'luoghi.json',
-        'laghi': {'passo': PASSO, 'elenco': laghi, 'fonte': 'conche chiuse della griglia fine (CONCHE)',
-                  'formato': 'x0, z0 (m), nx × nz punti; distanza: base64 di Uint8, punti dalla riva (0 = terra)'},
+        'laghi': {'passo': PASSO, 'elenco': laghi,
+                  'fonte': 'conche chiuse della griglia fine (CONCHE)' + ('; laghi veri: nomi e posizioni da Wikidata (CC0), '
+                           'rive dal rilievo (LAGHI_VERI), bacini artificiali tolti (BACINI)' if veri else ''),
+                  'formato': 'x0, z0 (m), nx × nz punti (passo dell\'elenco, o `passo` della voce); distanza: base64 di '
+                             'Uint8, punti dalla riva (0 = terra); laghi veri: nome, cx, cz (m: punto più lontano dalle rive)'},
         'fondale': FONDALE,
         'quote': {'min': float(terra.min()), 'max': float(terra.max()), 'mare': float(mareG.mean())},
         'fonte': 'TINITALY 1.1 (10 m) e Copernicus GLO-30 (fuori dall\'Italia; WBM)' if tin else 'Copernicus GLO-30 (DEM e WBM)',

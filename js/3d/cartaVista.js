@@ -1497,6 +1497,19 @@ export function createCartaVista(contenitore, opzioni = {}) {
         conAlone(ctx, () => segnoSito(ctx, st, px, py, m), 2.5 * dpr);
       }
     }
+    // Laghi veri (modalità reale): il nome, da zoom ×2, nel punto più lontano dalle rive.
+    const laghiVeri = carta.rilievoFine?.laghi;
+    if (laghiVeri?.length && vista.z >= 2) {
+      const C = carta.cella;
+      ctx.font = `italic ${Math.round(10.5 * dpr)}px Georgia, serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (const l of laghiVeri) {
+        if (!l.nome || (l.area < 0.05 && vista.z < 4) || !noto(l.cx / C, l.cz / C)) continue;
+        const [px, py] = P(l.cx / C, l.cz / C);
+        if (px < -80 * dpr || py < -20 || px > larghezza + 80 * dpr || py > altezza + 20) continue;
+        conAlone(ctx, () => { ctx.fillStyle = '#1f4f78'; ctx.fillText(l.nome, px, py); }, 2.5 * dpr);
+      }
+    }
     if (carta.luoghi) {
       const C = carta.cella;
       ctx.font = `${Math.round(11 * dpr)}px Georgia, serif`;
