@@ -71,7 +71,11 @@ export const SITI = {
     osteria: { da: 1.5, fra: 7 },
     // tipi per fascia (probabilità cumulate); in alto e sui sentieri la capanna del pastore al posto di casale e fienile
     basso: [['casale', 0.4], ['fienile', 0.65], ['cappella', 0.8], ['fonte', 1]],
-    alto: [['capanna', 0.55], ['fonte', 0.8], ['cappella', 1]], quotaAlta: 1400 },
+    alto: [['capanna', 0.55], ['fonte', 0.8], ['cappella', 1]], quotaAlta: 1400,
+    // Fonte solo dove l'acqua c'è (difetto segnalato dall'utente, 18/12/2026: fonti a 2.800 m sulle creste delle Dolomiti):
+    // entro `acqua` m da un corso d'acqua o da un lago, sotto `quota` m e sotto la neve perenne della regione.
+    fonte: { acqua: 400, quota: 2000 },
+    alpeggio: 0.5 },                                   // pendenza ammessa per la capanna in cima alle vie verso le cime
   // Luoghi naturali (piano di MISSIONI, approvato dall'utente il 17/12/2026): qualcosa da trovare fuori dalle strade, uno
   // ogni `perKmq` km² di terra, fra `strada[0]` e `strada[1]` m dalla strada fine più vicina, a `fra` m l'uno dall'altro,
   // almeno uno entro `villaggio` m da ogni villaggio; `prove` punti a caso per cella di 1 km; `pendenza` massima (la
@@ -930,6 +934,8 @@ export function luoghiLungoStrade(carta) {
           const gz = (quotaMondo(carta, x, z + d, seed) - quotaMondo(carta, x, z - d, seed)) / (2 * d);
           const pend = Math.sqrt(gx * gx + gz * gz);
           if (pend > (K.pendenza[tipo] ?? K.pendenza.altro) || !fuoriAcqua(carta, x, z, tipo, seed)) continue;
+          if (tipo === 'fonte' && (h > Math.min(K.fonte.quota, carta.reale?.neve ?? Infinity)
+            || distanzaAcqua(carta, x, z, true) > K.fonte.acqua)) continue;
           const sito = { tipo, x, z, quota: h, pendenza: pend, strada: true,
             verso: Math.round(Math.atan2(f.z[i] - z, f.x[i] - x) * 1000) / 1000, distanza: Math.round((off + piu) * 10) / 10 };
           sito.id = carta.siti.length; carta.siti.push(sito); presi.push([x, z, r]);
@@ -941,6 +947,20 @@ export function luoghiLungoStrade(carta) {
     return null;
   };
   const conti = {}, conta1 = (t) => { conti[t] = (conti[t] ?? 0) + 1; };
+  // Alpeggi: in cima alle vie verso le cime (strade.js, nodi 'alpeggio', tagliate a STRADE.carta.quotaCime) una capanna
+  // dei pastori, così la via finisce in un posto e non nel nulla; se non c'è posto, una cappella.
+  for (const nd of carta.strade?.nodi ?? []) {
+    if (nd.tipo !== 'alpeggio') continue;
+    const ax = nd.x * carta.cella, az = nd.z !== undefined ? nd.z : nd.y * carta.cella;
+    let kb = -1, db = 400 * 400;
+    for (let k = 0; k < P.length; k++) { const d2 = (P[k][0] - ax) ** 2 + (P[k][1] - az) ** 2; if (d2 < db) { db = d2; kb = k; } }
+    if (kb < 0) continue;
+    const pc = K.pendenza.capanna;
+    K.pendenza.capanna = K.alpeggio;                // in quota il pascolo è più ripido: la capanna d'alpeggio ci sta
+    const s2 = prova(kb, 'capanna') ?? prova(kb, 'cappella');
+    K.pendenza.capanna = pc;
+    if (s2) { s2.alpeggio = true; conta1('alpeggio'); }
+  }
   // Osterie ai crocevia delle strade da carro: punti con almeno tre lati, lontani dai luoghi.
   const osterie = [];
   const crocevia = [];
