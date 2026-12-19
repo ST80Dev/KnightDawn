@@ -83,7 +83,9 @@ export const STRADE = {
     // restava un albero (misurato su 10 semi: rete 1,5–1,7× la strada diretta possibile, 65 % delle coppie oltre 1,3×).
     rocche: { rapporto: 1.3, entro: 35000 },
     quotaMulattiera: 1500, quotaSentiero: 2100,   // m: tratti che salgono oltre diventano mulattiera / sentiero
-    cime: { numero: 4, raggio: 6, quota: 1100, distanza: 10 },   // sentieri alle cime panoramiche
+    forcellaAltrove: 3,                          // km fra i due attacchi del sentiero di una forcella (di qua e di là)
+    forcellaQuota: 2500,                         // m: forcelle più alte senza sentiero (come i valichi delle Dolomiti)
+    quotaCieca: 2000,                            // m: rami ciechi che salgono oltre si tolgono (potaCiechiAlti)
   },
   scena: {
     tratto: 4,                  // celle della rete tra due punti fissi (~4 km)
@@ -386,30 +388,6 @@ function nodiRete(carta) {
   return { nodi, valichi };
 }
 
-/** Cime panoramiche per i sentieri: massimi locali alti, lontani tra loro, fuori dalle pareti. */
-function cime(carta) {
-  const { cols, rows, quota, mare, asprezza } = carta, C = STRADE.carta.cime;
-  const out = [];
-  for (let y = C.raggio; y < rows - C.raggio; y++) {
-    for (let x = C.raggio; x < cols - C.raggio; x++) {
-      const i = y * cols + x, q = quota[i];
-      if (q < C.quota || mare[i] || (asprezza && asprezza[i] > 0.5)) continue;
-      let massimo = true;
-      for (let b = -C.raggio; b <= C.raggio && massimo; b++) {
-        for (let a = -C.raggio; a <= C.raggio; a++) if ((a || b) && quota[(y + b) * cols + x + a] > q) { massimo = false; break; }
-      }
-      if (massimo) out.push({ x: x + 0.5, y: y + 0.5, q });
-    }
-  }
-  out.sort((a, b) => b.q - a.q);
-  const scelte = [];
-  for (const c of out) {
-    if (scelte.length >= C.numero) break;
-    if (scelte.every((s) => Math.hypot(s.x - c.x, s.y - c.y) >= C.distanza)) scelte.push(c);
-  }
-  return scelte;
-}
-
 /**
  * Rete delle strade sulla Carta: aggiunge `carta.strade` = { nodi, archi, ponti, info }. Ogni arco ha la classe,
  * i nodi agli estremi (o -1 per un sentiero che parte dalla rete) e il percorso in coordinate della Carta (km, come
@@ -549,14 +527,20 @@ export function aggiungiStrade(carta) {
   for (let k = origine.length; k < archi.length; k++) origine[k] = 'traVillaggi';
   const raccordiCorti = collegaRaccordiCorti(carta, archi, registra, traccia, cellaDi);
   for (let k = origine.length; k < archi.length; k++) origine[k] = 'raccordo';
+  const potati = potaCiechiAlti(carta, archi, nodi, origine);
   const sfoltite = sfoltisci(carta, archi, nodi, origine);
   stato.strada.fill(0);
   for (const a of archi) for (let s = 0; s < a.x.length; s++) stato.strada[cellaDi(a.x[s], a.y[s])] = 1;
   for (let k = ponti.length - 1; k >= 0; k--) if (!sfoltite.ponti.has(cellaDi(ponti[k].x, ponti[k].y))) { stato.ponti.delete(cellaDi(ponti[k].x, ponti[k].y)); ponti.splice(k, 1); }
   guadi = sfoltite.guadi;
-  // Sentieri dalla rete alle cime panoramiche e alle forcelle dei gruppi montuosi.
-  const mete = cime(carta).map((c) => ({ ...c, tipo: 'cima' }));
-  for (const g of carta.massicci ?? []) for (const f of g.forcelle) mete.push({ x: f.x, y: f.y, tipo: 'forcella' });
+  // Sentieri alle forcelle dei gruppi montuosi, solo se la forcella si passa: un sentiero dalla rete di qua e uno dalla
+  // rete di là (sorgenti dall'altra parte della forcella e a `forcella.altrove` km dal primo attacco), altrimenti nessuno.
+  // Niente sentieri alle cime (scelta dell'utente, 18/12/2026: «nel medioevo non si mettevano a fare mulattiere e
+  // sentieri così battuti solo per arrivare in vetta»; in alta quota solo le vie che portano a un'altra valle).
+  const mete = [];
+  for (const g of carta.massicci ?? []) for (const f of g.forcelle) {
+    if (quota[cellaDi(f.x, f.y)] <= C.forcellaQuota) mete.push({ x: f.x, y: f.y, tipo: 'forcella' });
+  }
   for (const m of mete) {
     const sorgenti = [];
     for (let k = 0; k < n; k++) if (stato.strada[k]) sorgenti.push(k);
@@ -564,10 +548,18 @@ export function aggiungiStrade(carta) {
     const bersaglio = cellaDi(m.x, m.y);
     permesse.add(bersaglio);
     const celle = traccia('sentiero', sorgenti, bersaglio);
-    if (!celle || celle.length < 2) continue;
+    if (!celle || celle.length < 2) { permesse.delete(bersaglio); continue; }
+    const a0 = celle[0], ax = (a0 % cols) + 0.5 - m.x, ay = ((a0 / cols) | 0) + 0.5 - m.y;
+    const altrove = sorgenti.filter((k) => {
+      const bx = (k % cols) + 0.5 - m.x, by = ((k / cols) | 0) + 0.5 - m.y;
+      return ax * bx + ay * by < 0 && Math.hypot(bx - ax, by - ay) * carta.cella / 1000 >= C.forcellaAltrove;
+    });
+    const celle2 = altrove.length ? traccia('sentiero', altrove, bersaglio) : null;
+    if (!celle2 || celle2.length < 2) { permesse.delete(bersaglio); continue; }
     const id = nodi.length;
     nodi.push({ id, x: m.x, y: m.y, tipo: m.tipo });
     registra(celle, 'sentiero', -1, id, null, m);
+    registra(celle2, 'sentiero', -1, id, null, m);
   }
   const rami = ramiRete(carta, archi, nodi);
   const km = {};
@@ -576,7 +568,7 @@ export function aggiungiStrade(carta) {
     for (let s = 1; s < a.x.length; s++) l += Math.hypot(a.x[s] - a.x[s - 1], a.y[s] - a.y[s - 1]);
     km[a.classe] = (km[a.classe] ?? 0) + l * carta.cella / 1000;
   }
-  carta.strade = { nodi, archi, rami, ponti, info: { rami: rami.length, nodi: N, villaggiCollegati: collegati, contado, traVillaggi, raccordiCorti, sfoltite: sfoltite.info, archi: archi.length, ponti: ponti.length, guadi, km, ms: performance.now() - t0 } };
+  carta.strade = { nodi, archi, rami, ponti, info: { rami: rami.length, potati, nodi: N, villaggiCollegati: collegati, contado, traVillaggi, raccordiCorti, sfoltite: sfoltite.info, archi: archi.length, ponti: ponti.length, guadi, km, ms: performance.now() - t0 } };
   return carta;
 }
 
@@ -749,6 +741,40 @@ function collegaVillaggiVicini(carta, archi, nodi, registra, traccia, cellaDi) {
  * affiancati resta il più comodo. Toglie dagli archi i passi dei rami tolti (un arco può spezzarsi in più pezzi).
  * Ritorna i ponti e i guadi rimasti e le misure (rami e km tolti per classe e per origine, luoghi con un solo accesso).
  */
+/**
+ * Rami ciechi d'alta quota (scelta dell'utente, 18/12/2026: in alta quota solo le vie che portano a un'altra valle): un
+ * arco che finisce in una cella toccata da lui solo, se lì non c'è una meta (rocca, villaggio, approdo…: valichi, valli e
+ * forcelle non bastano) e se sale oltre `quotaCieca` m, si toglie; si ripete finché ce ne sono (un valico raggiunto da un
+ * lato solo si porta via anche la salita). `origine` va di pari passo con `archi`. Restituisce quanti archi ha tolto.
+ */
+function potaCiechiAlti(carta, archi, nodi, origine) {
+  const { cols } = carta, C = STRADE.carta, NON_META = new Set(['valico', 'valle', 'forcella']);
+  const cellaDi = (x, y) => Math.floor(y) * cols + Math.floor(x);
+  const meta = new Set();
+  for (const nd of nodi) if (!NON_META.has(nd.tipo)) meta.add(cellaDi(nd.x, nd.y));
+  let tolti = 0;
+  for (let giro = 0; giro < 50; giro++) {
+    const vicini = new Map();
+    const lega = (i, j) => { if (!vicini.has(i)) vicini.set(i, new Set()); vicini.get(i).add(j); };
+    for (const a of archi) for (let s = 1; s < a.x.length; s++) {
+      const i = cellaDi(a.x[s - 1], a.y[s - 1]), j = cellaDi(a.x[s], a.y[s]);
+      if (i !== j) { lega(i, j); lega(j, i); }
+    }
+    const via = [];
+    archi.forEach((a, k) => {
+      if (!(a.quotaMassima > C.quotaCieca)) return;
+      for (const s of [0, a.x.length - 1]) {
+        const c = cellaDi(a.x[s], a.y[s]);
+        if (!meta.has(c) && (vicini.get(c)?.size ?? 0) <= 1) { via.push(k); return; }
+      }
+    });
+    if (!via.length) break;
+    for (const k of via.reverse()) { archi.splice(k, 1); origine.splice(k, 1); tolti++; }
+  }
+  archi.forEach((a, k) => { a.id = k; });
+  return tolti;
+}
+
 function sfoltisci(carta, archi, nodi, origine) {
   const { cols } = carta, R = STRADE.carta.sfoltisci;
   const cellaDi = (x, y) => Math.floor(y) * cols + Math.floor(x);
