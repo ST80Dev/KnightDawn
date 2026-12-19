@@ -7550,3 +7550,19 @@ Misure (Node, seme 570549; % di pendii con roccia piena, sotto i 1900 m):
 Costo (alberi del blocco): bosco di prova 58197 → 58300; montagna generata a 958 m 19307 → 31549, a 1561 m 1545 → 3408;
 Staulanza 31319 → 34299; Val di Zoldo 10080 → 10845. Tutti sotto il bosco di prova (caso peggiore); chiamate invariate
 (alberi istanziati per specie).
+
+## Pendii verdi, seconda passata: più bosco in quota, meno terra nuda (19/12/2026) — fatto, misurato, da provare
+
+Segnalazione dell'utente dopo #713 (Staulanza, Monte Crot): monte ancora spoglio, vicinanze «quasi una steppa», verde
+solo a chiazze più in alto. Cause misurate (Node, blocco di Staulanza): il bosco si diradava già da T = CLIMA.bosco + 2 °C
+(Dolomiti ~1600 m, mezzo bosco a 1700 m); la terra nuda dello shader (pendenza del pixel, molto più ripida di quella a
+62,5 m) copriva i fianchi bassi; la roccia vera sotto i 1900 m era solo il 2–8 %.
+- `COPERTURA.limiteBosco` −2…+0,5 °C (prima −0,5…+2; alpeggi +1…−1): bosco pieno fino a ~1850 m, finito a ~2230 m nelle
+  Dolomiti (limite vero 2000–2200 m). Usato da `limiteAlberi`, alpeggi e mosaico.
+- roccia 45–53° (bosco 48–56°, montagna 41–49°); `quotaAlta` −0,5…−3,5 °C (Dolomiti ~2000 → ~2460 m).
+- alberi fino a 40–52° di pendenza fine, arbusti 44–56°; terra nuda ed erba dei pendii 26–46° (`PENDII_NUDI`).
+Misure (seme 570549): attorno a Staulanza (r 2,5 km), roccia piena a 2000 m 54 → 26 %, a 2100 m 66 → 36 %; selva a
+1900 m 0,39 → 0,73, a 2000 m 0,10 → 0,46. Alberi del blocco: Staulanza 34299 → 63024; Val di Zoldo 10845 → 10923;
+bosco di prova 58300 → 64587 (+11 %, stima +0,25 ms di sagome); montagne generate 31549 → 38546 e 3408 → 8223.
+Resta: prato giallo da steppa nelle Dolomiti, perché l'umidità della Carta lì è bassa (media 0,34 contro 0,51 del
+mondo generato: lontane dal mare). È della Carta (clima di `reale.js`/`carta.js`), non della vegetazione: da decidere.
