@@ -7138,6 +7138,22 @@ le celle della Carta (1 km nella modalità reale) e non guarda la griglia fine: 
     delle Dolomiti, 2 su 27 (32,0 km per 9,8; 67,4 per 17,0). La catena montuosa (19,2 km in linea d'aria, 54,7 per le
     strade) resta sotto il tetto (59,6 km).
 
+### Al Pelmo: strade cercate fino alla distanza del viaggio, e i tempi fuori strada (19/12/2026) — in parte fatto
+Segnalato dall'utente (Dolomiti, attorno al Pelmo): «nessuna strada qui attorno» con strade a 2–3 km, e 9,5 ore per 6,4 km.
+- Strade: si sale sulla strada fra i vertici entro max(2 km, 40 % della distanza) dalla partenza (`partenzaFrazione`) e
+  se ne scende fra quelli entro max(2 km, la distanza intera) dalla meta (`arrivoFrazione`); scendere costa 6× la
+  distanza (`fuoriArrivo`; salire 3×), così si lascia la strada nel punto più vicino alla meta e non si taglia per i
+  campi (con 3× la catena montuosa diventava 20,8 km con 5 fuori strada; con 6× torna 54 km quasi tutti su strada).
+  Verifica: generato 49 coppie, nessun errore, vie diverse 40 su 44, 5 senza strade; Dolomiti 38 coppie, nessun errore,
+  vie diverse 25 su 26, 12 senza strade (2 per il tetto). Al Pelmo (100638,50738 → 105138,47238): per le strade 8 km
+  (4,8 su strada), per i campi 7,5 km.
+- I km mostrati sono la linea disegnata (8,29 km; 8,45 col rilievo).
+- Tempi [da decidere con l'utente]: le 9,5 ore vengono dalla scala del tempo (`METRI_PER_PASSO` 4860 = 1,62 km/h anche su
+  strada, allineata alla corsetta della Scena) per i fattori fuori strada (bosco 1,6, roccia 2,5, neve 3) più la salita
+  (6,7 m per metro). Opzioni misurate al Pelmo (per i campi, 7,5 km +629 m): com'è 9,4 h Forza 51; fattori più leggeri
+  9 → 8,2 h Forza 45; fattori più leggeri e Carta a 4 km/h (`METRI_PER_PASSO` 12000) 3,3 h Forza 45, ma la Carta non
+  sarebbe più allineata alla Scena.
+
 ## Vista dalle vette (12/12/2026, seconda segnalazione) — fatto, da provare
 
 Segnalato dall'utente: in cima a una montagna innevata vedeva nella Scena pianura, fiumi e lago a molti km, ma la Carta

@@ -313,8 +313,10 @@ function sulleStrade(carta, punti) {
 // ─── Due vie a scelta (richiesta dell'utente, 12/12/2026) ─────────────────────────────────────────────────────────
 // «Per le strade» (opzioni.modo 'strade', ridefinita con l'utente il 18/12/2026): il giro largo che si tiene alle strade
 // il più possibile, anche per un passo. Un A* sul grafo dei tracciati delle strade (viaPerLeStrade): salire sulla strada
-// dalla partenza e scenderne verso la meta costano `fuori`× la distanza, fra i vertici entro max(`attorno` m,
-// `attornoFrazione` × distanza) da partenza e meta. I tratti fuori strada per i campi (dritti fino a `accessoDritto` m,
+// dalla partenza e scenderne verso la meta costano `fuori`× e `fuoriArrivo`× la distanza. Si sale fra i vertici entro
+// max(`attorno` m, `partenzaFrazione` × distanza) dalla partenza (la strada vicina) e si scende fra quelli entro
+// max(`attorno` m, `arrivoFrazione` × distanza) dalla meta (dal 19/12/2026; prima il 40 % anche qui: una meta in mezzo a
+// un massiccio, con le strade a 3 km, risultava «senza strade attorno»; segnalato dall'utente al Pelmo). I tratti fuori strada per i campi (dritti fino a `accessoDritto` m,
 // se non ripidi); un accesso impraticabile esclude quel vertice e si riprova (`tentativi`). Oltre `giro`× la distanza +
 // `giroPiu` m (tetto chiesto dall'utente): «troppo lunga». Senza strade attorno: null. In entrambi i casi il riquadro
 // mostra la riga spenta (fino al 18/12/2026 si ripiegava sul percorso misto, che nella modalità reale
@@ -330,7 +332,7 @@ function sulleStrade(carta, punti) {
 // come ogni passo fra due nodi). La partenza e il nodo d'arrivo possono stare su un pendio. Senza via si ripiega sul
 // percorso misto solo se prende una barca (isole, laghi); altrimenti null.
 export const VIE = {
-  fuori: 3, attorno: 2000, attornoFrazione: 0.4, tentativi: 4, giro: 3, giroPiu: 2000, accessoDritto: 150,
+  fuori: 3, fuoriArrivo: 6, attorno: 2000, partenzaFrazione: 0.4, arrivoFrazione: 1, tentativi: 4, giro: 3, giroPiu: 2000, accessoDritto: 150,
   campi: { passo: 125, nodiMax: 500000, margine: 3000, margineFrazione: 0.3, pendenzaMax: 0.6, pendenzaScala: 0.4,
     guado: 0.9, guadoCosto: 400, raddrizza: 1.03, pianura: 1.3, ripido: 25,
     piu: { [BIOMA.PALUDE]: 1.6, [BIOMA.FORESTA]: 1.3, [BIOMA.SABBIA]: 1.2 } },
@@ -494,13 +496,15 @@ function verticiEntro(G, carta, x, z, R) {
 function viaPerLeStrade(carta, da, a, V) {
   if (!carta.strade) return null;
   const G = grafoStrade(carta), rete = reteViaggio(carta), t = { h: 0, prof: 0 };
-  const dist = Math.hypot(a.x - da.x, a.z - da.z), R = Math.max(VIE.attorno, dist * VIE.attornoFrazione);
+  const dist = Math.hypot(a.x - da.x, a.z - da.z);
+  const RA = Math.max(VIE.attorno, dist * VIE.partenzaFrazione), RB = Math.max(VIE.attorno, dist * VIE.arrivoFrazione);
   const esclusi = new Set();
   for (let prova = 0; prova < VIE.tentativi; prova++) {
-    const SA = verticiEntro(G, carta, da.x, da.z, R).filter(([i]) => !esclusi.has(i));
-    const uscita = new Map(verticiEntro(G, carta, a.x, a.z, R).filter(([i]) => !esclusi.has(i)));
+    const SA = verticiEntro(G, carta, da.x, da.z, RA).filter(([i]) => !esclusi.has(i));
+    const uscita = new Map(verticiEntro(G, carta, a.x, a.z, RB).filter(([i]) => !esclusi.has(i)));
     if (!SA.length || !uscita.size) return null;
-    // A*: g = fuori × (partenza → vertice d'ingresso) + strada; arrivo = g + fuori × (vertice → meta). h = distanza dalla meta.
+    // A*: g = fuori × (partenza → vertice d'ingresso) + strada; arrivo = g + fuoriArrivo × (vertice → meta). h = distanza
+    // dalla meta (ammissibile finché fuoriArrivo ≥ 1).
     const g = new Map(), dove = new Map(), chiuso = new Set(), coda = creaCoda(1 << 16, true);
     const h = (i) => Math.hypot(G.X[i] - a.x, G.Z[i] - a.z);
     for (const [i, d] of SA) { g.set(i, VIE.fuori * d); coda.metti(i, VIE.fuori * d + h(i)); }
@@ -513,7 +517,7 @@ function viaPerLeStrade(carta, da, a, V) {
       chiuso.add(k);
       if (++passi > GRAFO.nodiMax) break;
       const du = uscita.get(k);
-      if (du !== undefined && gk + VIE.fuori * du < meglio) { meglio = gk + VIE.fuori * du; fine = k; }
+      if (du !== undefined && gk + VIE.fuoriArrivo * du < meglio) { meglio = gk + VIE.fuoriArrivo * du; fine = k; }
       const A = G.adj[k];
       for (let e = 0; e < A.length; e += 2) {
         const j = A[e], ng = gk + A[e + 1];
