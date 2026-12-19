@@ -189,8 +189,10 @@ export function creaViaggio(o) {
     }
     let c = cercaPercorsoTappe(carta, punti, opzC);
     if (c.rotto) c = p;
-    const simili = c === p || (Math.abs(c.passi - p.passi) <= SIMILI.tempo * Math.max(p.passi, c.passi)
-      && scostamento(c.punti, p.punti) < SIMILI.metri && scostamento(p.punti, c.punti) < SIMILI.metri);
+    // Una sola via anche quando per i campi non si risparmia né tempo né Forza: una «scorciatoia» peggiore non si propone.
+    const simili = c === p || (c.passi >= p.passi && c.forza >= p.forza)
+      || (Math.abs(c.passi - p.passi) <= SIMILI.tempo * Math.max(p.passi, c.passi)
+        && scostamento(c.punti, p.punti) < SIMILI.metri && scostamento(p.punti, c.punti) < SIMILI.metri);
     proposta = { meta: ultima, arrivo, vie: { strade: p, campi: c }, scelta: simili ? 'strade' : _via, simili };
     o.onCambio?.();
   }

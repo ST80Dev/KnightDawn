@@ -45,7 +45,7 @@ const SOGLIE = { scarto: 2, pendenza: 0.1 };
   const [{ generaCarta }, { aggiungiLuoghi }, ST, S, SI, { aggiungiNomi }, VG, RE] =
     await Promise.all(['carta.js', 'luoghi.js', 'strade.js', 'scena.js', 'siti.js', 'nomi.js', 'viaggio.js', 'reale.js'].map(imp));
   const datiReale = REALE && await RE.caricaRegione(REALE, { base: pathToFileURL(RADICE + '/'), leggi: async (u) => new Uint8Array(fs.readFileSync(u)) });
-  let perTetto = 0, errori = 0, prove = 0, senzaStrade = 0, ripieghiCampi = 0, diverse = 0, pendStrade = 0, pendCampi = 0, giroMax = 0;
+  let perTetto = 0, errori = 0, prove = 0, senzaStrade = 0, ripieghiCampi = 0, diverse = 0, pendStrade = 0, pendCampi = 0, giroMax = 0, rettoMax = 0, sullaStrada = 0, metriCampi = 0, campiPeggio = 0;
   // Le due vie diverse come nel riquadro (js/3d/viaggio.js, SIMILI): scostamento medio oltre 80 m o tempi oltre il 6 %.
   const dSegP = (x, z, p, q) => { const dx = q.x - p.x, dz = q.z - p.z, l = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - p.x) * dx + (z - p.z) * dz) / l)); return Math.hypot(p.x + dx * u - x, p.z + dz * u - z); };
   const scostamento = (A, B) => {
@@ -142,13 +142,19 @@ const SOGLIE = { scarto: 2, pendenza: 0.1 };
       if (!ps) { senzaStrade++; if (tetto) perTetto++; }
       else {
         pendStrade = Math.max(pendStrade, ps_);
+        if (pc.passi >= ps.passi && pc.forza >= ps.forza) campiPeggio++;   // il riquadro allora propone solo le strade
         giroMax = Math.max(giroMax, ps.metri / Math.max(1, Math.hypot(a.x - da.x, a.z - da.z)));
         if (Math.abs(ps.passi - pc.passi) > 0.06 * Math.max(ps.passi, pc.passi) || scostamento(ps.punti, pc.punti) >= 80 || scostamento(pc.punti, ps.punti) >= 80) diverse++;
         if (ps.ripiego) male.push('ripiego sul misto per le strade');
         if (sm > SOGLIE.scarto) male.push(`scarto medio ${sm.toFixed(1)} m`);
         if (ps_ > VG.VIE.campi.pendenzaMax + SOGLIE.pendenza) male.push(`per le strade, fuori strada: pendenza ${ps_.toFixed(2)}`);
       }
-      if (!pc.ripiego) pendCampi = Math.max(pendCampi, pm);
+      if (!pc.ripiego) {
+        pendCampi = Math.max(pendCampi, pm);
+        // Il rettilineo fuori strada più lungo (un sentiero curva) e quanto della via per i campi corre su strada.
+        for (let i = 1; i < pc.punti.length; i++) if (!pc.punti[i].strada && !pc.punti[i].nave) rettoMax = Math.max(rettoMax, Math.hypot(pc.punti[i].x - pc.punti[i - 1].x, pc.punti[i].z - pc.punti[i - 1].z));
+        sullaStrada += pc.metriStrada; metriCampi += pc.metri;
+      }
       if (pc.ripiego) ripieghiCampi++;
       else if (pm > VG.VIE.campi.pendenzaMax + SOGLIE.pendenza) male.push(`pendenza ${pm.toFixed(2)}`);
       errori += male.length ? 1 : 0;
@@ -158,6 +164,7 @@ const SOGLIE = { scarto: 2, pendenza: 0.1 };
     }
   }
   console.log(`\nvie diverse ${diverse} su ${prove - senzaStrade} con entrambe; pendenza massima fuori strada: per le strade ${pendStrade.toFixed(2)}, per i campi ${pendCampi.toFixed(2)}; giro massimo per le strade ${giroMax.toFixed(1)}× la distanza`);
+  console.log(`per i campi: rettilineo fuori strada più lungo ${Math.round(rettoMax)} m, su strada il ${Math.round(100 * sullaStrada / Math.max(1, metriCampi))} % dei metri; peggio delle strade (tempo e Forza) ${campiPeggio} volte`);
   console.log(`${prove} prove, ${senzaStrade} senza via per le strade (${perTetto} per il tetto al giro), ${ripieghiCampi} ripieghi dei campi sul misto, ${errori ? `${errori} con errori` : 'nessun errore'}.`);
   process.exit(errori ? 1 : 0);
 })();
