@@ -8252,7 +8252,13 @@ function frame(now) {
       const aPiedi = !Knight.inSella && !sella.passaggio;
       if (k.velEffettiva < FERMO) Knight.riposaPassi(passi);
       else if (aPiedi && (k.velocita < 0 || k.andatura === 'camminata')) Knight.riposaPassi(passi * VIAGGIO.RECUPERO_CAMMINATA);
-      if (cavallo) Knight.riposaCavallo(passi, cavallo.stato.velEffettiva < FERMO);
+      // Il cavallo: da fermo riposa; senza nessuno in sella, mentre segue al passo, un terzo (come il cavaliere che cammina,
+      // richiesta dell'utente 19/12/2026); al trotto e al galoppo, per recuperare la distanza, niente.
+      if (cavallo) {
+        const c = cavallo.stato;
+        if (c.velEffettiva < FERMO) Knight.riposaCavallo(passi, true);
+        else if (aPiedi && c.andatura === 'passo') Knight.riposaCavallo(passi * VIAGGIO.RECUPERO_CAMMINATA, true);
+      }
     } else {
       cam.prendiGiroMouse();               // in pausa il mouse non gira il cavaliere
     }

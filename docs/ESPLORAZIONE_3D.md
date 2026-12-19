@@ -3474,6 +3474,9 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
   (prima 10), 6 ore di lavoro → 50 (prima 10), sosta R → 30 (prima 10), notte 67,8 e T 70 invariati, viaggio in sella
   3 km al passo 8,5 invariato. Insieme: a piedi al passo col cavallo in Scena si recupera il terzo del riposo come senza
   cavallo (prima niente), e da fermi con la camminata inserita il riposo non si conta più due volte.
+  Il cavallo senza nessuno in sella che segue al passo recupera un terzo del riposo da fermo (`RECUPERO_CAMMINATA`, come
+  il cavaliere); al trotto e al galoppo, per recuperare la distanza, niente. In 1 Passo da vigore 10: fermo → 30, al
+  passo → 16,7, al trotto → 10, in sella al passo → 10.
 - **Sentieri di traverso su pendii ripidi (18/12, segnalazione dell'utente nelle Dolomiti: «se passo io deve passare
   anche lui»)**: col cavaliere vicino il cavallo puntava a un posto 4,5 m di lato a lui, sul pendio fuori dal sentiero;
   arrivato al bordo le pareti (oltre 48°) lo fermavano e dopo 2,5 s smetteva di seguire. Ora: il posto accanto e la
