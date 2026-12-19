@@ -7194,6 +7194,25 @@ Segnalato dall'utente (Dolomiti, attorno al Pelmo): «nessuna strada qui attorno
   9 → 8,2 h Forza 45; fattori più leggeri e Carta a 4 km/h (`METRI_PER_PASSO` 12000) 3,3 h Forza 45, ma la Carta non
   sarebbe più allineata alla Scena.
 
+### Per i campi come un sentiero (19/12/2026) — fatto, da provare
+Segnalato dall'utente (schermo della Carta): «per i campi» faceva lunghi rettilinei in diagonale sui pendii e correva
+accanto alle strade senza prenderle; deve fare a grandi linee quello che farebbe un sentiero, seguire una strada
+incontrata e lasciarla per una scorciatoia. I tempi del viaggio restano com'erano (scelta dell'utente: cambiarli
+toccherebbe economia e meccanismi).
+- La scelta della via usa gli stessi fattori del tempo e della Forza (`fattoreFuori`: strada 1, pianura 1,3, bosco 1,6,
+  roccia 2,5, neve 3; prima pianura e strada pari, e in più `piu` per bosco e palude): una strada vicina conviene e si segue.
+- Raddrizzamento solo fino a `drittoMax` (300 m) e al più l'1 % di costo in più (prima 3 %, senza limite di lunghezza).
+- Angoli smussati fuori strada (Chaikin, 2 giri), tranne dove l'angolo tagliato salirebbe oltre 0,6; i tratti su strada
+  rifatti sul tracciato vero (`sulleStrade`).
+- Penalità della pendenza più leggera (`pendenzaScala` 0,4 → 0,6), il resto la fa il limite di 0,6 fra i nodi.
+- Il riquadro propone una sola via («La via più comoda è la strada») anche quando per i campi non si risparmia né tempo
+  né Forza.
+- Verifica (`verifica_vie.js`, ora con il rettilineo fuori strada più lungo, la parte su strada e i casi «peggio delle
+  strade»): generato 50 coppie, nessun errore, rettilineo più lungo 7,5 km → 360 m, su strada il 42 → 62 % dei metri,
+  vie diverse 23 su 39, peggio delle strade 6; Dolomiti 44 coppie, nessun errore, 7,4 km → 302 m, 53 → 72 %, vie
+  diverse 24 su 35, peggio delle strade 11. Catena montuosa (17500,50500 → 20500,31500): per i campi 25 km di cui 16,6
+  su strada. Per i campi 8–160 ms.
+
 ## Vista dalle vette (12/12/2026, seconda segnalazione) — fatto, da provare
 
 Segnalato dall'utente: in cima a una montagna innevata vedeva nella Scena pianura, fiumi e lago a molti km, ma la Carta

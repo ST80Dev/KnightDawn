@@ -333,9 +333,8 @@ function sulleStrade(carta, punti) {
 // percorso misto solo se prende una barca (isole, laghi); altrimenti null.
 export const VIE = {
   fuori: 3, fuoriArrivo: 6, attorno: 2000, partenzaFrazione: 0.4, arrivoFrazione: 1, tentativi: 4, giro: 3, giroPiu: 2000, accessoDritto: 150,
-  campi: { passo: 125, nodiMax: 500000, margine: 3000, margineFrazione: 0.3, pendenzaMax: 0.6, pendenzaScala: 0.4,
-    guado: 0.9, guadoCosto: 400, raddrizza: 1.03, pianura: 1.3, ripido: 25,
-    piu: { [BIOMA.PALUDE]: 1.6, [BIOMA.FORESTA]: 1.3, [BIOMA.SABBIA]: 1.2 } },
+  campi: { passo: 125, nodiMax: 500000, margine: 3000, margineFrazione: 0.3, pendenzaMax: 0.6, pendenzaScala: 0.6,
+    guado: 0.9, guadoCosto: 400, raddrizza: 1.01, drittoMax: 300, smussa: 2, ripido: 25 },
 };
 const _lgV = { quota: 0, acqua: NaN };
 /** Quota e profondità dell'acqua in (x, z) m: dalla griglia fine se c'è, altrimenti dalla Carta (mare e laghi: 99 m). */
@@ -371,7 +370,9 @@ function viaPerICampi(carta, da, a, V) {
     for (const [ox, oz] of DIREZIONI_4) rip = Math.max(rip, Math.abs(terrenoIn(carta, rete, x + ox * C.ripido, z + oz * C.ripido, t).h - H[i]) / C.ripido);
     R_[i] = rip;
     const k = cellaDiCarta(carta, x, z);
-    F[i] = Math.max(1, fattoreFuori(carta, k) / C.pianura) * (C.piu[carta.bioma?.[k]] ?? 1);   // per scegliere: pianura come strada
+    // Per scegliere: la strada costa meno di ogni campo (dal 19/12/2026: prima pianura e strada pari, e la via correva
+    // accanto alle strade senza prenderle), così una strada incontrata si segue e la si lascia per una scorciatoia vera.
+    F[i] = fattoreFuori(carta, k);        // gli stessi fattori del tempo e della Forza (costiDelPercorso)
   }
   // Le strade nella griglia (ponti compresi): i nodi toccati dai tratti del grafo.
   if (carta.strade) {
@@ -443,6 +444,7 @@ function viaPerICampi(carta, da, a, V) {
   const dritto = (a_, b_) => {
     const [ax, az] = xy(nodi[a_]), [bx, bz] = xy(nodi[b_]);
     const L = Math.hypot(bx - ax, bz - az), k = Math.max(1, Math.ceil(L / (s / 2)));
+    if (L > C.drittoMax) return false;     // niente rettilinei lunghi: un sentiero segue il terreno
     let costo = 0, prima = nodi[a_];
     for (let u = 1; u <= k; u++) {
       const j = nodo(ax + (bx - ax) * u / k, az + (bz - az) * u / k);
@@ -469,11 +471,40 @@ function viaPerICampi(carta, da, a, V) {
     for (let prova = Math.min(nodi.length - 1, ia + 60); prova > ia + 1; prova--) if (dritto(ia, prova)) { ib = prova; break; }
     tenuti.push(ib); ia = ib;
   }
-  const punti = tenuti.map((ti, q) => {
+  let punti = tenuti.map((ti, q) => {
     const i = nodi[ti], [x, z] = q === 0 ? [da.x, da.z] : ti === nodi.length - 1 ? [a.x, a.z] : xy(i);
     const sopra = q > 0 && strada[i] && strada[nodi[tenuti[q - 1]]];
-    return { x, z, strada: !!sopra, k: cellaDiCarta(carta, x, z), h: terrenoIn(carta, rete, x, z, t).h };
+    return { x, z, strada: !!sopra, k: cellaDiCarta(carta, x, z), h: 0 };
   });
+  const ripidoFra = (p, q) => {
+    const L = Math.hypot(q.x - p.x, q.z - p.z), k = Math.max(1, Math.ceil(L / C.ripido));
+    let h0 = terrenoIn(carta, rete, p.x, p.z, t).h;
+    for (let u = 1; u <= k; u++) {
+      const h1 = terrenoIn(carta, rete, p.x + (q.x - p.x) * u / k, p.z + (q.z - p.z) * u / k, t).h;
+      if (Math.abs(h1 - h0) / (L / k || 1) > C.pendenzaMax) return true;
+      h0 = h1;
+    }
+    return false;
+  };
+  // Fuori strada gli angoli si smussano (Chaikin, `smussa` giri): un sentiero curva, non spezza. I tratti su strada e i
+  // capi restano dove sono; poi i tratti su strada si rifanno sul tracciato vero (sulleStrade).
+  for (let giro = 0; giro < C.smussa; giro++) {
+    const out = [punti[0]];
+    for (let i = 1; i < punti.length; i++) {
+      const p = punti[i - 1], q = punti[i];
+      if (q.strada || (i > 1 && p.strada) || Math.hypot(q.x - p.x, q.z - p.z) < 2 * C.ripido) { out.push(q); continue; }
+      const m = (u) => ({ x: p.x + (q.x - p.x) * u, z: p.z + (q.z - p.z) * u, strada: false });
+      const a1 = i > 1 ? m(0.25) : null, b1 = i < punti.length - 1 && !punti[i + 1].strada ? m(0.75) : null;
+      if (a1) out.push(a1);
+      // L'angolo tagliato (da b1 al punto a 0,25 del tratto dopo) non deve salire oltre la soglia: altrimenti l'angolo resta.
+      const r = punti[i + 1], c1 = b1 && r ? { x: q.x + (r.x - q.x) * 0.25, z: q.z + (r.z - q.z) * 0.25 } : null;
+      if (b1 && !ripidoFra(b1, c1)) out.push(b1); else out.push(q);
+    }
+    if (out[out.length - 1] !== punti[punti.length - 1]) out.push(punti[punti.length - 1]);
+    punti = out;
+  }
+  punti = sulleStrade(carta, punti);
+  for (const p of punti) { p.k = cellaDiCarta(carta, p.x, p.z); p.h = terrenoIn(carta, rete, p.x, p.z, t).h; }
   return punti;
 }
 /** I vertici del grafo entro `R` m da (x, z), con la distanza. */
