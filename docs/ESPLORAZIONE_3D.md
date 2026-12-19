@@ -5362,8 +5362,8 @@ fonti a bordo strada. Diagnosi: la rete tracciava un sentiero a ogni cima panora
 di `luoghiLungoStrade` non guardavano l'acqua. Scelta dell'utente: «strade solo dove portano almeno a un passo per
 un'altra valle»; verso le cime «al massimo la mulattiera e poi il sentiero, ma sopra una certa altitudine […] meglio
 lasciare libera l'esplorazione». In strade.js:
-- vie verso le cime tracciate come prima ma tagliate al primo passo sopra `STRADE.carta.quotaCime` (2.200 m: limite degli
-  alberi delle Dolomiti 1.800–2.400 m, neve 2.100, alpeggi veri fino a ~2.200); mulattiera fino a `quotaSentiero`, poi
+- vie verso le cime tracciate come prima ma tagliate al primo passo sopra `STRADE.carta.quotaCime` (2.300 m, utente:
+  «2300/2400 ok»; sotto il valico più alto delle Dolomiti, 2.348 m, e al limite degli alberi 1.800–2.400); mulattiera fino a `quotaSentiero`, poi
   sentiero; in cima un nodo 'alpeggio' e una capanna (`luoghiLungoStrade`, `alpeggio: true`, pendenza fino a 0,5);
 - forcelle dei massicci solo se si passano (un sentiero di qua e uno di là, attacchi a ≥ `forcellaAltrove` km) e sotto
   `forcellaQuota` (2.500 m);
@@ -5373,11 +5373,11 @@ lasciare libera l'esplorazione». In strade.js:
 In siti.js: fonte solo entro `SITI.lungo.fonte.acqua` (400 m) da un'acqua vera, sotto 2.000 m e sotto la neve della regione
 (al suo posto il ripiego, cappella). `VERSIONE_GENERATORE` `+strade-quota-1`.
 Misure (Node, seme 570549), main → ramo:
-- Dolomiti: tratti sopra 2.200 m 19 → 14, km 118,8 → 41,8 (tutti verso un valico o di passaggio; prima 4 sentieri alle
-  cime e 22 km di cresta fino a 2.882 m); valichi collegati 31/31 → 31/31; fonti 1.468 → 495, lontane dall'acqua 1.333 →
-  0, sopra 2.200 m 48 → 0; 3 alpeggi (capanne a 2.077–2.221 m).
+- Dolomiti: tratti sopra 2.300 m → 5 (9,1 km, tutti di valico); sopra 2.200 m 19 → 16, km 118,8 → 31,3 (prima 4
+  sentieri alle cime e 22 km di cresta fino a 2.882 m); valichi collegati 31/31 → 31/31; fonti 1.468 → 498, lontane
+  dall'acqua 1.333 → 0, sopra 2.200 m 48 → 0; 4 alpeggi (capanne a 2.135–2.254 m).
 - Mondo generato: tratti sopra 2.200 m 9 → 0, km 52 → 0; valichi 5/5; fonti 449 → 101, lontane dall'acqua 420 → 0, sopra
-  2.200 m 16 → 0; 1 alpeggio.
+  2.200 m 16 → 0; 1 alpeggio (2.030 m).
 `verificaSiti` ok, `verifica_mondi` ok, `verifica_incarichi` ok, browser 0 errori.
 
 ## Poderi (18/12/2026) — fatto, misurato, da provare

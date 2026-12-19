@@ -85,7 +85,7 @@ export const STRADE = {
     quotaMulattiera: 1500, quotaSentiero: 2100,   // m: tratti che salgono oltre diventano mulattiera / sentiero
     forcellaAltrove: 3,                          // km fra i due attacchi del sentiero di una forcella (di qua e di là)
     cime: { numero: 4, raggio: 6, quota: 1100, distanza: 10 },   // vie verso le cime panoramiche (tagliate a `quotaCime`)
-    quotaCime: 2200,                             // m: la via verso una cima si ferma qui, su un alpeggio (scelta dell'utente)
+    quotaCime: 2300,                             // m: la via verso una cima si ferma qui, su un alpeggio (utente: «2300/2400 ok»)
     forcellaQuota: 2500,                         // m: forcelle più alte senza sentiero (come i valichi delle Dolomiti)
     quotaCieca: 2000,                            // m: rami ciechi che salgono oltre si tolgono (potaCiechiAlti)
   },
