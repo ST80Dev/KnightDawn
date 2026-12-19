@@ -7238,8 +7238,7 @@ const biomaIn = (x, z) => carta?.bioma?.[Math.min(carta.rows - 1, Math.max(0, Ma
 async function accampaSullaCarta(p) {
   const prima = istantanea(), forza0 = Knight.forza.cur;
   const passi = Calendar.avanzaFinoA(0);
-  Knight.riposaPassi(passi);
-  if (Knight.cavallo) Knight.riposaCavallo(passi, true);
+  Knight.riposaPassi(passi);                    // il cavallo riposa con il salto di tempo (Calendar._riposoCavallo)
   const g = controllaGiornata();
   if (g.digiuno) { Knight.forza.cur = forza0; g.testi.push(SONNO_DIGIUNO); }   // a stomaco vuoto il sonno non ristora
   const notte = Knight.notteAllAperto({ fuoco: false, freddo: FUOCO.freddi.has(biomaIn(p.x, p.z)) });

@@ -137,8 +137,13 @@ const Combat = {
   // Sicuro se Calendar/Events non sono disponibili.
   _avanzaCalendar(state) {
     if (typeof Calendar !== 'undefined') {
-      if (Calendar.avanzaMinuti) Calendar.avanzaMinuti(state.minutiRound || 3);
-      else if (Calendar.avanza) Calendar.avanza(1);
+      // In sella il cavallo combatte: quei minuti non sono riposo (Calendar._riposoCavallo)
+      const inSella = typeof Knight !== 'undefined' && Knight.isMounted && Knight.isMounted();
+      Calendar.cavalloInMoto = inSella;
+      try {
+        if (Calendar.avanzaMinuti) Calendar.avanzaMinuti(state.minutiRound || 3);
+        else if (Calendar.avanza) Calendar.avanza(1);
+      } finally { Calendar.cavalloInMoto = false; }
     }
     if (typeof Events !== 'undefined' && Events.tickDeadlines) Events.tickDeadlines();
   },

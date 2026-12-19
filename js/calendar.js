@@ -99,7 +99,20 @@ const Calendar = {
 
   // Azioni con una durata plausibile in minuti di gioco (parlare ~10, contrattare 60–120…).
   avanzaMinuti(minuti) {
-    this.avanzaFrazione(minuti * 60 / CALENDAR.SECONDI_PER_PASSO);
+    const passi = minuti * 60 / CALENDAR.SECONDI_PER_PASSO;
+    this.avanzaFrazione(passi);
+    this._riposoCavallo(passi);
+  },
+
+  // Salti di tempo (pasti, lavori, soste, notti, attese, Avanza): il cavallo, fermo, riposa per i Passi passati
+  // (segnalazione dell'utente, 19/12/2026: dopo un pasto in taverna o ore di lavoro il vigore non era salito). Un solo
+  // punto per tutti i salti: il cammino e il viaggio sulla Carta passano da avanzaFrazione, avanzaTempoReale e
+  // avanzaMetri e non riposano (la Scena fa da sé, main.js); `cavalloInMoto` lo esclude quando il cavallo lavora
+  // (il combattimento in sella, combat.js).
+  cavalloInMoto: false,
+  _riposoCavallo(passi) {
+    if (this.cavalloInMoto || !(passi > 0) || typeof Knight === 'undefined' || !Knight.cavallo) return;
+    Knight.riposaCavallo(passi, true);
   },
 
   // Salto atomico fino all'inizio dell'ora canonica indicata (0 = Prima: dormire).
@@ -110,6 +123,7 @@ const Calendar = {
     this.frazione = 0;
     let n = 0;
     do { this._tick(); n++; } while (this.indiceNelGiorno() !== indice);
+    this._riposoCavallo(n - prima);
     return n - prima;
   },
 
@@ -119,6 +133,7 @@ const Calendar = {
     const mancante = 1 - this.frazione;
     this.frazione = 0;
     this._tick();
+    this._riposoCavallo(mancante);
     return mancante;
   },
 
@@ -152,6 +167,7 @@ const Calendar = {
   avanza(n) {
     n = n || 1;
     for (let i = 0; i < n; i++) this._tick();
+    this._riposoCavallo(n);
   },
 
   _tick() {
