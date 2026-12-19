@@ -826,6 +826,12 @@ con copertura, fiumi mostrati, clima, luoghi, nomi e fazioni generati dalle stes
   distanza dal mare, e a ~100 km dalla costa le Dolomiti venivano secche (media 0,34 contro ~0,5 del mondo generato; prato
   giallo sul 90 % dei punti). `clima.umidita` della regione (`js/mondo/reale.js`) si aggiunge all'umidità di ogni cella:
   +0,27, media 0,61, prato giallo 20 % (sopra i 1400 m ~10 %). Le Marche non cambiano. `VERSIONE_REALE` reale-11.
+- **Cime lontane** (segnalato dall'utente il 19/12/2026: da Averau il Pomagagnon «definito pochissimo», il Cristallo «quasi
+  per niente» e tutto innevato): quote nel gioco giuste (Pomagagnon 2438 m su 2450, Cristallo 3181 su 3221), nebbia e aria
+  trascurabili a 11–15 km da 2600 m. Cause: oltre 12 km l'anello era a 187,5 m, e sulle maglie larghe la pendenza addolcita
+  copriva le pareti di neve. Ora da 12 a 18 km passo 93,75 m (`ORIZZONTE.anelliReale`), e sugli anelli oltre 31,25 m neve e
+  roccia usano la pendenza del rilievo fine su 62,5 m se più ripida. Misura (Averau, parte del Cristallo oltre 12 km): 125 →
+  528 vertici, neve 45 → 25 %, roccia 75 → 83 %; triangoli 1,26 → 1,39 M, costruzione 3,6 → 3,9–4,2 s, tessere invariate.
 - **Oltre il bordo della regione** (richiesta dell'utente, 17/12/2026: niente rilievo a specchio all'orizzonte): nei primi
   2 km resta lo specchio (le quote che il generatore legge appena fuori non cambiano), poi in 4 km si passa a un rilievo
   generico coerente (`OLTRE`, `js/mondo/scena.js`): quota media e dislivello dei dintorni del confine (8 km), mossi da

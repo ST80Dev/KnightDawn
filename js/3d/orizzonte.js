@@ -40,10 +40,12 @@ export const ORIZZONTE = {
   // Poi 31,25 m fino a 12 km (richiesta dell'utente, 18/12/2026, misurati 75–80 FPS e 12–13 ms fra le montagne): servono le
   // tessere del rilievo fine fino a 12,5 km (raggioTessere). Misura (Seceda): 384k → 1,26 M triangoli, costruzione
   // 1,2 → 3,5 s, 4–7 MB al primo avvio. `?orizzonte=medio` torna a 62,5 m fino a 12 km.
+  // Da 12 a 18 km passo 93,75 m invece di 187,5 (richiesta dell'utente, 19/12/2026: il Cristallo da Averau, a 15 km, «quasi
+  // per niente»): la griglia di 62,5 m della regione basta, niente tessere in più.
   anelliReale: [
     { passo: 31.25, raggio: 6000 },
     { passo: 31.25, raggio: 12000 },
-    { passo: 187.5, raggio: 18000 },
+    { passo: 93.75, raggio: 18000 },
     { passo: 750, raggio: 48000 },
     { passo: 2000, raggio: 110000 },
   ],
@@ -88,6 +90,7 @@ export function raggioTessere(carta) {
   return r;
 }
 let _anelli = ORIZZONTE.anelli;            // quelli dell'orizzonte in costruzione (passo dei vertici per il colore)
+let _pendenzaFine = null;                  // (x, z) → gradi dal rilievo fine (solo modalità reale), per neve e roccia lontane
 
 /** Quota h esagerata a distanza r (m): solo la parte oltre ORIZZONTE.esagera.soglia. */
 function esagerata(h, r) {
@@ -200,9 +203,13 @@ function* anello(celle, colore, cx, cz) {   // a pezzi: yield a ogni riga di cel
     const a = nx[i] / l, b = ny[i] / l, c = nz[i] / l;
     pos[i * 3] = px[i]; pos[i * 3 + 1] = py[i]; pos[i * 3 + 2] = pz[i];
     nor[i * 3] = a; nor[i * 3 + 1] = b; nor[i * 3 + 2] = c;
-    const pendenza = Math.acos(Math.min(1, b)) * 180 / Math.PI;
+    let pendenza = Math.acos(Math.min(1, b)) * 180 / Math.PI;
     // Passo dell'anello del vertice: sugli anelli larghi il mosaico di boschi e prati è medio (vegetazione.js).
     const dv = Math.max(Math.abs(px[i]), Math.abs(pz[i])), scala = (_anelli.find((a) => dv <= a.raggio) ?? _anelli[_anelli.length - 1]).passo;
+    // Modalità reale, anelli più larghi di 31,25 m: la maglia addolcisce le pareti, e neve e roccia (che dipendono dalla
+    // pendenza) le coprivano come pendii (Cristallo sopra i 2100 m: neve 51 % invece di 35, roccia 71 % invece di 79).
+    // Pendenza dal rilievo fine nel punto (tessere, o la griglia di 62,5 m), se più ripida di quella della maglia.
+    if (_pendenzaFine && scala > 31.25) pendenza = Math.max(pendenza, _pendenzaFine(cx + px[i], cz + pz[i]));
     colore(tmp, cx + px[i], cz + pz[i], py[i] + abbassamento(Math.hypot(px[i], pz[i])), pendenza, S, scala);
     col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b;
     bas[i * 3] = S.base.r; bas[i * 3 + 1] = S.base.g; bas[i * 3 + 2] = S.base.b;
@@ -494,6 +501,11 @@ export function* creaOrizzonteAPezzi(carta, cx, cz, terrain, coloreAcqua, stagio
   const anelli = [];
   let interno = half, passoDentro = SCENA.lato / SCENA.celle;
   _anelli = anelliDi(carta);
+  _pendenzaFine = carta.reale ? (x, z) => {
+    const e = 31.25;                         // pendenza su 62,5 m, come il colore del blocco (COPERTURA.scalaPendenza)
+    return Math.atan(Math.hypot(quotaCarta(carta, x + e, z) - quotaCarta(carta, x - e, z),
+      quotaCarta(carta, x, z + e) - quotaCarta(carta, x, z - e)) / (2 * e)) * 57.29578;
+  } : null;
   for (const { passo, raggio } of _anelli) {
     anelli.push(celleAnello(interno, passo, raggio, Math.round(passo / passoDentro), P));
     interno = raggio;
