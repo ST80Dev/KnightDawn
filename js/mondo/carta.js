@@ -425,7 +425,7 @@ export function climaEBiomi(seme, cols, rows, quota, mare, acque, reale = null) 
   // Umidità 0…1: vicinanza al mare (1 / (1 + d / 80 km)), rumore su grande scala, piogge sui rilievi.
   const dMare = distanze(cols, rows, (i) => mare[i] === 1);
   const rng = mulberry32(derivaSeme(seme, 63));
-  const aridita = (rng() * 2 - 1) * 0.08;               // carattere: mondi più secchi o più umidi
+  const aridita = (rng() * 2 - 1) * 0.08 - (reale?.umidita ?? 0);   // carattere: mondi più secchi o più umidi (reale: regione)
   const copertura = B.boschi.copertura[0] + rng() * (B.boschi.copertura[1] - B.boschi.copertura[0]);
   const sU = derivaSeme(seme, 64), sB = derivaSeme(seme, 65), sF = derivaSeme(seme, 66), sJ = derivaSeme(seme, 67);
   const umidita = new Float32Array(n);

@@ -822,6 +822,10 @@ con copertura, fiumi mostrati, clima, luoghi, nomi e fazioni generati dalle stes
   ~1 MB l'una, prima si accumulavano tutte). Città: il controllo «borgo almeno 6 m sopra l'acqua» si fa a ogni tentativo
   sulle alture (Bolzano, sul fiume, sale a ~1,6 km). Misura (seme 570549): 51 rocche, 4 città, 31 valichi (920–2348 m),
   2844 siti, verifiche tutte superate; Marche: luoghi e siti identici. `VERSIONE_REALE` reale-10.
+- **Dolomiti più umide** (segnalato dall'utente il 19/12/2026: prato giallo da steppa): l'umidità della Carta misura la
+  distanza dal mare, e a ~100 km dalla costa le Dolomiti venivano secche (media 0,34 contro ~0,5 del mondo generato; prato
+  giallo sul 90 % dei punti). `clima.umidita` della regione (`js/mondo/reale.js`) si aggiunge all'umidità di ogni cella:
+  +0,27, media 0,61, prato giallo 20 % (sopra i 1400 m ~10 %). Le Marche non cambiano. `VERSIONE_REALE` reale-11.
 - **Oltre il bordo della regione** (richiesta dell'utente, 17/12/2026: niente rilievo a specchio all'orizzonte): nei primi
   2 km resta lo specchio (le quote che il generatore legge appena fuori non cambiano), poi in 4 km si passa a un rilievo
   generico coerente (`OLTRE`, `js/mondo/scena.js`): quota media e dislivello dei dintorni del confine (8 km), mossi da
