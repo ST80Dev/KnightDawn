@@ -82,7 +82,10 @@ export const COPERTURA = {
   // Radure attorno ai siti nel bosco (deciso con la cardine: i siti restano dove sono, la vegetazione apre il bosco):
   // raggio `base` m + `perRaggio` volte il raggio del sito (raggioSito: capanna ~95 m, villaggio ~270 m), bordo
   // irregolare (±`ondeggia` del raggio, rumore su `lunghezza` m) e sfumato su `sfuma` del raggio.
-  radureSiti: { base: 60, perRaggio: 2.5, ondeggia: 0.25, lunghezza: 120, sfuma: 0.15 },
+  // Posti naturali singolari (`naturali`, m per variante; 0 = nessuna radura): il bosco arriva alla forma, i suoi tronchi li
+  // toglie liberaVegetazione (naturali3d.js, `liberi`). Prima avevano la radura dei siti, 90–105 m: il posto si vedeva
+  // da lontano (utente via cardine, 19/12/2026). La radura naturale tiene una radura sua, poco oltre il cerchio di alberi.
+  radureSiti: { base: 60, perRaggio: 2.5, ondeggia: 0.25, lunghezza: 120, sfuma: 0.15, naturali: { radura: 12 } },
   // Prati secchi e umidi: «umidità del suolo» = umidità del clima + rumore (`rumore`: ampiezza, m) − dossi (quota sopra
   // la Carta liscia, su `scalaDosso` m) − pendenza (`pendenza`: gradi) + vicinanza all'acqua (`acqua`: m pieno, m
   // spento). Sotto `soglia` il prato è giallo (paglia), con bordo ±`netto`. `soglia` tara la quota dei prati gialli
@@ -197,7 +200,8 @@ export function coperturaMondo(carta, stagione = 0) {
   const RS = K.radureSiti, sRS = derivaSeme(carta.seme, 315), sitiGriglia = new Map();
   let raggioMax = 0;
   for (const st of carta.siti ?? []) {
-    const R = RS.base + RS.perRaggio * raggioSito(st);
+    const R = st.tipo === 'naturale' ? RS.naturali[st.variante] ?? 0 : RS.base + RS.perRaggio * raggioSito(st);
+    if (!(R > 0)) continue;
     raggioMax = Math.max(raggioMax, R * (1 + RS.ondeggia));
     const k = Math.floor(st.x / 1000) * 4096 + Math.floor(st.z / 1000);
     if (!sitiGriglia.has(k)) sitiGriglia.set(k, []);

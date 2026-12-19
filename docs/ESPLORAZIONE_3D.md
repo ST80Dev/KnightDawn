@@ -7651,3 +7651,18 @@ Misure (seme 570549): attorno a Staulanza (r 2,5 km), roccia piena a 2000 m 54 �
 bosco di prova 58300 → 64587 (+11 %, stima +0,25 ms di sagome); montagne generate 31549 → 38546 e 3408 → 8223.
 Resta: prato giallo da steppa nelle Dolomiti, perché l'umidità della Carta lì è bassa (media 0,34 contro 0,51 del
 mondo generato: lontane dal mare). È della Carta (clima di `reale.js`/`carta.js`), non della vegetazione: da decidere.
+
+## Posti naturali senza radura attorno (19/12/2026) — fatto, misurato, da provare
+
+Segnalazione dell'utente via cardine, dopo #706: «troppa radura intorno agli elementi naturali speciali». Diagnosi per
+strati (Node, seme 570549, 14 posti di 10 varianti nel bosco, densità per 1000 m² negli anelli 0–10/10–25/25–50/50–100 m):
+il vuoto lo faceva la **radura dei siti** di coperturaMondo (`COPERTURA.radureSiti`), pensata per capanne e villaggi:
+per un posto naturale 60 + 2,5 × 12 = 90 m (cascata 105 m), con bosco e colore del bosco a zero entro 50 m. Arbusti e
+sassi erano già normali; i campi (`CAMPAGNA.buchi`, 22 + 25 m) toccano solo i posti nella campagna e non fanno vuoto nel
+bosco.
+- Ora i posti naturali non hanno radura (`radureSiti.naturali`); solo la radura naturale ne tiene una sua di 12 m, poco
+  oltre il suo cerchio di alberi. I tronchi dentro la forma li toglie già liberaVegetazione (`liberi`, #706).
+- alberi 0,45/0,52/0,44/5,50 → 9,3/13,5/13,5/12,5; bosco del colore (selva) 0/0/0/0,31 → 0,71/0,84/0,86/0,86;
+  arbusti 0,9/1,1/1,5/3,6 → 1,8/3,1/4,2/3,8; sassi invariati.
+- 164 posti: tronchi dentro la sagoma 0 → 0; alberi entro 30 m in media 0,6 → 21,5.
+Restano il cerchio calpestato della pietra incisa (2,4 m, #695, voluto per vederla da lontano) e il buco dei campi.
