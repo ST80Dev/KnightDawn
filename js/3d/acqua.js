@@ -481,17 +481,17 @@ export function creaAcqueScena(acqua, meta, colore, centro, coloreStrada = null)
 
   // Laghi in quota.
   const { cols, rows, cellSize } = meta, half = (cols - 1) * cellSize / 2;
-  const pos = [];
-  for (let r = 0; r + PASSO_LAGHI < rows; r += PASSO_LAGHI) {
-    for (let c = 0; c + PASSO_LAGHI < cols; c += PASSO_LAGHI) {
+  const pos = [], PL = acqua.passoLaghi ?? PASSO_LAGHI;      // modalità reale: una cella (js/mondo/scena.js)
+  for (let r = 0; r + PL < rows; r += PL) {
+    for (let c = 0; c + PL < cols; c += PL) {
       let livello = NaN;
-      for (const [dr, dc] of [[0, 0], [0, PASSO_LAGHI], [PASSO_LAGHI, 0], [PASSO_LAGHI, PASSO_LAGHI]]) {
+      for (const [dr, dc] of [[0, 0], [0, PL], [PL, 0], [PL, PL]]) {
         const v = acqua.lago[(r + dr) * cols + c + dc];
         if (!Number.isNaN(v)) { livello = v; break; }
       }
       if (Number.isNaN(livello)) continue;
-      const x0 = -half + c * cellSize, x1 = x0 + PASSO_LAGHI * cellSize;
-      const z0 = -half + r * cellSize, z1 = z0 + PASSO_LAGHI * cellSize;
+      const x0 = -half + c * cellSize, x1 = x0 + PL * cellSize;
+      const z0 = -half + r * cellSize, z1 = z0 + PL * cellSize;
       pos.push(x0, livello, z0, x0, livello, z1, x1, livello, z0, x1, livello, z0, x0, livello, z1, x1, livello, z1);
     }
   }

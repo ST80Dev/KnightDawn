@@ -173,7 +173,7 @@ function quotaOltre(R, x, z, L, A) {
 
 // Laghi fini della modalità reale (Montedoglio, Ridracoli, Mercatale…: più piccoli di una cella della Carta). Il modello
 // di superficie dà la superficie dell'acqua: il fondo si scava qui, `pendenza` m per metro dalla riva, fino a `massimo`.
-const LAGHI_FINI = { pendenza: 0.15, massimo: 30, riva: 0.5 };
+const LAGHI_FINI = { pendenza: 0.15, massimo: 30, riva: 0.5, orlo: 0.3 };
 const _dl = { d: 0, lago: null };
 /** Distanza dalla riva (m, interpolata; ≤ 0 fuori) e lago nel punto: in _dl. */
 // Indice dei laghi per quadrati di `INDICE_LAGHI` m (i laghi veri sono ~150: distanzaLago si chiama a ogni quota).
@@ -1998,7 +1998,7 @@ function polilinea(carta, pronto, id) {
     }
     alPeloPalude(carta, p, y);
     emissarioDaLago(carta, p, y, tr);
-    p.letto = lettoMonotono(y, tr.A.L, tr.B.L);
+    p.letto = lettoMonotono(y, carta.rilievoFine ? Math.max(tr.A.L, y[0]) : tr.A.L, tr.B.L);
     tr.grezzo = conRiquadro(rastrema(carta, inizioSorgente(carta, p, y, tr), tr), carta);
   }
   return tr.grezzo;
@@ -2011,7 +2011,19 @@ function polilinea(carta, pronto, id) {
  * tiene il letto a quella quota attraverso la soglia della conca: il fiume la incide e l'acqua esce dal lago.
  */
 function emissarioDaLago(carta, p, y, tr) {
-  if (tr.ka !== 0) return;
+  // Modalità reale (segnalato dall'utente, 19/12/2026: il Lago di Braies «sospeso» sopra una gola): i laghi veri non sono
+  // sulla Carta, e il fiume che li attraversa aveva il letto del fondovalle, decine di metri sotto lo specchio; all'uscita
+  // scavava una gola sotto il bordo dell'acqua. Anche nei tratti che non partono dal lago, dentro il lago il letto sta al
+  // pelo: lettoMonotono lo porta attraverso la soglia, e il fiume esce dal lago alla sua quota.
+  if (carta.rilievoFine) {
+    // Vicino al lago (entro EMISSARI_VERI.raggio m dalla riva) il letto scende dal pelo al più di `pendenza` m per metro.
+    const E = EMISSARI_VERI;
+    for (let j = 0; j < y.length; j++) {
+      const v = lagoVicino(carta, p.x[j], p.z[j], E.raggio);
+      if (v) y[j] = Math.max(y[j], v.livello - p.prof[j] - FIUMI_SCENA.sponda.altezza - E.pendenza * v.distanza);
+    }
+    if (tr.ka !== 0) return;
+  }
   const capo = lagoAlCapo(carta, p.x[0], p.z[0]);
   if (!Number.isFinite(capo)) return;
   // Il capo (anche appena fuori dalla riva) e i punti dentro il lago: al pelo del lago.
@@ -2021,6 +2033,30 @@ function emissarioDaLago(carta, p, y, tr) {
     if (!Number.isFinite(lv)) break;
     y[j] = Math.max(y[j], lv - p.prof[j] - FIUMI_SCENA.sponda.altezza);
   }
+}
+
+/** Emissari e immissari dei laghi veri (modalità reale): entro `raggio` m dalla riva, letto al più `pendenza` m/m sotto il pelo. */
+export const EMISSARI_VERI = { raggio: 400, pendenza: 0.08 };
+const _vicino = { livello: 0, distanza: 0 };
+/** Lago vero più vicino entro `raggio` m dalla riva (distanza approssimata dal riquadro del lago fuori da esso), o null. */
+function lagoVicino(carta, x, z, raggio) {
+  const L = carta.rilievoFine?.laghi;
+  if (!L?.length) return null;
+  let meglio = Infinity, livello = NaN;
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+    for (const l of laghiVicini(L, x + dx * INDICE_LAGHI, z + dz * INDICE_LAGHI)) {
+      const x1 = l.x0 + (l.nx - 1) * l.passo, z1 = l.z0 + (l.nz - 1) * l.passo;
+      let d;
+      if (x >= l.x0 && x <= x1 && z >= l.z0 && z <= z1) {
+        distanzaLago([l], x, z);
+        d = _dl.lago ? Math.max(0, -_dl.d) : Infinity;
+      } else d = Math.hypot(Math.max(l.x0 - x, 0, x - x1), Math.max(l.z0 - z, 0, z - z1));
+      if (d < meglio) { meglio = d; livello = l.livello; }
+    }
+  }
+  if (meglio > raggio) return null;
+  _vicino.livello = livello; _vicino.distanza = meglio;
+  return _vicino;
 }
 
 /** Fiume coperto dalla palude: pelo del fiume entro `pelo` m sotto quello della palude; il nastro finisce `sotto` m sotto lo specchio. */
@@ -2190,7 +2226,7 @@ function raffina(carta, pronto, id) {
   }
   alPeloPalude(carta, p, y);
   emissarioDaLago(carta, p, y, tr);
-  p.letto = lettoMonotono(y, tr.A.L, tr.B.L);
+  p.letto = lettoMonotono(y, carta.rilievoFine ? Math.max(tr.A.L, y[0]) : tr.A.L, tr.B.L);
   pronto.raffinati.set(id, conRiquadro(rastrema(carta, inizioSorgente(carta, p, y, tr), tr), carta));
 }
 
@@ -3829,6 +3865,22 @@ export function* generaScenaAPezzi(carta, cx, cz) {
       lago[i] = livelloLago(carta, x, z);
     }
   }
+  // Modalità reale: orlo dei laghi (segnalato dall'utente, 19/12/2026: il Lago di Braies «sospeso», senza riva). I vertici
+  // asciutti accanto all'acqua (sotto i quadrati del lago, js/3d/acqua.js) stanno almeno `orlo` m sopra lo specchio: dove il
+  // terreno vero scende (sbarramenti, superfici interpolate) o è alla pari, l'acqua finiva sospesa o sfarfallava. Non sui fiumi.
+  if (carta.rilievoFine) {
+    const o = LAGHI_FINI.orlo;
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+      const i = r * n + c;
+      if (!Number.isNaN(lago[i]) || !Number.isNaN(fiume[i])) continue;
+      let lv = -Infinity;
+      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+        const rr = r + dr, cc = c + dc;
+        if (rr >= 0 && cc >= 0 && rr < n && cc < n && lago[rr * n + cc] > lv) lv = lago[rr * n + cc];
+      }
+      if (lv > -Infinity && heights[i] < lv + o) heights[i] = lv + o;
+    }
+  }
   // Strade nel blocco (nastro della carreggiata, js/3d/acqua.js) e ripiano sotto la carreggiata sul terreno disegnato.
   const quoteStrade = [], capiStrade = [];
   const strade = stradeBlocco(carta, cx, cz, half, 2, quoteStrade, capiStrade);
@@ -3866,7 +3918,10 @@ export function* generaScenaAPezzi(carta, cx, cz) {
   if (fine) meta.fine = fine;
   const lanche = lancheBlocco(carta, cx, cz, half);
   const sorgenti = sorgentiBlocco(carta, cx, cz, half);
-  return { meta, heights, acqua: { fiume, lago, palude, lanche, tracciati, sorgenti, strade, quoteStrade, capiStrade, altezza, attraversamenti } };
+  // Modalità reale: l'acqua dei laghi a quadrati di una cella (js/3d/acqua.js), non di 4: sulle rive vere i quadrati da 31 m
+  // sporgevano oltre la riva, sospesi dove il terreno scende (segnalato dall'utente, 19/12/2026, Lago di Braies).
+  const passoLaghi = carta.rilievoFine ? 1 : undefined;
+  return { meta, heights, acqua: { fiume, lago, palude, lanche, tracciati, sorgenti, strade, quoteStrade, capiStrade, altezza, attraversamenti, passoLaghi } };
 }
 
 /**

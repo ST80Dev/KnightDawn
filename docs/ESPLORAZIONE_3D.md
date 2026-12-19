@@ -847,6 +847,13 @@ con copertura, fiumi mostrati, clima, luoghi, nomi e fazioni generati dalle stes
   0,17 contro ~0,13 veri, Antorno 0,02), 23 bacini tolti (Santa Giustina 3,35 km²: fondo da 529 a 479 m nei dintorni),
   nessun luogo né sito in un lago, verifiche superate; 52 luoghi, 31 valichi, 2708 siti; quota 0,124 → 0,129 µs (indice dei
   laghi per quadrati di 2 km); Marche identiche. `VERSIONE_REALE` reale-12.
+  Rive (segnalato dall'utente lo stesso giorno, Braies: «è venuto così!!!», lastra sospesa a gradini): il torrente che esce
+  dal lago aveva il letto della Carta (1468 m, 21 m sotto lo specchio) e scavava una gola fin sotto il bordo dell'acqua; i
+  quadrati d'acqua da 31 m sporgevano oltre la riva. Ora nella modalità reale vicino ai laghi fini (entro 400 m) il letto
+  scende dal pelo al più dell'8 % (`EMISSARI_VERI`), l'acqua è a quadrati di una cella (7,8 m) e i vertici asciutti accanto
+  all'acqua stanno 0,3 m sopra lo specchio (`LAGHI_FINI.orlo`, non sui fiumi). Misura (vertici fuori dal lago sotto
+  l'acqua, con l'acqua sopra il terreno): Braies 79 → 3 (max 21,4 → 1,3 m, nel canale dell'emissario, che ora parte a
+  1488,2 m), Antorno 71 → 0, Fedaia 111 → 1; alla pari ±0,3 m da 283/14/359 a 0. Luoghi e siti invariati.
 - **Oltre il bordo della regione** (richiesta dell'utente, 17/12/2026: niente rilievo a specchio all'orizzonte): nei primi
   2 km resta lo specchio (le quote che il generatore legge appena fuori non cambiano), poi in 4 km si passa a un rilievo
   generico coerente (`OLTRE`, `js/mondo/scena.js`): quota media e dislivello dei dintorni del confine (8 km), mossi da
