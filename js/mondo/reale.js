@@ -10,7 +10,7 @@ import { codiceControllo } from './rumore.js';
 
 // Da cambiare quando cambiano i dati di una regione o il modo di farne la Carta: entra nella chiave della cache delle
 // Carte (js/mondo/lavoratore.js), con VERSIONE_GENERATORE.
-export const VERSIONE_REALE = 'reale-11';   // reale-11: Dolomiti più umide (prati verdi)
+export const VERSIONE_REALE = 'reale-12';   // reale-12: Dolomiti con i laghi veri e senza i bacini artificiali
 
 // Regioni della modalità reale: l'unico elenco (menu, indirizzo, salvataggi, clima, valichi). cartella e luoghi: i file di
 // tools/dem/make_regione.py (luoghi veri da Wikidata, --luoghi); url: valore di ?mondo= che la apre senza menu (scorciatoia
@@ -110,7 +110,11 @@ function laghiFini(meta) {
   return L.elenco.map((l) => {
     const bin = atob(l.distanza), d = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) d[i] = bin.charCodeAt(i);
-    return { x0: l.x0, z0: l.z0, nx: l.nx, nz: l.nz, passo: L.passo, livello: l.livello, area: l.area, d };
+    // Laghi veri (dal 19/12/2026): passo e nome propri (tools/dem/make_regione.py, LAGHI_VERI); i laghetti delle conche
+    // hanno il passo dell'elenco e niente nome.
+    const lago = { x0: l.x0, z0: l.z0, nx: l.nx, nz: l.nz, passo: l.passo ?? L.passo, livello: l.livello, area: l.area, d };
+    if (l.nome) { lago.nome = l.nome; lago.cx = l.cx; lago.cz = l.cz; }
+    return lago;
   });
 }
 

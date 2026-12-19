@@ -86,6 +86,9 @@ python make_regione.py --regione dolomiti
 python make_regione.py --regione dolomiti --luoghi
 ```
 
+Nelle Dolomiti (`laghiVeri`) lo script interroga anche Wikidata per i laghi con nome: la riva si prende dal rilievo
+(l'acqua è una superficie piana), i bacini artificiali dell'elenco `BACINI` si tolgono scavando la valle (`LAGHI_VERI`).
+
 Le Dolomiti usano il rilievo TINITALY 1.1 a 10 m dell'INGV (CC BY 4.0), scaricato dallo script dal servizio WCS in
 blocchi da 20 km (~860 MB, una volta sola, in `~/.cache/knightdawn/tinitaly`, `--cache` per cambiarla); fuori dall'Italia
 resta Copernicus. Le regioni stanno nella tabella `REGIONI` in testa allo script; nel gioco la stessa regione va in `js/mondo/reale.js`

@@ -176,8 +176,28 @@ function quotaOltre(R, x, z, L, A) {
 const LAGHI_FINI = { pendenza: 0.15, massimo: 30, riva: 0.5 };
 const _dl = { d: 0, lago: null };
 /** Distanza dalla riva (m, interpolata; ≤ 0 fuori) e lago nel punto: in _dl. */
-function distanzaLago(L, x, z) {
+// Indice dei laghi per quadrati di `INDICE_LAGHI` m (i laghi veri sono ~150: distanzaLago si chiama a ogni quota).
+const INDICE_LAGHI = 2000, _indiceLaghi = new WeakMap(), _nessuno = [];
+function laghiVicini(L, x, z) {
+  if (L.length < 16) return L;
+  let I = _indiceLaghi.get(L);
+  if (!I) {
+    I = new Map();
+    for (const l of L) {
+      const i0 = Math.floor(l.x0 / INDICE_LAGHI), i1 = Math.floor((l.x0 + (l.nx - 1) * l.passo) / INDICE_LAGHI);
+      const j0 = Math.floor(l.z0 / INDICE_LAGHI), j1 = Math.floor((l.z0 + (l.nz - 1) * l.passo) / INDICE_LAGHI);
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const k = (j + 1000) * 4096 + i + 1000;
+        let v = I.get(k); if (!v) I.set(k, v = []); v.push(l);
+      }
+    }
+    _indiceLaghi.set(L, I);
+  }
+  return I.get((Math.floor(z / INDICE_LAGHI) + 1000) * 4096 + Math.floor(x / INDICE_LAGHI) + 1000) ?? _nessuno;
+}
+function distanzaLago(L0, x, z) {
   _dl.d = -1; _dl.lago = null;
+  const L = laghiVicini(L0, x, z);
   for (let k = 0; k < L.length; k++) {
     const l = L[k], u = (x - l.x0) / l.passo, v = (z - l.z0) / l.passo;
     if (u < 0 || v < 0 || u > l.nx - 1 || v > l.nz - 1) continue;
