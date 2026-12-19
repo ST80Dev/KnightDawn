@@ -311,19 +311,27 @@ function sulleStrade(carta, punti) {
 }
 
 // ─── Due vie a scelta (richiesta dell'utente, 12/12/2026) ─────────────────────────────────────────────────────────
-// «Per le strade» (opzioni.modo 'strade'): sul grafo dei tracciati delle strade, dal vertice più vicino alla partenza a
-// quello più vicino alla meta; i due tratti d'accesso per i campi. Se la via non c'è o il giro supera `giro`× la
-// distanza + `giroPiu` m, si ripiega sul percorso misto (A* sulle celle, quello di prima).
-// «Per i campi» (opzioni.modo 'campi'): A* su una griglia fine (`passo` m, più larga nei viaggi lunghi per restare sotto
+// «Per le strade» (opzioni.modo 'strade', ridefinita con l'utente il 18/12/2026): il giro largo che si tiene alle strade
+// il più possibile, anche per un passo. Un A* sul grafo dei tracciati delle strade (viaPerLeStrade): salire sulla strada
+// dalla partenza e scenderne verso la meta costano `fuori`× la distanza, fra i vertici entro max(`attorno` m,
+// `attornoFrazione` × distanza) da partenza e meta. I tratti fuori strada per i campi (dritti fino a `accessoDritto` m,
+// se non ripidi); un accesso impraticabile esclude quel vertice e si riprova (`tentativi`). Oltre `giro`× la distanza +
+// `giroPiu` m (tetto chiesto dall'utente): «troppo lunga». Senza strade attorno: null. In entrambi i casi il riquadro
+// mostra la riga spenta (fino al 18/12/2026 si ripiegava sul percorso misto, che nella modalità reale
+// tirava rette su per le pareti).
+// «Per i campi» (opzioni.modo 'campi'): la scorciatoia, che azzarda salite e forcelle (pendenza meno pesante dal
+// 18/12/2026: `pendenzaScala` 0,25 → 0,4). A* su una griglia fine (`passo` m, più larga nei viaggi lunghi per restare sotto
 // `nodiMax`) attorno a partenza e meta. Costo = lunghezza × bioma (diviso per `pianura`: campi aperti e strade pari;
 // paludi e boschi pesano di più) × (1 + (pendenza /
 // `pendenzaScala`)²) + salita; oltre `pendenzaMax` non si passa (sulle strade sì), né fra un nodo e l'altro né nel
 // posto (ripidità a ±`ripido` m), così anche il rilievo più fine della griglia resta sotto la soglia. Acqua più profonda di `guado` m solo
 // dove passa una strada (ponti); i guadi costano `guadoCosto` m in più; il mare no. Poi la linea si raddrizza dove il
-// tratto dritto non costa più del giro (`raddrizza`). Senza via (isole: traghetti) si ripiega sul percorso misto.
+// tratto dritto non costa più del giro (`raddrizza`) e la retta vera resta sotto `pendenzaMax` (campionata ogni `ripido` m,
+// come ogni passo fra due nodi). La partenza e il nodo d'arrivo possono stare su un pendio. Senza via si ripiega sul
+// percorso misto solo se prende una barca (isole, laghi); altrimenti null.
 export const VIE = {
-  giro: 2, giroPiu: 1000, accessoDritto: 150,
-  campi: { passo: 125, nodiMax: 500000, margine: 3000, margineFrazione: 0.3, pendenzaMax: 0.6, pendenzaScala: 0.25,
+  fuori: 3, attorno: 2000, attornoFrazione: 0.4, tentativi: 4, giro: 3, giroPiu: 2000, accessoDritto: 150,
+  campi: { passo: 125, nodiMax: 500000, margine: 3000, margineFrazione: 0.3, pendenzaMax: 0.6, pendenzaScala: 0.4,
     guado: 0.9, guadoCosto: 400, raddrizza: 1.03, pianura: 1.3, ripido: 25,
     piu: { [BIOMA.PALUDE]: 1.6, [BIOMA.FORESTA]: 1.3, [BIOMA.SABBIA]: 1.2 } },
 };
@@ -388,7 +396,19 @@ function viaPerICampi(carta, da, a, V) {
   const passo = (i, j, L) => {
     if (!passa(j)) return Infinity;
     const su = H[j] - H[i], pend = Math.abs(su) / L;
-    if ((pend > C.pendenzaMax || R_[j] > C.pendenzaMax) && !(strada[i] && strada[j])) return Infinity;
+    // La partenza e il nodo d'arrivo possono stare su un pendio (il cavaliere è lì; una meta cliccata su un versante): conta
+    // solo la pendenza del passo.
+    if (!(strada[i] && strada[j])) {
+      if (pend > C.pendenzaMax || (R_[j] > C.pendenzaMax && j !== i1 && i !== i0)) return Infinity;
+      // Lungo il passo, ogni ~C.ripido m (177 m in diagonale nella modalità reale): una parete fra due nodi non si vede dai capi.
+      const k = Math.ceil(L / C.ripido), xi = X0 + (i % nx) * s, zi = Z0 + ((i / nx) | 0) * s, dx = (j % nx) - (i % nx), dz = ((j / nx) | 0) - ((i / nx) | 0);
+      let h0 = H[i];
+      for (let u = 1; u <= k; u++) {
+        const h1 = u === k ? H[j] : terrenoIn(carta, rete, xi + dx * s * u / k, zi + dz * s * u / k, t).h;
+        if (Math.abs(h1 - h0) * k / L > C.pendenzaMax) return Infinity;
+        h0 = h1;
+      }
+    }
     const f = strada[j] ? 1 : F[j];
     return L * f * (1 + (pend / C.pendenzaScala) ** 2) + Math.max(0, su) * sal + (P[j] > 0 && !strada[j] ? C.guadoCosto : 0);
   };
@@ -429,7 +449,16 @@ function viaPerICampi(carta, da, a, V) {
       costo += passo(prima, j, l); prima = j;
       if (!Number.isFinite(costo)) return false;
     }
-    return costo <= (g[nodi[b_]] - g[nodi[a_]]) * C.raddrizza;
+    if (costo > (g[nodi[b_]] - g[nodi[a_]]) * C.raddrizza) return false;
+    // La retta vera passa fra i nodi: la sua pendenza, ogni ~C.ripido m (fuori dalle strade).
+    const kr = Math.ceil(L / C.ripido);
+    let h0 = H[nodi[a_]];
+    for (let u = 1; u <= kr; u++) {
+      const x = ax + (bx - ax) * u / kr, z = az + (bz - az) * u / kr, h1 = u === kr ? H[nodi[b_]] : terrenoIn(carta, rete, x, z, t).h;
+      if (Math.abs(h1 - h0) * kr / L > C.pendenzaMax && !strada[nodo(x, z)]) return false;
+      h0 = h1;
+    }
+    return true;
   };
   const tenuti = [0];
   let ia = 0;
@@ -445,30 +474,92 @@ function viaPerICampi(carta, da, a, V) {
   });
   return punti;
 }
-/** Punti per le strade da `da` ad `a` (accessi per i campi), o null se la via non c'è o il giro è troppo lungo. */
+/** I vertici del grafo entro `R` m da (x, z), con la distanza. */
+function verticiEntro(G, carta, x, z, R) {
+  const C = carta.cella, c0 = Math.floor(x / C), r0 = Math.floor(z / C), n = Math.ceil(R / C), out = [];
+  for (let dr = -n; dr <= n; dr++) for (let dc = -n; dc <= n; dc++) {
+    for (const i of G.griglia.get((c0 + dc) + ',' + (r0 + dr)) ?? []) {
+      const d = Math.hypot(G.X[i] - x, G.Z[i] - z);
+      if (d <= R) out.push([i, d]);
+    }
+  }
+  return out;
+}
+/**
+ * Punti per le strade da `da` ad `a`, o null se di strade attorno non ce ne sono (o non si va fuori strada fin lì).
+ * Le strade il più possibile [deciso con l'utente, 18/12/2026]: un solo A* sul grafo, dove entrare dalla partenza e
+ * uscire verso la meta costano `VIE.fuori`× la distanza in linea d'aria; così si sale sulla strada più vicina verso la
+ * meta e la si lascia dove conviene. I tratti fuori strada (accessi) per i campi, con le loro regole di pendenza.
+ */
 function viaPerLeStrade(carta, da, a, V) {
   if (!carta.strade) return null;
   const G = grafoStrade(carta), rete = reteViaggio(carta), t = { h: 0, prof: 0 };
-  const va = verticeVicino(G, carta, da.x, da.z), vb = verticeVicino(G, carta, a.x, a.z);
-  if (va < 0 || vb < 0) return null;
-  const via = viaSulleStrade(G, va, vb);
-  if (!via) return null;
-  const accesso = (p, q) => (Math.hypot(q.x - p.x, q.z - p.z) <= VIE.accessoDritto
-    ? [{ ...p }, { ...q }] : viaPerICampi(carta, p, q, V));
-  const vA = { x: G.X[va], z: G.Z[va] }, vB = { x: G.X[vb], z: G.Z[vb] };
-  const primo = accesso(da, vA), ultimo = accesso(vB, a);
-  if (!primo || !ultimo) return null;
-  const punti = primo.map((p, i) => ({ x: p.x, z: p.z, strada: i > 0 && !!p.strada, k: cellaDiCarta(carta, p.x, p.z) }));
-  for (let s = 1; s < via.length; s++) {
-    const x = G.X[via[s]], z = G.Z[via[s]];
-    punti.push({ x, z, strada: true, k: cellaDiCarta(carta, x, z) });
+  const dist = Math.hypot(a.x - da.x, a.z - da.z), R = Math.max(VIE.attorno, dist * VIE.attornoFrazione);
+  const esclusi = new Set();
+  for (let prova = 0; prova < VIE.tentativi; prova++) {
+    const SA = verticiEntro(G, carta, da.x, da.z, R).filter(([i]) => !esclusi.has(i));
+    const uscita = new Map(verticiEntro(G, carta, a.x, a.z, R).filter(([i]) => !esclusi.has(i)));
+    if (!SA.length || !uscita.size) return null;
+    // A*: g = fuori × (partenza → vertice d'ingresso) + strada; arrivo = g + fuori × (vertice → meta). h = distanza dalla meta.
+    const g = new Map(), dove = new Map(), chiuso = new Set(), coda = creaCoda(1 << 16, true);
+    const h = (i) => Math.hypot(G.X[i] - a.x, G.Z[i] - a.z);
+    for (const [i, d] of SA) { g.set(i, VIE.fuori * d); coda.metti(i, VIE.fuori * d + h(i)); }
+    let meglio = Infinity, fine = -1, passi = 0;
+    while (!coda.vuota) {
+      const k = coda.togli();
+      if (chiuso.has(k)) continue;
+      const gk = g.get(k);
+      if (gk + h(k) >= meglio) break;
+      chiuso.add(k);
+      if (++passi > GRAFO.nodiMax) break;
+      const du = uscita.get(k);
+      if (du !== undefined && gk + VIE.fuori * du < meglio) { meglio = gk + VIE.fuori * du; fine = k; }
+      const A = G.adj[k];
+      for (let e = 0; e < A.length; e += 2) {
+        const j = A[e], ng = gk + A[e + 1];
+        if (esclusi.has(j) || ng >= (g.get(j) ?? Infinity)) continue;
+        g.set(j, ng); dove.set(j, k); coda.metti(j, ng + h(j));
+      }
+    }
+    if (fine < 0) return null;
+    const via = [];
+    for (let k = fine; k !== undefined; k = dove.get(k)) via.push(k);
+    via.reverse();
+    const va = via[0], vb = via[via.length - 1];
+    const vA = { x: G.X[va], z: G.Z[va] }, vB = { x: G.X[vb], z: G.Z[vb] };
+    const primo = accessoPerICampi(carta, rete, t, da, vA, V), ultimo = accessoPerICampi(carta, rete, t, vB, a, V);
+    // Un accesso impraticabile (pareti): quel vertice d'ingresso o d'uscita non si usa e si riprova.
+    if (!primo || !ultimo) { if (!primo) esclusi.add(va); if (!ultimo) esclusi.add(vb); continue; }
+    const punti = primo.map((p, i) => ({ x: p.x, z: p.z, strada: i > 0 && !!p.strada, k: cellaDiCarta(carta, p.x, p.z) }));
+    for (let s = 1; s < via.length; s++) {
+      const x = G.X[via[s]], z = G.Z[via[s]];
+      punti.push({ x, z, strada: true, grafo: true, k: cellaDiCarta(carta, x, z) });   // grafo: sul tracciato vero
+    }
+    for (let i = 1; i < ultimo.length; i++) punti.push({ x: ultimo[i].x, z: ultimo[i].z, strada: !!ultimo[i].strada, k: cellaDiCarta(carta, ultimo[i].x, ultimo[i].z) });
+    // Tetto al giro [deciso con l'utente, 18/12/2026]: oltre `giro`× la distanza + `giroPiu` m la strada c'è ma è troppo lunga.
+    let L = 0;
+    for (let s = 1; s < punti.length; s++) L += Math.hypot(punti[s].x - punti[s - 1].x, punti[s].z - punti[s - 1].z);
+    if (L > VIE.giro * dist + VIE.giroPiu) return { giro: L };
+    for (const p of punti) p.h = terrenoIn(carta, rete, p.x, p.z, t).h;
+    return punti;
   }
-  for (let i = 1; i < ultimo.length; i++) punti.push({ x: ultimo[i].x, z: ultimo[i].z, strada: !!ultimo[i].strada, k: cellaDiCarta(carta, ultimo[i].x, ultimo[i].z) });
-  let L = 0;
-  for (let s = 1; s < punti.length; s++) L += Math.hypot(punti[s].x - punti[s - 1].x, punti[s].z - punti[s - 1].z);
-  if (L > VIE.giro * Math.hypot(a.x - da.x, a.z - da.z) + VIE.giroPiu) return null;
-  for (const p of punti) p.h = terrenoIn(carta, rete, p.x, p.z, t).h;
-  return punti;
+  return null;
+}
+/** Tratto fuori strada fra p e q: dritto se corto e non ripido (campionato ogni VIE.campi.ripido m), altrimenti per i campi. */
+function accessoPerICampi(carta, rete, t, p, q, V) {
+  const L = Math.hypot(q.x - p.x, q.z - p.z);
+  if (L < 1) return [{ ...p }, { ...q }];
+  if (L <= VIE.accessoDritto) {
+    const k = Math.max(1, Math.ceil(L / VIE.campi.ripido));
+    let h0 = terrenoIn(carta, rete, p.x, p.z, t).h, ok = true;
+    for (let u = 1; u <= k && ok; u++) {
+      const h1 = terrenoIn(carta, rete, p.x + (q.x - p.x) * u / k, p.z + (q.z - p.z) * u / k, t).h;
+      ok = Math.abs(h1 - h0) / (L / k) <= VIE.campi.pendenzaMax;
+      h0 = h1;
+    }
+    if (ok) return [{ ...p }, { ...q }];
+  }
+  return viaPerICampi(carta, p, q, V);
 }
 
 /** Coda con priorità (heap binario) di indici di cella per costo. */
@@ -522,17 +613,23 @@ function creaCoda(n, cresce = false) {
  *   punti: la linea del percorso (m), `strada` dice se il tratto che arriva al punto è su strada, `c` e `m` i metri
  *   equivalenti e orizzontali fatti fin lì; passi: tempo di gioco
  *   (Passi, con la frazione); forza: Forza consumata (per forzaMax, 100 se non dato); vigore: vigore del cavallo.
- *   null se non c'è un percorso per terra.
+ *   null se non c'è un percorso per terra. Per le strade, `{ rotto: 'giro', metri }` se la via c'è ma è oltre il tetto
+ *   (VIE.giro, VIE.giroPiu).
  */
 export function cercaPercorso(carta, da, a, opzioni = {}) {
   const V = costanti(opzioni);
   const rete = reteViaggio(carta);
-  // Due vie a scelta (VIE): 'strade' o 'campi'; senza via, il percorso misto qui sotto (ripiego).
+  // Due vie a scelta (VIE): 'strade' o 'campi'. Per le strade, senza via: null (nessun ripiego: il misto qui sotto va
+  // per le celle della Carta, 1 km nel reale, e tirava rette su per le pareti; segnalato dall'utente il 18/12/2026).
+  // Per i campi, senza via: il percorso misto qui sotto (ripiego) se attraversa l'acqua in barca, altrimenti null.
   if (opzioni.modo === 'strade' || opzioni.modo === 'campi') {
     const vp = opzioni.modo === 'strade' ? viaPerLeStrade(carta, da, a, V) : viaPerICampi(carta, da, a, V);
+    if (vp?.giro) return { rotto: 'giro', metri: vp.giro };   // per le strade: la via c'è ma supera il tetto
     if (vp) return { ...costiDelPercorso(carta, vp, [], V, opzioni), modo: opzioni.modo };
+    if (opzioni.modo === 'strade') return null;
+    // Per i campi il misto serve solo se prende una barca (l'acqua): senza, sarebbe la stessa retta su per le pareti.
     const misto = cercaPercorso(carta, da, a, { ...opzioni, modo: null });
-    return misto && { ...misto, modo: opzioni.modo, ripiego: true };
+    return misto?.navi.length ? { ...misto, modo: opzioni.modo, ripiego: true } : null;
   }
   const { cols, rows, cella, quota } = carta, n = cols * rows;
   const k0 = cellaDiTerra(carta, rete, da.x, da.z), k1 = cellaDiTerra(carta, rete, a.x, a.z);
@@ -643,7 +740,7 @@ function costiDelPercorso(carta, punti, navi, V, opzioni) {
   // Vigore: al passo (VIAGGIO.METRI_PER_VIGORE.passo), sulla distanza fatta a terra.
   const vigore = cavallo ? (metri - metriNave) / V.METRI_PER_VIGORE.passo : 0;
   const oroNavi = navi.reduce((t, e) => t + e.tariffa.oro, 0);
-  return { punti: punti.map(({ x, z, strada, c, m, nave }) => ({ x, z, strada, c, m, ...(nave ? { nave } : {}) })),
+  return { punti: punti.map(({ x, z, strada, c, m, nave, grafo }) => ({ x, z, strada, c, m, ...(nave ? { nave } : {}), ...(grafo ? { grafo } : {}) })),
     navi, oroNavi, metriNave, passiNave, equivalentiTerra, metri, metriStrada, salita, equivalenti, passi, forza, vigore };
 }
 
@@ -656,7 +753,7 @@ export function cercaPercorsoTappe(carta, punti, opzioni = {}) {
     navi: [], oroNavi: 0, metriNave: 0, passiNave: 0, equivalentiTerra: 0 };
   for (let s = 1; s < punti.length; s++) {
     const p = cercaPercorso(carta, punti[s - 1], punti[s], opzioni);
-    if (!p) return { rotto: s };
+    if (!p || p.rotto) return { rotto: s, perche: p?.rotto ?? null, metri: p?.metri ?? 0 };
     const c0 = tot.equivalenti, m0 = tot.metri;    // i progressivi continuano da un tratto all'altro
     tot.punti.push(...(s > 1 ? p.punti.slice(1) : p.punti).map((q) => ({ ...q, c: q.c + c0, m: q.m + m0 })));
     for (const k of ['metri', 'metriStrada', 'salita', 'equivalenti', 'passi', 'forza', 'vigore', 'oroNavi', 'metriNave', 'passiNave', 'equivalentiTerra']) tot[k] += p[k];

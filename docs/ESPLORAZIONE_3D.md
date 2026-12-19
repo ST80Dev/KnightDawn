@@ -822,6 +822,16 @@ con copertura, fiumi mostrati, clima, luoghi, nomi e fazioni generati dalle stes
   ~1 MB l'una, prima si accumulavano tutte). Città: il controllo «borgo almeno 6 m sopra l'acqua» si fa a ogni tentativo
   sulle alture (Bolzano, sul fiume, sale a ~1,6 km). Misura (seme 570549): 51 rocche, 4 città, 31 valichi (920–2348 m),
   2844 siti, verifiche tutte superate; Marche: luoghi e siti identici. `VERSIONE_REALE` reale-10.
+- **Dolomiti più umide** (segnalato dall'utente il 19/12/2026: prato giallo da steppa): l'umidità della Carta misura la
+  distanza dal mare, e a ~100 km dalla costa le Dolomiti venivano secche (media 0,34 contro ~0,5 del mondo generato; prato
+  giallo sul 90 % dei punti). `clima.umidita` della regione (`js/mondo/reale.js`) si aggiunge all'umidità di ogni cella:
+  +0,27, media 0,61, prato giallo 20 % (sopra i 1400 m ~10 %). Le Marche non cambiano. `VERSIONE_REALE` reale-11.
+- **Cime lontane** (segnalato dall'utente il 19/12/2026: da Averau il Pomagagnon «definito pochissimo», il Cristallo «quasi
+  per niente» e tutto innevato): quote nel gioco giuste (Pomagagnon 2438 m su 2450, Cristallo 3181 su 3221), nebbia e aria
+  trascurabili a 11–15 km da 2600 m. Cause: oltre 12 km l'anello era a 187,5 m, e sulle maglie larghe la pendenza addolcita
+  copriva le pareti di neve. Ora da 12 a 18 km passo 93,75 m (`ORIZZONTE.anelliReale`), e sugli anelli oltre 31,25 m neve e
+  roccia usano la pendenza del rilievo fine su 62,5 m se più ripida. Misura (Averau, parte del Cristallo oltre 12 km): 125 →
+  528 vertici, neve 45 → 25 %, roccia 75 → 83 %; triangoli 1,26 → 1,39 M, costruzione 3,6 → 3,9–4,2 s, tessere invariate.
 - **Oltre il bordo della regione** (richiesta dell'utente, 17/12/2026: niente rilievo a specchio all'orizzonte): nei primi
   2 km resta lo specchio (le quote che il generatore legge appena fuori non cambiano), poi in 4 km si passa a un rilievo
   generico coerente (`OLTRE`, `js/mondo/scena.js`): quota media e dislivello dei dintorni del confine (8 km), mossi da
@@ -3413,6 +3423,13 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
   abbassa più in fretta dove la gamba non arriva. Galoppo → trotto sotto 9,6 m/s. Misura in Node (terreno piano):
   velocità dello zoccolo a terra prima 0,46 (passo) e 1,46 m/s (trotto), ora ~0 (90° percentile 0,04 e 0,07);
   trotto con tutti gli zoccoli staccati il 40 % del tempo (prima 11 %).
+- **Camera in sella (18/12, richiesta dell'utente)**: vista centrale dritta alle spalle del cavallo, oltre alle due di tre
+  quarti; Q passa centro → destra → sinistra (`VISTA_SELLA` in main.js, si parte dal centro, la scelta resta in
+  `kd.vistaSella`), il cambio è morbido (~0,5 s). Nella centrale la camera sta 0,6 m più in alto (`cam.cfg.sopra`):
+  misura in Node con la testa del cavaliere a ~2,55 m, strada coperta fino a 6,5 m davanti invece di 8,6, testa al 38 %
+  dell'altezza dello schermo e orizzonte al 70 %. Tolta la zona in cui girava solo lo sguardo del cavaliere (29/11):
+  il giro di mouse e tasti va subito al cavallo a ogni andatura; da fermo e al passo il cavallo si gira di 0,3 rad in
+  0,15 s invece di 1,4 s, al più 2° per fotogramma (niente scatti). A piedi non cambia nulla.
 - **Galoppo (18/12, via dell'utente)**: stessa regola, velocità invariata (18 m/s): appoggio 0,3 → 0,18 e falcata
   1,4 → 1,3 (= appoggio × ciclo a 18 m/s, ciclo 7,2 m), zoccoli che si staccano di scatto; anche al galoppo i posteriori
   appoggiano più sotto il ventre e il corpo si abbassa in fretta dove la gamba non arriva. In Node: zoccolo a terra
@@ -3425,6 +3442,8 @@ e 1 chiamata per le pietre di guado; atteso ≤ 0,2 ms. Percorso di prova anche 
   resta solo col fischio. Prova in Node (rampa di 100 m, cavaliere alla corsetta con la sua curva di pendenza, poi 60 m
   in piano): pendii di 29–40° in salita e in discesa, il cavallo raggiunge il cavaliere da solo in 10 casi su 10 (prima
   0 su 10: restava fermo e serviva il fischio), da 6 s a ~2 min dopo che il cavaliere si è fermato; a 44° non sale.
+  Più svelto (18/12, richiesta dell'utente): oltre i limiti ×1 → ×0,8 della velocità al passo (era ×0,5 → ×0,3),
+  sempre al passo; nella stessa prova arriva da 1 a 24 s dopo che il cavaliere si è fermato (prima fino a ~2 min).
 - **Sentieri di traverso su pendii ripidi (18/12, segnalazione dell'utente nelle Dolomiti: «se passo io deve passare
   anche lui»)**: col cavaliere vicino il cavallo puntava a un posto 4,5 m di lato a lui, sul pendio fuori dal sentiero;
   arrivato al bordo le pareti (oltre 48°) lo fermavano e dopo 2,5 s smetteva di seguire. Ora: il posto accanto e la
@@ -7110,6 +7129,40 @@ Ora, scelta la meta, si calcolano e si disegnano due vie (`cercaPercorso`, `opzi
   strade 1–45 ms, per i campi 8–106 ms; il grafo delle strade ≈1 s una volta per Carta, fatto al caricamento
   (`preparaVie`). Browser: riquadro con le due vie, clic sull'altra via → linea, dettagli e scelta salvata cambiano;
   nessun errore.
+### Le due vie ridefinite: il giro per le strade e la scorciatoia per i campi (18/12/2026) — fatto, da provare
+Segnalato dall'utente (Dolomiti, meta a ~2 km fuori dalle strade): «per le strade» era una retta su una parete di ~500 m.
+Causa: senza una via sul grafo (o con il giro oltre 2× + 1 km) `cercaPercorso` ripiegava sul percorso misto, che va per
+le celle della Carta (1 km nella modalità reale) e non guarda la griglia fine: 2–4 punti in retta, pendenze fino a 0,94
+(Node, Dolomiti: 53 coppie su 60 a 1–3,5 km). Con l'utente le due vie sono state ridefinite:
+- **Per le strade**, il giro largo che si tiene alle strade il più possibile (anche per un passo): un solo A* sul grafo,
+  dove salire sulla strada dalla partenza e scenderne verso la meta costano `VIE.fuori` (3)× la distanza, fra i vertici
+  entro max(2 km, 40 % della distanza) da partenza e meta: si sale sulla strada più vicina verso la meta e la si lascia
+  dove conviene. Tetto al giro (chiesto dall'utente dopo la prima versione, senza): 3× la distanza + 2 km (`VIE.giro`,
+  `giroPiu`); oltre, la riga resta spenta con «troppo lunga (N km)» e «la strada c'è, ma gira troppo». I tratti fuori strada per i campi (dritti fino a 150 m se non ripidi); un accesso
+  impraticabile esclude quel vertice e si riprova (fino a 4 volte). Senza strade attorno: la riga resta nel riquadro,
+  spenta («nessuna strada utile», `disponibile: false`, deciso con l'utente), con i campi già scelti e la nota «Non ci
+  sono strade qui attorno: si va per i campi». Mai più il ripiego sul misto.
+- **Per i campi**, la scorciatoia che azzarda salite e forcelle: penalità della pendenza più leggera (`pendenzaScala`
+  0,25 → 0,4), limite 0,6 invariato, strade usabili. La partenza e il nodo d'arrivo possono stare su un pendio; ogni
+  passo fra due nodi e ogni retta del raddrizzamento si campionano ogni 25 m (prima solo i capi: le diagonali di 177 m
+  scavalcavano pareti). Senza via ripiega sul misto solo se prende una barca, altrimenti «Non c'è una via praticabile
+  fin là: l'acqua o le pareti sbarrano il passo».
+- Verifica (`tools/verifica_vie.js`, ora con `--reale`, coppie di punti qualsiasi a 1–3,5 km `--fuori`, vie diverse,
+  pendenze fuori strada di entrambe; tolleranza +0,1 sulla soglia perché campiona su punti diversi dal percorso):
+  - mondo generato (570549, 12345, 777; 49 coppie): nessun errore; vie diverse 38 su 43; per le strade spenta 6 volte
+    (tutte fra punti fuori strada); pendenza fuori strada 0,52 per le strade, 0,59 per i campi; giro fino a 5,2×.
+  - Dolomiti (570549, 12345; 40 coppie): vie diverse 29 su 34; spenta 6 volte (punti fuori strada); pendenza fuori strada
+    0,69 per le strade, 0,66 per i campi; giro fino a 6,7×. Un errore vecchio: un tratto di strada del grafo di ~100 m a
+    38 m dal tracciato (da guardare a parte).
+  - Valichi delle Dolomiti (le due valli di ognuno, seme 570549): per esempio da 17500,50500 a 20500,31500 per le strade
+    54,7 km per le valli (al più 1669 m), per i campi 23,6 km per la forcella a 1790 m.
+  - Tempi: per le strade 15–100 ms (la prima volta per Carta ~1–2 s: il grafo, fatto al caricamento con `preparaVie`),
+    per i campi 8–240 ms.
+  - Con il tetto (`verifica_vie.js`, stesse coppie): generato, 1 spenta per il tetto su 49 (25,9 km per 4,9 km in linea
+    d'aria), giro massimo rimasto 2,9×; Dolomiti, 2 su 40 (13,5 km per 2,0; 34,6 per 7,8), giro massimo 3,4×; valichi
+    delle Dolomiti, 2 su 27 (32,0 km per 9,8; 67,4 per 17,0). La catena montuosa (19,2 km in linea d'aria, 54,7 per le
+    strade) resta sotto il tetto (59,6 km).
+
 ## Vista dalle vette (12/12/2026, seconda segnalazione) — fatto, da provare
 
 Segnalato dall'utente: in cima a una montagna innevata vedeva nella Scena pianura, fiumi e lago a molti km, ma la Carta
@@ -7532,3 +7585,19 @@ Misure (Node, seme 570549; % di pendii con roccia piena, sotto i 1900 m):
 Costo (alberi del blocco): bosco di prova 58197 → 58300; montagna generata a 958 m 19307 → 31549, a 1561 m 1545 → 3408;
 Staulanza 31319 → 34299; Val di Zoldo 10080 → 10845. Tutti sotto il bosco di prova (caso peggiore); chiamate invariate
 (alberi istanziati per specie).
+
+## Pendii verdi, seconda passata: più bosco in quota, meno terra nuda (19/12/2026) — fatto, misurato, da provare
+
+Segnalazione dell'utente dopo #713 (Staulanza, Monte Crot): monte ancora spoglio, vicinanze «quasi una steppa», verde
+solo a chiazze più in alto. Cause misurate (Node, blocco di Staulanza): il bosco si diradava già da T = CLIMA.bosco + 2 °C
+(Dolomiti ~1600 m, mezzo bosco a 1700 m); la terra nuda dello shader (pendenza del pixel, molto più ripida di quella a
+62,5 m) copriva i fianchi bassi; la roccia vera sotto i 1900 m era solo il 2–8 %.
+- `COPERTURA.limiteBosco` −2…+0,5 °C (prima −0,5…+2; alpeggi +1…−1): bosco pieno fino a ~1850 m, finito a ~2230 m nelle
+  Dolomiti (limite vero 2000–2200 m). Usato da `limiteAlberi`, alpeggi e mosaico.
+- roccia 45–53° (bosco 48–56°, montagna 41–49°); `quotaAlta` −0,5…−3,5 °C (Dolomiti ~2000 → ~2460 m).
+- alberi fino a 40–52° di pendenza fine, arbusti 44–56°; terra nuda ed erba dei pendii 26–46° (`PENDII_NUDI`).
+Misure (seme 570549): attorno a Staulanza (r 2,5 km), roccia piena a 2000 m 54 → 26 %, a 2100 m 66 → 36 %; selva a
+1900 m 0,39 → 0,73, a 2000 m 0,10 → 0,46. Alberi del blocco: Staulanza 34299 → 63024; Val di Zoldo 10845 → 10923;
+bosco di prova 58300 → 64587 (+11 %, stima +0,25 ms di sagome); montagne generate 31549 → 38546 e 3408 → 8223.
+Resta: prato giallo da steppa nelle Dolomiti, perché l'umidità della Carta lì è bassa (media 0,34 contro 0,51 del
+mondo generato: lontane dal mare). È della Carta (clima di `reale.js`/`carta.js`), non della vegetazione: da decidere.

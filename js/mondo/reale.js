@@ -10,7 +10,7 @@ import { codiceControllo } from './rumore.js';
 
 // Da cambiare quando cambiano i dati di una regione o il modo di farne la Carta: entra nella chiave della cache delle
 // Carte (js/mondo/lavoratore.js), con VERSIONE_GENERATORE.
-export const VERSIONE_REALE = 'reale-10';   // reale-10: Dolomiti sul rilievo TINITALY a 10 m
+export const VERSIONE_REALE = 'reale-11';   // reale-11: Dolomiti più umide (prati verdi)
 
 // Regioni della modalità reale: l'unico elenco (menu, indirizzo, salvataggi, clima, valichi). cartella e luoghi: i file di
 // tools/dem/make_regione.py (luoghi veri da Wikidata, --luoghi); url: valore di ?mondo= che la apre senza menu (scorciatoia
@@ -24,7 +24,9 @@ export const REGIONI = {
   // valichi veri fino a 2500 m; le cime oltre 3000 m compresse sotto 3270 m (tools/dem/make_regione.py).
   dolomiti: { cartella: 'assets/terrain/dolomiti/', luoghi: 'luoghi.json', url: 'dolomiti',
     nome: 'Dolomiti', riga: 'rilievo vero, 150×91 km da Trento e dal Brenta a Sappada; luoghi e nomi dal seme',
-    clima: { temperaturaMare: 14, neve: 2100 }, valichi: [0, 2500],
+    // umidita: in più sull'umidità della Carta (carta.js climaEBiomi), che misura la distanza dal mare: a 100 km dalla
+    // costa le Dolomiti venivano secche (media 0,34, prato giallo sul 90 % dei punti); con +0,27 media 0,61, giallo 20 %.
+    clima: { temperaturaMare: 14, neve: 2100, umidita: 0.27 }, valichi: [0, 2500],
     // m entro cui un luogo vero sale sul punto più alto (Marche: 350, LUOGHI_VERI.raggio): fra le pareti 350 m portavano
     // le rocche in cima alle rupi, fino a 450 m sopra il castello vero (Castel Wolkenstein a 2107 m invece di ~1600).
     raggioLuoghi: 200,

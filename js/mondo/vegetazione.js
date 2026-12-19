@@ -44,11 +44,14 @@ export const COPERTURA = {
   // con un passaggio graduale. `roccia`/`rocciaBosco`: sotto il limite degli alberi (prima 35–41 e 41–47); `rocciaMonte`:
   // nei biomi di roccia e montagna della Carta sotto il limite (prima 21–27 a ogni quota); `rocciaAlta`: in alta quota,
   // raggiunta sopra il limite degli alberi lungo `quotaAlta` (°C attorno a CLIMA.bosco: dalle Dolomiti, ~1800 → ~2400 m).
-  roccia: [42, 50],
-  rocciaBosco: [46, 54],
-  rocciaMonte: [37, 45],
+  roccia: [45, 53],                              // 19/12/2026, «ancora più giù»: prima 42–50, 46–54, 37–45
+  rocciaBosco: [48, 56],
+  rocciaMonte: [41, 49],
   rocciaAlta: [21, 27],
-  quotaAlta: [1, -3],
+  quotaAlta: [-0.5, -3.5],                       // prima +1…−3 (Dolomiti ~1800 → ~2400 m; ora ~2000 → ~2460)
+  // Limite del bosco (°C attorno a CLIMA.bosco): pieno sopra [1], niente sotto [0]; alpeggi nella stessa fascia. Prima
+  // −0,5…2 (alpeggi +1…−1): nelle Dolomiti il bosco si diradava già dai ~1600 m (utente, 19/12/2026: «troppo spoglio»).
+  limiteBosco: [-2, 0.5],
   affioramenti: { lunghezza: 90, soglia: [0.27, 0.35], pendenza: [15, 26] },   // chiazze di roccia sui pendii medi
   ghiaioni: { sotto: [3, 6], quanto: 0.25 },      // °C sotto il limite degli alberi: detriti anche sui pendii dolci
   scalaPendenza: 62.5,                            // m: pendenza per il colore su questa scala (come l'orizzonte vicino)
@@ -174,7 +177,7 @@ export function coperturaMondo(carta, stagione = 0) {
     }
     if (carta.paludi && SCENA_ACQUE.pesoPalude) palude = Math.max(palude, SCENA_ACQUE.pesoPalude(carta, x, z, _pal).peso);
     const hC = quotaCarta(carta, x, z), T = t0 - CLIMA.gradiente * Math.max(0, hC);
-    const resta = (1 - sabbia) * (1 - palude) * (1 - neve) * smoothstep(CLIMA.bosco - 1, CLIMA.bosco + 1, T);
+    const resta = (1 - sabbia) * (1 - palude) * (1 - neve) * smoothstep(CLIMA.bosco + K.limiteBosco[0], CLIMA.bosco + K.limiteBosco[1], T);   // prima −1…+1
     if (resta <= 0) return 0;
     // Versanti: pendenza della Carta liscia su ±`passoVersante` m.
     const dV = M.passoVersante, gx = quotaCarta(carta, x + dV, z) - quotaCarta(carta, x - dV, z);
@@ -280,7 +283,7 @@ export function coperturaMondo(carta, stagione = 0) {
     if (carta.paludi && SCENA_ACQUE.pesoPalude) palude = Math.max(palude, SCENA_ACQUE.pesoPalude(carta, x, z, _palude).peso);
     out.sabbia = sabbia; out.palude = palude;
     // Sopra il limite degli alberi il bosco della Carta lascia il posto agli alpeggi.
-    out.alpeggio = bosco > 0 && T < CLIMA.bosco + 1 ? smoothstep(CLIMA.bosco + 1, CLIMA.bosco - 1, T) : 0;
+    out.alpeggio = bosco > 0 && T < CLIMA.bosco + K.limiteBosco[1] ? smoothstep(CLIMA.bosco + K.limiteBosco[1], CLIMA.bosco + K.limiteBosco[0], T) : 0;
     // Mosaico di boschi e prati: quota voluta (liscia), poi macchie nette dove il rumore supera la soglia.
     // Mosaico: stato delle celle (bosco o prato, dalla quota nei loro centri: una cella è tutta dell'uno o dell'altro),
     // poi i confini. Oltre `medio` m per campione, la quota media del punto.
@@ -449,13 +452,13 @@ export const VEGETAZIONE = {
   // (`fbm` sta attorno a 0, tra ∓1: la soglia del tratto è negativa perché i tratti alberati sono circa la metà.)
   stradaAlberi: { passo: 3, banda: [2.5, 11], probabilita: 0.09, lunghezza: 150, soglia: [-0.12, 0.22],
     unLato: 0.72, altroLato: 0.18 },
-  limiteAlberi: [-0.5, 2],               // °C attorno a CLIMA.bosco: il bosco si dirada e si abbassa
+  limiteAlberi: COPERTURA.limiteBosco,   // °C attorno a CLIMA.bosco: il bosco si dirada e si abbassa (prima −0,5…2)
   // Alberi sparsi (isolati nei prati e lungo le strade): il limite degli alberi del bosco (`limiteAlberi`) è quello di
   // una copertura continua; un albero solo regge molto più freddo (in Siberia i boschi di larice arrivano sotto −5 °C
   // di media annua). Senza, le pianure settentrionali restavano nude per chilometri (richiesta dell'utente: «guarda se
   // è voluto dal bioma; nel deserto o nella tundra andrebbe bene, altrove aumentiamo un po'»).
   limiteSparsi: [-5.5, -1.5],            // °C attorno a CLIMA.bosco (nudo sotto ~−4 °C, vicino alla neve perenne)
-  pendenza: { alberi: [38, 50], arbusti: [42, 54], pareti: 48 },   // gradi (pendenza fine della mesh; prima 30–40, 36–46)
+  pendenza: { alberi: [40, 52], arbusti: [44, 56], pareti: 48 },   // gradi (pendenza fine della mesh; prima 30–40, 36–46)
   riva: { celle: [1, 3], densita: 0.22, canne: 0.35 },             // celle di 7,8 m dall'acqua
   // Paludi: alberi per cella sui margini (`margine`) e nei gruppi (`gruppi`: rumore su `lunghezza` m oltre `soglia`),
   // specie di riva (`riva`: peso di salici e ontani) e poco legno morto (`secco`); niente conifere né pini.
@@ -477,11 +480,11 @@ export const VEGETAZIONE = {
   // a [1], niente oltre [2]), piede dei terrapieni e delle mura (`piede`, stessi m oltre la scarpata), rive (`riva`:
   // celle di 7,8 m dall'acqua), margini del bosco e radure (`margine`: bosco attorno), anello sotto gli alberi isolati
   // (`albero`: m dal tronco per scala dell'albero, con bosco attorno sotto `isolato`). Sui pendii (`pendio`, gradi)
-  // meno erba, niente dai 40° (stessa soglia di PENDII_NUDI in terrain.js: lì il suolo è terra nuda e sassosa), e più
+  // meno erba, niente dai 46° (stessa soglia di PENDII_NUDI in terrain.js: lì il suolo è terra nuda e sassosa), e più
   // ciottoli; ciottoli anche sul bordo delle strade (`sentiero`, m).
   macchie: { sparsa: 0.1, scala: 9, soglia: [0.25, 0.5], fitta: 2.4, strada: [0.2, 1.6, 3.2], piede: [0, 1.5, 3],
     riva: [0.8, 1.8], margine: [0.12, 0.3, 0.5, 0.75], albero: [0.8, 3.2, 4.5], isolato: 0.3, fascia: 2.2,
-    pendio: [20, 40], pendioErba: 1, ciottoliPendio: 1.5, sentiero: [0.6, 1.6], ciottoliSentiero: 1.2 },
+    pendio: [26, 46], pendioErba: 1, ciottoliPendio: 1.5, sentiero: [0.6, 1.6], ciottoliSentiero: 1.2 },
   // Oggetti minuti a terra (prova del suolo, `&suolo=prova`, vegetazione3d.js): una cella ogni `passo` m, forma scelta
   // dal posto: sassolini ovunque (di più sui sassosi e sulle strade), zolle nei prati e soprattutto nei campi, rametti e
   // foglie secche nel bosco. Probabilità per cella; tutte moltiplicate per macchie di `macchia` m (0,2–1,8), così la
