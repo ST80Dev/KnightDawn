@@ -1580,8 +1580,10 @@ function copiaPosa(da, a) {
     ...[x.gambaD, x.gambaS].flatMap((g) => [g.anca, g.ginocchio, g.caviglia]),
     ...[x.braccioD, x.braccioS].flatMap((b) => [b.spalla, b.gomito])];
   const A = snodi(a), D = snodi(da);
-  D.forEach((o, i) => { A[i].position.copy(o.position); A[i].quaternion.copy(o.quaternion); A[i].scale.copy(o.scale); });
+  // L'ordine degli angoli prima della posa: cambiandolo dopo, la direzione oltre ±90° si leggeva come un giro di 180°
+  // su x e z, e la figura restava girata all'indietro fino al ricaricamento (dopo l'investitura, 20/12/2026).
   a.root.rotation.order = da.root.rotation.order;
+  D.forEach((o, i) => { A[i].position.copy(o.position); A[i].quaternion.copy(o.quaternion); A[i].scale.copy(o.scale); });
   a.torcia.g.visible = da.torcia.g.visible;
 }
 
