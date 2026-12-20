@@ -104,7 +104,10 @@ export const CICLO = {
   // (`ombra`, al posto di OMBRA_SOLE.minimo in rocca3d.js) e luce riflessa delle pietre × `riflessa` (main.js). Il sole
   // non cambia. Il 13/12/2026 (riscontri dell'utente: prati in piano «bruciati», ombre quasi nere) `emisfera` da 0,2 a
   // 0,8 e `ombra` da 0,8 a 0,95, col sole alto a ×0,6 (`alto`): meno distacco tra luce e ombra a mezzogiorno.
-  riempimento: { emisfera: 0.8, terra: new THREE.Color('#c0a276'), ombra: 0.95, riflessa: 1.3, da: 14, a: 30 },
+  // `basso` (20/12/2026, richiesta dell'utente: «le parti in ombra soprattutto a alba e tramonto vorrei fossero un po' più
+  // chiare»): luce dal cielo in più col sole basso, da −3° (piena a 4°) finché subentra il riempimento pieno; `terra`
+  // schiarito (prima '#c0a276'): più rimbalzo sul lato in ombra di chiome, tronchi e pareti, quasi niente sul terreno.
+  riempimento: { emisfera: 0.8, basso: 0.5, terra: new THREE.Color('#e8c898'), ombra: 0.95, riflessa: 1.3, da: 14, a: 30 },
   // Di notte si vede bene solo vicino: la nebbia (color notte) si stringe attorno a ciò che si guarda.
   // Metri oltre la distanza camera–bersaglio: nitido fino a vicinoNotte, buio pieno a lontanoNotte.
   vicinoNotte: 15, lontanoNotte: 110,
@@ -595,7 +598,7 @@ export function creaCielo(scene, renderer = null) {
     emisfera.groundColor.copy(C.emisferaTerraNotte).lerp(C.emisferaTerraGiorno, ambiente);
     const R = CICLO.riempimento, pieno = smoothstep(R.da, R.a, altezza);
     _pienoGiorno = pieno;
-    emisfera.intensity += R.emisfera * pieno;
+    emisfera.intensity += R.emisfera * pieno + R.basso * smoothstep(-3, 4, altezza) * (1 - pieno);
     emisfera.groundColor.lerp(R.terra, pieno);
 
     _col.copy(C.cieloNotte).lerp(C.cieloGiorno, giorno).lerp(C.cieloCrepuscolo, crepuscolo * 0.75);
