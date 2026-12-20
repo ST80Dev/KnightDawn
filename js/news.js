@@ -386,6 +386,13 @@ const Conoscenza = {
   // tipo@x,z della porta (m del mondo, arrotondati). Si scoprono passando vicino alla porta.
   edifici: {},
   versioneEdifici: 0,
+  // Posti naturali singolari (cardine, 20/12/2026: non si vedono prima di averli trovati). `visti`: gli id dei siti
+  // 'naturale' passati entro ~40 m o esaminati, che la Carta segna; `zone`: quelli di cui si è sentito dire, che la Carta
+  // segna solo come una zona larga attorno (Naturali.zona) finché non si trovano. `daRicostruire`: salvataggio di prima,
+  // main.js rifà il registro dai ristori e dalle celle percorse (preparaConoscenza).
+  naturali: { visti: new Set(), zone: new Set() },
+  versioneNaturali: 0,
+  naturaliDaRicostruire: false,
 
   /** Griglia vuota per un mondo largo larghezzaM × altezzaM metri. */
   init(larghezzaM, altezzaM) {
@@ -398,8 +405,30 @@ const Conoscenza = {
     this.versioneScorto++; this.vista = 0;
     this._initPolitica(larghezzaM, altezzaM);
     this.edifici = {}; this.versioneEdifici++;
+    this._initNaturali();
     this.generazione++; this.versione++;
     this._sporco = { x0: 0, y0: 0, x1: this.w - 1, y1: this.h - 1 };
+  },
+  _initNaturali(daRicostruire = false) {
+    this.naturali = { visti: new Set(), zone: new Set() };
+    this.naturaliDaRicostruire = daRicostruire;
+    this.versioneNaturali++;
+  },
+  /** Il posto naturale `id` è stato trovato (la Carta lo segna)? Fuori dalla Storia sempre. */
+  naturaleVisto(id) { return !this.attiva || this.naturali.visti.has(id); },
+  /** Del posto naturale `id` si è sentito dire (la Carta ne segna la zona) e non lo si è ancora trovato? */
+  naturaleInZona(id) { return this.attiva && this.naturali.zone.has(id) && !this.naturali.visti.has(id); },
+  /** Il posto naturale `id` è trovato; la sua zona non serve più. true se è nuovo. */
+  vediNaturale(id) {
+    if (this.naturali.visti.has(id)) return false;
+    this.naturali.visti.add(id); this.naturali.zone.delete(id); this.versioneNaturali++;
+    return true;
+  },
+  /** Si è sentito dire del posto naturale `id`: la sua zona. true se è nuova (non per i posti già trovati). */
+  zonaNaturale(id) {
+    if (this.naturali.visti.has(id) || this.naturali.zone.has(id)) return false;
+    this.naturali.zone.add(id); this.versioneNaturali++;
+    return true;
   },
   _initPolitica(larghezzaM, altezzaM) {
     this.wp = Math.max(1, Math.ceil(larghezzaM / this.CELLA_POLITICA));
@@ -457,6 +486,7 @@ const Conoscenza = {
     this.ws = this.hs = 0; this.scorto = null; this.versioneScorto++; this.vista = 0;
     this.wp = this.hp = 0; this.politica = null; this.casate = new Set(); this.politicaIniziata = false; this.regolaCasate = this.REGOLA_CASATE; this.versionePolitica++;
     this.edifici = {}; this.versioneEdifici++;
+    this._initNaturali();
   },
   /** L'edificio `chiave` del luogo `id` è scoperto? */
   edificioNoto(id, chiave) { return !!this.edifici[id]?.includes(chiave); },
@@ -551,7 +581,8 @@ const Conoscenza = {
       ...(this.scorto ? { scorto: { cella: this.CELLA_SCORTO, w: this.ws, h: this.hs, corse: this._corse(this.scorto) }, vista: this.vista } : {}),
       ...(this.politica && this.politicaIniziata ? { politica: { cella: this.CELLA_POLITICA, w: this.wp, h: this.hp,
         corse: this._corse(this.politica), casate: [...this.casate], regola: this.regolaCasate } } : {}),
-      ...(Object.keys(this.edifici).length ? { edifici: this.edifici } : {}) };
+      ...(Object.keys(this.edifici).length ? { edifici: this.edifici } : {}),
+      naturali: { visti: [...this.naturali.visti], zone: [...this.naturali.zone] } };
   },
   /** Ripristina; false se i dati mancano o non tornano (allora la griglia resta da preparare). */
   fromJSON(d) {
@@ -599,6 +630,10 @@ const Conoscenza = {
       for (const [id, l] of Object.entries(d.edifici)) if (Array.isArray(l)) this.edifici[id] = l.filter((c) => typeof c === 'string');
     }
     this.versioneEdifici++;
+    // Posti naturali trovati e sentiti: nei salvataggi di prima non ci sono (si ricostruiscono, main.js).
+    const N = d.naturali, ids = (a) => (Array.isArray(a) ? a.filter(Number.isFinite) : []);
+    this._initNaturali(!N);
+    if (N) { this.naturali.visti = new Set(ids(N.visti)); this.naturali.zone = new Set(ids(N.zone).filter((id) => !this.naturali.visti.has(id))); }
     this.generazione++; this.versione++;
     this._sporco = { x0: 0, y0: 0, x1: this.w - 1, y1: this.h - 1 };
     return true;

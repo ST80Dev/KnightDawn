@@ -643,6 +643,25 @@ async function mondi(semi) {
     aggiungiTraghetti(carta);
     // Le piante dei villaggi, come nel Worker (lavoratore.js): dicono quali porte ci sono (Incarichi.serviziSito).
     if (!SENZA_PIANTE) { precalcolaStrade(carta); luoghiLungoStrade(carta); aggiungiNaturali(carta); pianteVillaggi(carta); }
+    // Posti naturali trovati e sentiti (cardine, 20/12/2026): ognuno lo sa la gente di un luogo abitato (Naturali.perLuogo);
+    // in un luogo al più S.perGiorno voci al giorno, dal posto più vicino. La zona della voce contiene il posto senza esservi
+    // centrata. Misura: quota dei posti raccontabili entro N giorni passati nel loro luogo; distanza posto–luogo.
+    if (!SENZA_PIANTE) {
+      const N = G('Naturali'), S = N.S, per = N.perLuogo(carta), nat = carta.siti.filter(q => q.tipo === 'naturale' && N.di(q));
+      const T = tot.naturali ??= { n: 0, assegnati: 0, giorni: [], dist: [], zoneKo: 0, perLuogo: [] };
+      T.n += nat.length;
+      const luoghiPos = new Map([...carta.luoghi.map(l => ['l' + l.id, l]), ...carta.siti.filter(q => q.tipo === 'villaggio').map(q => ['s' + q.id, q])]);
+      for (const [id, a] of per) {
+        T.assegnati += a.length; T.perLuogo.push(a.length);
+        const l = luoghiPos.get(id);
+        a.forEach((q, i) => {
+          T.giorni.push(Math.floor(i / S.perGiorno) + 1); T.dist.push(Math.hypot(q.x - l.x, q.z - l.z));
+          const z = N.zona(q), d = Math.hypot(z.x - q.x, z.z - q.z);
+          if (d > z.r * S.zona.scarto[1] + 1e-6 || d < z.r * S.zona.scarto[0] - 1e-6 || JSON.stringify(N.zona(q)) !== JSON.stringify(z)) T.zoneKo++;
+        });
+      }
+      if (T.assegnati !== T.n) err('naturali', `seme ${seme}: ${T.n - T.assegnati} posti naturali che nessun luogo conosce`);
+    }
     const comp = (q) => componenteViaggio(carta, q.x, q.z);
     const raggiungibile = (a, b) => { const ca = comp(a); return ca >= 0 && ca === comp(b); };
     const campione = [];
@@ -881,6 +900,14 @@ async function mondi(semi) {
   righe.push(`indicazioni descrittive: ${ind.siti} siti descritti, ${ind.unici} indicano un solo posto (${(ind.unici / ind.siti * 100).toFixed(1)}%), ` +
     `${ind.sbagli} sbagliate (la prova indipendente trova un altro posto o nessuno); peggior tipo: ${ind.peggiore}; ` +
     `remoti (oltre ${Ind.INDICAZIONI.luogo / 1000} km da un luogo con nome) ${ind.remoti}, unici ${ind.remotiUnici}`);
+  if (tot.naturali) {
+    const T = tot.naturali, q = (v, p) => [...v].sort((x, y) => x - y)[Math.min(v.length - 1, Math.floor(v.length * p))];
+    const entro = (g) => (T.giorni.filter(x => x <= g).length / T.n * 100).toFixed(1);
+    if (T.zoneKo) err('naturali', `${T.zoneKo} zone che non contengono il posto come devono (o non sempre uguali)`);
+    righe.push(`posti naturali: ${T.n}, conosciuti da un luogo ${T.assegnati} (${(T.assegnati / T.n * 100).toFixed(1)}%); per luogo mediana ${q(T.perLuogo, 0.5)}, ` +
+      `p90 ${q(T.perLuogo, 0.9)}, max ${Math.max(...T.perLuogo)}; raccontabili entro 1/2/3/5/7 giorni nel loro luogo: ${[1, 2, 3, 5, 7].map(entro).join('/')} %; ` +
+      `distanza dal luogo mediana ${(q(T.dist, 0.5) / 1000).toFixed(1)} km, p90 ${(q(T.dist, 0.9) / 1000).toFixed(1)}, max ${(Math.max(...T.dist) / 1000).toFixed(1)}; zone sbagliate ${T.zoneKo}`);
+  }
   righe.push(`arrivi alle mete: ${tot.arrivi} tappe con un sito provate (un incarico accettato per mondo e incarico), ${tot.arriviKo} che non si aprono`);
   righe.push(`primi incarichi nel borgo di partenza (Veglia+dopo l'investitura), per mondo: ${tot.primi.join(' ')}; meta più lontana ${(tot.primiKm / 1000).toFixed(1)} km`);
   return righe;

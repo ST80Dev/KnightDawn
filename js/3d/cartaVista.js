@@ -961,6 +961,8 @@ export function createCartaVista(contenitore, opzioni = {}) {
   }
   /** Il punto (km della Carta) è conosciuto? Sempre vero fuori dalla modalità di gioco. */
   const noto = (x, y) => !gioco || gioco.livello(x * carta.cella, y * carta.cella) >= 1;
+  /** Il sito è da segnare? I posti naturali solo se trovati (Conoscenza.naturaleVisto), gli altri se la cella è nota. */
+  const sitoNoto = (st) => (st.tipo === 'naturale' && gioco?.naturaleVisto ? gioco.naturaleVisto(st.id) : noto(st.x / carta.cella, st.z / carta.cella));
   let sitiVerifica = null;                       // esito di verificaSiti (M8)
   const prossimoSito = {};                       // tipo → indice del prossimo per «Vai a»
 
@@ -1484,6 +1486,26 @@ export function createCartaVista(contenitore, opzioni = {}) {
         ctx.beginPath(); ctx.arc(px, py, 2.5 * dpr, 0, Math.PI * 2); ctx.fill();
       }
     }
+    // Zone dei posti naturali di cui si è sentito dire (Storia; opzioni.zone, m del mondo): un cerchio tratteggiato
+    // che contiene il posto ma non vi è centrato, sopra la nebbia; niente segno del posto finché non lo si trova.
+    const zone = gioco ? opzioni.zone?.() ?? [] : [];
+    if (zone.length) {
+      const C = carta.cella;
+      ctx.save();
+      ctx.setLineDash([5 * dpr, 4 * dpr]);
+      ctx.lineWidth = 1.4 * dpr;
+      for (const zn of zone) {
+        const [px, py] = P(zn.x / C, zn.z / C), r = Math.max(4 * dpr, zn.r / C * scala());
+        if (px < -r || py < -r || px > larghezza + r || py > altezza + r) continue;
+        ctx.beginPath();
+        ctx.arc(px, py, r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(63, 107, 42, 0.14)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(63, 107, 42, 0.85)';
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     // Siti (M8): segni piccoli; i nomi dei tipi nel puntatore. Sotto le rocche.
     if (carta.siti) {
       const C = carta.cella, m = SEGNI.sito[0] * crescitaSegni(vista.z) * dpr;
@@ -1491,7 +1513,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
       for (const st of carta.siti) {
         // Capanne dei pastori (~2.000 per mondo): solo da vicino (zoom ≥ SEGNI.capanne), altrimenti coprono la Carta.
         if (SITI_MINORI.has(st.tipo) && vista.z < SEGNI.capanne) continue;   // anche casali, fienili, cappelle, fonti
-        if (!noto(st.x / C, st.z / C)) continue;
+        if (!sitoNoto(st)) continue;
         const [px, py] = P(st.x / C, st.z / C);
         if (px < -m - 4 || py < -m - 4 || px > larghezza + m + 4 || py > altezza + m + 4) continue;
         conAlone(ctx, () => segnoSito(ctx, st, px, py, m), 2.5 * dpr);
@@ -1847,7 +1869,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
       if (Math.hypot(l.x / C - x, l.z / C - y) <= r && noto(l.x / C, l.z / C)) return ` · ${l.partenza ? 'la tua rocca' : NOMI_SITI[l.tipo ?? 'rocca']}${l.nome ? `: ${l.nome}` : ''}`;
     }
     for (const st of carta.siti ?? []) {
-      if (Math.hypot(st.x / C - x, st.z / C - y) <= r && noto(st.x / C, st.z / C)) return ` · ${NOMI_SITI[st.tipo]}${st.nome ? `: ${st.nome}` : ''}`;
+      if (Math.hypot(st.x / C - x, st.z / C - y) <= r && sitoNoto(st)) return ` · ${NOMI_SITI[st.tipo]}${st.nome ? `: ${st.nome}` : ''}`;
     }
     return '';
   }
