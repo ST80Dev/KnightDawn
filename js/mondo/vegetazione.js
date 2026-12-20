@@ -528,9 +528,11 @@ export const CAMPAGNA = {
     casale: [120, 180],
   },
   bordo: { lunghezza: 600, ampiezza: 0.19 },
-  // Niente campi sopra posti naturali e rovine (VEGETAZIONE, 17/12/2026): fino a `buco` m dal centro nulla, poi
-  // risale in `sfuma` m. In main ne cadevano 47 su 3.314 in un campo (seme 570549), con il contado 97.
-  buchi: { tipi: ['naturale', 'rovina', 'abbandonato'], buco: 22, sfuma: 25 },
+  // Niente campi sopra posti naturali e rovine (VEGETAZIONE, 17/12/2026): per tipo di sito [buco, sfuma] m, fino a
+  // `buco` m dal centro nulla, poi risale in `sfuma` m. In main ne cadevano 47 su 3.314 in un campo (seme 570549), con
+  // il contado 97. Naturali (richiesta dell'utente via cardine, 20/12/2026: il prato senza campi attorno li tradisce):
+  // da 22 + 25 a 8 + 10, i campi ripartono a ~13 m, fuori dalla sagoma (chioma della quercia ~11 m, spiazzo 10 m).
+  buchi: { naturale: [8, 10], rovina: [22, 25], abbandonato: [22, 25] },
 };
 function raggiCampagna(l) {
   const R = CAMPAGNA.raggi[l.tipo];
@@ -568,12 +570,14 @@ function centriCampagna(carta) {
   // Poderi (siti.js, aggiungiPoderi: Float32Array [x, z, verso, quota]): i campi del casale, orientati verso la strada.
   const P = carta?.poderi;
   if (P) for (let k = 0; k < P.length; k += 4) aggiungi({ x: P[k], z: P[k + 1], verso: P[k + 2] }, CAMPAGNA.raggi.casale);
-  const B = CAMPAGNA.buchi, buchi = new Map(), eB = B.buco + B.sfuma;
+  const buchi = new Map();
   for (const s of carta?.siti || []) {
-    if (!B.tipi.includes(s.tipo)) continue;
+    const B = CAMPAGNA.buchi[s.tipo];
+    if (!B) continue;
+    const eB = B[0] + B[1];
     for (let i = Math.floor((s.x - eB) / G); i <= Math.floor((s.x + eB) / G); i++) {
       for (let j = Math.floor((s.z - eB) / G); j <= Math.floor((s.z + eB) / G); j++) {
-        const k = i * 100003 + j; let a = buchi.get(k); if (!a) buchi.set(k, (a = [])); a.push(s.x, s.z);
+        const k = i * 100003 + j; let a = buchi.get(k); if (!a) buchi.set(k, (a = [])); a.push(s.x, s.z, B[0], eB);
       }
     }
   }
@@ -594,10 +598,9 @@ function coltivatoIn(I, x, z, seme) {
   }
   const H = v > 0 && I.buchi.get(Math.floor(x / I.G) * 100003 + Math.floor(z / I.G));
   if (H) {
-    const B = CAMPAGNA.buchi;
-    for (let k = 0; k < H.length; k += 2) {
+    for (let k = 0; k < H.length; k += 4) {
       const d = Math.hypot(x - H[k], z - H[k + 1]);
-      if (d < B.buco + B.sfuma) v *= smoothstep(B.buco, B.buco + B.sfuma, d);
+      if (d < H[k + 3]) v *= smoothstep(H[k + 2], H[k + 3], d);
     }
   }
   return v;
