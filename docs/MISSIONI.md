@@ -128,6 +128,18 @@ borgo di partenza, senza committenti di casata.
   (`BATTUTE.promesseNaturali`: albero, masso forato, masso erratico, pietra incisa) che lasciano lo spunto
   `naturale.voce`; al posto, «…come diceva la voce» trova 3–5 oro una volta sola (Naturali.PROMESSE, fuori dal tetto
   del vagare come la grotta). Le voci si possono arricchire (sessione G5/G6).
+- **Posti naturali trovati e sentiti (20/12/2026, cardine con la precisazione dell'utente).** In Storia Carta, minimappa,
+  puntatore e mete del viaggio segnano un posto naturale solo dopo averlo trovato: passandoci entro 40 m o esaminandolo
+  (registro `Conoscenza.naturali.visti`, js/news.js, salvato con la partita). La nebbia (intravisto, sperone, albero) non
+  li rivela più. Ogni voce su un posto naturale, anche nella Veglia, segna solo una **zona** (Naturali.zona: raggio 450 m,
+  centro spostato del 30–70 % del raggio, sempre uguale per lo stesso posto; mai sbagliata): cerchio tratteggiato verde
+  sulla Carta, sopra la nebbia, e una meta «<nome>, a quanto si dice» al centro (punto libero, solo sulla Carta); resta
+  finché il posto non si trova. Garanzia: ogni posto lo sa la gente del luogo abitato più vicino (Naturali.perLuogo, a
+  qualunque distanza); in quel luogo il primo «parla» con un popolano, una popolana o un contadino che passa racconta il
+  posto più vicino non ancora trovato né sentito, al più 3 per luogo e giorno (Naturali.S.perGiorno). Le voci di strada
+  e del mercato restano e non ripetono i posti già con zona. Salvataggi di prima: trovati i posti dei ristori
+  (`naturale|id`), una zona per quelli nelle celle percorse. Misura in `tools/verifica_incarichi.js --semi` (riga
+  «posti naturali»).
 - **Persone importanti (17/12/2026, decisione dell'utente).** Chi sta alla porta di una tappa di un incarico in corso o
   ha un lavoro da offrire (oste, guaritore, chierico, stalliere, mercante, maestro d'armi, mugnaio: main.js `importanza`,
   Incarichi.tappeAllaPorta e offerteAllaPorta) si fa notare entro 15 m, solo nella Scena: un comportamento per persona

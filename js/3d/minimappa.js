@@ -252,7 +252,7 @@ export function creaMinimappa(contenitore, opzioni) {
   // ─── Nebbia della conoscenza (Storia): maschera comune con la Carta (cartaVista.js, mascheraNebbia), una cella
   // (100 m) per pixel; si rifà solo il rettangolo cambiato. La pergamena si disegna nel fondo (disegnaNebbia).
   const statoMaschera = {};
-  let maschera = null, mVer = -1, mGen = -1, scortoVisto = -1;
+  let maschera = null, mVer = -1, mGen = -1, scortoVisto = -1, naturaliVisti = -1;
   let nebbiaZona = null;                       // celle scoperte dall'ultimo fondo ({x0,y0,x1,y1}), null = tutto
   function preparaMaschera(k) {
     if (maschera && mGen === k.generazione && mVer === k.versione) return;
@@ -514,7 +514,9 @@ export function creaMinimappa(contenitore, opzioni) {
       for (const st of c.siti) {
         const [x, y] = P(st.x, st.z);
         if (SITI_MINORI.has(st.tipo) && det !== 'vicino') continue;     // capanne e luoghi minori: solo da vicino
-        if (!fuori(x, y, m + 4) && noto(st.x, st.z)) segnoSito(g, st, x, y, m);
+        // I posti naturali solo se trovati (Conoscenza.naturaleVisto), non dalla nebbia.
+        const visto = st.tipo === 'naturale' && k?.naturaleVisto ? k.naturaleVisto(st.id) : noto(st.x, st.z);
+        if (!fuori(x, y, m + 4) && visto) segnoSito(g, st, x, y, m);
       }
     }
     if (c.luoghi) {
@@ -870,6 +872,7 @@ export function creaMinimappa(contenitore, opzioni) {
       const k = opzioni.conoscenza?.();
       if (k && k.dati) preparaMaschera(k);
       if (k && k.versioneScorto !== scortoVisto) { scortoVisto = k.versioneScorto; sporca = fondoSporco = true; }   // G2, passo 5
+      if (k && k.versioneNaturali !== naturaliVisti) { naturaliVisti = k.versioneNaturali; sporca = fondoSporco = true; }   // posti naturali trovati
       if (grande && !k) {                      // riquadro del blocco (nel fondo): si rifà quando il blocco cambia
         const b = opzioni.blocco?.(), chiave = b ? `${b.x},${b.z},${b.half}` : '';
         if (chiave !== chiaveBlocco) { chiaveBlocco = chiave; sporca = fondoSporco = true; }

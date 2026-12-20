@@ -1208,7 +1208,7 @@ const AZIONI_TASTO = [
   { nome: 'parla', pronta: () => personaVicina,
     esegui: () => (personaVicina.tappa ? parlaAllaTappa(personaVicina) : parlaAlMesso(personaVicina) ? null : personaVicina.mercato && _haMercato() ? parlaAlMercato(personaVicina) : apriCronista({ nome: personaVicina.nome,
       riga: personaVicina.viaggio ? rigaDelViandante(personaVicina) ?? parlaPerStrada(personaVicina)
-        : rigaDelPassante(personaVicina) ?? vocePersona(personaVicina) ?? personaVicina.riga ?? abitanti.riga(personaVicina) })) },
+        : rigaDelPassante(personaVicina) ?? rigaNaturaleDelLuogo(personaVicina) ?? vocePersona(personaVicina) ?? personaVicina.riga ?? abitanti.riga(personaVicina) })) },
   { nome: 'porta', pronta: () => portaVicina, esegui: () => apriCronista(portaVicina, portaLuogo) },
   { nome: 'imbarca', pronta: () => approdoVicino, esegui: () => imbarcati(approdoVicino) },
   { nome: 'covo', pronta: () => covoVicino, esegui: () => seguito3d.apriCovo(covoVicino) },   // G5: rovine, abbandonati, grotte
@@ -1694,14 +1694,15 @@ function spuntoMercato(p, info) {
     () => { const t = raccontaNotizia(x, z, chi); return t ? riempi(aCaso(S.notizia), { notizia: t }) : null; },
     () => { const v = Incarichi?.voceDiStrada?.({ x, z, chi: p.ruolo }); return v?.testo ?? null; },
     () => {                                          // un luogo da visitare, non ancora noto
-      const ignoto = (s) => !(typeof Conoscenza !== 'undefined' && Conoscenza.attiva) || Conoscenza.livello(s.x, s.z) < 1;
+      const ignoto = (s) => (s.tipo === 'naturale' ? naturaleDaRaccontare(s)
+        : !(typeof Conoscenza !== 'undefined' && Conoscenza.attiva) || Conoscenza.livello(s.x, s.z) < 1);
       const s = (carta.siti ?? []).filter((q) => vociDelSito(q).voci.length && !_vociMondo.has(q) && ignoto(q))
         .map((q) => ({ q, d: Math.hypot(q.x - x, q.z - z) })).filter((c) => c.d > 800 && c.d < 9000)
         .sort((a, b) => a.d * (VOCI_STRADA.peso[a.q.tipo] ?? 1) - b.d * (VOCI_STRADA.peso[b.q.tipo] ?? 1))[0]?.q;
       if (!s) return null;
       _vociMondo.add(s);
       const w = voceSulPosto(x, z, s);
-      if (typeof Conoscenza !== 'undefined' && Conoscenza.attiva) Conoscenza.rivela(w.segno.x, w.segno.z, w.segno.r, 1);
+      segnaVoce(w);
       const V = vociDelSito(s), promesse = V.promesse, t = aCaso([...V.voci, ...promesse]);
       if (promesse.includes(t) && typeof Incarichi !== 'undefined') Incarichi.spunto(s, V.spunto, giornoDiGioco());   // la promessa: lo spunto
       return '«' + riempi(t, { dove: w.dove, quanto: w.quanto, nome: s.nome }).replace(/^«|»$/g, '') + '»';
@@ -1819,6 +1820,13 @@ const DUE = (n, uno, molti) => `${n} ${n === 1 ? uno : molti}`;
 const PRECISIONE_VOCI = { vaga: 0.35, sbagliata: 0.15, zonaVaga: 700, scartoVago: 400 };
 /** Come una voce dice il posto `s` visto da (x, z): { dove, quanto, segno: { x, z, r } }. */
 function voceSulPosto(x, z, s) {
+  // I posti naturali (cardine, 20/12/2026): ogni voce, anche nella Veglia, dice solo la zona (Naturali.zona) e la Carta
+  // segna quella, non il posto; verso e cammino sono quelli del centro della zona. Mai sbagliate: nessun posto si perde.
+  if (s.tipo === 'naturale' && s.id != null && typeof Naturali !== 'undefined') {
+    const Z = Naturali.zona(s), dz = Math.hypot(Z.x - x, Z.z - z);
+    const kz = Math.round(((Math.atan2(Z.x - x, -(Z.z - z)) / (Math.PI * 2)) * 8 + 8)) % 8;
+    return { dove: DIREZIONI[kz], quanto: dz < 900 ? 'qui intorno' : cammino(dz), segno: { x: Z.x, z: Z.z, r: Z.r }, naturale: s };
+  }
   const d = Math.hypot(s.x - x, s.z - z), k = Math.round(((Math.atan2(s.x - x, -(s.z - z)) / (Math.PI * 2)) * 8 + 8)) % 8;
   const r = Calendar.inVeglia || !inStoria() ? 1 : Math.random(), P = PRECISIONE_VOCI;
   if (r < P.sbagliata) {                             // sbagliata: il verso accanto, il cammino di un terzo in più o in meno
@@ -1831,6 +1839,12 @@ function voceSulPosto(x, z, s) {
     return { dove: DIREZIONI[k], quanto, segno: { x: s.x + Math.sin(a) * o, z: s.z + Math.cos(a) * o, r: P.zonaVaga } };
   }
   return { dove: DIREZIONI[k], quanto: cammino(d), segno: { x: s.x, z: s.z, r: 250 } };
+}
+/** Quel che una voce (voceSulPosto) lascia sulla Carta: la zona di un posto naturale, o le celle «sentito dire». */
+function segnaVoce(w) {
+  if (typeof Conoscenza === 'undefined' || !Conoscenza.attiva || !w?.segno) return;
+  if (w.naturale) Conoscenza.zonaNaturale(w.naturale.id);
+  else Conoscenza.rivela(w.segno.x, w.segno.z, w.segno.r, 1);
 }
 function cammino(m) {
   const min = m / 75;
@@ -2308,7 +2322,8 @@ function parlaPerStrada(p) {
     if (v?.testo && !stato.dette.has('incarico:' + v.testo)) { stato.dette.add('incarico:' + v.testo); voce = { testo: v.testo, tipo: 'incarico' }; }
   }
   if (!voce && p.chi !== 'bambino') {
-    const ignoto = (l) => !(typeof Conoscenza !== 'undefined' && Conoscenza.attiva) || Conoscenza.livello(l.x, l.z) < 1;
+    const ignoto = (l) => (l.tipo === 'naturale' ? naturaleDaRaccontare(l)
+      : !(typeof Conoscenza !== 'undefined' && Conoscenza.attiva) || Conoscenza.livello(l.x, l.z) < 1);
     let scelto = null, migliore = Infinity;
     for (const s of carta.siti ?? []) {
       if (!vociDelSito(s).voci.length || stato.dette.has(s)) continue;
@@ -2334,14 +2349,14 @@ function parlaPerStrada(p) {
         // Una voce che promette qualcosa su un posto vero lascia lo spunto lì: frugandolo si trova quel che prometteva.
         if (promesse.includes(t) && typeof Incarichi !== 'undefined') Incarichi.spunto(scelto, V.spunto, giornoDiGioco());
         const w = voceSulPosto(x, z, scelto);
-        voce = { tipo: scelto.tipo, luogo: w.segno,
+        voce = { tipo: scelto.tipo, luogo: w,
           testo: '«' + riempi(t, { dove: w.dove, quanto: w.quanto, nome: scelto.nome ?? '' }) + '»' };
       }
     }
   }
   if (voce) {
     parti.push(voce.testo);
-    if (voce.luogo && typeof Conoscenza !== 'undefined' && Conoscenza.attiva) Conoscenza.rivela(voce.luogo.x, voce.luogo.z, voce.luogo.r ?? 250, 1);
+    if (voce.luogo) segnaVoce(voce.luogo);
     annotaCronaca(`Per strada, ${p.nome.charAt(0).toLowerCase() + p.nome.slice(1)}: ${voce.testo}`);
     if (VOCI_STRADA.importanti.includes(voce.tipo)) {
       annotaNotizia({ tipo: 'voce', tag: 'strada.' + voce.tipo, chi: p.nome, fonte: 'per strada', testo: voce.testo });
@@ -4636,6 +4651,67 @@ function sitiNaturali() {
   if (_naturali.carta !== carta) _naturali = { carta, v: (carta?.siti ?? []).filter((s) => s.tipo === 'naturale' && typeof Naturali !== 'undefined' && Naturali.di(s)) };
   return _naturali.v;
 }
+// Trovati e sentiti (cardine, 20/12/2026, con la precisazione dell'utente): in Storia la Carta, la minimappa, il puntatore e
+// le mete del viaggio segnano un posto naturale solo dopo averlo trovato (entro Naturali.S.visto m, o esaminato:
+// Conoscenza.naturali in js/news.js); prima, una voce ne segna solo la zona (voceSulPosto, segnaVoce). Perché nessun posto
+// si perda battendo i boschi a caso, ne sa la gente del luogo abitato più vicino (Naturali.perLuogo): parlando con chi
+// passa per le sue vie, al più Naturali.S.perGiorno voci al giorno per luogo, dal posto più vicino al luogo.
+let _naturaliLuogo = { carta: null, m: new Map() };
+/** I posti naturali di cui sa la gente del luogo `id` ('l3', 's12': luogoInfo), dal più vicino. */
+function naturaliDelLuogo(id) {
+  if (_naturaliLuogo.carta !== carta) _naturaliLuogo = { carta, m: carta && typeof Naturali !== 'undefined' ? Naturali.perLuogo(carta) : new Map() };
+  return _naturaliLuogo.m.get(id) ?? [];
+}
+const conoscenzaAttiva = () => typeof Conoscenza !== 'undefined' && Conoscenza.attiva && !!Conoscenza.dati;
+/** Un posto naturale di cui si può ancora raccontare: non trovato e senza zona (fuori dalla Storia sempre). */
+function naturaleDaRaccontare(s) {
+  return !conoscenzaAttiva() || (!Conoscenza.naturaleVisto(s.id) && !Conoscenza.naturaleInZona(s.id));
+}
+/** I posti naturali entro Naturali.S.visto m da (x, z) si segnano come trovati (aggiornaConoscenza). */
+function vediNaturaliVicini(x, z) {
+  if (!conoscenzaAttiva() || typeof Naturali === 'undefined') return;
+  const r = Naturali.S.visto;
+  for (const s of sitiNaturali()) if (Math.abs(s.x - x) < r && Math.abs(s.z - z) < r && Math.hypot(s.x - x, s.z - z) < r) Conoscenza.vediNaturale(s.id);
+}
+/** Salvataggi di prima (Conoscenza.naturaliDaRicostruire): trovati i posti dei ristori, una zona per quelli delle celle percorse. */
+function ricostruisciNaturali() {
+  Conoscenza.naturaliDaRicostruire = false;
+  let visti = 0, zone = 0;
+  for (const s of sitiNaturali()) {
+    if (Events.ristori?.[`naturale|${s.id}`] != null) { Conoscenza.vediNaturale(s.id); visti++; }
+    else if (Conoscenza.livello(s.x, s.z) >= 2 && Conoscenza.zonaNaturale(s.id)) zone++;
+  }
+  console.info(`[naturali] registro ricostruito: ${visti} trovati, ${zone} zone`);
+}
+/** Le zone dei posti di cui si è sentito dire e non ancora trovati: [{ x, z, r, sito }] (Carta, mete del viaggio). */
+function zoneNaturali() {
+  if (!conoscenzaAttiva() || !Conoscenza.naturali.zone.size || typeof Naturali === 'undefined') return [];
+  return sitiNaturali().filter((s) => Conoscenza.naturaleInZona(s.id)).map((s) => ({ ...Naturali.zona(s), sito: s }));
+}
+const _naturaliDetti = { giorno: -1, luoghi: new Map() }, _naturaliPersone = new WeakSet();
+/** Chi passa per le vie di un luogo abitato (popolani, contadini) racconta, la prima volta, di un posto naturale che
+ *  la sua gente conosce e il cavaliere no; al più Naturali.S.perGiorno per luogo e giorno. → testo o null. */
+function rigaNaturaleDelLuogo(p) {
+  if (!inStoria() || !carta || !knight || !scenaAttuale || typeof Naturali === 'undefined') return null;
+  if (!p || p.fisso || p.viaggio || p.tappa || !VOCI_PASSANTI.ruoli.includes(p.ruolo) || _naturaliPersone.has(p)) return null;
+  const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z, qui = luogoQui(x, z);
+  if (!qui) return null;
+  const oggi = giornoDiGioco();
+  if (_naturaliDetti.giorno !== oggi) { _naturaliDetti.giorno = oggi; _naturaliDetti.luoghi.clear(); }
+  const n = _naturaliDetti.luoghi.get(qui.id) ?? 0;
+  if (n >= Naturali.S.perGiorno) return null;
+  const s = naturaliDelLuogo(qui.id).find((q) => naturaleDaRaccontare(q) && !_vociMondo.has(q));
+  if (!s) return null;
+  _naturaliPersone.add(p); _naturaliDetti.luoghi.set(qui.id, n + 1); _vociMondo.add(s);
+  const intorno = valoriVoci(x, z), V = vociDelSito(s), w = voceSulPosto(x, z, s);
+  const t = Voci.pesca(`voce.naturale.${Naturali.chiave(s)}`, [...V.voci, ...V.promesse]) ?? V.voci[0];
+  if (!t) return null;
+  if (V.promesse.includes(t) && typeof Incarichi !== 'undefined') Incarichi.spunto(s, V.spunto, giornoDiGioco());
+  segnaVoce(w);
+  const testo = '«' + Voci.componi(t, { ...intorno, dove: w.dove, quanto: w.quanto, nome: '' }) + '»';
+  annotaCronaca(`A ${nomeDiLuogoNotizie(qui.id) ?? 'un villaggio'}, ${p.nome.charAt(0).toLowerCase() + p.nome.slice(1)}: ${testo}`);
+  return testo;
+}
 /** Il posto naturale entro P.vicino m da (x, z), o null. */
 function naturaleQui(x, z) {
   if (typeof Naturali === 'undefined') return null;
@@ -4645,6 +4721,7 @@ function naturaleQui(x, z) {
 }
 function apriNaturale(sito, righe = []) {
   const V = Naturali.di(sito), chiave = `naturale|${sito.id}`;
+  if (conoscenzaAttiva() && sito.id >= 0) Conoscenza.vediNaturale(sito.id);   // esaminato: trovato
   const visto = Events.ristoroUsato(chiave, Naturali.P.attesa, adessoPassi());
   cartaCronista.mostra({
     titolo: V.nome,
@@ -6640,6 +6717,8 @@ async function init() {
     eventoScena: (id) => apriEventoScena(scenaAttuale.cx + knight.stato.x, scenaAttuale.cz + knight.stato.z, undefined,
       id ? Events.getById(id) : null), eventiScena: EVENTI_SCENA,
     /** Posti naturali (js/data/naturali.js): kd.naturale('albero') apre la carta di un posto finto dove sta il cavaliere. */
+    /** Posti naturali trovati e sentiti: le zone sulla Carta e la voce di un passante del luogo (prove dalla console). */
+    naturali: { zone: () => zoneNaturali(), riga: (p) => rigaNaturaleDelLuogo(p), delLuogo: (id) => naturaliDelLuogo(id) },
     naturale: (variante = 'albero') => apriNaturale({ id: -1, tipo: 'naturale', variante, x: scenaAttuale.cx + knight.stato.x, z: scenaAttuale.cz + knight.stato.z }), vista: (x, z) => avviaVista(x, z), get vistaInCorso() { return !!_vista || _codaVista.length > 0; }, vistaRifatta, mete: () => meteNote(),
     /** M7, passo 9: ricentra il blocco (su { x, z } del mondo, o sul cavaliere) — per il percorso di prova. */
     cambiaBlocco: (x, z) => cambiaBlocco(Number.isFinite(x) && Number.isFinite(z) ? { x, z } : null),
@@ -6742,6 +6821,7 @@ const cartaVista = createCartaVista(document.body, {
   },
   // Viaggio (G2): le mete conosciute si agganciano col puntatore; il clic apre il riquadro con il costo.
   mete: () => meteNote(),
+  zone: () => zoneNaturali(),              // posti naturali sentiti dire: la zona, non il posto
   onMeta: (c, meta, tappa) => { if (nelMondo() && c === carta && !camminoCarta.attivo) viaggio.proponi(meta, tappa); },
   onPunto: (c, x, z, tappa) => {
     if (!nelMondo() || c !== carta || camminoCarta.attivo) return false;
@@ -6780,6 +6860,7 @@ function preparaConoscenza() {
     Conoscenza.init(W, H);
     rivelaInizio();
   }
+  if (Conoscenza.naturaliDaRicostruire) ricostruisciNaturali();   // salvataggi di prima del registro dei posti naturali
   rifaiVistaDalPercorso();                 // vista nuova (o Storia nuova): lo scorto dalle celle percorse
 }
 
@@ -6852,6 +6933,7 @@ function aggiornaConoscenza(dt) {
   const notte = Calendar.eNotte(), luce = notte && torciaAccesa();   // con la torcia di notte si vede più strada
   Conoscenza.rivela(x, z, luce ? TORCIA.percorsoNotte : notte ? CONOSCENZA.percorsoNotte : CONOSCENZA.percorso, 2);
   Conoscenza.rivela(x, z, luce ? TORCIA.intravistoNotte : notte ? CONOSCENZA.intravistoNotte : CONOSCENZA.intravisto, 1);
+  vediNaturaliVicini(x, z);                // i posti naturali si segnano solo trovandoli (Naturali.S.visto)
   annunciaLuoghi(x, z);
 }
 
@@ -7048,7 +7130,7 @@ const minimappa = creaMinimappa(document.body, {
   blocco: () => (nelMondo() ? { x: scenaAttuale.cx, z: scenaAttuale.cz, half: terrain.size / 2 } : null),
   conoscenza: () => (typeof Conoscenza !== 'undefined' && Conoscenza.attiva ? Conoscenza : null),
   prove: () => !inStoria(),
-  mete: () => meteNote(),
+  mete: () => meteNote().filter((m) => !m.zona),   // le zone dei posti naturali solo sulla Carta
   onMeta: (meta, tappa) => viaggio.proponi(meta, tappa),
   onPunto: (x, z, tappa) => { if (!nelMondo()) return false; viaggio.proponi(puntoScelto(x, z), tappa); return true; },
   percorso: () => viaggio.percorso,
@@ -7075,9 +7157,14 @@ let _mete = null;                          // { carta, versione, generazione, me
 function meteNote() {
   if (!carta) return [];
   const k = typeof Conoscenza !== 'undefined' && Conoscenza.attiva && Conoscenza.dati ? Conoscenza : null;
-  const v = k ? k.versione : -1, g = k ? k.generazione : -1;
+  const v = k ? `${k.versione}|${k.versioneNaturali}` : -1, g = k ? k.generazione : -1;
   if (!_mete || _mete.carta !== carta || _mete.versione !== v || _mete.generazione !== g) {
-    _mete = { carta, versione: v, generazione: g, mete: meteDellaCarta(carta, k ? (x, z) => k.livello(x, z) >= 1 : null) };
+    // I posti naturali: solo se trovati; di quelli sentiti, il centro della zona come punto («viaggia verso la zona»).
+    const mete = meteDellaCarta(carta, k ? (x, z, s) => (s?.tipo === 'naturale' ? k.naturaleVisto(s.id) : k.livello(x, z) >= 1) : null);
+    for (const zn of k ? zoneNaturali() : []) {
+      mete.push({ x: zn.x, z: zn.z, tipo: 'zona', punto: true, zona: true, nome: `${Naturali.di(zn.sito).nome}, a quanto si dice` });
+    }
+    _mete = { carta, versione: v, generazione: g, mete };
   }
   return _mete.mete;
 }

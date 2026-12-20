@@ -800,7 +800,7 @@ export function cercaPercorsoTappe(carta, punti, opzioni = {}) {
 
 /**
  * Le mete possibili: rocche, città e monasteri (carta.luoghi) e i siti (carta.siti) tranne quelli minori.
- * `conosciuto(x, z)` (m) filtra quelli che il cavaliere conosce (nebbia della conoscenza); senza, tutti.
+ * `conosciuto(x, z, sito?)` (m) filtra quelli che il cavaliere conosce (nebbia della conoscenza); senza, tutti.
  * @returns {{ x: number, z: number, tipo: string, nome: string, luogo?: object, sito?: object }[]}
  */
 export function meteDellaCarta(carta, conosciuto = null) {
@@ -811,7 +811,7 @@ export function meteDellaCarta(carta, conosciuto = null) {
     out.push({ x: l.x, z: l.z, tipo, nome: nomeCompleto({ ...l, tipo }) ?? NOMI_SITI[tipo], luogo: l });
   }
   for (const s of carta.siti ?? []) {
-    if (VIAGGIO_CARTA.nonMete.has(s.tipo) || (conosciuto && !conosciuto(s.x, s.z))) continue;
+    if (VIAGGIO_CARTA.nonMete.has(s.tipo) || (conosciuto && !conosciuto(s.x, s.z, s))) continue;
     const tipo = s.tipo === 'villaggio' && s.dimensione !== 'villaggio' ? 'frazione' : s.tipo;
     const nome = nomeCompleto(s) ?? (tipo === 'frazione' ? 'frazione' : NOMI_SITI[s.tipo]);
     out.push({ x: s.x, z: s.z, tipo, nome: s.tipo === 'villaggio' && s.nome ? `Villaggio di ${s.nome}` : nome, sito: s });

@@ -13,6 +13,11 @@
 // [Valori decisi da Claude, DA TARARE.]
 const Naturali = {
   P: { attesa: 7, vicino: 6, traccia: 8000 },
+  // Trovati e sentiti (cardine, 20/12/2026): un posto si segna sulla Carta passandoci entro `visto` m (o esaminandolo);
+  // prima, una voce ne segna solo una zona di `zona.raggio` m, col centro spostato dal posto di `zona.scarto` × raggio
+  // (sempre dentro). Chi ne sa: la gente del luogo abitato più vicino (perLuogo); in un luogo, al più `perGiorno` voci
+  // così al giorno. [Valori decisi da Claude, DA TARARE: misure in tools/verifica_incarichi.js.]
+  S: { visto: 40, zona: { raggio: 450, scarto: [0.3, 0.7] }, perGiorno: 3 },
   VARIANTI: {
     albero: {
       nome: 'Il grande albero',
@@ -182,6 +187,32 @@ const Naturali = {
     let r = rnd() * tot;
     for (const e of ok) { if (r < e.p) return e; r -= e.p; }
     return ok[ok.length - 1] || null;
+  },
+  /** La zona di una voce sul posto: { x, z, r } (m del mondo), sempre la stessa per lo stesso posto. */
+  zona(sito) {
+    let h = 2166136261;
+    for (const c of `${sito.id}|${Math.round(sito.x)}|${Math.round(sito.z)}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+    const Z = this.S.zona, a = (h % 3600) / 3600 * Math.PI * 2, f = Z.scarto[0] + ((h >>> 12) % 1000) / 1000 * (Z.scarto[1] - Z.scarto[0]);
+    return { x: sito.x + Math.sin(a) * f * Z.raggio, z: sito.z + Math.cos(a) * f * Z.raggio, r: Z.raggio };
+  },
+  /**
+   * Chi sa dei posti naturali: ognuno al luogo abitato più vicino (rocche, borghi, città, monasteri: 'l' + id; villaggi e
+   * frazioni: 's' + id, come luogoInfo), a qualunque distanza. → Map(id del luogo → siti, dal più vicino).
+   */
+  perLuogo(carta) {
+    const luoghi = [...(carta.luoghi || []).map(l => ({ id: 'l' + l.id, x: l.x, z: l.z })),
+      ...(carta.siti || []).filter(s => s.tipo === 'villaggio').map(s => ({ id: 's' + s.id, x: s.x, z: s.z }))];
+    const out = new Map();
+    for (const s of carta.siti || []) {
+      if (s.tipo !== 'naturale' || !this.di(s)) continue;
+      let meglio = null, dm = Infinity;
+      for (const l of luoghi) { const d = (l.x - s.x) ** 2 + (l.z - s.z) ** 2; if (d < dm) { dm = d; meglio = l; } }
+      if (!meglio) continue;
+      let a = out.get(meglio.id); if (!a) out.set(meglio.id, (a = []));
+      a.push({ s, d: Math.sqrt(dm) });
+    }
+    for (const [k, a] of out) out.set(k, a.sort((p, q) => p.d - q.d).map(c => c.s));
+    return out;
   },
   /** Il massimo d'oro di un posto (per il bottino del giorno). */
   oroMassimo(variante) {
