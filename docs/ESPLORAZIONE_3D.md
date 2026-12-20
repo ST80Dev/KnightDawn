@@ -5387,6 +5387,12 @@ Misure (Node, griglia di 50 m su tutto il mondo, semi 570549/1/2), main → ramo
 punto 1,0–1,4 µs → 0,03 µs.
 Percorso di prova (`&prova&lento`, headless), main → ramo: partenza 188 → 189 chiamate, 625 mila triangoli; bosco
 98 → 99 chiamate, 805 → 812 mila; CPU per fotogramma invariata (i campi li dipinge lo shader, finiscono nella cottura).
+*Buchi più stretti attorno ai naturali (20/12/2026)*, richiesta dell'utente via cardine: il prato senza campi attorno
+ai posti naturali li tradiva. `CAMPAGNA.buchi` è ora per tipo di sito [buco, sfuma]: `naturale` 8 + 10 m (i campi
+ripartono a ~13 m, fuori dalla sagoma: chioma della quercia ~11 m, spiazzo della radura 10 m), rovine e abbandonati
+restano 22 + 25. Misura (Node, semi 570549/42424, ~620 naturali in campagna per seme): punti con campagna ≥ 0,45 entro
+30 m dal centro 0 % → 46 %; dentro la sagoma 0 su ~100 mila punti, prima e dopo. Pagliai e covoni restano fuori
+dall'ingombro dei siti (`raggioSito` + 6 m). Niente Carta e niente `VERSIONE_GENERATORE`.
 
 ## Strade d'alta quota (19/12/2026) — fatto, misurato, da provare
 

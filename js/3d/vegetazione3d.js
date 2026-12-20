@@ -1775,7 +1775,8 @@ const CERCHI_CONTATTO = {
 };
 // `ms`: tempo per fotogramma del ricalcolo delle ombre del sole (misura, 18/12/2026: 8000 oggetti per fotogramma costavano
 // ~10 ms, e la prima volta tutti insieme 46 ms nel bosco: scatti di «vegetazione: aggiorna»).
-const OMBRE = { lato: 1024, latoPiede: 2048, rifaiGradi: 5, ms: 2, forza: 0.5, piede: 0.42 };
+// forza 0,5 → 0,3 il 20/12/2026 (sottobosco più chiaro, richiesta dell'utente).
+const OMBRE = { lato: 1024, latoPiede: 2048, rifaiGradi: 5, ms: 2, forza: 0.3, piede: 0.42 };
 
 // Le ombre si calcolano in JavaScript su un array di byte (texture a un canale), NON con una tela 2D: con la tela e
 // il modo «lighten» il browser lavora sulla GPU e copia l'immagine intera per ogni oggetto; con ~78 000 oggetti un

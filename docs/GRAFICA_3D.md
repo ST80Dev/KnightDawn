@@ -491,6 +491,26 @@ schermo verso il suolo (main → ramo): borgo p25 43 → 50, mediana 85 → 83, 
 145 → 125, p75 171 → 155. Saturazione media dei pixel 58 → 55 alla partenza, 56 → 53 nel borgo. Prospettiva aerea e
 occlusione dei dirupi sono di altre sessioni.
 
+**Ombre più chiare all'alba, al tramonto e nel sottobosco (20/12/2026).** Richiesta dell'utente: le parti in ombra, soprattutto
+all'alba e al tramonto e un poco anche di giorno (lato in ombra degli alberi, sottobosco), un po' più chiare; di giorno
+edifici e paesaggio al sole vanno bene. Nessuna luce in più: col sole basso il cielo dà più luce (`CICLO.riempimento.basso`
+0,5, da −3° a pieno a 4°, poi lascia il posto al riempimento pieno), il rimbalzo dal terreno di pieno giorno è più chiaro
+(`riempimento.terra` '#e8c898', prima '#c0a276': lato in ombra di chiome, tronchi e pareti, quasi niente sul terreno) e
+le ombre finte della vegetazione sul suolo sono più tenui (`OMBRE.forza` 0,5 → 0,3, vegetazione3d.js). Misura (luminanza
+media 0–255; ombra = pixel dove il sole aggiunge meno del 10 %, sole = più del 40 %; main → ramo):
+
+| punto, ora | ombra | sole |
+|---|---|---|
+| borgo 6 | 27 → 37 | 35 → 34 |
+| borgo 9 / 13 | 59 → 63 / 59 → 63 | 82 → 82 / 82 → 84 |
+| borgo 18,5 | 40 → 47 | 42 → 52 |
+| bosco 6 | 7,3 → 10,2 | 6,1 → 14,8 |
+| bosco 9 / 13 | 18,8 → 20,8 / 21,1 → 22,9 | 24,3 → 30,6 / 24,4 → 27,3 |
+| bosco 18,5 | 4,7 → 7,7 | 9,7 → 15,6 |
+
+Borgo alle 13 (metà bassa dello schermo): p25 46 → 50, p75 119 → 122. Nel bosco cresce anche la classe «sole» perché il
+suolo sotto le chiome (ombre finte) riceve il sole attraverso di esse.
+
 ## Terra nuda sui pendii (`terrain.js`, `PENDII_NUDI`) — 12/12/2026, da provare dall'utente
 
 Richiesta del cardine (seguito di #625, «meno erba, a macchie»): sul prato, dai 16° la terra si apre a chiazze, piena dai
