@@ -226,9 +226,15 @@ Lupo: vittoria o stallo → alba; fuga o resa → agnello perso; sconfitta → f
 o rifiutarla (Onore +1, fatto `pastore.amico`). Agnello perso: verità (1 oro) o falso giuramento (3 oro, Onore −1).
 
 **Il debito del mugnaio** (riscossione, scelta morale). Un mercante chiede 12 monete da un mugnaio col figlio malato;
-5 al cavaliere. Pretendere (70 % paga, 30 % i figli coi forconi: predone), concedere tempo (fatto `mugnaio.grato`).
-Con le monete: consegnarle (5 oro) o tenerle (+12, Onore −1, fallito); lasciargliele (fatto `mugnaio.grato`). Senza:
-saldare di tasca propria (−12, Onore +1) o chiedere pietà (40 % riuscito con Onore +1).
+5 al cavaliere. Pretendere (70 % paga, 30 % i figli coi forconi: predone), l'acconto (5 monete, «il resto dopo il
+raccolto»: al mercante consegnarle e farsi garante, riuscito con 2 oro ed Esp. 6, o tenerle, +5, Onore −1, fallito),
+lasciarlo stare e tornare senza il denaro (fatto `mugnaio.grato`, «non me lo scorderò»). Con le monete: consegnarle
+(5 oro) o tenerle (+12, Onore −1, fallito); lasciargliele (fatto `mugnaio.grato`). Senza: saldare di tasca propria
+(−12, Onore +1) o chiedere pietà (40 % riuscito con Onore +1; 60 % fallito ma con Onore +1 ed Esp. 2). Fallito o scaduto:
+«il mercante si tiene il suo credito» (prima «non ti affiderà altro»: in realtà blocca solo questo incarico, ovunque,
+come ogni incarico finito senza `perLuogo`). Segnalazione dell'utente del 20/12/2026: le scelte dicono cosa fa il
+cavaliere senza dirne gli effetti; con lo stesso criterio «Lasciar perdere la caccia» (prima «per oggi») e «lasciare la
+sorgente ai lupi» (prima «tornare un altro giorno»), che chiudono l'incarico.
 
 **Tre erbe per il guaritore** (raccolta, passi in ordine libero). Radice di giorno fuori (25 % cinghiale), fiore di notte
 fuori (40 % lupo, o aspettare un'ora), muschio a un mulino entro 12 km (con `mugnaio.grato`: il mugnaio aiuta, Salute

@@ -145,7 +145,11 @@ Incarichi.registra({
       testo: 'Il mugnaio è infarinato fino ai gomiti. Dietro di lui, su un pagliericcio, un bambino tossisce. «Dodici monete? Le ho spese in medicine. Ditegli che pagherò quando la macina tornerà a girare.»',
       opzioni: [
         { text: 'Pretendere il debito, adesso', minuti: 20, caso: [{ p: 0.7, vai: 'pagato' }, { p: 0.3, vai: 'figli' }] },
-        { text: 'Concedergli tempo', minuti: 10, vai: 'ritorno', fatto: 'mugnaio.grato', reply: 'Il mugnaio ti benedice sottovoce.' },
+        // Il compromesso (segnalazione dell'utente, 20/12/2026): quel che ha in casa, cinque monete, come acconto.
+        { text: 'Prendere quel che può darti adesso, e il resto dopo il raccolto', minuti: 15, vai: 'acconto',
+          reply: 'Il mugnaio fruga in una ciotola sopra la madia e ti versa in mano cinque monete. «Il resto dopo il raccolto. Ve lo giuro sul mulino.»' },
+        { text: 'Lasciarlo stare e tornare dal mercante senza il denaro', minuti: 10, vai: 'ritorno', fatto: 'mugnaio.grato',
+          reply: 'Il mugnaio ti benedice sottovoce. «Non me lo scorderò, cavaliere. Né io né questo mulino.»' },
         NON_ORA,
       ],
     },
@@ -155,7 +159,20 @@ Incarichi.registra({
       testo: 'Dalla porta del mulino escono due giovani con i forconi in mano. «Nostro padre non vi deve niente.»',
       opzioni: [
         { text: 'Affrontarli', combat: { enemy: 'banditi.predone', vittoria: 'pagato', fuga: 'ritorno', stallo: 'ritorno', altrimenti: 'fallito' } },
-        { text: 'Lasciar perdere e andartene', vai: 'ritorno' },
+        { text: 'Lasciar perdere e tornare dal mercante senza il denaro', vai: 'ritorno' },
+      ],
+    },
+    acconto: {
+      prende: 'Cinque monete del mugnaio',
+      dove: { porta: 'mercato' }, ore: 'giorno', proposito: 'Portare l\'acconto al mercante.',
+      titolo: 'Il mercante',
+      testo: 'Il mercante guarda le cinque monete, poi te. «Cinque. Ne aspettavo dodici.»',
+      opzioni: [
+        { text: 'Consegnare l\'acconto e farti garante del resto', minuti: 15, vai: 'riuscito', ricompensa: { oro: 2, esperienza: 6 },
+          reply: 'Il mercante segna qualcosa su una tavoletta. «Sette dopo il raccolto, allora. Se non pagano, so chi venire a cercare.» Ti passa due monete.' },
+        { text: 'Tenere l\'acconto per te', effects: [{ type: 'oro', delta: 5 }, { type: 'onore', delta: -1 }], vai: 'fallito',
+          reply: '«Il mugnaio non ha pagato», dici. Il mercante non ti crede, e lo dirà in giro.' },
+        NON_ORA,
       ],
     },
     pagato: {
@@ -190,13 +207,15 @@ Incarichi.registra({
           reply: 'Il mercante intasca e scuote la testa. «Cavalieri.»' },
         { text: 'Dire la verità e chiedere pietà per lui', minuti: 15,
           caso: [{ p: 0.4, vai: 'riuscito', ricompensa: { onore: 1, esperienza: 6 }, reply: '«Più avanti, allora. Ma ci tornerete voi.»' },
-                 { p: 0.6, vai: 'fallito', reply: '«La pietà non paga i sacchi.» Ti volta le spalle.' }] },
+                 // Fallire così non è del tutto perdere (segnalazione dell'utente): chi ha visto la scena se lo ricorda.
+                 { p: 0.6, vai: 'fallito', ricompensa: { onore: 1, esperienza: 2, testo: 'Il mercante si tiene il suo credito. Al banco accanto, qualcuno ha sentito come hai parlato per il mugnaio.' },
+                   reply: '«La pietà non paga i sacchi.» Ti volta le spalle.' }] },
         NON_ORA,
       ],
     },
   },
   ricompensa: { oro: 5, esperienza: 8 },
-  fallimento: { testo: 'Il mercante non ti affiderà altro.', esperienza: 2 },
+  fallimento: { testo: 'Il mercante si tiene il suo credito e cercherà qualcun altro per riscuoterlo.', esperienza: 2 },
 });
 
 // ─── Dopo l'investitura: tre erbe per il guaritore (passi in ordine libero) ───
@@ -2094,7 +2113,7 @@ Incarichi.registra({
       titolo: 'La pista persa', testo: 'Il ragazzo è rosso in faccia. «Erano queste, giuro.» Il sole cala.',
       opzioni: [
         { text: 'Insegnargli a ritrovare la pista (1 ora)', minuti: 60, vai: 'cinghiale', reply: 'Ritornate sui vostri passi, piano. Ecco le orme giuste.' },
-        { text: 'Lasciar perdere per oggi', vai: 'fallito' },
+        { text: 'Lasciar perdere la caccia', vai: 'fallito' },
       ],
     },
     cinghiale: {
@@ -3144,7 +3163,7 @@ Incarichi.registra({
       titolo: 'Il capobranco', testo: 'Il lupo più grosso ringhia, le orecchie basse.',
       opzioni: [
         { text: 'Affrontarlo', combat: { enemy: 'bestie.branco', vittoria: 'carcassa', stallo: 'fallito', fuga: 'fallito', altrimenti: 'fallito' } },
-        { text: 'Ritirarti e tornare un altro giorno', vai: 'fallito' },
+        { text: 'Ritirarti e lasciare la sorgente ai lupi', vai: 'fallito' },
       ],
     },
     carcassa: {
