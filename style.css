@@ -579,14 +579,15 @@ html, body {
 /* Racconto tra la scelta e l'esito (interfaccia.js, racconta) */
 /* Ritratto di chi ti riceve (21/12/2026): miniatura per mestiere in cima alla carta, a sinistra del titolo e del testo. */
 .carta-cronista .ritratto-box { float: left; margin: 2px 16px 8px 0; line-height: 0; filter: drop-shadow(0 2px 3px rgba(60, 30, 10, .35)); }
-.carta-cronista .ritratto { width: 90px; height: 110px; }
+.carta-cronista .ritratto { display: block; width: 192px; height: 240px; image-rendering: pixelated; }
+.carta-cronista.con-ritratto { width: min(740px, calc(100vw - 32px)); }
 .carta-cronista.con-ritratto .scelte, .carta-cronista.con-ritratto .tabella { clear: both; }
 /* Racconto dei lavori (rallentato il 21/12/2026): vignetta in miniatura con la candela, ore canoniche, cronaca riga per
    riga, esito col sigillo. */
 .carta-cronista .scena-lavoro { display: flex; justify-content: center; align-items: flex-end; gap: 10px; margin: 2px 0 8px; }
-.carta-cronista .vignetta { display: block; width: 360px; height: 200px; filter: drop-shadow(0 2px 3px rgba(60, 30, 10, .35)); }
+.carta-cronista .vignetta-pixel { display: block; width: 480px; height: 272px; image-rendering: pixelated; filter: drop-shadow(0 2px 3px rgba(60, 30, 10, .35)); }
 .carta-cronista .candela { display: block; width: 30px; height: 150px; }
-.carta-cronista .fiamma-candela path, .carta-cronista .vignetta .fiamma { animation: kd-fiamma 1.6s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 100%; }
+.carta-cronista .fiamma-candela path { animation: kd-fiamma 1.6s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 100%; }
 @keyframes kd-fiamma { from { transform: scale(1, 1); } to { transform: scale(.85, 1.12); } }
 .carta-cronista .ore-canoniche { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 8px; margin: 0 0 10px;
   font: 600 14px var(--kd-titolo); letter-spacing: .1em; text-transform: uppercase; color: rgba(62, 40, 16, .45); }

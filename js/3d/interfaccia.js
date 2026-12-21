@@ -3,6 +3,7 @@
 // riquadro di combattimento (passo 4). Nessuna dipendenza da Three.js: solo DOM.
 
 import { REGIONI } from '../mondo/reale.js';
+import { vignettaMiniatura, ritrattoMiniatura } from './miniature.js';
 
 const MODALITA = {
   storia: { nome: 'Storia', riga: 'Dalla Veglia: garzone di stalla fuori dalla porta del borgo, a piedi, pochi spiccioli.' },
@@ -670,10 +671,9 @@ function _ascoltaSchede() {
   document.addEventListener('mousedown', () => { _schedaNome.hidden = true; }, true);
 }
 
-// ─── Miniature (richiesta dell'utente, 21/12/2026): vignette dei lavori in stile miniatura di codice medievale ──────
-// Disegnate via codice in SVG: colori pieni (azzurro, vermiglio, ocra, verde), contorni d'inchiostro, cornice d'oro e
-// d'azzurro. Una vignetta per famiglia di lavori (FAMIGLIE_LAVORO); si disegna una volta, poi cambia solo la luce
-// (luceVignetta: cielo, velo della notte, sole o luna, bagliore di fuochi e candele), pochi attributi per fotogramma.
+// ─── Racconto dei lavori (richiesta dell'utente, 21/12/2026): famiglia, durata, candela, sigillo ────────────────────
+// Le vignette e i ritratti si dipingono in miniature.js (una vignetta per famiglia di lavori, FAMIGLIE_LAVORO; un
+// ritratto per mestiere); qui si sceglie quale e si anima il racconto.
 export const FAMIGLIE_LAVORO = {
   campi: 'Campi e greggi', stalla: 'Stalla', forgia: 'Forgia', taverna: 'Taverna e pasto', preghiera: 'Preghiera',
   sonno: 'Sonno', guardia: 'Guardia', scrittura: 'Scrittura e lettere', cure: 'Cure', caccia: 'Caccia',
@@ -724,161 +724,6 @@ const M = { inchiostro: '#2a1a0e', oro: '#c9a24a', azzurro: '#2c4f8a', vermiglio
   verdeChiaro: '#6d8a3e', bruno: '#6b4426', legno: '#8a5a32', pietra: '#8e8676', pietraScura: '#5a5048', carne: '#e7c39a', bianco: '#efe4c8',
   paglia: '#d9b45a', fuoco: '#e8692a', fiamma: '#f6cf3a', notte: '#0b1430' };
 const _f = (v) => (+v).toFixed(1);
-// Una figura (stile miniatura: testa tonda, veste a campana, contorno d'inchiostro). Pose: piedi, chino, ginocchio, seduto, disteso.
-function figuraMin(x, y, s = 1, { veste = M.vermiglio, posa = 'piedi', braccio = null } = {}) {
-  const k = (v) => _f(v * s);
-  const st = `stroke="${M.inchiostro}" stroke-width="1.4" stroke-linejoin="round"`;
-  if (posa === 'disteso') {
-    return `<g transform="translate(${_f(x)} ${_f(y)})"><path d="M0 0 h${k(46)} q${k(6)} 0 ${k(6)} -${k(6)} h-${k(52)} z" fill="${veste}" ${st}/>`
-      + `<circle cx="${k(-6)}" cy="${k(-6)}" r="${k(6)}" fill="${M.carne}" ${st}/></g>`;
-  }
-  const alto = posa === 'ginocchio' ? 22 : posa === 'seduto' ? 20 : 30, chino = posa === 'chino' ? 9 : 0;
-  const corpo = posa === 'ginocchio'
-    ? `M${k(-8)} 0 L${k(-6)} -${k(alto)} L${k(6)} -${k(alto)} L${k(10)} -${k(8)} L${k(18)} 0 Z`
-    : posa === 'seduto' ? `M${k(-7)} 0 L${k(-6)} -${k(alto)} L${k(6)} -${k(alto)} L${k(8)} -${k(6)} L${k(18)} -${k(6)} L${k(18)} 0 Z`
-    : `M${k(-9)} 0 L${k(-6 + chino)} -${k(alto)} L${k(6 + chino)} -${k(alto)} L${k(9)} 0 Z`;
-  const tx = chino * 1.3, ty = alto + 7;
-  const br = braccio ? `<path d="${braccio(k, tx)}" fill="none" stroke="${M.inchiostro}" stroke-width="${_f(1.8 * s)}" stroke-linecap="round"/>` : '';
-  return `<g transform="translate(${_f(x)} ${_f(y)})"><path d="${corpo}" fill="${veste}" ${st}/>`
-    + `<circle cx="${k(tx)}" cy="-${k(ty)}" r="${k(6.5)}" fill="${M.carne}" ${st}/>${br}</g>`;
-}
-const finestra = (x, y, w, h, cielo) => `<path d="M${x} ${y + h} V${y + w / 2} A${w / 2} ${w / 2} 0 0 1 ${x + w} ${y + w / 2} V${y + h} Z" fill="url(#${cielo})" stroke="${M.inchiostro}" stroke-width="1.6"/>`
-  + `<path d="M${x + w / 2} ${y + 4} V${y + h} M${x} ${y + h * 0.62} H${x + w}" stroke="${M.inchiostro}" stroke-width="1.2"/>`;
-const fiammella = (x, y, s = 1) => `<path class="fiamma" d="M${_f(x)} ${_f(y)} q${_f(-4 * s)} ${_f(-6 * s)} 0 ${_f(-13 * s)} q${_f(4 * s)} ${_f(7 * s)} 0 ${_f(13 * s)} z" fill="${M.fiamma}" stroke="${M.fuoco}" stroke-width="1"/>`;
-const albero = (x, y, s = 1) => `<rect x="${_f(x - 3 * s)}" y="${_f(y - 26 * s)}" width="${_f(6 * s)}" height="${_f(26 * s)}" fill="${M.bruno}" stroke="${M.inchiostro}" stroke-width="1.2"/>`
-  + `<circle cx="${_f(x)}" cy="${_f(y - 36 * s)}" r="${_f(16 * s)}" fill="${M.verde}" stroke="${M.inchiostro}" stroke-width="1.4"/>`
-  + `<circle cx="${_f(x - 7 * s)}" cy="${_f(y - 40 * s)}" r="${_f(5 * s)}" fill="${M.verdeChiaro}"/>`;
-// Le scene: ciascuna ritorna { esterno (il cielo pieno o solo dalla finestra), svg, bagliore: [[x, y, r]] (fuochi e candele) }.
-const SCENE = {
-  campi: (c) => ({ esterno: true, svg: `<path d="M8 128 Q70 104 140 120 T352 112 V150 H8 Z" fill="${M.verdeChiaro}" stroke="${M.inchiostro}" stroke-width="1.2"/>`
-    + `<rect x="8" y="140" width="344" height="52" fill="${M.ocra}"/>`
-    + [0, 1, 2, 3, 4].map((i) => `<path d="M8 ${150 + i * 9} Q180 ${144 + i * 9} 352 ${150 + i * 9}" stroke="${M.bruno}" stroke-width="1.2" fill="none"/>`).join('')
-    + [60, 92, 270, 300].map((x) => `<path d="M${x} 150 L${x + 8} 122 L${x + 16} 150 Z" fill="${M.paglia}" stroke="${M.inchiostro}" stroke-width="1.2"/><path d="M${x + 3} 136 H${x + 13}" stroke="${M.bruno}" stroke-width="2"/>`).join('')
-    + figuraMin(190, 168, 1.25, { veste: M.azzurro, posa: 'chino', braccio: (k) => `M${k(10)} -${k(20)} q${k(14)} ${k(6)} ${k(14)} ${k(16)} q${k(-6)} ${k(-2)} ${k(-10)} ${k(4)}` }) }),
-  stalla: (c) => ({ esterno: true, svg: `<rect x="8" y="150" width="344" height="42" fill="${M.paglia}"/>`
-    + `<path d="M20 150 V84 L80 58 L140 84 V150 Z" fill="${M.legno}" stroke="${M.inchiostro}" stroke-width="1.6"/><path d="M56 150 V104 H104 V150" fill="${M.bruno}" stroke="${M.inchiostro}" stroke-width="1.4"/>`
-    + [94, 106, 118, 130].map((y) => `<path d="M20 ${y} H56 M104 ${y} H140" stroke="${M.bruno}" stroke-width="1"/>`).join('')
-    + `<g stroke="${M.inchiostro}" stroke-width="1.6" stroke-linejoin="round"><path d="M188 150 V128 M196 150 V130 M250 150 V128 M258 150 V130" stroke-width="4" stroke-linecap="round"/>`
-    + `<ellipse cx="222" cy="118" rx="40" ry="15" fill="${M.bianco}"/><path d="M248 110 L258 82 L270 82 L266 120 Z" fill="${M.bianco}"/>`
-    + `<path d="M256 84 L284 94 L282 104 L262 98 Z" fill="${M.bianco}"/><path d="M260 82 l2 -8 l5 7" fill="${M.bianco}"/><path d="M182 112 q-12 10 -8 26" fill="none" stroke-width="3"/>`
-    + `<path d="M256 84 q-4 14 -8 24" fill="none" stroke="${M.bruno}" stroke-width="3"/></g>`
-    + figuraMin(312, 168, 1.2, { veste: M.vermiglio, braccio: (k) => `M${k(-4)} -${k(22)} l${k(-14)} ${k(-4)}` }) }),
-  forgia: (c) => ({ esterno: false, bagliore: [[92, 128, 70]], svg: `<rect x="8" y="8" width="344" height="184" fill="${M.pietraScura}"/>`
-    + finestra(250, 26, 52, 70, c) + `<rect x="8" y="160" width="344" height="32" fill="${M.bruno}"/>`
-    + `<path d="M40 160 V100 H146 V160 Z" fill="${M.pietra}" stroke="${M.inchiostro}" stroke-width="1.6"/><path d="M54 130 H132 V160 H54 Z" fill="${M.inchiostro}"/>`
-    + `<path d="M64 158 q8 -26 16 -8 q6 -22 14 -2 q8 -18 14 4 q6 -12 12 6 Z" fill="${M.fuoco}"/><path d="M76 158 q6 -16 12 -2 q6 -12 12 2 Z" fill="${M.fiamma}"/>`
-    + `<path d="M168 160 l6 -18 h-14 v-10 h52 q-4 10 -16 10 h-6 l6 18 Z" fill="${M.inchiostro}"/>`
-    + figuraMin(236, 172, 1.3, { veste: M.bruno, braccio: (k) => `M${k(-4)} -${k(24)} l${k(-12)} ${k(-16)} m${k(-4)} ${k(-4)} l${k(-8)} ${k(6)} l${k(5)} ${k(5)} z` }) }),
-  taverna: (c) => ({ esterno: false, bagliore: [[300, 140, 60], [150, 112, 26]], svg: `<rect x="8" y="8" width="344" height="184" fill="${M.legno}"/>`
-    + [40, 80, 120].map((y) => `<path d="M8 ${y} H352" stroke="${M.bruno}" stroke-width="1"/>`).join('') + finestra(40, 24, 50, 66, c)
-    + `<rect x="8" y="160" width="344" height="32" fill="${M.bruno}"/>`
-    + `<path d="M270 160 V108 H340 V160 Z" fill="${M.pietra}" stroke="${M.inchiostro}" stroke-width="1.6"/><path d="M282 160 q8 -24 16 -6 q6 -18 14 -2 q6 -14 14 8 Z" fill="${M.fuoco}"/>`
-    + `<rect x="96" y="128" width="130" height="8" fill="${M.bruno}" stroke="${M.inchiostro}" stroke-width="1.4"/><path d="M106 136 V160 M216 136 V160" stroke="${M.inchiostro}" stroke-width="4"/>`
-    + `<path d="M120 128 q12 10 24 0 Z" fill="${M.bianco}" stroke="${M.inchiostro}" stroke-width="1.2"/><rect x="168" y="114" width="12" height="14" fill="${M.ocra}" stroke="${M.inchiostro}" stroke-width="1.2"/>`
-    + `<ellipse cx="200" cy="125" rx="12" ry="4" fill="${M.paglia}" stroke="${M.inchiostro}" stroke-width="1"/>` + fiammella(150, 126, 0.8)
-    + figuraMin(238, 160, 1.2, { veste: M.azzurro, posa: 'seduto' }) }),
-  preghiera: (c) => ({ esterno: false, bagliore: [[160, 104, 34], [216, 104, 34]], svg: `<rect x="8" y="8" width="344" height="184" fill="${M.pietra}"/>`
-    + finestra(40, 24, 34, 80, c) + finestra(286, 24, 34, 80, c) + `<rect x="8" y="160" width="344" height="32" fill="${M.pietraScura}"/>`
-    + `<rect x="150" y="116" width="76" height="44" fill="${M.bianco}" stroke="${M.inchiostro}" stroke-width="1.6"/><path d="M150 124 H226" stroke="${M.vermiglio}" stroke-width="4"/>`
-    + `<path d="M188 74 V112 M176 86 H200" stroke="${M.oro}" stroke-width="5" stroke-linecap="round"/>`
-    + `<rect x="157" y="104" width="6" height="12" fill="${M.bianco}" stroke="${M.inchiostro}"/><rect x="213" y="104" width="6" height="12" fill="${M.bianco}" stroke="${M.inchiostro}"/>`
-    + fiammella(160, 104, 0.6) + fiammella(216, 104, 0.6) + figuraMin(110, 176, 1.25, { veste: M.vermiglio, posa: 'ginocchio', braccio: (k, tx) => `M${k(tx + 4)} -${k(16)} l${k(8)} ${k(-6)}` }) }),
-  sonno: (c) => ({ esterno: false, bagliore: [[260, 118, 22]], svg: `<rect x="8" y="8" width="344" height="184" fill="${M.legno}"/>`
-    + finestra(150, 22, 56, 70, c) + `<rect x="8" y="160" width="344" height="32" fill="${M.bruno}"/>`
-    + `<rect x="60" y="138" width="150" height="16" fill="${M.paglia}" stroke="${M.inchiostro}" stroke-width="1.4"/><path d="M60 154 V164 M210 154 V164" stroke="${M.inchiostro}" stroke-width="4"/>`
-    + figuraMin(84, 138, 1.25, { veste: M.azzurro, posa: 'disteso' }) + `<path d="M96 138 q50 -14 112 0 Z" fill="${M.vermiglio}" stroke="${M.inchiostro}" stroke-width="1.2"/>`
-    + `<rect x="252" y="118" width="16" height="10" fill="${M.bianco}" stroke="${M.inchiostro}"/><path d="M246 128 H274" stroke="${M.inchiostro}" stroke-width="3"/>` + fiammella(260, 118, 0.6) }),
-  guardia: (c) => ({ esterno: true, bagliore: [[110, 78, 40]], svg: `<rect x="8" y="150" width="344" height="42" fill="${M.verdeChiaro}"/>`
-    + `<path d="M8 150 V96 ${[0, 1, 2, 3, 4, 5].map((i) => `H${30 + i * 36} V84 H${48 + i * 36} V96`).join(' ')} H230 V150 Z" fill="${M.pietra}" stroke="${M.inchiostro}" stroke-width="1.6"/>`
-    + `<path d="M230 150 V60 H252 V50 H266 V60 H280 V50 H294 V60 H300 V150 Z" fill="${M.pietra}" stroke="${M.inchiostro}" stroke-width="1.6"/><path d="M258 90 v14" stroke="${M.inchiostro}" stroke-width="5"/>`
-    + `<path d="M110 92 V80" stroke="${M.bruno}" stroke-width="4"/>` + fiammella(110, 80, 1)
-    + figuraMin(170, 96, 1.2, { veste: M.azzurro, braccio: (k) => `M${k(8)} -${k(18)} l${k(4)} 0 M${k(12)} ${k(4)} V-${k(50)} l${k(-4)} ${k(8)} m${k(4)} ${k(-8)} l${k(4)} ${k(8)}` }) }),
-  scrittura: (c) => ({ esterno: false, bagliore: [[120, 108, 34]], svg: `<rect x="8" y="8" width="344" height="184" fill="${M.pietra}"/>`
-    + finestra(262, 24, 52, 70, c) + `<rect x="8" y="160" width="344" height="32" fill="${M.bruno}"/>`
-    + `<path d="M140 160 V128 M220 160 V128" stroke="${M.inchiostro}" stroke-width="5"/><path d="M128 128 L232 116 V124 L128 136 Z" fill="${M.legno}" stroke="${M.inchiostro}" stroke-width="1.4"/>`
-    + `<path d="M150 124 L206 118 L204 108 L150 114 Z" fill="${M.bianco}" stroke="${M.inchiostro}" stroke-width="1.2"/>`
-    + [0, 1, 2].map((i) => `<path d="M156 ${117 - i * 2.5} L198 ${112 - i * 2.5}" stroke="${M.inchiostro}" stroke-width=".7"/>`).join('')
-    + `<rect x="112" y="108" width="14" height="10" fill="${M.bianco}" stroke="${M.inchiostro}"/><path d="M106 118 H132" stroke="${M.inchiostro}" stroke-width="3"/>` + fiammella(119, 108, 0.6)
-    + figuraMin(248, 160, 1.2, { veste: M.vermiglio, posa: 'seduto', braccio: (k) => `M${k(-2)} -${k(16)} l${k(-26)} ${k(-8)} l${k(-4)} ${k(-12)}` }) }),
-  cure: (c) => ({ esterno: false, bagliore: [[300, 112, 26]], svg: `<rect x="8" y="8" width="344" height="184" fill="${M.legno}"/>`
-    + finestra(40, 22, 50, 66, c) + `<rect x="8" y="160" width="344" height="32" fill="${M.bruno}"/>`
-    + [140, 170, 200].map((x) => `<path d="M${x} 20 v14" stroke="${M.inchiostro}"/><path d="M${x - 6} 34 q6 14 12 0 Z" fill="${M.verde}" stroke="${M.inchiostro}" stroke-width="1"/>`).join('')
-    + `<rect x="110" y="142" width="140" height="12" fill="${M.paglia}" stroke="${M.inchiostro}" stroke-width="1.4"/>` + figuraMin(132, 142, 1.2, { veste: M.bianco, posa: 'disteso' })
-    + figuraMin(272, 172, 1.2, { veste: M.verde, posa: 'ginocchio', braccio: (k) => `M${k(-2)} -${k(16)} l${k(-12)} ${k(2)}` })
-    + `<path d="M248 150 q6 8 12 0 Z" fill="${M.bianco}" stroke="${M.inchiostro}"/><rect x="292" y="112" width="14" height="10" fill="${M.bianco}" stroke="${M.inchiostro}"/>` + fiammella(299, 112, 0.6) }),
-  caccia: (c) => ({ esterno: true, svg: `<rect x="8" y="148" width="344" height="44" fill="${M.verde}"/>`
-    + [40, 96, 300, 336].map((x, i) => albero(x, 150 + (i % 2) * 6, 1.1 + (i % 2) * 0.2)).join('')
-    + `<g stroke="${M.inchiostro}" stroke-width="1.4" stroke-linejoin="round"><path d="M226 152 V132 M234 152 V134 M262 152 V132 M270 152 V134" stroke-width="3.5" stroke-linecap="round"/>`
-    + `<ellipse cx="248" cy="124" rx="28" ry="11" fill="${M.ocra}"/><path d="M270 120 L282 100 L292 104 L284 114 Z" fill="${M.ocra}"/>`
-    + `<path d="M284 100 l-4 -14 m2 8 l-8 -4 M288 100 l6 -12 m-3 6 l8 -2" fill="none" stroke-width="1.8"/></g>`
-    + figuraMin(150, 170, 1.25, { veste: M.verdeChiaro, braccio: (k) => `M${k(6)} -${k(26)} q${k(14)} ${k(-14)} 0 ${k(-26)} M${k(6)} -${k(26)} q${k(14)} ${k(14)} 0 ${k(26)} M${k(6)} -${k(52)} V0` }) }),
-  pesante: (c) => ({ esterno: true, svg: `<rect x="8" y="150" width="344" height="42" fill="${M.ocra}"/>`
-    + `<path d="M40 150 l10 -22 h34 l12 22 Z M58 128 l8 -18 h22 l8 18 Z" fill="${M.pietra}" stroke="${M.inchiostro}" stroke-width="1.6"/>`
-    + `<rect x="236" y="116" width="96" height="22" fill="${M.legno}" stroke="${M.inchiostro}" stroke-width="1.6"/><circle cx="256" cy="146" r="14" fill="none" stroke="${M.inchiostro}" stroke-width="4"/>`
-    + `<circle cx="312" cy="146" r="14" fill="none" stroke="${M.inchiostro}" stroke-width="4"/><path d="M256 132 V160 M242 146 H270 M312 132 V160 M298 146 H326" stroke="${M.inchiostro}" stroke-width="1.6"/>`
-    + figuraMin(170, 170, 1.3, { veste: M.vermiglio, posa: 'chino' }) + `<ellipse cx="178" cy="122" rx="18" ry="10" fill="${M.paglia}" stroke="${M.inchiostro}" stroke-width="1.4"/>` }),
-  strada: (c, variante) => ({ esterno: true, svg: `<path d="M8 122 Q90 96 180 116 T352 104 V150 H8 Z" fill="${M.verdeChiaro}" stroke="${M.inchiostro}" stroke-width="1.2"/>`
-    + `<path d="M276 106 v-16 h6 v-6 h6 v6 h6 v-10 h8 v10 h6 v16 Z" fill="${M.pietra}" stroke="${M.inchiostro}" stroke-width="1.2"/>`
-    + `<rect x="8" y="140" width="344" height="52" fill="${M.verde}"/><path d="M120 192 Q170 160 240 142 T340 132" stroke="${M.paglia}" stroke-width="20" fill="none"/>`
-    + albero(52, 152, 1) + figuraMin(160, 172, 1.25, { veste: M.azzurro, posa: variante === 'sosta' ? 'seduto' : 'piedi', braccio: (k) => `M${k(8)} -${k(20)} l${k(6)} ${k(-4)} M${k(16)} ${k(2)} V-${k(44)}` }) }),
-};
-// Luce dell'ora: [ora, cielo alto, cielo basso, velo della notte (0–1)].
-const LUCE = [[0, '#0d1530', '#1d2648', 0.62], [4.5, '#141c3c', '#2a2a4c', 0.55], [6, '#e9a07a', '#f3d7a0', 0.16], [8, '#8fb6dc', '#dde9ee', 0],
-  [12, '#6fa0d8', '#cfe2ee', 0], [16.5, '#86aed6', '#e6e6d8', 0], [18.5, '#d9774a', '#f2c27a', 0.14], [20, '#4a3a6a', '#b8705a', 0.34],
-  [21.5, '#121a3a', '#2a2a50', 0.56], [24, '#0d1530', '#1d2648', 0.62]];
-const _rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-const _mix = (a, b, t) => `rgb(${_rgb(a).map((v, i) => Math.round(v + (_rgb(b)[i] - v) * t)).join(',')})`;
-function luceDi(ora) {
-  const o = ((ora % 24) + 24) % 24;
-  let i = 0;
-  while (i < LUCE.length - 2 && LUCE[i + 1][0] <= o) i++;
-  const [o0, a0, b0, v0] = LUCE[i], [o1, a1, b1, v1] = LUCE[i + 1], t = (o - o0) / Math.max(1e-6, o1 - o0);
-  return { alto: _mix(a0, a1, t), basso: _mix(b0, b1, t), velo: v0 + (v1 - v0) * t, giorno: o >= 6 && o < 19.5, o };
-}
-let _vignette = 0;
-/**
- * Una vignetta animabile: { svg (stringa), luce(el, ora) } — luce() aggiorna solo cielo, velo, astro e bagliori.
- * `famiglia`: una di FAMIGLIE_LAVORO; `variante`: 'sosta' (strada, la figura seduta).
- */
-export function vignettaLavoro(famiglia, variante = null) {
-  const id = `vg${++_vignette}`, cielo = `${id}-c`;
-  const scena = (SCENE[famiglia] ?? SCENE.strada)(cielo, variante);
-  const W = 360, H = 200;
-  const bagliori = (scena.bagliore ?? []).map(([x, y, r], i) => `<circle class="bagliore" cx="${x}" cy="${y}" r="${r}" fill="url(#${id}-b)" data-i="${i}"/>`).join('');
-  const svg = `<svg class="vignetta" viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs>
-      <linearGradient id="${cielo}" x1="0" y1="0" x2="0" y2="1"><stop class="c-alto" offset="0"/><stop class="c-basso" offset="1"/></linearGradient>
-      <radialGradient id="${id}-b"><stop offset="0" stop-color="#ffcf6a" stop-opacity=".75"/><stop offset="1" stop-color="#ffcf6a" stop-opacity="0"/></radialGradient>
-      <clipPath id="${id}-k"><rect x="8" y="8" width="${W - 16}" height="${H - 16}"/></clipPath></defs>
-    <g clip-path="url(#${id}-k)">
-      ${scena.esterno ? `<rect x="8" y="8" width="${W - 16}" height="${H - 16}" fill="url(#${cielo})"/><circle class="astro" r="11" stroke="${M.inchiostro}" stroke-width="1.2"/>` : ''}
-      ${scena.svg}
-      <rect class="velo" x="8" y="8" width="${W - 16}" height="${H - 16}" fill="${M.notte}"/>
-      ${bagliori}
-    </g>
-    <rect x="5" y="5" width="${W - 10}" height="${H - 10}" fill="none" stroke="${M.oro}" stroke-width="5"/>
-    <rect x="9.5" y="9.5" width="${W - 19}" height="${H - 19}" fill="none" stroke="${M.azzurro}" stroke-width="2"/>
-    ${[[5, 5], [W - 5, 5], [5, H - 5], [W - 5, H - 5]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="6" fill="${M.vermiglio}" stroke="${M.oro}" stroke-width="2"/>`).join('')}
-  </svg>`;
-  return {
-    svg, famiglia: SCENE[famiglia] ? famiglia : 'strada',
-    /** La luce di `ora` (0–24): pochi attributi, nessun ridisegno della scena. */
-    luce(el, ora) {
-      const L = luceDi(ora), q = (s) => el.querySelector(s);
-      q('.c-alto')?.setAttribute('stop-color', L.alto);
-      q('.c-basso')?.setAttribute('stop-color', L.basso);
-      q('.velo')?.setAttribute('opacity', _f(L.velo * (scena.esterno ? 1 : 0.85)));
-      el.querySelectorAll('.bagliore').forEach((b) => b.setAttribute('opacity', _f(0.35 + L.velo * 1.1)));
-      const a = q('.astro');
-      if (a) {
-        // Il sole va da sinistra a destra fra le 6 e le 19,5; la luna di notte, più bassa.
-        const t = L.giorno ? (L.o - 6) / 13.5 : (((L.o - 19.5) + 24) % 24) / 10.5;
-        a.setAttribute('cx', _f(30 + t * 300));
-        a.setAttribute('cy', _f(L.giorno ? 70 - Math.sin(t * Math.PI) * 44 : 56 - Math.sin(t * Math.PI) * 22));
-        a.setAttribute('fill', L.giorno ? M.fiamma : M.bianco);
-      }
-    },
-  };
-}
 /** Candela che si consuma (0 → intera, 1 → consumata), con le tacche delle ore. */
 export function candelaSvg() {
   return `<svg class="candela" viewBox="0 0 40 200" aria-hidden="true">
@@ -899,24 +744,7 @@ export const SIGILLO = `<svg class="sigillo" viewBox="0 0 60 60" aria-hidden="tr
   + `<circle cx="30" cy="30" r="16" fill="none" stroke="#d65a3a" stroke-width="2"/><path d="M30 18 V42 M20 28 H40" stroke="#f0b090" stroke-width="3" stroke-linecap="round"/></svg>`;
 
 // Ritratti per mestiere (richiesta dell'utente, 21/12/2026): chi ti riceve, in cima alla carta della porta o della
-// persona. Una miniatura per mestiere, uguale per tutti quelli dello stesso mestiere: busto su fondo a losanghe, veste,
-// copricapo e l'attributo del mestiere. Disegnata una volta e tenuta (stringa SVG).
-const RITRATTI = {
-  oste: { veste: M.bruno, fondo: M.vermiglio, capo: 'nudo', grembiule: M.bianco, attributo: 'boccale' },
-  fabbro: { veste: M.pietraScura, fondo: M.azzurro, capo: 'nudo', grembiule: M.legno, attributo: 'martello', barba: true },
-  stalliere: { veste: M.verdeChiaro, fondo: M.vermiglio, capo: 'berretto', berretto: M.bruno, attributo: 'ferro' },
-  guaritore: { veste: M.verde, fondo: M.azzurro, capo: 'cappuccio', cappuccio: M.verde, attributo: 'ampolla' },
-  chierico: { veste: M.inchiostro, fondo: M.oro, capo: 'tonsura', attributo: 'croce', collo: M.bianco },
-  frate: { veste: M.bruno, fondo: M.verde, capo: 'cappuccio', cappuccio: M.bruno, attributo: 'rosario' },
-  maestroArmi: { veste: M.pietraScura, fondo: M.vermiglio, capo: 'nudo', attributo: 'spada', barba: true, maglia: true },
-  armaiolo: { veste: M.bruno, fondo: M.azzurro, capo: 'cuffia', attributo: 'scudo', maglia: true },
-  mercante: { veste: M.vermiglio, fondo: M.azzurro, capo: 'cappello', berretto: M.azzurro, attributo: 'borsa' },
-  mugnaio: { veste: M.bianco, fondo: M.ocra, capo: 'berretto', berretto: M.bianco, attributo: 'sacco' },
-  guardia: { veste: M.azzurro, fondo: M.vermiglio, capo: 'elmo', attributo: 'lancia', maglia: true },
-  signore: { veste: M.azzurro, fondo: M.oro, capo: 'corona', attributo: 'pergamena', barba: true, collo: M.vermiglio },
-  popolano: { veste: M.ocra, fondo: M.verde, capo: 'nudo', attributo: null },
-};
-// Chi ti riceve, per tipo di edificio (le porte importanti; le altre senza ritratto).
+// persona; uno per mestiere (miniature.js). Chi ti riceve, per tipo di edificio (le porte importanti; le altre senza).
 const RITRATTO_EDIFICIO = {
   taverna: 'oste', ospizio: 'frate', foresteria: 'frate', cucina: 'oste', cantina: 'oste', fabbro: 'fabbro', stalla: 'stalliere',
   scuderia: 'stalliere', guaritore: 'guaritore', infermeria: 'frate', cappella: 'chierico', chiesa: 'chierico', monastero: 'frate',
@@ -925,60 +753,6 @@ const RITRATTO_EDIFICIO = {
   sentinella: 'guardia', palazzetto: 'signore', palazzoMinore: 'signore', palazzo: 'signore', palazzoMaggiore: 'signore',
 };
 export const ritrattoDiEdificio = (tipo) => RITRATTO_EDIFICIO[tipo] ?? null;
-const _ritratti = new Map();
-/** Il ritratto di un mestiere (stringa SVG, la stessa per tutti quelli del mestiere); null se il mestiere non ne ha. */
-export function ritrattoSvg(ruolo) {
-  const R = RITRATTI[ruolo];
-  if (!R) return null;
-  if (_ritratti.has(ruolo)) return _ritratti.get(ruolo);
-  const id = `rt-${ruolo}`, st = `stroke="${M.inchiostro}" stroke-width="1.6" stroke-linejoin="round"`;
-  const W = 90, H = 110;
-  // Fondo a losanghe (diaspro) come nei codici; busto, collo, testa.
-  let s = `<svg class="ritratto" viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs>
-    <pattern id="${id}-f" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-      <rect width="12" height="12" fill="${R.fondo}"/><path d="M0 0 H12 M0 0 V12" stroke="${M.oro}" stroke-width="1" opacity=".55"/></pattern>
-    <clipPath id="${id}-k"><path d="M8 102 V30 A37 22 0 0 1 82 30 V102 Z"/></clipPath></defs>
-    <g clip-path="url(#${id}-k)"><rect width="${W}" height="${H}" fill="url(#${id}-f)"/>`;
-  s += `<path d="M10 106 C12 84 26 76 45 76 C64 76 78 84 80 106 Z" fill="${R.veste}" ${st}/>`;
-  if (R.maglia) s += `<path d="M20 90 Q45 80 70 90" fill="none" stroke="${M.pietra}" stroke-width="5" stroke-dasharray="2 2"/>`;
-  if (R.grembiule) s += `<path d="M30 80 H60 L64 106 H26 Z" fill="${R.grembiule}" ${st}/>`;
-  if (R.collo) s += `<path d="M36 77 Q45 84 54 77" fill="none" stroke="${R.collo}" stroke-width="4"/>`;
-  s += `<rect x="40" y="66" width="10" height="12" fill="${M.carne}" ${st}/>`
-    + `<ellipse cx="45" cy="52" rx="15" ry="18" fill="${M.carne}" ${st}/>`
-    + `<path d="M38 50 h3 M49 50 h3" stroke="${M.inchiostro}" stroke-width="1.8" stroke-linecap="round"/>`
-    + `<path d="M45 52 l-2 7 h3" fill="none" stroke="${M.inchiostro}" stroke-width="1.2"/><path d="M40 63 q5 3 10 0" fill="none" stroke="${M.vermiglio}" stroke-width="1.4"/>`;
-  if (R.barba) s += `<path d="M31 56 Q33 72 45 74 Q57 72 59 56 Q52 64 45 64 Q38 64 31 56 Z" fill="${M.bruno}" ${st}/>`;
-  const capo = {
-    nudo: `<path d="M30 48 Q30 30 45 30 Q60 30 60 48 Q56 38 45 38 Q34 38 30 48 Z" fill="${M.bruno}" ${st}/>`,
-    tonsura: `<path d="M30 50 Q30 32 45 32 Q60 32 60 50 Q58 44 56 42 Q45 46 34 42 Q32 44 30 50 Z" fill="${M.bruno}" ${st}/><ellipse cx="45" cy="35" rx="8" ry="3" fill="${M.carne}"/>`,
-    berretto: `<path d="M28 44 Q30 26 45 26 Q62 26 63 42 Q50 36 28 44 Z" fill="${R.berretto}" ${st}/>`,
-    cappello: `<path d="M24 40 Q45 30 66 40 Q60 34 56 24 H34 Q30 34 24 40 Z" fill="${R.berretto}" ${st}/><path d="M56 26 q10 -10 16 -4" fill="none" stroke="${M.bianco}" stroke-width="3"/>`,
-    cappuccio: `<path d="M24 72 Q22 30 45 28 Q68 30 66 72 Q60 56 60 46 Q58 36 45 36 Q32 36 30 46 Q30 56 24 72 Z" fill="${R.cappuccio}" ${st}/>`,
-    cuffia: `<path d="M28 56 Q26 30 45 30 Q64 30 62 56 Q60 42 45 40 Q30 42 28 56 Z" fill="${M.pietra}" ${st}/>`,
-    elmo: `<path d="M26 44 Q28 24 45 24 Q62 24 64 44 Z" fill="${M.pietra}" ${st}/><path d="M20 44 H70" stroke="${M.inchiostro}" stroke-width="3"/>`,
-    corona: `<path d="M30 40 Q30 32 45 32 Q60 32 60 40 Z" fill="${M.bruno}" ${st}/><path d="M30 34 L32 22 L38 30 L45 20 L52 30 L58 22 L60 34 Z" fill="${M.oro}" ${st}/>`,
-  }[R.capo] ?? '';
-  s += capo;
-  const attr = {
-    boccale: `<rect x="62" y="80" width="12" height="16" fill="${M.ocra}" ${st}/><path d="M74 84 q6 4 0 9" fill="none" stroke="${M.inchiostro}" stroke-width="1.6"/><path d="M62 82 h12" stroke="${M.bianco}" stroke-width="3"/>`,
-    martello: `<path d="M68 104 L74 74" stroke="${M.legno}" stroke-width="4"/><rect x="66" y="68" width="18" height="9" fill="${M.pietraScura}" ${st} transform="rotate(14 75 72)"/>`,
-    ferro: `<path d="M64 98 v-12 a8 8 0 0 1 16 0 v12" fill="none" stroke="${M.pietra}" stroke-width="4"/>`,
-    ampolla: `<path d="M68 82 h6 v5 q6 4 6 10 q0 6 -9 6 q-9 0 -9 -6 q0 -6 6 -10 Z" fill="${M.azzurro}" ${st}/>`,
-    croce: `<path d="M45 84 V100 M39 90 H51" stroke="${M.oro}" stroke-width="3.5" stroke-linecap="round"/>`,
-    rosario: `<path d="M36 80 Q45 96 54 80" fill="none" stroke="${M.oro}" stroke-width="2" stroke-dasharray="1 3" stroke-linecap="round"/>`,
-    spada: `<path d="M70 106 V66" stroke="${M.pietra}" stroke-width="4"/><path d="M62 76 H78" stroke="${M.oro}" stroke-width="3.5"/>`,
-    scudo: `<path d="M62 82 H80 V92 Q80 102 71 106 Q62 102 62 92 Z" fill="${M.vermiglio}" ${st}/><path d="M71 84 V104" stroke="${M.oro}" stroke-width="2"/>`,
-    borsa: `<path d="M64 88 q8 -6 14 0 l2 12 h-18 Z" fill="${M.legno}" ${st}/><circle cx="71" cy="86" r="2" fill="${M.oro}"/>`,
-    sacco: `<path d="M62 106 q-2 -16 6 -22 l4 -4 l4 4 q8 6 6 22 Z" fill="${M.paglia}" ${st}/>`,
-    lancia: `<path d="M72 108 V40" stroke="${M.legno}" stroke-width="3"/><path d="M72 30 l-4 12 h8 Z" fill="${M.pietra}" ${st}/>`,
-    pergamena: `<rect x="60" y="84" width="20" height="14" rx="2" fill="${M.bianco}" ${st}/><path d="M64 89 h12 M64 93 h9" stroke="${M.inchiostro}" stroke-width=".8"/>`,
-  }[R.attributo] ?? '';
-  s += attr + `</g><path d="M8 102 V30 A37 22 0 0 1 82 30 V102 Z" fill="none" stroke="${M.oro}" stroke-width="4"/>`
-    + `<path d="M11.5 99 V31 A33.5 19 0 0 1 78.5 31 V99 Z" fill="none" stroke="${M.azzurro}" stroke-width="1.4"/>`
-    + `<path d="M4 102 H86 V108 H4 Z" fill="${M.oro}" ${st}/></svg>`;
-  _ritratti.set(ruolo, s);
-  return s;
-}
 
 /**
  * Carta del cronista (G1, passo 2): pergamena in una cornice intagliata, al centro dello schermo sopra la scena ferma.
@@ -990,7 +764,7 @@ export function creaCartaCronista(opzioni = {}) {
   let el = null, contenuto = null, scelte = [], stacca = null, semeCornice = 0;
   let segnoAttuale = null;                        // il segno del luogo o della persona: resta per le carte che seguono
   let segnoPronto = null;                         // segna(): il segno della prossima carta aperta subito dopo (stesso giro)
-  let ritrattoAttuale = null, ritrattoPronto = null;   // il ritratto di chi ti riceve (ritrattoSvg): resta come il segno
+  let ritrattoAttuale = null, ritrattoPronto = null;   // il ritratto di chi ti riceve (ritrattoMiniatura): resta come il segno
   let obbligata = false;                          // carta da cui si esce solo scegliendo (giuramento): Esc ed E non chiudono
   function chiudi() {
     if (!el) return;
@@ -1007,7 +781,7 @@ export function creaCartaCronista(opzioni = {}) {
    *     azione?: string, disponibile?: boolean, etichetta?: string, scegli?: () => void }[] }[],
    *   opzioni: { testo: string, etichetta?: string, disponibile?: boolean, stemma?: string, tipo?: string, effetti?: object[],
    *     primaria?: boolean, scegli: () => void }[], segno?: string|null, ritratto?: string|null }} c
-   *   ritratto: il mestiere di chi ti riceve (ritrattoSvg), in cima alla carta; resta per le carte successive come il segno.
+   *   ritratto: il mestiere di chi ti riceve (ritrattoMiniatura), in cima alla carta; resta per le carte successive come il segno.
    *   primaria: il pulsante principale (pieno, ben visibile; Invio lo sceglie).
    *   segno: il segno del luogo o della persona (SEGNI), che resta per le carte successive finché la carta non si chiude;
    *   tipo della scelta (SEGNI): se manca lo si deduce (tipoScelta).
@@ -1037,10 +811,10 @@ export function creaCartaCronista(opzioni = {}) {
     if (c.ritratto !== undefined) ritrattoAttuale = c.ritratto;
     else if (nuova && ritrattoPronto) ritrattoAttuale = ritrattoPronto;
     ritrattoPronto = null;
-    const ritratto = ritrattoAttuale ? ritrattoSvg(ritrattoAttuale) : null;
+    const ritratto = ritrattoAttuale ? ritrattoMiniatura(ritrattoAttuale) : null;
     el.classList.toggle('con-ritratto', !!ritratto);
     const intestazione = segnoAttuale && SEGNI[segnoAttuale] ? `<span class="segno-luogo">${segnoSvg(segnoAttuale, 'segno grande')}</span>` : '';
-    contenuto.innerHTML = (ritratto ? `<div class="ritratto-box">${ritratto}</div>` : '')
+    contenuto.innerHTML = (ritratto ? `<div class="ritratto-box"><img class="ritratto" src="${ritratto}" alt=""></div>` : '')
       + `<div class="titolo">${intestazione}${_esc(c.titolo)}</div><div class="fregio"></div>`
       + (c.testo ? `<div class="testo${/^[A-Za-zÀ-ÿ]/.test(c.testo) ? ' miniata' : ''}">${_esc(c.testo)}</div>` : '')
       + (c.righe?.length ? `<div class="righe">${c.righe.map((r) => `<div>${_esc(r)}</div>`).join('')}</div>` : '')
@@ -1115,23 +889,24 @@ export function creaCartaCronista(opzioni = {}) {
       el.classList.remove('larga', 'con-ritratto');
       scelte = [];
       const da = r.tempo?.da ?? 12, oreLavoro = Math.max(0, r.tempo?.ore ?? 0), passa = oreLavoro > 0.05;
-      const vig = vignettaLavoro(r.famiglia ?? 'strada', r.variante);
+      const vig = vignettaMiniatura(r.famiglia ?? 'strada', r.variante);
       // Le ore canoniche toccate dal lavoro, in ordine (al più otto: un giorno intero).
       const canoniche = [{ nome: ORE_CANONICHE_DI(da), da: 0 }];
       for (let b = Math.floor((da - 6) / 3) * 3 + 9; b - da <= oreLavoro && canoniche.length < 8; b += 3) canoniche.push({ nome: ORE_CANONICHE_DI(b % 24), da: (b - da) / Math.max(oreLavoro, 1e-6) });
       contenuto.innerHTML = `<div class="titolo">${_esc(r.titolo)}</div><div class="fregio"></div>`
-        + `<div class="scena-lavoro"><div class="vignetta-box">${vig.svg}</div>${passa ? `<div class="candela-box">${candelaSvg()}</div>` : ''}</div>`
+        + `<div class="scena-lavoro"><div class="vignetta-box"></div>${passa ? `<div class="candela-box">${candelaSvg()}</div>` : ''}</div>`
         + (passa ? `<div class="ore-canoniche">${canoniche.map((c) => `<span>${_esc(c.nome)}</span>`).join('<i>·</i>')}</div>` : '')
         + (r.ore ? `<div class="ore-racconto"><span>${_esc(r.ore.da)}</span><i><b></b></i><span>${_esc(r.ore.a)}</span></div>` : '')
         + `<div class="cronaca">${r.frasi.filter(Boolean).map((p) => `<p>${_esc(p)}</p>`).join('')}</div>`
         + `<div class="esito">${SIGILLO}<div class="registro">${r.registro.map((v) => `<div class="${v.segno ?? ''}">${_esc(v.testo)}</div>`).join('')}</div></div>`
         + (r.chiudeDaSolo ? '<div class="avanti">clic, Spazio o Invio per continuare</div>'
           : '<div class="avanti"><button type="button" class="continua">Continua</button><span>o Spazio, Invio</span></div>');
+      contenuto.querySelector('.vignetta-box').appendChild(vig.canvas);
       annotaNomi(contenuto);
       if (nuova) opzioni.onApri?.();
       const durata = Math.max(600, r.durata ?? 8000);
       // Tempi: le ore passano nell'80 % (luce, candela, ore canoniche), le righe nel 75 %, l'esito dall'85 %; poi sosta.
-      const vEl = contenuto.querySelector('.vignetta'), cEl = contenuto.querySelector('.candela');
+      const cEl = contenuto.querySelector('.candela');
       const ore = [...contenuto.querySelectorAll('.ore-canoniche span')], righe = [...contenuto.querySelectorAll('.cronaca p')];
       const registro = [...contenuto.querySelectorAll('.registro div')], esito = contenuto.querySelector('.esito');
       const barra = contenuto.querySelector('.ore-racconto b');
@@ -1140,7 +915,7 @@ export function creaCartaCronista(opzioni = {}) {
       const passo = (f) => {
         const ft = Math.min(1, f / 0.8), ora = da + ft * oreLavoro;
         const q = Math.round(ora * 12) / 12;                 // la luce cambia a passi di 5 minuti di gioco
-        if (q !== ultimaLuce) { ultimaLuce = q; vig.luce(vEl, q); }
+        if (q !== ultimaLuce) { ultimaLuce = q; vig.luce(q); }
         if (cEl) consumaCandela(cEl, ft);
         if (barra) barra.style.width = `${ft * 100}%`;
         r.alTempo?.(ft);
@@ -1177,7 +952,7 @@ export function creaCartaCronista(opzioni = {}) {
     });
   }
   /**
-   * Il segno (SEGNI) e il ritratto (mestiere, RITRATTI) della carta che si apre subito dopo, in questo stesso giro: porte,
+   * Il segno (SEGNI) e il ritratto (mestiere, miniature.js) della carta che si apre subito dopo, in questo stesso giro: porte,
    * persone ed eventi li ereditano.
    */
   function segna(nome, ritratto = null) {
