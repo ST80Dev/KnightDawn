@@ -134,6 +134,12 @@ borgo di partenza, senza committenti di casata.
   uguale per il posto); vaga: la stessa a 900 m; sbagliata: attorno al punto detto, dove non c'è niente (sparisce passandoci
   nel mezzo). La zona di un posto sparisce quando il posto si vede (cella nota). Meta «‹tipo›, a quanto si dice» al centro,
   solo sulla Carta. Salvataggi di prima: le macchie già scoperte restano.
+- **Indizi dei passanti (21/12/2026, richiesta dell'utente: «chiedendo ai passanti o alla gente del mercato devo capire
+  come fare», senza indicazioni precise nel diario né sulla minimappa).** main.js `rigaIndizio` (INDIZI): con un incarico
+  in corso, la prima volta che si parla con un popolano, un contadino, qualcuno del mercato o un viandante, una persona su
+  due mette sulla strada. Se c'è una tappa a una porta del luogo in cui si è, rimanda a chi sta a quella porta (frase per
+  ruolo, generica, con l'ora se è quella sbagliata). Se c'è una tappa con un sito entro 9 km, dice che tipo di posto è, il
+  verso e il cammino a spanne (mai il punto). Mai chi è stato, né come finisce. Console: `kd.indizio(persona)`.
 - **Posti naturali trovati e sentiti (20/12/2026, cardine con la precisazione dell'utente).** In Storia Carta, minimappa,
   puntatore e mete del viaggio segnano un posto naturale solo dopo averlo trovato: passandoci entro 40 m o esaminandolo
   (registro `Conoscenza.naturali.visti`, js/news.js, salvato con la partita). La nebbia (intravisto, sperone, albero) non
