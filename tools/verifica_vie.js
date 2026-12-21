@@ -36,6 +36,8 @@ const REALE = opz('--reale', null);
 // scarto: m, scarto medio dal tracciato dei tratti sul grafo delle strade (punti `grafo`). pendenza: in più della soglia
 // del percorso (VIE.campi.pendenzaMax), perché qui si campiona ogni 25 m su punti diversi da quelli del percorso.
 const SOGLIE = { scarto: 2, pendenza: 0.1 };
+const RETTO_GRADI = 5;
+const RILIEVO_M = 60;                         // rettilineo «su rilievo» se la quota lungo di esso varia di più                        // tratti che piegano meno di così contano come un solo rettilineo
 
 (async () => {
   const ctx = {}; vm.createContext(ctx);
@@ -45,7 +47,7 @@ const SOGLIE = { scarto: 2, pendenza: 0.1 };
   const [{ generaCarta }, { aggiungiLuoghi }, ST, S, SI, { aggiungiNomi }, VG, RE] =
     await Promise.all(['carta.js', 'luoghi.js', 'strade.js', 'scena.js', 'siti.js', 'nomi.js', 'viaggio.js', 'reale.js'].map(imp));
   const datiReale = REALE && await RE.caricaRegione(REALE, { base: pathToFileURL(RADICE + '/'), leggi: async (u) => new Uint8Array(fs.readFileSync(u)) });
-  let perTetto = 0, errori = 0, prove = 0, senzaStrade = 0, ripieghiCampi = 0, diverse = 0, pendStrade = 0, pendCampi = 0, giroMax = 0, rettoMax = 0, sullaStrada = 0, metriCampi = 0, campiPeggio = 0;
+  let perTetto = 0, errori = 0, prove = 0, senzaStrade = 0, ripieghiCampi = 0, diverse = 0, pendStrade = 0, pendCampi = 0, giroMax = 0, rettoMax = 0, rettoDove = '', rettoRilievo = 0, rettoRilievoDove = '', sullaStrada = 0, metriCampi = 0, campiPeggio = 0;
   // Le due vie diverse come nel riquadro (js/3d/viaggio.js, SIMILI): scostamento medio oltre 80 m o tempi oltre il 6 %.
   const dSegP = (x, z, p, q) => { const dx = q.x - p.x, dz = q.z - p.z, l = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - p.x) * dx + (z - p.z) * dz) / l)); return Math.hypot(p.x + dx * u - x, p.z + dz * u - z); };
   const scostamento = (A, B) => {
@@ -103,6 +105,9 @@ const SOGLIE = { scarto: 2, pendenza: 0.1 };
       for (let i = 1; i < p.punti.length; i++) {
         const a = p.punti[i - 1], b = p.punti[i];
         if (b.strada || b.nave) continue;
+        // Il primo e l'ultimo pezzo, se corti, toccano il cavaliere e la meta: possono stare su un pendio (come per il
+        // percorso, che non controlla la ripidità della partenza e dell'arrivo).
+        if ((i === 1 || i === p.punti.length - 1) && Math.hypot(b.x - a.x, b.z - a.z) <= VG.VIE.campi.passo) continue;
         const k = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 25));
         for (let u = 1; u <= k; u++) {
           const x0 = a.x + (b.x - a.x) * (u - 1) / k, z0 = a.z + (b.z - a.z) * (u - 1) / k, x1 = a.x + (b.x - a.x) * u / k, z1 = a.z + (b.z - a.z) * u / k;
@@ -152,7 +157,22 @@ const SOGLIE = { scarto: 2, pendenza: 0.1 };
       if (!pc.ripiego) {
         pendCampi = Math.max(pendCampi, pm);
         // Il rettilineo fuori strada più lungo (un sentiero curva) e quanto della via per i campi corre su strada.
-        for (let i = 1; i < pc.punti.length; i++) if (!pc.punti[i].strada && !pc.punti[i].nave) rettoMax = Math.max(rettoMax, Math.hypot(pc.punti[i].x - pc.punti[i - 1].x, pc.punti[i].z - pc.punti[i - 1].z));
+        // Rettilineo: tratti fuori strada consecutivi la cui direzione cambia meno di RETTO_GRADI (una linea dritta fatta
+        // di tanti pezzi resta una linea dritta).
+        let corsa = 0, dir = null, hMin = Infinity, hMax = -Infinity;
+        for (let i = 1; i < pc.punti.length; i++) {
+          const A = pc.punti[i - 1], B = pc.punti[i], l = Math.hypot(B.x - A.x, B.z - A.z);
+          if (B.strada || B.nave || l < 1) { corsa = 0; dir = null; hMin = Infinity; hMax = -Infinity; continue; }
+          const d = Math.atan2(B.z - A.z, B.x - A.x);
+          const svolta = dir === null ? Infinity : Math.abs(((d - dir + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
+          const dritta = svolta * 180 / Math.PI < RETTO_GRADI;
+          corsa = dritta ? corsa + l : l;
+          if (!dritta) { dir = d; hMin = hMax = quota(A.x, A.z); }   // la direzione di riferimento è quella d'inizio della corsa
+          const hb = quota(B.x, B.z); hMin = Math.min(hMin, hb); hMax = Math.max(hMax, hb);
+          if (corsa > rettoMax) { rettoMax = corsa; rettoDove = `${nome} (punto ${i})`; }
+          // Su rilievo: la quota lungo il rettilineo varia oltre RILIEVO_M (in pianura una traccia dritta è credibile).
+          if (hMax - hMin > RILIEVO_M && corsa > rettoRilievo) { rettoRilievo = corsa; rettoRilievoDove = `${nome} (punto ${i}, ${Math.round(hMax - hMin)} m di dislivello)`; }
+        }
         sullaStrada += pc.metriStrada; metriCampi += pc.metri;
       }
       if (pc.ripiego) ripieghiCampi++;
@@ -164,7 +184,7 @@ const SOGLIE = { scarto: 2, pendenza: 0.1 };
     }
   }
   console.log(`\nvie diverse ${diverse} su ${prove - senzaStrade} con entrambe; pendenza massima fuori strada: per le strade ${pendStrade.toFixed(2)}, per i campi ${pendCampi.toFixed(2)}; giro massimo per le strade ${giroMax.toFixed(1)}× la distanza`);
-  console.log(`per i campi: rettilineo fuori strada più lungo ${Math.round(rettoMax)} m, su strada il ${Math.round(100 * sullaStrada / Math.max(1, metriCampi))} % dei metri; peggio delle strade (tempo e Forza) ${campiPeggio} volte`);
+  console.log(`per i campi: rettilineo fuori strada più lungo ${Math.round(rettoMax)} m (${rettoDove}), su rilievo ${Math.round(rettoRilievo)} m (${rettoRilievoDove}); su strada il ${Math.round(100 * sullaStrada / Math.max(1, metriCampi))} % dei metri; peggio delle strade (tempo e Forza) ${campiPeggio} volte`);
   console.log(`${prove} prove, ${senzaStrade} senza via per le strade (${perTetto} per il tetto al giro), ${ripieghiCampi} ripieghi dei campi sul misto, ${errori ? `${errori} con errori` : 'nessun errore'}.`);
   process.exit(errori ? 1 : 0);
 })();
