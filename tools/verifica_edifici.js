@@ -5,6 +5,7 @@
 //   node tools/verifica_edifici.js 570549,12345    semi scelti
 //   node tools/verifica_edifici.js 570549 --luogo 1   un solo luogo (id), con l'elenco dei difetti
 //   Controlla anche le strade del borgo dentro la rocca (o a meno di 1 m dal suo muro).
+//   --monasteri: solo i monasteri (dalla porta al chiostro si passa; ci sono tutti gli edifici; pochi secondi a seme)
 //   --paesi: anche i villaggi (osteria presente, sovrapposizioni, porte murate; ~2 min in più a seme)
 //   --grotte: solo le grotte (pochi secondi a seme): ognuna ha l'imboccatura che si apre (edificio 'grotta', main.js
 //             apriGrotta), vicino al centro, e il posto davanti dove si ferma il cavaliere è libero dai massi
@@ -27,6 +28,7 @@ const args = process.argv.slice(2);
 const elenco = args.find((a) => /^\d/.test(a) && args[args.indexOf(a) - 1] !== '--luogo');
 const PAESI = args.includes('--paesi');
 const GROTTE = args.includes('--grotte');
+const MONASTERI = args.includes('--monasteri');
 const SOLO = args.includes('--luogo') ? Number(args[args.indexOf('--luogo') + 1]) : null;
 const SEMI = elenco ? elenco.split(',').map(Number) : [570549, 40595, 88109, 135623, 183137, 1000, 48514, 96028, 143542, 191056,
   8919, 56433, 103947, 151461, 198975, 16838, 64352, 111866, 159380, 206894, 24757, 72271, 119785, 167299, 214813,
@@ -69,7 +71,7 @@ const R = 0.4;
   const { createRocca, dentroPoligono, distanzaContorno } = await imp('js/3d', 'rocca3d.js');
   const { createBorgo } = await imp('js/3d', 'borgo3d.js');
   const { siToccano } = await imp('js/3d', 'edifici3d.js');
-  const { createVillaggio } = await imp('js/3d', 'villaggio3d.js');
+  const { createVillaggio, createMonastero } = await imp('js/3d', 'villaggio3d.js');
   const { createMistero } = await imp('js/3d', 'rovine3d.js');
   // Le porte che rispondono (js/data/events_veglia.js, VEGLIA_EDIFICI: lavori a giornata e servizi in ogni luogo).
   const RISPOSTE = (() => {
@@ -173,7 +175,30 @@ const R = 0.4;
     completaSiti(carta); aggiungiNomi(carta); aggiungiTraghetti(carta); precalcolaStrade(carta); pianteVillaggi(carta);
     const riga = { sovrR: 0, sovrB: 0, senza: 0, chiuse: 0, interrate: 0 };
     for (const l of GROTTE ? [] : carta.luoghi) {
-      if (!l.piani?.[0]?.poligono || l.tipo === 'monastero' || (SOLO !== null && l.id !== SOLO)) continue;
+      // Monasteri (segnalazione dell'utente, 21/12/2026: «non riesco nemmeno ad andare avanti da qui»): dalla strada,
+      // 6 m fuori dalla porta, al bordo del chiostro a passi di 25 cm sul suolo calpestabile (cortile e rampe, poi il
+      // terreno): niente salita più ripida di 40° (knight3d.js, pendenzaMax) e niente solido che spinga fuori il cavaliere.
+      if (l.tipo === 'monastero' && l.piani?.[0]?.poligono && (SOLO === null || l.id === SOLO)) {
+        const suolo = { getHeight: (x, z) => S.quotaFinale(carta, x + l.x, z + l.z) };
+        const m = createMonastero(suolo, l, 0, 0, carta), p = m.porta;
+        const a = [p.x + p.nx * 6, p.z + p.nz * 6], b = [p.centro.x, p.centro.z], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const h = (x, z) => m.quotaSuolo(x, z) ?? suolo.getHeight(x, z), tMax = Math.tan(40 * Math.PI / 180);
+        let peggio = null, hp = h(...a), pend = 0;
+        for (let k = 1, n = Math.ceil(L / 0.25); k <= n; k++) {
+          const x = a[0] + (b[0] - a[0]) * k / n, z = a[1] + (b[1] - a[1]) * k / n, y = h(x, z);
+          pend = Math.max(pend, Math.abs(y - hp) / (L / n));
+          const q = m.spingiFuori(x, z, 0.45, y, 0.3);
+          if (!peggio && (Math.abs(y - hp) / (L / n) > tMax || (q && Math.hypot(q.x - x, q.z - z) > 0.05))) peggio = { k, x: +(x + l.x).toFixed(1), z: +(z + l.z).toFixed(1) };
+          hp = y;
+        }
+        tot.monasteri = (tot.monasteri ?? 0) + 1;
+        const tipi = new Set(m.edifici.map((e) => e.tipo)), manca = ['chiesa', 'dormitorio', 'biblioteca', 'refettorio', 'foresteria', 'infermeria'].filter((t) => !tipi.has(t));
+        if (manca.length) { tot.monasteriIncompleti = (tot.monasteriIncompleti ?? 0) + 1; console.log(seme, l.id, 'monastero senza', manca.join(', ')); }
+        tot.pendMonasteri = Math.max(tot.pendMonasteri ?? 0, pend);
+        if (peggio) { tot.monasteriChiusi = (tot.monasteriChiusi ?? 0) + 1; console.log(seme, l.id, 'monastero: dalla porta al chiostro non si passa a', peggio.x, peggio.z); }
+        continue;
+      }
+      if (MONASTERI || !l.piani?.[0]?.poligono || l.tipo === 'monastero' || (SOLO !== null && l.id !== SOLO)) continue;
       const suolo = { getHeight: (x, z) => S.quotaFinale(carta, x + l.x, z + l.z) };
       const amb = ambienteDelLuogo(carta, l.x, l.z, l.piani[0].q), cl = climaDelLuogo(carta, l.x, l.z);
       const r = createRocca(suolo, l, 0, 0, cl, amb);
@@ -260,8 +285,9 @@ const R = 0.4;
     ` porte chiuse ${tot.chiuse}; soglie sotto il suolo ${tot.interrate}; edifici nei borghi ${tot.edificiB}`);
   console.log(`Lanterne sopra la gronda: ${tot.lanterne} (senza gronda nota: ${tot.senzaGronda})`);
   console.log(`Strade del borgo a meno di 1 m dal muro della rocca o dentro: ${tot.stradeRocca ?? 0} luoghi`);
+  console.log(`Monasteri: ${tot.monasteri ?? 0}; dalla porta al chiostro chiusi ${tot.monasteriChiusi ?? 0}; senza tutti gli edifici ${tot.monasteriIncompleti ?? 0} (difetto della cinta piccola, solo segnalato); pendenza massima del passaggio ${Math.round(Math.atan(tot.pendMonasteri ?? 0) * 180 / Math.PI)}°`);
   if (PAESI) console.log(`Paesi: ${tot.paesi}; senza osteria ${tot.senzaOste}; con meno di 2 porte oltre l'osteria ${tot.senzaPorte}; porte senza risposta ${tot.mute}; sovrapposizioni ${tot.sovrP}; porte murate ${tot.murate}; varchi chiusi ${tot.varchi}`);
   if (GROTTE) console.log(`Grotte: ${tot.grotte}; senza imboccatura ${tot.grotteSenza}; imboccatura chiusa dai massi ${tot.grotteChiuse}`);
   console.log('Veglia, mancanti (classe:edificio; stalla = né stalla né scuderia nel luogo):', JSON.stringify(mancano));
-  process.exit(tot.sovrR + tot.sovrB + tot.senza + tot.chiuse + tot.interrate + tot.senzaOste + tot.senzaPorte + tot.mute + tot.sovrP + tot.murate + tot.lanterne + tot.varchi + tot.grotteSenza + tot.grotteChiuse + (tot.stradeRocca ?? 0) + Object.keys(mancano).length ? 1 : 0);
+  process.exit(tot.sovrR + tot.sovrB + tot.senza + tot.chiuse + tot.interrate + tot.senzaOste + tot.senzaPorte + tot.mute + tot.sovrP + tot.murate + tot.lanterne + tot.varchi + tot.grotteSenza + tot.grotteChiuse + (tot.stradeRocca ?? 0) + (tot.monasteriChiusi ?? 0) + Object.keys(mancano).length ? 1 : 0);
 })();
