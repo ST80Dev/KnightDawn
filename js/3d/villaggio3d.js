@@ -711,6 +711,9 @@ export const MONASTERI = {
   foresteria: { largo: 11, fondo: 7.5, piani: 2 },
   infermeria: { largo: 8, fondo: 6.5, piani: 1 },
   muro: { alto: 2.3, spessore: 0.75, dentro: 1.2, porta: 3.4, pilastro: 0.5 },
+  // Rampa della porta (21/12/2026, «non si adattano bene tra il terreno e le mura»): dal piano del cortile al terreno
+  // davanti al varco, al più `pendenza` (tangente), lunga al più `lunga` m; larga quanto il varco più `fianco` per lato.
+  rampa: { pendenza: 0.18, lunga: 16, fianco: 0.5 },
   orto: { lato: [5, 8], quanti: [3, 6], margine: 1.6 },
   terrazzo: { aiuola: [9, 6], passo: 2.2, file: 2 },   // orto grande sul terrazzo: aiuole con i passaggi in mezzo
   margine: 2.2,                    // m tra due edifici
@@ -795,17 +798,23 @@ export function* createMonasteroAPezzi(suolo, luogo, ox, oz, carta) {
   const M = MONASTERI;
   const ux = luogo.verso.x, uz = luogo.verso.z;
   const X = (u, v) => ox + ux * u - uz * v, Z = (u, v) => oz + uz * u + ux * v;
-  const terreno = (u, v) => suolo.getHeight(X(u, v), Z(u, v));
+  const terrenoVero = (u, v) => suolo.getHeight(X(u, v), Z(u, v));
   const seme = hash2(Math.floor(luogo.x), Math.floor(luogo.z), (carta.seme ?? 1) ^ 0x3b05e21) || 1;
-  const kit = creaKit({ X, Z, ux, uz, terreno, luogo, seme, nome: `monastero-${luogo.id}`, contesto: 'rocca', zone: 1,
-    clima: climaDelLuogo(carta, luogo.x, luogo.z) });
-  const rnd = kit.rnd;
   const P = localeDelLuogo(luogo, luogo.piani[0].poligono);
   const terrazzo = luogo.piani.find((p) => p.tipo === 'borgo' || p.tipo === 'terrazzo') ?? null;
   // Quota del piano del chiostro: il terrapieno del generatore, alzato al punto più alto che tocca.
   let piano = luogo.piani[0].q;
-  for (const [u, v] of P) piano = Math.max(piano, terreno(u * 0.6, v * 0.6));
+  for (const [u, v] of P) piano = Math.max(piano, terrenoVero(u * 0.6, v * 0.6));
   piano += 0.15;
+  // Cortile costruito (segnalazione dell'utente, 21/12/2026): dentro la cinta il suolo è il piano del chiostro. Il
+  // monastero eredita i ripiani del borgo che la rocca aveva accanto, più bassi: verso di loro il terreno dentro la cinta
+  // scendeva a 25° fino al muro (salti fino a 7 m fra la terrazza e il piede). Ora la cinta fa da muro di contenimento.
+  // `rampaIn` (più sotto): la rampa della porta, quando il terreno fuori sta più in alto del cortile.
+  let rampaIn = null;
+  const terreno = (u, v) => (dentroPoligono(P, u, v) ? (rampaIn?.(u, v) ?? piano) : terrenoVero(u, v));
+  const kit = creaKit({ X, Z, ux, uz, terreno, luogo, seme, nome: `monastero-${luogo.id}`, contesto: 'rocca', zone: 1,
+    clima: climaDelLuogo(carta, luogo.x, luogo.z) });
+  const rnd = kit.rnd;
   const lotti = [], forme = [], orti = [];
   let t0 = performance.now();
   const forse = function* () { if (performance.now() - t0 > PEZZO_MS) { yield; t0 = performance.now(); } };
@@ -839,6 +848,38 @@ export function* createMonasteroAPezzi(suolo, luogo, ox, oz, carta) {
   const dentroDir = [-mPorta[0] / lp, -mPorta[1] / lp];          // dalla porta verso il centro
   const croce = [-dentroDir[1], dentroDir[0]];
 
+  // ─── Rampa della porta: dal piano del cortile al terreno davanti al varco, senza dossi né gradini ───
+  // Fuori se il cortile sta più in alto (terrapieno di pietra sotto la rampa), dentro se più in basso (rampa che scende
+  // nel cortile). Coordinate rispetto al varco: d verso fuori (0 = filo esterno del muro), l lungo il muro.
+  const RA = M.rampa, fuoriDir = [-dentroDir[0], -dentroDir[1]], wR = M.muro.porta / 2 + RA.fianco;
+  const hDavanti = terrenoVero(mPorta[0] + fuoriDir[0] * 2, mPorta[1] + fuoriDir[1] * 2);
+  const salto = piano - hDavanti, lungaR = Math.min(RA.lunga, Math.abs(salto) / RA.pendenza);
+  const nelVarco = (u, v) => {
+    const du = u - mPorta[0], dv = v - mPorta[1];
+    return { d: du * fuoriDir[0] + dv * fuoriDir[1], l: du * croce[0] + dv * croce[1] };
+  };
+  let rampaFuori = null;
+  const hFine = terrenoVero(mPorta[0] + fuoriDir[0] * lungaR, mPorta[1] + fuoriDir[1] * lungaR);
+  const hFuoriD = (d) => piano + (hFine - piano) * d / lungaR;          // quota della rampa di fuori a d m dal muro
+  if (lungaR > 0.5 && salto > 0) {
+    rampaFuori = (u, v) => {
+      const { d, l } = nelVarco(u, v);
+      if (Math.abs(l) > wR || d < 0 || d > lungaR) return null;
+      return hFuoriD(d);
+    };
+  } else if (lungaR > 0.5) {
+    rampaIn = (u, v) => {
+      const { d, l } = nelVarco(u, v);
+      if (Math.abs(l) > wR || d > 0 || -d > M.muro.spessore + lungaR) return null;
+      const t = Math.max(0, -d - M.muro.spessore) / lungaR;
+      return hDavanti + (piano - hDavanti) * t;
+    };
+    // Gli edifici restano fuori dalla rampa.
+    const b = (M.muro.spessore + lungaR) / 2;
+    lotti.push({ c: [mPorta[0] + dentroDir[0] * b, mPorta[1] + dentroDir[1] * b], s: croce, f: dentroDir, a: wR + 0.5, b: b + 0.5 });
+  }
+  const quotaRampa = (u, v) => rampaFuori?.(u, v) ?? (dentroPoligono(P, u, v) ? rampaIn?.(u, v) : null) ?? null;
+
   // ─── Muro di cinta basso lungo il poligono, con il varco della porta ───
   const pezziMuro = [];
   const muroScatole = [];
@@ -862,8 +903,15 @@ export function* createMonasteroAPezzi(suolo, luogo, ox, oz, carta) {
       const R = [q0, q1, [q1[0] + nn[0] * M.muro.spessore, q1[1] + nn[1] * M.muro.spessore],
         [q0[0] + nn[0] * M.muro.spessore, q0[1] + nn[1] * M.muro.spessore]];
       const Q = R.map(([u, v]) => [X(u, v), Z(u, v)]);
-      const base = Math.min(terreno(q0[0], q0[1]), terreno(q1[0], q1[1]), piano) - 0.8;
-      const cima = Math.max(terreno(q0[0], q0[1]), terreno(q1[0], q1[1]), piano - M.muro.dentro) + M.muro.alto;
+      // Il terreno fuori lungo tutto il pezzo (ogni ~0,5 m, a 0,3 m dal filo): il piede sta sotto il più basso, la cima
+      // `alto` m sopra il più alto (prima solo ai due estremi: in mezzo il pendio copriva il piede del muro).
+      let fMin = Infinity, fMax = -Infinity;
+      for (let k = 0, nk = Math.max(2, Math.ceil((d1 - d0) / 0.5)); k <= nk; k++) {
+        const w = d0 + (d1 - d0) * k / nk, h = terrenoVero(a[0] + t[0] * w - nn[0] * 0.3, a[1] + t[1] * w - nn[1] * 0.3);
+        fMin = Math.min(fMin, h); fMax = Math.max(fMax, h);
+      }
+      const base = Math.min(fMin, piano) - 0.8;
+      const cima = Math.max(fMax, piano - M.muro.dentro) + M.muro.alto;
       pezziMuro.push(prisma(Q, Q, base, cima));
       const cu = (q0[0] + q1[0]) / 2 + nn[0] * M.muro.spessore / 2, cv = (q0[1] + q1[1]) / 2 + nn[1] * M.muro.spessore / 2;
       muroScatole.push({ cu, cv, au: t[0], av: t[1], hl: Math.hypot(q1[0] - q0[0], q1[1] - q0[1]) / 2, hw: M.muro.spessore / 2 });
@@ -877,11 +925,41 @@ export function* createMonasteroAPezzi(suolo, luogo, ox, oz, carta) {
             c[1] + t[1] * si * M.muro.pilastro + nn[1] * sj * (M.muro.spessore / 2 + 0.12)),
           Z(c[0] + t[0] * si * M.muro.pilastro + nn[0] * sj * (M.muro.spessore / 2 + 0.12),
             c[1] + t[1] * si * M.muro.pilastro + nn[1] * sj * (M.muro.spessore / 2 + 0.12))]);
-        pezziMuro.push(prisma(R, R, terreno(q[0], q[1]) - 0.8, Math.max(terreno(q[0], q[1]), piano) + M.muro.alto + 0.6));
+        const hq = terrenoVero(q[0] - nn[0] * 0.3, q[1] - nn[1] * 0.3);
+        pezziMuro.push(prisma(R, R, Math.min(hq, piano) - 0.8, Math.max(hq, piano) + M.muro.alto + 0.6));
         muroScatole.push({ cu: c[0], cv: c[1], au: t[0], av: t[1], hl: M.muro.pilastro, hw: M.muro.spessore / 2 + 0.12 });
       }
     }
     yield* forse();
+  }
+  // Terrapieno di pietra sotto la rampa di fuori (a fette di 1 m), nella pietra della cinta: la rampa non resta sospesa.
+  if (rampaFuori) {
+    const n = Math.max(1, Math.ceil(lungaR));
+    for (let k = 0; k < n; k++) {
+      const d0 = lungaR * k / n, d1 = lungaR * (k + 1) / n;
+      const A = [mPorta[0] + fuoriDir[0] * d0, mPorta[1] + fuoriDir[1] * d0], B = [mPorta[0] + fuoriDir[0] * d1, mPorta[1] + fuoriDir[1] * d1];
+      const R = [[A, -1], [B, -1], [B, 1], [A, 1]].map(([q, sg]) => [q[0] + croce[0] * sg * wR, q[1] + croce[1] * sg * wR]);
+      const fondo = Math.min(...R.map(([u, v]) => terrenoVero(u, v))) - 0.4;
+      const cime = [d0, d1, d1, d0].map(hFuoriD);
+      const Q = R.map(([u, v]) => [X(u, v), Z(u, v)]);
+      pezziMuro.push(prisma(Q, Q, fondo, cime));
+    }
+  }
+  // Rampa di dentro: un cuneo di pietra sopra il piano del cortile, dal varco in giù.
+  if (rampaIn) {
+    const n = Math.max(1, Math.ceil(lungaR)), d0m = -M.muro.spessore;
+    for (let k = 0; k < n; k++) {
+      const da = d0m - lungaR * k / n, db = d0m - lungaR * (k + 1) / n;
+      const A = [mPorta[0] + fuoriDir[0] * da, mPorta[1] + fuoriDir[1] * da], B = [mPorta[0] + fuoriDir[0] * db, mPorta[1] + fuoriDir[1] * db];
+      const R = [[A, -1], [B, -1], [B, 1], [A, 1]].map(([q, sg]) => [q[0] + croce[0] * sg * wR, q[1] + croce[1] * sg * wR]);
+      const cime = [da, db, db, da].map((d) => hDavanti + (piano - hDavanti) * Math.max(0, -d - M.muro.spessore) / lungaR);
+      const Q = R.map(([u, v]) => [X(u, v), Z(u, v)]);
+      pezziMuro.push(prisma(Q, Q, piano - 0.3, cime));
+    }
+    const A = [mPorta[0], mPorta[1]], B = [mPorta[0] - fuoriDir[0] * M.muro.spessore, mPorta[1] - fuoriDir[1] * M.muro.spessore];
+    const R = [[A, -1], [B, -1], [B, 1], [A, 1]].map(([q, sg]) => [q[0] + croce[0] * sg * wR, q[1] + croce[1] * sg * wR]);
+    const Q = R.map(([u, v]) => [X(u, v), Z(u, v)]);
+    pezziMuro.push(prisma(Q, Q, piano - 0.3, hDavanti));          // la soglia nel varco, alla quota di fuori
   }
   yield;
 
@@ -979,7 +1057,7 @@ export function* createMonasteroAPezzi(suolo, luogo, ox, oz, carta) {
           const c = [-dentroDir[0] * d + croce[0] * l * (dCorte * sposta), -dentroDir[1] * d + croce[1] * l * (dCorte * sposta)];
           const f = [dentroDir[0], dentroDir[1]];
           if (!libero(c, f, E.largo / 2, E.fondo / 2)) continue;
-          kit.edificio(tipo, { u: c[0], v: c[1], fu: f[0], fv: f[1], misure: E });
+          kit.edificio(tipo, { u: c[0], v: c[1], fu: f[0], fv: f[1], quota: piano, misure: E });
           segnaLotto(c, f, E.largo, E.fondo, 2.5);
           messo = true;
         }
@@ -1053,10 +1131,10 @@ export function* createMonasteroAPezzi(suolo, luogo, ox, oz, carta) {
     r.misure.triangoli += piede.triangoli;
   }
   // ─── Suolo: terra battuta dentro la cinta, sentiero dalla porta alla chiesa, aiuole degli orti ───
-  // Il suolo segue il terreno, mai sopra: `quotaSuolo` qui è null (come nei villaggi) e il cavaliere cammina sul
-  // terreno, quindi un suolo disegnato più in alto lo farebbe sprofondare. Il terrapieno del generatore ha già
-  // spianato il piano, perciò dentro la cinta il terreno è già alla quota del chiostro.
-  const quotaS = (u, v) => terreno(u, v);
+  // Dentro la cinta il suolo è il piano del cortile (e la rampa della porta): `quotaSuolo` lo dà anche al cavaliere,
+  // che ci cammina sopra (main.js, componiSuolo). Fuori, il terreno; davanti al varco, la rampa.
+  const quotaS = (u, v) => quotaRampa(u, v) ?? terreno(u, v);
+  const quotaFuori = (u, v) => (dentroPoligono(P, u, v) ? piano : terrenoVero(u, v));
   const distForme = (u, v) => {
     let m = Infinity;
     for (const L of forme) m = Math.min(m, distRett(L, u, v));
@@ -1083,7 +1161,7 @@ export function* createMonasteroAPezzi(suolo, luogo, ox, oz, carta) {
   attaccaSuolo(r, [
     // Cortile: terra battuta piena fino al muro (richiesta dell'utente: non a macchie). Fuori, una fascia stretta.
     ['terra', geoPoligono(P, ox, oz, quotaS, SUOLO.sopra), 0],
-    ['fuori', geoTerra(Lm, fuoriCinta, ox, oz, quotaS, seme, [1.5, 4]), 0],
+    ['fuori', geoTerra(Lm, fuoriCinta, ox, oz, quotaFuori, seme, [1.5, 4]), 0],
     ['sentiero', geoNastri([sentiero], ox, oz, quotaS, SUOLO.sopra + 0.005), 1],
     ['orti', geoRettangoli(orti, ox, oz, quotaS, SUOLO.sopra + 0.0075), 3],
   ]);
@@ -1092,9 +1170,15 @@ export function* createMonasteroAPezzi(suolo, luogo, ox, oz, carta) {
   // G3: lo stendardo dell'ordine su un'asta accanto alla porta, fuori dalla cinta (creaStendardi in main.js).
   const sa = [mPorta[0] - dentroDir[0] * 2 + croce[0] * (M.muro.porta / 2 + M.muro.pilastro + 1.2),
     mPorta[1] - dentroDir[1] * 2 + croce[1] * (M.muro.porta / 2 + M.muro.pilastro + 1.2)];
-  const stendardi = stendardiNelBlocco([{ tipo: 'asta', u: sa[0], v: sa[1], y: terreno(sa[0], sa[1]) - 0.1 }], X, Z, ux, uz);
-  return { tipo: 'monastero', luogo, object: r.object, solidi: r.solidi, stendardi,
-    spingiFuori: spintaDaScatole([...r.scatole, ...muroScatole], ox, oz, raggio + 20), quotaSuolo: () => null,
+  const stendardi = stendardiNelBlocco([{ tipo: 'asta', u: sa[0], v: sa[1], y: terrenoVero(sa[0], sa[1]) - 0.1 }], X, Z, ux, uz);
+  // Suolo calpestabile (coordinate del blocco): il cortile e le due rampe; fuori null (il terreno).
+  const quotaSuolo = (x, z) => {
+    const dx = x - ox, dz = z - oz, u = dx * ux + dz * uz, v = -dx * uz + dz * ux;
+    if (dentroPoligono(P, u, v)) return rampaIn?.(u, v) ?? piano;
+    return rampaFuori?.(u, v) ?? null;
+  };
+  return { tipo: 'monastero', luogo, object: r.object, solidi: r.solidi, stendardi, piano,
+    spingiFuori: spintaDaScatole([...r.scatole, ...muroScatole], ox, oz, raggio + 20), quotaSuolo,
     dentro: () => false, aggiornaLuci: r.aggiornaLuci, sorgenti: r.sorgenti, misure: r.misure, edifici: r.edifici, raggio };
 }
 

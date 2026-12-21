@@ -3616,7 +3616,7 @@ function spianaSottoStrade(carta, cx, cz, heights, fiume, lago, n, cell, half, s
 // appoggiato al terreno disegnato, galleggiava sopra la riva o ne seguiva le gobbe. Celle fini anche lungo i corsi dove la
 // maglia grossa si scosta dal pelo più di `scarto` m, su `largo` × semilarghezza + `fascia` m per lato.
 export const MAGLIA_FINE = { rampa: 3, N: 3, pendenza: Math.tan(30 * Math.PI / 180), fascia: 6, lato: 15, bordo: 2, scarto: 0.3,
-  scarpata: Math.tan(35 * Math.PI / 180), acqua: { scarto: 1, largo: 1.4, fascia: 4 }, ponte: 4 };
+  scarpata: Math.tan(35 * Math.PI / 180), acqua: { scarto: 1, largo: 1.4, fascia: 4 }, ponte: 4, cinta: [6, 8] };
 
 /** Banchina (m) di una strada del blocco dalla sua semilarghezza (stradeBlocco dà solo quella). */
 function banchinaDi(semi) {
@@ -3741,6 +3741,28 @@ function* celleFini(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, 
         const x = p.cx - cx + p.ux * a - p.uz * b, z = p.cz - cz + p.uz * a + p.ux * b;
         const c = Math.floor((x + half) / cell), r = Math.floor((z + half) / cell);
         if (c < F.bordo || r < F.bordo || c > m - 1 - F.bordo || r > m - 1 - F.bordo) continue;
+        if (segna[r * m + c] !== 2) { if (!segna[r * m + c]) quante++; segna[r * m + c] = 2; }
+      }
+    }
+  }
+  // Cinta dei monasteri (segnalazione dell'utente, 21/12/2026: «non si adattano bene tra il terreno e le mura»): la maglia
+  // da 7,8 m portava la scarpata del terrapieno sopra il piede del muro e dentro il cortile. Celle fini sempre (2) in una
+  // fascia di `cinta` m [dentro, fuori] attorno al contorno del piano.
+  for (const l of carta.luoghi ?? []) {
+    if (l.tipo !== 'monastero' || !l.piani?.[0]?.poligono || Math.abs(l.x - cx) > half + 300 || Math.abs(l.z - cz) > half + 300) continue;
+    const Pm = l.piani[0].poligono, [dIn, dOut] = F.cinta, passo = cell / 2;
+    let area = 0;
+    for (let i = 0, j = Pm.length - 1; i < Pm.length; j = i++) area += Pm[j][0] * Pm[i][1] - Pm[i][0] * Pm[j][1];
+    for (let i = 0; i < Pm.length; i++) {
+      const [ax, az] = Pm[i], [bx, bz] = Pm[(i + 1) % Pm.length], L = Math.hypot(bx - ax, bz - az);
+      if (L < 0.1) continue;
+      const tx = (bx - ax) / L, tz = (bz - az) / L, nx = area > 0 ? tz : -tz, nz = area > 0 ? -tx : tx;   // normale esterna
+      for (let a = -dOut; a <= L + dOut; a += passo) for (let b = -dIn; b <= dOut; b += passo) {
+        const x = ax + tx * a + nx * b - cx, z = az + tz * a + nz * b - cz;
+        const c = Math.floor((x + half) / cell), r = Math.floor((z + half) / cell);
+        if (c < F.bordo || r < F.bordo || c > m - 1 - F.bordo || r > m - 1 - F.bordo) continue;
+        const ii = r * n + c;
+        if (!Number.isNaN(lago[ii]) || !Number.isNaN(lago[ii + 1]) || !Number.isNaN(lago[ii + n]) || !Number.isNaN(lago[ii + n + 1])) continue;
         if (segna[r * m + c] !== 2) { if (!segna[r * m + c]) quante++; segna[r * m + c] = 2; }
       }
     }

@@ -6225,7 +6225,7 @@ function applicaMondo(p, scambio = false) {
   if (acqua) scene.add(acqua);
   // Le strade per ultime: sotto un ponte la carreggiata nell'alveo non deve vincere sull'impalcato.
   // Le rocce basse (fino a 40 cm) fanno suolo: ci si sale sopra come su un gradino (knight3d.js).
-  _suolo = componiSuolo(terrain, [...rocche, ...ponti, ...villaggi.filter((v) => v.tipo === 'approdo' || v.tipo === 'naturale'),
+  _suolo = componiSuolo(terrain, [...rocche, ...ponti, ...villaggi.filter((v) => v.tipo === 'approdo' || v.tipo === 'naturale' || v.tipo === 'monastero'),
     p.strade ?? suoloStrade(acqueScena, (x, z) => terrain.getHeight(x, z))],
     vegetazione?.quotaOstacoli ? [vegetazione] : []);
   // Persone ai loro posti e per le strade (passo 7), sul suolo composto. Al cambio di blocco (scambiaBlocco) si rifanno
