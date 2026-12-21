@@ -7258,6 +7258,26 @@ In Storia oltre il confine c'è la stessa nebbia dell'ignoto (già così). Nella
 Prova headless (seme 570549, Storia): trascinata di 60×40 px a 4 m/px → scostamento 240×160 m, stato invariato; dopo
 7 s di nuovo 0; un clic allarga la piccola; nessun errore.
 
+### Per i campi segue il terreno (21/12/2026) — fatto, da provare
+Segnalato dall'utente dopo «Per i campi come un sentiero»: una via per i campi saliva per km in linea perfettamente dritta
+attraverso colline. Non era un ripiego: la griglia della ricerca va in 8 direzioni e il raddrizzamento metteva in fila
+pezzi da 300 m con la stessa direzione (la misura di prima guardava il pezzo singolo, non la fila: 360 m; la fila era
+fino a 4,4 km). Ora, solo per la via per i campi (e per gli accessi alle strade, che la usano):
+- terreno «ruvido» che la Carta non mostra: il costo dei campi varia di ±35 % con un rumore fisso per mondo (onde di
+  900 m, `ruvido`, `ruvidoOnda`), così la via piega attorno a macchie e gobbe;
+- pendenza più pesante nella scelta (`pendenzaScala` 0,6 → 0,3): segue il pendio invece di tagliarlo;
+- serpeggiare: fuori strada ogni corsa si ricampiona ogni 100 m e ogni punto si scosta di lato fino a 90 m (rumore fisso,
+  onde di 700 m; meno ai capi), solo se i pezzi restano sotto la pendenza 0,6 e fuori dall'acqua profonda;
+- pulizia finale: un pezzo troppo ripido perde un punto se il pezzo che resta è sotto la soglia.
+Il percorso si calcola quando si sceglie la meta, quindi vale anche per i mondi salvati (il rumore usa il seme del mondo).
+Verifica (`verifica_vie.js`, ora il rettilineo è la fila di pezzi che piegano meno di 5°, e «su rilievo» se la quota
+lungo la fila varia oltre 60 m; il primo e l'ultimo pezzo corti, che toccano cavaliere e meta, non contano per la
+pendenza): 30 semi del mondo generato, 501 coppie (luoghi, punti di strada, punti qualsiasi a 1–3,5 km): rettilineo fuori
+strada più lungo 1,5 km (prima, su 3 semi, 4,4 km), su rilievo 1,5 km; vie diverse 271 su 381; per i campi peggio delle
+strade 102 volte (il riquadro allora propone solo le strade). Dolomiti (2 semi, 37 coppie): rettilineo 843 m (prima 2,7
+km), su rilievo 641 m. Restano: per i campi un pezzo a 0,98 (generato) e due a 0,72–0,73 (Dolomiti) dove il terreno
+stesso è ripido fra due nodi; per le strade 0,78 e 0,71 negli accessi (come prima).
+
 ## Vista dalle vette (12/12/2026, seconda segnalazione) — fatto, da provare
 
 Segnalato dall'utente: in cima a una montagna innevata vedeva nella Scena pianura, fiumi e lago a molti km, ma la Carta
@@ -7711,6 +7731,24 @@ bosco.
   arbusti 0,9/1,1/1,5/3,6 → 1,8/3,1/4,2/3,8; sassi invariati.
 - 164 posti: tronchi dentro la sagoma 0 → 0; alberi entro 30 m in media 0,6 → 21,5.
 Restano il cerchio calpestato della pietra incisa (2,4 m, #695, voluto per vederla da lontano) e il buco dei campi.
+
+## Radure dei siti irregolari (21/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente via cardine (seme 780205, a nord-est di Oakminster): «troppe zone a cerchio di radura innaturali,
+falle irregolari». Le radure che i siti aprono nel bosco (`COPERTURA.radureSiti`) erano quasi cerchi: bordo mosso di
+±25 % su 120 m e sfumato sul 15 % esterno; scarto del raggio 6–11 %. Ora:
+- raggio 30 m + 3 × raggioSito (prima 60 + 2,5: fonte 75 → 48 m, cappella 80 → 54, fienile 85 → 60, capanna 95 → 72,
+  casale 105 → 84, villaggio 272 → 285), per sito fra 0,85 e 1,25 volte;
+- allungata 1,1–1,9 volte lungo la strada (`verso` del sito) o in una direzione a caso, con la stessa area;
+- bordo mosso di ±55 % del raggio da lobi ampi (rumore su 0,8 raggi) più un rumore fine su 30 m; sfumata sul 45 %
+  esterno: alberi più radi verso il bosco, non un taglio.
+Le radure senza niente al centro: nel quadrato misurato una sola è grande (11 ha), ed è una cella del mosaico dei
+prati, già irregolare; le altre «vuote» viste dall'utente erano attorno a siti piccoli (fonte, cappella, fienile), con
+80–85 m di radura per un oggetto di pochi metri: ora 48–60 m e irregolari.
+Misure (Node, seme 780205, 7 × 7 km a nord-est di Oakminster, selva < 0,5): 15 km² di bosco; radure chiuse 13 → 16
+(alcune ora si staccano dal prato); raggio medio 84 → 56 m; scarto del raggio 0,09 → 0,18; rapporto max/min dei raggi 1,4 → 2,3.
+Alberi: blocco di Oakminster 26654 ↔ 26318 (±1 %), bosco di prova 570549 61969 → 62346; chiamate invariate.
+Vale nella Scena e sulla Carta ravvicinata (stessa copertura); la Carta non cambia: vale anche per i mondi salvati.
 
 ## Monastero: cortile in piano, cinta sul terreno, porta raggiungibile (21/12/2026) — fatto, misurato, da provare
 

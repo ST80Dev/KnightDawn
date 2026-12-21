@@ -85,7 +85,13 @@ export const COPERTURA = {
   // Posti naturali singolari (`naturali`, m per variante; 0 = nessuna radura): il bosco arriva alla forma, i suoi tronchi li
   // toglie liberaVegetazione (naturali3d.js, `liberi`). Prima avevano la radura dei siti, 90–105 m: il posto si vedeva
   // da lontano (utente via cardine, 19/12/2026). La radura naturale tiene una radura sua, poco oltre il cerchio di alberi.
-  radureSiti: { base: 60, perRaggio: 2.5, ondeggia: 0.25, lunghezza: 120, sfuma: 0.15, naturali: { radura: 12 } },
+  // Forma irregolare (utente via cardine, 21/12/2026: «troppe radure a cerchio, falle irregolari»; prima base 60,
+  // perRaggio 2,5, ondeggia 0,25 su 120 m, sfuma 0,15: cerchi quasi perfetti, scarto del raggio 6–11 %): raggio per
+  // sito fra `raggio[0]` e `raggio[1]` volte quello di base; allungata fino a `allunga` (lungo la strada se il sito ne ha
+  // una, se no in una direzione a caso); bordo mosso di ±`ondeggia` del raggio da un rumore su `lunghezza` volte il
+  // raggio (lobi e insenature) più un rumore fine su `fine` m; sfumata sul `sfuma` esterno (alberi più radi, non un taglio).
+  radureSiti: { base: 30, perRaggio: 3, raggio: [0.85, 1.25], allunga: [1.1, 1.9], ondeggia: 0.55, lunghezza: 0.8,
+    fine: [30, 0.12], sfuma: 0.45, naturali: { radura: 12 } },
   // Prati secchi e umidi: «umidità del suolo» = umidità del clima + rumore (`rumore`: ampiezza, m) − dossi (quota sopra
   // la Carta liscia, su `scalaDosso` m) − pendenza (`pendenza`: gradi) + vicinanza all'acqua (`acqua`: m pieno, m
   // spento). Sotto `soglia` il prato è giallo (paglia), con bordo ±`netto`. `soglia` tara la quota dei prati gialli
@@ -200,12 +206,18 @@ export function coperturaMondo(carta, stagione = 0) {
   const RS = K.radureSiti, sRS = derivaSeme(carta.seme, 315), sitiGriglia = new Map();
   let raggioMax = 0;
   for (const st of carta.siti ?? []) {
-    const R = st.tipo === 'naturale' ? RS.naturali[st.variante] ?? 0 : RS.base + RS.perRaggio * raggioSito(st);
-    if (!(R > 0)) continue;
-    raggioMax = Math.max(raggioMax, R * (1 + RS.ondeggia));
+    const R0 = st.tipo === 'naturale' ? RS.naturali[st.variante] ?? 0 : RS.base + RS.perRaggio * raggioSito(st);
+    if (!(R0 > 0)) continue;
+    const ix = Math.round(st.x), iz = Math.round(st.z), u = (k) => hash2(ix, iz, sRS + k) / 4294967296;
+    const R = R0 * (RS.raggio[0] + (RS.raggio[1] - RS.raggio[0]) * u(1));
+    const e = RS.allunga[0] + (RS.allunga[1] - RS.allunga[0]) * u(2);
+    const ang = st.verso != null ? st.verso + Math.PI / 2 : u(3) * Math.PI;   // `verso`: verso la strada
+    const sx = Math.sqrt(e), ca = Math.cos(ang), sa = Math.sin(ang);
+    const fuori = R * sx * (1 + RS.ondeggia + RS.fine[1]);
+    raggioMax = Math.max(raggioMax, fuori);
     const k = Math.floor(st.x / 1000) * 4096 + Math.floor(st.z / 1000);
     if (!sitiGriglia.has(k)) sitiGriglia.set(k, []);
-    sitiGriglia.get(k).push({ x: st.x, z: st.z, R });
+    sitiGriglia.get(k).push({ x: st.x, z: st.z, R, ca, sa, sx, fuori, sem: (sRS + Math.imul(ix, 7919) + iz) | 0 });
   }
   function raduraSiti(x, z) {
     if (!sitiGriglia.size) return 0;
@@ -216,9 +228,12 @@ export function coperturaMondo(carta, stagione = 0) {
       const L = sitiGriglia.get(i * 4096 + j);
       if (!L) continue;
       for (const st of L) {
-        const d = Math.hypot(x - st.x, z - st.z);
-        if (d > st.R * (1 + RS.ondeggia)) continue;
-        const dd = d + RS.ondeggia * st.R * fbm(x, z, sRS, RS.lunghezza, 2);
+        const dx = x - st.x, dz = z - st.z;
+        if (dx * dx + dz * dz > st.fuori * st.fuori) continue;
+        // Distanza in un'ellisse (stessa area del cerchio), bordo mosso da lobi ampi e da un rumore fine.
+        const a = (dx * st.ca + dz * st.sa) / st.sx, b = (dz * st.ca - dx * st.sa) * st.sx;
+        const d = Math.hypot(a, b);
+        const dd = d - st.R * (RS.ondeggia * fbm(x, z, st.sem, st.R * RS.lunghezza, 2) + RS.fine[1] * fbm(x, z, st.sem ^ 0x5f3, RS.fine[0], 2));
         v = Math.max(v, 1 - smoothstep(st.R * (1 - RS.sfuma), st.R, dd));
       }
     }
