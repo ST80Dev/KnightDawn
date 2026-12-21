@@ -150,6 +150,8 @@ const PERSONE_VIA = {
 
 // ─── Battute per strada (richiesta dell'utente, 29/11/2026): colore per mestiere e stagione, la meta, una voce ───
 // I testi stanno qui; main.js li compone con la meta vera (rotta) e una voce sui luoghi vicini non ancora visti.
+// Il Passo (ora canonica) in corso: chi ci ha già parlato in questo Passo non si fa più notare (carri.parlato).
+const passoDiOra = () => (typeof Calendar !== 'undefined' ? Calendar.passiTotali : 0);
 // Stagioni: 0 primavera · 1 estate · 2 autunno · 3 inverno (Calendar.stagione); `tutte` vale sempre.
 export const BATTUTE = {
   // Modelli (js/data/voci.js, Voci.componi): {a|b} una scelta, {villaggio} un villaggio vicino, {borgo} il borgo più
@@ -1688,7 +1690,7 @@ export function creaCarri(carta) {
   /** Un viandante: si scansa sulla banchina se qualcuno è sul suo passo, se non può aspetta; poi torna sul ciglio. */
   function muoviViandante(w, dt, mobili) {
     if (w.messaggero) { muoviMessaggero(w, dt, mobili[0]); return; }
-    if (w.importante && muoviImportante(w, dt, mobili[0])) return;
+    if (w.importante && w.parlato !== passoDiOra() && muoviImportante(w, dt, mobili[0])) return;
     const base = limiteCorsia(w.rotta) - VIANDANTI.centro;
     let voluta = w.vNom, latVoluto = w.lato;
     // Il cavaliere vicino o sul suo passo poco avanti: si ferma e lo guarda; riparte quando si è allontanato
@@ -2503,6 +2505,16 @@ export function creaCarri(carta) {
      * ferma, si volta verso di lui e gli va incontro lungo la strada per qualche metro (VIANDANTI.importante); con false
      * torna normale. Il gesto si chiama a parte (`gesto`). false se il viandante non c'è più.
      */
+    /**
+     * Il cavaliere ha parlato col viandante `id` ('v…'): se è importante, per il resto del Passo non si ferma più e non
+     * gli va incontro (cammina come gli altri); al Passo dopo torna a farsi notare. false se il viandante non c'è più.
+     */
+    parlato(id) {
+      const w = viandanti.find((x) => 'v' + x.persona.object.id === id);
+      if (!w) return false;
+      w.parlato = passoDiOra(); w.notato = null;
+      return true;
+    },
     importante(id, si = true) {
       const w = viandanti.find((x) => 'v' + x.persona.object.id === id);
       if (!w) return false;
