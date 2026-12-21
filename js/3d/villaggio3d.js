@@ -989,6 +989,37 @@ export function* createMonasteroAPezzi(suolo, luogo, ox, oz, carta) {
     return L;
   }
 
+  // Monasteri piccoli (21/12/2026, «sì sistema anche i monasteri piccoli»): dove la cinta è corta un edificio non trova
+  // il suo posto di regola. Allora si cerca in tutta la cinta, con la facciata verso il chiostro, il più vicino a lui;
+  // se non ci sta, un poco più piccolo (fino a 2/3). Fuori dal chiostro e dal corridoio della porta.
+  const chiostroL = { c: [0, 0], s: dentroDir, f: croce, a: M.corte / 2 + M.portico, b: M.corte / 2 + M.portico };
+  let bbU = [Infinity, -Infinity], bbV = [Infinity, -Infinity];
+  for (const [u, v] of P) { bbU = [Math.min(bbU[0], u), Math.max(bbU[1], u)]; bbV = [Math.min(bbV[0], v), Math.max(bbV[1], v)]; }
+  function mettiDove(tipo, E, scale = [1, 0.9, 0.8, 0.7]) {
+    const assi = [dentroDir, [-dentroDir[0], -dentroDir[1]], croce, [-croce[0], -croce[1]]];
+    for (const k of scale) {
+      const largo = E.largo * k, fondo = E.fondo * k;
+      let meglio = null;
+      for (let u = bbU[0]; u <= bbU[1]; u += 1.25) for (let v = bbV[0]; v <= bbV[1]; v += 1.25) {
+        const d = Math.hypot(u, v);
+        if (meglio && d >= meglio.d) continue;
+        for (const f of assi) {
+          if (-(f[0] * u + f[1] * v) < 0.5 * d) continue;           // la facciata guarda verso il chiostro
+          const L = { c: [u, v], s: [-f[1], f[0]], f, a: largo / 2, b: fondo / 2 };
+          if (!lotti.includes(chiostroL) && siToccano(chiostroL, L, M.margine)) continue;
+          if (!libero([u, v], f, largo / 2, fondo / 2)) continue;
+          meglio = { c: [u, v], f, d };
+          break;
+        }
+      }
+      if (!meglio) continue;
+      const misure = { ...E, largo, fondo };
+      kit.edificio(tipo, { u: meglio.c[0], v: meglio.c[1], fu: meglio.f[0], fv: meglio.f[1], quota: piano, misure });
+      return segnaLotto(meglio.c, meglio.f, largo, fondo, 2);
+    }
+    return null;
+  }
+
   // ─── Chiesa: chiude il lato opposto alla porta, facciata verso il chiostro ───
   // Dove la cinta da quella parte è corta, la chiesa si accorcia (come il palazzo della rocca); se nemmeno accorciata
   // ci sta, si cerca lungo gli altri due assi del chiostro.
@@ -1046,15 +1077,18 @@ export function* createMonasteroAPezzi(suolo, luogo, ox, oz, carta) {
   }
 
   riservaCorridoio();
+  // Ciò che non ha trovato il suo posto: prima la chiesa, poi le ali (foresteria e infermeria più sotto).
+  if (!chiesa) chiesa = mettiDove('chiesa', { ...C, fondo: Math.max(12, Math.min(C.fondo, fondo)) });
+  while (nAli < ALI.length && mettiDove(ALI[nAli], { largo: largoAla, fondo: A.fondo, piani: A.piani })) nAli++;
 
   // ─── Chiostro: corte quadrata col portico sui quattro lati, pozzo nel mezzo ───
   for (const [du, dv] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     const d = [dentroDir[0] * du + croce[0] * dv, dentroDir[1] * du + croce[1] * dv];
     const c = [d[0] * (M.corte / 2 + M.portico / 2), d[1] * (M.corte / 2 + M.portico / 2)];
-    kit.loggia(c, [-d[0], -d[1]], M.corte + 2 * M.portico, M.portico, piano);
+    kit.loggia(c, [-d[0], -d[1]], M.corte + 2 * M.portico, M.portico, piano, { arredi: false });   // niente banco del notaio nel chiostro
     yield* forse();
   }
-  lotti.push({ c: [0, 0], s: dentroDir, f: croce, a: dCorte, b: dCorte });
+  lotti.push(chiostroL);
   forme.push({ c: [0, 0], s: dentroDir, f: croce, a: dCorte + 1, b: dCorte + 1 });
   kit.pozzo(croce[0] * 2.5, croce[1] * 2.5, piano);
 
@@ -1090,6 +1124,7 @@ export function* createMonasteroAPezzi(suolo, luogo, ox, oz, carta) {
       }
       if (messo) break;
     }
+    if (!messo) mettiDove(tipo, E);
     yield* forse();
   }
 
@@ -1211,7 +1246,9 @@ export function* createMonasteroAPezzi(suolo, luogo, ox, oz, carta) {
     // blocco attorno a (ox, oz). Prima non si ruotavano: muri ed edifici invisibili stavano altrove nel cortile.
     spingiFuori: spintaDaScatole([...r.scatole, ...muroScatole].map((S) => ({ ...S, cu: ux * S.cu - uz * S.cv, cv: uz * S.cu + ux * S.cv,
       au: ux * S.au - uz * S.av, av: uz * S.au + ux * S.av })), ox, oz, raggio + 20), quotaSuolo,
-    dentro: () => false, aggiornaLuci: r.aggiornaLuci, sorgenti: r.sorgenti, misure: r.misure, edifici: r.edifici, raggio };
+    dentro: () => false, aggiornaLuci: r.aggiornaLuci, sorgenti: r.sorgenti, misure: r.misure, edifici: r.edifici, raggio,
+    // Per tools/verifica_edifici.js (porte raggiungibili): cinta, solidi e porta nel sistema del luogo (u, v).
+    locale: { poligono: P, scatole: [...r.scatole, ...muroScatole], porta: { u: mPorta[0], v: mPorta[1], nu: fuoriDir[0], nv: fuoriDir[1] } } };
 }
 
 // Cura dell'eremo (12/12/2026, «luoghi molto curati»). La croce di pietra davanti alla cappella (prima c'era una

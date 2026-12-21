@@ -7822,3 +7822,19 @@ porta al chiostro, a piedi (pendenza ≤ 40°, nessuna spinta dei solidi) chiusi
 Chiamate invariate (20–21 a monastero, seme 570549), triangoli ±3 %; i blocchi dei monasteri hanno ~+1.400 triangoli di
 terreno fine. Resta, già prima: 26 monasteri su 143 senza uno degli edifici (cinta piccola; su 6 semi main 16 → ramo 9),
 solo segnalato dalla verifica.
+
+## Monasteri piccoli: tutti gli edifici dentro la cinta (21/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente via cardine, dopo #750: «sì sistema anche i monasteri piccoli» (26 monasteri su 143 restavano senza
+un edificio: di solito l'infermeria, a volte foresteria, refettorio o chiesa).
+- `mettiDove` (villaggio3d): un edificio che non trova il suo posto di regola si cerca in tutta la cinta (passo 1,25 m,
+  quattro orientamenti), con la facciata verso il chiostro e il più vicino a lui, fuori da chiostro e corridoio della
+  porta; se non ci sta, più piccolo, fino a 0,7. Ordine: chiesa, ali, poi foresteria e infermeria.
+- Il portico del chiostro non ha più gli arredi della loggia del mercato (banco del notaio, panca, botti): chiudevano le
+  porte delle ali (`loggia(…, { arredi: false })`).
+- `verifica_edifici.js --monasteri` controlla anche le porte degli edifici dentro la cinta, raggiungibili dalla porta
+  come nelle rocche; ora monasteri incompleti e porte chiuse fanno fallire la verifica.
+Misure [Certo, Node, 30 semi, 143 monasteri]: senza tutti gli edifici 26 → 0; porte d'edificio chiuse 0; porta →
+chiostro chiusi 0; pendenza massima del passaggio 32°. Edifici messi col ripiego 35 (infermeria 21, foresteria 8,
+chiesa 4, refettorio 2); rimpiccioliti solo 2 (chiese a 0,9). Seme 570549: chiamate 20–21 → 19–20, triangoli −11 %
+(gli arredi tolti). Solo Scena: vale anche per i mondi salvati.
