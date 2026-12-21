@@ -7237,6 +7237,18 @@ toccherebbe economia e meccanismi).
   diverse 24 su 35, peggio delle strade 11. Catena montuosa (17500,50500 → 20500,31500): per i campi 25 km di cui 16,6
   su strada. Per i campi 8–160 ms.
 
+### Carta in Storia centrata sul cavaliere (21/12/2026) — fatto, da provare
+Richiesta dell'utente: aprendo la Carta (M) all'inizio la rocca di partenza stava a N/S/E/W del centro della vista, e si
+capiva subito in che parte del mondo si è. In Storia (in Libera nulla cambia):
+- a ogni apertura la vista è centrata sul cavaliere (o sul segnalino in viaggio), allo zoom dell'ultima volta (la prima
+  volta ×12, come «Centra sul cavaliere», che resta per tornarci dopo aver trascinato);
+- la vista non si ferma al confine: si trascina fino a un mondo intero oltre, dove c'è solo la nebbia uguale all'ignoto
+  (già disegnata così, nessun confine visibile); niente pulsante «Vista intera»; la riga in alto dice solo lo zoom (non
+  più le misure del mondo). Al cursore oltre il confine «terre ignote», come nell'ignoto.
+- La minimappa in Storia mette la nebbia anche oltre il confine e segue il cavaliere: non rivela il bordo.
+- Misura (headless, seme 570549): centro della vista e cavaliere coincidono (scarto 0,000 km) alla partenza, al luogo
+  più a nord, a quello più a sud e a quello più vicino al centro; nessun errore.
+
 ## Vista dalle vette (12/12/2026, seconda segnalazione) — fatto, da provare
 
 Segnalato dall'utente: in cima a una montagna innevata vedeva nella Scena pianura, fiumi e lago a molti km, ma la Carta

@@ -6705,6 +6705,7 @@ async function init() {
     get carta() { return carta; }, get scena() { return scenaAttuale; }, get orizzonte() { return orizzonte; },
     get rocche() { return rocche; }, get villaggi() { return villaggi; }, get campagna() { return campagna; }, get abitanti() { return abitanti; },
     get carri() { return carri; }, get cartelli() { return cartelli; },
+    cartaVista,                              // la Carta (M): kd.cartaVista.vista nelle prove
     quiete: (anni, paga = false) => eseguiQuiete(anni, paga),   // G6: anni di quiete dalla console (prove)
     /** Battute per strada (prove dalla console): la risposta di una persona data da carri.personaVicina. */
     parlaPerStrada: (p) => parlaPerStrada(p),
