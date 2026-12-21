@@ -3122,7 +3122,7 @@ let _importanti = { t: -Infinity, riga: -Infinity, luoghi: new Map() };
 // Passanti importanti (cardine, 17/12/2026): in un borgo o villaggio uno dei passanti che camminano sa di un lavoro offerto
 // in un luogo vicino (entro VOCI_PASSANTI.entro m) che il cavaliere non ha ancora sentito: si fa notare come gli altri e,
 // parlandoci, lo racconta (la voce dell'incarico, poi annunciata: non si ripete arrivando là). Uno per luogo e giorno.
-const VOCI_PASSANTI = { entro: 8000, luoghi: 6, ruoli: ['popolano', 'popolana', 'contadino'] };
+const VOCI_PASSANTI = { entro: 8000, luoghi: 6, ruoli: ['popolano', 'popolana', 'contadino', 'contadina'] };
 let _passante = { chiave: null, voce: null, p: null };
 const _passantiSentiti = new Set();                // «luogo|giorno»: in quel luogo il passante ha già parlato oggi
 /** Il lavoro offerto vicino a `qui` di cui un passante può sapere: { d, l } o null (una volta per luogo e giorno). */

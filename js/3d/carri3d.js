@@ -126,15 +126,18 @@ export const VIANDANTI = {
     fermoCavallo: 3.6, segue: 6, rallenta: 25 },   // il cavaliere vicino: si ferma e lo guarda (vale anche per i carri)
   // Chi s'incontra: [tipo, peso] per luogo
   tipi: {
-    borgo: [['contadino', 0.28], ['popolano', 0.17], ['popolana', 0.15], ['venditore', 0.15], ['pellegrino', 0.1], ['bambino', 0.15]],
-    villaggio: [['contadino', 0.38], ['popolana', 0.2], ['popolano', 0.12], ['bambino', 0.25], ['venditore', 0.05]],
-    campagna: [['pellegrino', 0.32], ['venditore', 0.25], ['contadino', 0.25], ['popolano', 0.18]],
+    // metà dei contadini sono contadine (decisione dell'utente, 21/12/2026)
+    borgo: [['contadino', 0.14], ['contadina', 0.14], ['popolano', 0.17], ['popolana', 0.15], ['venditore', 0.15], ['pellegrino', 0.1], ['bambino', 0.15]],
+    villaggio: [['contadino', 0.19], ['contadina', 0.19], ['popolana', 0.2], ['popolano', 0.12], ['bambino', 0.25], ['venditore', 0.05]],
+    campagna: [['pellegrino', 0.32], ['venditore', 0.25], ['contadino', 0.125], ['contadina', 0.125], ['popolano', 0.18]],
   },
 };
 CARRI.attesa = VIANDANTI.attesa;
 const PERSONE_VIA = {
-  contadino: { ruolo: 'popolano', attrezzo: 'zappa', vel: 1.25, n: 5, nome: 'Un contadino',
+  contadino: { ruolo: 'popolano', attrezzo: 'zappa', vel: 1.25, n: 3, nome: 'Un contadino',
     riga: '«La terra è dura quest\'anno, ma non mente.» Si rimette la zappa in spalla e tira dritto.' },
+  contadina: { ruolo: 'contadina', attrezzo: 'zappa', vel: 1.2, n: 3, nome: 'Una contadina', vesti: ['#6b6a3a', '#7a5a48', '#5a5a34', '#6a6a50'],
+    riga: '«Il grano non si semina da solo, signore.» Si rimette la zappa in spalla e tira dritto.' },
   pellegrino: { ruolo: 'popolano', attrezzo: 'pellegrino', vel: 1.15, n: 3, nome: 'Un pellegrino', vesti: ['#4a4038', '#5a5048', '#3e3a36'],
     riga: '«Vado al santuario, a piedi come si deve. Pregate per me, cavaliere, e io per voi.»' },
   venditore: { ruolo: 'popolano', attrezzo: 'gerla', vel: 1.05, n: 3, nome: 'Un venditore ambulante', vesti: ['#6a2c2a', '#2f4a6a', '#5a4a2a'],
@@ -335,6 +338,7 @@ export const BATTUTE = {
       '«{Il mio asino|La mia mula} {è più furbo di me|sa la strada da sola}: {se si ferma, c\'è un motivo|lo ascolto sempre}.»'],
   },
 };
+BATTUTE.colore.contadina = BATTUTE.colore.contadino;   // le stesse battute dei contadini
 
 // Per tipo: velocità in piano (m/s), semilarghezza (m), animali, ruote (raggio, interasse, carreggiata), lunghezze.
 /**
