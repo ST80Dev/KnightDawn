@@ -577,9 +577,28 @@ html, body {
 #carta.gioco .piede .dati { display: none; }
 
 /* Racconto tra la scelta e l'esito (interfaccia.js, racconta) */
-.carta-cronista .racconto { font: 21px/1.5 Fondamento, var(--kd-testo); color: #2b190a; text-align: center; margin: 4px 0 16px; min-height: 3em; }
-.carta-cronista .racconto span { opacity: 0; transition: opacity .5s; }
-.carta-cronista .racconto span.scritta { opacity: 1; }
+/* Racconto dei lavori (rallentato il 21/12/2026): vignetta in miniatura con la candela, ore canoniche, cronaca riga per
+   riga, esito col sigillo. */
+.carta-cronista .scena-lavoro { display: flex; justify-content: center; align-items: flex-end; gap: 10px; margin: 2px 0 8px; }
+.carta-cronista .vignetta { display: block; width: 360px; height: 200px; filter: drop-shadow(0 2px 3px rgba(60, 30, 10, .35)); }
+.carta-cronista .candela { display: block; width: 30px; height: 150px; }
+.carta-cronista .fiamma-candela path, .carta-cronista .vignetta .fiamma { animation: kd-fiamma 1.6s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes kd-fiamma { from { transform: scale(1, 1); } to { transform: scale(.85, 1.12); } }
+.carta-cronista .ore-canoniche { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 8px; margin: 0 0 10px;
+  font: 600 14px var(--kd-titolo); letter-spacing: .1em; text-transform: uppercase; color: rgba(62, 40, 16, .45); }
+.carta-cronista .ore-canoniche i { font-style: normal; color: rgba(62, 40, 16, .35); }
+.carta-cronista .ore-canoniche span { transition: color .4s; }
+.carta-cronista .ore-canoniche span.passata { color: rgba(62, 40, 16, .7); }
+.carta-cronista .ore-canoniche span.su { color: var(--kd-rubrica); }
+.carta-cronista .cronaca { margin: 4px 20px 12px; min-height: 2.6em; }
+.carta-cronista .cronaca p { margin: 0 0 4px; font: 20px/1.45 Fondamento, var(--kd-testo); color: #2b190a; text-align: center;
+  opacity: 0; transform: translateY(4px); transition: opacity .7s, transform .7s; }
+.carta-cronista .cronaca p.scritta { opacity: 1; transform: none; }
+.carta-cronista .esito { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 10px; margin: 0 30px 10px; }
+.carta-cronista .esito .registro { margin: 0; }
+.carta-cronista .sigillo { width: 50px; height: 50px; opacity: 0; transform: scale(1.8) rotate(-14deg); }
+.carta-cronista .esito.vista .sigillo { animation: kd-sigillo .45s cubic-bezier(.3, 1.4, .6, 1) forwards; }
+@keyframes kd-sigillo { to { opacity: 1; transform: scale(1) rotate(-8deg); } }
 .carta-cronista .ore-racconto { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; margin: 0 20px 16px;
   font: 600 15px var(--kd-titolo); letter-spacing: .08em; color: #4a2f14; }
 .carta-cronista .ore-racconto i { display: block; height: 4px; background: rgba(110, 70, 20, .25); border-radius: 2px; }

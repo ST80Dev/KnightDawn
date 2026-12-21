@@ -35,7 +35,7 @@ import { nomeCompleto } from '../mondo/nomi.js';
 import { descriviMeta } from '../mondo/indicazioni.js';
 import { NOMI_BIOMI, BIOMA } from '../mondo/carta.js';
 import { createCartaVista, CLASSI_ROCCA } from './cartaVista.js';
-import { mostraMenuAvvio, chiavePartita, creaCartaCronista, creaScrittoio, nomeCasuale, creaMeridiana, creaCombattimento, mostraMorte, segnoDiEdificio, impostaNomi } from './interfaccia.js';
+import { mostraMenuAvvio, chiavePartita, creaCartaCronista, creaScrittoio, nomeCasuale, creaMeridiana, creaCombattimento, mostraMorte, segnoDiEdificio, impostaNomi, famigliaLavoro, durataLavoro } from './interfaccia.js';
 import { creaAvvisi, SEZIONI, sezioneDi } from './avvisi.js';
 import { creaDiario } from './diario.js';
 import { creaMinimappa } from './minimappa.js';
@@ -1399,8 +1399,8 @@ function consiglioNotte() {
 // Quando una scelta fa passare almeno mezz'ora o cambia qualcosa (oro, Forza, Salute, Volontà, rango, zaino,
 // equipaggiamento, cavallo), la pergamena racconta prima dell'esito: frasi, ore che avanzano (la meridiana segue),
 // registro dei cambiamenti calcolato confrontando lo stato prima e dopo. Durata scelta nel menu d'avvio (preferenza
-// del browser `kd.racconto`: completo, che resta aperto fino a «Continua»; breve ~4 s, che si chiude da solo; spento). Gli effetti sono già applicati alla conferma.
-const RACCONTO = { completo: 8000, breve: 2800, spento: 0 };
+// del browser `kd.racconto`: completo, che resta aperto fino a «Continua»; breve, che si chiude da solo; spento). La durata
+// la danno le ore del lavoro (durataLavoro). Gli effetti sono già applicati alla conferma.
 const preferenzaRacconto = () => { try { return localStorage.getItem('kd.racconto') || 'completo'; } catch { return 'completo'; } };
 const meridiana = creaMeridiana(document.body);
 let oraForzata = null;                     // ora mostrata dalla meridiana durante il racconto (null: quella vera)
@@ -1431,13 +1431,20 @@ function registroDi(a, b) {
 }
 const _hh = (o) => `${Math.floor(o)}:${o % 1 >= 0.5 ? '30' : '00'}`;
 /** Racconta un'azione già avvenuta (ritorna false se non c'è nulla da raccontare o il racconto è spento). */
-async function raccontaAzione({ titolo, frasi, prima, dopo }) {
-  const durata = RACCONTO[preferenzaRacconto()] ?? RACCONTO.completo;
+// Rallentato il 21/12/2026 (decisione dell'utente): la vignetta del lavoro (famigliaLavoro: dalla famiglia data, dalle
+// parole, dall'edificio) e la durata secondo le ore del lavoro (durataLavoro); «breve» si chiude da solo dopo l'esito.
+async function raccontaAzione({ titolo, frasi, prima, dopo, famiglia = null, edificio = null, scelta = '', variante = null }) {
+  const pref = preferenzaRacconto();
   const registro = registroDi(prima, dopo), passi = dopo.t - prima.t;
   if (registro.length || passi >= 1 / 6 - 1e-6) annotaCronaca(`${titolo}${registro.length ? ': ' + registro.map((r) => r.testo).join(', ') : '.'}`);
-  if (!durata || (passi < 1 / 6 - 1e-6 && !registro.length)) return false;
+  if (pref === 'spento' || (passi < 1 / 6 - 1e-6 && !registro.length)) return false;
+  const oreLavoro = Math.max(0, passi * 24 / CALENDAR.PASSI_PER_GIORNO);
+  const durata = durataLavoro(oreLavoro);
   const ore = passi >= 1 / 6 - 1e-6 ? { da: `${prima.canonica} · ${_hh(prima.ora)}`, a: `${dopo.canonica} · ${_hh(dopo.ora)}` } : null;
-  await cartaCronista.racconta({ titolo, frasi, ore, registro, durata, chiudeDaSolo: durata < RACCONTO.completo,
+  const fam = famigliaLavoro({ famiglia, scelta, titolo, frasi, edificio, ore: oreLavoro });
+  await cartaCronista.racconta({ titolo, frasi, ore, registro, durata, chiudeDaSolo: pref === 'breve',
+    famiglia: fam, variante: variante ?? (fam === 'strada' && /sost|ripos/i.test(titolo) ? 'sosta' : null),
+    tempo: { da: prima.ora, ore: oreLavoro },
     alTempo: (f) => { oraForzata = (prima.ora + f * passi * 24 / CALENDAR.PASSI_PER_GIORNO) % 24; } });
   oraForzata = null;
   return true;
@@ -2853,7 +2860,7 @@ async function scegliOpzione(ev, o, luogo) {
   const ctx = Events._ctx(contestoEventi()), titolo = testoDi(ev.title, ctx);
   const frasi = frasiDi(o, ctx);
   if (!combattuto) {
-    await raccontaAzione({ titolo, frasi, prima, dopo: istantanea() });
+    await raccontaAzione({ titolo, frasi, prima, dopo: istantanea(), edificio: edificioAperto, scelta: testoDi(o.text, ctx) });
     if (!cartaCronista.aperta) { _sonnoCasuale = null; return; }
   }
   // «Indietro» torna alla carta della porta (lavori e servizi restano anche dopo l'investitura).
@@ -2918,7 +2925,7 @@ async function _scegliEventoCasuale(ev, o, titolo, dopo) {
   const ctx = Events._ctx(contestoEventi());
   const frasi = frasiDi(o, ctx);
   if (!combattuto) {
-    await raccontaAzione({ titolo, frasi, prima, dopo: istantanea() });
+    await raccontaAzione({ titolo, frasi, prima, dopo: istantanea(), scelta: testoDi(o.text, ctx) });
     if (!cartaCronista.aperta) return;
   }
   cartaCronista.mostra({ titolo, testo: testoDi(o.reply, ctx) ?? '', righe, opzioni: [{ testo: 'Continua', scegli: dopo }] });
@@ -3544,7 +3551,7 @@ async function _scegliTappa(ist, tid, s) {
   const reply = Incarichi.testo(s.reply ?? '', ist);
   const frasi = s.racconto ?? (reply ? reply.split(/(?<=[.!?…»])\s+/) : [Incarichi.testo(s.text, ist)]);
   if (!combattuto) {
-    await raccontaAzione({ titolo: def.titolo, frasi, prima, dopo: istantanea() });
+    await raccontaAzione({ titolo: def.titolo, frasi, prima, dopo: istantanea(), scelta: Incarichi.testo(s.text ?? '', ist) });
     if (!cartaCronista.aperta) return;
   }
   const chiuso = !Incarichi.attivi.includes(ist);

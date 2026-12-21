@@ -93,8 +93,8 @@ export function mostraMenuAvvio(opzioni) {
         }).join('')}${albo.some((v) => v.stimata) ? '<div class="nota">~ fama stimata dalla scala di prima (1–10)</div>' : ''}</div>` : ''}
       <div class="sezione impostazioni">
         <div class="riga"><label>Racconto delle azioni <select class="racconto-pref">
-          <option value="completo">completo (circa 11 secondi)</option>
-          <option value="breve">breve (circa 4 secondi)</option>
+          <option value="completo">completo (da 4 a 12 secondi, fino a «Continua»)</option>
+          <option value="breve">breve (da 4 a 12 secondi, poi si chiude da solo)</option>
           <option value="spento">spento</option>
         </select></label></div>
       </div>
@@ -670,6 +670,234 @@ function _ascoltaSchede() {
   document.addEventListener('mousedown', () => { _schedaNome.hidden = true; }, true);
 }
 
+// ─── Miniature (richiesta dell'utente, 21/12/2026): vignette dei lavori in stile miniatura di codice medievale ──────
+// Disegnate via codice in SVG: colori pieni (azzurro, vermiglio, ocra, verde), contorni d'inchiostro, cornice d'oro e
+// d'azzurro. Una vignetta per famiglia di lavori (FAMIGLIE_LAVORO); si disegna una volta, poi cambia solo la luce
+// (luceVignetta: cielo, velo della notte, sole o luna, bagliore di fuochi e candele), pochi attributi per fotogramma.
+export const FAMIGLIE_LAVORO = {
+  campi: 'Campi e greggi', stalla: 'Stalla', forgia: 'Forgia', taverna: 'Taverna e pasto', preghiera: 'Preghiera',
+  sonno: 'Sonno', guardia: 'Guardia', scrittura: 'Scrittura e lettere', cure: 'Cure', caccia: 'Caccia',
+  pesante: 'Lavori pesanti', strada: 'Strada e sosta',
+};
+// Parole che dicono la famiglia (nel titolo e nelle frasi del racconto), nell'ordine in cui si provano.
+const PAROLE_LAVORO = [
+  ['sonno', /\b(notte|dorm|letto|pagliericc|giacigli|sonno|riposi fino)/i],
+  ['forgia', /\b(forg|fabbr|incud|martell|mantic|ferr[oi] rovent|ferrar)/i],
+  ['stalla', /\b(stall|cavall|strigl|fien|scuder|letame|biada|zocc)/i],
+  ['cure', /\b(cur[ae]|medic|ferit|guarit|unguent|bend|malat|infermi)/i],
+  ['scrittura', /\b(scriv|scritt|letter[ae]|copi[ae]|pergamen|conti\b|inchiostr|legger|libr[oi]|registr)/i],
+  ['guardia', /\b(guardi|ronda|sentinell|mura\b|turno|vedett|scort)/i],
+  ['caccia', /\b(cacci|selvaggin|cerv|lepr|trappol|braccon|arco\b|frecc)/i],
+  ['campi', /\b(camp[oi]|miet|semin|arat|vendemm|raccolt|grano|ort[oi]\b|zapp|pecor|gregg|ovil|pascol|mulin|macin|vign)/i],
+  ['preghiera', /\b(preg|messa|veglia d'armi|altare|cappell|chiesa|salm|confess|pieve|benedi)/i],
+  ['taverna', /\b(tavern|oste\b|boccal|minestr|pasto|cena|mangi|cucin|tavol|vino|birra|piatt)/i],
+  ['pesante', /\b(legn[ae]|spacc|caric|scaric|pietr|sacc|trasport|scav|facchin|cava\b|botti|tronch)/i],
+  ['strada', /\b(strad|viaggi|cammin|sost[ae]|riposa|all'ombra)/i],
+];
+const FAMIGLIA_EDIFICIO = {
+  stalla: 'stalla', scuderia: 'stalla', fabbro: 'forgia', taverna: 'taverna', foresteria: 'taverna', ospizio: 'taverna', cucina: 'taverna',
+  cantina: 'taverna', refettorio: 'taverna', cappella: 'preghiera', chiesa: 'preghiera', monastero: 'preghiera', dormitorio: 'sonno',
+  capanna: 'sonno', biblioteca: 'scrittura', palazzetto: 'scrittura', palazzoMinore: 'scrittura', palazzo: 'scrittura', palazzoMaggiore: 'scrittura',
+  loggia: 'scrittura', loggiaGrande: 'scrittura', guaritore: 'cure', infermeria: 'cure', caserma: 'guardia', sentinella: 'guardia',
+  corpoGuardia: 'guardia', salaArmi: 'guardia', armeria: 'forgia', mercato: 'pesante', merciaio: 'pesante', mulino: 'campi',
+  canile: 'caccia', falconiera: 'caccia', colombaia: 'caccia', pozzo: 'pesante', cisterna: 'pesante',
+};
+/**
+ * La famiglia di un lavoro raccontato: `famiglia` se data; altrimenti le parole del sonno, poi le parole della scelta
+ * fatta (`scelta`: il testo dell'opzione), poi l'edificio, poi le altre parole (titolo prima delle frasi); senza indizi,
+ * una notte intera è sonno e il resto è strada.
+ */
+export function famigliaLavoro({ famiglia = null, scelta = '', titolo = '', frasi = [], edificio = null, ore = 0 } = {}) {
+  if (famiglia && FAMIGLIE_LAVORO[famiglia]) return famiglia;
+  const testi = [String(titolo), (frasi ?? []).join(' ')];
+  if ([scelta, ...testi].some((t) => PAROLE_LAVORO[0][1].test(t))) return 'sonno';
+  for (const [k, re] of PAROLE_LAVORO) if (re.test(scelta)) return k;   // la scelta fatta dice il lavoro meglio del luogo
+  if (edificio && FAMIGLIA_EDIFICIO[edificio]) return FAMIGLIA_EDIFICIO[edificio];
+  for (const t of testi) for (const [k, re] of PAROLE_LAVORO) if (re.test(t)) return k;
+  return ore >= 6 ? 'sonno' : 'strada';
+}
+/** Durata del racconto per un lavoro di `ore` ore (decisa dall'utente): 4 s fino a 1 h, 10 s a 3 h, al più 12 s. */
+export const durataLavoro = (ore) => (ore <= 1 ? 4000 : ore <= 3 ? 4000 + (ore - 1) * 3000 : Math.min(12000, 10000 + (ore - 3) * 400));
+
+// Colori della miniatura.
+const M = { inchiostro: '#2a1a0e', oro: '#c9a24a', azzurro: '#2c4f8a', vermiglio: '#b23a1e', ocra: '#c08a2e', verde: '#3d6b35',
+  verdeChiaro: '#6d8a3e', bruno: '#6b4426', legno: '#8a5a32', pietra: '#8e8676', pietraScura: '#5a5048', carne: '#e7c39a', bianco: '#efe4c8',
+  paglia: '#d9b45a', fuoco: '#e8692a', fiamma: '#f6cf3a', notte: '#0b1430' };
+const _f = (v) => (+v).toFixed(1);
+// Una figura (stile miniatura: testa tonda, veste a campana, contorno d'inchiostro). Pose: piedi, chino, ginocchio, seduto, disteso.
+function figuraMin(x, y, s = 1, { veste = M.vermiglio, posa = 'piedi', braccio = null } = {}) {
+  const k = (v) => _f(v * s);
+  const st = `stroke="${M.inchiostro}" stroke-width="1.4" stroke-linejoin="round"`;
+  if (posa === 'disteso') {
+    return `<g transform="translate(${_f(x)} ${_f(y)})"><path d="M0 0 h${k(46)} q${k(6)} 0 ${k(6)} -${k(6)} h-${k(52)} z" fill="${veste}" ${st}/>`
+      + `<circle cx="${k(-6)}" cy="${k(-6)}" r="${k(6)}" fill="${M.carne}" ${st}/></g>`;
+  }
+  const alto = posa === 'ginocchio' ? 22 : posa === 'seduto' ? 20 : 30, chino = posa === 'chino' ? 9 : 0;
+  const corpo = posa === 'ginocchio'
+    ? `M${k(-8)} 0 L${k(-6)} -${k(alto)} L${k(6)} -${k(alto)} L${k(10)} -${k(8)} L${k(18)} 0 Z`
+    : posa === 'seduto' ? `M${k(-7)} 0 L${k(-6)} -${k(alto)} L${k(6)} -${k(alto)} L${k(8)} -${k(6)} L${k(18)} -${k(6)} L${k(18)} 0 Z`
+    : `M${k(-9)} 0 L${k(-6 + chino)} -${k(alto)} L${k(6 + chino)} -${k(alto)} L${k(9)} 0 Z`;
+  const tx = chino * 1.3, ty = alto + 7;
+  const br = braccio ? `<path d="${braccio(k, tx)}" fill="none" stroke="${M.inchiostro}" stroke-width="${_f(1.8 * s)}" stroke-linecap="round"/>` : '';
+  return `<g transform="translate(${_f(x)} ${_f(y)})"><path d="${corpo}" fill="${veste}" ${st}/>`
+    + `<circle cx="${k(tx)}" cy="-${k(ty)}" r="${k(6.5)}" fill="${M.carne}" ${st}/>${br}</g>`;
+}
+const finestra = (x, y, w, h, cielo) => `<path d="M${x} ${y + h} V${y + w / 2} A${w / 2} ${w / 2} 0 0 1 ${x + w} ${y + w / 2} V${y + h} Z" fill="url(#${cielo})" stroke="${M.inchiostro}" stroke-width="1.6"/>`
+  + `<path d="M${x + w / 2} ${y + 4} V${y + h} M${x} ${y + h * 0.62} H${x + w}" stroke="${M.inchiostro}" stroke-width="1.2"/>`;
+const fiammella = (x, y, s = 1) => `<path class="fiamma" d="M${_f(x)} ${_f(y)} q${_f(-4 * s)} ${_f(-6 * s)} 0 ${_f(-13 * s)} q${_f(4 * s)} ${_f(7 * s)} 0 ${_f(13 * s)} z" fill="${M.fiamma}" stroke="${M.fuoco}" stroke-width="1"/>`;
+const albero = (x, y, s = 1) => `<rect x="${_f(x - 3 * s)}" y="${_f(y - 26 * s)}" width="${_f(6 * s)}" height="${_f(26 * s)}" fill="${M.bruno}" stroke="${M.inchiostro}" stroke-width="1.2"/>`
+  + `<circle cx="${_f(x)}" cy="${_f(y - 36 * s)}" r="${_f(16 * s)}" fill="${M.verde}" stroke="${M.inchiostro}" stroke-width="1.4"/>`
+  + `<circle cx="${_f(x - 7 * s)}" cy="${_f(y - 40 * s)}" r="${_f(5 * s)}" fill="${M.verdeChiaro}"/>`;
+// Le scene: ciascuna ritorna { esterno (il cielo pieno o solo dalla finestra), svg, bagliore: [[x, y, r]] (fuochi e candele) }.
+const SCENE = {
+  campi: (c) => ({ esterno: true, svg: `<path d="M8 128 Q70 104 140 120 T352 112 V150 H8 Z" fill="${M.verdeChiaro}" stroke="${M.inchiostro}" stroke-width="1.2"/>`
+    + `<rect x="8" y="140" width="344" height="52" fill="${M.ocra}"/>`
+    + [0, 1, 2, 3, 4].map((i) => `<path d="M8 ${150 + i * 9} Q180 ${144 + i * 9} 352 ${150 + i * 9}" stroke="${M.bruno}" stroke-width="1.2" fill="none"/>`).join('')
+    + [60, 92, 270, 300].map((x) => `<path d="M${x} 150 L${x + 8} 122 L${x + 16} 150 Z" fill="${M.paglia}" stroke="${M.inchiostro}" stroke-width="1.2"/><path d="M${x + 3} 136 H${x + 13}" stroke="${M.bruno}" stroke-width="2"/>`).join('')
+    + figuraMin(190, 168, 1.25, { veste: M.azzurro, posa: 'chino', braccio: (k) => `M${k(10)} -${k(20)} q${k(14)} ${k(6)} ${k(14)} ${k(16)} q${k(-6)} ${k(-2)} ${k(-10)} ${k(4)}` }) }),
+  stalla: (c) => ({ esterno: true, svg: `<rect x="8" y="150" width="344" height="42" fill="${M.paglia}"/>`
+    + `<path d="M20 150 V84 L80 58 L140 84 V150 Z" fill="${M.legno}" stroke="${M.inchiostro}" stroke-width="1.6"/><path d="M56 150 V104 H104 V150" fill="${M.bruno}" stroke="${M.inchiostro}" stroke-width="1.4"/>`
+    + [94, 106, 118, 130].map((y) => `<path d="M20 ${y} H56 M104 ${y} H140" stroke="${M.bruno}" stroke-width="1"/>`).join('')
+    + `<g stroke="${M.inchiostro}" stroke-width="1.6" stroke-linejoin="round"><path d="M188 150 V128 M196 150 V130 M250 150 V128 M258 150 V130" stroke-width="4" stroke-linecap="round"/>`
+    + `<ellipse cx="222" cy="118" rx="40" ry="15" fill="${M.bianco}"/><path d="M248 110 L258 82 L270 82 L266 120 Z" fill="${M.bianco}"/>`
+    + `<path d="M256 84 L284 94 L282 104 L262 98 Z" fill="${M.bianco}"/><path d="M260 82 l2 -8 l5 7" fill="${M.bianco}"/><path d="M182 112 q-12 10 -8 26" fill="none" stroke-width="3"/>`
+    + `<path d="M256 84 q-4 14 -8 24" fill="none" stroke="${M.bruno}" stroke-width="3"/></g>`
+    + figuraMin(312, 168, 1.2, { veste: M.vermiglio, braccio: (k) => `M${k(-4)} -${k(22)} l${k(-14)} ${k(-4)}` }) }),
+  forgia: (c) => ({ esterno: false, bagliore: [[92, 128, 70]], svg: `<rect x="8" y="8" width="344" height="184" fill="${M.pietraScura}"/>`
+    + finestra(250, 26, 52, 70, c) + `<rect x="8" y="160" width="344" height="32" fill="${M.bruno}"/>`
+    + `<path d="M40 160 V100 H146 V160 Z" fill="${M.pietra}" stroke="${M.inchiostro}" stroke-width="1.6"/><path d="M54 130 H132 V160 H54 Z" fill="${M.inchiostro}"/>`
+    + `<path d="M64 158 q8 -26 16 -8 q6 -22 14 -2 q8 -18 14 4 q6 -12 12 6 Z" fill="${M.fuoco}"/><path d="M76 158 q6 -16 12 -2 q6 -12 12 2 Z" fill="${M.fiamma}"/>`
+    + `<path d="M168 160 l6 -18 h-14 v-10 h52 q-4 10 -16 10 h-6 l6 18 Z" fill="${M.inchiostro}"/>`
+    + figuraMin(236, 172, 1.3, { veste: M.bruno, braccio: (k) => `M${k(-4)} -${k(24)} l${k(-12)} ${k(-16)} m${k(-4)} ${k(-4)} l${k(-8)} ${k(6)} l${k(5)} ${k(5)} z` }) }),
+  taverna: (c) => ({ esterno: false, bagliore: [[300, 140, 60], [150, 112, 26]], svg: `<rect x="8" y="8" width="344" height="184" fill="${M.legno}"/>`
+    + [40, 80, 120].map((y) => `<path d="M8 ${y} H352" stroke="${M.bruno}" stroke-width="1"/>`).join('') + finestra(40, 24, 50, 66, c)
+    + `<rect x="8" y="160" width="344" height="32" fill="${M.bruno}"/>`
+    + `<path d="M270 160 V108 H340 V160 Z" fill="${M.pietra}" stroke="${M.inchiostro}" stroke-width="1.6"/><path d="M282 160 q8 -24 16 -6 q6 -18 14 -2 q6 -14 14 8 Z" fill="${M.fuoco}"/>`
+    + `<rect x="96" y="128" width="130" height="8" fill="${M.bruno}" stroke="${M.inchiostro}" stroke-width="1.4"/><path d="M106 136 V160 M216 136 V160" stroke="${M.inchiostro}" stroke-width="4"/>`
+    + `<path d="M120 128 q12 10 24 0 Z" fill="${M.bianco}" stroke="${M.inchiostro}" stroke-width="1.2"/><rect x="168" y="114" width="12" height="14" fill="${M.ocra}" stroke="${M.inchiostro}" stroke-width="1.2"/>`
+    + `<ellipse cx="200" cy="125" rx="12" ry="4" fill="${M.paglia}" stroke="${M.inchiostro}" stroke-width="1"/>` + fiammella(150, 126, 0.8)
+    + figuraMin(238, 160, 1.2, { veste: M.azzurro, posa: 'seduto' }) }),
+  preghiera: (c) => ({ esterno: false, bagliore: [[160, 104, 34], [216, 104, 34]], svg: `<rect x="8" y="8" width="344" height="184" fill="${M.pietra}"/>`
+    + finestra(40, 24, 34, 80, c) + finestra(286, 24, 34, 80, c) + `<rect x="8" y="160" width="344" height="32" fill="${M.pietraScura}"/>`
+    + `<rect x="150" y="116" width="76" height="44" fill="${M.bianco}" stroke="${M.inchiostro}" stroke-width="1.6"/><path d="M150 124 H226" stroke="${M.vermiglio}" stroke-width="4"/>`
+    + `<path d="M188 74 V112 M176 86 H200" stroke="${M.oro}" stroke-width="5" stroke-linecap="round"/>`
+    + `<rect x="157" y="104" width="6" height="12" fill="${M.bianco}" stroke="${M.inchiostro}"/><rect x="213" y="104" width="6" height="12" fill="${M.bianco}" stroke="${M.inchiostro}"/>`
+    + fiammella(160, 104, 0.6) + fiammella(216, 104, 0.6) + figuraMin(110, 176, 1.25, { veste: M.vermiglio, posa: 'ginocchio', braccio: (k, tx) => `M${k(tx + 4)} -${k(16)} l${k(8)} ${k(-6)}` }) }),
+  sonno: (c) => ({ esterno: false, bagliore: [[260, 118, 22]], svg: `<rect x="8" y="8" width="344" height="184" fill="${M.legno}"/>`
+    + finestra(150, 22, 56, 70, c) + `<rect x="8" y="160" width="344" height="32" fill="${M.bruno}"/>`
+    + `<rect x="60" y="138" width="150" height="16" fill="${M.paglia}" stroke="${M.inchiostro}" stroke-width="1.4"/><path d="M60 154 V164 M210 154 V164" stroke="${M.inchiostro}" stroke-width="4"/>`
+    + figuraMin(84, 138, 1.25, { veste: M.azzurro, posa: 'disteso' }) + `<path d="M96 138 q50 -14 112 0 Z" fill="${M.vermiglio}" stroke="${M.inchiostro}" stroke-width="1.2"/>`
+    + `<rect x="252" y="118" width="16" height="10" fill="${M.bianco}" stroke="${M.inchiostro}"/><path d="M246 128 H274" stroke="${M.inchiostro}" stroke-width="3"/>` + fiammella(260, 118, 0.6) }),
+  guardia: (c) => ({ esterno: true, bagliore: [[110, 78, 40]], svg: `<rect x="8" y="150" width="344" height="42" fill="${M.verdeChiaro}"/>`
+    + `<path d="M8 150 V96 ${[0, 1, 2, 3, 4, 5].map((i) => `H${30 + i * 36} V84 H${48 + i * 36} V96`).join(' ')} H230 V150 Z" fill="${M.pietra}" stroke="${M.inchiostro}" stroke-width="1.6"/>`
+    + `<path d="M230 150 V60 H252 V50 H266 V60 H280 V50 H294 V60 H300 V150 Z" fill="${M.pietra}" stroke="${M.inchiostro}" stroke-width="1.6"/><path d="M258 90 v14" stroke="${M.inchiostro}" stroke-width="5"/>`
+    + `<path d="M110 92 V80" stroke="${M.bruno}" stroke-width="4"/>` + fiammella(110, 80, 1)
+    + figuraMin(170, 96, 1.2, { veste: M.azzurro, braccio: (k) => `M${k(8)} -${k(18)} l${k(4)} 0 M${k(12)} ${k(4)} V-${k(50)} l${k(-4)} ${k(8)} m${k(4)} ${k(-8)} l${k(4)} ${k(8)}` }) }),
+  scrittura: (c) => ({ esterno: false, bagliore: [[120, 108, 34]], svg: `<rect x="8" y="8" width="344" height="184" fill="${M.pietra}"/>`
+    + finestra(262, 24, 52, 70, c) + `<rect x="8" y="160" width="344" height="32" fill="${M.bruno}"/>`
+    + `<path d="M140 160 V128 M220 160 V128" stroke="${M.inchiostro}" stroke-width="5"/><path d="M128 128 L232 116 V124 L128 136 Z" fill="${M.legno}" stroke="${M.inchiostro}" stroke-width="1.4"/>`
+    + `<path d="M150 124 L206 118 L204 108 L150 114 Z" fill="${M.bianco}" stroke="${M.inchiostro}" stroke-width="1.2"/>`
+    + [0, 1, 2].map((i) => `<path d="M156 ${117 - i * 2.5} L198 ${112 - i * 2.5}" stroke="${M.inchiostro}" stroke-width=".7"/>`).join('')
+    + `<rect x="112" y="108" width="14" height="10" fill="${M.bianco}" stroke="${M.inchiostro}"/><path d="M106 118 H132" stroke="${M.inchiostro}" stroke-width="3"/>` + fiammella(119, 108, 0.6)
+    + figuraMin(248, 160, 1.2, { veste: M.vermiglio, posa: 'seduto', braccio: (k) => `M${k(-2)} -${k(16)} l${k(-26)} ${k(-8)} l${k(-4)} ${k(-12)}` }) }),
+  cure: (c) => ({ esterno: false, bagliore: [[300, 112, 26]], svg: `<rect x="8" y="8" width="344" height="184" fill="${M.legno}"/>`
+    + finestra(40, 22, 50, 66, c) + `<rect x="8" y="160" width="344" height="32" fill="${M.bruno}"/>`
+    + [140, 170, 200].map((x) => `<path d="M${x} 20 v14" stroke="${M.inchiostro}"/><path d="M${x - 6} 34 q6 14 12 0 Z" fill="${M.verde}" stroke="${M.inchiostro}" stroke-width="1"/>`).join('')
+    + `<rect x="110" y="142" width="140" height="12" fill="${M.paglia}" stroke="${M.inchiostro}" stroke-width="1.4"/>` + figuraMin(132, 142, 1.2, { veste: M.bianco, posa: 'disteso' })
+    + figuraMin(272, 172, 1.2, { veste: M.verde, posa: 'ginocchio', braccio: (k) => `M${k(-2)} -${k(16)} l${k(-12)} ${k(2)}` })
+    + `<path d="M248 150 q6 8 12 0 Z" fill="${M.bianco}" stroke="${M.inchiostro}"/><rect x="292" y="112" width="14" height="10" fill="${M.bianco}" stroke="${M.inchiostro}"/>` + fiammella(299, 112, 0.6) }),
+  caccia: (c) => ({ esterno: true, svg: `<rect x="8" y="148" width="344" height="44" fill="${M.verde}"/>`
+    + [40, 96, 300, 336].map((x, i) => albero(x, 150 + (i % 2) * 6, 1.1 + (i % 2) * 0.2)).join('')
+    + `<g stroke="${M.inchiostro}" stroke-width="1.4" stroke-linejoin="round"><path d="M226 152 V132 M234 152 V134 M262 152 V132 M270 152 V134" stroke-width="3.5" stroke-linecap="round"/>`
+    + `<ellipse cx="248" cy="124" rx="28" ry="11" fill="${M.ocra}"/><path d="M270 120 L282 100 L292 104 L284 114 Z" fill="${M.ocra}"/>`
+    + `<path d="M284 100 l-4 -14 m2 8 l-8 -4 M288 100 l6 -12 m-3 6 l8 -2" fill="none" stroke-width="1.8"/></g>`
+    + figuraMin(150, 170, 1.25, { veste: M.verdeChiaro, braccio: (k) => `M${k(6)} -${k(26)} q${k(14)} ${k(-14)} 0 ${k(-26)} M${k(6)} -${k(26)} q${k(14)} ${k(14)} 0 ${k(26)} M${k(6)} -${k(52)} V0` }) }),
+  pesante: (c) => ({ esterno: true, svg: `<rect x="8" y="150" width="344" height="42" fill="${M.ocra}"/>`
+    + `<path d="M40 150 l10 -22 h34 l12 22 Z M58 128 l8 -18 h22 l8 18 Z" fill="${M.pietra}" stroke="${M.inchiostro}" stroke-width="1.6"/>`
+    + `<rect x="236" y="116" width="96" height="22" fill="${M.legno}" stroke="${M.inchiostro}" stroke-width="1.6"/><circle cx="256" cy="146" r="14" fill="none" stroke="${M.inchiostro}" stroke-width="4"/>`
+    + `<circle cx="312" cy="146" r="14" fill="none" stroke="${M.inchiostro}" stroke-width="4"/><path d="M256 132 V160 M242 146 H270 M312 132 V160 M298 146 H326" stroke="${M.inchiostro}" stroke-width="1.6"/>`
+    + figuraMin(170, 170, 1.3, { veste: M.vermiglio, posa: 'chino' }) + `<ellipse cx="178" cy="122" rx="18" ry="10" fill="${M.paglia}" stroke="${M.inchiostro}" stroke-width="1.4"/>` }),
+  strada: (c, variante) => ({ esterno: true, svg: `<path d="M8 122 Q90 96 180 116 T352 104 V150 H8 Z" fill="${M.verdeChiaro}" stroke="${M.inchiostro}" stroke-width="1.2"/>`
+    + `<path d="M276 106 v-16 h6 v-6 h6 v6 h6 v-10 h8 v10 h6 v16 Z" fill="${M.pietra}" stroke="${M.inchiostro}" stroke-width="1.2"/>`
+    + `<rect x="8" y="140" width="344" height="52" fill="${M.verde}"/><path d="M120 192 Q170 160 240 142 T340 132" stroke="${M.paglia}" stroke-width="20" fill="none"/>`
+    + albero(52, 152, 1) + figuraMin(160, 172, 1.25, { veste: M.azzurro, posa: variante === 'sosta' ? 'seduto' : 'piedi', braccio: (k) => `M${k(8)} -${k(20)} l${k(6)} ${k(-4)} M${k(16)} ${k(2)} V-${k(44)}` }) }),
+};
+// Luce dell'ora: [ora, cielo alto, cielo basso, velo della notte (0–1)].
+const LUCE = [[0, '#0d1530', '#1d2648', 0.62], [4.5, '#141c3c', '#2a2a4c', 0.55], [6, '#e9a07a', '#f3d7a0', 0.16], [8, '#8fb6dc', '#dde9ee', 0],
+  [12, '#6fa0d8', '#cfe2ee', 0], [16.5, '#86aed6', '#e6e6d8', 0], [18.5, '#d9774a', '#f2c27a', 0.14], [20, '#4a3a6a', '#b8705a', 0.34],
+  [21.5, '#121a3a', '#2a2a50', 0.56], [24, '#0d1530', '#1d2648', 0.62]];
+const _rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const _mix = (a, b, t) => `rgb(${_rgb(a).map((v, i) => Math.round(v + (_rgb(b)[i] - v) * t)).join(',')})`;
+function luceDi(ora) {
+  const o = ((ora % 24) + 24) % 24;
+  let i = 0;
+  while (i < LUCE.length - 2 && LUCE[i + 1][0] <= o) i++;
+  const [o0, a0, b0, v0] = LUCE[i], [o1, a1, b1, v1] = LUCE[i + 1], t = (o - o0) / Math.max(1e-6, o1 - o0);
+  return { alto: _mix(a0, a1, t), basso: _mix(b0, b1, t), velo: v0 + (v1 - v0) * t, giorno: o >= 6 && o < 19.5, o };
+}
+let _vignette = 0;
+/**
+ * Una vignetta animabile: { svg (stringa), luce(el, ora) } — luce() aggiorna solo cielo, velo, astro e bagliori.
+ * `famiglia`: una di FAMIGLIE_LAVORO; `variante`: 'sosta' (strada, la figura seduta).
+ */
+export function vignettaLavoro(famiglia, variante = null) {
+  const id = `vg${++_vignette}`, cielo = `${id}-c`;
+  const scena = (SCENE[famiglia] ?? SCENE.strada)(cielo, variante);
+  const W = 360, H = 200;
+  const bagliori = (scena.bagliore ?? []).map(([x, y, r], i) => `<circle class="bagliore" cx="${x}" cy="${y}" r="${r}" fill="url(#${id}-b)" data-i="${i}"/>`).join('');
+  const svg = `<svg class="vignetta" viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs>
+      <linearGradient id="${cielo}" x1="0" y1="0" x2="0" y2="1"><stop class="c-alto" offset="0"/><stop class="c-basso" offset="1"/></linearGradient>
+      <radialGradient id="${id}-b"><stop offset="0" stop-color="#ffcf6a" stop-opacity=".75"/><stop offset="1" stop-color="#ffcf6a" stop-opacity="0"/></radialGradient>
+      <clipPath id="${id}-k"><rect x="8" y="8" width="${W - 16}" height="${H - 16}"/></clipPath></defs>
+    <g clip-path="url(#${id}-k)">
+      ${scena.esterno ? `<rect x="8" y="8" width="${W - 16}" height="${H - 16}" fill="url(#${cielo})"/><circle class="astro" r="11" stroke="${M.inchiostro}" stroke-width="1.2"/>` : ''}
+      ${scena.svg}
+      <rect class="velo" x="8" y="8" width="${W - 16}" height="${H - 16}" fill="${M.notte}"/>
+      ${bagliori}
+    </g>
+    <rect x="5" y="5" width="${W - 10}" height="${H - 10}" fill="none" stroke="${M.oro}" stroke-width="5"/>
+    <rect x="9.5" y="9.5" width="${W - 19}" height="${H - 19}" fill="none" stroke="${M.azzurro}" stroke-width="2"/>
+    ${[[5, 5], [W - 5, 5], [5, H - 5], [W - 5, H - 5]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="6" fill="${M.vermiglio}" stroke="${M.oro}" stroke-width="2"/>`).join('')}
+  </svg>`;
+  return {
+    svg, famiglia: SCENE[famiglia] ? famiglia : 'strada',
+    /** La luce di `ora` (0–24): pochi attributi, nessun ridisegno della scena. */
+    luce(el, ora) {
+      const L = luceDi(ora), q = (s) => el.querySelector(s);
+      q('.c-alto')?.setAttribute('stop-color', L.alto);
+      q('.c-basso')?.setAttribute('stop-color', L.basso);
+      q('.velo')?.setAttribute('opacity', _f(L.velo * (scena.esterno ? 1 : 0.85)));
+      el.querySelectorAll('.bagliore').forEach((b) => b.setAttribute('opacity', _f(0.35 + L.velo * 1.1)));
+      const a = q('.astro');
+      if (a) {
+        // Il sole va da sinistra a destra fra le 6 e le 19,5; la luna di notte, più bassa.
+        const t = L.giorno ? (L.o - 6) / 13.5 : (((L.o - 19.5) + 24) % 24) / 10.5;
+        a.setAttribute('cx', _f(30 + t * 300));
+        a.setAttribute('cy', _f(L.giorno ? 70 - Math.sin(t * Math.PI) * 44 : 56 - Math.sin(t * Math.PI) * 22));
+        a.setAttribute('fill', L.giorno ? M.fiamma : M.bianco);
+      }
+    },
+  };
+}
+/** Candela che si consuma (0 → intera, 1 → consumata), con le tacche delle ore. */
+export function candelaSvg() {
+  return `<svg class="candela" viewBox="0 0 40 200" aria-hidden="true">
+    <rect class="cera" x="13" y="40" width="14" height="140" fill="${M.bianco}" stroke="${M.inchiostro}" stroke-width="1.4"/>
+    ${[0, 1, 2, 3, 4, 5, 6].map((i) => `<path d="M13 ${60 + i * 20} h4" stroke="${M.vermiglio}" stroke-width="1.4"/>`).join('')}
+    <g class="fiamma-candela"><path d="M20 38 q-6 -10 0 -22 q6 12 0 22 z" fill="${M.fiamma}" stroke="${M.fuoco}" stroke-width="1"/></g>
+    <path d="M6 180 H34 L30 190 H10 Z" fill="${M.oro}" stroke="${M.inchiostro}" stroke-width="1.4"/></svg>`;
+}
+/** La candela al punto `f` (0–1): la cera si abbassa, la fiamma la segue. */
+export function consumaCandela(el, f) {
+  const c = el.querySelector('.cera'), fi = el.querySelector('.fiamma-candela');
+  const alto = 140 * (1 - 0.85 * Math.min(1, Math.max(0, f)));
+  if (c) { c.setAttribute('y', _f(180 - alto)); c.setAttribute('height', _f(alto)); }
+  if (fi) fi.setAttribute('transform', `translate(0 ${_f(140 - alto)})`);
+}
+/** Il sigillo di ceralacca che marca l'esito. */
+export const SIGILLO = `<svg class="sigillo" viewBox="0 0 60 60" aria-hidden="true"><path d="M30 3 C42 2 46 9 52 12 C58 20 57 26 57 32 C58 42 52 47 46 52 C39 58 33 57 27 57 C17 58 11 52 7 45 C2 37 3 29 4 23 C6 14 13 8 20 5 C24 3 27 3 30 3 Z" fill="#9a1d10" stroke="#5a0e06" stroke-width="1.5"/>`
+  + `<circle cx="30" cy="30" r="16" fill="none" stroke="#d65a3a" stroke-width="2"/><path d="M30 18 V42 M20 28 H40" stroke="#f0b090" stroke-width="3" stroke-linecap="round"/></svg>`;
+
 /**
  * Carta del cronista (G1, passo 2): pergamena in una cornice intagliata, al centro dello schermo sopra la scena ferma.
  * Mostra un titolo, un testo (con iniziale miniata), righe di cronaca (esito) e una lista di pulsanti tematici; un
@@ -764,18 +992,21 @@ export function creaCartaCronista(opzioni = {}) {
     return obbligata;
   }
 
-  // ─── Racconto (richiesta dell'utente, novembre 2026): tra una scelta che fa passare ore o cambia qualcosa e il suo
-  // esito, la pergamena racconta. Le frasi si scrivono parola per parola (scrittura a mano), poi le ore avanzano
-  // («Prima → Terza», con `alTempo(f)` che muove la meridiana), poi il registro dei cambiamenti riga per riga; resta
-  // fermo per leggere finché non si preme «Continua» (richiesta dell'utente, 28/11/2026: chiudersi da solo dopo ~11 s non
-  // lasciava il tempo di leggere; solo con `chiudeDaSolo` sparisce dopo la sosta). Un clic (o Spazio, Invio) completa
-  // l'animazione; il secondo va avanti.
-  // Gli effetti sono già applicati: è solo il modo di mostrarli.
+  // ─── Racconto (richiesta dell'utente, novembre 2026; rallentato il 21/12/2026): tra una scelta che fa passare ore o
+  // cambia qualcosa e il suo esito, la pergamena racconta. In cima la vignetta del lavoro (miniatura per famiglia) con la
+  // candela che si consuma; la luce della vignetta segue l'ora che passa e le ore canoniche scorrono una a una col loro
+  // nome; il testo compare riga per riga, come una cronaca; l'esito (il registro dei cambiamenti) solo alla fine, marcato
+  // dal sigillo. Durata secondo le ore del lavoro (durataLavoro: 4 s fino a 1 h, 10 s a 3 h, al più 12 s). I primi 2 s
+  // non si saltano; poi un clic (o Spazio, Invio) completa e il secondo va avanti. Resta fermo finché non si preme
+  // «Continua» (solo con `chiudeDaSolo` sparisce dopo una breve sosta). Gli effetti sono già applicati.
   let avanzaRacconto = null;
+  const NON_SALTARE = 2000;                  // ms dall'inizio in cui il racconto non si salta (deciso dall'utente)
   /**
    * @param {{ titolo: string, frasi: string[], ore?: { da: string, a: string }, registro: { testo: string, segno?: 'piu'|'meno' }[],
+   *   famiglia?: string, variante?: string, tempo?: { da: number, ore: number },
    *   durata?: number, chiudeDaSolo?: boolean, alTempo?: (f: number) => void }} r
-   *   durata: ms dell'animazione; chiudeDaSolo: dopo una sosta del 40 % si chiude senza «Continua»
+   *   famiglia: la vignetta (FAMIGLIE_LAVORO); tempo: ora d'inizio (0–24) e ore trascorse, per la luce e le ore canoniche;
+   *   durata: ms dell'animazione; chiudeDaSolo: dopo una breve sosta si chiude senza «Continua»
    * @returns {Promise<void>}
    */
   function racconta(r) {
@@ -793,27 +1024,42 @@ export function creaCartaCronista(opzioni = {}) {
       }
       el.classList.remove('larga');
       scelte = [];
-      const parole = r.frasi.join(' ').split(/\s+/).filter(Boolean);
+      const da = r.tempo?.da ?? 12, oreLavoro = Math.max(0, r.tempo?.ore ?? 0), passa = oreLavoro > 0.05;
+      const vig = vignettaLavoro(r.famiglia ?? 'strada', r.variante);
+      // Le ore canoniche toccate dal lavoro, in ordine (al più otto: un giorno intero).
+      const canoniche = [{ nome: ORE_CANONICHE_DI(da), da: 0 }];
+      for (let b = Math.floor((da - 6) / 3) * 3 + 9; b - da <= oreLavoro && canoniche.length < 8; b += 3) canoniche.push({ nome: ORE_CANONICHE_DI(b % 24), da: (b - da) / Math.max(oreLavoro, 1e-6) });
       contenuto.innerHTML = `<div class="titolo">${_esc(r.titolo)}</div><div class="fregio"></div>`
-        + `<div class="racconto senza-nomi">${parole.map((p) => `<span>${_esc(p)}</span>`).join(' ')}</div>`
+        + `<div class="scena-lavoro"><div class="vignetta-box">${vig.svg}</div>${passa ? `<div class="candela-box">${candelaSvg()}</div>` : ''}</div>`
+        + (passa ? `<div class="ore-canoniche">${canoniche.map((c) => `<span>${_esc(c.nome)}</span>`).join('<i>·</i>')}</div>` : '')
         + (r.ore ? `<div class="ore-racconto"><span>${_esc(r.ore.da)}</span><i><b></b></i><span>${_esc(r.ore.a)}</span></div>` : '')
-        + `<div class="registro">${r.registro.map((v) => `<div class="${v.segno ?? ''}">${_esc(v.testo)}</div>`).join('')}</div>`
+        + `<div class="cronaca">${r.frasi.filter(Boolean).map((p) => `<p>${_esc(p)}</p>`).join('')}</div>`
+        + `<div class="esito">${SIGILLO}<div class="registro">${r.registro.map((v) => `<div class="${v.segno ?? ''}">${_esc(v.testo)}</div>`).join('')}</div></div>`
         + (r.chiudeDaSolo ? '<div class="avanti">clic, Spazio o Invio per continuare</div>'
           : '<div class="avanti"><button type="button" class="continua">Continua</button><span>o Spazio, Invio</span></div>');
       annotaNomi(contenuto);
       if (nuova) opzioni.onApri?.();
       const durata = Math.max(600, r.durata ?? 8000);
-      // Tempi: parole nel primo 45 %, ore dal 35 al 70 %, registro dal 60 al 100 %; poi sosta.
-      const sp = [...contenuto.querySelectorAll('.racconto span')], righe = [...contenuto.querySelectorAll('.registro div')];
+      // Tempi: le ore passano nell'80 % (luce, candela, ore canoniche), le righe nel 75 %, l'esito dall'85 %; poi sosta.
+      const vEl = contenuto.querySelector('.vignetta'), cEl = contenuto.querySelector('.candela');
+      const ore = [...contenuto.querySelectorAll('.ore-canoniche span')], righe = [...contenuto.querySelectorAll('.cronaca p')];
+      const registro = [...contenuto.querySelectorAll('.registro div')], esito = contenuto.querySelector('.esito');
       const barra = contenuto.querySelector('.ore-racconto b');
-      const t0 = performance.now(), sosta = durata * 0.4;
-      let finito = false, raf = 0, timer = 0;
+      const t0 = performance.now(), sosta = 1600;
+      let finito = false, raf = 0, timer = 0, ultimaLuce = -1;
       const passo = (f) => {
-        sp.forEach((s, i) => s.classList.toggle('scritta', f >= (i / Math.max(1, sp.length)) * 0.45));
-        const ft = Math.min(1, Math.max(0, (f - 0.35) / 0.35));
+        const ft = Math.min(1, f / 0.8), ora = da + ft * oreLavoro;
+        const q = Math.round(ora * 12) / 12;                 // la luce cambia a passi di 5 minuti di gioco
+        if (q !== ultimaLuce) { ultimaLuce = q; vig.luce(vEl, q); }
+        if (cEl) consumaCandela(cEl, ft);
         if (barra) barra.style.width = `${ft * 100}%`;
         r.alTempo?.(ft);
-        righe.forEach((d, i) => d.classList.toggle('vista', f >= 0.6 + (i / Math.max(1, righe.length)) * 0.4));
+        let su = 0;
+        canoniche.forEach((c, i) => { if (ft >= c.da) su = i; });
+        ore.forEach((s, i) => { s.classList.toggle('su', i === su); s.classList.toggle('passata', i < su); });
+        righe.forEach((p, i) => p.classList.toggle('scritta', f >= (i / Math.max(1, righe.length)) * 0.75));
+        esito.classList.toggle('vista', f >= 0.85);
+        registro.forEach((d, i) => d.classList.toggle('vista', f >= 0.85 + (i / Math.max(1, registro.length)) * 0.15));
       };
       const chiudiRacconto = () => {
         cancelAnimationFrame(raf); clearTimeout(timer);
@@ -832,9 +1078,11 @@ export function creaCartaCronista(opzioni = {}) {
         passo(f);
         if (f >= 1) completa(); else raf = requestAnimationFrame(ciclo);
       };
-      avanzaRacconto = () => (finito ? chiudiRacconto() : completa());
+      // Il primo pezzo non si salta: Spazio, Invio o un clic portano alla fine solo dopo NON_SALTARE ms.
+      avanzaRacconto = () => (finito ? chiudiRacconto() : performance.now() - t0 >= NON_SALTARE ? completa() : null);
       const clic = () => avanzaRacconto?.();
       el.addEventListener('click', clic);
+      passo(0);
       raf = requestAnimationFrame(ciclo);
     });
   }
