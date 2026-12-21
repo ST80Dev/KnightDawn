@@ -43,7 +43,7 @@ const VOCE_SOSTA = { 'osteria:taverna': 'oste', 'cappella:cappella': 'chierico' 
 export const NOMI_RUOLI = {
   oste: "L'oste", fabbro: 'Il fabbro', stalliere: 'Lo stalliere', guaritore: 'Il guaritore', chierico: 'Il chierico',
   maestroArmi: "Il maestro d'armi", armaiolo: "L'armaiolo", mercante: 'Un mercante', guardia: 'Una guardia',
-  popolano: 'Un popolano', popolana: 'Una popolana', bambino: 'Un bambino', contadino: 'Un contadino',
+  popolano: 'Un popolano', popolana: 'Una popolana', bambino: 'Un bambino', contadino: 'Un contadino', contadina: 'Una contadina',
   frate: 'Un frate', soldato: 'Un soldato', brigante: 'Un brigante',
 };
 export const RIGHE_PERSONE = {
@@ -60,13 +60,14 @@ export const RIGHE_PERSONE = {
   popolana: 'Vi squadra un momento, poi torna alle sue faccende.',
   bambino: 'Vi fissa a bocca aperta, poi scappa via ridendo.',
   contadino: '«La terra non aspetta, cavaliere. Buona strada.»',
+  contadina: '«L\'orto non si zappa da solo, cavaliere. Buona strada.»',
   frate: '«Il passo è aperto, ma la neve non avvisa. Se cala la nebbia, fermatevi qui.»',
   soldato: '«Siamo di guardia alla strada. Voi da dove venite, e per conto di chi?»',
   brigante: 'Vi squadra dalla testa alle armi, poi sputa nel fuoco senza dire niente.',
 };
 const COLORI = {
   popolano: ['#6b5a44', '#7a6a50', '#5a4a3a', '#8a7458'], popolana: ['#7a5a48', '#6a6a50', '#8a6a5a', '#5a5040'],
-  bambino: ['#7a6a50', '#8a7458'], contadino: ['#6b6a3a', '#5a5a34', '#7a6a48'], mercante: ['#6a2c2a', '#2f4a6a'], chierico: ['#3a3430'], oste: ['#6b4a30'],
+  bambino: ['#7a6a50', '#8a7458'], contadino: ['#6b6a3a', '#5a5a34', '#7a6a48'], contadina: ['#6b6a3a', '#7a5a48', '#5a5a34', '#6a6a50'], mercante: ['#6a2c2a', '#2f4a6a'], chierico: ['#3a3430'], oste: ['#6b4a30'],
   fabbro: ['#3a3028'], stalliere: ['#5a4a30'], frate: ['#4a3a2c', '#5a4a38'], soldato: ['#6a2420', '#5a2a22'],
   brigante: ['#3a352c', '#4a3f30', '#2e2a24'], guaritore: ['#4a5a3a'], maestroArmi: ['#555555'], armaiolo: ['#4a4038'],
 };
@@ -174,21 +175,22 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
     // sentiero con le regole delle vie del borgo (mai ferma in mezzo, si scosta davanti al cavaliere).
     if (r.gente) {
       const S = ABITANTI.scosta;
-      for (const o of r.gente.orti) aggiungi('contadino', o.x, o.z, o.dir, { attrezzo: 'zappa' });
+      const chiZappa = () => (rnd() < 0.5 ? 'contadino' : 'contadina');   // metà contadine (decisione dell'utente, 21/12/2026)
+      for (const o of r.gente.orti) aggiungi(chiZappa(), o.x, o.z, o.dir, { attrezzo: 'zappa' });
       const vie = r.percorsi.map((w) => ({ P: w.punti, mezza: Math.max(0.4, w.largo / 2 - S.margine) }));
       for (let k = 0; k < r.gente.cammina && vie.length; k++) {
         const w = scegli(vie), i = Math.floor(rnd() * (w.P.length - 1));
-        const ruolo = rnd() < 0.2 ? 'bambino' : rnd() < 0.45 ? 'contadino' : rnd() < 0.6 ? 'popolana' : 'popolano';
+        const ruolo = rnd() < 0.2 ? 'bambino' : rnd() < 0.45 ? chiZappa() : rnd() < 0.6 ? 'popolana' : 'popolano';
         const p = aggiungi(ruolo, w.P[i][0], w.P[i][1], 0, { fisso: false, P: w.P, i, verso: rnd() < 0.5 ? 1 : -1,
           lato: (rnd() < 0.5 ? -1 : 1) * w.mezza * (0.35 + rnd() * 0.45), mezza: w.mezza, meta: 0, sosta: 0,
-          v: tra(ABITANTI.velocita) * (ruolo === 'bambino' ? 1.2 : 0.9), attrezzo: ruolo === 'contadino' && rnd() < 0.5 ? 'zappa' : null });
+          v: tra(ABITANTI.velocita) * (ruolo === 'bambino' ? 1.2 : 0.9), attrezzo: ruolo.startsWith('contadin') && rnd() < 0.5 ? 'zappa' : null });
         p.meta = nuovaMeta(p);
       }
       // Nei campi attorno: chi lavora con la zappa, e chi va avanti e indietro sul suo tratto (uno per tratto).
       for (const c of r.gente.campi ?? []) {
-        if (c.lavora) { aggiungi('contadino', c.x, c.z, c.dir, { attrezzo: 'zappa' }); continue; }
+        if (c.lavora) { aggiungi(chiZappa(), c.x, c.z, c.dir, { attrezzo: 'zappa' }); continue; }
         const i = Math.floor(rnd() * (c.punti.length - 1));
-        const p = aggiungi('contadino', c.punti[i][0], c.punti[i][1], 0, { fisso: false, P: c.punti, i, verso: rnd() < 0.5 ? 1 : -1,
+        const p = aggiungi(chiZappa(), c.punti[i][0], c.punti[i][1], 0, { fisso: false, P: c.punti, i, verso: rnd() < 0.5 ? 1 : -1,
           lato: 0, mezza: 0.4, meta: 0, sosta: 0, v: tra(ABITANTI.velocita) * 0.8, attrezzo: rnd() < 0.6 ? 'zappa' : null });
         p.meta = nuovaMeta(p);
       }

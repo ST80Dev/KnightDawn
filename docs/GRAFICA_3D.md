@@ -240,6 +240,10 @@ mascella più fini, sopracciglia sottili e seno accennato (lo shader sposta i ve
 gonna fino ai piedi con la veste lunga (popolana 90 %, contadina 80 %), a metà polpaccio senza; acconciatura dal seme
 (`ACCONCIATURE`): crocchia 30 %, treccia 30 %, cuffia di lino 25 %, velo 15 %; le anziane (capelli grigi o bianchi)
 sempre il velo. Triangoli per persona 1420 → 1585 (+11,6 %), chiamate invariate (borgo di prova: 132 prima e dopo).
+Quote (decisione dell'utente, 21/12/2026: metà dei contadini sono contadine, nei villaggi e sulle strade): donne fra
+gli adulti nei villaggi ~55 % per le vie (prima ~33 %) e 50 % negli orti e nei campi (prima 0); sulle strade ~52 % vicino
+ai villaggi (prima 27 %), ~34 % vicino ai borghi (prima 18 %), ~12 % in campagna (prima 0, il resto pellegrini e
+venditori). Borghi e mercato invariati (44–55 % e 25 %).
 
 ### Gesto di saluto (17/12/2026) — fatto, da provare
 
