@@ -9,6 +9,7 @@
 // Le costanti di config.js (VIAGGIO) arrivano come globali nella pagina; in Node si passano con `opzioni.viaggio`.
 
 import { BIOMA } from './carta.js';
+import { fbm } from './rumore.js';
 import { NOMI_SITI, raggioSito } from './siti.js';
 import { nomeCompleto } from './nomi.js';
 import { percorsiStrade } from './strade.js';
@@ -333,8 +334,9 @@ function sulleStrade(carta, punti) {
 // percorso misto solo se prende una barca (isole, laghi); altrimenti null.
 export const VIE = {
   fuori: 3, fuoriArrivo: 6, attorno: 2000, partenzaFrazione: 0.4, arrivoFrazione: 1, tentativi: 4, giro: 3, giroPiu: 2000, accessoDritto: 150,
-  campi: { passo: 125, nodiMax: 500000, margine: 3000, margineFrazione: 0.3, pendenzaMax: 0.6, pendenzaScala: 0.6,
-    guado: 0.9, guadoCosto: 400, raddrizza: 1.01, drittoMax: 300, smussa: 2, ripido: 25 },
+  campi: { passo: 125, nodiMax: 500000, margine: 3000, margineFrazione: 0.3, pendenzaMax: 0.6, pendenzaScala: 0.3,
+    guado: 0.9, guadoCosto: 400, raddrizza: 1.01, drittoMax: 300, smussa: 2, ripido: 25, ruvido: 0.35, ruvidoOnda: 900,
+    serpe: 90, serpeOnda: 700, serpePasso: 100, serpeCapi: 250 },
 };
 const _lgV = { quota: 0, acqua: NaN };
 /** Quota e profondità dell'acqua in (x, z) m: dalla griglia fine se c'è, altrimenti dalla Carta (mare e laghi: 99 m). */
@@ -372,7 +374,10 @@ function viaPerICampi(carta, da, a, V) {
     const k = cellaDiCarta(carta, x, z);
     // Per scegliere: la strada costa meno di ogni campo (dal 19/12/2026: prima pianura e strada pari, e la via correva
     // accanto alle strade senza prenderle), così una strada incontrata si segue e la si lascia per una scorciatoia vera.
-    F[i] = fattoreFuori(carta, k);        // gli stessi fattori del tempo e della Forza (costiDelPercorso)
+    // Gli stessi fattori del tempo e della Forza (costiDelPercorso), per un terreno «ruvido» che la Carta non mostra
+    // (macchie, sassi, gobbe: rumore fisso per mondo, ±`ruvido`, onde di `ruvidoOnda` m): su un terreno liscio la via più
+    // economica era una retta di km (segnalato dall'utente, 21/12/2026); così piega come un sentiero.
+    F[i] = fattoreFuori(carta, k) * (1 + C.ruvido * Math.max(-1, Math.min(1, fbm(x, z, (carta.seme ?? 0) ^ 0x5e17, C.ruvidoOnda, 3))));
   }
   // Le strade nella griglia (ponti compresi): i nodi toccati dai tratti del grafo.
   if (carta.strade) {
@@ -486,6 +491,56 @@ function viaPerICampi(carta, da, a, V) {
     }
     return false;
   };
+  // Serpeggiare (segnalato dall'utente, 21/12/2026: «per i campi» tirava rettilinei di km anche sulle colline). La griglia
+  // va in 8 direzioni e il raddrizzamento mette in fila pezzi con la stessa direzione: fuori strada la linea si ricampiona
+  // ogni `serpePasso` m e ogni punto si scosta di lato fino a `serpe` m (rumore fisso per mondo, onde di `serpeOnda` m),
+  // meno ai capi dei tratti; lo scostamento si tiene solo se i due pezzi restano sotto la soglia di pendenza e fuori
+  // dall'acqua profonda, altrimenti il punto resta dov'era.
+  {
+    const out = [], semeS = (carta.seme ?? 0) ^ 0x7a11;
+    // Una corsa: punti consecutivi fuori strada (da un capo o un punto di strada al successivo), ricampionata lungo tutta
+    // la sua lunghezza.
+    const corsa = (A) => {
+      const lung = [0];
+      for (let i = 1; i < A.length; i++) lung.push(lung[i - 1] + Math.hypot(A[i].x - A[i - 1].x, A[i].z - A[i - 1].z));
+      const L = lung[lung.length - 1], n = Math.round(L / C.serpePasso);
+      if (n < 2) { for (let i = 1; i < A.length; i++) out.push(A[i]); return; }
+      let j = 1;
+      for (let u = 1; u < n; u++) {
+        const d = L * u / n;
+        while (j < A.length - 1 && lung[j] < d) j++;
+        const a = A[j - 1], b = A[j], seg = lung[j] - lung[j - 1] || 1, f = (d - lung[j - 1]) / seg;
+        const x = a.x + (b.x - a.x) * f, z = a.z + (b.z - a.z) * f, ux = (b.x - a.x) / seg, uz = (b.z - a.z) / seg;
+        const capi = Math.min(1, Math.min(d, L - d) / C.serpeCapi);   // ai capi della corsa lo scostamento si spegne
+        const o = C.serpe * capi * Math.max(-1, Math.min(1, fbm(x, z, semeS, C.serpeOnda, 2)));
+        const r = { x: x - uz * o, z: z + ux * o, strada: false, ox: x, oz: z };
+        terrenoIn(carta, rete, r.x, r.z, t);
+        const ok = o !== 0 && t.prof <= C.guado && !ripidoFra(out[out.length - 1], r);
+        out.push(ok ? r : { x, z, strada: false });
+      }
+      out.push(A[A.length - 1]);
+    };
+    out.push(punti[0]);
+    let run = [punti[0]];
+    for (let i = 1; i < punti.length; i++) {
+      const q = punti[i];
+      if (q.strada) { if (run.length > 1) corsa(run); else if (out[out.length - 1] !== run[0]) out.push(run[0]); out.push(q); run = [q]; continue; }
+      run.push(q);
+    }
+    if (run.length > 1) corsa(run);
+    // Controllo finale: un punto scostato accanto a un pezzo troppo ripido (anche verso il punto dopo) torna sulla linea.
+    for (let giro = 0; giro < 3; giro++) {
+      let cambiati = 0;
+      for (let i = 1; i < out.length; i++) {
+        const a = out[i - 1], b = out[i];
+        if (!ripidoFra(a, b)) continue;
+        for (const p of [b, a]) if (p.ox !== undefined) { p.x = p.ox; p.z = p.oz; delete p.ox; delete p.oz; cambiati++; break; }
+      }
+      if (!cambiati) break;
+    }
+    for (const p of out) { delete p.ox; delete p.oz; }
+    punti = out;
+  }
   // Fuori strada gli angoli si smussano (Chaikin, `smussa` giri): un sentiero curva, non spezza. I tratti su strada e i
   // capi restano dove sono; poi i tratti su strada si rifanno sul tracciato vero (sulleStrade).
   for (let giro = 0; giro < C.smussa; giro++) {
@@ -504,6 +559,14 @@ function viaPerICampi(carta, da, a, V) {
     punti = out;
   }
   punti = sulleStrade(carta, punti);
+  // Pulizia finale: un pezzo fuori strada troppo ripido (resto di smussature e scostamenti) perde uno dei suoi punti, se
+  // il pezzo che ne risulta resta sotto la soglia. I capi (il cavaliere e la meta) restano.
+  for (let i = 1; i < punti.length; i++) {
+    const a = punti[i - 1], b = punti[i];
+    if (b.strada || !ripidoFra(a, b)) continue;
+    if (i < punti.length - 1 && !punti[i + 1].strada && !ripidoFra(a, punti[i + 1])) { punti.splice(i, 1); i--; continue; }
+    if (i > 1 && !a.strada && !ripidoFra(punti[i - 2], b)) { punti.splice(i - 1, 1); i -= 2; }
+  }
   for (const p of punti) { p.k = cellaDiCarta(carta, p.x, p.z); p.h = terrenoIn(carta, rete, p.x, p.z, t).h; }
   return punti;
 }
