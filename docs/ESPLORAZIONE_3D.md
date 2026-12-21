@@ -7711,3 +7711,21 @@ bosco.
   arbusti 0,9/1,1/1,5/3,6 → 1,8/3,1/4,2/3,8; sassi invariati.
 - 164 posti: tronchi dentro la sagoma 0 → 0; alberi entro 30 m in media 0,6 → 21,5.
 Restano il cerchio calpestato della pietra incisa (2,4 m, #695, voluto per vederla da lontano) e il buco dei campi.
+
+## Radure dei siti irregolari (21/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente via cardine (seme 780205, a nord-est di Oakminster): «troppe zone a cerchio di radura innaturali,
+falle irregolari». Le radure che i siti aprono nel bosco (`COPERTURA.radureSiti`) erano quasi cerchi: bordo mosso di
+±25 % su 120 m e sfumato sul 15 % esterno; scarto del raggio 6–11 %. Ora:
+- raggio 30 m + 3 × raggioSito (prima 60 + 2,5: fonte 75 → 48 m, cappella 80 → 54, fienile 85 → 60, capanna 95 → 72,
+  casale 105 → 84, villaggio 272 → 285), per sito fra 0,85 e 1,25 volte;
+- allungata 1,1–1,9 volte lungo la strada (`verso` del sito) o in una direzione a caso, con la stessa area;
+- bordo mosso di ±55 % del raggio da lobi ampi (rumore su 0,8 raggi) più un rumore fine su 30 m; sfumata sul 45 %
+  esterno: alberi più radi verso il bosco, non un taglio.
+Le radure senza niente al centro: nel quadrato misurato una sola è grande (11 ha), ed è una cella del mosaico dei
+prati, già irregolare; le altre «vuote» viste dall'utente erano attorno a siti piccoli (fonte, cappella, fienile), con
+80–85 m di radura per un oggetto di pochi metri: ora 48–60 m e irregolari.
+Misure (Node, seme 780205, 7 × 7 km a nord-est di Oakminster, selva < 0,5): 15 km² di bosco; radure chiuse 13 → 16
+(alcune ora si staccano dal prato); raggio medio 84 → 56 m; scarto del raggio 0,09 → 0,18; rapporto max/min dei raggi 1,4 → 2,3.
+Alberi: blocco di Oakminster 26654 ↔ 26318 (±1 %), bosco di prova 570549 61969 → 62346; chiamate invariate.
+Vale nella Scena e sulla Carta ravvicinata (stessa copertura); la Carta non cambia: vale anche per i mondi salvati.
