@@ -577,6 +577,10 @@ html, body {
 #carta.gioco .piede .dati { display: none; }
 
 /* Racconto tra la scelta e l'esito (interfaccia.js, racconta) */
+/* Ritratto di chi ti riceve (21/12/2026): miniatura per mestiere in cima alla carta, a sinistra del titolo e del testo. */
+.carta-cronista .ritratto-box { float: left; margin: 2px 16px 8px 0; line-height: 0; filter: drop-shadow(0 2px 3px rgba(60, 30, 10, .35)); }
+.carta-cronista .ritratto { width: 90px; height: 110px; }
+.carta-cronista.con-ritratto .scelte, .carta-cronista.con-ritratto .tabella { clear: both; }
 /* Racconto dei lavori (rallentato il 21/12/2026): vignetta in miniatura con la candela, ore canoniche, cronaca riga per
    riga, esito col sigillo. */
 .carta-cronista .scena-lavoro { display: flex; justify-content: center; align-items: flex-end; gap: 10px; margin: 2px 0 8px; }

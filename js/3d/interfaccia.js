@@ -898,6 +898,88 @@ export function consumaCandela(el, f) {
 export const SIGILLO = `<svg class="sigillo" viewBox="0 0 60 60" aria-hidden="true"><path d="M30 3 C42 2 46 9 52 12 C58 20 57 26 57 32 C58 42 52 47 46 52 C39 58 33 57 27 57 C17 58 11 52 7 45 C2 37 3 29 4 23 C6 14 13 8 20 5 C24 3 27 3 30 3 Z" fill="#9a1d10" stroke="#5a0e06" stroke-width="1.5"/>`
   + `<circle cx="30" cy="30" r="16" fill="none" stroke="#d65a3a" stroke-width="2"/><path d="M30 18 V42 M20 28 H40" stroke="#f0b090" stroke-width="3" stroke-linecap="round"/></svg>`;
 
+// Ritratti per mestiere (richiesta dell'utente, 21/12/2026): chi ti riceve, in cima alla carta della porta o della
+// persona. Una miniatura per mestiere, uguale per tutti quelli dello stesso mestiere: busto su fondo a losanghe, veste,
+// copricapo e l'attributo del mestiere. Disegnata una volta e tenuta (stringa SVG).
+const RITRATTI = {
+  oste: { veste: M.bruno, fondo: M.vermiglio, capo: 'nudo', grembiule: M.bianco, attributo: 'boccale' },
+  fabbro: { veste: M.pietraScura, fondo: M.azzurro, capo: 'nudo', grembiule: M.legno, attributo: 'martello', barba: true },
+  stalliere: { veste: M.verdeChiaro, fondo: M.vermiglio, capo: 'berretto', berretto: M.bruno, attributo: 'ferro' },
+  guaritore: { veste: M.verde, fondo: M.azzurro, capo: 'cappuccio', cappuccio: M.verde, attributo: 'ampolla' },
+  chierico: { veste: M.inchiostro, fondo: M.oro, capo: 'tonsura', attributo: 'croce', collo: M.bianco },
+  frate: { veste: M.bruno, fondo: M.verde, capo: 'cappuccio', cappuccio: M.bruno, attributo: 'rosario' },
+  maestroArmi: { veste: M.pietraScura, fondo: M.vermiglio, capo: 'nudo', attributo: 'spada', barba: true, maglia: true },
+  armaiolo: { veste: M.bruno, fondo: M.azzurro, capo: 'cuffia', attributo: 'scudo', maglia: true },
+  mercante: { veste: M.vermiglio, fondo: M.azzurro, capo: 'cappello', berretto: M.azzurro, attributo: 'borsa' },
+  mugnaio: { veste: M.bianco, fondo: M.ocra, capo: 'berretto', berretto: M.bianco, attributo: 'sacco' },
+  guardia: { veste: M.azzurro, fondo: M.vermiglio, capo: 'elmo', attributo: 'lancia', maglia: true },
+  signore: { veste: M.azzurro, fondo: M.oro, capo: 'corona', attributo: 'pergamena', barba: true, collo: M.vermiglio },
+  popolano: { veste: M.ocra, fondo: M.verde, capo: 'nudo', attributo: null },
+};
+// Chi ti riceve, per tipo di edificio (le porte importanti; le altre senza ritratto).
+const RITRATTO_EDIFICIO = {
+  taverna: 'oste', ospizio: 'frate', foresteria: 'frate', cucina: 'oste', cantina: 'oste', fabbro: 'fabbro', stalla: 'stalliere',
+  scuderia: 'stalliere', guaritore: 'guaritore', infermeria: 'frate', cappella: 'chierico', chiesa: 'chierico', monastero: 'frate',
+  dormitorio: 'frate', refettorio: 'frate', biblioteca: 'frate', salaArmi: 'maestroArmi', armeria: 'armaiolo', loggia: 'mercante',
+  loggiaGrande: 'mercante', mercato: 'mercante', merciaio: 'mercante', mulino: 'mugnaio', caserma: 'guardia', corpoGuardia: 'guardia',
+  sentinella: 'guardia', palazzetto: 'signore', palazzoMinore: 'signore', palazzo: 'signore', palazzoMaggiore: 'signore',
+};
+export const ritrattoDiEdificio = (tipo) => RITRATTO_EDIFICIO[tipo] ?? null;
+const _ritratti = new Map();
+/** Il ritratto di un mestiere (stringa SVG, la stessa per tutti quelli del mestiere); null se il mestiere non ne ha. */
+export function ritrattoSvg(ruolo) {
+  const R = RITRATTI[ruolo];
+  if (!R) return null;
+  if (_ritratti.has(ruolo)) return _ritratti.get(ruolo);
+  const id = `rt-${ruolo}`, st = `stroke="${M.inchiostro}" stroke-width="1.6" stroke-linejoin="round"`;
+  const W = 90, H = 110;
+  // Fondo a losanghe (diaspro) come nei codici; busto, collo, testa.
+  let s = `<svg class="ritratto" viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs>
+    <pattern id="${id}-f" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="12" height="12" fill="${R.fondo}"/><path d="M0 0 H12 M0 0 V12" stroke="${M.oro}" stroke-width="1" opacity=".55"/></pattern>
+    <clipPath id="${id}-k"><path d="M8 102 V30 A37 22 0 0 1 82 30 V102 Z"/></clipPath></defs>
+    <g clip-path="url(#${id}-k)"><rect width="${W}" height="${H}" fill="url(#${id}-f)"/>`;
+  s += `<path d="M10 106 C12 84 26 76 45 76 C64 76 78 84 80 106 Z" fill="${R.veste}" ${st}/>`;
+  if (R.maglia) s += `<path d="M20 90 Q45 80 70 90" fill="none" stroke="${M.pietra}" stroke-width="5" stroke-dasharray="2 2"/>`;
+  if (R.grembiule) s += `<path d="M30 80 H60 L64 106 H26 Z" fill="${R.grembiule}" ${st}/>`;
+  if (R.collo) s += `<path d="M36 77 Q45 84 54 77" fill="none" stroke="${R.collo}" stroke-width="4"/>`;
+  s += `<rect x="40" y="66" width="10" height="12" fill="${M.carne}" ${st}/>`
+    + `<ellipse cx="45" cy="52" rx="15" ry="18" fill="${M.carne}" ${st}/>`
+    + `<path d="M38 50 h3 M49 50 h3" stroke="${M.inchiostro}" stroke-width="1.8" stroke-linecap="round"/>`
+    + `<path d="M45 52 l-2 7 h3" fill="none" stroke="${M.inchiostro}" stroke-width="1.2"/><path d="M40 63 q5 3 10 0" fill="none" stroke="${M.vermiglio}" stroke-width="1.4"/>`;
+  if (R.barba) s += `<path d="M31 56 Q33 72 45 74 Q57 72 59 56 Q52 64 45 64 Q38 64 31 56 Z" fill="${M.bruno}" ${st}/>`;
+  const capo = {
+    nudo: `<path d="M30 48 Q30 30 45 30 Q60 30 60 48 Q56 38 45 38 Q34 38 30 48 Z" fill="${M.bruno}" ${st}/>`,
+    tonsura: `<path d="M30 50 Q30 32 45 32 Q60 32 60 50 Q58 44 56 42 Q45 46 34 42 Q32 44 30 50 Z" fill="${M.bruno}" ${st}/><ellipse cx="45" cy="35" rx="8" ry="3" fill="${M.carne}"/>`,
+    berretto: `<path d="M28 44 Q30 26 45 26 Q62 26 63 42 Q50 36 28 44 Z" fill="${R.berretto}" ${st}/>`,
+    cappello: `<path d="M24 40 Q45 30 66 40 Q60 34 56 24 H34 Q30 34 24 40 Z" fill="${R.berretto}" ${st}/><path d="M56 26 q10 -10 16 -4" fill="none" stroke="${M.bianco}" stroke-width="3"/>`,
+    cappuccio: `<path d="M24 72 Q22 30 45 28 Q68 30 66 72 Q60 56 60 46 Q58 36 45 36 Q32 36 30 46 Q30 56 24 72 Z" fill="${R.cappuccio}" ${st}/>`,
+    cuffia: `<path d="M28 56 Q26 30 45 30 Q64 30 62 56 Q60 42 45 40 Q30 42 28 56 Z" fill="${M.pietra}" ${st}/>`,
+    elmo: `<path d="M26 44 Q28 24 45 24 Q62 24 64 44 Z" fill="${M.pietra}" ${st}/><path d="M20 44 H70" stroke="${M.inchiostro}" stroke-width="3"/>`,
+    corona: `<path d="M30 40 Q30 32 45 32 Q60 32 60 40 Z" fill="${M.bruno}" ${st}/><path d="M30 34 L32 22 L38 30 L45 20 L52 30 L58 22 L60 34 Z" fill="${M.oro}" ${st}/>`,
+  }[R.capo] ?? '';
+  s += capo;
+  const attr = {
+    boccale: `<rect x="62" y="80" width="12" height="16" fill="${M.ocra}" ${st}/><path d="M74 84 q6 4 0 9" fill="none" stroke="${M.inchiostro}" stroke-width="1.6"/><path d="M62 82 h12" stroke="${M.bianco}" stroke-width="3"/>`,
+    martello: `<path d="M68 104 L74 74" stroke="${M.legno}" stroke-width="4"/><rect x="66" y="68" width="18" height="9" fill="${M.pietraScura}" ${st} transform="rotate(14 75 72)"/>`,
+    ferro: `<path d="M64 98 v-12 a8 8 0 0 1 16 0 v12" fill="none" stroke="${M.pietra}" stroke-width="4"/>`,
+    ampolla: `<path d="M68 82 h6 v5 q6 4 6 10 q0 6 -9 6 q-9 0 -9 -6 q0 -6 6 -10 Z" fill="${M.azzurro}" ${st}/>`,
+    croce: `<path d="M45 84 V100 M39 90 H51" stroke="${M.oro}" stroke-width="3.5" stroke-linecap="round"/>`,
+    rosario: `<path d="M36 80 Q45 96 54 80" fill="none" stroke="${M.oro}" stroke-width="2" stroke-dasharray="1 3" stroke-linecap="round"/>`,
+    spada: `<path d="M70 106 V66" stroke="${M.pietra}" stroke-width="4"/><path d="M62 76 H78" stroke="${M.oro}" stroke-width="3.5"/>`,
+    scudo: `<path d="M62 82 H80 V92 Q80 102 71 106 Q62 102 62 92 Z" fill="${M.vermiglio}" ${st}/><path d="M71 84 V104" stroke="${M.oro}" stroke-width="2"/>`,
+    borsa: `<path d="M64 88 q8 -6 14 0 l2 12 h-18 Z" fill="${M.legno}" ${st}/><circle cx="71" cy="86" r="2" fill="${M.oro}"/>`,
+    sacco: `<path d="M62 106 q-2 -16 6 -22 l4 -4 l4 4 q8 6 6 22 Z" fill="${M.paglia}" ${st}/>`,
+    lancia: `<path d="M72 108 V40" stroke="${M.legno}" stroke-width="3"/><path d="M72 30 l-4 12 h8 Z" fill="${M.pietra}" ${st}/>`,
+    pergamena: `<rect x="60" y="84" width="20" height="14" rx="2" fill="${M.bianco}" ${st}/><path d="M64 89 h12 M64 93 h9" stroke="${M.inchiostro}" stroke-width=".8"/>`,
+  }[R.attributo] ?? '';
+  s += attr + `</g><path d="M8 102 V30 A37 22 0 0 1 82 30 V102 Z" fill="none" stroke="${M.oro}" stroke-width="4"/>`
+    + `<path d="M11.5 99 V31 A33.5 19 0 0 1 78.5 31 V99 Z" fill="none" stroke="${M.azzurro}" stroke-width="1.4"/>`
+    + `<path d="M4 102 H86 V108 H4 Z" fill="${M.oro}" ${st}/></svg>`;
+  _ritratti.set(ruolo, s);
+  return s;
+}
+
 /**
  * Carta del cronista (G1, passo 2): pergamena in una cornice intagliata, al centro dello schermo sopra la scena ferma.
  * Mostra un titolo, un testo (con iniziale miniata), righe di cronaca (esito) e una lista di pulsanti tematici; un
@@ -908,6 +990,7 @@ export function creaCartaCronista(opzioni = {}) {
   let el = null, contenuto = null, scelte = [], stacca = null, semeCornice = 0;
   let segnoAttuale = null;                        // il segno del luogo o della persona: resta per le carte che seguono
   let segnoPronto = null;                         // segna(): il segno della prossima carta aperta subito dopo (stesso giro)
+  let ritrattoAttuale = null, ritrattoPronto = null;   // il ritratto di chi ti riceve (ritrattoSvg): resta come il segno
   let obbligata = false;                          // carta da cui si esce solo scegliendo (giuramento): Esc ed E non chiudono
   function chiudi() {
     if (!el) return;
@@ -915,7 +998,7 @@ export function creaCartaCronista(opzioni = {}) {
     el.remove();
     el = null;
     scelte = [];
-    segnoAttuale = null;
+    segnoAttuale = null; ritrattoAttuale = null;
     opzioni.onChiudi?.();
   }
   /**
@@ -923,7 +1006,8 @@ export function creaCartaCronista(opzioni = {}) {
    *   tabelle?: { titolo: string, vuota?: string, righe: { nome: string, info?: string, prezzo?: string,
    *     azione?: string, disponibile?: boolean, etichetta?: string, scegli?: () => void }[] }[],
    *   opzioni: { testo: string, etichetta?: string, disponibile?: boolean, stemma?: string, tipo?: string, effetti?: object[],
-   *     primaria?: boolean, scegli: () => void }[], segno?: string|null }} c
+   *     primaria?: boolean, scegli: () => void }[], segno?: string|null, ritratto?: string|null }} c
+   *   ritratto: il mestiere di chi ti riceve (ritrattoSvg), in cima alla carta; resta per le carte successive come il segno.
    *   primaria: il pulsante principale (pieno, ben visibile; Invio lo sceglie).
    *   segno: il segno del luogo o della persona (SEGNI), che resta per le carte successive finché la carta non si chiude;
    *   tipo della scelta (SEGNI): se manca lo si deduce (tipoScelta).
@@ -950,8 +1034,14 @@ export function creaCartaCronista(opzioni = {}) {
     if (c.segno !== undefined) segnoAttuale = c.segno;
     else if (nuova && segnoPronto) segnoAttuale = segnoPronto;
     segnoPronto = null;
+    if (c.ritratto !== undefined) ritrattoAttuale = c.ritratto;
+    else if (nuova && ritrattoPronto) ritrattoAttuale = ritrattoPronto;
+    ritrattoPronto = null;
+    const ritratto = ritrattoAttuale ? ritrattoSvg(ritrattoAttuale) : null;
+    el.classList.toggle('con-ritratto', !!ritratto);
     const intestazione = segnoAttuale && SEGNI[segnoAttuale] ? `<span class="segno-luogo">${segnoSvg(segnoAttuale, 'segno grande')}</span>` : '';
-    contenuto.innerHTML = `<div class="titolo">${intestazione}${_esc(c.titolo)}</div><div class="fregio"></div>`
+    contenuto.innerHTML = (ritratto ? `<div class="ritratto-box">${ritratto}</div>` : '')
+      + `<div class="titolo">${intestazione}${_esc(c.titolo)}</div><div class="fregio"></div>`
       + (c.testo ? `<div class="testo${/^[A-Za-zÀ-ÿ]/.test(c.testo) ? ' miniata' : ''}">${_esc(c.testo)}</div>` : '')
       + (c.righe?.length ? `<div class="righe">${c.righe.map((r) => `<div>${_esc(r)}</div>`).join('')}</div>` : '')
       + (c.nota ? `<div class="nota">${_esc(c.nota)}</div>` : '')
@@ -1022,7 +1112,7 @@ export function creaCartaCronista(opzioni = {}) {
         semeCornice = semeDaTesto(r.titolo);
         stacca = sfondoSvg(el, (w, h) => cornice(w, h, semeCornice).svg);
       }
-      el.classList.remove('larga');
+      el.classList.remove('larga', 'con-ritratto');
       scelte = [];
       const da = r.tempo?.da ?? 12, oreLavoro = Math.max(0, r.tempo?.ore ?? 0), passa = oreLavoro > 0.05;
       const vig = vignettaLavoro(r.famiglia ?? 'strada', r.variante);
@@ -1086,10 +1176,13 @@ export function creaCartaCronista(opzioni = {}) {
       raf = requestAnimationFrame(ciclo);
     });
   }
-  /** Il segno (SEGNI) della carta che si apre subito dopo, in questo stesso giro: porte ed eventi lo ereditano. */
-  function segna(nome) {
-    segnoPronto = nome ?? null;
-    setTimeout(() => { segnoPronto = null; }, 0);   // se nessuna carta si apre (uno scontro), non resta per la prossima
+  /**
+   * Il segno (SEGNI) e il ritratto (mestiere, RITRATTI) della carta che si apre subito dopo, in questo stesso giro: porte,
+   * persone ed eventi li ereditano.
+   */
+  function segna(nome, ritratto = null) {
+    segnoPronto = nome ?? null; ritrattoPronto = ritratto ?? null;
+    setTimeout(() => { segnoPronto = null; ritrattoPronto = null; }, 0);   // se nessuna carta si apre (uno scontro), non restano
   }
   return { mostra, chiudi, tasto, racconta, segna, get aperta() { return !!el; }, get inRacconto() { return !!avanzaRacconto; } };
 }

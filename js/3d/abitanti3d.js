@@ -177,7 +177,9 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
       // Nei luoghi curati lungo le strade (villaggio3d.js, createSosteAPezzi: `e.sito`) l'oste dell'osteria di crocevia e
       // il chierico della cappella di strada hanno battute loro (js/data/voci.js, VOCI.persone).
       const voce = VOCE_SOSTA[`${e.sito?.tipo}:${e.tipo}`];
-      aggiungi(ruolo, x, z, versoDi(p.nx, p.nz) + (rnd() - 0.5) * 0.8, { notturno: ruolo === 'oste', ...(voce ? { voce } : {}) });
+      // `edificio` e `luogoPorta`: rivolgersi a chi sta alla porta apre la carta della porta (main.js, 21/12/2026).
+      aggiungi(ruolo, x, z, versoDi(p.nx, p.nz) + (rnd() - 0.5) * 0.8, { notturno: ruolo === 'oste', ...(voce ? { voce } : {}),
+        edificio: e, luogoPorta: r.luogo ?? (e.sito ? { sito: e.sito } : r.sito ? { sito: r.sito } : null) });
     }
     // Persone portate dal luogo stesso (passi3d.js: guardie dei valichi, chi vive negli accampamenti), nel blocco.
     // `voce` (facoltativa, con `nome`): chi ha battute sue nei luoghi curati (js/data/voci.js, VOCI.persone: mugnaio, oste…).

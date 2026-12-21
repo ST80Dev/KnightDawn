@@ -35,7 +35,7 @@ import { nomeCompleto } from '../mondo/nomi.js';
 import { descriviMeta } from '../mondo/indicazioni.js';
 import { NOMI_BIOMI, BIOMA } from '../mondo/carta.js';
 import { createCartaVista, CLASSI_ROCCA } from './cartaVista.js';
-import { mostraMenuAvvio, chiavePartita, creaCartaCronista, creaScrittoio, nomeCasuale, creaMeridiana, creaCombattimento, mostraMorte, segnoDiEdificio, impostaNomi, famigliaLavoro, durataLavoro } from './interfaccia.js';
+import { mostraMenuAvvio, chiavePartita, creaCartaCronista, creaScrittoio, nomeCasuale, creaMeridiana, creaCombattimento, mostraMorte, segnoDiEdificio, impostaNomi, famigliaLavoro, durataLavoro, ritrattoDiEdificio } from './interfaccia.js';
 import { creaAvvisi, SEZIONI, sezioneDi } from './avvisi.js';
 import { creaDiario } from './diario.js';
 import { creaMinimappa } from './minimappa.js';
@@ -1206,7 +1206,11 @@ let personaVicina = null;                  // abitante a portata di «E: parla»
 // sessioni aggiungono qui la loro voce invece di un proprio keydown (persona vicina in testa, cavallo in fondo).
 const AZIONI_TASTO = [
   { nome: 'parla', pronta: () => personaVicina,
-    esegui: () => (abitanti?.parlato?.(personaVicina), carri?.parlato?.(personaVicina.id), personaVicina.tappa ? parlaAllaTappa(personaVicina) : parlaAlMesso(personaVicina) ? null : personaVicina.mercato && _haMercato() ? parlaAlMercato(personaVicina) : apriCronista({ nome: personaVicina.nome,
+    // Chi sta alla porta di un edificio importante (oste, fabbro, chierico…: abitanti3d.js, `edificio`) apre la stessa carta
+    // della porta, con le stesse scelte (decisione dell'utente, 21/12/2026); le persone delle tappe e il messo prima di tutto.
+    esegui: () => (abitanti?.parlato?.(personaVicina), carri?.parlato?.(personaVicina.id), personaVicina.tappa ? parlaAllaTappa(personaVicina) : parlaAlMesso(personaVicina) ? null : personaVicina.mercato && _haMercato() ? parlaAlMercato(personaVicina)
+      : personaVicina.edificio?.porta && !personaVicina.viaggio && !Knight.inSella ? apriCronista(personaVicina.edificio, personaVicina.luogoPorta)
+      : apriCronista({ nome: personaVicina.nome, ruolo: personaVicina.ruolo,
       riga: personaVicina.viaggio ? rigaDelViandante(personaVicina) ?? parlaPerStrada(personaVicina)
         : rigaDelPassante(personaVicina) ?? rigaNaturaleDelLuogo(personaVicina) ?? vocePersona(personaVicina) ?? personaVicina.riga ?? abitanti.riga(personaVicina) })) },
   { nome: 'porta', pronta: () => portaVicina, esegui: () => apriCronista(portaVicina, portaLuogo) },
@@ -3115,7 +3119,8 @@ let luogoAperto = null;                    // il luogo della porta aperta, per g
 function apriCronista(e, luogo = null) {
   edificioAperto = e.tipo ?? null;
   portaAperta = e.porta?.x !== undefined && scenaAttuale ? `${Math.round(scenaAttuale.cx + e.porta.x)},${Math.round(scenaAttuale.cz + e.porta.z)}` : null;
-  if (!cartaCronista.aperta) cartaCronista.segna(segnoDiEdificio(e.tipo));   // il segno della porta nell'intestazione
+  // Il segno della porta nell'intestazione e il ritratto di chi ti riceve (lo stesso dalla porta e dalla persona).
+  if (!cartaCronista.aperta) cartaCronista.segna(segnoDiEdificio(e.tipo), ritrattoDiEdificio(e.tipo) ?? e.ruolo ?? null);
   // Lo stato del giorno dei piccoli luoghi (kind 'sosta'): chi c'è oggi, una volta al giorno per sito, prima della porta.
   const sit = situazioneDelGiorno(e.sito ?? luogo?.sito ?? null);
   if (sit) { mostraEventoCasuale(sit, () => apriCronista(e, luogo)); return; }
