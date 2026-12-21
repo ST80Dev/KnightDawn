@@ -391,6 +391,10 @@ const Conoscenza = {
   // segna solo come una zona larga attorno (Naturali.zona) finché non si trovano. `daRicostruire`: salvataggio di prima,
   // main.js rifà il registro dai ristori e dalle celle percorse (preparaConoscenza).
   naturali: { visti: new Set(), zone: new Set() },
+  // Zone delle voci sugli altri posti (richiesta dell'utente, 21/12/2026: una voce non scopre più la Carta attorno al posto):
+  // [{ x, z, r, id, tipo }] m del mondo; `id` del sito (null per una voce sbagliata: lì non c'è niente). main.js le toglie
+  // quando il posto si vede o, per le sbagliate, quando si passa nel mezzo della zona.
+  zoneVoci: [],
   versioneNaturali: 0,
   naturaliDaRicostruire: false,
 
@@ -411,6 +415,7 @@ const Conoscenza = {
   },
   _initNaturali(daRicostruire = false) {
     this.naturali = { visti: new Set(), zone: new Set() };
+    this.zoneVoci = [];
     this.naturaliDaRicostruire = daRicostruire;
     this.versioneNaturali++;
   },
@@ -423,6 +428,21 @@ const Conoscenza = {
     if (this.naturali.visti.has(id)) return false;
     this.naturali.visti.add(id); this.naturali.zone.delete(id); this.versioneNaturali++;
     return true;
+  },
+  /** La zona di una voce su un altro posto (o su niente, se sbagliata): true se è nuova. Una sola zona per sito. */
+  zonaVoce(z) {
+    if (!z || !Number.isFinite(z.x) || !Number.isFinite(z.z)) return false;
+    if (z.id != null ? this.zoneVoci.some((q) => q.id === z.id) : this.zoneVoci.some((q) => Math.hypot(q.x - z.x, q.z - z.z) < 100)) return false;
+    this.zoneVoci.push({ x: Math.round(z.x), z: Math.round(z.z), r: Math.round(z.r || 600), id: z.id ?? null, tipo: z.tipo || null });
+    if (this.zoneVoci.length > 300) this.zoneVoci.shift();
+    this.versioneNaturali++;
+    return true;
+  },
+  /** Toglie le zone delle voci per cui `via(zona)` è vero. */
+  togliZoneVoci(via) {
+    const n = this.zoneVoci.length;
+    this.zoneVoci = this.zoneVoci.filter((q) => !via(q));
+    if (this.zoneVoci.length !== n) this.versioneNaturali++;
   },
   /** Si è sentito dire del posto naturale `id`: la sua zona. true se è nuova (non per i posti già trovati). */
   zonaNaturale(id) {
@@ -582,7 +602,7 @@ const Conoscenza = {
       ...(this.politica && this.politicaIniziata ? { politica: { cella: this.CELLA_POLITICA, w: this.wp, h: this.hp,
         corse: this._corse(this.politica), casate: [...this.casate], regola: this.regolaCasate } } : {}),
       ...(Object.keys(this.edifici).length ? { edifici: this.edifici } : {}),
-      naturali: { visti: [...this.naturali.visti], zone: [...this.naturali.zone] } };
+      naturali: { visti: [...this.naturali.visti], zone: [...this.naturali.zone] }, zoneVoci: this.zoneVoci };
   },
   /** Ripristina; false se i dati mancano o non tornano (allora la griglia resta da preparare). */
   fromJSON(d) {
@@ -634,6 +654,7 @@ const Conoscenza = {
     const N = d.naturali, ids = (a) => (Array.isArray(a) ? a.filter(Number.isFinite) : []);
     this._initNaturali(!N);
     if (N) { this.naturali.visti = new Set(ids(N.visti)); this.naturali.zone = new Set(ids(N.zone).filter((id) => !this.naturali.visti.has(id))); }
+    this.zoneVoci = Array.isArray(d.zoneVoci) ? d.zoneVoci.filter((q) => q && Number.isFinite(q.x) && Number.isFinite(q.z) && Number.isFinite(q.r)) : [];
     this.generazione++; this.versione++;
     this._sporco = { x0: 0, y0: 0, x1: this.w - 1, y1: this.h - 1 };
     return true;

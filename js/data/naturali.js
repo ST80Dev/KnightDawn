@@ -17,7 +17,8 @@ const Naturali = {
   // prima, una voce ne segna solo una zona di `zona.raggio` m, col centro spostato dal posto di `zona.scarto` × raggio
   // (sempre dentro). Chi ne sa: la gente del luogo abitato più vicino (perLuogo); in un luogo, al più `perGiorno` voci
   // così al giorno. [Valori decisi da Claude, DA TARARE: misure in tools/verifica_incarichi.js.]
-  S: { visto: 40, zona: { raggio: 450, scarto: [0.3, 0.7] }, perGiorno: 3 },
+  // Zona (21/12/2026, l'utente: i cerchi sembravano centrati sul posto): raggio 600 m, centro spostato del 45–85 %.
+  S: { visto: 40, zona: { raggio: 600, scarto: [0.45, 0.85] }, perGiorno: 3 },
   VARIANTI: {
     albero: {
       nome: 'Il grande albero',
@@ -188,12 +189,13 @@ const Naturali = {
     for (const e of ok) { if (r < e.p) return e; r -= e.p; }
     return ok[ok.length - 1] || null;
   },
-  /** La zona di una voce sul posto: { x, z, r } (m del mondo), sempre la stessa per lo stesso posto. */
-  zona(sito) {
+  /** La zona di una voce sul posto (anche non naturale): { x, z, r } (m del mondo), sempre la stessa per lo stesso posto;
+   *  `raggio` facoltativo (voci vaghe: più larga). */
+  zona(sito, raggio = this.S.zona.raggio) {
     let h = 2166136261;
     for (const c of `${sito.id}|${Math.round(sito.x)}|${Math.round(sito.z)}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
     const Z = this.S.zona, a = (h % 3600) / 3600 * Math.PI * 2, f = Z.scarto[0] + ((h >>> 12) % 1000) / 1000 * (Z.scarto[1] - Z.scarto[0]);
-    return { x: sito.x + Math.sin(a) * f * Z.raggio, z: sito.z + Math.cos(a) * f * Z.raggio, r: Z.raggio };
+    return { x: sito.x + Math.sin(a) * f * raggio, z: sito.z + Math.cos(a) * f * raggio, r: raggio };
   },
   /**
    * Chi sa dei posti naturali: ognuno al luogo abitato più vicino (rocche, borghi, città, monasteri: 'l' + id; villaggi e
