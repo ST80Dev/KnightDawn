@@ -28,6 +28,9 @@ export const MINIMAPPA = {
   lato: 210,                                   // px (CSS) della minimappa piccola
   grande: { altezza: 0.7, larghezza: 0.45 },   // allargata: lato = min(70 % dell'altezza, 45 % della larghezza)
   nastro: 26,                                  // px: il nastro del diario sporge sotto il riquadro
+  // Trascinamento: oltre `sogliaPx` px è uno spostamento, non un clic; la vista torna sul cavaliere dopo `ritornoMs` ms senza
+  // trascinare; al più `massimo` m (o 4 viste) dal cavaliere.
+  trascina: { sogliaPx: 5, ritornoMs: 5000, massimo: 5000 },
   // Metri per pixel (CSS): un livello di zoom per valore. Piccola a 4 m/px = ~840 m di lato.
   zoom: [0.5, 1, 2, 4, 8, 16, 32, 64, 128, 256],
   zoomIniziale: 3,
@@ -200,6 +203,11 @@ export function creaMinimappa(contenitore, opzioni) {
   const misure = { fondi: 0, msFondo: 0, msRidisegno: 0, maxRidisegno: 0 };
   const ultimo = { x: NaN, z: NaN, d: NaN };
   let pos = null;
+  // Trascinamento (richiesta dell'utente, 21/12/2026): la vista si sposta di `scosta` m dal cavaliere; `centro` è il punto
+  // al centro della vista. Torna sul cavaliere dopo MINIMAPPA.trascina.ritornoMs senza trascinare.
+  let centro = null;
+  const scosta = { x: 0, z: 0 };
+  let tTrascina = -Infinity, trascina = null, appenaTrascinato = false;
   let aggancio = null;                         // viaggio (G2): la meta sotto il puntatore, o null
   let percorsoVisto = null;                    // l'ultimo percorso disegnato (per ridisegnare quando cambia)
   // Pianta del luogo (vedi in testa): quella data da opzioni.pianta(), la sua tela in cache e l'ingrandimento.
@@ -300,12 +308,12 @@ export function creaMinimappa(contenitore, opzioni) {
   function daRifare(r) {
     if (!r || r.carta !== cartaFatta || r.stagione !== stagioneFatta || r.passo !== passoVoluto() || r.det !== dettaglio()) return true;
     const vista = lato * mpp() / 2, cx = r.x0 + r.w / 2, cz = r.z0 + r.w / 2;
-    return Math.max(Math.abs(pos.x - cx), Math.abs(pos.z - cz)) + vista > r.w / 2;
+    return Math.max(Math.abs(centro.x - cx), Math.abs(centro.z - cz)) + vista > r.w / 2;
   }
   function nuovoLavoro() {
     const F = MINIMAPPA.fine, passo = passoVoluto(), det = dettaglio();
     const n = Math.max(16, Math.ceil(lato * mpp() * (grande ? F.margineGrande : F.margine) / passo));
-    const w = n * passo, x0 = pos.x - w / 2, z0 = pos.z - w / 2;
+    const w = n * passo, x0 = centro.x - w / 2, z0 = centro.z - w / 2;
     // Fiumi e strade già pronti (il tracciato fine dove le Scene l'hanno cercato, altrimenti quello della Carta).
     const { fiumi, strade } = vettori(x0, z0, w, det);
     const base = { carta: cartaFatta, stagione: stagioneFatta, det, passo, w, x0, z0, fiumi, strade };
@@ -424,7 +432,7 @@ export function creaMinimappa(contenitore, opzioni) {
     if (fondo.width !== F) { fondo.width = fondo.height = F; }
     const g = fctx, c = cartaFatta, C = c.cella, Wm = c.cols * C, Hm = c.rows * C;
     // Con `zona` (pixel del fondo) si rifà solo quel rettangolo, con il fondo dove sta (nebbia scoperta camminando).
-    const fx = zona ? fondoInfo.x : pos.x, fz = zona ? fondoInfo.z : pos.z, tx = F / 2 - fx * s, ty = F / 2 - fz * s;
+    const fx = zona ? fondoInfo.x : centro.x, fz = zona ? fondoInfo.z : centro.z, tx = F / 2 - fx * s, ty = F / 2 - fz * s;
     g.save();
     if (zona) { g.beginPath(); g.rect(zona.x, zona.y, zona.w, zona.h); g.clip(); }
     const v = lavoro ?? corrente, det = v?.det ?? dettaglio();
@@ -551,7 +559,7 @@ export function creaMinimappa(contenitore, opzioni) {
     const W = canvas.width, s = dpr / mpp();                 // pixel del dispositivo per metro
     const fi = fondoInfo;
     const fuoriMargine = !fi || fi.s !== s || fi.F !== W + 2 * Math.round(W * MINIMAPPA.fondo.margine)
-      || Math.max(Math.abs(pos.x - fi.x), Math.abs(pos.z - fi.z)) * s > fi.M;
+      || Math.max(Math.abs(centro.x - fi.x), Math.abs(centro.z - fi.z)) * s > fi.M;
     const passato = now - tFondo;
     if (fuoriMargine || fondoSporco || (progresso && passato >= MINIMAPPA.fondo.progressoMs)) {
       rifaiFondo(W, s);
@@ -572,8 +580,8 @@ export function creaMinimappa(contenitore, opzioni) {
     const { x: fx, z: fz, F } = fondoInfo;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(fondo, W / 2 - F / 2 + (fx - pos.x) * s, W / 2 - F / 2 + (fz - pos.z) * s);
-    const tx = W / 2 - pos.x * s, ty = W / 2 - pos.z * s;
+    ctx.drawImage(fondo, W / 2 - F / 2 + (fx - centro.x) * s, W / 2 - F / 2 + (fz - centro.z) * s);
+    const tx = W / 2 - centro.x * s, ty = W / 2 - centro.z * s;
     const P = (x, z) => [x * s + tx, z * s + ty];
     const fuori = (x, y, m) => x < -m || y < -m || x > W + m || y > W + m;
     const cv = opzioni.cavallo?.();
@@ -602,8 +610,13 @@ export function creaMinimappa(contenitore, opzioni) {
       if (!fuori && m.nome) disegnaAggancio(ctx, x, y, m.nome, dpr);   // il nome della meta anche sulla piccola
     }
     if (aggancio && grande) { const [ax, ay] = P(aggancio.x, aggancio.z); disegnaAggancio(ctx, ax, ay, aggancio.nome, dpr); }
-    // Il cavaliere al centro, con la direzione in cui guarda.
-    freccia(W / 2, W / 2, pos.direzione);
+    // Il cavaliere (al centro, se la vista non è trascinata), con la direzione in cui guarda; fuori vista sul bordo.
+    {
+      let [x, y] = P(pos.x, pos.z);
+      const bordo = 8 * dpr;
+      if (fuori(x, y, -bordo)) { const dx = x - W / 2, dy = y - W / 2, k = (W / 2 - bordo) / Math.max(Math.abs(dx), Math.abs(dy)); x = W / 2 + dx * k; y = W / 2 + dy * k; }
+      freccia(x, y, pos.direzione);
+    }
     scala(mpp());
     misure.msRidisegno = performance.now() - t0;
     misure.maxRidisegno = Math.max(misure.maxRidisegno, misure.msRidisegno);
@@ -773,9 +786,17 @@ export function creaMinimappa(contenitore, opzioni) {
   /** Punto del mondo (m) sotto il puntatore. */
   function nelMondo(e) {
     const r = canvas.getBoundingClientRect();
-    return { x: pos.x + (e.clientX - r.left - lato / 2) * mpp(), z: pos.z + (e.clientY - r.top - lato / 2) * mpp() };
+    const c = pianta ? pos : centro;
+    return { x: c.x + (e.clientX - r.left - lato / 2) * mpp(), z: c.z + (e.clientY - r.top - lato / 2) * mpp() };
   }
+  // Trascinare (oltre MINIMAPPA.trascina.sogliaPx) sposta la vista; un clic senza trascinare resta un clic.
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !pos || pianta) return;
+    trascina = { x: e.clientX, y: e.clientY, sx: scosta.x, sz: scosta.z, mosso: false, id: e.pointerId };
+  });
+  canvas.addEventListener('pointerup', () => { if (trascina?.mosso) appenaTrascinato = true; trascina = null; canvas.style.cursor = ''; });
   canvas.addEventListener('click', (e) => {
+    if (appenaTrascinato) { appenaTrascinato = false; return; }
     if (!pos) return;
     if (!grande) { imposta('grande'); return; }
     if (pianta) return;                        // nella pianta il clic non porta in viaggio
@@ -793,13 +814,26 @@ export function creaMinimappa(contenitore, opzioni) {
   });
   const PUNTI = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
   canvas.addEventListener('pointermove', (e) => {
+    if (trascina && (e.buttons & 1)) {
+      const dx = e.clientX - trascina.x, dy = e.clientY - trascina.y;
+      if (!trascina.mosso && Math.hypot(dx, dy) > MINIMAPPA.trascina.sogliaPx) {
+        trascina.mosso = true; canvas.setPointerCapture?.(trascina.id); canvas.style.cursor = 'grabbing';
+      }
+      if (trascina.mosso) {
+        const m = mpp(), max = Math.max(MINIMAPPA.trascina.massimo, lato * m * 4);
+        scosta.x = Math.max(-max, Math.min(max, trascina.sx - dx * m));
+        scosta.z = Math.max(-max, Math.min(max, trascina.sz - dy * m));
+        tTrascina = performance.now(); sporca = true;
+        return;
+      }
+    } else if (trascina) trascina = null;
     if (!grande || !pos || !cartaFatta || pianta) return;
     // Viaggio (G2): la meta conosciuta più vicina entro AGGANCIO_PX si aggancia.
     const prima = aggancio;
     aggancio = null;
     if (opzioni.onMeta) {
       const r = canvas.getBoundingClientRect(), m = mpp();
-      aggancio = metaVicina(opzioni.mete?.() ?? [], (x, z) => [lato / 2 + (x - pos.x) / m, lato / 2 + (z - pos.z) / m],
+      aggancio = metaVicina(opzioni.mete?.() ?? [], (x, z) => [lato / 2 + (x - centro.x) / m, lato / 2 + (z - centro.z) / m],
         e.clientX - r.left, e.clientY - r.top, AGGANCIO_PX);
     }
     if (aggancio !== prima) { canvas.style.cursor = aggancio ? 'pointer' : ''; sporca = true; }
@@ -825,7 +859,7 @@ export function creaMinimappa(contenitore, opzioni) {
     /** Per la console (kd.minimappa.info). */
     get info() {
       const d = (r) => r && { det: r.det, passo: r.passo, n: r.n, righe: r.righe, ms: Math.round(r.ms), x0: r.x0, z0: r.z0, w: r.w, fiumi: r.fiumi.length, strade: r.strade.length };
-      return { stato, livello, mpp: mpp(), lato, dettaglio: dettaglio(), corrente: d(corrente), lavoro: d(lavoro),
+      return { stato, livello, mpp: mpp(), lato, scosta: { ...scosta }, dettaglio: dettaglio(), corrente: d(corrente), lavoro: d(lavoro),
         fondi: misure.fondi, msFondo: +misure.msFondo.toFixed(2), msRidisegno: +misure.msRidisegno.toFixed(2),
         maxRidisegno: +misure.maxRidisegno.toFixed(2), pianta: pianta && { titolo: pianta.titolo, zoom: PIANTA.zoom[zoomPianta], vie: pianta.vie.length, vicoli: pianta.vicoli?.length ?? 0,
           edifici: pianta.edifici.length, noti: pianta.edifici.filter((e) => e.noto).length, mete: pianta.edifici.filter((e) => e.meta).length } };
@@ -840,6 +874,8 @@ export function creaMinimappa(contenitore, opzioni) {
     aggiorna(now) {
       const c = opzioni.carta();
       pos = nascosta || !c ? null : opzioni.posizione();
+      if (pos && (scosta.x || scosta.z) && !trascina && now - tTrascina > MINIMAPPA.trascina.ritornoMs) { scosta.x = scosta.z = 0; sporca = true; }
+      centro = pos && { x: pos.x + scosta.x, z: pos.z + scosta.z, direzione: pos.direzione };
       if (!pos) {
         if (!el.hidden) { el.hidden = true; adatta(); }
         return;
