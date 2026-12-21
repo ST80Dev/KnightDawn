@@ -982,8 +982,22 @@ export function createCartaVista(contenitore, opzioni = {}) {
   function vistaIntera() { vista.cx = carta.cols / 2; vista.cy = carta.rows / 2; vista.z = 1; }
   function limitaVista() {
     vista.z = Math.min(ZOOM_MAX, Math.max(1, vista.z));
-    vista.cx = Math.min(carta.cols, Math.max(0, vista.cx));
-    vista.cy = Math.min(carta.rows, Math.max(0, vista.cy));
+    // In Storia la vista non si ferma al confine (si capirebbe dove finisce il mondo): ci si spinge fino a un mondo intero
+    // oltre, dove c'è solo nebbia, uguale a quella dell'ignoto [richiesta dell'utente, 21/12/2026].
+    const fuori = gioco ? 1 : 0;
+    vista.cx = Math.min(carta.cols * (1 + fuori), Math.max(-carta.cols * fuori, vista.cx));
+    vista.cy = Math.min(carta.rows * (1 + fuori), Math.max(-carta.rows * fuori, vista.cy));
+  }
+  // Zoom della Carta in Storia: ricordato fra un'apertura e l'altra; la prima volta CENTRA_ZOOM.
+  const CENTRA_ZOOM = 12;
+  let zoomGioco = null;
+  /** In Storia, all'apertura: la vista centrata sul cavaliere, allo zoom dell'ultima volta. */
+  function centraSulCavaliere() {
+    const p = diPartita() ? opzioni.posizione?.() : null;
+    if (!p) return false;
+    vista.cx = p.x; vista.cy = p.y; vista.z = zoomGioco ?? CENTRA_ZOOM;
+    limitaVista();
+    return true;
   }
 
   let richiesto = false;
@@ -1603,7 +1617,7 @@ export function createCartaVista(contenitore, opzioni = {}) {
       ctx.beginPath(); ctx.arc(px, py, 4.5 * dpr, 0, Math.PI * 2); ctx.fill();
     }
     const st = carta.statistiche;
-    if (gioco) { elInfo.textContent = `${carta.cols}×${carta.rows} km · zoom ×${fmt(vista.z, 1)}`; chiediDettaglio(); return; }
+    if (gioco) { elInfo.textContent = `zoom ×${fmt(vista.z, 1)}`; chiediDettaglio(); return; }   // niente misure del mondo
     elInfo.textContent = `seme ${carta.seme} · ${carta.cols}×${carta.rows} km · zoom ×${fmt(vista.z, 1)}`
       + (vista.z < DETTAGLIO.da || !conDettaglio() ? '' : dettaglio?.chiave === chiaveVista()
         ? ` · curve ogni ${dettaglio.eq} m` : ' · calcolo del rilievo…');
@@ -1693,11 +1707,15 @@ export function createCartaVista(contenitore, opzioni = {}) {
     const regione = opzioni.regione ? opzioni.regione() : REALE_URL;
     if (attuale && !attuale.reale === !regione) mostra(attuale);   // ogni volta: la posizione del cavaliere cambia
     else if (!carta) genera(new URL(window.location.href).searchParams.get('seme') || '');
+    // In Storia sempre centrata sul cavaliere: dalla posizione nella vista non si capisce in che parte del mondo si è
+    // (richiesta dell'utente, 21/12/2026: con la vista intera la rocca di partenza stava a N/S/E/W del centro).
+    if (gioco) centraSulCavaliere();
     adatta();
     opzioni.onCambio?.(true);
   }
   function chiudi() {
     if (el.hidden) return;
+    if (gioco) zoomGioco = vista.z;
     el.hidden = true;
     inSeme.blur();
     opzioni.onCambio?.(false);
@@ -1953,6 +1971,8 @@ export function createCartaVista(contenitore, opzioni = {}) {
   return {
     get aperta() { return !el.hidden; },
     get carta() { return carta; },
+    /** Centro (km) e zoom della vista: per le prove (centrata sul cavaliere in Storia). */
+    get vista() { return { ...vista }; },
     apri, chiudi,
     alterna() { if (el.hidden) apri(); else chiudi(); },
     /** Carta politica sì/no (tasto P, G3 passo 5). */
