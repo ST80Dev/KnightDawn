@@ -29,9 +29,21 @@ export const ABITANTI = {
   // quando il cavaliere passa entro `vicino` m, solo nella Scena. main.js segna `p.importante` (abitanti.segnaImportanti);
   // qui il comportamento, uno per persona dal suo seme: si ferma a guardare, viene incontro, segue, si mette davanti.
   // Chi lavora a una porta non si allontana dal suo posto più di `guinzaglio` m, e ci torna quando il cavaliere va via.
-  importante: { vicino: 15, guinzaglio: 7, distanza: 2.4, dietro: 3.2, davanti: 3, velocita: 1.15 },
+  // Rivisto il 21/12/2026 (richiesta dell'utente: chi segue sembrava minaccioso e si trovavano troppo facilmente): «segue»
+  // e «davanti» rari; i più si fanno notare poco, e lo «sguardo» solo da `segno` m (si volta a guardarlo e fa un cenno
+  // del capo, poi torna alle sue faccende). Dopo una battuta scambiata, per il resto dell'ora canonica (il Passo), nessuno
+  // dei comportamenti: torna al suo posto (abitanti.parlato).
+  importante: { vicino: 15, segno: 5, guinzaglio: 7, distanza: 2.4, dietro: 3.2, davanti: 3, velocita: 1.15 },
 };
-const COMPORTAMENTI = ['guarda', 'incontro', 'segue', 'davanti', 'cenno'];
+/** Comportamenti delle persone importanti, con il peso: uno per persona dal suo seme. */
+const COMPORTAMENTI = [['sguardo', 0.35], ['cenno', 0.25], ['guarda', 0.15], ['incontro', 0.15], ['segue', 0.05], ['davanti', 0.05]];
+function comportamentoDi(s) {
+  let u = (Math.imul(s >>> 0, 2654435761) >>> 0) / 4294967296;
+  for (const [c, w] of COMPORTAMENTI) { if ((u -= w) < 0) return c; }
+  return COMPORTAMENTI[0][0];
+}
+/** Il Passo (l'ora canonica) di adesso: chi ci ha parlato in questo Passo non si fa più notare fino al prossimo. */
+const passoDiOra = () => (typeof Calendar !== 'undefined' ? Calendar.passiTotali : 0);
 
 /** Chi sta davanti a quale edificio. */
 const RUOLO_EDIFICIO = {
@@ -144,7 +156,7 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
     const colori = { veste: extra.veste ?? scegli(COLORI[ruolo] ?? COLORI.popolano), pelle: scegli(PELLE) };
     const modello = creaPersona({ ruolo, colori, seme: s, attrezzo: extra.attrezzo ?? null });
     const p = { ruolo, nome: NOMI_RUOLI[ruolo] ?? 'Qualcuno', x, z, dir, modello, fisso: true, notturno: false,
-      stato: { modo: 'fermo', velocita: 0 }, comportamento: COMPORTAMENTI[s % COMPORTAMENTI.length], ...extra };
+      stato: { modo: 'fermo', velocita: 0 }, comportamento: comportamentoDi(s), ...extra };
     modello.object.position.set(x, extra.quotaFissa ?? quota(x, z), z);
     modello.object.rotation.y = dir;
     object.add(modello.object);
@@ -342,7 +354,7 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
       o.visible = vicino && (!notte || p.notturno);
       if (!o.visible) continue;
       // Persone importanti (anche chi cammina per le vie: lascia il suo giro e ci torna dopo).
-      if (p.importante && cav && Math.hypot(cav.x - p.x, cav.z - p.z) < ABITANTI.importante.vicino || p.casa && p.via) {
+      if (attiva(p) && cav && Math.hypot(cav.x - p.x, cav.z - p.z) < raggio(p) || p.casa && p.via) {
         notaCavaliere(p, cav, dt);
         p.modello.update(dt, p.stato);
         continue;
@@ -403,6 +415,11 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
    * (guarda, cenno), gli va incontro, lo segue a qualche passo, o gli si mette davanti; senza allontanarsi più di
    * `guinzaglio` m dal suo posto (p.casa), dove torna quando il cavaliere se ne va (p.via).
    */
+  /** Importante e non ancora parlata in questo Passo. */
+  function attiva(p) { return p.importante && p.parlato !== passoDiOra(); }
+  /** Da quanti m si fa notare: lo sguardo solo da vicino. */
+  function raggio(p) { return p.comportamento === 'sguardo' ? ABITANTI.importante.segno : ABITANTI.importante.vicino; }
+
   function notaCavaliere(p, cav, dt) {
     const I = ABITANTI.importante, o = p.modello.object;
     // Il posto: per chi sta fermo il suo; per chi cammina il punto dove ha lasciato il giro (lo riprende da lì).
@@ -410,14 +427,14 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
     p.notando = true;
     // Il gesto (persone3d.js, VEICOLI #684: modello.gesto('cenno' | 'capo'); il segnaposto a capsula non ce l'ha), una
     // volta per incontro, quando la persona ha finito di voltarsi verso il cavaliere: il saluto col braccio o un cenno del capo.
-    if (cav && p.importante && !p.salutato) {
+    if (cav && attiva(p) && !p.salutato) {
       let dd = Math.atan2(cav.x - p.x, cav.z - p.z) - p.dir; dd = Math.atan2(Math.sin(dd), Math.cos(dd));
-      if (Math.abs(dd) < 0.35 && Math.hypot(cav.x - p.x, cav.z - p.z) < ABITANTI.importante.vicino) {
+      if (Math.abs(dd) < 0.35 && Math.hypot(cav.x - p.x, cav.z - p.z) < raggio(p)) {
         p.salutato = true;
         p.modello.gesto?.(p.comportamento === 'cenno' || p.comportamento === 'incontro' ? 'cenno' : 'capo');
       }
     }
-    const vicino = p.importante && cav && Math.hypot(cav.x - p.x, cav.z - p.z) < I.vicino;
+    const vicino = attiva(p) && cav && Math.hypot(cav.x - p.x, cav.z - p.z) < raggio(p);
     let tx = p.x, tz = p.z;
     if (vicino) {
       const dx = cav.x - p.x, dz = cav.z - p.z, d = Math.hypot(dx, dz) || 1;
@@ -456,7 +473,7 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
     const nuove = [];
     for (const p of persone) {
       p.importante = p.modello.object.visible && !!vale(p);
-      const dentro = p.importante && cav && Math.hypot(cav.x - p.x, cav.z - p.z) < ABITANTI.importante.vicino;
+      const dentro = attiva(p) && cav && Math.hypot(cav.x - p.x, cav.z - p.z) < raggio(p);
       if (dentro && !p.notato) nuove.push(p);
       p.notato = !!dentro;
     }
@@ -506,5 +523,8 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
     for (const P of percorsi) for (const q of P) { q[0] += dx; q[1] += dz; }
   }
 
-  return { object, persone, update, spingiFuori, personaVicina, riga, sposta, segnaImportanti };
+  /** Il cavaliere ha scambiato almeno una battuta con p: per il resto di questo Passo non lo segue né gli va incontro. */
+  function parlato(p) { if (p && persone.includes(p)) p.parlato = passoDiOra(); }
+
+  return { object, persone, update, spingiFuori, personaVicina, riga, sposta, segnaImportanti, parlato };
 }
