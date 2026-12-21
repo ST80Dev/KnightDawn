@@ -1636,7 +1636,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   }
 
   /** Loggia: tetto su pilastri di pietra, aperta. */
-  function loggia(c, f, largo, fondo, quota) {
+  function loggia(c, f, largo, fondo, quota, { arredi = true } = {}) {
     const s = [-f[1], f[0]], a = largo / 2, b = fondo / 2, { mn, mx } = quote(c, s, f, a, b);
     piante.push({ id: pid(), chi: chiPianta, cosa: 'loggia', c, s, f, a, b });
     const pav = (quota ?? mx) + 0.15, gronda = pav + 4.2;
@@ -1656,7 +1656,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     parti.pietra.push(prisma(q4(Rt), q4(Rt), gronda - 0.5, gronda));
     const { colmo } = tetto(c, s, f, a, b, gronda, parti.pietra, rnd() < 0.5 ? 'coppi' : 'lastre');
     sagome.push(prisma(q4(Rt), q4(Rt), gronda - 0.5, colmo));
-    arredaLoggia(c, s, f, a, b, pav, gronda, n);
+    if (arredi) arredaLoggia(c, s, f, a, b, pav, gronda, n);
     return { pavimento: pav };
   }
 

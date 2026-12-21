@@ -71,7 +71,7 @@ const R = 0.4;
   const { createRocca, dentroPoligono, distanzaContorno } = await imp('js/3d', 'rocca3d.js');
   const { createBorgo } = await imp('js/3d', 'borgo3d.js');
   const { siToccano } = await imp('js/3d', 'edifici3d.js');
-  const { createVillaggio, createMonastero } = await imp('js/3d', 'villaggio3d.js');
+  const { createVillaggio, createMonastero, MONASTERI: MONASTERI_V } = await imp('js/3d', 'villaggio3d.js');
   const { createMistero } = await imp('js/3d', 'rovine3d.js');
   // Le porte che rispondono (js/data/events_veglia.js, VEGLIA_EDIFICI: lavori a giornata e servizi in ogni luogo).
   const RISPOSTE = (() => {
@@ -195,6 +195,9 @@ const R = 0.4;
         const tipi = new Set(m.edifici.map((e) => e.tipo)), manca = ['chiesa', 'dormitorio', 'biblioteca', 'refettorio', 'foresteria', 'infermeria'].filter((t) => !tipi.has(t));
         if (manca.length) { tot.monasteriIncompleti = (tot.monasteriIncompleti ?? 0) + 1; console.log(seme, l.id, 'monastero senza', manca.join(', ')); }
         tot.pendMonasteri = Math.max(tot.pendMonasteri ?? 0, pend);
+        // Porte degli edifici dentro la cinta raggiungibili dalla porta, come nelle rocche (la stalla sta fuori, sul terrazzo).
+        const em = esamina(m.misure.piante.filter((q) => { const c = q.c ?? q.porta; return !c || dentroPoligono(m.locale.poligono, c[0], c[1]); }), m.locale.poligono, MONASTERI_V.muro.spessore, m.locale.scatole, [], m.locale.porta, () => m.piano);
+        if (em.chiuse === null || em.chiuse.length) { tot.monasteriPorte = (tot.monasteriPorte ?? 0) + 1; console.log(seme, l.id, 'monastero, porte chiuse:', em.chiuse?.join(' ') ?? 'nessun punto di partenza'); }
         if (peggio) { tot.monasteriChiusi = (tot.monasteriChiusi ?? 0) + 1; console.log(seme, l.id, 'monastero: dalla porta al chiostro non si passa a', peggio.x, peggio.z); }
         continue;
       }
@@ -285,9 +288,9 @@ const R = 0.4;
     ` porte chiuse ${tot.chiuse}; soglie sotto il suolo ${tot.interrate}; edifici nei borghi ${tot.edificiB}`);
   console.log(`Lanterne sopra la gronda: ${tot.lanterne} (senza gronda nota: ${tot.senzaGronda})`);
   console.log(`Strade del borgo a meno di 1 m dal muro della rocca o dentro: ${tot.stradeRocca ?? 0} luoghi`);
-  console.log(`Monasteri: ${tot.monasteri ?? 0}; dalla porta al chiostro chiusi ${tot.monasteriChiusi ?? 0}; senza tutti gli edifici ${tot.monasteriIncompleti ?? 0} (difetto della cinta piccola, solo segnalato); pendenza massima del passaggio ${Math.round(Math.atan(tot.pendMonasteri ?? 0) * 180 / Math.PI)}°`);
+  console.log(`Monasteri: ${tot.monasteri ?? 0}; dalla porta al chiostro chiusi ${tot.monasteriChiusi ?? 0}; con porte d'edificio chiuse ${tot.monasteriPorte ?? 0}; senza tutti gli edifici ${tot.monasteriIncompleti ?? 0}; pendenza massima del passaggio ${Math.round(Math.atan(tot.pendMonasteri ?? 0) * 180 / Math.PI)}°`);
   if (PAESI) console.log(`Paesi: ${tot.paesi}; senza osteria ${tot.senzaOste}; con meno di 2 porte oltre l'osteria ${tot.senzaPorte}; porte senza risposta ${tot.mute}; sovrapposizioni ${tot.sovrP}; porte murate ${tot.murate}; varchi chiusi ${tot.varchi}`);
   if (GROTTE) console.log(`Grotte: ${tot.grotte}; senza imboccatura ${tot.grotteSenza}; imboccatura chiusa dai massi ${tot.grotteChiuse}`);
   console.log('Veglia, mancanti (classe:edificio; stalla = né stalla né scuderia nel luogo):', JSON.stringify(mancano));
-  process.exit(tot.sovrR + tot.sovrB + tot.senza + tot.chiuse + tot.interrate + tot.senzaOste + tot.senzaPorte + tot.mute + tot.sovrP + tot.murate + tot.lanterne + tot.varchi + tot.grotteSenza + tot.grotteChiuse + (tot.stradeRocca ?? 0) + (tot.monasteriChiusi ?? 0) + Object.keys(mancano).length ? 1 : 0);
+  process.exit(tot.sovrR + tot.sovrB + tot.senza + tot.chiuse + tot.interrate + tot.senzaOste + tot.senzaPorte + tot.mute + tot.sovrP + tot.murate + tot.lanterne + tot.varchi + tot.grotteSenza + tot.grotteChiuse + (tot.stradeRocca ?? 0) + (tot.monasteriChiusi ?? 0) + (tot.monasteriPorte ?? 0) + (tot.monasteriIncompleti ?? 0) + Object.keys(mancano).length ? 1 : 0);
 })();
