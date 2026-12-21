@@ -50,7 +50,7 @@ const errori = [], avvisi = [];
 const err = (id, m) => errori.push(`${id}: ${m}`);
 const testo = (t, ctx) => (typeof t === 'function' ? t(ctx) : t);
 const TIPI_SITO = ['villaggio', 'ovile', 'mulino', 'eremo', 'rovina', 'grotta', 'ospizio', 'sentinella', 'abbandonato', 'fantastico',
-  'accampamento', 'capanna', 'naturale'];
+  'accampamento', 'capanna', 'naturale', 'casale', 'cappella'];   // casale: luogo minore lungo le strade (siti.js, completaSiti)
 const ORE = [undefined, 'giorno', 'mezzogiorno', 'sera', 'notte'];
 const RUOLI_PERSONA = ['oste', 'fabbro', 'stalliere', 'guaritore', 'chierico', 'maestroArmi', 'armaiolo', 'mercante', 'guardia',
   'popolano', 'popolana', 'bambino', 'contadino', 'frate', 'soldato', 'brigante'];
@@ -1246,6 +1246,57 @@ function riposo() {
   }
 }
 
+// Paniere della Veglia (Incarichi.paniere, cardine 21/12/2026): su 30 semi, quanti incarichi della Veglia per partita,
+// ogni porta con almeno uno, almeno PANIERE_GARZONE per il garzone, ogni incarico pescato in qualche partita, e la
+// sovrapposizione media fra due partite (|A∩B| sulla media delle misure): al più ~1/3.
+function paniereVeglia() {
+  const semi = Array.from({ length: 30 }, (_, i) => 570549 + i * 7919);
+  const veglia = Object.values(Incarichi.catalogo).filter(d => d.fase === 'veglia' && !d.arco && d.offerta);
+  const porte = [...new Set(veglia.map(d => d.offerta.dove.porta))], visti = new Set(), misure = [];
+  const panieri = semi.map(seme => {
+    const P = Incarichi.paniere(seme);
+    misure.push(P.size);
+    for (const id of P) visti.add(id);
+    for (const porta of porte) {
+      const qui = veglia.filter(d => d.offerta.dove.porta === porta && P.has(d.id));
+      if (!qui.length) err('paniere', `seme ${seme}: nessun incarico alla porta ${porta}`);
+    }
+    if ([...P].filter(id => !Incarichi.catalogo[id].scudiero).length < Incarichi.PANIERE_GARZONE) err('paniere', `seme ${seme}: pochi incarichi per il garzone`);
+    if (!Incarichi.nelPaniere(veglia[0], null)) err('paniere', 'senza seme il paniere deve lasciare tutto');
+    return P;
+  });
+  for (const d of veglia) if (!visti.has(d.id)) err('paniere', `${d.id} non è mai pescato in 30 semi`);
+  let somma = 0, coppie = 0;
+  for (let i = 0; i < panieri.length; i++) for (let j = i + 1; j < panieri.length; j++) {
+    const A = panieri[i], B = panieri[j], comuni = [...A].filter(id => B.has(id)).length;
+    somma += comuni / ((A.size + B.size) / 2); coppie++;
+  }
+  const media = somma / coppie;
+  if (media > 0.4) err('paniere', `sovrapposizione media fra due partite ${Math.round(media * 100)} % (al più ~33)`);
+  // Lo stesso mondo, 30 partite (cardine, 21/12/2026): il seme del paniere nasce a caso con la partita (Incarichi.reset)
+  // e si salva; qui con un caso fisso, per una misura ripetibile. Ricaricando resta; i salvataggi di prima usano il mondo.
+  const rnd = Math.random; let h = 12345;
+  G('Math').random = () => ((h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0) % 1e9) / 1e9;
+  const stesso = Array.from({ length: 30 }, () => { Incarichi.reset(); return Incarichi.paniere(Incarichi.semeDelPaniere(570549)); });
+  G('Math').random = rnd;
+  let s2 = 0, c2 = 0;
+  for (let i = 0; i < stesso.length; i++) for (let j = i + 1; j < stesso.length; j++) {
+    const A = stesso[i], B = stesso[j]; s2 += [...A].filter(id => B.has(id)).length / ((A.size + B.size) / 2); c2++;
+  }
+  const media2 = s2 / c2;
+  if (media2 > 0.4) err('paniere', `stesso mondo: sovrapposizione media fra due partite ${Math.round(media2 * 100)} %`);
+  Incarichi.reset();
+  const sp = Incarichi.semePaniere, salvato = JSON.parse(JSON.stringify(Incarichi.toJSON()));
+  Incarichi.reset(); Incarichi.fromJSON(salvato);
+  if (Incarichi.semePaniere !== sp) err('paniere', 'il seme del paniere non si rilegge dal salvataggio');
+  delete salvato.semePaniere; Incarichi.fromJSON(salvato);
+  if (Incarichi.semeDelPaniere(570549) !== 570549) err('paniere', 'un salvataggio di prima non usa il seme del mondo');
+  Incarichi.reset();
+  console.log(`Paniere della Veglia: ${veglia.length} incarichi su ${porte.length} porte (${porte.map(p => `${p} ${veglia.filter(d => d.offerta.dove.porta === p).length}`).join(', ')}); ` +
+    `per partita da ${Math.min(...misure)} a ${Math.max(...misure)} (media ${(misure.reduce((a, b) => a + b, 0) / misure.length).toFixed(1)}); in comune fra due partite in media ${Math.round(media * 100)} % ` +
+    `(30 mondi), ${Math.round(media2 * 100)} % (30 partite sullo stesso mondo)`);
+}
+
 // Mercato vivo (js/data/mercato.js): merci esistenti, frasi per ogni banco, segnaposti noti, fattori sensati.
 function mercato() {
   const M = G('typeof MERCATO === "undefined" ? null : MERCATO'), Items = G('Items');
@@ -1662,6 +1713,7 @@ function oreNeiTesti() {
   const cas = eventiCasuali();
   riposo();
   mercato();
+  paniereVeglia();
   righe.push('', ...risalita());
   if (MONDI) righe.push(...await mondi(MONDI.split(',').map(Number)));
   if (SEMI) righe.push(...await mondi(Array.from({ length: +SEMI || 30 }, (_, i) => 570549 + i * 7919)));

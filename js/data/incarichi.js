@@ -61,7 +61,7 @@ Incarichi.registra({
 
 // ─── Veglia: la notte all'ovile ──────────────────────────────────────────────
 Incarichi.registra({
-  id: 'veglia.ovile', fase: 'veglia', titolo: 'Una notte all\'ovile', rischio: 2,
+  id: 'veglia.ovile', fase: 'veglia', titolo: 'Una notte all\'ovile', rischio: 2, scudiero: true,
   requisiti: ctx => ctx.knight.rango !== 'garzone' && _giorno(),
   offerta: {
     dove: { porta: 'stalla' }, chi: 'Lo stalliere',
@@ -74,7 +74,8 @@ Incarichi.registra({
   inizio: 'guardia',
   tappe: {
     guardia: {
-      dove: { sito: ['ovile'], entro: 5000 }, ore: 'notte', proposito: 'Vegliare sul gregge dell\'ovile.',
+      // Anche le capanne dei pastori (21/12/2026): l'ovile più vicino al borgo può essere oltre PRIMI.entro (16 km sul 570549).
+      dove: { sito: ['ovile', 'capanna'], entro: 5000 }, ore: 'notte', proposito: 'Vegliare sul gregge dell\'ovile.',
       titolo: 'L\'ovile',
       testo: 'Il pastore ti indica il recinto con il mento e si stringe nel mantello. Le pecore si ammassano nel buio; il cane ringhia verso il bosco.',
       opzioni: [
@@ -658,7 +659,7 @@ Incarichi.registra({
 
 // ─── I fuochi sulla collina (guai di notte, da scudiero) ────────────────────
 Incarichi.registra({
-  id: 'veglia.fuochi', fase: 'veglia', titolo: 'Fuochi sulla collina', rischio: 3,
+  id: 'veglia.fuochi', fase: 'veglia', titolo: 'Fuochi sulla collina', rischio: 3, scudiero: true,
   requisiti: ctx => ctx.knight.rango !== 'garzone' && _giorno(),
   offerta: {
     dove: { porta: 'saladarmi' }, chi: "Il maestro d'armi",
@@ -724,6 +725,580 @@ Incarichi.registra({
   },
   ricompensa: { oro: 5, esperienza: 5 },
   fallimento: { testo: 'Dei fuochi sulla collina non saprai altro.', esperienza: 1 },
+});
+
+// ─── Veglia, il paniere allargato (cardine, 21/12/2026: «sempre gli stessi incarichi»; docs/MISSIONI.md) ─────────
+// Altri dodici incarichi del borgo di partenza, 4–5 per porta: a ogni Storia se ne pescano 1–2 per porta dal seme del
+// mondo (Incarichi.nelPaniere). `scudiero: true`: solo da scudiero (anche requisiti), e mai l'unico della sua porta.
+
+// Mercato: la bilancia truccata (piccolo mistero, senza scontri)
+Incarichi.registra({
+  id: 'veglia.bilancia', fase: 'veglia', titolo: 'La bilancia del sale', rischio: 1,
+  requisiti: () => _giorno(),
+  offerta: {
+    dove: { porta: 'mercato' }, chi: 'Il venditore di sale',
+    testo: "Il venditore di sale ti parla senza alzare gli occhi dal banco. «Da una settimana i clienti mi dicono che il mio sale pesa meno di quello del banco in fondo. Io peso giusto. Qualcuno mi fa il gioco sporco. Scopri chi, e ti pago.»",
+    accetta: 'Accettare',
+    voce: { chi: 'Voce di mercato', testo: 'Al mercato c\'è chi giura che una bilancia pesa storto.',
+      varianti: ['{Al mercato|Fra i banchi} c\'è chi giura che {una bilancia|un piatto} pesa storto{, e non si sa di chi|}.', 'Il venditore di sale {di {borgo}|} perde clienti e non sa perché.'] },
+  },
+  scadenza: 2 * 24 * 60,
+  inizio: 'banchi',
+  tappe: {
+    banchi: {
+      dove: { porta: 'mercato' }, ore: 'giorno', proposito: 'Scoprire chi trucca il peso del sale.',
+      titolo: 'Fra i banchi',
+      testo: 'Il mercato è pieno di gente e di voci. Due banchi di sale, uno vicino all\'altro; un garzone va e viene fra i due con un sacchetto sotto il braccio.',
+      opzioni: [
+        { text: 'Restare a guardare il garzone (1 ora)', minuti: 60,
+          caso: [{ p: 0.7, vai: 'garzone', reply: 'Alla terza volta lo vedi: passando dietro il banco del tuo uomo, sfiora il piatto della bilancia.' },
+                 { p: 0.3, vai: 'nulla', reply: 'Il garzone si accorge di te e non si fa più vedere.' }] },
+        { text: 'Comprare un pugno di sale ai due banchi e pesarlo dal fabbro', minuti: 40, effects: [{ type: 'oro', delta: -1 }], vai: 'peso',
+          reply: 'Il fabbro mette i due sacchetti sulla sua stadera e fischia.' },
+        { text: 'Accusare subito il banco in fondo, davanti a tutti', vai: 'fallito',
+          reply: 'Il venditore del banco in fondo ti ride in faccia, e la gente ride con lui.' },
+        NON_ORA,
+      ],
+    },
+    peso: {
+      dove: { qui: true }, proposito: 'Scoprire chi trucca il peso del sale.',
+      titolo: 'La stadera', testo: '«Il sale del tuo uomo pesa giusto», dice il fabbro. «È la sua bilancia che mente: sotto il piatto c\'è un grumo di cera.»',
+      opzioni: [
+        { text: 'Tornare dal venditore di sale con la prova', vai: 'garzone' },
+      ],
+    },
+    nulla: {
+      dove: { qui: true }, proposito: 'Scoprire chi trucca il peso del sale.',
+      titolo: 'Nessuna prova', testo: 'Senza il garzone, non hai niente in mano. Il venditore di sale ti guarda, speranzoso.',
+      opzioni: [
+        { text: 'Raccontare quel poco che hai visto', vai: 'fallito', reply: '«Un garzone? Ce ne sono cento.» Sospira.' },
+        { text: 'Pesare il sale dal fabbro, almeno', minuti: 40, effects: [{ type: 'oro', delta: -1 }], vai: 'peso' },
+      ],
+    },
+    garzone: {
+      dove: { porta: 'mercato' }, ore: 'giorno', proposito: 'Dire al venditore di sale chi gli trucca la bilancia.',
+      titolo: 'Il venditore di sale', testo: 'Il venditore di sale ascolta, poi raschia la cera da sotto il piatto con l\'unghia. Il garzone, al banco in fondo, è sparito.',
+      opzioni: [
+        { text: 'Lasciare che se la sbrighi lui con il vicino', minuti: 15, vai: 'riuscito', reply: 'Quattro monete, e una manciata di sale «per la minestra».' },
+        { text: 'Andare insieme dal banco in fondo e farlo restituire', minuti: 30, vai: 'riuscito', ricompensa: { oro: 5, esperienza: 5 },
+          reply: 'Il vicino restituisce il dovuto a denti stretti. Il venditore ti dà cinque monete.' },
+      ],
+    },
+  },
+  ricompensa: { oro: 4, esperienza: 4 },
+  fallimento: { testo: 'Il venditore di sale continua a perdere clienti.', esperienza: 1 },
+});
+
+// Mercato: il cesto di mele per il casale (consegna)
+Incarichi.registra({
+  id: 'veglia.mele', fase: 'veglia', titolo: 'Il cesto di mele', rischio: 1,
+  oggetto: 'Cesto di mele',
+  requisiti: () => _giorno(),
+  offerta: {
+    dove: { porta: 'mercato' }, chi: 'La fruttivendola',
+    testo: "La fruttivendola ti mette davanti un cesto colmo. «Le ha ordinate la padrona del casale qui fuori, per la festa di sua figlia. Io non posso lasciare il banco. Portagliele oggi, e intere: le conta, quella.»",
+    accetta: 'Prendere il cesto',
+    voce: { chi: 'Voce di mercato', testo: 'La fruttivendola cerca qualcuno che porti un cesto fuori porta.',
+      varianti: ['La fruttivendola {cerca|ha bisogno di} {qualcuno|un paio di braccia} per portare un cesto fuori porta.'] },
+  },
+  scadenza: 24 * 60,
+  inizio: 'strada',
+  tappe: {
+    strada: {
+      dove: { fuori: true, oltre: 400 }, proposito: 'Portare il cesto di mele al casale.',
+      titolo: 'Sulla strada', testo: 'Tre ragazzini ti seguono da un po\', a distanza. Il più grande si fa avanti e allunga la mano verso il cesto. «Una sola, cavaliere. Per uno.»',
+      opzioni: [
+        { text: 'Dargliene una a testa', vai: 'casale', fatto: 'ragazzi.mele', reply: 'Spariscono nei campi ridendo. Il cesto è un po\' meno colmo.' },
+        { text: 'Mandarli via e tirare dritto', vai: 'casale' },
+        { text: 'Posare il cesto e rincorrerli', caso: [{ p: 0.6, vai: 'casale', reply: 'Scappano senza toccare niente. Torni al cesto col fiatone.' },
+          { p: 0.4, vai: 'fallito', reply: 'Mentre corri dietro a due, il terzo si porta via il cesto.' }] },
+      ],
+    },
+    casale: {
+      dove: { sito: ['casale', 'villaggio'], entro: 4000 }, ore: 'giorno', proposito: 'Portare il cesto di mele al casale.',
+      titolo: 'Il casale', testo: 'Nel cortile del casale appendono ghirlande. La padrona ti vede col cesto e si asciuga le mani nel grembiule.',
+      opzioni: [
+        { text: 'Consegnare il cesto', minuti: 15, vai: 'riuscito', reply: 'Conta le mele una per una, poi ti paga e ti dà un pezzo di focaccia.' },
+        NON_ORA,
+      ],
+    },
+  },
+  ricompensa: { oro: 3, esperienza: 3 },
+  fallimento: { testo: 'La festa del casale sarà senza mele.', esperienza: 1 },
+});
+
+// Mercato: la notte sotto la loggia (guai notturni)
+Incarichi.registra({
+  id: 'veglia.loggia', fase: 'veglia', titolo: 'Il carro sotto la loggia', rischio: 2,
+  requisiti: () => _giorno(),
+  offerta: {
+    dove: { porta: 'mercato' }, chi: 'Un mercante di panni',
+    testo: "Un mercante di panni, forestiero, tiene d'occhio il suo carro come una chioccia. «Riparto domattina presto. Stanotte il carro dorme sotto la loggia, e io non mi fido di questo borgo. Veglialo tu fino al mattino.»",
+    accetta: 'Accettare',
+    voce: { chi: 'Voce di mercato', testo: 'Un mercante forestiero cerca chi gli vegli il carro di notte.',
+      varianti: ['Un mercante {forestiero|di passaggio} cerca chi gli vegli il carro {di notte|fino all\'alba}.'] },
+  },
+  scadenza: 24 * 60,
+  inizio: 'notte',
+  tappe: {
+    notte: {
+      dove: { porta: 'mercato' }, ore: 'notte', proposito: 'Vegliare il carro del mercante sotto la loggia.',
+      titolo: 'Sotto la loggia', testo: 'La piazza è vuota. Il carro è coperto da un telo legato stretto; il mercante russa nella locanda di fronte.',
+      opzioni: [
+        { text: 'Sedersi sul timone e vegliare', minuti: 180,
+          caso: [{ p: 0.5, vai: 'ladro' }, { p: 0.5, vai: 'alba', reply: 'Un gatto, una ronda che passa, il vento nel telo. Nient\'altro.' }] },
+        { text: 'Nascondersi nell\'ombra di una colonna', minuti: 180,
+          caso: [{ p: 0.6, vai: 'sorpresa' }, { p: 0.4, vai: 'alba', reply: 'Nessuno si avvicina al carro. Le gambe ti fanno male.' }] },
+        { text: 'Dormire sotto il carro', minuti: 300,
+          caso: [{ p: 0.5, vai: 'alba', reply: 'Al mattino il telo è intatto. Fortuna.' }, { p: 0.5, vai: 'fallito', reply: 'Al risveglio il telo è tagliato e manca una pezza di panno buono.' }] },
+        NON_ORA,
+      ],
+    },
+    ladro: {
+      dove: { qui: true }, proposito: 'Vegliare il carro del mercante.',
+      titolo: 'Un coltello nel telo', testo: 'Una figura sbuca dal vicolo e taglia la corda del telo, senza fretta, come se sapesse che sei lì.',
+      opzioni: [
+        { text: 'Affrontarlo', combat: { enemy: 'banditi.ladro', vittoria: 'alba', stallo: 'alba', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Gridare per svegliare la locanda', caso: [{ p: 0.6, vai: 'alba', reply: 'Si accendono due finestre. Il ladro sparisce.' },
+          { p: 0.4, vai: 'fallito', reply: 'Prima che qualcuno si affacci, è già lontano con una pezza sotto il braccio.' }] },
+      ],
+    },
+    sorpresa: {
+      dove: { qui: true }, proposito: 'Vegliare il carro del mercante.',
+      titolo: 'Dall\'ombra', testo: 'Il ladro non ti ha visto. È a un passo dal carro, di schiena, col coltello in mano.',
+      opzioni: [
+        { text: 'Saltargli addosso', caso: [{ p: 0.75, vai: 'alba', reply: 'Lo butti a terra; il coltello rotola via e lui scappa scalzo.' },
+          { p: 0.25, vai: 'ladro', reply: 'Si gira all\'ultimo momento.' }] },
+        { text: 'Lasciarlo fare e seguirlo fino al suo covo', minuti: 60, vai: 'fallito', reply: 'Lo perdi fra i vicoli, e con lui la pezza di panno.' },
+      ],
+    },
+    alba: {
+      dove: { qui: true }, proposito: 'Vegliare il carro del mercante.',
+      titolo: 'L\'alba', testo: 'Il mercante esce dalla locanda stiracchiandosi, conta le pezze e annuisce.',
+      opzioni: [{ text: 'Prendere la paga', minuti: 30, vai: 'riuscito', reply: 'Sei monete, e la promessa di salutarti se ripassa.' }],
+    },
+  },
+  ricompensa: { oro: 6, esperienza: 6 },
+  fallimento: { testo: 'Il mercante riparte con un carro più leggero, e una pessima idea del borgo.', esperienza: 2 },
+});
+
+// Taverna: il forestiero che non parla (piccolo mistero)
+Incarichi.registra({
+  id: 'veglia.forestiero', fase: 'veglia', titolo: 'Il forestiero muto', rischio: 1,
+  requisiti: () => _incSera(),
+  offerta: {
+    dove: { porta: 'taverna' }, chi: "L'oste",
+    testo: "L'oste indica con il mento l'angolo della sala. «Quello è qui da tre giorni. Paga, mangia, non dice una parola. Né il nome, né da dove viene. Mi fa paura. Scopri chi è, prima che lo scopra il castellano.»",
+    accetta: 'Accettare',
+    voce: { chi: 'Voce di taverna', testo: 'Alla taverna c\'è un forestiero che non ha detto una parola in tre giorni.',
+      varianti: ['{Alla taverna|Dall\'oste} c\'è un forestiero che non {apre bocca|ha detto il suo nome} da tre giorni.'] },
+  },
+  scadenza: 2 * 24 * 60,
+  inizio: 'sala',
+  tappe: {
+    sala: {
+      dove: { porta: 'taverna' }, ore: 'sera', proposito: 'Scoprire chi è il forestiero della taverna.',
+      titolo: 'L\'angolo della sala', testo: 'Il forestiero ha le mani di chi lavora la pietra, un mantello buono ma consumato, e una ciotola vuota davanti.',
+      opzioni: [
+        { text: 'Sedersi al suo tavolo e offrirgli da bere', minuti: 30, effects: [{ type: 'oro', delta: -1 }],
+          caso: [{ p: 0.6, vai: 'segni', reply: 'Beve, e per la prima volta ti guarda. Poi traccia un segno sul tavolo con il dito bagnato.' },
+                 { p: 0.4, vai: 'sguardo', reply: 'Spinge via il boccale e si alza.' }] },
+        { text: 'Frugare nella sua bisaccia mentre esce', vai: 'bisaccia' },
+        NON_ORA,
+      ],
+    },
+    sguardo: {
+      dove: { qui: true }, proposito: 'Scoprire chi è il forestiero della taverna.',
+      titolo: 'Sulla soglia', testo: 'Il forestiero si ferma sulla soglia, ti fissa, e si tocca la gola con due dita.',
+      opzioni: [
+        { text: 'Capire: non può parlare. Chiedere al cappellano, che sa leggere', vai: 'cappella' },
+        { text: 'Lasciar perdere e dire all\'oste che è un tipo strano', vai: 'fallito', reply: '«Lo sapevo già», brontola l\'oste.' },
+      ],
+    },
+    segni: {
+      dove: { qui: true }, proposito: 'Scoprire chi è il forestiero della taverna.',
+      titolo: 'Un segno sul tavolo', testo: 'È una croce dentro un cerchio, come quelle incise sulle pietre di confine. Il forestiero si tocca la gola: non ha voce.',
+      opzioni: [
+        { text: 'Portarlo dal cappellano, che sa leggere e scrivere', vai: 'cappella' },
+      ],
+    },
+    bisaccia: {
+      dove: { qui: true }, proposito: 'Scoprire chi è il forestiero della taverna.',
+      titolo: 'La bisaccia', testo: 'Uno scalpello, un martello, un pane secco. E una tavoletta di cera con dei segni che non sai leggere. Il forestiero si volta.',
+      opzioni: [
+        { text: 'Restituirgliela e chiedere scusa', vai: 'cappella', reply: 'Ti fissa a lungo. Poi indica la tavoletta, e la cappella oltre la piazza.' },
+        { text: 'Tenere la tavoletta e portarla all\'oste', effects: [{ type: 'onore', delta: -1 }], vai: 'fallito',
+          reply: 'Il forestiero se ne va nella notte senza la sua tavoletta. L\'oste non ci capisce niente nemmeno lui.' },
+      ],
+    },
+    cappella: {
+      dove: { porta: 'cappella' }, proposito: 'Far leggere al cappellano quel che scrive il forestiero.',
+      titolo: 'La cappella', testo: 'Il cappellano mette la candela vicino alla tavoletta. Il forestiero scrive, lento, e il cappellano legge ad alta voce.',
+      opzioni: [
+        { text: 'Ascoltare', minuti: 30, vai: 'riuscito',
+          reply: '«È uno scalpellino. Ha perso la voce per una febbre. Cerca lavoro alla pieve, e aveva paura di essere cacciato come un mendicante.» L\'oste, saputolo, ti paga e gli offre la minestra.' },
+      ],
+    },
+  },
+  ricompensa: { oro: 3, esperienza: 5 },
+  fallimento: { testo: 'Del forestiero muto non si saprà niente.', esperienza: 1 },
+});
+
+// Taverna: la botte del casale (lavoro di fatica)
+Incarichi.registra({
+  id: 'veglia.botte', fase: 'veglia', titolo: 'La botte del casale', rischio: 1,
+  requisiti: () => _giorno(),
+  offerta: {
+    dove: { porta: 'taverna' }, chi: "L'oste",
+    testo: "L'oste si asciuga la fronte. «Al casale qui fuori mi tengono una botte di vino nuovo, già pagata. Il mio carrettiere ha la febbre. Hai le spalle buone: prendi il mio mulo e riportamela entro domani. Intera.»",
+    accetta: 'Accettare',
+    voce: { chi: 'Voce di taverna', testo: 'L\'oste ha una botte da far portare in città, e nessuno che la porti.',
+      varianti: ['L\'oste {ha|aspetta} una botte {da un casale|di vino nuovo} e {nessuno che gliela porti|il carrettiere malato}.'] },
+  },
+  scadenza: 2 * 24 * 60,
+  inizio: 'casale',
+  tappe: {
+    casale: {
+      dove: { sito: ['casale', 'villaggio'], entro: 4000 }, ore: 'giorno', proposito: 'Caricare la botte dell\'oste al casale.',
+      titolo: 'Il casale', testo: 'La botte è in fondo alla cantina, giù per tre gradini sconnessi. Il contadino ti guarda e ride. «Da solo? Auguri.»',
+      opzioni: [
+        { text: 'Farla rotolare su per i gradini, piano', minuti: 60, effects: [{ type: 'forza', delta: -12 }],
+          caso: [{ p: 0.8, vai: 'ritorno', reply: 'Su, un gradino alla volta. Il mulo non è contento, ma la botte è sul basto.' },
+                 { p: 0.2, vai: 'crepata', reply: 'All\'ultimo gradino la botte ti sfugge e batte sul sasso.' }] },
+        { text: 'Pagare il contadino perché ti dia una mano', minuti: 30, effects: [{ type: 'oro', delta: -1 }], vai: 'ritorno',
+          reply: 'In due è un attimo. Il contadino intasca e ti saluta col cappello.' },
+        NON_ORA,
+      ],
+    },
+    crepata: {
+      dove: { qui: true }, proposito: 'Riportare la botte all\'oste.',
+      titolo: 'Una doga crepata', testo: 'Da una doga esce un filo di vino. Non tanto, ma esce.',
+      opzioni: [
+        { text: 'Tappare la crepa con la pece del contadino e partire', minuti: 30, vai: 'ritorno', reply: 'Tiene. Più o meno.' },
+        { text: 'Lasciare la botte al casale e tornare a dirlo', vai: 'fallito' },
+      ],
+    },
+    ritorno: {
+      dove: { porta: 'taverna' }, proposito: 'Riportare la botte all\'oste.',
+      titolo: 'La taverna', testo: 'L\'oste esce sulla soglia, batte la mano sulla botte e ascolta il suono.',
+      opzioni: [
+        { text: 'Scaricarla in cantina', minuti: 20, vai: 'riuscito', reply: 'Quattro monete, e il primo boccale del vino nuovo.' },
+      ],
+    },
+  },
+  ricompensa: { oro: 4, esperienza: 4 },
+  fallimento: { testo: 'L\'oste resterà senza vino nuovo.', esperienza: 1 },
+});
+
+// Stalla: il ferro del corriere (lavoro, nel borgo)
+Incarichi.registra({
+  id: 'veglia.ferro', fase: 'veglia', titolo: 'Il ferro perso', rischio: 1,
+  requisiti: () => _giorno(),
+  offerta: {
+    dove: { porta: 'stalla' }, chi: 'Lo stalliere',
+    testo: "Lo stalliere tiene sollevato lo zoccolo di un sauro. «È del corriere, riparte stasera. Ha perso un ferro per strada e il fabbro non ha tempo per noi. Convincilo tu, o almeno fatti dare un ferro della misura giusta.»",
+    accetta: 'Accettare',
+    voce: { chi: 'Voce di cortile', testo: 'Alla stalla c\'è un cavallo da ferrare in fretta.',
+      varianti: ['{Alla stalla|Dallo stalliere} c\'è un cavallo da ferrare {in fretta|prima di sera}, e il fabbro non ha tempo.'] },
+  },
+  scadenza: 24 * 60,
+  inizio: 'fabbro',
+  tappe: {
+    fabbro: {
+      dove: { porta: 'mercato' }, ore: 'giorno', proposito: 'Convincere il fabbro a ferrare il cavallo del corriere.',
+      titolo: 'La fucina', testo: 'Il fabbro batte su una vanga e non si ferma. «Ho tre aratri prima del tuo cavallo, ragazzo.»',
+      opzioni: [
+        { text: 'Offrirti di tirare il mantice per lui (2 ore)', minuti: 120, effects: [{ type: 'forza', delta: -10 }], vai: 'ferrato',
+          reply: 'Due ore di fumo e scintille. Poi il fabbro si pulisce le mani. «Portami il sauro.»' },
+        { text: 'Chiedergli solo un ferro e i chiodi, e ferrare con lo stalliere', minuti: 30,
+          caso: [{ p: 0.6, vai: 'ferrato', reply: 'Lo stalliere tiene lo zoccolo, tu batti. Storto, ma tiene.' },
+                 { p: 0.4, vai: 'zoppo', reply: 'Un chiodo entra male. Il sauro scalcia.' }] },
+        NON_ORA,
+      ],
+    },
+    zoppo: {
+      dove: { qui: true }, proposito: 'Rimediare al ferro messo male.',
+      titolo: 'Il sauro zoppica', testo: 'Il cavallo tiene lo zoccolo sollevato. Lo stalliere impallidisce.',
+      opzioni: [
+        { text: 'Tornare dal fabbro e pregarlo di rimediare', minuti: 60, effects: [{ type: 'oro', delta: -1 }], vai: 'ferrato',
+          reply: 'Il fabbro bestemmia, toglie il chiodo e rifà tutto in un quarto d\'ora.' },
+        { text: 'Lasciare che sia lo stalliere a spiegarlo al corriere', vai: 'fallito' },
+      ],
+    },
+    ferrato: {
+      dove: { porta: 'stalla' }, proposito: 'Riportare il sauro ferrato allo stalliere.',
+      titolo: 'La stalla', testo: 'Il corriere è già lì con la sella in spalla. Guarda lo zoccolo, poi te.',
+      opzioni: [{ text: 'Consegnargli il cavallo', minuti: 15, vai: 'riuscito', reply: 'Il corriere ti lancia tre monete; lo stalliere una pacca sulla spalla.' }],
+    },
+  },
+  ricompensa: { oro: 3, esperienza: 5 },
+  fallimento: { testo: 'Il corriere ripartirà a piedi, o non ripartirà.', esperienza: 1 },
+});
+
+// Stalla: il puledro nel fosso (ricerca e fatica)
+Incarichi.registra({
+  id: 'veglia.puledro', fase: 'veglia', titolo: 'Il puledro', rischio: 2,
+  requisiti: () => _giorno(),
+  offerta: {
+    dove: { porta: 'stalla' }, chi: 'Lo stalliere',
+    testo: "Lo stalliere ha gli occhi rossi. «Il puledro della baia ha saltato lo steccato. È andato verso le capanne dei pastori. Se me lo perdo, il padrone mi caccia. Trovalo prima di sera.»",
+    accetta: 'Accettare',
+    voce: { chi: 'Voce di cortile', testo: 'Alla stalla è scappato un puledro, e lo stalliere non si dà pace.',
+      varianti: ['{Alla stalla|Allo stalliere} è scappato un puledro{ verso i pascoli|}.'] },
+  },
+  scadenza: 24 * 60,
+  inizio: 'pascolo',
+  tappe: {
+    pascolo: {
+      dove: { sito: ['capanna', 'ovile'], entro: 5000 }, ore: 'giorno', proposito: 'Ritrovare il puledro scappato, verso le capanne dei pastori.',
+      titolo: 'Il pascolo', testo: 'Il pastore ti indica un canalone. Laggiù, in fondo a un fosso pieno di rovi, un puledro nitrisce e scalcia senza riuscire a uscire.',
+      opzioni: [
+        { text: 'Scendere nel fosso e tirarlo su a forza', minuti: 60, effects: [{ type: 'forza', delta: -12 }],
+          caso: [{ p: 0.6, vai: 'ritorno', reply: 'Spine dappertutto, ma alla fine il puledro è sull\'erba e trema.' },
+                 { p: 0.4, vai: 'calcio', reply: 'Il puledro ti scalcia nel petto.' }] },
+        { text: 'Tagliare i rovi e fargli una rampa, con la corda del pastore', minuti: 120, vai: 'ritorno',
+          reply: 'Ci vuole tempo. Il puledro sale da solo, piano, come se l\'avesse pensato lui.' },
+        NON_ORA,
+      ],
+    },
+    calcio: {
+      dove: { qui: true }, proposito: 'Ritrovare il puledro scappato.',
+      titolo: 'Un calcio', testo: 'Sei seduto fra i rovi, senza fiato. Il puledro ti guarda con gli occhi bianchi.',
+      opzioni: [
+        { text: 'Riprovare con calma', minuti: 60, effects: [{ type: 'salute', delta: -6 }],
+          caso: [{ p: 0.7, vai: 'ritorno', reply: 'Gli parli piano, lo prendi per la cavezza. Esce.' }, { p: 0.3, vai: 'fallito', reply: 'Si spaventa di nuovo e sparisce nel bosco.' }] },
+        { text: 'Lasciarlo lì e andare a chiamare lo stalliere', vai: 'fallito', reply: 'Quando tornate, nel fosso non c\'è più niente.' },
+      ],
+    },
+    ritorno: {
+      dove: { porta: 'stalla' }, proposito: 'Riportare il puledro alla stalla.',
+      titolo: 'La stalla', testo: 'Lo stalliere corre incontro al puledro e gli passa le mani sulle gambe, una per una.',
+      opzioni: [{ text: 'Rimetterlo nel recinto', minuti: 15, vai: 'riuscito', reply: '«Nessuno lo saprà mai», ti dice, e ti mette in mano cinque monete.' }],
+    },
+  },
+  ricompensa: { oro: 5, esperienza: 5 },
+  fallimento: { testo: 'Il puledro è perso.', esperienza: 1 },
+});
+
+// Stalla, da scudiero: il cavallo da riportare (consegna, con una tentazione)
+Incarichi.registra({
+  id: 'veglia.morello', fase: 'veglia', titolo: 'Il morello del fattore', rischio: 2, scudiero: true,
+  requisiti: ctx => ctx.knight.rango !== 'garzone' && _giorno(),
+  offerta: {
+    dove: { porta: 'stalla' }, chi: 'Lo stalliere',
+    testo: "Lo stalliere ti porge le redini di un morello. «Il fattore del villaggio qui vicino ce l'ha lasciato da curare. Ora sta bene. Riportaglielo tu, scudiero: a me non danno retta per strada, a te sì.»",
+    accetta: 'Prendere le redini',
+    voce: { chi: 'Voce di cortile', testo: 'Lo stalliere cerca chi riporti un cavallo al suo padrone.',
+      varianti: ['Lo stalliere {cerca|vuole} {qualcuno di fiducia|uno scudiero} per riportare un cavallo{ al villaggio|}.'] },
+  },
+  scadenza: 2 * 24 * 60,
+  inizio: 'strada',
+  tappe: {
+    strada: {
+      dove: { fuori: true, oltre: 700 }, proposito: 'Riportare il morello al fattore del villaggio.',
+      titolo: 'Un compratore', testo: 'Un uomo ben vestito ti affianca a cavallo e guarda il morello con occhio esperto. «Bella bestia. Ti do dieci monete, qui e subito. Il fattore se ne compra un altro.»',
+      opzioni: [
+        { text: 'Rifiutare e tirare dritto', vai: 'villaggio' },
+        { text: 'Vendere il morello', effects: [{ type: 'oro', delta: 8 }, { type: 'onore', delta: -1 }], vai: 'fallito',
+          reply: 'Conta le monete e se ne va col morello. Non ti volti a guardarlo.' },
+        { text: 'Chiedergli chi è, a voce alta', caso: [{ p: 0.5, vai: 'villaggio', reply: 'Sprona il cavallo e se ne va senza rispondere.' },
+          { p: 0.5, vai: 'agguato', reply: 'Smette di sorridere e fischia. Dal fosso si alza un altro uomo.' }] },
+      ],
+    },
+    agguato: {
+      dove: { qui: true }, proposito: 'Riportare il morello al fattore del villaggio.',
+      titolo: 'Ladri di cavalli', testo: 'L\'uomo del fosso afferra le redini del morello. Il compratore resta a guardare, a distanza.',
+      opzioni: [
+        { text: 'Difendere il cavallo', combat: { enemy: 'banditi.affamato', vittoria: 'villaggio', stallo: 'villaggio', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Lasciare le redini', vai: 'fallito', reply: 'Spariscono al trotto. Il fattore non rivedrà il suo morello.' },
+      ],
+    },
+    villaggio: {
+      dove: { sito: ['villaggio'], entro: 6000 }, proposito: 'Riportare il morello al fattore del villaggio.',
+      titolo: 'Il villaggio', testo: 'Il fattore esce dalla stalla e il morello nitrisce. Il fattore, un omone, ride come un bambino.',
+      opzioni: [
+        { text: 'Consegnargli il cavallo', minuti: 15, vai: 'riuscito', reply: 'Ti dà cinque monete e un fiasco per lo stalliere.' },
+        NON_ORA,
+      ],
+    },
+  },
+  ricompensa: { oro: 5, esperienza: 6 },
+  fallimento: { testo: 'Il morello del fattore non torna a casa.', esperienza: 1 },
+});
+
+// Cappella: la campana che suona di notte (piccolo mistero, guai notturni)
+Incarichi.registra({
+  id: 'veglia.campana', fase: 'veglia', titolo: 'La campana di notte', rischio: 1,
+  requisiti: () => _giorno(),
+  offerta: {
+    dove: { porta: 'cappella' }, chi: 'Il cappellano',
+    testo: "Il cappellano abbassa la voce. «Da tre notti la campana batte un colpo solo, dopo Compieta. Le vecchie dicono che è un'anima. Io dico che è qualcuno. Resta sveglio stanotte, e dimmi chi.»",
+    accetta: 'Accettare',
+    voce: { chi: 'Voce di sagrato', testo: 'Di notte la campana della cappella batte un colpo, e nessuno sa chi la tocchi.',
+      varianti: ['{Di notte|Dopo Compieta} la campana {della cappella|del borgo} batte un colpo solo, e {le vecchie parlano di anime|nessuno sa chi la tocchi}.'] },
+  },
+  scadenza: 2 * 24 * 60,
+  inizio: 'notte',
+  tappe: {
+    notte: {
+      dove: { porta: 'cappella' }, ore: 'notte', proposito: 'Scoprire chi suona la campana di notte.',
+      titolo: 'Il campanile', testo: 'La corda della campana pende nel buio, ferma. Dalla finestrella entra il freddo.',
+      opzioni: [
+        { text: 'Aspettare ai piedi della corda', minuti: 120,
+          caso: [{ p: 0.6, vai: 'ragazzo', reply: 'Passi leggeri sulla scala. Qualcuno scende dall\'alto, non sale.' },
+                 { p: 0.4, vai: 'gufo', reply: 'Un colpo, sopra la tua testa. Ma la corda non si è mossa.' }] },
+        { text: 'Salire in cima al campanile', minuti: 60, effects: [{ type: 'forza', delta: -4 }], vai: 'gufo' },
+        { text: 'Dire al cappellano che è un\'anima, e andare a dormire', vai: 'fallito', reply: 'Il cappellano non ci crede. Tu nemmeno.' },
+      ],
+    },
+    ragazzo: {
+      dove: { qui: true }, proposito: 'Scoprire chi suona la campana di notte.',
+      titolo: 'Un ragazzo', testo: 'È il figlio del sagrestano, col mantello sulla testa. Dorme nel campanile da tre notti perché il padre beve e lo picchia, e a volte urta la corda col piede.',
+      opzioni: [
+        { text: 'Portarlo dal cappellano, e dirgli tutto', minuti: 30, vai: 'riuscito', ricompensa: { oro: 3, onore: 1, esperienza: 5 },
+          reply: 'Il cappellano lo prende con sé. Il sagrestano, la domenica, ha una faccia nuova.' },
+        { text: 'Dire al cappellano solo che era il vento', minuti: 15, vai: 'riuscito', reply: 'Il cappellano ti guarda a lungo, ma paga.' },
+      ],
+    },
+    gufo: {
+      dove: { qui: true }, proposito: 'Scoprire chi suona la campana di notte.',
+      titolo: 'In cima', testo: 'Fra le travi, due occhi gialli: un barbagianni. Ogni volta che si posa sul ceppo della campana, il battaglio dà un colpo.',
+      opzioni: [
+        { text: 'Raccontarlo al cappellano, al mattino', minuti: 15, vai: 'riuscito', reply: '«Un uccello!» Ride, sollevato, e paga.' },
+      ],
+    },
+  },
+  ricompensa: { oro: 3, esperienza: 4 },
+  fallimento: { testo: 'La campana continuerà a battere di notte.', esperienza: 1 },
+});
+
+// Cappella: la vecchia del casale (lavoro di carità)
+Incarichi.registra({
+  id: 'veglia.vecchia', fase: 'veglia', titolo: 'La vecchia del casale', rischio: 1,
+  requisiti: () => _giorno(),
+  offerta: {
+    dove: { porta: 'cappella' }, chi: 'Il cappellano',
+    testo: "Il cappellano ti dà un sacchetto di farina e un'ampolla d'olio. «Una vecchia vive sola in un casale qui fuori. Non scende più al borgo. Portale questo, e guarda se le serve altro. La pieve paga poco, ma paga.»",
+    accetta: 'Prendere il sacchetto',
+    voce: { chi: 'Voce di sagrato', testo: 'Il cappellano cerca qualcuno che porti qualcosa a una vecchia sola.',
+      varianti: ['Il cappellano cerca {qualcuno|un ragazzo di buon cuore} che porti {farina e olio|qualcosa} a una vecchia {sola|che non scende più al borgo}.'] },
+  },
+  scadenza: 2 * 24 * 60,
+  inizio: 'casale',
+  tappe: {
+    casale: {
+      dove: { sito: ['casale', 'capanna', 'villaggio'], entro: 4000 }, ore: 'giorno', proposito: 'Portare farina e olio alla vecchia del casale.',
+      titolo: 'Il casale', testo: 'La vecchia apre la porta di uno spiraglio, poi tutta. Il focolare è spento, la catasta vuota, il tetto gocciola in un angolo.',
+      opzioni: [
+        { text: 'Consegnare il sacchetto e tornare', minuti: 15, vai: 'ritorno', reply: 'Ti ringrazia tre volte, e ti guarda andare via dalla soglia.' },
+        { text: 'Spaccarle la legna e accendere il fuoco (2 ore)', minuti: 120, effects: [{ type: 'forza', delta: -10 }], vai: 'ritorno', fatto: 'vecchia.casale',
+          reply: 'Quando il fuoco prende, la vecchia ti racconta di quando il borgo aveva ancora le mura di legno.' },
+        { text: 'Lasciare il sacchetto sulla soglia senza bussare', vai: 'fallito', reply: 'Torni indietro. Chissà se l\'ha trovato.' },
+        NON_ORA,
+      ],
+    },
+    ritorno: {
+      dove: { porta: 'cappella' }, proposito: 'Tornare dal cappellano.',
+      titolo: 'La cappella', testo: 'Il cappellano ti aspetta sui gradini. «Allora? Come sta?»',
+      opzioni: [
+        { text: 'Raccontare com\'è il casale', minuti: 15, vai: 'riuscito', reply: 'Il cappellano annuisce, segna qualcosa, e ti mette in mano tre monete.' },
+      ],
+    },
+  },
+  ricompensa: { oro: 3, esperienza: 4 },
+  fallimento: { testo: 'Il cappellano non saprà come sta la vecchia.', esperienza: 1 },
+});
+
+// Cappella, da scudiero: il pellegrino da accompagnare (protezione)
+Incarichi.registra({
+  id: 'veglia.pellegrino', fase: 'veglia', titolo: 'Il pellegrino', rischio: 2, scudiero: true,
+  requisiti: ctx => ctx.knight.rango !== 'garzone' && _giorno(),
+  offerta: {
+    dove: { porta: 'cappella' }, chi: 'Il cappellano',
+    testo: "Il cappellano ti presenta un uomo magro con il bastone e la conchiglia. «Va alla cappella qui vicino, per un voto. Ha paura della strada, e fa bene. Accompagnalo, scudiero.»",
+    accetta: 'Accompagnarlo',
+    voce: { chi: 'Voce di sagrato', testo: 'Un pellegrino cerca una scorta fino a una cappella vicina.',
+      varianti: ['Un pellegrino {col bastone|con la conchiglia} cerca {una scorta|qualcuno armato} fino alla cappella{ più vicina|}.'] },
+  },
+  scadenza: 2 * 24 * 60,
+  inizio: 'strada',
+  tappe: {
+    strada: {
+      dove: { fuori: true, oltre: 600 }, proposito: 'Accompagnare il pellegrino alla cappella.',
+      titolo: 'Al crocicchio', testo: 'Due uomini seduti sul muretto si alzano quando vi vedono. Uno ha un bastone, l\'altro le mani vuote e la faccia scavata. «La borsa del pellegrino, e passate.»',
+      opzioni: [
+        { text: 'Mettersi davanti al pellegrino', combat: { enemy: 'banditi.affamato', vittoria: 'pieve', stallo: 'pieve', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Dare loro il tuo pane', prereq: _incHaPane, prereqLabel: '(serve pane nello zaino)', effects: [_incTogliPane], vai: 'pieve',
+          reply: 'Lo spezzano in due senza una parola, e vi lasciano passare.' },
+        { text: 'Tornare indietro col pellegrino', vai: 'fallito', reply: 'Il pellegrino piange in silenzio per tutta la strada.' },
+      ],
+    },
+    pieve: {
+      // Una cappella di strada, o la chiesa di un villaggio (non tutti i borghi hanno una pieve vicina).
+      dove: { sito: ['cappella', 'villaggio'], entro: 6000 }, proposito: 'Accompagnare il pellegrino alla cappella.',
+      titolo: 'La cappella', testo: 'Il pellegrino si inginocchia sulla soglia della cappella. Quando si rialza, sembra più leggero.',
+      opzioni: [
+        { text: 'Salutarlo', minuti: 30, vai: 'riuscito', reply: 'Ti dà quattro monete e una conchiglia forata. «Per la strada.»' },
+        NON_ORA,
+      ],
+    },
+  },
+  ricompensa: { oro: 4, esperienza: 6 },
+  fallimento: { testo: 'Il pellegrino non scioglierà il suo voto.', esperienza: 1 },
+});
+
+// Sala d'armi, da scudiero: la ronda sulle mura (guai notturni)
+Incarichi.registra({
+  id: 'veglia.ronda', fase: 'veglia', titolo: 'La ronda', rischio: 2, scudiero: true,
+  requisiti: ctx => ctx.knight.rango !== 'garzone' && _giorno(),
+  offerta: {
+    dove: { porta: 'saladarmi' }, chi: "Il maestro d'armi",
+    testo: "Il maestro d'armi ti squadra. «Una sentinella è malata. Stanotte fai la ronda tu, dal portone alla postierla e ritorno, fino al cambio. Se vedi qualcosa, non fare niente da solo: suona il corno.»",
+    accetta: 'Accettare',
+    voce: { chi: 'Voce di cortile', testo: 'Manca una sentinella, e il maestro d\'armi cerca chi faccia la ronda stanotte.',
+      varianti: ['{Manca una sentinella|Una guardia è malata}, e il maestro d\'armi cerca chi faccia la ronda {stanotte|sulle mura}.'] },
+  },
+  scadenza: 24 * 60,
+  inizio: 'mura',
+  tappe: {
+    mura: {
+      dove: { porta: 'saladarmi' }, ore: 'notte', proposito: 'Fare la ronda sulle mura fino al cambio.',
+      titolo: 'Sulle mura', testo: 'Il cammino di ronda è stretto e bagnato. Sotto, il fossato; sopra, poche stelle. Alla postierla, una corda pende dal merlo.',
+      opzioni: [
+        { text: 'Suonare il corno', minuti: 60, vai: 'guardie', reply: 'Arrivano due guardie con le torce.' },
+        { text: 'Sporgerti a guardare giù', minuti: 10,
+          caso: [{ p: 0.5, vai: 'innamorato', reply: 'Qualcuno sta salendo.' }, { p: 0.5, vai: 'ladro', reply: 'Qualcuno sta scendendo, con un sacco in spalla.' }] },
+        { text: 'Far finta di niente e finire il giro', minuti: 180, vai: 'fallito', reply: 'Al mattino manca un sacco di grano dal magazzino.' },
+      ],
+    },
+    guardie: {
+      dove: { qui: true }, proposito: 'Fare la ronda sulle mura fino al cambio.',
+      titolo: 'Le torce', testo: 'Le torce illuminano la corda e il fossato. Le guardie scendono alla postierla e ti fanno segno di restare al tuo posto.',
+      opzioni: [
+        { text: 'Lasciare che le guardie se ne occupino, e finire la ronda', minuti: 120, vai: 'riuscito',
+          reply: 'Il maestro d\'armi, al cambio, annuisce. «Il corno. Bene. Non tutti lo suonano.»' },
+      ],
+    },
+    innamorato: {
+      dove: { qui: true }, proposito: 'Fare la ronda sulle mura fino al cambio.',
+      titolo: 'Sulla corda', testo: 'È un ragazzo del borgo, con un mazzo di fiori di campo fra i denti. Si ferma a metà corda e ti guarda, terrorizzato.',
+      opzioni: [
+        { text: 'Tirarlo su e mandarlo a casa con una ramanzina', minuti: 120, vai: 'riuscito', ricompensa: { oro: 4, esperienza: 6 },
+          reply: 'Al cambio non ne parli. Il maestro d\'armi non chiede.' },
+        { text: 'Tirarlo su e consegnarlo al maestro d\'armi', minuti: 120, vai: 'riuscito', reply: '«La corda la toglierai tu, domani.»' },
+      ],
+    },
+    ladro: {
+      dove: { qui: true }, proposito: 'Fare la ronda sulle mura fino al cambio.',
+      titolo: 'Il sacco', testo: 'L\'uomo tocca terra e si carica il sacco in spalla. Fra poco sarà nel bosco.',
+      opzioni: [
+        { text: 'Calarti giù per la corda e fermarlo', combat: { enemy: 'banditi.ladro', vittoria: 'riuscito', stallo: 'guardie', fuga: 'fallito', altrimenti: 'fallito' } },
+        { text: 'Suonare il corno, adesso', vai: 'guardie', reply: 'Il ladro lascia il sacco e corre. Arrivano le guardie con le torce.' },
+      ],
+    },
+  },
+  ricompensa: { oro: 5, esperienza: 7 },
+  fallimento: { testo: 'Il maestro d\'armi non ti darà un\'altra ronda tanto presto.', esperienza: 2 },
 });
 
 // ═══ Lotto 3: dopo l'investitura (docs/MISSIONI.md §3) ═════════════════════════════════════════════════════════════
@@ -3423,4 +3998,45 @@ Incarichi.registra({
   },
   ricompensa: { oro: 25, onore: 1, esperienza: 30, fatto: 'eclisse.compiuta' },
   fallimento: { testo: 'Il giorno senza sole è passato, e all\'altare qualcuno ha versato il sangue di un cavaliere.', esperienza: 6 },
+});
+
+// Sala d'armi: il fantoccio nuovo (lavoro, anche da garzone)
+Incarichi.registra({
+  id: 'veglia.fantoccio', fase: 'veglia', titolo: 'Il fantoccio', rischio: 1,
+  requisiti: () => _giorno(),
+  offerta: {
+    dove: { porta: 'saladarmi' }, chi: "Il maestro d'armi",
+    testo: "Il maestro d'armi prende a calci quel che resta del fantoccio di paglia. «Me l'hanno sfondato i ragazzi del capitano. Ne voglio uno nuovo per domani: paglia buona, un palo dritto, e che regga un colpo vero. Trovale fuori, al casale.»",
+    accetta: 'Accettare',
+    voce: { chi: 'Voce di cortile', testo: 'Il maestro d\'armi cerca chi gli rifaccia il fantoccio per gli esercizi.',
+      varianti: ['Il maestro d\'armi {cerca|vuole} {qualcuno|un ragazzo con le mani buone} che gli rifaccia il fantoccio{ di paglia|}.'] },
+  },
+  scadenza: 2 * 24 * 60,
+  inizio: 'paglia',
+  tappe: {
+    paglia: {
+      dove: { sito: ['casale', 'villaggio'], entro: 4000 }, ore: 'giorno', proposito: 'Procurarsi paglia e un palo per il fantoccio del maestro d\'armi.',
+      titolo: 'Il fienile del casale', testo: 'Il fienile è pieno fino al tetto. Il contadino sta riparando una staccionata e ti guarda arrivare senza smettere di battere.',
+      opzioni: [
+        { text: 'Chiedergli paglia e un palo in cambio di una mano alla staccionata (1 ora)', minuti: 60, effects: [{ type: 'forza', delta: -8 }], vai: 'cortile',
+          reply: 'Lavorate in silenzio. Alla fine ti carica sulle spalle una balla di paglia e un palo di castagno.' },
+        { text: 'Comprare paglia e palo', minuti: 15, effects: [{ type: 'oro', delta: -1 }], vai: 'cortile', reply: 'Una moneta, e il contadino ti aiuta pure a legare la balla.' },
+        { text: 'Prendere la paglia dal retro del fienile senza chiedere', caso: [{ p: 0.6, vai: 'cortile', reply: 'Nessuno ti vede. Il palo lo stacchi da una siepe.' },
+          { p: 0.4, vai: 'fallito', reply: 'Il contadino ti vede, e ti rincorre col martello fino alla strada.' }] },
+        NON_ORA,
+      ],
+    },
+    cortile: {
+      dove: { porta: 'saladarmi' }, proposito: 'Fare il fantoccio nuovo per il maestro d\'armi.',
+      titolo: 'Il cortile d\'armi', testo: 'Paglia, palo, corda. Il maestro d\'armi incrocia le braccia e aspetta.',
+      opzioni: [
+        { text: 'Fare il fantoccio con calma, legando stretto (1 ora)', minuti: 60, vai: 'riuscito',
+          reply: 'Il maestro d\'armi gli tira un fendente. Il fantoccio oscilla e torna su. «Questo sì.» Tre monete.' },
+        { text: 'Farlo in fretta', minuti: 20, caso: [{ p: 0.5, vai: 'riuscito', reply: 'Regge. Per ora.' },
+          { p: 0.5, vai: 'fallito', reply: 'Al primo colpo la testa di paglia vola in mezzo al cortile. Ridono tutti.' }] },
+      ],
+    },
+  },
+  ricompensa: { oro: 3, esperienza: 4 },
+  fallimento: { testo: 'Il cortile d\'armi resta senza fantoccio.', esperienza: 1 },
 });

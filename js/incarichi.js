@@ -113,12 +113,20 @@ const Incarichi = {
   // luogo dell'offerta (main.js cammino(): 8000 m ≈ «2 ore di cammino»). Senza una meta così vicina l'incarico non si
   // offre; un carro da seguire non va oltre `entro` m di strada.
   PRIMI: { errante: 3, entro: 8000 },
+  PANIERE_GARZONE: 3,     // incarichi della Veglia per il garzone (senza `scudiero`) in ogni paniere, almeno
+  PANIERE_DUE: 0.25,       // probabilità che una porta della Veglia (con più di 2 incarichi) ne abbia 2 nel paniere [DA TARARE]
 
   rng: Math.random,
 
   registra(def) { this.catalogo[def.id] = def; },
   def(id) { return this.catalogo[id] || null; },
-  reset() { this.attivi = []; this.chiusi = []; this.annunciati = []; this.fatti = []; this.espInAttesa = 0; this.spunti = []; },
+  // Seme del paniere della Veglia (cardine, 21/12/2026): pescato a caso alla nascita di ogni partita e salvato con lei, così
+  // due Storie sullo stesso mondo hanno panieri diversi; nei salvataggi di prima manca e vale il seme del mondo.
+  semePaniere: null,
+  reset() { this.attivi = []; this.chiusi = []; this.annunciati = []; this.fatti = []; this.espInAttesa = 0; this.spunti = [];
+    this.semePaniere = Math.floor(Math.random() * 2147483647); },
+  /** Il seme del paniere di questa partita: il suo, o (salvataggi di prima) quello del mondo `semeMondo`. */
+  semeDelPaniere(semeMondo) { return this.semePaniere != null ? this.semePaniere : semeMondo; },
   sa(fatto) { return this.fatti.includes(fatto); },
   impara(fatto) { if (fatto && !this.sa(fatto)) this.fatti.push(fatto); },
 
@@ -394,6 +402,7 @@ const Incarichi = {
     if (this.aperto(def.id)) return false;
     const luogo = ctx && ctx.luogo;
     if (!this._luogoVa(def, luogo)) return false;
+    if (!this.nelPaniere(def, ctx.seme)) return false;
     if (this._finito(def, luogo.id)) return false;
     if ((def.esclude || []).some(id => this.aperto(id))) return false;
     if (!this._inFinestra(def, luogo.id)) return false;
@@ -435,6 +444,39 @@ const Incarichi = {
       return s && !(t.dove.max && Math.hypot(s.x - luogo.x, s.z - luogo.z) > t.dove.max); })) return false;
     if (this.primi(ctx) && !this._meteVicine(def, ctx, luogo)) return false;
     return true;
+  },
+  /**
+   * Il paniere della Veglia (cardine, 21/12/2026: «sempre gli stessi incarichi»): a ogni Storia, dal seme del paniere
+   * (ctx.seme: semeDelPaniere, della partita), per ogni porta 1 o 2 degli incarichi di fase 'veglia' che vi si offrono; gli altri non ci sono in quella
+   * partita; almeno PANIERE_GARZONE non sono da scudiero (def.scudiero), per chi non lo è ancora. Senza seme (verifica
+   * delle singole strade): tutti. Le altre fasi: sempre.
+   */
+  nelPaniere(def, seme) {
+    if (def.fase !== 'veglia' || seme == null) return true;
+    return this.paniere(seme).has(def.id);
+  },
+  /** Gli id degli incarichi della Veglia pescati per il seme `seme` (Set, in cache per seme e catalogo). */
+  paniere(seme) {
+    const n = Object.keys(this.catalogo).length;
+    if (this._paniere && this._paniere.seme === seme && this._paniere.n === n) return this._paniere.ids;
+    const porte = {};
+    for (const d of Object.values(this.catalogo)) {
+      if (d.fase !== 'veglia' || d.arco || !d.offerta) continue;
+      (porte[d.offerta.dove.porta] = porte[d.offerta.dove.porta] || []).push(d);
+    }
+    const ids = new Set();
+    for (const [porta, lista] of Object.entries(porte)) {
+      const ordine = lista.slice().sort((a, b) => this._caso(`${a.id}#${seme}`) - this._caso(`${b.id}#${seme}`));
+      const quanti = lista.length <= 2 ? 1 : this._caso(`${porta}#${seme}`) < this.PANIERE_DUE ? 2 : 1;
+      for (const d of ordine.slice(0, quanti)) ids.add(d.id);
+    }
+    // Per il garzone (prima dello scudierato): almeno PANIERE_GARZONE incarichi senza `scudiero`, i primi degli esclusi.
+    const garzone = () => [...ids].filter(id => !this.catalogo[id].scudiero).length;
+    const altri = Object.values(porte).flat().filter(d => !d.scudiero && !ids.has(d.id))
+      .sort((a, b) => this._caso(`${a.id}#${seme}#g`) - this._caso(`${b.id}#${seme}#g`));
+    while (garzone() < this.PANIERE_GARZONE && altri.length) ids.add(altri.shift().id);
+    this._paniere = { seme, n, ids };
+    return ids;
   },
   /** Offerte a questa porta (ruolo) del luogo in ctx.luogo: al più OFFERTE_PER_LUOGO, le stesse per tutta la finestra. */
   offerteAllaPorta(ruolo, ctx) {
@@ -965,7 +1007,7 @@ const Incarichi = {
   // ─── Salvataggio ───────────────────────────────────────────────────────────
   toJSON() {
     return { attivi: this.attivi, chiusi: this.chiusi, annunciati: this.annunciati, fatti: this.fatti, espInAttesa: this.espInAttesa,
-      spunti: this.spunti };
+      spunti: this.spunti, semePaniere: this.semePaniere };
   },
   fromJSON(d) {
     d = d || {};
@@ -996,5 +1038,6 @@ const Incarichi = {
     this.fatti = Array.isArray(d.fatti) ? d.fatti : [];
     this.espInAttesa = +d.espInAttesa || 0;
     this.spunti = Array.isArray(d.spunti) ? d.spunti : [];
+    this.semePaniere = Number.isFinite(d.semePaniere) ? d.semePaniere : null;   // salvataggi di prima: il seme del mondo
   },
 };

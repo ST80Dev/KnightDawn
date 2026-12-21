@@ -3369,8 +3369,9 @@ function luogoQui(x, z) {
   const s = (carta.siti ?? []).find((q) => q.tipo === 'villaggio' && Math.hypot(q.x - x, q.z - z) < r * 0.6);
   return s ? luogoInfo({ sito: s }) : null;
 }
+// seme: il paniere della Veglia di questa partita (Incarichi.nelPaniere, semeDelPaniere: suo, o del mondo nei salvataggi di prima).
 const ctxIncarichi = (luogo = luogoAperto) => Events._ctx({ ...contestoEventi(), luogo, raggiungibile,
-  partenza: luogoInfo(partenzaLuogo()) });
+  partenza: luogoInfo(partenzaLuogo()), seme: carta ? Incarichi.semeDelPaniere(carta.seme) : null });
 // Robustezza (1/12/2026): un incarico non blocca mai la partita. Al caricamento si annullano senza costi quelli i cui
 // posti non esistono più (mondo cambiato); ogni tanto, quelli la cui meta non si raggiunge più dalla posizione del
 // cavaliere (Incarichi.annulla, nota nella cronaca e nel diario).
