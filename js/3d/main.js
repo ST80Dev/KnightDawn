@@ -1716,7 +1716,7 @@ function spuntoMercato(p, info) {
         .map((q) => ({ q, d: Math.hypot(q.x - x, q.z - z) })).filter((c) => c.d < 12000).sort((a, b) => a.d - b.d)[0]?.q;
       if (!s) return null;
       _vociMondo.add(s);
-      if (typeof Conoscenza !== 'undefined' && Conoscenza.attiva) Conoscenza.rivela(s.x, s.z, 250, 1);
+      segnaZonaDi(s);
       return riempi(aCaso(S.covo), { dove: dirDa(s.x, s.z), quanto: cammino(Math.hypot(s.x - x, s.z - z)) });
     },
     () => (typeof Seguito !== 'undefined' && Seguito.limiti?.().compagni && info?.tipo === 'borgo' ? aCaso(S.compagno) : null),
@@ -1819,10 +1819,12 @@ function rigaAndatura() {
 const DUE = (n, uno, molti) => `${n} ${n === 1 ? uno : molti}`;
 /** Tempo di cammino a piedi (~4,5 km/h), detto come lo direbbe un viandante. */
 // Precisione delle voci (decisione dell'utente, 17/12/2026; cardine: con la PR 5): dopo l'investitura chi racconta di un
-// posto non sempre lo sa bene. Precisa: verso e cammino giusti, la Carta segna il posto. Vaga: il cammino a spanne e la
-// Carta segna una zona larga attorno. Sbagliata: il verso è quello accanto e il cammino sballato; la Carta segna il
-// posto detto, dove non c'è niente. Nella Veglia le voci sono sempre precise.
-const PRECISIONE_VOCI = { vaga: 0.35, sbagliata: 0.15, zonaVaga: 700, scartoVago: 400 };
+// posto non sempre lo sa bene. Precisa: verso e cammino giusti. Vaga: il cammino a spanne. Sbagliata: il verso è quello
+// accanto e il cammino sballato. Nella Veglia le voci sono sempre precise. Sulla Carta (richiesta dell'utente, 21/12/2026:
+// «i cerchi non devono avere il centro sul posto») ogni voce lascia solo una zona tratteggiata, mai la nebbia scoperta né
+// il segno del posto: precisa, Naturali.zona (600 m, centro spostato del 45–85 %); vaga, la stessa più larga (zonaVaga);
+// sbagliata, attorno al punto detto, dove non c'è niente.
+const PRECISIONE_VOCI = { vaga: 0.35, sbagliata: 0.15, zonaVaga: 900 };
 /** Come una voce dice il posto `s` visto da (x, z): { dove, quanto, segno: { x, z, r } }. */
 function voceSulPosto(x, z, s) {
   // I posti naturali (cardine, 20/12/2026): ogni voce, anche nella Veglia, dice solo la zona (Naturali.zona) e la Carta
@@ -1836,21 +1838,22 @@ function voceSulPosto(x, z, s) {
   const r = Calendar.inVeglia || !inStoria() ? 1 : Math.random(), P = PRECISIONE_VOCI;
   if (r < P.sbagliata) {                             // sbagliata: il verso accanto, il cammino di un terzo in più o in meno
     const k2 = (k + (Math.random() < 0.5 ? 1 : 7)) % 8, d2 = d * (Math.random() < 0.5 ? 0.65 : 1.4), a = (k2 / 8) * Math.PI * 2;
-    return { dove: DIREZIONI[k2], quanto: cammino(d2), segno: { x: x + Math.sin(a) * d2, z: z - Math.cos(a) * d2, r: 250 } };
+    return { dove: DIREZIONI[k2], quanto: cammino(d2), segno: { x: x + Math.sin(a) * d2, z: z - Math.cos(a) * d2, r: Naturali.S.zona.raggio }, tipo: s.tipo };
   }
-  if (r < P.sbagliata + P.vaga) {                    // vaga: il verso, il cammino a spanne, una zona larga sulla Carta
+  if (r < P.sbagliata + P.vaga) {                    // vaga: il verso, il cammino a spanne, una zona più larga sulla Carta
     const quanto = d < 2500 ? 'non lontano da qui' : d < 6000 ? 'a qualche ora di cammino' : 'lontano da qui, chissà quanto';
-    const a = Math.random() * Math.PI * 2, o = Math.random() * P.scartoVago;
-    return { dove: DIREZIONI[k], quanto, segno: { x: s.x + Math.sin(a) * o, z: s.z + Math.cos(a) * o, r: P.zonaVaga } };
+    return { dove: DIREZIONI[k], quanto, segno: Naturali.zona(s, P.zonaVaga), sito: s };
   }
-  return { dove: DIREZIONI[k], quanto: cammino(d), segno: { x: s.x, z: s.z, r: 250 } };
+  return { dove: DIREZIONI[k], quanto: cammino(d), segno: Naturali.zona(s), sito: s };
 }
-/** Quel che una voce (voceSulPosto) lascia sulla Carta: la zona di un posto naturale, o le celle «sentito dire». */
+/** Quel che una voce (voceSulPosto) lascia sulla Carta: una zona (dei posti naturali, o Conoscenza.zoneVoci), mai la nebbia. */
 function segnaVoce(w) {
   if (typeof Conoscenza === 'undefined' || !Conoscenza.attiva || !w?.segno) return;
   if (w.naturale) Conoscenza.zonaNaturale(w.naturale.id);
-  else Conoscenza.rivela(w.segno.x, w.segno.z, w.segno.r, 1);
+  else Conoscenza.zonaVoce({ ...w.segno, id: w.sito?.id ?? null, tipo: w.sito?.tipo ?? w.tipo ?? null });
 }
+/** La zona di un posto detto con precisione (il covo del mercato, la pietra incisa): come una voce precisa. */
+const segnaZonaDi = (s) => segnaVoce({ segno: Naturali.zona(s), sito: s });
 function cammino(m) {
   const min = m / 75;
   if (min < 20) return 'a due passi';
@@ -4746,8 +4749,21 @@ function ricostruisciNaturali() {
 }
 /** Le zone dei posti di cui si è sentito dire e non ancora trovati: [{ x, z, r, sito }] (Carta, mete del viaggio). */
 function zoneNaturali() {
-  if (!conoscenzaAttiva() || !Conoscenza.naturali.zone.size || typeof Naturali === 'undefined') return [];
-  return sitiNaturali().filter((s) => Conoscenza.naturaleInZona(s.id)).map((s) => ({ ...Naturali.zona(s), sito: s }));
+  if (!conoscenzaAttiva() || typeof Naturali === 'undefined') return [];
+  const nat = Conoscenza.naturali.zone.size ? sitiNaturali().filter((s) => Conoscenza.naturaleInZona(s.id))
+    .map((s) => ({ ...Naturali.zona(s), sito: s, nome: `${Naturali.di(s).nome}, a quanto si dice` })) : [];
+  // Le zone delle altre voci: finché il posto non si vede (livello della Conoscenza); le sbagliate finché non ci si passa.
+  const altre = (Conoscenza.zoneVoci ?? []).filter((q) => q.id == null || !siteNoto(q))
+    .map((q) => ({ x: q.x, z: q.z, r: q.r, nome: `${ZONA_NOMI[q.tipo] ?? 'Un posto'}, a quanto si dice` }));
+  return [...nat, ...altre];
+}
+const ZONA_NOMI = { grotta: 'Una grotta', rovina: 'Delle rovine', eremo: 'Un eremo', fantastico: 'Un posto strano', accampamento: 'Un accampamento',
+  abbandonato: 'Un posto abbandonato', monastero: 'Un monastero', ospizio: 'Un ospizio', mulino: 'Un mulino', capanna: 'Una capanna di pastori',
+  villaggio: 'Un villaggio', ovile: 'Un ovile', sentinella: 'Una torre di guardia' };
+/** Il sito della zona `q` si vede già sulla Carta (la sua cella è nota)? */
+function siteNoto(q) {
+  const s = carta?.siti?.[q.id]?.id === q.id ? carta.siti[q.id] : carta?.siti?.find((x) => x.id === q.id);
+  return !s || Conoscenza.livello(s.x, s.z) >= 1;
 }
 const _naturaliDetti = { giorno: -1, luoghi: new Map() }, _naturaliPersone = new WeakSet();
 /** Chi passa per le vie di un luogo abitato (popolani, contadini) racconta, la prima volta, di un posto naturale che
@@ -4847,7 +4863,7 @@ function tracciaDaPietra(sito) {
   for (const s of carta?.siti ?? []) if (['grotta', 'rovina', 'fantastico'].includes(s.tipo)) { const d = Math.hypot(s.x - sito.x, s.z - sito.z); if (d < dm) { dm = d; meglio = s; } }
   if (!meglio) return 'Ma qualunque cosa indicassero, il tempo l\'ha cancellata.';
   const dir = DIREZIONI[Math.round(((Math.atan2(meglio.x - sito.x, -(meglio.z - sito.z)) / (Math.PI * 2)) * 8 + 8)) % 8];
-  if (typeof Conoscenza !== 'undefined' && Conoscenza.attiva) Conoscenza.rivela(meglio.x, meglio.z, 250, 1);
+  segnaZonaDi(meglio);
   const cosa = { grotta: 'una grotta', rovina: 'delle rovine', fantastico: 'un luogo strano' }[meglio.tipo];
   return `La mano indica ${dir}: laggiù, a ${cammino(dm)}, dev'esserci ${cosa}. Lo segni sulla Carta.`;
 }
@@ -6999,6 +7015,8 @@ function aggiornaConoscenza(dt) {
   Conoscenza.rivela(x, z, luce ? TORCIA.percorsoNotte : notte ? CONOSCENZA.percorsoNotte : CONOSCENZA.percorso, 2);
   Conoscenza.rivela(x, z, luce ? TORCIA.intravistoNotte : notte ? CONOSCENZA.intravistoNotte : CONOSCENZA.intravisto, 1);
   vediNaturaliVicini(x, z);                // i posti naturali si segnano solo trovandoli (Naturali.S.visto)
+  // Zone delle voci: via quando il posto ormai si vede; le sbagliate quando si passa nel mezzo (lì non c'era niente).
+  if (Conoscenza.zoneVoci?.length) Conoscenza.togliZoneVoci((q) => (q.id == null ? Math.hypot(q.x - x, q.z - z) < q.r * 0.5 : siteNoto(q)));
   annunciaLuoghi(x, z);
 }
 
@@ -7227,7 +7245,7 @@ function meteNote() {
     // I posti naturali: solo se trovati; di quelli sentiti, il centro della zona come punto («viaggia verso la zona»).
     const mete = meteDellaCarta(carta, k ? (x, z, s) => (s?.tipo === 'naturale' ? k.naturaleVisto(s.id) : k.livello(x, z) >= 1) : null);
     for (const zn of k ? zoneNaturali() : []) {
-      mete.push({ x: zn.x, z: zn.z, tipo: 'zona', punto: true, zona: true, nome: `${Naturali.di(zn.sito).nome}, a quanto si dice` });
+      mete.push({ x: zn.x, z: zn.z, tipo: 'zona', punto: true, zona: true, nome: zn.nome });
     }
     _mete = { carta, versione: v, generazione: g, mete };
   }

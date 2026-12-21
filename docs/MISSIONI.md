@@ -128,10 +128,16 @@ borgo di partenza, senza committenti di casata.
   (`BATTUTE.promesseNaturali`: albero, masso forato, masso erratico, pietra incisa) che lasciano lo spunto
   `naturale.voce`; al posto, «…come diceva la voce» trova 3–5 oro una volta sola (Naturali.PROMESSE, fuori dal tetto
   del vagare come la grotta). Le voci si possono arricchire (sessione G5/G6).
+- **Zone per tutte le voci (21/12/2026, l'utente: «i cerchi non devono avere il centro sul posto»).** Una voce su
+  qualunque posto (grotte, rovine, eremi, covi, la pietra incisa…) non scopre più la nebbia né mostra il segno: lascia una
+  zona tratteggiata (Conoscenza.zoneVoci, salvata). Precisa: Naturali.zona (600 m, centro al 45–85 % del raggio, sempre
+  uguale per il posto); vaga: la stessa a 900 m; sbagliata: attorno al punto detto, dove non c'è niente (sparisce passandoci
+  nel mezzo). La zona di un posto sparisce quando il posto si vede (cella nota). Meta «‹tipo›, a quanto si dice» al centro,
+  solo sulla Carta. Salvataggi di prima: le macchie già scoperte restano.
 - **Posti naturali trovati e sentiti (20/12/2026, cardine con la precisazione dell'utente).** In Storia Carta, minimappa,
   puntatore e mete del viaggio segnano un posto naturale solo dopo averlo trovato: passandoci entro 40 m o esaminandolo
   (registro `Conoscenza.naturali.visti`, js/news.js, salvato con la partita). La nebbia (intravisto, sperone, albero) non
-  li rivela più. Ogni voce su un posto naturale, anche nella Veglia, segna solo una **zona** (Naturali.zona: raggio 450 m,
+  li rivela più. Ogni voce su un posto naturale, anche nella Veglia, segna solo una **zona** (Naturali.zona: raggio 450 m, dal 21/12 600 m con centro al 45–85 %,
   centro spostato del 30–70 % del raggio, sempre uguale per lo stesso posto; mai sbagliata): cerchio tratteggiato verde
   sulla Carta, sopra la nebbia, e una meta «<nome>, a quanto si dice» al centro (punto libero, solo sulla Carta); resta
   finché il posto non si trova. Garanzia: ogni posto lo sa la gente del luogo abitato più vicino (Naturali.perLuogo, a
