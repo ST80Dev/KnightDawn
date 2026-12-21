@@ -1273,8 +1273,28 @@ function paniereVeglia() {
   }
   const media = somma / coppie;
   if (media > 0.4) err('paniere', `sovrapposizione media fra due partite ${Math.round(media * 100)} % (al più ~33)`);
+  // Lo stesso mondo, 30 partite (cardine, 21/12/2026): il seme del paniere nasce a caso con la partita (Incarichi.reset)
+  // e si salva; qui con un caso fisso, per una misura ripetibile. Ricaricando resta; i salvataggi di prima usano il mondo.
+  const rnd = Math.random; let h = 12345;
+  G('Math').random = () => ((h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0) % 1e9) / 1e9;
+  const stesso = Array.from({ length: 30 }, () => { Incarichi.reset(); return Incarichi.paniere(Incarichi.semeDelPaniere(570549)); });
+  G('Math').random = rnd;
+  let s2 = 0, c2 = 0;
+  for (let i = 0; i < stesso.length; i++) for (let j = i + 1; j < stesso.length; j++) {
+    const A = stesso[i], B = stesso[j]; s2 += [...A].filter(id => B.has(id)).length / ((A.size + B.size) / 2); c2++;
+  }
+  const media2 = s2 / c2;
+  if (media2 > 0.4) err('paniere', `stesso mondo: sovrapposizione media fra due partite ${Math.round(media2 * 100)} %`);
+  Incarichi.reset();
+  const sp = Incarichi.semePaniere, salvato = JSON.parse(JSON.stringify(Incarichi.toJSON()));
+  Incarichi.reset(); Incarichi.fromJSON(salvato);
+  if (Incarichi.semePaniere !== sp) err('paniere', 'il seme del paniere non si rilegge dal salvataggio');
+  delete salvato.semePaniere; Incarichi.fromJSON(salvato);
+  if (Incarichi.semeDelPaniere(570549) !== 570549) err('paniere', 'un salvataggio di prima non usa il seme del mondo');
+  Incarichi.reset();
   console.log(`Paniere della Veglia: ${veglia.length} incarichi su ${porte.length} porte (${porte.map(p => `${p} ${veglia.filter(d => d.offerta.dove.porta === p).length}`).join(', ')}); ` +
-    `per partita da ${Math.min(...misure)} a ${Math.max(...misure)} (media ${(misure.reduce((a, b) => a + b, 0) / misure.length).toFixed(1)}); in comune fra due partite in media ${Math.round(media * 100)} %`);
+    `per partita da ${Math.min(...misure)} a ${Math.max(...misure)} (media ${(misure.reduce((a, b) => a + b, 0) / misure.length).toFixed(1)}); in comune fra due partite in media ${Math.round(media * 100)} % ` +
+    `(30 mondi), ${Math.round(media2 * 100)} % (30 partite sullo stesso mondo)`);
 }
 
 // Mercato vivo (js/data/mercato.js): merci esistenti, frasi per ogni banco, segnaposti noti, fattori sensati.

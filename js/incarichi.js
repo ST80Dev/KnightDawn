@@ -120,7 +120,13 @@ const Incarichi = {
 
   registra(def) { this.catalogo[def.id] = def; },
   def(id) { return this.catalogo[id] || null; },
-  reset() { this.attivi = []; this.chiusi = []; this.annunciati = []; this.fatti = []; this.espInAttesa = 0; this.spunti = []; },
+  // Seme del paniere della Veglia (cardine, 21/12/2026): pescato a caso alla nascita di ogni partita e salvato con lei, così
+  // due Storie sullo stesso mondo hanno panieri diversi; nei salvataggi di prima manca e vale il seme del mondo.
+  semePaniere: null,
+  reset() { this.attivi = []; this.chiusi = []; this.annunciati = []; this.fatti = []; this.espInAttesa = 0; this.spunti = [];
+    this.semePaniere = Math.floor(Math.random() * 2147483647); },
+  /** Il seme del paniere di questa partita: il suo, o (salvataggi di prima) quello del mondo `semeMondo`. */
+  semeDelPaniere(semeMondo) { return this.semePaniere != null ? this.semePaniere : semeMondo; },
   sa(fatto) { return this.fatti.includes(fatto); },
   impara(fatto) { if (fatto && !this.sa(fatto)) this.fatti.push(fatto); },
 
@@ -440,8 +446,8 @@ const Incarichi = {
     return true;
   },
   /**
-   * Il paniere della Veglia (cardine, 21/12/2026: «sempre gli stessi incarichi»): a ogni Storia, dal seme del mondo
-   * (ctx.seme), per ogni porta 1 o 2 degli incarichi di fase 'veglia' che vi si offrono; gli altri non ci sono in quella
+   * Il paniere della Veglia (cardine, 21/12/2026: «sempre gli stessi incarichi»): a ogni Storia, dal seme del paniere
+   * (ctx.seme: semeDelPaniere, della partita), per ogni porta 1 o 2 degli incarichi di fase 'veglia' che vi si offrono; gli altri non ci sono in quella
    * partita; almeno PANIERE_GARZONE non sono da scudiero (def.scudiero), per chi non lo è ancora. Senza seme (verifica
    * delle singole strade): tutti. Le altre fasi: sempre.
    */
@@ -1001,7 +1007,7 @@ const Incarichi = {
   // ─── Salvataggio ───────────────────────────────────────────────────────────
   toJSON() {
     return { attivi: this.attivi, chiusi: this.chiusi, annunciati: this.annunciati, fatti: this.fatti, espInAttesa: this.espInAttesa,
-      spunti: this.spunti };
+      spunti: this.spunti, semePaniere: this.semePaniere };
   },
   fromJSON(d) {
     d = d || {};
@@ -1032,5 +1038,6 @@ const Incarichi = {
     this.fatti = Array.isArray(d.fatti) ? d.fatti : [];
     this.espInAttesa = +d.espInAttesa || 0;
     this.spunti = Array.isArray(d.spunti) ? d.spunti : [];
+    this.semePaniere = Number.isFinite(d.semePaniere) ? d.semePaniere : null;   // salvataggi di prima: il seme del mondo
   },
 };

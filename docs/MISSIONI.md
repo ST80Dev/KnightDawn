@@ -292,10 +292,12 @@ faceva fallire il caricamento del catalogo nel browser; la verifica ora carica t
 ### Lotto Veglia 2: il paniere (13 incarichi, 21/12/2026, cardine su richiesta dell'utente)
 
 «Nella Veglia sono sempre gli stessi.» Ora 20 incarichi di fase 'veglia' (taverna 4, stalla 4, mercato 5, cappella 4,
-sala d'armi 3). **Paniere**: a ogni Storia, dal seme del mondo (ctx.seme = carta.seme, Incarichi.paniere), per porta 1
+sala d'armi 3). **Paniere**: a ogni Storia, dal seme del paniere (Incarichi.semePaniere: a caso alla nascita della
+partita, salvato con lei; nei salvataggi di prima il seme del mondo; ctx.seme = semeDelPaniere), per porta 1
 incarico o 2 (PANIERE_DUE 25 % delle porte con più di 2); poi, se servono, altri senza `scudiero` fino a
 PANIERE_GARZONE (3) per il garzone. Gli altri non si offrono in quella partita (nemmeno come voci). Su 30 semi: 5–8 per
-partita (media 6,4), in comune fra due partite in media il 32 % (tools/verifica_incarichi.js, «Paniere della Veglia»).
+partita (media 6,4), in comune fra due partite in media il 32 % su 30 mondi e il 30 % su 30 partite dello stesso mondo
+(tools/verifica_incarichi.js, «Paniere della Veglia»).
 `scudiero: true` segna quelli da scudiero (ovile, fuochi, morello, pellegrino, ronda). Senza seme (verifica delle
 strade, prove dalla console senza Carta) si offrono tutti.
 
