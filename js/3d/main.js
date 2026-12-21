@@ -2743,11 +2743,25 @@ const contestoEventi = () => ({ casata: nomeCasata(), luogo: luogoAperto, edific
 // Scrittoio (J): i fogli delle notizie che il cavaliere ha ricevuto, dal più recente. Mentre è aperto il gioco è fermo.
 const scrittoio = creaScrittoio({
   elenco: () => [...fogliNotizie(), ...(avvisi?.consigliAttuali() ?? []).map((k, i) => ({ id: 'consiglio' + i, tipo: 'consiglio', chi: k.chi,
-    testo: k.testo, fonte: k.chi }))],
+    testo: k.testo, ...luogoDelConsiglio(k) }))],
   sezioni: SEZIONI, sezioneDi, nonLetti: (s) => !!avvisi?.nonLetti(s), onSezione: (s) => avvisi?.segnaLetti(s),
   onApri: () => { cronista = true; tasti.clear(); if (_invitoPorta) _invitoPorta.hidden = true; },
   onChiudi: () => { cronista = null; tasti.clear(); },
+  // Clic sul luogo di un foglio: lo scrittoio si chiude e la Carta si apre centrata lì (con un cerchio sul punto).
+  onPunto: (punto) => { scrittoio.chiudi(); if (cartaVista.aperta) cartaVista.chiudi(); cartaVista.apri(punto); },
 });
+/** I consigli si rifanno a ogni apertura: il luogo e l'ora sono quelli della prima volta che quel consiglio si è visto. */
+const _consigliVisti = new Map();
+function luogoDelConsiglio(k) {
+  let v = _consigliVisti.get(k.testo);
+  if (!v) {
+    const punto = puntoDelCavaliere(), dove = punto ? doveSentita(punto.x, punto.z) : null;
+    const quando = `${Calendar.oraCanonica()} del ${Calendar.inVeglia ? `giorno ${Calendar.giornoVeglia}` : `Diario ${Calendar.diario}`}`;
+    v = { punto, fonte: [k.chi, dove, `a ${quando}`].filter(Boolean).join(', ') };
+    _consigliVisti.set(k.testo, v);
+  }
+  return v;
+}
 
 /** Id dell'evento della Veglia per la porta di un edificio del borgo di partenza (anche dopo la Veglia), o null. */
 function idDellaPorta(e, luogo) {
