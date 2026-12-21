@@ -109,15 +109,15 @@ function mietitore(c, x, y) {
       ombra ? '#2a1a0e' : '#4a2e18', null, ['#140a04', 0.9]);
   }
   // Gonnella di lana rossiccia stretta in vita, sopra la camicia
-  const busto = (k) => { k.moveTo(...P(-5, -16)); k.bezierCurveTo(...P(-5, -30), ...P(3, -39), ...P(15, -40.5)); k.lineTo(...P(24, -39)); k.lineTo(...P(27, -34));
-    k.bezierCurveTo(...P(21, -29), ...P(15, -25), ...P(13, -16)); k.closePath(); };
+  const busto = (k) => { k.moveTo(...P(-2, -17)); k.bezierCurveTo(...P(-2, -28), ...P(6, -37.5), ...P(16, -38.5)); k.lineTo(...P(23, -38)); k.lineTo(...P(25, -35));
+    k.bezierCurveTo(...P(18, -31), ...P(12, -27), ...P(10, -17)); k.closePath(); };
   forma(c, busto, lin(c, x, y - 40, x + 18, y - 16, [[0, '#c0784a'], [0.5, '#8a4426'], [1, '#4a1e0c']]), (k) => {
     tratto(k, (q) => { q.moveTo(...P(-2, -21)); q.quadraticCurveTo(...P(0, -18), ...P(-1, -16)); q.moveTo(...P(5, -21)); q.quadraticCurveTo(...P(6, -18), ...P(5, -16)); q.moveTo(...P(9, -21)); q.quadraticCurveTo(...P(10, -18), ...P(10, -16)); }, '#3a1608', 0.8, 0.6);
     macchia(k, ...P(6, -37), 9, 3, '#e0a070', 0.4, -0.3);
     tratto(k, (q) => { q.moveTo(...P(4, -33)); q.quadraticCurveTo(...P(12, -30), ...P(20, -32)); }, '#4a1e0c', 0.7, 0.5);
   }, ['#1e0a04', 0.9]);
-  tratto(c, (k) => { k.moveTo(...P(-4.4, -23)); k.quadraticCurveTo(...P(5, -21), ...P(14, -23.5)); }, '#2a1808', 1.8);
-  forma(c, rett(x + 4, y - 23.4, 2.4, 2), '#c8b070');
+  tratto(c, (k) => { k.moveTo(...P(-1.6, -23)); k.quadraticCurveTo(...P(5, -21.6), ...P(11.6, -23.4)); }, '#2a1808', 1.6);
+  forma(c, rett(x + 4, y - 23.2, 2.2, 1.8), '#c8b070');
   // Testa: cappello di paglia, barba corta
   testaProfilo(c, x + 29, y - 36.5, 4.2, 0.55, { pelle, capelli: '#5a3a1e', barba: '#4a2e18', cappello: true });
   // Braccio destro (davanti): manica rimboccata, avambraccio nudo, il falcetto che taglia basso
@@ -140,22 +140,22 @@ function avventore(c, x, y, parte) {
     membro(c, [[x + 20, y, 5.4], [x + 22, y + 18, 4.2]], '#4a3a2a', { luce: '#7a6650' });
     forma(c, (k) => { k.moveTo(x + 19.5, y + 17); k.lineTo(x + 27, y + 18); k.quadraticCurveTo(x + 28, y + 21, x + 26, y + 21.4); k.lineTo(x + 19.5, y + 21.4); k.closePath(); }, '#2e1a0c', null, ['#0e0602', 0.9]);
     // Busto: tunica cinta, un po' chino verso la scodella
-    const busto = (k) => { k.moveTo(x - 9, y + 2); k.bezierCurveTo(x - 10, y - 12, x - 7, y - 24, x + 1, y - 29); k.lineTo(x + 8, y - 29); k.bezierCurveTo(x + 12, y - 24, x + 12, y - 12, x + 12, y + 1); k.closePath(); };
+    const busto = (k) => { k.moveTo(x - 5, y + 2); k.bezierCurveTo(x - 6, y - 12, x - 4, y - 24, x + 2, y - 28.5); k.lineTo(x + 7, y - 28.5); k.bezierCurveTo(x + 9.5, y - 24, x + 9, y - 12, x + 9, y + 1); k.closePath(); };
     forma(c, busto, lin(c, x - 10, y - 28, x + 12, y, [[0, '#b85a3a'], [0.5, tunica], [1, '#3a1208']]), (k) => {
       tratto(k, (q) => { q.moveTo(x - 4, y - 18); q.quadraticCurveTo(x - 2, y - 8, x - 3, y + 1); q.moveTo(x + 4, y - 20); q.quadraticCurveTo(x + 6, y - 10, x + 5, y + 1); }, '#3a1208', 0.8, 0.5);
       macchia(k, x - 4, y - 22, 6, 4, '#e08a60', 0.35);
     }, ['#1e0804', 0.9]);
-    tratto(c, (k) => { k.moveTo(x - 9.6, y - 6); k.quadraticCurveTo(x + 1, y - 4.6, x + 12, y - 6); }, '#2a1808', 2);
+    tratto(c, (k) => { k.moveTo(x - 5.6, y - 6); k.quadraticCurveTo(x + 2, y - 4.8, x + 9.2, y - 6); }, '#2a1808', 1.8);
     // Cappuccio verde abbassato sulle spalle
-    forma(c, (k) => { k.moveTo(x - 6, y - 26); k.bezierCurveTo(x - 10, y - 22, x - 10, y - 17, x - 6, y - 15); k.bezierCurveTo(x, y - 16, x + 8, y - 17, x + 13, y - 21); k.bezierCurveTo(x + 11, y - 26, x + 9, y - 29, x + 4, y - 30); k.closePath(); },
-      lin(c, x - 8, y - 30, x + 12, y - 16, [[0, '#8aaa58'], [0.5, '#4e6e2c'], [1, '#1e2e10']]), (k) => {
-        tratto(k, (q) => { q.moveTo(x - 4, y - 24); q.quadraticCurveTo(x + 2, y - 20, x + 10, y - 22); }, '#1e2e10', 0.8, 0.6);
+    forma(c, (k) => { k.moveTo(x - 3, y - 27); k.bezierCurveTo(x - 6, y - 24, x - 6, y - 20, x - 3.5, y - 18.5); k.bezierCurveTo(x + 1, y - 19, x + 6, y - 20, x + 9.5, y - 23); k.bezierCurveTo(x + 8.5, y - 26.5, x + 7, y - 29, x + 3.5, y - 29.5); k.closePath(); },
+      lin(c, x - 6, y - 30, x + 10, y - 18, [[0, '#8aaa58'], [0.5, '#4e6e2c'], [1, '#1e2e10']]), (k) => {
+        tratto(k, (q) => { q.moveTo(x - 2, y - 25); q.quadraticCurveTo(x + 2, y - 22, x + 8, y - 23.5); }, '#1e2e10', 0.8, 0.6);
       }, ['#0e1608', 0.9]);
     testaProfilo(c, x + 6, y - 36, 5.6, 0.18, { pelle, capelli: '#4a2e1a', barba: '#3a2414' });
     return;
   }
   // Davanti alla tavola: il braccio destro col cucchiaio nella scodella
-  membro(c, [[x + 5, y - 25, 5], [x + 11, y - 13, 4.4], [x + 22, y - 12, 3.6]], tunica, { luce: '#c06a48' });
+  membro(c, [[x + 5, y - 25, 4], [x + 10, y - 13, 3.6], [x + 22, y - 12, 3]], tunica, { luce: '#c06a48' });
   forma(c, ell(x + 22.5, y - 12, 1.6, 2.4), '#e0d4b8', null, ['#2a1a0a', 0.7]);
   tratto(c, (k) => { k.moveTo(x + 25, y - 13); k.lineTo(x + 30, y - 14.6); }, '#c8c8c0', 1);
   forma(c, ell(x + 30.6, y - 14.6, 1.3, 0.8), '#e0e0d8', null, ['#2a2a28', 0.7]);
@@ -277,28 +277,16 @@ const RITRATTI = {
     // Bocca che sorride, labbro sotto, mento
     tratto(c, (k) => { k.moveTo(42, 66); k.quadraticCurveTo(48, 69, 54, 66); }, '#4a1208', 1.1);
     macchia(c, 48, 68.6, 4.5, 1.5, '#c85a48', 0.7); macchia(c, 48, 71.5, 5, 2, '#f8c0a0', 0.3);
-    // Il boccale di peltro con la schiuma, retto per l'ansa: l'avambraccio sale dal basso, il pugno stringe l'ansa
-    const mx = 70, my = 80;
-    forma(c, rett(mx, my + 3, 14, 21), lin(c, mx, 0, mx + 14, 0, [[0, '#4a4a46'], [0.25, '#dcdcd4'], [0.5, '#8a8a84'], [1, '#2a2a28']]), (k) => {
-      for (const y of [my + 7, my + 20]) { tratto(k, (p) => { p.moveTo(mx, y); p.lineTo(mx + 14, y); }, '#2a2a28', 1, 0.7); tratto(k, (p) => { p.moveTo(mx, y + 1); p.lineTo(mx + 14, y + 1); }, '#e8e8e0', 0.7, 0.4); }
+    // Il boccale di peltro con la schiuma, appoggiato sulla mensola a sinistra (il simbolo del mestiere)
+    const mx = 13, my = 84;
+    macchia(c, mx + 7, 107, 11, 2.4, '#000000', 0.5);
+    const ansa = (d) => (k) => { k.moveTo(mx + 13.5, my + 7 + d); k.bezierCurveTo(mx + 21 - d, my + 7 + d, mx + 21 - d, my + 19 - d, mx + 13.5, my + 19 - d); };
+    tratto(c, ansa(0), '#1e1e1c', 4); tratto(c, ansa(0), '#7a7a76', 2.6); tratto(c, ansa(0.8), '#d0d0c8', 0.8, 0.8);
+    forma(c, rett(mx, my + 3, 14, 20), lin(c, mx, 0, mx + 14, 0, [[0, '#5a5a56'], [0.25, '#e4e4dc'], [0.5, '#9a9a94'], [1, '#2a2a28']]), (k) => {
+      for (const y of [my + 7, my + 19]) { tratto(k, (q) => { q.moveTo(mx, y); q.lineTo(mx + 14, y); }, '#2a2a28', 1, 0.7); tratto(k, (q) => { q.moveTo(mx, y + 1); q.lineTo(mx + 14, y + 1); }, '#f0f0e8', 0.7, 0.4); }
     }, ['#1a1a18', 0.85]);
     for (const [x, y, rr] of [[mx + 2, my + 2, 3.2], [mx + 6, my + 1, 3.6], [mx + 10.5, my + 1.5, 3.4], [mx + 13.5, my + 3, 2.4], [mx + 4, my + 4, 2.2], [mx + 12, my + 4, 2]]) forma(c, ell(x, y, rr, rr * 0.8), rad(c, x - 1, y - 1, 0.3, rr, [[0, '#ffffff'], [1, '#d6c8a8']]));
-    forma(c, (k) => { k.moveTo(mx + 12.5, my + 4); k.quadraticCurveTo(mx + 14.5, my + 8, mx + 13.5, my + 11); k.quadraticCurveTo(mx + 12, my + 8, mx + 11.5, my + 5); k.closePath(); }, '#f4ecd8');
-    const ansa = (d) => (k) => { k.moveTo(mx + 0.5, my + 7 + d); k.bezierCurveTo(mx - 7.5 + d, my + 7 + d, mx - 7.5 + d, my + 19 - d, mx + 0.5, my + 19 - d); };
-    tratto(c, ansa(0), '#1e1e1c', 4); tratto(c, ansa(0), '#6a6a66', 2.6); tratto(c, ansa(0.8), '#c8c8c0', 0.8, 0.8);
-    // Avambraccio nudo e grasso, la manica rimboccata
-    forma(c, (k) => { k.moveTo(54, 121); k.bezierCurveTo(55, 113, 56.5, 106, 57.5, 99); k.lineTo(66, 99); k.bezierCurveTo(66.5, 106, 68.5, 113, 71, 121); k.closePath(); },
-      lin(c, 54, 0, 71, 0, [[0, '#f0b48c'], [0.6, '#c07a54'], [1, '#7a3e22']]), (k) => { macchia(k, 58, 108, 3, 7, '#ffd8b8', 0.35); }, ['#3a160a', 0.8]);
-    forma(c, (k) => { k.moveTo(51, 121); k.lineTo(52.5, 112); k.quadraticCurveTo(62, 108.5, 72.5, 112); k.lineTo(74, 121); k.closePath(); },
-      lin(c, 51, 0, 74, 0, [[0, '#9a6a40'], [1, '#3a200e']]), (k) => {
-        tratto(k, (p) => { p.moveTo(52.5, 113); p.quadraticCurveTo(62, 109.5, 72.5, 113); }, '#c08a58', 1.2, 0.7);
-      }, ['#1e0e06', 0.8]);
-    // Il pugno sull'ansa: dorso verso di noi, quattro dita che la avvolgono, il pollice sopra
-    forma(c, (k) => { k.moveTo(56.5, 93); k.bezierCurveTo(56, 89, 59, 87.5, 62, 88); k.lineTo(62.5, 100.5); k.bezierCurveTo(59, 101.5, 56.5, 99.5, 56.5, 96); k.closePath(); },
-      lin(c, 56, 88, 63, 101, [[0, '#f4bc94'], [1, '#a86a46']]), null, ['#3a160a', 0.85]);
-    for (let i = 0; i < 4; i++) forma(c, ell(64.6, 89.6 + i * 2.9, 3.4, 1.55), lin(c, 61, 0, 68, 0, [[0, '#e8a880'], [0.6, '#d0906a'], [1, '#8a4a2e']]), null, ['#3a160a', 0.85, 0.8]);
-    for (let i = 0; i < 4; i++) macchia(c, 63.6, 89 + i * 2.9, 1.6, 0.6, '#ffe0c8', 0.55);
-    forma(c, ell(63.4, 87.2, 3.6, 1.5, -0.12), lin(c, 60, 86, 67, 88, [[0, '#f8c8a0'], [1, '#b07450']]), null, ['#3a160a', 0.85, 0.8]);
+    forma(c, (k) => { k.moveTo(mx + 1, my + 4); k.quadraticCurveTo(mx - 0.6, my + 8, mx + 0.4, my + 11); k.quadraticCurveTo(mx + 2, my + 8, mx + 2.6, my + 5); k.closePath(); }, '#f4ecd8');
     corniceRitratto(c);
   },
   // Il fabbro: asciutto e duro; viso lungo, mascella quadra, arcate pesanti, occhi chiari infossati, naso rotto,
@@ -380,32 +368,16 @@ const RITRATTI = {
     forma(c, (k) => { k.moveTo(41, 61); k.quadraticCurveTo(48, 58.4, 55, 61); k.quadraticCurveTo(51.5, 62.6, 48, 62.2); k.quadraticCurveTo(44.5, 62.6, 41, 61); k.closePath(); }, 'rgba(24,18,14,0.85)');
     tratto(c, (k) => { k.moveTo(43, 64.6); k.lineTo(53, 64.4); }, '#1a0804', 1.1);
     macchia(c, 48, 66.4, 3.6, 1, '#9a6a52', 0.5);
-    // Il martello in spalla: il manico scende davanti al petto, il pugno lo stringe, l'avambraccio sale da destra in basso
-    const manico = (d) => (k) => { k.moveTo(63 + d, 121); k.lineTo(77.5 + d, 60); };
-    tratto(c, manico(0), '#2a1608', 4.6); tratto(c, manico(0), '#a8743e', 3); tratto(c, manico(-0.6), '#e0b070', 0.8, 0.7);
-    forma(c, (k) => { k.moveTo(69, 121); k.bezierCurveTo(69.5, 113, 70, 106, 70.5, 99); k.lineTo(79.5, 98); k.bezierCurveTo(81.5, 105, 83.5, 113, 85, 121); k.closePath(); },
-      lin(c, 69, 0, 85, 0, [[0, '#d0986e'], [0.5, '#9a6442'], [1, '#4a2614']]), (k) => {
-        macchia(k, 74, 108, 3, 8, '#f0c8a0', 0.35);
-        tratto(k, (p) => { p.moveTo(76, 101); p.quadraticCurveTo(75, 110, 77, 120); }, '#5a2e18', 0.8, 0.5);
-        macchia(k, 85, 112, 6, 12, '#ff8a34', 0.55);
-      }, ['#24120a', 0.85]);
-    // Il pugno attorno al manico: dorso a destra, dita di traverso, pollice sopra
-    const rot = -0.24, gx = 70.6, gy = 94;
-    forma(c, ell(gx + 5.2, gy + 0.6, 3.6, 6, rot), lin(c, gx + 2, gy - 6, gx + 9, gy + 6, [[0, '#c08a62'], [1, '#6a3a1e']]), (k) => { macchia(k, gx + 8, gy + 2, 3, 5, '#ff8a34', 0.5); }, ['#24100a', 0.85]);
-    for (let i = 0; i < 4; i++) {
-      const fy = gy - 4.2 + i * 2.8, fx = gx + 1.4 - (fy - gy) * Math.tan(-rot);
-      forma(c, ell(fx, fy, 3.8, 1.5, rot), lin(c, fx - 4, 0, fx + 4, 0, [[0, '#d8a47a'], [0.6, '#b07a54'], [1, '#5a2e16']]), null, ['#24100a', 0.85, 0.8]);
-      macchia(c, fx - 1.2, fy - 0.5, 1.5, 0.6, '#f8d0a8', 0.5);
-    }
-    forma(c, ell(gx + 0.8, gy - 6.4, 3.4, 1.4, -0.5), lin(c, gx - 2, gy - 8, gx + 4, gy - 5, [[0, '#e0aa80'], [1, '#8a5232']]), null, ['#24100a', 0.85, 0.8]);
-    // La testa del martello, dentro la cornice
-    c.save(); c.translate(77.5, 59); c.rotate(-0.24);
-    forma(c, rett(-8, -4, 14, 8), lin(c, 0, -4, 0, 4, [[0, '#9a9a98'], [0.3, '#5a5a5a'], [1, '#1e1e20']]), (k) => {
-      tratto(k, (p) => { p.moveTo(-8, -3.2); p.lineTo(6, -3.2); }, '#e8eef4', 0.8, 0.8);
-      macchia(k, 4, 3.4, 5, 2.6, '#ff8a34', 0.55);
+    // Il martello appoggiato in piedi sulla mensola a sinistra, la testa in alto (il simbolo del mestiere)
+    macchia(c, 22, 107, 9, 2.2, '#000000', 0.5);
+    const manico = (d) => (k) => { k.moveTo(21 + d, 106); k.lineTo(21 + d, 72); };
+    tratto(c, manico(0), '#2a1608', 4.6); tratto(c, manico(0), '#a8743e', 3); tratto(c, manico(-0.7), '#e0b070', 0.8, 0.7);
+    forma(c, rett(19, 98, 4, 7), lin(c, 19, 0, 23, 0, [[0, '#6a3a1a'], [1, '#2a1406']]), null, ['#140a04', 0.8]);
+    forma(c, rett(13, 66, 17, 8), lin(c, 0, 66, 0, 74, [[0, '#a8a8a6'], [0.35, '#5e5e5e'], [1, '#1e1e20']]), (k) => {
+      tratto(k, (q) => { q.moveTo(13, 66.8); q.lineTo(30, 66.8); }, '#eef2f6', 0.8, 0.8);
+      macchia(k, 28, 73, 5, 2.6, '#ff8a34', 0.45);
     }, ['#0a0a0c', 0.9]);
-    forma(c, rett(5.5, -5, 2.6, 10), lin(c, 0, -5, 0, 5, [[0, '#8a8a88'], [1, '#2a2a2a']]), null, ['#0a0a0c', 0.9]);
-    c.restore();
+    forma(c, rett(28.5, 65, 3, 10), lin(c, 0, 65, 0, 75, [[0, '#8a8a88'], [1, '#2a2a2a']]), null, ['#0a0a0c', 0.9]);
     corniceRitratto(c);
   },
 };
