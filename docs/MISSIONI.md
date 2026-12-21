@@ -207,7 +207,7 @@ se qualcosa non va.
 | id | fase | rischio (misurato) | offerto | posti | tempo | stati (fini riuscite / fallite) |
 |---|---|---|---|---|---|---|
 | `veglia.fagotto` | Veglia | 2 (3) | taverna di partenza, di giorno | fuori (600 m) → villaggio | 2 giorni | 24 (4 / 8) |
-| `veglia.ovile` | Veglia, da scudiero | 2 (2) | stalla di partenza, di giorno | ovile, di notte | 36 ore | 22 (8 / 2) |
+| `veglia.ovile` | Veglia, da scudiero | 2 (2) | stalla di partenza, di giorno | ovile o capanna dei pastori (dal 21/12/2026: sul 570549 l'ovile è a 16 km), di notte | 36 ore | 22 (8 / 2) |
 | `errante.debito` | dopo | 2 (2) | mercato ovunque entro 30 km, 60 % | mulino (entro 9 km) o villaggio, di giorno → mercato | 3 giorni | 33 (8 / 5) |
 | `errante.erbe` | dopo | 2 (2) | guaritore ovunque, 50 %, una volta per luogo | tre passi in ordine libero: fuori di giorno, fuori di notte, mulino entro 12 km → guaritore | 4 giorni | 102 (4 / 2) |
 | `errante.razzia` | dopo | 4 (4) | palazzo di un borgo oltre 8 km, 50 %, casata | villaggio o ovile entro 9 km → palazzo | 2 giorni | 37 (7 / 2) |
@@ -288,6 +288,46 @@ una vittoria 4 oro, Onore +1, Esperienza 8. Il maestro avverte di non fare l'ero
 **Nella Veglia ci sono ora 7 incarichi**; al più 3 offerte per volta nel borgo (le stesse finché uno non si chiude), due
 solo da scudiero. **Difetto trovato e corretto nel lotto**: una costante col nome di una degli eventi della Veglia
 faceva fallire il caricamento del catalogo nel browser; la verifica ora carica tutti gli script di `index.html`.
+
+### Lotto Veglia 2: il paniere (13 incarichi, 21/12/2026, cardine su richiesta dell'utente)
+
+«Nella Veglia sono sempre gli stessi.» Ora 20 incarichi di fase 'veglia' (taverna 4, stalla 4, mercato 5, cappella 4,
+sala d'armi 3). **Paniere**: a ogni Storia, dal seme del mondo (ctx.seme = carta.seme, Incarichi.paniere), per porta 1
+incarico o 2 (PANIERE_DUE 25 % delle porte con più di 2); poi, se servono, altri senza `scudiero` fino a
+PANIERE_GARZONE (3) per il garzone. Gli altri non si offrono in quella partita (nemmeno come voci). Su 30 semi: 5–8 per
+partita (media 6,4), in comune fra due partite in media il 32 % (tools/verifica_incarichi.js, «Paniere della Veglia»).
+`scudiero: true` segna quelli da scudiero (ovile, fuochi, morello, pellegrino, ronda). Senza seme (verifica delle
+strade, prove dalla console senza Carta) si offrono tutti.
+
+| id | tipo | rischio (misurato) | offerto | posti | tempo | stati (fini riuscite / fallite) |
+|---|---|---|---|---|---|---|
+| `veglia.bilancia` | mistero | 1 (1) | mercato, di giorno | mercato | 2 giorni | 48 (16 / 4) |
+| `veglia.mele` | consegna (oggetto Cesto di mele) | 1 (1) | mercato, di giorno | fuori (400 m) → casale o villaggio (4 km), di giorno | 1 giorno | 20 (6 / 4) |
+| `veglia.loggia` | guai notturni | 2 (2) | mercato, di giorno | mercato di notte (ladro) | 1 giorno | 40 (4 / 4) |
+| `veglia.forestiero` | mistero | 1 (1) | taverna, da Vespri | taverna di sera → cappella | 2 giorni | 44 (8 / 8) |
+| `veglia.botte` | lavoro | 1 (1) | taverna, di giorno | casale o villaggio (4 km), di giorno → taverna | 2 giorni | 32 (8 / 4) |
+| `veglia.ferro` | lavoro | 1 (1) | stalla, di giorno | mercato (fabbro) → stalla | 1 giorno | 28 (8 / 4) |
+| `veglia.puledro` | ricerca | 2 (1) | stalla, di giorno | capanna o ovile (5 km), di giorno → stalla | 1 giorno | 24 (4 / 4) |
+| `veglia.morello` | consegna, da scudiero | 2 (2) | stalla, di giorno | fuori (700 m) → villaggio (6 km) | 2 giorni | 14 (2 / 4) |
+| `veglia.campana` | mistero notturno | 1 (1) | cappella, di giorno | cappella di notte | 2 giorni | 24 (8 / 4) |
+| `veglia.vecchia` | carità | 1 (1) | cappella, di giorno | casale, capanna o villaggio (4 km) → cappella | 2 giorni | 20 (6 / 4) |
+| `veglia.pellegrino` | protezione, da scudiero | 2 (2) | cappella, di giorno | fuori (600 m) → cappella di strada o villaggio (6 km) | 2 giorni | 12 (4 / 2) |
+| `veglia.ronda` | guai notturni, da scudiero | 2 (2) | sala d'armi, di giorno | sala d'armi di notte | 1 giorno | 16 (4 / 2) |
+| `veglia.fantoccio` | lavoro | 1 (1) | sala d'armi, di giorno | casale o villaggio (4 km) → sala d'armi | 2 giorni | 28 (8 / 8) |
+
+In breve. **Bilancia**: un garzone trucca la bilancia del venditore di sale con la cera; guardarlo (70 %) o pesare dal
+fabbro (−1 oro); accusare il vicino senza prove fallisce; farsi restituire il dovuto: 5 oro. **Mele**: ragazzini sulla
+strada (dargliene una: fatto `ragazzi.mele`; rincorrerli: 40 % il cesto sparisce). **Loggia**: vegliare (50 % ladro:
+`banditi.ladro`), nascondersi (60 % sorpresa: 75 % lo atterri), dormire (50 % fallito). **Forestiero**: uno
+scalpellino muto; offrirgli da bere o frugargli la bisaccia (tenere la tavoletta: Onore −1, fallito); il cappellano
+legge. **Botte**: rotolarla (Forza −12, 20 % doga crepata) o pagare il contadino. **Ferro**: il mantice del fabbro (2 ore,
+Forza −10) o ferrare da soli (40 % zoppo: −1 oro dal fabbro, o fallito). **Puledro**: nel fosso dei rovi; a forza
+(40 % calcio, Salute −6) o la rampa (2 ore). **Morello**: un compratore (vendere: +8, Onore −1, fallito; chiedergli chi è:
+50 % agguato, `banditi.affamato`). **Campana**: il figlio del sagrestano che dorme nel campanile (dire tutto: Onore +1) o un
+barbagianni. **Vecchia**: consegnare, o spaccare la legna (fatto `vecchia.casale`). **Pellegrino**: due affamati al
+crocicchio (scontro, o il pane dello zaino). **Ronda**: il corno (sempre buono), o guardare giù: un innamorato (tirarlo su
+in silenzio: 4 oro) o un ladro di grano (`banditi.ladro`). **Fantoccio**: paglia in cambio di lavoro, comprata o presa (40 %
+scoperti); farlo in fretta: 50 % crolla.
 
 ### Lotto 3 (dopo l'investitura, 5 incarichi, 29/11/2026)
 
