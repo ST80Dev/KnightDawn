@@ -3,6 +3,7 @@
 // riquadro di combattimento (passo 4). Nessuna dipendenza da Three.js: solo DOM.
 
 import { REGIONI } from '../mondo/reale.js';
+import { vignettaMiniatura, ritrattoMiniatura } from './miniature.js';
 
 const MODALITA = {
   storia: { nome: 'Storia', riga: 'Dalla Veglia: garzone di stalla fuori dalla porta del borgo, a piedi, pochi spiccioli.' },
@@ -93,8 +94,8 @@ export function mostraMenuAvvio(opzioni) {
         }).join('')}${albo.some((v) => v.stimata) ? '<div class="nota">~ fama stimata dalla scala di prima (1–10)</div>' : ''}</div>` : ''}
       <div class="sezione impostazioni">
         <div class="riga"><label>Racconto delle azioni <select class="racconto-pref">
-          <option value="completo">completo (circa 11 secondi)</option>
-          <option value="breve">breve (circa 4 secondi)</option>
+          <option value="completo">completo (da 4 a 12 secondi, fino a «Continua»)</option>
+          <option value="breve">breve (da 4 a 12 secondi, poi si chiude da solo)</option>
           <option value="spento">spento</option>
         </select></label></div>
       </div>
@@ -670,6 +671,89 @@ function _ascoltaSchede() {
   document.addEventListener('mousedown', () => { _schedaNome.hidden = true; }, true);
 }
 
+// ─── Racconto dei lavori (richiesta dell'utente, 21/12/2026): famiglia, durata, candela, sigillo ────────────────────
+// Le vignette e i ritratti si dipingono in miniature.js (una vignetta per famiglia di lavori, FAMIGLIE_LAVORO; un
+// ritratto per mestiere); qui si sceglie quale e si anima il racconto.
+export const FAMIGLIE_LAVORO = {
+  campi: 'Campi e greggi', stalla: 'Stalla', forgia: 'Forgia', taverna: 'Taverna e pasto', preghiera: 'Preghiera',
+  sonno: 'Sonno', guardia: 'Guardia', scrittura: 'Scrittura e lettere', cure: 'Cure', caccia: 'Caccia',
+  pesante: 'Lavori pesanti', strada: 'Strada e sosta',
+};
+// Parole che dicono la famiglia (nel titolo e nelle frasi del racconto), nell'ordine in cui si provano.
+const PAROLE_LAVORO = [
+  ['sonno', /\b(notte|dorm|letto|pagliericc|giacigli|sonno|riposi fino)/i],
+  ['forgia', /\b(forg|fabbr|incud|martell|mantic|ferr[oi] rovent|ferrar)/i],
+  ['stalla', /\b(stall|cavall|strigl|fien|scuder|letame|biada|zocc)/i],
+  ['cure', /\b(cur[ae]|medic|ferit|guarit|unguent|bend|malat|infermi)/i],
+  ['scrittura', /\b(scriv|scritt|letter[ae]|copi[ae]|pergamen|conti\b|inchiostr|legger|libr[oi]|registr)/i],
+  ['guardia', /\b(guardi|ronda|sentinell|mura\b|turno|vedett|scort)/i],
+  ['caccia', /\b(cacci|selvaggin|cerv|lepr|trappol|braccon|arco\b|frecc)/i],
+  ['campi', /\b(camp[oi]|miet|semin|arat|vendemm|raccolt|grano|ort[oi]\b|zapp|pecor|gregg|ovil|pascol|mulin|macin|vign)/i],
+  ['preghiera', /\b(preg|messa|veglia d'armi|altare|cappell|chiesa|salm|confess|pieve|benedi)/i],
+  ['taverna', /\b(tavern|oste\b|boccal|minestr|pasto|cena|mangi|cucin|tavol|vino|birra|piatt)/i],
+  ['pesante', /\b(legn[ae]|spacc|caric|scaric|pietr|sacc|trasport|scav|facchin|cava\b|botti|tronch)/i],
+  ['strada', /\b(strad|viaggi|cammin|sost[ae]|riposa|all'ombra)/i],
+];
+const FAMIGLIA_EDIFICIO = {
+  stalla: 'stalla', scuderia: 'stalla', fabbro: 'forgia', taverna: 'taverna', foresteria: 'taverna', ospizio: 'taverna', cucina: 'taverna',
+  cantina: 'taverna', refettorio: 'taverna', cappella: 'preghiera', chiesa: 'preghiera', monastero: 'preghiera', dormitorio: 'sonno',
+  capanna: 'sonno', biblioteca: 'scrittura', palazzetto: 'scrittura', palazzoMinore: 'scrittura', palazzo: 'scrittura', palazzoMaggiore: 'scrittura',
+  loggia: 'scrittura', loggiaGrande: 'scrittura', guaritore: 'cure', infermeria: 'cure', caserma: 'guardia', sentinella: 'guardia',
+  corpoGuardia: 'guardia', salaArmi: 'guardia', armeria: 'forgia', mercato: 'pesante', merciaio: 'pesante', mulino: 'campi',
+  canile: 'caccia', falconiera: 'caccia', colombaia: 'caccia', pozzo: 'pesante', cisterna: 'pesante',
+};
+/**
+ * La famiglia di un lavoro raccontato: `famiglia` se data; altrimenti le parole del sonno, poi le parole della scelta
+ * fatta (`scelta`: il testo dell'opzione), poi l'edificio, poi le altre parole (titolo prima delle frasi); senza indizi,
+ * una notte intera è sonno e il resto è strada.
+ */
+export function famigliaLavoro({ famiglia = null, scelta = '', titolo = '', frasi = [], edificio = null, ore = 0 } = {}) {
+  if (famiglia && FAMIGLIE_LAVORO[famiglia]) return famiglia;
+  const testi = [String(titolo), (frasi ?? []).join(' ')];
+  if ([scelta, ...testi].some((t) => PAROLE_LAVORO[0][1].test(t))) return 'sonno';
+  for (const [k, re] of PAROLE_LAVORO) if (re.test(scelta)) return k;   // la scelta fatta dice il lavoro meglio del luogo
+  if (edificio && FAMIGLIA_EDIFICIO[edificio]) return FAMIGLIA_EDIFICIO[edificio];
+  for (const t of testi) for (const [k, re] of PAROLE_LAVORO) if (re.test(t)) return k;
+  return ore >= 6 ? 'sonno' : 'strada';
+}
+/** Durata del racconto per un lavoro di `ore` ore (decisa dall'utente): 4 s fino a 1 h, 10 s a 3 h, al più 12 s. */
+export const durataLavoro = (ore) => (ore <= 1 ? 4000 : ore <= 3 ? 4000 + (ore - 1) * 3000 : Math.min(12000, 10000 + (ore - 3) * 400));
+
+// Colori della miniatura.
+const M = { inchiostro: '#2a1a0e', oro: '#c9a24a', azzurro: '#2c4f8a', vermiglio: '#b23a1e', ocra: '#c08a2e', verde: '#3d6b35',
+  verdeChiaro: '#6d8a3e', bruno: '#6b4426', legno: '#8a5a32', pietra: '#8e8676', pietraScura: '#5a5048', carne: '#e7c39a', bianco: '#efe4c8',
+  paglia: '#d9b45a', fuoco: '#e8692a', fiamma: '#f6cf3a', notte: '#0b1430' };
+const _f = (v) => (+v).toFixed(1);
+/** Candela che si consuma (0 → intera, 1 → consumata), con le tacche delle ore. */
+export function candelaSvg() {
+  return `<svg class="candela" viewBox="0 0 40 200" aria-hidden="true">
+    <rect class="cera" x="13" y="40" width="14" height="140" fill="${M.bianco}" stroke="${M.inchiostro}" stroke-width="1.4"/>
+    ${[0, 1, 2, 3, 4, 5, 6].map((i) => `<path d="M13 ${60 + i * 20} h4" stroke="${M.vermiglio}" stroke-width="1.4"/>`).join('')}
+    <g class="fiamma-candela"><path d="M20 38 q-6 -10 0 -22 q6 12 0 22 z" fill="${M.fiamma}" stroke="${M.fuoco}" stroke-width="1"/></g>
+    <path d="M6 180 H34 L30 190 H10 Z" fill="${M.oro}" stroke="${M.inchiostro}" stroke-width="1.4"/></svg>`;
+}
+/** La candela al punto `f` (0–1): la cera si abbassa, la fiamma la segue. */
+export function consumaCandela(el, f) {
+  const c = el.querySelector('.cera'), fi = el.querySelector('.fiamma-candela');
+  const alto = 140 * (1 - 0.85 * Math.min(1, Math.max(0, f)));
+  if (c) { c.setAttribute('y', _f(180 - alto)); c.setAttribute('height', _f(alto)); }
+  if (fi) fi.setAttribute('transform', `translate(0 ${_f(140 - alto)})`);
+}
+/** Il sigillo di ceralacca che marca l'esito. */
+export const SIGILLO = `<svg class="sigillo" viewBox="0 0 60 60" aria-hidden="true"><path d="M30 3 C42 2 46 9 52 12 C58 20 57 26 57 32 C58 42 52 47 46 52 C39 58 33 57 27 57 C17 58 11 52 7 45 C2 37 3 29 4 23 C6 14 13 8 20 5 C24 3 27 3 30 3 Z" fill="#9a1d10" stroke="#5a0e06" stroke-width="1.5"/>`
+  + `<circle cx="30" cy="30" r="16" fill="none" stroke="#d65a3a" stroke-width="2"/><path d="M30 18 V42 M20 28 H40" stroke="#f0b090" stroke-width="3" stroke-linecap="round"/></svg>`;
+
+// Ritratti per mestiere (richiesta dell'utente, 21/12/2026): chi ti riceve, in cima alla carta della porta o della
+// persona; uno per mestiere (miniature.js). Chi ti riceve, per tipo di edificio (le porte importanti; le altre senza).
+const RITRATTO_EDIFICIO = {
+  taverna: 'oste', ospizio: 'frate', foresteria: 'frate', cucina: 'oste', cantina: 'oste', fabbro: 'fabbro', stalla: 'stalliere',
+  scuderia: 'stalliere', guaritore: 'guaritore', infermeria: 'frate', cappella: 'chierico', chiesa: 'chierico', monastero: 'frate',
+  dormitorio: 'frate', refettorio: 'frate', biblioteca: 'frate', salaArmi: 'maestroArmi', armeria: 'armaiolo', loggia: 'mercante',
+  loggiaGrande: 'mercante', mercato: 'mercante', merciaio: 'mercante', mulino: 'mugnaio', caserma: 'guardia', corpoGuardia: 'guardia',
+  sentinella: 'guardia', palazzetto: 'signore', palazzoMinore: 'signore', palazzo: 'signore', palazzoMaggiore: 'signore',
+};
+export const ritrattoDiEdificio = (tipo) => RITRATTO_EDIFICIO[tipo] ?? null;
+
 /**
  * Carta del cronista (G1, passo 2): pergamena in una cornice intagliata, al centro dello schermo sopra la scena ferma.
  * Mostra un titolo, un testo (con iniziale miniata), righe di cronaca (esito) e una lista di pulsanti tematici; un
@@ -680,6 +764,7 @@ export function creaCartaCronista(opzioni = {}) {
   let el = null, contenuto = null, scelte = [], stacca = null, semeCornice = 0;
   let segnoAttuale = null;                        // il segno del luogo o della persona: resta per le carte che seguono
   let segnoPronto = null;                         // segna(): il segno della prossima carta aperta subito dopo (stesso giro)
+  let ritrattoAttuale = null, ritrattoPronto = null;   // il ritratto di chi ti riceve (ritrattoMiniatura): resta come il segno
   let obbligata = false;                          // carta da cui si esce solo scegliendo (giuramento): Esc ed E non chiudono
   function chiudi() {
     if (!el) return;
@@ -687,7 +772,7 @@ export function creaCartaCronista(opzioni = {}) {
     el.remove();
     el = null;
     scelte = [];
-    segnoAttuale = null;
+    segnoAttuale = null; ritrattoAttuale = null;
     opzioni.onChiudi?.();
   }
   /**
@@ -695,7 +780,8 @@ export function creaCartaCronista(opzioni = {}) {
    *   tabelle?: { titolo: string, vuota?: string, righe: { nome: string, info?: string, prezzo?: string,
    *     azione?: string, disponibile?: boolean, etichetta?: string, scegli?: () => void }[] }[],
    *   opzioni: { testo: string, etichetta?: string, disponibile?: boolean, stemma?: string, tipo?: string, effetti?: object[],
-   *     primaria?: boolean, scegli: () => void }[], segno?: string|null }} c
+   *     primaria?: boolean, scegli: () => void }[], segno?: string|null, ritratto?: string|null }} c
+   *   ritratto: il mestiere di chi ti riceve (ritrattoMiniatura), in cima alla carta; resta per le carte successive come il segno.
    *   primaria: il pulsante principale (pieno, ben visibile; Invio lo sceglie).
    *   segno: il segno del luogo o della persona (SEGNI), che resta per le carte successive finché la carta non si chiude;
    *   tipo della scelta (SEGNI): se manca lo si deduce (tipoScelta).
@@ -722,8 +808,14 @@ export function creaCartaCronista(opzioni = {}) {
     if (c.segno !== undefined) segnoAttuale = c.segno;
     else if (nuova && segnoPronto) segnoAttuale = segnoPronto;
     segnoPronto = null;
+    if (c.ritratto !== undefined) ritrattoAttuale = c.ritratto;
+    else if (nuova && ritrattoPronto) ritrattoAttuale = ritrattoPronto;
+    ritrattoPronto = null;
+    const ritratto = ritrattoAttuale ? ritrattoMiniatura(ritrattoAttuale) : null;
+    el.classList.toggle('con-ritratto', !!ritratto);
     const intestazione = segnoAttuale && SEGNI[segnoAttuale] ? `<span class="segno-luogo">${segnoSvg(segnoAttuale, 'segno grande')}</span>` : '';
-    contenuto.innerHTML = `<div class="titolo">${intestazione}${_esc(c.titolo)}</div><div class="fregio"></div>`
+    contenuto.innerHTML = (ritratto ? `<div class="ritratto-box"><img class="ritratto" src="${ritratto}" alt=""></div>` : '')
+      + `<div class="titolo">${intestazione}${_esc(c.titolo)}</div><div class="fregio"></div>`
       + (c.testo ? `<div class="testo${/^[A-Za-zÀ-ÿ]/.test(c.testo) ? ' miniata' : ''}">${_esc(c.testo)}</div>` : '')
       + (c.righe?.length ? `<div class="righe">${c.righe.map((r) => `<div>${_esc(r)}</div>`).join('')}</div>` : '')
       + (c.nota ? `<div class="nota">${_esc(c.nota)}</div>` : '')
@@ -764,18 +856,21 @@ export function creaCartaCronista(opzioni = {}) {
     return obbligata;
   }
 
-  // ─── Racconto (richiesta dell'utente, novembre 2026): tra una scelta che fa passare ore o cambia qualcosa e il suo
-  // esito, la pergamena racconta. Le frasi si scrivono parola per parola (scrittura a mano), poi le ore avanzano
-  // («Prima → Terza», con `alTempo(f)` che muove la meridiana), poi il registro dei cambiamenti riga per riga; resta
-  // fermo per leggere finché non si preme «Continua» (richiesta dell'utente, 28/11/2026: chiudersi da solo dopo ~11 s non
-  // lasciava il tempo di leggere; solo con `chiudeDaSolo` sparisce dopo la sosta). Un clic (o Spazio, Invio) completa
-  // l'animazione; il secondo va avanti.
-  // Gli effetti sono già applicati: è solo il modo di mostrarli.
+  // ─── Racconto (richiesta dell'utente, novembre 2026; rallentato il 21/12/2026): tra una scelta che fa passare ore o
+  // cambia qualcosa e il suo esito, la pergamena racconta. In cima la vignetta del lavoro (miniatura per famiglia) con la
+  // candela che si consuma; la luce della vignetta segue l'ora che passa e le ore canoniche scorrono una a una col loro
+  // nome; il testo compare riga per riga, come una cronaca; l'esito (il registro dei cambiamenti) solo alla fine, marcato
+  // dal sigillo. Durata secondo le ore del lavoro (durataLavoro: 4 s fino a 1 h, 10 s a 3 h, al più 12 s). I primi 2 s
+  // non si saltano; poi un clic (o Spazio, Invio) completa e il secondo va avanti. Resta fermo finché non si preme
+  // «Continua» (solo con `chiudeDaSolo` sparisce dopo una breve sosta). Gli effetti sono già applicati.
   let avanzaRacconto = null;
+  const NON_SALTARE = 2000;                  // ms dall'inizio in cui il racconto non si salta (deciso dall'utente)
   /**
    * @param {{ titolo: string, frasi: string[], ore?: { da: string, a: string }, registro: { testo: string, segno?: 'piu'|'meno' }[],
+   *   famiglia?: string, variante?: string, tempo?: { da: number, ore: number },
    *   durata?: number, chiudeDaSolo?: boolean, alTempo?: (f: number) => void }} r
-   *   durata: ms dell'animazione; chiudeDaSolo: dopo una sosta del 40 % si chiude senza «Continua»
+   *   famiglia: la vignetta (FAMIGLIE_LAVORO); tempo: ora d'inizio (0–24) e ore trascorse, per la luce e le ore canoniche;
+   *   durata: ms dell'animazione; chiudeDaSolo: dopo una breve sosta si chiude senza «Continua»
    * @returns {Promise<void>}
    */
   function racconta(r) {
@@ -791,29 +886,45 @@ export function creaCartaCronista(opzioni = {}) {
         semeCornice = semeDaTesto(r.titolo);
         stacca = sfondoSvg(el, (w, h) => cornice(w, h, semeCornice).svg);
       }
-      el.classList.remove('larga');
+      el.classList.remove('larga', 'con-ritratto');
       scelte = [];
-      const parole = r.frasi.join(' ').split(/\s+/).filter(Boolean);
+      const da = r.tempo?.da ?? 12, oreLavoro = Math.max(0, r.tempo?.ore ?? 0), passa = oreLavoro > 0.05;
+      const vig = vignettaMiniatura(r.famiglia ?? 'strada', r.variante);
+      // Le ore canoniche toccate dal lavoro, in ordine (al più otto: un giorno intero).
+      const canoniche = [{ nome: ORE_CANONICHE_DI(da), da: 0 }];
+      for (let b = Math.floor((da - 6) / 3) * 3 + 9; b - da <= oreLavoro && canoniche.length < 8; b += 3) canoniche.push({ nome: ORE_CANONICHE_DI(b % 24), da: (b - da) / Math.max(oreLavoro, 1e-6) });
       contenuto.innerHTML = `<div class="titolo">${_esc(r.titolo)}</div><div class="fregio"></div>`
-        + `<div class="racconto senza-nomi">${parole.map((p) => `<span>${_esc(p)}</span>`).join(' ')}</div>`
+        + `<div class="scena-lavoro"><div class="vignetta-box"></div>${passa ? `<div class="candela-box">${candelaSvg()}</div>` : ''}</div>`
+        + (passa ? `<div class="ore-canoniche">${canoniche.map((c) => `<span>${_esc(c.nome)}</span>`).join('<i>·</i>')}</div>` : '')
         + (r.ore ? `<div class="ore-racconto"><span>${_esc(r.ore.da)}</span><i><b></b></i><span>${_esc(r.ore.a)}</span></div>` : '')
-        + `<div class="registro">${r.registro.map((v) => `<div class="${v.segno ?? ''}">${_esc(v.testo)}</div>`).join('')}</div>`
+        + `<div class="cronaca">${r.frasi.filter(Boolean).map((p) => `<p>${_esc(p)}</p>`).join('')}</div>`
+        + `<div class="esito">${SIGILLO}<div class="registro">${r.registro.map((v) => `<div class="${v.segno ?? ''}">${_esc(v.testo)}</div>`).join('')}</div></div>`
         + (r.chiudeDaSolo ? '<div class="avanti">clic, Spazio o Invio per continuare</div>'
           : '<div class="avanti"><button type="button" class="continua">Continua</button><span>o Spazio, Invio</span></div>');
+      contenuto.querySelector('.vignetta-box').appendChild(vig.canvas);
       annotaNomi(contenuto);
       if (nuova) opzioni.onApri?.();
       const durata = Math.max(600, r.durata ?? 8000);
-      // Tempi: parole nel primo 45 %, ore dal 35 al 70 %, registro dal 60 al 100 %; poi sosta.
-      const sp = [...contenuto.querySelectorAll('.racconto span')], righe = [...contenuto.querySelectorAll('.registro div')];
+      // Tempi: le ore passano nell'80 % (luce, candela, ore canoniche), le righe nel 75 %, l'esito dall'85 %; poi sosta.
+      const cEl = contenuto.querySelector('.candela');
+      const ore = [...contenuto.querySelectorAll('.ore-canoniche span')], righe = [...contenuto.querySelectorAll('.cronaca p')];
+      const registro = [...contenuto.querySelectorAll('.registro div')], esito = contenuto.querySelector('.esito');
       const barra = contenuto.querySelector('.ore-racconto b');
-      const t0 = performance.now(), sosta = durata * 0.4;
-      let finito = false, raf = 0, timer = 0;
+      const t0 = performance.now(), sosta = 1600;
+      let finito = false, raf = 0, timer = 0, ultimaLuce = -1;
       const passo = (f) => {
-        sp.forEach((s, i) => s.classList.toggle('scritta', f >= (i / Math.max(1, sp.length)) * 0.45));
-        const ft = Math.min(1, Math.max(0, (f - 0.35) / 0.35));
+        const ft = Math.min(1, f / 0.8), ora = da + ft * oreLavoro;
+        const q = Math.round(ora * 12) / 12;                 // la luce cambia a passi di 5 minuti di gioco
+        if (q !== ultimaLuce) { ultimaLuce = q; vig.luce(q); }
+        if (cEl) consumaCandela(cEl, ft);
         if (barra) barra.style.width = `${ft * 100}%`;
         r.alTempo?.(ft);
-        righe.forEach((d, i) => d.classList.toggle('vista', f >= 0.6 + (i / Math.max(1, righe.length)) * 0.4));
+        let su = 0;
+        canoniche.forEach((c, i) => { if (ft >= c.da) su = i; });
+        ore.forEach((s, i) => { s.classList.toggle('su', i === su); s.classList.toggle('passata', i < su); });
+        righe.forEach((p, i) => p.classList.toggle('scritta', f >= (i / Math.max(1, righe.length)) * 0.75));
+        esito.classList.toggle('vista', f >= 0.85);
+        registro.forEach((d, i) => d.classList.toggle('vista', f >= 0.85 + (i / Math.max(1, registro.length)) * 0.15));
       };
       const chiudiRacconto = () => {
         cancelAnimationFrame(raf); clearTimeout(timer);
@@ -832,16 +943,21 @@ export function creaCartaCronista(opzioni = {}) {
         passo(f);
         if (f >= 1) completa(); else raf = requestAnimationFrame(ciclo);
       };
-      avanzaRacconto = () => (finito ? chiudiRacconto() : completa());
+      // Il primo pezzo non si salta: Spazio, Invio o un clic portano alla fine solo dopo NON_SALTARE ms.
+      avanzaRacconto = () => (finito ? chiudiRacconto() : performance.now() - t0 >= NON_SALTARE ? completa() : null);
       const clic = () => avanzaRacconto?.();
       el.addEventListener('click', clic);
+      passo(0);
       raf = requestAnimationFrame(ciclo);
     });
   }
-  /** Il segno (SEGNI) della carta che si apre subito dopo, in questo stesso giro: porte ed eventi lo ereditano. */
-  function segna(nome) {
-    segnoPronto = nome ?? null;
-    setTimeout(() => { segnoPronto = null; }, 0);   // se nessuna carta si apre (uno scontro), non resta per la prossima
+  /**
+   * Il segno (SEGNI) e il ritratto (mestiere, miniature.js) della carta che si apre subito dopo, in questo stesso giro: porte,
+   * persone ed eventi li ereditano.
+   */
+  function segna(nome, ritratto = null) {
+    segnoPronto = nome ?? null; ritrattoPronto = ritratto ?? null;
+    setTimeout(() => { segnoPronto = null; ritrattoPronto = null; }, 0);   // se nessuna carta si apre (uno scontro), non restano
   }
   return { mostra, chiudi, tasto, racconta, segna, get aperta() { return !!el; }, get inRacconto() { return !!avanzaRacconto; } };
 }
