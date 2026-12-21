@@ -1660,7 +1660,10 @@ function vocePersona(p) {
     if (t) return Voci.componi(Voci.pesca(`persona.${p.voce}.notizia`, V.notizie), { notizia: t });
   }
   const v = valoriVoci(x, z), lista = V.battute.filter((t) => Voci.puo(t, v));
-  return Voci.componi(Voci.pesca(`persona.${p.voce}.${lista.length}`, lista), v);
+  const t = Voci.pesca(`persona.${p.voce}.${lista.length}`, lista), testo = Voci.componi(t, v);
+  // Una battuta che dice un posto (dove, a quanto, un sito o una grotta dei dintorni) resta fra le voci dello Scrittoio.
+  if (/\{(sito|dove|Dove|grotta|quanto)\}/.test(t ?? '')) ricordaVoce({ tag: 'persona.' + p.voce, chi: p.nome, testo, x, z });
+  return testo;
 }
 
 /**
@@ -1745,7 +1748,9 @@ function parlaAlMercato(p) {
   const x = scenaAttuale.cx + knight.stato.x, z = scenaAttuale.cz + knight.stato.z;
   const info = luogoQui(x, z);
   const fiera = giornoDiFiera(info);
-  const riga = (Math.random() < (fiera ? MERCATO.fiera.spunto : MERCATO.spunto) && spuntoMercato(p, info)) || fraseMercato(p, info);
+  const spunto = Math.random() < (fiera ? MERCATO.fiera.spunto : MERCATO.spunto) && spuntoMercato(p, info);
+  if (spunto) ricordaVoce({ tag: 'mercato.spunto', chi: p.nome, testo: spunto, x, z });   // uno spunto vero resta fra le voci
+  const riga = spunto || fraseMercato(p, info);
   if (p.mercato !== 'banco') { apriCronista({ nome: p.nome, riga }); return; }
   const B = MERCATO.banchi[p.merce] ?? MERCATO.banchi.frutta;
   luogoAperto = info; edificioAperto = null;
@@ -2292,7 +2297,9 @@ function parlaPerStrada(p) {
     if (politicaAttiva() && !Conoscenza.politicaNota(x, z)) {
       const q = sappiDiQui(x, z, POLITICA.voce);
       annotaCronaca(frasePolitica(q.casata));
-      return q.casata ? `«Sei nelle terre della ${q.casata.nome}, non lo sapevi?»` : '«Qui non comanda nessuno, cavaliere: terra di nessuno.»';
+      const t = q.casata ? `«Sei nelle terre della ${q.casata.nome}, non lo sapevi?»` : '«Qui non comanda nessuno, cavaliere: terra di nessuno.»';
+      ricordaVoce({ tag: 'strada.terre', chi: p.nome, testo: t, x, z });
+      return t;
     }
     return parlaPerStrada(p);
   }
@@ -2358,14 +2365,39 @@ function parlaPerStrada(p) {
     parti.push(voce.testo);
     if (voce.luogo) segnaVoce(voce.luogo);
     annotaCronaca(`Per strada, ${p.nome.charAt(0).toLowerCase() + p.nome.slice(1)}: ${voce.testo}`);
-    if (VOCI_STRADA.importanti.includes(voce.tipo)) {
-      annotaNotizia({ tipo: 'voce', tag: 'strada.' + voce.tipo, chi: p.nome, fonte: 'per strada', testo: voce.testo });
-    }
+    // Ogni voce resta nello Scrittoio, con dove e quando (richiesta dell'utente, 21/12/2026: ricordaVoce).
+    ricordaVoce({ tag: 'strada.' + voce.tipo, chi: p.nome, testo: voce.testo, x, z });
   } else if (stato.scaletta.length) return parlaPerStrada(p);   // nessuna voce nuova qui: la battuta dopo, non «finito»
   else parti.push(riempi(pesca('finito', BATTUTE.finito), {}));
   return parti.join(' ');
 }
 
+// Voci ricordate (richiesta dell'utente, 21/12/2026: «quello che ho sentito deve rimanere tra le voci»): ogni voce detta a
+// voce da popolani, viandanti, gente del mercato e persone dei luoghi (non saluti e chiacchiere) diventa un foglio della
+// sezione Voci dello Scrittoio, con chi la dice, dove (il luogo, o la strada presso il luogo più vicino: le direzioni
+// sono da lì) e quando. La stessa frase non si scrive due volte.
+const VOCI_RICORDATE = { presso: 4000 };
+const _normaVoce = (t) => String(t ?? '').replace(/[«»"]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+/** Dove si è sentita una voce in (x, z): «a Fontebassa», «per strada presso Karstane», «per strada». */
+function doveSentita(x, z) {
+  if (!carta || x == null) return 'per strada';
+  const qui = luogoQui(x, z), nome = qui ? nomeDiLuogoNotizie(qui.id) : null;
+  if (nome) return `a ${nome}`;
+  let meglio = null, dm = VOCI_RICORDATE.presso;
+  for (const l of [...(carta.luoghi ?? []), ...(carta.siti ?? []).filter((q) => q.tipo === 'villaggio' && q.nome)]) {
+    const d = Math.hypot(l.x - x, l.z - z); if (d < dm) { dm = d; meglio = l; }
+  }
+  const n = meglio ? nomeCompleto(meglio) : null;
+  return n ? `per strada, presso ${n.replace(/^(il|la|lo|l') /i, '')}` : 'per strada';
+}
+/** Una voce sentita: un foglio nella sezione Voci (una volta per testo). `x`, `z`: dove (m del mondo). */
+function ricordaVoce({ tag, chi, testo, x, z }) {
+  const n = _normaVoce(testo);
+  if (n.length < 12) return;
+  // Già scritta: la stessa voce, o un foglio (una notizia) che questa frase racconta per intero.
+  if (fogliNotizie().some((d) => { const m = _normaVoce(d.testo); return (d.tipo === 'voce' && m === n) || (m.length >= 24 && n.includes(m)); })) return;
+  annotaNotizia({ tipo: 'voce', tag, chi, fonte: `${doveSentita(x, z)}, ${String(chi ?? '').charAt(0).toLowerCase()}${String(chi ?? '').slice(1)}`, testo });
+}
 /** Una notizia diventa un foglio nello scrittoio (J) e compare negli avvisi (pallino sul suo segnalibro). */
 function annotaNotizia(doc) {
   if (doc.tipo === 'lettera' && !doc.consegnata && mandaMessaggero(doc)) return;   // la porta un messo (consegnaLettere)
@@ -2506,7 +2538,7 @@ function diarioNotizie() {
 // Notizie, voci e bandi: i fogli delle notizie (News con `doc`). Consigli: vegliaConsigli dallo stato del garzone,
 // ricalcolati solo quando cambia qualcosa che conta (controllo ogni secondo reale). Usanze: js/data/guida.js.
 let avvisi = null;
-const fogliNotizie = () => (typeof News === 'undefined' ? [] : News.ultime(200).filter((t) => t.doc).map((t) => { t.doc.id ??= t.id; return t.doc; }));
+const fogliNotizie = () => (typeof News === 'undefined' ? [] : News.ultime(400).filter((t) => t.doc).map((t) => { t.doc.id ??= t.id; return t.doc; }));
 function preparaAvvisi() {
   avvisi ??= creaAvvisi({ notizie: fogliNotizie, usanze: () => Guida.lette(), usanzeLette: () => { Guida.segnaLette(); salvaOra(); },
     onApri: (s) => { if (!cronista) { if (s === 'usanze') diario.apri('usanze'); else scrittoio.apri(null, s); } } });
@@ -4711,6 +4743,7 @@ function rigaNaturaleDelLuogo(p) {
   segnaVoce(w);
   const testo = '«' + Voci.componi(t, { ...intorno, dove: w.dove, quanto: w.quanto, nome: '' }) + '»';
   annotaCronaca(`A ${nomeDiLuogoNotizie(qui.id) ?? 'un villaggio'}, ${p.nome.charAt(0).toLowerCase() + p.nome.slice(1)}: ${testo}`);
+  ricordaVoce({ tag: 'luogo.naturale', chi: p.nome, testo, x, z });
   return testo;
 }
 /** Il posto naturale entro P.vicino m da (x, z), o null. */
