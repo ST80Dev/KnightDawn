@@ -85,7 +85,7 @@ const T_BOCCA = [0, 0, 0, 8];
 const COL_BOCCA = '#7c3b30';
 // Quante portano la tunica lunga, per ruolo (il resto il farsetto corto): più lunghe fra contadini, chierici e donne,
 // più corte fra artigiani e armati; sempre a caso (richiesta dell'utente, 10/12/2026).
-const LUNGA = { contadino: 0.7, contadina: 0.8, popolana: 0.85, frate: 0.95, chierico: 0.95, monaco: 0.95, pellegrino: 0.8,
+const LUNGA = { contadino: 0.7, contadina: 0.8, popolana: 0.9, frate: 0.95, chierico: 0.95, monaco: 0.95, pellegrino: 0.8,
   guaritore: 0.7, mercante: 0.6, notaio: 0.8, popolano: 0.5, bambino: 0.45, oste: 0.4, stalliere: 0.3, fabbro: 0.2,
   armaiolo: 0.25, maestroArmi: 0.2, guardia: 0.2, soldato: 0.2, brigante: 0.35 };
 const COL_VIMINI = '#8a6a3c';
@@ -96,6 +96,14 @@ const COL_FELTRO = '#4a3a2c';
 export const ATTREZZI = { zappa: 2, pellegrino: 3, gerla: 4 };
 // 5: falda della tunica lunga (iRuolo.z, bit 4); chi porta la corta la chiude in un punto.
 const TUNICA = 5;
+// Donne (richiesta dell'utente, 21/12/2026: le popolane sembravano uomini stempiati): iRuolo.z, bit 8, e l'acconciatura
+// in iRuolo.z / 16. Insiemi solo loro (il 6 è libero: il seno lo fa lo shader sul tronco): 7 crocchia · 8 treccia · 9 cuffia (anche sotto il velo) · 10 velo che
+// scende sulle spalle · 11 gonna (fino ai piedi con la veste lunga, a metà polpaccio senza). Mai calve né barbute.
+export const DONNE = new Set(['popolana', 'contadina']);
+export const ACCONCIATURE = ['crocchia', 'treccia', 'cuffia', 'velo'];
+const CROCCHIA = 7, TRECCIA = 8, CUFFIA = 9, VELO = 10, GONNA = 11;
+const T_LINO = [0, 0, 0, 9];
+const COL_LINO = '#d9d1bf';
 const COL_ACCIAIO = '#8e949b';
 const COL_LEGNO = '#6b5236';
 
@@ -391,6 +399,31 @@ function pezziDelCorpo() {
     const g = new THREE.CylinderGeometry(0.23, 0.15, 0.56, 8);
     metti(g.rotateX(-0.12).translate(0, 1.14, -0.29), FERMO, T_VIMINI);   // dietro la tunica larga
   }
+  // ── Donne (zero chiamate, come gli altri insiemi): pochi triangoli, ~+14 % per persona ─────────────────────
+  // (il seno non è un pezzo: lo shader porta avanti il petto del tronco, senza triangoli in più)
+  insieme = CROCCHIA;                                                     // capelli raccolti dietro, sulla nuca
+  metti(new THREE.SphereGeometry(0.056, 6, 4).scale(1, 0.85, 0.9).translate(0, 1.6, -0.112), FERMO, T_CAPELLI);
+  insieme = TRECCIA;                                                      // treccia giù per la schiena
+  {
+    const a = new THREE.Vector3(0, 1.57, -0.105), b = new THREE.Vector3(0, 1.22, -0.15);
+    const d = b.clone().sub(a), l = d.length();
+    const t = new THREE.CylinderGeometry(0.03, 0.016, l, 6, 1, true);
+    t.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), d.normalize()));
+    metti(t.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2), FERMO, T_CAPELLI);
+  }
+  insieme = CUFFIA;                                                       // cuffia di lino: copre il capo fino alle orecchie
+  metti(new THREE.SphereGeometry(0.127, 9, 3, 0, Math.PI * 2, 0, Math.PI * 0.6).scale(1.02, 1.02, 1.04)
+    .translate(0, H.testa + 0.006, -0.008), FERMO, T_LINO);
+  insieme = VELO;                                                         // velo che scende dietro, sulle spalle
+  metti(cono(0.2, 0.128, 1.4, 1.62, 6).rotateY(Math.PI).translate(0, 0, -0.02), FERMO, T_LINO);
+  insieme = GONNA;                                                        // gonna: l'orlo segue un poco le gambe
+  P.push({ set: GONNA, geo: solido([
+    { y: 0.9, rx: 0.205, rz: 0.15 }, { y: 0.62, rx: 0.235, rz: 0.19 }, { y: 0.3, rx: 0.265, rz: 0.225 }, { y: 0.06, rx: 0.28, rz: 0.24 },
+  ], 8, { sopra: null, sotto: null }, (x, y, z) => ({
+    snodo: ANCA_GAMBA(x >= 0 ? 1 : -1),
+    peso: 0.45 * ss(0.86, 0.2, y) * Math.min(1, Math.abs(x) / 0.1) * (0.4 + 0.6 * Math.min(1, Math.abs(z) / 0.12)),
+    tinta: T_VESTE,
+  })) });
   insieme = 0;
 
   return P;
@@ -480,12 +513,18 @@ function innesta(shader) {
     .replace('#include <color_vertex>', `
       vec3 kdCap = iCapelli.rgb;
       vec3 kdTinta = aTinta.x * iVeste + aTinta.y * iPelle + aTinta.z * kdCap;
-      // iRuolo.z = guardia (0/1) + 2 × barba (0/1) + 4 × tunica lunga (0/1)
-      float kdBarba = step(1.5, iRuolo.z - 4.0 * step(3.5, iRuolo.z));
+      // iRuolo.z = guardia (0/1) + 2 × barba + 4 × veste lunga + 8 × donna + 16 × acconciatura (0–3, ACCONCIATURE)
+      float kdZ = iRuolo.z;
+      float kdAcc = floor(kdZ / 16.0 + 0.001); kdZ -= 16.0 * kdAcc;
+      float kdDonna = step(7.5, kdZ); kdZ -= 8.0 * kdDonna;
+      float kdLunga = step(3.5, kdZ); kdZ -= 4.0 * kdLunga;
+      float kdBarba = step(1.5, kdZ);
+      float kdGuardia = kdZ - 2.0 * kdBarba;
       if (aTinta.w > 0.5) kdTinta = aTinta.w < 1.5 ? vec3(${tinta(COL_ACCIAIO)}) : aTinta.w < 2.5 ? vec3(${tinta(COL_LEGNO)})
         : aTinta.w < 3.5 ? vec3(${tinta(COL_VIMINI)}) : aTinta.w < 4.5 ? vec3(${tinta(COL_FELTRO)})
         : aTinta.w < 5.5 ? vec3(${tinta(COL_OCCHI)}) : aTinta.w < 6.5 ? kdCap * 0.8
-        : aTinta.w < 7.5 ? mix(iPelle, kdCap * 0.85, kdBarba) : mix(vec3(${tinta(COL_BOCCA)}), kdCap * 0.7, kdBarba * 0.6);
+        : aTinta.w < 7.5 ? mix(iPelle, kdCap * 0.85, kdBarba) : aTinta.w < 8.5 ? mix(vec3(${tinta(COL_BOCCA)}), kdCap * 0.7, kdBarba * 0.6)
+        : vec3(${tinta(COL_LINO)}) * (0.92 + 0.08 * iVeste.g);
       vColor = vec4(kdTinta, 1.0);`)
     // Gli angoli si calcolano una volta sola qui e servono anche a `begin_vertex`, più sotto nello stesso main().
     .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
@@ -534,6 +573,24 @@ function innesta(shader) {
         objectNormal.x = nx;
       }`)
     .replace('#include <begin_vertex>', `#include <begin_vertex>
+      if (kdDonna > 0.5) {
+        // Figura femminile: spalle più strette e fianchi più larghi (tronco), braccia appena più vicine, mento e mascella
+        // più fini, sopracciglia sottili; con la veste corta la gonna finisce a metà polpaccio.
+        bool kdCorpo = kdBraccio + kdGamba < 0.5 && aTinta.z < 0.5 && aTinta.w < 0.5 && kdSet < 0.5;
+        if (kdCorpo && transformed.y > 0.8 && transformed.y < 1.46) {
+          transformed.x *= (1.0 - 0.08 * smoothstep(1.2, 1.37, transformed.y)) * (1.0 + 0.07 * smoothstep(1.14, 0.95, transformed.y));
+          // seno accennato: il davanti del petto viene avanti fra la vita e le spalle
+          float kdSeno = smoothstep(1.1, 1.22, transformed.y) * smoothstep(1.4, 1.3, transformed.y) * smoothstep(0.03, 0.1, transformed.z);
+          transformed.z += 0.032 * kdSeno;
+        }
+        if (kdBraccio > 0.5) transformed.x += sign(aSnodo.x) * 0.014;
+        if (kdSet < 0.5 && transformed.y > 1.51 && transformed.y < 1.575 && aTinta.z < 0.5 && (aTinta.w < 0.5 || abs(aTinta.w - 7.0) < 0.5)) {
+          float kdM = mix(0.9, 1.0, smoothstep(1.51, 1.575, transformed.y));
+          transformed.x *= kdM; transformed.z = 0.008 + (transformed.z - 0.008) * kdM;
+        }
+        if (abs(aTinta.w - 6.0) < 0.5) { transformed.y = 1.629 + (transformed.y - 1.629) * 0.45; transformed.z -= 0.002; }
+        if (abs(kdSet - ${GONNA}.0) < 0.5 && kdLunga < 0.5) transformed.y = max(transformed.y, 0.4);
+      }
       kdRuota(transformed, aSnodo.w, kdA2);
       kdRuota(transformed, aSnodo.y, kdA1);
       if (kdDestro > 0.5 && kdAlza != 0.0) {                                    // braccio alzato per il saluto
@@ -559,10 +616,17 @@ function innesta(shader) {
         if (d.y < 0.0) d.y *= mix(1.0, abs(iMoto.z), dietro);
         transformed = vec3(0.0, KD_TESTA_Y, 0.0) + d;
       }
-      // Elmo e lancia: chi non è una guardia li chiude in un punto (triangoli degeneri, zero pixel); così gli attrezzi.
-      float kdLunga = step(3.5, iRuolo.z), kdDota = iRuolo.z - 4.0 * kdLunga;
-      float kdVedi = kdSet < 1.5 ? kdDota - 2.0 * step(1.5, kdDota) : kdSet > ${TUNICA - 0.5} ? kdLunga
-        : (abs(kdSet - iRuolo.w) < 0.5 ? 1.0 : 0.0);
+      // Elmo e lancia: chi non è una guardia li chiude in un punto (triangoli degeneri, zero pixel); così gli attrezzi,
+      // la tunica lunga (non per le donne: c'è la gonna) e i pezzi delle donne.
+      float kdVedi = kdSet < 1.5 ? kdGuardia
+        : kdSet < 4.5 ? (abs(kdSet - iRuolo.w) < 0.5 ? 1.0 : 0.0)
+        : kdSet < ${TUNICA}.5 ? kdLunga * (1.0 - kdDonna)
+        : kdSet < 6.5 ? 0.0
+        : kdSet < ${CROCCHIA}.5 ? kdDonna * step(abs(kdAcc - 0.0), 0.5)
+        : kdSet < ${TRECCIA}.5 ? kdDonna * step(abs(kdAcc - 1.0), 0.5)
+        : kdSet < ${CUFFIA}.5 ? kdDonna * step(1.5, kdAcc)
+        : kdSet < ${VELO}.5 ? kdDonna * step(abs(kdAcc - 3.0), 0.5)
+        : kdDonna;
       if (kdSet > 0.5) transformed = mix(vec3(0.0, 1.0, 0.0), transformed, kdVedi);
       if (kdCapo > 0.0 && kdBraccio + kdGamba < 0.5 && (kdSet < 0.5 || (kdSet < 1.5 && abs(transformed.x) < 0.2 && transformed.y < 1.95)))
         kdRuota(transformed, 1.47, kdCapo * smoothstep(1.43, 1.52, transformed.y));
@@ -588,6 +652,13 @@ function materialePersone() {
 }
 
 // ─── Fabbrica ──────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Acconciatura di una donna (indice in ACCONCIATURE): le anziane, coi capelli grigi o bianchi, il velo. */
+function acconciatura(r, capelli) {
+  const x = r();
+  if (capelli.equals(new THREE.Color('#8d8a80')) || capelli.equals(new THREE.Color('#cfc8bb'))) return 3;
+  return x < 0.3 ? 0 : x < 0.6 ? 1 : x < 0.85 ? 2 : 3;
+}
 
 function generatore(seme) {
   let s = (seme >>> 0) || 1;
@@ -624,7 +695,8 @@ export function creaPersone() {
     // Capigliatura: colore dalla tavola, lunghezza sulla nuca e volume dal seme; qualche adulto è calvo.
     // Le guardie portano cappello di ferro e lancia (sotto l'elmo i capelli non si vedono).
     const guardia = ruolo === 'guardia' || ruolo === 'soldato';   // i soldati degli accampamenti (passi3d.js) come le guardie
-    const calvo = guardia || (!bambino && r() < 0.12);
+    const donna = DONNE.has(ruolo);                               // mai calve né barbute
+    const calvo = guardia || (!bambino && !donna && r() < 0.12);
     const capelli = new THREE.Color(CAPELLI[Math.floor(r() * CAPELLI.length)]);
     // Il segno della lunghezza dice da che parte sta la scriminatura (lo legge lo shader).
     // chioma media di base: la nuca si allunga poco (fino alla mascella o appena sotto), mai alle spalle
@@ -649,7 +721,8 @@ export function creaPersone() {
       lung,
       vol,
       // guardia (elmo e lancia) + 2 × barba: un adulto su due circa la porta; i calvi più spesso
-      dota: (guardia ? 1 : 0) + (!bambino && r() < (calvo ? 0.7 : 0.45) ? 2 : 0) + (r() < (LUNGA[ruolo] ?? 0.5) ? 4 : 0),
+      dota: (guardia ? 1 : 0) + (!bambino && !donna && r() < (calvo ? 0.7 : 0.45) ? 2 : 0) + (r() < (LUNGA[ruolo] ?? 0.5) ? 4 : 0)
+        + (donna ? 8 + 16 * acconciatura(r, capelli) : 0),
       attrezzo: ATTREZZI[attrezzo] ?? 0,
       posa: posa ?? [0, 0],
       fase: r() * Math.PI * 2,
