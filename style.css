@@ -500,6 +500,7 @@ html, body {
 .foglio.lettera .a { font-size: 17px; margin-bottom: 8px; }
 .foglio.lettera .firma { text-align: right; margin-top: 8px; }
 .foglio .quando { font: italic 14.5px var(--kd-testo); color: #4a2f14; margin-top: 10px; }
+.foglio .conPunto { cursor: pointer; text-decoration: underline dotted rgba(90, 64, 36, 0.6); text-underline-offset: 3px; }   /* clic: la Carta su quel luogo */
 .foglio.bando { width: 460px; }
 .foglio.bando .scritto { padding: 34px 40px 92px; font: 17px/1.45 var(--kd-testo); text-align: justify; }
 .foglio.bando .t { font: 700 30px var(--kd-titolo); letter-spacing: .25em; color: var(--kd-rubrica); text-align: center; }

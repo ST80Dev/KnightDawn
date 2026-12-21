@@ -1002,7 +1002,8 @@ function elementoFoglio(d, seme) {
  * `elenco()` ritorna i documenti (con `id`); `sezioneDi(doc)` dice in quale sezione sta; `nonLetti(sezione)` accende il
  * pallino della linguetta; `onSezione(sezione)` quando una sezione viene mostrata (i suoi fogli diventano letti).
  * @param {{ elenco: () => object[], sezioni: [string, string][], sezioneDi: (d: object) => string,
- *   nonLetti?: (s: string) => boolean, onSezione?: (s: string) => void, onApri?: () => void, onChiudi?: () => void }} opzioni
+ *   nonLetti?: (s: string) => boolean, onSezione?: (s: string) => void, onApri?: () => void, onChiudi?: () => void,
+ *   onPunto?: (punto: { x: number, z: number }, d: object) => void }} opzioni   (onPunto: clic sul luogo di un foglio)
  */
 export function creaScrittoio(opzioni) {
   let el = null, stacchi = [], sezione = null;
@@ -1021,6 +1022,13 @@ export function creaScrittoio(opzioni) {
     const tipo = d.tipo === 'consiglio' || d.tipo === 'notizia' ? 'voce' : d.tipo;   // consigli e fatti: ritagli come le voci
     const { el: f } = elementoFoglio({ ...d, tipo });
     contenitore.appendChild(f);
+    // Il luogo del foglio (d.punto, m del mondo): un clic sul riferimento apre la Carta centrata lì (opzioni.onPunto).
+    const rif = f.querySelector('.fonte, .quando');
+    if (rif && d.punto && opzioni.onPunto) {
+      rif.classList.add('conPunto');
+      rif.title = 'Mostra sulla Carta';
+      rif.addEventListener('click', () => opzioni.onPunto(d.punto, d));
+    }
     stacchi.push(sfondoSvg(f, (w, h) => foglio(w, h, semeDaTesto(d.id + d.testo), {
       tipo, usura: d.usura ?? 0.3, sigillo: d.sigillo, iniziale: d.iniziale })));
   }

@@ -1575,6 +1575,13 @@ export function createCartaVista(contenitore, opzioni = {}) {
       disegnaTappe(ctx, opzioni.tappe?.(), Pm, dpr);
       disegnaSegniCavaliere(ctx, opzioni.segni?.(), Pm, dpr);   // G5: covi e cavalli dagli osti
       if (aggancio) { const [ax, ay] = Pm(aggancio.x, aggancio.z); disegnaAggancio(ctx, ax, ay, aggancio.nome, dpr); }
+      if (puntoMostrato) {                            // il luogo di un foglio dello Scrittoio
+        const [qx, qy] = Pm(puntoMostrato.x, puntoMostrato.z);
+        ctx.save();
+        ctx.lineWidth = 2 * dpr; ctx.strokeStyle = 'rgba(140, 40, 20, 0.9)'; ctx.setLineDash([4 * dpr, 3 * dpr]);
+        ctx.beginPath(); ctx.arc(qx, qy, 14 * dpr, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
     }
     const p = diPartita() ? opzioni.posizione?.() : null;
     if (p) {
@@ -1692,8 +1699,12 @@ export function createCartaVista(contenitore, opzioni = {}) {
       + (esitoSemi ? ` · ${esitoSemi}` : '');
   }
 
-  function apri() {
+  // Un punto da mostrare (Scrittoio, 21/12/2026: clic sul luogo di un foglio): la vista vi si centra e un cerchio lo segna
+  // finché la Carta resta aperta. { x, z } m del mondo, `nome` per il puntatore.
+  let puntoMostrato = null;
+  function apri(punto = null) {
     if (!el.hidden) return;
+    puntoMostrato = punto && Number.isFinite(punto.x) && Number.isFinite(punto.z) ? punto : null;
     gioco = opzioni.conoscenza?.() ?? null;
     if (mostraPolitica) legenda();                 // le fazioni possono essere arrivate dopo l'ultima legenda
     el.classList.toggle('gioco', !!gioco);
@@ -1710,6 +1721,10 @@ export function createCartaVista(contenitore, opzioni = {}) {
     // In Storia sempre centrata sul cavaliere: dalla posizione nella vista non si capisce in che parte del mondo si è
     // (richiesta dell'utente, 21/12/2026: con la vista intera la rocca di partenza stava a N/S/E/W del centro).
     if (gioco) centraSulCavaliere();
+    if (puntoMostrato && carta) {
+      vista.cx = puntoMostrato.x / carta.cella; vista.cy = puntoMostrato.z / carta.cella; vista.z = Math.max(vista.z, CENTRA_ZOOM);
+      limitaVista();
+    }
     adatta();
     opzioni.onCambio?.(true);
   }
