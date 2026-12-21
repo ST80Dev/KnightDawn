@@ -400,12 +400,9 @@ export function creaAbitanti({ rocche, quota, seme = 1, creaPersona = creaPerson
         }
         o.position.set(p.x, quota(p.x, p.z), p.z);
         o.rotation.y = p.dir;
-      } else if (cav && Math.hypot(cav.x - p.x, cav.z - p.z) < 6) {       // chi sta fermo si volta verso chi arriva
-        const voluto = Math.atan2(cav.x - p.x, cav.z - p.z);
-        let dd = voluto - p.dir; dd = Math.atan2(Math.sin(dd), Math.cos(dd));
-        p.dir += dd * Math.min(1, dt * 2);
-        o.rotation.y = p.dir;
       }
+      // Chi sta fermo e non è importante non bada al cavaliere: resta voltato al suo banco, al suo lavoro, a chi ha davanti
+      // (l'utente, 21/12/2026: al mercato si voltavano quasi tutti). Si fanno notare solo gli importanti (notaCavaliere).
       p.modello.update(dt, p.stato);
     }
   }

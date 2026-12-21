@@ -1206,7 +1206,7 @@ let personaVicina = null;                  // abitante a portata di «E: parla»
 // sessioni aggiungono qui la loro voce invece di un proprio keydown (persona vicina in testa, cavallo in fondo).
 const AZIONI_TASTO = [
   { nome: 'parla', pronta: () => personaVicina,
-    esegui: () => (abitanti?.parlato?.(personaVicina), personaVicina.tappa ? parlaAllaTappa(personaVicina) : parlaAlMesso(personaVicina) ? null : personaVicina.mercato && _haMercato() ? parlaAlMercato(personaVicina) : apriCronista({ nome: personaVicina.nome,
+    esegui: () => (abitanti?.parlato?.(personaVicina), carri?.parlato?.(personaVicina.id), personaVicina.tappa ? parlaAllaTappa(personaVicina) : parlaAlMesso(personaVicina) ? null : personaVicina.mercato && _haMercato() ? parlaAlMercato(personaVicina) : apriCronista({ nome: personaVicina.nome,
       riga: personaVicina.viaggio ? rigaDelViandante(personaVicina) ?? parlaPerStrada(personaVicina)
         : rigaDelPassante(personaVicina) ?? rigaNaturaleDelLuogo(personaVicina) ?? vocePersona(personaVicina) ?? personaVicina.riga ?? abitanti.riga(personaVicina) })) },
   { nome: 'porta', pronta: () => portaVicina, esegui: () => apriCronista(portaVicina, portaLuogo) },
