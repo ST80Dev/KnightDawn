@@ -2374,13 +2374,18 @@ function parlaPerStrada(p) {
 
 // Voci ricordate (richiesta dell'utente, 21/12/2026: «quello che ho sentito deve rimanere tra le voci»): ogni voce detta a
 // voce da popolani, viandanti, gente del mercato e persone dei luoghi (non saluti e chiacchiere) diventa un foglio della
-// sezione Voci dello Scrittoio, con chi la dice, dove (il luogo, o la strada presso il luogo più vicino: le direzioni
+// sezione Voci dello Scrittoio, con chi la dice, dove (il luogo, o «nei pressi di» quello più vicino: le direzioni
 // sono da lì) e quando. La stessa frase non si scrive due volte.
 const VOCI_RICORDATE = { presso: 4000 };
 const _normaVoce = (t) => String(t ?? '').replace(/[«»"]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
-/** Dove si è sentita una voce in (x, z): «a Fontebassa», «per strada presso Karstane», «per strada». */
+/** Dove il cavaliere stava: in viaggio sulla Carta il segnalino, di persona il cavaliere; o null. */
+function puntoDelCavaliere() {
+  try { const c = camminoCarta?.posizione; if (c) return { x: c.x, z: c.z }; } catch { /* prima che il viaggio sia pronto */ }
+  return scenaAttuale?.tipo === 'mondo' && knight ? { x: scenaAttuale.cx + knight.stato.x, z: scenaAttuale.cz + knight.stato.z } : null;
+}
+/** Dove si è sentita una voce in (x, z): «a Fontebassa», «nei pressi di Karstane», «lontano dai luoghi abitati». */
 function doveSentita(x, z) {
-  if (!carta || x == null) return 'per strada';
+  if (!carta || x == null) return null;
   const qui = luogoQui(x, z), nome = qui ? nomeDiLuogoNotizie(qui.id) : null;
   if (nome) return `a ${nome}`;
   let meglio = null, dm = VOCI_RICORDATE.presso;
@@ -2388,7 +2393,7 @@ function doveSentita(x, z) {
     const d = Math.hypot(l.x - x, l.z - z); if (d < dm) { dm = d; meglio = l; }
   }
   const n = meglio ? nomeCompleto(meglio) : null;
-  return n ? `per strada, presso ${n.replace(/^(il|la|lo|l') /i, '')}` : 'per strada';
+  return n ? `nei pressi di ${n}` : 'lontano dai luoghi abitati';
 }
 /** Una voce sentita: un foglio nella sezione Voci (una volta per testo). `x`, `z`: dove (m del mondo). */
 function ricordaVoce({ tag, chi, testo, x, z }) {
@@ -2396,13 +2401,22 @@ function ricordaVoce({ tag, chi, testo, x, z }) {
   if (n.length < 12) return;
   // Già scritta: la stessa voce, o un foglio (una notizia) che questa frase racconta per intero.
   if (fogliNotizie().some((d) => { const m = _normaVoce(d.testo); return (d.tipo === 'voce' && m === n) || (m.length >= 24 && n.includes(m)); })) return;
-  annotaNotizia({ tipo: 'voce', tag, chi, fonte: `${doveSentita(x, z)}, ${String(chi ?? '').charAt(0).toLowerCase()}${String(chi ?? '').slice(1)}`, testo });
+  annotaNotizia({ tipo: 'voce', tag, chi, fonte: `${String(chi ?? '').charAt(0).toLowerCase()}${String(chi ?? '').slice(1)}`, testo, x, z });
 }
 /** Una notizia diventa un foglio nello scrittoio (J) e compare negli avvisi (pallino sul suo segnalibro). */
 function annotaNotizia(doc) {
   if (doc.tipo === 'lettera' && !doc.consegnata && mandaMessaggero(doc)) return;   // la porta un messo (consegnaLettere)
   const quando = `${Calendar.oraCanonica()} del ${Calendar.inVeglia ? `giorno ${Calendar.giornoVeglia}` : `Diario ${Calendar.diario}`}`;
-  const d = { ...doc, fonte: doc.fonte ? `${doc.fonte}, a ${quando}` : null, quando, letto: false };
+  // Dove (richiesta dell'utente, 21/12/2026): ogni foglio dice in piccolo dove lo si è sentito o ricevuto, per ritrovare la
+  // zona sulla Carta (doveSentita: il luogo, o il luogo abitato più vicino). Voci e notizie nella fonte, lettere e bandi
+  // accanto alla data. `punto`: m del mondo. I fogli dei salvataggi di prima non l'hanno.
+  const punto = doc.x != null && doc.z != null ? { x: doc.x, z: doc.z } : puntoDelCavaliere();
+  const dove = doc.dove ?? (punto ? doveSentita(punto.x, punto.z) : null);
+  const fonte = doc.fonte === 'per strada' && /^per strada/.test(dove ?? '') ? null : doc.fonte;
+  const scritto = doc.tipo === 'lettera' || doc.tipo === 'bando';
+  const d = { ...doc, dove, punto,
+    fonte: !scritto && (fonte || dove) ? [fonte, dove, `a ${quando}`].filter(Boolean).join(', ') : null,
+    quando: scritto && dove ? `${quando} · ${dove}` : quando, letto: false };
   if (d.tipo === 'voce') conosciNomiSentiti(d.testo);  // una voce che nomina una casata: ora se ne ha notizia
   News.emit({ tipo: d.tipo === 'voce' ? 'rumor' : 'evento', tag: d.tag || d.tipo, testo: d.testo, doc: d }, true);
   avvisi?.aggiorna();
