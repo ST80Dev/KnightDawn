@@ -714,6 +714,7 @@ export const MONASTERI = {
   // Rampa della porta (21/12/2026, «non si adattano bene tra il terreno e le mura»): dal piano del cortile al terreno
   // davanti al varco, al più `pendenza` (tangente), lunga al più `lunga` m; larga quanto il varco più `fianco` per lato.
   rampa: { pendenza: 0.18, lunga: 16, fianco: 0.5 },
+  corridoio: 4,                    // m: il passaggio libero dalla porta al chiostro (più `margine` per lato dagli edifici)
   orto: { lato: [5, 8], quanti: [3, 6], margine: 1.6 },
   terrazzo: { aiuola: [9, 6], passo: 2.2, file: 2 },   // orto grande sul terrazzo: aiuole con i passaggi in mezzo
   margine: 2.2,                    // m tra due edifici
@@ -879,6 +880,13 @@ export function* createMonasteroAPezzi(suolo, luogo, ox, oz, carta) {
     lotti.push({ c: [mPorta[0] + dentroDir[0] * b, mPorta[1] + dentroDir[1] * b], s: croce, f: dentroDir, a: wR + 0.5, b: b + 0.5 });
   }
   const quotaRampa = (u, v) => rampaFuori?.(u, v) ?? (dentroPoligono(P, u, v) ? rampaIn?.(u, v) : null) ?? null;
+  // Il passaggio dalla porta al chiostro resta libero (segnalazione dell'utente, 21/12/2026: foresteria e infermeria
+  // finivano sull'asse e chiudevano la strada): un corridoio largo `corridoio` m, riservato dopo le ali (che sul lato
+  // della porta stanno già di fianco all'asse) e prima di foresteria, infermeria e orti.
+  const riservaCorridoio = () => {
+    const dP = Math.hypot(mPorta[0], mPorta[1]), lungo = Math.max(1, dP - (M.corte / 2 + M.portico)), mezzo = dP - lungo / 2;
+    lotti.push({ c: [-dentroDir[0] * mezzo, -dentroDir[1] * mezzo], s: croce, f: dentroDir, a: M.corridoio / 2, b: lungo / 2 });
+  };
 
   // ─── Muro di cinta basso lungo il poligono, con il varco della porta ───
   const pezziMuro = [];
@@ -1019,7 +1027,9 @@ export function* createMonasteroAPezzi(suolo, luogo, ox, oz, carta) {
   // Posti attorno al chiostro, in ordine di preferenza: i due lati, poi il lato della porta (la chiesa tiene il quarto).
   const postiAla = [];
   for (const lato of [1, -1]) for (const avanti of [0.5, -0.5, 0]) postiAla.push([lato, avanti, croce]);
-  for (const avanti of [0.5, -0.5]) postiAla.push([-1, avanti, dentroDir]);
+  // Sul lato della porta di fianco all'asse, lasciando il corridoio (M.corridoio) fra le due ali.
+  const scostaAla = 0.5 + (M.corridoio / 2 + 0.2) / largoAla;
+  for (const avanti of [scostaAla, -scostaAla]) postiAla.push([-1, avanti, dentroDir]);
   let nAli = 0;
   for (const [lato, avanti, asse] of postiAla) {
     if (nAli >= ALI.length) break;
@@ -1034,6 +1044,8 @@ export function* createMonasteroAPezzi(suolo, luogo, ox, oz, carta) {
     nAli++;
     yield* forse();
   }
+
+  riservaCorridoio();
 
   // ─── Chiostro: corte quadrata col portico sui quattro lati, pozzo nel mezzo ───
   for (const [du, dv] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -1062,6 +1074,19 @@ export function* createMonasteroAPezzi(suolo, luogo, ox, oz, carta) {
           messo = true;
         }
         if (messo) break;
+      }
+      if (messo) break;
+    }
+    // Se no, di fianco al passaggio con la facciata verso di lui (il lato lungo lungo l'asse).
+    for (const l of [lato, -lato]) {
+      for (let k = 0; k < 12 && !messo; k++) {
+        const d = dCorte + E.largo / 2 + 0.6 + k * 1.2, t = M.corridoio / 2 + M.margine + E.fondo / 2 + 0.1 + (k % 3) * 1.5;
+        const c = [-dentroDir[0] * d + croce[0] * l * t, -dentroDir[1] * d + croce[1] * l * t];
+        const f = [-croce[0] * l, -croce[1] * l];
+        if (!libero(c, f, E.largo / 2, E.fondo / 2)) continue;
+        kit.edificio(tipo, { u: c[0], v: c[1], fu: f[0], fv: f[1], quota: piano, misure: E });
+        segnaLotto(c, f, E.largo, E.fondo, 2.5);
+        messo = true;
       }
       if (messo) break;
     }
@@ -1177,8 +1202,15 @@ export function* createMonasteroAPezzi(suolo, luogo, ox, oz, carta) {
     if (dentroPoligono(P, u, v)) return rampaIn?.(u, v) ?? piano;
     return rampaFuori?.(u, v) ?? null;
   };
-  return { tipo: 'monastero', luogo, object: r.object, solidi: r.solidi, stendardi, piano,
-    spingiFuori: spintaDaScatole([...r.scatole, ...muroScatole], ox, oz, raggio + 20), quotaSuolo,
+  // La porta (blocco): il filo esterno del varco e la direzione verso fuori; per la verifica del passaggio.
+  const portaM = { x: X(...mPorta), z: Z(...mPorta), nx: ux * fuoriDir[0] - uz * fuoriDir[1], nz: uz * fuoriDir[0] + ux * fuoriDir[1],
+    centro: { x: X(-dentroDir[0] * (dCorte + 1), -dentroDir[1] * (dCorte + 1)), z: Z(-dentroDir[0] * (dCorte + 1), -dentroDir[1] * (dCorte + 1)) } };
+  return { tipo: 'monastero', luogo, object: r.object, solidi: r.solidi, stendardi, piano, porta: portaM,
+    // Collisioni nel blocco (segnalazione dell'utente, 21/12/2026: «non riesco nemmeno ad andare avanti da qui»): le
+    // scatole del kit e della cinta sono nel sistema del luogo (u, v), ruotato di `verso`; spintaDaScatole le vuole nel
+    // blocco attorno a (ox, oz). Prima non si ruotavano: muri ed edifici invisibili stavano altrove nel cortile.
+    spingiFuori: spintaDaScatole([...r.scatole, ...muroScatole].map((S) => ({ ...S, cu: ux * S.cu - uz * S.cv, cv: uz * S.cu + ux * S.cv,
+      au: ux * S.au - uz * S.av, av: uz * S.au + ux * S.av })), ox, oz, raggio + 20), quotaSuolo,
     dentro: () => false, aggiornaLuci: r.aggiornaLuci, sorgenti: r.sorgenti, misure: r.misure, edifici: r.edifici, raggio };
 }
 
