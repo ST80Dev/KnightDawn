@@ -7249,6 +7249,15 @@ capiva subito in che parte del mondo si è. In Storia (in Libera nulla cambia):
 - Misura (headless, seme 570549): centro della vista e cavaliere coincidono (scarto 0,000 km) alla partenza, al luogo
   più a nord, a quello più a sud e a quello più vicino al centro; nessun errore.
 
+### Minimappa trascinabile (21/12/2026) — fatto, da provare
+Richiesta dell'utente: anche la minimappa si sposta trascinando col mouse (prima era bloccata sul cavaliere e un clic
+proponeva il viaggio). Trascinando oltre 5 px (`MINIMAPPA.trascina.sogliaPx`) la vista si sposta (al più 5 km o 4 viste
+dal cavaliere); un clic senza trascinare resta com'era (piccola: si allarga; allargata: viaggio o meta). La vista torna
+sul cavaliere da sola dopo 5 s senza trascinare (`ritornoMs`). Il cavaliere fuori vista resta sul bordo, verso dov'è.
+In Storia oltre il confine c'è la stessa nebbia dell'ignoto (già così). Nella pianta del luogo niente trascinamento.
+Prova headless (seme 570549, Storia): trascinata di 60×40 px a 4 m/px → scostamento 240×160 m, stato invariato; dopo
+7 s di nuovo 0; un clic allarga la piccola; nessun errore.
+
 ## Vista dalle vette (12/12/2026, seconda segnalazione) — fatto, da provare
 
 Segnalato dall'utente: in cima a una montagna innevata vedeva nella Scena pianura, fiumi e lago a molti km, ma la Carta
