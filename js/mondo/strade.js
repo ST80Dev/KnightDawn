@@ -57,6 +57,10 @@ export const STRADE = {
     ponteEsistente: 150,
     ponteVillaggio: 6000,       // m equivalenti in più per un ponte nuovo sul tratto che collega un villaggio (M8)
     riuso: 0.55,                // passo già su strada: costo × questo
+    // Strade doppie (segnalato dall'utente, 21/12/2026: «troppe strade», doppioni vicini e paralleli): un passo in una
+    // cella accanto a una strada, senza starci sopra, costa × questo. La nuova strada o prende quella (riuso) o se ne
+    // tiene lontana; prima le correva accanto una cella più in là e il tracciato fine le portava nella stessa valle.
+    accosto: 1.5,
     abitati: { distanza: 12, massimo: 20 },   // km tra i nodi; abitati provvisori al più
     anelli: { rapporto: 1.6, entro: 25000 }, // collegamento in più se il giro sulla rete supera 1,6× il diretto
     // Strade dirette tra villaggi vicini (richiesta dell'utente: «le strade sono nate per la via più breve, con il
@@ -274,6 +278,17 @@ function costiCarta(carta, classe, stato, permesse = null, ruvido = null) {
   const fr = ruvido && new Float32Array(ruvido.length);
   if (fr) for (let i = 0; i < fr.length; i++) { const r = ruvido[i] / K.p0; fr[i] = Math.min(C.ruvido.massimo, 1 + C.ruvido.peso * r * r); }
   const fine = lagoFine(carta), coperta = coperturaLaghiFini(carta);
+  const rows = quota.length / cols;
+  // Cella accanto a una strada senza esserci sopra (una delle 8 vicine è strada).
+  const accanto = (st, j) => {
+    const x = j % cols, y = (j / cols) | 0;
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+      if (!a && !b) continue;
+      const u = x + a, w = y + b;
+      if (u >= 0 && w >= 0 && u < cols && w < rows && st[w * cols + u]) return true;
+    }
+    return false;
+  };
   const vietata = (i) => mare[i] || (acque && acque[i] !== ACQUA.TERRA) || fine(i) || (asprezza && asprezza[i] > 0.5);
   return (i, j, v) => {
     if (vietata(j) || (bacino[j] >= sogliaFiume && !(permesse && permesse.has(j)))) return Infinity;
@@ -286,6 +301,7 @@ function costiCarta(carta, classe, stato, permesse = null, ruvido = null) {
     if (fr) c *= 0.5 * (fr[i] + fr[j]);
     if (coperta[j] > 0) c *= 1 + LAGHI_FINI.costo * coperta[j] / LAGHI_FINI.cella;   // celle in parte nel lago: meglio girare
     if (stato && stato.strada[i] && stato.strada[j]) c *= C.riuso;
+    else if (stato && C.accosto > 1 && !stato.strada[j] && accanto(stato.strada, j)) c *= C.accosto;
     // Attraversare un corso d'acqua: guado o ponte.
     const f = attraversamento(carta, i, j, v);
     if (f >= 0) c += bacino[f] < sogliaFiume ? C.guado : stato && stato.ponti.has(f) ? C.ponteEsistente : C.ponte;
@@ -1093,6 +1109,8 @@ function stradeScena(carta) {
   // Tracciati fini già calcolati nel Worker (precalcolaStrade): si rimettono ai tratti e si indicizzano.
   if (carta.stradeFini?.length === tratti.length) {
     tratti.forEach((t, id) => { if (carta.stradeFini[id]) { t.fine = carta.stradeFini[id]; indicizza(s, id); } });
+    // Mondi salvati prima degli incroci a raso: si pareggiano qui (sui nuovi lo ha già fatto precalcolaStrade).
+    if (!carta.strade.info?.incrociPiani) incrociPiani(carta);
   }
   return s;
 }
@@ -1784,8 +1802,16 @@ function innestaAllaPorta(carta, tratti, tr) {
  */
 export const FUSIONE = { distanza: 60, buco: 150, bucoInnesto: 300, minimo: 120, estremo: 3, innesto: 12, raccordo: 15, cono: 0.34, salita: 0.9, prove: 4, giro: 1.4, giroExtra: 20, base: 3, svolta: -0.34,
   tocca: 3, toccaQuota: 0.5 };   // ripiego dell'innesto: le due strade entro `tocca` m e `toccaQuota` m di quota
-function fondiConvergenti(carta) {
-  const s = stradeScena(carta), T = s.tratti, F = FUSIONE, passo = STRADE.scena.passo;
+/**
+ * Strade doppie larghe (segnalato dall'utente, 21/12/2026: da una città 3–4 strade quasi parallele a poche centinaia di
+ * metri l'una dall'altra, ognuna coi suoi tornanti, che si intrecciano). Sulla Carta partivano in direzioni diverse; il
+ * tracciato fine le portava nella stessa valle. Secondo giro di fondiConvergenti con `distanza` larga: la strada minore
+ * corre col tronco fin dove le due si separano e lo raggiunge con un raccordo cercato, nel punto in cui gli è più vicina
+ * (`stretto`: fra la metà e la fine del tratto affiancato), così il raccordo resta corto.
+ */
+export const FUSIONE_LARGA = { ...FUSIONE, distanza: 300, buco: 200, bucoInnesto: 300, minimo: 700, stretto: 0.85, prove: 6, giro: 2.5, giroExtra: 60 };
+function fondiConvergenti(carta, F = FUSIONE, nome = 'fusioni') {
+  const s = stradeScena(carta), T = s.tratti, passo = STRADE.scena.passo;
   const rango = (t) => RANGO[t.classe] ?? 0;
   // Capi d'incontro: un capo di un tratto sta su un altro tratto (entro `innesto` m da un suo punto). Se anche l'altro
   // ha lì un capo, la meta è comune (porta, incrocio, villaggio) e si può tagliare l'uno o l'altro; altrimenti il primo
@@ -1866,7 +1892,19 @@ function fondiConvergenti(carta) {
     // tornante a ridosso, con inversioni a U di pochi metri (segnalato dall'utente, seme 570549, 61515,62398:
     // «completamente irreale e troppo ravvicinato, gobbe in strada impraticabili»).
     let kc = C.fine ? f.x.length - 1 - n : n;
-    const g = tt.fine, kd = C.fine ? Math.max(0, kc - 4) : Math.min(f.x.length - 1, kc + 4);
+    const g = tt.fine;
+    if (F.stretto) {
+      // Il punto del tratto affiancato più vicino al tronco, fra `stretto`·n e n dal capo (a pari distanza il più lontano).
+      let md = Infinity;
+      for (let i = Math.floor(F.stretto * n); i <= n; i++) {
+        const k = C.fine ? f.x.length - 1 - i : i;
+        let d2 = Infinity;
+        for (let j = 0; j < g.x.length; j++) { const dx = g.x[j] - f.x[k], dz = g.z[j] - f.z[k], q = dx * dx + dz * dz; if (q < d2) d2 = q; }
+        const d = Math.sqrt(d2) - 0.01 * i;
+        if (d < md) { md = d; kc = k; }
+      }
+    }
+    const kd = C.fine ? Math.max(0, kc - 4) : Math.min(f.x.length - 1, kc + 4);
     const pmaxC = STRADE.classi[tc.classe].pmax, ux = f.x[kc] - f.x[kd], uz = f.z[kc] - f.z[kd], ul = Math.hypot(ux, uz) || 1;
     const candidati = [];
     for (let j = 0; j < g.x.length; j++) {
@@ -1974,7 +2012,7 @@ function fondiConvergenti(carta) {
   // L'indice dei segmenti (distanzaStrada) si rifà da capo: i tratti tagliati hanno meno punti.
   s.indice = new Map(); s.piazzali = new Map();
   T.forEach((t, id) => { if (t.fine) indicizza(s, id); });
-  carta.strade.info.fusioni = { tratti: fusi, metri: Math.round(metri), monconi, rifiutati, ripieghi };
+  carta.strade.info[nome] = { tratti: fusi, metri: Math.round(metri), monconi, rifiutati, ripieghi };
 }
 
 /**
@@ -2193,6 +2231,128 @@ function tornantiSuAltre(carta) {
 }
 
 /**
+ * Incroci a raso (segnalato dall'utente, 21/12/2026: due tornanti di strade diverse che si incrociano a X sul pendio, un
+ * nastro sopra l'altro con un gradino). Il nastro di ogni strada è piano di traverso alla quota del suo asse: dove due
+ * strade in pendenza si incrociano di sbieco, nella zona comune ognuna sta alla sua quota e il terreno non può seguirle
+ * entrambe. Qui, dove due tratti si incrociano lontano dai capi (gli incontri ai capi li fa quoteNodi): tutte e due
+ * piane alla stessa quota (quella della strada più importante; a pari classe la media) per `piano` m oltre la zona
+ * comune, poi un raccordo lineare di almeno `raccordo` m, di più se serve a restare sotto pmax. Al più `lungo`
+ * m di piano per parte; gli incroci quasi paralleli (seno sotto `sbieco`) restano alla fusione larga e a quoteAffiancate.
+ * Ponti e guadi non si toccano.
+ * Gira anche sui mondi salvati prima (stradeScena), così il gradino sparisce pure lì: su un tracciato già pareggiato
+ * non cambia nulla.
+ */
+export const INCROCI = { capo: 20, piano: 4, lungo: 60, raccordo: 30, sbieco: 0.1, soglia: 0.05, cella: 100, ripido: 150, massimo: 8, doppio: 60 };
+function incrociPiani(carta) {
+  const t0 = performance.now(), s = stradeScena(carta), T = s.tratti, K = INCROCI, C = K.cella;
+  const usa = (t) => t.fine && t.fine.x.length > 1 && !t.fine.acqua;
+  const segs = new Map();
+  T.forEach((t, id) => { if (!usa(t)) return; const f = t.fine;
+    for (let i = 0; i + 1 < f.x.length; i++) {
+      const a0 = Math.floor(Math.min(f.x[i], f.x[i + 1]) / C), a1 = Math.floor(Math.max(f.x[i], f.x[i + 1]) / C);
+      const b0 = Math.floor(Math.min(f.z[i], f.z[i + 1]) / C), b1 = Math.floor(Math.max(f.z[i], f.z[i + 1]) / C);
+      for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) { const k = a * 1000003 + b; let l = segs.get(k); if (!l) segs.set(k, (l = [])); l.push(id, i); }
+    } });
+  const vicinoAlCapo = (f, x, z) => Math.hypot(f.x[0] - x, f.z[0] - z) < K.capo || Math.hypot(f.x[f.x.length - 1] - x, f.z[f.z.length - 1] - z) < K.capo;
+  const incroci = [];
+  for (const l of segs.values()) for (let p = 0; p < l.length; p += 2) for (let q = p + 2; q < l.length; q += 2) {
+    const a = l[p], b = l[q];
+    if (a === b) continue;
+    const f = T[a].fine, g = T[b].fine, i = l[p + 1], j = l[q + 1];
+    if (f.tipo[i] || f.tipo[i + 1] || g.tipo[j] || g.tipo[j + 1]) continue;
+    const x1 = f.x[i], z1 = f.z[i], dx = f.x[i + 1] - x1, dz = f.z[i + 1] - z1, ex = g.x[j + 1] - g.x[j], ez = g.z[j + 1] - g.z[j];
+    const den = dx * ez - dz * ex;
+    if (Math.abs(den) < 1e-9) continue;
+    const u = ((g.x[j] - x1) * ez - (g.z[j] - z1) * ex) / den, v = ((g.x[j] - x1) * dz - (g.z[j] - z1) * dx) / den;
+    if (u < 0 || u >= 1 || v < 0 || v >= 1) continue;
+    const X = x1 + u * dx, Z = z1 + u * dz;
+    if (vicinoAlCapo(f, X, Z) || vicinoAlCapo(g, X, Z)) continue;
+    if (incroci.some((c) => c.a === Math.min(a, b) && c.b === Math.max(a, b) && Math.hypot(c.x - X, c.z - Z) < 10)) continue;
+    const sen = Math.abs(den) / (Math.hypot(dx, dz) * Math.hypot(ex, ez) || 1);
+    if (sen < K.sbieco) continue;                   // quasi paralleli: li tiene la fusione larga, non si spianano 40 m
+    const [A, ia, ua, B, ib, ub] = a < b ? [a, i, u, b, j, v] : [b, j, v, a, i, u];
+    incroci.push({ a: A, ia, ua, b: B, ib, ub, x: X, z: Z, sen });
+  }
+  const largo = (t) => t.fine.semi + STRADE.classi[t.classe].banchina;
+  // Quota della strada `g` nel punto (x, z): sul suo segmento più vicino fra j0 e j1.
+  const quotaSu = (g, j0, j1, x, z) => {
+    let md = Infinity, hq = 0;
+    for (let j = Math.max(0, j0); j < Math.min(g.x.length - 1, j1 + 1); j++) {
+      const ax = g.x[j], az = g.z[j], vx = g.x[j + 1] - ax, vz = g.z[j + 1] - az, l2 = vx * vx + vz * vz;
+      let u = l2 > 0 ? ((x - ax) * vx + (z - az) * vz) / l2 : 0;
+      u = u < 0 ? 0 : u > 1 ? 1 : u;
+      const d = Math.hypot(x - ax - vx * u, z - az - vz * u);
+      if (d < md) { md = d; hq = g.h[j] + u * (g.h[j + 1] - g.h[j]); }
+    }
+    return hq;
+  };
+  // La strada minore `t` prende la quota della maggiore `g` fra s0 e s1 (m lungo la minore), poi torna al suo profilo
+  // con un raccordo che resta sotto pmax (con pendenza propria p servono |scarto|/(pmax − p) m, almeno `raccordo`, al
+  // più `ripido`). Ponti e guadi fermano il tratto.
+  const segui = (t, s0, s1, g, j0, j1) => {
+    const f = t.fine, n = f.x.length, h = Float64Array.from(f.h), pmax = STRADE.classi[t.classe]?.pmax ?? 0.14;
+    const S = new Float64Array(n);
+    for (let k = 1; k < n; k++) S[k] = S[k - 1] + Math.hypot(f.x[k] - f.x[k - 1], f.z[k] - f.z[k - 1]);
+    let k0 = -1, k1 = -1, mosso = 0;
+    for (let k = 0; k < n; k++) if (S[k] >= s0 && S[k] <= s1) {
+      if (f.tipo[k]) continue;
+      if (k0 < 0) k0 = k;
+      k1 = k;
+      const nh = quotaSu(g, j0, j1, f.x[k], f.z[k]);
+      mosso = Math.max(mosso, Math.abs(nh - f.h[k])); h[k] = nh;
+    }
+    if (k0 < 0) return { mosso: 0, h };
+    for (const [kb, dir] of [[k0, -1], [k1, 1]]) {
+      const dL = h[kb] - f.h[kb];
+      if (Math.abs(dL) < 1e-4) continue;
+      const kp = Math.max(0, Math.min(n - 1, kb + 2 * dir));
+      const p = Math.abs(f.h[kp] - f.h[kb]) / Math.max(0.1, Math.abs(S[kp] - S[kb]));
+      const R = Math.min(K.ripido, Math.max(K.raccordo, Math.abs(dL) / Math.max(0.2 * pmax, pmax - p)));
+      for (let k = kb + dir; k >= 0 && k < n; k += dir) {
+        const d = Math.abs(S[k] - S[kb]);
+        if (d >= R || f.tipo[k]) break;
+        h[k] = f.h[k] + dL * (1 - d / R);
+      }
+    }
+    return { mosso, h };
+  };
+  // Incroci della stessa coppia vicini lungo la minore (un tornante che passa due volte sulla stessa strada): un tratto solo.
+  const arco = (f, i, u) => { let L = 0; for (let k = 1; k <= i; k++) L += Math.hypot(f.x[k] - f.x[k - 1], f.z[k] - f.z[k - 1]);
+    return L + u * Math.hypot(f.x[i + 1] - f.x[i], f.z[i + 1] - f.z[i]); };
+  const gruppi = new Map();
+  for (const c of incroci) {
+    const ta = T[c.a], tb = T[c.b];
+    // La maggiore: classe più alta, a pari classe la più lunga.
+    const ra = RANGO[ta.classe] ?? 0, rb = RANGO[tb.classe] ?? 0;
+    const aMagg = ra > rb || (ra === rb && ta.fine.x.length >= tb.fine.x.length);
+    const [m, im, um, M, iM] = aMagg ? [c.b, c.ib, c.ub, c.a, c.ia] : [c.a, c.ia, c.ua, c.b, c.ib];
+    // Zona comune lungo la minore: la larghezza della maggiore di sbieco, più la propria per il coseno, più `piano`.
+    const sen = Math.max(c.sen, 0.05), cot = Math.sqrt(1 - c.sen * c.sen) / sen;
+    const L = Math.min(K.lungo, largo(T[M]) / sen + largo(T[m]) * cot + K.piano), sm = arco(T[m].fine, im, um);
+    const k = m + '_' + M;
+    (gruppi.get(k) || gruppi.set(k, []).get(k)).push({ m, M, s0: sm - L, s1: sm + L, j0: iM - 16, j1: iM + 16 });
+  }
+  let fatti = 0, scarto = 0, troppo = 0;
+  for (const lista of gruppi.values()) {
+    lista.sort((p, q) => p.s0 - q.s0);
+    const unite = [];
+    for (const z of lista) {
+      const u = unite.at(-1);
+      if (u && z.s0 <= u.s1 + K.doppio) { u.s1 = Math.max(u.s1, z.s1); u.j0 = Math.min(u.j0, z.j0); u.j1 = Math.max(u.j1, z.j1); }
+      else unite.push({ ...z });
+    }
+    for (const z of unite) {
+      const tm = T[z.m], r = segui(tm, z.s0, z.s1, T[z.M].fine, z.j0, z.j1);
+      // Troppo da spostare (le due strade si incrociano a quote molto diverse): l'incrocio resta com'era.
+      if (r.mosso > K.massimo) { troppo++; continue; }
+      if (r.mosso > K.soglia) { tm.fine = { ...tm.fine, h: r.h }; fatti++; scarto = Math.max(scarto, r.mosso); }
+    }
+  }
+  if (fatti) { s.indice = new Map(); s.piazzali = new Map(); T.forEach((t, id) => { if (t.fine) indicizza(s, id); }); }
+  return { incroci: incroci.length, pareggiati: fatti, troppo, scarto: +scarto.toFixed(2), ms: Math.round(performance.now() - t0) };
+}
+
+/**
  * Quota dei piazzali dopo i passi che cambiano la quota delle strade (nodi, strade affiancate): quella media dei punti
  * dell'arco (sul cerchio entro mezzo metro, davanti al centro: le gambe arrivano anch'esse a `r` dal centro). I piazzali di tratti tagliati via (fusioni) si tolgono.
  */
@@ -2282,8 +2442,10 @@ export function precalcolaStrade(carta, avanzamento = null, tracciati = null) {
   tornantiSuAltre(carta);
   togliSullAcqua(carta);
   fondiConvergenti(carta);
+  fondiConvergenti(carta, FUSIONE_LARGA, 'fusioniLarghe');
   quoteNodi(carta);
   quoteAffiancate(carta);
+  carta.strade.info.incrociPiani = incrociPiani(carta);
   quotePiazzali(carta);
   carta.stradeFini = stradeScena(carta).tratti.map((t) => t.fine && {
     x: Float64Array.from(t.fine.x), z: Float64Array.from(t.fine.z), h: Float64Array.from(t.fine.h), tipo: Uint8Array.from(t.fine.tipo),

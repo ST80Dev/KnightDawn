@@ -5419,6 +5419,34 @@ Misure (Node, seme 570549), main → ramo:
   2.200 m 16 → 0; 1 alpeggio (2.030 m).
 `verificaSiti` ok, `verifica_mondi` ok, `verifica_incarichi` ok, browser 0 errori.
 
+
+## Strade doppie e incroci a raso (21/12/2026) — fatto, misurato, da provare
+
+Segnalazione dell'utente (Storia, a nord-est di Oakminster): «troppe strade», 3–4 strade quasi parallele a poche centinaia
+di metri, ognuna coi suoi tornanti, che si intrecciano; due tornanti di strade diverse che si incrociano a X con un
+gradino (due nastri sovrapposti a quote diverse). Diagnosi: sulla Carta le strade partivano in direzioni diverse o una
+cella più in là, e il tracciato fine le portava nella stessa valle; fondiConvergenti le fondeva solo entro 60 m. Il
+nastro di ogni strada è piano di traverso alla quota del suo asse: dove due strade in pendenza si incrociano, nella zona
+comune ognuna sta alla sua quota (nel punto d'incrocio la stessa, a pochi metri fino a ~1–4 m di differenza).
+In strade.js:
+- `STRADE.carta.accosto` 1,5: un passo della Carta in una cella accanto a una strada, senza starci sopra, costa di più;
+  la nuova strada prende quella esistente o se ne tiene lontana.
+- `FUSIONE_LARGA`: secondo giro di fondiConvergenti fino a 300 m, per almeno 700 m affiancati; la minore raggiunge il
+  tronco dove gli è più vicina (`stretto`: fra l'85 % e la fine del tratto affiancato), raccordo cercato lungo al più 2,5×
+  la distanza + 60 m, senza inversioni.
+- `incrociPiani` (`INCROCI`): dove due tratti si incrociano lontano dai capi, la minore prende la quota della maggiore
+  nella zona comune (+4 m), poi torna al suo profilo restando sotto pmax; due incroci della stessa coppia a meno di 60 m
+  (un tornante sopra un'altra strada) sono un tratto solo. Oltre 8 m da spostare l'incrocio resta com'è. Gira anche sui
+  mondi salvati prima (stradeScena, se `strade.info.incrociPiani` manca): lì vale senza cambiare la Carta.
+Misure (Node, 30 semi, main → ramo): km di strade 78.499 → 76.927; coppie di tratti paralleli entro 300 m per almeno
+500 m 4.092 → 3.112 (km 3.285 → 2.315; per almeno 1 km 808 → 407); incroci lontano dai capi 3.565 → 2.360 (a X 1.150 →
+852); dislivello fra i due nastri nella zona comune oltre 0,3 m 449 → 172, oltre 1 m 96 → 40 (a X 29 → 10); peggiore a X
+3,73 → 2,71 m, peggiore in assoluto 4,45 m invariato (seme 13, due strade sovrapposte quasi in linea, c'era già).
+Mondi salvati (8 semi generati con main, riletti col ramo): oltre 1 m 17 → 7, a X 6 → 0, peggiore a X 3,73 → 0,91 m.
+Generazione delle strade 66 → 70 s per seme (Node). Restano doppioni dove il raccordo non si trova (seme 570549,
+44019,70311: due strade a 178 m per 2,7 km, una più alta dell'altra sul pendio). verifica_vie: 13 viaggi senza via per
+le strade su 51 (main 11 su 50), nessun errore. `VERSIONE_GENERATORE` +strade-doppie-1 (vale per i mondi nuovi; il
+pareggio degli incroci anche per i salvati).
 ## Poderi (18/12/2026) — fatto, misurato, da provare
 
 Via libera dell'utente (via cardine): case sparse vere, salvate con il mondo, 2–4 per km², solo per i mondi nuovi.
