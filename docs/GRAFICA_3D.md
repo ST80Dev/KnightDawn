@@ -231,6 +231,16 @@ riflessi, vestiti definiti e altri particolari che hai fatto sul cavaliere».
   Le guardie prendono già il tono della casata da `abitanti3d.js`.
 - **Costo**: vedi `docs/PRESTAZIONI.md`. Una sola chiamata di disegno per tutte le persone del blocco.
 
+### Donne (21/12/2026)
+
+Richiesta dell'utente: le popolane sembravano uomini stempiati, senza seno. Ruoli femminili: `DONNE` in persone3d.js
+(`popolana`, `contadina`); mai calve, mai barbute. Nella stessa geometria e nella stessa chiamata (bit 8 di iRuolo.z,
+acconciatura in iRuolo.z / 16): spalle un poco più strette e fianchi più larghi, braccia appena più vicine, mento e
+mascella più fini, sopracciglia sottili e seno accennato (lo shader sposta i vertici del tronco, nessun pezzo in più);
+gonna fino ai piedi con la veste lunga (popolana 90 %, contadina 80 %), a metà polpaccio senza; acconciatura dal seme
+(`ACCONCIATURE`): crocchia 30 %, treccia 30 %, cuffia di lino 25 %, velo 15 %; le anziane (capelli grigi o bianchi)
+sempre il velo. Triangoli per persona 1420 → 1585 (+11,6 %), chiamate invariate (borgo di prova: 132 prima e dopo).
+
 ### Gesto di saluto (17/12/2026) — fatto, da provare
 
 Richiesta dell'utente per MISSIONI (persone importanti che si fanno notare entro 15 m): `persona.gesto('cenno')` alza il
