@@ -1206,7 +1206,7 @@ let personaVicina = null;                  // abitante a portata di «E: parla»
 // sessioni aggiungono qui la loro voce invece di un proprio keydown (persona vicina in testa, cavallo in fondo).
 const AZIONI_TASTO = [
   { nome: 'parla', pronta: () => personaVicina,
-    esegui: () => (personaVicina.tappa ? parlaAllaTappa(personaVicina) : parlaAlMesso(personaVicina) ? null : personaVicina.mercato && _haMercato() ? parlaAlMercato(personaVicina) : apriCronista({ nome: personaVicina.nome,
+    esegui: () => (abitanti?.parlato?.(personaVicina), personaVicina.tappa ? parlaAllaTappa(personaVicina) : parlaAlMesso(personaVicina) ? null : personaVicina.mercato && _haMercato() ? parlaAlMercato(personaVicina) : apriCronista({ nome: personaVicina.nome,
       riga: personaVicina.viaggio ? rigaDelViandante(personaVicina) ?? parlaPerStrada(personaVicina)
         : rigaDelPassante(personaVicina) ?? rigaNaturaleDelLuogo(personaVicina) ?? vocePersona(personaVicina) ?? personaVicina.riga ?? abitanti.riga(personaVicina) })) },
   { nome: 'porta', pronta: () => portaVicina, esegui: () => apriCronista(portaVicina, portaLuogo) },
@@ -6167,8 +6167,10 @@ function applicaMondo(p, scambio = false) {
   // Prova dei cavalieri sulle strade: &cavalieri=pattuglia|messo|errante|nemici|signore fa nascere un gruppo di quel
   // genere sulla strada più vicina al cavaliere (con &centro=x,z), coi colori di chi tiene le terre.
   if (PARAMETRI.has('cavalieri') && !carri.cavalieri().length) carri.provaCavalieri(PARAMETRI.get('cavalieri'));
-  // Prova dei viandanti importanti (carri.importante): &importanti li rende tutti importanti (ogni 3 s, chi nasce dopo)
+  // Prova dei viandanti importanti (carri.importante): &importanti li rende tutti importanti (ogni 3 s, chi nasce dopo);
+  // nei borghi e nei villaggi anche chi sta a una porta e un passante (come kd.provaImportanti(true)).
   if (PARAMETRI.has('importanti') && !window._provaImportanti) {
+    _importanti.prova = true; _importanti.t = -Infinity;
     window._provaImportanti = setInterval(() => {
       for (const w of carri?.viandanti ?? []) if (!w.importante) carri.importante('v' + w.persona.object.id, true);
     }, 3000);

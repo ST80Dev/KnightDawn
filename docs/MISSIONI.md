@@ -146,6 +146,11 @@ borgo di partenza, senza committenti di casata.
   dal seme (abitanti3d.js, ABITANTI.importante: guarda, cenno, viene incontro a 2,4 m, segue a ~3 m, si mette 3 m
   davanti), al guinzaglio di 7 m dal suo posto, dove torna. Voltato verso il cavaliere, una volta per incontro, il gesto (persone3d.js, VEICOLI #684): saluto col braccio per «cenno» e «incontro», cenno del capo per gli altri. Nessuna differenza fra indispensabili e interessanti. Riga
   negli avvisi («Qualcuno ti osserva» e varianti) al più una volta al minuto. Console: `kd.provaImportanti(true)`.
+  Rivisto il 21/12/2026 (richiesta dell'utente: chi segue sembrava minaccioso, e si trovavano troppo facilmente fra la
+  folla): quote sguardo 35 % (si volta a guardarlo e fa un cenno del capo, **solo entro 5 m**), cenno col braccio 25 %,
+  guarda 15 %, incontro 15 %, segue 5 %, davanti 5 % (gli altri entro 15 m). Dopo almeno una battuta scambiata (E),
+  per il resto dell'ora canonica (il Passo) nessun comportamento e nessuna riga: torna alle sue faccende
+  (abitanti.parlato). Prova: `&importanti` fa importanti anche le persone a una porta e il passante.
   Passanti (cardine, 17/12): in un borgo o villaggio uno dei popolani che camminano (popolano, popolana, contadino; scelto
   dal luogo e dal giorno) sa di un lavoro offerto in un luogo vicino (entro 8 km, i 6 più vicini) non ancora sentito: si
   fa notare come gli altri e, parlandoci, racconta la voce dell'incarico («Vengo da X. …», poi annunciata: non si ripete
