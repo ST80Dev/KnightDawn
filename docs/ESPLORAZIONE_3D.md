@@ -7711,3 +7711,29 @@ bosco.
   arbusti 0,9/1,1/1,5/3,6 → 1,8/3,1/4,2/3,8; sassi invariati.
 - 164 posti: tronchi dentro la sagoma 0 → 0; alberi entro 30 m in media 0,6 → 21,5.
 Restano il cerchio calpestato della pietra incisa (2,4 m, #695, voluto per vederla da lontano) e il buco dei campi.
+
+## Monastero: cortile in piano, cinta sul terreno, porta raggiungibile (21/12/2026) — fatto, misurato, da provare
+
+Segnalazione dell'utente via cardine: «i monasteri non si adattano bene tra il terreno e le mura» e «non riesco nemmeno ad
+andare avanti da qui» (un cumulo giallo dentro la porta, il cavaliere non entra nel cortile). Cause:
+- **Muri invisibili:** le scatole di collisione del monastero sono nel suo riferimento ruotato, ma `spintaDaScatole`
+  le leggeva come non ruotate: chiesa, ali e loggia «stavano» altrove. Ora si ruotano nel riferimento del blocco.
+- **Edifici sull'asse:** foresteria o infermeria potevano cadere fra la porta e il chiostro. Ora un corridoio di 4 m
+  (`MONASTERI.corridoio`) resta libero dalla porta al chiostro; le ali dal lato della porta si scostano di fianco,
+  foresteria e infermeria, se non stanno verso la porta, si mettono di fianco al corridoio con la facciata verso di lui.
+- **Cortile in pendio:** il monastero eredita i piani della rocca (borgo, terrazzo, rampa); fra piani vicini vince il
+  più basso, quindi dentro la cinta il terreno scendeva a 25° verso il muro (salti fino a 8,9 m). Ora dentro la cinta
+  il suolo è il piano del monastero (`quotaSuolo`, che `main.js` passa a `componiSuolo` anche per i monasteri).
+- **Maglia grossa:** con celle di 7,8 m il terreno sotto la cinta non seguiva il muro. Ora una fascia da 6 m dentro a
+  8 m fuori del contorno è a maglia fine (`MAGLIA_FINE.cinta`, `celleFini`); il piede del muro scende 0,8 m sotto il
+  terreno di fuori misurato ogni 0,5 m.
+- **Porta:** dove il terreno davanti alla porta è più basso del piano, una rampa di pietra fuori (18 %, al più 16 m);
+  dove è più alto, una rampa dentro, con il suo lotto riservato.
+Tutto nella Scena (villaggio3d, scena.js `celleFini`, main.js): niente `VERSIONE_GENERATORE`, vale anche per i mondi salvati.
+Misure [Certo, Node, 30 semi, 143 monasteri]: salto fra cortile vicino al muro e piano media 4,95 / peggiore 8,86 m →
+0; terreno sopra il cortile ≤ 0,01 m; piede del muro sopra il terreno di fuori peggiore 1,42 → 0; pendenza della rampa
+alla porta media 18 %, peggiore 40 % (135623, rampa di 6,4 m tagliata a 16 m). `verifica_edifici.js --monasteri`: dalla
+porta al chiostro, a piedi (pendenza ≤ 40°, nessuna spinta dei solidi) chiusi 0 su 143, pendenza massima 32°.
+Chiamate invariate (20–21 a monastero, seme 570549), triangoli ±3 %; i blocchi dei monasteri hanno ~+1.400 triangoli di
+terreno fine. Resta, già prima: 26 monasteri su 143 senza uno degli edifici (cinta piccola; su 6 semi main 16 → ramo 9),
+solo segnalato dalla verifica.
