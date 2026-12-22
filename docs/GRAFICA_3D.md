@@ -652,3 +652,25 @@ più. Accanto a «oggi» e «#758» ora c'è «nuova» (`ESEMPI3` in `vegetazion
 `&esempi=boschetto-oggi` e `&esempi=boschetto-nuovo`: 60 latifoglie e 80 arbusti dello stesso modello, istanziati come
 nel gioco e tutti al livello vicino, per confrontare con F3 i ms nello stesso punto: 266 480 → 337 520 triangoli (+27 %),
 2 → 4 chiamate.
+
+## Pozzi, bancarelle e fienili curati nel gioco (`CURATI` in `edifici3d.js`) — 22/12/2026, da provare dall'utente
+
+Dopo gli esempi (#756, «Belli così pozzo, fienile, bancarella»): i tre modelli curati sostituiscono quelli a scatole
+dove compaiono, cioè pozzi (rocche, villaggi, monasteri, soste), banchi del mercato (borghi), fienili (edificio fienile
+di villaggi e soste, tettoia del fienile dei casali, quindi anche i poderi). La passata degli edifici principali
+resta congelata: cambiano solo questi tre.
+- **A istanze, un materiale:** ogni tipo è una geometria sola (InstancedMesh nel kit), con le quattro grane in un
+  mosaico 2 × 2. Entro `CURATI.vicino` (40 m ± 4) dal cavaliere c'è il modello curato, oltre uno leggero (~100
+  triangoli) con lo stesso materiale. Al più 2 chiamate per tipo e per luogo.
+- **Varianti:** la merce del banco (frutta, stoffe, vasi, sacchi, pane: la stessa scelta di prima, che usa anche il
+  mercante), il colore e le strisce della tenda e il fieno sì/no sono attributi dell'istanza; le serie di pezzi non
+  scelte si chiudono in un punto (vertex shader, anche nell'ombra). Le tettoie dei casali sono il fienile scalato.
+- **Il resto del luogo non cambia:** il kit fa gli stessi tiri a caso di prima e toglie le geometrie a scatole (`scarta`).
+  Collisioni, porte, posti delle persone come prima; la cassa del banco curato sta sempre dallo stesso lato (la sua
+  collisione con lei). Vale anche per i mondi salvati (solo Scena).
+- Misure [Certo, Node, seme 570549]: un oggetto curato 3 860 (pozzo), 3 658 (banco), 4 700 (fienile) triangoli, 1
+  chiamata. 31 rocche con borgo, media a luogo: da lontano 67 → 68 chiamate, 143,6 → 142,2 mila triangoli; col
+  cavaliere in piazza 143,6 → 166,6 mila (+16 %). Il più pieno (Wintbury, 22 banchi): 73 → 75 chiamate, 386 → 458
+  mila in piazza (+19 %), 382 da lontano. 295 villaggi: 21 → 23 chiamate, 32,9 mila da lontano (uguale), 42,4 al centro
+  (+29 %; il più pesante 29 → 60 mila). I ms vanno misurati con `&prova&punto=borgo` (budget edifici nei borghi 2,5).
+- `&esempi=case` resta: il modello a scatole (kit con `curati: false`) accanto al curato.

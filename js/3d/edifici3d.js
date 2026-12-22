@@ -534,7 +534,7 @@ export function completaPezzi(gen) {
  * @param {object} [o.luogo]  per il tono di fondo della pietra (tonoDelLuogo)
  * @param {number} [o.seme]
  */
-export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1, nome = 'edifici', contesto = 'borgo', zone: quanteZone = 2, clima = 'temperato', lontano = DETTAGLIO.lontano, abitato = true }) {
+export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1, nome = 'edifici', contesto = 'borgo', zone: quanteZone = 2, clima = 'temperato', lontano = DETTAGLIO.lontano, abitato = true, curati: usaCurati = true }) {
   let s0 = (seme >>> 0) || 1;
   const rnd = () => ((s0 = (s0 * 1103515245 + 12345) >>> 0) / 4294967296);
   const tono = (c) => (luogo ? tonoDelLuogo(luogo, c) : new THREE.Color(c));
@@ -579,6 +579,15 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   mat.legnoIstanze = mat.legno.clone();
   const emissivaGiorno = { pietra: mat.pietra.emissive.clone(), intonaco: mat.intonaco.emissive.clone() };
   const parti = { pietra: [], intonaco: [], tetto: [], paglia: [], legno: [], verde: [], stoffa: [] };
+  // Pozzi, bancarelle e fienili curati (CURATI, in fondo al file): istanze { tipo, u, v, y, fu, fv, … }, messe in
+  // chiudiAPezzi. Chi li mette fa i tiri a caso e le collisioni di prima; `scarta` toglie le geometrie fatte da allora
+  // (e i dettagli a istanze), così il resto del luogo resta com'era.
+  const curati = [];
+  const segnoParti = () => ({ n: Object.fromEntries(Object.entries(parti).map(([k, l]) => [k, l.length])), d: dettagli.length });
+  const scarta = (S) => {
+    for (const [k, n] of Object.entries(S.n)) for (const g of parti[k].splice(n)) g.dispose();
+    dettagli.length = S.d;
+  };
   const scegli = (tabella) => { let x = rnd(); for (const [k, p] of Object.entries(tabella)) { if ((x -= p) < 0) return k; } return Object.keys(tabella)[0]; };
   /** Segna una geometria con tinta (moltiplica il colore), muschio (verde verso il basso) ed edera (verde al piede). */
   const segna = (g, o) => { Object.assign(g.userData, o); return g; };
@@ -1062,8 +1071,15 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
         const libero = (l) => !piante.some((P) => P.id !== mio && !proprio(P) && siToccano(P, { c: cT(l), s: r.s, f: [fu, fv], a: w / 2, b: F * 0.45 }, -0.05));
         const l2 = libero(lato) ? lato : libero(-lato) ? -lato : 0;
         if (l2) {
-          tettoia(cT(l2), [fu, fv], w, F * 0.9, r.pavimento + 3.2);
+          const segno = segnoParti(), cc = cT(l2), g = r.pavimento + 3.2;
+          tettoia(cc, [fu, fv], w, F * 0.9, g);
           r.fianco = l2;
+          if (usaCurati) {                               // il fienile curato, col fieno, scalato alla tettoia
+            scarta(segno);
+            const y = quote(cc, r.s, [fu, fv], w / 2, F * 0.45).mn;
+            curati.push({ tipo: 'fienile', u: cc[0], v: cc[1], y, fu, fv, merce: 1,
+              sx: w / CURATI.fienile.largo, sz: F * 0.9 / CURATI.fienile.fondo, sy: (g - y) / CURATI.fienile.gronda });
+          }
         }
       }
       if (M ? M.pagliaio : rnd() < 0.7) {                 // pagliaio sull'aia, davanti di lato
@@ -2177,11 +2193,16 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   /** Fienile aperto: tettoia su pali, il fieno ammucchiato nella metà dietro, un pagliaio accanto. */
   function fienileAperto(c, f, E, quota) {
     const s = [-f[1], f[0]], a = E.largo / 2, b = E.fondo / 2, { mn, mx } = quote(c, s, f, a, b), pav = quota ?? mn;
-    const gronda = pav + 3.6;
+    const gronda = pav + 3.6, segno = segnoParti();
     tettoia(c, f, E.largo, E.fondo, gronda, quota);
     const ch = [c[0] - f[0] * b * 0.35, c[1] - f[1] * b * 0.35], Rf = rett(ch, s, f, a - 0.35, b * 0.6);
     const h = 1.6 + rnd() * 0.6;
     parti.paglia.push(segna(prisma(q4(Rf), q4(Rf), Math.min(mn, pav) - 0.2, [pav + h, pav + h * 0.9, pav + h * 1.05, pav + h * 0.95]), { muschio: 0.25 }));
+    if (usaCurati) {
+      scarta(segno);
+      curati.push({ tipo: 'fienile', u: c[0], v: c[1], y: Math.min(mn, pav), fu: f[0], fv: f[1], merce: 1,
+        sx: E.largo / CURATI.fienile.largo, sz: E.fondo / CURATI.fienile.fondo, sy: (gronda - Math.min(mn, pav)) / CURATI.fienile.gronda });
+    }
     const lato = rnd() < 0.5 ? -1 : 1;
     pagliaio(c[0] + s[0] * lato * (a + 2.4) - f[0] * b * 0.3, c[1] + s[1] * lato * (a + 2.4) - f[1] * b * 0.3);
     return { pavimento: pav, gronda, colmo: gronda + b * FALDA };
@@ -2246,6 +2267,8 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
   /** Pozzo: vera di pietra, due pilastrini, trave e tettuccio. */
   function pozzo(u, v, quota = null) {
     const h0 = quota ?? terreno(u, v);
+    if (usaCurati) curati.push({ tipo: 'pozzo', u, v, y: h0, fu: 0, fv: 1 });
+    else {
     const vera = new THREE.CylinderGeometry(1.1, 1.2, 1.0, 12);
     vera.translate(X(u, v), h0 + 0.5, Z(u, v));
     parti.pietra.push(vera);
@@ -2255,6 +2278,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     }
     const Rt = rett([u, v], [1, 0], [0, 1], 1.15, 0.08);
     parti.legno.push(prisma(q4(Rt), q4(Rt), h0 + 2.4, h0 + 2.55));
+    }
     scatole.push({ cu: u, cv: v, au: 1, av: 0, hl: 1.25, hw: 1.25 });
     // tondo: si usa da ogni lato (main.js, cercaPortaVicina): centro e raggio della vera.
     edifici.push({ tipo: 'pozzo', nome: 'Pozzo', porta: { u: u, v: v + 1.6, fu: 0, fv: 1, tondo: { u, v, r: 1.2 } } });
@@ -2266,7 +2290,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
    * terra di fianco, uno sgabello dietro per chi vende. f: verso i compratori. Posto del venditore in `posti`.
    */
   function banco(u, v, fu, fv) {
-    const f = [fu, fv], s = [-fv, fu], h0 = terreno(u, v), R = rett([u, v], s, f, 1.1, 0.5), M = MERCATO;
+    const f = [fu, fv], s = [-fv, fu], h0 = terreno(u, v), R = rett([u, v], s, f, 1.1, 0.5), M = MERCATO, segno = segnoParti();
     const tra = (a, b) => a + rnd() * (b - a), una = (L) => L[Math.floor(rnd() * L.length)];
     const pt = (i, j) => [u + s[0] * i + f[0] * j, v + s[1] * i + f[1] * j];
     parti.legno.push(prisma(q4(R), q4(R), h0 - 0.2, h0 + 0.9));
@@ -2333,8 +2357,13 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     const cg = pt(tra(-0.4, 0.4), -1.05), Rg = rett(cg, s, f, 0.17, 0.17);              // sgabello
     parti.legno.push(prisma(q4(Rg), q4(Rg), terreno(...cg) - 0.05, terreno(...cg) + 0.45));
     scatole.push({ cu: u, cv: v, au: s[0], av: s[1], hl: 1.15, hw: 0.6 });
-    scatole.push({ cu: pt(lato * 1.6, 0.25)[0], cv: pt(lato * 1.6, 0.25)[1], au: s[0], av: s[1], hl: 0.35, hw: 0.65, cima: h0 + 0.5 });
+    const latoC = usaCurati ? -1 : lato;                                               // curato: la cassa sta a −s
+    scatole.push({ cu: pt(latoC * 1.6, 0.25)[0], cv: pt(latoC * 1.6, 0.25)[1], au: s[0], av: s[1], hl: 0.35, hw: 0.65, cima: h0 + 0.5 });
     posti.push({ tipo: 'banco', u, v, fu, fv, merce });                                 // merce: per il mercante (main.js)
+    if (usaCurati) {
+      scarta(segno);
+      curati.push({ tipo: 'banco', u, v, y: h0, fu, fv, merce: Math.max(0, MERCI_CURATE.indexOf(merce)), lato, strisce: strisce > 1, tinta });
+    }
   }
 
 
@@ -2566,6 +2595,16 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
       object.add(lod);
       yield;
     }
+    // Pozzi, bancarelle e fienili curati: a istanze, curato da vicino e leggero da lontano (istanzeCurate).
+    let curatiKit = null;
+    if (curati.length) {
+      curatiKit = istanzeCurate(curati.map((c) => {
+        const nx = ux * c.fu - uz * c.fv, nz = uz * c.fu + ux * c.fv;
+        return { ...c, x: X(c.u, c.v), z: Z(c.u, c.v), ry: Math.atan2(nx, nz) };
+      }), nome);
+      object.add(curatiKit.object);
+      yield;
+    }
     // Fumo dei comignoli (DETTAGLI_CASA.fumo): sbuffi che salgono e si allargano, una chiamata per il kit (punti).
     let fumo = null, faseFumo = null;
     const SBUFFI = 5;
@@ -2627,6 +2666,7 @@ export function creaKit({ X, Z, ux = 1, uz = 0, terreno, luogo = null, seme = 1,
     for (const sg of sorgenti) { sg.x = X(sg.u, sg.v); sg.z = Z(sg.u, sg.v); }
     /** Luci della notte: buio 0–1, quota di finestre accese (quotaFinestre), t in s per il tremolio. */
     function aggiornaLuci(t, buio, quota = 0.3) {
+      curatiKit?.aggiorna(VISTA_CURATI.x, VISTA_CURATI.z);   // curato entro CURATI.vicino m dal cavaliere
       if (fumo) {
         const p = fumo.geometry.attributes.position;
         for (let k = 0; k < fumi.length; k++) {
@@ -3178,35 +3218,42 @@ export function creaPiedeMura({ linee, dischi = [], escludi = null, quota, X, Z,
   return { object, triangoli: Math.round(triangoli), chiamate, piante: piante.length };
 }
 
-// ─── Esempi di confronto: pozzo, bancarella e fienile curati (&esempi=case, 22/12/2026) ───────────────────────────
-// Richiesta dell'utente via cardine: gli oggetti decorativi sono «troppo semplici come volumi». Solo esempi, accanto ai
-// modelli di oggi nella stessa Scena (main.js, `&esempi=case`); il gioco normale non li costruisce. Tutto dal codice:
-// - pezzi smussati e irregolari (`pezzo`): scatola con lo spigolo tagliato a 45° (`smusso` m), vertici spostati a caso
+// ─── Pozzi, bancarelle e fienili curati (22/12/2026) ─────────────────────────────────────────────────────────────
+// Richiesta dell'utente dopo gli esempi (#756, «Belli così pozzo, fienile, bancarella»): nel gioco, dove compaiono
+// (borghi, rocche, villaggi, monasteri, soste, poderi), al posto dei modelli fatti di scatole. Tutto dal codice:
+// - pezzi smussati e irregolari (`pezzo`): scatola con lo spigolo tagliato a 45° (44 triangoli), vertici spostati a caso
 //   (`storto` m), un'asse che si incurva (`flessione` m); conci di pietra = pezzi smussati molto e storti di più;
-// - grana dipinta in canvas (legno, pietra, paglia, tela), coordinate dalla posizione del pezzo prima di girarlo: la
-//   venatura corre lungo l'asse;
-// - ogni pezzo un tono un poco diverso (colore per vertice); un materiale per grana: 4 chiamate al più per oggetto.
-const ESEMPI = {
+// - grana dipinta in canvas (legno, pietra, paglia, tela) in un mosaico 2 × 2 (una texture, un materiale), coordinate
+//   dalla posizione del pezzo prima di girarlo: la venatura corre lungo l'asse;
+// - ogni pezzo un tono un poco diverso (colore per vertice).
+// Prestazioni (docs/PRESTAZIONI.md): ogni tipo è una geometria sola, a istanze (InstancedMesh) nel kit: entro
+// CURATI.vicino m dal cavaliere il modello curato, oltre uno leggero (~100 triangoli) con lo stesso materiale. Al più
+// 2 chiamate per tipo e per kit. Varianti senza geometrie in più: l'istanza sceglie quale serie di pezzi si vede
+// (merce del banco, fieno sì o no; kInsieme/kVar, i pezzi delle altre serie si chiudono in un punto)
+// e il colore della tenda (kTinta, strisce kVar.z). Il kit fa gli stessi tiri a caso di prima: il resto del luogo non
+// cambia. Collisioni, porte e posti come prima.
+export const CURATI = {
+  vicino: 40, isteresi: 4,                    // m: dettaglio curato entro `vicino`, cambio con ± `isteresi`
   pozzo: { raggio: 1.0, corsi: 3, conci: 13, alto: 0.3, fondo: 0.36, copertina: 0.14 },
   banco: { largo: 2.3, fondo: 1.05, piano: 0.9, pali: 2.25, cala: 0.16 },
-  fienile: { largo: 8, fondo: 6, gronda: 3.6, falda: 0.42 },
+  fienile: { largo: 8, fondo: 6, gronda: 3.6, falda: 0.42 },   // misure del modello: le tettoie le scala l'istanza
   colori: { legno: '#6a4a2e', pietra: '#b3a68f', paglia: '#b39a62', tela: '#ffffff' },
+  riflessa: 0.1,                              // luce propria × colore (le facce in ombra non escono nere)
 };
+const ESEMPI = CURATI;
+/** Segna un pezzo (userData: insieme, tinge). */
+const tagga = (g, o) => { Object.assign(g.userData, o); return g; };
+const TESSERE = { legno: 0, pietra: 1, paglia: 2, tela: 3 };           // posto nel mosaico (2 × 2)
+const MERCI_CURATE = ['frutta', 'stoffe', 'vasi', 'sacchi', 'pane'];
 
-/** Texture in scala di grigi (moltiplica il colore), `disegna(g, N, rnd)` su un canvas N × N, ripetuta. */
-function texturaEsempio(N, seme, disegna) {
+/** Canvas N × N in scala di grigi (moltiplica il colore): `disegna(g, N, rnd)`. */
+function telaCurata(N, seme, disegna) {
   const c = document.createElement('canvas');
   c.width = c.height = N;
-  const g = c.getContext('2d');
-  disegna(g, N, rndDa(seme));
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 4;
-  return t;
+  disegna(c.getContext('2d'), N, rndDa(seme));
+  return c;
 }
-/** Legno (256 px = 1 m): venature lungo u che ondeggiano, fibre fini, qualche nodo. */
-const texturaLegnoCurato = () => texturaEsempio(256, 41, (g, N, rnd) => {
+const texturaLegnoCurato = () => telaCurata(256, 41, (g, N, rnd) => {
   g.fillStyle = 'rgb(190,190,190)'; g.fillRect(0, 0, N, N);
   for (let k = 0; k < 70; k++) {                                        // venature: linee lunghe e mosse
     const y0 = rnd() * N, a = 2 + rnd() * 6, f = 1 + Math.floor(rnd() * 3), v = 120 + rnd() * 90;
@@ -3225,7 +3272,7 @@ const texturaLegnoCurato = () => texturaEsempio(256, 41, (g, N, rnd) => {
   }
 });
 /** Pietra (256 px = 1 m): grana a puntini, macchie più scure e più chiare, qualche vena. */
-const texturaPietraCurata = () => texturaEsempio(256, 57, (g, N, rnd) => {
+const texturaPietraCurata = () => telaCurata(256, 57, (g, N, rnd) => {
   g.fillStyle = 'rgb(200,200,200)'; g.fillRect(0, 0, N, N);
   for (let k = 0; k < 60; k++) {
     const v = 150 + rnd() * 90, r = 10 + rnd() * 40;
@@ -3243,7 +3290,7 @@ const texturaPietraCurata = () => texturaEsempio(256, 57, (g, N, rnd) => {
   }
 });
 /** Paglia (256 px = 1 m): steli lungo v, chiari e scuri, a ciuffi. */
-const texturaPagliaCurata = () => texturaEsempio(256, 63, (g, N, rnd) => {
+const texturaPagliaCurata = () => telaCurata(256, 63, (g, N, rnd) => {
   g.fillStyle = 'rgb(150,150,150)'; g.fillRect(0, 0, N, N);
   for (let k = 0; k < 4200; k++) {
     const x = rnd() * N, y = rnd() * N, l = 8 + rnd() * 30, v = 110 + rnd() * 140;
@@ -3252,7 +3299,7 @@ const texturaPagliaCurata = () => texturaEsempio(256, 63, (g, N, rnd) => {
   }
 });
 /** Tela (256 px = 0,5 m): trama di fili, chiazze di sporco e di sole, un orlo cucito ogni tanto. */
-const texturaTela = () => texturaEsempio(256, 71, (g, N, rnd) => {
+const texturaTela = () => telaCurata(256, 71, (g, N, rnd) => {
   g.fillStyle = 'rgb(215,215,215)'; g.fillRect(0, 0, N, N);
   for (let i = 0; i < N; i += 2) {
     g.fillStyle = `rgba(150,150,150,${0.12 + rnd() * 0.1})`; g.fillRect(i, 0, 1, N);
@@ -3264,12 +3311,28 @@ const texturaTela = () => texturaEsempio(256, 71, (g, N, rnd) => {
   }
 });
 
+/** Mosaico 2 × 2 delle grane (512 px, 256 a tessera), creato una volta. */
+let _mosaico = null;
+function mosaicoCurati() {
+  if (_mosaico) return _mosaico;
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const g = c.getContext('2d');
+  [texturaLegnoCurato(), texturaPietraCurata(), texturaPagliaCurata(), texturaTela()].forEach((t, i) => g.drawImage(t, (i % 2) * 256, Math.floor(i / 2) * 256));
+  _mosaico = new THREE.CanvasTexture(c);
+  _mosaico.colorSpace = THREE.SRGBColorSpace;
+  _mosaico.anisotropy = 4;
+  return _mosaico;
+}
+
 /**
  * Pezzo smussato e irregolare, lungo x: scatola lx × ly × lz con lo spigolo tagliato a 45° (`smusso`), vertici spostati a
  * caso fino a `storto` m, incurvato al centro di `flessione` m (in y). Coordinate della grana dalla posizione prima di
- * girarlo (1 m = una ripetizione × `scala`); colore per vertice = `tono` (moltiplica). Poi `muovi` lo mette al suo posto.
+ * girarlo (1 m = una ripetizione × `scala`); colore per vertice = `tono` (moltiplica). Con smusso 0 una scatola semplice
+ * (12 triangoli: i modelli leggeri). Poi `muovi` lo mette al suo posto.
  */
 function pezzo(lx, ly, lz, { smusso = 0.02, storto = 0, flessione = 0, tono = [1, 1, 1], rnd = Math.random, scala = 1, segmenti = 1 } = {}) {
+  if (smusso <= 0) return conTono(new THREE.BoxGeometry(lx, ly, lz), tono, scala);
   // Scatola smussata: 6 facce, 12 smussi, 8 triangoli agli angoli (44 triangoli); lungo x `segmenti` tratti per la
   // flessione (16 triangoli a tratto in più). Sezione: ottagono (le 4 facce e i 4 smussi).
   const hx = lx / 2, hy = ly / 2, hz = lz / 2, r = Math.min(smusso, hx * 0.45, hy * 0.45, hz * 0.45), S = Math.max(1, segmenti);
@@ -3327,56 +3390,89 @@ function conTono(g0, tono, scala = 1) {
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return g;
 }
-/** Unisce geometrie non indicizzate con position, normal, uv, color. */
-function uniscieEsempio(lista) {
-  const n = lista.reduce((s, g) => s + g.attributes.position.count, 0);
-  const A = { position: new Float32Array(n * 3), normal: new Float32Array(n * 3), uv: new Float32Array(n * 2), color: new Float32Array(n * 3) };
+/** La stessa faccia girata dall'altra parte (teli e stoffe: si vedono dai due lati con un materiale a faccia sola). */
+function rovescio(g) {
+  const r = g.clone(), p = r.attributes.position.array, n = r.attributes.normal.array;
+  for (const A of Object.values(r.attributes)) {                       // scambia il 2° e il 3° vertice di ogni triangolo
+    const w = A.itemSize, a = A.array;
+    for (let i = 0; i < a.length; i += 3 * w) for (let k = 0; k < w; k++) { const t = a[i + w + k]; a[i + w + k] = a[i + 2 * w + k]; a[i + 2 * w + k] = t; }
+  }
+  for (let i = 0; i < n.length; i++) n[i] = -n[i];
+  for (let i = 1; i < p.length; i += 3) p[i] -= 0.004;                 // un filo sotto: niente sfarfallio
+  r.userData = { ...g.userData };
+  return r;
+}
+
+/**
+ * Unisce i pezzi { legno: [...], pietra, paglia, tela } in una geometria sola per il materiale a mosaico: colore della
+ * grana nel colore per vertice, kTessera (posto nel mosaico), kInsieme (serie: −1 sempre; userData.insieme), kTinge
+ * (0, 1 tenda, 2 striscia; attributo del pezzo o userData.tinge).
+ */
+function unisciCurato(parti) {
+  const lista = [];
+  for (const [k, L] of Object.entries(parti)) for (const g of L) lista.push([TESSERE[k], new THREE.Color(CURATI.colori[k]), g]);
+  const n = lista.reduce((s, [, , g]) => s + g.attributes.position.count, 0);
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = new Float32Array(n * 3);
+  const tes = new Float32Array(n), ins = new Float32Array(n), tin = new Float32Array(n);
   let o = 0;
-  for (const g of lista) {
-    for (const [k, w] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]]) A[k].set(g.attributes[k].array, o * w);
-    o += g.attributes.position.count;
+  for (const [t, C, g] of lista) {
+    const c = g.attributes.position.count, cc = g.attributes.color.array;
+    pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); uv.set(g.attributes.uv.array, o * 2);
+    for (let i = 0; i < c; i++) { col[3 * (o + i)] = cc[3 * i] * C.r; col[3 * (o + i) + 1] = cc[3 * i + 1] * C.g; col[3 * (o + i) + 2] = cc[3 * i + 2] * C.b; }
+    tes.fill(t, o, o + c);
+    ins.fill(g.userData.insieme ?? -1, o, o + c);
+    if (g.attributes.kTinge) tin.set(g.attributes.kTinge.array, o); else tin.fill(g.userData.tinge ?? 0, o, o + c);
+    o += c;
     g.dispose();
   }
   const geo = new THREE.BufferGeometry();
-  for (const [k, w] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]]) geo.setAttribute(k, new THREE.BufferAttribute(A[k], w));
+  for (const [k, a, w] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['color', col, 3], ['kTessera', tes, 1], ['kInsieme', ins, 1], ['kTinge', tin, 1]]) {
+    geo.setAttribute(k, new THREE.BufferAttribute(a, w));
+  }
   geo.computeBoundingSphere();
   return geo;
 }
 
-/** Materiali degli esempi (uno per grana), creati una volta. */
-let _matEsempi = null;
-function materialiEsempi() {
-  if (_matEsempi) return _matEsempi;
-  const C = ESEMPI.colori, m = (colore, map) => {
-    const x = new THREE.MeshLambertMaterial({ color: colore, map, vertexColors: true });
-    x.emissive.set(colore).multiplyScalar(LUCE_RIFLESSA * 0.5);
-    return x;
+// Il vertice delle serie che l'istanza non mostra va nel punto dell'origine (triangolo nullo); la tenda prende il colore
+// dell'istanza. Lo stesso nel materiale delle ombre.
+const SERIE_GLSL = `
+  #ifdef USE_INSTANCING
+    if (kInsieme > -0.5) { float kSel = kInsieme > 9.5 ? kVar.y + 10.0 : kVar.x; if (abs(kInsieme - kSel) > 0.5) transformed = vec3(0.0); }
+  #endif`;
+const TESTA_GLSL = 'attribute float kInsieme;\n#ifdef USE_INSTANCING\nattribute vec3 kVar;\n#endif\n';
+/** Materiale dei curati (uno per tutti) e quello delle ombre, creati una volta. */
+let _matCurati = null;
+function materialiCurati() {
+  if (_matCurati) return _matCurati;
+  const m = new THREE.MeshLambertMaterial({ color: '#ffffff', map: mosaicoCurati(), vertexColors: true });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.kRiflessa = { value: CURATI.riflessa };
+    sh.vertexShader = TESTA_GLSL + 'attribute float kTessera;\nattribute float kTinge;\nvarying float vKTessera;\n#ifdef USE_INSTANCING\nattribute vec3 kTinta;\n#endif\n' + sh.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vKTessera = kTessera;' + SERIE_GLSL)
+      .replace('#include <color_vertex>', `#include <color_vertex>
+        #ifdef USE_INSTANCING
+          if (kTinge > 0.5) vColor.rgb *= (kTinge > 1.5 && kVar.z > 0.5) ? vec3(${MERCATO.bianco.join(', ')}) : kTinta;
+        #endif`);
+    sh.fragmentShader = 'uniform float kRiflessa;\nvarying float vKTessera;\n' + sh.fragmentShader
+      .replace('#include <map_fragment>', `#ifdef USE_MAP
+          vec2 kT = vec2(mod(vKTessera + 0.01, 2.0) < 1.0 ? 0.0 : 0.5, vKTessera > 1.5 ? 0.5 : 0.0);
+          vec4 sampledDiffuseColor = textureGrad(map, kT + 0.004 + fract(vMapUv) * 0.492, dFdx(vMapUv) * 0.492, dFdy(vMapUv) * 0.492);
+          diffuseColor *= sampledDiffuseColor;
+        #endif`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * kRiflessa;');
   };
-  _matEsempi = { legno: m(C.legno, texturaLegnoCurato()), pietra: m(C.pietra, texturaPietraCurata()), paglia: m(C.paglia, texturaPagliaCurata()),
-    tela: m(C.tela, texturaTela()) };
-  _matEsempi.tela.side = THREE.DoubleSide;
-  return _matEsempi;
-}
-
-/** Un oggetto curato: { legno: [geo], pietra: [...], ... } → Group, con chiamate e triangoli. */
-function oggettoEsempio(nome, parti) {
-  const M = materialiEsempi(), object = new THREE.Group();
-  object.name = nome;
-  let chiamate = 0, triangoli = 0;
-  for (const [k, lista] of Object.entries(parti)) {
-    if (!lista.length) continue;
-    const geo = uniscieEsempio(lista), mesh = new THREE.Mesh(geo, M[k]);
-    mesh.name = `${nome}-${k}`;
-    object.add(mesh);
-    chiamate++; triangoli += geo.attributes.position.count / 3;
-  }
-  return { object, misure: { chiamate, triangoli: Math.round(triangoli) } };
+  m.customProgramCacheKey = () => 'curati-1';
+  const ombra = new THREE.MeshDepthMaterial();
+  ombra.onBeforeCompile = (sh) => { sh.vertexShader = TESTA_GLSL + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + SERIE_GLSL); };
+  ombra.customProgramCacheKey = () => 'curati-ombra-1';
+  _matCurati = { m, ombra };
+  return _matCurati;
 }
 
 /** Pozzo curato: vera di conci a corsi sfalsati, copertina di lastre, acqua scura, due pali con la trave, il rullo, la
  * fune e il secchio a doghe, un tettuccio di assi; lastre di pietra attorno. Coordinate locali, terreno a quota 0. */
-function pozzoCurato(seme) {
-  const E = ESEMPI.pozzo, rnd = rndDa(seme), parti = { legno: [], pietra: [], paglia: [], tela: [] };
+function partiPozzo(seme) {
+  const E = CURATI.pozzo, rnd = rndDa(seme), parti = { legno: [], pietra: [], paglia: [], tela: [] };
   const tono = (a, b) => { const t = a + rnd() * (b - a); return [t, t * (0.97 + rnd() * 0.05), t * (0.93 + rnd() * 0.07)]; };
   for (let k = 0; k < E.corsi; k++) {
     const sfasa = (k % 2) * Math.PI / E.conci;
@@ -3415,95 +3511,136 @@ function pozzoCurato(seme) {
   secchio.translate(0.15, yTop + 0.45, 0);
   parti.legno.push(conTono(secchio, tono(0.85, 1.0), 2));
   // Tettuccio: due falde di assi sulla trave.
-  for (const s of [-1, 1]) for (let i = 0; i < 12; i++) {
-    const g = pezzo(1.05, 0.03, 0.235, { smusso: 0.01, storto: 0.015, tono: tono(0.6, 0.95), rnd });
+  for (const s of [-1, 1]) for (let i = 0; i < 8; i++) {
+    const g = pezzo(1.05, 0.03, 0.34, { smusso: 0.01, storto: 0.015, tono: tono(0.6, 0.95), rnd });
     g.rotateY(Math.PI / 2); g.rotateX(s * 0.6);
-    g.translate(-1.3 + (i + 0.5) * 2.6 / 12, yTop + 2.43 + 0.03 + 0.42 * 0.68 - 0.08, s * 0.43);
+    g.translate(-1.3 + (i + 0.5) * 2.6 / 8, yTop + 2.43 + 0.03 + 0.42 * 0.68 - 0.08, s * 0.43);
     parti.legno.push(g);
   }
   parti.legno.push(muovi(pezzo(2.75, 0.08, 0.1, lt()), 0, yTop + 2.43 + 0.36, 0));   // colmo del tettuccio
-  return oggettoEsempio('esempio-pozzo-nuovo', parti);
+  return parti;
 }
 
-/** Bancarella curata: piano di assi con le fessure, gambe e traverse, quattro pali, tenda a strisce che cala nel mezzo con
- * la balza a smerli, ceste di vimini colme di frutta, sacchi legati, una cassa di assi, lo sgabello. */
-function bancoCurato(seme) {
-  const E = ESEMPI.banco, M = MERCATO, rnd = rndDa(seme), parti = { legno: [], pietra: [], paglia: [], tela: [] };
+/** Bancarella curata: piano di assi con le fessure, gambe e traverse, quattro pali, tenda che cala nel mezzo con la balza
+ * a smerli, la merce (una serie per tipo), la cassa di assi coi cavoli e i sacchi legati a terra, lo sgabello. */
+function partiBanco(seme) {
+  const E = CURATI.banco, M = MERCATO, rnd = rndDa(seme), parti = { legno: [], pietra: [], paglia: [], tela: [] };
   const tono = (a, b) => { const t = a + rnd() * (b - a); return [t, t * (0.96 + rnd() * 0.06), t * (0.9 + rnd() * 0.1)]; };
   const lt = (o = {}) => ({ smusso: 0.012, storto: 0.012, tono: tono(0.75, 1.1), rnd, ...o });
   const a = E.largo / 2, b = E.fondo / 2;
-  for (let i = 0; i < 5; i++) parti.legno.push(muovi(pezzo(E.largo + 0.1, 0.045, E.fondo / 5 - 0.02, lt({ segmenti: 3, flessione: -0.006 })), (rnd() - 0.5) * 0.06, E.piano, -b + (i + 0.5) * E.fondo / 5));
+  for (let i = 0; i < 5; i++) parti.legno.push(muovi(pezzo(E.largo + 0.1, 0.045, E.fondo / 5 - 0.02, lt({ segmenti: 2, flessione: -0.006 })), (rnd() - 0.5) * 0.06, E.piano, -b + (i + 0.5) * E.fondo / 5));
   parti.legno.push(muovi(pezzo(E.largo, 0.2, 0.03, lt()), 0, E.piano - 0.13, b - 0.02));        // fascia davanti
   for (const i of [-1, 1]) for (const j of [-1, 1]) {
-    parti.legno.push(muovi(pezzo(E.pali, 0.09, 0.09, lt({ segmenti: 3, storto: 0.02 })), i * (a - 0.04), E.pali / 2, j * (b - 0.04), 0, 0, Math.PI / 2 + (rnd() - 0.5) * 0.03));
+    parti.legno.push(muovi(pezzo(E.pali, 0.09, 0.09, lt({ segmenti: 1, storto: 0.02 })), i * (a - 0.04), E.pali / 2, j * (b - 0.04), 0, 0, Math.PI / 2 + (rnd() - 0.5) * 0.03));
   }
   for (const j of [-1, 1]) parti.legno.push(muovi(pezzo(E.largo - 0.1, 0.06, 0.05, lt()), 0, 0.25, j * (b - 0.04)));       // traverse basse
   for (const j of [-1, 1]) parti.legno.push(muovi(pezzo(E.largo + 0.15, 0.06, 0.06, lt()), 0, E.pali - 0.03, j * (b - 0.04)));
-  // Tenda: telo 14 × 6 che cala nel mezzo (catenaria approssimata), più alto dietro; strisce col colore della tenda.
-  const tinta = M.tende[Math.floor(rnd() * M.tende.length)], strisce = rnd() < 0.6;
-  const telo = new THREE.PlaneGeometry(E.largo + 0.3, E.fondo + 0.5, 14, 6).toNonIndexed();
+  // Tenda: telo 14 × 6 che cala nel mezzo (catenaria approssimata), più alto dietro. Colore dall'istanza (kTinge 1),
+  // le strisce alterne bianche se l'istanza le vuole (kTinge 2). Doppia faccia: si vede anche da sotto.
+  const telo = new THREE.PlaneGeometry(E.largo + 0.3, E.fondo + 0.5, 14, 3).toNonIndexed();
   telo.rotateX(-Math.PI / 2);
   const p = telo.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i), tx = x / (a + 0.15), tz = z / (b + 0.25);
     p.setY(i, E.pali + 0.12 - 0.15 * tz - E.cala * (1 - tx * tx) * (1 - 0.6 * tz * tz) + 0.02 * Math.sin(x * 9 + z * 4));
   }
-  const gTelo = conTono(telo, [1, 1, 1], 2);
-  const cT = gTelo.attributes.color, pT = gTelo.attributes.position;
-  for (let i = 0; i < pT.count; i++) {
-    const banda = Math.floor((pT.getX(i) + a + 0.15) / ((E.largo + 0.3) / 7) + 1e-4);
-    cT.setXYZ(i, ...(strisce && banda % 2 ? M.bianco : tinta));
+  const gTelo = conTono(telo, [1, 1, 1], 2), pT = gTelo.attributes.position, tT = new Float32Array(pT.count);
+  for (let i = 0; i < pT.count; i += 3) {
+    const xm = (pT.getX(i) + pT.getX(i + 1) + pT.getX(i + 2)) / 3, banda = Math.floor((xm + a + 0.15) / ((E.largo + 0.3) / 7));
+    tT[i] = tT[i + 1] = tT[i + 2] = banda % 2 ? 2 : 1;
   }
-  parti.tela.push(gTelo);
+  gTelo.setAttribute('kTinge', new THREE.BufferAttribute(tT, 1));
+  parti.tela.push(gTelo, rovescio(gTelo));
   // Balza davanti a smerli: striscia verticale col bordo basso a onde.
-  const balza = new THREE.PlaneGeometry(E.largo + 0.3, 0.28, 24, 2).toNonIndexed();
+  const balza = new THREE.PlaneGeometry(E.largo + 0.3, 0.28, 16, 1).toNonIndexed();
   const pb = balza.attributes.position;
   for (let i = 0; i < pb.count; i++) {
     const x = pb.getX(i), y = pb.getY(i), tx = x / (a + 0.15);
     const basso = y < 0 ? -0.06 * Math.abs(Math.sin((x + a) * Math.PI * 4)) : 0;
     pb.setXYZ(i, x, E.pali + 0.12 + 0.15 - E.cala * 0.4 * (1 - tx * tx) - 0.14 + y + basso, b + 0.25 + 0.01);
   }
-  parti.tela.push(conTono(balza, tinta, 2));
-  // Merce: ceste di vimini (paglia) con la frutta ammucchiata, due sacchi legati, una cassa di assi a terra.
-  for (let k = 0; k < 3; k++) {
-    const cx = -0.75 + k * 0.75 + (rnd() - 0.5) * 0.08, cz = -0.05 + (rnd() - 0.5) * 0.1;
-    const cesta = new THREE.LatheGeometry([[0, 0], [0.2, 0], [0.27, 0.16], [0.29, 0.17], [0.27, 0.18]].map(([x, y]) => new THREE.Vector2(x, y)), 12);
-    cesta.translate(cx, E.piano + 0.023, cz);
-    parti.paglia.push(conTono(cesta, tono(0.7, 0.9), 3));
+  const gBalza = tagga(conTono(balza, [1, 1, 1], 2), { tinge: 1 });
+  parti.tela.push(gBalza, rovescio(gBalza));
+  // Merce, una serie per tipo (kInsieme = indice in MERCI_CURATE; l'istanza ne mostra una): frutta in ceste di vimini,
+  // rotoli di stoffa e stoffe appese, vasi di terracotta, sacchi aperti col legume in cima, pane e forme di formaggio.
+  const serie = (k, g) => tagga(g, { insieme: k });
+  const pianoY = E.piano + 0.023;
+  for (let k = 0; k < 2; k++) {
+    const cx = -0.45 + k * 0.9 + (rnd() - 0.5) * 0.08, cz = -0.05 + (rnd() - 0.5) * 0.1;
+    const cesta = new THREE.LatheGeometry([[0, 0], [0.2, 0], [0.27, 0.16], [0.29, 0.17], [0.27, 0.18]].map(([x, y]) => new THREE.Vector2(x, y)), 9);
+    cesta.translate(cx, pianoY, cz);
+    parti.paglia.push(serie(0, conTono(cesta, tono(0.7, 0.9), 3)));
     const col = M.frutta[Math.floor(rnd() * M.frutta.length)];
-    for (let j = 0; j < 13; j++) {
-      const r = 0.055 + rnd() * 0.02, ang = rnd() * Math.PI * 2, dd = Math.sqrt(rnd()) * 0.2, alt = j < 8 ? 0 : 0.07;
+    for (let j = 0; j < 9; j++) {
+      const r = 0.06 + rnd() * 0.02, ang = rnd() * Math.PI * 2, dd = Math.sqrt(rnd()) * 0.19, alt = j < 6 ? 0 : 0.07;
       const fr = new THREE.IcosahedronGeometry(r, 0); fr.rotateY(rnd() * 3); fr.scale(1, 0.9, 1);
       fr.translate(cx + Math.cos(ang) * dd * (alt ? 0.6 : 1), E.piano + 0.17 + alt + r * 0.5, cz + Math.sin(ang) * dd * (alt ? 0.6 : 1));
-      parti.tela.push(conTono(fr, col.map((c) => c * (0.85 + rnd() * 0.25))));
+      parti.tela.push(serie(0, conTono(fr, col.map((c) => c * (0.85 + rnd() * 0.25)))));
     }
   }
-  const lato = rnd() < 0.5 ? -1 : 1;
-  for (let k = 0; k < 2; k++) {                                         // sacchi: corpo gonfio e collo legato
-    const sacco = new THREE.LatheGeometry([[0, 0], [0.2, 0.01], [0.24, 0.15], [0.22, 0.38], [0.12, 0.5], [0.06, 0.54], [0.08, 0.6], [0.03, 0.63]].map(([x, y]) => new THREE.Vector2(x, y)), 10);
-    const sp = sacco.attributes.position;
-    for (let i = 0; i < sp.count; i++) { const x = sp.getX(i), z = sp.getZ(i); const w = 1 + 0.08 * Math.sin(Math.atan2(z, x) * 3 + k); sp.setX(i, x * w); sp.setZ(i, z * w); }
-    sacco.rotateY(rnd() * 3); sacco.translate(lato * (a + 0.4 + k * 0.42), 0, -0.2 + k * 0.35);
-    parti.tela.push(conTono(sacco, M.sacco.map((c) => c * (0.9 + rnd() * 0.15)), 2));
+  for (let k = 0; k < 5; k++) {                                         // stoffe: rotoli coricati, due a cavallo
+    const g = new THREE.CylinderGeometry(0.1, 0.1, 0.8, 8); g.rotateZ(Math.PI / 2); g.rotateY((rnd() - 0.5) * 0.3);
+    g.translate(-0.7 + (k % 3) * 0.7 + (rnd() - 0.5) * 0.1, pianoY + 0.1 + (k > 2 ? 0.19 : 0), -0.2 + (k % 2) * 0.22 + (k > 2 ? 0.1 : 0));
+    parti.tela.push(serie(1, conTono(g, M.stoffe[k % M.stoffe.length], 2)));
   }
-  const cassa = { x: -lato * (a + 0.45), z: 0.1 };                     // cassa di assi: fondo, quattro sponde a doghe
-  for (let i = 0; i < 3; i++) for (const j of [-1, 1]) {
-    parti.legno.push(muovi(pezzo(0.6, 0.11, 0.025, lt()), cassa.x, 0.07 + i * 0.13, cassa.z + j * 0.22));
-    parti.legno.push(muovi(pezzo(0.44, 0.11, 0.025, lt()), cassa.x + j * 0.29, 0.07 + i * 0.13, cassa.z, Math.PI / 2));
+  for (let k = 0; k < 3; k++) {                                         // stoffe appese alla balza, che cadono
+    const s = new THREE.PlaneGeometry(0.42, 0.65, 2, 4).toNonIndexed(), ps = s.attributes.position;
+    for (let i = 0; i < ps.count; i++) ps.setZ(i, 0.02 * Math.sin(ps.getY(i) * 9 + k));
+    s.translate(-0.8 + k * 0.8, E.pali - 0.45 - rnd() * 0.12, b + 0.24);
+    const g = conTono(s, M.stoffe[(k + 2) % M.stoffe.length], 2);
+    parti.tela.push(serie(1, g), serie(1, rovescio(g)));
   }
-  for (let j = 0; j < 4; j++) {                                         // cavoli nella cassa
-    const cv = new THREE.IcosahedronGeometry(0.11, 1); cv.translate(cassa.x - 0.18 + j * 0.12, 0.38, cassa.z + (j % 2 ? 0.08 : -0.08));
-    parti.tela.push(conTono(cv, [0.35 + rnd() * 0.1, 0.55 + rnd() * 0.1, 0.22]));
+  for (let k = 0; k < 4; k++) {                                         // vasi e brocche al tornio
+    const h = 0.22 + rnd() * 0.22, r = 0.08 + rnd() * 0.05;
+    const prof = [[0, 0], [r * 0.8, 0], [r, h * 0.15], [r * 1.15, h * 0.45], [r * 0.7, h * 0.85], [r * 0.55, h * 0.92], [r * 0.7, h]];
+    const g = new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), 7);
+    g.translate(-0.75 + k * 0.5, pianoY, (rnd() - 0.5) * 0.4);
+    parti.tela.push(serie(2, conTono(g, M.terracotta.map((c) => c * (0.85 + rnd() * 0.25)), 3)));
+  }
+  for (let k = 0; k < 3; k++) {                                         // sacchi aperti col legume in cima
+    const g = new THREE.LatheGeometry([[0, 0], [0.17, 0], [0.21, 0.12], [0.2, 0.34], [0.22, 0.38], [0.2, 0.4]].map(([x, y]) => new THREE.Vector2(x, y)), 9);
+    const cx = -0.65 + k * 0.65, cz = (rnd() - 0.5) * 0.3;
+    g.translate(cx, pianoY, cz);
+    parti.tela.push(serie(3, conTono(g, M.sacco.map((c) => c * (0.9 + rnd() * 0.15)), 2)));
+    const gg = new THREE.SphereGeometry(0.18, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2); gg.scale(1, 0.45, 1); gg.translate(cx, pianoY + 0.36, cz);
+    parti.tela.push(serie(3, conTono(gg, M.legume[k % M.legume.length])));
+  }
+  for (let k = 0; k < 7; k++) {                                         // pane (pagnotte) e forme di formaggio
+    const forma = k % 3 === 0, cx = -0.85 + k * 0.28, cz = (rnd() - 0.5) * 0.35;
+    const g = forma ? new THREE.CylinderGeometry(0.17, 0.17, 0.11, 12) : new THREE.SphereGeometry(0.13, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2);
+    if (forma) g.translate(cx, pianoY + 0.055, cz); else { g.scale(1, 0.6, 0.8); g.translate(cx, pianoY, cz); }
+    parti.tela.push(serie(4, conTono(g, (forma ? M.formaggio : M.pane).map((c) => c * (0.9 + rnd() * 0.15)))));
+  }
+  // A terra di fianco: la cassa di assi con i cavoli a destra (+x), i sacchi legati a sinistra.
+  for (const L of [1]) {
+    const sl = (g) => g;
+    for (let k = 0; k < 2; k++) {
+      const sacco = new THREE.LatheGeometry([[0, 0], [0.2, 0.01], [0.24, 0.15], [0.22, 0.38], [0.12, 0.5], [0.06, 0.54], [0.08, 0.6], [0.03, 0.63]].map(([x, y]) => new THREE.Vector2(x, y)), 8);
+      const sp = sacco.attributes.position;
+      for (let i = 0; i < sp.count; i++) { const x = sp.getX(i), z = sp.getZ(i); const w = 1 + 0.08 * Math.sin(Math.atan2(z, x) * 3 + k); sp.setX(i, x * w); sp.setZ(i, z * w); }
+      sacco.rotateY(rnd() * 3); sacco.translate(-L * (a + 0.4 + k * 0.42), 0, -0.2 + k * 0.35);
+      parti.tela.push(sl(conTono(sacco, M.sacco.map((c) => c * (0.9 + rnd() * 0.15)), 2)));
+    }
+    const cassa = { x: L * (a + 0.45), z: 0.1 };                         // cassa di assi: quattro sponde a doghe
+    for (let i = 0; i < 2; i++) for (const j of [-1, 1]) {
+      parti.legno.push(sl(muovi(pezzo(0.6, 0.15, 0.025, lt()), cassa.x, 0.09 + i * 0.18, cassa.z + j * 0.22)));
+      parti.legno.push(sl(muovi(pezzo(0.44, 0.15, 0.025, lt()), cassa.x + j * 0.29, 0.09 + i * 0.18, cassa.z, Math.PI / 2)));
+    }
+    for (let j = 0; j < 4; j++) {                                         // cavoli nella cassa
+      const cv = new THREE.IcosahedronGeometry(0.11, 0); cv.rotateY(j); cv.translate(cassa.x - 0.18 + j * 0.12, 0.4, cassa.z + (j % 2 ? 0.08 : -0.08));
+      parti.tela.push(sl(conTono(cv, [0.35 + rnd() * 0.1, 0.55 + rnd() * 0.1, 0.22])));
+    }
   }
   for (const i of [-1, 1]) for (const j of [-1, 1]) parti.legno.push(muovi(pezzo(0.42, 0.05, 0.05, lt()), 0.2 + i * 0.13, 0.21, -b - 0.55 + j * 0.13, 0, 0, Math.PI / 2));
   parti.legno.push(muovi(pezzo(0.36, 0.05, 0.34, lt()), 0.2, 0.44, -b - 0.55));                // sgabello
-  return oggettoEsempio('esempio-banco-nuovo', parti);
+  return parti;
 }
 
-/** Fienile curato: sei pali squadrati a mano con le saette, travi e puntoni, il tetto di assi sovrapposte, il fieno a
- * blocco col cimale mosso e i ciuffi a terra, il pagliaio a cono attorno al palo. */
-function fienileCurato(seme) {
-  const E = ESEMPI.fienile, rnd = rndDa(seme), parti = { legno: [], pietra: [], paglia: [], tela: [] };
+/** Fienile curato (tettoia 8 × 6, gronda 3,6 m; le tettoie più piccole le scala l'istanza): sei pali squadrati a mano su
+ * plinti con le saette, travi e puntoni, il tetto di assi sovrapposte; il fieno a blocco col cimale mosso e i ciuffi a
+ * terra (serie 1). Il pagliaio accanto resta quello del kit. */
+function partiFienile(seme) {
+  const E = CURATI.fienile, rnd = rndDa(seme), parti = { legno: [], pietra: [], paglia: [], tela: [] };
   const tono = (a, b) => { const t = a + rnd() * (b - a); return [t, t * (0.96 + rnd() * 0.06), t * (0.9 + rnd() * 0.1)]; };
   const lt = (o = {}) => ({ smusso: 0.03, storto: 0.03, tono: tono(0.72, 1.05), rnd, ...o });
   const a = E.largo / 2, b = E.fondo / 2, G = E.gronda, colmo = G + b * E.falda;
@@ -3526,13 +3663,13 @@ function fienileCurato(seme) {
     parti.legno.push(g);
   }
   parti.legno.push(muovi(pezzo(E.largo + 0.9, 0.18, 0.14, lt({ segmenti: 5, flessione: -0.05 })), 0, colmo + 0.32, 0));
-  const file = Math.ceil(lF / 0.42);
+  const file = Math.ceil(lF / 0.55);
   for (const j of [-1, 1]) for (let k = 0; k < file; k++) {
     let x = -a - 0.45;
     while (x < a + 0.45) {
-      const l = Math.min(2 + rnd() * 1.6, a + 0.45 - x);
+      const l = Math.min(3 + rnd() * 2, a + 0.45 - x);
       if (l < 0.3) break;
-      const g = pezzo(l, 0.035, 0.46, { smusso: 0.01, storto: 0.025, tono: tono(0.55, 0.95), rnd, segmenti: 1 });
+      const g = pezzo(l, 0.035, 0.6, { smusso: 0.01, storto: 0.025, tono: tono(0.55, 0.95), rnd, segmenti: 1 });
       const t = (k + 0.5) / file, d = (b + 0.45) * (1 - t);
       g.rotateX(j * ang + j * 0.04);
       g.translate(x + l / 2, colmo + 0.42 - d * E.falda + (k % 2) * 0.02, j * d);
@@ -3540,7 +3677,7 @@ function fienileCurato(seme) {
       x += l + 0.01;
     }
   }
-  // Fieno a blocco sotto il tetto, dietro: griglia col cimale mosso, i lati che sbuffano; ciuffi a terra.
+  // Fieno a blocco sotto il tetto, dietro (kInsieme 1: l'istanza «con fieno»): griglia col cimale mosso, i lati che sbuffano; ciuffi a terra.
   const hF = 1.8 + rnd() * 0.5, fieno = new THREE.BoxGeometry(E.largo - 0.8, hF, b * 1.1, 10, 4, 6).toNonIndexed();
   const pf = fieno.attributes.position;
   for (let i = 0; i < pf.count; i++) {
@@ -3550,29 +3687,151 @@ function fienileCurato(seme) {
     pf.setXYZ(i, x * (1 + 0.02 * n), y + (su > 0.99 ? 0.2 * n : 0.05 * n) + hF / 2, z * fuori);
   }
   fieno.translate(0, 0, -b * 0.4);
-  parti.paglia.push(conTono(fieno, tono(0.85, 1.0), 1));
+  parti.paglia.push(tagga(conTono(fieno, tono(0.85, 1.0), 1), { insieme: 1 }));
   for (let k = 0; k < 14; k++) {
     const c = new THREE.ConeGeometry(0.25 + rnd() * 0.3, 0.12 + rnd() * 0.1, 7);
     c.translate((rnd() - 0.5) * E.largo, 0.05, b * 0.1 + rnd() * b * 0.8);
-    parti.paglia.push(conTono(c, tono(0.8, 1.0)));
+    parti.paglia.push(tagga(conTono(c, tono(0.8, 1.0)), { insieme: 1 }));
   }
-  // Pagliaio a cono attorno al palo, di fianco.
-  const lato = rnd() < 0.5 ? -1 : 1, px = lato * (a + 2.4), pz = -b * 0.3;
-  const prof = [[0, 0], [1.45, 0], [1.55, 0.4], [1.35, 1.5], [0.85, 2.6], [0.3, 3.3], [0.06, 3.55]].map(([x, y]) => new THREE.Vector2(x, y));
-  const pagl = new THREE.LatheGeometry(prof, 16).toNonIndexed(), pp = pagl.attributes.position;
-  for (let i = 0; i < pp.count; i++) {
-    const x = pp.getX(i), y = pp.getY(i), z = pp.getZ(i), an = Math.atan2(z, x), w = 1 + 0.06 * Math.sin(an * 5 + y * 2) + 0.03 * Math.sin(an * 13);
-    pp.setXYZ(i, x * w, y, z * w);
+  return parti;
+}
+
+/** Modelli leggeri (oltre CURATI.vicino m): stesse misure e stesse serie, scatole semplici, ~100 triangoli. */
+function partiLeggere(tipo) {
+  const parti = { legno: [], pietra: [], paglia: [], tela: [] }, M = MERCATO, sc = { smusso: 0 };
+  const box = (k, lx, ly, lz, x, y, z, o = {}) => { const g = muovi(pezzo(lx, ly, lz, { ...sc, tono: o.tono ?? [0.9, 0.9, 0.9] }), x, y, z, o.ry ?? 0, 0, o.rz ?? 0); parti[k].push(tagga(g, o.d ?? {})); return g; };
+  if (tipo === 'pozzo') {
+    const E = CURATI.pozzo, yT = -0.1 + E.corsi * E.alto;
+    const vera = new THREE.CylinderGeometry(E.raggio + E.fondo / 2 + 0.04, E.raggio + E.fondo / 2 + 0.06, yT + 0.2 + E.copertina, 12);
+    vera.translate(0, (yT + E.copertina - 0.2) / 2, 0);
+    parti.pietra.push(conTono(vera, [0.9, 0.9, 0.88]));
+    const acqua = new THREE.CircleGeometry(E.raggio - E.fondo / 2, 10); acqua.rotateX(-Math.PI / 2); acqua.translate(0, yT + E.copertina + 0.005, 0);
+    parti.pietra.push(conTono(acqua, [0.12, 0.14, 0.16]));
+    for (const s of [-1, 1]) box('legno', 0.2, 2.75, 0.2, s * (E.raggio + 0.1), yT + 1.2, 0);
+    box('legno', 2.6, 0.16, 0.16, 0, yT + 2.35, 0);
+    for (const s of [-1, 1]) { const g = pezzo(2.6, 0.05, 1.05, { ...sc, tono: [0.75, 0.75, 0.75] }); g.rotateX(s * 0.6); g.translate(0, yT + 2.68, s * 0.43); parti.legno.push(g); }
+  } else if (tipo === 'banco') {
+    const E = CURATI.banco, a = E.largo / 2, b = E.fondo / 2;
+    box('legno', E.largo + 0.1, 0.06, E.fondo, 0, E.piano, 0);
+    box('legno', E.largo, 0.2, 0.03, 0, E.piano - 0.13, b - 0.02);
+    for (const i of [-1, 1]) for (const j of [-1, 1]) box('legno', 0.09, E.pali, 0.09, i * (a - 0.04), E.pali / 2, j * (b - 0.04));
+    const telo = new THREE.PlaneGeometry(E.largo + 0.3, E.fondo + 0.5, 7, 1).toNonIndexed();
+    telo.rotateX(-Math.PI / 2);
+    const p = telo.attributes.position;
+    for (let i = 0; i < p.count; i++) { const tx = p.getX(i) / (a + 0.15), tz = p.getZ(i) / (b + 0.25); p.setY(i, E.pali + 0.12 - 0.15 * tz - E.cala * (1 - tx * tx)); }
+    const gT = conTono(telo, [1, 1, 1], 2), pT = gT.attributes.position, tT = new Float32Array(pT.count);
+    for (let i = 0; i < pT.count; i += 3) { const xm = (pT.getX(i) + pT.getX(i + 1) + pT.getX(i + 2)) / 3; tT[i] = tT[i + 1] = tT[i + 2] = Math.floor((xm + a + 0.15) / ((E.largo + 0.3) / 7)) % 2 ? 2 : 1; }
+    gT.setAttribute('kTinge', new THREE.BufferAttribute(tT, 1));
+    parti.tela.push(gT, rovescio(gT));
+    const colori = [M.frutta[0], M.stoffe[1], M.terracotta, M.sacco, M.pane];
+    colori.forEach((c, k) => box('tela', E.largo - 0.4, 0.16, 0.55, 0, E.piano + 0.11, -0.05, { tono: c, d: { insieme: k } }));
+    box('legno', 0.6, 0.42, 0.46, a + 0.45, 0.21, 0.1, { tono: [0.8, 0.8, 0.8] });
+    box('tela', 0.42, 0.6, 0.42, -(a + 0.5), 0.3, 0, { tono: M.sacco });
+  } else {
+    const E = CURATI.fienile, a = E.largo / 2, b = E.fondo / 2, G = E.gronda, colmo = G + b * E.falda;
+    for (const i of [-1, 0, 1]) for (const j of [-1, 1]) box('legno', 0.24, G + 0.4, 0.24, i * (a - 0.25), (G + 0.4) / 2 - 0.3, j * (b - 0.25));
+    const lF = Math.hypot(b + 0.45, (b + 0.45) * E.falda), ang = Math.atan(E.falda);
+    for (const j of [-1, 1]) { const g = pezzo(E.largo + 0.9, 0.08, lF, { ...sc, tono: [0.72, 0.72, 0.72] }); g.rotateX(j * ang); g.translate(0, (G + 0.3 + colmo + 0.4) / 2, j * (b + 0.45) / 2); parti.legno.push(g); }
+    box('paglia', E.largo - 0.8, 2.0, b * 1.1, 0, 1.0, -b * 0.4, { d: { insieme: 1 } });
   }
-  pagl.translate(px, 0, pz);
-  parti.paglia.push(conTono(pagl, tono(0.8, 0.95), 1));
-  parti.legno.push(muovi(pezzo(4.4, 0.1, 0.1, lt()), px, 2.2, pz, 0, 0, Math.PI / 2));
-  return oggettoEsempio('esempio-fienile-nuovo', parti);
+  return parti;
+}
+
+/** Geometrie dei curati (vicino, lontano) per tipo, costruite una volta. */
+const _geoCurati = new Map();
+function geometriaCurata(tipo, vicino) {
+  const k = `${tipo}-${vicino ? 'v' : 'l'}`;
+  if (!_geoCurati.has(k)) {
+    const parti = !vicino ? partiLeggere(tipo) : tipo === 'pozzo' ? partiPozzo(7) : tipo === 'banco' ? partiBanco(11) : partiFienile(13);
+    _geoCurati.set(k, unisciCurato(parti));
+  }
+  return _geoCurati.get(k);
+}
+
+/** Dove guarda chi gioca (coordinate della Scena): main.js lo aggiorna a ogni fotogramma (il cavaliere). */
+const VISTA_CURATI = { x: NaN, z: NaN };
+export function vistaCurati(x, z) { VISTA_CURATI.x = x; VISTA_CURATI.z = z; }
+
+/**
+ * Istanze dei curati di un kit: `lista` = [{ tipo, x, y, z, ry, sx, sy, sz, merce, lato, strisce, tinta }] nelle coordinate
+ * dell'oggetto. Per tipo due InstancedMesh (vicino, lontano); `aggiorna(px, pz)` (Scena) sposta le istanze fra le due
+ * quando cambia chi sta entro CURATI.vicino m. `sempreVicino`: solo il modello curato (gli esempi).
+ */
+function istanzeCurate(lista, nome, { sempreVicino = false } = {}) {
+  const object = new THREE.Group();
+  object.name = `${nome}-curati`;
+  const { m, ombra } = materialiCurati(), gruppi = [];
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), yAx = new THREE.Vector3(0, 1, 0), p3 = new THREE.Vector3(), s3 = new THREE.Vector3();
+  for (const tipo of ['pozzo', 'banco', 'fienile']) {
+    const L = lista.filter((c) => c.tipo === tipo);
+    if (!L.length) continue;
+    const sfera = new THREE.Sphere();
+    { const b = new THREE.Box3(); for (const c of L) b.expandByPoint(p3.set(c.x, c.y, c.z)); b.getBoundingSphere(sfera); sfera.radius += tipo === 'fienile' ? 9 : 4; }
+    const mesh = (vicino) => {
+      const base = geometriaCurata(tipo, vicino), g = new THREE.BufferGeometry();
+      for (const [k, a] of Object.entries(base.attributes)) g.setAttribute(k, a);   // attributi condivisi fra i kit
+      g.setAttribute('kTinta', new THREE.InstancedBufferAttribute(new Float32Array(L.length * 3), 3));
+      g.setAttribute('kVar', new THREE.InstancedBufferAttribute(new Float32Array(L.length * 3), 3));
+      g.boundingSphere = base.boundingSphere;
+      const im = new THREE.InstancedMesh(g, m, L.length);
+      im.name = `${nome}-${tipo}-${vicino ? 'curato' : 'leggero'}`;
+      im.customDepthMaterial = ombra;
+      im.boundingSphere = sfera;
+      im.count = 0;
+      im.visible = false;
+      object.add(im);
+      return im;
+    };
+    gruppi.push({ L, vicino: mesh(true), lontano: mesh(false), stato: L.map(() => null), tri: [geometriaCurata(tipo, true), geometriaCurata(tipo, false)].map((g) => g.attributes.position.count / 3) });
+  }
+  const scrivi = (im, L) => {
+    const T = im.geometry.attributes.kTinta, V = im.geometry.attributes.kVar;
+    L.forEach((c, i) => {
+      q.setFromAxisAngle(yAx, c.ry);
+      im.setMatrixAt(i, m4.compose(p3.set(c.x, c.y, c.z), q, s3.set(c.sx ?? 1, c.sy ?? 1, c.sz ?? 1)));
+      const t = c.tinta ?? [1, 1, 1];
+      T.setXYZ(i, t[0], t[1], t[2]);
+      V.setXYZ(i, c.merce ?? 0, (c.lato ?? 1) > 0 ? 1 : 0, c.strisce ? 1 : 0);
+    });
+    im.count = L.length;
+    im.visible = L.length > 0;
+    im.instanceMatrix.needsUpdate = T.needsUpdate = V.needsUpdate = true;
+  };
+  const iw = new THREE.Matrix4();
+  /** px, pz nella Scena (NaN: tutti lontani). */
+  function aggiorna(px, pz) {
+    let lx = NaN, lz = NaN;
+    if (Number.isFinite(px)) {
+      object.updateWorldMatrix(true, false);
+      p3.set(px, 0, pz).applyMatrix4(iw.copy(object.matrixWorld).invert());
+      lx = p3.x; lz = p3.z;
+    }
+    for (const G of gruppi) {
+      let cambia = false;
+      const stato = G.L.map((c, i) => {
+        const d = Math.hypot(c.x - lx, c.z - lz), prima = G.stato[i];
+        const v = sempreVicino || (prima ? d < CURATI.vicino + CURATI.isteresi : d < CURATI.vicino - CURATI.isteresi);
+        if (v !== prima) cambia = true;
+        return v;
+      });
+      if (!cambia) continue;
+      G.stato = stato;
+      scrivi(G.vicino, G.L.filter((c, i) => stato[i]));
+      scrivi(G.lontano, G.L.filter((c, i) => !stato[i]));
+    }
+  }
+  aggiorna(NaN, NaN);
+  const misure = () => {
+    let chiamate = 0, triangoli = 0;
+    for (const G of gruppi) for (const [im, t] of [[G.vicino, G.tri[0]], [G.lontano, G.tri[1]]]) if (im.visible) { chiamate++; triangoli += im.count * t; }
+    return { chiamate, triangoli: Math.round(triangoli) };
+  };
+  return { object, aggiorna, misure, gruppi };
 }
 
 /**
- * Esempi affiancati (main.js, `&esempi=case`): in fila lungo x, per ogni tipo il modello di oggi (kit) a sinistra e il
- * curato a destra; il fronte verso +z. `terreno(u, v)`: quota relativa al centro della fila. Misure per oggetto.
+ * Esempi affiancati (main.js, `&esempi=case`): in fila lungo x, per ogni tipo il modello fatto di scatole (kit senza
+ * curati) a sinistra e il curato a destra; il fronte verso +z. `terreno(u, v)`: quota relativa al centro della fila.
  */
 export function creaEsempiCase({ terreno = () => 0, seme = 7 } = {}) {
   const object = new THREE.Group();
@@ -3584,17 +3843,17 @@ export function creaEsempiCase({ terreno = () => 0, seme = 7 } = {}) {
   ];
   const misure = [];
   for (const F of fila) {
-    const kit = creaKit({ X: (u) => u, Z: (u, v) => v, terreno: (u, v) => terreno(u + F.x, v), seme, nome: `esempio-${F.tipo}-vecchio`, contesto: 'borgo' });
+    const kit = creaKit({ X: (u) => u, Z: (u, v) => v, terreno: (u, v) => terreno(u + F.x, v), seme, nome: `esempio-${F.tipo}-vecchio`, contesto: 'borgo', curati: false });
     if (F.tipo === 'pozzo') kit.pozzo(0, 0);
     else if (F.tipo === 'banco') kit.banco(0, 0, 0, 1);
     else kit.edificio('fienile', { u: 0, v: 0, fu: 0, fv: 1 });
     const r = kit.chiudi();
     r.object.position.x = F.x;
     object.add(r.object);
-    const n = (F.tipo === 'pozzo' ? pozzoCurato : F.tipo === 'banco' ? bancoCurato : fienileCurato)(seme);
-    n.object.position.set(F.nuovo, terreno(F.nuovo, 0), 0);
+    const n = istanzeCurate([{ tipo: F.tipo, x: F.nuovo, y: terreno(F.nuovo, 0), z: 0, ry: 0, merce: 0, lato: 1, strisce: true, tinta: MERCATO.tende[0] }],
+      `esempio-${F.tipo}`, { sempreVicino: true });
     object.add(n.object);
-    misure.push({ tipo: F.tipo, vecchio: { chiamate: r.misure.chiamate, triangoli: Math.round(r.misure.triangoli) }, nuovo: n.misure });
+    misure.push({ tipo: F.tipo, vecchio: { chiamate: r.misure.chiamate, triangoli: Math.round(r.misure.triangoli) }, nuovo: n.misure() });
   }
   return { object, misure };
 }
