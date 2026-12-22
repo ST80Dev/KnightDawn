@@ -3616,7 +3616,7 @@ function spianaSottoStrade(carta, cx, cz, heights, fiume, lago, n, cell, half, s
 // appoggiato al terreno disegnato, galleggiava sopra la riva o ne seguiva le gobbe. Celle fini anche lungo i corsi dove la
 // maglia grossa si scosta dal pelo più di `scarto` m, su `largo` × semilarghezza + `fascia` m per lato.
 export const MAGLIA_FINE = { rampa: 3, N: 3, pendenza: Math.tan(30 * Math.PI / 180), fascia: 6, lato: 15, bordo: 2, scarto: 0.3,
-  scarpata: Math.tan(35 * Math.PI / 180), acqua: { scarto: 1, largo: 1.4, fascia: 4 }, ponte: 4, cinta: [6, 8] };
+  scarpata: Math.tan(35 * Math.PI / 180), acqua: { scarto: 1, largo: 1.4, fascia: 4 }, ponte: 4, cinta: [6, 8], strada: 0.2, giri: 3 };
 
 /** Banchina (m) di una strada del blocco dalla sua semilarghezza (stradeBlocco dà solo quella). */
 function banchinaDi(semi) {
@@ -3630,7 +3630,7 @@ function banchinaDi(semi) {
  * loro vertici fini). Restituisce null o { N, celle: Int32Array (indice r·(n−1)+c), mappa: Int32Array per cella (posto
  * in `celle`, −1 = grossa), h: Float32Array ((N+1)² quote per cella fine, riga per riga da nord) }.
  */
-function* celleFini(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, seed, esito, fiumi = [], ponti = []) {
+function* celleFini(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, seed, esito, fiumi = [], ponti = [], quote = null) {
   const F = MAGLIA_FINE, N = F.N, m = n - 1;
   const segna = new Uint8Array(m * m);
   const hq = (x, z) => {                               // quota della maglia grossa (triangoli come getHeight)
@@ -3641,8 +3641,8 @@ function* celleFini(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, 
     return u + v <= 1 ? a + (b - a) * u + (d - a) * v : e + (d - e) * (1 - u) + (b - e) * (1 - v);
   };
   let quante = 0;
-  for (const t of strade) {
-    const k = t.length / 3;
+  strade.forEach((t, s) => {
+    const k = t.length / 3, q = quote?.[s];
     for (let j = 0; j < k; j++) {
       const x = t[j * 3], z = t[j * 3 + 1], w = t[j * 3 + 2];
       const a = Math.max(0, j - 1), b = Math.min(k - 1, j + 1);
@@ -3656,7 +3656,12 @@ function* celleFini(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, 
       // «cunei a dente di sega» fra le due strade).
       const hl = hq(x - dz * L, z + dx * L), hr = hq(x + dz * L, z - dx * L), hc = hq(x - dz * ripiano, z + dx * ripiano), hd = hq(x + dz * ripiano, z - dx * ripiano);
       const media = Math.abs(hl - hr) / (2 * L), lato = Math.max(Math.abs(hl - hc), Math.abs(hr - hd)) / F.lato;
-      if (media <= F.pendenza && lato <= F.scarpata) continue;
+      // Maglia grossa staccata dalla strada (segnalato dall'utente, 21/12/2026: sentiero in salita a pezzi, con gradini
+      // e pezzi di nastro isolati sul pendio, il cavallo non passava): fra le gambe ravvicinate dei tornanti la maglia da
+      // 7,8 m non segue il ripiano; dove sulla mezzeria si scosta di più di `strada` m, celle fini.
+      const staccata = q && Math.abs(hq(x, z) - q[j]) > F.strada;
+      if (media <= F.pendenza && lato <= F.scarpata && !staccata) continue;
+      const segno = media <= F.pendenza && lato <= F.scarpata ? 3 : 1;    // 3: solo per la strada staccata
       const W = ripiano + F.fascia;
       const c0 = Math.max(F.bordo, Math.floor((x - W + half) / cell)), c1 = Math.min(m - 1 - F.bordo, Math.floor((x + W + half) / cell));
       const r0 = Math.max(F.bordo, Math.floor((z - W + half) / cell)), r1 = Math.min(m - 1 - F.bordo, Math.floor((z + W + half) / cell));
@@ -3668,10 +3673,10 @@ function* celleFini(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, 
         const i = r * n + c;
         if (!Number.isNaN(fiume[i]) || !Number.isNaN(fiume[i + 1]) || !Number.isNaN(fiume[i + n]) || !Number.isNaN(fiume[i + n + 1])
           || !Number.isNaN(lago[i]) || !Number.isNaN(lago[i + 1]) || !Number.isNaN(lago[i + n]) || !Number.isNaN(lago[i + n + 1])) continue;
-        segna[r * m + c] = 1; quante++;
+        segna[r * m + c] = segno; quante++;
       }
     }
-  }
+  });
   // Torrenti dove la maglia grossa si scosta dal pelo (MAGLIA_FINE.acqua): qui le celle con l'acqua si dividono.
   const FA = F.acqua;
   for (const t of fiumi) {
@@ -3770,35 +3775,93 @@ function* celleFini(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, 
   if (!quante) return null;
   const V = N + 1, celle = [], mappa = new Int32Array(m * m).fill(-1), h = new Float32Array(quante * V * V);
   const fatti = new Map(), fl = m * N + 1, passo = cell / N;
-  let q = 0, k = 0;
-  for (let i = 0; i < m * m; i++) {
-    if (!segna[i]) continue;
-    if (++k % 32 === 0) yield;
-    const r = Math.floor(i / m), c = i % m, o = q * V * V;
-    for (let b = 0; b <= N; b++) for (let a = 0; a <= N; a++) {
-      const gx = c * N + a, gz = r * N + b, chiave = gz * fl + gx;
-      let y = fatti.get(chiave);
-      if (y === undefined) {
-        y = quotaFinale(carta, cx - half + gx * passo, cz - half + gz * passo, seed, esito);
-        fatti.set(chiave, y);
+  // Ripiano anche sulla maglia fine (come spianaSottoStrade sulla grossa): i vertici fini toccati dalla carreggiata
+  // prendono la quota della strada nel punto più vicino, se non si spostano più di SOTTO_STRADA.salto m. Con le celle fini
+  // da 2,6 m un sentiero (ripiano di 2,2 m) sul pendio a 40° restava fra un vertice sul ripiano e uno sulla scarpata.
+  const ripiani = new Map(), vicino = new Map();
+  if (quote) strade.forEach((t, s) => {
+    const qs = quote[s], k = t.length / 3;
+    for (let j = 0; j < k; j++) {
+      const x = t[j * 3], z = t[j * 3 + 1], w = t[j * 3 + 2];
+      if (w < SOTTO_STRADA.semiMinima) continue;
+      const a = Math.max(0, j - 1), b = Math.min(k - 1, j + 1);
+      let dx = t[b * 3] - t[a * 3], dz = t[b * 3 + 1] - t[a * 3 + 1];
+      const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+      const Wr = w + banchinaDi(w) + 0.75 * passo;     // ripiano e mezza cella fine: il nastro poggia su vertici al piano
+      for (let o = -Wr; o <= Wr + 1e-6; o += Math.min(SOTTO_STRADA.passoLato, w)) {
+        const px = x - dz * o, pz = z + dx * o, g0 = Math.floor((px + half) / passo), h0 = Math.floor((pz + half) / passo);
+        for (let db = 0; db <= 1; db++) for (let da = 0; da <= 1; da++) {
+          const gx = g0 + da, gz = h0 + db, chiave = gz * fl + gx, d = Math.hypot(-half + gx * passo - x, -half + gz * passo - z);
+          if (d < (vicino.get(chiave) ?? Infinity)) { vicino.set(chiave, d); ripiani.set(chiave, qs[j]); }
+        }
       }
-      h[o + b * V + a] = y;
     }
-    // Solo se la cella grossa (con gli angoli veri) sbaglia più di `scarto` m in qualche vertice fine.
-    const A = h[o], B = h[o + N], D = h[o + N * V], E = h[o + N * V + N];
-    let err = 0;
-    for (let b = 0; b <= N && err <= F.scarto; b++) for (let a = 0; a <= N; a++) {
-      const u = a / N, v = b / N, g = u + v <= 1 ? A + (B - A) * u + (D - A) * v : E + (D - E) * (1 - u) + (B - E) * (1 - v);
-      const d = Math.abs(h[o + b * V + a] - g);
-      if (d > err) err = d;
+  });
+  let q = 0, k = 0, hh = h;
+  const fai = function* (lista) {
+    for (const i of lista) {
+      if (mappa[i] >= 0) continue;
+      if (++k % 32 === 0) yield;
+      if ((q + 1) * V * V > hh.length) { const g = new Float32Array(Math.max(hh.length * 2, (q + 1) * V * V)); g.set(hh); hh = g; }
+      const r = Math.floor(i / m), c = i % m, o = q * V * V;
+      for (let b = 0; b <= N; b++) for (let a = 0; a <= N; a++) {
+        const gx = c * N + a, gz = r * N + b, chiave = gz * fl + gx;
+        let y = fatti.get(chiave);
+        if (y === undefined) {
+          y = quotaFinale(carta, cx - half + gx * passo, cz - half + gz * passo, seed, esito);
+          const yr = ripiani.get(chiave);
+          if (yr !== undefined && Math.abs(yr - y) <= SOTTO_STRADA.salto) y = yr;
+          fatti.set(chiave, y);
+        }
+        hh[o + b * V + a] = y;
+      }
+      // Solo se la cella grossa (con gli angoli veri) sbaglia più di `scarto` m in qualche vertice fine.
+      const A = hh[o], B = hh[o + N], D = hh[o + N * V], E = hh[o + N * V + N];
+      let err = 0;
+      for (let b = 0; b <= N && err <= F.scarto; b++) for (let a = 0; a <= N; a++) {
+        const u = a / N, v = b / N, g = u + v <= 1 ? A + (B - A) * u + (D - A) * v : E + (D - E) * (1 - u) + (B - E) * (1 - v);
+        const d = Math.abs(hh[o + b * V + a] - g);
+        if (d > err) err = d;
+      }
+      const angoli = () => { heights[r * n + c] = A; heights[r * n + c + 1] = B; heights[(r + 1) * n + c] = D; heights[(r + 1) * n + c + 1] = E; };
+      if (err <= F.scarto && segna[i] !== 2) {
+        // Cella segnata solo per la strada staccata (3) e che con gli angoli veri basta: si tengono gli angoli veri (il
+        // ripiano della maglia grossa li aveva presi da un'altra gamba del tornante).
+        if (segna[i] === 3) angoli();
+        mappa[i] = -2; continue;
+      }
+      angoli();
+      celle.push(i); mappa[i] = q;
+      q++;
     }
-    if (err <= F.scarto && segna[i] !== 2) continue;
-    celle.push(i); mappa[i] = q;
-    heights[r * n + c] = A; heights[r * n + c + 1] = B; heights[(r + 1) * n + c] = D; heights[(r + 1) * n + c + 1] = E;
-    q++;
+  };
+  const prime = [];
+  for (let i = 0; i < m * m; i++) if (segna[i]) prime.push(i);
+  yield* fai(prime);
+  // Gli angoli veri delle celle fini cambiano anche le celle grosse accanto: dove ora la strada si stacca di più di
+  // `strada` m, si rifiniscono anche quelle (al più `giri` volte).
+  if (quote) for (let giro = 0; giro < F.giri; giro++) {
+    const nuove = new Set();
+    strade.forEach((t, s) => {
+      const qs = quote[s], kk = t.length / 3;
+      for (let j = 0; j < kk; j++) {
+        const x = t[j * 3], z = t[j * 3 + 1];
+        const c = Math.floor((x + half) / cell), r = Math.floor((z + half) / cell);
+        if (c < F.bordo || r < F.bordo || c > m - 1 - F.bordo || r > m - 1 - F.bordo) continue;
+        const i = r * m + c;
+        if (mappa[i] >= 0 || nuove.has(i)) continue;
+        const ii = r * n + c;
+        if (!Number.isNaN(fiume[ii]) || !Number.isNaN(fiume[ii + 1]) || !Number.isNaN(fiume[ii + n]) || !Number.isNaN(fiume[ii + n + 1])
+          || !Number.isNaN(lago[ii]) || !Number.isNaN(lago[ii + 1]) || !Number.isNaN(lago[ii + n]) || !Number.isNaN(lago[ii + n + 1])) continue;
+        if (Math.abs(hq(x, z) - qs[j]) > F.strada) { nuove.add(i); if (mappa[i] === -2) mappa[i] = -1; segna[i] = 2; }
+      }
+    });
+    if (!nuove.size) break;
+    yield* fai(nuove);
   }
+  mappa.forEach((v, i) => { if (v === -2) mappa[i] = -1; });
   if (!q) return null;
-  return { N, celle: Int32Array.from(celle), mappa, h: h.slice(0, q * V * V) };
+  return { N, celle: Int32Array.from(celle), mappa, h: hh.slice(0, q * V * V) };
 }
 
 /**
@@ -3911,7 +3974,7 @@ export function* generaScenaAPezzi(carta, cx, cz) {
   // Tracciati dei fiumi nel blocco (coordinate locali, tagliati sul bordo): per il nastro d'acqua e le celle fini.
   const tracciati = tracciatiFiumi(carta, cx, cz, half, true, Infinity, null, true);
   const attraversamenti = attraversamentiBlocco(carta, cx, cz, half);
-  const fine = yield* celleFini(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, seed, esito, tracciati, attraversamenti);
+  const fine = yield* celleFini(carta, cx, cz, heights, fiume, lago, n, cell, half, strade, seed, esito, tracciati, attraversamenti, quoteStrade);
   // Acqua delle paludi (chiazze): il livello dove c'è palude, NaN fuori e vicino alle strade (niente strade allagate).
   const palude = new Float32Array(n * n).fill(NaN);
   if (carta.paludi?.length) {
