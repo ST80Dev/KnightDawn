@@ -5754,6 +5754,25 @@ alta qualità. Il mondo più grande di 2×2 km non è più escluso: è pianifica
 - **Da fare:** i pali non sono ostacoli (ci si passa attraverso); niente cartelli sui sentieri (al più un ometto di pietre);
   il pannello mostra il nome corto (quello del legno): il nome completo resta sulla Carta.
 
+## Cartelli coerenti lungo il cammino (21/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente: «fai un po' più cartelli agli incroci delle strade principali e delle mulattiere […] Controlla che
+siano coerenti e non che ci siano indicati a svariati km di distanza e poi non più avvicinandosi». Prima ogni braccio
+sceglieva la sua meta da solo (la migliore per distanza / importanza dal crocevia): al crocevia dopo la stessa meta poteva
+perdere contro un'altra e sparire, e le mulattiere indicavano mete fino a 26 km. In `cartelliCarta`:
+- da ogni meta l'albero dei cammini più brevi lungo strade e mulattiere (non i sentieri), fino a `cerca` m, senza passare
+  oltre un'altra rocca, città o monastero: un cartello indica una meta per quel cammino, e la distanza cala a ogni passo;
+- pali a ogni crocevia di tre o più rami dove passa almeno una mulattiera (prima: una carrareccia);
+- per ogni braccio si propongono la meta migliore per distanza / importanza, la più vicina e la rocca (città, monastero)
+  più vicina, entro `raggio` della classe del braccio (maestra 26 km, carrareccia 14, mulattiera 6); dalla più importante,
+  una meta si accetta solo se c'è posto (al più 4 bracci) e rispetta il raggio su **tutti** i pali del suo cammino, e lì
+  si scrive: avvicinandosi resta fino all'arrivo. Un palo rimasto vuoto prende la meta più vicina entro 2× il raggio.
+Si calcolano nella Scena dalla Carta (una volta per Carta): valgono anche per i mondi salvati.
+Misure (Node, 30 semi, main → ramo): bracci 20.623 → 22.976 (per crocevia 2,16 → 2,40, per palo 2,20 → 2,47); pali
+9.392 → 9.295 (35 nuovi ai crocevia di sole mulattiere, 132 crocevia senza nessuna meta raggiungibile restano senza);
+mete che spariscono avvicinandosi 897 → 0; distanze che crescono avvicinandosi 113 → 0; distanza massima indicata su
+strade da carro 26,0 → 26,0 km, su mulattiera 25,8 → 11,9 km.
+
 ## G2 — Viaggio sulla Carta (30/11/2026) — piano approvato dall'utente, passi 1–4 uniti (PR #341, #344, #348, #349), passo 5 fatto, da provare
 
 La Carta di sviluppo diventa di gioco (`docs/GDD.md` §3 «Viaggio» e §5). Piano approvato: **5 passi, una PR ciascuno**;
@@ -7832,3 +7851,19 @@ porta al chiostro, a piedi (pendenza ≤ 40°, nessuna spinta dei solidi) chiusi
 Chiamate invariate (20–21 a monastero, seme 570549), triangoli ±3 %; i blocchi dei monasteri hanno ~+1.400 triangoli di
 terreno fine. Resta, già prima: 26 monasteri su 143 senza uno degli edifici (cinta piccola; su 6 semi main 16 → ramo 9),
 solo segnalato dalla verifica.
+
+## Monasteri piccoli: tutti gli edifici dentro la cinta (21/12/2026) — fatto, misurato, da provare
+
+Richiesta dell'utente via cardine, dopo #750: «sì sistema anche i monasteri piccoli» (26 monasteri su 143 restavano senza
+un edificio: di solito l'infermeria, a volte foresteria, refettorio o chiesa).
+- `mettiDove` (villaggio3d): un edificio che non trova il suo posto di regola si cerca in tutta la cinta (passo 1,25 m,
+  quattro orientamenti), con la facciata verso il chiostro e il più vicino a lui, fuori da chiostro e corridoio della
+  porta; se non ci sta, più piccolo, fino a 0,7. Ordine: chiesa, ali, poi foresteria e infermeria.
+- Il portico del chiostro non ha più gli arredi della loggia del mercato (banco del notaio, panca, botti): chiudevano le
+  porte delle ali (`loggia(…, { arredi: false })`).
+- `verifica_edifici.js --monasteri` controlla anche le porte degli edifici dentro la cinta, raggiungibili dalla porta
+  come nelle rocche; ora monasteri incompleti e porte chiuse fanno fallire la verifica.
+Misure [Certo, Node, 30 semi, 143 monasteri]: senza tutti gli edifici 26 → 0; porte d'edificio chiuse 0; porta →
+chiostro chiusi 0; pendenza massima del passaggio 32°. Edifici messi col ripiego 35 (infermeria 21, foresteria 8,
+chiesa 4, refettorio 2); rimpiccioliti solo 2 (chiese a 0,9). Seme 570549: chiamate 20–21 → 19–20, triangoli −11 %
+(gli arredi tolti). Solo Scena: vale anche per i mondi salvati.

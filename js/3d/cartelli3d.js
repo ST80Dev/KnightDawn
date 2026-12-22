@@ -16,6 +16,10 @@ import { SUOLO_PROVA, creaPiedeMura } from './edifici3d.js';
 export const CARTELLI = {
   miglio: 1480,                 // m in un miglio (il miglio romano, quello dei cartelli medievali italiani)
   cerca: 26000,                 // m: fin dove si cerca la meta di un braccio, lungo le strade
+  // m: fin dove un braccio propone una meta, secondo la classe della sua strada (le mete lontane solo sulle principali;
+  // una meta già indicata da un cartello prima resta anche oltre, fino all'arrivo)
+  raggio: { maestra: 26000, carrareccia: 14000, mulattiera: 6000 },
+  vuoto: 2,                     // × raggio, per la meta più vicina di un palo che altrimenti resterebbe senza
   scosta: 6.5,                  // m dal centro del crocevia al palo (fuori dalla carreggiata)
   // m dalla meta, lungo la strada, alla tavola. Rocche e città: la strada comincia alla porta del borgo, e la tavola sta
   // pochi metri prima, oltre la rampa (richiesta dell'utente, 05/12/2026: prima era a 110–160 m e non si vedeva).
@@ -98,27 +102,33 @@ export function cartelliCarta(carta) {
     const tipo = l.tipo === 'citta' || l.tipo === 'monastero' ? l.tipo : n.tipo === 'rocca' ? 'rocca' : 'villaggio';
     mete.set(chiave(n.x, n.y), { nome, completo: nomeCompleto(l) ?? l.nome, tipo, peso: PESO[tipo] });
   }
-  // Meta di un braccio: lungo le strade (senza ripassare dal crocevia), la migliore per distanza / importanza.
-  const metaDi = (da, primo) => {
-    const dist = new Map([[primo.altro, primo.metri]]), coda = [[primo.metri, primo.altro]], fatti = new Set([da]);
-    let migliore = null;
+  // Percorsi verso ogni meta (richiesta dell'utente, 21/12/2026: «indicati a svariati km di distanza e poi non più
+  // avvicinandosi»): da ogni meta, lungo strade e mulattiere (non i sentieri), l'albero dei cammini più brevi fino a
+  // `cerca` m; oltre un'altra rocca, città o monastero non si passa. In ogni nodo: la distanza e il ramo che porta alla
+  // meta. Un cartello che indica la meta lungo un ramo la indica per il cammino più breve, e la distanza cala a ogni passo.
+  const verso = new Map();                                       // meta → Map(nodo → { d, e })
+  for (const [km, m] of mete) {
+    const T = new Map([[km, { d: 0, e: null }]]), coda = [[0, km]], fatti = new Set();
     while (coda.length) {
       let k = 0;
       for (let i = 1; i < coda.length; i++) if (coda[i][0] < coda[k][0]) k = i;
       const [d, nodo] = coda.splice(k, 1)[0];
-      if (fatti.has(nodo) || d > K.cerca) continue;
+      if (fatti.has(nodo)) continue;
       fatti.add(nodo);
-      const m = mete.get(nodo);
-      if (m && (!migliore || d / m.peso < migliore.d / migliore.m.peso)) migliore = { m, d };
-      if (m && m.tipo !== 'villaggio') continue;                 // oltre una rocca o una città non si cerca
+      const mn = mete.get(nodo);
+      if (nodo !== km && mn && mn.tipo !== 'villaggio') continue;
       for (const e of vicini.get(nodo) ?? []) {
-        if (fatti.has(e.altro)) continue;
+        if ((RANGO[e.ramo.classe] ?? 0) < 1) continue;
         const nd = d + e.metri;
-        if (nd < (dist.get(e.altro) ?? Infinity)) { dist.set(e.altro, nd); coda.push([nd, e.altro]); }
+        if (nd > K.cerca || nd >= (T.get(e.altro)?.d ?? Infinity)) continue;
+        // il ramo dal nodo vicino verso questo: lo stesso, visto dall'altro capo
+        const ritorno = (vicini.get(e.altro) ?? []).find((f) => f.ramo === e.ramo && f.altro === nodo);
+        T.set(e.altro, { d: nd, e: ritorno });
+        coda.push([nd, e.altro]);
       }
     }
-    return migliore;
-  };
+    verso.set(km, T);
+  }
   /** Punto a `s` m dal capo (dal nodo verso l'interno del ramo) e la direzione lì. */
   const lungo = (e, s) => {
     const P = e.P, n = P.x.length, idx = (i) => (e.inizio ? i : n - 1 - i);
@@ -133,25 +143,69 @@ export function cartelliCarta(carta) {
     }
     return null;
   };
-  // Pali ai crocevia.
+  // Pali ai crocevia: dove si incontrano tre o più rami e passa almeno una mulattiera (richiesta dell'utente, 21/12/2026:
+  // più cartelli, anche agli incroci delle mulattiere), non nelle mete.
+  const pali = new Map();
   for (const [k, lista] of vicini) {
     if (lista.length < 3 || mete.has(k)) continue;
     const ranghi = lista.map((e) => RANGO[e.ramo.classe] ?? 0).sort((a, b) => b - a);
-    if (ranghi[0] < 2) continue;                                     // solo dove passa almeno una carrareccia
-    const P = capi.get(k);
+    if (ranghi[0] < 1) continue;
+    pali.set(k, { lista, ranghi, mete: new Map() });                // meta → { d, e }
+  }
+  // Mete proposte a ogni palo: per ogni braccio la migliore per distanza / importanza, la più vicina e la rocca (città,
+  // monastero) più vicina, entro il raggio
+  // della classe del braccio (`raggio`: lontano solo sulle strade principali). Poi, dalla più importante, ognuna si
+  // accetta solo se c'è posto (`bracci`) su tutti i pali del suo cammino, e lì si scrive: avvicinandosi la meta resta.
+  const proposte = [];
+  for (const [k, Pl] of pali) {
+    const perBraccio = new Map();
+    for (const [km, T] of verso) {
+      const v = T.get(k);
+      if (!v?.e || v.d > (K.raggio[v.e.ramo.classe] ?? 0)) continue;
+      const m = mete.get(km), l = perBraccio.get(v.e) ?? [];
+      l.push({ km, m, d: v.d });
+      perBraccio.set(v.e, l);
+    }
+    for (const l of perBraccio.values()) {
+      const rocche = l.filter((c) => c.m.tipo !== 'villaggio');
+      const scelte = new Set([l.reduce((a, c) => (c.d / c.m.peso < a.d / a.m.peso ? c : a)), l.reduce((a, c) => (c.d < a.d ? c : a)),
+        ...(rocche.length ? [rocche.reduce((a, c) => (c.d < a.d ? c : a))] : [])]);
+      for (const c of scelte) proposte.push({ k, km: c.km, d: c.d, peso: c.m.peso });
+    }
+  }
+  proposte.sort((a, b) => a.d / a.peso - b.d / b.peso || a.d - b.d);
+  // Secondo giro, per i pali rimasti vuoti (nessuna meta nel raggio dei loro bracci): la meta più vicina, fino a `cerca`.
+  const vuoti = [];
+  for (const [k] of pali) {
+    let best = null;
+    for (const [km, T] of verso) { const v = T.get(k); if (v?.e && (!best || v.d < best.d)) best = { k, km, d: v.d, peso: mete.get(km).peso }; }
+    if (best) vuoti.push({ ...best, vuoto: true });
+  }
+  for (const p of [...proposte, ...vuoti]) {
+    if (p.vuoto && pali.get(p.k).mete.size) continue;
+    const T = verso.get(p.km), cammino = [];
+    for (let nodo = p.k, passi = 0; nodo !== p.km && passi < 500; passi++) {
+      const v = T.get(nodo);
+      if (!v?.e) break;
+      if (pali.has(nodo)) cammino.push([nodo, v]);
+      nodo = v.e.altro;
+    }
+    // Su ogni palo del cammino: posto libero, e la meta entro il raggio della classe del braccio di lì (più largo, `vuoto`,
+    // per i pali che altrimenti resterebbero senza).
+    const f = p.vuoto ? K.vuoto : 1;
+    if (cammino.some(([nodo, v]) => { const M = pali.get(nodo).mete;
+      return (!M.has(p.km) && M.size >= K.bracci) || v.d > f * (K.raggio[v.e.ramo.classe] ?? 0); })) continue;
+    for (const [nodo, v] of cammino) pali.get(nodo).mete.set(p.km, v);
+  }
+  for (const [k, Pl] of pali) {
+    if (!Pl.mete.size) continue;
+    const { lista, ranghi } = Pl, P = capi.get(k);
     const dirs = lista.map((e) => { const p = lungo(e, 22); return p ? Math.atan2(p.z - P.z, p.x - P.x) : 0; });
-    const bracci = [];
-    lista.forEach((e, i) => {
-      if ((RANGO[e.ramo.classe] ?? 0) < 1) return;                   // i sentieri non hanno braccio
-      const m = metaDi(k, e);
-      if (!m) return;
-      bracci.push({ dx: Math.cos(dirs[i]), dz: Math.sin(dirs[i]), nome: m.m.nome, distanza: miglia(m.d), completo: m.m.completo, metri: m.d,
-        peso: m.m.peso });
+    const unici = [...Pl.mete].map(([km, v]) => {
+      const m = mete.get(km), i = lista.indexOf(v.e);
+      return { dx: Math.cos(dirs[i]), dz: Math.sin(dirs[i]), nome: m.nome, distanza: miglia(v.d), completo: m.completo, metri: v.d,
+        peso: m.peso, classe: v.e.ramo.classe };
     });
-    // Due bracci verso la stessa meta: resta il più vicino.
-    const unici = [];
-    for (const b of bracci.sort((a, c) => a.metri - c.metri)) if (!unici.some((u) => u.nome === b.nome)) unici.push(b);
-    if (!unici.length) continue;
     unici.sort((a, c) => c.peso - a.peso || a.metri - c.metri);
     // Il palo nel varco più largo fra le strade, a `scosta` m dal centro.
     const ang = [...dirs].sort((a, b) => a - b);
