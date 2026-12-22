@@ -2675,8 +2675,8 @@ function troncoEsempio(H, lati = 12, segY = 16) {
 }
 
 /** Latifoglia, secondo giro: rami principali e secondari visibili, ciuffi separati con vuoti in mezzo. */
-function latifogliaEsempio2({ sottoRami = 3, lobi = [2, 3], dentro = true, cimaCiuffi = 4, tronco = [12, 16], rami = [6, 5], rametti = 4 } = {}) {
-  const rnd = casuale(9301), H = 4.2, legno = [troncoEsempio(H, ...tronco)], ciuffi = [];
+function latifogliaEsempio2({ sottoRami = 3, lobi = [2, 3], dentro = true, cimaCiuffi = 4, tronco = [12, 16], rami = [6, 5], rametti = 4, seme = 9301, H = 4.2 } = {}) {
+  const rnd = casuale(seme), legno = [troncoEsempio(H, ...tronco)], ciuffi = [];
   const cima = [0.18 * Math.sin(H * 0.55 + 0.4), H, 0.12 * Math.sin(H * 0.8 + 2.1)];
   const centro = new THREE.Vector3(0, H + 2.4, 0), F = COL.foglia;
   const aggiungi = (x, y, z, r) => ciuffi.push(ciuffoFrastagliato(x, y, z, r, rnd, 9400 + ciuffi.length * 17, tintaCiuffo(F, rnd), centro, 3.4, lobi));
@@ -2733,24 +2733,30 @@ function massoEsempio2(dettaglio = 4) {
 // prestazioni» (meno triangoli, stesso aspetto); arbusto un po' più leggero e «non tutti rametti che spuntano identici
 // dallo stesso punto a terra come una chioma, fai forme varie e rami vari»; masso con qualche triangolo in più.
 const ESEMPI3 = {
-  // Latifoglia: stessi rami e rametti, niente ciuffo interno (6 su 28), 2 lobi per ciuffo invece di 2–3, 3 ciuffi in cima,
-  // tronco 10 × 12 invece di 12 × 16, rami a 5 lati e 4 tratti, rametti a 3 lati.
-  latifoglia: { sottoRami: 3, lobi: [2, 2], dentro: false, cimaCiuffi: 3, tronco: [10, 12], rami: [5, 4], rametti: 3 },
+  // Latifoglia (quarto giro, utente: «basterebbe fare la forma originaria con la definizione del nuovo»): la forma della
+  // #758 (tutti i 28 ciuffi, anche quelli interni, e 4 in cima) con 1–2 lobi per ciuffo invece di 2–3; tronco 10 × 12
+  // invece di 12 × 16, rami a 5 lati e 4 tratti, rametti a 3 lati. Nella #762 si erano tolti i ciuffi interni: la chioma
+  // si svuotava.
+  latifoglia: { sottoRami: 3, lobi: [1, 2], dentro: true, cimaCiuffi: 4, tronco: [10, 12], rami: [5, 4], rametti: 3 },
   // Arbusti: fusti da punti diversi del suolo, curvi, inclinati in modo diverso, con rami laterali di lunghezza varia.
   arbusti: [
-    { seme: 9601, fusti: 3, base: 0.45, alto: [0.7, 1.1], piega: 0.55, laterali: 2, largo: 0.5 },   // largo e basso
-    { seme: 9602, fusti: 2, base: 0.25, alto: [1.0, 1.5], piega: 0.3, laterali: 2, largo: 0.35 },   // alto e stretto
-    { seme: 9603, fusti: 4, base: 0.6, alto: [0.5, 0.9], piega: 0.8, laterali: 1, largo: 0.55 },    // sbilenco, a ventaglio
+    // Quarto giro (utente: «spesso partono quasi da terra senza tanta altezza di rametti»): fusti più corti, un ciuffo al
+    // piede di ogni fusto e rami laterali che partono bassi; prima alto 0,7–1,1 / 1,0–1,5 / 0,5–0,9 m.
+    { seme: 9601, fusti: 3, base: 0.45, alto: [0.45, 0.75], piega: 0.55, laterali: 2, largo: 0.5, piede: true },   // largo e basso
+    { seme: 9602, fusti: 2, base: 0.25, alto: [0.7, 1.05], piega: 0.3, laterali: 2, largo: 0.35, piede: true },    // più alto e stretto
+    { seme: 9603, fusti: 4, base: 0.6, alto: [0.3, 0.6], piega: 0.8, laterali: 1, largo: 0.55, piede: true },      // sbilenco, a ventaglio
   ],
+  // Varianti del boschetto (quinto giro: «troppo uniforme»): tre alberi di altezza e forma diverse.
+  alberi: [{ seme: 9301, H: 4.2 }, { seme: 9311, H: 5.2 }, { seme: 9321, H: 3.4 }],
   masso: 5,
-  boschetto: { alberi: 60, arbusti: 80, da: 12, a: 70, largo: 70 },
+  boschetto: { alberi: 60, arbusti: 80, da: 12, a: 70, largo: 70, scala: [0.75, 1.3], alto: [0.8, 1.25], altoArbusti: [0.55, 1.6] },
 };
 
 /** Arbusto del terzo giro: `fusti` fusti curvi da punti diversi (entro `base` m), ciascuno con rami laterali vari e
  * ciuffi frastagliati alle punte; ogni forma ha le sue misure. */
-function arbustoEsempio3({ seme, fusti, base, alto, piega, laterali, largo }) {
+function arbustoEsempio3({ seme, fusti, base, alto, piega, laterali, largo, piede = false }) {
   const rnd = casuale(seme), legno = [], ciuffi = [], C = COL.cespuglio, centro = new THREE.Vector3(0, (alto[0] + alto[1]) * 0.3, 0);
-  const ciuffo = (x, y, z, r) => ciuffi.push(ciuffoFrastagliato(x, y, z, r, rnd, seme + ciuffi.length * 13, tintaCiuffo(C, rnd), centro, 1.2, [1, 2]));
+  const ciuffo = (x, y, z, r, lobi = [1, 2]) => ciuffi.push(ciuffoFrastagliato(x, y, z, r, rnd, seme + ciuffi.length * 13, tintaCiuffo(C, rnd), centro, 1.2, lobi));
   for (let f = 0; f < fusti; f++) {
     const a0 = rnd() * 6.283, d0 = base * (0.3 + 0.7 * rnd()), bx = Math.cos(a0) * d0, bz = Math.sin(a0) * d0;
     const h = alto[0] + (alto[1] - alto[0]) * rnd(), ai = a0 + (rnd() - 0.5) * 1.2, inc = piega * (0.5 + rnd());
@@ -2758,12 +2764,21 @@ function arbustoEsempio3({ seme, fusti, base, alto, piega, laterali, largo }) {
     const tx = bx + Math.cos(ai) * inc * h * 0.7, tz = bz + Math.sin(ai) * inc * h * 0.7;
     legno.push(ramoCurvo([[bx, -0.1, bz], [mx, h * 0.5, mz], [tx, h, tz]], 0.035, 0.014, COL.corteccia, 4, 3));
     ciuffo(tx, h + 0.05, tz, 0.24 + rnd() * 0.12);
+    if (piede) {
+      // Quinto giro (utente: «quasi non vedersi i rametti… sembrano solo dei mini alberi»): ciuffi lungo tutto il fusto,
+      // dal suolo in su, scostati a caso, che lo coprono; restano visibili solo pochi tratti di legno.
+      const passi = Math.max(1, Math.round(h / 0.22));
+      for (let k = 0; k < passi; k++) {
+        const t = (k + 0.3 * rnd()) / passi, a = rnd() * 6.283, o = 0.08 + 0.1 * rnd();
+        ciuffo(bx + (tx - bx) * t + Math.cos(a) * o, 0.1 + (h - 0.1) * t, bz + (tz - bz) * t + Math.sin(a) * o, 0.2 + rnd() * 0.1, [1, 1]);
+      }
+    }
     for (let l = 0; l < laterali; l++) {                    // rami laterali a quote e lunghezze diverse
-      const t = 0.35 + 0.4 * rnd(), sx = bx + (tx - bx) * t, sy = h * t, sz = bz + (tz - bz) * t;
+      const t = piede ? 0.1 + 0.35 * rnd() : 0.35 + 0.4 * rnd(), sx = bx + (tx - bx) * t, sy = h * t, sz = bz + (tz - bz) * t;
       const al = ai + (rnd() < 0.5 ? -1 : 1) * (0.8 + rnd() * 1.2), lung = largo * (0.4 + 0.8 * rnd());
-      const ex = sx + Math.cos(al) * lung, ez = sz + Math.sin(al) * lung, ey = sy + lung * (0.2 + 0.6 * rnd());
+      const ex = sx + Math.cos(al) * lung, ez = sz + Math.sin(al) * lung, ey = sy + lung * (piede ? 0.1 + 0.3 * rnd() : 0.2 + 0.6 * rnd());
       legno.push(ramoVerso(sx, sy, sz, ex, ey, ez, 0.018, 0.008, COL.corteccia, 3));
-      ciuffo(ex, ey + 0.03, ez, 0.18 + rnd() * 0.12);
+      ciuffo(ex, ey + 0.03, ez, 0.18 + rnd() * 0.12, piede ? [1, 1] : [1, 2]);
     }
   }
   return { rami: unisci(legno), foglie: unisci(ciuffi) };
@@ -2778,28 +2793,38 @@ function arbustoEsempio3({ seme, fusti, base, alto, piega, laterali, largo }) {
 export function creaBoschettoEsempio(suolo, x, z, direzione, quale) {
   const M = modelliCondivisi(), B = ESEMPI3.boschetto, gruppo = new THREE.Group(); gruppo.name = 'boschetto di prova';
   const fx = Math.sin(direzione), fz = Math.cos(direzione), rx = -Math.cos(direzione), rz = Math.sin(direzione);
-  let pezziAlbero, pezziArbusto;
+  const lambert = () => new THREE.MeshLambertMaterial({ vertexColors: true });
+  // Specie: liste di varianti, ognuna fatta di pezzi [geometria, materiale]. Oggi: le varianti vicine del gioco.
+  let alberi, arbusti;
   if (quale === 'nuovo') {
     const foglie = tramaFoglie(), corteccia = tramaCorteccia(), G = ESEMPI2.grana, T = ESEMPI.trama;
-    const a = latifogliaEsempio2(ESEMPI3.latifoglia), b = arbustoEsempio3(ESEMPI3.arbusti[0]);
-    pezziAlbero = [[a.tronco, materialeTrama(corteccia, ...T.corteccia)], [a.chioma, materialeTrama(foglie, ...G.foglie)]];
-    pezziArbusto = [[b.rami, new THREE.MeshLambertMaterial({ vertexColors: true })], [b.foglie, materialeTrama(foglie, G.foglie[0] * 0.6, G.foglie[1])]];
+    const mt = materialeTrama(corteccia, ...T.corteccia), mf = materialeTrama(foglie, ...G.foglie), mfa = materialeTrama(foglie, G.foglie[0] * 0.6, G.foglie[1]), ml = lambert();
+    alberi = ESEMPI3.alberi.map((v) => { const a = latifogliaEsempio2({ ...ESEMPI3.latifoglia, ...v }); return [[a.tronco, mt], [a.chioma, mf]]; });
+    arbusti = ESEMPI3.arbusti.map((v) => { const b = arbustoEsempio3(v); return [[b.rami, ml], [b.foglie, mfa]]; });
   } else {
-    pezziAlbero = [[M.latifoglia[0].varianti[0], new THREE.MeshLambertMaterial({ vertexColors: true })]];
-    pezziArbusto = [[M.cespuglio[0].varianti[0], new THREE.MeshLambertMaterial({ vertexColors: true })]];
+    const ml = lambert();
+    alberi = M.latifoglia[0].varianti.map((g) => [[g, ml]]);
+    arbusti = M.cespuglio[0].varianti.map((g) => [[g, ml]]);
   }
   const rnd = casuale(777), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), asse = new THREE.Vector3(0, 1, 0);
   let tri = 0, chiamate = 0;
-  for (const [pezzi, n] of [[pezziAlbero, B.alberi], [pezziArbusto, B.arbusti]]) {
-    const mesh = pezzi.map(([geo, mat]) => { const m = new THREE.InstancedMesh(geo, mat, n); m.castShadow = m.receiveShadow = true; gruppo.add(m); return m; });
+  for (const [specie, n, alto] of [[alberi, B.alberi, B.alto], [arbusti, B.arbusti, B.altoArbusti]]) {
+    // Esemplari divisi fra le varianti; ognuno con scala, altezza e rotazione sue (stessi numeri per oggi e nuovo).
+    const per = specie.map(() => []);
     for (let i = 0; i < n; i++) {
       const av = B.da + (B.a - B.da) * rnd(), la = (rnd() - 0.5) * B.largo, px = x + fx * av + rx * la, pz = z + fz * av + rz * la;
-      pos.set(px, suolo.getHeight(px, pz), pz); q.setFromAxisAngle(asse, rnd() * 6.283); const k = 0.85 + 0.3 * rnd(); sc.set(k, k, k);
-      m4.compose(pos, q, sc);
-      for (const m of mesh) m.setMatrixAt(i, m4);
+      const k = B.scala[0] + (B.scala[1] - B.scala[0]) * rnd(), ky = k * (alto[0] + (alto[1] - alto[0]) * rnd()), rot = rnd() * 6.283;
+      per[Math.floor(rnd() * specie.length)].push([px, suolo.getHeight(px, pz), pz, k, ky, rot]);
     }
-    for (const [geo] of pezzi) tri += n * (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
-    chiamate += pezzi.length;
+    specie.forEach((pezzi, v) => {
+      if (!per[v].length) return;
+      for (const [geo, mat] of pezzi) {
+        const m = new THREE.InstancedMesh(geo, mat, per[v].length); m.castShadow = m.receiveShadow = true;
+        per[v].forEach(([px, py, pz, k, ky, rot], i) => { pos.set(px, py, pz); q.setFromAxisAngle(asse, rot); sc.set(k, ky, k); m4.compose(pos, q, sc); m.setMatrixAt(i, m4); });
+        gruppo.add(m); chiamate++;
+        tri += per[v].length * (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
+      }
+    });
   }
   console.log(`boschetto di prova (${quale}): ${B.alberi} alberi e ${B.arbusti} arbusti, ${Math.round(tri)} triangoli, ${chiamate} chiamate`);
   return { gruppo, misure: { triangoli: Math.round(tri), chiamate } };

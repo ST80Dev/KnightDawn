@@ -674,3 +674,21 @@ resta congelata: cambiano solo questi tre.
   mila in piazza (+19 %), 382 da lontano. 295 villaggi: 21 → 23 chiamate, 32,9 mila da lontano (uguale), 42,4 al centro
   (+29 %; il più pesante 29 → 60 mila). I ms vanno misurati con `&prova&punto=borgo` (budget edifici nei borghi 2,5).
 - `&esempi=case` resta: il modello a scatole (kit con `curati: false`) accanto al curato.
+
+**Quarto giro (22/12/2026)**, giudizio dell'utente sulla #762: «Albero, basterebbe fare la forma originaria con la
+definizione del Nuovo»; arbusti «spesso partono quasi da terra senza tanta altezza di rametti»; «Sasso va bene il nuovo»
+(720 triangoli, scelto).
+- latifoglia: la forma della #758 (tutti i 28 ciuffi, anche gli interni, e 4 in cima) con 1–2 lobi per ciuffo invece
+  di 2–3 e tronco e rami più semplici: **3 748** triangoli (oggi 3 524, #758 6 468, #762 3 988 senza i ciuffi interni);
+- arbusti A/B/C: fusti più corti (0,45–0,75 / 0,7–1,05 / 0,3–0,6 m), un ciuffo quasi a terra al piede di ogni fusto,
+  rami laterali che partono bassi, ciuffi bassi a un lobo: 1 228 / 872 / 1 160 triangoli;
+- boschetto nuovo: 323 120 triangoli (oggi 266 480, +21 %), 4 chiamate (oggi 2).
+
+**Quinto giro (22/12/2026)**, sul boschetto della #762: «troppo uniforme» e gli arbusti «devono anche avere altezze
+differenti e quasi non vedersi i rametti, fatto così sembrano solo dei mini alberi».
+- boschetto: tre varianti per specie (alberi con tronco di 4,2 / 5,2 / 3,4 m e semi diversi; gli arbusti A/B/C), scala
+  0,75–1,3 per esemplare e altezza a parte (alberi ×0,8–1,25, arbusti ×0,55–1,6); il boschetto «oggi» usa le varianti
+  vicine del gioco con gli stessi numeri;
+- arbusti: ciuffi lungo tutto il fusto, dal suolo in su, che coprono il legno; rami laterali corti e bassi;
+  1 628 / 1 352 / 1 480 triangoli;
+- boschetto: oggi 260 464 triangoli e 5 chiamate, nuovo 351 828 (+35 %) e 12 chiamate (due pezzi per variante).
