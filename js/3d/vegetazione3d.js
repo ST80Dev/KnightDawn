@@ -1036,6 +1036,30 @@ function creaModelli() {
     { fino: 220, piatto: true, varianti: [colora(blocco, (c) => c.set(COL.roccia[0]).lerp(new THREE.Color(COL.roccia[1]), 0.35))] },
   ];
 
+  // Forme curate (decisione dell'utente, 22/12/2026, dopo gli esempi #755–#764): latifoglie, cespugli e massi nuovi. Quelli
+  // di prima si costruiscono lo stesso più sopra (e si buttano) perché i numeri a caso condivisi avanzino come prima: le
+  // altre specie restano identiche. Stessi livelli e varianti per livello (regola delle varianti); grana solo vicino.
+  const vecchi = [M.latifoglia, M.cespuglio, M.masso];
+  const LF = latifoglieForme(), CF = cespugliForme();
+  M.latifoglia = [
+    // 3 748–4 300 triangoli (prima 3 524), 1 400–1 700 (prima ~1 800), ~200 (prima ~110): docs/GRAFICA_3D.md.
+    { fino: 18, trama: true, varianti: LF.vicino },
+    { fino: 35, varianti: LF.medio },
+    { fino: 200, varianti: LF.lontano },
+    { fino: Infinity, sagoma: SAGOME_LATIFOGLIA },
+  ];
+  M.cespuglio = [
+    { fino: 35, trama: true, varianti: CF.vicino },
+    { fino: 60, varianti: CF.medio },
+    { fino: 160, varianti: CF.lontano },
+  ];
+  M.masso = [
+    { fino: 30, trama: true, varianti: FORME.masso.map((v) => massoForma(v, 5)) },
+    { fino: 90, varianti: FORME.masso.map((v) => massoForma(v, 2)) },
+    { fino: Infinity, varianti: FORME.masso.map((v) => massoForma(v, 0)) },
+  ];
+  for (const livelli of vecchi) for (const L of livelli) for (const g of L.varianti || []) g.dispose();
+
   // Sorgenti dell'atlante delle sagome (nell'ordine di SAGOME): i modelli vicini, uno per specie.
   M.sorgentiSagome = [M.latifoglia[0].varianti[0], M.latifoglia[0].varianti[1], M.conifera[0].varianti[0],
     M.pino[0].varianti[0], M.riva[0].varianti[0], M.secco[0].varianti[0],
@@ -1981,7 +2005,8 @@ export function* creaVegetazioneAPezzi(pos, terrain = null, renderer = null, bud
       // Alberi: taglie da `misureAlbero` (altezza molto varia, larghezza che cresce più in fretta: vedi TAGLIE);
       // arbusti e rocce come prima.
       const mA = albero ? misureAlbero(v) : null;
-      const alto = eretta ? 0.9 + 0.2 * v : roccia ? 0.55 + 0.7 * v : (albero ? mA.alto : 0.85 + 0.3 * v4);
+      // Cespugli: altezze molto diverse fra un esemplare e l'altro (utente, 22/12/2026: «altezze differenti»).
+      const alto = eretta ? 0.9 + 0.2 * v : roccia ? 0.55 + 0.7 * v : (albero ? mA.alto : nome === 'cespuglio' ? 0.55 + 1.05 * v4 : 0.85 + 0.3 * v4);
       const largo = eretta ? 0.8 + 0.4 * v3 : roccia ? 0.7 + 0.8 * v3 : albero ? mA.largo : 0.8 + 0.45 * v3;
       sc.set(s * largo, s * alto, s * (roccia ? 0.7 + 0.7 * v2 : albero ? mA.spessore : largo * (0.9 + 0.2 * v2)));
       if (muro) {                              // muretti: diritti, lungo il confine, solo un po' più alti o bassi
@@ -2026,8 +2051,9 @@ export function* creaVegetazioneAPezzi(pos, terrain = null, renderer = null, bud
         const geo = L.varianti[vi];
         // Il livello più lontano, se finisce a una distanza, fa crescere l'oggetto prima di quella distanza
         const fine = li === livelli.length - 1 && Number.isFinite(L.fino) ? L.fino : null;
+        const base = L.trama ? materialeGrana() : new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: !!L.piatto });
         const m = new THREE.InstancedMesh(geo,
-          conContatto(conVisuale(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: !!L.piatto }), uniVis, 'pieno', geo, fine),
+          conContatto(conVisuale(base, uniVis, 'pieno', geo, fine),
             uniSuoloBlocco, nome, geo), t.n);
         m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(t.n * 3), 3);
@@ -2447,16 +2473,45 @@ export function passaggiVietati(o) {
   return out;
 }
 
-// ─── Esempi di confronto (`&esempi=vegetazione`) ─────────────────────────
+// ─── Forme curate: latifoglie, cespugli e massi (dal 22/12/2026) ─────────
 //
-// Richiesta dell'utente (22/12/2026, via cardine): alberi, sassi e arbusti «troppo semplici come volumi». Solo esempi,
-// niente estensione al mondo: una latifoglia, un arbusto e un masso rifatti più curati, accanto ai modelli di oggi,
-// davanti al cavaliere. Tutto da codice (regola 6): sagome mosse da un rumore 3D, normali ammorbidite (chioma e
-// arbusto illuminati come un volume unico), occlusione dipinta nei colori per vertice e una grana disegnata in canvas
-// (foglie, corteccia, pietra) applicata a proiezione triplanare nel materiale. Senza il parametro non si costruisce nulla.
+// Scelte dall'utente fra gli esempi `&esempi=` (#755, #758, #762, #764; docs/GRAFICA_3D.md, «Esempi di vegetazione più
+// curata»): chioma a ciuffi separati e frastagliati su rami e rametti visibili, con vuoti fra un ciuffo e l'altro; colore
+// per ciuffo, più scuro dentro e sotto; cespugli con fusti da punti diversi del suolo e ciuffi che coprono il legno; massi
+// sfaccettati con fratture smussate e licheni. Ogni forma si costruisce da uno «scheletro» (rami, ciuffi, tinte) fatto una
+// volta con i numeri a caso, poi a più livelli di dettaglio dagli stessi punti: la stessa pianta a ogni distanza. Grana
+// disegnata in canvas e proiettata in modo triplanare solo al livello vicino (FORME.trama), scelta per vertice
+// dall'attributo `trama` (0 nessuna, 1 foglie, 2 corteccia, 3 pietra). I vuoti sono di geometria: niente alpha-test.
 
-const ESEMPI = { avanti: 26, posti: [-19, -12, -5, 0.5, 3.2, 5.9, 8.6, 11.3, 14.5, 17.5, 20.5],
-  trama: { foglie: [1.3, 0.9], corteccia: [0.7, 0.85], pietra: [1.1, 0.8] } };   // m per ripetizione, forza
+const FORME = {
+  latifoglia: {
+    // Tre varianti come prima quercia, faggio e castagno (stesse sagome lontane): fusto, colori, seme.
+    varianti: [
+      { seme: 9301, H: 4.2, foglia: COL.foglia, corteccia: COL.corteccia },
+      { seme: 9311, H: 5.2, foglia: COL.fogliaFaggio, corteccia: COL.cortecciaChiara },
+      { seme: 9321, H: 3.4, foglia: COL.foglia, corteccia: COL.corteccia },
+    ],
+    // Livelli: lobi per ciuffo e loro suddivisione (1 = 80 triangoli, 0 = 20), tronco (lati, anelli), rami (lati, tratti),
+    // rametti (lati; 0 = niente). `lontano`: una massa per ramo, fusto a 4 lati.
+    vicino: { lobi: [1, 2], det: 1, tronco: [10, 12], rami: [5, 4], rametti: 3 },
+    medio: { lobi: [2, 2], det: 0, tronco: [6, 6], rami: [4, 3], rametti: 3 },
+  },
+  // Cespugli: tre forme (largo e basso, più alto e stretto, sbilenco a ventaglio).
+  cespuglio: [
+    { seme: 9601, fusti: 3, base: 0.45, alto: [0.45, 0.75], piega: 0.55, laterali: 2, largo: 0.5 },
+    { seme: 9602, fusti: 2, base: 0.25, alto: [0.7, 1.05], piega: 0.3, laterali: 2, largo: 0.35 },
+    { seme: 9603, fusti: 4, base: 0.6, alto: [0.3, 0.6], piega: 0.8, laterali: 1, largo: 0.55 },
+  ],
+  // Massi: tre forme (seme, proporzioni) a dettaglio 5 (720 triangoli), 2 (180) e 0 (20).
+  masso: [
+    { seme: 9003, s: [1.35, 0.78, 1.0] },
+    { seme: 9013, s: [1.55, 0.6, 1.15] },
+    { seme: 9023, s: [1.05, 0.95, 0.9] },
+  ],
+  lobo: { punte: 0.42, sotto: 0.55 },
+  // Grana: [m per ripetizione, forza] per foglie, corteccia e pietra.
+  trama: [[1.6, 0.35], [0.7, 0.6], [1.4, 0.3]],
+};
 
 /** Rumore 3D a ottave, circa −1…1. */
 function rumoreOttave(x, y, z, seme, ottave = 3) {
@@ -2466,8 +2521,8 @@ function rumoreOttave(x, y, z, seme, ottave = 3) {
 }
 
 /** Normali di una geometria non indicizzata: media delle facce sui vertici coincidenti, mescolata con la faccia
- * (`liscio` 0 = sfaccettato, 1 = liscio) e con la direzione da `centro` (`volume`: luce di un volume unico). */
-function normaliEsempio(geo, liscio, centro = null, volume = 0, scala = [1, 1, 1]) {
+ * (`liscio` 0 = sfaccettato, 1 = liscio) e con la direzione da `centro` (`volume`). */
+function normaliForma(geo, liscio, centro = null, volume = 0) {
   geo.computeVertexNormals();
   const p = geo.attributes.position, nf = geo.attributes.normal, somma = new Map(), chiave = (i) =>
     `${Math.round(p.getX(i) * 1e4)},${Math.round(p.getY(i) * 1e4)},${Math.round(p.getZ(i) * 1e4)}`;
@@ -2479,7 +2534,7 @@ function normaliEsempio(geo, liscio, centro = null, volume = 0, scala = [1, 1, 1
   for (let i = 0; i < p.count; i++) {
     a.set(nf.getX(i), nf.getY(i), nf.getZ(i)).multiplyScalar(1 - liscio).addScaledVector(somma.get(chiave(i)).clone().normalize(), liscio).normalize();
     if (centro && volume > 0) {
-      b.set((p.getX(i) - centro.x) / scala[0], (p.getY(i) - centro.y) / scala[1], (p.getZ(i) - centro.z) / scala[2]).normalize();
+      b.set(p.getX(i) - centro.x, p.getY(i) - centro.y, p.getZ(i) - centro.z).normalize();
       a.multiplyScalar(1 - volume).addScaledVector(b, volume).normalize();
     }
     nf.setXYZ(i, a.x, a.y, a.z);
@@ -2487,7 +2542,226 @@ function normaliEsempio(geo, liscio, centro = null, volume = 0, scala = [1, 1, 1
   return geo;
 }
 
-/** Texture disegnata in canvas, ripetibile (si disegna anche oltre i bordi), valori lineari (media ~0,5). */
+function mergeNonIndicizzate(parti) {
+  const n = parti.reduce((s, g) => s + g.attributes.position.count, 0), pos = new Float32Array(n * 3);
+  let o = 0;
+  for (const g0 of parti) { const g = g0.index ? g0.toNonIndexed() : g0; pos.set(g.attributes.position.array, o); o += g.attributes.position.count * 3; g0.dispose(); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  return geo;
+}
+
+/** Unisce gruppi di parti con la loro grana: [[parti, trama], ...] → geometria con posizione, normale, colore, trama. */
+function unisciConTrama(gruppi) {
+  const geos = [], tr = [];
+  for (const [parti, t] of gruppi) {
+    if (!parti.length) continue;
+    const g = unisci(parti); geos.push(g); tr.push([g.attributes.position.count, t]);
+  }
+  const geo = unisci(geos), trama = new Float32Array(geo.attributes.position.count);
+  let o = 0;
+  for (const [n, t] of tr) { trama.fill(t, o, o + n); o += n; }
+  geo.setAttribute('trama', new THREE.BufferAttribute(trama, 1));
+  return geo;
+}
+
+/** Ciuffo frastagliato: `lobi` lobi spigolosi (icosaedri con punte dal rumore) attorno a un punto; numeri suoi (`c.seme`),
+ * così è lo stesso ciuffo a ogni livello. `dentro` (0–1): quanto è all'interno della chioma (più scuro). */
+function ciuffoForma(c, lobi, det, dentro) {
+  const L = FORME.lobo, rnd = casuale(c.seme), parti = [], n = lobi[0] + Math.floor(rnd() * (lobi[1] - lobi[0] + 1)), r = c.r;
+  for (let k = 0; k < n; k++) {
+    const rr = r * (0.55 + 0.35 * rnd()) * (n === 1 ? 1.25 : 1), ox = n === 1 ? 0 : (rnd() - 0.5) * r * 1.1;
+    const oy = n === 1 ? 0 : (rnd() - 0.3) * r * 0.6, oz = n === 1 ? 0 : (rnd() - 0.5) * r * 1.1;
+    const geo = new THREE.IcosahedronGeometry(rr, det), p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), wx = c.x + ox + x, wy = c.y + oy + y, wz = c.z + oz + z;
+      const punta = 1 + L.punte * (rumore3(wx * 3.7, wy * 3.7, wz * 3.7, c.seme) - 0.5) * 2;
+      p.setXYZ(i, c.x + ox + x * punta, c.y + oy + y * punta * (y < 0 ? L.sotto : 1), c.z + oz + z * punta);
+    }
+    parti.push(geo);
+  }
+  const geo = mergeNonIndicizzate(parti);
+  normaliForma(geo, 0.25, new THREE.Vector3(c.x, c.y, c.z), 0.35);
+  const p = geo.attributes.position, col = new Float32Array(p.count * 3), t = new THREE.Color();
+  let faccia = 1;
+  for (let i = 0; i < p.count; i++) {
+    if (i % 3 === 0) faccia = 0.88 + 0.24 * rnd();
+    const su = Math.min(1, Math.max(0, (p.getY(i) - c.y) / r * 0.6 + 0.55));
+    t.copy(c.tinta[0]).lerp(c.tinta[1], su).multiplyScalar(faccia * (1 - 0.45 * dentro));
+    col[i * 3] = t.r; col[i * 3 + 1] = t.g; col[i * 3 + 2] = t.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return geo;
+}
+/** Tinta di un ciuffo: i due verdi della specie spostati in luce e calore. */
+function tintaCiuffo(colori, rnd) {
+  const l = 0.8 + 0.4 * rnd(), caldo = (rnd() - 0.5) * 0.16;
+  return colori.map((h) => { const c = new THREE.Color(h).multiplyScalar(l); c.r *= 1 + caldo; c.b *= 1 - caldo; return c; });
+}
+/** Massa lontana: un ottaedro mosso (8 triangoli, come i ciuffi lontani di prima) con il colore medio dei ciuffi. */
+function massaLontana(x, y, z, r, tinta, seme) {
+  const g = new THREE.OctahedronGeometry(r, 0), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const k = 1 + 0.25 * (rumore3(p.getX(i) * 2 + x, p.getY(i) * 2 + y, p.getZ(i) * 2 + z, seme) - 0.5) * 2;
+    p.setXYZ(i, x + p.getX(i) * k, y + p.getY(i) * k * (p.getY(i) < 0 ? 0.7 : 1), z + p.getZ(i) * k);
+  }
+  normaliForma(g, 0.3, new THREE.Vector3(x, y, z), 0.5);
+  return colora(g, (c, px, py) => c.copy(tinta[0]).lerp(tinta[1], Math.min(1, Math.max(0, (py - y) / r * 0.6 + 0.55))));
+}
+
+/** Tronco: curvo, piede e costole nella stessa maglia. */
+function troncoForma(H, lati, segY, colore) {
+  const geo = new THREE.CylinderGeometry(1, 1, 1, lati, segY, true); geo.translate(0, 0.5, 0);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const t = p.getY(i), a = Math.atan2(p.getZ(i), p.getX(i)), y = -0.4 + t * (H + 0.4);
+    let r = 0.23 * (1 - 0.5 * Math.max(0, y) / H);
+    r *= 1 + 0.7 * Math.exp(-Math.max(0, y) * 1.9) * (0.45 + 0.55 * Math.pow(Math.max(0, Math.cos(5 * a + 0.7)), 3));
+    r *= 1 + 0.08 * rumoreOttave(Math.cos(a) * 1.6, y * 1.4, Math.sin(a) * 1.6, 21, 2);
+    p.setXYZ(i, 0.18 * Math.sin(y * 0.55 + 0.4) + Math.cos(a) * r, y, 0.12 * Math.sin(y * 0.8 + 2.1) + Math.sin(a) * r);
+  }
+  geo.computeVertexNormals();
+  const cor = new THREE.Color(colore);
+  return colora(geo, (c, x, y) => c.copy(cor).multiplyScalar(0.62 + 0.38 * Math.min(1, Math.max(0, (y + 0.2) / 2.2))));
+}
+
+/** Scheletro di una latifoglia: rami principali curvi, rametti con un ciuffo in cima, un ciuffo interno per ramo, ciuffi in
+ * cima al fusto. Ciuffi: { x, y, z, r, tinta, seme, gruppo, dentro }. */
+function scheletroLatifoglia({ seme, H, foglia }) {
+  const rnd = casuale(seme), cima = [0.18 * Math.sin(H * 0.55 + 0.4), H, 0.12 * Math.sin(H * 0.8 + 2.1)];
+  const centro = new THREE.Vector3(0, H + 2.4, 0), rami = [], rametti = [], ciuffi = [];
+  const aggiungi = (x, y, z, r, gruppo) => {
+    const d = Math.max(0, 1 - Math.hypot(x - centro.x, (y - centro.y) * 1.3, z - centro.z) / 3.4);
+    ciuffi.push({ x, y, z, r, tinta: tintaCiuffo(foglia, rnd), seme: seme * 31 + ciuffi.length * 17, gruppo, dentro: d });
+  };
+  for (let k = 0; k < 6; k++) {
+    const an = k * 1.05 + rnd() * 0.5, y0 = 3.0 + k * 0.3 * (H / 4.2), L = 1.7 + rnd() * 1.1;
+    const x1 = Math.cos(an) * L, z1 = Math.sin(an) * L, y1 = y0 + 1.3 + rnd() * 1.3;
+    rami.push([[cima[0] * 0.8, y0, cima[2] * 0.8], [x1 * 0.45, y0 + 0.8, z1 * 0.45], [x1, y1, z1]]);
+    for (let j = 0; j < 3; j++) {
+      const a2 = an + (j - 1) * 0.9 + (rnd() - 0.5) * 0.4, l2 = 0.7 + rnd() * 0.7;
+      const x2 = x1 + Math.cos(a2) * l2, z2 = z1 + Math.sin(a2) * l2, y2 = y1 + 0.2 + rnd() * 0.8;
+      rametti.push([x1, y1, z1, x2, y2, z2]);
+      aggiungi(x2, y2 + 0.15, z2, 0.62 + rnd() * 0.3, k);
+    }
+    aggiungi(x1 * 0.7, y1 - 0.1, z1 * 0.7, 0.55 + rnd() * 0.25, k);
+  }
+  rami.push([[cima[0], H - 0.2, cima[2]], [cima[0] * 0.6, H + 1.3, 0.1], [0.2, H + 2.8, -0.1]]);
+  for (let j = 0; j < 4; j++) { const a = j * 1.6 + rnd(); aggiungi(0.2 + Math.cos(a) * 0.8, H + 3.0 + rnd() * 0.7, -0.1 + Math.sin(a) * 0.8, 0.6 + rnd() * 0.25, 6); }
+  return { H, cima, rami, rametti, ciuffi };
+}
+
+/** Masse lontane: una per gruppo di ciuffi, al loro centro, grande quanto il gruppo, con la tinta media. */
+function masseDaCiuffi(ciuffi, seme, scala = 1) {
+  const gruppi = new Map();
+  for (const c of ciuffi) { const g = gruppi.get(c.gruppo) ?? gruppi.set(c.gruppo, []).get(c.gruppo); g.push(c); }
+  const parti = [];
+  for (const [k, L] of gruppi) {
+    let x = 0, y = 0, z = 0; for (const c of L) { x += c.x; y += c.y; z += c.z; } x /= L.length; y /= L.length; z /= L.length;
+    let r = 0; for (const c of L) r = Math.max(r, Math.hypot(c.x - x, c.y - y, c.z - z) + c.r * 0.8);
+    const t0 = new THREE.Color(0, 0, 0), t1 = new THREE.Color(0, 0, 0); for (const c of L) { t0.add(c.tinta[0]); t1.add(c.tinta[1]); }
+    t0.multiplyScalar(1 / L.length); t1.multiplyScalar(1 / L.length);
+    parti.push(massaLontana(x, y, z, r * scala, [t0, t1], seme + k * 7));
+  }
+  return parti;
+}
+
+/** Latifoglia: tre livelli (vicino, medio, lontano) dallo stesso scheletro. */
+function latifoglieForme() {
+  const F = FORME.latifoglia, out = { vicino: [], medio: [], lontano: [] };
+  for (const v of F.varianti) {
+    const S = scheletroLatifoglia(v);
+    for (const liv of ['vicino', 'medio']) {
+      const P = F[liv], legno = [troncoForma(S.H, ...P.tronco, v.corteccia)];
+      for (const pts of S.rami) legno.push(ramoCurvo(pts, 0.1, 0.035, v.corteccia, ...P.rami));
+      if (P.rametti) for (const [x1, y1, z1, x2, y2, z2] of S.rametti) legno.push(ramoVerso(x1, y1, z1, x2, y2, z2, 0.035, 0.015, v.corteccia, P.rametti));
+      out[liv].push(unisciConTrama([[legno, 2], [S.ciuffi.map((c) => ciuffoForma(c, P.lobi, P.det, c.dentro)), 1]]));
+    }
+    // Lontano: fusto a 4 lati fin dentro la chioma e una massa per ramo (7), stessa altezza e larghezza.
+    out.lontano.push(unisciConTrama([[[fusto(0.22, 0.05, S.H + 1.6, 4, v.corteccia)], 2], [masseDaCiuffi(S.ciuffi, v.seme), 1]]));
+  }
+  return out;
+}
+
+/** Scheletro di un cespuglio: fusti curvi da punti diversi del suolo, ciuffi lungo tutto il fusto (lo coprono), rami
+ * laterali corti e bassi con un ciuffo in punta. */
+function scheletroCespuglio({ seme, fusti, base, alto, piega, laterali, largo }) {
+  const rnd = casuale(seme), legno = [], ciuffi = [], C = COL.cespuglio;
+  const ciuffo = (x, y, z, r, lobi, gruppo) => ciuffi.push({ x, y, z, r, lobi, tinta: tintaCiuffo(C, rnd), seme: seme * 29 + ciuffi.length * 13, gruppo, dentro: 0 });
+  for (let f = 0; f < fusti; f++) {
+    const a0 = rnd() * 6.283, d0 = base * (0.3 + 0.7 * rnd()), bx = Math.cos(a0) * d0, bz = Math.sin(a0) * d0;
+    const h = alto[0] + (alto[1] - alto[0]) * rnd(), ai = a0 + (rnd() - 0.5) * 1.2, inc = piega * (0.5 + rnd());
+    const mx = bx + Math.cos(ai) * inc * h * 0.35, mz = bz + Math.sin(ai) * inc * h * 0.35;
+    const tx = bx + Math.cos(ai) * inc * h * 0.7, tz = bz + Math.sin(ai) * inc * h * 0.7;
+    legno.push({ curva: [[bx, -0.1, bz], [mx, h * 0.5, mz], [tx, h, tz]] });
+    ciuffo(tx, h + 0.05, tz, 0.24 + rnd() * 0.12, [1, 2], f);
+    const passi = Math.max(1, Math.round(h / 0.22));
+    for (let k = 0; k < passi; k++) {
+      const t = (k + 0.3 * rnd()) / passi, a = rnd() * 6.283, o = 0.08 + 0.1 * rnd();
+      ciuffo(bx + (tx - bx) * t + Math.cos(a) * o, 0.1 + (h - 0.1) * t, bz + (tz - bz) * t + Math.sin(a) * o, 0.2 + rnd() * 0.1, [1, 1], f);
+      ciuffi[ciuffi.length - 1].fusto = true;
+    }
+    for (let l = 0; l < laterali; l++) {
+      const t = 0.1 + 0.35 * rnd(), sx = bx + (tx - bx) * t, sy = h * t, sz = bz + (tz - bz) * t;
+      const al = ai + (rnd() < 0.5 ? -1 : 1) * (0.8 + rnd() * 1.2), lung = largo * (0.4 + 0.8 * rnd());
+      const ex = sx + Math.cos(al) * lung, ez = sz + Math.sin(al) * lung, ey = sy + lung * (0.1 + 0.3 * rnd());
+      legno.push({ retta: [sx, sy, sz, ex, ey, ez] });
+      ciuffo(ex, ey + 0.03, ez, 0.18 + rnd() * 0.12, [1, 1], f);
+    }
+  }
+  return { legno, ciuffi };
+}
+
+/** Cespugli: vicino (ciuffi pieni, legno), medio (ciuffi a 20 triangoli, legno), lontano (masse per fusto). */
+function cespugliForme() {
+  const out = { vicino: [], medio: [], lontano: [] };
+  FORME.cespuglio.forEach((v, i) => {
+    const S = scheletroCespuglio(v), C = COL.corteccia;
+    const legno = (lati) => S.legno.map((l) => (l.curva ? ramoCurvo(l.curva, 0.035, 0.014, C, lati, 3) : ramoVerso(...l.retta, 0.018, 0.008, C, 3)));
+    out.vicino.push(unisciConTrama([[legno(4), 0], [S.ciuffi.map((c) => ciuffoForma(c, c.lobi, 1, 0)), 1]]));
+    // Medio: un ciuffo del fusto su due (un po' più grandi), punte e laterali tutti.
+    const medi = S.ciuffi.filter((c, k) => !c.fusto || k % 2 === 0).map((c) => (c.fusto ? { ...c, r: c.r * 1.25 } : c));
+    out.medio.push(unisciConTrama([[legno(3), 0], [medi.map((c) => ciuffoForma(c, [1, 1], 0, 0)), 1]]));
+    out.lontano.push(unisciConTrama([[masseDaCiuffi(S.ciuffi, v.seme, 0.9), 1]]));
+  });
+  return out;
+}
+
+/** Masso sfaccettato: sfera suddivisa (`dettaglio`) mossa dal rumore, sei fratture piane con spigolo smussato, base nel
+ * terreno; colore per faccia a grandi campiture, licheni a macchie sulle facce in alto. */
+function massoForma({ seme, s }, dettaglio) {
+  const rnd = casuale(seme), geo = new THREE.IcosahedronGeometry(1, dettaglio), p = geo.attributes.position, d = new THREE.Vector3();
+  const piani = Array.from({ length: 6 }, (_, k) => {
+    const a = rnd() * 6.283, e = k < 2 ? 0.9 + rnd() * 0.5 : rnd() * 0.6;
+    return { n: new THREE.Vector3(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)), o: 0.62 + rnd() * 0.18 };
+  });
+  for (let i = 0; i < p.count; i++) {
+    d.set(p.getX(i), p.getY(i), p.getZ(i)).normalize();
+    const r = 1 + 0.2 * rumoreOttave(d.x * 1.2, d.y * 1.2, d.z * 1.2, seme + 31, 2) + 0.05 * rumoreOttave(d.x * 4.5, d.y * 4.5, d.z * 4.5, seme + 33, 2);
+    const v = d.clone().multiplyScalar(r);
+    for (const P of piani) {
+      const q = v.dot(P.n) - P.o;
+      if (q > -0.08) { const e = q > 0.08 ? q : (q + 0.08) ** 2 / 0.32; v.addScaledVector(P.n, -e * 0.92); }
+    }
+    v.set(v.x * s[0], v.y * s[1], v.z * s[2]);
+    if (v.y < -0.35) v.y = -0.35 - (-0.35 - v.y) * 0.25;
+    p.setXYZ(i, v.x, v.y + 0.25, v.z);
+  }
+  normaliForma(geo, 0.3);
+  const nf = geo.attributes.normal, col = new Float32Array(p.count * 3), c = new THREE.Color();
+  const base = new THREE.Color(COL.roccia[0]).lerp(new THREE.Color(COL.roccia[1]), 0.55), lich = new THREE.Color('#9d9c6c');
+  for (let i = 0; i < p.count; i += 3) {
+    const x = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, y = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, z = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3;
+    c.copy(base).multiplyScalar(0.88 + 0.22 * rumoreOttave(x * 0.7, y * 0.7, z * 0.7, seme + 51, 2));
+    if (nf.getY(i) > 0.5 && rumoreOttave(x * 1.1, y * 1.1, z * 1.1, seme + 53, 2) > 0.2) c.lerp(lich, 0.55);
+    if (y < 0.05) c.multiplyScalar(0.8);
+    for (let j = 0; j < 3; j++) { col[(i + j) * 3] = c.r; col[(i + j) * 3 + 1] = c.g; col[(i + j) * 3 + 2] = c.b; }
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setAttribute('trama', new THREE.BufferAttribute(new Float32Array(p.count).fill(3), 1));
+  return geo;
+}
+
+// Grane in canvas: una texture con le tre grane nei tre canali (R foglie, G corteccia, B pietra), valori lineari ~0,5.
 function tramaCanvas(lato, seme, disegna) {
   const c = document.createElement('canvas'); c.width = c.height = lato;
   const g = c.getContext('2d'), rnd = casuale(seme);
@@ -2550,333 +2824,45 @@ function tramaPietra() {
 }
 
 /** Lambert con colori per vertice e una grana a proiezione triplanare (coordinate dell'oggetto, `metri` per ripetizione). */
-function materialeTrama(texture, metri, forza, opz = {}) {
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, ...opz });
+let _grane = null;
+function graneForme() {
+  if (_grane) return _grane;
+  const sorgenti = [tramaFoglie(), tramaCorteccia(), tramaPietra()].map((t) => t.image), L = 256;
+  const c = document.createElement('canvas'); c.width = c.height = L;
+  const g = c.getContext('2d'), out = g.createImageData(L, L);
+  const dati = sorgenti.map((im) => im.getContext('2d').getImageData(0, 0, L, L).data);
+  for (let i = 0; i < L * L; i++) for (let k = 0; k < 3; k++) {
+    const d = dati[k];
+    out.data[i * 4 + k] = d ? Math.round((d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3) : 128;
+  }
+  for (let i = 0; i < L * L; i++) out.data[i * 4 + 3] = 255;
+  g.putImageData(out, 0, 0);
+  _grane = new THREE.CanvasTexture(c);
+  _grane.wrapS = _grane.wrapT = THREE.RepeatWrapping; _grane.colorSpace = THREE.NoColorSpace; _grane.anisotropy = 4;
+  _grane.userData.condivisa = true;
+  return _grane;
+}
+/** Lambert con colori per vertice e la grana dell'attributo `trama` (proiezione triplanare in coordinate dell'oggetto). */
+function materialeGrana(opz = {}) {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, ...opz }), T = FORME.trama;
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.trama = { value: texture }; sh.uniforms.scalaTrama = { value: 1 / metri }; sh.uniforms.forzaTrama = { value: forza };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPosT;\nvarying vec3 vNorT;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPosT = position; vNorT = normal;');
+    sh.uniforms.grane = { value: graneForme() };
+    sh.uniforms.graneScala = { value: new THREE.Vector3(1 / T[0][0], 1 / T[1][0], 1 / T[2][0]) };
+    sh.uniforms.graneForza = { value: new THREE.Vector3(T[0][1], T[1][1], T[2][1]) };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float trama;\nvarying float vGrana;\nvarying vec3 vPosG;\nvarying vec3 vNorG;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGrana = trama; vPosG = position; vNorG = normal;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vPosT;\nvarying vec3 vNorT;\nuniform sampler2D trama;\nuniform float scalaTrama;\nuniform float forzaTrama;')
+      .replace('#include <common>', '#include <common>\nvarying float vGrana;\nvarying vec3 vPosG;\nvarying vec3 vNorG;\nuniform sampler2D grane;\nuniform vec3 graneScala;\nuniform vec3 graneForza;')
       .replace('#include <color_fragment>', `#include <color_fragment>
-      {
-        vec3 w = pow(abs(normalize(vNorT)), vec3(4.0)); w /= (w.x + w.y + w.z);
-        vec3 q = vPosT * scalaTrama;
-        vec3 t = texture2D(trama, q.zy).rgb * w.x + texture2D(trama, q.xz).rgb * w.y + texture2D(trama, q.xy).rgb * w.z;
-        diffuseColor.rgb *= mix(vec3(1.0), t * 2.0, forzaTrama);
+      if (vGrana > 0.5) {
+        vec3 sel = vec3(step(abs(vGrana - 1.0), 0.5), step(abs(vGrana - 2.0), 0.5), step(abs(vGrana - 3.0), 0.5));
+        vec3 w = pow(abs(normalize(vNorG)), vec3(4.0)); w /= (w.x + w.y + w.z);
+        vec3 q = vPosG * dot(graneScala, sel);
+        vec3 t = texture2D(grane, q.zy).rgb * w.x + texture2D(grane, q.xz).rgb * w.y + texture2D(grane, q.xy).rgb * w.z;
+        diffuseColor.rgb *= mix(1.0, dot(t, sel) * 2.0, dot(graneForza, sel));
       }`);
   };
+  mat.customProgramCacheKey = () => 'kd-grana-1';
   return mat;
-}
-
-function mergeNonIndicizzate(parti) {
-  const n = parti.reduce((s, g) => s + g.attributes.position.count, 0), pos = new Float32Array(n * 3);
-  let o = 0;
-  for (const g0 of parti) { const g = g0.index ? g0.toNonIndexed() : g0; pos.set(g.attributes.position.array, o); o += g.attributes.position.count * 3; g0.dispose(); }
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  return geo;
-}
-
-/** Masso d'esempio: sfera suddivisa mossa da rumore, fratture piane con spigoli smussati, base nel terreno. */
-function massoEsempio(dettaglio = 6) {
-  const rnd = casuale(9003), geo = new THREE.IcosahedronGeometry(1, dettaglio), p = geo.attributes.position, d = new THREE.Vector3();
-  const piani = Array.from({ length: 6 }, (_, k) => {
-    const a = rnd() * 6.283, e = k < 2 ? 0.9 + rnd() * 0.5 : rnd() * 0.6;   // due tagli quasi in alto, gli altri sui lati
-    return { n: new THREE.Vector3(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)), o: 0.62 + rnd() * 0.18 };
-  });
-  for (let i = 0; i < p.count; i++) {
-    d.set(p.getX(i), p.getY(i), p.getZ(i)).normalize();
-    const r = 1 + 0.2 * rumoreOttave(d.x * 1.2, d.y * 1.2, d.z * 1.2, 31, 2) + 0.05 * rumoreOttave(d.x * 4.5, d.y * 4.5, d.z * 4.5, 33, 2);
-    const v = d.clone().multiplyScalar(r);
-    for (const P of piani) {                                // taglio con un ginocchio morbido: spigolo smussato
-      const s = v.dot(P.n) - P.o;
-      if (s > -0.08) { const e = s > 0.08 ? s : (s + 0.08) ** 2 / 0.32; v.addScaledVector(P.n, -e * 0.92); }
-    }
-    v.set(v.x * 1.35, v.y * 0.78, v.z);
-    v.y += 0.18 * Math.sin(v.x * 1.1 + 0.3) * 0.3;
-    if (v.y < -0.35) v.y = -0.35 - (-0.35 - v.y) * 0.25;   // base sotto il suolo
-    p.setXYZ(i, v.x, v.y + 0.25, v.z);
-  }
-  normaliEsempio(geo, 0.7);
-  const nf = geo.attributes.normal, col = new Float32Array(p.count * 3), c = new THREE.Color(), base = new THREE.Color(COL.roccia[0]).lerp(new THREE.Color(COL.roccia[1]), 0.55);
-  const lich = new THREE.Color('#a7a46a'), lich2 = new THREE.Color('#c9c3a4'), umido = new THREE.Color('#3f4238');
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), ny = nf.getY(i);
-    const tono = rumoreOttave(x * 0.9, y * 0.9, z * 0.9, 41, 2);
-    c.copy(base).multiplyScalar(0.9 + 0.2 * tono).lerp(new THREE.Color('#9a8f80'), Math.max(0, tono) * 0.35);   // vene calde
-    const conc = 1 - Math.hypot(x / 1.35, (y - 0.25) / 0.78, z);                 // dentro il volume medio: incavi
-    c.multiplyScalar(0.8 + 0.2 * Math.min(1, Math.max(0, 1 + conc * 3)));
-    const l = rumoreOttave(x * 1.8, y * 1.8, z * 1.8, 43, 3);
-    if (ny > 0.35 && l > 0.12) c.lerp(l > 0.35 ? lich2 : lich, Math.min(1, (l - 0.12) * 3) * Math.min(1, (ny - 0.35) * 2.5));
-    if (y < 0.05) c.lerp(umido, Math.min(0.6, (0.05 - y) * 1.6));
-    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  return geo;
-}
-
-// ── Secondo giro (22/12/2026, giudizio dell'utente sulla #755): «masso e arbusto anche fin troppo realistici»; per albero
-// e arbusto il problema è la «forma piena senza frastagliature, troppi arrotondamenti e pochi buchi di vegetazione». Ora
-// la chioma è fatta di ciuffi separati (ognuno di 2–3 lobi spigolosi) in cima a rametti, con vuoti fra l'uno e l'altro
-// da cui si vedono cielo e rami; colore diverso per ciuffo, più scuro dentro e sotto; grana leggera. I vuoti sono di
-// geometria, non di trasparenza: niente alpha-test (che costerebbe di più: spegne il rifiuto anticipato dei pixel).
-
-const ESEMPI2 = { lobo: { dettaglio: 1, punte: 0.42, sotto: 0.55 }, grana: { foglie: [1.6, 0.35], pietra: [1.4, 0.3] } };
-
-/** Ciuffo frastagliato: 2–3 lobi spigolosi (icosaedri poco suddivisi con punte dal rumore), colore suo. */
-function ciuffoFrastagliato(cx, cy, cz, r, rnd, seme, tinta, centroChioma, raggioChioma, lobi = [2, 3]) {
-  const L = ESEMPI2.lobo, parti = [], n = lobi[0] + Math.floor(rnd() * (lobi[1] - lobi[0] + 1));
-  for (let k = 0; k < n; k++) {
-    const rr = r * (0.55 + 0.35 * rnd()), ox = (rnd() - 0.5) * r * 1.1, oy = (rnd() - 0.3) * r * 0.6, oz = (rnd() - 0.5) * r * 1.1;
-    const geo = new THREE.IcosahedronGeometry(rr, L.dettaglio), p = geo.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), wx = cx + ox + x, wy = cy + oy + y, wz = cz + oz + z;
-      const punta = 1 + L.punte * (rumore3(wx * 3.7, wy * 3.7, wz * 3.7, seme) - 0.5) * 2;   // punte e rientranze
-      const sy = y < 0 ? L.sotto : 1;                                                        // sotto più piatto
-      p.setXYZ(i, cx + ox + x * punta, cy + oy + y * punta * sy, cz + oz + z * punta);
-    }
-    parti.push(geo);
-  }
-  const geo = mergeNonIndicizzate(parti);
-  normaliEsempio(geo, 0.25, new THREE.Vector3(cx, cy, cz), 0.35, [1, 1, 1]);
-  // Colore: tinta del ciuffo, più scuro sotto e verso il centro della chioma (luce/ombra interna), un tono per faccia.
-  const p = geo.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color();
-  const dentro = centroChioma ? Math.max(0, 1 - Math.hypot(cx - centroChioma.x, (cy - centroChioma.y) * 1.3, cz - centroChioma.z) / raggioChioma) : 0;
-  let faccia = 1;
-  for (let i = 0; i < p.count; i++) {
-    if (i % 3 === 0) faccia = 0.88 + 0.24 * rnd();
-    const su = Math.min(1, Math.max(0, (p.getY(i) - cy) / r * 0.6 + 0.55));
-    c.copy(tinta[0]).lerp(tinta[1], su).multiplyScalar(faccia * (1 - 0.45 * dentro));
-    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  return geo;
-}
-/** Tinta di un ciuffo: i due verdi della specie spostati in luce e calore, diversi da ciuffo a ciuffo. */
-function tintaCiuffo(colori, rnd) {
-  const l = 0.8 + 0.4 * rnd(), caldo = (rnd() - 0.5) * 0.16;
-  return colori.map((h) => { const c = new THREE.Color(h).multiplyScalar(l); c.r *= 1 + caldo; c.b *= 1 - caldo; return c; });
-}
-
-/** Tronco d'esempio (come la #755): curvo, piede e costole nella stessa maglia. */
-function troncoEsempio(H, lati = 12, segY = 16) {
-  const geo = new THREE.CylinderGeometry(1, 1, 1, lati, segY, true); geo.translate(0, 0.5, 0);
-  const p = geo.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const t = p.getY(i), a = Math.atan2(p.getZ(i), p.getX(i)), y = -0.4 + t * (H + 0.4);
-    let r = 0.23 * (1 - 0.5 * Math.max(0, y) / H);
-    r *= 1 + 0.7 * Math.exp(-Math.max(0, y) * 1.9) * (0.45 + 0.55 * Math.pow(Math.max(0, Math.cos(5 * a + 0.7)), 3));
-    r *= 1 + 0.08 * rumoreOttave(Math.cos(a) * 1.6, y * 1.4, Math.sin(a) * 1.6, 21, 2);
-    p.setXYZ(i, 0.18 * Math.sin(y * 0.55 + 0.4) + Math.cos(a) * r, y, 0.12 * Math.sin(y * 0.8 + 2.1) + Math.sin(a) * r);
-  }
-  geo.computeVertexNormals();
-  const cor = new THREE.Color(COL.corteccia);
-  return colora(geo, (c, x, y) => c.copy(cor).multiplyScalar(0.62 + 0.38 * Math.min(1, Math.max(0, (y + 0.2) / 2.2))));
-}
-
-/** Latifoglia, secondo giro: rami principali e secondari visibili, ciuffi separati con vuoti in mezzo. */
-function latifogliaEsempio2({ sottoRami = 3, lobi = [2, 3], dentro = true, cimaCiuffi = 4, tronco = [12, 16], rami = [6, 5], rametti = 4, seme = 9301, H = 4.2 } = {}) {
-  const rnd = casuale(seme), legno = [troncoEsempio(H, ...tronco)], ciuffi = [];
-  const cima = [0.18 * Math.sin(H * 0.55 + 0.4), H, 0.12 * Math.sin(H * 0.8 + 2.1)];
-  const centro = new THREE.Vector3(0, H + 2.4, 0), F = COL.foglia;
-  const aggiungi = (x, y, z, r) => ciuffi.push(ciuffoFrastagliato(x, y, z, r, rnd, 9400 + ciuffi.length * 17, tintaCiuffo(F, rnd), centro, 3.4, lobi));
-  for (let k = 0; k < 6; k++) {
-    const an = k * 1.05 + rnd() * 0.5, y0 = 3.0 + k * 0.3, L = 1.7 + rnd() * 1.1;
-    const x1 = Math.cos(an) * L, z1 = Math.sin(an) * L, y1 = y0 + 1.3 + rnd() * 1.3;
-    legno.push(ramoCurvo([[cima[0] * 0.8, y0, cima[2] * 0.8], [x1 * 0.45, y0 + 0.8, z1 * 0.45], [x1, y1, z1]], 0.1, 0.035, COL.corteccia, ...rami));
-    for (let j = 0; j < sottoRami; j++) {                         // rametti dalla punta del ramo, un ciuffo in cima a ognuno
-      const a2 = an + (j - (sottoRami - 1) / 2) * (sottoRami > 2 ? 0.9 : 1.2) + (rnd() - 0.5) * 0.4, l2 = 0.7 + rnd() * 0.7;
-      const x2 = x1 + Math.cos(a2) * l2, z2 = z1 + Math.sin(a2) * l2, y2 = y1 + 0.2 + rnd() * 0.8;
-      legno.push(ramoVerso(x1, y1, z1, x2, y2, z2, 0.035, 0.015, COL.corteccia, rametti));
-      aggiungi(x2, y2 + 0.15, z2, 0.62 + rnd() * 0.3);
-    }
-    if (dentro) aggiungi(x1 * 0.7, y1 - 0.1, z1 * 0.7, 0.55 + rnd() * 0.25);   // uno più dentro, più scuro
-  }
-  legno.push(ramoCurvo([[cima[0], H - 0.2, cima[2]], [cima[0] * 0.6, H + 1.3, 0.1], [0.2, H + 2.8, -0.1]], 0.11, 0.04, COL.corteccia, ...rami));
-  for (let j = 0; j < cimaCiuffi; j++) { const a = j * 1.6 + rnd(); aggiungi(0.2 + Math.cos(a) * 0.8, H + 3.0 + rnd() * 0.7, -0.1 + Math.sin(a) * 0.8, 0.6 + rnd() * 0.25); }
-  return { tronco: unisci(legno), chioma: unisci(ciuffi) };
-}
-
-/** Arbusto, secondo giro: rametti dal suolo, ciuffi piccoli separati, rami che si vedono fra un ciuffo e l'altro. */
-function arbustoEsempio2() {
-  const rnd = casuale(9302), rami = [], ciuffi = [], C = COL.cespuglio, centro = new THREE.Vector3(0, 0.5, 0);
-  for (let k = 0; k < 9; k++) {
-    const an = k * 0.72 + rnd() * 0.5, d = 0.25 + rnd() * 0.6, y = 0.35 + rnd() * 0.65;
-    const x = Math.cos(an) * d, z = Math.sin(an) * d;
-    rami.push(ramoVerso(Math.cos(an) * 0.05, -0.1, Math.sin(an) * 0.05, x, y, z, 0.03, 0.012, COL.corteccia, 4));
-    ciuffi.push(ciuffoFrastagliato(x, y + 0.08, z, 0.26 + rnd() * 0.12, rnd, 9500 + k * 13, tintaCiuffo(C, rnd), centro, 1.1));
-  }
-  return { rami: unisci(rami), foglie: unisci(ciuffi) };
-}
-
-/** Masso, secondo giro: la forma della #755 più semplice (meno facce, più sfaccettato), colori meno dettagliati. */
-function massoEsempio2(dettaglio = 4) {
-  const g = massoEsempio(dettaglio), p = g.attributes.position;   // dettaglio 4: 500 triangoli (#758), 5: 720
-  // Stessa forma, ma sfaccettata come le rocce del gioco: normali per faccia con poco ammorbidimento.
-  normaliEsempio(g, 0.3);
-  const col = g.attributes.color, c = new THREE.Color(), base = new THREE.Color(COL.roccia[0]).lerp(new THREE.Color(COL.roccia[1]), 0.55);
-  const lich = new THREE.Color('#9d9c6c');
-  for (let i = 0; i < p.count; i += 3) {                   // un colore per faccia: grandi campiture, licheni a macchie
-    const x = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, y = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, z = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3;
-    const t = rumoreOttave(x * 0.7, y * 0.7, z * 0.7, 51, 2);
-    c.copy(base).multiplyScalar(0.88 + 0.22 * t);
-    const ny = g.attributes.normal.getY(i);
-    if (ny > 0.5 && rumoreOttave(x * 1.1, y * 1.1, z * 1.1, 53, 2) > 0.2) c.lerp(lich, 0.55);
-    if (y < 0.05) c.multiplyScalar(0.8);
-    for (let j = 0; j < 3; j++) col.setXYZ(i + j, c.r, c.g, c.b);
-  }
-  col.needsUpdate = true;
-  return g;
-}
-
-// ── Terzo giro (22/12/2026), giudizio dell'utente sulla #758: albero «così sarebbe perfetto ma calano drasticamente le
-// prestazioni» (meno triangoli, stesso aspetto); arbusto un po' più leggero e «non tutti rametti che spuntano identici
-// dallo stesso punto a terra come una chioma, fai forme varie e rami vari»; masso con qualche triangolo in più.
-const ESEMPI3 = {
-  // Latifoglia (quarto giro, utente: «basterebbe fare la forma originaria con la definizione del nuovo»): la forma della
-  // #758 (tutti i 28 ciuffi, anche quelli interni, e 4 in cima) con 1–2 lobi per ciuffo invece di 2–3; tronco 10 × 12
-  // invece di 12 × 16, rami a 5 lati e 4 tratti, rametti a 3 lati. Nella #762 si erano tolti i ciuffi interni: la chioma
-  // si svuotava.
-  latifoglia: { sottoRami: 3, lobi: [1, 2], dentro: true, cimaCiuffi: 4, tronco: [10, 12], rami: [5, 4], rametti: 3 },
-  // Arbusti: fusti da punti diversi del suolo, curvi, inclinati in modo diverso, con rami laterali di lunghezza varia.
-  arbusti: [
-    // Quarto giro (utente: «spesso partono quasi da terra senza tanta altezza di rametti»): fusti più corti, un ciuffo al
-    // piede di ogni fusto e rami laterali che partono bassi; prima alto 0,7–1,1 / 1,0–1,5 / 0,5–0,9 m.
-    { seme: 9601, fusti: 3, base: 0.45, alto: [0.45, 0.75], piega: 0.55, laterali: 2, largo: 0.5, piede: true },   // largo e basso
-    { seme: 9602, fusti: 2, base: 0.25, alto: [0.7, 1.05], piega: 0.3, laterali: 2, largo: 0.35, piede: true },    // più alto e stretto
-    { seme: 9603, fusti: 4, base: 0.6, alto: [0.3, 0.6], piega: 0.8, laterali: 1, largo: 0.55, piede: true },      // sbilenco, a ventaglio
-  ],
-  // Varianti del boschetto (quinto giro: «troppo uniforme»): tre alberi di altezza e forma diverse.
-  alberi: [{ seme: 9301, H: 4.2 }, { seme: 9311, H: 5.2 }, { seme: 9321, H: 3.4 }],
-  masso: 5,
-  boschetto: { alberi: 60, arbusti: 80, da: 12, a: 70, largo: 70, scala: [0.75, 1.3], alto: [0.8, 1.25], altoArbusti: [0.55, 1.6] },
-};
-
-/** Arbusto del terzo giro: `fusti` fusti curvi da punti diversi (entro `base` m), ciascuno con rami laterali vari e
- * ciuffi frastagliati alle punte; ogni forma ha le sue misure. */
-function arbustoEsempio3({ seme, fusti, base, alto, piega, laterali, largo, piede = false }) {
-  const rnd = casuale(seme), legno = [], ciuffi = [], C = COL.cespuglio, centro = new THREE.Vector3(0, (alto[0] + alto[1]) * 0.3, 0);
-  const ciuffo = (x, y, z, r, lobi = [1, 2]) => ciuffi.push(ciuffoFrastagliato(x, y, z, r, rnd, seme + ciuffi.length * 13, tintaCiuffo(C, rnd), centro, 1.2, lobi));
-  for (let f = 0; f < fusti; f++) {
-    const a0 = rnd() * 6.283, d0 = base * (0.3 + 0.7 * rnd()), bx = Math.cos(a0) * d0, bz = Math.sin(a0) * d0;
-    const h = alto[0] + (alto[1] - alto[0]) * rnd(), ai = a0 + (rnd() - 0.5) * 1.2, inc = piega * (0.5 + rnd());
-    const mx = bx + Math.cos(ai) * inc * h * 0.35, mz = bz + Math.sin(ai) * inc * h * 0.35;
-    const tx = bx + Math.cos(ai) * inc * h * 0.7, tz = bz + Math.sin(ai) * inc * h * 0.7;
-    legno.push(ramoCurvo([[bx, -0.1, bz], [mx, h * 0.5, mz], [tx, h, tz]], 0.035, 0.014, COL.corteccia, 4, 3));
-    ciuffo(tx, h + 0.05, tz, 0.24 + rnd() * 0.12);
-    if (piede) {
-      // Quinto giro (utente: «quasi non vedersi i rametti… sembrano solo dei mini alberi»): ciuffi lungo tutto il fusto,
-      // dal suolo in su, scostati a caso, che lo coprono; restano visibili solo pochi tratti di legno.
-      const passi = Math.max(1, Math.round(h / 0.22));
-      for (let k = 0; k < passi; k++) {
-        const t = (k + 0.3 * rnd()) / passi, a = rnd() * 6.283, o = 0.08 + 0.1 * rnd();
-        ciuffo(bx + (tx - bx) * t + Math.cos(a) * o, 0.1 + (h - 0.1) * t, bz + (tz - bz) * t + Math.sin(a) * o, 0.2 + rnd() * 0.1, [1, 1]);
-      }
-    }
-    for (let l = 0; l < laterali; l++) {                    // rami laterali a quote e lunghezze diverse
-      const t = piede ? 0.1 + 0.35 * rnd() : 0.35 + 0.4 * rnd(), sx = bx + (tx - bx) * t, sy = h * t, sz = bz + (tz - bz) * t;
-      const al = ai + (rnd() < 0.5 ? -1 : 1) * (0.8 + rnd() * 1.2), lung = largo * (0.4 + 0.8 * rnd());
-      const ex = sx + Math.cos(al) * lung, ez = sz + Math.sin(al) * lung, ey = sy + lung * (piede ? 0.1 + 0.3 * rnd() : 0.2 + 0.6 * rnd());
-      legno.push(ramoVerso(sx, sy, sz, ex, ey, ez, 0.018, 0.008, COL.corteccia, 3));
-      ciuffo(ex, ey + 0.03, ez, 0.18 + rnd() * 0.12, piede ? [1, 1] : [1, 2]);
-    }
-  }
-  return { rami: unisci(legno), foglie: unisci(ciuffi) };
-}
-
-/**
- * Boschetto di prova (`&esempi=boschetto-oggi` o `&esempi=boschetto-nuovo`): molti esemplari dello stesso modello, tutti
- * al livello vicino e istanziati come nel gioco (una chiamata per pezzo), davanti al cavaliere. Serve a confrontare con F3
- * i ms della scheda video fra i modelli di oggi e quelli nuovi nello stesso punto; è più pesante del gioco, dove il
- * livello vicino vale solo entro 18 m (alberi) e 35 m (arbusti).
- */
-export function creaBoschettoEsempio(suolo, x, z, direzione, quale) {
-  const M = modelliCondivisi(), B = ESEMPI3.boschetto, gruppo = new THREE.Group(); gruppo.name = 'boschetto di prova';
-  const fx = Math.sin(direzione), fz = Math.cos(direzione), rx = -Math.cos(direzione), rz = Math.sin(direzione);
-  const lambert = () => new THREE.MeshLambertMaterial({ vertexColors: true });
-  // Specie: liste di varianti, ognuna fatta di pezzi [geometria, materiale]. Oggi: le varianti vicine del gioco.
-  let alberi, arbusti;
-  if (quale === 'nuovo') {
-    const foglie = tramaFoglie(), corteccia = tramaCorteccia(), G = ESEMPI2.grana, T = ESEMPI.trama;
-    const mt = materialeTrama(corteccia, ...T.corteccia), mf = materialeTrama(foglie, ...G.foglie), mfa = materialeTrama(foglie, G.foglie[0] * 0.6, G.foglie[1]), ml = lambert();
-    alberi = ESEMPI3.alberi.map((v) => { const a = latifogliaEsempio2({ ...ESEMPI3.latifoglia, ...v }); return [[a.tronco, mt], [a.chioma, mf]]; });
-    arbusti = ESEMPI3.arbusti.map((v) => { const b = arbustoEsempio3(v); return [[b.rami, ml], [b.foglie, mfa]]; });
-  } else {
-    const ml = lambert();
-    alberi = M.latifoglia[0].varianti.map((g) => [[g, ml]]);
-    arbusti = M.cespuglio[0].varianti.map((g) => [[g, ml]]);
-  }
-  const rnd = casuale(777), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), asse = new THREE.Vector3(0, 1, 0);
-  let tri = 0, chiamate = 0;
-  for (const [specie, n, alto] of [[alberi, B.alberi, B.alto], [arbusti, B.arbusti, B.altoArbusti]]) {
-    // Esemplari divisi fra le varianti; ognuno con scala, altezza e rotazione sue (stessi numeri per oggi e nuovo).
-    const per = specie.map(() => []);
-    for (let i = 0; i < n; i++) {
-      const av = B.da + (B.a - B.da) * rnd(), la = (rnd() - 0.5) * B.largo, px = x + fx * av + rx * la, pz = z + fz * av + rz * la;
-      const k = B.scala[0] + (B.scala[1] - B.scala[0]) * rnd(), ky = k * (alto[0] + (alto[1] - alto[0]) * rnd()), rot = rnd() * 6.283;
-      per[Math.floor(rnd() * specie.length)].push([px, suolo.getHeight(px, pz), pz, k, ky, rot]);
-    }
-    specie.forEach((pezzi, v) => {
-      if (!per[v].length) return;
-      for (const [geo, mat] of pezzi) {
-        const m = new THREE.InstancedMesh(geo, mat, per[v].length); m.castShadow = m.receiveShadow = true;
-        per[v].forEach(([px, py, pz, k, ky, rot], i) => { pos.set(px, py, pz); q.setFromAxisAngle(asse, rot); sc.set(k, ky, k); m4.compose(pos, q, sc); m.setMatrixAt(i, m4); });
-        gruppo.add(m); chiamate++;
-        tri += per[v].length * (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
-      }
-    });
-  }
-  console.log(`boschetto di prova (${quale}): ${B.alberi} alberi e ${B.arbusti} arbusti, ${Math.round(tri)} triangoli, ${chiamate} chiamate`);
-  return { gruppo, misure: { triangoli: Math.round(tri), chiamate } };
-}
-
-/** Cartellino sopra l'oggetto («oggi» / «nuovo»). */
-function cartellino(testo) {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
-  const g = c.getContext('2d'); g.fillStyle = 'rgba(30,22,14,0.75)'; g.fillRect(0, 0, 256, 64);
-  g.fillStyle = '#f2e6c8'; g.font = 'bold 34px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(testo, 128, 33);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false })); s.scale.set(2.4, 0.6, 1);
-  return s;
-}
-
-/**
- * Esempi di confronto davanti al cavaliere: per albero, arbusto e masso il modello di oggi (vicino) e quello nuovo,
- * affiancati. `x, z, direzione`: posizione e direzione del cavaliere (0 = +Z). Restituisce il gruppo e le misure
- * (triangoli e chiamate per oggetto) e le scrive nella console.
- */
-export function creaEsempiVegetazione(suolo, x, z, direzione) {
-  const M = modelliCondivisi(), gruppo = new THREE.Group(); gruppo.name = 'esempi vegetazione';
-  const fx = Math.sin(direzione), fz = Math.cos(direzione), rx = -Math.cos(direzione), rz = Math.sin(direzione);
-  const lambert = (piatto) => new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: !!piatto });
-  const T = ESEMPI.trama, foglie = tramaFoglie(), corteccia = tramaCorteccia(), pietra = tramaPietra();
-  const albero2 = latifogliaEsempio2(), arbusto2 = arbustoEsempio2(), masso2 = massoEsempio2(), G = ESEMPI2.grana;
-  const albero3 = latifogliaEsempio2(ESEMPI3.latifoglia), arbusti3 = ESEMPI3.arbusti.map(arbustoEsempio3), masso3 = massoEsempio2(ESEMPI3.masso);
-  const oggetti = [
-    { nome: 'latifoglia oggi', parti: [[M.latifoglia[0].varianti[0], lambert(false)]] },
-    { nome: 'latifoglia #758', parti: [[albero2.tronco, materialeTrama(corteccia, ...T.corteccia)], [albero2.chioma, materialeTrama(foglie, ...G.foglie)]] },
-    { nome: 'latifoglia nuova', parti: [[albero3.tronco, materialeTrama(corteccia, ...T.corteccia)], [albero3.chioma, materialeTrama(foglie, ...G.foglie)]] },
-    { nome: 'arbusto oggi', parti: [[M.cespuglio[0].varianti[0], lambert(false)]] },
-    { nome: 'arbusto #758', parti: [[arbusto2.rami, lambert(false)], [arbusto2.foglie, materialeTrama(foglie, G.foglie[0] * 0.6, G.foglie[1])]] },
-    ...arbusti3.map((a, k) => ({ nome: `arbusto nuovo ${'ABC'[k]}`, parti: [[a.rami, lambert(false)], [a.foglie, materialeTrama(foglie, G.foglie[0] * 0.6, G.foglie[1])]] })),
-    { nome: 'masso oggi', parti: [[M.masso[0].varianti[0], lambert(true)]] },
-    { nome: 'masso #758', parti: [[masso2, materialeTrama(pietra, ...G.pietra)]] },
-    { nome: 'masso nuovo', parti: [[masso3, materialeTrama(pietra, ...G.pietra)]] },
-  ];
-  const misure = [];
-  oggetti.forEach((o, k) => {
-    const lat = ESEMPI.posti[k], px = x + fx * ESEMPI.avanti + rx * lat, pz = z + fz * ESEMPI.avanti + rz * lat;
-    const g = new THREE.Group(); g.position.set(px, suolo.getHeight(px, pz), pz); g.rotation.y = direzione + Math.PI;
-    let tri = 0, alto = 0;
-    for (const [geo, mat] of o.parti) {
-      const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; g.add(m);
-      tri += (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
-      geo.computeBoundingBox(); alto = Math.max(alto, geo.boundingBox.max.y);
-    }
-    const s = cartellino(o.nome); s.position.set(0, alto + 0.8, 0); g.add(s);
-    gruppo.add(g);
-    misure.push({ oggetto: o.nome, triangoli: Math.round(tri), chiamate: o.parti.length });
-  });
-  console.table(misure);
-  return { gruppo, misure };
 }
