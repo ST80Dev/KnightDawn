@@ -5447,6 +5447,35 @@ Generazione delle strade 66 → 70 s per seme (Node). Restano doppioni dove il r
 44019,70311: due strade a 178 m per 2,7 km, una più alta dell'altra sul pendio). verifica_vie: 13 viaggi senza via per
 le strade su 51 (main 11 su 50), nessun errore. `VERSIONE_GENERATORE` +strade-doppie-1 (vale per i mondi nuovi; il
 pareggio degli incroci anche per i salvati).
+
+## Sentieri percorribili e doppie tolte (22/12/2026) — fatto, misurato, da provare
+
+Segnalazione dell'utente (seme 570549, 44019,70311, dopo #751): «ci sono punti in cui ancora i sentieri si sviluppano così e
+non riesco a proseguire» (nastro che sale, si spezza, gradini e pezzi isolati sul pendio); decisione: «toglila del tutto la
+strada parallela». Diagnosi: la quota del sentiero coincideva col terreno vero, ma il terreno **disegnato** (maglia da 7,8
+m, celle fini solo col pendio di traverso oltre 30°) se ne scostava fino a 2,6 m fra le gambe ravvicinate dei tornanti; il
+nastro resta a ±0,15 m dal terreno disegnato e il cavallo cammina su quello (lungo il sentiero fino a 43°, oltre i 28° del
+cavallo in sella). In scena.js (vale anche per i mondi salvati):
+- `celleFini`: celle fini anche dove la maglia grossa sulla mezzeria si scosta dalla strada più di `MAGLIA_FINE.strada`
+  (0,2 m); poi, dove gli angoli veri cambiano le celle grosse accanto, si rifiniscono anche quelle (`giri` 3).
+- Ripiano anche sulla maglia fine: i vertici fini entro carreggiata + banchina + ¾ di cella fine dall'asse prendono la quota
+  della strada (come spianaSottoStrade sulla grossa), se non si spostano più di 5 m.
+In strade.js:
+- `pendenzeStrade` (`PENDENZE.massima` 24°): picchi isolati del tracciato fine (pochi per mondo) ammorbiditi; gira anche sui
+  mondi salvati (stradeScena, se `strade.info.pendenze` manca).
+- `togliDoppie` (`DOPPIE`): dopo la fusione larga, le coppie affiancate entro 300 m per almeno 700 m senza raccordo: si
+  toglie il ramo intero della secondaria se i suoi capi restano collegati per un giro di al più 1,6× (strade da carro, solo
+  su strade da carro) o 3× (mulattiere e sentieri) + 1 km e nessun'altra strada vi si innesta a metà. Il ramo resta in
+  lista con `tolto` (cartelli e Carta lo saltano), i suoi passi escono dagli archi (viaggio). Solo mondi nuovi.
+Misure (Node, 30 semi, i 12 blocchi più ripidi di sentieri e mulattiere per seme, ~1.400 km; terreno disegnato con
+`acqua.altezza` come terrain.getHeight), main → ramo: tratti di 2 m oltre 28° sentieri 181 → 4, mulattiere 526 → 13;
+punti col nastro staccato dalla quota della strada oltre 0,3 m sentieri 4.945 → 141, mulattiere 7.325 → 254, altre 1.016 →
+143; celle fini 35.206 → 62.566 (+78 %, nei blocchi più ripidi), generaScena 276 → 247 ms per blocco (rumore). Quelli
+rimasti: curve strette a uncino dove già il terreno vero salta di 2–3 m in 3 m (celle fini da 2 m: −20 %, triangoli
+×1,8, non vale). Rami tolti: 40 su 30 semi (156,5 km); seme 570549: 5 (29,2 km), fra cui il sentiero del punto 4.
+Mondo salvato (780205 generato con main, Scena del ramo): oltre 28° 1 → 0, staccati 94 → 11. verifica_vie: 15 viaggi
+senza via per le strade su 49 (main 13 su 51), nessun errore; verifica_mondi ok.
+`VERSIONE_GENERATORE` +doppie-tolte-1.
 ## Poderi (18/12/2026) — fatto, misurato, da provare
 
 Via libera dell'utente (via cardine): case sparse vere, salvate con il mondo, 2–4 per km², solo per i mondi nuovi.

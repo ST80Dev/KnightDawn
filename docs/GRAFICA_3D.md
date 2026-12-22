@@ -562,6 +562,24 @@ nel colore del blocco (per vertice, al caricamento, poi nel colore cotto: nessun
   a 0,45), fondi 0,74, creste 0,97. Headless main → ramo: chiamate 93 → 93, programmi 58 → 58, nessun errore.
 - Si somma all'esposizione di mezzogiorno (PRESTAZIONI) e alla prospettiva aerea (ACQUE).
 
+## Esempi di vegetazione più curata (`&esempi=vegetazione`) — 22/12/2026, da giudicare dall'utente
+
+Richiesta dell'utente (via cardine): alberi, sassi e arbusti «troppo semplici come volumi»; modelli esterni esclusi.
+Solo esempi, il gioco normale non cambia: con `&esempi=vegetazione` davanti al cavaliere compaiono, affiancati, la
+latifoglia, l'arbusto e il masso di oggi e tre rifatti (`creaEsempiVegetazione` in `vegetazione3d.js`):
+- **latifoglia**: tronco curvo con piede e costole nella stessa maglia, rami curvi, chioma di 10 ammassi mossi da un
+  rumore 3D comune (si fondono in un volume solo), normali ammorbidite verso il centro della chioma, interno e parte
+  bassa più scuri (occlusione dipinta), grana di foglie;
+- **arbusto**: 7 ammassi sullo stesso principio, su rametti che escono dal suolo;
+- **masso**: sfera suddivisa (980 triangoli) mossa dal rumore, sei fratture piane con spigolo smussato, licheni sulle
+  facce in alto, umido alla base, grana di pietra con crepe.
+Grane disegnate in canvas (foglie, corteccia, pietra) e proiettate in modo triplanare nel materiale (3 letture per pixel).
+Misure (oggetto vicino): latifoglia 3 524 → 4 208 triangoli, 1 → 2 chiamate; arbusto 688 → 1 308, 1 → 2; masso
+320 → 980, 1 → 1. Stima se esteso (bosco di latifoglie, seme 570549: 11 latifoglie entro 18 m, 39 entro 35 m, 19
+cespugli entro 35 m): +8–25 mila triangoli e +3 chiamate per livello rifatto; il costo vero è nei pixel (la grana
+triplanare legge 3 volte la texture sulle chiome vicine, che coprono molto schermo): [Ipotesi] +0,3–0,8 ms nel bosco
+su scheda integrata, da misurare con il percorso di prova prima di estendere.
+
 ## Esempi curati: pozzo, bancarella, fienile (`&esempi=case`, `creaEsempiCase` in `edifici3d.js`) — 22/12/2026, solo esempi
 
 Richiesta dell'utente via cardine: gli oggetti decorativi «troppo semplici come volumi». Solo esempi di confronto, non
