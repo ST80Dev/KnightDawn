@@ -599,3 +599,14 @@ curato a destra (si attraversano: niente collisioni).
   materiali nuovi) o 0 se la grana entra nei materiali del kit. Costo stimato [Ipotesi] +0,1–0,3 ms in piazza, fino a
   ~0,5 nel borgo più pieno, contro il budget edifici di 2,5 ms; da misurare con `&prova&punto=borgo` e da limitare
   con il dettaglio solo da vicino (LOD a ~40 m, come deciso il 13/12/2026).
+
+**Secondo giro (22/12/2026)**, giudizio dell'utente sulla #755: «il masso e l'arbusto anche fin troppo realistici,
+basterebbe un po' di meno»; per albero e arbusto il difetto è la «forma piena senza frastagliature, troppi
+arrotondamenti e pochi buchi di vegetazione». Accanto a «oggi» e «#755» ora c'è «nuova»:
+- chioma e arbusto a **ciuffi separati** (2–3 lobi spigolosi con punte dal rumore) in cima a rametti, con vuoti da cui
+  si vedono cielo e rami; normali poco ammorbidite; colore diverso per ciuffo, più scuro dentro e sotto; grana leggera;
+- masso con la forma della #755 ma 500 triangoli, sfaccettato come le rocce del gioco, colore per faccia, grana leggera.
+I vuoti sono di geometria, non di trasparenza (niente alpha-test, che spegne il rifiuto anticipato dei pixel e nel bosco
+moltiplicherebbe il lavoro per pixel).
+Misure: latifoglia 3 524 (oggi) / 4 208 (#755) / **6 468**, chiamate 1 / 2 / 2; arbusto 688 / 1 308 / **1 832**,
+1 / 2 / 2; masso 320 / 980 / **500**, 1 / 1 / 1.
