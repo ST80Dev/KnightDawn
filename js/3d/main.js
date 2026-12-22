@@ -18,7 +18,7 @@ import { createCavallo } from './cavallo3d.js';
 import { createFollowCamera } from './camera.js';
 import { createCastle } from './castle3d.js';
 import { createRoccaAPezzi, creaStendardi, vessilliStrada, impostaOmbraPietre } from './rocca3d.js';
-import { creaCaseCampagna, quotaFinestre, creaFuocoCampo, FUOCO_CAMPO, creaEsempiCase } from './edifici3d.js';
+import { creaCaseCampagna, quotaFinestre, creaFuocoCampo, FUOCO_CAMPO, creaEsempiCase, vistaCurati } from './edifici3d.js';
 import { createBorgoAPezzi } from './borgo3d.js';
 import { createDettagliAPezzi, liberaVegetazione, createPoderiAPezzi } from './campagna3d.js';
 import { createVillaggioAPezzi, createMonasteroAPezzi, createEremoAPezzi, createMulinoAPezzi, createSosteAPezzi, TIPI_SOSTA, pianoDelSito } from './villaggio3d.js';
@@ -8560,6 +8560,7 @@ function frame(now) {
     castle?.aggiornaLuci(now / 1000, 1 - _luceGiorno);
     {
       const quota = quotaFinestre(oraDellaLuce());
+      if (knight) vistaCurati(knight.stato.x, knight.stato.z);   // pozzi, banchi e fienili curati da vicino (edifici3d.js)
       for (const r of rocche) r.aggiornaLuci(now / 1000, 1 - _luceGiorno, quota);
       campagna?.aggiornaLuci(now / 1000, 1 - _luceGiorno, quota);
       for (const r of villaggi) r.aggiornaLuci(now / 1000, 1 - _luceGiorno, quota);
