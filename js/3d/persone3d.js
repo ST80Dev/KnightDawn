@@ -164,6 +164,66 @@ function capigliatura(R, SEG = 14, ANELLI = 5) {
   return g;
 }
 
+/**
+ * Guscio di lino sul capo (cuffia, velo): come la capigliatura, con il bordo inferiore dato da bordo(cz, sx) in raggi
+ * (cz = coseno verso il davanti, sx = seno verso sinistra): alto sulla fronte, il viso resta scoperto.
+ */
+function copricapo(R, bordo, SEG = 14, ANELLI = 4) {
+  const pos = [], idx = [];
+  for (let i = 0; i <= SEG; i++) {
+    const th = (i / SEG) * Math.PI * 2, sx = Math.sin(th), cz = Math.cos(th);
+    const fiMax = Math.acos(Math.min(0.9, Math.max(-0.75, bordo(cz, sx))));
+    for (let j = 0; j <= ANELLI; j++) {
+      const fi = (j / ANELLI) * fiMax, sj = Math.sin(fi), cj = Math.cos(fi);
+      const k = cj < 0 ? 1 - 0.3 * -cj : 1;                 // sotto l'equatore aderisce verso nuca e mascella
+      pos.push(R * sj * sx * k * 1.02, R * cj * 1.02, R * sj * cz * k * 1.07);
+    }
+  }
+  for (let i = 0; i < SEG; i++) for (let j = 0; j < ANELLI; j++) {
+    const a = i * (ANELLI + 1) + j, b = a + (ANELLI + 1);
+    idx.push(a, a + 1, b + 1, a, b + 1, b);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g.toNonIndexed();
+}
+/**
+ * Drappo del velo: tronco di cono aperto davanti (metà `apertura` rad dal davanti), da (r0, y0) dietro la testa a
+ * (r1, y1) sulle spalle; due facce (fuori e dentro), così da davanti non si vede attraverso.
+ */
+function drappo(r0, r1, y0, y1, apertura, SEG = 8) {
+  const pos = [];
+  const punto = (t, alto) => {
+    const th = apertura + t * (Math.PI * 2 - 2 * apertura), r = alto ? r0 : r1;
+    return [r * Math.sin(th), alto ? y0 : y1, r * Math.cos(th) - (alto ? 0.012 : 0.03)];
+  };
+  for (let i = 0; i < SEG; i++) {
+    const a = punto(i / SEG, true), b = punto((i + 1) / SEG, true), c = punto(i / SEG, false), d = punto((i + 1) / SEG, false);
+    pos.push(...a, ...c, ...b, ...b, ...c, ...d);              // fuori
+    pos.push(...a, ...b, ...c, ...b, ...d, ...c);              // dentro
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  // la faccia di dentro guarda dentro: normali verso l'asse (computeVertexNormals già lo fa, vertici non condivisi)
+  return g;
+}
+
+// Presa della zappa in spalla (braccio destro): angolo della spalla e piega del gomito usati anche dallo shader.
+const PRESA = { spalla: -0.12, gomito: -2.25 };
+/** Dove sta la mano destra nella presa (posa di riposo del braccio, poi gomito e spalla come lo shader). */
+function manoInPresa() {
+  const bx = -SPALLA_X, v = new THREE.Vector3(bx, H.polso - 0.04, 0.006);
+  ruotaPunto(v, 'x', -0.24, bx, H.gomito, 0);
+  ruotaPunto(v, 'z', 0.07, bx, H.gomito, 0);
+  ruotaPunto(v, 'z', -APERTURA, bx, H.spalla, 0);
+  ruotaPunto(v, 'x', PRESA.gomito, 0, H.gomito, 0);
+  ruotaPunto(v, 'x', PRESA.spalla, 0, H.spalla, 0);
+  return v;
+}
+
 /** Ruota una geometria attorno a un asse passante per (px, py, pz). */
 function ruotaAttorno(g, asse, ang, px, py, pz) {
   g.translate(-px, -py, -pz);
@@ -245,6 +305,7 @@ function pezziDelCorpo() {
   const ss = (a0, a1, v) => { const t = Math.min(1, Math.max(0, (v - a0) / (a1 - a0))); return t * t * (3 - 2 * t); };
   const ANCA_GAMBA = (lato) => [lato * OSC_GAMBA, H.anca, 0, 0];
   const SNODO_BRACCIO = (lato) => [lato * OSC_BRACCIO, H.spalla, 0, 0];
+  const SNODO_BRACCIO_DESTRO = [-OSC_BRACCIO, H.spalla, 1, H.gomito];   // ciò che sta nella mano destra (lato −1)
   // Veste (segnalazione dell'utente, 10/12/2026: il busto stretto in vita lasciava uscire le gambe): mai più stretta in
   // vita delle gambe (fuori ~0,18 m dal centro). Due varianti nella stessa geometria: corta (farsetto svasato che
   // finisce ai fianchi, a 0,84 m, largo in fondo) e lunga (tunica fino a metà coscia): la falda sotto i fianchi è
@@ -344,7 +405,8 @@ function pezziDelCorpo() {
       { y: H.polso + 0.025, rx: 0.039, rz: 0.04 }, { y: H.polso + 0.005, rx: 0.04, rz: 0.046 },
       { y: H.polso - 0.045, rx: 0.036, rz: 0.048, cz: 0.006 },
     ].map((r) => ({ ...r, cx: bx })), 6, { sopra: 1.44, sotto: H.polso - 0.085 }, (x, y) => ({
-      snodo: SNODO_BRACCIO(lato),
+      // gomito (z: peso della piega, w: quota): lo piega solo chi regge la zappa in spalla (shader, kdPresa)
+      snodo: [lato * OSC_BRACCIO, H.spalla, ss(H.gomito + 0.04, H.gomito - 0.04, y), H.gomito],
       peso: ss(1.46, 1.36, y),
       tinta: y < H.polso + 0.015 ? T_PELLE : T_VESTE,
     }), (v) => {
@@ -370,27 +432,33 @@ function pezziDelCorpo() {
   const tesa = cono(0.206, 0.138, H.testa - 0.012, H.testa + 0.018, 14);   // falda che scende verso fuori
   metti(tesa, FERMO, T_ACCIAIO);
 
+  // Lancia e bordone (segnalazione dell'utente, 22/12/2026: gli attrezzi galleggiavano accanto alla mano): stanno nella
+  // mano destra e ne seguono il braccio (stesso snodo, peso 1); chi li porta oscilla quel braccio meno (shader).
   const MANO_X = -0.272, MANO_Z = 0.065;                                   // dove cade la mano destra a riposo
-  metti(cono(0.021, 0.019, 0.0, 2.02, 5).translate(MANO_X, 0, MANO_Z), FERMO, T_LEGNO);
+  const IN_MANO = SNODO_BRACCIO_DESTRO;
+  metti(cono(0.021, 0.019, 0.0, 2.02, 5).translate(MANO_X, 0, MANO_Z), IN_MANO, T_LEGNO);
   const cuspide = new THREE.ConeGeometry(0.036, 0.20, 6);
   cuspide.translate(MANO_X, 2.11, MANO_Z);
-  metti(cuspide, FERMO, T_ACCIAIO);
+  metti(cuspide, IN_MANO, T_ACCIAIO);
 
   // ── Da viandante (js/3d/carri3d.js): zappa in spalla, bordone e cappello, gerla ─────────────────────────────────
   // Rozzi come l'equipaggiamento delle guardie: devono leggersi a 5–20 m, nella geometria comune (zero chiamate).
   insieme = ATTREZZI.zappa;
   {
-    // Manico appoggiato sulla spalla destra, dal davanti in basso al dietro in alto; la lama pende dietro la schiena
-    const a = new THREE.Vector3(-0.2, 0.98, 0.32), b = new THREE.Vector3(-0.17, 1.62, -0.42);
-    const d = b.clone().sub(a), l = d.length();
+    // Manico in spalla, retto dalla mano destra davanti al petto (braccio fermo, gomito piegato: shader, kdPresa); passa
+    // sopra la spalla destra e la lama pende dietro la schiena
+    const mano = manoInPresa(), spalla = new THREE.Vector3(-0.158, 1.478, -0.01);
+    const d = spalla.clone().sub(mano).normalize();
+    const a = mano.clone().addScaledVector(d, -0.14), b = spalla.clone().addScaledVector(d, 0.6);
+    const l = a.distanceTo(b);
     const manico = new THREE.CylinderGeometry(0.018, 0.018, l, 5, 1, true);
-    manico.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
+    manico.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d));
     metti(manico.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2), FERMO, T_LEGNO);
     metti(new THREE.BoxGeometry(0.17, 0.2, 0.02).translate(b.x, b.y - 0.1, b.z - 0.02), FERMO, T_ACCIAIO);
   }
   insieme = ATTREZZI.pellegrino;
-  metti(cono(0.017, 0.015, 0.0, 1.78, 5).translate(MANO_X, 0, MANO_Z), FERMO, T_LEGNO);         // bordone
-  metti(new THREE.SphereGeometry(0.035, 5, 3).translate(MANO_X, 1.8, MANO_Z), FERMO, T_LEGNO);   // pomo
+  metti(cono(0.017, 0.015, 0.0, 1.78, 5).translate(MANO_X, 0, MANO_Z), IN_MANO, T_LEGNO);         // bordone
+  metti(new THREE.SphereGeometry(0.035, 5, 3).translate(MANO_X, 1.8, MANO_Z), IN_MANO, T_LEGNO);   // pomo
   metti(cono(0.25, 0.21, H.testa + 0.055, H.testa + 0.075, 12), FERMO, T_FELTRO);                // tesa larga
   const cupola = new THREE.SphereGeometry(0.118, 10, 4, 0, Math.PI * 2, 0, Math.PI * 0.5);
   metti(cupola.scale(1, 0.75, 1).translate(0, H.testa + 0.05, 0), FERMO, T_FELTRO);
@@ -398,6 +466,18 @@ function pezziDelCorpo() {
   {
     const g = new THREE.CylinderGeometry(0.23, 0.15, 0.56, 8);
     metti(g.rotateX(-0.12).translate(0, 1.14, -0.29), FERMO, T_VIMINI);   // dietro la tunica larga
+    // spallacci: dalla bocca della gerla sopra le spalle, giù sul petto (la gerla non sta su da sola)
+    for (const sx of [-1, 1]) {
+      const pezzo = (p, q) => {
+        const d = q.clone().sub(p), l = d.length();
+        const c = new THREE.BoxGeometry(0.035, l, 0.012);
+        c.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
+        metti(c.translate((p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2), FERMO, T_FELTRO);
+      };
+      const dietro = new THREE.Vector3(0.1 * sx, 1.38, -0.2), sopra = new THREE.Vector3(0.12 * sx, 1.45, -0.02);
+      const davanti = new THREE.Vector3(0.11 * sx, 1.2, 0.13);
+      pezzo(dietro, sopra); pezzo(sopra, davanti);
+    }
   }
   // ── Donne (zero chiamate, come gli altri insiemi): pochi triangoli, ~+14 % per persona ─────────────────────
   // (il seno non è un pezzo: lo shader porta avanti il petto del tronco, senza triangoli in più)
@@ -411,11 +491,14 @@ function pezziDelCorpo() {
     t.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), d.normalize()));
     metti(t.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2), FERMO, T_CAPELLI);
   }
-  insieme = CUFFIA;                                                       // cuffia di lino: copre il capo fino alle orecchie
-  metti(new THREE.SphereGeometry(0.127, 9, 3, 0, Math.PI * 2, 0, Math.PI * 0.6).scale(1.02, 1.02, 1.04)
-    .translate(0, H.testa + 0.006, -0.008), FERMO, T_LINO);
-  insieme = VELO;                                                         // velo che scende dietro, sulle spalle
-  metti(cono(0.2, 0.128, 1.4, 1.62, 6).rotateY(Math.PI).translate(0, 0, -0.02), FERMO, T_LINO);
+  // Cuffia e velo (segnalazione dell'utente, 22/12/2026: una calotta bianca copriva il viso, con macchie scure dei capelli
+  // che la bucavano): la cuffia è un guscio aderente come la chioma, col bordo sulla fronte e il viso scoperto, sopra le
+  // orecchie fino alla nuca; sotto, i capelli rientrano nel cranio (shader). Il velo è la stessa cuffia col drappo che
+  // scende dietro sulle spalle, aperto davanti.
+  insieme = CUFFIA;
+  metti(copricapo(0.114, (cz, sx) => cz > 0 ? -0.3 + 0.82 * cz ** 0.9 : -0.3 + 0.24 * cz).translate(0, H.testa, -0.004), FERMO, T_LINO);
+  insieme = VELO;
+  metti(drappo(0.118, 0.205, 1.585, 1.38, 1.25, 8), FERMO, T_LINO);
   insieme = GONNA;                                                        // gonna: l'orlo segue un poco le gambe
   P.push({ set: GONNA, geo: solido([
     { y: 0.9, rx: 0.205, rz: 0.15 }, { y: 0.62, rx: 0.235, rz: 0.19 }, { y: 0.3, rx: 0.265, rz: 0.225 }, { y: 0.06, rx: 0.28, rz: 0.24 },
@@ -539,13 +622,13 @@ function innesta(shader) {
       bool kdSin = aSnodo.x * (kdGamba > 0.5 ? 1.0 : -1.0) > 0.0;
       float kdAg = kdSin ? kdAS : kdAD;
       float kdA1 = kdGamba * kdAg - kdBraccio * 0.55 * kdAg;                    // anca o spalla
-      float kdA2 = aSnodo.z * (0.15 + 0.6 * iMoto.y) * (kdSin ? kdPgS : kdPgD); // ginocchio: piega in volo
+      float kdA2 = kdGamba * aSnodo.z * (0.15 + 0.6 * iMoto.y) * (kdSin ? kdPgS : kdPgD); // ginocchio: piega in volo
       // Il corpo scende quando le gambe sono aperte: l'anca resta a una gamba di distanza dal piede a terra
       float kdCaduta = ${GAMBA.toFixed(3)} * (1.0 - (kdTeS * cos(kdAS) + kdTeD * cos(kdAD)) / max(1e-3, kdTeS + kdTeD));
       // Seduti (conducenti, cavalieri dei veicoli: js/3d/carri3d.js): cosce in avanti, stinchi di nuovo giù, braccia
       // avanti alle redini; in sella le gambe si aprono attorno al cavallo. In piedi iRuolo.xy è zero: niente cambia.
       kdA1 += iRuolo.x * (-1.35 * kdGamba - 0.8 * kdBraccio);
-      kdA2 += iRuolo.x * 1.45 * aSnodo.z;
+      kdA2 += iRuolo.x * 1.45 * aSnodo.z * kdGamba;
       float kdSet = floor(aSetPeso * 0.5 + 0.001);
       float kdPeso = aSetPeso - 2.0 * kdSet;
       // Gesto (persona.gesto): il braccio destro (verso +) smette di oscillare e si alza di lato attorno alla spalla
@@ -553,6 +636,13 @@ function innesta(shader) {
       float kdGesto = max(iCapelli.w, 0.0);
       kdA1 *= 1.0 - kdDestro * min(1.0, kdGesto);
       kdA1 *= kdPeso;
+      // Attrezzi in mano (22/12/2026): chi regge la zappa in spalla tiene fermo il braccio destro, un poco avanti, col
+      // gomito piegato (PRESA); chi porta lancia o bordone (che seguono la mano) oscilla meno quel braccio.
+      float kdPresa = kdDestro * step(abs(iRuolo.w - ${ATTREZZI.zappa.toFixed(1)}), 0.5);
+      float kdTiene = kdDestro * max(step(0.5, kdGuardia), step(abs(iRuolo.w - ${ATTREZZI.pellegrino.toFixed(1)}), 0.5));
+      kdA1 *= 1.0 - 0.65 * kdTiene;
+      kdA1 = mix(kdA1, ${PRESA.spalla.toFixed(3)} * kdPeso, kdPresa);
+      kdA2 += kdPresa * aSnodo.z * ${PRESA.gomito.toFixed(3)};
       float kdAlza = -kdDestro * kdPeso * kdGesto;
       float kdCz = cos(kdAlza), kdSz = sin(kdAlza);
       // Cenno del capo: col saluto un poco, da solo quanto chiesto; sfumato sul collo, solo corpo ed elmo
@@ -610,6 +700,7 @@ function innesta(shader) {
         float kdVol = abs(iMoto.w);
         float kdCorona = step(1.5, kdVol);                                      // calvizie a corona
         d.xz *= kdVol - kdCorona;
+        if (kdDonna > 0.5 && kdAcc > 1.5) d *= 0.76;                           // sotto cuffia e velo i capelli rientrano
         // tonsura: la cima dentro il cranio; corona: anche la fronte e la parte alta, restano nuca e lati
         if (iMoto.w < 0.0 && (d.y > 0.06 || (kdCorona > 0.5 && (d.y > 0.01 || d.z > 0.02)))) d *= 0.78;
         float dietro = clamp(-d.z * 18.0, 0.0, 1.0);                            // si allunga solo sulla nuca
@@ -744,6 +835,8 @@ export function creaPersone() {
        * solo quando il precedente è finito: restituisce false se ce n'è già uno in corso o il tipo è sconosciuto.
        */
       gesto(tipo = 'cenno') {
+        // con la lancia, il bordone o la zappa in mano il braccio destro è occupato: solo il cenno del capo
+        if (tipo === 'cenno' && (guardia || dato.attrezzo === ATTREZZI.zappa || dato.attrezzo === ATTREZZI.pellegrino)) tipo = 'capo';
         const durata = GESTI[tipo];
         if (!durata || dato.gesto) return false;
         dato.gesto = { tipo, t: 0, durata };

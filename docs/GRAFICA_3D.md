@@ -245,6 +245,22 @@ gli adulti nei villaggi ~55 % per le vie (prima ~33 %) e 50 % negli orti e nei c
 ai villaggi (prima 27 %), ~34 % vicino ai borghi (prima 18 %), ~12 % in campagna (prima 0, il resto pellegrini e
 venditori). Borghi e mercato invariati (44–55 % e 25 %).
 
+Correzione (22/12/2026, segnalazione dell'utente: una calotta bianca con macchie scure copriva il viso). La cuffia era una
+calotta sferica che scendeva sotto l'equatore anche davanti; il velo un tronco di cono chiuso tutt'intorno fino agli
+occhi; in più i capelli (fino a 0,138 m di lato) bucavano la cuffia (0,133). Ora la cuffia è un guscio aderente
+(`copricapo`): bordo sulla fronte, viso scoperto, sopra le orecchie fino alla nuca. Il velo è la stessa cuffia più un drappo
+dietro, aperto davanti e a due facce (`drappo`). Sotto cuffia e velo i capelli rientrano nel cranio (shader). Vertici di lino
+davanti al viso: cuffia 6 → 0, velo 5 → 0.
+
+**Attrezzi in mano** (22/12/2026, richiesta dell'utente: «chi porta oggetti deve impugnarli»):
+- lancia e bordone stanno nella mano destra e ne seguono il braccio (stesso snodo), che oscilla del 65 % in meno;
+- la zappa è in spalla, retta dalla mano destra davanti al petto: braccio fermo e un poco avanti, gomito piegato
+  (`PRESA`; il gomito del braccio è nuovo nello shader e si piega solo per chi la porta);
+- la gerla ha gli spallacci;
+- chi tiene un attrezzo, al cenno, saluta col capo invece che col braccio.
+
+Triangoli per persona 1.585 → 1.708 (+7,8 %), attributi e chiamate invariati.
+
 ### Gesto di saluto (17/12/2026) — fatto, da provare
 
 Richiesta dell'utente per MISSIONI (persone importanti che si fanno notare entro 15 m): `persona.gesto('cenno')` alza il
@@ -623,6 +639,19 @@ I vuoti sono di geometria, non di trasparenza (niente alpha-test, che spegne il 
 moltiplicherebbe il lavoro per pixel).
 Misure: latifoglia 3 524 (oggi) / 4 208 (#755) / **6 468**, chiamate 1 / 2 / 2; arbusto 688 / 1 308 / **1 832**,
 1 / 2 / 2; masso 320 / 980 / **500**, 1 / 1 / 1.
+
+**Terzo giro (22/12/2026)**, giudizio dell'utente sulla #758: albero «così sarebbe perfetto ma calano drasticamente le
+prestazioni»; arbusto un po' più leggero e con fusti da punti diversi, forme e rami vari; masso con qualche triangolo in
+più. Accanto a «oggi» e «#758» ora c'è «nuova» (`ESEMPI3` in `vegetazione3d.js`):
+- latifoglia 6 468 → **3 988** triangoli (oggi 3 524): stessi rami e rametti; tolti i 6 ciuffi interni più scuri; 2 lobi
+  per ciuffo invece di 2–3; 3 ciuffi in cima invece di 4; tronco a 10 lati × 12 anelli invece di 12 × 16; rami a 5 lati;
+- arbusti in tre forme (A largo e basso, B alto e stretto, C sbilenco a ventaglio): 2–4 fusti curvi da punti diversi del
+  suolo, inclinati in modo diverso, con rami laterali di lunghezza varia e ciuffi di 1–2 lobi; 1 228 / 872 / 1 160
+  triangoli (#758: 1 832, oggi 688);
+- masso 500 → **720** triangoli, stesso stile sfaccettato.
+`&esempi=boschetto-oggi` e `&esempi=boschetto-nuovo`: 60 latifoglie e 80 arbusti dello stesso modello, istanziati come
+nel gioco e tutti al livello vicino, per confrontare con F3 i ms nello stesso punto: 266 480 → 337 520 triangoli (+27 %),
+2 → 4 chiamate.
 
 ## Pozzi, bancarelle e fienili curati nel gioco (`CURATI` in `edifici3d.js`) — 22/12/2026, da provare dall'utente
 
