@@ -24,7 +24,7 @@
 // blocco senza traslazioni; la Scena riceve coordinate locali (mondo − centro del blocco).
 
 import * as THREE from 'three';
-import { FORME_CAVALLO as F, MANTELLI as MANTELLI_CAVALLO } from './cavallo3d.js';
+import { FORME_CAVALLO as F, MANTELLI as MANTELLI_CAVALLO, geometriaCavalloSemplice } from './cavallo3d.js';
 import { creaPersone } from './persone3d.js';
 import { _trattiPerProve as trattiStrade } from '../mondo/strade.js';
 import { SMALTI, nuovoBlasone } from '../mondo/fazioni.js';
@@ -756,61 +756,80 @@ const A_ZOCCOLO = [0, 0, 0, 1], A_CUOIO = [0, 0, 0, 2], A_FERRO = [0, 0, 0, 3];
 // 4 orecchie da mulo (lo stesso modo dell'elmo delle guardie in persone3d.js: zero chiamate di disegno in più).
 const P_SEMPRE = 0, P_COLLARE = 1, P_SELLA = 2, P_ORECCHIE = 3, P_ORECCHIE_MULO = 4;
 
-/** Geometria comune di cavalli e muli, ~750 triangoli; attributi aSnodo, aTinta, aParte (vedi innestaAnimali). */
+/**
+ * Geometria comune di cavalli e muli (22/12/2026, richiesta dell'utente: «troppo semplici, la testa come un cilindro»): il
+ * corpo è quello del cavallo del cavaliere (cavallo3d.js, geometriaCavalloSemplice) a dettaglio più basso, una superficie
+ * continua: testa vera, collo arcuato, gambe con ginocchio, garretto e nodello, colore delle gambe che sfuma. ~1.700
+ * triangoli. I pesi delle ossa diventano aSnodo: la parte decimale della gamba (o del collo) dice quanto il vertice segue
+ * l'oscillazione (raccordi col corpo senza fessure), aSnodo.y quanto si piega al ginocchio. Poi orecchie da mulo e collare.
+ */
 function geometriaAnimale() {
-  const pezzi = [];
-  const metti = (geo, snodo, tinta, parte = P_SEMPRE) => pezzi.push({ geo, snodo, tinta, parte });
-  const FERMO = [0, 0, 0, 0], COLLO = [5, 0, 0, 0];
-  const { TRONCO, COLLO: CK, CODA, TESTA, ANTERIORE, POSTERIORE, PERNO_TESTA, DIR_TESTA } = F;
-  const tronco = F.tubo(F.chiaviZY(TRONCO), { n: 9, seg: 8 });
-  metti(tronco.geo, FERMO, A_MANTELLO);
-  const collo = F.tubo(F.chiaviZY(CK), { n: 5, seg: 7, tappi: false });
-  metti(collo.geo, COLLO, A_MANTELLO);
-  // Criniera: lama sulla cresta del collo
-  const crini = collo.sezioni.map((s, i, a) => {
-    const q = s.c.clone().addScaledVector(s.alto, s.hs * 0.9), k = i / (a.length - 1);
-    return { x: -0.02, y: q.y, z: q.z, w: 0.022 - 0.006 * k, hs: 0.04 - 0.01 * k, hi: 0.012 };
-  });
-  metti(F.tubo(crini, { n: 5, seg: 4 }).geo, COLLO, A_CRINI);
-  const testa = TESTA.map(([t, w, hs, hi]) => { const c = F.puntoTesta(t); return { x: 0, y: c.y, z: c.z, w, hs, hi }; });
-  metti(F.tubo(testa, { n: 5, seg: 6 }).geo, COLLO, A_MANTELLO);
-  // Orecchie: corte da cavallo, lunghe da mulo
-  for (const [lung, larg, parte] of [[0.11, 0.028, P_ORECCHIE], [0.24, 0.042, P_ORECCHIE_MULO]]) {
-    for (const sx of [-1, 1]) {
-      const o = new THREE.ConeGeometry(larg, lung, 3, 1);
-      o.scale(1, 1, 0.55).translate(0, lung / 2, 0).rotateX(0.2).rotateZ(-0.3 * sx);
-      o.translate(PERNO_TESTA.x + 0.045 * sx, PERNO_TESTA.y + 0.03, PERNO_TESTA.z + 0.03);
-      metti(o, COLLO, A_MANTELLO, parte);
+  const corpo = geometriaCavalloSemplice(0.45);
+  const n = corpo.attributes.position.count, col = corpo.attributes.color, si = corpo.attributes.skinIndex, sw = corpo.attributes.skinWeight;
+  const sn = new Float32Array(n * 4), ti = new Float32Array(n * 4), pa = new Float32Array(n);
+  const tag = new Uint8Array(n);                     // 1 zoccolo · 2 cuoio · 3 ferro · 8 sella · 16 orecchie
+  const segna = (nome, bit) => { for (const [o, k] of corpo.userData.parti[nome] ?? []) for (let i = o; i < o + k; i++) tag[i] |= bit; };
+  segna('cuoio', 2); segna('ferro', 4); segna('zoccolo', 1); segna('sella', 8); segna('orecchie', 16);
+  const G = [F.ANTERIORE, F.ANTERIORE, F.POSTERIORE, F.POSTERIORE];
+  for (let v = 0; v < n; v++) {
+    const w = {};
+    for (let j = 0; j < 4; j++) { const b = si.getComponent(v, j), x = sw.getComponent(v, j); if (x > 0) w[b] = (w[b] ?? 0) + x; }
+    let fatto = false;
+    for (let i = 0; i < 4 && !fatto; i++) {
+      const wa = w[4 + 2 * i] ?? 0, wb = w[5 + 2 * i] ?? 0, w1 = wa + wb;
+      if (w1 > 0.01) { sn.set([i + 1 - 0.45 * (1 - Math.min(1, w1)), wb / w1, G[i].y, G[i].y - G[i].L1], v * 4); fatto = true; }
     }
+    const wn = (w[1] ?? 0) + (w[2] ?? 0);
+    if (!fatto && wn > 0.01) sn.set([5 - 0.45 * (1 - Math.min(1, wn)), 0, 0, 0], v * 4);
+    const t = tag[v];
+    if (t & 1) ti.set(A_ZOCCOLO, v * 4); else if (t & 4) ti.set(A_FERRO, v * 4); else if (t & 2) ti.set(A_CUOIO, v * 4);
+    else ti.set([col.getX(v), col.getY(v), col.getZ(v), 0], v * 4);
+    pa[v] = t & 8 ? P_SELLA : t & 16 ? P_ORECCHIE : P_SEMPRE;
   }
-  metti(F.tubo(F.chiaviZY(CODA), { n: 4, seg: 4 }).geo, FERMO, A_CRINI);
-  // Gambe: alta attorno al gomito o alla grassella, bassa anche attorno al ginocchio o al garretto; zoccolo
-  [[ANTERIORE, false], [POSTERIORE, true]].forEach(([G, post], gi) => {
-    for (const lato of [1, -1]) {
-      const codice = gi * 2 + (lato > 0 ? 1 : 2);             // 1 AS · 2 AD · 3 PS · 4 PD
-      const yG = G.y - G.L1;
-      const alta = F.tubo(F.chiaviGamba(post ? F.ALTA_POST : F.ALTA_ANT, G, lato), { n: 3, seg: 5, tappi: false });
-      metti(alta.geo, [codice, 0, G.y, yG], A_MANTELLO);
-      const bassa = F.tubo(F.chiaviGamba(post ? F.BASSA_POST : F.BASSA_ANT, { ...G, y: yG }, lato), { n: 4, seg: 5, tappi: false });
-      metti(bassa.geo, [codice, 1, G.y, yG], A_CRINI);
-      const z = F.tornio([[0.045, -0.43], [0.066, -G.L2 + 0.005], [0, -G.L2]], { seg: 5 }).translate(G.x * lato, yG, G.z + 0.04);
-      metti(z, [codice, 1, G.y, yG], A_ZOCCOLO);
+  const pezzi = [{ pos: corpo.attributes.position.array, nor: corpo.attributes.normal.array, idx: corpo.index.array, sn, ti, pa }];
+  const metti = (geo, snodo, tinta, parte = P_SEMPRE) => {
+    if (!geo.attributes.normal) geo.computeVertexNormals();
+    const k = geo.attributes.position.count, na = geo.attributes.normal;
+    const s4 = new Float32Array(k * 4), t4 = new Float32Array(k * 4), p1 = new Float32Array(k).fill(parte);
+    for (let i = 0; i < k; i++) {
+      s4.set(snodo, i * 4);
+      const f = tinta[3] > 0 ? 1 : 0.66 + 0.34 * (0.5 + 0.5 * na.getY(i));
+      t4.set([tinta[0] * f, tinta[1] * f, tinta[2] * f, tinta[3]], i * 4);
     }
-  });
+    pezzi.push({ pos: geo.attributes.position.array, nor: na.array, idx: geo.index ? geo.index.array : Array.from({ length: k }, (_, i) => i), sn: s4, ti: t4, pa: p1 });
+  };
+  const COLLO = [5, 0, 0, 0], FERMO = [0, 0, 0, 0];
+  const { PERNO_TESTA } = F;
+  for (const sx of [-1, 1]) {                         // orecchie lunghe da mulo
+    const o = new THREE.ConeGeometry(0.042, 0.24, 3, 1);
+    o.scale(1, 1, 0.55).translate(0, 0.12, 0).rotateX(0.2).rotateZ(-0.3 * sx);
+    metti(o.translate(PERNO_TESTA.x + 0.045 * sx, PERNO_TESTA.y + 0.03, PERNO_TESTA.z + 0.03), COLLO, A_MANTELLO, P_ORECCHIE_MULO);
+  }
   // Collare imbottito (il collare rigido da tiro del Trecento) alla base del collo, con le tirelle ai lati
   const collare = new THREE.TorusGeometry(0.17, 0.05, 3, 8);
   collare.scale(0.95, 1.25, 1).rotateX(-0.75).translate(0, 1.36, 0.6);
   metti(collare, FERMO, A_CUOIO, P_COLLARE);
   metti(box(0.5, 0.05, 0.08, 0, 1.36, 0.08), FERMO, A_CUOIO, P_COLLARE);         // sellino del tiro sulla schiena
-  // Sella e gualdrappa (scorta e postiglione)
-  const sez = F.tubo(F.chiaviZY(TRONCO), { n: 60, seg: 4 }).sezioni;
-  const sezione = (z) => sez.reduce((b, s) => (Math.abs(s.c.z - z) < Math.abs(b.c.z - z) ? s : b), sez[0]);
-  const panno = [-0.3, -0.1, 0.12, 0.34].map((z) => { const s = sezione(z); return { x: 0, y: s.c.y, z, w: s.w, hs: s.hs, hi: s.hi }; });
-  metti(F.tubo(panno, { n: 4, seg: 6, arco: [Math.PI / 2 - 1.25, Math.PI / 2 + 1.25], gonfia: 0.014 }).geo, FERMO, A_STOFFA, P_SELLA);
-  const sopra = sezione(0.04).c.y + sezione(0.04).hs;
-  metti(new THREE.SphereGeometry(1, 6, 3, 0, Math.PI * 2, 0, 1.1).scale(0.19, 0.1, 0.3).translate(0, sopra - 0.05, 0.04), FERMO, A_CUOIO, P_SELLA);
-
-  return unisciAnimale(pezzi);
+  // unione indicizzata
+  const nv = pezzi.reduce((t, q) => t + q.pos.length / 3, 0);
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), s4 = new Float32Array(nv * 4), t4 = new Float32Array(nv * 4), p1 = new Float32Array(nv);
+  const idx = [];
+  let o = 0;
+  for (const q of pezzi) {
+    const k = q.pos.length / 3;
+    pos.set(q.pos, o * 3); nor.set(q.nor, o * 3); s4.set(q.sn, o * 4); t4.set(q.ti, o * 4); p1.set(q.pa, o);
+    for (const i of q.idx) idx.push(i + o);
+    o += k;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  geo.setAttribute('aSnodo', new THREE.BufferAttribute(s4, 4));
+  geo.setAttribute('aTinta', new THREE.BufferAttribute(t4, 4));
+  geo.setAttribute('aParte', new THREE.BufferAttribute(p1, 1));
+  geo.setIndex(new THREE.Uint16BufferAttribute(idx, 1));
+  corpo.dispose();
+  return geo;
 }
 
 /** Unione dei pezzi di un animale: non indicizzata, con aSnodo, aTinta e aParte; le facce in basso un poco più scure. */
@@ -984,6 +1003,8 @@ function innestoAnimali({ zA, zP, yC, zC, amp }) {
     .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
       float kdA1 = 0.0, kdA2 = 0.0, kdZ = 0.0, kdY = aSnodo.z;
       int kdG = int(aSnodo.x + 0.5);
+      // quanto il vertice segue la gamba o il collo (la parte decimale: raccordi col corpo, cavallo3d.js)
+      float kdPesoS = clamp(1.0 - (float(kdG) - aSnodo.x) / 0.45, 0.0, 1.0);
       float kdMulo = mod(iMoto.z, 2.0), kdAnd = floor(iMoto.z * 0.5 + 0.01);
       if (kdG >= 1 && kdG <= 4) {
         // Passo a quattro tempi; trotto a bipedi diagonali (AS con PD, AD con PS); galoppo: posteriori poi anteriori
@@ -1003,6 +1024,7 @@ function innestoAnimali({ zA, zP, yC, zC, amp }) {
         kdA1 = 0.05 * iMoto.y * sin(12.566 * iMoto.x) + 0.04 * iMoto.y;
         kdY = ${yC.toFixed(3)}; kdZ = ${zC.toFixed(3)};
       }
+      if (kdG >= 1) kdA1 *= kdPesoS;
       vec3 kdN = objectNormal;
       kdRuotaX(kdN, 0.0, 0.0, kdA2);
       kdRuotaX(kdN, 0.0, 0.0, kdA1);
@@ -1253,8 +1275,8 @@ export function creaCarri(carta) {
     const livrea = d.livrea ?? LIVREE[Math.floor(r(4) * LIVREE.length)];
     const animali = [];
     for (let i = 0; i < nAnimali; i++) {
-      // Cavalli della stessa muta di solito dello stesso mantello; ogni tanto uno diverso
-      const m = r(10 + i) < 0.7 ? mant : MANTELLI[specie][Math.floor(r(20 + i) * MANTELLI[specie].length)];
+      // Cavalli della stessa muta di solito dello stesso mantello; ogni tanto uno diverso (nelle cavalcate ognuno il suo)
+      const m = r(10 + i) < (d.tipo === 'cavalcata' ? 0 : 0.7) ? mant : MANTELLI[specie][Math.floor(r(20 + i) * MANTELLI[specie].length)];
       const sc = specie === 'cavallo' ? 1.02 + 0.06 * r(30 + i) : specie === 'mulo' ? 0.9 : specie === 'bue' ? 0.97 + 0.06 * r(30 + i) : 0.74;
       // I buoi vanno in coppia sotto il giogo, fianco a fianco (lato: m a sinistra della corsia); gli altri in fila
       const coppia = T.coppia ? (i === 0 ? T.coppia : -T.coppia) : 0;
