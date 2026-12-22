@@ -298,6 +298,19 @@ Esempi di figure più modellate (`&esempi=figure`, PR #757) valutati dall'utente
 
 Borgo più pieno (570549, `&centro=108610,9970`, ore 10, headless): chiamate 125 → 114, triangoli 684 mila → 690 mila.
 
+**Forme del cavallo** (22/12/2026, l'utente: «ancora troppo semplici… la testa come un cilindro che si allarga»):
+- **Testa vera** (`TESTA_N`): fronte piatta e larga, ganasce tonde e grandi sotto, canna che si stringe, muso che si
+  riallarga sulle narici, labbra e mento, profilo appena convesso, gola stretta all'attacco col collo.
+- **Collo arcuato**: sta fra la linea della cresta, curva, e quella della gola, quasi dritta; la base è larga e entra nel garrese e nel petto.
+- **Tronco**: groppa tonda fino alla natica, ventre che risale verso i fianchi.
+- **Gambe**: avambraccio e gamba più muscolosi, nodello marcato; il colore delle gambe sfuma in ~24 cm attorno al ginocchio.
+- **Numeri**: il cavallo del cavaliere ha 6.282 triangoli e 3 chiamate.
+
+**Cavalli dei carri, delle pattuglie e dei viandanti** (`carri3d.js`): stesso corpo (`geometriaCavalloSemplice`, dettaglio 0,45, senza testiera), sempre istanze e una chiamata.
+- I pesi delle ossa diventano `aSnodo`: la parte decimale dice quanto il vertice segue la gamba o il collo, `aSnodo.y` quanto si piega al ginocchio. Raccordi senza fessure.
+- Triangoli per animale ~750 → 1.656 (+ orecchie da mulo e collare).
+- Nelle cavalcate (pattuglie) ognuno ha il suo mantello.
+
 ## Terreno
 
 Piano generale (superficie sfumata + dettaglio nello shader, poi oggetti sparsi): `docs/ESPLORAZIONE_3D.md`,
