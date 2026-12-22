@@ -2742,6 +2742,12 @@ km (0,86 nel bioma foresta, 0,12–0,42 fuori secondo l'umidità, più i versant
 non zoomata) si usa la quota media, per evitare l'effetto sale e pepe. Niente mosaico in palude, sabbia e neve
 perenne, né sopra il limite degli alberi. La Carta generata non cambia (`VERSIONE_GENERATORE` resta uguale).
 
+Bordo più morbido (utente, 22/12/2026: «i cambi di terreno non dovrebbero essere così netti sia nella gradazione che
+nelle linee»): il confine fra le celle è spostato di ±28 m da un rumore su 110 m (`frastaglia`), così non è più a tratti
+dritti; colore e alberi passano dal bosco al prato su ~52 m invece di 16 (`netto` 8 → 26), con il mantello di cespugli
+fino a 46 m (`margine`, prima 22). Node, seme 570549, 100 000 punti ogni 2 m: punti di bordo 827 → 2 140, salti oltre
+0,25 fra due punti vicini 62 → 59 (nessuno scalino nuovo).
+
 Prati secchi (`COPERTURA.prati`): l'umidità del suolo dipende da clima, dossi (quota sopra la Carta liscia),
 pendenza, acqua dolce vicina e rumore su 300 m. Sotto `soglia` il prato vira al giallo paglia. Con `soglia` 0,42 sono
 gialli ~30 % dei prati nelle zone temperate umide, 60–75 % nei mondi secchi. Le stagioni restano ferme in primavera:

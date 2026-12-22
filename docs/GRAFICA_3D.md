@@ -755,3 +755,15 @@ parti (la forma non cambia avvicinandosi); grana solo al livello vicino. Triango
 Misure (headless, seme 570549, media di 8 direzioni, prima → dopo): bosco 59500,44500 (quasi tutto abeti) 108,1 → 110,1
 chiamate (il livello in più dell'abete), 925 470 → 901 154 triangoli; bosco di latifoglie 39182,77583 94,3 → 94,3,
 1 145 026 → 1 084 588; bosco misto con riva 36000,40000 84 → 86, 978 006 → 959 974. Modelli: 529 → ~640 ms al caricamento.
+
+**Prima prova dell'utente (22/12/2026)**: «troppo poco fitti i rami con vegetazione nelle conifere»; la quercia «da
+lontano è troppo semplicistica e innaturale… deve essere più piena anch'essa da vicino». Quindi:
+- abete: 11 e 13 palchi (prima 8 e 10), 9 rami per palco in basso (prima 7), lobi più larghi e spessi, e da vicino un
+  lobo interno fra due rami che chiude il vuoto verso il fusto; entro 25 m 1 728/2 016 triangoli, 25–60 m (senza punte
+  né lobi interni, lobi ×1,3) 634/746;
+- latifoglia: ciuffi ×1,1 e 12 ciuffi di riempimento (uno per ramo verso le punte, uno fra due rami vicini, numeri a
+  parte: lo scheletro resta quello); 5 348–5 428 triangoli entro 18 m, 1 948 entro 35 m; nuovo livello 35–70 m con un
+  ottaedro girato a caso per ciuffo e i rami principali (274); oltre, fino a 200 m, le masse per ramo girate a caso
+  (non più rombi con la punta in alto), 64.
+Misure (headless, prima → dopo): bosco 59500,44500 110,1 → 110,1 chiamate, 901 259 → 983 901 triangoli (+9 %);
+latifoglie 39182,77583 94,3 → 97,3 chiamate (il livello nuovo), 1 084 693 → 1 141 343 (+5 %, come prima della #770).

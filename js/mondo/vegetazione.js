@@ -78,7 +78,10 @@ export const COPERTURA = {
     umidVersante: [0.3, 0.45], passoVersante: 200,
     zone: { lunghezza: 12000, ottave: 2, ampiezza: 1.1, soglia: 0.47, passaggio: 0.08, aperto: 0.08, chiuso: 0.9 },
     lunghezza: 2200, ottave: 2, guadagno: 0.4, deforma: [500, 1200], celle: { passo: 300, scosta: 0.4, piega: [70, 700] },
-    netto: 8, margine: 22, medio: 150 },
+    // Bordo sfumato e frastagliato (utente, 22/12/2026: «i cambi di terreno non dovrebbero essere così netti sia nella
+    // gradazione che nelle linee»; prima netto 8, margine 22, nessun frastaglio): il confine è spostato di ±`frastaglia[0]`
+    // m da un rumore su `frastaglia[1]` m (a 2 ottave), e colore e alberi passano dal bosco al prato su 2 × `netto` m.
+    netto: 26, margine: 46, frastaglia: [28, 110], medio: 150 },
   // Radure attorno ai siti nel bosco (deciso con la cardine: i siti restano dove sono, la vegetazione apre il bosco):
   // raggio `base` m + `perRaggio` volte il raggio del sito (raggioSito: capanna ~95 m, villaggio ~270 m), bordo
   // irregolare (±`ondeggia` del raggio, rumore su `lunghezza` m) e sfumato su `sfuma` del raggio.
@@ -167,7 +170,7 @@ export function coperturaMondo(carta, stagione = 0) {
   const nomeStagione = STAGIONI[stagione] ?? 'primavera';
   const s1 = derivaSeme(carta.seme, 301), s2 = derivaSeme(carta.seme, 302), s3 = derivaSeme(carta.seme, 303);
   const s5 = derivaSeme(carta.seme, 305);
-  const mosaico = rumoriMosaico(carta.seme), sP = derivaSeme(carta.seme, 310);
+  const mosaico = rumoriMosaico(carta.seme), sP = derivaSeme(carta.seme, 310), sFr = derivaSeme(carta.seme, 316);
   const nitidi = new Float64Array(4);
   // Quota di bosco voluta (0–1) nel punto, solo da dati lisci della Carta (bilineari, senza i confini spostati del
   // colore né il rilievo fine): la stessa in tutta una cella del mosaico, valutata nel suo centro.
@@ -311,10 +314,11 @@ export function coperturaMondo(carta, stagione = 0) {
       const qz = quotaMosaico(x, z);
       out.selva = out.quotaSelva = qz <= 0.002 ? 0 : qz; out.margine = 0;
     } else {
-      const c = mosaico.celle(x, z), bordo = c.bordo;
+      const c = mosaico.celle(x, z);
       const s1 = statoCella(c.i1, c.j1, c.x1, c.z1), s2 = statoCella(c.i2, c.j2, c.x2, c.z2);
       if (s1 === s2) { out.selva = s1 ? 1 : 0; out.margine = 0; }
       else {
+        const bordo = c.bordo + M.frastaglia[0] * fbm(x, z, sFr, M.frastaglia[1], 2);
         const t = smoothstep(-M.netto, M.netto, bordo);        // bordo: m dal confine verso l'interno della cella 1
         out.selva = s1 ? 0.5 + 0.5 * t : 0.5 - 0.5 * t;
         out.margine = s1 ? 0 : 1 - smoothstep(M.netto, M.margine, bordo);
