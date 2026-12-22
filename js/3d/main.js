@@ -53,7 +53,7 @@ import { creaCartelli, disegnaPannello } from './cartelli3d.js';
 import { distanzaStrada, percorsiStrade, attraversamentiBlocco } from '../mondo/strade.js';
 import { posizionaVegetazione, posizionaVegetazioneAPezzi, coperturaMondo, coperturaTavullia, contaLegna, legnaEntro, alberiDentroMura, aggiungiAlberi } from '../mondo/vegetazione.js';
 import { aggiornaCortili } from './cortili3d.js';
-import { creaVegetazione, creaVegetazioneAPezzi, fonteAlberi, passaggiVietati, creaEsempiVegetazione } from './vegetazione3d.js';
+import { creaVegetazione, creaVegetazioneAPezzi, fonteAlberi, passaggiVietati, creaEsempiVegetazione, creaBoschettoEsempio } from './vegetazione3d.js';
 import { creaAbitanti, ABITANTI } from './abitanti3d.js';
 import { creaCarri, BATTUTE } from './carri3d.js';
 import { creaPersone } from './persone3d.js';
@@ -6845,6 +6845,11 @@ async function init() {
   if (PARAMETRI.get('esempi') === 'vegetazione' && knight) {
     const k = knight.stato;
     scene.add(creaEsempiVegetazione(suolo, k.x, k.z, k.direzione).gruppo);
+  }
+  // `&esempi=boschetto-oggi` / `&esempi=boschetto-nuovo`: 60 alberi e 80 arbusti dello stesso modello, per misurare con F3.
+  if (/^boschetto-(oggi|nuovo)$/.test(PARAMETRI.get('esempi') || '') && knight) {
+    const k = knight.stato;
+    scene.add(creaBoschettoEsempio(suolo, k.x, k.z, k.direzione, PARAMETRI.get('esempi').slice(10)).gruppo);
   }
   if (ESEMPI_CASE && knight && !esempi) creaEsempi();   // &esempi=case: pozzo, bancarella e fienile (creaEsempi)
 
