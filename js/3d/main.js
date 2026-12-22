@@ -468,7 +468,7 @@ let carri = null;                         // veicoli sulle strade (carri3d.js): 
 // &esempi=figure (figure3d.js, 22/12/2026): popolano e cavallo modellati accanto a quelli del gioco, per confrontarli.
 // Senza il parametro il modulo non si carica nemmeno.
 let _esempi = PARAMETRI.get('esempi') === 'figure' ? null : undefined;
-function aggiornaEsempi(dt) {
+function aggiornaEsempiFigure(dt) {
   if (_esempi === null && knight && scenaAttuale && suolo) {
     _esempi = 'carico';
     import('./figure3d.js').then((m) => {
@@ -8557,7 +8557,7 @@ function frame(now) {
     avvisoCavallo();
     if (abitanti && !inPausa && !cronista && !percorso) abitanti.update(dt, knight.stato, 1 - _luceGiorno);
     if (figureTappe && !inPausa && !cronista && !percorso) figureTappe.update(dt, knight.stato, 1 - _luceGiorno);
-    if (_esempi !== undefined) aggiornaEsempi(inPausa || cronista ? 0 : dt);
+    if (_esempi !== undefined) aggiornaEsempiFigure(inPausa || cronista ? 0 : dt);
     if (!inPausa && !cronista && !percorso && knight) personeImportanti();
     if (!inPausa && !cronista) compagni3d.aggiorna(dt, { cavaliere: knight?.stato ?? null, membri: membriInScena(),   // G5
       visibile: inStoria() && !Calendar.inVeglia && !Knight.inSella && !sella.passaggio && scenaAttuale?.tipo === 'mondo' });
