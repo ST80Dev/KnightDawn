@@ -18,7 +18,7 @@ import { createCavallo } from './cavallo3d.js';
 import { createFollowCamera } from './camera.js';
 import { createCastle } from './castle3d.js';
 import { createRoccaAPezzi, creaStendardi, vessilliStrada, impostaOmbraPietre } from './rocca3d.js';
-import { creaCaseCampagna, quotaFinestre, creaFuocoCampo, FUOCO_CAMPO } from './edifici3d.js';
+import { creaCaseCampagna, quotaFinestre, creaFuocoCampo, FUOCO_CAMPO, creaEsempiCase } from './edifici3d.js';
 import { createBorgoAPezzi } from './borgo3d.js';
 import { createDettagliAPezzi, liberaVegetazione, createPoderiAPezzi } from './campagna3d.js';
 import { createVillaggioAPezzi, createMonasteroAPezzi, createEremoAPezzi, createMulinoAPezzi, createSosteAPezzi, TIPI_SOSTA, pianoDelSito } from './villaggio3d.js';
@@ -808,6 +808,33 @@ function accendiFuoco() {
   fuocoCampo = { f, wx: o.cx + lx, wz: o.cz + lz, lx, lz, finoA: primaSeguente(), cx: NaN };
   aggiornaFuocoCampo(0);
   annotaCronaca('Accendi un fuoco per la notte.');
+}
+// Esempi di confronto (&esempi=case, richiesta dell'utente del 22/12/2026): pozzo, bancarella e fienile di oggi e
+// curati, affiancati in fila 16 m davanti al cavaliere (edifici3d.js, creaEsempiCase). Solo con il parametro; seguono i
+// cambi di blocco come il fuoco. Si attraversano (niente collisioni): sono da guardare.
+const ESEMPI_CASE = PARAMETRI.get('esempi') === 'case';
+let esempi = null;                         // { r (creaEsempiCase), wx, wz, ry, cx, cz }
+function creaEsempi() {
+  const k = knight.stato, o = _origine(), d = k.direzione, ry = d + Math.PI;
+  const gx = k.x + Math.sin(d) * 16, gz = k.z + Math.cos(d) * 16, h0 = suolo.getHeight(gx, gz);
+  const terreno = (u, v) => suolo.getHeight(gx + u * Math.cos(ry) + v * Math.sin(ry), gz - u * Math.sin(ry) + v * Math.cos(ry)) - h0;
+  const r = creaEsempiCase({ terreno, seme: 7 });
+  r.object.rotation.y = ry;
+  scene.add(r.object);
+  esempi = { r, wx: o.cx + gx, wz: o.cz + gz, cx: NaN, cz: NaN };
+  aggiornaEsempi();
+  precompilaScena();
+  console.log('Esempi (vecchio → nuovo):', r.misure.map((m) => `${m.tipo}: ${m.vecchio.chiamate} → ${m.nuovo.chiamate} chiamate, ${m.vecchio.triangoli} → ${m.nuovo.triangoli} triangoli`).join('; '));
+  window.kdEsempi = r.misure;
+}
+function aggiornaEsempi() {
+  if (!esempi) return;
+  const E = esempi, o = _origine();
+  if (E.cx === o.cx && E.cz === o.cz) return;
+  E.cx = o.cx; E.cz = o.cz;
+  const lx = E.wx - o.cx, lz = E.wz - o.cz, dentro = Math.abs(lx) < suolo.half - 2 && Math.abs(lz) < suolo.half - 2;
+  E.r.object.visible = dentro;
+  if (dentro) E.r.object.position.set(lx, suolo.getHeight(lx, lz), lz);
 }
 /** Ogni fotogramma: il fuoco segue i cambi di blocco, tremola, e a Prima si spegne (resta la cenere). */
 function aggiornaFuocoCampo(t) {
@@ -6806,6 +6833,7 @@ async function init() {
     const k = knight.stato;
     scene.add(creaEsempiVegetazione(suolo, k.x, k.z, k.direzione).gruppo);
   }
+  if (ESEMPI_CASE && knight && !esempi) creaEsempi();   // &esempi=case: pozzo, bancarella e fienile (creaEsempi)
 
   // Casate generate dalla Carta (anticipo di G3): la casata di partenza ha lo stesso nome di vegliaNomeCasata.
   if (TAVULLIA) preparaCronaca(ripresa ? Save.cronacaSalvata : null);   // G4: le casate come sono oggi (nel mondo: sopra, prima della Scena)
@@ -7941,7 +7969,7 @@ function segnaOmbre(now) {
   });
   for (const r of rocche) segna(r.object, true);
   for (const v of villaggi) segna(v.object, true);
-  segna(campagna?.object, true); segna(castle?.object, true);
+  segna(campagna?.object, true); segna(castle?.object, true); segna(esempi?.r.object, true);
   // Le cose che si muovono non proiettano (persone dal 13/12/2026, poi cavaliere, cavallo, carri e seguito, che hanno
   // l'ombra a disco): la mappa si ridisegna solo quando serve (OMBRE_SOLE).
   vegetazione?.oggetto?.traverse((o) => {
@@ -8538,6 +8566,7 @@ function frame(now) {
       if (knight) for (const r of villaggi) r.aggiornaVicino?.(knight.stato.x, knight.stato.z);   // poderi: casale completo da vicino
       aggiornaTorcia();
       aggiornaFuocoCampo(now / 1000);
+      aggiornaEsempi();
       luciVicine(now / 1000, 1 - _luceGiorno);
       if (now - _tTorri > 1000) { _tTorri = now; fissaLuci(false); }   // torri-porta accese: le più vicine
     }

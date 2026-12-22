@@ -579,3 +579,23 @@ Misure (oggetto vicino): latifoglia 3 524 → 4 208 triangoli, 1 → 2 chiamate;
 cespugli entro 35 m): +8–25 mila triangoli e +3 chiamate per livello rifatto; il costo vero è nei pixel (la grana
 triplanare legge 3 volte la texture sulle chiome vicine, che coprono molto schermo): [Ipotesi] +0,3–0,8 ms nel bosco
 su scheda integrata, da misurare con il percorso di prova prima di estendere.
+
+## Esempi curati: pozzo, bancarella, fienile (`&esempi=case`, `creaEsempiCase` in `edifici3d.js`) — 22/12/2026, solo esempi
+
+Richiesta dell'utente via cardine: gli oggetti decorativi «troppo semplici come volumi». Solo esempi di confronto, non
+estesi al mondo: con `&esempi=case` una fila 16 m davanti al cavaliere, per ogni tipo il modello di oggi a sinistra e il
+curato a destra (si attraversano: niente collisioni).
+- Pezzi smussati e irregolari (`pezzo`): scatola con lo spigolo tagliato a 45° (44 triangoli), vertici spostati a caso,
+  assi che si incurvano; conci di pietra = pezzi più smussati e più storti.
+- Grana dipinta in canvas (legno con venature e nodi, pietra a grana, paglia a steli, tela a trama), coordinate dalla
+  posizione del pezzo: la venatura segue l'asse. Ogni pezzo un tono un poco diverso (colore per vertice).
+- Pozzo: vera di conci a corsi sfalsati, copertina, acqua scura, pali con saette, rullo, fune, secchio, tettuccio.
+  Bancarella: piano di assi con le fessure, tenda a strisce che cala nel mezzo con la balza a smerli, ceste di frutta,
+  sacchi legati, cassa di assi con i cavoli. Fienile: pali squadrati su plinti con le saette, puntoni, tetto di assi
+  sovrapposte, fieno col cimale mosso, ciuffi a terra, pagliaio a cono.
+- Misure [Certo, Node]: pozzo 2 → 3 chiamate, 84 → 4 212 triangoli; bancarella 2 → 3, 491 → 3 584; fienile 2 → 3,
+  300 → 5 992. Se esteso a un borgo (seme 570549, 31 rocche con borgo: 1 pozzo e in media 6,9 banchi, al più 22):
+  +25 mila triangoli in media (+18 % degli edifici del luogo), +72 mila nel più pieno; +3 chiamate per luogo (i
+  materiali nuovi) o 0 se la grana entra nei materiali del kit. Costo stimato [Ipotesi] +0,1–0,3 ms in piazza, fino a
+  ~0,5 nel borgo più pieno, contro il budget edifici di 2,5 ms; da misurare con `&prova&punto=borgo` e da limitare
+  con il dettaglio solo da vicino (LOD a ~40 m, come deciso il 13/12/2026).

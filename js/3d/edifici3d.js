@@ -3177,3 +3177,424 @@ export function creaPiedeMura({ linee, dischi = [], escludi = null, quota, X, Z,
   }
   return { object, triangoli: Math.round(triangoli), chiamate, piante: piante.length };
 }
+
+// ─── Esempi di confronto: pozzo, bancarella e fienile curati (&esempi=case, 22/12/2026) ───────────────────────────
+// Richiesta dell'utente via cardine: gli oggetti decorativi sono «troppo semplici come volumi». Solo esempi, accanto ai
+// modelli di oggi nella stessa Scena (main.js, `&esempi=case`); il gioco normale non li costruisce. Tutto dal codice:
+// - pezzi smussati e irregolari (`pezzo`): scatola con lo spigolo tagliato a 45° (`smusso` m), vertici spostati a caso
+//   (`storto` m), un'asse che si incurva (`flessione` m); conci di pietra = pezzi smussati molto e storti di più;
+// - grana dipinta in canvas (legno, pietra, paglia, tela), coordinate dalla posizione del pezzo prima di girarlo: la
+//   venatura corre lungo l'asse;
+// - ogni pezzo un tono un poco diverso (colore per vertice); un materiale per grana: 4 chiamate al più per oggetto.
+const ESEMPI = {
+  pozzo: { raggio: 1.0, corsi: 3, conci: 13, alto: 0.3, fondo: 0.36, copertina: 0.14 },
+  banco: { largo: 2.3, fondo: 1.05, piano: 0.9, pali: 2.25, cala: 0.16 },
+  fienile: { largo: 8, fondo: 6, gronda: 3.6, falda: 0.42 },
+  colori: { legno: '#6a4a2e', pietra: '#b3a68f', paglia: '#b39a62', tela: '#ffffff' },
+};
+
+/** Texture in scala di grigi (moltiplica il colore), `disegna(g, N, rnd)` su un canvas N × N, ripetuta. */
+function texturaEsempio(N, seme, disegna) {
+  const c = document.createElement('canvas');
+  c.width = c.height = N;
+  const g = c.getContext('2d');
+  disegna(g, N, rndDa(seme));
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  return t;
+}
+/** Legno (256 px = 1 m): venature lungo u che ondeggiano, fibre fini, qualche nodo. */
+const texturaLegnoCurato = () => texturaEsempio(256, 41, (g, N, rnd) => {
+  g.fillStyle = 'rgb(190,190,190)'; g.fillRect(0, 0, N, N);
+  for (let k = 0; k < 70; k++) {                                        // venature: linee lunghe e mosse
+    const y0 = rnd() * N, a = 2 + rnd() * 6, f = 1 + Math.floor(rnd() * 3), v = 120 + rnd() * 90;
+    g.strokeStyle = `rgba(${v},${v},${v},${0.25 + rnd() * 0.35})`; g.lineWidth = 0.6 + rnd() * 2.2;
+    g.beginPath();
+    for (let x = -4; x <= N + 4; x += 8) { const y = y0 + a * Math.sin((x / N) * Math.PI * 2 * f + k); x < 0 ? g.moveTo(x, y) : g.lineTo(x, y); }
+    g.stroke();
+  }
+  for (let k = 0; k < 900; k++) {                                       // fibre corte
+    const x = rnd() * N, y = rnd() * N, v = 90 + rnd() * 140;
+    g.fillStyle = `rgba(${v},${v},${v},0.25)`; g.fillRect(x, y, 4 + rnd() * 14, 0.8);
+  }
+  for (let k = 0; k < 3; k++) {                                         // nodi: anelli scuri
+    const x = rnd() * N, y = rnd() * N;
+    for (let r = 9; r > 1; r -= 2) { g.strokeStyle = `rgba(70,70,70,${0.12 + 0.05 * (9 - r)})`; g.beginPath(); g.ellipse(x, y, r * 1.8, r, 0, 0, Math.PI * 2); g.stroke(); }
+  }
+});
+/** Pietra (256 px = 1 m): grana a puntini, macchie più scure e più chiare, qualche vena. */
+const texturaPietraCurata = () => texturaEsempio(256, 57, (g, N, rnd) => {
+  g.fillStyle = 'rgb(200,200,200)'; g.fillRect(0, 0, N, N);
+  for (let k = 0; k < 60; k++) {
+    const v = 150 + rnd() * 90, r = 10 + rnd() * 40;
+    g.fillStyle = `rgba(${v},${v},${v},0.25)`; g.beginPath(); g.arc(rnd() * N, rnd() * N, r, 0, Math.PI * 2); g.fill();
+  }
+  for (let k = 0; k < 9000; k++) {
+    const v = rnd() < 0.5 ? 90 + rnd() * 60 : 215 + rnd() * 40;
+    g.fillStyle = `rgba(${v},${v},${v},0.5)`; g.fillRect(rnd() * N, rnd() * N, 1 + rnd() * 1.5, 1 + rnd() * 1.5);
+  }
+  for (let k = 0; k < 5; k++) {
+    g.strokeStyle = 'rgba(110,110,110,0.35)'; g.lineWidth = 0.8;
+    let x = rnd() * N, y = rnd() * N; g.beginPath(); g.moveTo(x, y);
+    for (let j = 0; j < 8; j++) { x += (rnd() - 0.5) * 40; y += rnd() * 20; g.lineTo(x, y); }
+    g.stroke();
+  }
+});
+/** Paglia (256 px = 1 m): steli lungo v, chiari e scuri, a ciuffi. */
+const texturaPagliaCurata = () => texturaEsempio(256, 63, (g, N, rnd) => {
+  g.fillStyle = 'rgb(150,150,150)'; g.fillRect(0, 0, N, N);
+  for (let k = 0; k < 4200; k++) {
+    const x = rnd() * N, y = rnd() * N, l = 8 + rnd() * 30, v = 110 + rnd() * 140;
+    g.strokeStyle = `rgba(${v},${v},${v},${0.4 + rnd() * 0.5})`; g.lineWidth = 0.6 + rnd() * 1.3;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 10, y + l); g.stroke();
+  }
+});
+/** Tela (256 px = 0,5 m): trama di fili, chiazze di sporco e di sole, un orlo cucito ogni tanto. */
+const texturaTela = () => texturaEsempio(256, 71, (g, N, rnd) => {
+  g.fillStyle = 'rgb(215,215,215)'; g.fillRect(0, 0, N, N);
+  for (let i = 0; i < N; i += 2) {
+    g.fillStyle = `rgba(150,150,150,${0.12 + rnd() * 0.1})`; g.fillRect(i, 0, 1, N);
+    g.fillStyle = `rgba(150,150,150,${0.12 + rnd() * 0.1})`; g.fillRect(0, i, N, 1);
+  }
+  for (let k = 0; k < 25; k++) {
+    const v = 140 + rnd() * 100, r = 12 + rnd() * 45;
+    g.fillStyle = `rgba(${v},${v},${v},0.18)`; g.beginPath(); g.arc(rnd() * N, rnd() * N, r, 0, Math.PI * 2); g.fill();
+  }
+});
+
+/**
+ * Pezzo smussato e irregolare, lungo x: scatola lx × ly × lz con lo spigolo tagliato a 45° (`smusso`), vertici spostati a
+ * caso fino a `storto` m, incurvato al centro di `flessione` m (in y). Coordinate della grana dalla posizione prima di
+ * girarlo (1 m = una ripetizione × `scala`); colore per vertice = `tono` (moltiplica). Poi `muovi` lo mette al suo posto.
+ */
+function pezzo(lx, ly, lz, { smusso = 0.02, storto = 0, flessione = 0, tono = [1, 1, 1], rnd = Math.random, scala = 1, segmenti = 1 } = {}) {
+  // Scatola smussata: 6 facce, 12 smussi, 8 triangoli agli angoli (44 triangoli); lungo x `segmenti` tratti per la
+  // flessione (16 triangoli a tratto in più). Sezione: ottagono (le 4 facce e i 4 smussi).
+  const hx = lx / 2, hy = ly / 2, hz = lz / 2, r = Math.min(smusso, hx * 0.45, hy * 0.45, hz * 0.45), S = Math.max(1, segmenti);
+  const sez = [[hy, hz - r], [hy - r, hz], [-(hy - r), hz], [-hy, hz - r], [-hy, -(hz - r)], [-(hy - r), -hz], [hy - r, -hz], [hy, -(hz - r)]];
+  const ret = [[hy - r, hz - r], [-(hy - r), hz - r], [-(hy - r), -(hz - r)], [hy - r, -(hz - r)]];
+  const salti = new Map();
+  const vertice = (x, y, z) => {                       // storto: lo stesso spostamento dove i vertici coincidono
+    const ch = `${x.toFixed(4)},${y.toFixed(4)},${z.toFixed(4)}`;
+    if (!salti.has(ch)) salti.set(ch, [(rnd() - 0.5) * storto * 0.3, (rnd() - 0.5) * storto, (rnd() - 0.5) * storto]);
+    const s = salti.get(ch), t = hx > 0 ? x / hx : 0;
+    return [x + s[0], y + s[1] + flessione * (1 - t * t), z + s[2]];
+  };
+  const anelli = [];
+  for (let i = 0; i <= S; i++) { const x = -(hx - r) + 2 * (hx - r) * i / S; anelli.push(sez.map(([y, z]) => vertice(x, y, z))); }
+  const capi = [-hx, hx].map((x) => ret.map(([y, z]) => vertice(x, y, z)));
+  const pos = [];
+  const tri = (A, B, C) => {                          // faccia verso fuori rispetto all'asse del pezzo
+    const u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], w = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
+    const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+    const cx = (A[0] + B[0] + C[0]) / 3, tx = hx > 0 ? cx / hx : 0;
+    const d = [cx / 2, (A[1] + B[1] + C[1]) / 3 - flessione * (1 - tx * tx), (A[2] + B[2] + C[2]) / 3];
+    pos.push(...A, ...(n[0] * d[0] + n[1] * d[1] + n[2] * d[2] >= 0 ? [...B, ...C] : [...C, ...B]));
+  };
+  const quad = (A, B, C, D) => { tri(A, B, C); tri(A, C, D); };
+  for (let i = 0; i < S; i++) for (let j = 0; j < 8; j++) quad(anelli[i][j], anelli[i][(j + 1) % 8], anelli[i + 1][(j + 1) % 8], anelli[i + 1][j]);
+  for (const [R, O] of [[capi[0], anelli[0]], [capi[1], anelli[S]]]) {
+    quad(R[0], R[1], R[2], R[3]);
+    for (let k = 0; k < 4; k++) { tri(R[k], O[2 * k], O[2 * k + 1]); quad(O[2 * k + 1], O[(2 * k + 2) % 8], R[(k + 1) % 4], R[k]); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  return conTono(g, tono, scala);
+}
+/** Porta il pezzo al posto: rotazioni (rx, ry, rz, in quest'ordine: z, x, y) poi traslazione. */
+function muovi(g, x, y, z, ry = 0, rx = 0, rz = 0) {
+  if (rz) g.rotateZ(rz);
+  if (rx) g.rotateX(rx);
+  if (ry) g.rotateY(ry);
+  g.translate(x, y, z);
+  return g;
+}
+/** Geometria di Three.js (Lathe, Sfera…) con uv dalla posizione e un tono: come `pezzo`. */
+function conTono(g0, tono, scala = 1) {
+  const g = g0.index ? g0.toNonIndexed() : g0;
+  if (g !== g0) g0.dispose();
+  g.computeVertexNormals();
+  const p = g.attributes.position, nr = g.attributes.normal, n = p.count, uv = new Float32Array(n * 2), col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const ax = Math.abs(nr.getX(i)), ay = Math.abs(nr.getY(i)), az = Math.abs(nr.getZ(i)), x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const [a, b] = ax >= ay && ax >= az ? [z, y] : ay >= az ? [x, z] : [x, y];
+    uv[2 * i] = a * scala; uv[2 * i + 1] = b * scala;
+    col.set(tono, 3 * i);
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return g;
+}
+/** Unisce geometrie non indicizzate con position, normal, uv, color. */
+function uniscieEsempio(lista) {
+  const n = lista.reduce((s, g) => s + g.attributes.position.count, 0);
+  const A = { position: new Float32Array(n * 3), normal: new Float32Array(n * 3), uv: new Float32Array(n * 2), color: new Float32Array(n * 3) };
+  let o = 0;
+  for (const g of lista) {
+    for (const [k, w] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]]) A[k].set(g.attributes[k].array, o * w);
+    o += g.attributes.position.count;
+    g.dispose();
+  }
+  const geo = new THREE.BufferGeometry();
+  for (const [k, w] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]]) geo.setAttribute(k, new THREE.BufferAttribute(A[k], w));
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+/** Materiali degli esempi (uno per grana), creati una volta. */
+let _matEsempi = null;
+function materialiEsempi() {
+  if (_matEsempi) return _matEsempi;
+  const C = ESEMPI.colori, m = (colore, map) => {
+    const x = new THREE.MeshLambertMaterial({ color: colore, map, vertexColors: true });
+    x.emissive.set(colore).multiplyScalar(LUCE_RIFLESSA * 0.5);
+    return x;
+  };
+  _matEsempi = { legno: m(C.legno, texturaLegnoCurato()), pietra: m(C.pietra, texturaPietraCurata()), paglia: m(C.paglia, texturaPagliaCurata()),
+    tela: m(C.tela, texturaTela()) };
+  _matEsempi.tela.side = THREE.DoubleSide;
+  return _matEsempi;
+}
+
+/** Un oggetto curato: { legno: [geo], pietra: [...], ... } → Group, con chiamate e triangoli. */
+function oggettoEsempio(nome, parti) {
+  const M = materialiEsempi(), object = new THREE.Group();
+  object.name = nome;
+  let chiamate = 0, triangoli = 0;
+  for (const [k, lista] of Object.entries(parti)) {
+    if (!lista.length) continue;
+    const geo = uniscieEsempio(lista), mesh = new THREE.Mesh(geo, M[k]);
+    mesh.name = `${nome}-${k}`;
+    object.add(mesh);
+    chiamate++; triangoli += geo.attributes.position.count / 3;
+  }
+  return { object, misure: { chiamate, triangoli: Math.round(triangoli) } };
+}
+
+/** Pozzo curato: vera di conci a corsi sfalsati, copertina di lastre, acqua scura, due pali con la trave, il rullo, la
+ * fune e il secchio a doghe, un tettuccio di assi; lastre di pietra attorno. Coordinate locali, terreno a quota 0. */
+function pozzoCurato(seme) {
+  const E = ESEMPI.pozzo, rnd = rndDa(seme), parti = { legno: [], pietra: [], paglia: [], tela: [] };
+  const tono = (a, b) => { const t = a + rnd() * (b - a); return [t, t * (0.97 + rnd() * 0.05), t * (0.93 + rnd() * 0.07)]; };
+  for (let k = 0; k < E.corsi; k++) {
+    const sfasa = (k % 2) * Math.PI / E.conci;
+    for (let i = 0; i < E.conci; i++) {
+      const a = sfasa + (i / E.conci) * Math.PI * 2, l = (2 * Math.PI * E.raggio / E.conci) * (0.9 + rnd() * 0.06);
+      const h = E.alto * (0.9 + rnd() * 0.15), g = pezzo(l, h, E.fondo * (0.9 + rnd() * 0.2), { smusso: 0.05, storto: 0.035, tono: tono(0.78, 1.05), rnd });
+      parti.pietra.push(muovi(g, Math.cos(a) * E.raggio, -0.1 + k * E.alto + h / 2, Math.sin(a) * E.raggio, -a + Math.PI / 2, 0, (rnd() - 0.5) * 0.05));
+    }
+  }
+  const yTop = -0.1 + E.corsi * E.alto;
+  for (let i = 0; i < 9; i++) {                                          // copertina: lastre larghe che sporgono
+    const a = (i / 9) * Math.PI * 2 + 0.2, l = (2 * Math.PI * (E.raggio + 0.04) / 9) * 0.97;
+    const g = pezzo(l, E.copertina, E.fondo + 0.14, { smusso: 0.035, storto: 0.02, tono: tono(0.85, 1.05), rnd });
+    parti.pietra.push(muovi(g, Math.cos(a) * (E.raggio + 0.04), yTop + E.copertina / 2, Math.sin(a) * (E.raggio + 0.04), -a + Math.PI / 2, (rnd() - 0.5) * 0.05));
+  }
+  const acqua = new THREE.CircleGeometry(E.raggio - E.fondo / 2 + 0.03, 16); acqua.rotateX(-Math.PI / 2); acqua.translate(0, yTop - 0.45, 0);
+  parti.pietra.push(conTono(acqua, [0.12, 0.14, 0.16]));
+  for (let i = 0; i < 11; i++) {                                         // lastre a terra attorno
+    const a = (i / 11) * Math.PI * 2 + rnd() * 0.2, d = E.raggio + 0.55 + rnd() * 0.25;
+    const g = pezzo(0.5 + rnd() * 0.25, 0.08, 0.4 + rnd() * 0.2, { smusso: 0.025, storto: 0.03, tono: tono(0.7, 0.92), rnd });
+    parti.pietra.push(muovi(g, Math.cos(a) * d, 0.0, Math.sin(a) * d, -a + rnd() * 0.3));
+  }
+  // Pali, trave, rullo con la manovella, fune, secchio.
+  const lt = () => ({ smusso: 0.025, storto: 0.02, tono: tono(0.8, 1.05), rnd });
+  for (const s of [-1, 1]) {
+    parti.legno.push(muovi(pezzo(2.75, 0.2, 0.2, { ...lt(), segmenti: 3 }), s * (E.raggio + 0.1), yTop + 1.2, 0, 0, 0, Math.PI / 2 + s * 0.03));
+    parti.legno.push(muovi(pezzo(0.7, 0.12, 0.12, lt()), s * (E.raggio + 0.1) - s * 0.25, yTop + 0.4, 0, 0, 0, s * 0.8));   // saetta
+  }
+  parti.legno.push(muovi(pezzo(2.6, 0.16, 0.16, { ...lt(), segmenti: 3, flessione: -0.02 }), 0, yTop + 2.35, 0));
+  const rullo = new THREE.CylinderGeometry(0.09, 0.09, 2.0, 10); rullo.rotateZ(Math.PI / 2); rullo.translate(0, yTop + 1.75, 0);
+  parti.legno.push(conTono(rullo, tono(0.75, 0.95)));
+  parti.legno.push(muovi(pezzo(0.35, 0.05, 0.05, lt()), E.raggio + 0.32, yTop + 1.75, 0.15, 0, Math.PI / 2, 0));
+  const fune = new THREE.CylinderGeometry(0.015, 0.015, 1.05, 5); fune.translate(0.15, yTop + 1.2, 0);
+  parti.paglia.push(conTono(fune, [0.7, 0.65, 0.5]));
+  const secchio = new THREE.LatheGeometry([[0.0, 0], [0.13, 0], [0.13, 0.01], [0.16, 0.26], [0.15, 0.27]].map(([x, y]) => new THREE.Vector2(x, y)), 10);
+  secchio.translate(0.15, yTop + 0.45, 0);
+  parti.legno.push(conTono(secchio, tono(0.85, 1.0), 2));
+  // Tettuccio: due falde di assi sulla trave.
+  for (const s of [-1, 1]) for (let i = 0; i < 12; i++) {
+    const g = pezzo(1.05, 0.03, 0.235, { smusso: 0.01, storto: 0.015, tono: tono(0.6, 0.95), rnd });
+    g.rotateY(Math.PI / 2); g.rotateX(s * 0.6);
+    g.translate(-1.3 + (i + 0.5) * 2.6 / 12, yTop + 2.43 + 0.03 + 0.42 * 0.68 - 0.08, s * 0.43);
+    parti.legno.push(g);
+  }
+  parti.legno.push(muovi(pezzo(2.75, 0.08, 0.1, lt()), 0, yTop + 2.43 + 0.36, 0));   // colmo del tettuccio
+  return oggettoEsempio('esempio-pozzo-nuovo', parti);
+}
+
+/** Bancarella curata: piano di assi con le fessure, gambe e traverse, quattro pali, tenda a strisce che cala nel mezzo con
+ * la balza a smerli, ceste di vimini colme di frutta, sacchi legati, una cassa di assi, lo sgabello. */
+function bancoCurato(seme) {
+  const E = ESEMPI.banco, M = MERCATO, rnd = rndDa(seme), parti = { legno: [], pietra: [], paglia: [], tela: [] };
+  const tono = (a, b) => { const t = a + rnd() * (b - a); return [t, t * (0.96 + rnd() * 0.06), t * (0.9 + rnd() * 0.1)]; };
+  const lt = (o = {}) => ({ smusso: 0.012, storto: 0.012, tono: tono(0.75, 1.1), rnd, ...o });
+  const a = E.largo / 2, b = E.fondo / 2;
+  for (let i = 0; i < 5; i++) parti.legno.push(muovi(pezzo(E.largo + 0.1, 0.045, E.fondo / 5 - 0.02, lt({ segmenti: 3, flessione: -0.006 })), (rnd() - 0.5) * 0.06, E.piano, -b + (i + 0.5) * E.fondo / 5));
+  parti.legno.push(muovi(pezzo(E.largo, 0.2, 0.03, lt()), 0, E.piano - 0.13, b - 0.02));        // fascia davanti
+  for (const i of [-1, 1]) for (const j of [-1, 1]) {
+    parti.legno.push(muovi(pezzo(E.pali, 0.09, 0.09, lt({ segmenti: 3, storto: 0.02 })), i * (a - 0.04), E.pali / 2, j * (b - 0.04), 0, 0, Math.PI / 2 + (rnd() - 0.5) * 0.03));
+  }
+  for (const j of [-1, 1]) parti.legno.push(muovi(pezzo(E.largo - 0.1, 0.06, 0.05, lt()), 0, 0.25, j * (b - 0.04)));       // traverse basse
+  for (const j of [-1, 1]) parti.legno.push(muovi(pezzo(E.largo + 0.15, 0.06, 0.06, lt()), 0, E.pali - 0.03, j * (b - 0.04)));
+  // Tenda: telo 14 × 6 che cala nel mezzo (catenaria approssimata), più alto dietro; strisce col colore della tenda.
+  const tinta = M.tende[Math.floor(rnd() * M.tende.length)], strisce = rnd() < 0.6;
+  const telo = new THREE.PlaneGeometry(E.largo + 0.3, E.fondo + 0.5, 14, 6).toNonIndexed();
+  telo.rotateX(-Math.PI / 2);
+  const p = telo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i), tx = x / (a + 0.15), tz = z / (b + 0.25);
+    p.setY(i, E.pali + 0.12 - 0.15 * tz - E.cala * (1 - tx * tx) * (1 - 0.6 * tz * tz) + 0.02 * Math.sin(x * 9 + z * 4));
+  }
+  const gTelo = conTono(telo, [1, 1, 1], 2);
+  const cT = gTelo.attributes.color, pT = gTelo.attributes.position;
+  for (let i = 0; i < pT.count; i++) {
+    const banda = Math.floor((pT.getX(i) + a + 0.15) / ((E.largo + 0.3) / 7) + 1e-4);
+    cT.setXYZ(i, ...(strisce && banda % 2 ? M.bianco : tinta));
+  }
+  parti.tela.push(gTelo);
+  // Balza davanti a smerli: striscia verticale col bordo basso a onde.
+  const balza = new THREE.PlaneGeometry(E.largo + 0.3, 0.28, 24, 2).toNonIndexed();
+  const pb = balza.attributes.position;
+  for (let i = 0; i < pb.count; i++) {
+    const x = pb.getX(i), y = pb.getY(i), tx = x / (a + 0.15);
+    const basso = y < 0 ? -0.06 * Math.abs(Math.sin((x + a) * Math.PI * 4)) : 0;
+    pb.setXYZ(i, x, E.pali + 0.12 + 0.15 - E.cala * 0.4 * (1 - tx * tx) - 0.14 + y + basso, b + 0.25 + 0.01);
+  }
+  parti.tela.push(conTono(balza, tinta, 2));
+  // Merce: ceste di vimini (paglia) con la frutta ammucchiata, due sacchi legati, una cassa di assi a terra.
+  for (let k = 0; k < 3; k++) {
+    const cx = -0.75 + k * 0.75 + (rnd() - 0.5) * 0.08, cz = -0.05 + (rnd() - 0.5) * 0.1;
+    const cesta = new THREE.LatheGeometry([[0, 0], [0.2, 0], [0.27, 0.16], [0.29, 0.17], [0.27, 0.18]].map(([x, y]) => new THREE.Vector2(x, y)), 12);
+    cesta.translate(cx, E.piano + 0.023, cz);
+    parti.paglia.push(conTono(cesta, tono(0.7, 0.9), 3));
+    const col = M.frutta[Math.floor(rnd() * M.frutta.length)];
+    for (let j = 0; j < 13; j++) {
+      const r = 0.055 + rnd() * 0.02, ang = rnd() * Math.PI * 2, dd = Math.sqrt(rnd()) * 0.2, alt = j < 8 ? 0 : 0.07;
+      const fr = new THREE.IcosahedronGeometry(r, 0); fr.rotateY(rnd() * 3); fr.scale(1, 0.9, 1);
+      fr.translate(cx + Math.cos(ang) * dd * (alt ? 0.6 : 1), E.piano + 0.17 + alt + r * 0.5, cz + Math.sin(ang) * dd * (alt ? 0.6 : 1));
+      parti.tela.push(conTono(fr, col.map((c) => c * (0.85 + rnd() * 0.25))));
+    }
+  }
+  const lato = rnd() < 0.5 ? -1 : 1;
+  for (let k = 0; k < 2; k++) {                                         // sacchi: corpo gonfio e collo legato
+    const sacco = new THREE.LatheGeometry([[0, 0], [0.2, 0.01], [0.24, 0.15], [0.22, 0.38], [0.12, 0.5], [0.06, 0.54], [0.08, 0.6], [0.03, 0.63]].map(([x, y]) => new THREE.Vector2(x, y)), 10);
+    const sp = sacco.attributes.position;
+    for (let i = 0; i < sp.count; i++) { const x = sp.getX(i), z = sp.getZ(i); const w = 1 + 0.08 * Math.sin(Math.atan2(z, x) * 3 + k); sp.setX(i, x * w); sp.setZ(i, z * w); }
+    sacco.rotateY(rnd() * 3); sacco.translate(lato * (a + 0.4 + k * 0.42), 0, -0.2 + k * 0.35);
+    parti.tela.push(conTono(sacco, M.sacco.map((c) => c * (0.9 + rnd() * 0.15)), 2));
+  }
+  const cassa = { x: -lato * (a + 0.45), z: 0.1 };                     // cassa di assi: fondo, quattro sponde a doghe
+  for (let i = 0; i < 3; i++) for (const j of [-1, 1]) {
+    parti.legno.push(muovi(pezzo(0.6, 0.11, 0.025, lt()), cassa.x, 0.07 + i * 0.13, cassa.z + j * 0.22));
+    parti.legno.push(muovi(pezzo(0.44, 0.11, 0.025, lt()), cassa.x + j * 0.29, 0.07 + i * 0.13, cassa.z, Math.PI / 2));
+  }
+  for (let j = 0; j < 4; j++) {                                         // cavoli nella cassa
+    const cv = new THREE.IcosahedronGeometry(0.11, 1); cv.translate(cassa.x - 0.18 + j * 0.12, 0.38, cassa.z + (j % 2 ? 0.08 : -0.08));
+    parti.tela.push(conTono(cv, [0.35 + rnd() * 0.1, 0.55 + rnd() * 0.1, 0.22]));
+  }
+  for (const i of [-1, 1]) for (const j of [-1, 1]) parti.legno.push(muovi(pezzo(0.42, 0.05, 0.05, lt()), 0.2 + i * 0.13, 0.21, -b - 0.55 + j * 0.13, 0, 0, Math.PI / 2));
+  parti.legno.push(muovi(pezzo(0.36, 0.05, 0.34, lt()), 0.2, 0.44, -b - 0.55));                // sgabello
+  return oggettoEsempio('esempio-banco-nuovo', parti);
+}
+
+/** Fienile curato: sei pali squadrati a mano con le saette, travi e puntoni, il tetto di assi sovrapposte, il fieno a
+ * blocco col cimale mosso e i ciuffi a terra, il pagliaio a cono attorno al palo. */
+function fienileCurato(seme) {
+  const E = ESEMPI.fienile, rnd = rndDa(seme), parti = { legno: [], pietra: [], paglia: [], tela: [] };
+  const tono = (a, b) => { const t = a + rnd() * (b - a); return [t, t * (0.96 + rnd() * 0.06), t * (0.9 + rnd() * 0.1)]; };
+  const lt = (o = {}) => ({ smusso: 0.03, storto: 0.03, tono: tono(0.72, 1.05), rnd, ...o });
+  const a = E.largo / 2, b = E.fondo / 2, G = E.gronda, colmo = G + b * E.falda;
+  for (const i of [-1, 0, 1]) for (const j of [-1, 1]) {
+    const x = i * (a - 0.25), z = j * (b - 0.25), h = G + 0.1;
+    parti.legno.push(muovi(pezzo(h + 0.3, 0.24, 0.24, lt({ segmenti: 4, storto: 0.05 })), x, h / 2 - 0.15, z, 0, 0, Math.PI / 2 + (rnd() - 0.5) * 0.025));
+    parti.pietra.push(muovi(pezzo(0.45, 0.22, 0.45, { smusso: 0.06, storto: 0.06, tono: tono(0.75, 0.95), rnd }), x, 0.06, z, rnd()));   // plinto
+    for (const s of i === 0 ? [-1, 1] : [-i]) {                         // saette verso la trave lunga
+      parti.legno.push(muovi(pezzo(1.1, 0.12, 0.12, lt()), x + s * 0.42, G - 0.45, z, 0, 0, s * 0.78));
+    }
+  }
+  for (const j of [-1, 1]) parti.legno.push(muovi(pezzo(E.largo + 0.4, 0.26, 0.22, lt({ segmenti: 5, flessione: -0.04 })), 0, G + 0.08, j * (b - 0.25)));
+  for (const i of [-1, 0, 1]) parti.legno.push(muovi(pezzo(E.fondo, 0.2, 0.18, lt({ segmenti: 3 })), i * (a - 0.25), G + 0.3, 0, Math.PI / 2));
+  // Puntoni e colmo, poi le assi del tetto (sporto 0,45 m) sovrapposte come scandole lunghe.
+  const lF = Math.hypot(b + 0.45, (b + 0.45) * E.falda), ang = Math.atan(E.falda);
+  for (let i = 0; i < 6; i++) for (const j of [-1, 1]) {
+    const x = -a + 0.1 + i * (E.largo - 0.2) / 5, g = pezzo(lF, 0.14, 0.1, lt());
+    g.rotateZ(-ang); g.rotateY(j > 0 ? -Math.PI / 2 : Math.PI / 2);
+    g.translate(x, (G + 0.35 + colmo + 0.35) / 2 - 0.1, j * (b + 0.45) / 2);
+    parti.legno.push(g);
+  }
+  parti.legno.push(muovi(pezzo(E.largo + 0.9, 0.18, 0.14, lt({ segmenti: 5, flessione: -0.05 })), 0, colmo + 0.32, 0));
+  const file = Math.ceil(lF / 0.42);
+  for (const j of [-1, 1]) for (let k = 0; k < file; k++) {
+    let x = -a - 0.45;
+    while (x < a + 0.45) {
+      const l = Math.min(2 + rnd() * 1.6, a + 0.45 - x);
+      if (l < 0.3) break;
+      const g = pezzo(l, 0.035, 0.46, { smusso: 0.01, storto: 0.025, tono: tono(0.55, 0.95), rnd, segmenti: 1 });
+      const t = (k + 0.5) / file, d = (b + 0.45) * (1 - t);
+      g.rotateX(j * ang + j * 0.04);
+      g.translate(x + l / 2, colmo + 0.42 - d * E.falda + (k % 2) * 0.02, j * d);
+      parti.legno.push(g);
+      x += l + 0.01;
+    }
+  }
+  // Fieno a blocco sotto il tetto, dietro: griglia col cimale mosso, i lati che sbuffano; ciuffi a terra.
+  const hF = 1.8 + rnd() * 0.5, fieno = new THREE.BoxGeometry(E.largo - 0.8, hF, b * 1.1, 10, 4, 6).toNonIndexed();
+  const pf = fieno.attributes.position;
+  for (let i = 0; i < pf.count; i++) {
+    const x = pf.getX(i), y = pf.getY(i), z = pf.getZ(i), su = (y + hF / 2) / hF;
+    const n = Math.sin(x * 2.3 + z * 1.7) * 0.5 + Math.sin(x * 5.1 - z * 3.3) * 0.3 + Math.sin(x * 11 + z * 7) * 0.2;
+    const fuori = 1 + 0.05 * su + 0.04 * n;
+    pf.setXYZ(i, x * (1 + 0.02 * n), y + (su > 0.99 ? 0.2 * n : 0.05 * n) + hF / 2, z * fuori);
+  }
+  fieno.translate(0, 0, -b * 0.4);
+  parti.paglia.push(conTono(fieno, tono(0.85, 1.0), 1));
+  for (let k = 0; k < 14; k++) {
+    const c = new THREE.ConeGeometry(0.25 + rnd() * 0.3, 0.12 + rnd() * 0.1, 7);
+    c.translate((rnd() - 0.5) * E.largo, 0.05, b * 0.1 + rnd() * b * 0.8);
+    parti.paglia.push(conTono(c, tono(0.8, 1.0)));
+  }
+  // Pagliaio a cono attorno al palo, di fianco.
+  const lato = rnd() < 0.5 ? -1 : 1, px = lato * (a + 2.4), pz = -b * 0.3;
+  const prof = [[0, 0], [1.45, 0], [1.55, 0.4], [1.35, 1.5], [0.85, 2.6], [0.3, 3.3], [0.06, 3.55]].map(([x, y]) => new THREE.Vector2(x, y));
+  const pagl = new THREE.LatheGeometry(prof, 16).toNonIndexed(), pp = pagl.attributes.position;
+  for (let i = 0; i < pp.count; i++) {
+    const x = pp.getX(i), y = pp.getY(i), z = pp.getZ(i), an = Math.atan2(z, x), w = 1 + 0.06 * Math.sin(an * 5 + y * 2) + 0.03 * Math.sin(an * 13);
+    pp.setXYZ(i, x * w, y, z * w);
+  }
+  pagl.translate(px, 0, pz);
+  parti.paglia.push(conTono(pagl, tono(0.8, 0.95), 1));
+  parti.legno.push(muovi(pezzo(4.4, 0.1, 0.1, lt()), px, 2.2, pz, 0, 0, Math.PI / 2));
+  return oggettoEsempio('esempio-fienile-nuovo', parti);
+}
+
+/**
+ * Esempi affiancati (main.js, `&esempi=case`): in fila lungo x, per ogni tipo il modello di oggi (kit) a sinistra e il
+ * curato a destra; il fronte verso +z. `terreno(u, v)`: quota relativa al centro della fila. Misure per oggetto.
+ */
+export function creaEsempiCase({ terreno = () => 0, seme = 7 } = {}) {
+  const object = new THREE.Group();
+  object.name = 'esempi-case';
+  const fila = [
+    { tipo: 'pozzo', x: -15, nuovo: -10.5 },
+    { tipo: 'banco', x: -4, nuovo: 0 },
+    { tipo: 'fienile', x: 7, nuovo: 19 },
+  ];
+  const misure = [];
+  for (const F of fila) {
+    const kit = creaKit({ X: (u) => u, Z: (u, v) => v, terreno: (u, v) => terreno(u + F.x, v), seme, nome: `esempio-${F.tipo}-vecchio`, contesto: 'borgo' });
+    if (F.tipo === 'pozzo') kit.pozzo(0, 0);
+    else if (F.tipo === 'banco') kit.banco(0, 0, 0, 1);
+    else kit.edificio('fienile', { u: 0, v: 0, fu: 0, fv: 1 });
+    const r = kit.chiudi();
+    r.object.position.x = F.x;
+    object.add(r.object);
+    const n = (F.tipo === 'pozzo' ? pozzoCurato : F.tipo === 'banco' ? bancoCurato : fienileCurato)(seme);
+    n.object.position.set(F.nuovo, terreno(F.nuovo, 0), 0);
+    object.add(n.object);
+    misure.push({ tipo: F.tipo, vecchio: { chiamate: r.misure.chiamate, triangoli: Math.round(r.misure.triangoli) }, nuovo: n.misure });
+  }
+  return { object, misure };
+}
