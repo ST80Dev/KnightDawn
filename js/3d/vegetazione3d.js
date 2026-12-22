@@ -2455,7 +2455,7 @@ export function passaggiVietati(o) {
 // arbusto illuminati come un volume unico), occlusione dipinta nei colori per vertice e una grana disegnata in canvas
 // (foglie, corteccia, pietra) applicata a proiezione triplanare nel materiale. Senza il parametro non si costruisce nulla.
 
-const ESEMPI = { avanti: 22, posti: [-12, -4.5, 1, 4, 7.5, 11],
+const ESEMPI = { avanti: 26, posti: [-19, -12, -5, 0.5, 3.2, 5.9, 9.5, 12.5, 15.5],
   trama: { foglie: [1.3, 0.9], corteccia: [0.7, 0.85], pietra: [1.1, 0.8] } };   // m per ripetizione, forza
 
 /** Rumore 3D a ottave, circa −1…1. */
@@ -2653,8 +2653,8 @@ function arbustoEsempio() {
 }
 
 /** Masso d'esempio: sfera suddivisa mossa da rumore, fratture piane con spigoli smussati, base nel terreno. */
-function massoEsempio() {
-  const rnd = casuale(9003), geo = new THREE.IcosahedronGeometry(1, 6), p = geo.attributes.position, d = new THREE.Vector3();
+function massoEsempio(dettaglio = 6) {
+  const rnd = casuale(9003), geo = new THREE.IcosahedronGeometry(1, dettaglio), p = geo.attributes.position, d = new THREE.Vector3();
   const piani = Array.from({ length: 6 }, (_, k) => {
     const a = rnd() * 6.283, e = k < 2 ? 0.9 + rnd() * 0.5 : rnd() * 0.6;   // due tagli quasi in alto, gli altri sui lati
     return { n: new THREE.Vector3(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)), o: 0.62 + rnd() * 0.18 };
@@ -2690,6 +2690,120 @@ function massoEsempio() {
   return geo;
 }
 
+// ── Secondo giro (22/12/2026, giudizio dell'utente sulla #755): «masso e arbusto anche fin troppo realistici»; per albero
+// e arbusto il problema è la «forma piena senza frastagliature, troppi arrotondamenti e pochi buchi di vegetazione». Ora
+// la chioma è fatta di ciuffi separati (ognuno di 2–3 lobi spigolosi) in cima a rametti, con vuoti fra l'uno e l'altro
+// da cui si vedono cielo e rami; colore diverso per ciuffo, più scuro dentro e sotto; grana leggera. I vuoti sono di
+// geometria, non di trasparenza: niente alpha-test (che costerebbe di più: spegne il rifiuto anticipato dei pixel).
+
+const ESEMPI2 = { lobo: { dettaglio: 1, punte: 0.42, sotto: 0.55 }, grana: { foglie: [1.6, 0.35], pietra: [1.4, 0.3] } };
+
+/** Ciuffo frastagliato: 2–3 lobi spigolosi (icosaedri poco suddivisi con punte dal rumore), colore suo. */
+function ciuffoFrastagliato(cx, cy, cz, r, rnd, seme, tinta, centroChioma, raggioChioma) {
+  const L = ESEMPI2.lobo, parti = [], n = 2 + Math.floor(rnd() * 2);
+  for (let k = 0; k < n; k++) {
+    const rr = r * (0.55 + 0.35 * rnd()), ox = (rnd() - 0.5) * r * 1.1, oy = (rnd() - 0.3) * r * 0.6, oz = (rnd() - 0.5) * r * 1.1;
+    const geo = new THREE.IcosahedronGeometry(rr, L.dettaglio), p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), wx = cx + ox + x, wy = cy + oy + y, wz = cz + oz + z;
+      const punta = 1 + L.punte * (rumore3(wx * 3.7, wy * 3.7, wz * 3.7, seme) - 0.5) * 2;   // punte e rientranze
+      const sy = y < 0 ? L.sotto : 1;                                                        // sotto più piatto
+      p.setXYZ(i, cx + ox + x * punta, cy + oy + y * punta * sy, cz + oz + z * punta);
+    }
+    parti.push(geo);
+  }
+  const geo = mergeNonIndicizzate(parti);
+  normaliEsempio(geo, 0.25, new THREE.Vector3(cx, cy, cz), 0.35, [1, 1, 1]);
+  // Colore: tinta del ciuffo, più scuro sotto e verso il centro della chioma (luce/ombra interna), un tono per faccia.
+  const p = geo.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color();
+  const dentro = centroChioma ? Math.max(0, 1 - Math.hypot(cx - centroChioma.x, (cy - centroChioma.y) * 1.3, cz - centroChioma.z) / raggioChioma) : 0;
+  let faccia = 1;
+  for (let i = 0; i < p.count; i++) {
+    if (i % 3 === 0) faccia = 0.88 + 0.24 * rnd();
+    const su = Math.min(1, Math.max(0, (p.getY(i) - cy) / r * 0.6 + 0.55));
+    c.copy(tinta[0]).lerp(tinta[1], su).multiplyScalar(faccia * (1 - 0.45 * dentro));
+    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return geo;
+}
+/** Tinta di un ciuffo: i due verdi della specie spostati in luce e calore, diversi da ciuffo a ciuffo. */
+function tintaCiuffo(colori, rnd) {
+  const l = 0.8 + 0.4 * rnd(), caldo = (rnd() - 0.5) * 0.16;
+  return colori.map((h) => { const c = new THREE.Color(h).multiplyScalar(l); c.r *= 1 + caldo; c.b *= 1 - caldo; return c; });
+}
+
+/** Tronco d'esempio (come la #755): curvo, piede e costole nella stessa maglia. */
+function troncoEsempio(H) {
+  const lati = 12, segY = 16, geo = new THREE.CylinderGeometry(1, 1, 1, lati, segY, true); geo.translate(0, 0.5, 0);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const t = p.getY(i), a = Math.atan2(p.getZ(i), p.getX(i)), y = -0.4 + t * (H + 0.4);
+    let r = 0.23 * (1 - 0.5 * Math.max(0, y) / H);
+    r *= 1 + 0.7 * Math.exp(-Math.max(0, y) * 1.9) * (0.45 + 0.55 * Math.pow(Math.max(0, Math.cos(5 * a + 0.7)), 3));
+    r *= 1 + 0.08 * rumoreOttave(Math.cos(a) * 1.6, y * 1.4, Math.sin(a) * 1.6, 21, 2);
+    p.setXYZ(i, 0.18 * Math.sin(y * 0.55 + 0.4) + Math.cos(a) * r, y, 0.12 * Math.sin(y * 0.8 + 2.1) + Math.sin(a) * r);
+  }
+  geo.computeVertexNormals();
+  const cor = new THREE.Color(COL.corteccia);
+  return colora(geo, (c, x, y) => c.copy(cor).multiplyScalar(0.62 + 0.38 * Math.min(1, Math.max(0, (y + 0.2) / 2.2))));
+}
+
+/** Latifoglia, secondo giro: rami principali e secondari visibili, ciuffi separati con vuoti in mezzo. */
+function latifogliaEsempio2() {
+  const rnd = casuale(9301), H = 4.2, legno = [troncoEsempio(H)], ciuffi = [];
+  const cima = [0.18 * Math.sin(H * 0.55 + 0.4), H, 0.12 * Math.sin(H * 0.8 + 2.1)];
+  const centro = new THREE.Vector3(0, H + 2.4, 0), F = COL.foglia;
+  const aggiungi = (x, y, z, r) => ciuffi.push(ciuffoFrastagliato(x, y, z, r, rnd, 9400 + ciuffi.length * 17, tintaCiuffo(F, rnd), centro, 3.4));
+  for (let k = 0; k < 6; k++) {
+    const an = k * 1.05 + rnd() * 0.5, y0 = 3.0 + k * 0.3, L = 1.7 + rnd() * 1.1;
+    const x1 = Math.cos(an) * L, z1 = Math.sin(an) * L, y1 = y0 + 1.3 + rnd() * 1.3;
+    legno.push(ramoCurvo([[cima[0] * 0.8, y0, cima[2] * 0.8], [x1 * 0.45, y0 + 0.8, z1 * 0.45], [x1, y1, z1]], 0.1, 0.035, COL.corteccia, 6, 5));
+    for (let j = 0; j < 3; j++) {                         // rametti dalla punta del ramo, un ciuffo in cima a ognuno
+      const a2 = an + (j - 1) * 0.9 + (rnd() - 0.5) * 0.4, l2 = 0.7 + rnd() * 0.7;
+      const x2 = x1 + Math.cos(a2) * l2, z2 = z1 + Math.sin(a2) * l2, y2 = y1 + 0.2 + rnd() * 0.8;
+      legno.push(ramoVerso(x1, y1, z1, x2, y2, z2, 0.035, 0.015, COL.corteccia, 4));
+      aggiungi(x2, y2 + 0.15, z2, 0.62 + rnd() * 0.3);
+    }
+    aggiungi(x1 * 0.7, y1 - 0.1, z1 * 0.7, 0.55 + rnd() * 0.25);   // uno più dentro, più scuro
+  }
+  legno.push(ramoCurvo([[cima[0], H - 0.2, cima[2]], [cima[0] * 0.6, H + 1.3, 0.1], [0.2, H + 2.8, -0.1]], 0.11, 0.04, COL.corteccia, 6, 5));
+  for (let j = 0; j < 4; j++) { const a = j * 1.6 + rnd(); aggiungi(0.2 + Math.cos(a) * 0.8, H + 3.0 + rnd() * 0.7, -0.1 + Math.sin(a) * 0.8, 0.6 + rnd() * 0.25); }
+  return { tronco: unisci(legno), chioma: unisci(ciuffi) };
+}
+
+/** Arbusto, secondo giro: rametti dal suolo, ciuffi piccoli separati, rami che si vedono fra un ciuffo e l'altro. */
+function arbustoEsempio2() {
+  const rnd = casuale(9302), rami = [], ciuffi = [], C = COL.cespuglio, centro = new THREE.Vector3(0, 0.5, 0);
+  for (let k = 0; k < 9; k++) {
+    const an = k * 0.72 + rnd() * 0.5, d = 0.25 + rnd() * 0.6, y = 0.35 + rnd() * 0.65;
+    const x = Math.cos(an) * d, z = Math.sin(an) * d;
+    rami.push(ramoVerso(Math.cos(an) * 0.05, -0.1, Math.sin(an) * 0.05, x, y, z, 0.03, 0.012, COL.corteccia, 4));
+    ciuffi.push(ciuffoFrastagliato(x, y + 0.08, z, 0.26 + rnd() * 0.12, rnd, 9500 + k * 13, tintaCiuffo(C, rnd), centro, 1.1));
+  }
+  return { rami: unisci(rami), foglie: unisci(ciuffi) };
+}
+
+/** Masso, secondo giro: la forma della #755 più semplice (meno facce, più sfaccettato), colori meno dettagliati. */
+function massoEsempio2() {
+  const g = massoEsempio(4), p = g.attributes.position;   // 500 triangoli invece di 980
+  // Stessa forma, ma sfaccettata come le rocce del gioco: normali per faccia con poco ammorbidimento.
+  normaliEsempio(g, 0.3);
+  const col = g.attributes.color, c = new THREE.Color(), base = new THREE.Color(COL.roccia[0]).lerp(new THREE.Color(COL.roccia[1]), 0.55);
+  const lich = new THREE.Color('#9d9c6c');
+  for (let i = 0; i < p.count; i += 3) {                   // un colore per faccia: grandi campiture, licheni a macchie
+    const x = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, y = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, z = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3;
+    const t = rumoreOttave(x * 0.7, y * 0.7, z * 0.7, 51, 2);
+    c.copy(base).multiplyScalar(0.88 + 0.22 * t);
+    const ny = g.attributes.normal.getY(i);
+    if (ny > 0.5 && rumoreOttave(x * 1.1, y * 1.1, z * 1.1, 53, 2) > 0.2) c.lerp(lich, 0.55);
+    if (y < 0.05) c.multiplyScalar(0.8);
+    for (let j = 0; j < 3; j++) col.setXYZ(i + j, c.r, c.g, c.b);
+  }
+  col.needsUpdate = true;
+  return g;
+}
+
 /** Cartellino sopra l'oggetto («oggi» / «nuovo»). */
 function cartellino(testo) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 64;
@@ -2711,13 +2825,17 @@ export function creaEsempiVegetazione(suolo, x, z, direzione) {
   const lambert = (piatto) => new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: !!piatto });
   const T = ESEMPI.trama, foglie = tramaFoglie(), corteccia = tramaCorteccia(), pietra = tramaPietra();
   const albero = latifogliaEsempio(), arbusto = arbustoEsempio(), masso = massoEsempio();
+  const albero2 = latifogliaEsempio2(), arbusto2 = arbustoEsempio2(), masso2 = massoEsempio2(), G = ESEMPI2.grana;
   const oggetti = [
     { nome: 'latifoglia oggi', parti: [[M.latifoglia[0].varianti[0], lambert(false)]] },
-    { nome: 'latifoglia nuova', parti: [[albero.tronco, materialeTrama(corteccia, ...T.corteccia)], [albero.chioma, materialeTrama(foglie, ...T.foglie)]] },
+    { nome: 'latifoglia #755', parti: [[albero.tronco, materialeTrama(corteccia, ...T.corteccia)], [albero.chioma, materialeTrama(foglie, ...T.foglie)]] },
+    { nome: 'latifoglia nuova', parti: [[albero2.tronco, materialeTrama(corteccia, ...T.corteccia)], [albero2.chioma, materialeTrama(foglie, ...G.foglie)]] },
     { nome: 'arbusto oggi', parti: [[M.cespuglio[0].varianti[0], lambert(false)]] },
-    { nome: 'arbusto nuovo', parti: [[arbusto.rami, lambert(false)], [arbusto.foglie, materialeTrama(foglie, T.foglie[0] * 0.6, T.foglie[1])]] },
+    { nome: 'arbusto #755', parti: [[arbusto.rami, lambert(false)], [arbusto.foglie, materialeTrama(foglie, T.foglie[0] * 0.6, T.foglie[1])]] },
+    { nome: 'arbusto nuovo', parti: [[arbusto2.rami, lambert(false)], [arbusto2.foglie, materialeTrama(foglie, G.foglie[0] * 0.6, G.foglie[1])]] },
     { nome: 'masso oggi', parti: [[M.masso[0].varianti[0], lambert(true)]] },
-    { nome: 'masso nuovo', parti: [[masso, materialeTrama(pietra, ...T.pietra)]] },
+    { nome: 'masso #755', parti: [[masso, materialeTrama(pietra, ...T.pietra)]] },
+    { nome: 'masso nuovo', parti: [[masso2, materialeTrama(pietra, ...G.pietra)]] },
   ];
   const misure = [];
   oggetti.forEach((o, k) => {
