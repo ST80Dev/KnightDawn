@@ -245,6 +245,22 @@ gli adulti nei villaggi ~55 % per le vie (prima ~33 %) e 50 % negli orti e nei c
 ai villaggi (prima 27 %), ~34 % vicino ai borghi (prima 18 %), ~12 % in campagna (prima 0, il resto pellegrini e
 venditori). Borghi e mercato invariati (44–55 % e 25 %).
 
+Correzione (22/12/2026, segnalazione dell'utente: una calotta bianca con macchie scure copriva il viso). La cuffia era una
+calotta sferica che scendeva sotto l'equatore anche davanti; il velo un tronco di cono chiuso tutt'intorno fino agli
+occhi; in più i capelli (fino a 0,138 m di lato) bucavano la cuffia (0,133). Ora la cuffia è un guscio aderente
+(`copricapo`): bordo sulla fronte, viso scoperto, sopra le orecchie fino alla nuca. Il velo è la stessa cuffia più un drappo
+dietro, aperto davanti e a due facce (`drappo`). Sotto cuffia e velo i capelli rientrano nel cranio (shader). Vertici di lino
+davanti al viso: cuffia 6 → 0, velo 5 → 0.
+
+**Attrezzi in mano** (22/12/2026, richiesta dell'utente: «chi porta oggetti deve impugnarli»):
+- lancia e bordone stanno nella mano destra e ne seguono il braccio (stesso snodo), che oscilla del 65 % in meno;
+- la zappa è in spalla, retta dalla mano destra davanti al petto: braccio fermo e un poco avanti, gomito piegato
+  (`PRESA`; il gomito del braccio è nuovo nello shader e si piega solo per chi la porta);
+- la gerla ha gli spallacci;
+- chi tiene un attrezzo, al cenno, saluta col capo invece che col braccio.
+
+Triangoli per persona 1.585 → 1.708 (+7,8 %), attributi e chiamate invariati.
+
 ### Gesto di saluto (17/12/2026) — fatto, da provare
 
 Richiesta dell'utente per MISSIONI (persone importanti che si fanno notare entro 15 m): `persona.gesto('cenno')` alza il
