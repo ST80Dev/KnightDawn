@@ -53,7 +53,7 @@ import { creaCartelli, disegnaPannello } from './cartelli3d.js';
 import { distanzaStrada, percorsiStrade, attraversamentiBlocco } from '../mondo/strade.js';
 import { posizionaVegetazione, posizionaVegetazioneAPezzi, coperturaMondo, coperturaTavullia, contaLegna, legnaEntro, alberiDentroMura, aggiungiAlberi } from '../mondo/vegetazione.js';
 import { aggiornaCortili } from './cortili3d.js';
-import { creaVegetazione, creaVegetazioneAPezzi, fonteAlberi, passaggiVietati } from './vegetazione3d.js';
+import { creaVegetazione, creaVegetazioneAPezzi, fonteAlberi, passaggiVietati, creaEsempiVegetazione } from './vegetazione3d.js';
 import { creaAbitanti, ABITANTI } from './abitanti3d.js';
 import { creaCarri, BATTUTE } from './carri3d.js';
 import { creaPersone } from './persone3d.js';
@@ -6799,6 +6799,12 @@ async function init() {
       }
     }
     scriviIndirizzo();
+  }
+  // Esempi di confronto della vegetazione (`&esempi=vegetazione`): albero, arbusto e masso di oggi e rifatti, affiancati
+  // davanti al cavaliere (vegetazione3d.js, creaEsempiVegetazione). Senza il parametro non si costruisce nulla.
+  if (PARAMETRI.get('esempi') === 'vegetazione' && knight) {
+    const k = knight.stato;
+    scene.add(creaEsempiVegetazione(suolo, k.x, k.z, k.direzione).gruppo);
   }
 
   // Casate generate dalla Carta (anticipo di G3): la casata di partenza ha lo stesso nome di vegliaNomeCasata.

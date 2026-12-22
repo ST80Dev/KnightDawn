@@ -2446,3 +2446,293 @@ export function passaggiVietati(o) {
   for (let i = 0; i + 1 < ac.length; i++) out.push({ a: B(ac[i]), b: B(ac[i + 1]), r: P.accesso });
   return out;
 }
+
+// ─── Esempi di confronto (`&esempi=vegetazione`) ─────────────────────────
+//
+// Richiesta dell'utente (22/12/2026, via cardine): alberi, sassi e arbusti «troppo semplici come volumi». Solo esempi,
+// niente estensione al mondo: una latifoglia, un arbusto e un masso rifatti più curati, accanto ai modelli di oggi,
+// davanti al cavaliere. Tutto da codice (regola 6): sagome mosse da un rumore 3D, normali ammorbidite (chioma e
+// arbusto illuminati come un volume unico), occlusione dipinta nei colori per vertice e una grana disegnata in canvas
+// (foglie, corteccia, pietra) applicata a proiezione triplanare nel materiale. Senza il parametro non si costruisce nulla.
+
+const ESEMPI = { avanti: 22, posti: [-12, -4.5, 1, 4, 7.5, 11],
+  trama: { foglie: [1.3, 0.9], corteccia: [0.7, 0.85], pietra: [1.1, 0.8] } };   // m per ripetizione, forza
+
+/** Rumore 3D a ottave, circa −1…1. */
+function rumoreOttave(x, y, z, seme, ottave = 3) {
+  let s = 0, a = 1, n = 0, f = 1;
+  for (let i = 0; i < ottave; i++) { s += a * (rumore3(x * f, y * f, z * f, seme + i * 131) - 0.5); n += a; a *= 0.5; f *= 2.03; }
+  return (s / n) * 2.4;
+}
+
+/** Normali di una geometria non indicizzata: media delle facce sui vertici coincidenti, mescolata con la faccia
+ * (`liscio` 0 = sfaccettato, 1 = liscio) e con la direzione da `centro` (`volume`: luce di un volume unico). */
+function normaliEsempio(geo, liscio, centro = null, volume = 0, scala = [1, 1, 1]) {
+  geo.computeVertexNormals();
+  const p = geo.attributes.position, nf = geo.attributes.normal, somma = new Map(), chiave = (i) =>
+    `${Math.round(p.getX(i) * 1e4)},${Math.round(p.getY(i) * 1e4)},${Math.round(p.getZ(i) * 1e4)}`;
+  for (let i = 0; i < p.count; i++) {
+    const k = chiave(i); let s = somma.get(k); if (!s) somma.set(k, (s = new THREE.Vector3()));
+    s.x += nf.getX(i); s.y += nf.getY(i); s.z += nf.getZ(i);
+  }
+  const a = new THREE.Vector3(), b = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    a.set(nf.getX(i), nf.getY(i), nf.getZ(i)).multiplyScalar(1 - liscio).addScaledVector(somma.get(chiave(i)).clone().normalize(), liscio).normalize();
+    if (centro && volume > 0) {
+      b.set((p.getX(i) - centro.x) / scala[0], (p.getY(i) - centro.y) / scala[1], (p.getZ(i) - centro.z) / scala[2]).normalize();
+      a.multiplyScalar(1 - volume).addScaledVector(b, volume).normalize();
+    }
+    nf.setXYZ(i, a.x, a.y, a.z);
+  }
+  return geo;
+}
+
+/** Texture disegnata in canvas, ripetibile (si disegna anche oltre i bordi), valori lineari (media ~0,5). */
+function tramaCanvas(lato, seme, disegna) {
+  const c = document.createElement('canvas'); c.width = c.height = lato;
+  const g = c.getContext('2d'), rnd = casuale(seme);
+  const ripeti = (f) => { for (const dx of [-lato, 0, lato]) for (const dy of [-lato, 0, lato]) { g.save(); g.translate(dx, dy); f(); g.restore(); } };
+  disegna(g, lato, rnd, ripeti);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4;
+  return t;
+}
+function tramaFoglie() {
+  return tramaCanvas(256, 71, (g, L, rnd, ripeti) => {
+    g.fillStyle = 'rgb(118,124,104)'; g.fillRect(0, 0, L, L);
+    for (let k = 0; k < 1400; k++) {
+      const x = rnd() * L, y = rnd() * L, r = 2.5 + rnd() * 4.5, a = rnd() * Math.PI, v = rnd();
+      const l = v < 0.35 ? 55 + rnd() * 30 : v < 0.8 ? 120 + rnd() * 35 : 170 + rnd() * 40;
+      const col = `rgb(${Math.round(l * (0.92 + 0.1 * rnd()))},${Math.round(l * 1.06)},${Math.round(l * (0.8 + 0.1 * rnd()))})`;
+      ripeti(() => { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, r, r * 0.45, a, 0, Math.PI * 2); g.fill(); });
+    }
+  });
+}
+function tramaCorteccia() {
+  return tramaCanvas(256, 72, (g, L, rnd, ripeti) => {
+    g.fillStyle = 'rgb(132,130,126)'; g.fillRect(0, 0, L, L);
+    for (let k = 0; k < 260; k++) {                       // solchi verticali ondulati, scuri; creste chiare
+      const x0 = rnd() * L, y0 = rnd() * L, lung = 30 + rnd() * 110, w = 1 + rnd() * 3.5, scuro = rnd() < 0.62;
+      const l = scuro ? 40 + rnd() * 40 : 165 + rnd() * 35, fase = rnd() * 6;
+      ripeti(() => {
+        g.strokeStyle = `rgb(${l},${Math.round(l * 0.97)},${Math.round(l * 0.92)})`; g.lineWidth = w; g.beginPath();
+        for (let t = 0; t <= 1.0001; t += 0.1) { const y = y0 + t * lung, x = x0 + 2.5 * Math.sin(fase + t * 5); t ? g.lineTo(x, y) : g.moveTo(x, y); }
+        g.stroke();
+      });
+    }
+    for (let k = 0; k < 70; k++) {                        // fessure orizzontali brevi
+      const x = rnd() * L, y = rnd() * L, w = 4 + rnd() * 10;
+      ripeti(() => { g.fillStyle = 'rgba(40,36,32,0.7)'; g.fillRect(x, y, w, 1.5); });
+    }
+  });
+}
+function tramaPietra() {
+  return tramaCanvas(256, 73, (g, L, rnd, ripeti) => {
+    g.fillStyle = 'rgb(128,128,128)'; g.fillRect(0, 0, L, L);
+    for (let k = 0; k < 90; k++) {                        // macchie larghe chiare e scure
+      const x = rnd() * L, y = rnd() * L, r = 10 + rnd() * 30, l = rnd() < 0.5 ? 100 : 156;
+      ripeti(() => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${l},${l},${l},0.45)`); gr.addColorStop(1, `rgba(${l},${l},${l},0)`); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); });
+    }
+    for (let k = 0; k < 5000; k++) {                      // grana
+      const x = rnd() * L, y = rnd() * L, l = rnd() < 0.5 ? 60 + rnd() * 40 : 170 + rnd() * 50, s = 0.8 + rnd() * 1.4;
+      g.fillStyle = `rgb(${l},${l},${Math.round(l * 0.97)})`; g.fillRect(x, y, s, s);
+    }
+    for (let k = 0; k < 16; k++) {                        // crepe sottili
+      let x = rnd() * L, y = rnd() * L, a = rnd() * 6.28;
+      const passi = 6 + Math.floor(rnd() * 10);
+      ripeti(() => {
+        let px = x, py = y, pa = a; g.strokeStyle = 'rgba(35,35,38,0.8)'; g.lineWidth = 1; g.beginPath(); g.moveTo(px, py);
+        for (let i = 0; i < passi; i++) { pa += (Math.sin(i * 12.9 + x) * 0.6); px += Math.cos(pa) * 6; py += Math.sin(pa) * 6; g.lineTo(px, py); }
+        g.stroke();
+      });
+    }
+  });
+}
+
+/** Lambert con colori per vertice e una grana a proiezione triplanare (coordinate dell'oggetto, `metri` per ripetizione). */
+function materialeTrama(texture, metri, forza, opz = {}) {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, ...opz });
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.trama = { value: texture }; sh.uniforms.scalaTrama = { value: 1 / metri }; sh.uniforms.forzaTrama = { value: forza };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPosT;\nvarying vec3 vNorT;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPosT = position; vNorT = normal;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vPosT;\nvarying vec3 vNorT;\nuniform sampler2D trama;\nuniform float scalaTrama;\nuniform float forzaTrama;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      {
+        vec3 w = pow(abs(normalize(vNorT)), vec3(4.0)); w /= (w.x + w.y + w.z);
+        vec3 q = vPosT * scalaTrama;
+        vec3 t = texture2D(trama, q.zy).rgb * w.x + texture2D(trama, q.xz).rgb * w.y + texture2D(trama, q.xy).rgb * w.z;
+        diffuseColor.rgb *= mix(vec3(1.0), t * 2.0, forzaTrama);
+      }`);
+  };
+  return mat;
+}
+
+/** Ammasso di foglie: icosaedri mossi da un rumore comune (si fondono), normali di un volume unico, occlusione dipinta. */
+function ammasso(centri, { seme, dettaglio = 3, ampiezza = 0.3, frequenza = 0.9, fine = 0.1, centro, assi, scuro, chiaro, sotto = 0 }) {
+  const parti = [], cs = new THREE.Color(scuro), cc = new THREE.Color(chiaro), tmp = new THREE.Color();
+  for (const [x, y, z, r] of centri) {
+    const geo = new THREE.IcosahedronGeometry(r, dettaglio), p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const dx = p.getX(i), dy = p.getY(i), dz = p.getZ(i), wx = x + dx, wy = y + dy, wz = z + dz;
+      const k = 1 + ampiezza * rumoreOttave(wx * frequenza, wy * frequenza, wz * frequenza, seme, 2)
+        + fine * rumoreOttave(wx * 3.1, wy * 3.1, wz * 3.1, seme + 7, 2);
+      let ny = y + dy * k;
+      if (ny < sotto) ny = sotto - (sotto - ny) * 0.3;    // la parte sotto si appiattisce (base della chioma)
+      p.setXYZ(i, x + dx * k, ny, z + dz * k);
+    }
+    parti.push(geo);
+  }
+  const geo = mergeNonIndicizzate(parti);
+  normaliEsempio(geo, 0.85, centro, 0.45, assi);
+  const p = geo.attributes.position, col = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const dx = (p.getX(i) - centro.x) / assi[0], dy = (p.getY(i) - centro.y) / assi[1], dz = (p.getZ(i) - centro.z) / assi[2];
+    const fuori = Math.min(1, Math.hypot(dx, dy, dz));              // 0 al centro, 1 al bordo del volume
+    const alto = Math.min(1, Math.max(0, dy * 0.5 + 0.5));
+    const ao = 0.45 + 0.55 * Math.pow(fuori, 1.6);                  // dentro più scuro (occlusione)
+    const t = Math.min(1, Math.max(0, 0.15 + 0.75 * alto + 0.25 * rumoreOttave(p.getX(i) * 0.7, p.getY(i) * 0.7, p.getZ(i) * 0.7, seme + 3, 2)));
+    tmp.copy(cs).lerp(cc, t).multiplyScalar(ao * (0.92 + 0.16 * rumore3(p.getX(i) * 2.3, p.getY(i) * 2.3, p.getZ(i) * 2.3, seme + 5)));
+    col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return geo;
+}
+function mergeNonIndicizzate(parti) {
+  const n = parti.reduce((s, g) => s + g.attributes.position.count, 0), pos = new Float32Array(n * 3);
+  let o = 0;
+  for (const g0 of parti) { const g = g0.index ? g0.toNonIndexed() : g0; pos.set(g.attributes.position.array, o); o += g.attributes.position.count * 3; g0.dispose(); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  return geo;
+}
+
+/** Latifoglia d'esempio: tronco con piede e costole nella stessa maglia, curvo, rami curvi, chioma ad ammassi. */
+function latifogliaEsempio() {
+  const rnd = casuale(9001), H = 4.4, lati = 14, segY = 18;
+  const geo = new THREE.CylinderGeometry(1, 1, 1, lati, segY, true); geo.translate(0, 0.5, 0);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const t = p.getY(i), a = Math.atan2(p.getZ(i), p.getX(i)), y = -0.4 + t * (H + 0.4);
+    let r = 0.24 * (1 - 0.5 * Math.max(0, y) / H);
+    const piede = Math.exp(-Math.max(0, y) * 1.9);
+    r *= 1 + 0.75 * piede * (0.45 + 0.55 * Math.pow(Math.max(0, Math.cos(5 * a + 0.7)), 3));
+    r *= 1 + 0.09 * rumoreOttave(Math.cos(a) * 1.6, y * 1.4, Math.sin(a) * 1.6, 21, 2);
+    const bx = 0.18 * Math.sin(y * 0.55 + 0.4), bz = 0.12 * Math.sin(y * 0.8 + 2.1);
+    p.setXYZ(i, bx + Math.cos(a) * r, y, bz + Math.sin(a) * r);
+  }
+  geo.computeVertexNormals();
+  const cor = new THREE.Color(COL.corteccia), parti = [colora(geo, (c, x, y) => c.copy(cor).multiplyScalar(0.62 + 0.38 * Math.min(1, Math.max(0, (y + 0.2) / 2.2))))];
+  // Rami: quattro curvi dal fusto alla chioma, più sottili.
+  const cima = [0.18 * Math.sin(H * 0.55 + 0.4), H, 0.12 * Math.sin(H * 0.8 + 2.1)], centriChioma = [];
+  for (let k = 0; k < 5; k++) {
+    const an = k * 1.3 + rnd() * 0.5, y0 = 3.2 + k * 0.28, L = 2.0 + rnd() * 1.0;
+    const x1 = Math.cos(an) * L, z1 = Math.sin(an) * L, y1 = y0 + 1.6 + rnd() * 1.2;
+    parti.push(ramoCurvo([[cima[0] * 0.8, y0, cima[2] * 0.8], [x1 * 0.45, y0 + 0.9, z1 * 0.45], [x1, y1, z1]], 0.11, 0.035, COL.corteccia, 7, 6));
+    centriChioma.push([x1, y1 + 0.5, z1, 1.25 + rnd() * 0.35]);
+  }
+  parti.push(ramoCurvo([[cima[0], H - 0.2, cima[2]], [cima[0] * 0.6, H + 1.2, 0.1], [0.2, H + 2.6, -0.1]], 0.12, 0.04, COL.corteccia, 7, 6));
+  centriChioma.push([0.1, H + 3.2, -0.1, 1.6], [0.9, H + 2.2, 1.0, 1.3], [-1.0, H + 2.4, -0.7, 1.3], [-0.4, H + 1.6, 1.4, 1.1], [1.2, H + 1.5, -1.2, 1.1]);
+  const tronco = unisci(parti);
+  const chiomaGeo = ammasso(centriChioma, { seme: 9101, centro: new THREE.Vector3(0, H + 2.3, 0), assi: [3.0, 2.2, 3.0],
+    scuro: COL.foglia[0], chiaro: COL.foglia[1], sotto: H + 0.2 });
+  return { tronco, chioma: chiomaGeo };
+}
+
+/** Arbusto d'esempio: ammassi irregolari su rametti, base nel terreno. */
+function arbustoEsempio() {
+  const rnd = casuale(9002), centri = [], rami = [];
+  for (let k = 0; k < 7; k++) {
+    const an = k * 0.9 + rnd() * 0.6, d = k ? 0.35 + rnd() * 0.45 : 0, r = 0.32 + rnd() * 0.22, y = 0.25 + rnd() * 0.5;
+    centri.push([Math.cos(an) * d, y, Math.sin(an) * d, r]);
+    if (k) rami.push(ramoVerso(0, -0.1, 0, Math.cos(an) * d * 0.9, y + r * 0.2, Math.sin(an) * d * 0.9, 0.035, 0.012, COL.corteccia, 4));
+  }
+  const foglie = ammasso(centri, { seme: 9202, dettaglio: 2, frequenza: 1.8, ampiezza: 0.28, fine: 0.12, centro: new THREE.Vector3(0, 0.45, 0),
+    assi: [1.1, 0.7, 1.1], scuro: COL.cespuglio[0], chiaro: COL.cespuglio[1], sotto: -0.05 });
+  return { rami: unisci(rami), foglie };
+}
+
+/** Masso d'esempio: sfera suddivisa mossa da rumore, fratture piane con spigoli smussati, base nel terreno. */
+function massoEsempio() {
+  const rnd = casuale(9003), geo = new THREE.IcosahedronGeometry(1, 6), p = geo.attributes.position, d = new THREE.Vector3();
+  const piani = Array.from({ length: 6 }, (_, k) => {
+    const a = rnd() * 6.283, e = k < 2 ? 0.9 + rnd() * 0.5 : rnd() * 0.6;   // due tagli quasi in alto, gli altri sui lati
+    return { n: new THREE.Vector3(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)), o: 0.62 + rnd() * 0.18 };
+  });
+  for (let i = 0; i < p.count; i++) {
+    d.set(p.getX(i), p.getY(i), p.getZ(i)).normalize();
+    const r = 1 + 0.2 * rumoreOttave(d.x * 1.2, d.y * 1.2, d.z * 1.2, 31, 2) + 0.05 * rumoreOttave(d.x * 4.5, d.y * 4.5, d.z * 4.5, 33, 2);
+    const v = d.clone().multiplyScalar(r);
+    for (const P of piani) {                                // taglio con un ginocchio morbido: spigolo smussato
+      const s = v.dot(P.n) - P.o;
+      if (s > -0.08) { const e = s > 0.08 ? s : (s + 0.08) ** 2 / 0.32; v.addScaledVector(P.n, -e * 0.92); }
+    }
+    v.set(v.x * 1.35, v.y * 0.78, v.z);
+    v.y += 0.18 * Math.sin(v.x * 1.1 + 0.3) * 0.3;
+    if (v.y < -0.35) v.y = -0.35 - (-0.35 - v.y) * 0.25;   // base sotto il suolo
+    p.setXYZ(i, v.x, v.y + 0.25, v.z);
+  }
+  normaliEsempio(geo, 0.7);
+  const nf = geo.attributes.normal, col = new Float32Array(p.count * 3), c = new THREE.Color(), base = new THREE.Color(COL.roccia[0]).lerp(new THREE.Color(COL.roccia[1]), 0.55);
+  const lich = new THREE.Color('#a7a46a'), lich2 = new THREE.Color('#c9c3a4'), umido = new THREE.Color('#3f4238');
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), ny = nf.getY(i);
+    const tono = rumoreOttave(x * 0.9, y * 0.9, z * 0.9, 41, 2);
+    c.copy(base).multiplyScalar(0.9 + 0.2 * tono).lerp(new THREE.Color('#9a8f80'), Math.max(0, tono) * 0.35);   // vene calde
+    const conc = 1 - Math.hypot(x / 1.35, (y - 0.25) / 0.78, z);                 // dentro il volume medio: incavi
+    c.multiplyScalar(0.8 + 0.2 * Math.min(1, Math.max(0, 1 + conc * 3)));
+    const l = rumoreOttave(x * 1.8, y * 1.8, z * 1.8, 43, 3);
+    if (ny > 0.35 && l > 0.12) c.lerp(l > 0.35 ? lich2 : lich, Math.min(1, (l - 0.12) * 3) * Math.min(1, (ny - 0.35) * 2.5));
+    if (y < 0.05) c.lerp(umido, Math.min(0.6, (0.05 - y) * 1.6));
+    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return geo;
+}
+
+/** Cartellino sopra l'oggetto («oggi» / «nuovo»). */
+function cartellino(testo) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+  const g = c.getContext('2d'); g.fillStyle = 'rgba(30,22,14,0.75)'; g.fillRect(0, 0, 256, 64);
+  g.fillStyle = '#f2e6c8'; g.font = 'bold 34px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(testo, 128, 33);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false })); s.scale.set(2.4, 0.6, 1);
+  return s;
+}
+
+/**
+ * Esempi di confronto davanti al cavaliere: per albero, arbusto e masso il modello di oggi (vicino) e quello nuovo,
+ * affiancati. `x, z, direzione`: posizione e direzione del cavaliere (0 = +Z). Restituisce il gruppo e le misure
+ * (triangoli e chiamate per oggetto) e le scrive nella console.
+ */
+export function creaEsempiVegetazione(suolo, x, z, direzione) {
+  const M = modelliCondivisi(), gruppo = new THREE.Group(); gruppo.name = 'esempi vegetazione';
+  const fx = Math.sin(direzione), fz = Math.cos(direzione), rx = -Math.cos(direzione), rz = Math.sin(direzione);
+  const lambert = (piatto) => new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: !!piatto });
+  const T = ESEMPI.trama, foglie = tramaFoglie(), corteccia = tramaCorteccia(), pietra = tramaPietra();
+  const albero = latifogliaEsempio(), arbusto = arbustoEsempio(), masso = massoEsempio();
+  const oggetti = [
+    { nome: 'latifoglia oggi', parti: [[M.latifoglia[0].varianti[0], lambert(false)]] },
+    { nome: 'latifoglia nuova', parti: [[albero.tronco, materialeTrama(corteccia, ...T.corteccia)], [albero.chioma, materialeTrama(foglie, ...T.foglie)]] },
+    { nome: 'arbusto oggi', parti: [[M.cespuglio[0].varianti[0], lambert(false)]] },
+    { nome: 'arbusto nuovo', parti: [[arbusto.rami, lambert(false)], [arbusto.foglie, materialeTrama(foglie, T.foglie[0] * 0.6, T.foglie[1])]] },
+    { nome: 'masso oggi', parti: [[M.masso[0].varianti[0], lambert(true)]] },
+    { nome: 'masso nuovo', parti: [[masso, materialeTrama(pietra, ...T.pietra)]] },
+  ];
+  const misure = [];
+  oggetti.forEach((o, k) => {
+    const lat = ESEMPI.posti[k], px = x + fx * ESEMPI.avanti + rx * lat, pz = z + fz * ESEMPI.avanti + rz * lat;
+    const g = new THREE.Group(); g.position.set(px, suolo.getHeight(px, pz), pz); g.rotation.y = direzione + Math.PI;
+    let tri = 0, alto = 0;
+    for (const [geo, mat] of o.parti) {
+      const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; g.add(m);
+      tri += (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
+      geo.computeBoundingBox(); alto = Math.max(alto, geo.boundingBox.max.y);
+    }
+    const s = cartellino(o.nome); s.position.set(0, alto + 0.8, 0); g.add(s);
+    gruppo.add(g);
+    misure.push({ oggetto: o.nome, triangoli: Math.round(tri), chiamate: o.parti.length });
+  });
+  console.table(misure);
+  return { gruppo, misure };
+}
