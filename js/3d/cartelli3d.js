@@ -77,6 +77,7 @@ export function cartelliCarta(carta) {
   // Nodi del grafo (capi dei rami) e mete con un nome.
   const vicini = new Map(), capi = new Map();
   S.rami.forEach((r) => {
+    if (r.tolto) return;                                           // ramo tolto (strade.js, togliDoppie)
     const n = r.x.length, a = chiave(r.x[0], r.y[0]), b = chiave(r.x[n - 1], r.y[n - 1]);
     const P = perRamo.get(r.id) ?? { x: Array.from(r.x, (v) => v * C), z: Array.from(r.y, (v) => v * C) };
     const L = lunghezza(P);

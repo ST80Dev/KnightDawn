@@ -1111,6 +1111,7 @@ function stradeScena(carta) {
     tratti.forEach((t, id) => { if (carta.stradeFini[id]) { t.fine = carta.stradeFini[id]; indicizza(s, id); } });
     // Mondi salvati prima degli incroci a raso: si pareggiano qui (sui nuovi lo ha già fatto precalcolaStrade).
     if (!carta.strade.info?.incrociPiani) incrociPiani(carta);
+    if (!carta.strade.info?.pendenze) pendenzeStrade(carta);
   }
   return s;
 }
@@ -1868,6 +1869,7 @@ function fondiConvergenti(carta, F = FUSIONE, nome = 'fusioni') {
     return ultimo;
   };
   let fusi = 0, metri = 0, monconi = 0, rifiutati = 0, ripieghi = 0;
+  const senza = [];                                   // coppie affiancate senza raccordo (per togliDoppie)
   const tagliati = new Set(), innesti = new Map();
   for (const coppia of coppie) {
     const [A, B] = coppia;
@@ -1960,7 +1962,7 @@ function fondiConvergenti(carta, F = FUSIONE, nome = 'fusioni') {
           }
         }
       }
-      if (!rac) { rifiutati++; continue; }
+      if (!rac) { rifiutati++; senza.push({ id: C.id, altro: tagliaA ? (B ? B.id : coppia[2]) : A.id, metri: n * passo }); continue; }
       tieni = C.fine ? [0, kc + 1] : [kc, f.x.length];
       ripieghi++;
     }
@@ -2013,6 +2015,104 @@ function fondiConvergenti(carta, F = FUSIONE, nome = 'fusioni') {
   s.indice = new Map(); s.piazzali = new Map();
   T.forEach((t, id) => { if (t.fine) indicizza(s, id); });
   carta.strade.info[nome] = { tratti: fusi, metri: Math.round(metri), monconi, rifiutati, ripieghi };
+  return senza;
+}
+
+/**
+ * Strade doppie senza raccordo (decisione dell'utente, 21/12/2026, seme 570549 a 44019,70311: «toglila del tutto la
+ * strada parallela»): due strade affiancate entro FUSIONE_LARGA.distanza m per almeno FUSIONE_LARGA.minimo m che la fusione
+ * larga non riesce a unire (nessun raccordo percorribile: di solito una corre molto più in alto sul pendio). Si toglie
+ * il ramo intero della secondaria (quella che la fusione avrebbe tagliato), purché i suoi due capi restino collegati per
+ * un'altra via lunga al più `DOPPIE.giro`× il ramo + `giroExtra` km (per una strada da carro, solo su strade da carro) e
+ * nessun'altra strada vi si innesti a metà: nessun luogo resta senza strada. Il ramo resta nella lista (gli indici dei tratti non cambiano) con
+ * `tolto`; i suoi tratti restano senza tracciato fine (niente nastro né linea sulla Carta) e i suoi passi escono dagli
+ * archi (il viaggio sulla Carta non ci passa più).
+ */
+export const DOPPIE = { giro: 1.6, giroMinori: 3, giroExtra: 1 };   // mulattiere e sentieri: giro più largo
+function togliDoppie(carta, senza) {
+  const s = stradeScena(carta), T = s.tratti, R = carta.strade.rami, { cols } = carta;
+  const chiave = (x, y) => `${Math.round(x * 1000)},${Math.round(y * 1000)}`;
+  const capiDi = (r) => [chiave(r.x[0], r.y[0]), chiave(r.x[r.x.length - 1], r.y[r.y.length - 1])];
+  const lati = new Map();
+  for (const r of R) { if (r.tolto) continue; for (const k of capiDi(r)) (lati.get(k) || lati.set(k, []).get(k)).push(r); }
+  // Lunghezza di un ramo (m): il tracciato fine dei suoi tratti (con i tornanti), altrimenti la rete.
+  const metriRamo = new Map();
+  T.forEach((t) => { const f = t.fine; if (!f) return; let L = 0; for (let i = 1; i < f.x.length; i++) L += Math.hypot(f.x[i] - f.x[i - 1], f.z[i] - f.z[i - 1]);
+    metriRamo.set(t.ramo, (metriRamo.get(t.ramo) ?? 0) + L); });
+  const lungo = (r) => { const L = metriRamo.get(r.id); if (L) return L; let l = 0; for (let k = 1; k < r.x.length; k++) l += Math.hypot(r.x[k] - r.x[k - 1], r.y[k] - r.y[k - 1]); return l * carta.cella; };
+  // I due capi si raggiungono senza il ramo `senzaR`, per un giro di al più `giro`× la sua lunghezza (+ `giroExtra` km)?
+  // (metri dei tracciati fini; una strada da carro solo per strade da carro, come sfoltisci)
+  const collegati = (a, b, senzaR) => {
+    const limite = (RANGO[senzaR.classe] >= RANGO.carrareccia ? DOPPIE.giro : DOPPIE.giroMinori) * lungo(senzaR) + DOPPIE.giroExtra * 1000, minimo = RANGO[senzaR.classe] >= RANGO.carrareccia ? RANGO.carrareccia : 0;
+    const D = new Map([[a, 0]]), coda = [[0, a]];
+    while (coda.length) {
+      let m = 0; for (let k = 1; k < coda.length; k++) if (coda[k][0] < coda[m][0]) m = k;
+      const [d, u] = coda.splice(m, 1)[0];
+      if (u === b) return true;
+      if (d > (D.get(u) ?? Infinity)) continue;
+      for (const r of lati.get(u) ?? []) {
+        if (r === senzaR || r.tolto || RANGO[r.classe] < minimo) continue;
+        const L = lungo(r);
+        for (const w of capiDi(r)) { const nd = d + L; if (w !== u && nd <= limite && nd < (D.get(w) ?? Infinity)) { D.set(w, nd); coda.push([nd, w]); } }
+      }
+    }
+    return false;
+  };
+  let tolti = 0, metri = 0;
+  const dove = [];
+  for (const c of [...senza].sort((p, q) => q.metri - p.metri)) {
+    const r = R[T[c.id].ramo], o = R[T[c.altro].ramo];
+    if (!r || r.tolto || !o || o.tolto || r === o) continue;
+    const [a, b] = capiDi(r);
+    if (a === b || !collegati(a, b, r)) continue;
+    // Nessun'altra strada deve innestarsi a metà del ramo (fusioni, innesti alle porte): resterebbe nel vuoto.
+    const suoi = T.filter((t) => t.ramo === r.id && t.fine?.x.length);
+    const C = carta.cella, e0 = [r.x[0] * C, r.y[0] * C], e1 = [r.x.at(-1) * C, r.y.at(-1) * C];
+    const appeso = T.some((t) => t.ramo !== r.id && t.fine?.x.length > 1 && [0, t.fine.x.length - 1].some((k) => {
+      const x = t.fine.x[k], z = t.fine.z[k];
+      if (Math.hypot(x - e0[0], z - e0[1]) < 40 || Math.hypot(x - e1[0], z - e1[1]) < 40) return false;
+      return suoi.some((u) => { for (let i = 0; i < u.fine.x.length; i += 2) if (Math.hypot(u.fine.x[i] - x, u.fine.z[i] - z) < FUSIONE.innesto) return true; return false; });
+    }));
+    if (appeso) continue;
+    r.tolto = true;
+    T.forEach((t) => { if (t.ramo === r.id && t.fine) {
+      for (let i = 1; i < t.fine.x.length; i++) metri += Math.hypot(t.fine.x[i] - t.fine.x[i - 1], t.fine.z[i] - t.fine.z[i - 1]);
+      t.fine = { x: new Float64Array(0), z: new Float64Array(0), h: new Float64Array(0), tipo: new Uint8Array(0), attraversamenti: [],
+        semi: t.fine.semi, ok: false, tolto: true };
+    } });
+    tolti++;
+    if (dove.length < 10) dove.push([Math.round(T[c.id].px[0]), Math.round(T[c.id].pz[0]), r.classe]);
+  }
+  if (tolti) {
+    // Gli archi senza i passi dei rami tolti (come sfoltisci): ogni pezzo rimasto di almeno due punti resta un arco.
+    const cellaDi = (x, y) => Math.floor(y) * cols + Math.floor(x), ch = (i, j) => (i < j ? i * 1e6 + j : j * 1e6 + i);
+    const via = new Set();
+    for (const r of R) if (r.tolto) for (let k = 1; k < r.x.length; k++) {
+      const i = cellaDi(r.x[k - 1], r.y[k - 1]), j = cellaDi(r.x[k], r.y[k]);
+      if (i !== j) via.add(ch(i, j));
+    }
+    const nuovi = [];
+    for (const a of carta.strade.archi) {
+      let inizio = 0;
+      const chiudi = (fine) => {
+        if (fine - inizio < 1) return;
+        const pezzo = { ...a, x: a.x.slice(inizio, fine + 1), y: a.y.slice(inizio, fine + 1) };
+        if (inizio > 0) pezzo.da = -1;
+        if (fine < a.x.length - 1) pezzo.a = -1;
+        nuovi.push(pezzo);
+      };
+      for (let k = 1; k < a.x.length; k++) {
+        const i = cellaDi(a.x[k - 1], a.y[k - 1]), j = cellaDi(a.x[k], a.y[k]);
+        if (i !== j && via.has(ch(i, j))) { chiudi(k - 1); inizio = k; }
+      }
+      chiudi(a.x.length - 1);
+    }
+    carta.strade.archi.length = 0;
+    nuovi.forEach((a, k) => { a.id = k; carta.strade.archi.push(a); });
+    s.indice = new Map(); s.piazzali = new Map();
+    T.forEach((t, id) => { if (t.fine) indicizza(s, id); });
+  }
+  carta.strade.info.doppieTolte = { rami: tolti, km: +(metri / 1000).toFixed(1), dove };
 }
 
 /**
@@ -2353,6 +2453,45 @@ function incrociPiani(carta) {
 }
 
 /**
+ * Pendenza massima lungo le strade (segnalato dall'utente, 21/12/2026: sentiero in salita impraticabile a cavallo). Qua e
+ * là il tracciato fine aveva picchi isolati (1,5 m di quota in 2 m: raccordi di nodi e incroci, gradini fra tratti) oltre
+ * il limite del cavallo in sella (28°). Qui ogni tratto si ammorbidisce dove un passo supera `massima`: lo scarto in più
+ * si divide fra i due punti, a giri, finché resta sotto; capi, ponti e guadi non si muovono. Gira anche sui mondi salvati
+ * prima (stradeScena, se `strade.info.pendenze` manca).
+ */
+export const PENDENZE = { massima: Math.tan(24 * Math.PI / 180), giri: 60 };
+function pendenzeStrade(carta) {
+  const t0 = performance.now(), s = stradeScena(carta), K = PENDENZE;
+  let tratti = 0, punti = 0, scarto = 0;
+  for (const t of s.tratti) {
+    const f = t.fine;
+    if (!f || f.x.length < 3 || f.acqua) continue;
+    const n = f.x.length, fisso = (i) => i === 0 || i === n - 1 || f.tipo[i];
+    let h = null;
+    for (let giro = 0; giro < K.giri; giro++) {
+      let mosso = false;
+      for (let i = 1; i < n; i++) {
+        const H = h ?? f.h, d = Math.hypot(f.x[i] - f.x[i - 1], f.z[i] - f.z[i - 1]), dh = H[i] - H[i - 1], e = Math.abs(dh) - K.massima * d;
+        if (e <= 1e-3 || d < 0.05) continue;
+        const a = fisso(i - 1), b = fisso(i);
+        if (a && b) continue;
+        if (!h) h = Float64Array.from(f.h);
+        const sg = Math.sign(dh), pa = a ? 0 : b ? 1 : 0.5, pb = 1 - pa;
+        h[i - 1] += sg * e * pa; h[i] -= sg * e * pb;
+        mosso = true;
+      }
+      if (!mosso) break;
+    }
+    if (!h) continue;
+    for (let i = 0; i < n; i++) { const d = Math.abs(h[i] - f.h[i]); if (d > 1e-3) { punti++; if (d > scarto) scarto = d; } }
+    t.fine = { ...f, h };
+    tratti++;
+  }
+  if (tratti) { s.indice = new Map(); s.piazzali = new Map(); s.tratti.forEach((t, id) => { if (t.fine) indicizza(s, id); }); }
+  return { tratti, punti, scarto: +scarto.toFixed(2), ms: Math.round(performance.now() - t0) };
+}
+
+/**
  * Quota dei piazzali dopo i passi che cambiano la quota delle strade (nodi, strade affiancate): quella media dei punti
  * dell'arco (sul cerchio entro mezzo metro, davanti al centro: le gambe arrivano anch'esse a `r` dal centro). I piazzali di tratti tagliati via (fusioni) si tolgono.
  */
@@ -2442,10 +2581,11 @@ export function precalcolaStrade(carta, avanzamento = null, tracciati = null) {
   tornantiSuAltre(carta);
   togliSullAcqua(carta);
   fondiConvergenti(carta);
-  fondiConvergenti(carta, FUSIONE_LARGA, 'fusioniLarghe');
+  togliDoppie(carta, fondiConvergenti(carta, FUSIONE_LARGA, 'fusioniLarghe'));
   quoteNodi(carta);
   quoteAffiancate(carta);
   carta.strade.info.incrociPiani = incrociPiani(carta);
+  carta.strade.info.pendenze = pendenzeStrade(carta);
   quotePiazzali(carta);
   carta.stradeFini = stradeScena(carta).tratti.map((t) => t.fine && {
     x: Float64Array.from(t.fine.x), z: Float64Array.from(t.fine.z), h: Float64Array.from(t.fine.h), tipo: Uint8Array.from(t.fine.tipo),
