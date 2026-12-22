@@ -1060,6 +1060,29 @@ function creaModelli() {
   ];
   for (const livelli of vecchi) for (const L of livelli) for (const g of L.varianti || []) g.dispose();
 
+  // Altri alberi (decisione dell'utente del 22/12/2026, esempi della #768): abete, pino, pioppo e betulla nuovi. Le forme
+  // di prima, costruite più sopra con i numeri a caso condivisi, restano per l'abete oltre i 60 m (due palchi con le
+  // stesse misure) e si buttano per il resto. Abete: vicino entro 25 m con le punte d'aghi, poi fino a 60 m senza.
+  for (const L of [M.conifera[0], M.pino[0], M.pino[1], M.riva[0], M.riva[1]]) for (const g of L.varianti) g.dispose();
+  const A = ALBERI;
+  M.conifera = [
+    { fino: 25, trama: true, varianti: A.abete.map((v) => abeteForma(v)) },
+    { fino: 60, varianti: A.abete.map((v) => abeteForma(v, false)) },
+    M.conifera[1],
+    M.conifera[2],
+  ];
+  M.pino = [
+    { fino: 60, trama: true, varianti: A.pino.map((v) => pinoForma(v)) },
+    { fino: 300, varianti: A.pino.map((v) => pinoForma(v, 0)) },
+    { fino: Infinity, sagoma: [SAGOME.pino] },
+  ];
+  // Riva: pioppo e betulla, metà e metà; la sagoma lontana resta quella del pioppo (una sola: regola delle varianti).
+  M.riva = [
+    { fino: 60, trama: true, varianti: [pioppoForma(A.pioppo), betullaForma(A.betulla)] },
+    { fino: 300, varianti: [pioppoForma(A.pioppo, 0), betullaForma(A.betulla, 0)] },
+    { fino: Infinity, sagoma: [SAGOME.riva] },
+  ];
+
   // Sorgenti dell'atlante delle sagome (nell'ordine di SAGOME): i modelli vicini, uno per specie.
   M.sorgentiSagome = [M.latifoglia[0].varianti[0], M.latifoglia[0].varianti[1], M.conifera[0].varianti[0],
     M.pino[0].varianti[0], M.riva[0].varianti[0], M.secco[0].varianti[0],
@@ -2485,11 +2508,13 @@ export function passaggiVietati(o) {
 
 const FORME = {
   latifoglia: {
-    // Tre varianti come prima quercia, faggio e castagno (stesse sagome lontane): fusto, colori, seme.
+    // Tre varianti come prima quercia, faggio e castagno (stesse sagome lontane): fusto, colori, seme; e il carattere
+    // (esempi della #768, decisione dell'utente del 22/12/2026): quercia larga e bassa, faggio ovale e alto, castagno
+    // irregolare a due masse (`largo`, `sale`: lunghezza e salita dei rami; `attacco`: altezza del primo ramo).
     varianti: [
-      { seme: 9301, H: 4.2, foglia: COL.foglia, corteccia: COL.corteccia },
-      { seme: 9311, H: 5.2, foglia: COL.fogliaFaggio, corteccia: COL.cortecciaChiara },
-      { seme: 9321, H: 3.4, foglia: COL.foglia, corteccia: COL.corteccia },
+      { seme: 9301, H: 3.8, foglia: COL.foglia, corteccia: COL.corteccia, largo: [2.3, 1.2], sale: [0.8, 0.9], attacco: 2.6 },
+      { seme: 9311, H: 5.4, foglia: COL.fogliaFaggio, corteccia: COL.cortecciaChiara, largo: [1.15, 0.7], sale: [1.9, 1.4], attacco: 3.4 },
+      { seme: 9321, H: 3.6, foglia: COL.foglia, corteccia: COL.corteccia, largo: [1.8, 1.0], sale: [1.2, 1.2], masse: 2 },
     ],
     // Livelli: lobi per ciuffo e loro suddivisione (1 = 80 triangoli, 0 = 20), tronco (lati, anelli), rami (lati, tratti),
     // rametti (lati; 0 = niente). `lontano`: una massa per ramo, fusto a 4 lati.
@@ -2597,12 +2622,13 @@ function tintaCiuffo(colori, rnd) {
   const l = 0.8 + 0.4 * rnd(), caldo = (rnd() - 0.5) * 0.16;
   return colori.map((h) => { const c = new THREE.Color(h).multiplyScalar(l); c.r *= 1 + caldo; c.b *= 1 - caldo; return c; });
 }
-/** Massa lontana: un ottaedro mosso (8 triangoli, come i ciuffi lontani di prima) con il colore medio dei ciuffi. */
-function massaLontana(x, y, z, r, tinta, seme) {
+/** Massa lontana: un ottaedro mosso (8 triangoli, come i ciuffi lontani di prima) con il colore medio dei ciuffi;
+ * `sy`: altezza rispetto alla larghezza. */
+function massaLontana(x, y, z, r, tinta, seme, sy = 1) {
   const g = new THREE.OctahedronGeometry(r, 0), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const k = 1 + 0.25 * (rumore3(p.getX(i) * 2 + x, p.getY(i) * 2 + y, p.getZ(i) * 2 + z, seme) - 0.5) * 2;
-    p.setXYZ(i, x + p.getX(i) * k, y + p.getY(i) * k * (p.getY(i) < 0 ? 0.7 : 1), z + p.getZ(i) * k);
+    p.setXYZ(i, x + p.getX(i) * k, y + p.getY(i) * k * (p.getY(i) < 0 ? 0.7 : 1) * sy, z + p.getZ(i) * k);
   }
   normaliForma(g, 0.3, new THREE.Vector3(x, y, z), 0.5);
   return colora(g, (c, px, py) => c.copy(tinta[0]).lerp(tinta[1], Math.min(1, Math.max(0, (py - y) / r * 0.6 + 0.55))));
@@ -2652,17 +2678,20 @@ function scheletroLatifoglia({ seme, H, foglia, largo = [1.7, 1.1], sale = [1.3,
   return { H, cima, rami, rametti, ciuffi };
 }
 
-/** Masse lontane: una per gruppo di ciuffi, al loro centro, grande quanto il gruppo, con la tinta media. */
-function masseDaCiuffi(ciuffi, seme, scala = 1) {
+/** Masse lontane: una per gruppo di ciuffi, al loro centro, grande quanto il gruppo, con la tinta media. `sy` (ciuffi
+ * schiacciati o allungati in altezza): larghezza e altezza della massa misurate a parte. */
+function masseDaCiuffi(ciuffi, seme, scala = 1, sy = 0) {
   const gruppi = new Map();
   for (const c of ciuffi) { const g = gruppi.get(c.gruppo) ?? gruppi.set(c.gruppo, []).get(c.gruppo); g.push(c); }
   const parti = [];
   for (const [k, L] of gruppi) {
     let x = 0, y = 0, z = 0; for (const c of L) { x += c.x; y += c.y; z += c.z; } x /= L.length; y /= L.length; z /= L.length;
-    let r = 0; for (const c of L) r = Math.max(r, Math.hypot(c.x - x, c.y - y, c.z - z) + c.r * 0.8);
+    let r = 0, ry = 0;
+    if (sy) for (const c of L) { r = Math.max(r, Math.hypot(c.x - x, c.z - z) + c.r * 0.8); ry = Math.max(ry, Math.abs(c.y - y) + c.r * 0.8 * sy); }
+    else for (const c of L) r = Math.max(r, Math.hypot(c.x - x, c.y - y, c.z - z) + c.r * 0.8);
     const t0 = new THREE.Color(0, 0, 0), t1 = new THREE.Color(0, 0, 0); for (const c of L) { t0.add(c.tinta[0]); t1.add(c.tinta[1]); }
     t0.multiplyScalar(1 / L.length); t1.multiplyScalar(1 / L.length);
-    parti.push(massaLontana(x, y, z, r * scala, [t0, t1], seme + k * 7));
+    parti.push(massaLontana(x, y, z, r * scala, [t0, t1], seme + k * 7, sy ? ry / r : 1));
   }
   return parti;
 }
@@ -2869,27 +2898,19 @@ function materialeGrana(opz = {}) {
   return mat;
 }
 
-// ─── Esempi degli altri alberi (`&esempi=alberi`, `&esempi=conifere-oggi|conifere-nuovo`; 22/12/2026) ───────────
+// ─── Altri alberi (decisione dell'utente, 22/12/2026, dopo gli esempi della #768) ───────────────────────────────
 //
-// Richiesta dell'utente (via cardine): «gli altri tipi di alberi non li abbiamo affrontati per niente?». Stesso metodo
-// approvato per la latifoglia (ciuffi separati con vuoti, sagome frastagliate, colore per ciuffo, varianti di forma e
-// altezza), ognuno col suo carattere: abete a palchi di rami d'aghi, pino domestico a ombrello, pioppo a colonna,
-// betulla con tronco chiaro e chioma leggera; e quercia, faggio e castagno distinti dentro la latifoglia. Solo esempi:
-// il mondo non cambia. Budget: vicino a quello di oggi della stessa specie.
+// «Per la vegetazione fai passare tutti così come è stato cambiato»: abete a palchi di rami d'aghi, pino domestico a
+// ombrello, pioppo a colonna e betulla (seconda forma dell'albero di riva: stesso tipo nel generatore, sagoma lontana
+// del pioppo) con lo stesso metodo della latifoglia: ciuffi separati con vuoti, colore per ciuffo. Ogni pianta nasce
+// da uno scheletro costruito una volta; i livelli vicino e medio ne prendono più o meno parti, così la forma non cambia
+// avvicinandosi.
 
-const ALTRI = {
+const ALBERI = {
   abete: [{ seme: 9701, palchi: 8, largo: 3.2, alto: 14 }, { seme: 9702, palchi: 10, largo: 2.3, alto: 17 }],
   pino: [{ seme: 9711 }, { seme: 9712 }],
   pioppo: { seme: 9721, alto: 10 },
   betulla: { seme: 9731, alto: 8.5 },
-  // Quercia larga e bassa, faggio ovale e alto, castagno irregolare a due masse (prima della #767 erano tre generatori).
-  latifoglie: [
-    { nome: 'quercia', seme: 9301, H: 3.8, foglia: COL.foglia, corteccia: COL.corteccia, largo: [2.3, 1.2], sale: [0.8, 0.9], attacco: 2.6 },
-    { nome: 'faggio', seme: 9311, H: 5.4, foglia: COL.fogliaFaggio, corteccia: COL.cortecciaChiara, largo: [1.15, 0.7], sale: [1.9, 1.4], attacco: 3.4 },
-    { nome: 'castagno', seme: 9321, H: 3.6, foglia: COL.foglia, corteccia: COL.corteccia, largo: [1.8, 1.0], sale: [1.2, 1.2], masse: 2 },
-  ],
-  avanti: 30, passo: 7.5,
-  boschetto: { abeti: 70, pini: 20, da: 12, a: 80, largo: 80, scala: [0.75, 1.3], alto: [0.8, 1.25] },
 };
 
 /** Lobo spigoloso orientato: ottaedro mosso dal rumore, lungo `l` nella direzione `dir` (piegata in giù di `giu`),
@@ -2909,9 +2930,10 @@ function loboOrientato(cx, cy, cz, dir, giu, l, sp, w, tinta, seme) {
   return colora(g, (c, x, y) => c.copy(tinta[0]).lerp(tinta[1], Math.min(1, Math.max(0, (y - cy) / sp + 0.5))));
 }
 
-/** Abete: fusto dritto, palchi di rami d'aghi separati (lobi spigolosi piegati in giù), vuoti fra i palchi, punta. */
-function abeteNuovo({ seme, palchi, largo, alto }) {
-  const rnd = casuale(seme), legno = [fusto(0.18, 0.05, alto, 8, COL.corteccia, { segmentiY: 3 })], aghi = [];
+/** Abete: fusto dritto, palchi di rami d'aghi separati (lobi piegati in giù), vuoti fra i palchi, punta. `punte` false
+ * (livello medio): senza le punte d'aghi staccate in fondo ai rami bassi, fusto a 5 lati. */
+function abeteForma({ seme, palchi, largo, alto }, punte = true) {
+  const rnd = casuale(seme), legno = [fusto(0.18, 0.05, alto, punte ? 8 : 5, COL.corteccia, { segmentiY: punte ? 3 : 1 })], aghi = [];
   for (let k = 0; k < palchi; k++) {
     const t = k / palchi, y = 1.6 + t * (alto - 2.8), R = largo * (1 - t * 0.85), n = Math.max(3, Math.round(7 - 3.5 * t)), a0 = rnd() * 6.283;
     for (let j = 0; j < n; j++) {
@@ -2919,7 +2941,8 @@ function abeteNuovo({ seme, palchi, largo, alto }) {
       const tinta = tintaCiuffo(COL.ago, rnd).map((c) => c.multiplyScalar(0.8 + 0.35 * t));   // più chiaro in alto
       aghi.push(loboOrientato(Math.cos(a) * l * 0.5, y - l * 0.12, Math.sin(a) * l * 0.5, a, giu, l, 0.35 + 0.25 * R / largo, 0.55 + 0.35 * R / largo, tinta, seme + k * 17 + j));
       if (t < 0.6) {                                       // punta d'aghi in fondo al ramo, staccata
-        aghi.push(loboOrientato(Math.cos(a) * l * 0.95, y - l * 0.3, Math.sin(a) * l * 0.95, a + (rnd() - 0.5) * 0.4, giu + 0.2, l * 0.45, 0.28, 0.45, tinta, seme + k * 17 + j + 7));
+        const dp = rnd();
+        if (punte) aghi.push(loboOrientato(Math.cos(a) * l * 0.95, y - l * 0.3, Math.sin(a) * l * 0.95, a + (dp - 0.5) * 0.4, giu + 0.2, l * 0.45, 0.28, 0.45, tinta, seme + k * 17 + j + 7));
       }
     }
   }
@@ -2927,140 +2950,72 @@ function abeteNuovo({ seme, palchi, largo, alto }) {
   return unisciConTrama([[legno, 2], [aghi, 1]]);
 }
 
-/** Ciuffo schiacciato (ombrello del pino): un ciuffo frastagliato abbassato in altezza. */
-function ciuffoPiatto(c, schiaccia) {
+/** Ciuffo schiacciato o allungato in altezza (`k`: 0,5 l'ombrello del pino, 1,6 la colonna del pioppo). */
+function ciuffoAlto(c, k) {
   const g = ciuffoForma(c, [1, 1], 1, 0), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) p.setY(i, c.y + (p.getY(i) - c.y) * schiaccia);
+  for (let i = 0; i < p.count; i++) p.setY(i, c.y + (p.getY(i) - c.y) * k);
   return g;
 }
 
-/** Pino domestico: fusto storto, 2–3 branche, ombrello largo e piatto di ciuffi separati attorno alle punte. */
-function pinoNuovo({ seme }) {
+/** Pino domestico: fusto storto, 2–3 branche, ombrello largo e piatto di ciuffi separati attorno alle punte.
+ * `det` 0 (medio): fusto e branche a pochi lati, niente rametti, una massa schiacciata per branca e una al centro. */
+function pinoForma({ seme }, det = 1) {
   const r = casuale(seme), legno = [], ciuffi = [], hF = 4.6 + 1.2 * r();
-  const P0 = [0, -0.5, 0], P2 = [(r() - 0.5) * 1.4, hF, (r() - 0.5) * 1.4];
-  legno.push(piedeTronco(ramoCurvo([P0, piega(P0, P2, 0.5, 0.08, r), P2], 0.22, 0.14, COL.cortecciaPino, 10, 9, (u) => u ** 2.2),
-    { alta: 1.5, gonfia: 1.65, curva: 3.2, radici: 5, sporgenza: 1.8, fase: r() * 6.283 }));
+  const P0 = [0, -0.5, 0], P2 = [(r() - 0.5) * 1.4, hF, (r() - 0.5) * 1.4], P1 = piega(P0, P2, 0.5, 0.08, r), fase = r() * 6.283;
+  legno.push(det ? piedeTronco(ramoCurvo([P0, P1, P2], 0.22, 0.14, COL.cortecciaPino, 10, 9, (u) => u ** 2.2),
+    { alta: 1.5, gonfia: 1.65, curva: 3.2, radici: 5, sporgenza: 1.8, fase }) : ramoCurvo([P0, P1, P2], 0.22, 0.13, COL.cortecciaPino, 4, 2));
   const nB = 2 + (r() < 0.6 ? 1 : 0), a0 = r() * 6.283, cime = [];
   for (let k = 0; k < nB; k++) {
     const a = a0 + k * 6.283 / nB + (r() - 0.5) * 0.8, d = 1.7 + 1.1 * r();
-    const e = [P2[0] + Math.cos(a) * d, hF + 2.4 + 0.9 * r(), P2[2] + Math.sin(a) * d], b0 = [P2[0], hF - 0.4, P2[2]];
-    legno.push(ramoCurvo([b0, piega(b0, e, 0.5, 0.12, r), e], 0.13, 0.04, COL.cortecciaPino, 5, 4));
+    const e = [P2[0] + Math.cos(a) * d, hF + 2.4 + 0.9 * r(), P2[2] + Math.sin(a) * d], b0 = [P2[0], hF - 0.4, P2[2]], pm = piega(b0, e, 0.5, 0.12, r);
+    legno.push(det ? ramoCurvo([b0, pm, e], 0.13, 0.04, COL.cortecciaPino, 5, 4) : ramoCurvo([b0, e], 0.13, 0.04, COL.cortecciaPino, 4, 1));
     cime.push(e);
     for (let j = 0; j < 3; j++) {                           // ciuffi attorno alla punta, su rametti corti
       const aj = a + (j - 1) * 1.3 + (r() - 0.5) * 0.5, dj = 0.9 + 0.7 * r();
       const x = e[0] + Math.cos(aj) * dj, z = e[2] + Math.sin(aj) * dj, y = e[1] + 0.25 + 0.3 * r();
-      legno.push(ramoVerso(e[0], e[1], e[2], x, y, z, 0.05, 0.02, COL.cortecciaPino, 3));
-      ciuffi.push({ x, y: y + 0.2, z, r: 0.85 + 0.3 * r(), tinta: tintaCiuffo(COL.fogliaPino, r), seme: seme * 31 + ciuffi.length * 17 });
+      if (det) legno.push(ramoVerso(e[0], e[1], e[2], x, y, z, 0.05, 0.02, COL.cortecciaPino, 3));
+      ciuffi.push({ x, y: y + 0.2, z, r: 0.85 + 0.3 * r(), tinta: tintaCiuffo(COL.fogliaPino, r), seme: seme * 31 + ciuffi.length * 17, gruppo: k });
     }
   }
   const cx = cime.reduce((t, e) => t + e[0], 0) / nB, cz = cime.reduce((t, e) => t + e[2], 0) / nB, cy = Math.max(...cime.map((e) => e[1])) + 0.6;
-  for (let j = 0; j < 3; j++) ciuffi.push({ x: cx + (r() - 0.5) * 1.2, y: cy + 0.2 * r(), z: cz + (r() - 0.5) * 1.2, r: 0.9 + 0.3 * r(), tinta: tintaCiuffo(COL.fogliaPino, r), seme: seme * 31 + ciuffi.length * 17 });
-  return unisciConTrama([[legno, 2], [ciuffi.map((c) => ciuffoPiatto(c, 0.5)), 1]]);
+  for (let j = 0; j < 3; j++) ciuffi.push({ x: cx + (r() - 0.5) * 1.2, y: cy + 0.2 * r(), z: cz + (r() - 0.5) * 1.2, r: 0.9 + 0.3 * r(), tinta: tintaCiuffo(COL.fogliaPino, r), seme: seme * 31 + ciuffi.length * 17, gruppo: nB });
+  return unisciConTrama([[legno, 2], [det ? ciuffi.map((c) => ciuffoAlto(c, 0.5)) : masseDaCiuffi(ciuffi, seme, 1, 0.5), 1]]);
 }
 
-/** Pioppo: fusto alto e dritto, rami corti e ripidi, colonna stretta di ciuffi allungati in verticale, con vuoti. */
-function pioppoNuovo({ seme, alto }) {
-  const r = casuale(seme), legno = [troncoForma(alto, 8, 10, COL.cortecciaBetulla)], ciuffi = [];
+/** Pioppo: fusto alto e dritto, rami corti e ripidi, colonna stretta di ciuffi allungati in verticale, con vuoti.
+ * `det` 0 (medio): fusto a 4 lati e quattro masse allungate lungo la colonna. */
+function pioppoForma({ seme, alto }, det = 1) {
+  const r = casuale(seme), legno = [det ? troncoForma(alto, 8, 10, COL.cortecciaBetulla) : fusto(0.2, 0.05, alto + 0.8, 4, COL.cortecciaBetulla)], ciuffi = [];
   for (let k = 0; k < 9; k++) {
     const y0 = 2.4 + k * (alto - 2.6) / 9, a = k * 2.4 + r() * 0.6, l = 0.9 + 0.6 * r() * (1 - k / 12);
     const x = Math.cos(a) * l * 0.55, z = Math.sin(a) * l * 0.55, y = y0 + l * 1.1;
-    legno.push(ramoVerso(0.1, y0, 0.05, x, y, z, 0.06, 0.02, COL.cortecciaBetulla, 3));
-    for (let j = 0; j < 2; j++) ciuffi.push({ x: x + (r() - 0.5) * 0.5, y: y + j * 0.7, z: z + (r() - 0.5) * 0.5, r: 0.5 + 0.2 * r(), tinta: tintaCiuffo(COL.fogliaRiva, r), seme: seme * 31 + ciuffi.length * 17 });
+    if (det) legno.push(ramoVerso(0.1, y0, 0.05, x, y, z, 0.06, 0.02, COL.cortecciaBetulla, 3));
+    for (let j = 0; j < 2; j++) ciuffi.push({ x: x + (r() - 0.5) * 0.5, y: y + j * 0.7, z: z + (r() - 0.5) * 0.5, r: 0.5 + 0.2 * r(), tinta: tintaCiuffo(COL.fogliaRiva, r), seme: seme * 31 + ciuffi.length * 17, gruppo: Math.floor(k / 3) });
   }
-  for (let j = 0; j < 3; j++) ciuffi.push({ x: (r() - 0.5) * 0.6, y: alto + 0.8 + j * 0.6, z: (r() - 0.5) * 0.6, r: 0.5 - j * 0.08, tinta: tintaCiuffo(COL.fogliaRiva, r), seme: seme * 31 + ciuffi.length * 17 });
-  const foglie = ciuffi.map((c) => { const g = ciuffoForma(c, [1, 1], 1, 0), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, c.y + (p.getY(i) - c.y) * 1.6); return g; });
-  return unisciConTrama([[legno, 2], [foglie, 1]]);
+  for (let j = 0; j < 3; j++) ciuffi.push({ x: (r() - 0.5) * 0.6, y: alto + 0.8 + j * 0.6, z: (r() - 0.5) * 0.6, r: 0.5 - j * 0.08, tinta: tintaCiuffo(COL.fogliaRiva, r), seme: seme * 31 + ciuffi.length * 17, gruppo: 3 });
+  return unisciConTrama([[legno, 2], [det ? ciuffi.map((c) => ciuffoAlto(c, 1.6)) : masseDaCiuffi(ciuffi, seme, 1, 1.6), 1]]);
 }
 
-/** Betulla: fusto snello bianco con segni scuri orizzontali, rami sottili che ricadono, chioma leggera di ciuffi piccoli. */
-function betullaNuova({ seme, alto }) {
+/** Betulla: fusto snello bianco con segni scuri a bande, rami sottili che ricadono, chioma leggera di ciuffi piccoli.
+ * `det` 0 (medio): fusto a 4 lati e una massa ogni due rami. */
+function betullaForma({ seme, alto }, det = 1) {
   const r = casuale(seme), ciuffi = [], legno = [];
-  const t = troncoForma(alto, 8, 12, '#d9d4c6'), p = t.attributes.position, col = t.attributes.color;
-  for (let i = 0; i < p.count; i++) {                      // segni scuri a bande irregolari
-    const y = p.getY(i), m = rumore3(Math.atan2(p.getZ(i), p.getX(i)) * 1.3, y * 3.1, 0, seme);
-    const k = y < 0.4 ? 0.55 : m > 0.72 ? 0.35 : 1;
-    col.setXYZ(i, col.getX(i) * k, col.getY(i) * k, col.getZ(i) * k);
-  }
-  legno.push(t);
+  if (det) {
+    const t = troncoForma(alto, 8, 12, '#d9d4c6'), p = t.attributes.position, col = t.attributes.color;
+    for (let i = 0; i < p.count; i++) {                    // segni scuri a bande irregolari
+      const y = p.getY(i), m = rumore3(Math.atan2(p.getZ(i), p.getX(i)) * 1.3, y * 3.1, 0, seme);
+      const k = y < 0.4 ? 0.55 : m > 0.72 ? 0.35 : 1;
+      col.setXYZ(i, col.getX(i) * k, col.getY(i) * k, col.getZ(i) * k);
+    }
+    legno.push(t);
+  } else legno.push(fusto(0.17, 0.05, alto + 0.4, 4, '#bdb8aa'));
   const fog = [new THREE.Color(COL.fogliaRiva[0]).multiplyScalar(1.1), new THREE.Color(COL.fogliaRiva[1]).multiplyScalar(1.1)];
   for (let k = 0; k < 7; k++) {
     const y0 = 3.2 + k * (alto - 3.2) / 7, a = k * 2.2 + r() * 0.7, l = 1.2 + 0.8 * r() * (1 - k / 9);
     const x1 = Math.cos(a) * l, z1 = Math.sin(a) * l, y1 = y0 + 0.8 + 0.4 * r();
-    legno.push(ramoCurvo([[0.1, y0, 0], [x1 * 0.6, y1, z1 * 0.6], [x1, y1 - 0.5, z1]], 0.05, 0.015, '#cfc9ba', 3, 3));
-    for (let j = 0; j < 2; j++) ciuffi.push({ x: x1 * (0.6 + 0.4 * j) + (r() - 0.5) * 0.3, y: y1 - 0.3 - 0.4 * j, z: z1 * (0.6 + 0.4 * j) + (r() - 0.5) * 0.3, r: 0.4 + 0.15 * r(), tinta: tintaCiuffo(fog, r), seme: seme * 31 + ciuffi.length * 17 });
+    if (det) legno.push(ramoCurvo([[0.1, y0, 0], [x1 * 0.6, y1, z1 * 0.6], [x1, y1 - 0.5, z1]], 0.05, 0.015, '#cfc9ba', 3, 3));
+    for (let j = 0; j < 2; j++) ciuffi.push({ x: x1 * (0.6 + 0.4 * j) + (r() - 0.5) * 0.3, y: y1 - 0.3 - 0.4 * j, z: z1 * (0.6 + 0.4 * j) + (r() - 0.5) * 0.3, r: 0.4 + 0.15 * r(), tinta: tintaCiuffo(fog, r), seme: seme * 31 + ciuffi.length * 17, gruppo: Math.floor(k / 2) });
   }
-  for (let j = 0; j < 2; j++) ciuffi.push({ x: (r() - 0.5) * 0.5, y: alto + 0.5 + j * 0.5, z: (r() - 0.5) * 0.5, r: 0.45, tinta: tintaCiuffo(fog, r), seme: seme * 31 + ciuffi.length * 17 });
-  return unisciConTrama([[legno, 2], [ciuffi.map((c) => ciuffoForma(c, [1, 1], 1, 0)), 1]]);
-}
-
-/** Latifoglia con il carattere della specie, al livello vicino. */
-function latifogliaSpecie(v) {
-  const S = scheletroLatifoglia(v), P = FORME.latifoglia.vicino, legno = [troncoForma(S.H, ...P.tronco, v.corteccia)];
-  for (const pts of S.rami) legno.push(ramoCurvo(pts, 0.1, 0.035, v.corteccia, ...P.rami));
-  for (const [x1, y1, z1, x2, y2, z2] of S.rametti) legno.push(ramoVerso(x1, y1, z1, x2, y2, z2, 0.035, 0.015, v.corteccia, P.rametti));
-  return unisciConTrama([[legno, 2], [S.ciuffi.map((c) => ciuffoForma(c, P.lobi, P.det, c.dentro)), 1]]);
-}
-
-/** Cartellino sopra l'oggetto. */
-function cartellino(testo) {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
-  const g = c.getContext('2d'); g.fillStyle = 'rgba(30,22,14,0.75)'; g.fillRect(0, 0, 256, 64);
-  g.fillStyle = '#f2e6c8'; g.font = 'bold 30px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(testo, 128, 33);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false })); s.scale.set(2.6, 0.65, 1);
-  return s;
-}
-
-/** Esempi davanti al cavaliere, in fila: per ogni specie il modello vicino di oggi e quello nuovo. */
-export function creaEsempiAlberi(suolo, x, z, direzione) {
-  const M = modelliCondivisi(), gruppo = new THREE.Group(); gruppo.name = 'esempi alberi';
-  const fx = Math.sin(direzione), fz = Math.cos(direzione), rx = -Math.cos(direzione), rz = Math.sin(direzione);
-  const oggi = () => new THREE.MeshLambertMaterial({ vertexColors: true }), nuovo = () => materialeGrana();
-  const A = ALTRI, L = M.latifoglia[0].varianti;
-  const oggetti = [
-    ['abete oggi', M.conifera[0].varianti[0], oggi], ['abete nuovo', abeteNuovo(A.abete[0]), nuovo],
-    ['abete slanciato oggi', M.conifera[0].varianti[1], oggi], ['abete slanciato nuovo', abeteNuovo(A.abete[1]), nuovo],
-    ['pino oggi', M.pino[0].varianti[0], oggi], ['pino nuovo', pinoNuovo(A.pino[0]), nuovo], ['pino 2 nuovo', pinoNuovo(A.pino[1]), nuovo],
-    ['pioppo oggi', M.riva[0].varianti[0], oggi], ['pioppo nuovo', pioppoNuovo(A.pioppo), nuovo], ['betulla nuova', betullaNuova(A.betulla), nuovo],
-    ['latifoglia #767', L[0], nuovo], ...A.latifoglie.map((v) => [`${v.nome} nuovo`, latifogliaSpecie(v), nuovo]),
-  ];
-  const misure = [];
-  oggetti.forEach(([nome, geo, mat], k) => {
-    const lat = (k - (oggetti.length - 1) / 2) * A.passo, px = x + fx * A.avanti + rx * lat, pz = z + fz * A.avanti + rz * lat;
-    const g = new THREE.Group(); g.position.set(px, suolo.getHeight(px, pz), pz); g.rotation.y = direzione + Math.PI;
-    const m = new THREE.Mesh(geo, mat()); m.castShadow = m.receiveShadow = true; g.add(m);
-    geo.computeBoundingBox();
-    const s = cartellino(nome); s.position.set(0, geo.boundingBox.max.y + 0.9, 0); g.add(s);
-    gruppo.add(g);
-    misure.push({ albero: nome, triangoli: geo.attributes.position.count / 3 });
-  });
-  console.table(misure);
-  return { gruppo, misure };
-}
-
-/** Boschetto misto di conifere (70 abeti delle due forme, 20 pini), istanziato come nel gioco e tutto al livello
- * vicino, con i modelli di oggi o i nuovi: stessi posti, scale e altezze, per confrontare i ms con F3. */
-export function creaBoschettoConifere(suolo, x, z, direzione, quale) {
-  const M = modelliCondivisi(), B = ALTRI.boschetto, gruppo = new THREE.Group(); gruppo.name = 'boschetto di conifere';
-  const fx = Math.sin(direzione), fz = Math.cos(direzione), rx = -Math.cos(direzione), rz = Math.sin(direzione);
-  const nuovo = quale === 'nuovo', mat = nuovo ? materialeGrana() : new THREE.MeshLambertMaterial({ vertexColors: true });
-  const abeti = nuovo ? ALTRI.abete.map(abeteNuovo) : M.conifera[0].varianti, pini = nuovo ? ALTRI.pino.map(pinoNuovo) : M.pino[0].varianti;
-  const rnd = casuale(778), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), asse = new THREE.Vector3(0, 1, 0);
-  let tri = 0, chiamate = 0;
-  for (const [specie, n] of [[abeti, B.abeti], [pini, B.pini]]) {
-    const per = specie.map(() => []);
-    for (let i = 0; i < n; i++) {
-      const av = B.da + (B.a - B.da) * rnd(), la = (rnd() - 0.5) * B.largo, px = x + fx * av + rx * la, pz = z + fz * av + rz * la;
-      const k = B.scala[0] + (B.scala[1] - B.scala[0]) * rnd(), ky = k * (B.alto[0] + (B.alto[1] - B.alto[0]) * rnd());
-      per[Math.floor(rnd() * specie.length)].push([px, suolo.getHeight(px, pz), pz, k, ky, rnd() * 6.283]);
-    }
-    specie.forEach((geo, v) => {
-      if (!per[v].length) return;
-      const m = new THREE.InstancedMesh(geo, mat, per[v].length); m.castShadow = m.receiveShadow = true;
-      per[v].forEach(([px, py, pz, k, ky, rot], i) => { pos.set(px, py, pz); q.setFromAxisAngle(asse, rot); sc.set(k, ky, k); m4.compose(pos, q, sc); m.setMatrixAt(i, m4); });
-      gruppo.add(m); chiamate++; tri += per[v].length * geo.attributes.position.count / 3;
-    });
-  }
-  console.log(`boschetto di conifere (${quale}): ${B.abeti} abeti e ${B.pini} pini, ${Math.round(tri)} triangoli, ${chiamate} chiamate`);
-  return { gruppo, misure: { triangoli: Math.round(tri), chiamate } };
+  for (let j = 0; j < 2; j++) ciuffi.push({ x: (r() - 0.5) * 0.5, y: alto + 0.5 + j * 0.5, z: (r() - 0.5) * 0.5, r: 0.45, tinta: tintaCiuffo(fog, r), seme: seme * 31 + ciuffi.length * 17, gruppo: 3 });
+  return unisciConTrama([[legno, 2], [det ? ciuffi.map((c) => ciuffoForma(c, [1, 1], 1, 0)) : masseDaCiuffi(ciuffi, seme), 1]]);
 }

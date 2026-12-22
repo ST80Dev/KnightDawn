@@ -736,18 +736,22 @@ costruiscono e si buttano perché i numeri a caso condivisi avanzino come prima)
 - Cespugli: altezza per esemplare ×0,55–1,6 (prima ×0,85–1,15).
 - Caricamento: `creaModelli` 683 → ~950 ms (una volta per partita, nella schermata di caricamento).
 
-## Esempi degli altri alberi (`&esempi=alberi`, `&esempi=conifere-oggi|conifere-nuovo`) — 22/12/2026, da giudicare
+## Altri alberi nel mondo — 22/12/2026
 
-Richiesta dell'utente (via cardine): «gli altri tipi di alberi non li abbiamo affrontati per niente?». Stesso metodo della
-latifoglia, ognuno col suo carattere; solo esempi, il mondo non cambia. In fila davanti al cavaliere, oggi e nuovo:
-- **abete** (due forme): palchi di rami d'aghi separati, lobi spigolosi piegati in giù, più chiari in alto, punte staccate
-  in fondo ai rami bassi, vuoti fra i palchi; 552 → 656 e 648 → 792 triangoli;
-- **pino domestico** (due forme): fusto storto, 2–3 branche, ombrello largo e piatto di ciuffi schiacciati su rametti
-  corti; 1 084 → 1 016 e 1 388 → 1 314;
-- **pioppo**: fusto alto e dritto, rami corti e ripidi, colonna stretta di ciuffi allungati con vuoti; 4 822 → 1 894;
-- **betulla** (specie che nel gioco non c'è: oggi il pioppo ha la corteccia «da betulla»): fusto snello bianco con
-  segni scuri, rami che ricadono, chioma leggera; 1 598;
-- **quercia, faggio, castagno**: con la #767 sono tre varianti della stessa latifoglia (cambiano altezza, verde e
-  corteccia); qui ciascuna con il suo carattere dallo stesso scheletro: quercia larga e bassa, faggio ovale e alto,
-  castagno a due masse; ~4 000 triangoli come la latifoglia.
-Boschetto di conifere (70 abeti, 20 pini, tutti al livello vicino): 66 784 → 74 336 triangoli, 4 chiamate in tutti e due.
+Decisione dell'utente dopo gli esempi della #768 («fai passare tutti così come è stato cambiato, farò poi eventuali
+rettifiche giocando»): le forme nuove valgono in tutto il mondo; gli esempi `&esempi=alberi` e `conifere-*` sono tolti.
+Stesso metodo della latifoglia: ogni pianta nasce da uno scheletro fatto una volta, i livelli ne prendono più o meno
+parti (la forma non cambia avvicinandosi); grana solo al livello vicino. Triangoli per pianta:
+- **abete** (due forme, palchi di rami d'aghi separati): entro 25 m 656/792 con le punte d'aghi staccate in fondo ai rami
+  bassi; 25–60 m 370/458 senza punte (prima 552/648 fino a 60 m); oltre, i due palchi di prima (18) e la sagoma;
+- **pino domestico** (due forme, ombrello di ciuffi schiacciati): entro 60 m 1 016/1 314 (prima 1 084/1 388); fino a
+  300 m una massa schiacciata per branca e una al centro, 56/72 (prima 104);
+- **riva**: **pioppo** (colonna di ciuffi allungati) e **betulla** (fusto bianco a bande scure, rami che ricadono,
+  chioma leggera), metà e metà: 1 894/1 598 entro 60 m (prima un pioppo solo da 4 822), 40/40 fino a 300 m (prima 88).
+  La betulla è una seconda forma dello stesso tipo: il generatore non cambia; oltre i 300 m la sagoma resta quella del
+  pioppo;
+- **quercia, faggio, castagno**: ciascuna col suo carattere dallo stesso scheletro (quercia larga e bassa, faggio ovale
+  e alto, castagno a due masse), stessi triangoli della #767.
+Misure (headless, seme 570549, media di 8 direzioni, prima → dopo): bosco 59500,44500 (quasi tutto abeti) 108,1 → 110,1
+chiamate (il livello in più dell'abete), 925 470 → 901 154 triangoli; bosco di latifoglie 39182,77583 94,3 → 94,3,
+1 145 026 → 1 084 588; bosco misto con riva 36000,40000 84 → 86, 978 006 → 959 974. Modelli: 529 → ~640 ms al caricamento.
