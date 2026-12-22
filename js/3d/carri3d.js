@@ -24,7 +24,7 @@
 // blocco senza traslazioni; la Scena riceve coordinate locali (mondo − centro del blocco).
 
 import * as THREE from 'three';
-import { FORME_CAVALLO as F } from './cavallo3d.js';
+import { FORME_CAVALLO as F, MANTELLI as MANTELLI_CAVALLO } from './cavallo3d.js';
 import { creaPersone } from './persone3d.js';
 import { _trattiPerProve as trattiStrade } from '../mondo/strade.js';
 import { SMALTI, nuovoBlasone } from '../mondo/fazioni.js';
@@ -364,8 +364,8 @@ const TIPI = {
 
 // Mantelli: [mantello, crini e gambe]. Cavalli da tiro e da viaggio; muli e asini per i carretti.
 const MANTELLI = {
-  cavallo: [['#6e3b1f', '#17110d'], ['#7a4523', '#4a2814'], ['#4a2a18', '#120d0a'], ['#8d8a84', '#56524d'],
-    ['#2a1e16', '#120d0a'], ['#8a6a44', '#3a2a1a']],
+  // i manti naturali e smorzati del cavallo del cavaliere (cavallo3d.js, MANTELLI, 22/12/2026): [mantello, crini e gambe]
+  cavallo: MANTELLI_CAVALLO.map((m) => [m[1], m[3]]),
   mulo: [['#5a4030', '#2e2219'], ['#6b5644', '#3a2c20'], ['#3e3029', '#1d1612']],
   asino: [['#7d7468', '#3f3a34'], ['#5e4a3a', '#2e241c'], ['#8a8072', '#4a443c']],
   // Buoi: grigio chiaro delle razze da lavoro dell'Appennino, fromentino, rosso bruno; [mantello, muso, coda e unghioni]

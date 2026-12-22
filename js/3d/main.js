@@ -465,19 +465,6 @@ let villaggi = [];                        // M8: villaggi, ovili, monasteri ed e
 let campagna = null;                      // M7, passo 5: case di campagna del blocco (edifici3d.js)
 let abitanti = null;                      // M7, passo 7: persone di rocche e borghi (abitanti3d.js)
 let carri = null;                         // veicoli sulle strade (carri3d.js): uno per Carta, resta ai cambi di blocco
-// &esempi=figure (figure3d.js, 22/12/2026): popolano e cavallo modellati accanto a quelli del gioco, per confrontarli.
-// Senza il parametro il modulo non si carica nemmeno.
-let _esempi = PARAMETRI.get('esempi') === 'figure' ? null : undefined;
-function aggiornaEsempiFigure(dt) {
-  if (_esempi === null && knight && scenaAttuale && suolo) {
-    _esempi = 'carico';
-    import('./figure3d.js').then((m) => {
-      _esempi = m.creaEsempiFigure(scene, suolo, knight.stato);
-      window.kdEsempi = _esempi;
-      console.info('Esempi di figure:', JSON.stringify(_esempi.conta()));
-    }).catch((e) => { console.error('Esempi di figure:', e); _esempi = 'errore'; });
-  } else if (_esempi?.update) _esempi.update(dt);
-}
 let vegetazioneVisibile = true;           // tasto V
 // Il blocco del mondo si centra sulla griglia fissa del mondo (centroBlocco): le coordinate locali chieste per la
 // Scena (rispetto al centro richiesto) si spostano di tanto in posizionaCavaliere.
@@ -1514,11 +1501,21 @@ function mangiaSulPosto(forza = 0) {
   return `${TESTO_PASTO}${forza ? ` Forza +${forza}.` : ''}`;
 }
 const MINUTI_AFFARE = 15;                  // ogni acquisto o vendita: un po' di contrattazione (GDD §3)
+/**
+ * Mantello del cavallo del cavaliere (cavallo3d.js, MANTELLI): dal cavaliere e dalla montatura, sempre lo stesso per la
+ * stessa coppia (anche nelle partite salvate, senza dati nuovi); cambiando cavallo può cambiare.
+ */
+function mantoDelCavallo() {
+  const chiave = `${Knight.nome ?? ''}|${Knight.cavallo?.id ?? 'ronzino'}`;
+  let h = 7;
+  for (let i = 0; i < chiave.length; i++) h = (h * 31 + chiave.charCodeAt(i)) >>> 0;
+  return h;
+}
 /** Il cavallo 3D segue Knight.cavallo in Storia (comprato: compare accanto; venduto: se ne va). */
 function aggiornaCavallo3D() {
   if (!knight) return;
   if (Knight.cavallo && !cavallo) {
-    cavallo = createCavallo(suolo, ostacoli);
+    cavallo = createCavallo(suolo, ostacoli, { manto: mantoDelCavallo() });
     scene.add(cavallo.object);
     aggiornaLivrea(true);
     precompilaScena();
@@ -6582,7 +6579,7 @@ function posizionaCavaliere(x, z, direzione) {
   // Cavallo accanto al cavaliere; è anche un ostacolo per lui (la lista si rifà a ogni Scena). In Storia il garzone
   // parte a piedi: il cavallo arriva comprandolo (G1, passo 3).
   if (!cavallo && (!inStoria() || Knight.cavallo)) {   // in Storia solo se comprato (aggiornaCavallo3D)
-    cavallo = createCavallo(suolo, ostacoli);
+    cavallo = createCavallo(suolo, ostacoli, { manto: mantoDelCavallo() });
     scene.add(cavallo.object);
   }
   aggiornaLivrea(true);
@@ -8562,7 +8559,6 @@ function frame(now) {
     avvisoCavallo();
     if (abitanti && !inPausa && !cronista && !percorso) abitanti.update(dt, knight.stato, 1 - _luceGiorno);
     if (figureTappe && !inPausa && !cronista && !percorso) figureTappe.update(dt, knight.stato, 1 - _luceGiorno);
-    if (_esempi !== undefined) aggiornaEsempiFigure(inPausa || cronista ? 0 : dt);
     if (!inPausa && !cronista && !percorso && knight) personeImportanti();
     if (!inPausa && !cronista) compagni3d.aggiorna(dt, { cavaliere: knight?.stato ?? null, membri: membriInScena(),   // G5
       visibile: inStoria() && !Calendar.inVeglia && !Knight.inSella && !sella.passaggio && scenaAttuale?.tipo === 'mondo' });

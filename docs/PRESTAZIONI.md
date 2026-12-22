@@ -132,7 +132,9 @@ Nel codice di oggi [Probabile, da confermare con le misure del passo 1]:
      finché non si entra; mura del borgo come la rocca, unite per materiale. Luci: nessuna `PointLight` oltre le 4–6
      già previste; fiaccole e finestre con materiali emissivi.
    - *Cavallo*: ≤ 6.000 triangoli, ≤ 12 oggetti (uno per snodo animato), materiali come il cavaliere (Phong per i
-     metalli, Lambert il resto); animazione procedurale come il cavaliere.
+     metalli, Lambert il resto); animazione procedurale come il cavaliere. **Dal 22/12/2026** il corpo è una SkinnedMesh
+     sola legata agli snodi: 6.002 triangoli con ombra e redini, 3 chiamate (prima 16); le persone 1.956 triangoli
+     (fisionomie nello shader), sempre una chiamata. Borgo più pieno: chiamate 125 → 114 (`docs/GRAFICA_3D.md`).
    - *Persone*: ≤ 2.000 triangoli e ≤ 8 oggetti a persona (pezzi uniti per snodo); geometrie condivise tra persone
      (colori diversi per istanza dove si può); animate a piena frequenza entro ~40 m, a metà frequenza fino a ~120 m,
      ferme oltre, non disegnate (o sagome) oltre ~200 m; al più ~12 animate insieme e ~40 visibili.
