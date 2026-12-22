@@ -9,9 +9,8 @@
 // Convenzioni come il cavaliere: origine a terra sotto il centro del corpo, asse Y in alto, il cavallo guarda
 // verso +Z locale; rotazione intorno a X: angolo negativo = in avanti (in su per collo e coda), positivo = indietro.
 //
-// Budget: ≤ 6.000 triangoli e ≤ 12 oggetti, uno per snodo animato (corpo, collo, testa, coda, 4 gambe × 2).
-// Ogni snodo è UNA mesh: i pezzi sono uniti al caricamento con il colore nei vertici; i metalli (staffe, morso)
-// sono un secondo gruppo della stessa mesh con materiale Phong (una chiamata di disegno in più, niente oggetti).
+// Budget: ≤ 6.000 triangoli e ≤ 12 oggetti. Dal 22/12/2026 il corpo è UNA SkinnedMesh legata agli snodi animati (corpo,
+// collo, testa, coda, 4 gambe × 2), colori nei vertici e grana del pelo da codice: una chiamata (prima una per snodo).
 
 import * as THREE from 'three';
 
@@ -63,11 +62,8 @@ export const CAVALLO_CFG = {
   },
 };
 
-// Colori (sRGB) nei vertici. Baio: mantello bruno rossiccio, criniera, coda e gambe nere.
+// Colori (sRGB) nei vertici; il mantello, i crini e le gambe sono in MANTELLI (più sotto).
 const COL = {
-  mantello:  '#6e3b1f',
-  muso:      '#3d2416',
-  nero:      '#17110d',
   zoccolo:   '#2b2520',
   occhio:    '#060403',
   cuoio:     '#4e2c14',
@@ -144,14 +140,6 @@ function tornio(profilo, { seg = 16, sx = 1, sz = 1 } = {}) {
   return geo;
 }
 
-/** Ellissoide di semiassi (rx, ry, rz). */
-function ellissoide(rx, ry, rz, seg = 12) {
-  const geo = new THREE.SphereGeometry(1, seg, Math.max(5, Math.round(seg / 2)));
-  geo.scale(rx, ry, rz);
-  geo.computeVertexNormals();
-  return geo;
-}
-
 const _X = new THREE.Vector3(1, 0, 0);
 /**
  * Tubo a sezioni ovali lungo una curva nel piano YZ (eventualmente spostata in x).
@@ -216,112 +204,17 @@ function tubo(chiavi, { n = 16, seg = 14, arco = null, tappi = true, gonfia = 0 
   return { geo, sezioni };
 }
 
-// ─── Naturalezza: rumore liscio, rilievi anatomici, piccole asimmetrie ───────────────────────────────
-/** Rumore liscio deterministico in [-1, 1] (somma di onde sfasate: niente tabelle, stesso risultato a ogni avvio). */
-function rumore(x, y, z) {
-  return (Math.sin(x * 7.3 + y * 2.1 + 1.7) * Math.sin(y * 6.1 - z * 3.3 + 0.4) * Math.sin(z * 5.7 + x * 1.9 + 2.3)
-    + 0.5 * Math.sin(x * 15.1 - z * 11.3 + 0.9) * Math.sin(y * 13.7 + x * 4.1 + 1.1)) / 1.5;
-}
-
-// Rilievi del tronco: [x, y, z, raggio, ampiezza]; x > 0 = lato sinistro, ripetuti a destra un poco diversi
-// (un cavallo vero non è speculare). Ampiezza positiva = muscolo o osso che affiora, negativa = incavo.
-const RILIEVI_TRONCO = [
-  [0.17, 1.17, 0.5, 0.12, 0.02],     // massa della spalla
-  [0.13, 1.3, 0.44, 0.07, 0.012],    // margine della scapola
-  [0.17, 1.0, 0.65, 0.06, 0.022],    // punta della spalla
-  [0.07, 0.93, 0.7, 0.07, 0.016],    // pettorale
-  [0.19, 0.95, 0.45, 0.08, 0.02],    // tricipite sopra il gomito
-  [0.2, 0.9, 0.32, 0.07, -0.012],    // incavo dietro il gomito
-  [0.2, 1.06, -0.25, 0.1, -0.014],   // fianco
-  [0.17, 1.31, -0.38, 0.06, 0.02],   // punta dell'anca
-  [0.14, 1.25, -0.62, 0.14, 0.02],   // groppa
-  [0.15, 1.05, -0.78, 0.1, 0.014],   // natica
-  [0.05, 1.37, -0.05, 0.1, -0.008],  // lieve sella della schiena
-  [0.16, 0.86, 0.46, 0.09, 0.018],   // sotto il petto, dove esce l'avambraccio: raccordo con la gamba
-  [0.15, 0.9, -0.5, 0.11, 0.022],    // sotto la groppa, dove esce la coscia
-];
-
-/**
- * Sposta i vertici lungo la normale: rilievi (gaussiane, a sinistra e a destra con ampiezze diverse) e rumore liscio,
- * poi ricalcola le normali. lati: [sinistra, destra] = moltiplicatori dell'ampiezza.
- */
-function modella(geo, rilievi = [], { rumoreAmp = 0.004, lati = [1, 0.85], seme = 0, forza = 1 } = {}) {
-  geo.computeVertexNormals();
-  const p = geo.attributes.position, nr = geo.attributes.normal;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    let d = rumoreAmp * rumore(x * 3 + seme, y * 3, z * 3);
-    for (const [rx, ry, rz, r, a] of rilievi) {
-      for (const [sx, k] of [[1, lati[0]], [-1, lati[1]]]) {
-        if (rx === 0 && sx < 0) continue;
-        const q = ((x - rx * sx) ** 2 + (y - ry) ** 2 + (z - rz) ** 2) / (r * r);
-        if (q < 9) d += a * k * forza * Math.exp(-q);
-      }
-    }
-    // costole appena accennate sul costato
-    if (z > -0.15 && z < 0.3 && y > 0.85 && y < 1.15 && Math.abs(x) > 0.15) {
-      d += 0.0025 * Math.sin(z * 42) * Math.min(1, (0.3 - z) * 6, (z + 0.15) * 6);
-    }
-    p.setXYZ(i, x + nr.getX(i) * d, y + nr.getY(i) * d, z + nr.getZ(i) * d);
-  }
-  geo.computeVertexNormals();
-  return geo;
-}
+// ─── Corpo (22/12/2026, dagli esempi di figure, «un compromesso tendendo all'attuale»): una superficie continua legata agli
+// snodi di sempre (SkinnedMesh: le ossa sono i gruppi di corpo, collo, testa, coda e gambe), con pesi sfumati alle giunture,
+// così spalla, gomito, ginocchio, garretto e nuca si piegano senza fessure. Sezioni non ovali (superellissi) e muscoli
+// appena accennati; grana del pelo disegnata dal codice. Una chiamata per tutto il corpo invece di una per snodo.
 
 const chiaviZY = (lista, x = 0) => lista.map(([z, y, w, hs, hi]) => ({ x, y, z, w, hs, hi }));
 const chiaviGamba = (lista, G, lato) => lista.map(([dy, dz, w, hs, hi]) =>
   ({ x: G.x * lato, y: G.y + dy, z: G.z + dz, w, hs, hi }));
 const puntoTesta = (t) => PERNO_TESTA.clone().addScaledVector(DIR_TESTA, t);
 
-/** Raccoglitore dei pezzi di uno snodo: colore nei vertici, metallo a parte; ombra = scurisce le parti in basso. */
-function pezzi() {
-  const lista = [];
-  return {
-    lista,
-    add(geo, colore, metallo = false, ombra = true) { lista.push({ geo, colore, metallo, ombra }); return geo; },
-  };
-}
-
-/**
- * Unisce i pezzi in una sola geometria non indicizzata con colore nei vertici, spostata in modo che il perno sia
- * l'origine. Gruppo 0 = Lambert, gruppo 1 = Phong (se ci sono metalli). Le facce rivolte in basso sono un poco più
- * scure (occlusione finta: ventre, gola, interno delle gambe), così il mantello non è una tinta piatta.
- */
-function unisci(p, perno) {
-  const ordinati = [...p.lista.filter((x) => !x.metallo), ...p.lista.filter((x) => x.metallo)];
-  const parti = ordinati.map(({ geo, colore, metallo, ombra }) => {
-    const g = geo.index ? geo.toNonIndexed() : geo;
-    g.translate(-perno.x, -perno.y, -perno.z);
-    return { g, c: new THREE.Color(colore), metallo, ombra };
-  });
-  const n = parti.reduce((s, x) => s + x.g.attributes.position.count, 0);
-  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3);
-  let o = 0, inizioMetallo = -1;
-  for (const { g, c, metallo, ombra } of parti) {
-    if (metallo && inizioMetallo < 0) inizioMetallo = o;
-    const k = g.attributes.position.count, na = g.attributes.normal;
-    pos.set(g.attributes.position.array, o * 3);
-    nor.set(na.array, o * 3);
-    for (let i = 0; i < k; i++) {
-      const pa = g.attributes.position;
-      // facce in basso più scure + variazione irregolare del pelo (schiena più scura, macchie appena accennate)
-      const f = ombra ? (0.66 + 0.34 * (0.5 + 0.5 * na.getY(i)))
-        * (1 + 0.07 * rumore(pa.getX(i) * 2.2 + 3, pa.getY(i) * 2.2, pa.getZ(i) * 2.2)) : 1;
-      col.set([c.r * f, c.g * f, c.b * f], (o + i) * 3);
-    }
-    o += k;
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  if (inizioMetallo < 0) return { geo, metallo: false };
-  geo.addGroup(0, inizioMetallo, 0);
-  geo.addGroup(inizioMetallo, n - inizioMetallo, 1);
-  return { geo, metallo: true };
-}
-
-// Sezione del tronco più vicina a una z (per appoggiare sella e gualdrappa)
+// Sezione del tronco più vicina a una z (per appoggiare la sella del cavaliere e le redini)
 let _sezTronco = null;
 function sezioneTronco(z) {
   if (!_sezTronco) _sezTronco = tubo(chiaviZY(TRONCO), { n: 120, seg: 4 }).sezioni;
@@ -330,186 +223,489 @@ function sezioneTronco(z) {
   return best;
 }
 
-// Tronco, sella, gualdrappa, sottopancia, staffili e staffe.
-function pezziCorpo() {
-  const p = pezzi();
-  p.add(modella(tubo(chiaviZY(TRONCO), { n: 21, seg: 18 }).geo, RILIEVI_TRONCO, { forza: 1.7, rumoreAmp: 0.006 }), COL.mantello);
-  // Gualdrappa: lembo di stoffa sulla schiena, appena sopra il tronco (superficie aperta)
-  const zPanno = [-0.28, -0.12, 0.05, 0.22, 0.34];
-  const panno = zPanno.map((z) => { const s = sezioneTronco(z); return { x: 0, y: s.c.y, z, w: s.w, hs: s.hs, hi: s.hi }; });
-  p.add(tubo(panno, { n: 8, seg: 14, arco: [Math.PI / 2 - 1.2, Math.PI / 2 + 1.2], gonfia: 0.012 }).geo, COL.gualdrappa, false, false);
-  // Sottopancia
-  const cinghia = [0.24, 0.3].map((z) => { const s = sezioneTronco(z); return { x: 0, y: s.c.y, z, w: s.w, hs: s.hs, hi: s.hi }; });
-  p.add(tubo(cinghia, { n: 2, seg: 18, tappi: false, gonfia: 0.016 }).geo, COL.cuoio);
-  // Sella: seggio, arcione davanti e paletta dietro, appoggiati sulla schiena
-  const sopra = (z) => { const s = sezioneTronco(z); return s.c.y + s.hs; };
-  const seggio = new THREE.SphereGeometry(1, 14, 6, 0, Math.PI * 2, 0, 1.0);
-  seggio.scale(0.19, 0.09, 0.3);
-  seggio.computeVertexNormals();
-  p.add(seggio.translate(0, sopra(0.04) - 0.06, 0.04), COL.cuoio);
-  p.add(ellissoide(0.085, 0.05, 0.05, 10).translate(0, sopra(0.28) + 0.03, 0.28), COL.cuoio);
-  p.add(ellissoide(0.13, 0.065, 0.04, 10).rotateX(0.35).translate(0, sopra(-0.2) + 0.035, -0.2), COL.cuoio);
-  // Staffili e staffe (le staffe in ferro)
-  const xStaffa = sezioneTronco(0.08).w + 0.02;
-  for (const sx of [-1, 1]) {
-    p.add(new THREE.BoxGeometry(0.012, 0.42, 0.035).rotateZ(0.05 * sx).translate(xStaffa * sx, 1.17, 0.08), COL.cuoio, false, false);
-    const staffa = new THREE.TorusGeometry(0.055, 0.009, 4, 10);
-    staffa.scale(1, 1.1, 1).rotateY(Math.PI / 2);
-    p.add(staffa.translate((xStaffa + 0.012) * sx, 0.95, 0.08), COL.ferro, true);
-  }
-  return p;
-}
+/**
+ * Mantelli naturali e smorzati (richiesta dell'utente, 22/12/2026: «quel marrone acceso è un po' irreale»):
+ * [nome, mantello, crini, gambe, muso]. Anche per i cavalli dei carri (carri3d.js).
+ */
+export const MANTELLI = [
+  ['baio', '#5a3c2a', '#1a1512', '#1d1714', '#3a2a20'],
+  ['baio scuro', '#3f2c21', '#15110e', '#171310', '#2c2019'],
+  ['sauro', '#6b4a33', '#5b3b26', '#5e4130', '#4a3324'],
+  ['sauro slavato', '#78583c', '#a8916c', '#664a33', '#523b2a'],
+  ['morello', '#221e1b', '#141210', '#171513', '#1e1a17'],
+  ['grigio', '#8a8681', '#5c5853', '#55514d', '#4a4643'],
+  ['grigio chiaro', '#a19d96', '#77726b', '#6b6762', '#5a5652'],
+  ['roano', '#6c5d53', '#2a221d', '#2b241f', '#3d332d'],
+];
 
-// Collo arcuato con criniera lungo la cresta.
-function pezziCollo() {
-  const p = pezzi();
-  const { geo, sezioni } = tubo(chiaviZY(COLLO), { n: 14, seg: 14 });
-  p.add(modella(geo, [[0.1, 1.38, 0.66, 0.08, 0.01], [0.06, 1.5, 0.84, 0.05, -0.006]], { seme: 1 }), COL.mantello);
-  // Criniera: lama di crini sulla cresta, ricadente da un lato
-  const crini = sezioni.filter((_, i) => i % 2 === 0 || i === sezioni.length - 1).map((s, i, a) => {
-    const k = i / (a.length - 1);
-    const q = s.c.clone().addScaledVector(s.alto, s.hs * 0.92);
-    const ciocca = 1 + 0.35 * Math.sin(i * 2.7 + 0.5) * Math.sin(i * 1.3);     // ciocche di altezza diversa
-    return { x: -0.02 - 0.012 * Math.sin(k * 3), y: q.y, z: q.z, w: 0.024 - 0.008 * k, hs: (0.042 - 0.012 * k) * ciocca, hi: 0.012 };
-  });
-  p.add(tubo(crini, { n: 12, seg: 8 }).geo, COL.nero, false, false);
-  return p;
-}
-
-// Testa con ganasce, muso, orecchie, occhi, narici, finimenti e morso.
-function pezziTesta() {
-  const p = pezzi();
-  const chiavi = TESTA.map(([t, w, hs, hi]) => { const c = puntoTesta(t); return { x: 0, y: c.y, z: c.z, w, hs, hi }; });
-  const sopraOcchio = puntoTesta(0.15), ganascia = puntoTesta(0.12), narice = puntoTesta(0.625);
-  p.add(modella(tubo(chiavi, { n: 18, seg: 16 }).geo, [
-    [0.105, sopraOcchio.y + 0.03, sopraOcchio.z + 0.02, 0.035, 0.01],     // arcata sopra l'occhio
-    [0.12, ganascia.y - 0.05, ganascia.z - 0.03, 0.06, 0.014],             // ganascia tonda
-    [0.045, narice.y, narice.z, 0.025, 0.006],
-  ], { rumoreAmp: 0.0025, seme: 2 }), COL.mantello);
-  // Gola: raccorda le ganasce al collo, sotto la nuca (così testa e collo non sembrano due pezzi a incastro)
-  const gola = puntoTesta(0.02);
-  p.add(ellissoide(0.098, 0.125, 0.11, 12).rotateX(0.5).translate(0, gola.y - 0.07, gola.z - 0.05), COL.mantello);
-  // Muso più scuro: ultimo tratto un poco più largo
-  const muso = TESTA.slice(7).map(([t, w, hs, hi]) => { const c = puntoTesta(t); return { x: 0, y: c.y, z: c.z, w, hs, hi }; });
-  p.add(tubo(muso, { n: 5, seg: 14, gonfia: 0.002 }).geo, COL.muso);
-  // Sistema della testa per i dettagli: Y lungo DIR_TESTA dalla nuca, -Z verso la fronte
-  const rot = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), DIR_TESTA);
-  const inTesta = (geo) => { geo.applyQuaternion(rot); return geo.translate(PERNO_TESTA.x, PERNO_TESTA.y, PERNO_TESTA.z); };
-  for (const sx of [-1, 1]) {
-    p.add(inTesta(ellissoide(0.016, 0.024, 0.018, 8).translate(0.12 * sx, 0.17, -0.035)), COL.occhio, false, false);
-    p.add(inTesta(ellissoide(0.013, 0.024, 0.013, 6).translate(0.05 * sx, 0.64, -0.008)), COL.occhio, false, false);
-  }
-  // Finimenti: frontale, capezzina, guance (cuoio); morso (ferro)
-  for (const t of [0.04, 0.43]) {
-    const fascia = TESTA.map(([tt, w, hs, hi]) => [tt, w, hs, hi]);
-    const k = (tt) => { let i = 0; while (i < fascia.length - 2 && fascia[i + 1][0] < tt) i++; const [a, b] = [fascia[i], fascia[i + 1]]; const f = (tt - a[0]) / (b[0] - a[0]); return [0, 1, 2, 3].map((j) => a[j] + (b[j] - a[j]) * f); };
-    const ch = [t, t + 0.025].map((tt) => { const [, w, hs, hi] = k(tt); const c = puntoTesta(tt); return { x: 0, y: c.y, z: c.z, w, hs, hi }; });
-    p.add(tubo(ch, { n: 2, seg: 16, tappi: false, gonfia: 0.008 }).geo, COL.cuoio, false, false);
-  }
-  // Guance: seguono il fianco della testa, larga alle ganasce e stretta sulla canna
-  const larga = (tt) => {
-    let i = 0;
-    while (i < TESTA.length - 2 && TESTA[i + 1][0] < tt) i++;
-    const [a, b] = [TESTA[i], TESTA[i + 1]];
-    return a[1] + (b[1] - a[1]) * (tt - a[0]) / (b[0] - a[0]);
+// Grana: atlante in scala di grigi di 4 riquadri ripetibili (0 stoffa · 1 cuoio e zoccolo · 2 pelo · 3 crini), usato come
+// colore e come rilievo; i colori stanno nei vertici. Si fa una volta, al primo cavallo.
+const Q = { stoffa: 0, cuoio: 1, pelo: 2, crini: 3 };
+const TAU = Math.PI * 2;
+const liscio = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const gauss = (q) => Math.exp(-q);
+let _atlante = null;
+function atlante() {
+  if (_atlante) return _atlante;
+  const N = 256, c = document.createElement('canvas');
+  c.width = c.height = 2 * N;
+  const g = c.getContext('2d'), img = g.createImageData(2 * N, 2 * N);
+  const onde = (seme, n, fu, fv) => {          // rumore ripetibile: onde con frequenze intere
+    let s = seme * 9301 + 49297;
+    const r = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+    return Array.from({ length: n }, () => [Math.round((r() - 0.5) * 2 * fu) || 1, Math.round((r() - 0.5) * 2 * fv), r() * TAU, 0.5 + r()]);
   };
-  const guancia = [0.04, 0.14, 0.24, 0.34, 0.44];
-  for (const sx of [-1, 1]) {
-    for (let i = 0; i < guancia.length - 1; i++) {
-      const [ta, tb] = [guancia[i], guancia[i + 1]], [xa, xb] = [larga(ta) + 0.004, larga(tb) + 0.004];
-      const tratto = new THREE.BoxGeometry(0.006, Math.hypot(tb - ta, xb - xa) + 0.004, 0.018)
-        .rotateZ(Math.atan2(xa - xb, tb - ta) * sx).translate((xa + xb) / 2 * sx, (ta + tb) / 2, 0);
-      p.add(inTesta(tratto), COL.cuoio, false, false);
+  const somma = (W, u, v) => { let t = 0, a = 0; for (const [p, q, f, k] of W) { t += k * Math.sin(TAU * (p * u + q * v) + f); a += k; } return t / a; };
+  const lento = onde(1, 10, 3, 3), fibra = onde(2, 18, 2, 40), pelo = onde(3, 26, 4, 70), crini = onde(4, 22, 1, 90), macchie = onde(5, 14, 7, 7);
+  const tono = [
+    (u, v) => { const F = 48, iu = Math.floor(u * F), iv = Math.floor(v * F), sopra = (iu + iv) % 2;
+      return 0.86 + 0.08 * (sopra ? Math.sin(Math.PI * (v * F - iv)) : Math.sin(Math.PI * (u * F - iu))) + 0.04 * somma(fibra, u, v); },
+    (u, v) => 0.92 + 0.04 * somma(macchie, u, v) + 0.03 * somma(lento, u, v),
+    (u, v) => 0.92 + 0.05 * somma(pelo, u, v) + 0.03 * somma(lento, u, v),
+    (u, v) => 0.84 + 0.13 * somma(crini, u, v) + 0.03 * somma(lento, u, v),
+  ];
+  for (let q = 0; q < 4; q++) {
+    const x0 = (q % 2) * N, y0 = q < 2 ? N : 0;          // la v della texture sale verso l'alto della tela
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const t = Math.min(1, Math.max(0, tono[q](i / N, 1 - (j + 1) / N))) * 255;
+      const k = ((y0 + j) * 2 * N + x0 + i) * 4;
+      img.data[k] = img.data[k + 1] = img.data[k + 2] = t; img.data[k + 3] = 255;
     }
   }
-  p.add(inTesta(new THREE.CylinderGeometry(0.007, 0.007, 0.16, 6).rotateZ(Math.PI / 2).translate(0, 0.53, 0.045)),
-    COL.ferro, true);
-  // Orecchie: ritte sulla nuca, un poco in avanti e in fuori
-  for (const sx of [-1, 1]) {
-    const o = new THREE.ConeGeometry(0.028, 0.11, 7, 1);
-    o.scale(1, 1, 0.55);
-    o.translate(0, 0.055, 0);
-    if (sx > 0) o.rotateX(0.25).rotateZ(-0.2);          // sinistra: in avanti
-    else o.rotateY(0.9).rotateX(-0.25).rotateZ(0.45);   // destra: girata di lato, un poco indietro
-    o.translate(PERNO_TESTA.x + 0.05 * sx, PERNO_TESTA.y + 0.045, PERNO_TESTA.z + 0.03);
-    p.add(o, COL.mantello);
-  }
-  return p;
+  g.putImageData(img, 0, 0);
+  _atlante = new THREE.CanvasTexture(c);
+  _atlante.colorSpace = THREE.SRGBColorSpace;
+  _atlante.anisotropy = 4;
+  return _atlante;
 }
-
-// Coda: crini che scendono dall'attaccatura, prima indietro poi giù.
-function pezziCoda() {
-  const p = pezzi();
-  const chiavi = chiaviZY(CODA).map((k, i) => ({ ...k, x: 0.025 * Math.sin(i * 0.9) + 0.01 * i }));
-  p.add(modella(tubo(chiavi, { n: 12, seg: 10 }).geo, [], { rumoreAmp: 0.008, seme: 3 }), COL.nero, false, false);
-  return p;
-}
-
-// Gamba: parte alta dal perno al ginocchio/garretto e parte bassa fino allo zoccolo (a riposo verticali).
-function pezziGambaAlta(G, lato, posteriore) {
-  const p = pezzi();
-  p.add(modella(tubo(chiaviGamba(posteriore ? ALTA_POST : ALTA_ANT, G, lato), { n: 8, seg: 12 }).geo, [],
-    { rumoreAmp: 0.004, seme: lato * 5 + (posteriore ? 2 : 0) }), COL.mantello);
-  return p;
-}
-
-function pezziGambaBassa(G, lato, posteriore) {
-  const p = pezzi();
-  const ginocchio = { ...G, y: G.y - G.L1 };
-  p.add(tubo(chiaviGamba(posteriore ? BASSA_POST : BASSA_ANT, ginocchio, lato), { n: 11, seg: 12 }).geo, COL.nero);
-  const L = G.L2;
-  const zoccolo = tornio([[0.045, -0.43], [0.056, -0.47], [0.066, -L + 0.005], [0.064, -L], [0, -L]], { seg: 12 });
-  p.add(zoccolo.translate(G.x * lato, ginocchio.y, G.z + 0.04), COL.zoccolo, false, false);
-  return p;
-}
-
-function materiali() {
-  return [
-    new THREE.MeshLambertMaterial({ vertexColors: true }),
-    new THREE.MeshPhongMaterial({ vertexColors: true, specular: '#5c6168', shininess: 38 }),
-  ];
-}
-
-function buildModel() {
-  const mats = materiali();
-  const meshDi = (p, perno, nome) => {
-    const { geo, metallo } = unisci(p, perno);
-    const m = new THREE.Mesh(geo, metallo ? mats : mats[0]);
-    m.name = nome;
-    return m;
+// Il campionamento ripete la uv dentro il riquadro del vertice (aQuad), con le derivate della uv intera (niente cuciture).
+let _materialeCorpo = null;
+function materialeCorpo() {
+  if (_materialeCorpo) return _materialeCorpo;
+  const tex = atlante();
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, map: tex, bumpMap: tex, bumpScale: 0.6 });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aQuad;\nvarying float vQuad;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvQuad = aQuad;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying float vQuad;
+        vec4 kdAtlante(sampler2D t, vec2 uv) {
+          vec2 o = vec2(mod(vQuad, 2.0), floor(vQuad * 0.5 + 0.01)) * 0.5;
+          return textureGrad(t, o + fract(uv) * 0.5, dFdx(uv) * 0.5, dFdy(uv) * 0.5);
+        }`)
+      .replace('#include <map_fragment>', 'diffuseColor *= kdAtlante(map, vMapUv);')
+      .replace('#include <bumpmap_pars_fragment>', THREE.ShaderChunk.bumpmap_pars_fragment.replaceAll('texture2D( bumpMap,', 'kdAtlante( bumpMap,'));
   };
-  const snodo = (mesh, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); g.add(mesh); return g; };
+  m.customProgramCacheKey = () => 'kd-cavallo-corpo';
+  _materialeCorpo = m;
+  return m;
+}
 
+/**
+ * Griglia di anelli (s) × giro (a) da punto(s, a): posizioni, normali lisce (cucitura e punte saldate), uv (u lungo s in
+ * m / scalaU, v intera sul giro) e (s, a) di ogni vertice. sposta(p, n, s, a) → m lungo la normale.
+ */
+function griglia(ns, na, punto, { scalaU = 0.25, giri = null, sposta = null } = {}) {
+  const P = [], S = [];
+  for (let i = 0; i <= ns; i++) for (let j = 0; j <= na; j++) {
+    const s = i / ns, a = (j / na) * TAU;
+    P.push(j === na ? P[i * (na + 1)].clone() : punto(s, a));
+    S.push([s, a]);
+  }
+  const idx = [];
+  for (let i = 0; i < ns; i++) for (let j = 0; j < na; j++) {
+    const a = i * (na + 1) + j, b = a + 1, c = a + na + 1, d = c + 1;
+    idx.push(a, c, b, b, c, d);
+  }
+  const im = Math.floor(ns / 2) * (na + 1), centro = new THREE.Vector3();
+  for (let j = 0; j < na; j++) centro.add(P[im + j]);
+  centro.multiplyScalar(1 / na);
+  const k0 = Math.floor(ns / 2) * na * 6, A = P[idx[k0]], B = P[idx[k0 + 1]], C = P[idx[k0 + 2]];
+  if (B.clone().sub(A).cross(C.clone().sub(A)).dot(A.clone().sub(centro)) < 0) {
+    for (let k = 0; k < idx.length; k += 3) { const q = idx[k + 1]; idx[k + 1] = idx[k + 2]; idx[k + 2] = q; }
+  }
+  const normali = () => {
+    const N = P.map(() => new THREE.Vector3()), e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), f = new THREE.Vector3();
+    for (let k = 0; k < idx.length; k += 3) {
+      const [a, b, c] = [idx[k], idx[k + 1], idx[k + 2]];
+      f.crossVectors(e1.subVectors(P[b], P[a]), e2.subVectors(P[c], P[a]));
+      N[a].add(f); N[b].add(f); N[c].add(f);
+    }
+    for (let i = 0; i <= ns; i++) { const a = i * (na + 1), b = a + na; N[a].add(N[b]); N[b].copy(N[a]); }
+    for (const i of [0, ns]) {
+      const r0 = i * (na + 1);
+      if (P[r0].distanceTo(P[r0 + Math.floor(na / 2)]) > 1e-4) continue;
+      const m = new THREE.Vector3();
+      for (let j = 0; j <= na; j++) m.add(N[r0 + j]);
+      for (let j = 0; j <= na; j++) N[r0 + j].copy(m);
+    }
+    for (const n of N) n.normalize();
+    return N;
+  };
+  let N = normali();
+  if (sposta) {
+    for (let k = 0; k < P.length; k++) P[k].addScaledVector(N[k], sposta(P[k], N[k], S[k][0], S[k][1]));
+    N = normali();
+  }
+  const L = [0];
+  for (let i = 1; i <= ns; i++) {
+    let d = 0, n = 0;
+    for (let j = 0; j < na; j += Math.max(1, Math.floor(na / 4))) { d += P[i * (na + 1) + j].distanceTo(P[(i - 1) * (na + 1) + j]); n++; }
+    L.push(L[i - 1] + d / n);
+  }
+  let circ = 0;
+  for (let j = 0; j < na; j++) circ += P[im + j].distanceTo(P[im + j + 1]);
+  const kv = giri ?? Math.max(1, Math.round(circ / scalaU));
+  const UV = S.map(([, a], k) => [L[Math.floor(k / (na + 1))] / scalaU, (a / TAU) * kv]);
+  return { P, N, S, UV, idx };
+}
+
+/** Raccolta delle parti in una geometria sola con colori, riquadro della grana e pesi delle ossa (al più 4). */
+function raccolta() {
+  const parti = [];
+  return {
+    add(g, { quad, colore, pesi, nome = null }) { parti.push({ g, quad, colore, pesi, nome }); },
+    geometria() {
+      const n = parti.reduce((t, x) => t + x.g.P.length, 0);
+      const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = new Float32Array(n * 3);
+      const quad = new Float32Array(n), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), idx = [], nomi = {};
+      let o = 0;
+      const c = new THREE.Color();
+      for (const { g, quad: q, colore, pesi, nome } of parti) {
+        if (nome) nomi[nome] = [o, g.P.length];
+        for (let k = 0; k < g.P.length; k++) {
+          const p = g.P[k], nn = g.N[k], [s, a] = g.S[k], v = o + k;
+          pos.set([p.x, p.y, p.z], v * 3); nor.set([nn.x, nn.y, nn.z], v * 3); uv.set(g.UV[k], v * 2);
+          const cc = typeof colore === 'function' ? colore(p, nn, s, a) : c.set(colore);
+          col.set([cc.r, cc.g, cc.b], v * 3);
+          quad[v] = q;
+          const w = (typeof pesi === 'function' ? pesi(p, s, a) : pesi).filter(([, x]) => x > 1e-3).slice(0, 4);
+          const tot = w.reduce((t, [, x]) => t + x, 0) || 1;
+          w.forEach(([b, x], i) => { si[v * 4 + i] = b; sw[v * 4 + i] = x / tot; });
+        }
+        for (const i of g.idx) idx.push(i + o);
+        o += g.P.length;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      geo.setAttribute('aQuad', new THREE.BufferAttribute(quad, 1));
+      geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+      geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+      geo.setIndex(new THREE.Uint16BufferAttribute(idx, 1));
+      geo.userData.parti = nomi;
+      return geo;
+    },
+  };
+}
+/** Pesi sfumati fra due ossa lungo x, da `da` a `fino`. */
+const sfuma = (a, b, x, da, fino) => { const t = liscio(da, fino, x); return [[a, 1 - t], [b, t]]; };
+/** Superellisse: esponente > 2 più squadrata. */
+const se = (c, e) => Math.sign(c) * Math.abs(c) ** (2 / e);
+/** Tabella interpolata (Catmull-Rom) sulla prima colonna. */
+function tabella(righe) {
+  righe = [...righe].sort((p, q) => p[0] - q[0]);
+  return (x) => {
+    let i = 0;
+    while (i < righe.length - 2 && righe[i + 1][0] < x) i++;
+    const r0 = righe[Math.max(0, i - 1)], r1 = righe[i], r2 = righe[i + 1], r3 = righe[Math.min(righe.length - 1, i + 2)];
+    const t = Math.min(1, Math.max(0, (x - r1[0]) / (r2[0] - r1[0] || 1))), t2 = t * t, t3 = t2 * t;
+    return r1.map((_, k) => 0.5 * ((2 * r1[k]) + (-r0[k] + r2[k]) * t + (2 * r0[k] - 5 * r1[k] + 4 * r2[k] - r3[k]) * t2
+      + (-r0[k] + 3 * r1[k] - 3 * r2[k] + r3[k]) * t3));
+  };
+}
+
+// Ossa: 0 corpo · 1 collo · 2 testa · 3 coda · gambe: alta 4 + 2i, bassa 5 + 2i (anteriori S, D, posteriori S, D)
+const OC = { corpo: 0, collo: 1, testa: 2, coda: 3 };
+const TRONCO_T = tabella(TRONCO);
+// Rilievi anatomici, appena accennati: [x, y, z, rx, ry, rz, ampiezza] (x > 0 a sinistra, a destra un poco diversi)
+const RILIEVI = [
+  [0.0, 1.43, 0.36, 0.035, 0.05, 0.12, 0.016],     // garrese
+  [0.17, 1.17, 0.48, 0.06, 0.09, 0.07, 0.015],     // spalla
+  [0.175, 1.04, 0.57, 0.05, 0.07, 0.05, 0.014],    // punta della spalla
+  [0.19, 0.98, 0.44, 0.05, 0.07, 0.07, 0.016],     // tricipite
+  [0.06, 0.93, 0.70, 0.045, 0.08, 0.05, 0.014],    // pettorale
+  [0.20, 0.92, 0.31, 0.04, 0.06, 0.04, -0.01],     // incavo dietro il gomito
+  [0.19, 1.18, -0.20, 0.06, 0.06, 0.07, -0.011],   // fossa del fianco
+  [0.185, 1.31, -0.36, 0.035, 0.035, 0.04, 0.014], // punta dell'anca
+  [0.13, 1.33, -0.60, 0.08, 0.06, 0.12, 0.014],    // groppa
+  [0.17, 1.12, -0.62, 0.06, 0.09, 0.08, 0.016],    // coscia
+  [0.17, 0.96, -0.40, 0.04, 0.05, 0.05, 0.012],    // grassella
+  [0.0, 0.84, -0.05, 0.12, 0.04, 0.25, 0.008],     // ventre
+];
+function rilievi(p) {
+  let d = 0;
+  for (const [rx, ry, rz, ax, ay, az, amp] of RILIEVI) {
+    for (const [sx, k] of [[1, 1], [-1, 0.85]]) {
+      if (rx === 0 && sx < 0) continue;
+      const q = ((p.x - rx * sx) / ax) ** 2 + ((p.y - ry) / ay) ** 2 + ((p.z - rz) / az) ** 2;
+      if (q < 9) d += amp * k * Math.exp(-q);
+    }
+  }
+  return d;
+}
+/** Superficie del tronco alla z e all'angolo a (0 = fianco sinistro, π/2 = schiena). */
+function superficieTronco(z, a) {
+  const [, y, w, hs, hi] = TRONCO_T(z), sa = Math.sin(a), ca = Math.cos(a);
+  const groppa = liscio(-0.3, -0.6, z), botte = liscio(-0.45, -0.2, z) * liscio(0.45, 0.2, z);
+  const e = sa > 0 ? 2.2 + 0.2 * groppa : 2.0;
+  const k = 0.06 * groppa - 0.04 * botte;
+  return new THREE.Vector3(w * se(ca, e) * (1 + k * sa), y + (sa > 0 ? hs : hi) * se(sa, e), z);
+}
+
+/** Geometria del corpo con il mantello `m` (riga di MANTELLI). */
+function geometriaCorpo(m) {
+  const R = raccolta();
+  const C = (h) => new THREE.Color(h);
+  const mantello = C(m[1]), crini = C(m[2]), gambe = C(m[3]), muso = C(m[4]);
+  const zoccolo = C(COL.zoccolo), occhio = C(COL.occhio), cuoio = C(COL.cuoio), gualdrappa = C(COL.gualdrappa), orlo = C(COL.orlo);
+  const ferro = C(COL.ferro);
+  const _c = new THREE.Color(), X = new THREE.Vector3(1, 0, 0);
+  // facce in basso più scure (ventre, gola, interno delle gambe), schiena appena più scura, qualche macchia larga
+  const pelo = (p, n, base) => _c.copy(base).multiplyScalar((0.66 + 0.34 * (0.5 + 0.5 * n.y)) * (1 - 0.05 * liscio(1.25, 1.45, p.y))
+    * (1 + 0.05 * Math.sin(p.x * 13 + p.z * 7) * Math.sin(p.y * 11 - p.z * 5)));
+
+  // Tronco, chiuso in punta alle due estremità
+  const tronco = griglia(28, 22, (s, a) => {
+    const z = -0.88 + s * 1.65;
+    return s < 1e-6 || s > 1 - 1e-6 ? new THREE.Vector3(0, TRONCO_T(z)[1], z) : superficieTronco(z, a);
+  }, { scalaU: 0.3, sposta: (p) => rilievi(p) });
+  R.add(tronco, { quad: Q.pelo, colore: (p, n) => pelo(p, n, mantello), pesi: [[OC.corpo, 1]] });
+
+  // Collo: dalla base dentro il garrese a poco dentro la testa (pesi sfumati: niente fessura né alla base né alla nuca)
+  const curvaCollo = new THREE.CatmullRomCurve3([[0.36, 1.12], [0.52, 1.24], [0.62, 1.33], [0.75, 1.45], [0.87, 1.59], [0.95, 1.71],
+    [1.0, 1.79], [1.03, 1.83]].map(([z, y]) => new THREE.Vector3(0, y, z)), false, 'centripetal');
+  const COLLO_T = tabella([[0, 0.17, 0.12, 0.2], [0.18, 0.15, 0.13, 0.205], [0.35, 0.128, 0.14, 0.18], [0.55, 0.103, 0.12, 0.145],
+    [0.72, 0.088, 0.1, 0.12], [0.85, 0.086, 0.087, 0.115], [0.94, 0.084, 0.078, 0.11], [1, 0.05, 0.045, 0.06]]);
+  let sNuca = 0;
+  for (let i = 0, dm = Infinity; i <= 100; i++) { const d = curvaCollo.getPoint(i / 100).distanceTo(PERNO_TESTA); if (d < dm) { dm = d; sNuca = i / 100; } }
+  const sezioneCollo = (s, a, gonfia = 0) => {
+    const c = curvaCollo.getPoint(s), t = curvaCollo.getTangent(s), alto = new THREE.Vector3().crossVectors(t, X).normalize();
+    const [, w, hs, hi] = COLLO_T(s), sa = Math.sin(a), ca = Math.cos(a), e = sa > 0 ? 2.2 : 2.0;
+    return c.addScaledVector(X, (w + gonfia) * se(ca, e)).addScaledVector(alto, ((sa > 0 ? hs : hi) + gonfia) * se(sa, e));
+  };
+  const collo = griglia(16, 16, (s, a) => sezioneCollo(s, a), {
+    scalaU: 0.3,
+    sposta: (p, n, s, a) => 0.006 * gauss(((Math.sin(a) - 1) / 0.25) ** 2) * liscio(0.2, 0.5, s)          // cresta
+      - 0.004 * gauss(((Math.sin(a) + 0.45) / 0.18) ** 2) * liscio(0.15, 0.4, s) * liscio(0.95, 0.75, s), // solco della giugulare
+  });
+  R.add(collo, {
+    quad: Q.pelo, colore: (p, n) => pelo(p, n, mantello),
+    pesi: (p, s) => (s < sNuca - 0.1 ? sfuma(OC.corpo, OC.collo, s, 0.05, 0.22) : sfuma(OC.collo, OC.testa, s, sNuca - 0.07, sNuca + 0.02)),
+  });
+
+  // Testa: fronte e canna piatte, ganasce tonde, occhi e narici
+  const TESTA_T = tabella(TESTA);
+  const alto = new THREE.Vector3().crossVectors(DIR_TESTA, X).normalize();
+  const T0 = -0.11, T1 = 0.67;
+  const sezioneTesta = (t, a, gonfia = 0) => {
+    const [, w, hs, hi] = TESTA_T(t), sa = Math.sin(a), ca = Math.cos(a), e = sa > 0 ? 2.6 : 2.1;
+    const ganascia = gauss(((t - 0.1) / 0.09) ** 2) * Math.max(0, -sa);
+    return puntoTesta(t).addScaledVector(X, (w + 0.016 * ganascia + gonfia) * se(ca, e)).addScaledVector(alto, ((sa > 0 ? hs : hi) + gonfia) * se(sa, e));
+  };
+  const lato = (a, a0, ra) => { let x = a - a0; x = Math.atan2(Math.sin(x), Math.cos(x)); return (x / ra) ** 2; };
+  const testa = griglia(18, 16, (s, a) => {
+    const t = T0 + s * (T1 - T0);
+    return s < 1e-6 || s > 1 - 1e-6 ? puntoTesta(t) : sezioneTesta(t, a);
+  }, {
+    scalaU: 0.25,
+    sposta: (p, n, s, a) => {
+      const t = T0 + s * (T1 - T0);
+      let d = 0;
+      for (const ao of [0.55, Math.PI - 0.55]) d += 0.008 * gauss(lato(a, ao, 0.25) + ((t - 0.14) / 0.04) ** 2);   // arcata dell'occhio
+      for (const an of [1.0, Math.PI - 1.0]) d -= 0.009 * gauss(lato(a, an, 0.2) + ((t - 0.62) / 0.022) ** 2);    // narici
+      return d;
+    },
+  });
+  R.add(testa, {
+    quad: Q.pelo,
+    colore: (p, n, s, a) => {
+      const t = T0 + s * (T1 - T0), c = pelo(p, n, mantello).lerp(muso, liscio(0.48, 0.6, t));
+      for (const ao of [0.55, Math.PI - 0.55]) c.lerp(occhio, Math.min(1, 1.4 * gauss(lato(a, ao, 0.13) + ((t - 0.165) / 0.018) ** 2)));
+      for (const an of [1.0, Math.PI - 1.0]) c.lerp(occhio, Math.min(0.85, 1.3 * gauss(lato(a, an, 0.13) + ((t - 0.62) / 0.014) ** 2)));
+      return c;
+    },
+    pesi: [[OC.testa, 1]],
+  });
+  // Orecchie: foglie incavate davanti, ritte sulla nuca
+  for (const sx of [-1, 1]) {
+    const base = new THREE.Vector3(0.052 * sx, PERNO_TESTA.y + 0.05, PERNO_TESTA.z + 0.035);
+    const dir = new THREE.Vector3(0.25 * sx, 1, sx > 0 ? 0.22 : -0.05).normalize();
+    const lat = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 0, 1)).normalize();
+    const av = new THREE.Vector3().crossVectors(lat, dir).normalize();
+    const orecchio = griglia(5, 6, (s, a) => {
+      const larg = 0.03 * Math.sin(Math.PI * Math.min(1, 0.15 + s * 0.9)) * (1 - 0.25 * s) + 0.0015, ca = Math.cos(a), sa = Math.sin(a);
+      const spess = 0.011 * (1 - s) + 0.002, conca = sa > 0 ? -0.3 * larg * (1 - ca * ca) : 0;
+      return base.clone().addScaledVector(dir, s * 0.12).addScaledVector(lat, larg * ca).addScaledVector(av, sa * spess + conca);
+    }, { scalaU: 0.1 });
+    R.add(orecchio, { quad: Q.pelo, colore: (p, n) => pelo(p, n, mantello).multiplyScalar(0.9), pesi: [[OC.testa, 1]] });
+  }
+  // Finimenti: frontale e capezzina attorno alla testa, guance lungo i lati, anelli del morso
+  for (const [t0, t1] of [[0.035, 0.06], [0.42, 0.445]]) {
+    const fascia = griglia(1, 16, (s, a) => sezioneTesta(t0 + s * (t1 - t0), a, 0.007), { scalaU: 0.1 });
+    R.add(fascia, { quad: Q.cuoio, colore: (p, n) => _c.copy(cuoio).multiplyScalar(0.8 + 0.2 * n.y), pesi: [[OC.testa, 1]] });
+  }
+  for (const sx of [-1, 1]) {
+    const guancia = griglia(4, 4, (s, a) => {
+      const t = 0.05 + s * 0.38, [, w] = TESTA_T(t);
+      return puntoTesta(t).addScaledVector(X, sx * (w + 0.008 + 0.004 * Math.cos(a))).addScaledVector(alto, -0.01 - 0.03 * s + 0.009 * Math.sin(a));
+    }, { scalaU: 0.1 });
+    R.add(guancia, { quad: Q.cuoio, colore: cuoio, pesi: [[OC.testa, 1]] });
+    const anello = griglia(6, 4, (s, a) => {
+      const u = s * TAU, [, w] = TESTA_T(0.53);
+      return puntoTesta(0.53).addScaledVector(alto, -0.035 + 0.022 * Math.sin(u)).addScaledVector(DIR_TESTA, 0.022 * Math.cos(u) + 0.004 * Math.sin(a))
+        .addScaledVector(X, sx * (w + 0.01 + 0.004 * Math.cos(a)));
+    }, { scalaU: 0.1 });
+    R.add(anello, { quad: Q.cuoio, colore: ferro, pesi: [[OC.testa, 1]] });
+  }
+
+  // Criniera dalla cresta, ricadente a destra a ciocche; ciuffo sulla fronte
+  const criniera = griglia(16, 6, (s, a) => {
+    const sc = 0.08 + s * (sNuca - 0.06), fine = 1 - liscio(0.9, 1, s);
+    const c = curvaCollo.getPoint(sc), up = new THREE.Vector3().crossVectors(curvaCollo.getTangent(sc), X).normalize();
+    const radice = c.addScaledVector(up, COLLO_T(sc)[2] * 0.97);
+    const ciocca = 1 + 0.35 * Math.sin(s * 37) * Math.sin(s * 13 + 1);
+    const cade = (0.09 + 0.03 * Math.sin(s * 3)) * ciocca * Math.min(1, s / 0.08) * fine, u = 0.5 + 0.5 * Math.cos(a);
+    return radice.addScaledVector(up, 0.012 - u * cade * 0.55).addScaledVector(X, -0.012 - u * 0.06 * (0.6 + 0.4 * ciocca) + 0.012 * Math.sin(a) * (1 - 0.6 * u) * fine);
+  }, { scalaU: 0.15, giri: 1 });
+  const crine = (p, n) => _c.copy(crini).multiplyScalar(0.8 + 0.4 * (0.5 + 0.5 * n.y));
+  R.add(criniera, { quad: Q.crini, colore: crine, pesi: (p, s) => sfuma(OC.corpo, OC.collo, s, 0.0, 0.15) });
+  const ciuffo = griglia(4, 6, (s, a) => {
+    const fine = 1 - liscio(0.75, 1, s), q = puntoTesta(-0.06 + s * 0.16).addScaledVector(alto, 0.075 + 0.02 * (1 - s));
+    return q.addScaledVector(X, 0.04 * (1 - 0.5 * s) * fine * Math.cos(a)).addScaledVector(alto, 0.012 * Math.sin(a) * (1 - s * 0.7) * fine);
+  }, { scalaU: 0.1 });
+  R.add(ciuffo, { quad: Q.crini, colore: crine, pesi: [[OC.testa, 1]] });
+
+  // Coda: attaccatura col pelo del mantello, poi crini che si aprono e si chiudono in punta
+  const curvaCoda = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 1.36, -0.72),
+    ...CODA.map(([z, y], i) => new THREE.Vector3(0.025 * Math.sin(i * 0.9) + 0.01 * i, y, z))], false, 'centripetal');
+  const coda = griglia(14, 8, (s, a) => {
+    const c = curvaCoda.getPoint(s), up = new THREE.Vector3().crossVectors(curvaCoda.getTangent(s), X).normalize();
+    const r = s < 0.18 ? 0.05 + 0.02 * s : (0.055 + 0.05 * Math.sin(Math.PI * Math.min(1, Math.max(0, (s - 0.15) / 0.85))) ** 0.7) * (1 - liscio(0.85, 1, s));
+    const fiocco = 1 + 0.1 * Math.sin(a * 5 + s * 20) * liscio(0.2, 0.5, s);
+    return c.addScaledVector(X, r * 0.8 * Math.cos(a) * fiocco).addScaledVector(up, r * Math.sin(a) * fiocco);
+  }, { scalaU: 0.15 });
+  R.add(coda, { quad: Q.crini, colore: (p, n, s) => (s < 0.14 ? pelo(p, n, mantello) : crine(p, n)), pesi: (p, s) => sfuma(OC.corpo, OC.coda, s, 0.02, 0.1) });
+
+  // Gambe: una superficie dal dentro del corpo allo zoccolo, piegata al ginocchio (o garretto) dai pesi; zoccolo a parte
+  [[ANTERIORE, false, 1], [ANTERIORE, false, -1], [POSTERIORE, true, 1], [POSTERIORE, true, -1]].forEach(([G, post, sx], i) => {
+    const ginocchio = G.y - G.L1;
+    const alta = post
+      ? [[0.24, 0, 0.12, 0.14, 0.15], [0.08, 0, 0.12, 0.14, 0.18], [-0.06, 0, 0.112, 0.115, 0.17], [-0.18, 0, 0.09, 0.085, 0.13],
+        [-0.30, 0, 0.066, 0.058, 0.09], [-0.40, 0, 0.054, 0.05, 0.07]]
+      : [[0.18, 0, 0.11, 0.13, 0.12], [0.03, 0, 0.105, 0.125, 0.115], [-0.08, 0, 0.096, 0.118, 0.1], [-0.2, 0, 0.076, 0.086, 0.07],
+        [-0.32, 0, 0.056, 0.056, 0.05], [-0.40, 0, 0.05, 0.05, 0.045]];
+    const sotto = [
+      ...(post ? [[0.05, 0, 0.052, 0.05, 0.07], [0.0, 0, 0.055, 0.05, 0.095], [-0.05, 0, 0.048, 0.046, 0.062]]
+        : [[0.03, 0, 0.05, 0.05, 0.045], [0.0, 0, 0.056, 0.054, 0.05], [-0.04, 0, 0.047, 0.044, 0.048]]),
+      [-0.11, 0, 0.034, 0.03, 0.05], [-0.22, 0, 0.033, 0.03, 0.052], [-0.30, 0.004, 0.037, 0.035, 0.054],
+      [-0.345, 0.012, 0.046, 0.045, 0.06], [-0.385, 0.022, 0.036, 0.036, 0.037], [-0.425, 0.032, 0.041, 0.041, 0.041],
+      [-0.45, 0.036, 0.043, 0.043, 0.043],
+    ];
+    const righe = [...alta.map(([dy, ...r]) => [G.y + dy, ...r]), ...sotto.map(([dy, ...r]) => [ginocchio + dy, ...r])];
+    const T = tabella(righe), y0 = ginocchio - 0.45, y1 = G.y + alta[0][0];
+    const gamba = griglia(22, 10, (s, a) => {
+      const y = y0 + (y1 - y0) * s, [, dz, w, f, d] = T(y), ca = Math.cos(a), sa = Math.sin(a), osso = y < ginocchio + 0.05 ? 2.3 : 2.0;
+      return new THREE.Vector3(G.x * sx + w * se(sa, osso), y, G.z + dz + (ca >= 0 ? f : d) * se(ca, osso));
+    }, {
+      scalaU: 0.25,
+      sposta: (p, n, s, a) => (post ? 0.009 * (0.5 + 0.5 * Math.sin(a) * sx) : 0.008 * Math.max(0, Math.cos(a)))
+        * gauss(((p.y - (G.y - 0.11)) / 0.08) ** 2),                                        // avambraccio, gamba
+    });
+    const ia = 4 + 2 * i, ib = 5 + 2 * i;
+    R.add(gamba, {
+      quad: Q.pelo,
+      colore: (p, n) => pelo(p, n, mantello).lerp(gambe, liscio(ginocchio + 0.08, ginocchio - 0.06, p.y))
+        .lerp(zoccolo, liscio(ginocchio - 0.41, ginocchio - 0.43, p.y)),
+      pesi: (p) => (p.y > G.y - 0.1 ? sfuma(OC.corpo, ia, p.y, G.y + 0.07, G.y - 0.06) : sfuma(ia, ib, p.y, ginocchio + 0.04, ginocchio - 0.04)),
+    });
+    const zz = griglia(4, 10, (s, a) => {
+      const ca = Math.cos(a), sa = Math.sin(a), top = ginocchio - 0.425 - 0.02 * (1 - ca) / 2, fondo = ginocchio - G.L2 + 0.002;
+      const y = s < 0.88 ? top + (fondo - top) * (s / 0.88) : fondo;
+      const r = s < 0.88 ? 0.044 + 0.022 * (s / 0.88) : 0.066 * (1 - (s - 0.88) / 0.12);
+      return new THREE.Vector3(G.x * sx + r * sa * 0.92, y, G.z + 0.04 + 0.012 * Math.min(s, 0.88) + r * ca);
+    }, { scalaU: 0.1 });
+    R.add(zz, { quad: Q.cuoio, colore: (p, n) => _c.copy(zoccolo).multiplyScalar(0.8 + 0.2 * n.y), pesi: [[ib, 1]] });
+  });
+
+  // Gualdrappa (un lembo con spessore, bordo d'ottone), sella, sottopancia, staffili e staffe
+  const sopraTronco = (z, a, off) => {
+    const q = superficieTronco(z, a), [, y] = TRONCO_T(z);
+    return q.addScaledVector(q.clone().sub(new THREE.Vector3(0, y, z)).setZ(0).normalize(), off + rilievi(q));
+  };
+  const lembo = (u) => (u < 0.5 ? u * 2 : (1 - u) * 2);
+  const panno = griglia(8, 16, (s, a) => {
+    const u = a / TAU, fuori = u < 0.5, ang = Math.PI / 2 + 1.25 * (lembo(u) * 2 - 1);
+    return sopraTronco(-0.28 + s * 0.62, ang, 0.009 + (fuori ? 0.007 * Math.min(1, s * 30, (1 - s) * 30) : 0));
+  }, { scalaU: 0.15, giri: 2 });
+  const bordo = (s, a) => Math.min(lembo(a / TAU), 1 - lembo(a / TAU), s, 1 - s) < 0.05;
+  R.add(panno, {
+    quad: Q.stoffa, nome: 'gualdrappa',
+    colore: (p, n, s, a) => _c.copy(bordo(s, a) ? orlo : gualdrappa).multiplyScalar(0.75 + 0.25 * (0.5 + 0.5 * n.y)),
+    pesi: [[OC.corpo, 1]],
+  });
+  const seggio = griglia(8, 12, (s, a) => {
+    const alza = 0.03 * Math.sin(a) ** 2 + 0.05 * liscio(0.75, 1, s) + 0.035 * liscio(0.25, 0, s);
+    return sopraTronco(-0.2 + s * 0.5, Math.PI / 2 + 0.95 * Math.cos(a), 0.026 + alza * Math.max(0, Math.sin(a)) * Math.min(1, s * 20, (1 - s) * 20));
+  }, { scalaU: 0.12 });
+  R.add(seggio, { quad: Q.cuoio, colore: (p, n) => _c.copy(cuoio).multiplyScalar(0.75 + 0.3 * (0.5 + 0.5 * n.y)), pesi: [[OC.corpo, 1]] });
+  const cinghia = griglia(1, 24, (s, a) => sopraTronco(0.24 + s * 0.06, a, 0.012), { scalaU: 0.1 });
+  R.add(cinghia, { quad: Q.cuoio, colore: cuoio, pesi: [[OC.corpo, 1]] });
+  for (const sx of [-1, 1]) {
+    const xs = superficieTronco(0.08, sx > 0 ? 0.2 : Math.PI - 0.2).x + 0.02 * sx;
+    const staffile = griglia(3, 4, (s, a) => new THREE.Vector3(xs + 0.006 * Math.cos(a) * sx, 1.36 - s * 0.38, 0.08 + 0.018 * Math.sin(a)), { scalaU: 0.1 });
+    R.add(staffile, { quad: Q.cuoio, colore: cuoio, pesi: [[OC.corpo, 1]] });
+    const staffa = griglia(8, 4, (s, a) => {
+      const u = s * TAU;
+      return new THREE.Vector3(xs + 0.012 * sx + 0.008 * Math.cos(a), 0.95 + 0.06 * Math.cos(u), 0.08 + 0.055 * Math.sin(u) + 0.008 * Math.sin(a));
+    }, { scalaU: 0.1 });
+    R.add(staffa, { quad: Q.cuoio, colore: ferro, pesi: [[OC.corpo, 1]] });
+  }
+  return R.geometria();
+}
+
+/**
+ * Snodi (gruppi) e corpo legato a essi. Gli snodi sono quelli di sempre: l'animazione (andature, posa, testa, coda) non
+ * cambia; il corpo è una SkinnedMesh sola che li usa come ossa.
+ */
+function buildModel(manto) {
+  const snodo = (x, y, z, nome) => { const g = new THREE.Group(); g.position.set(x, y, z); g.name = nome; return g; };
   const root = new THREE.Group();
   root.name = 'cavallo';
-  // Corpo: perno sull'asse del tronco, così il beccheggio sul pendio non sposta il centro.
   const pc = new THREE.Vector3(0, CENTRO_Y, 0);
-  const corpo = snodo(meshDi(pezziCorpo(), pc, 'cavallo-corpo'), 0, CENTRO_Y, 0);
+  const corpo = snodo(0, CENTRO_Y, 0, 'cavallo-corpo');                  // perno sull'asse del tronco (beccheggio)
   root.add(corpo);
   const rel = (v) => v.clone().sub(pc);
-  const pcollo = rel(PERNO_COLLO), pcoda = rel(PERNO_CODA);
-  const collo = snodo(meshDi(pezziCollo(), PERNO_COLLO, 'cavallo-collo'), pcollo.x, pcollo.y, pcollo.z);
+  const pcollo = rel(PERNO_COLLO), pcoda = rel(PERNO_CODA), ptesta = PERNO_TESTA.clone().sub(PERNO_COLLO);
+  const collo = snodo(pcollo.x, pcollo.y, pcollo.z, 'cavallo-collo');
   corpo.add(collo);
-  const ptesta = PERNO_TESTA.clone().sub(PERNO_COLLO);
-  const testa = snodo(meshDi(pezziTesta(), PERNO_TESTA, 'cavallo-testa'), ptesta.x, ptesta.y, ptesta.z);
+  const testa = snodo(ptesta.x, ptesta.y, ptesta.z, 'cavallo-testa');
   collo.add(testa);
-  const coda = snodo(meshDi(pezziCoda(), PERNO_CODA, 'cavallo-coda'), pcoda.x, pcoda.y, pcoda.z);
+  const coda = snodo(pcoda.x, pcoda.y, pcoda.z, 'cavallo-coda');
   corpo.add(coda);
-
   const gambe = [];
   for (const [G, posteriore] of [[ANTERIORE, false], [POSTERIORE, true]]) {
     for (const lato of [1, -1]) {          // +1 = sinistra del cavallo (+X)
-      const perno = new THREE.Vector3(G.x * lato, G.y, G.z);
-      const ginocchio = new THREE.Vector3(G.x * lato, G.y - G.L1, G.z);
-      const pr = rel(perno);
-      const alta = snodo(meshDi(pezziGambaAlta(G, lato, posteriore), perno, 'cavallo-gamba'), pr.x, pr.y, pr.z);
-      const bassa = snodo(meshDi(pezziGambaBassa(G, lato, posteriore), ginocchio, 'cavallo-gamba'), 0, -G.L1, 0);
+      const pr = rel(new THREE.Vector3(G.x * lato, G.y, G.z));
+      const alta = snodo(pr.x, pr.y, pr.z, 'cavallo-gamba'), bassa = snodo(0, -G.L1, 0, 'cavallo-gamba');
       alta.add(bassa);
       corpo.add(alta);
       gambe.push({ G, lato, posteriore, alta, bassa });
     }
   }
-  return { root, corpo, collo, testa, coda, gambe, mats };
+  const geo = geometriaCorpo(MANTELLI[((manto % MANTELLI.length) + MANTELLI.length) % MANTELLI.length]);
+  const pelle = new THREE.SkinnedMesh(geo, materialeCorpo());
+  pelle.name = 'cavallo-pelle';
+  // il corpo segue gli snodi: la sfera per la selezione la sposta la posa (posa → aggiornaSfera)
+  pelle.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 2.2);
+  root.updateMatrixWorld(true);
+  pelle.bind(new THREE.Skeleton([corpo, collo, testa, coda, ...gambe.flatMap((g) => [g.alta, g.bassa])]), new THREE.Matrix4());
+  const mats = [new THREE.MeshLambertMaterial({ vertexColors: true })];   // redini
+  return { root, corpo, collo, testa, coda, gambe, mats, pelle };
 }
 
 // Redini (richiesta dell'utente, 29/11): due strisce di cuoio sottili (prismi a 3 facce) dal morso, lungo i lati del
@@ -641,14 +837,15 @@ export function velocitaSegue(gap, vk, fermoOra, cfg = CAVALLO_CFG) {
  * @param terrain  suolo della Scena (getHeight, getSlope, percorribile, half, suStrada)
  * @param ostacoli lista condivisa con il cavaliere (mura, tronchi, rocce, persone); il cavallo ignora se stesso
  */
-export function createCavallo(terrain, ostacoli = []) {
+/** @param opz.manto indice in MANTELLI (il cavallo del cavaliere lo prende dalla sua montatura: main.js) */
+export function createCavallo(terrain, ostacoli = [], { manto = 0 } = {}) {
   const cfg = { ...CAVALLO_CFG };
-  const mod = buildModel();
+  const mod = buildModel(manto);
   let _gualdrappa = null;                    // indici dei vertici della gualdrappa (api.gualdrappa)
   const ombra = buildOmbra();
   const object = new THREE.Group();
   object.name = 'cavallo';
-  object.add(mod.root, ombra, buildRedini(mod.mats[0]));
+  object.add(mod.root, mod.pelle, ombra, buildRedini(mod.mats[0]));
   for (const g of mod.gambe) { g.z0 = g.alta.position.z; g.f = 0; g.volo = 0; }
 
   const stato = {
@@ -1140,6 +1337,7 @@ export function createCavallo(terrain, ostacoli = []) {
     mod.corpo.rotation.z = 0.025 * stato.riposo;     // l'anca cede dal lato della gamba in riposo
     // Il collo compensa metà del beccheggio: in salita e in discesa la testa resta più naturale
     mod.collo.rotation.x = stato.beccheggio * 0.5;
+    mod.pelle.boundingSphere.center.set(stato.x, stato.y + 0.9, stato.z);   // il corpo segue gli snodi: sfera per la selezione
     aggiornaOmbra();
   }
 
@@ -1378,16 +1576,17 @@ export function createCavallo(terrain, ostacoli = []) {
      * signore, insegne o Onore, mai per fotogramma.
      */
     gualdrappa(colore) {
-      const geo = mod.corpo.children[0].geometry, col = geo.attributes.color;
-      if (!_gualdrappa) {
-        const g0 = new THREE.Color(COL.gualdrappa), out = [];
-        for (let i = 0; i < col.count; i++) {
-          if (Math.abs(col.getX(i) - g0.r) < 1e-6 && Math.abs(col.getY(i) - g0.g) < 1e-6 && Math.abs(col.getZ(i) - g0.b) < 1e-6) out.push(i);
+      const geo = mod.pelle.geometry, col = geo.attributes.color;
+      if (!_gualdrappa) {                    // [vertice, ombreggiatura] del lembo, senza il bordo d'ottone
+        const g0 = new THREE.Color(COL.gualdrappa), [o, n] = geo.userData.parti.gualdrappa, out = [];
+        for (let i = o; i < o + n; i++) {
+          const f = col.getX(i) / g0.r;
+          if (Math.abs(col.getY(i) - g0.g * f) < 1e-4 && Math.abs(col.getZ(i) - g0.b * f) < 1e-4) out.push([i, f]);
         }
         _gualdrappa = out;
       }
       const c = new THREE.Color(colore ?? COL.gualdrappa);
-      for (const i of _gualdrappa) col.setXYZ(i, c.r, c.g, c.b);
+      for (const [i, f] of _gualdrappa) col.setXYZ(i, c.r * f, c.g * f, c.b * f);
       col.needsUpdate = true;
     },
   };

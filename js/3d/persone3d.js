@@ -103,6 +103,8 @@ export const DONNE = new Set(['popolana', 'contadina']);
 export const ACCONCIATURE = ['crocchia', 'treccia', 'cuffia', 'velo'];
 const CROCCHIA = 7, TRECCIA = 8, CUFFIA = 9, VELO = 10, GONNA = 11;
 const T_LINO = [0, 0, 0, 9];
+const T_CINTURA = [0, 0, 0, 10];
+const COL_CINTURA = '#3e2a1a';
 const COL_LINO = '#d9d1bf';
 const COL_ACCIAIO = '#8e949b';
 const COL_LEGNO = '#6b5236';
@@ -319,29 +321,40 @@ function pezziDelCorpo() {
     if (y > 1.28 && y < 1.44 && Math.abs(x) > 0.12) {   // spalla: un poco col braccio
       return { snodo: SNODO_BRACCIO(lato), peso: 0.4 * ss(0.12, 0.18, Math.abs(x)), tinta: T_VESTE };
     }
-    return { snodo: FERMO, peso: 1, tinta: y > 1.452 ? T_PELLE : T_VESTE };
+    return { snodo: FERMO, peso: 1, tinta: y > 1.452 ? T_PELLE : y > 1.003 && y < 1.047 ? T_CINTURA : T_VESTE };
+  };
+  // Pieghe (22/12/2026): sotto i fianchi la stoffa cade in pieghe, più marcate verso l'orlo (un vertice dentro, uno fuori)
+  const pieghe = (v) => {
+    if (v.y > 0.92) return;
+    const i = Math.round(((Math.atan2(v.x, v.z) / (Math.PI * 2)) * 11 + 11)) % 11;
+    const k = 1 + 0.04 * (i % 2 ? 1 : -1) * ss(0.92, 0.7, v.y);
+    v.x *= k; v.z *= k;
   };
   P.push({ geo: solido([
     { y: 0.84, rx: 0.202, rz: 0.144 },
-    { y: 0.95, rx: 0.188, rz: 0.134 }, { y: 1.07, rx: 0.172, rz: 0.124 }, { y: 1.20, rx: 0.166, rz: 0.118 }, { y: 1.32, rx: 0.172, rz: 0.116 },
+    { y: 0.95, rx: 0.188, rz: 0.134 },
+    // cintura di cuoio (22/12/2026): una fascia appena in rilievo
+    { y: 1.0, rx: 0.181, rz: 0.13 }, { y: 1.006, rx: 0.186, rz: 0.134 }, { y: 1.044, rx: 0.182, rz: 0.131 }, { y: 1.05, rx: 0.175, rz: 0.126 },
+    { y: 1.07, rx: 0.172, rz: 0.124 }, { y: 1.20, rx: 0.166, rz: 0.118 }, { y: 1.32, rx: 0.172, rz: 0.116 },
     { y: 1.385, rx: 0.198, rz: 0.11 }, { y: 1.425, rx: 0.16, rz: 0.095 }, { y: 1.447, rx: 0.092, rz: 0.07 },
     // collo, mento, cranio (le misure della testa di prima: la capigliatura ci si appoggia uguale)
     { y: 1.47, rx: 0.05, rz: 0.052 }, { y: 1.50, rx: 0.047, rz: 0.049 },
-  ].reverse(), 9, { sopra: 1.51, sotto: null }, veste) });
+  ].reverse(), 11, { sopra: 1.51, sotto: null }, veste, pieghe) });
   P.push({ set: TUNICA, geo: solido([
     { y: 0.68, rx: 0.218, rz: 0.158 }, { y: 0.75, rx: 0.212, rz: 0.152 }, { y: 0.84, rx: 0.202, rz: 0.144 },
-  ].reverse(), 9, { sopra: null, sotto: null }, veste) });
+  ].reverse(), 11, { sopra: null, sotto: null }, veste, pieghe) });
 
   // Testa: solido a 12 spicchi. Il volto (deciso dal cardine il 5/12/2026: i soli colori dei vertici non si leggevano)
   // ha pochi triangoli veri: occhi, arcata delle sopracciglia, naso sporgente, bocca; la barba resta nei colori dei
   // vertici per chi la porta (iRuolo.z). Tetto: +8 % di triangoli, sempre una chiamata.
+  // Più anelli e spicchi (22/12/2026): mento e mascella, zigomi; la forma di ognuno la dà lo shader (fisionomia).
   P.push({ geo: solido([
-    { y: 1.512, rx: 0.062, rz: 0.07, cz: 0.012 },
-    { y: 1.545, rx: 0.088, rz: 0.097, cz: 0.008 }, { y: 1.578, rx: 0.096, rz: 0.104, cz: 0.004 },
-    { y: 1.61, rx: 0.097, rz: 0.105, cz: 0.002 }, { y: 1.638, rx: 0.096, rz: 0.104 },
+    { y: 1.512, rx: 0.06, rz: 0.068, cz: 0.012 }, { y: 1.528, rx: 0.075, rz: 0.085, cz: 0.012 },
+    { y: 1.545, rx: 0.087, rz: 0.097, cz: 0.009 }, { y: 1.562, rx: 0.093, rz: 0.102, cz: 0.006 }, { y: 1.578, rx: 0.096, rz: 0.104, cz: 0.004 },
+    { y: 1.594, rx: 0.097, rz: 0.105, cz: 0.003 }, { y: 1.61, rx: 0.097, rz: 0.105, cz: 0.002 }, { y: 1.638, rx: 0.096, rz: 0.104 },
     // calotta arrotondata e più bassa (collaudo dell'utente, 4/12/2026), come il cavaliere
     { y: 1.665, rx: 0.088, rz: 0.096 }, { y: 1.686, rx: 0.07, rz: 0.077 }, { y: 1.70, rx: 0.042, rz: 0.046 },
-  ].reverse(), 12, { sopra: 1.706, sotto: null }, (x, y, z) => {
+  ].reverse(), 14, { sopra: 1.706, sotto: null }, (x, y, z) => {
     const a = Math.abs(Math.atan2(x, z)) * 180 / Math.PI;           // 0 davanti, 180 dietro
     const barba = z > 0.02 && ((y < 1.56 && a < 95) || (Math.abs(y - 1.578) < 0.004 && a < 35));   // mento, guance, baffi
     return { snodo: FERMO, peso: 1, tinta: barba ? T_BARBA : T_PELLE };
@@ -558,8 +571,8 @@ function innesta(shader) {
     .replace('#include <common>', `#include <common>
       attribute vec4 aSnodo;     // verso dell'oscillazione, quota dello snodo, piega secondaria, quota della piega
       attribute vec4 aTinta;     // pesi di veste, pelle, capelli; w: 0 corpo · 1 acciaio · 2 legno
-      attribute vec3 iVeste;
-      attribute vec3 iPelle;
+      attribute vec4 iVeste;     // w: età (0 giovane → 1 vecchio)
+      attribute vec4 iPelle;     // w: seme della fisionomia (0–1)
       // rgb: capelli · w: gesto (≥ 0: braccio destro alzato di lato, rad, col cenno del capo; < 0: solo il capo, −rad)
       attribute vec4 iCapelli;
       attribute vec4 iMoto;      // fase del passo, ampiezza, lunghezza e volume della capigliatura
@@ -595,7 +608,11 @@ function innesta(shader) {
     // Le tinte: un peso sotto 1 sulla veste scurisce senza aggiungere un vestito a parte (calzoni, scarpe).
     .replace('#include <color_vertex>', `
       vec3 kdCap = iCapelli.rgb;
-      vec3 kdTinta = aTinta.x * iVeste + aTinta.y * iPelle + aTinta.z * kdCap;
+      vec3 kdPel = iPelle.rgb * (1.0 - 0.07 * iVeste.w);                       // pelle un poco più segnata coi vecchi
+      // occhiaie dei vecchi: attorno agli occhi la pelle si scurisce
+      kdPel *= 1.0 - 0.16 * iVeste.w * step(0.022, abs(position.x)) * step(abs(position.x), 0.062)
+        * step(1.592, position.y) * step(position.y, 1.623) * step(0.07, position.z);
+      vec3 kdTinta = aTinta.x * iVeste.rgb + aTinta.y * kdPel + aTinta.z * kdCap;
       // iRuolo.z = guardia (0/1) + 2 × barba + 4 × veste lunga + 8 × donna + 16 × acconciatura (0–3, ACCONCIATURE)
       float kdZ = iRuolo.z;
       float kdAcc = floor(kdZ / 16.0 + 0.001); kdZ -= 16.0 * kdAcc;
@@ -603,11 +620,15 @@ function innesta(shader) {
       float kdLunga = step(3.5, kdZ); kdZ -= 4.0 * kdLunga;
       float kdBarba = step(1.5, kdZ);
       float kdGuardia = kdZ - 2.0 * kdBarba;
+      // Barbe diverse dal seme (22/12/2026): 0 piena · 1 pizzetto e baffi · 2 corta (rada) · 3 solo baffi
+      float kdTipoB = floor(fract(sin(iPelle.w * 37.1 + 3.3) * 43758.5453) * 4.0);
+      float kdBarbaV = kdBarba * (kdTipoB < 0.5 ? 1.0 : kdTipoB < 1.5 ? max(step(abs(position.x), 0.036), step(1.57, position.y))
+        : kdTipoB < 2.5 ? 0.55 : step(1.57, position.y));
       if (aTinta.w > 0.5) kdTinta = aTinta.w < 1.5 ? vec3(${tinta(COL_ACCIAIO)}) : aTinta.w < 2.5 ? vec3(${tinta(COL_LEGNO)})
         : aTinta.w < 3.5 ? vec3(${tinta(COL_VIMINI)}) : aTinta.w < 4.5 ? vec3(${tinta(COL_FELTRO)})
         : aTinta.w < 5.5 ? vec3(${tinta(COL_OCCHI)}) : aTinta.w < 6.5 ? kdCap * 0.8
-        : aTinta.w < 7.5 ? mix(iPelle, kdCap * 0.85, kdBarba) : aTinta.w < 8.5 ? mix(vec3(${tinta(COL_BOCCA)}), kdCap * 0.7, kdBarba * 0.6)
-        : vec3(${tinta(COL_LINO)}) * (0.92 + 0.08 * iVeste.g);
+        : aTinta.w < 7.5 ? mix(kdPel, kdCap * 0.85, kdBarbaV) : aTinta.w < 8.5 ? mix(vec3(${tinta(COL_BOCCA)}), kdCap * 0.7, kdBarba * 0.6)
+        : aTinta.w < 9.5 ? vec3(${tinta(COL_LINO)}) * (0.92 + 0.08 * iVeste.g) : vec3(${tinta(COL_CINTURA)}) * (0.85 + 0.3 * iVeste.r);
       vColor = vec4(kdTinta, 1.0);`)
     // Gli angoli si calcolano una volta sola qui e servono anche a `begin_vertex`, più sotto nello stesso main().
     .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
@@ -663,6 +684,35 @@ function innesta(shader) {
         objectNormal.x = nx;
       }`)
     .replace('#include <begin_vertex>', `#include <begin_vertex>
+      // Fisionomia (22/12/2026, richiesta dell'utente: «le teste sono tutte un'identica sfera»): dal seme della persona
+      // (iPelle.w) cranio più o meno largo, lungo e alto, viso più o meno lungo, mascella, mento, naso (lungo, adunco),
+      // zigomi e orecchie appena accennate; con l'età (iVeste.w) viso più lungo, mascella più stretta, naso più grande.
+      // Un campo di spostamenti attorno alla testa: lo seguono insieme volto, occhi, naso, capelli, cuffie ed elmi.
+      float kdF = iPelle.w, kdEta = iVeste.w;
+      vec4 kdH1 = fract(sin(vec4(kdF * 91.7, kdF * 47.3 + 1.3, kdF * 63.1 + 2.7, kdF * 17.9 + 4.1)) * 43758.5453) * 2.0 - 1.0;
+      vec4 kdH2 = fract(sin(vec4(kdF * 29.3 + 5.3, kdF * 71.9 + 6.1, kdF * 53.7 + 7.9, kdF * 83.3 + 8.3)) * 43758.5453) * 2.0 - 1.0;
+      {
+        vec3 kdC = vec3(0.0, KD_TESTA_Y, 0.0), kdD = transformed - kdC, q = kdD;
+        float kdW = smoothstep(1.47, 1.53, transformed.y) * (1.0 - smoothstep(0.17, 0.26, length(kdD.xz))) * (1.0 - kdBraccio) * (1.0 - kdGamba);
+        if (kdW > 0.0) {
+          q.x *= 1.0 + 0.07 * kdH1.x;                                           // cranio largo o stretto
+          q.z *= 1.0 + 0.05 * kdH1.y;                                           // testa lunga o corta
+          if (q.y > 0.02) q.y = 0.02 + (q.y - 0.02) * (1.0 + 0.1 * kdH1.z);    // calotta alta o bassa
+          if (q.y < 0.0) q.y *= 1.0 + 0.07 * kdH1.w + 0.03 * kdEta;             // viso lungo o corto
+          float sotto = smoothstep(-0.02, -0.075, kdD.y), davanti = smoothstep(0.02, 0.09, kdD.z);
+          q.x *= 1.0 + (0.12 * kdH2.x - 0.05 * kdEta) * sotto;                 // mascella larga o stretta
+          q.z += 0.01 * kdH2.y * smoothstep(-0.045, -0.085, kdD.y) * davanti;   // mento in fuori o sfuggente
+          float naso = smoothstep(0.024, 0.008, abs(kdD.x)) * smoothstep(0.035, 0.0, abs(kdD.y + 0.01)) * smoothstep(0.095, 0.11, kdD.z);
+          q.z += naso * (kdD.z - 0.105) * (0.4 * kdH2.z + 0.3 * kdEta);         // naso lungo o corto
+          q.y -= naso * 0.007 * max(0.0, kdH2.w);                               // naso adunco
+          float guancia = exp(-pow((kdD.y + 0.014) / 0.022, 2.0)) * smoothstep(0.03, 0.07, abs(kdD.x)) * davanti;
+          q.x += sign(kdD.x) * guancia * (0.007 * kdH1.x * kdH2.x - 0.004 * kdEta);   // zigomi pieni o guance scavate
+          float orecchio = exp(-pow((kdD.y + 0.006) / 0.022, 2.0)) * smoothstep(0.084, 0.096, abs(kdD.x))
+            * smoothstep(0.05, 0.0, abs(kdD.z + 0.006));
+          q.x += sign(kdD.x) * orecchio * (0.011 + 0.006 * kdH2.w);             // orecchie appena accennate
+          transformed = kdC + mix(kdD, q, kdW);
+        }
+      }
       if (kdDonna > 0.5) {
         // Figura femminile: spalle più strette e fianchi più larghi (tronco), braccia appena più vicine, mento e mascella
         // più fini, sopracciglia sottili; con la veste corta la gonna finisce a metà polpaccio.
@@ -701,6 +751,9 @@ function innesta(shader) {
         float kdCorona = step(1.5, kdVol);                                      // calvizie a corona
         d.xz *= kdVol - kdCorona;
         if (kdDonna > 0.5 && kdAcc > 1.5) d *= 0.76;                           // sotto cuffia e velo i capelli rientrano
+        d.xz *= 1.0 + 0.045 * kdH1.w * sin(atan(d.x, d.z) * (5.0 + 3.0 * step(0.0, kdH2.z)) + kdF * 40.0);   // ciocche diverse
+        // stempiature degli uomini in là con gli anni: alle tempie i capelli rientrano sotto la pelle
+        if (kdDonna < 0.5 && kdEta > 0.55 && d.z > 0.035 && abs(d.x) > 0.022 && d.y > -0.005) d *= 0.8;
         // tonsura: la cima dentro il cranio; corona: anche la fronte e la parte alta, restano nuca e lati
         if (iMoto.w < 0.0 && (d.y > 0.06 || (kdCorona > 0.5 && (d.y > 0.01 || d.z > 0.02)))) d *= 0.78;
         float dietro = clamp(-d.z * 18.0, 0.0, 1.0);                            // si allunga solo sulla nuca
@@ -788,7 +841,7 @@ export function creaPersone() {
     const guardia = ruolo === 'guardia' || ruolo === 'soldato';   // i soldati degli accampamenti (passi3d.js) come le guardie
     const donna = DONNE.has(ruolo);                               // mai calve né barbute
     const calvo = guardia || (!bambino && !donna && r() < 0.12);
-    const capelli = new THREE.Color(CAPELLI[Math.floor(r() * CAPELLI.length)]);
+    const iCapelli = Math.floor(r() * CAPELLI.length), capelli = new THREE.Color(CAPELLI[iCapelli]);
     // Il segno della lunghezza dice da che parte sta la scriminatura (lo legge lo shader).
     // chioma media di base: la nuca si allunga poco (fino alla mascella o appena sotto), mai alle spalle
     const lung = (bambino ? 0.8 + r() * 0.3 : 0.8 + r() * 0.45) * (r() < 0.5 ? -1 : 1);
@@ -821,6 +874,9 @@ export function creaPersone() {
       gesto: null,         // { tipo, t, durata } mentre dura un gesto (persona.gesto)
       alza: 0,             // valore del gesto per lo shader (iCapelli.w)
     };
+    // Fisionomia ed età (22/12/2026): estratte dopo tutto il resto, così chi c'era resta com'era (stessi colori e statura)
+    dato.fis = r();
+    dato.eta = bambino ? 0 : iCapelli >= CAPELLI.length - 2 ? 0.75 + 0.25 * r() : 0.6 * r();
     gente.push(dato);
 
     return {
@@ -876,8 +932,8 @@ export function creaPersone() {
     if (!gente.length) return null;
     const geo = geometriaPersona();
     const n = gente.length;
-    const veste = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
-    const pelle = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+    const veste = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);   // w: età
+    const pelle = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);   // w: fisionomia
     const cap = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);   // w: gesto
     const moto = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
     const ruolo = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
@@ -901,8 +957,8 @@ export function creaPersone() {
         if (!d.object.visible) continue;
         m.copy(d.object.matrixWorld).scale(d.scala);
         m.toArray(mesh.instanceMatrix.array, k * 16);
-        d.veste.toArray(veste.array, k * 3);
-        d.pelle.toArray(pelle.array, k * 3);
+        d.veste.toArray(veste.array, k * 4); veste.array[k * 4 + 3] = d.eta;
+        d.pelle.toArray(pelle.array, k * 4); pelle.array[k * 4 + 3] = d.fis;
         d.capelli.toArray(cap.array, k * 4);
         cap.array[k * 4 + 3] = d.alza;
         moto.array[k * 4] = d.fase;

@@ -273,18 +273,30 @@ chiamata né triangolo in più (misura headless nel borgo di prova: 131 chiamate
 braccio gira tutto d'un pezzo attorno alla spalla (nessun gomito: la mano aperta non si distingue a questa scala).
 Prova: `&cenni` (o `&cenni=capo`) fa salutare ogni 3 s abitanti e viandanti.
 
-### Esempi di figure più modellate (22/12/2026) — solo confronto, `&esempi=figure`
+### Fisionomie, corpo e cavallo (22/12/2026), dagli esempi di figure
 
-Richiesta dell'utente (via cardine): persone e cavalli «troppo semplici come volumi»; niente modelli esterni. Esempi in
-`js/3d/figure3d.js`, caricato solo col parametro: un popolano e un cavallo rifatti accanto a quelli del gioco (fermi e in
-movimento). Ogni parte è una griglia di anelli con sezioni non ovali (superellissi), muscoli, ossa, volto e pieghe come
-spostamenti lungo la normale; un'unica `SkinnedMesh` per figura, con pesi sfumati alle giunture (niente fessure). Il cavallo
-usa come ossa gli snodi del cavallo del gioco: stesse andature e stessa posa (zoccoli entro 1,1 cm da quelli di prima). La
-grana è un atlante in scala di grigi disegnato dal codice (stoffa, pelle, pelo, crini), usato come colore e rilievo;
-`MeshStandardMaterial`, una chiamata per figura. Costo: popolano 6.072 triangoli (vecchio 1.585, regola ≤ 2.000), cavallo
-14.506 e 3 chiamate con ombra e redini (vecchio 5.912 e 16, regola ≤ 6.000 e ≤ 12). Esteso al gioco servirebbero: le
-persone nuove istanziate con le ossa nello shader (una chiamata per tutte, come ora) e solo da vicino (≤ 15–20 m), le
-vecchie oltre.
+Esempi di figure più modellate (`&esempi=figure`, PR #757) valutati dall'utente: «compromesso tendendo all'attuale»; teste
+«tutte un'identica sfera»; il marrone del cavallo «un po' irreale». Gli esempi sono stati tolti; nel gioco:
+- **Fisionomie** (`persone3d.js`, shader). Dal seme della persona (`iPelle.w`) e dall'età (`iVeste.w`, i grigi e bianchi
+  sono vecchi) cambiano:
+  - cranio (largo, lungo, alto), viso lungo o corto, mascella, mento, naso (lungo, adunco), zigomi, orecchie accennate;
+  - barbe di quattro tipi (piena, pizzetto e baffi, corta, solo baffi), stempiature dei vecchi, occhiaie e pelle più
+    segnata, ciocche diverse.
+
+  Testa a 11 anelli e 14 spicchi. Le due componenti nuove stanno negli attributi esistenti (diventati vec4): nessun attributo
+  in più.
+- **Corpo**: cintura di cuoio appena in rilievo, pieghe della tunica verso l'orlo, tronco a 11 spicchi.
+
+  Triangoli per persona 1.708 → 1.956 (regola ≤ 2.000), sempre una chiamata per tutte.
+- **Cavallo** (`cavallo3d.js`): il corpo è una SkinnedMesh sola legata agli snodi di sempre, con giunture senza fessure, sezioni
+  a superellisse e muscoli appena accennati. La grana del pelo è disegnata dal codice. Lambert, come prima.
+  - Mantelli naturali e smorzati (`MANTELLI`: baio, baio scuro, sauro, sauro slavato, morello, grigio, grigio chiaro, roano),
+    usati anche dai cavalli dei carri.
+  - Il cavallo del cavaliere prende il mantello da cavaliere e montatura (`mantoDelCavallo` in `main.js`): sempre lo
+    stesso, anche nelle partite salvate.
+  - 6.002 triangoli in tutto (prima 5.912), chiamate 16 → 3 (corpo, ombra, redini).
+
+Borgo più pieno (570549, `&centro=108610,9970`, ore 10, headless): chiamate 125 → 114, triangoli 684 mila → 690 mila.
 
 ## Terreno
 
