@@ -1045,6 +1045,7 @@ function creaModelli() {
     // 3 748–4 300 triangoli (prima 3 524), 1 400–1 700 (prima ~1 800), ~200 (prima ~110): docs/GRAFICA_3D.md.
     { fino: 18, trama: true, varianti: LF.vicino },
     { fino: 35, varianti: LF.medio },
+    { fino: 70, varianti: LF.ciuffiLontani },
     { fino: 200, varianti: LF.lontano },
     { fino: Infinity, sagoma: SAGOME_LATIFOGLIA },
   ];
@@ -2520,6 +2521,9 @@ const FORME = {
     // rametti (lati; 0 = niente). `lontano`: una massa per ramo, fusto a 4 lati.
     vicino: { lobi: [1, 2], det: 1, tronco: [10, 12], rami: [5, 4], rametti: 3 },
     medio: { lobi: [2, 2], det: 0, tronco: [6, 6], rami: [4, 3], rametti: 3 },
+    // Chioma più piena (scheletroLatifoglia) e grandezza dei ciuffi lontani rispetto a quelli veri.
+    pieno: { scala: 1.1, dentro: 1 },
+    ciuffiLontani: 1.35,
   },
   // Cespugli: tre forme (largo e basso, più alto e stretto, sbilenco a ventaglio).
   cespuglio: [
@@ -2624,8 +2628,11 @@ function tintaCiuffo(colori, rnd) {
 }
 /** Massa lontana: un ottaedro mosso (8 triangoli, come i ciuffi lontani di prima) con il colore medio dei ciuffi;
  * `sy`: altezza rispetto alla larghezza. */
-function massaLontana(x, y, z, r, tinta, seme, sy = 1) {
+function massaLontana(x, y, z, r, tinta, seme, sy = 1, ruota = false) {
   const g = new THREE.OctahedronGeometry(r, 0), p = g.attributes.position;
+  // `ruota` (latifoglia): ottaedro girato a caso, così non è un rombo con la punta in alto (utente, 22/12/2026:
+  // «da lontano troppo semplicistica e innaturale»).
+  if (ruota) { const h = casuale(seme * 7 + 3); g.rotateX(h() * 6.283); g.rotateY(h() * 6.283); g.rotateZ(h() * 6.283); }
   for (let i = 0; i < p.count; i++) {
     const k = 1 + 0.25 * (rumore3(p.getX(i) * 2 + x, p.getY(i) * 2 + y, p.getZ(i) * 2 + z, seme) - 0.5) * 2;
     p.setXYZ(i, x + p.getX(i) * k, y + p.getY(i) * k * (p.getY(i) < 0 ? 0.7 : 1) * sy, z + p.getZ(i) * k);
@@ -2652,7 +2659,7 @@ function troncoForma(H, lati, segY, colore) {
 
 /** Scheletro di una latifoglia: rami principali curvi, rametti con un ciuffo in cima, un ciuffo interno per ramo, ciuffi in
  * cima al fusto. Ciuffi: { x, y, z, r, tinta, seme, gruppo, dentro }. */
-function scheletroLatifoglia({ seme, H, foglia, largo = [1.7, 1.1], sale = [1.3, 1.3], attacco = 3.0, masse = 0 }) {
+function scheletroLatifoglia({ seme, H, foglia, largo = [1.7, 1.1], sale = [1.3, 1.3], attacco = 3.0, masse = 0 }, pieno = null) {
   const rnd = casuale(seme), cima = [0.18 * Math.sin(H * 0.55 + 0.4), H, 0.12 * Math.sin(H * 0.8 + 2.1)];
   const centro = new THREE.Vector3(0, H + 2.4, 0), rami = [], rametti = [], ciuffi = [];
   const aggiungi = (x, y, z, r, gruppo) => {
@@ -2675,12 +2682,35 @@ function scheletroLatifoglia({ seme, H, foglia, largo = [1.7, 1.1], sale = [1.3,
   }
   rami.push([[cima[0], H - 0.2, cima[2]], [cima[0] * 0.6, H + 1.3, 0.1], [0.2, H + 2.8, -0.1]]);
   for (let j = 0; j < 4; j++) { const a = j * 1.6 + rnd(); aggiungi(0.2 + Math.cos(a) * 0.8, H + 3.0 + rnd() * 0.7, -0.1 + Math.sin(a) * 0.8, 0.6 + rnd() * 0.25, 6); }
+  // Chioma più piena (utente, 22/12/2026: «deve essere più piena anch'essa da vicino»): ciuffi più grandi e, con numeri
+  // a parte (lo scheletro di prima non cambia), `dentro` ciuffi per ramo fra il ramo e le sue punte e uno fra due rami
+  // vicini, che chiude il vuoto fra i gruppi. Segnati `riempie`: il livello a ciuffi lontani non li usa.
+  if (pieno) {
+    const r2 = casuale(seme + 4242), centri = [];
+    for (const c of ciuffi) c.r *= pieno.scala;
+    for (let k = 0; k < 6; k++) {
+      const G = ciuffi.filter((c) => c.gruppo === k), n = G.length;
+      centri.push([G.reduce((t, c) => t + c.x, 0) / n, G.reduce((t, c) => t + c.y, 0) / n, G.reduce((t, c) => t + c.z, 0) / n]);
+    }
+    for (let k = 0; k < 6; k++) {
+      const [cx, cy, cz] = centri[k], [, , [x1, y1, z1]] = rami[k];
+      for (let j = 0; j < pieno.dentro; j++) {
+        const t = 0.35 + 0.4 * r2();
+        aggiungi(x1 * 0.6 + (cx - x1 * 0.6) * t + (r2() - 0.5) * 0.6, y1 + 0.2 + (cy - y1 - 0.2) * t + 0.3 * r2(), z1 * 0.6 + (cz - z1 * 0.6) * t + (r2() - 0.5) * 0.6,
+          (0.62 + 0.25 * r2()) * pieno.scala, k);
+        ciuffi[ciuffi.length - 1].riempie = true;
+      }
+      const [dx, dy, dz] = centri[(k + 1) % 6];
+      aggiungi((cx + dx) * 0.42, (cy + dy) * 0.5 + 0.2 * r2(), (cz + dz) * 0.42, (0.7 + 0.2 * r2()) * pieno.scala, k);
+      ciuffi[ciuffi.length - 1].riempie = true;
+    }
+  }
   return { H, cima, rami, rametti, ciuffi };
 }
 
 /** Masse lontane: una per gruppo di ciuffi, al loro centro, grande quanto il gruppo, con la tinta media. `sy` (ciuffi
  * schiacciati o allungati in altezza): larghezza e altezza della massa misurate a parte. */
-function masseDaCiuffi(ciuffi, seme, scala = 1, sy = 0) {
+function masseDaCiuffi(ciuffi, seme, scala = 1, sy = 0, ruota = false) {
   const gruppi = new Map();
   for (const c of ciuffi) { const g = gruppi.get(c.gruppo) ?? gruppi.set(c.gruppo, []).get(c.gruppo); g.push(c); }
   const parti = [];
@@ -2691,24 +2721,30 @@ function masseDaCiuffi(ciuffi, seme, scala = 1, sy = 0) {
     else for (const c of L) r = Math.max(r, Math.hypot(c.x - x, c.y - y, c.z - z) + c.r * 0.8);
     const t0 = new THREE.Color(0, 0, 0), t1 = new THREE.Color(0, 0, 0); for (const c of L) { t0.add(c.tinta[0]); t1.add(c.tinta[1]); }
     t0.multiplyScalar(1 / L.length); t1.multiplyScalar(1 / L.length);
-    parti.push(massaLontana(x, y, z, r * scala, [t0, t1], seme + k * 7, sy ? ry / r : 1));
+    parti.push(massaLontana(x, y, z, r * scala, [t0, t1], seme + k * 7, sy ? ry / r : 1, ruota));
   }
   return parti;
 }
 
 /** Latifoglia: tre livelli (vicino, medio, lontano) dallo stesso scheletro. */
 function latifoglieForme() {
-  const F = FORME.latifoglia, out = { vicino: [], medio: [], lontano: [] };
+  const F = FORME.latifoglia, out = { vicino: [], medio: [], ciuffiLontani: [], lontano: [] };
   for (const v of F.varianti) {
-    const S = scheletroLatifoglia(v);
+    const S = scheletroLatifoglia(v, F.pieno);
     for (const liv of ['vicino', 'medio']) {
       const P = F[liv], legno = [troncoForma(S.H, ...P.tronco, v.corteccia)];
       for (const pts of S.rami) legno.push(ramoCurvo(pts, 0.1, 0.035, v.corteccia, ...P.rami));
       if (P.rametti) for (const [x1, y1, z1, x2, y2, z2] of S.rametti) legno.push(ramoVerso(x1, y1, z1, x2, y2, z2, 0.035, 0.015, v.corteccia, P.rametti));
       out[liv].push(unisciConTrama([[legno, 2], [S.ciuffi.map((c) => ciuffoForma(c, P.lobi, P.det, c.dentro)), 1]]));
     }
-    // Lontano: fusto a 4 lati fin dentro la chioma e una massa per ramo (7), stessa altezza e larghezza.
-    out.lontano.push(unisciConTrama([[[fusto(0.22, 0.05, S.H + 1.6, 4, v.corteccia)], 2], [masseDaCiuffi(S.ciuffi, v.seme), 1]]));
+    // Ciuffi lontani (35–70 m; utente, 22/12/2026: da lontano «troppo semplicistica»): fusto e rami principali a pochi
+    // lati, un ottaedro girato a caso per ciuffo (senza i ciuffi di riempimento), un po' più grande perché si tocchino.
+    const legno = [fusto(0.22, 0.05, S.H + 1.6, 4, v.corteccia)];
+    for (const [p0, , p2] of S.rami) legno.push(ramoVerso(...p0, ...p2, 0.1, 0.04, v.corteccia, 3));
+    out.ciuffiLontani.push(unisciConTrama([[legno, 2],
+      [S.ciuffi.filter((c) => !c.riempie).map((c, i) => massaLontana(c.x, c.y, c.z, c.r * F.ciuffiLontani, c.tinta, v.seme + i * 13, 1, true)), 1]]));
+    // Lontano: fusto a 4 lati fin dentro la chioma e una massa per ramo (7), stessa altezza e larghezza, girata a caso.
+    out.lontano.push(unisciConTrama([[[fusto(0.22, 0.05, S.H + 1.6, 4, v.corteccia)], 2], [masseDaCiuffi(S.ciuffi.filter((c) => !c.riempie), v.seme, 1, 0, true), 1]]));
   }
   return out;
 }
@@ -2907,7 +2943,10 @@ function materialeGrana(opz = {}) {
 // avvicinandosi.
 
 const ALBERI = {
-  abete: [{ seme: 9701, palchi: 8, largo: 3.2, alto: 14 }, { seme: 9702, palchi: 10, largo: 2.3, alto: 17 }],
+  // Utente, 22/12/2026: «troppo poco fitti i rami con vegetazione»: più palchi (prima 8 e 10), più rami per palco, lobi
+  // più larghi e spessi, e (vicino) un lobo interno sotto ogni ramo che chiude il vuoto verso il fusto.
+  abete: [{ seme: 9701, palchi: 11, largo: 3.2, alto: 14 }, { seme: 9702, palchi: 13, largo: 2.3, alto: 17 }],
+  fitto: { rami: [9, 4.5], largo: [0.85, 0.5], spesso: [0.45, 0.3], medio: 1.3 },
   pino: [{ seme: 9711 }, { seme: 9712 }],
   pioppo: { seme: 9721, alto: 10 },
   betulla: { seme: 9731, alto: 8.5 },
@@ -2934,15 +2973,21 @@ function loboOrientato(cx, cy, cz, dir, giu, l, sp, w, tinta, seme) {
  * (livello medio): senza le punte d'aghi staccate in fondo ai rami bassi, fusto a 5 lati. */
 function abeteForma({ seme, palchi, largo, alto }, punte = true) {
   const rnd = casuale(seme), legno = [fusto(0.18, 0.05, alto, punte ? 8 : 5, COL.corteccia, { segmentiY: punte ? 3 : 1 })], aghi = [];
+  const Fi = ALBERI.fitto, m = punte ? 1 : Fi.medio;       // medio: senza punte né lobi interni, lobi più grossi
   for (let k = 0; k < palchi; k++) {
-    const t = k / palchi, y = 1.6 + t * (alto - 2.8), R = largo * (1 - t * 0.85), n = Math.max(3, Math.round(7 - 3.5 * t)), a0 = rnd() * 6.283;
+    const t = k / palchi, y = 1.6 + t * (alto - 2.8), R = largo * (1 - t * 0.85), n = Math.max(4, Math.round(Fi.rami[0] - Fi.rami[1] * t)), a0 = rnd() * 6.283;
     for (let j = 0; j < n; j++) {
       const a = a0 + j * 6.283 / n + (rnd() - 0.5) * 0.5, l = R * (0.8 + 0.35 * rnd()), giu = 0.25 + 0.25 * rnd();
       const tinta = tintaCiuffo(COL.ago, rnd).map((c) => c.multiplyScalar(0.8 + 0.35 * t));   // più chiaro in alto
-      aghi.push(loboOrientato(Math.cos(a) * l * 0.5, y - l * 0.12, Math.sin(a) * l * 0.5, a, giu, l, 0.35 + 0.25 * R / largo, 0.55 + 0.35 * R / largo, tinta, seme + k * 17 + j));
-      if (t < 0.6) {                                       // punta d'aghi in fondo al ramo, staccata
-        const dp = rnd();
-        if (punte) aghi.push(loboOrientato(Math.cos(a) * l * 0.95, y - l * 0.3, Math.sin(a) * l * 0.95, a + (dp - 0.5) * 0.4, giu + 0.2, l * 0.45, 0.28, 0.45, tinta, seme + k * 17 + j + 7));
+      const sp = (Fi.spesso[0] + Fi.spesso[1] * R / largo) * m, w = (Fi.largo[0] + Fi.largo[1] * R / largo) * m;
+      aghi.push(loboOrientato(Math.cos(a) * l * 0.5, y - l * 0.12, Math.sin(a) * l * 0.5, a, giu, l, sp, w, tinta, seme + k * 17 + j));
+      const dp = rnd(), di = rnd();
+      if (punte && t < 0.6) {                              // punta d'aghi in fondo al ramo, staccata
+        aghi.push(loboOrientato(Math.cos(a) * l * 0.95, y - l * 0.3, Math.sin(a) * l * 0.95, a + (dp - 0.5) * 0.4, giu + 0.2, l * 0.45, 0.32, 0.55, tinta, seme + k * 17 + j + 7));
+      }
+      if (punte) {                                         // lobo interno, fra due rami e un po' più in basso
+        const ai = a + 3.1416 / n, li = l * (0.55 + 0.2 * di);
+        aghi.push(loboOrientato(Math.cos(ai) * li * 0.45, y - 0.35 - li * 0.1, Math.sin(ai) * li * 0.45, ai, giu + 0.1, li, sp * 0.9, w * 0.9, tinta.map((c) => c.clone().multiplyScalar(0.85)), seme + k * 17 + j + 11));
       }
     }
   }
