@@ -603,7 +603,7 @@ nel colore del blocco (per vertice, al caricamento, poi nel colore cotto: nessun
   a 0,45), fondi 0,74, creste 0,97. Headless main → ramo: chiamate 93 → 93, programmi 58 → 58, nessun errore.
 - Si somma all'esposizione di mezzogiorno (PRESTAZIONI) e alla prospettiva aerea (ACQUE).
 
-## Esempi di vegetazione più curata (`&esempi=vegetazione`) — 22/12/2026, da giudicare dall'utente
+## Esempi di vegetazione più curata (`&esempi=vegetazione`) — 22/12/2026, giudicati: estesi al mondo (vedi sotto)
 
 Richiesta dell'utente (via cardine): alberi, sassi e arbusti «troppo semplici come volumi»; modelli esterni esclusi.
 Solo esempi, il gioco normale non cambia: con `&esempi=vegetazione` davanti al cavaliere compaiono, affiancati, la
@@ -704,3 +704,21 @@ differenti e quasi non vedersi i rametti, fatto così sembrano solo dei mini alb
 - arbusti: ciuffi lungo tutto il fusto, dal suolo in su, che coprono il legno; rami laterali corti e bassi;
   1 628 / 1 352 / 1 480 triangoli;
 - boschetto: oggi 260 464 triangoli e 5 chiamate, nuovo 351 828 (+35 %) e 12 chiamate (due pezzi per variante).
+
+## Forme curate nel mondo: latifoglie, cespugli e massi (22/12/2026) — fatto, misurato, da provare
+
+Decisione dell'utente sugli esempi #764: «latifoglia nuova, arbusti nuovi, sasso nuovo»; il boschetto «bello anche senza
+troppa perdita di prestazioni». Estese a tutto il mondo in `vegetazione3d.js` (sezione «Forme curate», `FORME`); gli
+esempi `&esempi=vegetazione|boschetto-*` sono tolti. Conifere, pini e le altre specie non cambiano (le forme di prima si
+costruiscono e si buttano perché i numeri a caso condivisi avanzino come prima).
+- Ogni forma nasce da uno **scheletro** (rami, rametti, ciuffi con tinta e seme propri) e si costruisce a più livelli dagli
+  stessi punti: la stessa pianta a ogni distanza. Tre varianti come prima (al posto di quercia, faggio, castagno, con le
+  loro sagome lontane rifatte dai modelli nuovi).
+- Livelli (triangoli, prima → ora): latifoglia ≤18 m 3 398–3 676 → 3 908–4 068; ≤35 m 1 880–2 132 → 1 468 (ciuffi a
+  icosaedro semplice); ≤200 m 64 → 64 (una massa a ottaedro per ramo, colore medio dei suoi ciuffi); oltre, sagome.
+  Cespuglio (2 → 3 varianti) ≤35 m 550–688 → 1 192–1 708; ≤60 m 124–132 → 220–330; ≤160 m 80 → 16–32. Masso ≤30 m
+  320–500 → 720; ≤90 m 180; oltre 20 (prima ≤60 m vicino, oltre 20).
+- Grana (foglie, corteccia, pietra) solo al livello vicino, scelta per vertice dall'attributo `trama`, in una texture sola a
+  tre canali; un programma in più.
+- Cespugli: altezza per esemplare ×0,55–1,6 (prima ×0,85–1,15).
+- Caricamento: `creaModelli` 683 → ~950 ms (una volta per partita, nella schermata di caricamento).
