@@ -660,7 +660,7 @@ dove compaiono, cioè pozzi (rocche, villaggi, monasteri, soste), banchi del mer
 di villaggi e soste, tettoia del fienile dei casali, quindi anche i poderi). La passata degli edifici principali
 resta congelata: cambiano solo questi tre.
 - **A istanze, un materiale:** ogni tipo è una geometria sola (InstancedMesh nel kit), con le quattro grane in un
-  mosaico 2 × 2. Entro `CURATI.vicino` (40 m ± 4) dal cavaliere c'è il modello curato, oltre uno leggero (~100
+  mosaico 2 × 2. Entro `CURATI.vicino` (30 m ± 3, scelta dell'utente del 22/12/2026; prima 40) dal cavaliere c'è il modello curato, oltre uno leggero (~100
   triangoli) con lo stesso materiale. Al più 2 chiamate per tipo e per luogo.
 - **Varianti:** la merce del banco (frutta, stoffe, vasi, sacchi, pane: la stessa scelta di prima, che usa anche il
   mercante), il colore e le strisce della tenda e il fieno sì/no sono attributi dell'istanza; le serie di pezzi non
