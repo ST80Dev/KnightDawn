@@ -3233,7 +3233,7 @@ export function creaPiedeMura({ linee, dischi = [], escludi = null, quota, X, Z,
 // e il colore della tenda (kTinta, strisce kVar.z). Il kit fa gli stessi tiri a caso di prima: il resto del luogo non
 // cambia. Collisioni, porte e posti come prima.
 export const CURATI = {
-  vicino: 40, isteresi: 4,                    // m: dettaglio curato entro `vicino`, cambio con ± `isteresi`
+  vicino: 30, isteresi: 3,                    // m: dettaglio curato entro `vicino`, cambio con ± `isteresi` (30 m: scelta dell'utente, 22/12/2026)
   pozzo: { raggio: 1.0, corsi: 3, conci: 13, alto: 0.3, fondo: 0.36, copertina: 0.14 },
   banco: { largo: 2.3, fondo: 1.05, piano: 0.9, pali: 2.25, cala: 0.16 },
   fienile: { largo: 8, fondo: 6, gronda: 3.6, falda: 0.42 },   // misure del modello: le tettoie le scala l'istanza
