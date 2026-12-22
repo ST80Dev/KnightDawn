@@ -257,6 +257,19 @@ chiamata né triangolo in più (misura headless nel borgo di prova: 131 chiamate
 braccio gira tutto d'un pezzo attorno alla spalla (nessun gomito: la mano aperta non si distingue a questa scala).
 Prova: `&cenni` (o `&cenni=capo`) fa salutare ogni 3 s abitanti e viandanti.
 
+### Esempi di figure più modellate (22/12/2026) — solo confronto, `&esempi=figure`
+
+Richiesta dell'utente (via cardine): persone e cavalli «troppo semplici come volumi»; niente modelli esterni. Esempi in
+`js/3d/figure3d.js`, caricato solo col parametro: un popolano e un cavallo rifatti accanto a quelli del gioco (fermi e in
+movimento). Ogni parte è una griglia di anelli con sezioni non ovali (superellissi), muscoli, ossa, volto e pieghe come
+spostamenti lungo la normale; un'unica `SkinnedMesh` per figura, con pesi sfumati alle giunture (niente fessure). Il cavallo
+usa come ossa gli snodi del cavallo del gioco: stesse andature e stessa posa (zoccoli entro 1,1 cm da quelli di prima). La
+grana è un atlante in scala di grigi disegnato dal codice (stoffa, pelle, pelo, crini), usato come colore e rilievo;
+`MeshStandardMaterial`, una chiamata per figura. Costo: popolano 6.072 triangoli (vecchio 1.585, regola ≤ 2.000), cavallo
+14.506 e 3 chiamate con ombra e redini (vecchio 5.912 e 16, regola ≤ 6.000 e ≤ 12). Esteso al gioco servirebbero: le
+persone nuove istanziate con le ossa nello shader (una chiamata per tutte, come ora) e solo da vicino (≤ 15–20 m), le
+vecchie oltre.
+
 ## Terreno
 
 Piano generale (superficie sfumata + dettaglio nello shader, poi oggetti sparsi): `docs/ESPLORAZIONE_3D.md`,
@@ -599,6 +612,17 @@ curato a destra (si attraversano: niente collisioni).
   materiali nuovi) o 0 se la grana entra nei materiali del kit. Costo stimato [Ipotesi] +0,1–0,3 ms in piazza, fino a
   ~0,5 nel borgo più pieno, contro il budget edifici di 2,5 ms; da misurare con `&prova&punto=borgo` e da limitare
   con il dettaglio solo da vicino (LOD a ~40 m, come deciso il 13/12/2026).
+
+**Secondo giro (22/12/2026)**, giudizio dell'utente sulla #755: «il masso e l'arbusto anche fin troppo realistici,
+basterebbe un po' di meno»; per albero e arbusto il difetto è la «forma piena senza frastagliature, troppi
+arrotondamenti e pochi buchi di vegetazione». Accanto a «oggi» e «#755» ora c'è «nuova»:
+- chioma e arbusto a **ciuffi separati** (2–3 lobi spigolosi con punte dal rumore) in cima a rametti, con vuoti da cui
+  si vedono cielo e rami; normali poco ammorbidite; colore diverso per ciuffo, più scuro dentro e sotto; grana leggera;
+- masso con la forma della #755 ma 500 triangoli, sfaccettato come le rocce del gioco, colore per faccia, grana leggera.
+I vuoti sono di geometria, non di trasparenza (niente alpha-test, che spegne il rifiuto anticipato dei pixel e nel bosco
+moltiplicherebbe il lavoro per pixel).
+Misure: latifoglia 3 524 (oggi) / 4 208 (#755) / **6 468**, chiamate 1 / 2 / 2; arbusto 688 / 1 308 / **1 832**,
+1 / 2 / 2; masso 320 / 980 / **500**, 1 / 1 / 1.
 
 ## Pozzi, bancarelle e fienili curati nel gioco (`CURATI` in `edifici3d.js`) — 22/12/2026, da provare dall'utente
 
