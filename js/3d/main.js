@@ -53,7 +53,7 @@ import { creaCartelli, disegnaPannello } from './cartelli3d.js';
 import { distanzaStrada, percorsiStrade, attraversamentiBlocco } from '../mondo/strade.js';
 import { posizionaVegetazione, posizionaVegetazioneAPezzi, coperturaMondo, coperturaTavullia, contaLegna, legnaEntro, alberiDentroMura, aggiungiAlberi } from '../mondo/vegetazione.js';
 import { aggiornaCortili } from './cortili3d.js';
-import { creaVegetazione, creaVegetazioneAPezzi, fonteAlberi, passaggiVietati } from './vegetazione3d.js';
+import { creaVegetazione, creaVegetazioneAPezzi, fonteAlberi, passaggiVietati, creaEsempiAlberi, creaBoschettoConifere } from './vegetazione3d.js';
 import { creaAbitanti, ABITANTI } from './abitanti3d.js';
 import { creaCarri, BATTUTE } from './carri3d.js';
 import { creaPersone } from './persone3d.js';
@@ -6838,6 +6838,12 @@ async function init() {
     scriviIndirizzo();
   }
   if (ESEMPI_CASE && knight && !esempi) creaEsempi();   // &esempi=case: pozzo, bancarella e fienile (creaEsempi)
+  // Esempi degli altri alberi (`&esempi=alberi`: oggi e nuovo in fila davanti al cavaliere) e boschetto di conifere per F3
+  // (`&esempi=conifere-oggi|conifere-nuovo`): vegetazione3d.js. Senza il parametro non si costruisce nulla.
+  if (knight && PARAMETRI.get('esempi') === 'alberi') scene.add(creaEsempiAlberi(suolo, knight.stato.x, knight.stato.z, knight.stato.direzione).gruppo);
+  if (knight && /^conifere-(oggi|nuovo)$/.test(PARAMETRI.get('esempi') || '')) {
+    scene.add(creaBoschettoConifere(suolo, knight.stato.x, knight.stato.z, knight.stato.direzione, PARAMETRI.get('esempi').slice(9)).gruppo);
+  }
 
   // Casate generate dalla Carta (anticipo di G3): la casata di partenza ha lo stesso nome di vegliaNomeCasata.
   if (TAVULLIA) preparaCronaca(ripresa ? Save.cronacaSalvata : null);   // G4: le casate come sono oggi (nel mondo: sopra, prima della Scena)
