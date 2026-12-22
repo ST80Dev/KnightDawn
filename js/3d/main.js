@@ -6295,7 +6295,6 @@ function applicaMondo(p, scambio = false) {
   ostacoli.push(carri);
   // Prova dei cavalieri sulle strade: &cavalieri=pattuglia|messo|errante|nemici|signore fa nascere un gruppo di quel
   // genere sulla strada più vicina al cavaliere (con &centro=x,z), coi colori di chi tiene le terre.
-  if (ESEMPI_CASE && !esempi) creaEsempi();
   if (PARAMETRI.has('cavalieri') && !carri.cavalieri().length) carri.provaCavalieri(PARAMETRI.get('cavalieri'));
   // Prova dei viandanti importanti (carri.importante): &importanti li rende tutti importanti (ogni 3 s, chi nasce dopo);
   // nei borghi e nei villaggi anche chi sta a una porta e un passante (come kd.provaImportanti(true)).
@@ -6834,6 +6833,7 @@ async function init() {
     const k = knight.stato;
     scene.add(creaEsempiVegetazione(suolo, k.x, k.z, k.direzione).gruppo);
   }
+  if (ESEMPI_CASE && knight && !esempi) creaEsempi();   // &esempi=case: pozzo, bancarella e fienile (creaEsempi)
 
   // Casate generate dalla Carta (anticipo di G3): la casata di partenza ha lo stesso nome di vegliaNomeCasata.
   if (TAVULLIA) preparaCronaca(ripresa ? Save.cronacaSalvata : null);   // G4: le casate come sono oggi (nel mondo: sopra, prima della Scena)
