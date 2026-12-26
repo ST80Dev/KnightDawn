@@ -746,8 +746,8 @@ function raggioPoligono(P, dx, dz) {
   return r;
 }
 
-function geoPoligono(P, ox, oz, quota, sopra, anelli = 6) {
-  const nA = 64, T = SUOLO.tessera;
+function geoPoligono(P, ox, oz, quota, sopra, anelli = 6, nA = 64) {
+  const T = SUOLO.tessera;
   const raggi = [];
   for (let j = 0; j < nA; j++) {
     const a = j / nA * Math.PI * 2;
@@ -1194,6 +1194,14 @@ export function* createMonasteroAPezzi(suolo, luogo, ox, oz, carta) {
   // Dentro la cinta il suolo è il piano del cortile (e la rampa della porta): `quotaSuolo` lo dà anche al cavaliere,
   // che ci cammina sopra (main.js, componiSuolo). Fuori, il terreno; davanti al varco, la rampa.
   const quotaS = (u, v) => quotaRampa(u, v) ?? terreno(u, v);
+  // Cortile (suolo chiaro e calpestabile): il piano o la rampa della porta; dentro la cinta, dove il terreno disegnato sta
+  // appena più su (fra i vertici della maglia), il terreno fino a CORTILE_SU m, così non buca la terra battuta.
+  const CORTILE_SU = 0.3;
+  const quotaCortile = (u, v) => {
+    const q = rampaIn?.(u, v) ?? piano;
+    if (!dentroPoligono(P, u, v)) return q;
+    return Math.min(Math.max(q, terrenoVero(u, v)), q + CORTILE_SU);   // continuo: niente scalini nella quota
+  };
   const quotaFuori = (u, v) => (dentroPoligono(P, u, v) ? piano : terrenoVero(u, v));
   const distForme = (u, v) => {
     let m = Infinity;
@@ -1228,10 +1236,11 @@ export function* createMonasteroAPezzi(suolo, luogo, ox, oz, carta) {
   const lottoG = (L) => ({ ...L, c: giro(L.c), s: giro(L.s), f: giro(L.f) });
   // Il cortile si appoggia sulla sua quota (appoggiaSulTerreno campiona anche i punti del bordo): solo piano e rampa
   // della porta, mai il terreno di fuori, che sul lato a monte sta più in alto e alzava i triangoli di bordo di 4–7 m.
-  const quotaCortile = (u, v) => rampaIn?.(u, v) ?? piano;
+  // (quotaCortile è definita più su, con quotaSuolo.)
   attaccaSuolo(r, [
     // Cortile: terra battuta piena fino al muro (richiesta dell'utente: non a macchie). Fuori, una fascia stretta.
-    ['terra', geoPoligono(Pg, ox, oz, loc(quotaCortile), SUOLO.sopra), 0],
+    // Maglia fitta (~2,5 m fra gli anelli): segue le piccole gobbe del terreno senza alzarsi sopra il suolo calpestabile.
+    ['terra', geoPoligono(Pg, ox, oz, loc(quotaCortile), SUOLO.sopra, Math.max(6, Math.ceil(Rm / 2.5)), 128), 0],
     ['fuori', geoTerra(Lg, loc(fuoriCinta), ox, oz, loc(quotaFuori), seme, [1.5, 4]), 0],
     ['sentiero', geoNastri([{ ...sentiero, punti: sentiero.punti.map(giro) }], ox, oz, loc(quotaS), SUOLO.sopra + 0.005), 1],
     ['orti', geoRettangoli(orti.map(lottoG), ox, oz, loc(quotaS), SUOLO.sopra + 0.0075), 3],
@@ -1245,7 +1254,7 @@ export function* createMonasteroAPezzi(suolo, luogo, ox, oz, carta) {
   // Suolo calpestabile (coordinate del blocco): il cortile e le due rampe; fuori null (il terreno).
   const quotaSuolo = (x, z) => {
     const dx = x - ox, dz = z - oz, u = dx * ux + dz * uz, v = -dx * uz + dz * ux;
-    if (dentroPoligono(P, u, v)) return rampaIn?.(u, v) ?? piano;
+    if (dentroPoligono(P, u, v)) return quotaCortile(u, v);
     return rampaFuori?.(u, v) ?? null;
   };
   // La porta (blocco): il filo esterno del varco e la direzione verso fuori; per la verifica del passaggio.

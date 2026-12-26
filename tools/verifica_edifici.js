@@ -203,7 +203,7 @@ const R = 0.4;
             cresta = Math.max(cresta, suolo.getHeight(x, z) - m.quotaSuolo(x, z));
           }
           tot.cortileMax = Math.max(tot.cortileMax ?? 0, alzato, cresta);
-          if (fuori || alzato > 0.1 || cresta > 0.05) {
+          if (fuori || alzato > 0.25 || cresta > 0.05) {   // 0,25: la piega della rampa della porta (≤ 0,2 m)
             tot.cortiliStorti = (tot.cortiliStorti ?? 0) + 1;
             console.log(seme, l.id, 'monastero, cortile:', fuori, 'punti fuori dalle mura, alzato', alzato.toFixed(2), 'm, terreno sopra', cresta.toFixed(2), 'm');
           }
