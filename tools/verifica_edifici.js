@@ -179,8 +179,35 @@ const R = 0.4;
       // 6 m fuori dalla porta, al bordo del chiostro a passi di 25 cm sul suolo calpestabile (cortile e rampe, poi il
       // terreno): niente salita più ripida di 40° (knight3d.js, pendenzaMax) e niente solido che spinga fuori il cavaliere.
       if (l.tipo === 'monastero' && l.piani?.[0]?.poligono && (SOLO === null || l.id === SOLO)) {
-        const suolo = { getHeight: (x, z) => S.quotaFinale(carta, x + l.x, z + l.z) };
+        // Il terreno come lo disegna il blocco (maglia da 7,8 m e celle fini), come nel gioco: le creste stanno lì.
+        const cx = S.centroBlocco(l.x), cz = S.centroBlocco(l.z), maglia = S.generaScena(carta, cx, cz).acqua.altezza;
+        const suolo = { getHeight: (x, z) => maglia(x + l.x - cx, z + l.z - cz) };
         const m = createMonastero(suolo, l, 0, 0, carta), p = m.porta;
+        // Suolo del cortile (segnalazione dell'utente, 26/12/2026, seme 780205: cortile chiaro oltre le mura a punte, creste
+        // fra le case): la terra del cortile resta dentro la cinta e sul piano; il terreno non spunta sopra il cortile.
+        {
+          const Pl = l.piani[0].poligono.map(([x, z]) => [x - l.x, z - l.z]);
+          let fuori = 0, alzato = 0, cresta = 0;
+          m.object.traverse((o) => {
+            if (!o.isMesh || !/suolo-terra$/.test(o.name)) return;
+            const q = o.geometry.attributes.position;
+            for (let i = 0; i < q.count; i++) {
+              const x = q.getX(i), z = q.getZ(i), y = m.quotaSuolo(x, z);
+              if (!dentroPoligono(Pl, x, z) && distanzaContorno(Pl, x, z) > 0.3) fuori++;
+              if (y !== null) alzato = Math.max(alzato, q.getY(i) - y);
+            }
+          });
+          const xs = Pl.map((v) => v[0]), zs = Pl.map((v) => v[1]);
+          for (let x = Math.min(...xs); x <= Math.max(...xs); x += 0.5) for (let z = Math.min(...zs); z <= Math.max(...zs); z += 0.5) {
+            if (!dentroPoligono(Pl, x, z) || distanzaContorno(Pl, x, z) < 0.4) continue;
+            cresta = Math.max(cresta, suolo.getHeight(x, z) - m.quotaSuolo(x, z));
+          }
+          tot.cortileMax = Math.max(tot.cortileMax ?? 0, alzato, cresta);
+          if (fuori || alzato > 0.1 || cresta > 0.05) {
+            tot.cortiliStorti = (tot.cortiliStorti ?? 0) + 1;
+            console.log(seme, l.id, 'monastero, cortile:', fuori, 'punti fuori dalle mura, alzato', alzato.toFixed(2), 'm, terreno sopra', cresta.toFixed(2), 'm');
+          }
+        }
         const a = [p.x + p.nx * 6, p.z + p.nz * 6], b = [p.centro.x, p.centro.z], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
         const h = (x, z) => m.quotaSuolo(x, z) ?? suolo.getHeight(x, z), tMax = Math.tan(40 * Math.PI / 180);
         let peggio = null, hp = h(...a), pend = 0;
@@ -288,9 +315,9 @@ const R = 0.4;
     ` porte chiuse ${tot.chiuse}; soglie sotto il suolo ${tot.interrate}; edifici nei borghi ${tot.edificiB}`);
   console.log(`Lanterne sopra la gronda: ${tot.lanterne} (senza gronda nota: ${tot.senzaGronda})`);
   console.log(`Strade del borgo a meno di 1 m dal muro della rocca o dentro: ${tot.stradeRocca ?? 0} luoghi`);
-  console.log(`Monasteri: ${tot.monasteri ?? 0}; dalla porta al chiostro chiusi ${tot.monasteriChiusi ?? 0}; con porte d'edificio chiuse ${tot.monasteriPorte ?? 0}; senza tutti gli edifici ${tot.monasteriIncompleti ?? 0}; pendenza massima del passaggio ${Math.round(Math.atan(tot.pendMonasteri ?? 0) * 180 / Math.PI)}°`);
+  console.log(`Monasteri: ${tot.monasteri ?? 0}; dalla porta al chiostro chiusi ${tot.monasteriChiusi ?? 0}; con porte d'edificio chiuse ${tot.monasteriPorte ?? 0}; senza tutti gli edifici ${tot.monasteriIncompleti ?? 0}; cortili fuori dalle mura o con creste ${tot.cortiliStorti ?? 0} (scarto massimo ${(tot.cortileMax ?? 0).toFixed(2)} m); pendenza massima del passaggio ${Math.round(Math.atan(tot.pendMonasteri ?? 0) * 180 / Math.PI)}°`);
   if (PAESI) console.log(`Paesi: ${tot.paesi}; senza osteria ${tot.senzaOste}; con meno di 2 porte oltre l'osteria ${tot.senzaPorte}; porte senza risposta ${tot.mute}; sovrapposizioni ${tot.sovrP}; porte murate ${tot.murate}; varchi chiusi ${tot.varchi}`);
   if (GROTTE) console.log(`Grotte: ${tot.grotte}; senza imboccatura ${tot.grotteSenza}; imboccatura chiusa dai massi ${tot.grotteChiuse}`);
   console.log('Veglia, mancanti (classe:edificio; stalla = né stalla né scuderia nel luogo):', JSON.stringify(mancano));
-  process.exit(tot.sovrR + tot.sovrB + tot.senza + tot.chiuse + tot.interrate + tot.senzaOste + tot.senzaPorte + tot.mute + tot.sovrP + tot.murate + tot.lanterne + tot.varchi + tot.grotteSenza + tot.grotteChiuse + (tot.stradeRocca ?? 0) + (tot.monasteriChiusi ?? 0) + (tot.monasteriPorte ?? 0) + (tot.monasteriIncompleti ?? 0) + Object.keys(mancano).length ? 1 : 0);
+  process.exit(tot.sovrR + tot.sovrB + tot.senza + tot.chiuse + tot.interrate + tot.senzaOste + tot.senzaPorte + tot.mute + tot.sovrP + tot.murate + tot.lanterne + tot.varchi + tot.grotteSenza + tot.grotteChiuse + (tot.stradeRocca ?? 0) + (tot.monasteriChiusi ?? 0) + (tot.monasteriPorte ?? 0) + (tot.monasteriIncompleti ?? 0) + (tot.cortiliStorti ?? 0) + Object.keys(mancano).length ? 1 : 0);
 })();

@@ -1218,12 +1218,23 @@ export function* createMonasteroAPezzi(suolo, luogo, ox, oz, carta) {
     for (const L of formeFuori) m = Math.min(m, distRett(L, u, v));
     return m;
   };
+  // I pezzi di suolo (geoPoligono, geoTerra, geoNastri, geoRettangoli) mettono i punti in (ox + x, oz + z), senza la
+  // rotazione del luogo (segnalazione dell'utente, 26/12/2026, seme 780205: il cortile chiaro usciva dalle mura a punte,
+  // una lingua lungo la strada, creste di terra fra le case: era il cortile girato di `verso` rispetto alla cinta, alzato
+  // dove sotto c'era il terreno). Qui gli si danno punti e quote già girati: (x, z) = posizione nel blocco − (ox, oz).
+  const giro = ([u, v]) => [ux * u - uz * v, uz * u + ux * v];
+  const loc = (f) => (x, z) => f(ux * x + uz * z, -uz * x + ux * z);
+  const Pg = P.map(giro), Lg = Math.max(...Pg.map(([x, z]) => Math.max(Math.abs(x), Math.abs(z)))) + 6;
+  const lottoG = (L) => ({ ...L, c: giro(L.c), s: giro(L.s), f: giro(L.f) });
+  // Il cortile si appoggia sulla sua quota (appoggiaSulTerreno campiona anche i punti del bordo): solo piano e rampa
+  // della porta, mai il terreno di fuori, che sul lato a monte sta più in alto e alzava i triangoli di bordo di 4–7 m.
+  const quotaCortile = (u, v) => rampaIn?.(u, v) ?? piano;
   attaccaSuolo(r, [
     // Cortile: terra battuta piena fino al muro (richiesta dell'utente: non a macchie). Fuori, una fascia stretta.
-    ['terra', geoPoligono(P, ox, oz, quotaS, SUOLO.sopra), 0],
-    ['fuori', geoTerra(Lm, fuoriCinta, ox, oz, quotaFuori, seme, [1.5, 4]), 0],
-    ['sentiero', geoNastri([sentiero], ox, oz, quotaS, SUOLO.sopra + 0.005), 1],
-    ['orti', geoRettangoli(orti, ox, oz, quotaS, SUOLO.sopra + 0.0075), 3],
+    ['terra', geoPoligono(Pg, ox, oz, loc(quotaCortile), SUOLO.sopra), 0],
+    ['fuori', geoTerra(Lg, loc(fuoriCinta), ox, oz, loc(quotaFuori), seme, [1.5, 4]), 0],
+    ['sentiero', geoNastri([{ ...sentiero, punti: sentiero.punti.map(giro) }], ox, oz, loc(quotaS), SUOLO.sopra + 0.005), 1],
+    ['orti', geoRettangoli(orti.map(lottoG), ox, oz, loc(quotaS), SUOLO.sopra + 0.0075), 3],
   ]);
   yield;
   const raggio = Lm;
