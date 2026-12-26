@@ -7884,10 +7884,14 @@ il chiaro scendeva fuori sul prato. Due cause, tutte e due nella Scena:
   orti e fascia fuori stavano girati rispetto alla cinta. Ora si danno ai pezzi punti e quote già girati.
 - **Creste:** il cortile si appoggia alla sua quota (appoggiaSulTerreno campiona anche i punti del bordo), che al bordo
   diventava quella del terreno di fuori: sul lato a monte alzava i triangoli di bordo, e con loro l'interno, di 4–7 m.
-  Ora per il cortile solo il piano e la rampa della porta.
+  Ora per il cortile solo il piano e la rampa della porta; dentro la cinta, dove il terreno disegnato sta appena più su
+  fra i vertici della maglia, il terreno fino a 30 cm (`quotaCortile`, anche per il suolo calpestabile), e una maglia del
+  cortile più fitta (~2,5 m fra gli anelli).
 - `verifica_edifici.js --monasteri` misura sul terreno disegnato dal blocco (`generaScena`, maglia e celle fini, come nel
   gioco) e controlla: punti del cortile fuori dalle mura, cortile alzato sopra il piano, terreno sopra il cortile oltre
   0,4 m dal muro.
 Misure [Certo, Node, seme 780205, 6 monasteri; main → ramo]: punti del cortile oltre le mura 33–42 → 0; cortile
-alzato sopra il piano fino a 4,1–7,6 m → 0,01 (lo spessore del suolo); terreno sopra il cortile 0 → 0. Solo Scena:
-vale anche per i mondi salvati.
+alzato sopra il piano fino a 4,1–7,6 m → 0,01 (lo spessore del suolo); terreno sopra il cortile 0 → 0. Su 30 semi
+(143 monasteri): cortili fuori dalle mura o con creste 143 → 0, scarto massimo 8,96 → 0,20 m (la piega della rampa
+della porta); passaggio dalla porta al chiostro, porte ed edifici invariati (0 chiusi, 0 mancanti). Solo Scena: vale
+anche per i mondi salvati.
